@@ -246,7 +246,7 @@ describe("겸용 PHD — 그 밖의 조합", () => {
   });
 
   it("[C6] 상속 취득(§163⑨ 의제) + 구분 기재 — 양도가액만 구분 가액, 취득가액은 그대로 · 양도비 몫 합 = 입력", async () => {
-    const INH = { acquisitionByInheritance: true, housingInheritedValue: 400_000_000, commercialInheritedValue: 200_000_000, transferExpense: 30_000_000 };
+    const INH = { acquisitionByInheritance: true, sec163_9Compare: { era: "clause", cause: "inheritance" }, housingInheritedValue: 400_000_000, commercialInheritedValue: 200_000_000, transferExpense: 30_000_000 };
     const top = { acquisitionCause: "inheritance", decedentAcquisitionDate: "1980-01-01" };
     const base = await ok(totalModel(INH, top));
     const r = await ok(totalModel({ ...INH, ...DECLARED }, top));

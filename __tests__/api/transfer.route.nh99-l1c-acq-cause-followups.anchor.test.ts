@@ -162,21 +162,21 @@ type Mixed = {
   steps: { id: string }[];
   multiHouseSurcharge?: { surchargeType: string; exclusionReasons: { type: string }[] };
 };
-async function mixed(over: Record<string, unknown>): Promise<Mixed> {
+async function mixed(over: Record<string, unknown>, acq = ACQ): Promise<Mixed> {
   const body = {
-    transferPrice: 1_100_000_000, acquisitionPrice: 300_000_000, acquisitionDate: ACQ, transferDate: "2026-06-01",
+    transferPrice: 1_100_000_000, acquisitionPrice: 300_000_000, acquisitionDate: acq, transferDate: "2026-06-01",
     expenses: 0, useEstimatedAcquisition: false, householdHousingCount: 3, isRegulatedArea: true,
     wasRegulatedAtAcquisition: false, isUnregistered: false, isNonBusinessLand: false, isOneHousehold: true,
     annualBasicDeductionUsed: 0, residencePeriodMonths: 0, sellingHouseId: "selling",
     propertyType: "mixed-use-house",
     mixedUse: {
       isMixedUseHouse: true, residentialFloorArea: 100, nonResidentialFloorArea: 100, buildingFootprintArea: 100, totalLandArea: 200,
-      landAcquisitionDate: ACQ, buildingAcquisitionDate: ACQ,
+      landAcquisitionDate: acq, buildingAcquisitionDate: acq,
       transferStandardPrice: { housingPrice: 400_000_000, commercialBuildingPrice: 100_000_000, landPricePerSqm: 2_000_000 },
       acquisitionStandardPrice: { housingPrice: 100_000_000, commercialBuildingPrice: 50_000_000, landPricePerSqm: 500_000 },
       residencePeriodYears: 0, zoneType: "general_residential", isOneHouseExempt: false,
     },
-    houses: [mixedHouse("selling", ACQ), mixedHouse("h2", "2015-03-01"), mixedHouse("h3", "2015-03-01")],
+    houses: [mixedHouse("selling", acq), mixedHouse("h2", "2015-03-01"), mixedHouse("h3", "2015-03-01")],
     reductions: [r993Engine],
     ...over,
   };
@@ -198,8 +198,9 @@ describe("1. 겸용 route — 상속·증여 취득은 중과 배제 없음", ()
     ["증여", { acquisitionCause: "gift" }],
   ])("%s 취득 · §99의3(직접 API가 최초 계약 「예」를 실어도) → 배제 단계 없음 · 감면 미선택 대조와 같은 판정·세액", async (_l, cause) => {
     // 최초 계약 「예」를 실어 취득 원인 게이트만으로 막히는지 본다(빈 값이면 3번 확인 필요 게이트가 먼저 막는다)
-    const sel = await mixed({ ...cause, reductions: [{ ...r993Engine, firstContract993: "yes" }] });
-    const ctl = await mixed({ ...cause, reductions: [] });
+    // 취득일은 개별주택가격 공시(2005.4.30.) 뒤 — 그 전 상속·증여 겸용은 비교 구간 표시와 §164⑦ 환산 입력이 있어야 한다(⑫ `refineMixedSec163_9Era`)
+    const sel = await mixed({ ...cause, reductions: [{ ...r993Engine, firstContract993: "yes" }] }, "2006-09-01");
+    const ctl = await mixed({ ...cause, reductions: [] }, "2006-09-01");
     expect(exclusionSteps(sel)).toBe(0);
     expect(sel.multiHouseSurcharge?.exclusionReasons.map((e) => e.type)).not.toContain("tax_special_exemption");
     expect(sel.multiHouseSurcharge?.surchargeType).toBe(ctl.multiHouseSurcharge?.surchargeType);
