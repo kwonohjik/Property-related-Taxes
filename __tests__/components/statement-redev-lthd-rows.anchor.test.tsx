@@ -11,6 +11,7 @@
  * |---|---|---|
  * | RL-1 | 축 B 완공 APT 50/50(OH-48 오라클 입력) | 자산 행 = 「분기별 공제액 합 — …」 · 혼합 율 「× 54.9%」 없음 · 분기 율이 엔진 분기 lthdRate · 합 = 행 값 |
  * | RL-2 | 단건 재개발 §97의3 | 머리 행 = 일반 문구 + 「 · 조특법 §97의3① 특례 — 임대기간분 …」 · 근거 「… · 조특법 §97의3①」 |
+ * | RL-2b | 단건 재개발 §97의3 · 8년 임대 | 특례율 50%(종전 「× 70%」 고정) |
  * | RL-3 | 단건 재개발 §97의4 | 같은 규칙 · §97의4① |
  * | RL-4 | 단건 재개발 특례 없음(대조) | 종전 문구·근거 그대로 |
  */
@@ -102,6 +103,13 @@ describe("재개발 명세서 장특 — 지분 묶음 자산 행 · §97의3·4
     expect(String(lt.formula).startsWith(`${GENERAL} · 조특법 §97의3① 특례 — 임대기간분 양도차익 × 70%`)).toBe(true);
     expect(lt.formula).toContain("공제액 86,533,774 → 144,222,954");
     expect(lt.legalBasis).toBe(`${GENERAL_BASIS} · 조특법 §97의3①`);
+  });
+
+  it("RL-2b 단건 재개발 §97의3 8년 임대(2022.12.31. 이전 등록) → 머리 행 특례율 50%", () => {
+    const { result, lt } = singleRedevHead([{ ...R973, registrationDate: D("2017-03-01"), rentalStartDate: D("2017-03-01"), taxRegistrationDate: D("2017-03-01") }]);
+    expect(result.rental97LthdDetail.overrideRate).toBe(0.5);
+    expect(String(lt.formula).startsWith(`${GENERAL} · 조특법 §97의3① 특례 — 임대기간분 양도차익 × 50%`)).toBe(true);
+    expect(lt.formula).not.toContain("70%");
   });
 
   it("RL-3 단건 재개발 §97의4 → 머리 행에 추가공제율 산식 · 근거에 §97의4①", () => {
