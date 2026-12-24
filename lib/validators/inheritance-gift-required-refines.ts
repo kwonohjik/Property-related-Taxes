@@ -19,6 +19,7 @@ import {
   heirLacksBirthDateSource,
   shortTermReinheritIssue,
 } from "@/lib/calc/inheritance-required-inputs";
+import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
 import {
   foreignGiftTaxBaseMissing,
   missingPriorRoundInputs,
@@ -153,7 +154,8 @@ interface InheritanceRequiredShape {
     heirs: Pick<Heir, "relation" | "birthDate" | "residentNumber" | "name" | "isDisabled" | "lifeExpectancyOverride">[];
     cohabitantDependents?: Pick<CohabitantDependent, "name" | "isDisabled" | "lifeExpectancyOverride">[];
   };
-  creditInput: Parameters<typeof shortTermReinheritIssue>[0] & { priorGifts?: readonly unknown[] };
+  creditInput: Parameters<typeof shortTermReinheritIssue>[0] &
+    Parameters<typeof foreignTaxResidencyIssue>[0] & { priorGifts?: readonly unknown[] };
 }
 
 /** 상속세 본체(`inheritanceTaxInputSchema`) superRefine 에서 호출 */
@@ -227,6 +229,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // #10 §30 단기재상속 — 분모·전의 산출세액
   const st = shortTermReinheritIssue(d.creditInput, d.deathDate);
   if (st) add(ctx, ["creditInput", ...st.path], st.message);
+  // §29 외국납부세액공제 — 거주자의 사망 요건
+  const fr = foreignTaxResidencyIssue(d.creditInput, d.decedentType);
+  if (fr) add(ctx, ["creditInput", ...fr.path], fr.message);
 }
 
 const PRIOR_MESSAGES: Record<PriorRoundRequiredField, string> = {

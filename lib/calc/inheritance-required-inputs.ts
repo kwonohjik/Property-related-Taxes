@@ -108,6 +108,29 @@ export function cohabitShareIssue(
   }
 }
 
+/**
+ * 상속세 및 증여세법 §29 외국납부세액공제 — 「거주자의 사망으로 상속세를 부과하는 경우」가 요건이다.
+ * 피상속인이 비거주자면 엔진이 0으로 두므로, 입력이 남아 있으면 ⑧·⑫가 막아 알린다.
+ * ⑧ 체크리스트 「foreignTax」를 끄면 ④가 두 필드를 빼므로 이 검증을 통과한다.
+ */
+export function foreignTaxResidencyIssue(
+  credit: Pick<InheritanceTaxCreditInput, "foreignTaxPaid" | "foreignInheritanceTaxBase"> | undefined,
+  decedentType: string | undefined,
+): { path: (string | number)[]; message: string } | null {
+  if (decedentType !== "non_resident" || !credit) return null;
+  const path = (credit.foreignTaxPaid ?? 0) > 0
+    ? ["foreignTaxPaid"]
+    : (credit.foreignInheritanceTaxBase ?? 0) > 0
+      ? ["foreignInheritanceTaxBase"]
+      : null;
+  if (!path) return null;
+  return {
+    path,
+    message:
+      "외국납부세액공제(상증법 §29)는 거주자가 사망한 경우에만 적용합니다. 피상속인이 비거주자이면 공제 항목에서 「외국납부세액공제」 선택을 해제하세요.",
+  };
+}
+
 /** ⑫ 경로(`creditInput` 기준)와 ⑧ 메시지를 함께 돌려주는 §30 검증 결과 */
 export interface ShortTermReinheritIssue {
   path: (string | number)[];

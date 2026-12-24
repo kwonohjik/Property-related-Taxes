@@ -292,6 +292,8 @@ export interface InheritanceTaxCreditParams {
    * 미전달 시 전단(전체 합산) 한도 — 배부 전 1차 계산·배부 미발동(Path B).
    */
   heirGiftCreditBasis?: ReadonlyMap<string, HeirGiftCreditBasis>;
+  /** 피상속인 거주 구분 — §29는 「거주자의 사망으로 상속세를 부과하는 경우」만. 미전달 = 거주자 */
+  decedentType?: "resident" | "non_resident";
 }
 
 /**
@@ -312,6 +314,7 @@ export function calcInheritanceTaxCredits(
     corporateExemptionAmount = 0,
     culturalHeritageDeferredTax = 0,
     heirGiftCreditBasis,
+    decedentType,
   } = params;
 
   const totalComputedTax = computedTax + generationSkipSurcharge;
@@ -398,8 +401,9 @@ export function calcInheritanceTaxCredits(
   // 2. 외국납부세액공제 (§29 / 상증령 §21①)
   // 한도 = 상속세산출세액(§26 정의어 — §27 할증 제외, §69①만 괄호로 할증을 넣는다) × (국외 과세표준 ÷ 전체 과세표준).
   // 실제 공제는 §28 차감 후 잔액(remainingTax)을 초과하지 않도록 클램핑 (§30 패턴).
+  // 비거주자의 상속에는 §29가 없다. ⑧·⑫가 입력을 막고(foreignTaxResidencyIssue), 여기서도 0으로 둔다.
   const foreignResult = calcForeignTaxCredit({
-    foreignTaxPaid: creditInput.foreignTaxPaid ?? 0,
+    foreignTaxPaid: decedentType === "non_resident" ? 0 : creditInput.foreignTaxPaid ?? 0,
     computedTax,
     foreignInheritanceTaxBase: creditInput.foreignInheritanceTaxBase,
     overallTaxBase: taxBase ?? 0,

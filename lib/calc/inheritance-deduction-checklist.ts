@@ -204,6 +204,17 @@ export function isAppraisalFeeChipVisible(form: ChecklistFormSlice, deathDate: s
 }
 
 /**
+ * 외국납부세액공제 칩·입력 노출 — 피상속인이 비거주자면 상증법 §29가 적용되지 않는다(「거주자의 사망으로」).
+ * 입력값이 남아 있을 때만 노출한다(선택을 해제하거나 지울 수 있게 — isAppraisalFeeChipVisible과 같은 규칙).
+ */
+export function isForeignTaxChipVisible(
+  form: ChecklistFormSlice,
+  decedentType: "resident" | "non_resident",
+): boolean {
+  return decedentType !== "non_resident" || manualItemHasValue(form, "foreignTax");
+}
+
+/**
  * 수동 항목 활성(노출+계산 포함) 여부.
  *
  * - casualtyLoss: form.casualtyLossEnabled 단일 진실 (override 사용 안 함)

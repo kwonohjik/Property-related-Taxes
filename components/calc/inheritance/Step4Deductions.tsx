@@ -38,6 +38,7 @@ import { FamilyBusinessEligibilitySection } from "./FamilyBusinessEligibilitySec
 import { InstallmentInputSection } from "./InstallmentInputSection";
 import { PaymentInKindInputSection } from "./PaymentInKindInputSection";
 import { ShortTermReinheritSection } from "./ShortTermReinheritSection";
+import { ForeignTaxCreditSection } from "./ForeignTaxCreditSection";
 import { AppraisalFeeSection } from "@/components/calc/deductions/AppraisalFeeSection";
 import { resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
 import { CohabitAncillaryLandBlock } from "./CohabitAncillaryLandBlock";
@@ -49,6 +50,7 @@ import { specialAggregationCitation } from "@/lib/tax-engine/special-treatment-c
 import { Step4DeductionChecklist } from "./Step4DeductionChecklist";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { isAppraisalFeeChipVisible } from "@/lib/calc/inheritance-deduction-checklist";
+import { isForeignTaxChipVisible } from "@/lib/calc/inheritance-deduction-checklist";
 import { priorGiftDisasterLossDoubleCountWarning } from "@/lib/calc/prior-gift-disaster-loss-rule";
 import { PRIOR_GIFT_DISASTER_LOSS_HINT } from "@/lib/calc/prior-gift-disaster-loss-rule";
 import { PRIOR_GIFT_DEDUCTION_TOTAL_DISASTER_HINT } from "@/lib/calc/prior-gift-disaster-loss-rule";
@@ -60,10 +62,7 @@ import type { Step4Autos } from "./steps";
 // autoFillValue — steps.tsx와 동일 (DRY 불가 — 순환 import 회피)
 // ────────────────────────────────────────────────────
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
-import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-import { isBeforeForeignCreditTaxBaseRatio } from "@/lib/tax-engine/credits/foreign-tax-credit";
-import { FOREIGN_CREDIT_PRE_TAX_BASE_RATIO_NOTICE } from "@/lib/tax-engine/credits/foreign-tax-credit";
 
 function autoFillValue(raw: string, s: DeductionSuggestion): string {
   if (raw !== "") return raw;
@@ -126,7 +125,7 @@ export function Step4({
       disasterAdjust: isManualItemActive(form, "disasterAdjust"),
       casualtyLoss: isManualItemActive(form, "casualtyLoss"),
       appraisalFee: isManualItemActive(form, "appraisalFee") && isAppraisalFeeChipVisible(form, form.deathDate),
-      foreignTax: isManualItemActive(form, "foreignTax"),
+      foreignTax: isManualItemActive(form, "foreignTax") && isForeignTaxChipVisible(form, form.decedentType),
       shortTermReinherit: isManualItemActive(form, "shortTermReinherit"),
     }),
      
@@ -713,46 +712,7 @@ export function Step4({
 
         {/* 외국납부세액공제 §29 — 수동 항목 */}
         {manualActive.foreignTax && (
-          <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 space-y-3 dark:bg-violet-950/40">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">외국납부세액공제 (§29)</p>
-              <LawArticleModal legalBasis="상속세및증여세법 §29" label="§29" />
-            </div>
-            <p className="text-xs text-gray-600 dark:text-gray-400">
-              해외 소재 상속재산에 외국 법령에 따라 부과된 상속세를 공제합니다. 한도는 산출세액 ×{" "}
-              <Frac top="국외 상속재산 과세표준" bottom="상속세 과세표준" />
-              으로 계산됩니다 (상증령 §21①).
-            </p>
-            {isBeforeForeignCreditTaxBaseRatio(form.deathDate) && (
-              <ToneCard tone="amber" className="py-2">
-                <p data-testid="foreign-credit-pre-1997-notice" className="text-xs">
-                  {FOREIGN_CREDIT_PRE_TAX_BASE_RATIO_NOTICE}
-                </p>
-              </ToneCard>
-            )}
-            <FieldCard
-              label="외국에서 납부한 상속세액"
-              hint="외국 법령에 따라 부과된 상속세액 (한도 비교 대상)."
-            >
-              <CurrencyInput
-                label="외국에서 납부한 상속세액"
-                hideLabel
-                value={form.foreignTaxPaid}
-                onChange={(v) => set({ foreignTaxPaid: v })}
-              />
-            </FieldCard>
-            <FieldCard
-              label="국외 상속재산 과세표준"
-              hint="외국에서 상속세가 부과된 상속재산의 과세표준 (한도식 분자) — 해당 외국의 법령에 따른 상속세 과세표준(상증령 §21① 괄호)이며, 국내 상속공제를 뺀 값이 아닙니다. 미입력 시 외국납부세액공제가 적용되지 않습니다. 전체 상속세 과세표준(분모)은 자동 계산됩니다."
-            >
-              <CurrencyInput
-                label="국외 상속재산 과세표준"
-                hideLabel
-                value={form.foreignInheritanceTaxBase}
-                onChange={(v) => set({ foreignInheritanceTaxBase: v })}
-              />
-            </FieldCard>
-          </div>
+          <ForeignTaxCreditSection form={form} set={set} />
         )}
 
         {/* 단기재상속공제 §30 — 수동 항목 */}
@@ -763,7 +723,9 @@ export function Step4({
         {/* 수동 항목 모두 미체크 시 안내 */}
         {groupCManualVisibleCount === 0 && (
           <p className="text-caption text-gray-600 dark:text-gray-400">
-            외국납부세액공제·단기재상속공제가 해당하면 위 체크리스트에서 선택하세요.
+            {isForeignTaxChipVisible(form, form.decedentType)
+              ? "외국납부세액공제·단기재상속공제가 해당하면 위 체크리스트에서 선택하세요."
+              : "단기재상속공제가 해당하면 위 체크리스트에서 선택하세요. 외국납부세액공제는 거주자가 사망한 경우에만 적용합니다(상증법 §29)."}
           </p>
         )}
       </Step4DeductionGroup>

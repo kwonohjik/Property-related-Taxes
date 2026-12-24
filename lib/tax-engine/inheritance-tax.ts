@@ -298,6 +298,7 @@ export function calcInheritanceTax(
       // §69①1호 — §74 징수유예액도 신고세액공제 기준에서 차감 (STEP 13.1·13.2 재계산도 같은 클로저)
       culturalHeritageDeferredTax: culturalHeritageDeferral.deferredTax,
       heirGiftCreditBasis,
+      decedentType: input.decedentType, // §29 거주자 요건
     });
   let creditResult = runCredits(corporateExemption?.amount ?? 0);
 

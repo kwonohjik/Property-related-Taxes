@@ -54,6 +54,7 @@ import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs
 import { casualtyLossDateMissing } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
+import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
 import { inheritanceSplitPaymentResult } from "./inheritance-split-payment";
 import { inheritancePayableBaseTax } from "./inheritance-split-payment";
@@ -338,6 +339,10 @@ export function validateInheritanceTaxInput(
   // buildInput에서 필드 전부 undefined 전달 → 검증 완전 통과 (UI 통과 ↔ validate 차단 모순 없음).
   const stIssue = shortTermReinheritIssue(input.creditInput, input.deathDate);
   if (stIssue) return stIssue.message;
+
+  // §29 거주자 요건 — ⑫와 같은 leaf
+  const foreignResidency = foreignTaxResidencyIssue(input.creditInput, input.decedentType);
+  if (foreignResidency) return foreignResidency.message;
 
   // §29 외국납부세액공제 교차검증 (상증령 §21①)
   // ⑧ 체크리스트 "foreignTax" 비활성 시 buildInput에서 foreignTaxPaid·foreignInheritanceTaxBase
