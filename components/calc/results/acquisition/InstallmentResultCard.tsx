@@ -4,7 +4,7 @@
  * InstallmentResultCard — 연부취득 신고 일정 카드
  *
  * 설계 문서: docs/02-design/features/acquisition-tax-installment.sync-points.md (동기화 지점 ⑦)
- * 법령 근거: 지방세법 §10의3(연부 과세표준=유상승계)·시행령 §20⑤(취득시기)·§20①(신고 60일)
+ * 법령 근거: 지방세법 §10 단서(연부 과세표준=연부금액)·시행령 §20⑤(취득시기)·§20①(신고 60일)
  *
  * 표시 내용:
  *  - 각 회차 지급일, 신고기한 (지급일 + 60일), D-day
@@ -100,10 +100,18 @@ export function InstallmentResultCard({
   installmentRows,
 }: Props) {
   // 엔진 결과의 스케줄과 폼 rows를 병합하여 amount 정보 보강
-  const scheduleWithAmount = installmentFilingSchedule.map((entry, idx) => {
-    const row = installmentRows?.[idx];
-    const amountStr = row?.amount ?? "";
-    const amount = parseInt(amountStr.replace(/,/g, ""), 10) || 0;
+  // 폼 행은 입력 순서이고 엔진 스케줄은 지급일 순이라 인덱스가 아니라 지급일로 짝짓는다(같은 날 여러 회차는 합계)
+  const amountByDate = new Map<string, number>();
+  for (const row of installmentRows ?? []) {
+    const amount = parseInt(row.amount.replace(/,/g, ""), 10) || 0;
+    amountByDate.set(row.paymentDate, (amountByDate.get(row.paymentDate) ?? 0) + amount);
+  }
+  const countByDate = new Map<string, number>();
+  const scheduleWithAmount = installmentFilingSchedule.map((entry) => {
+    // 같은 날 회차가 여럿이면 합계를 첫 행에만 싣는다(스케줄 행마다 반복 합산 방지)
+    const seen = countByDate.get(entry.paymentDate) ?? 0;
+    countByDate.set(entry.paymentDate, seen + 1);
+    const amount = seen === 0 ? amountByDate.get(entry.paymentDate) ?? 0 : 0;
     return {
       ...entry,
       amount,
@@ -119,13 +127,13 @@ export function InstallmentResultCard({
           연
         </span>
         <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">연부취득 신고 일정</p>
-        <LawArticleModal legalBasis="지방세법 §10의3" label="§10의3" />
-        <LawArticleModal legalBasis="지방세법 시행령 §20⑤" label="시행령 §20⑤" />
+        <LawArticleModal legalBasis={ACQUISITION.INSTALLMENT} label="§10 단서" />
+        <LawArticleModal legalBasis={ACQUISITION.INSTALLMENT_TIMING} label="시행령 §20⑤" />
       </div>
 
       {/* 과세표준 결정 방식 안내 */}
       <div className="text-xs text-amber-700 space-y-1 dark:text-amber-300">
-        <p>각 회차 지급액을 합산하여 과세표준 결정 (지방세법 §10의3 유상승계)</p>
+        <p>각 회차 지급액(연부금액)을 합산하여 과세표준 결정 ({ACQUISITION.INSTALLMENT})</p>
         <p>각 회차 지급일로부터 <strong>60일 이내</strong> 신고·납부 의무 ({ACQUISITION.INSTALLMENT_TIMING}·{ACQUISITION.FILING_DEADLINE})</p>
       </div>
 
@@ -145,7 +153,7 @@ export function InstallmentResultCard({
           </thead>
           <tbody className="divide-y divide-amber-100">
             {scheduleWithAmount.map((entry, idx) => {
-              const showAmount = installmentRows && (parseInt(installmentRows[idx]?.amount?.replace(/,/g, "") ?? "0", 10) || 0) > 0;
+              const showAmount = installmentRows && entry.amount > 0;
               return (
                 <tr key={idx} className="text-foreground">
                   <td className="py-1.5 pr-2">
@@ -183,9 +191,8 @@ export function InstallmentResultCard({
         <div className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-100 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 space-y-1">
           <p className="font-semibold">연부취득 + 다주택 주의사항</p>
           <p>
-            이 결과는 취득 시점 기준 주택 수로 세율을 계산한 합산 간이 계산입니다.
-            각 회차 지급일 시점의 주택 수가 달라 중과세율이 회차별로 다를 수 있습니다.
-            정확한 회차별 세액은 세무사에게 상담하세요.
+            이 결과는 전 회차 합산 간이 계산입니다. 주택 수·중과는 연부금 완납일(그 전에 등기했으면 등기일) 기준으로
+            판정합니다(행정안전부 부동산세제과-1883).
           </p>
         </div>
       )}

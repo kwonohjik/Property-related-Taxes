@@ -4,7 +4,7 @@
  * InstallmentPaymentsSection — 연부취득 회차 입력 섹션
  *
  * 설계 문서: docs/02-design/features/acquisition-tax-installment.sync-points.md
- * 법령 근거: 지방세법 §6 20호, §10의3(과세표준), 시행령 §20⑤(취득시기)
+ * 법령 근거: 지방세법 §6 20호, §10 단서(과세표준), 시행령 §20⑤(취득시기)
  *
  * - amber 섹션 카드 (연부취득 tone)
  * - 회차별 라벨·지급일·지급액 입력
@@ -13,10 +13,11 @@
  */
 
 import { useMemo } from "react";
-import { differenceInMonths, parseISO } from "@/lib/tax-engine/utc-date";
+import { isInstallmentTwoYearsOrMore } from "@/lib/tax-engine/acquisition-installment-util";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 
 // ============================================================
 // 타입
@@ -77,17 +78,13 @@ export function InstallmentPaymentsSection({ installments, contractDate, onChang
     }
 
     const sorted = [...valid].sort((a, b) => a.paymentDate.localeCompare(b.paymentDate));
-    const first = sorted[0].paymentDate;
     const last = sorted[sorted.length - 1].paymentDate;
 
-    // 2년 검증: contractDate 기준 또는 첫 회차 기준 (date-fns로 월·윤년 경계 정확 처리)
-    const refDate = contractDate || first;
-    const diffMonths = differenceInMonths(parseISO(last), parseISO(refDate));
-
+    // 2년 검증: 계산과 같은 술어(계약일 또는 첫 회차 → 마지막 회차, UTC 달력) — 표시 기간도 같은 기산일부터
     return {
       total: sumTotal,
-      isUnder2Years: diffMonths < 24,
-      firstDate: first,
+      isUnder2Years: !isInstallmentTwoYearsOrMore(valid, contractDate),
+      firstDate: contractDate?.trim() || sorted[0].paymentDate,
       lastDate: last,
     };
   }, [installments, contractDate]);
@@ -118,7 +115,7 @@ export function InstallmentPaymentsSection({ installments, contractDate, onChang
       {/* 2년 미만 경고 배너 */}
       {isUnder2Years && (
         <div className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-100 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
-          첫 회차 ~ 마지막 회차 간격이 2년 미만입니다. 연부취득 요건(§6 17호)을 확인하세요.
+          매매계약일(없으면 첫 회차)부터 마지막 회차까지 2년 미만입니다. 연부취득 요건({ACQUISITION.INSTALLMENT_DEFINITION})을 확인하세요.
           2년 미만이면 일반 매매로 계산합니다.
         </div>
       )}

@@ -26,6 +26,7 @@ import { isPre16855MidBracket } from "@/lib/tax-engine/acquisition-housing-rate-
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { isPre16855ContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
+import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { isExemptFromSurcharge_LowValue } from "@/lib/tax-engine/acquisition-surcharge/exclusion";
 import { assessUnsoldApt17hoExclusion } from "@/lib/tax-engine/acquisition-surcharge/exclusion";
 import { assessAcquiredHouseExclusion } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
@@ -498,7 +499,7 @@ export function AcquisitionSidebar({
     }
   } else if (summary.isInstallment && summary.installmentCount) {
     // 연부취득 사이드바 요약
-    summaryItems.push({ label: "취득 방식", value: "연부취득 (§10의3)" });
+    summaryItems.push({ label: "취득 방식", value: `연부취득 (${ACQUISITION.INSTALLMENT})` });
     summaryItems.push({ label: "회차 수", value: `${summary.installmentCount}회차` });
     if (summary.acquisitionValue) {
       summaryItems.push({ label: "회차 합계", value: summary.acquisitionValue });

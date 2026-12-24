@@ -71,8 +71,15 @@ export function assessReplacementReduction(args: ReplacementArgs): ReplacementDe
   }
   // 사치성 판정 기준일은 §20 취득일(분양 경로의 분양계약일 effectiveAcq가 아니다 — 납세의무 성립 시점)
   if (isLuxuryReductionExcluded(input, acquisitionDate)) {
-    reasons.push("고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 지방세특례제한법 §177에 따라 감면 대상에서 제외됩니다.");
-    legalBasis.push(ACQUISITION.REDUCTION_EXCLUDED_PROPERTY);
+    // 대체취득은 특칙 §73②(「지방세법」 제13조제5항에 따른 과세대상 → 취득세 부과), 환매권(§73③)은 §73②가 걸리지 않아 §177
+    const repurchase = input.replacementPath === "repurchase";
+    const basis = repurchase ? ACQUISITION.REDUCTION_EXCLUDED_PROPERTY : ACQUISITION_REPLACEMENT.SECTION_73_2;
+    reasons.push(repurchase
+      ? `고급주택·골프장·고급오락장·고급선박 등 사치성 재산은 ${basis}에 따라 감면 대상에서 제외됩니다.`
+      : `${ACQUISITION.LUXURY_SURCHARGE_PROVISION} 과세대상(고급주택·골프장·고급오락장·고급선박 등 사치성 재산)을 대체취득하면 ${basis}에 따라 감면하지 않고 취득세를 부과합니다.`);
+    // 환매권 경로는 경로를 고른 뒤의 불성립이라 첫 줄도 성립 때와 같이 §73③
+    if (repurchase) legalBasis.splice(0, 1, ACQUISITION_REPLACEMENT.SECTION_73_3);
+    legalBasis.push(basis);
     return fail();
   }
   if (args.acquisitionCause === "auction" || args.acquisitionCause === "exchange") {
@@ -83,7 +90,9 @@ export function assessReplacementReduction(args: ReplacementArgs): ReplacementDe
 
   // §73③ 환매권 행사 매수 — 초과액 단서·기간·지역·부재부동산 요건이 없다(전액 면제 · D-11)
   if (input.replacementPath === "repurchase") {
-    legalBasis.push(ACQUISITION_REPLACEMENT.SECTION_73_3, ACQUISITION_REPLACEMENT.MIN_TAX_EXCLUDED, ruralDecreeListBasis(acquisitionDate, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE_4_3));
+    // 환매권 경로의 근거는 §73③ — 경로 선택 전 불성립 사유가 쓰는 첫 줄 §73①을 바꾼다
+    legalBasis.splice(0, 1, ACQUISITION_REPLACEMENT.SECTION_73_3);
+    legalBasis.push(ACQUISITION_REPLACEMENT.MIN_TAX_EXCLUDED, ruralDecreeListBasis(acquisitionDate, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE, ACQUISITION_REPLACEMENT.RURAL_EXEMPT_REPURCHASE_4_3));
     return {
       isEligible: true, path: "repurchase", amount: acquisitionTax,
       localEducationTaxReduction: args.additional.localEducationTax,

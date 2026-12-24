@@ -75,6 +75,16 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition.ts `INSTALLMENT_TIMING`(⑤)·`INSTALLMENT_REGISTRATION_DATE`(⑭) — 연부 취득일. 본문 실측 2026-12-24(시행 2026-12-03). */
+    id: "LOCAL_DECREE.INSTALLMENT_TIMING_REGISTRATION",
+    citation: "지방세법 시행령 §20⑭",
+    keywords: [
+      "그 사실상의 연부금 지급일을 취득일로 본다",
+      "제1항, 제2항 및 제5항에 따른 취득일 전에 등기 또는 등록을 한 경우에는 그 등기일 또는 등록일에 취득한 것으로 본다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     /** acquisition.ts `BIRTH_CHILDCARE_ONE_HOUSE` — 출산·양육 감면의 1가구 1주택 정의 (조회 2026-12-10, 시행 2026-12-03) */
     id: "LOCAL_DECREE.BIRTH_CHILDCARE_ONE_HOUSE",
     citation: "지방세특례제한법 시행령 §17의4①",

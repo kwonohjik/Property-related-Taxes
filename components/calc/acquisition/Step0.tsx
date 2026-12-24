@@ -263,7 +263,7 @@ export function Step0({
       {!isDeemed && form.acquisitionCause === "purchase" && (
         <ToggleCard
           tone="amber"
-          title="연부취득 (2년 이상 분할 지급, §10의3)"
+          title={`연부취득 (2년 이상 분할 지급, ${ACQUISITION.INSTALLMENT_DEFINITION})`}
           description="매매대금을 2년 이상에 걸쳐 분할 지급하는 방식. 각 회차 지급일마다 별도 신고 의무 발생."
           checked={form.isInstallmentAcquisition ?? false}
           onCheckedChange={(v) => {
@@ -283,10 +283,10 @@ export function Step0({
           }}
           trailing={
             <TaxHelp
-              title="연부취득 (지방세법 §10의3·시행령 §20⑤)"
+              title={`연부취득 (${ACQUISITION.INSTALLMENT}·${ACQUISITION.INSTALLMENT_TIMING})`}
               summary="매매대금을 2년 이상 분할 지급하는 취득. 각 회차마다 별도 신고 의무."
-              details={`## 연부취득이란 (§6 20호)\n매매대금을 취득일부터 **2년 이상**에 걸쳐 분할 지급하는 매매 방식입니다.\n\n## 취득 시기 (시행령 §20⑤)\n각 회차 지급일이 **각각의 취득 시기**입니다.\n계약금 지급일, 중도금 지급일, 잔금 지급일 모두 별개의 취득일이 됩니다.\n\n## 신고·납부 의무 (§20①)\n각 회차 지급일부터 **60일 이내**에 취득세를 신고·납부해야 합니다.\n미신고·지연 시 가산세가 부과됩니다.\n\n## 과세표준 (§10의3 유상승계)\n각 회차의 **사실상 지급액**이 과세표준입니다.\n이 계산기는 모든 회차 합산을 간이 계산합니다.\n\n## 주의사항\n- 분할 지급 기간이 2년 미만이면 연부취득 요건 미충족\n  → 잔금 지급일 기준 일반 매매로 처리됨\n- 등기는 잔금 납부 후 일괄 처리 가능\n- 실무상 각 회차 납부 증빙 보관 필수`}
-              legalBasis="지방세법 §10의3"
+              details={`## 연부취득이란 (${ACQUISITION.INSTALLMENT_DEFINITION})\n매매대금을 취득일부터 **2년 이상**에 걸쳐 분할 지급하는 매매 방식입니다.\n\n## 취득 시기 (시행령 §20⑤)\n각 회차 지급일이 **각각의 취득 시기**입니다.\n계약금 지급일, 중도금 지급일, 잔금 지급일 모두 별개의 취득일이 됩니다.\n\n## 신고·납부 의무 (§20①)\n각 회차 지급일부터 **60일 이내**에 취득세를 신고·납부해야 합니다.\n미신고·지연 시 가산세가 부과됩니다.\n\n## 과세표준 (${ACQUISITION.INSTALLMENT})\n각 회차의 **사실상 지급액(연부금액)**이 과세표준입니다.\n이 계산기는 모든 회차 합산을 간이 계산합니다.\n\n## 주의사항\n- 분할 지급 기간이 2년 미만이면 연부취득 요건 미충족\n  → 잔금 지급일 기준 일반 매매로 처리됨\n- 등기가 마지막 회차 지급일보다 앞서면 그 등기일에 취득한 것으로 봅니다 (${ACQUISITION.INSTALLMENT_REGISTRATION_DATE})\n- 주택 수·중과는 연부금 완납일(그 전 등기면 등기일) 기준입니다\n- 회차 지급일 사이에 세율 구분이나 감면율이 달라지면 이 계산기로 계산할 수 없습니다\n- 실무상 각 회차 납부 증빙 보관 필수`}
+              legalBasis={ACQUISITION.INSTALLMENT}
             />
           }
         >

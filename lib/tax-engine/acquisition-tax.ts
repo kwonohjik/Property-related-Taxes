@@ -32,6 +32,7 @@ import {
 import { determineAcquisitionTiming } from "./acquisition-timing";
 import { resolveHousingRateEra } from "./acquisition-housing-rate-era";
 import { determineTaxBase } from "./acquisition-tax-base";
+import { guardInstallmentEraSplit } from "./acquisition-installment-era-split";
 import {
   decideTaxRate,
   calcLinearInterpolationTax,
@@ -89,6 +90,11 @@ import type { HouseCountResult } from "./house-count/types";
  * @returns 취득세 계산 결과 (취득세 본세 + 농특세 + 지방교육세 + 감면)
  */
 export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxResult {
+  // 연부 — 회차 지급일 사이에 세율 구분·감면율이 달라지면 계산 불가(조심 2016지0555 · 지방세운영과-208)
+  return guardInstallmentEraSplit(input, calcWithFirstHomeLift(input), calcWithFirstHomeLift);
+}
+
+function calcWithFirstHomeLift(input: AcquisitionTaxInput): AcquisitionTaxResult {
   const result = calcAcquisitionTaxOnce(input);
   // 지특법 §36의3① 괄호(§13의2 중과 배제) × 다른 감면 — 생애최초 없이(중과세율) 다시 계산해 견준다(AF-04)
   if (!input.isFirstHome || !appliesFirstHome(result)) return result;

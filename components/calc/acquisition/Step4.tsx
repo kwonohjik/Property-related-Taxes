@@ -1,10 +1,13 @@
 "use client";
 
+import { useMemo } from "react";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
+import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
+import { isLuxuryReductionExcluded } from "@/lib/tax-engine/acquisition-surcharge/luxury";
 import type { FormState } from "./shared";
 
 interface Step4Props {
@@ -27,7 +30,11 @@ export function Step4({
   set,
   isCorporation,
 }: Step4Props) {
-  const isLuxury = form.isLuxuryProperty;
+  // §13⑦ 카드는 §13⑤ 중과 대상 사치성일 때만(2023.3.14. 이후 별장 제외 · 유형·날짜 모르면 유지) — ④ 전송 술어와 같다
+  const isLuxury = useMemo(
+    () => isLuxuryReductionExcluded({ isLuxuryProperty: form.isLuxuryProperty, luxuryType: form.luxuryType }, formAcquisitionDateAnyProperty(form) ?? undefined),
+    [form],
+  );
 
   return (
     <div className="space-y-4">

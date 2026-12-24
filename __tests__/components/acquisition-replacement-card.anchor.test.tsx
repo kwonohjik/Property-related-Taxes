@@ -120,6 +120,17 @@ describe("⑤ 카드 노출", () => {
     cleanup();
     expect(step5(form({ isLuxuryProperty: true, luxuryType: "luxury_housing" })).textContent).toContain("해당 — 감면 제외");
   });
+  it("사치성 칩 라벨 — 대체취득 (§73②) · 환매권 (§177) · 경로 미선택은 조문 없음", () => {
+    expect(step5(form({ replacementPath: "replacement" })).textContent).toContain("사치성 재산(§73②)");
+    cleanup();
+    const rep = step5(form({ replacementPath: "repurchase" })).textContent ?? "";
+    expect(rep).toContain("사치성 재산(§177)");
+    expect(rep).not.toContain("§73②");
+    cleanup();
+    const none = step5(form({ replacementPath: "" })).textContent ?? "";
+    expect(none).toContain("사치성 재산");
+    expect(none).not.toContain("사치성 재산(§");
+  });
   it("2011.1.1. 전 취득이면 범위 밖 안내", () => {
     expect(step5(form({ balancePaymentDate: "2010-12-31" })).textContent).toContain("2011.1.1. 전");
   });

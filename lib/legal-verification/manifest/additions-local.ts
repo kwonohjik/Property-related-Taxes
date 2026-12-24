@@ -48,6 +48,13 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition.ts `INSTALLMENT` — 연부 과세표준(연부금액). 본문 실측 2026-12-24(시행 2026-07-01). */
+    id: "ACQUISITION.INSTALLMENT_TAX_BASE",
+    citation: "지방세법 §10 단서",
+    keywords: ["연부로 취득하는 경우 취득세의 과세표준은 연부금액", "매회 사실상 지급되는 금액"],
+    keywordMode: "ALL",
+  },
+  {
     /** acquisition.ts `LINEAR_RATE` — 6억 초과 9억 이하 주택 세율 산식(§11①8호 나목, MST 282559 실독 2026-11-28) */
     id: "ACQUISITION.LINEAR_RATE",
     citation: "지방세법 §11①8호 나목",
@@ -490,6 +497,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     id: "LOCAL_SPECIAL.REPLACEMENT_73_2_3",
     citation: "지방세특례제한법 §73",
     keywords: [
+      "「지방세법」 제13조제5항에 따른 과세대상을 취득하는 경우",
       "대통령령으로 정하는 부재부동산 소유자가 부동산을 대체취득하는 경우에는 취득세를 부과한다",
       "환매권을 행사하여 매수하는 부동산에 대해서는 취득세를 면제한다",
     ],

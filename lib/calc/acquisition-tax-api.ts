@@ -35,6 +35,9 @@ import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
 import { isInheritanceCause } from "@/lib/calc/acquisition-cause-group";
 import { isGiftLikeCause } from "@/lib/calc/acquisition-cause-group";
 import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
+import { hasAcquisitionDateInput } from "@/lib/calc/acquisition-cause-group";
+import { acquisitionDateFromBody } from "@/lib/calc/acquisition-date-from-body";
+import { isLuxuryReductionExcluded } from "@/lib/tax-engine/acquisition-surcharge/luxury";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 import type { HouseCountInput, OwnedHouseInfo as EngineOwnedHouseInfo, RightAsset, OfficeAsset, PendingAcquisition } from "@/lib/tax-engine/house-count/types";
 import { resolveHouseCount } from "@/lib/tax-engine/house-count/index";
@@ -564,6 +567,9 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     const engineInstallments = formInstallmentPayments(form);
     // reportedPrice는 회차 합산(`formReportedPrice`) — 위 과세 기본 정보에서 이미 실었다
     if (engineInstallments.length > 0) body.installments = engineInstallments;
+    // 연부 매매계약일 — 2년 판정 기산일(⑤ InstallmentPaymentsSection·⑧과 같은 칸). 주택 전용 saleContractDate와 달리 물건 종류 무관
+    const icd = strOrUndef(form.installmentContractDate ?? "");
+    if (icd) body.installmentContractDate = icd;
 
     // 마지막 회차 지급일 → balancePaymentDate 자동 설정 (취득시기 결정용)
     const lastPayment = [...form.installments]
@@ -573,6 +579,15 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     if (lastPayment?.paymentDate) {
       body.balancePaymentDate = lastPayment.paymentDate;
     }
+  }
+
+  // ─── §13⑦ 사치성 + 대도시 법인 — 카드가 보일 때만 싣는다(⑤ Step4와 같은 술어 `isLuxuryReductionExcluded`) ───
+  // 숨은 카드(2023.3.14. 이후 별장 · 사치성 끔)에 남은 값이 엔진 `effectiveCorpMetro`를 거쳐 §15① 단서 × 3을 켜는 경로를 막는다
+  if (
+    body.isCorpMetroSurcharge &&
+    !isLuxuryReductionExcluded(form, hasAcquisitionDateInput(form) ? acquisitionDateFromBody(form.acquisitionCause, body) : undefined)
+  ) {
+    delete body.isCorpMetroSurcharge;
   }
 
   // ─── 토지수용 등 대체취득 감면(지특법 §73) — 취득 시기 칸이 채워진 뒤 · 카드가 보이는 경우만(⑤·⑧과 같은 술어) ───
