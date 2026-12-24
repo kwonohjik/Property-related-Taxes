@@ -7,6 +7,7 @@
  * 서브스키마는 ./transfer-tax-schema-sub.ts 로 분리 (800줄 정책).
  */
 
+import { refineBundleParcels } from "./transfer-tax-schema-parcel-refines";
 import { maxAnnualBasicDeductionUsed } from "@/lib/tax-engine/long-residence-basic-deduction";
 import { refineMixedSaleSplitSingleOnly } from "./transfer-tax-schema-mixed-use";
 import { z } from "zod";
@@ -218,6 +219,7 @@ export const propertySchema = z
     const companions = data.companionAssets ?? [];
     // 겸용 안분 기준·감가상각·건물 귀속 양도비는 단건 겸용 전용(Q-2) — 주 자산 겸용에 컴패니언이 붙으면 막는다.
     if (companions.length > 0) refineMixedSaleSplitSingleOnly(data.mixedUse ?? undefined, ctx, ["mixedUse"]);
+    refineBundleParcels(data, companions, ctx);
     companions.forEach((c, i) => {
       refineMixedSaleSplitSingleOnly(c.mixedUse ?? undefined, ctx, ["companionAssets", i, "mixedUse"]);
       refineUnregisteredSelfFarming(c.isUnregistered, c.reductions, ctx, ["companionAssets", i, "reductions"]);

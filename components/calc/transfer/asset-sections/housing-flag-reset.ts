@@ -63,6 +63,14 @@ export function splitAcquisitionResetPatchForAssetKind(
 }
 
 /**
+ * 다필지 토글(`parcelMode`)은 토지 화면의 칸이다 — 토지에서 **나갈 때** 끈다(필지 목록은 남겨 되돌리면 다시 켤 수 있다). 값이 없으면 빈 patch다.
+ * 켜진 채 남으면 공익수용 보상액 칸이 숨고 ⑧도 요구하지 않아, 함께 양도 자산은 「소득세법 시행령」 §164⑨ 특례가 조용히 빠지고 첫 자산은 API 400으로 막혔다(실측).
+ */
+export function parcelModeResetPatchForAssetKind(asset: Pick<AssetForm, "parcelMode">, nextKind: AssetForm["assetKind"]): Partial<AssetForm> {
+  return asset.parcelMode && nextKind !== "land" ? { parcelMode: false } : {};
+}
+
+/**
  * 주택이 아닌 종류로 바꿀 때 비울 플래그. 주택으로 바꾸는 경우엔 빈 patch —
  * 되돌리면 사용자가 다시 켤 수 있고, 잔재 값을 지울 이유가 없다
  * (`redevSubjectPatchForAssetKind`의 「다른 종류의 잔재는 건드리지 않는다」와 같은 방침).

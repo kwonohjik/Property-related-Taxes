@@ -9,6 +9,7 @@
  * - 가산세는 비교에서 뺀다. route가 가산세 없이 구한 세액을 가산세 기준으로 다시 넣으므로, 두 계산이 같은 감면을 골라야 한다.
  */
 import { isTaxAmountTrack } from "./transfer-reductions/income-deduction-router";
+import { ALL_HYBRID_IDS } from "./transfer-reductions/unsold-hybrid-p3";
 import { GB_CARD_BASE_IDS, baseCardId, purchasedPartParentIdOf } from "./general-building-share-id";
 import type { TransferReduction } from "./types/transfer.types";
 
@@ -29,13 +30,21 @@ export function candidatesByChoice<C extends { type: string; source?: string }>(
   return chosen.length > 0 || choiceOf(row) === "only" ? chosen : candidates;
 }
 
-const mark = (reductions: readonly TransferReduction[], type: string, choice: Choice): TransferReduction[] =>
-  reductions.map((r) => (r.type === type ? ({ ...r, choice } as Marked) : r));
+/**
+ * 고른 감면에 표시한다. 미분양 · 신축주택 특례(`ALL_HYBRID_IDS`)를 골랐으면 다른 특례 행은 뺀다 — 중과 배제 · 소득 차감 · 세액감면 단계가
+ * 모두 목록의 첫 특례만 읽어서, 남겨 두면 고른 것과 다른 특례가 적용된다.
+ */
+const mark = (reductions: readonly TransferReduction[], type: string, choice: Choice): TransferReduction[] => {
+  const dropOthers = ALL_HYBRID_IDS.includes(type) && reductions.some((r) => r.type === type);
+  return reductions
+    .filter((r) => !dropOthers || r.type === type || !ALL_HYBRID_IDS.includes(r.type))
+    .map((r) => (r.type === type ? ({ ...r, choice } as Marked) : r));
+};
 
 /** 고를 수 있는 세액감면 유형 — 둘 이상일 때만 비교한다. 이미 정한 입력이면 빈 목록. */
 function choicesOf(reductions: readonly TransferReduction[] | undefined): string[] {
   if (!reductions || reductions.some((r) => choiceOf(r) !== undefined)) return [];
-  // 5년 이내 하이브리드도 세액감면이다. 5년 뒤면 후보가 되지 않는다.
+  // 미분양 · 신축주택 특례는 5년 이내면 세액감면, 5년 뒤면 소득 차감이다 — 어느 쪽이든 특례끼리는 하나만 적용하므로 함께 비교한다.
   const types = [...new Set(reductions.map((r) => r.type).filter((t) => isTaxAmountTrack(t, true)))].sort();
   return types.length >= 2 ? types : [];
 }

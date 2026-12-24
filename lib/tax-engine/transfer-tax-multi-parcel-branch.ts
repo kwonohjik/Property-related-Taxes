@@ -31,6 +31,7 @@ import { ruralSurtaxUnknownStep } from "./transfer-tax-rural-surtax";
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
 import { filingRateEcho } from "./transfer-tax-rate-clause";
 import { resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
+import type { NonBusinessLandJudgment } from "./non-business-land";
 
 // ============================================================
 // H-MP: handleMultiParcelBranch — 다필지 분리 계산 (소령 §166)
@@ -46,6 +47,7 @@ export interface MultiParcelBranchContext {
   multiHouseSurchargeResult: MultiHouseSurchargeResult | undefined;
   pre1990LandResult: Pre1990LandValuationResult | undefined;
   carryoverDetail: CarryoverTaxationDetail | undefined;
+  nonBusinessLandJudgment: NonBusinessLandJudgment | undefined;
   /** 다필지 필지별 취득가액 override (options.acquisitionOverridesByAssetId). 없으면 기존 동작. */
   options?: TransferTaxAcquisitionOptions;
 }
@@ -65,6 +67,7 @@ export function handleMultiParcelBranch(
     multiHouseSurchargeResult,
     pre1990LandResult,
     carryoverDetail,
+    nonBusinessLandJudgment,
     options,
   } = ctx;
 
@@ -386,6 +389,9 @@ export function handleMultiParcelBranch(
      */
     ...(pre1990LandResult ? { pre1990LandValuationDetail: pre1990LandResult } : {}),
     ...(carryoverDetail ? { carryoverTaxationDetail: carryoverDetail } : {}),
+    // 🔴 세액에 닿는 echo — 집계(`transfer-tax-aggregate-asset-records.ts` `nblOverride`)가 이 판정으로 세율군을 정한다. 빠지면 체크박스 원시값이 쓰여
+    //   정밀판정이 «사업용»·«부분 초과»인 다필지 토지가 함께 양도에서 전량 비사업용으로 과세됐다(단건은 정상).
+    ...(nonBusinessLandJudgment ? { nonBusinessLandJudgmentDetail: nonBusinessLandJudgment } : {}),
     ...(multiHouseSurchargeResult
       ? { multiHouseSurchargeDetail: multiHouseSurchargeResult }
       : {}),

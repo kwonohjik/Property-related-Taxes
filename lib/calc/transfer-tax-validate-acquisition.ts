@@ -152,8 +152,7 @@ function validateAssetAcquisitionBranches(
   if (conversionError) return conversionError;
 
   // 다필지 × 부담부증여는 지원하지 않는다 — 부담부증여 칸을 다 채운 뒤에 막히지 않게 전용 검증보다 앞에 둔다(⑫ `refineParcelNoBurdenedGift`와 같은 문구).
-  //   함께 양도 둘째 이후 자산은 제외 — 다필지 토글이 없고 ④가 필지를 싣지 않는다(저장된 옛 `parcelMode`).
-  if (!isNonPrimaryAsset && isParcelBurdenedGiftUnsupported(asset)) return fieldError("transferType", `${label}: ${PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE}`);
+  if (isParcelBurdenedGiftUnsupported(asset)) return fieldError("transferType", `${label}: ${PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE}`);
 
   // ── 부담부증여 (소령 §159 + 증여세 통합 §53·§47②) — 별도 모듈로 분리 (800줄 정책, 2026-05-12) ──
   // 함께 양도 자산은 토글 C(주택·건물 토지·건물 취득일 다름)를 꺼진 것으로 읽는다 — ④·⑤와 같은 함수(2026-10-27 실측: 켜진 것으로 읽어 통과 → 서버 400).
@@ -374,8 +373,7 @@ function validateAssetAcquisitionBranches(
   if (isMixedCarryoverUnsupported(asset)) return fieldError("acquisitionCause", `${label}: ${MIXED_USE_CARRYOVER_UNSUPPORTED_MESSAGE}`);
   // 다필지 × 이월과세도 같다 — 아래 이월과세 분기가 다필지 검증보다 먼저 반환해 통과했고, 다필지 분기가 §97의2를 읽지 않아 조용히 무시했다
   //   (계획서 `docs/00-pm/parcel-carryover-gift.plan.md` Q-1 a · ⑫ `refineParcelNoCarryover`와 같은 술어·문구).
-  //   함께 양도 둘째 이후 자산은 제외 — 다필지 토글이 없고 ④가 필지를 싣지 않아 이월과세가 정상 계산된다(리뷰 LOW-2 · 저장된 옛 `parcelMode`).
-  if (!isNonPrimaryAsset && isParcelCarryoverUnsupported(asset)) return fieldError("acquisitionCause", `${label}: ${PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE}`);
+  if (isParcelCarryoverUnsupported(asset)) return fieldError("acquisitionCause", `${label}: ${PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE}`);
 
   // ── 이월과세(증여) 전용 검증 — carryover_gift 시 일반 취득 검증 스킵 (본체는 transfer-tax-validate-carryover-asset.ts, 800줄 정책) ──
   if (asset.acquisitionCause === "carryover_gift") {
@@ -464,25 +462,8 @@ function validateAssetAcquisitionBranches(
 
   // 1) 다필지 모드는 별도 검증
   if (isParcelMode) {
-    /**
-     * A12(2026-09-02): **컴패니언(함께양도 2번째 이후) 자산의 다필지는 미지원**이다.
-     *
-     * ⑤는 토글을 렌더하고 ⑧은 필지별 입력을 **필수로 요구**하는데, ④ `buildAssetPayload`는
-     * `parcels`를 만들지 않고 ⑫ `companionAssetSchema`에도 그 키가 없어 **입력이 통째로
-     * 사라진다**(실측 2,173,600 ~ 15,488,000원, 필지 간 취득시기 격차에 비례).
-     *
-     * 사용자 결정(2026-09-02)에 따라 **명시 차단**으로 확정한다. 정식 지원은 ⑫⑬⑭ 3계층
-     * 신설이 필요한 신규 기능 규모이고, 채택 시 컴패니언에도 `firstParcelAcqDate` 규약(A15)을
-     * 맞춰야 같은 입력이 primary/companion 위치에 따라 다른 세액을 내지 않는다.
-     *
-     * ⚠️ **⑤ 토글을 숨기는 것만으로는 부족하다** — 이미 `parcelMode: true`가 저장된 stale
-     *    세션 폼은 토글이 사라진 채 `validateParcelMode`만 계속 돌아 「화면에 없는 칸을
-     *    입력하라」가 된다(`feedback_new_asset_field_stale_sessionstorage_guard`).
-     *    그래서 ⑤ 게이트와 ⑧ 차단을 **함께** 넣는다.
-     */
-    if (isNonPrimaryAsset)
-      return `${label}: 함께양도 자산은 다필지(환지·합병) 입력을 지원하지 않습니다. 다필지 토지는 첫 번째 자산으로 옮기거나 「여러 필지를 각각 다른 시기에 취득」을 해제하세요.`;
-    return validateParcelMode(asset, formTransferDate);
+    // 둘째 이후 자산은 어느 자산의 필지인지 문구에 밝힌다(첫 자산은 종전 문구).
+    return validateParcelMode(asset, formTransferDate, isNonPrimaryAsset ? `${label}: ` : "");
   }
 
   // 2) 면적 시나리오

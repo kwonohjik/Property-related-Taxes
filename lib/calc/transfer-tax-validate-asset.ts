@@ -18,6 +18,8 @@
  * 799 → 697줄 (2026-08-07, 상가 3블록 위임 — 트리거 800 직하라 여유분 확보).
  */
 
+import { PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE } from "./companion-parcels";
+import { isMultiParcelLand } from "./multi-parcel-sec163-9";
 import { validateHousingExcessGrace } from "./transfer-tax-validate-housing-excess-grace";
 import { buildingStdTransferPartsError } from "./building-std-two-parts";
 import { derivedSaleStdKind } from "./building-std-two-parts";
@@ -332,6 +334,10 @@ export function validateAssetEntry(
         );
       }
     }
+    // Q-1 a — 주택부수토지 카드 × 다필지는 배율 이내·초과로 나눌 때 필지 목록이 양쪽에 복제된다(⑫ `refineBundleParcels`와 같은 문구).
+    //   첫 자산이 부수토지인 구성은 위 역방향 차단이 받는다.
+    if (index > 0 && hasHousingInBundle && a.landNature === "appurtenant" && isMultiParcelLand(a))
+      return fieldError("landNature", `${label}: ${PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE}`);
     // #18 하위 1 — 부수토지로 선언한 토지는 면적이 있어야 배율 이내인지(비과세·표2 대상)와 12억 고가주택 판정 합계를 가를 수 있다.
     //   ④(`transfer-tax-api-companion-payload.ts`)가 `areaM2`로 싣는 식과 **같은 식**(양도면적 우선, 없으면 취득면적)이다 — 3중 패턴.
     if (hasHousingInBundle && a.landNature === "appurtenant") {
