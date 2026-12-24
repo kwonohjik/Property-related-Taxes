@@ -248,7 +248,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     const passbookErr = passbookEchoIssue(form.deathDate || undefined, form.presumedItems);
     if (passbookErr) errors.push(passbookErr);
     for (const it of form.presumedItems) {
-      const itemErr = presumedItemIssue(it);
+      const itemErr = presumedItemIssue(it, form.deathDate || undefined);
       if (itemErr) errors.push(itemErr);
     }
   }
