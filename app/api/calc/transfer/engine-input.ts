@@ -274,7 +274,7 @@ export function buildTransferEngineInput(
         }
       : undefined,
     // 감면 매핑 — route-reductions-mapper.ts로 분리 (800줄 정책, 2026-06-11)
-    reductions: mapReductionsToEngine(data.reductions),
+    reductions: mapReductionsToEngine(data.reductions, data.filedFrom2027),
     annualBasicDeductionUsed: data.annualBasicDeductionUsed,
     priorReductionUsage: data.priorReductionUsage ?? [],
     // P5 모드 2 (⑭): string 일자 → Date 변환 — 다건 route와 같은 leaf

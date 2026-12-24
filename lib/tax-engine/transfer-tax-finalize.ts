@@ -138,6 +138,7 @@ export interface FinalizeResult {
   newHousingReductionDetail: TransferTaxResult["newHousingReductionDetail"];
   publicExpropriationDetail: TransferTaxResult["publicExpropriationDetail"];
   gbDesignatedLandDetail: TransferTaxResult["gbDesignatedLandDetail"];
+  publicRentalLandDetail: TransferTaxResult["publicRentalLandDetail"];
   replacementLandDetail: TransferTaxResult["replacementLandDetail"];
   selfFarmingReductionDetail: TransferTaxResult["selfFarmingReductionDetail"];
   rental97TaxDetail: TransferTaxResult["rental97TaxDetail"];
@@ -241,6 +242,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
     newHousingReductionDetail,
     publicExpropriationDetail,
     gbDesignatedLandDetail,
+    publicRentalLandDetail,
     replacementLandDetail,
     selfFarmingReductionDetail,
     rental97TaxDetail,
@@ -500,6 +502,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
     newHousingReductionDetail,
     publicExpropriationDetail,
     gbDesignatedLandDetail,
+    publicRentalLandDetail,
     replacementLandDetail,
     selfFarmingReductionDetail,
     rental97TaxDetail,

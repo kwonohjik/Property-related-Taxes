@@ -33,6 +33,7 @@ import {
 } from "./TransferReductionRows";
 import { ReplacementLand77_2DetailCard } from "./ReplacementLand77_2DetailCard";
 import { GbDesignatedLand77_3DetailCard } from "./GbDesignatedLand77_3DetailCard";
+import { PublicRentalLand97_10DetailCard } from "./PublicRentalLand97_10DetailCard";
 import { UsageConversionDetailCard } from "./UsageConversionDetailCard";
 import { ReductionOverlapExclusionBanner } from "./ReductionOverlapExclusionBanner";
 import type { UnsoldHybridResult } from "@/lib/tax-engine/types/transfer.types";
@@ -145,6 +146,7 @@ export function hasReductionDetailCards(
     !!result.publicExpropriationDetail ||
     !!result.replacementLandDetail ||
     !!result.gbDesignatedLandDetail ||
+    !!result.publicRentalLandDetail ||
     !!(result.specialHouseExclusionDetail &&
       result.specialHouseExclusionDetail.entries.length > 0)
   );
@@ -181,6 +183,7 @@ export function ReductionDetailCards({
   const peExcluded = !!result.publicExpropriationDetail && wasCandidate(result.publicExpropriationDetail) && excludedByOverlap("public_expropriation");
   const rlExcluded = !!result.replacementLandDetail && wasCandidate(result.replacementLandDetail) && excludedByOverlap("replacement_land_comp");
   const gbExcluded = !!result.gbDesignatedLandDetail && wasCandidate(result.gbDesignatedLandDetail) && excludedByOverlap("gb_designated_land");
+  const prlExcluded = !!result.publicRentalLandDetail && wasCandidate(result.publicRentalLandDetail) && excludedByOverlap("public_rental_land", "public_rental_land_prior");
   const hasAny = hasReductionDetailCards(result);
   if (!hasAny) return null;
   /**
@@ -359,6 +362,19 @@ export function ReductionDetailCards({
             taxBase={taxBase}
             aggregatedContext={aggregatedContext}
             excludedByOverlap={gbExcluded}
+            appliedReductionAmount={appliedReductionAmount}
+          />
+        </>
+      )}
+      {result.publicRentalLandDetail && (
+        <>
+          {prlExcluded && <ReductionOverlapExclusionBanner appliedType={appliedReductionType!} />}
+          <PublicRentalLand97_10DetailCard
+            detail={result.publicRentalLandDetail}
+            calculatedTax={calculatedTax}
+            taxBase={taxBase}
+            aggregatedContext={aggregatedContext}
+            excludedByOverlap={prlExcluded}
             appliedReductionAmount={appliedReductionAmount}
           />
         </>

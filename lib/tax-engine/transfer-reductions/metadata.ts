@@ -1,5 +1,5 @@
 /**
- * 양도세 감면 24개 조문 메타데이터
+ * 양도세 감면 25개 조문 메타데이터
  *
  * 단일 source of truth — UI 펼침 패널 라벨/카운터, 라우터 분기, 효과 카테고리 분류에 사용.
  * Phase 2 본격 구현 시 각 항목에 대응하는 개별 모듈(`new-99-3.ts` 등)로 분기 로직 이관.
@@ -322,6 +322,15 @@ export const REDUCTION_METADATA: Record<TransferReductionId, ReductionMetadata> 
     effectCategory: "tax_amount",
     uiLabel: "§77의2 — 대토보상 과세특례",
     effectLabel: "대토보상분 40% 세액감면 · 연간 한도 2억 (과세이연 별도)",
+    isFullyImplemented: true,
+  },
+  public_rental_land: {
+    id: "public_rental_land",
+    article: TRANSFER_REDUCTION_ARTICLE.PUBLIC_RENTAL_LAND,
+    category: "standalone",
+    effectCategory: "tax_amount",
+    uiLabel: "§97의10 — 공공매입임대주택 건설용 토지 감면",
+    effectLabel: "15% (2027.1.1. 전 양도 10%) · 2028.12.31.까지 양도",
     isFullyImplemented: true,
   },
 };

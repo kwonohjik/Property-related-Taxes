@@ -109,7 +109,7 @@ const house = (transferDate: string) =>
   });
 const landInput = (transferDate: string) =>
   baseTransferInput({
-    propertyType: "land", transferPrice: 1_000_000_000, acquisitionPrice: 500_000_000, transferDate: D(transferDate), acquisitionDate: D("2014-01-01"),
+    propertyType: "land", isNonBusinessLand: true, transferPrice: 1_000_000_000, acquisitionPrice: 500_000_000, transferDate: D(transferDate), acquisitionDate: D("2014-01-01"),
     residencePeriodMonths: 0, isOneHousehold: true, householdHousingCount: 0, isRegulatedArea: false,
   });
 const aggregate = (transferDate: string) =>
@@ -123,7 +123,7 @@ const aggregate = (transferDate: string) =>
     } as unknown as AggregateTransferInput,
     RATES,
   );
-const SURCHARGE_AND_LAND = ["surcharge_relief", "public_rental_land"];
+const SURCHARGE_AND_LAND = ["surcharge_relief", "non_business_land"];
 
 describe("단건 — TransferTaxResultView", () => {
   it("2027년 중과 주택: 화면·PDF에 한 번씩", () => {
@@ -152,8 +152,8 @@ describe("다건 — MultiTransferTaxResultView", () => {
     const { container } = render(<MultiTransferTaxResultView result={agg} properties={properties} taxYear={D(transferDate).getUTCFullYear()} />);
     return { agg, text: container.textContent ?? "" };
   };
-  it("2027년: 화면·PDF에 한 번씩", () => {
-    const { agg, text } = view("2027-06-01");
+  it("2028년: 화면·PDF에 한 번씩", () => {
+    const { agg, text } = view("2028-06-01");
     expectOnce(text, agg.lawChangeNotices, SURCHARGE_AND_LAND);
     expectOnce(pdfTextFromView(), agg.lawChangeNotices, SURCHARGE_AND_LAND);
   });
@@ -171,8 +171,8 @@ describe("일괄 — BundledAllocationCard", () => {
     const { container } = render(<BundledAllocationCard aggregated={agg} apportionment={apportionment as never} formData={formData} />);
     return { agg, text: container.textContent ?? "" };
   };
-  it("2027년: 화면·PDF에 한 번씩 — 단건 형태로 바꾸는 어댑터가 고지를 버리지 않는다", () => {
-    const { agg, text } = view("2027-06-01");
+  it("2028년: 화면·PDF에 한 번씩 — 단건 형태로 바꾸는 어댑터가 고지를 버리지 않는다", () => {
+    const { agg, text } = view("2028-06-01");
     expectOnce(text, agg.lawChangeNotices, SURCHARGE_AND_LAND);
     expectOnce(pdfTextFromView(), agg.lawChangeNotices, SURCHARGE_AND_LAND);
   });

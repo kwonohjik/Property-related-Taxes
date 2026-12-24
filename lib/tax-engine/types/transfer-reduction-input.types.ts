@@ -84,6 +84,10 @@ export type TransferReduction =
       /** 취득일~triggerDate 소재지 거주 요건 충족 */
       residedFromAcqToTrigger: boolean;
     }
+  | ({
+      // 조특법 §97의10 — 공공매입임대주택 건설 목적 토지 (15% / 종전 10%)
+      type: "public_rental_land";
+    } & import("../public-rental-land-reduction").PublicRentalLandFacts)
   | {
       // 조특법 §77의2 — 대토보상 과세특례 (40% 세액감면 모드, P3a)
       type: "replacement_land_comp";

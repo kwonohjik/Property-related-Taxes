@@ -590,6 +590,8 @@ export interface TransferTaxResult {
    * reductions에 gb_designated_land 유형 포함 시만 세팅. 40%/25%/비적격 판정 표시용.
    */
   gbDesignatedLandDetail?: GbDesignatedLandResult;
+  /** 공공매입임대주택 건설용 토지 감면 상세 (조특법 §97의10) — reductions에 public_rental_land가 있을 때만 */
+  publicRentalLandDetail?: import("../public-rental-land-reduction").PublicRentalLandResult;
   /**
    * 대토보상 과세특례 상세 결과 (조특법 §77의2 — 40% 세액감면 모드)
    * reductions에 replacement_land_comp 유형 포함 시만 세팅.
@@ -733,6 +735,7 @@ export type TransferReductionDetailSource = Pick<
   | "publicExpropriationDetail"
   | "replacementLandDetail"
   | "gbDesignatedLandDetail"
+  | "publicRentalLandDetail"
   | "specialHouseExclusionDetail"
 >;
 

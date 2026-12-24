@@ -1,5 +1,5 @@
 /**
- * 양도세 감면 24개 조문 — 공용 메타·시한·게이트 배럴 + 평가기 re-export
+ * 양도세 감면 25개 조문 — 공용 메타·시한·게이트 배럴 + 평가기 re-export
  *
  * **진입점은 하나가 아니다.** 효과 유형별로 4계열이 각각 진입점이다:
  *   - 세액감면형   → `calcReductions` (transfer-tax-reductions-calc.ts)
@@ -31,6 +31,7 @@ export {
   isGbClaimRouteAllowedForAssetKind,
   assetKindGateReason,
   assetKindGateMessage,
+  PUBLIC_RENTAL_LAND_KIND_REASON,
   reductionAssetKindFromWire,
   stripAssetKindGatedReductions,
   type ReductionAssetKind,

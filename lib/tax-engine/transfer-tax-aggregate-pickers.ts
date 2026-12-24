@@ -10,6 +10,8 @@
  */
 import type { calculateTransferTax } from "./transfer-tax";
 import { TRANSFER } from "./legal-codes";
+import { TRANSFER_AMENDMENT_2027 } from "./legal-codes/transfer-amendment-2027";
+import { PUBLIC_RENTAL_LAND_PRIOR } from "./public-rental-land-reduction";
 import { REDUCTION_METADATA } from "./transfer-reductions/metadata";
 import type { TransferReductionId } from "./transfer-reductions/types";
 import { applyGeneralProgressive } from "./transfer-tax-aggregate-helpers";
@@ -106,6 +108,7 @@ export function pickReductionDetails(r: SingleResult): TransferReductionDetailSo
     publicExpropriationDetail: r.publicExpropriationDetail,
     replacementLandDetail: r.replacementLandDetail,
     gbDesignatedLandDetail: r.gbDesignatedLandDetail,
+    publicRentalLandDetail: r.publicRentalLandDetail,
     specialHouseExclusionDetail: r.specialHouseExclusionDetail,
   };
 }
@@ -292,6 +295,8 @@ export function resolveTypeLegalBasis(type: string): string {
       return TRANSFER.REDUCTION_GB_DESIGNATED_LAND;
     case "replacement_land_comp":
       return TRANSFER.REDUCTION_REPLACEMENT_LAND;
+    case PUBLIC_RENTAL_LAND_PRIOR: // 결과 전용 id — metadata에 없다(`public_rental_land`는 아래 metadata가 답한다)
+      return TRANSFER_AMENDMENT_2027.PUBLIC_RENTAL_LAND;
     default: {
       /**
        * 🔴 위 switch는 **legacy id만** 열거해 신규 조문 id가 전부 여기로 떨어졌다 —

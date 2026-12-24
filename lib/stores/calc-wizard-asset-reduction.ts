@@ -103,6 +103,14 @@ export type AssetReductionForm =
       /** 대토(토지) 보상액 (원) */
       rlLandComp: string;
     }
+  | {
+      // 조특법 §97의10 — 공공매입임대주택 건설 목적 토지. 신고 시기는 폼-전역 `filedFrom2027`(중과 완화와 공용)이다.
+      type: "public_rental_land";
+      /** 양수인 · 토지 용도 · 거주자 요건 */
+      prlQualified: "" | "yes" | "no" | "unknown";
+      /** 부칙 §59② 선택 — 2026.8.13.~12.31. 양도이고 2027.1.1. 이후 신고할 때만 묻는다 */
+      prlRule: "" | "amended" | "prior";
+    }
   // ── Phase 2 (2026-05-06): §99의3 신축주택 과세특례 본격 구현 ──
   // 설계: docs/02-design/features/transfer-reduction-99-3.engine.design.md
   | {

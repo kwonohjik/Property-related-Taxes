@@ -12,7 +12,11 @@ import { toEngineAptDeadlineExtension } from "@/lib/api/transfer-route-multi-hou
 
 type ReductionPayload = z.infer<typeof reductionSchema>;
 
-export function mapReductionsToEngine(reductions: ReductionPayload[]): TransferReduction[] {
+/** `filedFrom2027` — 신고 단위 값(2027.1.1. 이후 예정 · 확정신고 여부). 조특법 §97의10 부칙 §59② 판정에만 쓴다. */
+export function mapReductionsToEngine(
+  reductions: ReductionPayload[],
+  filedFrom2027?: "yes" | "no" | "unknown",
+): TransferReduction[] {
   return reductions.map((r): TransferReduction => {
     if (r.type === "public_expropriation") {
       return { ...r, businessApprovalDate: new Date(r.businessApprovalDate) };
@@ -24,6 +28,7 @@ export function mapReductionsToEngine(reductions: ReductionPayload[]): TransferR
         businessApprovalDate: r.businessApprovalDate ? new Date(r.businessApprovalDate) : undefined,
       };
     }
+    if (r.type === "public_rental_land") return { ...r, filedFrom2027 };
     if (r.type === "gb_designated_land") {
       return {
         ...r,

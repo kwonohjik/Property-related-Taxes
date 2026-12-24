@@ -2,7 +2,7 @@
 /**
  * 양도세 감면 통합 패널 (Round 8, 2026-05-06)
  *
- * 5개 카테고리(자경/장기임대/신축/미분양/공익) + 세부 조문 24개 통합 UI.
+ * 5개 카테고리(자경/장기임대/신축/미분양/공익) + 세부 조문 25개 통합 UI.
  * - standalone(자경·공익): 단일 체크박스 (펼침 X) — 본격 입력은 Step5 서브패널에 위임
  * - 그룹(장기임대·신축·미분양): 펼침 헤더 + 활성/전체 카운터 + 라디오 그룹
  * - 라디오 같은 항목 재클릭 시 해제 (사용자 결정사항 #5 (b))
@@ -45,6 +45,7 @@ import {
   isReductionCategoryAllowedForAssetKind,
   getReductionsByCategory,
   isReductionAllowedForAssetKind,
+  PUBLIC_RENTAL_LAND_KIND_REASON,
   hasArticleExceptionInCategory,
   type TransferReductionId,
   type ReductionCategory,
@@ -54,6 +55,7 @@ import {
   STANDALONE_LABELS,
   getStandaloneDefault,
   toggleGroupRadio,
+  type StandaloneReductionType,
 } from "./UnifiedReductionPanel-defaults";
 
 // ============================================================================
@@ -246,7 +248,7 @@ export function UnifiedReductionPanel({ asset, assetIndex = 0, transferDate, onC
   const assetPhdSnapshot = useMemo(() => buildAssetPhdSnapshot(asset), [asset]);
 
   // ── standalone 토글(자경·공익) ──
-  function toggleStandalone(type: "self_farming" | "public_expropriation" | "gb_designated_land" | "replacement_land_comp") {
+  function toggleStandalone(type: StandaloneReductionType) {
     const has = reductionsRef.current.some((r) => r.type === type);
     if (has) {
       commitReductions(reductionsRef.current.filter((r) => r.type !== type));
@@ -547,6 +549,15 @@ export function UnifiedReductionPanel({ asset, assetIndex = 0, transferDate, onC
         checked={reductions.some((r) => r.type === "replacement_land_comp")}
         onToggle={() => toggleStandalone("replacement_land_comp")}
       />
+
+      {/* ── 공공매입임대주택 건설용 토지 §97의10 (standalone) ── */}
+      <StandaloneCheckbox
+        type="public_rental_land"
+        checked={reductions.some((r) => r.type === "public_rental_land")}
+        onToggle={() => toggleStandalone("public_rental_land")}
+        allowed={isReductionAllowedForAssetKind("public_rental_land", asset.assetKind)}
+        disabledReason={PUBLIC_RENTAL_LAND_KIND_REASON}
+      />
     </div>
   );
 }
@@ -562,7 +573,7 @@ function StandaloneCheckbox({
   allowed = true,
   disabledReason,
 }: {
-  type: "self_farming" | "public_expropriation" | "gb_designated_land" | "replacement_land_comp";
+  type: StandaloneReductionType;
   checked: boolean;
   onToggle: () => void;
   /** 자산 종류 게이트 — false면 신규 선택을 막는다 */

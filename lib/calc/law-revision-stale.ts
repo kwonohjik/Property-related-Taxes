@@ -58,12 +58,20 @@ function anyRowAffected(rows: Row[] | undefined, input: StoredInput): boolean {
   });
 }
 
+/** 「공공매입임대 토지 감면을 계산하지 않습니다」 고지가 저장된 결과(2026.8.13. 이후 토지 · 표지 1~6) — 지금은 계산한다(PR-7). */
+function hasRetiredNotice(rd: StoredResult): boolean {
+  return [rd, rd.result, rd.aggregated].some((r) =>
+    ((r as { lawChangeNotices?: { id: string }[] } | undefined)?.lawChangeNotices ?? []).some((n) => n.id === "public_rental_land"),
+  );
+}
+
 /** 개정이 닿는 양도인데 계산 기준 표지가 지금보다 낮을 때 저장한 결과인가. 판정할 값이 없으면 false. */
 export function needsLawRevisionRecalc(record: CalculationRecord): boolean {
   if (record.taxType !== "transfer") return false;
   const rd = record.resultData as StoredResult | null;
   const input = (record.inputData ?? {}) as StoredInput;
   if (!rd || (rd.lawRevisionLevel ?? 0) >= CURRENT_LAW_REVISION_LEVEL) return false;
+  if (hasRetiredNotice(rd)) return true;
   switch (rd.mode) {
     case "single": {
       const r = rd.result as Partial<TransferTaxResult> | undefined;

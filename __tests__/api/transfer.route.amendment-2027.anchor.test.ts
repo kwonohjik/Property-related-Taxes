@@ -2,7 +2,7 @@
  * 2026.12.22. 공포 개정세법 고지·계산 기준 표지 — 폼 → ④ → ⑫ → route 응답 (계획서 transfer-2027-amendment §6.1 PR-1)
  *
  * - 표지(`lawRevisionLevel`)가 네 갈래 응답(단건·일괄·겸용·다건)에 모두 실린다 — 빠지면 새 결과가 이력에서 「개정 전 기준 계산」으로 표시된다.
- * - 건물에 딸린 토지 파트에는 공공매입임대 토지 고지가 붙지 않는다(일반건물·겸용 함께 양도).
+ * - 사업용 토지 파트에는 토지 고지가 붙지 않는다(일반건물·겸용 함께 양도).
  */
 import { describe, it, expect, vi } from "vitest";
 import { NextRequest } from "next/server";
@@ -58,10 +58,10 @@ const calc = (transferDate: string, ...assets: AssetForm[]) => post(SINGLE, buil
 
 describe("계산 기준 표지와 고지", () => {
   it("단건 토지", async () => {
-    const d = await calc("2027-06-01", asset(1, LAND));
+    const d = await calc("2028-06-01", asset(1, { ...LAND, isNonBusinessLand: true }));
     expect(d.mode).toBe("single");
     expect(d.lawRevisionLevel).toBe(CURRENT_LAW_REVISION_LEVEL);
-    expect(ids(d.result)).toEqual(["public_rental_land"]);
+    expect(ids(d.result)).toEqual(["non_business_land"]);
   });
   it("일반건물 — 토지 파트가 있어도 2026-12-01·2027년 고지 없음, 비사업용 아님 2028년도 없음", async () => {
     for (const td of ["2026-12-01", "2027-06-01", "2028-06-01"]) {
@@ -89,9 +89,9 @@ describe("계산 기준 표지와 고지", () => {
     expect(ids(together.aggregated)).toEqual(["long_residence_deduction", "usage_conversion"]);
   });
   it("다건", async () => {
-    const body = buildTransferTaxRequestBody(form("2027-06-01", [asset(1, LAND)])) as Record<string, unknown>;
-    const d = await post(MULTI, { taxYear: 2027, annualBasicDeductionUsed: 0, basicDeductionAllocation: "EARLIEST_TRANSFER", properties: [{ propertyId: "p1", propertyLabel: "양도 1번", ...body }] });
+    const body = buildTransferTaxRequestBody(form("2028-06-01", [asset(1, { ...LAND, isNonBusinessLand: true })])) as Record<string, unknown>;
+    const d = await post(MULTI, { taxYear: 2028, annualBasicDeductionUsed: 0, basicDeductionAllocation: "EARLIEST_TRANSFER", properties: [{ propertyId: "p1", propertyLabel: "양도 1번", ...body }] });
     expect(d.lawRevisionLevel).toBe(CURRENT_LAW_REVISION_LEVEL);
-    expect(ids(d)).toEqual(["public_rental_land"]);
+    expect(ids(d)).toEqual(["non_business_land"]);
   });
 });

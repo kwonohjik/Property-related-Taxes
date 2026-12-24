@@ -108,7 +108,7 @@ export function expandMultiGeneralBuildings(
       // 부담부증여(소령 §159) — 단건 축 B와 같이 지분마다 그 지분의 §159 정보로 카드를 만든다(채무 지분 안분 · 평가액은 지분율로 축소).
       //   부담부증여 × 이월과세 지분은 카드 세트 A·B를 만들어 비교 단위로 넘긴다 — 단건 지분 경로와 같은 함수(`buildShareScenarioPieces`).
       const burdened = item.transferType === "burdened_gift" ? { date: item.transferDate } : undefined;
-      const ctx = { transferDate: item.transferDate, totalTransferPrice, primaryReductions: item.reductions, burdened };
+      const ctx = { transferDate: item.transferDate, totalTransferPrice, primaryReductions: item.reductions, burdened, filedFrom2027: item.filedFrom2027 };
       const { piecesB, piecesA, drafts, firstIsCarryover } = buildShareScenarioPieces(list, ctx, prices, (i) => shareCardSuffix(assetId, i));
       const cards = piecesB.flatMap((p) => p.items);
       // 결과 상세 — 단건 축 B 집계(`transfer-tax-aggregate-once.ts`)와 같은 두 함수: 물건 전체 §159·증여세 1회 + 취득 열은 (채택된) 지분 카드 합.

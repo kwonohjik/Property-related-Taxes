@@ -23,10 +23,6 @@ const Y2028 = Date.UTC(2028, 0, 1);
 const Y2029 = Date.UTC(2029, 0, 1);
 /** 소득세법 부칙 §14② — 2026.5.10.~12.31. 양도분도 2027.1.1. 이후 예정·확정신고하면 완화 세율 */
 const SURCHARGE_RETRO_START = Date.UTC(2026, 4, 10);
-/** 조특법 부칙 §59② — 2026.8.13.~12.31. 토지 양도분도 2027.1.1. 이후 신고하면 15%를 적용받을 수 있다 */
-const PUBLIC_RENTAL_LAND_RETRO_START = Date.UTC(2026, 7, 13);
-/** 조특법 §97의10① 양도기한 2028.12.31. */
-const PUBLIC_RENTAL_LAND_END_EXCLUSIVE = Y2029;
 
 const LONG_RESIDENCE_PRICE_CAP = 3_000_000_000;
 const LONG_RESIDENCE_MONTHS = 120;
@@ -40,7 +36,6 @@ export type Amendment2027NoticeId =
   | "surcharge_relief"
   | "surcharge_relief_applied"
   | "local_tax_reduction"
-  | "public_rental_land"
   | "capital_area_relocation"
   | "purchased_rental_apartment"
   | "compensation_presale_right"
@@ -216,20 +211,6 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
     });
   }
 
-  if (f.assetClass === "land" && hasGain && within(t, PUBLIC_RENTAL_LAND_RETRO_START, PUBLIC_RENTAL_LAND_END_EXCLUSIVE)) {
-    out.push({
-      id: "public_rental_land",
-      label: "공공매입임대주택 건설 목적 토지 감면",
-      text:
-        "공공주택사업자와 약정한 공공매입임대주택 건설사업자에게 주택 건설용 토지를 양도하면 양도소득세의 15%를 감면합니다" +
-        (t < Y2027
-          ? "(2026.8.13.~12.31. 양도분은 2027.1.1. 이후 예정신고 또는 확정신고를 하는 경우 선택할 수 있고, 그 밖에는 10%입니다 — 법률 제22152호 부칙 제59조). "
-          : "(2028.12.31.까지 양도). ") +
-        "이 계산기는 이 감면을 계산하지 않습니다.",
-      legalBasis: LAW.PUBLIC_RENTAL_LAND,
-    });
-  }
-
   if (
     within(t, Y2027, Y2029) && isHousing && f.isOneHouse && hasGain &&
     f.isCapitalArea !== false && residence >= RELOCATION_RESIDENCE_MONTHS
@@ -371,7 +352,7 @@ export function amendment2027Lines(notices: readonly Amendment2027Notice[] | und
  * 이 엔진이 2026.12.22. 공포 개정을 **어디까지 반영했는가**. 결과(`lawRevisionLevel`)에 실어 이력과 함께 저장한다.
  * 1 = 고지만(세액은 개정 전 규정). 2 = 감면 기한 연장(조특법 §77·§77의2 양도기한, §98의9·§71의2 취득기한). 3 = 조특법 §133① 5년 한도에 §70·§69의4·종전 §66~§68 현물출자 이력 합산(부칙 §35② 포함)과 겸용주택 기사용 기본공제 차감. 4 = 다주택 중과 가산율 완화(§104⑧ · 2027~2028년 양도 · 대상으로 답한 주택). 5 = 2026.5.10.~12.31. 양도분 중과 완화 소급(부칙 §14②). 6 = 장기거주 1세대1주택 기본공제 2,500만원(§103① 단서 · 2027.1.1. 이후 양도). 세액을 바꾸는 PR마다 1 올린다. 표지가 없는 옛 결과는 0으로 읽는다.
  */
-export const CURRENT_LAW_REVISION_LEVEL = 6;
+export const CURRENT_LAW_REVISION_LEVEL = 7;
 
 /** 개정이 닿는 양도인가 — 2027.1.1. 이후 양도, 또는 2026.5.10. 이후 다주택 중과가 걸린 양도(부칙 §14②). */
 export function isAffectedByAmendment2027(transferDate: Date, isMultiHouseSurchargeApplied: boolean): boolean {
