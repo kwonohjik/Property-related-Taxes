@@ -59,6 +59,7 @@ import {
   assessCorpSurcharge,
 } from "./acquisition-corp-surcharge";
 import { demoteOutrankedCorpSurcharge } from "./acquisition-corp-surcharge";
+import { DIVORCE_DIVISION_GRATUITOUS_NOTICE, isOnerousDivorceDivision } from "./acquisition-divorce-division";
 import { applySection15ProvisoToCorp, isLuxuryOutrankingSpecial, resolveCoOwnershipSplitMetroException, section15LuxuryOutrankNotice } from "./acquisition-corp-special-rate";
 import { annotateOutrankedProvisoMessage, section15ProvisoRuralNotice } from "./acquisition-corp-special-rate";
 import {
@@ -175,6 +176,12 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   legalBasis.push(taxBaseResult.legalBasis);
 
   const taxBase = taxBaseResult.taxBase;
+
+  // 이혼 재산분할(§15①6호)은 유상 원인으로 입력해도 무상취득 — 과세표준·취득시기를 정한 뒤 세율·중과 단계부터 「증여」 경로를 탄다
+  if (isOnerousDivorceDivision(effectiveInput.propertyType, effectiveInput.acquisitionCause, input.specialRateType)) {
+    effectiveInput = { ...effectiveInput, acquisitionCause: "gift" };
+    warnings.push(DIVORCE_DIVISION_GRATUITOUS_NOTICE);
+  }
 
   // ── Step 4.5: [P3] 주택 수 자동 산정 ──
   // houseCountInput 제공 시 6차원 매트릭스로 자동 산정 후 houseCountAfter를 대체.

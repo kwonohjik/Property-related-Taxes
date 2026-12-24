@@ -43,10 +43,12 @@ describe("§15① 단서 — 특례 + 순수 §13② → 본문 세율 × 300% =
     expect(r.totalTax).toBe(76_000_000);
     expect(r.warnings.join("\n")).toMatch(/§5①6호 적용 확인 필요/);
   });
-  it("재산분할 → 76,000,000", () => {
+  it("재산분할 → 매매 입력도 무상취득 3.5%(2026-12-25 결정) · (3.5% − 2%) × 3 = 4.5% · 45,000,000 + 9,000,000 + 3,000,000 = 57,000,000", () => {
     const r = run({ specialRateType: "divorce_division" });
-    expect(r.acquisitionTax).toBe(60_000_000);
-    expect(r.totalTax).toBe(76_000_000);
+    expect(r.acquisitionTax).toBe(45_000_000);
+    expect(r.localEducationTax).toBe(9_000_000);
+    expect(r.ruralSpecialTax).toBe(3_000_000);
+    expect(r.totalTax).toBe(57_000_000);
   });
   it("계산 과정·사유가 8%가 아니라 §15① 단서 6%를 말한다", () => {
     const r = run({ specialRateType: "corp_merger" });

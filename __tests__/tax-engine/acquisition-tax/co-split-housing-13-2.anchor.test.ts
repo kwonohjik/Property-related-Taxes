@@ -71,8 +71,7 @@ describe("공유물분할 주택 10억 → §13의2① 미적용 · 0.3% · 5,60
 describe("바뀌지 않는 것", () => {
   it.each([
     ["특례 없는 법인 주택", { ...corp, specialRateType: undefined }],
-    ["법인 주택 + 재산분할(별도 조사 대상)", { ...corp, specialRateType: "divorce_division" }],
-    ["개인 조정 3주택 + 재산분할(별도 조사 대상)", { houseCountAfter: 3, isRegulatedArea: true, specialRateType: "divorce_division" }],
+    ["특례 없는 개인 조정 3주택", { houseCountAfter: 3, isRegulatedArea: true, specialRateType: undefined }],
   ] as [string, Partial<AcquisitionTaxInput>][])("%s → 12%% · 134,000,000", (_, p) => {
     const r = run(p);
     expect(r.appliedRate).toBeCloseTo(0.12, 10);

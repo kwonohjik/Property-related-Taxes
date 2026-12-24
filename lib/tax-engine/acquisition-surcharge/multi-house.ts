@@ -228,6 +228,17 @@ export function assessGiftSurcharge(input: {
     };
   }
 
+  // 단서 배제 2: 시행령 §28의6② 2호 — §15①6 이혼 재산분할 세율특례 적용 대상 (시가표준액·조정지역과 무관하게 제외 — 미입력 시가표준액을 사유로 들지 않게 먼저 본다)
+  if (input.specialRateType === "divorce_division") {
+    return {
+      isSurcharged: false,
+      appliedBranch: "basic",
+      exclusionReason: `이혼 재산분할(§15①6) 세율특례 적용 — 단서 배제 (${ACQUISITION.GIFT_SURCHARGE_EXCLUSION} ②2호)`,
+      reason: "이혼 재산분할 특례 — 일반 표준세율 적용",
+      legalBasis: [ACQUISITION.GIFT_SURCHARGE, ACQUISITION.GIFT_SURCHARGE_EXCLUSION],
+    };
+  }
+
   // [분기 1] 시가표준액 3억 미만 → 일반 증여 표준세율 (§13의2② 본문: 3억 이상 조건)
   if (wholeStdValue < ACQUISITION_CONST.GIFT_SURCHARGE_STD_VALUE_MIN) {
     return {
@@ -266,17 +277,6 @@ export function assessGiftSurcharge(input: {
       appliedBranch: "basic",
       exclusionReason: `1세대 1주택자의 ${familyLabel} 무상취득 — 단서 배제 (${ACQUISITION.GIFT_SURCHARGE_EXCLUSION} ②1호)`,
       reason: `1세대 1주택자의 ${familyLabel} 무상취득 — 일반 증여 표준세율 적용`,
-      legalBasis: [ACQUISITION.GIFT_SURCHARGE, ACQUISITION.GIFT_SURCHARGE_EXCLUSION],
-    };
-  }
-
-  // 단서 배제 2: 시행령 §28의6② 2호 — §15①6 이혼 재산분할 세율특례 적용 대상
-  if (input.specialRateType === "divorce_division") {
-    return {
-      isSurcharged: false,
-      appliedBranch: "basic",
-      exclusionReason: `이혼 재산분할(§15①6) 세율특례 적용 — 단서 배제 (${ACQUISITION.GIFT_SURCHARGE_EXCLUSION} ②2호)`,
-      reason: "이혼 재산분할 특례 — 일반 표준세율 적용",
       legalBasis: [ACQUISITION.GIFT_SURCHARGE, ACQUISITION.GIFT_SURCHARGE_EXCLUSION],
     };
   }
