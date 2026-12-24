@@ -27,6 +27,7 @@ import { lossOffsetPartName } from "@/lib/tax-engine/transfer-tax-split-display"
 import { splitPartLthdExpr } from "@/lib/tax-engine/transfer-tax-split-display";
 import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display";
 import type { LossOffsetGiverPart } from "@/lib/tax-engine/transfer-tax-split-display";
+import { redevRental973Expr } from "@/lib/tax-engine/redevelopment-rental973-display";
 import { lthdRemainderText } from "@/lib/tax-engine/lthd-same-piece";
 import { resolveBreakdownLthdExclusionLabel } from "./filing-form-codes";
 import { resolveLthdFilingKind } from "./filing-form-codes";
@@ -138,7 +139,8 @@ function stripTrailingParenGroup(label: string): string {
  * 재개발·재건축 자산의 합산 명세서 자산 행 — 분기마다 보유기간·공제율이 달라(영 §166⑤) 「공제액 ÷ 과세대상 양도차익」 한 율은
  * 법정 공제율표에 없는 혼합 율이다(실측 축 B 지분 「× 54.9%」 = 분기 60%·60%·16%). 단건 명세서의 분기별 행(`buildRedevPerAssetForLthd`)과
  * 같은 라벨·값으로 한 줄에 쓴다. 분기 행 수가 2면 입주권(인가후 기존건물분 제외 — 그 빌더의 규약)이다.
- * 율은 공제액이 있고 정수 %일 때만 적는다 — 양도차익 없는·미신고 분기(0원)나 조특법 §97의3 임대분 혼합 율(예 0.675)은 금액만(Fable 실측).
+ * 율은 공제액이 있고 정수 %일 때만 적는다 — 양도차익 없는·미신고 분기(0원)는 금액만(Fable 실측).
+ * 조특법 §97의3 특례 분기는 두 항 산식을 적는다(엔진 echo `rental973Lthd` — echo 없는 옛 이력의 혼합 율, 예 0.675는 금액만).
  */
 function redevLthdSummaryFormula(
   p: PerPropertyBreakdown,
@@ -148,8 +150,10 @@ function redevLthdSummaryFormula(
   const rows = buildRedevPerAssetForLthd(redev, ctx?.subject, ctx?.settlementDirection);
   const branches: RedevBranch[] = rows.length === 2 ? ["preApproval", "settlement"] : ["preApproval", "postApprovalExistingHouse", "settlement"];
   const terms = rows.map((r, i) => {
-    const pct = redev[branches[i]].lthdRate * 100;
     const value = Number(r.value);
+    const rentalExpr = value > 0 ? redevRental973Expr(redev[branches[i]]) : undefined;
+    if (rentalExpr) return `${stripTrailingParenGroup(r.label)} (${rentalExpr}) ${fmt(value)}`;
+    const pct = redev[branches[i]].lthdRate * 100;
     const rate = value > 0 && Math.abs(pct - Math.round(pct)) < 1e-9 ? ` ${Math.round(pct)}%` : "";
     return `${stripTrailingParenGroup(r.label)}${rate} ${fmt(value)}`;
   });
