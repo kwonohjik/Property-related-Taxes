@@ -139,13 +139,18 @@ describe("2020.8.12. 전 취득 주택 — 종전 §13²에도 §15① 단서(20
   });
 });
 
-describe("부담부증여 — 부분별 법인 중과 판정 경로는 이번 정리를 적용하지 않는다(세액·고지 종전 그대로)", () => {
+describe("부담부증여 — 공유물분할은 특례를 빼고 종전 세액, 재산분할은 전체를 한 세율로(2026-12-25 결정)", () => {
   const bg = {
     acquisitionCause: "burdened_gift", reportedPrice: 0, standardValue: 1_000_000_000, marketValue: 1_000_000_000,
     encumbrance: 400_000_000, giftRelation: "other", contractDate: "2026-11-01", balancePaymentDate: "2026-11-01",
   } as unknown as Partial<AcquisitionTaxInput>;
-  it.each(["co_ownership_split", "divorce_division"] as const)("%s → 86,600,000 · 예규·§5①6호 고지 없음", (sp) => {
-    const r = run({ ...bg, specialRateType: sp });
+  it("이혼 재산분할 → 「증여」 입력과 같은 세액(§15① 단서 (3.5% − 2%) × 3 = 4.5%)", () => {
+    const r = run({ ...bg, specialRateType: "divorce_division" });
+    expect(r.appliedRate).toBeCloseTo(0.045, 10);
+    expect(r.totalTax).toBe(run({ ...bg, acquisitionCause: "gift", encumbrance: undefined, specialRateType: "divorce_division" }).totalTax);
+  });
+  it("공유물분할 → 86,600,000 · 예규·§5①6호 고지 없음", () => {
+    const r = run({ ...bg, specialRateType: "co_ownership_split" });
     expect(r.totalTax).toBe(86_600_000);
     expect(r.appliedRate).toBeCloseTo(0.08, 10);
     const w = r.warnings.join("\n");

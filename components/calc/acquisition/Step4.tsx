@@ -8,6 +8,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
 import { formAcquisitionDateAnyProperty } from "@/lib/calc/acquisition-form-date";
 import { isLuxuryReductionExcluded } from "@/lib/tax-engine/acquisition-surcharge/luxury";
+import { burdenedGiftSpecialRateIssue, burdenedGiftWholeSpecialRate, BURDENED_GIFT_WHOLE_SPECIAL_RATE_NOTICE } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 import type { FormState } from "./shared";
 
 interface Step4Props {
@@ -35,6 +36,9 @@ export function Step4({
     () => isLuxuryReductionExcluded({ isLuxuryProperty: form.isLuxuryProperty, luxuryType: form.luxuryType }, formAcquisitionDateAnyProperty(form) ?? undefined),
     [form],
   );
+
+  const burdenedSpecialIssue = burdenedGiftSpecialRateIssue(form);
+  const burdenedWholeSpecial = burdenedGiftWholeSpecialRate(form);
 
   return (
     <div className="space-y-4">
@@ -258,7 +262,9 @@ export function Step4({
 ## 산식
 표준세율 − 중과기준세율(2%). §13②(대도시 법인) 동시 적용 시 (표준세율 − 2%) × 3(§15① 단서). 다만 공유물·합유물 분할(당초 지분 이내)은 행정안전부 운영 예규 법13-5 2호에 따라 §13② 비해당으로 보아 본문 특례 세율만 적용합니다(확인 필요). §13①(본점·공장) 중과 대상이면 §15 배제.
 
-공유물·합유물 분할의 표준세율은 §11①5호·6호 1천분의 23(2.3%)이라 특례 세율은 2.3% − 2% = 0.3%입니다. 이혼 재산분할은 무상취득(§11①2호 3.5%)으로 보아 취득원인을 매매로 입력해도 3.5% − 2% = 1.5%입니다.
+공유물·합유물 분할의 표준세율은 §11①5호·6호 1천분의 23(2.3%)이라 특례 세율은 2.3% − 2% = 0.3%입니다. 이혼 재산분할은 무상취득(§11①2호 3.5%)으로 보아 취득원인을 매매나 부담부증여로 입력해도 3.5% − 2% = 1.5%입니다.
+
+부담부증여에서는 재산분할과 벌채용 입목만 고를 수 있습니다. 두 경우 모두 채무 부분을 나누지 않고 전체를 한 세율로 계산합니다. 환매·상속·합병·공유물분할·건축물 이전은 증여로 취득하는 경우가 아니라 함께 적용할 수 없습니다.
 
 사치성 재산(§13⑤)이 함께 해당하면 §13⑤·§13⑦의 기준은 §15① 특례 세율이 아니라 §11·§12 표준세율이고, §15① 세율과 비교해 §16⑤에 따라 높은 세율을 적용합니다(직접 해석례가 없어 확인 필요).`}
             legalBasis="지방세법 제15조"
@@ -273,7 +279,7 @@ export function Step4({
           title="세율특례 §15 해당"
           description="환매권·상속 1가구1주택·법인합병·공유물분할·건물이전 등"
           checked={!!form.specialRateType}
-          onCheckedChange={(v) => set("specialRateType", v ? "inheritance_one_house" : "")}
+          onCheckedChange={(v) => set("specialRateType", !v ? "" : form.acquisitionCause !== "burdened_gift" ? "inheritance_one_house" : form.propertyType === "standing_tree" ? "timber" : "divorce_division")}
         >
           <RadioCardGroup
             tone="violet"
@@ -291,6 +297,17 @@ export function Step4({
               { value: "timber", label: "입목 취득 — 벌채용 원목 (§15①7호·시행령 §30①)" },
             ]}
           />
+
+          {burdenedSpecialIssue && (
+            <ToneCard tone="rose" className="mt-2">
+              <p data-testid="burdened-special-rate-issue" className="text-xs">{burdenedSpecialIssue}</p>
+            </ToneCard>
+          )}
+          {burdenedWholeSpecial && (
+            <ToneCard tone="amber" className="mt-2">
+              <p data-testid="burdened-special-rate-notice" className="text-xs">{BURDENED_GIFT_WHOLE_SPECIAL_RATE_NOTICE[burdenedWholeSpecial]}</p>
+            </ToneCard>
+          )}
 
           {/* 상속 1가구 1주택 상세 */}
           {form.specialRateType === "inheritance_one_house" && (
