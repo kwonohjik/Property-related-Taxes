@@ -69,6 +69,26 @@ describe("편집 창 — 재산별 명세", () => {
     expect(screen.getByTestId("presumed-edit-dialog").textContent).toContain("예금 인출은");
   });
 
+  it("채권자 구분 — 채무에만 있고, 명세 줄과 합계 칸에 각각 저장된다", () => {
+    open(blank("financial_debt"));
+    expect(screen.queryByTestId("presumed-lump-lender")).toBeNull(); // 합계 칸이 비어 있으면 묻지 않는다
+    fireEvent.click(screen.getByTestId("presumed-row-add"));
+    fillRow(0, "은행", ["2023", "5", "1"], "300000000");
+    const select = screen.getByLabelText("1번째 행 채권자 구분");
+    fireEvent.change(select, { target: { value: "institution" } });
+    expect(state().rows![0].lender).toBe("institution");
+    fireEvent.change(select, { target: { value: "" } });
+    expect("lender" in state().rows![0]).toBe(false);
+    fireEvent.change(within(screen.getByTestId("presumed-edit-dialog")).getAllByPlaceholderText("0")[0], { target: { value: "100000000" } });
+    fireEvent.change(screen.getByTestId("presumed-lump-lender"), { target: { value: "other" } });
+    expect(state().lumpLender).toBe("other");
+    expect(screen.queryByTestId("presumed-item-issue")).toBeNull(); // 고르지 않아도 계산을 막지 않는다
+    cleanup();
+    open({ ...blank("real_estate"), amountWithin1Y: 50 * M, rows: [{ id: "r", name: "", receivedDate: "", amount: 0, verifiedUseAmount: 0 }] });
+    expect(screen.queryByLabelText("1번째 행 채권자 구분")).toBeNull();
+    expect(screen.queryByTestId("presumed-lump-lender")).toBeNull();
+  });
+
   it("상속개시일이 없으면 행을 더할 수 없고 이유를 적는다", () => {
     render(<Harness initial={blank("real_estate")} />);
     fireEvent.click(screen.getByTestId("presumed-table-row-real_estate"));

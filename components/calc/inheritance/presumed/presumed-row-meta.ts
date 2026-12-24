@@ -31,7 +31,7 @@ export const PRESUMED_ROW_META: Record<PresumedCategory, typeof DISPOSAL> = {
   other_asset: DISPOSAL,
   financial_debt: {
     title: "채무별 명세",
-    guide: "부담한 채무 1건을 한 줄로 넣습니다. 기간은 채무를 부담한 날로 자동으로 나뉘고, 2년보다 앞서 부담한 채무는 빠집니다.",
+    guide: "부담한 채무 1건을 한 줄로 넣습니다. 기간은 채무를 부담한 날로 자동으로 나뉘고, 2년보다 앞서 부담한 채무는 빠집니다. 채권자 구분은 별지 제9호서식 부표 4를 채우는 데만 쓰고 세액은 바뀌지 않습니다.",
     name: "채권자·종류",
     date: "부담한 날",
     amount: "부담한 금액",

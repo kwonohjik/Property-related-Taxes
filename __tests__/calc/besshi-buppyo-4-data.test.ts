@@ -6,7 +6,7 @@ import { describe, it, expect } from "vitest";
 import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
 import type { Buppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
 import { evaluatePresumedInheritance } from "@/lib/tax-engine/presumed-inheritance";
-import type { PresumedInheritanceItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PresumedInheritanceItem, PresumedLender } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const M = 1_000_000;
 const DEATH = "2023-10-15";
@@ -39,6 +39,17 @@ const line = (d: Buppyo4Data, code: "01" | "02" | "03") => {
   const s = d.assets.find((a) => a.code === code)!;
   return [m(s.amount), s.threshold, m(s.verified), m(s.unverified), m(s.deduction), s.presumed, m(s.added)];
 };
+/** (갑) 나. 부담채무Ⅰ·Ⅱ — [⑪, ⑫, ⑬, ⑭, ⑮, ⑯, ⑰] */
+const debtLine = (d: Buppyo4Data, no: 1 | 2) => {
+  const s = no === 1 ? d.debtInstitution : d.debtOther;
+  return [m(s.amount), s.threshold, m(s.verified), m(s.unverified), m(s.deduction), s.presumed, m(s.added)];
+};
+const debtRow = (lender: PresumedLender | undefined, name: string, date: string, amount: number, verified = 0) => ({
+  ...row(name, date, amount, verified),
+  ...(lender ? { lender } : {}),
+});
+const debts = (rows: PresumedInheritanceItem["rows"], over: Partial<PresumedInheritanceItem> = {}) =>
+  item({ category: "financial_debt", rows, ...over });
 const BLANK = [null, null, null, null, null, null, null];
 /** (을) 줄 — [이름, 날짜, 금액, 확인, 미소명] */
 const detail = (rows: Buppyo4Data["assetRows"]) =>
@@ -171,7 +182,90 @@ describe("부표 4 (갑)·(을) — 처분재산", () => {
 });
 
 describe("부표 4 — 부담채무", () => {
-  it("B12 채권자 구분이 없으므로 ⑱ 계와 (을) 나.만 적고 이유를 주석에 적는다", () => {
+  it("B9 모두 금융기관 등 — Ⅰ 줄을 모두 적고 Ⅱ 줄·주석은 없다", () => {
+    const d = must(build([debts([debtRow("institution", "은행", "2023-05-01", 600)])]));
+    expect(debtLine(d, 1)).toEqual([600, true, 0, 600, 120, true, 480]);
+    expect(debtLine(d, 2)).toEqual(BLANK);
+    expect(m(d.debtTotal)).toBe(480);
+    expect(d.debtRows.map((r) => r.lender)).toEqual(["institution"]);
+    expect(d.notes).toEqual([]);
+  });
+
+  it("B10 은행 600 + 개인 600 — Ⅰ·Ⅱ에 ⑪⑬⑭만, ⑱은 합쳐 계산한 1,000", () => {
+    const d = must(
+      build([debts([debtRow("institution", "은행", "2023-05-01", 600, 50), debtRow("other", "개인", "2023-06-01", 600, 30)])]),
+    );
+    expect(debtLine(d, 1)).toEqual([600, true, 50, 550, null, null, null]);
+    expect(debtLine(d, 2)).toEqual([600, null, 30, 570, null, null, null]);
+    expect(m(d.debtTotal)).toBe(1200 - 80 - 200);
+    expect(d.debtRows.map((r) => r.lender)).toEqual(["institution", "other"]);
+    const notes = d.notes.join("\n");
+    expect(notes).toContain("⑮~⑰");
+    expect(notes).toContain("§15②");
+  });
+
+  it("B11 은행 150 + 개인 150 — Ⅰ ⑫는 합친 금액 300으로 판정", () => {
+    const d = must(build([debts([debtRow("institution", "은행", "2023-05-01", 150), debtRow("other", "개인", "2023-06-01", 150)])]));
+    expect(debtLine(d, 1)).toEqual([150, true, 0, 150, null, null, null]);
+    expect(debtLine(d, 2)).toEqual([150, null, 0, 150, null, null, null]);
+    expect(m(d.debtTotal)).toBe(240);
+  });
+
+  it("그 밖의 채권자만 — Ⅰ 줄은 빈칸", () => {
+    const d = must(build([debts([debtRow("other", "개인", "2023-05-01", 300)])]));
+    expect(debtLine(d, 1)).toEqual(BLANK);
+    expect(debtLine(d, 2)).toEqual([300, null, 0, 300, null, null, null]);
+    expect(m(d.debtTotal)).toBe(240);
+  });
+
+  it("기준 미달 — ⑪만 적고 ⑫ 부, ⑮~⑰ 주석은 없다", () => {
+    const d = must(build([debts([debtRow("institution", "은행", "2023-05-01", 50), debtRow("other", "개인", "2023-06-01", 40)])]));
+    expect(debtLine(d, 1)).toEqual([50, false, null, null, null, null, null]);
+    expect(debtLine(d, 2)).toEqual([40, null, null, null, null, null, null]);
+    expect(d.debtTotal).toBe(0);
+    expect(d.notes.join("\n")).not.toContain("⑮~⑰");
+  });
+
+  it("합계 칸 — lumpLender로 줄을 정하고, 명세만 고르고 합계 칸을 안 고르면 줄을 비운다", () => {
+    const rows = [debtRow("institution", "은행", "2023-05-01", 100, 10)];
+    const lump = { amountWithin1Y: 300 * M, verifiedUseAmount: 20 * M };
+    const picked = must(build([debts(rows, { ...lump, lumpLender: "institution" })]));
+    expect(debtLine(picked, 1)).toEqual([400, true, 30, 370, 80, true, 290]);
+    expect(picked.debtRows.map((r) => [r.name, r.lender])).toEqual([["은행", "institution"], ["기간별 합계로 입력한 금액", "institution"]]);
+    const mixed = must(build([debts(rows, { ...lump, lumpLender: "other" })]));
+    expect(debtLine(mixed, 1)).toEqual([100, true, 10, 90, null, null, null]);
+    expect(debtLine(mixed, 2)).toEqual([300, null, 20, 280, null, null, null]);
+    const missing = must(build([debts(rows, lump)]));
+    expect(debtLine(missing, 1)).toEqual(BLANK);
+    expect(missing.debtRows.map((r) => r.lender)).toEqual(["institution", undefined]);
+  });
+
+  it("(갑)에 들어가지 않는 기간의 채무는 구분을 고르지 않아도 줄을 비우지 않는다", () => {
+    const d = must(build([debts([debtRow("institution", "은행", "2023-05-01", 300), debtRow(undefined, "옛 채무", "2020-05-01", 100)])]));
+    expect(debtLine(d, 1)).toEqual([300, true, 0, 300, 60, true, 240]);
+    expect(d.notes.join("\n")).not.toContain("고르지 않은");
+  });
+
+  it("2년 밖 채무만 — Ⅰ·Ⅱ는 빈칸, ⑱ 0", () => {
+    const d = must(build([debts([debtRow("institution", "은행", "2020-05-01", 300)])]));
+    expect(debtLine(d, 1)).toEqual(BLANK);
+    expect(d.debtTotal).toBe(0);
+  });
+
+  it("2002.12.31. 이전 상속개시 — ⑮ 빈칸, 주석에 ⑮를 적는다", () => {
+    const d = must(build([debts([debtRow("institution", "은행", "2002-05-01", 300, 240)])], "2002-10-15"));
+    expect(debtLine(d, 1)).toEqual([300, true, 240, 60, null, true, 60]);
+    expect(d.notes.join("\n")).toContain("⑮");
+  });
+
+  it("채권자 구분은 추정상속재산 금액을 바꾸지 않는다", () => {
+    const amounts = ([undefined, "institution", "other"] as const).map(
+      (l) => must(build([debts([debtRow(l, "a", "2023-05-01", 612)], { amountWithin2Y: 100 * M, ...(l ? { lumpLender: l } : {}) })])).total,
+    );
+    expect(new Set(amounts).size).toBe(1);
+  });
+
+  it("B12 채권자 구분을 고르지 않은 채무(옛 이력) — ⑱ 계와 (을) 나.만 적고 이유를 주석에 적는다", () => {
     const d = must(
       build([
         item({ category: "financial_debt", rows: [row("은행", "2023-05-01", 600), row("개인", "2023-06-01", 600)] }),
@@ -185,7 +279,9 @@ describe("부표 4 — 부담채무", () => {
       ["개인", "2023-06-01", 600, 0, 600],
     ]);
     const notes = d.notes.join("\n");
-    expect(notes).toContain("부담채무Ⅰ·Ⅱ");
+    expect(debtLine(d, 1)).toEqual(BLANK);
+    expect(debtLine(d, 2)).toEqual(BLANK);
+    expect(notes).toContain("채권자 구분을 고르지 않은");
     expect(notes).toContain("§15②");
   });
 

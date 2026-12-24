@@ -56,6 +56,23 @@ describe("화면", () => {
     ]);
   });
 
+  it("채권자 구분 — (갑) Ⅰ·Ⅱ 줄과 (을) ⑪ 체크, Ⅱ의 ⑫·⑮는 회색 칸", () => {
+    const debt = (lenders: ("institution" | "other" | undefined)[]): PresumedInheritanceItem => ({
+      id: "d", category: "financial_debt", amountWithin1Y: 0, amountWithin2Y: 0, verifiedUseAmount: 0,
+      rows: lenders.map((lender, i) => ({ ...row(`채권자${i}`, "2023-05-01", 600_000_000), lender })),
+    });
+    render(<BesshiBuppyo4Section result={calc([debt(["institution", "other"])])} />);
+    expect(cells("bp4-gap-debt-1").slice(1)).toEqual(["600,000,000", "[√]여 [ ]부", "0", "600,000,000", "", "[ ]여 [ ]부", ""]);
+    expect(cells("bp4-gap-debt-2").slice(1)).toEqual(["600,000,000", "", "0", "600,000,000", "", "[ ]여 [ ]부", ""]);
+    expect(cells("bp4-gap-debt-total").at(-1)).toBe("1,000,000,000");
+    expect([0, 1, 2].map((i) => cells(`bp4-eul-debt-${i}`)[0])).toEqual(["[√]여 [ ]부", "[ ]여 [√]부", "[ ]여 [ ]부"]);
+    cleanup();
+    render(<BesshiBuppyo4Section result={calc([debt(["institution"])])} />);
+    expect(cells("bp4-gap-debt-1").slice(1)).toEqual([
+      "600,000,000", "[√]여 [ ]부", "0", "600,000,000", "120,000,000", "[√]여 [ ]부", "480,000,000",
+    ]);
+  });
+
   it("(을) 가·나는 서식대로 10줄씩이고, 넘으면 늘어난다", () => {
     const many = Array.from({ length: 13 }, (_, i) => row(`토지${i + 1}`, "2023-02-15", 50_000_000));
     render(<BesshiBuppyo4Section result={calc([realEstate(many)])} />);

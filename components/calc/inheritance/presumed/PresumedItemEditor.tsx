@@ -16,6 +16,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { HeirAllocationInput } from "../HeirAllocationInput";
 import { PassbookFormula } from "../passbook/PassbookFormula";
 import { PRESUMED_CATEGORY_META } from "./presumed-category-meta";
+import { PresumedLenderSelect } from "./PresumedLenderSelect";
 import { PresumedRowsSection } from "./PresumedRowsSection";
 
 export function PresumedItemEditor({
@@ -91,6 +92,22 @@ export function PresumedItemEditor({
             />
           </div>
         </div>
+
+        {item.category === "financial_debt" && lumpTotal > 0 && (
+          <div className="space-y-1">
+            <div className="max-w-60">
+              <PresumedLenderSelect
+                value={item.lumpLender}
+                label="합계 금액의 채권자 구분"
+                onChange={(lumpLender) => onUpdate({ lumpLender })}
+                testId="presumed-lump-lender"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              합계 금액에 두 종류의 채권자가 섞여 있으면 위 명세에 한 건씩 나누어 넣으세요.
+            </p>
+          </div>
+        )}
 
         {needsVerifiedSplit(item, deathDate) && (
           <ToneCard tone="amber">
