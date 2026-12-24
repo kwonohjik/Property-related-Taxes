@@ -239,9 +239,15 @@ function splitCarryover(
  *
  * ⚠️ **`{...base}`가 여기서 명시적으로 나누지 않은 모든 필드를 양쪽에 복제한다.**
  *    금액·면적 필드를 새로 추가할 때는 **반드시 안분 여부를 판정**할 것 — 복제하면 2배가 된다.
- *    나누는 것: 양도가액·취득가액·필요경비·자본적지출·양도비·양도면적·공매가액·이월과세 4필드.
+ *    나누는 것: 양도가액·취득가액·감정가액·매매사례가액·필요경비·자본적지출·양도비·양도면적·공매가액·이월과세 4필드 ·
+ *    의제취득일 전 매수 ② 실가(`preDeemedPurchase.actualPrice` — ①(카드 환산)과 같은 축으로 비교된다, 영 §176조의2④).
  *    복제가 정답인 것: 기준시가(환산 산식에서 약분) · ㎡당 단가 · 물건-수준 총액
  *    (`totalPropertyTransferPrice`) · 일자·플래그·감면 요건.
+ *    ⚠️ 기준시가 복제는 환산 비율에만 맞다 — 개산공제(소령 §163⑥ 「취득당시 … 개별공시지가 × 3/100」)는 약분되지 않으므로
+ *       엔진이 한 필지 공제액을 카드 몫으로 나눈다. 상속·증여 취득가액(§163⑨ `inheritedAcquisition`·`pre1990Land`)도 자산 전체
+ *       값으로 두고 엔진이 ①②③을 자산 전체로 고른 뒤 나눈다 — 그 몫이 `areaSplitShare`다(계획서
+ *       split-pre-deemed-inherited-land-double-deduction.plan.md Q-2 (a)). route에서 ①·③만 나누면 ②(§164④ — 필지 면적으로 산정)와
+ *       축이 어긋나 채택이 뒤집힌다(§2.3 실측).
  */
 export function splitCompanionIntoTwo(
   base: TransferTaxItemInput,
@@ -265,7 +271,16 @@ export function splitCompanionIntoTwo(
   const depSplit = splitAmount(base.depreciationAmount ?? 0);
   const areaSplit = splitAmount(base.transferArea ?? 0);
   const auctionSplit = splitAmount(base.auctionPrice ?? 0);
+  const appraisalSplit = splitAmount(base.appraisalValue ?? 0);
+  const salesCaseSplit = splitAmount(base.similarSalesValue ?? 0);
+  const pdActualSplit = splitAmount(base.preDeemedPurchase?.actualPrice ?? 0);
   const ctSplit = splitCarryover(base.carryoverTaxation, excessRatio);
+  const totalAreaM2 = limitArea + split.excessArea;
+  // 상속·증여 취득가액 ①②③·개산공제는 엔진이 자산 전체로 정한 뒤 이 몫으로 나눈다(`areaSplitShareOf`). 한도 내 카드가 없으면(전부 초과) 싣지 않는다.
+  const shareOf = (part: "appurtenant" | "excess", cardAreaM2: number) =>
+    limitArea > 0 ? { areaSplitShare: { excessRatio, part, cardAreaM2, totalAreaM2 } } : {};
+  const pdOf = (actualPrice: number) =>
+    base.preDeemedPurchase && base.preDeemedPurchase.actualPrice !== undefined ? { ...base.preDeemedPurchase, actualPrice } : base.preDeemedPurchase;
 
   // 자산 A: 부수토지 한도 내 — primaryContextForCompanionRate 유지 (70% 적용)
   const appurtenant: TransferTaxItemInput = {
@@ -281,7 +296,11 @@ export function splitCompanionIntoTwo(
     // §164⑨ 수용 환산의 승수·공매가액 — 금액·면적이라 나눈다(복제하면 2배).
     transferArea: base.transferArea === undefined ? undefined : areaSplit.appurtenant,
     auctionPrice: base.auctionPrice === undefined ? undefined : auctionSplit.appurtenant,
+    appraisalValue: base.appraisalValue === undefined ? undefined : appraisalSplit.appurtenant,
+    similarSalesValue: base.similarSalesValue === undefined ? undefined : salesCaseSplit.appurtenant,
+    preDeemedPurchase: pdOf(pdActualSplit.appurtenant),
     carryoverTaxation: ctSplit.appurtenant,
+    ...shareOf("appurtenant", limitArea),
     acquisitionArea: limitArea,
     // F-13 — 배율 이내 카드는 짝 주택과 「1세대1주택 단위」를 이룬다(§89①3호 주택부수토지).
     oneHouseUnitRole: "appurtenant_land",
@@ -308,7 +327,11 @@ export function splitCompanionIntoTwo(
     depreciationAmount: depSplit.excess > 0 ? depSplit.excess : undefined,
     transferArea: base.transferArea === undefined ? undefined : areaSplit.excess,
     auctionPrice: base.auctionPrice === undefined ? undefined : auctionSplit.excess,
+    appraisalValue: base.appraisalValue === undefined ? undefined : appraisalSplit.excess,
+    similarSalesValue: base.similarSalesValue === undefined ? undefined : salesCaseSplit.excess,
+    preDeemedPurchase: pdOf(pdActualSplit.excess),
     carryoverTaxation: ctSplit.excess,
+    ...shareOf("excess", split.excessArea),
     acquisitionArea: split.excessArea,
     // 한도 초과분은 주택 일체과세 배제 → primaryContext 없음
     primaryContextForCompanionRate: undefined,

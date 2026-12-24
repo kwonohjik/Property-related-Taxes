@@ -201,6 +201,20 @@ export function lumpSumDeductionRatioOf(input: { ownershipRatio?: number; lumpSu
   return input.lumpSumDeductionOwnershipRatio ?? input.ownershipRatio;
 }
 
+/**
+ * 함께 양도 배율 분리 카드의 몫 — 한 필지 값(`total`)을 면적 비율로 나눈 이 카드 몫. 몫이 없으면 `total` 그대로.
+ * 초과 카드 = floor(total × excessRatio), 한도 내 카드 = 나머지 — route `splitCompanionIntoTwo`의 금액 안분과 같은 규칙이라
+ * 두 카드 합 = total이다(계획서 split-pre-deemed-inherited-land-double-deduction.plan.md Q-3 (a)).
+ */
+export function areaSplitShareOf(
+  total: number,
+  share: { excessRatio: number; part: "appurtenant" | "excess" } | undefined,
+): number {
+  if (!share) return total;
+  const excess = Math.floor(total * share.excessRatio);
+  return share.part === "excess" ? excess : total - excess;
+}
+
 export function computeLumpSumDeductionBase(
   standardPriceAtAcq: number,
   ownershipRatio = 1,

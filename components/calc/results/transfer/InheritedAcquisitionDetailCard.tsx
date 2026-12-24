@@ -69,7 +69,7 @@ export function PreDeemedCandidateRow({ label, amount, selected }: { label: stri
 }
 
 export function InheritedAcquisitionDetailCard({ detail }: Props) {
-  const { acquisitionPrice, method, legalBasis, formula, preDeemedBreakdown, warnings } = detail;
+  const { acquisitionPrice, method, legalBasis, formula, preDeemedBreakdown, warnings, areaSplit } = detail;
   const isRedev166_3 = preDeemedBreakdown?.convertedBasis === "redevelopment_166_3";
 
   return (
@@ -99,9 +99,18 @@ export function InheritedAcquisitionDetailCard({ detail }: Props) {
       )}
 
       {/* 최종 취득가액 */}
-      <div className="rounded bg-white/70 dark:bg-white/5 border border-emerald-100 dark:border-emerald-800/30 p-2.5 flex items-baseline justify-between gap-3">
-        <span className="text-xs text-muted-foreground">의제 취득가액</span>
-        <span className="text-sm font-semibold font-mono tabular-nums">{formatN(acquisitionPrice)}</span>
+      <div className="rounded bg-white/70 dark:bg-white/5 border border-emerald-100 dark:border-emerald-800/30 p-2.5 space-y-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-xs text-muted-foreground">의제 취득가액{areaSplit && " (이 카드 몫)"}</span>
+          <span className="text-sm font-semibold font-mono tabular-nums">{formatN(acquisitionPrice)}</span>
+        </div>
+        {/* 함께 양도 배율 분리 카드 — 아래 ①②③은 자산 전체로 비교하고, 채택값을 면적 비율로 나눈 몫이 이 카드 취득가액이다 */}
+        {areaSplit && (
+          <p className="text-caption text-muted-foreground" data-testid="inherited-acq-area-split">
+            {areaSplit.part === "excess" ? "배율 한도 초과" : "배율 한도 내"} 몫 = 자산 전체 {formatN(areaSplit.wholeAcquisitionPrice)} × 면적 비율(
+            {formatN(areaSplit.cardAreaM2)}㎡ ÷ {formatN(areaSplit.totalAreaM2)}㎡)
+          </p>
+        )}
       </div>
 
       {/* 계산 산식 */}

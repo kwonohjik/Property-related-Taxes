@@ -21,6 +21,7 @@ import type { InheritanceHouseValuationResult } from "./types/inheritance-house-
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
 import type { Pre1990LandValuationResult } from "./pre-1990-land-valuation";
 import { applyRatio } from "./tax-utils";
+import { areaSplitShareOf } from "./tax-utils";
 import { ACQ_BASE_RATE_MAX_ACQ_YEAR } from "./data/building-standard-price/acq-base-rate";
 import { isRedevelopmentActive } from "./redevelopment-dispatch";
 import { resolveRedevelopment166_3AcquisitionPrice } from "./redevelopment-166-3-price";
@@ -94,17 +95,24 @@ export function runInheritedAcquisitionStep(
   );
 
   const updatedInput = applyResultToInput(currentInput, result, resolvedInput, redevelopment166_3Price !== undefined);
+  // 함께 양도 배율 분리 카드 — ①②③은 위에서 자산 전체 기준으로 골랐고, echo도 이 카드 몫으로 맞춘다(Q-4 (a) · 표시 echo가 필요경비를 역산한다).
+  const cardResult = withAreaSplitShare(result, currentInput.areaSplitShare);
+  const share = cardResult.areaSplit;
 
   const step: CalculationStep = {
     label: rawInput.acquisitionCause === "gift" ? "증여 취득가액 의제" : "상속 취득가액 의제",
-    formula: result.formula,
-    amount: result.acquisitionPrice,
+    formula: share
+      ? [result.formula, `${areaSplitPartLabel(share.part)} 몫 = ${areaSplitFormula(share)} = ${cardResult.acquisitionPrice.toLocaleString("ko-KR")}`]
+          .filter(Boolean)
+          .join("\n")
+      : result.formula,
+    amount: cardResult.acquisitionPrice,
     legalBasis: result.legalBasis,
   };
 
   return {
     updatedInput,
-    result,
+    result: cardResult,
     step,
     houseValuationResult,
     ...(bgBasis && {
@@ -498,6 +506,32 @@ function resolveInheritedAcquisitionInput(
   };
 }
 
+/**
+ * 배율 분리 카드(`areaSplitShare`)의 echo — 취득가액을 이 카드 몫으로 바꾸고, 자산 전체 값·면적을 `areaSplit`에 남긴다.
+ * ①②③ 후보(`preDeemedBreakdown`)는 자산 전체 기준 비교라 그대로 둔다(소령 §163⑨1호 「중 많은 금액」은 그 자산 단위다).
+ */
+function withAreaSplitShare(
+  result: InheritanceAcquisitionResult,
+  share: TransferTaxInput["areaSplitShare"],
+): InheritanceAcquisitionResult {
+  if (!share) return result;
+  return {
+    ...result,
+    acquisitionPrice: areaSplitShareOf(result.acquisitionPrice, share),
+    areaSplit: { wholeAcquisitionPrice: result.acquisitionPrice, cardAreaM2: share.cardAreaM2, totalAreaM2: share.totalAreaM2, part: share.part },
+  };
+}
+
+/** 결과 카드·단계 산식 공용 — 「자산 전체 ○○ × 면적 비율(○㎡ ÷ ○㎡)」 */
+function areaSplitFormula(a: NonNullable<InheritanceAcquisitionResult["areaSplit"]>): string {
+  const n = (v: number) => v.toLocaleString("ko-KR");
+  return `자산 전체 ${n(a.wholeAcquisitionPrice)} × 면적 비율(${n(a.cardAreaM2)}㎡ ÷ ${n(a.totalAreaM2)}㎡)`;
+}
+
+function areaSplitPartLabel(part: "appurtenant" | "excess"): string {
+  return part === "excess" ? "배율 한도 초과" : "배율 한도 내";
+}
+
 function applyResultToInput(
   currentInput: TransferTaxInput,
   result: InheritanceAcquisitionResult,
@@ -525,7 +559,8 @@ function applyResultToInput(
 
   return {
     ...currentInput,
-    acquisitionPrice: result.acquisitionPrice - ownedPartIncidental,
+    // 배율 분리 카드면 자산 전체 채택값의 이 카드 몫(면적 비율 · `areaSplitShareOf`). 채택 판정(`clauseAConfirmed`)은 자산 전체 값으로 한다.
+    acquisitionPrice: areaSplitShareOf(result.acquisitionPrice, currentInput.areaSplitShare) - ownedPartIncidental,
     ...(ownedPartIncidental > 0 && { ownedPartIncidentalCost: ownedPartIncidental }),
     // case A에서 환산취득가가 채택된 경우: 이후 단계의 useEstimatedAcquisition 흐름과 일치
     ...(isConvertedSelected && !isRedevelopment166_3 && resolvedInput.standardPriceAtDeemedDate && {

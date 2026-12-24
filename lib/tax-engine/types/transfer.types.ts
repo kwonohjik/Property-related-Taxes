@@ -253,6 +253,18 @@ export interface SplitCarryoverPartBasis {
   giftTaxExpense?: number;
 }
 
+/** `TransferTaxInput.areaSplitShare` — 배율 분리 카드 한 장의 면적 몫(엔진 내부 · 와이어 아님). */
+export interface AreaSplitShare {
+  /** 한도 초과 면적 ÷ 필지 전체 면적 — route `resolveCompanionSplit`의 값 그대로 */
+  excessRatio: number;
+  /** 이 카드 — 초과 카드 = floor(전체 × excessRatio), 한도 내 카드 = 나머지 */
+  part: "appurtenant" | "excess";
+  /** 이 카드 면적(㎡) — 표시용 */
+  cardAreaM2: number;
+  /** 필지 전체 면적(㎡) — 표시용 */
+  totalAreaM2: number;
+}
+
 export interface TransferTaxInput {
   /** 물건 종류 */
   propertyType: "housing" | "land" | "building" | "right_to_move_in" | "presale_right" | "mixed-use-house" | "commercial_building" | "general_building_unit" | "general_building" | "redevelopment_apt";
@@ -1382,6 +1394,12 @@ export interface TransferTaxInput {
    * 중과 배제된다. 술어 `resolveSurchargeApplication`의 fallback 분기가 읽는다(리뷰 US-38). Zod 스키마에 없다 — 클라이언트가 보낼 수 없다.
    */
   surchargeExcludedByReduction?: boolean;
+  /**
+   * 함께 양도 배율 분리 카드(한도 내·한도 초과)의 **면적 몫** — route `splitCompanionIntoTwo`만 싣는다(Zod 스키마에 없다 — 클라이언트가 보낼 수 없다).
+   * 엔진은 한 필지 값(상속·증여 취득가액 ①②③ 채택값 · 개산공제)을 **자산 전체 기준으로** 정한 뒤 이 몫으로 나눈다(`areaSplitShareOf`).
+   * 계획서 `docs/00-pm/split-pre-deemed-inherited-land-double-deduction.plan.md` Q-2 (a) · Q-6 (a).
+   */
+  areaSplitShare?: AreaSplitShare;
   /** P5 모드 2 — 보유 감면주택 §89①3호 주택수 제외 (7개 조문 ②·§98 령②·§99②). */
   specialHouseExclusions?: import("../transfer-reductions/unsold-hybrid-p5").SpecialHouseExclusionInput[];
   /**
