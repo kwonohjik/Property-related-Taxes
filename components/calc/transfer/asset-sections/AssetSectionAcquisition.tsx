@@ -5,6 +5,8 @@
  * CompanionAssetCard L535–640 JSX를 그대로 이동.
  */
 import { isParcelCarryoverUnsupported } from "@/lib/calc/parcel-carryover-scope";
+import { isParcelBurdenedGiftUnsupported } from "@/lib/calc/parcel-burdened-gift-scope";
+import { PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-burdened-gift-scope";
 import { PARCEL_CARRYOVER_NOTICE } from "@/lib/calc/parcel-carryover-scope";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { useState } from "react";
@@ -288,6 +290,14 @@ export function AssetSectionAcquisition({
             <ToneCard tone="amber">
               <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="parcel-carryover-unsupported">
                 {PARCEL_CARRYOVER_NOTICE}
+              </p>
+            </ToneCard>
+          )}
+          {isParcelBurdenedGiftUnsupported(asset) && (
+            // 다필지 × 부담부증여 — ⑧·⑫가 막는다. 위와 같은 이유로 토글은 숨기지 않는다(계획서 companion-multi-parcel-support Q-2 a).
+            <ToneCard tone="amber">
+              <p className="text-xs text-amber-900 dark:text-amber-200" data-testid="parcel-burdened-gift-unsupported">
+                {PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE}
               </p>
             </ToneCard>
           )}
