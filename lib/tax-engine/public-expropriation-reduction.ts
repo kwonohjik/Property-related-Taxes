@@ -121,6 +121,8 @@ export interface PartClauseBasis {
    * `(B − C) ≤ D`가 지켜진다(감면 제외분 우선이라고 가정하면 D와 축이 갈려 분수가 1을 넘는다 — 리뷰 #4).
    */
   basicDeduction: number;
+  /** 과세표준에서 장기거주주택 초과분이 빠졌는가 — C에는 넣지 않되 (B − C) ÷ D가 1을 넘지 않게 한다(계획서 Q-10) */
+  hasLongResidenceExcess?: boolean;
 }
 
 export interface PublicExpropriationReductionResult {
@@ -229,7 +231,10 @@ export function calculatePublicExpropriationReduction(
       basicDeductionInput = input.basicDeduction - basicDeductionOnExcluded;
       const clauseBasis = input.parts[eligiblePart].clauseBasis;
       if (clauseBasis && clauseBasis.taxBase > 0) {
-        basicDeductionInput = Math.min(clauseBasis.basicDeduction, eligibleIncome);
+        basicDeductionInput = Math.min(
+          clauseBasis.hasLongResidenceExcess ? Math.max(clauseBasis.basicDeduction, eligibleIncome - clauseBasis.taxBase) : clauseBasis.basicDeduction,
+          eligibleIncome,
+        );
       }
       partWise = {
         eligiblePart,
@@ -515,7 +520,8 @@ function partClauseBasisOf(
     (acc, p, i) => ({
       calculatedTax: acc.calculatedTax + (keys[i] === key ? p.calculatedTax : 0),
       taxBase: acc.taxBase + (keys[i] === key ? p.taxBase : 0),
-      basicDeduction: acc.basicDeduction + (kinds.includes(p.kind) ? p.allocatedBasicDeduction : 0),
+      basicDeduction: acc.basicDeduction + (kinds.includes(p.kind) ? p.allocatedBasicDeduction - (p.longResidenceBasic ?? 0) : 0),
+      ...(acc.hasLongResidenceExcess || p.longResidenceBasic ? { hasLongResidenceExcess: true } : {}),
     }),
     { calculatedTax: 0, taxBase: 0, basicDeduction: 0 },
   );

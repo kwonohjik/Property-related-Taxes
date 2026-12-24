@@ -44,6 +44,7 @@ import {
   emitRedevelopmentSteps,
 } from "./transfer-tax-redevelopment-transforms";
 import type { MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
+import { basicDeductionFormula, judgeLongResidence, longResidenceExcess } from "./long-residence-basic-deduction";
 import { calcBasicDeduction } from "./transfer-tax-helpers";
 import { truncateToWon } from "./tax-utils";
 import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
@@ -289,7 +290,7 @@ export function calculateRedevelopmentTax(
   // 일괄 집계는 이 경로도 `skipBasicDeduction: true`로 부른다 — 기본공제는 집계가 소득세법 §103②대로 신고 단위에서 배분한다
   //   (일반 경로 `transfer-tax-income-steps.ts`·§155⑳ `transfer-tax-rental-housing-step.ts`와 같다). 종전에는 여기서 또 빼
   //   §77 감면 상세 basicDeductionOnCash 2,500,000이 율 곱한 감면소득에 들어갔다.
-  const basicDeduction = input.skipBasicDeduction
+  const generalDeduction = input.skipBasicDeduction
     ? 0
     : calcBasicDeduction(
         redevAfterRight.total.gain,
@@ -298,10 +299,18 @@ export function calculateRedevelopmentTax(
         input.isUnregistered ?? false,
         parsedRates.basicDeductionRules,
       );
+  // §103① 단서 — 완공 주택 전체가 «1세대 1주택»이다(조합원입주권 양도는 문언상 대상이 아니다).
+  const longResidence = judgeLongResidence(input);
+  const excessAt = (income: number) =>
+    longResidence?.applied && !input.skipBasicDeduction
+      ? longResidenceExcess({ housingIncome: income, nonHousingIncome: 0, general: generalDeduction, used: input.annualBasicDeductionUsed })
+      : 0;
+  const longResidenceBasic = excessAt(transferIncome);
+  const basicDeduction = generalDeduction + longResidenceBasic;
   if (!input.skipBasicDeduction) {
     steps.push({
       label: "기본공제",
-      formula: `연 한도 ${parsedRates.basicDeductionRules.annualLimit.toLocaleString("ko-KR")} - 기사용 ${input.annualBasicDeductionUsed.toLocaleString("ko-KR")}`,
+      formula: basicDeductionFormula(parsedRates.basicDeductionRules.annualLimit, input.annualBasicDeductionUsed, generalDeduction, longResidenceBasic),
       amount: basicDeduction,
       legalBasis: TRANSFER.BASIC_DEDUCTION,
     });
@@ -362,7 +371,7 @@ export function calculateRedevelopmentTax(
     rental97TaxDetail,
     cappedReductionAmount,
     ruralSurtax,
-  } = applyRedevelopmentReductions({ input, parsedRates, steps, incomeDeduction, transferIncomeBefore993, basicDeduction, taxBase, taxResult, taxRateInput, multiHouseSurchargeResult, redevAfterRight });
+  } = applyRedevelopmentReductions({ input, parsedRates, steps, incomeDeduction, transferIncomeBefore993, basicDeduction, basicDeductionBeforeReduction: generalDeduction + excessAt(transferIncomeBefore993), taxBase, taxResult, taxRateInput, multiHouseSurchargeResult, redevAfterRight });
 
   // ─ Step G: 결정세액 = 산출세액 − 감면 (원 미만 절사) · 지방소득세 (10%, 원 미만 절사) ─
   // 재개발 경로는 §114조의2 환산가액적용가산세 대상이 아니므로 가산세분 가산은 없다.
@@ -531,6 +540,7 @@ export function calculateRedevelopmentTax(
     ...(rental97Special ? { rental97LthdDetail: rental97Special } : {}),
     lthdStartDate: resolveLTHDStartDate(input),
     basicDeduction,
+    ...(longResidence ? { longResidenceDeduction: { ...longResidence, ...(longResidenceBasic > 0 ? { amount: longResidenceBasic } : {}) } } : {}),
     taxBase,
     appliedRate: taxResult.appliedRate,
     // MHS2612-MS-20 (O-38) — 준공일 기산 단기세율 구절을 결과·신고서 주석까지 보낸다(종전 재개발 결과는 이 값을 싣지 않았다)

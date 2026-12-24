@@ -66,6 +66,7 @@ import { landOnlyOtherHouseholdRateNotice } from "./land-only-owner-household";
 import { landOnlyMergeDateAppliedNotice } from "./land-only-owner-household";
 import { nblDeferralAreaNotice } from "./transfer-tax-nbl-deferral-notice";
 import { handleMultiParcelBranch } from "./transfer-tax-multi-parcel-branch";
+import { nonHousingIncomeOf } from "./transfer-tax-split-part-seeds";
 import { resolveSplitAwareTax, buildCalculatedTaxStep, hasHousingLandExemptExclusion } from "./transfer-tax-split-rate";
 import { publicExpropriationReducedPart } from "./public-expropriation-reduction";
 import { resolveTaxableGain, buildGainFormula } from "./transfer-tax-taxable-gain";
@@ -630,8 +631,12 @@ function calculateTransferTaxCore(
   rental97LthdDetail = lthd982.rental97LthdDetail; // §98의2가 §97의3 공제액을 대체했으면 엔진 공제액과 맞춘 사본
 
   // STEP 4.5~6: 양도소득금액 · 차감형 감면 · 기본공제 · 과세표준 — transfer-tax-income-steps.ts (800줄 정책 분리).
-  const { transferIncome, incomeDeduction, new993PreliminaryResult, basicDeduction, taxBase, transferIncomeBefore993 } =
-    runIncomeAndBaseSteps({ input, effectiveInput, parsedRates, taxableGain, longTermHoldingDeduction, steps, lthd982Echo: lthd982.lthd982Echo });
+  const taxRateInputBase = withNblPartNetShare(landOnlyRateInput(effectiveInput), nblPartLthd);
+  const { transferIncome, incomeDeduction, new993PreliminaryResult, basicDeduction, taxBase, transferIncomeBefore993, longResidenceBasic, longResidenceBasicBeforeReduction, longResidenceDeduction } =
+    runIncomeAndBaseSteps({
+      input, effectiveInput, parsedRates, taxableGain, longTermHoldingDeduction, steps, lthd982Echo: lthd982.lthd982Echo,
+      isHousingExempt: exemptionResult.isExempt, nonHousingIncome: (income) => nonHousingIncomeOf(income, splitDetail, taxRateInputBase),
+    });
 
   // STEP 7: 산출세액
   // selfOwns="land_only" 시 단기/장기 세율 판정은 토지 취득일 기준 (소령 §166⑥)
@@ -639,7 +644,6 @@ function calculateTransferTaxCore(
   const rateSpecialActive =
     incomeDeduction.eligibleId !== undefined &&
     RATE_SPECIAL_REDUCTION_IDS.includes(incomeDeduction.eligibleId);
-  const taxRateInputBase = withNblPartNetShare(landOnlyRateInput(effectiveInput), nblPartLthd);
   // P5: §98①1호 — 세율 20% 단일 강제 (§104① 불구)
   const flatRate20Active = incomeDeduction.eligibleId === "unsold_98";
   const taxRateInput = flatRate20Active
@@ -649,14 +653,14 @@ function calculateTransferTaxCore(
       : taxRateInputBase;
   // 토지·건물 취득일이 다른 split 자산은 파트별 세율 + §104⑤ 비교과세 (transfer-tax-split-rate.ts)
   const taxResult = resolveSplitAwareTax({
-    taxBase, transferIncome, basicDeduction, splitDetail, parsedRates, taxRateInput, multiHouseSurchargeResult,
+    taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput, multiHouseSurchargeResult,
     reducedPart: publicExpropriationReducedPart(input, splitDetail), // §103② — 감면 제외 파트에 기본공제 먼저
   });
   if (splitDetail) splitDetail.partRateBasisApplied = taxResult.partRateBasisApplied; // D1-3 「세율 기산일」 표시 게이트
   // §98①1호 — 중과 우선(Q-11 (b)) 또는 기본세율 비교(Q-10 (b)) 고지. 비교값은 같은 경로·같은 과세표준에서 20% 강제만 뺀 산출세액이다.
   warnings.push(...unsold98RateNotices({
     flatRate20Active, taxRateInput, multiHouseSurchargeResult, surchargeSpecialRules: parsedRates.surchargeSpecialRules, flatRateTax: taxResult.calculatedTax,
-    generalRateTax: () => resolveSplitAwareTax({ taxBase, transferIncome, basicDeduction, splitDetail, parsedRates, taxRateInput: taxRateInputBase, multiHouseSurchargeResult, reducedPart: publicExpropriationReducedPart(input, splitDetail) }).calculatedTax,
+    generalRateTax: () => resolveSplitAwareTax({ taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput: taxRateInputBase, multiHouseSurchargeResult, reducedPart: publicExpropriationReducedPart(input, splitDetail) }).calculatedTax,
   }));
   // NH-22 — §99·§99의3 딸린 토지가 연면적의 2배를 확정적으로 넘으면 확인 필요 고지(세액 불변 — 안분 방법이 법령에 없다).
   const land2xNotice = appurtenantLand2xNotice(input.reductions, incomeDeduction.appliedId);
@@ -682,7 +686,8 @@ function calculateTransferTaxCore(
   steps.push(buildCalculatedTaxStep(taxResult, taxBase));
 
   // STEP 7.5 ~ 11/12: 산출세액 이후 단계 + 결과 조립 (transfer-tax-normal-return.ts)
-  return buildNormalTransferTaxResult({
+  const result = buildNormalTransferTaxResult({
+    longResidenceBasicBeforeReduction, longResidenceBasic,
     rentalHousingExceptionUnmetDetail: rheUnmet.detail,
     input,
     effectiveInput,
@@ -743,6 +748,7 @@ function calculateTransferTaxCore(
     specialHouseExclusionDetail,
     transferBurdenedGiftBreakdown,
   });
+  return longResidenceDeduction ? { ...result, longResidenceDeduction } : result;
 }
 
 /** 조기 반환 결과에 고지를 덧붙인다 — 이미 실린 문구는 다시 싣지 않는다. */

@@ -1,3 +1,4 @@
+import { LongResidenceQuestion } from "@/components/calc/transfer/LongResidenceQuestion";
 import { useEffect, useMemo } from "react";
 import { useStep4TempTwoHouseAndProviso } from "./step4-sections/useStep4TempTwoHouseAndProviso";
 import { householdFactsFormView } from "@/lib/calc/household-facts-view";
@@ -491,7 +492,13 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
       )}
 
       {/* 개정 미반영 고지 — 위 1세대·거주기간 입력이 요건인 항목(중과 항목은 ④ 섹션) */}
-      <Amendment2027NoticeCard form={form} ids={["basic_deduction", "capital_area_relocation", "long_residence_deduction"]} />
+      <Amendment2027NoticeCard form={form} ids={["capital_area_relocation", "long_residence_deduction"]} />
+
+      {/* §103① 단서 — 위 거주기간 입력이 요건이다 */}
+      <LongResidenceQuestion
+        form={form}
+        onAssetChange={(index, patch) => onChange({ assets: form.assets.map((a, i) => (i === index ? { ...a, ...patch } : a)) })}
+      />
 
       {/* ③ 보유 주택수 ≥ 2 일 때만 의미 있음 (시행령 §155 일시적 2주택은 정의상 종전+신규 2채 보유 중).
           게이트는 ④ 전송·⑧ 검증과 **같은 술어**다 — 종전에는 세 층이 각자 달라 양방향으로 어긋났다.

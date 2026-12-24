@@ -1,3 +1,4 @@
+import { longResidencePayload } from "@/lib/calc/long-residence-scope";
 import { laterShareResidenceMonths } from "./axis-b-share-residence";
 import { surchargeReliefPayload } from "./surcharge-relief-scope";
 import { buildLandHoldingResidencePayload } from "./transfer-land-holding-residence-scope";
@@ -135,6 +136,7 @@ export function buildBundledPrimaryPayload(c: {
           ...shareLandHolding,
           // ⑬ 역방향 — 주택 부수토지 카드를 주 주택보다 나중에 취득했고 주 자산 거주가 구간 입력이면 카드 보유기간과 겹친 개월만 싣는다(직접 입력은 엔진이 카드 보유 개월로 상한).
           ...buildAppurtenantCardHoldingResidencePayload(a, primary),
+          ...longResidencePayload(form, ci + 1), // ④ §103① 단서 요건 답(축 B 지분은 첫 카드 값)
           ...surchargeReliefPayload(form, ci + 1), // ④ §104⑧ — 카드마다의 답(축 B 지분 포함)
           ...(nblRaw ? { nonBusinessLandRaw: nblRaw } : {}),
           ...(shareResidence !== undefined ? { residencePeriodMonths: shareResidence } : {}),

@@ -4,6 +4,7 @@
  * `transfer-tax.ts` 800줄 정책 분리 — 로직은 오케스트레이터에서 **그대로** 옮겼다(동작 불변).
  */
 import { TRANSFER } from "./legal-codes";
+import { basicDeductionFormula, judgeLongResidence, longResidenceExcess } from "./long-residence-basic-deduction";
 import { calcBasicDeduction } from "./transfer-tax-helpers";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import { buildIncomeDeductionStep, resolveIncomeDeduction } from "./transfer-reductions/income-deduction-router";
@@ -21,6 +22,10 @@ export function runIncomeAndBaseSteps(args: {
   steps: CalculationStep[];
   /** STEP 4.05 §98의2 특칙 장특 결과 — 4.6 라벨·결과 카드가 엔진이 실제 적용한 공제와 같은 값을 쓰게 한다(표시 전용). */
   lthd982Echo?: Unsold982LthdEcho;
+  /** 주택분은 전액 비과세이고 토지 일부만 과세된다 — 장기거주주택 초과분을 뺄 주택 소득이 없다 */
+  isHousingExempt: boolean;
+  /** 양도소득금액 중 주택이 아닌 몫(`nonHousingIncomeOf`) */
+  nonHousingIncome: (transferIncome: number) => number;
 }) {
   const { input, effectiveInput, parsedRates, taxableGain, longTermHoldingDeduction, steps } = args;
   // STEP 4.5: 양도소득금액 = 양도차익 − 장기보유특별공제 (소득세법 §95 ①)
@@ -65,7 +70,7 @@ export function runIncomeAndBaseSteps(args: {
   }
 
   // STEP 5: 기본공제 (aggregate 엔진에서 호출 시 skipBasicDeduction=true로 스킵)
-  const basicDeduction = effectiveInput.skipBasicDeduction
+  const generalDeduction = effectiveInput.skipBasicDeduction
     ? 0
     : calcBasicDeduction(
         taxableGain,
@@ -74,10 +79,21 @@ export function runIncomeAndBaseSteps(args: {
         effectiveInput.isUnregistered,
         parsedRates.basicDeductionRules,
       );
+  // §103① 단서 — 장기거주 1세대1주택은 250만원을 넘는 금액을 그 주택의 소득에서만 더 뺀다.
+  const judged = judgeLongResidence(input);
+  const verdict = judged?.applied && args.isHousingExempt ? { applied: false, reasons: ["house_exempt" as const] } : judged;
+  const excessAt = (income: number) => {
+    if (!verdict?.applied || effectiveInput.skipBasicDeduction) return 0;
+    const nonHousingIncome = args.nonHousingIncome(income);
+    return longResidenceExcess({ housingIncome: income - nonHousingIncome, nonHousingIncome, general: generalDeduction, used: effectiveInput.annualBasicDeductionUsed });
+  };
+  const longResidenceBasic = excessAt(transferIncome);
+  const longResidenceBasicBeforeReduction = transferIncome === transferIncomeBefore993 ? longResidenceBasic : excessAt(transferIncomeBefore993);
+  const basicDeduction = generalDeduction + longResidenceBasic;
   if (!effectiveInput.skipBasicDeduction) {
     steps.push({
       label: "기본공제",
-      formula: `연 한도 ${parsedRates.basicDeductionRules.annualLimit.toLocaleString("ko-KR")} - 기사용 ${effectiveInput.annualBasicDeductionUsed.toLocaleString("ko-KR")}`,
+      formula: basicDeductionFormula(parsedRates.basicDeductionRules.annualLimit, effectiveInput.annualBasicDeductionUsed, generalDeduction, longResidenceBasic),
       amount: basicDeduction,
       legalBasis: TRANSFER.BASIC_DEDUCTION,
     });
@@ -91,5 +107,6 @@ export function runIncomeAndBaseSteps(args: {
     amount: taxBase,
     legalBasis: TRANSFER.TAX_BASE_CALC,
   });
-  return { transferIncome, incomeDeduction, new993PreliminaryResult, basicDeduction, taxBase, transferIncomeBefore993 };
+  const longResidenceDeduction = verdict && { ...verdict, ...(longResidenceBasic > 0 ? { amount: longResidenceBasic } : {}) };
+  return { transferIncome, incomeDeduction, new993PreliminaryResult, basicDeduction, taxBase, transferIncomeBefore993, longResidenceBasic, longResidenceBasicBeforeReduction, longResidenceDeduction };
 }

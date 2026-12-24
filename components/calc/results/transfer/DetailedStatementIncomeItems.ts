@@ -15,6 +15,7 @@
  * 순환 차단: 공용 헬퍼는 원본이 아니라 `DetailedStatementLeaf.ts`에서 가져온다.
  */
 
+import { GENERAL_BASIC_DEDUCTION, basicDeductionFormula } from "@/lib/tax-engine/long-residence-basic-deduction";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import type { AggregateMeta } from "./FilingFormTableHelpers";
@@ -248,11 +249,13 @@ export function setIncomeAndBasicDeductionItems(
 
   const basicStep = findStepByLabel(result.steps, "기본공제");
   // 겸용 — 「기본공제」 단계가 따로 없어(합산 세액 단계 안의 한 줄) 기사용분을 결과 echo에서 읽는다.
-  const mixedPriorUsed = result.mixedUseDetail?.total.basicDeductionPriorUsed;
+  const mixedTotal = result.mixedUseDetail?.total;
+  const mixedPriorUsed = mixedTotal?.basicDeductionPriorUsed;
+  const mixedExcess = mixedTotal?.longResidenceBasicDeduction ?? 0;
   items.set("basicDeduction", {
     label: "기본공제",
     value: result.basicDeduction,
-    formula: basicStep?.formula ?? (mixedPriorUsed ? `연 250만원 - 기사용 ${mixedPriorUsed.toLocaleString("ko-KR")}` : "연 250만원 한도 (§103) — 자산별 배분 후 합계"),
+    formula: basicStep?.formula ?? (mixedExcess > 0 ? basicDeductionFormula(GENERAL_BASIC_DEDUCTION, mixedPriorUsed ?? 0, result.basicDeduction - mixedExcess, mixedExcess) : mixedPriorUsed ? `연 250만원 - 기사용 ${mixedPriorUsed.toLocaleString("ko-KR")}` : "연 250만원 한도 (§103) — 자산별 배분 후 합계"),
     legalBasis: basicStep?.legalBasis ?? "소득세법 §103",
     summaryOnly: true,
   });

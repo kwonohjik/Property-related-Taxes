@@ -8,7 +8,7 @@
  * 순수 함수. DB 직접 호출 없음.
  */
 
-import { mergeAmendment2027Notices } from "./data/amendment-2027-notice";
+import { longResidenceAppliedNotice, mergeAmendment2027Notices } from "./data/amendment-2027-notice";
 import { buildBundleBurdenedGiftWhole } from "./transfer-tax-aggregate-burdened-gift";
 import { withCardAcquisitions } from "./transfer-tax-aggregate-burdened-gift";
 import {
@@ -78,6 +78,8 @@ import type {
 } from "./types/transfer-aggregate.types";
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
 import { surchargeHouseholdHasCountedRight, surchargeReliefEcho } from "./transfer-tax-rate-clause";
+import { basicDeductionFormula } from "./long-residence-basic-deduction";
+import { reductionBasicWithCap, withLongResidenceExcess } from "./transfer-tax-aggregate-long-residence";
 import { filedAnswersDifferNotice, labeledReliefNotices, SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
 
 /**
@@ -233,7 +235,10 @@ export function computeAggregateOnce(
     allocationAxis === "PARTS_HIGHEST_RATE"
       ? allocateBasicDeductionAcrossParts(eligibleForBasic, availableThisCalc)
       : allocateBasicDeduction(units.eligible, availableThisCalc, allocationAxis, tieRank, reducibleRank);
-  const { allocatedBasic, partBasic } = foldBasicUnitAllocation(assetRecords, units, allocation);
+  const general = foldBasicUnitAllocation(assetRecords, units, allocation);
+  // §103① 단서 — 일반분을 배분한 뒤 장기거주주택의 남은 소득에서 초과분을 뺀다.
+  const { allocatedBasic, partBasic, excess: longResidenceBasic, partExcess } = withLongResidenceExcess(assetRecords, taxableAfterReduction, general, input.annualBasicDeductionUsed);
+  const longResidenceTotal = longResidenceBasic.reduce((s, v) => s + v, 0);
   const totalBasicDeduction = allocatedBasic.reduce((s, v) => s + v, 0);
   /**
    * §90①의 C를 읽는 배분 — §103② 순서(감면 외 먼저 → 같은 날 감면소득은 감면율 낮은 것부터)여야 한다.
@@ -241,14 +246,18 @@ export function computeAggregateOnce(
    * 감면 계산용으로 §103② 배분을 따로 구한다(종전에도 C는 「총 기본공제 − 비감면소득」으로 1단계를 지켰다 —
    * GBRT-03 §17 매수청구 39,819,766). 파트 축의 표시 배분 자체는 이번 범위 밖이다.
    */
-  const allocatedBasicForReduction =
+  const generalForReduction =
     allocationAxis === "PARTS_HIGHEST_RATE"
       ? (() => {
           const byIdx: number[] = assetRecords.map(() => 0);
           for (const a of allocateBasicDeduction(eligibleForBasic, availableThisCalc, "EARLIEST_TRANSFER", tieRank, reducibleRank)) byIdx[a.idx] = a.amount;
           return byIdx;
         })()
-      : allocatedBasic;
+      : general.allocatedBasic;
+  const allocatedBasicForReduction = reductionBasicWithCap(
+    assetRecords, taxableAfterReduction, generalForReduction, longResidenceBasic,
+    Math.max(0, taxableAfterReduction.reduce((s, v) => s + v, 0) - totalBasicDeduction),
+  );
 
   /** 같은 날 양도 처리 근거 — 동순위 묶음에 공제가 닿았을 때만(침묵 금지 · 없으면 종전 문구). */
   const basicDeductionTieNote = [
@@ -259,7 +268,7 @@ export function computeAggregateOnce(
   ].join("");
   steps.push({
     label: "기본공제",
-    formula: `연 한도 ${annualLimit.toLocaleString("ko-KR")} - 기사용 ${input.annualBasicDeductionUsed.toLocaleString("ko-KR")} = ${totalBasicDeduction.toLocaleString("ko-KR")} (${BASIC_DEDUCTION_ALLOCATION_LABEL[allocationAxis]} 배분)${basicDeductionTieNote}`,
+    formula: `${basicDeductionFormula(annualLimit, input.annualBasicDeductionUsed, totalBasicDeduction - longResidenceTotal, longResidenceTotal)} = ${totalBasicDeduction.toLocaleString("ko-KR")} (${BASIC_DEDUCTION_ALLOCATION_LABEL[allocationAxis]} 배분)${basicDeductionTieNote}`,
     amount: totalBasicDeduction,
     legalBasis: TRANSFER.BASIC_DEDUCTION,
   });
@@ -287,7 +296,7 @@ export function computeAggregateOnce(
     assetPartIncome,
     surchargeClause3And4OverlapSplit,
     surchargeSplitSharesShortTerm, surchargeReliefRateSplit,
-  } = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic);
+  } = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "national", longResidenceBasic, partExcess);
   if (surchargeClause3And4OverlapSplit) {
     warnings.push(
       `${TRANSFER.SURCHARGE_CLAUSES_3_AND_4} — 주택 3채 이상과 산입된 조합원입주권·분양권을 함께 보유한 세대의 주택은 3호와 4호에 모두 해당합니다. ` +
@@ -313,6 +322,7 @@ export function computeAggregateOnce(
     taxableAfterReduction,
     totalBasicDeduction,
     allocatedBasic: allocatedBasicForReduction,
+    capToTaxBase: longResidenceTotal > 0,
     assetPartBasic,
     taxYear: input.taxYear,
     priorReductionUsage: input.priorReductionUsage ?? [],
@@ -324,10 +334,10 @@ export function computeAggregateOnce(
       calculatedTaxByGeneral,
       calculatedTax: calculatedTaxBeforeReduction,
       comparedTaxApplied: comparedBeforeReduction,
-      perClause: { clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, allocatedBasic },
+      perClause: { clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, allocatedBasic: general.allocatedBasic, capToTaxBase: longResidenceTotal > 0 },
     });
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
-  const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local");
+  const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
   const localBasisTax = choose104_5AfterReduction({
     base: m8Base,
     calculatedTaxByGroups: lb.calculatedTaxByGroups,
@@ -336,7 +346,7 @@ export function computeAggregateOnce(
     comparedTaxApplied: lb.comparedTaxApplied,
     perClause: {
       clauseTaxes: lb.clauseTaxes, assetClauseKeys: lb.assetClauseKeys, assetPartClauseKeys: lb.assetPartClauseKeys,
-      assetPartBasic: lb.assetPartBasic, assetPartIncome: lb.assetPartIncome, allocatedBasic,
+      assetPartBasic: lb.assetPartBasic, assetPartIncome: lb.assetPartIncome, allocatedBasic: general.allocatedBasic, capToTaxBase: longResidenceTotal > 0,
     },
   }).calculatedTax;
 
@@ -369,8 +379,10 @@ export function computeAggregateOnce(
       allocationAxis === "PARTS_HIGHEST_RATE"
         ? allocateBasicDeductionAcrossParts(baselineEligible, availableThisCalc)
         : allocateBasicDeduction(baselineUnits.eligible, availableThisCalc, allocationAxis, tieRank, reducibleRank);
-    const baseline = foldBasicUnitAllocation(assetRecords, baselineUnits, baselineAllocation);
-    const beforeTax = computeGroupsAndComparison(assetRecords, surtaxBaseline, baseline.allocatedBasic, rates, baseline.partBasic).calculatedTax;
+    const baseline = withLongResidenceExcess(
+      assetRecords, surtaxBaseline, foldBasicUnitAllocation(assetRecords, baselineUnits, baselineAllocation), input.annualBasicDeductionUsed,
+    );
+    const beforeTax = computeGroupsAndComparison(assetRecords, surtaxBaseline, baseline.allocatedBasic, rates, baseline.partBasic, "national", baseline.excess, baseline.partExcess).calculatedTax;
     ruralDeductionBase = Math.max(0, beforeTax - calculatedTax);
     ruralSurtax = applyRate(ruralDeductionBase, 0.2);
     if (ruralSurtax > 0) {
@@ -649,6 +661,7 @@ export function computeAggregateOnce(
       incomeAfterOffset: incomeAfterOffset[idx],
       incomeDeductionReducible: incomeDeductionReducible[idx],
       allocatedBasicDeduction: allocatedBasic[idx],
+      ...(longResidenceBasic[idx] > 0 ? { longResidenceBasicDeduction: longResidenceBasic[idx] } : {}),
       taxBaseShare,
       appliedRate: r.result.appliedRate,
       // 신고서 ③ 세율구분 코드의 단일 소스 — 자산 열도 엔진이 정한 호를 그대로 쓴다.
@@ -710,6 +723,7 @@ export function computeAggregateOnce(
     };
   });
 
+  const noticesOut = longResidenceTotal > 0 ? mergeAmendment2027Notices([lawChangeNotices, [longResidenceAppliedNotice(longResidenceTotal, reductionAmount > 0)]]) : lawChangeNotices;
   return {
     properties,
     // 축 B × 부담부증여 — 물건 전체 §159 1건 (표시 전용, M-0.5)
@@ -724,6 +738,7 @@ export function computeAggregateOnce(
     unusedLoss,
     totalIncomeAfterOffset,
     basicDeduction: totalBasicDeduction,
+    ...(longResidenceTotal > 0 ? { longResidenceBasicDeduction: longResidenceTotal } : {}),
     taxBase: groupTaxes.reduce((s, g) => s + g.groupTaxBase, 0),
     groupTaxes,
     calculatedTaxByGroups,
@@ -762,7 +777,7 @@ export function computeAggregateOnce(
     totalTax,
     steps,
     warnings,
-    ...(lawChangeNotices ? { lawChangeNotices } : {}),
+    ...(noticesOut ? { lawChangeNotices: noticesOut } : {}),
     ...(amendmentDetail ? { amendmentDetail } : {}),
   };
   };

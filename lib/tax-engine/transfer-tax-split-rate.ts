@@ -47,6 +47,7 @@ import { hasPartialNonBusinessLand, keepsNonHousingParts, partialNblIncome, part
 export { hasPartialNonBusinessLand };
 import { resolveClause5TaxDetailed, rentalLaterLandPartDetail } from "./transfer-tax-rental-housing-nbl-split";
 import { allocateBasicDeductionAcrossParts } from "./transfer-tax-aggregate-helpers";
+import { allocateExcessToHousing } from "./long-residence-basic-deduction";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
@@ -83,6 +84,8 @@ export interface SplitRatePart {
   income: number;
   /** 배분받은 기본공제 */
   allocatedBasicDeduction: number;
+  /** 그중 장기거주주택 초과분(§103① 단서) — 감면세액 산식(§90①)의 C에서 뺀다(계획서 Q-10). 있을 때만 */
+  longResidenceBasic?: number;
   /** 파트 과세표준 */
   taxBase: number;
   /** 파트 산출세액 */
@@ -155,7 +158,12 @@ export interface SplitPartRateContext {
   taxBase: number;
   /** 자산 단위 양도소득금액 (STEP 4.5/4.6) */
   transferIncome: number;
+  /** 자산의 기본공제 합계(장기거주주택 초과분 포함) */
   basicDeduction: number;
+  /** 그중 장기거주주택 초과분(§103① 단서) — 비사업용 토지 파트에는 배분하지 않는다. */
+  longResidenceBasic?: number;
+  /** 초과분의 파트별 몫 — `partBasicDeduction`을 줄 때 함께 준다(그 안에 들어 있는 금액) */
+  partLongResidenceBasic?: readonly number[];
   /** 토지·건물 분리 계산 결과 — 없으면 파트별 세율 자체가 성립하지 않는다 */
   splitDetail: SplitGainResult | undefined;
   parsedRates: ParsedRates;
@@ -238,19 +246,25 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
   // 다건이 파트 단위로 이미 배분했으면(`partBasicDeduction`) 그 값을 쓴다.
   const isReduced = (k: SplitRatePart["kind"]) =>
     ctx.reducedPart === "land" ? k === "land" || k === "non_business_land" : ctx.reducedPart === k;
-  const allocEntries = seeds.map((s, i) => ({ idx: i, income: incomes[i], rate: preRates[i].appliedRate, reduced: isReduced(s.kind) }));
-  const firstAlloc = allocateBasicDeductionAcrossParts(allocEntries.filter((e) => !e.reduced), basicDeduction);
+  const longResidence = allocateExcessToHousing(
+    seeds.map((s, i) => ({ income: incomes[i], rate: preRates[i].appliedRate, housing: s.kind !== "non_business_land" })),
+    ctx.longResidenceBasic ?? 0,
+  );
+  const generalBasic = basicDeduction - (ctx.longResidenceBasic ?? 0) + longResidence.left;
+  const allocEntries = seeds.map((s, i) => ({ idx: i, income: incomes[i] - longResidence.amounts[i], rate: preRates[i].appliedRate, reduced: isReduced(s.kind) }));
+  const firstAlloc = allocateBasicDeductionAcrossParts(allocEntries.filter((e) => !e.reduced), generalBasic);
   const allocation = [
     ...firstAlloc,
     ...allocateBasicDeductionAcrossParts(
       allocEntries.filter((e) => e.reduced),
-      basicDeduction - firstAlloc.reduce((s, a) => s + a.amount, 0),
+      generalBasic - firstAlloc.reduce((s, a) => s + a.amount, 0),
     ),
   ];
   const allocated =
     ctx.partBasicDeduction?.length === seeds.length
       ? ctx.partBasicDeduction
-      : seeds.map((_, i) => allocation.find((a) => a.idx === i)?.amount ?? 0);
+      : seeds.map((_, i) => (allocation.find((a) => a.idx === i)?.amount ?? 0) + longResidence.amounts[i]);
+  const partExcess = ctx.partBasicDeduction?.length === seeds.length ? ctx.partLongResidenceBasic : longResidence.amounts;
   const taxBases = seeds.map((_, i) => Math.max(0, incomes[i] - allocated[i]));
   // 불변식 — 조용한 오답 방지. 배분액이 파트 소득금액을 넘지 않으므로 성립해야 한다.
   if (taxBases.reduce((s, v) => s + v, 0) !== taxBase) return NOT_JUDGED;
@@ -333,6 +347,7 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
     basisDate: s.basisDate,
     income: incomes[i],
     allocatedBasicDeduction: allocated[i],
+    ...(partExcess?.[i] ? { longResidenceBasic: partExcess[i] } : {}),
     taxBase: taxBases[i],
     calculatedTax: partTax[i],
     appliedRate: finals[i].appliedRate,
@@ -367,6 +382,7 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
 interface PartShare {
   incomes: number[];
   basic: number[];
+  excess?: number[];
 }
 
 const pct = (r: number) => `${Math.round(r * 100)}%`;
@@ -429,9 +445,10 @@ function computePartialNblTax(
   const allocation = allocateBasicDeductionAcrossParts(
     [
       { idx: 0, income: nblIncome, rate: rateOf(nblIncome, nblRateInput) },
-      { idx: 1, income: otherIncome, rate: rateOf(otherIncome, otherRateInput) },
+      // 장기거주주택 초과분은 비사업용이 아닌 쪽(주택과 딸린 토지)에서만 뺀다.
+      { idx: 1, income: otherIncome - (ctx.longResidenceBasic ?? 0), rate: rateOf(otherIncome, otherRateInput) },
     ],
-    ctx.basicDeduction,
+    ctx.basicDeduction - (ctx.longResidenceBasic ?? 0),
   );
   const nblBasic = ctx.nationalPartBasic?.[0] ?? allocation.find((a) => a.idx === 0)?.amount ?? 0;
   const nblBase = nblIncome - nblBasic;
@@ -479,6 +496,7 @@ function computePartialNblTax(
         basisDate: input.acquisitionDate,
         income: otherIncome,
         allocatedBasicDeduction: otherIncome - otherBase,
+        ...(ctx.longResidenceBasic ? { longResidenceBasic: ctx.longResidenceBasic } : {}),
         taxBase: otherBase,
         calculatedTax: otherPart.calculatedTax,
         appliedRate: otherPart.appliedRate,
@@ -652,13 +670,13 @@ export function resolveSplitAwareTax(ctx: SplitPartRateContext): WithLocalTax<Sp
   // 국세 판정에 지방 세액만 얹으면, 국세 세율이 우연히 같아져 파트를 합친 자산에서 지방 가산율이 틀린다.
   // 과세표준은 소득세와 같은 금액이므로(지방세법 §103②) 파트에 나눈 결과는 국세 것을 쓴다.
   const parts = national.splitPartDetail?.parts;
-  const share = partShare ?? (parts && { incomes: parts.map((p) => p.income), basic: parts.map((p) => p.allocatedBasicDeduction) });
+  const share = partShare ?? (parts && { incomes: parts.map((p) => p.income), basic: parts.map((p) => p.allocatedBasicDeduction), excess: parts.map((p) => p.longResidenceBasic ?? 0) });
   // §155⑳ 2파트(주택분 · 배율 초과분)는 파트 소득을 다른 축(`rentalHousingTaxableIncome`)에서 만든다 — 기본공제 배분만 넘긴다.
   const incomeShare = share && !parts?.some((p) => p.kind === "housing") ? { partIncomeWeights: share.incomes } : {};
   const { partShare: _unused, ...local } = resolveOnce({
     ...ctx,
     parsedRates: toLocalRates(ctx.parsedRates),
-    ...(share ? { ...incomeShare, partBasicDeduction: share.basic, nationalPartBasic: share.basic } : {}),
+    ...(share ? { ...incomeShare, partBasicDeduction: share.basic, nationalPartBasic: share.basic, partLongResidenceBasic: share.excess } : {}),
   });
   return { ...national, local };
 }

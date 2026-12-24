@@ -1,3 +1,4 @@
+import { maxAnnualBasicDeductionUsed } from "@/lib/tax-engine/long-residence-basic-deduction";
 import type { TransferFormData, AssetForm, AssetReductionForm, PriorReductionUsageItem } from "@/lib/stores/calc-wizard-store";
 import { DateInput } from "@/components/ui/date-input";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -635,9 +636,16 @@ export function Step5({
       />
 
       {/* 연간 기사용 기본공제 */}
-      <SectionHeader title="기본공제" description="연간 한도 250만원, 동일 연도 다른 양도에서 이미 사용한 금액을 입력하세요" />
-      <Amendment2027NoticeCard form={form} ids={["basic_deduction"]} />
-      <FieldCard label="기사용 기본공제" unit="원" hint="동일 연도 다른 양도에서 이미 사용한 기본공제 금액 (연간 한도 2,500,000)">
+      <SectionHeader title="기본공제" description="동일 연도 다른 양도에서 이미 사용한 금액을 입력하세요 (연간 한도 250만원)" />
+      <FieldCard
+        label="기사용 기본공제"
+        unit="원"
+        hint={
+          maxAnnualBasicDeductionUsed(Number((form.transferDate ?? "").slice(0, 4))) > 2_500_000
+            ? "동일 연도 다른 양도에서 이미 사용한 기본공제 금액. 같은 해에 장기거주 1세대1주택(소득세법 §103① 단서)을 먼저 양도해 250만원을 넘게 공제받았으면 그 합계를 입력하세요 (최대 25,000,000)"
+            : "동일 연도 다른 양도에서 이미 사용한 기본공제 금액 (연간 한도 2,500,000)"
+        }
+      >
         <CurrencyInput
           label=""
           hideUnit

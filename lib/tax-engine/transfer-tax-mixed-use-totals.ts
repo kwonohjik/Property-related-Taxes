@@ -3,6 +3,7 @@
  * transfer-tax-mixed-use-helpers.ts에서 분리 (800줄 정책).
  */
 
+import { longResidenceExcess } from "./long-residence-basic-deduction";
 import { applyRate, calculateProgressiveTax } from "./tax-utils";
 import { applyFairMarketRatio } from "./tax-utils";
 import type { SurchargeRateClause } from "./transfer-tax-rate-clause";
@@ -210,6 +211,8 @@ export function buildTotalTax(
    * `rateParts`가 있으면 비사토 파트 자신의 `surchargeAddon`이 정한다(이 값은 읽히지 않는다).
    */
   nonBizAdditionalRate = MIXED_NBL_ADDITIONAL_RATE,
+  /** 장기거주 1세대1주택(§103① 단서) — 있으면 초과분을 주택분에서만 더 뺀다. `used`는 같은 해 기사용 합계 */
+  longResidence?: { used: number },
 ): MixedUseTotalTax {
   const BASIC_DEDUCTION = isUnregistered ? 0 : basicDeductionLimit;
   const inputs = { housingIncome, commercialIncome, nonBizIncome, rateParts };
@@ -238,6 +241,19 @@ export function buildTotalTax(
   if (deduction && deduction.applied > 0) {
     housingIncome = deduction.housingIncome;
     rateParts = deduction.rateParts;
+  }
+  // §103① 단서 초과분 — 주택분에서 먼저 떼어 낸 뒤 나머지(일반 공제 · 세율 비교)를 종전대로 한다. 일반 공제는 주택이 아닌 부분에서 먼저 빠진 것으로 본다.
+  const nonHousingIncome = commercialIncome + nonBizIncome;
+  const longResidenceBasic =
+    longResidence && !isUnregistered ? longResidenceExcess({ housingIncome, nonHousingIncome, general: Math.min(BASIC_DEDUCTION, Math.max(0, housingIncome + nonHousingIncome)), used: longResidence.used }) : 0;
+  if (longResidenceBasic > 0) {
+    let left = longResidenceBasic;
+    rateParts = rateParts?.map((p) => {
+      const take = p.kind === "housing" ? Math.min(left, Math.max(0, p.income)) : 0;
+      left -= take;
+      return take > 0 ? { ...p, income: p.income - take } : p;
+    });
+    housingIncome -= longResidenceBasic;
   }
   const aggregateIncome = Math.max(0, housingIncome + commercialIncome + nonBizIncome);
   const taxBase = Math.max(0, aggregateIncome - BASIC_DEDUCTION);
@@ -398,7 +414,7 @@ export function buildTotalTax(
     housingDeductionApplied > 0
       ? buildTotalTax(
           inputs.housingIncome, inputs.commercialIncome, inputs.nonBizIncome, brackets, basicDeductionLimit, inputs.rateParts, isUnregistered,
-          undefined, undefined, nonBizAdditionalRate,
+          undefined, undefined, nonBizAdditionalRate, longResidence,
         ).transferTax
       : transferTax;
   const deductionEcho = incomeDeduction ? pickIncomeDeductionDetails(incomeDeduction) : undefined;
@@ -408,8 +424,8 @@ export function buildTotalTax(
       ? applyIncomeDeductionSurtax(deductionEcho, activeDeduction, { before: taxBeforeDeduction, after: transferTax })
       : undefined;
   const post = computeMixedUsePostTax(
-    transferTax, localBasisTax, aggregateIncome, BASIC_DEDUCTION, taxBase, postTax && { ...postTax, isUnregistered },
-    Math.max(0, housingIncome),
+    transferTax, localBasisTax, aggregateIncome + longResidenceBasic, BASIC_DEDUCTION + longResidenceBasic, taxBase, postTax && { ...postTax, isUnregistered },
+    Math.max(0, housingIncome + longResidenceBasic),
     deductionEcho && { details: deductionSurtax?.details ?? deductionEcho, ruralSurtax: deductionSurtax?.ruralSurtax ?? 0 },
   );
   const determinedTax = Math.max(0, transferTax - post.reductionAmount);
@@ -420,9 +436,10 @@ export function buildTotalTax(
   const localTax = local.localIncomeTax;
 
   return {
-    aggregateIncome,
+    aggregateIncome: aggregateIncome + longResidenceBasic,
     ...(offset ? { partLossOffset: offset.rows } : {}),
-    basicDeduction: BASIC_DEDUCTION,
+    basicDeduction: BASIC_DEDUCTION + longResidenceBasic,
+    ...(longResidenceBasic > 0 ? { longResidenceBasicDeduction: longResidenceBasic } : {}),
     taxBase,
     taxByBasicRate,
     // 2호(자산별 합)가 채택되면 대표세율은 파트 최고세율이고 누진공제는 표시할 수 없다.

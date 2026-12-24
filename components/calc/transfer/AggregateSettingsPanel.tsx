@@ -1,5 +1,6 @@
 "use client";
 
+import { maxAnnualBasicDeductionUsed } from "@/lib/tax-engine/long-residence-basic-deduction";
 import { useMemo } from "react";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +62,8 @@ export function AggregateSettingsPanel({ form, onChange }: AggregateSettingsPane
             <span>{form.taxYear}년</span>
           </SelectTrigger>
           <SelectContent>
-            {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - i).map((y) => (
+            {/* 앞으로 양도할 건(세법 개정이 확정된 해)도 계산한다 */}
+            {Array.from({ length: 13 }, (_, i) => new Date().getFullYear() + 3 - i).map((y) => (
               <SelectItem key={y} value={String(y)}>
                 {y}년
               </SelectItem>
@@ -85,7 +87,8 @@ export function AggregateSettingsPanel({ form, onChange }: AggregateSettingsPane
           />
         </div>
         <p className="text-xs text-muted-foreground">
-          이 계산 전에 당해 연도에 이미 사용한 기본공제액 (최대 2,500,000).
+          이 계산 전에 당해 연도에 이미 사용한 기본공제액 (최대 {maxAnnualBasicDeductionUsed(form.taxYear).toLocaleString("ko-KR")}).
+          {form.taxYear >= 2027 && " 250만원을 넘는 금액은 장기거주 1세대1주택(소득세법 §103① 단서)에서 공제받은 금액입니다."}
         </p>
       </div>
 

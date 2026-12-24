@@ -490,6 +490,7 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     id: "LOCAL_SPECIAL.REPLACEMENT_73_2_3",
     citation: "지방세특례제한법 §73",
     keywords: [
+      "「지방세법」 제13조제5항에 따른 과세대상을 취득하는 경우",
       "대통령령으로 정하는 부재부동산 소유자가 부동산을 대체취득하는 경우에는 취득세를 부과한다",
       "환매권을 행사하여 매수하는 부동산에 대해서는 취득세를 면제한다",
     ],

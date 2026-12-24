@@ -110,6 +110,7 @@ export function buildTransferEngineInput(
     nonHeirBequest: data.nonHeirBequest,
     // ⑭ US-07 — 상속일 때만 읽는다(엔진도 같은 게이트)
     inheritedPresaleCompletedByHeir: data.acquisitionCause === "inheritance" ? data.inheritedPresaleCompletedByHeir : undefined,
+    longResidenceFacts: data.longResidenceFacts, // ⑭ §103① 단서 요건 답
     filedFrom2027: data.filedFrom2027, // ⑭ 부칙 §14② 신고 시기
     surchargeReliefHouse: data.surchargeReliefHouse, // ⑭ §104⑧ 완화 대상 답
     decedentSameHouseholdBeforeInheritance: data.decedentSameHouseholdBeforeInheritance,

@@ -114,7 +114,7 @@ export function MixedUseTotalTaxSection({ breakdown, formData, open, onToggle }:
         <Row
           label={unregistered ? "기본공제 (배제)" : "기본공제"}
           value={`△ ${fmt(t.basicDeduction)}`}
-          formula={unregistered ? `미등기 양도자산 — 양도소득 기본공제 배제 (${TRANSFER.BASIC_DEDUCTION_UNREGISTERED_EXCLUSION})` : t.basicDeductionPriorUsed ? `연 250만원 - 기사용 ${fmtPlain(t.basicDeductionPriorUsed)} (소득세법 §103)` : "연 250만원 (소득세법 §103)"}
+          formula={unregistered ? `미등기 양도자산 — 양도소득 기본공제 배제 (${TRANSFER.BASIC_DEDUCTION_UNREGISTERED_EXCLUSION})` : t.longResidenceBasicDeduction ? `일반분 ${fmtPlain(t.basicDeduction - t.longResidenceBasicDeduction)} + 장기거주주택 ${fmtPlain(t.longResidenceBasicDeduction)}(주택부분 소득에서만) (소득세법 §103① 단서)` : t.basicDeductionPriorUsed ? `연 250만원 - 기사용 ${fmtPlain(t.basicDeductionPriorUsed)} (소득세법 §103)` : "연 250만원 (소득세법 §103)"}
         />
         <Row
           label="과세표준"

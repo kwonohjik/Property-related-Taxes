@@ -11,6 +11,7 @@ import { amendment2027Notices } from "./data/amendment-2027-notice";
 import type { Amendment2027AssetClass, Amendment2027Facts, Amendment2027Notice } from "./data/amendment-2027-notice";
 import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, surchargeReliefAnswerOf, withSurchargeReliefReference } from "./transfer-surcharge-relief";
 import { resolveSurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
+import { meetsLongResidenceBasics } from "./long-residence-basic-deduction";
 import { calculateHoldingPeriod } from "./tax-utils";
 import type { MixedUseAssetInput, MixedUseGainBreakdown } from "./types/transfer-mixed-use.types";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -126,6 +127,7 @@ export function amendment2027NoticesForTransfer(input: TransferTaxInput, r: Tran
     isOutsideLongResidenceDeduction: isOutsideLongResidenceDeduction(input, r),
     hasTaxCreditReduction: r.reductionAmount > 0,
     hasNoGain,
+    longResidence: hasNoGain ? undefined : r.longResidenceDeduction,
   });
   // 주택분은 비과세이고 배율 초과 부수토지만 과세된 결과 — 주택 항목은 닿지 않는다.
   const landExclusion = r.housingLandExemptExclusion;
@@ -134,7 +136,18 @@ export function amendment2027NoticesForTransfer(input: TransferTaxInput, r: Tran
 }
 
 /** 주택 자체의 과세소득이 있어야 닿는 항목 */
-const HOUSE_ONLY_IDS: ReadonlySet<Amendment2027Notice["id"]> = new Set(["basic_deduction", "capital_area_relocation", "long_residence_deduction"]);
+const HOUSE_ONLY_IDS: ReadonlySet<Amendment2027Notice["id"]> = new Set(["basic_deduction", "basic_deduction_applied", "capital_area_relocation", "long_residence_deduction"]);
+
+/**
+ * 장기거주주택 기본공제(§103① 단서) — 1주택으로 «보는» 특례(일시적 2주택 · 장기임대주택 보유 거주주택 등)로 1세대1주택이 된 결과에 미적용 사유를 싣는다.
+ * §155⑳ 경로는 판정도 초과분 계산도 하지 않는다 — 주택 수가 1로 입력돼 있어도 여기서 미적용으로 싣는다.
+ */
+function withDeemedOneHouse(input: TransferTaxInput, r: TransferTaxResult): TransferTaxResult {
+  const rentalSpecial = r.rentalHousingExceptionDetail?.applied === true;
+  if (r.isExempt || r.transferGain <= 0 || r.longResidenceDeduction) return r;
+  if (!(rentalSpecial || isOneHouseSale(input, r)) || !meetsLongResidenceBasics(input)) return r;
+  return { ...r, longResidenceDeduction: { applied: false, reasons: ["deemed_one_house"] } };
+}
 
 /** 단건 결과에 고지를 싣는다 — 해당 항목이 없으면 결과를 그대로 돌려준다(키를 만들지 않는다). */
 export function withAmendment2027Notices(
@@ -143,9 +156,10 @@ export function withAmendment2027Notices(
   /** 같은 계산을 다른 입력으로 다시 — 완화 대상인지 모르는 중과 주택의 병기 세액용. 집계의 자산 단위 호출(`skipBasicDeduction`)은 집계가 신고 전체로 다시 돌린다. */
   recalculate: (input: TransferTaxInput) => TransferTaxResult,
 ): TransferTaxResult {
-  const lawChangeNotices = amendment2027NoticesForTransfer(input, r);
-  if (lawChangeNotices.length === 0) return r;
-  const out = { ...r, lawChangeNotices };
+  const judged = withDeemedOneHouse(input, r);
+  const lawChangeNotices = amendment2027NoticesForTransfer(input, judged);
+  if (lawChangeNotices.length === 0) return judged;
+  const out = { ...judged, lawChangeNotices };
   return input.skipBasicDeduction !== true && hasUnansweredSurchargeRelief(out)
     ? withSurchargeReliefReference(out, recalculate(assumeSurchargeRelief(input)))
     : out;
@@ -179,6 +193,7 @@ export function withMixedUseAmendment2027Notices(
     isOutsideLongResidenceDeduction:
       r.surchargeLthdExclusion !== undefined || calculateHoldingPeriod(asset.buildingAcquisitionDate, transferDate).years < 3,
     hasTaxCreditReduction: (r.total.reductionAmount ?? 0) > 0,
+    longResidence: r.longResidenceDeduction,
   });
   const lawChangeNotices = r.housingPart.isExempt ? notices.filter((n) => !HOUSE_ONLY_IDS.has(n.id)) : notices;
   if (lawChangeNotices.length === 0) return r;

@@ -99,6 +99,8 @@ export interface PerClauseContext {
   /** 자산별 파트 종류 → 파트 소득(`aggregateByGroup` echo). */
   assetPartIncome?: Partial<Record<PartKind, number>>[];
   allocatedBasic: number[];
+  /** 장기거주주택 초과분이 있는 신고 — 과세표준(D)에만 초과분이 빠져 (B − C) ÷ D가 1을 넘을 수 있어 호마다 1로 막는다(계획서 Q-10). */
+  capToTaxBase?: boolean;
 }
 
 export type PartKind = "land" | "building" | "non_business_land" | "housing";
@@ -266,6 +268,7 @@ export function perClauseRowsOf(
       buckets.push(...m.buckets);
       weights[idxList.indexOf(m.i)] += ratio(absorbBasicDeduction(m.buckets, m.basic));
     }
+    if (ctx.capToTaxBase) basic += Math.max(0, gross - basic - echo.taxBase);
     const numerator = absorbBasicDeduction(buckets, basic);
     rows.push({
       clauseLabel: clauseLabelOf(echo),

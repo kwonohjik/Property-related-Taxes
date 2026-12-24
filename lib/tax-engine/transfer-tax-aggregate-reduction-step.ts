@@ -68,6 +68,8 @@ export interface AggregateReductionArgs {
    * 감면 유형 사이의 C를 따로 안분하면 배분 표시와 감면액이 다른 순서를 말한다(부동산거래관리과-0893).
    */
   allocatedBasic: number[];
+  /** 장기거주주택 초과분이 있는 신고 — 감면세액이 산출세액 × 감면율을 넘지 않게 막는다(계획서 Q-10) */
+  capToTaxBase?: boolean;
   /**
    * 자산별 파트 종류 → 세액 계산에서 그 파트가 받은 기본공제(`aggregateByGroup` echo). 감면 파트가 확정된 split 자산의 C를
    * 전체 누진 경로에서도 파트 귀속으로 읽는다(F-A — `reducedPartBasicOf`).
@@ -251,7 +253,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
       aggregateTaxBase > 0
         ? safeMultiplyThenDivide(calculatedTax, numerator, aggregateTaxBase)
         : 0;
-    rawByType.set(type, raw);
+    rawByType.set(type, args.capToTaxBase ? Math.min(raw, applyRate(calculatedTax, Math.max(...entry.buckets.map((b) => b.rate)))) : raw);
   }
   // §133 한도는 양도연도 분기 그룹(2025+ §77 그룹 2억/3억, 이전 1억/2억).
   const transferYear = input.taxYear;

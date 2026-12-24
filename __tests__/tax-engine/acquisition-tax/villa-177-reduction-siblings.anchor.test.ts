@@ -79,7 +79,8 @@ describe("형제 안전망 — 고급주택·유형 미선택은 계속 §177로
       for (const x of [LUX_HOUSING, NO_TYPE]) {
         const r = run(x);
         expect(r.reductionType).not.toBe(type);
-        expect(allReasons(r)).toContain("§177에 따라");
+        // 대체취득(§73①)은 특칙 §73②가 제외 근거 — 나머지 형제는 §177
+        expect(allReasons(r)).toContain(name.startsWith("§73") ? "§73②에 따라" : "§177에 따라");
       }
     });
   }
@@ -110,7 +111,7 @@ describe("경계 — 취득일 2023-03-13(삭제 전)은 제외 유지 · 2023-0
       ...VILLA, replacementStartDate: "2022-06-01", replacementBasisDate: "2022-12-01", replacementContractDate: "2023-02-01",
     });
     expect(r.reductionType).not.toBe("replacement");
-    expect(r.replacementDetail?.ineligibleReasons.join(" ")).toContain("§177에 따라");
+    expect(r.replacementDetail?.ineligibleReasons.join(" ")).toContain("§73②에 따라");
     expect(paid(r)).toBe(50_500_000);
   });
 });
