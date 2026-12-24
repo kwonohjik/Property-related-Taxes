@@ -363,6 +363,7 @@ export function CompanionAcquisitionCauseSection({
           asset={asset}
           onChange={onChange}
           transferDate={transferDate}
+          shareCard={shareAcquisitionOnly}
         />
       )}
 
@@ -418,7 +419,7 @@ export function CompanionAcquisitionCauseSection({
       {/* 의제취득일(1985.1.1.) 전 증여 — ③ 환산취득가액의 분자·분모(①·② 칸 뒤 · 상속 `PreDeemedInputs`와 같은 칸). 자체 게이트
           (`isGiftPreDeemedConversionAsset` — ④ 전송 게이트와 같은 술어). 상가는 위 증여 블록 뒤에 오고 §164⑥ 칸은 아래 상가 섹션에 있다
           (상속 상가와 같은 배치). 계획서 inheritance-pre-deemed-clause-b-revisit.plan.md §16. */}
-      {!d2On && !parcelSkipsSec163_9 && <GiftPreDeemedConversionSection asset={asset} onChange={onChange} transferDate={transferDate} />}
+      {!d2On && !parcelSkipsSec163_9 && <GiftPreDeemedConversionSection asset={asset} onChange={onChange} transferDate={transferDate} shareCard={shareAcquisitionOnly} />}
 
       {/* 의제취득일 前 상속·증여 + ①·② 미충족 → §163⑨ 평가액 미반영 안내 + 「가목 확인 불가」 선언.
           E-1(U2-E)로 **차단이 붙었다** — 선언이 없으면 `clauseADeclarationError`가 계산을 막는다.

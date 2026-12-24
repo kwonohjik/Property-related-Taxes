@@ -1,6 +1,6 @@
 # 의제취득일(1985.1.1.) 전 상속·증여 건물·일반건물·상가 — 일괄양도 안분 키와 ③ 환산 분모가 한 칸을 나눠 씀 · 주 자산 ③이 계약 총액 기준 · 수정 계획서 (V-9)
 
-- 상태: **사용자 결정 2026-12-24 모두 (a) · 구현 §13(PR-A) · §14(PR-B)** — PR-C(건물 두 칸)는 아직 시작하지 않았다(V-1·V-2 확인이 착수 조건) · 코드 리뷰 반영 §13.9(배율 분리 이중 공제 V-17 — 결함 확인 · 사용자 결정 대기)
+- 상태: **사용자 결정 2026-12-24 모두 (a) · 구현 §13(PR-A) · §14(PR-B) · PR-B 코드 리뷰 반영 §14.8(축 B 지분 카드 막다른 길)** — PR-C(건물 두 칸)는 아직 시작하지 않았다(V-1·V-2 확인이 착수 조건) · 코드 리뷰 반영 §13.9(배율 분리 이중 공제 V-17 — 결함 확인 · 사용자 결정 대기)
 - 버전: v1.1(검토 반영 — 맨 아래 「검토 반영(v1.1)」)
 - 날짜: 2026-12-24
 - 사용자 지시: 「별건 2건 계획서 작성해」 — 2026-12-24 사용자 결정으로 V-5 Q-2(의제취득일 전 상속·증여 건물)와 V-2가 뺀 의제취득일 전 일반건물·상가가 그 PR들의 범위 밖이 되어, 이 계획서로 따로 다룬다.
@@ -734,3 +734,52 @@ madge 8.0.0(npx 캐시본)을 진입 파일 하나로 두 번 돌렸다. 한 번
 - 판매 블록이 「③에서 입력」으로 바뀌는 조건(`preDeemedConversionFieldShown`)과 ③ 칸이 실제로 그려지는 마운트 조건이 같다는 것은 코드 판독 + DOM 2시료(상속·증여 1980)로만 확인했다. 어긋나도 판매 블록이 입력 칸을 직접 그려 막다른 길은 생기지 않는다(같은 필드가 두 번 보일 수는 있다).
 - 다건(합산 계산) 경로 · 지분(축 B · 함께 양도 지분) 의제취득일 전 상가 · 부담부증여 의제취득일 전은 범위 밖이다(R-4~R-6 그대로).
 - PR-C(건물(토지 제외) — 분모·키 두 칸 + 분자 두 칸)는 시작하지 않았다. V-1·V-2(해석례·집행기준) 확인이 착수 조건이다.
+
+### 14.8 코드 리뷰 반영(2026-12-24) — 축 B 둘째 이후 지분 카드의 의제취득일 전 상가 ③ 분모
+
+**결함(확인함).** 같은 상가를 지분으로 나눈 묶음(축 B)에서 둘째 이후 지분이 의제취득일 전 상속·증여 상가이면 계산을 끝낼 수 없었다. PR-B 전에는 됐다(회귀).
+- 지분 카드 ③은 병합 자산(첫 카드의 자산 종류 + 상가 물건 단위 칸 `CB_SHARE_OBJECT_FIELDS`)을 받는다. 그래서 `derivedSaleStdKind`가 "cb"가 되어 PR-B의 「양도시 ㎡당 호별고시가」 칸(`cbUnitPriceAtTransfer`)을 그렸다.
+- 그 칸은 물건 단위 칸이다. 지분 카드에서 넣은 값은 이 카드 저장값에만 들어가고, ④·⑧ 병합(`mergePrimaryBasic`)이 자산 1 값으로 덮는다. 저장된 자산 종류가 «주택»이라 `withBuildingStdTotals`도 합계를 쓰지 않는다.
+- ⑧(`preDeemedCommercialStdKeyError`)은 병합 자산으로 이 칸을 지목했다. 자산 1(매매 · 실지거래가액)에는 축 B에서 이 칸이 화면에 없다(DOM 실측: 첫 카드 `[data-field="cbUnitPriceAtTransfer"]` 0개 · 판매 블록은 「지분 모드 — 양도시 기준시가(안분) 입력은 불필요」로 먼저 끝난다). 어디서도 풀 수 없었다.
+- 실측(임시 probe · 지움): 자산 1 상가 매매 60% · 자산 2 같은 상가 40% 상속 1980(평가액 5천만 · ③ 분자 3천만) · 양도 10억 · 2023-02-16.
+  - 이 브랜치(수정 전): 지분 카드 칸이 비면 ⑧ `cbUnitPriceAtTransfer:자산 2` · 지분 카드에 280,000,000을 넣어도 같은 지목.
+  - PR-B 전 소스(`ff32375db`의 `lib`·`components`로 잠깐 되돌려 측정 후 복원): 빈칸이면 ⑧ `standardPriceAtTransfer:자산 2`(지분 카드에 있는 칸) · 280,000,000이면 ⑧ 0 · 200 · 양도차익 [540,000,000, 356,782,858] · 300,000,000이면 [540,000,000, 359,640,000]. 증여 1980 지분도 같은 값이다.
+- 리뷰가 낸 고침 두 가지(지분 카드 ③ 분모 = 물건 합계로 병합 · 지분 카드 칸 읽기 전용)는 쓰지 않았다. 자산 1이 매매 · 실지거래가액이면 축 B에서 호별고시가를 넣을 칸이 자산 1에도 없어, 합계가 늘 빈칸이 되고 같은 막다른 길이 남는다(위 DOM 실측). 지분 카드에서 자산 1 값을 고치게 하는 것은 물건 단위 칸을 지분 카드에서 편집하지 않는다는 기존 설계(`CompanionAssetCard` `acquisitionAsset` 주석 · `commercial-share-object-fields.ts`)와 어긋난다.
+
+**고침 — 축 B 둘째 이후 지분 카드는 PR-B 전처럼 자기 ③ 분모 칸(총액)을 받는다.** 이 계획의 범위(§9 R-5 · §14.7 「지분 의제취득일 전 상가는 범위 밖」)와 같다.
+- ⑤ `components/calc/transfer/inheritance/PreDeemedConversionFields.tsx:38-39`(prop `shareCard`)·`:52` — `cbTransferStd = isCommercial && !shareCard && derivedSaleStdKind(asset) === "cb"`. 지분 카드면 종전 `standardPriceAtTransfer` 총액 칸을 그린다.
+  - `shareCard`는 `AssetSectionAcquisition`이 이미 넘기는 `shareAcquisitionOnly`(= 축 B ∧ 첫 카드 아님)를 그대로 내려보낸다: `CompanionAcquisitionCauseSection.tsx:366`(상속)·`:422`(증여) → `CompanionAcqInheritanceBlock.tsx:50-54`·`:218` → `InheritedAcquisitionDeemedSection.tsx:47-51`·`:95` → `PreDeemedInputs.tsx:46-50`·`:132` → `PreDeemedConversionFields`. 증여는 `GiftPreDeemedConversionSection.tsx:25-29`·`:62`.
+- ⑧ `lib/calc/transfer-tax-validate-asset.ts:457-462` — `index > 0 && axisBBundle`(축 B 둘째 이후)이면 `preDeemedCommercialStdKeyError`를 건너뛰고 clause-a(`preDeemedConversionInputError`)에 맡긴다. clause-a는 지분 카드에 있는 `standardPriceAtTransfer`를 지목한다(PR-B 전과 같다). `axisBBundle`은 같은 함수 `:409`의 값(병합 게이트 `isFullFractionalBundle`과 같다).
+- ④·⑫~⑭·엔진은 바꾸지 않았다. 지분 카드의 `standardPriceAtTransfer`는 병합에서 덮이지 않아(부담부증여만 덮는다) PR-B 전처럼 그대로 ③ 분모로 간다. 축 B 첫 카드는 PR-B 그대로다.
+- 새 import 없음. madge 순환: master 기준선 1,150건(§13.7) · 수정 전(이 브랜치 `fd038a64d`) 1,150건 · 수정 뒤 1,150건(정렬 diff 0 — 처리 시간 줄만 다름).
+
+**테스트**
+| 파일 | 건수 | 내용 |
+|---|---|---|
+| 새 `__tests__/api/transfer.route.pre-deemed-cb-axis-b-share.anchor.test.ts` | 8 | 화면 패치(`withBuildingStdTotals`) → ⑧ → ④ → route. S1 상속·증여 지분 카드 280,000,000 → ⑧ 0 · 200 · 본문 `inheritedAcquisition.standardPriceAtTransfer` 280,000,000 · [540,000,000, 356,782,858](PR-B 전 오라클과 같다). S2 자산 1 호별고시가 4,000,000이 있어도 지분 카드 300,000,000 그대로 → [540,000,000, 359,640,000] · 지분 카드에서 호별고시가를 넣어도(리뷰 재현) ⑧은 `standardPriceAtTransfer:자산 2`. S3 빈칸 → `standardPriceAtTransfer:자산 2`(상속·증여). S4 대조: 축 B 첫 카드가 의제취득일 전 상속 상가면 PR-B 그대로(호별고시가 → 280,000,000 · ⑧ 0 · 200 · 옛 총액만이면 `cbUnitPriceAtTransfer:자산 1`) |
+| 새 `__tests__/components/pre-deemed-cb-axis-b-share.anchor.test.tsx` | 4 | `CompanionAssetCard` 전체 렌더(축 B). 지분 카드 상속·증여 1980: 총액 칸 1 · 호별고시가 칸 0 · PR-B 칸 0. 입력 → `{ standardPriceAtTransfer }` 패치(호별고시가 패치 없음). 대조: 첫 카드 의제취득일 전 상속 상가 → 호별고시가 1 · 총액 칸 0 |
+
+- 수정 전 실패(anchor를 먼저 쓰고 수정 전 소스에서 돌림): route 8건 중 **6건 실패**(통과 2건은 S4 대조) · DOM 4건 중 **3건 실패**(통과 1건은 첫 카드 대조).
+- 뮤테이션(각각 원복 · 파일 해시로 원복 확인 · 돌린 테스트: 새 anchor 2개 + PR-B anchor 2개 = 37건)
+
+| # | 뮤테이션 | 잡은 테스트(실패 수) |
+|---|---|---|
+| X-1 | ⑧ 지분 카드 제외를 지움 | S1 2 · S2 2 · S3 2 (6) |
+| X-2 | ⑧ 제외를 축 B 전체(첫 카드 포함)로 넓힘 | S4 옛 총액 (1) |
+| X-3 | ⑧ 제외를 둘째 이후 전체(함께 양도·구분 기재 포함)로 넓힘 | PR-B B6 · B7 (2) |
+| X-4 | ⑤ `shareCard` 게이트를 지움 | DOM 상속 · 증여 · 입력 (3) |
+| X-5 | 상속 경로 전달 끊음(`CompanionAcquisitionCauseSection`) | DOM 상속 · 입력 (2) |
+| X-6 | 증여 경로 전달 끊음 | DOM 증여 (1) |
+| X-7 | `PreDeemedInputs` 전달 끊음 | DOM 상속 · 입력 (2) |
+
+- 기존 테스트 기대값 변경: 없음.
+- 타입 검사 `npx tsc --noEmit -p .` 0건.
+- 회귀: `__tests__/{calc,components,api,lib,stores,tax-engine}` 5,868파일을 150파일씩 40묶음(새 anchor 포함). 파일 5,866 통과 · 1 건너뜀(원래 skip) · 1 실패 — 테스트 76,552건 중 76,230 통과 · 1 실패 · skip 14 · todo 307. 실패 1건(`__tests__/api/transfer.route.fractional-bundle-ratio-sum-guard.anchor.test.ts` 「⑧ 통과 ⇒ ⑫ 통과」)은 5초 시간 초과였다(기계 부하 평균 60 이상). 그 파일만 다시 돌리면 30건 모두 통과해 회귀가 아니다.
+- E2E: 이번 고침용 E2E는 계획서에 없어 더하지 않았고 돌리지 않았다.
+- 임시 probe(축 B 상가 route · 첫 카드·지분 카드 DOM 칸 수 · 축 B 일반건물 지분)는 모두 지웠다.
+- 같이 잰 것: 축 B 둘째 이후 지분이 의제취득일 전 상속 **일반건물**인 경우(일반건물 병합 `mergeGbPropertyLevel`)는 PR-B 전·후 ⑧ 0 · 200 · 양도차익이 같았다(임시 probe 1시료) — 결함 없음.
+
+**남은 한계**
+- 축 B 지분 카드의 ③ 분모는 PR-B 전처럼 총액을 직접 넣는다. 자산 1에 호별고시가가 있어 물건 합계(호별고시가 × (전용 + 공유))와 다르게 넣어도 막지 않는다(S2 — PR-B 전과 같다). 「같은 사실은 한 칸」을 지분 카드까지 넓히려면 축 B 첫 카드(매매 · 실지)에 물건 단위 호별고시가 칸을 여는 설계가 따로 필요하다(사용자 결정 필요 · 이번 범위 밖).
+- 축 B 첫 카드는 PR-B 그대로다. 첫 카드가 의제취득일 전 상가이면 그 카드의 호별고시가가 물건 단위 칸이라 지분 카드 병합값과도 같다.
+- 지분 카드에 PR-B 기간에 넣은 호별고시가 저장값은 지우지 않는다(병합이 덮어 계산에 쓰이지 않는다).

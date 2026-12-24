@@ -47,9 +47,11 @@ interface Props {
   fieldAcquisitionDate?: string;
   /** 지분 자산의 축 — 부담부증여 담보 승 판정(`gbBgThreeWayParts`)에 넘긴다(`bgCollateralForcesStdAcq`와 같은 세 상태). */
   isFractionalSplit?: boolean;
+  /** 축 B 둘째 이후 지분 카드 — 의제취득일 전 상가 ③ 분모를 이 카드의 총액 칸으로 받는다(`PreDeemedConversionFields` · 계획서 building-std-pre-deemed-key §14.8). */
+  shareCard?: boolean;
 }
 
-export function CompanionAcqInheritanceBlock({ asset, onChange, transferDate, fieldAcquisitionDate = "acquisitionDate", isFractionalSplit }: Props) {
+export function CompanionAcqInheritanceBlock({ asset, onChange, transferDate, fieldAcquisitionDate = "acquisitionDate", isFractionalSplit, shareCard }: Props) {
   // 겸용주택 모드: 취득가액은 §163⑨ 상속개시일 평가액을 ② 주택·③ 상가 기준시가 섹션에서
   // 직접 산정(MixedUseAssetMajorStdPrice) — 여기의 자산 구분·취득가액 의제 특례는 겸용 엔진이
   // 소비하지 않는 dead 입력이라 숨긴다(CompanionAcqPurchaseBlock.tsx의 기존 isMixedUse 파생 패턴 재사용).
@@ -213,7 +215,7 @@ export function CompanionAcqInheritanceBlock({ asset, onChange, transferDate, fi
       {/* 다필지 — 필지 칸이 취득가액이라 자산 단위 의제 섹션(①②③·부대비용 칸)은 계산에 쓰이지 않는다 · ④⑧과 같은 술어(3차 C-4) */}
       {!isBurdenedGift && !isMixedUse && multiParcelIgnoresAssetSec163_9(asset) && <MultiParcelSec163_9Notice cause="inheritance" />}
       {!isBurdenedGift && !isMixedUse && !multiParcelIgnoresAssetSec163_9(asset) && (
-        <InheritedAcquisitionDeemedSection asset={asset} onChange={onChange} transferDate={transferDate} />
+        <InheritedAcquisitionDeemedSection asset={asset} onChange={onChange} transferDate={transferDate} shareCard={shareCard} />
       )}
 
       {/* 겸용주택 안내 — 자산 구분·취득가액 의제 특례 대신 §163⑨ 직접 산정 경로로 유도 */}

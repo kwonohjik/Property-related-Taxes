@@ -43,9 +43,11 @@ interface Props {
   onChange: (patch: Partial<AssetForm>) => void;
   /** 양도일 — 1990 토지 환산 계산에 필요 */
   transferDate?: string;
+  /** 축 B 둘째 이후 지분 카드 — 의제취득일 전 상가 ③ 분모를 이 카드의 총액 칸으로 받는다(`PreDeemedConversionFields` · 계획서 building-std-pre-deemed-key §14.8). */
+  shareCard?: boolean;
 }
 
-export function PreDeemedInputs({ asset, onChange, transferDate }: Props) {
+export function PreDeemedInputs({ asset, onChange, transferDate, shareCard }: Props) {
   const isLand = asset.assetKind === "land";
   // 토지/주택 판정은 상단 assetKind로 파생(상속 자산구분 라디오 폐지 대응).
   // 원조합원 입주권(종전 주택)도 — 인가 전 상속·증여받은 것은 기존건물이다(`isSec163_9HouseAsset`).
@@ -127,6 +129,7 @@ export function PreDeemedInputs({ asset, onChange, transferDate }: Props) {
         // 재개발 종전자산의 ③은 §166③ 칸이 받는다 — 단 부담부증여 기준시가 평가(Q-25)는 이 칸의 의제취득일 기준시가가 취득가액의 원천이다(PR-7b-4)
         hideFields={(isRedev && !bgDeemedStdOnly) || isGeneralBuilding}
         hideTransferField={bgDeemedStdOnly}
+        shareCard={shareCard}
         between={
           showPre1990 && (
           <Pre1990LandValuationInput

@@ -455,8 +455,10 @@ export function validateAssetEntry(
   }
 
   // ⑧ 의제취득일 전 상속·증여 상가 — ③ 환산 분모는 양도시 ㎡당 호별고시가 × (전용 + 공유)의 읽기 전용 합계다(V-9 PR-B · Q-1·Q-3 a).
-  //    모든 모드(단건·구분 기재·축 B 포함)에서 아래 취득 검증(clause-a)보다 먼저 돈다 — clause-a는 입력 칸이 없는 `standardPriceAtTransfer`를 지목한다.
-  const preDeemedCbKey = preDeemedCommercialStdKeyError(a, label, form.transferDate, index > 0);
+  //    단건·구분 기재·함께 양도·축 B 첫 카드에서 아래 취득 검증(clause-a)보다 먼저 돈다 — clause-a는 입력 칸이 없는 `standardPriceAtTransfer`를 지목한다.
+  //    축 B 둘째 이후 지분 카드는 빼고 clause-a에 맡긴다: 호별고시가는 물건 단위 칸이라 병합이 자산 1 값으로 덮고(지분 카드 입력은 효과 없음),
+  //    자산 1(매매 · 실지)에는 그 칸이 없다 — 지분 카드는 PR-B 전처럼 자기 ③ 분모 칸(총액)을 받는다(⑤ `PreDeemedConversionFields` `shareCard` · 계획서 §14.8).
+  const preDeemedCbKey = index > 0 && axisBBundle ? null : preDeemedCommercialStdKeyError(a, label, form.transferDate, index > 0);
   if (preDeemedCbKey) return preDeemedCbKey;
 
   // 자산별 취득 정보 검증 (취득일 + 취득가 + 환산 + 1990 + 신축)

@@ -35,9 +35,11 @@ interface Props {
   hideFields?: boolean;
   /** 양도시 기준시가 칸을 다른 곳이 받는다(기준시가 평가 부담부증여 — 양도정보의 같은 칸 · 계획서 §18). */
   hideTransferField?: boolean;
+  /** 축 B 둘째 이후 지분 카드 — 상가 ③ 분모는 호별고시가 칸 대신 이 카드의 총액 칸이다(호별고시가는 자산 1 값으로 병합되는 물건 단위 칸 · 계획서 §14.8). */
+  shareCard?: boolean;
 }
 
-export function PreDeemedConversionFields({ asset, onChange, transferDate, baseDate, showHouseValuation, between, hideFields, hideTransferField }: Props) {
+export function PreDeemedConversionFields({ asset, onChange, transferDate, baseDate, showHouseValuation, between, hideFields, hideTransferField, shareCard }: Props) {
   const isLand = asset.assetKind === "land";
   // 상가는 §164⑥ 섹션(`CommercialInheritanceStdPriceSection`)이 이 칸보다 아래에 그려진다(`AssetSectionAcquisition` — 계획서
   // commercial-pre-deemed-converted-numerator.plan.md §3). 그 값이 ③의 분자로 자동으로 쓰인다(사용자 결정 A안).
@@ -46,7 +48,8 @@ export function PreDeemedConversionFields({ asset, onChange, transferDate, baseD
   // 산정된다. 그 값이 ② §164⑤ 가액이자 ③ 분자다(사용자 결정 Q-34 a · Q-35 a — 계획서 building-163-9-proviso-164-5.plan.md §9).
   const isBuilding = asset.assetKind === "building";
   // 상가 ③ 분모 = 양도시 ㎡당 호별고시가 × (전용 + 공유) — 안분 키와 같은 한 칸(V-9 PR-B · Q-1 a). 부담부증여는 `derivedSaleStdKind`가 뺀다(종전 칸).
-  const cbTransferStd = isCommercial && derivedSaleStdKind(asset) === "cb";
+  // 축 B 지분 카드도 종전 칸이다 — 호별고시가는 병합에서 자산 1 값으로 덮이는 물건 단위 칸이라 여기서 받으면 효과가 없다(⑧ `validate-asset`과 같은 제외).
+  const cbTransferStd = isCommercial && !shareCard && derivedSaleStdKind(asset) === "cb";
   // hint 텍스트: 자산 종류에 따라 다르게 표시
   // 토지 등급 입력이 두 칸 사이(`between` — 상속)에 있으면 「아래」, 없으면(증여 — 위 §164④ 섹션) 「위」다.
   const stdPriceHint = isLand
