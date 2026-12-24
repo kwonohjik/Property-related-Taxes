@@ -13,6 +13,8 @@
 
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
+import { facilityFormulaLines } from "@/lib/calc/stock-facility-std-price-labels";
+import { facilityFormulaNote } from "@/lib/calc/stock-facility-std-price-labels";
 import type { RowDef, StockAggregateMeta } from "./StockFilingFormTableHelpers";
 import {
   isExitTaxCategory,
@@ -342,6 +344,18 @@ export function pushAssetAndCostRows(
   // 회원권(§94①4호 나목)만 있으면 1주당이 아니라 1건의 시가표준액이다. 주식과 섞인 다건 신고는 공용 이름을 쓴다
   const onlyFacility = (aggregate?.items ?? [result]).every((r) => r.taxCategory === "other_asset_facility_right");
   const stdPriceName = onlyFacility ? "시가표준액" : "1주당 기준시가";
+  // 2009.2.4. 전에 취득한 회원권이 있으면 취득 당시 값은 고시된 시가표준액이 아니다(영 부칙 §22로 구한 기준시가)
+  const acqStdPriceName =
+    onlyFacility && (aggregate?.items ?? [result]).some((r) => r.facilityAcquiredBefore2009) ? "기준시가" : stdPriceName;
+  // 산식으로 구한 기준시가의 근거 — 그 값이 환산에 쓰인 종목만(이월과세를 적용하지 않은 종목의 증여자 값은 제외)
+  const stdPriceNote = (key: "conversionAcqStdPerShare" | "conversionTransferStd", pick: 0 | 1) => {
+    const notes = (aggregate?.items ?? [result]).flatMap((r) => {
+      const d = r.facilityStdPriceDetail;
+      const line = d && facilityFormulaLines(d)[pick];
+      return line && r.valuationDetail?.[key] === line.value ? [facilityFormulaNote(d, line)] : [];
+    });
+    return notes.length > 0 ? { labelNote: notes.join(" · ") } : {};
+  };
 
   // 12~13. 환산취득가액 산식(영 §176의2②1호) — 분자·분모 (모두 **1주당**)
   //
@@ -352,7 +366,8 @@ export function pushAssetAndCostRows(
   // ⚠️ 12·13은 **1주당**, `estimatedBase`는 **총액**이다. 섞으면 항등식이 깨진다 —
   //    총액 base는 17행(개산공제 §163⑥4)이 이미 그 역할로 쓰고 있다.
   rows.push({
-    label: `12-1.  환산 분자 — 취득 당시 ${stdPriceName}`,
+    label: `12-1.  환산 분자 — 취득 당시 ${acqStdPriceName}`,
+    ...stdPriceNote("conversionAcqStdPerShare", 0),
     values: val(
       result.valuationDetail?.conversionAcqStdPerShare ?? null,
       () => null,
@@ -369,6 +384,7 @@ export function pushAssetAndCostRows(
 
   rows.push({
     label: TRANSFER_STD_LABEL,
+    ...stdPriceNote("conversionTransferStd", 1),
     values: val(
       result.valuationDetail?.conversionTransferStd ?? null,
       () => null,

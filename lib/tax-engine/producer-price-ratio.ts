@@ -2,7 +2,7 @@
  * 생산자물가상승 배율 — 영 §176의2④2호 공용 leaf (주식 Z-1 · 부동산 매수 pre-deemed)
  *
  * 재산46014-10094: ② = 취득 당시 실가 × (의제취득일의 직전일이 속하는 달 지수) ÷ (취득월 지수).
- * 지수 표는 `data/producer-price-index.ts`(ECOS 404Y014 · 1965.01~1985.12) — 표 이전 취득은 직접 입력 배율.
+ * 지수 표는 `data/producer-price-index.ts`(ECOS 404Y014 · 1965.01~2026.10) — 표 이전 취득은 직접 입력 배율.
  * 정수 연산: 지수 ×100 고정소수 · BigInt 총액 1회 절사.
  *
  * 주식 모듈(`stock-transfer/stock-pre-deemed-acquisition.ts`)에 있던 유틸을 그대로 옮겼다

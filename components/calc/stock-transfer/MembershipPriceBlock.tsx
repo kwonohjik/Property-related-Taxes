@@ -6,12 +6,12 @@
  * 산정 방식과 필요한 칸은 ④(`buildFacilityRightApiBody`)가 보내는 값과 같다 — 파생은 `stock-facility-right-form`.
  */
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
-import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
 import { FACILITY_METHOD_OPTIONS } from "./membership-shared";
-import { MissingStdPriceHint } from "./membership-shared";
+import { Money } from "./membership-shared";
+import { MembershipStdPriceBlock } from "./MembershipStdPriceBlock";
 import { facilityMethodFields } from "./membership-shared";
 import { facilityMethodOf } from "./membership-shared";
 import type { FacilityMethod } from "./membership-shared";
@@ -21,29 +21,12 @@ import { facilityAcquisitionMode } from "@/lib/calc/stock-facility-right-form";
 import { facilityCause } from "@/lib/calc/stock-facility-right-form";
 import { facilityDonorMethod } from "@/lib/calc/stock-facility-right-form";
 import { facilitySelectedCause } from "@/lib/calc/stock-facility-right-form";
+import { facilityFormMethod } from "@/lib/calc/stock-facility-std-price-form";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 
 interface Props {
   form: StockTransferFormData;
   onChange: (patch: Partial<StockTransferFormData>) => void;
-}
-
-function Money({
-  label,
-  hint,
-  value,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  value: string | undefined;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <FieldCard label={label} required hint={hint} unit="원">
-      <CurrencyInput label={label} hideLabel hideUnit value={value ?? ""} onChange={onChange} />
-    </FieldCard>
-  );
 }
 
 export function MembershipPriceBlock({ form, onChange }: Props) {
@@ -55,6 +38,8 @@ export function MembershipPriceBlock({ form, onChange }: Props) {
   const donorMode = facilityDonorMethod(form);
   const donorMethod = facilityMethodOf(donorMode, form.facilityEstimateBasis);
 
+  // 분양가 산식(소칙 §81③2호)은 양도 당시 시가표준액도 구하므로 입력 칸을 두지 않는다
+  const transferStdDerived = form.facilityStdPriceMode === "formula" && facilityFormMethod(form) === "sale_price";
   const transferStd = (
     <Money
       label="양도 당시 시가표준액"
@@ -130,20 +115,10 @@ export function MembershipPriceBlock({ form, onChange }: Props) {
             )}
             {mode !== "actual" && (
               <>
-                <Money
-                  label="취득 당시 시가표준액"
-                  hint={
-                    mode === "estimated"
-                      ? `취득일 현재 고시된 회원권 시가표준액 (${STOCK_FACILITY_RIGHT.STANDARD_VALUE})`
-                      : "개산공제(취득 당시 기준시가의 1%) 계산에 씁니다 (소득세법 시행령 §163⑥4호)"
-                  }
-                  value={form.facilityStdPriceAtAcquisition}
-                  onChange={(v) => onChange({ facilityStdPriceAtAcquisition: v })}
-                />
-                <MissingStdPriceHint acquisitionDate={form.acquisitionDate} />
+<MembershipStdPriceBlock form={form} onChange={onChange} subject="self" forConversion={mode === "estimated"} />
               </>
             )}
-            {mode === "estimated" && transferStd}
+            {mode === "estimated" && !transferStdDerived && transferStd}
           </>
         )}
       </ToneCard>
@@ -192,17 +167,9 @@ export function MembershipPriceBlock({ form, onChange }: Props) {
             </>
           )}
           {donorMode !== "actual" && (
-            <>
-              <Money
-                label="증여자 취득 당시 시가표준액"
-                hint={`증여자 취득일 현재 고시된 회원권 시가표준액 (${STOCK_FACILITY_RIGHT.STANDARD_VALUE})`}
-                value={form.donorAcquisitionStdPrice}
-                onChange={(v) => onChange({ donorAcquisitionStdPrice: v })}
-              />
-              <MissingStdPriceHint acquisitionDate={form.donorAcquisitionDate ?? ""} />
-            </>
+            <MembershipStdPriceBlock form={form} onChange={onChange} subject="donor" forConversion={donorMode === "estimated"} />
           )}
-          {donorMode === "estimated" && transferStd}
+          {donorMode === "estimated" && !transferStdDerived && transferStd}
         </ToneCard>
       )}
     </div>

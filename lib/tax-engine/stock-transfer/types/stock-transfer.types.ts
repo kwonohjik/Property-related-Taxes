@@ -13,6 +13,8 @@ import type { Section165_4Model } from "../valuation-165-4-basis";
 import type { Cross1045Adjustment } from "../../comparative-104-5-cross";
 import type { Amendment2027Notice } from "../../data/amendment-2027-notice";
 import type { FraudPortionSplit } from "../../transfer-tax-penalty";
+import type { FacilityStdPriceDetail } from "./facility-std-price.types";
+import type { FacilityStdPriceSource } from "./facility-std-price.types";
 import type {
   StockFamilyBusinessInput,
   StockFamilyBusinessDetail,
@@ -63,6 +65,10 @@ export type StockTransferInput = {
   facilityStdPriceAtTransfer?: number;
   /** 추계 취득가액의 종류 — 계산은 `sale_case`로 같고 결과 표시만 가른다(영 §176의2③1호·2호) */
   facilityEstimateBasis?: "sale_case" | "appraisal";
+  /** 취득 당시 시가표준액이 없어 산식으로 구할 때의 입력 — 직접 입력값과 함께 오지 않는다 */
+  facilityStdPriceSource?: FacilityStdPriceSource;
+  /** 산정 내역(내부 필드 — `withFacilityStdPrice`가 채우고 결과로 옮긴다. API로 받지 않는다) */
+  facilityStdPriceDetail?: FacilityStdPriceDetail;
 
   // 대주주 판정 (시행령 §157) — 2-step 판정
   isMajorShareholder: boolean;
@@ -1176,6 +1182,11 @@ export type StockTransferResult = {
   };
 
   // 평가 detail
+  /** 회원권의 취득(양도) 당시 기준시가를 산식으로 구한 내역 — 산식을 쓴 경우에만 */
+  facilityStdPriceDetail?: FacilityStdPriceDetail;
+  /** 회원권을 2009.2.4. 전에 취득(이월과세면 증여자) — 취득 당시 값을 「시가표준액」이 아니라 「기준시가」로 부른다 */
+  facilityAcquiredBefore2009?: true;
+
   valuationDetail?: {
     method:
       | "actual_acquisition"

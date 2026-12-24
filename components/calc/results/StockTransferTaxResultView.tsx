@@ -41,6 +41,7 @@ import {
 import { LotMatchingDetailCard } from "@/components/calc/results/LotMatchingDetailCard";
 import { StockTransferExemptResult } from "@/components/calc/results/StockTransferExemptResult";
 import { FacilityRightValuationCard } from "@/components/calc/results/FacilityRightValuationCard";
+import { FacilityStdPriceCard } from "@/components/calc/results/FacilityStdPriceCard";
 import { StockCarryoverComparisonCard } from "@/components/calc/results/StockCarryoverComparisonCard";
 import { FamilyBusinessImputedComparisonCard } from "@/components/calc/results/transfer/FamilyBusinessImputedComparisonCard";
 import { MajorShareholderResultCard } from "@/components/calc/results/StockMajorShareholderResultCard";
@@ -463,6 +464,10 @@ export function StockTransferTaxResultView({
       {/* 같은 고지가 「calculation」에 있다 — 화면에는 한 번만, 인쇄는 그 항목을 고르지 않았을 때만 여기서 낸다 */}
       {isMultiItem && !selectedPrintIds.has("calculation") && <div className="hidden print:block">{lastItemNotice}</div>}
       {/* 환산 취득가 분해 (사례 48) */}
+      {/* 회원권 기준시가 산식 — 대표 `result`는 마지막 종목이라 다건이면 산식을 쓴 종목마다 그린다 */}
+      {(isMultiItem ? aggregate.items : [result]).map((item, index) => (
+        <FacilityStdPriceCard key={index} result={item} itemLabel={isMultiItem ? `종목 ${index + 1}` : undefined} />
+      ))}
       {isFacility && <FacilityRightValuationCard result={result} />}
       {!isFacility && result.usedEstimatedAcquisition && result.valuationDetail && (
         <EstimatedValuationBreakdown result={result} />

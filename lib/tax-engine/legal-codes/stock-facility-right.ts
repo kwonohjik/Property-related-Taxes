@@ -12,6 +12,8 @@ export const STOCK_FACILITY_RIGHT = {
   STANDARD_VALUE: "소득세법 시행령 §165⑧3호",
   /** 시가표준액을 확인할 수 없는 경우의 환산 — 1호 최초 고시 전 취득 · 2호 취득·양도 당시 모두 없음 */
   STANDARD_VALUE_SUBSTITUTE: "소득세법 시행규칙 §81③",
+  /** 위 산식의 적용례 — 2009.4.14. 이후 양도하는 분부터 */
+  SUBSTITUTE_ADDENDUM: "기획재정부령 제71호 부칙 제3조",
   /** 이월과세 대상 자산에 나목을 넣는 위임 규정 */
   CARRYOVER_ASSET: "소득세법 시행령 §163의2①",
   /** 필요경비에 넣는 증여세 상당액과 그 한도 */
