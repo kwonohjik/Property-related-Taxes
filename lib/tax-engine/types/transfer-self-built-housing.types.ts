@@ -39,6 +39,8 @@ export interface SelfBuiltHousingInput {
 
 /** 결과 echo — `selfBuiltHousingPenalty`. 이 축이 가산세 base 를 정했을 때만 실린다(표시부는 값을 재계산하지 않고 읽는다). */
 export interface SelfBuiltHousingPenaltyEcho {
+  /** 「건물(토지 제외)」(부수토지를 함께 양도 — 기준시가 = 토지분 + 건물분)일 때만 `"building"`. 일체 주택이면 키가 없다(표시 문구가 갈린다) */
+  propertyKind?: "building";
   buildingType: "new";
   /** 신축일(YYYY-MM-DD) */
   constructionDate: string;

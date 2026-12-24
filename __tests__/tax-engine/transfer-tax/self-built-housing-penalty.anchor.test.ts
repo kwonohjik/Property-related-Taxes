@@ -427,8 +427,9 @@ describe("[G] 입력 거부 — 있는데 닿을 수 없는 조합은 조용히 
     throw new Error("거부되지 않았다");
   };
 
-  it("비주택 건물", () => {
-    expect(invalid(withSb({ propertyType: "building" }))?.field).toBe("selfBuiltHousing");
+  // 2026-12-24 PR-1(docs/00-pm/donor-built-114-2-penalty-land-base.plan.md)부터 「건물(토지 제외)」은 받는다 → 주택·건물 외 자산(토지)로 바꿨다
+  it("주택·건물 외 자산(토지)", () => {
+    expect(invalid(withSb({ propertyType: "land" }))?.field).toBe("selfBuiltHousing");
   });
   it("본인 신축이 아닌 자산 (isSelfBuilt=false)", () => {
     expect(invalid(withSb({ isSelfBuilt: false }))?.field).toBe("selfBuiltHousing");

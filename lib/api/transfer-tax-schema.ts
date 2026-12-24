@@ -459,6 +459,7 @@ export const propertySchema = z
           c.selfBuiltHousing !== undefined,
           {
             isHousing: c.assetKind === "housing",
+            isBuilding: c.assetKind === "building" && c.burdenedGiftInfo === undefined,
             isSelfBuilt: c.isSelfBuilt,
             acquisitionCause: c.acquisitionCause,
             mixedUse: c.mixedUse !== undefined || c.assetKind === "mixed_use_house",

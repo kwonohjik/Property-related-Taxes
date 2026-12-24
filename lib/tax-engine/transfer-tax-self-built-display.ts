@@ -10,6 +10,8 @@
  *
  * 계획서: docs/00-pm/self-built-housing-building-base-114-2.plan.md §7.9 · Q-7 · Q-8 · Q-13
  * 영 §164⑨ 특례 문구: docs/00-pm/self-built-housing-164-9-plan.md §5.4 · Q-6 · Q-7
+ * 「건물(토지 제외)」 문구(echo `propertyKind: "building"`): docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-1 — 「주택공시가격」 대신 「기준시가」, 고지 머리·해석례 문장만 갈린다.
+ *   그 자산은 §164⑨1호 공익수용을 이 축으로 받지 않는다(엔진 `unreachableReason`). 2호 공매·경락은 받으므로 특례 문장에 건물 분기가 있다(리뷰 후속 · 계획서 §14.7).
  */
 import { TRANSFER } from "./legal-codes";
 import type { SelfBuiltEchoEntry, SelfBuiltHousingPenaltyEcho } from "./types/transfer-self-built-housing.types";
@@ -27,13 +29,17 @@ export const sec164_9Law = (k: "expropriation" | "auction"): string =>
 
 type Sec164_9Echo = NonNullable<NonNullable<SelfBuiltHousingPenaltyEcho["housingSplit"]>["sec164_9"]>;
 
-/** 양도 당시 주택공시가격이 영 §164⑨ 특례 금액임을 밝히는 한 줄 — 본인 신축·증여자 신축 표시가 같은 문장을 쓴다(값은 echo 그대로) */
-export function sec164_9HousingLine(transferHousing: number, sp: Sec164_9Echo): string {
+/**
+ * 양도 당시 주택공시가격이 영 §164⑨ 특례 금액임을 밝히는 한 줄 — 본인 신축·증여자 신축 표시가 같은 문장을 쓴다(값은 echo 그대로).
+ * `building` — 「건물(토지 제외)」은 합계 이름이 기준시가(토지분 + 건물분)다.
+ */
+export function sec164_9HousingLine(transferHousing: number, sp: Sec164_9Echo, building = false): string {
+  const std = building ? "기준시가" : "개별주택가격";
   const cand =
     sp.kind === "expropriation"
-      ? `개별주택가격 ${won(sp.standardHousing)}·보상액 ${won(sp.candidates.compensation ?? 0)}·보상산정 기초 기준시가 ${won(sp.candidates.basis ?? 0)} 중 가장 작은 금액`
-      : `개별주택가격 ${won(sp.standardHousing)}·공매·경락가액 ${won(sp.candidates.auction ?? 0)} 중 작은 금액`;
-  return `양도 당시 주택공시가격 ${won(transferHousing)}은 ${sec164_9Law(sp.kind)}에 따라 ${cand}입니다.`;
+      ? `${std} ${won(sp.standardHousing)}·보상액 ${won(sp.candidates.compensation ?? 0)}·보상산정 기초 기준시가 ${won(sp.candidates.basis ?? 0)} 중 가장 작은 금액`
+      : `${std} ${won(sp.standardHousing)}·공매·경락가액 ${won(sp.candidates.auction ?? 0)} 중 작은 금액`;
+  return `양도 당시 ${building ? "기준시가" : "주택공시가격"} ${won(transferHousing)}은 ${sec164_9Law(sp.kind)}에 따라 ${cand}입니다.`;
 }
 
 type Basis = "estimated" | "appraisal_direct" | "appraisal_apportioned";
@@ -53,12 +59,28 @@ const NOTICE: Record<Basis, string> = {
   appraisal_apportioned: `${NOTICE_HEAD}감정가액을 가산세 기준으로 보아 건물분만 적용했습니다(토지분 제외). 감정평가서에 토지와 건물의 가액이 구분 표시되지 않아 감정가액 총액을 취득 당시 토지 기준시가와 건물 기준시가의 비율로 나누어 구했습니다. ${UNCONFIRMED}`,
 };
 
+/** 「건물(토지 제외)」 — 기준시가가 토지분(§99①1호 가목) + 건물분(나목)인 건물 */
+const BUILDING_UNCONFIRMED = "토지와 함께 같은 날 취득한 건물에서 부수토지를 가산세 기준에서 빼는 정면 해석례는 확인하지 못했습니다 — 확인 필요.";
+const BUILDING_NOTICE_HEAD = `본인이 신축해 토지와 함께 양도하는 건물(기준시가 = 토지분 + 건물분)은 ${TRANSFER.BUILDING_PENALTY} 「해당 건물」의 `;
+const BUILDING_NOTICE: Record<Basis, string> = {
+  estimated: `${BUILDING_NOTICE_HEAD}환산취득가액을 가산세 기준으로 보아 건물분만 적용했습니다(토지분 제외). 건물분은 기준시가(토지분 + 건물분)를 토지 기준시가와 건물 기준시가의 비율로 나누어 구했습니다. ${BUILDING_UNCONFIRMED}`,
+  appraisal_direct: `${BUILDING_NOTICE_HEAD}감정가액을 가산세 기준으로 보아 감정평가서에 구분 표시된 건물 감정가액만 적용했습니다(토지분 제외). ${BUILDING_UNCONFIRMED}`,
+  appraisal_apportioned: `${BUILDING_NOTICE_HEAD}감정가액을 가산세 기준으로 보아 건물분만 적용했습니다(토지분 제외). 감정평가서에 토지와 건물의 가액이 구분 표시되지 않아 감정가액 총액을 취득 당시 토지 기준시가와 건물 기준시가의 비율로 나누어 구했습니다. ${BUILDING_UNCONFIRMED}`,
+};
+
 /**
  * 환산 × 영 §164⑨ 특례 고지 — `NOTICE.estimated` 와 같은 구조에 특례 문장을 더하되 「확인 필요」 가 **한 번만** 나오게 한 문장으로 합친다(`UNCONFIRMED` 를 덧붙이지 않는다 —
  * E2E SB-10 이 화면 전체의 「확인 필요」 출현 1회를 단언한다).
  */
 const noticeEstimatedSec164_9 = (k: "expropriation" | "auction"): string =>
   `${NOTICE_HEAD}환산취득가액을 가산세 기준으로 보아 건물분만 적용했습니다(토지분 제외). 건물분은 주택공시가격을 토지 기준시가와 건물 기준시가의 비율로 나누어 구했고, 양도 당시 주택공시가격은 ${sec164_9Law(k)}에 따른 금액을 같은 비율로 나누었습니다. 일체 주택의 건물분만 기준으로 하는 정면 해석례와 특례 적용 금액을 토지·건물로 나누는 정면 해석례는 확인하지 못했습니다 — 확인 필요.`;
+
+/** 「건물(토지 제외)」 × 환산 × 영 §164⑨2호 — 같은 구조, 「확인 필요」 한 번 */
+const buildingNoticeEstimatedSec164_9 = (k: "expropriation" | "auction"): string =>
+  `${BUILDING_NOTICE_HEAD}환산취득가액을 가산세 기준으로 보아 건물분만 적용했습니다(토지분 제외). 건물분은 기준시가(토지분 + 건물분)를 토지 기준시가와 건물 기준시가의 비율로 나누어 구했고, 양도 당시 기준시가는 ${sec164_9Law(k)}에 따른 금액을 같은 비율로 나누었습니다. 토지와 함께 같은 날 취득한 건물에서 부수토지를 가산세 기준에서 빼는 정면 해석례와 특례 적용 금액을 토지·건물로 나누는 정면 해석례는 확인하지 못했습니다 — 확인 필요.`;
+
+const noticeOf = (basis: Basis, building: boolean, k: "expropriation" | "auction" | undefined): string =>
+  k ? (building ? buildingNoticeEstimatedSec164_9(k) : noticeEstimatedSec164_9(k)) : building ? BUILDING_NOTICE[basis] : NOTICE[basis];
 
 export interface SelfBuiltPenaltyView {
   /** 카드 제목 */
@@ -75,11 +97,25 @@ export interface SelfBuiltPenaltyView {
 export function selfBuiltPenaltyView(e: SelfBuiltHousingPenaltyEcho | undefined): SelfBuiltPenaltyView | undefined {
   if (!e) return undefined;
   const basis = basisOf(e);
+  const building = e.propertyKind === "building";
+  /** 합계 기준시가의 이름 — 주택은 주택공시가격, 건물은 기준시가(토지분 + 건물분) */
+  const total = building ? "기준시가" : "주택공시가격";
   const lines: string[] = [];
   if (basis === "estimated") {
     const f = e.formula;
     const h = e.housingSplit;
-    if (f && h) {
+    if (f && h && building) {
+      lines.push(
+        `${BASIS_LABEL.estimated} ${won(e.base)} = 건물분 양도가액 ${won(f.multiplicand)} × (취득 당시 건물분 기준시가 ${won(f.numerator)}) ÷ (양도 당시 건물분 기준시가 ${won(f.denominator)})`,
+      );
+      lines.push(`취득 당시 ${total} ${won(h.acquisitionHousing)} = 토지분 ${won(h.acquisitionLand)} + 건물분 ${won(h.acquisitionBuilding)}`);
+      const sp = h.sec164_9;
+      if (sp) lines.push(sec164_9HousingLine(h.transferHousing, sp, true));
+      lines.push(`양도 당시 ${total} ${won(h.transferHousing)} = 토지분 ${won(h.transferLand)} + 건물분 ${won(h.transferBuilding)}`);
+      lines.push(
+        `건물분 기준시가는 기준시가${sp ? "(특례 적용 금액)" : ""}를 토지 기준시가(소득세법 §99①1호 가목)와 건물 기준시가(같은 호 나목)의 비율로 나눈 값입니다(합계가 토지분 + 건물분과 같으면 건물 기준시가 그대로) — 토지분은 가산세 대상에서 제외합니다 (시행령 §166⑥).`,
+      );
+    } else if (f && h) {
       // `× (분자) ÷ (분모)` — 결과뷰는 `FormulaText`가 분수로 그린다(괄호 피연산자 규약, 평문 매체 PDF는 그대로 읽힌다)
       lines.push(
         `${BASIS_LABEL.estimated} ${won(e.base)} = 건물분 양도가액 ${won(f.multiplicand)} × (취득 당시 건물분 기준시가 ${won(f.numerator)}) ÷ (양도 당시 건물분 기준시가 ${won(f.denominator)})`,
@@ -108,7 +144,7 @@ export function selfBuiltPenaltyView(e: SelfBuiltHousingPenaltyEcho | undefined)
     title: `본인 신축 건물 ${e.method === "estimated" ? "환산취득가액" : "감정가액"} 가산세 (${TRANSFER.BUILDING_PENALTY})`,
     windowLine: `신축 취득일 ${e.constructionDate}부터 5년이 되는 날(${e.fifthAnniversary})까지 양도하는 경우입니다.`,
     formulaLines: lines,
-    notice: basis === "estimated" && e.housingSplit?.sec164_9 ? noticeEstimatedSec164_9(e.housingSplit.sec164_9.kind) : NOTICE[basis],
+    notice: noticeOf(basis, building, basis === "estimated" ? e.housingSplit?.sec164_9?.kind : undefined),
   };
 }
 

@@ -61,7 +61,8 @@ describe("SelfBuiltHousingShareBlock — 술어대로 칸을 그린다", () => {
     ["본인 신축 토글 OFF", { isSelfBuilt: false }],
     ["증축", { buildingType: "extension" as const }],
     ["실지거래가액", { useEstimatedAcquisition: false }],
-    ["비주택", { assetKind: "building" as const }],
+    // 2026-12-24 PR-1부터 양쪽 소유·같은 날 건물은 카드가 뜬다(`self-built-building-share-ui.anchor.test.tsx`) — 건물만 소유로 바꿨다
+    ["건물만 소유(소유자 분리)", { assetKind: "building" as const, selfOwns: "building_only" as const }],
     ["겸용주택", { isMixedUseHouse: true }],
     ["부담부증여", { transferType: "burdened_gift" as const }],
     ["PHD", { usePreHousingDisclosure: true }],
