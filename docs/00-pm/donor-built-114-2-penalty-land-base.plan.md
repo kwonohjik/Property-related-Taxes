@@ -1,6 +1,6 @@
 # 「건물(토지 제외)」 신축 자산 — 소득세법 §114조의2 가산세 기준에 부수토지가 들어감 (본인 신축 · 이월과세 증여자 신축) · 수정 계획서
 
-- 상태: **사용자 결정 2026-12-24 모두 권장안 · 구현 §14** (PR-1 본인 신축 구현 · 리뷰 반영 §14.7 — PR-2 증여자 신축은 별도 PR)
+- 상태: **사용자 결정 2026-12-24 모두 권장안 · 구현 §14 · §15** (PR-1 본인 신축 §14 · 리뷰 반영 §14.7 / PR-2 이월과세 증여자 신축 §15 — PR-1 위에 쌓은 별도 PR)
 - 버전: v1.1 (v1.0 검토 반영 — §13 「검토 반영(v1.1)」)
 - 날짜: 2026-12-24
 - 사용자 지시: 「수정계획서 작성해」 — V-10 리뷰 후속(§13.7 (2))에서 확인만 하고 고치지 않은 결함을 이 계획서로 따로 다룬다.
@@ -651,3 +651,111 @@ anchor를 먼저 쓰고, 소스 4파일만 되돌린 채 실행했다: **5건 �
 1. 1호 공익수용 건물은 자산 전체 기준 + ⑤ 고지다(사용자 확인 필요 V-15). 결과 화면·PDF·신고서에는 고지가 없다 — echo가 없는 경로라서다. 입력 화면에서만 보인다.
 2. 1호 ㎡당 단가 트랙 분모(§14.7.4 · V-16)는 그대로다.
 3. 2호 건물의 정면 해석례(특례 금액을 토지·건물로 나누는 것)는 확인하지 못했다 — 결과 고지에 「확인 필요」를 한 번 둔다(일체 주택 2호와 같은 문장 구조).
+
+## 15. 구현 — PR-2 이월과세 증여자 신축 (2026-12-24)
+
+사용자 결정 2026-12-24 「모두 권장안으로」: Q-1 (a) · Q-2 (a) · Q-4 (a) · Q-5 (b) · Q-6 (a) · Q-7 (a) · Q-8 (a). 이 절은 PR-2만 다룬다.
+브랜치 `fix/donor-built-114-2-building-base`는 PR-1 브랜치(`fix/self-built-114-2-building-base` · `e6e23b0d3`) 위에 쌓았다. 기준은 origin/master `1273251b5` + PR-1 두 커밋이다.
+
+### 15.1 인용 재확인
+
+착수 전에 §2.3 · §4.4가 인용한 줄을 이 브랜치에서 다시 열었다. 내용은 모두 같았다.
+- 엔진 `transfer-tax-carryover-donor-penalty.ts`: `assertDonorBuiltInput` `:113-129`(주택만 `db.housing` 검사) · `withDonorBuiltPenalty` `:225`(주택 → `housingBase`) · `:236-245`(비주택 신축 = 자산 전체) · `housingBase :146`(`apportionByStdPrice(conv.denominator, L_T, N_T)`).
+- ④ `transfer-tax-api-donor-built.ts:51` · 범위 `donor-built-scope.ts:44-46` · ⑤ `CarryoverDonorBuiltSection.tsx:95` · ⑧ `transfer-tax-validate-donor-built.ts:45`.
+- V-2(D2 재측정): 수정 전 실행에서 D2(단건 · 양도가 531,250,000 · 건물분 입력 없음)는 기준 312,500,000 · 가산세 15,625,000 · 결정세액 53,487,400 · totalTax 76,023,640이었다(DB-6 — 수정 전·후 같은 값). D2h(같은 본문 + `donorBuilt.housing`)도 수정 전에는 312,500,000 / 15,625,000이었다(DB-0 수정 전 실패 값). §1.3 표와 같다.
+- V-3(DOM): 단건은 판매 블록이 양도가액 한 칸뿐이라(`AssetSectionTransfer` — 단건은 `"actual"` 모드) 양도 당시 토지분·건물분 칸이 화면 어디에도 없었다. 함께 양도·안분에서만 판매 블록(`BuildingSaleStdParts`)이 그렸다. 그래서 양도 당시 두 칸은 ③ 증여자 신축 카드 (나)가 그리고, 판매 블록은 읽기 전용 합계 + 안내로 바꿨다(아래 ⑤ · §15.5).
+
+### 15.2 바뀐 파일 (줄은 이 PR 기준)
+
+| 지점 | 파일:줄 | 내용 |
+|---|---|---|
+| 엔진 | `lib/tax-engine/transfer-tax-carryover-donor-penalty.ts:102-112` | 건물이 `housing`을 보낼 때: 증축이면 거부(Q-6 a — 증축 부분 기준), 영 §164⑨1호 공익수용이면 거부(PR-1 §14.7과 같은 제외 · 조문은 상수 `TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1`) |
+| 엔진 | 같은 파일 `:125` | 건물 + `housing`이면 일체 주택과 같은 입력 검사(필수 칸 · 양수). `housing`이 없으면 검사하지 않는다(Q-7 a) |
+| 엔진 | 같은 파일 `:244` · `:303` | 건물 + `housing`이면 `housingBase`(일체 주택 산식 — Q-2 a)를 쓴다. echo에 `propertyKind: "building"`을 싣는다(주택 echo는 키가 없어 바이트가 같다). `housing`이 없는 건물은 종전 기준(`:257` 주석 정정) |
+| 타입 | `lib/tax-engine/types/transfer-carryover.types.ts:531` | `DonorBuiltPenaltyEcho.propertyKind?: "building"` |
+| ④⑤⑧ 범위 | `lib/calc/donor-built-scope.ts:48` · `:61` · `:71` | `donorBuiltNeedsHousingSplit` = 주택 또는 `donorBuiltBuildingBase === "split"`(건물 · 신축 · 부담부증여 아님 · 1호 공익수용 아님). 1호는 `"expropriation_excluded"`(⑤ 고지 전용). `donorBuiltBuildingTransferPartsInSection` = 범위 안 + 토글 ON + 건물 split — 판매 블록이 두 칸을 다시 그리지 않는 조건. **새 import 없음**(기본안 · R-5) |
+| ⑧ | `lib/calc/transfer-tax-validate-donor-built.ts:48-77` | 건물용 문구. Q-4 a: 증여자 취득 당시 토지분(㎡당 × 면적 — `calcLandStdPriceAtAcq`) + 건물분 ≠ `donorStandardPriceAtAcquisition`이면 `carryover.donorBuiltBuildingStdAtAcq` 칸을 지목해 막는다(자동 채움 없음). 일체 주택은 결합 공시라 검사하지 않는다. 양도 당시 합계 검사는 없다(Q-5 b) |
+| ⑤ | `components/calc/transfer/CarryoverDonorBuiltSection.tsx:101-102` · `:179-186` · `:188-203` · `:224-228` | 건물 신축이면 (가) 증여자 취득 당시 칸 3개 + (나) 양도 당시 두 칸·양도가액 구분(기존 `LandBuildingSaleSplitSection`)을 그린다. 안내 문구는 「주택공시가격」 대신 「기준시가(토지분 + 건물분)」. 1호 공익수용이면 칸 없이 고지(`donor-built-building-sec164-9-1-excluded`)만 |
+| ⑤ 판매 블록 | `components/calc/transfer/BuildingSaleStdParts.tsx:40-51` · `CompanionSaleModeBlock.tsx:333` | 증여자 신축 건물(`donorBuiltBuildingTransferPartsInSection`)이면 두 칸 대신 읽기 전용 합계 + 안내(`sale-std-parts-donor-built`). 위치 인자 `isNonPrimary`를 넘긴다 |
+| ⑦ | `lib/tax-engine/transfer-tax-carryover-donor-display.ts:47-48` · `:111-118` · `:133-134` | 건물 echo는 「기준시가」 문구 · §164⑨2호 줄도 건물용(`sec164_9HousingLine(…, true)`) · 고지는 건물용 한 문장(「확인 필요」 1회). 결과 카드·상세명세서·신고서·PDF는 모두 `donorBuiltPenaltyView`/`donorBuiltPenaltyFilingNote`를 읽는다(V-8 — `donorBuiltPenalty` 소비처 grep: `CarryoverDonorBuiltPenaltyCard` · `DetailedStatementLateStages` · `FilingFormTableHelpers` · `FilingFormTableAggregateHelpers` · `filing-head-pdf-rows` · `lib/pdf/ResultPdfTransferSections` · `BundledAllocationCard` · `MultiGbAssetGroup`. `housingSplit`을 직접 읽는 곳은 없다). 신고서 각주 「건물분 환산취득가액」은 공통 문구라 그대로다 |
+
+고치지 않은 것: ⑫(`transfer-tax-schema-donor-built.ts` — 이미 건물의 `housing`을 받는다 · §4.4) · ④ 와이어 `transfer-tax-api-donor-built.ts`(같은 술어를 읽는다) · ⑬⑭ · `lib/calc/building-std-two-parts.ts` · `transfer-tax-finalize.ts` · 손실 조기반환(같은 `penaltyAxis`를 읽는다).
+
+14 동기화 점검: ①②③ 변경 없음(이월과세 칸 3개 · 자산 수준 양도 당시 칸 재사용) · ④ 범위 술어 · ⑤ · ⑥ 없음 · ⑦ · ⑧ · ⑨⑩⑪ 없음 · ⑫ 변경 없음(DB-0 · DB-1 · DB-2가 200으로 확인) · ⑬⑭ 키 이름이 같아 그대로 통과(DB-1 · DB-2 본문 → 엔진 echo).
+
+파일 크기: 엔진 465 → 487 · 범위 51 → 78 · ⑧ 60 → 82 · ⑤ 236 → 263 · 표시 170 → 183 · 판매 블록 71 → 87. 모두 700줄 아래다.
+
+madge(`npx madge --circular --extensions ts,tsx --ts-config tsconfig.json lib components app`): 수정 전 **1220** · 수정 뒤 **1220**(같음). 새 lib import는 ⑧ → `transfer-tax-split-acq-mode`(④ 와이어가 이미 같은 모듈을 import한다) 하나뿐이다.
+
+### 15.3 테스트
+
+새 파일 2개 + 기존 파일 보강.
+
+| 파일 | 건수 | 내용 |
+|---|---|---|
+| `__tests__/api/transfer.route.carryover-donor-built-building-base.anchor.test.ts` | 16 | DB-0~DB-7(§7.1). DB-1 단건 · DB-2 함께 양도(주·두 번째 자산) · DB-3 ⑧ 정합(합계 불일치 · 옛 저장값 · 양도 당시 건물분 빈칸 · 일체 주택 대조) · DB-4 Q-5 b 비례 안분 · DB-5 증축 · DB-6 직접 API(`housing` 없음 · 증축 + `housing` 400 · 1호 + `housing` 400 · 2호 공매·경락) · DB-7 엔진 입력 검사 · ⑦ 문구 단언 |
+| `__tests__/calc/donor-built-building-scope-parity.anchor.test.ts` | 2 | V-13 — 양도 유형 2 × 소유 3 × 날짜 플래그 4 × 파트 이월과세 2 × 환산 잔재 2 × 신축·증축·미선택 3 × 양도 원인 2 × 위치 2 = 1,152칸. 건물분 입력을 받는 칸은 모두 `buildingStdTransferTwoPartsApplies`가 참이다 · 경로 판정 단위 단언 |
+| `__tests__/components/building-std-donor-built-card.anchor.test.tsx` | +5 | §7.2 DOM — `CompanionAssetCard` 실제 마운트. 증여자 취득 당시 칸 3개 각 1 · 양도 당시 두 칸 각 1 · 단건(판매 블록은 양도가액만 · 두 칸은 (나)) · 증축 대조 · 1호 고지 |
+| `e2e/carryover-donor-built-114-2.spec.ts` DB-E8(기존 파일에 추가) | 1 | 칸 각 1개 · ⑧ 합계 불일치 → 건물 기준시가 칸으로 초점 이동 |
+
+수정 전 실패(소스 8파일만 `git checkout`으로 되돌리고 테스트는 둔 채 실행 · 되돌린 뒤 `git apply`로 복원 · `git diff --stat` 같음): 대상 8파일 **27건 실패 / 106건 통과**. 새 route anchor는 **11건 실패 / 3건 통과**였다(DB-7 추가 전 14건 기준 — 통과한 대조군은 DB-5 증축 · DB-6 `housing` 없음 · 일체 주택 ⑧ 대조). DB-7을 더한 뒤 같은 방식으로 다시 재니 **12건 실패 / 4건 통과**(16건 — DB-7 「던진다」가 실패, 「정상 값 통과」는 대조군 통과)였다. 수정 전 값: DB-0 312,500,000 / 15,625,000(받고 무시) · DB-1 본문에 `housing` 없음 · DB-2 가산세 15,625,000 · DB-3 ⑧ 통과 · DB-6b·6c 200. parity 파일은 새 함수가 없어 import에서 실패했다.
+
+뮤테이션(파이썬 치환 → 대상 8파일 실행 → 원복 · 원복 뒤 `git diff --stat` 같음) — **14건 모두 잡힘**:
+
+| # | 뮤테이션 | 잡은 anchor |
+|---|---|---|
+| M-7 · M-11 | 엔진 건물 분기를 주택만으로 되돌림(= 건물 `housing` 무시 — 이 코드에서는 같은 줄) | DB-0 · DB-1 · DB-2 · DB-4 · DB-6d · #4735 DB1 · DB2 등 11건 |
+| M-8 | ⑧ 취득 당시 합계 검사 제거 | DB-3 |
+| M-9 | `donorBuiltNeedsHousingSplit` 건물 조건 되돌림 | DB-1~DB-3 · DOM · ④ 단언 등 20건 |
+| M-11b | 엔진 건물 `housing` 입력 검사 제거 | DB-7 — 처음엔 살아남았다(⑫가 0을 먼저 막아 route로는 못 가림). 엔진 직접 호출 anchor DB-7을 더한 뒤 잡힘 |
+| M-25 | 판매 블록이 두 칸을 그대로 그림(이중 렌더) | DOM 2건 · 판매 블록 D8 |
+| M-26 · M-33 · M-34 | ⑦ 건물 문구 · 건물 고지 · echo `propertyKind` 제거 | DB-1 · DB-6d · 결과 카드(각 3건) |
+| M-27 · M-30 | 엔진 1호 거부 · 증축 + `housing` 거부 제거 | DB-6c · DB-6b |
+| M-28 · M-29 · M-31 | 범위 술어의 1호 · 부담부증여 · 증축 제외 제거 | parity · DOM 1호 / parity / 증축 6건 |
+| M-32 | ⑤ 1호 고지 제거 | DOM 1호 |
+
+기대값을 바꾼 기존 테스트(의도한 이유 — 「건물(토지 제외)」 증여자 신축이 이제 건물분 기준이다):
+
+| 파일 | 옛 → 새 |
+|---|---|
+| `__tests__/calc/building-std-donor-built-apportioned-two-parts.anchor.test.ts`(#4735 · 머리 주석이 예고) | 시료에 증여자 취득 당시 구분(1.7억 + 3천만) 추가. DB1·DB2 가산세 15,625,000 → **2,343,750** · totalTax 220,252,010 → **205,642,635** · 헤드라인 옛 키 가산세 14,705,882 → **2,205,882** · totalTax 226,765,465 → **213,015,465** · totalTax 차이 6,513,455 → **7,372,830** · DB8b 15,625,000 → **2,343,750**. 결정세액(184,604,100 · 191,444,541 · 차이 6,840,441)은 그대로. DB6(총액이 비는 시료)은 토글을 끈 이월과세 건물로 · DB7은 양도 당시 두 칸을 채워 같은 결정세액 |
+| `__tests__/calc/carryover-donor-built-114-2.anchor.test.ts` | 「비주택 건물 신축: housing 없이」 → 건물도 `housing`을 싣는다 · 건물 시료에 구분 입력(1.4억 + 6천만) · 양도 당시 두 칸 추가 · ⑧↔⑫ 격자의 누락 셀을 두 종류 모두로 |
+| `__tests__/components/carryover-donor-built-section.test.tsx` | 「비주택 건물에는 없다」 → 건물 신축에는 있고 건물 증축에는 없다 |
+| `__tests__/components/carryover-donor-built-results.ui.anchor.test.tsx` | 화면 경로 건물 N: 500,000,000 / 25,000,000(「(건물)」 문구) → **150,000,000 / 7,500,000**(기준시가 문구). 종전 문구는 직접 API에서 `housing`을 뺀 NL(Q-7 a)로 옮겨 그대로 단언 |
+| `__tests__/components/building-sale-std-parts.anchor.test.tsx` D8 · D9 | D8 판매 블록 두 칸 1 · 1 → **0 · 0 + 읽기 전용 합계·안내**(토글 OFF · 증축은 1 · 1 그대로 — 대조 추가). D9(환산 잔재)는 토글을 끈 시료로 |
+| `__tests__/components/building-std-donor-built-card.anchor.test.tsx` | 축 A 카드 0 → **1**(③ 증여자 신축 카드 (나)) · ㎡당·건물분 각 1 그대로 |
+| `e2e/carryover-donor-built-114-2.spec.ts` DB-E2 · DB-E4 | 「비주택 건물 25,000,000」 → 건물분 **7,500,000** · 본문 `housing` |
+| `e2e/building-std-apportioned-two-parts.spec.ts` BA-4 | 판매 블록에서 조회 → ③ 증여자 신축 카드 (나)에서 조회 · 판매 블록 합계 340,000,000 그대로 |
+
+실행:
+- 대상 묶음(이름에 donor-built · self-built · 114-2 · building-std · building-sale · 164-9 · carryover-donor가 든 테스트 115파일 — 새 2파일 포함): **1,596건 통과**.
+- `npx tsc --noEmit -p .`: **0건**.
+- 넓은 회귀 `__tests__/{calc,components,api,lib,stores,tax-engine}` 5,923파일을 150개씩 40묶음으로: **5,922파일 통과 · 1파일 건너뜀 · 76,998건 통과 · 실패 0**(todo 307 · skip 14는 기존 표시). 위 기대값 변경 외에 바뀐 시료는 없었다(V-10).
+- E2E(`E2E_PORT=3102 npx playwright test e2e/carryover-donor-built-114-2.spec.ts e2e/building-std-apportioned-two-parts.spec.ts --retries=0 --workers=1`): **12건 통과**(DB-E8 포함 · headless — 사람이 브라우저로 직접 본 확인은 아님).
+- 임시 probe는 만들지 않았다(anchor를 먼저 쓰고 수정 전 실패로 값을 확인했다).
+
+### 15.4 바뀐 시료 값 (옛 → 새)
+
+| 시료 | 기준 | 가산세 | totalTax |
+|---|---|---|---|
+| DB-1 단건(D2 · 양도가 531,250,000) | 312,500,000 → **46,875,000** | 15,625,000 → **2,343,750** | 76,023,640 → **61,414,265** |
+| DB-2 함께 양도(D1 · 주·두 번째 자산) | 312,500,000 → **46,875,000** | 15,625,000 → **2,343,750** | 220,252,010 → **205,642,635** |
+| DB-0 직접 API + `housing` | 312,500,000 → **46,875,000** | 15,625,000 → **2,343,750** | — |
+| DB-6d 직접 API + `housing` + 2호(경락가 2억) | 양도 당시 건물분 = 2억 − floor(2억 × 3억 ÷ 3.4억) = 23,529,412 · 기준 = floor(62,500,000 × 3천만 ÷ 23,529,412) | — | — |
+
+결정세액(가산세 전)은 모두 그대로다(53,487,400 · 184,604,100). §1.3 D3의 helper 값(46,875,000 / 2,343,750)이 route 실측과 같았다(V-2 닫음). 그대로인 대조군: DB-5 증축 23,437,500 / 1,171,875 · DB-6 직접 API(`housing` 없음) 312,500,000 / 15,625,000.
+
+### 15.5 계획과 달라진 점
+
+- **양도 당시 두 칸은 ③ 증여자 신축 카드 (나)가 그린다.** §4.4 ⑤는 「판매 블록이 그리므로 다시 그리지 않는다」고 적었다. DOM으로 보니 판매 블록이 두 칸을 그리는 것은 함께 양도·안분일 때뿐이고, 단건·함께 양도 구분 기재에는 칸이 없었다(V-3). 그래서 일체 주택처럼 (나)가 정본이 되고, 판매 블록은 PR-1 매수·환산 건물과 같은 모양(읽기 전용 합계 + 안내)으로 바꿨다. 안분 키(합계)는 `withBuildingStdTotals`가 같은 칸에서 그대로 쓴다(DB-2 · BA-4 키 340,000,000).
+- **영 §164⑨1호 공익수용 건물은 범위에서 뺐다**(엔진 거부 · 범위 `"expropriation_excluded"` · ⑤ 고지). PR-1 리뷰 반영(§14.7)과 같은 이유다 — 건물의 1호 분모는 ㎡당 단가 트랙이라 토지분·건물분 비율로 나누는 근거를 확인하지 않았다. 2호 공매·경락은 일체 주택과 같은 규칙으로 받는다(DB-6d). 이 제외는 사용자 결정 Q-1 (a)를 좁힌 것이라 V-15와 같은 질문(**사용자 확인 필요**)이다.
+- **증축 + `housing`은 엔진이 거부한다**(DB-6b). §4.4는 「보내지 않으면 종전」만 적었다. 증축은 증축 부분 기준(Q-6 a)이라 받은 `housing`을 쓸 데가 없어, 조용히 무시하지 않고 막았다(엔진 주석의 「입력 거부 — 조용히 무시하지 않는다」 규칙). 화면 경로는 ④가 싣지 않는다.
+
+### 15.6 남은 한계
+
+1. 1호 공익수용 건물은 자산 전체 기준 + ⑤ 고지다(V-15와 같은 사용자 확인 필요). 결과 화면·PDF에는 고지가 없다(echo 없는 경로).
+2. 직접 API에서 건물을 보내면서 `housing`을 빼면 종전 기준(자산 전체)이다(Q-7 a · DB-6).
+3. 양도 당시 토지분 + 건물분 ≠ 이월과세 환산 분모이면 환산 분모를 비례로 나눈다(Q-5 b · DB-4 — 건물분 56,666,667 ≠ 6천만). §2.B-3(V-10 계획서) 결정이 나면 따른다.
+4. 옛 저장값(구분 칸 3개 빈칸)은 ⑧이 막는다 — 이력 재계산 때 입력을 더 요구한다(R-3 · DB-3b).
+5. 증축의 구분 기재 차이(Q-6 a) · 부담부증여 K-5/K-7 건물(V-5) · GB 건물 카드(V-4)는 범위 밖 그대로다.
+6. 정면 해석례 미확보(V-1) — 결과 고지에 「확인 필요」를 한 번 둔다.

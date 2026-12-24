@@ -34,6 +34,18 @@ const HOUSING_INPUTS: Partial<CarryoverTaxationForm> = {
   donorBuiltBuildingStdAtAcq: "60,000,000",
 };
 
+/**
+ * 「건물(토지 제외)」 신축의 건물분 입력 — 계획서 donor-built-114-2-penalty-land-base PR-2(사용자 결정 2026-12-24 Q-4 a): 토지분 1억 4천만(㎡당 140만 × 100㎡) + 건물분 6천만
+ * = 증여자 취득 당시 기준시가 2억. 종전에는 건물을 「건물 단독」으로 보아 이 입력이 없었다.
+ */
+const BUILDING_INPUTS: Partial<CarryoverTaxationForm> = {
+  donorBuiltLandPricePerSqm: "1,400,000",
+  donorBuiltLandArea: "100",
+  donorBuiltBuildingStdAtAcq: "60,000,000",
+};
+/** 건물 양도 당시 토지분 2억 4천만(㎡당 240만 × 100㎡) + 건물분 1억 6천만 — 판매 블록·증여자 신축 카드 (나)의 자산 수준 칸 */
+const BUILDING_TRANSFER_PARTS: Partial<AssetForm> = { transferArea: "100", standardPricePerSqmAtTransfer: "2,400,000", buildingStandardPriceAtTransfer: "160,000,000" };
+
 function carryover(over: Partial<CarryoverTaxationForm> = {}): CarryoverTaxationForm {
   return {
     ...CARRYOVER_DEFAULTS,
@@ -68,7 +80,8 @@ function form(opts: {
     // 양도 당시 토지·건물 기준시가 — 기존 자산 수준 칸을 재사용한다(Q-6 b)
     landStandardPriceAtTransfer: kind === "housing" ? "240,000,000" : "",
     buildingStandardPriceAtTransfer: kind === "housing" ? "160,000,000" : "",
-    carryover: carryover({ ...DONOR_BUILT_ON, ...(kind === "housing" ? HOUSING_INPUTS : {}), ...opts.co }),
+    ...(kind === "building" ? BUILDING_TRANSFER_PARTS : {}),
+    carryover: carryover({ ...DONOR_BUILT_ON, ...(kind === "housing" ? HOUSING_INPUTS : BUILDING_INPUTS), ...opts.co }),
     ...opts.asset,
   } as AssetForm;
   return f;
@@ -159,8 +172,19 @@ describe("DBC-P ④ payload", () => {
     });
   });
 
-  it("비주택 건물 신축: housing 없이 구분·신축일만", async () => {
-    expect(donorBuiltOf(await bodyOf(form({ kind: "building" })))).toEqual({ buildingType: "new", constructionDate: "2022-01-10" });
+  // PR-2(계획서 donor-built-114-2-penalty-land-base): 종전 「비주택 건물 신축: housing 없이 구분·신축일만」 → 건물(토지 제외) 신축도 housing 을 싣는다
+  it("건물(토지 제외) 신축: 일체 주택과 같은 housing(증여자 취득 당시 + 양도 당시 토지·건물)을 싣는다", async () => {
+    expect(donorBuiltOf(await bodyOf(form({ kind: "building" })))).toEqual({
+      buildingType: "new",
+      constructionDate: "2022-01-10",
+      housing: {
+        landPricePerSqmAtAcquisition: 1_400_000,
+        landArea: 100,
+        buildingStdPriceAtAcquisition: 60_000_000,
+        landStdPriceAtTransfer: 240_000_000,
+        buildingStdPriceAtTransfer: 160_000_000,
+      },
+    });
   });
 
   it("증축: 바닥면적·증축 부분 기준시가를 싣는다 / 신축이면 싣지 않는다", async () => {
@@ -172,7 +196,11 @@ describe("DBC-P ④ payload", () => {
     const back = donorBuiltOf(
       await bodyOf(form({ kind: "building", co: { donorBuiltType: "new", donorBuiltExtensionArea: "100.5", donorBuiltExtensionStdPrice: "15,000,000" } })),
     );
-    expect(back).toEqual({ buildingType: "new", constructionDate: "2022-01-10" });
+    // 건물 신축은 housing 을 함께 싣는다(PR-2) — 증축 칸은 여전히 싣지 않는다
+    expect(back).not.toHaveProperty("extensionFloorArea");
+    expect(back).not.toHaveProperty("extensionStdPriceAtAcquisition");
+    expect(back).toMatchObject({ buildingType: "new", constructionDate: "2022-01-10" });
+    expect(ext).not.toHaveProperty("housing");
   });
 
   it("Q-6(b) 구분 기재 모드: 토지·건물 양도가액이 sale 로 간다 / 안분 모드로 되돌린 뒤 남은 값은 가지 않는다", async () => {
@@ -283,7 +311,8 @@ describe("DBC-G ⑧↔⑫ 격자 — ⑧ 통과 ⇒ ⑫ 통과", () => {
           const co: Partial<CarryoverTaxationForm> = {
             donorBuiltType: type,
             ...(type === "extension" ? { donorBuiltExtensionArea: full ? "100" : "", donorBuiltExtensionStdPrice: full ? "15,000,000" : "" } : {}),
-            ...(kind === "housing" && !full ? { donorBuiltLandArea: "" } : {}),
+            // 건물(토지 제외) 신축도 같은 건물분 입력을 요구한다(PR-2) — 누락 셀은 두 종류 모두 토지 면적을 비운다
+            ...(!full ? { donorBuiltLandArea: "" } : {}),
           };
           const asset: Partial<AssetForm> =
             sale === "actual"

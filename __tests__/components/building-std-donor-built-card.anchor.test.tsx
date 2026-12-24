@@ -44,17 +44,57 @@ function card(a: AssetForm, second: boolean) {
     building: count('[data-field="buildingStandardPriceAtTransfer"]'),
     splitCard: count('[data-testid="split-sale-std-card"]'),
     donorToggle: count('[data-testid="donor-built-toggle"]'),
+    donorParts: count('[data-testid="donor-built-housing"] [data-field="buildingStandardPriceAtTransfer"]'),
+    saleNote: count('[data-testid="sale-std-parts-donor-built"]'),
+    acqSplit: ["carryover.donorBuiltLandPricePerSqm", "carryover.donorBuiltLandArea", "carryover.donorBuiltBuildingStdAtAcq"].map((f) => count(`[data-field="${f}"]`)),
     perSqmInputsWith3M: [...container.querySelectorAll("input")].filter((i) => i.value.replace(/,/g, "") === "3000000").length,
   };
 }
 
 describe("V-10 자산 카드 전체 — 증여자 신축 건물(토지 제외) · 안분", () => {
   for (const second of [false, true]) {
-    it(`${second ? "두 번째" : "주"} 자산 — ㎡당 1 · 건물분 1 · 총액 직접 칸 0 · 축 A 카드 0 · 증여자 신축 토글 보임 (수정 전 0 · 0 · 2)`, () => {
+    // PR-2(계획서 donor-built-114-2-penalty-land-base · Q-1 a · Q-4 a): 두 칸은 판매 블록이 아니라 ③ 증여자 신축 카드 (나)(축 A 카드 `split-sale-std-card`)가 그린다 —
+    //   축 A 카드 0 → 1 · ㎡당·건물분은 여전히 각 1(이중 렌더 없음) · 판매 블록은 읽기 전용 합계 + 안내.
+    it(`${second ? "두 번째" : "주"} 자산 — ㎡당 1 · 건물분 1 · 총액 직접 칸 0 · 축 A 카드 1(증여자 신축 카드) · 증여자 신축 토글 보임 (V-10 수정 전 0 · 0 · 2)`, () => {
       const c = card(carryoverBuilding(second ? 2 : 1), second);
-      expect([c.perSqm, c.building, c.total, c.splitCard, c.donorToggle]).toEqual([1, 1, 0, 0, 1]);
+      expect([c.perSqm, c.building, c.total, c.splitCard, c.donorToggle, c.donorParts, c.saleNote]).toEqual([1, 1, 0, 1, 1, 1, 1]);
     });
   }
+});
+
+describe("PR-2 증여자 취득 당시 구분 칸 · 증축 대조 (계획서 donor-built-114-2-penalty-land-base §7.2)", () => {
+  for (const second of [false, true]) {
+    it(`${second ? "두 번째" : "주"} 자산 — 증여자 취득 당시 토지 ㎡당·면적·건물 기준시가 칸 각 1`, () => {
+      expect(card(carryoverBuilding(second ? 2 : 1), second).acqSplit).toEqual([1, 1, 1]);
+    });
+  }
+  it("단건 — 판매 블록은 양도가액만 · 두 칸은 증여자 신축 카드 (나)가 유일한 입력 경로(각 1 · V-3)", () => {
+    const { container } = render(
+      <CompanionAssetCard index={0} asset={carryoverBuilding(1)} primaryAsset={carryoverBuilding(1)} bundledSaleMode="apportioned" singleMode onChange={() => {}}
+        transferDate="2026-02-16" contractTotalPrice="531250000" splitMode="none" onFractionalToggle={() => {}} hasSiblings={false} />,
+    );
+    const count = (sel: string) => container.querySelectorAll(sel).length;
+    expect([
+      count('[data-testid="donor-built-housing"] [data-field="standardPricePerSqmAtTransfer"]'),
+      count('[data-field="standardPricePerSqmAtTransfer"]'),
+      count('[data-field="buildingStandardPriceAtTransfer"]'),
+      count('[data-testid="sale-std-parts-donor-built"]'),
+      count('[data-field="carryover.donorBuiltBuildingStdAtAcq"]'),
+    ]).toEqual([1, 1, 1, 0, 1]);
+  });
+  it("증축 — 구분 칸 0 · 두 칸은 판매 블록 그대로(Q-6 a)", () => {
+    const c = card(carryoverBuilding(1, {}, { donorBuiltType: "extension" }), false);
+    expect([c.perSqm, c.building, c.splitCard, c.saleNote, ...c.acqSplit]).toEqual([1, 1, 0, 0, 0, 0, 0]);
+  });
+  it("영 §164⑨1호 공익수용 — 구분 칸 0 · 고지 1 · 두 칸은 판매 블록", () => {
+    const { container } = render(
+      <CompanionAssetCard index={0} asset={carryoverBuilding(1, { transferCause: "public_expropriation" })} primaryAsset={carryoverBuilding(1)} bundledSaleMode="apportioned" onChange={() => {}}
+        transferDate="2026-02-16" contractTotalPrice="1000000000" splitMode="none" onFractionalToggle={() => {}} hasSiblings />,
+    );
+    expect(container.querySelectorAll('[data-field="carryover.donorBuiltLandPricePerSqm"]').length).toBe(0);
+    expect(container.querySelector('[data-testid="donor-built-building-sec164-9-1-excluded"]')?.textContent).toContain("확인 필요");
+    expect(container.querySelectorAll('[data-field="buildingStandardPriceAtTransfer"]').length).toBe(1);
+  });
 });
 
 describe("대조 — 바뀌지 않는 화면", () => {

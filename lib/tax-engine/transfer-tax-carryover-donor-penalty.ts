@@ -97,6 +97,17 @@ export function assertDonorBuiltInput(rawInput: TransferTaxInput, ct: Ct): void 
   // 일반건물 건물 카드(PR-5a)는 토지·건물이 카드로 이미 나뉘어 건물분 안분 입력(housing)이 필요 없다 — 받으면 조용히 무시되므로 던진다
   if (rawInput.propertyType === "general_building_unit" && db.housing)
     invalid(`일반건물 건물 카드의 증여자 신축·증축 가산세(${law})에는 일체 주택 건물분 입력(housing)을 보낼 수 없습니다.`, "carryoverTaxation.donorBuilt.housing");
+  // 「건물(토지 제외)」 — 건물분 입력은 신축만 받는다(증축은 증축 부분 기준 · Q-6 a). 영 §164⑨1호 공익수용은 그 특례의 양도 당시 기준시가가 ㎡당 단가로
+  //   정해져 토지분·건물분으로 나누는 규칙을 확인하지 않았다(본인 신축 `unreachableReason`과 같은 제외 — 계획서 donor-built-114-2-penalty-land-base §14.7).
+  if (rawInput.propertyType === "building" && db.housing) {
+    if (db.buildingType === "extension")
+      invalid(`건물(토지 제외) 증축의 가산세(${law})는 증축한 부분의 기준시가로 구합니다 — 건물분 안분 입력(housing)은 신축에만 보냅니다.`, "carryoverTaxation.donorBuilt.housing");
+    if (rawInput.transferCause === "public_expropriation")
+      invalid(
+        `건물(토지 제외)의 공익수용 특례(${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})에서는 건물분 안분 입력(housing)을 받지 않습니다 — 그 특례의 양도 당시 기준시가는 ㎡당 단가로 정해져 토지분·건물분으로 나누는 규칙을 확인하지 않았습니다(${law}).`,
+        "carryoverTaxation.donorBuilt.housing",
+      );
+  }
   if (rawInput.preHousingDisclosure)
     invalid(
       `증여자 신축·증축 가산세(${law})는 개별주택가격·공동주택가격 최초공시 전 환산(${TRANSFER.PRE_HOUSING_DISCLOSURE_APPORTION})과 함께 쓸 수 없습니다 — 신축 후 5년 이내 양도 건물은 최초공시 이후 취득입니다. 일반 기준시가 환산을 선택하세요.`,
@@ -110,7 +121,8 @@ export function assertDonorBuiltInput(rawInput: TransferTaxInput, ct: Ct): void 
 
   assertDonorBuiltDatesAndExtension(db, ct, "carryoverTaxation.donorBuilt");
 
-  if (rawInput.propertyType === "housing") {
+  // 건물(토지 제외)은 건물분 입력을 보냈을 때만 검사한다 — 보내지 않으면 종전 기준(자산 전체)이다(Q-7 a: 기준시가가 나목만인지 토지분이 합쳐진 것인지 엔진은 모른다).
+  if (rawInput.propertyType === "housing" || (rawInput.propertyType === "building" && db.housing)) {
     const h = db.housing;
     if (!h)
       invalid(
@@ -124,7 +136,12 @@ export function assertDonorBuiltInput(rawInput: TransferTaxInput, ct: Ct): void 
     if (!positive(h.landStdPriceAtTransfer) || !positive(h.buildingStdPriceAtTransfer))
       invalid("양도 당시 건물분 기준시가와 양도가액 건물분을 구하려면 양도 당시 토지·건물 기준시가가 모두 필요합니다.", "carryoverTaxation.donorBuilt.housing.landStdPriceAtTransfer");
     if (!positive(rawInput.standardPriceAtAcquisition) || !positive(rawInput.standardPriceAtTransfer))
-      invalid("일체 주택의 건물분을 구하려면 증여자 취득 당시·양도 당시 주택공시가격(개별주택가격·공동주택가격)이 필요합니다.", "standardPriceAtAcquisition");
+      invalid(
+        rawInput.propertyType === "building"
+          ? "건물분을 구하려면 증여자 취득 당시·양도 당시 기준시가(토지분 + 건물분)가 필요합니다."
+          : "일체 주택의 건물분을 구하려면 증여자 취득 당시·양도 당시 주택공시가격(개별주택가격·공동주택가격)이 필요합니다.",
+        "standardPriceAtAcquisition",
+      );
   } else if (db.buildingType === "extension" && !positive(rawInput.standardPriceAtTransfer)) {
     invalid("증축 부분 환산취득가액의 분모인 양도 당시 기준시가가 필요합니다.", "standardPriceAtTransfer");
   }
@@ -222,7 +239,10 @@ export function withDonorBuiltPenalty<R extends { detail: CarryoverTaxationDetai
   let base: number;
   let housingSplit: DonorBuiltPenaltyEcho["housingSplit"];
   let formula: DonorBuiltPenaltyEcho["formula"];
-  if (rawInput.propertyType === "housing") {
+  // 「건물(토지 제외)」 신축 + 건물분 입력 — 기준시가 = 토지분 + 건물분이라 일체 주택과 같은 산식으로 건물분만 쓴다(계획서 donor-built-114-2-penalty-land-base PR-2 · Q-1 a · Q-2 a).
+  //   양도 당시는 환산 분모를 토지분 : 건물분으로 비례 안분한다(Q-5 b — 두 값이 같으면 건물분 그대로). 증축·1호 공익수용은 입력 검사가 이미 막았다.
+  const building = rawInput.propertyType === "building" && db.housing !== undefined;
+  if (rawInput.propertyType === "housing" || building) {
     const h = housingBase(rawInput, db);
     base = h.base;
     housingSplit = h.split;
@@ -234,7 +254,7 @@ export function withDonorBuiltPenalty<R extends { detail: CarryoverTaxationDetai
     base = calculateEstimatedAcquisitionPrice(rawInput.transferPrice, db.extensionStdPriceAtAcquisition!, denominator);
     formula = { multiplicand: rawInput.transferPrice, numerator: db.extensionStdPriceAtAcquisition!, denominator };
   } else {
-    // 건물 단독 신축 — 증여자 환산취득가액 전체가 건물분이다. §97②2호 단서 swap 이 발동해도 «환산을 썼다는 사실»에 붙는 가산세라 base 는 swap 전 값이다.
+    // 건물분 입력이 없는 건물 신축(직접 API · Q-7 a) — 증여자 환산취득가액 전체를 쓴다(종전 기준). §97②2호 단서 swap 이 발동해도 «환산을 썼다는 사실»에 붙는 가산세라 base 는 swap 전 값이다.
     // 특례(공익수용 1호·공매·경락 2호)가 걸리면 A 의 양도차익은 특례 분모 환산취득가액을 쓰는데 `scenarioA.acquisitionPrice` 는 특례 전 분모라, 같은 분모로 다시 구한다(DP-6).
     // 특례가 없거나(분모 불변) 기준시가 환산이 아닌 경로(PHD)는 종전 값 그대로 둔다.
     const conv = resolveConversionDenominatorAtTransfer(rawInput);
@@ -279,6 +299,8 @@ export function withDonorBuiltPenalty<R extends { detail: CarryoverTaxationDetai
         penalty,
         ...(housingSplit ? { housingSplit } : {}),
         ...(formula ? { formula } : {}),
+        // 표시 분기용 — 「주택공시가격」 대신 「기준시가」(주택 echo 는 키가 없어 바이트가 같다)
+        ...(building ? { propertyKind: "building" as const } : {}),
       },
     },
   };
