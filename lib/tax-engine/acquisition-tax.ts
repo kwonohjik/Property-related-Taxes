@@ -44,6 +44,7 @@ import {
 } from "./acquisition-tax-rate";
 import { assessSurcharge, resolveFinalRate } from "./acquisition-tax-surcharge";
 import { resolveBurdenedGiftRelation } from "./acquisition-surcharge/corp-house";
+import { burdenedGiftSpecialRateIssue, burdenedGiftWholeSpecialRate, BURDENED_GIFT_WHOLE_SPECIAL_RATE_NOTICE } from "./acquisition-burdened-special-rate";
 import { chooseFirstHomeLiftScenario } from "./acquisition-first-home-lift";
 import { appliesFirstHome } from "./acquisition-first-home-lift";
 import { computeBurdenedGiftResult, type BurdenedGiftComputation } from "./acquisition-tax-burdened";
@@ -105,8 +106,12 @@ function calcWithFirstHomeLift(input: AcquisitionTaxInput): AcquisitionTaxResult
   return chooseFirstHomeLiftScenario(result, calcAcquisitionTaxOnce({ ...input, isFirstHome: false }));
 }
 
-function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResult {
+function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxResult {
   const warnings: string[] = [];
+  // 부담부증여와 함께 성립하지 않는 §15① 특례는 빼고 계산한다(화면·API는 같은 술어로 막는다)
+  const burdenedSpecialIssue = burdenedGiftSpecialRateIssue(rawInput);
+  const input = burdenedSpecialIssue ? { ...rawInput, specialRateType: undefined } : rawInput;
+  if (burdenedSpecialIssue) warnings.push(burdenedSpecialIssue);
   const legalBasis: string[] = [];
   const steps: AcquisitionCalculationStep[] = [];
   const targetDate = input.targetDate ?? new Date().toISOString().slice(0, 10);
@@ -142,7 +147,12 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
   // [P1-6] 부담부증여 — 배우자·직계존비속 간 채무인수는 전체 무상으로 처리 (지법 §7⑫ 단서 → §7⑪)
   // 후속 단계(과세표준·세율·중과)가 일반 gift 흐름을 따르도록 cause 자체를 변환.
   const burdenedGiftRelation = resolveBurdenedGiftRelation(input); // U1: 증여자 신분 단일 소스
-  if (input.acquisitionCause === "burdened_gift" && burdenedGiftRelation === "spouse_or_lineal") {
+  const burdenedWholeSpecial = burdenedGiftWholeSpecialRate(input);
+  if (burdenedWholeSpecial) {
+    // 재산분할·벌채용 입목 — 채무 부분을 나누지 않고 전체를 한 세율로 계산(`acquisition-burdened-special-rate.ts`)
+    effectiveInput = { ...effectiveInput, acquisitionCause: "gift" };
+    warnings.push(BURDENED_GIFT_WHOLE_SPECIAL_RATE_NOTICE[burdenedWholeSpecial]);
+  } else if (input.acquisitionCause === "burdened_gift" && burdenedGiftRelation === "spouse_or_lineal") {
     effectiveInput = { ...effectiveInput, acquisitionCause: "gift" };
     warnings.push(
       `배우자·직계존비속 간 부담부증여는 채무액 인수 부분도 증여로 간주되어 전체 무상 처리됩니다 (${ACQUISITION.BURDENED_GIFT_FAMILY} → §7⑪).`,
@@ -278,7 +288,10 @@ function calcAcquisitionTaxOnce(input: AcquisitionTaxInput): AcquisitionTaxResul
     && !effectiveInput.acquisitionCause.startsWith("deemed_");
   const rawBasicRateDecision = isCoSplitStandardRate
     ? { ...decidedBasicRate, appliedRate: ACQUISITION_CONST.CO_OWNERSHIP_SPLIT_RATE, rateType: "basic" as const, legalBasis: ACQUISITION.RATE_CO_OWNERSHIP_SPLIT }
-    : decidedBasicRate;
+    : burdenedWholeSpecial === "timber"
+      ? { ...decidedBasicRate, appliedRate: ACQUISITION_CONST.STANDING_TREE_RATE, rateType: "basic" as const, legalBasis: ACQUISITION.RATE_STANDING_TREE }
+      : decidedBasicRate;
+  if (burdenedWholeSpecial === "timber") legalBasis.push(ACQUISITION.RATE_STANDING_TREE);
   if (isCoSplitStandardRate) legalBasis.push(ACQUISITION.RATE_CO_OWNERSHIP_SPLIT, ACQUISITION.RATE_JOINT_OWNERSHIP_SPLIT);
   if (rawBasicRateDecision.legalBasis === ACQUISITION.NONPROFIT_GRATUITOUS_RATE) {
     legalBasis.push(ACQUISITION.NONPROFIT_GRATUITOUS_RATE, ACQUISITION.NONPROFIT_BUSINESS_SCOPE);

@@ -83,6 +83,13 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition.ts `RATE_STANDING_TREE` — 입목 표준세율(시행 2026.7.1. 본문 실독 2026-12-25) */
+    id: "ACQUISITION.RATE_STANDING_TREE",
+    citation: "지방세법 §12①5호",
+    keywords: ["입목: 1천분의 20"],
+    keywordMode: "ALL",
+  },
+  {
     /** acquisition.ts `RATE_JOINT_OWNERSHIP_SPLIT` — 합유물·총유물 분할 취득 표준세율 1천분의 23 */
     id: "ACQUISITION.RATE_JOINT_OWNERSHIP_SPLIT",
     citation: "지방세법 §11①6호",
