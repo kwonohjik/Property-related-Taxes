@@ -95,6 +95,15 @@ describe("토지 출자 §166③ 미리보기 — 청산금 방향 (#14)", () =>
     expect(screen.getByText("800,000,000")).toBeTruthy();
   });
 
+  it("B-8: 매수자 부담 양도소득세를 더하는 계산이면 매매대금 기준 차익 대신 「계산 후 표시」", () => {
+    render(<RedevelopmentValuationSection asset={{ ...landAsset("pay"), buyerPaysTransferTax: true }} onChange={() => {}} />);
+    expect(screen.queryByText("800,000,000")).toBeNull();
+    expect(screen.getByText(/인가후 양도차익 = 계산 후 표시/)).toBeTruthy();
+    cleanup();
+    view("pay");
+    expect(screen.queryByText(/인가후 양도차익 = 계산 후 표시/)).toBeNull();
+  });
+
   it("B-7: 두 방향의 표시값이 실제로 다르다 — 구별력 확인", () => {
     view("receive");
     expect(screen.queryByText("800,000,000")).toBeNull();
