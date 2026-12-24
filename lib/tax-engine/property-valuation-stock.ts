@@ -122,7 +122,7 @@ export function calcPerShareNetIncomeValue(
  * 1주당 순자산가치 계산
  * = 총 순자산가치 ÷ 총 발행주식 수
  *
- * 시행령 §55① 후단: 순자산가액이 0원 이하인 경우 0원으로 한다.
+ * 시행령 §55① 전단: 순자산가액이 0원 이하인 경우 0원으로 한다.
  * `netAssetValue`는 영업권을 합산한 «뒤»의 순자산가액이어야 한다(§55③ — Q-1).
  */
 export function calcPerShareNetAssetValue(
@@ -130,7 +130,7 @@ export function calcPerShareNetAssetValue(
   totalShares: number,
 ): number {
   if (totalShares <= 0) return 0;
-  const guarded = Math.max(0, netAssetValue);  // §55① 후단 가드
+  const guarded = Math.max(0, netAssetValue);  // §55① 전단 가드
   return Math.floor(guarded / totalShares);
 }
 
@@ -212,7 +212,7 @@ export function calcUnlistedStockPerShareValue(
   perShareFinalValue: number;
   /** 영업권 평가 결과 (§59②) — 산출근거·§55③ 배제 사유 echo */
   goodwill: UnlistedGoodwillResult;
-  /** 영업권 포함 후 회사 전체 순자산가액 (㉰ = max(0, netAssetValue + goodwillFinal) — §55① 후단·§55③) */
+  /** 영업권 포함 후 회사 전체 순자산가액 (㉰ = max(0, netAssetValue + goodwillFinal) — §55① 전단·§55③) */
   netAssetWithGoodwill: number;
 } {
   // 환원율은 상증칙 §17 법정 연 10% 고정 — 저장된 data.capitalizationRate는 읽지 않는다(지우지도 않는다 · U-51)
@@ -267,7 +267,7 @@ export function calcUnlistedStockPerShareValue(
     isContinuousLossLastThreeYears: deriveContinuousLoss(data),
   };
   const goodwill = calcGoodwill(goodwillInput);
-  // §55① 후단 0원 하한은 §55③에 따라 영업권 합산 «뒤»에 건다(Q-1)
+  // §55① 전단 0원 하한은 §55③에 따라 영업권 합산 «뒤»에 건다(Q-1)
   const netAssetWithGoodwill = Math.max(0, data.netAssetValue + goodwill.goodwillFinal);
 
   const perShareAssetValue = calcPerShareNetAssetValue(

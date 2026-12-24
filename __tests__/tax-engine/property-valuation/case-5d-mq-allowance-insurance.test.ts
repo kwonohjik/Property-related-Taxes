@@ -6,7 +6,7 @@
  *
  * 검증 대상:
  *   PR-Q (§17의2 4호 단서 가): 충당금 중 평가기준일 비용 확정분은 부채 차감 미적용
- *     → otherProvision 필드를 부채 가산 (모든 법인 적용)
+ *     → ⑨에 있으면 그대로 두고, otherProvision(⑮)은 ⑨에 없는 금액만 더한다
  *   PR-M (§17의2 4호 단서 나·다): 보험사업·보험회사 책임준비금·비상위험준비금·해약환급금준비금
  *     → insuranceReservePolicy / insuranceExtraordinaryReserve / insuranceSurrenderReserve
  *
@@ -49,7 +49,7 @@ const CASE_6_BASE: UnlistedNetAssetCalculation = {
 // PR-Q — §17의2 4호 단서 가 (충당금 확정분, 모든 법인)
 // ============================================================
 
-describe("[Q-1] §17의2 4호 단서 가 — 충당금 비용 확정분 부채 가산 (모든 법인)", () => {
+describe("[Q-1] §17의2 4호 단서 가 — ⑮ 부채 가산 산식 (모든 법인)", () => {
   it("Q-1a: 사례 6 baseline + otherProvision=0 → 부채 총액 변동 없음 (회귀)", () => {
     const result = calcNetAssetTotal(CASE_6_BASE);
 
@@ -59,7 +59,7 @@ describe("[Q-1] §17의2 4호 단서 가 — 충당금 비용 확정분 부채 �
   });
 
   it("Q-1b: otherProvision=70,000,000 → 부채 +70M 증가 (§17의2 4호 단서 가)", () => {
-    // 일반 충당금 1억 중 평가기준일 비용 확정분 7천만 → 부채에 그대로 남음 (차감 미적용)
+    // 재무상태표 부채(⑨)에 없는 지급의무 확정액 7천만 → ⑮로 부채에 더한다
     const result = calcNetAssetTotal({
       ...CASE_6_BASE,
       otherProvision: 70_000_000,

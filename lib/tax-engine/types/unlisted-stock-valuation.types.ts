@@ -105,12 +105,12 @@ export interface UnlistedNetAssetCalculation {
   localIncomeTax: number;           // ⑫ 지방소득세 (§17의2 3호 가)
   dividendPayable: number;          // ⑬ 평가기준일 현재 확정 배당금·상여금 (§17의2 3호 나)
   retirementProvision: number;      // ⑭ 임원·사용인 전원 퇴직 시 퇴직급여 추계액 (§17의2 3호 다)
-  otherProvision: number;           // ⑮ 기타 충당금 중 비용 확정분 (§17의2 4호 가)
+  otherProvision: number;           // ⑮ 기타 — 재무상태표 부채에 없는 지급의무 확정액 등 (§17의2 3호 나 · 4호 단서 가)
   reserveExcluded: number;          // ⑯ 제준비금 부채 차감 (§17의2 4호 본문)
   allowanceExcluded: number;        // ⑰ 제충당금 부채 차감 (§17의2 4호 본문)
   deferredTaxAdjustment: number;    // ⑱ 기타 (이연법인세대 등)
 
-  // 보험사업 단서 — §17의2 4호 나·다 (F-11 후속, optional)
+  // 보험사업 단서 — §17의2 4호 나·다 (⑨에 들어 있지 않은 금액만, optional)
   insuranceReservePolicy?: number;
   insuranceExtraordinaryReserve?: number;
   insuranceSurrenderReserve?: number;
@@ -355,10 +355,10 @@ export interface UnlistedGoodwillResult {
 /** 비상장주식 V2 평가 결과 (별지 부표3 1쪽 ③~⑨ 매핑) */
 export interface UnlistedStockValuationResult {
   // === 1쪽 3.1주당 가액의 평가 (③~⑨) ===
-  netAssetTotal: number;               // ③ 순자산가액 (영업권 포함 후) = max(0, 다 + 라) — §55① 후단·§55③
+  netAssetTotal: number;               // ③ 순자산가액 (영업권 포함 후) = max(0, 다 + 라) — §55① 전단·§55③
   /** 다. 영업권 포함 전 순자산가액 사실값(가 − 나, 음수 가능) — ③ 산출근거 표시용 echo */
   netAssetBeforeGoodwillRaw?: number;
-  /** §55① 후단 — 영업권 합산 후 순자산가액이 0 이하라 0으로 처리했는지 (echo) */
+  /** §55① 전단 — 영업권 합산 후 순자산가액이 0 이하라 0으로 처리했는지 (echo) */
   netAssetZeroFloorApplied?: boolean;
   netAssetPerShare: number;            // ④ 1주당 순자산가액
   netIncomePerShare: number;           // ⑤ 1주당 최근 3년 순손익가치

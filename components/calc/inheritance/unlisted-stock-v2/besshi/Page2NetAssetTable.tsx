@@ -60,7 +60,7 @@ export function Page2NetAssetTable({
   const assetSubtotal = sumNetAssetRows(BESSHI_P2_ASSET_ROWS, eff);
   const liabilitySubtotal = sumNetAssetRows(BESSHI_P2_LIABILITY_ROWS, eff);
   // 「다」는 사실값(⑧ − ⑲, 음수 가능) — 엔진 `calcNetAssetTotal`·PDF와 같다.
-  // §55① 후단 0원 하한은 §55③에 따라 영업권을 합산한 뒤 「마」에 건다(Q-1 2026-11-28 · IG-062 대체).
+  // §55① 전단 0원 하한은 §55③에 따라 영업권을 합산한 뒤 「마」에 건다(Q-1 2026-11-28 · IG-062 대체).
   // 하한이 걸리면 «마 = 다 + 라»가 깨지므로 「마」 참조열에 그 사유를 적는다.
   const preGoodwill = assetSubtotal - liabilitySubtotal;
   const zeroFloored = preGoodwill + goodwillFinal < 0;

@@ -93,7 +93,7 @@ describe("IG-062 → Q-1 — 별지 2쪽 「다」는 사실값, 0원 하한은 
     render(<Page2NetAssetTable raw={raw} netAssetTotal={0} goodwillFinal={200_000_000} />);
     expect(readAmount("다")).toBe(-800_000_000);
     expect(readAmount("마")).toBe(0);
-    expect(readRef("마")).toMatch(/§55① 후단/);
+    expect(readRef("마")).toMatch(/§55① 전단/);
   });
 
   it("H-4b: 영업권이 결손보다 크면 마 = 다 + 라 (하한 미발동 · 참조열 비움)", () => {
