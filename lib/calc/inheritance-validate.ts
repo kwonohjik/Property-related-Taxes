@@ -27,7 +27,7 @@ import { priorGiftsDateError } from "./prior-gift-date-rule";
 import { inheritancePriorGiftsTaxBaseError } from "./prior-gift-tax-base-rule";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
 import { cohabitShareIssue } from "./inheritance-required-inputs";
-import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type {
   InheritanceTaxInput,
@@ -273,6 +273,8 @@ export function validateInheritanceTaxInput(
   // §15 상속추정 시기 — ⑫ superRefine·단계 진행 게이트와 같은 술어
   const presumedEraErr = presumedEraIssue(input.deathDate, input.presumedItems?.length ?? 0);
   if (presumedEraErr) return presumedEraErr;
+  const passbookErr = passbookEchoIssue(input.deathDate, input.presumedItems);
+  if (passbookErr) return passbookErr;
   if (input.presumedItems) {
     for (const pi of input.presumedItems) {
       const e = validatePresumedItem(pi);

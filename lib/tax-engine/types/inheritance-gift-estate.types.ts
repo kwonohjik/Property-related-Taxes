@@ -1044,6 +1044,26 @@ export type PresumedCategory =
   | "other_asset"      // 기타재산
   | "financial_debt";  // 채무 부담 §15①2호 (금융기관 차입금·임대보증금 등 전체 — 키 이름과 달리 금융기관에 한정되지 않음)
 
+/** 통장 거래내역으로 계산한 한 기간의 합계 (상증령 §11①2호) */
+export interface PassbookPeriodTotals {
+  /** 출금액 합계 */
+  withdrawal: number;
+  /** 입금액 합계 */
+  deposit: number;
+  /** 입금액 중 별도 조성된 금전 (인출한 돈의 재입금이 아닌 것) */
+  separateDeposit: number;
+  /** 소명대상 = 출금 − (입금 − 별도 조성), 음수면 0 */
+  netWithdrawal: number;
+}
+
+/** 통장 거래내역 계산 결과 echo — 거래내역 원본은 저장하지 않는다 */
+export interface PassbookBreakdown {
+  /** 기간을 센 기준 상속개시일 (YYYY-MM-DD) — 지금 상속개시일과 다르면 다시 계산해야 한다 */
+  deathDate: string;
+  within1Y: PassbookPeriodTotals;
+  within2Y: PassbookPeriodTotals;
+}
+
 export interface PresumedInheritanceItem {
   id: string;
   category: PresumedCategory;
@@ -1053,6 +1073,8 @@ export interface PresumedInheritanceItem {
   amountWithin2Y: number;
   /** 사용처가 객관적으로 확인된 금액 */
   verifiedUseAmount: number;
+  /** 통장 거래내역으로 계산했을 때의 산출 근거 (현금·예금·유가증권만). 금액 칸 = 이 금액 + 사용자가 더한 유가증권 처분액 */
+  passbook?: PassbookBreakdown;
   /** 상속인별 분배 (선택) */
   heirAllocations?: HeirAllocation[];
 }

@@ -75,6 +75,28 @@ export function presumedEraIssue(
   );
 }
 
+/**
+ * 통장 거래내역 산출 근거(`passbook`)가 지금 입력과 맞지 않으면 오류 문구, 맞으면 null — ⑧·단계 진행·⑫가 같은 술어를 쓴다.
+ * 상속개시일이 바뀌면 1년·2년 기간이 달라져 금액이 틀리므로 다시 계산하게 한다.
+ */
+export function passbookEchoIssue(
+  deathDate: string | undefined,
+  items: readonly PresumedInheritanceItem[] | undefined,
+): string | null {
+  for (const it of items ?? []) {
+    if (!it.passbook) continue;
+    const { within1Y, within2Y } = it.passbook;
+    if (deathDate && it.passbook.deathDate !== deathDate) {
+      return `추정상속재산의 통장 인출액은 상속개시일 ${it.passbook.deathDate} 기준으로 계산한 금액입니다. 상속개시일이 ${deathDate}(으)로 바뀌어 1년·2년 기간이 달라졌으니 통장 거래내역을 다시 불러오거나, 「통장 산출 근거 지우고 금액만 쓰기」를 누르고 금액을 직접 고치세요.`;
+    }
+    const between = Math.max(0, within2Y.netWithdrawal - within1Y.netWithdrawal);
+    if (it.category !== "deposit" || it.amountWithin1Y < within1Y.netWithdrawal || it.amountWithin2Y < between) {
+      return "추정상속재산에 입력한 금액이 통장 거래내역으로 계산한 인출액보다 적습니다. 통장 거래내역을 다시 불러오거나, 「통장 산출 근거 지우고 금액만 쓰기」를 누르세요.";
+    }
+  }
+  return null;
+}
+
 // ────────────────────────────────────────────────────
 // 카테고리 라벨 (breakdown 표시용)
 // ────────────────────────────────────────────────────

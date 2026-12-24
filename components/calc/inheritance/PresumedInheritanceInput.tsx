@@ -23,9 +23,13 @@ import type {
   Heir,
   PresumedCategory,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
+import { evaluatePresumedItem, passbookEchoIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { Button } from "@/components/ui/button";
 import { HeirAllocationInput } from "./HeirAllocationInput";
+import { PassbookFormula } from "./passbook/PassbookFormula";
+import { PassbookImportDialog } from "./passbook/PassbookImportDialog";
+import { usePassbookImport } from "./passbook/usePassbookImport";
 import {
   Dialog,
   DialogContent,
@@ -190,15 +194,28 @@ interface PresumedItemEditorProps {
   deathDate?: string;
   heirs: Heir[];
   onUpdate: (patch: Partial<PresumedInheritanceItem>) => void;
+  onOpenPassbook: () => void;
 }
 
-function PresumedItemEditor({ item, deathDate, heirs, onUpdate }: PresumedItemEditorProps) {
+function PresumedItemEditor({ item, deathDate, heirs, onUpdate, onOpenPassbook }: PresumedItemEditorProps) {
   const meta = CATEGORY_META[item.category];
   const result = evaluatePresumedItem(item, deathDate);
+  const passbookIssue = passbookEchoIssue(deathDate, [item]);
 
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">{meta.hint}</p>
+
+      {item.category === "deposit" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="modalLauncher" size="sm" disabled={!deathDate} onClick={onOpenPassbook} data-testid="passbook-open">
+            통장 거래내역 불러오기
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            {deathDate ? "엑셀·CSV·PDF 거래내역으로 인출액을 계산합니다." : "상속개시일을 먼저 입력하세요."}
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-3 gap-2">
         <div>
@@ -232,6 +249,21 @@ function PresumedItemEditor({ item, deathDate, heirs, onUpdate }: PresumedItemEd
           />
         </div>
       </div>
+
+      {item.passbook && (
+        <div className="rounded border border-border p-2">
+          <PassbookFormula breakdown={item.passbook} />
+          {passbookIssue && (
+            <p role="alert" className="mt-1 text-xs text-rose-700 dark:text-rose-300" data-testid="passbook-issue">{passbookIssue}</p>
+          )}
+          <p className="mt-1 text-caption text-muted-foreground">
+            위 금액에는 통장 인출액이 들어 있습니다. 유가증권 처분액이 따로 있으면 위 금액에 더해 입력하세요. 거래내역 원본은 저장하지 않으므로 다시 계산하려면 파일을 다시 올려야 합니다.
+          </p>
+          <Button type="button" variant="outline" size="xs" className="mt-1" onClick={() => onUpdate({ passbook: undefined })} data-testid="passbook-clear">
+            통장 산출 근거 지우고 금액만 쓰기
+          </Button>
+        </div>
+      )}
 
       {result.thresholdTriggered && (
         <div className="text-xs px-2 py-1.5 rounded bg-white dark:bg-slate-900 border border-border space-y-0.5">
@@ -275,6 +307,9 @@ export function PresumedInheritanceInput({
   onChange,
 }: PresumedInheritanceInputProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const [passbookOpen, setPassbookOpen] = useState(false);
+  const passbook = usePassbookImport(deathDate); // 편집 창을 닫았다 열어도 올린 거래내역이 남게 여기서 들고 있는다
 
   const selectedIndex = items.findIndex((it) => it.id === selectedId);
   const selectedItem = selectedIndex >= 0 ? items[selectedIndex] : null;
@@ -363,6 +398,17 @@ export function PresumedInheritanceInput({
                 deathDate={deathDate}
                 heirs={heirs}
                 onUpdate={(patch) => update(selectedIndex, patch)}
+                onOpenPassbook={() => setPassbookOpen(true)}
+              />
+            )}
+            {selectedItem?.category === "deposit" && deathDate && (
+              <PassbookImportDialog
+                open={passbookOpen}
+                onOpenChange={setPassbookOpen}
+                state={passbook}
+                item={selectedItem}
+                deathDate={deathDate}
+                onApply={(patch) => update(selectedIndex, patch)}
               />
             )}
           </div>
