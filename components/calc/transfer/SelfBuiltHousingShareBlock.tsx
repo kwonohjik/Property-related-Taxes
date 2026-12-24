@@ -13,6 +13,9 @@
  * · 새 폼 칸은 감정(`selfBuiltBuildingAppraisal` · `selfBuiltAppraisalNoSplit`) 2개뿐 — 환산은 S3-1·#17·이월과세가 쓰는 기존 자산 칸(㎡당 공시지가·건물 기준시가·양도가액 구분)을 재사용한다.
  *   그 카드들은 `isSplitPayloadActive` 가 참일 때만 열리고 이 카드는 그때 열리지 않으므로 `data-field` 가 겹치지 않는다.
  * · `useEffect → store` 미러링 없음 — 모든 쓰기는 onChange 에서 한 번에 한다.
+ * · 「건물(토지 제외)」 × 환산(`scope.partsInAcqSection` · 계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md Q-3 a): 취득·양도 당시 토지 공시지가·건물 기준시가는
+ *   ③ 취득 정보(`CompanionAcqStdPriceSection` 두 칸)가 이미 그린다 — 여기서 다시 그리면 같은 `data-field` 가 두 번 생긴다. 안내·양도가액 구분만 둔다.
+ *   감정 + «구분 표시 없음»은 ③이 총액 한 칸뿐이라 (가) 칸을 여기서 그린다 — 부분 칸을 고치면 F-2 기록(`withBuildingStdTotals`)이 총액을 토지분 + 건물분으로 다시 쓴다.
  */
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
@@ -42,6 +45,9 @@ export function SelfBuiltHousingShareBlock({ asset, onChange, transferDate, isNo
   if (!scope) return null;
   const partial = isPartialAreaScenario(asset);
   const noSplit = selfBuiltAppraisalNoSplit(asset);
+  const building = asset.assetKind === "building";
+  /** 환산 건물 — 부분 칸을 ③이 이미 그린다(감정은 ③에 부분 칸이 없어 아래 (가)를 그린다) */
+  const partsElsewhere = scope.partsInAcqSection === true;
 
   return (
     <div className="space-y-3" data-testid="self-built-housing-share">
@@ -50,7 +56,9 @@ export function SelfBuiltHousingShareBlock({ asset, onChange, transferDate, isNo
           소득세법 §114조의2①은 «해당 건물»의 {scope.method === "appraisal" ? "감정가액" : "환산취득가액"}의 5%를 가산세로 정합니다.
           {scope.method === "appraisal"
             ? " 감정평가서에 건물 가액이 구분 표시되어 있으면 그 금액을 쓰고, 없으면 취득 당시 토지·건물 기준시가 비율로 나눕니다 (소득세법 시행령 §166⑥, 부가가치세법 시행령 §64①)."
-            : " 개별주택가격·공동주택가격은 토지와 건물을 합친 가격이라, 위 «취득시/양도시 기준시가»(주택 전체)를 토지 기준시가와 건물 기준시가의 비율로 나눈 건물분으로 가산세 기준액을 구합니다 (소득세법 §99①1호, 시행령 §166⑥)."}
+            : building
+              ? " 토지와 함께 양도하는 건물은 위 «취득시/양도시 기준시가»가 토지분과 건물분의 합계라, 건물분(건물 기준시가)으로 가산세 기준액을 구합니다 — 토지분은 제외합니다 (소득세법 §99①1호 가목·나목)."
+              : " 개별주택가격·공동주택가격은 토지와 건물을 합친 가격이라, 위 «취득시/양도시 기준시가»(주택 전체)를 토지 기준시가와 건물 기준시가의 비율로 나눈 건물분으로 가산세 기준액을 구합니다 (소득세법 §99①1호, 시행령 §166⑥)."}
         </p>
         {scope.sec164_9 && (
           <p className="text-xs text-muted-foreground leading-relaxed" data-testid="self-built-housing-sec164-9-note">
@@ -98,7 +106,13 @@ export function SelfBuiltHousingShareBlock({ asset, onChange, transferDate, isNo
         </FieldCard>
       )}
 
-      {scope.acq && (
+      {scope.acq && partsElsewhere && (
+        <p className="text-xs text-muted-foreground" data-testid="self-built-building-parts-note">
+          취득·양도 당시 토지 공시지가와 건물 기준시가는 위 «취득시/양도시 기준시가»의 토지분·건물분 칸 값을 씁니다 — 여기서 다시 입력하지 않습니다.
+        </p>
+      )}
+
+      {scope.acq && !partsElsewhere && (
         <ToneCard tone="amber" title="취득 당시 토지·건물 기준시가" sectionNum="가">
           <div className="space-y-3" data-testid="self-built-housing-acq">
             <LandPriceLookupField
@@ -125,7 +139,7 @@ export function SelfBuiltHousingShareBlock({ asset, onChange, transferDate, isNo
       )}
 
       {scope.sale && !scope.burdenedGift && (
-        <ToneCard tone="emerald" title="양도 당시 토지·건물 기준시가와 양도가액 구분" sectionNum="나">
+        <ToneCard tone="emerald" title={partsElsewhere ? "양도가액 구분" : "양도 당시 토지·건물 기준시가와 양도가액 구분"} sectionNum={partsElsewhere ? undefined : "나"}>
           <LandBuildingSaleSplitSection
             isBurdenedGift={false}
             saleSplitMode={asset.saleSplitMode ?? "apportioned"}
@@ -134,7 +148,7 @@ export function SelfBuiltHousingShareBlock({ asset, onChange, transferDate, isNo
             onLandTransferPriceChange={(v) => onChange({ landTransferPrice: v })}
             buildingTransferPrice={asset.buildingTransferPrice ?? ""}
             onBuildingTransferPriceChange={(v) => onChange({ buildingTransferPrice: v })}
-            showStdCard={saleStdPlacement().saleAxis}
+            showStdCard={!partsElsewhere && saleStdPlacement().saleAxis}
             asset={asset}
             onAssetChange={onChange}
             transferDate={transferDate}

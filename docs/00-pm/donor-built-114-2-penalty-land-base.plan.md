@@ -1,6 +1,6 @@
 # 「건물(토지 제외)」 신축 자산 — 소득세법 §114조의2 가산세 기준에 부수토지가 들어감 (본인 신축 · 이월과세 증여자 신축) · 수정 계획서
 
-- 상태: **사용자 결정 대기** (Q-1 ~ Q-8)
+- 상태: **사용자 결정 2026-12-24 모두 권장안 · 구현 §14** (PR-1 본인 신축 구현 — PR-2 증여자 신축은 별도 PR)
 - 버전: v1.1 (v1.0 검토 반영 — §13 「검토 반영(v1.1)」)
 - 날짜: 2026-12-24
 - 사용자 지시: 「수정계획서 작성해」 — V-10 리뷰 후속(§13.7 (2))에서 확인만 하고 고치지 않은 결함을 이 계획서로 따로 다룬다.
@@ -443,3 +443,126 @@ v1.0 리뷰 지적 7건을 하나씩 다시 확인했다(file:line 재열람 · 
 - 본인 신축 S1: 현행 400,000,000 / 20,000,000 · totalTax 234,294,808 → 수정 뒤 150,000,000 / 7,500,000 · 220,544,808(일체 주택 대조 S2 실측). v1.1 probe에서 S1 현행값을 다시 재서 같은 값을 얻었다.
 - 건물만 소유(소유자 분리) 대조: 150,000,000 / 7,500,000(v1.1 실측).
 - 증여자 신축 D2: 312,500,000 / 15,625,000. 건물 + `housing` 직접 API도 같은 값(D2h · 무시). 건물분 기준은 가설 입력 helper 값 46,875,000 / 2,343,750(V-2).
+
+## 14. 구현 — PR-1 본인 신축 (2026-12-24)
+
+사용자 결정 2026-12-24 「모두 권장안으로」: Q-1 (a) · Q-2 (a) · Q-3 (a) · Q-4 (a) · Q-5 (b) · Q-6 (a) · Q-7 (a) · Q-8 (a). 이 절은 PR-1(본인 신축 「건물(토지 제외)」)만 다룬다. PR-2(증여자 신축 · Q-4 · Q-5)는 별도 PR이다.
+기준 커밋은 origin/master `1273251b5`다. 착수 전에 이 문서가 인용한 file:line을 그 커밋에서 다시 열었다. 바뀐 줄은 아래 「인용 재확인」에 적었다.
+
+### 14.1 바뀐 파일 (줄은 이 PR 기준)
+
+| 지점 | 파일:줄 | 내용 |
+|---|---|---|
+| 엔진 | `lib/tax-engine/transfer-tax-self-built-housing-penalty.ts:79` | `unreachableReason`이 주택과 건물을 함께 받는다. 문구는 「일체 주택·건물(토지 제외)에만」 |
+| 엔진 | 같은 파일 `:93` | 건물 × 환산 × 영 §164⑨ 공익수용·공매·경락은 받지 않는다(§14.6 한계 1). 조문은 상수 `TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1·2`로 썼다 |
+| 엔진 | 같은 파일 `:99` · `:102` | `isBuilding`. 입력 검사 문구의 합계 이름을 건물이면 「기준시가(토지분 + 건물분)」, 주택이면 「주택공시가격」으로 쓴다(`:146` · `:148`) |
+| 엔진 | 같은 파일 `:185` | `missingInputDisposition`: 건물은 `"none"`이다(Q-7 a). 입력이 없으면 던지지 않고 종전 기준을 쓴다 |
+| 엔진 | 같은 파일 `:218` | 건물이면 echo에 `propertyKind: "building"`을 싣는다. 주택 echo는 키가 없어 바이트가 같다 |
+| 타입 | `lib/tax-engine/types/transfer-self-built-housing.types.ts:43` | `SelfBuiltHousingPenaltyEcho.propertyKind?: "building"` |
+| ④⑤⑧ 범위 | `lib/calc/self-built-housing-scope.ts:93-95` | 종류 조건: 주택, 또는 건물이면서 부담부증여가 아닐 것. **새 import는 없다**(기본안 · R-5). 매매는 `selfBuiltActive`가, 소유자 분리·토지 취득일 다름은 기존 `isSplitPayloadActive`(`:109`)가 거른다 |
+| 같은 파일 | `:114` · `:116` · `:62` | 건물 × §164⑨ 특례는 `null`(엔진 `:93`과 같은 조건). 건물 × 환산이면 `partsInAcqSection: true`(부분 칸을 ③이 그린다) |
+| ⑤ | `components/calc/transfer/SelfBuiltHousingShareBlock.tsx:48-50` · `:109` · `:115` · `:142` · `:151` | 건물 × 환산이면 (가) 카드와 양도 당시 기준시가 카드를 그리지 않는다. ③ 칸을 쓴다는 안내(`self-built-building-parts-note`)와 양도가액 구분 라디오만 둔다. 건물 × 감정 × 「구분 표시 없음」은 ③에 부분 칸이 없어서(총액 한 칸) (가) 카드를 그대로 그린다(V-3 실측 — §14.4) |
+| ⑧ | `lib/calc/transfer-tax-validate-self-built-housing.ts:21` · `:31-32` · `:52` | 건물용 머리 문구. 「주택공시가격을 나누는 데」 대신 「감정가액을 토지분·건물분으로 나누는 데」. 요구 칸은 같은 술어를 따라 자동으로 바뀐다 |
+| ⑫ | `lib/api/transfer-tax-schema-self-built-housing.ts:30` · `:51` | facts에 `isBuilding`을 더했다. 주택도 건물도 아니면 거부한다 |
+| ⑫ 단건·다건 | `lib/api/transfer-tax-schema-refines.ts:475` | `isBuilding: propertyType === "building" && transferType !== "burdened_gift" && burdenedGiftInfo === undefined` |
+| ⑩ 컴패니언 | `lib/api/transfer-tax-schema.ts:462` | `isBuilding: c.assetKind === "building" && c.burdenedGiftInfo === undefined`(M-10) |
+| ⑦ | `lib/tax-engine/transfer-tax-self-built-display.ts:61` · `:89-103` · `:132` | 건물 echo는 「주택공시가격」 대신 「기준시가」로 쓴다. 고지 머리와 해석례 문장도 건물용이다(「확인 필요」 1회). 결과 카드·상세명세서·PDF는 `selfBuiltPenaltyView`를 읽고, 신고서 각주·자산별 줄(`selfBuiltPenaltyFilingNote` · `selfBuiltPenaltyBasisFormula`)은 「본인 신축 건물 가산세」·「건물분 환산취득가액」처럼 주택·건물 공통 문구라 고치지 않았다(V-8 — 소비처 `SelfBuiltPenaltyCard` · `DetailedStatementLateStages` · `DetailedStatementFormulaBuilders` · `FilingFormTableHelpers` · `FilingFormTableAggregateHelpers` · `lib/pdf/ResultPdfTransferSections` grep) |
+
+고치지 않은 것: `lib/tax-engine/transfer-tax-finalize.ts`(739줄 그대로) · `transfer-tax-loss-return.ts` · `lib/calc/building-std-two-parts.ts` · ④ 와이어 `transfer-tax-api-self-built-housing.ts` · ⑬⑭. finalize와 손실 조기반환은 같은 축 함수를 읽으므로 leaf만 고쳐도 함께 따라온다. ⑥은 없다.
+
+14 동기화 점검: ①②③ 변경 없음(F-2 부분 칸 재사용) · ④ 범위 술어 · ⑤ · ⑥ 없음 · ⑦ · ⑧ 같은 술어 + 문구 · ⑨ 없음 · ⑩ 컴패니언 facts · ⑪ 없음 · ⑫ refines facts · ⑬⑭ 키 이름이 같아 그대로 통과(B1 · B5 · B11 실측).
+
+파일 크기: 엔진 leaf 294 → 311줄 · scope 122 → 137 · ⑤ 146 → 160 · 표시 153 → 174. 모두 700줄 아래다.
+
+madge(`npx madge --circular --extensions ts,tsx --ts-config tsconfig.json lib components app`): 수정 전 **1220** · 수정 뒤 **1220**(같음). 제품 코드에 새 import가 없다.
+
+### 14.2 인용 재확인 (`1273251b5`)
+
+- `self-built-housing-scope.ts:82`(종류 조건) · `:96`(`isSplitPayloadActive`) · `transfer-tax-self-built-housing-penalty.ts:71-73` · `transfer-tax-finalize.ts:351-360` · `transfer-tax-schema-self-built-housing.ts:48` · `transfer-tax-schema-refines.ts:486` · `transfer-tax-schema.ts:457`: §2의 인용과 같은 내용이다. 단 refines의 facts 줄은 `:474`, 컴패니언 facts 줄은 `:461`로 옮겨 있었다.
+- `building-std-two-parts.ts`: `buildingStdTwoPartsApplies` `:38-46` · STALE `:243` · `buildingStdTwoPartsError` `:274` · `buildingStdAcqPartsError` `:283`. 모두 §4.3 인용과 같다.
+- V-11(양도 당시 토지분이 같은 값인지): 「건물(토지 제외)」은 면적 시나리오가 `same` 하나뿐이다(`AssetAreaSection.tsx:106` 주석 · 마이그레이션 `calc-wizard-asset-migrate.ts:381-382`가 `same`으로 되돌린다). 그래서 ④ `selfBuiltLandStdAtTransfer`(`resolveLandStdAtTransfer` = 양도시 ㎡당 × `transferArea`)와 F-2 `buildingTransferLandStd`(같은 곱)가 같은 값이다. 취득 당시 면적도 둘 다 `acquisitionArea`다. B1 본문의 `landStdPriceAtTransfer` 240,000,000으로 확인했다.
+- V-12(옛 저장값): 환산이면 F-2 ⑧(`transfer-tax-validate-acquisition.ts:576`)이 이 축의 ⑧(`:692`)보다 먼저 빈 부분 칸을 지목한다 — B12.
+
+### 14.3 테스트
+
+새 파일 4개.
+
+| 파일 | 건수 | 내용 |
+|---|---|---|
+| `__tests__/api/transfer.route.self-built-building-base.anchor.test.ts` | 16 | B1~B14(§7.1) — 폼 → ⑧ → ④ → route. B12(옛 저장값 ⑧) · B13(감정 ⑧ 문구) · B10b(부담부증여 건물 ⑫) · B14(§164⑨ 공매) · B1 안의 ⑦ 문구 단언을 더했다 |
+| `__tests__/calc/self-built-building-scope-parity.anchor.test.ts` | 4 | V-13 parity — 건물 × 취득원인 5 × 양도유형 3 × 소유 3 × 날짜 플래그 4(원본 플래그만 켜진 잔재 · 날짜만 남은 잔재 포함) × 위치 2. 모든 칸에서 `selfBuiltHousingScope !== null` ⇔ `buildingStdTwoPartsApplies` |
+| `__tests__/components/self-built-building-share-ui.anchor.test.tsx` | 5 | §7.2 DOM — `CompanionAcqPurchaseBlock` 실제 마운트. 부분 칸 4개 각 1개(첫 자산·함께 양도) · 감정 직접 · 감정 구분 없음 · 구별력 |
+| `e2e/transfer-self-built-housing-base.spec.ts` SB-13(기존 파일에 추가) | 1 | 부분 칸 각 1개 · 본문 `selfBuiltHousing` 5값 · 신고서 가산세액 7,500,000 · 결과 카드 문구 · pageerror 0 |
+
+수정 전 실패(소스 변경만 되돌리고 anchor 파일은 둔 채 실행): route anchor **7건 실패 / 7건 통과**(B13 · B14 추가 전 14건 기준). 실패한 것은 B1 · B2 · B3 · B4 · B5 · B10 · B11이다. B1~B4의 수정 전 값은 400,000,000 / 20,000,000(B1 · B2) · 300,000,000 / 15,000,000(B3 · B4)이고, B5 자산 2는 80,000,000 / 4,000,000, B10 · B11은 400(⑫ 「주택에만」)이었다 — §1 실측과 같다. 통과한 대조군은 B6 · B7 · B7b · B8 · B9 · B10b · B12였다. 되돌린 뒤 `git apply`로 복원했다(diff 9파일 같음).
+
+뮤테이션(파이썬 치환 → 새 anchor 3파일 실행 → 원복 · 원복 뒤 `git diff --stat` 같음):
+
+| # | 뮤테이션 | 잡은 anchor |
+|---|---|---|
+| M-1 | 엔진 건물 허용 되돌림 | B1 · B2 · B3 · B4 · B5 · B10 · B11 (7건) |
+| M-2 | scope 종류 조건 되돌림 | parity · DOM · B1~B5 · B13 (14건) |
+| M-3 | scope의 부담부증여 제외를 뺌 | B7b |
+| M-4 | 건물 입력 부재 시 던지게(Q-7 b) | B9 |
+| M-5 | 구분 기재 무시(Q-2 b) | B2 |
+| M-6 | ⑤ 건물 분기 제거(부분 칸 이중 렌더) | DOM 환산 2건 |
+| M-10 | 컴패니언 facts 되돌림 | B5(route 400) |
+| M-12 | ⑦ 건물 문구 분기 제거 | B1 표시 단언 |
+| M-13 | ⑫ 단건 facts의 부담부증여 제외를 뺌 | B10b — 처음엔 살아남았다(엔진도 400이라 상태 코드만으로는 못 가림). B10b가 ⑫ `fieldErrors`를 보도록 고친 뒤 잡힘 |
+| M-14 | scope의 §164⑨ 건물 제외를 뺌 | parity §164⑨ 사례 |
+| M-15 | 엔진의 §164⑨ 건물 제외를 뺌 | B14 — 처음엔 살아남았다(해당 anchor 없음). B14를 더한 뒤 잡힘 |
+
+M-7 · M-8 · M-9 · M-11은 PR-2(증여자 신축) 몫이다. M-3은 §8대로 부담부증여 건물(B7b)로 쟀다.
+
+기대값을 바꾼 기존 테스트(의도한 이유 — 「건물(토지 제외)」이 이제 범위 안이다). 모두 「범위 밖」 대조군을 건물에서 범위 밖으로 남는 다른 자산으로 바꿨다:
+
+| 파일 | 옛 → 새 |
+|---|---|
+| `__tests__/api/transfer.route.self-built-housing-base.anchor.test.ts` RS-4 | 「비주택 건물」 400 → 「주택·건물 외 자산(토지)」 400 · 다건 「(비주택)」 건물 → 토지. 건물은 이제 200(B10 · B11) |
+| `__tests__/tax-engine/transfer-tax/self-built-housing-penalty.anchor.test.ts` [G] | 「비주택 건물」 거부 → 「주택·건물 외 자산(토지)」 거부 |
+| `__tests__/calc/self-built-housing-scope.anchor.test.ts` | 「비주택(건물 단독)」 null → 「건물만 소유(소유자 분리)」 null |
+| `__tests__/calc/self-built-housing-ui-wiring.anchor.test.ts` N | 「비주택(건물 단독)」 → 「건물만 소유(소유자 분리)」 |
+| `__tests__/components/self-built-housing-share-ui.anchor.test.tsx` | 「비주택」 카드 없음 → 「건물만 소유(소유자 분리)」 카드 없음 |
+| `__tests__/components/self-built-housing-penalty-results.ui.anchor.test.tsx` | `OFF_BUILDING`(echo 없는 건물 · 가산세 25,000,000 · 종전 문구)을 화면 경로에서 직접 API 경로로 옮겼다 — ④ 본문에서 `selfBuiltHousing`을 뺀 채 보낸다(Q-7 a). 화면 경로의 같은 자산은 이제 건물분 echo가 생긴다(그 시료는 취득 당시 총액 2억 ≠ 토지분 1억 + 건물분 6천만이라 화면에서는 F-2 ⑧이 막는 조합이다). 기대값 25,000,000과 「종전 문구」 단언은 그대로다 |
+| `e2e/transfer-self-built-housing-base.spec.ts` SB-5 | 「비주택(건물 단독)」 카드 없음 → 「건물(토지 제외) · 건물만 소유」 카드 없음 |
+
+이 밖의 기존 시료 값은 바뀌지 않았다(V-10 — 아래 회귀에서 다른 실패 0건). 엔진 단위 anchor `self-built-housing-penalty.anchor.test.ts:284`(토지 정보 없는 건물 500,000,000 / 25,000,000)는 Q-7 a라 그대로다.
+
+실행:
+- 대상 묶음(이름에 self-built · donor-built · 114-2가 든 테스트 54파일): **964건 통과**.
+- `npx tsc --noEmit -p .`: **0건**.
+- 넓은 회귀 `__tests__/{calc,components,api,lib,stores,tax-engine}` 5,921파일을 150개씩 40묶음으로: **5,920파일 통과 · 1파일 건너뜀 · 76,967건 통과 · 실패 0** (todo 307 · skip 14는 기존 표시).
+- E2E(`E2E_PORT=3102 npx playwright test … --retries=0 --workers=1`): `transfer-self-built-housing-base.spec.ts` 12건(SB-13 포함) · `transfer-split-building-penalty.spec.ts` 2건 · `transfer-companion-self-built-penalty.spec.ts` · `transfer-extension-appraisal-penalty.spec.ts` · `transfer-self-built-housing-164-9.spec.ts` 16건 — **모두 통과**(headless · 사람이 브라우저로 직접 본 확인은 아님).
+- 임시 probe(`__tests__/api/zz-probe-sb-building.test.ts` — 수정 전 B1~B5 값 실측)는 지웠다.
+
+### 14.4 바뀐 시료 값 (옛 → 새)
+
+| 시료 | 기준 | 가산세 | totalTax |
+|---|---|---|---|
+| B1 단건 환산 | 400,000,000 → **150,000,000** | 20,000,000 → **7,500,000** | 234,294,808 → **220,544,808** |
+| B2 구분 기재(토지 7억 · 건물 3억) | 400,000,000 → **112,500,000** | 20,000,000 → **5,625,000** | 234,294,808 → **218,482,308** |
+| B3 감정 3억 · 구분 표시 없음 | 300,000,000 → **112,500,000** | 15,000,000 → **5,625,000** | 271,298,808 → **260,986,308** |
+| B4 감정 3억 · 건물 감정가액 1억 | 300,000,000 → **100,000,000** | 15,000,000 → **5,000,000** | (기준·가산세만 단언 — route 실측으로 V-2 닫음) |
+| B5 함께 양도 자산 2 | 80,000,000 → **30,000,000** | 4,000,000 → **1,500,000** | 337,561,400 → **334,811,400** |
+| B10 · B11 직접 API(단건 · 다건) + `selfBuiltHousing` | 400 → **200 · 150,000,000** | → **7,500,000** | — |
+
+결정세액(가산세 전)은 모두 그대로다(B1 · B2 192,995,280 · B3 231,635,280). 그대로인 대조군: B6 증축 37,500,000 / 1,875,000 · B7 건물만 소유 150,000,000 / 7,500,000 · totalTax 80,718,792 · B8 실가 0 · B9 직접 API(입력 없음) 400,000,000 / 20,000,000.
+
+V-3(DOM): 환산 건물은 ③(`CompanionAcqStdPriceSection` 두 칸)이 취득·양도 당시 부분 칸 4개를 그린다. `LandBuildingSaleSplitSection`도 `showStdCard`가 참이면 양도 당시 기준시가 카드를 같이 그린다(그래서 건물이면 끈다). 감정 건물은 ③에 총액 칸 하나뿐이라(`acq-std-field-single.anchor.test.tsx` 골든 「building/app」 1칸과 같음) 「구분 표시 없음」의 (가) 칸을 ⑤가 그린다.
+
+### 14.5 계획과 달라진 점
+
+- **감정 + 「구분 표시 없음」의 (가) 칸은 ⑤가 그린다.** §4.3 ⑤는 건물이면 (가) 카드를 그리지 않는다고 적었다. DOM으로 재 보니 감정 방식의 ③에는 부분 칸이 없었다(위 V-3). 그 카드를 숨기면 ⑧이 요구하는 칸이 화면에 없게 된다(막다른 길). 그래서 「그리지 않는다」를 환산에만 적용했다(`partsInAcqSection`). 감정에서 부분 칸을 고치면 F-2 기록(`withBuildingStdTotals` — `building-std-two-parts.ts:203`)이 취득시 총액을 토지분 + 건물분으로 다시 쓴다. F-2(건물 기준시가 = 토지분 + 건물분)와 같은 규칙이다.
+- **건물 × 환산 × 영 §164⑨ 공익수용·공매·경락은 범위에서 뺐다**(scope `:114` · 엔진 `:93`). 건물의 1호 특례 분모는 ㎡당 단가 트랙(`applyExpropriationValuation` — 토지 ㎡당 단가 × 면적)이다. 「합계 × 토지:건물 비율」 규칙이 그 분모에 맞는지 확인하지 않았다. 그래서 이 조합은 종전 기준(자산 전체)으로 둔다. 감정은 양도 당시 기준시가를 쓰지 않아 범위 안이다.
+- **⑫ 부담부증여 건물은 거부한다**(B10b). 엔진도 부담부증여 분기(`assertBgSelfBuiltHousingInput`)에서 주택이 아니면 던진다. ⑫가 먼저 같은 사유로 막는다.
+- parity 격자에서 `selfOwns` 빈 값은 뺐다. 폼에는 그 값이 없다(타입이 필수이고 정규화 `calc-wizard-asset-migrate-rental-split.ts:428`이 `"both"`로 채운다). 넣으면 F-2는 `"both"`로, ④ `isSplitPayloadActive`는 분리로 읽어 둘이 갈린다. 이 차이는 이 PR 전부터 있었고 scope는 ④ 쪽을 따른다.
+
+### 14.6 남은 한계
+
+1. 건물 × 환산 × 영 §164⑨ 특례(공익수용·공매·경락)는 여전히 자산 전체 기준이다(§14.5). 건물의 1호 특례 분모가 토지 ㎡당 단가만으로 정해지는 것 자체도 확인 필요다(F-2 이전 설계).
+2. 직접 API로 건물을 보내면서 `selfBuiltHousing`을 빼면 종전 기준(자산 전체)이다(Q-7 a · B9). 엔진은 건물 기준시가가 나목만인지 토지분이 합쳐진 것인지 모른다.
+3. 직접 API에서 건물 총액 ≠ 토지분 + 건물분이면 `apportionByStdPrice`가 비례로 나눈다(건물분 ≠ N). 화면 경로는 F-2 ⑧ STALE이 막는다. 표시 문구는 이 경우도 맞게 「비율로 나눈 값(합계가 같으면 건물 기준시가 그대로)」으로 썼다.
+4. 증축의 구분 기재 차이(Q-6 a) — 37,500,000 vs 28,125,000(산술). 그대로다.
+5. 부담부증여 K-5/K-7 건물(V-5) · GB 건물 카드 숫자(V-4)는 범위 밖이다.
+6. 정면 해석례 미확보(V-1) — 결과 화면 고지에 「확인 필요」를 둔다.
+7. PR-2(이월과세 증여자 신축 · Q-4 · Q-5 (b) · DB-0~DB-6 · M-7~M-9 · M-11)는 아직이다.

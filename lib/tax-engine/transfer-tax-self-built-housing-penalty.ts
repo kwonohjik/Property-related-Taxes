@@ -26,6 +26,12 @@
  * 특례가 걸리지 않으면(보상액 불발·감정) 그 함수가 H_T 를 돌려주므로 종전 값과 바이트 동일하다. 감정은 양도 당시 기준시가를 쓰지 않아 특례와 무관하다.
  * 정면 해석례는 확인하지 못했다(계획서 V-1) — 결과 화면이 «확인 필요» 를 싣는다. 이월과세 `donorBuilt.housing` 정렬은 별건(PR-B).
  *
+ * ## 「건물(토지 제외)」 — 부수토지를 함께 양도하는 건물도 같은 축 (계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-1 · 사용자 결정 2026-12-24)
+ * 「건물(토지 제외)」는 §99①1호 나목의 공시 범위일 뿐 토지가 없다는 뜻이 아니다 — 양쪽 소유·같은 날 취득이면 기준시가 = 토지분(가목) + 건물분(나목)(F-2).
+ * 그래서 이 축이 그 자산도 받는다(Q-1 a). 산식은 같다(Q-2 a): H = L + N 이라 `apportionByStdPrice(H, L, N).building` = N 그대로다.
+ * 다른 점 두 가지 — ① 입력이 없으면 던지지 않는다(Q-7 a — 엔진은 건물 기준시가가 나목만인지 토지분이 합쳐진 것인지 구별할 수 없다. 화면 경로는 ④가 싣고 ⑧이 요구한다).
+ * ② 환산 × 영 §164⑨ 특례(공익수용·공매·경락)는 받지 않는다 — 건물의 1호 특례 분모는 ㎡당 단가 트랙이라 이 축의 «합계 × 비율» 규칙을 확인하지 않았다(종전 base 유지 · 계획서 §15 한계).
+ *
  * 순환 의존을 피하려고 `transfer-tax-carryover-donor-penalty.ts` 를 import 하지 않는다(헬퍼를 직접 쓴다).
  */
 import { addYears } from "./utc-date";
@@ -70,8 +76,8 @@ export function selfBuiltHousingGateOpen(input: TransferTaxInput): boolean {
  */
 function unreachableReason(input: TransferTaxInput): string | undefined {
   const law = TRANSFER.BUILDING_PENALTY;
-  if (input.propertyType !== "housing")
-    return `일체 주택의 건물분 가산세 입력(${FIELD})은 주택에만 보낼 수 있습니다 — 건물 단독은 전체가 건물분이라 필요 없습니다(${law}).`;
+  if (input.propertyType !== "housing" && input.propertyType !== "building")
+    return `건물분 가산세 입력(${FIELD})은 일체 주택·건물(토지 제외)에만 보낼 수 있습니다(${law}).`;
   // 부담부증여는 §159 스텝이 이 입력을 읽어 건물 자리(주택 전체) 값을 건물분으로 나눈다(`bgHousingBuildingPenaltyBase` · V-7) — 이 leaf 의 일반 양도 base 는 쓰지 않는다.
   //   입력 검사는 `assertSelfBuiltHousingInput`의 부담부증여 분기가 따로 한다.
   if (input.transferType === "burdened_gift" || input.acquisitionCause === "burdened_gift" || input.burdenedGiftInfo)
@@ -84,8 +90,17 @@ function unreachableReason(input: TransferTaxInput): string | undefined {
     return `증축은 증축한 부분 한정 base 가 따로 있어 ${FIELD} 로 받지 않습니다 — 기준시가 비례 안분이면 수학적으로 같은 값입니다(${law}).`;
   if (input.preHousingDisclosure)
     return `개별주택가격·공동주택가격 최초공시 전 환산은 토지·건물 파트가 이미 나뉘어 건물 파트가 base 입니다 — ${FIELD} 와 함께 쓸 수 없습니다(${law}).`;
+  if (isBuilding(input) && input.acquisitionMethod === "estimated" && (input.transferCause === "public_expropriation" || input.isAuctionTransfer === true))
+    return `건물(토지 제외)의 환산 × 공익수용(${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})·공매·경락(${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_2}) 특례는 ${FIELD} 로 받지 않습니다(${law}).`;
   return undefined;
 }
+
+/** 「건물(토지 제외)」 — 기준시가가 토지분 + 건물분일 수 있는 건물(F-2). 입력 부재 처리와 표시 문구가 주택과 갈린다. */
+const isBuilding = (input: TransferTaxInput): boolean => input.propertyType === "building";
+
+/** 취득·양도 당시 합계 기준시가의 이름 — 주택은 주택공시가격, 건물은 기준시가(토지분 + 건물분) */
+const totalLabel = (input: TransferTaxInput): string =>
+  isBuilding(input) ? "기준시가(토지분 + 건물분)" : "주택공시가격(개별주택가격·공동주택가격)";
 
 /**
  * 입력 거부 — `selfBuiltHousing` 이 있는데 이 축이 닿을 수 없는 조합이면 던진다(⑫와 같은 규칙, 직접 호출 방어선).
@@ -111,7 +126,7 @@ export function assertSelfBuiltHousingInput(input: TransferTaxInput): void {
     // 건물 감정가액이 따로 없으면 취득 당시 토지·건물 기준시가 비례(영 §166⑥ · 부가령 §64①) — 그 입력이 있어야 한다
     if (calcLandStdPriceAtAcq(sb.landPricePerSqmAtAcquisition ?? 0, sb.landArea ?? 0) == null || !positive(sb.buildingStdPriceAtAcquisition))
       invalid(
-        `일체 주택 감정가액의 건물분 가산세(${law})는 감정평가서의 건물 감정가액을 입력하거나, 구분 표시가 없으면 취득 당시 토지·건물 기준시가가 필요합니다.`,
+        `감정가액의 건물분 가산세(${law})는 감정평가서의 건물 감정가액을 입력하거나, 구분 표시가 없으면 취득 당시 토지·건물 기준시가가 필요합니다.`,
         `${FIELD}.buildingAppraisalValue`,
       );
     if (!positive(input.appraisalValue)) invalid("감정가액 방식은 감정가액 총액이 필요합니다.", "appraisalValue");
@@ -128,9 +143,9 @@ export function assertSelfBuiltHousingInput(input: TransferTaxInput): void {
   if (!positive(sb.buildingStdPriceAtTransfer))
     invalid("양도 당시 건물분 기준시가와 양도가액 건물분을 구하려면 양도 당시 건물 기준시가가 필요합니다.", `${FIELD}.buildingStdPriceAtTransfer`);
   if (!positive(input.standardPriceAtAcquisition))
-    invalid("일체 주택의 건물분을 구하려면 취득 당시 주택공시가격(개별주택가격·공동주택가격)이 필요합니다.", "standardPriceAtAcquisition");
+    invalid(`건물분을 구하려면 취득 당시 ${totalLabel(input)}이 필요합니다.`, "standardPriceAtAcquisition");
   if (!positive(input.standardPriceAtTransfer))
-    invalid("일체 주택의 건물분을 구하려면 양도 당시 주택공시가격(개별주택가격·공동주택가격)이 필요합니다.", "standardPriceAtTransfer");
+    invalid(`건물분을 구하려면 양도 당시 ${totalLabel(input)}이 필요합니다.`, "standardPriceAtTransfer");
 }
 
 /**
@@ -164,9 +179,10 @@ function assertBgSelfBuiltHousingInput(input: TransferTaxInput, sb: SelfBuiltHou
 /**
  * `selfBuiltHousing` 이 **없을 때**의 처리 — `required`(던진다) / `none`(관여 안 함).
  * 정적 사유 없음 ∧ 분리 계산 중 아님 ∧ 가산세 게이트 개방 — 이 셋이 UI 술어와 같은 집합이다. 분리 계산 중이면 건물 파트가 이미 축이라 `none`.
+ * 건물(토지 제외)은 `none`(Q-7 a) — 토지 정보 없이 보낸 건물(건물만 소유 등)에 거짓 요구를 하지 않는다. 입력이 없으면 종전 base(자산 전체).
  */
 function missingInputDisposition(input: TransferTaxInput, splitActive: boolean): "required" | "none" {
-  if (splitActive || unreachableReason(input) !== undefined || !selfBuiltHousingGateOpen(input)) return "none";
+  if (isBuilding(input) || splitActive || unreachableReason(input) !== undefined || !selfBuiltHousingGateOpen(input)) return "none";
   return "required";
 }
 
@@ -199,6 +215,7 @@ export function resolveSelfBuiltHousingPenaltyAxis(input: TransferTaxInput, spli
   const sb = input.selfBuiltHousing;
   const method = input.acquisitionMethod as "estimated" | "appraisal"; // 게이트가 열렸으니 둘 중 하나다
   const head = {
+    ...(isBuilding(input) ? { propertyKind: "building" as const } : {}),
     buildingType: "new" as const,
     constructionDate: ymd(input.constructionDate!),
     fifthAnniversary: ymd(addYears(input.constructionDate!, 5)),

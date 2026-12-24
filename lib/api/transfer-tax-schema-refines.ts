@@ -472,6 +472,7 @@ export function addPropertyRefines(
     data.selfBuiltHousing !== undefined,
     {
       isHousing: data.propertyType === "housing",
+      isBuilding: data.propertyType === "building" && data.transferType !== "burdened_gift" && data.burdenedGiftInfo === undefined,
       isSelfBuilt: data.isSelfBuilt,
       acquisitionCause: data.acquisitionCause,
       mixedUse: !!data.mixedUse,

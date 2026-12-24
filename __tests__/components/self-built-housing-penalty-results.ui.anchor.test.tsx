@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({
 
 import { NextRequest } from "next/server";
 import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { POST as SINGLE_ROUTE } from "@/app/api/calc/transfer/route";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { preloadTaxRates } from "@/lib/db/tax-rates";
 import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResultView";
@@ -31,7 +32,7 @@ import { buildRows, deriveColumns } from "@/components/calc/results/transfer/Fil
 import { TransferSection, TransferMultiSection } from "@/lib/pdf/ResultPdfTransferSections";
 import { selfBuiltPenaltyView } from "@/lib/tax-engine/transfer-tax-self-built-display";
 import { buildMultiBody } from "../calc/_helpers/single-multi-route-parity";
-import { bundledForm, calc, sbForm, SB_APPRAISAL } from "../calc/_self-built-housing-fixture";
+import { bundledForm, calc, captureBody, sbForm, SB_APPRAISAL } from "../calc/_self-built-housing-fixture";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
@@ -64,11 +65,31 @@ async function single(over: Partial<AssetForm> = {}): Promise<{ r: TransferTaxRe
   return { r: out.result as unknown as TransferTaxResult, f };
 }
 
+/**
+ * 건물(토지 제외) 직접 API — ④ 본문에서 `selfBuiltHousing`을 뺀 채 보낸다(엔진은 입력이 없으면 종전 자산 전체 base · Q-7 a).
+ * 2026-12-24 PR-1(계획서 donor-built-114-2-penalty-land-base)부터 화면 경로의 건물은 건물분 echo 가 생긴다 — 「echo 없음 · 종전 문구」 셀은 이 직접 경로로 남긴다.
+ */
+async function singleWithoutWire(over: Partial<AssetForm>): Promise<{ r: TransferTaxResult; f: TransferFormData }> {
+  const f = sbForm(over);
+  const body = await captureBody(f);
+  delete body.selfBuiltHousing;
+  const res = await SINGLE_ROUTE(
+    new NextRequest("http://localhost/api/calc/transfer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify({ isRegulatedArea: false, wasRegulatedAtAcquisition: false, isUnregistered: false, isNonBusinessLand: false, annualBasicDeductionUsed: 0, ...body }),
+    }),
+  );
+  const json = (await res.json()) as { data?: { result?: TransferTaxResult } };
+  expect(res.status, JSON.stringify(json)).toBe(200);
+  return { r: json.data!.result!, f };
+}
+
 type Cell = { r: TransferTaxResult; f: TransferFormData };
 let EST: Cell; // 환산 · 대표 셀
 let AP_DIRECT: Cell; // 감정 · 건물 감정가액 직접
 let AP_NOSPLIT: Cell; // 감정 · 구분 표시 없음 → 기준시가 비례
-let OFF_BUILDING: Cell; // 비주택 건물 신축 환산 — 가산세는 있으나 echo 없음(자산 전체 base)
+let OFF_BUILDING: Cell; // 건물 신축 환산 · 직접 API(selfBuiltHousing 없음) — 가산세는 있으나 echo 없음(자산 전체 base)
 let OFF_EXT: Cell; // 증축 — echo 없음
 let OFF_SEP: Cell; // 토지·건물 취득일 분리 — 건물 파트 축, echo 없음
 let OFF_ACTUAL: Cell; // 실거래가 — 가산세 없음
@@ -77,7 +98,7 @@ beforeAll(async () => {
   EST = await single();
   AP_DIRECT = await single({ ...SB_APPRAISAL, selfBuiltBuildingAppraisal: "110000000" });
   AP_NOSPLIT = await single({ ...SB_APPRAISAL, selfBuiltAppraisalNoSplit: true });
-  OFF_BUILDING = await single({ assetKind: "building" } as Partial<AssetForm>);
+  OFF_BUILDING = await singleWithoutWire({ assetKind: "building" } as Partial<AssetForm>);
   OFF_EXT = await single({ buildingType: "extension", extensionFloorArea: "100", extensionStdPriceAtAcquisition: "15000000" } as Partial<AssetForm>);
   OFF_SEP = await single({ hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2015-05-01" } as Partial<AssetForm>);
   OFF_ACTUAL = await single({ useEstimatedAcquisition: false, fixedAcquisitionPrice: "300000000" });

@@ -15,6 +15,14 @@
  *   · 방식 — ④가 싣는 방식과 같다. 환산·감정 플래그가 함께 켜진 잔재는 첫 자산=감정, 함께 양도 자산=환산(아래). 엄격화(PR-4)로 엔진이 입력 부재를 던지므로 이 집합이 엔진이 던지는 집합과 같아야 한다
  *
  * 증축은 Q-4 확정으로 제외한다(기준시가 비례 안분이면 수학적으로 같은 값 — 현행 증축부분 한정 base 유지).
+ *
+ * 「건물(토지 제외)」(계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-1 · 사용자 결정 2026-12-24 Q-1 a·Q-3 a):
+ *   양쪽 소유·같은 날 취득 건물은 기준시가 = 토지분 + 건물분(F-2 `buildingStdTwoPartsApplies`)이라 같은 축을 탄다. 그 술어를 import 하지 않고(순환 묶음 R-5)
+ *   여기 있는 판정으로 같은 집합을 만든다 — 매매는 `selfBuiltActive`, 소유자 분리·토지 취득일 다름은 `isSplitPayloadActive`, 부담부증여는 아래 종류 조건.
+ *   같은 집합인지는 parity anchor(`__tests__/calc/self-built-building-scope-parity.anchor.test.ts` · V-13)가 고정한다.
+ *   환산이면 부분 칸(취득·양도 당시 토지 공시지가·건물 기준시가)을 ③(`CompanionAcqStdPriceSection` twoParts)이 이미 그리므로 `partsInAcqSection` 으로 ⑤가 다시 그리지 않는다.
+ *   감정 + «구분 표시 없음»은 ③이 총액 한 칸뿐이라 ⑤가 (가) 칸을 그린다(DOM anchor `self-built-building-share-ui.anchor.test.tsx`).
+ *   환산 × 영 §164⑨ 특례는 범위 밖(엔진 `unreachableReason`과 같은 조건 — 종전 base).
  */
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { calculateBuildingPenalty } from "@/lib/tax-engine/transfer-tax-building-penalty";
@@ -50,6 +58,8 @@ export interface SelfBuiltHousingScope {
    * 감정가액 총액은 ⑤ 부담부증여 블록의 감정가액(`bgPresumedAcquisitionTotal`)이다(V-7 · `bg-housing-114-2-building-base.plan.md`).
    */
   burdenedGift?: true;
+  /** 「건물(토지 제외)」 × 환산 — 부분 칸을 ③ 취득 정보가 이미 그린다(⑤는 양도가액 구분만 — Q-3 a). 감정은 ③에 부분 칸이 없어 ⑤가 (가)를 그린다 */
+  partsInAcqSection?: true;
 }
 
 /** 환산 ∧ 영 §164⑨ 특례 원 플래그 — 1호(수용)가 2호(공매·경락)보다 우선한다(`resolveConversionDenominatorAtTransfer` 의 N3 배타와 같은 순서). 감정이면 없음. */
@@ -79,7 +89,10 @@ function gateOpen(asset: AssetForm, transferDate: string | undefined, method: "e
  * 본인 신축 토글이 켜져 있어야 의미가 있으므로 `selfBuiltActive` 를 먼저 본다.
  */
 export function selfBuiltHousingScope(asset: AssetForm | undefined, ctx: SelfBuiltHousingScopeCtx = {}): SelfBuiltHousingScope | null {
-  if (!asset || asset.assetKind !== "housing" || !selfBuiltActive(asset)) return null;
+  if (!asset || !selfBuiltActive(asset)) return null;
+  const building = asset.assetKind === "building";
+  // 건물은 부담부증여를 받지 않는다(§10 범위 밖 · 부담부증여 블록이 총액을 건물 자리에 싣는다)
+  if (!(asset.assetKind === "housing" || (building && asset.transferType !== "burdened_gift"))) return null;
   if (asset.isMixedUseHouse === true) return null;
   if (asset.transferType === "burdened_gift") return bgSelfBuiltHousingScope(asset, ctx);
   // 증축 제외(Q-4) · 구분 미선택은 ⑧의 «구분 선택» 요구가 먼저다
@@ -98,7 +111,9 @@ export function selfBuiltHousingScope(asset: AssetForm | undefined, ctx: SelfBui
 
   const noSplit = selfBuiltAppraisalNoSplit(asset);
   const sec164_9 = selfBuiltHousingSec164_9Kind(asset, method);
-  const sec = sec164_9 ? { sec164_9 } : {};
+  if (building && sec164_9) return null;
+  // 부분 칸이 ③에 있는 것은 환산뿐이다 — 감정의 ③은 취득시 기준시가 총액 한 칸(개산공제 기준)이라 «구분 표시 없음»의 (가) 칸은 이 카드가 그린다
+  const sec = sec164_9 ? { sec164_9 } : building && method === "estimated" ? { partsInAcqSection: true as const } : {};
   return method === "estimated"
     ? { method, acq: true, sale: true, directAppraisal: false, ...sec }
     : { method, acq: noSplit, sale: false, directAppraisal: !noSplit, ...sec };
