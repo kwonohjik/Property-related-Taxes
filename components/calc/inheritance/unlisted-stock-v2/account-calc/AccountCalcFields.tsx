@@ -27,7 +27,7 @@ export interface AccountCalcFieldsProps {
 const RENTAL: AccountCalcFieldSpec = {
   key: "rentalValue",
   label: "임대료 등 환산가액",
-  hint: "임대 중이면 (1년간 임대료 ÷ 환산율) + 임대보증금을 넣습니다(상증법 §61⑤). 큰 금액을 씁니다. 아니면 비워 둡니다.",
+  hint: "임대 중이면 1년간 임대료를 환산율로 나눈 금액에 임대보증금을 더해 넣습니다(상증법 §61⑤). 큰 금액을 씁니다. 아니면 비워 둡니다.",
 };
 const SECURED: AccountCalcFieldSpec = {
   key: "securedAmount",
