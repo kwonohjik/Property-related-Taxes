@@ -41,7 +41,7 @@ function Sheet({ testId, subtitle, title, side, className = "", children }: {
 }) {
   return (
     <div data-testid={testId} className={`overflow-x-auto ${PRINT_LANDSCAPE_SHEET} ${className}`}>
-      <div className="min-w-[900px] bg-white p-3 text-black print:min-w-0 print:p-0">
+      <div className="min-w-[900px] bg-white dark:bg-white p-3 text-black print:min-w-0 print:p-0">
         <div className="flex justify-between text-micro">
           <span>{subtitle}</span>
           {side && <span>{side}</span>}
