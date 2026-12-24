@@ -10,6 +10,7 @@ import type {
   PresumedInheritanceItem,
   PresumedInheritanceItemResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { PassbookFormula } from "@/components/calc/inheritance/passbook/PassbookFormula";
 import { PRESUMED_CATEGORY_LABEL } from "./source-summary-constants";
 
 interface Props {
@@ -158,6 +159,18 @@ export function PresumedInheritanceTable({
           </tbody>
         </table>
       </div>
+
+      {presumedItems.map(
+        (it) =>
+          it.passbook && (
+            <div key={it.id} className="rounded-md border border-border px-4 py-3" data-testid="presumed-passbook-formula">
+              <PassbookFormula breakdown={it.passbook} />
+              <p className="mt-1 px-2 text-xs text-muted-foreground">
+                ①~③은 피상속인의 각 통장을 합한 금액입니다. 먼저 인출한 돈이 다시 입금된 금액만 출금액에서 뺍니다(상증령 §11①2호).
+              </p>
+            </div>
+          ),
+      )}
 
       <div className="rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-xs text-blue-900 dark:text-blue-200">
         <p className="mb-1 font-medium">산식 (상증법 §15)</p>

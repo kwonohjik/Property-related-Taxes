@@ -84,6 +84,16 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── §15 상속추정 통장·위탁자계좌 순인출액(§11①2호) — KoreanLaw MST 290845 실독(2026-12-24) ──
+  {
+    id: "INH.PRESUMPTION_PASSBOOK_NET",
+    citation: "상증령 §11",
+    keywords: [
+      "인출한 금전등의 합계액에서 당해 기간중 예입된 금전등의 합계액을 차감한 금전등으로 하되",
+      "당해 통장 또는 위탁자계좌등에서 인출한 금전등이 아닌 것을 제외한다",
+    ],
+    keywordMode: "ALL",
+  },
   // ── 재산취득자금 등의 증여추정 — KoreanLaw MST 290845 실독(2026-12-03) ──
   {
     id: "INH.GIFT_PRESUMED_ACQUISITION_FUND_DECREE",
