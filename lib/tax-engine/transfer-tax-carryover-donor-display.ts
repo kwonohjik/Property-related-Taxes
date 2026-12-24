@@ -39,6 +39,14 @@ export const DONOR_BUILT_APPLIED_NOTICE =
 const donorBuiltAppliedNoticeSec164_9 = (k: "expropriation" | "auction"): string =>
   `증여자가 신축·증축한 건물에 ${TRANSFER.BUILDING_PENALTY} 환산취득가액 가산세를 적용했습니다(증여자 신축·증축일 기산, 증여자 기준 환산취득가액의 건물분 5%, 증축은 증축 부분). 건물분은 주택공시가격을 토지 기준시가와 건물 기준시가의 비율로 나누어 구했고, 양도 당시 주택공시가격은 ${sec164_9Law(k)}에 따른 금액을 같은 비율로 나누었습니다. 증여자 신축분에 대한 정면 해석례와 특례 적용 금액을 토지·건물로 나누는 정면 해석례는 확인하지 못했습니다 — 확인 필요.`;
 
+/**
+ * 「건물(토지 제외)」 신축(echo `propertyKind: "building"`) 적용 고지 — 일체 주택 문장의 「주택공시가격」 대신 「기준시가(토지분 + 건물분)」.
+ * 정면 해석례 두 가지(증여자 신축분 · 같은 날 취득한 건물에서 부수토지를 빼는 것)를 한 문장으로 묶어 「확인 필요」 가 한 번만 나오게 한다.
+ * 계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-2.
+ */
+const donorBuiltAppliedBuildingNotice = (k: "expropriation" | "auction" | undefined): string =>
+  `증여자가 신축한 건물(토지와 함께 양도 · 기준시가 = 토지분 + 건물분)에 ${TRANSFER.BUILDING_PENALTY} 환산취득가액 가산세를 적용했습니다(증여자 신축일 기산, 증여자 기준 환산취득가액의 건물분 5% — 토지분 제외). 건물분은 기준시가를 토지 기준시가와 건물 기준시가의 비율로 나누어 구했${k ? `고, 양도 당시 기준시가는 ${sec164_9Law(k)}에 따른 금액을 같은 비율로 나누었` : ""}습니다. 증여자 신축분${k ? "·" : "과 "}토지와 함께 같은 날 취득한 건물에서 부수토지를 가산세 기준에서 빼는 것${k ? "·특례 적용 금액을 토지·건물로 나누는 것" : ""}에 대한 정면 해석례는 확인하지 못했습니다 — 확인 필요.`;
+
 /** 부담부증여 K-7(감정가액) 적용 고지 — 「적용했다 + 정면 해석례 미확보」(Q-5)의 감정가액판. */
 export const DONOR_BUILT_APPLIED_APPRAISAL_NOTICE =
   `증여자가 신축·증축한 건물에 ${TRANSFER.BUILDING_PENALTY} 감정가액 가산세를 적용했습니다(증여자 신축·증축일 기산, 당초 증여자 기준 감정가액의 건물분 5%, 증축은 증축한 부분의 감정가액). 증여자 신축분에 대한 정면 해석례는 확인하지 못했습니다 — 확인 필요.`;
@@ -100,9 +108,12 @@ export function donorBuiltPenaltyView(e: DonorBuiltPenaltyEcho | undefined): Don
       `건물분 환산취득가액 ${won(e.base!)} = 건물분 양도가액 ${won(f.multiplicand)} × (${e.buildingType === "extension" ? "증축 완공 당시 증축 부분 기준시가" : "취득 당시 건물분 기준시가"} ${won(f.numerator)}) ÷ (양도 당시 건물분 기준시가 ${won(f.denominator)})`,
     );
     const sp = e.housingSplit.sec164_9;
-    if (sp) lines.push(sec164_9HousingLine(e.housingSplit.transferHousing!, sp));
+    const building = e.propertyKind === "building";
+    if (sp) lines.push(sec164_9HousingLine(e.housingSplit.transferHousing!, sp, building));
     lines.push(
-      `건물분 기준시가는 주택공시가격${sp ? "(특례 적용 금액)" : ""}을 토지 기준시가와 건물 기준시가의 비율로 나눈 값입니다 — 토지분은 가산세 대상에서 제외합니다 (소득세법 §99①1호, 시행령 §166⑥).`,
+      building
+        ? `건물분 기준시가는 증여자 취득 당시·양도 당시 기준시가${sp ? "(특례 적용 금액)" : ""}를 토지 기준시가(소득세법 §99①1호 가목)와 건물 기준시가(같은 호 나목)의 비율로 나눈 값입니다(합계가 토지분 + 건물분과 같으면 건물 기준시가 그대로) — 토지분은 가산세 대상에서 제외합니다 (시행령 §166⑥).`
+        : `건물분 기준시가는 주택공시가격${sp ? "(특례 적용 금액)" : ""}을 토지 기준시가와 건물 기준시가의 비율로 나눈 값입니다 — 토지분은 가산세 대상에서 제외합니다 (소득세법 §99①1호, 시행령 §166⑥).`,
     );
   } else if (f) {
     lines.push(
@@ -119,6 +130,8 @@ export function donorBuiltPenaltyView(e: DonorBuiltPenaltyEcho | undefined): Don
     formulaLines: lines,
     notice: appraisal
       ? DONOR_BUILT_APPLIED_APPRAISAL_NOTICE
+      : e.propertyKind === "building" && e.housingSplit
+        ? donorBuiltAppliedBuildingNotice(e.housingSplit.sec164_9?.kind)
       : e.housingSplit?.sec164_9
         ? donorBuiltAppliedNoticeSec164_9(e.housingSplit.sec164_9.kind)
         : DONOR_BUILT_APPLIED_NOTICE,

@@ -10,6 +10,8 @@
  * · 신축·증축일은 증여자 취득일로 **자동 채우지 않는다**(증축은 날짜가 다르고, 일체 주택은 취득일이 토지 선취득일일 수 있다).
  * · 일체 주택: 개별주택가격은 토지+건물 결합 공시라 **건물분만** 가산세 대상이다 — 취득 당시 토지·건물 기준시가를 받고(아래), 양도 당시 토지·건물 기준시가·
  *   양도가액 구분은 기존 `LandBuildingSaleSplitSection`(자산 수준 칸)을 재사용한다(Q-6 b).
+ * · 「건물(토지 제외)」 신축: 기준시가 = 토지분 + 건물분이라 같은 (가)·(나) 칸을 받는다(계획서 donor-built-114-2-penalty-land-base PR-2). 양도 당시 부분 칸은
+ *   여기 (나)가 정본이고, 판매 블록(`BuildingSaleStdParts`)은 읽기 전용 합계만 둔다(`donorBuiltBuildingTransferPartsInSection`).
  * · `useEffect → store` 미러링 없음 — 모든 쓰기는 onChange 에서 한 번에 한다.
  */
 import { DateInput } from "@/components/ui/date-input";
@@ -24,6 +26,8 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { LandBuildingSaleSplitSection } from "./LandBuildingSaleSplitSection";
 import { TransferStdPriceCard } from "./TransferStdPriceCards";
 import { donorBuiltApplicable, donorBuiltNeedsHousingSplit } from "@/lib/calc/donor-built-scope";
+import { donorBuiltBuildingBase } from "@/lib/calc/donor-built-scope";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { donorBuiltPartApplicable } from "@/lib/calc/donor-built-part-scope";
 import { donorBuiltBgApplicable } from "@/lib/calc/donor-built-bg-scope";
 import { donorBuiltGbApplicable, gbBuildingCarryoverForm } from "@/lib/calc/donor-built-gb-scope";
@@ -92,7 +96,10 @@ export function CarryoverDonorBuiltSection({ mode = "whole", bgBundled = false, 
   // 건물 파트·일반건물은 기준시가가 이미 토지·건물로 나뉘어 있다. 부담부증여 일체 주택은 §159 스텝의 건물 자리가 주택 전체(토지 포함)라
   // **신축이면** 건물분 안분 입력을 받는다(V-7 · ④ `bgDonorBuiltNeedsHousing`·⑧과 같은 조건 — 증축은 증축 부분 기준이 따로 있다).
   const isExtension = c.donorBuiltType === "extension";
-  const housing = !part && !gb && donorBuiltNeedsHousingSplit(asset) && (!bg || c.donorBuiltType === "new");
+  const housing = !part && !gb && donorBuiltNeedsHousingSplit(asset, { transferDate, isNonPrimary: isNonPrimaryAsset }) && (!bg || c.donorBuiltType === "new");
+  // 「건물(토지 제외)」 신축 — 기준시가 = 토지분 + 건물분이라 같은 칸으로 건물분만 기준으로 한다(PR-2 · Q-4 a). 영 §164⑨1호가 엔진에 닿는 자산(④가 보상액을 싣는다)은 칸 없이 고지만(종전 기준 · 리뷰 반영 §15.7).
+  const buildingBase = !part && !gb && !bg ? donorBuiltBuildingBase(asset, { transferDate, isNonPrimary: isNonPrimaryAsset }) : undefined;
+  const building = buildingBase === "split";
 
   return (
     <ToggleCard
@@ -169,13 +176,29 @@ export function CarryoverDonorBuiltSection({ mode = "whole", bgBundled = false, 
           </>
         )}
 
+        {buildingBase === "expropriation_excluded" && (
+          <ToneCard tone="amber" title="가산세 기준에서 토지분을 나누지 않습니다">
+            <p className="text-xs text-muted-foreground" data-testid="donor-built-building-sec164-9-1-excluded">
+              공익수용 특례({TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})로 양도 당시 기준시가를 ㎡당 단가로 정하는 경우, 그 금액을 토지분·건물분으로 나누는 규칙을
+              확인하지 못해 {TRANSFER.BUILDING_PENALTY} 가산세 기준은 증여자 기준 환산취득가액 전체(토지분 포함)입니다 — 확인 필요.
+            </p>
+          </ToneCard>
+        )}
+
         {housing && (
           <div className="space-y-3" data-testid="donor-built-housing">
             <ToneCard tone="amber" title="건물분만 가산세 대상입니다">
-              <p className="text-xs text-muted-foreground">
-                개별주택가격·공동주택가격은 토지와 건물을 합친 가격이라, 위 환산 입력의 취득 당시·양도 당시 주택공시가격을
-                <strong> 토지 기준시가와 건물 기준시가의 비율</strong>로 나눈 건물분으로 환산취득가액을 구합니다 (소득세법 §99①1호, 시행령 §166⑥).
-              </p>
+              {building ? (
+                <p className="text-xs text-muted-foreground" data-testid="donor-built-building-note">
+                  토지와 함께 양도하는 건물의 기준시가는 토지분(개별공시지가 × 면적)과 건물분(건물 기준시가)의 합계라, 위 환산 입력의 증여자 취득 당시·양도 당시
+                  기준시가를 <strong>토지 기준시가와 건물 기준시가의 비율</strong>로 나눈 건물분으로 환산취득가액을 구합니다 (소득세법 §99①1호 가목·나목, 시행령 §166⑥).
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  개별주택가격·공동주택가격은 토지와 건물을 합친 가격이라, 위 환산 입력의 취득 당시·양도 당시 주택공시가격을
+                  <strong> 토지 기준시가와 건물 기준시가의 비율</strong>로 나눈 건물분으로 환산취득가액을 구합니다 (소득세법 §99①1호, 시행령 §166⑥).
+                </p>
+              )}
             </ToneCard>
 
             <ToneCard tone="amber" title="증여자 취득 당시 토지·건물 기준시가" sectionNum="가">
@@ -199,7 +222,11 @@ export function CarryoverDonorBuiltSection({ mode = "whole", bgBundled = false, 
                   label="취득 당시 건물 기준시가"
                   field="carryover.donorBuiltBuildingStdAtAcq"
                   unit="원"
-                  hint="국세청장이 산정·고시한 건물 기준시가 (소득세법 §99①1호 나목) — 합계에서 토지분을 빼서 대신하지 않습니다"
+                  hint={
+                    building
+                      ? "국세청장이 산정·고시한 건물 기준시가 (소득세법 §99①1호 나목) — 토지분 + 이 값이 위 증여자 취득 당시 기준시가와 같아야 합니다"
+                      : "국세청장이 산정·고시한 건물 기준시가 (소득세법 §99①1호 나목) — 합계에서 토지분을 빼서 대신하지 않습니다"
+                  }
                 >
                   <CurrencyInput label="" hideUnit value={c.donorBuiltBuildingStdAtAcq} onChange={(v) => onCarryoverChange({ donorBuiltBuildingStdAtAcq: v })} data-testid="donor-built-building-std" />
                 </FieldCard>

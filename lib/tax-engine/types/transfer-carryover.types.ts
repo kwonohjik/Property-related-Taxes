@@ -531,7 +531,12 @@ export interface DonorBuiltPenaltyEcho {
    * 부담부증여에서만 존재한다 — 일체 주택 안분(`housingSplit`)·`formula` 와 배타다.
    */
   burdenedGift?: { method: "estimated" | "appraisal" };
-  /** 일체 주택 건물분 산정 내역 — 일체 주택이고 applied일 때만 */
+  /**
+   * 「건물(토지 제외)」 신축의 건물분 산정 — 기준시가가 토지분 + 건물분인 건물에 `housingSplit` 이 실렸다(표시가 「주택공시가격」 대신 「기준시가」로 쓴다).
+   * 일체 주택 echo 에는 없다. 계획서 donor-built-114-2-penalty-land-base PR-2.
+   */
+  propertyKind?: "building";
+  /** 일체 주택(또는 `propertyKind: "building"`) 건물분 산정 내역 — applied일 때만 */
   housingSplit?: {
     /** 증여자 취득 당시 건물분 기준시가 B_acq */
     acquisitionBuilding: number;

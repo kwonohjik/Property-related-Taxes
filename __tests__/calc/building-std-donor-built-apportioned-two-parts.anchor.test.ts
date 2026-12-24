@@ -8,10 +8,10 @@
  * 시료(§1.2): 증여 등기 2024-05-01 · 증여자 취득·신축 2022-01-10 · 일반 환산(증여자 취득시 기준시가 2억 · 환산 분모 3억 4천만) ·
  * 100㎡ · 양도시 ㎡당 3,000,000 · 건물분 4천만 · 토지(동반) 2020-06-01 매수 1억 · 계약 총액 10억 · 양도 2026-02-16 · §114조의2 가산세 걸림.
  * C1·C2는 이월과세 C(주 자산) + 함께 양도가 ⑧·⑫에서 막힌다는 Q-2 (a) 근거를 고정한다(§1.5 v1.1 시료).
- * ⚠️ 가산세(penaltyTax) 15,625,000 · 14,705,882는 **현행 동작을 고정한 값이지 법령상 검증된 값이 아니다**(리뷰 후속 · 별건 결함).
- *   엔진의 비주택 증여자 신축 base는 자산 전체 환산취득가액(부수토지 포함 · 이 시료에서 키 340M 중 300M이 토지분)인데
- *   소득세법 §114조의2①은 「해당 건물의 … 환산취득가액」이다. 건물분만의 base는 증여자 취득 당시 토지·건물 기준시가 분리가 필요해 지금은 구할 수 없다(확인 필요).
- *   이 파일이 지키는 것은 안분 키(양도가액 배분)와 결정세액 — 가산세 값이 바뀌어도 그 축은 그대로다.
+ * 가산세(penaltyTax)는 계획서 `docs/00-pm/donor-built-114-2-penalty-land-base.plan.md` PR-2(사용자 결정 2026-12-24 Q-1 a · Q-4 a)로 **건물분 기준**이 됐다 —
+ *   증여자 취득 당시 토지분 1억 7천만(㎡당 170만 × 100㎡) + 건물분 3천만 = 2억(ACQ_SPLIT). 옛 기대값(자산 전체 · 부수토지 포함) → 새 기대값:
+ *   DB1·DB2 15,625,000 → 2,343,750 (totalTax 220,252,010 → 205,642,635) · 헤드라인 옛 키 14,705,882 → 2,205,882 · DB8b 15,625,000 → 2,343,750.
+ *   이 파일이 지키는 것은 안분 키(양도가액 배분)와 결정세액 — 가산세 값이 바뀌어도 그 축은 그대로다(결정세액은 모두 같다).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
@@ -49,6 +49,8 @@ const BUILT: Partial<AssetForm> = {
     useEstimatedAcquisition: true, estimationMode: "general", donorStandardPriceAtAcquisition: "200000000", donorStandardPriceAtTransfer: "340000000",
     giftDateValuation: "800000000", giftTaxAmount: "0", donorRelation: "lineal", donorSameHousehold: "no",
     donorBuilt: true, donorBuiltType: "new", donorBuiltDate: "2022-01-10",
+    // PR-2 Q-4 a — 증여자 취득 당시 토지분 + 건물분 = 2억 (⑧이 요구 · 종전에는 칸이 없었다)
+    donorBuiltLandPricePerSqm: "1700000", donorBuiltLandArea: "100", donorBuiltBuildingStdAtAcq: "30000000",
   },
 } as Partial<AssetForm>;
 const AREA = { acquisitionArea: "100", transferArea: "100" };
@@ -96,7 +98,7 @@ async function run(f: TransferFormData, buildingId: string) {
   return { allocated: buildingRow.allocatedSalePrice as number, determined: agg.determinedTax as number, penalty: agg.penaltyTax as number, total: agg.totalTax as number, body };
 }
 
-describe("[DB1·DB2] 증여자 신축 건물 — 부분 입력 → 키 340M · ⑧ 통과 · 결정세액 184,604,100 (수정 전 술어 false · 총액을 쓰지 않음)", () => {
+describe("[DB1·DB2] 증여자 신축 건물 — 부분 입력 → 키 340M · ⑧ 통과 · 결정세액 184,604,100 · 가산세 건물분 2,343,750 (수정 전 술어 false · 총액을 쓰지 않음)", () => {
   it("DB1 주 자산", async () => {
     const b = typed(1, BUILT, PARTS);
     expect(buildingStdTransferTwoPartsApplies(b)).toBe(true);
@@ -105,7 +107,7 @@ describe("[DB1·DB2] 증여자 신축 건물 — 부분 입력 → 키 340M · �
     expect(firstIssue(f)).toBeNull();
     const r = await run(f, b.assetId);
     expect(r.body.standardPriceAtTransferForApportion).toBe(340_000_000);
-    expect([r.allocated, r.determined, r.penalty, r.total]).toEqual([531_250_000, 184_604_100, 15_625_000, 220_252_010]);
+    expect([r.allocated, r.determined, r.penalty, r.total]).toEqual([531_250_000, 184_604_100, 2_343_750, 205_642_635]);
   });
   it("DB2 두 번째 자산(토지가 주) — 같은 값 · companionAssets[0] 키 340M", async () => {
     const b = typed(2, BUILT, PARTS, true);
@@ -117,7 +119,7 @@ describe("[DB1·DB2] 증여자 신축 건물 — 부분 입력 → 키 340M · �
     expect(status, JSON.stringify(json.error)).toBe(200);
     expect(body.companionAssets[0].standardPriceAtTransferForApportion).toBe(340_000_000);
     const agg = json.data.aggregated as B;
-    expect([agg.determinedTax, agg.penaltyTax, agg.totalTax]).toEqual([184_604_100, 15_625_000, 220_252_010]);
+    expect([agg.determinedTax, agg.penaltyTax, agg.totalTax]).toEqual([184_604_100, 2_343_750, 205_642_635]);
   });
 });
 
@@ -143,8 +145,9 @@ describe("[DB3a·DB3b·DB4] 옛 기록 — ⑧이 빠진 칸을 지목한다 (�
   it("헤드라인 — 옛 키 300M을 ⑧ 없이 route에 보내면 결정세액 191,444,541 = 바른 키보다 6,840,441 많다(⑧이 막아야 하는 이유)", async () => {
     const fixed = await run(bundle(typed(1, BUILT, PARTS)), "");
     const old = await run(bundle(built(false, { standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "40000000", standardPriceAtTransfer: "300000000" })), "");
-    expect([old.allocated, old.determined, old.penalty, old.total]).toEqual([500_000_000, 191_444_541, 14_705_882, 226_765_465]);
-    expect([old.determined - fixed.determined, old.total - fixed.total]).toEqual([6_840_441, 6_513_455]);
+    // PR-2: 가산세가 건물분 기준이 되어 옛 키의 가산세 14,705,882 → 2,205,882 · totalTax 226,765,465 → 213,015,465 · totalTax 차이 6,513,455 → 7,372,830 (결정세액 차이는 그대로)
+    expect([old.allocated, old.determined, old.penalty, old.total]).toEqual([500_000_000, 191_444_541, 2_205_882, 213_015_465]);
+    expect([old.determined - fixed.determined, old.total - fixed.total]).toEqual([6_840_441, 7_372_830]);
   });
 });
 
@@ -159,7 +162,8 @@ describe("[DB5~DB7] 대조 · 회귀 가드", () => {
         transferDate: "2026-02-16", filingDate: "2026-04-30", totalTransferExpense: "0", householdHousingCount: "0", isOneHousehold: false,
         contractTotalPrice: "500000000", householdNoOtherHousesConfirmed: true, householdNoPresaleRightsConfirmed: true, assets: [{ ...a, actualSalePrice: "500000000" }],
       })) as TransferFormData;
-    const withTotal = built(false, { standardPriceAtTransfer: "340000000" });
+    // PR-2: 증여자 신축(신축)은 이제 양도 당시 토지분·건물분을 요구한다(그 칸이 있으면 면적 패치가 총액을 다시 쓴다) — 「총액이 비는」 이 시료는 토글을 끈 이월과세 건물로 잰다
+    const withTotal = built(false, { standardPriceAtTransfer: "340000000", carryover: { ...BUILT.carryover!, donorBuilt: false, donorBuiltType: "", donorBuiltDate: "" } } as Partial<AssetForm>);
     const patched = { ...withTotal, ...withBuildingStdTotals(withTotal, { transferArea: "100" }) } as AssetForm;
     expect(patched.standardPriceAtTransfer).toBe("");
     const tax = async (a: AssetForm) => {
@@ -170,7 +174,8 @@ describe("[DB5~DB7] 대조 · 회귀 가드", () => {
     expect([await tax(patched), await tax(withTotal)]).toEqual([48_988_870, 48_988_870]);
   });
   it("DB7 함께 양도 · 구분 기재 · 총액 빈칸 → ⑧ 통과 · 결정세액 191,444,541", async () => {
-    const b = built(false, { standardPriceAtTransfer: "", actualSalePrice: "500000000" });
+    // PR-2: 증여자 신축 카드 (나)가 요구하는 양도 당시 토지분·건물분을 채운다(총액 칸은 빈칸 그대로)
+    const b = built(false, { standardPriceAtTransfer: "", actualSalePrice: "500000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "40000000" });
     const f = bundle(b, false, "actual");
     f.assets = [b, { ...f.assets[1], actualSalePrice: "500000000" }];
     expect(firstIssue(f)).toBeNull();
@@ -207,7 +212,7 @@ describe("[DB8] 자산 단위 환산 플래그 잔재 — 이월과세 건물은
     expect(firstIssue(f)).toBeNull();
     const r = await run(f, b.assetId);
     expect(r.body.standardPriceAtTransferForApportion).toBe(340_000_000);
-    expect([r.determined, r.penalty]).toEqual([184_604_100, 15_625_000]);
+    expect([r.determined, r.penalty]).toEqual([184_604_100, 2_343_750]);
   });
   // 2026-12-24 기대값 변경(계획서 carryover-actual-stale-estimated-flag Q-6 b): 종전 「신축 잔재는 범위 밖(false) — ④가 환산으로 계산」 → true.
   //   신축(자가건축) 화면에도 자산 단위 산정 방식 라디오가 없고 ④가 잔재를 읽지 않게 됐다(Q-1 a) — 이월과세와 같은 쪽이다.
