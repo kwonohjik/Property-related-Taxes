@@ -277,7 +277,7 @@ export function validateInheritanceTaxInput(
   if (passbookErr) return passbookErr;
   if (input.presumedItems) {
     for (const pi of input.presumedItems) {
-      const e = validatePresumedItem(pi);
+      const e = validatePresumedItem(pi, input.deathDate);
       if (e) return e;
     }
   }

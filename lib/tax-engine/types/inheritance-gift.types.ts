@@ -40,7 +40,9 @@ export type {
   PropertyValuationResult,
   PresumedCategory,
   PresumedInheritanceItem,
+  PresumedDisposalRow,
   PresumedInheritanceItemResult,
+  PresumedRowPeriod,
   DebtCategory,
   DebtItem,
 } from "./inheritance-gift-estate.types";

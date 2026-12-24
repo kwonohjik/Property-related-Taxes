@@ -13,6 +13,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { PassbookFormula } from "@/components/calc/inheritance/passbook/PassbookFormula";
 import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
+import { PRESUMED_ROW_PERIOD_LABEL } from "@/components/calc/inheritance/presumed/presumed-row-meta";
 import { presumedReasonLines } from "@/lib/tax-engine/presumed-inheritance";
 import { PRESUMED_CATEGORY_LABEL } from "./source-summary-constants";
 
@@ -80,15 +81,41 @@ export function PresumedInheritanceTable({
           </thead>
           <tbody>
             {rows.map(({ item, r }) => {
-              const reasons = r ? presumedReasonLines(item, r) : [];
+              const reasons = r ? presumedReasonLines(r) : [];
               // 추정 대상이 아니면 확인 금액·비율·미소명·기준금액을 따지지 않는다
               const judged = r?.thresholdTriggered === true;
               return (
                 <Fragment key={item.id}>
+                  {r?.rows?.map((row) => {
+                    const counted = row.period === "within_1y" || row.period === "within_2y";
+                    return (
+                      <tr key={row.id} className="text-muted-foreground" data-testid={`presumed-result-item-${item.category}`}>
+                        <td className={`${TH} pl-4`}>
+                          {row.name || "(이름 없음)"} · {row.receivedDate}
+                          {!counted && ` · ${PRESUMED_ROW_PERIOD_LABEL[row.period]} ${won(row.amount)}`}
+                        </td>
+                        <td className={NUM}>{row.period === "within_1y" ? won(row.amount) : "-"}</td>
+                        <td className={NUM}>{row.period === "within_2y" ? won(row.amount) : "-"}</td>
+                        <td className={NUM}></td>
+                        <td className={NUM}>{counted ? won(row.verifiedUseAmount) : "-"}</td>
+                        <td className={TH} colSpan={4}></td>
+                      </tr>
+                    );
+                  })}
+                  {r?.rows && item.amountWithin1Y + item.amountWithin2Y > 0 && (
+                    <tr className="text-muted-foreground" data-testid={`presumed-result-lump-${item.category}`}>
+                      <td className={`${TH} pl-4`}>합계 금액 칸에 입력한 금액</td>
+                      <td className={NUM}>{won(item.amountWithin1Y)}</td>
+                      <td className={NUM}>{won(item.amountWithin2Y)}</td>
+                      <td className={NUM}></td>
+                      <td className={NUM}>{won(item.verifiedUseAmount)}</td>
+                      <td className={TH} colSpan={4}></td>
+                    </tr>
+                  )}
                   <tr className="hover:bg-slate-50" data-testid={`presumed-result-row-${item.category}`}>
                     <td className={`${TH} text-center`}>{PRESUMED_CATEGORY_LABEL[item.category]}</td>
-                    <td className={NUM}>{won(item.amountWithin1Y)}</td>
-                    <td className={NUM}>{won(item.amountWithin2Y)}</td>
+                    <td className={NUM}>{won(r?.amountWithin1Y ?? item.amountWithin1Y)}</td>
+                    <td className={NUM}>{won(r?.amountWithin2Y ?? item.amountWithin2Y)}</td>
                     <td className={NUM}>{won(r?.scrutinyAmount ?? 0)}</td>
                     <td className={NUM}>{judged ? won(r.verifiedApplied) : "-"}</td>
                     <td className={NUM}>{judged ? calcRatio(r.verifiedApplied, r.scrutinyAmount) : "-"}</td>
@@ -108,8 +135,8 @@ export function PresumedInheritanceTable({
             })}
             <tr className="bg-amber-50 font-semibold dark:bg-amber-950/40" data-testid="presumed-result-total">
               <td className={`${TH} text-center`}>합계</td>
-              <td className={NUM}>{won(sum(({ item }) => item.amountWithin1Y))}</td>
-              <td className={NUM}>{won(sum(({ item }) => item.amountWithin2Y))}</td>
+              <td className={NUM}>{won(sum(({ item, r }) => r?.amountWithin1Y ?? item.amountWithin1Y))}</td>
+              <td className={NUM}>{won(sum(({ item, r }) => r?.amountWithin2Y ?? item.amountWithin2Y))}</td>
               <td className={NUM}>{won(sum(({ r }) => r?.scrutinyAmount))}</td>
               <td className={NUM}>{won(sum(({ r }) => r?.verifiedApplied))}</td>
               <td className="border border-slate-200"></td>

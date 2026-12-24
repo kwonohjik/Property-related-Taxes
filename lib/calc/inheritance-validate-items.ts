@@ -270,8 +270,9 @@ export function validateDebtItemAllocations(item: DebtItem): string | null {
 
 export function validatePresumedItem(
   item: PresumedInheritanceItem,
+  deathDate: string | undefined,
 ): string | null {
-  return presumedItemIssue(item);
+  return presumedItemIssue(item, deathDate);
 }
 
 // ────────────────────────────────────────────────────
