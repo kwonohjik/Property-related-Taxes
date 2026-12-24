@@ -227,7 +227,8 @@ describe("가드 표(계획서 §5-1) — 전 분기", () => {
 describe("가드 근거 실측 — 첫 자산 전용 입력은 컴패니언 위치에서 ④가 안 보내거나 ⑧이 막는다(계획서 §4-4)", () => {
   it.each([
     ["nblUseDetailedJudgment", { isNonBusinessLand: true, nblUseDetailedJudgment: true }, "정밀판정"],
-    ["parcelMode", { parcelMode: true }, "다필지"],
+    // 함께 양도 자산도 다필지를 받지만 교환하면 «주택부수토지 × 다필지»가 되어 막힌다(companion-multi-parcel-support.plan.md Q-1 a).
+    ["parcelMode", { parcelMode: true, parcels: [{ id: "p1" }] }, "주택부수토지는 여러 필지로 나눠 계산하지 않습니다"],
     ["isSalesCaseAcquisition", { isSalesCaseAcquisition: true, similarSalesValue: "100000000" }, "첫 번째 자산에서만"],
   ])("%s — 토지가 컴패니언일 때 ⑧ 차단(교환하면 새 ⑧ 오류)", (_n, patch, frag) => {
     const comp = form(HOUSE(0), { ...L("l1"), ...patch }) as F;

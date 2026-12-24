@@ -30,10 +30,11 @@ const DEFAULT_LABEL = /^자산 \d+$/;
 
 /**
  * 첫 자산 토지에 있으면 교환이 **침묵 소실·강등** 또는 다른 ⑧ 차단을 만드는 «첫 자산 전용» 입력 — 컴패니언 위치에서는
- * ④가 보내지 않거나(정밀판정) ⑧이 막는다(다필지·매매사례가액). 가업상속은 컴패니언 위치에서도 ④가 보낸다(transfer-fb-share Q-5) — 가드 대상 아님. 실측: 계획서 §4-4 · `g1-reverse-appurtenant-swap.anchor.test.ts`.
+ * ④가 보내지 않거나(정밀판정) ⑧이 막는다(주택부수토지 × 다필지·매매사례가액). 가업상속은 컴패니언 위치에서도 ④가 보낸다(transfer-fb-share Q-5) — 가드 대상 아님. 실측: 계획서 §4-4 · `g1-reverse-appurtenant-swap.anchor.test.ts`.
  */
 const FIRST_ASSET_ONLY_INPUTS: readonly { label: string; active: (a: AssetForm) => boolean }[] = [
   { label: "비사업용 토지 정밀판정", active: (a) => a.nblUseDetailedJudgment === true },
+  // 함께 양도 자산도 다필지를 받지만, 이 교환은 토지를 둘째 자리 «주택부수토지»로 만든다 — 그 조합은 ⑧이 막는다(`PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE`).
   { label: "다필지(환지·합병)", active: (a) => a.parcelMode === true },
   { label: "매매사례가액 추계", active: (a) => a.isSalesCaseAcquisition === true },
   /**

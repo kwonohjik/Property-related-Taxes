@@ -3,6 +3,7 @@
  * transfer-tax-schema-sub.ts 800줄 정책에 따라 분리 (2026-05-08).
  */
 
+import { refineParcelMethodForInheritedOrGifted } from "./transfer-tax-schema-parcel-refines";
 import { maxAnnualBasicDeductionUsed } from "@/lib/tax-engine/long-residence-basic-deduction";
 import { refineHouseFootprintExtension } from "./transfer-tax-schema-house-extension";
 import { refineMixedUseHouseExtension } from "./transfer-tax-schema-house-extension";
@@ -176,20 +177,7 @@ export function addPropertyRefines(
   ctx: z.RefinementCtx,
 ) {
   refineTemporaryTwoHouseCross(data, ctx);
-  // 상속·증여 다필지 — 필지 방식은 실가(평가액)뿐이다. ④는 `parcelEffectiveMethod`로 실가를 싣는다 — API 직접 호출 방어.
-  //   「소득세법」 §97①1호 단서: 나목(환산취득가액)은 가목을 확인할 수 없을 때만 · 「소득세법 시행령」 §163⑨: 상속·증여 평가액 = 실지거래가액.
-  //   부담부증여 양도(§159)는 범위 밖(④·⑤와 같은 경계).
-  if ((data.acquisitionCause === "inheritance" || data.acquisitionCause === "gift") && data.transferType !== "burdened_gift") {
-    (data.parcels ?? []).forEach((p, i) => {
-      if (p.acquisitionMethod !== "estimated") return;
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["parcels", i, "acquisitionMethod"],
-        message:
-          "상속·증여받은 토지의 필지는 상속개시일(증여일) 현재 평가액으로 계산합니다(소득세법 시행령 §163⑨) — 환산취득가액은 쓸 수 없습니다 (소득세법 §97①1호 단서)",
-      });
-    });
-  }
+  refineParcelMethodForInheritedOrGifted(data, ctx); // 상속·증여 다필지 — 환산 필지 거부(컴패니언 공용)
   refineHouseFootprintExtension(data, ctx);
   refineMixedUseHouseExtension(data, ctx);
   // 보유 주택 명부 — 상속주택이면 상속개시일 (⑧ `transfer-tax-validate.ts` 명부 검증·

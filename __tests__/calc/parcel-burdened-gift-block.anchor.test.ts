@@ -92,7 +92,9 @@ describe("BP 다필지 × 부담부증여 차단", () => {
     expect(blocked([whole({ parcelMode: true, parcels: [] })])).toBe(false);
     expect(blocked([whole({ ...PM, parcelMode: false })])).toBe(false);
     expect(blocked([whole({ ...PM, transferType: "regular" })])).toBe(false);
+  });
+  it("BP-4b 함께 양도 둘째 자산도 막는다(둘째 자산도 다필지를 쓰게 되어 반전)", () => {
     const [a, b] = split();
-    expect(blocked([a, { ...b, ...PM } as AssetForm])).toBe(false);
+    expect(blocked([a, { ...b, ...PM } as AssetForm])).toBe(true);
   });
 });

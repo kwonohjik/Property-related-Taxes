@@ -6,10 +6,7 @@
  * 다른 분기로 조용히 채운다). 조건은 각 항목에 적은 ⑧ 위치의 거울이다 — 어긋나면 「⑧ 통과 ↔ ⑫ 400」
  * 모순이 된다(14지점 ⑧·⑩).
  */
-import { isParcelCarryoverRequest } from "@/lib/calc/parcel-carryover-scope";
-import { PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-carryover-scope";
-import { isParcelBurdenedGiftRequest } from "@/lib/calc/parcel-burdened-gift-scope";
-import { PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE } from "@/lib/calc/parcel-burdened-gift-scope";
+import { refineParcels } from "./transfer-tax-schema-parcel-refines";
 import { householdBuildingResidenceOverflow, redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { redevCompletionAfterTransfer } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
@@ -626,9 +623,7 @@ export function refinePropertyRequiredInputs(
   refinePrimaryAcquisitionInputs(data, ctx);
   refineMixedUsePresence(data, ctx); // MU-7 (2차 점검)
   refineMixedUseNoCarryover(data, ctx); // 겸용 × 이월과세 거부 (⑧ `isMixedCarryoverUnsupported`와 같은 술어·문구)
-  refineParcelNoCarryover(data as Parameters<typeof refineParcelNoCarryover>[0], ctx); // 다필지 × 이월과세 거부 (⑧ `isParcelCarryoverUnsupported`)
-  refineParcelNoBurdenedGift(data as Parameters<typeof isParcelBurdenedGiftRequest>[0], ctx); // 다필지 × 부담부증여 거부 (⑧ `isParcelBurdenedGiftUnsupported`)
-  refineParcelLandOnly(data as Parameters<typeof refineParcelLandOnly>[0], ctx); // 다필지는 토지만 (④ `parcelModeActive`·⑤ 토글과 같은 범위)
+  refineParcels(data as Parameters<typeof refineParcels>[0], ctx); // 다필지 — 토지만 · 이월과세·부담부증여 거부 (⑧과 같은 문구 · 컴패니언 공용)
   refineHouseholdRequiredInputs(data, ctx); // O3·O4·H-3·유예 나목·M2 (2차 점검)
   refineGbValuationPresent(data as Parameters<typeof refineGbValuationPresent>[0], ctx); // 일반건물 서브객체 필수 (gb-without-valuation-subobject)
   refineGbPropertyRequired(data, ctx); // 일반건물 I1·I3·X1·Z4·Z5·C1~C4 (2차 점검)
@@ -666,34 +661,4 @@ export function refineAmendmentInputs(amendment: AmendmentLike | undefined, ctx:
     issue(["amendment", "amendedFilingDate"], "§48② 자동감면 산정에는 수정신고일이 필요합니다");
   if (a.applyLatePaymentPenalty && !a.amendedPaymentDate)
     issue(["amendment", "amendedPaymentDate"], "납부지연가산세 산정에는 수정신고 납부(예정)일이 필요합니다");
-}
-
-/**
- * 다필지 × 이월과세(증여) 거부 — 다필지 분기가 §97의2를 읽지 않아 조용히 무시했다(계획서 `docs/00-pm/parcel-carryover-gift.plan.md` Q-1 a).
- * 단건·함께 양도 주 자산용(컴패니언은 `parcels` 채널이 없고 다건은 `parcels` 자체를 거부한다). ⑧과 같은 문구.
- */
-function refineParcelNoCarryover(data: { parcels?: ReadonlyArray<unknown>; acquisitionCause?: string }, ctx: z.RefinementCtx): void {
-  if (isParcelCarryoverRequest(data)) {
-    ctx.addIssue({ code: "custom", path: ["acquisitionCause"], message: PARCEL_CARRYOVER_UNSUPPORTED_MESSAGE });
-  }
-}
-
-/** 다필지 × 부담부증여 거부 — 필지 취득가액에 §159①1호 채무비율이 빠진다(근거·실측은 `parcel-burdened-gift-scope.ts`). ⑧과 같은 문구. */
-function refineParcelNoBurdenedGift(data: Parameters<typeof isParcelBurdenedGiftRequest>[0], ctx: z.RefinementCtx): void {
-  if (isParcelBurdenedGiftRequest(data)) ctx.addIssue({ code: "custom", path: ["transferType"], message: PARCEL_BURDENED_GIFT_UNSUPPORTED_MESSAGE });
-}
-
-/** 다필지(여러 필지) 계산은 토지만 지원한다 — ④·⑤와 같은 범위. */
-export const PARCELS_LAND_ONLY_MESSAGE = "여러 필지로 나눠 계산하는 기능은 토지만 지원합니다 — 토지가 아닌 자산에는 필지 목록(parcels)을 보내지 마세요.";
-
-/**
- * 비토지 + `parcels` 거부 — 엔진 다필지 분기(`transfer-tax-multi-parcel-branch.ts`)는 `parcels` 유무만 보고 `propertyType`을 보지 않아,
- * 주택 요청에 `parcels`가 붙으면 토지·건물 분리 계산과 파트 이월과세가 통째로 빠졌다(실측 mock 172,260,000 → 341,010,000).
- * 일반건물은 경로가 먼저 갈라져 받아 놓고 무시했다(침묵 strip). 화면은 보내지 않는다 — ④는 `assetKind === "land"`일 때만 싣는다.
- * 계획서 `docs/00-pm/parcel-non-land-api-reject.plan.md` Q-1 a.
- */
-function refineParcelLandOnly(data: { parcels?: ReadonlyArray<unknown>; propertyType?: string }, ctx: z.RefinementCtx): void {
-  if ((data.parcels?.length ?? 0) > 0 && data.propertyType !== "land") {
-    ctx.addIssue({ code: "custom", path: ["parcels"], message: PARCELS_LAND_ONLY_MESSAGE });
-  }
 }

@@ -31,7 +31,8 @@ import { toEngineCommercialBuildingValuation } from "@/lib/api/commercial-valuat
 import type { TransferTaxItemInput } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { toEngineRedevelopment } from "./engine-input";
 import { withRedevCommonExpense } from "./engine-input";
-import { withCommonExpenseInDeclaredChannel } from "./engine-input";
+import { withAllocatedCommonExpense } from "./engine-input";
+import { toEngineParcels } from "./route-parcels";
 import { withMixedUseCommonExpense } from "./engine-input";
 import { buildGbCompanionItems } from "./general-building-part-cards";
 import { buildMixedUseCompanionItems } from "./mixed-use-part-cards";
@@ -300,6 +301,7 @@ export function buildCompanionEngineInputs(
      * ⚠️ 스프레드를 **맨 앞에** 둔다 — 아래 명시 매핑(`acquisitionDate`·`expenses` 등)이 이긴다.
      */
     ...splitFields,
+    parcels: toEngineParcels(c.parcels),
     propertyType,
     transferPrice: a.allocatedSalePrice,
     totalPropertyTransferPrice: c.totalPropertyTransferPrice,
@@ -558,8 +560,8 @@ export function buildCompanionEngineInputs(
     );
   }
 
-  // 총 양도비 몫을 엔진이 읽는 칸에 — 겸용·일반건물은 위에서 각자 처리했다(Q-5 · `withCommonExpenseInDeclaredChannel`).
-  const plainEngine = withCommonExpenseInDeclaredChannel(companionEngine, a.allocatedCommonExpense);
+  // 총 양도비 몫을 엔진이 읽는 칸에 — 겸용·일반건물은 위에서 각자 처리했다(Q-5 · 주 자산과 같은 함수).
+  const plainEngine = withAllocatedCommonExpense<TransferTaxItemInput>(companionEngine, a.allocatedCommonExpense);
 
   // G-2 한도 초과 split (세율 축 — 영 §167의5)
   if (ctx.primaryCtxForSplit) {

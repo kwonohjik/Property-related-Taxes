@@ -632,6 +632,7 @@ export function computeTransferPerAssetSummary(
       // 엔진이 자산별로 **실제 차감한** 필요경비 — 안분 결과(`allocatedExpenses`)는 입력 경비만
       // 담고 개산공제(§163⑥)는 그 뒤 단건 엔진이 더하므로, 추계 자산에서 0으로 보였다(F-14).
       expense = gbBundledBgCards?.n ? gbBundledBgCards.exp : (bundledEcho?.exp ?? bundledMatch.allocatedExpenses) + (purchased?.exp ?? 0);
+      if (bundledEcho) expensePending = false; // 다필지 환산 필지의 개산공제까지 확정된 값이다
     } else if (bundledCards) {
       // 자산카드 분해(일반건물) — 카드별 필요경비 합(개산공제 포함).
       expense = bundledCards.exp;
