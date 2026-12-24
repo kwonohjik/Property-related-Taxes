@@ -97,12 +97,13 @@ export function assertDonorBuiltInput(rawInput: TransferTaxInput, ct: Ct): void 
   // 일반건물 건물 카드(PR-5a)는 토지·건물이 카드로 이미 나뉘어 건물분 안분 입력(housing)이 필요 없다 — 받으면 조용히 무시되므로 던진다
   if (rawInput.propertyType === "general_building_unit" && db.housing)
     invalid(`일반건물 건물 카드의 증여자 신축·증축 가산세(${law})에는 일체 주택 건물분 입력(housing)을 보낼 수 없습니다.`, "carryoverTaxation.donorBuilt.housing");
-  // 「건물(토지 제외)」 — 건물분 입력은 신축만 받는다(증축은 증축 부분 기준 · Q-6 a). 영 §164⑨1호 공익수용은 그 특례의 양도 당시 기준시가가 ㎡당 단가로
-  //   정해져 토지분·건물분으로 나누는 규칙을 확인하지 않았다(본인 신축 `unreachableReason`과 같은 제외 — 계획서 donor-built-114-2-penalty-land-base §14.7).
+  // 「건물(토지 제외)」 — 건물분 입력은 신축만 받는다(증축은 증축 부분 기준 · Q-6 a). 영 §164⑨1호 공익수용 특례가 **실제로 발동하면**(보상액이 있어 환산 분모가
+  //   ㎡당 단가로 정해짐) 토지분·건물분으로 나누는 규칙을 확인하지 않았다(본인 신축 `unreachableReason`과 같은 제외 — 계획서 donor-built-114-2-penalty-land-base §14.7).
+  //   양도 원인만 공익수용이고 1호가 발동하지 않으면(보상액 없음 — 분모 = 일반 기준시가) 일반과 같다(리뷰 반영 §15.7 · ⑤④⑧ `donorBuiltBuildingBase`와 같은 사실).
   if (rawInput.propertyType === "building" && db.housing) {
     if (db.buildingType === "extension")
       invalid(`건물(토지 제외) 증축의 가산세(${law})는 증축한 부분의 기준시가로 구합니다 — 건물분 안분 입력(housing)은 신축에만 보냅니다.`, "carryoverTaxation.donorBuilt.housing");
-    if (rawInput.transferCause === "public_expropriation")
+    if (resolveConversionDenominatorAtTransfer(rawInput).expropriationValuationDetail)
       invalid(
         `건물(토지 제외)의 공익수용 특례(${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})에서는 건물분 안분 입력(housing)을 받지 않습니다 — 그 특례의 양도 당시 기준시가는 ㎡당 단가로 정해져 토지분·건물분으로 나누는 규칙을 확인하지 않았습니다(${law}).`,
         "carryoverTaxation.donorBuilt.housing",

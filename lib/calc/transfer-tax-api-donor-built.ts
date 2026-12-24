@@ -48,7 +48,7 @@ export function buildDonorBuiltPayload(asset: AssetForm, ctx: DonorBuiltScopeCtx
           extensionStdPriceAtAcquisition: pos(parseAmount(c.donorBuiltExtensionStdPrice)),
         }
       : {}),
-    ...(donorBuiltNeedsHousingSplit(asset) ? { housing: buildHousing(asset, ctx, ownershipRatio) } : {}),
+    ...(donorBuiltNeedsHousingSplit(asset, ctx) ? { housing: buildHousing(asset, ctx, ownershipRatio) } : {}),
   };
 }
 

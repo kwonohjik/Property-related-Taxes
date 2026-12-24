@@ -1,6 +1,6 @@
 # 「건물(토지 제외)」 신축 자산 — 소득세법 §114조의2 가산세 기준에 부수토지가 들어감 (본인 신축 · 이월과세 증여자 신축) · 수정 계획서
 
-- 상태: **사용자 결정 2026-12-24 모두 권장안 · 구현 §14 · §15** (PR-1 본인 신축 §14 · 리뷰 반영 §14.7 / PR-2 이월과세 증여자 신축 §15 — PR-1 위에 쌓은 별도 PR)
+- 상태: **사용자 결정 2026-12-24 모두 권장안 · 구현 §14 · §15** (PR-1 본인 신축 §14 · 리뷰 반영 §14.7 / PR-2 이월과세 증여자 신축 §15 · 리뷰 반영 §15.7 — PR-1 위에 쌓은 별도 PR)
 - 버전: v1.1 (v1.0 검토 반영 — §13 「검토 반영(v1.1)」)
 - 날짜: 2026-12-24
 - 사용자 지시: 「수정계획서 작성해」 — V-10 리뷰 후속(§13.7 (2))에서 확인만 하고 고치지 않은 결함을 이 계획서로 따로 다룬다.
@@ -402,7 +402,7 @@ PR-2 — `__tests__/api/transfer.route.carryover-donor-built-building-base.ancho
 | V-11 | `selfBuiltLandStdAtTransfer`(일부 면적 시나리오는 `acquisitionArea` 사용)와 F-2 양도 당시 토지분 기록이 건물에서 같은 값인지 | PR-1 착수 시 |
 | V-13 | 기본안 술어(새 import 없음)가 기존 술어(`buildingStdTwoPartsApplies` · `buildingStdTransferTwoPartsApplies`)와 같은 집합인지 — 특히 날짜 플래그 원본 vs 정규화 사본(`normalizeBuildingCauseInputs`) | 착수 시 parity anchor |
 | V-14 | 영 §176의2 본문(환산 분모의 양도 당시 기준시가 위임) — V-10 계획서 V-7과 같은 질문 | Q-5 (a)를 고를 때만 착수 조건 |
-| V-15 | (리뷰 반영 §14.7) 본인 신축 건물 × 환산 × 영 §164⑨1호 공익수용의 가산세 기준 — 자산 전체 + ⑤ 고지로 둘지, 건물분으로 바꿀지 | 사용자 확인 필요(Q-1 a를 좁힘) |
+| V-15 | (리뷰 반영 §14.7) 본인 신축 건물 × 환산 × 영 §164⑨1호 공익수용의 가산세 기준 — 자산 전체 + ⑤ 고지로 둘지, 건물분으로 바꿀지. 이월과세 증여자 신축(PR-2)은 1호가 **실제로 엔진에 닿는** 자산에만 해당한다 — 화면 경로에서는 보통 닿지 않는다(§15.7) | 사용자 확인 필요(Q-1 a를 좁힘) |
 | V-16 | (리뷰 반영 §14.7.4) 건물 × 영 §164⑨1호 ㎡당 단가 트랙 분모가 토지 ㎡당 단가 × 면적인 것 — 이 PR 전부터 있던 동작 | 확인 필요 · 범위 밖 |
 
 ## 12. 실측 probe 목록 (모두 지움)
@@ -748,14 +748,79 @@ madge(`npx madge --circular --extensions ts,tsx --ts-config tsconfig.json lib co
 ### 15.5 계획과 달라진 점
 
 - **양도 당시 두 칸은 ③ 증여자 신축 카드 (나)가 그린다.** §4.4 ⑤는 「판매 블록이 그리므로 다시 그리지 않는다」고 적었다. DOM으로 보니 판매 블록이 두 칸을 그리는 것은 함께 양도·안분일 때뿐이고, 단건·함께 양도 구분 기재에는 칸이 없었다(V-3). 그래서 일체 주택처럼 (나)가 정본이 되고, 판매 블록은 PR-1 매수·환산 건물과 같은 모양(읽기 전용 합계 + 안내)으로 바꿨다. 안분 키(합계)는 `withBuildingStdTotals`가 같은 칸에서 그대로 쓴다(DB-2 · BA-4 키 340,000,000).
-- **영 §164⑨1호 공익수용 건물은 범위에서 뺐다**(엔진 거부 · 범위 `"expropriation_excluded"` · ⑤ 고지). PR-1 리뷰 반영(§14.7)과 같은 이유다 — 건물의 1호 분모는 ㎡당 단가 트랙이라 토지분·건물분 비율로 나누는 근거를 확인하지 않았다. 2호 공매·경락은 일체 주택과 같은 규칙으로 받는다(DB-6d). 이 제외는 사용자 결정 Q-1 (a)를 좁힌 것이라 V-15와 같은 질문(**사용자 확인 필요**)이다.
+- **영 §164⑨1호 공익수용 건물은 범위에서 뺐다**(엔진 거부 · 범위 `"expropriation_excluded"` · ⑤ 고지). PR-1 리뷰 반영(§14.7)과 같은 이유다 — 건물의 1호 분모는 ㎡당 단가 트랙이라 토지분·건물분 비율로 나누는 근거를 확인하지 않았다. 2호 공매·경락은 일체 주택과 같은 규칙으로 받는다(DB-6d). 이 제외는 사용자 결정 Q-1 (a)를 좁힌 것이라 V-15와 같은 질문(**사용자 확인 필요**)이다. → 리뷰 반영 §15.7에서 «양도 원인이 공익수용»이 아니라 «1호가 엔진에 닿는 자산»으로 더 좁혔다.
 - **증축 + `housing`은 엔진이 거부한다**(DB-6b). §4.4는 「보내지 않으면 종전」만 적었다. 증축은 증축 부분 기준(Q-6 a)이라 받은 `housing`을 쓸 데가 없어, 조용히 무시하지 않고 막았다(엔진 주석의 「입력 거부 — 조용히 무시하지 않는다」 규칙). 화면 경로는 ④가 싣지 않는다.
 
 ### 15.6 남은 한계
 
-1. 1호 공익수용 건물은 자산 전체 기준 + ⑤ 고지다(V-15와 같은 사용자 확인 필요). 결과 화면·PDF에는 고지가 없다(echo 없는 경로).
+1. 1호가 엔진에 닿는 공익수용 건물은 자산 전체 기준 + ⑤ 고지다(V-15와 같은 사용자 확인 필요 · §15.7에서 범위를 좁힘). 결과 화면·PDF에는 고지가 없다(echo 없는 경로).
 2. 직접 API에서 건물을 보내면서 `housing`을 빼면 종전 기준(자산 전체)이다(Q-7 a · DB-6).
 3. 양도 당시 토지분 + 건물분 ≠ 이월과세 환산 분모이면 환산 분모를 비례로 나눈다(Q-5 b · DB-4 — 건물분 56,666,667 ≠ 6천만). §2.B-3(V-10 계획서) 결정이 나면 따른다.
 4. 옛 저장값(구분 칸 3개 빈칸)은 ⑧이 막는다 — 이력 재계산 때 입력을 더 요구한다(R-3 · DB-3b).
 5. 증축의 구분 기재 차이(Q-6 a) · 부담부증여 K-5/K-7 건물(V-5) · GB 건물 카드(V-4)는 범위 밖 그대로다.
 6. 정면 해석례 미확보(V-1) — 결과 고지에 「확인 필요」를 한 번 둔다.
+
+### 15.7 리뷰 반영 (2026-12-24) — 1호 공익수용 제외를 «1호가 엔진에 닿는 자산»으로 좁힘
+
+**지적(확인됨)**: `donorBuiltBuildingBase`가 양도 원인(`transferCause === "public_expropriation"`)만 보고 `"expropriation_excluded"`를 돌려줬다. 그런데 이월과세 화면 경로에서는 1호가 엔진에 닿지 않는다.
+- 이유: 수용 블록(⑤ `ExpropriationBlock`)·⑧·④의 보상액 게이트는 `isExprPerSqmRequired` → `convertsAtAssetLevel`(`lib/calc/expropriation-required-gate.ts:89-91`)이고, 사실 어댑터 `exprFactsFromAsset`는 **자산 수준** `asset.useEstimatedAcquisition`을 읽는다(`lib/calc/transfer-tax-validate-expropriation.ts:50`). 이월과세는 환산 표시가 `carryover.useEstimatedAcquisition`에 있어 자산 수준 플래그가 꺼져 있다. 그래서 보상 칸이 뜨지 않고, ④가 보상액을 싣지 않으며, 엔진 `applyExpropriationValuation`은 보상액이 0이라 null이다(`lib/tax-engine/transfer-tax-expropriation-valuation.ts:112-127`). 환산 분모는 일반 기준시가 3억 4천만 그대로다.
+- 실측(임시 probe · 지움): DB-1 시료 + 공익수용 + 숨은 보상액(㎡당 200만 · 보상 기초 250만) → ⑧ 통과 · 와이어에 보상액 없음 · `donorBuilt.housing` 없음 · route 200 · 기준 312,500,000 / 가산세 15,625,000(공익수용이 아니면 46,875,000 / 2,343,750). ⑤는 «㎡당 단가로 정한다»는 고지를 띄웠는데 계산은 그렇지 않았다.
+- PR-1(본인 신축 §14.7)은 자산 수준 환산 플래그가 켜져 있고 ⑧이 보상액을 요구하므로 1호가 실제로 닿는다 — 그쪽은 고치지 않았다.
+
+**수정** — ⑤·④·⑧과 엔진이 같은 사실(«1호가 엔진에 닿는가»)을 읽게 했다.
+
+| 지점 | 파일:줄 | 내용 |
+|---|---|---|
+| ④⑤⑧ 범위 | `lib/calc/donor-built-scope.ts:65-69` | `donorBuiltBuildingBase(asset, ctx)` — `exprCompensationSendGates(asset, ctx.transferDate, ctx.isNonPrimary).perSqm`(④가 보상액을 싣는 조건 = ⑤ 보상 칸 · ⑧ 필수 요구와 같은 술어)이 참일 때만 `"expropriation_excluded"`, 아니면 `"split"`. import 1개 추가(`:17`) |
+| ④⑤⑧ 범위 | 같은 파일 `:49` · `:76` | `donorBuiltNeedsHousingSplit(asset, ctx)` · `donorBuiltBuildingTransferPartsInSection`이 양도일·위치를 넘긴다 |
+| ⑧ | `lib/calc/transfer-tax-validate-donor-built.ts:48` | 양도일·위치 전달 |
+| ④ | `lib/calc/transfer-tax-api-donor-built.ts:51` | `ctx` 전달 |
+| ⑤ | `components/calc/transfer/CarryoverDonorBuiltSection.tsx:99` · `:101` | 양도일·위치 전달 · 주석 정정 |
+| 엔진 | `lib/tax-engine/transfer-tax-carryover-donor-penalty.ts:100-112` | 건물 + `housing` 거부 조건을 «양도 원인 공익수용»에서 «`resolveConversionDenominatorAtTransfer(rawInput).expropriationValuationDetail`이 있음(1호 분모가 실제로 발동)»으로. 보상액 없는 공익수용 + `housing`은 일반과 같다 |
+
+madge(`npx madge --circular --extensions ts,tsx --ts-config tsconfig.json lib components app`): 수정 전 **1220** · 수정 뒤 **1220**(같음 — 새 간선은 이미 같은 순환 묶음 안이다, R-5). `lib/calc/building-std-two-parts.ts`는 고치지 않았다.
+
+**테스트** (anchor를 먼저 쓰고 수정 전 실패 확인 · 소스 5파일만 되돌려 다시 재고 `git apply`로 복원 · `git diff` 같음)
+
+| 파일 | 건 | 내용 | 수정 전 |
+|---|---|---|---|
+| `__tests__/api/transfer.route.carryover-donor-built-building-base.anchor.test.ts` DB-8a | 1 | 화면 경로 + 공익수용 + 숨은 보상액 → 보상액 미전송 · `housing` 전송 · route 200 · [기준, 가산세, 결정세액, totalTax] = [46,875,000, 2,343,750, 53,487,400, 61,414,265] · `sec164_9` 없음 | 실패(`housing` 없음 · 312,500,000 / 15,625,000) |
+| 같은 파일 DB-8b | 1 | 대조 — 자산 수준 환산 잔재가 켜져 1호가 닿으면: 보상액 빈칸은 ⑧이 `compensationPerSqm` 지목 · 채우면 보상액 전송 · `housing` 미전송 · route 200 · 531,250,000 / 26,562,500(종전 동작 그대로) | 통과(대조) |
+| 같은 파일 DB-8b2 | 1 | 대조 — 1호가 닿는 자산은 화면에 없는 구분 칸 3개를 ⑧이 요구하지 않는다 | 통과(대조) |
+| 같은 파일 DB-8c | 1 | 직접 API — 건물 + `housing` + 공익수용 · 보상액 없음 → 200 · 46,875,000 / 2,343,750 | 실패(400) |
+| `__tests__/calc/donor-built-building-scope-parity.anchor.test.ts` | 기존 2건 보강 | 격자(1,152칸)는 양도일을 넘긴다. 경로 판정: 공익수용 + 자산 수준 환산 꺼짐 → `"split"` · 켜짐 → `"expropriation_excluded"` · 양도일 2009-02-03 → `"split"` | 실패(`"expropriation_excluded"`) |
+| `__tests__/components/building-std-donor-built-card.anchor.test.tsx` | 기존 1건 → 2건 | 화면 경로(자산 수준 환산 꺼짐): 보상 칸 0 · 고지 0 · 구분 칸 1 · 건물분 칸 1 / 대조(잔재 켜짐): 보상 칸 1 · 고지 1 · 구분 칸 0 · 건물분 칸 1 | 실패([0, 1, 0, 1]) |
+
+수정 전 합계: 세 파일 31건 중 **4건 실패 / 27건 통과**(대조군 DB-8b · DOM 잔재 대조 등은 통과). DB-8b2는 뮤테이션 N6을 잡으려고 뒤에 더했다(수정 전에도 통과하는 대조군).
+
+기대값을 바꾼 기존 테스트(의도한 이유 — 1호가 닿지 않는 공익수용은 일반과 같다):
+- parity `건물 경로 판정`: `donorBuiltBuildingBase(공익수용)` `"expropriation_excluded"` → **`"split"`** · `donorBuiltNeedsHousingSplit(공익수용)` false → **true**(자산 수준 환산 꺼짐 시료). 켜짐 시료는 종전 값을 그대로 단언한다.
+- DOM `영 §164⑨1호 공익수용`: [구분 칸, 고지] = [0, 1] → **[1, 0]**. 고지는 잔재 켜짐 대조 행으로 옮겼다.
+
+뮤테이션(파이썬 치환 → 대상 4파일 실행 → 원복 · 원복 뒤 `git diff` 같음) — **9건 모두 잡힘**:
+
+| # | 뮤테이션 | 잡은 anchor |
+|---|---|---|
+| N1 | 범위 술어를 양도 원인만으로 되돌림 | parity 경로 판정 · DB-8a · DOM 화면 경로 |
+| N2 | 범위 술어를 항상 `"split"`으로 | parity · DB-8b · DB-8b2 · DOM 대조 |
+| N3 (= 기존 M-27) | 엔진 1호 거부 제거 | DB-6c |
+| N4 | 엔진 거부를 양도 원인만으로 되돌림 | DB-8a · DB-8c |
+| N5 (= 기존 M-32) | ⑤ 1호 고지 제거 | DOM 대조 |
+| N6 | ⑧이 양도일을 넘기지 않음 | DB-8b2 |
+| N7 | ④가 `ctx`를 넘기지 않음 | DB-8b |
+| N8 · N9 | ⑤ 두 호출이 양도일을 넘기지 않음 | DOM 대조 |
+
+바뀐 시료 값(옛 → 새): DB-8a(D2 + 공익수용 · 화면 경로) 기준 312,500,000 → **46,875,000** · 가산세 15,625,000 → **2,343,750** · totalTax 76,023,640 → **61,414,265** · 결정세액 53,487,400 그대로. DB-8c 직접 API 400 → **200**(46,875,000 / 2,343,750). 그 밖의 기존 시료 값은 바뀌지 않았다.
+
+실행:
+- 대상 묶음(이름에 donor-built · self-built · 114-2 · building-std · building-sale · 164-9 · carryover-donor · expropriation이 든 테스트 157파일): **1,904건 통과**.
+- `npx tsc --noEmit -p .`: **0건**.
+- 넓은 회귀 `__tests__/{calc,components,api,lib,stores,tax-engine}` 5,923파일을 150개씩 40묶음으로: **5,922파일 통과 · 1파일 건너뜀 · 77,003건 통과 · 실패 0**(todo 307 · skip 14는 기존 표시 · §15.3의 76,998건 + 이번 5건). 위 두 기대값 변경 외에 바뀐 시료는 없었다.
+- E2E(`E2E_PORT=3102 npx playwright test e2e/carryover-donor-built-114-2.spec.ts e2e/building-std-apportioned-two-parts.spec.ts --retries=0 --workers=1`): **12건 통과**(회귀 확인 · headless). 이번 리뷰 반영용 새 E2E는 만들지 않았다 — 계획서 E2E 목록에 없고, 화면 경로는 DOM anchor(실제 `CompanionAssetCard` 마운트)와 route anchor DB-8a가 고정한다. 사람이 브라우저로 직접 본 확인은 아니다.
+- 임시 probe(`__tests__/api/_probe/`)는 지웠다.
+
+**V-15 정정**: §15.5·§15.6이 적은 «1호 공익수용 건물은 자산 전체 기준»은 PR-1과 같은 전제(1호가 닿는다)에서만 맞다. 이월과세 화면 경로는 보통 1호가 닿지 않으므로 V-15 질문의 대상은 «1호가 엔진에 닿는 이월과세 건물»뿐이다.
+
+**범위 밖 — 기존 결함 후보(기록만 · 고치지 않음)**:
+1. 이월과세(`carryover_gift`) 자산은 화면에서 영 §164⑨1호 보상액을 넣을 길이 없다 — 수용 블록의 보상 칸 게이트가 자산 수준 환산 플래그를 읽기 때문이다(`expropriation-required-gate.ts:89-91` · `transfer-tax-validate-expropriation.ts:50`). 증여자 환산취득가액에 1호가 적용되어야 하는지는 **확인 필요**(법령 해석 · 이 계획서 범위 밖). 그래서 이월과세에서 1호가 닿는지는 증여자 신축 여부와 무관하게 숨은 자산 수준 플래그에 달려 있다.
+2. 매매(환산 켬) → 이월과세로 원인을 바꾸면 자산 수준 `useEstimatedAcquisition`이 남을 수 있다 — 원인 전환 patch `giftEstimationClearPatch`는 증여·상속일 때만 비운다(`lib/calc/transfer-tax-split-acq-mode.ts:147`). 남으면 보상 칸이 뜨고 1호가 닿는다(DB-8b가 그 동작을 고정). 실제 화면 조작으로 이 상태가 생기는지(다른 정리 경로 · 저장 후 다시 열기 `migrateAsset`)는 **확인 필요**.

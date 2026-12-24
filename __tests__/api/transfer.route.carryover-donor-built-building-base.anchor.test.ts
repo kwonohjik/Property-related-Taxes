@@ -274,3 +274,51 @@ describe("DB-7 엔진 입력 검사(직접 호출 방어선 — ⑫ 뒤)", () =>
     expect(() => assertDonorBuiltInput(i, i.carryoverTaxation!)).not.toThrow();
   });
 });
+
+/**
+ * 리뷰 반영(계획서 §15.7) — 영 §164⑨1호 공익수용 제외는 **1호가 엔진에 닿을 때만**이다.
+ * 이월과세 화면 경로는 환산 표시가 `carryover.useEstimatedAcquisition`에 있어 자산 수준 환산 플래그가 꺼져 있다 — 수용 블록(⑤)의 보상 칸이
+ * 뜨지 않고 ④가 보상액을 싣지 않아 1호가 발동하지 않는다(환산 분모 = 일반 기준시가 3억 4천만). 그런데도 양도 원인만 보고 자산 전체 기준을 썼다.
+ */
+const EXPR = { transferCause: "public_expropriation", compensationPerSqm: "2000000", compensationBasisStdPrice: "2500000" } as Partial<AssetForm>;
+describe("DB-8 영 §164⑨1호 공익수용 — 제외는 1호가 실제로 닿을 때만 (리뷰 반영 §15.7)", () => {
+  it("DB-8a 화면 경로(자산 수준 환산 꺼짐 · 숨은 보상액 잔재) — 보상액 미전송 · housing 전송 · 건물분 46,875,000 / 2,343,750 (수정 전 312,500,000 / 15,625,000)", async () => {
+    const f = single(typed(1, { ...BUILT(), ...EXPR }, PARTS()));
+    expect(firstIssue(f)).toBeNull();
+    const b = await body(f);
+    expect(b.transferCause).toBe("public_expropriation");
+    expect(b.compensationPerSqm).toBeUndefined();
+    expect(b.compensationBasisStdPrice).toBeUndefined();
+    expect(b.carryoverTaxation.donorBuilt.housing).toEqual(HOUSING_WIRE);
+    const { status, json } = await route(b);
+    expect(status, JSON.stringify(json.error)).toBe(200);
+    const r = json.data.result as B;
+    expect(pick(r)).toEqual([46_875_000, 2_343_750, 53_487_400, 61_414_265]);
+    expect(echoOf(r)?.housingSplit).toMatchObject({ transferBuilding: 40_000_000 });
+    expect(echoOf(r)?.housingSplit).not.toHaveProperty("sec164_9");
+  });
+  it("DB-8b 대조 — 자산 수준 환산 잔재가 켜져 1호가 실제로 닿으면(⑧이 보상액 요구 · ④ 전송) 종전 기준 그대로 · housing 미전송", async () => {
+    const empty = single(typed(1, { ...BUILT(), useEstimatedAcquisition: true, transferCause: "public_expropriation" } as Partial<AssetForm>, PARTS()));
+    expect(firstIssue(empty)?.field).toBe("compensationPerSqm");
+    const f = single(typed(1, { ...BUILT(), useEstimatedAcquisition: true, ...EXPR } as Partial<AssetForm>, PARTS()));
+    expect(firstIssue(f)).toBeNull();
+    const b = await body(f);
+    expect([b.compensationPerSqm, b.compensationBasisStdPrice]).toEqual([2_000_000, 2_500_000]);
+    expect(b.carryoverTaxation.donorBuilt).not.toHaveProperty("housing");
+    const { status, json } = await route(b);
+    expect(status, JSON.stringify(json.error)).toBe(200);
+    expect(pick(json.data.result).slice(0, 2)).toEqual([531_250_000, 26_562_500]);
+  });
+  it("DB-8b2 대조 — 1호가 닿는 자산은 화면에 없는 구분 칸 3개를 ⑧이 요구하지 않는다(⑤·④와 같은 술어 · 양도일 전달)", () => {
+    const f = single(typed(1, { ...BUILT({ donorBuiltLandPricePerSqm: "", donorBuiltLandArea: "", donorBuiltBuildingStdAtAcq: "" }), useEstimatedAcquisition: true, ...EXPR } as Partial<AssetForm>, PARTS()));
+    expect(firstIssue(f)).toBeNull();
+  });
+  it("DB-8c 직접 API — 건물 + housing + 공익수용이지만 보상액 없음(1호 미발동) → 200 · 건물분 46,875,000 / 2,343,750 (수정 전 400)", async () => {
+    const b = await body(single(typed(1, BUILT(), PARTS())));
+    b.carryoverTaxation.donorBuilt = { ...b.carryoverTaxation.donorBuilt, housing: HOUSING_WIRE };
+    b.transferCause = "public_expropriation";
+    const { status, json } = await route(b);
+    expect(status, JSON.stringify(json.error)).toBe(200);
+    expect(pick(json.data.result).slice(0, 2)).toEqual([46_875_000, 2_343_750]);
+  });
+});

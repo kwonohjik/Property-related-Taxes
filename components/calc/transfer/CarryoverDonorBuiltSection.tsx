@@ -96,9 +96,9 @@ export function CarryoverDonorBuiltSection({ mode = "whole", bgBundled = false, 
   // 건물 파트·일반건물은 기준시가가 이미 토지·건물로 나뉘어 있다. 부담부증여 일체 주택은 §159 스텝의 건물 자리가 주택 전체(토지 포함)라
   // **신축이면** 건물분 안분 입력을 받는다(V-7 · ④ `bgDonorBuiltNeedsHousing`·⑧과 같은 조건 — 증축은 증축 부분 기준이 따로 있다).
   const isExtension = c.donorBuiltType === "extension";
-  const housing = !part && !gb && donorBuiltNeedsHousingSplit(asset) && (!bg || c.donorBuiltType === "new");
-  // 「건물(토지 제외)」 신축 — 기준시가 = 토지분 + 건물분이라 같은 칸으로 건물분만 기준으로 한다(PR-2 · Q-4 a). 1호 공익수용은 칸 없이 고지만(종전 기준).
-  const buildingBase = !part && !gb && !bg ? donorBuiltBuildingBase(asset) : undefined;
+  const housing = !part && !gb && donorBuiltNeedsHousingSplit(asset, { transferDate, isNonPrimary: isNonPrimaryAsset }) && (!bg || c.donorBuiltType === "new");
+  // 「건물(토지 제외)」 신축 — 기준시가 = 토지분 + 건물분이라 같은 칸으로 건물분만 기준으로 한다(PR-2 · Q-4 a). 영 §164⑨1호가 엔진에 닿는 자산(④가 보상액을 싣는다)은 칸 없이 고지만(종전 기준 · 리뷰 반영 §15.7).
+  const buildingBase = !part && !gb && !bg ? donorBuiltBuildingBase(asset, { transferDate, isNonPrimary: isNonPrimaryAsset }) : undefined;
   const building = buildingBase === "split";
 
   return (
