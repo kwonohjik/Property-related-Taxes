@@ -337,6 +337,7 @@ export function UnlistedStockV2Card({
         totalShares={input.totalShares}
         ownedShares={input.ownedShares}
         isRealEstateHeavy={input.isRealEstateHeavy}
+        netAssetOnlyReasons={input.netAssetOnlyReasons}
         netAssetOnlyReason={input.netAssetOnlyReason}
         isMaxShareholder={input.isMaxShareholder}
         companySize={input.companySize}

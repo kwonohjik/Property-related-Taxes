@@ -9,6 +9,7 @@
  * Design: docs/02-design/features/inheritance-unlisted-stock-besshi-2025-revision.engine.design.md §5.2·5.3·5.4
  */
 
+import { netAssetOnlyReasonsOf } from "@/lib/tax-engine/property-valuation/net-asset-only-reasons";
 import type {
   UnlistedStockValuationInput,
   UnlistedStockValuationResult,
@@ -32,7 +33,7 @@ export interface Page1CoverSectionProps {
 }
 
 export function Page1CoverSection({ input, result, taxKind }: Page1CoverSectionProps) {
-  const reason = input.netAssetOnlyReason;
+  const reasons = netAssetOnlyReasonsOf(input);
   const capitalDisplay = resolveCapitalDisplay(input.capital, input.faceValuePerShare, input.totalShares);
   const treasuryNotes = result ? buildTreasuryFormNotes(input, result) : [];
   return (
@@ -84,7 +85,7 @@ export function Page1CoverSection({ input, result, taxKind }: Page1CoverSectionP
               <td className="border border-black p-1 w-12 text-center font-mono">
                 {row.deleted
                   ? "—"
-                  : reason === row.reason || (row.reason === "lt3y" && !!result?.section54_4_2ByBusinessStart)
+                  : (row.reason && reasons.includes(row.reason)) || (row.reason === "lt3y" && !!result?.section54_4_2ByBusinessStart)
                     ? "[v]"
                     : "[ ]"}
               </td>
