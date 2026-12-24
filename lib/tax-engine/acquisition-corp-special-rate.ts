@@ -26,15 +26,15 @@ const pct = (r: number) => `${(r * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
 
 /**
  * 공유물분할 + §13②(판정된 §13② · 2020.8.12. 전 취득 주택의 종전 §13② · 사용자가 직접 표시한 §13②) → §13② 비해당 처리.
- * `ignoreUserMetro`이면 호출처가 사용자 표시도 §13② 판단에서 뺀다. 사치성이 실제로 걸리면 건드리지 않는다(§13⑦ 경로 불변).
+ * `ignoreUserMetro`이면 호출처가 사용자 표시도 §13② 판단에서 뺀다. 사치성이 걸려도 같다 — §13② 비해당이라 §13⑦(②+⑤)이 성립하지 않고 §13⑤만 남는다(사용자 결정 2026-12-24).
  * 현행 §11①8호 주택(§13② 괄호 → §13의2①1호)은 대상이 아니다 — §13의2 경로 불변.
  */
 export function resolveCoOwnershipSplitMetroException(
   corp: CorpSurchargeResult,
   specialType: string | undefined,
-  ctx: { userMarkedCorpMetro?: boolean; luxuryApplies: boolean; pre17473Housing: boolean; onerousHousing: boolean },
+  ctx: { userMarkedCorpMetro?: boolean; pre17473Housing: boolean; onerousHousing: boolean; luxuryApplies?: boolean },
 ): { corp: CorpSurchargeResult; notice?: string; ignoreUserMetro?: boolean } {
-  if (specialType !== "co_ownership_split" || ctx.luxuryApplies) return { corp };
+  if (specialType !== "co_ownership_split") return { corp };
   const toggle = ctx.userMarkedCorpMetro === true;
   const judgedMetro = corp.isSurcharged && corp.surchargeType === "metro_corp_5yr";
   const declaredMetro = !corp.isSurcharged &&
@@ -52,7 +52,10 @@ export function resolveCoOwnershipSplitMetroException(
     },
     ignoreUserMetro: true,
     notice:
-      `공유물·합유물 분할(§15①4호) 취득은 대도시 법인 중과(§13②) 대상에서 제외하고 §15① 본문 특례 세율만 적용했습니다 — ` +
+      (ctx.luxuryApplies
+        ? `공유물·합유물 분할(§15①4호) 취득은 대도시 법인 중과(§13②) 대상에서 제외했습니다 — 사치성 재산 중과(§13⑤)만 남아 §13⑦(§13②와 §13⑤ 동시)은 적용하지 않았고, ` +
+          `§15① 본문 특례 세율에 §13⑤ 중과분을 더해 계산했습니다(특례 세율에 §13⑤ 중과분을 더하는 방식은 확인 필요). `
+        : `공유물·합유물 분할(§15①4호) 취득은 대도시 법인 중과(§13②) 대상에서 제외하고 §15① 본문 특례 세율만 적용했습니다 — `) +
       `행정안전부 「지방세관계법 운영 예규」 법13-5 2호(「공유 부동산을 분할함에 따른 취득은 중과세 대상에 해당되지 아니한다」, ` +
       `당초 지분을 초과하는 부분 제외)에 따른 것입니다. 예규는 「중과세 대상에 해당되지 않는 지점」 항목 아래 있어 §13①·② 중 어느 쪽인지 ` +
       `적혀 있지 않으므로 §13② 배제로 읽은 것은 확인 필요입니다. 이 계산은 입력한 취득가액 전부를 당초 지분 이내로 보았고, ` +
