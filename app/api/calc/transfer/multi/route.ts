@@ -31,6 +31,7 @@ import { multiInputSchema } from "@/lib/api/transfer-tax-schema";
 import { toMultiEngineItem } from "./route-property-input";
 import type { TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
 import { computePreliminaryFilingTaxes } from "@/lib/tax-engine/transfer-tax-preliminary-filing";
+import { copyReductionChoice } from "@/lib/tax-engine/transfer-reduction-choice";
 import { GB_BG_SELF_BUILT_NOTICE } from "@/lib/tax-engine/general-building-bg-penalty-signal";
 import { MULTI_SPLIT_CARRYOVER_ASSET_SCOPE_NOTICE } from "@/lib/calc/multi-transfer-support-messages";
 import { expandMultiGeneralBuildings } from "../multi-gb-expansion";
@@ -226,7 +227,9 @@ export async function POST(request: NextRequest) {
     // 자산별 가산세 2-pass — 자산별 단건 엔진 호출 시 결정세액을 사전 계산해 주입.
     // 1차: 가산세 미주입 상태로 자산별 결정세액 산출.
     const computeFiling = (filing: AggregateTransferInput) => {
-      const baseResult = calculateTransferTaxAggregateWithUnits(filing, rates, ratesByTransferDate, gbCarryoverUnits).result;
+      const { result: baseResult, chosen } = calculateTransferTaxAggregateWithUnits(filing, rates, ratesByTransferDate, gbCarryoverUnits);
+      // 가산세 기준(예정신고 세액)도 이 신고가 채택한 감면으로 계산한다(조특법 §127⑦).
+      const preliminaryInputs = filing.properties.map((p, i) => copyReductionChoice(p, chosen[i])) as unknown as TransferTaxInput[];
 
       /**
        * 🔴 가산세 base는 **예정신고 세액**이다 — 집계 1차 pass의 자산별 standalone 값이 아니다(F03).
@@ -240,7 +243,7 @@ export async function POST(request: NextRequest) {
        * 기본공제 배분 순서는 §103②이 「먼저 양도한 자산부터 순서대로」로 **명문화**했다.
        */
       const preliminary = computePreliminaryFilingTaxes(
-        filing.properties as unknown as TransferTaxInput[],
+        preliminaryInputs,
         rates,
         filing.annualBasicDeductionUsed,
         calculateTransferTax,
@@ -250,7 +253,7 @@ export async function POST(request: NextRequest) {
         [
           ...gbPreliminaryUnits(gbExpansion.cardUnits, data.taxYear, rates, ratesByTransferDate, gbCarryoverUnits),
           // 일반건물 카드(채무가 파트 카드에 실린다)는 위 물건 단위가 이미 계산한다 — 카드 하나만 따로 세면 그 물건의 신고가 쪼개진다.
-          ...carryoverDebtPreliminaryUnits(filing.properties as unknown as TransferTaxInput[], data.taxYear, rates, ratesByTransferDate, new Set(gbExpansion.cardUnits.flat())),
+          ...carryoverDebtPreliminaryUnits(preliminaryInputs, data.taxYear, rates, ratesByTransferDate, new Set(gbExpansion.cardUnits.flat())),
         ],
       );
 

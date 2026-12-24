@@ -96,14 +96,20 @@ import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { surchargeDeclarationMatters } from "./transfer-tax-89-2-consequences";
 import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purchase.types";
 import { withAmendment2027Notices } from "./transfer-amendment-2027";
+import { withReductionChoice } from "./transfer-reduction-choice";
 export { calcTax };
 
 export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRatesMap, options?: TransferTaxAcquisitionOptions): TransferTaxResult {
   // STEP 0.471 영 §176조의2④ 비교 내역은 반환 경로(비과세·차손·다필지·§155⑳·정상)와 무관하게 여기 한 곳에서 싣는다.
   const echo: { preDeemedPurchaseDetail?: PreDeemedPurchaseDetail } = {};
-  const r = withAmendment2027Notices(rawInput, calculateTransferTaxCore(rawInput, rates, options, echo), (i) =>
-    calculateTransferTaxCore(i, rates, options, {}),
-  );
+  // §127⑦ — 겹치는 세액감면은 끝까지 계산한 세액으로 고른다.
+  const core = (i: TransferTaxInput, e: typeof echo) =>
+    withReductionChoice(
+      i.reductions,
+      (reductions) => calculateTransferTaxCore(reductions ? { ...i, reductions } : i, rates, options, e),
+      (x) => x.determinedTax + x.localIncomeTax + (x.ruralSurtax ?? 0),
+    );
+  const r = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
   return echo.preDeemedPurchaseDetail ? { ...r, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : r;
 }
 

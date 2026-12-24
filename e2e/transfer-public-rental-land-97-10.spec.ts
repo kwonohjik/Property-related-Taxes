@@ -46,3 +46,14 @@ test("2026-12-01 양도 — 2027년 이후 신고하면 규정을 고른다", as
   expect(r.reductionAmount).toBe(43_693_500);
   await expect(page.getByText("10% — 종전 규정(종합한도에 합산하지 않음)")).toBeVisible();
 });
+
+test("자경농지 감면과 함께 고르면 세액 합계가 작은 쪽을 적용하고 진 감면에 표시한다", async ({ page }) => {
+  await seed(page, "2027-06-01");
+  await page.getByTestId("prl-qualified-0").getByText("예", { exact: true }).click();
+  await page.getByText("자경농지 감면 (§69)").click();
+  await page.getByText("자경 기간 입력").locator("..").locator("input").first().fill("10");
+  const r = await calculate(page);
+  // §69 한도 1억 · 농특세 없음 < §97의10 65,540,250 · 농특세 20%
+  expect([r.reductionTypeApplied, r.reductionAmount]).toEqual(["self_farming", 100_000_000]);
+  await expect(page.getByText(/중복배제 — 아래 감면은/)).toHaveCount(1);
+});
