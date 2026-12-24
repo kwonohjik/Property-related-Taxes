@@ -66,6 +66,7 @@ import { purchasedPartTotals } from "./transfer-per-asset-debt-pieces";
 import { carryoverCardTotals } from "./transfer-per-asset-debt-pieces";
 import { ownershipRatioOf } from "./transfer-per-asset-summary-helpers";
 import { isLumpSumMode } from "./transfer-per-asset-summary-helpers";
+import { visibleAssetAcqFlags } from "@/lib/calc/asset-acq-mode-hidden";
 import { isGbNonActualPart } from "./transfer-per-asset-summary-helpers";
 import { isPlainLumpSumAsset } from "./transfer-per-asset-summary-helpers";
 import { canApportion } from "./transfer-per-asset-summary-helpers";
@@ -169,7 +170,7 @@ export function computeTransferPerAssetSummary(
   const canPreviewEstimated =
     isSingle &&
     !!primary &&
-    primary.useEstimatedAcquisition &&
+    visibleAssetAcqFlags(primary).useEst &&
     !primary.parcelMode &&
     !primary.isMixedUseHouse &&
     (!primary.hasSeperateLandAcquisitionDate || hasStaleSplitInput(primary)) &&
@@ -587,8 +588,8 @@ export function computeTransferPerAssetSummary(
             ? calculateEstimatedAcquisitionPrice(sale, stdAcq, denominator)
             : 0;
       }
-      if (acqPrice === 0 && !result && a.useEstimatedAcquisition) acqPending = true;
-    } else if (acqPrice === 0 && !result && a.useEstimatedAcquisition) {
+      if (acqPrice === 0 && !result && visibleAssetAcqFlags(a).useEst) acqPending = true;
+    } else if (acqPrice === 0 && !result && visibleAssetAcqFlags(a).useEst) {
       // 멀티 환산 — 프리뷰 미지원
       acqPending = true;
     }

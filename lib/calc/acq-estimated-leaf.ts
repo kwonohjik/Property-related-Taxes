@@ -17,6 +17,7 @@ import { isSuccessorRightTransfer } from "./transfer-successor-right";
 import { isBgSuccessorRight } from "./transfer-successor-right";
 import { isRedevSuccessorAptActualOnly } from "./redev-acquisition-price-source";
 import { bgIgnoresAssetAppraisalSalesCase } from "./bg-asset-acq-mode-scope";
+import { visibleAssetAcqFlags } from "./asset-acq-mode-hidden";
 
 export function acqEstimatedLeaf(asset: AssetForm) {
   const isRightToMoveIn = asset.assetKind === "right_to_move_in";
@@ -54,12 +55,14 @@ export function acqEstimatedLeaf(asset: AssetForm) {
   const d2Mix = !!effectiveBuildingCauseMix(asset) || partCarryover(asset).building;
   // 부담부증여 — 취득가액은 `bgAcquisitionMethod`가 정하고 자산 단위 감정·매매사례 라디오는 화면에 없다. 남은 플래그를 싣지 않는다(컴패니언 ④와 같은 술어).
   const bgHidesAcqMode = bgIgnoresAssetAppraisalSalesCase(asset);
-  const isSalesCase = !d2Mix && !blocksAppraisalSalesCase && !bgHidesAcqMode && asset.isSalesCaseAcquisition === true;
+  // 이월과세(증여)·신축(자가건축) — 그 화면에는 자산 단위 산정 방식 라디오가 없다. 남은 플래그를 읽지 않는다(상가 환산 토글만 보인다 · `asset-acq-mode-hidden.ts`).
+  const visible = visibleAssetAcqFlags(asset);
+  const isSalesCase = !d2Mix && !blocksAppraisalSalesCase && !bgHidesAcqMode && visible.salesCase;
   const isAppraisal =
-    !d2Mix && !blocksAppraisalSalesCase && !bgHidesAcqMode && !isSalesCase && asset.isAppraisalAcquisition === true;
+    !d2Mix && !blocksAppraisalSalesCase && !bgHidesAcqMode && !isSalesCase && visible.appraisal;
   // 승계 입주권 환산은 §176의2②2호(입주권 자체) · 원조합원 환산은 §166③(종전 부동산) — 둘 다 통과.
   //   단 부담부증여 승계 입주권은 실지거래가액만 받는다 — ⑤가 라디오를 숨기므로 남은 환산 플래그를 싣지 않는다(`isBgSuccessorRight`).
   const isEstimated =
-    !d2Mix && !successorAptActualOnly && !isBgSuccessorRight(asset) && !isSalesCase && !isAppraisal && asset.useEstimatedAcquisition;
+    !d2Mix && !successorAptActualOnly && !isBgSuccessorRight(asset) && !isSalesCase && !isAppraisal && visible.useEst;
   return { isSuccessorRight, isSalesCase, isAppraisal, isEstimated };
 }
