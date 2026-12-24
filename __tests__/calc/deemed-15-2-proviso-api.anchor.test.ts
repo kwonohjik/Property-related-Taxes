@@ -259,6 +259,9 @@ describe("[AT-D15-API] §4 §13①②⑦ 법인 플래그 누수 차단 — 「�
       propertyType: "land",
       acquisitionCause: "purchase",
       reportedPrice: "1000000000",
+      // §13⑦ 카드는 사치성이 켜져 있을 때만 보인다 — 보이는 상태의 토글만 전달한다
+      isLuxuryProperty: true,
+      luxuryType: "golf_course",
       ...CORP_FLAGS,
     } as FormState) as Record<string, unknown>;
     expect(body.isMetropolitanCongestion).toBe(true);

@@ -13,7 +13,8 @@
  * 종전 §74① 면제분 = 12호 목록(⑥5호/⑦5호) · 현행 ④⑤·종전 ③·종전 ⑤3호 경감분 = 8호 목록(③/④) — 감면분 농특세 0원.
  * 2024.2.29. 이후 부칙 §11① 밖 종전 ① 면제(Q-1)는 국민주택 규모 이하 주택이면 §4 9호(0원), 그 밖은 비과세 근거가 없어
  * 농어촌특별세법 §5①1호 감면세액 × 100분의 20 과세(Q-1 세액 수정 — 수정 전 0원이라 실패 확인).
- * 2024.2.28. 이전 취득이라도 2024.2.29. 이후 감면받으면 개정규정 대상(부칙 제2조①) — 엔진은 취득일로 대신 판정하고 고지만 한다(AF-15와 같은 방식).
+ * 2024.2.28. 이전 취득은 취득일(납세의무 성립 — 국세기본법 §21②9호·농어촌특별세법 §2②1호·지방세기본법 §34①1호, 국세기본법 §18② 소급과세 금지와 정합) 기준으로 비과세 계산하고,
+ * 부칙 제2조① 「감면받는 경우」를 신고·결정 시점으로 읽을지는 직접 해석례가 없어(확인 필요) 그 한계만 고지한다.
  */
 import { describe, it, expect } from "vitest";
 import { RD_OWNER, urbanBuild, urbanBuy } from "../_helpers/urban-redev";
@@ -27,7 +28,7 @@ const SEOMIN = "농어촌특별세법 §4 9호";
 const rural = (b: readonly string[]) => b.filter((s) => s.startsWith("농어촌특별세법 시행령 §4") || s === SEOMIN);
 /** Q-1 고지(감면분 농특세 과세 · 납부세액에 더함) — 다른 경로에 붙지 않는지 안전망으로도 쓴다 */
 const Q1 = "감면세액의 100분의 20";
-/** 2024.2.28. 이전 취득 · Q-1 사실관계 — 감면받는 시점(신고·결정)이 2024.2.29. 이후면 개정규정 대상이라는 시점 대리 고지 */
+/** 2024.2.28. 이전 취득 · Q-1 사실관계 — 취득일(납세의무 성립일) 기준 비과세 계산 + 부칙 제2조① 「감면받는 경우」 해석례 없음 확인 필요 고지 */
 const PRE = "부칙 제2조①";
 const RURAL_ON = "농어촌특별세법 §5①1호";
 
@@ -137,13 +138,15 @@ describe("Q-1 — 2024.2.29. 이후 · 부칙 §11① 밖 종전 ① 면제 — 
   });
 });
 
-describe("Q-1 시점 대리 — 2024.2.28. 이전 취득은 취득일 기준 비과세 · 감면받는 시점이 2024.2.29. 이후면 개정규정 대상이라는 고지", () => {
-  it("P12b ⓐ 종전 ① 소유자 90㎡ 2024-02-28 — ⑦5호 비과세 · 부칙 제2조① 고지", () => {
+describe("Q-1 부칙 제2조① — 2024.2.28. 이전 취득은 취득일(납세의무 성립일) 기준 비과세 · 신고·결정 시점 해석은 확인 필요 고지", () => {
+  it("P12b ⓐ 종전 ① 소유자 90㎡ 2024-02-28 — ⑦5호 비과세 · 부칙 제2조① 확인 필요 고지", () => {
     const r = urbanBuild(500_000_000, 90, "2024-02-28", { ...A, urbanRedevLiquidationAmount: 100_000_000 });
     expect(r.ruralSpecialTaxOnReduction ?? 0).toBe(0);
     const w = r.urbanRedevDetail?.warnings.join(" ") ?? "";
     expect(w).toContain(PRE);
     expect(w).toContain("신고·결정");
+    expect(w).toContain("확인 필요");
+    expect(w).not.toContain("20%가 과세됩니다");
     expect(w).not.toContain("부칙 제2조②");
   });
   it.each([
@@ -151,7 +154,7 @@ describe("Q-1 시점 대리 — 2024.2.28. 이전 취득은 취득일 기준 비
     ["부칙 §11① — ⓑ 90㎡ 2023-06-10", () => urbanBuild(500_000_000, 90, "2023-06-10", { ...B, urbanRedevLiquidationAmount: 100_000_000 })],
     ["종전 ③4호 — 2022", () => urbanBuild(500_000_000, 59, "2022-06-10", { ...A, urbanRedevOldScopeType: true })],
     ["2024.2.29. 이후 Q-1(과세 고지만)", () => urbanBuild(500_000_000, 90, "2025-06-10", { ...A, urbanRedevLiquidationAmount: 100_000_000 })],
-  ] as const)("안전망 — %s 에는 시점 대리 고지가 붙지 않는다", (_, at) => {
+  ] as const)("안전망 — %s 에는 부칙 제2조① 확인 필요 고지가 붙지 않는다", (_, at) => {
     expect(at().urbanRedevDetail?.warnings.join(" ")).not.toContain(PRE);
   });
 
@@ -159,15 +162,17 @@ describe("Q-1 시점 대리 — 2024.2.28. 이전 취득은 취득일 기준 비
   it.each([
     ["ⓒ 90㎡ 2022 · 청산금 0", () => urbanBuild(500_000_000, 90, "2022-06-10", { ...BC, urbanRedevLiquidationAmount: 0 })],
     ["ⓒ 90㎡ 2022 · 청산금 1억(과세분 경감 없음)", () => urbanBuild(500_000_000, 90, "2022-06-10", { ...BC, urbanRedevLiquidationAmount: 100_000_000 })],
-  ] as const)("%s — 부칙 §11① 밖이라 ⓐ와 같이 부칙 제2조① 시점 대리 고지 · 세액 그대로", (_, at) => {
+  ] as const)("%s — 부칙 §11① 밖이라 ⓐ와 같이 부칙 제2조① 확인 필요 고지 · 세액 그대로", (_, at) => {
     const r = at();
     expect(rural(r.legalBasis)).toEqual([L65]);
     expect(r.ruralSpecialTaxOnReduction ?? 0).toBe(0);
     const w = r.urbanRedevDetail?.warnings.join(" ") ?? "";
     expect(w).toContain(PRE);
+    expect(w).toContain("확인 필요");
+    expect(w).not.toContain("20%가 과세됩니다");
     expect(w).not.toContain("부칙 제2조②");
   });
-  it("안전망 — ⓒ 59㎡ 2022(국민주택 규모 이하)는 시점 대리 고지 없음", () => {
+  it("안전망 — ⓒ 59㎡ 2022(국민주택 규모 이하)는 부칙 제2조① 고지 없음", () => {
     const r = urbanBuild(500_000_000, 59, "2022-06-10", { ...BC, urbanRedevLiquidationAmount: 0 });
     expect(r.urbanRedevDetail?.warnings.join(" ")).not.toContain(PRE);
   });

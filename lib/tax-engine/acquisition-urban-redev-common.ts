@@ -58,7 +58,7 @@ export interface UrbanRedevCtx {
 /**
  * 감면분 농특세 비과세 근거 — 적용한 조문(`legacy74_1` 종전 §74① 면제분 · `list8` 현행 ④⑤·종전 ③·종전 ⑤3호 경감분) × 취득일.
  * 법률 제19232호 부칙 §11①(관리처분 인가 2023.1.1. 전 재개발 소유자의 2023.1.1. 이후 취득 = 경로 ⓑ · V-10 겹침)이면 2024.2.29. 이후에도
- * 영 제34275호 부칙 제2조②로 종전 규정. 경로 ⓒ(2020~2022 취득)는 그 부칙 밖이라 시점 대리 고지 대상이다. 고지는 warnings에 싣는다
+ * 영 제34275호 부칙 제2조②로 종전 규정. 경로 ⓒ(2020~2022 취득)는 그 부칙 밖이라 부칙 제2조① 확인 필요 고지 대상이다. 고지는 warnings에 싣는다
  */
 export function ruralExemptBasisOf(ctx: UrbanRedevCtx, parts: { legacy74_1: boolean; list8: boolean }): string[] {
   const { args, regime } = ctx;

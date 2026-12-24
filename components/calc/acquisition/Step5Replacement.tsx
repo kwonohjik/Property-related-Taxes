@@ -41,7 +41,7 @@ const YES_NO = (yesLabel: string, noLabel: string) => [
  */
 export function Step5Replacement({ form, set }: Props) {
   const f = useMemo(() => replacementFieldFlags(form), [form]);
-  // 지특법 §177 제외 — 엔진과 같은 술어(2023.3.14. 이후 취득 별장은 제외 아님 · §20 취득일 기준, 물건 유형 무관)
+  // 지특법 §73②(대체취득)·§177(환매권) 제외 — 엔진과 같은 술어(2023.3.14. 이후 취득 별장은 제외 아님 · §20 취득일 기준, 물건 유형 무관)
   const luxuryExcluded = useMemo(
     () => isLuxuryReductionExcluded({ isLuxuryProperty: form.isLuxuryProperty, luxuryType: form.luxuryType }, formAcquisitionDateAnyProperty(form) ?? undefined),
     [form],
@@ -281,7 +281,9 @@ export function Step5Replacement({ form, set }: Props) {
 
         {f.visible && (
           <p className="text-sm">
-            <span className="text-xs text-muted-foreground mr-2">고급주택·골프장 등 사치성 재산(§73②)</span>
+            <span className="text-xs text-muted-foreground mr-2">
+              고급주택·골프장 등 사치성 재산{form.replacementPath === "replacement" ? "(§73②)" : form.replacementPath === "repurchase" ? "(§177)" : ""}
+            </span>
             <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-1 dark:border-sky-800/40 dark:bg-sky-950/20">
               {luxuryExcluded ? "해당 — 감면 제외" : "해당 없음"}
             </span>
