@@ -1071,22 +1071,36 @@ export interface PresumedInheritanceItem {
   amountWithin1Y: number;
   /** 1년 초과 ~ 2년 이내 처분·인출·차입 금액 (원) */
   amountWithin2Y: number;
-  /** 사용처가 객관적으로 확인된 금액 */
+  /** 사용처가 객관적으로 확인된 금액 (1년 이내분 + 1년 초과~2년 이내분) */
   verifiedUseAmount: number;
+  /**
+   * 그중 1년 이내분의 확인 금액 — 1년 2억만 발동해 소명대상이 1년 이내분뿐인데 1년 초과~2년분에도 금액이 있을 때만 묻는다
+   * (`needsVerifiedSplit`). 0도 입력값이고, 묻지 않는 조건에서는 남은 값을 쓰지 않는다.
+   */
+  verifiedUseAmountWithin1Y?: number;
   /** 통장 거래내역으로 계산했을 때의 산출 근거 (현금·예금·유가증권만). 금액 칸 = 이 금액 + 사용자가 더한 유가증권 처분액 */
   passbook?: PassbookBreakdown;
   /** 상속인별 분배 (선택) */
   heirAllocations?: HeirAllocation[];
 }
 
+/**
+ * 추정 판정 결과 — below_threshold 1년 2억·2년 5억 미만 · needs_split 1년 이내분 확인액 미입력(화면 입력 중에만, 계산은 ⑧·⑫가 막는다)
+ * · fully_verified 전액 확인 · below_base 미소명이 기준금액 이하(2002.12.31. 이전은 미만) · added 산입
+ */
+export type PresumedOutcome = "below_threshold" | "needs_split" | "fully_verified" | "below_base" | "added";
+
 export interface PresumedInheritanceItemResult {
   id: string;
   category: PresumedCategory;
+  outcome: PresumedOutcome;
   /** 임계 발동 여부 (1년 2억 OR 2년 5억) */
   thresholdTriggered: boolean;
-  /** 소명대상 합계 = 1Y + 2Y (임계 미만 시 0) */
+  /** 소명대상 — 2년 5억 발동 시 1Y + 2Y, 1년 2억만 발동 시 1Y, 임계 미만 시 0 */
   scrutinyAmount: number;
-  /** 미소명 = 소명대상 − 확인금액 */
+  /** 소명대상에서 실제로 뺀 확인 금액 — 1년 2억만 발동하면 1년 이내분만 */
+  verifiedApplied: number;
+  /** 미소명 = 소명대상 − verifiedApplied */
   unverifiedAmount: number;
   /** 기준금액 Min(처분금액 × 20%, 2억) — 2003.1.1. 이후 상속개시는 이 금액을 차감한다 */
   baseDeduction: number;

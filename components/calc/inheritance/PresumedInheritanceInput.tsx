@@ -14,6 +14,7 @@
  *   - 채무 부담: 2년 1,000M, 확인 658M → 142M 가산
  *
  * 임계 자동 판정: 1년 ≥ 2억 OR 2년 ≥ 5억 → 발동. Min(처분금액 × 20%, 2억) 차감.
+ *   1년 2억만 발동하면 소명대상이 1년 이내분이라 확인 금액도 1년 이내분만 뺀다 → 그때만 「1년 이내분」 칸을 묻는다.
  *   추정상속재산 가산 = max(0, 미소명 − 기준차감)
  */
 
@@ -23,9 +24,16 @@ import type {
   Heir,
   PresumedCategory,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { evaluatePresumedItem, passbookEchoIssue } from "@/lib/tax-engine/presumed-inheritance";
+import {
+  evaluatePresumedItem,
+  needsVerifiedSplit,
+  passbookEchoIssue,
+  presumedItemIssue,
+  presumedReasonLines,
+} from "@/lib/tax-engine/presumed-inheritance";
 import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { Button } from "@/components/ui/button";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { HeirAllocationInput } from "./HeirAllocationInput";
 import { PassbookFormula } from "./passbook/PassbookFormula";
 import { PassbookImportDialog } from "./passbook/PassbookImportDialog";
@@ -86,6 +94,8 @@ const CATEGORY_META: Record<
   },
 };
 
+const hasAmount = (it: PresumedInheritanceItem) => it.amountWithin1Y + it.amountWithin2Y > 0;
+
 let nextId = 0;
 const newId = () => `presumed_${Date.now()}_${++nextId}`;
 
@@ -145,6 +155,11 @@ function PresumedTable({ items, deathDate, selectedId, onSelect }: PresumedTable
                   <span className={`inline-flex items-center text-micro px-1.5 py-0.5 rounded-full ${meta.chipClass}`}>
                     {meta.label}
                   </span>
+                  {hasAmount(it) && result.outcome !== "added" && (
+                    <p className="mt-0.5 text-caption text-muted-foreground" data-testid={`presumed-reason-${it.category}`}>
+                      {presumedReasonLines(it, result)[0]}
+                    </p>
+                  )}
                 </td>
                 <td className="pl-2 py-1.5 text-xs">
                   <span
@@ -158,7 +173,9 @@ function PresumedTable({ items, deathDate, selectedId, onSelect }: PresumedTable
                   </span>
                 </td>
                 <td className="pr-2 py-1.5 text-xs text-right font-mono tabular-nums whitespace-nowrap">
-                  {result.addedAmount > 0 ? (
+                  {result.outcome === "needs_split" ? (
+                    <span className="font-sans text-amber-800 dark:text-amber-300">입력 필요</span>
+                  ) : result.addedAmount > 0 ? (
                     result.addedAmount.toLocaleString("ko-KR")
                   ) : (
                     <span className="text-gray-600 dark:text-gray-400">0</span>
@@ -201,6 +218,8 @@ function PresumedItemEditor({ item, deathDate, heirs, onUpdate, onOpenPassbook }
   const meta = CATEGORY_META[item.category];
   const result = evaluatePresumedItem(item, deathDate);
   const passbookIssue = passbookEchoIssue(deathDate, [item]);
+  const itemIssue = presumedItemIssue(item);
+  const reasons = hasAmount(item) ? presumedReasonLines(item, result) : [];
 
   return (
     <div className="space-y-3">
@@ -250,6 +269,24 @@ function PresumedItemEditor({ item, deathDate, heirs, onUpdate, onOpenPassbook }
         </div>
       </div>
 
+      {needsVerifiedSplit(item) && (
+        <ToneCard tone="amber">
+          <CurrencyInput
+            label="그중 1년 이내분의 사용처 확인 금액"
+            value={item.verifiedUseAmountWithin1Y === undefined ? "" : String(item.verifiedUseAmountWithin1Y)}
+            onChange={(v) => onUpdate({ verifiedUseAmountWithin1Y: v === "" ? undefined : parseAmount(v) })}
+            required
+            hideUnit
+            hint="2년 이내 합계가 5억원에 못 미쳐 1년 이내 금액만 소명대상입니다. 그래서 1년 이내에 받은 돈의 사용처로 확인된 금액만 뺍니다. 없으면 0을 입력하세요."
+            data-testid="presumed-verified-within-1y"
+          />
+        </ToneCard>
+      )}
+
+      {itemIssue && (
+        <p role="alert" className="text-xs text-rose-700 dark:text-rose-300" data-testid="presumed-item-issue">{itemIssue}</p>
+      )}
+
       {item.passbook && (
         <div className="rounded border border-border p-2">
           <PassbookFormula breakdown={item.passbook} />
@@ -265,9 +302,9 @@ function PresumedItemEditor({ item, deathDate, heirs, onUpdate, onOpenPassbook }
         </div>
       )}
 
-      {result.thresholdTriggered && (
+      {result.thresholdTriggered && result.outcome !== "needs_split" && (
         <div className="text-xs px-2 py-1.5 rounded bg-white dark:bg-slate-900 border border-border space-y-0.5">
-          <div>소명대상 {formatKRW(result.scrutinyAmount)} − 확인 {formatKRW(item.verifiedUseAmount)} = 미소명 {formatKRW(result.unverifiedAmount)}</div>
+          <div>소명대상 {formatKRW(result.scrutinyAmount)} − 확인 {formatKRW(result.verifiedApplied)} = 미소명 {formatKRW(result.unverifiedAmount)}</div>
           {result.baseDeductionApplied ? (
             <div>− 기준차감 {formatKRW(result.baseDeduction)} (처분액의 20%와 2억원 중 작은 금액)</div>
           ) : (
@@ -281,6 +318,12 @@ function PresumedItemEditor({ item, deathDate, heirs, onUpdate, onOpenPassbook }
           <div className="font-semibold pt-0.5 border-t border-border">
             추정상속재산 가산 = {formatKRW(result.addedAmount)}
           </div>
+        </div>
+      )}
+
+      {result.outcome !== "needs_split" && reasons.length > 0 && (
+        <div className="space-y-0.5 text-xs text-muted-foreground" data-testid="presumed-reasons">
+          {reasons.map((t) => <p key={t}>{t}</p>)}
         </div>
       )}
 
@@ -338,7 +381,8 @@ export function PresumedInheritanceInput({
     if (selectedId === removedId) setSelectedId(null);
   };
 
-  const total = items.reduce((s, it) => s + evaluatePresumedItem(it, deathDate).addedAmount, 0);
+  const results = items.map((it) => evaluatePresumedItem(it, deathDate));
+  const total = results.reduce((s, r) => s + r.addedAmount, 0);
 
   return (
     <div className="space-y-3">
@@ -435,6 +479,7 @@ export function PresumedInheritanceInput({
       {items.length > 0 && (
         <div className="text-xs text-muted-foreground px-2 border-t border-border pt-2">
           추정상속재산 합계 가산액 = <span className="font-semibold">{formatKRW(total)}</span>
+          {results.some((r) => r.outcome === "needs_split") && " (입력 필요 항목은 빠져 있습니다)"}
         </div>
       )}
     </div>

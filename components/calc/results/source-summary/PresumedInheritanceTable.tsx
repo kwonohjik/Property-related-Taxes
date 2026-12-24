@@ -2,21 +2,30 @@
  * Table B — 과세가액 가산 추정상속재산 요약 (이미지 33~34 재현).
  *
  * 데이터: presumedItems (input) + result.presumedInheritanceDetail.items (engine echo) join.
- * 엔진 변경 0 — 모든 필드 echo 완비.
+ * 소명대상·확인 금액·미소명·기준금액·산입액은 엔진 echo만 쓴다(화면 재계산 금지).
  */
 "use client";
 
+import { Fragment } from "react";
 import type {
   PresumedInheritanceItem,
   PresumedInheritanceItemResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { PassbookFormula } from "@/components/calc/inheritance/passbook/PassbookFormula";
+import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
+import { presumedReasonLines } from "@/lib/tax-engine/presumed-inheritance";
 import { PRESUMED_CATEGORY_LABEL } from "./source-summary-constants";
 
 interface Props {
   presumedItems: PresumedInheritanceItem[];
   resultItems?: PresumedInheritanceItemResult[];
 }
+
+const TH = "border border-slate-200 px-2 py-1.5";
+const TH_NUM = `${TH} text-right font-mono tabular-nums whitespace-nowrap`;
+const NUM = "border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap";
+
+const won = (n: number) => n.toLocaleString("ko-KR");
 
 function calcRatio(verified: number, scrutiny: number): string {
   if (scrutiny === 0) return "-";
@@ -33,31 +42,17 @@ export function PresumedInheritanceTable({
   const resultMap = new Map<string, PresumedInheritanceItemResult>(
     (resultItems ?? []).map((r) => [r.id, r] as const),
   );
+  const rows = presumedItems.map((item) => ({ item, r: resultMap.get(item.id) }));
+  const sum = (pick: (row: (typeof rows)[number]) => number | undefined) =>
+    rows.reduce((acc, row) => acc + (pick(row) ?? 0), 0);
 
-  // §15 소명대상은 «임계 분기»를 탄다 — 엔진은 `triggered2Y ? total : amountWithin1Y`이고
-  // 임계가 발동하지 않으면 0이다. 1년+2년을 무조건 더하면 과세관청이 소명을 요구하지 않는
-  // 금액까지 「소명대상」으로 표시된다. resultItems에 `scrutinyAmount`가 이미 echo돼 있다.
-  const scrutinyOf = (it: (typeof presumedItems)[number]): number =>
-    resultMap.get(it.id)?.scrutinyAmount ?? it.amountWithin1Y + it.amountWithin2Y;
-  const totalScrutiny = presumedItems.reduce((acc, it) => acc + scrutinyOf(it), 0);
-  const totalVerified = presumedItems.reduce(
-    (acc, it) => acc + it.verifiedUseAmount,
-    0,
-  );
-  const totalBase = presumedItems.reduce(
-    (acc, it) => acc + (resultMap.get(it.id)?.baseDeduction ?? 0),
-    0,
-  );
   // 2002.12.31. 이전 상속개시 — 엔진 echo(baseDeductionApplied=false)로만 판정(화면 재계산 금지)
   const preDeductionEra = (resultItems ?? []).some((r) => r.baseDeductionApplied === false);
-  const totalAdded = presumedItems.reduce(
-    (acc, it) => acc + (resultMap.get(it.id)?.addedAmount ?? 0),
-    0,
-  );
 
   return (
-    <div className="space-y-2">
-      <div className="overflow-x-auto rounded-md border border-slate-200">
+    // 금액 열 7개라 폭이 약 870px(10억 원대 실측) — A4 세로(660px)에서 잘려 가로 쪽에 인쇄한다
+    <div className={`space-y-2 ${PRINT_LANDSCAPE_SHEET}`} data-testid="presumed-inheritance-summary">
+      <div className="overflow-x-auto rounded-md border border-slate-200 print:overflow-visible">
         <div className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/20 px-4 py-2">
           <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
             (2) 과세가액에 가산하는 추정상속재산 요약
@@ -69,92 +64,58 @@ export function PresumedInheritanceTable({
         >
           <thead className="bg-slate-100 text-slate-700">
             <tr>
-              <th className="border border-slate-200 px-2 py-1.5 text-center" rowSpan={2}>
-                재산종류별
-              </th>
-              <th className="border border-slate-200 px-2 py-1.5 text-center" rowSpan={2}>
-                세부내용
-              </th>
-              <th className="border border-slate-200 px-2 py-1.5 text-center" colSpan={3}>
-                소명대상 금액
-              </th>
-              <th className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap" rowSpan={2}>
-                사용처 확인금액
-              </th>
-              <th className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap" rowSpan={2}>
-                소명비율(%)
-              </th>
-              <th className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap" rowSpan={2}>
-                기준금액
-              </th>
-              <th className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap" rowSpan={2}>
-                과세가액 산입액
-              </th>
+              <th className={`${TH} text-center`} rowSpan={2}>재산종류별</th>
+              <th className={`${TH} text-center`} colSpan={2}>처분·인출·부담 금액</th>
+              <th className={TH_NUM} rowSpan={2}>소명대상 금액</th>
+              <th className={TH_NUM} rowSpan={2}>사용처 확인금액</th>
+              <th className={TH_NUM} rowSpan={2}>소명비율(%)</th>
+              <th className={TH_NUM} rowSpan={2}>미소명 금액</th>
+              <th className={TH_NUM} rowSpan={2}>기준금액</th>
+              <th className={TH_NUM} rowSpan={2}>과세가액 산입액</th>
             </tr>
             <tr>
-              <th className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">1년 이내</th>
-              <th className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">2년 이내</th>
-              <th className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">소계</th>
+              <th className={TH_NUM}>1년 이내</th>
+              <th className={TH_NUM}>1년 초과~2년 이내</th>
             </tr>
           </thead>
           <tbody>
-            {presumedItems.map((item) => {
-              const r = resultMap.get(item.id);
-              const scrutiny = scrutinyOf(item);
+            {rows.map(({ item, r }) => {
+              const reasons = r ? presumedReasonLines(item, r) : [];
+              // 추정 대상이 아니면 확인 금액·비율·미소명·기준금액을 따지지 않는다
+              const judged = r?.thresholdTriggered === true;
               return (
-                <tr key={item.id} className="hover:bg-slate-50">
-                  <td className="border border-slate-200 px-2 py-1.5 text-center">
-                    {PRESUMED_CATEGORY_LABEL[item.category]}
-                  </td>
-                  <td className="border border-slate-200 px-2 py-1.5">
-                    {/* PresumedInheritanceItem에 name 없음 — category 라벨 fallback */}
-                    {PRESUMED_CATEGORY_LABEL[item.category]}
-                  </td>
-                  <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {item.amountWithin1Y.toLocaleString("ko-KR")}
-                  </td>
-                  <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {item.amountWithin2Y.toLocaleString("ko-KR")}
-                  </td>
-                  <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {scrutiny.toLocaleString("ko-KR")}
-                  </td>
-                  <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {item.verifiedUseAmount.toLocaleString("ko-KR")}
-                  </td>
-                  <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {calcRatio(item.verifiedUseAmount, scrutiny)}
-                  </td>
-                  <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {(r?.baseDeduction ?? 0).toLocaleString("ko-KR")}
-                  </td>
-                  <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {(r?.addedAmount ?? 0).toLocaleString("ko-KR")}
-                  </td>
-                </tr>
+                <Fragment key={item.id}>
+                  <tr className="hover:bg-slate-50" data-testid={`presumed-result-row-${item.category}`}>
+                    <td className={`${TH} text-center`}>{PRESUMED_CATEGORY_LABEL[item.category]}</td>
+                    <td className={NUM}>{won(item.amountWithin1Y)}</td>
+                    <td className={NUM}>{won(item.amountWithin2Y)}</td>
+                    <td className={NUM}>{won(r?.scrutinyAmount ?? 0)}</td>
+                    <td className={NUM}>{judged ? won(r.verifiedApplied) : "-"}</td>
+                    <td className={NUM}>{judged ? calcRatio(r.verifiedApplied, r.scrutinyAmount) : "-"}</td>
+                    <td className={NUM}>{judged ? won(r.unverifiedAmount) : "-"}</td>
+                    <td className={NUM}>{judged ? won(r.baseDeduction) : "-"}</td>
+                    <td className={NUM}>{won(r?.addedAmount ?? 0)}</td>
+                  </tr>
+                  {reasons.length > 0 && (
+                    <tr data-testid={`presumed-result-reason-${item.category}`}>
+                      <td colSpan={9} className="border border-slate-200 px-2 py-1 text-muted-foreground">
+                        {reasons.map((t) => <p key={t}>{t}</p>)}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
-            <tr className="bg-amber-50 font-semibold dark:bg-amber-950/40">
-              <td
-                colSpan={2}
-                className="border border-slate-200 px-2 py-1.5 text-center"
-              >
-                합계
-              </td>
-              <td className="border border-slate-200" colSpan={2}></td>
-              <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                {totalScrutiny.toLocaleString("ko-KR")}
-              </td>
-              <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                {totalVerified.toLocaleString("ko-KR")}
-              </td>
+            <tr className="bg-amber-50 font-semibold dark:bg-amber-950/40" data-testid="presumed-result-total">
+              <td className={`${TH} text-center`}>합계</td>
+              <td className={NUM}>{won(sum(({ item }) => item.amountWithin1Y))}</td>
+              <td className={NUM}>{won(sum(({ item }) => item.amountWithin2Y))}</td>
+              <td className={NUM}>{won(sum(({ r }) => r?.scrutinyAmount))}</td>
+              <td className={NUM}>{won(sum(({ r }) => r?.verifiedApplied))}</td>
               <td className="border border-slate-200"></td>
-              <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                {totalBase.toLocaleString("ko-KR")}
-              </td>
-              <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                {totalAdded.toLocaleString("ko-KR")}
-              </td>
+              <td className={NUM}>{won(sum(({ r }) => r?.unverifiedAmount))}</td>
+              <td className={NUM}>{won(sum(({ r }) => r?.baseDeduction))}</td>
+              <td className={NUM}>{won(sum(({ r }) => r?.addedAmount))}</td>
             </tr>
           </tbody>
         </table>
@@ -174,7 +135,10 @@ export function PresumedInheritanceTable({
 
       <div className="rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-xs text-blue-900 dark:text-blue-200">
         <p className="mb-1 font-medium">산식 (상증법 §15)</p>
-        <p>㉠ 미소명액 = 처분액 − 사용처확인액</p>
+        <p>
+          소명대상 금액 = 2년 이내 합계가 5억원 이상이면 2년 이내 합계, 1년 이내 금액만 2억원 이상이면 1년 이내 금액
+        </p>
+        <p>㉠ 미소명액 = 소명대상 금액 − 그 기간의 사용처 확인금액</p>
         {preDeductionEra ? (
           <p>
             ㉡ 추정상속재산 = 미소명액이 기준금액(처분액의 20%와 2억원 중 적은 금액) 이상이면 미소명액 전액, 미달이면 0

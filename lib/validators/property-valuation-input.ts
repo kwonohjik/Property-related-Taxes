@@ -2,7 +2,7 @@
  * 재산평가 입력 Zod 스키마
  * 상속·증여 API Route에서 입력 검증에 사용
  */
-import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { passbookEchoIssue, presumedEraIssue, presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { z } from "zod";
 import { unlistedStockDataSchema } from "./property-valuation-input-unlisted-data";
 
@@ -269,6 +269,8 @@ export const presumedInheritanceItemSchema = z.object({
   amountWithin1Y: z.number().nonnegative(),
   amountWithin2Y: z.number().nonnegative(),
   verifiedUseAmount: z.number().nonnegative(),
+  // 1년 2억만 발동할 때의 1년 이내분 확인 금액 — 조건·상한은 inheritanceTaxInputSchema superRefine(presumedItemIssue)
+  verifiedUseAmountWithin1Y: z.number().nonnegative().optional(),
   // 통장 거래내역 산출 근거 echo (상증령 §11①2호)
   passbook: z
     .object({ deathDate: z.string(), within1Y: passbookPeriodTotalsSchema, within2Y: passbookPeriodTotalsSchema })
@@ -573,6 +575,11 @@ export const inheritanceTaxInputSchema = z.object({
   if (presumedEraErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: presumedEraErr });
   const passbookErr = passbookEchoIssue(d.deathDate, d.presumedItems);
   if (passbookErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: passbookErr });
+  // §15 확인 금액 상한·1년 이내분 — ⑧ validatePresumedItem·단계 진행과 같은 술어
+  for (const it of d.presumedItems ?? []) {
+    const itemErr = presumedItemIssue(it);
+    if (itemErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: itemErr });
+  }
   // 사전증여 상속인 여부 — 상속세 합산기간(상증법 §13① 1호 10년·2호 5년)을 가른다. 엔진은
   // `isHeir ? 10 : 5`로 읽어 비우면 5년이 됐다(2026-09-30). 화면은 항상 싣는다(prior-gift meta).
   // 공용 `priorGiftSchema`는 증여 route도 쓰고 거기서는 엔진이 읽지 않으므로 여기서만 요구한다.

@@ -25,6 +25,7 @@ import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-d
 import { validateSubstituteHeirs } from "@/lib/calc/inheritance-validate-substitute";
 import { resolveEngineValuatedAmount } from "@/lib/tax-engine/property-valuation";
 import { checkCorporateGiftRule } from "@/lib/calc/prior-gift-corporate-rule";
+import { presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { checkMarriageBirthGiftRule } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { checkDeceasedDonorRule } from "@/lib/calc/prior-gift-deceased-rule";
 import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
@@ -270,18 +271,7 @@ export function validateDebtItemAllocations(item: DebtItem): string | null {
 export function validatePresumedItem(
   item: PresumedInheritanceItem,
 ): string | null {
-  const total = item.amountWithin1Y + item.amountWithin2Y;
-  if (item.verifiedUseAmount > total) {
-    return `추정상속 "${item.id}" 사용처 확인 금액 ${item.verifiedUseAmount.toLocaleString("ko-KR")}원이 처분·인출 합계 ${total.toLocaleString("ko-KR")}원을 초과`;
-  }
-  if (
-    item.amountWithin1Y < 0 ||
-    item.amountWithin2Y < 0 ||
-    item.verifiedUseAmount < 0
-  ) {
-    return `추정상속 "${item.id}" 금액은 0 이상이어야 합니다.`;
-  }
-  return null;
+  return presumedItemIssue(item);
 }
 
 // ────────────────────────────────────────────────────
