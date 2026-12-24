@@ -63,6 +63,7 @@ import {
 } from "@/lib/tax-engine/transfer-tax-split-carryover-display";
 import { lthdRateShownInPdf } from "./lthd-rate-label";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
+import { buyerPaidTaxPdfLines } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { buildRelatedPartyWarnings } from "@/lib/tax-engine/related-party-price-notices";
 
 // ─── 세금 유형별 상세 섹션 ────────────────────────────────────────
@@ -175,6 +176,7 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
   const label = (l: string | undefined, line: string, always = true) => (l && always ? `[${l}] ${line}` : line);
   const noteLines = [
     ...filingNotes,
+    ...buyerPaidTaxPdfLines(r.buyerPaidTaxAddition as Parameters<typeof buyerPaidTaxPdfLines>[0], filingNotes),
     ...relatedPartyViews
       .filter((v) => !(v.applied && v.formula && filingNotes.some((n) => n.includes(v.formula!))))
       .map((v) => (v.applied && v.formula ? `${v.formula} — ${v.law}` : `${v.title}: ${v.statusLine}`)),

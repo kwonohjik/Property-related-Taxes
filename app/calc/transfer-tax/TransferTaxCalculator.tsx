@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useResetOnNewParam } from "@/lib/hooks/use-reset-on-new-param";
 import { useCalcWizardStore } from "@/lib/stores/calc-wizard-store";
+import { buyerPaidTaxOn } from "@/lib/stores/calc-wizard-asset-buyer-paid-tax";
 import { useMultiTransferStore, multiStoreHasUserWork } from "@/lib/stores/multi-transfer-tax-store";
 import { StepIndicator } from "@/components/calc/StepIndicator";
 import { WizardSidebar, type WizardSidebarStep } from "@/components/calc/shared/WizardSidebar";
@@ -317,8 +318,13 @@ export default function TransferTaxCalculator({
       //    두고(계산 전) 단건에서 「세금 계산하기」를 한 번 누르면 그 3건이 경고·확인 없이
       //    전부 사라졌다. 백업의 편의가 사용자 실입력보다 우선할 수는 없다.
       //    ⇒ **비어 있거나, 지금 이 세션이 만든 백업일 때만** 덮어쓴다.
-      if (!isEmbeddedInMulti && !isForeign && !multiHasUserWork()) {
+      // 매수자 부담 양도소득세 합산은 다건이 받지 않는다 — 옮기면 다건 계산이 막힌다.
+      if (!isEmbeddedInMulti && !isForeign && !buyerPaidTaxOn(formData) && !multiHasUserWork()) {
         autoBackupPropertyIdRef.current = backupSingleToMulti(formData);
+      } else if (!isEmbeddedInMulti && autoBackupPropertyIdRef.current && buyerPaidTaxOn(formData) && !multiHasUserWork()) {
+        // 켜기 전 계산이 남긴 자동 백업 — 두면 다건 화면이 매매대금만으로 계산한다. 사용자 입력이 있으면 건드리지 않는다.
+        useMultiTransferStore.getState().reset();
+        autoBackupPropertyIdRef.current = null;
       }
 
       // 이력 저장은 로컬 IndexedDB(useAutoSaveCalculation)에서 처리 — 서버 저장 제거(로컬 일원화)
@@ -500,7 +506,7 @@ export default function TransferTaxCalculator({
                 setStep(0);
                 clearError();
               }}
-              showMultiTransferButton={!isEmbeddedInMulti}
+              showMultiTransferButton={!isEmbeddedInMulti && !buyerPaidTaxOn(formData)}
               onContinueToMulti={handleContinueToMulti}
               formData={formData}
             />

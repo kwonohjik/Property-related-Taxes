@@ -22,6 +22,8 @@ import { isForeignRealEstateForm } from "./transfer-foreign-scope";
 import { MULTI_FOREIGN_UNSUPPORTED_MESSAGE } from "./transfer-foreign-messages";
 import { MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE } from "./related-party-price-scope";
 import { rpCounterpartyOf } from "@/lib/stores/calc-wizard-asset-related-party-price";
+import { MULTI_BUYER_PAID_TAX_UNSUPPORTED_MESSAGE } from "./buyer-paid-tax-scope";
+import { buyerPaidTaxOn } from "@/lib/stores/calc-wizard-asset-buyer-paid-tax";
 import { foreignCompletionPercent } from "./transfer-tax-validate-foreign";
 
 /**
@@ -138,6 +140,8 @@ export function validateMultiSupportedMode(form: PropertyItem["form"]): string |
   if (rpCounterpartyOf(a.rpSaleCounterparty) !== "none" || rpCounterpartyOf(a.rpAcqCounterparty) !== "none") {
     return MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE;
   }
+  // 매수자 부담 양도소득세 합산 — 다건 ④는 이 입력을 옮기지 않는다(⑫와 같은 문구). 두면 매매대금만으로 계산된다.
+  if (buyerPaidTaxOn(form)) return MULTI_BUYER_PAID_TAX_UNSUPPORTED_MESSAGE;
   // 의제취득일 전 매수 §176조의2④ — 막지 않는다. ④·⑭가 단건과 같은 leaf로 옮긴다(분리 파트·일반건물 포함 · 계획서 multi-pre-deemed-purchase-no-compare-allow §9).
   /**
    * 조합원입주권 — `redevelopment_apt`와 **같은 이유**로 차단한다 (2026-08-23).

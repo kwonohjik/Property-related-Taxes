@@ -13,7 +13,7 @@ import { splitPartIncidentalNote } from "./split-acq-text";
 import { resultSelfBuiltEchoes, selfBuiltPenaltyFilingNote } from "@/lib/tax-engine/transfer-tax-self-built-display";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
-import { relatedPartySaleDisplayPrice } from "@/lib/tax-engine/related-party-price-display";
+import { buyerPaidTaxBasis, buyerPaidTaxFormula, saleDisplayPrice } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { separateAcqFilingNotes } from "@/components/calc/results/mixed-use/mixed-use-separate-acq-text";
 import { mixedIncidentalFilingNotes } from "@/components/calc/results/mixed-use/mixed-use-incidental-text";
 
@@ -145,12 +145,12 @@ export function buildRows(
   // 양도가액 표시 — 지분 모드(자산 1건 + ratio < 1.0) 방어적 처리:
   //   form.contractTotalPrice는 100% 기준값이므로, 자산이 지분이라면 × ratio 적용해서 본 자산의 지분분 표시.
   //   F4-1 검증으로 본 케이스는 차단되지만, 단독 모드(ratio=1.0)는 무영향이므로 안전한 방어 코드로 유지.
-  // 특수관계인 가격 조정(소득세법 §96③)이 적용됐으면 조정 후 양도가액을 쓴다 — 폼의 거래대가가 아니다.
+  // 매수자 부담세액 합산·특수관계인 가격 조정(소득세법 §96③)이 적용됐으면 그 뒤의 양도가액을 쓴다 — 폼의 거래대가가 아니다.
   // 취득가액 칸은 아래에서 「양도가액 − 양도차익 − 필요경비」로 역산하므로 이 값이 맞으면 조정된 취득가액(영 §163⑩)도 맞게 나온다.
   const rawTotalPrice =
     transferPriceOverride ??
-    relatedPartySaleDisplayPrice(
-      result.relatedPartyPriceAdjustment,
+    saleDisplayPrice(
+      result,
       parseAmount(formData?.contractTotalPrice || primary?.actualSalePrice || "0"),
     );
   const ownRatio = ownershipRatioOfAsset(primary);
@@ -717,6 +717,10 @@ export function buildRows(
     const prev = roseNotesMap[key]?.total;
     setStatementRoseNote(key, "total", `${prev ? `${prev} / ` : ""}${view.formula} — ${view.law}`);
   }
+
+  // 매수자 부담 양도소득세 합산 — 칸 값은 합산 양도가액이다. 매매대금·부담세액을 행 주석으로 밝힌다.
+  const buyerPaid = result.buyerPaidTaxAddition;
+  if (buyerPaid) setStatementRoseNote("transferPrice", "total", `${buyerPaidTaxFormula(buyerPaid)} — ${buyerPaidTaxBasis(buyerPaid)}`);
 
   // 단건 — shortTermNote 산출세액 행 주석 (부수토지 일체과세 등 특수 세율)
   const singleTaxNotes: Record<ColumnKey, string> | undefined =

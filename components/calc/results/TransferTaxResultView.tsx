@@ -34,7 +34,8 @@ import { buildSingleFilingHeadPdfRows } from "@/components/calc/results/transfer
 import { buildSingleFilingNotePdfLines } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { SelfBuiltPenaltyCard } from "@/components/calc/results/transfer/SelfBuiltPenaltyCard";
 import { RelatedPartyPriceAdjustmentCard } from "@/components/calc/results/transfer/RelatedPartyPriceAdjustmentCard";
-import { relatedPartySaleDisplayPrice } from "@/lib/tax-engine/related-party-price-display";
+import { saleDisplayPrice } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
+import { BuyerPaidTaxCard } from "./transfer/BuyerPaidTaxCard";
 import { ParcelDisclosure } from "@/components/calc/results/transfer/ParcelDisclosure";
 import { SingleDetailCards, hasSingleDetailCards } from "@/components/calc/results/transfer/SingleDetailCards";
 import { CarryoverComparisonCard } from "@/components/calc/results/transfer/CarryoverComparisonCard";
@@ -141,8 +142,8 @@ export function TransferTaxResultView({
   // 시나리오 B 카드도 같은 leaf를 태운다(계획서 §6-3 지점 C).
   const receiveOnlyDisplay = resolveReceiveOnlyDisplay(
     result,
-    // 특수관계인 가격 조정이 적용됐으면 조정 후 양도가액(소득세법 §96③) — 폼의 거래대가가 아니다
-    transferPriceOverride ?? relatedPartySaleDisplayPrice(result.relatedPartyPriceAdjustment, parseAmount(formData?.contractTotalPrice)),
+    // 매수자 부담세액 합산·특수관계인 가격 조정(소득세법 §96③) 뒤의 양도가액 — 폼의 거래대가가 아니다
+    transferPriceOverride ?? saleDisplayPrice(result, parseAmount(formData?.contractTotalPrice)),
     formData?.transferDate ?? "",
   );
 
@@ -428,6 +429,9 @@ export function TransferTaxResultView({
           <CalculationWarningsCard warnings={result.warnings} lawChangeNotices={result.lawChangeNotices} />
         )}
 
+        {/* 매수자 부담 양도소득세 합산 — 양도가액이 매매대금과 다른 근거. echo 가 있을 때만 뜬다. */}
+        <BuyerPaidTaxCard echo={result.buyerPaidTaxAddition} />
+
         {/* 특수관계인 등과의 거래대가 조정(소득세법 §96③ · 시행령 §163⑩) — 양도가액·취득가액이 거래대가와 다른 근거. echo 가 있을 때만 뜬다(PR-5). */}
         <RelatedPartyPriceAdjustmentCard echo={result.relatedPartyPriceAdjustment} />
 
@@ -662,6 +666,11 @@ export function TransferTaxResultView({
           생성한다(같은 화면의 PDF 버튼이 비로그인에서도 동작한다). 로그인이 실제로 무엇을
           더 주는지가 생기면 그때 그 사실을 쓴다. `onLoginPrompt` prop도 함께 제거했다. */}
       {/* 하단 버튼 — 입력 단계 네비와 통일 (컴팩트 nav + 글자폭 CTA) */}
+      {result.buyerPaidTaxAddition && onContinueToMulti && (
+        <p className="text-right text-caption text-muted-foreground print:hidden" data-testid="buyer-paid-tax-multi-note">
+          매수자 부담 양도소득세 합산은 다건 합산에서 지원하지 않아 「동일연도 다른 양도건」을 열 수 없습니다.
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div className="flex items-center gap-2">
           {onGoToFirst && (

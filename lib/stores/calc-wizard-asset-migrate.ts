@@ -9,6 +9,7 @@ import { round2 } from "@/lib/tax-engine/area-utils";
 import { migrateMixedUseFields } from "./calc-wizard-asset-mixed-use";
 import { migratePreDeemedPurchaseFields } from "./calc-wizard-asset-pre-deemed-purchase";
 import { migrateRelatedPartyPriceFields } from "./calc-wizard-asset-related-party-price";
+import { migrateBuyerPaidTaxFields } from "./calc-wizard-asset-buyer-paid-tax";
 import { normalizeRentalAndSplitFields } from "./calc-wizard-asset-migrate-rental-split";
 import { migrateResidenceFields } from "./calc-wizard-asset-residence";
 import { migrateRentalHousingException } from "./calc-wizard-asset-migrate-rhe";
@@ -308,6 +309,7 @@ export function migrateAsset(raw: unknown): AssetForm {
   migrateMixedUseFields(a);
   migratePreDeemedPurchaseFields(a);
   migrateRelatedPartyPriceFields(a);
+  migrateBuyerPaidTaxFields(a);
   // 거주 정보 (자산-수준)
   migrateResidenceFields(a);
   // ③ 신축(자가건축) 취득일 4-시점 + 부수토지 필드 마이그레이션 (사례 28, 2026-05-07; G-5 4번째 시점)

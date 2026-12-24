@@ -60,6 +60,7 @@ import { refineLandRebuild } from "./transfer-tax-schema-land-rebuild";
 import { refineSplitAcquisitionInputs } from "./transfer-tax-schema-required-refines-2a";
 import { refineMultiUnsupported } from "./transfer-tax-schema-multi-refines";
 import { refineRelatedPartyPrice } from "./transfer-tax-schema-related-party-price";
+import { refineBuyerPaidTax } from "./transfer-tax-schema-buyer-paid-tax";
 import { refineGbBurdenedGiftActualPath } from "./transfer-tax-schema-gb-bg-refines";
 import { burdenedGiftBundleKind } from "@/lib/calc/burdened-gift-transfer-price-scope";
 import { FRACTIONAL_RATIO_SUM_TOLERANCE } from "@/lib/calc/fractional-ratio-sum-tolerance";
@@ -173,6 +174,7 @@ export const propertySchema = z
     refinePropertyRequiredInputs(data, ctx);
     // 특수관계인 등 고가양도·저가양수 가격 조정(법 §96③·영 §163⑩) — 범위·필수 입력. ⑧·route 치환과 같은 `evaluateRelatedPartyPrice`(단건 전용 — 다건은 거부 규칙)
     refineRelatedPartyPrice(data, ctx);
+    refineBuyerPaidTax(data, ctx); // 매수자 부담 양도소득세 합산 — 범위·필수 입력(⑧·route와 같은 술어)
     // 상속·증여 승계 입주권 — §163⑨ 평가액 채널 필수(단건 전용 · 다건 ④는 acquisitionPrice가 평가액이다)
     refineDeemedSuccessorRightPrimary(data, ctx);
     // 승계 입주권 — §163⑨ 단서 ②(§164④~⑦) 운반 키 거부(단서는 토지·건물만)
