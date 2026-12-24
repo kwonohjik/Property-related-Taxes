@@ -7,6 +7,8 @@
 import { calculateHoldingPeriod, computeLumpSumDeductionBase } from "./tax-utils";
 import { lthdDeemedFloor } from "./transfer-tax-lthd-start";
 import { lumpSumDeductionRatioOf } from "./tax-utils";
+import { computeEstimatedDeduction } from "./tax-utils";
+import { estimatedDeductionRate } from "./legal-codes";
 import { isBurdenedGiftCarryover } from "./transfer-tax-carryover-burdened-gift";
 import { buildInputB, ownerSplitPartEcho } from "./transfer-tax-carryover-inputs";
 import { giftHouseholdNotice } from "./one-house/gift-household-notice";
@@ -110,6 +112,21 @@ export function finishScenarios(args: {
       echoStdAtAcq != null
         ? computeLumpSumDeductionBase(echoStdAtAcq, lumpSumDeductionRatioOf(rawInput))
         : undefined,
+    // 배율 분리 카드 — 엔진(`lumpSumDeductionOfCard`)은 한 필지 공제액을 이 카드 몫으로 나눴다. 명세서가 몫 산식을 그리도록 한 필지 값·면적을 남긴다.
+    ...(args.necessaryExpenseIsLumpDeduction && echoStdAtAcq != null && rawInput.areaSplitShare
+      ? {
+          lumpDeductionAreaSplit: {
+            wholeDeduction: computeEstimatedDeduction(
+              echoStdAtAcq,
+              estimatedDeductionRate(rawInput.isUnregistered, rawInput.propertyType),
+              lumpSumDeductionRatioOf(rawInput),
+            ),
+            cardAreaM2: rawInput.areaSplitShare.cardAreaM2,
+            totalAreaM2: rawInput.areaSplitShare.totalAreaM2,
+            part: rawInput.areaSplitShare.part,
+          },
+        }
+      : {}),
     estimatedStdPriceAtAcquisition: echoStdAtAcq,
     estimatedStdPriceAtTransfer: echoStdAtTransfer,
     transferGain: resultA.transferGain,

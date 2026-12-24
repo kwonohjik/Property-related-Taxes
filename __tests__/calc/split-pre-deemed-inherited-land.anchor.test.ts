@@ -27,6 +27,8 @@ import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stor
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { computeTransferPerAssetSummary } from "@/lib/stores/transfer-per-asset-summary";
 import { rosterForDeclaredCount } from "@/__tests__/calc/_helpers/roster-for-declared-count";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+import { buildGbExpenseFormula } from "@/components/calc/results/transfer/DetailedStatementFormulaBuilders";
 
 beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never); });
 
@@ -82,6 +84,16 @@ const PRE_PURCHASE = (std: string): A => ({
   useEstimatedAcquisition: true, fixedAcquisitionPrice: "", standardPriceAtAcq: std, pre1990Enabled: false,
 });
 const EST = (std: string, o: A = {}) => LAND({ useEstimatedAcquisition: true, fixedAcquisitionPrice: "", standardPriceAtAcq: std, ...o });
+
+/** 배우자등 이월과세(§97의2) — 증여자 취득가액 모름 → 증여자 취득시 기준시가로 환산(시나리오 A 필요경비 = 개산공제) */
+const CARRY_EST = (std: string, o: A = {}): A => ({
+  acquisitionCause: "carryover_gift", acquisitionDate: "2022-06-01", fixedAcquisitionPrice: "",
+  carryover: {
+    ...CARRYOVER_DEFAULTS, giftRegistryDate: "2022-06-01", donorAcquisitionDate: "2010-06-01", useEstimatedAcquisition: true, estimationMode: "general",
+    donorStandardPriceAtAcquisition: std, donorStandardPriceAtTransfer: "500000000", giftDateValuation: "400000000", giftTaxAmount: "0", donorRelation: "spouse", donorSameHousehold: "no",
+  },
+  ...o,
+});
 
 /** T-10 — 카드마다 양도가액 − 취득가액 − 필요경비 = 양도차익, 필요경비 ≥ 0 */
 function expectCardIdentity(cards: Body[]) {
@@ -210,6 +222,46 @@ describe("V-17 배율 분리 × 상속·증여 토지 취득가액 — 두 카�
     expect(r.within!.necessaryExpense).toBe(1_234_568);
     expect(r.excess!.necessaryExpense).toBe(2_469_135);
     expect(r.tax).toBe(141_455_063);
+    expectCardIdentity([r.within!, r.excess!]);
+  });
+
+  /**
+   * T-12 이월과세 × 배율 분리 × 증여자 환산 — 시나리오 A의 개산공제도 한 필지 공제액의 카드 몫이다(Q-6 a가 이 경로에도 닿는다).
+   * 명세서 자산별 필요경비 줄은 「한 필지 개산공제 × (이 카드 ㎡) / (필지 전체 ㎡)」로 적어 적힌 값이 성립해야 한다
+   * (종전: 「개산공제 3,000,000 = 취득시 기준시가 200,000,000 × 3%」 — 우변이 6,000,000이라 거짓 등식).
+   */
+  it("T-12 이월과세 증여자 환산 600㎡ — 카드 개산공제 3,000,000씩 · 결정세액 = 분리 없는 300㎡ · 명세서 등식 성립", async () => {
+    const r = await run(mk([HOUSE, LAND(CARRY_EST("200000000"))]));
+    const c0 = await run(mk([HOUSE, LAND(CARRY_EST("200000000", AREA("300")))]));
+    expect(c0.within).toBeUndefined();
+    expect(r.tax).toBe(c0.tax);
+    expect(r.tax).toBe(119_380_000);
+    for (const c of [r.within!, r.excess!]) {
+      expect(c.carryoverTaxationDetail.adoptedScenario).toBe("A");
+      expect(c.necessaryExpense).toBe(3_000_000);
+      expect(c.carryoverTaxationDetail.scenarioA.lumpDeductionAreaSplit).toEqual({ wholeDeduction: 6_000_000, cardAreaM2: 300, totalAreaM2: 600, part: c === r.within ? "appurtenant" : "excess" });
+      expect(buildGbExpenseFormula(c as never, undefined, undefined)).toBe(
+        "개산공제 3,000,000 = 한 필지 개산공제 6,000,000 × (이 카드 300㎡) / (필지 전체 600㎡) — 한 필지 개산공제 = 취득시 기준시가 200,000,000 × 3% (시행령 §163⑥)",
+      );
+    }
+    expect(r.side.expense).toBe(6_000_000);
+    expectCardIdentity([r.within!, r.excess!]);
+    // 분리 없는 카드는 종전 등식 그대로(몫 echo 없음)
+    const one = c0.props.find((p) => p.carryoverTaxationDetail)!;
+    expect(one.carryoverTaxationDetail.scenarioA.lumpDeductionAreaSplit).toBeUndefined();
+    expect(buildGbExpenseFormula(one as never, undefined, undefined)).toBe("개산공제 6,000,000 = 취득시 기준시가 200,000,000 × 3% — 시행령 §163⑥");
+  });
+
+  it("T-12b 이월과세 증여자 환산 합 보존 — 900㎡ · 기준시가 123,456,789 · 한 필지 3,703,703", async () => {
+    const r = await run(mk([HOUSE, LAND(CARRY_EST("123456789", AREA("900")))]));
+    expect(r.within!.necessaryExpense).toBe(1_234_568);
+    expect(r.excess!.necessaryExpense).toBe(2_469_135);
+    for (const c of [r.within!, r.excess!]) {
+      expect(c.carryoverTaxationDetail.scenarioA.lumpDeductionAreaSplit.wholeDeduction).toBe(3_703_703);
+    }
+    expect(buildGbExpenseFormula(r.excess as never, undefined, undefined)).toBe(
+      "개산공제 2,469,135 = 한 필지 개산공제 3,703,703 × (이 카드 600㎡) / (필지 전체 900㎡) — 한 필지 개산공제 = 취득시 기준시가 123,456,789 × 3% (시행령 §163⑥)",
+    );
     expectCardIdentity([r.within!, r.excess!]);
   });
 });
