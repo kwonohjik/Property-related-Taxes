@@ -19,6 +19,7 @@
  * | CP-13 | 비사업용 정밀판정 × 다필지 — 판정이 집계 세율에 닿는다(첫째·둘째·비다필지 같음) |
  * | CP-14 | §69 자경감면 × 다필지 |
  * | CP-15 | 토지 세율 수동 지정(둘째 자산 전용 칸) × 다필지 = 비다필지 |
+ * | CP-17 | 비사업용 × 양도 시기(구 §95② 배제 · 2016년 기산 단서 · 부분 비사업용 파트 분리) × 다필지 = 비다필지 |
  * | CP-16 | 다필지 토지를 주택으로 바꾼 둘째 자산 — 공익수용 환산 보상액을 그대로 요구한다 |
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -240,6 +241,27 @@ it("CP-13 비사업용 정밀판정 — 다필지여도 비다필지와 같다(�
       const a = L({ ...D, nblOtherBuildingFloorArea: floor, ...parcels });
       expect([await det(mk([a, OTHER])), await det(mk([OTHER, a]))]).toEqual([tax, tax]);
     }
+});
+
+it("CP-17 비사업용 × 양도 시기 — 단건·첫째·둘째 모두 비다필지와 같다(종전 다필지: 2015년 단건 전량 113,800,000 · 2026년 단건 80% 122,620,000)", async () => {
+  const PART = { isNonBusinessLand: true, nblUseDetailedJudgment: true, nblLandType: "other_land", nblZoneType: "general_residential", nblOtherHasBuilding: true, nblOtherPropertyTaxType: "separate",
+    nblOtherBuildingValue: "50000000", nblOtherLandValue: "400000000", nblOtherStateHistoryMode: "unchanged", nblOtherBuildingFloorArea: "5" };
+  const other = { ...OTHER, acquisitionDate: "2004-01-01" };
+  for (const [transferDate, acquisitionDate, over, single, bundled] of [
+    ["2015-06-01", "2003-01-01", { isNonBusinessLand: true }, 171_400_000, 205_500_000],
+    ["2015-06-01", "2003-01-01", PART, 141_220_000, 188_080_000],
+    ["2016-06-01", "2003-01-01", { isNonBusinessLand: true }, 171_400_000, 205_500_000],
+    ["2016-06-01", "2003-01-01", PART, 141_220_000, 188_080_000],
+    ["2026-02-16", "2015-01-01", PART, 107_884_000, 155_640_000],
+  ] as const) {
+    const post200 = async (f: TransferFormData) => { const r = await post(await bodyOf(f)); expect(r.status, r.text.slice(0, 300)).toBe(200); return r.data; };
+    for (const parcels of [{}, two({ acquisitionDate }, { acquisitionDate })]) {
+      const a = L({ ...over, ...parcels, acquisitionDate });
+      const o = { transferDate, filingDate: "" };
+      expect((await post200(mk([a], { ...o, contractTotalPrice: "500000000" }))).result.determinedTax).toBe(single);
+      for (const assets of [[a, other], [other, a]]) expect((await post200(mk(assets, o))).aggregated.determinedTax).toBe(bundled);
+    }
+  }
 });
 
 it("CP-14 §69 자경감면 — 편입일 부분감면 포함, 첫째 = 둘째", async () => {
