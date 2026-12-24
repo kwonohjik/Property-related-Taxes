@@ -15,7 +15,7 @@ export interface ExemptionCheckedItem {
   ruleId: string;
   /** 해당 항목의 자산 가액 또는 금액 */
   claimedAmount: number;
-  /** 장애인 신탁(§52의2③): 생존 중 평생 합산 기사용 불산입액 (5억 한도에서 차감) */
+  /** 장애인 신탁(§52의2③): 생존 중 그동안 증여받아 신탁한 재산가액 + 타익신탁 원본 합계 — 한도를 넘어 과세된 금액도 포함한다(부칙 제7조). 한도에서 뺀다 */
   priorDisabledTrustUsed?: number;
   /**
    * 공익법인 특수관계법인 주식 초과분 금액 (§16 ②) — **수동 입력 fallback**.

@@ -141,10 +141,10 @@ export function calcGiftTax(
   let exemptAmount = 0;
   if (!nomineeStream && input.exemptions && input.exemptions.length > 0) {
     const { totalExemptAmount, breakdown: exemptBreakdown, itemResults: exemptItemResults } =
-      evaluateExemptions(input.exemptions, grossGiftValue, "gift");
+      evaluateExemptions(input.exemptions, grossGiftValue, "gift", input.giftDate);
     exemptAmount = totalExemptAmount;
     allBreakdown.push(...exemptBreakdown);
-    // 항목 경고(장애인 신탁 5억 초과·§52의2④ 해지 시 과세·사회통념 riskNote) — 증여 결과에는 비과세 카드가 없어
+    // 항목 경고(장애인 신탁 한도 초과·§52의2④ 해지 시 과세·사회통념 riskNote) — 증여 결과에는 비과세 카드가 없어
     //   「주의 사항」으로만 보인다. 2026-12-18 전에는 버려져 화면·PDF 어디에도 없었다.
     allWarnings.push(...exemptItemResults.flatMap((r) => r.warnings));
   }

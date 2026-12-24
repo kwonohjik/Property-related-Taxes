@@ -13,7 +13,7 @@ import {
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import {
-  DISABLED_TRUST_LIMIT,
+  disabledTrustLimitAt,
   findExemptionRuleById,
   type ExemptionRule,
   type ExemptionCategory,
@@ -37,6 +37,7 @@ export type { ExemptionCheckedItem, ExemptionItemResult };
 function evaluateSingleExemption(
   item: ExemptionCheckedItem,
   rule: ExemptionRule,
+  giftDate: string | undefined,
 ): ExemptionItemResult {
   const base: Omit<ExemptionItemResult, "exemptAmount" | "taxableOverflow" | "breakdown" | "warnings"> = {
     ruleId: rule.id,
@@ -146,22 +147,24 @@ function evaluateSingleExemption(
     return { ...base, exemptAmount, taxableOverflow, breakdown, warnings };
   }
 
-  // === 장애인 신탁: 5억 한도 (§52의2③ 생존 중 평생 합산) ===
+  // === 장애인 신탁: 증여일의 한도 (§52의2③ 생존 중 평생 합산) ===
   if (rule.id === "gift_disabled_trust") {
     const priorUsed = item.priorDisabledTrustUsed ?? 0;
-    const remaining = Math.max(0, DISABLED_TRUST_LIMIT - priorUsed);
+    const limit = disabledTrustLimitAt(giftDate);
+    const limitLabel = `${limit / 100_000_000}억`;
+    const remaining = Math.max(0, limit - priorUsed);
     exemptAmount = Math.min(item.claimedAmount, remaining);
     taxableOverflow = item.claimedAmount - exemptAmount;
 
     breakdown.push({
-      label: `장애인 신탁 한도 (5억 − 기사용 ${priorUsed.toLocaleString("ko-KR")} = 잔여 ${remaining.toLocaleString("ko-KR")})`,
+      label: `장애인 신탁 한도 (${limitLabel} − 기사용 ${priorUsed.toLocaleString("ko-KR")} = 잔여 ${remaining.toLocaleString("ko-KR")})`,
       amount: exemptAmount,
-      // 한도 근거는 본조가 아니라 §52의2③("…합산한 금액은 5억원을 한도로 한다")이다.
+      // 한도 근거는 본조가 아니라 §52의2③("…합산한 금액은 10억원을 한도로 한다" — 2026년까지 5억원)이다.
       lawRef: EXEMPTION.DISABLED_TRUST_LIMIT_REF,
     });
     if (taxableOverflow > 0) {
-      breakdown.push({ label: "5억 초과 — 일반 증여세 과세", amount: taxableOverflow });
-      warnings.push(`장애인 신탁 한도(5억) 초과 ${taxableOverflow.toLocaleString("ko-KR")}원은 일반 증여세 과세`);
+      breakdown.push({ label: `${limitLabel} 초과 — 일반 증여세 과세`, amount: taxableOverflow });
+      warnings.push(`장애인 신탁 한도(${limitLabel}) 초과 ${taxableOverflow.toLocaleString("ko-KR")}원은 일반 증여세 과세`);
     }
     warnings.push(`신탁 해지 시 잔존 원금 즉시 증여세 과세 (${EXEMPTION.DISABLED_TRUST_REVOKE})`);
     return { ...base, exemptAmount, taxableOverflow, breakdown, warnings };
@@ -268,6 +271,8 @@ export function evaluateExemptions(
    * 오적용을 차단(stale 저장 계산·직접 API 경로 포함). 미지정 시 가드 미적용(하위호환).
    */
   expectedCategory?: ExemptionCategory,
+  /** 증여일 — 시기별 한도(§52의2③)를 고른다. 증여세 호출부는 반드시 넘긴다. */
+  giftDate?: string,
 ): ExemptionResult & { itemResults: ExemptionItemResult[] } {
   const itemResults: ExemptionItemResult[] = [];
   const allWarnings: string[] = [];
@@ -290,7 +295,7 @@ export function evaluateExemptions(
       continue;
     }
 
-    const result = evaluateSingleExemption(item, rule);
+    const result = evaluateSingleExemption(item, rule, giftDate);
     itemResults.push(result);
     allWarnings.push(...result.warnings);
     allLaws.add(rule.lawRef);

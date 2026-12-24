@@ -144,7 +144,10 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.DISABLED_TRUST_EXCLUSION",
     citation: "상증법 §52의2",
-    keywords: ["장애인", "신탁업자에게 신탁", "신탁의 이익 전부를 받는 수익자", "5억원을 한도"],
+    // 공포본 대조 — 엔진 한도(`disabledTrustLimitAt`)가 2027.1.1. 시행 문언(법률 제22150호)을 앞서 반영했다. 시행 후 `basis`·`announcedMst`를 지운다.
+    basis: "announced",
+    announcedMst: "292827",
+    keywords: ["장애인", "신탁업자에게 신탁", "신탁의 이익 전부를 받는 수익자", "합산한 금액은 10억원을 한도"],
     keywordMode: "ALL",
   },
   {
