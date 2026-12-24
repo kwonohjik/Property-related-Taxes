@@ -74,7 +74,7 @@ type FacilityStdPriceSource =
 // 물가지수 방법 공통 선택값: manualIndex?: { base: number; acquisition: number; transfer?: number }
 
 resolveFacilityStdPrice(source, { acquisitionDate, transferDate })
-  → { atAcquisition, atTransfer?, detail }   // 지수가 없으면 TaxCalculationError(422)
+  → { atAcquisition, atTransfer?, detail }   // 지수가 없으면 TaxCalculationError(INVALID_INPUT → 400)
 ```
 
 - 취득일은 이월과세면 **증여자의 취득일**이다. 본인 추계(매매)와 증여자 추계(이월과세)는 동시에 쓰이지 않으므로 산정 입력은 한 벌이면 된다.
@@ -112,7 +112,7 @@ M2를 고르면 「양도 당시 시가표준액」 칸은 숨기고 산정값�
 **남는 값 처리**
 
 - 금액·날짜는 방법마다 **다른 폼 필드**에 둔다. 한 필드를 나눠 쓰면 1단계에서 취득일을 바꿨을 때 최초 고시 시가표준액이 2009.2.4. 시가표준액으로 조용히 읽힌다.
-- 취득일·증여자 취득일·취득 원인을 바꾸면 그 날짜에 딸린 값(취득 당시 국세청 고시가액과 그 유무 답, 직접 입력 지수)을 **onChange에서 비운다**. 양도일을 바꾸면 직접 입력 지수를 비운다. 골프 여부와 최초 고시 금액·날짜는 회원권 자체의 사실이라 남긴다.
+- 취득일·증여자 취득일이 바뀌거나 취득 원인 변경으로 본인↔증여자가 바뀌면 그 날짜에 딸린 값(취득 당시 국세청 고시가액과 그 유무 답, 직접 입력 지수)을 **onChange에서 비운다**. 양도일을 바꾸면 직접 입력 지수를 비운다. 골프 여부와 최초 고시 금액·날짜는 회원권 자체의 사실이라 남긴다.
 
 ### 4.5 14개 동기화 지점
 

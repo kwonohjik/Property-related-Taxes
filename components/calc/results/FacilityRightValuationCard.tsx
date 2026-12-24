@@ -3,7 +3,6 @@ import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { SwapComparisonBlock } from "@/components/calc/results/StockTransferTaxResultViewHelpers";
-import { stdPriceNameOf } from "@/lib/calc/stock-facility-std-price-labels";
 import { STOCK_FACILITY_RIGHT } from "@/lib/tax-engine/legal-codes/stock-facility-right";
 
 const n = (v: number) => v.toLocaleString("ko-KR");
@@ -12,8 +11,8 @@ export function FacilityRightValuationCard({ result }: { result: StockTransferRe
   const d = result.valuationDetail;
   const sample = result.marketSampleDetail;
   if (!d || result.estimatedDeduction === undefined) return null;
-  // 부칙 산식으로 구한 값은 고시된 시가표준액이 아니라 기준시가다
-  const acqStdName = `취득 당시 ${stdPriceNameOf(result.facilityStdPriceDetail)}`;
+  // 2009.2.4. 전 취득분은 부칙으로 구한 값이라 고시된 시가표준액이 아니라 기준시가다
+  const acqStdName = `취득 당시 ${result.facilityAcquiredBefore2009 ? "기준시가" : "시가표준액"}`;
   const deduction = (stdPrice: number | undefined) =>
     stdPrice !== undefined && (
       <p>

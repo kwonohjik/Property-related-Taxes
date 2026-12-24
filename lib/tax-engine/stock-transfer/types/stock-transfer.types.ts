@@ -1184,6 +1184,8 @@ export type StockTransferResult = {
   // 평가 detail
   /** 회원권의 취득(양도) 당시 기준시가를 산식으로 구한 내역 — 산식을 쓴 경우에만 */
   facilityStdPriceDetail?: FacilityStdPriceDetail;
+  /** 회원권을 2009.2.4. 전에 취득(이월과세면 증여자) — 취득 당시 값을 「시가표준액」이 아니라 「기준시가」로 부른다 */
+  facilityAcquiredBefore2009?: true;
 
   valuationDetail?: {
     method:

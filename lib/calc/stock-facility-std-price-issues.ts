@@ -12,6 +12,9 @@ import { needsManualIndex } from "@/lib/tax-engine/stock-transfer/stock-facility
 import { FACILITY_METHOD_TEXT } from "./stock-facility-std-price-labels";
 import type { FacilityStdPriceMethod } from "@/lib/tax-engine/stock-transfer/types/facility-std-price.types";
 
+/** 지수는 기준년을 100으로 한 값이다 — 이보다 크면 소수점을 빠뜨린 입력으로 본다 */
+const MAX_INDEX = 1000;
+
 const FIELD = "facilityStdPriceSource";
 
 export function facilityStdPriceSourceIssues(
@@ -104,6 +107,7 @@ export function facilityStdPriceSourceIssues(
     for (const [key, month] of keys) {
       const v = num(key);
       if (v <= 0) add(`${month}의 생산자물가지수를 입력하세요`, key);
+      else if (v >= MAX_INDEX) add(`${month}의 생산자물가지수를 확인하세요 — 소수점이 빠지지 않았는지 보세요`, key);
       else if (Math.abs(v * 100 - Math.trunc(v * 100 + 0.5)) > 1e-6) add(`${month}의 생산자물가지수는 소수 둘째 자리까지 입력하세요`, key);
     }
   } else if (["manualIndexBase", "manualIndexAcquisition", "manualIndexTransfer"].some((k) => source[k] !== undefined)) {

@@ -28,6 +28,7 @@ import { calculateExitTax } from "./exit-tax";
 import { classifyStockTransfer } from "./stock-classification";
 import { isFacilityRight } from "./stock-facility-right";
 import { withFacilityStdPrice } from "./stock-facility-std-price";
+import { facilityStdPriceEcho } from "./stock-facility-std-price";
 import { isSection94_4Category } from "./stock-classification";
 import { calcHoldingPeriod, calcBasicDeduction, floorTaxBase, floorTen, applyDeemedAcquisitionDate, buildAppliedThreshold, buildPriorAggregation, isSplitMode } from "./stock-transfer-helpers";
 import { applyClause168_2 } from "./stock-transfer-helpers";
@@ -656,7 +657,7 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
     swapComparison,
 
     valuationDetail,
-    ...(input.facilityStdPriceDetail ? { facilityStdPriceDetail: input.facilityStdPriceDetail } : {}),
+    ...facilityStdPriceEcho(input),
     marketSampleDetail,
     capitalAdjustmentsDetail,
     ...(preDeemed?.detail ? { preDeemedAcquisitionDetail: preDeemed.detail } : {}),

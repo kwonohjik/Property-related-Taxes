@@ -72,7 +72,7 @@ test("M-1: 환산취득가액 기준 사례 — 계산·이력 저장·다시 �
   await money(page, "양도 당시 시가표준액").fill("390000000");
   await next(page);
 
-  await expect(page.getByText(/개산공제\(취득 당시 시가표준액의 1%\)를 적용합니다/)).toBeVisible();
+  await expect(page.getByText(/개산공제\(취득 당시 기준시가의 1%\)를 적용합니다/)).toBeVisible();
   await fillDate(card(page, "신고일"), "2026-04-30");
 
   const body = await calculate(page);
@@ -165,4 +165,7 @@ test("M-3: 최초 고시 전 취득 — 산식으로 구한 시가표준액으�
   await expect(page.getByRole("radio", { name: /산식으로 구하기/ })).toBeChecked();
   await expect(money(page, "최초 고시 시가표준액")).toHaveValue("180,000,000");
   await expect(page.getByTestId("facility-std-price-preview")).toContainText("176,782,273");
+  await next(page);
+  await calculate(page);
+  await expect(page.getByRole("row", { name: /31\. 총 납부세액.*15,732,660/ }).first()).toBeVisible({ timeout: 60_000 });
 });

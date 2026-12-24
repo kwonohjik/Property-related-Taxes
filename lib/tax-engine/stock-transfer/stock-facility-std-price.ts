@@ -14,6 +14,7 @@ import { monthKey, mulDivFloor, ppiMonthlyX100 } from "../producer-price-ratio";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
 import { FACILITY_TRANSFER_MIN_DATE, isFacilityRight } from "./stock-facility-right";
 import type { StockTransferInput } from "./types/stock-transfer.types";
+import type { StockTransferResult } from "./types/stock-transfer.types";
 import type {
   FacilityStdPriceDetail,
   FacilityStdPriceMethod,
@@ -173,5 +174,17 @@ export function withFacilityStdPrice(input: StockTransferInput): StockTransferIn
       : { facilityStdPriceAtAcquisition: detail.atAcquisition }),
     ...(detail.atTransfer !== undefined ? { facilityStdPriceAtTransfer: detail.atTransfer } : {}),
     facilityStdPriceDetail: detail,
+  };
+}
+
+/** 결과로 옮기는 회원권 기준시가 내역 — 직접 입력한 경우에도 취득 당시 값의 이름을 정할 수 있게 취득 시기를 함께 남긴다 */
+export function facilityStdPriceEcho(
+  input: StockTransferInput,
+): Pick<StockTransferResult, "facilityStdPriceDetail" | "facilityAcquiredBefore2009"> {
+  if (!isFacilityRight(input)) return {};
+  const holderDate = input.acquisitionCause === "carryover_gift" ? input.donorAcquisitionDate : input.acquisitionDate;
+  return {
+    ...(input.facilityStdPriceDetail ? { facilityStdPriceDetail: input.facilityStdPriceDetail } : {}),
+    ...(holderDate && isPreFacilityRegime(holderDate) ? { facilityAcquiredBefore2009: true as const } : {}),
   };
 }

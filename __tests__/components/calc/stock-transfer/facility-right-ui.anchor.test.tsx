@@ -136,6 +136,20 @@ describe("1단계", () => {
   });
 });
 
+describe("1단계 날짜 변경", () => {
+  it("U-22 취득일을 바꾸면 취득 당시 국세청장 고시가액이 비워진다", () => {
+    render(
+      <Harness
+        step={Step1}
+        initial={form({ acquisitionDate: "2005-03-02", facilityStdPriceMode: "formula", facilityIsGolf: "yes", facilityHasNtsAtAcquisition: "yes", facilityNtsAtAcquisition: "120,000,000" })}
+      />,
+    );
+    fireEvent.change(screen.getAllByLabelText("연도")[0], { target: { value: "2004" } });
+    expect(latest.form.acquisitionDate).toBe("2004-03-02");
+    expect(latest.form).toMatchObject({ facilityNtsAtAcquisition: "", facilityHasNtsAtAcquisition: "", facilityIsGolf: "yes" });
+  });
+});
+
 describe("2·3단계", () => {
   it("U-5 방식별 입력 칸", () => {
     render(<Harness step={Step2 as typeof Step1} initial={form()} />);
@@ -300,6 +314,16 @@ describe("결과·이력", () => {
     );
     expect(screen.getAllByTestId("facility-std-price")).toHaveLength(1);
     expect(text()).toContain("종목 1 — 취득 당시 시가표준액 산식");
+  });
+
+  it("U-21 2009.2.4. 전 취득 — 직접 입력해도 결과와 신고서에서 「기준시가」라 부른다", () => {
+    const r = renderResult(form({ acquisitionDate: "2005-03-02", facilityStdPriceAtAcquisition: "195,000,000" }));
+    const card = screen.getByTestId("facility-valuation").textContent;
+    expect(card).toContain("취득 당시 기준시가 195,000,000");
+    expect(card).toContain("양도 당시 시가표준액 390,000,000");
+    expect(card).not.toContain("취득 당시 시가표준액");
+    expect(r.facilityStdPriceDetail).toBeUndefined();
+    expect(text()).toContain("취득 당시 기준시가");
   });
 
   it("U-12 이력 제목", () => {

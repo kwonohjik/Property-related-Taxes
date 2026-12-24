@@ -231,9 +231,9 @@ export const stockTransferInputSchema = z.object({
         .optional(),
       ntsAtAcquisition: z.number().int().nonnegative().optional(),
       ntsAt2009: z.number().int().nonnegative().optional(),
-      manualIndexBase: z.number().nonnegative().max(10_000).optional(),
-      manualIndexAcquisition: z.number().nonnegative().max(10_000).optional(),
-      manualIndexTransfer: z.number().nonnegative().max(10_000).optional(),
+      manualIndexBase: z.number().nonnegative().optional(),
+      manualIndexAcquisition: z.number().nonnegative().optional(),
+      manualIndexTransfer: z.number().nonnegative().optional(),
     })
     .optional(),
 
