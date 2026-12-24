@@ -13,7 +13,7 @@ import { representativeParcelAcquisitionDate } from "./transfer-tax-api-parcels"
 
 /**
  * 다필지면 필지 칸이 대신하는 자산 단위 칸을 비운다 — 토글을 켜기 전에 넣은 값이 남아 있어도 싣지 않는다(다필지가 아니면 그대로).
- * 취득일은 필지에서 정한다(A10 — 가장 이른 실효 취득일). 자산 칸의 값을 그대로 보내면 세율 구간이 틀어진다
+ * 취득일은 필지에서 정한다(A10 — 가장 이른 실효 취득일). 자산 칸의 값을 그대로 보내면 자산 단위 판정이 틀어진다
  * (실측: 자산 칸 2025-10-01 · 필지 2015·2010 → 189,210,000 vs 156,740,000).
  */
 export function parcelNormalizedAsset(asset: AssetForm): AssetForm {

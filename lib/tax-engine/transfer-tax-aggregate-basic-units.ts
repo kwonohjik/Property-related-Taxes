@@ -31,7 +31,7 @@ export function expandSplitBasicUnits(records: AssetRecord[], eligible: BasicDed
   let next = records.length;
   const rows = eligible.flatMap((e): BasicDeductionEligible[] => {
     const r = records[e.idx];
-    if (!r.result.splitDetail || r.result.rentalHousingExceptionDetail?.applied === true) return [e];
+    if ((!r.result.splitDetail && !r.result.parcelRateParts) || r.result.rentalHousingExceptionDetail?.applied === true) return [e];
     const partWise =
       r.result.reductionTypeApplied === "public_expropriation" ? r.result.publicExpropriationDetail?.partWise : undefined;
     // 감면이 있으면 §77 감면 파트가 확정된 자산만 — 소득공제형(§99의3 등)은 세액 단계의 소득이 감면 전후 둘이라 펼치지 않는다.

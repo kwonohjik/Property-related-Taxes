@@ -25,6 +25,8 @@ import { buildCalculatedTaxStep } from "./transfer-tax-split-rate";
 import { resolveSplitAwareTax } from "./transfer-tax-split-rate";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
 import { hasPartialNonBusinessLand } from "./transfer-tax-split-part-seeds";
+import { buildParcelRateParts } from "./transfer-tax-parcel-rate-parts";
+import { parcelRateBasisText } from "./transfer-tax-parcel-rate-parts";
 import { withNblPartNetShare } from "./transfer-tax-lthd-nbl-part";
 import { isNblLthdExclusionEra } from "./data/lthd-non-business-land-era";
 import { calcReductions } from "./transfer-tax-reductions-calc";
@@ -171,6 +173,7 @@ export function handleMultiParcelBranch(
   }
   steps.push({ label: "과세표준", formula: `${mpTransferIncome.toLocaleString("ko-KR")} - ${mpBasicDeduction.toLocaleString("ko-KR")}`, amount: mpTaxBase, legalBasis: TRANSFER.TAX_BASE_CALC });
 
+  const mpRateParts = buildParcelRateParts(mpResult.parcelResults, effectiveInput);
   // 한 필지 중 일부만 비사업용이면 §104⑤ 후단 파트 분리 — 일반 경로 STEP 7과 같은 함수·같은 몫(장특 차감 후 `netShare`)이다.
   // 종전에는 자산 단위 `calcTax`만 불러 «전체 누진 + 비사업용분 × 10%p»로 과대했다(5억/1억 · 80%: 122,620,000 — 비다필지 107,884,000).
   const mpTaxResult = resolveSplitAwareTax({
@@ -178,6 +181,8 @@ export function handleMultiParcelBranch(
     transferIncome: mpTransferIncome,
     basicDeduction: mpBasicDeduction,
     splitDetail: undefined,
+    // 취득일이 달라 세율 판정이 갈리는 필지는 필지별 세율(사용자 결정 2026-12-24) — 갈리지 않으면 undefined라 자산 단위 그대로다.
+    parcelRateParts: mpRateParts,
     parsedRates,
     taxRateInput: withNblPartNetShare(effectiveInput, mpResult.nblPartLthd),
     multiHouseSurchargeResult,
@@ -402,7 +407,8 @@ export function handleMultiParcelBranch(
     rental97TaxDetail: mpRental97TaxDetail,
     ...mpHybridEcho,
     penaltyDetail: mpPenaltyDetail,
-    parcelDetails: mpResult.parcelResults,
+    parcelDetails: mpRateParts ? mpResult.parcelResults.map((p) => ({ ...p, rateBasis: parcelRateBasisText(p, effectiveInput) })) : mpResult.parcelResults,
+    ...(mpRateParts ? { parcelRateParts: mpRateParts } : {}),
     /**
      * A20(2026-09-02): 다필지 조기반환이 정상경로의 결과 조립을 건너뛰면서 상류 STEP의
      * 산출물을 하나도 싣지 않았다. 세율에는 STEP 0.6 재판정이 `effectiveInput`을 통해

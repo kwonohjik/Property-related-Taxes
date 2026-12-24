@@ -105,7 +105,7 @@ export function buildPrimaryContext(
   // ✅ A10(2026-09-03) — **필지 나열 순서 의존을 제거했다.** 종전 `parcels[0]`은 같은 필지
   //    집합이라도 카드 순서를 바꾸면 세율 기산일이 달라졌다(실측 84,722,000원 편차).
   //    이제 순서 무관하게 **가장 이른 실효 취득일**을 쓴다 — 근거·한계는 헬퍼 JSDoc 참조.
-  //    ⚠️ 필지별 세율군 분할은 여전히 **미구현**이다(「한 자산 내 여러 필지」 명문 부재).
+  //    필지마다 다른 세율은 엔진이 필지 취득일로 정한다(`transfer-tax-parcel-rate-parts.ts`).
   const firstParcelAcqDate = parcelModeActive
     ? representativeParcelAcquisitionDate(primary.parcels)
     : primary.acquisitionDate;

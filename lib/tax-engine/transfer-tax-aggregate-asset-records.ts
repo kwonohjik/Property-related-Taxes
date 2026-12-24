@@ -26,6 +26,7 @@ import {
 } from "./transfer-tax";
 import { lossOffsetRateKey } from "./loss-offset-rate-key";
 import { splitPartsForLossOffset } from "./transfer-tax-split-part-seeds";
+import { splitPartKeyOf } from "./transfer-tax-split-part-seeds";
 import { rentalExcessPartDetail, rentalLaterLandPartDetail } from "./transfer-tax-rental-housing-nbl-split";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
@@ -417,16 +418,18 @@ function lossPartsOf(
     parseRatesFromMap(pa.rates),
     pa.result.multiHouseSurchargeEvaluation,
     income,
+    pa.result.parcelRateParts,
   );
   if (!parts || parts.reduce((s, p) => s + p.income, 0) !== income) return undefined;
   return parts.map((p) => ({
-    kind: p.kind,
+    // 필지별 파트는 이름(「필지 1」)이 종류를 대신한다 — 통산 표가 그대로 보인다.
+    kind: p.label ?? p.kind,
     income: p.income,
     rateKey: lossOffsetRateKey({
       rateClause: p.rateClause,
       appliedRate: p.appliedRate,
       propertyType: p.propertyType,
-      propertyId: `${pa.item.propertyId}#${p.kind}`,
+      propertyId: `${pa.item.propertyId}#${splitPartKeyOf(p)}`,
       surchargeReliefRate: p.surchargeReliefRate,
     }),
   }));

@@ -149,6 +149,10 @@ export interface ParcelResult {
   lthdBasis?: string;
   /** 양도소득금액 (원) = transferGain - longTermHoldingDeduction */
   transferIncome: number;
+  /** 한 필지 중 일부만 비사업용일 때 두 부분의 양도소득금액(합 = `transferIncome`) — 필지별 세율 파트의 재료 */
+  nblPartIncome?: { nonBusiness: number; business: number };
+  /** 필지 취득일로 정한 적용 세율 문구 — 필지마다 세율 판정이 갈린 자산에만 있다(표시 전용 · `parcelRateBasisText`) */
+  rateBasis?: string;
   /** 환산 방식에서의 취득기준시가 합계 (standardAtAcq, 표시용) */
   standardAtAcq?: number;
   /**
@@ -500,6 +504,9 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
       longTermHoldingDeduction,
       ...(lthd.basis ? { lthdBasis: lthd.basis } : {}),
       transferIncome,
+      ...(lthd.nblParts
+        ? { nblPartIncome: { nonBusiness: lthd.nblParts.nonBusinessGain - lthd.nblParts.nonBusinessDeduction, business: lthd.nblParts.businessGain - lthd.nblParts.businessDeduction } }
+        : {}),
       standardAtAcq,
       standardAtTransfer,
       effectiveAcquisitionArea,

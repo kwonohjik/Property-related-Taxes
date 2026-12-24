@@ -23,12 +23,16 @@ import {
 } from "./transfer-tax-appurtenant-land";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
+import { parcelRateInput } from "./transfer-tax-parcel-rate-parts";
+import type { ParcelPartLabel, ParcelRatePart } from "./transfer-tax-parcel-rate-parts";
 import type { SplitPartLossOffset, SplitPartRateContext, SplitRatePart } from "./transfer-tax-split-rate";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { TransferTaxInput } from "./types/transfer.types";
 
 export interface SplitPartSeed {
   kind: SplitRatePart["kind"];
+  /** 다필지 필지별 세율 파트의 이름 — 같은 `kind`가 여러 개라 식별자를 겸한다(`splitPartKeyOf`) */
+  label?: ParcelPartLabel;
   /** §104② 세율 보유기간 기산일 */
   basisDate: Date;
   /** 파트 양도소득금액(과세 양도차익 − 장기보유특별공제) */
@@ -37,11 +41,31 @@ export interface SplitPartSeed {
   rateInput: TransferTaxInput;
 }
 
+/** 자산 안에서 파트를 가리키는 키 — 토지·건물 파트는 종류, 필지별 파트는 종류 + 필지 이름. */
+export type SplitPartKey = SplitRatePart["kind"] | `${ParcelRatePart["kind"]}#${string}`;
+export const splitPartKeyOf = (p: { kind: SplitRatePart["kind"]; label?: string }): SplitPartKey =>
+  p.label ? `${p.kind as ParcelRatePart["kind"]}#${p.label}` : p.kind;
+
+/** 다필지 필지별 세율 파트 → 시드. 한 필지 중 일부만 비사업용이면 두 부분의 판정 입력은 `partialNblRateInputs`와 같다. */
+const parcelPartSeeds = (parts: readonly ParcelRatePart[], input: TransferTaxInput): SplitPartSeed[] =>
+  parts.map((p) => {
+    const own = parcelRateInput(input, p.basisDate);
+    return {
+      kind: p.kind,
+      label: p.label,
+      basisDate: p.basisDate,
+      raw: p.income,
+      rateInput: input.isNonBusinessLand ? partialNblRateInputs(own)[p.kind === "non_business_land" ? "nbl" : "other"] : own,
+    };
+  });
+
 /** 파트별 세율이 성립하지 않으면(게이트 미통과) `null` — 호출부는 자산 단위 경로를 유지한다. */
 export function buildSplitPartSeeds(
   splitDetail: SplitGainResult | undefined,
   input: TransferTaxInput,
+  parcelRateParts?: readonly ParcelRatePart[],
 ): SplitPartSeed[] | null {
+  if (parcelRateParts) return parcelPartSeeds(parcelRateParts, input);
   // ── 게이트 ──────────────────────────────────────────────
   // 0. 토지·건물 분리 계산 결과가 있어야 한다.
   if (!splitDetail) return null;
@@ -115,6 +139,7 @@ export function buildSplitPartSeeds(
 /** 차손 통산 1행이 될 파트 — 「같은 세율을 적용받는 자산」 판정 재료(`lossOffsetRateKey`). */
 export interface LossOffsetPart {
   kind: SplitRatePart["kind"];
+  label?: ParcelPartLabel;
   income: number;
   rateClause: RateClause | undefined;
   appliedRate: number;
@@ -140,8 +165,9 @@ export function splitPartsForLossOffset(
   parsedRates: ParsedRates,
   multiHouseSurchargeResult: MultiHouseSurchargeResult | undefined,
   income: number,
+  parcelRateParts?: readonly ParcelRatePart[],
 ): LossOffsetPart[] | null {
-  if (!splitDetail && hasPartialNonBusinessLand(input)) {
+  if (!splitDetail && !parcelRateParts && hasPartialNonBusinessLand(input)) {
     const { nbl, other } = partialNblRateInputs(input);
     const nblIncome = partialNblIncome(income, input.nonBusinessLandAreaRatio!, input.nonBusinessLandPartShare);
     return [
@@ -152,11 +178,11 @@ export function splitPartsForLossOffset(
       return { kind: s.kind, income: s.income, rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType, surchargeReliefRate: t.surchargeReliefRate };
     });
   }
-  const seeds = buildSplitPartSeeds(splitDetail, input);
+  const seeds = buildSplitPartSeeds(splitDetail, input, parcelRateParts);
   if (!seeds) return null;
   return seeds.map((s) => {
     const t = calcTax(Math.max(0, s.raw), parsedRates, s.rateInput, multiHouseSurchargeResult);
-    return { kind: s.kind, income: s.raw, rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType, surchargeReliefRate: t.surchargeReliefRate };
+    return { kind: s.kind, ...(s.label ? { label: s.label } : {}), income: s.raw, rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType, surchargeReliefRate: t.surchargeReliefRate };
   });
 }
 
@@ -224,13 +250,19 @@ function offsetPartLosses(
       const t = calcTax(Math.max(0, s.raw), parsedRates, s.rateInput, multiHouseSurchargeResult);
       return {
         income: s.raw,
-        rateKey: lossOffsetRateKey({ rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType, propertyId: s.kind, surchargeReliefRate: t.surchargeReliefRate }),
+        rateKey: lossOffsetRateKey({ rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType, propertyId: splitPartKeyOf(s), surchargeReliefRate: t.surchargeReliefRate }),
       };
     }),
   );
   return {
     incomes: out.incomeAfterOffset,
-    rows: out.rows.map((r) => ({ from: seeds[r.from].kind, to: seeds[r.to].kind, amount: r.amount, scope: r.scope })),
+    rows: out.rows.map((r) => ({
+      from: seeds[r.from].kind,
+      to: seeds[r.to].kind,
+      ...(seeds[r.from].label ? { fromLabel: seeds[r.from].label, toLabel: seeds[r.to].label } : {}),
+      amount: r.amount,
+      scope: r.scope,
+    })),
   };
 }
 
@@ -256,7 +288,7 @@ export function prepareSplitParts(
   const { splitDetail, taxRateInput: input, parsedRates, transferIncome } = ctx;
   const notJudged = { ready: false, judged: false } as const;
 
-  const seeds = buildSplitPartSeeds(splitDetail, input);
+  const seeds = buildSplitPartSeeds(splitDetail, input, ctx.parcelRateParts);
   if (!seeds) return notJudged;
 
   // 다건이 신고 전체에서 파트 단위로 이미 통산했으면(`partIncomeWeights` — 계획서 P2 B) 그 값이 정본이다 — 자산 안에서 다시 통산하지 않고,
@@ -312,7 +344,8 @@ export function prepareSplitParts(
   //    단, 다건 + 비주택은 세율이 같아도 접지 않는다 — 다건 합산 단위는 세율이 아니라 해당 호 집합(Q3 키)이고, 키가 같은 파트는
   //    다건 버킷이 다시 합산하므로 접지 않아도 값이 같다. 여기서 접으면 파트 단독 1호 ↔ 단기세율 교차점마다 합산 단위가 바뀌어
   //    1원 절벽이 생기고(계획서 §2.3), 이 시점의 키(기본공제 배분 전)는 버킷 키(배분 후)와 갈릴 수도 있다(§7.5).
-  if (uniform && !keepsNonHousingParts(ctx)) return { ready: false, judged: true };
+  //    필지별 파트도 접지 않는다 — 판정이 갈린 필지만 파트가 되므로(`buildParcelRateParts`), 세율 숫자가 우연히 같아도 해당 호가 다르다.
+  if (uniform && !keepsNonHousingParts(ctx) && !ctx.parcelRateParts) return { ready: false, judged: true };
   return { ready: true, seeds, incomes, preRates, ...(lossOffset ? { lossOffset: lossOffset.rows } : {}) };
 }
 
