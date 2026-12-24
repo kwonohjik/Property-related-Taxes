@@ -305,7 +305,7 @@ function evaluateReceivablePv(calc: AccountCalc, valISO: string | null): Account
   if (!valISO) return incomplete("schedule", "현재가치 할인에는 평가기준일이 필요합니다 — 평가기준일을 먼저 입력하세요.");
   const threshold = resolveReceivableThresholdYears(valISO);
   if (threshold === null) {
-    return incomplete("schedule", "2000.12.31. 이전 상속·증여분은 채권을 현재가치로 할인하는 규정이 없습니다 — 「매출채권·대여금」으로 계산하세요.");
+    return incomplete("schedule", "2000.12.31. 이전 상속·증여분은 채권을 현재가치로 할인하는 규정이 없습니다 — 「매출채권·대여금 등」으로 계산하세요.");
   }
   const valDate = parseISO(valISO);
   let schedule: { recoverDate: Date | string; amount: number }[];
@@ -324,7 +324,7 @@ function evaluateReceivablePv(calc: AccountCalc, valISO: string | null): Account
     if (!calc.contentChanged && resolveReceivableRecoveryYears(schedule, valDate) <= threshold) {
       return incomplete(
         "schedule",
-        `회수기간이 ${threshold}년을 넘지 않으면 현재가치로 할인하지 않습니다 — 「매출채권·대여금」으로 바꾸거나, 회사정리 등으로 내용이 변경된 채권이면 그 항목을 켜세요.`,
+        `회수기간이 ${threshold}년을 넘지 않으면 현재가치로 할인하지 않습니다 — 「매출채권·대여금 등」으로 바꾸거나, 회사정리 등으로 내용이 변경된 채권이면 그 항목을 켜세요.`,
       );
     }
   }
