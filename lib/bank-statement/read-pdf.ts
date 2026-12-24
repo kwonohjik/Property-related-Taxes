@@ -1,5 +1,6 @@
 /** 글자가 들어 있는 PDF → 문자 격자. 브라우저 안에서 읽는다(서버로 보내지 않음). */
 import { pdfGrid, type PdfTextFragment } from "./pdf-grid";
+import { ScannedPdfError } from "./scan-tables";
 import type { StatementTable } from "./types";
 
 interface PdfTextItem {
@@ -27,8 +28,16 @@ export async function readPdf(bytes: Uint8Array, source: string): Promise<Omit<S
   }
   try {
     const pages: PdfTextFragment[][] = [];
+    const imagePages: number[] = [];
     for (let i = 1; i <= doc.numPages; i++) {
-      const { items } = await (await doc.getPage(i)).getTextContent();
+      const page = await doc.getPage(i);
+      const { items } = await page.getTextContent();
+      // 글자는 거의 없고 그림이 있는 쪽 = 스캔한 쪽(빈 쪽은 그림도 없다)
+      if ((items as PdfTextItem[]).map((it) => it.str ?? "").join("").replace(/\s/g, "").length < 20) {
+        const { fnArray } = await page.getOperatorList();
+        const { paintImageXObject, paintInlineImageXObject, paintImageMaskXObject } = pdfjs.OPS;
+        if (fnArray.some((f: number) => f === paintImageXObject || f === paintInlineImageXObject || f === paintImageMaskXObject)) imagePages.push(i);
+      }
       pages.push(
         (items as PdfTextItem[]).flatMap((it) =>
           it.str && it.transform
@@ -38,7 +47,11 @@ export async function readPdf(bytes: Uint8Array, source: string): Promise<Omit<S
       );
     }
     if (pages.every((p) => p.every((f) => !/\d/.test(f.text)))) {
-      throw new Error("글자 정보가 없는 스캔 PDF라 읽을 수 없습니다. 은행 인터넷뱅킹에서 엑셀이나 글자가 있는 PDF로 받아 올려 주세요.");
+      throw new ScannedPdfError("글자 정보가 없는 스캔 PDF라 읽을 수 없습니다. 은행 인터넷뱅킹에서 엑셀이나 글자가 있는 PDF로 받아 올려 주세요.");
+    }
+    // 일부만 스캔인 파일을 그대로 읽으면 그 쪽의 거래가 소리 없이 빠진다
+    if (imagePages.length > 0) {
+      throw new ScannedPdfError(`${imagePages.join("·")}쪽이 글자 정보가 없는 스캔이라 읽을 수 없습니다. 은행 인터넷뱅킹에서 엑셀이나 글자가 있는 PDF로 받아 올려 주세요.`);
     }
     return [{ source, rows: pdfGrid(pages) }];
   } finally {
