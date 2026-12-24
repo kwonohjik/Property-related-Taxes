@@ -23,6 +23,8 @@ import {
 } from "./transfer-tax-appurtenant-land";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
+import { splitPartKeyOf } from "./transfer-tax-split-part-key";
+import type { SplitPartKey } from "./transfer-tax-split-part-key";
 import { parcelRateInput } from "./transfer-tax-parcel-rate-parts";
 import type { ParcelPartLabel, ParcelRatePart } from "./transfer-tax-parcel-rate-parts";
 import type { SplitPartLossOffset, SplitPartRateContext, SplitRatePart } from "./transfer-tax-split-rate";
@@ -33,6 +35,8 @@ export interface SplitPartSeed {
   kind: SplitRatePart["kind"];
   /** 다필지 필지별 세율 파트의 이름 — 같은 `kind`가 여러 개라 식별자를 겸한다(`splitPartKeyOf`) */
   label?: ParcelPartLabel;
+  /** 다필지 — 조특법 §77 취득 시기 요건을 채운 필지(감면소득). 기본공제를 나중에 받는다(「소득세법」 §103②) */
+  reduced?: boolean;
   /** §104② 세율 보유기간 기산일 */
   basisDate: Date;
   /** 파트 양도소득금액(과세 양도차익 − 장기보유특별공제) */
@@ -40,11 +44,6 @@ export interface SplitPartSeed {
   /** 이 파트의 세율 판정 입력 */
   rateInput: TransferTaxInput;
 }
-
-/** 자산 안에서 파트를 가리키는 키 — 토지·건물 파트는 종류, 필지별 파트는 종류 + 필지 이름. */
-export type SplitPartKey = SplitRatePart["kind"] | `${ParcelRatePart["kind"]}#${string}`;
-export const splitPartKeyOf = (p: { kind: SplitRatePart["kind"]; label?: string }): SplitPartKey =>
-  p.label ? `${p.kind as ParcelRatePart["kind"]}#${p.label}` : p.kind;
 
 /** 다필지 필지별 세율 파트 → 시드. 한 필지 중 일부만 비사업용이면 두 부분의 판정 입력은 `partialNblRateInputs`와 같다. */
 const parcelPartSeeds = (parts: readonly ParcelRatePart[], input: TransferTaxInput): SplitPartSeed[] =>
@@ -55,6 +54,7 @@ const parcelPartSeeds = (parts: readonly ParcelRatePart[], input: TransferTaxInp
       label: p.label,
       basisDate: p.basisDate,
       raw: p.income,
+      ...(p.expropriationEligible ? { reduced: true } : {}),
       rateInput: input.isNonBusinessLand ? partialNblRateInputs(own)[p.kind === "non_business_land" ? "nbl" : "other"] : own,
     };
   });
@@ -355,8 +355,8 @@ export function prepareSplitParts(
  */
 export function splitPartBasicUnits(
   ctx: SplitPartRateContext,
-): { kind: SplitRatePart["kind"]; income: number; rate: number }[] | null {
+): { kind: SplitRatePart["kind"]; key: SplitPartKey; income: number; rate: number }[] | null {
   const prep = prepareSplitParts(ctx);
   if (!prep.ready) return null;
-  return prep.seeds.map((s, i) => ({ kind: s.kind, income: prep.incomes[i], rate: prep.preRates[i].appliedRate }));
+  return prep.seeds.map((s, i) => ({ kind: s.kind, key: splitPartKeyOf(s), income: prep.incomes[i], rate: prep.preRates[i].appliedRate }));
 }

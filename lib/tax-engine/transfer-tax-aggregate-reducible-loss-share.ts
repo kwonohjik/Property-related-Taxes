@@ -49,7 +49,7 @@ export function netLossOnReducibleUnit(
       : undefined;
   if (!partWise || !record.lossParts || !partIncomeAfterOffset) return { loss: record.income - incomeAfterOffset, base: record.income };
   const kinds: readonly string[] = reducedPartKindsOf(partWise);
-  const after = record.lossParts.reduce((s, p, k) => (kinds.includes(p.kind) ? s + partIncomeAfterOffset[k] : s), 0);
+  const after = record.lossParts.reduce((s, p, k) => (kinds.includes(p.key ?? p.kind) ? s + partIncomeAfterOffset[k] : s), 0);
   return { loss: partWise.eligibleIncome - after, base: partWise.eligibleIncome };
 }
 

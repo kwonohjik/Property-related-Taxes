@@ -15,8 +15,8 @@ import { calcTax, parseRatesFromMap, type TransferTaxInput } from "./transfer-ta
 import { toLocalRates } from "./transfer-tax-rate-calc";
 import { hasPartialNonBusinessLand, resolveSplitAwareTax } from "./transfer-tax-split-rate";
 import type { SplitRatePart, SplitPartRateContext } from "./transfer-tax-split-rate";
-import { splitPartKeyOf } from "./transfer-tax-split-part-seeds";
-import type { SplitPartKey } from "./transfer-tax-split-part-seeds";
+import { splitPartKeyOf } from "./transfer-tax-split-part-key";
+import type { SplitPartKey } from "./transfer-tax-split-part-key";
 import { publicExpropriationReducedPart } from "./public-expropriation-reduction";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import { clauseBucketKey } from "./transfer-tax-rate-calc";

@@ -73,6 +73,13 @@ export function ParcelDisclosure({
               </tr>
             )}
             <Row label="양도소득금액" value={formatKRW(pr.transferIncome)} highlight />
+            {pr.expropriationEligible !== undefined && (
+              <tr>
+                <td colSpan={2} className="px-4 py-1.5 text-caption text-muted-foreground" data-testid="parcel-expropriation-basis">
+                  수용 감면(조세특례제한법 §77): {pr.expropriationEligible ? "감면대상 — 사업인정고시일부터 소급 2년 이전 취득" : "감면 제외 — 사업인정고시일부터 소급 2년 이전 취득이 아님"}
+                </td>
+              </tr>
+            )}
             {pr.rateBasis && (
               <tr>
                 <td colSpan={2} className="px-4 py-1.5 text-caption text-muted-foreground" data-testid="parcel-rate-basis">

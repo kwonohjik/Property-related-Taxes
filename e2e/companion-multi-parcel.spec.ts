@@ -4,6 +4,7 @@
  *   CMP-1. 둘째 토지에서 토글을 켜고 필지 2개를 입력 → 계산 · request body `companionAssets[0].parcels` 2건 · 200
  *   CMP-2. 둘째 자산 필지의 취득가액을 비우고 「다음」 → 「자산 2: 필지 1: …」
  *   CMP-3. 단건 토지에 단기 필지 + 장기 필지 → 필지 카드에 필지마다 다른 세율 문구
+ *   CMP-4. 수용 감면(조특법 §77) — 사업인정고시일 2년 전까지 취득한 필지만 감면대상으로 보인다
  * 세액은 DB 세율에 따라 달라 단언하지 않는다(vitest anchor `companion-multi-parcel.anchor.test.ts`가 mock 세율로 고정).
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -92,5 +93,25 @@ test.describe("함께 양도 둘째 자산 다필지", () => {
     await expect(rows).toHaveCount(2, { timeout: 30_000 });
     await expect(rows).toHaveText([/보유 1년 미만 — 50%/, /보유 2년 이상 — 기본세율/]);
     await page.screenshot({ path: "test-results/cmp-3-result.png", fullPage: true });
+  });
+
+  test("CMP-4: 수용 감면 — 필지마다 취득 시기 요건을 판정해 보인다", async ({ page }) => {
+    const parcels = [{ ...PARCEL, acquisitionDate: "2010-01-01", acquisitionPrice: "60000000" }, { ...PARCEL, id: "p2", acquisitionDate: "2023-06-01", acquisitionPrice: "40000000", acquisitionArea: "40", transferArea: "40" }];
+    await seed(page, undefined, land(1, {
+      parcelMode: true, parcels, transferCause: "public_expropriation", expropriationNoticeDate: "2025-01-01",
+      reductions: [{ type: "public_expropriation", expropriationCash: "500000000", expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: "2025-01-01" }],
+    }));
+    const res = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST", { timeout: 90_000 });
+    for (let i = 0; i < 4; i++) {
+      const calc = page.getByRole("button", { name: /계산하기/ }).last();
+      if (await calc.isVisible()) { await calc.click(); break; }
+      await next(page).click();
+      await page.waitForTimeout(400);
+    }
+    expect((await res).status()).toBe(200);
+    const rows = page.getByTestId("parcel-expropriation-basis");
+    await expect(rows).toHaveText([/감면대상/, /감면 제외/], { timeout: 30_000 });
+    await expect(page.getByTestId("expropriation-part-wise")).toContainText("감면대상 필지 1 양도소득금액");
+    await page.screenshot({ path: "test-results/cmp-4-result.png", fullPage: true });
   });
 });

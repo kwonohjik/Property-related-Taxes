@@ -13,6 +13,7 @@
 import { rateHoldingBasis } from "./rate-holding-months";
 import { isCrisisAcqExempt } from "./legal-codes/surcharge-transition";
 import { resolveShortTermRate } from "./data/short-term-rate-history";
+import { parcelExpropriationEligibility } from "./public-expropriation-reduction";
 import type { ParcelResult } from "./multi-parcel-transfer";
 import type { TransferTaxInput } from "./types/transfer.types";
 
@@ -24,6 +25,10 @@ export interface ParcelRatePart {
   basisDate: Date;
   /** 양도소득금액(양도차익 − 장기보유특별공제) — 차손이면 음수 */
   income: number;
+  /** 이 파트에 든 필지 번호(1부터) */
+  parcelNos: number[];
+  /** 조특법 §77 수용 감면의 취득 시기 요건 충족 여부 — 필지마다 갈린 자산에만 있다. 이때는 필지를 하나씩 파트로 둔다(차손 통산이 감면소득을 바꾼다). */
+  expropriationEligible?: boolean;
 }
 
 export type ParcelPartLabel = `필지 ${string}`;
@@ -57,12 +62,23 @@ function rateProfileOf(input: TransferTaxInput): RateProfile {
 
 const profileKey = (kind: ParcelRatePart["kind"], p: RateProfile) => (kind === "land" ? p.band : `${p.band}|${p.crisis}`);
 
-/** 필지별 세율 파트. 모든 필지의 판정이 자산 취득일 기준과 같으면 `undefined` — 자산 단위 계산을 유지한다. */
+/** 필지마다 세율 판정이 갈리는가 — 갈리지 않아도 수용 감면 요건만 갈려 파트를 만들 수 있다(그때 세율 문구는 싣지 않는다). */
+export function parcelRatesDiffer(parcels: readonly ParcelResult[], input: TransferTaxInput): boolean {
+  if (rateIgnoresParcelDate(input)) return false;
+  const keyOf = (i: TransferTaxInput) => profileKey(i.isNonBusinessLand ? "non_business_land" : "land", rateProfileOf(i));
+  return parcels.some((p) => keyOf(parcelRateInput(input, p.effectiveAcquisitionDate)) !== keyOf(input));
+}
+
+/**
+ * 필지별 세율 파트. 모든 필지의 세율 판정이 자산 취득일 기준과 같으면 `undefined` — 자산 단위 계산을 유지한다.
+ * 조특법 §77 수용 감면의 취득 시기 요건이 필지마다 갈리면 세율이 같아도 만든다(사용자 결정 2026-12-25).
+ */
 export function buildParcelRateParts(parcels: readonly ParcelResult[], input: TransferTaxInput): ParcelRatePart[] | undefined {
-  if (rateIgnoresParcelDate(input)) return undefined;
-  const asset = rateProfileOf(input);
-  const groups = new Map<string, { kind: ParcelRatePart["kind"]; suffix: string; nos: number[]; basisDate: Date; income: number }>();
-  let differs = false;
+  const isEligible = parcelExpropriationEligibility(input);
+  const eligibility = isEligible && parcels.map((p) => isEligible(p.effectiveAcquisitionDate));
+  const splitsReduction = eligibility !== undefined && eligibility.includes(true) && eligibility.includes(false);
+  if (!splitsReduction && !parcelRatesDiffer(parcels, input)) return undefined;
+  const groups = new Map<string, { kind: ParcelRatePart["kind"]; suffix: string; nos: number[]; basisDate: Date; income: number; eligible?: boolean }>();
   parcels.forEach((p, i) => {
     const profile = rateProfileOf(parcelRateInput(input, p.effectiveAcquisitionDate));
     const units: { kind: ParcelRatePart["kind"]; suffix: string; income: number }[] =
@@ -73,10 +89,9 @@ export function buildParcelRateParts(parcels: readonly ParcelResult[], input: Tr
           ]
         : [{ kind: input.isNonBusinessLand ? "non_business_land" : "land", suffix: "", income: p.transferIncome }];
     for (const u of units) {
-      const key = profileKey(u.kind, profile);
-      if (key !== profileKey(u.kind, asset)) differs = true;
+      const key = splitsReduction ? `parcel${i}` : profileKey(u.kind, profile);
       const g = groups.get(`${u.kind}|${key}`);
-      if (!g) groups.set(`${u.kind}|${key}`, { ...u, nos: [i + 1], basisDate: p.effectiveAcquisitionDate });
+      if (!g) groups.set(`${u.kind}|${key}`, { ...u, nos: [i + 1], basisDate: p.effectiveAcquisitionDate, ...(splitsReduction ? { eligible: eligibility[i] } : {}) });
       else {
         g.nos.push(i + 1);
         g.income += u.income;
@@ -84,8 +99,14 @@ export function buildParcelRateParts(parcels: readonly ParcelResult[], input: Tr
       }
     }
   });
-  if (!differs) return undefined;
-  return [...groups.values()].map((g) => ({ kind: g.kind, label: `필지 ${g.nos.join("·")}${g.suffix}`, basisDate: g.basisDate, income: g.income }));
+  return [...groups.values()].map((g) => ({
+    kind: g.kind,
+    label: `필지 ${g.nos.join("·")}${g.suffix}`,
+    basisDate: g.basisDate,
+    income: g.income,
+    parcelNos: g.nos,
+    ...(g.eligible === undefined ? {} : { expropriationEligible: g.eligible }),
+  }));
 }
 
 /** 필지 카드의 「적용 세율」 문구 — 필지별 세율 파트가 있을 때만 싣는다(세액 무영향). */
