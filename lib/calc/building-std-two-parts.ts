@@ -28,6 +28,7 @@ import { phdFlagEffective } from "./phd-toggle-scope";
 import { ownerSplitDonorTotalFromCarryover } from "./transfer-land-part-cause";
 import { effectiveCarryoverDonorSplit } from "./transfer-land-part-cause";
 import { normalizeBuildingCauseInputs } from "./transfer-land-part-cause";
+import { causeHidesAssetAcqMode } from "./asset-acq-mode-hidden";
 
 type Scope = Pick<
   AssetForm,
@@ -84,11 +85,11 @@ function preDeemedGiftInheritBuilding(asset: AssetForm): boolean {
  *   이 술어는 건물(토지 제외)만 받는다. 계획서 `docs/00-pm/building-std-carryover-c-donor-built-key.plan.md`.
  * - D2·P4 B(토지 원인 다름): ④·⑧과 같은 정규화 사본(`normalizeBuildingCauseInputs`)의 「취득일 다름」으로 거른다 — 날짜 빈칸·같은 날이어도 D2·B는 유효하고,
  *   D2 없이 남은 상속·증여의 옛 플래그(`hasStaleSplitInput`)는 ④가 「분리 없음」으로 읽으므로 범위에 넣는다.
- * - 자산 단위 환산 플래그가 켜진 경우(신축에 남은 잔재 등 — 비매매 카드에는 그 라디오가 없다): ④가 환산으로 계산하므로 숨은 환산 분모 총액을
- *   단건 모드의 면적 패치가 비우면 ⑧ 통과 · ⑫ 400이 된다. 잔재는 범위를 덜 넓히는 쪽(종전 위젯)으로 둔다.
- *   이월과세는 예외 — 잔재를 읽지 않는다(V-10 리뷰 후속). 일반 환산의 분모는 이월과세 블록 값이고(`primaryEngineStdPriceAtTransfer`가 이월과세 일반 환산을 먼저 본다),
- *   컴패니언 ④는 안분 키를 잔재와 무관하게 싣는다. 빼면 매매·환산 → 이월과세로 바꾼 자산(끌 라디오 없음)에서 옛 키 300M이 ⑧을 통과했다(결정세액 +6,840,441).
- *   (주 자산 · 증여자 실가 + 잔재는 이 술어와 무관하게 수정 전부터 ⑧ 통과 · ⑫ 400 — 계획서 building-std-carryover-c-donor-built-key §13.7 별건.)
+ * - 자산 단위 환산 플래그가 켜진 증여·상속 건물(전환 patch·복원 migrate가 지우지만 남은 잔재): ④는 그 값을 읽으므로 숨은 환산 분모 총액을 단건 모드의 면적 패치가 비우면 ⑧ 통과 · ⑫ 400이 된다.
+ *   잔재는 범위를 덜 넓히는 쪽(종전 위젯)으로 둔다.
+ *   이월과세(증여)·신축(자가건축)은 예외 — 그 화면에는 자산 단위 산정 방식 라디오가 없고 ④·⑥·⑧이 남은 플래그를 읽지 않는다(`causeHidesAssetAcqMode` ·
+ *   계획서 `docs/00-pm/carryover-actual-stale-estimated-flag.plan.md` Q-6 b). 빼면 매매·환산 → 이월과세로 바꾼 자산(끌 라디오 없음)에서 옛 키 300M이
+ *   ⑧을 통과했다(결정세액 +6,840,441 · V-10 리뷰 후속). 신축도 ④가 잔재를 무시한 뒤로는 같다 — 이 예외가 없으면 옛 키 300M이 ⑧을 통과해 +2,625,000.
  * `opts.isNonPrimary` — 함께 양도하는 두 번째 이후 자산은 이월과세 C가 꺼진다(⑤·④와 같은 위치 인자).
  */
 export function buildingStdNonPurchaseSaleTwoPartsApplies(asset: AssetForm, opts: PosOpts = {}): boolean {
@@ -98,7 +99,7 @@ export function buildingStdNonPurchaseSaleTwoPartsApplies(asset: AssetForm, opts
     asset.transferType !== "burdened_gift" &&
     (effectiveSelfOwns(asset) ?? "both") === "both" &&
     !normalizeBuildingCauseInputs(asset).hasSeperateLandAcquisitionDate &&
-    (asset.acquisitionCause === "carryover_gift" || asset.useEstimatedAcquisition !== true) &&
+    (causeHidesAssetAcqMode(asset) || asset.useEstimatedAcquisition !== true) &&
     !preDeemedGiftInheritBuilding(asset) &&
     !effectiveCarryoverDonorSplit(asset, opts)
   );

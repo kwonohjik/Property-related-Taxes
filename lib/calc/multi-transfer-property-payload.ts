@@ -93,6 +93,7 @@ import { buildBurdenedGiftInfo } from "./transfer-tax-api-burdened-gift";
 import { buildGeneralBuildingShares } from "./transfer-tax-api-gb-shares";
 import { burdenedGiftAssumedDebtOf } from "./burdened-gift-assumed-debt";
 import { assetContractDateForCause } from "@/lib/tax-engine/transfer-reductions/asset-contract-date";
+import { visibleAssetAcqFlags } from "./asset-acq-mode-hidden";
 
 /** 값이 있을 때만 키를 싣는다 — undefined 키를 보내지 않는다(Zod optional · 단건 ④와 같은 형태). */
 function optionalKey<K extends string>(key: K, value: object | undefined): Partial<Record<K, object>> {
@@ -177,9 +178,11 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
   // D2(건물 상속·증여 + 토지 매매) — 자산 단위 추계 플래그는 무시한다: 건물은 평가액(실가), 토지 방식은 파트 모드가 정한다(단건 ④·⑧과 같은 술어).
   //   P4 B(건물만 이월과세 + 토지 매매)도 같다 — 단건 `transfer-tax-api-primary-context.ts` `d2Mix`와 같은 식(계획서 multi-carryover-estimated §3 · Q-2 a).
   const d2Mix = !!primary && (!!effectiveBuildingCauseMix(primary) || partCarryover(primary).building);
-  const isSalesCase = !d2Mix && primary?.isSalesCaseAcquisition === true;
-  const isAppraisal = !d2Mix && !isSalesCase && primary?.isAppraisalAcquisition === true;
-  const isEstimated = !d2Mix && !isSalesCase && !isAppraisal && (primary?.useEstimatedAcquisition ?? false);
+  //   이월과세(증여)·신축(자가건축)의 남은 플래그는 읽지 않는다 — 단건 `acqEstimatedLeaf`와 같은 leaf(계획서 carryover-actual-stale-estimated-flag Q-4 a).
+  const visible = primary ? visibleAssetAcqFlags(primary) : { useEst: false, appraisal: false, salesCase: false };
+  const isSalesCase = !d2Mix && visible.salesCase;
+  const isAppraisal = !d2Mix && !isSalesCase && visible.appraisal;
+  const isEstimated = !d2Mix && !isSalesCase && !isAppraisal && visible.useEst;
   const acquisitionCause = primary?.acquisitionCause ?? "purchase";
   // 이월과세 「증여자 취득가액 모름 · 일반 기준시가 환산」 — 단건 ④(`transfer-tax-api.ts` `isCarryoverGeneral`)와 같은 술어. 최상위 환산 플래그·기준시가 2키를
   //   증여자 값으로 싣는다. 종전 다건 ④에는 이 갈래가 없어 ⑧ 통과 · ⑫ 400(자산 플래그 꺼짐) 또는 숨은 자산 환산 잔재로 계산했다(계획서 multi-carryover-estimated §1).

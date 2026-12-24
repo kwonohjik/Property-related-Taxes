@@ -9,6 +9,7 @@ import { preDeemedExprFacts } from "@/lib/calc/expropriation-pre-deemed-facts";
 import { isPreDeemedPerSqmStdInputActive } from "@/lib/calc/transfer-tax-validate-expropriation";
 import { companionSplitLandRemedy } from "@/lib/calc/transfer-tax-validate-expropriation";
 import { isExprPerSqmShown } from "@/lib/calc/transfer-tax-validate-expropriation";
+import { exprUsesEstimated } from "@/lib/calc/transfer-tax-validate-expropriation";
 import { LandPriceLookupField } from "@/components/calc/inputs/LandPriceLookupField";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import { multiplyByArea, round2 } from "@/lib/tax-engine/area-utils";
@@ -70,10 +71,12 @@ export function ExpropriationBlock({
   const splitActive = !!normalizeBuildingCauseInputs(asset).hasSeperateLandAcquisitionDate;
   const preDeemed = preDeemedExprFacts(asset, transferDate, splitActive);
   const dateOk = !asset.parcelMode && !!transferDate && transferDate >= EXPR_VALUATION_MIN_DATE;
-  const exprDateOk = dateOk && (asset.useEstimatedAcquisition || preDeemed.preDeemedConversion);
+  // 환산 사실 — ⑧ 어댑터와 같은 함수(이월과세·신축의 잔재 플래그는 ④가 무시하므로 읽지 않는다).
+  const useEst = exprUsesEstimated(asset);
+  const exprDateOk = dateOk && (useEst || preDeemed.preDeemedConversion);
   // ③ 후보의 원/㎡ 트랙 — ① 양도시 ㎡당 기준시가·면적을 이 블록에서 받는다(⑧과 같은 판정).
   const perSqmStdInput = isPreDeemedPerSqmStdInputActive(asset, transferDate);
-  const splitLandDateOk = dateOk && (asset.useEstimatedAcquisition || preDeemed.preDeemedSplitLand);
+  const splitLandDateOk = dateOk && (useEst || preDeemed.preDeemedSplitLand);
   // 건물 split(토지·건물 취득일 분리) — `calcSplitGain` 경로라 단건 per-sqm 특례가 우회된다.
   // 이 경우 per-sqm 칸을 노출하면 입력해도 엔진이 안 읽는 **침묵 무시** → 토지분 총액 블록으로 전환(P6/D6).
   // stale 분리 입력은 「분리 없음」(④·⑧과 같은 정규화 사본 `normalizeBuildingCauseInputs`) — 아니면 칸이 숨어 ⑫가 요구하는 원/㎡를 못 넣는다.
