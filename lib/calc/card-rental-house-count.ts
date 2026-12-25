@@ -10,16 +10,17 @@
  *  - 명부가 없으면 세대 보유 주택 수가 1일 때만 더한다(2 이상은 임대주택을 이미 센 옛 입력으로 본다).
  *    ④가 이 조건 없이 양도 주택 행을 실으면 엔진이 「명부 있음」으로 읽어 그 검사를 건너뛴다.
  *
- * ⚠️ **원래 폼**을 넘긴다. ④가 싣는 카드는 첫 자산의 것뿐이라, 함께 양도 주택을 맨 앞으로 돌린 뷰(`householdFactsFormView`)로 세면
- *    전송되지 않는 카드까지 센다.
+ * ④가 싣는 카드는 **폼의 첫 자산** 것뿐이다. 함께 양도 주택을 맨 앞으로 돌린 뷰(`householdFactsFormView`)를 받으면 맨 앞 주택의 카드는
+ * 전송되지 않으므로 0이다(`headIsCompanion`) — 화면(⑤)은 그 뷰로, ④ · ⑧은 원래 폼으로 부른다.
  */
 import { canDeclareRentalHousingException } from "./rental-housing-exception-scope";
 import { housesOwnedAtTransfer } from "./household-house-count";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 
 export function cardRentalSurchargeHouseCount(
-  form: Pick<TransferFormData, "assets" | "houses" | "householdHousingCount" | "transferDate">,
+  form: Pick<TransferFormData, "assets" | "houses" | "householdHousingCount" | "transferDate"> & { headIsCompanion?: boolean },
 ): number {
+  if (form.headIsCompanion) return 0;
   const primary = form.assets?.[0];
   if (!primary || !canDeclareRentalHousingException(primary.assetKind, 0)) return 0;
   const exception = primary.rentalHousingException;

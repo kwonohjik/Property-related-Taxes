@@ -10,6 +10,7 @@
  * | W-2 | Step4 「④ 주택수 판정 (비과세)」 전환 |
  * | W-3 | 한시 유예 경과조치 미리보기(`GracePeriodSection`)의 보유 2년 |
  * | W-4 | 다주택 중과 판정 메뉴 ③ 한시 배제기간 안내 |
+ * | V-1 | 첫 자산이 토지이고 함께 양도하는 주택에 옛 카드가 남은 폼 — ④가 그 카드를 싣지 않으므로 화면도 세지 않는다 |
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
@@ -18,7 +19,7 @@ import { GracePeriodSection } from "@/app/calc/transfer-tax/steps/step4-sections
 import { Step2 } from "@/app/calc/one-house-exemption/steps/Step2";
 import { marriageWindowQuestionApplies } from "@/lib/calc/spouse-holding-scope";
 import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
-import { card, row, mkForm } from "../api/_helpers/sr1225-card-only-forms";
+import { card, row, mkForm, blockedFields, run, PATHS } from "../api/_helpers/sr1225-card-only-forms";
 import type { FormArgs, Obj } from "../api/_helpers/sr1225-card-only-forms";
 
 vi.mock("@/components/ui/address-search", () => ({ AddressSearch: () => null }));
@@ -71,5 +72,44 @@ describe("SR1225-10 한시배제 창 게이트 — 카드만 적은 세대 = 명
     };
     const o = { transferDate: "2026-04-01" };
     expect([notice(byCard(MEMBER, 1, o)), notice(byRow(MEMBER, 1, o)), notice(byCard(GENERAL, 1, o))]).toEqual([1, 1, 0]);
+  });
+});
+
+describe("SR1225-10 함께 양도하는 주택에 남은 카드 — 화면 · 본문 · 검증이 같은 수를 센다", () => {
+  const TITLES = [
+    "양도하는 주택은 어떻게 취득했습니까 (일시적 2주택)",
+    "양도 주택 중과배제 특례 (주택·입주권·분양권 합 2 이상 시)",
+    "양도 주택 중과배제 특례 (2주택 시)",
+    "양도 주택이 장기임대주택인 경우",
+    "양도 주택이 조특법 감면 임대주택인 경우",
+    "양도 주택이 정비구역·사업시행구역에 있나요 (1억원 이하 중과배제 단서)",
+    "조정대상지역 공고 전 매매계약",
+    "중과 경과조치 조건 입력 (한시 유예 나·다목)",
+  ];
+  /** 기존주택 취득일이 빈 원조합원 주택(기준시가 9천만원 · 임대 1호 카드) + 토지 */
+  const bundle = (first: "land" | "house", houses: Obj[] = []) => {
+    const [house, land] = PATHS.houseLand({ ...MEMBER, sellingHouseExistingAcquisitionDate: "", standardPriceAtTransfer: "90000000", ...card() });
+    const h = { ...house, assetId: "h1" };
+    const l = { ...land, assetId: "l1" };
+    return mkForm({ assets: first === "land" ? [l, h] : [h, l], price: "2100000000", houses, form: { assetSplitMode: "companion" } });
+  };
+  const opened = (f: ReturnType<typeof mkForm>) => {
+    const { container } = render(<Step4 form={f} onChange={() => {}} />);
+    const got = TITLES.filter((t) => container.textContent?.includes(t));
+    cleanup();
+    return got;
+  };
+
+  it("V-1 토지가 첫 자산 — ④가 양도 주택 행을 싣지 않고 ⑧이 묻지 않으므로 중과 질문도 열리지 않는다", async () => {
+    const f = bundle("land");
+    expect((await run(f)).body.houses).toBeUndefined();
+    expect(blockedFields(f)).toEqual([]);
+    expect(opened(f)).toEqual([]);
+  });
+
+  it("V-1 짝 — 주택이 첫 자산이거나 명부 행이 있으면 여덟 질문이 모두 열린다", () => {
+    expect(blockedFields(bundle("house"))).toEqual(["sellingHouseExistingAcquisitionDate", "sellingHouseExclusion.redevelopmentZoneAnswer"]);
+    expect(opened(bundle("house"))).toEqual(TITLES);
+    expect(opened(bundle("land", [row("h1")]))).toEqual(TITLES);
   });
 });
