@@ -37,6 +37,7 @@ import * as stockFacilityRight from "@/lib/tax-engine/legal-codes/stock-facility
 import * as transferForeignRealestate from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 import * as stockExitTax2027 from "@/lib/tax-engine/legal-codes/stock-exit-tax-2027";
 import * as transferAmendment2027 from "@/lib/tax-engine/legal-codes/transfer-amendment-2027";
+import * as transferLthdExclusion from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import * as acquisition282Exclusion from "@/lib/tax-engine/legal-codes/acquisition-28-2-exclusion";
 import * as acquisitionAgri from "@/lib/tax-engine/legal-codes/acquisition-agri";
 import * as acquisitionBurdenedFamily from "@/lib/tax-engine/legal-codes/acquisition-burdened-family";
@@ -79,6 +80,7 @@ const MODULES: unknown[] = [
   transferForeignRealestate,
   stockExitTax2027,
   transferAmendment2027,
+  transferLthdExclusion,
   acquisition282Exclusion,
   acquisitionAgri,
   acquisitionBurdenedFamily,
