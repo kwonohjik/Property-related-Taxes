@@ -17,6 +17,8 @@ import { NON_REALTY_KINDS, nonRealtyKindIssue } from "@/lib/tax-engine/acquisiti
 import { houseLandOnlyIssue } from "@/lib/tax-engine/acquisition-low-price";
 import { VEHICLE_PRICE_EXCEPTIONS } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
 import { vehicleTaxBaseIssue } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
+import { INHERITED_VEHICLE_EXEMPTS } from "@/lib/tax-engine/acquisition-inherited-vehicle-exempt";
+import { inheritedVehicleExemptIssue } from "@/lib/tax-engine/acquisition-inherited-vehicle-exempt";
 import { burdenedGiftSpecialRateIssue } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 import { ACQUIRED_HOUSE_EXCLUSION_CODES } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import { z } from "zod";
@@ -405,6 +407,9 @@ export const acquisitionTaxInputSchema = z.object({
   isNonprofitBusinessOperator: z.boolean().optional(),
   nonRealtyKind: z.enum(NON_REALTY_KINDS).optional(),
   vehiclePriceException: z.enum(VEHICLE_PRICE_EXCEPTIONS).optional(), // 차량·기계장비 사실상취득가격 인정 사유(영 §18의3①)
+  inheritedVehicleExempt: z.enum(INHERITED_VEHICLE_EXEMPTS).optional(), // 사용할 수 없는 차량의 상속 비과세(§9⑦)
+  vehicleDeregistrationDate: dateStr.optional(),
+  hasOverseasHeir: z.boolean().optional(),
   isHouseLandOnly: z.boolean().optional(), // 주택의 부속토지만 취득(영 §11의3·§18의2)
   isRelatedParty: z.boolean().optional(),
 
@@ -651,6 +656,8 @@ export const acquisitionTaxInputSchema = z.object({
   // 차량·기계장비 무상취득의 시가표준액 · 부속토지만 취득의 두 시가표준액 — ⑧과 같은 술어
   const vehicleBase = vehicleTaxBaseIssue(d);
   if (vehicleBase) issue(["standardValue"], vehicleBase);
+  const vehicleExempt = inheritedVehicleExemptIssue(d);
+  if (vehicleExempt) issue(["vehicleDeregistrationDate"], vehicleExempt);
   const houseLand = houseLandOnlyIssue(d);
   if (houseLand) issue(["wholeHouseStandardValue"], houseLand);
   // 부담부증여와 함께 성립하지 않는 §15① 세율특례 — ⑧과 같은 술어

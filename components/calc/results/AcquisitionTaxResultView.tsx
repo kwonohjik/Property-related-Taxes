@@ -369,6 +369,13 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
         <p className="mt-1 text-sm text-muted-foreground">
           {result.exemptionType && EXEMPTION_TYPE_LABELS[result.exemptionType]}
         </p>
+        {result.warnings.length > 0 && (
+          <ul className="mt-3 space-y-1 text-left text-xs text-muted-foreground" data-testid="exempt-notices">
+            {result.warnings.map((w, i) => (
+              <li key={i}>• {w}</li>
+            ))}
+          </ul>
+        )}
       </div>
     );
   }

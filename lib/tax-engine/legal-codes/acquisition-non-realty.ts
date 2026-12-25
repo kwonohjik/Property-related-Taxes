@@ -33,4 +33,12 @@ export const ACQUISITION_NON_REALTY = {
   VEHICLE_PRICE_EXCEPTION: "지방세법 시행령 §18의3",
   /** 지방세법 §10의5③ — 대물변제·교환·양도담보 등 유상거래와 합병·분할 등의 과세표준 특례 */
   SPECIAL_ONEROUS_TAX_BASE: "지방세법 §10의5③",
+  /** 지방세법 §9⑦ — 사용할 수 없는 차량의 상속 취득세 비과세 */
+  NON_TAXABLE_INHERITED_VEHICLE: "지방세법 §9⑦",
+  /** 지방세법 시행령 §12의3 — 비과세 대상 차량의 범위와 신청 */
+  INHERITED_VEHICLE_SCOPE: "지방세법 시행령 §12의3",
+  /** 지방세법 시행령 §121② — 4호(멸실·파손 인정)·5호(폐차 증명)·8호(차령 초과 + 멸실 인정) */
+  UNUSABLE_CAR: "지방세법 시행령 §121②",
+  /** 자동차등록령 §31② — 환가가치가 남아 있지 않다고 보는 차령 */
+  CAR_AGE_LIMIT: "자동차등록령 §31②",
 } as const;
