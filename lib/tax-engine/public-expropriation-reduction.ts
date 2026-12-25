@@ -537,17 +537,10 @@ export function buildPublicExpropriationParts(
   /** 단건 STEP 7의 파트별 세율 판정 — 있으면 각 파트가 속한 호의 산출세액·과세표준을 싣는다(Q-F2c). */
   partTax?: SplitPartRateResult,
 ): PublicExpropriationParts | undefined {
-  if (input.isSeparateAcquisition !== true || !input.landAcquisitionDate || !splitDetail) return undefined;
-  if ((input.selfOwns ?? "both") !== "both") return undefined;
+  const landDate = expropriationLandAcquisitionDate(input);
+  if (!landDate || !splitDetail) return undefined;
   const income = (p: Pick<SplitGainResult["land"], "gain" | "taxableGainAfterProration" | "longTermDeduction">) => (p.taxableGainAfterProration ?? p.gain) - p.longTermDeduction;
   const excessLand = splitDetail.nonBusinessLandPart;
-  const useLandCause = input.landAcquisitionCause !== undefined;
-  const landDate = inheritedAcquisitionDate(
-    useLandCause ? input.landAcquisitionCause : input.acquisitionCause,
-    input.landAcquisitionDate,
-    useLandCause ? input.landDecedentAcquisitionDate : input.decedentAcquisitionDate,
-    input.nonHeirBequest,
-  )!;
   const isKind = (...kinds: SplitRatePart["kind"][]) => (i: number) => kinds.includes(partTax!.parts[i].kind);
   const landBasis = partClauseBasisOf(partTax, isKind("land", "non_business_land"), input.transferDate);
   const buildingBasis = partClauseBasisOf(partTax, isKind("building"), input.transferDate);
@@ -643,6 +636,25 @@ export function expropriationAcquisitionDate(
     input.acquisitionCause,
     input.acquisitionDate,
     input.decedentAcquisitionDate,
+    input.nonHeirBequest,
+  );
+}
+
+/** 건물과 따로 취득한 토지의 §77① 취득일 — 둘 다 본인 소유인 별개취득만(그 밖은 자산 단위 판정이라 `undefined`). */
+export function expropriationLandAcquisitionDate(
+  input: Pick<
+    TransferTaxInput,
+    | "isSeparateAcquisition" | "landAcquisitionDate" | "selfOwns" | "acquisitionCause" | "decedentAcquisitionDate"
+    | "landAcquisitionCause" | "landDecedentAcquisitionDate" | "nonHeirBequest"
+  >,
+): Date | undefined {
+  if (input.isSeparateAcquisition !== true || !input.landAcquisitionDate) return undefined;
+  if ((input.selfOwns ?? "both") !== "both") return undefined;
+  const useLandCause = input.landAcquisitionCause !== undefined;
+  return inheritedAcquisitionDate(
+    useLandCause ? input.landAcquisitionCause : input.acquisitionCause,
+    input.landAcquisitionDate,
+    useLandCause ? input.landDecedentAcquisitionDate : input.decedentAcquisitionDate,
     input.nonHeirBequest,
   );
 }

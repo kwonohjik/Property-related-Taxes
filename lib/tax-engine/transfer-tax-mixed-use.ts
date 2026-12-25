@@ -10,6 +10,7 @@
  */
 
 import { withReductionChoice } from "./transfer-reduction-choice";
+import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
 import { judgeMixedLongResidence } from "./transfer-tax-mixed-use-long-residence";
 import { withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
 import { giftHouseholdPriorResidenceMonths } from "./one-house/gift-household-basis";
@@ -320,6 +321,9 @@ function calcMixedUseCore(
         "정확한 판정을 원하시면 보유 주택 목록을 입력하세요.",
     );
   }
+
+  // SR1225-60 — §77 혼합 보상이라 5호로 잇지 않은 채 중과가 남았다(단건과 같은 고지)
+  if (reductionExclusion?.expropriation5ho === "mixed" && surchargeApplication.isSurchargeApplied) warnings.push(MIXED_EXPROPRIATION_SURCHARGED_NOTICE);
 
   steps.push(buildApportionmentStep(apportionment));
   if (bg) steps.unshift(buildMixedBurdenedGiftStep(bg));

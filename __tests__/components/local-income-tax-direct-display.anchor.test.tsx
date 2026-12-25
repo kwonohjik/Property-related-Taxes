@@ -19,7 +19,8 @@ const house = (reduced: boolean) =>
   baseTransferInput({
     transferDate: new Date("2027-06-01"), acquisitionDate: new Date("2015-01-01"), transferPrice: 700_000_000, acquisitionPrice: 200_000_000,
     householdHousingCount: 2, isRegulatedArea: true, isOneHousehold: false, residencePeriodMonths: 0,
-    reductions: reduced ? ([{ type: "public_expropriation", cashCompensation: 700_000_000, bondCompensation: 0, businessApprovalDate: new Date("2020-01-01") }] as never) : [],
+    // SR1225-60 — 전액 §77이면 5호로 중과가 빠진다. 중과가 남는 대토보상 혼합으로 잰다.
+    reductions: reduced ? ([{ type: "public_expropriation", cashCompensation: 400_000_000, bondCompensation: 0, businessApprovalDate: new Date("2020-01-01") }, { type: "replacement_land_comp", transferCause: "public_expropriation", cashCompensation: 0, replacementLandComp: 300_000_000, businessApprovalDate: new Date("2020-01-01") }] as never) : [],
   });
 const run = <T,>(on: boolean, f: () => T): T => {
   relief.on = on;

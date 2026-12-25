@@ -33,7 +33,7 @@ import { withSurchargeExclusionRegime } from "./transfer-reductions";
 import { qualifiesOldClause8TemporaryTwoHouse } from "./data/surcharge-old-clauses-era";
 import { judgeNewHouseOrigin, OLD_CLAUSE_8_ORIGIN_DIVERGENCE_NOTE } from "./one-house/new-house-origin";
 import { waivesTempTwoHousePairOneYearGap } from "./transfer-tax-exemption-requirements";
-import type { IncomeDeductionId } from "./transfer-reductions";
+import type { SurchargeExclusionByReduction } from "./transfer-reductions/income-deduction-router";
 import { translateRedevAptForHousingJudgment } from "./one-house/redev-apt-judgment-input";
 import { redevSurchargeDates } from "./one-house/redev-apt-judgment-input";
 import { selfDeclaredReductionHouseNotice } from "./surcharge-self-declared-reduction-notice";
@@ -51,9 +51,6 @@ export {
   type SurchargeHouseSet,
 } from "./transfer-tax-surcharge-house-set";
 
-
-/** `resolveSurchargeExclusionByReduction` 반환형 (조특법 감면주택 중과 배제 선판정) */
-type SurchargeExclusionByReduction = { excluded: boolean; appliedId?: IncomeDeductionId; legalBasis?: string };
 
 /** §99의4⑤ 평가 결과 → 계산 과정 한 줄 (성립 · 불성립 사유 모두 남긴다 — 성공만 담으면 실패 사유가 사라진다) */
 function buildNew994Para5Step(r: New994Para5Result): CalculationStep {
