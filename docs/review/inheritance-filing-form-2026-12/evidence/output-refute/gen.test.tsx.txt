@@ -1,0 +1,71 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { it, vi, afterEach } from "vitest";
+import React from "react";
+import fs from "node:fs";
+import path from "node:path";
+import { render, cleanup, screen, fireEvent, within, waitFor } from "@testing-library/react";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+const cap = vi.hoisted(() => ({ unified: null as any, button: null as any }));
+vi.mock("@/lib/pdf/generate-result-pdf", () => ({ generateResultPdf: async (p: any) => { cap.unified = p; } }));
+vi.mock("@/components/calc/inheritance/filing-form-9/FilingForm9PdfDownloadButton", () => ({ FilingForm9PdfDownloadButton: (p: any) => { cap.button = p; return <button className="print:hidden">PDF</button>; } }));
+vi.mock("@react-pdf/renderer", async (o) => ({ ...(await o<any>()), PDFDownloadLink: () => null }));
+import { InheritanceTaxResultView } from "@/components/calc/results/InheritanceTaxResultView";
+import { SAMPLES, route } from "./_s";
+afterEach(cleanup);
+const OUT = path.resolve(__dirname, "out");
+const wrap = (inner: string) => `<!doctype html><html lang="ko" class="h-full antialiased"><head><meta charset="utf-8"><link rel="stylesheet" href="app.css"><style>
+@font-face{font-family:Pret;src:url(../../../../app/fonts/PretendardVariable.woff2);font-weight:100 900}
+:root{--font-pretendard:Pret;--font-geist-mono:__MONO__}</style></head><body class="min-h-full flex flex-col">
+<header data-site-header class="sticky top-0 z-50 w-full border-b bg-background/80 backdrop-blur"><div class="mx-auto flex h-14 max-w-4xl items-center px-4"><span class="font-semibold text-sm min-w-0 truncate">한국 부동산 세금 계산기</span></div></header>
+<div class="mx-auto max-w-5xl px-4 py-8"><div class="mb-6"><h1 class="text-2xl font-bold">상속세 계산기</h1><p class="mt-1 text-sm text-muted-foreground">상속재산 평가 → 각종 공제 → 세액공제까지 자동 계산 (상증법 §11~§30)</p></div>
+<div class="space-y-4"><div class="flex justify-end"><button class="print:hidden">저장</button></div>${inner}</div></div></body></html>`;
+for (const c of SAMPLES) {
+  it(c.name, async () => {
+    cap.unified = null; cap.button = null;
+    const { status, json } = await route(c.body);
+    if (status !== 200) { console.log(c.name, "Route", status, JSON.stringify(json).slice(0, 600)); return; }
+    const result = json.result;
+    const props = { result, onReset: () => {}, onBack: () => {}, heirs: c.body.heirs, estateItems: c.body.estateItems, priorGifts: c.body.preGiftsWithin10Years, deathDate: c.body.deathDate, ...c.view };
+    const { container } = render(<InheritanceTaxResultView {...props} />);
+    const sec = container.querySelector("[data-testid='ff9-cover-section']");
+    const labels = [...container.querySelectorAll("[data-testid='print-selection-panel'] label")].map((e) => (e.textContent ?? "").trim());
+    console.log(`\n==== ${c.name} Route 200 finalTax=${result.finalTax} 배부표=${!!result.heirAllocationResult} 서식=${!!sec} warnings=${JSON.stringify(result.warnings)}`);
+    console.log("출력 항목:", labels.join(" / "));
+    if (!sec) {
+      const all = (container.textContent ?? "");
+      for (const kw of ["별지 제9호", "배부표", "산출하지", "신고서", "수유자만", "상속인이 없"]) console.log(`  화면 글자에 「${kw}」:`, all.includes(kw), all.includes(kw) ? "…" + all.slice(Math.max(0, all.indexOf(kw) - 60), all.indexOf(kw) + 80) : "");
+      fs.writeFileSync(path.join(OUT, `${c.name}.json`), JSON.stringify({ body: c.body, view: c.view, result }));
+      return;
+    }
+    await waitFor(() => { if (!cap.button) throw new Error("버튼 미로딩"); });
+    const cell = (n: string) => { const e = sec.querySelector(`[data-testid="ff9-${n}"]`); if (!e) return "(없음)"; const td = e.tagName === "TR" ? e.querySelector("td:last-child")! : e; return (td.textContent ?? "").trim(); };
+    const screenCells: Record<string, string> = {};
+    for (const n of [..."①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚㉛㉜㉝㉞㉟㊱㊲㊳㊴㊵㊶㊷㊸㊹㊺"]) screenCells[n] = cell(n);
+    const screenRows = [...sec.querySelectorAll("table")].slice(1).flatMap((t) => [...t.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => (td.textContent ?? "").trim())));
+    const ann = [...(container.querySelector("[data-testid='ff9-filing-annotations']")?.querySelectorAll("li") ?? [])].map((e) => e.textContent ?? "");
+    const summary = [...(container.querySelector("[data-print-id='tax-summary']")?.querySelectorAll("*") ?? [])].filter((e) => e.children.length === 0).map((e) => (e.textContent ?? "").trim()).filter(Boolean);
+    // 통합 PDF 인자 포착
+    const panel = within(screen.getByTestId("print-selection-panel"));
+    fireEvent.click(panel.getByRole("button", { name: "전체 선택" }));
+    fireEvent.click(screen.getByRole("button", { name: /선택 항목 PDF/ }));
+    await waitFor(() => { if (!cap.unified) throw new Error("통합 PDF 미호출"); });
+    const b = cap.button;
+    fs.writeFileSync(path.join(OUT, `${c.name}.json`), JSON.stringify({ body: c.body, view: c.view, result, screenCells, screenRows, ann, summary,
+      button: { heirs: b.heirs, deathDate: b.deathDate, decedentName: b.decedentName, decedentResidentNumber: b.decedentResidentNumber, splitPaymentAmount: b.splitPaymentAmount, paymentInKindAmount: b.paymentInKindAmount, decedentAddress: b.decedentAddress },
+      unified: { taxType: cap.unified.taxType, taxTypeLabel: cap.unified.taxTypeLabel, inputData: cap.unified.inputData, selectedSectionIds: cap.unified.selectedSectionIds } }));
+    console.log("화면 칸:", Object.entries(screenCells).map(([k, v]) => k + v).join(" | "));
+    cleanup();
+    // 인쇄용 HTML — 접힌 상태 그대로, 9호만 / 과세요약+9호
+    for (const mode of ["only9", "sum9"]) {
+      const r = render(<InheritanceTaxResultView {...props} />);
+      const p2 = within(screen.getByTestId("print-selection-panel"));
+      fireEvent.click(p2.getByRole("checkbox", { name: "별지 제9호서식 (앞쪽)" }));
+      if (mode === "sum9") fireEvent.click(p2.getByRole("checkbox", { name: "상속세 과세 요약" }));
+      await new Promise((res) => setTimeout(res, 200));
+      fs.writeFileSync(path.join(OUT, `${c.name}.${mode}.html`), wrap(r.container.innerHTML));
+      cleanup();
+    }
+  }, 90_000);
+}

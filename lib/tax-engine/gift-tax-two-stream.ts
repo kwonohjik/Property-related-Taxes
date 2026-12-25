@@ -632,6 +632,7 @@ export function calcGiftTaxTwoStream(
     combinedFinalTax: finalTax,
     input,
   });
+  allWarnings.push(...penalty.notices);
 
   const partialResult = {
     // 일반 스트림 기준 필드 (filingFormRows와 신고서 표시용)

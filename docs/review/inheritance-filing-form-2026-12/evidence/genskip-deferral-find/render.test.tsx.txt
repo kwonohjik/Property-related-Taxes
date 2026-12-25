@@ -1,0 +1,29 @@
+import { it, vi } from "vitest";
+import { render } from "@testing-library/react";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { FilingForm9CoverSection } from "@/components/calc/inheritance/filing-form-9/FilingForm9CoverSection";
+import { GenerationSkipFormulaRows } from "@/components/calc/results/allocation-breakdown/GenerationSkipFormulaRows";
+import { HeirEditor } from "@/components/calc/HeirEditor";
+import { C, G, cash, mk, run } from "./_h";
+
+it("R1 손자 전부 유증 — 서식 ㉔·㉖·㊳·주석·산식 카드", async () => {
+  const b = mk("2026-03-05", [C, G], [cash("e1", 2e9, [["g", 2e9]])]);
+  const x = await run("R1", b);
+  const { container } = render(<FilingForm9CoverSection result={x!.r} heirs={b.heirs as never} deathDate="2026-03-05" />);
+  for (const k of ["㉓", "㉔", "㉕", "㉖", "㉗", "㊲", "㊳", "㊶"]) console.log(k, container.querySelector(`[data-testid='ff9-${k}']`)?.textContent);
+  console.log("주석:", container.querySelector("[data-testid='ff9-filing-annotations']")?.textContent);
+  const c2 = render(<GenerationSkipFormulaRows detail={x!.r.generationSkipDetail} />);
+  console.log("산식:", c2.container.textContent);
+});
+it("R2 1단계 카드 — 손자녀 관계별 할증 토글", () => {
+  for (const h of [{ id: "a", relation: "child", name: "손자" }, { id: "b", relation: "other", name: "손자", isHeir: true }, { id: "g", relation: "legatee", name: "손자", isGenerationSkipBeneficiary: true, birthDate: "2015-01-01" }]) {
+    const { container, unmount } = render(<HeirEditor heir={h as never} index={0} deathDate="2026-03-05" allHeirs={[h] as never} onUpdate={() => {}} onRemove={() => {}} />);
+    const t = container.textContent ?? "";
+    console.log(h.relation, "세대생략 문구:", t.includes("세대생략"), "| 상속포기 문구:", t.includes("상속포기") || t.includes("상속을 포기"), "| 20억:", t.match(/.{0,25}20억.{0,25}/g));
+    unmount();
+  }
+});

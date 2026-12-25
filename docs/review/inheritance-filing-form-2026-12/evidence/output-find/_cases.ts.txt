@@ -1,0 +1,50 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+
+const SP = { id: "s1", relation: "spouse", name: "김배우", birthDate: "1950-01-01", residentNumber: "500101-2000000", isHeir: true };
+const C1 = { id: "c1", relation: "child", name: "이장남", birthDate: "1980-01-01", residentNumber: "800101-1000000", isHeir: true };
+const C2 = { id: "c2", relation: "child", name: "李次男", birthDate: "1985-01-01", residentNumber: "850101-1000000", isHeir: true };
+const LEG = { id: "l1", relation: "legatee", name: "박수유", birthDate: "1970-01-01", residentNumber: "700101-1000000", isHeir: false };
+const CORP = { id: "k1", relation: "corporate", name: "㈜대한", isHeir: false, isForProfit: true,
+  shareholders: [{ id: "c1", relation: "heir", heirRef: "c1", name: "이장남", shareRatio: 0.4 }, { id: "g", relation: "lineal_descendant_of_heir", name: "이손자", shareRatio: 0.3 }] };
+const land = (id: string, v: number, a?: [string, number][]) => ({ id, category: "real_estate_land", name: id, marketValue: v, ...(a ? { heirAllocations: a.map(([heirId, amount]) => ({ heirId, amount })) } : {}) });
+const base = (deathDate: string, heirs: any[], estateItems: any[], over: any = {}) => ({
+  decedentType: "resident", deathDate, estateItems, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+  preGiftsWithin10Years: [], heirs, ...over,
+  deductionInput: { heirs, deathDate, ...(over.deductionInput ?? {}) }, creditInput: { isFiledOnTime: true, ...(over.creditInput ?? {}) },
+});
+const ID = { decedentName: "이망인", decedentResidentNumber: "450101-1000000", decedentAddress: { road: "서울특별시 종로구 세종대로 209", detail: "101동 1201호", jibun: "", building: "", lng: "", lat: "" } };
+
+export interface Case { name: string; body: any; view: any }
+export const CASES: Case[] = [
+  { name: "A-기본·분납", body: base("2026-03-05", [SP, C1, C2], [land("토지", 5_000_000_000)]), view: { ...ID, splitPaymentEnabled: true, splitPaymentAmount: "" } },
+  { name: "B-유증·징수유예·기한후·납부지연", body: base("2026-03-05", [C1, C2, CORP], [
+      land("토지", 4_000_000_000, [["c1", 2_000_000_000], ["c2", 2_000_000_000]]),
+      land("법인토지", 500_000_000, [["k1", 500_000_000]]),
+      { ...land("문화유산", 1_000_000_000, [["c1", 1_000_000_000]]), category: "other", culturalHeritageType: "designated" },
+    ], { creditInput: { isFiledOnTime: false }, deductionInput: { legateeAmountNonHeir: 500_000_000 },
+      filingPenalty: { filingStatus: "late", statutoryDeadline: "2026-09-30", actualFilingDate: "2026-10-20", unpaidTax: 500_000_000, paymentDeadline: "2026-09-30", actualPaymentDate: "2026-10-20" } }),
+    view: { ...ID, splitPaymentEnabled: true, splitPaymentAmount: "100000000" } },
+  { name: "C-물납·연부연납OFF", body: base("2026-03-05", [C1], [land("토지", 3_000_000_000)]), view: { ...ID, paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "300000000", splitPaymentEnabled: true, splitPaymentAmount: "" } },
+  { name: "D-비거주자", body: base("2026-03-05", [C1], [land("토지", 1_000_000_000)], { decedentType: "non_resident" }), view: { ...ID, decedentType: "non_resident", splitPaymentEnabled: true, splitPaymentAmount: "" } },
+  { name: "E-과세최저한", body: base("2026-03-05", [C1], [land("토지", 505_300_000)]), view: { ...ID } },
+  { name: "F-연부연납", body: base("2026-03-05", [SP, C1], [land("토지", 5_000_000_000)]), view: { ...ID, installmentEnabled: true, installmentYears: "5", splitPaymentEnabled: true, splitPaymentAmount: "" } },
+  { name: "G-수유자만", body: base("2026-03-05", [LEG], [land("토지", 3_000_000_000, [["l1", 3_000_000_000]])]), view: { ...ID } },
+  { name: "H-자녀전원포기·수유자", body: base("2026-03-05", [{ ...C1, isHeir: false }, LEG], [land("토지", 3_000_000_000, [["l1", 3_000_000_000]])]), view: { ...ID } },
+  { name: "I-자녀포기만", body: base("2026-03-05", [{ ...C1, isHeir: false }], [land("토지", 3_000_000_000)]), view: { ...ID } },
+  { name: "J-영리법인만", body: base("2026-03-05", [CORP], [land("토지", 3_000_000_000, [["k1", 3_000_000_000]])]), view: { ...ID } },
+  { name: "K-사전증여·특례", body: base("2026-03-05", [SP, C1, C2], [land("토지", 3_000_000_000)], {
+      preGiftsWithin10Years: [
+        { giftDate: "2020-01-01", isHeir: true, giftAmount: 300_000_000, giftTaxBase: 250_000_000, giftTaxPaid: 40_000_000, doneeId: "c1", beneficiaryType: "heir" },
+        { giftDate: "2015-01-01", isHeir: true, giftAmount: 600_000_000, giftTaxBase: 100_000_000, giftTaxPaid: 10_000_000, doneeId: "c2", beneficiaryType: "heir", specialTreatmentType: "startup" } ],
+      creditInput: { priorGifts: [
+        { giftDate: "2020-01-01", isHeir: true, giftAmount: 300_000_000, giftTaxBase: 250_000_000, giftTaxPaid: 40_000_000, doneeId: "c1", beneficiaryType: "heir" },
+        { giftDate: "2015-01-01", isHeir: true, giftAmount: 600_000_000, giftTaxBase: 100_000_000, giftTaxPaid: 10_000_000, doneeId: "c2", beneficiaryType: "heir", specialTreatmentType: "startup" } ], foreignTaxPaid: 30_000_000, foreignInheritanceTaxBase: 500_000_000 },
+      appraisalFee: { realEstateFee: 3_000_000 } }), view: { ...ID } },
+];
+
+export async function callRoute(body: any): Promise<{ status: number; json: any }> {
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}

@@ -1,0 +1,79 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { calcInheritanceGiftTax, findApplicableBracket, DEFAULT_INHERITANCE_GIFT_BRACKETS } from "@/lib/tax-engine/inheritance-gift-common";
+import { INHERITANCE_BRACKETS_PRE_2000 } from "@/lib/tax-engine/inheritance-tax";
+import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
+
+const heirs = [{ id: "c", relation: "child", name: "자녀", birthDate: "1980-01-01" }];
+async function run(label: string, over: Record<string, unknown>) {
+  const body = {
+    decedentType: "resident", deathDate: "2026-03-05",
+    estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9 }],
+    funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    preGiftsWithin10Years: [], heirs, deductionInput: { heirs }, creditInput: { isFiledOnTime: true, priorGifts: [] }, ...over,
+  };
+  const v8 = validateInheritanceTaxInput(body as never);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) { console.log(label, "⑧:", v8, "| HTTP", res.status, JSON.stringify(json).slice(0, 300)); return; }
+  const r = json.result;
+  const v = buildFilingForm9Data(r, heirs as never, body.deathDate as string).values as Record<string, unknown>;
+  console.log(label, "⑧:", v8, "| ⑱", r.taxableEstateValue, "추정", r.presumedInheritanceDetail?.total, "공제", r.totalDeduction, "수수료", r.appraisalFeeDeduction, "㉑", r.taxBase, "㉒", r.computedTaxAppliedRate, "㉓", r.computedTax, "| 칸", JSON.stringify(v).slice(0, 420));
+}
+// 법문 표 (법정 산식 — 기본세액 + 초과분 × 세율), BigInt
+const NOW: [bigint, bigint, bigint][] = [[0n, 0n, 10n], [100_000_000n, 10_000_000n, 20n], [500_000_000n, 90_000_000n, 30n], [1_000_000_000n, 240_000_000n, 40n], [3_000_000_000n, 1_040_000_000n, 50n]];
+const OLD: [bigint, bigint, bigint][] = [[0n, 0n, 10n], [100_000_000n, 10_000_000n, 20n], [500_000_000n, 90_000_000n, 30n], [1_000_000_000n, 240_000_000n, 40n], [5_000_000_000n, 1_840_000_000n, 45n]];
+const legal = (b: number, t: typeof NOW) => { const x = BigInt(b); let row = t[0]; for (const r of t) if (x > r[0]) row = r; return Number(row[1] + ((x - row[0]) * row[2]) / 100n); };
+
+describe("probe", () => {
+  it("세율표 법문 대조", () => {
+    let bad = 0, n = 0;
+    for (const [tbl, br, name] of [[NOW, DEFAULT_INHERITANCE_GIFT_BRACKETS, "현행"], [OLD, INHERITANCE_BRACKETS_PRE_2000, "종전"]] as const) {
+      const pts: number[] = [];
+      for (const b of [0, 1e8, 5e8, 1e9, 3e9, 5e9]) for (let k = -15; k <= 15; k++) if (b + k > 0) pts.push(b + k);
+      let s = 7; for (let i = 0; i < 200000; i++) { s = (s * 1103515245 + 12345) % 2147483648; pts.push(1 + Math.floor((s / 2147483648) * 2e10)); }
+      for (let i = 0; i < 2000; i++) { s = (s * 1103515245 + 12345) % 2147483648; pts.push(1 + Math.floor((s / 2147483648) * 9e13)); }
+      for (const p of pts) { n++; const a = calcInheritanceGiftTax(p, br), e = legal(p, tbl); if (a !== e) { if (bad++ < 5) console.log("불일치", name, p, a, e); } }
+      console.log(name, [1e8, 1e8 + 1, 1e8 + 5, 5e8, 5e8 + 1, 1e9, 1e9 + 1, 3e9, 3e9 + 1, 5e9, 5e9 + 1].map((p) => `${p}:${findApplicableBracket(p, br).rate}/${calcInheritanceGiftTax(p, br)}`).join(" "));
+    }
+    console.log("표본", n, "불일치", bad);
+  });
+  it("추정상속 경계", async () => {
+    const it1 = (o: object) => [{ id: "p1", category: "real_estate", amountWithin1Y: 0, amountWithin2Y: 0, verifiedUseAmount: 0, ...o }];
+    const cases: [string, string, object][] = [
+      ["1Y 2억-1", "2026-03-05", { amountWithin1Y: 199_999_999 }],
+      ["1Y 2억", "2026-03-05", { amountWithin1Y: 200_000_000 }],
+      ["2Y 합 5억-1", "2026-03-05", { amountWithin1Y: 199_999_999, amountWithin2Y: 300_000_000 }],
+      ["2Y 합 5억", "2026-03-05", { amountWithin1Y: 199_999_999, amountWithin2Y: 300_000_001 }],
+      ["2Y 10억 확인 8억(미소명 2억=20%)", "2026-03-05", { amountWithin2Y: 1e9, verifiedUseAmount: 8e8 }],
+      ["2Y 10억 확인 8억-1", "2026-03-05", { amountWithin2Y: 1e9, verifiedUseAmount: 799_999_999 }],
+      ["2Y 20억 확인 0", "2026-03-05", { amountWithin2Y: 2e9 }],
+      ["2Y 5억+3원 확인 0(20% 절사)", "2026-03-05", { amountWithin2Y: 500_000_003 }],
+      ["1Y 3억+2Y 1억 확인1Y 5천", "2026-03-05", { amountWithin1Y: 3e8, amountWithin2Y: 1e8, verifiedUseAmount: 1e8, verifiedUseAmountWithin1Y: 5e7 }],
+      ["1Y 3억+2Y 1억 1년내 미입력", "2026-03-05", { amountWithin1Y: 3e8, amountWithin2Y: 1e8, verifiedUseAmount: 1e8 }],
+      ["2002 2Y 10억 확인 8억", "2002-12-31", { amountWithin2Y: 1e9, verifiedUseAmount: 8e8 }],
+      ["2003 2Y 10억 확인 7억", "2003-01-01", { amountWithin2Y: 1e9, verifiedUseAmount: 7e8 }],
+      ["2000 2Y 10억", "2000-12-31", { amountWithin2Y: 1e9 }],
+    ];
+    for (const [l, deathDate, o] of cases) await run(l, { deathDate, presumedItems: it1(o) });
+    const row = (receivedDate: string) => ({ id: "r1", name: "토지", receivedDate, amount: 3e8, verifiedUseAmount: 0 });
+    for (const d of ["2024-03-04", "2024-03-05", "2025-03-04", "2025-03-05", "2026-03-04", "2026-03-05"]) {
+      const r = evaluatePresumedItem({ id: "p", category: "real_estate", amountWithin1Y: 0, amountWithin2Y: 0, verifiedUseAmount: 0, rows: [row(d)] } as never, "2026-03-05");
+      console.log("행", d, r.rows?.[0].period, r.amountWithin1Y, r.amountWithin2Y, r.addedAmount);
+    }
+    await run("추정 + 채무 초과", { estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 1e8 }], debts: 5e8, presumedItems: it1({ amountWithin2Y: 1e9 }) });
+  });
+  it("구간 경계 — Route", async () => {
+    // 과세표준 = 재산 − 장례 5백만 − 일괄 5억
+    for (const [d, tb] of [["2026-03-05", 1e8], ["2026-03-05", 1e8 + 5], ["2026-03-05", 3e9], ["2026-03-05", 3e9 + 3], ["1999-12-31", 5e9], ["1999-12-31", 5e9 + 7], ["2000-01-01", 5e9]] as const)
+      await run(`${d} 과표 ${tb}`, { deathDate: d, estateItems: [{ id: "e1", category: "other", name: "기타", marketValue: tb + 505_000_000 }] });
+  });
+});

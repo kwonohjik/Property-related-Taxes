@@ -78,7 +78,7 @@ describe("R-c06-01 겸용 — 가산세를 한 번만 더한다", () => {
   it("MX-0: 전제 — 엔진 가산세가 실재하고 상세가 승계된다(구별력)", () => {
     const { breakdown, result } = mixedWithPenalty();
     // 기한 2024-08-31(토) → 국세기본법 §5① 9/2 — 납부지연 이틀분(35,348원/일) 적다
-    expect(breakdown.total.penaltyTax).toBe(36_340_940);
+    expect(breakdown.total.penaltyTax).toBe(36_376_288);
     expect(result.penaltyDetail?.totalPenalty).toBe(breakdown.total.penaltyTax);
   });
 
@@ -90,7 +90,7 @@ describe("R-c06-01 겸용 — 가산세를 한 번만 더한다", () => {
     const t = breakdown.total;
     expect(rowTotal(rows, "가산세액")).toBe(t.penaltyTax);
     expect(rowTotal(rows, "총결정세액")).toBe(t.determinedTax + t.penaltyTax);
-    expect(rowTotal(rows, "총결정세액")).toBe(197_013_594);
+    expect(rowTotal(rows, "총결정세액")).toBe(197_048_942);
   });
 
   it("MX-2: 🔴 상세명세서 「가산세액」·「총결정세액」 = 엔진 값, 국기법 항 하나뿐", () => {

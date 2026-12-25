@@ -10,7 +10,7 @@
  * 수치 영향(실측 2026-12-07, 종전 → 수정):
  *  · 2021-04-10 증여 · 8/2 신고 — 종전 기한후신고(감면 50% · 무신고 1억 × 20% × 50% = 10,000,000) → 기한 내(0)
  *  · 2021-04-10 증여 · 9/2 신고 — 종전 1개월 초과(30% → 14,000,000) → 8/2부터 1개월 이내(50% → 10,000,000)
- *  · 미납 1천만 · 기한 2024-08-31(토) · 10/1 납부 — 종전 30일 66,000 → 28일 61,600
+ *  · 미납 1천만 · 기한 2024-08-31(토) · 10/1 납부 — 역상 기한이면 31일 → 29일 63,800
  */
 import { describe, it, expect } from "vitest";
 import { nationalTaxDeadlineEnd } from "@/lib/tax-engine/civil-period";
@@ -69,14 +69,14 @@ describe("기한후신고 감면 (§48②2호) — 연장된 기한 기준 · �
 });
 
 describe("납부지연가산세 (§47의4) — 연장된 납부기한 다음날부터", () => {
-  it("NTD-4 기한 2024-08-31(토) → 9/2 · 10/1 납부 → 9/3~9/30 28일 × 0.022% = 61,600", () => {
+  it("NTD-4 기한 2024-08-31(토) → 9/2 · 10/1 납부 → 9/3~10/1 29일 × 0.022% = 63,800", () => {
     const r = calculateDelayedPaymentPenalty({
       unpaidTax: 10_000_000,
       paymentDeadline: d("2024-08-31"),
       actualPaymentDate: d("2024-10-01"),
     });
-    expect(r.elapsedDays).toBe(28);
-    expect(r.delayedPaymentPenalty).toBe(61_600);
+    expect(r.elapsedDays).toBe(29);
+    expect(r.delayedPaymentPenalty).toBe(63_800);
     expect(r.steps[0].formula).toContain("국세기본법 §5①");
   });
 

@@ -1,0 +1,27 @@
+import { it } from "vitest";
+import * as K from "@/components/calc/inheritance/filing-form-9/filing-form-9-constants";
+// 원문: KoreanLaw MCP get_annexes(상증칙, knd=2, 별지 제9호서식 <개정 2026. 3. 20.>) 2026-12-25 조회본에서 옮김
+const ID: Record<string, string> = { declarantTitle: "신고인", decedentTitle: "피상속인", agentTitle: "세무대리인", "①": "성 명", "②": "주민등록번호", "③": "전자우편 주소", "④": "주 소", "⑤": "피상속인과의 관계", "⑥": "전화번호", postManagement: "사후관리위반신고", "⑦": "외국에 주소를 둔 상속인이 있는지 여부", "⑧": "성 명", "⑨": "주민등록번호", "⑩": "거주구분", "⑪": "주 소", "⑫": "상속원인", "⑬": "상속개시일", "⑭": "성명", "⑮": "사업자등록번호", "⑯": "관리번호", "⑰": "전화번호" };
+const CALC: Record<string, string> = {
+  "⑱": "상속세과세가액", "⑲": "상속공제액", "⑳": "감정평가수수료", "㉑": "과세표준 (⑰ - ⑱ - ⑲ - ⑳)", "㉒": "세율", "㉓": "산출세액", "㉔": "세대생략가산액(「상속세 및 증여세법」 제27조)", "㉕": "산출세액 (㉓ + ㉔)", "㉖": "이자상당액", "㉗": "문화재 등 징수유예세액", "㉘": "계 (㉙ + ㉜ + ㉝ + ㉞ + ㉟)", "㉙": "증여세액공제 소계 (㉚ + ㉛ )", "㉚": "「상속세 및 증여세법」제28조", "㉛": "「조세특례제한법」제30조의5 및 제30조의6", "㉜": "외국납부세액공제(「상속세 및 증여세법」 제29조)", "㉝": "단기세액 공제(「상속세 및 증여세법」 제30조)", "㉞": "신고세액공제(「상속세 및 증여세법」 제69조)", "㉟": "그 밖의 공제",
+  corporateExemptionTitle: "영리법인면제", bequestValue: "유증 등 재산가액", exemptionAmount: "면제세액(「상속세 및 증여세법」 제3조의2)", "㊱": "면제분 납부세액(합계액)", "㊲": "공제·면제 후 납부할 세액(㉕ + ㉖ - ㉗ - ㉘ + ㊱)", "㊳": "가업상속 납부유예 세액", "㊴": "신고불성실가산세", "㊵": "납부지연가산세", "㊶": "납부할 세액(합계액)(㊲ - ㊳ + ㊴ + ㊵)", paymentMethodTitle: "납부방법", "㊷": "연부연납", "㊸": "물납", "㊹": "분납", "㊺": "신고납부" };
+const DOCS = ["1. 상속세과세가액계산명세서(부표 1) 1부", "2. 상속인별 상속재산 및 평가명세서(부표 2) 1부", "3. 채무ㆍ공과금ㆍ장례비용 및 상속공제명세서(부표 3) 1부", "4. 상속개시 전 1(2)년 이내 재산처분ㆍ채무부담 내역 및 사용처소명명세서(부표 4) 1부", "5. 영리법인 상속세 면제 및 납부 명세서(부표 5) 1부"];
+const OFF = ["1. 주민등록표등본", "2. 피상속인 및 상속인의 관계를 알 수 있는 가족관계등록부"];
+const CONFIRM = "「상속세 및 증여세법」 제67조 및 같은 법 시행령 제64조제1항에 따라 상속세의 과세가액 및 과세표준을 신고하며, 위 내용을 충분히 검토하였고 신고인이 알고 있는 사실을 그대로 적었음을 확인합니다.";
+const AGENT = "세무대리인은 조세전문자격자로서 위 신고서를 성실하고 공정하게 작성하였음을 확인합니다.";
+const CONSENT = "본인은 이 건 업무처리와 관련하여 담당 공무원이 「전자정부법」 제36조제1항에 따른 행정정보의 공동이용을 통하여 위의 담당 공무원 확인 사항을 확인하는 것에 동의합니다. * 동의하지 않는 경우에는 신고인이 직접 관련 서류를 제출해야 합니다.";
+const n = (s: string) => s.replace(/\s+/g, "").replace(/ㆍ/g, "·").replace(/−/g, "-");
+it("라벨 대조", () => {
+  let bad = 0, ok = 0;
+  const cmp = (k: string, a: string | undefined, b: string) => { if (a === undefined || n(a) !== n(b)) { bad++; console.log(`다름 ${k}: 앱「${a}」 원문「${b}」`); } else ok++; };
+  for (const [k, v] of Object.entries(ID)) cmp("식별 " + k, (K.FF9_IDENTITY_LABELS as Record<string, string>)[k], v);
+  for (const [k, v] of Object.entries(CALC)) cmp("계산 " + k, K.FF9_CALC_LABELS[k], v);
+  console.log("앱에만 있는 계산 라벨 키:", Object.keys(K.FF9_CALC_LABELS).filter((k) => !(k in CALC)));
+  DOCS.forEach((d, i) => cmp("제출서류" + i, K.FF9_SUBMISSION_DOCS[i], d));
+  OFF.forEach((d, i) => cmp("확인사항" + i, K.FF9_OFFICER_CHECK_DOCS[i], d));
+  cmp("확인문구", K.FF9_CONFIRM_TEXT, CONFIRM); cmp("대리인문구", K.FF9_AGENT_CONFIRM_TEXT, AGENT); cmp("동의서", K.FF9_CONSENT_TEXT, CONSENT);
+  cmp("신고구분", K.FF9_FILING_KINDS.join(","), "기한 내 신고,수정신고,기한 후 신고");
+  cmp("상속원인", K.FF9_CAUSE_OPTIONS.join(","), "사망,실종,인정사망,기타"); cmp("거주", K.FF9_RESIDENCY_OPTIONS.join(","), "거주자,비거주자"); cmp("외국", K.FF9_FOREIGN_HEIR_OPTIONS.join(","), "있음,없음");
+  cmp("수수료", K.FF9_FEE_TEXT, "수수료 없음"); cmp("제목", K.FF9_FORM_TITLE, "상속세과세표준신고 및 자진납부계산서"); cmp("부제", K.FF9_FORM_SUBTITLE, "[별지 제9호서식] <개정 2026. 3. 20.> (앞쪽)");
+  console.log("일치", ok, "다름", bad);
+});

@@ -1,0 +1,27 @@
+import { it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+
+async function run(tag: string, heirs: Record<string, unknown>[], alloc: Record<string, number>) {
+  const total = Object.values(alloc).reduce((a, b) => a + b, 0);
+  const body = { decedentType: "resident", deathDate: "2026-03-05", estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: total, heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) }], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: [], heirs, deductionInput: { heirs }, creditInput: { isFiledOnTime: true, priorGifts: [] } };
+  const v = validateInheritanceTaxInput(body as never);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j = await res.json();
+  const d = res.status === 200 ? buildFilingForm9Data(j.result, heirs as never, body.deathDate) : null;
+  console.log(`[${tag}] ⑧=${v ?? "통과"} route=${res.status} ${res.status === 200 ? `②=${JSON.stringify(d?.declarant?.residentNumber)} warnings=${JSON.stringify(j.result.warnings)}` : JSON.stringify(j).slice(0, 300)}`);
+}
+it("외국인·수유자만", async () => {
+  await run("여권번호+생년월일", [{ id: "c1", relation: "child", name: "John", residentNumber: "M12345678", birthDate: "1980-01-01" }], { c1: 5e9 });
+  await run("외국인등록번호", [{ id: "c1", relation: "child", name: "John", residentNumber: "800101-5123456", birthDate: "1980-01-01" }], { c1: 5e9 });
+  await run("번호 없음+생년월일", [{ id: "c1", relation: "child", name: "John", birthDate: "1980-01-01" }], { c1: 5e9 });
+  await run("하이픈 없는 번호", [{ id: "c1", relation: "child", name: "김", residentNumber: "8001011123456", birthDate: "1980-01-01" }], { c1: 5e9 });
+  await run("수유자만", [{ id: "lg", relation: "legatee", name: "박", legateeKinship: "none", birthDate: "1970-01-01" }], { lg: 5e9 });
+});

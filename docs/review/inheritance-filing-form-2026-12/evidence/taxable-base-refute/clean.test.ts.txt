@@ -1,0 +1,80 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run, SP, K1, K2 } from "./h";
+import { calcInheritanceGiftTax, DEFAULT_INHERITANCE_GIFT_BRACKETS } from "@/lib/tax-engine/inheritance-gift-common";
+import { INHERITANCE_BRACKETS_PRE_2000 } from "@/lib/tax-engine/inheritance-tax";
+
+// 법문 산식(기본세액 + 초과분 × 세율) — 조문 표 그대로
+const CUR: [bigint, bigint, bigint][] = [[0n, 0n, 10n], [100_000_000n, 10_000_000n, 20n], [500_000_000n, 90_000_000n, 30n], [1_000_000_000n, 240_000_000n, 40n], [3_000_000_000n, 1_040_000_000n, 50n]];
+const OLD: [bigint, bigint, bigint][] = [[0n, 0n, 10n], [100_000_000n, 10_000_000n, 20n], [500_000_000n, 90_000_000n, 30n], [1_000_000_000n, 240_000_000n, 40n], [5_000_000_000n, 1_840_000_000n, 45n]];
+const stat = (t: [bigint, bigint, bigint][], b: bigint) => { let row = t[0]; for (const r of t) if (b > r[0]) row = r; return row[1] + ((b - row[0]) * row[2]) / 100n; };
+const kid = (d: string, a: number, o: object = {}) => ({ giftDate: d, giftAmount: a, giftTaxPaid: 0, doneeId: "k1", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", ...o });
+const outsider = (d: string, a: number) => ({ giftDate: d, giftAmount: a, giftTaxPaid: 0, isHeir: false, beneficiaryType: "legatee", doneeRelation: "other_relative", manualDoneeName: "지인 박씨" });
+
+describe("clean", () => {
+  it("A 세율표", async () => {
+    let n = 0, bad = 0;
+    const pts: number[] = [];
+    for (const e of [1e8, 5e8, 1e9, 3e9, 5e9, 1e10, 7.3e12]) for (let d = -40; d <= 40; d++) pts.push(e + d);
+    let s = 987654321;
+    for (let i = 0; i < 200000; i++) { s = (s * 1103515245 + 12345) % 2147483648; pts.push(1 + Math.floor((s / 2147483648) * 2e10)); }
+    for (const p of pts) { if (p <= 0) continue; n++;
+      if (BigInt(calcInheritanceGiftTax(p, DEFAULT_INHERITANCE_GIFT_BRACKETS)) !== stat(CUR, BigInt(p))) { bad++; if (bad < 5) console.log("CUR 불일치", p, calcInheritanceGiftTax(p), stat(CUR, BigInt(p))); }
+      if (BigInt(calcInheritanceGiftTax(p, INHERITANCE_BRACKETS_PRE_2000)) !== stat(OLD, BigInt(p))) { bad++; if (bad < 5) console.log("OLD 불일치", p); }
+    }
+    console.log("A 세율표 대조", n, "점 불일치", bad);
+    const nr = { decedentType: "non_resident" };
+    for (const [dd, cash] of [["2025-09-10", 32e8], ["2025-09-10", 32e8 + 1], ["2025-09-10", 32e8 + 3], ["1999-12-31", 52e8], ["1999-12-31", 52e8 + 20], ["2000-01-01", 52e8]] as const) {
+      const x = await run(`A NR ${dd} 현금 ${cash}`, { ...nr, deathDate: dd, estateItems: [{ id: "a1", category: "cash", name: "예금", marketValue: cash }] });
+      if (x) console.log("   ㉒", x.r.computedTaxAppliedRate, "기대(현행/종전)", String(stat(CUR, BigInt(x.r.taxBase))), String(stat(OLD, BigInt(x.r.taxBase))), "form", JSON.stringify(Object.fromEntries(Object.entries(x.d.values as Record<string, unknown>).filter(([k]) => ["⑱", "㉑", "㉒", "㉓"].includes(k)))));
+    }
+  });
+  it("B 가산 기간", async () => {
+    await run("B 자녀 2015-09-10(당일)", { preGiftsWithin10Years: [kid("2015-09-10", 2e8)] });
+    await run("B 자녀 2015-09-09(전날)", { preGiftsWithin10Years: [kid("2015-09-09", 2e8)] });
+    await run("B 비상속인 2020-09-10", { preGiftsWithin10Years: [outsider("2020-09-10", 2e8)] });
+    await run("B 비상속인 2020-09-09", { preGiftsWithin10Years: [outsider("2020-09-09", 2e8)] });
+    await run("B 1998-12-31 증여·2003-12-31 개시", { deathDate: "2003-12-31", preGiftsWithin10Years: [kid("1998-12-31", 2e8)] });
+    await run("B 1998-12-31 증여·2004-01-01 개시", { deathDate: "2004-01-01", preGiftsWithin10Years: [kid("1998-12-31", 2e8)] });
+    await run("B 1999-01-01 증여·2009-01-01 개시", { deathDate: "2009-01-01", preGiftsWithin10Years: [kid("1999-01-01", 2e8)] });
+    await run("B 1999-01-01 증여·2009-01-02 개시", { deathDate: "2009-01-02", preGiftsWithin10Years: [kid("1999-01-01", 2e8)] });
+    await run("B 윤년 개시 2024-02-29·증여 2014-02-28", { deathDate: "2024-02-29", preGiftsWithin10Years: [kid("2014-02-28", 2e8)] });
+    await run("B 윤년 개시 2024-02-29·증여 2014-02-27", { deathDate: "2024-02-29", preGiftsWithin10Years: [kid("2014-02-27", 2e8)] });
+    await run("B 개시 2024-03-01·증여 2014-02-28", { deathDate: "2024-03-01", preGiftsWithin10Years: [kid("2014-02-28", 2e8)] });
+    await run("B 개시 2024-03-01·증여 2014-03-01", { deathDate: "2024-03-01", preGiftsWithin10Years: [kid("2014-03-01", 2e8)] });
+    await run("B 특례(가업) 2008 증여", { preGiftsWithin10Years: [kid("2008-03-03", 5e8, { specialTreatmentType: "succession" })] });
+    await run("B 개시 다음 날 증여", { preGiftsWithin10Years: [kid("2025-09-11", 2e8)] });
+  });
+  it("C 채무 초과·0 하한", async () => {
+    const est = [{ id: "a1", category: "cash", name: "예금", marketValue: 5e8 }];
+    await run("C 2025 재산5 채무7 증여4", { estateItems: est, debts: 7e8, preGiftsWithin10Years: [kid("2022-01-01", 4e8)] });
+    await run("C 1999 재산5 채무7 증여4", { deathDate: "1999-06-01", estateItems: est, debts: 7e8, preGiftsWithin10Years: [kid("1997-06-01", 4e8)] });
+    await run("C 1999 재산5 채무10 증여4", { deathDate: "1999-06-01", estateItems: est, debts: 10e8, preGiftsWithin10Years: [kid("1997-06-01", 4e8)] });
+    await run("C 2000-01-01 재산5 채무7 증여4", { deathDate: "2000-01-01", estateItems: est, debts: 7e8, preGiftsWithin10Years: [kid("1997-06-01", 4e8)] });
+  });
+  it("D 추정상속", async () => {
+    const p = (o: object) => [{ id: "p1", category: "deposit", amountWithin1Y: 0, amountWithin2Y: 0, verifiedUseAmount: 0, ...o }];
+    for (const [l, o, dd] of [
+      ["1Y 2.5억 확인0 → 2억", { amountWithin1Y: 2.5e8 }, "2025-09-10"],
+      ["1Y 1억+2Y 4.5억 확인4억 → 4천만", { amountWithin1Y: 1e8, amountWithin2Y: 4.5e8, verifiedUseAmount: 4e8, verifiedUseAmountWithin1Y: 1e8 }, "2025-09-10"],
+      ["미소명 109,999,999 → 0", { amountWithin1Y: 1e8, amountWithin2Y: 4.5e8, verifiedUseAmount: 440_000_001, verifiedUseAmountWithin1Y: 1e8 }, "2025-09-10"],
+      ["미소명 110,000,000 → 0", { amountWithin1Y: 1e8, amountWithin2Y: 4.5e8, verifiedUseAmount: 440_000_000, verifiedUseAmountWithin1Y: 1e8 }, "2025-09-10"],
+      ["2Y 15억 확인0 → 13억", { amountWithin2Y: 15e8 }, "2025-09-10"],
+      ["2002 2Y 6억 확인4.7억(미소명1.3억≥1.2억) → 1.3억", { amountWithin2Y: 6e8, verifiedUseAmount: 4.7e8 }, "2002-06-30"],
+      ["2003 같은 입력 → 1천만", { amountWithin2Y: 6e8, verifiedUseAmount: 4.7e8 }, "2003-06-30"],
+    ] as const) {
+      const x = await run(`D ${l}`, { deathDate: dd, presumedItems: p(o) });
+      if (x) console.log("   추정", x.r.presumedInheritanceDetail?.total);
+    }
+  });
+  it("E 제6048호 부칙 §5", async () => {
+    await run("E 2004 개시·1999-06-01 증여 30억", { deathDate: "2004-05-05", preGiftsWithin10Years: [kid("1999-06-01", 30e8)] });
+    await run("E 2004 개시·1999-06-01 증여 30억+1", { deathDate: "2004-05-05", preGiftsWithin10Years: [kid("1999-06-01", 30e8 + 1)] });
+    await run("E 2004 개시·1999 증여 20억+11억 두 건", { deathDate: "2004-05-05", preGiftsWithin10Years: [kid("1999-06-01", 20e8), { ...kid("1999-09-01", 11e8), doneeId: "k2" }] });
+    await run("E 2004 개시·1999 증여 31억(기간 밖 비상속인)", { deathDate: "2004-05-05", preGiftsWithin10Years: [outsider("1999-03-01", 31e8)] });
+  });
+});
