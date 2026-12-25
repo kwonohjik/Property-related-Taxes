@@ -41,7 +41,8 @@ const CARDS: { title: string; heir: Heir; blocked: boolean; junior?: true }[] = 
   { title: "영리법인", heir: { id: "엑스", name: "엑스", relation: "corporate" }, blocked: false },
   { title: "비영리법인", heir: { id: "엑스", name: "엑스", relation: "corporate", isForProfit: false }, blocked: false },
   { title: "상속포기 자녀", heir: H("엑스", "child", { isHeir: false }), blocked: false },
-  { title: "상속포기 직계존속", heir: H("엑스", "lineal_ascendant", { isHeir: false }), blocked: false },
+  // 자녀가 있으면 포기와 관계없이 상속인이 아니다 — 종전에는 포기 표시만으로 납부의무자로 보아 배부세액이 달라졌다
+  { title: "상속포기 직계존속(자녀가 있어 후순위)", heir: H("엑스", "lineal_ascendant", { isHeir: false }), blocked: true },
   {
     title: "대습상속인(사망한 자녀의 배우자, isHeir:false 잔재)",
     heir: H("엑스", "other", {
@@ -303,6 +304,7 @@ describe("[N-07] 단계·문구", () => {
       ["형제자매(자녀가 있어 후순위)", true],
       ["기타(며느리·사위)", false],
       ["기타 + 상속인 여부 켬(자녀가 있어 후순위)", true],
+      ["상속포기 직계존속(자녀가 있어 후순위)", false],
       ["대습상속인(사망한 형제자매 갈음 — 자녀가 있어 후순위)", true],
     ]);
   });

@@ -6,7 +6,7 @@
  */
 
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { isSubstituteLegatee } from "@/lib/calc/prior-gift-donee-derive";
+import { isSubstituteLegatee } from "@/lib/tax-engine/inheritance-legal-share";
 
 export function validateSubstituteHeirs(heirs: Heir[]): string[] {
   const errors: string[] = [];

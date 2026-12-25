@@ -25,6 +25,9 @@ import {
   SPECIAL_RELATIONS,
 } from "@/components/calc/inheritance/heir-relation-meta";
 import { isCohabitDeductionEligibleRelation } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
+import { isCohabitDeductionEligibleHeir } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { heirStatusOf } from "@/lib/calc/heir-status";
 import { isLowerRankHeir } from "@/lib/calc/prior-gift-donee-derive";
 import { collectSubstituteGroups, substituteGroupLabel, toSubstituteHeir } from "@/lib/calc/substitute-group-id";
 import { CohabitRequirementBlock } from "@/components/calc/inheritance/CohabitRequirementBlock";
@@ -235,8 +238,15 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
     .filter(({ group }) => group.forRelation === "child");
 
   const isLegatee = heir.relation === "legatee";
-  // Phase 2 G5: 엔진 헬퍼로 §23의2①1호 적격 관계 판정
-  const showCohabitant = isCohabitDeductionEligibleRelation(heir, deathDate);
+  // §23의2① 「상속인」 — 엔진 judgeCohabitHeir와 같은 술어(관계 + 상속인)
+  const showCohabitant = isCohabitDeductionEligibleHeir(heir, allHeirs, deathDate);
+  /** 상속세법상 상속인인가 — 인적공제(§20)는 상속인과 동거가족만 */
+  const isStatutory = statutoryHeirIds(allHeirs).has(heir.id);
+  const statusNotice = heirStatusOf(heir, allHeirs)?.notice;
+  /** 상속인이 아닌 카드(앞 순위가 있는 직계존속)는 포기할 상속이 없다 — 이미 켜 둔 값은 끌 수 있게 보인다 */
+  const canRenounce =
+    (heir.relation === "spouse" || heir.relation === "child" || heir.relation === "lineal_ascendant") &&
+    (isStatutory || heir.isHeir === false);
   const isCorporate = heir.relation === "corporate";
   // 대습상속(§1001) — "기타(other)" 전용
   const isSubstituteEligible = heir.relation === "other";
@@ -560,6 +570,25 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         </>
       )}
 
+      {statusNotice && (
+        <div data-testid={`heir-status-notice-${index}`}>
+          <ToneCard tone="amber">
+            <p className="text-xs">{statusNotice}</p>
+          </ToneCard>
+        </div>
+      )}
+
+      {/* 상속포기 (민법 §1019·§1041) — 상속세법에서는 상속인으로 본다(상증법 §2 4호). isHeir=false로 저장 */}
+      {canRenounce && (
+        <ToggleCard
+          tone="violet"
+          title="상속포기"
+          description="법원에 상속포기를 신고한 경우. 나누지 않은 재산은 나머지 상속인의 법정상속분으로 나누고, 공제에서는 상속인으로 셉니다(상증법 §2 4호)"
+          checked={heir.isHeir === false}
+          onCheckedChange={(v) => set({ isHeir: v ? false : undefined })}
+        />
+      )}
+
       {/* 상속인 여부 — "기타(other)" 전용 (대습 아닌 일반 기타).
        *   며느리·사위 등은 비상속인(OFF, §13①2호 5년) / 4촌 이내 방계혈족(민법 §1000①4호 4순위)은 상속인(ON, 10년).
        *   기존 데이터(isHeir 미설정)는 ON. 켜도 선순위 상속인이 있으면 상속인이 아니다 — 아래 안내. */}
@@ -577,6 +606,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
       {isLowerRankHeir(heir, allHeirs) && (
         <p className="text-xs text-amber-700 dark:text-amber-300" data-testid={`heir-lower-rank-${index}`}>
           선순위 상속인이 있어 상속인으로 계산하지 않습니다 (민법 §1000·§1003) — 사전증여는 5년 합산이고 법정상속분이 없습니다.
+          피상속인이 부양하던 직계존비속·형제자매라면 「동거가족」에도 넣어야 인적공제를 계산합니다.
         </p>
       )}
 
@@ -590,8 +620,8 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         />
       )}
 
-      {/* 장애인 여부 — 자연인 전용 */}
-      {!isCorporate && (
+      {/* 장애인 여부 — 상속인만(§20①4호). 수유자·비상속인은 공제 대상이 아니라 칸을 두지 않는다 */}
+      {isStatutory && (
         <ToggleCard
           tone="violet"
           title="장애인"
@@ -602,7 +632,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
       )}
 
       {/* 장애인 성별 — 장애인 ON 시에만 노출 */}
-      {!isCorporate && heir.isDisabled === true && (
+      {isStatutory && heir.isDisabled === true && (
         <div className="ml-4 mt-1 rounded-lg border border-violet-200 bg-violet-50/40 dark:border-violet-700 dark:bg-violet-900/20 p-3 space-y-1.5">
           <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">
             장애인 성별 (§20①4호 — 성별·연령별 기대여명 기준)

@@ -18,6 +18,7 @@ import { HeirAssessmentCard } from "./HeirAssessmentCard";
 
 export interface FarmingHeirQualificationSectionProps {
   farming: FarmingInheritanceInput;
+  /** 상속인만 (수유자·뒤 순위 친족 제외) */
   heirs: Heir[];
   /** 상속개시일 — §16⑭2호(2026.2.27 신설) 게이팅용 */
   deathDate?: string;
@@ -30,6 +31,8 @@ export function FarmingHeirQualificationSection({
   deathDate,
   onUpdate: update,
 }: FarmingHeirQualificationSectionProps) {
+  /** 화면에 토글이 있는 자격자만 — 옛 이력에 남은 수유자 id는 계산에서 빠지므로(§16③ 상속인) 0명 안내도 이 목록으로 정한다 */
+  const visibleQualifiedIds = farming.qualifiedHeirIds?.filter((id) => heirs.some((h) => h.id === id));
   // 상속인을 지워 1명만 남아도 지정이 남아 있으면 보인다 — 숨기면 「자격자 0명」을 되돌릴 길이 없다
   const showAssessments = heirs.length > 1 || (heirs.length > 0 && farming.heirAssessments !== undefined);
   const showQualified = heirs.length > 1 || (heirs.length > 0 && farming.qualifiedHeirIds !== undefined);
@@ -126,7 +129,7 @@ export function FarmingHeirQualificationSection({
               <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
                 자격자 직접 조정 — §16⑤ 본문
               </p>
-              {farming.qualifiedHeirIds?.length === 0 ? (
+              {visibleQualifiedIds?.length === 0 ? (
                 <ZeroQualifiedNotice restore="자동 도출 결과로" />
               ) : (
                 <p className="text-micro text-violet-700 dark:text-violet-300">
@@ -146,7 +149,7 @@ export function FarmingHeirQualificationSection({
                   0명이라 영농상속재산가액이 0이 된다(`resolveEffectiveQualifiedHeirIds`가
                   빈 배열을 그대로 돌려준다). 고정 문구로 전자만 설명하면 후자 상태에서
                   화면이 계산과 반대되는 규칙을 안내하게 된다. */}
-              {farming.qualifiedHeirIds?.length === 0 ? (
+              {visibleQualifiedIds?.length === 0 ? (
                 <ZeroQualifiedNotice restore="전체 합산으로" />
               ) : (
                 <p className="text-micro text-violet-700 dark:text-violet-300">
@@ -170,7 +173,7 @@ export function FarmingHeirQualificationSection({
                 description={`관계: ${h.relation}`}
                 checked={checked}
                 onCheckedChange={(v) => {
-                  const current = farming.qualifiedHeirIds ?? [];
+                  const current = visibleQualifiedIds ?? [];
                   const next = v
                     ? [...current, h.id]
                     : current.filter((id) => id !== h.id);

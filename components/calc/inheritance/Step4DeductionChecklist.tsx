@@ -276,7 +276,7 @@ function ManualChip({
         <span
           data-testid={`manual-chip-auto-${chipKey}`}
           className="text-micro text-amber-800 dark:text-amber-200"
-          title="협의분할에서 도출해 계산에 자동 반영됩니다(강행규정). 다른 금액이면 칩을 켜고 직접 입력하세요."
+          title="협의분할·상속포기에서 도출해 계산에 자동 반영됩니다(강행규정). 다른 금액이면 칩을 켜고 직접 입력하세요."
         >
           자동 반영 {autoAppliedAmount.toLocaleString("ko-KR")}원
         </span>
@@ -303,11 +303,14 @@ export function Step4DeductionChecklist({
   onAutoChipClick,
   onManualChipToggle,
   legateeAutoAmount = 0,
+  heirWaiverAutoAmount = 0,
 }: {
   form: FormState;
   set: FormSet;
-  /** §24①1호 상속인 외 유증 — 협의분할 도출값(엔진 deriveLegateeAmountNonHeir와 같은 값). 칩 OFF여도 반영 */
+  /** §24 1호 상속인 외 유증 — 협의분할 도출값(엔진 section24-bequest와 같은 값). 칩 OFF여도 반영 */
   legateeAutoAmount?: number;
+  /** §24 2호 상속포기로 다음 순위가 받은 재산 — 위와 같다 */
+  heirWaiverAutoAmount?: number;
   /** 자동 감지 여부 — autos 계산 결과를 호출측(steps.tsx)에서 전달 */
   autoDetected: Record<AutoChecklistKey, boolean>;
   /**
@@ -379,7 +382,7 @@ export function Step4DeductionChecklist({
                 form={form}
                 set={set}
                 onToggle={onManualChipToggle}
-                autoAppliedAmount={k === "legatee" ? legateeAutoAmount : 0}
+                autoAppliedAmount={k === "legatee" ? legateeAutoAmount : k === "heirWaiver" ? heirWaiverAutoAmount : 0}
               />
             ))}
         </div>

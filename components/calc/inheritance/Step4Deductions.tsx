@@ -237,6 +237,7 @@ export function Step4({
         set={set}
         autoDetected={autoDetected}
         legateeAutoAmount={autos.legatee.value}
+        heirWaiverAutoAmount={autos.heirWaiver}
         onAutoChipClick={() => {
           // 자동 항목 칩 클릭 → 그룹 A(deduction) 펼침
           // ★ onClick 핸들러 내 직접 set — useEffect 미러링 금지
@@ -465,7 +466,7 @@ export function Step4({
                 label="상속외자 유증 금액 (§19·§24 분자 차감)"
                 value={form.legateeAmountNonHeir}
                 onChange={(v) => set({ legateeAmountNonHeir: v })}
-                hint="상속인이 아닌 자(수유자 손자녀·기타)에게 유증한 재산가액"
+                hint="상속인이 아닌 사람이 유증받은 재산에서 그 사람이 맡은 채무·공과금과 비과세·불산입 재산을 뺀 금액. 비우면 협의분할에서 자동 계산합니다"
               />
             )}
 
@@ -475,7 +476,7 @@ export function Step4({
                 label="상속포기 후순위 상속 금액 (§24 2호 분자 차감)"
                 value={form.heirWaiverAmount}
                 onChange={(v) => set({ heirWaiverAmount: v })}
-                hint="선순위 상속인의 상속포기로 다음 순위 상속인이 상속받은 재산가액. 대습상속(선순위 사망·결격)은 제외 — 상속포기 시에만 입력"
+                hint="앞 순위의 상속포기로 다음 순위가 상속받은 재산가액(대습상속 제외). 비우면 1단계에서 「상속포기」를 켠 경우 자동 계산합니다"
               />
             )}
 

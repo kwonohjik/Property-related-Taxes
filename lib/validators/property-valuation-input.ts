@@ -72,6 +72,7 @@ export {
   type EstateItemInput,
 } from "./estate-item-schema";
 import { heirAllocationSchema, estateItemSchema } from "./estate-item-schema";
+import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 
 // ============================================================
 // 저가·고가 양도 증여의제 판정 스키마 (상증법 §35)
@@ -592,6 +593,9 @@ export const inheritanceTaxInputSchema = z.object({
   // 상속재산 0건은 금액이 있는 추정상속재산이 있을 때만 — ⑧·단계 진행과 같은 술어(emptyEstateIssue)
   const emptyEstateErr = emptyEstateIssue(d.estateItems.length, d.presumedItems);
   if (emptyEstateErr) ctx.addIssue({ code: "custom", path: ["estateItems"], message: emptyEstateErr });
+  // 법정상속분으로 나눌 상속인이 없는데 받는 사람을 고르지 않은 재산 — ⑧·단계 진행과 같은 술어
+  const undividedErr = undividedWithoutHeirIssue(d.estateItems, d.heirs);
+  if (undividedErr) ctx.addIssue({ code: "custom", path: ["estateItems"], message: undividedErr });
   // §15 상속추정 시기 — ⑧ validateInheritanceTaxInput과 같은 술어(presumedEraIssue)
   const presumedEraErr = presumedEraIssue(d.deathDate, d.presumedItems?.length ?? 0);
   if (presumedEraErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: presumedEraErr });

@@ -39,7 +39,7 @@ function land(id: string, value: number, allocs: { heirId: string; amount: numbe
   return { id, category: "real_estate_land", name: `토지${id}`, marketValue: value, heirAllocations: allocs };
 }
 
-/** 화면 경로와 같게 §24 「상속인 외 유증액」을 영리법인 배분 합으로 넣는다(suggestLegateeAmountNonHeir). */
+/** 화면 경로와 같게 §24 「상속인 외 유증액」을 영리법인 배분 합으로 넣는다(section24-bequest). */
 function input(heirs: Heir[], estateItems: EstateItem[], over: Partial<InheritanceTaxInput> = {}): InheritanceTaxInput {
   const nonHeirIds = new Set(heirs.filter((h) => h.relation === "corporate").map((h) => h.id));
   const legatee = estateItems

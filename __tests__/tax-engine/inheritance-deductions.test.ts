@@ -151,12 +151,15 @@ describe("인적공제 4종 (§20)", () => {
       makeHeir({ id: "c1", relation: "child" }),
       makeHeir({ id: "c2", relation: "child" }),
       makeHeir({ id: "m1", relation: "child", birthDate: "2014-01-01" }),
-      makeHeir({ id: "e1", relation: "lineal_ascendant", birthDate: "1955-01-01" }),
     ];
-    const result = calcPersonalDeductions(heirs, "2025-01-01");
+    // 자녀가 있으면 직계존속은 상속인이 아니다 — 부양하던 동거가족으로 넣어야 공제한다(N-09, 종전에는 상속인 카드로도 공제)
+    const elder = { id: "e1", relation: "lineal_ascendant" as const, birthDate: "1955-01-01" };
+    const asHeirCard = calcPersonalDeductions([...heirs, makeHeir(elder)], "2025-01-01");
+    expect(asHeirCard.elderDeduction).toBe(0);
+    const result = calcPersonalDeductions(heirs, "2025-01-01", [elder]);
     // 자녀공제: c1·c2·m1 (relation=child) → 3명 × 5천만 = 1억5천만
     // 미성년: m1(만11세, 2014-01-01) → (19-11)*1천만 = 8천만
-    // 연로자: e1(1955-01-01 → 70세, 직계존속) → 5천만
+    // 연로자: e1(1955-01-01 → 70세, 동거가족 직계존속) → 5천만
     // 합계: 1억5천 + 8천 + 5천 = 2억8천만
     expect(result.childDeduction).toBe(150_000_000);
     expect(result.minorDeduction).toBe(80_000_000);

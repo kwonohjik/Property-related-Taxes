@@ -43,6 +43,8 @@ export interface FamilyBusinessInheritanceInput {
   deathDate?: string;
   /** 피상속인 거주자/비거주자 — §18의2① "거주자의 사망으로" 요건. 비거주자면 부적격 (C-13). 미입력=거주자. */
   decedentType?: "resident" | "non_resident";
+  /** 가업상속인이 상속세법상 상속인인가 — 엔진·화면이 `statutoryHeirIds`로 채운다(입력 칸 아님). undefined=미판정 */
+  heirIsStatutory?: boolean;
 
   /** 기업 규모 — sme(중소) / medium(중견). medium은 §18의2② 200% 가드 활성화. */
   enterpriseSize: "sme" | "medium";
@@ -207,6 +209,7 @@ export type FamilyBusinessIneligibleReason =
   | "heir_ceo_not_scheduled"             // 상증령 §15③2호 라
   | "medium_other_estate_exceeds_200pct" // §18의2② + 상증령 §15⑥⑦
   | "tax_fraud_conviction"               // §18의2⑧1호 (short-circuit)
+  | "heir_not_statutory"                 // 상증령 §15③2호 — 가업상속인이 상속인이 아님(수유자·뒤 순위 친족)
   | "decedent_non_resident";             // §18의2① "거주자의 사망으로" — 비거주자 배제 (C-13)
 
 /**
