@@ -70,6 +70,7 @@ import {
 import { resolveLTHDStartDate } from "./transfer-tax-lthd-start"; // 로컬 사용(buildExemptEarlyResult) — 421행 re-export와 별개
 import type { AmendmentDetail } from "./types/transfer-amendment.types";
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
+import { appliedConversionStdPrice } from "./transfer-tax-expropriation-valuation";
 
 // `resolveSplitBuildingPenaltyAxis`는 `transfer-tax-building-penalty.ts`로 옮겼다(손실 경로와 공유) — 종전 import 경로 보존용 재수출.
 export { resolveSplitBuildingPenaltyAxis } from "./transfer-tax-building-penalty";
@@ -701,7 +702,7 @@ export function buildExemptEarlyResult(p: {
     ...(p.effectiveInput.useEstimatedAcquisition && !grossForEcho.splitDetail
       ? {
           estimatedStdPriceAtAcquisition: p.effectiveInput.standardPriceAtAcquisition,
-          estimatedStdPriceAtTransfer: p.effectiveInput.standardPriceAtTransfer,
+          estimatedStdPriceAtTransfer: appliedConversionStdPrice(p.effectiveInput.standardPriceAtTransfer, grossForEcho),
         }
       : {}),
     expropriationValuationDetail: grossForEcho.expropriationValuationDetail,
