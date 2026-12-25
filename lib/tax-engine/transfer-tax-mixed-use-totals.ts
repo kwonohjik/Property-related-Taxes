@@ -212,9 +212,9 @@ export function buildTotalTax(
   const clause1 = taxByBasicRate + nonBusinessSurcharge;
   // §104⑦ 표시용 가산율 — **주택 파트 전용**이다. 비사토 파트도 `surchargeAddon`(0.10)을
   // 갖지만 그것은 §104①8호로 근거 조문이 달라, 섞으면 결과 카드가 「다주택 중과 10%p」로
-  // 오표시한다.
+  // 오표시한다. 소득이 없는 주택 파트에는 가산세율이 쓰인 곳이 없다(SR1225-72).
   const housingSurchargeAddon = rateParts?.find(
-    (p) => isHousingRatePart(p.kind) && (p.surchargeAddon ?? 0) > 0,
+    (p) => isHousingRatePart(p.kind) && p.income > 0 && (p.surchargeAddon ?? 0) > 0,
   )?.surchargeAddon;
   // §104①10호 70% 단일세율 — 보유기간·비사업용 여부와 무관한 **최우선** 분기다.
   const unregisteredTax = isUnregistered ? applyRate(taxBase, 0.7) : null;
