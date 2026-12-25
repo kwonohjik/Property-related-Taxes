@@ -129,7 +129,9 @@ export function buildMainTaxSteps(ctx: {
             ? specialRateResult.legalBasis
             : basicRateDecision.rateType === "linear_interpolation"
               ? ACQUISITION.LINEAR_RATE
-              : ACQUISITION.BASIC_RATE,
+              : basicRateDecision.legalBasis === ACQUISITION.RATE_STANDING_TREE
+                ? ACQUISITION.RATE_STANDING_TREE
+                : ACQUISITION.BASIC_RATE,
     },
   );
   if (ruralSpecialTax > 0) {
