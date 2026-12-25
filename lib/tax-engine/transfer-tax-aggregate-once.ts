@@ -8,7 +8,6 @@
  * 순수 함수. DB 직접 호출 없음.
  */
 
-import { longResidenceAppliedNotice, mergeAmendment2027Notices } from "./data/amendment-2027-notice";
 import { buildBundleBurdenedGiftWhole } from "./transfer-tax-aggregate-burdened-gift";
 import { withCardAcquisitions } from "./transfer-tax-aggregate-burdened-gift";
 import {
@@ -80,8 +79,8 @@ import type {
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
 import { surchargeHouseholdHasCountedRight, surchargeReliefEcho } from "./transfer-tax-rate-clause";
 import { basicDeductionFormula } from "./long-residence-basic-deduction";
-import { reductionBasicWithCap, withLongResidenceExcess } from "./transfer-tax-aggregate-long-residence";
-import { filedAnswersDifferNotice, labeledReliefNotices, SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
+import { aggregateLawChangeNotices, reductionBasicWithCap, withLongResidenceExcess } from "./transfer-tax-aggregate-long-residence";
+import { filedAnswersDifferNotice, SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
 
 /**
  * 기본공제 배분 전략 → 화면 라벨.
@@ -224,8 +223,6 @@ export function computeAggregateOnce(
   const reducibleGroups =
     allocationAxis === "EARLIEST_TRANSFER" ? sameDayReducibleRateGroups(units.eligible, availableThisCalc) : [];
 
-  const lawChangeNotices = mergeAmendment2027Notices(labeledReliefNotices(assetRecords));
-
   /** M-4 배분부터 끝까지 — 동순위 순서(`TieCandidate`)만 바꿔 다시 돌릴 수 있게 감싼다. `steps`·`warnings`는 호출마다 사본이다. */
   const finishWith = (
     { tieRank, reducibleRank }: TieCandidate,
@@ -238,7 +235,7 @@ export function computeAggregateOnce(
       : allocateBasicDeduction(units.eligible, availableThisCalc, allocationAxis, tieRank, reducibleRank);
   const general = foldBasicUnitAllocation(assetRecords, units, allocation);
   // §103① 단서 — 일반분을 배분한 뒤 장기거주주택의 남은 소득에서 초과분을 뺀다.
-  const { allocatedBasic, partBasic, excess: longResidenceBasic, partExcess } = withLongResidenceExcess(assetRecords, taxableAfterReduction, general, input.annualBasicDeductionUsed);
+  const { allocatedBasic, partBasic, excess: longResidenceBasic, partExcess, outcome: longResidence } = withLongResidenceExcess(assetRecords, taxableAfterReduction, general, input.annualBasicDeductionUsed);
   const longResidenceTotal = longResidenceBasic.reduce((s, v) => s + v, 0);
   const totalBasicDeduction = allocatedBasic.reduce((s, v) => s + v, 0);
   /**
@@ -714,7 +711,7 @@ export function computeAggregateOnce(
     };
   });
 
-  const noticesOut = longResidenceTotal > 0 ? mergeAmendment2027Notices([lawChangeNotices, [longResidenceAppliedNotice(longResidenceTotal, reductionAmount > 0)]]) : lawChangeNotices;
+  const noticesOut = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0);
   return {
     properties,
     // 축 B × 부담부증여 — 물건 전체 §159 1건 (표시 전용, M-0.5)

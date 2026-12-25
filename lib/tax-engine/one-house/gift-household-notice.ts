@@ -13,8 +13,10 @@ import {
   giftHouseholdMaxPriorResidenceMonths,
   giftHouseholdPriorResidenceMonths,
   giftHouseholdUnconfirmed,
+  giftPriorResidenceUnanswered,
   type GiftHouseholdBasis,
 } from "./gift-household-basis";
+import { SPOUSE_CARRYOVER_RESIDENCE_RULING } from "./spouse-carryover-residence";
 
 /** 증여받은 주택의 증여자와 같은 세대 여부가 미확인이라 보수적으로 판정했고, 그 확인이 비과세 결론을 가른다 (결정 #33·#34·#38). */
 export const GIFT_HOUSEHOLD_UNCONFIRMED_ID = "gift-household-continuity-unconfirmed";
@@ -141,7 +143,9 @@ export function giftHouseholdNotice(
                 "(조심 2022서7583 — 보유기간은 양도인 세대 기준). 혼인·합가 전에 취득한 주택의 통산 시작일, 주택 전부를 증여한 경우, " +
                 "거주요건이 새로 붙는 방향의 「취득 당시」 이동은 정면 해석을 확인하지 못해 확인이 필요합니다(세대가 보유를 시작한 날에는 조정대상지역이었다가 " +
                 "해제된 뒤 증여한 주택은 증여일을 기준으로 보아 거주요건을 적용하지 않았습니다). 통산은 비과세 판정과 표2 대상 판정(증여 전 거주)에 쓰고 " +
-                (atDonor
+                (gift.residenceFromSpouseAcquisition
+                  ? `장기보유특별공제율의 보유기간과 세율 보유기간은 이월과세에 따라 증여자 취득일부터 계산했고, 공제율의 거주기간에는 증여 전 같은 세대로 거주한 기간을 더합니다(배우자 증여 — ${SPOUSE_CARRYOVER_RESIDENCE_RULING}).`
+                  : atDonor
                   ? "장기보유특별공제율의 보유기간과 세율 보유기간은 이월과세에 따라 증여자 취득일부터, 공제율의 거주기간은 증여일부터(사전-2025-법규재산-1126) 계산했습니다."
                   : "장기보유특별공제율의 보유·거주기간과 세율 보유기간은 증여일 기준으로 계산했습니다."),
             };
@@ -214,7 +218,11 @@ export function giftPriorResidenceNotice(gift: GiftHouseholdBasis | undefined): 
         id: GIFT_HOUSEHOLD_PRIOR_RESIDENCE_ID,
         reason:
           `증여 전 동일세대 거주기간 ${applied}개월을 ${statute}의 거주요건에 통산해 판정했습니다. ${PRIOR_RESIDENCE_BASIS} ` +
-          "통산 여부에 따라 비과세 결론이 달라지므로 확인이 필요합니다. 이 통산은 비과세 거주요건과 장기보유특별공제 표2 대상 판정(거주 2년)에 썼고, 공제율의 보유·거주기간에는 쓰지 않았습니다.",
+          "통산 여부에 따라 비과세 결론이 달라지므로 확인이 필요합니다. 이 통산은 비과세 거주요건과 장기보유특별공제 표2 대상 판정(거주 2년)에 썼고, " +
+          (gift.residenceFromSpouseAcquisition
+            ? `배우자에게 증여받아 이월과세가 적용되므로 표2 거주기간별 공제율에도 더합니다(${SPOUSE_CARRYOVER_RESIDENCE_RULING}).`
+            : "공제율의 보유·거주기간에는 쓰지 않았습니다.") +
+          (gift.priorHouseholdResidencePartial ? " 이 칸이 비어 있어 첫 번째 지분 카드의 거주 구간에서 센 개월입니다 — 증여 전 같은 세대로 거주한 전체 개월 수를 입력하세요." : ""),
       };
 }
 
@@ -229,9 +237,9 @@ export function giftPriorResidenceDecides(
   verdictOf: (basis: GiftHouseholdBasis) => string,
 ): boolean {
   if (g.householdDateStrict || !giftHouseholdConsolidationStart(g) || g.priorHouseholdResidenceMonths === 0) return false;
-  if (g.priorHouseholdResidenceMonths === undefined) {
+  if (giftPriorResidenceUnanswered(g)) {
     const max = giftHouseholdMaxPriorResidenceMonths(g);
-    return max > 0 && verdictOf({ ...g, priorHouseholdResidenceMonths: max }) !== base;
+    if (max > 0 && verdictOf({ ...g, priorHouseholdResidenceMonths: max }) !== base) return true;
   }
   return giftHouseholdPriorResidenceMonths(g) > 0 && verdictOf({ ...g, priorHouseholdResidenceMonths: 0 }) !== base;
 }

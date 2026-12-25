@@ -143,15 +143,16 @@ describe("R-9~R-13 · 본문 변형 — 1세대1주택 · 토지 · 건물 · �
     const b = await bodyOf(e1Form(ON()));
     return post({ ...b, ...patch, carryoverTaxation: { ...b.carryoverTaxation, ...ctPatch } });
   };
-  it("A-9 1세대1주택 15억(거주 36개월 · 계속 같은 세대) → ②2호 불발 · A′ 25,909,000", async () => {
-    const r = await withOn({ isOneHousehold: true, householdHousingCount: 1, residencePeriodMonths: 36 }, { donorSameHouseholdContinuous: true, donorHouseholdHoldingStartDate: "2000-06-01" });
-    expect(r.det).toBe(25_909_000);
+  it("A-9 1세대1주택 15억(증여 뒤 거주 33개월 · 계속 같은 세대) → ②2호 불발 · A′ 28,261,000", async () => {
+    // 증여분 1.68억 − 48%(보유 40% + 거주 2년 8%) + 매입분 40,000,000 − 2,500,000 = 124,860,000 × 35% − 15,440,000
+    const r = await withOn({ isOneHousehold: true, householdHousingCount: 1, residencePeriodMonths: 33 }, { donorSameHouseholdContinuous: true, donorHouseholdHoldingStartDate: "2000-06-01" });
+    expect(r.det).toBe(28_261_000);
     expect(detailOf(r).adoptedScenario).toBe("A");
     expect(detailOf(r).exclusionReason).toBeUndefined();
-    expect(detailOf(r).filingUnitComparison).toEqual({ determinedTaxWithCarryover: 25_909_000, determinedTaxWithout: 18_685_000 });
+    expect(detailOf(r).filingUnitComparison).toEqual({ determinedTaxWithCarryover: 28_261_000, determinedTaxWithout: 18_685_000 });
   });
   it("A-9 반례 — A만 1세대1주택이 되는 조합(증여 9개월) → 집 전체 ②2호 배제 · B 채택 · 조각 없음", async () => {
-    const r = await withOn({ isOneHousehold: true, householdHousingCount: 1, residencePeriodMonths: 36, transferPrice: 1_000_000_000, acquisitionDate: "2025-06-01" }, { giftRegistryDate: "2025-06-01", donorSameHouseholdContinuous: false });
+    const r = await withOn({ isOneHousehold: true, householdHousingCount: 1, residencePeriodMonths: 9, transferPrice: 1_000_000_000, acquisitionDate: "2025-06-01" }, { giftRegistryDate: "2025-06-01", donorSameHouseholdContinuous: false });
     expect(r.status).toBe(200);
     expect(detailOf(r).exclusionReason).toBe("one_house_exemption");
     expect(detailOf(r).adoptedScenario).toBe("B");

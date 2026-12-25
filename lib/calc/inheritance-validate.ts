@@ -9,6 +9,7 @@
  *   - 자동 안분 fallback 금지 — 미입력은 검증 오류
  */
 
+import { familyBusinessInputIssues } from "./family-business-input-issues";
 import { deathDateBelowTaxFloor } from "./inheritance-required-inputs";
 import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "./inheritance-required-inputs";
 import { inheritancePre2001CorporateDoneeGift } from "./inheritance-required-inputs";
@@ -286,6 +287,9 @@ export function validateInheritanceTaxInput(
   // 복수가업 추가 가업 입력 정합성 (PR-4, 상증령 §15④)
   const fbMultiErr = validateAdditionalFamilyBusinesses(input.deductionInput?.familyBusiness);
   if (fbMultiErr) return fbMultiErr;
+  // 가업상속인 미지정·재직구간 한쪽 날짜·추가 가업의 재산 (⑧↔⑫ 같은 leaf)
+  const fbIssue = familyBusinessInputIssues(input.deductionInput, input.heirs, input.estateItems, input.deathDate)[0];
+  if (fbIssue) return fbIssue.message;
   if (input.debtItems) {
     for (const di of input.debtItems) {
       const e = validateDebtItemAllocations(di);
@@ -354,6 +358,7 @@ export function validateInheritanceTaxInput(
     input.estateItems,
     input.debtItems ?? [],
     input.presumedItems ?? [],
+    input.exemptions,
   );
   if (refErrs.length > 0) return refErrs[0];
   // 상속인·수유자가 아닌 사람에게 배분 — ⑫·단계 진행과 같은 술어. 상속인 id·대습 입력 검사 뒤에 본다

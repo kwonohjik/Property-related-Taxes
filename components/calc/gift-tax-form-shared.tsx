@@ -130,6 +130,10 @@ export interface FormState extends AppraisalFeeFormFields {
   priorAssessmentNotified: boolean;
   /** 과소신고 여부 — 「국세기본법」 §47의3 (`on_time` 전용) */
   isUnderReported: boolean;
+  /** 신고한 과세표준 — 과소신고의 신고세액공제 신고분(상증법 §69②). 옛 이력·추가 건에는 없을 수 있다 */
+  reportedTaxBase?: string;
+  /** 신고서에서 뺀 기납부세액 — 앞 증여 가운데 일부만 신고서에 합산했을 때 */
+  reportedPriorTaxCredit?: string;
   /** 당초 신고세액 — §47의3① 「과소신고한 납부세액」 산정에 필요 */
   originalFiledTax: string;
   /** §47의3④1호 적용제외 사유 — 빈 문자열 = 해당 없음 */
@@ -275,6 +279,8 @@ export const INITIAL_FORM: FormState = {
   lateFilingDate: "",
   priorAssessmentNotified: false,
   isUnderReported: false,
+  reportedTaxBase: "",
+  reportedPriorTaxCredit: "",
   originalFiledTax: "",
   underReportExclusion: "",
   penaltyReason: "normal",

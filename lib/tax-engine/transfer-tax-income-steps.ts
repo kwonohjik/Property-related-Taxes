@@ -4,13 +4,15 @@
  * `transfer-tax.ts` 800줄 정책 분리 — 로직은 오케스트레이터에서 **그대로** 옮겼다(동작 불변).
  */
 import { TRANSFER } from "./legal-codes";
-import { basicDeductionFormula, judgeLongResidence, longResidenceExcess } from "./long-residence-basic-deduction";
+import { basicDeductionFormula, judgeLongResidence, longResidenceExcess, longResidenceOutcome, ownSalePriceOf } from "./long-residence-basic-deduction";
+import { excludedLandIncomeOf, nonHousingIncomeOf } from "./transfer-tax-split-part-seeds";
 import { calcBasicDeduction } from "./transfer-tax-helpers";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import { buildIncomeDeductionStep, resolveIncomeDeduction } from "./transfer-reductions/income-deduction-router";
 import type { New993Result } from "./transfer-reductions/new-99-3";
 import { reductionAcquisitionCauseOf } from "./transfer-reductions/new-99-acquisition-cause";
 import { withUnsold982LthdEcho, type Unsold982LthdEcho } from "./transfer-reductions/unsold-hybrid-p4";
+import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { CalculationStep, TransferTaxInput } from "./types/transfer.types";
 
 export function runIncomeAndBaseSteps(args: {
@@ -24,10 +26,11 @@ export function runIncomeAndBaseSteps(args: {
   lthd982Echo?: Unsold982LthdEcho;
   /** 주택분은 전액 비과세이고 토지 일부만 과세된다 — 장기거주주택 초과분을 뺄 주택 소득이 없다 */
   isHousingExempt: boolean;
-  /** 양도소득금액 중 주택이 아닌 몫(`nonHousingIncomeOf`) */
-  nonHousingIncome: (transferIncome: number) => number;
+  /** 토지 · 건물 분리 결과와 STEP 7 세율 판정 입력 — 양도소득금액 중 «그 주택의 소득»이 아닌 몫을 가른다(`nonHousingIncomeOf`) */
+  splitDetail: SplitGainResult | undefined;
+  taxRateInput: TransferTaxInput;
 }) {
-  const { input, effectiveInput, parsedRates, taxableGain, longTermHoldingDeduction, steps } = args;
+  const { input, effectiveInput, parsedRates, taxableGain, longTermHoldingDeduction, steps, splitDetail } = args;
   // STEP 4.5: 양도소득금액 = 양도차익 − 장기보유특별공제 (소득세법 §95 ①)
   const transferIncomeBefore993 = Math.max(0, taxableGain - longTermHoldingDeduction);
   steps.push({
@@ -80,11 +83,12 @@ export function runIncomeAndBaseSteps(args: {
         parsedRates.basicDeductionRules,
       );
   // §103① 단서 — 장기거주 1세대1주택은 250만원을 넘는 금액을 그 주택의 소득에서만 더 뺀다.
-  const judged = judgeLongResidence(input);
-  const verdict = judged?.applied && args.isHousingExempt ? { applied: false, reasons: ["house_exempt" as const] } : judged;
+  // 이월과세의 «증여자와 같은 세대» 사실은 채택된 시나리오 입력에만 있다.
+  const judged = judgeLongResidence({ ...input, giftHouseholdBasis: effectiveInput.giftHouseholdBasis, ownSalePrice: ownSalePriceOf(input.selfOwns, splitDetail) });
+  const verdict = judged && args.isHousingExempt ? { applied: false, reasons: ["house_exempt" as const] } : judged;
   const excessAt = (income: number) => {
     if (!verdict?.applied || effectiveInput.skipBasicDeduction) return 0;
-    const nonHousingIncome = args.nonHousingIncome(income);
+    const nonHousingIncome = nonHousingIncomeOf(income, splitDetail, args.taxRateInput);
     return longResidenceExcess({ housingIncome: income - nonHousingIncome, nonHousingIncome, general: generalDeduction, used: effectiveInput.annualBasicDeductionUsed });
   };
   const longResidenceBasic = excessAt(transferIncome);
@@ -107,6 +111,10 @@ export function runIncomeAndBaseSteps(args: {
     amount: taxBase,
     legalBasis: TRANSFER.TAX_BASE_CALC,
   });
-  const longResidenceDeduction = verdict && { ...verdict, ...(longResidenceBasic > 0 ? { amount: longResidenceBasic } : {}) };
+  // 다건 · 함께 양도(`skipBasicDeduction`)는 집계가 신고 전체로 공제하고 사유도 거기서 정한다.
+  const longResidenceDeduction =
+    verdict && !effectiveInput.skipBasicDeduction
+      ? longResidenceOutcome(verdict, { amount: longResidenceBasic, excludedLandIncome: excludedLandIncomeOf(transferIncome, splitDetail, args.taxRateInput), general: generalDeduction, used: effectiveInput.annualBasicDeductionUsed })
+      : verdict;
   return { transferIncome, incomeDeduction, new993PreliminaryResult, basicDeduction, taxBase, transferIncomeBefore993, longResidenceBasic, longResidenceBasicBeforeReduction, longResidenceDeduction };
 }

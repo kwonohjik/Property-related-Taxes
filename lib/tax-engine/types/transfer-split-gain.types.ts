@@ -10,6 +10,7 @@ import type { ApportionBasisKind, AppraisalRejectReason } from "../sale-split-ap
 import type { CarryoverExclusionReason } from "../transfer-tax-carryover-eligibility";
 import type { FilingUnitCarryoverComparison } from "../transfer-tax-aggregate-carryover-scope";
 import type { DonorBuiltPenaltyEcho } from "./transfer-carryover.types";
+import type { SpouseResidenceEcho } from "../one-house/spouse-carryover-residence";
 
 /**
  * §164⑨ 1호 건물 split 토지분 산출근거 (총액 3후보) — Record(Map 금지, JSON 소실).
@@ -89,6 +90,8 @@ export interface SplitPartCarryoverEcho {
   exclusionReason?: CarryoverExclusionReason | "tax_comparison";
   /** 증여자의 취득일(YYYY-MM-DD) — 적용 시 장특·세율 기산일(§95④ 단서·§104②2호) */
   donorAcquisitionDate: string;
+  /** 배우자 증여 — 적용(A) 파트의 표2 거주기간별 공제율에 증여 전 거주를 더했을 때만(`CarryoverScenarioADetail.spouseResidence`와 같은 뜻) */
+  spouseResidence?: SpouseResidenceEcho;
   /**
    * 증여자의 취득 당시 금액(§97의2①1호) — 입력 그대로. **환산 입력(`estimated`)이면 없다**(가액을 받지 않는다 — 0으로 채우면 «취득가액 0»으로 읽힌다).
    */
@@ -470,6 +473,8 @@ export interface SplitGainResult {
   nonBusinessLandPart?: SplitNonBusinessLandPart;
   /** G-3 나중 취득 부수토지분 — §155⑳ 특례 경로가 비과세에서 뗄 때만 (`SplitLaterLandPart`) */
   laterLandPart?: SplitLaterLandPart;
+  /** [echo] 주택보다 나중에 취득한 토지분(`land`)이 보유요건 미달로 1세대1주택 비과세에서 빠졌다 — `applyHousingLandExclusions` */
+  laterLandExemptExcluded?: true;
   /**
    * [echo] 증축으로 늘어난 한도 내 부수토지분 — 증축 후 보유요건 미달로 비과세에서 빠져 전액 과세된 몫(`applyHousingLandExclusions`).
    * `land.taxableGainAfterProration`에 이미 들어 있다(따로 더하지 않는다). 함께 양도 단위의 재산세제과-915 조각이 이 몫을 뺀다.

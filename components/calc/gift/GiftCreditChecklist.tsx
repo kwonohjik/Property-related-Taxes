@@ -30,6 +30,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { AppraisalFeeSection } from "@/components/calc/deductions/AppraisalFeeSection";
 import { GiftInstallmentSection } from "@/components/calc/gift/GiftInstallmentSection";
 import { GiftSpecialTreatmentSection } from "@/components/calc/gift/GiftSpecialTreatmentSection";
+import { GiftUnderReportedFields } from "@/components/calc/gift/GiftUnderReportedFields";
 import { giftFormSpecialExclusionPriors } from "@/lib/calc/gift-special-treatment-facts";
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
@@ -235,6 +236,8 @@ export function GiftCreditChecklist({
               ...(status !== "on_time"
                 ? {
                     isUnderReported: false,
+                    reportedTaxBase: "",
+                    reportedPriorTaxCredit: "",
                     originalFiledTax: "",
                     underReportExclusion: "" as const,
                     // 🔴 B2 — 과소신고 전용 두 칸도 함께 비운다(화면에서 사라진 값 = 대상 밖)
@@ -292,65 +295,7 @@ export function GiftCreditChecklist({
         )}
 
         {/* ── 정기신고 — 과소신고(§47의3) 축 ──────────────────────── */}
-        {form.filingStatus === "on_time" && (
-          <ToggleCard
-            tone="rose"
-            title="과소신고 (국세기본법 §47의3)"
-            description="신고는 했으나 납부할 세액을 적게 신고한 경우 — 과소신고납부세액의 10%"
-            checked={form.isUnderReported}
-            onCheckedChange={(v) =>
-              set({
-                isUnderReported: v,
-                ...(!v
-                  ? {
-                      originalFiledTax: "",
-                      underReportExclusion: "" as const,
-                      fraudulentPortion: "",
-                      corporateAdjustmentByFraud: false,
-                    }
-                  : {}),
-              })
-            }
-          >
-            <div className="space-y-2">
-              <CurrencyInput
-                label="당초 신고세액"
-                value={form.originalFiledTax}
-                onChange={(v) => set({ originalFiledTax: v })}
-                hint="최초 신고한 납부세액 — 「과소신고한 납부세액」은 결정세액에서 이 금액을 뺀 값입니다 (국세기본법 §47의3①)"
-              />
-              <FieldCard
-                label="적용제외 사유 (국세기본법 §47의3④1호)"
-                hint="상속·증여에만 있는 제외 사유입니다. 해당하면 과소신고가산세를 적용하지 않습니다."
-              >
-                <select
-                  value={form.underReportExclusion}
-                  onChange={(e) =>
-                    set({
-                      underReportExclusion: e.target
-                        .value as FormState["underReportExclusion"],
-                    })
-                  }
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <option value="">해당 없음</option>
-                  <option value="ownership_dispute">
-                    가. 소유권 소송 등으로 증여재산이 확정되지 않았던 경우
-                  </option>
-                  <option value="deduction_error">
-                    나. 상증법 §18~§24·§53·§53의2·§54 공제 적용 착오
-                  </option>
-                  <option value="supplementary_valuation">
-                    다. 상증법 §60②③·§66 보충적 평가액으로 과세표준 결정
-                  </option>
-                  <option value="corporate_adjustment">
-                    라. 법인세 경정에 따른 §45의3~§45의5 증여의제이익 변경
-                  </option>
-                </select>
-              </FieldCard>
-            </div>
-          </ToggleCard>
-        )}
+        {form.filingStatus === "on_time" && <GiftUnderReportedFields form={form} set={set} />}
 
         {/*
           🔴 B2 — 부정행위 축(§47의2①1호 · §47의3①1호 가목·나목).

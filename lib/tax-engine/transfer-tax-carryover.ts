@@ -30,7 +30,7 @@ import { ownerSplitPartOf } from "./transfer-tax-carryover-inputs";
 import { ownerSplitSameDayLand } from "./transfer-tax-carryover-inputs";
 import { resolveHouseCountExclusionAcqDate } from "./transfer-tax-carryover-inputs";
 import { assertBgDonorBuiltInput, assertDonorBuiltInput, bgDonorBuiltOf, withDonorBuiltPenalty } from "./transfer-tax-carryover-donor-penalty";
-import { carryoverGiftHouseholdBasis } from "./one-house/gift-household-basis";
+import { carryoverAppliedHouseholdBasis, spouseCarryoverRateResidence, spouseCarryoverRateResidenceIfLived } from "./one-house/spouse-carryover-residence";
 import { bgRedevFilingAcquisition } from "./burdened-gift-totals";
 import { finishScenarios } from "./transfer-tax-carryover-finish";
 import { resolveConversionDenominatorAtTransfer } from "./transfer-tax-expropriation-valuation";
@@ -284,9 +284,9 @@ function calcCarryoverScenariosCore(
     // (리뷰 US-33 · Q-12 a): 진입부 게이트(`stripAcquisitionCauseGatedReductions`)가 원 입력 `carryover_gift`·이 A 입력 `gift`·B 입력
     // `reductionAcquisitionCause`를 모두 걷어 낸다. 배우자 지분 증여 예외(기준-2025-법규재산-0033)는 이 감면주택 자체의 양도가 아니라 **주택 수 제외(명부 행 ⑥)** 해석이라
     // 여기서 다룰 일이 아니다 — 행 ⑥ 증여 토글은 기본 꺼짐(제외)이고 안내는 `SPOUSE_SHARE_GIFT_EXCEPTION_NOTE`에 있다.
-    // 표2 **거주기간별 공제율**은 바꾸지 않는다 — `residencePeriodMonths`(증여일 이후 본인 거주)를 그대로 쓴다. 이월과세도 거주기간은
-    // 「증여받은 자가 해당 주택을 취득한 날부터 기산」한다(사전-2025-법규재산-1126, 2026.1.21. — 증여 전부터 계속 거주한 수증자 사안).
-    // 증여 전 동일세대 거주는 아래 `giftHouseholdBasis`로 표2 대상 판정·비과세 거주요건에만 통산한다(사전-2025-법규재산-0506 질의1 · 부동산거래관리과-672).
+    // `residencePeriodMonths`(증여 등기접수일 이후 본인 거주)는 그대로 둔다. 증여 전 동일세대 거주는 아래 `giftHouseholdBasis`가 표2 대상 판정·비과세
+    // 거주요건에 통산하고(사전-2025-법규재산-0506 질의1 · 부동산거래관리과-672), 표2 **거주기간별 공제율**에는 증여자가 배우자일 때만 `carryoverRateResidence`로
+    // 더한다(사전-2022-법규재산-0523). 직계존비속은 「증여받은 자가 해당 주택을 취득한 날부터 기산」한다(사전-2025-법규재산-1126, 2026.1.21.).
     acquisitionDate: ct.donorAcquisitionDate,
     // 부담부증여 주택·건물 — 당초 증여자가 건물을 토지와 다른 날 취득했으면(`buildingDonorAcquisitionDate`) 건물은 그날, 토지는 증여자 취득일부터 센다.
     //   일반건물 route와 같은 leaf(`carryoverHoldingStartsA`)다. 날짜가 달라지면 부담부증여 단계가 토지·건물 파트로 나눠 계산한다(설계서 `bg-house-building-split.design.md` §5.1).
@@ -337,13 +337,16 @@ function calcCarryoverScenariosCore(
     // §154① 「취득 당시」(조정대상지역 판정 · 2017.8.3. 경과규정)는 수증자 취득일(증여일) 또는, 증여자와 계속 같은 세대로 확인되면
     // 세대 보유 시작일이다 — 한 판정 안에 날짜가 둘이 되지 않도록 한 leaf가 둘을 함께 정한다(결정 #33 G4-1).
     // 보유 기산은 §95④ 단서로 이미 증여자 취득일이라 건드리지 않는다.
-    giftHouseholdBasis: carryoverGiftHouseholdBasis(ct, true),
+    giftHouseholdBasis: carryoverAppliedHouseholdBasis(rawInput, ct),
     // §99의4·§98의9 취득순서 판정도 같은 이유로 세대 기준 보유 개시일을 따로 싣는다 (D4-05)
     houseCountExclusionAcquisitionDate: resolveHouseCountExclusionAcqDate(rawInput, ct),
     capitalExpenditure: effectiveCapex + ownDirect, // 합산된 capex (directSide swap용) + 접힌 본인 `expenses`
     carryoverTaxation: undefined,                // 재귀 방지
     acquisitionCause: "gift",                    // 하위 호환 (단순 증여)
   };
+  // 배우자 증여 — 표2 거주기간별 공제율에 더하는 증여 전 거주(사전-2022-법규재산-0523). 토지 상한은 이 입력의 토지 취득일이 정한다.
+  inputABase.carryoverRateResidence = spouseCarryoverRateResidence(rawInput, ct, inputABase.landAcquisitionDate);
+  inputABase.carryoverRateResidenceIfLived = spouseCarryoverRateResidenceIfLived(rawInput, ct, inputABase.landAcquisitionDate);
 
   /**
    * 4d′: **부담부증여 경로** — 2-pass를 돌지 않는다 (D-7a, 2026-08-10).

@@ -19,6 +19,9 @@ import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { useMemo } from "react";
 import { differenceInYears, parseISO } from "@/lib/tax-engine/utc-date";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { selectFamilyBusinessHeirPatch } from "@/lib/calc/family-business-heir-fields";
+import { allowsJointFamilyBusinessHeirs } from "@/lib/tax-engine/deductions/family-business-value";
 import { DateInput } from "@/components/ui/date-input";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -34,19 +37,18 @@ const RELATION_LABEL: Record<string, string> = {
 
 interface Props {
   heirs: Heir[];
-  heirId?: string;
-  heirBirthDate?: string;
+  familyBusiness: FamilyBusinessInheritanceInput;
   deathDate: string;
   onChange: (patch: Partial<FamilyBusinessInheritanceInput>) => void;
 }
 
 export function FamilyBusinessHeirSelector({
   heirs,
-  heirId,
-  heirBirthDate,
+  familyBusiness: fb,
   deathDate,
   onChange,
 }: Props) {
+  const { heirId, heirBirthDate } = fb;
   // 상속세법상 상속인만 (상증령 §15③2호) — 수유자·법인·뒤 순위 친족 제외. resolveFamilyBusinessHeirId와 같은 술어.
   //   수유자로 지정해 둔 옛 이력은 고른 표시 없이 다시 고르게 한다(엔진은 요건 미충족).
   const naturalHeirs = useMemo(() => {
@@ -128,8 +130,38 @@ export function FamilyBusinessHeirSelector({
             description: RELATION_LABEL[h.relation] + ageStr,
           };
         })}
-        onChange={(v) => onChange({ heirId: v || undefined })}
+        onChange={(v) => onChange(selectFamilyBusinessHeirPatch(fb, v || undefined))}
       />
+      {naturalHeirs.length > 1 && (
+        <p className="text-caption text-muted-foreground">
+          공제는 고른 사람이 받은 가업재산에만 적용합니다(상증령 §15⑤). 다른 사람으로 바꾸면 앞 사람의 취임일·종사일·수동 보정은 지워집니다.
+        </p>
+      )}
+
+      {/* 공동 가업상속인 — 2016.2.5. 이후 상속만 (서면-2017-법령해석재산-1278) */}
+      {effectiveHeirId && !staleHeir && naturalHeirs.length > 1 && allowsJointFamilyBusinessHeirs(deathDate) && (
+        <div className="space-y-1.5 rounded-md border border-sky-200 bg-sky-50/40 dark:border-sky-800 dark:bg-sky-950/20 p-2" data-testid="fb-co-heirs">
+          <p className="text-caption font-semibold text-sky-700 dark:text-sky-300">공동 가업상속인</p>
+          <p className="text-caption text-muted-foreground">
+            아래 상속인도 요건(18세·2년 종사·임원 취임·대표이사 취임, 상증령 §15③2호)을 모두 갖추면 켜세요. 그 사람이 받은 몫도 더합니다. 요건은 자동으로 확인하지 않습니다.
+          </p>
+          {naturalHeirs
+            .filter((h) => h.id !== effectiveHeirId)
+            .map((h) => (
+              <ToggleCard
+                key={h.id}
+                tone="sky"
+                size="sm"
+                title={`${h.name?.trim() || RELATION_LABEL[h.relation] || h.relation} — 요건을 모두 갖춤`}
+                checked={fb.coHeirIds?.includes(h.id) ?? false}
+                onCheckedChange={(on) => {
+                  const rest = (fb.coHeirIds ?? []).filter((id) => id !== h.id);
+                  onChange({ coHeirIds: on ? [...rest, h.id] : rest.length > 0 ? rest : undefined });
+                }}
+              />
+            ))}
+        </div>
+      )}
 
       {/* 선택된 Heir의 birthDate 미입력 → heirBirthDate DateInput */}
       {selectedHeir && !selectedHeir.birthDate && (
