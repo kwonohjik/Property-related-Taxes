@@ -24,8 +24,10 @@ export function housingExcessUnseparatedNotice(
   input: TransferTaxInput,
   splitDetail: SplitGainResult | undefined,
   exemptApplies: boolean,
+  /** 자산 전체 이월과세 — 비과세가 아니어도 초과분의 비사업용 중과가 빠지므로 알린다 */
+  wholeCarryover = false,
 ): string | null {
-  if (!exemptApplies || splitDetail?.nonBusinessLandPart) return null;
+  if (!(exemptApplies || wholeCarryover) || splitDetail?.nonBusinessLandPart) return null;
   const facts = appurtenantLandFactsOfInput(input);
   // 소재지 구분이 비어 배율을 정하지 못했지만 가장 작은 배율(3배)로도 한도를 넘을 수 있다 — 초과 여부를 판정하지 않았다는 사실을 알린다(모름 = 확인 필요).
   if (
@@ -43,6 +45,12 @@ export function housingExcessUnseparatedNotice(
   if (excess <= 0) return null;
   // NBL2611-C8 — 신축(토지 취득원인 미입력)은 카드가 건물 신축비용만 받아 토지 가액·취득일이 없다 — 분리되는 화면 경로를 함께 알린다(세액 불변).
   const newCons = input.acquisitionCause === "newConstruction" && input.landAcquisitionCause === undefined;
+  if (wholeCarryover) {
+    return (
+      `토지 면적이 건물 정착면적의 지역별 배율 한도를 ${excess.toFixed(2)}㎡ 넘지만, 이월과세를 자산 전체로 계산해 초과분을 분리하지 못했습니다 — 초과분 미분리(과소 가능). ` +
+      "첫 번째 자산에서 「증여자 토지·건물 나눠 입력」을 쓸 수 있으면 초과분을 분리합니다. 초과분은 비사업용 토지입니다(소득세법 §104의3①5호) — 확인이 필요합니다."
+    );
+  }
   return (
     `토지 면적이 건물 정착면적의 지역별 배율 한도를 ${excess.toFixed(2)}㎡ 넘지만, ` +
     (newCons

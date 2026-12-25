@@ -15,6 +15,7 @@ import { appurtenantLimitShareOfAssets } from "./housing-excess-split";
 import { appurtenantCardsZoneMessage } from "./appurtenant-card-zone-pending";
 import { appurtenantCardsZoneShortfall } from "./appurtenant-card-zone-pending";
 import { housingExcessPartModeMismatch } from "./housing-excess-split";
+import { housingExcessNeedsCarryoverParts } from "./housing-excess-split";
 import { housingExcessAcqContractParts, housingExcessNeedsAcqContract } from "./housing-excess-acq-contract";
 import { resolveLandStdAtTransfer } from "./transfer-tax-split-acq-mode";
 import { fieldError } from "./transfer-tax-validate-field";
@@ -38,6 +39,8 @@ export function validateHousingExcessSplitInputs(
   transferDate: string | undefined,
   /** 첫 자산이 아님(함께 양도 카드) — ④⑤와 같은 술어(`index > 0`). §164⑦ PHD 경로는 첫 자산에만 닿는다. */
   isNonPrimary = false,
+  /** 함께 양도 자산이 있다(첫 자산 포함) — 파트 이월과세를 못 쓴다 */
+  bundled = isNonPrimary,
 ): string | null {
   if (housingExcessZonePending(a, isNonPrimary)) {
     return fieldError(
@@ -63,6 +66,13 @@ export function validateHousingExcessSplitInputs(
       modeMismatch,
       `${label}: 토지·건물을 같은 날 취득한 주택은 위 「취득가액 산정 방식」 하나로 취득가액을 계산합니다 — ` +
         `「${part} 취득가액 방식」을 그 방식과 같게 선택하세요. 토지를 다른 날 취득했다면 토지 취득일을 고치세요.`,
+    );
+  }
+  if (housingExcessNeedsCarryoverParts(a, transferDate, bundled)) {
+    return fieldError(
+      "carryoverDonorSplit",
+      `${label}: 토지 면적이 건물 정착면적의 지역별 배율 한도를 넘습니다 — 초과분은 비사업용 토지로 분리해 과세하므로 「증여자 토지·건물 나눠 입력」을 켜고 토지·건물의 증여자 취득가액과 증여 신고가액을 각각 입력하세요. ` +
+        "증여자가 같은 날 함께 취득해 구분 금액이 없으면 취득 당시 기준시가 비율로 나눈 금액을 입력합니다 (소득세법 §104의3①5호·시행령 §166⑥).",
     );
   }
   if (!housingExcessNeedsLandSplit(a, transferDate, isNonPrimary)) return null;
