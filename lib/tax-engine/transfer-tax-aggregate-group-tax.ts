@@ -17,7 +17,7 @@ import { hasPartialNonBusinessLand, resolveSplitAwareTax } from "./transfer-tax-
 import type { SplitRatePart, SplitPartRateContext } from "./transfer-tax-split-rate";
 import { splitPartKeyOf } from "./transfer-tax-split-part-key";
 import type { SplitPartKey } from "./transfer-tax-split-part-key";
-import { publicExpropriationReducedPart } from "./public-expropriation-reduction";
+import { splitReductionTiers } from "./transfer-tax-split-reduction-parts";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import { clauseBucketKey } from "./transfer-tax-rate-calc";
 import { provisoMergeId } from "./transfer-tax-rate-clause";
@@ -122,7 +122,7 @@ export function aggregateSplitContextOf(
     // **재판정**해 단건이 배제한 중과가 다건에서 되살아난다(optional이라 TS가 못 잡는다).
     multiHouseSurchargeResult: record.result.multiHouseSurchargeEvaluation,
     // §103② — 단건과 같은 술어로 감면 제외 파트에 기본공제를 먼저 준다.
-    reducedPart: publicExpropriationReducedPart(record.correctedSingleInput, record.result.splitDetail),
+    partReductionTiers: splitReductionTiers(record.correctedSingleInput, record.result.splitDetail),
     // 차손을 파트 단위로 통산했으면(Q-F3a) 파트 소득 안분을 통산 후 파트 소득으로 한다.
     ...(record.lossPartIncomeAfterOffset ? { partIncomeWeights: record.lossPartIncomeAfterOffset } : {}),
     // §155⑳ 특례 적용 자산은 단건 특례 경로와 같은 모델로 계산한다 — 엔진이 슬롯(`income`)에 싣는 과세대상 소득금액을 그대로 넘긴다.

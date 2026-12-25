@@ -38,11 +38,10 @@ import {
 } from "./new-housing-reduction";
 import {
   type PublicExpropriationReductionResult,
-  type PublicExpropriationParts,
   calculatePublicExpropriationReduction,
   NON_HEIR_BEQUEST_77_NOTE,
 } from "./public-expropriation-reduction";
-import type { ParcelReductionParts } from "./transfer-tax-parcel-reduction-parts";
+import type { ReductionPartsByType } from "./transfer-tax-parcel-reduction-parts";
 import {
   type SelfFarmingReductionResult,
   calculateSelfFarmingReduction,
@@ -179,8 +178,8 @@ export function calcReductions(
   assetContractDate?: Date,
   /** 조특법 §129② — 미등기양도자산이면 감면 전부 미적용 (D15) */
   isUnregistered?: boolean,
-  /** 5B — 토지·건물 분리 자산의 §77 파트별 판정 입력(`buildPublicExpropriationParts`) · 다필지의 §77·§77의2·§77의3 필지별 판정 입력 */
-  reductionParts?: PublicExpropriationParts | ParcelReductionParts,
+  /** §77·§77의2·§77의3 취득 시기 판정 입력 — 토지·건물 분리 자산(`buildSplitReductionParts`) · 다필지(`buildParcelReductionParts`) */
+  reductionParts?: ReductionPartsByType,
   /**
    * §77①·§77의3 취득일 — 상속이면 피상속인 취득일(조특법 §77⑨·§77의3③, `expropriationAcquisitionDate`).
    * 미제공이면 `acquisitionDate`. §77의2(대토보상)·자경농지 등 다른 감면은 계속 `acquisitionDate`를 쓴다.
@@ -368,7 +367,7 @@ export function calcReductions(
     }
   }
 
-  const byParcel = reductionParts && "byType" in reductionParts ? reductionParts.byType : undefined;
+  const partsByType = reductionParts?.byType;
   // R-5: 공익사업용 토지 수용 감면 (조특법 §77)
   for (const reduction of reductions) {
     if (reduction.type !== "public_expropriation") continue;
@@ -384,7 +383,7 @@ export function calcReductions(
       transferIncome,
       basicDeduction,
       taxBase,
-      parts: reductionParts && "byType" in reductionParts ? byParcel?.public_expropriation : reductionParts,
+      parts: partsByType?.public_expropriation,
     });
     publicExpropriationDetail = withNonHeirBequest77Note(result, nonHeirBequest);
     if (result.isEligible && result.reductionAmount > 0) {
@@ -420,7 +419,7 @@ export function calcReductions(
       transferIncome,
       basicDeduction,
       taxBase,
-      parcelSlices: byParcel?.gb_designated_land,
+      parcelSlices: partsByType?.gb_designated_land,
     });
     gbDesignatedLandDetail = withNonHeirBequest77Note(result, nonHeirBequest);
     if (result.isEligible && result.reductionAmount > 0) {
@@ -467,7 +466,7 @@ export function calcReductions(
       transferIncome,
       basicDeduction,
       taxBase,
-      parts: byParcel?.replacement_land_comp,
+      parts: partsByType?.replacement_land_comp,
     });
     replacementLandDetail = result;
     if (result.isEligible && result.reductionAmount > 0) {

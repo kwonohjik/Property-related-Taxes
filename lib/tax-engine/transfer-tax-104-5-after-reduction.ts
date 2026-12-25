@@ -8,12 +8,21 @@
  */
 import { isSec104_5ReductionParenthesisInForceForTaxYear } from "./data/sec104-5-reduction-parenthesis-era";
 import { applyReductionStatutoryCap } from "./transfer-tax-reduction-cap";
-import type { SplitPartRateResult } from "./transfer-tax-split-rate";
+import { resolveLocalIncomeTax } from "./transfer-local-income-tax";
+import { resolveTaxCreditRuralSurtax } from "./transfer-tax-rural-surtax";
+import type { SplitPartRateContext, SplitPartRateResult } from "./transfer-tax-split-rate";
+import type { resolveSplitAwareTax } from "./transfer-tax-split-rate";
 import type { TransferTaxInput } from "./types/transfer.types";
 
 type Clause = SplitPartRateResult["chosen"];
 
-export function resolveTaxAfterReduction<T extends { calculatedTax: number; splitPartDetail?: SplitPartRateResult }, R extends { reductionAmount: number; reductionTypeApplied?: string }>(
+/** 조특법 §133 5년 한도까지 반영한 감면세액 — 실제로 차감되는 금액이다. */
+const cappedReduction = (input: Pick<TransferTaxInput, "transferDate" | "priorReductionUsage">, r: { reductionAmount: number; reductionTypeApplied?: string }): number =>
+  applyReductionStatutoryCap({
+    reductionAmount: r.reductionAmount, reductionTypeApplied: r.reductionTypeApplied, transferYear: input.transferDate.getUTCFullYear(), priorUsage: input.priorReductionUsage ?? [],
+  }).cappedAmount;
+
+function resolveTaxAfterReduction<T extends { calculatedTax: number; splitPartDetail?: SplitPartRateResult }, R extends { reductionAmount: number; reductionTypeApplied?: string }>(
   input: Pick<TransferTaxInput, "transferDate" | "priorReductionUsage">,
   /** 산출세액 — `clause`를 주면 그 호로 정한다(`SplitPartRateContext.clauseAfterReduction`) */
   resolveTax: (clause?: Clause) => T,
@@ -23,11 +32,37 @@ export function resolveTaxAfterReduction<T extends { calculatedTax: number; spli
   const tax = resolveTax();
   const reductions = reduce(tax);
   if (reductions.reductionAmount <= 0 || !isSec104_5ReductionParenthesisInForceForTaxYear(transferYear)) return { tax, reductions };
-  // 조특법 §133 5년 한도까지 반영한 감면세액으로 비교한다 — 실제로 차감되는 금액이다.
-  const netOf = (t: T, r: R) =>
-    t.calculatedTax - applyReductionStatutoryCap({ reductionAmount: r.reductionAmount, reductionTypeApplied: r.reductionTypeApplied, transferYear, priorUsage: input.priorReductionUsage ?? [] }).cappedAmount;
+  const netOf = (t: T, r: R) => t.calculatedTax - cappedReduction(input, r);
   // 1호가 이긴 토지·건물 자산은 파트를 남기지 않는다(`splitPartDetail` 없음).
   const other = resolveTax(tax.splitPartDetail?.chosen === "per_asset" ? "aggregate" : "per_asset");
   const otherReductions = reduce(other);
   return netOf(other, otherReductions) > netOf(tax, reductions) ? { tax: other, reductions: otherReductions } : { tax, reductions };
+}
+
+/** 기본공제를 받을 순서 후보 */
+export type BasicOrder = Pick<SplitPartRateContext, "basicFirstPart" | "reducedTiersDescending">;
+
+/**
+ * 기본공제 순서 후보마다 위 비교까지 끝내고 **총 부담**(결정세액 + 지방소득세 + 농어촌특별세)이 가장 작은 것을 쓴다 — 같은 날 양도한 자산 사이의
+ * 순서는 납세자에게 유리한 것부터다(재일46014-1685). 부담이 같으면 앞 후보다.
+ */
+export function resolveFavorableTax<T extends ReturnType<typeof resolveSplitAwareTax>, R extends { reductionAmount: number; reductionTypeApplied?: string }>(
+  input: Pick<TransferTaxInput, "transferDate" | "priorReductionUsage" | "isSelfCultivatedExpropriatedLand">,
+  orders: readonly BasicOrder[],
+  resolveTax: (choice: BasicOrder & Pick<SplitPartRateContext, "clauseAfterReduction">) => T,
+  reduce: (tax: T) => R,
+): { tax: T; reductions: R } {
+  const burdenOf = ({ tax, reductions }: { tax: T; reductions: R }) => {
+    const { reductionTypeApplied } = reductions;
+    const reductionAmount = cappedReduction(input, reductions);
+    const determinedTax = Math.max(0, tax.calculatedTax - reductionAmount);
+    const local = resolveLocalIncomeTax({ localBasisTax: tax.local.calculatedTax, determinedTax, reductionAmount, section114_2Penalties: [] }).localIncomeTax;
+    const rural = reductionTypeApplied && reductionAmount > 0
+      ? resolveTaxCreditRuralSurtax({ reductionTypeApplied, reductionAmount, isSelfCultivatedExpropriatedLand: input.isSelfCultivatedExpropriatedLand }).surtax
+      : 0;
+    return determinedTax + local + rural;
+  };
+  return orders
+    .map((order) => resolveTaxAfterReduction(input, (clauseAfterReduction) => resolveTax({ ...order, clauseAfterReduction }), reduce))
+    .reduce((best, c) => (burdenOf(c) < burdenOf(best) ? c : best));
 }
