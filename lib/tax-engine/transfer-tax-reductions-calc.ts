@@ -38,6 +38,7 @@ import {
 } from "./new-housing-reduction";
 import {
   type PublicExpropriationReductionResult,
+  type ReductionAcquisitionDates,
   calculatePublicExpropriationReduction,
   NON_HEIR_BEQUEST_77_NOTE,
 } from "./public-expropriation-reduction";
@@ -181,13 +182,13 @@ export function calcReductions(
   /** §77·§77의2·§77의3 취득 시기 판정 입력 — 토지·건물 분리 자산(`buildSplitReductionParts`) · 다필지(`buildParcelReductionParts`) */
   reductionParts?: ReductionPartsByType,
   /**
-   * §77①·§77의3 취득일 — 상속이면 피상속인 취득일(조특법 §77⑨·§77의3③, `expropriationAcquisitionDate`).
-   * 미제공이면 `acquisitionDate`. §77의2(대토보상)·자경농지 등 다른 감면은 계속 `acquisitionDate`를 쓴다.
+   * §77·§77의2·§77의3의 취득일 — 상속·이월과세 의제가 감면마다 다르다(`reductionAcquisitionDatesOf`).
+   * 미제공이면 `acquisitionDate`. 자경농지 등 다른 감면은 계속 `acquisitionDate`를 쓴다.
    */
-  expropriationAcquisitionDate?: Date,
+  expropriationDates?: Partial<ReductionAcquisitionDates>,
   /**
    * 상속인이 아닌 수유자(유증·사인증여) — §69 피상속인 경작기간을 합산하지 않는다(조특령 §66⑪·⑫ · 조심2021구1132).
-   * §77·§77의3의 피상속인 취득일 소급은 `expropriationAcquisitionDate`를 만드는 쪽이 이미 뺐다 — 여기서는 불성립 사유에 고지만 붙인다.
+   * §77·§77의3의 피상속인 취득일 소급은 `expropriationDates`를 만드는 쪽이 이미 뺐다 — 여기서는 불성립 사유에 고지만 붙인다.
    */
   nonHeirBequest?: boolean,
   /**
@@ -377,7 +378,7 @@ export function calcReductions(
       bondCompensation: reduction.bondCompensation,
       bondHoldingYears: reduction.bondHoldingYears ?? null,
       businessApprovalDate: reduction.businessApprovalDate,
-      acquisitionDate: expropriationAcquisitionDate ?? acquisitionDate, // §77① '고시일 소급 2년 이전 취득' 요건 (상속 = 피상속인 취득일, §77⑨)
+      acquisitionDate: expropriationDates?.section77 ?? acquisitionDate, // §77① '고시일 소급 2년 이전 취득' 요건 (상속 = 피상속인 · 이월과세 적용 = 증여자 취득일, §77⑨)
       transferDate,
       calculatedTax,
       transferIncome,
@@ -404,7 +405,7 @@ export function calcReductions(
   for (const reduction of reductions) {
     if (reduction.type !== "gb_designated_land") continue;
     if (!transferDate || transferIncome === undefined || basicDeduction === undefined || taxBase === undefined) continue;
-    const gbAcquisitionDate = expropriationAcquisitionDate ?? acquisitionDate; // 상속 = 피상속인 취득일(§77의3③)
+    const gbAcquisitionDate = expropriationDates?.inherited ?? acquisitionDate; // 상속 = 피상속인 취득일(§77의3③)
     if (!gbAcquisitionDate) continue;
     const result = calculateGbDesignatedLandReduction({
       branch: reduction.branch,
@@ -460,7 +461,7 @@ export function calcReductions(
       businessApprovalDate: reduction.businessApprovalDate,
       // §77의2① 「시행자에게 양도」 — 수용·협의매수만 성립(NBL2611-C11). 행 값(④) > 입력 최상위 값(직접 API)
       transferCause: reduction.transferCause ?? transferCause,
-      acquisitionDate, // §77의2① '고시일 소급 2년 이전 취득' 요건 — §77의2에는 §77⑨ 같은 상속 의제 규정이 없다
+      acquisitionDate: expropriationDates?.own ?? acquisitionDate, // §77의2① '고시일 소급 2년 이전 취득' 요건 — §77의2에는 §77⑨ 같은 상속·이월과세 의제 규정이 없다
       transferDate,
       calculatedTax,
       transferIncome,

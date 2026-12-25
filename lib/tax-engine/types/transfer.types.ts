@@ -863,6 +863,12 @@ export interface TransferTaxInput {
    */
   carryoverHoldingStartDate?: Date;
   /**
+   * 이월과세를 적용한 시나리오 입력의 실제 취득일(증여 등기접수일 · 본인이 산 파트는 그 취득일) — 그 입력의 `acquisitionDate`·`landAcquisitionDate`는
+   * 증여자 취득일로 바뀌어 있다. 조특법 §77은 증여자 취득일(§77⑨), §77의2·§77의3은 이 날로 취득 시기 요건을 판정한다(`reductionAcquisitionDatesOf`).
+   * 엔진 내부 값 — 폼·Zod 입력이 아니다.
+   */
+  actualAcquisitionDates?: { land: Date; building: Date };
+  /**
    * §154① 거주요건 **입주권 전환 시점 예외** 판정일 (#12) — 토지만 출자한 원조합원 완공APT에서 입주권 전환일
    * (= 관리처분계획 인가일 — 그날 보유 부동산이 입주권으로 바뀐다). 그 날 현재 조정대상지역이 아니었으면 사용승인일에 조정대상지역이어도 거주요건이 없다
    * (재산세제과-584). 판정 입력 번역(`translateRedevAptForHousingJudgment`)이 싣는 **엔진 내부** 값이다 — 폼·Zod 입력이 아니다.

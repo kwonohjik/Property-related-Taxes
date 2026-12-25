@@ -52,7 +52,7 @@ describe("G4-6 적용배제 step formula — 한국어 라벨", () => {
     ["one_house_exemption", {}, {}],
     ["period_exceeded", { giftRegistryDate: new Date("2012-06-01") }, { acquisitionDate: new Date("2012-06-01") }],
     ["relation_invalid", { donorRelation: "spouse", donorDeceased: true }, {}],
-    ["expropriation", { exclusionDeclared: { expropriationWithin2Years: true } }, {}],
+    ["expropriation", { expropriation: {}, exclusionDeclared: { expropriationWithin2Years: true } }, {}],
     ["family_business", { exclusionDeclared: { isFamilyBusinessInheritedAsset: true } }, {}],
   ] as const)("%s", (reason, co, over) => {
     const s = stepOf({ ...co }, { ...over });

@@ -57,7 +57,7 @@ export interface CalcCarryoverResult {
    */
   adoptedInput: TransferTaxInput;
   /**
-   * 채택 결과에 승계할 경고 — A 채택 · A 비과세에서 B 계산의 증여 세대 고지가 §97의2②2호 판단을 가를 때(2026-11 리뷰 D-53).
+   * 채택 결과에 승계할 경고 — ②1호(수용) 판정의 확인 필요 고지, 그리고 A 채택 · A 비과세에서 B 계산의 증여 세대 고지가 §97의2②2호 판단을 가를 때(2026-11 리뷰 D-53).
    * Orchestrator(`transfer-tax-precalc.ts`)가 결과 경고에 싣는다.
    */
   inheritedWarnings?: string[];
@@ -172,6 +172,7 @@ function calcCarryoverScenariosCore(
         ...(eligibility.exclusionReason === "one_house_exemption"
           ? { oneHouseExclusionSource: "legacy_declaration" as const }
           : {}),
+        ...(eligibility.expropriationExclusionSource ? { expropriationExclusionSource: eligibility.expropriationExclusionSource } : {}),
         scenarioA: makeEmptyScenarioA(),
         scenarioB: makeEmptyScenarioB(ct.giftDateValuation),
         adoptedScenario: "B",
@@ -296,6 +297,7 @@ function calcCarryoverScenariosCore(
     carryoverHoldingStartDate: isBurdenedGift
       ? bgCarryoverPartDates(rawInput, ct.donorAcquisitionDate).acquisitionDate
       : ct.donorAcquisitionDate,
+    actualAcquisitionDates: { building: isBurdenedGift ? rawInput.acquisitionDate : ct.giftRegistryDate, land: rawInput.landAcquisitionDate ?? ct.giftRegistryDate },
     // 소유자 분리 — ④가 분리 계산 진입용으로 본문 취득일(증여 등기일)과 같은 토지 취득일을 싣는다. 바꾸지 않으면 토지 파트만 증여 등기일부터
     //   기산된다(§95④ 단서 위반 — 토지만 본인 117,060,000 ↔ 88,550,000, 계획서 `owner-split-residue-followups.plan.md` C-1). 다른 날짜는 별개 취득이라 두지 않는다.
     ...(ownerSplitSameDayLand(rawInput) ? { landAcquisitionDate: ct.donorAcquisitionDate } : {}),
@@ -533,7 +535,10 @@ export function calcCarryoverScenarios(...args: Parameters<typeof calcCarryoverS
   if (ct?.donorBuilt && rawInput.acquisitionCause === "carryover_gift") assertDonorBuiltInput(rawInput, ct);
   const bgDonorBuilt = bgDonorBuiltOf(rawInput);
   if (bgDonorBuilt) assertBgDonorBuiltInput(rawInput, bgDonorBuilt);
-  const result = calcCarryoverScenariosCore(...args);
+  const core = calcCarryoverScenariosCore(...args);
+  // ②1호 판정의 확인 필요 고지(고시일 없음 · 고시 전 양도) — 배제·비교 어느 갈래로 끝나든 같은 자리에서 싣는다.
+  const notice = core && judgeCarryoverEligibility(ct!, rawInput.transferDate).expropriationNotice;
+  const result = core && notice ? { ...core, inheritedWarnings: [...(core.inheritedWarnings ?? []), notice] } : core;
   return result ? withDonorBuiltPenalty(rawInput, result, bgDonorBuilt ? { rates: args[1], calculate: args[2] } : undefined) : null;
 }
 

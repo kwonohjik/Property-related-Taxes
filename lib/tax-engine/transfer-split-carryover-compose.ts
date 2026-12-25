@@ -14,6 +14,7 @@
  */
 import { toDate } from "@/lib/api/date-coerce";
 import { toEngineDonorBuilt } from "@/lib/api/donor-built-engine-input";
+import { toEngineCarryoverExpropriation } from "@/lib/api/carryover-expropriation-coerce";
 import type { DonorBuiltWire } from "@/lib/api/transfer-tax-schema-donor-built";
 import { apportionGiftTax } from "./carryover-gift-tax-apportion";
 import { giftTaxedValue } from "./carryover-gift-tax-apportion";
@@ -26,6 +27,8 @@ interface SplitCarryoverWireEvent {
   giftTaxBase: number;
   donorRelation?: "spouse" | "lineal" | "other";
   donorDeceased?: boolean;
+  /** §97의2②1호 자동 판정의 사실 — 양도원인이 수용·협의매수일 때만 */
+  expropriation?: { noticeDate?: string };
   exclusionDeclared?: CarryoverTaxationInput["exclusionDeclared"];
   // P5 §97의2②2호 — 1세대1주택 판정 사실. 건물(주택)이 이월과세일 때만(B·C) 건물 파트에 싣는다(⑫가 A의 stray를 막는다).
   donorSameHouseholdContinuous?: boolean;
@@ -97,6 +100,7 @@ export function composeSplitCarryover(d: SplitCarryoverWire): ComposedSplitCarry
       // §97의2① 관계요건 — 증여 사건의 사실이라 두 파트에 같은 값이 실린다.
       donorRelation: ev.donorRelation,
       donorDeceased: ev.donorDeceased,
+      expropriation: toEngineCarryoverExpropriation(ev.expropriation),
       exclusionDeclared: ev.exclusionDeclared,
     };
   };

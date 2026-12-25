@@ -1,4 +1,5 @@
-import { format, subYears } from "./utc-date";
+import { format } from "./utc-date";
+import { twoYearsBefore } from "./carryover-expropriation-exclusion";
 import { TRANSFER } from "./legal-codes";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -86,7 +87,7 @@ export interface PublicExpropriationReductionInput {
   bondCompensation: number;
   bondHoldingYears?: 3 | 5 | null;
   businessApprovalDate: Date;
-  /** 취득일(상속 시 피상속인 취득일 — §77⑨, `expropriationAcquisitionDate`) — §77① '고시일 소급 2년 이전 취득' 요건 검증용. 미제공 시 요건 미검증(하위호환). */
+  /** 취득일(상속은 피상속인 · 이월과세 적용은 증여자 취득일 — §77⑨, `reductionAcquisitionDatesOf`) — §77① '고시일 소급 2년 이전 취득' 요건 검증용. 미제공 시 요건 미검증(하위호환). */
   acquisitionDate?: Date;
   transferDate: Date;
   calculatedTax: number;
@@ -529,7 +530,7 @@ export function calculatePublicExpropriationReduction(
  * 5B — 토지·건물을 따로 취득한 자산의 §77 파트 입력. 둘 다 본인 소유인 별개취득 자산만 만든다(그 밖은 종전 자산 단위 판정).
  * 파트 양도소득금액 = 고가주택 안분 후 과세 양도차익(`taxableGainAfterProration`, 없으면 `gain`) − 그 파트의 장기보유특별공제.
  * 배율 초과 부수토지(`nonBusinessLandPart`)도 그 토지의 소득이라 토지 파트에 넣는다 — 종전에는 빠져 토지만 요건을 채운 주택의 감면이 과소했다.
- * 취득일은 자산 단위 판정과 같은 축이다(건물 = 자산 취득일, 토지 = 토지 취득일) — 상속받은 파트는 §77⑨로 피상속인 취득일.
+ * 취득일은 자산 단위 판정과 같은 축이다(건물 = 자산 취득일, 토지 = 토지 취득일) — 상속·이월과세 파트는 §77⑨(`reductionAcquisitionDatesOf`).
  * 토지 파트의 원인은 `landAcquisitionCause`가 있으면 그것, 없으면 자산 원인이다(`resolveLandRateBasis`와 같은 선택).
  */
 export function buildPublicExpropriationParts(
@@ -537,7 +538,7 @@ export function buildPublicExpropriationParts(
     TransferTaxInput,
     | "isSeparateAcquisition" | "landAcquisitionDate" | "acquisitionDate" | "selfOwns"
     | "acquisitionCause" | "decedentAcquisitionDate" | "landAcquisitionCause" | "landDecedentAcquisitionDate"
-    | "transferDate" | "nonHeirBequest"
+    | "transferDate" | "nonHeirBequest" | "actualAcquisitionDates"
   >,
   splitDetail: SplitGainResult | undefined,
   /** 단건 STEP 7의 파트별 세율 판정 — 있으면 각 파트가 속한 호의 산출세액·과세표준을 싣는다(Q-F2c). */
@@ -547,20 +548,13 @@ export function buildPublicExpropriationParts(
   if ((input.selfOwns ?? "both") !== "both") return undefined;
   const income = (p: Pick<SplitGainResult["land"], "gain" | "taxableGainAfterProration" | "longTermDeduction">) => (p.taxableGainAfterProration ?? p.gain) - p.longTermDeduction;
   const excessLand = splitDetail.nonBusinessLandPart;
-  const useLandCause = input.landAcquisitionCause !== undefined;
-  const landDate = inheritedAcquisitionDate(
-    useLandCause ? input.landAcquisitionCause : input.acquisitionCause,
-    input.landAcquisitionDate,
-    useLandCause ? input.landDecedentAcquisitionDate : input.decedentAcquisitionDate,
-    input.nonHeirBequest,
-  )!;
   const isKind = (...kinds: SplitRatePart["kind"][]) => (i: number) => kinds.includes(partTax!.parts[i].kind);
   const landBasis = partClauseBasisOf(partTax, isKind("land", "non_business_land"), input.transferDate);
   const buildingBasis = partClauseBasisOf(partTax, isKind("building"), input.transferDate);
   return {
-    land: { acquisitionDate: landDate, income: income(splitDetail.land) + (excessLand ? income(excessLand) : 0), ...(landBasis ? { clauseBasis: landBasis } : {}) },
+    land: { acquisitionDate: reductionAcquisitionDatesOf(input, "land").section77, income: income(splitDetail.land) + (excessLand ? income(excessLand) : 0), ...(landBasis ? { clauseBasis: landBasis } : {}) },
     building: {
-      acquisitionDate: expropriationAcquisitionDate(input)!,
+      acquisitionDate: reductionAcquisitionDatesOf(input).section77,
       income: income(splitDetail.building),
       ...(buildingBasis ? { clauseBasis: buildingBasis } : {}),
     },
@@ -569,7 +563,7 @@ export function buildPublicExpropriationParts(
 
 /** §77① 「사업인정고시일(고시 전 양도면 양도일)부터 소급하여 2년」이 되는 날 — 이날까지 취득한 토지등이 감면대상이다. */
 export const expropriationAcqCutoff = (transferDate: Date, businessApprovalDate: Date): Date =>
-  subYears(transferDate < businessApprovalDate ? transferDate : businessApprovalDate, 2);
+  twoYearsBefore(transferDate < businessApprovalDate ? transferDate : businessApprovalDate);
 
 /**
  * 감면 파트(`isOwn`)가 속한 §104⑤2호 호 버킷의 산출세액·과세표준 합.
@@ -623,9 +617,7 @@ export function partClauseBasisOf(
 /**
  * 「조세특례제한법」 제77조 제9항·제77조의3 제3항 — 상속받은 토지등은 피상속인이 그 토지등을 취득한 날을 취득일로 본다.
  * 상속이 아니거나 피상속인 취득일이 없으면 `own` 그대로다(상속이면 피상속인 취득일은 입력 필수 — 화면 검증이 막는다).
- * §77⑨의 다른 한 축(「소득세법」 제97조의2 제1항이 적용되는 증여 = 증여자 취득일)은 여기서 다루지 않는다 —
- * 이월과세 시나리오 A가 취득일 자체를 증여자 취득일로 바꿔 다시 계산하고(`transfer-tax-carryover.ts`),
- * 같은 조 제2항으로 배제되면 제1항이 적용되지 않으므로 의제도 없다.
+ * §77⑨의 다른 한 축(「소득세법」 제97조의2 제1항이 적용되는 증여 = 증여자 취득일)은 `reductionAcquisitionDatesOf`가 정한다.
  * §77의2(대토보상)에는 같은 의제 규정이 없어 쓰지 않는다(조특령 §73에도 없음).
  *
  * 🔑 **상속인이 아닌 수유자(유증·사인증여)는 소급하지 않는다** — 상속개시일(`own`)로 판정한다(계획서
@@ -642,16 +634,57 @@ export function inheritedAcquisitionDate(
   return cause === "inheritance" && decedent && nonHeirBequest !== true ? decedent : own;
 }
 
-/** 자산 단위 §77①·§77의3 취득일 — `calcReductions`의 `expropriationAcquisitionDate` 인자. */
-export function expropriationAcquisitionDate(
-  input: Pick<TransferTaxInput, "acquisitionCause" | "acquisitionDate" | "decedentAcquisitionDate" | "nonHeirBequest">,
-): Date | undefined {
-  return inheritedAcquisitionDate(
-    input.acquisitionCause,
-    input.acquisitionDate,
-    input.decedentAcquisitionDate,
-    input.nonHeirBequest,
-  );
+/** 감면마다 다른 「취득한 날」 — 상속·이월과세가 아니면 셋이 같다. */
+export interface ReductionAcquisitionDates {
+  /** 실제 취득일 — §77의2 */
+  own: Date;
+  /** 상속이면 피상속인 취득일 — §77의3③ */
+  inherited: Date;
+  /** 상속이면 피상속인, 「소득세법」 제97조의2 제1항을 적용하면 증여자의 취득일 — §77⑨ */
+  section77: Date;
+}
+
+/**
+ * 자산(기본 — 건물 축) 또는 토지 파트의 취득일. 이월과세를 적용한 입력은 `acquisitionDate`·`landAcquisitionDate`가 증여자 취득일이고 실제 취득일은
+ * `actualAcquisitionDates`에 있다. 이월과세가 배제되면 제1항이 적용되지 않아 §77도 증여 등기접수일이다(그 입력에는 `actualAcquisitionDates`가 없다).
+ */
+export function reductionAcquisitionDatesOf(
+  input: Pick<
+    TransferTaxInput,
+    | "acquisitionCause" | "acquisitionDate" | "decedentAcquisitionDate" | "nonHeirBequest" | "actualAcquisitionDates"
+    | "landAcquisitionDate" | "landAcquisitionCause" | "landDecedentAcquisitionDate"
+  >,
+  part: "building" | "land" = "building",
+): ReductionAcquisitionDates {
+  const land = part === "land";
+  const useLandCause = land && input.landAcquisitionCause !== undefined;
+  const adopted = (land && input.landAcquisitionDate) || input.acquisitionDate;
+  const own = input.actualAcquisitionDates?.[part] ?? adopted;
+  const deemed = (d: Date) =>
+    inheritedAcquisitionDate(
+      useLandCause ? input.landAcquisitionCause : input.acquisitionCause,
+      d,
+      useLandCause ? input.landDecedentAcquisitionDate : input.decedentAcquisitionDate,
+      input.nonHeirBequest,
+    )!;
+  return { own, inherited: deemed(own), section77: deemed(adopted) };
+}
+
+/**
+ * 취득 시기 요건을 판정할 입력 — 원 입력에 채택한 이월과세 시나리오의 취득일만 얹는다. 비교용 계산과 최종 계산이 같은 날짜를 쓰게 한다.
+ * 이월과세를 적용하지 않은 계산이면 원 입력 그대로다.
+ */
+export function withAdoptedAcquisitionDates(input: TransferTaxInput, effectiveInput: TransferTaxInput): TransferTaxInput {
+  if (!effectiveInput.actualAcquisitionDates) return input;
+  const {
+    actualAcquisitionDates, acquisitionDate, landAcquisitionDate, isSeparateAcquisition,
+    acquisitionCause, decedentAcquisitionDate, landAcquisitionCause, landDecedentAcquisitionDate,
+  } = effectiveInput;
+  return {
+    ...input,
+    actualAcquisitionDates, acquisitionDate, landAcquisitionDate, isSeparateAcquisition,
+    acquisitionCause, decedentAcquisitionDate, landAcquisitionCause, landDecedentAcquisitionDate,
+  };
 }
 
 /**

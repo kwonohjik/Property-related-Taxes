@@ -148,14 +148,14 @@ describe("D5 — §97의2② 1호·2호가 부담부증여에서 어떻게 발�
     expect(d?.adoptedScenario).toBe("B");
   });
 
-  it("D5-3 ②1호(수용): 사용자 선언 시 부담부증여에서도 이월과세가 배제된다", () => {
+  it("D5-3 ②1호(수용): 배제되면 부담부증여에서도 이월과세가 배제된다", () => {
     const r = run({
       transferType: "burdened_gift",
       burdenedGiftInfo: bgInfoUnder12,
       acquisitionCause: "carryover_gift",
       carryoverTaxation: {
         ...carryover,
-        exclusionDeclared: { expropriationWithin2Years: true },
+        expropriation: {}, exclusionDeclared: { expropriationWithin2Years: true },
       },
     } as never);
     const d = r.carryoverTaxationDetail;

@@ -22,6 +22,8 @@ import { carryoverHouseholdPayload } from "./transfer-tax-api-carryover";
 import { buildDonorBuiltPartPayload, type SplitDonorBuiltPayload } from "./transfer-tax-api-donor-built-part";
 import { carryoverAssumedDebt } from "./carryover-gift-assumed-debt";
 import { splitCarryoverEventSource } from "./carryover-gift-event-source";
+import { carryoverExpropriationFact } from "./carryover-expropriation-fact";
+import type { CarryoverExpropriationWire } from "./carryover-expropriation-fact";
 
 /** ⑫ `carryoverGiftEvent` — 증여 그 자체의 사실. */
 export interface SplitCarryoverEventPayload {
@@ -30,6 +32,8 @@ export interface SplitCarryoverEventPayload {
   giftTaxBase: number;
   donorRelation?: "spouse" | "lineal" | "other";
   donorDeceased?: true;
+  /** §97의2②1호 자동 판정의 사실 — 양도원인이 수용·협의매수일 때만 */
+  expropriation?: CarryoverExpropriationWire;
   exclusionDeclared?: {
     expropriationWithin2Years?: true;
     legacyOneHouseExemptionDeclared?: true;
@@ -99,8 +103,10 @@ function buildPart(
   };
 }
 
-function buildEvent(c: CarryoverTaxationForm | undefined): SplitCarryoverEventPayload {
+function buildEvent(asset: AssetForm): SplitCarryoverEventPayload {
+  const c = splitCarryoverEventSource(asset);
   const ex = c?.exclusionDeclared;
+  const expropriation = carryoverExpropriationFact(asset);
   return {
     giftRegistryDate: c?.giftRegistryDate ?? "",
     giftTaxCalculated: parseAmount(c?.giftTaxCalculated ?? ""),
@@ -108,6 +114,7 @@ function buildEvent(c: CarryoverTaxationForm | undefined): SplitCarryoverEventPa
     // §97의2① 관계요건 — 미선택("")·미사망(false)은 보내지 않는다(엔진 기본값과 동치). 사건-수준이 정본이라 두 파트가 함께 읽는다.
     donorRelation: c?.donorRelation || undefined,
     donorDeceased: c?.donorDeceased ? true : undefined,
+    ...(expropriation ? { expropriation } : {}),
     ...(ex
       ? {
           exclusionDeclared: {
@@ -141,7 +148,7 @@ export function buildSplitCarryoverPayload(
     return {
       landAcquisitionCause: "carryover_gift",
       carryoverGiftEvent: {
-        ...buildEvent(splitCarryoverEventSource(asset)),
+        ...buildEvent(asset),
         ...carryoverHouseholdPayload(asset),
         // 배우자 예외(P5-Q4) — 통째 증여만. 관계가 바뀐 stale 값은 싣지 않는다(자산 단위 `buildCarryoverPayload`와 같은 규칙).
         ...(c?.donorRelation === "spouse" && c.spouseGiftOneHouseAtGiftDate ? { spouseGiftOneHouseAtGiftDate: true as const } : {}),
@@ -153,14 +160,14 @@ export function buildSplitCarryoverPayload(
   if (!opts?.isNonPrimary && effectiveLandCarryover(asset))
     return {
       landAcquisitionCause: "carryover_gift",
-      carryoverGiftEvent: buildEvent(splitCarryoverEventSource(asset)),
+      carryoverGiftEvent: buildEvent(asset),
       landCarryoverPart: buildPart(asset.landCarryover, splitCarryoverEventSource(asset), ratioed, est.land),
     };
   if (!opts?.isNonPrimary && effectiveBuildingCarryoverMix(asset))
     return {
       landAcquisitionCause: "purchase",
       // 세대 사실(P5-Q3) — 건물이 증여받은 주택이다. 배우자 예외는 싣지 않는다(P5-Q4 — 건물만 증여는 해석례 없음).
-      carryoverGiftEvent: { ...buildEvent(splitCarryoverEventSource(asset)), ...carryoverHouseholdPayload(asset) },
+      carryoverGiftEvent: { ...buildEvent(asset), ...carryoverHouseholdPayload(asset) },
       buildingCarryoverPart: buildPart(asset.carryover, splitCarryoverEventSource(asset), ratioed, est.building, donorBuilt),
     };
   return undefined;

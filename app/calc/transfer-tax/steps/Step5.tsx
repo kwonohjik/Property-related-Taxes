@@ -20,6 +20,7 @@ import { selfFarmingDecedentAggregable } from "@/lib/calc/self-farming-own-years
 import { axisBEffectiveAsset } from "@/lib/calc/axis-b-effective-asset";
 import { reductionNoticeDateOf } from "@/lib/calc/axis-b-reduction-notice-date";
 import { REPLACEMENT_LAND_SUNSET_LABEL } from "@/lib/tax-engine/replacement-land-reduction";
+import { FARMING_LIMIT_REMAINDER_RULING } from "@/lib/tax-engine/farming-limit-remainder-notice";
 
 // ============================================================
 // Step 5 (→ Step 4): 감면·공제 (자산별 체크박스 복수 선택)
@@ -91,9 +92,12 @@ function AssetReductionBlock({
         <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-800 dark:text-amber-300 space-y-1">
           <p className="font-semibold">⚠️ 자경농지 감면 + 공익수용 감면 동시 선택</p>
           <p>
-            조특법 §127⑦ 단서에 따라 <strong>같은 토지의 같은 부분</strong>에는 두 감면을 중복 적용할 수
-            없습니다. 수용된 부분과 자경 부분이 <strong>서로 다른 필지(또는 면적)</strong>인 경우에만
-            각각 적용 가능합니다.
+            두 감면이 겹치면 하나만 적용합니다. 다만 토지의 일부에 한 감면을 적용받으면 남은 부분에는 다른
+            감면을 적용할 수 있습니다(조특법 §127⑦).
+          </p>
+          <p>
+            {FARMING_LIMIT_REMAINDER_RULING}
+            이 계산은 자산마다 감면 하나만 적용합니다 — <strong>확인 필요</strong>.
           </p>
         </div>
       )}

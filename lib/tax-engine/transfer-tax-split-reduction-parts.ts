@@ -7,6 +7,9 @@
  */
 import { buildPublicExpropriationParts } from "./public-expropriation-reduction";
 import { partClauseBasisOf } from "./public-expropriation-reduction";
+import { reductionAcquisitionDatesOf } from "./public-expropriation-reduction";
+import { withAdoptedAcquisitionDates } from "./public-expropriation-reduction";
+import type { ReductionAcquisitionDates } from "./public-expropriation-reduction";
 import { isJudgedReduction, tierByAcquisitionDate } from "./transfer-tax-parcel-reduction-parts";
 import type { JudgedReduction, ReductionPartsByType } from "./transfer-tax-parcel-reduction-parts";
 import { markedReductionType } from "./transfer-reduction-choice";
@@ -19,16 +22,16 @@ interface SplitUnit {
   name: "토지분" | "건물분";
   keys: SplitPartKey[];
   income: number;
-  dates: { own: Date; inherited: Date };
+  dates: ReductionAcquisitionDates;
 }
 
 /** 토지 · 건물 — 둘 다 본인 소유인 별개취득 자산만(§77 5B와 같은 게이트 · 배율 초과 부수토지는 토지다). */
 function splitUnitsOf(input: TransferTaxInput, splitDetail: SplitGainResult | undefined): [land: SplitUnit, building: SplitUnit] | undefined {
   const parts = buildPublicExpropriationParts(input, splitDetail);
-  if (!parts || !input.landAcquisitionDate) return undefined;
+  if (!parts) return undefined;
   return [
-    { name: "토지분", keys: ["land", "non_business_land"], income: parts.land.income, dates: { own: input.landAcquisitionDate, inherited: parts.land.acquisitionDate } },
-    { name: "건물분", keys: ["building"], income: parts.building.income, dates: { own: input.acquisitionDate, inherited: parts.building.acquisitionDate } },
+    { name: "토지분", keys: ["land", "non_business_land"], income: parts.land.income, dates: reductionAcquisitionDatesOf(input, "land") },
+    { name: "건물분", keys: ["building"], income: parts.building.income, dates: reductionAcquisitionDatesOf(input) },
   ];
 }
 
@@ -44,7 +47,7 @@ function tiersIfSplit(r: JudgedReduction, input: TransferTaxInput, units: readon
  *
  * 「소득세법」 §103② — 「감면소득금액이 있는 경우에는 그 감면소득금액 외의 양도소득금액에서 먼저 공제」한다. 파트 내부 기본공제 배분
  * (`evaluateSplitPartTax`)이 순위가 낮은 파트부터 주게 하는 데 쓴다. 세액 계산(STEP 7)이 감면 계산보다 앞서므로 입력만으로 판정한다 —
- * 단건·다건이 같은 술어를 쓴다. 겹친 감면(§127⑦) 중 고른 것이 있으면 그것만 본다.
+ * 단건·다건이 같은 술어를 쓴다(단건은 `adoptedSplitReductionTiers`로 채택한 이월과세 시나리오의 취득일을 얹는다 — 다건은 파트별 기본공제를 신고 단위로 다시 나눠 이 순위에 기대지 않는다). 겹친 감면(§127⑦) 중 고른 것이 있으면 그것만 본다.
  */
 export function splitReductionTiers(input: TransferTaxInput, splitDetail: SplitGainResult | undefined): { land: number; building: number } | undefined {
   const units = splitUnitsOf(input, splitDetail);
@@ -57,6 +60,10 @@ export function splitReductionTiers(input: TransferTaxInput, splitDetail: SplitG
   }
   return undefined;
 }
+
+/** 단건 — 채택한 이월과세 시나리오의 취득일로 구한 순위. */
+export const adoptedSplitReductionTiers = (input: TransferTaxInput, effectiveInput: TransferTaxInput, splitDetail: SplitGainResult | undefined): ReturnType<typeof splitReductionTiers> =>
+  splitReductionTiers(withAdoptedAcquisitionDates(input, effectiveInput), splitDetail);
 
 /** 감면 산식이 쓸 토지 · 건물별 입력. §77은 종전 5B 입력 그대로다(판정은 `calculatePublicExpropriationReduction`이 한다). */
 export function buildSplitReductionParts(

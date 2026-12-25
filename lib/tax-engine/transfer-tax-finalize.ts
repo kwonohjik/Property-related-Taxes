@@ -30,7 +30,7 @@ import { summarizeSplitGain } from "./transfer-tax-split-display";
 import { attachSplitCarryoverEcho } from "./transfer-tax-split-carryover";
 import type { SplitCarryoverDetail } from "./transfer-tax-split-carryover";
 import { buildSplitReductionParts } from "./transfer-tax-split-reduction-parts";
-import { expropriationAcquisitionDate } from "./public-expropriation-reduction";
+import { reductionAcquisitionDatesOf, withAdoptedAcquisitionDates } from "./public-expropriation-reduction";
 import {
   emitPenaltySteps,
   getReductionLegalBasis,
@@ -170,7 +170,7 @@ export interface FinalizeResult {
 
 /** STEP 8 감면세액 — 산출세액 하나에 대한 `calcReductions`. §104⑤ 감면 후 비교(`resolveTaxAfterReduction`)도 같은 인자로 부른다. */
 export function singleAssetReductions(
-  args: Pick<FinalizeArgs, "input" | "parsedRates" | "taxableGain" | "longTermHoldingDeduction" | "basicDeduction" | "taxBase" | "splitDetailForRate">,
+  args: Pick<FinalizeArgs, "input" | "effectiveInput" | "parsedRates" | "taxableGain" | "longTermHoldingDeduction" | "basicDeduction" | "taxBase" | "splitDetailForRate">,
   taxResult: Pick<FinalizeArgs["taxResult"], "calculatedTax" | "splitPartDetail">,
 ) {
   const { input, parsedRates } = args;
@@ -191,8 +191,8 @@ export function singleAssetReductions(
     // Phase 2 (2026-06-11): §97의2·§97의5 시한 — 매매계약일 우선
     input.assetContractDate,
     input.isUnregistered,
-    buildSplitReductionParts(input, args.splitDetailForRate, taxResult.splitPartDetail), // 5B — §77·§77의2·§77의3 취득 시기 토지·건물별 판정 · Q-F2c 감면 파트의 호
-    expropriationAcquisitionDate(input), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
+    buildSplitReductionParts(withAdoptedAcquisitionDates(input, args.effectiveInput), args.splitDetailForRate, taxResult.splitPartDetail), // 5B — §77·§77의2·§77의3 취득 시기 토지·건물별 판정 · Q-F2c 감면 파트의 호
+    reductionAcquisitionDatesOf(withAdoptedAcquisitionDates(input, args.effectiveInput)), // §77⑨·§77의3③ — 상속 = 피상속인 · 이월과세 적용 = 증여자 취득일(§77만)
     input.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
     undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로
     input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)

@@ -32,6 +32,8 @@ function renderSection(over: Partial<React.ComponentProps<typeof CarryoverGiftEx
       donorHouseholdHoldingStartDate=""
       donorPriorHouseholdResidenceMonths=""
       donorAcquisitionDate="2010-03-01"
+      giftRegistryDate="2023-08-01"
+      expropriation={undefined}
       showHouseholdFact
       showSpouseOneHouseFact
       transferDate="2026-06-01"

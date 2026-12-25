@@ -668,7 +668,7 @@ function computeMixedUsePostTax(
           input.assetContractDate,
           undefined, // 미등기는 위에서 감면 목록을 비운다
           undefined, // 5B 파트별 판정 — 이 경로는 범위 밖
-          input.expropriationAcquisitionDate,
+          { inherited: input.expropriationAcquisitionDate, section77: input.expropriationAcquisitionDate },
           input.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
           /**
            * §97의5 — 감면은 임대주택의 「임대기간 중 발생한 양도소득」에 한정된다. 합계 소득을 B로
