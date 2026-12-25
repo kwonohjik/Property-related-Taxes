@@ -15,7 +15,7 @@
 import type { CalculationStep } from "./types/transfer.types";
 import type { NblPartLthdDetail, UsageConversionDetail } from "./types/transfer-result.types";
 import type { FbLthdSliceDetail } from "./types/fb-lthd.types";
-import { TRANSFER, LTHD_EXCLUSION_LABEL } from "./legal-codes/transfer";
+import { TRANSFER, lthdExclusionLabel } from "./legal-codes/transfer";
 import { TRANSFER_REDUCTION_ARTICLE } from "./legal-codes/transfer-house";
 import { applyRate, applyRateFraction } from "./tax-utils";
 import type { Rental97Result } from "./transfer-reductions/types";
@@ -240,7 +240,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
   steps.push({
     label: "장기보유특별공제",
     formula: lthdExcluded
-      ? `0 — ${LTHD_EXCLUSION_LABEL[lthdExclusionReason!]}`
+      ? `0 — ${lthdExclusionLabel(lthdExclusionReason!, transferDate)}`
       : nblPartLthd
       ? nblPartLthd.formula
       : splitFormula
