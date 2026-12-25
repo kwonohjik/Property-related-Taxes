@@ -226,7 +226,7 @@ function calcMixedUseCore(
     : apportionmentBase;
 
   // ── 법 §104⑦ 다주택 중과 판정 + 감면주택 중과 배제 선판정(NH-09) — `transfer-tax-mixed-use-surcharge-judge.ts` ──
-  const { multiHouseSurcharge, reductionExclusion, sellingStdNotices } = judgeMixedUseMultiHouseSurcharge({
+  const { multiHouseSurcharge, reductionExclusion, sellingStdNotices, sellingStdPrice } = judgeMixedUseMultiHouseSurcharge({
     asset, transferDate, transferPrice, apportionment, derived, rentalResidence,
     rates: { houseCountExclusionRules, regulatedAreaHistory, surchargeSpecialRules },
     exemption: {
@@ -658,6 +658,7 @@ function calcMixedUseCore(
     warnings,
     // §104⑦ 판정 echo — 세율·장특 배제와 결과 카드 표시가 **같은 값**을 보게 한다.
     multiHouseSurcharge,
+    ...(sellingStdPrice !== undefined ? { surchargeSellingStd: { price: sellingStdPrice, notices: sellingStdNotices } } : {}), // SR1225-22
     // §89①3호 주택수 제외 echo (D4-02) — 근거 카드가 조문을 표시할 수 있게 한다.
     new994Detail: mixedNew994Detail,
     unsold989Detail: mixedUnsold989Detail,

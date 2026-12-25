@@ -25,6 +25,7 @@ import {
   mixedSellingStdBasisNote,
   mixedSellingStdPrice,
   mixedSellingStdWholeExceedsNotice,
+  withMixedSellingStdPrice,
 } from "./mixed-use-surcharge-std-price";
 import type { MixedUseApportionment, MixedUseAssetInput, MixedUseDerivedAreas } from "./types/transfer-mixed-use.types";
 
@@ -100,21 +101,7 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
   const sellingStd = mixedSellingStdPrice(asset, derived);
   const multiHouse =
     rosterHouse && sellingStd
-      ? {
-          ...rosterHouse,
-          houses: rosterHouse.houses.map((h) =>
-            h.id === rosterHouse.sellingHouseId
-              ? {
-                  ...h,
-                  transferOfficialPrice: sellingStd.price,
-                  // 9호 단서(정비구역·사업시행구역 소재는 배제 제외) — 화면 질문(「보유 상황」 탭 · `sellingRedevZoneFactInScope`)이 1억 이하 구간에서 열려 ④가 답을 싣는다.
-                  // 답이 없는 행(범위 밖·옛 이력·직접 호출)은 미답이다. 엔진은 미답을 「정비구역 아님」으로 읽으므로 그대로 두면 모른 채 배제한다
-                  // → 「모름 = 혜택 불성립 + 확인 필요」로 막는다. 답이 있는 행(예·아니오·모름)은 건드리지 않는다.
-                  ...(h.isRedevelopmentZone === undefined ? { redevelopmentZoneUnknown: true as const } : {}),
-                }
-              : h,
-          ),
-        }
+      ? { ...rosterHouse, houses: withMixedSellingStdPrice(rosterHouse.houses, rosterHouse.sellingHouseId, sellingStd.price) }
       : rosterHouse;
   // ⑥ 주택 수 제외의 확인된 영 §167의3①5호 조문 → 10호 「일반주택」 판정의 5호 주택 — 단건(`runMultiHouseSurchargeStep`)과 같은 leaf
   const judgeMixedSurcharge = (houses: NonNullable<typeof multiHouse>["houses"]) =>
@@ -218,6 +205,8 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
   return {
     multiHouseSurcharge,
     sellingStdNotices,
+    /** SR1225-22 — 명부 양도 행에 쓴 «양도 당시 기준시가». 명부가 없거나 값이 없으면 undefined */
+    sellingStdPrice: multiHouse && sellingStd ? sellingStd.price : undefined,
     reductionExclusion:
       reductionExclusion && multiHouse && houseCountExclusionRules
         ? withSurchargeExclusionRegime(

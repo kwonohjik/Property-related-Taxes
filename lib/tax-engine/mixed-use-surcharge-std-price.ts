@@ -13,6 +13,7 @@
  */
 import { multiplyByArea } from "./area-utils";
 import { MIXED_USE } from "./legal-codes/transfer-mixed-use";
+import type { HouseInfo } from "./types/multi-house-surcharge.types";
 import type { MixedUseAssetInput, MixedUseDerivedAreas } from "./types/transfer-mixed-use.types";
 
 export interface MixedSellingStdPrice {
@@ -37,6 +38,22 @@ export function mixedSellingStdPrice(
     wholeBuilding,
     housingOnly: std.housingPrice,
   };
+}
+
+/**
+ * SR1225-22 — 명부 양도 행의 «양도 당시 기준시가»를 겸용 값으로 덮는다. 겸용 화면에는 이 칸이 없어 명부에는 0(= 미입력)이 실린다.
+ * 단건 판정(`transfer-tax-mixed-use-surcharge-judge.ts`)과 함께 양도 파트 카드(`app/api/calc/transfer/mixed-use-roster-facts.ts`)가 같이 쓴다.
+ *
+ * 9호 단서(정비구역·사업시행구역 소재는 배제 제외) — 화면 질문(「보유 상황」 탭 · `sellingRedevZoneFactInScope`)이 1억 이하 구간에서 열려 ④가 답을 싣는다.
+ * 답이 없는 행(범위 밖·옛 이력·직접 호출)은 미답이다. 엔진은 미답을 「정비구역 아님」으로 읽으므로 그대로 두면 모른 채 배제한다
+ * → 「모름 = 혜택 불성립 + 확인 필요」로 막는다. 답이 있는 행(예·아니오·모름)은 건드리지 않는다.
+ */
+export function withMixedSellingStdPrice(houses: HouseInfo[], sellingHouseId: string, price: number): HouseInfo[] {
+  return houses.map((h) =>
+    h.id === sellingHouseId
+      ? { ...h, transferOfficialPrice: price, ...(h.isRedevelopmentZone === undefined ? { redevelopmentZoneUnknown: true as const } : {}) }
+      : h,
+  );
 }
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;

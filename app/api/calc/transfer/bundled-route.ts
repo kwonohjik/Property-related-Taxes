@@ -43,6 +43,7 @@ import { burdenedGiftBundleKind } from "@/lib/calc/burdened-gift-transfer-price-
 import { shareWholePropertyPrice } from "./bundled-apportionment";
 import { appurtenantLimitShareOf } from "./bundled-companion-split";
 import { asReverseUnitHouse, resolveReverseAppurtenantUnit, reverseUnitHouseFacts, splitReversePrimaryLand } from "./bundled-reverse-appurtenant";
+import { withMixedCardSellingStd } from "./mixed-use-roster-facts";
 import { asHouseholdFactsCompanionHouse } from "./bundled-reverse-appurtenant";
 import { aggregateWithSameDayRightWarning, withSameDayRightsHeldOnItems } from "@/lib/tax-engine/one-house/same-day-right";
 import type { GbBundledAssetDetail } from "@/lib/tax-engine/types/transfer-aggregate.types";
@@ -230,6 +231,11 @@ export function calculateBundledTransfer(
     mixedBgDetailsByAsset[assetId] = breakdown;
   };
   const mixedRentalNotices: string[] = [];
+  // SR1225-22 — 겸용 자산별 중과 판정 기준시가(자산 id 키). 명부는 세대 사실을 덮은 뒤에야 정해지므로 카드 목록이 다 만들어진 뒤 싣는다.
+  const mixedSellingStd: Record<string, number> = {};
+  const onMixedSellingStd = (assetId: string, price: number) => {
+    mixedSellingStd[assetId] = price;
+  };
   const itemsRaw: TransferTaxItemInput[] = apportioned.flatMap<TransferTaxItemInput>((a, idx) => {
     if (a.assetId === "primary") {
       // 주 자산: engineInput을 복제 + 안분 결과로 양도·취득·필요경비 덮어쓰기
@@ -305,6 +311,7 @@ export function calculateBundledTransfer(
             isAxisB: isFullFractionalBundle,
             onMixedBgDetail,
             onNblNotices: (n) => mixedRentalNotices.push(...n), // NBL2611-C5 — 같은 sink(마지막에 중복 문장은 거른다)
+            onMixedSellingStd,
             rentalResidence: { input: engineInput, onNotices: (n) => mixedRentalNotices.push(...n) },
           },
         );
@@ -410,6 +417,7 @@ export function calculateBundledTransfer(
       isAxisB: isFullFractionalBundle,
       onMixedBgDetail,
       onMixedNblNotices: (n) => mixedRentalNotices.push(...n), // NBL2611-C5
+      onMixedSellingStd,
     });
     if (reverseUnit && c.assetId === reverseUnit.houseAssetId) return built.map((it) => asReverseUnitHouse(it, reverseUnit, engineInput));
     // NH-14 후속 — 첫 자산이 주택이 아닌데 이 주택이 세대·주택 현황의 기준 자산이면(④가 id를 싣는다) 본문 최상위 세대 사실은 이 주택의 것이다.
@@ -424,7 +432,7 @@ export function calculateBundledTransfer(
   // SR1225-60 — 기준시가 안분 방식의 양도가액은 입력값이 아니다(전액 수용이어도 보상액 합계와 다르다).
   const markApportioned = (it: TransferTaxItemInput): TransferTaxItemInput =>
     isActualMode || isFullFractionalBundle ? it : { ...it, transferPriceApportioned: true };
-  const items: TransferTaxItemInput[] = itemsRaw.map(markSole).map(markApportioned);
+  const items: TransferTaxItemInput[] = itemsRaw.map(markSole).map(markApportioned).map((it) => withMixedCardSellingStd(it, mixedSellingStd));
   const gbCarryoverUnits = toGbCarryoverUnits(gbCarryoverDrafts, items, markSole);
 
   // (6) 다건 엔진 호출

@@ -221,6 +221,8 @@ export interface CompanionBuildContext {
   onMixedBgDetail?: (assetId: string, breakdown: import("@/lib/tax-engine/types/mixed-use-burdened-gift.types").MixedUseBurdenedGiftBreakdown) => void;
   /** 겸용 컴패니언 배율 초과분의 수용 의제·유예 고지(NBL2611-C5) — 서브엔진 `warnings`가 버려지므로 route가 받아 싣는다. */
   onMixedNblNotices?: (notices: string[]) => void;
+  /** SR1225-22 — 겸용 컴패니언이 중과 판정에 쓴 양도 주택 기준시가(자산 id 키). route가 카드 명부 양도 행에 싣는다. */
+  onMixedSellingStd?: (assetId: string, price: number) => void;
 }
 
 /**

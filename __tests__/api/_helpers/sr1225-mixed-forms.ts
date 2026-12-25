@@ -55,7 +55,7 @@ export const MIX_BG = (o: J = {}): J =>
     bgHousingAppraisalDeclared: "none", bgMortgageAttribution: "unallocated", ...o,
   });
 
-/** 지분 60/40 두 카드로 나눈 같은 물건 — 양도가액은 전체 금액 그대로 적는다 */
+/** 지분 60/40 두 카드로 나눈 같은 물건 — `contractTotalPrice`는 물건 전체 양도가액 하나를 넘긴다 */
 export const shares = (a: J): J[] => [
   { ...a, ownershipNumerator: "60", ownershipDenominator: "100" },
   { ...a, ownershipNumerator: "40", ownershipDenominator: "100", assetId: "asset-2b" },

@@ -1444,6 +1444,11 @@ export interface MixedUseGainBreakdown {
    * (계산-표시 drift 차단 — `feedback_engine_result_display_drift`).
    */
   multiHouseSurcharge?: MultiHouseSurchargeResult;
+  /**
+   * SR1225-22 — 중과 판정이 명부 양도 행에 쓴 «양도 당시 기준시가»(집행기준 104-167의10-6 — 건물 전체 또는 주택분)와 그 범위 고지.
+   * 함께 양도 파트 카드가 자기 명부 양도 행에 같은 값을 싣는다(`mixed-use-roster-facts.ts`).
+   */
+  surchargeSellingStd?: { price: number; notices: string[] };
 
   /**
    * 🔴 §95② 장기보유특별공제 **배제 판정 echo** — 표시가 계산을 **재도출하지 않게** 한다.
