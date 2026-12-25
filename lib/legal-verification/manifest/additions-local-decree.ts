@@ -110,6 +110,25 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition-family-sale.ts `LOW_PRICE_TYPE` — 배우자·직계존비속 매매의 저가 기준·지분 환산(§7⑪4호 단서). 본문 실측 2026-12-25(시행 2026-12-03) */
+    id: "LOCAL_DECREE.FAMILY_SALE_LOW_PRICE_TYPE",
+    citation: "지방세법 시행령 §11의3",
+    keywords: [
+      "법 제7조제11항제4호 각 목 외의 부분 단서",
+      "지분을 취득한 경우에는 전체 지분을 취득한 것으로 보아 계산한 차액",
+      "이하 제18조의2에서 같다",
+      "3억원 이상이거나 시가인정액의 100분의 30에 상당하는 금액 이상",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    /** acquisition-family-sale.ts `MARKET_VALUE_SALE` — 매매사실이 있으면 그 거래가액이 시가인정액. 본문 실측 2026-12-25 */
+    id: "LOCAL_DECREE.MARKET_VALUE_SALE",
+    citation: "지방세법 시행령 §14",
+    keywords: ["취득한 부동산등의 매매사실이 있는 경우: 그 거래가액", "취득일 전 6개월부터 취득일 후 3개월 이내의 기간"],
+    keywordMode: "ALL",
+  },
+  {
     /**
      * acquisition.ts `RELATED_PARTY_LOW_PRICE_TYPE` — 법 §10의3② 부당행위계산의 유형(교재 대조 T1).
      * 키워드는 KoreanLaw 실측 본문(MST 290815, 시행 2026-10-01).

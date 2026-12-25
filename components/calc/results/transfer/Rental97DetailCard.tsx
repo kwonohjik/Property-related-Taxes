@@ -145,8 +145,9 @@ export function Rental97DetailCard({ detail, effectLabel, calculatedTax, aggrega
         )}
         {specialNotApplied && (
           <p className="text-xs text-violet-900 dark:text-violet-200" data-testid="rental973-special-not-applied">
-            일반 장기보유특별공제액({formatN(lthdEffect.deductionWithoutSpecial!)})이 특례 적용 공제액(
-            {formatN(lthdEffect.deductionWithSpecial!)})보다 커서 특례를 적용하지 않은 것으로 계산했습니다 (조특법 §97의3③ 과세특례 적용 신청).
+            {lthdEffect.houseComparison && "주택부분의 토지·건물을 합한 "}일반 장기보유특별공제액(
+            {formatN((lthdEffect.houseComparison ?? lthdEffect).deductionWithoutSpecial!)})이 특례 적용 공제액(
+            {formatN((lthdEffect.houseComparison ?? lthdEffect).deductionWithSpecial!)})보다 커서 특례를 적용하지 않은 것으로 계산했습니다 (조특법 §97의3③ 과세특례 적용 신청).
           </p>
         )}
 
@@ -293,6 +294,12 @@ export function Rental97DetailCard({ detail, effectLabel, calculatedTax, aggrega
               </p>
             )}
           </div>
+        )}
+        {lthdEffect.mixedUseHousingOnly && (
+          <p className="text-micro text-violet-700 dark:text-violet-400" data-testid="rental97-mixed-housing-only">
+            ※ 겸용주택은 주택부분과 그 부수토지에만 특례를 적용하고 상가부분과 배율 초과 토지에는 적용하지 않았습니다 — 다른 주택 특례의 회신(재산세과-1174 ·
+            법령해석과-103)과 같은 방식입니다. 겸용주택에 이 조문을 적용한 해석례는 찾지 못해 확인이 필요합니다.
+          </p>
         )}
         {lthdEffect.splitProrationAssumed && (
           <p className="text-micro text-violet-700 dark:text-violet-400" data-testid="rental97-split-proration-assumed">

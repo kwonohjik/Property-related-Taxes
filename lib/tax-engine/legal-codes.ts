@@ -15,6 +15,7 @@
  *   - ./legal-codes/acquisition-replacement — ACQUISITION_REPLACEMENT, ACQUISITION_REPLACEMENT_CONST (토지수용 대체취득 §73)
  *   - ./legal-codes/acquisition-urban-redev — ACQUISITION_URBAN_REDEV, ACQUISITION_URBAN_REDEV_CONST (주거환경개선·재개발 §74④⑤)
  *   - ./legal-codes/acquisition-burdened-family — ACQUISITION_BURDENED_FAMILY (배우자·직계존비속 부담부증여 유상 인정 §7⑪4호)
+ *   - ./legal-codes/acquisition-family-sale — ACQUISITION_FAMILY_SALE, ACQUISITION_FAMILY_SALE_CONST (배우자·직계존비속 매매 증여 간주 §7⑪)
  *   - ./legal-codes/property         — PROPERTY_EXEMPT, PROPERTY, PROPERTY_CONST, PROPERTY_CAL, PROPERTY_SEPARATE, PROPERTY_SEPARATE_CONST
  *   - ./legal-codes/comprehensive    — COMPREHENSIVE*, COMPREHENSIVE_LAND*, COMPREHENSIVE_EXCL*
  *   - ./legal-codes/inheritance-gift — INH, GIFT, VALUATION, EXEMPTION, TAX_CREDIT
@@ -40,6 +41,7 @@ export * from "./legal-codes/acquisition-replacement";
 export * from "./legal-codes/acquisition-urban-redev";
 export * from "./legal-codes/acquisition-28-2-exclusion";
 export * from "./legal-codes/acquisition-burdened-family";
+export * from "./legal-codes/acquisition-family-sale";
 export * from "./legal-codes/property";
 export * from "./legal-codes/comprehensive";
 export * from "./legal-codes/inheritance-gift";

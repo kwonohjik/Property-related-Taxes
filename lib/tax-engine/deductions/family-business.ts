@@ -188,6 +188,8 @@ export function evaluateFamilyBusinessEligibility(
   }
 
   const reasons: FamilyBusinessIneligibleReason[] = [];
+  // 상증령 §15③2호 「상속인이 다음 각 목의 요건을 모두 갖춘 경우」 — 수유자는 상속인이 아니다(상증법 §2 4·5호)
+  if (input.heirIsStatutory === false) reasons.push("heir_not_statutory");
 
   // §18의2① 가업 정의 — 10년 미만
   if (input.operatingYears < 10) reasons.push("operating_years_below_10");

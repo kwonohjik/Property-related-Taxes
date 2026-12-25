@@ -93,6 +93,7 @@ import { fillRedev4SplitBranchData, fillRedevRightPayBranchData, fillRedevRightR
 import { buildRowsFromOrder, fmtRatePct } from "./FilingFormTableRowDefs";
 import { resolveFilingRateCode } from "./filing-rate-code";
 import { fillMixedRateCodeCells } from "./FilingFormMixedRateCode";
+import { LTHD_FILING_CODE } from "./filing-form-codes";
 import { resolveLthdFilingCode } from "./filing-form-codes";
 import { resolveFilingReductionKind } from "./filing-form-codes";
 import { resolveRuralSurtaxReductionBase } from "./filing-form-codes";
@@ -688,7 +689,9 @@ export function buildRows(
   setNum("ruralSurtax", "total", resolveRuralSurtax(result));
   // 부표1 ⑯ 장기보유특별공제 코드 · ㉑ 감면종류·감면율 · 농특세 납부계산서 ㉒ — 단일 소스 `filing-form-codes.ts`(별지 제84호서식 작성방법 원문). 단정 불가면 행을 내지 않는다.
   const lthdCode = resolveLthdFilingCode(result, !!(mu || sp || isRedevMode));
-  if (lthdCode) setStr("lthdCode", "total", lthdCode);
+  // 겸용주택은 조특법 §97의3·§97의4 특례가 주택부분에만 붙는다 — 상가 열은 표1이라 합계 열이 아니라 주택 두 열에 적는다(배제 03은 전체라 합계 열).
+  const lthdHousingOnly = result.rental97LthdDetail?.isEligible === true && "mixedUseHousingOnly" in result.rental97LthdDetail && lthdCode !== LTHD_FILING_CODE.excluded;
+  if (lthdCode) for (const col of mu && lthdHousingOnly ? (["housingLand", "housingBuilding"] as const) : (["total"] as const)) setStr("lthdCode", col, lthdCode);
   const reductionKind = resolveFilingReductionKind(result);
   if (reductionKind) setStr("reductionKind", "total", reductionKind);
   const ruralReductionBase = resolveRuralSurtaxReductionBase(result);

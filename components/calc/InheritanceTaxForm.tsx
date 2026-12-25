@@ -60,9 +60,9 @@ import {
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
 import { suggestSpouseActualAmount } from "@/lib/calc/spouse-actual-suggest";
+import { suggestSection24Amounts } from "@/lib/calc/section24-suggest";
 import {
   suggestNetFinancialAssets,
-  suggestLegateeAmountNonHeir,
   suggestFarmingAssetValue,
   deriveCohabitHouseStdPrice,
 } from "@/lib/calc/inheritance-deduction-suggest";
@@ -243,31 +243,36 @@ export function InheritanceTaxForm() {
     isManualItemActive(form, "legatee") && form.legateeAmountNonHeir !== ""
       ? parseAmount(form.legateeAmountNonHeir)
       : undefined;
-  const spouseAuto = useMemo(
-    () =>
-      suggestSpouseActualAmount(
-        [...form.estateItems, ...form.stockItems],
-        form.heirs,
-        form.debtItems,
-        {
-          deathDate: form.deathDate || undefined,
-          decedentType: form.decedentType,
-          aggregateDebt: parseAmount(form.debts),
-          exemptions: form.exemptionItems,
-          legateeAmountNonHeir: typedLegatee,
-        },
-      ),
-    [form.estateItems, form.stockItems, form.heirs, form.debtItems, form.deathDate, form.decedentType, form.debts, form.exemptionItems, typedLegatee],
-  );
+  const typedHeirWaiver =
+    isManualItemActive(form, "heirWaiver") && form.heirWaiverAmount !== ""
+      ? parseAmount(form.heirWaiverAmount)
+      : undefined;
+  const [spouseAuto, section24Auto] = useMemo(() => {
+    const items = [...form.estateItems, ...form.stockItems];
+    const extra = {
+      deathDate: form.deathDate || undefined,
+      decedentType: form.decedentType,
+      aggregateDebt: parseAmount(form.debts),
+      exemptions: form.exemptionItems,
+      presumedItems: form.presumedItems,
+      funeralExpense: parseAmount(form.funeralExpense),
+      funeralBonganExpense: parseAmount(form.funeralBonganExpense),
+    };
+    return [
+      suggestSpouseActualAmount(items, form.heirs, form.debtItems, { ...extra, legateeAmountNonHeir: typedLegatee }),
+      suggestSection24Amounts(items, form.heirs, form.debtItems, extra, typedHeirWaiver),
+    ] as const;
+  }, [form.estateItems, form.stockItems, form.heirs, form.debtItems, form.deathDate, form.decedentType, form.debts, form.exemptionItems, form.presumedItems, form.funeralExpense, form.funeralBonganExpense, typedLegatee, typedHeirWaiver]);
   const autos = useMemo(
     () => ({
       spouse: spouseAuto,
       netFin: suggestNetFinancialAssets(autoAllItems, form.debtItems, form.deathDate || undefined),
       cohabit: deriveCohabitHouseStdPrice(autoAllItems, form.heirs, form.deathDate || undefined),
       farming: suggestFarmingAssetValue(autoAllItems, form.farming, form.deathDate, form.heirs),
-      legatee: suggestLegateeAmountNonHeir(autoAllItems, form.heirs),
+      legatee: section24Auto.legatee,
+      heirWaiver: section24Auto.heirWaiver,
     }),
-    [spouseAuto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate],
+    [spouseAuto, section24Auto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate],
   );
 
   const buildInput = (): InheritanceTaxInput => {
@@ -281,7 +286,6 @@ export function InheritanceTaxForm() {
     const autoOrManual = (raw: string, auto: number): number | undefined =>
       raw === "" ? (auto > 0 ? auto : undefined) : parseAmount(raw);
     const netFinAuto = autos.netFin.value;
-    const legateeAuto = autos.legatee.value;
     const deductionInput: InheritanceDeductionInput = {
       heirs: form.heirs,
       // §20 P1 동거가족 — 별도 배열(옵션 B). inheritance-api.ts:82 deductionInput spread 자동.
@@ -310,16 +314,14 @@ export function InheritanceTaxForm() {
         ? parseAmount(form.familyBusinessDirectAmount) || undefined
         : undefined,
       cohabitDirectAmount: parseAmount(form.cohabitDirectAmount) || undefined,
-      legateeAmountNonHeir: isManualItemActive(form, "legatee")
-        ? autoOrManual(form.legateeAmountNonHeir, legateeAuto)
-        : undefined,
-      // §24 2호 선순위 상속포기→후순위 수령 (대습 제외 — 명시 입력만, 자동도출 없음) (H-19)
-      heirWaiverAmount: isManualItemActive(form, "heirWaiver")
-        ? parseAmount(form.heirWaiverAmount) || undefined
-        : undefined,
-      priorGiftDeductionTotal: isManualItemActive(form, "priorGiftDeduction")
-        ? parseAmount(form.priorGiftDeductionTotal) || undefined
-        : undefined,
+      // §24 1호·2호 — 빈칸이면 보내지 않고 엔진이 협의분할·상속포기에서 정한다(section24-bequest.ts). 명시 0은 0
+      legateeAmountNonHeir: typedLegatee,
+      heirWaiverAmount: typedHeirWaiver,
+      // §24 3호 공제 합계 — 명시 0은 0원(사용자 결정 2026-12-25), 빈칸이면 엔진이 사전증여 행에서 정한다
+      priorGiftDeductionTotal:
+        isManualItemActive(form, "priorGiftDeduction") && form.priorGiftDeductionTotal !== ""
+          ? parseAmount(form.priorGiftDeductionTotal)
+          : undefined,
       disasterLossDeduction: isManualItemActive(form, "disasterAdjust")
         ? parseAmount(form.disasterLossDeduction) || undefined
         : undefined,

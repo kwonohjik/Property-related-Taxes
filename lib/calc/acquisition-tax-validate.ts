@@ -31,6 +31,7 @@ import { isGiftLikeCause } from "@/lib/calc/acquisition-cause-group";
 import { isInheritanceCause } from "@/lib/calc/acquisition-cause-group";
 import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { validateFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
 import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
@@ -74,6 +75,12 @@ export function validateAcquisitionCrossFields(
   // `constructionCost`)과 같은 칸을 본다 — ㎡당 단가 입력도 총액이 `standardValue`에 채워진다.
   if (step === 1) {
     const msg = missingTaxBaseSourceMessage(form);
+    if (msg) return msg;
+  }
+
+  // ── step 1 (매도인 관계·지급 증명 금액·시가 기준)·step 4 (세율특례와 겹침) — 배우자·직계존비속 매매(지법 §7⑪). ⑫와 같은 술어 ──
+  if (step === 1 || step === 4) {
+    const msg = validateFamilySale(form, step);
     if (msg) return msg;
   }
 

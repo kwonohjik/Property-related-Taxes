@@ -21,7 +21,7 @@ import { INH } from "./legal-codes";
 import { TAX_CREDIT } from "./legal-codes";
 import { PENALTY } from "./legal-codes";
 import { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
-import { isNonResidentExcludedDebt } from "./inheritance-tax-estate-steps";
+import { allocationDebtItems } from "./inheritance-tax-estate-steps";
 import { runInheritanceDeductionStep } from "./inheritance-tax-deduction-step";
 import type {
   InheritanceTaxInput,
@@ -66,7 +66,6 @@ import { derivePriorGiftTaxBase } from "./inheritance-prior-gift-taxbase";
 import { buildSummaryCategory } from "./inheritance-asset-category";
 import { computeLegalShares } from "./inheritance-legal-share";
 import { isForProfitCorporate } from "./inheritance-gift-common";
-import { toCollateralDebtItems } from "./inheritance-collateral-debt";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { taxBaseMinimumAt } from "./tax-base-minimum";
 import { belowTaxBaseMinimumNote } from "./tax-base-minimum";
@@ -370,12 +369,7 @@ export function calcInheritanceTax(
       // 담보채무 §14 자동공제분을 협의분할 채무에 합산 (heirAllocations 비율 환산 완료)
       // 비거주자: §14②로 빼지 않는 무담보 일반채무는 배부에서도 제외 — STEP 3 과세가액 차감과 같은 기준
       //   (Σ perHeir.debtShare == deductedBeforeAggregation). RO2612 view-inheritance-03.
-      debtItems: [
-        ...(input.debtItems ?? []).filter(
-          (di) => !(input.decedentType === "non_resident" && isNonResidentExcludedDebt(di)),
-        ),
-        ...toCollateralDebtItems(collateralDebts),
-      ],
+      debtItems: allocationDebtItems(input, collateralDebts),
       // 공과금·채무 합산 입력(debtItems 없음·거주자) — 협의분할하지 않은 채무 항목처럼 법정상속분(민법 §1009)으로 배분.
       //   대법원 97다8809 판결요지 [1]: 「금전채무와 같이 급부의 내용이 가분인 채무가 공동상속된 경우, 이는 상속 개시와
       //   동시에 당연히 법정상속분에 따라 공동상속인에게 분할되어 귀속되는 것이므로, 상속재산 분할의 대상이 될 여지가 없다.」

@@ -112,9 +112,8 @@ export function computeGenerationSkipSurcharge(
   // taxableEstateValue는 cutoffFilteredGifts 기준으로 산출되므로 분모도 동일 기준으로 정합.
   // M-4 수정: preGifts(raw) → cutoffFilteredGifts(§13 cutoff 내 분만) 적용.
   //   카드 판정은 배부 엔진의 비납부 자연인(inheritance-allocation.ts nonPayerNaturals)과 같은 isInheritanceTaxPayer.
-  const legalSharesForPayer = computeLegalShares(input.heirs);
   const nonPayerCardIds = new Set(
-    input.heirs.filter((h) => !isInheritanceTaxPayer(h, legalSharesForPayer)).map((h) => h.id),
+    input.heirs.filter((h) => !isInheritanceTaxPayer(h, input.heirs)).map((h) => h.id),
   );
   const nonHeirNonLegateeGifts = (cutoffFilteredGifts ?? []).reduce(
     (sum, g) => sum + (isGiftToNonHeirNonLegatee(g, nonPayerCardIds) ? g.giftAmount : 0),

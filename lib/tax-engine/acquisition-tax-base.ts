@@ -15,6 +15,7 @@
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { isInstallmentTwoYearsOrMore } from "./acquisition-installment-util";
 import { calcStandardPrice, shouldUseStandardPrice } from "./acquisition-standard-price";
+import { isRelatedPartyLowPrice, priceGap, priceGapText } from "./acquisition-low-price";
 import type {
   AcquisitionTaxInput,
   TaxBaseResult,
@@ -44,7 +45,7 @@ function isOnerousCause(cause: string): cause is OnerousCause {
  * 6. 무상취득 → 시가인정액 또는 시가표준액
  * 7. 일반 유상취득 → 사실상취득가격
  */
-export function determineTaxBase(input: AcquisitionTaxInput): TaxBaseResult {
+export function determineTaxBase(input: AcquisitionTaxInput, acquisitionDate?: string): TaxBaseResult {
   const warnings: string[] = [];
 
   // ── 부담부증여 (§10의2⑥ 채무부담액→§10의3 유상승계 / 잔액→§10의2 무상) — 연부취득보다 우선 처리 ──
@@ -114,7 +115,7 @@ export function determineTaxBase(input: AcquisitionTaxInput): TaxBaseResult {
   // (상속 = 시가표준액 강제)를 우회한다(과대과세). 무상취득은 아래 isGratuitous
   // 분기(calcGratuitousTaxBase)로 fall-through시켜 시가표준액/시가인정액 규칙을 유지.
   if (input.isRelatedParty && isOnerousCause(input.acquisitionCause)) {
-    return calcRelatedPartyTaxBase(input, standardValue, warnings);
+    return calcRelatedPartyTaxBase(input, standardValue, warnings, acquisitionDate);
   }
 
   // ── 무상취득 (상속·증여·기부) ──
@@ -314,7 +315,8 @@ function calcGratuitousTaxBase(
 function calcRelatedPartyTaxBase(
   input: AcquisitionTaxInput,
   standardValue: number,
-  warnings: string[]
+  warnings: string[],
+  acquisitionDate?: string
 ): TaxBaseResult {
   // 시가 기준 (시가인정액 또는 시가표준액)
   const marketBase = input.marketValue && input.marketValue > 0 ? input.marketValue : standardValue;
@@ -333,16 +335,15 @@ function calcRelatedPartyTaxBase(
   // 부당행위계산(시행령 §18의2): 시가인정액보다 낮은 가격으로 취득했고
   //   차액이 3억원 이상이거나 시가인정액의 100분의 5 이상인 경우에만 시가인정액으로 과세한다.
   // [R3-07] 시가 이상 신고(과다신고)는 조세감소가 아니므로 §10의3① 사실상취득가격 그대로.
-  const gap = marketBase - input.reportedPrice;
-  const isUnfairLowPrice =
-    gap > 0 &&
-    (gap >= ACQUISITION_CONST.RELATED_PARTY_LOW_PRICE_GAP ||
-      gap * ACQUISITION_CONST.RELATED_PARTY_LOW_PRICE_RATIO_DIVISOR >= marketBase);
+  // 지분 취득(2026.6.1. 이후)은 전체 지분 기준 차액으로 3억원을 본다(영 §11의3 괄호 — 「이하 제18조의2에서 같다」).
+  const g = priceGap(marketBase, input.reportedPrice, input.acquisitionOwnershipShare, acquisitionDate);
+  const gap = g.gap;
+  const isUnfairLowPrice = isRelatedPartyLowPrice(marketBase, input.reportedPrice, input.acquisitionOwnershipShare, acquisitionDate);
 
   if (!isUnfairLowPrice) {
     warnings.push(
       gap > 0
-        ? `특수관계인 거래 — 시가(${marketBase.toLocaleString("ko-KR")})와 신고가(${input.reportedPrice.toLocaleString("ko-KR")})의 차액 ${gap.toLocaleString("ko-KR")}원이 3억원 미만이고 시가의 5% 미만이라 부당행위계산 대상이 아닙니다. 신고가를 과세표준으로 사용합니다.`
+        ? `특수관계인 거래 — 시가(${marketBase.toLocaleString("ko-KR")})와 신고가(${input.reportedPrice.toLocaleString("ko-KR")})의 ${priceGapText(g)}이 3억원 미만이고 시가의 5% 미만이라 부당행위계산 대상이 아닙니다. 신고가를 과세표준으로 사용합니다.`
         : `특수관계인 거래 — 신고가(${input.reportedPrice.toLocaleString("ko-KR")})가 시가(${marketBase.toLocaleString("ko-KR")}) 이상이라 §10의3① 사실상취득가격을 과세표준으로 사용합니다.`
     );
     return {
@@ -356,7 +357,7 @@ function calcRelatedPartyTaxBase(
 
   // 저가취득 → 시가인정액 사용 (§10의3② 부당행위계산 · 시행령 §18의2)
   warnings.push(
-    `특수관계인 거래 — 시가(${marketBase.toLocaleString("ko-KR")})와 신고가(${input.reportedPrice.toLocaleString("ko-KR")})의 차액 ${gap.toLocaleString("ko-KR")}원이 3억원 이상이거나 시가의 5% 이상이라 부당행위계산 대상입니다(저가취득). 시가인정액(${marketBase.toLocaleString("ko-KR")})을 과세표준으로 사용합니다.`
+    `특수관계인 거래 — 시가(${marketBase.toLocaleString("ko-KR")})와 신고가(${input.reportedPrice.toLocaleString("ko-KR")})의 ${priceGapText(g)}이 3억원 이상이거나 시가의 5% 이상이라 부당행위계산 대상입니다(저가취득). 시가인정액(${marketBase.toLocaleString("ko-KR")})을 과세표준으로 사용합니다.`
   );
   return {
     method: "recognized_market",

@@ -130,6 +130,8 @@ function toEngineInput(
       reductionRate: p.reductionRate,
       // ⑭ pass-through: 공유지분율 (Zod optional → 엔진 optional, 미입력=단독100%)
       ownershipRatio: p.ownershipRatio,
+      // ⑭ pass-through: 거주 여부 (2027 귀속부터 — enum)
+      residenceStatus: p.residenceStatus,
       // ⑭ pass-through: 건물·부속토지 시가표준액 안분 (사례6 — enum·숫자, Date 변환 불요)
       appurtenantSplit: p.appurtenantSplit,
       // ⑭ pass-through: 재산세 부과세액 직접입력 (사례7·8·9 — 숫자, Date 변환 불요)
@@ -153,6 +155,7 @@ function toEngineInput(
     corpHoldsQualifyingRentalHousingOnly: schema.corpHoldsQualifyingRentalHousingOnly,
     corpMeetsSocialEnterpriseRequirements: schema.corpMeetsSocialEnterpriseRequirements,
     isJointOwnershipSpecialCase: schema.isJointOwnershipSpecialCase,
+    isSpouseJointSeparate: schema.isSpouseJointSeparate,
     isOneHouseOwner: schema.isOneHouseOwner,
     birthDate: schema.birthDate ? parseDate(schema.birthDate) : undefined,
     acquisitionDate: schema.acquisitionDate

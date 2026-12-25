@@ -20,18 +20,12 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isHeirInLegalOrder } from "@/lib/tax-engine/inheritance-legal-share";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { isSubstituteLegatee } from "@/lib/tax-engine/inheritance-legal-share";
 
 /** Heir.relation이 비상속인(수유자·영리법인)인지 판정 */
 export function isNonHeirRelation(relation: HeirRelation): boolean {
   return relation === "legatee" || relation === "corporate";
-}
-
-/**
- * 「수유자 + 세대생략 + 대습상속」 손자녀 — 아직 대습상속인으로 바꾸지 않은 상태다(옛 이력 · 대습 그룹을 고르기 전).
- * 법정상속분이 없어 그대로 계산할 수 없다 — ⑧이 막는다(`validateSubstituteHeirs`).
- */
-export function isSubstituteLegatee(h: Heir): boolean {
-  return h.relation === "legatee" && h.isGenerationSkipBeneficiary === true && h.isSubstituteInheritance === true;
 }
 
 /**
@@ -42,7 +36,8 @@ export function isSubstituteLegatee(h: Heir): boolean {
  * 상속포기자와 대습상속인은 상속인이다(§2 4호 · 재삼46014-1092 · 대법원 2016두54275).
  */
 export function deriveIsHeirFromHeir(h: Heir, heirs: readonly Heir[]): boolean {
-  if (isNonHeirRelation(h.relation)) return h.isHeir ?? isSubstituteLegatee(h);
+  // 수유자 카드 중 자녀 전원의 상속포기로 상속인이 된 손자녀는 순위로 정해진다
+  if (isNonHeirRelation(h.relation)) return h.isHeir ?? (isSubstituteLegatee(h) || isHeirInLegalOrder(h, heirs));
   // 대습상속인을 켜고 원래순위를 아직 고르지 않은 상태 — 순위를 정할 수 없고 ⑧이 막는다. 입력 중에 5년으로 바뀌지 않게 상속인으로 둔다.
   if (h.substituteGroupId != null && h.substituteForRelation === undefined) return true;
   return isHeirInLegalOrder(h, heirs);
@@ -50,7 +45,7 @@ export function deriveIsHeirFromHeir(h: Heir, heirs: readonly Heir[]): boolean {
 
 /** 상속인 카드로 넣었지만 선순위 상속인이 있어 상속인이 아닌 사람 — 1단계 안내용 */
 export function isLowerRankHeir(h: Heir, heirs: readonly Heir[]): boolean {
-  return isRealHeir(h) && !deriveIsHeirFromHeir(h, heirs);
+  return (isRealHeir(h) || isRenouncedHeir(h)) && !deriveIsHeirFromHeir(h, heirs);
 }
 
 /**

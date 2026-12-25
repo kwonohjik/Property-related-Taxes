@@ -955,6 +955,10 @@ export interface MixedPartLthdEcho {
    * 상세명세서·신고서가 이 값을 읽는다(자산 단위 연수를 두 파트에 찍지 않는다). 이 필드 추가 전 결과에는 없다 — 자산 단위 연수로 되돌아간다.
    */
   residenceYears?: number;
+  /**
+   * 조특법 §97의3·§97의4를 이 파트에 적용한 내역 — 주택분만. `SplitPartResult.rental97Lthd`와 같은 정의(`longTermRate`는 일반 공제율이다).
+   */
+  rental97Lthd?: SplitPartResult["rental97Lthd"];
 }
 export interface MixedPartLthd {
   land: MixedPartLthdEcho;
@@ -1415,6 +1419,8 @@ export interface MixedUseGainBreakdown {
    * 서브엔진 `warnings`를 버리므로 이 값을 결과 경고로 옮긴다. 0061 문형은 판정 뒤 실제 근거로 고른다(D-72). 선언이 없으면 키가 없다.
    */
   rentalResidenceNotices?: string[];
+  /** [echo] 선택한 조특법 §97의3·§97의4 특례를 반영하지 않은 사유 — `warnings`에도 같은 문장이 있다. 함께 양도 파트 카드가 결과 경고로 옮긴다. */
+  rental97Notice?: string;
   /**
    * 법 §104⑦ 다주택 중과 판정 결과 — `asset.multiHouse` 미주입 시 undefined.
    * 세율(§104⑦)·장특 배제(§95②)의 단일 근거이며 결과 카드 표시에도 그대로 쓴다

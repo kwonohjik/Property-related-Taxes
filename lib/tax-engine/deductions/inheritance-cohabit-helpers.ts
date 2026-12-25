@@ -12,6 +12,7 @@
  */
 
 import { differenceInCalendarDays, differenceInYears } from "../utc-date";
+import { statutoryHeirIds } from "../inheritance-legal-share";
 import type {
   AncillaryLandRegion,
   CohabitReason,
@@ -74,14 +75,15 @@ export function isCohabitDeductionApplicableHouse(
 }
 
 /**
- * §23의2①1호 동거주택공제 대상 상속인 적격성 판정.
+ * §23의2①1호 괄호의 **관계**만 판정한다(직계비속 또는 대습상속인이 된 그 배우자). 상속인인지는 보지 않는다 —
+ * 공제 대상 판정은 `isCohabitDeductionEligibleHeir`를 쓴다.
  *
  * 법령 근거 (KoreanLaw time_travel 20210101↔20220101 검증, 자수 755→787):
  *   ~2021.12.31.:  직계비속(child + 손자녀 legatee+isGenerationSkipBeneficiary=true)만 적격
  *   2022.1.1.~:   직계비속 + 민법§1003② 대습상속된 직계비속의 배우자도 적격
  *
  * 계약 C1: HeirRelation에 lineal_descendant 추가 금지.
- *   손자녀 = legatee + isGenerationSkipBeneficiary=true + isSubstituteInheritance≠true
+ *   손자녀 = legatee + isGenerationSkipBeneficiary=true (대습상속을 켜도 직계비속이다)
  * 계약 C2: 대습상속 배우자 = relation="other" + isSubstituteInheritance=true (2022.1.1.~)
  *
  * @param heir 상속인 정보
@@ -94,15 +96,13 @@ export function isCohabitDeductionEligibleRelation(
 ): boolean {
   const d = deathDate ?? "9999-12-31";
 
-  // 직계비속: child(자녀) + legatee 세대생략 손자녀 (대습 플래그 없는 순수 세대생략)
+  // 직계비속: child(자녀) + legatee 세대생략 손자녀 (상속인인지는 isCohabitDeductionEligibleHeir가 가린다)
   //   + 그룹키 모델 대습 손자녀(사망 자녀를 갈음한 직계비속 — §23의2①1호 "직계비속")
   // 전 기간 허용 (2009.1.1.~ §23의2 제도 도입 이후). KoreanLaw §23의2①1호 검증(mst 276123).
   // ※ 대습 조카(substituteForRelation="sibling")는 피상속인의 직계비속이 아니므로 제외.
   const isLinealDescendant =
     heir.relation === "child" ||
-    (heir.relation === "legatee" &&
-      heir.isGenerationSkipBeneficiary === true &&
-      heir.isSubstituteInheritance !== true) ||
+    (heir.relation === "legatee" && heir.isGenerationSkipBeneficiary === true) ||
     (heir.substituteGroupId != null &&
       heir.substituteRole === "descendant" &&
       heir.substituteForRelation === "child");
@@ -111,7 +111,6 @@ export function isCohabitDeductionEligibleRelation(
   // relation="other" + isSubstituteInheritance=true (계약 C2)
   // 신규(2026-06-09): 그룹키 모델 며느리·사위 = substituteGroupId + substituteRole="spouse"도 동치
   //   (deriveSubstituteFlag orchestrator 선처리 대신 소비처에서 직접 동치 처리 — 환류)
-  // ※ "legatee" 수유자에 isSubstituteInheritance=true인 경우는 isLinealDescendant 조건에서 제외됨
   const isSubstituteDescendantSpouse =
     d >= "2022-01-01" &&
     heir.relation === "other" &&
@@ -122,6 +121,18 @@ export function isCohabitDeductionEligibleRelation(
         heir.substituteForRelation !== "sibling"));
 
   return isLinealDescendant || isSubstituteDescendantSpouse;
+}
+
+/**
+ * §23의2① 「상속인이 상속받은 주택」의 상속인 — 관계 요건 + 상속세법상 상속인(§2 4호).
+ * 자녀가 살아 있어 상속인이 아닌 손자녀(유증)는 대상이 아니고, 대습상속인이거나 자녀 전원의 포기로 상속인이 된 손자녀는 대상이다.
+ */
+export function isCohabitDeductionEligibleHeir(
+  heir: Heir,
+  heirs: readonly Heir[],
+  deathDate: string | undefined,
+): boolean {
+  return isCohabitDeductionEligibleRelation(heir, deathDate) && statutoryHeirIds(heirs).has(heir.id);
 }
 
 // ============================================================
@@ -203,8 +214,11 @@ export function judgeCohabitHeir(
   heir: Heir | undefined,
   allocationAmount: number,
   deathDate: string,
+  /** 상속세법상 상속인 (`statutoryHeirIds`) */
+  statutoryIds: ReadonlySet<string>,
 ): CohabitHeirJudgment {
-  const relationEligible = heir ? isCohabitDeductionEligibleRelation(heir, deathDate) : false;
+  const relationEligible =
+    heir !== undefined && statutoryIds.has(heir.id) && isCohabitDeductionEligibleRelation(heir, deathDate);
   const declaredCohabitant = heir?.isCohabitant === true;
   const cohabitYears =
     heir && relationEligible && declaredCohabitant && heir.cohabitStartDate
@@ -249,12 +263,14 @@ export function judgeCohabitHeirShares(
   qualifiedAllocationTotal: number;
   allocationTotal: number;
 } {
+  const statutoryIds = statutoryHeirIds(heirs);
   const heirJudgments = allocations.map((a) =>
     judgeCohabitHeir(
       a.heirId,
       heirs.find((h) => h.id === a.heirId),
       a.amount,
       deathDate,
+      statutoryIds,
     ),
   );
   let qualifiedAllocationTotal = 0;

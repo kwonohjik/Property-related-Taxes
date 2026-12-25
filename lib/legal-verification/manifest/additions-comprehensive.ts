@@ -43,6 +43,24 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     basis: "announced",
     announcedMst: "292835",
   },
+  /** 2027 귀속 납세의무 기준 — comprehensive-basic-deduction.ts */
+  {
+    id: "COMPREHENSIVE.HOUSING_TAXPAYER_THRESHOLD_2027",
+    citation: "종합부동산세법 §7",
+    keywords: ["다음 각 호의 구분에 따른 금액을 초과하는 자", "14억원", "0원", "9억원"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 2027 귀속 거주별 기본공제 — 4호 계산식(4억 + 5억 × 거주주택가액 ÷ 주택가액합계액)은 그림이라 키워드로 대조할 수 없다 */
+  {
+    id: "COMPREHENSIVE.HOUSING_DEDUCTION_BY_RESIDENCE_2027",
+    citation: "종합부동산세법 §8",
+    keywords: ["소유한 주택에 거주하는 자", "14억원", "12억원", "6억원", "공동명의 1주택", "총 4회를 초과할 수 없다"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
   /** 2027·2028 귀속 주택분 세율 — 표의 구간별 기초세액으로 누진공제를 역산했다 */
   {
     id: "COMPREHENSIVE.HOUSING_TAX_RATE_2027",

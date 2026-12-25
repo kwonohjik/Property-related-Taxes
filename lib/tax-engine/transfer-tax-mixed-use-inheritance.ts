@@ -29,6 +29,7 @@ import type {
   MixedUseDerivedAreas,
 } from "./types/transfer-mixed-use.types";
 import { deriveSplitLthdEcho } from "./transfer-tax-split-display";
+import { splitPartLthdExpr } from "./transfer-tax-split-display";
 import type { PreHousingDisclosureResult } from "./types/transfer.types";
 
 /**
@@ -158,6 +159,7 @@ export interface MixedPartLthdRate {
 /**
  * 겸용 파트(주택분·상가분)의 토지·건물 장특 공제율이 **서로 다를 때만** 파트별 표·echo를 돌려준다(같거나 echo가 없으면 undefined).
  *
+ * 조특법 §97의3·§97의4를 적용한 파트가 있으면(`rental97Lthd`) 율이 둘이거나 가산율이라 공제율이 같아도 돌려준다.
  * 다르면 대표 율(주택분 = 건물 기준, 상가분 = 긴 보유연수 기준) 하나로는 공제액을 설명하지 못한다 — 상세명세서·결과 카드·계산 단계가
  * 이 판정 하나를 쓴다. 총 공제율이 같아도 보유·거주 분해가 다르면(통칙 95-0…1 동률 — 토지 표1·건물 표2) 다른 것으로 본다.
  * 주택분 토지는 통칙으로 표1이 이겼으면(`appurtenantLthd.table1Applied`) 표1이다. 상가분은 `longTermDeductionTable`이 없어 둘 다 표1.
@@ -169,7 +171,8 @@ export function mixedPartLthdRates(part: {
 }): { land: MixedPartLthdRate; building: MixedPartLthdRate } | undefined {
   const p = part.partLthd;
   if (!p) return undefined;
-  if (p.land.longTermRate === p.building.longTermRate && p.land.holdingDeductionRate === p.building.holdingDeductionRate) {
+  const rental97 = p.land.rental97Lthd !== undefined || p.building.rental97Lthd !== undefined;
+  if (!rental97 && p.land.longTermRate === p.building.longTermRate && p.land.holdingDeductionRate === p.building.holdingDeductionRate) {
     return undefined;
   }
   const table = part.longTermDeductionTable ?? 1;
@@ -184,7 +187,18 @@ export function mixedPartLthdRateText(
   r: { land: MixedPartLthdRate; building: MixedPartLthdRate },
   pct: (rate: number) => string,
 ): string {
-  return `토지 표${r.land.table} ${pct(r.land.echo.longTermRate)} · 건물 표${r.building.table} ${pct(r.building.echo.longTermRate)}`;
+  const one = (x: MixedPartLthdRate) => {
+    const r97 = x.echo.rental97Lthd;
+    const general = `표${x.table} ${pct(x.echo.longTermRate)}`;
+    if (r97?.kind === "special") return `임대분 ${pct(r97.rate)}` + (r97.nonRentalGain > 0 ? ` + 그 밖 ${general}` : "");
+    return r97 ? `${general} + 추가 ${pct(r97.rate)}` : general;
+  };
+  return `토지 ${one(r.land)} · 건물 ${one(r.building)}`;
+}
+
+/** 파트 산식 「… = 공제액」 — 조특법 §97의3·§97의4를 적용한 파트는 두 항·가산율로 푼다(분리취득과 같은 문구). */
+export function mixedPartLthdExpr(e: MixedPartLthdEcho): string {
+  return splitPartLthdExpr({ gain: e.taxableGain, longTermRate: e.longTermRate, longTermDeduction: e.longTermDeduction, rental97Lthd: e.rental97Lthd });
 }
 
 /** 상속 취득가액 산정 상세 — 산식 표시용 echo (housing·commercial 공용). */

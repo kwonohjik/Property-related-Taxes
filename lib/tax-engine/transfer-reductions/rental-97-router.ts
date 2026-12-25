@@ -23,7 +23,7 @@ import { evaluateRental97Main } from "./rental-97-main";
 import { evaluateRental972 } from "./rental-97-2";
 import type { Rental97ArticleId, Rental97EvaluationInput, Rental97Result } from "./types";
 
-const LTHD_IDS: ReadonlySet<string> = new Set(["rental_97_3", "rental_97_4"]);
+export const RENTAL_97_LTHD_IDS: ReadonlySet<string> = new Set(["rental_97_3", "rental_97_4"]);
 const TAX_AMOUNT_IDS: ReadonlySet<string> = new Set(["rental_97_main", "rental_97_proviso", "rental_97_2", "rental_97_5"]);
 
 export interface Rental97EngineContext {
@@ -52,7 +52,7 @@ type RentalReductionVariant = Extract<
 >;
 
 function isRentalVariant(r: TransferReduction): r is RentalReductionVariant {
-  return LTHD_IDS.has(r.type) || TAX_AMOUNT_IDS.has(r.type);
+  return RENTAL_97_LTHD_IDS.has(r.type) || TAX_AMOUNT_IDS.has(r.type);
 }
 
 /** Phase 1 stub(type만 오던 시절) 또는 본 필드 미입력 항목은 평가 제외 — 시한 검증만 받던 기존 동작 보존 */
@@ -230,7 +230,7 @@ export function evaluateRental97Lthd(
   );
 
   for (const r of reductions) {
-    if (!isRentalVariant(r) || !LTHD_IDS.has(r.type)) continue;
+    if (!isRentalVariant(r) || !RENTAL_97_LTHD_IDS.has(r.type)) continue;
     if (!hasSubstantiveFields(r)) continue;
     if (has975) {
       return {

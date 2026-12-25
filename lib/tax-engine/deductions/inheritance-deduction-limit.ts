@@ -98,6 +98,7 @@ export function applyDeductionLimit(
     priorGiftDeductionTotal: params?.priorGiftDeductionTotal ?? 0,
     disasterLossDeduction: params?.disasterLossDeduction ?? 0,
     netPriorGiftDeducted,
+    ...(skipPriorGift && totalGift - giftDeductions > 0 ? { priorGiftSkippedByProviso: true } : {}),
     ceiling,
     rawTotalDeduction,
     wasCapped,

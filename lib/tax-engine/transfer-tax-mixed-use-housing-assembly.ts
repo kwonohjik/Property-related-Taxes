@@ -1,0 +1,111 @@
+/**
+ * 겸용주택 **주택부분 조립** — 12억 안분·장기보유특별공제(`buildHousingPart`) + 조특법 §97의3·§97의4 임대 특례 + 그 고지.
+ *
+ * `transfer-tax-mixed-use.ts`(799줄)에서 분리했다(800줄 정책). 고지는 호출부 배열에 종전 순서대로 push한다.
+ */
+import { appurtenantLandLthdNoticeText } from "./appurtenant-land-lthd-rate";
+import { mixedUseGiftTable2Notices } from "./one-house/gift-table2-notice";
+import { resolveMixedLandHoldingResidence } from "./transfer-land-holding-residence";
+import { landHoldingResidenceCapNotice } from "./transfer-land-holding-residence-notice";
+import type { Rental97Result } from "./transfer-reductions/types";
+import { highValueExcessRulingNoticeText } from "./transfer-tax-appurtenant-land";
+import { buildHousingPart } from "./transfer-tax-mixed-use-helpers";
+import { applyMixedRental97 } from "./transfer-tax-mixed-use-rental97";
+import type { MixedUseAssetInput, MixedUseHousingPart } from "./types/transfer-mixed-use.types";
+
+type BuildArgs = Parameters<typeof buildHousingPart>;
+
+export function assembleMixedHousingPart(args: {
+  asset: MixedUseAssetInput;
+  transferDate: Date;
+  apportionment: BuildArgs[0];
+  housingAcqResult: BuildArgs[1];
+  housingGainSplit: BuildArgs[2];
+  excessResult: BuildArgs[3];
+  table2ResidenceYears: number;
+  isOneHouseExempt: boolean;
+  isUnregistered: boolean;
+  surchargeLthdExcluded: boolean;
+  laterLandExemptExcluded: boolean;
+  extensionLand: BuildArgs[15];
+  /** L-10 — §154③ 본문이면 고가 판정은 건물 전체(§156②). 단서면 undefined → 주택분으로 판정. */
+  highValueJudgmentBase: number | undefined;
+  /** 영 §155⑳ 거주주택으로 비과세를 판정했는가 */
+  isRentalResidence: boolean;
+  warnings: string[];
+}): { housingPart: MixedUseHousingPart; rental97Detail?: Rental97Result; rental97Notice?: string } {
+  const { asset, transferDate, housingGainSplit, isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExemptExcluded, warnings } = args;
+
+  // ─── 🔴 2026-08-10 — 용도변경일 기반 LTHD **시간 비례 분할을 폐지**했다 ───
+  //
+  // 종전에는 `usageChangeDate`가 있으면 양도차익을 t1:t2로 쪼개고 각 조각에 **부분 보유연수**로
+  // LTHD를 매겼다(`applyUsagePeriodSplit`). 근거로 「집행기준 89-154-24 취지」를 달았으나
+  // 그 집행기준은 점포→주택 용도변경 시 **주택 사용기간 통산**(보유기간 계산)이지 LTHD 분할 근거가 아니다. 법문·예규는 분할과 반대다:
+  //
+  //   ① 「소득세법」 §95④ — "제2항에서 규정하는 자산의 **보유기간은 그 자산의 취득일부터
+  //      양도일까지**로 한다." 예외는 §97의2①(이월과세)과 가업상속공제 **둘뿐**이다.
+  //   ② **사전-2021-법령해석재산-0333**(법령해석과-4781, 2021.12.31.) — 겸용주택의 **주택부분을
+  //      상가로 용도변경**하여 양도한 사안에서 "§95②  장기보유특별공제율 적용을 위한
+  //      **보유기간 기산일은 해당 겸용주택의 취득일**로 하는 것임".
+  //   ③ **사전-2022-법규재산-0427**(법규과-1472, 2022.06.12.) — 고가 겸용주택에서
+  //      "**보유기간(해당 겸용주택의 취득일부터 양도일까지 기간)**" 이라 못박고, 표2는
+  //      "**주택 부분에 해당하는 건물 및 부수토지에 한정**"해 적용한다 ⇒ 나누는 축은
+  //      **기간이 아니라 부분(면적)**이다.
+  //   ④ 입법자는 기간을 나눌 때 **명문으로** 나눈다 — 재개발 §166⑤(구성요소별 보유기간),
+  //      §95⑤(비주택→주택: 기간별 **공제율 합산**, 양도차익 분할이 아니다).
+  //
+  // ✅ **「용도변경일 기산」(사전-2022-법규재산-0684·0881)은 겸용에 적용하지 않는다** — 2026-08-11 확정.
+  //    ❌ 「미구현이니 언젠가 넣자」로 읽지 말 것. 근거 셋:
+  //    ① 두 예규는 **양도 시점 주택 부분이 0**인 사안이다(0881도 「건물 전체가 근린생활시설」).
+  //       이 앱에선 겸용이 아니라 **일반건물 경로**로 흐르고, 거기엔 구현돼 있다(PR #1185).
+  //    ② 겸용을 다룬 예규는 반대 축을 반복 확인한다 — 사전-2022-법규재산-0427 · 서면-2018-부동산-0115:
+  //       「보유기간은 취득일부터 양도일까지」이고 **나누는 축은 부분(면적)**이다.
+  //    ③ §95④ 단서의 기산일 예외는 §97의2①·가업상속공제 **둘뿐**이고, 겸용 유지 사안 해석례는
+  //       **0건**이다. 근거 없이 공제를 줄이는 방향으로 확장할 수 없다.
+  //    ⇒ 주택분이 §104⑦ 각 호에 해당하면 **기산일이 아니라 배제**이고, 그건 위
+  //       `surchargeLthdExcluded`가 이미 담당한다. anchor UC-4·UC-5.
+  const general = buildHousingPart(
+    args.apportionment,
+    args.housingAcqResult,
+    housingGainSplit,
+    args.excessResult,
+    asset.residencePeriodYears,
+    args.table2ResidenceYears,
+    isOneHouseExempt,
+    isUnregistered,
+    surchargeLthdExcluded,
+    // §155의3 상생임대 — 표2 거주요건 면제 (P5-c). 비과세 판정과 **같은 필드**다.
+    asset.winWinRentalHouse,
+    args.highValueJudgmentBase,
+    // §155의3① 2026 개정(제36737호) 양도기한 판정용 — 단건과 같은 필드.
+    transferDate,
+    // §155의3①1호 「취득한 후 체결」 — 비과세 판정과 같은 취득일(건물 취득일 = 주택 부분 취득일).
+    asset.buildingAcquisitionDate,
+    laterLandExemptExcluded,
+    // 토지를 건물보다 나중에 취득했으면 주택분 토지 거주분은 토지 보유기간 중 거주(분리취득과 같은 leaf · 검증 위반이면 throw)
+    resolveMixedLandHoldingResidence(asset, transferDate),
+    args.extensionLand,
+  );
+  const rental97 = applyMixedRental97({
+    asset, transferDate, housingPart: general,
+    lthdExcluded: isUnregistered || surchargeLthdExcluded,
+    isRentalResidence: args.isRentalResidence,
+  });
+  const housingPart = rental97.housingPart;
+  if (rental97.notice) warnings.push(rental97.notice);
+
+  const landCapNotice = landHoldingResidenceCapNotice(housingPart.landHoldingResidenceCap, "years"); // 겸용은 정수 연수 입력 — 연 단위로 적는다
+  if (landCapNotice && !housingPart.isExempt) warnings.push(landCapNotice);
+  warnings.push(...mixedUseGiftTable2Notices(asset, transferDate, isOneHouseExempt, housingPart)); // 증여 전 거주 표2 통산 확인 필요(일반 경로와 같은 고지)
+  // 고가주택(일부 비과세) + 배율 초과 — 어떤 산식으로 안분했는지 결과에 남긴다(단일 주택 `highValueExcessFormulaNotice`와 같은 문구).
+  //   G-3(나중 취득 토지)이 겹치면 회신 방식을 쓰지 않았다고 밝힌다. 12억 이하·비과세 아님은 이 산식이 닿지 않아 고지가 없다.
+  if (housingPart.nonBusinessTransferredGain !== 0 && isOneHouseExempt && !housingPart.isExempt) {
+    warnings.push(highValueExcessRulingNoticeText(transferDate, laterLandExemptExcluded));
+  }
+  // 기본통칙 95-0…1 — 토지분 공제율이 토지 자신의 보유연수 값과 달라졌을 때만 고지한다(일반 분리취득 경로와 같은 문구·조건). 비과세면 장특이 없다.
+  const landAppurtenant = housingPart.appurtenantLthd;
+  if (landAppurtenant?.changedFromOwnYears && !housingPart.isExempt) {
+    warnings.push(appurtenantLandLthdNoticeText({ landHoldingYears: housingGainSplit.landHoldingYears, ...landAppurtenant }));
+  }
+  return { housingPart, rental97Detail: rental97.detail, rental97Notice: rental97.notice };
+}

@@ -11,7 +11,7 @@
  * 그래서 직접 입력이 꺼져 있는데 대상 행(§13 기간 안·특례 아닌 행)이 전부 과세표준 입력 행이면 수동 칸 금액이 두 번 빠질 수 있다 → 경고.
  * 차단하지 않는다(그 회차 §54를 과세표준 밖에서 따로 받은 경우를 화면이 구분할 수 없다).
  *
- * ④와 같은 게이트: 수동 항목은 `isManualItemActive` + `parseAmount(...) || undefined`(0은 미입력)로 엔진에 간다(InheritanceTaxForm buildInput).
+ * ④와 같은 게이트: 재해손실 칸은 `isManualItemActive` + `parseAmount(...) || undefined`로, 공제 합계 칸은 빈칸일 때만 undefined(0은 0원 — 사용자 결정 2026-12-25)로 엔진에 간다(InheritanceTaxForm buildInput).
  * 특례 행(조특법 §30의5⑨·§30의6⑤)은 §24 3호 가액·공제 어느 쪽에도 들어가지 않는다 — 엔진과 같은 술어로 뺀다.
  * 영리법인 행은 엔진 공제가 0(정제본 과세표준 = 가액)이라 이중 차감이 생기지 않으므로 판정에서 뺀다.
  */
@@ -50,7 +50,7 @@ export interface PriorGiftDisasterLossSlice extends ChecklistFormSlice {
 export function priorGiftDisasterLossDoubleCountWarning(form: PriorGiftDisasterLossSlice): string | null {
   if (!isManualItemActive(form, "disasterAdjust") || !(parseAmount(form.disasterLossDeduction) > 0)) return null;
   // 직접 입력이 켜져 있으면 행 과세표준의 §54가 빠지므로 모든 행의 §54가 이 칸에 와야 한다
-  if (isManualItemActive(form, "priorGiftDeduction") && parseAmount(form.priorGiftDeductionTotal) > 0) return null;
+  if (isManualItemActive(form, "priorGiftDeduction") && form.priorGiftDeductionTotal !== "") return null;
   if (!form.deathDate) return null;
   // 영리법인 행도 뺀다 — 정제(applyCorporateGiftTaxBase)가 과세표준 = 가액으로 채워 「가액 − 과세표준」 공제가 0이라 §54가 들어 있지 않고,
   // 화면에 과세표준 칸도 없어 경고 문구의 「과세표준이 입력된 행」에 해당하지 않는다.
