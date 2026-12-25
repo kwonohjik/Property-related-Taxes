@@ -102,10 +102,11 @@ export interface PaymentInKindResult {
 ## 4. 알고리즘 `calcPaymentInKindAssessment(input): PaymentInKindResult`
 
 ```
-1. eligibleRealSec = max(0, realEstateValue + eligibleSecuritiesValue − ineligibleManagementValue)
-   (비상장주식 원칙 제외 — §74①2호나목 단서로 최후순위, §73④ 캡 별도)
+1. requirementRealSec = max(0, realEstateValue + eligibleSecuritiesValue − ineligibleManagementValue)   ← 처음부터 부적당(§71)만 뺀다
+   eligibleRealSec    = max(0, realEstateValue + eligibleSecuritiesValue − ineligibleManagementValue − laterIneligibleValue)   ← 한도·물납 재산 가액
+   (비상장주식 원칙 제외 — §74①2호나목 단서로 최후순위, §73④ 캡 별도. 부족 여부는 처음부터 부적당한 재산을 빼고 잰다 — 서면-2015-상속증여-0794)
 2. estateBase = max(0, grossEstateValue − exemptAmount + priorGiftToHeirTotal)   ← §1.3 확정 분모
-3. 요건: meetsOverHalf = eligibleRealSec > estateBase / 2
+3. 요건: meetsOverHalf = requirementRealSec > estateBase / 2
         meetsTaxOver20M = finalTax > 20_000_000
         meetsTaxOverFinancial = finalTax > netFinancialValue
         eligible = 3개 모두 true
@@ -154,7 +155,8 @@ export interface PaymentInKindResult {
 | PIK-07 | 비상장 비중·다른재산 부족 | unlistedStockCap>0 | §73④ |
 | PIK-07b | 다른 재산 충당 가능 | unlistedStockCap=0 | §73④ |
 | PIK-08 | 충당순서 | fillOrder 6행, 비상장5·거주주택6 | §74② |
-| PIK-09 | ineligibleManagementValue>0 | 분자·요건1 차감 반영 | §73③·§71 |
+| PIK-09 | 처음부터 부적당(ineligibleManagementValue)>0 | 요건1·한도에서 차감 | §71 · 조심2018서2437 |
+| PIK-09b | 상속 뒤 부적당(laterIneligibleValue)>0 | 한도에서만 차감 · 요건1은 차감 前 | §73③ |
 | PIK-10 | 충당 부동산·유가증권 부족 | §73② 초과허가 warning | §73② |
 | PIK-11 | requested>allowed | acceptedRequest=allowed | §73① |
 | PIK-12 | 거주자/비거주자 | ⚠️ 엔진 input에 decedentType 없음 → **UI E2E 이관**(PIK-UI) | §70①·§67④ |

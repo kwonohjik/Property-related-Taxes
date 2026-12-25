@@ -274,8 +274,10 @@ export interface FormState extends AppraisalFeeFormFields {
   // 물납 (Step4 끝, 상증법 §73) — 연부연납과 병행 가능. 결정세액 미영향 투영 입력.
   /** 물납 신청 여부 */
   paymentInKindEnabled: boolean;
-  /** 관리·처분 부적당 제외액 (원, §71·§73③) */
+  /** 처음부터 관리·처분이 부적당한 재산 (원, §71) */
   paymentInKindIneligibleAmount: string;
+  /** 상속 뒤에 부적당해진 재산 (원, §73③) */
+  paymentInKindLaterIneligibleAmount: string;
   /** 희망 물납액 (원, 빈 문자열 허용 — 미입력 시 허용한도 안내) */
   paymentInKindRequestedAmount: string;
   /** 유가증권 수납가액 계산(상증령 §75①3호) 여부 — 결과 카드에 하락 판정·물납할 주식 수 표시 */
@@ -410,6 +412,7 @@ export const INITIAL_FORM: FormState = {
   // 물납 기본값 (§73)
   paymentInKindEnabled: false,
   paymentInKindIneligibleAmount: "",
+  paymentInKindLaterIneligibleAmount: "",
   paymentInKindRequestedAmount: "",
   paymentInKindSecEnabled: false,
   paymentInKindSecItemId: "",

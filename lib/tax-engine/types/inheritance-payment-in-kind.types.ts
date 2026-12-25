@@ -63,6 +63,8 @@ export interface PaymentInKindAssets {
   section73_4LeaseDepositDeducted?: true;
   /** §73③·§71 관리처분 부적당으로 청구액에서 제외할 부동산·유가증권 가액 (보정 입력) */
   ineligibleManagementValue: number;
+  /** 상속 뒤에 부적당해진 재산(§73③) — 절반 판정에는 넣고 한도에서만 뺀다. 위 값은 처음부터 부적당한 재산(§71) */
+  laterIneligibleValue: number;
 }
 
 export interface PaymentInKindInput {
@@ -128,7 +130,7 @@ export interface UnlistedStockLimit {
 }
 
 export interface PaymentInKindRequirement {
-  /** 충당가능 부동산·유가증권 합 (§73③ 제외 반영) */
+  /** 요건1의 부동산·유가증권 합 — 처음부터 부적당한 재산(§71)은 빼고 상속 뒤 부적당(§73③)은 빼기 前 */
   realEstateSecuritiesValue: number;
   /** estateBase × 1/2 */
   halfThreshold: number;

@@ -148,7 +148,10 @@ export interface PaymentInKindApplicationSlice {
 
 export interface InheritancePaymentInKindSlice extends PaymentInKindApplicationSlice {
   paymentInKindEnabled: boolean;
+  /** 처음부터 부적당한 재산(§71) */
   paymentInKindIneligibleAmount: string;
+  /** 상속 뒤에 부적당해진 재산(§73③) — 빠뜨리면 0원으로 계산되므로 키를 생략할 수 없다 */
+  paymentInKindLaterIneligibleAmount: string;
   paymentInKindRequestedAmount: string;
 }
 
@@ -179,7 +182,7 @@ export interface PaymentInKindTiming {
 export function inheritancePaymentInKindAssessment(
   result: InheritanceTaxResult,
   estateItems: EstateItem[],
-  ineligibleAmount: number,
+  ineligible: { fromStart: number; later: number },
   requestedAmount: number | undefined,
   timing: PaymentInKindTiming,
 ) {
@@ -189,7 +192,7 @@ export function inheritancePaymentInKindAssessment(
     exemptAmount: result.exemptAmount,
     priorGiftToHeirTotal: result.priorGiftToHeirTotal ?? 0,
     taxableEstateValue: result.taxableEstateValue,
-    assets: derivePaymentInKindAssets(estateItems, result, ineligibleAmount),
+    assets: derivePaymentInKindAssets(estateItems, result, ineligible.fromStart, ineligible.later),
     gifts: result.paymentInKindGifts,
     giftsAllDonees: result.paymentInKindGiftsAllDonees,
     presumedTotal: result.presumedInheritanceDetail?.total,
@@ -221,7 +224,7 @@ export function inheritancePaymentInKindFiling(
   const d = inheritancePaymentInKindAssessment(
     result,
     estateItems,
-    parseAmount(slice.paymentInKindIneligibleAmount),
+    { fromStart: parseAmount(slice.paymentInKindIneligibleAmount), later: parseAmount(slice.paymentInKindLaterIneligibleAmount) },
     slice.paymentInKindRequestedAmount ? parseAmount(slice.paymentInKindRequestedAmount) : undefined,
     { applicationDate: inheritancePaymentInKindApplicationDate(slice), deathDate: slice.deathDate },
   );

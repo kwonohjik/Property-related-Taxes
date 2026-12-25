@@ -378,10 +378,11 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     if (form.paymentInKindEnabled) {
       if (
         parseAmount(form.paymentInKindIneligibleAmount) < 0 ||
+        parseAmount(form.paymentInKindLaterIneligibleAmount) < 0 ||
         parseAmount(form.paymentInKindRequestedAmount) < 0
       ) {
         errors.push(
-          "물납 관리·처분 부적당 제외액·희망 물납액은 0 이상으로 입력하세요.",
+          "물납 부적당 재산 가액·희망 물납액은 0 이상으로 입력하세요.",
         );
       }
       // 신청일이 요건·한도의 적용 시기를 정한다 — 비우면 신고기한(기한 후 신고면 그 신고일)

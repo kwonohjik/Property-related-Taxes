@@ -56,9 +56,13 @@ interface FillableAssets {
   unlistedIncluded: boolean;
   /** 비상장주식을 뺀 이유가 「상속받은 금융재산으로 세액을 모두 낼 수 있음」인가(2016.1.1. 전 신청분) */
   cashCoversTax: boolean;
+  /** 처음부터 부적당한 재산을 빼야 비로소 부족해져 비상장주식을 넣었으면 true — 그 재산은 선순위 재산으로 본 것이다 */
+  shortByStartIneligible: boolean;
   /** 비상장주식을 넣었지만, 부족한지를 달리 재면 빠질 수 있는가 — 고지용 */
   shortageUncertain: boolean;
-  /** 요건1의 분자·물납할 수 있는 재산 가액 — 관리·처분 부적당 제외액을 뺀다 */
+  /** 요건1의 분자 — 처음부터 부적당한 재산(§71)은 빼고(조심2018서2437), 상속 뒤에 부적당해진 재산(§73③)은 빼지 않는다 */
+  requirementValue: number;
+  /** 물납할 수 있는 재산 가액 — 부적당 재산을 처음·뒤 가리지 않고 뺀다 */
   eligibleValue: number;
   /** 한도①의 분자 — 2015.2.3. 전 상속개시분은 상장·비상장주식을 모두 넣고, 그 뒤는 eligibleValue와 같다 */
   limitValue: number;
@@ -82,16 +86,21 @@ function resolveFillableAssets(
     a.governmentBondValue + a.restrictedListedValue + listedOnly + Math.max(0, a.realEstateValue - a.heirResidenceValue) + (gifts?.realEstate ?? 0);
   const nonUnlisted = firstThree + a.eligibleSecuritiesValue + Math.min(a.realEstateValue, a.heirResidenceValue);
   const unlisted = a.unlistedStockValue + (gifts?.unlistedStock ?? 0);
-  const net = (v: number) => Math.max(0, v - a.ineligibleManagementValue);
+  const net = (v: number) => Math.max(0, v - a.ineligibleManagementValue - a.laterIneligibleValue);
   const allSecurities = net(nonUnlisted + unlisted + a.tradableListedValue - listedOnly);
   // 비상장주식까지 넣은 한도① — 2015.2.3. 전 상속개시분은 1~3호 재산을 이 금액과 견준다(법규과-992). 그 뒤는 직접 답한 해석례가 없어 납부세액과 견주고 알린다
   const limitWithUnlisted =
     estateBase > 0 ? safeMultiplyThenDivide(finalTax, rules.limitCountsAllSecurities ? allSecurities : net(nonUnlisted + unlisted), estateBase) : 0;
   // 2016.1.1. 전 신청분 — 상속받은 예금으로 모두 낼 수 있으면 비상장주식으로 물납할 수 없다(서면-2015-법령해석재산-2066). 그 뒤는 요건3이 막는다
   const cashCoversTax = !rules.financialRequirement && a.grossFinancialValue >= finalTax;
-  const short = firstThree < (rules.limitCountsAllSecurities ? limitWithUnlisted : finalTax);
+  // 처음부터 부적당한 재산은 충당할 수 없는 재산으로 보고 부족 여부를 잰다(서면-2015-상속증여-0794)
+  const firstThreeUsable = Math.max(0, firstThree - a.ineligibleManagementValue);
+  const threshold = rules.limitCountsAllSecurities ? limitWithUnlisted : finalTax;
+  const short = firstThreeUsable < threshold;
   const unlistedIncluded = !rules.unlistedOnlyWhenShort || (short && !cashCoversTax);
-  const eligibleValue = net(nonUnlisted + (unlistedIncluded ? unlisted : 0));
+  const counted = nonUnlisted + (unlistedIncluded ? unlisted : 0);
+  const requirementValue = Math.max(0, counted - a.ineligibleManagementValue);
+  const eligibleValue = net(counted);
   return {
     firstThree,
     listedOnly,
@@ -99,12 +108,14 @@ function resolveFillableAssets(
     unlisted,
     unlistedIncluded,
     cashCoversTax,
+    shortByStartIneligible: unlisted > 0 && unlistedIncluded && rules.unlistedOnlyWhenShort && short && firstThree >= threshold,
     shortageUncertain:
       unlisted > 0 &&
       unlistedIncluded &&
       rules.unlistedOnlyWhenShort &&
-      ((firstThree > 0 && firstThree >= limitWithUnlisted) ||
-        (!rules.financialRequirement && firstThree + a.grossFinancialValue + a.tradableListedValue - listedOnly >= finalTax)),
+      ((firstThreeUsable > 0 && firstThreeUsable >= limitWithUnlisted) ||
+        (!rules.financialRequirement && firstThreeUsable + a.grossFinancialValue + a.tradableListedValue - listedOnly >= finalTax)),
+    requirementValue,
     eligibleValue,
     limitValue: rules.limitCountsAllSecurities ? allSecurities : eligibleValue,
   };
@@ -114,9 +125,10 @@ const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
 /** §73④ 고지 — 허용한도를 이 한도로 낮췄을 때. 넣고 뺀 가정을 모두 적는다 */
 function unlistedLimitNotices(
-  { otherValue, unlistedCap, total }: UnlistedStockLimit,
+  { otherValue, unlistedCap, total, capParts }: UnlistedStockLimit,
   input: PaymentInKindInput,
   gifts: PaymentInKindGiftTotals | undefined,
+  shortByStartIneligible: boolean,
 ): string[] {
   const head = `비상장주식 한도(${TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_CAP})를 반영해 물납 허용한도를 ${won(total)}으로 낮췄습니다 — `;
   const unlisted = unlistedCap > 0 ? `비상장주식으로는 ${won(unlistedCap)}까지만 물납할 수 있` : "비상장주식으로는 물납할 수 없";
@@ -131,11 +143,15 @@ function unlistedLimitNotices(
           `상속인·수유자가 미리 증여받은 비상장주식 ${won(gifts.unlistedStock)}도 비상장주식 한도의 과세가액에서 뺐습니다(사전-2019-법령해석재산-0284).`,
         ]
       : []),
-    ...(input.assets.ineligibleManagementValue > 0
+    ...(input.assets.ineligibleManagementValue + input.assets.laterIneligibleValue > 0
       ? [
-          otherValue > 0
-            ? "비상장주식 한도를 계산할 때 관리·처분 부적당 제외액이 어느 재산인지 입력에 없어 비상장주식부터 뺀 것으로 보았습니다. 부동산 등 다른 재산이면 물납할 수 있는 금액이 더 적을 수 있습니다."
-            : "관리·처분 부적당 제외액은 비상장주식 한도에서도 뺐습니다.",
+          shortByStartIneligible
+            ? capParts.excludedUnlisted > 0
+              ? "비상장주식 한도를 계산할 때 부적당 재산은 비상장주식이 아닌 재산에서 먼저 빼고, 넘는 금액은 비상장주식에서 뺀 것으로 보았습니다."
+              : "비상장주식 한도를 계산할 때 부적당 재산은 비상장주식이 아닌 재산에서 뺀 것으로 보았습니다."
+            : otherValue > 0
+              ? "비상장주식 한도를 계산할 때 부적당 재산이 어느 재산인지 입력에 없어 비상장주식부터 뺀 것으로 보았습니다. 부동산 등 다른 재산이면 물납할 수 있는 금액이 더 적을 수 있습니다."
+              : "부적당 재산은 비상장주식 한도에서도 뺐습니다.",
         ]
       : []),
   ];
@@ -168,7 +184,7 @@ function unknownGiftNotices(gifts: PaymentInKindGiftTotals | undefined): string[
 
 /** 요건·한도 판정에 쓴 가정 — 요건을 못 채워도 알린다 */
 function assetNotices(input: PaymentInKindInput, fill: FillableAssets, rules: PaymentInKindRules): string[] {
-  const { ineligibleManagementValue } = input.assets;
+  const { ineligibleManagementValue: fromStart, laterIneligibleValue: later } = input.assets;
   const presumed = input.presumedTotal ?? 0;
   const excluded = fill.unlisted > 0 && !fill.unlistedIncluded;
   return [
@@ -177,10 +193,18 @@ function assetNotices(input: PaymentInKindInput, fill: FillableAssets, rules: Pa
       : []),
     ...(excluded && !fill.cashCoversTax
       ? [
-          `국채·처분 제한 상장주식·부동산(상속인 거주주택 제외)만으로 ${rules.limitCountsAllSecurities ? "물납할 수 있는 세액" : "납부세액"}을 낼 수 있어 비상장주식은 물납 재산에 넣지 않았습니다(${TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_SHORTAGE}).` +
-            (ineligibleManagementValue > 0 && fill.firstThree - ineligibleManagementValue < input.finalTax
-              ? " 관리·처분 부적당 제외액이 부동산이면 다른 재산으로 부족해져 비상장주식도 물납할 수 있으므로 확인 필요합니다."
+          `${fromStart > 0 ? "처음부터 부적당한 재산을 빼고도 " : ""}국채·처분 제한 상장주식·부동산(상속인 거주주택 제외)만으로 ${rules.limitCountsAllSecurities ? "물납할 수 있는 세액" : "납부세액"}을 낼 수 있어 비상장주식은 물납 재산에 넣지 않았습니다(${TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_SHORTAGE}).` +
+            (later > 0 && fill.firstThree - fromStart - later < input.finalTax
+              ? " 상속 뒤에 부적당해진 재산이 부동산이면 다른 재산으로 부족해져 비상장주식도 물납할 수 있으므로 확인 필요합니다."
               : ""),
+        ]
+      : []),
+    ...(excluded && fromStart + later > 0
+      ? ["입력한 부적당 재산 가액은 물납 재산에 든 재산에서 뺐습니다. 그 가액이 물납 재산에 들지 않는 비상장주식의 것이면 그 칸에서 빼세요."]
+      : []),
+    ...(fill.shortByStartIneligible
+      ? [
+          "처음부터 부적당한 재산을 빼면 국채·처분 제한 상장주식·부동산만으로는 부족하므로 비상장주식을 물납 재산에 넣었습니다(서면-2015-상속증여-0794, 조심2018서2437). 부적당한 재산이 비상장주식·상속인 거주 주택·그 밖의 유가증권이면 비상장주식이 물납 재산에서 빠져 한도가 줄거나 요건을 못 갖출 수 있어 확인 필요합니다.",
         ]
       : []),
     ...(fill.shortageUncertain
@@ -206,8 +230,10 @@ function resolveUnlistedLimit(
   rawCap: number,
 ): Omit<UnlistedStockLimit, "binding"> {
   const { assets } = input;
-  const excludedUnlisted = Math.min(assets.ineligibleManagementValue, fill.unlisted);
-  const otherValue = Math.max(0, fill.nonUnlisted - (assets.ineligibleManagementValue - excludedUnlisted));
+  const ineligible = assets.ineligibleManagementValue + assets.laterIneligibleValue;
+  // 처음부터 부적당한 재산 때문에 부족해진 사건은 그 재산을 선순위 재산으로 본 것이라 비상장주식에서 먼저 빼지 않는다
+  const excludedUnlisted = Math.min(fill.shortByStartIneligible ? Math.max(0, ineligible - fill.nonUnlisted) : ineligible, fill.unlisted);
+  const otherValue = Math.max(0, fill.nonUnlisted - (ineligible - excludedUnlisted));
   const unlistedCap = Math.max(0, rawCap - excludedUnlisted);
   return {
     otherValue,
@@ -245,7 +271,9 @@ export function calcPaymentInKindAssessment(
     unlistedStockNetOfSecured,
     heirResidenceNetOfSecured,
     ineligibleManagementValue,
+    laterIneligibleValue,
   } = assets;
+  const ineligibleTotal = ineligibleManagementValue + laterIneligibleValue;
 
   const rules = resolvePaymentInKindRules(input.applicationDate, input.deathDate);
   const gifts = rules.allDoneeGifts ? (input.giftsAllDonees ?? input.gifts) : input.gifts;
@@ -253,12 +281,12 @@ export function calcPaymentInKindAssessment(
   // §73①1호 분모 — 해당 상속재산가액(채무 차감 前). 추정상속재산(§15)은 넣지 않는다(재재산46014-66, 2001.3.8.)
   const estateBase = Math.max(0, input.grossEstateValue - input.exemptAmount + giftTotal);
   const fill = resolveFillableAssets(input, gifts, rules, estateBase, input.grossEstateValue + giftTotal);
-  const { eligibleValue } = fill;
+  const { eligibleValue, requirementValue } = fill;
 
   // 요건 (§73①1~3호) — 1호 분모 estateBase, "1/2 초과".
   //   3호 금융재산은 §73⑤ gross(금융회사 채무 차감 前, 사전증여 제외) 기준.
   const halfThreshold = Math.floor(estateBase / 2);
-  const meetsOverHalf = eligibleValue > halfThreshold;
+  const meetsOverHalf = requirementValue > halfThreshold;
   const meetsMinTax = finalTax > rules.minTax;
   const meetsTaxOverFinancial = !rules.financialRequirement || finalTax > grossFinancialValue;
   const eligible = meetsOverHalf && meetsMinTax && meetsTaxOverFinancial;
@@ -331,7 +359,7 @@ export function calcPaymentInKindAssessment(
   // 허용한도를 정한 가정 — 요건을 못 채우면 허용한도를 보이지 않으므로 내지 않는다
   const limitNotices = eligible
     ? [
-        ...(unlistedLimit?.binding ? unlistedLimitNotices(unlistedLimit, input, gifts) : []),
+        ...(unlistedLimit?.binding ? unlistedLimitNotices(unlistedLimit, input, gifts, fill.shortByStartIneligible) : []),
         ...(cappedByPropertyValue
           ? [
               `물납할 수 있는 재산의 가액이 ${won(eligibleValue)}이라 허용한도를 그 금액으로 낮췄습니다 — 물납 재산은 상속재산 가액으로 받습니다(${TAX_CREDIT.PAYMENT_IN_KIND_ACCEPTANCE_VALUE}).`,
@@ -364,8 +392,14 @@ export function calcPaymentInKindAssessment(
   }
   if (ineligibleManagementValue > 0) {
     warnings.push(
-      "관리·처분 부적당 재산은 물납 청구액에서 제외됩니다(상증령 §73③·§71①).",
+      "처음부터 관리·처분이 부적당한 재산은 절반 판정과 물납 한도에서 모두 뺐습니다(상증령 §71①, 조심2018서2437). 절반 판정에 넣은 결정(국심2004서4716)도 있어 확인 필요합니다.",
     );
+  }
+  if (laterIneligibleValue > 0) {
+    warnings.push("상속 뒤에 관리·처분이 부적당해진 재산은 물납 한도에서만 뺐고, 절반 판정에서는 빼지 않았습니다(상증령 §73③).");
+  }
+  if (eligible && ineligibleTotal > 0) {
+    warnings.push("충당순서 표의 금액은 부적당 재산을 빼기 전입니다.");
   }
   warnings.push(...assetNotices(input, fill, rules), ...(eligible ? limitNotices : unknownGiftNotices(gifts)));
   // 비상장주식이 없거나 적용 시기 전이면 §73④ 한도가 걸리지 않으므로 안내하지 않는다
@@ -375,7 +409,7 @@ export function calcPaymentInKindAssessment(
     );
   }
   // §73②는 나눌 수 없는 부동산 등의 가액이 한도를 넘을 때다(재산세과-4386) — 비상장주식은 §73④가 앞선다
-  if (allowedLimit > 0 && allowedLimit < finalTax && eligible && fill.nonUnlisted - ineligibleManagementValue > allowedLimit) {
+  if (allowedLimit > 0 && allowedLimit < finalTax && eligible && fill.nonUnlisted - ineligibleTotal > allowedLimit) {
     warnings.push(
       "물납할 부동산 등을 관련 법령에 따라 나눌 수 없어 그 가액이 허용한도를 넘으면, 넘는 세액도 물납 허가될 수 있습니다(상증령 §73②, 재산세과-4386).",
     );
@@ -387,7 +421,7 @@ export function calcPaymentInKindAssessment(
   return {
     eligible,
     requirement: {
-      realEstateSecuritiesValue: eligibleValue,
+      realEstateSecuritiesValue: requirementValue,
       halfThreshold,
       meetsOverHalf,
       taxThreshold: rules.minTax,
@@ -520,6 +554,7 @@ export function derivePaymentInKindAssets(
   estateItems: EstateItem[],
   result: Pick<InheritanceTaxResult, "valuationResults" | "collateralDebtDetail" | "financialInstitutionDebtRows">,
   ineligibleManagementValue: number,
+  laterIneligibleValue = 0,
 ): PaymentInKindAssets {
   const valById = new Map(
     result.valuationResults.map((v) => [v.estateItemId, v.valuatedAmount]),
@@ -619,5 +654,6 @@ export function derivePaymentInKindAssets(
     heirResidenceNetOfSecured, // U-48 §73④ 전용 순액
     ...(section73_4LeaseDepositDeducted ? { section73_4LeaseDepositDeducted: true as const } : {}),
     ineligibleManagementValue,
+    laterIneligibleValue,
   };
 }

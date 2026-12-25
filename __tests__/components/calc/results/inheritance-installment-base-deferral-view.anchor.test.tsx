@@ -59,7 +59,7 @@ const wire = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const amountOf = (testId: string) => parseAmount(screen.getByTestId(testId).textContent ?? "");
 const derivedArgs = (result: InheritanceTaxResult, items: EstateItem[]) => ({
   result, heirs: HEIRS, estateItems: items, deathDate: DEATH, decedentType: "resident" as const,
-  installmentEnabled: false, paymentInKindEnabled: false, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "", paymentInKindApplicationDate: "", lateFilingDate: "", isUnfiled: false,
+  installmentEnabled: false, paymentInKindEnabled: false, paymentInKindIneligibleAmount: "", paymentInKindLaterIneligibleAmount: "", paymentInKindRequestedAmount: "", paymentInKindApplicationDate: "", lateFilingDate: "", isUnfiled: false,
 });
 
 describe("B 50% 문화유산 — 분납 카드", () => {
@@ -168,7 +168,7 @@ describe("A 100% 문화유산 — 카드와 인쇄 게이트가 같은 기준(�
 const cash = (id: string, amt: number) =>
   ({ id, category: "financial", name: id, marketValue: amt, heirAllocations: [{ heirId: "c1", amount: amt }] }) as EstateItem;
 const D_ITEMS = [...B_ITEMS, cash("f", 100_000_000)];
-const PIK = { paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "" };
+const PIK = { paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindLaterIneligibleAmount: "", paymentInKindRequestedAmount: "" };
 
 describe("D 물납 + 분납 — §70①6호 ㊸을 분납 기준에서 뺀다(결과뷰 splitBaseOpts·인쇄 게이트 배선)", () => {
   it("ff9-㊸ 142,342,578 · ㊹ = 분납 2차 = 50,000,000 · ㊸ + ㊹ ≤ ㊶ · 물납 카드 허용한도 = ㊸", () => {

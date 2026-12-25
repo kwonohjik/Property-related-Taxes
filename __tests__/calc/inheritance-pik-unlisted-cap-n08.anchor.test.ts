@@ -45,7 +45,7 @@ function run(items: EstateItem[], deathDate = "2026-05-12", gifts: PriorGift[] =
   } as unknown as InheritanceTaxInput);
 }
 const slice = (over: object = {}) => ({
-  paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "",
+  paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindLaterIneligibleAmount: "", paymentInKindRequestedAmount: "",
   paymentInKindApplicationDate: "", lateFilingDate: "", isUnfiled: false, deathDate: "2026-05-12",
   decedentType: "resident" as const, foreignAddressHeir: false, ...over,
 });
@@ -55,10 +55,10 @@ const b43 = (items: EstateItem[], over: object = {}) => {
 };
 const assess = (items: EstateItem[], over: object = {}, ineligible = 0) => {
   const s = slice(over);
-  return inheritancePaymentInKindAssessment(run(items, s.deathDate), items, ineligible, undefined, { applicationDate: inheritancePaymentInKindApplicationDate(s), deathDate: s.deathDate });
+  return inheritancePaymentInKindAssessment(run(items, s.deathDate), items, { fromStart: ineligible, later: 0 }, undefined, { applicationDate: inheritancePaymentInKindApplicationDate(s), deathDate: s.deathDate });
 };
 const assessResult = (r: InheritanceTaxResult, items: EstateItem[], ineligible = 0) =>
-  inheritancePaymentInKindAssessment(r, items, ineligible, undefined, { applicationDate: inheritancePaymentInKindApplicationDate(slice()), deathDate: "2026-05-12" });
+  inheritancePaymentInKindAssessment(r, items, { fromStart: ineligible, later: 0 }, undefined, { applicationDate: inheritancePaymentInKindApplicationDate(slice()), deathDate: "2026-05-12" });
 const capNotice = (w: string[]) => w.filter((x) => x.includes("비상장주식 한도"));
 
 describe("㊸ = min(한도①, 한도②, 다른 충당 재산 + §73④)", () => {
@@ -122,7 +122,7 @@ describe("고지", () => {
     const only = assess([unlisted(40 * E), loan(15 * E)], {}, 1 * E);
     expect(only.unlistedLimit).toMatchObject({ unlistedCap: 381_375_000, capParts: { excludedUnlisted: 1 * E } });
     // 물납 재산이 비상장주식뿐이면 「다른 재산이면 더 적다」고 하지 않는다
-    expect(only.warnings.join("\n")).toContain("관리·처분 부적당 제외액은 비상장주식 한도에서도 뺐습니다.");
+    expect(only.warnings.join("\n")).toContain("부적당 재산은 비상장주식 한도에서도 뺐습니다.");
     expect(only.warnings.join("\n")).not.toContain("부동산 등 다른 재산이면");
     expect(assess([unlisted(40 * E), loan(15 * E)], {}, 10 * E).allowedLimit).toBe(0);
     expect(capNotice(assess(items, {}, 1 * E).warnings).join("\n")).toContain("어느 재산인지");
@@ -174,7 +174,7 @@ describe("사전증여 — 상속인이 미리 증여받은 재산", () => {
     const assets = {
       realEstateValue: 672 * M, heirResidenceValue: 672 * M, heirResidenceNetOfSecured: 672 * M, unlistedStockValue: 70_110 * M, unlistedStockNetOfSecured: 70_110 * M,
       tradableListedValue: 642 * M, grossFinancialValue: 5_254 * M, eligibleSecuritiesValue: 0, governmentBondValue: 0, restrictedListedValue: 0,
-      financialInstitutionDebt: 0, ineligibleManagementValue: 0,
+      financialInstitutionDebt: 0, ineligibleManagementValue: 0, laterIneligibleValue: 0,
     };
     const base = { finalTax: 14_168 * M, grossEstateValue: 76_978 * M, exemptAmount: 0, priorGiftToHeirTotal: 11_036 * M, taxableEstateValue: 88_014 * M, assets };
     expect(calcPaymentInKindAssessment({ ...base, gifts: { unlistedStock: 10_430 * M, realEstate: 0, unknownType: 0 } }).unlistedStockCap).toBe(7_366 * M);

@@ -55,7 +55,8 @@ test.describe("물납 (§73)", () => {
     await page.getByRole("switch", { name: /물납 신청/ }).click(); // ON → 펼침
 
     // 보정 입력 노출 확인
-    await expect(page.getByText("관리·처분 부적당 제외액")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "처음부터 부적당한 재산" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "상속 뒤에 부적당해진 재산" })).toBeVisible();
 
     // 계산 → 결과
     await calcAndWaitResult(page);

@@ -20,6 +20,7 @@ import {
   inheritancePaymentInKindAssessment,
   inheritancePaymentInKindFiling,
 } from "@/lib/calc/inheritance-split-payment";
+import { calcPaymentInKindAssessment } from "@/lib/tax-engine/credits/payment-in-kind";
 import type { EstateItem, Heir, InheritanceTaxInput, InheritanceTaxResult, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const E = 100_000_000;
@@ -44,13 +45,13 @@ const run = (items: EstateItem[], over: Record<string, unknown> = {}, gifts: Pri
   } as unknown as InheritanceTaxInput);
 };
 const slice = (over: object = {}) => ({
-  paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "", paymentInKindApplicationDate: "",
+  paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindLaterIneligibleAmount: "", paymentInKindRequestedAmount: "", paymentInKindApplicationDate: "",
   lateFilingDate: "", isUnfiled: false, deathDate: D, decedentType: "resident" as const, foreignAddressHeir: false, ...over,
 });
 /** 카드와 별지9호가 같은 값을 쓰는지까지 함께 본다 */
 const pik = (r: InheritanceTaxResult, items: EstateItem[], over: object = {}) => {
   const s = slice(over);
-  const a = inheritancePaymentInKindAssessment(r, items, Number(s.paymentInKindIneligibleAmount || 0), undefined, {
+  const a = inheritancePaymentInKindAssessment(r, items, { fromStart: Number(s.paymentInKindIneligibleAmount || 0), later: Number(s.paymentInKindLaterIneligibleAmount || 0) }, undefined, {
     applicationDate: inheritancePaymentInKindApplicationDate(s), deathDate: s.deathDate,
   });
   const f = inheritancePaymentInKindFiling(r, items, s);
@@ -122,7 +123,7 @@ describe("N-51 비상장주식을 넣을지 — 제2항 1~3호 재산으로 부�
     const { a, warnings } = pik(run(items), items);
     expect(a.requirement.realEstateSecuritiesValue).toBe(45 * E);
     expect(warnings).toContain("비상장주식은 물납 재산에 넣지 않았습니다");
-    expect(pik(run(items), items, { paymentInKindIneligibleAmount: "3000000000" }).warnings).toContain("제외액이 부동산이면");
+    expect(pik(run(items), items, { paymentInKindLaterIneligibleAmount: "3000000000" }).warnings).toContain("상속 뒤에 부적당해진 재산이 부동산이면");
   });
 });
 
@@ -316,5 +317,77 @@ describe("1차 검토 — 고지가 계산과 맞는다", () => {
     expect(pik(run(some), some).warnings).toContain("§73②");
     const all = [land(15 * E)]; // 허용한도 = 납부세액 전액
     expect(pik(run(all), all).warnings).not.toContain("§73②");
+  });
+});
+
+describe("관리·처분 부적당 재산 — 처음부터(§71)와 상속 뒤(§73③)를 나눈다", () => {
+  const items = [land(20 * E), loan(10 * E)];
+  const run8 = (over: object) => pik(run(items), items, over);
+  it("처음부터 부적당 8억 — 절반 판정에서도 빼서 요건 미충족(조심2018서2437) · 확인 필요로 알린다", () => {
+    const { a, amount, warnings } = run8({ paymentInKindIneligibleAmount: String(8 * E) });
+    expect(a.requirement).toMatchObject({ realEstateSecuritiesValue: 12 * E, halfThreshold: 15 * E, meetsOverHalf: false });
+    expect(amount).toBeUndefined();
+    expect(warnings).toContain("조심2018서2437");
+    expect(warnings).toContain("국심2004서4716");
+    expect(warnings).not.toContain("절반 판정에서는 빼지 않았습니다");
+  });
+  it("상속 뒤 부적당 8억 — 절반 판정에서는 빼지 않고 한도에서만 뺀다", () => {
+    const { a, amount, warnings } = run8({ paymentInKindLaterIneligibleAmount: String(8 * E) });
+    expect(a.requirement).toMatchObject({ realEstateSecuritiesValue: 20 * E, meetsOverHalf: true });
+    expect(amount).toBe(325_144_000); // 812,860,000 × 12억 ÷ 30억
+    expect(warnings).toContain("절반 판정에서는 빼지 않았습니다(상증령 §73③)");
+    expect(warnings).not.toContain("조심2018서2437");
+  });
+  it("둘 다 — 처음부터 3억은 요건·한도에서, 상속 뒤 5억은 한도에서만", () => {
+    const { a, amount } = run8({ paymentInKindIneligibleAmount: String(3 * E), paymentInKindLaterIneligibleAmount: String(5 * E) });
+    expect([a.requirement.realEstateSecuritiesValue, amount]).toEqual([17 * E, 325_144_000]);
+  });
+  it("상속 뒤 전부 부적당이면 요건은 갖추지만 물납할 금액이 없고, 충당순서 표는 빼기 전이라고 적는다", () => {
+    const { a, amount, warnings } = run8({ paymentInKindLaterIneligibleAmount: String(20 * E) });
+    expect([a.eligible, a.allowedLimit, amount]).toEqual([true, 0, 0]);
+    expect(warnings).toContain("충당순서 표의 금액은 부적당 재산을 빼기 전입니다");
+  });
+  const assets = (x: object) => ({
+    realEstateValue: 0, eligibleSecuritiesValue: 0, governmentBondValue: 0, unlistedStockValue: 0, tradableListedValue: 0,
+    restrictedListedValue: 0, grossFinancialValue: 0, financialInstitutionDebt: 0, heirResidenceValue: 0,
+    unlistedStockNetOfSecured: 0, heirResidenceNetOfSecured: 0, ineligibleManagementValue: 0, laterIneligibleValue: 0, ...x,
+  });
+  it("서면-2015-상속증여-0794 — 처음부터 부적당한 부동산을 빼면 부족하므로 비상장주식을 넣는다", () => {
+    const r = calcPaymentInKindAssessment({
+      finalTax: 98 * E, grossEstateValue: 292 * E, exemptAmount: 0, priorGiftToHeirTotal: 0, taxableEstateValue: 292 * E,
+      applicationDate: "2026-08-31", deathDate: "2026-01-01",
+      assets: assets({ realEstateValue: 128 * E, unlistedStockValue: 142 * E, unlistedStockNetOfSecured: 142 * E, grossFinancialValue: 22 * E, ineligibleManagementValue: 98 * E }),
+    });
+    expect([r.unlistedIncluded, r.requirement.realEstateSecuritiesValue, r.eligible]).toEqual([true, 172 * E, true]);
+    // 비상장주식 한도 0 + 남은 부동산 30억 — 부적당액을 비상장주식에서 먼저 빼면 128억이 남아 있는 것처럼 된다
+    expect([r.unlistedLimit?.otherValue, r.allowedLimit]).toEqual([30 * E, 30 * E]);
+    expect(r.warnings.join("\n")).toContain("서면-2015-상속증여-0794");
+    expect(r.limitNotices.join(" ")).toContain("비상장주식이 아닌 재산에서 뺀 것으로");
+  });
+  it("부적당 가액이 비상장주식 아닌 재산보다 크면 넘는 금액은 비상장주식에서 뺐다고 적는다", () => {
+    const r = calcPaymentInKindAssessment({
+      finalTax: 812_860_000, grossEstateValue: 40 * E, exemptAmount: 0, priorGiftToHeirTotal: 0, taxableEstateValue: 30 * E,
+      deathDate: "2026-03-05", applicationDate: "2026-09-30",
+      assets: assets({ realEstateValue: 10 * E, unlistedStockValue: 30 * E, unlistedStockNetOfSecured: 30 * E, ineligibleManagementValue: 15 * E }),
+    });
+    expect([r.allowedLimit, r.unlistedLimit?.capParts.excludedUnlisted]).toEqual([312_860_000, 5 * E]); // 812,860,000 − (15억 − 10억)
+    expect(r.limitNotices.join(" ")).toContain("먼저 빼고, 넘는 금액은 비상장주식에서 뺀 것으로");
+    expect(r.warnings.join("\n")).toContain("상속인 거주 주택·그 밖의 유가증권이면");
+  });
+  it("비상장주식이 물납 재산에 없는데 부적당 가액을 넣었으면 어디에서 뺐는지 알린다", () => {
+    const list = [land(20 * E), unlisted(10 * E)];
+    const { a, warnings } = pik(run(list), list, { paymentInKindIneligibleAmount: String(10 * E) });
+    expect([a.unlistedIncluded, a.requirement.realEstateSecuritiesValue]).toEqual([false, 10 * E]);
+    expect(warnings).toContain("물납 재산에 들지 않는 비상장주식의 것이면 그 칸에서 빼세요");
+    expect(pik(run(list), list).warnings).not.toContain("그 칸에서 빼세요");
+  });
+  it("상속증여세과-636 사례 — 상속 뒤 증여한 3억은 69/115에는 들고 한도에서는 빠진다(37.3억)", () => {
+    const r = calcPaymentInKindAssessment({
+      finalTax: 65 * E, grossEstateValue: 115 * E, exemptAmount: 0, priorGiftToHeirTotal: 0, taxableEstateValue: 115 * E,
+      applicationDate: "2013-12-31", deathDate: "2012-06-03",
+      assets: assets({ realEstateValue: 3 * E, unlistedStockValue: 66 * E, unlistedStockNetOfSecured: 66 * E, grossFinancialValue: 46 * E, laterIneligibleValue: 3 * E }),
+    });
+    expect(r.requirement).toMatchObject({ realEstateSecuritiesValue: 69 * E, halfThreshold: 57.5 * E, meetsOverHalf: true });
+    expect([r.eligible, r.allowedLimit]).toEqual([true, 3_730_434_782]);
   });
 });

@@ -142,14 +142,25 @@ export function PaymentInKindInputSection({
           />
         </FieldCard>
         <FieldCard
-          label="관리·처분 부적당 제외액"
-          hint="저당권 등 설정 부동산, 폐업·결손 법인 유가증권 등 물납이 제한되는 재산 가액(상증령 §71·§73③). 비워두면 0."
+          label="처음부터 부적당한 재산"
+          hint="상속개시 때부터 저당권 등이 설정되었거나 공유인 부동산, 폐업·결손 법인의 유가증권처럼 관리·처분이 부적당한 재산의 가액(상증령 §71). 절반 판정과 물납 한도에서 모두 뺍니다. 물납 재산에 들지 않는 비상장주식은 적지 않습니다."
         >
           <CurrencyInput
-            label="관리·처분 부적당 제외액"
+            label="처음부터 부적당한 재산"
             hideLabel
             value={form.paymentInKindIneligibleAmount}
             onChange={(v) => set({ paymentInKindIneligibleAmount: v })}
+          />
+        </FieldCard>
+        <FieldCard
+          label="상속 뒤에 부적당해진 재산"
+          hint="상속개시 뒤 물납 신청 전까지 정당한 사유 없이 팔거나 증여하는 등으로 부적당해진 재산의 가액(상증령 §73③). 물납 한도에서만 빼고 절반 판정에서는 빼지 않습니다. 비워두면 0."
+        >
+          <CurrencyInput
+            label="상속 뒤에 부적당해진 재산"
+            hideLabel
+            value={form.paymentInKindLaterIneligibleAmount}
+            onChange={(v) => set({ paymentInKindLaterIneligibleAmount: v })}
           />
         </FieldCard>
         <FieldCard
