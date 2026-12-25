@@ -60,8 +60,8 @@ export interface A2Args {
   td?: string;
   price?: string;
   asset?: J;
-  houses?: J[];
-  rights?: J[];
+  houses?: readonly J[];
+  rights?: readonly J[];
   form?: J;
 }
 
@@ -86,7 +86,7 @@ export const mkMenu = (o: A2Args = {}): OneHouseJudgmentFormData => {
 
 /** 계산기 ⑧ — 1~4단계 오류의 필드 이름 */
 export const calcErrors = (f: TransferFormData): string[] =>
-  [0, 1, 2, 3].flatMap((s) => collectStepIssues(s, f).filter((i) => i.severity !== "warning").map((i) => String(i.field ?? i.message)));
+  [0, 1, 2, 3].flatMap((s) => collectStepIssues(s, f).map((i) => String(i.field ?? i.message)));
 
 /** 중과 판정 메뉴 ⑧ — 오류의 필드 이름 */
 export const menuErrors = (f: OneHouseJudgmentFormData): string[] =>

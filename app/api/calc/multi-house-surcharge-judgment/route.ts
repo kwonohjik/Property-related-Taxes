@@ -16,6 +16,7 @@ import { TaxCalculationError } from "@/lib/tax-engine/tax-errors";
 import { taxCalculationErrorResponse } from "@/lib/api/tax-error-response";
 import { finiteJson } from "@/lib/api/non-finite-guard";
 import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { refinePresaleRightValues } from "@/lib/api/transfer-tax-schema-presale-right-refines";
 import { resolveJudgmentBaseDate } from "@/lib/api/judgment-base-date";
 import {
   buildJudgmentEngineInput,
@@ -33,7 +34,8 @@ export type { MultiHouseSurchargeJudgmentResponse, SurchargeJudgmentScopeReason 
 export type { SurchargeSimulation, SurchargeSimulationSide } from "./surcharge-simulation";
 
 const requestSchema = z.object({
-  property: propertySchema,
+  // SR1225-43 — 가액기준 지역 권리의 가액(계산기와 같은 refine · 1주택 판정 메뉴 route는 묻지 않는다)
+  property: propertySchema.superRefine(refinePresaleRightValues),
   /**
    * 양도 조합원입주권의 종전 주택의 가격(「도시 및 주거환경정비법」 §74①5호) — 입주권 양도 표(V-5)에서 그 입주권을
    * 보유 권리로 셀 때 영 §167의4②1호·§167의11②1호(가액기준 지역 3억 이하 불산입)를 가른다. 판정 사실이 아니라

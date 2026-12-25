@@ -411,13 +411,21 @@ export function presaleRightCountReason(
   if (right.type === "presale_right" && presaleRightDefinitionAcquisitionDate(right) < presaleStartDate)
     return "presale_before_start";
   if (isCoInheritedMinorRight(right)) return "co_inherited_minor_share";
-  // 소재지 법정동코드(10자리)가 있으면 그것으로 분류한다 — 선택값(수도권/광역시·세종/그 외 지방)으로는 읍·면을 고를 수 없다.
-  const rc =
-    right.regionCode && right.regionCode.length >= 10
-      ? classifyRegionCriteriaByCode(right.regionCode)
-      : (right.regionCriteria ?? (right.region === "capital" ? "REGION" : "VALUE"));
-  if (rc === "VALUE" && (right.rightValue ?? Infinity) <= MULTI_HOUSE.PRESALE_LOW_VALUE_CAP) return "low_value_local";
+  // SR1225-102 — 가액 0원은 미입력과 같이 「모름」이다(3억 이하로 읽지 않는다). 화면 · API는 가액기준 지역 권리의 가액을 요구한다(SR1225-43).
+  const value = right.rightValue ?? 0;
+  if (presaleRightRegionCriteria(right) === "VALUE" && value > 0 && value <= MULTI_HOUSE.PRESALE_LOW_VALUE_CAP) return "low_value_local";
   return "counted";
+}
+
+/**
+ * 권리 소재지가 가액기준(VALUE)인가 지역기준(REGION)인가 — 엔진 `presaleRightCountReason`과 ⑤ · ⑧ · ⑫의 가액 필수 술어
+ * (`presaleRightValueRequired`)가 함께 쓴다. 소재지 법정동코드(10자리)가 있으면 그것으로 분류한다 — 선택값(수도권/광역시·세종/그 외 지방)으로는
+ * 읍·면을 고를 수 없다.
+ */
+export function presaleRightRegionCriteria(right: Pick<PresaleRight, "regionCode" | "regionCriteria" | "region">): "REGION" | "VALUE" {
+  return right.regionCode && right.regionCode.length >= 10
+    ? classifyRegionCriteriaByCode(right.regionCode)
+    : (right.regionCriteria ?? (right.region === "capital" ? "REGION" : "VALUE"));
 }
 
 /**

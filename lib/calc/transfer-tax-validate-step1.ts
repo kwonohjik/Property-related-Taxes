@@ -13,6 +13,7 @@ import { memberOriginErrors } from "./right-member-origin-scope";
 import { originalMemberFactErrors } from "./right-member-origin-scope";
 import { inheritedPresaleRightFactErrors } from "./inherited-presale-right-facts";
 import { coInheritedRightShareErrors } from "./inherited-presale-right-facts";
+import { presaleRightValueErrors } from "./surcharge-price-criteria";
 import { effectiveProvisoReason } from "./transfer-tax-api-helpers";
 import { collectExemptionProvisoErrors } from "./exemption-proviso-validate";
 import { calcFinalHouseRestartInScope, collectFinalHouseRestartErrors } from "./final-house-restart";
@@ -294,6 +295,8 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   for (const e of inheritedPresaleRightFactErrors(presaleRights)) issues.push({ step, ...e });
   // SR1225-06 — 공동상속 권리의 상속지분 지위 미선택(판정 메뉴와 같은 leaf)
   for (const e of coInheritedRightShareErrors(presaleRights)) issues.push({ step, ...e });
+  // SR1225-43 — 가액기준 지역 권리의 가액(0원 포함 미입력) — 다주택 중과 판정 메뉴 ⑧ · ⑫와 같은 술어
+  for (const e of presaleRightValueErrors(presaleRights, householdFactsKindOfForm(form), form.transferDate)) issues.push({ step, ...e });
 
   // ⑧ 다주택 중과 한시 유예(§167의3①12의2 나·다목) — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
   for (const issue of collectGracePeriodIssues(form)) issues.push({ step, ...issue });

@@ -39,8 +39,10 @@ export function rentalUnitLowPriceFacts(
 ): { criteria: "REGION" | "VALUE"; price: number; known: boolean } {
   const code = unit.regionCode && unit.regionCode.length >= 10 ? unit.regionCode : undefined;
   if (code && classifyRegionCriteriaByCode(code) === "REGION") return { criteria: "REGION", price: 0, known: true };
-  if (code && unit.officialPriceAtTransfer != null) {
-    return { criteria: "VALUE", price: unit.officialPriceAtTransfer, known: true };
+  // SR1225-102 — 0원은 미입력과 같이 「모름」이다(3억 이하로 읽지 않는다). 화면은 0을 보내지 않아 직접 API 호출에서만 갈린다.
+  const price = unit.officialPriceAtTransfer ?? 0;
+  if (code && price > 0) {
+    return { criteria: "VALUE", price, known: true };
   }
   /**
    * 코드가 있고 가액기준인데 기준시가가 없거나, 코드 없이 비수도권이면 1호 해당 여부를 모른다.

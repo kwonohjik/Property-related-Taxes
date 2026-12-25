@@ -44,6 +44,7 @@ import { refineCompanionRedevCompletion } from "./transfer-tax-schema-redev-orde
 import { refineReductionRequiredInputs, refineReductionTrack127_7 } from "./transfer-tax-schema-reduction-refines";
 import { refineReductionAssetKindGate } from "./transfer-tax-schema-reduction-refines";
 import { refinePropertyRequiredInputs, refineAmendmentInputs } from "./transfer-tax-schema-required-refines";
+import { refinePresaleRightValues } from "./transfer-tax-schema-presale-right-refines";
 import { refineCompanionPreDeemedAcquisitionSource } from "./transfer-tax-schema-required-refines-2a";
 import { refineDeemedSuccessorRightPrimary } from "./transfer-tax-schema-successor-deemed";
 import { refineDeemedSuccessorRightCompanion } from "./transfer-tax-schema-successor-deemed";
@@ -548,6 +549,7 @@ export const propertyItemSchema = z
   .superRefine((data, ctx) => {
     addPropertyRefines(data, ctx);
     refinePropertyRequiredInputs(data, ctx);
+    refinePresaleRightValues(data, ctx); // SR1225-43 — 가액기준 지역 권리의 가액(계산기 단건 route와 같은 refine)
     // F-5 · F-12 — 다건 ⑭가 옮기지 않는 서브객체 모드는 200 + 다른 세액 대신 400으로 거부한다.
     refineMultiUnsupported(data, ctx);
   });

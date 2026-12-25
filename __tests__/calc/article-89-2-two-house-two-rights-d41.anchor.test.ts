@@ -30,6 +30,7 @@ function e011(rights: Right[], houseOver: Record<string, unknown> = {}, top: Rec
       presaleRights: rights.map((r) => ({
         ...r,
         region: "non_capital",
+        rightValue: "500000000", // SR1225-43 — 가액기준 지역 권리는 가액이 필수(3억 초과라 결론 불변)
         ...(r.type === "redevelopment_right" ? { memberOrigin: "successor" } : {}),
       })),
       ...top,

@@ -22,6 +22,7 @@ import { DesignatedDistrictQuestion } from "@/components/calc/transfer/Designate
 import { rightRowDistrictAnswerUsed } from "@/lib/tax-engine/one-house/designated-district-undeclared";
 import { effectiveMemberOrigin } from "@/lib/calc/right-member-origin-scope";
 import { coInheritedRightShareInScope } from "@/lib/calc/inherited-presale-right-facts";
+import { presaleRightValueRequired } from "@/lib/calc/surcharge-price-criteria";
 import type { PresaleRightEntry } from "@/lib/stores/calc-wizard-store";
 import { isAddressReplaced } from "@/lib/calc/house-region";
 import { deriveHouseRegionFromCode } from "@/lib/calc/house-region";
@@ -52,6 +53,11 @@ interface Props {
   onConfirmedChange?: (confirmed: boolean) => void;
   /** 양도일 — 기존주택 원조합원 행의 §155①2호 가목(2019-12-17 체제) 칸을 열지 정한다(`originalMemberMoveInRelevant`) */
   transferDate?: string;
+  /**
+   * SR1225-43 — 가액기준 지역 권리의 가액을 필수로 보이는가(계산기 · 다주택 중과 판정 메뉴). 행마다 ⑧과 같은 술어
+   * (`presaleRightValueRequired`)로 정한다. 1주택 판정 메뉴는 넘기지 않는다.
+   */
+  askRightValue?: boolean;
 }
 
 export function PresaleRightsSection({
@@ -62,6 +68,7 @@ export function PresaleRightsSection({
   confirmed,
   onConfirmedChange,
   transferDate,
+  askRightValue,
 }: Props) {
   function add() {
     const entry: PresaleRightEntry = {
@@ -324,12 +331,20 @@ export function PresaleRightsSection({
                   </>
                 )}
               </div>
-              <CurrencyInput
-                label="가액(공급가격)"
-                value={r.rightValue ?? ""}
-                onChange={(v) => update(r.id, { rightValue: v })}
-                hint="분양권 공급가격/입주권 종전주택가격(사업시행계획인가 고시가 있은 날을 기준으로 한 가격 — 도시정비법 §74①5호) — 가액기준 지역(군·읍·면과 그 밖의 지방) 3억 이하 시 주택 수 제외 (원)"
-              />
+              <div data-field={`presaleRights.${idx}.rightValue`}>
+                <CurrencyInput
+                  label="가액(공급가격)"
+                  value={r.rightValue ?? ""}
+                  onChange={(v) => update(r.id, { rightValue: v })}
+                  // SR1225-43 — ⑧과 같은 술어로 필수 표시
+                  required={askRightValue === true && presaleRightValueRequired(r, primaryKind, transferDate)}
+                  hint={
+                    askRightValue === true && presaleRightValueRequired(r, primaryKind, transferDate)
+                      ? "가액기준 지역(군·읍·면과 그 밖의 지방)이면 꼭 입력하세요. 3억원 이하면 주택 수에서 빠집니다(소득세법 시행령 §167의4②). 분양권은 공급가격, 입주권은 종전주택가격(사업시행계획인가 고시가 있은 날을 기준으로 한 가격 — 도시정비법 §74①5호) (원)"
+                      : "분양권 공급가격/입주권 종전주택가격(사업시행계획인가 고시가 있은 날을 기준으로 한 가격 — 도시정비법 §74①5호) — 가액기준 지역(군·읍·면과 그 밖의 지방) 3억 이하 시 주택 수 제외 (원)"
+                  }
+                />
+              </div>
               <div className="space-y-1">
                 <span className="block text-caption text-muted-foreground font-medium">
                   소재지 (주소) <span className="text-muted-foreground">— 선택</span>
