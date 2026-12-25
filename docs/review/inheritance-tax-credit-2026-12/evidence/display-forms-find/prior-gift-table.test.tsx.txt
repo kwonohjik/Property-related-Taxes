@@ -1,0 +1,25 @@
+import { it, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { InheritanceFilingFormTable } from "@/components/calc/results/InheritanceFilingFormTable";
+import { SourceDataSummarySection } from "@/components/calc/results/source-summary/SourceDataSummarySection";
+import { HeirAllocationSummaryTable } from "@/components/calc/results/HeirAllocationSummaryTable";
+import { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { calcInheritanceTax, C1, C2, mkInput } from "./_gen";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+afterEach(cleanup);
+it("사전증여 명세 — 증여세 산출세액 칸", () => {
+  // 화면(상속 모드)에서 수증자를 고른 자연인 행이 저장하는 모양 — computedTax 없음
+  const g = { giftDate: "2022-03-01", isHeir: true, beneficiaryType: "heir", doneeId: "c1", doneeRelation: "lineal_descendant", giftAmount: 500_000_000, giftTaxPaid: autoComputePriorGiftTax(500_000_000, "lineal_descendant", "2022-03-01"), priorGiftTaxSource: "auto" } as unknown as PriorGift;
+  const barred = { ...g, doneeId: "c2", giftTaxTimeBarred: true } as PriorGift;
+  const input = mkInput({ deathDate: "2026-05-01", heirs: [C1, C2], items: [{ id: "a", category: "cash", name: "현금", marketValue: 3e9, heirAllocations: [{ heirId: "c1", amount: 1.5e9 }, { heirId: "c2", amount: 1.5e9 }] }] as never, gifts: [g, barred] });
+  const r = calcInheritanceTax(input);
+  console.log("⑧", validateInheritanceTaxInput(input), "giftTaxPaid", g.giftTaxPaid, "§28", r.creditDetail.giftTaxCredit, "결정", r.finalTax);
+  const cells = (el: HTMLElement) => [...el.querySelectorAll("tr")].map((tr) => [...tr.children].map((c) => (c.textContent ?? "").trim()).join(" | "));
+  const a = render(<InheritanceFilingFormTable priorGifts={[g, barred]} heirs={[C1, C2]} deathDate="2026-05-01" priorGiftAggregated={r.priorGiftAggregated} />);
+  cells(a.container).forEach((x) => console.log("명세:", x)); a.unmount();
+  const b = render(<SourceDataSummarySection deathDate="2026-05-01" heirs={[C1, C2]} estateItems={input.estateItems} priorGifts={[g, barred]} />);
+  cells(b.container).filter((x) => /증여|2022-03-01|소계/.test(x)).forEach((x) => console.log("요약:", x)); b.unmount();
+  const c = render(<HeirAllocationSummaryTable result={r} heirs={[C1, C2]} />);
+  cells(c.container).filter((x) => /증여세|공제할|사전증여세액공제|신고세액/.test(x)).forEach((x) => console.log("집계:", x)); c.unmount();
+});

@@ -1,0 +1,52 @@
+import { it } from "vitest";
+import { A, B, C, EOK, cash, fbStock, form, go, hist, importRows, pick, row, show, W } from "./g4h";
+
+const su = (date: string, v: number, extra: object = {}) => form("father", date, v, { specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: "35", specialTreatmentDonorAge: "65", ...extra });
+
+it("영리법인 2건 — 이력 vs 직접", async () => {
+  const h1 = await hist("h1", form("other", "2022-03-10", 3 * EOK)); show("h1", h1.r); console.log(h1.v8, h1.err);
+  const h2 = await hist("h2", form("other", "2024-06-10", 4 * EOK)); show("h2", h2.r); console.log(h2.v8, h2.err);
+  const { out, warnings } = importRows([h1.rec, h2.rec], "2026-06-01", { corp: ["h1", "h2"] });
+  console.log("warn", JSON.stringify(warnings));
+  const rows = out.flatMap((x) => x.rows).map((g) => pick(g, C));
+  rows.forEach((g) => console.log("행", row(g)));
+  await go("이력 법인 2건", rows, { heirs: [A, C], warn: 500 });
+  const man = rows.map((g) => ({ giftDate: g.giftDate, giftAmount: g.giftAmount, giftTaxPaid: 0, isHeir: false, beneficiaryType: "corporate", doneeId: "co" }));
+  await go("직접 법인 2건", man, { heirs: [A, C], warn: 500 });
+});
+
+it("창업 한도 초과 40억(2018) + 상속", async () => {
+  const h = await hist("ov", su("2018-06-01", 40 * EOK)); show("ov", h.r); console.log("⑧", h.v8, h.err);
+  const { out, warnings } = importRows([h.rec], "2026-06-01"); console.log("warn", JSON.stringify(warnings));
+  const rows = out.flatMap((x) => x.rows).map((g) => pick(g, A)); rows.forEach((g) => console.log("행", row(g)));
+  await go("한도초과", rows, { warn: 800 });
+});
+
+it("창업 2회차", async () => {
+  const h1 = await hist("s1", su("2018-06-01", 3 * EOK)); show("s1", h1.r);
+  const p1 = { giftDate: "2018-06-01", isHeir: true, giftAmount: 3 * EOK, giftTaxPaid: 0, donor: "father", specialTreatmentType: "startup", priorSpecialTaxPaid: 0 };
+  const h2 = await hist("s2", su("2020-06-01", 29 * EOK, { priorGifts: [p1] })); show("s2", h2.r); console.log("⑧", h2.v8, h2.err);
+  const { out, warnings } = importRows([h1.rec, h2.rec], "2026-06-01"); console.log("warn", JSON.stringify(warnings));
+  const rows = out.flatMap((x) => x.rows).map((g) => pick(g, A)); rows.forEach((g) => console.log("행", row(g)));
+  await go("2회차 둘 다", rows, { warn: 800 });
+  const only2 = rows.filter((g) => g.giftDate === "2020-06-01");
+  await go("2회차만", only2, { warn: 800 });
+});
+
+it("특례 + 대납", async () => {
+  const h = await hist("sd", su("2020-06-01", 10 * EOK, { donorPaysGiftTax: true, donorHasJointLiability: false })); console.log("⑧", h.v8, "status", h.status, h.err); show("sd", h.r);
+});
+
+it("비과세·부담부·재해손실", async () => {
+  const dl = (v: number, loss: number, extra: object = {}) => cash("d", v, { ...extra, giftDisasterLoss: { applied: true } });
+  void dl;
+  for (const [t, f] of [
+    ["부담부 5억-2억", form("father", "2020-03-01", 0, { giftItems: [{ id: "L", category: "real_estate_apartment", name: "아파트", marketValue: 5 * EOK, assumedDebtForGift: 2 * EOK }] })],
+  ] as const) {
+    const h = await hist(t, f); console.log("⑧", h.v8, h.err); show(t, h.r);
+    const { out, warnings } = importRows([h.rec], "2026-06-01"); console.log("warn", JSON.stringify(warnings));
+    const rows = out.flatMap((x) => x.rows).map((g) => pick(g, A)); rows.forEach((g) => console.log("행", row(g)));
+    await go(t, rows);
+  }
+});
+void B; void fbStock; void W;

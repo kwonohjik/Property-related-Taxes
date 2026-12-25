@@ -1,0 +1,39 @@
+/** 상한 구성 방식별 결정세액 — 엔진(Route)의 산출·할증·§28·법인 §28·유증 면제를 받아 §29·특례·§30 상한만 바꿔 다시 계산 */
+import { it } from "vitest";
+import { route, base, money, land, son, dau, gk, corp, dil, D26, corpGift, dilGift, startup, ST, W } from "./_h";
+const fl = Math.floor;
+const samples: Record<string, any> = {
+  "① 할증만(법인 없음) §29": base({ death: D26, heirs: [son, gk], items: [land("a", 3e9, { s: 3e9 }), money("b", 1e9, { g: 1e9 })], credit: { foreignTaxPaid: 2e9, foreignInheritanceTaxBase: 4e9 } }),
+  "② 법인§28+§29": base({ death: D26, heirs: [son, gk, corp], items: [money("c1", 2.5e9, { s: 1.5e9, g: 1e9 })], gifts: [corpGift(1e9, 2.4e8)], credit: { foreignTaxPaid: 2e9, foreignInheritanceTaxBase: 2.4e9 } }),
+  "③ 법인§28+특례": base({ death: D26, heirs: [son, gk, corp], items: [money("c1", 5e8, { s: 2e8, g: 3e8 })], gifts: [startup(3e9, 1.4e9), corpGift(1e9, 2.4e8)] }),
+  "④ 법인§28+§30": base({ death: D26, heirs: [son, gk, corp], items: [money("c1", 2e9, { s: 1e9, g: 1e9 })], gifts: [corpGift(5e8, 9e7)], credit: ST(9e8) }),
+  "⑤ 유증+§30 6억": base({ death: D26, heirs: [son, gk, corp], items: [money("c1", 3e9, { s: 1e9, g: 5e8, co: 1.5e9 })], credit: ST(6e8) }),
+  "⑥ 유증+§30 4억": base({ death: D26, heirs: [son, gk, corp], items: [money("c1", 3e9, { s: 1e9, g: 5e8, co: 1.5e9 })], credit: ST(4e8) }),
+  "⑦ 유증+§29 6억": base({ death: D26, heirs: [son, gk, corp], items: [money("c1", 3e9, { s: 1e9, g: 5e8, co: 1.5e9 })], credit: { foreignTaxPaid: 6e8, foreignInheritanceTaxBase: 2.4e9 } }),
+  "⑧ 유증+법인§28+아들§28+§29+§30": base({ death: D26, heirs: [son, dau, gk, corp], items: [money("c1", 4e9, { s: 1.5e9, d: 5e8, g: 1e9, co: 1e9 })], gifts: [corpGift(5e8, 9e7), { giftDate: "2020-09-01", isHeir: true, doneeId: "s", giftAmount: 5e8, giftTaxPaid: 8e7 }], credit: { foreignTaxPaid: 5e8, foreignInheritanceTaxBase: 1.5e9, ...ST(8e8) } }),
+  "⑨ 할증 없음 법인§28+§29": base({ death: D26, heirs: [son, corp], items: [money("c1", 2.5e9, { s: 2.5e9 })], gifts: [corpGift(1e9, 2.4e8)], credit: { foreignTaxPaid: 2e9, foreignInheritanceTaxBase: 2.4e9 } }),
+};
+for (const [t, input] of Object.entries(samples)) it(t, async () => {
+  const { v8, r, err } = await route(input);
+  if (!r) { console.log(t, v8, JSON.stringify(err).slice(0, 300)); return; }
+  const c = r.creditDetail, T = r.computedTax, S = r.generationSkipSurcharge, C = r.corporateExemption?.priorGiftCreditAmount ?? 0, M = (r.corporateExemption?.amount ?? 0) - C, G = c.giftTaxCredit;
+  const spP = c.specialTreatmentCredit + (c.specialTreatmentNonRefundable ?? 0);
+  const fP = Math.min(input.creditInput.foreignTaxPaid ?? 0, Number(BigInt(T) * BigInt(input.creditInput.foreignInheritanceTaxBase ?? 0) / BigInt(r.taxBase)));
+  const rP = c.shortTermReinheritDetail?.creditAmount ?? 0;
+  const dist = r.heirAllocationResult.distributableTax;
+  const fin = (sp: number, F: number, R: number, MM: number) => { const b = Math.max(0, T + S - C - MM - G - sp - F - R); return b - fl(b * 0.03 + 0.5); };
+  const run = (capFS: number, capR: number, m: "pre" | "post") => { // capFS=특례·§29 상한 총액, capR=§30 상한 총액
+    const sp = Math.min(spP, Math.max(0, capFS - G)), F = Math.min(fP, Math.max(0, capFS - G - sp)), R = Math.min(rP, Math.max(0, capR - G - sp - F));
+    const MM = m === "pre" ? M : fl(M * (dist - F - R) / dist);
+    return { sp, F, R, MM, x: fin(sp, F, R, MM) };
+  };
+  const f = (o: any) => `특례 ${W(o.sp)} §29 ${W(o.F)} §30 ${W(o.R)} 면제 ${W(o.MM)} → 결정 ${W(o.x)}`;
+  console.log(`[${t}] ⑧=${v8 ?? "통과"} 산출 ${W(T)} 할증 ${W(S)} 법인§28 ${W(C)} 유증면제 ${W(M)} §28 ${W(G)} | 신청 특례 ${W(spP)} §29 ${W(fP)} §30 ${W(rP)}
+    엔진(Route)             결정 ${W(r.finalTax)}  (특례 ${W(c.specialTreatmentCredit)} §29 ${W(c.foreignTaxCredit)} §30 ${W(c.shortTermReinheritCredit)})
+    0 현행 재현             ${f(run(T + S, T, "pre"))}
+    1 할증만 뺌             ${f(run(T, T, "pre"))}
+    2 법인§28만 뺌          ${f(run(T + S - C, T - C, "pre"))}
+    3 할증+법인§28 뺌       ${f(run(T - C, T - C, "pre"))}
+    4 3 + 유증면제도 뺌     ${f(run(T - C - M, T - C - M, "pre"))}
+    5 3 + 면제를 공제 뒤 세액으로 ${f(run(T - C, T - C, "post"))}`);
+});

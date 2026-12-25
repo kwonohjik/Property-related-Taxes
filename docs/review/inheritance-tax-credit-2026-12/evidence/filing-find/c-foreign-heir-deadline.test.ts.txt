@@ -1,0 +1,18 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { body, run } from "./_h";
+import { getInheritanceFilingDueDates, getSpouseDivisionDeadline, displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+it("상속인이 외국 주소 — 거주자 피상속인", async () => {
+  const d = "2025-01-10";
+  for (const dt of ["resident", "non_resident"] as const) {
+    const due = getInheritanceFilingDueDates(d, dt);
+    console.log(dt, due, "배우자 분할기한", getSpouseDivisionDeadline(due.filing), displayDueDate(due.filing));
+    for (const filed of ["2025-08-20", "2025-10-31", "2025-11-20", "2026-01-20", "2026-04-20"]) {
+      const x = await run(body({ deathDate: d, status: "late", fp: { lateFilingDate: filed }, decedentType: dt }));
+      console.log("  신고일", filed, "status", x.status, "⑧", x.v, "감면율", x.r?.filingPenaltyDetail?.reductionRate, "가산세", x.r?.underreportPenalty, "결정", x.r?.finalTax, "공제", x.r?.creditDetail?.filingCredit);
+    }
+  }
+});

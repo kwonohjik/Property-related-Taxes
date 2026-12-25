@@ -1,0 +1,31 @@
+import { it } from "vitest";
+import { route, W, K1, K2, gift, money } from "./rh";
+
+it("F3 §54 칸 vs 과세표준 직접 — 딸·아들, 아들 현금 8억, 딸 2019-05-01 증여 6억(§54 1억 → 과세표준 4.5억, 증여세 8천만)", async () => {
+  const base = gift({ doneeId: "k1", giftDate: "2019-05-01", giftAmount: 6e8, giftTaxPaid: 80_000_000, priorGiftTaxSource: "manual" });
+  await route("F3 (가) §54칸 1억", [K1, K2], [money("m", "k2", 8e8)], [base], { ded: { disasterLossDeduction: 1e8 } });
+  await route("F3 (나) 과세표준 4.5억", [K1, K2], [money("m", "k2", 8e8)], [{ ...base, giftTaxBase: 4.5e8, priorGiftTaxBaseInputMode: "manual" }]);
+  await route("F3 (다) 둘 다 없음", [K1, K2], [money("m", "k2", 8e8)], [base]);
+  // 한도가 걸리는 경우: 증여세를 1.4억(과세표준 대비 과다)으로
+  const hi = { ...base, giftTaxPaid: 140_000_000 };
+  await route("F3h (가)", [K1, K2], [money("m", "k2", 8e8)], [hi], { ded: { disasterLossDeduction: 1e8 } });
+  await route("F3h (나)", [K1, K2], [money("m", "k2", 8e8)], [{ ...hi, giftTaxBase: 4.5e8, priorGiftTaxBaseInputMode: "manual" }]);
+});
+it("F4 특례 비환급 고지 — 처·딸·아들, 현금 2억, 딸 가업승계 2019 20억(증여세 1.5억), 아들 2023 일반 2억(증여세 2천만)", async () => {
+  for (const sp of ["succession", "startup"]) {
+    const gs = [gift({ doneeId: "k1", giftDate: "2019-03-01", giftAmount: 20e8, giftTaxPaid: 1.5e8, specialTreatmentType: sp }), gift({ doneeId: "k2", giftDate: "2023-03-01", giftAmount: 2e8, giftTaxPaid: 2e7 })];
+    for (const to of ["w", "k1", "k2"]) await route(`F4 ${sp} 현금→${to}`, [W, K1, K2], [money("m", to, 2e8)], gs);
+  }
+});
+it("F5 채무 승계 — 처 없음, 딸·아들, 아들 현금 15억, 딸이 대출 4억 승계, 딸 2021 증여 8억(증여세 1.65억)", async () => {
+  const gs = [gift({ doneeId: "k1", giftAmount: 8e8, giftTaxPaid: 165_000_000 })];
+  const debt = (amt: number) => ({ extra: { debtItems: [{ id: "x", name: "대출", category: "financial", amount: amt, heirAllocations: [{ heirId: "k1", amount: amt }] }] } });
+  await route("F5 채무 0", [K1, K2], [money("m", "k2", 15e8)], gs);
+  await route("F5 채무 4억 딸", [K1, K2], [money("m", "k2", 15e8)], gs, debt(4e8));
+  await route("F5 채무 4억 딸 2000년", [K1, K2], [money("m", "k2", 15e8)], [gift({ doneeId: "k1", giftDate: "1996-01-01", giftAmount: 8e8, giftTaxPaid: 165_000_000 })], { ...debt(4e8), deathDate: "2000-06-01" });
+});
+it("F6 라벨 — 처·딸·사위(비상속인), 딸 현금 20억, 사위 2024 증여 2억(증여세 9천만 직접)", async () => {
+  const sil = { id: "sil", name: "사위", relation: "other", isHeir: false };
+  const x = await route("F6", [W, K1, sil], [money("m", "k1", 20e8)], [gift({ doneeId: "sil", isHeir: false, beneficiaryType: "non_heir", doneeRelation: "other_relative", giftDate: "2024-01-01", giftAmount: 2e8, giftTaxPaid: 9e7, priorGiftTaxSource: "manual" })]);
+  if (x) console.log("F6 labels", JSON.stringify((x.r.breakdown ?? []).concat(x.r.creditDetail?.breakdown ?? []).filter((b: any) => /§28/.test(b.label)).map((b: any) => [b.label, b.amount])));
+});

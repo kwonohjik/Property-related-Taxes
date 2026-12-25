@@ -1,0 +1,9 @@
+import { it } from "vitest";
+import { calculateDelayedPaymentPenalty } from "@/lib/tax-engine/transfer-tax-penalty";
+const d = (s: string) => new Date(s);
+it("양도·주식·증여 공용 함수 — 납부일 2026-06-30/07-01 경계", () => {
+  for (const [dl, p] of [["2024-07-31", "2024-08-01"], ["2024-07-31", "2025-07-31"], ["2026-05-31", "2026-06-30"], ["2026-05-31", "2026-07-01"]]) {
+    const r = calculateDelayedPaymentPenalty({ unpaidTax: 10_000_000, paymentDeadline: d(dl), actualPaymentDate: d(p) });
+    console.log("공용", dl, "→", p, r.elapsedDays, r.delayedPaymentPenalty, r.steps[0].formula);
+  }
+});

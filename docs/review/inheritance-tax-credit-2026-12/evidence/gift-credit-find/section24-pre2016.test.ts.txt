@@ -1,0 +1,11 @@
+import { it } from "vitest";
+import { run, dump, G, SP, CH, CH2, cash } from "./helpers";
+const p = (t: string, r: ReturnType<typeof run>) => console.log(t, JSON.stringify({ ...dump(r), lim: r.deductionDetail.deductionLimitDetail }, null, 0));
+it("§24 3호 단서(5억)는 2016.1.1. 신설 — 2015 상속개시, 과세가액 5억 이하", () => {
+  const g = [G({ giftDate: "2012-01-01", doneeId: "ch", doneeRelation: "lineal_descendant", giftAmount: 2e8, giftTaxPaid: 24_000_000 }),
+             G({ giftDate: "2012-01-01", doneeId: "ch2", doneeRelation: "lineal_descendant", giftAmount: 2e8, giftTaxPaid: 24_000_000 })];
+  for (const d of ["2015-06-01", "2015-12-31", "2016-01-01"]) p(d + " 4.95억", run([SP, CH, CH2], [cash("a", "sp", 1e8)], g, { deathDate: d }));
+  for (const d of ["2015-06-01"]) p(d + " 5.05억", run([SP, CH, CH2], [cash("a", "sp", 1.1e8)], g, { deathDate: d }));
+  // 제척기간 만료·증여세 없음
+  p("2015 단독 4억", run([CH], [cash("a", "ch", 1e8)], [G({ giftDate: "2012-01-01", doneeId: "ch", doneeRelation: "lineal_descendant", giftAmount: 4e8, giftTaxPaid: 64_000_000 })], { deathDate: "2015-06-01" }));
+});

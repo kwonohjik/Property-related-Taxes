@@ -1,0 +1,30 @@
+/** probe(재판정): CRD2612-entry-journey-03 — §29 잔액 제한 × 세대생략 할증 (리뷰 전용) */
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { mk, cash, run, line, n } from "../entry-journey-find/_h";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+const h = (o: object) => o as unknown as Heir;
+const A = h({ id: "a", relation: "child", name: "가", birthDate: "1960-01-01" });
+const GK = h({ id: "gk", relation: "legatee", name: "손", birthDate: "1995-01-01", isHeir: false, isGenerationSkipBeneficiary: true });
+const items = [cash("e1", 2e9, [["a", 1.2e9], ["gk", 0.8e9]])];
+const show = async (t: string, credit: object, heirs = [A, GK], its = items) => {
+  const x = await run(mk({ deathDate: "2026-03-10", heirs, items: its, credit }));
+  console.log(`[${t}]`, line(x));
+  const c = x.r?.creditDetail;
+  console.log("    한도", n(c?.foreignCreditDetail?.creditLimit), "echo공제", n(c?.foreignCreditDetail?.creditAmount), "§29−산출", n((c?.foreignTaxCredit ?? 0) - (x.r?.computedTax ?? 0)));
+  console.log("    breakdown", JSON.stringify(c?.breakdown?.filter((s) => /외국|한도/.test(s.label)).map((s) => [s.label, s.amount, s.note])));
+  console.log("    warnings", JSON.stringify(x.r?.warnings ?? []));
+  for (const p of Object.values(x.r?.heirAllocationResult?.perHeir ?? {})) console.log(`     ${p.heirId} ⑪=${n(p.computedTaxShare)} 할증=${n(p.generationSkipSurcharge)} oth=${n(p.otherCreditShare)} ⑬=${n(p.preFilingCreditTax)} ⑮=${n(p.finalTax)}`);
+};
+it("§29 × 할증", async () => {
+  await show("0 공제 없음", {});
+  await show("1 외국 8억 · 국외과표 20억", { foreignTaxPaid: 800_000_000, foreignInheritanceTaxBase: 2_000_000_000 });
+  await show("2 외국 8억 · 국외과표 14.95억(=과표)", { foreignTaxPaid: 800_000_000, foreignInheritanceTaxBase: 1_495_000_000 });
+  await show("3 외국 8억 · 국외과표 14.96억(1원 넘김 근처)", { foreignTaxPaid: 800_000_000, foreignInheritanceTaxBase: 1_496_000_000 });
+  await show("4 §30만 크게", { shortTermReinheritPriorDeathDate: "2025-06-01", shortTermReinheritTaxPaid: 1e10, shortTermReinheritAssets: [{ name: "x", priorValue: 1e10 }], shortTermReinheritPriorEstateValue: 1e10 });
+  await show("5 할증 없음(자녀만) 외국 8억 · 국외과표 20억", { foreignTaxPaid: 800_000_000, foreignInheritanceTaxBase: 2_000_000_000 }, [A], [cash("e1", 2e9, [["a", 2e9]])]);
+});

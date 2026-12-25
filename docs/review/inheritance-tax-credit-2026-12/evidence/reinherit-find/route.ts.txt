@@ -1,0 +1,23 @@
+import { vi } from "vitest";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+void vi;
+export const H: any = { id: "h1", relation: "child", name: "자녀", birthDate: "1980-01-01" };
+export const mk = (deathDate: string, credit: any, x: any = {}): any => ({
+  decedentType: "resident", deathDate,
+  estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 3e9 }],
+  preGiftsWithin10Years: [], heirs: [H], deductionInput: { heirs: [H] },
+  creditInput: { isFiledOnTime: true, ...credit }, ...x,
+});
+export async function run(body: any) {
+  const v8 = validateInheritanceTaxInput(body as any);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  return { v8, status: res.status, json, r: json.result as any };
+}
+export const line = (label: string, o: any) => {
+  const c = o.r?.creditDetail;
+  console.log(`[${label}] ⑧=${o.v8} status=${o.status} ${o.status === 200 ? `과세가액=${o.r.taxableEstateValue} 산출=${o.r.computedTax} §28=${c.giftTaxCredit} §29=${c.foreignTaxCredit} §30=${c.shortTermReinheritCredit} §69=${c.filingCredit} 결정=${o.r.finalTax} warn=${JSON.stringify(o.r.warnings ?? [])}` : JSON.stringify(o.json).slice(0, 300)}`);
+};

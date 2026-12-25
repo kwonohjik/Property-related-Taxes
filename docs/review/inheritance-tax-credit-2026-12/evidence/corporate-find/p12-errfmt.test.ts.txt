@@ -1,0 +1,6 @@
+import { it } from "vitest";
+import { formatInheritanceApiError } from "@/components/calc/InheritanceTaxFormErrors";
+it("fmt", () => {
+  console.log("성명 빈칸 →", formatInheritanceApiError({ error: "입력값이 올바르지 않습니다.", issues: [{ path: ["heirs", "1", "shareholders", "0", "name"], message: "Too small: expected string to have >=1 characters", code: "too_small" }, { path: ["deductionInput", "heirs", "1", "shareholders", "0", "name"], message: "Too small: expected string to have >=1 characters", code: "too_small" }] } as never));
+  console.log("합 160% →", formatInheritanceApiError({ error: "입력값이 올바르지 않습니다.", issues: [{ path: ["heirs", "1", "shareholders"], message: "주주 지분율 합이 100%를 초과합니다 (외부 주주분 제외).", code: "custom" }] } as never));
+});

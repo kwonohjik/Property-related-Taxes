@@ -1,0 +1,46 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { mk, cash, run, line, n } from "./_h";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+const h = (o: object) => o as unknown as Heir;
+const g = (o: object) => o as unknown as PriorGift;
+const A = h({ id: "a", relation: "child", name: "가", birthDate: "1960-01-01" });
+const B = h({ id: "b", relation: "child", name: "나", birthDate: "1962-01-01" });
+const C = h({ id: "c", relation: "corporate", name: "법인", isForProfit: true, isHeir: false });
+const minus = (d: string, y: number) => `${Number(d.slice(0, 4)) - y}${d.slice(4)}`;
+it("비거주자 5억 경계 × 2016", async () => {
+  for (const d of ["2015-12-31", "2016-01-01", "2026-03-10"])
+    for (const est of [300_000_000, 300_000_001]) {
+      const x = await run(mk({ deathDate: d, heirs: [A, B], items: [cash("e1", est)], extra: { decedentType: "non_resident" },
+        gifts: [g({ giftDate: minus(d, 2), isHeir: true, doneeId: "a", doneeRelation: "lineal_descendant", beneficiaryType: "heir", giftAmount: 200_000_000, giftTaxPaid: 24_000_000 })] }));
+      console.log(d, est, line(x));
+    }
+});
+it("과세최저한 — 비거주자 기초공제 2억 + n", async () => {
+  for (const d of ["2003-12-31", "2004-01-01"])
+    for (const over of [199_999, 200_000, 499_999, 500_000]) {
+      const x = await run(mk({ deathDate: d, heirs: [A, B], items: [cash("e1", 200_000_000 + over)], extra: { decedentType: "non_resident" },
+        credit: { foreignTaxPaid: 0, shortTermReinheritPriorDeathDate: minus(d, 1), shortTermReinheritTaxPaid: 10_000_000, shortTermReinheritAssets: [{ name: "x", priorValue: 1e8 }], shortTermReinheritPriorEstateValue: 1e9, ...(d < "2020" ? { shortTermReinheritPriorTaxEquivalent: 0 } : {}) } }));
+      console.log(d, over, line(x));
+    }
+});
+it("구 §28② 묶임 — 2000.12.31/2001.1.1", async () => {
+  for (const d of ["1997-01-01", "2000-12-31", "2001-01-01"]) {
+    const gifts = [g({ giftDate: minus(d, 1), isHeir: true, doneeId: "a", doneeRelation: "lineal_descendant", beneficiaryType: "heir", giftAmount: 1_000_000_000, giftTaxPaid: 900_000_000 })];
+    const x = await run(mk({ deathDate: d, heirs: [A, B], items: [cash("e1", 1_005_000_000)], gifts }));
+    console.log(d, line(x));
+    for (const p of Object.values(x.r?.heirAllocationResult?.perHeir ?? {})) console.log("   ", p.heirId, "⑪", n(p.computedTaxShare), "⑫b", n(p.priorGiftCreditLimit), "⑫c", n(p.priorGiftCredit), "⑬", n(p.preFilingCreditTax));
+  }
+});
+it("영리법인 90% + 네 공제 — 별지9호 ㉘·㉕", async () => {
+  const hs = [A, C];
+  const x = await run(mk({ deathDate: "2026-03-10", heirs: hs, items: [cash("e1", 4e9, [["c", 3.6e9], ["a", 0.4e9]])],
+    credit: { foreignTaxPaid: 3e8, foreignInheritanceTaxBase: 4e8 } }));
+  const v = buildFilingForm9Data(x.r!, hs, "2026-03-10").values;
+  console.log(line(x), JSON.stringify(v), x.r!.heirAllocationResult!.otherCreditUnallocated);
+});

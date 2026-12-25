@@ -1,0 +1,43 @@
+import { describe, it, vi } from "vitest";
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/lib/storage/use-auto-save-calculation", async (orig) => ({
+  ...(await orig<typeof import("@/lib/storage/use-auto-save-calculation")>()),
+  useAutoSaveCalculation: () => ({ savedId: null, status: "idle" }),
+}));
+vi.mock("@/components/calc/results/InheritanceTaxResultView", () => ({ InheritanceTaxResultView: () => <div data-testid="probe-result" /> }));
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { screen, fireEvent, within } from "@testing-library/react";
+import { baseForm, runForm, show } from "./harness";
+const type = (el: HTMLElement, v: string) => fireEvent.change(el, { target: { value: v } });
+const group = () => screen.getByTestId("step4-group-credit");
+const setPrior = (y: string, m: string, d: string) => { const l = screen.getByText("1차(전의) 상속개시일"); let n: HTMLElement | null = l; while (n && !n.querySelector('[aria-label="연도"]')) n = n.parentElement; const b = within(n!); type(b.getByLabelText("연도"), y); type(b.getByLabelText("월"), m); type(b.getByLabelText("일"), d); };
+const FX = { foreignTaxPaid: "50,000,000", foreignInheritanceTaxBase: "500,000,000" };
+describe("P6", () => {
+  it.each([
+    ["비거주자 × §29", { decedentType: "non_resident", ...FX }],
+    ["거주자 × §29", FX],
+    ["1997.6. 개시 × §29", { deathDate: "1997-06-01", ...FX }],
+    ["옛 이력 연수 12", { shortTermReinheritYears: "12", shortTermReinheritTaxPaid: "200000000" }],
+    ["옛 이력 연수 3·산출세액만", { shortTermReinheritYears: "3", shortTermReinheritTaxPaid: "200000000" }],
+    ["소수 문자열 이력", { foreignTaxPaid: "50000000.5", foreignInheritanceTaxBase: "500000000.7", shortTermReinheritPriorDeathDate: "2020-06-01", shortTermReinheritTaxPaid: "200000000.9" }],
+    ["§30 2003~2019 상당액 빈칸", { deathDate: "2015-06-01", shortTermReinheritPriorDeathDate: "2010-06-01", shortTermReinheritTaxPaid: "200000000", shortTermReinheritPriorEstateValue: "4000000000", shortTermReinheritAssets: [{ name: "a", value: "1000000000" }] }],
+    ["§30 2003~2019 상당액 0", { deathDate: "2015-06-01", shortTermReinheritPriorDeathDate: "2010-06-01", shortTermReinheritTaxPaid: "200000000", shortTermReinheritPriorEstateValue: "4000000000", shortTermReinheritPriorTaxEquivalent: "0", shortTermReinheritAssets: [{ name: "a", value: "1000000000" }] }],
+    ["§30 2003~2019 재산행 이름만", { deathDate: "2015-06-01", shortTermReinheritPriorDeathDate: "2010-06-01", shortTermReinheritTaxPaid: "200000000", shortTermReinheritPriorEstateValue: "4000000000", shortTermReinheritPriorTaxEquivalent: "0", shortTermReinheritAssets: [{ name: "a", value: "" }] }],
+    ["개시일을 2024로 바꾼 뒤 남은 상당액", { shortTermReinheritPriorDeathDate: "2020-06-01", shortTermReinheritTaxPaid: "200000000", shortTermReinheritPriorEstateValue: "4000000000", shortTermReinheritPriorTaxEquivalent: "100000000", shortTermReinheritAssets: [{ name: "a", value: "1000000000" }] }],
+    ["무신고 표지 + 정기신고 표지(모순 이력)", { isFiledOnTime: true, isUnfiled: true }],
+  ] as [string, any][])("%s", async (l, x) => { show(l, await runForm(baseForm(x))); }, 30_000);
+  it("옛 이력(연수 4·분자 10억·분모 40억)에 1차 개시일만 새로 입력", async () => {
+    show("옛 이력 + 날짜 입력", await runForm(baseForm({ shortTermReinheritYears: "4", shortTermReinheritTaxPaid: "200000000", shortTermReinheritAssetValue: "1000000000", shortTermReinheritPriorEstateValue: "4000000000" } as any), { beforeCalc: () => {
+      setPrior("2020", "6", "1"); console.log("재상속분 가액 칸:", within(group()).queryAllByLabelText("재상속분 가액").length, "| 1,000,000,000 표시:", group().textContent!.includes("1,000,000,000"));
+    } }));
+  }, 30_000);
+});

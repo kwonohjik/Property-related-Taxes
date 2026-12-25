@@ -1,0 +1,17 @@
+import { it } from "vitest";
+import { run, dump, G, SP, CH, CH2, cash } from "./helpers";
+import { startupTaxCreditCitation, familyBusinessAppliesStartupCitation, startupAggregationCitation } from "@/lib/tax-engine/special-treatment-citation";
+import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
+const p = (t: string, r: ReturnType<typeof run>) => { const d = dump(r); console.log("ET", t, JSON.stringify({ taxable: d.taxable, ded: d.ded, taxBase: d.taxBase, computed: d.computed, gift: d.gift, special: d.special, final: d.final, s15: d.s15 })); };
+it("5억 경계(2016 이후) — 비거주자로 과세표준을 남긴다", () => {
+  const nr = { extra: { decedentType: "non_resident" } };
+  const g = [G({ doneeId: "ch", giftDate: "2024-01-01", giftAmount: 1.5e8, giftTaxPaid: 1e7 })];
+  p("5억", run([SP, CH], [cash("a", "sp", 3.5e8)], g, nr)); p("5억+1", run([SP, CH], [cash("a", "sp", 3.5e8 + 1)], g, nr));
+  const s = [G({ doneeId: "ch", giftDate: "2010-01-01", giftAmount: 5.5e8, giftTaxPaid: 5e6, specialTreatmentType: "startup" })];
+  p("특례 10년 초과 가산·5억 초과", run([SP, CH], [cash("a", "sp", 20e8)], s));
+  // 만료 + 정상 혼합 (한 사람 2회)
+  const m = (b: boolean) => [G({ doneeId: "ch", giftDate: "2018-01-01", giftAmount: 6e8, giftTaxBase: 5.5e8, giftTaxPaid: 1.05e8, ...(b ? { giftTaxTimeBarred: true } : {}) }), G({ doneeId: "ch", giftDate: "2022-01-01", giftAmount: 4e8, giftTaxBase: 4e8, giftTaxPaid: 1.2e8 })];
+  p("혼합 만료 없음", run([SP, CH], [cash("a", "sp", 20e8)], m(false))); p("혼합 1회 만료", run([SP, CH], [cash("a", "sp", 20e8)], m(true)));
+  console.log("ET cite", ["2019-12-31", "2020-01-01", "2022-12-31", "2023-01-01", "2023-12-31", "2024-01-01"].map((d) => [d, startupAggregationCitation(d), startupTaxCreditCitation(d), familyBusinessAppliesStartupCitation(d)].join(" ")).join(" | "));
+  console.log("ET cut", [["2016-05-21", true], ["2016-05-20", true], ["2021-05-21", false], ["2021-05-20", false]].map(([d, h]) => `${d}/${h}=${isWithin13Cutoff(G({ giftDate: d as string, isHeir: h as boolean }), "2026-05-21")}`).join(" "));
+});

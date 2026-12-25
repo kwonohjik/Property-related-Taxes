@@ -1,0 +1,13 @@
+import { it } from "vitest";
+import { body, child, corpCard, plot, route, w } from "./rh";
+it("05-B 증여만 받은 비영리법인 × 세대생략 할증", async () => {
+  const D = "2026-08-01";
+  const gs = { id: "g", relation: "legatee", name: "손녀", birthDate: "1998-03-03", isGenerationSkipBeneficiary: true };
+  const items = [plot("A", 900_000_000, [["k", 900_000_000]]), plot("B", 600_000_000, [["g", 600_000_000]])];
+  const g = (over = {}) => ({ giftDate: "2024-02-01", giftAmount: 400_000_000, giftTaxBase: 400_000_000, giftTaxPaid: 70_000_000, isHeir: false, beneficiaryType: "legatee", ...over });
+  const line = (t: string, x: any) => console.log(`${t}: status ${x.status} 산출 ${w(x.r?.computedTax)} 할증 ${w(x.r?.generationSkipSurcharge)} 분모 ${w(x.r?.generationSkipDetail?.denominator)} 결정 ${w(x.r?.finalTax)} | ${Object.entries<any>(x.r?.heirAllocationResult?.perHeir ?? {}).map(([id, p]) => `${id}:${p.isTaxPayer}/${w(p.finalTax)}`).join(" ")}`);
+  line("비영리법인 카드", await route(body(D, [child("k"), gs, corpCard("n", [], false)], items, [g({ doneeId: "n" })])));
+  line("기타(비상속인) 카드", await route(body(D, [child("k"), gs, { id: "n", relation: "other", name: "재단", birthDate: "1975-01-01", isHeir: false }], items, [g({ doneeId: "n" })])));
+  line("수증자 미선택 행", await route(body(D, [child("k"), gs], items, [g({ manualDoneeName: "재단" })])));
+  line("영리법인 카드(대조)", await route(body(D, [child("k"), gs, corpCard("n")], items, [{ ...g({ doneeId: "n" }), giftTaxPaid: 0, beneficiaryType: "corporate", corporateGiftComputedTax: 70_000_000 }])));
+});
