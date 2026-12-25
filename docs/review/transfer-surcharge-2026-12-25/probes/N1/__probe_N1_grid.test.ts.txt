@@ -1,0 +1,43 @@
+import { it, vi, expect } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
+import { form, post, prog, ids, out, type Answer, type J } from "./__probe_N1_lib";
+
+const DATES = ["2026-05-09", "2026-05-10", "2026-12-31", "2027-01-01", "2027-12-31", "2028-01-01", "2028-12-31", "2029-01-01"];
+function expAddon(d: string, n: 2 | 3, h: Answer, f: Answer): { addon: number; ref?: number } {
+  const base = n === 2 ? .2 : .3;
+  if (d < "2026-05-10") return { addon: 0 };
+  if (d >= "2029-01-01") return { addon: base };
+  const relief = d >= "2028-01-01" ? (n === 2 ? .1 : .15) : (n === 2 ? .05 : .1);
+  const a = d < "2027-01-01" ? [h || "unknown", f || "unknown"] : [h || "unknown"];
+  if (a.includes("no")) return { addon: base };
+  if (a.every((x) => x === "yes")) return { addon: relief };
+  return { addon: base, ref: relief };
+}
+it("격자 — 단건·다건(1건) × 연도 경계 × 2/3주택 × 답 × 신고시기", async () => {
+  let n = 0; const bad: string[] = []; const sample: string[] = [];
+  for (const d of DATES) for (const k of [2, 3] as const) for (const h of ["yes", "no", "unknown", ""] as Answer[]) for (const f of ["yes", "no", "unknown", ""] as Answer[]) {
+    if (d >= "2027-01-01" && f !== "yes" && f !== "") continue;
+    const fm = form([h], { transferDate: d, filedFrom2027: f }, {}, k - 1);
+    const s = (await post(SINGLE, buildTransferTaxRequestBody(fm))).result;
+    const m = await post(MULTI, { taxYear: +d.slice(0, 4), annualBasicDeductionUsed: 0, properties: [{ ...buildPropertyPayload(fm), propertyId: "p1", propertyLabel: "p1" }] });
+    const e = expAddon(d, k, h, f);
+    const base = e.addon === 0 ? 500e6 - Math.floor(500e6 * .24) - 2.5e6 : 497.5e6;
+    const tax = prog(base, e.addon); const local = Math.floor(prog(base, e.addon === 0 ? 0 : (k === 2 ? .2 : .3)) / 10);
+    const ref = e.ref ? prog(base, e.ref) : undefined;
+    for (const [name, r] of [["단건", s], ["다건", m]] as [string, J][]) {
+      n++;
+      const got = [r.calculatedTax, r.localIncomeTax, r.surchargeReliefReference?.determinedTax];
+      if (JSON.stringify(got) !== JSON.stringify([tax, local, ref])) bad.push(`${name} ${d} ${k}주택 h=${h} f=${f} got=${got} exp=${[tax, local, ref]}`);
+      const hasUn = ids(r).includes("surcharge_relief"), hasAp = ids(r).includes("surcharge_relief_applied");
+      if (hasUn !== !!ref || hasAp !== (e.addon > 0 && e.addon !== (k === 2 ? .2 : .3))) bad.push(`고지 ${name} ${d} ${k} h=${h} f=${f} ids=${ids(r)}`);
+    }
+    if (h === "yes" && (f === "yes")) sample.push(`${d} ${k}주택 ${s.calculatedTax}/${s.localIncomeTax}`);
+  }
+  out("grid", { n, bad: bad.length, list: bad.slice(0, 40), sample });
+  expect(1).toBe(1);
+}, 60000);

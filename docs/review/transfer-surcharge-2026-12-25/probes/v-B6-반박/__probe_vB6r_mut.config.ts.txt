@@ -1,0 +1,27 @@
+/** v-B6-반박 뮤턴트 — 소스는 건드리지 않고 변환 단계에서만 바꾼다. MUT=A08|A10|S05 */
+import fs from "fs";
+import base from "../vitest.config";
+const MUTS: Record<string, { file: string; find: string; replace: string }> = {
+  A08: { file: "lib/tax-engine/data/multi-house-surcharge-rate-history.ts", find: 'transferDate >= new Date("2026-05-10") && transferDate < new Date("2027-01-01")', replace: 'transferDate >= new Date("2026-05-11") && transferDate < new Date("2027-01-01")' },
+  A10: { file: "lib/tax-engine/data/multi-house-surcharge-rate-history.ts", find: 'transferDate >= new Date("2026-05-10") && transferDate < new Date("2027-01-01")', replace: 'transferDate >= new Date("2026-05-10") && transferDate < new Date("2026-12-31")' },
+  S05: { file: "lib/tax-engine/transfer-amendment-2027.ts", find: 'calculate({ ...asset, surchargeReliefHouse: "yes", filedFrom2027: "yes" })', replace: 'calculate({ ...asset, surchargeReliefHouse: "yes" })' },
+};
+const id = process.env.MUT ?? "";
+const m = MUTS[id];
+const MARK = `<scratchpad>/vB6r_mut_${id}.marker`;
+const plugin = {
+  name: "vb6r-mut",
+  enforce: "pre" as const,
+  transform(code: string, fid: string) {
+    if (!m || !fid.split("?")[0].endsWith("/" + m.file)) return undefined;
+    const n = code.split(m.find).length - 1;
+    fs.appendFileSync(MARK, `${n === 1 ? "OK" : "BAD " + n}\n`);
+    if (n !== 1) throw new Error(`mutant ${id}: find ${n}회`);
+    return code.replace(m.find, () => m.replace);
+  },
+};
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const c = base as any;
+c.test.projects = c.test.projects.map((p: any) => ({ ...p, plugins: [plugin, ...(p.plugins ?? [])] }));
+c.test.experimental = { ...(c.test.experimental ?? {}), fsModuleCache: false };
+export default c;

@@ -1,0 +1,11 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, MIX, LAND, BGM, type J } from "./__probe_G1_lib";
+const log = logger("03_companion_notice");
+const gift = (o: J = {}): J => ({ acquisitionCause: "gift", fixedAcquisitionPrice: "500000000", acquisitionDate: "2010-06-01", donorAcquisitionDate: "1995-01-01", giftDonorRelation: "lineal", giftSameHousehold: "no", giftDonorHouseholdAtGift: "", mixedHousingGiftValueOverride: "350000000", mixedCommercialGiftValueOverride: "150000000", ...o });
+const L = { ...LAND(), assetId: "asset-land1" };
+it("컴패니언 위기취득 증여 고지", async () => {
+  for (const [n, a] of [["토지+주택", HOUSE({ ...gift(), assetId: "c-h", assetLabel: "둘째" })], ["토지+겸용", MIX({ ...gift(), assetId: "c-m", assetLabel: "둘째" })], ["토지+주택 same", HOUSE({ ...gift({ giftDonorHouseholdAtGift: "same" }), assetId: "c-h" })], ["토지+겸용 same", MIX({ ...gift({ giftDonorHouseholdAtGift: "same" }), assetId: "c-m" })], ["토지+겸용BG", MIX({ ...BGM(), ...gift(), assetId: "c-b" })]] as [string, J][]) {
+    const f = mk({ assets: [L, a] }); const x = await run(f); const s = sum(x);
+    log(`[${n}] iss=${JSON.stringify(issues(f))}\n  sentHH=${JSON.stringify(x.body?.companionAssets?.[0]?.giftDonorHouseholdAtGift)} ${line(s).slice(0, 500)}\n  crisisFlags=${JSON.stringify((x.data?.aggregated?.properties ?? []).map((p: J) => [p.propertyId, p.rateSurchargeStatutoryExcluded]))}\n  W=${JSON.stringify((s.w ?? []).map((w: string) => w.slice(0, 200)))}`);
+  }
+}, 60000);

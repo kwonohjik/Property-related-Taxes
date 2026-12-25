@@ -39,7 +39,7 @@ function land(id: string, value: number, allocs: { heirId: string; amount: numbe
   return { id, category: "real_estate_land", name: `토지${id}`, marketValue: value, heirAllocations: allocs };
 }
 
-/** 화면 경로와 같게 §24 「상속인 외 유증액」을 영리법인 배분 합으로 넣는다(suggestLegateeAmountNonHeir). */
+/** 화면 경로와 같게 §24 「상속인 외 유증액」을 영리법인 배분 합으로 넣는다(section24-bequest). */
 function input(heirs: Heir[], estateItems: EstateItem[], over: Partial<InheritanceTaxInput> = {}): InheritanceTaxInput {
   const nonHeirIds = new Set(heirs.filter((h) => h.relation === "corporate").map((h) => h.id));
   const legatee = estateItems
@@ -85,16 +85,19 @@ describe("영리법인 유증 §3의2② — 교재 사례 (C-1)", () => {
     const pay = Object.fromEntries((d?.shareholderPayments ?? []).map((p) => [p.shareholderId, p.paymentAmount]));
     expect(pay).toEqual({ gap: 15_600_000, eul: 11_700_000 });
   });
-  it("C-1e 경고: 지분상당액 신고세액공제 미적용은 §69①·별지 9호 ㊲ 근거로 확정(V-6) · D-5 상한은 음수 사례만 «확인 필요»(V-3)", () => {
+  it("C-1e 경고: 지분상당액 신고세액공제 미적용은 §69①·별지 9호 ㊲ 근거로 확정(V-6) · 순재산 음수(갑 −500만) 처리는 «확인 필요»(V-3)", () => {
     const share = r.warnings?.find((w) => w.includes("지분상당액"));
     expect(share).toContain("신고세액공제를 적용하지 않습니다");
     expect(share).toContain("§69①");
     expect(share).not.toContain("확인 필요");
-    const cap = r.warnings?.find((w) => w.includes("비율 상한 100%"));
+    // 2026-12-25 사용자 결정(N-06): 갑의 다목(0 − 장례비 500만)을 0으로 보고 넘는 금액을 비율로 나눈다 — 종전 「비율 상한 100%」 경고를 대신한다
+    const cap = r.warnings?.find((w) => w.includes("영리법인 유증분 면제세액이 이 방식에 따라 달라집니다"));
+    expect(cap).toContain("넘는 금액 5,000,000원");
     expect(cap).toContain("확인 필요");
     // V-3 재조사(2026-11-30): 순재산 0 사례 근거(재삼46014-434)를 밝히고 «확인 필요»는 음수 사례로 좁힌다
     expect(cap).toContain("재삼46014-434");
     expect(cap).toContain("순재산이 음수인 경우");
+    expect(r.warnings?.some((w) => w.includes("비율 상한 100%"))).toBe(false);
   });
 });
 

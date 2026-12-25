@@ -23,6 +23,7 @@ import { MIXED_USE } from "@/lib/tax-engine/legal-codes/transfer-mixed-use";
 import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { mixedPartLthdRates } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedPartLthdRateText } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { AmendmentResultCard } from "@/components/calc/results/transfer/AmendmentResultCard";
 import { MixedUseExpropriationValuationCard } from "@/components/calc/results/mixed-use/MixedUseExpropriationValuationCard";
 import { MixedSec163_9ComparisonCard } from "@/components/calc/results/mixed-use/MixedSec163_9ComparisonCard";
@@ -72,6 +73,7 @@ import {
 } from "@/components/calc/results/mixed-use/MixedUseResultCardParts";
 import { withMixedIncidentalNote } from "./mixed-use-incidental-text";
 import { incidentalLabel } from "./mixed-use-incidental-text";
+import { mixedUseConversionDenominator } from "@/components/calc/results/transfer/conversion-denominator-label";
 
 interface Props {
   breakdown: MixedUseGainBreakdown;
@@ -123,6 +125,9 @@ export function MixedUseCalculationSections({
   const nonDeemedAcqTerm = isAppraisalSalesAcq ? "취득가액" : "환산취득가액";
   // 새 안분(계약서 구분·감정가액) + 환산 — 엔진이 토지·건물 파트별로 환산한다(Q-8). 그 경우만 산식을 바꾼다(M-2).
   const perPartConversion = breakdown.saleSplit && !isDeemedAcq && !isAppraisalSalesAcq ? breakdown.saleSplit : undefined;
+  // 환산 산식의 분모 — 공익수용이면 낮춘 값(V-17). 양도가액 안분 행은 원래 기준시가 그대로다.
+  const housingDen = mixedUseConversionDenominator("housing", a.housingStandardPrice, breakdown.expropriationDetail);
+  const commercialDen = mixedUseConversionDenominator("commercial", a.commercialStandardPrice, breakdown.expropriationDetail);
 
   /** §163⑨ 의제 취득가액 문구 — 주택분·상가분 공용. 평가 기준일은 증여 취득이면 증여일(R-c02-05). */
   const deemedAcqBase = (d: NonNullable<typeof h.inheritedAcquisitionDetail>, phdMax: boolean) => {
@@ -172,7 +177,7 @@ export function MixedUseCalculationSections({
                             (h.acqHousingStandardPrice ?? 0) > 0 ? "" : " (미공시)"
                           }`
                     }
-                    bottom={`양도시 개별주택공시가격 ${fmtPlain(a.housingStandardPrice)}`}
+                    bottom={`양도시 개별주택공시가격${housingDen.suffix} ${fmtPlain(housingDen.denominator)}`}
                   />
                 </FLine>
               );
@@ -537,8 +542,10 @@ export function MixedUseCalculationSections({
                       ? " ※ 다른 보유 주택 목록 미입력 — 「세대 보유 주택 수」로 판정한 근사입니다."
                       : "")
                   : rates
-                    ? `토지분 ${fmtPlain(rates.land.echo.taxableGain)} × ${fmtPct(rates.land.echo.longTermRate)} = ${fmtPlain(rates.land.echo.longTermDeduction)}` +
-                      ` + 건물분 ${fmtPlain(rates.building.echo.taxableGain)} × ${fmtPct(rates.building.echo.longTermRate)} = ${fmtPlain(rates.building.echo.longTermDeduction)}` +
+                    ? (rates.land.echo.rental97Lthd || rates.building.echo.rental97Lthd
+                        ? `토지분 ${mixedPartLthdExpr(rates.land.echo)} + 건물분 ${mixedPartLthdExpr(rates.building.echo)} (조특법 ${rates.land.echo.rental97Lthd?.kind === "additional" || rates.building.echo.rental97Lthd?.kind === "additional" ? "§97의4" : "§97의3"} 특례)`
+                        : `토지분 ${fmtPlain(rates.land.echo.taxableGain)} × ${fmtPct(rates.land.echo.longTermRate)} = ${fmtPlain(rates.land.echo.longTermDeduction)}` +
+                          ` + 건물분 ${fmtPlain(rates.building.echo.taxableGain)} × ${fmtPct(rates.building.echo.longTermRate)} = ${fmtPlain(rates.building.echo.longTermDeduction)}${rates.building.unsold982 ? " (조특법 §98의2①1호 특례)" : ""}`) +
                       (app?.table1Applied
                         ? ` — 토지분은 주택보다 먼저 취득해 표1·표2 중 큰 공제율(${app.basis.source === "circular" ? "소득세법 기본통칙 95-0…1" : "과세관청 해석 재산세과-4375(2008.12.24.)"})`
                         : "")
@@ -599,7 +606,7 @@ export function MixedUseCalculationSections({
                   §97: 상가 양도가액 {fmtPlain(a.commercialTransferPrice)} ×{" "}
                   <Frac
                     top={`취득시 상가부분 기준시가 ${fmtPlain(c.acqStandardTotal)}`}
-                    bottom={`양도시 상가부분 기준시가 ${fmtPlain(a.commercialStandardPrice)}`}
+                    bottom={`양도시 상가부분 기준시가${commercialDen.suffix} ${fmtPlain(commercialDen.denominator)}`}
                   />
                 </FLine>
               )
@@ -631,7 +638,7 @@ export function MixedUseCalculationSections({
                   §97: 상가 양도가액 {fmtPlain(a.commercialTransferPrice)} ×{" "}
                   <Frac
                     top={`취득시 상가부분 기준시가 ${fmtPlain(c.acqStandardTotal)}`}
-                    bottom={`양도시 상가부분 기준시가 ${fmtPlain(a.commercialStandardPrice)}`}
+                    bottom={`양도시 상가부분 기준시가${commercialDen.suffix} ${fmtPlain(commercialDen.denominator)}`}
                   />
                 </FLine>
               );

@@ -1,0 +1,23 @@
+4161011500 {"criteria":"REGION","reason":"capital_city"} 2021-06-10 {"isRegulated":true,"confidence":"high","basis":"2020-06-19 고시 — 경기도 광주시 지정"}
+4161025022 {"criteria":"VALUE","reason":"eup_myeon"} 2021-06-10 {"isRegulated":true,"confidence":"high","basis":"2020-06-19 고시 — 경기도 광주시 지정"}
+4161025300 {"criteria":"VALUE","reason":"eup_myeon"} 2021-06-10 {"isRegulated":false,"confidence":"high","basis":"2020-06-19 고시 — 경기도 광주시 중 초월읍 제외"}
+4122012800 {"criteria":"REGION","reason":"capital_city"} 2021-06-10 {"isRegulated":true,"confidence":"high","basis":"2020-06-19 고시 — 경기도 평택시 지정"}
+4122033000 {"criteria":"VALUE","reason":"eup_myeon"} 2021-06-10 {"isRegulated":true,"confidence":"high","basis":"2020-06-19 고시 — 경기도 평택시 지정"}
+[보유주택] 2021-04-10 신현동(현행 코드): reg=true n=3 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=397050000 합계=436755000 제외=[] iss=[] W=[]
+[양도주택] 2021-04-10 신현동(현행 코드): reg=true n=3 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=95150000 합계=104665000 iss=[] W=[]
+[보유주택] 2021-04-10 오포읍 신현리(당시 코드): reg=true n=2 undefined app=undefined xr=[] +0.1 ltd=0 exempt=false 산출=327300000 합계=360030000 제외=["low_price_local_300"] iss=[] W=[]
+[양도주택] 2021-04-10 오포읍 신현리(당시 코드): reg=true n=2 undefined app=undefined xr=[low_price_local_house] +undefined ltd=28000000 exempt=false 산출=45010000 합계=49511000 iss=[] W=[]
+[보유주택] 2021-04-10 초월읍(대조): reg=true n=2 undefined app=undefined xr=[] +0.1 ltd=0 exempt=false 산출=327300000 합계=360030000 제외=["low_price_local_300"] iss=[] W=[]
+[양도주택] 2021-04-10 초월읍(대조): reg=false n=2 undefined app=undefined xr=[] +undefined ltd=28000000 exempt=false 산출=45010000 합계=49511000 iss=[] W=[]
+[보유주택] 2021-06-10 신현동(현행 코드): reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=466800000 합계=513480000 제외=[] iss=[] W=[]
+[양도주택] 2021-06-10 신현동(현행 코드): reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=114900000 합계=126390000 iss=[] W=[]
+[보유주택] 2021-06-10 오포읍 신현리(당시 코드): reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=397050000 합계=436755000 제외=["low_price_local_300"] iss=[] W=[]
+[양도주택] 2021-06-10 오포읍 신현리(당시 코드): reg=true n=2 undefined app=undefined xr=[low_price_local_house] +undefined ltd=28000000 exempt=false 산출=45010000 합계=49511000 iss=[] W=[]
+[보유주택] 2021-06-10 초월읍(대조): reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=397050000 합계=436755000 제외=["low_price_local_300"] iss=[] W=[]
+[양도주택] 2021-06-10 초월읍(대조): reg=false n=2 undefined app=undefined xr=[] +undefined ltd=28000000 exempt=false 산출=45010000 합계=49511000 iss=[] W=[]
+[보유주택] 2022-04-10 신현동(현행 코드): reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=466800000 합계=513480000 제외=[] iss=[] W=[]
+[양도주택] 2022-04-10 신현동(현행 코드): reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=114900000 합계=126390000 iss=[] W=[]
+[보유주택] 2022-04-10 오포읍 신현리(당시 코드): reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=397050000 합계=436755000 제외=["low_price_local_300"] iss=[] W=[]
+[양도주택] 2022-04-10 오포읍 신현리(당시 코드): reg=true n=2 undefined app=undefined xr=[low_price_local_house] +undefined ltd=32000000 exempt=false 산출=43490000 합계=47839000 iss=[] W=[]
+[보유주택] 2022-04-10 초월읍(대조): reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=397050000 합계=436755000 제외=["low_price_local_300"] iss=[] W=[]
+[양도주택] 2022-04-10 초월읍(대조): reg=false n=2 undefined app=undefined xr=[] +undefined ltd=32000000 exempt=false 산출=43490000 합계=47839000 iss=[] W=[]

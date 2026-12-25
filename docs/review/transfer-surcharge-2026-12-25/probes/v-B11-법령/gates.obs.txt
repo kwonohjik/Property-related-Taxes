@@ -1,0 +1,17 @@
+npx vitest run __tests__/__probe_v-B11-법령_gates.test.ts (2026-12-25, 기준 255876089)
+{
+ "마 2021-11-01 apt": true,
+ "마 2020-07-10 apt": false,
+ "아 2025-07-01 apt": true,
+ "자 2025-07-01 apt": true,
+ "fn.length": 3,
+ "라 2020-08-01 apt": false,
+ "auto A 비아파트": "auto_deemed",
+ "auto B 비아파트": "not_deemed",
+ "auto C 비아파트": "auto_deemed",
+ "auto D 비아파트": "auto_deemed",
+ "auto E 비아파트": "auto_deemed",
+ "auto F 비아파트": "not_deemed"
+}
+해석례 본문은 KoreanLaw MCP get_decision_text 가 HTTP 502여서 같은 국세법령정보 action.do(ASIQTB002PR01)를 문서 ID만 실어 직접 조회했다:
+ 0514=010000000000525454 · 0909=010000000000525364 · 2061=200000000000004616 · 6391=010000000000525445 · 사전-2026-법규재산-0908=200000000000022700 · 1285=010000000000505468

@@ -1,0 +1,29 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, brief, gen, rental, ltr, mkLog, menuForm, menu, menuBrief, type J } from "./__probe_vB12r_lib";
+const log = mkLog("c.out.txt"); const TD = "2026-11-16";
+const two = (f: (id: string) => J) => [f("x"), f("y")];
+const go = async (label: string, td: string, hs: J[], m = false) => { log(label + " :: " + brief(await run(form(td, hs)), 200)); if (m) log("   " + menuBrief(await menu(menuForm(td, hs)), 200)); };
+const T3: J = { isTaxIncentiveRental: true, isNationalSizeHousing: true, isApartment: true, isTaxIncentiveRentalPurchase: true, taxIncentiveRentalRegistrationType: "long_term_general", isUrbanLifeHousingApartment: false, taxIncentiveRentalAptDeadlineExtension: { status: "none" } };
+it("C5-04 임대 종료", async () => {
+  log("== C5-04");
+  await go("마 2018-03-05 등록 · 종료 없음", TD, two((id) => rental(id, "E", "2018-03-05")));
+  await go("마 2018-03-05 ~ 종료 2020-03-05", TD, two((id) => rental(id, "E", "2018-03-05", { rentalEndDate: "2020-03-05" })), true);
+  await go("마 1채 2018-03-05 ~ 종료 2020-03-05", TD, [rental("x", "E", "2018-03-05", { rentalEndDate: "2020-03-05" })]);
+  await go("마 2015-03-05 ~ 종료 2025-06-01(10년 충족 뒤 종료)", TD, two((id) => rental(id, "E", "2015-03-05", { rentalEndDate: "2025-06-01" })));
+  await go("3호 비아파트 2011-02-01 ~ 2013-02-01", TD, two((id) => gen(id, { ...T3, isApartment: false, rentalStartDate: "2011-02-01", rentalEndDate: "2013-02-01" })));
+});
+it("C5-05 등록·개시가 양도일 뒤", async () => {
+  log("== C5-05");
+  for (const d of ["2026-11-16", "2026-11-17", "2027-04-01"]) await go("마 등록·개시 " + d, TD, two((id) => rental(id, "E", d)), d === "2027-04-01");
+  await go("마 사업자등록만 2027-04-01", TD, two((id) => rental(id, "E", "2022-01-03", { businessRegistrationDate: "2027-04-01" })));
+  await go("마 지자체 등록만 2027-04-01", TD, two((id) => rental(id, "E", "2022-01-03", { rentalRegisteredDate: "2027-04-01", rentalRegistrationDate: "2027-04-01" })));
+  await go("마 임대개시만 2027-04-01", TD, two((id) => rental(id, "E", "2022-01-03", { rentalStartDate: "2027-04-01" })));
+  await go("마 1채 등록 2027-04-01", TD, [rental("x", "E", "2027-04-01")]);
+  await go("3호 비아파트 개시 2027-04-01", TD, two((id) => gen(id, { ...T3, isApartment: false, rentalStartDate: "2027-04-01" })));
+});
+it("C5-10 3호 아파트 기한", async () => {
+  log("== C5-10");
+  for (const td of ["2027-12-31", "2028-02-10"]) for (const s of ["2016-05-02", "2024-09-02"]) await go("3호 아파트 양도 " + td + " 개시 " + s, td, two((id) => gen(id, { ...T3, rentalStartDate: s })), td === "2028-02-10");
+  for (const s of ["2016-05-02", "2021-05-03"]) await go("마 아파트 양도 2028-02-10 등록 " + s, "2028-02-10", two((id) => rental(id, "E", s, { isApartment: true, rentalAptDeadlineExtension: { status: "none" } })));
+});

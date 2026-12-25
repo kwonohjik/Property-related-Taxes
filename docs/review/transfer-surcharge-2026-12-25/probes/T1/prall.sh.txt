@@ -1,0 +1,5 @@
+#!/bin/bash
+# prall.sh ids...  baseline for all then each mutant on same-named case (id prefix)
+S=<scratchpad>/t1
+J=$(echo "$@" | tr ' ' ','); $S/pr.sh "" "$J,$(for i in "$@"; do printf '%sb,' $i; done)"
+printf '%s\n' "$@" | xargs -P 2 -I{} $S/pr.sh {} "{},{}b"

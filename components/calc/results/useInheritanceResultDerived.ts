@@ -20,8 +20,7 @@ import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment"
 import { inheritanceInstallmentCardShown } from "@/lib/calc/inheritance-split-payment";
 import { inheritancePaymentInKindFilingAmount } from "@/lib/calc/inheritance-split-payment";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
-import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
-import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
 import { inheritanceAssetDisplayName } from "@/lib/calc/inheritance-result-warnings";
 import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
@@ -97,7 +96,7 @@ export function useInheritanceResultDerived({
     if (
       hasAlloc &&
       (items.length > 0 || (priorGifts?.length ?? 0) > 0 || (result.presumedInheritanceDetail?.total ?? 0) > 0) &&
-      heirs!.some((h) => isStatutoryHeir(h) || isRenouncedHeir(h))
+      statutoryHeirIds(heirs!).size > 0
     )
       s.add("besshi-buppyo-2");
     if (result.deductionDetail) s.add("deduction-besshi");

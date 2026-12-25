@@ -1,0 +1,41 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { type J, SP, MP, logger, row, form, run, menu, menuForm, sb, mb, det } from "./__probe_vX2S1R_lib";
+// ── 발견 06·07 ──
+const log = logger("c");
+const right = (o: J = {}) => ({ id: "r1", type: "redevelopment_right", memberOrigin: "original_house", acquisitionDate: "2015-08-21", managementDisposalApprovalDate: "2021-11-10", region: "capital", regionCriteria: "REGION", regionCode: MP, rightValue: "700,000,000", ...o });
+const TD = "2026-09-22";
+const go6 = async (label: string, rights: J[], top: J = {}, asset: J = {}) => {
+  const f = form(TD, [], { presaleRights: rights, householdNoPresaleRightsConfirmed: rights.length === 0, householdNoOtherHousesConfirmed: true, ...top }, asset);
+  const o = await run(f); log(`■ ${label}\n   ` + sb(o, 700)); log("   rights " + JSON.stringify(o.body.presaleRights ?? null).slice(0, 400));
+};
+it("06 §89② × 2022.1.1. 전 소규모정비 지위", async () => {
+  log("== 06");
+  const p11 = { actualSalePrice: "1150000000" };
+  await go6("조정 11.5억 권리 없음", [], {}, p11);
+  await go6("조정 11.5억 원조합원 인가 2021-11-10", [right()], {}, p11);
+  await go6("조정 11.5억 원조합원 인가 2022-01-05", [right({ managementDisposalApprovalDate: "2022-01-05" })], {}, p11);
+  await go6("조정 11.5억 승계 2021-12-30", [right({ memberOrigin: "successor", acquisitionDate: "2021-12-30" })], {}, p11);
+  await go6("조정 17.8억 권리 없음", []);
+  await go6("조정 17.8억 원조합원 인가 2021-11-10", [right()]);
+  const dj = { regionCode: "3020010100", addressJibun: "대전광역시 유성구 원내동 1", ...p11 }; const nr = { isRegulatedArea: false, wasRegulatedAtAcquisition: false };
+  await go6("비조정(대전 유성) 11.5억 권리 없음", [], nr, dj);
+  await go6("비조정(대전 유성) 11.5억 원조합원 인가 2021-11-10", [right()], nr, dj);
+  const { RIGHT_TO_MOVE_IN_SCOPE_HINT } = await import("@/lib/calc/right-to-move-in-scope-hint"); log("hint " + RIGHT_TO_MOVE_IN_SCOPE_HINT);
+});
+const LAND: J = { assetKind: "redevelopment_apt", redevSubject: "apt", acquisitionDate: "2006-08-10", fixedAcquisitionPrice: "", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2018-04-12", redevOriginalAssetType: "land",
+  redevSettlementDirection: "receive", redevSettlementAmount: "210000000", redevReceiveOnlyMode: "yes", redevRightsValue: "900000000", redevIsSuccessorMember: "no", redevActualAcquisitionPrice: "350000000", standardPriceAtTransfer: "800000000", actualSalePrice: "1400000000", residencePeriodMonthsAsset: "0" };
+const go7 = async (label: string, a: J, n: number, mut?: (b: J) => void, td = "2026-06-18") => {
+  const hs = Array.from({ length: n }, (_, i) => row(`h${i + 1}`));
+  const o = await run(form(td, hs, { contractTotalPrice: "1400000000" }, { ...a, redevSettlementSaleDate: td }), mut);
+  log(`■ ${label} 주택${n + 1} @${td}\n   ${sb(o, 500)}\n   body nbl=${JSON.stringify(o.body.isNonBusinessLand)} pt=${o.body.propertyType} redev=${JSON.stringify(o.body.redevelopment ?? null).slice(0, 300)}`);
+  log("   비사업용 언급 " + JSON.stringify(JSON.stringify(o.r).match(/.{0,40}비사업용.{0,60}/g) ?? []).slice(0, 600));
+};
+it("07 토지 출자 청산금 × 비사업용", async () => {
+  log("== 07");
+  for (const n of [0, 1, 2]) await go7("토지 출자 · 수령 단독", LAND, n);
+  await go7("폼 isNonBusinessLand=true", { ...LAND, isNonBusinessLand: true }, 0);
+  await go7("body 직접 true", LAND, 0, (b) => { b.isNonBusinessLand = true; });
+  await go7("body 직접 true", LAND, 1, (b) => { b.isNonBusinessLand = true; });
+});

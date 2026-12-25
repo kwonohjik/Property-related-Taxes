@@ -1,0 +1,19 @@
+import fs from "fs";
+import base from "../vitest.config";
+const MUTS = [
+  { file: "app/api/calc/transfer/mixed-use-asset-input.ts", find: "    giftDonorHouseholdAtGift: s.giftDonorHouseholdAtGift,\n", replace: "\n" },
+  { file: "app/api/calc/transfer/route.ts", find: "        giftDonorHouseholdAtGift: engineInput.giftDonorHouseholdAtGift,", replace: "        " },
+];
+const on = (process.env.VB4_MUT ?? "").split(",").filter(Boolean).map(Number);
+const ms = MUTS.filter((_, i) => on.includes(i));
+const plugin = {
+  name: "vb4-mut", enforce: "pre" as const,
+  transform(code: string, fid: string) {
+    const f = fid.split("?")[0]; let out = code;
+    for (const m of ms) { if (!f.endsWith("/" + m.file)) continue; const n = out.split(m.find).length - 1; fs.appendFileSync(process.env.VB4_OUT + "/mut.marker", `${m.file} find=${n}\n`); if (n !== 1) throw new Error("find " + n); out = out.replace(m.find, () => m.replace); }
+    return out === code ? undefined : out;
+  },
+};
+const c = base as any;
+c.test.projects = c.test.projects.map((p: any) => ({ ...p, plugins: [plugin, ...(p.plugins ?? [])] }));
+export default c;

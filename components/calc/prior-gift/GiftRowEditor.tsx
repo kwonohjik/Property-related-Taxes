@@ -244,8 +244,8 @@ export function GiftRowEditor({
       doneeId: heirId,
       // 수증자를 고르면 수동 행 이름은 쓰이지 않는다(묶음 키는 doneeId) — 숨은 값이 남지 않게 같은 patch에서 비운다
       manualDoneeName: undefined,
-      isHeir: deriveIsHeirFromHeir(selectedHeir),
-      beneficiaryType: deriveBeneficiaryTypeFromHeir(selectedHeir),
+      isHeir: deriveIsHeirFromHeir(selectedHeir, heirs ?? []),
+      beneficiaryType: deriveBeneficiaryTypeFromHeir(selectedHeir, heirs ?? []),
       doneeRelation: deriveDoneeRelationFromHeir(selectedHeir),
     };
     const crossesCorporate = (corePatch.beneficiaryType === "corporate") !== isCorporate;

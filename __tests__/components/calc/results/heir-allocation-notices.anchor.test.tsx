@@ -52,24 +52,26 @@ const F29_SMALL = { foreignTaxPaid: 30_000_000, foreignInheritanceTaxBase: 1_000
 const HEIRS = [SP, CH];
 
 describe("고지 — 재배부(⑬ 0 시작 수증자 포함)·⑫c 초과분", () => {
+  // 과세표준 5,495,000,000 · 산출 2,287,500,000. 장남은 받은 재산 없이 장례비 200만을 분담 → 다목 0(사용자 결정 2026-12-25 N-06)
+  //   장남 ⑪ = 2,287,500,000 × 100/5,495 = 41,628,753 · 초과분 250,000,000 − 41,628,753 = 208,371,247 · §29 1차 몫 3천만 × 100/5,495 = 545,951
   const r = calcInheritanceTax(mk(HEIRS, [apt(6e9)], [SPECIAL_OVER], F29_SMALL));
 
-  it("화면: 안분 고지 + 재배부 고지(536,125원) + ⑫c 초과분 고지 — 종전 미배부 고지는 없다", () => {
+  it("화면: 안분 고지 + 재배부 고지(545,951원) + ⑫c 초과분 고지 — 종전 미배부 고지는 없다", () => {
     const html = show(HeirAllocationSummaryTable, { result: r, heirs: HEIRS });
     expect(html).toContain('data-testid="heir-summary-other-credit-note"');
     expect(html).toContain('data-testid="heir-summary-other-credit-redistributed-note"');
     expect(html).toContain('data-testid="heir-summary-prior-gift-overflow-note"');
     expect(html).not.toContain("heir-summary-unallocated");
     const s = txt(html);
-    expect(s).toContain("536,125원을 나머지 납세의무자에게 같은 비율로 다시 안분했습니다");
-    expect(s).toContain("209,120,495원은 다른 납세의무자에게 납부비율로 배부해 ⑬에서 뺐습니다");
+    expect(s).toContain("545,951원을 나머지 납세의무자에게 같은 비율로 다시 안분했습니다");
+    expect(s).toContain("208,371,247원은 다른 납세의무자에게 납부비율로 배부해 ⑬에서 뺐습니다");
     expect(s).toContain("외국납부세액공제(상증법 §29)·단기재상속세액공제(상증법 §30)");
   });
 
   it("PDF: 화면과 같은 문구(단일 소스)", () => {
     const t = collectText(createElement(InheritanceHeirAllocationSection, { result: r, heirs: HEIRS })).join("");
-    expect(t).toContain("536,125원을 나머지 납세의무자에게 같은 비율로 다시 안분했습니다");
-    expect(t).toContain("209,120,495원은 다른 납세의무자에게 납부비율로 배부해 ⑬에서 뺐습니다");
+    expect(t).toContain("545,951원을 나머지 납세의무자에게 같은 비율로 다시 안분했습니다");
+    expect(t).toContain("208,371,247원은 다른 납세의무자에게 납부비율로 배부해 ⑬에서 뺐습니다");
     expect(t).toContain("직접 정한 해석례는 없습니다(확인 필요)");
   });
 
@@ -118,9 +120,9 @@ describe("⑫c 산식 라벨·계산 근거 카드 — 특례분은 한도(ⓑ) 
     const r = calcInheritanceTax(mk(HEIRS, [apt(6e9)], [SPECIAL_OVER]));
     const card = txt(show(HeirGiftCreditDetailCard, { result: r, heirs: HEIRS }));
     expect(card).toContain("ⓔ ⓓ 중 ⑪ + 할증을 넘어 다른 납세의무자에게 배부한 금액");
-    expect(card).toContain("209,120,495");
+    expect(card).toContain("208,371,247");
     expect(card).toContain("장남 ⑫c 사전증여세액공제 = ⓒ + ⓓ − ⓔ");
-    expect(card).toContain("40,879,505");
+    expect(card).toContain("41,628,753");
   });
 
   it("특례 없는 일반 증여는 종전 라벨·카드 그대로", () => {

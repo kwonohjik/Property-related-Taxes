@@ -17,6 +17,7 @@ import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
 import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
 import type {
+  DebtItem,
   EstateItem,
   Heir,
   InheritanceTaxInput,
@@ -34,7 +35,7 @@ const cash = (id: string, heirId: string, v: number): EstateItem =>
 const apt = (v: number): EstateItem =>
   ({ id: "a", category: "real_estate_apartment", name: "아파트", marketValue: v, heirAllocations: [{ heirId: "sp", amount: v }] }) as EstateItem;
 
-function mk(o: { heirs?: Heir[]; items: EstateItem[]; credit?: Record<string, unknown>; gifts?: PriorGift[] }): InheritanceTaxInput {
+function mk(o: { heirs?: Heir[]; items: EstateItem[]; credit?: Record<string, unknown>; gifts?: PriorGift[]; debtItems?: DebtItem[]; spouseActual?: number }): InheritanceTaxInput {
   const heirs = o.heirs ?? [SP, CH];
   return {
     decedentType: "resident",
@@ -43,10 +44,11 @@ function mk(o: { heirs?: Heir[]; items: EstateItem[]; credit?: Record<string, un
     funeralExpense: 0,
     funeralIncludesBongan: false,
     debts: 0,
+    ...(o.debtItems ? { debtItems: o.debtItems } : {}),
     preGiftsWithin10Years: o.gifts ?? [],
     heirs,
     // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
-    deductionInput: { heirs, spouseActualAmount: 3_000_000_000 },
+    deductionInput: { heirs, spouseActualAmount: o.spouseActual ?? 3_000_000_000 },
     creditInput: { priorGifts: o.gifts ?? [], isFiledOnTime: true, ...(o.credit ?? {}) },
   } as InheritanceTaxInput;
 }
@@ -87,45 +89,70 @@ describe("R1 — reconcile 통과 시 totalCredit에 특례 증여세액 포함"
 });
 
 describe("R2 — 안분 전부터 ⑬ 음수인 상속인: 음수 ⑬ 유지(Σ⑬ 보존) · 몫 이동은 재배부로 계상", () => {
-  // 배우자 현금 30억 · 장남은 사전증여 10억(증여세 입력 3억) + 간접배부 음수로 ⑫b 한도 > ⑪ → 장남 ⑬ = −24,583
-  const G: PriorGift = { giftDate: "2022-01-01", isHeir: true, doneeId: "ch", giftAmount: 1_000_000_000, giftTaxPaid: 300_000_000 } as PriorGift;
-  const items = [cash("a", "sp", 3e9)];
+  // 배우자 0원 · 장남 현금 3억(장례비 500만 부담)과 일반 증여 10억(증여세 입력 4억, 과세표준 9.5억) · 차남 창업자금 특례 30억(과세표준 25억)
+  //   과세가액 42.95억 − 일괄 5억 − 배우자 최소 5억 = 과세표준 3,295,000,000 · 산출 1,187,500,000
+  //   가목 3,295,000,000 − 34.5억 = −155,000,000(특례 증여는 §24 3호에서 빼지 않는다) → 전부 장남 ⇒ 장남 ⑥ 795,000,000 < 증여 과세표준 9.5억
+  //   장남 ⑪ = 1,187,500,000 × 795/3,295 = 286,513,657 · ⑫b = 1,187,500,000 × 950/3,295 = 342,374,810 → ⑬ −55,861,153
+  //   음수의 원인이 일반 §28(한도 > ⑪)이다. 종전 시료(장남 받은 재산 0 · 장례비 분담으로 −24,583)는 다목을 0으로 보게 되어 0이 됐다 — 아래 마지막 it.
+  const G: PriorGift = { giftDate: "2022-01-01", isHeir: true, doneeId: "ch", giftAmount: 1_000_000_000, giftTaxPaid: 400_000_000 } as PriorGift;
+  const S: PriorGift = { ...SPECIAL, doneeId: "ch2", giftTaxBase: 2_500_000_000 } as PriorGift;
+  const heirs = [SP, CH, CH2];
+  const items = [cash("a", "ch", 3e8)];
+  const debtItems = [{ id: "f", category: "funeral", name: "장례비", amount: 5_000_000, heirAllocations: [{ heirId: "ch", amount: 5_000_000 }] }] as DebtItem[];
 
-  it("[대조군] 공제 없음 — 장남 ⑬ −24,583 · Σ⑮ = 결정세액(요약 §28이 상속인별 후단 한도 합이라 가드 통과)", () => {
-    const r = calcInheritanceTax(mk({ items, gifts: [G] }));
-    expect(per(r, "ch").preFilingCreditTax).toBe(-24_583);
+  it("[대조군] 공제 없음 — 장남 ⑬ −55,861,153 · Σ⑮ = 결정세액(요약 §28이 상속인별 후단 한도 합이라 가드 통과)", () => {
+    const r = calcInheritanceTax(mk({ heirs, items, gifts: [G, S], debtItems, spouseActual: 0 }));
+    expect(per(r, "ch").computedTaxShare).toBe(286_513_657);
+    expect(per(r, "ch").priorGiftCredit).toBe(342_374_810);
+    expect(per(r, "ch").preFilingCreditTax).toBe(-55_861_153);
     expect(per(r, "ch").otherCreditShare).toBeUndefined();
+    expect(r.heirAllocationResult!.negativeNetShareTotal).toBeUndefined();
     // 종전 −2: 요약 §28이 전단 floor라 Σ⑬ ≠ 요약 §69 기준 → 가드 미통과. §28② 후단 상속인별 한도 합으로 같아졌다.
     expect(sum(r, "finalTax") - r.finalTax).toBe(0);
   });
 
-  it("§29 3천만: 장남 ⑬ 음수 유지 · 배우자가 3천만 전부 흡수 · 장남 몫 이동 26,024,744 재배부 · Σ⑬·Σ⑮ 항등식 ±2", () => {
-    const r = calcInheritanceTax(mk({ items, gifts: [G], credit: F29_SMALL }));
-    expect(per(r, "ch").preFilingCreditTax).toBe(-24_583);
+  it("§29 3천만: 장남 ⑬ 음수 유지 · 차남이 3천만 전부 흡수 · 장남 몫 이동 7,238,240 재배부 · Σ⑬·Σ⑮ 항등식 ±2", () => {
+    // 장남 1차 몫 = 30,000,000 × 795/3,295 = 7,238,240 · 차남 ⑬ = 900,986,343 − 특례 2.5억 − 3천만 = 620,986,343
+    const r = calcInheritanceTax(mk({ heirs, items, gifts: [G, S], debtItems, spouseActual: 0, credit: F29_SMALL }));
+    expect(per(r, "ch").preFilingCreditTax).toBe(-55_861_153);
     expect(per(r, "ch").otherCreditShare).toBeUndefined();
-    expect(per(r, "sp").otherCreditShare).toBe(30_000_000);
-    expect(r.heirAllocationResult!.otherCreditRedistributed).toBe(26_024_744);
+    expect(per(r, "ch2").otherCreditShare).toBe(30_000_000);
+    expect(per(r, "ch2").preFilingCreditTax).toBe(620_986_343);
+    expect(r.heirAllocationResult!.otherCreditRedistributed).toBe(7_238_240);
     expect(Math.abs(sum(r, "preFilingCreditTax") - r.creditDetail!.filingCreditBase!)).toBeLessThanOrEqual(1);
     expect(Math.abs(sum(r, "finalTax") - r.finalTax)).toBeLessThanOrEqual(2);
     // 재배부가 있으니 고지도 나온다
-    const notices = buildAllocationNotices(buildSummaryTable(r, [SP, CH]), r.finalTax).map((n) => n.key);
+    const notices = buildAllocationNotices(buildSummaryTable(r, heirs), r.finalTax).map((n) => n.key);
     expect(notices).toContain("other-credit-redistributed-note");
+  });
+
+  it("종전 시료(배우자 현금 30억 · 장남 증여 10억·증여세 3억): 장례비 분담만으로 생기던 ⑬ −24,583이 0이 된다", () => {
+    // 과세표준 1,095,000,000 · 산출 278,000,000 · 장남 ⑪ = ⑫b = 278,000,000 × 950/1,095 = 241,187,215
+    const g = { ...G, giftTaxPaid: 300_000_000 } as PriorGift;
+    const r = calcInheritanceTax(mk({ items: [cash("a", "sp", 3e9)], gifts: [g] }));
+    expect(per(r, "ch").computedTaxShare).toBe(241_187_215);
+    expect(per(r, "ch").priorGiftCredit).toBe(241_187_215);
+    expect(per(r, "ch").preFilingCreditTax).toBe(0);
+    expect(sum(r, "finalTax")).toBe(r.finalTax);
   });
 });
 
 describe("R3 — 특례 ⑫c 초과분은 §29·§30과 별도 풀로 재배부", () => {
+  // 과세표준 8,995,000,000 − 35억 = 5,495,000,000 · 산출 2,287,500,000. 장남은 받은 재산 없이 장례비 200만을 분담해 다목 0
+  //   (사용자 결정 2026-12-25 N-06) → ⑥ = 증여 과세표준 1억 · ⑪ = 2,287,500,000 × 100/5,495 = 41,628,753
+  //   · 초과분 250,000,000 − 41,628,753 = 208,371,247. 수정 전(다목 −200만) ⑪ 40,879,505 · 초과 209,120,495
   const items = [apt(6e9)];
 
-  it("§29 없음: 장남 ⑫c 특례분 40,879,505(⑪) · 초과 209,120,495는 배우자 ⑬에서 · Σ특례 ⑫c + Σ초과 = 요약 특례 250,000,000", () => {
+  it("§29 없음: 장남 ⑫c 특례분 41,628,753(⑪) · 초과 208,371,247은 배우자 ⑬에서 · Σ특례 ⑫c + Σ초과 = 요약 특례 250,000,000", () => {
     const r = calcInheritanceTax(mk({ items, gifts: [SPECIAL_OVER] }));
     expect(r.creditDetail!.specialTreatmentCredit).toBe(250_000_000);
-    expect(per(r, "ch").priorGiftSpecialCredit).toBe(40_879_505);
-    expect(per(r, "ch").priorGiftSpecialCut).toBe(209_120_495);
+    expect(per(r, "ch").priorGiftSpecialCredit).toBe(41_628_753);
+    expect(per(r, "ch").priorGiftSpecialCut).toBe(208_371_247);
     expect(per(r, "ch").preFilingCreditTax).toBe(0);
-    expect(per(r, "sp").priorGiftOverflowShare).toBe(209_120_495);
+    expect(per(r, "sp").priorGiftOverflowShare).toBe(208_371_247);
     expect(per(r, "sp").otherCreditShare).toBeUndefined();
     expect(sum(r, "priorGiftSpecialCredit") + sum(r, "priorGiftOverflowShare")).toBe(r.creditDetail!.specialTreatmentCredit);
-    expect(r.heirAllocationResult!.priorGiftOverflowTotal).toBe(209_120_495);
+    expect(r.heirAllocationResult!.priorGiftOverflowTotal).toBe(208_371_247);
     expect(r.heirAllocationResult!.otherCreditRedistributed).toBeUndefined();
     expect(sum(r, "preFilingCreditTax")).toBe(r.creditDetail!.filingCreditBase);
     expect(sum(r, "finalTax")).toBe(r.finalTax);
@@ -136,20 +163,21 @@ describe("R3 — 특례 ⑫c 초과분은 §29·§30과 별도 풀로 재배부"
     const d = buildSummaryTable(r, [SP, CH]);
     expect(d.rows.some((x) => x.rowId === "row-other-credit-alloc")).toBe(false);
     const ov = d.rows.find((x) => x.rowId === "row-prior-gift-overflow");
-    expect(ov?.total).toBe(209_120_495);
-    expect(ov?.perHeir).toEqual({ sp: 209_120_495, ch: null });
+    expect(ov?.total).toBe(208_371_247);
+    expect(ov?.perHeir).toEqual({ sp: 208_371_247, ch: null });
     expect(d.rows.find((x) => x.rowId === "row-13-preFiling")?.label).toBe("차가감세액 (⑪ + *4 − ⑫c − 특례 초과분 재배부)");
     expect(d.rows.find((x) => x.rowId === "row-12c-credit")?.label).toContain("Min(a − 특례, b) + 특례 증여세");
+    // 장남 장례비 분담 200만(받은 재산 0) → 다목 0 고지가 함께 나온다
     const keys = buildAllocationNotices(d, r.finalTax).map((n) => n.key);
-    expect(keys).toEqual(["prior-gift-overflow-note"]);
+    expect(keys).toEqual(["prior-gift-overflow-note", "negative-net-share-note"]);
   });
 
-  it("§29 3천만 추가: 초과분 → §29 순서 · 수증 상속인(⑬ = 0 시작) 몫 536,125가 재배부로 계상 · Σ⑬ = 요약 §69 기준 · Σ⑮ = 결정세액", () => {
+  it("§29 3천만 추가: 초과분 → §29 순서 · 수증 상속인(⑬ = 0 시작) 몫 545,951이 재배부로 계상 · Σ⑬ = 요약 §69 기준 · Σ⑮ = 결정세액", () => {
     const r = calcInheritanceTax(mk({ items, gifts: [SPECIAL_OVER], credit: F29_SMALL }));
-    expect(per(r, "sp").priorGiftOverflowShare).toBe(209_120_495);
+    expect(per(r, "sp").priorGiftOverflowShare).toBe(208_371_247);
     expect(per(r, "sp").otherCreditShare).toBe(30_000_000);
     expect(per(r, "ch").otherCreditShare).toBeUndefined();
-    expect(r.heirAllocationResult!.otherCreditRedistributed).toBe(536_125);
+    expect(r.heirAllocationResult!.otherCreditRedistributed).toBe(545_951);
     expect(sum(r, "preFilingCreditTax")).toBe(r.creditDetail!.filingCreditBase);
     expect(sum(r, "finalTax")).toBe(r.finalTax);
     expect(r.finalTax).toBe(1_947_275_000);

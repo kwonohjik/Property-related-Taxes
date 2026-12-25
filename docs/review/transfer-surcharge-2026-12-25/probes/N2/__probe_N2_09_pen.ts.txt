@@ -1,0 +1,2 @@
+// N2_05와 같은 무신고·납부지연 입력
+export const PEN = { enablePenalty: true, filingType: "none", penaltyReason: "normal", paymentDeadline: "2027-08-31", actualPaymentDate: "2028-01-31" };

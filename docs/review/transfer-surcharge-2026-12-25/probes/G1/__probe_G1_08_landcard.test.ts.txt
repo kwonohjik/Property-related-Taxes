@@ -1,0 +1,10 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, LAND, other, type J } from "./__probe_G1_lib";
+const log = logger("08_landcard");
+it("주택부수토지 카드 단독 양도 × 주택 수", async () => {
+  const L = (o: J = {}) => LAND({ landNature: "appurtenant", actualSalePrice: "2000000000", fixedAcquisitionPrice: "500000000", buildingFootprintArea: "100", acquisitionArea: "200", transferArea: "200", ...o });
+  for (const td of ["2026-06-10", "2027-06-10"]) for (const n of [0, 1, 2]) for (const [nm, a] of [["부수토지 단독", [L()]], ["standalone 토지", [L({ landNature: "standalone" })]], ["주택(대조)", [HOUSE()]], ["주택+부수토지", [HOUSE({ actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000" }), L({ actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000" })]], ["부수토지+주택", [L({ actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000", assetId: "asset-l1" }), HOUSE({ actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000", assetId: "asset-h2" })]]] as [string, J[]][]) {
+    const f = mk({ assets: a, td, houses: Array.from({ length: n }, (_, i) => other("h" + i)) }); const x = await run(f); const s = sum(x);
+    log(`${td} 타주택=${n} ${nm} landNature=${x.body?.landNature} houses=${x.body?.houses?.length} iss=${JSON.stringify(issues(f).map((t) => t.slice(0, 160)))}\n    ${line(s, 200)} 고지=${JSON.stringify(s.notices)}`);
+  }
+}, 60000);

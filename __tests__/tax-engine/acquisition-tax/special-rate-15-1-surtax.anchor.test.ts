@@ -155,15 +155,15 @@ describe("§15①4호~7호 — 교육세는 §11 세율 기준 · 농특세 §4 
     expect(r.localEducationTax).toBe(1_500_000);
   });
 
-  it("7호 입목(유상 4%) 5억: 취득세 2% · 교육세 (4%−2%)×20% = 2,000,000", () => {
+  it("7호 입목(§12①5호 2%) 5억: 취득세 2%−2% = 0 · 교육세 (2%−2%)×20% = 0", () => {
     const r = run({
       propertyType: "standing_tree",
       acquisitionCause: "purchase",
       reportedPrice: 500_000_000,
       specialRateType: "timber",
     });
-    expect(r.acquisitionTax).toBe(10_000_000);
-    expect(r.localEducationTax).toBe(2_000_000);
+    expect(r.acquisitionTax).toBe(0);
+    expect(r.localEducationTax).toBe(0);
     expect(r.ruralSpecialTax).toBeGreaterThan(0);
   });
 });

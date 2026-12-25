@@ -1,0 +1,32 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+import { MIX } from "./__probe_vB4_t1mix";
+import { postBody, issuesOf, type J } from "./__probe_vB4_lib";
+const SEP = { hasSeperateLandAcquisitionDate: true, landAcquisitionPrice: "360000000", buildingAcquisitionPrice: "240000000", mixedAcqLandPricePerSqmAtBuildingAcq: "1200000", mixedLandPricePerSqmAtBuildingAcq: "1200000" };
+const NBL = { mixedUseTotalLandArea: "850", mixedResidentialLandAreaOverride: "700", mixedCommercialLandAreaOverride: "150" };
+const mk = (asset: J): J => withIdentityHousingBuildingStdOnForm({ ...createDefaultTransferFormData(), transferDate: "2026-07-10", filingDate: "", contractTotalPrice: "1800000000", isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true,
+  householdHousingCount: "2", houses: [{ ...createHouseEntry("h1"), acquisitionOrigin: "general", acquisitionDate: "2017-03-01", officialPrice: "900000000", region: "capital", regionCode: "1165010100" }], presaleRights: [], householdNoOtherHousesConfirmed: false, householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual",
+  assets: [MIX({ acquisitionCause: "purchase", giftSameHousehold: "", donorAcquisitionDate: "", giftDonorRelation: "", ...asset })] } as J);
+it("c3", async () => {
+  const out: string[] = [];
+  const C: [string, J][] = [
+    ["가 토지2011-02-10 건물2015-04-01 초과O", { ...SEP, ...NBL, landAcquisitionDate: "2011-02-10", acquisitionDate: "2015-04-01" }],
+    ["나 토지2004-07-01 건물2010-10-10 초과O", { ...SEP, ...NBL, landAcquisitionDate: "2004-07-01", acquisitionDate: "2010-10-10" }],
+    ["가' 토지2011-02-10 건물2015-04-01 초과X", { ...SEP, landAcquisitionDate: "2011-02-10", acquisitionDate: "2015-04-01" }],
+    ["나' 토지2004-07-01 건물2010-10-10 초과X", { ...SEP, landAcquisitionDate: "2004-07-01", acquisitionDate: "2010-10-10" }],
+    ["대조 둘다 창밖(2004/2015) 초과O", { ...SEP, ...NBL, landAcquisitionDate: "2004-07-01", acquisitionDate: "2015-04-01" }],
+    ["대조 둘다 창안(2011/2010) 초과O", { ...SEP, ...NBL, landAcquisitionDate: "2010-02-10", acquisitionDate: "2010-10-10" }],
+  ];
+  for (const [n, a] of C) {
+    const f = mk(a); const body: J = buildTransferTaxRequestBody(f); const o = await postBody(body); const r = o.r; const m = r.multiHouseSurcharge ?? {};
+    const W = JSON.stringify(r).match(/위기|2009[.-]0?3[.-]16|부칙[^"]{0,40}제14조/g) ?? [];
+    out.push(`${n} st${o.status} 국세${r.total?.transferTax} 주택{적용:${m.surchargeApplicable},유형:${m.surchargeType},세율배제:${m.rateSurchargeStatutoryExcluded}} 초과분{차익:${r.nonBusinessLandPart?.transferGain},가산:${r.nonBusinessLandPart?.additionalRate},사유:${r.nonBusinessLandPart?.surchargeExcludedBy}} terms${JSON.stringify((r.total?.clause2Terms ?? []).map((t: J) => [t.kinds.join("+"), t.addon ?? 0, t.applied]))} 위기문구${JSON.stringify([...new Set(W)])} ⑧${issuesOf(f).length} ${o.status !== 200 ? JSON.stringify(o.err).slice(0, 300) : ""}`);
+  }
+  writeFileSync(process.env.VB4_OUT + "/c3.txt", out.join("\n"));
+}, 60000);

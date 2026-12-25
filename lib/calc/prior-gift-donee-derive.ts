@@ -18,7 +18,10 @@ import type {
   DonorRelation,
   GiftDonorRelation,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { isHeirInLegalOrder } from "@/lib/tax-engine/inheritance-legal-share";
+import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { isSubstituteLegatee } from "@/lib/tax-engine/inheritance-legal-share";
 
 /** Heir.relation이 비상속인(수유자·영리법인)인지 판정 */
 export function isNonHeirRelation(relation: HeirRelation): boolean {
@@ -26,32 +29,32 @@ export function isNonHeirRelation(relation: HeirRelation): boolean {
 }
 
 /**
- * Heir.id → isHeir 도출 (§13 cutoff: 상속인 10년 / 비상속인 5년).
- * Heir.isHeir prop 명시 우선, 없으면 relation으로 추론.
+ * Heir → isHeir 도출 (§13 cutoff: 상속인 10년 / 비상속인 5년).
+ *
+ * 상증법 §2 4호의 상속인은 민법 순위에 든 사람이다 — 관계만으로는 알 수 없어 상속인 목록 전체로 순위를 본다
+ * (자녀가 있으면 형제자매·직계존속은 상속인이 아니다). 엔진의 법정상속분·납부의무자 판정과 같은 `computeLegalShares` 기준이고,
+ * 상속포기자와 대습상속인은 상속인이다(§2 4호 · 재삼46014-1092 · 대법원 2016두54275).
  */
-export function deriveIsHeirFromHeir(h: Heir): boolean {
-  // 대습상속인(민법 §1001)은 상속인이다 — 엔진 `isRealHeir`(inheritance-legal-share.ts)와
-  // 같은 술어를 쓴다. 「기타」로 추가된 며느리·사위는 isHeir:false가 자동으로 붙는데
-  // (HeirComposition·HeirEditor), 대습 토글을 켜면 「상속인 여부」 토글이 언마운트돼
-  // 되돌릴 UI가 사라진다. 엔진은 법정상속분·인적공제에서 대습 예외로 구제하지만
-  // 사전증여 경로엔 그 예외가 없어 합산기간이 10년이 아니라 5년으로 잡혔다
-  // (inheritance-gift-common.ts `gift.isHeir ? 10 : 5`). 두 층의 술어를 일치시킨다.
-  if (h.substituteGroupId != null) return true;
-  // 상속포기자(직계비속·직계존속 isHeir===false)도 상속인 — 상증법 §2 4호 · 재삼46014-1092(증여받은
-  //   상속인이 상속을 포기해도 증여재산 가산). §13①1호 10년(5년 아님). 엔진 `isRenouncedHeir`와 같은 술어.
-  if (isRenouncedHeir(h)) return true;
-  if (h.isHeir !== undefined) return h.isHeir;
-  return !isNonHeirRelation(h.relation);
+export function deriveIsHeirFromHeir(h: Heir, heirs: readonly Heir[]): boolean {
+  // 수유자 카드 중 자녀 전원의 상속포기로 상속인이 된 손자녀는 순위로 정해진다
+  if (isNonHeirRelation(h.relation)) return h.isHeir ?? (isSubstituteLegatee(h) || isHeirInLegalOrder(h, heirs));
+  // 대습상속인을 켜고 원래순위를 아직 고르지 않은 상태 — 순위를 정할 수 없고 ⑧이 막는다. 입력 중에 5년으로 바뀌지 않게 상속인으로 둔다.
+  if (h.substituteGroupId != null && h.substituteForRelation === undefined) return true;
+  return isHeirInLegalOrder(h, heirs);
+}
+
+/** 상속인 카드로 넣었지만 선순위 상속인이 있어 상속인이 아닌 사람 — 1단계 안내용 */
+export function isLowerRankHeir(h: Heir, heirs: readonly Heir[]): boolean {
+  return (isRealHeir(h) || isRenouncedHeir(h)) && !deriveIsHeirFromHeir(h, heirs);
 }
 
 /**
  * Heir → beneficiaryType (§13 분류 우월 키).
  *
- * ★ relation만 보면 deriveIsHeirFromHeir(isHeir prop 우선)과 어긋나 cutoff·분류 모순 →
- *   Heir 객체를 받아 deriveIsHeirFromHeir과 동일 기준으로 일관화.
+ * ★ relation만 보면 deriveIsHeirFromHeir(민법 순위)과 어긋나 cutoff·분류 모순 → 같은 인자로 같은 기준을 쓴다.
  *   - corporate + isForProfit !== false → "corporate" (영리법인, §13①2호 5년 + §3의2②)
  *   - corporate + isForProfit === false → "legatee" (비영리법인 — §3의2② 미적용, 일반 비상속인 5년) [donee-phase2]
- *   - deriveIsHeirFromHeir=false (legatee or isHeir prop=false) → "legatee" (비상속인 5년)
+ *   - deriveIsHeirFromHeir=false (수유자 · 선순위 상속인이 있는 사람 · 며느리 등) → "legatee" (비상속인 5년)
  *   - 그 외 → "heir" (상속인 10년)
  *
  * ⚠️ isForProfit은 relation을 바꾸지 않음(corporate 유지) — beneficiaryType 도출에만 영향.
@@ -59,11 +62,12 @@ export function deriveIsHeirFromHeir(h: Heir): boolean {
  */
 export function deriveBeneficiaryTypeFromHeir(
   h: Heir,
+  heirs: readonly Heir[],
 ): "heir" | "legatee" | "corporate" {
   if (h.relation === "corporate") {
     return h.isForProfit === false ? "legatee" : "corporate";
   }
-  if (!deriveIsHeirFromHeir(h)) return "legatee";
+  if (!deriveIsHeirFromHeir(h, heirs)) return "legatee";
   return "heir";
 }
 

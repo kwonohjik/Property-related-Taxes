@@ -1,0 +1,14 @@
+[calc 매매 구리 다목 입력 8-05] 공고전매매계약=true 한시유예=true 나다목대상아님=true 11호안내in유예=true 부담부=false 저당권=true 사원용=true 특수관계=false 정비구역=false 완화=false 허가대상질문=true len=3351 contractDateField=true
+   …계약금 2요건)매매계약일 *--다목1) — 2026-05-09까지 체결해야 합니다.계약금 수령 증빙 확인소재지 강남·서초·송파·용산 → 4개월 / 그 외 조정대상지역(2025.10.16 지정) → 6개월이 소재지는 나·다목 경과조치 대상 지역이 아닙니다(2026.5.9까지 허가신청·계약 요건이므로 그 시점에 조정대상지역이 아니었던 지역은 대상 제외). 이 경과조치로는 중과가 배제되지 않습니다.미충족 — 현재 입력 기준 경과조치 배제 미해당소재지 — 나·다목 대상 지역이 아닙니다(위 안내)
+[calc 매매 강남 다목 입력 8-05] 공고전매매계약=true 한시유예=true 나다목대상아님=false 11호안내in유예=true 부담부=false 저당권=true 사원용=true 특수관계=false 정비구역=false 완화=false 허가대상질문=true len=3261 contractDateField=true
+[calc 매매 강남 토글만(허가 미답)] 공고전매매계약=true 한시유예=true 나다목대상아님=false 11호안내in유예=true 부담부=false 저당권=true 사원용=true 특수관계=false 정비구역=false 완화=false 허가대상질문=true len=3104 contractDateField=false
+[calc BG 구리 8-05] 공고전매매계약=true 한시유예=true 나다목대상아님=false 11호안내in유예=true 부담부=false 저당권=true 사원용=true 특수관계=false 정비구역=false 완화=false 허가대상질문=false len=2986 contractDateField=false
+[calc 카드만 강남 7-08] 공고전매매계약=false 한시유예=false 나다목대상아님=false 11호안내in유예=false 부담부=false 저당권=false 사원용=false 특수관계=false 정비구역=false 완화=false 허가대상질문=false len=557 contractDateField=false
+[calc 카드만 9천만 강남 7-08] 공고전매매계약=false 한시유예=false 나다목대상아님=false 11호안내in유예=false 부담부=false 저당권=false 사원용=false 특수관계=false 정비구역=false 완화=false 허가대상질문=false len=557 contractDateField=false
+[calc 명부행 9천만 강남 7-08] 공고전매매계약=true 한시유예=true 나다목대상아님=false 11호안내in유예=true 부담부=false 저당권=true 사원용=true 특수관계=false 정비구역=true 완화=false 허가대상질문=false len=3302 contractDateField=false
+[calc 명부행 강남 7-08 사원용 켬] 공고전매매계약=true 한시유예=true 나다목대상아님=false 11호안내in유예=true 부담부=false 저당권=true 사원용=true 특수관계=false 정비구역=false 완화=false 허가대상질문=false len=3033 contractDateField=false
+   …사원용 주택종업원에게 10년 이상 무상 제공무상 제공 기간 (년)10년 이상이어야 배제 적용조특법 감면주택 (소령 §167의3①5호)조특법 §77·§98의2·§98의3·§98의5~§98의8·§99·§99의2·§99의
+[menu 카드만 강남 7-08] 공고전매매계약=false 한시유예=false 나다목대상아님=false 11호안내in유예=false 부담부=false 저당권=false 사원용=false 특수관계=false 정비구역=false 완화=false 허가대상질문=false len=1369
+[menu 명부행 강남 7-08] 공고전매매계약=true 한시유예=true 나다목대상아님=false 11호안내in유예=true 부담부=false 저당권=true 사원용=true 특수관계=false 정비구역=false 완화=true 허가대상질문=false len=5583
+[menu 카드만 2027-06-10] 공고전매매계약=false 한시유예=false 나다목대상아님=false 11호안내in유예=false 부담부=false 저당권=false 사원용=false 특수관계=false 정비구역=false 완화=false 허가대상질문=false len=1369
+[menu 명부행 2027-06-10] 공고전매매계약=true 한시유예=true 나다목대상아님=false 11호안내in유예=true 부담부=false 저당권=true 사원용=true 특수관계=false 정비구역=false 완화=true 허가대상질문=false len=5919

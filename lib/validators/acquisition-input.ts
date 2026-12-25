@@ -12,6 +12,7 @@
  */
 
 import { natHousingInputIssue } from "@/lib/tax-engine/acquisition-nat-housing-scope";
+import { familySaleInputIssue } from "@/lib/tax-engine/acquisition-family-sale";
 import { burdenedGiftSpecialRateIssue } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 import { ACQUIRED_HOUSE_EXCLUSION_CODES } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import { z } from "zod";
@@ -532,6 +533,9 @@ export const acquisitionTaxInputSchema = z.object({
     "lineal_descendant_step",
     "other",
   ]).optional(),
+  giftDebtRepaymentProven: z.boolean().optional(),
+  saleSellerRelation: z.enum(["spouse", "lineal_ascendant", "lineal_descendant"]).optional(), // 배우자·직계존비속 매매(§7⑪)
+  saleProvenPayment: z.number().int().nonnegative().optional(),
   giftorIs1HHHolder: z.boolean().optional(),
 
   // ─── [P1] §13의2④ 조정대상지역 지정 전 계약 보호 ───
@@ -637,6 +641,12 @@ export const acquisitionTaxInputSchema = z.object({
   // 부담부증여와 함께 성립하지 않는 §15① 세율특례 — ⑧과 같은 술어
   const burdenedSpecialIssue = burdenedGiftSpecialRateIssue(d);
   if (burdenedSpecialIssue) issue(["specialRateType"], burdenedSpecialIssue);
+  // 배우자·직계존비속 매매(§7⑪) — ⑧과 같은 술어
+  const familySale = familySaleInputIssue({
+    ...d, hasInstallments: (d.installments?.length ?? 0) > 0,
+    hasMarketBasis: (d.marketValue ?? 0) > 0 || (d.standardValue ?? 0) > 0 || !!d.standardPriceInput,
+  });
+  if (familySale) issue([familySale.path], familySale.message);
   // 간주취득 — 원인에 맞는 서브객체가 없으면 「과세 요건 미충족」으로 세액 0이었다.
   const deemedKey = {
     deemed_major_shareholder: "majorShareholder",

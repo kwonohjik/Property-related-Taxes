@@ -1,0 +1,41 @@
+import { describe, it } from "vitest";
+import { NextRequest } from "next/server";
+import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
+import { POST as SURCHARGE_POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateMultiHouseSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import * as V from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+const GANGNAM = "1168010100", SEOCHO = "1165010100";
+const mk = (asset: Record<string, unknown>, houses: Record<string, unknown>[], top: Record<string, unknown> = {}) =>
+  buildCaseForm({ id: "m", docNo: "", docDate: "", basis: "current", today: "2026-10-23", summary: "", bucket: "match",
+    form: { transferDate: "2026-11-02", contractTotalPrice: "900000000", isOneHousehold: true, ...top,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "700000000", residencePeriodMonthsAsset: "0", ...asset },
+      houses } } as unknown as RulingCase);
+const post = async (f: any) => {
+  const res = await SURCHARGE_POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST",
+    headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 300_000_000, expenses: 0 } }) }));
+  const j = (await res.json()) as any; return { status: res.status, d: j.data ?? j };
+};
+const h = (id: string, o: Record<string, unknown> = {}) => ({ id, regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2014-01-01", ...o });
+const gift = (o: Record<string, unknown> = {}) => ({ acquisitionCause: "gift", acquisitionDate: "2010-02-01", donorAcquisitionDate: "1995-01-01", giftDonorRelation: "spouse", giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "1996-01-01", ...o });
+describe("N3 menu", () => {
+  it("rows", async () => {
+    void validateMultiHouseSurchargeSteps;
+    const cases: [string, any][] = [
+      ["R general 2011 (sell 2005)", mk({ acquisitionDate: "2005-01-01" }, [h("a", { acquisitionDate: "2011-06-01" })], { transferDate: "2013-12-01" })],
+      ["R non house 2011 (sell 2005)", mk({ acquisitionDate: "2005-01-01" }, [h("a", { acquisitionDate: "2011-06-01", acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2008-05-01" })])],
+      ["R non house approval blank", mk({ acquisitionDate: "2005-01-01" }, [h("a", { acquisitionDate: "2011-06-01", acquisitionOrigin: "original_member_non_house" })])],
+      ["R non house 2011 (sell 2015: closed)", mk({ acquisitionDate: "2015-01-01" }, [h("a", { acquisitionDate: "2011-06-01", acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2008-05-01" })])],
+      ["R member house 2011/2005 (sell 2003)", mk({ acquisitionDate: "2003-01-01" }, [h("a", { acquisitionDate: "2011-06-01", acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2005-01-01" })])],
+      ["S shop 2011 approval 2008", mk({ acquisitionDate: "2011-06-01", sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2008-05-01" }, [h("a")])],
+      ["S shop 2011 general", mk({ acquisitionDate: "2011-06-01" }, [h("a")])],
+    ];
+    for (const [n, f] of cases) {
+      const { status, d } = await post(f);
+      let iss: any; try { iss = Object.values(V).filter((x) => typeof x === "function").length; } catch { iss = null; }
+      const r = d.headline?.result;
+      console.log(JSON.stringify({ n, status, err: status !== 200 ? JSON.stringify(d).slice(0, 250) : undefined, scope: d.scope, t: r?.surchargeType, app: r?.surchargeApplicable, stat: r?.rateSurchargeStatutoryExcluded, bar: r?.crisisOriginBar, w: r?.warnings?.map((x: string) => x.slice(0, 100)), sim: d.simulation && { w: d.simulation.withSurcharge?.totalTax, wo: d.simulation.withoutSurcharge?.totalTax }, keys: Object.keys(d), row: (() => { const x = d.rows?.houses?.[1]; return x && { app: x.result?.surchargeApplicable, stat: x.result?.rateSurchargeStatutoryExcluded, bar: x.result?.crisisOriginBar, w: x.result?.warnings, sens: x.sensitivity }; })(), body: (() => { const b = buildMultiHouseSurchargeApiBody(f) as any; return b.houses?.[1]; })() }));
+    }
+  }, 55_000);
+});

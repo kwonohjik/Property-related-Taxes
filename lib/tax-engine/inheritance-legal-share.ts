@@ -8,6 +8,8 @@
  *   - 민법 §1000 상속순위: 1 직계비속 → 2 직계존속 → 3 형제자매 → 4 4촌 이내 방계
  *   - 민법 §1003① 배우자: 1·2순위와만 공동상속, 없으면 단독 (3·4순위와는 공동 안 함)
  *   - 민법 §1009① 동순위 균분, ② 배우자는 직계비속·직계존속과 공동 시 5할 가산 (1.5:1)
+ *   - 민법 §1043 · 대법원 2020그42(2023.3.23. 전원합의체) 배우자와 자녀 중 자녀 전부가 포기하면 배우자 단독상속
+ *     (손자녀·직계존속이 있어도 같다 — 종래 판례 2013다48852 변경)
  *
  * 디자인: docs/02-design/features/heir-allocation-legal-share.engine.design.md §4
  */
@@ -43,7 +45,7 @@ export function isRealHeir(h: Heir): boolean {
 }
 
 /**
- * 상속을 포기한 1·2순위 혈족 상속인 — 직계비속·직계존속인데 isHeir===false(대습 아님).
+ * 상속을 포기한 배우자·1·2순위 혈족 상속인 — 배우자·직계비속·직계존속인데 isHeir===false(대습 아님).
  *   상증법 §2 4호: "상속인"에 「민법」 §1019①에 따라 상속을 포기한 사람을 포함한다.
  *   "기타"(며느리·사위 등)의 isHeir===false는 비상속인 뜻이라 여기에 넣지 않는다.
  *   피대습자(사망·결격 자녀)는 Heir로 넣지 않는 계약(`substituteGroupId` 그룹키 방식)이라
@@ -56,7 +58,7 @@ export function isRenouncedHeir(h: Heir): boolean {
   return (
     h.isHeir === false &&
     h.substituteGroupId == null &&
-    (h.relation === "child" || h.relation === "lineal_ascendant")
+    (h.relation === "spouse" || h.relation === "child" || h.relation === "lineal_ascendant")
   );
 }
 
@@ -67,29 +69,76 @@ export function heirsAsIfNotRenounced(heirs: Heir[]): Heir[] {
   return heirs.map((h) => (isRenouncedHeir(h) ? { ...h, isHeir: true } : h));
 }
 
+/** 세대생략 수유자 카드 = 손자녀·증손 (`HeirRelation`에 직계비속 값이 없다) */
+const isGrandchildCard = (h: Heir) => h.relation === "legatee" && h.isGenerationSkipBeneficiary === true;
+
+/** 「수유자 + 세대생략 + 대습상속」 손자녀 — 아직 대습상속인으로 바꾸지 않은 카드. 법정상속분이 없어 그대로 계산할 수 없다(⑧이 막는다). */
+export function isSubstituteLegatee(h: Heir): boolean {
+  return h.relation === "legatee" && h.isGenerationSkipBeneficiary === true && h.isSubstituteInheritance === true;
+}
+
 /**
- * §24①1호 「선순위인 상속인이 아닌 자에게 유증등을 한 재산의 가액」 — 협의분할(자산 배분) 중
- * 상속인 아닌 자(수유자·법인·isHeir===false 기타, `isRealHeir` 단일 진실)에게 배분한 금액 합.
- * 상속포기자(`isRenouncedHeir`)는 빼지 않는다 — 상증법 §2 4호가 상속인에 포함하고, §24 2호도
- * 「선순위인 상속인의 상속 포기」라고 써서 포기자를 선순위 상속인으로 부른다.
- * 강행규정이라 토글로 막지 않는다 — 명시 입력(`deductionInput.legateeAmountNonHeir`)이 없을 때의 도출값.
- * 미배분 자산은 법정상속분(상속인만)으로 가므로 0. 화면 제안(`suggestLegateeAmountNonHeir`)도 이 값을 쓴다.
+ * 상속세법상 상속인 id — 상증법 §2 4호. 상속인 여부 판정의 단일 진실(한 사람씩 보는 판정은 `isHeirInLegalOrder`).
+ *   민법 순위상 상속인(`computeLegalShares`)과 상속포기자(포기하지 않았다면 상속인이었을 사람)다. 앞 순위가 있는데 넣은
+ *   형제자매·직계존속·「기타」는 빠진다. 대습상속을 켰지만 순위를 정할 수 없는 카드(원래 순위 미선택 · 수유자로 남은 옛 이력)는 입력 중
+ *   값이 튀지 않게 상속인으로 둔다(⑧이 막는다).
+ * 카드 한 장만 보는 `isRealHeir`는 순위를 모르므로 상속인 여부 판정에 쓰지 않는다(법정상속분 후보 걸러내기 전용).
  */
-export function deriveLegateeAmountNonHeir(
-  estateItems: ReadonlyArray<{ heirAllocations?: ReadonlyArray<{ heirId: string; amount: number }> }>,
-  heirs: Heir[],
-): number {
-  const nonHeirIds = new Set(
-    heirs.filter((h) => !isRealHeir(h) && !isRenouncedHeir(h)).map((h) => h.id),
+export function statutoryHeirIds(heirs: readonly Heir[]): Set<string> {
+  return new Set(
+    heirs
+      .filter(
+        (h) =>
+          (h.substituteGroupId != null && h.substituteForRelation === undefined) ||
+          isSubstituteLegatee(h) ||
+          isHeirInLegalOrder(h, heirs),
+      )
+      .map((h) => h.id),
   );
-  if (nonHeirIds.size === 0) return 0;
-  let total = 0;
-  for (const item of estateItems) {
-    for (const a of item.heirAllocations ?? []) {
-      if (nonHeirIds.has(a.heirId)) total += a.amount;
-    }
-  }
-  return total;
+}
+
+/**
+ * §24①2호 「선순위인 상속인의 상속 포기로 그 다음 순위의 상속인이 상속받은 재산의 가액」의 상속인 —
+ * 지금 상속인 중, 포기가 없었다면 상속인이 아니었을 사람.
+ */
+export function nextRankHeirIds(heirs: readonly Heir[]): Set<string> {
+  const all = [...heirs];
+  if (!all.some(isRenouncedHeir)) return new Set();
+  const before = new Set(computeLegalShares(heirsAsIfNotRenounced(all)).shares.map((s) => s.heirId));
+  return new Set(computeLegalShares(all).shares.map((s) => s.heirId).filter((id) => !before.has(id)));
+}
+
+/**
+ * 법정상속분으로 나눌 상속인이 없는데 받는 사람을 고르지 않은 재산이 있으면 오류 문구 — ⑧·단계 진행·⑫가 같은 술어를 쓴다.
+ * 그대로 계산하면 그 재산을 아무도 받지 않은 것이 되어 유증 차감(§24 1호) 없이 5억원이 공제된다.
+ */
+export function undividedWithoutHeirIssue(
+  items: ReadonlyArray<{ name?: string; heirAllocations?: ReadonlyArray<unknown> }>,
+  heirs: readonly Heir[],
+): string | null {
+  if (heirs.length === 0 || computeLegalShares([...heirs]).shares.length > 0) return null;
+  const item = items.find((i) => !i.heirAllocations || i.heirAllocations.length === 0);
+  if (!item) return null;
+  if (heirs.some((h) => h.substituteGroupId != null && h.substituteForRelation === undefined))
+    return "대습상속인의 원래 상속순위(사망한 자녀·형제자매)를 1단계에서 고르세요. 고르기 전에는 재산을 법정상속분으로 나눌 수 없습니다.";
+  return `상속인이 없어 「${item.name?.trim() || "이름 없는 재산"}」을 법정상속분으로 나눌 수 없습니다. 재산 카드에서 받는 사람을 고르거나, 빠진 상속인을 1단계에 추가하세요.`;
+}
+
+/**
+ * 자녀 전원이 상속을 포기한 1순위 — 배우자가 있으면 배우자 단독(대법원 2020그42), 없으면 손자녀가 1순위로 상속한다(민법 §1000②).
+ * @param substituteGroupCount 사망한 자녀를 갈음한 대습 그룹 수(있으면 1순위가 남아 있다)
+ */
+function renouncedChildRank(
+  heirs: Heir[],
+  substituteGroupCount: number,
+): { childrenAllRenounced: boolean; grandchildren: Heir[] } {
+  const children = heirs.filter((h) => h.relation === "child" && h.substituteGroupId == null);
+  const childrenAllRenounced =
+    substituteGroupCount === 0 && children.length > 0 && children.every(isRenouncedHeir);
+  return {
+    childrenAllRenounced,
+    grandchildren: childrenAllRenounced ? heirs.filter(isGrandchildCard) : [],
+  };
 }
 
 /**
@@ -108,7 +157,10 @@ export function computeLegalShares(heirs: Heir[]): LegalShareResult {
   }
 
   const spouse = eligible.find((h) => h.relation === "spouse");
-  const children = eligible.filter((h) => h.relation === "child");
+  const { childrenAllRenounced, grandchildren } = renouncedChildRank(heirs, 0);
+  if (spouse && childrenAllRenounced) return { shares: [{ heirId: spouse.id, numerator: 1 }], denominator: 1 };
+  const living = eligible.filter((h) => h.relation === "child");
+  const children = living.length > 0 ? living : grandchildren;
   const ascendants = eligible.filter((h) => h.relation === "lineal_ascendant");
   const siblings = eligible.filter((h) => h.relation === "sibling");
   const others = eligible.filter((h) => h.relation === "other");
@@ -158,11 +210,22 @@ export function computeLegalShares(heirs: Heir[]): LegalShareResult {
   return { shares: [], denominator: 1 };
 }
 
+/**
+ * 상증법 §2 4호 「상속인」인가 — 민법 순위에 들어 실제 상속하는 사람(`computeLegalShares` 멤버)과 그 순위에서 상속을 포기한 사람.
+ *   선순위 상속인이 있는 직계존속·형제자매·4촌은 상속인이 아니다(§13①2호 — 사전증여 5년 합산).
+ *   포기자는 자기만 포기하지 않은 것으로 되돌려 순위를 본다 — 자녀가 상속하면 직계존속은 포기 여부와 관계없이 상속인이 아니다.
+ *   수유자·법인은 법정상속분이 없어 false. 다만 자녀 전원의 포기로 상속인이 된 손자녀(세대생략 수유자 카드)는 true.
+ */
+export function isHeirInLegalOrder(h: Heir, heirs: readonly Heir[]): boolean {
+  const ranked = isRenouncedHeir(h) ? heirs.map((x) => (x.id === h.id ? { ...x, isHeir: true } : x)) : [...heirs];
+  return computeLegalShares(ranked).shares.some((s) => s.heirId === h.id);
+}
+
 // ============================================================
 // 대습상속 확장 (민법 §1001·§1003②·§1010) — 2026-06-09
 // ============================================================
 
-function gcd(a: number, b: number): number {
+export function gcd(a: number, b: number): number {
   let x = Math.abs(a);
   let y = Math.abs(b);
   while (y) {
@@ -212,7 +275,10 @@ function computeLegalSharesWithSubstitute(
   const childGroups = groupsByRel("child");
   const siblingGroups = groupsByRel("sibling");
 
-  const childSlots = survChildren.length + childGroups.size;
+  const { childrenAllRenounced, grandchildren } = renouncedChildRank(heirs, childGroups.size);
+  if (spouse && childrenAllRenounced) return { shares: [{ heirId: spouse.id, numerator: 1 }], denominator: 1 };
+  const firstRank = survChildren.length > 0 ? survChildren : grandchildren;
+  const childSlots = firstRank.length + childGroups.size;
   const siblingSlots = survSiblings.length + siblingGroups.size;
 
   // 활성 순위 결정 (기존 :50-63 순서 = §1000/§1003①)
@@ -220,7 +286,7 @@ function computeLegalSharesWithSubstitute(
   let activeGroups = new Map<string, Heir[]>();
   let spouseSharesWithBlood = false;
   if (childSlots > 0) {
-    activeSurvivors = survChildren;
+    activeSurvivors = firstRank;
     activeGroups = childGroups;
     spouseSharesWithBlood = true;
   } else if (survAscend.length > 0) {

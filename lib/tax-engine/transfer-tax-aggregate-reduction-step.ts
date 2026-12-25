@@ -31,9 +31,9 @@ import type { CalculationStep } from "./transfer-tax";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
 import type { ReductionBreakdownEntry, ReductionClauseRow } from "./types/transfer-aggregate.types";
 import {
-  absorbBasicDeduction,
   bucketsOfRecord,
   perClauseRowsOf,
+  ratedReducibleOf,
   reducedPartBasicOf,
   reducibleIncomeOfRecord,
   reductionSpansClauses,
@@ -242,7 +242,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
       const c = basicOnReducibleOf(i);
       cApplied += Math.min(c, sumBucketIncome(own));
       // §90①은 `(B − C) × E` — **C를 뺀 뒤** 율을 곱한다. 그래서 버킷 안에서 절사한다.
-      numerator += absorbBasicDeduction(own, c);
+      numerator += ratedReducibleOf(assetRecords[i], c, args.assetPartBasic[i]);
     }
     displayByType.set(type, {
       eligibleIncomeBeforeRate: entryGross,

@@ -1,0 +1,71 @@
+== SR-25
+[3주택 유예 2026-05-09] ⑧=[]
+   mixed n=3 multi_house_3plus app=false sus=true cr=- bar=- xr=[] +undefined ltd=237334742 tax=445935000 loc=44593500
+   화면: 유예=0 위기취득/2009=0 산정제외=0 중과상세=0 | 엔진 sus=true/소득세법 시행령 §167의3①12의2 crisis=undefined excludedHouses=[]
+[위기취득 2010-06-01 2주택] ⑧=[]
+   mixed n=2 multi_house_2 app=false sus=false cr=true bar=- xr=[] +undefined ltd=0 tax=538935793 loc=53893579
+   화면: 유예=0 위기취득/2009=0 산정제외=0 중과상세=0 | 엔진 sus=false/undefined crisis=true excludedHouses=[]
+[상속주택 제외 3채] ⑧=[]
+   mixed n=4 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=803700221 loc=80370022 ref=606421268
+   화면: 유예=0 위기취득/2009=0 산정제외=2 중과상세=0 | 엔진 sus=false/undefined crisis=undefined excludedHouses=[]
+[2주택 중과] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=705060744 loc=70506074 ref=557101530
+   화면: 유예=0 위기취득/2009=0 산정제외=0 중과상세=0 | 엔진 sus=false/undefined crisis=undefined excludedHouses=[]
+
+== SR-23 일반 주택
+[일반 주택 분리취득 n0] ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=29281536 tax=337714028 loc=33771402
+   split={"l":547627281,"b":590163915} clauses=[{"kind":"land","rateClause":"104-1-2","taxed":true},{"kind":"building","rateClause":"104-1-1","taxed":true}]
+[일반 주택 분리취득 n1] ⑧=[]
+   single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=656987995 loc=65698799 ref=568513407
+   split={"l":547627281,"b":590163915} clauses=[{"kind":"land","rateClause":"104-1-2","surchargeShortTermClause":"104-7-1","taxed":true},{"kind":"building","rateClause":"104-7-1","taxed":true}]
+[일반 주택 분리취득 n2] ⑧=[]
+   single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=785528396 loc=78552839 ref=598021603
+   split={"l":547627281,"b":590163915} clauses=undefined
+
+== SR-71
+[토지함께 취득 2024-06-10] ⑧=[]
+   agg tax=754348951 loc=75434895 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l0 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l0 r0.35 +undefined - sus-] asset-1798179120507-2[g0 l0 r0.06 +undefined - sus-]
+   [["mu-house-land","multi_house_surcharge",0.62],["mu-house-bld","multi_house_surcharge",0.6],["mu-comm-land","progressive",0.4],["mu-comm-bld","progressive",0.35],["asset-1798179120507-2","progressive",0.06]]
+[토지함께 취득 2024-06-11] ⑧=[]
+   agg tax=754348951 loc=75434895 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l0 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l0 r0.35 +undefined - sus-] asset-1798179120578-2[g0 l0 r0.06 +undefined - sus-]
+   [["mu-house-land","short_term",0.62],["mu-house-bld","short_term",0.6],["mu-comm-land","short_term",0.4],["mu-comm-bld","short_term",0.35],["asset-1798179120578-2","progressive",0.06]]
+
+== SR-72
+[BG 상가귀속 n0] ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=162324516 loc=16232451
+   add=undefined 문구=0
+[BG 상가귀속 n1] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=162324516 loc=16232451
+   add=0.2 문구=1
+[BG 상가귀속 n2] ⑧=[]
+   mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=162324516 loc=16232451
+   add=0.3 문구=1
+
+== SR-73·74
+[전주 주택분2.9억·전체3.5억 n1] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=833494630 loc=83349463
+   기준시가 고지=1
+[전주 주택분2.9억·전체3.5억 n2] ⑧=[]
+   mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=966700851 loc=96670085
+   기준시가 고지=1
+[강남 주택분0.9억·전체1.5억] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=669834516 loc=66983451 ref=540696290
+   겸용주택이라 주택분 기준시가(90,000,000원)만 보면 100,000,000원 이하이나, 주택 연면적이 주택 외 부분보다 커 건물 전체(주택분 + 상가분) 기준시가 150,000,000원로 판정하므로 소형주택 중과배제를 적용하지 않았습니다 (양도소득세 집행기준 104-167의10-6)
+
+== SR-75
+[단기 18개월] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=796278952 loc=79627895
+[단기 18개월 2027 완화] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.05 ltd=0 tax=796278952 loc=79627895
+
+== SR-76
+[2026 모름] ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=705060744 loc=70506074 ref=557101530
+   {"determinedTax":557101530,"localIncomeTax":70506074,"totalTax":627607604} notices=["surcharge_relief"]
+
+== SR-77
+[명부 없음 증여 2010-06-15 same] ⑧=["0:donorAcquisitionDate:자산: 증여받은 주택이면 증여자 취득일을 입력하세요."]
+   mixed n=2 undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=490684180 loc=49068418
+[명부 없음 증여 2010-06-15 separate] ⑧=["0:donorAcquisitionDate:자산: 증여받은 주택이면 증여자 취득일을 입력하세요."]
+   mixed n=2 undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=490684180 loc=49068418

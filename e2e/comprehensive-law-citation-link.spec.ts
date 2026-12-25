@@ -18,6 +18,7 @@
  *   ⚠️ stale 서버 주의 — lsof -ti :3102 | xargs kill 후 실행.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { selectAssessmentYear } from "./_helpers/comprehensive-year";
 
 /** 종부세 마법사 첫 화면(Step1 기본 정보) 도달 */
 async function gotoComprehensiveStep1(page: Page) {
@@ -30,6 +31,7 @@ test.describe("종합부동산세 마법사 법조문 링크 → 조문 팝업",
   test("CLAW-1: §9①2호 배지 → 종합부동산세법 제9조 팝업 헤더", async ({ page }) => {
     test.setTimeout(60_000);
     await gotoComprehensiveStep1(page);
+    await selectAssessmentYear(page, 2026); // 세율 배지 조문은 귀속연도마다 다르다(2027은 §9①1호)
 
     // YearLawHintCard(연도 세법 요약)는 기본 접힘 — 세율·세부담상한 배지는 본문 안 → 펼치기 선행
     await page.getByRole("button", { name: /펼치기/ }).first().click();

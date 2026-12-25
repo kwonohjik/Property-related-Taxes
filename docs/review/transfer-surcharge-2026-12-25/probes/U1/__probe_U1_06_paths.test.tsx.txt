@@ -1,0 +1,27 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/transfer-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, other, right, issues, singleView, mixedView, log, around, type J } from "./__probe_U1_lib";
+const APT: J = { assetKind: "redevelopment_apt", acquisitionDate: "2014-04-15", redevSubject: "apt", redevApprovalLawBasis: "urban_renovation_art_74", redevOriginalAssetType: "housing", redevApprovalDate: "2016-02-20", redevIsSuccessorMember: "no", redevCompletionDate: "2022-12-02", redevSettlementDirection: "pay", redevSettlementAmount: "0", redevPreApprovalExpenses: "0", redevPostApprovalExpenses: "0", standardPriceAtTransfer: "600000000", fixedAcquisitionPrice: "", redevActualAcquisitionPrice: "500000000", redevApprovedValuation: "600000000", redevRightsValue: "600000000", redevPriorHouseResidenceMonths: "0", redevNewHouseResidenceMonths: "0" };
+const MIXED: J = { isMixedUseHouse: true, mixedCommercialBaseArea: "99999", residentialFloorArea: "100", nonResidentialFloorArea: "60", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
+  mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000", mixedTransferCommercialBuildingPrice: "100000000", mixedAcqHousingPrice: "300000000", mixedAcqLandPricePerSqm: "2500000", mixedAcqCommercialBuildingPrice: "50000000",
+  mixedAcqHousingBuildingStdPrice: "50000000", mixedTransferHousingBuildingStdPrice: "100000000", mixedIsMetropolitanArea: true, mixedUseBuildingUnit: "dong" };
+const ROST: Record<string, J> = {
+  "A 상속5년(제외·배제)": { houses: [other("h1", { isInherited: true, inheritedDate: "2024-03-01", acquisitionDate: "2024-03-01" })] },
+  "B 가액 미입력 지방": { houses: [other("h1"), other("h2", { region: "non_capital", regionCode: "4211010100", officialPrice: "" })] },
+  "C 지방저가 1 + 강남 1": { houses: [other("h1"), other("h2", { region: "non_capital", regionCode: "4211010100", officialPrice: "200000000" })] },
+  "D 1억 이하 판정불가": { n: 1 },
+  "E 장기임대 보유": { houses: [other("h1"), other("h2", { isLongTermRental: true, rentalRegistrationDate: "2016-04-01", rentalPeriodYears: "9", officialPrice: "200000000" })] },
+};
+const PATHS: Record<string, [J, (s: J, f: J) => string]> = { "일반": [{}, singleView], "재개발": [APT, singleView], "겸용": [MIXED, mixedView] };
+it("경로별 판정 근거", async () => {
+  for (const [k, o] of Object.entries(ROST)) for (const [p, [a, v]] of Object.entries(PATHS)) {
+    const f = mk({ ...o, asset: p === "일반" && k.startsWith("D") ? {} : { ...a, ...(k.startsWith("D") ? { standardPriceAtTransfer: "" } : {}) } }); const s = await run(f);
+    const r = s.r; const ev = r?.multiHouseSurchargeEvaluation ?? r?.multiHouseSurcharge;
+    log(`\n#### ${k} / ${p}`, "⑧", issues(f).join("|").slice(0, 260), s.err ?? JSON.stringify({ tax: r.calculatedTax ?? r.total?.transferTax, st: ev?.surchargeType, app: ev?.surchargeApplicable, n: ev?.effectiveHouseCount, detail: !!r.multiHouseSurchargeDetail, xr: ev?.exclusionReasons, xh: ev?.excludedHouses, w: ev?.warnings }));
+    if (!s.err) { const t = v(s, f); log("   화면에 —", JSON.stringify({ 배제사유: (ev?.exclusionReasons ?? []).map((e: J) => t.includes(e.detail)), 제외주택: (ev?.excludedHouses ?? []).map((e: J) => t.includes(e.detail)), 경고: (ev?.warnings ?? []).map((w: string) => t.includes(w)), 카드: t.includes("다주택 중과세 판정 상세") })); }
+  }
+  void right; void around;
+  expect(1).toBe(1);
+}, 60000);

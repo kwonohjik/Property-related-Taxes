@@ -1,0 +1,17 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/transfer-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, issues, multi, asset, log, collect, bundledView, multiView, ResultPdfDocument, aggregateToFilingResult, around, right, other, type J } from "./__probe_U1_lib";
+const doc = (taxType: string, r: J) => collect((ResultPdfDocument as J)({ taxType, taxTypeLabel: "양도소득세", createdAt: "2026-12-25", resultData: JSON.parse(JSON.stringify(r)) })).join(" | ");
+it("다건 PDF 전문", async () => {
+  const m = await multi([mk({ n: 2 })]);
+  log("[다건 중과]", doc("transfer_multi", m.r));
+  const g = mk({ houses: [other("h1")], form: { contractTotalPrice: "2000000000" }, assets: [asset(1), asset(2, { assetKind: "land", landNature: "standalone", addressJibun: "강원 춘천 토지", regionCode: "4211010100", landArea: "100", acquisitionArea: "100", transferArea: "100" })] });
+  const b = await run(g);
+  log("[함께 ⑧]", issues(g).join("|"), b.err ?? "");
+  if (!b.err) { log("[함께 PDF]", doc("transfer", aggregateToFilingResult(b.data.aggregated))); around(bundledView(b, g), /중과|§104/, 90).forEach((x) => log(" B-", x)); }
+  log("[다건 화면]"); around(multiView(m), /중과/, 120).forEach((x) => log(" M-", x));
+  void right;
+  expect(1).toBe(1);
+}, 60000);

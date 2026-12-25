@@ -12,7 +12,12 @@ import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { useMemo } from "react";
-import { generateSubstituteGroupId } from "@/lib/calc/substitute-group-id";
+import {
+  clearSubstitutePatch,
+  collectSubstituteGroups,
+  generateSubstituteGroupId,
+  substituteGroupLabel,
+} from "@/lib/calc/substitute-group-id";
 
 interface SubstituteHeirPanelProps {
   heir: Heir;
@@ -28,41 +33,7 @@ export function SubstituteHeirPanel({
   allHeirs,
   set,
 }: SubstituteHeirPanelProps) {
-  const substituteGroups = useMemo(() => {
-    // forRelation은 Heir의 union을 그대로 유지한다 — `string`으로 넓히면 그룹 대표값을
-    // 다시 heir에 써넣을 때(IG-114) 타입이 맞지 않는다.
-    const seen = new Map<
-      string,
-      {
-        id: string;
-        forRelation?: Heir["substituteForRelation"];
-        ancestorName?: string;
-      }
-    >();
-    for (const h of allHeirs) {
-      if (!h.substituteGroupId) continue;
-      const prev = seen.get(h.substituteGroupId);
-      if (!prev) {
-        seen.set(h.substituteGroupId, {
-          id: h.substituteGroupId,
-          forRelation: h.substituteForRelation,
-          ancestorName: h.substituteAncestorName?.trim() || undefined,
-        });
-      } else if (!prev.ancestorName && h.substituteAncestorName?.trim()) {
-        // 그룹 대표 성명 보강 (멤버 중 먼저 입력된 피대습자 성명)
-        prev.ancestorName = h.substituteAncestorName.trim();
-      }
-    }
-    return Array.from(seen.values());
-  }, [allHeirs]);
-
-  const groupLabel = (
-    g: { forRelation?: string; ancestorName?: string },
-    idx: number,
-  ): string =>
-    g.ancestorName
-      ? `故 ${g.ancestorName} 갈음 (사망 ${g.forRelation === "sibling" ? "형제자매" : "자녀"})`
-      : `대습 그룹 #${idx + 1} · 사망 ${g.forRelation === "sibling" ? "형제자매" : "자녀"}`;
+  const substituteGroups = useMemo(() => collectSubstituteGroups(allHeirs), [allHeirs]);
 
   return (
     <ToggleCard
@@ -75,12 +46,7 @@ export function SubstituteHeirPanel({
         set(
           v
             ? { substituteGroupId: generateSubstituteGroupId() }
-            : {
-                substituteGroupId: undefined,
-                substituteForRelation: undefined,
-                substituteRole: undefined,
-                substituteAncestorName: undefined,
-              },
+            : clearSubstitutePatch(heir),
         )
       }
     >
@@ -160,7 +126,7 @@ export function SubstituteHeirPanel({
               options={[
                 ...substituteGroups.map((g, i) => ({
                   value: g.id,
-                  label: groupLabel(g, i),
+                  label: substituteGroupLabel(g, i),
                 })),
                 { value: "__new__", label: "+ 새 대습 그룹" },
               ]}

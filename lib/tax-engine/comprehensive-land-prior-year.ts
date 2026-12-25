@@ -46,7 +46,7 @@ export function calcLandPreviousYearEquivalent(
   currentYear: number,
 ): LandPreviousYearEquivalent {
   const py = currentYear - 1;
-  const fairMarketRatio = getComprehensiveParams(py).fairMarketRatioLand;
+  const { fairMarketRatioLand: fairMarketRatio, landAggregateTopBracket } = getComprehensiveParams(py);
   const basicDeduction =
     kind === "aggregate"
       ? COMPREHENSIVE_LAND_CONST.AGGREGATE_DEDUCTION_AMOUNT
@@ -99,7 +99,7 @@ export function calcLandPreviousYearEquivalent(
           Math.floor(Math.max(officialValueSum - basicDeduction, 0) * fairMarketRatio),
         );
   const rateResult =
-    kind === "aggregate" ? calcAggregateLandTaxAmount(taxBase) : applySeparateAggregateLandRate(taxBase);
+    kind === "aggregate" ? calcAggregateLandTaxAmount(taxBase, landAggregateTopBracket) : applySeparateAggregateLandRate(taxBase);
   const { calculatedTax, appliedRate, progressiveDeduction } = rateResult;
 
   // ── 나②ⓑ 공제할 재산세액 = propertyTaxEquiv × (분자 / 분모) ──

@@ -95,8 +95,13 @@ export function computeBurdenedGiftResult(
   isCorpMetro = false,
   /** 농특세 서민주택 scope(전체 과세표준 기준) — partial이면 유상분·무상분 몫(사용자 입력)으로 나눠 부분별 6호에 건다 */
   natScope?: NatHousingScope,
+  /** 배우자·직계존비속 매매의 유상·증여 분리(§7⑪) — 유상분이 채무 인수가 아니라 매매계약이다 */
+  familySale?: { rateBasisValue: number; pre17473: boolean },
 ): BurdenedGiftComputation {
   const { onerousTaxBase = 0, gratuitousTaxBase = 0 } = breakdown;
+  const onerousCause = familySale ? "purchase" : "burdened_gift";
+  // 유상분 주택 세율 구간 — 지분 매매는 전체 주택 가액(§11①8호 후단)
+  if (familySale) taxBase = familySale.rateBasisValue;
   const natParts = natHousingScopeForBurdened(natScope, input, onerousTaxBase, gratuitousTaxBase);
 
   // [H5] 주택이면 유상분에 §13의2① 다주택 중과, 무상분에 §13의2② 증여 중과를 각각 반영.
@@ -110,7 +115,7 @@ export function computeBurdenedGiftResult(
   let onerousPre17473FourHouseRate: number | undefined;
   let onerousPre17473CorpRate: number | undefined;
   let gratuitousPre17473CorpRate: number | undefined;
-  const pre17473 = input.propertyType === "housing" && isBeforeSurcharge17473(acquisitionDate);
+  const pre17473 = input.propertyType === "housing" && (isBeforeSurcharge17473(acquisitionDate) || familySale?.pre17473 === true);
   // 유상분 표준세율 — 2020.1.1. 전 취득이면 종전 §11①8호(6억 초과 9억 이하 2%, 법률 제16855호 부칙 제3조)
   const pre16855HousingRate = input.propertyType === "housing" && isPre16855HousingRateDate(acquisitionDate);
   // 무상분 표준세율 — §11①2호 단서 비영리사업자(시행령 §22)면 2.8%
@@ -139,7 +144,7 @@ export function computeBurdenedGiftResult(
     const effectiveIsRegulatedArea = resolveRegulatedAreaStatus(input.isRegulatedArea, {
       contractDateBeforeRegulation: input.contractDateBeforeRegulation,
       hasContractDepositProof: input.hasContractDepositProof,
-      acquisitionCause: "burdened_gift", // §13의2④는 매매계약만 — 부담부증여 유상분에는 적용하지 않는다(U5)
+      acquisitionCause: onerousCause, // §13의2④는 매매계약만 — 부담부증여 유상분에는 적용하지 않는다(U5)
     });
     const stdValue = input.wholeHouseStandardValue ?? 0;
     const lowValueExcluded =
@@ -161,7 +166,7 @@ export function computeBurdenedGiftResult(
     // §28의2 2~16·18호 — 유상분도 §13의2①이라 같은 예외(안내 문구는 메인 assessSurcharge가 낸다)
     const acquiredExcluded = assessAcquiredHouseExclusion({
       code: input.acquiredHouseExclusion,
-      acquisitionCause: "burdened_gift",
+      acquisitionCause: onerousCause,
       acquisitionDate,
       areaSqm: input.areaSqm,
       isMetropolitanRegion: input.isMetropolitanRegion,
@@ -360,7 +365,7 @@ export function computeBurdenedGiftResult(
 }
 
 /** 부분별 중과 사유·근거 — 그 부분에 쓴 법인 중과 또는 사치성 판정(분리 전 단일 판정 대신 싣는다) */
-export function burdenedPartNotices(c: BurdenedGiftComputation): { warnings: string[]; legalBasis: string[] } {
+export function burdenedPartNotices(c: BurdenedGiftComputation, splitLabel = "부담부증여"): { warnings: string[]; legalBasis: string[] } {
   const warnings: string[] = [];
   const legalBasis: string[] = [];
   for (const [label, r] of [
@@ -368,7 +373,7 @@ export function burdenedPartNotices(c: BurdenedGiftComputation): { warnings: str
     ["무상분", c.corp?.gratuitous ?? c.luxury?.gratuitous],
   ] as const) {
     if (!r) continue;
-    warnings.push(`부담부증여 ${label} — ${r.reason}`);
+    warnings.push(`${splitLabel} ${label} — ${r.reason}`);
     legalBasis.push(...r.legalBasis);
   }
   return { warnings, legalBasis };
@@ -382,7 +387,8 @@ export function describeBurdenedSurcharge(
   /** 부분별 사치성 중과 — 그 부분은 사치성 분기 이름으로 적는다 */
   luxury?: BurdenedGiftComputation["luxury"],
   /** 부분별 법인·공장 중과 — 그 부분은 중과 유형 이름으로 적는다 */
-  corp?: BurdenedGiftComputation["corp"]
+  corp?: BurdenedGiftComputation["corp"],
+  splitLabel = "부담부증여"
 ): string | undefined {
   if (!b || (!b.onerousSurcharged && !b.gratuitousSurcharged)) return undefined;
   // 표시 전용 — §13② 세율(표준세율×3 − 4%p)은 부동소수로 0.07999…가 되어 내림하면 7.999%로 보인다
@@ -402,5 +408,5 @@ export function describeBurdenedSurcharge(
     parts.push(`유상분 ${corpLabel(corp?.onerous) ?? luxuryLabel(luxury?.onerous?.appliedBranch) ?? (isPre17473 ? "대도시 법인 중과(종전 §13②)" : "다주택 중과")} ${pct(b.onerousRate)}`);
   if (b.gratuitousSurcharged)
     parts.push(`무상분 ${corpLabel(corp?.gratuitous) ?? luxuryLabel(luxury?.gratuitous?.appliedBranch) ?? (isPre17473 ? "대도시 법인 중과(종전 §13② 본문)" : "증여 중과")} ${pct(b.gratuitousRate)}`);
-  return `부담부증여 — ${parts.join(" · ")} (부분별 분리 계산)`;
+  return `${splitLabel} — ${parts.join(" · ")} (부분별 분리 계산)`;
 }

@@ -1,0 +1,36 @@
+/** 관찰 2(나목 + 부칙 제7조 간주 말소 고지) · 관찰 3(가목으로 선언한 준공공 비아파트 + 자동말소) */
+import { it } from "vitest";
+import { calc, calcForm, cl, logger, menu, menuForm, ml, other, R, type J } from "./__probe_X2S3_lib";
+const log = logger("02_cancel");
+const TD = "2026-08-12";
+const reg = (d: string, o: J = {}): J => ({ isLongTermRental: true, isRegisteredRental: true, businessRegistrationDate: d, rentalRegistrationDate: d, rentalRegisteredDate: d, rentalStartDate: d, ...o });
+const B: J = { rentalType: "B", acquisitionOfficialPrice: "160000000", isNationalSizeHousing: true, hasMinimum2Units: true };
+const A: J = { rentalType: "A", rentalStartOfficialPrice: "240000000", rentIncreaseUnder5Pct: true };
+const WF = /말소|임대주택으로 보지|간주/;
+const pair = (d: J, acq: string): J[] => ["r1", "r2"].map((id) => other(id, { acquisitionDate: acq, officialPrice: "390000000", isApartment: false, ...d }));
+const both = async (lab: string, o: J, menuToo = true) => { const x = await calc(calcForm({ td: TD, ...o })); log(`[계산기] ${lab} :: ${cl(x, 420, WF)}`); if (menuToo) { const y = await menu(menuForm({ td: TD, ...o })); log(`   ${ml(y, 260, WF)}`); } };
+it("관찰 2", async () => {
+  const D = "2002-11-20";
+  for (const [lab, t] of [["나목", B], ["가목(같은 주택)", A], ["유형 미선택", {}], ["바목", { rentalType: "F", rentalStartOfficialPrice: "240000000", rentIncreaseUnder5Pct: true, landArea: "120", totalFloorArea: "80", hasMinimum2Units: true }]] as [string, J][])
+    for (const c of ["2007-11-20", "2020-08-18"]) await both(`다른 주택 2채 ${lab} · 자동말소 입력 ${c}`, { houses: pair(reg(D, { ...t, rentalCancelledDate: c, rentalCancellationReason: "auto" }), "2002-10-02") }, lab === "나목");
+  await both("다른 주택 2채 나목 · 말소 없음", { houses: pair(reg(D, B), "2002-10-02") }, false);
+  for (const [lab, t] of [["나목", B], ["가목(같은 주택)", A]] as [string, J][]) for (const [c, r] of [["2007-11-20", "auto"], ["2007-11-20", "after_duty"], ["2020-08-18", "auto"]])
+    await both(`양도 주택 ${lab} · ${r} ${c}`, { asset: { acquisitionDate: "2002-10-02" }, houses: [other("g1")], form: { sellingHouseExclusion: { longTermRental: reg(D, { ...t, rentalCancelledDate: c, rentalCancellationReason: r }) } } }, lab === "나목" && r === "auto");
+}, 60000);
+const unit = (o: J): J => ({ unitId: "u1", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: R.gwanak, standardPriceAtRentalStart: "240000000", acquisitionOfficialPrice: "160000000", isNationalSizeHousing: true, hasMinimum2Units: true, rentalInputMode: "direct", rentalMonths: "60", requirementsConfirmed: true, isExcluded918Rule: false, hasContractDepositProof: false, ...o });
+const card = (u: J[]): J => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", phrp154_10Answer: "no", rentalUnits: u } });
+const cardRun = async (lab: string, u: J[], a: J = {}) => { const o = { td: TD, asset: { residencePeriodMonthsAsset: "37", ...a, ...card(u) } }; const x = await calc(calcForm(o)); const e = x.r.rentalHousingExceptionDetail ?? {};
+  log(`[⑳ 카드] ${lab} :: ${cl(x, 420, WF)}\n   ⑳적용=${e.applied} 사유=${JSON.stringify((e.failReasons ?? e.ineligibleReasons ?? []).map((s: J) => String(s.message ?? s).slice(0, 260)))} 단계=${JSON.stringify((x.r.steps ?? []).filter((s: J) => /거주주택/.test(String(s.label))).map((s: J) => String(s.formula ?? s.note ?? "").slice(0, 260)))}`); };
+it("관찰 2 카드 · 관찰 3", async () => {
+  const d3 = { businessRegistrationDate: "2002-11-20", rentalRegistrationDate: "2002-11-20", rentalRegisteredDate: "2002-11-20" };
+  for (const c of ["2007-11-20", "2020-08-18"]) await cardRun(`나목(기존사업자) 2호 자동말소 ${c}`, ["u1", "u2"].map((id) => unit({ unitId: id, rentalCategory: "existing_business", ...d3, rentalAutoTermination: true, terminatedRegistrationType: "short_term", terminationReason: "auto", registrationCancellationDate: c, preAddendaDemolished: "no" })), { residencePeriodMonthsAsset: "0" });
+  // 관찰 3 — 명부 행(가목 · 비아파트 · 2017-06-15 등록). 등록 유형(단기/준공공)을 넣을 칸은 없다.
+  const P = "2017-06-15"; const one = (o: J) => [other("r1", { acquisitionDate: "2017-05-02", officialPrice: "390000000", isApartment: false, ...reg(P, { ...A, ...o }) })];
+  for (const [lab, o] of [["말소 없음", {}], ["자동말소 2025-06-15(준공공 8년 종료일)", { rentalCancelledDate: "2025-06-15", rentalCancellationReason: "auto" }], ["자동말소 2021-06-15(단기 4년 종료일)", { rentalCancelledDate: "2021-06-15", rentalCancellationReason: "auto" }], ["의무기간 후 말소 신청 2025-07-01", { rentalCancelledDate: "2025-07-01", rentalCancellationReason: "after_duty" }], ["자진말소 2023-01-10", { rentalCancelledDate: "2023-01-10", rentalCancellationReason: "voluntary" }]] as [string, J][]) await both(`다른 주택 1채 가목 비아파트 등록 ${P} · ${lab}`, { houses: one(o) }, lab.startsWith("자동말소 2025"));
+  for (const [lab, o] of [["자동말소 2025-06-15", { rentalCancelledDate: "2025-06-15", rentalCancellationReason: "auto" }], ["의무기간 후 말소 신청 2025-07-01", { rentalCancelledDate: "2025-07-01", rentalCancellationReason: "after_duty" }]] as [string, J][])
+    await both(`양도 주택 가목 비아파트 · ${lab}`, { asset: { acquisitionDate: "2017-05-02" }, houses: [other("g1")], form: { sellingHouseExclusion: { longTermRental: reg(P, { ...A, ...o }) } } }, false);
+  // ⑳ 카드 — 말소 전 등록 유형을 묻는다
+  const p3 = { businessRegistrationDate: P, rentalRegistrationDate: P, rentalRegisteredDate: P };
+  for (const [lab, o] of [["장기일반(준공공) 자동말소 2025-06-15", { terminatedRegistrationType: "long_term_general", registrationCancellationDate: "2025-06-15" }], ["단기 자동말소 2021-06-15(대조)", { terminatedRegistrationType: "short_term", registrationCancellationDate: "2021-06-15", rentalMonths: "48" }]] as [string, J][])
+    for (const res of ["37", "0"]) await cardRun(`가목 후보 비아파트 등록 ${P} · ${lab} · 거주 ${res}개월`, [unit({ hasMinimum2Units: false, ...p3, rentalAutoTermination: true, terminationReason: "auto", rentalMonths: "96", ...o })], { residencePeriodMonthsAsset: res });
+}, 60000);

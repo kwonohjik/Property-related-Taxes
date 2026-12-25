@@ -1,0 +1,22 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, LAND, OUT, form, run, type J } from "./__probe_planF_lib";
+it("bundle", async () => {
+  const out: string[] = [];
+  const mk = (base: J, settle: string, n: number, flip = false, td = "2026-07-01") => {
+    const f = form(td, {}, n, { contractTotalPrice: "1700000000", filingDate: "2026-05-31" }) as J;
+    const a0 = f.assets[0];
+    const R = { ...base, redevSettlementDirection: "receive", redevSettlementAmount: "200000000", ...(base.redevOriginalAssetType === "land" ? { redevCompletionDate: "2020-03-01" } : {}) };
+    const apt = { ...a0, ...R, redevReceiveOnlyMode: "no", redevSettlementSaleDate: "2025-03-02", actualSalePrice: "1500000000" };
+    const rcv = { ...a0, ...R, assetId: "A2", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: settle, actualSalePrice: "200000000" };
+    f.assets = flip ? [{ ...rcv, assetId: "A1" }, { ...apt, assetId: "A2" }] : [apt, rcv];
+    return f;
+  };
+  for (const [n, f] of [["주택출자 2주택 신축+청산금2026-03-02", mk(APT, "2026-03-02", 1)], ["순서 바꿈", mk(APT, "2026-03-02", 1, true)], ["주택출자 청산금2026-06-02", mk(APT, "2026-06-02", 1)], ["주택출자 3주택", mk(APT, "2026-03-02", 2)], ["토지출자 청산금2026-06-02", mk(LAND, "2026-06-02", 1)], ["1주택", mk(APT, "2026-03-02", 0)]] as [string, J][]) {
+    const o = await run(f); const g = o.j?.data?.aggregated ?? o.r;
+    out.push(`## ${n} st${o.status} mode=${o.j?.data?.mode} 산출${g.calculatedTax} 결정${g.determinedTax} 총${g.totalTax} 방식${g.comparedTaxApplied} ${o.err ?? ""} iss=${JSON.stringify(o.iss)} props=${JSON.stringify((g.properties ?? []).map((p: J) => ({ g: p.transferGain, l: p.longTermHoldingDeduction, r: p.appliedRate, s: p.surchargeRate, sus: p.isSurchargeSuspended, inc: p.income })))} W=${JSON.stringify((g.warnings ?? []).map((w: string) => w.slice(0, 90)))}`);
+  }
+  writeFileSync(`${OUT}/08.txt`, out.join("\n"));
+}, 60000);

@@ -1,0 +1,50 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/calc/transfer-tax", useSearchParams: () => new URLSearchParams() }));
+import { writeFileSync } from "node:fs";
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResultView";
+const txt = (el: J) => { const { container } = render(el); for (let k = 0; k < 4; k++) container.querySelectorAll("button[aria-expanded=\"false\"]").forEach((b) => fireEvent.click(b)); const t = (container.textContent ?? "").replace(/\s+/g, " "); cleanup(); return t; };
+const ctx = (t: string, re: RegExp, n = 70) => { const out: string[] = []; let last = -1; for (const m of t.matchAll(new RegExp(re.source, "g"))) { const s = Math.max(0, m.index! - n); if (s < last) continue; const e = Math.min(t.length, m.index! + m[0].length + n * 2); out.push(t.slice(s, e)); last = e; } return out; };
+const noop = () => {};
+
+import { RH_ANSWERED_NO } from "./calc/_helpers/phrp-154-10-answer";
+import { N, OUT, RA, RL, RS, RCV, mkForm, run, oh, type J } from "./__probe_vB10_lib";
+const RIGHT: J = { ...RA, assetKind: "right_to_move_in", redevSubject: "right", redevCompletionDate: "" };
+const SRIGHT: J = { ...RIGHT, isSuccessorRightToMoveIn: true, redevSettlementAmount: "0", successorRightAcqPrice: "550000000", fixedAcquisitionPrice: "550000000", acquisitionDate: "2019-07-01" };
+const BG: J = { transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "1300000000", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "300000000", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "500000000", rentalHousingException: RH_ANSWERED_NO };
+const KW = /유예 기간 적용|중과세 적용 —|판정 상세|중과 산정 주택 수|중과세율 배제|한시 배제|multi_house|적용 세율:|단기세율 분기|준공일\(사용승인일\)이 입력되지|1억원 이하 중과배제|장기보유특별공제 배제|제104조제7항|산정 제외/;
+it("render A", async () => {
+  const out: string[] = [];
+  const go = async (nm: string, td: string, a: J, hs: J[], top: J = {}) => { const f = mkForm(td, a, hs, top); const o = await run(f); const r = o.r; const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? {};
+    let t = ""; if (o.status === 200) t = txt(<TransferTaxResultView result={r} formData={f} onReset={noop} onBack={noop} />);
+    out.push(`## ${nm} | ${td} st${o.status}/${o.mode} 세율${r.appliedRate} 가산${r.surchargeRate} 호${r.rateClause} 유형${r.surchargeType} 유예${r.isSurchargeSuspended} 장특${r.longTermHoldingDeduction}(${r.lthdExclusionReason}) 산출${r.calculatedTax} 세율배제${r.rateSurchargeStatutoryExcluded} detail?${!!r.multiHouseSurchargeDetail} 판정[적용${d.surchargeApplicable} 수${d.effectiveHouseCount} 유예${d.isSurchargeSuspended} 배제${JSON.stringify((d.exclusionReasons ?? []).map((e: J) => e.type))} 제외${JSON.stringify((d.excludedHouses ?? []).map((e: J) => e.reason))}]\n   판정경고${JSON.stringify(d.warnings ?? [])}\n   경고${JSON.stringify((r.warnings ?? []).map((w: string) => w.slice(0, 160)))}\n   ⑧[${o.iss.join("|")}] ${o.err ?? ""}\n   화면: ${ctx(t, KW).join("\n      · ")}`); };
+  // C4-06 권리 양도
+  await go("C4-06 원조합원 입주권 3주택 유예 중", "2025-09-10", RIGHT, N(2));
+  await go("C4-06 원조합원 입주권 3주택 유예 뒤", "2026-08-20", RIGHT, N(2));
+  await go("C4-06 승계 입주권 3주택 유예 중", "2025-09-10", SRIGHT, N(2));
+  await go("C4-06 승계 입주권 3주택 유예 뒤", "2026-08-20", SRIGHT, N(2));
+  await go("C4-06 승계 입주권 2012취득 유예 뒤", "2026-08-20", { ...SRIGHT, acquisitionDate: "2012-05-01", redevApprovalDate: "2011-03-02" }, N(2));
+  await go("C4-06 분양권 3주택 유예 중", "2025-09-10", { assetKind: "presale_right", acquisitionDate: "2023-02-01" }, N(2));
+  await go("C4-06 분양권 3주택 유예 뒤", "2026-08-20", { assetKind: "presale_right", acquisitionDate: "2023-02-01" }, N(2));
+  // C4-09 부담부증여
+  for (const n of [1, 2]) { await go(`C4-09 BG 일반주택`, "2026-04-10", BG, N(n)); await go(`C4-09 BG 완공APT 주택출자`, "2026-04-10", { ...RA, ...BG }, N(n)); }
+  await go(`C4-09 BG 완공APT 토지출자`, "2026-04-10", { ...RL, ...BG }, N(1));
+  await go(`C4-09 BG 완공APT 승계`, "2026-04-10", { ...BG, ...RS, bgActualAcquisitionTotal: "550000000" }, N(1));
+  // U1-05 승계 완공APT 카드
+  await go("U1-05 가 승계 3주택 준공 3년 뒤", "2026-08-20", RS, N(2));
+  await go("U1-05 나 승계 3주택 준공 직후(1년 미만) 고가", "2026-08-20", { ...RS, redevCompletionDate: "2026-02-02", actualSalePrice: "2800000000" }, N(2), { contractTotalPrice: "2800000000" });
+  await go("U1-05 다 승계 1주택 2020 양도(1년 미만)", "2020-09-15", { ...RS, acquisitionDate: "2018-07-01", redevApprovalDate: "2017-03-02", redevCompletionDate: "2020-02-03" }, []);
+  // U1-08 · U1-03
+  await go("U1-08 완공APT 3주택 중과", "2026-08-20", RA, N(2));
+  await go("U1-03 완공APT 2주택 기준시가 미입력", "2026-08-20", { ...RA, standardPriceAtTransfer: "" }, N(1));
+  await go("U1-03 일반주택 2주택 기준시가 미입력(대조)", "2026-08-20", { standardPriceAtTransfer: "" }, N(1));
+  await go("U1-03 완공APT 3주택 종전 2010(위기)", "2026-08-20", { ...RA, acquisitionDate: "2010-07-07" }, N(2));
+  await go("U1-03 일반주택 3주택 2010(위기 대조)", "2026-08-20", { acquisitionDate: "2010-07-07" }, N(2));
+  await go("U1-03 완공APT 3주택 중 지방 저가 1", "2026-08-20", RA, [oh("o1"), oh("o2", { region: "non_capital", regionCode: "4311110100", officialPrice: "150000000" })]);
+  // C4-02 · C4-08 화면
+  await go("C4-02 토지출자 단독수령 2주택 화면", "2026-08-20", { ...RL, ...RCV("2026-08-20", true) }, N(1));
+  await go("C4-08 주택출자2010 단독수령 화면", "2026-08-20", { ...RA, acquisitionDate: "2010-07-07", ...RCV("2026-08-20", true) }, N(1));
+  writeFileSync(`${OUT}/02.txt`, out.join("\n"));
+}, 60000);

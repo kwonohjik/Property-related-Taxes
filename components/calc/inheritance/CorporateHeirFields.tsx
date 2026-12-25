@@ -16,7 +16,7 @@ import {
   HEIR_RELATION_LABELS,
   HEIR_RELATIONS,
 } from "@/components/calc/inheritance/heir-relation-meta";
-import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import {
   SHAREHOLDER_RELATION_LABEL,
   corporateShareholderEra,
@@ -40,14 +40,14 @@ function generateShareholderId() {
 
 /**
  * 자연인 상속인 필터 — §3의2② 그룹1 대상.
- * HEIR_RELATIONS(5종) = corporate·legatee 이미 제외.
- * isRealHeir 위임 — 대습상속인(substituteGroupId)은 isHeir:false 잔재와 무관하게 편입(C-1).
+ * 상속세법상 상속인(`statutoryHeirIds` — 대습상속인·상속포기자 포함, 뒤 순위 친족 제외) 중 HEIR_RELATIONS 5종.
  */
 function filterNaturalHeirs(heirs: Heir[]): Heir[] {
+  const statutoryIds = statutoryHeirIds(heirs);
   return heirs.filter(
     (h) =>
       HEIR_RELATIONS.includes(h.relation as Parameters<typeof HEIR_RELATIONS.includes>[0]) &&
-      isRealHeir(h),
+      statutoryIds.has(h.id),
   );
 }
 

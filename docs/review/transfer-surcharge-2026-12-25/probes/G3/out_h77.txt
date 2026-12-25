@@ -1,0 +1,26 @@
+단건 2021-02-16 선언=false gate=OK st=200 calc=273100000 r=0.6 s=0.2 lthd=0 red=27310000 total=275831000 ex=[] W=[] strs=[".lthdExclusionReason=multi_house_surcharge",".surchargeEcho.effectiveSurchargeType=multi_house_3plus"]
+단건 2021-02-16 선언=true gate=OK st=200 calc=149600000 r=0.4 s=undefined lthd=60000000 red=14960000 total=151096000 ex=["tax_special_exemption"] W=[] strs=[]
+단건 2021-03-10 선언=false gate=OK st=200 calc=273100000 r=0.6 s=0.2 lthd=0 red=27310000 total=275831000 ex=[] W=[] strs=[".lthdExclusionReason=multi_house_surcharge",".surchargeEcho.effectiveSurchargeType=multi_house_3plus"]
+단건 2021-03-10 선언=true gate=OK st=200 calc=149600000 r=0.4 s=undefined lthd=60000000 red=14960000 total=151096000 ex=["tax_special_exemption"] W=[] strs=[]
+단건 2021-07-10 선언=false gate=OK st=200 calc=322850000 r=0.7 s=0.3 lthd=0 red=32285000 total=326078500 ex=[] W=[] strs=[".lthdExclusionReason=multi_house_surcharge",".surchargeEcho.effectiveSurchargeType=multi_house_3plus"]
+단건 2021-07-10 선언=true gate=OK st=200 calc=145600000 r=0.4 s=undefined lthd=70000000 red=14560000 total=147056000 ex=["tax_special_exemption"] W=[] strs=[]
+단건 2026-06-10 선언=false gate=OK st=200 calc=322310000 r=0.7 s=0.3 lthd=0 red=48346500 total=311029150 ex=[] W=[] strs=[".lthdExclusionReason=multi_house_surcharge",".surchargeEcho.effectiveSurchargeType=multi_house_3plus"]
+단건 2026-06-10 선언=true gate=OK st=200 calc=125060000 r=0.4 s=undefined lthd=120000000 red=18759000 total=120682900 ex=["tax_special_exemption"] W=[] strs=[]
+다건 선언=false gate={"notReady":null,"block":null,"notices":[]} 200 calc=536620000 (2호=536620000 1호=341010000 groups) red=48609000 det=488011000 loc=48801100 rur=9721800 total=546533900
+    p1[multi_house_surcharge inc=500000000 base=500000000 r=0.7 s=0.3 bd=0 red=48609000 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=400000000 base=397500000 r=0.6 s=0.2 bd=2500000 mh=2/undefined/undefined/]
+    W: 조세특례제한법 §133③(분할 양도 1개 과세기간 의제)은 반영되지 않았습니다. 양도일부터 소급 1년 이내에 토지를 분할해 일부를 양도했거나, 지분 양도 후 2년 이내에 나머지를 동일인·배우자에게 양도한 경우에는 그 양도들이 1개 과세기간에 이루어진 것으로 보아 연간 한도를 합산해야 하므로, 해당 사실이 있으면 신고 전 별도 확인이 필요합니다. strs=[".properties.0.lthdExclusionReason=multi_house_surcharge",".properties.1.lthdExclusionReason=multi_house_surcharge",".reductionBreakdown.0.clauseRows.0.clauseLabel=104-7-3"]
+다건 선언=true gate={"notReady":null,"block":null,"notices":[]} 200 calc=338620000 (2호=338620000 1호=290610000 groups) red=18909000 det=319711000 loc=31971100 rur=3781800 total=355463900
+    p1[progressive inc=380000000 base=380000000 r=0.4 s=- bd=0 red=18909000 mh=3/undefined/undefined/tax_special_exemption]
+    p2[multi_house_surcharge inc=400000000 base=397500000 r=0.6 s=0.2 bd=2500000 mh=2/undefined/undefined/]
+    W: 조세특례제한법 §133③(분할 양도 1개 과세기간 의제)은 반영되지 않았습니다. 양도일부터 소급 1년 이내에 토지를 분할해 일부를 양도했거나, 지분 양도 후 2년 이내에 나머지를 동일인·배우자에게 양도한 경우에는 그 양도들이 1개 과세기간에 이루어진 것으로 보아 연간 한도를 합산해야 하므로, 해당 사실이 있으면 신고 전 별도 확인이 필요합니다. strs=[".properties.1.lthdExclusionReason=multi_house_surcharge"]
+단건 2주택 선언=false gate=OK calc=272560000 r=0.6 s=0.2 red=40884000 total=263020400 W=[]
+단건 2주택 선언=true gate=OK calc=125060000 r=0.4 s=undefined red=18759000 total=120682900 W=[]
+함께 선언=false gate=OK st=200 calc=382970000 (2호=382970000 1호=261210000 groups) red=48609000 det=334361000 loc=33436100 rur=9721800 total=377518900
+    primary[multi_house_surcharge inc=500000000 base=500000000 r=0.7 s=0.3 bd=0 red=48609000 mh=3/undefined/undefined/]
+    asset-1798170471091-2[progressive inc=210000000 base=207500000 r=0.38 s=- bd=2500000]
+    W: 조세특례제한법 §133③(분할 양도 1개 과세기간 의제)은 반영되지 않았습니다. 양도일부터 소급 1년 이내에 토지를 분할해 일부를 양도했거나, 지분 양도 후 2년 이내에 나머지를 동일인·배우자에게 양도한 경우에는 그 양도들이 1개 과세기간에 이루어진 것으로 보아 연간 한도를 합산해야 하므로, 해당 사실이 있으면 신고 전 별도 확인이 필요합니다. strs=[".properties.0.lthdExclusionReason=multi_house_surcharge",".reductionBreakdown.0.clauseRows.0.clauseLabel=104-7-3"] 
+함께 선언=true gate=OK st=200 calc=210810000 (2호=210810000 1호=210810000 none) red=20453055 det=190356945 loc=19035694 rur=4090611 total=213483250
+    primary[progressive inc=380000000 base=380000000 r=0.4 s=- bd=0 red=18909000 mh=3/undefined/undefined/tax_special_exemption]
+    asset-1798170471111-2[progressive inc=210000000 base=207500000 r=0.38 s=- bd=2500000]
+    W: 조세특례제한법 §133③(분할 양도 1개 과세기간 의제)은 반영되지 않았습니다. 양도일부터 소급 1년 이내에 토지를 분할해 일부를 양도했거나, 지분 양도 후 2년 이내에 나머지를 동일인·배우자에게 양도한 경우에는 그 양도들이 1개 과세기간에 이루어진 것으로 보아 연간 한도를 합산해야 하므로, 해당 사실이 있으면 신고 전 별도 확인이 필요합니다. strs=[] 

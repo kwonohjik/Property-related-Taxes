@@ -1,0 +1,48 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, det, log, G, ltr, gen, brief, rental, type J } from "./__probe_C5_lib";
+import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+import { rentalUnitsToRosterRows } from "@/lib/calc/rental-units-to-roster-rows";
+const TD = "2026-12-01";
+const reg = (d: string) => ({ businessRegistrationDate: d, rentalRegistrationDate: d, rentalRegisteredDate: d });
+const unit = (id: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: id, regionCode: G, ...reg("2021-11-01"), standardPriceAtRentalStart: "500000000", rentalInputMode: "direct", rentalMonths: "61", requirementsConfirmed: true, ...o });
+const NC = { region: "non-capital", regionCode: "4711110100", officialPriceAtResidenceTransfer: "350000000", standardPriceAtRentalStart: "300000000" };
+const CASES: [string, J][] = [
+  ["마", {}], ["마 6억+1", { standardPriceAtRentalStart: "600000001" }], ["마 지방 3억", NC], ["마 지방 3억+1", { ...NC, standardPriceAtRentalStart: "300000001" }],
+  ["마 지방 양도시 2.9억(1호)", { ...NC, officialPriceAtResidenceTransfer: "290000000" }],
+  ["가 2017 72개월", { ...reg("2017-01-01"), rentalMonths: "72" }], ["가 2018-06(5년~) 72개월 비아파트", { ...reg("2018-06-01"), rentalMonths: "72" }],
+  ["가 5% 미확인", { ...reg("2017-01-01"), rentalMonths: "72", requirementsConfirmed: false }],
+  ["마 918", { isExcluded918Rule: true }], ["마 918 증빙", { isExcluded918Rule: true, hasContractDepositProof: true }], ["마 단→장", { isExcludedShortToLongChange: true }],
+  ["마 아파트 2021", { isApartment: true }], ["가 아파트 2017", { ...reg("2017-01-01"), rentalMonths: "72", isApartment: true }],
+  ["아 2025-07", { ...reg("2025-07-01"), rentalCategory: "short_6y", rentalMonths: "17", standardPriceAtRentalStart: "350000000" }], ["아 4억+1", { ...reg("2025-07-01"), rentalCategory: "short_6y", rentalMonths: "17", standardPriceAtRentalStart: "400000001" }],
+  ["자 2호", { ...reg("2025-07-01"), rentalCategory: "short_6y", rentalAcquisitionType: "construction", rentalMonths: "17", rentalLandArea: "298", rentalTotalFloorArea: "149", hasMinimum2Units: true }],
+  ["바 2호 9억 2025-03", { ...reg("2025-03-01"), rentalAcquisitionType: "construction", rentalMonths: "20", rentalLandArea: "298", rentalTotalFloorArea: "149", hasMinimum2Units: true, standardPriceAtRentalStart: "900000000" }],
+  ["바 2호 9억 2025-02-27", { ...reg("2025-02-27"), rentalAcquisitionType: "construction", rentalMonths: "20", rentalLandArea: "298", rentalTotalFloorArea: "149", hasMinimum2Units: true, standardPriceAtRentalStart: "900000000" }],
+  ["나 2003", { ...reg("2003-10-29"), rentalCategory: "existing_business", rentalMonths: "270", isNationalSizeHousing: true, hasMinimum2Units: true, acquisitionOfficialPrice: "300000000" }],
+  ["가 자동말소", { ...reg("2017-06-01"), rentalMonths: "48", rentalAutoTermination: true, registrationCancellationDate: "2021-06-01", terminatedRegistrationType: "short_term", terminationReason: "auto" }],
+  ["마 비아파트 장기 자동말소(폐지 유형 아님)", { ...reg("2018-06-01"), rentalMonths: "36", rentalAutoTermination: true, registrationCancellationDate: "2021-06-01", terminatedRegistrationType: "long_term_general", terminationReason: "auto" }],
+  ["상속 가 상속인 2019·피상속인 2017", { ...reg("2019-06-01"), rentalMonths: "80", rentalSuccession: "inheritance", isInheritedRental: true, decedentRentalMonths: "24", donorBusinessRegistrationDate: "2017-01-01", donorRentalRegistrationDate: "2017-01-01", donorRentalRegisteredDate: "2017-01-01" }],
+  ["구법 매입 2012", { ...reg("2012-01-01"), rentalCategory: "pre_2018", rentalMonths: "170" }],
+];
+it("카드 vs 명부(전환 행)", async () => {
+  log("== 09 카드 행 vs D6 전환 명부 행 (거주 0 · 일반주택 양도 · 결정세액)");
+  for (const [label, o] of CASES) {
+    const units = [unit("u0", o), unit("u1", o)];
+    const cardAsset = { residencePeriodMonthsAsset: "0", rentalHousingException: { ...(form(TD, []).assets[0].rentalHousingException), applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: units } };
+    const cf = form(TD, [], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true }, cardAsset);
+    const a = await run(cf);
+    const rows = rentalUnitsToRosterRows(units as J, { asset: cf.assets[0], transferDate: TD }).map((r: J) => ({ ...r, acquisitionDate: "2016-01-01", acquisitionOrigin: "general", officialPrice: r.officialPrice || "900000000" }));
+    const b = await run(form(TD, rows, {}, { residencePeriodMonthsAsset: "0" }));
+    const s = (x: J) => `${x.r.determinedTax}/${x.r.surchargeType ?? "-"}/수${det(x.r).effectiveHouseCount}[${(det(x.r).exclusionReasons ?? []).map((e: J) => e.type)}]${x.err ?? ""}${x.iss.length ? "⑧" + x.iss.join("|").slice(0, 160) : ""}`;
+    log(`${a.r.determinedTax === b.r.determinedTax ? "=" : "≠"} ${label} :: 카드 ${s(a)} :: 명부 ${rows[0].rentalType}:${rows[0].rentalStartDate} ${s(b)}`);
+  }
+});
+it("재등록·피상속인", async () => {
+  log("== 09 재등록 · 피상속인");
+  const own = async (label: string, o: J) => log(label + " :: " + brief(await run(form(TD, [gen("h1"), gen("h2")], { sellingHouseExclusion: { longTermRental: o } })), 200));
+  await own("861 사실: 단기 자동말소 2020-08-18 → 장기 재등록 2020-09-01을 마목으로 입력", ltr("E", "2020-09-01"));
+  await own("861 사실: 최초 등록 2017-01-01 가목 + 자동말소로 입력", ltr("A", "2017-01-01", { rentalCancelledDate: "2021-01-01", rentalCancellationReason: "auto" }));
+  await own("상속 가목 — 상속인 2019 등록 · 피상속인 2017 등록 24개월", ltr("A", "2019-06-01", { isInheritedRental: true, decedentRentalMonths: "24", decedentBusinessRegistrationDate: "2017-01-01", decedentRentalRegistrationDate: "2017-01-01", decedentRentalRegisteredDate: "2017-01-01" }));
+  await own("상속 가목 — 피상속인 등록 빈칸", ltr("A", "2019-06-01", { isInheritedRental: true, decedentRentalMonths: "24" }));
+  await own("상속 가목 — 피상속인 2018-04-03", ltr("A", "2019-06-01", { isInheritedRental: true, decedentRentalMonths: "24", decedentBusinessRegistrationDate: "2018-04-03", decedentRentalRegistrationDate: "2018-04-03", decedentRentalRegisteredDate: "2018-04-03" }));
+});

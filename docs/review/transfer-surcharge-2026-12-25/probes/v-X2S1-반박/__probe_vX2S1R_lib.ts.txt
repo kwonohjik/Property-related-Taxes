@@ -1,0 +1,52 @@
+/** v-X2S1-반박 공용 헬퍼 — 폼 → ⑧ → ④ → ⑫ → ⑭ route / 판정 메뉴. 시료는 발견자와 다른 값. mock은 각 테스트 파일에서 선언. */
+import { NextRequest } from "next/server";
+import { appendFileSync } from "node:fs";
+import { POST } from "@/app/api/calc/transfer/route";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+export type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+export const SP = "1171010100"; // 송파구 잠실동
+export const MP = "1144010100"; // 마포구
+export const DIR = "<scratchpad>/vx2s1r/";
+export const logger = (name: string) => (s: string) => appendFileSync(DIR + name + ".txt", s + "\n");
+export const row = (id: string, over: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2005-10-21", officialPrice: "980000000", region: "capital", regionCode: MP, ...over });
+const PRICE = "1780000000";
+export const SALE: J = { standardPriceAtTransfer: "1120000000", actualSalePrice: PRICE, acquisitionDate: "2007-05-18", fixedAcquisitionPrice: "620000000", residencePeriodMonthsAsset: "72" };
+export const form = (td: string, houses: J[], top: J = {}, asset: J = {}): J => ({
+  ...createDefaultTransferFormData(), transferDate: td, contractTotalPrice: asset.actualSalePrice ?? PRICE, isOneHousehold: true, householdHousingCount: String(houses.length + 1),
+  isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: true, wasRegulatedAtAcquisitionTouched: true,
+  houses, householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: houses.length === 0, bundledSaleMode: "actual",
+  assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", addressJibun: "서울특별시 송파구 잠실동 40", regionCode: SP, residenceInputMode: "direct", surchargeReliefHouse: "", ...SALE, ...asset }],
+  ...top,
+});
+export async function run(f: J, mutBody?: (b: J) => void) {
+  const iss = [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field ?? "-"}:${String(i.message).slice(0, 140)}`); } catch (e) { return [`throw ${String(e).slice(0, 80)}`]; } });
+  let body: J; try { body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))); } catch (e) { return { iss, err: `④ throw ${String(e).slice(0, 160)}`, r: {}, body: {}, status: 0, j: {} } as J; }
+  mutBody?.(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, j, r: j.data?.result ?? j.data?.aggregated ?? {}, err: res.status !== 200 ? JSON.stringify(j.error ?? j).slice(0, 400) : undefined } as J;
+}
+export const det = (r: J): J => r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? r.multiHouseSurcharge ?? {};
+export const menuForm = (td: string, houses: J[], top: J = {}, asset: J = {}): J => { const b = createInitialOneHouseJudgmentForm(); return {
+  ...b, transferDate: td, contractTotalPrice: asset.actualSalePrice ?? PRICE, isOneHousehold: true, houses, householdNoPresaleRightsConfirmed: true, ...top,
+  assets: [{ ...b.assets[0], assetKind: "housing", acquisitionCause: "purchase", regionCode: SP, addressJibun: "서울특별시 송파구 잠실동 40", residenceInputMode: "direct", ...SALE, ...asset }] }; };
+export async function menu(f: J) {
+  const iss = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}:${e.message.slice(0, 120)}`);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await MENU(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, d: j.data, err: res.status !== 200 ? JSON.stringify(j.error ?? j).slice(0, 300) : undefined } as J;
+}
+export const exH = (d: J) => JSON.stringify((d.excludedHouses ?? []).map((e: J) => `${e.houseId}:${e.reason}`));
+export const sb = (o: J, w = 500) => { const r = o.r; const d = det(r); if (o.err) return `ERR st${o.status} ${o.err} ⑧[${o.iss.join(" | ")}]`;
+  const ws = [...new Set([...(r.warnings ?? []), ...(d.warnings ?? [])])].map((x: J) => String(x).slice(0, w));
+  return `st${o.status} ${r.surchargeType ?? d.surchargeType ?? "-"}/+${r.surchargeRate ?? 0}/세율${r.appliedRate}/호${r.rateClause ?? "-"}/산출${r.calculatedTax}/총${r.totalTax}/장특${r.longTermHoldingDeduction}/비과세${r.isExempt}/사유[${String(r.exemptReason ?? "-").slice(0, 200)}] 수${d.effectiveHouseCount} 차감${JSON.stringify(d.marriageSubtractionStatus ?? "-")} 제외${exH(d)} 배제[${(d.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`).join(" / ")}]\n      경고(${ws.length})${ws.map((x) => "\n        - " + x).join("")}\n      고지${JSON.stringify((r.lawChangeNotices ?? []).map((n: J) => n.id))} ⑧(${o.iss.length})[${o.iss.join(" | ")}]`; };
+export const mb = (o: J, w = 300) => { const h = o.d?.headline?.result ?? {}; if (o.err) return `메뉴ERR ${o.err} ⑧[${o.iss.join(" | ")}]`; return `메뉴 ${h.surchargeType}/app${h.surchargeApplicable} 수${h.effectiveHouseCount} 제외${exH(h)} 배제[${(h.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`)}] 경고(${(h.warnings ?? []).length})${JSON.stringify((h.warnings ?? []).map((x: J) => String(x).slice(0, w)))} ⑧(${o.iss.length})[${o.iss.map((x: string) => x.slice(0, 100)).join(" | ")}]`; };

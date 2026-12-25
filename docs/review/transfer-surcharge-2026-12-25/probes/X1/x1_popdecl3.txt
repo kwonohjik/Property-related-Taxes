@@ -1,0 +1,126 @@
+
+== 서초 취득 2026-03-01 기준시가 300000000 auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=undefined 고지=주택 a: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호). 
+라디오 라목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 서초 취득 2026-03-01 기준시가 600000000 auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 부산 사하 취득 2026-03-01 기준시가 300000000 auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 부산 사하 취득 2026-03-01 기준시가 600000000 auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 대구 달서 취득 2026-03-01 기준시가 300000000 auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 대구 달서 취득 2026-03-01 기준시가 600000000 auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 성남 분당 취득 2026-03-01 기준시가 300000000 auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 성남 분당 취득 2026-03-01 기준시가 600000000 auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 청주 흥덕(미지정) 취득 2026-03-01 기준시가 300000000 auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 청주 흥덕(미지정) 취득 2026-03-01 기준시가 600000000 auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 삼척(감소) 취득 2026-03-01 기준시가 300000000 auto=decline
+손대지 않음: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 삼척(감소) 취득 2026-03-01 기준시가 600000000 auto=decline
+손대지 않음: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 통영(관심→10.20 감소) 취득 2026-03-01 기준시가 300000000 auto=interest
+손대지 않음: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 
+
+== 통영(관심→10.20 감소) 취득 2026-03-01 기준시가 600000000 auto=interest
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+토글 켬만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=undefined 고지= 
+라디오 라목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+라디오 다목만: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=undefined type=undefined 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=true type=interest 고지= 
+켬+다목: M n2 multi_house_2 sus0 rs0 [] 640761000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] add=0.2 640761000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] | X n2 multi_house_2 sus0 rs0 [] | 본문 area=true type=decline 고지= 
+끔: M n3 multi_house_3plus sus0 rs0 [] 750486000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] add=0.3 750486000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] | X n3 multi_house_3plus sus0 rs0 [] | 본문 area=false type=undefined 고지= 

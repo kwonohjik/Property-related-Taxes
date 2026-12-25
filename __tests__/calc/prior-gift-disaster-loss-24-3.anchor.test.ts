@@ -176,8 +176,9 @@ describe("⑧ 비차단 경고 — 직접 입력 꺼짐 && §54 > 0 && 대상 �
     expect(warn(inhForm(importedRows(REC), { override: "50,000,000", disaster: "30,000,000" }))).toBeNull();
   });
 
-  it("직접 입력 칸 0(④가 미입력으로 보내 자동 도출) → 경고", () => {
-    expect(warn(inhForm(importedRows(REC), { override: "0", disaster: "30,000,000" }))).toBe(PRIOR_GIFT_DISASTER_LOSS_DOUBLE_WARNING);
+  // 종전 기대값은 경고 — 0을 빈칸으로 보고 자동 도출했기 때문이다. 이제 0은 0원으로 보낸다(사용자 결정 2026-12-25)
+  it("직접 입력 칸 0 → 자동 도출을 대신하므로 경고 없음", () => {
+    expect(warn(inhForm(importedRows(REC), { override: "0", disaster: "30,000,000" }))).toBeNull();
   });
 
   it("과세표준 빈 행이 하나라도 있으면(S24-DL-2·혼합) → 경고 없음", () => {

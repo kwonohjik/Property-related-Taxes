@@ -1,0 +1,15 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { calcForm, calc, line, plain, mkLog, type J } from "./__probe_vB11r_lib";
+const log = mkLog("05_district_" + (process.env.VB11_TAG ?? "orig"));
+it("T1-08 이의동 지구 밖/안", async () => {
+  for (const [lab, ans] of [["지구 밖", false], ["지구 안", true], ["미응답", undefined]] as [string, J][]) {
+    for (const td of ["2019-04-10", "2021-08-10"]) {
+      const f = calcForm([plain("g0", { regionCode: "1168010600", acquisitionDate: "2012-01-10" })], { isRegulatedArea: false, isRegulatedAreaTouched: false, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: false },
+        { regionCode: "4111710300", addressJibun: "경기도 수원시 영통구 이의동 1", acquisitionDate: "2013-02-05", fixedAcquisitionPrice: "500000000", actualSalePrice: "900000000", standardPriceAtTransfer: "600000000", regionInDesignatedDistrict: ans }, td);
+      f.contractTotalPrice = "900000000";
+      const o = await calc(f);
+      log(`[${lab} 양도 ${td}] ${line(o, 120)} · 장특=${o.r.longTermHoldingDeduction} · ④selling=${JSON.stringify((o.body.houses ?? []).filter((h: J) => h.id === "selling").map((h: J) => ({ rc: h.regionCode, d: h.inDesignatedDistrict })))} · top=${JSON.stringify({ d: o.body.regionInDesignatedDistrict ?? o.body.inDesignatedDistrict, reg: o.body.isRegulatedArea })}`);
+    }
+  }
+});

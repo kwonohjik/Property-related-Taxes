@@ -1,0 +1,103 @@
+단건0 st=200 calc=322310000 r=0.7 s=0.3 mh=4 
+단건1 st=200 calc=217310000 r=0.7 s=0.3 mh=3 
+단건2 st=200 calc=252310000 r=0.7 s=0.3 mh=3 
+단건3 st=200 calc=25656893 r=0.35 s=undefined mh=undefined 
+단건4 st=200 calc=122445600 r=undefined s=undefined mh=undefined 
+=== 주택+상가+GB지분 정순 | gate=OK / OK / N=[]| 200 
+    calc=493723478 (2호=493723478 1호=380231152 groups) red=0 det=493723478 loc=49372347 rur=0 total=543095825
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    p2[progressive inc=119919696 base=119919696 r=0.35 s=- bd=0]
+    land#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    building#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    land#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    building#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    손계산 2호=493723478 1호=380231152 일치=true
+=== 주택+상가+GB지분 역순 | gate=OK / OK / N=[]| 200 
+    calc=493723478 (2호=493723478 1호=380231152 groups) red=0 det=493723478 loc=49372347 rur=0 total=543095825
+    land#p1.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    building#p1.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    land#p1.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    building#p1.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    p2[progressive inc=119919696 base=119919696 r=0.35 s=- bd=0]
+    p3[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    손계산 2호=493723478 1호=380231152 일치=true
+=== 주택+BG주택+이월 정순 | gate=OK / OK / N=[]| 200 
+    calc=869685000 (2호=869685000 1호=495435000 groups) red=0 det=869685000 loc=86968500 rur=0 total=956653500
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    p2[multi_house_surcharge inc=350000000 base=350000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p3[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    W: 
+    손계산 2호=869685000 1호=495435000 일치=true
+=== 주택+BG주택+이월 역순 | gate=OK / OK / N=[]| 200 
+    calc=869685000 (2호=869685000 1호=495435000 groups) red=0 det=869685000 loc=86968500 rur=0 total=956653500
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=350000000 base=350000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p3[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    손계산 2호=869685000 1호=495435000 일치=true
+=== 전부 no 정순 | gate=OK / OK / N=[]| 200 
+    calc=1041098478 (2호=1041098478 1호=717457663 groups) red=0 det=1041098478 loc=104109847 rur=0 total=1145208325
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    p2[progressive inc=119919696 base=119919696 r=0.35 s=- bd=0]
+    land#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    building#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    land#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    building#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    p4[multi_house_surcharge inc=350000000 base=350000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p5[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    손계산 2호=1041098478 1호=717457663 일치=true
+=== 전부 no 역순 | gate=OK / OK / N=[]| 200 
+    calc=1041098478 (2호=1041098478 1호=717457663 groups) red=0 det=1041098478 loc=104109847 rur=0 total=1145208325
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=350000000 base=350000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    land#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    building#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    land#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    building#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    p4[progressive inc=119919696 base=119919696 r=0.35 s=- bd=0]
+    p5[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    손계산 2호=1041098478 1호=717457663 일치=true
+=== 전부 yes 정순 | gate=OK / OK / N=[]| 200 
+    calc=791598478 (2호=791598478 1호=717457663 groups) red=0 det=791598478 loc=104109847 rur=0 total=895708325
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.5 s=0.1 rel=0.1 bd=2500000 mh=4/undefined/undefined/]
+    p2[progressive inc=119919696 base=119919696 r=0.35 s=- bd=0]
+    land#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    building#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    land#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    building#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    p4[multi_house_surcharge inc=350000000 base=350000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+    p5[multi_house_surcharge inc=400000000 base=400000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+    손계산 2호=791598478 1호=717457663 일치=true
+=== 전부 yes 역순 | gate=OK / OK / N=[]| 200 
+    calc=791598478 (2호=791598478 1호=717457663 groups) red=0 det=791598478 loc=104109847 rur=0 total=895708325
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=350000000 base=350000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+    land#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    building#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    land#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    building#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    p4[progressive inc=119919696 base=119919696 r=0.35 s=- bd=0]
+    p5[multi_house_surcharge inc=500000000 base=497500000 r=0.5 s=0.1 rel=0.1 bd=2500000 mh=4/undefined/undefined/]
+    손계산 2호=791598478 1호=717457663 일치=true
+=== 혼합 모름 정순 | gate=OK / OK / N=[]| 200 
+    calc=930733478 (2호=930733478 1호=717457663 groups) red=0 det=930733478 loc=104109847 rur=0 total=1034843325 REF={"determinedTax":830233478,"localIncomeTax":104109847,"totalTax":934343325}
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    p2[progressive inc=119919696 base=119919696 r=0.35 s=- bd=0]
+    land#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    building#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    land#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    building#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    p4[multi_house_surcharge inc=350000000 base=350000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+    p5[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    W: 소득세법 §104 ⑧ — 같은 과세기간에 양도한 중과 주택 중 일부만 가산율 완화 대상입니다. 이 계산은 과세표준을 합산하지 않고 가산율별로 따로 계산해 더했습니다. 소득세법 §104⑤ 2호는 제7항만 인용하고 제8항은 인용하지 않으며, 해석례가 아직 없습니다 — 확인 필요.
+    손계산 2호=930733478 1호=717457663 일치=true
+=== 혼합 모름 역순 | gate=OK / OK / N=[]| 200 
+    calc=930733478 (2호=930733478 1호=717457663 groups) red=0 det=930733478 loc=104109847 rur=0 total=1034843325 REF={"determinedTax":830233478,"localIncomeTax":104109847,"totalTax":934343325}
+    p1[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    p2[multi_house_surcharge inc=350000000 base=350000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+    land#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    building#p3.0[progressive inc=109668000 base=109668000 r=0.35 s=- bd=0]
+    land#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    building#p3.1[progressive inc=77064000 base=77064000 r=0.24 s=- bd=0]
+    p4[progressive inc=119919696 base=119919696 r=0.35 s=- bd=0]
+    p5[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=4/undefined/undefined/]
+    손계산 2호=930733478 1호=717457663 일치=true

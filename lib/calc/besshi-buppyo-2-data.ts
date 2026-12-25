@@ -30,15 +30,14 @@ import {
   distributeByLegalShares,
 } from "@/lib/tax-engine/inheritance-legal-share";
 import { heirsAsIfNotRenounced } from "@/lib/tax-engine/inheritance-legal-share";
-import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { scaleMapToTotal } from "@/lib/tax-engine/inheritance-allocation-deductions";
 import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
-import { sortHeirs, isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
+import { sortHeirs } from "@/lib/calc/heir-allocation-summary";
 import { HEIR_RELATION_TO_DECLARANT_LABEL } from "@/lib/calc/filing-form-9-data";
 import {
   toEstateItemTypeCode,
   toEstateItemValuationMethodCode,
-  inferEstateItemKindCode,
   inferPropertyKindCode,
   toPriorGiftPropertyTypeCode,
 } from "@/components/calc/results/inheritance-filing-form-helpers";
@@ -198,10 +197,11 @@ export function buildBuppyo2Data(
   /** 상속개시일 — §13 합산 기간(상속인 10년·비상속인 5년) 판정. 없으면 기간을 가릴 수 없어 전부 싣는다. */
   deathDate?: string,
 ): Buppyo2HeirData[] {
-  // 상속인만 — 비상속인(수유자·영리법인·isHeir===false 기타)은 부표2 미작성 (시트·번호·⑦ 분모 모두 상속인 기준)
-  //   상속포기자(직계비속·직계존속 isHeir===false)도 상속인(상증법 §2 4호)·§3의2① 납부의무자라 시트를 둔다
+  // 상속인만 — 비상속인(수유자·법인·비상속인 「기타」·뒤 순위 친족)은 부표2 미작성 (시트·번호·⑦ 분모 모두 상속인 기준)
+  //   상속포기자도 상속인(상증법 §2 4호)·§3의2① 납부의무자라 시트를 둔다
   //   (사전증여 A21 가산분이 있으면 그 행만, 상속재산 0).
-  const sorted = sortHeirs(heirs).filter((h) => isStatutoryHeir(h) || isRenouncedHeir(h));
+  const statutoryIds = statutoryHeirIds(heirs);
+  const sorted = sortHeirs(heirs).filter((h) => statutoryIds.has(h.id));
   const perHeir = result.heirAllocationResult?.perHeir ?? {};
   // 「협의분할 미입력 자산은 명세(나)에서 생략」 안내 — 자산 기준. 엔진 플래그는 채무(합산 입력 포함)·추정상속
   //   미분할에도 true라 그대로 쓰면 생략된 자산이 없는데도 안내가 나온다.
@@ -311,7 +311,8 @@ export function buildBuppyo2Data(
     const actualShareRatio = totalGross > 0 ? grossInheritance / totalGross : 0;
 
     const sectionA: Buppyo2SectionA = {
-      relation: HEIR_RELATION_TO_DECLARANT_LABEL[heir.relation] ?? "",
+      // 수유자 카드가 시트를 갖는 것은 자녀 전원의 포기로 상속인이 된 손자녀뿐이다
+      relation: heir.relation === "legatee" ? "손자녀" : (HEIR_RELATION_TO_DECLARANT_LABEL[heir.relation] ?? ""),
       name: heir.name?.trim() ?? "",
       residentId: heir.residentNumber?.trim() || undefined,
       legalShareLabel,
@@ -329,7 +330,7 @@ export function buildBuppyo2Data(
       );
       if (!alloc) continue; // 미입력 자산 행 생략 (feedback_no_silent_apportion_fallback)
       itemRows.push({
-        kindCode: inferEstateItemKindCode(heir),
+        kindCode: "A11", // 시트는 상속인에게만 있다 — 상속인 외(A12)는 나오지 않는다
         typeCode: toEstateItemTypeCode(item.category),
         locationOrName: estateLocationOrName(item),
         isOverseasAsset: false,

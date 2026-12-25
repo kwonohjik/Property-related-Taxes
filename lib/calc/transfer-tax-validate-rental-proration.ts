@@ -22,7 +22,7 @@ import { engineStdPriceAtTransfer } from "./engine-std-price-at-transfer";
 import { rental97EffectiveStartString } from "./rental-97-effective-start";
 import { rental973DeemedStartString } from "./rental-97-effective-start";
 import { rental973MergedDecedentStart } from "./rental-97-3-inheritance";
-import { rental973SplitLandDate } from "./rental-97-3-split-land-date";
+import { isMixedUseHouseAsset, rental973SplitLandDate } from "./rental-97-3-split-land-date";
 
 type ProrationReduction = Extract<AssetReductionForm, { type: "rental_97_3" | "rental_97_5" }>;
 
@@ -82,18 +82,22 @@ export function rentalProrationIssue(args: {
   if (!prorationNeeded) return null;
 
   // 취득일이 다르면 자산 카드의 취득시 기준시가(한 시점 값)로 대신하지 않는다 — 엔진 라우터(`landDateDiffers`)와 같은 규칙.
+  // 겸용주택 §97의3은 자산 카드의 일반 기준시가를 쓰지 않는다 — 주택부분(부수토지 포함) 값을 감면 카드로만 받는다(화면에 없는 남은 값을 인정하면 엔진이 특례를 뺀다).
+  const cardOnly = r.type === "rental_97_3" && isMixedUseHouseAsset(asset);
   const hasAcqStd =
     parseAmount(r.stdPriceAtAcquisition || "") > 0 ||
-    (!landDate && !redevHiddenStd.acq && parseAmount(asset.standardPriceAtAcq || "") > 0);
+    (!cardOnly && !landDate && !redevHiddenStd.acq && parseAmount(asset.standardPriceAtAcq || "") > 0);
   const hasTransferStd =
-    parseAmount(r.stdPriceAtTransfer || "") > 0 || engineStdPriceAtTransfer(form, assetIndex) > 0;
+    parseAmount(r.stdPriceAtTransfer || "") > 0 || (!cardOnly && engineStdPriceAtTransfer(form, assetIndex) > 0);
   if (hasAcqStd && hasTransferStd) return null;
   if (landDate && !hasAcqStd)
     return fieldError(`reduction.${r.type}.stdPriceAtAcquisition`, `${label} 적용: 토지와 건물의 취득일이 달라 안분에 쓸 취득 당시 기준시가를 감면 카드에 입력하세요 — 토지는 토지 취득일, 건물은 건물 취득일 기준시가의 합계입니다. 자동 안분은 수행하지 않습니다.`);
 
   const prorationMsg =
     `${label} 적용: 안분 산식의 취득 당시·양도 당시 기준시가를 입력하세요 ` +
-    (redevHiddenStd.acq
+    (cardOnly
+      ? `(겸용주택은 주택부분과 그 부수토지의 기준시가를 감면 카드에 입력합니다). `
+      : redevHiddenStd.acq
       ? `(이 자산은 자산 카드에 기준시가 칸이 없어 감면 카드에 입력합니다). `
       : `(감면 카드의 두 칸, 또는 자산 카드의 환산 입력). `) +
     `자동 안분은 수행하지 않습니다.`;

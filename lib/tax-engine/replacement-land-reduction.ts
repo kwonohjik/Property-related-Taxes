@@ -58,7 +58,7 @@ export interface ReplacementLandInput {
   transferIncome: number;
   basicDeduction: number;
   taxBase: number;
-  /** 다필지 필지별 판정(`buildParcelReductionParts`) — 있으면 요건을 채운 필지의 소득만 감면대상이다(`acquisitionDate`보다 우선) */
+  /** 필지별 · 토지·건물별 판정(`buildParcelReductionParts` · `buildSplitReductionParts`) — 있으면 요건을 채운 필지·파트의 소득만 감면대상이다(`acquisitionDate`보다 우선) */
   parts?: ParcelExpropriationParts;
 }
 
@@ -162,7 +162,7 @@ export function calculateReplacementLandReduction(
   const warnings: string[] = [];
 
   const limited = input.parts
-    ? limitToEligiblePart({ part: "parcels", income: input.parts.parcels.eligibleIncome, clauseBasis: input.parts.parcels.clauseBasis }, input, input.parts.parcels)
+    ? limitToEligiblePart({ part: input.parts.parcels.unit ?? "parcels", income: input.parts.parcels.eligibleIncome, clauseBasis: input.parts.parcels.clauseBasis }, input, input.parts.parcels)
     : undefined;
   const partWise = limited?.partWise;
   const transferIncome = limited?.transferIncome ?? input.transferIncome;

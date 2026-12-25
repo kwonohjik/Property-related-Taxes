@@ -44,6 +44,8 @@ export type Step4Autos = {
   cohabit: DeductionSuggestion & { securedDebt: number };
   farming: DeductionSuggestion;
   legatee: DeductionSuggestion;
+  /** §24 2호 — 상속포기로 다음 순위가 받은 재산 */
+  heirWaiver?: number;
 };
 
 // ============================================================

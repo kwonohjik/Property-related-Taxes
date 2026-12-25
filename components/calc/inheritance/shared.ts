@@ -25,6 +25,11 @@ import type {
   UnderReportExclusion,
 } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { inheritanceGeneralMaxYears } from "@/lib/tax-engine/credits/installment-payment";
+import {
+  INITIAL_INSTALLMENT_FB_REQUIREMENTS,
+  type InstallmentFbBasis,
+  type InstallmentFbRequirementsForm,
+} from "@/lib/calc/inheritance-installment-family-business";
 import type { CapitalChangeKind } from "@/lib/tax-engine/types/inheritance-payment-in-kind.types";
 import { isRealIsoDate, localTodayAsUtc, parseISO } from "@/lib/tax-engine/utc-date";
 
@@ -235,6 +240,12 @@ export interface FormState extends AppraisalFeeFormFields {
   installmentFamilyBusiness: boolean;
   /** 가업상속 납부방식: straight20(20년 균등) / grace10(10년 거치+10년) */
   installmentFbMode: "straight20" | "grace10";
+  /** 가업분 20년의 근거 — 가업상속공제를 받음 / 공제 없이 상증령 §68③ 요건 충족 */
+  installmentFbBasis: InstallmentFbBasis;
+  /** 기업상속재산가액(§68②·④) — 공제액 직접 입력·§68③ 근거일 때. 빈칸 = 가업상속재산가액 칸 → 표시 자산 합 */
+  installmentFbBusinessValue: string;
+  /** 상증령 §68③ 요건 입력 (근거가 요건일 때만 쓴다) */
+  installmentFbRequirements: InstallmentFbRequirementsForm;
   /** 미래 회차 가산율(연 %, 기본 3.1) — 과거 회차는 고시 연혁율 자동 (§69) */
   installmentFutureRate: string;
   /** 연부연납 허가일(YYYY-MM-DD, 선택) — 회차 1.. 납부기한 = 허가일부터 매년(§71②). 빈 값이면 신고기한 */
@@ -375,6 +386,9 @@ export const INITIAL_FORM: FormState = {
   installmentYears: "5",
   installmentFamilyBusiness: false,
   installmentFbMode: "straight20",
+  installmentFbBasis: "deduction",
+  installmentFbBusinessValue: "",
+  installmentFbRequirements: INITIAL_INSTALLMENT_FB_REQUIREMENTS,
   installmentFutureRate: "3.1",
   installmentPermitDate: "",
   installmentElect2020: false,

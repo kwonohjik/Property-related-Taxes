@@ -1,0 +1,48 @@
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { calc, menu, runCalc, runMenu, sb, sm, calcIssues, smi, row, right, SEOCHO, type J } from "./__probe_E1_harness";
+const OUT: string[] = [];
+afterAll(() => writeFileSync("docs/review/transfer-surcharge-2026-12-25/probes/E1_03.out.txt.tmp", OUT.join("\n")));
+const small = (o: J = {}) => row("s", { acquisitionDate: "2025-03-10", completionDate: "2024-06-20", exclusiveArea: "55", acquisitionPrice: "500000000", officialPrice: "350000000", isApartment: false, ...o });
+const BUSAN = "2635010500";
+const CASES: [string, J[], J[]][] = [
+  ["가목 기본", [small()], []],
+  ["가목 60㎡", [small({ exclusiveArea: "60" })], []],
+  ["가목 60.01㎡", [small({ exclusiveArea: "60.01" })], []],
+  ["가목 6억", [small({ acquisitionPrice: "600000000" })], []],
+  ["가목 6억+1", [small({ acquisitionPrice: "600000001" })], []],
+  ["가목 부산 3억", [small({ regionCode: BUSAN, acquisitionPrice: "300000000" })], []],
+  ["가목 부산 3억+1", [small({ regionCode: BUSAN, acquisitionPrice: "300000001" })], []],
+  ["가목 아파트", [small({ isApartment: true })], []],
+  ["가목 준공 2024-01-09", [small({ completionDate: "2024-01-09" })], []],
+  ["가목 준공 2024-01-10", [small({ completionDate: "2024-01-10" })], []],
+  ["가목 취득 2024-01-10", [small({ acquisitionDate: "2024-01-10", completionDate: "2024-01-10" })], []],
+  ["가목 준공 없음", [small({ completionDate: "" })], []],
+  ["가목 면적 없음", [small({ exclusiveArea: "" })], []],
+  ["나목 부산 85㎡ 6억(26-02-26)", [small({ regionCode: BUSAN, isUnsoldNewHouse: true, isApartment: true, completionDate: "", exclusiveArea: "85", acquisitionDate: "2026-02-26", acquisitionPrice: "600000000" })], []],
+  ["나목 부산 85㎡ 6억+1(26-02-26)", [small({ regionCode: BUSAN, isUnsoldNewHouse: true, isApartment: true, completionDate: "", exclusiveArea: "85", acquisitionDate: "2026-02-26", acquisitionPrice: "600000001" })], []],
+  ["나목 부산 85㎡ 7억(26-02-27)", [small({ regionCode: BUSAN, isUnsoldNewHouse: true, isApartment: true, completionDate: "", exclusiveArea: "85", acquisitionDate: "2026-02-27", acquisitionPrice: "700000000" })], []],
+  ["나목 부산 85.01", [small({ regionCode: BUSAN, isUnsoldNewHouse: true, isApartment: true, completionDate: "", exclusiveArea: "85.01", acquisitionPrice: "500000000" })], []],
+  ["나목 서울", [small({ regionCode: SEOCHO, isUnsoldNewHouse: true, isApartment: true, completionDate: "", exclusiveArea: "80", acquisitionPrice: "500000000" })], []],
+  ["가목+일반1", [small(), row("g")], []],
+  ["가목+권리1", [small()], [right("r1")]],
+  ["가목+어린이집", [small(), row("d", { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true })], []],
+  ["가목+어린이집+일반", [small(), row("g"), row("d", { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true })], []],
+];
+describe("E1-03", () => {
+  it("12호 명부 행", async () => {
+    for (const [n, h, r] of CASES) {
+      const f = calc({ houses: h, rights: r });
+      OUT.push(`[계산기 ${n}] iss=${JSON.stringify(calcIssues(f))} ${sb(await runCalc(f))}`);
+    }
+    const mf = menu({ houses: [small()], asset: { rentalHousingException: undefined } });
+    OUT.push(`[메뉴 가목 기본] iss=${smi(mf)} ${sm(await runMenu(mf))}`);
+    // 양도 주택 자신이 가목
+    const base = { acquisitionDate: "2024-03-01", fixedAcquisitionPrice: "500000000" };
+    const se = { smallNewHouseDeclared: true, acquisitionPrice: "500000000", exclusiveArea: "55", completionDate: "2024-02-01", isApartment: false };
+    for (const [n, h, x] of [["2주택", [row("g")], {}], ["3주택", [row("g"), row("g2")], {}], ["2주택 60.01", [row("g")], { exclusiveArea: "60.01" }]] as [string, J[], J][]) {
+      const f = calc({ houses: h, asset: base, form: { sellingHouseExclusion: { ...se, ...x } } });
+      OUT.push(`[계산기 양도=가목 ${n}] iss=${JSON.stringify(calcIssues(f))} ${sb(await runCalc(f))}`);
+    }
+  });
+});

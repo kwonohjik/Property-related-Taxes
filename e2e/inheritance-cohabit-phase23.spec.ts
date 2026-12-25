@@ -68,7 +68,7 @@ async function goToStep4WithCohabitChild(page: Page) {
 // ─────────────────────────────────────────────
 
 test.describe("G5 — §23의2 적격 관계 (손자녀 legatee)", () => {
-  test("E2E-G5-1: 세대생략 손자녀에게도 동거주택 토글 노출됨", async ({ page }) => {
+  test("E2E-G5-1: 상속인인 손자녀(대습상속)에게만 동거주택 토글 노출됨", async ({ page }) => {
     await page.goto("/calc/inheritance-tax");
     await page.getByLabel("연도").first().fill("2024");
     await page.getByLabel("월").first().fill("1");
@@ -80,8 +80,11 @@ test.describe("G5 — §23의2 적격 관계 (손자녀 legatee)", () => {
     // 세대생략 토글 ON
     await page.getByText("§27 세대생략 할증 대상").click();
 
-    // legatee + isGenerationSkipBeneficiary=true → isCohabitDeductionEligibleRelation = true → 토글 노출
-    await expect(page.getByRole("switch", { name: /동거주택 상속공제 해당/ })).toBeVisible();
+    // 자녀가 있는데 유증받은 손자녀는 상속인이 아니다(§23의2①·§2 4호) → 토글 없음. 대습상속이면 상속인 → 노출
+    const cohabit = page.getByRole("switch", { name: /동거주택 상속공제 해당/ });
+    await expect(cohabit).toHaveCount(0);
+    await page.getByRole("switch", { name: /대습상속/ }).click();
+    await expect(cohabit).toBeVisible();
   });
 
   test("E2E-G5-2: 일반 legatee(세대생략 OFF)는 동거주택 토글 미노출", async ({ page }) => {

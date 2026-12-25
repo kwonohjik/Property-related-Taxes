@@ -42,6 +42,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { DateInput } from "@/components/ui/date-input";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import {
   evaluateFamilyBusinessEligibility,
   familyBusinessCap,
@@ -106,6 +107,7 @@ const INELIGIBLE_REASON_LABELS: Record<string, string> = {
   heir_ceo_not_scheduled: "2년 내 대표이사 미취임 (상증령 §15③2호 라)",
   medium_other_estate_exceeds_200pct: "가업외 상속재산 200% 초과 (§18의2② + 상증령 §15⑥⑦)",
   tax_fraud_conviction: "조세포탈·회계부정 형 확정 (§18의2⑧1호)",
+  heir_not_statutory: "가업상속인이 상속인이 아님 — 수유자·뒤 순위 친족은 대상이 아닙니다 (상증령 §15③2호)",
   decedent_non_resident: "피상속인 비거주자 (§18의2① — 거주자 사망만 적용)",
 };
 
@@ -188,13 +190,14 @@ export function FamilyBusinessEligibilitySection({
   //    미리보기만 원본을 넘겨 4개가 늘 false → 「항상 미충족」으로 표시됐다.
   const evalResult = useMemo(() => {
     if (!familyBusiness || !deathDate) return null;
+    const heirId = heirs ? resolveFamilyBusinessHeirId(heirs, familyBusiness.heirId) : undefined;
     const { resolvedInput } = resolveFamilyBusinessRequirements(
-      familyBusiness,
+      { ...familyBusiness, heirIsStatutory: heirId === undefined ? undefined : statutoryHeirIds(heirs!).has(heirId) },
       selectedHeirBirthDate,
       deathDate,
     );
     return evaluateFamilyBusinessEligibility(resolvedInput);
-  }, [familyBusiness, selectedHeirBirthDate, deathDate]);
+  }, [familyBusiness, heirs, selectedHeirBirthDate, deathDate]);
 
   // 한도 미리보기 (엔진 단일 소스) — 한도는 «상속개시일 시기별»이다
   // (2018~2022는 200/300/500억, 2014~2017은 구간 경계까지 다르다).

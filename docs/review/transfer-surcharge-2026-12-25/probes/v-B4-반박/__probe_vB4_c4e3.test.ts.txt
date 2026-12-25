@@ -1,0 +1,27 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+import { mkForm, run, line, type J } from "./__probe_vB4_lib";
+const CO = (g: string, d: string, over: J = {}): J => ({ acquisitionCause: "carryover_gift", acquisitionDate: "", fixedAcquisitionPrice: "", carryover: { ...CARRYOVER_DEFAULTS, giftRegistryDate: g, donorAcquisitionDate: d, donorAcquisitionPrice: "350000000", giftDateValuation: "900000000", giftTaxAmount: "0", donorRelation: "spouse", donorSameHousehold: "no", ...over } });
+const SPLIT = { hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "200000000", acquisitionArea: "100", transferArea: "100" };
+const NEW = (land: string, comp: string) => ({ ...SPLIT, landAcquisitionDate: land, acquisitionDate: comp, acquisitionCause: "newConstruction", occupancyApprovalDate: comp, landCauseHost: "newConstruction", landAcquisitionCause: "purchase", fixedAcquisitionPrice: "200000000" });
+const RB = (dem: string) => ({ landRebuildEnabled: true, landRebuildStartMode: "since_land", landRebuildPriorHouseStartDate: "", landRebuildDemolitionDate: dem, landRebuildFootprintUnchanged: true });
+it("c4e3", async () => {
+  const out: string[] = [];
+  // C4-10
+  for (const [n, a, td] of [["C410 이월 증여2021-09-10 증여자2011-05-20", CO("2021-09-10", "2011-05-20"), "2026-08-03"], ["C410 이월 증여2021-09-10 증여자2003(대조)", CO("2021-09-10", "2003-05-20"), "2026-08-03"]] as [string, J, string][])
+    for (const roster of [true, false]) { const f = mkForm(td, { ...a, actualSalePrice: "1300000000" }, 1, { contractTotalPrice: "1300000000" }); if (!roster) f.houses = []; const o = await run(f); out.push(`${n} ${roster ? "명부" : "무명부"} 행취득${o.body.houses?.[0]?.acquisitionDate} ${line(o)}`); }
+  // E3-03
+  const E: [string, J][] = [
+    ["E303 가 구주택2003-08 멸실2009-09 신축2011-04(통산입력)", { ...NEW("2003-08-01", "2011-04-15"), ...RB("2009-09-01") }],
+    ["E303 가' 같은데 통산 미입력", NEW("2003-08-01", "2011-04-15")],
+    ["E303 나 취득일 한칸 2011-04-15", { acquisitionDate: "2011-04-15" }],
+    ["E303 대조 창밖 2003-08-01", { acquisitionDate: "2003-08-01" }],
+    ["E303 다 주택자산 원조합원 기존2004-02 완공2011-09(블록모델)", { acquisitionDate: "2011-09-01", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2004-02-01" }],
+    ["E303 라 주택자산 자가재건축 기존2004-02 완공2011-09", { acquisitionDate: "2011-09-01", sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: "2004-02-01" }],
+  ];
+  for (const [n, a] of E) { const o = await run(mkForm("2026-06-20", a, 2)); out.push(`${n} ${line(o)}`); }
+  writeFileSync(process.env.VB4_OUT + "/c4e3.txt", out.join("\n"));
+}, 60000);

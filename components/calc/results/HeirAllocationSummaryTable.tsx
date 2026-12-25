@@ -268,7 +268,7 @@ export function HeirAllocationSummaryTable({
         />
         ·집행기준 19-17-1
         <span className="ml-2 opacity-70">
-          (간접배부 산식: 지정값 × <Frac top="(상속인별 과세가액상당액 − 사전증여가액)" bottom="배부대상 과세가액" />, 원 미만 절사)
+          (간접배부 산식: 지정값 × <Frac top="(상속인별 과세가액상당액 − 사전증여가액)" bottom={data.negativeNetShares.length > 0 ? "배부대상 과세가액 + 0원으로 본 사람의 넘는 금액" : "배부대상 과세가액"} />, 원 미만 절사)
         </span>
       </p>
       </div>

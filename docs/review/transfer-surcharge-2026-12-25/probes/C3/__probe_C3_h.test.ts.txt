@@ -1,0 +1,42 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, mk, issues, run, mixBrief, aggBrief, brief, logger, other, type J } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void HOUSE; void brief; void other;
+const warn = (r: J) => JSON.stringify([...(r.data?.aggregated?.warnings ?? []), ...(r.r?.warnings ?? []), ...(r.r?.breakdown?.warnings ?? [])].map((w: string) => String(w).slice(0, 230)));
+const log = logger("c3_h");
+const SEP = { hasSeperateLandAcquisitionDate: true, landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", mixedAcqLandPricePerSqmAtBuildingAcq: "1000000", mixedLandPricePerSqmAtBuildingAcq: "1000000" };
+it("C3-03 토지를 늦게(2년 미만) 산 겸용 vs 같은 금액 일반 주택", async () => {
+  for (const [td, n, l] of [["2026-06-10", 1, "2024-09-01"], ["2026-06-10", 0, "2024-09-01"], ["2026-05-01", 1, "2024-09-01"], ["2026-06-10", 1, "2025-09-01"], ["2026-06-10", 1, "2024-06-10"], ["2026-06-10", 1, "2024-06-11"], ["2026-06-10", 1, "2024-06-12"]] as [string, number, string][]) {
+    const a = MIX({ ...SEP, acquisitionDate: "2005-01-04", landAcquisitionDate: l });
+    const f = { transferDate: td, isRegulatedArea: n > 0 };
+    const s = mk({ asset: a, n, form: f }); const r = await run(s); const h = r.r?.housingPart ?? {};
+    log(`[mix ${td} n=${n} land ${l}] ${JSON.stringify(issues(s))} ${mixBrief(r)}\n  terms ${JSON.stringify(r.r?.total?.clause2Terms)}\n  hp ${JSON.stringify({ t: h.transferPrice, lt: h.landTransferPrice, la: h.landAcqPrice, bt: h.buildingTransferPrice, ba: h.buildingAcqPrice, li: h.landTransferGain, bi: h.buildingTransferGain, inc: h.incomeAmount })}`);
+    if (r.err) continue;
+    const lt = h.landTransferPrice ?? h.transferPrice - h.buildingTransferPrice;
+    const hh = HOUSE(1, { acquisitionDate: "2005-01-04", hasSeperateLandAcquisitionDate: true, landAcquisitionDate: l, landSplitMode: "actual", landTransferPrice: String(lt), buildingTransferPrice: String(h.buildingTransferPrice), actualSalePrice: String(lt + h.buildingTransferPrice), landAcquisitionPrice: String(h.landAcqPrice), buildingAcquisitionPrice: String(h.buildingAcqPrice), fixedAcquisitionPrice: String(h.landAcqPrice + h.buildingAcqPrice), landDirectExpenses: "0", buildingDirectExpenses: "0", acquisitionArea: "100", transferArea: "100", standardPriceAtTransfer: String(lt + h.buildingTransferPrice), standardPricePerSqmAtTransfer: String(lt / 100), buildingStandardPriceAtTransfer: String(h.buildingTransferPrice) });
+    const hs = mk({ asset: hh, n, form: f }); const rh = await run(hs);
+    log(`  [house same amounts] ${JSON.stringify(issues(hs))} ${brief(rh)} clauses=${JSON.stringify(rh.r?.splitPartRateClauses)} split=${JSON.stringify({l:rh.r?.splitDetail?.land?.gain,b:rh.r?.splitDetail?.building?.gain})} steps=${JSON.stringify((rh.r?.steps ?? []).filter((x: J) => /산출|세율|파트/.test(x.label)).map((x: J) => [x.label, x.formula, x.amount]))?.slice(0, 900)}`);
+    const rb = await run(mk({ assets: [a, LAND(2, { actualSalePrice: "100000000" })], n, form: f })); log(`  [bundle] ${aggBrief(rb)}`);
+  }
+}, 50000);
+it("미등기 겸용 + 중과 (폼 전역)", async () => {
+  const s = mk({ asset: MIX(), form: { isUnregistered: true } }); const r = await run(s); log(`[unreg] ${JSON.stringify(issues(s))} ${mixBrief(r)} basis=${r.r?.total?.rateBasis}`);
+}, 50000);
+it("H9 일반 주택 배율초과 × 중과", async () => {
+  for (const [td, relief] of [["2026-05-01", "no"], ["2026-06-10", "no"], ["2026-06-10", "yes"], ["2027-06-10", "yes"], ["2028-06-10", "yes"]]) for (const [dl, l, b] of [["both 2014", "2014-01-04", "2014-01-04"], ["land crisis 2010, bld 2014", "2010-06-01", "2014-01-04"]] as [string, string, string][]) {
+    const h = HOUSE(1, { acquisitionArea: "900", transferArea: "900", hasSeperateLandAcquisitionDate: true, landAcquisitionDate: l, acquisitionDate: b, landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landDirectExpenses: "0", buildingDirectExpenses: "0", standardPriceAtTransfer: "900000000", standardPricePerSqmAtTransfer: "600000", buildingStandardPriceAtTransfer: "300000000", buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", surchargeReliefHouse: relief });
+    const s = mk({ asset: h, form: { transferDate: td, filedFrom2027: "yes" } }); const r = await run(s);
+    log(`[house nbl ${td} ${relief} ${dl}] ${JSON.stringify(issues(s))} ${brief(r)} clauses=${JSON.stringify(r.r?.splitPartRateClauses)} nb=${JSON.stringify(r.r?.splitDetail?.nonBusinessLandPart ?? null)?.slice(0, 400)}`);
+  }
+}, 50000);
+it("H2b 축 B × 감면 고가", async () => {
+  const SUWON = { addressJibun: "경기도 수원시 영통구 매탄동 1", regionCode: "4111710100" };
+  const red = { type: "new_99_3", contractDate993: "2003-03-01", acquisitionType993: "from_builder", firstContract993: "yes", region993: "outside_speculation", standardPriceAtAcquisition993: "100000000", standardPriceAt5Years: "200000000", standardPriceAtTransfer993: "400000000", exclusiveAreaSqm993: "84", isRecontractExcluded993: false, recontractUnavoidableCause993: false, isRedevelopedNewHouse993: false, previousHouseStdPrice993: "", isResident993: true, isHousingConstructionBusiness993: false, hasOccupancyAtContract: false };
+  const a = MIX({ ...SUWON, acquisitionDate: "2003-09-01", actualSalePrice: "1500000000", reductions: [red] });
+  const sh = mk({ assets: [{ ...a, ownershipNumerator: "60", ownershipDenominator: "100" }, { ...a, ownershipNumerator: "40", ownershipDenominator: "100", assetId: "asset-2b" }], form: { contractTotalPrice: "1500000000" } });
+  const r = await run(sh); log(`[axisB 99-3 15eok] ${JSON.stringify(issues(sh))} ${aggBrief(r)}`);
+  const noRed = mk({ assets: [{ ...a, reductions: [] }, LAND(2, { actualSalePrice: "100000000" })] }); log(`[bundle no reduction] ${aggBrief(await run(noRed))}`);
+}, 50000);

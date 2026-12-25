@@ -1,0 +1,34 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { calcForm, calc, line, rrow, plain, decl, mkLog, type J } from "./__probe_vB11r_lib";
+const log = mkLog("02_types");
+const two = (f: (id: string) => J) => [f("r0"), f("r1")];
+it("C5-07 나·다·바·자 2호 토글", async () => {
+  const sz = { rentalLandArea: "120", rentalTotalFloorArea: "70" };
+  const cases: [string, string, string, J][] = [
+    ["나", "B", "2002-06-03", { rentIncreaseUnder5Pct: false, acquisitionOfficialPrice: "180000000", isNationalSizeHousing: true }],
+    ["다", "C", "2016-04-01", sz],
+    ["바", "F", "2015-02-02", sz],
+    ["자", "I", "2025-07-10", sz],
+  ];
+  for (const [lab, t, reg, ov] of cases) for (const on of [false, true]) {
+    const o = await calc(calcForm(two((id) => rrow(id, t, reg, { ...ov, hasMinimum2Units: on }))));
+    log(`[${lab}목 2채] 2호토글=${on} :: ${line(o)} · ④min2=${o.body.houses?.[0]?.hasMinimum2Units}`);
+  }
+});
+it("C5-08 라목", async () => {
+  const D = { region: "non_capital", regionCode: "4711110100", officialPrice: "800000000", acquisitionOfficialPrice: "210000000", firstSaleContractDate: "2008-11-20", rentalLandArea: "110", rentalTotalFloorArea: "84", hasMinimum5UnitsInCity: true };
+  const cs: [string, string, J][] = [["비아파트 2020-07-30", "2020-07-30", {}], ["아파트 2020-07-30 결격칩 off", "2020-07-30", { isApartment: true }], ["아파트 2020-07-30 결격칩 on", "2020-07-30", { isApartment: true, isExcludedAfter20200711Apt: true }],
+    ["아파트 2012-01-05 결격칩 off", "2012-01-05", { isApartment: true }], ["아파트 2020-07-30 · 단→장 칩(화면 없음)", "2020-07-30", { isExcludedShortToLongChange: true }]];
+  for (const [lab, reg, ov] of cs) { const o = await calc(calcForm(two((id) => rrow(id, "D", reg, { ...D, ...ov })))); log(`[라목 2채] ${lab} :: ${line(o)} · ④${JSON.stringify({ apt: o.body.houses?.[0]?.isApartment, a711: o.body.houses?.[0]?.isExcludedAfter20200711Apt, s2l: o.body.houses?.[0]?.isExcludedShortToLongChange, reg: o.body.houses?.[0]?.rentalRegistrationDate })}`); }
+  // 대조: 마목 같은 날짜·아파트(자동 결격)
+  const o = await calc(calcForm(two((id) => rrow(id, "E", "2020-07-30", { isApartment: true })))); log("[마목 2채] 아파트 2020-07-30 칩 off(대조) :: " + line(o));
+});
+it("C5-13 단기 자동말소 뒤 장기 재등록 주택 양도", async () => {
+  const own = async (lab: string, d: J) => log(`[양도 주택] ${lab} :: ${line(await calc(calcForm([plain("g0"), plain("g1")], { sellingHouseExclusion: { longTermRental: d } })), 260)}`);
+  await own("마목 · 재등록일 2020-10-05(현재 등록)", decl("E", "2020-10-05"));
+  await own("가목 · 최초 2016-09-01 · 자동말소 2020-09-01", decl("A", "2016-09-01", { rentalCancelledDate: "2020-09-01", rentalCancellationReason: "auto" }));
+  await own("마목 · 재등록일 2020-10-05 · 10년 미달 · 다른 주택 1채만", decl("E", "2020-10-05"));
+  // 다른 주택으로 둔 경우(④)
+  const o = await calc(calcForm([rrow("r0", "E", "2020-10-05"), rrow("r1", "E", "2020-10-05")])); log("[다른 주택 2채 마 2020-10-05] " + line(o));
+});

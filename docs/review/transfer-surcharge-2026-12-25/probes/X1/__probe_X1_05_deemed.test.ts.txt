@@ -1,0 +1,39 @@
+import { it, vi, beforeEach } from "vitest";
+const cap = vi.hoisted(() => ({ list: [] as unknown[] }));
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+vi.mock("@/lib/tax-engine/one-house/merge-deeming", async (o) => {
+  const a = await o<typeof import("@/lib/tax-engine/one-house/merge-deeming")>();
+  return { ...a, resolveDeemedOneHouseBy155: (...x: unknown[]) => { const reads = new Set<string>(); const p = new Proxy(x[0] as object, { get: (t, k) => { if (typeof k === "string") reads.add(k); return Reflect.get(t, k); } }); const r = (a.resolveDeemedOneHouseBy155 as (...y: unknown[]) => unknown)(p, ...x.slice(1)); cap.list.push({ in: x[0], reads, r }); return r; } };
+});
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { jform, row, calcForm, menu, single, mixed, key, out, type J } from "./__probe_X1_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const ex = { rightThreeYearExceptionKind: "new_house", rightNewHouseCompletionDate: "2025-09-15", rightMovedInWithin3Years: true, rightResidedOneYearOrMore: true };
+const A = { acquisitionDate: "2015-03-15", residencePeriodMonthsAsset: "60" };
+const td = "2026-06-15";
+const cells: [string, J][] = [
+  ["승계입주권 완공·3년경과·선언", jform({ transferDate: td, ...ex }, A, [row("a", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2022-03-15", acquisitionDate: "2025-09-15" })])],
+  ["승계입주권 완공·3년경과·미선언", jform({ transferDate: td }, A, [row("a", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2022-03-15", acquisitionDate: "2025-09-15" })])],
+  ["승계입주권 완공·3년이내(반사실)", jform({ transferDate: td }, A, [row("a", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2023-06-15", acquisitionDate: "2025-09-15" })])],
+  ["분양권 완공·3년경과·선언", jform({ transferDate: td, ...ex }, A, [row("a", { acquisitionOrigin: "presale", rightAcquisitionDate: "2022-03-15", acquisitionDate: "2025-09-15" })])],
+  ["상가 원조합원 완공·3년경과·선언", jform({ transferDate: td, ...ex }, A, [row("a", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2022-03-15", rightApprovalDate: "2022-03-15", acquisitionDate: "2025-09-15" })])],
+  ["승계·경매 지연(delay)", jform({ transferDate: td, rightThreeYearExceptionKind: "delay", rightDisposalDelayReason: "auction_filed" }, A, [row("a", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2022-03-15", acquisitionDate: "2025-09-15" })])],
+  ["일시적2주택 매매", jform({ transferDate: td }, A, [row("a", { acquisitionDate: "2024-01-01" })])],
+];
+it("deemed", async () => {
+  const L: string[] = [];
+  for (const [n, f] of cells) {
+    const cf = calcForm(f); L.push(`\n== ${n}`);
+    const got: Record<string, J> = {};
+    for (const [p, fn] of [["M", () => menu(f)], ["S", () => single(cf)], ["X", () => mixed(cf)]] as [string, () => Promise<J>][]) {
+      cap.list = []; const r = await fn(); const c = cap.list as J[]; got[p] = c;
+      L.push(`${p} ${key(r)} add=${r.add ?? 0} ltd=${r.ltd} ex=${r.ex} tax=${r.tax} ${r.err ?? ""} ⑧=${(r.ve ?? r.is ?? []).join("|").slice(0, 300)} deemed=[${c.map((q) => q.r ? (q.r.kind ?? q.r.basis ?? JSON.stringify(q.r).slice(0, 60)) : "none").join(",")}]`);
+      if (p === "X") L.push(...(r.warn ?? []).filter((w: string) => /선언/.test(w)).map((w: string) => "   고지: " + w.slice(0, 700)));
+    }
+    const sReads = new Set(got.S.flatMap((q: J) => [...q.reads])), sIn = got.S[0]?.in ?? {}, xIn = got.X[0]?.in ?? {};
+    L.push("  단건 판정이 읽는데 겸용 입력에 없는 키: " + [...sReads].filter((k) => sIn[k as string] !== undefined && xIn[k as string] === undefined).join(","));
+    L.push("  읽는 키 전체: " + [...new Set([...sReads, ...got.X.flatMap((q: J) => [...q.reads])])].join(","));
+  }
+  out("deemed", L.join("\n"));
+}, 100000);

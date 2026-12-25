@@ -28,10 +28,17 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
+import { nonPayerFixGuide } from "@/lib/calc/inheritance-required-inputs";
+import { nonPayerNaturalIds } from "@/lib/calc/inheritance-required-inputs";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 
-/** 협의분할 토글 활성 가능 여부 — 영리법인 제외 분배대상(자연인·수유자·비영리법인) 1명 이상 */
+/**
+ * 협의분할 토글 활성 가능 여부 — 분배대상(상속인·수유자·비영리법인) 1명 이상.
+ * 영리법인과 상속인·수유자가 아닌 사람(⑧·⑫가 배분을 막는 `nonPayerNaturalIds`)은 세지 않는다.
+ */
 export function hasDistributableHeir(heirs: Heir[]): boolean {
-  return heirs.some((h) => !isForProfitCorporate(h));
+  const nonPayers = nonPayerNaturalIds(heirs);
+  return heirs.some((h) => !isForProfitCorporate(h) && !nonPayers.has(h.id));
 }
 
 /**
@@ -117,9 +124,14 @@ export function HeirAllocationInput({
   const hasInput = allocs.length > 0;
 
   // 영리법인은 기본 제외 — 상속재산 유증(includeForProfitCorporate)에서만 포함. 비영리법인은 수유자로 포함
-  const distributableHeirs = includeForProfitCorporate
-    ? heirs
-    : heirs.filter((h) => !isForProfitCorporate(h));
+  // 상속인·수유자가 아닌 사람(며느리·사위 · 선순위 상속인이 있는 후순위)은 새로 고를 수 없다 — ⑧·⑫와 같은 판정
+  const nonPayers = nonPayerNaturalIds(heirs);
+  const distributableHeirs = heirs.filter((h) =>
+    isForProfitCorporate(h) ? includeForProfitCorporate : !nonPayers.has(h.id),
+  );
+  // 저장값에 이미 배분된 사람은 지울 수 있게 금액과 함께 보여 준다
+  const strayHeirs = heirs.filter((h) => nonPayers.has(h.id) && allocs.some((a) => a.heirId === h.id));
+  const excludedHeirs = heirs.filter((h) => nonPayers.has(h.id) && !strayHeirs.includes(h));
 
   const toggleHeir = (heir: Heir) => {
     if (allocs.find((a) => a.heirId === heir.id)) {
@@ -156,11 +168,24 @@ export function HeirAllocationInput({
     }
   };
 
-  if (distributableHeirs.length === 0) {
+  const excludedNotice = excludedHeirs.map((h) => (
+    <p
+      key={h.id}
+      data-testid={`heir-allocation-excluded-${h.id}`}
+      className="text-caption text-muted-foreground leading-relaxed"
+    >
+      {heirShortLabel(h)}: 상속인·수유자가 아니어서 배분 대상에서 뺐습니다. {nonPayerFixGuide(h, heirs)}
+    </p>
+  ));
+
+  if (distributableHeirs.length === 0 && strayHeirs.length === 0) {
     return (
-      <p className="text-xs text-amber-700 dark:text-amber-400 italic">
-        상속인·수유자가 1명 이상 입력되어야 협의분할이 가능합니다.
-      </p>
+      <div className="space-y-1">
+        <p className="text-xs text-amber-700 dark:text-amber-400 italic">
+          상속인·수유자가 1명 이상 입력되어야 협의분할이 가능합니다.
+        </p>
+        {excludedNotice}
+      </div>
     );
   }
 
@@ -269,6 +294,29 @@ export function HeirAllocationInput({
           );
         })}
       </div>
+
+      {/* 상속인·수유자가 아닌 사람에게 남아 있는 배분 — 칩을 눌러 지운다 */}
+      {strayHeirs.map((h) => (
+        <div key={h.id} data-testid={`heir-allocation-stray-${h.id}`}>
+          <ToneCard tone="rose">
+            <div className="space-y-1.5 text-xs">
+              <button
+                type="button"
+                aria-pressed
+                onClick={() => toggleHeir(h)}
+                className="px-2 py-1 rounded-full border bg-rose-100 dark:bg-rose-900/40 border-rose-400 text-rose-900 dark:text-rose-100"
+              >
+                ✓ {heirShortLabel(h)} · {formatKRW(allocs.find((a) => a.heirId === h.id)?.amount ?? 0)} — 눌러서 해제
+              </button>
+              <p>
+                상속인·수유자가 아니어서 배분할 수 없습니다. 해제한 뒤 상속인·수유자에게 배분하세요.{" "}
+                {nonPayerFixGuide(h, heirs)}
+              </p>
+            </div>
+          </ToneCard>
+        </div>
+      ))}
+      {excludedNotice}
     </div>
   );
 }

@@ -1,0 +1,37 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIXED, PLAIN, PLOT, form, issues, call, one, agg, allWarn, logger, rosterHouse, type J } from "./__probe_vB9r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void MIXED; void PLAIN; void PLOT; void agg; void one; void rosterHouse; void allWarn; void issues;
+const log = logger("e_rate");
+const SEP = { hasSeperateLandAcquisitionDate: true, landAcquisitionPrice: "250000000", buildingAcquisitionPrice: "150000000", mixedAcqLandPricePerSqmAtBuildingAcq: "800000", mixedLandPricePerSqmAtBuildingAcq: "800000" };
+it("C3-04 겸용 토지 나중 취득 vs 같은 금액 일반 주택", async () => {
+  for (const [td, l] of [["2026-07-01", "2025-01-15"], ["2026-07-01", "2025-09-20"], ["2026-04-20", "2025-01-15"], ["2026-07-01", "2023-01-15"]] as [string, string][]) {
+    const a = MIXED({ ...SEP, acquisitionDate: "2007-03-02", landAcquisitionDate: l });
+    const f = { transferDate: td };
+    const s = form({ assets: [a], f }); const r = await call(s); const h = r.r?.housingPart ?? {};
+    log(`[mix td=${td} land=${l}] iss=${JSON.stringify(issues(s))} ${one(r)}\n  rateParts=${JSON.stringify(r.r?.total?.rateParts ?? r.r?.rateParts ?? null)?.slice(0, 700)}\n  hp=${JSON.stringify({ lt: h.landTransferPrice, bt: h.buildingTransferPrice, la: h.landAcqPrice, ba: h.buildingAcqPrice, inc: h.incomeAmount })} W=${JSON.stringify(allWarn(r).filter((w) => /단기|보유기간|2년/.test(w)).map((w) => w.slice(0, 160)))}`);
+    if (r.err) continue;
+    const lt = h.landTransferPrice ?? h.transferPrice - h.buildingTransferPrice;
+    const hh = PLAIN(1, { acquisitionDate: "2007-03-02", hasSeperateLandAcquisitionDate: true, landAcquisitionDate: l, landSplitMode: "actual", landTransferPrice: String(lt), buildingTransferPrice: String(h.buildingTransferPrice), actualSalePrice: String(lt + h.buildingTransferPrice), landAcquisitionPrice: String(h.landAcqPrice), buildingAcquisitionPrice: String(h.buildingAcqPrice), fixedAcquisitionPrice: String(h.landAcqPrice + h.buildingAcqPrice), landDirectExpenses: "0", buildingDirectExpenses: "0", acquisitionArea: "100", transferArea: "100", standardPriceAtTransfer: "700000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "300000000" });
+    const hs = form({ assets: [hh], f }); const rh = await call(hs);
+    log(`  [plain house same amounts] iss=${JSON.stringify(issues(hs))} ${one(rh)} clauses=${JSON.stringify(rh.r?.splitPartRateClauses)} steps=${JSON.stringify((rh.r?.steps ?? []).filter((x: J) => /산출|세율/.test(x.label)).map((x: J) => [x.label, String(x.formula).slice(0, 260), x.amount]))}`);
+    const rb = await call(form({ assets: [a, PLOT(2)], f })); log(`  [mix+land bundle] ${agg(rb)}`);
+  }
+}, 55000);
+it("C3-05 정확히 2년 — 일반 주택 + 토지 함께 양도", async () => {
+  for (const acq of ["2024-07-01", "2024-07-02", "2024-07-03"]) {
+    const s = form({ assets: [PLAIN(1, { acquisitionDate: acq, standardPriceAtTransfer: "700000000" }), PLOT(2, { actualSalePrice: "300000000" })] }); const r = await call(s);
+    log(`[plain+land acq=${acq}] iss=${JSON.stringify(issues(s))} ${agg(r)} groupTaxes=${JSON.stringify(r.data?.aggregated?.groupTaxes)?.slice(0, 500)}`);
+    const s1 = form({ assets: [PLAIN(1, { acquisitionDate: acq, standardPriceAtTransfer: "700000000" })] }); const r1 = await call(s1); log(`   [single] ${one(r1)} note=${r1.r?.shortTermNote ?? ""}`);
+  }
+}, 55000);
+it("E1-12 원조합원 기존주택 — 블록 모델 vs 취득일 모델", async () => {
+  const K = { sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2014-04-01" };
+  for (const [lab, a, td] of [["block 완공2025-02-10+기존2014", { acquisitionDate: "2025-02-10", ...K }, "2026-05-08"], ["no-origin 2025-02-10", { acquisitionDate: "2025-02-10" }, "2026-05-08"], ["model1 취득일=2014", { acquisitionDate: "2014-04-01", ...K }, "2026-05-08"], ["block", { acquisitionDate: "2025-02-10", ...K }, "2026-07-01"], ["model1", { acquisitionDate: "2014-04-01", ...K }, "2026-07-01"]] as [string, J, string][]) {
+    const s = form({ assets: [PLAIN(1, { standardPriceAtTransfer: "700000000", ...a })], f: { transferDate: td } }); const x = await call(s); const r = x.r ?? {};
+    log(`[${lab} td=${td}] iss=${JSON.stringify(issues(s))} ${one(x)} note=${r.shortTermNote ?? ""} hs=${JSON.stringify(r.multiHouseSurchargeEvaluation?.holdingStart ?? null)} sel=${JSON.stringify((x.body?.houses ?? []).filter((h: J) => h.id === "selling").map((h: J) => ({ a: h.acquisitionDate, o: h.originalMemberHouseAcquisitionDate })))}\n  W=${JSON.stringify([...(r.warnings ?? []), ...(r.multiHouseSurchargeDetail?.warnings ?? [])].map((w: string) => w.slice(0, 200)))}`);
+  }
+}, 55000);

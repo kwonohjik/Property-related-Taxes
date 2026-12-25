@@ -1,0 +1,51 @@
+import { describe, it } from "vitest";
+import { calcForm, menuForm, runCalc, runMenu, cb, mb, right, row, mkLog, GUMI, type J } from "./__probe_vB3_lib";
+const log = mkLog("a");
+const inh = (id: string, o: J = {}) => right(id, { memberOrigin: "original_house", acquisitionDate: "2018-06-11", isInherited: true, inheritedDate: "2018-06-11", decedentHousehold: "separate", ...o });
+async function both(n: string, rights: J[], houses: J[] = [], mut?: (b: J) => void) {
+  const c = await runCalc(calcForm({ rights, houses }), mut);
+  log(`[계산기 ${n}] 전송=${JSON.stringify((c.body.presaleRights ?? []).map((x: J) => ({ co: x.isCoInherited, lg: x.isLargestCoInheritedShareholder, v: x.rightValue, rc: x.regionCriteria, md: x.managementDisposalApprovalDate, mo: x.memberOrigin, ad: x.acquisitionDate })))} ${cb(c)}`);
+  const m = await runMenu(menuForm({ rights, houses }), mut);
+  log(`[메뉴 ${n}] 전송=${JSON.stringify(((m.body.property ?? m.body).presaleRights ?? []).map((x: J) => ({ co: x.isCoInherited, lg: x.isLargestCoInheritedShareholder, v: x.rightValue })))} ${mb(m)}`);
+}
+describe("vB3-a", () => {
+  it("E2-01 공동상속 권리 소수지분", async () => {
+    log("== E2-01");
+    await both("권리0", []);
+    await both("상속 입주권1(단독상속)", [inh("r1")]);
+    await both("공동상속 소수 입주권1", [inh("r1", { isCoInherited: true })]);
+    await both("공동상속 소수 입주권2", [inh("r1", { isCoInherited: true }), inh("r2", { isCoInherited: true })]);
+    await both("공동상속 최대 입주권2", [inh("r1", { isCoInherited: true, isLargestCoInheritedShareholder: true }), inh("r2", { isCoInherited: true, isLargestCoInheritedShareholder: true })]);
+    await both("공동상속 소수 분양권1(2022 상속)", [inh("p1", { type: "presale_right", memberOrigin: undefined, acquisitionDate: "2022-03-04", inheritedDate: "2022-03-04", isCoInherited: true })]);
+    await both("다른주택1+공동상속 소수 입주권1", [inh("r1", { isCoInherited: true })], [row("b")]);
+    await both("다른주택1", [], [row("b")]);
+    // 대조 — 주택 행의 공동상속 소수지분
+    await both("다른주택 공동상속 소수지분 1(대조)", [], [row("b", { isInherited: true, inheritedDate: "2018-06-11", acquisitionOrigin: "inherited", isCoInherited: true, isLargestCoInheritedShareholder: false, decedentHousehold: "separate" })]);
+  }, 60000);
+  it("E2-02·E2-06 시기", async () => {
+    log("== E2-02/06");
+    await both("원조합원 인가 2021-12-01(가로주택 가정)", [right("r1", { memberOrigin: "original_house", acquisitionDate: "2017-08-01", managementDisposalApprovalDate: "2021-12-01" })]);
+    await both("승계 2021-12-31", [right("r1", { acquisitionDate: "2021-12-31" })]);
+    await both("승계 2022-01-01", [right("r1", { acquisitionDate: "2022-01-01" })]);
+    await both("원조합원 인가 2005-07-01", [right("r1", { memberOrigin: "original_house", acquisitionDate: "1999-02-01", managementDisposalApprovalDate: "2005-07-01" })]);
+    await both("원조합원 인가 2006-01-02", [right("r1", { memberOrigin: "original_house", acquisitionDate: "1999-02-01", managementDisposalApprovalDate: "2006-01-02" })]);
+  }, 60000);
+  it("E2-03·E2-07 가액", async () => {
+    log("== E2-03/07");
+    const g = (o: J = {}) => right("r1", { region: "non_capital", regionCriteria: "VALUE", regionCode: GUMI, ...o });
+    await both("구미 입주권 가액 빈칸", [g({ rightValue: "" })]);
+    await both("구미 입주권 가액 3억", [g({ rightValue: "300,000,000" })]);
+    await both("구미 입주권 가액 3억+1", [g({ rightValue: "300,000,001" })]);
+    await both("구미 입주권 폼 가액 '0'", [g({ rightValue: "0" })]);
+    await both("라디오 그 외 지방(코드 없음) 가액 빈칸", [g({ regionCode: "", rightValue: "" })]);
+    await both("구미 입주권 본문 rightValue=0 직접", [g({ rightValue: "" })], [], (b) => { const p = (b.property ?? b).presaleRights; if (p?.[0]) p[0].rightValue = 0; });
+    await both("구미 주택 기준시가 빈칸(대조)", [], [row("b", { region: "non_capital", regionCode: GUMI, officialPrice: "" })]);
+    await both("구미 주택 기준시가 '0'(대조)", [], [row("b", { region: "non_capital", regionCode: GUMI, officialPrice: "0" })]);
+  }, 60000);
+  it("E2-05 주택1+권리2", async () => {
+    log("== E2-05");
+    await both("주택1+입주권2", [right("r1"), right("r2")]);
+    await both("주택1+입주권3", [right("r1"), right("r2"), right("r3")]);
+    await both("주택1+입주권1", [right("r1")]);
+  }, 60000);
+});

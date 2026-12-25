@@ -23,11 +23,12 @@ import type { SplitPartKey } from "./transfer-tax-split-part-key";
 
 export const GB_DESIGNATED_LAND_SUNSET = new Date("2028-12-31T23:59:59.999Z");
 
-/** 다필지 — 필지마다 취득일이 달라 감면율(40% · 25% · 없음)이 갈린 자산의 감면율별 필지 묶음(감면율 오름차순). */
+/** 필지마다(다필지) 또는 토지·건물마다(`unit: "split"`) 취득일이 달라 감면율(40% · 25% · 없음)이 갈린 자산의 감면율별 묶음(감면율 오름차순). */
 export interface GbParcelSlices {
   slices: { rate: 0.25 | 0.4; name: string; keys: SplitPartKey[]; income: number; clauseBasis?: PartClauseBasis }[];
-  /** 감면이 없는 필지 — 없으면 빈 문자열 */
+  /** 감면이 없는 필지·파트 — 없으면 빈 문자열 */
   excludedName: string;
+  unit?: "split";
 }
 
 export interface GbDesignatedLandInput {
@@ -53,7 +54,7 @@ export interface GbDesignatedLandInput {
   basicDeduction: number;
   /** 과세표준 = 양도소득금액 − 기본공제 (산출세액 분모) */
   taxBase: number;
-  /** 다필지 필지별 판정(`buildParcelReductionParts`) — 있으면 `acquisitionDate` 대신 필지 묶음마다 정한 감면율을 쓴다 */
+  /** 필지별 · 토지·건물별 판정(`buildParcelReductionParts` · `buildSplitReductionParts`) — 있으면 `acquisitionDate` 대신 묶음마다 정한 감면율을 쓴다 */
   parcelSlices?: GbParcelSlices;
 }
 
@@ -146,8 +147,8 @@ export function gbRateByAcquisitionDate(input: Pick<GbDesignatedLandInput, "acqu
   clause?: "1호" | "2호";
   reason?: string;
 } {
-  // 1호 우선: 지정일 이전 취득 → 40%
-  if (input.acquisitionDate < input.designationDate) {
+  // 1호 우선: 지정일 이전 취득 → 40%. 「이전」은 지정일 당일을 포함한다(사용자 확인 2026-12-25 — 종전에는 당일 취득을 뺐다).
+  if (input.acquisitionDate <= input.designationDate) {
     return { rate: 0.4, clause: "1호" };
   }
   // 2호: 매수/고시일부터 20년 이전 취득 → 25%
@@ -156,7 +157,7 @@ export function gbRateByAcquisitionDate(input: Pick<GbDesignatedLandInput, "acqu
   }
   return {
     rate: 0,
-    reason: "지정일 이후 취득이면서 매수/고시일부터 20년 이내 취득 (비적격)",
+    reason: "지정일 뒤에 취득했고 매수/고시일부터 20년 이내에 취득한 토지입니다 (비적격)",
   };
 }
 
@@ -253,7 +254,7 @@ function reduceByParcelSlices(input: GbDesignatedLandInput, parcels: GbParcelSli
   const sum = (pick: (t: ParcelReductionTier) => number) => tiers.reduce((s, t) => s + pick(t), 0);
   const reducibleIncome = sum((t) => t.reducibleIncome);
   const partWise: ReductionPartWise = {
-    eligiblePart: "parcels",
+    eligiblePart: parcels.unit ?? "parcels",
     parcels: { eligibleKeys: tiers.flatMap((t) => t.keys), eligibleName: tiers.map((t) => t.name).join(", "), excludedName: parcels.excludedName, tiers },
     eligibleIncome: sum((t) => t.income),
     excludedIncome: room,

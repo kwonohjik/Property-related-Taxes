@@ -417,6 +417,12 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
     | "lineal_descendant"       // 다목 1: 직계비속 (자녀·손자녀)
     | "lineal_descendant_step"  // 다목 2: 의붓자녀 (혼인 중 배우자의 직계비속)
     | "other";
+  /** 배우자·직계존비속 부담부증여 — 취득자 본인의 소득·재산(증여받는 부동산 제외)으로 인수한 채무를 갚을 수 있음이 증명되는지 (지법 §7⑪4호). true면 채무 부분은 유상 */
+  giftDebtRepaymentProven?: boolean;
+  /** 매매 — 매도인이 배우자·직계존비속인 경우(지법 §7⑪ 증여 간주). 미입력 = 해당 없음 */
+  saleSellerRelation?: "spouse" | "lineal_ascendant" | "lineal_descendant";
+  /** 배우자·직계존비속 매매 — 대가를 지급한 사실이 증명되는 금액(원 · 지법 §7⑪4호). 미입력·0이면 전체 증여 */
+  saleProvenPayment?: number;
   /** [P1-3 v3] 증여자가 무상취득 직전 1세대 1주택자인지 (무상취득 단서 적용 필수) */
   giftorIs1HHHolder?: boolean;
 
@@ -616,6 +622,8 @@ export interface TaxBaseResult {
     onerousTaxBase?: number;     // 부담부증여 유상 과세표준
     gratuitousTaxBase?: number;  // 부담부증여 무상 과세표준
   };
+  /** 계산 과정 「과세표준」 단계의 산식 문구 — 없으면 method로 정한다 */
+  formulaNote?: string;
   warnings: string[];
   legalBasis: string;
 }
@@ -924,6 +932,8 @@ export interface AcquisitionTaxResult {
 
   // ─── 부담부증여 분리 ───
   burdenedGiftBreakdown?: BurdenedGiftBreakdown;
+  /** 배우자·직계존비속 매매(지법 §7⑪)의 처리 — 전체 증여 / 유상·증여 분리(`burdenedGiftBreakdown`에 부분별 세액) / 전체 유상 */
+  familySaleOutcome?: "gift" | "split" | "onerous";
   /**
    * echo — §13의2 대신 종전 규정으로 계산한 이유. `before_enforcement` 2020.8.12. 전 취득(법률 제17473호
    * 부칙 제2조) · `addenda_6` 2020.7.10. 이전 매매계약(같은 법 부칙 제6조). 현행 체계면 undefined.

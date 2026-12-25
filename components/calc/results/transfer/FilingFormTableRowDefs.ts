@@ -78,6 +78,10 @@ export function buildRowsFromOrder(
   /** 상세명세서 본문에 같은 문장이 있는 rose 주석 칸(행 키 → 열) — `RowDef.notesInStatement` */
   roseInStatement: Record<string, ColumnKey[]> = {},
 ): RowDef[] {
+  // 겸용주택은 합계 열 없이 주택 열에만 코드가 있을 수 있다(조특법 §97의3·§97의4는 주택부분에만 적용)
+  const lthdCodeRow: Array<[string, string, Partial<RowDef>?]> = Object.values(v.lthdCode ?? {}).some((x) => x)
+    ? [["lthdCode", FILING_CODE_ROW_LABEL.lthdCode, { separatorAfter: true }]]
+    : [];
   const rowOrder: Array<[string, string, Partial<RowDef>?]> = [
     ["transferDate", "양도일자"],
     ["acquisitionDate", acqDateRowLabel, acqDateNotes ? { notes: acqDateNotes } : undefined],
@@ -93,8 +97,8 @@ export function buildRowsFromOrder(
     ["taxableGain", "과세대상 양도차익", { separatorAfter: true }],
     ["ltDeduction", "장기보유특별공제"],
     ["ltHoldingPart", " 보유 기간분 장특", { indent: true }],
-    ["ltResidencePart", " 거주 기간분 장특", { indent: true, separatorAfter: !v.lthdCode?.total }],
-    ...optionalRow(v, "lthdCode", { separatorAfter: true }),
+    ["ltResidencePart", " 거주 기간분 장특", { indent: true, separatorAfter: lthdCodeRow.length === 0 }],
+    ...lthdCodeRow,
     ["incomeAmount", "양도소득금액"],
     // 신고서 양식은 항목명만 — 「(소령 §161①)」 같은 조문 괄호는 상세명세서 라벨이 맡는다(2026-12-18 사용자 결정 Q-2).
     ["nontaxableIncome", "비과세 양도소득금액", { indent: true }],

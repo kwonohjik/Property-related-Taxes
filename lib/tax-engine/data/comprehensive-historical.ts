@@ -10,17 +10,19 @@
  *   - 주택 세율 §9①: 구간 3/6/12/50/94억 (사례집 pdf38 국세청 공식표 300dpi 실측)
  *       · 2021·2022 일반 0.6~3.0% / 다주택 1.2~6.0%
  *       · 2023~ §9①1호(2주택↓) 0.5~2.7% / §9①2호(3주택↑) 12억 초과 중과 2.0~5.0%
+ *   - 2027·2028 귀속: 법률 제22153호(2026.12.22. 공포) §8①·§9①②·§14① — 2027 주택 0.5~3.5%/0.5~5.0%, 2028~ 주택 수 무관 0.5~5.0%
+ *       ⚠️ 기본공제는 아직 2026년 금액이다. §8① 개정(거주 여부별 공제)은 docs/00-pm/comprehensive-2027-amendment.plan.md PR-3
  *   - 세부담상한 §10: 2022 이하 일반 150%·조정다주택/3주택+ 300% / 2023~ 단일 150%
  *
  * 정적 데이터 정책: memory feedback_historical_tax_tables (개정 없는 역사 확정값은 정적 상수).
  */
 
-import type { ComprehensiveBracket } from "../types/comprehensive.types";
-import { PROPERTY_CONST } from "../legal-codes";
+import type { AggregateLandTopBracket, ComprehensiveBracket } from "../types/comprehensive.types";
+import { COMPREHENSIVE_LAND_CONST, PROPERTY_CONST } from "../legal-codes";
 
 export interface ComprehensiveYearParams {
-  /** 과세귀속연도 (assessmentYear). "default" = 2023 이상 현행 */
-  year: number | "default";
+  /** 이 기준이 처음 적용되는 귀속연도. 다음 행의 fromYear 전까지 쓴다 */
+  fromYear: number;
 
   // ── 기본공제 (§8①) ──
   basicDeductionGeneral: number;     // 일반
@@ -61,6 +63,9 @@ export interface ComprehensiveYearParams {
    *   2023~   현행 §9②3호 나목: 1천분의 50 (5.0%)
    */
   corporateRate3HouseOrMore: number;   // 0.060 (≤2022) / 0.050 (2023~)
+
+  // ── 토지분 종합합산 최고구간(45억 초과, §14①) ──
+  landAggregateTopBracket: AggregateLandTopBracket; // 3% (~2027) / 4% (2028~)
 }
 
 // ============================================================
@@ -113,13 +118,47 @@ const BRACKETS_2023_MULTI: ComprehensiveBracket[] = [
   { limit: Infinity,      rate: 0.050, deduction: 183_400_000 },
 ];
 
+/** 2027 §9①1호가목 (2주택 이하) — 법률 제22153호. 누진공제는 법령 표의 구간별 기초세액에서 역산 */
+const BRACKETS_2027_GENERAL: ComprehensiveBracket[] = [
+  { limit: 300_000_000,   rate: 0.005, deduction: 0 },
+  { limit: 600_000_000,   rate: 0.007, deduction: 600_000 },
+  { limit: 1_200_000_000, rate: 0.013, deduction: 4_200_000 },
+  { limit: 2_500_000_000, rate: 0.015, deduction: 6_600_000 },
+  { limit: 5_000_000_000, rate: 0.020, deduction: 19_100_000 },
+  { limit: 9_400_000_000, rate: 0.027, deduction: 54_100_000 },
+  { limit: Infinity,      rate: 0.035, deduction: 129_300_000 },
+];
+
+/** §9①2호 표 — 2027은 3주택 이상(1호나목이 이 표를 인용), 2028부터는 주택 수와 무관하게 모두 */
+const BRACKETS_2028_UNIFIED: ComprehensiveBracket[] = [
+  { limit: 300_000_000,   rate: 0.005, deduction: 0 },
+  { limit: 600_000_000,   rate: 0.007, deduction: 600_000 },
+  { limit: 1_200_000_000, rate: 0.013, deduction: 4_200_000 },
+  { limit: 2_500_000_000, rate: 0.020, deduction: 12_600_000 },
+  { limit: 5_000_000_000, rate: 0.030, deduction: 37_600_000 },
+  { limit: 9_400_000_000, rate: 0.040, deduction: 87_600_000 },
+  { limit: Infinity,      rate: 0.050, deduction: 181_600_000 },
+];
+
+const LAND_TOP_3PCT: AggregateLandTopBracket = {
+  rate: COMPREHENSIVE_LAND_CONST.AGGREGATE_RATE_3,
+  deduction: COMPREHENSIVE_LAND_CONST.AGGREGATE_DEDUCTION_3,
+};
+const LAND_TOP_4PCT: AggregateLandTopBracket = {
+  rate: COMPREHENSIVE_LAND_CONST.AGGREGATE_RATE_3_FROM_2028,
+  deduction: COMPREHENSIVE_LAND_CONST.AGGREGATE_DEDUCTION_3_FROM_2028,
+};
+
+/** 주택 수에 따른 세율 구분이 없어지는 첫 귀속연도 (§9①2호) */
+export const HOUSE_COUNT_RATE_ABOLISHED_YEAR = 2028;
+
 // ============================================================
 // 연도별 파라미터 테이블
 // ============================================================
 
 const YEAR_PARAMS: readonly ComprehensiveYearParams[] = [
   {
-    year: 2021,
+    fromYear: 2021,
     basicDeductionGeneral: 600_000_000,
     basicDeductionOneHouse: 1_100_000_000,
     fairMarketRatioHousing: 0.95,
@@ -130,9 +169,10 @@ const YEAR_PARAMS: readonly ComprehensiveYearParams[] = [
     taxCapRateMultiHouseAdjusted: 3.0,
     corporateRate2HouseOrLess: 0.030,
     corporateRate3HouseOrMore: 0.060,
+    landAggregateTopBracket: LAND_TOP_3PCT,
   },
   {
-    year: 2022,
+    fromYear: 2022,
     basicDeductionGeneral: 600_000_000,
     basicDeductionOneHouse: 1_100_000_000,
     fairMarketRatioHousing: 0.60,
@@ -143,9 +183,10 @@ const YEAR_PARAMS: readonly ComprehensiveYearParams[] = [
     taxCapRateMultiHouseAdjusted: 3.0,
     corporateRate2HouseOrLess: 0.030,
     corporateRate3HouseOrMore: 0.060,
+    landAggregateTopBracket: LAND_TOP_3PCT,
   },
   {
-    year: "default", // 2023 이상
+    fromYear: 2023, // 2023~2026
     basicDeductionGeneral: 900_000_000,
     basicDeductionOneHouse: 1_200_000_000,
     fairMarketRatioHousing: 0.60,
@@ -156,6 +197,37 @@ const YEAR_PARAMS: readonly ComprehensiveYearParams[] = [
     taxCapRateMultiHouseAdjusted: undefined, // 구 §10② 삭제
     corporateRate2HouseOrLess: 0.027,
     corporateRate3HouseOrMore: 0.050,
+    landAggregateTopBracket: LAND_TOP_3PCT,
+  },
+  {
+    fromYear: 2027,
+    basicDeductionGeneral: 900_000_000,
+    basicDeductionOneHouse: 1_200_000_000,
+    // 법 §8①이 정한 하한. 시행령 §2의4①은 아직 60%라 위임 범위를 벗어난다(2026-12-25 조회) — 개정되면 확인한다
+    fairMarketRatioHousing: 0.70,
+    fairMarketRatioLand: 1.00,
+    housingBracketsGeneral: BRACKETS_2027_GENERAL,
+    housingBracketsMulti: BRACKETS_2028_UNIFIED,
+    taxCapRateGeneral: 1.5,
+    taxCapRateMultiHouseAdjusted: undefined,
+    corporateRate2HouseOrLess: 0.035,
+    corporateRate3HouseOrMore: 0.050,
+    landAggregateTopBracket: LAND_TOP_3PCT,
+  },
+  {
+    fromYear: 2028,
+    basicDeductionGeneral: 900_000_000,
+    basicDeductionOneHouse: 1_200_000_000,
+    fairMarketRatioHousing: 0.70, // 정부안은 3주택 이상·조정대상지역 주택 보유자 80% — 시행령 대기
+    fairMarketRatioLand: 1.00,
+    // §9②1호 법인(공공주택사업자 등)도 2028부터 §9①2호 표를 쓴다 → 두 표가 같다
+    housingBracketsGeneral: BRACKETS_2028_UNIFIED,
+    housingBracketsMulti: BRACKETS_2028_UNIFIED,
+    taxCapRateGeneral: 1.5,
+    taxCapRateMultiHouseAdjusted: undefined,
+    corporateRate2HouseOrLess: 0.050,
+    corporateRate3HouseOrMore: 0.050,
+    landAggregateTopBracket: LAND_TOP_4PCT,
   },
 ];
 
@@ -173,16 +245,14 @@ export function getComprehensiveSelectableYears(currentYear: number): number[] {
 
 /**
  * 과세귀속연도로 세법 파라미터 반환.
- * - 2021·2022: 전용 파라미터
- * - 2023 이상: "default"
- * - 2021 미만(미지원): default 적용 + isSupported=false (호출부가 경고 처리)
+ * - fromYear가 귀속연도 이하인 마지막 행 (2023 행 = 2023~2026, 2028 행 = 2028 이후)
+ * - 2021 미만(미지원): 2023 행 적용 + isSupported=false (호출부가 경고 처리)
  */
 export function getComprehensiveParams(assessmentYear: number): ComprehensiveYearParams {
-  const exact = YEAR_PARAMS.find((p) => p.year === assessmentYear);
-  if (exact) return exact;
-  const def = YEAR_PARAMS.find((p) => p.year === "default");
-  if (!def) throw new Error("종합부동산세 default 파라미터 누락");
-  return def;
+  const year = assessmentYear < COMPREHENSIVE_MIN_SUPPORTED_YEAR ? 2023 : assessmentYear;
+  const row = YEAR_PARAMS.findLast((p) => p.fromYear <= year);
+  if (!row) throw new Error("종합부동산세 연도별 파라미터 누락");
+  return row;
 }
 
 /** 지원 연도 여부 (2021 미만은 미지원 — 엔진 warnings용) */
@@ -224,7 +294,8 @@ export function getPropertyFmrForProration(
 /**
  * 다주택 중과세율 적용 여부 판정 (2축):
  *   ≤2022: 조정대상지역 2주택(isMultiHouseInAdjustedArea) OR 3주택 이상
- *   2023+: 3주택 이상 (조정지역 무관)
+ *   2023~2027: 3주택 이상 (조정지역 무관)
+ *   2028+: 주택 수 구분 없음 (§9①2호 단일 세율)
  *
  * @param taxableHouseCount 합산배제 제외 후 과세대상 주택 수
  */
@@ -236,5 +307,6 @@ export function isMultiHouseRate(
   if (assessmentYear <= 2022) {
     return taxableHouseCount >= 3 || isMultiHouseInAdjustedArea;
   }
+  if (assessmentYear >= HOUSE_COUNT_RATE_ABOLISHED_YEAR) return false;
   return taxableHouseCount >= 3;
 }

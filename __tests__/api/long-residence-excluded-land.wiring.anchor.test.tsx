@@ -307,6 +307,26 @@ describe("나중에 취득해 보유요건을 채우지 못한 부수토지", ()
       for (const x of [await single(one), await several([f, form({ ...LOSS, longResidenceFacts: undefined })])]) expect([...taxOf(x), x.reductionAmount]).toEqual([G + 16_666_667, 268_500_000, 0]);
     });
   });
+  describe("개발제한구역 감면(조특법 §77의3)이 토지 · 건물마다 갈릴 때 — 단건 · 다건 · 함께 양도가 같다", () => {
+    const gb = (land: number, landAcq: number, building: number, buildingAcq: number, designated: string, o: J = {}) =>
+      later(land, building, {
+        landAcquisitionPrice: String(landAcq), buildingAcquisitionPrice: String(buildingAcq), ...o,
+        reductions: [{ type: "gb_designated_land", gbBranch: "in_zone", gbPurchaseRoute: "negotiated", gbDesignationDate: designated, gbTriggerDate: "2027-08-15", gbResided: true, gbFreeEconZone: false }],
+      });
+    const all = async (f: TransferFormData) => (await Promise.all([single(f), multi(f), single(bundled(f))])).map((x) => [...taxOf(x), x.reductionAmount]);
+    it("건물분만 40%다 — 초과분이 건물 소득을 다 지우면 감면세액은 0이고, 남으면 그 호의 산출세액 × 40%다", async () => {
+      // 건물 15,485,319이 전부 공제된다 → 건물 호의 산출세액 0. 토지 311,500,000 × 60%
+      expect(await all(gb(1_042_000_000, 728_000_000, 763_000_000, 532_000_000, "2015-01-01"))).toEqual(Array(3).fill([G + 15_485_319, 186_900_000, 0]));
+      // 건물 46,666,667 − 22,500,000 = 24,166,667 × 15% − 1,260,000 = 2,365,000. 감면 2,365,000 × 9,666,666 ÷ 24,166,667
+      expect(await all(gb(900_000_000, 450_000_000, 900_000_000, 200_000_000, "2015-01-01"))).toEqual(Array(3).fill([G + X, 270_865_000, 945_999]));
+    });
+    it("토지분만 40%이고 배율 초과 토지까지 두 호에 걸친다 — 호마다 과세표준에 남은 만큼 감면한다", async () => {
+      // 토지(2005년 취득 · 450㎡ 중 150㎡ 초과): 주택 부수토지 16,969,697 + 초과분 163,333,334 · 건물 9,090,909. 초과분 22,500,000은 부수토지 15,909,091 + 건물 6,590,909, 일반분은 건물에서 빠진다
+      // 누진 호 1,060,606 × 6% = 63,636 × 40% = 25,454 · 비사업용 호 163,333,334 × 38% − 19,940,000 + 10%p = 58,459,999 × 40% = 23,383,999
+      const f = gb(1_400_000_000, 700_000_000, 800_000_000, 700_000_000, "2007-01-01", { landAcquisitionDate: "2005-06-01", buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, areaScenario: "same", acquisitionArea: "450", transferArea: "450" });
+      expect(await all(f)).toEqual(Array(3).fill([G + X, 58_523_635, 23_409_453]));
+    });
+  });
   it("대조 — 취득일만 다르고 둘 다 2년 이상이면 토지도 주택의 소득이다", async () => {
     // 토지 4.5억 × 6/18 − 56% = 66,000,000 + 건물 7억 × 6/18 − 80% = 46,666,667 − 25,000,000 = 87,666,667 × 24% − 5,760,000
     const f = later(900_000_000, 900_000_000, { landAcquisitionDate: "2020-06-01" });

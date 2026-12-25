@@ -8,8 +8,8 @@
  */
 import { describe, it, expect } from "vitest";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
-import { deriveLegateeAmountNonHeir } from "@/lib/tax-engine/inheritance-legal-share";
-import type { Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { suggestSection24Amounts } from "@/lib/calc/section24-suggest";
+import type { EstateItem, Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const DEATH = "2026-06-01";
 const CHILD: Heir = { id: "c1", relation: "child", name: "자녀", birthDate: "1970-01-01", isHeir: true };
@@ -39,13 +39,13 @@ function input(heirs: Heir[], allocs: { heirId: string; amount: number }[], lega
 
 describe("§24①1호 상속인 외 유증 — 미입력 시 협의분할에서 도출", () => {
   it("L-1 도출 헬퍼: 수유자·법인 배분 합, 상속인 배분 제외", () => {
+    const item = (heirAllocations?: { heirId: string; amount: number }[]): EstateItem =>
+      ({ id: "e", category: "cash", name: "현금", marketValue: 10, heirAllocations }) as EstateItem;
+    const derived = (e: EstateItem, hs: Heir[]) => suggestSection24Amounts([e], hs, undefined, { deathDate: DEATH }).legatee.value;
     expect(
-      deriveLegateeAmountNonHeir(
-        [{ heirAllocations: [{ heirId: "c1", amount: 2 }, { heirId: "g1", amount: 3 }, { heirId: "corp", amount: 5 }] }],
-        [CHILD, GRANDCHILD, CORP],
-      ),
+      derived(item([{ heirId: "c1", amount: 2 }, { heirId: "g1", amount: 3 }, { heirId: "corp", amount: 5 }]), [CHILD, GRANDCHILD, CORP]),
     ).toBe(8);
-    expect(deriveLegateeAmountNonHeir([{}], [CHILD])).toBe(0);
+    expect(derived(item(), [CHILD])).toBe(0);
   });
 
   it("L-2 🔴 영리법인 전액 유증(교재 사례) — 미입력이어도 과세표준 495,000,000 (종전 0)", () => {

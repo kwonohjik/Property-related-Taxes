@@ -3,7 +3,7 @@ import { calculateGbDesignatedLandReduction } from "@/lib/tax-engine/gb-designat
 
 /**
  * 조특법 §77의3 개발제한구역 지정에 따른 매수대상 토지 감면 (KoreanLaw 원문 확정)
- *  40%(지정일 前 취득+거주) / 25%(매수·고시일−20년 前 취득+거주) / 0%(비적격)
+ *  40%(지정일 이전 취득+거주) / 25%(매수·고시일−20년 이전 취득+거주) / 0%(비적격) — 「이전」은 당일을 포함한다
  *  감면세액 = 산출세액 × (양도소득금액−기본공제)×율 / 과세표준
  */
 
@@ -62,6 +62,29 @@ describe("G77-3-3: 비적격 0% (지정 후 취득 & 매수일 20년 이내)", (
     expect(r.isEligible).toBe(false);
     expect(r.reductionRate).toBe(0);
     expect(r.notEligibleReason).toContain("20년 이내");
+  });
+});
+
+describe("G77-3-3b: 「이전」은 당일을 포함한다 (사용자 확인 2026-12-25)", () => {
+  const rateOn = (acquired: string, designated: string, branch: "in_zone" | "released" = "in_zone") => {
+    const r = calculateGbDesignatedLandReduction({
+      ...base,
+      branch,
+      designationDate: new Date(designated),
+      acquisitionDate: new Date(acquired),
+      triggerDate: new Date("2026-05-01"),
+      ...(branch === "released" ? { releasedDate: new Date("2026-01-01") } : {}),
+    });
+    return [r.reductionRate, r.reductionAmount];
+  };
+  it.each(["in_zone", "released"] as const)("지정일 전날·당일 40%, 다음 날은 1호가 아니다 (%s)", (branch) => {
+    expect(rateOn("2010-05-31", "2010-06-01", branch)).toEqual([0.4, 20_000_000]);
+    expect(rateOn("2010-06-01", "2010-06-01", branch)).toEqual([0.4, 20_000_000]); // 종전 0
+    expect(rateOn("2010-06-02", "2010-06-01", branch)).toEqual([0, 0]);
+  });
+  it("20년 이전 취득도 당일을 포함한다 — 종전부터 같다", () => {
+    expect(rateOn("2006-05-01", "2003-01-01")).toEqual([0.25, 12_500_000]);
+    expect(rateOn("2006-05-02", "2003-01-01")).toEqual([0, 0]);
   });
 });
 

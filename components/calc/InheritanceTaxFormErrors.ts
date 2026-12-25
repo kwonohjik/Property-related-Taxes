@@ -4,9 +4,11 @@
  * `InheritanceTaxForm.tsx`에서 분리했다(800줄 정책). 그 파일은 폼 상태·렌더링을 맡고,
  * 여기는 필드 라벨·API 오류 포매팅·단계별 필수값 수집만 맡는다(순수 함수 · leaf).
  */
+import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
+import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs";
 import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
 import { validateCryptoFields } from "@/lib/calc/inheritance-validate";
 import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
@@ -24,6 +26,7 @@ import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import type { FormState } from "@/components/calc/inheritance/shared";
 import { installmentMaxYearsFor } from "@/components/calc/inheritance/shared";
+import { installmentFbIssues } from "@/lib/calc/inheritance-installment-family-business";
 import { acceptanceStockShares } from "@/lib/tax-engine/credits/payment-in-kind-acceptance";
 import { capitalChangeIssues } from "@/lib/calc/payment-in-kind-capital-change";
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
@@ -235,6 +238,8 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         if (itemErr) errors.push(itemErr);
       }
     }
+    const undividedErr = undividedWithoutHeirIssue([...form.estateItems, ...form.stockItems], form.heirs);
+    if (undividedErr) errors.push(undividedErr);
     // §23의2 동거주택 상속인별 지분(협의분할) — 칸이 이 단계 자산 카드에 있다. 최종 ⑧·⑫·엔진 share_missing과 같은 술어
     const cohabitShareErr = cohabitShareIssue(
       form.estateItems,
@@ -256,8 +261,23 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       const itemErr = presumedItemIssue(it, form.deathDate || undefined);
       if (itemErr) errors.push(itemErr);
     }
+    // 상속인·수유자가 아닌 사람에게 배분한 자산·추정상속재산 — 최종 ⑧·⑫와 같은 술어
+    errors.push(
+      ...nonPayerAllocationIssues({
+        heirs: form.heirs,
+        estateItems: [...form.estateItems, ...form.stockItems],
+        presumedItems: form.presumedItems,
+        deathDate: form.deathDate || undefined,
+      }).map((iss) => iss.message),
+    );
   }
   if (step === 2) {
+    // 상속인·수유자가 아닌 사람에게 배분한 비과세·채무 — 최종 ⑧·⑫와 같은 술어
+    errors.push(
+      ...nonPayerAllocationIssues({ heirs: form.heirs, exemptions: form.exemptionItems, debtItems: form.debtItems }).map(
+        (iss) => iss.message,
+      ),
+    );
     // 방안 C — 협의분할 ON 모드일 때만 항목 검증
     if (form.debtItems !== undefined) {
       if (form.debtItems.length === 0) {
@@ -326,6 +346,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       if (!Number.isFinite(rate) || rate < 0) {
         errors.push("연부연납 미래 회차 가산율은 0 이상으로 입력하세요.");
       }
+      errors.push(...installmentFbIssues(form));
     }
     // R-1 분납·연부연납 배타 (§70② 단서) — UI disabled 1차 차단 + 방어
     if (form.splitPaymentEnabled && form.installmentEnabled) {

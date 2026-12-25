@@ -1,0 +1,37 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, mk, issues, run, mixBrief, aggBrief, brief, logger, other, type J } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void HOUSE; void brief; void other;
+const warn = (r: J) => JSON.stringify([...(r.data?.aggregated?.warnings ?? []), ...(r.r?.warnings ?? []), ...(r.r?.breakdown?.warnings ?? [])].map((w: string) => String(w).slice(0, 230)));
+const log = logger("c3_k");
+it("중과 배제 사유 — 겸용 단건 ↔ 함께 양도(차익 0 토지) 패리티", async () => {
+  const ZL = LAND(2, { actualSalePrice: "100000000", fixedAcquisitionPrice: "100000000" });
+  const se = (o: J) => ({ sellingHouseExclusion: o });
+  const right = { id: "r1", type: "redevelopment_right", rightType: "redevelopment", acquisitionDate: "2018-01-01", regionCode: "1165010100", region: "capital", officialPrice: "900000000" };
+  const cases: [string, J, J][] = [
+    ["base", {}, {}], ["cultural", {}, se({ isCulturalHeritage: true })], ["taxSpecial", {}, se({ isTaxSpecialExemption: true })],
+    ["daycare", {}, se({ isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true })],
+    ["predesignation 11ho", {}, se({ saleDepositReceived: true, saleContractDate: "2025-10-10" })],
+    ["grace 다목", {}, { gracePeriod: { contractDate: "2026-04-10", isLandPermitTarget: false, depositReceiptConfirmed: true } }],
+    ["temp2 new2024", {}, { houses: [other("h1", { acquisitionDate: "2024-08-01" })], temporaryTwoHouseSpecial: true, newHouseAcquisitionDate: "2024-08-01" }],
+    ["marriage", {}, { marriageDate: "2024-08-01", marriageMergeDate: "2024-08-01" }],
+    ["rights1", {}, { __rights: [right] }], ["rights2", {}, { __rights: [right, { ...right, id: "r2" }] }],
+    ["roster 9ho-small", {}, { houses: [other("h1", { officialPrice: "100000000" })] }],
+    ["roster jibang low", {}, { houses: [other("h1", { officialPrice: "200000000", region: "non_capital", regionCode: "5211113600" })] }],
+    ["nonregulated", { addressJibun: "강원 원주시 1", regionCode: "5113010100" }, { isRegulatedArea: false }],
+    ["same-hh inherit", { acquisitionCause: "inheritance", acquisitionDate: "2014-03-15", decedentAcquisitionDate: "2000-01-04" }, {}],
+  ];
+  for (const [lab, a, formRaw] of cases) {
+    const { __rights, houses, ...form } = formRaw;
+    const o = { houses: houses ?? [other("h1")], rights: __rights ?? [], form };
+    const s = mk({ asset: MIX(a), ...o }), b = mk({ assets: [MIX(a), ZL], ...o });
+    try {
+      const [rs, rb] = [await run(s), await run(b)];
+      const ag = rb.data?.aggregated, t = rs.r?.total;
+      log(`${rs.err || rb.err ? "ERR " : t.transferTax === ag.calculatedTax ? "ok  " : "DIFF"} [${lab}] S ${rs.err?.slice(0, 260) ?? t.transferTax} B ${rb.err?.slice(0, 260) ?? ag.calculatedTax} | ${mixBrief(rs).slice(-190)} | iss ${JSON.stringify(issues(s)).slice(0, 240)} ${JSON.stringify(issues(b)).slice(0, 240)}`);
+    } catch (e) { log(`THROW [${lab}] ${String(e).slice(0, 300)}`); }
+  }
+}, 55000);

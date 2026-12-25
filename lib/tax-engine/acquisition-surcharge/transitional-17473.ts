@@ -32,6 +32,7 @@
  *    (그 뒤 처분한 주택은 보유 주택 목록에 없어 목록으로는 판정할 수 없다).
  */
 
+import type { CorpSurchargeResult } from "../acquisition-corp-surcharge";
 import { ACQUISITION, ACQUISITION_CONST } from "../legal-codes";
 import type { HouseCountInput } from "../house-count/types";
 
@@ -182,7 +183,7 @@ export function resolvePre17473Rate(args: {
   // 부담부증여는 유상분·무상분 세율을 분리 계산(`acquisition-tax-burdened.ts`)이 정한다 — 여기서는 사유만.
   if (args.acquisitionCause === "burdened_gift") {
     return {
-      exception: `${head}: 부담부증여 — 유상분·무상분 모두 §13의2 미적용(부분별 세율은 세액 명세)`,
+      exception: `${head}: 유상·무상 분리 계산 — 유상분·무상분 모두 §13의2 미적용(부분별 세율은 세액 명세)`,
       warnings,
       legalBasis,
     };
@@ -284,4 +285,32 @@ export function withOutrankedPre17473Exception<T extends { exceptions?: string[]
     ...decision,
     exceptions: decision.exceptions.map((e) => (e === exception ? `${e} — ${suffix}` : e)),
   };
+}
+
+/** 종전 §13② 대도시 법인 세율(주택·무상)을 법인 중과 판정에 얹는다 — 해당 없으면 그대로 */
+export function applyPre17473CorpRate(corp: CorpSurchargeResult, pre17473: ReturnType<typeof resolvePre17473Rate> | undefined): CorpSurchargeResult {
+  let result = corp;
+  if (pre17473?.metroCorpHousingRate !== undefined) {
+    result = {
+      ...result,
+      isSurcharged: true,
+      surchargeRate: pre17473.metroCorpHousingRate,
+      surchargeType: "pre17473_metro_corp_housing",
+      reason: pre17473.exception,
+      legalBasis: [ACQUISITION.PRE_17473_METRO_CORP_HOUSING],
+      isCorpMetroContext: true,
+    };
+  }
+  if (pre17473?.metroCorpGratuitousRate !== undefined) {
+    result = {
+      ...result,
+      isSurcharged: true,
+      surchargeRate: pre17473.metroCorpGratuitousRate,
+      surchargeType: "pre17473_metro_corp_gratuitous",
+      reason: pre17473.exception,
+      legalBasis: [ACQUISITION.METRO_CORP_SURCHARGE],
+      isCorpMetroContext: true,
+    };
+  }
+  return result;
 }

@@ -1,0 +1,13 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, sb, mb, row, logger, menuForm, menu, type J } from "./__probe_vS2_lib";
+const log = logger("g406");
+const E: J = { isLongTermRental: true, isRegisteredRental: true, rentalType: "E", rentalStartOfficialPrice: "450000000", rentIncreaseUnder5Pct: true, isApartment: false };
+const rental = (t: string, s: string, o: J = {}) => row("r1", { ...E, rentalType: t, businessRegistrationDate: s, rentalRegistrationDate: s, rentalRegisteredDate: s, rentalStartDate: s, acquisitionDate: "2014-07-07", officialPrice: "450000000", ...o });
+it("마·바 라벨", async () => {
+  for (const [t, s, td, o] of [["E", "2017-05-15", "2019-06-10", {}], ["E", "2020-08-10", "2021-03-10", {}], ["F", "2017-05-15", "2019-06-10", { hasMinimum2Units: true, rentalLandArea: "120", rentalTotalFloorArea: "84" }], ["E", "2020-09-01", "2021-03-10", {}]] as [string, string, string, J][]) {
+    const o1 = await run(form(td, [rental(t, s, o)])); log(`■ ${t} 신청 ${s} @${td}\n   ` + sb(o1));
+    log("   " + mb(await menu(menuForm(td, [rental(t, s, o)]))));
+  }
+});

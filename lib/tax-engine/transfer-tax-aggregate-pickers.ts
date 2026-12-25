@@ -29,7 +29,7 @@ import type {
 export type SingleResult = ReturnType<typeof calculateTransferTax>;
 
 /**
- * 단건 결과 → 자산별 breakdown으로 옮길 **평가·판정 상세 20종** (R1-a·R1-b).
+ * 단건 결과 → 자산별 breakdown으로 옮길 **평가·판정 상세 21종** (R1-a·R1-b).
  *
  * `pickReductionDetails()`(감면 24종)와 같은 목적·같은 유지 규칙이다.
  * 목록은 `TransferValuationDetailSource`(transfer-result.types.ts)와 **1:1로 맞춘다** —
@@ -63,6 +63,8 @@ export function pickValuationDetails(r: SingleResult): TransferValuationDetailSo
     preDeemedPurchaseDetail: r.preDeemedPurchaseDetail,
     // 일체 주택 본인 신축의 §114조의2 base 를 건물분으로 구한 산정 내역(Q-12) — 컴패니언·다건 카드별로 따로 실린다(없으면 undefined).
     selfBuiltHousingPenalty: r.selfBuiltHousingPenalty,
+    // 다필지 필지별 내역 — 함께 양도 명세서가 필지마다 산정방식을 적는다(없으면 환산 필지가 「실지거래가액」으로 읽힌다).
+    parcelDetails: r.parcelDetails,
   };
 }
 

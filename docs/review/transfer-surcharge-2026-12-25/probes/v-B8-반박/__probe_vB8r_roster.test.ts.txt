@@ -1,0 +1,36 @@
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, land, row, show, settings, OUT, SEOCHO, type J } from "./__probe_vB8r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void land; void SEOCHO; void settings;
+
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+import { collectMultiRosterIssues } from "@/lib/calc/multi-roster-parity";
+import { notReadyPropertiesMessage, calcPropertyCompletion } from "@/lib/calc/multi-transfer-tax-validate";
+const F = "roster.txt";
+it("init", () => fs.writeFileSync(OUT + F, ""));
+const CO = (gift: string) => ({ ...CARRYOVER_DEFAULTS, giftRegistryDate: gift, donorAcquisitionDate: "2007-04-03", donorAcquisitionPrice: "350000000", useEstimatedAcquisition: false, giftTaxAmount: "40000000", giftDateValuation: "700000000", donorRelation: "spouse", donorSameHousehold: "no" });
+const RES = { residencePeriodMonthsAsset: "72" };
+const co = (id: string, gift: string, td: string, sale: string, hs: J[], acq = "") => house(id, acq, td, sale, "", hs, { residencePeriodMonths: "72" }, { ...RES, acquisitionCause: "carryover_gift", carryover: CO(gift) });
+const buy = (id: string, acq: string, td: string, sale: string, cost: string, hs: J[]) => house(id, acq, td, sale, cost, hs, { residencePeriodMonths: "72" }, RES);
+async function run(label: string, forms: J[]) {
+  const s = settings(forms);
+  const { o } = await show(F, label, forms);
+  fs.appendFileSync(OUT + F, "   ISS " + JSON.stringify({ issues: collectMultiRosterIssues(s.properties).map((i) => [i.kind, i.propertyId, i.blocking]), notReady: notReadyPropertiesMessage(s.properties)?.slice(0, 200) ?? null, completion: forms.map((f) => calcPropertyCompletion(f)), total: o.total }) + "\n");
+}
+// X: 배우자에게서 2021-03-05 증여(이월과세) 10억 2026-05-20 양도 / Y: 2016 매매 9억 2026-10-15 양도
+const Y = (hs: J[], td = "2026-10-15") => buy("Y", "2016-02-03", td, "900000000", "450000000", hs);
+it("r0 대조: X 매매 · 명부 비움", async () => { await run("r0 X매매 빈명부", [buy("X", "2021-03-05", "2026-05-20", "1000000000", "700000000", []), Y([])]); });
+it("r1 X 이월과세 · 명부 비움", async () => { await run("r1 X이월 빈명부", [co("X", "2021-03-05", "2026-05-20", "1000000000", []), Y([])]); });
+it("r2 X 이월과세 · 명부에 Y", async () => { await run("r2 X이월 Y기재", [co("X", "2021-03-05", "2026-05-20", "1000000000", [row("Y", "2016-02-03")]), Y([])]); });
+it("r3 뒤 건이 이월과세", async () => { await run("r3 앞Y매매(5월) 뒤X이월(10월)", [buy("Y", "2016-02-03", "2026-05-20", "900000000", "450000000", []), co("X", "2021-03-05", "2026-10-15", "1000000000", [])]); });
+it("r4 같은 날 한쪽 이월", async () => { await run("r4 같은날 X이월+Y매매", [co("X", "2021-03-05", "2026-10-15", "1000000000", []), Y([])]); });
+it("r5 같은 날 둘 다 매매", async () => { await run("r5 같은날 둘다매매", [buy("X", "2021-03-05", "2026-10-15", "1000000000", "700000000", []), Y([])]); });
+it("r6 이월과세인데 acquisitionDate 잔재(매매→이월 전환)", async () => { await run("r6 X이월 잔재취득일 2021-03-05", [co("X", "2021-03-05", "2026-05-20", "1000000000", [], "2021-03-05"), Y([])]); });
+it("r7 잔존형 X이월 앞, Y 명부에 X 남김", async () => { await run("r7 잔존 이월", [co("X", "2021-03-05", "2026-05-20", "1000000000", [row("Y", "2016-02-03")]), Y([row("X", "2021-03-05")])]); await run("r7c 잔존 매매 대조", [buy("X", "2021-03-05", "2026-05-20", "1000000000", "700000000", [row("Y", "2016-02-03")]), Y([row("X", "2021-03-05")])]); });

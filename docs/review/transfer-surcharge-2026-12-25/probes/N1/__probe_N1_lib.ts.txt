@@ -1,0 +1,43 @@
+import { NextRequest } from "next/server";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export type Answer = "yes" | "no" | "unknown" | "";
+export const GANGNAM = "1168010600";
+export async function post(handler: (r: NextRequest) => Promise<Response>, body: unknown): Promise<J> {
+  const res = await handler(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = (await res.json()) as J;
+  if (res.status !== 200) return { __status: res.status, __err: JSON.stringify(json).slice(0, 600) };
+  return json.data;
+}
+export function house(id: string, over: object = {}) {
+  return { ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: GANGNAM, ...over };
+}
+export function form(answers: Answer[], over: J = {}, asset: Record<string, unknown> | ((i: number) => Record<string, unknown>) = {}, otherHouses = 1): TransferFormData {
+  return {
+    ...createDefaultTransferFormData(),
+    transferDate: "2027-06-01", contractTotalPrice: String(1_000_000_000 * answers.length), isOneHousehold: true, householdHousingCount: String(answers.length + otherHouses), isRegulatedArea: true,
+    houses: Array.from({ length: otherHouses }, (_, k) => house(`h${k + 1}`)),
+    householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual",
+    ...over,
+    assets: answers.map((surchargeReliefHouse, i) => ({
+      ...makeDefaultAsset(i + 1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "500000000",
+      actualSalePrice: "1000000000", addressJibun: `서울특별시 강남구 역삼동 ${i + 1}`, regionCode: GANGNAM, residenceInputMode: "direct", residencePeriodMonthsAsset: "0",
+      surchargeReliefHouse, ...(typeof asset === "function" ? asset(i) : asset),
+    })),
+  } as unknown as TransferFormData;
+}
+/** 독립 산식 — 2023~ 누진세율 */
+export function prog(base: number, addon = 0) {
+  const T: [number, number, number][] = [[14e6, .06, 0], [50e6, .15, 1.26e6], [88e6, .24, 5.76e6], [150e6, .35, 15.44e6], [300e6, .38, 19.94e6], [500e6, .40, 25.94e6], [1e9, .42, 35.94e6], [Infinity, .45, 65.94e6]];
+  const [, r, d] = T.find(([u]) => base <= u)!;
+  return Math.floor(Math.round((base * r - d + base * addon) * 100) / 100);
+}
+export const ids = (r: J) => (r?.lawChangeNotices ?? []).map((n: J) => n.id);
+import { writeFileSync } from "node:fs";
+/** 관측값을 파일로 남긴다(vitest 설정이 통과한 테스트의 console을 숨긴다) */
+export function out(name: string, v: unknown) {
+  writeFileSync(`<scratchpad>/n1_${name}.txt`, typeof v === "string" ? v : JSON.stringify(v, null, 1));
+}

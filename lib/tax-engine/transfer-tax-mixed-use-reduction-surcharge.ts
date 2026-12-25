@@ -106,7 +106,8 @@ export function buildMixedReductionSurchargeExclusionStep(exclusion: MixedReduct
 /** 중과 배제 반영 고지 — §99·§99의3·§98의3~§98의8은 주택분 차감도 함께 계산하므로(NH-33 · US-13) «차감 미반영» 문구를 붙이지 않는다. 그 밖의 차감형은 종전 문구를 유지한다. */
 export function mixedReductionSurchargeExclusionNotice(exclusion: MixedReductionSurchargeExclusion): string {
   const s = buildSurchargeExclusionStep(exclusion);
-  const deductionComputed = exclusion.appliedId !== undefined && MIXED_INCOME_DEDUCTION_COMPUTED_IDS.has(exclusion.appliedId);
+  // §98의2는 차감형이 아니라 장특·세율 특칙이고 주택분에 반영한다(`transfer-tax-mixed-use-unsold982.ts`)
+  const deductionComputed = exclusion.appliedId !== undefined && (MIXED_INCOME_DEDUCTION_COMPUTED_IDS.has(exclusion.appliedId) || exclusion.appliedId === "unsold_98_2");
   return (
     `다주택 중과 배제를 반영했습니다 — ${s.formula}(${s.legalBasis}).` +
     (deductionComputed

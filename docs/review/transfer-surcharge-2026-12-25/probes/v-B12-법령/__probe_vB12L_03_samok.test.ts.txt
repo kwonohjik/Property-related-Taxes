@@ -1,0 +1,24 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, brief, gen, rental, ltr, log, menuForm, menu, menuBrief, type J } from "./__probe_vB12L_lib";
+const TD = "2026-12-01";
+const two = (f: (id: string) => J) => [f("h1"), f("h2")];
+const go = async (label: string, td: string, hs: J[], top: J = {}, m = false) => { log(label + " :: " + brief(await run(form(td, hs, top)), 130)); if (m) log("   " + menuBrief(await menu(menuForm(td, hs, top)), 130)); };
+const S: J = { saMokBaseArticle: "가", rentalCancellationDate: "2026-06-01", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: true };
+it("D 사목 다른 주택 행", async () => {
+  log("== D 사목(G) — 다른 주택 행 (일반주택 양도)");
+  await go("D1 G 말소 2026-06-01 · 1년내양도 선언 true", TD, two((id) => rental(id, "G", "2017-01-01", S)), {}, true);
+  await go("D2 G 말소 2021-01-01(5년 전) · 1년내양도 선언 true", TD, two((id) => rental(id, "G", "2017-01-01", { ...S, rentalCancellationDate: "2021-01-01" })), {}, true);
+  await go("D3 G 1년내양도 선언 false", TD, two((id) => rental(id, "G", "2017-01-01", { ...S, isSoldWithin1YearOfCancellation: false })));
+  await go("D4 대조: 가목 + 자진말소 2026-06-01", TD, two((id) => rental(id, "A", "2017-01-01", { isApartment: true, rentalCancelledDate: "2026-06-01", rentalCancellationReason: "voluntary" })));
+  await go("D5 G + rentalCancelledDate voluntary 동시", TD, two((id) => rental(id, "G", "2017-01-01", { ...S, rentalCancelledDate: "2026-06-01", rentalCancellationReason: "voluntary" })));
+  await go("D6 G 말소일이 양도일 뒤", TD, two((id) => rental(id, "G", "2017-01-01", { ...S, rentalCancellationDate: "2027-06-01" })));
+});
+it("D 사목 양도 주택", async () => {
+  log("== D 사목(G) — 양도 주택 자신 (다른 2채는 일반)");
+  const own = (o: J) => ({ sellingHouseExclusion: { longTermRental: ltr("G", "2017-01-01", { ...S, ...o }) } });
+  for (const c of ["2026-06-01", "2025-12-01", "2025-11-30", "2021-01-01", "2020-08-18", "2020-08-17", "2027-06-01"]) await go("DS 말소 " + c + " · 1년내 true", TD, [gen("h1"), gen("h2")], own({ rentalCancellationDate: c }), c === "2021-01-01");
+  await go("DS 1/2 true인데 임대 1개월(2020-12-01 개시~2021-01-01 말소)", "2021-06-05", [gen("h1"), gen("h2")], own({ businessRegistrationDate: "2018-03-01", rentalRegistrationDate: "2018-03-01", rentalRegisteredDate: "2018-03-01", rentalStartDate: "2020-12-01", rentalCancellationDate: "2021-01-01" }));
+  await go("DS base 마 비아파트", TD, [gen("h1"), gen("h2")], own({ saMokBaseArticle: "마", isApartment: false }));
+  await go("DS base 가 비아파트", TD, [gen("h1"), gen("h2")], own({ isApartment: false }));
+});

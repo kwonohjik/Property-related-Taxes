@@ -1,0 +1,19 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, issues, line, logger, other, MIX, HOUSE, LAND, BG, BGM, APT, card, RHE_OFF, SP, type J } from "./__probe_vS2_g1lib";
+const log = logger("g104");
+const P: [string, (o: J) => J[]][] = [["주택", (o) => [HOUSE(o)]], ["겸용", (o) => [MIX(o)]], ["주택BG", (o) => [HOUSE({ ...BG(), ...o })]], ["겸용BG", (o) => [MIX({ ...BGM(), ...o })]], ["겸용+토지", (o) => [MIX(o), LAND()]], ["재개발", (o) => [APT({ ...o, acquisitionDate: "2006-04-03", acquisitionCause: "purchase" })]]];
+const rr = other("rent", { acquisitionDate: "2022-03-10", officialPrice: "310000000" });
+const inh = (d: string): J => ({ acquisitionCause: "inheritance", fixedAcquisitionPrice: "600000000", inheritanceValuationMode: "auto", inheritanceAssetKind: "house_individual", publishedValueAtInheritance: "600000000", inheritanceStartDate: d, acquisitionDate: d, decedentAcquisitionDate: "1996-02-01", decedentSameHouseholdBeforeInheritance: false, mixedHousingInheritedValueOverride: "420000000", mixedCommercialInheritedValueOverride: "180000000" });
+const SMALL = { standardPriceAtTransfer: "85000000", mixedTransferHousingPrice: "55000000", mixedTransferCommercialBuildingPrice: "9000000", mixedTransferLandPricePerSqm: "90000" };
+const W = /임대|정비|1억|완화|상속/;
+it("카드만 ↔ 명부 행", async () => {
+  const F: [string, J, string][] = [["기본", {}, "2026-08-12"], ["(1) 상속 5년 안(2023-09-04)", inh("2023-09-04"), "2026-08-12"], ["(4) 기준시가 8,500만(정비구역 미답)", SMALL, "2026-08-12"], ["(3) 완화 yes", { surchargeReliefHouse: "yes" }, "2027-08-12"]];
+  for (const [n, o, td] of F) { log(`\n== ${n} · 양도 ${td}`); for (const [p, a] of P) for (const mode of ["카드", "명부"]) {
+    const assets = a(mode === "카드" ? { ...o, ...card() } : o);
+    const f = mk({ assets, houses: mode === "카드" ? [] : [rr], td });
+    const x = await run(f);
+    log(`${p}/${mode} ⑧=${JSON.stringify(issues(f)).slice(0, 260)} sellingRow=${JSON.stringify((x.body?.houses ?? []).filter((h: J) => h.id === "selling").map((h: J) => ({ op: h.officialPrice, rz: h.isInRedevelopmentZone ?? h.redevelopmentZone ?? h.sellingInRenewalZone })))}\n     ` + line(x, W));
+  } }
+}, 60000);

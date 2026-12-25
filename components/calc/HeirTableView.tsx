@@ -11,11 +11,14 @@
  * 설계: docs/02-design/features/inheritance-heir-table-view.ui.design.md §8
  */
 
+import { heirStatusOf } from "@/lib/calc/heir-status";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { resolveMinorBeneficiary } from "@/lib/tax-engine/inheritance-gift-common";
 import type { Heir, HeirRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
 import { HEIR_RELATION_LABELS } from "@/components/calc/inheritance/heir-relation-meta";
 import { parseResidentNumber } from "@/lib/calc/resident-number";
+import { isLowerRankHeir } from "@/lib/calc/prior-gift-donee-derive";
 
 // ============================================================
 // 타입 정의
@@ -138,12 +141,18 @@ function Badge({ text, tone }: { text: string; tone: string }) {
 
 interface HeirTableRowProps {
   heir: Heir;
+  /** 상속포기로 달라진 지위(상속포기·손자녀 상속인) */
+  statusBadge?: string;
+  /** 상속세법상 상속인 — 장애인·동거주택 배지는 편집 카드에 그 칸이 보일 때만 단다 */
+  isStatutory: boolean;
   isSelected: boolean;
   onSelect: () => void;
   deathDate?: string;
+  /** 선순위 상속인이 있어 상속인이 아닌 카드 */
+  isLowerRank: boolean;
 }
 
-function HeirTableRow({ heir, isSelected, onSelect, deathDate }: HeirTableRowProps) {
+function HeirTableRow({ heir, statusBadge, isStatutory, isSelected, onSelect, deathDate, isLowerRank }: HeirTableRowProps) {
   const kind = deriveHeirKind(heir);
   const relationDisplay = deriveRelationDisplay(heir);
   const nameDisplay = heir.name?.trim() || CATEGORY_FALLBACK_LABEL[heir.relation];
@@ -195,12 +204,14 @@ function HeirTableRow({ heir, isSelected, onSelect, deathDate }: HeirTableRowPro
 
   // 특이사항 배지 목록
   const badges: React.ReactNode[] = [];
-  if (heir.isDisabled) badges.push(<Badge key="disabled" text="장애인" tone="violet" />);
-  if (heir.isCohabitant) badges.push(<Badge key="cohabit" text="동거주택" tone="violet" />);
+  if (statusBadge) badges.push(<Badge key="status" text={statusBadge} tone="amber" />);
+  if (heir.isDisabled && isStatutory) badges.push(<Badge key="disabled" text="장애인" tone="violet" />);
+  if (heir.isCohabitant && isStatutory) badges.push(<Badge key="cohabit" text="동거주택" tone="violet" />);
   if (heir.isGenerationSkipBeneficiary) badges.push(<Badge key="genSkip" text="세대생략" tone="rose" />);
   if (heir.substituteGroupId !== undefined) badges.push(<Badge key="subst" text="대습 §1001" tone="amber" />);
   if (kind === "for_profit_corp") badges.push(<Badge key="forProfit" text="영리법인" tone="sky" />);
   if (kind === "non_profit_corp") badges.push(<Badge key="nonProfit" text="비영리법인" tone="sky" />);
+  if (isLowerRank) badges.push(<Badge key="lowerRank" text="후순위 — 상속인 아님" tone="amber" />);
   if (isMinor) badges.push(<Badge key="minor" text="미성년" tone="rose" />);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTableRowElement>) => {
@@ -266,6 +277,7 @@ export interface HeirTableViewProps {
 
 export function HeirTableView({ heirs, selectedHeirId, onSelect, deathDate }: HeirTableViewProps) {
   if (heirs.length === 0) return null;
+  const statutoryIds = statutoryHeirIds(heirs);
 
   return (
     <div className="overflow-x-auto" role="group" aria-label="상속인·수유자 목록">
@@ -285,9 +297,12 @@ export function HeirTableView({ heirs, selectedHeirId, onSelect, deathDate }: He
             <HeirTableRow
               key={heir.id}
               heir={heir}
+              statusBadge={heirStatusOf(heir, heirs)?.badge}
+              isStatutory={statutoryIds.has(heir.id)}
               isSelected={heir.id === selectedHeirId}
               onSelect={() => onSelect(heir.id)}
               deathDate={deathDate}
+              isLowerRank={isLowerRankHeir(heir, heirs)}
             />
           ))}
         </tbody>

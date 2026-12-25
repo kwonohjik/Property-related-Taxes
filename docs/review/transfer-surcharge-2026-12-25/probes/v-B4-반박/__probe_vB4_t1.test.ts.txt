@@ -1,0 +1,18 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { appendFileSync } from "node:fs";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { mk, MIX } from "./__probe_vB4_t1mix";
+import { postBody, issuesOf, type J } from "./__probe_vB4_lib";
+it("t1", async () => {
+  const out: string[] = [];
+  for (const hh of ["same", "separate"]) for (const roster of [false, true]) {
+    const f: J = mk(hh, roster);
+    const body: J = buildTransferTaxRequestBody(f);
+    if (!roster) { delete body.houses; delete body.sellingHouseId; body.householdHousingCount = 2; }
+    const o = await postBody(body); const r = o.r;
+    out.push(`[MUT=${process.env.VB4_MUT ?? "-"}] ${hh} ${roster ? "명부" : "무명부(직접API)"} st${o.status} 총${r.totalTax ?? r.total?.totalTax} 국세${r.determinedTax ?? r.total?.transferTax} keys${Object.keys(r).slice(0, 6)} 본문{g:${body.giftDonorHouseholdAtGift},c:${body.giftSameHouseholdContinuous},houses:${body.houses?.length}} ⑧${issuesOf(f).length} ${o.status !== 200 ? JSON.stringify(o.err).slice(0, 300) : ""}`);
+  }
+  appendFileSync(process.env.VB4_OUT + "/t1.txt", out.join("\n") + "\n");
+}, 60000);

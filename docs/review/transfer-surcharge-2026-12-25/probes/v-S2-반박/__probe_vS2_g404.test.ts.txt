@@ -1,0 +1,26 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, sb, mb, row, logger, menuForm, menu, type J } from "./__probe_vS2_lib";
+const log = logger("g404");
+const go = async (label: string, td: string, hs: J[], top: J = {}, asset: J = {}, m = true) => { const o = await run(form(td, hs, top, asset)); log(`■ ${label} @${td}\n   ` + sb(o)); log("   body.houses " + JSON.stringify((o.body.houses ?? []).map((h: J) => ({ id: h.id, inh: h.isInherited, d: h.inheritedDate, acq: h.acquisitionDate, nonHouse: h.originalMemberNonHouse, omh: h.originalMemberHouseAcquisitionDate, origin: h.acquisitionOrigin, rad: h.rightAcquisitionDate }))).slice(0, 600)); if (m) log("   " + mb(await menu(menuForm(td, hs, top, asset)))); };
+const inhRow = (o: J = {}) => row("n1", { isInherited: true, inheritedDate: "2023-03-06", decedentHouseholdSeparate: true, decedentHousehold: "separate", isSelectedInheritedHouse: true, acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2023-10-16", acquisitionDate: "2025-11-03", ...o });
+const off = { isInherited: false, inheritedDate: undefined, decedentHouseholdSeparate: undefined, decedentHousehold: undefined, isSelectedInheritedHouse: undefined };
+it("(가) 다른 주택 행", async () => {
+  log("== 가");
+  await go("18억 · 상속 + 상가·토지 출자 원조합원(상속 2023-03-06 < 인가 2023-10-16)", "2026-08-12", [inhRow()]);
+  await go("18억 · 같은 행 상속 끔", "2026-08-12", [inhRow(off)]);
+  await go("11.5억 · 상속 켬", "2026-08-12", [inhRow()], {}, { actualSalePrice: "1150000000" }, false);
+  await go("11.5억 · 상속 끔", "2026-08-12", [inhRow(off)], {}, { actualSalePrice: "1150000000" }, false);
+  await go("거주 0·2016 취득 18억 · 상속 켬(10호?)", "2026-08-12", [inhRow()], {}, { acquisitionDate: "2016-02-01", residencePeriodMonthsAsset: "0" });
+  await go("거주 0·2016 취득 18억 · 상속 끔", "2026-08-12", [inhRow(off)], {}, { acquisitionDate: "2016-02-01", residencePeriodMonthsAsset: "0" }, false);
+  await go("대조: 인가(2022-10-17)가 상속개시보다 앞 = 입주권 상속", "2026-08-12", [inhRow({ rightAcquisitionDate: "2022-10-17" })]);
+});
+it("(나) 양도 주택", async () => {
+  log("== 나");
+  const inh = (d: string): J => ({ acquisitionCause: "inheritance", acquisitionDate: d, inheritanceDate: d, decedentAcquisitionDate: "2001-02-03", fixedAcquisitionPrice: "", publishedValueAtInheritance: "700000000", residencePeriodMonthsAsset: "0" });
+  const h = [row("g1", { acquisitionDate: "2012-03-02" })];
+  await go("상속 2023-03-06 + 상가 출자 원조합원 인가 2023-10-16", "2026-08-12", h, {}, { ...inh("2023-03-06"), sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2023-10-16" });
+  await go("상속 2021-06-01(5년 경과) + 같은 경위", "2026-08-12", h, {}, { ...inh("2021-06-01"), sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2023-10-16" });
+  await go("대조: 상속 2023-03-06 일반(경위 없음)", "2026-08-12", h, {}, inh("2023-03-06"));
+});

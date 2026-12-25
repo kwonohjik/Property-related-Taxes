@@ -1,0 +1,253 @@
+OK  1+입주권 다목
+   M n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000 VE:presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   S n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   U n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 multi_house_2 sus1 rs0 [] add=0 ltd=147105262 ex=false tax=319671000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   W S-notX:  || M-notS: 
+OK  1+분양권 다목
+   M n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 multi_house_2 sus1 rs0 [] add=0 ltd=147105262 ex=false tax=319671000
+   W S-notX:  || M-notS: 
+OK  비1세대 다목
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+   W S-notX:  || M-notS: 
+OK  1+입주권 2027 완화 yes
+   M n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=491136000 VE:presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   S n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=491136000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   U n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=491136000
+   X n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=398189271 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   W S-notX:  || M-notS: 
+OK  1+입주권 2027 완화 no
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 VE:presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=498113314 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   W S-notX:  || M-notS: 
+OK  1+입주권 2027 완화 unknown
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 VE:presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=498113314 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   W S-notX:  || M-notS: 
+OK  1+2입주권 2027 완화 yes
+   M n3 multi_house_3plus sus0 rs0 [] add=0.1 ltd=0 ex=false tax=550986000 VE:presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.|presaleRights.1.memberOrigin: 분양권·입주권 2: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   S n3 multi_house_3plus sus0 rs0 [] add=0.1 ltd=0 ex=false tax=550986000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.|1:presaleRights.1.memberOrigin:분양권·입주권 2: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   U n3 multi_house_3plus sus0 rs0 [] add=0.1 ltd=0 ex=false tax=550986000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.1 ltd=0 ex=false tax=438158888 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.|1:presaleRights.1.memberOrigin:분양권·입주권 2: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   W S-notX:  || M-notS: 
+OK  완화 2028-12-31 yes 3채
+   M n3 multi_house_3plus sus0 rs0 [] add=0.15 ltd=0 ex=false tax=600861000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.15 ltd=0 ex=false tax=600861000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.15 ltd=0 ex=false tax=600861000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.15 ltd=0 ex=false tax=465926904
+   W S-notX:  || M-notS: 
+OK  완화 2029 yes 3채
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=565850947
+   W S-notX:  || M-notS: 
+OK  완화 2026-05-10 신고yes
+   M n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=491136000
+   S n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=491136000
+   U n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=491136000
+   X n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=400959271
+   W S-notX:  || M-notS: 
+OK  완화 2026-05-10 신고unk
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+   W S-notX:  || M-notS: 
+XX  단기 1년미만
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=768075000
+   S n2 multi_house_2 sus0 rs0 [] add=0 ltd=0 ex=false tax=768075000
+   U n2 multi_house_2 sus0 rs0 [] add=0 ltd=0 ex=false tax=768075000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=695180261
+   W S-notX:  || M-notS: 
+XX  단기 2년미만
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=658350000
+   S n2 multi_house_2 sus0 rs0 [] add=0 ltd=0 ex=false tax=658350000
+   U n2 multi_house_2 sus0 rs0 [] add=0 ltd=0 ex=false tax=658350000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=585455262
+   W S-notX:  || M-notS: 
+OK  한시배제 창·2년미만
+   M n2 multi_house_2 sus1 rs0 [] add=0 ltd=0 ex=false tax=421311000
+   S n2 multi_house_2 sus1 rs0 [] add=0 ltd=0 ex=false tax=421311000
+   U n2 multi_house_2 sus1 rs0 [] add=0 ltd=0 ex=false tax=421311000
+   X n2 multi_house_2 sus1 rs0 [] add=0 ltd=0 ex=false tax=421311000
+   W S-notX:  || M-notS: 
+OK  한시배제 창·2년
+   M n2 multi_house_2 sus1 rs0 [] add=0 ltd=0 ex=false tax=421311000
+   S n2 multi_house_2 sus1 rs0 [] add=0 ltd=0 ex=false tax=421311000
+   U n2 multi_house_2 sus1 rs0 [] add=0 ltd=0 ex=false tax=421311000
+   X n2 multi_house_2 sus1 rs0 [] add=0 ltd=0 ex=false tax=421311000
+   W S-notX:  || M-notS: 
+OK  2020 양도 2채
+   M n2 multi_house_2 sus0 rs0 [] add=0.1 ltd=0 ex=false tax=531630000
+   S n2 multi_house_2 sus0 rs0 [] add=0.1 ltd=0 ex=false tax=531630000
+   U n2 multi_house_2 sus0 rs0 [] add=0.1 ltd=0 ex=false tax=531630000
+   X -
+   W S-notX: - || M-notS: 
+XX  입주권 양도
+   M noEval add=0 ltd=undefined ex=undefined tax=undefined
+   S n2 multi_house_2 sus0 rs0 [] add=0 ltd=10000000 ex=false tax=663778500 IS:0:redevActualAcquisitionPrice:자산: 실가 모드 — 인가전 분 종전 주택 취득가액(실거래가)을 입력하세요. 취득가액 확인 불가 시 환산취득가 토글을 ON으로 전환하세요. (§166①1호)
+   U st400 add=0 ltd=undefined ex=undefined tax=undefined ERR {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"properties.0.propertyType":["조합원입주권(시행령 §166① / 승계취득분 §97①1호)은 단건 계산기에서만 지원됩니다."]}}}
+   X -
+   W S-notX: - || M-notS: 
+XX  재개발APT
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=undefined ex=undefined tax=undefined
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=998178500 IS:0:redevActualAcquisitionPrice:자산: 실가 모드 — 인가전 분 종전 주택 취득가액(실거래가)을 입력하세요. 취득가액 확인 불가 시 환산취득가 토글을 ON으로 전환하세요. (§166①1호)
+   U st400 add=0 ltd=undefined ex=undefined tax=undefined ERR {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"properties.0.propertyType":["재개발·재건축(시행령 §166)은 단건 계산기에서만 지원됩니다."]}}}
+   X -
+   W S-notX: - || M-notS: 
+OK  입주권 지방3억
+   M n1 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000 VE:presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   S n1 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   U n1 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   X n1 none sus0 rs0 [] add=0 ltd=147105262 ex=false tax=319671000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   W S-notX:  || M-notS: 
+OK  입주권 지방3억+1
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 VE:presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   W S-notX:  || M-notS: 
+OK  상속 입주권 공동
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 VE:presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   W S-notX:  || M-notS: 
+OK  공동상속 소수 행
+   M n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   S n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   U n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   X n1 none sus0 rs0 [] add=0 ltd=0 ex=false tax=85051000
+   W S-notX:  || M-notS: 
+OK  세컨드홈 2026 9억
+   M n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   S n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   U n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   X n1 none sus0 rs0 [] add=0 ltd=0 ex=false tax=85051000
+   W S-notX:  || M-notS: 
+OK  보은 세컨드홈 2026
+   M n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   S n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   U n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   X n1 none sus0 rs0 [] add=0 ltd=0 ex=false tax=85051000
+   W S-notX:  || M-notS: 
+OK  미분양 나목 행 7억
+   M n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   S n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   U n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   X n1 none sus0 rs0 [] add=0 ltd=0 ex=false tax=85051000
+   W S-notX:  || M-notS: 
+OK  매매업 재고 행
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=104071000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=104071000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=104071000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=85051000
+   W S-notX:  || M-notS: 
+OK  신축판매업 재고 행
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=104071000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=104071000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=104071000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=85051000
+   W S-notX:  || M-notS: 
+OK  당일취득 행
+   M n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   S n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   U n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   X n1 none sus0 rs0 [] add=0 ltd=0 ex=false tax=85051000
+   W S-notX:  || M-notS: 
+OK  부득이 수도권밖 155⑧
+   M n2 none sus0 rs0 [unavoidable_outside_capital] add=0 ltd=44000000 ex=false tax=42229000
+   S n2 none sus0 rs0 [unavoidable_outside_capital] add=0 ltd=44000000 ex=false tax=42229000
+   U n2 none sus0 rs0 [unavoidable_outside_capital] add=0 ltd=44000000 ex=false tax=42229000
+   X n2 none sus0 rs0 [unavoidable_outside_capital] add=0 ltd=0 ex=false tax=85051000
+   W S-notX:  || M-notS: 
+OK  임대행 의무기간 전
+   M n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [only_general_two_house] add=0 ltd=147105262 ex=false tax=319671000
+   W S-notX:  || M-notS: 
+OK  99의4 제외행
+   M n1 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   S n1 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   U n1 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   X n1 none sus0 rs0 [] add=0 ltd=147105262 ex=false tax=319671000
+   W S-notX:  || M-notS: 
+OK  위기 증여
+   M n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000 VE:giftDonorRelation: 증여자와의 관계를 선택하세요.|giftSameHousehold: 증여일부터 양도일까지 증여자와 계속 같은 세대였는지 선택하세요.
+   S n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000 IS:0:giftDonorRelation:자산: 증여자와의 관계를 선택하세요.
+   U n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   X n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=354807315 IS:0:giftDonorRelation:자산: 증여자와의 관계를 선택하세요.
+   W S-notX:  || M-notS: 
+OK  위기 증여 동일세대
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 VE:giftDonorRelation: 증여자와의 관계를 선택하세요.|giftSameHousehold: 증여일부터 양도일까지 증여자와 계속 같은 세대였는지 선택하세요.
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 IS:0:giftDonorRelation:자산: 증여자와의 관계를 선택하세요.
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=462783315 IS:0:giftDonorRelation:자산: 증여자와의 관계를 선택하세요.
+   W S-notX:  || M-notS: 
+OK  위기 증여 미답
+   M n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000 VE:giftDonorRelation: 증여자와의 관계를 선택하세요.|giftSameHousehold: 증여일부터 양도일까지 증여자와 계속 같은 세대였는지 선택하세요.|giftDonorHouseholdAtGift: 증여받을 당시 증여자와 같은 세대였는지 선택하세요. 알 수 없으면 「모름」을 선택하세요. (위기 취득 특례 — 집행기준 104-0-10)
+   S n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000 IS:0:giftDonorRelation:자산: 증여자와의 관계를 선택하세요.
+   U n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   X n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=354807315 IS:0:giftDonorRelation:자산: 증여자와의 관계를 선택하세요.
+   W S-notX:  || M-notS: 
+OK  위기 상속
+   M n2 multi_house_2 sus0 rs1 [] add=0 ltd=undefined ex=undefined tax=undefined
+   S n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000 IS:0:publishedValueAtInheritance:자산: 상속개시일 평가액(상속세 신고가액)을 입력하세요.
+   U n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   X n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=354807315
+   W S-notX:  || M-notS: 
+XX  위기 상속 동일세대
+   M st400 add=0 ltd=undefined ex=undefined tax=undefined ERR {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.decedentCohabitationHoldingStartDate":["동일세대 상속이면 동일세대 거주·보유 개시일이 필요합니다 (소득세법 시행령 §154⑧3호)"]}}} VE:decedentCohabitationHoldingStartDate: 동일세대 상속이면 동일세대 거주·보유 개시일을 입력하세요. (§154⑧3호 통산)
+   S st400 add=0 ltd=undefined ex=undefined tax=undefined ERR {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"decedentCohabitationHoldingStartDate":["동일세대 상속이면 동일세대 거주·보유 개시일이 필요합니다 (소득세법 시행령 §154⑧3호)"]}}} IS:0:publishedValueAtInheritance:자산: 상속개시일 평가액(상속세 신고가액)을 입력하세요.
+   U st400 add=0 ltd=undefined ex=undefined tax=undefined ERR {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"properties.0.decedentCohabitationHoldingStartDate":["동일세대 상속이면 동일세대 거주·보유 개시일이 필요합니다 (소득세법 시행령 §154⑧3호)"]}}}
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=462783315
+   W S-notX:  || M-notS: 
+OK  위기 자가재건
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=514733314
+   W S-notX: 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2015-01-01, 처분기한 2018-01-02, 양도(예정)일 2026-09-01) — 역상 말일 2018-01-01이 토요일·공휴일이 || M-notS: 
+OK  겸용 9호 1억이하 정비 yes
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=528793783
+   W S-notX:  || M-notS: 
+OK  겸용 9호 1억이하 정비 no
+   M n2 none sus0 rs0 [low_price_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [low_price_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [low_price_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [low_price_two_house] add=0 ltd=164355243 ex=false tax=319671000
+   W S-notX:  || M-notS: 
+OK  겸용 9호 1억이하 정비 unknown
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=528793783
+   W S-notX:  || M-notS: 
+XX  겸용 9호 1억이하 정비 undefined
+   M n2 none sus0 rs0 [low_price_two_house] add=0 ltd=220000000 ex=false tax=319671000 VE:sellingHouseExclusion.redevelopmentZoneAnswer: 양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을 고르세요 (소득세법 시행령 §167의10①9호 단서)
+   S n2 none sus0 rs0 [low_price_two_house] add=0 ltd=220000000 ex=false tax=319671000 IS:1:sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을 고르세요 (소득세법 시행령 §167의10①9호 단서)
+   U n2 none sus0 rs0 [low_price_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=528793783 IS:1:sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을 고르세요 (소득세법 시행령 §167의10①9호 단서)
+   W S-notX:  || M-notS: 
+OK  명부 없음 카운트1
+   M n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   S noEval add=0 ltd=44000000 ex=false tax=42229000
+   U noEval add=0 ltd=44000000 ex=false tax=42229000
+   X noEval add=0 ltd=0 ex=false tax=85051000
+   W S-notX:  || M-notS: 
+겸용 12호 본문 직접: 200 n1 none add=undefined tax=421311000 (미전송: n2 multi_house_2 sus0 rs0 [] add=0.2 tax=532042788)

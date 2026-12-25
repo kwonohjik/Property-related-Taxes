@@ -1,0 +1,11 @@
+⑧ errors: []
+zod success: true 
+top stripped by zod: 
+engine gracePeriod: {"contractDate":"2021-05-01T00:00:00.000Z","isLandPermitTarget":false,"depositReceiptConfirmed":true}
+row selling: {"strippedByZod":[],"lostAtEngine":[]}
+row h1: {"strippedByZod":[],"lostAtEngine":[]}
+row h2: {"strippedByZod":[],"lostAtEngine":[]}
+row h3: {"strippedByZod":[],"lostAtEngine":[]}
+selling body row: {"id":"selling","region":"capital","regionCode":"4129010100","acquisitionDate":"2015-01-01","officialPrice":500000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isMortgageExecution":true,"isEmployeeHousing":true,"freeProvisionYears":10,"isTaxSpecialExemption":true,"isCulturalHeritage":true,"isDayCareCenter":true,"dayCareOperationYears":6,"dayCareInUse":true,"isUnavoidableReason":true,"unavoidableResidenceYears":2,"unavoidableReasonUnresolved":true,"litigationPending":true,"acquisitionOfficialPrice":200000000,"isLitigationHousing":true}
+route status: 200 
+headline: {"type":"none","count":4,"excl":[{"type":"only_one_remaining","detail":"양도 주택 외 다른 주택(3채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"}]}

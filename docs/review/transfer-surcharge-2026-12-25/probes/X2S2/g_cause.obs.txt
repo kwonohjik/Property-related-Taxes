@@ -1,0 +1,18 @@
+## 부산 1주택 · 그대로 [landAcquisitionDate,buildingAcquisitionDate]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+      W:주택 연면적(200㎡)이 주택 외 연면적(100㎡)보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문) — 전체 실지거래가액이 고가주택 기준 이하라 상가 부분까지 1세대1주택 비과세입니다(§156②). 배율 초과 부수토지만 비사업용 토지로 과세합니다.
+   exBasis=1세대1주택 exempt=true hGain=448030603
+## 부산 1주택 · 건물 취득일만 2026-01-10 [landAcquisitionDate,buildingAcquisitionDate]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=59140039 tax=242818091 loc=24281809
+      W:건물 보유기간 0년 5개월 · 거주기간 1년 미만 · 취득 당시 조정대상지역 미해당 — 1세대1주택 비과세 요건(보유 2년, 조정대상지역 취득 시 거주 2년, 소득세법 시행령 §154①) 미충족으로 주택분도 과세됩니다.
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 시행령」 제168조의11 제6항 제1호) — 이 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요). 양도일 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산
+   exBasis=- exempt=false hGain=448030603
+## 강남 일시적2 · 그대로 [landAcquisitionDate,buildingAcquisitionDate]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[temporary_two_house] +undefined ltd=0 tax=0 loc=0 비과세
+      W:주택 연면적(200㎡)이 주택 외 연면적(100㎡)보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문) — 전체 실지거래가액이 고가주택 기준 이하라 상가 부분까지 1세대1주택 비과세입니다(§156②). 배율 초과 부수토지만 비사업용 토지로 과세합니다.
+   exBasis=일시적 2주택 (§155①) exempt=true hGain=448030603
+## 강남 일시적2 · 건물 취득일만 2026-01-10 [landAcquisitionDate,buildingAcquisitionDate]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=284086045 loc=28408604
+      W:건물 보유기간 0년 5개월 · 거주기간 1년 미만 · 취득 당시 조정대상지역 해당 — 1세대1주택 비과세 요건(보유 2년, 조정대상지역 취득 시 거주 2년, 소득세법 시행령 §154①) 미충족으로 주택분도 과세됩니다.
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 시행령」 제168조의11 제6항 제1호) — 이 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요). 양도일 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산
+   exBasis=- exempt=false hGain=448030603

@@ -1,0 +1,42 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, det, log, G, ltr, gen, brief, rental, type J } from "./__probe_C5_lib";
+import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+import { rentalUnitsToRosterRows } from "@/lib/calc/rental-units-to-roster-rows";
+const TD = "2026-12-01";
+const reg = (d: string) => ({ businessRegistrationDate: d, rentalRegistrationDate: d, rentalRegisteredDate: d });
+const unit = (id: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: id, regionCode: G, ...reg("2021-11-01"), standardPriceAtRentalStart: "500000000", rentalInputMode: "direct", rentalMonths: "61", requirementsConfirmed: true, ...o });
+const NC = { region: "non-metro", regionCode: "4711110100", officialPriceAtResidenceTransfer: "350000000", standardPriceAtRentalStart: "300000000" };
+const s = (x: J) => `${x.r.determinedTax}/${x.r.surchargeType ?? "-"}/수${det(x.r).effectiveHouseCount}[${(det(x.r).exclusionReasons ?? []).map((e: J) => e.type)}]${x.err ?? ""}${x.iss.length ? "⑧" + x.iss.join("|").slice(0, 200) : ""}`;
+const steps = (x: J) => JSON.stringify((x.r.steps ?? []).filter((q: J) => /장기임대주택 거주주택/.test(q.label)).map((q: J) => String(q.formula).slice(0, 260)));
+it("지방 카드·폐지 유형", async () => {
+  log("== 10 지방 카드 parity · 폐지 유형");
+  for (const [label, o] of [["마 지방 3억", NC], ["마 지방 3억+1", { ...NC, standardPriceAtRentalStart: "300000001" }], ["마 지방 양도시 3억(1호)", { ...NC, officialPriceAtResidenceTransfer: "300000000" }], ["마 지방 5%미확인·양도시 3억+1", { ...NC, requirementsConfirmed: false, officialPriceAtResidenceTransfer: "300000001" }],
+    ["마 비아파트 장기 자동말소", { ...reg("2018-06-01"), rentalMonths: "36", rentalAutoTermination: true, registrationCancellationDate: "2021-06-01", terminatedRegistrationType: "long_term_general", terminationReason: "auto" }]] as [string, J][]) {
+    const units = [unit("u0", o), unit("u1", o)];
+    const cf = form(TD, [], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true }, { residencePeriodMonthsAsset: "48", rentalHousingException: { ...(form(TD, []).assets[0].rentalHousingException), applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: units } });
+    cf.transferDate = "2026-05-20"; // 말소 후 5년 이내
+    const a = await run(cf);
+    const rows = rentalUnitsToRosterRows(units as J, { asset: cf.assets[0], transferDate: "2026-05-20" }).map((r: J) => ({ ...r, acquisitionDate: "2016-01-01", acquisitionOrigin: "general", officialPrice: r.officialPrice || "900000000" }));
+    const b = await run(form("2026-05-20", rows));
+    log(`${label} :: 카드 ${s(a)} ⑳${a.r.rentalHousingExceptionDetail?.applied} ${steps(a)} :: 명부 ${rows[0].rentalType} ${s(b)}`);
+  }
+});
+it("2주택 · 사목 선언", async () => {
+  log("== 10 2주택(다른 주택 1채) — §167의10①10호 갈래 · 신규취득 겹침 없음");
+  const one = (o: J) => [rental("h1", "E", "2018-01-01", o)];
+  const go = async (l: string, hs: J[], top: J = {}, td = TD) => log(l + " :: " + brief(await run(form(td, hs, top)), 140));
+  await go("(B) 마 2018 · 종료 2020-01-01 · 1채", one({ rentalEndDate: "2020-01-01" }));
+  await go("(A) 마 2027-06-01 등록 · 1채", [rental("h1", "E", "2027-06-01")]);
+  await go("(J) 유형 미선택 2021-01-01 · 9억 · 1채", [rental("h1", "", "2021-01-01", { rentalType: undefined, rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false, isApartment: true })]);
+  await go("(D) 사목 1채 · 말소 2021-01-01", [rental("h1", "G", "2017-01-01", { saMokBaseArticle: "가", rentalCancellationDate: "2021-01-01", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: true })]);
+  await go("(I) 마 도시형 아파트 1채", [rental("h1", "E", "2021-11-01", { isApartment: true, isUrbanLifeHousingApartment: true })]);
+  await go("대조 일반 1채", [gen("h1")]);
+});
+it("말소일 = 양도일 뒤 · 사목(6894)", async () => {
+  log("== 10 사목 6894 — 말소 신청일 = 양도일, 말소 처리는 양도 뒤");
+  const own = async (l: string, o: J) => log(l + " :: " + brief(await run(form(TD, [gen("h1"), gen("h2")], { sellingHouseExclusion: { longTermRental: ltr("G", "2018-01-01", { saMokBaseArticle: "가", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: true, ...o }) } })), 200));
+  await own("말소일 2026-12-02(양도 다음 날)", { rentalCancellationDate: "2026-12-02" });
+  await own("말소일 2026-12-01(양도일)", { rentalCancellationDate: "2026-12-01" });
+  await own("말소일 2025-11-30(1년 하루 초과)", { rentalCancellationDate: "2025-11-30" });
+});

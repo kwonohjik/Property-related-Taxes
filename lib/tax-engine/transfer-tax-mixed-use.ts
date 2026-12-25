@@ -14,16 +14,12 @@ import { judgeMixedLongResidence, mixedExcludedLandIncome, mixedLongResidenceOut
 import { withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
 import { giftHouseholdPriorResidenceMonths } from "./one-house/gift-household-basis";
 import { mixedTable2BaseResidenceMonths } from "./one-house/gift-table2-notice";
-import { mixedUseGiftTable2Notices } from "./one-house/gift-table2-notice";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import { parseRatesFromMap, presaleRightStartDate } from "./transfer-tax-helpers";
 import { resolveHighValueHouseThreshold } from "./one-house/threshold";
-import { highValueExcessRulingNoticeText } from "./transfer-tax-appurtenant-land";
-import { appurtenantLandLthdNoticeText } from "./appurtenant-land-lthd-rate";
 import { judgeMixedUseOneHouseExemption } from "./transfer-tax-mixed-use-exemption";
 import { mergeRentalCarveoutSurchargeNotice } from "./one-house/merge-rental-carveout";
-import { resolveMixedLandHoldingResidence } from "./transfer-land-holding-residence";
-import { landHoldingResidenceCapNotice } from "./transfer-land-holding-residence-notice";
+import { assembleMixedHousingPart } from "./transfer-tax-mixed-use-housing-assembly";
 import { resolveMixedUseRentalResidence } from "./transfer-tax-mixed-use-rental-residence";
 import { judgeMixedUseMultiHouseSurcharge } from "./transfer-tax-mixed-use-surcharge-judge";
 import { mixedSurchargeFallbackFacts } from "./transfer-tax-mixed-use-surcharge-judge";
@@ -66,7 +62,6 @@ import {
   calcCommercialGainSplit,
   calcExcessLandRatio,
   exemptCommercialPartAsHouse,
-  buildHousingPart,
   buildCommercialPart,
   buildNonBusinessPart,
   buildTotalTax,
@@ -435,73 +430,17 @@ function calcMixedUseCore(
   // 공제율의 거주분은 `asset.residencePeriodYears`(본인 거주) 그대로다(사전-2025-법규재산-0506).
   const table2ResidenceYears = Math.floor((mixedTable2BaseResidenceMonths(asset) + giftHouseholdPriorResidenceMonths(asset.giftHouseholdBasis)) / 12);
 
-  // ─── 🔴 2026-08-10 — 용도변경일 기반 LTHD **시간 비례 분할을 폐지**했다 ───
-  //
-  // 종전에는 `usageChangeDate`가 있으면 양도차익을 t1:t2로 쪼개고 각 조각에 **부분 보유연수**로
-  // LTHD를 매겼다(`applyUsagePeriodSplit`). 근거로 「집행기준 89-154-24 취지」를 달았으나
-  // 그 집행기준은 점포→주택 용도변경 시 **주택 사용기간 통산**(보유기간 계산)이지 LTHD 분할 근거가 아니다. 법문·예규는 분할과 반대다:
-  //
-  //   ① 「소득세법」 §95④ — "제2항에서 규정하는 자산의 **보유기간은 그 자산의 취득일부터
-  //      양도일까지**로 한다." 예외는 §97의2①(이월과세)과 가업상속공제 **둘뿐**이다.
-  //   ② **사전-2021-법령해석재산-0333**(법령해석과-4781, 2021.12.31.) — 겸용주택의 **주택부분을
-  //      상가로 용도변경**하여 양도한 사안에서 "§95②  장기보유특별공제율 적용을 위한
-  //      **보유기간 기산일은 해당 겸용주택의 취득일**로 하는 것임".
-  //   ③ **사전-2022-법규재산-0427**(법규과-1472, 2022.06.12.) — 고가 겸용주택에서
-  //      "**보유기간(해당 겸용주택의 취득일부터 양도일까지 기간)**" 이라 못박고, 표2는
-  //      "**주택 부분에 해당하는 건물 및 부수토지에 한정**"해 적용한다 ⇒ 나누는 축은
-  //      **기간이 아니라 부분(면적)**이다.
-  //   ④ 입법자는 기간을 나눌 때 **명문으로** 나눈다 — 재개발 §166⑤(구성요소별 보유기간),
-  //      §95⑤(비주택→주택: 기간별 **공제율 합산**, 양도차익 분할이 아니다).
-  //
-  // ✅ **「용도변경일 기산」(사전-2022-법규재산-0684·0881)은 겸용에 적용하지 않는다** — 2026-08-11 확정.
-  //    ❌ 「미구현이니 언젠가 넣자」로 읽지 말 것. 근거 셋:
-  //    ① 두 예규는 **양도 시점 주택 부분이 0**인 사안이다(0881도 「건물 전체가 근린생활시설」).
-  //       이 앱에선 겸용이 아니라 **일반건물 경로**로 흐르고, 거기엔 구현돼 있다(PR #1185).
-  //    ② 겸용을 다룬 예규는 반대 축을 반복 확인한다 — 사전-2022-법규재산-0427 · 서면-2018-부동산-0115:
-  //       「보유기간은 취득일부터 양도일까지」이고 **나누는 축은 부분(면적)**이다.
-  //    ③ §95④ 단서의 기산일 예외는 §97의2①·가업상속공제 **둘뿐**이고, 겸용 유지 사안 해석례는
-  //       **0건**이다. 근거 없이 공제를 줄이는 방향으로 확장할 수 없다.
-  //    ⇒ 주택분이 §104⑦ 각 호에 해당하면 **기산일이 아니라 배제**이고, 그건 위
-  //       `surchargeLthdExcluded`가 이미 담당한다. anchor UC-4·UC-5.
-  const housingPart = buildHousingPart(
-    apportionment,
-    housingAcqResult,
-    housingGainSplit,
-    excessResult,
-    asset.residencePeriodYears,
-    table2ResidenceYears,
-    isOneHouseExempt,
-    isUnregistered,
-    surchargeLthdExcluded,
-    // §155의3 상생임대 — 표2 거주요건 면제 (P5-c). 위 `exemptionReqInput`과 **같은 필드**다.
-    asset.winWinRentalHouse,
-    // L-10 — §154③ 본문이면 고가 판정은 건물 전체(§156②). 단서면 미주입 → 주택분으로 판정.
-    mainTextWholeHouse ? wholeBuildingPrice : undefined,
-    // §155의3① 2026 개정(제36737호) 양도기한 판정용 — 단건과 같은 필드.
-    transferDate,
-    // §155의3①1호 「취득한 후 체결」 — 위 `exemptionReqInput`과 같은 취득일(건물 취득일 = 주택 부분 취득일).
-    asset.buildingAcquisitionDate,
-    laterLandExemptExcluded,
-    // 토지를 건물보다 나중에 취득했으면 주택분 토지 거주분은 토지 보유기간 중 거주(분리취득과 같은 leaf · 검증 위반이면 throw)
-    resolveMixedLandHoldingResidence(asset, transferDate),
-    extensionLand,
-  );
-  const landCapNotice = landHoldingResidenceCapNotice(housingPart.landHoldingResidenceCap, "years"); // 겸용은 정수 연수 입력 — 연 단위로 적는다
-  if (landCapNotice && !housingPart.isExempt) warnings.push(landCapNotice);
-  warnings.push(...mixedUseGiftTable2Notices(asset, transferDate, isOneHouseExempt, housingPart)); // 증여 전 거주 표2 통산 확인 필요(일반 경로와 같은 고지)
+  // 주택부분 조립(12억 안분 · 장특 · 조특법 §97의3·§97의4 임대 특례)과 그 고지 — `transfer-tax-mixed-use-housing-assembly.ts`
+  const { housingPart, rental97Detail, unsold982Detail, lthdSpecialNotices } = assembleMixedHousingPart({
+    asset, transferDate, transferPrice, apportionment, housingAcqResult, housingGainSplit, excessResult, table2ResidenceYears,
+    isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExemptExcluded, extensionLand,
+    highValueJudgmentBase: mainTextWholeHouse ? wholeBuildingPrice : undefined,
+    isRentalResidence: rentalResidence?.deemed === true,
+    warnings,
+  });
   // ⚠️ 상가분에는 `surchargeLthdExcluded`를 넘기지 않는다 — §104⑦의 대상은
   //    「주택(이에 딸린 토지 포함)」이라 상가건물·상가부수토지는 그 자산이 아니다.
   const splitCommercialPart = buildCommercialPart(commercialGainSplit, isUnregistered);
-  // 고가주택(일부 비과세) + 배율 초과 — 어떤 산식으로 안분했는지 결과에 남긴다(단일 주택 `highValueExcessFormulaNotice`와 같은 문구).
-  //   G-3(나중 취득 토지)이 겹치면 회신 방식을 쓰지 않았다고 밝힌다. 12억 이하·비과세 아님은 이 산식이 닿지 않아 고지가 없다.
-  if (housingPart.nonBusinessTransferredGain !== 0 && isOneHouseExempt && !housingPart.isExempt) {
-    warnings.push(highValueExcessRulingNoticeText(transferDate, laterLandExemptExcluded));
-  }
-  // 기본통칙 95-0…1 — 토지분 공제율이 토지 자신의 보유연수 값과 달라졌을 때만 고지한다(일반 분리취득 경로와 같은 문구·조건). 비과세면 장특이 없다.
-  const landAppurtenant = housingPart.appurtenantLthd;
-  if (landAppurtenant?.changedFromOwnYears && !housingPart.isExempt) {
-    warnings.push(appurtenantLandLthdNoticeText({ landHoldingYears: housingGainSplit.landHoldingYears, ...landAppurtenant }));
-  }
   // 상가 부수토지가 «건축물 부속토지»로 남는 경로(1동 · 주거 < 50% 1구 · 단서 · OH-17 1동) — 건축물 바닥면적 × §101② 배율 초과 비율(입력이 있을 때만 · 계획서 PR-A1·A3).
   const nblRate = resolveMixedNblRate(asset, transferDate); // NBL2611-C5 — 수용 의제·유예도 같은 자리에서(가산율 0 + deemedBusiness)
   const siteJudgement = resolveMixedCommercialSite(asset, derived.commercialLandArea, nblUnitWhole, wholeBuildingDeemedHouse, nblRate, oh17Dong);
@@ -626,6 +565,7 @@ function calcMixedUseCore(
   const rateParts = buildMixedRateParts({
     housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart,
     landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon,
+    housingBasicRateOnly: unsold982Detail?.isEligible === true, // 조특법 §98의2①2호
     // 신고서 ③ — 중과 호는 주택 수 판정이 정한다(가산율은 시기마다 2주택·3주택 값이 달라 호를 못 가른다)
     ...(surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none" ? { surchargeClause: surchargeClause(surchargeApplication.effectiveSurchargeType) as SurchargeRateClause, surchargeRelief: surchargeApplication.reliefHouse === "yes" } : {}),
   });
@@ -672,6 +612,8 @@ function calcMixedUseCore(
     longResidence?.applied ? { used: priorBasicDeduction, excludedLandIncome: mixedExcludedLandIncome(housingPart) } : undefined,
   );
   if (priorBasicDeduction > 0 && !isUnregistered) total.basicDeductionPriorUsed = priorBasicDeduction;
+  // 조특법 §97의3·§97의4·§98의2 — 감면세액이 아니라 주택분 장특에 이미 반영했다. 상세만 감면 카드·신고서 코드가 읽는 자리에 싣는다.
+  if (rental97Detail || unsold982Detail) total.reductionDetails = { ...total.reductionDetails, ...(rental97Detail ? { rental97LthdDetail: rental97Detail } : {}), ...(unsold982Detail ? { unsold982Detail } : {}) };
   // 차감 step — 적용이든 적용 불가든 사유를 남긴다(주택분 차감 후 소득은 통산 안분 반영값).
   if (incomeDeduction?.stepLabel) {
     steps.push(
@@ -721,6 +663,7 @@ function calcMixedUseCore(
     housingPart: { ...housingPart, ...(exemptBasis ? { exemptBasis } : {}), ...(article89ExceptionApplied ? { article89ExceptionApplied } : {}) },
     // 함께 양도 파트 카드는 서브엔진 `warnings`를 버린다 — ⑳·0061 고지를 판정 뒤 문형 그대로 넘긴다(D-72).
     ...(rentalResidence ? { rentalResidenceNotices: [...rentalResidence.notices, ...(mergeRentalNotice ? [mergeRentalNotice] : [])] } : {}),
+    ...(lthdSpecialNotices.length > 0 ? { lthdSpecialNotices } : {}),
     commercialPart,
     nonBusinessLandPart,
     total,

@@ -1,0 +1,30 @@
+import { describe, it } from "vitest";
+import { mk, judge, head, calc, logger, GN, SC, GM, BUSAN, ASAN } from "./__probe_M1_lib";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = logger("simfuzz");
+let s = Number(process.env.SEED ?? 11); const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const pick = <T,>(a: T[]): T => a[Math.floor(rnd() * a.length)];
+const TD = ["2018-04-01", "2019-02-13", "2020-02-11", "2021-05-31", "2021-06-01", "2022-05-10", "2026-05-09", "2026-05-10", "2026-12-31", "2027-01-01", "2027-12-31", "2028-06-01", "2029-01-01"];
+describe("sim", () => {
+  it("sim=calc", { timeout: 55000 }, async () => {
+    let n = 0, cmp = 0, d = 0, bad = 0; const by: any = {}; const t0 = Date.now();
+    while (Date.now() - t0 < 35000 && n < 700) {
+      n++; const td = pick(TD);
+      const acq = pick(["2005-01-01", "2010-06-01", "2015-01-01", "2018-06-01", "2021-07-01", "2024-08-01", "2026-02-01"].filter((x) => x < td));
+      const mon = (Number(td.slice(0, 4)) - Number(acq.slice(0, 4))) * 12 + Number(td.slice(5, 7)) - Number(acq.slice(5, 7)) - 1;
+      const asset: any = { acquisitionDate: acq, regionCode: pick([GN, GN, SC, GM, BUSAN, ASAN]), standardPriceAtTransfer: pick(["100000000", "300000001", "900000000"]), residencePeriodMonthsAsset: pick(["0", "24", "60"].filter((m) => Number(m) <= Math.max(0, mon))), surchargeReliefHouse: pick(["yes", "no", "", "unknown"]) };
+      const houses = Array.from({ length: pick([0, 1, 1, 2, 2]) }, () => ({ regionCode: pick([GN, SC, BUSAN, ASAN]), officialPrice: pick(["100000000", "300000000", "900000000"]), acquisitionDate: pick(["2004-01-01", "2016-01-01", "2017-05-01"]) }));
+      const top: any = { filedFrom2027: pick(["yes", "no", "", "unknown"]), isUnregistered: rnd() < 0.06, contractTotalPrice: pick(["1500000000", "1200000000", "700000000", "450000000"]) };
+      if (rnd() < 0.2) top.presaleRights = [{ id: "r1", type: pick(["presale_right", "redevelopment_right"]), region: "capital", regionCode: SC, acquisitionDate: "2017-06-01", officialPrice: "500000000" }];
+      const f = mk(td, asset, houses, top);
+      const m = await judge(f, { acquisitionPrice: "500000000", expenses: "0" }); const c = await calc(f);
+      if (!m.headline || !m.simulation || m.simulation.status !== "computed" || !c.result) { bad++; const k = JSON.stringify(m.error ?? m.scope ?? m.simulation?.status ?? c.err).slice(0, 160); by[k] = (by[k] ?? 0) + 1; continue; }
+      cmp++; const w = m.simulation.withSurcharge; const a = [w.totalTax, w.appliedRate, w.surchargeRate ?? null, w.isExempt], b = [c.result.totalTax, c.result.appliedRate, c.result.surchargeRate ?? null, c.result.isExempt];
+      if (JSON.stringify(a) !== JSON.stringify(b)) { d++; if (d <= 10) log("DIFF", a, b, head(m), { td, asset, houses, top }); }
+      const ra = m.rateImpact; // 카드 가산율 ↔ 시뮬레이션 가산율
+      if (!ra.isUnregistered && w.surchargeRate != null && ra.addonRate !== w.surchargeRate) log("ADDON", ra.addonRate, w.surchargeRate, { td, asset, houses, top });
+      if (m.simulation.difference < 0) log("NEG", m.simulation.difference, { td, asset, houses, top });
+    }
+    log("SUMMARY", { n, cmp, d, bad }, by);
+  });
+});

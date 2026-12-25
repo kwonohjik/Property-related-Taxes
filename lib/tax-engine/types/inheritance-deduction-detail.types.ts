@@ -418,6 +418,8 @@ export interface DeductionLimitCeilingDetail {
   disasterLossDeduction: number;
   /** ③ net = max(0, totalPriorGiftAmount − (priorGiftDeductionTotal + disasterLossDeduction)) */
   netPriorGiftDeducted: number;
+  /** §24 단서 — 과세가액이 5억원 이하라 3호를 빼지 않았다(표시 전용) */
+  priorGiftSkippedByProviso?: boolean;
   /**
    * §24 ceiling = taxableEstateValue − legateeAmountNonHeir − netPriorGiftDeducted
    * 교재: 8,775M − 500M − max(0, 2,960M − 650M) = 8,775M − 500M − 2,310M = 5,965M

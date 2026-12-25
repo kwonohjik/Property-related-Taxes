@@ -15,6 +15,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { Button } from "@/components/ui/button";
 import { useState, useMemo } from "react";
 import { differenceInYears } from "@/lib/tax-engine/utc-date";
 import { CorporateHeirFields } from "@/components/calc/inheritance/CorporateHeirFields";
@@ -24,7 +25,11 @@ import {
   SPECIAL_RELATIONS,
 } from "@/components/calc/inheritance/heir-relation-meta";
 import { isCohabitDeductionEligibleRelation } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
-import { deriveIsHeirFromHeir } from "@/lib/calc/prior-gift-donee-derive";
+import { isCohabitDeductionEligibleHeir } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { heirStatusOf } from "@/lib/calc/heir-status";
+import { isLowerRankHeir } from "@/lib/calc/prior-gift-donee-derive";
+import { collectSubstituteGroups, substituteGroupLabel, toSubstituteHeir } from "@/lib/calc/substitute-group-id";
 import { CohabitRequirementBlock } from "@/components/calc/inheritance/CohabitRequirementBlock";
 import { SubstituteHeirPanel } from "@/components/calc/inheritance/SubstituteHeirPanel";
 import { DisabledLifeExpectancyField } from "@/components/calc/inheritance/DisabledLifeExpectancyField";
@@ -114,6 +119,7 @@ export function changeHeirRelation(heir: Heir, newRelation: HeirRelation): Heir 
     next.substituteForRelation = undefined;
     next.substituteRole = undefined;
     next.substituteAncestorName = undefined;
+    next.substituteFromLegatee = undefined;
   }
 
   // 상속인 여부(isHeir)는 "기타(other)" 전용 명시값 — 관계 전이 시 정리.
@@ -226,10 +232,21 @@ export interface HeirEditorProps {
 export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemove }: HeirEditorProps) {
   const set = (patch: Partial<Heir>) => onUpdate({ ...heir, ...patch });
   const [changingRelation, setChangingRelation] = useState(false);
+  // 사망한 자녀를 갈음하는 기존 대습 그룹 — 라벨 번호는 대습상속인 패널과 같다
+  const childGroups = collectSubstituteGroups(allHeirs)
+    .map((group, i) => ({ group, label: substituteGroupLabel(group, i) }))
+    .filter(({ group }) => group.forRelation === "child");
 
   const isLegatee = heir.relation === "legatee";
-  // Phase 2 G5: 엔진 헬퍼로 §23의2①1호 적격 관계 판정
-  const showCohabitant = isCohabitDeductionEligibleRelation(heir, deathDate);
+  // §23의2① 「상속인」 — 엔진 judgeCohabitHeir와 같은 술어(관계 + 상속인)
+  const showCohabitant = isCohabitDeductionEligibleHeir(heir, allHeirs, deathDate);
+  /** 상속세법상 상속인인가 — 인적공제(§20)는 상속인과 동거가족만 */
+  const isStatutory = statutoryHeirIds(allHeirs).has(heir.id);
+  const statusNotice = heirStatusOf(heir, allHeirs)?.notice;
+  /** 상속인이 아닌 카드(앞 순위가 있는 직계존속)는 포기할 상속이 없다 — 이미 켜 둔 값은 끌 수 있게 보인다 */
+  const canRenounce =
+    (heir.relation === "spouse" || heir.relation === "child" || heir.relation === "lineal_ascendant") &&
+    (isStatutory || heir.isHeir === false);
   const isCorporate = heir.relation === "corporate";
   // 대습상속(§1001) — "기타(other)" 전용
   const isSubstituteEligible = heir.relation === "other";
@@ -473,10 +490,30 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
             <ToggleCard
               tone="rose"
               title="대습상속 (민법 §1001) — §27 할증 배제"
-              description="손자녀가 사망·결격된 부모(피상속인의 자녀)를 갈음하여 상속하는 경우. ON 시 세대생략 할증(30%·40%) 전액 배제."
+              description="손자녀가 사망·결격된 부모(피상속인의 자녀)를 갈음하여 상속하는 경우. 켜면 수유자가 아니라 대습상속인으로 바꿉니다 — 할증이 없고 법정상속분과 사전증여 10년 합산이 적용됩니다."
               checked={heir.isSubstituteInheritance ?? false}
-              onCheckedChange={(v) => set({ isSubstituteInheritance: v || undefined })}
-            />
+              onCheckedChange={(v) =>
+                v && childGroups.length === 0 ? onUpdate(toSubstituteHeir(heir)) : set({ isSubstituteInheritance: v || undefined })
+              }
+            >
+              {/* 기존 대습 그룹이 있거나 옛 이력 — 누구를 갈음하는지 골라야 바뀐다(고르기 전에는 ⑧이 막는다) */}
+              <div className="space-y-2" data-testid={`heir-substitute-legatee-${index}`}>
+                <p className="text-xs text-amber-700 dark:text-amber-300">
+                  누구를 갈음하는지 고르면 대습상속인으로 바뀝니다. 같은 사망 자녀를 갈음하는 사람은 한 그룹이어야 그 자녀의 상속분을
+                  나눕니다 (민법 §1010②).
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {childGroups.map(({ group, label }) => (
+                    <Button key={group.id} type="button" size="sm" variant="outline" onClick={() => onUpdate(toSubstituteHeir(heir, group))}>
+                      {label}
+                    </Button>
+                  ))}
+                  <Button type="button" size="sm" variant="outline" onClick={() => onUpdate(toSubstituteHeir(heir))}>
+                    {childGroups.length > 0 ? "다른 사망 자녀 갈음" : "대습상속인으로 바꾸기"}
+                  </Button>
+                </div>
+              </div>
+            </ToggleCard>
           )}
 
           {/* 미성년 3-state override — 세대생략 ON + birthDate 입력 시만 표시 */}
@@ -533,17 +570,44 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         </>
       )}
 
+      {statusNotice && (
+        <div data-testid={`heir-status-notice-${index}`}>
+          <ToneCard tone="amber">
+            <p className="text-xs">{statusNotice}</p>
+          </ToneCard>
+        </div>
+      )}
+
+      {/* 상속포기 (민법 §1019·§1041) — 상속세법에서는 상속인으로 본다(상증법 §2 4호). isHeir=false로 저장 */}
+      {canRenounce && (
+        <ToggleCard
+          tone="violet"
+          title="상속포기"
+          description="법원에 상속포기를 신고한 경우. 나누지 않은 재산은 나머지 상속인의 법정상속분으로 나누고, 공제에서는 상속인으로 셉니다(상증법 §2 4호)"
+          checked={heir.isHeir === false}
+          onCheckedChange={(v) => set({ isHeir: v ? false : undefined })}
+        />
+      )}
+
       {/* 상속인 여부 — "기타(other)" 전용 (대습 아닌 일반 기타).
        *   며느리·사위 등은 비상속인(OFF, §13①2호 5년) / 4촌 이내 방계혈족(민법 §1000①4호 4순위)은 상속인(ON, 10년).
-       *   checked는 deriveIsHeirFromHeir derive — 기존 데이터(isHeir 미설정)=ON 표시로 표시↔실제 일치. */}
+       *   기존 데이터(isHeir 미설정)는 ON. 켜도 선순위 상속인이 있으면 상속인이 아니다 — 아래 안내. */}
       {isSubstituteEligible && !heir.substituteGroupId && (
         <ToggleCard
           tone="violet"
           title="상속인 여부"
           description="ON: 민법상 상속인(4촌 이내 방계혈족 등) — §13①1호 10년 합산·법정상속분 포함 / OFF: 비상속인(며느리·사위 등) — §13①2호 5년 합산"
-          checked={deriveIsHeirFromHeir(heir)}
+          checked={heir.isHeir !== false}
           onCheckedChange={(v) => set({ isHeir: v })}
         />
+      )}
+
+      {/* 선순위 상속인이 있는 형제자매·직계존속·4촌·대습 조카 — 사전증여 화면의 「비상속인」과 같은 판정 */}
+      {isLowerRankHeir(heir, allHeirs) && (
+        <p className="text-xs text-amber-700 dark:text-amber-300" data-testid={`heir-lower-rank-${index}`}>
+          선순위 상속인이 있어 상속인으로 계산하지 않습니다 (민법 §1000·§1003) — 사전증여는 5년 합산이고 법정상속분이 없습니다.
+          피상속인이 부양하던 직계존비속·형제자매라면 「동거가족」에도 넣어야 인적공제를 계산합니다.
+        </p>
       )}
 
       {/* 대습상속인 (민법 §1001·§1003②) — "기타(other)" 전용 */}
@@ -556,8 +620,8 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         />
       )}
 
-      {/* 장애인 여부 — 자연인 전용 */}
-      {!isCorporate && (
+      {/* 장애인 여부 — 상속인만(§20①4호). 수유자·비상속인은 공제 대상이 아니라 칸을 두지 않는다 */}
+      {isStatutory && (
         <ToggleCard
           tone="violet"
           title="장애인"
@@ -568,7 +632,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
       )}
 
       {/* 장애인 성별 — 장애인 ON 시에만 노출 */}
-      {!isCorporate && heir.isDisabled === true && (
+      {isStatutory && heir.isDisabled === true && (
         <div className="ml-4 mt-1 rounded-lg border border-violet-200 bg-violet-50/40 dark:border-violet-700 dark:bg-violet-900/20 p-3 space-y-1.5">
           <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">
             장애인 성별 (§20①4호 — 성별·연령별 기대여명 기준)

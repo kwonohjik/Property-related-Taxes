@@ -11,6 +11,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import {
   CarryoverScenarioSummaryCard,
   fmtScenarioDate,
+  scenarioLthdLabel,
   type SummaryRow,
 } from "./CarryoverScenarioSummaryCard";
 import type { CarryoverScenarioBDetail } from "@/lib/tax-engine/types/transfer-carryover.types";
@@ -50,7 +51,7 @@ export function CarryoverScenarioBFilingCard({
     { label: "양도차익", value: formatKRW(scenarioB.transferGain) },
     ...(scenarioB.longTermHoldingDeduction != null
       ? [{
-          label: `장기보유특별공제 (${scenarioB.longTermHoldingRate != null ? `${(scenarioB.longTermHoldingRate * 100).toFixed(0)}%` : ""})`,
+          label: scenarioLthdLabel(scenarioB),
           value: scenarioB.longTermHoldingDeduction > 0
             ? formatKRW(scenarioB.longTermHoldingDeduction)
             : "해당없음",

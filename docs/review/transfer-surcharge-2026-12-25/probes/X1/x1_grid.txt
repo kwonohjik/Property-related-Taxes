@@ -1,0 +1,430 @@
+OK  2채 2018-04-01
+   M n2 multi_house_2 sus0 rs0 [] add=0.1 ltd=0 ex=false tax=531630000
+   S n2 multi_house_2 sus0 rs0 [] add=0.1 ltd=0 ex=false tax=531630000
+   U n2 multi_house_2 sus0 rs0 [] add=0.1 ltd=0 ex=false tax=531630000
+   X -
+OK  3채 2018-04-01
+   M n3 multi_house_3plus sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   X -
+OK  2채 2021-05-31
+   M n2 multi_house_2 sus0 rs0 [] add=0.1 ltd=0 ex=false tax=531630000
+   S n2 multi_house_2 sus0 rs0 [] add=0.1 ltd=0 ex=false tax=531630000
+   U n2 multi_house_2 sus0 rs0 [] add=0.1 ltd=0 ex=false tax=531630000
+   X -
+OK  3채 2021-05-31
+   M n3 multi_house_3plus sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   X -
+OK  2채 2021-06-01
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   X -
+OK  3채 2021-06-01
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=751080000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=751080000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=751080000
+   X -
+OK  2채 2022-05-09
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=641355000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=513151314
+OK  3채 2022-05-09
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=751080000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=751080000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=751080000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=586428946
+OK  2채 2022-05-10
+   M n2 multi_house_2 sus1 rs0 [] add=0 ltd=140000000 ex=false tax=357225000
+   S n2 multi_house_2 sus1 rs0 [] add=0 ltd=140000000 ex=false tax=357225000
+   U n2 multi_house_2 sus1 rs0 [] add=0 ltd=140000000 ex=false tax=357225000
+   X n2 multi_house_2 sus1 rs0 [] add=0 ltd=93612439 ex=false tax=357225001
+OK  3채 2022-05-10
+   M n3 multi_house_3plus sus1 rs0 [] add=0 ltd=140000000 ex=false tax=357225000
+   S n3 multi_house_3plus sus1 rs0 [] add=0 ltd=140000000 ex=false tax=357225000
+   U n3 multi_house_3plus sus1 rs0 [] add=0 ltd=140000000 ex=false tax=357225000
+   X n3 multi_house_3plus sus1 rs0 [] add=0 ltd=93612439 ex=false tax=357225001
+OK  2채 2026-05-09
+   M n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 multi_house_2 sus1 rs0 [] add=0 ltd=147105262 ex=false tax=319671000
+OK  3채 2026-05-09
+   M n3 multi_house_3plus sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   S n3 multi_house_3plus sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   U n3 multi_house_3plus sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   X n3 multi_house_3plus sus1 rs0 [] add=0 ltd=147105262 ex=false tax=319671000
+OK  2채 2026-05-10
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+OK  3채 2026-05-10
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=574160946
+OK  2채 2027-06-01
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=498113314
+OK  3채 2027-06-01
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=571390946
+OK  2채 2028-12-31
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=492573315
+OK  3채 2028-12-31
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=565850947
+OK  2채 2029-01-01
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=492573315
+OK  3채 2029-01-01
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=565850947
+OK  2채 부산(비조정)
+   M n2 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [] add=0 ltd=147105262 ex=false tax=319671000
+OK  1+입주권
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 VE:presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+OK  1+분양권 비수도권 무코드
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+OK  1+분양권 2020
+   M n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   S n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   U n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   X n1 none sus0 rs0 [] add=0 ltd=0 ex=false tax=85051000
+OK  1+1+입주권
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000 VE:presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=574160946 IS:1:presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.
+OK  저당 3년내
+   M n2 none sus0 rs0 [mortgage_execution_3years] add=0 ltd=0 ex=false tax=421311000
+   S n2 none sus0 rs0 [mortgage_execution_3years] add=0 ltd=0 ex=false tax=421311000
+   U n2 none sus0 rs0 [mortgage_execution_3years] add=0 ltd=0 ex=false tax=421311000
+   X n2 none sus0 rs0 [mortgage_execution_3years] add=0 ltd=0 ex=false tax=421311000
+OK  사원용 10년
+   M n2 none sus0 rs0 [employee_housing_10years] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [employee_housing_10years] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [employee_housing_10years] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [employee_housing_10years] add=0 ltd=147105262 ex=false tax=319671000
+OK  사원용 9년
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+OK  어린이집 5년
+   M n2 none sus0 rs0 [daycare_center_5years] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [daycare_center_5years] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [daycare_center_5years] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [daycare_center_5years] add=0 ltd=147105262 ex=false tax=319671000
+OK  국가유산
+   M n2 none sus0 rs0 [cultural_heritage] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [cultural_heritage] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [cultural_heritage] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [cultural_heritage] add=0 ltd=147105262 ex=false tax=319671000
+OK  5호 선언
+   M n2 none sus0 rs0 [tax_special_exemption] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [tax_special_exemption] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [tax_special_exemption] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [tax_special_exemption] add=0 ltd=147105262 ex=false tax=319671000
+OK  양도 부득이
+   M n2 none sus0 rs0 [unavoidable_reason_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [unavoidable_reason_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [unavoidable_reason_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [unavoidable_reason_two_house] add=0 ltd=147105262 ex=false tax=319671000
+OK  양도 부득이 3채
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=574160946
+OK  양도 소송중
+   M n2 none sus0 rs0 [litigation_housing_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [litigation_housing_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [litigation_housing_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [litigation_housing_two_house] add=0 ltd=147105262 ex=false tax=319671000
+OK  9호 1억 정비 yes
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+XX  9호 1억 정비 no
+   M n2 none sus0 rs0 [low_price_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [low_price_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [low_price_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+OK  9호 1억 정비 unknown
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+OK  9호 1억+1원
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+XX  12호 소형
+   M n1 none sus0 rs0 [] add=0 ltd=0 ex=false tax=421311000
+   S n1 none sus0 rs0 [] add=0 ltd=0 ex=false tax=421311000
+   U n1 none sus0 rs0 [] add=0 ltd=0 ex=false tax=421311000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=532042788
+OK  12호 소형 60.01
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=532042788
+OK  11호 계약
+   M n2 none sus0 rs0 [pre_designation_contract] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [pre_designation_contract] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [pre_designation_contract] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [pre_designation_contract] add=0 ltd=147105262 ex=false tax=319671000
+OK  양도 2호 가목
+   M n2 none sus0 rs0 [long_term_rental_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [long_term_rental_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [long_term_rental_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [long_term_rental_house] add=0 ltd=147105262 ex=false tax=319671000
+OK  양도 2호 가목 아파트
+   M n2 none sus0 rs0 [long_term_rental_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [long_term_rental_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [long_term_rental_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [long_term_rental_house] add=0 ltd=147105262 ex=false tax=319671000
+OK  양도 2호 3채
+   M n3 none sus0 rs0 [long_term_rental_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n3 none sus0 rs0 [long_term_rental_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n3 none sus0 rs0 [long_term_rental_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n3 none sus0 rs0 [long_term_rental_house] add=0 ltd=147105262 ex=false tax=319671000
+OK  양도 3호
+   M n2 none sus0 rs0 [tax_incentive_rental] add=0 ltd=300000000 ex=false tax=282711000
+   S n2 none sus0 rs0 [tax_incentive_rental] add=0 ltd=300000000 ex=false tax=282711000
+   U n2 none sus0 rs0 [tax_incentive_rental] add=0 ltd=300000000 ex=false tax=282711000
+   X n2 none sus0 rs0 [tax_incentive_rental] add=0 ltd=200598086 ex=false tax=282711000
+XX  상속 5년내
+   M n2 none sus0 rs0 [inherited_house_5years] add=0 ltd=undefined ex=undefined tax=undefined
+   S n2 none sus0 rs0 [inherited_house_5years] add=0 ltd=0 ex=false tax=421311000 IS:0:publishedValueAtInheritance:자산: 상속개시일 평가액(상속세 신고가액)을 입력하세요.
+   U n2 none sus0 rs0 [inherited_house_5years] add=0 ltd=0 ex=false tax=421311000
+   X n2 none sus0 rs0 [inherited_house_5years] add=0 ltd=0 ex=false tax=398211000
+XX  상속 5년경과
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=undefined ex=undefined tax=undefined
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 IS:0:publishedValueAtInheritance:자산: 상속개시일 평가액(상속세 신고가액)을 입력하세요.
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=486345315
+XX  공동상속 minor
+   M n1 none sus0 rs0 [] add=0 ltd=undefined ex=undefined tax=undefined
+   S n1 none sus0 rs0 [] add=0 ltd=120000000 ex=false tax=365871000 IS:0:publishedValueAtInheritance:자산: 상속개시일 평가액(상속세 신고가액)을 입력하세요.
+   U n1 none sus0 rs0 [] add=0 ltd=120000000 ex=false tax=365871000
+   X n1 none sus0 rs0 [] add=0 ltd=76421052 ex=false tax=345543000
+XX  공동상속 owner
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=undefined ex=undefined tax=undefined
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 IS:0:publishedValueAtInheritance:자산: 상속개시일 평가액(상속세 신고가액)을 입력하세요.
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=486345315
+XX  공동상속 unknown
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=undefined ex=undefined tax=undefined
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000 IS:0:publishedValueAtInheritance:자산: 상속개시일 평가액(상속세 신고가액)을 입력하세요.
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=486345315
+OK  지방 3억
+   M n1 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   S n1 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   U n1 none sus0 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   X n1 none sus0 rs0 [] add=0 ltd=147105262 ex=false tax=319671000
+OK  지방 3억+1
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+OK  지방1억 정비
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=574160946
+OK  임대행 가목
+   M n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [only_general_two_house] add=0 ltd=147105262 ex=false tax=319671000
+OK  임대행 2 + 1
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=574160946
+OK  상속행 5년내
+   M n2 none sus0 rs0 [inherited_general_house] add=0 ltd=44000000 ex=false tax=42229000
+   S n2 none sus0 rs0 [inherited_general_house] add=0 ltd=44000000 ex=false tax=42229000
+   U n2 none sus0 rs0 [inherited_general_house] add=0 ltd=44000000 ex=false tax=42229000
+   X n2 none sus0 rs0 [inherited_general_house] add=0 ltd=0 ex=false tax=85051000
+OK  부득이행
+   M n2 none sus0 rs0 [unavoidable_reason_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [unavoidable_reason_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [unavoidable_reason_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [unavoidable_reason_two_house] add=0 ltd=147105262 ex=false tax=319671000
+OK  소송행
+   M n2 none sus0 rs0 [litigation_housing_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [litigation_housing_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [litigation_housing_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [litigation_housing_two_house] add=0 ltd=147105262 ex=false tax=319671000
+OK  국가유산행
+   M n2 none sus0 rs0 [only_general_two_house] add=0 ltd=44000000 ex=false tax=42229000
+   S n2 none sus0 rs0 [only_general_two_house] add=0 ltd=44000000 ex=false tax=42229000
+   U n2 none sus0 rs0 [only_general_two_house] add=0 ltd=44000000 ex=false tax=42229000
+   X n2 none sus0 rs0 [only_general_two_house] add=0 ltd=0 ex=false tax=85051000
+OK  저당행
+   M n2 none sus0 rs0 [temporary_two_house] add=0 ltd=44000000 ex=false tax=42229000
+   S n2 none sus0 rs0 [temporary_two_house] add=0 ltd=44000000 ex=false tax=42229000
+   U n2 none sus0 rs0 [temporary_two_house] add=0 ltd=44000000 ex=false tax=42229000
+   X n2 none sus0 rs0 [temporary_two_house] add=0 ltd=0 ex=false tax=85051000
+OK  사원용행
+   M n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [only_general_two_house] add=0 ltd=147105262 ex=false tax=319671000
+OK  어린이집행
+   M n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [only_general_two_house] add=0 ltd=147105262 ex=false tax=319671000
+OK  오피스텔 행
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+OK  소형신축 행
+   M n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   S n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   U n1 none sus0 rs0 [] add=0 ltd=44000000 ex=false tax=42229000
+   X n1 none sus0 rs0 [] add=0 ltd=0 ex=false tax=85051000
+OK  3호행
+   M n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 none sus0 rs0 [only_general_two_house] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 none sus0 rs0 [only_general_two_house] add=0 ltd=147105262 ex=false tax=319671000
+OK  세컨드홈
+   M n2 none sus0 rs0 [special_act_house_exclusion] add=0 ltd=44000000 ex=false tax=42229000
+   S n2 none sus0 rs0 [special_act_house_exclusion] add=0 ltd=44000000 ex=false tax=42229000
+   U n2 none sus0 rs0 [special_act_house_exclusion] add=0 ltd=44000000 ex=false tax=42229000
+   X n2 none sus0 rs0 [special_act_house_exclusion] add=0 ltd=0 ex=false tax=85051000
+OK  혼인 1+1
+   M n2 none sus0 rs0 [marriage_merge] add=0 ltd=44000000 ex=false tax=42229000
+   S n2 none sus0 rs0 [marriage_merge] add=0 ltd=44000000 ex=false tax=42229000
+   U n2 none sus0 rs0 [marriage_merge] add=0 ltd=44000000 ex=false tax=42229000
+   X n2 none sus0 rs0 [marriage_merge] add=0 ltd=0 ex=false tax=85051000
+OK  혼인 1+2
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000 IS:1:marriageNewAcquisition:혼인한 날부터 양도일까지 새로 취득한 주택·분양권·입주권(이미 처분한 것 포함 — 목록에 적은 것은 빼고)이 있는지 고르세요 — 있으면 소득세법 시행령 §167의3⑨·소득세법 시행령 §167의4⑤ 
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=574160946 IS:1:marriageNewAcquisition:혼인한 날부터 양도일까지 새로 취득한 주택·분양권·입주권(이미 처분한 것 포함 — 목록에 적은 것은 빼고)이 있는지 고르세요 — 있으면 소득세법 시행령 §167의3⑨·소득세법 시행령 §167의4⑤ 
+OK  혼인 2+1
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000 IS:1:marriageNewAcquisition:혼인한 날부터 양도일까지 새로 취득한 주택·분양권·입주권(이미 처분한 것 포함 — 목록에 적은 것은 빼고)이 있는지 고르세요 — 있으면 소득세법 시행령 §167의3⑨·소득세법 시행령 §167의4⑤ 
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=574160946 IS:1:marriageNewAcquisition:혼인한 날부터 양도일까지 새로 취득한 주택·분양권·입주권(이미 처분한 것 포함 — 목록에 적은 것은 빼고)이 있는지 고르세요 — 있으면 소득세법 시행령 §167의3⑨·소득세법 시행령 §167의4⑤ 
+OK  동거봉양 1+1
+   M n2 none sus0 rs0 [parental_care_merge] add=0 ltd=44000000 ex=false tax=42229000
+   S n2 none sus0 rs0 [parental_care_merge] add=0 ltd=44000000 ex=false tax=42229000
+   U n2 none sus0 rs0 [parental_care_merge] add=0 ltd=44000000 ex=false tax=42229000
+   X n2 none sus0 rs0 [parental_care_merge] add=0 ltd=0 ex=false tax=85051000
+OK  다목 2026-06
+   M n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 multi_house_2 sus1 rs0 [] add=0 ltd=147105262 ex=false tax=319671000
+OK  나목 2026-07
+   M n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   S n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   U n2 multi_house_2 sus1 rs0 [] add=0 ltd=220000000 ex=false tax=319671000
+   X n2 multi_house_2 sus1 rs0 [] add=0 ltd=147105262 ex=false tax=319671000
+OK  나목 증빙없음
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+OK  위기 2010
+   M n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   S n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   U n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   X n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=375387315
+OK  위기 2009-03-15
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=489803315
+OK  위기 2009-03-16
+   M n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   S n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   U n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   X n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=375387315
+OK  위기 2012-12-31
+   M n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   S n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   U n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=421311000
+   X n2 multi_house_2 sus0 rs1 [] add=0 ltd=0 ex=false tax=381510473
+OK  완화 2027 yes
+   M n3 multi_house_3plus sus0 rs0 [] add=0.1 ltd=0 ex=false tax=550986000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.1 ltd=0 ex=false tax=550986000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.1 ltd=0 ex=false tax=550986000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.1 ltd=0 ex=false tax=438158888
+OK  완화 2026 yes 신고yes
+   M n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=491136000
+   S n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=491136000
+   U n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=491136000
+   X n2 multi_house_2 sus0 rs0 [] add=0.05 ltd=0 ex=false tax=400959271
+OK  완화 2027 no
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=571390946
+OK  완화 2026 no 신고yes
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+OK  완화 2027 unknown
+   M n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   S n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   U n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=750486000
+   X n3 multi_house_3plus sus0 rs0 [] add=0.3 ltd=0 ex=false tax=571390946
+OK  완화 2026 unknown 신고yes
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+OK  완화 2026 yes 신고no
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314
+OK  일시적2주택 3년
+   M n2 none sus0 rs0 [temporary_two_house] add=0 ltd=120000000 ex=false tax=14124000
+   S n2 none sus0 rs0 [temporary_two_house] add=0 ltd=120000000 ex=false tax=14124000
+   U n2 none sus0 rs0 [temporary_two_house] add=0 ltd=120000000 ex=false tax=14124000
+   X n2 none sus0 rs0 [temporary_two_house] add=0 ltd=0 ex=false tax=85051000
+OK  일시적2주택 3년+1
+   M n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   S n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   U n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=640761000
+   X n2 multi_house_2 sus0 rs0 [] add=0.2 ltd=0 ex=false tax=500883314

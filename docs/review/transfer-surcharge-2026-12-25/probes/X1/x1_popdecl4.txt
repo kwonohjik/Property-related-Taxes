@@ -1,0 +1,36 @@
+
+== 부산 영도구 · 중과 3주택(+서초) auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] ex=false 512886000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] ex=false add=0.3 512886000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] 512886000 | X n3 multi_house_3plus sus0 rs0 [] 385069735 | 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 333502631 | 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] ex=false 512886000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] ex=false add=0.3 512886000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] 512886000 | X n3 multi_house_3plus sus0 rs0 [] 385069735 | 고지= 
+켬+다목: M n3 multi_house_3plus sus0 rs0 [] ex=false 512886000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] ex=false add=0.3 512886000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] 512886000 | X n3 multi_house_3plus sus0 rs0 [] 385069735 | 고지= 
+
+== 부산 영도구 · 비과세 §71의2 1+1(1년 미만 간격) auto=null
+손대지 않음: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지=조특법 §71의2①(인구감소지역주택을 소유주택이 아닌 것으로 봄) 후보가 있으나 적용하지 않았습니다 — 인구감소지역인지 인구감소관심지역인지 판정할 수 없습니다. 확인 필요 — 사실을 확인해 답을 고르면 다시 판정합니다. 
+켬+라목: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지= 
+켬+다목: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지= 
+
+== 대구 남구 · 중과 3주택(+서초) auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] ex=false 512886000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] ex=false add=0.3 512886000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] 512886000 | X n3 multi_house_3plus sus0 rs0 [] 385069735 | 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 333502631 | 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] ex=false 512886000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] ex=false add=0.3 512886000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] 512886000 | X n3 multi_house_3plus sus0 rs0 [] 385069735 | 고지= 
+켬+다목: M n3 multi_house_3plus sus0 rs0 [] ex=false 512886000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] ex=false add=0.3 512886000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] 512886000 | X n3 multi_house_3plus sus0 rs0 [] 385069735 | 고지= 
+
+== 대구 남구 · 비과세 §71의2 1+1(1년 미만 간격) auto=null
+손대지 않음: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지=조특법 §71의2①(인구감소지역주택을 소유주택이 아닌 것으로 봄) 후보가 있으나 적용하지 않았습니다 — 인구감소지역인지 인구감소관심지역인지 판정할 수 없습니다. 확인 필요 — 사실을 확인해 답을 고르면 다시 판정합니다. 
+켬+라목: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지= 
+켬+다목: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지= 
+
+== 서울 강북구 · 중과 3주택(+서초) auto=null
+손대지 않음: M n3 multi_house_3plus sus0 rs0 [] ex=false 512886000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] ex=false add=0.3 512886000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] 512886000 | X n3 multi_house_3plus sus0 rs0 [] 385069735 | 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 333502631 | 고지= 
+켬+라목: M n3 multi_house_3plus sus0 rs0 [] ex=false 512886000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] ex=false add=0.3 512886000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] 512886000 | X n3 multi_house_3plus sus0 rs0 [] 385069735 | 고지= 
+켬+다목: M n3 multi_house_3plus sus0 rs0 [] ex=false 512886000 ⑧0 | S n3 multi_house_3plus sus0 rs0 [] ex=false add=0.3 512886000 ⑧0 | D n3 multi_house_3plus sus0 rs0 [] 512886000 | X n3 multi_house_3plus sus0 rs0 [] 385069735 | 고지= 
+
+== 서울 강북구 · 비과세 §71의2 1+1(1년 미만 간격) auto=null
+손대지 않음: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지= 
+토글 켬만: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지=조특법 §71의2①(인구감소지역주택을 소유주택이 아닌 것으로 봄) 후보가 있으나 적용하지 않았습니다 — 인구감소지역인지 인구감소관심지역인지 판정할 수 없습니다. 확인 필요 — 사실을 확인해 답을 고르면 다시 판정합니다. 
+켬+라목: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지= 
+켬+다목: M n2 multi_house_2 sus0 rs0 [] ex=false 436161000 ⑧0 | S n2 multi_house_2 sus0 rs0 [] ex=false add=0.2 436161000 ⑧0 | D n2 multi_house_2 sus0 rs0 [] 436161000 | X n2 multi_house_2 sus0 rs0 [] 348798630 | 고지= 

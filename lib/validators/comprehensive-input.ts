@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { requiredCorporateReqKey } from "@/lib/tax-engine/comprehensive-corporate-class";
 import { rentalExclusionInfoSchema } from "./comprehensive-rental-info";
+import { RESIDENCE_STATUSES, residenceInputIssue } from "@/lib/calc/comprehensive-residence";
 import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { countsAsNormalHouse } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { rateCountExclusionIssue } from "@/lib/tax-engine/comprehensive-rate-count-requirements";
@@ -185,6 +186,9 @@ export const comprehensivePropertySchema = z
       .min(0, { message: "재산세 감면율은 0 이상이어야 합니다." })
       .max(1, { message: "재산세 감면율은 1(100%) 이하여야 합니다." })
       .optional(),
+
+    /** 과세기준일 현재 거주 여부 — 2027 귀속부터 개인·합산배제 미신청 주택은 필수(하단 superRefine) */
+    residenceStatus: z.enum(RESIDENCE_STATUSES).optional(),
 
     /** 공유지분율 (0~1). 미입력 시 1(단독 100%) 처리. 공시가격·재산세 안분. */
     ownershipRatio: z
@@ -386,6 +390,9 @@ export const comprehensiveTaxInputSchema = z.object({
    */
   isJointOwnershipSpecialCase: z.boolean().optional(),
 
+  /** 부부 공동명의 1주택 각자 납부 (§8①2호, 2027 귀속부터) — 1세대1주택자·§10의2 특례와 상호배타 */
+  isSpouseJointSeparate: z.boolean().optional(),
+
   /**
    * 생년월일 (고령자 세액공제용, isOneHouseOwner=true 시 필요)
    * YYYY-MM-DD 형식
@@ -516,6 +523,12 @@ export const comprehensiveTaxInputSchema = z.object({
     path: ["isJointOwnershipSpecialCase"],
   },
 ).refine(
+  (v) => !(v.isSpouseJointSeparate && (v.isOneHouseOwner || v.isJointOwnershipSpecialCase)),
+  {
+    message: "부부 공동명의 1주택 각자 납부는 1세대 1주택자·부부 공동명의 특례(§10의2)와 함께 선택할 수 없습니다.",
+    path: ["isSpouseJointSeparate"],
+  },
+).refine(
   // 1세대1주택자(§8①1호)·부부 공동명의 특례(§10의2)는 과세 일반주택 1채 전제 — ⑧
   // `validateOneHouseConsistency`(comprehensive-api.ts)와 같은 조건. 개인만(법인은 ④가 토글을 뺀다).
   // 2채 이상인데 받으면 12억 공제·세액공제가 적용됐다(2026-09-30).
@@ -584,6 +597,19 @@ export const comprehensiveTaxInputSchema = z.object({
   //   다목·바목 세율 주택 수 제외(령 §4의3③3호)는 법인에도 적용 — `validateRateCountExclusions`와 같은 판정.
   const isIndividual = (v.taxpayerType ?? "individual") === "individual";
   const baseDate = v.targetDate ?? `${v.assessmentYear}-06-01`;
+  const residenceIssue = residenceInputIssue({
+    assessmentYear: v.assessmentYear,
+    isCorporate: (v.taxpayerType ?? "individual") !== "individual",
+    isSpouseJointSeparate: v.isSpouseJointSeparate ?? false,
+    properties: v.properties,
+  });
+  if (residenceIssue) {
+    ctx.addIssue({
+      code: "custom",
+      message: residenceIssue.message,
+      path: residenceIssue.index === null ? ["isSpouseJointSeparate"] : ["properties", residenceIssue.index, "residenceStatus"],
+    });
+  }
   v.properties.forEach((p, i) => {
     if ((p.exclusionType ?? "none") !== "none") return; // 화면 ⑤·⑧과 같이 — 합산배제 신청 주택에는 두 카드가 없다
     const issue = isIndividual ? section8para4RequirementIssue(p, v.assessmentYear, baseDate) : null;

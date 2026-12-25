@@ -10,6 +10,7 @@
  */
 
 import { differenceInCalendarDays, addDays, startOfDay } from "./utc-date";
+import { todayKstDate } from "@/lib/korean-law/today";
 import {
   LATE_PAYMENT_END_RULE_LABELS,
   resolveLatePaymentPeriod,
@@ -278,7 +279,7 @@ const DAILY_RATE_DENOM = 100_000;
  *
  * ⚠️ **날짜 축을 달력일로 통일한다**(`startOfDay`). 종전에는 구간 채택을 timestamp 비교
  * (`segEnd < segStart`)로 하면서 일수는 `differenceInCalendarDays`(달력일)로 세어 축이 갈려 있었다.
- * 그래서 시각이 섞인 입력(예: `calculationDate` 미지정 시 `new Date()`)에서 산정일수는 1 이상인데
+ * 그래서 시각이 섞인 입력(예: `calculationDate`에 `new Date()`)에서 산정일수는 1 이상인데
  * 구간이 전부 탈락해 `breakdown`이 공집합이 되고 가산세가 0으로 무너졌다.
  */
 function splitByRatePeriods(
@@ -569,7 +570,7 @@ export function calculateDelayedPaymentPenalty(
   input: DelayedPaymentInput,
 ): DelayedPaymentResult {
   const steps: PenaltyStep[] = [];
-  const calcDate = input.actualPaymentDate ?? input.calculationDate ?? new Date();
+  const calcDate = input.actualPaymentDate ?? input.calculationDate ?? todayKstDate(); // 서버는 UTC로 돈다 — 기한과 같은 한국 날짜로 센다
   const period = resolveLatePaymentPeriod(input.paymentDeadline, calcDate);
   const { deadline: deadlineEnd, start: periodStart, end: periodEnd, days: elapsedDays, endRule } = period;
   const noticeEcho = input.unpaidTax > 0 && period.notice ? { notice: period.notice } : {};

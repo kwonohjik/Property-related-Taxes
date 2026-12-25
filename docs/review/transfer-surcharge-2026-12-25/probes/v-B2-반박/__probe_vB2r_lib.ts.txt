@@ -1,0 +1,72 @@
+/** v-B2-반박 공용 — 판정 폼 → 메뉴 route · 계산기 단건 · 다건 · 겸용 (④→⑫→⑭) */
+import { writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+import { buildCaseForm } from "./calc/one-house-rulings/harness";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const SP = "<scratchpad>";
+export const out = (n: string, v: unknown) => writeFileSync(`${SP}/vB2r_${n}.txt`, typeof v === "string" ? v : JSON.stringify(v, null, 1));
+export const SONGPA = "1171010100";
+export const MAPO = "1144010100";
+export async function post(h: (r: NextRequest) => Promise<Response>, body: unknown): Promise<{ status: number; json: J }> {
+  const res = await h(new NextRequest("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}
+export function jform(top: J, asset: J, houses: J[] = []): J {
+  return buildCaseForm({ id: "vb2", docNo: "", docDate: "", basis: "current", today: "2026-12-25", summary: "", bucket: "match",
+    form: { contractTotalPrice: "1800000000", isOneHousehold: true, transferDate: "2026-10-15", ...top,
+      asset: { assetKind: "housing", acquisitionDate: "2013-05-01", regionCode: SONGPA, standardPriceAtTransfer: "1100000000", residencePeriodMonthsAsset: "0", ...asset }, houses } } as J);
+}
+export const row = (id: string, o: J = {}) => ({ id, region: "capital", regionCode: MAPO, officialPrice: "800000000", acquisitionDate: "2016-07-01", acquisitionOrigin: "general", ...o });
+const ev = (e: J) => ({ n: e?.effectiveHouseCount, t: e?.surchargeType, app: e?.surchargeApplicable, xr: (e?.exclusionReasons ?? []).map((x: J) => x.type).join(","), exH: (e?.excludedHouses ?? []).map((x: J) => `${x.houseId}:${x.reason}`).join(",") });
+export const calcForm = (f: J, over: J = {}, assetOver: J = {}): J => {
+  const m = { ...createDefaultTransferFormData(), ...toTransferFormPatch(f, undefined, undefined, "surcharge"), ...over } as J;
+  m.assets = m.assets.map((a: J, i: number) => (i === 0 ? { ...a, fixedAcquisitionPrice: a.fixedAcquisitionPrice || "700000000", expenses: a.expenses || "0", addressJibun: a.addressJibun || "서울 송파구 잠실동 1", ...assetOver } : a));
+  return m;
+};
+export const MIXED = { isMixedUseHouse: true, useEstimatedAcquisition: false, residentialFloorArea: "150", nonResidentialFloorArea: "100", buildingFootprintArea: "100", mixedUseTotalLandArea: "200", mixedZoneType: "general_residential", mixedTransferHousingPrice: "500000000", mixedTransferCommercialBuildingPrice: "100000000", mixedTransferLandPricePerSqm: "2000000", mixedAcqHousingPrice: "350000000", mixedAcqCommercialBuildingPrice: "80000000", mixedAcqLandPricePerSqm: "1500000", mixedCommercialBaseArea: "100", mixedCommercialLocalStdPrice: "90000000" };
+export const mixedForm = (cf: J, over: J = {}): J => withIdentityHousingBuildingStdOnForm({ ...cf, assets: [{ ...cf.assets[0], ...MIXED, ...over }] } as J) as J;
+export async function menu(f: J) {
+  const ve = validateAllSurchargeSteps(f).filter((e: J) => e.severity === "error").map((e: J) => `${e.field}: ${e.message}`);
+  const body = buildMultiHouseSurchargeApiBody(f) as J;
+  const { status, json } = await post(MENU, { ...body, simulation: { acquisitionPrice: 700_000_000, expenses: 0 } });
+  const d = json?.data;
+  if (status !== 200) return { st: status, ve, body, err: JSON.stringify(json).slice(0, 400) } as J;
+  const e = d?.headline?.result;
+  return { st: status, ve, body, ...ev(e), tax: d?.simulation?.withSurcharge?.totalTax, warn: [...(e?.warnings ?? [])], notes: JSON.stringify(d?.headline?.narrative ?? {}), raw: d } as J;
+}
+export const issues = (f: J) => [0, 1, 2, 3, 4, 5].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 110)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 80)}`]; } }).filter((i) => !i.includes("addressJibun"));
+export async function single(cf: J) {
+  const is = issues(cf); const body = buildTransferTaxRequestBody(cf) as J;
+  const { status, json } = await post(SINGLE, body);
+  if (status !== 200) return { st: status, body, is, err: JSON.stringify(json).slice(0, 400) } as J;
+  const r = json.data.result ?? json.data; const e = r.multiHouseSurchargeEvaluation ?? r.multiHouseSurchargeDetail;
+  return { st: status, body, is, ...ev(e), tax: r.totalTax, st2: r.surchargeType, warn: [...new Set([...(e?.warnings ?? []), ...(r.warnings ?? [])])], raw: json.data } as J;
+}
+export async function multi(cf: J) {
+  const body = { taxYear: Number(cf.transferDate.slice(0, 4)), annualBasicDeductionUsed: 0, basicDeductionAllocation: "EARLIEST_TRANSFER", properties: [{ ...buildPropertyPayload(cf), propertyId: "p1", propertyLabel: "p1" }] } as J;
+  const { status, json } = await post(MULTI, body);
+  if (status !== 200) return { st: status, body, err: JSON.stringify(json).slice(0, 400) } as J;
+  const d = json.data; const p = d.properties?.[0] ?? {}; const e = p.multiHouseSurchargeEvaluation ?? p.multiHouseSurchargeDetail;
+  return { st: status, body, ...ev(e), tax: d.totalTax, warn: [...(e?.warnings ?? []), ...(p.warnings ?? [])] } as J;
+}
+export async function mixed(cf: J, over: J = {}, mut?: (b: J) => void) {
+  const f = mixedForm(cf, over); const is = issues(f); const body = buildTransferTaxRequestBody(f) as J; mut?.(body);
+  const { status, json } = await post(SINGLE, body);
+  if (status !== 200) return { st: status, body, is, err: JSON.stringify(json).slice(0, 400) } as J;
+  const r = json.data.result ?? json.data; const e = r.multiHouseSurchargeEvaluation ?? r.multiHouseSurcharge ?? r.multiHouseSurchargeDetail;
+  return { st: status, body, is, ...ev(e), tax: r.total?.totalPayable ?? r.total?.transferTax ?? r.totalTax, warn: r.warnings ?? [], raw: r } as J;
+}
+export const key = (x: J) => x.st !== 200 ? `st${x.st} ${x.err}` : `n${x.n} ${x.t ?? "none"} app${+!!x.app} [${x.xr}] exH[${x.exH}] tax=${x.tax}`;
+export const HEAD = `import { it, vi, beforeEach } from "vitest";`;

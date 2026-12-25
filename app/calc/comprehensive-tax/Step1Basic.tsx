@@ -19,7 +19,11 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import {
   getComprehensiveParams,
   getComprehensiveSelectableYears,
+  HOUSE_COUNT_RATE_ABOLISHED_YEAR,
 } from "@/lib/tax-engine/data/comprehensive-historical";
+import { RESIDENCE_DEDUCTION_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-basic-deduction";
+import { spouseSeparateApplies } from "@/lib/calc/comprehensive-residence";
+import { housingAmendment2027Notices } from "@/lib/tax-engine/comprehensive-amendment-2027-notice";
 import {
   resolveCorporateHousingClass,
   requiredCorporateReqKey,
@@ -112,10 +116,20 @@ function YearLawHintCard({ year, isCorporate }: { year: number; isCorporate: boo
   return (
     <CollapsibleHintCard tone="amber" summary={summary}>
       <div className="space-y-1 text-amber-900 dark:text-amber-200">
-        <p>
-          기본공제: 일반 {formatKRW(params.basicDeductionGeneral)} / 1세대1주택{" "}
-          {formatKRW(params.basicDeductionOneHouse)}
-        </p>
+        {year >= RESIDENCE_DEDUCTION_FIRST_YEAR ? (
+          <>
+            <p>
+              기본공제: 1세대 1주택 거주 14억·비거주 12억 / 부부 공동명의 1주택 각자 거주 9억·비거주 6억 / 그 밖
+              4억 + 5억 × 거주주택 공시가격 비율
+            </p>
+            <p>납세의무: 공시가격 합산액이 1세대 1주택자 14억, 그 밖의 개인 9억을 넘을 때 (개정 종합부동산세법 §7①)</p>
+          </>
+        ) : (
+          <p>
+            기본공제: 일반 {formatKRW(params.basicDeductionGeneral)} / 1세대1주택{" "}
+            {formatKRW(params.basicDeductionOneHouse)}
+          </p>
+        )}
         <p>
           공정시장가액비율 (주택분): {(params.fairMarketRatioHousing * 100).toFixed(0)}%
         </p>
@@ -123,6 +137,17 @@ function YearLawHintCard({ year, isCorporate }: { year: number; isCorporate: boo
           <p>
             세율: 일반(2주택 이하) 0.6%~3.0% / 다주택(조정2주택·3주택+) 1.2%~6.0%
             (종합부동산세법 §9① 구법)
+          </p>
+        ) : year >= HOUSE_COUNT_RATE_ABOLISHED_YEAR ? (
+          <p>
+            세율: 주택 수와 관계없이 0.5%~5.0% (
+            <LawArticleModal legalBasis="종합부동산세법 §9" label="§9①2호" />)
+          </p>
+        ) : year >= 2027 ? (
+          <p>
+            세율: 2주택 이하 0.5%~3.5% / 3주택 이상 12억 초과 중과 2.0%~5.0% (
+            <LawArticleModal legalBasis="종합부동산세법 §9" label="§9①1호" /> — 주택 수
+            자동 적용)
           </p>
         ) : (
           <p>
@@ -142,6 +167,9 @@ function YearLawHintCard({ year, isCorporate }: { year: number; isCorporate: boo
             <LawArticleModal legalBasis="종합부동산세법 §10" label="§10" />)
           </p>
         )}
+        {housingAmendment2027Notices(year, { isCorporate, isOneHouse: true }).map((notice) => (
+          <p key={notice}>{notice}</p>
+        ))}
         {isHousingTransitionalCapYear(year) && (
           <p>
             재산세: 2024.1.1. 전 과세 주택은 2028.12.31.까지 재산세에 종전 지방세법 §122 세부담상한 적용
@@ -189,6 +217,9 @@ export function Step1Basic() {
     formData.properties.some(
       (p) => (p.section8para4Type ?? "none") !== "none" && p.exclusionType === "none",
     );
+  const spouseSeparate =
+    spouseSeparateApplies({ assessmentYear: selectedYear, isCorporate }) && (formData.isSpouseJointSeparate ?? false);
+  const oneHouseDeductionText = selectedYear >= RESIDENCE_DEDUCTION_FIRST_YEAR ? "거주 14억·비거주 12억" : "12억";
   const showSection8para4CreditInput =
     hasSection8para4 && !formData.isOneHouseOwner && !formData.isJointOwnershipSpecialCase;
 
@@ -316,12 +347,22 @@ export function Step1Basic() {
               <p className="font-semibold">
                 적용: {corpBadge.ho} 법인 주택분 특례
               </p>
-              <p>{corpBadge.desc}</p>
+              <p>
+                {corporateClass !== "corporate_special" && selectedYear >= HOUSE_COUNT_RATE_ABOLISHED_YEAR
+                  ? "§9①2호 누진세율(주택 수 무관) · 기본공제 9억 · 세부담상한 적용"
+                  : corpBadge.desc}
+              </p>
               {corporateClass === "corporate_special" && (
                 <p>
-                  세율: 2주택 이하 {(params.corporateRate2HouseOrLess * 100).toFixed(1)}% / 3주택 이상{" "}
-                  {(params.corporateRate3HouseOrMore * 100).toFixed(1)}%
-                  {selectedYear <= 2022 ? " (≤2022 조정 2주택 포함)" : ""}
+                  {selectedYear >= HOUSE_COUNT_RATE_ABOLISHED_YEAR ? (
+                    <>세율: 주택 수와 관계없이 {(params.corporateRate3HouseOrMore * 100).toFixed(1)}%</>
+                  ) : (
+                    <>
+                      세율: 2주택 이하 {(params.corporateRate2HouseOrLess * 100).toFixed(1)}% / 3주택 이상{" "}
+                      {(params.corporateRate3HouseOrMore * 100).toFixed(1)}%
+                      {selectedYear <= 2022 ? " (≤2022 조정 2주택 포함)" : ""}
+                    </>
+                  )}
                 </p>
               )}
               {(corporateClass === "corporate_general" ||
@@ -340,11 +381,15 @@ export function Step1Basic() {
         <ToggleCard
           tone="sky"
           title="1세대 1주택자"
-          description="기본공제 12억 적용 + 고령자·장기보유 세액공제 적용 (§8①1호, §9②)"
+          description={`기본공제 ${oneHouseDeductionText} 적용 + 고령자·장기보유 세액공제 적용 (§8①1호, §9②)`}
           checked={formData.isOneHouseOwner}
           onCheckedChange={(v) => updateFormData({ isOneHouseOwner: v })}
-          disabled={formData.isJointOwnershipSpecialCase ?? false}
-          disabledReason="부부 공동명의 특례(§10의2)와 동시 적용 불가 — §10의2 특례는 1세대1주택자로 보는 의제입니다"
+          disabled={(formData.isJointOwnershipSpecialCase ?? false) || spouseSeparate}
+          disabledReason={
+            spouseSeparate
+              ? "부부 공동명의 1주택 각자 납부와 동시 적용 불가"
+              : "부부 공동명의 특례(§10의2)와 동시 적용 불가 — §10의2 특례는 1세대1주택자로 보는 의제입니다"
+          }
         >
           {/* 1세대1주택자 추가 정보 (ON 시 펼침) */}
           <p className="text-xs text-sky-700 font-medium dark:text-sky-300">
@@ -390,13 +435,17 @@ export function Step1Basic() {
         <ToggleCard
           tone="sky"
           title="부부 공동명의 1주택자 특례 (§10의2)"
-          description="기본공제 12억 + 납세의무자(신청인) 기준 고령자·장기보유 세액공제 의제 적용"
+          description={`기본공제 ${oneHouseDeductionText} + 납세의무자(신청인) 기준 고령자·장기보유 세액공제 의제 적용`}
           checked={formData.isJointOwnershipSpecialCase ?? false}
           onCheckedChange={(v) =>
             updateFormData({ isJointOwnershipSpecialCase: v })
           }
-          disabled={formData.isOneHouseOwner}
-          disabledReason="1세대1주택자와 동시 적용 불가 — §10의2 특례는 1세대1주택자로 보는 의제입니다"
+          disabled={formData.isOneHouseOwner || spouseSeparate}
+          disabledReason={
+            spouseSeparate
+              ? "부부 공동명의 1주택 각자 납부와 동시 적용 불가"
+              : "1세대1주택자와 동시 적용 불가 — §10의2 특례는 1세대1주택자로 보는 의제입니다"
+          }
         >
           {/* 안내 — 지분 합산 · 납세의무자(연도별) · 거주자 · 계속 적용 · §8④ 병용 (집행기준 10의2-5의2-1) */}
           <JointOwnershipGuide assessmentYear={selectedYear} />
@@ -429,6 +478,24 @@ export function Step1Basic() {
             </p>
             <HoldingPeriodHint assessmentYear={selectedYear} />
           </div>
+        </ToggleCard>
+      )}
+
+      {/* 2027 귀속부터 — 부부 공동명의 1주택을 특례 없이 각자 납부 (§8①2호) */}
+      {spouseSeparateApplies({ assessmentYear: selectedYear, isCorporate }) && (
+        <ToggleCard
+          tone="sky"
+          title="부부 공동명의 1주택 — 각자 납부 (§8①2호)"
+          description="특례를 신청하지 않고 부부가 자기 지분만큼 따로 내는 경우 — 기본공제 거주 9억·비거주 6억"
+          checked={spouseSeparate}
+          onCheckedChange={(v) => updateFormData({ isSpouseJointSeparate: v })}
+          disabled={formData.isOneHouseOwner || (formData.isJointOwnershipSpecialCase ?? false)}
+          disabledReason="1세대1주택자·부부 공동명의 특례(§10의2)와 동시 적용 불가"
+        >
+          <p className="text-xs text-muted-foreground">
+            부부가 이 1주택만 소유한 경우입니다. 2단계에서 주택 전체 공시가격과 본인 지분율을 입력하세요 — 결과는 본인
+            한 사람의 세액입니다.
+          </p>
         </ToggleCard>
       )}
 

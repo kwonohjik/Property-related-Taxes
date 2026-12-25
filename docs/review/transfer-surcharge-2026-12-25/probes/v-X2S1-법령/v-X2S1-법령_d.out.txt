@@ -1,0 +1,27 @@
+■ 토지 출자 · 수령 단독 주택1 @2026-07-20
+   st200 세율0.35 가산undefined 호104-1-1/- 유형- 유예false 장특43200000 산출18965000 비과세false 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+   body nbl=false details=null pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2017-06-01","rightsValue":1000000000,"settlementDirection":"receive","settlementAmount":240000000,"settlementSaleDate":"2026-07-20","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMember":false} 총20861500
+■ 토지 출자 · 수령 단독 주택2 @2026-07-20
+   st200 세율0.55 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출62385000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기41160000 경고[] ⑧ 
+   body nbl=false details=null pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2017-06-01","rightsValue":1000000000,"settlementDirection":"receive","settlementAmount":240000000,"settlementSaleDate":"2026-07-20","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMember":false} 총68623500
+■ 토지 출자 · 수령 단독 주택3 @2026-07-20
+   st200 세율0.65 가산0.3 호104-7-3/- 유형multi_house_3plus 유예false 장특0 산출76535000 비과세false 세율배제- 판정[적용true 수3 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기48235000 경고[] ⑧ 
+   body nbl=false details=null pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2017-06-01","rightsValue":1000000000,"settlementDirection":"receive","settlementAmount":240000000,"settlementSaleDate":"2026-07-20","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMember":false} 총84188500
+■ 토지 출자 · 수령 단독 · 폼 isNonBusinessLand=true(낡은 값) 주택1 @2026-07-20
+   st200 세율0.35 가산undefined 호104-1-1/- 유형- 유예false 장특43200000 산출18965000 비과세false 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+   body nbl=false details=null pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2017-06-01","rightsValue":1000000000,"settlementDirection":"receive","settlementAmount":240000000,"settlementSaleDate":"2026-07-20","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMember":false} 총20861500
+■ 토지 출자 · 수령 단독 · body에 직접 true 주택1 @2026-07-20
+   st200 세율0.45 가산0.1 호104-1-8/- 유형non_business_land 유예false 장특43200000 산출28795000 비과세false 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+   body nbl=true details=null pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2017-06-01","rightsValue":1000000000,"settlementDirection":"receive","settlementAmount":240000000,"settlementSaleDate":"2026-07-20","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMember":false} 총31674500
+■ 토지 출자 · 수령 단독 · body에 직접 true 주택2 @2026-07-20
+   st200 세율0.45 가산0.1 호104-1-8/- 유형non_business_land 유예false 장특0 산출48235000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+   body nbl=true details=null pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2017-06-01","rightsValue":1000000000,"settlementDirection":"receive","settlementAmount":240000000,"settlementSaleDate":"2026-07-20","preApprovalExpenses":0,"originalAssetType":"land","receiveOnlyMode":true,"isSuccessorMember":false} 총53058500
+■ 주택 출자 · 수령 단독(대조) 주택2 @2026-07-20
+   st200 세율0.55 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출62385000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기41160000 경고[] ⑧ 
+   body nbl=false details=null pt=redevelopment_apt redev={"subject":"apt","approvalLawBasis":"urban_renovation_art_74","approvalDate":"2017-06-01","rightsValue":1000000000,"settlementDirection":"receive","settlementAmount":240000000,"settlementSaleDate":"2026-07-20","preApprovalExpenses":0,"originalAssetType":"housing","receiveOnlyMode":true,"isSuccessorMember":false} 총68623500
+■ 일반 토지 자산 · 사업용 주택2 @2026-07-20
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예false 장특421200000 산출375786000 비과세false 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+   body nbl=false details=null pt=land redev=null 총413364600
+■ 일반 토지 자산 · 비사업용 주택2 @2026-07-20
+   st200 세율0.52 가산0.1 호104-1-8/- 유형non_business_land 유예false 장특421200000 산출473816000 비과세false 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+   body nbl=true details=null pt=land redev=null 총521197600
