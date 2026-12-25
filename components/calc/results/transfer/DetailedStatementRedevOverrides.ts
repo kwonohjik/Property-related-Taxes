@@ -351,7 +351,9 @@ export function applyRedevelopmentOverrides(
       acqItem.formula = "합계 취득가액 = 양도가액 − 필요경비 − 양도차익 (§166①2호 단계별 의제 구조상 파트 합과 다름). 분할 표시는 인가전(나목 — 종전 취득가액 또는 환산취득가를 평가액 대비 (평가액 − 지급받은 청산금) 비율로 안분)·인가후 분(가목 — 평가액 − 지급받은 청산금)";
       acqItem.legalBasis = "소득세법 시행령 §166①2호 가목·나목 · §166③";
     } else if (redev.successorMemberApplied === true) {
-      acqItem.formula = "합계 취득가액 = 승계 취득가액. 승계조합원은 §166 안분을 하지 않아 「승계조합원 신축APT」 칸의 취득가액을 양도가액에서 단순 차감한다";
+      acqItem.formula = redev.successorMemberDetail?.burdenedGiftExpense?.method
+        ? "합계 취득가액 = 부담부증여 채무비율로 안분한 승계 취득가액(§159①1호). 승계조합원은 §166 안분을 하지 않는다"
+        : "합계 취득가액 = 승계 취득가액. 승계조합원은 §166 안분을 하지 않아 「승계조합원 신축APT」 칸의 취득가액을 양도가액에서 단순 차감한다";
       acqItem.legalBasis = "소득세법 시행령 §162 ① 4호";
     } else {
       acqItem.formula = isRightSubject
@@ -375,7 +377,9 @@ export function applyRedevelopmentOverrides(
       expItem.legalBasis = "소득세법 시행령 §163⑥";
     } else if (redev.successorMemberApplied === true) {
       // 「승계조합원 신축APT」 칸 산식(개산공제·§97②2호 단서 포함)이 곧 합계 산식이다.
-      expItem.formula = "합계 필요경비 = 「승계조합원 신축APT」 칸의 필요경비 (승계조합원은 §166 안분을 하지 않음)";
+      expItem.formula = redev.successorMemberDetail?.burdenedGiftExpense?.method
+        ? "합계 필요경비 = 개산공제 또는 §97②2호 단서의 자본적지출·양도비 (부담부증여 §159 안분 · 승계조합원은 §166 안분을 하지 않음)"
+        : "합계 필요경비 = 「승계조합원 신축APT」 칸의 필요경비 (승계조합원은 §166 안분을 하지 않음)";
       expItem.legalBasis = "소득세법 §97 ①";
     } else {
       // 개산공제는 환산(또는 부담부증여 기준시가) 때만 — 분할 행(`buildRedevExpenseFormula`)과 같은 술어로 가른다.
