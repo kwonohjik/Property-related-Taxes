@@ -26,8 +26,10 @@
 import { describe, it, expect, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST as CALC_POST } from "@/app/api/calc/transfer/route";
+import { POST as MULTI_POST } from "@/app/api/calc/transfer/multi/route";
 import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
-import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
+import { buildPropertyPayload, callMultiTransferTaxAPI } from "@/lib/calc/multi-transfer-tax-api";
+import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
 import { validateMultiSupportedMode } from "@/lib/calc/multi-transfer-tax-validate";
 import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import {
@@ -474,6 +476,43 @@ describe("CR-12 엔진 결과 — 선언 전건 (Q-6)", () => {
   it("[CR-12d] 같은 유형 두 행(§98의9) — 두 행 모두 실린다(종전 `unsold989Detail`은 첫 행뿐)", async () => {
     const r = await runCalc(withForm({ houses: [unsoldRow("u1", "2024-02-01"), unsoldRow("u2", "2024-03-01")] }));
     expect(pick(r).map((d) => d.houseId)).toEqual(["u1", "u2"]);
+  });
+
+  it("[CR-12p] §98의9 2024.3.1. 취득 6.5억 — 계산기 단건·다건 모두 적용 불가 (6억 한도)", async () => {
+    const f = withForm({
+      houses: [row("u", "2024-03-01", {
+        acquisitionPrice: "650000000",
+        exclusiveArea: "84",
+        // 취득 경위 미답 — 「일반 취득」이면 3년 이내 양도라 일시적 2주택(§155①)이 따로 적용된다
+        acquisitionOrigin: undefined,
+        countExclusion: { kind: "reduction", reduction: UNSOLD },
+      })],
+    });
+    const single = await runCalc(f);
+    expect(pick(single)).toEqual([{ id: "unsold_98_9", houseId: "u", isEligible: false }]);
+    expect(single?.isExempt).toBe(false);
+    expect(single?.totalTax).toBeGreaterThan(0);
+
+    const cap: { body?: unknown } = {};
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => {
+      cap.body = JSON.parse(String(init?.body));
+      return { ok: true, json: async () => ({ data: {} }) } as unknown as Response;
+    }));
+    await callMultiTransferTaxAPI(
+      { taxYear: 2024, annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER" } as MultiTransferFormData,
+      [{ propertyId: "p1", propertyLabel: "p1", form: f, completionPercent: 100 }],
+    );
+    vi.unstubAllGlobals();
+    const res = await MULTI_POST(
+      new NextRequest("http://localhost/api/calc/transfer/multi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+        body: JSON.stringify(cap.body),
+      }),
+    );
+    const json = (await res.json()) as { data: { totalTax: number } };
+    expect(res.status, JSON.stringify(json).slice(0, 400)).toBe(200);
+    expect(json.data.totalTax).toBe(single?.totalTax);
   });
 
   it("[CR-12r] 재개발 아파트 양도 — 재개발 분기에서도 실린다", async () => {
