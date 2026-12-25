@@ -190,12 +190,6 @@ describe("반박 검증에서 나온 것 (2026-12-25)", () => {
     expect(limit.limitedDeduction).toBe(0);
   });
 
-  it("상속포기를 켜지 않고 2호 금액만 넣은 뒤 순위 배분 — 같은 재산을 1호에서 다시 빼지 않는다", () => {
-    const items = [item("가", 1 * E, { 자녀: 1 * E }), item("나", 5 * E, { 형제: 5 * E })];
-    const r = run("2026-06-10", [child, sibling], items, { heirWaiverAmount: 5 * E });
-    expect(r.deductionDetail.deductionLimitDetail).toMatchObject({ legateeAmountNonHeir: 0, heirWaiverAmount: 5 * E, ceiling: 95_000_000 });
-  });
-
   it("상속인이 아니게 된 손자녀의 동거 표시만 남아 있으면 4단계가 동거 상속인이 없다고 알린다", () => {
     const house = item("주택", 6 * E, { 손자: 6 * E }, { category: "real_estate_apartment", isCohabitantHouse: true });
     const g = { ...grandchild, isCohabitant: true, cohabitStartDate: "2010-01-01" };
@@ -252,5 +246,12 @@ describe("1단계 안내", () => {
     expect(heirStatusOf(grandchild, [child, grandchild])).toBeNull();
     expect(heirStatusOf(grandchild, [gaveUp(child), grandchild])).toMatchObject({ badge: "상속인" });
     expect(heirStatusOf(card("며느리", "other", { isHeir: false }), [child])).toBeNull();
+    // 「기타」 상속인은 손자녀일 수 있다 — 그러면 할증이 빠진다
+    const cousin = card("사촌", "other", { isHeir: true });
+    for (const heirs of [[gaveUp(child), cousin], [cousin]])
+      expect(heirStatusOf(cousin, heirs)).toEqual({ notice: expect.stringContaining("손자녀를 이 카드로 넣으면 세대생략 할증(상증법 §27)이 빠집니다") });
+    expect(heirStatusOf(cousin, [child, cousin])).toBeNull();
+    const nephew = card("조카", "other", { substituteGroupId: "g", substituteForRelation: "sibling", substituteRole: "descendant" });
+    expect(heirStatusOf(nephew, [gaveUp(child), nephew])).toBeNull();
   });
 });

@@ -237,14 +237,6 @@ export function calcHeirAllocation(
   const nonPayerNaturals = heirs.filter(
     (h) => !isForProfitCorporate(h) && !isInheritanceTaxPayer(h, heirs),
   );
-  // 이들에게 배분한 재산·채무 등은 배부에 넣지 않는다 — 고지용 echo
-  const nonPayerAllocatedHeirIds = nonPayerNaturals
-    .map((h) => h.id)
-    .filter((id) =>
-      [estateByHeir, presumedByHeir, debtPrincipalByHeir, publicChargeByHeir, funeralByHeir, nonTaxableByHeir, notIncludedByHeir].some(
-        (m) => (m.get(id) ?? 0) > 0,
-      ),
-    );
   // 수증자를 고르지 않은 비상속인 행(카드 없음)도 같은 산식 — 상증령 §3①2호(inheritance-allocation-manual-non-heir.ts)
   const manualNonHeir = sumManualNonHeirGifts(priorGifts, nonHeirCreditOfAmounts);
   const nonPayerNaturalGiftTaxBase =
@@ -643,7 +635,6 @@ export function calcHeirAllocation(
     ...(manualNonHeir ? { manualNonHeirGifts: manualNonHeir } : {}),
     indirectDistributionBase: netEstateBase,
     ...netShares.echo,
-    ...(nonPayerAllocatedHeirIds.length > 0 ? { nonPayerAllocatedHeirIds } : {}),
     indirectNumerator,
     computedTaxShareDenominator,
     usedLegalShareFallback,

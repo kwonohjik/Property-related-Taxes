@@ -1,6 +1,7 @@
 /**
  * N-07 — 옛 이력(사위 「기타」 카드에 배분) 복원: 화면에서 막히고, 안내대로 고치면 계산된다.
  *  ① 「관계 변경」으로 수유자 → 배분이 남은 채 계산 ② 자산 카드에서 사위 몫을 지우고 상속인에게 배분 → 다음 단계
+ *  ③ 5단계 금액(§24 2호)만 넣어 둔 후순위 배분 → 자녀 카드의 「상속포기」를 켜면 계산
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextRequest } from "next/server";
@@ -51,7 +52,8 @@ const fetchSpy = vi.fn(async (_url: string, init: { body: string }) => {
   return { ok: res.status === 200, status: res.status, json: async () => json };
 });
 
-async function restore(split: Record<string, number>) {
+const SON_IN_LAW = { id: "s", relation: "other", name: "사위", birthDate: "1975-03-03", gender: "male" };
+async function restore(split: Record<string, number>, third: object = SON_IN_LAW, over: Partial<typeof INITIAL_FORM> = {}) {
   sessionStorage.setItem(
     "inheritanceTaxResumeInput",
     JSON.stringify({
@@ -61,7 +63,7 @@ async function restore(split: Record<string, number>) {
         { id: "a", relation: "child", name: "아들", birthDate: "1975-03-03", gender: "male" },
         { id: "b", relation: "child", name: "딸", birthDate: "1978-03-03", gender: "female" },
         // isHeir 없는 옛 기록 — 복원 때 비상속인으로 정규화된다
-        { id: "s", relation: "other", name: "사위", birthDate: "1975-03-03", gender: "male" },
+        third,
       ],
       estateItems: [
         {
@@ -72,6 +74,7 @@ async function restore(split: Record<string, number>) {
           heirAllocations: Object.entries(split).map(([heirId, amount]) => ({ heirId, amount })),
         },
       ],
+      ...over,
     }),
   );
   render(<InheritanceTaxForm />);
@@ -141,5 +144,31 @@ describe("[N-07] 옛 이력 복원 → 차단 → 고쳐서 계산", () => {
     await next();
     expect(screen.queryByTestId("inheritance-step-error")).toBeNull();
     expect(screen.getByText("비과세·과세가액 불산입 선택")).toBeTruthy();
+  });
+
+  it("③ 후순위 모에게 배분하고 §24 2호 금액만 넣은 기록 — 막히고, 자녀 둘의 「상속포기」를 켜면 모가 세액을 진다", async () => {
+    await restore(
+      { m: 2_400_000_000 },
+      { id: "m", relation: "lineal_ascendant", name: "모", birthDate: "1945-03-03", gender: "female" },
+      { heirWaiverAmount: "2400000000" },
+    );
+    await goStep(4);
+    await click(screen.getByRole("button", { name: "계산하기" }));
+    expect(screen.getByTestId("inheritance-step-error").textContent).toContain("1단계 「상속인 편집」에서 선순위 상속인의 「상속포기」를 켜세요.");
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    await goStep(0);
+    for (const id of ["a", "b"]) {
+      await click(screen.getByTestId(`heir-table-row-${id}`));
+      const dialog = screen.getByRole("dialog", { name: "상속인 편집" });
+      await click(within(dialog).getByRole("switch", { name: /^상속포기/ }));
+      await click(within(dialog).getByRole("button", { name: "닫기" }));
+    }
+    await goStep(4);
+    await click(screen.getByRole("button", { name: "계산하기" }));
+    await waitFor(() => expect(captured.current).not.toBeNull(), { timeout: 8000 });
+    const { result } = captured.current as { result: InheritanceTaxResult };
+    const perHeir = result.heirAllocationResult!.perHeir;
+    expect([perHeir.a.finalTax, perHeir.b.finalTax, perHeir.m.finalTax]).toEqual([0, 0, 774_060_000]);
   });
 });

@@ -5,11 +5,12 @@
 import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { isSubstituteLegatee } from "@/lib/tax-engine/inheritance-legal-share";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export interface HeirStatus {
   /** 표 배지 */
-  badge: string;
+  badge?: string;
   /** 편집 카드 안내 */
   notice?: string;
 }
@@ -17,6 +18,10 @@ export interface HeirStatus {
 export function heirStatusOf(heir: Heir, heirs: readonly Heir[]): HeirStatus | null {
   if (!statutoryHeirIds(heirs).has(heir.id)) return null;
   if (isRenouncedHeir(heir)) return { badge: "상속포기" };
+  if (heir.relation === "other" && heir.substituteGroupId == null)
+    return {
+      notice: `손자녀를 이 카드로 넣으면 세대생략 할증(${INH.GENERATION_SKIP})이 빠집니다 — 손자녀이면 「관계 변경」에서 수유자로 바꾸고 「세대생략 할증 대상」을 켜세요.`,
+    };
   if (heir.relation !== "legatee" || isSubstituteLegatee(heir)) return null;
   return {
     badge: "상속인",

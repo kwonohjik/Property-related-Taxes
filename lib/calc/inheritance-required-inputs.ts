@@ -29,7 +29,9 @@ import { isGiftCreditValueRatioEra } from "@/lib/tax-engine/inheritance-gift-cre
 import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
 import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
 import { isInheritanceTaxPayer } from "@/lib/tax-engine/inheritance-gift-common";
+import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
 import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
 import { INH } from "@/lib/tax-engine/legal-codes";
@@ -352,59 +354,35 @@ export function nonPayerNaturalIds(heirs: readonly Heir[]): Set<string> {
 /** 대습상속인으로 넣었지만 원래 상속순위를 고르지 않아 법정상속분에 들어가지 못한 카드 */
 const isSubstituteRankMissing = (h: Heir) => h.substituteGroupId != null && !h.substituteForRelation;
 
-/** 상속을 받는 배우자가 있는가 */
-const hasHeirSpouse = (heirs: readonly Heir[]) => heirs.some((x) => x.relation === "spouse" && isRealHeir(x));
+/** 카드에 「상속포기」 칸이 있는 관계인가 — 배우자·자녀·직계존속(`isRenouncedHeir`). 형제자매·대습상속인·손자녀 수유자 카드에는 없다 */
+const hasRenounceToggle = (h: Heir) => isRenouncedHeir({ ...h, isHeir: false });
 
-/**
- * 선순위 상속인이 모두 상속을 포기하면 상속인이 되는 후순위 카드 — 직계존속·형제자매·상속인 여부를 켠 「기타」·후순위 대습.
- * 배우자가 있으면 자녀가 모두 포기해도 배우자가 단독상속인이라(대법원 2023.3.23. 2020그42 전원합의체) 해당하지 않는다.
- */
-export function canInheritByRenunciation(h: Heir, heirs: readonly Heir[]): boolean {
-  return isRealHeir(h) && !isSubstituteRankMissing(h) && !hasHeirSpouse(heirs);
-}
-
-/** 상속포기와 관계없이 늘 배분할 수 없는 카드 id — 며느리·사위 등(배분 후보·채무 배지·단계 진행) */
-export function neverPayerIds(heirs: readonly Heir[]): Set<string> {
-  const ids = nonPayerNaturalIds(heirs);
-  for (const h of heirs) if (canInheritByRenunciation(h, heirs)) ids.delete(h.id);
-  return ids;
-}
-
-/**
- * 화면에 상속포기를 적는 칸이 없어, 「상속포기 후순위 상속」 금액(§24 2호)이 후순위에게 배분한 상속재산 이상이면 포기한 것으로 읽는다.
- * 이때 결정세액은 포기를 표시한 계산과 같고 상속인별 배부만 다르다(배부표가 고지한다 — nonPayerAllocatedHeirIds).
- * 영리법인 유증이 있으면 면제세액이 배부 비율을 따라가 결정세액까지 달라지므로 받아들이지 않는다.
- */
-function isRenunciationDeclared(
-  input: { heirs: readonly Heir[]; estateItems?: readonly { heirAllocations?: readonly HeirAllocation[] }[] },
-  waiverAmount: number,
-): boolean {
-  if (waiverAmount <= 0) return false;
-  const nonPayers = nonPayerNaturalIds(input.heirs);
-  const allocatedTo = (match: (h: Heir) => boolean) => {
-    const ids = new Set(input.heirs.filter(match).map((h) => h.id));
-    return (input.estateItems ?? [])
-      .flatMap((it) => it.heirAllocations ?? [])
-      .reduce((sum, a) => (ids.has(a.heirId) ? sum + a.amount : sum), 0);
-  };
+/** 배우자가 포기하지 않은 경우 — 직계존속은 배우자와 함께 상속하는 순위라 판례로만, 그 뒤 순위는 민법 문언으로 상속인이 아니다 */
+function spouseHeirNote(h: Heir, seniors: readonly Heir[]): string {
+  if (h.relation !== "lineal_ascendant") return `배우자가 상속하면 후순위는 상속인이 되지 않습니다(${INH.CIVIL_SPOUSE_RANK}).`;
   return (
-    allocatedTo(isForProfitCorporate) === 0 &&
-    waiverAmount >= allocatedTo((h) => nonPayers.has(h.id) && canInheritByRenunciation(h, input.heirs))
+    "자녀가 모두 포기해도 배우자가 상속하면 배우자가 단독상속인입니다(대법원 2020그42)." +
+    (seniors.some((x) => x.substituteGroupId != null) ? " 대습상속인이 포기한 경우도 같은지는 확인 필요입니다." : "")
   );
 }
 
+/**
+ * 선순위 상속인의 상속포기로 상속인이 된 사람에게 하는 안내 — 지금 상속인인 사람(`computeLegalShares`)이 앞 순위다.
+ * 칸이 없는 앞 순위는 카드를 지운다. 그러면 포기로 받은 재산(§24 2호)을 알 수 없는 경우가 있어 직접 넣게 한다(비우면 공제가 남는다 —
+ * 카드를 지우면 이 안내도 사라지므로 5단계가 다시 알린다: `mayNeedTypedHeirWaiver`).
+ */
 function renouncedSeniorGuide(h: Heir, heirs: readonly Heir[]): string {
   if (!isRealHeir(h)) return "";
-  if (hasHeirSpouse(heirs)) {
-    return (
-      " 상속받는 배우자가 있으면 자녀의 상속포기로 후순위가 상속인이 되지는 않습니다(대법원 2020그42)." +
-      " 배우자도 상속을 포기했으면 아직 계산할 수 없습니다."
-    );
-  }
-  return (
-    " 선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 5단계에서 「상속포기 후순위 상속」 금액을 배분한 재산 이상으로 넣으세요." +
-    (heirs.some(isForProfitCorporate) ? " 영리법인이 유증받은 재산이 있으면 아직 계산할 수 없습니다." : "")
-  );
+  const seniorIds = new Set(computeLegalShares([...heirs]).shares.map((s) => s.heirId));
+  const seniors = heirs.filter((x) => seniorIds.has(x.id));
+  const steps = [
+    seniors.some(hasRenounceToggle) ? "1단계 「상속인 편집」에서 선순위 상속인의 「상속포기」를 켜세요." : "",
+    seniors.some((x) => !hasRenounceToggle(x))
+      ? "「상속포기」 칸이 없는 선순위 상속인은 1단계에서 카드를 지우고, 5단계 「상속포기 후순위 상속」에 자동 반영 금액이 없으면 후순위가 상속받은 재산가액을 넣으세요."
+      : "",
+    seniors.some((x) => x.relation === "spouse") ? spouseHeirNote(h, seniors) : "",
+  ];
+  return ` 선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 ${steps.filter(Boolean).join(" ")}`;
 }
 
 /** 배분할 수 없는 사람을 고치는 방법 — 차단 문구와 배분 화면이 같이 쓴다 */
@@ -418,7 +396,9 @@ export function nonPayerFixGuide(h: Heir, heirs: readonly Heir[]): string {
       : h.isHeir === false
         ? " 상속인이면 같은 창에서 「상속인 여부」나 「대습상속인」을 켜세요."
         : " 대습상속인이면 같은 창에서 「대습상속인」을 켜세요.";
-  return `유증·사인증여 등을 받은 사람이면 1단계 「상속인 편집」의 「관계 변경」에서 수유자로 바꾸세요.${heirToggle}${renouncedSeniorGuide(h, heirs)}`;
+  // 「기타」로 넣은 손자녀는 상속인이 돼도 세대생략 할증(§27)이 붙지 않는다
+  const grandchild = heirToggle && " 손자녀이면 수유자로 바꾼 뒤 「세대생략 할증 대상」도 켜세요.";
+  return `유증·사인증여 등을 받은 사람이면 1단계 「상속인 편집」의 「관계 변경」에서 수유자로 바꾸세요.${grandchild}${heirToggle}${renouncedSeniorGuide(h, heirs)}`;
 }
 
 const NON_PAYER_RELATION: Partial<Record<Heir["relation"], string>> = {
@@ -437,18 +417,13 @@ export interface NonPayerAllocationIssue {
 /**
  * 상속인·수유자가 아닌 사람에게 금액을 배분한 항목 — 자산·채무(공과금·장례비 포함)·추정상속재산·비과세(불산입 포함).
  * 추정상속재산은 가산액이 있을 때만 본다 — 가산액이 0이면 엔진이 배분을 읽지 않고 화면에도 배분 칸이 없다.
- * 후순위 카드(`canInheritByRenunciation`)는 상속포기로 읽히면(`isRenunciationDeclared`) 막지 않는다. 그 금액 칸은 5단계라 1~4단계 진행 검사는
- * `beforeWaiverInput`으로 이들을 미루고, 계산 직전 ⑧과 ⑫가 본다.
  */
 export function nonPayerAllocationIssues(
   input: Partial<Pick<InheritanceTaxInput, "estateItems" | "debtItems" | "presumedItems" | "exemptions" | "deathDate">> & {
     heirs: readonly Heir[];
-    deductionInput?: Pick<InheritanceDeductionInput, "heirWaiverAmount">;
   },
-  opts: { beforeWaiverInput?: boolean } = {},
 ): NonPayerAllocationIssue[] {
-  const allowJunior = opts.beforeWaiverInput || isRenunciationDeclared(input, input.deductionInput?.heirWaiverAmount ?? 0);
-  const ids = allowJunior ? neverPayerIds(input.heirs) : nonPayerNaturalIds(input.heirs);
+  const ids = nonPayerNaturalIds(input.heirs);
   if (ids.size === 0) return [];
   const issues: NonPayerAllocationIssue[] = [];
   const check = (

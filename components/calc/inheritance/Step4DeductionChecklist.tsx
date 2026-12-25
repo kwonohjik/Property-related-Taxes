@@ -17,6 +17,7 @@
  *  - feedback_tailwind_static_tone_mapping: dynamic `bg-${tone}` 금지 → Record 정적 매핑
  */
 
+import { mayNeedTypedHeirWaiver } from "@/lib/calc/section24-suggest";
 import { cn } from "@/lib/utils";
 import {
   AUTO_KEYS,
@@ -386,6 +387,15 @@ export function Step4DeductionChecklist({
               />
             ))}
         </div>
+        {/* 넣은 금액은 칩이 켜져 있을 때만 엔진에 간다(InheritanceTaxForm typedHeirWaiver) */}
+        {heirWaiverAutoAmount === 0 &&
+          !(isManualItemActive(form, "heirWaiver") && manualItemHasValue(form, "heirWaiver")) &&
+          mayNeedTypedHeirWaiver(form.heirs) && (
+          <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="heir-waiver-manual-note">
+            앞 순위였던 형제자매·대습상속인이 상속을 포기해 상속인이 된 경우에는 자동으로 계산하지 못합니다. 「상속포기 후순위 상속」을 켜고 후순위가
+            상속받은 재산가액을 넣으세요. 비워 두면 공제 한도에서 빠지지 않습니다.
+          </p>
+        )}
       </div>
 
       {/* 그룹 C — 세액공제 (violet) */}
