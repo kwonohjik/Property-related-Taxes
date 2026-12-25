@@ -48,6 +48,9 @@ import {
 import { pickRateBasisFacts } from "./transfer-rate-holding-basis";
 import { runBurdenedGiftStep } from "./transfer-tax-burdened-gift-step";
 import { resolveSurchargeExclusionByReduction } from "./transfer-reductions/income-deduction-router";
+import { expropriation5hoStatus } from "./surcharge-expropriation-5ho";
+import { expropriationAcquisitionDate } from "./public-expropriation-reduction";
+import { expropriationLandAcquisitionDate } from "./public-expropriation-reduction";
 import { withSurchargeExclusionRegime } from "./transfer-reductions/income-deduction-router";
 import { buildSurchargeExclusionStep } from "./transfer-reductions/income-deduction-router";
 import { isFallbackSurchargeCandidate } from "./transfer-tax-surcharge-predicate";
@@ -342,7 +345,7 @@ export function runSurchargeAndLandSteps(
   nonBusinessLandJudgment: ReturnType<typeof runNonBusinessLandStep>["nonBusinessLandJudgment"];
   effectiveInput: TransferTaxInput;
 } {
-  // STEP 0.45: 차감형 감면주택(§99의3·§99·§98의8) 중과 배제 선판정 — 소령 §167의3①5호·§167의10①2호.
+  // STEP 0.45: 차감형 감면주택(§99의3·§99·§98의8)·§77 수용 감면주택 중과 배제 선판정 — 소령 §167의3①5호·§167의10①2호.
   // 적격 시 양도 주택에 isTaxSpecialExemption 주입 → 기존 중과 엔진 경로로 배제 (D-11 자동화).
   //
   // 입력은 원본 `input` 기준 — STEP 4.6 본판정(resolveIncomeDeduction(input, ...))과 동일하게 맞춘다.
@@ -375,6 +378,17 @@ export function runSurchargeAndLandSteps(
       : undefined,
     // 조특법 §129② — 미등기면 STEP 4.6이 감면을 막는다. 같은 게이트로 «감면되는 주택»도 아니다 (NH-58).
     isUnregistered: input.isUnregistered,
+    // SR1225-60 — §77 세액감면. 취득일·미등기·겹친 감면 선택은 STEP 8 감면 계산과 같은 `input`·같은 함수로 본다.
+    expropriation5ho: expropriation5hoStatus(input.reductions, {
+      transferDate: input.transferDate,
+      acquisitionDates: [expropriationAcquisitionDate(input), expropriationLandAcquisitionDate(input)],
+      // 물건 전체 가액(`totalPropertyTransferPrice`)이 있으면 그 값과 견준다 — `ownershipRatio`가 없는 본문(API 직접 호출)도 같다.
+      //   1세대1주택 단위 카드만 그 칸이 주택 + 부수토지 합계액으로 덮여 있어(`applyOneHouseUnitPrice`) 카드 자신의 양도가액을 쓴다.
+      enteredTransferPrice: input.transferPriceApportioned
+        ? undefined
+        : input.oneHouseUnitPriced ? input.transferPrice : (input.totalPropertyTransferPrice ?? input.transferPrice),
+      isUnregistered: input.isUnregistered,
+    }),
   });
 
   const multiHouseSurchargeResult = runMultiHouseSurchargeStep(

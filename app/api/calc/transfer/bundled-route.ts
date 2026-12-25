@@ -420,7 +420,10 @@ export function calculateBundledTransfer(
   // 축 B(같은 물건 지분 분할 — 한 사람이 나눠 취득해 전부 양도)는 서버가 다자산 구성에서 도출해 표시한다(#11 — 공유와 구별).
   const markSole = (it: TransferTaxItemInput): TransferTaxItemInput =>
     isFullFractionalBundle ? { ...it, soleSplitAcquisition: true } : it;
-  const items: TransferTaxItemInput[] = itemsRaw.map(markSole);
+  // SR1225-60 — 기준시가 안분 방식의 양도가액은 입력값이 아니다(전액 수용이어도 보상액 합계와 다르다).
+  const markApportioned = (it: TransferTaxItemInput): TransferTaxItemInput =>
+    isActualMode || isFullFractionalBundle ? it : { ...it, transferPriceApportioned: true };
+  const items: TransferTaxItemInput[] = itemsRaw.map(markSole).map(markApportioned);
   const gbCarryoverUnits = toGbCarryoverUnits(gbCarryoverDrafts, items, markSole);
 
   // (6) 다건 엔진 호출

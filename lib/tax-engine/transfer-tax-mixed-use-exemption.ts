@@ -135,6 +135,8 @@ export function judgeMixedUseOneHouseExemption(
   surchargeDeemedOneHouseSource: string | undefined;
   /** `surchargeDeemedOneHouseBy155`가 상속 제외에 기댄 ⑥·⑧ 2중첩인가 — 중과 상세 고지(#16) */
   surchargeDeemedRestsOnInheritedExclusion: boolean;
+  /** SR1225-61 — 혼인 의제가 상속주택 제외 위에 섰는가(단건 `resolveSurchargeDeemedOneHouseDetail`과 같은 값) */
+  surchargeMergeRestsOnInheritedExclusion: boolean;
   /** 4호 슬롯 재판정 값 — `article155SpecialHouses` 미전달이면 undefined(route 값 유지) */
   surchargeUnavoidableOutsideCapitalSlot: boolean | undefined;
   /** 구 영 §167의11①1호 인용 범위 — §156의2③④·§156의3②③ 직접 경로(E-14f · 단건 `resolveSurchargeDeemedOneHouseDetail`과 같은 값) */
@@ -729,6 +731,7 @@ export function judgeMixedUseOneHouseExemption(
       ? undefined
       : (deemedOneHouseBy155 ?? inheritedDeemed ?? specialDeemed?.basis ?? (rentalResidence?.deemed ? "long_term_rental_residence" : undefined) ?? cultural155Deemed ?? rightDeemed?.basis),
     surchargeDeemedRestsOnInheritedExclusion: !surchargeBlocked && cultural155Deemed !== undefined && inheritedExcludedCount > 0,
+    surchargeMergeRestsOnInheritedExclusion: !surchargeBlocked && deemedOneHouseBy155 === "marriage_merge" && inheritedExcludedCount > 0,
     // #16 — 영 §167의10①4호 슬롯의 주택 수는 ① 요소와 같은 제외 후 값이다(route가 원시 수로 만든 boolean을 대체한다).
     surchargeUnavoidableOutsideCapitalSlot:
       special155Facts?.unavoidableOutsideCapitalHouse && isOneHouseholdForHouseCount

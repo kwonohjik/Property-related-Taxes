@@ -369,7 +369,7 @@ export function determineSurchargeExclusion(
    */
   _regulatedAreaHistory: RegulatedAreaHistory | null,
   excludedHouseIds: Set<string>,
-  /** #2a: 오케스트레이터 Step 1.5에서 §167의3⑨ 차감이 적용됐는지 — 배제 2(§155⑤) 오염 방지 */
+  /** #2a: 오케스트레이터 Step 1.5에서 §167의3⑨ 차감이 적용됐는지 — 2023.2.28. 전 양도의 합가 의제 판정이 갈린다(SR1225-61 · `resolveDeemedAfterSubtraction`) */
   marriageSubtractionApplied: boolean,
   /**
    * `effectiveHouseCount` 중 산입된 조합원입주권·분양권 수(E-14c) — 의제 배제 호를 가른다

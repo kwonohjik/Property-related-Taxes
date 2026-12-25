@@ -166,7 +166,8 @@ describe("단건 — 국세 가산율만 바뀌면 지방소득세는 그대로�
     check(before, calculateTransferTax(i, nbl28));
   });
   it("감면이 있으면 국세 감면세액의 10%를 뺀다", () => {
-    const i = house2({ reductions: [{ type: "public_expropriation", cashCompensation: 700_000_000, bondCompensation: 0, businessApprovalDate: D("2020-01-01") }] as TransferTaxInput["reductions"] });
+    // SR1225-60 — 전액 §77이면 5호로 중과가 빠진다. 중과가 남는 대토보상 혼합으로 잰다.
+    const i = house2({ reductions: [{ type: "public_expropriation", cashCompensation: 400_000_000, bondCompensation: 0, businessApprovalDate: D("2020-01-01") }, { type: "replacement_land_comp", transferCause: "public_expropriation", cashCompensation: 0, replacementLandComp: 300_000_000, businessApprovalDate: D("2020-01-01") }] as TransferTaxInput["reductions"] });
     const r = withRelief(() => calculateTransferTax(i, rates));
     expect(r.reductionAmount).toBeGreaterThan(0);
     expect(r.localIncomeTax).toBe(Math.floor((272_560_000 - r.reductionAmount) / 10));
@@ -207,7 +208,8 @@ describe("다건 — 비교과세(§104⑤ · 지방세법 §103의3⑥)를 국�
     expect(r.calculatedTax).toBe(154_060_000);
   });
   it("감면이 있으면 지방 세액으로 경로를 다시 고르고 확인 필요를 알린다", () => {
-    const red = [{ type: "public_expropriation", cashCompensation: 200_000_000, bondCompensation: 0, businessApprovalDate: D("2020-01-01") }] as TransferTaxInput["reductions"];
+    // SR1225-60 — 전액 §77이면 5호로 중과가 빠진다. 중과가 남는 대토보상 혼합으로 잰다.
+    const red = [{ type: "public_expropriation", cashCompensation: 100_000_000, bondCompensation: 0, businessApprovalDate: D("2020-01-01") }, { type: "replacement_land_comp", transferCause: "public_expropriation", cashCompensation: 0, replacementLandComp: 100_000_000, businessApprovalDate: D("2020-01-01") }] as TransferTaxInput["reductions"];
     const items = [item("H", { transferPrice: 200_000_000, acquisitionPrice: 0, reductions: red }), plainLand("L", 200_000_000, "2027-06-01")];
     const r = withRelief(() => agg(2027, items));
     expect(r.reductionAmount).toBeGreaterThan(0);
