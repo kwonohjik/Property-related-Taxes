@@ -631,6 +631,13 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
 
+  {
+    // TAX_CREDIT.FILING_CREDIT_REPORTED_BASE — 과소신고 신고세액공제의 신고분 기준. KoreanLaw MCP 현행(시행 2026.10.1.) 실독 2026-12-25
+    id: "TAX_CREDIT.FILING_CREDIT_REPORTED_BASE",
+    citation: "상증령 §65의2",
+    keywords: ["신고세액공제", "이내에 신고한 과세표준에 대한 각각의 산출세액을 말한다"],
+    keywordMode: "ALL",
+  },
   // ── 상증령 §68②·③ 연부연납 가업상속재산분 — KoreanLaw MCP 현행(시행 2026.10.1.) 실독 2026-12-25 ──
   {
     id: "TAX_CREDIT.INSTALLMENT_FAMILY_BUSINESS_SHARE",

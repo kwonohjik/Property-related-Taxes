@@ -11,6 +11,7 @@
  * ② 공제금액: 실제 적용 공제액 한 칸 (현행 서식 주택 ②는 미리 인쇄된 금액 없는 빈칸 — 사용자 결정)
  */
 
+import { isAmountCapped } from "@/components/calc/results/comprehensive-result/OneHouseCredit2027";
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes";
 import { FilingNotesFrame } from "@/components/calc/results/shared/FilingAnnotationList";
@@ -259,7 +260,12 @@ export function ComprehensiveFilingFormBuppyo5Sub({ result }: Props) {
       {/* 서식 밖 설명 — 「신고서 항목 주석」(2026-12-18 · 신고서 양식은 항목명·금액만). 인쇄 쪽 나눔을 지키려 서식 페이지 끝에 둔다 */}
       <FilingNotesFrame testId="comp-b5sub-filing-annotations">
         <p className="text-micro">※ 주택만 기재 (토지 행은 빈칸)</p>
-        <p className="text-micro" data-testid="comp-b5sub-note-one-house-rate">※ ⑪ 1세대1주택자 세액공제액 — {fmtPct(d.oneHouseDeductionRate)} 적용</p>
+        <p className="text-micro" data-testid="comp-b5sub-note-one-house-rate">※ ⑪ 1세대1주택자 세액공제액 — {fmtPct(d.oneHouseDeductionRate)} 적용{d.oneHouseDeduction && isAmountCapped(d.oneHouseDeduction) ? `, 한도 ${fmtKRW(d.oneHouseDeduction.amountCap ?? 0)}원` : ""}</p>
+        {d.housingDeduction2027?.exceedsThreshold === false && (
+          <p className="text-micro" data-testid="comp-b5sub-note-threshold">
+            ※ ④ 공시가격 합산액이 직전연도 납세의무 기준({fmtKRW(d.housingDeduction2027.threshold ?? 0)}원) 이하라 과세표준을 0으로 적었습니다.
+          </p>
+        )}
         {hasSpecialRate && (
           <p className="text-micro" data-testid="comp-b5sub-note-special-rate">
             ※ ⑦ 재산세 상당액에는 직전연도 1세대 1주택 특례세율({PROPERTY.ONE_HOUSE_SPECIAL})이 적용되었습니다. ⑧·⑨는 표준세율입니다.

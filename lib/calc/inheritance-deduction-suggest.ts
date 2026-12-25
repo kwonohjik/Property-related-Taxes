@@ -29,7 +29,10 @@ import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/in
 import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import { gcd } from "@/lib/tax-engine/inheritance-legal-share";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { cohabitHouseholdRequirement } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { isCohabitDeductionEligibleHeir } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
+import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
+import { deductsCohabitSecuredDebt } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import type {
   DebtItem,
   DonorRelation,
@@ -617,7 +620,7 @@ export function deriveCohabitHouseStdPrice(
   /** 상속개시일 — 평가기준일 (getValuatedAmount와 같은 값) */
   deathDate?: string,
 ): DeductionSuggestion & { securedDebt: number } {
-  const houses = estateItems.filter((i) => i.isCohabitantHouse === true);
+  const houses = estateItems.filter(isCohabitHouseItem);
   const hasCohabitantChild = hasCohabitDeductionHeir(heirs, deathDate);
 
   if (houses.length === 0) {
@@ -656,7 +659,7 @@ export function deriveCohabitHouseStdPrice(
   }
 
   // §23의2① "담보된 피상속인 채무" = 저당 등 담보권 설정 채무(임대보증금 제외).
-  const securedDebt = h.mortgageAmount ?? 0;
+  const securedDebt = deductsCohabitSecuredDebt(deathDate) ? (h.mortgageAmount ?? 0) : 0;
 
   const breakdown: string[] = [
     `상속주택가액: ${formatKrw(houseValue)}원`,
@@ -667,7 +670,7 @@ export function deriveCohabitHouseStdPrice(
   const notes: string[] = [];
   if (!hasCohabitantChild) {
     notes.push(
-      "ⓘ 동거로 표시된 자녀 상속인이 없습니다 — §23의2 10년 동거·무주택 요건을 확인하세요.",
+      `ⓘ 동거로 표시된 자녀 상속인이 없습니다 — §23의2 10년 동거와 ${cohabitHouseholdRequirement(deathDate)} 요건을 확인하세요.`,
     );
   }
 

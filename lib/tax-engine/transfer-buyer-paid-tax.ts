@@ -34,6 +34,8 @@ export interface BuyerPaidTaxAddition {
   largerSolution?: number;
   /** 부담세액에 든 농어촌특별세 — 있을 때만 */
   ruralSurtaxIncluded?: number;
+  /** 매매대금으로는 장기거주 1세대1주택 기본공제(소득세법 §103① 단서)를 볼 주택이었는데 합산 양도가액이 30억원을 넘어 대상에서 빠졌다 — 고지용 */
+  longResidencePriceExceeded?: true;
 }
 
 /** 전부 합산 적용 시작일 — 회신일(「새로운 해석 이후 양도분」) */

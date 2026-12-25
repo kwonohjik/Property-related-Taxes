@@ -8,13 +8,13 @@
  * 순수 함수. DB 직접 호출 없음.
  */
 
-import { longResidenceAppliedNotice, mergeAmendment2027Notices } from "./data/amendment-2027-notice";
 import { buildBundleBurdenedGiftWhole } from "./transfer-tax-aggregate-burdened-gift";
 import { withCardAcquisitions } from "./transfer-tax-aggregate-burdened-gift";
 import {
   parseRatesFromMap,
   type CalculationStep,
 } from "./transfer-tax";
+import { mayHaveFiledWithRelief } from "./transfer-amendment-2027";
 import { computeAmendment } from "./transfer-tax-amendment";
 import { resolveUnpaidTax } from "./transfer-tax-unpaid-tax";
 import { computeRuralSurtaxDelayedPenalty, ruralSurtaxDelayedPenaltyStep } from "./transfer-tax-rural-surtax-penalty";
@@ -40,7 +40,7 @@ import {
   unitIdOf,
   type BasicDeductionUnits,
 } from "./transfer-tax-aggregate-basic-units";
-import { lthdConversionStartEcho, resolveDisplayAcquisitionAndExpense, resolveLthdPartsEcho } from "./transfer-tax-aggregate-display-echo";
+import { filingDisplayEcho, lthdConversionStartEcho, resolveDisplayAcquisitionAndExpense } from "./transfer-tax-aggregate-display-echo";
 import { computeSettlement } from "./transfer-tax-settlement";
 import { TRANSFER } from "./legal-codes";
 import { applyRate } from "./tax-utils";
@@ -79,8 +79,8 @@ import type {
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
 import { surchargeHouseholdHasCountedRight, surchargeReliefEcho } from "./transfer-tax-rate-clause";
 import { basicDeductionFormula } from "./long-residence-basic-deduction";
-import { reductionBasicWithCap, withLongResidenceExcess } from "./transfer-tax-aggregate-long-residence";
-import { filedAnswersDifferNotice, labeledReliefNotices, SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
+import { aggregateLawChangeNotices, reductionBasicWithCap, withLongResidenceExcess } from "./transfer-tax-aggregate-long-residence";
+import { filedAnswersDifferNotice, SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
 
 /**
  * 기본공제 배분 전략 → 화면 라벨.
@@ -223,8 +223,6 @@ export function computeAggregateOnce(
   const reducibleGroups =
     allocationAxis === "EARLIEST_TRANSFER" ? sameDayReducibleRateGroups(units.eligible, availableThisCalc) : [];
 
-  const lawChangeNotices = mergeAmendment2027Notices(labeledReliefNotices(assetRecords));
-
   /** M-4 배분부터 끝까지 — 동순위 순서(`TieCandidate`)만 바꿔 다시 돌릴 수 있게 감싼다. `steps`·`warnings`는 호출마다 사본이다. */
   const finishWith = (
     { tieRank, reducibleRank }: TieCandidate,
@@ -237,7 +235,7 @@ export function computeAggregateOnce(
       : allocateBasicDeduction(units.eligible, availableThisCalc, allocationAxis, tieRank, reducibleRank);
   const general = foldBasicUnitAllocation(assetRecords, units, allocation);
   // §103① 단서 — 일반분을 배분한 뒤 장기거주주택의 남은 소득에서 초과분을 뺀다.
-  const { allocatedBasic, partBasic, excess: longResidenceBasic, partExcess } = withLongResidenceExcess(assetRecords, taxableAfterReduction, general, input.annualBasicDeductionUsed);
+  const { allocatedBasic, partBasic, excess: longResidenceBasic, partExcess, outcome: longResidence } = withLongResidenceExcess(assetRecords, taxableAfterReduction, general, input.annualBasicDeductionUsed);
   const longResidenceTotal = longResidenceBasic.reduce((s, v) => s + v, 0);
   const totalBasicDeduction = allocatedBasic.reduce((s, v) => s + v, 0);
   /**
@@ -559,7 +557,7 @@ export function computeAggregateOnce(
   // correctionKind ?? "amend" 내부 분기(refund면 computeRefundClaim 자동 호출).
   // NH-39 — 농특세 총액이 확정된 뒤에 부른다(농특세 정정 별도 줄).
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, determinedTaxBeforePenalty, ruralSurtaxAll, local.basisDelta)
+    ? computeAmendment(input.amendment, determinedTaxBeforePenalty, ruralSurtaxAll, local.basisDelta, mayHaveFiledWithRelief(input.properties))
     : undefined;
 
   // M-11: 예정신고 기납부세액 정산 (소득세법 §111③) — 항상 실행(P??0).
@@ -684,17 +682,7 @@ export function computeAggregateOnce(
       ...(r.item.inheritanceIncidentalCost ? { inheritanceIncidentalCost: r.item.inheritanceIncidentalCost } : {}),
       ...lthdConversionStartEcho(r.singleInput, r.result),
       // [echo] 신고서 표가 단건과 같은 분기를 하도록 파생 입력을 그대로 실어 보낸다(세액 불변).
-      filingDisplay: {
-        estimatedBase: r.result.estimatedBase,
-        estimatedDeduction: r.result.estimatedDeduction,
-        swapApplied: r.result.swapApplied,
-        commercialEstimatedAcquisition:
-          r.result.commercialBuildingValuationDetail?.estimatedAcquisitionTotal,
-        commercialEstimatedDeduction:
-          r.result.commercialBuildingValuationDetail?.estimatedDeductionTotal,
-        lthdHoldingPart: resolveLthdPartsEcho(r.result).holding,
-        lthdResidencePart: resolveLthdPartsEcho(r.result).residence,
-      },
+      filingDisplay: filingDisplayEcho(r),
       // [echo] §166 분할 열 게이트용 (표시 전용 — 세액 불변). 결과탭 코드리뷰 #080 ③.
       redevelopmentDetail: r.result.redevelopmentDetail,
       // [echo] 자산별 부담부증여 §159 명세 — 연간 합산만. 묶음(`burdenedGiftWholeInfo`)은 물건 전체 1건(`burdenedGift`)이 맡는다(타입 주석 · V-BG1).
@@ -723,7 +711,7 @@ export function computeAggregateOnce(
     };
   });
 
-  const noticesOut = longResidenceTotal > 0 ? mergeAmendment2027Notices([lawChangeNotices, [longResidenceAppliedNotice(longResidenceTotal, reductionAmount > 0)]]) : lawChangeNotices;
+  const noticesOut = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0);
   return {
     properties,
     // 축 B × 부담부증여 — 물건 전체 §159 1건 (표시 전용, M-0.5)

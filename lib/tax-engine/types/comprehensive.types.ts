@@ -34,9 +34,10 @@ export type {
 import type {
   AlternativeHousingOutcome,
   HousingDeduction2027Detail,
+  OneHousePeriodCredit,
   ResidenceStatus,
 } from "./comprehensive-residence.types";
-export type { AlternativeHousingOutcome, HousingDeduction2027Detail, ResidenceStatus };
+export type { AlternativeHousingOutcome, HousingDeduction2027Detail, OneHousePeriodCredit, ResidenceStatus };
 
 // ============================================================
 // -1. 납세의무자 유형 (종합부동산세법 §9②)
@@ -372,6 +373,8 @@ export interface ComprehensiveTaxInput {
   // ── 1세대1주택자 세액공제 (isOneHouseOwner 또는 §10의2 특례 적용 시) ──
   birthDate?: Date;        // 생년월일 (고령자 공제 계산용)
   acquisitionDate?: Date;  // 취득일 (장기보유 공제 계산용)
+  /** 해당 주택의 보유기간 중 거주한 만 연수 (§9⑧, 2027 귀속부터 — 2026 이전은 무시) */
+  oneHouseResidenceYears?: number;
 
   // ── 과세 기준 ──
   assessmentYear: number;         // 과세연도 (과세기준일 = 해당연도 6월 1일)
@@ -422,6 +425,10 @@ export interface OneHouseDeductionResult {
   seniorAmount: number;       // 고령자 공제액 = floor(base × seniorRate 안분 후)
   longTermAmount: number;     // 장기보유 공제액 = deductionAmount − seniorAmount
   isMaxCapApplied: boolean;   // 80% 상한 적용 여부
+  /** 2027 귀속부터 — 기간 공제 근거와 금액 한도(§9⑤ 단서). 2026 이전은 없음 */
+  period?: OneHousePeriodCredit;
+  amountCap?: number;
+  amountBeforeCap?: number;
   /**
    * §8④ 의제 시 §9⑦⑨ 공시가격 안분 비율 echo (결과뷰 산식 표시용 — 미적용 시 undefined).
    * deduction = floor(base × main/total × combinedRate)

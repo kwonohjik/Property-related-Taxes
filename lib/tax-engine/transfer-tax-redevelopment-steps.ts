@@ -96,6 +96,7 @@ export function runRedevelopmentGainSteps(
     residencePeriodMonths: input.residencePeriodMonths,
     priorHouseResidenceMonths: input.redevelopment!.priorHouseResidenceMonths,
     newHouseResidenceMonths: input.redevelopment!.newHouseResidenceMonths,
+    carriedResidenceMonths: input.carryoverRateResidence?.building,
     isSuccessorRightToMoveIn: input.isSuccessorRightToMoveIn,
     ...(burdenedGift ? successorBurdenedGiftEstimateOf(input, burdenedGift) : successorEstimateOf(input)),
     ownershipRatio: input.ownershipRatio,
@@ -404,6 +405,7 @@ export function runRedevelopmentGainSteps(
     redevelopment: input.redevelopment!,
     isOneHouseSingle: isOneHouseForTable2,
     residencePeriodMonths: input.residencePeriodMonths,
+    carriedResidenceMonths: input.carryoverRateResidence?.building,
     isSuccessorRightToMoveIn: input.isSuccessorRightToMoveIn,
     transferDate: input.transferDate,
   });

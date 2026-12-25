@@ -38,7 +38,11 @@
 import { INH } from "./legal-codes";
 import { passbookPeriod } from "./passbook-withdrawal";
 import { isRealIsoDate } from "./utc-date";
+import { computeLegalShares } from "./inheritance-legal-share";
+import { isSubstituteLegatee } from "./inheritance-legal-share";
+import { substituteRankMissingIssue } from "./inheritance-legal-share";
 import type {
+  Heir,
   PresumedInheritanceItem,
   PresumedInheritanceItemResult,
   PresumedRowPeriod,
@@ -211,6 +215,26 @@ export function emptyEstateIssue(
     (it) => it.amountWithin1Y + it.amountWithin2Y > 0 || (it.rows?.length ?? 0) > 0,
   );
   return hasAmount ? null : EMPTY_ESTATE_MESSAGE;
+}
+
+/**
+ * 세대생략 수유자(손자녀)는 있는데 상속인이 없고, 과세가액에 더하는 추정상속재산이 있으면 오류 문구 — ⑧·단계 진행·⑫가 같은 술어를 쓴다.
+ * 추정상속재산은 상속인이 받은 것으로 추정하는 재산이라, 상속인이 없으면 아무도 받지 않은 것이 되어 세대생략 할증이 0원으로 나왔다
+ * (배분을 비웠을 때뿐 아니라 0원으로 배분했을 때도). 손자녀가 있으면 그 부모(피상속인의 자녀)가 빠졌거나 대습상속이라 반드시 채울 수 있다.
+ */
+export function presumedWithoutHeirIssue(
+  presumed: readonly PresumedInheritanceItem[] | undefined,
+  heirs: readonly Heir[],
+  deathDate: string | undefined,
+): string | null {
+  if (!heirs.some((h) => h.isGenerationSkipBeneficiary) || computeLegalShares([...heirs]).shares.length > 0) return null;
+  // 「수유자 + 대습상속」으로 넣은 옛 이력은 대습상속인으로 바꾸라는 문구(inheritance-validate-substitute.ts)가 맡는다
+  if (heirs.some(isSubstituteLegatee)) return null;
+  if (!(presumed ?? []).some((it) => evaluatePresumedItem(it, deathDate).addedAmount > 0)) return null;
+  return (
+    substituteRankMissingIssue(heirs) ??
+    `추정상속재산은 상속인이 상속받은 것으로 추정하는데(${INH.PRESUMPTION}) 상속인이 없습니다. 손자녀의 부모(피상속인의 자녀)를 1단계에 넣고, 상속을 포기했으면 「상속포기」를 켜세요. 부모가 상속개시 전에 사망했거나 상속결격이면 부모를 넣지 말고 손자녀 카드에서 「대습상속」을 켜세요.`
+  );
 }
 
 /** 금액이나 명세가 들어 있는가 — 빈 항목에는 이유 문구를 띄우지 않는다 */

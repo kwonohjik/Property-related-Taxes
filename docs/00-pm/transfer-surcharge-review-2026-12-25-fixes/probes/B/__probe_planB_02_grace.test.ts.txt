@@ -1,0 +1,40 @@
+/** SR-49 · SR-112 · SR-117 · SR-118 · SR-143 — 고치기 전 관측 */
+import { it } from "vitest";
+import { HOUSE, mk, run, issues, line, other, logger, type J } from "./__probe_planB_lib";
+const log = logger("02_grace");
+const GN = { regionCode: "1168010600", addressJibun: "서울특별시 강남구 역삼동 1", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "500000000", actualSalePrice: "1000000000", standardPriceAtTransfer: "700000000" };
+const da = (o: J = {}) => ({ contractDate: "2026-04-20", isLandPermitTarget: false, permitApplicationDate: undefined, permitGranted: false, depositReceiptConfirmed: true, ...o });
+const na = (o: J = {}) => ({ contractDate: "2026-07-20", isLandPermitTarget: true, permitApplicationDate: "2026-05-08", permitGranted: true, depositReceiptConfirmed: true, ...o });
+const show = async (name: string, a: J, td: string, form: J = {}, houses = [other("h1")]) => { const f = mk({ asset: HOUSE({ ...GN, ...a }), houses, td, form }); const x = await run(f); log(`${name}: ${line(x, /유예|경과조치|지정지역|확인/)} iss=${JSON.stringify(issues(f))}`); return x; };
+const GH = { regionCode: "4146310100", addressJibun: "경기도 용인시 기흥구 구갈동 1" };
+it("SR-49 표 밖 조정대상지역", async () => {
+  await show("기흥 다목 입력 없음 08-10", GH, "2026-08-10");
+  for (const [n, c, ad] of [["기흥", "4146310100", "경기도 용인시 기흥구 구갈동 1"], ["구리", "4131010100", "경기도 구리시 갈매동 1"], ["동탄구", "4159710100", "경기도 화성시 동탄구 능동 1"]] as [string, string, string][]) {
+    await show(`${n} 다목 계약 04-20 양도 08-10`, { regionCode: c, addressJibun: ad }, "2026-08-10", { gracePeriod: da() });
+    await show(`${n} 다목 08-20`, { regionCode: c, addressJibun: ad }, "2026-08-20", { gracePeriod: da() });
+    await show(`${n} 다목 08-21`, { regionCode: c, addressJibun: ad }, "2026-08-21", { gracePeriod: da() });
+    await show(`${n} 나목 신청 05-08 계약 07-20 양도 08-31`, { regionCode: c, addressJibun: ad }, "2026-08-31", { gracePeriod: na() });
+    await show(`${n} 나목 09-09`, { regionCode: c, addressJibun: ad }, "2026-09-09", { gracePeriod: na() });
+    await show(`${n} 나목 09-10`, { regionCode: c, addressJibun: ad }, "2026-09-10", { gracePeriod: na() });
+  }
+  await show("기흥 11호(대조 경로) 08-10", GH, "2026-08-10", { sellingHouseExclusion: { ...(mk({ asset: HOUSE(GN), td: "2026-08-10" }) as J).sellingHouseExclusion, saleDepositReceived: true, saleContractDate: "2026-04-20" } });
+  await show("강남 다목(대조) 08-20", {}, "2026-08-20", { gracePeriod: da() });
+  await show("강남 다목(대조) 08-21", {}, "2026-08-21", { gracePeriod: da() });
+}, 60000);
+it("SR-117 경계", async () => {
+  await show("강남 나목 신청 05-09 계약 06-01 양도 09-09", {}, "2026-09-09", { gracePeriod: na({ permitApplicationDate: "2026-05-09", contractDate: "2026-06-01" }) });
+  await show("강남 나목 신청 05-10", {}, "2026-09-09", { gracePeriod: na({ permitApplicationDate: "2026-05-10", contractDate: "2026-06-01" }) });
+  await show("강남 다목 계약 05-09 양도 08-20", {}, "2026-08-20", { gracePeriod: da({ contractDate: "2026-05-09" }) });
+  await show("강남 다목 계약 05-10 양도 08-20", {}, "2026-08-20", { gracePeriod: da({ contractDate: "2026-05-10" }) });
+}, 60000);
+it("SR-118 가목 근거", async () => {
+  for (const td of ["2022-05-10", "2024-06-03", "2026-02-26", "2026-02-27", "2026-05-09"]) await show(`강남 2주택 ${td}`, {}, td);
+}, 60000);
+it("SR-112 2017 구간", async () => {
+  for (const td of ["2017-08-02", "2017-08-03", "2017-12-31", "2018-03-31", "2018-04-01"]) for (const n of [1, 2]) { const x = await show(`강남 ${n + 1}주택 ${td}`, { acquisitionDate: "2010-01-01" }, td, {}, ["h1", "h2"].slice(0, n).map((id) => other(id, { acquisitionDate: "2012-03-01" }))); log(`   evaluation=${JSON.stringify(x.r?.multiHouseSurchargeEvaluation ?? null).slice(0, 300)} 전체W=${JSON.stringify(x.notices).slice(0, 300)}`); }
+}, 60000);
+it("SR-143 위기취득 × 지구 미선택", async () => {
+  const S = (acq: string, inD?: boolean) => ({ regionCode: "4128111100", addressJibun: "경기도 고양시 덕양구 삼송동 20", regionInDesignatedDistrict: inD, acquisitionDate: acq, fixedAcquisitionPrice: "410000000", actualSalePrice: "920000000", standardPriceAtTransfer: "560000000" });
+  for (const acq of ["2008-10-15", "2010-10-15", "2014-10-15"]) for (const inD of [undefined, true, false]) { const x = await show(`삼송 취득 ${acq} 지구=${inD}`, S(acq, inD), "2019-11-20"); log(`   지구 문구=${JSON.stringify((x.notices ?? []).filter((w: string) => /지구/.test(w)))} 장특사유=${x.r?.lthdExclusionReason}`); }
+  for (const acq of ["2010-10-15", "2014-10-15"]) for (const td of ["2020-06-24", "2020-06-29"]) { const x = await show(`화성 진안동 취득 ${acq} ${td}`, { ...S(acq), regionCode: "4159510100", addressJibun: "경기도 화성시 병점구 진안동 1", regionInDesignatedDistrict: undefined }, td); log(`   화성 문구=${JSON.stringify((x.notices ?? []).filter((w: string) => /화성시/.test(w)))}`); }
+}, 60000);

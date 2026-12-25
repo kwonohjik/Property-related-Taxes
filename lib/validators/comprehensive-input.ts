@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { requiredCorporateReqKey } from "@/lib/tax-engine/comprehensive-corporate-class";
 import { rentalExclusionInfoSchema } from "./comprehensive-rental-info";
-import { RESIDENCE_STATUSES, residenceInputIssue } from "@/lib/calc/comprehensive-residence";
+import { RESIDENCE_STATUSES, priorResidenceIssue, residenceInputIssue, residenceYearsIssue } from "@/lib/calc/comprehensive-residence";
 import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { countsAsNormalHouse } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { rateCountExclusionIssue } from "@/lib/tax-engine/comprehensive-rate-count-requirements";
@@ -411,6 +411,9 @@ export const comprehensiveTaxInputSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "YYYY-MM-DD 형식이어야 합니다." })
     .optional(),
 
+  /** 해당 주택의 보유기간 중 거주한 만 연수 (§9⑧, 2027 귀속부터 — 1세대1주택자·부부 특례는 필수: 하단 superRefine) */
+  oneHouseResidenceYears: z.number().int().min(0).max(120).optional(),
+
   /**
    * 과세연도 (과세기준일 = 해당연도 6월 1일)
    * 예: 2024 → 과세기준일 2024-06-01
@@ -476,6 +479,10 @@ export const comprehensiveTaxInputSchema = z.object({
       priorSection8Para4Value: z.number().int().nonnegative().optional(),
       /** 직전 건물·부속토지 시가표준액 안분 (사례6) — 당해와 독립(시가표준액 연도 변동). */
       appurtenantSplit: appurtenantSplitSchema.optional(),
+      /** 직전연도 6월 1일 현재 거주 여부 — priorHouseValues 인덱스 정합 (2028 귀속부터 필수: 하단 superRefine) */
+      priorHouseResident: z.array(z.boolean()).optional(),
+      /** 직전연도 6월 1일까지 거주한 만 연수 (2028 귀속부터 · 직전연도 1세대1주택자 필수) */
+      residenceYears: z.number().int().min(0).max(120).optional(),
     })
     .optional(),
 
@@ -608,6 +615,32 @@ export const comprehensiveTaxInputSchema = z.object({
       code: "custom",
       message: residenceIssue.message,
       path: residenceIssue.index === null ? ["isSpouseJointSeparate"] : ["properties", residenceIssue.index, "residenceStatus"],
+    });
+  }
+  const yearsIssue = residenceYearsIssue({
+    assessmentYear: v.assessmentYear,
+    isCorporate: !isIndividual,
+    isOneHouseSelected: v.isOneHouseOwner || (v.isJointOwnershipSpecialCase ?? false),
+    residenceYears: v.oneHouseResidenceYears,
+    acquisitionDate: v.acquisitionDate,
+    assessmentDate: baseDate,
+  });
+  if (yearsIssue) ctx.addIssue({ code: "custom", message: yearsIssue, path: ["oneHouseResidenceYears"] });
+  const priorIssue = priorResidenceIssue({
+    assessmentYear: v.assessmentYear,
+    isCorporate: !isIndividual,
+    usesPriorYearAuto: v.previousYearAuto !== undefined,
+    isPriorOneHouse: v.previousYearAuto?.isOneHouseOwner ?? false,
+    priorResident: v.properties.map((_, i) => v.previousYearAuto?.priorHouseResident?.[i]),
+    priorResidenceYears: v.previousYearAuto?.residenceYears,
+    residenceYears: v.oneHouseResidenceYears,
+    acquisitionDate: v.previousYearAuto?.acquisitionDate,
+  });
+  if (priorIssue) {
+    ctx.addIssue({
+      code: "custom",
+      message: priorIssue.message,
+      path: ["previousYearAuto", priorIssue.index === null ? "residenceYears" : "priorHouseResident"],
     });
   }
   v.properties.forEach((p, i) => {

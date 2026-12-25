@@ -42,6 +42,11 @@ export function buyerPaidTaxNotices(e: BuyerPaidTaxAddition): string[] {
     out.push(
       `매수자 부담세액에 농어촌특별세 ${won(e.ruralSurtaxIncluded!)}원을 넣었습니다. 농어촌특별세를 양도가액에 더하는지 직접 다룬 해석은 찾지 못했으니 확인이 필요합니다.`,
     );
+  if (e.longResidencePriceExceeded)
+    out.push(
+      "매매대금은 30억원 이하지만 매수자 부담세액을 더한 양도가액이 30억원을 넘어 장기거주 1세대1주택 기본공제 2,500만원의 대상이 아닙니다(소득세법 §103① 단서). " +
+        "기본공제는 연 250만원으로 계산했습니다.",
+    );
   return out;
 }
 

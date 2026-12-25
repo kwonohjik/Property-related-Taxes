@@ -227,6 +227,12 @@ describe("비사업용 토지(배율 초과분)가 섞인 주택", () => {
     const { parts } = resolveSplitAwareTax(ctx(100_000_000, 0.9)).splitPartDetail!;
     expect(parts.map((p) => p.allocatedBasicDeduction)).toEqual([2_500_000, 10_000_000]);
   });
+  it("토지만 본인이고 증축으로 늘어난 토지가 섞인 주택 — 통산으로 소득이 줄면 비율로 가른다", () => {
+    // 토지분 소득 4천만(과세차익 2억 − 80%) 중 늘어난 몫 1억 − 80% = 2천만. 통산 뒤 2천만이면 그 절반
+    const split = { land: { gain: 500_000_000, taxableGainAfterProration: 200_000_000, longTermDeduction: 160_000_000 }, building: { gain: 0, taxableGainAfterProration: 0, longTermDeduction: 0 }, extensionLandPart: { addedArea: 1, withinLimitArea: 5, gain: 100_000_000 } } as unknown as Parameters<typeof nonHousingIncomeOf>[1];
+    const input = house({ selfOwns: "land_only", buildingOwnerSameHousehold: true });
+    expect([nonHousingIncomeOf(40_000_000, split, input), nonHousingIncomeOf(20_000_000, split, input)]).toEqual([20_000_000, 10_000_000]);
+  });
   it("단건 = 자산 1건 다건(국세 · 지방)", () => {
     for (const o of [{}, { isNonBusinessLand: true, nonBusinessLandAreaRatio: 0.3 }, { isNonBusinessLand: true, nonBusinessLandAreaRatio: 0.9 }, { annualBasicDeductionUsed: 7_000_000 }] as Partial<TransferTaxInput>[]) {
       const s = run(o);

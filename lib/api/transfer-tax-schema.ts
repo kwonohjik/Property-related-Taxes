@@ -223,6 +223,12 @@ export const propertySchema = z
     // 겸용 안분 기준·감가상각·건물 귀속 양도비는 단건 겸용 전용(Q-2) — 주 자산 겸용에 컴패니언이 붙으면 막는다.
     if (companions.length > 0) refineMixedSaleSplitSingleOnly(data.mixedUse ?? undefined, ctx, ["mixedUse"]);
     refineBundleParcels(data, companions, ctx);
+    // 축 B(같은 물건 지분 분할)인가 — 명시 플래그(⑬ — 사용자의 선택)가 있으면 그것, 없으면(종전 클라이언트) 본문 모양 추론. 함께 양도 묶음의 전 자산이 지분이면
+    // 모양만으로는 축 B와 구분되지 않는다(2026-10-18 — 계획서 `transfer-companion-all-fractional-distinct-assets.plan.md`).
+    const primaryIsFractional = data.totalPropertyTransferPrice !== undefined;
+    const fullFractionalBundle =
+      data.fractionalSplitBundle ??
+      (primaryIsFractional && companions.every((c) => c.totalPropertyTransferPrice !== undefined));
     companions.forEach((c, i) => {
       refineMixedSaleSplitSingleOnly(c.mixedUse ?? undefined, ctx, ["companionAssets", i, "mixedUse"]);
       refineUnregisteredSelfFarming(c.isUnregistered, c.reductions, ctx, ["companionAssets", i, "reductions"]);
@@ -285,7 +291,7 @@ export const propertySchema = z
       // 거주 개월 일반 상한 — 주 자산(`refineHouseholdRequiredInputs`)·단건 겸용과 같은 leaf. 겸용 컴패니언은 연수(× 12)로 받는다.
       //   화면은 컴패니언 거주를 받지 않아(거주 위젯은 주 자산만 · 변환이 컴패니언 주택의 거주를 싣지 않음) API 직접 호출만 닿는다 — ⑧ 짝 불필요(계획서 `companion-residence-cap-api.plan.md`).
       const isMixedCompanion = c.assetKind === "mixed_use_house";
-      const residenceMsg = residenceMonthsOverflowIssue({ ...c, propertyType: isMixedCompanion ? "mixed-use-house" : c.assetKind, transferDate: data.transferDate });
+      const residenceMsg = residenceMonthsOverflowIssue({ ...c, propertyType: isMixedCompanion ? "mixed-use-house" : c.assetKind, transferDate: data.transferDate }, { isShare: fullFractionalBundle });
       if (residenceMsg) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -311,12 +317,6 @@ export const propertySchema = z
       // 자동 계산되므로 검증 면제. 함께양도 묶음에 지분 자산이 섞인 경우는 면제하지 않는다 — 그 자산도 계약서 가액·안분 키를
       // 가져야 하고(④가 100% 입력 × 지분율로 싣는다), 면제하면 route 안분이 500(actual)·양도가액 0(apportioned)이 된다
       // (2026-10-10 실측). route `isFullFractionalBundle`과 같은 판정.
-      // 명시 플래그(⑬ — 사용자의 선택)가 있으면 그것, 없으면(종전 클라이언트) 본문 모양 추론. 함께 양도 묶음의 전 자산이 지분이면
-      // 모양만으로는 축 B와 구분되지 않는다(2026-10-18 — 계획서 `transfer-companion-all-fractional-distinct-assets.plan.md`).
-      const primaryIsFractional = data.totalPropertyTransferPrice !== undefined;
-      const fullFractionalBundle =
-        data.fractionalSplitBundle ??
-        (primaryIsFractional && companions.every((c) => c.totalPropertyTransferPrice !== undefined));
       /**
        * 부담부증여 자산은 양도가액을 §159가 정한다 — 계약서 가액·안분 키를 요구하지 않는다(⑧과 같은 술어 · `burdenedGiftBundleKind` JSDoc).
        * 컴패니언은 `burdenedGiftInfo` 존재로 판정한다(`transfer-tax-schema-companion-refines.ts`와 같은 규율).

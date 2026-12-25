@@ -1,0 +1,46 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { runSingle, runMulti } from "./calc/_helpers/single-multi-route-parity";
+import { mk, row, land, out, type J } from "./__probe_planE_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const F = "r01.txt";
+const rB = () => row("B", "2013-01-01"), rC = () => row("C", "2015-01-01"), rD = () => row("D", "2016-01-01");
+async function m(label: string, forms: J[]) {
+  const r = await runMulti(forms); const d = (r.json.data ?? {}) as J;
+  out(F, { label, st: r.status, calc: d.calculatedTax, method: d.comparedTaxApplied, local: d.localIncomeTax,
+    loss: (d.lossOffsetTable ?? []).map((l: J) => [l.fromPropertyId, l.toPropertyId, l.amount, l.scope]),
+    props: r.props.map((p: J) => [p.rateGroup, p.taxBaseShare, p.appliedRate, p.surchargeRate]), w: (d.warnings ?? []).map((w: string) => w.slice(0, 40)) });
+}
+it("SR-30", async () => {
+  const A = (td = "2021-05-20") => mk("A", "2014-01-01", td, "1000000000", "500000000", [rB(), rC(), rD()]);
+  const B = (td = "2021-07-20") => mk("B", "2013-01-01", td, "900000000", "500000000", [rC(), rD()]);
+  await m("30a A→B", [A(), B()]); await m("30a B→A", [B(), A()]);
+  const a = (td = "2021-05-20") => mk("A", "2014-01-01", td, "500000000", "700000000", [rB(), rC(), rD()]);
+  const l = (td = "2021-09-10") => land("L", td, "800000000", "400000000");
+  await m("30c 차손 A→B→토지", [a(), B(), l()]); await m("30c B→A→토지", [B(), a(), l()]);
+  // 대조 — 2020년(모두 2021.6.1. 전): 수정 뒤에도 같아야 한다
+  await m("X 2020 차익 A→B", [A("2020-05-20"), B("2020-07-20")]); await m("X 2020 차익 B→A", [B("2020-07-20"), A("2020-05-20")]);
+  await m("X 2020 차손", [a("2020-05-20"), B("2020-07-20"), l("2020-09-10")]);
+  // 대조 — 2021년 둘 다 6.1. 이후 차손
+  await m("X 2021 하반기 차손", [a("2021-06-20"), B(), l()]);
+}, 60000);
+it("SR-86", async () => {
+  const H = (id: string, acq: string, td: string, sale: string, h: J[]) => mk(id, acq, td, sale, "300000000", h);
+  for (const [td, n] of [["2019-06-15", 1], ["2019-06-15", 2], ["2020-01-01", 1], ["2018-12-31", 1]] as [string, number][]) {
+    const acq = td < "2019-02-01" ? "2018-05-01" : td < "2019-12-01" ? "2018-11-01" : "2019-05-01";
+    const hs = () => [row("X", "2013-01-01"), row("Y", "2015-01-01")].slice(0, n);
+    await m(`86 ${td} ${n + 1}주택`, [H("A", acq, td, "600000000", hs()), H("B", acq, td, "400000000", hs())]);
+  }
+}, 60000);
+it("SR-86 단건 분리취득(두 파트 모두 1년 미만) 2019", async () => {
+  const SPLIT = { hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "200000000", buildingAcquisitionPrice: "100000000", landSplitMode: "actual", landTransferPrice: "500000000", buildingTransferPrice: "200000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "200000000", acquisitionArea: "100", transferArea: "100" };
+  for (const td of ["2019-06-15", "2020-01-10"]) {
+    const la = td < "2020" ? "2018-09-01" : "2019-04-01", ba = td < "2020" ? "2018-11-01" : "2019-06-01";
+    const f = mk("A", ba, td, "700000000", "300000000", [row("X", "2013-01-01")], {}, { ...SPLIT, landAcquisitionDate: la });
+    const s = await runSingle(f); const d = ((s.json.data as J)?.result ?? s.json.data ?? {}) as J;
+    out(F, { label: `86 단건 분리 ${td}`, st: s.status, err: s.status === 200 ? undefined : JSON.stringify(s.json).slice(0, 300), calc: d.calculatedTax, det: d.determinedTax, local: d.localIncomeTax, rate: d.appliedRate, parts: d.splitPartDetail ? Object.keys(d.splitPartDetail) : null });
+  }
+}, 60000);

@@ -16,6 +16,7 @@ import { buildSplitLthdSubFormulas } from "./transfer-tax-split-display";
 import { landHoldingResidenceCapNotice } from "./transfer-land-holding-residence-notice";
 import { resolveLandHoldingResidence } from "./transfer-land-holding-residence";
 import type { CalculationStep } from "./types/transfer.types";
+import type { TransferTaxInput } from "./types/transfer.types";
 import { TRANSFER } from "./legal-codes/transfer";
 import { applyRateFraction } from "./tax-utils";
 import { LTHD_HOLDING_STEP_LABEL, LTHD_RESIDENCE_STEP_LABEL } from "./transfer-tax-lthd-steps";
@@ -68,17 +69,19 @@ export function buildRentalLthdParts(args: {
 
 /**
  * 토지를 건물보다 **나중에** 취득한 주택의 토지 파트 거주 — 표2 거주분 공제율에 쓰는 거주 연수와 직접 입력 상한 사실(`resolveLandHoldingResidence` — 일반 경로 split 분기와 같은 leaf).
- * 걸리지 않으면(토지가 먼저·같은 날·소유자 분리·분리 계산 없음) 둘 다 없다 — 종전 계산(자산 단위 거주 연수).
+ * 걸리지 않으면(토지가 먼저·같은 날·소유자 분리·분리 계산 없음) 둘 다 없다 — 종전 계산(자산 단위 거주 연수). 배우자 이월과세의 증여 전 거주가 토지에서 상한된 경우는 싣는다.
  */
 export function rentalLandHoldingResidence(
-  input: Parameters<typeof resolveLandHoldingResidence>[0],
+  input: Parameters<typeof resolveLandHoldingResidence>[0] & Pick<TransferTaxInput, "carryoverRateResidence">,
   splitDetail: SplitGainResult | undefined,
 ): { landLiveYears?: number; landCap?: { directMonths: number; cappedMonths: number; landHoldingMonths: number } } {
   if (!splitDetail) return {};
   const res = resolveLandHoldingResidence(input, splitDetail.selfOwns ?? "both");
-  if (!res.applies) return {};
+  // 배우자 이월과세 — 토지에 더하는 증여 전 거주는 토지 보유기간으로 상한해 건물과 다를 수 있다(일반 경로 split 분기와 같은 값).
+  const carried = input.carryoverRateResidence ?? { land: 0, building: 0 };
+  if (!res.applies && carried.land === carried.building) return {};
   return {
-    landLiveYears: Math.floor(res.months / 12),
+    landLiveYears: Math.floor((res.months + carried.land) / 12),
     ...(res.capped ? { landCap: { directMonths: input.residencePeriodMonths, cappedMonths: res.months, landHoldingMonths: res.landHoldingMonths! } } : {}),
   };
 }

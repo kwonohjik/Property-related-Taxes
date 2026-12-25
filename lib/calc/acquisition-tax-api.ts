@@ -43,6 +43,7 @@ import { isLuxuryReductionExcluded } from "@/lib/tax-engine/acquisition-surcharg
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 import type { HouseCountInput, OwnedHouseInfo as EngineOwnedHouseInfo, RightAsset, OfficeAsset, PendingAcquisition } from "@/lib/tax-engine/house-count/types";
 import { resolveHouseCount } from "@/lib/tax-engine/house-count/index";
+import { matchingNonRealtyKind, nonRealtyKindRequired } from "@/lib/tax-engine/acquisition-non-realty-rate";
 import { isAcquiredHouseExclusionCause } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 
 // ============================================================
@@ -325,6 +326,8 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
 
   // 시행령 §22 비영리사업자(§11①2호 단서 2.8%) — 비영리법인 선택 시만 보인다(Step0). 다른 취득자로 바꾼 뒤 남은 값은 보내지 않는다
   if (form.acquiredBy === "nonprofit" && form.isNonprofitBusinessOperator) body.isNonprofitBusinessOperator = true;
+  // 차량·기계장비·선박·항공기 종류(§12①) — 물건을 바꾸거나 간주취득으로 바꾼 뒤 남은 값은 보내지 않는다
+  if (nonRealtyKindRequired(form)) body.nonRealtyKind = matchingNonRealtyKind(form.propertyType, form.nonRealtyKind);
 
   // ─── 주택 관련 ───
   if (isHousing) {

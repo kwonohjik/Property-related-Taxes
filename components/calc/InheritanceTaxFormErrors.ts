@@ -5,9 +5,12 @@
  * 여기는 필드 라벨·API 오류 포매팅·단계별 필수값 수집만 맡는다(순수 함수 · leaf).
  */
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
+import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
+import { cohabitMedicalUnanswered } from "@/lib/calc/inheritance-required-inputs";
+import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs";
 import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
 import { validateCryptoFields } from "@/lib/calc/inheritance-validate";
@@ -116,6 +119,7 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   actualFilingDate: "실제 신고일",
   priorAssessmentNotified: "과세표준 결정 통지",
   isUnderReported: "과소신고 여부",
+  reportedTaxBase: "신고한 과세표준",
   isUnfiled: "무신고 여부",
 
   // ── heirSchema
@@ -207,6 +211,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     // 사전증여 수증자인 수유자의 피상속인과의 관계(§53) — 칸이 이 단계 수유자 카드에 있다. 최종 ⑧과 같은 술어
     const kinshipErr = inheritancePriorGiftsLegateeKinshipError(form.priorGifts, form.heirs);
     if (kinshipErr) errors.push(kinshipErr);
+    // 동거하지 못한 사유 「요양」의 질병 요건 — 칸이 이 단계 상속인 카드에 있다. 최종 ⑧·⑫와 같은 술어
+    const medicalErr = cohabitMedicalUnanswered(form.heirs, form.deathDate || undefined);
+    if (medicalErr) errors.push(medicalErr.message);
     // 옛 이력의 세대생략 할증 전역 입력 — 칸(지우기 버튼)이 이 단계에 있다. 계산 직전 폼 검사와 같은 술어·문구
     const legacyGenSkipErr = legacyGlobalGenerationSkipError(form);
     if (legacyGenSkipErr) errors.push(legacyGenSkipErr);
@@ -246,7 +253,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       {
         cohabitHouseStdPrice: parseAmount(form.cohabitHouseStdPrice),
         cohabitDirectAmount: parseAmount(form.cohabitDirectAmount),
-        cohabitHouseRightType: form.estateItems.find((i) => i.isCohabitantHouse === true)
+        cohabitHouseRightType: form.estateItems.find(isCohabitHouseItem)
           ?.cohabitHouseRightType,
       },
       form.decedentType,
@@ -255,6 +262,8 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     // §15 상속추정 시기 — 최종 validateInheritanceTaxInput·⑫와 같은 술어
     const presumedEraErr = presumedEraIssue(form.deathDate || undefined, form.presumedItems.length);
     if (presumedEraErr) errors.push(presumedEraErr);
+    const presumedHeirErr = presumedWithoutHeirIssue(form.presumedItems, form.heirs, form.deathDate || undefined);
+    if (presumedHeirErr) errors.push(presumedHeirErr);
     const passbookErr = passbookEchoIssue(form.deathDate || undefined, form.presumedItems);
     if (passbookErr) errors.push(passbookErr);
     for (const it of form.presumedItems) {

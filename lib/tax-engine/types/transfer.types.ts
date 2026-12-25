@@ -9,6 +9,7 @@
  */
 
 import type { GiftHouseholdBasis } from "../one-house/gift-household-basis";
+import type { CarryoverRateResidence } from "../one-house/spouse-carryover-residence";
 import type { SurchargeApplication } from "../transfer-tax-surcharge-predicate";
 import type { FbImputedTerms, FbSliceGains } from "../family-business-lthd-slices";
 import type {
@@ -920,6 +921,13 @@ export interface TransferTaxInput {
    * 시나리오는 파트 취득일을 증여자 취득일로 치환하므로 「토지가 건물보다 나중 취득」 날짜 비교가 원 입력과 달라진다 — 토지 보유기간 중 거주 규칙(`transfer-land-holding-residence.ts`)을 걸지 않고 종전 계산을 유지한다.
    */
   landHoldingResidenceSkip?: boolean;
+  /**
+   * 해결자 전용 내부 입력(와이어 아님) — 배우자 이월과세를 적용한 시나리오에서 표2 **거주기간별 공제율**에만 더하는 증여 전 거주 개월(`one-house/spouse-carryover-residence.ts` · 사전-2022-법규재산-0523).
+   * 비과세 거주요건·표2 대상 판정은 `giftHouseholdBasis`가 같은 개월을 이미 더하고, 장기거주 기본공제(§103① 단서)는 읽지 않는다.
+   */
+  carryoverRateResidence?: CarryoverRateResidence;
+  /** 해결자 전용 내부 입력(와이어 아님) — 위 개월이 미답일 때만, 세대 보유 시작일부터 전부 거주했다고 가정한 개월. 확인 필요 고지의 반사실 계산만 읽는다. */
+  carryoverRateResidenceIfLived?: CarryoverRateResidence;
   /**
    * ⚠️ 엔진 내부 전달용 — 주택·건물 부담부증여 × 토지·건물 취득일 다름(`bgPartDatesDiffer`) 또는 소유자 분리(`bgOwnerSplitOf` — 비소유 파트 0)에서 부담부증여 단계가 싣는 §159 파트 값.
    * `calcSplitGain`이 다시 안분하지 않고 그대로 쓴다(설계서 `bg-house-building-split.design.md` §5.1). 와이어(⑫)에는 없다.
@@ -1949,6 +1957,13 @@ export interface TransferTaxInput {
     /** 짝 주택이 이월과세 §97의2②2호로 배제됐는가 — 부수토지도 따른다(F-13 Q-4) */
     carryoverOneHouseExcluded: boolean;
     /**
+     * 짝 주택(건물)을 배우자에게 증여받았는가 — 증여 전 같은 세대 거주(`priorResidenceMonths`)는 짝 주택의 이월과세 적용 여부와 무관한 세대의 사실이다. 카드의 표2 대상 판정에 더하고,
+     * 카드 자신이 이월과세를 적용하면 거주기간별 공제율에도 더한다(사전-2022-법규재산-0523 「해당 지분」 · `spouse-carryover-residence.ts`).
+     * - `donorAcquisitionDate`: 짝 주택이 이월과세를 **적용한** 계산일 때만 — 카드의 표2 보유연수를 이날부터 센다(법 §95④ 단서). 세율 기산(`houseAcquisitionDate`)은 바꾸지 않는다.
+     * - `maxPriorResidenceMonths`: 짝 주택이 미적용이고 개월이 미답일 때만 — 칸의 상한. 카드가 확인 필요를 고지한다(적용한 짝 주택은 주택 카드가 고지한다).
+     */
+    houseSpouseGift?: { giftDate: Date; priorResidenceMonths: number; donorAcquisitionDate?: Date; maxPriorResidenceMonths?: number };
+    /**
      * 짝 주택의 장특 표2 「1주택」 축(주택 수 제외 반영 후 1주택 ∨ §155 의제 — `lthdTable2OneHouseAxis`).
      * 부수토지 카드는 자기 원시 주택 수(주 자산 주택 수 복제본)가 아니라 이 값으로 표2 대상을 본다(S08-5 —
      * 「소득세법 시행령」 §159의4 괄호·§95② 단서 「이에 딸린 토지를 포함한다」). 미주입이면 종전(카드 자기 판정).
@@ -2081,8 +2096,11 @@ export interface TransferTaxInput {
 
   /** 장기거주 1세대1주택 기본공제(§103① 단서) 요건 답 — 비우면 모름(초과분 미적용 + 고지) */
   longResidenceFacts?: import("../long-residence-basic-deduction").LongResidenceFacts;
-  /** 겸용 파트 카드가 잃는 사실 — 물건 전체(상가 포함) 양도가액과 부담부증여 여부. route가 카드를 만들 때만 싣는다. */
-  longResidenceCard?: { wholePrice: number; burdenedGift: boolean };
+  /**
+   * 겸용 파트 카드가 잃는 사실 — 물건 전체(상가 포함) 양도가액, 부담부증여 여부, 비과세 보유요건을 채우지 못해 비과세에서 뺀 토지 카드인가(`excludedLand`),
+   * 겸용 단건이 판정하지 않는 물건인가(`unjudged` — `isMixedHousingJudged`), 겸용 엔진이 1세대1주택으로 본 물건인가(`oneHouse` — 특례 포함). route가 카드를 만들 때만 싣는다.
+   */
+  longResidenceCard?: { wholePrice: number; burdenedGift: boolean; excludedLand?: true; unjudged?: true; oneHouse?: true };
 
   /**
    * [고지 전용 — 세액 불변] 물건을 나눈 파트 카드가 잃어버리는 사실. route가 카드를 만들 때 싣고 `transfer-amendment-2027.ts`만 읽는다.

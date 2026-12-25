@@ -39,14 +39,21 @@ export { table2HoldingRateAt } from "../data/lthd-table2-era";
  * §98의2 특칙 장특 결과 echo — STEP 4.05(`transfer-tax-lthd-982-step.ts`)가 채워 STEP 4.6·결과 카드가 읽는다(표시 전용).
  * - table2_holding: 표2 보유기간별 공제율로 장특을 계산했다.
  * - one_house_table2_kept: 1세대1주택 표2(보유+거주 합산)가 유지되어 특칙을 쓰지 않았다(§95② 단서 — 「각 표 외의 부분 본문」만 배제).
+ * - land_table2_holding: 1세대1주택 표2 대상인데 토지를 주택보다 먼저 취득해, **토지만** 이 특칙의 공제율이 더 커서 적용했다(건물은 1세대1주택 표2 유지).
  * - rental97_kept: §97의3 특례 공제액이 표2 보유기간별 공제액보다 커 그 공제액을 썼다(US-16 · Q-2 (a)).
  */
 export interface Unsold982LthdEcho {
-  outcome: "table2_holding" | "one_house_table2_kept" | "rental97_kept";
-  /** 표2 보유기간별 공제율(정수 %) — 양도일 시행본 */
+  outcome: "table2_holding" | "one_house_table2_kept" | "land_table2_holding" | "rental97_kept";
+  /** 표2 보유기간별 공제율(정수 %) — 양도일 시행본 · 토지·건물 보유연수가 다르면 건물 기준 */
   holdingRatePct: number;
-  /** 겸용주택 — 토지 공제율이 건물(`holdingRatePct`)과 다를 때만 토지 공제율(정수 %) */
+  /** 토지·건물 취득일이 달라 토지 공제율이 건물(`holdingRatePct`)과 다를 때만 토지 공제율(정수 %) */
   landHoldingRatePct?: number;
+  /** 배율 초과 부수토지분 표1 공제액 — `holdingDeduction`·`appliedDeduction`에 들어 있다(일반 주택 분리취득만) */
+  excessLandDeduction?: number;
+  /** 차손이 난 파트가 있어 공제율을 차익이 난 파트에만 곱했다(일반 주택 분리취득만) */
+  lossPart?: true;
+  /** `land_table2_holding`만 — 1세대1주택 표2를 유지한 건물분 공제액(보유 3년 미만·차익 없음이면 0) */
+  buildingDeduction?: number;
   /** 표2 보유기간별 공제율로 계산한 장특 */
   holdingDeduction: number;
   /** 엔진이 실제 공제한 장특 */
@@ -58,6 +65,7 @@ export interface Unsold982LthdEcho {
 const OUTCOME_LABEL: Record<Unsold982LthdEcho["outcome"], string> = {
   table2_holding: "특칙 적용 — 장특 표2 보유기간별 공제율·기본세율",
   one_house_table2_kept: "1세대1주택 표2(보유+거주) 유지 — 기본세율 특칙",
+  land_table2_holding: "토지에 표2 보유기간별 공제율 적용 — 기본세율 특칙",
   rental97_kept: "§97의3 특례 장특 적용 — 기본세율 특칙",
 };
 
@@ -66,16 +74,65 @@ export function unsold982OutcomeLabel(outcome: Unsold982LthdEcho["outcome"] | un
   return OUTCOME_LABEL[outcome ?? "table2_holding"];
 }
 
+/** 「40%」 또는 「토지 40%·건물 28%」 — 적용한 표2 보유기간별 공제율 */
+export function unsold982RateText(echo: Pick<Unsold982LthdEcho, "holdingRatePct" | "landHoldingRatePct">): string {
+  return echo.landHoldingRatePct !== undefined ? `토지 ${echo.landHoldingRatePct}%·건물 ${echo.holdingRatePct}%` : `${echo.holdingRatePct}%`;
+}
+
+/**
+ * 1세대1주택 토지에 §98의2 공제율을 적용한 사실의 고지 — 기본통칙 95-0…1과 겹치는 해석례를 찾지 못했다(사용자 결정 2026-12-25 Q-1 A).
+ * 숫자는 호출부가 쓴 값 그대로다(재계산 금지).
+ */
+export function landUnsold982NoticeText(p: { landHoldingYears: number; houseHoldingYears: number; table2Rate: number; rate982: number; source: "circular" | "ruling" }): string {
+  const pct = (r: number) => Math.round(r * 100);
+  const ground = p.source === "circular" ? "소득세법 기본통칙 95-0…1" : "과세관청 해석(재산세과-4375, 2008.12.24. 등)";
+  return (
+    `토지가 주택보다 먼저 취득돼 토지분 장기보유특별공제율은 조특법 §98의2①1호의 표2 보유기간별 공제율(토지 보유기간 ${p.landHoldingYears}년 → ${pct(p.rate982)}%)과 ` +
+    `1세대1주택 표2 공제율(주택 부수토지로서의 보유기간 ${p.houseHoldingYears}년 → ${pct(p.table2Rate)}%) 중 큰 ${pct(p.rate982)}%를 적용했습니다. ` +
+    `${ground}의 「큰 공제율」 비교에서 표1 자리에 §98의2 공제율을 놓은 것이며, 두 규정이 겹치는 경우를 다룬 해석례는 찾지 못해 확인이 필요합니다.`
+  );
+}
+
+/**
+ * 배율 초과 부수토지에 §98의2 공제율을 쓰지 않은 사실의 고지 — 사용자 결정 2026-12-25: 배율 이내만 주택 부수토지로 보고 계산은 표1을 유지하되,
+ * §98의3에 「부수토지 면적 제한은 없다」는 회신이 있으므로 확인을 안내한다(재제안 금지 — 초과분에 §98의2 공제율 적용).
+ */
+export const UNSOLD982_EXCESS_LAND_NOTICE =
+  "주택 부수토지 배율을 넘는 토지에는 소득세법 §95② 표1 공제율을 적용했습니다(조특법 §98의2①1호의 표2 보유기간별 공제율은 배율 이내의 부수토지까지만 적용). " +
+  "다만 조특법 §98의3 미분양주택 특례에는 「부수토지에 대한 면적 제한은 없으나 실제 미분양주택의 부수토지로 사용되는 부분에 대하여만 적용」한다는 회신" +
+  "(재산세과-861, 2009.11.26. · 재산세과-1685, 2009.8.17.)이 있습니다. §98의2에도 같은지는 직접 해석례를 찾지 못해 확인이 필요합니다.";
+
+/**
+ * 배율 초과 부수토지를 비사업용 토지 세율로 계산한 사실의 고지 — 기본세율 특칙 조문(§98의2·3·5·6)을 적용한 주택이고 그 세율이 산출세액에 쓰였을 때만 낸다.
+ * `reductionId`는 적용한 특칙 조문(`RATE_SPECIAL_REDUCTION_IDS`).
+ */
+export function unsoldExcessLandRateNotice(reductionId: string): string {
+  const article = TRANSFER_REDUCTION_ARTICLE[reductionId.toUpperCase() as "UNSOLD_98_2" | "UNSOLD_98_3" | "UNSOLD_98_5" | "UNSOLD_98_6"];
+  return (
+    `${article}의 기본세율 특칙은 주택과 배율 이내의 부수토지에만 적용하고, 배율을 넘는 토지는 비사업용 토지 세율(소득세법 §104①8호) 등 그 토지의 세율로 계산했습니다. ` +
+    "이 특칙이 배제하는 소득세법 §104① 각 호에 비사업용 토지(8호)는 들어 있지 않습니다. 배율 초과 토지의 세율을 직접 다룬 해석례는 찾지 못해 확인이 필요합니다."
+  );
+}
+
 /** STEP 4.05 결과를 반영한 §98의2 formulaSteps — 엔진이 적용한 공제율·공제액과 같은 값을 쓴다. */
 export function unsold982FormulaStepsOf(echo: Unsold982LthdEcho): UnsoldHybridResult["formulaSteps"] {
-  const pctText = echo.landHoldingRatePct !== undefined ? `토지 ${echo.landHoldingRatePct}%·건물 ${echo.holdingRatePct}%` : `${echo.holdingRatePct}%`;
-  const rate = `표2 보유기간별 공제율 ${pctText} (양도일 시행 소득세법 §95② 표2)`;
+  const rate = `표2 보유기간별 공제율 ${unsold982RateText(echo)} (양도일 시행 소득세법 §95② 표2)`;
   const tail = "+ §104①1호 기본세율 (단기세율 배제) — 감면세액은 없습니다";
   if (echo.outcome === "one_house_table2_kept") {
     return [{
       label: unsold982OutcomeLabel(echo.outcome),
       value: 0,
       formula: `1세대1주택 표2(보유+거주 합산) 공제율이 적용되어 장기보유특별공제 ${echo.appliedDeduction.toLocaleString("ko-KR")}원을 유지했습니다 (법 §98의2①은 「각 표 외의 부분 본문」만 배제) ${tail}`,
+    }];
+  }
+  if (echo.outcome === "land_table2_holding") {
+    return [{
+      label: unsold982OutcomeLabel(echo.outcome),
+      value: 0,
+      formula:
+        `토지분은 표2 보유기간별 공제율 ${echo.landHoldingRatePct ?? echo.holdingRatePct}% (양도일 시행 소득세법 §95② 표2)를 적용했고, ` +
+        (echo.buildingDeduction ? "건물분은 1세대1주택 표2(보유+거주 합산) 공제율을 적용했습니다 " : "건물분은 공제액이 없습니다(보유 3년 미만 또는 양도차익 없음) ") +
+        `— 장기보유특별공제 ${echo.appliedDeduction.toLocaleString("ko-KR")}원 ${tail}`,
     }];
   }
   if (echo.outcome === "rental97_kept") {
@@ -89,7 +146,11 @@ export function unsold982FormulaStepsOf(echo: Unsold982LthdEcho): UnsoldHybridRe
     label: unsold982OutcomeLabel(echo.outcome),
     value: 0,
     formula:
-      `양도차익 × ${rate} = ${echo.appliedDeduction.toLocaleString("ko-KR")}원 ${tail}` +
+      `양도차익${echo.lossPart ? "(차손이 난 토지·건물 제외)" : ""} × ${rate} = ${(echo.appliedDeduction - (echo.excessLandDeduction ?? 0)).toLocaleString("ko-KR")}원 ` +
+      (echo.excessLandDeduction !== undefined
+        ? `+ 배율 초과 부수토지분 표1 ${echo.excessLandDeduction.toLocaleString("ko-KR")}원 = 장기보유특별공제 ${echo.appliedDeduction.toLocaleString("ko-KR")}원 `
+        : "") +
+      tail +
       (echo.rental97Deduction !== undefined ? ` (§97의3 특례 공제액 ${echo.rental97Deduction.toLocaleString("ko-KR")}원은 적용하지 않음)` : ""),
   }];
 }

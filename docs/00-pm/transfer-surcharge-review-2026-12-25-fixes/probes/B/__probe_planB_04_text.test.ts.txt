@@ -1,0 +1,29 @@
+/** 계획 B probe 04 — SR-131·132(가)·134·135·113 문구: 산출세액 단계·신고서 주석 원천 문자열. 고치기 전 관측 기록. */
+import { it } from "vitest";
+import { mk, HOUSE, other, run, line, logger, type J } from "./__probe_planB_lib";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+const log = logger("04_text");
+const GN = "1168010100";
+const show = (tag: string, x: J) => {
+  log(`${tag} | ${line(x)}`);
+  if (x.err) return;
+  const st = (x.r.steps ?? []).find((s: J) => s.label === "산출세액");
+  log(`   step=${st?.formula} | legal=${st?.legalBasis} | rateClause=${x.r.rateClause} | stClause=${x.r.surchargeShortTermClause} | note=${x.r.shortTermNote}`);
+  log(`   ids=${JSON.stringify((x.d?.excludedHouses ?? []).map((e: J) => [e.houseId, e.reason]))} xr=${JSON.stringify((x.d?.exclusionReasons ?? []).map((e: J) => e.detail))}`);
+};
+const two = () => [other("h2"), other("h3")];
+it("SR-131·134 단기 3주택", async () => {
+  const A = (o: J) => HOUSE({ regionCode: GN, actualSalePrice: "1000000000", ...o });
+  show("131 2025-03-10 3억 → 2026-09-18 10억(중과 승)", await run(mk({ asset: A({ acquisitionDate: "2025-03-10", fixedAcquisitionPrice: "300000000" }), houses: two(), td: "2026-09-18" })));
+  show("131 2027-06-01 양도(중과 승)", await run(mk({ asset: A({ acquisitionDate: "2026-03-10", fixedAcquisitionPrice: "300000000" }), houses: two(), td: "2027-06-01" })));
+  show("134 2025-03-10 9억 → 2026-09-18 10억(단기 승)", await run(mk({ asset: A({ acquisitionDate: "2025-03-10", fixedAcquisitionPrice: "900000000" }), houses: two(), td: "2026-09-18" })));
+  show("134 대조 1주택 단기", await run(mk({ asset: A({ acquisitionDate: "2025-03-10", fixedAcquisitionPrice: "900000000" }), houses: [], td: "2026-09-18" })));
+  show("134 대조 유예 창(2026-05-01 양도 · 보유 2년 미만)", await run(mk({ asset: A({ acquisitionDate: "2025-03-10", fixedAcquisitionPrice: "900000000" }), houses: two(), td: "2026-05-01" })));
+}, 60000);
+it("SR-135 장기 3주택 산식", async () => {
+  show("135 2014-01-01 → 2026-09-18", await run(mk({ asset: HOUSE({ regionCode: GN, actualSalePrice: "1000000000", fixedAcquisitionPrice: "500000000", acquisitionDate: "2014-01-01" }), houses: two(), td: "2026-09-18" })));
+}, 60000);
+it("SR-132(가) 비사업용 토지", async () => {
+  const land = { ...makeDefaultAsset(1), assetKind: "land", landNature: "land", isNonBusinessLand: true, acquisitionCause: "purchase", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "300000000", actualSalePrice: "800000000", acquisitionArea: "300", transferArea: "300", standardPriceAtTransfer: "500000000" };
+  show("132 나대지", await run(mk({ asset: land, houses: [], td: "2026-09-18" }), (b) => { b.isNonBusinessLand = true; }));
+}, 60000);

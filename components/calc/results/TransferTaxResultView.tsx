@@ -413,7 +413,7 @@ export function TransferTaxResultView({
               })()}
             </div>
             {/* US-29 — 지방세기본법 §53~§55 가산세 「포함됨 + 가정·확인 필요」 고지 */}
-            {shouldShowLocalIncomePenaltyNotice(result) && <LocalIncomePenaltyNotice className="mt-3" />}
+            {shouldShowLocalIncomePenaltyNotice(result) && <LocalIncomePenaltyNotice className="mt-3" details={[result.localIncomePenalty]} />}
           </div>
         )}
 

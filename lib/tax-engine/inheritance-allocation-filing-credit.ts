@@ -13,6 +13,8 @@
  *     나머지가 0인 상속인은 받지 않는다. 동률 규칙은 법령이 정한 것이 아니라 설계상 선택이다.
  *   - 음수 ⑬ 상속인(일반 §28 공제가 ⑪ + 할증을 넘는 경우)은 종전처럼 음수 ⑭를 둔다(Σ⑬ 보존 — other-credits 헤더).
  *   - ⑮ = ⑬ − ⑭. 기한 내 신고가 아니면 전원 ⑭ 0.
+ *   - 과소신고(filedPortion) — 총액이 신고분 기준 × 율로 줄면(상증령 §65의2) 기준_i를 모두 「신고분 기준 ÷ 결정 전체 기준」으로 줄여 나눈다.
+ *     신고분을 상속인별로 나누는 방법을 정한 규정·해석례는 찾지 못했다(확인 필요 — 배부표 고지).
  * 앞 단계(기본 루프·잔차 흡수자·§29·§30 안분·징수유예)의 ⑭ 중간값은 이 함수가 덮어쓴다 — 그 사이에 ⑭를 읽는 소비자는 없다.
  *
  * Pure Engine.
@@ -27,6 +29,8 @@ export interface FilingCreditAllocationInput {
   isFiledOnTime: boolean;
   /** §69 연도율(정수 퍼센트) */
   filingRatePct: number;
+  /** 과소신고 — 신고분 기준과 결정 전체 기준(credits/inheritance-filing-credit.ts). 신고분이 더 작을 때만 넘긴다(전체 기준 > 0). 없으면 전부 신고 */
+  filedPortion?: { base: number; total: number };
 }
 
 /** 수학적 내림 나눗셈 (BigInt `/`는 0 쪽 절사라 음수에서 다르다) */
@@ -46,14 +50,16 @@ export function allocateFilingCreditByLargestRemainder(i: FilingCreditAllocation
     return;
   }
 
-  const pct = BigInt(i.filingRatePct);
+  const filed = i.filedPortion ?? { base: 1, total: 1 };
+  const pct = BigInt(i.filingRatePct) * BigInt(filed.base);
+  const den = 100n * BigInt(filed.total);
   const rows = payers.map((id, order) => {
     const h = i.perHeir[id];
     const scaled = BigInt(h.preFilingCreditTax - (h.culturalDeferralShare ?? 0)) * pct;
-    const floor = floorDiv(scaled, 100n);
-    return { h, order, scaled, floor, remainder: scaled - floor * 100n };
+    const floor = floorDiv(scaled, den);
+    return { h, order, scaled, floor, remainder: scaled - floor * den };
   });
-  const target = floorDiv(rows.reduce((s, r) => s + r.scaled, 0n) + 50n, 100n);
+  const target = floorDiv(2n * rows.reduce((s, r) => s + r.scaled, 0n) + den, 2n * den);
   const extra = Number(target - rows.reduce((s, r) => s + r.floor, 0n));
   const eligible = rows
     .filter((r) => r.remainder > 0n)

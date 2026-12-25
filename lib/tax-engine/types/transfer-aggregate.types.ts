@@ -377,6 +377,10 @@ export interface PerPropertyBreakdown
     commercialEstimatedAcquisition?: number;
     /** 〃 개산공제 총액. */
     commercialEstimatedDeduction?: number;
+    /** `estimatedBase`가 감정가액·매매사례가액인 자산의 방식. 환산이면 없다(옛 결과에도 없다 — 환산으로 읽힌다). */
+    presumedMethod?: "appraisal" | "salesCase";
+    /** 추계 본문이라 차감하지 않은 자본적지출 + 양도비(지분·총 양도비 배분 반영). 0·단서·분리 자산이면 없다. */
+    notDeductedExpense?: number;
     /** 장특 보유분 sub-step 금액 — 있으면 UI 재안분 금지. */
     lthdHoldingPart?: number;
     /** 장특 거주분 sub-step 금액 — **존재 자체가 표2 적용 신호**다. */

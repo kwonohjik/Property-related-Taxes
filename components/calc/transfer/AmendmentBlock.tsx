@@ -77,7 +77,7 @@ export function AmendmentBlock({
             value={form.originalLocalDeterminedTax ?? ""}
             onChange={changeOriginalLocalTax}
             data-field="originalLocalDeterminedTax"
-            hint="당초 신고·납부한 개인지방소득세(가산세 제외, 이력에서 자동 입력). 비워 두면 모르는 것으로 보고, 지방소득세가 소득세의 10%와 다른 양도에서는 참고값만 보여 드립니다"
+            hint="당초 신고·납부한 개인지방소득세(가산세 제외, 이력에서 자동 입력). 비워 두면 모르는 것으로 보고, 지방소득세가 소득세의 10%와 다르거나 다를 수 있는 양도에서는 참고값만 보여 드립니다"
           />
           <CurrencyInput
             label="당초 농어촌특별세"
@@ -217,7 +217,7 @@ export function AmendmentBlock({
           value={form.originalLocalDeterminedTax ?? ""}
           onChange={changeOriginalLocalTax}
           data-field="originalLocalDeterminedTax"
-          hint="당초 신고·납부한 개인지방소득세(가산세 제외, 이력에서 자동 입력). 비워 두면 모르는 것으로 보고, 지방소득세가 소득세의 10%와 다른 양도에서는 참고값만 보여 드립니다"
+          hint="당초 신고·납부한 개인지방소득세(가산세 제외, 이력에서 자동 입력). 비워 두면 모르는 것으로 보고, 지방소득세가 소득세의 10%와 다르거나 다를 수 있는 양도에서는 참고값만 보여 드립니다"
         />
         <CurrencyInput
           label="당초 농어촌특별세"

@@ -878,7 +878,10 @@ export interface MixedUseHousingPart {
   proratedTaxableGain: number;
   /** 장기보유공제 표 (1 또는 2) */
   longTermDeductionTable: 1 | 2;
-  /** 조특법 §98의2①1호 — 표2 보유기간별 공제율로 주택분 장특을 계산했다(거주분 없음). `longTermDeductionTable`은 소득세법 판정(표1) 그대로다. */
+  /**
+   * 조특법 §98의2①1호 — 표2 보유기간별 공제율로 주택분 장특을 **전부** 계산했다(거주분 없음). `longTermDeductionTable`은 소득세법 판정(표1) 그대로다.
+   * 1세대1주택 표2 대상이라 토지에만 적용했으면 없다 — 파트별 적용은 `partLthd.*.unsold982Lthd`가 정본이다.
+   */
   lthd982Applied?: true;
   /** 장기보유공제율 */
   longTermDeductionRate: number;
@@ -961,6 +964,8 @@ export interface MixedPartLthdEcho {
    * 조특법 §97의3·§97의4를 이 파트에 적용한 내역 — 주택분만. `SplitPartResult.rental97Lthd`와 같은 정의(`longTermRate`는 일반 공제율이다).
    */
   rental97Lthd?: SplitPartResult["rental97Lthd"];
+  /** 조특법 §98의2①1호 공제율을 이 파트에 적용했다 — 주택분만. `SplitPartResult.unsold982Lthd`와 같은 정의. */
+  unsold982Lthd?: SplitPartResult["unsold982Lthd"];
 }
 export interface MixedPartLthd {
   land: MixedPartLthdEcho;
@@ -1159,6 +1164,8 @@ export interface MixedUseTotalTax {
   basicDeduction: number;
   /** 그중 장기거주 1세대1주택 초과분(§103① 단서) — 주택분에서만 뺀다. 있을 때만 */
   longResidenceBasicDeduction?: number;
+  /** 주택분 소득(통산 뒤) 중 비과세 보유요건을 채우지 못한 토지의 몫 — 거기서는 초과분을 빼지 않았다. 고지용, 있을 때만 */
+  longResidenceExcludedLandIncome?: number;
   /** 같은 해 다른 양도에서 이미 쓴 기본공제 — 0보다 클 때만(산식 표시용) */
   basicDeductionPriorUsed?: number;
   /** 과세표준 */
@@ -1415,7 +1422,7 @@ export interface MixedUseGainBreakdown {
   /** 완화 대상인지 모르는 주택분을 «완화 대상»으로 본 세액(병기) — 단건과 같은 뜻 */
   surchargeReliefReference?: import("../transfer-surcharge-relief").SurchargeReliefReference;
   /** 장기거주 1세대1주택 기본공제 판정(§103① 단서) — 단건 결과와 같다 */
-  longResidenceDeduction?: import("../long-residence-basic-deduction").LongResidenceVerdict & { amount?: number };
+  longResidenceDeduction?: import("../long-residence-basic-deduction").LongResidenceOutcome;
   /**
    * [echo] §155⑳ 거주주택·0061 합가 상대 쪽 임대 고지 — `warnings`에도 같은 문장이 있다. 함께 양도 파트 카드(`mixed-use-part-cards.ts`)는
    * 서브엔진 `warnings`를 버리므로 이 값을 결과 경고로 옮긴다. 0061 문형은 판정 뒤 실제 근거로 고른다(D-72). 선언이 없으면 키가 없다.

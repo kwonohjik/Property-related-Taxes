@@ -315,7 +315,7 @@ function validateAssetAcquisitionBranches(
     // MHS2612-MS-20 (P-03-h) — 준공일 > 양도일: 준공 전 양도는 조합원입주권 양도다(⑫ 같은 술어·같은 문구 · 승계 분기의 조기 반환보다 앞).
     if (redevCompletionAfterTransferInScope(asset, formTransferDate))
       return fieldError("redevCompletionDate", `${label}: ${REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE}`);
-    const redevError = validateRedevelopmentAsset(asset, label, isOneHousehold, typeToggleSection, isFractionalSplitAxis === true);
+    const redevError = validateRedevelopmentAsset(asset, label, isOneHousehold, typeToggleSection, isFractionalSplitAxis === true, isNonPrimaryAsset && isFractionalSplitAxis === true);
     if (redevError) return redevError;
     // SR1225-33 — 청산금 양도일과 신축주택 양도일의 다주택 중과 결론이 갈리는 동시신고(⑫ 같은 술어 · 문구). 두 양도일의 필수 검사 뒤다.
     const settlementWindow = form && redevSettlementWindowIssueOfForm(form, asset);
