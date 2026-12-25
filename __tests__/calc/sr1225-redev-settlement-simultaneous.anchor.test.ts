@@ -26,6 +26,7 @@ import { APT, LAND, receiveOnly, redevForm, runRedevForm, simultaneous, withBund
 const BLOCK = "한 번에 계산할 수 없습니다";
 const SEPARATED = "「청산금분을 빼고 신축주택분만 계산」을 골라";
 const DEDUCTION_ONCE = "기본공제는 한 번만 적용하세요";
+const POOLED = "두 과세표준을 합산해 세율을 적용하므로(소득세법 §104⑤)";
 const CHECK_DATE = "청산금 몫은 청산금 양도일의 주택 수";
 const GRACE = { contractDate: "2026-04-20", isLandPermitTarget: false, depositReceiptConfirmed: true };
 
@@ -64,6 +65,7 @@ describe("SR1225-33 동시신고 — 유예 창 경계 차단", () => {
     expect(o.body.redevelopment.settlementSeparate).toBe(true);
     expect(o.has(SEPARATED)).toBe(1);
     expect(o.has(DEDUCTION_ONCE)).toBe(1);
+    expect(o.has(POOLED)).toBe(1);
     expect(o.has("다른 해")).toBe(0);
     expect(o.has(CHECK_DATE)).toBe(0);
     expect(o.result.redevelopmentDetail.settlementOtherYearExcluded).toBe(true);
@@ -72,11 +74,23 @@ describe("SR1225-33 동시신고 — 유예 창 경계 차단", () => {
     expect(o.result.redevelopmentDetail.settlement.gain).toBe(0);
   });
 
+  /** 두 몫이 모두 기본세율이면 나눠 계산한 합계(324,849,999)는 한 번에 계산한 세액(345,210,000)보다 20,360,001 작다. 기본공제 한 번분으로는 설명되지 않는다. */
+  it("F1-V2: 비조정대상지역 — 나눠 계산한 두 세액의 합이 한 번에 계산한 세액과 다르고, 과세표준 합산을 알린다", async () => {
+    const outside = { redevOriginalAssetType: "land", regionCode: "4215010100", addressJibun: "강원특별자치도 강릉시 홍제동 1" };
+    const top = { isRegulatedArea: false };
+    await expectTax(form("2026-03-02", "2026-07-01", 1, outside, top), 345_210_000);
+    const separate = await expectTax(form("2026-03-02", "2026-07-01", 1, { ...outside, redevSettlementSeparate: "yes" }, top), 312_543_333);
+    expect(separate.result.rateClause).toBe("104-1-1");
+    expect(separate.has(POOLED)).toBe(1);
+    await expectTax(redevForm("2026-03-02", { ...APT, ...receiveOnly("2026-03-02"), ...outside }, 1, top), 12_306_666);
+  });
+
   it("F1-33-4 · F1-33-7: 청산금 단독신고와 다른 해의 동시신고는 그대로다", async () => {
     await expectTax(redevForm("2026-03-02", { ...APT, ...receiveOnly("2026-03-02") }, 1), 12_306_666);
     const otherYear = await expectTax(form("2025-03-02", "2026-07-01"), 705_212_776);
     expect(otherYear.has("다른 해")).toBe(1);
     expect(otherYear.has(DEDUCTION_ONCE)).toBe(0);
+    expect(otherYear.has(POOLED)).toBe(0);
     expect(otherYear.result.redevelopmentDetail.settlementSeparateExcluded).toBeUndefined();
   });
 

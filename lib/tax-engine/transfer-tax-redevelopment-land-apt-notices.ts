@@ -18,6 +18,7 @@ import { resolveRateBasis } from "./transfer-rate-holding-basis";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { describeOneHouseResidenceRequirement } from "./transfer-tax-exemption-holding";
 import { householdBuildingCarryover } from "./one-house/redev-apt-judgment-input";
+import { TRANSFER } from "./legal-codes/transfer";
 import { REDEVELOPMENT } from "./legal-codes/transfer-redevelopment";
 import { aptSettlementExclusion } from "./transfer-tax-redevelopment-settlement";
 import { aptSettlementOnAnotherDay } from "./transfer-tax-redevelopment-settlement";
@@ -183,6 +184,15 @@ export function redevRightSettlementExcludedNotice(input: Pick<TransferTaxInput,
 }
 
 /**
+ * SR1225-33 — 「따로 계산」한 두 세액은 그대로 더해 신고할 금액이 아니다(결과 고지와 토글 설명이 같이 쓴다).
+ * 기본공제가 두 번 들어가고, 두 몫에 같은 호의 세율이 적용되면 과세표준을 합산해 세율을 적용한다(「소득세법」 §104⑤2호 단서 — 1호도 합계액 기준이다).
+ */
+export const REDEV_SETTLEMENT_SEPARATE_FILING_NOTE =
+  "두 계산에 기본공제 250만원이 각각 들어갑니다. 같은 해 양도이니 신고할 때 합산하고 기본공제는 한 번만 적용하세요. " +
+  `신축주택분과 청산금분에 같은 세율(예: 둘 다 기본세율)이 적용되면 두 과세표준을 합산해 세율을 적용하므로(${TRANSFER.COMPARATIVE_TAXATION}) ` +
+  "두 계산의 세액을 더한 금액과 다를 수 있습니다 — 확인이 필요합니다.";
+
+/**
  * 완공APT + 청산금 수령 동시신고에서 청산금분을 이 계산에서 뺐음을 사유별로 알린다(`aptSettlementExclusion`).
  * 입주권 고지(`redevRightSettlementExcludedNotice`)와 같은 내용에 「다른 해」 또는 「따로 계산」(SR1225-33) 사유를 붙인다.
  */
@@ -198,7 +208,7 @@ export function redevAptSettlementExcludedNotice(input: Pick<TransferTaxInput, "
     (reason === "other_year"
       ? "그 날이 신축주택 양도일과 다른 해이므로 그 해에 따로 신고합니다. 청산금 분만 계산하려면 「청산금 수령분 단독 신고」를 켜세요."
       : "「청산금분을 빼고 신축주택분만 계산」을 골라 신축주택분만 계산했습니다. 청산금 분은 「청산금 수령분 단독 신고」를 켜서 따로 계산하세요. " +
-        "두 계산에 기본공제 250만원이 각각 들어갑니다. 같은 해 양도이니 신고할 때 합산하고 기본공제는 한 번만 적용하세요.")
+        REDEV_SETTLEMENT_SEPARATE_FILING_NOTE)
   );
 }
 

@@ -35,6 +35,11 @@ describe("SR1225-33 따로 계산 토글", () => {
     expect(off).toHaveBeenCalledWith({ redevSettlementSeparate: "" });
   });
 
+  it("F1-V2: 켜면 기본공제와 함께 과세표준 합산(§104⑤)도 알린다", () => {
+    view({ redevSettlementSeparate: "yes" });
+    expect(screen.queryByText(/기본공제는 한 번만 적용하세요.*두 과세표준을 합산해 세율을 적용/)).not.toBeNull();
+  });
+
   it("토지만 출자했으면 같은 날에도 보인다(SR1225-34)", () => {
     view({ redevOriginalAssetType: "land" }, "2026-03-02");
     expect(screen.queryByText(TITLE)).not.toBeNull();
