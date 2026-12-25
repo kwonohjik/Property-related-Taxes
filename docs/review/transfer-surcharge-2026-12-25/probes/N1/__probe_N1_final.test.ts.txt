@@ -1,0 +1,54 @@
+import { it, vi, expect } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true), RATE_LIMIT_BYPASS_HEADER: "x-b" }));
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { surchargeReliefAssetIndexes } from "@/lib/calc/surcharge-relief-scope";
+import { buildCaseForm } from "../calc/one-house-rulings/harness";
+import { withIdentityStdInBody } from "../tax-engine/_helpers/mixed-use-identity-std";
+import { form, post, ids, out, prog, type J } from "./__probe_N1_lib";
+const T = 60000;
+const issues = (f: J) => [0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, f)).map((i) => `${i.step}:${i.field}:${i.message}`.slice(0, 160));
+it("전환 고지 귀속 · 판정→계산기 키", () => {
+  const G = "1168010100";
+  const mk = (filed: string, rel: string): J => {
+    const x = { ...buildCaseForm({ id: "n1", docNo: "", docDate: "", basis: "current", today: "2026-12-25", summary: "", bucket: "match", form: { transferDate: "2026-11-30", contractTotalPrice: "1000000000", isOneHousehold: true, asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: G, standardPriceAtTransfer: "500000000" }, houses: [{ id: "h1", regionCode: G, officialPrice: "500000000", acquisitionDate: "2015-01-01" }] } } as unknown as J), filedFrom2027: filed } as J;
+    x.assets = x.assets.map((y: J) => ({ ...y, surchargeReliefHouse: rel })); return x;
+  };
+  const o: J = {};
+  for (const [f, r] of [["", ""], ["yes", ""], ["", "yes"], ["yes", "yes"]]) { const x = mk(f, r); const s = swapSellingHouse(x, x.houses[0].id) as J; o[`전환 filed=${f || "-"} house=${r || "-"}`] = { cleared: s.cleared, filed: s.form.filedFrom2027, house: s.form.assets[0].surchargeReliefHouse }; }
+  const d = createDefaultTransferFormData() as J; const j = createInitialOneHouseJudgmentForm() as J;
+  o.defaults = { calcHas: "filedFrom2027" in d, calc: d.filedFrom2027, judgeHas: "filedFrom2027" in j, judge: j.filedFrom2027 };
+  const old = mk("yes", "yes"); delete old.filedFrom2027;
+  const p = toTransferFormPatch(old, undefined, undefined, "surcharge") as J;
+  o.oldJudge = { patchHas: "filedFrom2027" in p, merged: ({ ...d, filedFrom2027: "yes", ...p } as J).filedFrom2027 };
+  out("final1", o);
+}, T);
+it("함께 신고하는 §97의10 토지 — 병기 가정", async () => {
+  const o: J = {};
+  const PRL = { type: "public_rental_land", prlQualified: "yes", prlRule: "amended" };
+  const run = async (rel: string, filed: string) => {
+    const f = form([rel as never, ""], { transferDate: "2026-11-30", filedFrom2027: filed, contractTotalPrice: "3000000000", householdHousingCount: "2" }, (i) => i === 1 ? { assetKind: "land", landNature: "standalone", actualSalePrice: "2000000000", fixedAcquisitionPrice: "400000000", acquisitionDate: "2005-01-01", acquisitionArea: "100", transferArea: "100", reductions: [PRL] } : {});
+    const r = await post(SINGLE, buildTransferTaxRequestBody(f)); const a = r.aggregated ?? r.result;
+    return { ask: surchargeReliefAssetIndexes(f), issues: issues(f), err: r.__err, calc: a?.calculatedTax, red: a?.reductionAmount, det: a?.determinedTax, tot: a?.totalTax, ref: a?.surchargeReliefReference, w: (a?.warnings ?? []).filter((x: string) => /97의10|2027/.test(x)).map((x: string) => x.slice(0, 160)) };
+  };
+  for (const [r, f] of [["yes", "yes"], ["", ""], ["yes", ""], ["", "yes"], ["no", "yes"], ["yes", "no"]]) o[`주택 ${r || "-"} 신고 ${f || "-"}`] = await run(r, f);
+  out("final2", o);
+}, T);
+it("겸용 — 1호·2호와 고지", async () => {
+  const o: J = {};
+  for (const d of ["2026-11-30", "2027-03-01", "2028-03-01", "2029-03-01"]) for (const n of [2, 3]) for (const a of ["yes", "no"]) {
+    const r = await post(SINGLE, withIdentityStdInBody({ transferPrice: 5_000_000_000, transferDate: d, acquisitionPrice: 300_000_000, acquisitionDate: "2014-03-01", expenses: 0, useEstimatedAcquisition: false, householdHousingCount: n, isRegulatedArea: true, wasRegulatedAtAcquisition: false, isUnregistered: false, isNonBusinessLand: false, isOneHousehold: false, annualBasicDeductionUsed: 0, residencePeriodMonths: 0, propertyType: "mixed-use-house", reductions: [], surchargeReliefHouse: a, filedFrom2027: "yes",
+      mixedUse: { isMixedUseHouse: true, residentialFloorArea: 60, nonResidentialFloorArea: 40, buildingFootprintArea: 50, totalLandArea: 100, landAcquisitionDate: "2014-03-01", buildingAcquisitionDate: "2014-03-01", transferStandardPrice: { housingPrice: 300_000_000, commercialBuildingPrice: 100_000_000, landPricePerSqm: 2_000_000 }, acquisitionStandardPrice: { housingPrice: 150_000_000, commercialBuildingPrice: 50_000_000, landPricePerSqm: 1_000_000 }, residencePeriodYears: 0, zoneType: "general_residential" } } as J));
+    const t = r.result?.total; const h = r.result?.housingPart?.incomeAmount, c = r.result?.commercialPart?.incomeAmount, nb = r.result?.nonBusinessLandPart?.incomeAmount ?? 0;
+    const base = (d >= "2029" ? [.2, .3] : a === "no" ? [.2, .3] : d >= "2028" ? [.1, .15] : [.05, .1])[n - 2];
+    const g = Math.max(prog(h - 2_500_000, base) + prog(c), prog(h, base) + prog(c - 2_500_000)); const gen = prog(h + c - 2_500_000);
+    o[`${d} ${n}주택 ${a}`] = { h, c, nb, tax: t?.transferTax, group: g, gen, ok: t?.transferTax === Math.max(g, gen), win: gen > g ? "1호" : "2호", notice: ids(r.result), text: (r.result?.lawChangeNotices ?? []).filter((z: J) => z.id === "surcharge_relief_applied").map((z: J) => (z.text.match(/답해 ([^.]*)\./) ?? [])[1]), err: r.__err };
+  }
+  out("final3", o); expect(1).toBe(1);
+}, T);

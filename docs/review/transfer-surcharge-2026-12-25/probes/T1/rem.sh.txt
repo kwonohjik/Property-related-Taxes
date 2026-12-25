@@ -1,0 +1,10 @@
+#!/bin/bash
+S=<scratchpad>/t1
+cd .claude/worktrees/wf_cf7d701b-9af-15
+export MUTDIR=$S VITE_CONFIG_NATIVE_IGNORE_WARNING=true
+export MUT=AX,HX,A38,A40,A43,P03,P14,T05,G07,G10,X06,X14,S01,S04,S05,B02,B03,B07,B08,B33,L04,R09,J06,J09,J12,J13,J18,H01,H02,H03,H04,H05,V16,E02,F01,F17,Z15
+awk 'NR%3==1' $S/closure_rem.txt > $S/r1.txt; awk 'NR%3==2' $S/closure_rem.txt > $S/r2.txt; awk 'NR%3==0' $S/closure_rem.txt > $S/r3.txt
+for i in 1 2 3; do
+  MK=r$i npx vitest run --config vitest.mutm.config.ts --reporter=json --outputFile=$S/out/r$i.json --maxWorkers=4 --testTimeout=90000 $(cat $S/r$i.txt) > $S/out/r$i.log 2>&1
+  echo "chunk $i exit $?"
+done

@@ -1,0 +1,126 @@
+
+== 광주 동구(12) 1221010100 auto={"kind":null} excl(decline)=null excl(interest)=null filtered={"kind":"interest","excluded":"metro_district"} filtered1101={"kind":"interest","excluded":"metro_district"}
+기본(손대지 않음): body.h2={pop:undefined,type:undefined,acqP:270000000,code:1221010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+켬·유형 미선택: body.h2={pop:true,type:undefined,acqP:270000000,code:1221010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+관심: body.h2={pop:true,type:interest,acqP:270000000,code:1221010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+감소: body.h2={pop:true,type:decline,acqP:270000000,code:1221010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 900,000,000, 주택 수 산정 배제"}] iss=[]
+
+== 광주 동구(29) 2911010100 auto={"kind":null} excl(decline)=metro_district excl(interest)=metro_district filtered={"kind":"interest","excluded":"metro_district"} filtered1101={"kind":"interest","excluded":"metro_district"}
+기본(손대지 않음): body.h2={pop:undefined,type:undefined,acqP:270000000,code:2911010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+켬·유형 미선택: body.h2={pop:true,type:undefined,acqP:270000000,code:2911010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+관심: body.h2={pop:true,type:interest,acqP:270000000,code:2911010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+켬+감소: body.h2={pop:true,type:decline,acqP:270000000,code:2911010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+
+== 광주 서구(12) 1224010100 auto={"kind":null} excl(decline)=null excl(interest)=null filtered=null filtered1101=null
+기본(손대지 않음): body.h2={pop:undefined,type:undefined,acqP:270000000,code:1224010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+켬·유형 미선택: body.h2={pop:true,type:undefined,acqP:270000000,code:1224010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+관심: body.h2={pop:true,type:interest,acqP:270000000,code:1224010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+감소: body.h2={pop:true,type:decline,acqP:270000000,code:1224010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 900,000,000, 주택 수 산정 배제"}] iss=[]
+
+== 광주 남구(12) 1227010100 auto={"kind":null} excl(decline)=null excl(interest)=null filtered=null filtered1101=null
+기본(손대지 않음): body.h2={pop:undefined,type:undefined,acqP:270000000,code:1227010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+켬·유형 미선택: body.h2={pop:true,type:undefined,acqP:270000000,code:1227010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+관심: body.h2={pop:true,type:interest,acqP:270000000,code:1227010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+감소: body.h2={pop:true,type:decline,acqP:270000000,code:1227010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 900,000,000, 주택 수 산정 배제"}] iss=[]
+
+== 광주 북구(12) 1230010100 auto={"kind":null} excl(decline)=null excl(interest)=null filtered=null filtered1101=null
+기본(손대지 않음): body.h2={pop:undefined,type:undefined,acqP:270000000,code:1230010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+켬·유형 미선택: body.h2={pop:true,type:undefined,acqP:270000000,code:1230010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+관심: body.h2={pop:true,type:interest,acqP:270000000,code:1230010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+감소: body.h2={pop:true,type:decline,acqP:270000000,code:1230010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 900,000,000, 주택 수 산정 배제"}] iss=[]
+
+== 광주 광산구(12) 1233010100 auto={"kind":null} excl(decline)=null excl(interest)=null filtered=null filtered1101=null
+기본(손대지 않음): body.h2={pop:undefined,type:undefined,acqP:270000000,code:1233010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+켬·유형 미선택: body.h2={pop:true,type:undefined,acqP:270000000,code:1233010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+관심: body.h2={pop:true,type:interest,acqP:270000000,code:1233010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+감소: body.h2={pop:true,type:decline,acqP:270000000,code:1233010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 900,000,000, 주택 수 산정 배제"}] iss=[]
+
+== 대전 중구 3014010100 auto={"kind":null} excl(decline)=metro_district excl(interest)=metro_district filtered={"kind":"interest","excluded":"metro_district"} filtered1101={"kind":"interest","excluded":"metro_district"}
+기본(손대지 않음): body.h2={pop:undefined,type:undefined,acqP:270000000,code:3014010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+켬·유형 미선택: body.h2={pop:true,type:undefined,acqP:270000000,code:3014010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+관심: body.h2={pop:true,type:interest,acqP:270000000,code:3014010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+켬+감소: body.h2={pop:true,type:decline,acqP:270000000,code:3014010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+
+== 부산 북구 2632010100 auto={"kind":null} excl(decline)=metro_district excl(interest)=metro_district filtered=null filtered1101={"kind":"interest","excluded":"metro_district"}
+기본(손대지 않음): body.h2={pop:undefined,type:undefined,acqP:270000000,code:2632010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+켬·유형 미선택: body.h2={pop:true,type:undefined,acqP:270000000,code:2632010100} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 취득일 현재 기준시가 270,000,000 ≤ 400,000,000, 주택 수 산정 배제"}] iss=[]
+켬+관심: body.h2={pop:true,type:interest,acqP:270000000,code:2632010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+켬+감소: body.h2={pop:true,type:decline,acqP:270000000,code:2632010100} reg=true n=3 undefined app=undefined xr=[] +0.3 ltd=0 exempt=false 산출=610260000 합계=671286000
+     W:notice:surcharge_relief
+     제외=[] iss=[]
+
+== 담양군(12) 1271025000 auto={"kind":"decline"} excl(decline)=null excl(interest)=null filtered=null filtered1101=null
+기본(손대지 않음): body.h2={pop:undefined,type:undefined,acqP:270000000,code:1271025000} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"low_price_local_300","detail":"가액기준 지역 · 양도 당시 기준시가 280,000,000 (300,000,000 이하)"}] iss=[]
+켬·유형 미선택: body.h2={pop:true,type:undefined,acqP:270000000,code:1271025000} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"low_price_local_300","detail":"가액기준 지역 · 양도 당시 기준시가 280,000,000 (300,000,000 이하)"}] iss=[]
+켬+관심: body.h2={pop:true,type:interest,acqP:270000000,code:1271025000} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"low_price_local_300","detail":"가액기준 지역 · 양도 당시 기준시가 280,000,000 (300,000,000 이하)"}] iss=[]
+켬+감소: body.h2={pop:true,type:decline,acqP:270000000,code:1271025000} reg=true n=2 undefined app=undefined xr=[] +0.2 ltd=0 exempt=false 산출=520510000 합계=572561000
+     W:notice:surcharge_relief
+     제외=[{"houseId":"h2","reason":"low_price_local_300","detail":"가액기준 지역 · 양도 당시 기준시가 280,000,000 (300,000,000 이하)"}] iss=[]

@@ -1,0 +1,39 @@
+import { it } from "vitest";
+import { NextRequest } from "next/server";
+import { buildCaseForm, type RulingCase } from "./calc/one-house-rulings/harness";
+import { POST as SURCHARGE_POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { surchargeSimulationUnsupportedReason } from "@/lib/calc/surcharge-simulation-input";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+const SONGPA = "1171010100", MAPO = "1144010100";
+const mk = (top: Record<string, unknown>, houses = 1, td = "2026-10-15") =>
+  buildCaseForm({ id: "v", docNo: "", docDate: "", basis: "current", today: "2026-12-25", summary: "", bucket: "match",
+    form: { transferDate: td, contractTotalPrice: "1300000000", isOneHousehold: true, ...top,
+      asset: { assetKind: "housing", acquisitionDate: "2016-07-01", regionCode: SONGPA, standardPriceAtTransfer: "800000000", residencePeriodMonthsAsset: "24" },
+      houses: Array.from({ length: houses }, (_, i) => ({ id: `m${i}`, regionCode: MAPO, officialPrice: "700000000", acquisitionDate: "2013-03-01" })) },
+  } as unknown as RulingCase);
+const post = async (f: ReturnType<typeof mk>) => {
+  const body = { ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 600_000_000, expenses: 0 } };
+  const res = await SURCHARGE_POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "Content-Type": "application/json", ...(RATE_LIMIT_BYPASS_HEADER ? { [RATE_LIMIT_BYPASS_HEADER]: "true" } : {}) }, body: JSON.stringify(body) }));
+  const j = (await res.json()) as any;
+  return { status: res.status, d: j.data ?? j, sent: (body as any).usageChangedBeforeBalance ?? (body as any).property?.usageChangedBeforeBalance };
+};
+it("usage", async () => {
+  for (const [n, top, h, td] of [
+    ["off", {}, 1, undefined], ["2022-10-20", { usageChangedBeforeBalance: true, usageChangedBeforeBalanceContractDate: "2022-10-20" }, 1, "2022-12-20"],
+    ["2024-08-01", { usageChangedBeforeBalance: true, usageChangedBeforeBalanceContractDate: "2024-08-01" }, 1, undefined],
+    ["2025-02-27", { usageChangedBeforeBalance: true, usageChangedBeforeBalanceContractDate: "2025-02-27" }, 1, undefined],
+    ["2025-02-28", { usageChangedBeforeBalance: true, usageChangedBeforeBalanceContractDate: "2025-02-28" }, 1, undefined],
+    ["2026-07-10 2h", { usageChangedBeforeBalance: true, usageChangedBeforeBalanceContractDate: "2026-07-10" }, 1, undefined],
+    ["2026-07-10 3h", { usageChangedBeforeBalance: true, usageChangedBeforeBalanceContractDate: "2026-07-10" }, 2, undefined],
+    ["pre2018", {}, 2, "2018-02-10"],
+  ] as const) {
+    const f = mk(top as any, h, td as any);
+    const { status, d, sent } = await post(f);
+    const iss = (validateAllSurchargeSteps as any)(f);
+    const all = JSON.stringify(d);
+    log(`[uc] ${n} st=${status} sent=${JSON.stringify(sent)} scope=${JSON.stringify(d.scope)} type=${d.headline?.result?.surchargeType} app=${d.headline?.result?.surchargeApplicable} sus=${d.headline?.result?.isSurchargeSuspended} warn=${JSON.stringify((d.headline?.result?.warnings ?? []).map((w: string) => w.slice(0, 80)))} notices=${JSON.stringify((d.notices ?? []).map((x: any) => JSON.stringify(x).slice(0, 100)))} sim=${JSON.stringify(d.simulation)?.slice(0, 500)} unsup=${surchargeSimulationUnsupportedReason(f)} iss=${JSON.stringify(iss).slice(0, 400)} mentions용도변경=${/용도변경/.test(all)} 확인필요=${(all.match(/확인 필요/g) ?? []).length}`);
+  }
+}, 58000);

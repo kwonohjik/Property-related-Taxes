@@ -1,0 +1,32 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { NextRequest } from "next/server";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { callMultiTransferTaxAPI } from "@/lib/calc/multi-transfer-tax-api";
+import { form, rental, gen, log, type J } from "./__probe_G4_lib";
+/** 연간 다건 — 자산 1건짜리로 형제 경로 도달만 본다 */
+async function multi(label: string, f: J) {
+  let body: J; vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return { ok: true, json: async () => ({ data: { mode: "single", result: {} } }) } as Response; }));
+  let err = ""; await callMultiTransferTaxAPI({ taxYear: Number(f.transferDate.slice(0, 4)), annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER" } as J, [{ propertyId: "p1", propertyLabel: "p1", form: f, completionPercent: 100 }] as J).catch((e: J) => { err = String(e).slice(0, 160); });
+  vi.unstubAllGlobals();
+  if (!body) { log(`${label} :: body 없음 ${err}`); return; }
+  const res = await MULTI(new NextRequest("http://l/api/calc/transfer/multi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json(); const d = j.data ?? {}; const p = d.properties?.[0] ?? {}; const dd = p.multiHouseSurchargeDetail ?? p.multiHouseSurchargeEvaluation ?? {};
+  log(`${label} @${f.transferDate} :: 다건 st${res.status} 산출${d.calculatedTax} 결정${d.determinedTax ?? d.totalTax} 중과${p.surchargeType ?? "-"}/+${p.surchargeRate ?? 0} 장특${p.longTermHoldingDeduction} 수${dd.effectiveHouseCount} ${JSON.stringify((dd.exclusionReasons ?? []).map((e: J) => e.type))} ${res.status !== 200 ? JSON.stringify(j.error).slice(0, 200) : ""}${err}`);
+}
+const own: J = { residencePeriodMonthsAsset: "60" };
+const mar: J = { marriageDate: "2023-06-01", marriageNewAcquisition: "no", isFirstTransferredInMerge: true };
+const Z = (o: J = {}) => gen("sp", { acquisitionDate: "2010-03-02", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", ...o });
+const W = () => gen("w", { isInherited: true, inheritedDate: "2012-01-02", acquisitionDate: "2012-01-02", decedentHouseholdSeparate: true, decedentHousehold: "separate", isSelectedInheritedHouse: true, mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" });
+const R = (app: string, o: J = {}) => rental("r", "E", app, { acquisitionDate: "2015-03-02", isApartment: true, ...o });
+const O = (o: J = {}) => gen("o", { isInherited: true, inheritedDate: "2022-08-02", acquisitionDate: "2025-06-01", decedentHouseholdSeparate: true, decedentHousehold: "separate", isSelectedInheritedHouse: true, acquisitionOrigin: "original_member_non_house", originalMemberApprovalDate: "2023-01-02", ...o });
+it("다건 도달", async () => {
+  log("== 06 다건(연간 합산) 도달");
+  await multi("G4-A 마목 아파트 신청 2020-07-20", form("2020-10-06", [R("2020-07-20")]));
+  await multi("G4-A 대조 신청 2020-07-10", form("2020-10-06", [R("2020-07-10")]));
+  await multi("G4-C 차감 예", form("2026-07-20", [W(), Z()], mar, own));
+  await multi("G4-C 차감 아니오", form("2026-07-20", [W(), Z({ spouseHeldAtTransfer: "no" })], mar, own));
+  await multi("G4-E 상속 토지 출자 신축", form("2026-07-20", [O()], {}, own));
+  await multi("G4-E 상속 끔", form("2026-07-20", [O({ isInherited: false })], {}, own));
+});

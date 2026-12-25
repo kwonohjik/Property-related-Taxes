@@ -1,0 +1,12 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, MIX, MIXN, LAND, BG, BGM, APT } from "./__probe_G1_lib";
+const log = logger("01_base");
+it("기준값 — 자산 종류 × 양도일", async () => {
+  const A: [string, any[]][] = [
+    ["단건주택", [HOUSE()]], ["겸용", [MIX()]], ["겸용N", [MIXN()]], ["주택BG", [HOUSE(BG())]], ["겸용BG", [MIX(BGM())]], ["겸용BG주택귀속", [MIX(BGM({ bgMortgageAttribution: "housing" }))]], ["겸용BG상가귀속", [MIX(BGM({ bgMortgageAttribution: "commercial" }))]], ["겸용+토지", [MIX(), LAND()]], ["재개발", [APT()]],
+  ];
+  for (const td of ["2026-05-09", "2026-06-10", "2027-06-10"]) for (const [k, assets] of A) {
+    const f = mk({ assets, td }); const x = await run(f);
+    log(`[${td} ${k}] iss=${JSON.stringify(issues(f))}\n   ${line(sum(x), 170)}`);
+  }
+});

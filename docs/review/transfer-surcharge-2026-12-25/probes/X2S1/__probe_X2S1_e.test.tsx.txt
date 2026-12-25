@@ -1,0 +1,44 @@
+/** @vitest-environment jsdom */
+// ── 관찰 4·7 화면 렌더 — 주소 없는 보유 주택 행의 세컨드홈 칸 · 토지 출자 청산금 화면의 비사업용 토지 칸 ──
+import { it, vi } from "vitest";
+import { appendFileSync } from "node:fs";
+import { render, cleanup, fireEvent } from "@testing-library/react";
+import { HouseEntryEditor } from "@/components/calc/transfer/HouseEntryEditor";
+import { CompanionAssetCard } from "@/components/calc/transfer/CompanionAssetCard";
+import { Step4 } from "@/app/calc/transfer-tax/steps/Step4";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const log = (s: string) => appendFileSync("<scratchpad>/x2s1/out/e.txt", s + "\n");
+const txt = (c: HTMLElement) => (c.textContent ?? "").replace(/\s+/g, " ");
+const openAll = (c: HTMLElement) => { for (let k = 0; k < 4; k++) c.querySelectorAll("button[aria-expanded=false]").forEach((b) => fireEvent.click(b)); c.querySelectorAll("details").forEach((d) => { (d as HTMLDetailsElement).open = true; }); };
+it("관찰4 — 주소 없는 행", () => {
+  for (const [nm, over] of [["토글 전", {}], ["토글 후", { isPopulationDeclineArea: true }]] as [string, J][]) {
+    const patches: J[] = [];
+    const h: J = { ...createHouseEntry("s"), acquisitionDate: "2026-04-20", acquisitionOrigin: "general", region: "non_capital", officialPrice: "360000000", ...over };
+    const { container: c } = render(<HouseEntryEditor house={h} onUpdate={(p) => patches.push(p)} transferDate="2026-10-15" countExclusionEnabled />);
+    openAll(c);
+    const t = txt(c);
+    log(`■ 주소 없는 행 ${nm} regionCode=${h.regionCode ?? "-"} 지역구분 라디오=${c.querySelectorAll("input[name='house-region-s'],[role=radio]").length} 「인구감소지역 소재 주택」=${t.includes("인구감소지역 소재 주택")} 「지역 유형 (가액 한도)」=${t.includes("지역 유형 (가액 한도)")} 「취득일 현재 기준시가」=${t.includes("취득일 현재 기준시가")} 같은 시군구 언급=${/같은 시|동일 시|시·군·구/.test(t)}`);
+    const i = t.indexOf("인구감소지역 소재 주택"); log("   문맥 " + t.slice(Math.max(0, i - 40), i + 420));
+    const lab = [...c.querySelectorAll("label,div,button")].find((e) => (e.textContent ?? "").startsWith("인구감소지역 소재 주택")) as HTMLElement | undefined;
+    const input = lab?.closest("label")?.querySelector("input,button") as HTMLElement | undefined ?? [...c.querySelectorAll("input[type=checkbox],[role=switch]")].find((e) => /인구감소지역 소재/.test((e.closest("label,div")?.textContent ?? "") + (e.getAttribute("aria-label") ?? ""))) as HTMLElement | undefined;
+    if (input) fireEvent.click(input); log("   클릭 patch " + JSON.stringify(patches).slice(0, 300));
+    const j = t.indexOf("지역 구분"); log("   지역구분 문맥 " + t.slice(j, j + 260));
+    cleanup();
+  }
+});
+it("관찰7 — 토지 출자 청산금 화면", () => {
+  const base: J = createDefaultTransferFormData();
+  const mk = (o: J): J => ({ ...makeDefaultAsset(1), acquisitionCause: "purchase", acquisitionDate: "2005-03-01", actualSalePrice: "240000000", ...o });
+  const redev = { assetKind: "redevelopment_apt", redevSubject: "apt", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2017-06-01", redevOriginalAssetType: "land", redevSettlementDirection: "receive", redevSettlementAmount: "240000000", redevRightsValue: "1000000000", redevIsSuccessorMember: "no", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-07-20" };
+  for (const [nm, a] of [["재개발APT·토지 출자·청산금 단독", mk(redev)], ["일반 토지(대조)", mk({ assetKind: "land" })]] as [string, J][]) {
+    const f: J = { ...base, transferDate: "2026-07-20", assets: [a], isOneHousehold: true };
+    const s4 = render(<Step4 form={f} onChange={() => {}} />); openAll(s4.container); const t4 = txt(s4.container);
+    log(`■ ${nm} Step4 「비사업용 토지 여부 검토」=${t4.includes("비사업용 토지 여부 검토")} 「비사업용」 횟수=${(t4.match(/비사업용/g) ?? []).length}`); log('   Step4 문맥 ' + [...t4.matchAll(/.{0,60}비사업용.{0,60}/g)].map((m) => m[0]).join(' ‖ ')); cleanup();
+    const card = render(<CompanionAssetCard index={0} asset={a} primaryAsset={a} singleMode bundledSaleMode="actual" onChange={() => {}} transferDate="2026-07-20" {...({} as J)} />); openAll(card.container); const tc = txt(card.container);
+    log(`   자산 카드 「비사업용」 횟수=${(tc.match(/비사업용/g) ?? []).length} 「청산금」 있음=${tc.includes("청산금")} 길이=${tc.length}`); log('   카드 문맥 ' + [...tc.matchAll(/.{0,60}비사업용.{0,60}/g)].map((m) => m[0]).join(' ‖ ')); cleanup();
+  }
+});

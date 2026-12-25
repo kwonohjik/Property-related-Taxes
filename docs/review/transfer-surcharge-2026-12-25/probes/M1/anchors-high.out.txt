@@ -1,0 +1,51 @@
+npm warn Unknown project config "allow-remote". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 ~/workspace/wt-mhs-review
+
+ ✓ |node-isolated| __tests__/calc/multi-house-surcharge-p01.anchor.test.ts (31 tests) 1512ms
+     ✓ [1] 멸실 OFF(대조) — 2주택 중과 · 시뮬 A/B 값 고정  304ms
+ ✓ |node-isolated| __tests__/api/rental-155-20-b-surcharge-lthd.route.anchor.test.ts (5 tests) 1042ms
+     ✓ C-8·C-10 주택 수 2 · 조정 · 2026-08-01 → 장특 0 · 332,976,600 (단건 = 다건 · 위기취득 세율 배제)  505ms
+ ✓ |node-isolated| __tests__/calc/marriage-window-gate-mhs2612.anchor.test.ts (29 tests) 2271ms
+     ✓ 'G-0 주택 3'  526ms
+ ✓ |node-isolated| __tests__/calc/multi-house-surcharge-simulation-calc-parity.anchor.test.ts (15 tests) 601ms
+     ✓ [PA-1] 3주택 2021-06-01  375ms
+ ✓ |node-isolated| __tests__/calc/surcharge-old-clauses-p04-route.anchor.test.ts (20 tests) 1296ms
+     ✓ 11-1 none 2018-12-01(대조) — 2주택 중과 82,940,000  364ms
+ ✓ |dom| __tests__/calc/surcharge-step3-address-dongho-ms08.ui.test.tsx (4 tests) 1043ms
+     ✓ [1] 동·호가 실린 선택 → addressDong/Ho 저장  440ms
+(node:71000) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |node-isolated| __tests__/calc/multi-house-surcharge-handoff-parity.anchor.test.ts (41 tests) 1804ms
+     ✓ [S0] 메뉴 = 계산기 · 절대값  412ms
+ ✓ |node-isolated| __tests__/calc/second-home-acq-date-price-ms06.judgment-route.anchor.test.ts (4 tests) 328ms
+ ✓ |node-isolated| __tests__/calc/ms04-grace-scope-rights.anchor.test.ts (14 tests) 112ms
+ ✓ |node| __tests__/calc/swap-selling-house-parity.anchor.test.ts (29 tests) 521ms
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ |dom| __tests__/calc/surcharge-swap-selling.anchor.test.tsx (11 tests) 4610ms
+     ✓ [SWP-1] 다른 행에만 버튼 · 확인하면 맞바뀌고 결과가 비며 ②로 가 비운 입력을 알린다  926ms
+     ✓ [SWP-3] 고지는 단계를 옮기면 닫힌다  372ms
+     ✓ [SWP-4e] MHS2612-MS-16 원조합원 행 전환 — 고지에 완공일 묶음 · 경위 묶음 없음 · 취득일 = 기존주택 취득일 · 블록 채워짐  339ms
+     ✓ [SWP-4a] MHS2612-MS-21 5호 토글을 켠 채 전환하면 reanswer(§77 확인 문장)가 보이고 행 5호 칩으로 옮겨진다 · 토글이 없으면 없다  551ms
+     ✓ [SWP-4c] MHS2612-Q1 배우자 쪽 행으로 전환하면 다른 행 응답이 비워지고 재답·비거주자 문장이 보인다 · 대화상자에 양도자 변경 문장  337ms
+     ✓ [SWP-4d2] MHS2612-MS-22 대화상자를 연 뒤 그 행이 「모름」으로 바뀌어도 확인은 아무것도 바꾸지 않는다 · 결과 표 유지 · error null  370ms
+     ✓ [SWP-4b] MHS2612-MS-37 ⑤ 입력 후 전환하면 고지에 시뮬레이션 라벨이 뜨고 simulationInput이 빈다 · 입력이 없으면 라벨 없음  489ms
+     ✓ [SWP-4f] 재고주택 표시 행으로 전환하면 막지 않고 ② 고지에 「재고주택 표시」가 뜬다 · 표시가 없으면 없다  697ms
+
+ Test Files  11 passed (11)
+      Tests  203 passed (203)
+   Start at  09:24:17
+   Duration  59.54s (transform 289.51s, setup 478ms, import 411.18s, tests 15.14s, environment 2.81s)
+

@@ -1,0 +1,5 @@
+[
+ {"id":"A38","file":"lib/tax-engine/transfer-tax-rate-calc.ts","find":"...(stSurchargeActive ? reliefEcho : {}),","replace":""},
+ {"id":"G07","file":"lib/tax-engine/transfer-tax-aggregate-group-tax.ts","find":"surchargeReliefRate: p.surchargeReliefRate,","replace":"surchargeReliefRate: undefined,"},
+ {"id":"G10","file":"lib/tax-engine/transfer-tax-aggregate-asset-records.ts","find":"      surchargeReliefRate: p.surchargeReliefRate,\n    }),\n  }));","replace":"      surchargeReliefRate: undefined,\n    }),\n  }));"}
+]

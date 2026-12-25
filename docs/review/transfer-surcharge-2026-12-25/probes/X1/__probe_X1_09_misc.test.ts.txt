@@ -1,0 +1,35 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { surchargeSimulationUnsupportedReason } from "@/lib/calc/surcharge-simulation-input";
+import { jform, row, calcForm, menu, single, multi, mixed, key, out, post, type J } from "./__probe_X1_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+it("misc", async () => {
+  const L: string[] = [];
+  L.push("## 의제취득일 전 매수 — 메뉴 ⑤ 시뮬레이션 vs 계산기 (취득가 2천만·5천만)");
+  for (const acq of ["1980-03-01", "1984-12-31", "1985-01-01", "1985-01-02"]) for (const price of [20_000_000, 50_000_000]) for (const td of ["2026-09-01", "2026-05-09"]) {
+    const f = jform({ transferDate: td }, { acquisitionDate: acq }, [row("a")]);
+    const { json } = await post(MENU, { ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: price, expenses: 0 } });
+    const s = json?.data?.simulation; const cf = calcForm(f, {}, { fixedAcquisitionPrice: String(price) }); const c = await single(cf);
+    const r = c.raw?.result ?? c.raw;
+    L.push(`취득 ${acq} 가액 ${price} 양도 ${td}: 메뉴 unsupported=${surchargeSimulationUnsupportedReason(f)} A gain=${s?.withSurcharge?.transferGain} tax=${s?.withSurcharge?.totalTax} B tax=${s?.withoutSurcharge?.totalTax} 차액=${s?.difference} | 계산기 acq=${cf.assets[0].acquisitionDate}/${cf.assets[0].preDeemedOriginalAcquisitionDate ?? "-"} gain=${r?.transferGain} tax=${c.tax} 취득가액=${JSON.stringify(r?.preDeemedPurchaseDetail ?? null)?.slice(0, 300)} ⑧=${c.is.join("|").slice(0, 200)} ${c.err ?? ""}`);
+  }
+  L.push("\n## 3년 경과 예외 delay");
+  const A = { acquisitionDate: "2015-03-15", residencePeriodMonthsAsset: "60" };
+  for (const reason of ["kamco", "auction", "public_sale"]) {
+    const f = jform({ transferDate: "2026-06-15", rightThreeYearExceptionKind: "delay", rightDisposalDelayReason: reason }, A, [row("a", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2022-03-15", acquisitionDate: "2025-09-15" })]);
+    const cf = calcForm(f); const m = await menu(f), s = await single(cf), u = await multi(cf), x = await mixed(cf);
+    L.push(`${reason}: M ${key(m)} ${m.tax} ⑧${m.ve.length} | S ${key(s)} ${s.tax} ⑧${s.is.length} | D ${key(u)} ${u.tax} | X ${key(x)} ${x.tax} ⑧${x.is.length} ${m.err ?? ""}`);
+    L.push(...(x.warn ?? []).filter((w: string) => /선언/.test(w)).map((w: string) => "   겸용고지: " + w.slice(0, 400)));
+  }
+  L.push("\n## 명부 없음 + 세대 주택 수 스칼라");
+  for (const n of ["1", "2", "3"]) for (const td of ["2026-05-09", "2026-05-10", "2026-09-01"]) {
+    const f = jform({ transferDate: td }, {}, []); const cf = calcForm(f, { householdHousingCount: n });
+    const s = await single(cf), u = await multi(cf), x = await mixed(cf);
+    L.push(`수${n} ${td}: S ${key(s)} add=${s.add} ltd=${s.ltd} ${s.tax} ⑧=${s.is.join("|").slice(0, 160)} | D ${key(u)} add=${u.add} ltd=${u.ltd} ${u.tax} ${u.err ?? ""} | X ${key(x)} add=${x.add} ${x.tax} ⑧${x.is.length} ${x.err ?? ""}`);
+  }
+  out("misc", L.join("\n"));
+}, 200000);

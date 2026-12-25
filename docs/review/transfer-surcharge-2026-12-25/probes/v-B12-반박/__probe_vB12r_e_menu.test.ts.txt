@@ -1,0 +1,16 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { gen, rental, mkLog, menuForm, menu, menuBrief, type J } from "./__probe_vB12r_lib";
+const log = mkLog("e.out.txt"); const TD = "2026-11-16";
+const two = (f: (id: string) => J) => [f("x"), f("y")];
+const go = async (label: string, td: string, hs: J[]) => { const f = menuForm(td, hs); f.assets[0].rentalHousingException = { ...(f.assets[0].rentalHousingException ?? {}), phrp154_10Answer: "no" }; log(label + " :: " + menuBrief(await menu(f), 110)); };
+const S: J = { saMokBaseArticle: "가", rentalCancellationDate: "2026-04-10", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: true };
+const T3: J = { isTaxIncentiveRental: true, isNationalSizeHousing: true, isApartment: true, isTaxIncentiveRentalPurchase: true, taxIncentiveRentalRegistrationType: "long_term_general", isUrbanLifeHousingApartment: false, taxIncentiveRentalAptDeadlineExtension: { status: "none" } };
+it("menu", async () => {
+  await go("C5-03 사목 2채", TD, two((id) => rental(id, "G", "2017-09-01", S)));
+  await go("C5-03 가목+자진말소 2채", TD, two((id) => rental(id, "A", "2017-09-01", { isApartment: true, rentalCancelledDate: "2026-04-10", rentalCancellationReason: "voluntary" })));
+  await go("C5-04 마 2018-03-05~2020-03-05", TD, two((id) => rental(id, "E", "2018-03-05", { rentalEndDate: "2020-03-05" })));
+  await go("C5-05 마 등록 2027-04-01", TD, two((id) => rental(id, "E", "2027-04-01")));
+  await go("C5-10 3호 apt 2028-02-10 개시 2016-05-02", "2028-02-10", two((id) => gen(id, { ...T3, rentalStartDate: "2016-05-02" })));
+  await go("C5-10 3호 apt 2028-02-10 개시 2024-09-02", "2028-02-10", two((id) => gen(id, { ...T3, rentalStartDate: "2024-09-02" })));
+});

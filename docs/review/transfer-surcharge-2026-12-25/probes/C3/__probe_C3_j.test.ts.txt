@@ -1,0 +1,26 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, mk, issues, run, mixBrief, aggBrief, brief, logger, other, type J } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void HOUSE; void brief; void other;
+const warn = (r: J) => JSON.stringify([...(r.data?.aggregated?.warnings ?? []), ...(r.r?.warnings ?? []), ...(r.r?.breakdown?.warnings ?? [])].map((w: string) => String(w).slice(0, 230)));
+const log = logger("c3_j");
+const JJ = { addressJibun: "전북특별자치도 전주시 완산구 효자동1가 1", regionCode: "5211113600" };
+// 건물 전체 = 주택(공시) + 상가건물 + 상가토지(160㎡ × 단가)
+const std = (h: number, cb = 14_000_000, lp = 100_000) => ({ mixedTransferHousingPrice: String(h), mixedTransferCommercialBuildingPrice: String(cb), mixedTransferLandPricePerSqm: String(lp) });
+it("9호·1호 원 단위 경계 · 면적 같음 · 정비구역 답 · 3주택", async () => {
+  const z = (a: string) => ({ sellingHouseExclusion: { redevelopmentZoneAnswer: a } });
+  for (const [lab, a, form, n] of [
+    ["9 whole=1.0eok", std(70_000_000), z("no"), 1], ["9 whole=1.0eok+1", std(70_000_001), z("no"), 1],
+    ["9 eq-area house=1.0eok whole 1.3", { ...std(100_000_000), residentialFloorArea: "150", nonResidentialFloorArea: "150" }, z("no"), 1], ["9 eq-area house=1.0eok+1", { ...std(100_000_001), residentialFloorArea: "150", nonResidentialFloorArea: "150" }, z("no"), 1],
+    ["9 no answer", std(70_000_000), {}, 1], ["9 unknown", std(70_000_000), z("unknown"), 1], ["9 3house", std(70_000_000), z("no"), 2],
+    ["1 whole=3.0eok", { ...JJ, ...std(240_000_000, 44_000_000) }, { transferDate: "2022-03-01" }, 1], ["1 whole=3.0eok+1", { ...JJ, ...std(240_000_001, 44_000_000) }, { transferDate: "2022-03-01" }, 1],
+    ["1 whole=3.0eok n3", { ...JJ, ...std(240_000_000, 44_000_000) }, { transferDate: "2022-03-01" }, 2],
+    ["blank house price", { ...std(70_000_000), mixedTransferHousingPrice: "" }, z("no"), 1],
+  ] as [string, J, J, number][]) {
+    const f = mk({ asset: MIX(a), form, n }); const r = await run(f);
+    log(`[${lab}] ${JSON.stringify(issues(f)).slice(0, 260)} ${mixBrief(r)} NOTE ${JSON.stringify((r.r?.warnings ?? r.r?.breakdown?.warnings ?? []).filter((x: string) => /기준시가|정비구역|소형|저가/.test(x)).map((x: string) => x.slice(0, 200)))}`);
+  }
+}, 50000);

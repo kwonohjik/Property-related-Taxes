@@ -1,0 +1,18 @@
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, land, row, show, settings, OUT, SEOCHO, type J } from "./__probe_vB8r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void land; void SEOCHO; void settings;
+
+const F = "c203.txt";
+it("init", () => fs.writeFileSync(OUT + F, ""));
+it("나 2020 ⑦1(+10) 차손 + 비사토(+10) + 일반토지", async () => {
+  await show(F, "2020 ⑦1 차손+비사토+토지", [house("P", "2015-03-02", "2020-04-15", "500000000", "700000000", [row("R", "2016-07-08")]), land("N", "2015-01-05", "2020-08-05", "900000000", "500000000", true), land("L", "2015-01-05", "2020-10-05", "900000000", "500000000")]);
+  await show(F, "대조: 2020 비사토 차손+비사토+토지", [land("P", "2015-03-02", "2020-04-15", "500000000", "700000000", true), land("N", "2015-01-05", "2020-08-05", "900000000", "500000000", true), land("L", "2015-01-05", "2020-10-05", "900000000", "500000000")]);
+});

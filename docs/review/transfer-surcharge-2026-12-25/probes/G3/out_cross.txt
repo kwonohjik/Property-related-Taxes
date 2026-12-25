@@ -1,0 +1,53 @@
+=== 중과차익+토지차익 / 기타차손 no best=real_estate cross=clause2 1호=177210000 2호=322910000 calc=322910000 skipped=- fail=[]
+    RE calc=322910000 (2호=322910000 1호=177210000 groups) red=0 det=322910000 loc=32291000 rur=0 total=355201000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    p2[progressive inc=210000000 base=10000000 r=0.38 s=- bd=0 loss=200000000/0]
+    OA inc=0 base=0 tax=0 cat=other_asset_heavy_re
+    loss={"appliedAcrossEngines":true,"assets":[{"id":"p1","source":"real_estate","label":"건1","income":500000000,"absorbed":0,"incomeAfterOffset":500000000},{"id":"p2","source":"real_estate","label":"건2","income":210000000,"absorbed":200000000,"incomeAfterOffset":10000000},{"id":"other-asset","source":"other_asset","label":"기타자산","income":-200000000,"absorbed":0,"incomeAfterOffset":0}],"unusedLoss":0}
+    병기=-
+=== 중과차익+토지차익 / 기타차손 yes best=real_estate cross=clause2 1호=177210000 2호=223410000 calc=223410000 skipped=- fail=[]
+    RE calc=223410000 (2호=223410000 1호=177210000 groups) red=0 det=223410000 loc=32291000 rur=0 total=255701000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.5 s=0.1 rel=0.1 bd=2500000 mh=3/undefined/undefined/]
+    p2[progressive inc=210000000 base=10000000 r=0.38 s=- bd=0 loss=200000000/0]
+    OA inc=0 base=0 tax=0 cat=other_asset_heavy_re
+    loss={"appliedAcrossEngines":true,"assets":[{"id":"p1","source":"real_estate","label":"건1","income":500000000,"absorbed":0,"incomeAfterOffset":500000000},{"id":"p2","source":"real_estate","label":"건2","income":210000000,"absorbed":200000000,"incomeAfterOffset":10000000},{"id":"other-asset","source":"other_asset","label":"기타자산","income":-200000000,"absorbed":0,"incomeAfterOffset":0}],"unusedLoss":0}
+    병기=-
+=== 중과차익+토지차익 / 기타차손 unknown best=real_estate cross=clause2 1호=177210000 2호=322910000 calc=322910000 skipped=- fail=[]
+    RE calc=322910000 (2호=322910000 1호=177210000 groups) red=0 det=322910000 loc=32291000 rur=0 total=355201000 REF={"determinedTax":223410000,"localIncomeTax":32291000,"totalTax":255701000}
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    p2[progressive inc=210000000 base=10000000 r=0.38 s=- bd=0 loss=200000000/0]
+    OA inc=0 base=0 tax=0 cat=other_asset_heavy_re
+    loss={"appliedAcrossEngines":true,"assets":[{"id":"p1","source":"real_estate","label":"건1","income":500000000,"absorbed":0,"incomeAfterOffset":500000000},{"id":"p2","source":"real_estate","label":"건2","income":210000000,"absorbed":200000000,"incomeAfterOffset":10000000},{"id":"other-asset","source":"other_asset","label":"기타자산","income":-200000000,"absorbed":0,"incomeAfterOffset":0}],"unusedLoss":0}
+    병기={"determinedTax":223410000,"localIncomeTax":32291000,"totalTax":255701000}
+=== 중과차손+토지차익 / 기타차익 no best=real_estate cross=clause2 1호=22185000 2호=22185000 calc=22185000 skipped=- fail=[]
+    RE calc=4045327 (2호=4045327 1호=4045327 none) red=0 det=4045327 loc=404532 rur=0 total=4449859
+    p1[progressive inc=-500000000 base=0 r=0.36 s=- bd=0 mh=3/undefined/undefined/]
+    p2[progressive inc=210000000 base=35368852 r=0.38 s=- bd=2500000 loss=0/172131148]
+    OA inc=72131148 base=72131148 tax=11551470 cat=other_asset_heavy_re
+    loss={"appliedAcrossEngines":true,"assets":[{"id":"p1","source":"real_estate","label":"건1","income":-500000000,"absorbed":0,"incomeAfterOffset":0},{"id":"p2","source":"real_estate","label":"건2","income":210000000,"absorbed":172131148,"incomeAfterOffset":37868852},{"id":"other-asset","source":"other_asset","label":"기타자산","income":400000000,"absorbed":327868852,"incomeAfterOffset":72131148}],"unusedLoss":0}
+    병기=-
+=== 중과차손+토지차익 / 기타차익 yes best=real_estate cross=clause2 1호=22185000 2호=22185000 calc=22185000 skipped=- fail=[]
+    RE calc=4045327 (2호=4045327 1호=4045327 none) red=0 det=4045327 loc=404532 rur=0 total=4449859
+    p1[progressive inc=-500000000 base=0 r=0.16 s=- rel=0.1 bd=0 mh=3/undefined/undefined/]
+    p2[progressive inc=210000000 base=35368852 r=0.38 s=- bd=2500000 loss=0/172131148]
+    OA inc=72131148 base=72131148 tax=11551470 cat=other_asset_heavy_re
+    loss={"appliedAcrossEngines":true,"assets":[{"id":"p1","source":"real_estate","label":"건1","income":-500000000,"absorbed":0,"incomeAfterOffset":0},{"id":"p2","source":"real_estate","label":"건2","income":210000000,"absorbed":172131148,"incomeAfterOffset":37868852},{"id":"other-asset","source":"other_asset","label":"기타자산","income":400000000,"absorbed":327868852,"incomeAfterOffset":72131148}],"unusedLoss":0}
+    병기=-
+=== 단건 중과 / 기타차손 no best=real_estate cross=clause2 1호=93110000 2호=182360000 calc=182360000 skipped=- fail=[]
+    RE calc=182360000 (2호=182360000 1호=93110000 groups) red=0 det=182360000 loc=18236000 rur=0 total=200596000
+    recalc-1[multi_house_surcharge inc=500000000 base=297500000 r=0.7 s=0.3 bd=2500000 loss=0/200000000 mh=3/undefined/undefined/]
+    OA inc=0 base=0 tax=0 cat=other_asset_heavy_re
+    loss={"appliedAcrossEngines":true,"assets":[{"id":"recalc-1","source":"real_estate","label":"부동산","income":500000000,"absorbed":200000000,"incomeAfterOffset":300000000},{"id":"other-asset","source":"other_asset","label":"기타자산","income":-200000000,"absorbed":0,"incomeAfterOffset":0}],"unusedLoss":0}
+    병기=-
+=== 단건 중과 / 기타차손 yes best=real_estate cross=clause2 1호=93110000 2호=122860000 calc=122860000 skipped=- fail=[]
+    RE calc=122860000 (2호=122860000 1호=93110000 groups) red=0 det=122860000 loc=18236000 rur=0 total=141096000
+    recalc-1[multi_house_surcharge inc=500000000 base=297500000 r=0.5 s=0.1 rel=0.1 bd=2500000 loss=0/200000000 mh=3/undefined/undefined/]
+    OA inc=0 base=0 tax=0 cat=other_asset_heavy_re
+    loss={"appliedAcrossEngines":true,"assets":[{"id":"recalc-1","source":"real_estate","label":"부동산","income":500000000,"absorbed":200000000,"incomeAfterOffset":300000000},{"id":"other-asset","source":"other_asset","label":"기타자산","income":-200000000,"absorbed":0,"incomeAfterOffset":0}],"unusedLoss":0}
+    병기=-
+=== 단건 중과 / 기타차손 unknown best=real_estate cross=clause2 1호=93110000 2호=182360000 calc=182360000 skipped=- fail=[]
+    RE calc=182360000 (2호=182360000 1호=93110000 groups) red=0 det=182360000 loc=18236000 rur=0 total=200596000 REF={"determinedTax":122860000,"localIncomeTax":18236000,"totalTax":141096000}
+    recalc-1[multi_house_surcharge inc=500000000 base=297500000 r=0.7 s=0.3 bd=2500000 loss=0/200000000 mh=3/undefined/undefined/]
+    OA inc=0 base=0 tax=0 cat=other_asset_heavy_re
+    loss={"appliedAcrossEngines":true,"assets":[{"id":"recalc-1","source":"real_estate","label":"부동산","income":500000000,"absorbed":200000000,"incomeAfterOffset":300000000},{"id":"other-asset","source":"other_asset","label":"기타자산","income":-200000000,"absorbed":0,"incomeAfterOffset":0}],"unusedLoss":0}
+    병기={"determinedTax":122860000,"localIncomeTax":18236000,"totalTax":141096000}

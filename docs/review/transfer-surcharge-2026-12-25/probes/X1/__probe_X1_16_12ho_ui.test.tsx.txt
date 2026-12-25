@@ -1,0 +1,25 @@
+import { it, vi } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+import { writeFileSync } from "node:fs";
+import { sellingSmallNewHouseSectionVisible, collectSellingSmallHouseFactsIssues, sellingSmallNewHousePayload } from "@/lib/calc/selling-house-12ho-9ho";
+import { ImportedOneHouseFactsCard } from "@/components/calc/transfer/ImportedOneHouseFactsCard";
+import { SellingHouseSmallHouseFactsSection } from "@/components/calc/transfer/SellingHouseSmallHouseFactsSection";
+import { jform, row, calcForm, mixedForm, type J } from "./__probe_X1_lib";
+it("ui", () => {
+  const L: string[] = [];
+  const S = { smallNewHouseDeclared: true, acquisitionPrice: "600000000", exclusiveArea: "60", completionDate: "2024-02-01", isApartment: false };
+  for (const [n, se] of [["선언", S], ["미선언", {}], ["선언했으나 칸 비움", { smallNewHouseDeclared: true }]] as [string, J][]) {
+    const f = jform({ sellingHouseExclusion: se }, { acquisitionDate: "2024-03-01" }, [row("a")]);
+    const cf = calcForm(f), mf = mixedForm(cf);
+    for (const [k, g] of [["일반주택", cf], ["겸용", mf]] as [string, J][]) {
+      const o = { judgmentMenu: false };
+      L.push(`${n}/${k}: 섹션보임=${sellingSmallNewHouseSectionVisible(g, o)} ⑧=${collectSellingSmallHouseFactsIssues(g, o).map((i) => i.field).join(",") || "없음"} ④=${JSON.stringify(sellingSmallNewHousePayload(g.assets[0], g.sellingHouseExclusion, g.transferDate))}`);
+      try { render(<SellingHouseSmallHouseFactsSection {...({ form: g, onChange: vi.fn(), judgmentMenu: false } as J)} />); L.push(`   렌더 글자: ${(document.body.textContent ?? "").replace(/\s+/g, " ").slice(0, 420)} | 켜진 토글=${screen.queryAllByRole("switch").concat(screen.queryAllByRole("checkbox")).filter((e) => (e as HTMLInputElement).checked || e.getAttribute("aria-checked") === "true").length}`); } catch (e) { L.push(`   렌더오류 ${String(e).slice(0, 160)}`); }
+      cleanup();
+    }
+  }
+  const f = jform({ transferDate: "2026-06-15", rightThreeYearExceptionKind: "new_house", rightNewHouseCompletionDate: "2025-09-15", rightMovedInWithin3Years: true, rightResidedOneYearOrMore: true }, { acquisitionDate: "2015-03-15", residencePeriodMonthsAsset: "60" }, [row("a", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2022-03-15", acquisitionDate: "2025-09-15" })]);
+  const mf = mixedForm(calcForm(f));
+  try { render(<ImportedOneHouseFactsCard {...({ form: mf, onChange: vi.fn() } as J)} />); const t = (document.body.textContent ?? "").replace(/\s+/g, " "); const i = t.indexOf("3년"); L.push(`가져온 사실 카드(겸용): ${t.slice(Math.max(0, i - 40), i + 200)}`); } catch (e) { L.push(`카드 렌더오류 ${String(e).slice(0, 200)}`); }
+  writeFileSync("<scratchpad>/x1_12ho_ui.txt", L.join("\n"));
+});

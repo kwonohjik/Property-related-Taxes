@@ -1,0 +1,16 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, brief, gen, rental, log, menuForm, menu, menuBrief, type J } from "./__probe_C5_lib";
+const two = (f: (id: string) => J) => [f("h1"), f("h2")];
+const go = async (label: string, td: string, hs: J[], m = false) => { log(label + " :: " + brief(await run(form(td, hs)), 90)); if (m) log("   " + menuBrief(await menu(menuForm(td, hs)), 90)); };
+const T3: J = { isTaxIncentiveRental: true, isNationalSizeHousing: true, isApartment: true, isTaxIncentiveRentalPurchase: true, taxIncentiveRentalRegistrationType: "long_term_general", isUrbanLifeHousingApartment: false, taxIncentiveRentalAptDeadlineExtension: { status: "none" } };
+it("O 3호 × ⑪ × ④", async () => {
+  log("== O 3호 아파트 기한 × ④ 의제");
+  for (const td of ["2027-12-31", "2028-01-03"]) for (const s of ["2015-01-01", "2024-06-01"]) await go("O " + td + " 개시 " + s, td, two((id) => gen(id, { ...T3, rentalStartDate: s })), td === "2028-01-03");
+  log("-- 2호 마목 대조(같은 기한)");
+  for (const s of ["2015-01-01", "2020-01-01"]) await go("O2 마목 아파트 2028-01-03 개시 " + s, "2028-01-03", two((id) => rental(id, "E", s, { isApartment: true, rentalAptDeadlineExtension: { status: "none" } })));
+  log("-- 3호 임대 종료 뒤 5년 미만");
+  for (const e of ["", "2012-01-01"]) await go("B3 3호 2010-01-01~" + e, "2026-12-01", two((id) => gen(id, { ...T3, isApartment: false, rentalStartDate: "2010-01-01", rentalEndDate: e })));
+  await go("3호 개시일이 양도일 뒤", "2026-12-01", two((id) => gen(id, { ...T3, isApartment: false, rentalStartDate: "2027-06-01" })));
+  await go("3호 국민주택 아님", "2026-12-01", two((id) => gen(id, { ...T3, isApartment: false, isNationalSizeHousing: false, rentalStartDate: "2015-01-01" })));
+});

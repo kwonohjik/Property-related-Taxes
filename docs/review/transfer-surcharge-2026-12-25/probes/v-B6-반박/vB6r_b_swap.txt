@@ -1,0 +1,66 @@
+{
+ "filed=- house=-": {
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액"
+  ],
+  "reAnswer": [],
+  "filedAfter": "",
+  "transferDateAfter": "2026-11-12"
+ },
+ "filed=yes house=-": {
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액",
+   "1세대1주택 특례 입력"
+  ],
+  "reAnswer": [],
+  "filedAfter": "",
+  "transferDateAfter": "2026-11-12"
+ },
+ "filed=no house=-": {
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액",
+   "1세대1주택 특례 입력"
+  ],
+  "reAnswer": [],
+  "filedAfter": "",
+  "transferDateAfter": "2026-11-12"
+ },
+ "filed=unknown house=-": {
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액",
+   "1세대1주택 특례 입력"
+  ],
+  "reAnswer": [],
+  "filedAfter": "",
+  "transferDateAfter": "2026-11-12"
+ },
+ "filed=- house=yes": {
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액"
+  ],
+  "reAnswer": [],
+  "filedAfter": "",
+  "transferDateAfter": "2026-11-12"
+ },
+ "filed=yes house=yes": {
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액",
+   "1세대1주택 특례 입력"
+  ],
+  "reAnswer": [],
+  "filedAfter": "",
+  "transferDateAfter": "2026-11-12"
+ }
+}

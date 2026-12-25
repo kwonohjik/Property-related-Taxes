@@ -1,0 +1,51 @@
+import { it, vi, expect } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true), RATE_LIMIT_BYPASS_HEADER: "x-b" }));
+import { NextRequest } from "next/server";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { callMultiTransferTaxAPI } from "@/lib/calc/multi-transfer-tax-api";
+import { asksFiledFrom2027, surchargeReliefAssetIndexes } from "@/lib/calc/surcharge-relief-scope";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { computeAutoPriorPaid } from "@/lib/calc/multi-prior-filed";
+import { form, post, prog, ids, out, house, type Answer, type J } from "./__probe_N1_lib";
+
+const issues = (f: J) => [0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, f)).map((i) => `${i.step}:${i.field}:${i.message}`.slice(0, 200));
+const T = 60000;
+it("청산금 수령 단독 — 신고시기 질문 축", async () => {
+  const o: J = {};
+  const APT = { assetKind: "redevelopment_apt", redevSubject: "apt", acquisitionDate: "2014-03-01", useEstimatedAcquisition: false, fixedAcquisitionPrice: "", redevActualAcquisitionPrice: "400000000", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2018-05-01", redevRightsValue: "900000000", redevSettlementDirection: "receive", redevSettlementAmount: "300000000", redevPreApprovalExpenses: "0", redevOriginalAssetType: "housing", redevReceiveOnlyMode: "yes", actualSalePrice: "300000000", standardPriceAtTransfer: "600000000", redevIsSuccessorMember: "no", redevCompletionDate: "2026-10-30", redevPriorHouseResidenceMonths: "0", redevNewHouseResidenceMonths: "0" };
+  for (const [td, sd] of [["2026-11-30", "2026-11-30"], ["2027-03-01", "2026-11-30"], ["2026-11-30", "2027-03-01"], ["", "2026-11-30"], ["2025-12-01", "2026-11-30"]]) for (const a of ["yes", ""] as Answer[]) {
+    const f = form([a], { transferDate: td, filedFrom2027: "yes", contractTotalPrice: "300000000" }, { ...APT, redevSettlementSaleDate: sd });
+    const body = buildTransferTaxRequestBody(f) as J;
+    const r = await post(SINGLE, body);
+    o[`양도일칸 ${td || "-"} 고시일다음날 ${sd} ${a || "-"}`] = { ask: surchargeReliefAssetIndexes(f), asksFiled: asksFiledFrom2027(f), sentDate: body.transferDate, sentHouse: body.surchargeReliefHouse, sentFiled: body.filedFrom2027, calc: r.result?.calculatedTax, sr: r.result?.surchargeRate, ids: ids(r.result), ref: r.result?.surchargeReliefReference, err: r.__err, issues: issues(f) };
+  }
+  out("edge1", o);
+}, T);
+it("다건 — 두 건 모두 2026년 예정신고 뒤 2027.5. 확정신고", async () => {
+  const o: J = {};
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => MULTI(new NextRequest("http://localhost/api/calc/transfer/multi", { method: "POST", headers: { "Content-Type": "application/json" }, body: String(init?.body) }))));
+  const mk = (id: string, transferDate: string, filingDate: string, paid: [number, number], filed: string) => ({ propertyId: id, propertyLabel: id, completionPercent: 100, form: form(["yes"], { transferDate, filingDate, filedFrom2027: filed }), priorPaidNational: paid[0], priorPaidLocal: paid[1] });
+  const base = { taxYear: 2026, annualBasicDeductionUsed: "0", basicDeductionAllocation: "MAX_BENEFIT", amendmentMode: false } as J;
+  const one = async (filed: string, n: number) => {
+    const props = [mk("A", "2026-06-15", "2026-08-31", [272560000, 27256000], filed), mk("B", "2026-09-15", "2026-11-30", [274060000, 27406000], filed)].slice(0, n) as J[];
+    const r = (await callMultiTransferTaxAPI({ ...base, properties: props }, props)) as J;
+    return { auto: computeAutoPriorPaid(props), det: r.determinedTax, loc: r.localIncomeTax, tot: r.totalTax, settle: Object.fromEntries(Object.entries(r).filter(([k]) => /settle|prior|payable|refund/i.test(k))), w: r.warnings.filter((x: string) => /2027|완화|기납부/.test(x)).map((x: string) => x.slice(0, 200)) };
+  };
+  o["2건 확정신고 yes"] = await one("yes", 2);
+  o["2건 no"] = await one("no", 2);
+  o["1건 yes"] = await one("yes", 1);
+  // 1호가 이기는 묶음 — 다건(화면 도달)
+  const land = form([""], { transferDate: "2027-03-01", householdHousingCount: "2" }, { assetKind: "land", landNature: "standalone", actualSalePrice: "900000000", fixedAcquisitionPrice: "600000000", acquisitionDate: "2024-06-01" });
+  const props = [
+    { propertyId: "A", propertyLabel: "A", completionPercent: 100, form: form(["yes"], { contractTotalPrice: "800000000" }, { actualSalePrice: "800000000" }) },
+    { propertyId: "B", propertyLabel: "B", completionPercent: 100, form: form(["no"], { transferDate: "2027-07-01", contractTotalPrice: "510000000" }, { actualSalePrice: "510000000" , fixedAcquisitionPrice: "500000000" }) },
+    { propertyId: "C", propertyLabel: "C", completionPercent: 100, form: { ...land, contractTotalPrice: "900000000" } },
+  ] as J[];
+  const r = (await callMultiTransferTaxAPI({ ...base, taxYear: 2027, properties: props }, props)) as J;
+  o["1호 승 다건"] = { calc: r.calculatedTax, g: r.calculatedTaxByGroups, gen: r.calculatedTaxByGeneral, comp: r.comparedTaxApplied, w: r.warnings.filter((x: string) => /가산율/.test(x)), issues: props.map((p) => issues(p.form)) };
+  vi.unstubAllGlobals();
+  out("edge2", o); void prog; void house; expect(1).toBe(1);
+}, T);

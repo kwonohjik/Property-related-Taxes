@@ -1,0 +1,16 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, log, ltr, gen, brief, rental, type J } from "./__probe_C5_lib";
+const TD = "2026-12-01";
+it("자동말소 사실을 사목으로 넣음", async () => {
+  log("== 11 자동말소(2021-06-01) 사실을 유형 사목 / 가목+자동말소로 각각 입력");
+  const own = async (l: string, o: J) => log(l + " :: " + brief(await run(form(TD, [gen("h1"), gen("h2")], { sellingHouseExclusion: { longTermRental: o } })), 200));
+  await own("양도 주택 사목 · 1년 이내=아니오", ltr("G", "2017-06-01", { saMokBaseArticle: "가", rentalCancellationDate: "2021-06-01", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: false }));
+  await own("양도 주택 가목+자동말소", ltr("A", "2017-06-01", { rentalCancelledDate: "2021-06-01", rentalCancellationReason: "auto" }));
+  await own("양도 주택 비아파트 마목 10년 등록 2021-06-01 · 말소 2026-06-01을 사목(base 마)", ltr("G", "2021-06-01", { saMokBaseArticle: "마", rentalCancellationDate: "2026-06-01", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: false }));
+  await own("같은 사실 마목+자진말소", ltr("E", "2021-06-01", { rentalCancelledDate: "2026-06-01", rentalCancellationReason: "voluntary", isApartment: false }));
+  await own("같은 사실 마목+자동말소", ltr("E", "2021-06-01", { rentalCancelledDate: "2026-06-01", rentalCancellationReason: "auto", isApartment: false }));
+  const oth = async (l: string, f: (id: string) => J) => log(l + " :: " + brief(await run(form(TD, [f("h1"), f("h2")])), 200));
+  await oth("다른 주택 사목 · 1년 이내=아니오", (id) => rental(id, "G", "2017-06-01", { saMokBaseArticle: "가", rentalCancellationDate: "2021-06-01", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: false }));
+  await oth("다른 주택 가목+자동말소", (id) => rental(id, "A", "2017-06-01", { rentalCancelledDate: "2021-06-01", rentalCancellationReason: "auto" }));
+});

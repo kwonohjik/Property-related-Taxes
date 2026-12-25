@@ -1,0 +1,39 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it } from "vitest";
+import { R, other, calcForm, calcIssues, runCalc, cs, logger } from "./__probe_v-B1-반박_lib";
+import { RH_ANSWERED_NO } from "./calc/_helpers/phrp-154-10-answer";
+const log = logger("b_bg");
+const BG = { transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "900000000", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "400000000", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "300000000", rentalHousingException: RH_ANSWERED_NO };
+const h11 = (c: string) => ({ sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: c } });
+const da = (c: string) => ({ gracePeriod: { contractDate: c, isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } });
+describe("bg", () => {
+  it("부담부증여 × 11호·다목", async () => {
+    for (const [k, td, form, rc] of [
+      ["BG 구리 무입력", "2026-08-05", {}, R.guri],
+      ["BG 구리 11호 수령O 계약6-15", "2026-08-05", h11("2026-06-15"), R.guri],
+      ["BG 구리 11호 수령X 계약6-15", "2026-08-05", { sellingHouseExclusion: { saleDepositReceived: false, saleContractDate: "2026-06-15" } }, R.guri],
+      ["BG 강남 무입력", "2026-08-05", {}, R.gangnam],
+      ["BG 강남 다목 4-22", "2026-08-05", da("2026-04-22"), R.gangnam],
+    ] as [string, string, any, string][]) {
+      const f = calcForm({ td, form, asset: { ...BG, regionCode: rc } });
+      const x = await runCalc(f);
+      log(`[${k}] iss=${JSON.stringify(calcIssues(f))} type=${x.body?.transferType} gp=${JSON.stringify(x.body?.gracePeriod)} sell=${JSON.stringify((x.body?.houses ?? []).filter((h: any) => h.contractDate).map((h: any) => [h.id, h.contractDate, h.saleDepositReceived]))} ${cs(x)}`);
+    }
+  });
+  it("E1-09 자체 배제 문구", async () => {
+    for (const [k, se, houses] of [
+      ["8호 저당권 2주택", { isMortgageExecution: true }, undefined],
+      ["4호 사원용 11년 2주택", { isEmployeeHousing: true, freeProvisionYears: "11", employeeHousingInUse: true }, undefined],
+      ["4호 사원용 9.5년", { isEmployeeHousing: true, freeProvisionYears: "9.5", employeeHousingInUse: true }, undefined],
+      ["5호 선언", { isTaxSpecialExemption: true }, undefined],
+      ["6호 국가유산", { isCulturalHeritage: true }, undefined],
+      ["6호 국가유산 3주택", { isCulturalHeritage: true }, [other("o1"), other("o2", { regionCode: R.mapo })]],
+      ["8의2 어린이집(대조)", { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true }, undefined],
+      ["7호 소송(대조)", { isLitigationHousing: true, litigationPending: true }, undefined],
+    ] as [string, any, any][]) {
+      const f = calcForm({ td: "2026-08-05", form: { sellingHouseExclusion: se }, houses, asset: k.includes("저당권") ? { acquisitionDate: "2024-11-11" } : {} });
+      const x = await runCalc(f);
+      log(`[${k}] iss=${JSON.stringify(calcIssues(f))} sellRow=${JSON.stringify((x.body?.houses ?? []).find((h: any) => h.id === "selling" || h.isSelling) ?? null).slice(0, 400)} ${cs(x).replace(/RW=.*/, "")}`);
+    }
+  });
+});

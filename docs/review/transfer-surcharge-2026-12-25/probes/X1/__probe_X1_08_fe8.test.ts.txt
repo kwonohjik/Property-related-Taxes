@@ -1,0 +1,38 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { jform, row, right, calcForm, menu, single, multi, key, out, type J } from "./__probe_X1_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const R = { isLongTermRental: true, isRegisteredRental: true, businessRegistrationDate: "2015-02-01", rentalRegisteredDate: "2015-02-01", rentalRegistrationDate: "2015-02-01", rentalStartDate: "2015-02-01", rentalEndDate: "2026-08-31", rentalStartOfficialPrice: "300000000", acquisitionOfficialPrice: "200000000", rentIncreaseUnder5Pct: true, isApartment: false, isNationalSizeHousing: true, hasMinimum2Units: true, hasMinimum5UnitsInCity: true, rentalLandArea: "100", rentalTotalFloorArea: "80", firstSaleContractDate: "2009-01-01", saMokBaseArticle: "가", rentalCancellationDate: "2026-03-01", hasHalfDutyPeriodMet: true };
+const T3 = { isTaxIncentiveRental: true, rentalStartDate: "2000-01-01", rentalEndDate: "2010-01-01", isNationalSizeHousing: true, isApartment: true, isUrbanLifeHousingApartment: false, taxIncentiveRentalRegistrationType: "long_term_general", isTaxIncentiveRentalPurchase: true };
+const facts: [string, J][] = [
+  ...["A", "B", "C", "D", "E", "F", "G", "H", "I"].map((t) => [`2호 ${t}`, { ...R, rentalType: t }] as [string, J]),
+  ["2호 자동말소", { ...R, rentalType: "A", rentalCancelledDate: "2020-02-01", rentalCancellationReason: "auto" }],
+  ["3호", T3],
+  ["저당", { isMortgageExecution: true }],
+  ["사원용", { isEmployeeHousing: true, freeProvisionYears: "11", employeeHousingInUse: true }],
+  ["사원용 5년", { isEmployeeHousing: true, freeProvisionYears: "5", employeeHousingInUse: true }],
+  ["어린이집", { isDayCareCenter: true, dayCareOperationYears: "6", dayCareEndDate: "2026-07-01" }],
+  ["부득이", { isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonResolvedDate: "2025-05-01", acquisitionOfficialPrice: "123000000" }],
+  ["소송", { isLitigationHousing: true, litigationAcquisitionDate: "2025-01-02" }],
+];
+const selOnly: [string, J][] = [["12호", { smallNewHouseDeclared: true, acquisitionPrice: "600000000", exclusiveArea: "59.5", completionDate: "2024-02-01", isApartment: false }], ["11호", { saleDepositReceived: true, saleContractDate: "2026-01-02" }], ["공동상속", { isCoInherited: true, coInheritedShareAnswer: "minor" }]];
+const rowOnly: [string, J][] = [["상속", { isInherited: true, inheritedDate: "2024-01-01", decedentHouseholdSeparate: true, isCoInherited: true, isLargestCoInheritedShareholder: false }], ["12호행", { acquisitionPrice: "600000000", exclusiveArea: "59.5", completionDate: "2024-02-01", isApartment: false }], ["세컨드홈", { isPopulationDeclineArea: true, populationAreaType: "decline", acquisitionOfficialPrice: "300000000", popDeclSoleAtAcquisition: "yes", popDeclAcquiredByGift: "no", popDeclPriorRight: "no" }], ["155⑧", { oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalUnresolved: true }], ["승계", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2014-01-01" }], ["원조합원", { acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2010-01-01", rightApprovalDate: "2012-01-01" }], ["재고", { isInventoryHouse: true, inventoryBusinessKind: "trading" }], ["배우자", { mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" }]];
+const mut = (o: J): [string, J][] => [["원본", o], ...Object.keys(o).flatMap((k) => { const d = { ...o }; delete d[k]; const list: [string, J][] = [[`-${k}`, d]]; if (typeof o[k] === "string") { list.push([`${k}=""`, { ...o, [k]: "" }]); if (/^\d{4}-/.test(o[k])) list.push([`${k}=미래`, { ...o, [k]: "2027-12-31" }]); else if (/^[\d.]+$/.test(o[k])) list.push([`${k}=0`, { ...o, [k]: "0" }]); } return list; })];
+it("fe8", async () => {
+  const L: string[] = []; let n = 0;
+  const run = async (name: string, f: J) => {
+    n++; const cf = calcForm(f); const [m, s, u] = [await menu(f), await single(cf), await multi(cf)];
+    const mb = m.ve.length > 0, sb = s.is.length > 0;
+    const bad = (!mb && m.st !== 200) || (!sb && (s.st !== 200 || u.st !== 200)) || mb !== sb || (!mb && !sb && (key(m) !== key(s) || key(s) !== key(u)));
+    if (bad) L.push(`${name}: 메뉴⑧=${mb ? m.ve[0].slice(0, 110) : "통과"} st${m.st} ${m.st === 200 ? key(m) : ""} | 계산기⑧=${sb ? s.is[0].slice(0, 110) : "통과"} st${s.st}/${u.st} ${s.st === 200 ? key(s) : ""} ${m.err?.slice(80, 260) ?? s.err?.slice(80, 260) ?? ""}`);
+  };
+  const inh = (nm: string) => nm.startsWith("공동상속") ? { acquisitionCause: "inheritance", acquisitionDate: "2018-01-01", inheritanceStartDate: "2018-01-01", decedentAcquisitionDate: "2000-01-01", publishedValueAtInheritance: "500000000" } : {};
+  for (const [nm, o] of [...facts, ...rowOnly]) for (const [mk, v] of mut(o)) await run(`행 ${nm} ${mk}`, jform(nm === "배우자" ? { marriageDate: "2023-05-01", marriageNewAcquisition: "no", isFirstTransferredInMerge: true } : {}, {}, [row("a", { acquisitionDate: "2014-01-01", ...v }), row("b", { acquisitionDate: "2016-01-01", ...(nm === "배우자" ? { mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" } : {}) })]));
+  for (const [nm, o] of [...facts, ...selOnly]) for (const [mk, v] of mut(o)) {
+    const w = /^2호/.test(nm) ? { longTermRental: v } : nm === "3호" ? { taxIncentiveRental: v } : v;
+    await run(`양도 ${nm} ${mk}`, jform({ sellingHouseExclusion: w }, inh(nm), [row("a")]));
+  }
+  out("fe8", `총 ${n}건\n` + L.join("\n"));
+}, 200000);

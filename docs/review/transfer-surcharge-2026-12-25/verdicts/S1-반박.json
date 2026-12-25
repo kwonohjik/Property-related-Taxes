@@ -1,0 +1,62 @@
+{
+  "verdicts": [
+    {
+      "id": "G1-01",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reason": "자체 시료로 다시 재어 그대로 재현됐다. 주택 카드의 건물 정착면적이 빈칸이면 부수토지 카드에 가산율이 없고 장기보유특별공제가 적용된다(2주택 2026-06-10: 779,135,000 대 정착면적 100㎡ 907,435,000, 한 장 907,435,000 / 3주택 898,885,000 대 1,057,185,000 / 2027-06-10 776,855,000·896,605,000). ⑧ 오류 0건, 결과 경고에 토지 카드 문구 0건. 무너뜨릴 근거를 찾지 못했다: (1) ⑧은 부수토지 카드의 토지 면적만 필수로 하고 주택 정착면적은 요구하지 않는다. (2) 「면적이 없어 판정하지 못했다」 고지는 primaryContextForCompanionRate가 있을 때만 나오는데 정착면적이 없으면 그 컨텍스트가 만들어지지 않는다. (3) 기존 결정(F13-5 「면적 없음 → 과세 + 안내」)은 안내를 전제로 하는데 이 입력에서는 안내가 나오지 않으므로 의도된 설계로 볼 수 없다. (4) 중과 계획서에는 정착면적 빈칸 사례가 없다. (5) 정착면적 칸 힌트는 「미입력 시 … 전량 부수토지로 가정」이라 빈칸으로 두는 입력이 그럴듯하다.",
+      "evidence": "probe a_split.obs.txt: 「F 빈칸 n1 2026-06-10」 tax=779135000, asset-L[l72000000 r0.38 가산 없음], W에 토지 카드 문구 없음 / 「F 정착100 n1」 tax=907435000, asset-L[l0 r0.58 +0.2] + 부수토지 카드 고지 / 「한장 n1」 907435000. n2: 898885000 대 1057185000. 2026-05-09는 세 입력 모두 445935000. b_mixapt.obs.txt: 「10+10 빈칸 n0」 202410000(주택 전액 비과세·토지 전액 과세, W 0건) 대 「10+10 정착100 n0」 155460000. 코드: app/api/calc/transfer/bundled-route.ts:140-152(정착면적·수동 지정이 없으면 primaryCtxForSplit 미생성), app/api/calc/transfer/bundled-split-helpers.ts:567·599-603, lib/tax-engine/transfer-tax-one-house-unit.ts:56-68(고지 조건 primaryContextForCompanionRate !== undefined), lib/calc/transfer-tax-validate-asset.ts:343-351(토지 면적만 필수), components/calc/transfer/asset-sections/AssetFootprintField.tsx:101-102, docs/00-pm/transfer-companion-appurtenant-land-exemption.plan.md:80·96.",
+      "correction": "비과세 축 수치 202,410,000원은 10억 + 10억 분할에서만 나온다. 시나리오에 적힌 16억 + 4억 분할은 다른 주택 0채일 때 빈칸·정착면적 입력·한 장이 모두 155,460,000원으로 같다(주택분 과세 양도차익 3억 + 토지 3억이 우연히 한 장의 6억과 같아서). 법령 본문은 이 검증에서 다시 조회하지 않았다(법령검토 담당 몫 — 확인 필요).",
+      "decision": ""
+    },
+    {
+      "id": "G1-02",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "자체 시료(부수토지 카드 양도 5억·취득 1.2억·90㎡)로 재현됐다. 재개발 완공 아파트 + 부수토지 카드는 토지를 「독립 나대지」로 답한 값과 원 단위까지 같고 고지가 없다. 겸용주택 + 부수토지 카드도 「독립 나대지」와 세액이 같고, 나오는 고지는 「주택부수토지를 첫 자산으로 입력한 구성 … 주택을 첫 자산으로 입력하면 이 판정을 합니다」로 실제 입력(겸용이 첫 자산)과 맞지 않는다. ⑧ 오류 0건. 이 조합을 범위 밖으로 둔 사용자 결정은 찾지 못했다(중과 계획서·비과세 계획서·메모리 재제안 금지 절). bundled-reverse-appurtenant.ts:15 주석이 「겸용주택·재개발 완공주택은 종전대로 두고 합산 엔진이 안내한다」고 적지만, 완공 아파트에는 안내가 없고 겸용에는 다른 구성의 안내가 나온다. 완공 아파트에 별도 필지 부수토지를 따로 입력하는 구성은 드물어 medium이 맞다.",
+      "evidence": "probe b_mixapt.obs.txt: 「APT+부수 n1」 997239000 = 「APT+나대지 n1」 997239000(asset-L l91200000 r0.38 가산 없음, 토지 고지 0건), n2 1146989000 = 1146989000. 대조 「주택(정착100)+부수 n1」 1154435000(asset-L l0 +0.2), n2 1342185000. 「겸용+부수 n1」 824125543 = 「겸용+나대지 n1」 824125543, n2 922765020 = 922765020, 2027-06-10 816640259. 겸용+부수에만 lib/tax-engine/transfer-tax-one-house-unit.ts:75-83의 역방향 안내문이 나온다. 코드: app/api/calc/transfer/bundled-route.ts:256(oneHouseUnitRole은 propertyType housing에만), lib/tax-engine/appurtenant-land-rate.ts:241-243·286-289(isUnifiedRateHousingPrimary에 redevelopment_apt 없음), lib/calc/transfer-tax-validate-asset.ts:286-292(hasHousingInBundle에 redevelopment_apt 없음 — 토지 성격 필수도 아님).",
+      "correction": "발견자의 세액(1,110,895,000원 등)은 발견자 시료 값이고, 이 검증의 수치는 자체 시료 값이다 — 방향과 원인은 같다. 겸용의 기대 세액(카드 전체를 주택분으로 볼지 연면적 비율로 나눌지)은 여기서도 계산하지 않았다 — 확인 필요.",
+      "decision": "겸용주택 + 별도 필지 부수토지 카드를 (가) ⑧에서 막고 겸용 대지면적에 합쳐 입력하게 할지, (나) 주택 파트 판정을 카드에 넘길지(카드 전체를 주택분으로 볼지 연면적 비율로 나눌지 법령 확인 필요) 선택이 필요하다."
+    },
+    {
+      "id": "G1-06",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "재현됐다. 토지 자산 한 건에 「부수토지」를 골라도 요청 본문에 houses가 없고 다른 주택 0·1·2채 모두 445,935,000원으로 「독립 나대지」와 같으며 고지·경고 0건, ⑧ 0건이다. 같은 사실을 주택 자산 + 「토지만 본인」으로 넣으면 건물 소유자가 같은 세대일 때 2주택 663,685,000원·3주택 775,935,000원(장기보유특별공제 0), 다른 세대일 때 322,110,000원으로 갈린다. 토지 성격 칸 설명은 「주택·건물에 딸린 부수토지인지 … 선택하세요」뿐이고 다른 입력 경로를 안내하지 않는다. 이 동작을 확정한 사용자 결정은 찾지 못했다 — axis-b-appurtenant-land-dead-end.plan.md F2는 「단건 토지는 토지 성격이 필수가 아니다」만 다뤘고, 메모리의 「토지 카드 부수토지 지정지역 질문 미표시」는 2015년 이전 양도 구간 결정이라 다른 문제다. 엔진이 받은 입력에 대해 틀린 것이 아니라 입력 경로를 안내하지 않는 문제라 결정필요·medium이 맞다.",
+      "evidence": "probe b_mixapt.obs.txt: 「토지단건 부수 n0·n1·n2」 houses=undefined, tax=445935000, ltd=360000000, W 0건 = 「토지단건 나대지」. f_landonly.obs.txt: 「같은세대 n1」 663685000(+0.2, ltd 0), 「같은세대 n2」 775935000(+0.3), 「다른세대 n1·n2」 322110000(가산 없음, ltd 270000000). 코드: lib/calc/transfer-tax-api-houses.ts:178(isHousingLike가 아니면 houses 미전송), lib/calc/housing-like-asset.ts(HOUSING_LIKE_ASSET_KINDS에 land 없음), components/calc/transfer/CompanionLandNatureBlock.tsx:45-49, components/calc/transfer/asset-sections/AssetSectionBasic.tsx:434-440.",
+      "correction": "발견자의 775,935,000원은 2026-12-01 양도 시료이고, 이 검증은 2026-06-10 양도로 같은 값을 얻었다. 판결 본문(수원지법 2023구합60842)은 이 검증에서도 읽지 않았다 — 확인 필요.",
+      "decision": "토지 자산을 단독 양도하면서 「부수토지」를 고른 경우 (가) 「주택 자산 + 토지만 본인」으로 입력하라고 ⑧ 또는 안내로 보낸다, (나) 세대·건물 소유자 질문을 토지 자산에도 연다, (다) 판정하지 않았다는 고지만 둔다 중 선택."
+    },
+    {
+      "id": "G1-05",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "자체 시료(2011-09-20 증여, 신고가액 6억)로 재현됐다. 두 번째 자산이 일반 주택이면 고지가 나오고, 겸용주택이면 같은 세율 배제(네 파트 모두 rateSurchargeStatutoryExcluded = true)가 적용되는데 고지가 없다. ⑧ 0건이고 두 번째 자산에는 같은 세대 여부 칸이 없다. 사용자 결정(2026-12-14, 칸 신설 없이 고지)이 겸용을 빼기로 했다는 기록은 없다(파일 머리 주석은 「컴패니언 주택」 전체를 말한다). 세액은 결정대로이고 빠진 것은 고지이며, 두 번째 자산이 겸용이면서 2009.3.16.~2012.12.31. 증여·상속 취득인 조건은 드물어 medium을 유지한다.",
+      "evidence": "probe c_crisis.obs.txt: 「토지+주택(증여2011)」 562935000, flags c-h true, 고지 있음 / 「토지+겸용(증여2011)」 501380901, flags mu-house-land#c-m·mu-house-bld#c-m·mu-comm-land#c-m·mu-comm-bld#c-m 모두 true, W 0건, comp assetKind=\"mixed_use_house\". 첫 자산 대조: 「겸용 첫자산(증여2011·same)」 642379834(+0.2) 대 미답 501380901(차 140,998,933). 코드: app/api/calc/transfer/bundled-crisis-origin-notice.ts:41(c.assetKind !== \"housing\"이면 건너뜀)·:45(p.propertyId === c.assetId), app/api/calc/transfer/bundled-route.ts:499.",
+      "correction": "원인 서술을 바로잡는다. 겸용 컴패니언은 ④가 assetKind를 \"mixed_use_house\"로 보내므로 propertyId 비교(:45)보다 앞선 :41의 종류 게이트에서 먼저 빠진다. propertyId 불일치(mu-…#assetId)는 두 번째 원인이다 — 수정은 :41의 종류 조건과 :45의 id 비교를 함께 넓혀야 한다(:45만 고치면 여전히 고지가 나오지 않는다). 집행기준 104-0-10 원문은 다시 조회하지 않았다 — 확인 필요.",
+      "decision": ""
+    },
+    {
+      "id": "G1-07",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "자체 시료(담보채무 6억, 2026-07-15)로 재현됐다. 채무를 전부 상가에 귀속시키면 주택분 양도차익이 0이고 산출세액이 다른 주택 0·1·2채 모두 108,459,079원으로 같은데, 1채·2채일 때 산식에 「주택분에 다주택 중과(§104⑦, 누진세율 + 20%p/30%p)를 적용한 자산별 합계(§104⑤ 2호)와 비교했으나 … 1호가 채택되었습니다」가 나온다. 엔진이 비교 자체는 했으므로 문장이 거짓은 아니지만 주택분 과세표준이 0이라 뜻이 없는 문구다. 세액 영향 없음 — low·개선이 맞다.",
+      "evidence": "probe d_bgcomm.obs.txt: 「상가 n0」 tax=108459079, 문구 없음 / 「상가 n1」 tax=108459079, hGain=0, total.surchargeAddon=0.2, 화면 「… 주택분에 다주택 중과(§104⑦, 누진세율 + 20%p)를 적용한 자산별 합계(§104⑤ 2호)와 비교했으나, 합산 누진(1호)이 더 커서 1호가 채택되었습니다」 / 「상가 n2」 같은 세액, + 30%p. 코드: components/calc/results/mixed-use/MixedUseTotalTaxSection.tsx:164-173, lib/tax-engine/transfer-tax-mixed-use-totals.ts:397-399(주택 파트 과세표준을 보지 않고 surchargeAddon > 0만 본다).",
+      "correction": "",
+      "decision": ""
+    },
+    {
+      "id": "G3-02",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "자체 시료(분양권 2023-02-14 취득·2026-06-25 양도, 주택 2013-08-01 취득 5억→11억·2026-10-05 양도)로 재현됐다. 이미 양도한 분양권을 뒤 주택 건 목록에 남기면 가산율이 30%p(다른 주택 1채) 또는 2주택 중과(다른 주택 없음)로 계산되고 명부 대조 고지는 0건이다. 주택을 같은 방식으로 남기면 lingering_house 고지가 나온다. 누락형 고지는 「소득세법 §89② 판정이 빠집니다」만 말하는데 이 시료에서 실제로 달라지는 것은 중과 가산율(20%p ↔ 30%p)이다. 결정 문서(one-house-review-decisions-39-40-41.plan.md:73-74)는 분양권 잔존형을 다루지 않았고 뺀다는 결정도 없다. 다만 엔진은 받은 목록대로 맞게 계산한다 — 빠진 것은 사용자가 양도일 현재 보유하지 않은 권리를 목록에 남긴 모순 입력을 알리는 대조 고지(안전망)와 문구 보완이므로 심각도는 low로 낮춘다.",
+      "evidence": "probe e_roster.obs.txt: 「(가) 잔존」 p2 s=0.3 mh=3, total=566016000, notices=[] ↔ 「(가) 정답」 s=0.2 mh=2, total=500016000(차 66,000,000) / 「(나) 잔존」 p2 multi_house_surcharge s=0.2, total=500016000, notices=[], 결과 경고는 §89② 3년 경과 예외 미선언 문구뿐 ↔ 「(나) 정답」 p2 EXEMPT, total=130350000 / 「누락형」 notices 1건(§89②만 언급), total=499961000 ↔ 정답 565686000 / 「대조: 잔존 주택」 lingering_house 고지 1건. 코드: lib/calc/multi-roster-parity.ts:125-150(주택 가지에만 soldBeforeP), :134-147(presale_right 가지는 heldAtP 누락형뿐, 문구 :145), components/calc/transfer/PresaleRightsSection.tsx:94-101.",
+      "correction": "심각도 medium → low. 분양권 행 대응은 취득일만으로 맞추므로(:136) 잔존 고지를 더하면 취득일이 같은 다른 분양권에 잘못 붙을 수 있다 — 발견자 제안대로 문구에 취득일·양도일을 적어야 한다. 조합원입주권 양도 건(q.kind가 right_to_move_in)은 누락형·잔존형 어느 가지에도 없다는 점은 이번에 재지 않았다 — 확인 필요.",
+      "decision": ""
+    }
+  ],
+  "extra": [
+    "G1-01 곁가지: 정착면적 빈칸 + 다른 주택 0채에서 주택 카드의 고가주택(12억) 판정이 부수토지 카드 가액을 합치지 않는다(10억 + 10억 → 주택 전액 비과세·토지 전액 과세 202,410,000원, 한 장 155,460,000원, 경고 0건). transfer-tax-one-house-unit.ts:52-53 주석(#18 — 판정 불가 카드도 12억 판정 합계에는 넣는다)의 의도와 어긋난다. 원인은 G1-01과 같다(컨텍스트 미생성). probe b_mixapt.obs.txt.",
+    "G1-02 곁가지: hasHousingInBundle(lib/calc/transfer-tax-validate-asset.ts:286-292)에 redevelopment_apt가 없어 재개발 완공 아파트 + 토지 묶음은 토지 성격을 고르지 않아도 ⑧을 통과한다 — 주택·입주권·분양권 묶음과 요구가 다르다. 세액 영향은 재지 않았다(확인 필요)."
+  ]
+}

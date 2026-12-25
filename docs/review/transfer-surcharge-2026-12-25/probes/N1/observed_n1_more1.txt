@@ -1,0 +1,366 @@
+{
+ "증여자 2010(위기기간) 2027-06-01 yes": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 107985000,
+   "det": 107985000,
+   "loc": 15261000,
+   "tot": 123246000,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "echo": "yes",
+   "w": []
+  },
+  "m": {
+   "calc": 107985000,
+   "det": 107985000,
+   "loc": 15261000,
+   "tot": 123246000,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "comp": "groups",
+   "w": []
+  },
+  "i": []
+ },
+ "증여자 2010(위기기간) 2027-06-01 no": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ids": [],
+   "sr": 0.2,
+   "echo": "no",
+   "w": []
+  },
+  "m": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ids": [],
+   "comp": "groups",
+   "w": []
+  }
+ },
+ "증여자 2010(위기기간) 2027-06-01 -": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ref": {
+    "determinedTax": 107985000,
+    "localIncomeTax": 15261000,
+    "totalTax": 123246000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2,
+   "echo": "unknown",
+   "w": []
+  },
+  "m": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ref": {
+    "determinedTax": 107985000,
+    "localIncomeTax": 15261000,
+    "totalTax": 123246000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "comp": "groups",
+   "w": []
+  }
+ },
+ "증여자 2010(위기기간) 2026-11-30 yes": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 107985000,
+   "det": 107985000,
+   "loc": 15261000,
+   "tot": 123246000,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "echo": "yes",
+   "w": []
+  },
+  "m": {
+   "calc": 107985000,
+   "det": 107985000,
+   "loc": 15261000,
+   "tot": 123246000,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "comp": "groups",
+   "w": []
+  },
+  "i": []
+ },
+ "증여자 2010(위기기간) 2026-11-30 no": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ids": [],
+   "sr": 0.2,
+   "echo": "no",
+   "w": []
+  },
+  "m": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ids": [],
+   "comp": "groups",
+   "w": []
+  }
+ },
+ "증여자 2010(위기기간) 2026-11-30 -": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ref": {
+    "determinedTax": 107985000,
+    "localIncomeTax": 15261000,
+    "totalTax": 123246000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2,
+   "echo": "unknown",
+   "w": []
+  },
+  "m": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ref": {
+    "determinedTax": 107985000,
+    "localIncomeTax": 15261000,
+    "totalTax": 123246000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "comp": "groups",
+   "w": []
+  }
+ },
+ "증여자 2013 2027-06-01 yes": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 107985000,
+   "det": 107985000,
+   "loc": 15261000,
+   "tot": 123246000,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "echo": "yes",
+   "w": []
+  },
+  "m": {
+   "calc": 107985000,
+   "det": 107985000,
+   "loc": 15261000,
+   "tot": 123246000,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "comp": "groups",
+   "w": []
+  },
+  "i": []
+ },
+ "증여자 2013 2027-06-01 no": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ids": [],
+   "sr": 0.2,
+   "echo": "no",
+   "w": []
+  },
+  "m": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ids": [],
+   "comp": "groups",
+   "w": []
+  }
+ },
+ "증여자 2013 2027-06-01 -": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ref": {
+    "determinedTax": 107985000,
+    "localIncomeTax": 15261000,
+    "totalTax": 123246000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2,
+   "echo": "unknown",
+   "w": []
+  },
+  "m": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ref": {
+    "determinedTax": 107985000,
+    "localIncomeTax": 15261000,
+    "totalTax": 123246000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "comp": "groups",
+   "w": []
+  }
+ },
+ "증여자 2013 2026-11-30 yes": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 107985000,
+   "det": 107985000,
+   "loc": 15261000,
+   "tot": 123246000,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "echo": "yes",
+   "w": []
+  },
+  "m": {
+   "calc": 107985000,
+   "det": 107985000,
+   "loc": 15261000,
+   "tot": 123246000,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "comp": "groups",
+   "w": []
+  },
+  "i": []
+ },
+ "증여자 2013 2026-11-30 no": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ids": [],
+   "sr": 0.2,
+   "echo": "no",
+   "w": []
+  },
+  "m": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ids": [],
+   "comp": "groups",
+   "w": []
+  }
+ },
+ "증여자 2013 2026-11-30 -": {
+  "ask": [
+   0
+  ],
+  "s": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ref": {
+    "determinedTax": 107985000,
+    "localIncomeTax": 15261000,
+    "totalTax": 123246000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2,
+   "echo": "unknown",
+   "w": []
+  },
+  "m": {
+   "calc": 152610000,
+   "det": 152610000,
+   "loc": 15261000,
+   "tot": 167871000,
+   "ref": {
+    "determinedTax": 107985000,
+    "localIncomeTax": 15261000,
+    "totalTax": 123246000
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "comp": "groups",
+   "w": []
+  }
+ }
+}

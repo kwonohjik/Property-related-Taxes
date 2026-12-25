@@ -1,0 +1,22 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { mkForm, run, line, type J } from "./__probe_vB4_lib";
+const SPLIT = { hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "200000000", acquisitionArea: "100", transferArea: "100" };
+const V: Record<string, J> = {
+  "가_토지2010-05-01_건물2005": { ...SPLIT, landAcquisitionDate: "2010-05-01", acquisitionDate: "2005-01-01" },
+  "나_토지2014-05-01_건물2010": { ...SPLIT, landAcquisitionDate: "2014-05-01", acquisitionDate: "2010-05-01" },
+  "대조_둘다2005": { ...SPLIT, landAcquisitionDate: "2004-03-01", acquisitionDate: "2005-01-01" },
+  "대조_둘다창안": { ...SPLIT, landAcquisitionDate: "2010-03-01", acquisitionDate: "2010-05-01" },
+  "한날짜2010": { acquisitionDate: "2010-05-01" },
+};
+it("e3", async () => {
+  const out: string[] = [];
+  for (const [name, a] of Object.entries(V)) for (const n of [2, 1]) for (const roster of [true, false]) {
+    const f = mkForm("2026-06-01", a, n); if (!roster) f.houses = [];
+    const o = await run(f);
+    out.push([name, `${n + 1}주택`, roster ? "명부" : "무명부", line(o)].join(" "));
+  }
+  writeFileSync(process.env.VB4_OUT + "/e3.txt", out.join("\n"));
+}, 60000);

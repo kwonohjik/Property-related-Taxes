@@ -1,0 +1,55 @@
+타입 키 40 · exemptionReqInput 12 · deemedInput 25
+## ResidenceReqInput (27)
+  acquisitionDate: exReq=O deemed=acquisitionDate
+  transferDate: exReq=O deemed=transferDate
+  residencePeriodMonths: exReq=O deemed=residencePeriodMonths
+  residenceIntervals: exReq=X deemed=X
+  oneHouseExemptionProviso: exReq=O deemed=oneHouseExemptionProviso
+  regionCode: exReq=O deemed=regionCode
+  regionInDesignatedDistrict: exReq=O deemed=regionInDesignatedDistrict
+  wasRegulatedAtAcquisition: exReq=O deemed=wasRegulatedAtAcquisition
+  residenceTransitionAcquisitionDate: exReq=X deemed=X
+  residenceRightConversionDate: exReq=X deemed=X
+  acquisitionCause: exReq=O deemed=acquisitionCause
+  decedentSameHouseholdBeforeInheritance: exReq=O deemed=decedentSameHouseholdBeforeInheritance
+  decedentCohabitationResidenceMonths: exReq=X deemed=X
+  decedentCohabitationHoldingStartDate: exReq=O deemed=decedentCohabitationHoldingStartDate
+  nonHousingToHousingConversion: exReq=X deemed=X
+  winWinRentalHouse: exReq=O deemed=winWinRentalHouse
+  finalOneHouseRestart: exReq=X deemed=X
+  houses: exReq=X deemed=houses
+  presaleRights: exReq=X deemed=X
+  knownHouseExclusionCount: exReq=X deemed=knownHouseExclusionCount
+  rentalHousingException: exReq=X deemed=X
+  nonResidentHoldingPeriod: exReq=X deemed=X
+  nonHousingUsePeriod: exReq=X deemed=X
+  giftHouseholdBasis: exReq=O deemed=giftHouseholdBasis
+  landPartDonorSameHousehold: exReq=X deemed=X
+  landPartPriorHouseholdResidenceMonths: exReq=X deemed=X
+  householdHousingCount: exReq=X deemed=householdHousingCount
+## ExemptionReqInput(추가) (2)
+  decedentCohabitationHoldingStartDate: exReq=O deemed=decedentCohabitationHoldingStartDate
+  exemptionHoldingStartDate: exReq=X deemed=X
+## MergeDeemingReqInput (13)
+  householdHousingCount: exReq=X deemed=householdHousingCount
+  marriageMerge: exReq=X deemed=marriageMerge
+  parentalCareMerge: exReq=X deemed=parentalCareMerge
+  isFirstTransferredInMerge: exReq=X deemed=isFirstTransferredInMerge
+  acquisitionDate: exReq=O deemed=acquisitionDate
+  transferDate: exReq=O deemed=transferDate
+  houses: exReq=X deemed=houses
+  sellingHouseId: exReq=X deemed=sellingHouseId
+  knownHouseExclusionCount: exReq=X deemed=knownHouseExclusionCount
+  inheritedHouseExclusionCount: exReq=X deemed=inheritedHouseExclusionCount
+  knownHouseExclusionHouseIds: exReq=X deemed=knownHouseExclusionHouseIds
+  noMergeRosterInputPath: exReq=X deemed=X
+  rentalHousingException: exReq=X deemed=X
+## DeemedOneHouseReqInput(추가) (6)
+  isRegulatedArea: exReq=X deemed=isRegulatedArea
+  isOneHousehold: exReq=X deemed=isOneHousehold
+  temporaryTwoHouse: exReq=X deemed=temporaryTwoHouse
+  householdHousingCount: exReq=X deemed=householdHousingCount
+  ruralHouse: exReq=X deemed=ruralHouse(=undefined)
+  rightThreeYearException: exReq=X deemed=X
+빠진 키(deemedInput) = residenceIntervals, residenceTransitionAcquisitionDate, residenceRightConversionDate, decedentCohabitationResidenceMonths, nonHousingToHousingConversion, finalOneHouseRestart, presaleRights, rentalHousingException, nonResidentHoldingPeriod, nonHousingUsePeriod, landPartDonorSameHousehold, landPartPriorHouseholdResidenceMonths, exemptionHoldingStartDate, noMergeRosterInputPath, ruralHouse, rightThreeYearException
+빠진 키(exemptionReqInput · ExemptionReqInput 범위) = residenceIntervals, residenceTransitionAcquisitionDate, residenceRightConversionDate, decedentCohabitationResidenceMonths, nonHousingToHousingConversion, finalOneHouseRestart, houses, presaleRights, knownHouseExclusionCount, rentalHousingException, nonResidentHoldingPeriod, nonHousingUsePeriod, landPartDonorSameHousehold, landPartPriorHouseholdResidenceMonths, householdHousingCount, exemptionHoldingStartDate

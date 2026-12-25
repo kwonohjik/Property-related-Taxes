@@ -1,0 +1,39 @@
+import fs from "fs";
+import ts from "typescript";
+import base from "./vitest.config";
+const S = process.env.MUTDIR!;
+type M = { id: string; file: string; find: string; replace: string };
+const all: M[] = JSON.parse(fs.readFileSync(`${S}/mutants.json`, "utf8"));
+const plugin = {
+  name: "t1-hit",
+  enforce: "pre" as const,
+  configureVitest(ctx: any) {
+    ctx.experimental_defineCacheKeyGenerator(({ id }: { id: string }) => (all.filter((m) => id.split('?')[0].endsWith('/' + m.file)).map((m) => m.id + m.find).join('|')));
+  },
+  transform(code: string, fid: string) {
+    const f = fid.split("?")[0];
+    const ms = all.filter((m) => f.endsWith("/" + m.file));
+    if (!ms.length) return;
+    const sf = ts.createSourceFile(f, code, ts.ScriptTarget.Latest, true, f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const at = new Map<number, Set<string>>();
+    const add = (p: number, id: string) => { if (!at.has(p)) at.set(p, new Set()); at.get(p)!.add(id); };
+    const fnBlocks: number[] = [];
+    const walk = (n: ts.Node) => { if (ts.isBlock(n) && n.parent && ts.isFunctionLike(n.parent)) fnBlocks.push(n.getStart(sf) + 1); ts.forEachChild(n, walk); };
+    walk(sf);
+    for (const m of ms) {
+      const pos = code.indexOf(m.find) + (m.find.length - m.find.trimStart().length);
+      let best: ts.Block | undefined;
+      const v = (n: ts.Node) => { if (pos >= n.getStart(sf) && pos < n.end) { if (ts.isBlock(n) && pos > n.getStart(sf)) best = n; ts.forEachChild(n, v); } };
+      v(sf);
+      if (best) add(best.getStart(sf) + 1, m.id);
+      else for (const p of fnBlocks) add(p, m.id);
+    }
+    let out = code;
+    for (const p of [...at.keys()].sort((a, b) => b - a)) out = out.slice(0, p) + `(globalThis as any).__t1hit?.(${JSON.stringify([...at.get(p)!].join(","))});` + out.slice(p);
+    return out;
+  },
+};
+const c = base as { test: { projects: { plugins?: unknown[]; test: { setupFiles?: string | string[] } }[] } };
+c.test.projects = c.test.projects.map((p) => ({ ...p, plugins: [plugin, ...(p.plugins ?? [])], test: { ...p.test, setupFiles: [...[p.test.setupFiles ?? []].flat(), "./t1-hit-setup.ts"] } }));
+(c.test as any).experimental = { fsModuleCache: true, fsModuleCachePath: `${S}/cache` };
+export default c as never;

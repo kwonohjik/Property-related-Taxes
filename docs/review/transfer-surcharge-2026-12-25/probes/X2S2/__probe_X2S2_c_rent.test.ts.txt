@@ -1,0 +1,14 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, MIX, other, type J } from "./__probe_X2S2_lib";
+const log = logger("c_rent.obs");
+const unit = (id: string, o: J = {}): J => ({ unitId: id, businessRegistrationDate: "2016-02-01", rentalRegistrationDate: "2016-02-01", rentalRegisteredDate: "2016-02-01", rentalStartDate: "2016-02-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: "1165010100", standardPriceAtRentalStart: "300000000", acquisitionOfficialPrice: "300000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "124", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...o });
+const card = (units: J[]): J => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", phrp154_10Answer: "no", rentalUnits: units } });
+it("혼인합가 + 카드 임대", async () => {
+  for (const [nm, F] of [["주택", HOUSE], ["겸용", MIX]] as [string, (o: J) => J][]) for (const nu of [0, 1, 2, 3]) for (const mo of [undefined, "seller", "split"]) for (const td of ["2026-06-10"]) {
+    if (nu < 2 && mo) continue;
+    const us = Array.from({ length: nu }, (_, i) => unit(`u${i + 1}`, mo ? { mergeOrigin: mo === "seller" ? "seller_side" : i % 2 ? "counterpart_side" : "seller_side" } : {}));
+    const f = mk({ asset: F({ actualSalePrice: "1100000000", residencePeriodMonthsAsset: "40", ...(nu ? card(us) : {}) }), houses: [other("sp", { acquisitionDate: "2016-03-01", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", isSpouseOwned: true })], form: { marriageDate: "2022-05-01", isRegulatedArea: true, marriageNewAcquisition: "no", isFirstTransferredInMerge: true, ...(td ? {} : {}) }, td });
+    const x = await run(f); const s = sum(x);
+    log(`## ${nm} 임대${nu} 쪽=${mo ?? "미입력"} ⑧=${JSON.stringify(issues(f))}\n   marriage=${JSON.stringify(x.body?.marriageMerge)} rhe=${JSON.stringify(x.body?.rentalHousingException?.rentalUnits?.map((u: J) => u.mergeOrigin ?? null))}\n   ${line(s, 420)}\n   exBasis=${x.r?.housingPart?.exemptBasis ?? x.r?.exemptReason ?? "-"}`);
+  }
+}, 60000);

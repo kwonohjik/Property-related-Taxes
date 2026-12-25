@@ -1,0 +1,29 @@
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { form, single, localHouse, prog, type J } from "./__probe_N2_harness";
+const rows: string[] = [];
+const bad: string[] = [];
+describe("N2-01 단건 격자", () => {
+  it("날짜 × 주택 수 × 답 × 보유 × 차익", async () => {
+    for (const [date, filed] of [["2026-05-09", ""], ["2026-05-10", "yes"], ["2026-05-10", "no"], ["2026-12-31", "yes"], ["2027-01-01", ""], ["2027-12-31", ""], ["2028-01-01", ""], ["2028-12-31", ""], ["2029-01-01", ""]] as const)
+      for (const others of [1, 2]) for (const ans of ["yes", "no", ""]) for (const [acq, yrs] of [["2014-01-01", 12], ["Y1", 1.5], ["Y0", 0.5]] as const) for (const gain of [100e6, 400e6, 1500e6]) {
+        const y = Number(date.slice(0, 4));
+        const acqDate = acq === "Y1" ? `${y - 2}-11-01` : acq === "Y0" ? (date.slice(5) === "01-01" ? `${y - 1}-07-01` : date.slice(5, 7) === "05" ? `${y - 1}-11-01` : `${y}-06-01`) : acq;
+        const f = form([{ acquisitionDate: acqDate, surchargeReliefHouse: ans, fixedAcquisitionPrice: "500000000", actualSalePrice: String(500e6 + gain) }], { transferDate: date, contractTotalPrice: String(500e6 + gain), filedFrom2027: filed }, others);
+        const r: J = (await single(f)).result;
+        const holdDays = (Date.parse(date) - Date.parse(acqDate)) / 86400000;
+        const hy = holdDays >= 730 ? 3 : holdDays >= 365 ? 1.5 : 0.5;
+        const suspended = date <= "2026-05-09" && hy >= 2;
+        const exp = suspended ? prog(r.taxBase) : localHouse /* 유예(영 §167의10①12호의2)는 보유 2년 이상만 — 2년 미만은 유예 기간에도 중과 */(r.taxBase, others === 2, hy);
+        const key = `${date}/${filed}/${others + 1}주택/${ans || "빈"}/${hy}년/${gain / 1e6}백만`;
+        const ok = r.localIncomeTax === Math.floor(exp / 10);
+        const tot = r.totalTax === r.determinedTax + r.localIncomeTax;
+        if (!ok || !tot) bad.push(`${key}: base ${r.taxBase} 국세 ${r.determinedTax} 지방 ${r.localIncomeTax} 기대 ${Math.floor(exp / 10)} total ${r.totalTax}`);
+        if (gain === 400e6) rows.push(`${key}: base ${r.taxBase} 국세 ${r.determinedTax} 지방 ${r.localIncomeTax} 10% ${Math.floor(r.determinedTax / 10)} detail ${r.localIncomeTaxDetail ? "Y" : "-"} ref ${r.surchargeReliefReference ? r.surchargeReliefReference.localIncomeTax ?? JSON.stringify(r.surchargeReliefReference) : "-"}`);
+      }
+    writeFileSync("<scratchpad>/N2_01.txt", rows.join("\n") + `\nBAD ${bad.length}\n` + bad.join("\n"));
+    expect(true).toBe(true);
+  }, 60000);
+});

@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, PATHS, type J } from "./__probe_G1_lib";
+const log = logger("02_origin");
+const inh = (d: string, o: J = {}): J => ({ acquisitionCause: "inheritance", fixedAcquisitionPrice: "500000000", inheritanceValuationMode: "auto", inheritanceAssetKind: "house_individual", publishedValueAtInheritance: "500000000", inheritanceStartDate: d, acquisitionDate: d, decedentAcquisitionDate: "1995-01-01", decedentSameHouseholdBeforeInheritance: false, mixedHousingInheritedValueOverride: "350000000", mixedCommercialInheritedValueOverride: "150000000", ...o });
+const SAME = { decedentSameHouseholdBeforeInheritance: true, decedentCohabitationHoldingStartDate: "1996-01-01" };
+const gift = (d: string, o: J = {}): J => ({ acquisitionCause: "gift", fixedAcquisitionPrice: "500000000", acquisitionDate: d, donorAcquisitionDate: "1995-01-01", giftDonorRelation: "lineal", giftSameHousehold: "no", giftDonorHouseholdAtGift: "separate", mixedHousingGiftValueOverride: "350000000", mixedCommercialGiftValueOverride: "150000000", ...o });
+it("취득 경위", async () => {
+  const F: [string, J, string][] = [
+    ["상속 2021-06-10 별도 5년 당일", inh("2021-06-10"), "2026-06-10"],
+    ["상속 2021-06-10 별도 5년 익일", inh("2021-06-10"), "2026-06-11"],
+    ["상속 2021-06-10 동일세대", inh("2021-06-10", SAME), "2026-06-10"],
+    ["위기 매매 2010", { acquisitionDate: "2010-06-01" }, "2026-06-10"],
+    ["위기 상속 별도 2010", inh("2010-06-01"), "2026-06-10"],
+    ["위기 상속 동일 2010", inh("2010-06-01", SAME), "2026-06-10"],
+    ["위기 상속 동일 2010 개시일 없음", inh("2010-06-01", { decedentSameHouseholdBeforeInheritance: true }), "2026-06-10"],
+    ["위기 증여 별도", gift("2010-06-01"), "2026-06-10"],
+    ["위기 증여 동일", gift("2010-06-01", { giftDonorHouseholdAtGift: "same" }), "2026-06-10"],
+    ["위기 증여 계속동일", gift("2010-06-01", { giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "1996-01-01" }), "2026-06-10"],
+    ["위기 증여 미답", gift("2010-06-01", { giftDonorHouseholdAtGift: "" }), "2026-06-10"],
+  ];
+  for (const [n, o, td] of F) { log(`\n== ${n} · 양도 ${td}`); for (const [p, a] of PATHS) { const f = mk({ assets: a(o), td }); const x = await run(f); log(`${p.padEnd(6)} iss=${JSON.stringify(issues(f)).slice(0, 420)}\n     ${line(sum(x)).slice(0, 700)}`); } }
+}, 60000);

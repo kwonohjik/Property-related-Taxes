@@ -1,0 +1,26 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/transfer-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, other, right, issues, singleView, bundledView, multi, multiView, asset, log, around, type J } from "./__probe_U1_lib";
+const KW = /중과|유예|단기세율|60%|70%|완화/;
+const facts = (r: J) => JSON.stringify({ tax: r.calculatedTax, rate: r.appliedRate, st: r.surchargeType, add: r.surchargeRate, relief: r.surchargeReliefRate, stc: r.surchargeShortTermClause, clause: r.rateClause, sus: r.isSurchargeSuspended, lthdEx: r.lthdExclusionReason, lthd: r.longTermHoldingDeduction, note: r.shortTermNote, warn: r.warnings, dw: r.multiHouseSurchargeDetail?.warnings, xr: r.multiHouseSurchargeDetail?.exclusionReasons });
+const CASES: Record<string, J> = {
+  "3주택 중과 기본": { n: 2 },
+  "2주택 중과 기본": { n: 1 },
+  "단기 1년미만 70 vs 중과(고액차익)": { n: 2, asset: { acquisitionDate: "2026-01-10", fixedAcquisitionPrice: "300000000" } },
+  "단기 1~2년 60 이김": { n: 2, asset: { acquisitionDate: "2025-03-10", fixedAcquisitionPrice: "900000000" } },
+  "단기 1~2년 중과 이김": { n: 2, asset: { acquisitionDate: "2025-03-10", fixedAcquisitionPrice: "300000000" } },
+  "2020년 1년미만 40 vs 중과": { n: 2, form: { transferDate: "2020-08-10" }, asset: { acquisitionDate: "2020-01-10", fixedAcquisitionPrice: "300000000" }, houses: [other("h1", { acquisitionDate: "2012-01-01" }), other("h2", { acquisitionDate: "2012-01-01" })] },
+  "완화 2027": { n: 2, form: { transferDate: "2027-06-01" }, asset: { surchargeReliefHouse: "yes" } },
+  "권리 1+1": { houses: [], rights: [right("r1")] },
+  "권리 1+2": { houses: [], rights: [right("r1"), right("r2")] },
+};
+it("단건", async () => {
+  for (const [k, o] of Object.entries(CASES)) {
+    const f = mk(o); const s = await run(f);
+    log("\n#### 단건", k, "⑧", issues(f).filter((x) => !x.startsWith("5")).join("|").slice(0, 300), s.err ?? facts(s.r));
+    if (!s.err) around(singleView(s, f), KW, 60).forEach((x) => log("  -", x));
+  }
+  expect(1).toBe(1);
+}, 60000);

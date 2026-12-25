@@ -1,0 +1,47 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+import { writeFileSync } from "node:fs";
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "./calc/one-house-rulings/harness";
+import { runCalc } from "./calc/_one-house-pr3a-calc-route";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(new Map()); });
+const G = "1168010100";
+export function form(n: number, td: string, asset: Record<string, unknown> = {}, top: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  return buildCaseForm({ id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-25", summary: "", bucket: "match",
+    form: { transferDate: td, contractTotalPrice: "1000000000", isOneHousehold: true, ...top,
+      asset: { assetKind: "housing", acquisitionDate: "2005-01-01", regionCode: G, standardPriceAtTransfer: "500000000", ...asset },
+      houses: Array.from({ length: n }, (_, i) => ({ id: `h${i + 1}`, regionCode: G, officialPrice: "500000000", acquisitionDate: "2005-01-01" })) } } as unknown as RulingCase);
+}
+async function menu(f: OneHouseJudgmentFormData) {
+  const res = await POST(new NextRequest("http://localhost/api/x", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)) }));
+  const j = (await res.json()) as any;
+  return res.status === 200 ? j.data : { err: j.error };
+}
+async function calc(f: OneHouseJudgmentFormData, tweak?: (tf: any) => void) {
+  const tf = { ...createDefaultTransferFormData(), ...toTransferFormPatch(f, undefined, undefined, "surcharge") } as any;
+  tf.assets = tf.assets.map((a: any, i: number) => i === 0 ? { ...a, fixedAcquisitionPrice: "500000000", directExpenses: "10000000", addressJibun: "서울특별시 강남구 역삼동 1-1" } : a);
+  tweak?.(tf);
+  return runCalc(tf);
+}
+it("era", async () => {
+  const out: string[] = [];
+  const dates = ["2009-03-16","2011-12-31","2012-01-01","2012-05-01","2017-08-02","2017-08-03","2018-01-15","2018-03-31","2018-04-01","2021-05-31","2021-06-01","2022-05-09","2022-05-10","2026-05-09","2026-05-10","2026-12-31","2027-01-01","2027-12-31","2028-01-01","2028-12-31","2029-01-01"];
+  for (const n of [1, 2]) for (const td of dates) {
+    const f = form(n, td);
+    const m = await menu(f); const c = await calc(f);
+    const r = c.r;
+    const cf = await calc(f, (tf) => { tf.houses = []; tf.householdHousingCount = String(n + 1); tf.isRegulatedArea = true; });
+    out.push([`${n + 1}주택`, td, `메뉴:${m.err ? JSON.stringify(m.err).slice(0,100) : m.scope.supported ? `${m.headline.result.surchargeType}/${m.rateImpact.addonRate}/장특배제${m.rateImpact.lthdExcluded}/유예${m.headline.application.isSuspended}/${m.rateImpact.reliefNote ? "완화문구" : ""}` : m.scope.reason}`,
+      `계산기:st${c.status} 산출${r.calculatedTax} 세율${r.appliedRate} 가산${r.surchargeRate} 장특${r.longTermHoldingDeduction} 지방${r.localIncomeTax} 유예${r.isSurchargeSuspended} type=${r.surchargeType} 병기${JSON.stringify(r.surchargeReliefReference)} 고지${(r.lawChangeNotices ?? []).map((x: any) => x.id)} iss${c.issues.filter((i: string) => !i.startsWith("5:")).length} ${c.err ?? ""}`,
+      `무명부:st${cf.status} 산출${cf.r.calculatedTax} 가산${cf.r.surchargeRate} 장특${cf.r.longTermHoldingDeduction} 지방${cf.r.localIncomeTax} iss${cf.issues.filter((i: string) => !i.startsWith("5:")).join("|")}`,
+      `경고${JSON.stringify((r.warnings ?? []).map((w: string) => w.slice(0, 160)))}`].join(" ¦ "));
+  }
+  writeFileSync(process.env.E3_OUT + "/era.txt", out.join("\n"));
+}, 60000);

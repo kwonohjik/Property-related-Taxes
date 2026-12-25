@@ -1,0 +1,76 @@
+## 승계 준공2024-02-29 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특0 산출341010000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산{"kind":"redev_successor_completion","startDate":"2024-02-29T00:00:00.000Z","rowAcquisitionDate":"2018-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_successor_completion","date":"2024-02-29","rowAcquisitionDate":"2018-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 토지출자 준공2024-02-29 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특293000000 산출259950000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2024-02-29T00:00:00.000Z","rowAcquisitionDate":"2005-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_land_completion","date":"2024-02-29","rowAcquisitionDate":"2005-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 토지출자+세대원건물2005 준공2024-02-29 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특293000000 산출259950000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2024-02-29T00:00:00.000Z","rowAcquisitionDate":"2005-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_land_completion","date":"2024-02-29","rowAcquisitionDate":"2005-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 주택출자 준공2024-02-29 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특293000000 산출259950000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 일반주택 취득2024-02-29 2026-03-01
+   st200 세율0.45 가산undefined 호104-1-1/- 유형- 유예true 장특0 산출427935000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 승계 준공2024-03-01 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특0 산출341010000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산{"kind":"redev_successor_completion","startDate":"2024-03-01T00:00:00.000Z","rowAcquisitionDate":"2018-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_successor_completion","date":"2024-03-01","rowAcquisitionDate":"2018-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 토지출자 준공2024-03-01 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특293000000 산출259950000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2024-03-01T00:00:00.000Z","rowAcquisitionDate":"2005-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_land_completion","date":"2024-03-01","rowAcquisitionDate":"2005-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 토지출자+세대원건물2005 준공2024-03-01 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특293000000 산출259950000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2024-03-01T00:00:00.000Z","rowAcquisitionDate":"2005-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_land_completion","date":"2024-03-01","rowAcquisitionDate":"2005-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 주택출자 준공2024-03-01 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특293000000 산출259950000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 일반주택 취득2024-03-01 2026-03-01
+   st200 세율0.45 가산undefined 호104-1-1/- 유형- 유예true 장특0 산출427935000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 승계 준공2024-03-02 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특0 산출341010000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산{"kind":"redev_successor_completion","startDate":"2024-03-02T00:00:00.000Z","rowAcquisitionDate":"2018-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_successor_completion","date":"2024-03-02","rowAcquisitionDate":"2018-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 토지출자 준공2024-03-02 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특293000000 산출259950000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2024-03-02T00:00:00.000Z","rowAcquisitionDate":"2005-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_land_completion","date":"2024-03-02","rowAcquisitionDate":"2005-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 토지출자+세대원건물2005 준공2024-03-02 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특293000000 산출259950000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2024-03-02T00:00:00.000Z","rowAcquisitionDate":"2005-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_land_completion","date":"2024-03-02","rowAcquisitionDate":"2005-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 주택출자 준공2024-03-02 2026-03-01
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특293000000 산출259950000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 일반주택 취득2024-03-02 2026-03-01
+   st200 세율0.45 가산undefined 호104-1-1/- 유형- 유예true 장특0 산출427935000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 승계 준공 빈값 2026-07-01
+   st400 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출undefined 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧0:redevCompletionDate:자산: 승계조합원 모드 — 준공일(사용검사필증 교부일)을 입력하세요. (시행령 §162①4호) {"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"redevelopment.completionDate":["승계조합원은 준공일(사용검사필증 교부일)이 필요합니다 (소득세법 시행령 §162①4호)"]}}
+## 토지출자 준공 빈값 2026-07-01
+   st400 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출undefined 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧0:redevCompletionDate:자산: 토지만 출자한 완공APT는 준공일(사용승인서 교부일)이 필요합니다 — 1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일입니 {"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"redevelopment.completionDate":["토지만 출자한 완공APT는 준공일(사용승인서 교부일)이 필요합니다 — 1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일입니다(소득세법 시행령 §162①4호 · 서면-2022-부동산-1616)."]}}
+## 주택출자 준공 빈값 2026-07-01
+   st200 세율0.62 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출582510000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기432885000 경고[] ⑧ 
+## 승계 준공 양도 뒤 2026-07-01
+   st400 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출undefined 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧0:redevCompletionDate:자산: 준공일(사용승인일)이 양도일보다 늦습니다 — 준공 전에 양도했다면 조합원입주권 양도로 입력하세요 {"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"redevelopment.completionDate":["준공일(사용승인일)이 양도일보다 늦습니다 — 준공 전에 양도했다면 조합원입주권 양도로 입력하세요"]}}
+## 토지출자 준공 양도 뒤 2026-07-01
+   st400 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출undefined 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧0:redevCompletionDate:자산: 준공일(사용승인일)이 양도일보다 늦습니다 — 준공 전에 양도했다면 조합원입주권 양도로 입력하세요 {"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"redevelopment.completionDate":["준공일(사용승인일)이 양도일보다 늦습니다 — 준공 전에 양도했다면 조합원입주권 양도로 입력하세요"]}}
+## 일반 취득2010-06-30 2020-06-30
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예false 장특220000000 산출333150000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제long_holding_10y_until_2020_06_30 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 주택출자 종전2010-06-30 준공2015 2020-06-30
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예false 장특197000000 산출300810000 비과세false 세율배제- 판정[적용false 수2 권리- 배제long_holding_10y_until_2020_06_30 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 토지출자 토지2010-06-30 준공2015 2020-06-30
+   st200 세율0.52 가산0.1 호104-7-1/- 유형multi_house_2 유예false 장특0 산출483300000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2015-06-01T00:00:00.000Z","rowAcquisitionDate":"2010-06-30T00:00:00.000Z","provision":"12"} 위기{"kind":"redev_land_completion","date":"2015-06-01","rowAcquisitionDate":"2010-06-30","rowAcquisitionInWindow":true,"excluded":false}] 고지[] 병기- 경고["토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다.","토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다."] ⑧ 
+## 일반 취득2010-07-01 2020-06-30
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예false 장특220000000 산출333150000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제long_holding_10y_until_2020_06_30 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 주택출자 종전2010-07-01 준공2015 2020-06-30
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예false 장특197000000 산출300810000 비과세false 세율배제- 판정[적용false 수2 권리- 배제long_holding_10y_until_2020_06_30 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 토지출자 토지2010-07-01 준공2015 2020-06-30
+   st200 세율0.52 가산0.1 호104-7-1/- 유형multi_house_2 유예false 장특0 산출483300000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2015-06-01T00:00:00.000Z","rowAcquisitionDate":"2010-07-01T00:00:00.000Z","provision":"12"} 위기{"kind":"redev_land_completion","date":"2015-06-01","rowAcquisitionDate":"2010-07-01","rowAcquisitionInWindow":true,"excluded":false}] 고지[] 병기- 경고["토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다.","토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다."] ⑧ 
+## 일반 취득2010-07-01 2020-06-29
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예false 장특0 산출425550000 비과세false 세율배제true 판정[적용undefined 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 주택출자 종전2010-07-01 준공2015 2020-06-29
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예false 장특0 산출383550000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고["주택을 출자한 원조합원 신축주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다(재건축주택은 기존주택의 연장). 이 특례에 대한 직접 해석은 없어 준공일로 보면 결론이 달라집니다 — 확인이 필요합니다."] ⑧ 
+## 토지출자 토지2010-07-01 준공2015 2020-06-29
+   st200 세율0.52 가산0.1 호104-7-1/- 유형multi_house_2 유예false 장특0 산출483300000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2015-06-01T00:00:00.000Z","rowAcquisitionDate":"2010-07-01T00:00:00.000Z","provision":"12"} 위기{"kind":"redev_land_completion","date":"2015-06-01","rowAcquisitionDate":"2010-07-01","rowAcquisitionInWindow":true,"excluded":false}] 고지[] 병기- 경고["토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다.","토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다."] ⑧ 
+## 일반 취득2005-01-01 2020-07-01
+   st200 세율0.52 가산0.1 호104-7-1/- 유형multi_house_2 유예false 장특0 산출535300000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 주택출자 종전2005-01-01 준공2015 2020-07-01
+   st200 세율0.52 가산0.1 호104-7-1/- 유형multi_house_2 유예false 장특0 산출483300000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 토지출자 토지2005-01-01 준공2015 2020-07-01
+   st200 세율0.52 가산0.1 호104-7-1/- 유형multi_house_2 유예false 장특0 산출483300000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기{"kind":"redev_land_completion","date":"2015-06-01","rowAcquisitionDate":"2005-01-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 일반 취득2005-01-01 2019-12-16
+   st200 세율0.52 가산0.1 호104-7-1/- 유형multi_house_2 유예false 장특0 산출535300000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 주택출자 종전2005-01-01 준공2015 2019-12-16
+   st200 세율0.52 가산0.1 호104-7-1/- 유형multi_house_2 유예false 장특0 산출483300000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 토지출자 토지2005-01-01 준공2015 2019-12-16
+   st200 세율0.52 가산0.1 호104-7-1/- 유형multi_house_2 유예false 장특0 산출483300000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기{"kind":"redev_land_completion","date":"2015-06-01","rowAcquisitionDate":"2005-01-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧ 
+## 일반 취득2005-01-01 2019-12-17
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예false 장특308000000 산출296190000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제long_holding_10y_until_2020_06_30 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 주택출자 종전2005-01-01 준공2015 2019-12-17
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예false 장특272000000 산출269310000 비과세false 세율배제- 판정[적용false 수2 권리- 배제long_holding_10y_until_2020_06_30 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧ 
+## 토지출자 토지2005-01-01 준공2015 2019-12-17
+   st200 세율0.52 가산0.1 호104-7-1/- 유형multi_house_2 유예false 장특0 산출483300000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2015-06-01T00:00:00.000Z","rowAcquisitionDate":"2005-01-01T00:00:00.000Z","provision":"12"} 위기{"kind":"redev_land_completion","date":"2015-06-01","rowAcquisitionDate":"2005-01-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고["토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다.","토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다."] ⑧ 

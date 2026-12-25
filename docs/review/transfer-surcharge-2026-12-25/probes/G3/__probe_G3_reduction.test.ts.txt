@@ -1,0 +1,31 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, land, multi, multiGate, log, reset, cs, runSingle } from "./__probe_G3_lib";
+const F = "red.txt";
+const run = async (label: string, forms: any[], w = true, over: any = {}) => {
+  const g = multiGate(forms); const m = await multi(forms, over); const m2 = await multi([...forms].reverse(), over);
+  log(F, `=== ${label} | gate=${g.notReady ?? "OK"} / ${g.block ?? "OK"} | ${m.status} ${m.err ? JSON.stringify(m.err).slice(0, 400) : ""}\n    ${cs(m.data, w)}`);
+  log(F, `    steps: ${(m.data?.steps ?? []).filter((s: any) => /감면|비교|지방|산출/.test(s.label)).map((s: any) => `${s.label}: ${String(s.formula).replace(/\n/g, " ⏎ ").slice(0, 700)} = ${s.amount}`).join("\n      ")}`);
+  if (m2.data && (m2.data.totalTax !== m.data?.totalTax || m2.data.localIncomeTax !== m.data?.localIncomeTax)) log(F, `  !!! 역순 다름\n    ${cs(m2.data)}`);
+  for (const [i, f] of forms.entries()) { const s: any = await runSingle(f); log(F, `    단건${i + 1} st=${s.status} calc=${s.r.calculatedTax} r=${s.r.appliedRate} s=${s.r.surchargeRate} red=${s.r.reductionAmount} det=${s.r.determinedTax} loc=${s.r.localIncomeTax} total=${s.r.totalTax} ${s.status !== 200 ? JSON.stringify(s.json).slice(0, 300) : ""}`); }
+};
+const farm = (id: string, td: string, sale: string, cost: string) => land(id, "2010-01-10", td, sale, cost, { isRegulatedArea: false }, { regionCode: "4711010100", reductions: [{ type: "self_farming", farmingYears: "10" }] });
+const expro = (id: string, td: string, sale: string, cost: string) => land(id, "2010-01-10", td, sale, cost, { isRegulatedArea: false }, { regionCode: "4711010100", transferCause: "public_expropriation", expropriationNoticeDate: "2020-01-02", reductions: [{ type: "public_expropriation", expropriationCash: sale, expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: "2020-01-02" }] });
+const h3 = (td: string, sale: string, cost: string, rel: any = { surchargeReliefHouse: "no" }, fo: any = {}) => mk("a", "2014-05-10", td, sale, cost, [row("b", "2016-05-10"), row("c", "2012-01-10")], fo, rel);
+it("감면 + 중과", async () => {
+  reset(F);
+  await run("수용 토지 10% + 3주택", [expro("e", "2026-06-10", "800000000", "300000000"), h3("2026-07-10", "900000000", "400000000")]);
+  // 2020 — 수용된 중과주택 자신(5호 §77 편입 전) + 다른 중과주택
+  const exH = mk("a", "2010-05-10".replace("2010", "2014"), "2020-06-10", "900000000", "400000000", [row("b", "2016-05-10"), row("c", "2012-01-10"), row("d", "2015-01-10")], {}, { transferCause: "public_expropriation", expropriationNoticeDate: "2019-01-02", reductions: [{ type: "public_expropriation", expropriationCash: "900000000", expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: "2019-01-02" }] });
+  await run("2020 수용주택(중과) + 중과주택", [exH, mk("b", "2016-05-10", "2020-09-10", "900000000", "500000000", [row("c", "2012-01-10"), row("d", "2015-01-10")])]);
+  await run("2020 수용주택(중과) + 비중과 토지", [exH, land("t", "2010-01-10", "2020-09-10", "800000000", "300000000", { isRegulatedArea: false })]);
+  // 1호 우세 + 수용 토지 (감면 차감 뒤 비교가 호를 바꾸는지)
+  await run("수용 토지 큰 소득 + 3주택 완화 예", [expro("e", "2026-06-10", "1500000000", "300000000"), h3("2026-07-10", "560000000", "400000000", { surchargeReliefHouse: "yes" }, { filedFrom2027: "yes" })]);
+  const n99 = land; void n99;
+  await run("2021-03 수용주택(5호 배제) + 중과주택", [{ ...exH, transferDate: "2021-03-10" }, mk("b", "2016-05-10", "2021-09-10", "900000000", "500000000", [row("c", "2012-01-10"), row("d", "2015-01-10")])]);
+});

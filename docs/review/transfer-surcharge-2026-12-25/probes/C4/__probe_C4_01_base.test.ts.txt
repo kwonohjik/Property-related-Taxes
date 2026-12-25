@@ -1,0 +1,22 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, LAND, OUT, SUCC, brief, form, run, type J } from "./__probe_C4_lib";
+const V: Record<string, J> = {
+  "일반주택2005": {},
+  "완공_주택출자2005": APT,
+  "완공_승계(승계2018-준공2020)": { ...SUCC, acquisitionDate: "2018-03-01", redevCompletionDate: "2020-06-01" },
+  "완공_토지출자(2005-준공2020)": { ...LAND, redevCompletionDate: "2020-06-01" },
+  "입주권_원조합원": { ...APT, assetKind: "right_to_move_in", redevSubject: "right", isSuccessorRightToMoveIn: false },
+  "입주권_승계": { assetKind: "right_to_move_in", redevSubject: "right", isSuccessorRightToMoveIn: true, acquisitionDate: "2018-03-01", fixedAcquisitionPrice: "600000000" },
+  "분양권": { assetKind: "presale_right", acquisitionDate: "2022-03-01", fixedAcquisitionPrice: "600000000" },
+};
+it("base", async () => {
+  const out: string[] = [];
+  for (const [name, a] of Object.entries(V)) for (const n of [1, 2]) for (const td of ["2025-03-04", "2026-07-01", "2027-03-01"]) for (const roster of [true, false]) {
+    const f = form(td, a, n); if (!roster) { f.houses = []; f.householdNoOtherHousesConfirmed = true; }
+    out.push(`${name} 주택${n + 1} ${td} ${roster ? "명부" : "무명부"} :: ${brief(await run(f))}`);
+  }
+  writeFileSync(`${OUT}/01.txt`, out.join("\n"));
+}, 60000);

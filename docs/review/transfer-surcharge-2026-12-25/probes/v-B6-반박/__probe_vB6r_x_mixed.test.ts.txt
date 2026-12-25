@@ -1,0 +1,56 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+import { buildCaseForm } from "./calc/one-house-rulings/harness";
+import { post, issues, out, GANGNAM, SEOCHO, type J } from "./__probe_vB6r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const jform = (top: J, asset: J, houses: J[]) => buildCaseForm({ id: "b6", docNo: "", docDate: "", basis: "current", today: "2026-12-25", summary: "", bucket: "match",
+  form: { contractTotalPrice: "1400000000", isOneHousehold: true, transferDate: "2026-07-20", ...top, asset: { assetKind: "housing", acquisitionDate: "2016-05-20", regionCode: GANGNAM, standardPriceAtTransfer: "900000000", residencePeriodMonthsAsset: "48", ...asset }, houses } } as J);
+const row = (o: J) => ({ id: "n1", region: "capital", regionCode: SEOCHO, officialPrice: "850000000", acquisitionOrigin: "general", ...o });
+const MIX = { isMixedUseHouse: true, useEstimatedAcquisition: false, residentialFloorArea: "160", nonResidentialFloorArea: "90", buildingFootprintArea: "110", mixedUseTotalLandArea: "220", mixedZoneType: "general_residential", mixedTransferHousingPrice: "450000000", mixedTransferCommercialBuildingPrice: "90000000", mixedTransferLandPricePerSqm: "1900000", mixedAcqHousingPrice: "300000000", mixedAcqCommercialBuildingPrice: "70000000", mixedAcqLandPricePerSqm: "1400000", mixedCommercialBaseArea: "90", mixedCommercialLocalStdPrice: "80000000" };
+const calcForm = (f: J): J => { const m = { ...createDefaultTransferFormData(), ...toTransferFormPatch(f, undefined, undefined, "surcharge") } as J; m.assets = m.assets.map((a: J, i: number) => (i === 0 ? { ...a, fixedAcquisitionPrice: a.fixedAcquisitionPrice || "600000000", expenses: a.expenses || "0", addressJibun: a.addressJibun || "서울 강남구 역삼동 5" } : a)); return m; };
+const ev = (e: J) => e ? `n${e.effectiveHouseCount} ${e.surchargeType ?? "none"} app=${e.surchargeApplicable} sus=${e.isSurchargeSuspended === true} xr=[${(e.exclusionReasons ?? []).map((x: J) => x.type).join(",")}]` : "noEval";
+const ex = { rightThreeYearExceptionKind: "new_house", rightNewHouseCompletionDate: "2025-11-05", rightMovedInWithin3Years: true, rightResidedOneYearOrMore: true };
+const succ = (r: string) => row({ acquisitionOrigin: "successor_right", rightAcquisitionDate: r, acquisitionDate: "2025-11-05" });
+const cells: [string, J][] = [
+  ["A 승계·3년경과·선언(new_house)", jform(ex, {}, [succ("2022-08-10")])],
+  ["B 승계·3년경과·미선언", jform({}, {}, [succ("2022-08-10")])],
+  ["C 승계·3년이내(대조)", jform({}, {}, [succ("2023-09-10")])],
+  ["D 승계·3년경과·경매(delay)", jform({ rightThreeYearExceptionKind: "delay", rightDisposalDelayReason: "auction", rightDisposedByThatMethod: true }, {}, [succ("2022-08-10")])],
+  ["E 일반 매매 일시적2주택(대조)", jform({}, {}, [row({ acquisitionDate: "2024-10-01" })])],
+  ["F 승계·3년경과·선언 none", jform({ rightThreeYearExceptionKind: "none" }, {}, [succ("2022-08-10")])],
+];
+it("X1-01", async () => {
+  const L: string[] = [];
+  for (const [n, f] of cells) {
+    L.push(`\n== ${n}`);
+    const ve = validateAllSurchargeSteps(f).filter((e: J) => e.severity === "error").map((e: J) => `${e.field}:${e.message}`);
+    const m = await post(MENU, { ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 600_000_000, expenses: 0 } });
+    const md = m.json?.data;
+    L.push(`M st=${m.status} ${ev(md?.headline?.result)} tax=${md?.simulation?.withSurcharge?.totalTax} ex=${md?.simulation?.withSurcharge?.isExempt} ⑧=${ve.join("|").slice(0, 200)} ${m.status !== 200 ? JSON.stringify(m.json).slice(0, 300) : ""}`);
+    const cf = calcForm(f);
+    L.push(`  넘긴 폼: kind=${cf.rightThreeYearExceptionKind} comp=${cf.rightNewHouseCompletionDate} delay=${cf.rightDisposalDelayReason} houses=${JSON.stringify((cf.houses ?? []).map((h: J) => [h.acquisitionOrigin, h.rightAcquisitionDate, h.acquisitionDate]))}`);
+    const sb = buildTransferTaxRequestBody(cf) as J; const s = await post(SINGLE, sb); const sr = s.json?.data?.result ?? s.json?.data;
+    L.push(`S st=${s.status} ${ev(sr?.multiHouseSurchargeEvaluation ?? sr?.multiHouseSurchargeDetail)} sr=${sr?.surchargeRate} ltd=${sr?.longTermHoldingDeduction} ex=${sr?.isExempt} tot=${sr?.totalTax} sentR3=${JSON.stringify(sb.rightThreeYearException)} ⑧=${issues(cf).filter((i) => !i.includes("addressJibun")).join("|").slice(0, 200)} ${s.status !== 200 ? JSON.stringify(s.json).slice(0, 300) : ""}`);
+    const mb = { taxYear: 2026, annualBasicDeductionUsed: 0, basicDeductionAllocation: "EARLIEST_TRANSFER", properties: [{ ...buildPropertyPayload(cf), propertyId: "p1", propertyLabel: "p1" }] };
+    const mu = await post(MULTI, mb); const mp = mu.json?.data?.properties?.[0];
+    L.push(`D st=${mu.status} ${ev(mp?.multiHouseSurchargeEvaluation ?? mp?.multiHouseSurchargeDetail)} ex=${mp?.isExempt} tot=${mu.json?.data?.totalTax} ${mu.status !== 200 ? JSON.stringify(mu.json).slice(0, 300) : ""}`);
+    const xf = withIdentityHousingBuildingStdOnForm({ ...cf, assets: [{ ...cf.assets[0], ...MIX }] } as J) as J;
+    const xb = buildTransferTaxRequestBody(xf) as J; const x = await post(SINGLE, xb); const xr = x.json?.data?.result ?? x.json?.data;
+    L.push(`X st=${x.status} ${ev(xr?.multiHouseSurchargeEvaluation ?? xr?.multiHouseSurcharge)} addon=${xr?.total?.surchargeAddon} hEx=${xr?.housingPart?.isExempt} basis=${xr?.housingPart?.exemptBasis} hLtd=${xr?.housingPart?.longTermDeductionAmount} tot=${xr?.total?.totalPayable} sentR3=${JSON.stringify(xb.rightThreeYearException)} muKeys=${Object.keys(xb.mixedUse ?? {}).filter((k) => /right|Three/i.test(k)).join(",")} ⑧=${issues(xf).filter((i) => !i.includes("addressJibun")).join("|").slice(0, 300)} ${x.status !== 200 ? JSON.stringify(x.json).slice(0, 400) : ""}`);
+    for (const w of (xr?.warnings ?? []).filter((w: string) => /3년|일시적|156의2/.test(w))) L.push("   X고지: " + w.slice(0, 500));
+    for (const w of (sr?.warnings ?? []).filter((w: string) => /3년|일시적|156의2/.test(w))) L.push("   S고지: " + w.slice(0, 300));
+  }
+  out("x_mixed", L.join("\n"));
+}, 100000);

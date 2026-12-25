@@ -1,0 +1,39 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, sb, mb, gen, rental, log, menuForm, menu, type J } from "./__probe_G4_lib";
+const go = async (label: string, td: string, hs: J[], m = false, top: J = {}, asset: J = {}) => { log(`${label} @${td} :: ` + sb(await run(form(td, hs, top, asset)))); if (m) log("    " + mb(await menu(menuForm(td, hs, top, asset)))); };
+const one = (t: string, s: string, o: J = {}) => [rental("h1", t, s, { acquisitionDate: "2015-03-02", isApartment: true, ...o })];
+it("A 마목 2) 아파트 2020-07-20 신청 · 일반주택 양도", async () => {
+  log("== A 마목(장기일반) 아파트 · 2015 취득 · 신청 2020-07-20 · 일반주택(2005 취득) 양도");
+  for (const td of ["2020-07-31", "2020-08-17", "2020-08-18", "2020-10-06", "2020-10-07", "2021-05-31"]) await go("A 2주택", td, one("E", "2020-07-20"), td === "2020-09-15" || td === "2020-10-06");
+  for (const td of ["2020-10-06", "2020-10-07"]) await go("A 3주택(임대 2)", td, [rental("h1", "E", "2020-07-20", { acquisitionDate: "2015-03-02", isApartment: true }), rental("h2", "E", "2017-01-20", { acquisitionDate: "2015-03-02", isApartment: true })]);
+  await go("A 대조 비아파트", "2020-10-06", one("E", "2020-07-20", { isApartment: false }));
+  await go("A 대조 신청 2020-07-10", "2020-10-06", one("E", "2020-07-10"));
+  await go("A 대조 신청 2020-07-11", "2020-10-06", one("E", "2020-07-11"));
+});
+it("B 단기→장기 변경 · 바목 · 라목", async () => {
+  log("== B 마목 3)·바목 단서·라목 6) 결격 표시 · 양도일");
+  for (const td of ["2020-08-31", "2020-10-06", "2020-10-07"]) {
+    await go("B 마 단기→장기 변경 결격 on", td, one("E", "2018-01-20", { isApartment: false, isExcludedShortToLongChange: true }));
+    const F: J = { isApartment: false, hasMinimum2Units: true, rentalLandArea: "100", rentalTotalFloorArea: "80", isExcludedShortToLongChange: true };
+    await go("B 바 단기→장기 변경 결격 on", td, one("F", "2018-01-20", F));
+    const D: J = { region: "non_capital", regionCode: "2726010100", acquisitionOfficialPrice: "250000000", firstSaleContractDate: "2008-12-01", rentalLandArea: "100", rentalTotalFloorArea: "80", hasMinimum5UnitsInCity: true, isExcludedAfter20200711Apt: true, acquisitionDate: "2009-05-01" };
+    await go("B 라 2020.7.11 이후 아파트 결격 on", td, one("D", "2020-07-20", D));
+  }
+});
+it("C 5%·918·가목", async () => {
+  log("== C 5%(2019-02-12)·918(2018-10-23)·가목 등록기한 · 양도일 격자");
+  for (const td of ["2018-04-01", "2019-02-11", "2019-02-12", "2019-02-13"]) await go("C 마 5% 미충족", td, one("E", "2017-01-20", { rentIncreaseUnder5Pct: false }));
+  for (const td of ["2018-10-22", "2018-10-23"]) await go("C 마 918 결격(2018-09-20 취득·증빙X)", td, one("E", "2018-09-25", { acquisitionDate: "2018-09-20", isExcluded918Rule: true }).concat([rental("h2", "A", "2017-01-20", { acquisitionDate: "2015-03-02" })]));
+  for (const td of ["2018-04-01", "2021-02-16", "2021-02-17", "2021-05-31", "2021-06-01", "2022-05-09"]) { await go("C 가 2018-03-31 등록", td, one("A", "2018-03-31")); }
+  await go("C 가 2018-04-03 등록", "2018-05-01", one("A", "2018-04-03"));
+  for (const td of ["2018-04-01", "2022-05-09"]) await go("C 일반 2주택 대조", td, [gen("h1", { acquisitionDate: "2015-03-02" })]);
+});
+it("D 말소", async () => {
+  log("== D 자동말소·자진말소 × 2020-08-18~10-07 양도");
+  for (const td of ["2020-08-17", "2020-08-18", "2020-10-06", "2020-10-07"]) {
+    await go("D 일반주택 양도·가목 자동말소(2015-06-01 등록·4년 단기 만료 2019-06-01 → 8.18 간주)", td, one("A", "2016-06-01", { rentalCancelledDate: "2020-06-01", rentalCancellationReason: "auto" }), td === "2020-10-06");
+    await go("D 일반주택 양도·마목 자동말소", td, one("E", "2012-08-18", { rentalCancelledDate: "2020-08-18", rentalCancellationReason: "auto" }));
+  }
+});

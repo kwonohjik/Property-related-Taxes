@@ -1,0 +1,27 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, brief, rental, log, G, type J } from "./__probe_C5_lib";
+import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+const TD = "2026-12-01";
+const unit = (id: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: id, regionCode: G, businessRegistrationDate: "2021-11-01", rentalRegistrationDate: "2021-11-01", rentalRegisteredDate: "2021-11-01", standardPriceAtRentalStart: "500000000", rentalInputMode: "direct", rentalMonths: "61", requirementsConfirmed: true, ...o });
+const card = (o: J, res: string, n: number) => ({ residencePeriodMonthsAsset: res, acquisitionDate: "2020-01-02", rentalHousingException: { ...(form(TD, []).assets[0].rentalHousingException), applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: Array.from({ length: n }, (_, i) => unit("u" + i, o)) } });
+const reg = (d: string) => ({ businessRegistrationDate: d, rentalRegistrationDate: d, rentalRegisteredDate: d });
+it("⑳ 카드 결합", async () => {
+  log("== 08 §155⑳ 카드 결합 · 명부 없음 · 주택 수 1(카드 제외 관례) · 거주주택 2020-01-02 취득 15억");
+  const c = async (label: string, o: J, res: string, td = TD, n = 2) => { const x = await run(form(td, [], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true }, card(o, res, n))); log(label + " :: " + brief(x, 260) + " · ⑳" + x.r.rentalHousingExceptionDetail?.applied + " " + JSON.stringify((x.r.steps ?? []).filter((s: J) => /장기임대주택 거주주택/.test(s.label)).map((s: J) => s.label + "=" + String(s.formula).slice(0, 220)))); };
+  await c("성립: 마 비아파트", {}, "48");
+  await c("(I) 마 도시형 아파트(0514 사실)", { isApartment: true, isUrbanLifeHousingApartment: true }, "48");
+  await c("마 일반 아파트", { isApartment: true }, "48");
+  await c("불성립(거주 0) · 마 비아파트", {}, "0");
+  await c("불성립(거주 0) · 마 도시형 아파트", { isApartment: true, isUrbanLifeHousingApartment: true }, "0");
+  await c("불성립(거주 0) · 임대 0개월 · 등록 2027-01-01", { ...reg("2027-01-01"), rentalMonths: "0" }, "0");
+  await c("불성립(거주 0) · 5% 미확인", { requirementsConfirmed: false }, "0");
+  await c("불성립(거주 0) · 가 자동말소 2021-06-01", { ...reg("2017-06-01"), rentalMonths: "48", rentalAutoTermination: true, registrationCancellationDate: "2021-06-01", terminatedRegistrationType: "short_term", terminationReason: "auto" }, "0");
+  await c("불성립(거주 0) · 가 자진말소 2021-06-01", { ...reg("2017-06-01"), rentalMonths: "48", rentalAutoTermination: true, registrationCancellationDate: "2021-06-01", terminatedRegistrationType: "short_term", terminationReason: "voluntary", halfDutyRentalMonths: "48" }, "0");
+  await c("불성립(거주 0) · 구법 건설(pre_2018) 2호 미만", { ...reg("2015-01-01"), rentalCategory: "pre_2018", rentalAcquisitionType: "construction", rentalMonths: "120", rentalLandArea: "100", rentalTotalFloorArea: "80" }, "0");
+});
+it("도시형 — 양도 주택 자신·④ 행", async () => {
+  log("== 08 (I) ④ 전송 확인");
+  const o = await run(form(TD, [rental("h1", "E", "2021-11-01", { isApartment: true, isUrbanLifeHousingApartment: true }), rental("h2", "H", "2025-07-01", { isApartment: true, isUrbanLifeHousingApartment: true, rentalStartOfficialPrice: "350000000" })]));
+  log("④ " + JSON.stringify((o.body.houses ?? []).map((h: J) => ({ id: h.id, t: h.rentalType, apt: h.isApartment, urban: h.isUrbanLifeHousingApartment }))));
+});

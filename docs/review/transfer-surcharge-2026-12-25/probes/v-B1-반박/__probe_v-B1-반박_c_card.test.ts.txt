@@ -1,0 +1,38 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it } from "vitest";
+import { R, other, calcForm, menuForm, calcIssues, menuIssues, runCalc, runMenu, cs, ms, logger } from "./__probe_v-B1-반박_lib";
+import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
+import { preDesignationContractInScopeOf } from "@/lib/calc/pre-designation-contract-scope";
+import { sellingRedevZoneQuestionInScope, sellingFactsQuestionScope } from "@/lib/calc/selling-house-12ho-9ho";
+import { surchargeReliefAssetIndexes } from "@/lib/calc/surcharge-relief-scope";
+const log = logger("c_card");
+const unit = (id: string, o: any = {}) => ({ unitId: id, businessRegistrationDate: "2018-02-01", rentalRegistrationDate: "2018-02-01", rentalRegisteredDate: "2018-02-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: R.seocho, standardPriceAtRentalStart: "300000000", acquisitionOfficialPrice: "300000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "100", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...o });
+const card = (units: any[]) => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", phrp154_10Answer: "no", rentalUnits: units } });
+const da = (c: string) => ({ gracePeriod: { contractDate: c, isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } });
+const h11 = (c: string) => ({ sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: c } });
+const scopes = (f: any, menu: boolean) => { const o: any = {}; for (const [k, fn] of [["grace", () => gracePeriodInScope(f)], ["h11", () => preDesignationContractInScopeOf(f)], ["facts", () => sellingFactsQuestionScope(f, { judgmentMenu: menu } as any)], ["redev9", () => sellingRedevZoneQuestionInScope(f, { judgmentMenu: menu } as any)], ["relief", () => surchargeReliefAssetIndexes(f)]] as [string, () => any][]) { try { o[k] = fn(); } catch (e) { o[k] = "ERR " + String(e).slice(0, 60); } } return JSON.stringify(o); };
+describe("card only", () => {
+  it("카드만 vs 명부 행", async () => {
+    const C: [string, string, any, any][] = [
+      ["다목 강남 4-10계약 7-08양도", "2026-07-08", da("2026-04-10"), {}],
+      ["11호 기흥 6-05계약 8-03양도", "2026-08-03", h11("2026-06-05"), { regionCode: R.giheung }],
+      ["무입력 강남 7-08", "2026-07-08", {}, {}],
+      ["9호 기준시가 9천만 미답", "2026-07-08", {}, { standardPriceAtTransfer: "90000000" }],
+      ["9호 기준시가 9천만 정비구역 예", "2026-07-08", { sellingHouseExclusion: { redevelopmentZoneAnswer: "yes" } }, { standardPriceAtTransfer: "90000000" }],
+      ["완화 2027-06-10 예", "2027-06-10", {}, { surchargeReliefHouse: "yes" }],
+      ["완화 2027-06-10 미답", "2027-06-10", {}, {}],
+    ];
+    for (const [k, td, form, asset] of C) {
+      for (const mode of ["카드만", "명부행"]) {
+        const a = mode === "카드만" ? { ...asset, ...card([unit("u1")]) } : asset;
+        const houses = mode === "카드만" ? [] : [other("o1", { isLongTermRental: false })];
+        const f = calcForm({ td, form, asset: a, houses, price: "1400000000" });
+        const x = await runCalc(f);
+        log(`[calc ${mode} ${k}] hc=${f.householdHousingCount} scopes=${scopes(f, false)} iss=${JSON.stringify(calcIssues(f))} gp=${x.body?.gracePeriod ? "Y" : "-"} houses=${(x.body?.houses ?? []).length} relief=${x.body?.surchargeReliefHouse ?? "-"} sellC=${JSON.stringify((x.body?.houses ?? []).filter((h: any) => h.contractDate).map((h: any) => h.contractDate))} ${cs(x)}`);
+        const g = menuForm({ td, form, asset: a, houses });
+        const y = await runMenu(g);
+        log(`[menu ${mode} ${k}] scopes=${scopes(g, true)} iss=${JSON.stringify(menuIssues(g))} gp=${(y.body?.gracePeriod ?? y.body?.property?.gracePeriod) ? "Y" : "-"} ${ms(y)}`);
+      }
+    }
+  });
+});

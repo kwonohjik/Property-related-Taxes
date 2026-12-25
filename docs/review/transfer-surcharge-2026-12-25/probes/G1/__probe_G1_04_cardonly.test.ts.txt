@@ -1,0 +1,27 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, PATHS, other, APT, SC, type J } from "./__probe_G1_lib";
+import { makeDefaultAsset, makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+const log = logger("04_cardonly");
+const RHE = makeDefaultAsset(1).rentalHousingException as J;
+const unit = (id: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: id, regionCode: SC, businessRegistrationDate: "2021-11-01", rentalRegistrationDate: "2021-11-01", rentalRegisteredDate: "2021-11-01", rentalCategory: "long_general", isApartment: false, standardPriceAtRentalStart: "250000000", rentalInputMode: "direct", rentalMonths: "54", requirementsConfirmed: true, isExcluded918Rule: true, isApartment: false, rentalCategory: "long_general", ...o });
+const card = (n = 1): J => ({ rentalHousingException: { ...RHE, applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: Array.from({ length: n }, (_, i) => unit("u" + i)) } });
+/** 카드 임대주택을 명부 행으로 */
+const rosterRow = other("h1", { acquisitionDate: "2021-11-01", officialPrice: "250000000" });
+const inh = (d: string): J => ({ acquisitionCause: "inheritance", fixedAcquisitionPrice: "500000000", inheritanceValuationMode: "auto", inheritanceAssetKind: "house_individual", publishedValueAtInheritance: "500000000", inheritanceStartDate: d, acquisitionDate: d, decedentAcquisitionDate: "1995-01-01", decedentSameHouseholdBeforeInheritance: false, mixedHousingInheritedValueOverride: "350000000", mixedCommercialInheritedValueOverride: "150000000" });
+const P: typeof PATHS = [...PATHS, ["재개발", (o) => [APT({ ...o, acquisitionDate: "2005-03-01", ...(o.acquisitionCause ? { acquisitionDate: "2005-03-01", acquisitionCause: "purchase" } : {}) })]]];
+it("카드만 세대", async () => {
+  const SMALL = { standardPriceAtTransfer: "90000000", mixedTransferHousingPrice: "60000000", mixedTransferCommercialBuildingPrice: "10000000", mixedTransferLandPricePerSqm: "100000" };
+  const F: [string, J, J, string][] = [
+    ["기본", {}, {}, "2026-07-01"],
+    ["상속 5년(2023-06-01)", inh("2023-06-01"), {}, "2026-07-01"],
+    ["다목", {}, { gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } }, "2026-07-01"],
+    ["기준시가 9천만(정비구역 모름·미답)", SMALL, {}, "2026-07-01"],
+    ["완화 yes 2027", { surchargeReliefHouse: "yes" }, {}, "2027-07-01"],
+  ];
+  for (const [n, o, form, td] of F) { log(`\n== ${n} · 양도 ${td}`); for (const [p, a] of P) for (const mode of ["카드", "명부"]) {
+    const assets = a(mode === "카드" ? { ...o, ...card() } : o).map((x: J, i: number) => (i > 0 && p !== "토지+겸용" && mode === "카드" && x.rentalHousingException?.applyException ? { ...x, rentalHousingException: RHE } : x));
+    const f = mk({ assets, houses: mode === "카드" ? [] : [rosterRow], td, form: { householdHousingCount: mode === "카드" ? "1" : "2", householdNoOtherHousesConfirmed: mode === "카드", ...form } });
+    const x = await run(f); const s = sum(x);
+    log(`${p}/${mode} iss=${JSON.stringify(issues(f).map((t) => t.slice(0, 90))).slice(0, 260)}\n     ${line(s).slice(0, 430)}\n     W=${JSON.stringify((s.w ?? []).filter((w: string) => /임대|정비|기준시가 1억|1억원 이하|완화/.test(w)).map((w: string) => w.slice(0, 130))).slice(0, 420)}`);
+  } }
+}, 60000);

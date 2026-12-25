@@ -1,0 +1,24 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, LAND, SUCC, OUT, brief, form, run, type J } from "./__probe_C4_lib";
+const INH = (d: string, dec = "2000-01-01"): J => ({ acquisitionCause: "inheritance", acquisitionDate: d, inheritanceDate: d, decedentAcquisitionDate: dec, fixedAcquisitionPrice: "", publishedValueAtInheritance: "600000000", redevActualAcquisitionPrice: "600000000" });
+const S: J = { ...SUCC, redevSettlementAmount: "0" };
+const V: [string, string, J][] = [
+  ["토지출자 상속2021-08 인가2022-03 준공2023-12", "2026-07-20", { ...LAND, ...INH("2021-08-02"), redevApprovalDate: "2022-03-02", redevCompletionDate: "2023-12-01" }],
+  ["토지출자 매매2021-08 인가2022-03 준공2023-12", "2026-07-20", { ...LAND, acquisitionDate: "2021-08-02", redevActualAcquisitionPrice: "600000000", redevApprovalDate: "2022-03-02", redevCompletionDate: "2023-12-01" }],
+  ["토지출자 상속2020-08(5년 경과) 준공2023-12", "2026-07-20", { ...LAND, ...INH("2020-08-02"), redevApprovalDate: "2022-03-02", redevCompletionDate: "2023-12-01" }],
+  ["주택출자 상속2021-08 인가2022-03 준공2023-12", "2026-07-20", { ...APT, ...INH("2021-08-02"), redevApprovalDate: "2022-03-02", redevCompletionDate: "2023-12-01" }],
+  ["승계 상속2022-08 인가2020-03 준공2023-12", "2026-07-20", { ...S, ...INH("2022-08-02", "2015-01-01"), redevApprovalDate: "2020-03-02", redevCompletionDate: "2023-12-01" }],
+  ["승계 상속2021-07-19 준공2023-12(5년 경과)", "2026-07-20", { ...S, ...INH("2021-07-19", "2015-01-01"), redevApprovalDate: "2020-03-02", redevCompletionDate: "2023-12-01" }],
+  ["승계 상속2021-07-20 준공2023-12(5년 당일)", "2026-07-20", { ...S, ...INH("2021-07-20", "2015-01-01"), redevApprovalDate: "2020-03-02", redevCompletionDate: "2023-12-01" }],
+  ["승계 상속 동일세대", "2026-07-20", { ...S, ...INH("2022-08-02", "2015-01-01"), decedentSameHouseholdBeforeInheritance: true, decedentCohabitationHoldingStartDate: "2015-01-01", decedentCohabitationResidenceMonths: "0", redevApprovalDate: "2020-03-02", redevCompletionDate: "2023-12-01" }],
+  ["일반 상속2021-08 동일세대", "2026-07-20", { ...INH("2021-08-02"), decedentSameHouseholdBeforeInheritance: true, decedentCohabitationHoldingStartDate: "2000-01-01", decedentCohabitationResidenceMonths: "0" }],
+  ["일반 상속2021-08", "2026-07-20", INH("2021-08-02")],
+];
+it("inh7", async () => {
+  const out: string[] = [];
+  for (const [nm, td, a] of V) { const o = await run(form(td, a, 1)); const h = o.body?.houses?.find((x: J) => x.id === o.body.sellingHouseId) ?? {}; out.push(`## ${nm} ${td}\n   ${brief(o, 170)}\n   행 ${JSON.stringify(h).slice(0, 420)}`); }
+  writeFileSync(`${OUT}/13.txt`, out.join("\n"));
+}, 60000);
