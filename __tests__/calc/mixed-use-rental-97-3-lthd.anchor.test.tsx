@@ -183,6 +183,18 @@ describe("MR-4 채택은 주택 단위", () => {
     ]);
   });
 
+  it("한 파트만 특례가 커도 카드의 「미적용」 문구는 주택 합계로 적는다", () => {
+    // 토지 14년(일반 40%) · 건물 26년(80%) — 토지만 보면 특례가 크지만 합계는 일반이 크다
+    const over = { ...OVER, landAcquisitionDate: D("2012-01-01"), buildingAcquisitionDate: D("2000-01-01"), residencePeriodYears: 10, landHoldingResidencePeriodYears: 0 };
+    const c = cards(over, 4_000_000_001);
+    const d = c["mu-house-land"].rental97LthdDetail;
+    expect(d.deductionWithSpecial).toBeGreaterThan(d.deductionWithoutSpecial);
+    expect(d).toMatchObject({ specialApplied: false, houseComparison: { deductionWithSpecial: 523_432_671, deductionWithoutSpecial: 539_522_037 } });
+    const t = render(<Rental97DetailCard detail={d} effectLabel="x" calculatedTax={0} />).container.querySelector('[data-testid="rental973-special-not-applied"]')!.textContent;
+    expect(t).toContain("토지·건물을 합한 일반 장기보유특별공제액(539,522,037");
+    expect(t).toContain("523,432,671");
+  });
+
   it("파트끼리 유리한 쪽이 갈려도 합계로 정한다", () => {
     // 임대분 비율을 1/2로 두고 토지 일반율 60%(특례 65% 유리) · 건물 일반율 80%(특례 75% 불리)
     const part = (taxableGain: number, rate: number) => ({
@@ -246,6 +258,14 @@ describe("MR-6 적용하지 않는 경우 — 이유를 알린다", () => {
     const s = single({ isUnregistered: true, reductions: [R973] });
     expect(s.housingPart.longTermDeductionAmount).toBe(0);
     expect(s.warnings.some((w) => w.includes(NOT_APPLIED))).toBe(true);
+  });
+
+  it("함께 양도 — 같은 사유가 결과 경고에 실린다(미등기)", async () => {
+    const f = { ...formA([FORM_973]), isUnregistered: true } as Any;
+    const land = { ...makeDefaultAsset(2), assetId: "L", assetKind: "land", landNature: "independent", acquisitionCause: "purchase", acquisitionDate: "2015-01-01", fixedAcquisitionPrice: "100000000", actualSalePrice: "200000000", useEstimatedAcquisition: false, addressJibun: "제주특별자치도 테스트동 9" };
+    const r = await runCalc({ ...f, assets: [f.assets[0], land], assetSplitMode: "companion", bundledSaleMode: "actual", contractTotalPrice: "1700000000" });
+    expect(r.status).toBe(200);
+    expect(r.json.data.aggregated.warnings.filter((w: string) => w.includes(NOT_APPLIED) && w.includes("§97의3"))).toHaveLength(1);
   });
 
   it("비과세·미선택 — 고지 없음", () => {

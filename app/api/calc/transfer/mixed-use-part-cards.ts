@@ -116,6 +116,7 @@ export function buildMixedUsePartCards(
   const r = calcMixedUseTransferTax(partTransferPrice, transferDate, mixedAsset, rates);
   if (r.burdenedGift) onBgDetail?.(r.burdenedGift);
   if (r.nonBusinessLandPart) onNblDeemNotices?.(mixedNblDeemNotices(mixedAsset, transferDate));
+  if (r.rental97Notice) onNblDeemNotices?.([r.rental97Notice]); // 조특법 §97의3·§97의4 미반영 사유 — 같은 sink(자산명 접두)
   if (r.rentalResidenceNotices) onRentalNotices?.(r.rentalResidenceNotices);
   /**
    * 2022.1.1. 전 양도는 엔진이 전부 0인 거부 결과를 낸다. 단건은 그 결과를 그대로 보여 주지만 여기서는 0인 파트 카드가 합산에 섞여
@@ -520,8 +521,12 @@ export function buildMixedUsePartCards(
   const rental97 = r.total.reductionDetails?.rental97LthdDetail;
   const rental97Card = (c: TransferTaxItemInput, isHousePart: boolean): Partial<TransferTaxItemInput> => {
     if (isHousePart && rental97) {
-      const specialApplied = "specialApplied" in rental97 ? rental97.specialApplied : undefined;
-      return { rental97HouseUnit: { buildingAcquisitionDate: bldAcqDate, landAcquisitionDate: landAcqDate, ...(specialApplied !== undefined ? { specialApplied } : {}) } };
+      const c97 = rental97 as { specialApplied?: boolean; deductionWithSpecial?: number; deductionWithoutSpecial?: number };
+      const comparison =
+        c97.specialApplied !== undefined && c97.deductionWithSpecial !== undefined && c97.deductionWithoutSpecial !== undefined
+          ? { specialApplied: c97.specialApplied, deductionWithSpecial: c97.deductionWithSpecial, deductionWithoutSpecial: c97.deductionWithoutSpecial }
+          : undefined;
+      return { rental97HouseUnit: { buildingAcquisitionDate: bldAcqDate, landAcquisitionDate: landAcqDate, ...(comparison ? { comparison } : {}) } };
     }
     return c.reductions?.some((x) => RENTAL_97_LTHD_IDS.has(x.type)) ? { reductions: c.reductions.filter((x) => !RENTAL_97_LTHD_IDS.has(x.type)) } : {};
   };

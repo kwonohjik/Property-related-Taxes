@@ -33,7 +33,7 @@ export function assembleMixedHousingPart(args: {
   /** 영 §155⑳ 거주주택으로 비과세를 판정했는가 */
   isRentalResidence: boolean;
   warnings: string[];
-}): { housingPart: MixedUseHousingPart; rental97Detail?: Rental97Result } {
+}): { housingPart: MixedUseHousingPart; rental97Detail?: Rental97Result; rental97Notice?: string } {
   const { asset, transferDate, housingGainSplit, isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExemptExcluded, warnings } = args;
 
   // ─── 🔴 2026-08-10 — 용도변경일 기반 LTHD **시간 비례 분할을 폐지**했다 ───
@@ -107,5 +107,5 @@ export function assembleMixedHousingPart(args: {
   if (landAppurtenant?.changedFromOwnYears && !housingPart.isExempt) {
     warnings.push(appurtenantLandLthdNoticeText({ landHoldingYears: housingGainSplit.landHoldingYears, ...landAppurtenant }));
   }
-  return { housingPart, rental97Detail: rental97.detail };
+  return { housingPart, rental97Detail: rental97.detail, rental97Notice: rental97.notice };
 }

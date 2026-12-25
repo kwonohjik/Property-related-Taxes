@@ -474,6 +474,8 @@ export interface RentalLthdEffect {
   splitProrationAssumed?: boolean;
   /** [echo] 겸용주택의 주택부분(부수토지 포함)에만 적용했다 — 겸용주택을 직접 다룬 해석례가 없어 결과 카드가 「확인 필요」를 적는다. */
   mixedUseHousingOnly?: true;
+  /** [echo] 겸용주택 파트 카드 — §97의3 채택을 정한 주택 토지·건물 **합계** 공제액. 카드 자신의 두 금액과 대소가 다를 수 있어 「미적용」 문구는 이 값으로 적는다. */
+  houseComparison?: { deductionWithSpecial: number; deductionWithoutSpecial: number };
 }
 
 export interface Rental97SplitPartEcho {

@@ -431,7 +431,7 @@ function calcMixedUseCore(
   const table2ResidenceYears = Math.floor((mixedTable2BaseResidenceMonths(asset) + giftHouseholdPriorResidenceMonths(asset.giftHouseholdBasis)) / 12);
 
   // 주택부분 조립(12억 안분 · 장특 · 조특법 §97의3·§97의4 임대 특례)과 그 고지 — `transfer-tax-mixed-use-housing-assembly.ts`
-  const { housingPart, rental97Detail } = assembleMixedHousingPart({
+  const { housingPart, rental97Detail, rental97Notice } = assembleMixedHousingPart({
     asset, transferDate, apportionment, housingAcqResult, housingGainSplit, excessResult, table2ResidenceYears,
     isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExemptExcluded, extensionLand,
     highValueJudgmentBase: mainTextWholeHouse ? wholeBuildingPrice : undefined,
@@ -662,6 +662,7 @@ function calcMixedUseCore(
     housingPart: { ...housingPart, ...(exemptBasis ? { exemptBasis } : {}), ...(article89ExceptionApplied ? { article89ExceptionApplied } : {}) },
     // 함께 양도 파트 카드는 서브엔진 `warnings`를 버린다 — ⑳·0061 고지를 판정 뒤 문형 그대로 넘긴다(D-72).
     ...(rentalResidence ? { rentalResidenceNotices: [...rentalResidence.notices, ...(mergeRentalNotice ? [mergeRentalNotice] : [])] } : {}),
+    ...(rental97Notice ? { rental97Notice } : {}),
     commercialPart,
     nonBusinessLandPart,
     total,

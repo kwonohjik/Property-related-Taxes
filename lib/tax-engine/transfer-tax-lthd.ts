@@ -659,6 +659,7 @@ export function calcLongTermHoldingDeduction(
   // 적용 leaf: `transfer-tax-lthd-rental97.ts` (PR-B #1 — 조특법 §97의3③ 신청 선택)
   // 겸용주택 파트 카드는 취득일이 파트 하나뿐이라 주택(토지·건물) 단위 취득일을 받아 단독 양도 겸용 엔진과 같은 비율·채택 여부를 쓴다.
   const houseUnit = input.rental97HouseUnit;
+  const houseCompared = houseUnit?.comparison;
   const rental97Eval = evaluateRental97Lthd(input.reductions, {
     transferDate: input.transferDate,
     acquisitionDate: houseUnit?.buildingAcquisitionDate ?? input.acquisitionDate,
@@ -669,8 +670,10 @@ export function calcLongTermHoldingDeduction(
     stdPriceAtTransfer: input.standardPriceAtTransfer,
   });
   const rental97 = applyRental97Lthd({
-    rental97Eval: houseUnit && rental97Eval?.isEligible && rental97Eval.effectCategory !== "tax_amount" ? { ...rental97Eval, mixedUseHousingOnly: true } : rental97Eval,
-    taxableGain, rate, useTable2, specialAppliedByHouse: houseUnit?.specialApplied,
+    rental97Eval: houseUnit && rental97Eval?.isEligible && rental97Eval.effectCategory !== "tax_amount"
+      ? { ...rental97Eval, mixedUseHousingOnly: true, ...(houseCompared ? { houseComparison: { deductionWithSpecial: houseCompared.deductionWithSpecial, deductionWithoutSpecial: houseCompared.deductionWithoutSpecial } } : {}) }
+      : rental97Eval,
+    taxableGain, rate, useTable2, specialAppliedByHouse: houseCompared?.specialApplied,
   });
   if (rental97.kind === "applied") {
     return {

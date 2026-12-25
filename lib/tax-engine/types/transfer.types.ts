@@ -2034,7 +2034,7 @@ export interface TransferTaxInput {
    * 임대기간 분 안분(조특령 §97의3⑤)과 특례 채택(같은 조 ③ 신청)은 주택 단위인데 카드는 토지·건물로 갈려 자기 취득일만 안다.
    * 단독 양도 겸용 엔진(`transfer-tax-mixed-use-rental97.ts`)이 쓴 두 취득일과 채택 결과를 실어 같은 값을 낸다. API 입력(⑫)이 아니다 — Zod에 없다.
    */
-  rental97HouseUnit?: { buildingAcquisitionDate: Date; landAcquisitionDate: Date; specialApplied?: boolean };
+  rental97HouseUnit?: { buildingAcquisitionDate: Date; landAcquisitionDate: Date; comparison?: { specialApplied: boolean; deductionWithSpecial: number; deductionWithoutSpecial: number } };
 
   /**
    * 상업용건물·오피스텔 환산취득가 계산 입력 (선택).
