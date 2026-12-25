@@ -145,6 +145,9 @@ const BASE = {
   deductionInput: { donorRelation: "lineal_descendant" as const },
 };
 
+// 신고한 과세표준 = 결정 과세표준(세액만 적게 신고) — 신고세액공제가 전액이라 이 파일은 가산세 축만 본다(상증령 §65의2)
+const FILED_WHOLE_BASE = { isFiledOnTime: true, reportedTaxBase: 950_000_000 };
+
 interface Res {
   finalTax: number;
   underreportPenalty?: number;
@@ -201,7 +204,7 @@ describe("B2-P2 route 관통 — ⑫가 strip 하면 RED", () => {
   it("B2-P2-3: 🔴 가목·나목 분해가 route 를 통과한다", async () => {
     const r = await post({
       ...BASE,
-      creditInput: { isFiledOnTime: true },
+      creditInput: FILED_WHOLE_BASE,
       filingPenalty: {
         filingStatus: "on_time",
         isUnderReported: true,
@@ -227,7 +230,7 @@ describe("B2-P2 route 관통 — ⑫가 strip 하면 RED", () => {
   it("B2-P2-4: 🔴 다목 적용제외가 부정행위 단서로 뒤집힌다 (§47의3④1호 다목 괄호)", async () => {
     const plain = await post({
       ...BASE,
-      creditInput: { isFiledOnTime: true },
+      creditInput: FILED_WHOLE_BASE,
       filingPenalty: {
         filingStatus: "on_time",
         isUnderReported: true,
@@ -240,7 +243,7 @@ describe("B2-P2 route 관통 — ⑫가 strip 하면 RED", () => {
 
     const fraud = await post({
       ...BASE,
-      creditInput: { isFiledOnTime: true },
+      creditInput: FILED_WHOLE_BASE,
       filingPenalty: {
         filingStatus: "on_time",
         isUnderReported: true,
@@ -256,7 +259,7 @@ describe("B2-P2 route 관통 — ⑫가 strip 하면 RED", () => {
   it("B2-P2-5: 🔴 라목 단서(`corporateAdjustmentByFraud`)가 route 를 관통한다", async () => {
     const body = (extra: object) => ({
       ...BASE,
-      creditInput: { isFiledOnTime: true },
+      creditInput: FILED_WHOLE_BASE,
       filingPenalty: {
         filingStatus: "on_time",
         isUnderReported: true,

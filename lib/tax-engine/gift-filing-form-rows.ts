@@ -39,6 +39,8 @@ export interface FilingFormRowsInput {
    * formula "× N%" 표시에 사용 (2018 증여 = 5% 등).
    */
   filingCreditRate?: number;
+  /** 과소신고 — 신고세액공제가 신고한 과세표준분 기준이면 산식 문구를 바꾼다(credits/gift-filing-credit.ts) */
+  filingCreditReported?: boolean;
   /**
    * §59 외국납부세액공제액.
    * filingCreditBase가 전달된 경우 formula에 반영.
@@ -76,6 +78,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
     hasPriorGifts,
     filingCreditBase,
     filingCreditRate,
+    filingCreditReported,
     foreignTaxCredit,
     excessDividendCredit,
     exemptTotal,
@@ -95,6 +98,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
   // filingCreditBase가 전달된 경우: "신고세액공제 대상금액 × N%" 풀어쓰기로 base를 echo.
   // 외국납부세액 > 0 이면 차감 단계를 formula에 포함 (표시 정합 — feedback_detailed_statement_formula_sync).
   function buildFilingCreditFormula(baseRow: string): string {
+    if (filingCreditReported) return `신고한 과세표준에 대한 세액 × ${filingRatePct}%`;
     if (filingCreditBase !== undefined) {
       const hasForeign = (foreignTaxCredit ?? 0) > 0;
       if (hasForeign) {

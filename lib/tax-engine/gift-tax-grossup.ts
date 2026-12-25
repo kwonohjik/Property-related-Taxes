@@ -26,6 +26,7 @@
 import type { GiftTaxInput, GiftTaxResult } from "./types/inheritance-gift.types";
 import { calcGiftTax } from "./gift-tax";
 import type { GiftTaxEngineOptions } from "./gift-tax";
+import { assertGiftReportedFiling } from "./credits/gift-filing-credit";
 
 // ============================================================
 // 상수
@@ -84,6 +85,7 @@ export function calcGiftTaxWithDonorPaidTax(
       ? "joint_liability" as const
       : "toggle_off" as const;
     const baseResult = calcGiftTax(input, options);
+    assertGiftReportedFiling(baseResult);
     return {
       ...baseResult,
       donorPaidTaxGrossUp: {
@@ -168,6 +170,7 @@ export function calcGiftTaxWithDonorPaidTax(
     baselineTax: baseline,
   };
   const lastResult = runGrossUpIteration(input, options, addition, finalEcho);
+  assertGiftReportedFiling(lastResult);
 
   return {
     ...lastResult,
