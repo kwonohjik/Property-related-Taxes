@@ -25,6 +25,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 import { preloadTaxRates } from "@/lib/db/tax-rates";
 import { buildMixedUsePartCards } from "@/app/api/calc/transfer/mixed-use-part-cards";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { mixedReductionSurchargeExclusionNotice } from "@/lib/tax-engine/transfer-tax-mixed-use-reduction-surcharge";
 import type { MixedUseAssetInput, MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import type { TransferTaxItemInput } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { MixedUseResultCard } from "@/components/calc/results/mixed-use/MixedUseResultCard";
@@ -52,7 +53,7 @@ const SCOPE = "겸용주택의 주택부분과 그 부수토지에만 적용";
 const asset = (over: Any = {}): MixedUseAssetInput =>
   withIdentityHousingBuildingStd({ ...mixedUseCase14(), landAcquisitionDate: D("2010-01-01"), buildingAcquisitionDate: D("2010-01-01"), residencePeriodYears: 0, isOneHouseExempt: false, ...over } as MixedUseAssetInput);
 const single = (over: Any = {}, price = PRICE) => calc(price, TD, asset(over), makeMockRates());
-function cards(over: Any, price = PRICE): Record<string, Any> {
+function cardInputs(over: Any, price = PRICE): TransferTaxItemInput[] {
   const a = asset(over);
   const one = over.isOneHouseExempt === true;
   const base = {
@@ -62,8 +63,10 @@ function cards(over: Any, price = PRICE): Record<string, Any> {
     } as never),
     propertyId: "x", propertyLabel: "겸용",
   } as unknown as TransferTaxItemInput;
-  const list = buildMixedUsePartCards(base, a, price, TD, makeMockRates(), "x", "겸용");
-  return Object.fromEntries(list.map((c) => [c.propertyId.split("#")[0], calculateTransferTax(c as never, makeMockRates()) as Any]));
+  return buildMixedUsePartCards(base, a, price, TD, makeMockRates(), "x", "겸용");
+}
+function cards(over: Any, price = PRICE): Record<string, Any> {
+  return Object.fromEntries(cardInputs(over, price).map((c) => [c.propertyId.split("#")[0], calculateTransferTax(c as never, makeMockRates()) as Any]));
 }
 
 describe("MU-1 단독 양도 = 함께 양도 파트 카드 (원 단위)", () => {
@@ -137,6 +140,20 @@ describe("MU-4 적용하지 않는 경우", () => {
     expect(s.housingPart.longTermDeductionAmount).toBe(0);
     expect(s.total.reductionDetails?.unsold982Detail).toBeUndefined();
     expect(single().warnings.some((w) => w.includes("§98의2"))).toBe(false);
+  });
+});
+
+describe("MU-4b 주택으로 보는 상가 카드 · 중과 배제 고지", () => {
+  it("§154③ 본문(건물 전체 주택)이라 주택 카드가 된 상가 카드에는 싣지 않는다", () => {
+    const list = cardInputs({ isOneHouseExempt: true, residencePeriodYears: 3, residentialFloorArea: 300, nonResidentialFloorArea: 100, reductions: [R982] }, 1_100_000_000);
+    const comm = list.filter((c) => c.propertyId.startsWith("mu-comm-") && c.propertyType === "housing");
+    expect(comm.length).toBeGreaterThan(0);
+    for (const c of list) expect((c.reductions ?? []).some((r) => r.type === "unsold_98_2"), c.propertyId).toBe(c.propertyId.startsWith("mu-house-"));
+  });
+  it("중과 배제 고지가 「중과 배제만 적용된 결과」라고 적지 않는다", () => {
+    const of = (appliedId: Any) => mixedReductionSurchargeExclusionNotice({ excluded: true, appliedId, legalBasis: "x" });
+    expect(of("unsold_98_2")).not.toContain("중과 배제만 적용된 결과");
+    expect(of("unsold_98")).toContain("중과 배제만 적용된 결과");
   });
 });
 
