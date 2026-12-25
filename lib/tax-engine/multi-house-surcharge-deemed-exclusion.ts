@@ -357,6 +357,8 @@ function resolveDeemedAfterOldClause(
  *
  * 상속주택 제외 위에 선 혼인 의제(`mergeRestsOnInheritedExclusion`)는 남은 2채가 상속주택과 일반주택이라 구 13호로 본다: 차감 전 3주택으로 읽어도 §167의3①13호로
  * 배제라 결론이 갈리지 않는다. 두 호 모두 2021.2.17. 이후 양도분부터이고 §154① 요건이 있다. 그 밖의 중첩은 의제를 버린다(중과 유지).
+ * 그 밖의 중첩은 읽기가 갈린다 — (가) ⑨ 차감이 먼저라 2주택 중과 (나) 차감 전 3주택으로 §167의3①13호 (다) 차감 뒤 2주택으로 구 8호. 사용자 결정(00-main §6 질문 3)대로
+ * (가)로 계산하고 2021.2.17. 이후 양도는 (나)·(다)를 확인 필요로 알린다.
  */
 function resolveDeemedAfterSubtraction(
   input: MultiHouseSurchargeInput,
@@ -365,8 +367,18 @@ function resolveDeemedAfterSubtraction(
   const deemed = input.deemedOneHouseBy155;
   const clause13Era = input.transferDate >= CLAUSE_13_SURCHARGE_EXCLUSION_EFFECTIVE_DATE;
   if (deemed === "marriage_merge" || deemed === "marriage_merge_overlap") {
-    if (countedRights > 0 || !clause13Era || input.mergeRestsOnInheritedExclusion !== true) return { reason: undefined, notices: [] };
-    if (!(input.sellingHouseMeetsOneHouseRequirements ?? true)) return { reason: undefined, notices: [] };
+    if (countedRights > 0 || !clause13Era) return { reason: undefined, notices: [] };
+    const meets154 = input.sellingHouseMeetsOneHouseRequirements ?? true;
+    if (input.mergeRestsOnInheritedExclusion !== true) {
+      const readings = [
+        ...(meets154 ? [`배우자 주택을 빼기 전 3주택으로 보면 1세대1주택으로 보아 §154①이 적용되는 주택(${MULTI_HOUSE.MERGE_3HOUSE_OVERLAP_BASIS})`] : []),
+        ...(deemed === "marriage_merge_overlap"
+          ? [`뺀 뒤 2주택으로 보면 다른 주택을 취득한 날부터 3년이 지나지 않은 종전 주택(${MULTI_HOUSE.TEMP_TWO_HOUSE_2HOUSE_BASIS_OLD})`]
+          : []),
+      ];
+      return { reason: undefined, notices: readings.length > 0 ? [marriageSubtractionReadingsNotice(readings)] : [] };
+    }
+    if (!meets154) return { reason: undefined, notices: [] };
     return {
       reason: {
         type: "inherited_general_house",
@@ -386,6 +398,14 @@ function resolveDeemedAfterSubtraction(
     return { reason: undefined, notices: clauses.length > 0 ? [doubleMergeOldClauseNotice(clauses)] : [] };
   }
   return undefined;
+}
+
+/** SR1225-61 — 지금 결론(중과)을 두고 다른 읽기를 함께 적는 확인 필요 고지. */
+function marriageSubtractionReadingsNotice(readings: readonly string[]): string {
+  return (
+    `혼인 합가 특례(${TRANSFER.MARRIAGE_MERGE_EXEMPT})와 다른 특례가 겹친 세대입니다. 배우자가 보유한 주택을 빼고(${MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS}) 남은 2주택으로 중과를 적용했습니다. ` +
+    `이 구성은 읽기가 갈립니다 — ${readings.join(", ")}에 해당해 중과 대상에서 빠질 수 있습니다. 직접 다룬 해석은 확인하지 못했습니다(확인 필요).`
+  );
 }
 
 function doubleMergeOldClauseNotice(clauses: readonly string[]): string {

@@ -69,6 +69,7 @@ async function menu(td: string, houses: J[], top: J = {}): Promise<J> {
   expect(res.status, JSON.stringify(j.error ?? null).slice(0, 300)).toBe(200);
   return j.data.headline.result;
 }
+const menuResult = async (td: string, houses: J[], top: J = {}): Promise<J> => ({ multiHouseSurchargeDetail: await menu(td, houses, top) });
 const detail = (r: J): J => r.multiHouseSurchargeDetail;
 const reasons = (r: J): string[] => detail(r).exclusionReasons.map((x: J) => x.detail);
 const warnings = (r: J): string[] => [...new Set<string>([...(r.warnings ?? []), ...(detail(r).warnings ?? [])])];
@@ -152,6 +153,39 @@ describe("SR1225-61 — 2023.2.28. 전: 상속주택 제외 위에 선 의제만
   });
 });
 
+// 열린 질문의 기본안 (가) — 중과를 두고 (나) 차감 전 3주택 13호 · (다) 차감 뒤 구 8호 읽기를 확인 필요로 알린다. 결론이 바뀌면 이 블록만 고친다.
+describe("SR1225-61 — 2021.2.17.~2023.2.27. 일시적 2주택 중첩: 지금 결론(중과) + 확인 필요", () => {
+  const NEW_HOUSE = () => Y("2020-12-02", { region: "non_capital", regionCode: CHUNCHEON, officialPrice: "500000000", transferOfficialPrice: "500000000" });
+  const notice = (r: J) => warnings(r).filter((w) => w.includes("이 구성은 읽기가 갈립니다"));
+  const overlapText = (r: J) => warnings(r).filter((w) => w.startsWith("일시적 2주택(§155①)과 합가"));
+
+  it.each([
+    ["2021-05-31", 193_350_000],
+    ["2022-05-09", 106_750_000],
+  ])("C3-61i X + Y(비조정 2020-12) + 혼인 2021-01 + Z · %s — %i 그대로 + 두 읽기, 중과 배제 근거 문장 없음", async (td, tax) => {
+    const r = await calc(td, [NEW_HOUSE(), Z()], marriage("2021-01-05"));
+    expect([r.determinedTax, reasons(r)]).toEqual([tax, []]);
+    expect(notice(r)).toHaveLength(1);
+    expect(notice(r)[0]).toContain("§167의3①13호");
+    expect(notice(r)[0]).toContain("§167의10①8호(2023.2.28. 개정 전)");
+    expect(overlapText(r)).toHaveLength(1); // 비과세(12억 이하분) 근거는 남는다
+    expect(overlapText(r)[0]).not.toContain("중과 배제");
+    expect(notice(await menuResult(td, [NEW_HOUSE(), Z()], marriage("2021-01-05")))).toHaveLength(1);
+  });
+
+  it("짝 — 차감이 없으면 13호로 배제되고 중과 배제 근거 문장이 그대로 나간다", async () => {
+    const r = await calc("2021-05-31", [NEW_HOUSE(), Z({ spouseHeldAtTransfer: "no" })], marriage("2021-01-05"));
+    expect(reasons(r)[0]).toContain("§167의3①13호");
+    expect(notice(r)).toEqual([]);
+    expect(overlapText(r)[0]).toContain("사전-2021-법령해석재산-1719");
+  });
+
+  it("짝 — 2021-02-16 양도와 한시 유예 중(2022-05-10)에는 고지가 없다", async () => {
+    expect(notice(await calc("2021-02-16", [NEW_HOUSE(), Z()], marriage("2021-01-05")))).toEqual([]);
+    expect(notice(await calc("2022-05-10", [NEW_HOUSE(), Z()], marriage("2021-01-05")))).toEqual([]);
+  });
+});
+
 describe("SR1225-61 — 겸용주택도 같은 표지를 받는다", () => {
   const MIXED: J = {
     isMixedUseHouse: true, acquisitionDate: "2005-03-15", residencePeriodMonthsAsset: "60", useEstimatedAcquisition: true, fixedAcquisitionPrice: "", actualSalePrice: "2000000000",
@@ -199,6 +233,16 @@ describe("SR1225-61 · SR1225-129 — 엔진 단위(`resolveDeemedSurchargeExclu
     const r = rule(deemed, td, count, over);
     if (basis === undefined) expect(r.reason).toBeUndefined();
     else expect(r.reason?.detail).toContain(basis);
+  });
+
+  it("SR1225-61 두 읽기 고지 — §154① 미충족이면 13호를, 일시적 2주택 중첩이 아니면 구 8호를 적지 않는다", () => {
+    const n = (deemed: string, over: J = {}) => rule(deemed, "2021-05-31", 2, over).notices.join();
+    expect(n("marriage_merge_overlap")).toMatch(/13호.*8호/);
+    expect(n("marriage_merge_overlap", { sellingHouseMeetsOneHouseRequirements: false })).not.toContain("13호");
+    expect(n("marriage_merge")).not.toContain("8호");
+    expect(n("marriage_merge", { sellingHouseMeetsOneHouseRequirements: false })).toBe("");
+    expect(n("marriage_merge", { mergeRestsOnInheritedExclusion: true })).toBe("");
+    expect(rule("marriage_merge_overlap", "2021-02-16", 2).notices).toEqual([]);
   });
 
   it("차감 뒤 주택 1 + 권리 1은 혼인 의제를 받는 호가 없다(제155조를 인용하지 않는다)", () => {
