@@ -4,6 +4,7 @@
  * SR1225-111: 「지구 밖」 답을 중과 판정(명부의 양도 행)에 넘기는 줄(`transfer-tax-api-houses.ts`)이 빠지면 비조정 주택이 중과된다.
  * SR1225-07: 고양시 덕양구 다섯 동(신원 · 오금 · 대자 · 용두 · 도내)은 삼송택지개발지구 · 원흥 공공주택지구에 걸쳐 2019.11.8.~2020.6.18.에도
  *   지구 안은 조정대상지역이었다(국토교통부공고 제2019-1540호). 데이터에 없어 지구를 묻지 않고 미지정으로 계산됐다.
+ * SR1225-107: 주소에 「전남광주통합특별시 해남군」을 직접 적으면 시·도를 알아보지 못해 조정대상지역으로 보고 중과했다.
  * 공통 시료: 2014-03-15 취득 3억 → 8억 · 서초구 1채를 더 보유한 2주택. 금액은 지방소득세 포함.
  */
 import { describe, it, expect, vi } from "vitest";
@@ -127,5 +128,17 @@ describe("SR1225-07 고양시 덕양구 다섯 동 — 2019.11.8.~2020.6.18. 지
     expect([late.totalTax, late.notices.filter((w) => w.includes("지구 안으로 보고"))]).toEqual([245_685_000, []]);
     const plain = await runRegion(contractSale("화정동", "4128112300", undefined, "2020-06-10"));
     expect([plain.totalTax, plain.notices.filter((w) => w.includes("지구 안으로 보고"))]).toEqual([164_560_000, []]);
+  });
+});
+
+describe("SR1225-107 직접 적은 「전남광주통합특별시 해남군」 — 옛 이름 「전라남도 해남군」과 같은 세액", () => {
+  it.each(["전남광주통합특별시 해남군 해남읍 1", "전라남도 해남군 해남읍 1"])("%s · 2주택 5억 → 10억 · 2026-08-10 양도", async (addressJibun) => {
+    const r = await runRegion(
+      regionForm({
+        asset: { addressJibun, acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "500000000", actualSalePrice: "1000000000" },
+        transferDate: "2026-08-10",
+      }),
+    );
+    expect(r.totalTax).toBe(137_566_000);
   });
 });

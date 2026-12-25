@@ -70,12 +70,12 @@ describe("isRegulatedByAddress — 시군구명 매칭(주소 fallback)", () => 
       expect(r.isRegulated).toBe(false);
       expect(r.confidence).toBe("high");
     });
-    it("미수록 시도(제주) → 데이터 미수록(low, 직접 확인)", () => {
-      // 부산·대구 등 지방은 P-A로 수록됨. 한 번도 미지정인 시도(제주)로 미수록 경로 검증.
+    it("지정된 적 없는 시도(제주) → 미지정(high) — SR1225-108", () => {
+      // 미수록 시도의 low(직접 확인)는 regulated-area-helper.test.ts P-B가 주입 데이터로 지킨다.
       const r = isRegulatedByAddress("제주특별자치도", "제주시", "2021-06-01");
       expect(r.isRegulated).toBe(false);
-      expect(r.confidence).toBe("low");
-      expect(r.basis).toContain("미수록");
+      expect(r.confidence).toBe("high");
+      expect(r.basis).toContain("지정된 적 없는 시·도");
     });
   });
 });
