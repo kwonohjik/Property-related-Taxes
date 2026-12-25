@@ -598,6 +598,8 @@ export interface RedevelopmentBranchDetail {
     baseRate: number;
     rentalDeduction: number;
     nonRentalDeduction: number;
+    /** `baseRate` 중 거주기간별 공제율(표2) — 없으면 undefined. 분기 `lthdResidencePart = nonRentalGain × 이 율` */
+    baseResidenceRate?: number;
     /** `baseRate`의 산정 근거(특례 전 `lthdRateBasis`) */
     baseRateBasis?: string;
     /** `baseRate`가 표2 공제율인가 */
