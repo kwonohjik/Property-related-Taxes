@@ -2,7 +2,7 @@
  * route anchor — NBL2611 묶음 A4: V3-PR01(공익수용 의제 「고시일부터 2년」 연혁) · R23(이월과세 배제 토지의 NBL 취득일 = 수증일, Q-11).
  *
  * R23 — 이월과세(§97의2①)가 **적용되는** 시나리오 A만 NBL 소유기간 기산이 증여자 취득일이다(영 §168의14③3호 괄호 「법 제97조의2제1항을 적용받는 경우에는」).
- * 배제(②1호 수용 2년 이전 증여 선언 · ②3호 세액 비교로 B 채택 · ③ 기간 경과)되면 수증일(등기접수일)이다. 같은 사실을 «수증일에 매입한 일반 토지»로 넣은 대조와 세액이 같아야 한다.
+ * 배제(②1호 고시일 2년 이전 증여 자산의 수용 · ②3호 세액 비교로 B 채택 · ③ 기간 경과)되면 수증일(등기접수일)이다. 같은 사실을 «수증일에 매입한 일반 토지»로 넣은 대조와 세액이 같아야 한다.
  * 세율: route 폴백(`makeMockRates`). 수정 전 값은 각 셀 주석의 «전».
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -109,10 +109,11 @@ describe("R23 — 이월과세 배제(시나리오 B) 토지의 NBL 소유기간
     expect(r.total).toBe(control.total);
     expect(r.warnings.filter((w) => w.includes("증여자 취득일"))).toEqual([]); // B는 증여자 취득일 기산 고지가 붙지 않는다
   });
-  it("②1호 수용 2년 이전 증여 선언 배제: B 채택 · NBL = 수증일 기준 — 전: 사업용, totalTax 375,111,000", async () => {
+  it("②1호 수용 배제(고시일이 없는 옛 이력의 선택값): B 채택 · NBL = 수증일 기준 — 전: 사업용, totalTax 375,111,000", async () => {
     const G = "2022-03-01";
     const periods = farm("2000-01-02", G);
-    const r = await run(carryover(CAR(G, "2000-01-01", {}, { expropriationWithin2Years: true }), periods));
+    // 고시일이 있으면 영 §168의14③3호 수용 의제가 먼저 걸려 기산일을 볼 수 없다 — 고시일이 빈 옛 이력으로 배제한다.
+    const r = await run(carryover(CAR(G, "2000-01-01", {}, { expropriationWithin2Years: true }), { ...periods, transferCause: "public_expropriation", expropriationNoticeDate: "" }));
     const control = await run(purchaseAt(G, periods));
     expect(r.issues).toEqual([]);
     expect(r.scenario).toMatchObject({ adopted: "B", excl: "expropriation" });

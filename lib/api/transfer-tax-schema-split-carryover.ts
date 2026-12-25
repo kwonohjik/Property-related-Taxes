@@ -22,11 +22,15 @@ import { donorBuiltRejectedKey, donorBuiltShape } from "./transfer-tax-schema-do
 
 /** 이월과세 적용배제 선언 (법 §97의2②) — 토지·건물·일반건물 공통. */
 export const carryoverExclusionShape = z.object({
+  /** 옛 이력의 「② 1호 선택」(레거시) — 고시일이 없을 때만 쓴다 */
   expropriationWithin2Years: z.boolean().optional(),
   /** D45 · Q-3 — 옛 이력의 「② 2호 선언」(레거시). 옛 키 `oneHouseExemptionApplies`는 strip된다. */
   legacyOneHouseExemptionDeclared: z.boolean().optional(),
   isFamilyBusinessInheritedAsset: z.boolean().optional(),
 });
+
+/** §97의2②1호 자동 판정의 사실 — 양도원인이 협의매수·수용일 때만 보낸다(없으면 수용이 아니다). 고시일이 비면 판정하지 않고 확인 필요를 고지한다. */
+export const carryoverExpropriationShape = z.object({ noticeDate: z.string().date().optional() });
 
 /**
  * ⑫ **증여 사건** (파트로 나뉘지 않는 사실) — 영 §163의2②1호·3호. 일반건물(`generalBuildingValuation.carryoverGiftEvent`)과 같은 shape.
@@ -40,6 +44,7 @@ export const carryoverGiftEventShape = z.object({
   /** §97의2① 관계요건 — 하나의 증여이므로 사건-수준이 정본이다. ⑭가 두 파트에 복사한다. */
   donorRelation: z.enum(["spouse", "lineal", "other"]).optional(),
   donorDeceased: z.boolean().optional(),
+  expropriation: carryoverExpropriationShape.optional(),
   exclusionDeclared: carryoverExclusionShape.optional(),
 });
 

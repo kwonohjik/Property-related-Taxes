@@ -90,7 +90,7 @@ beforeAll(async () => {
   A = await route();
   NB = await route({ landStdPriceAtAcquisition: 60_000_000, buildingStdPriceAtAcquisition: 80_000_000 });
   OW = await route({}, { ...DB, constructionDate: "2020-12-31" });
-  EX = await route({}, DB, { exclusionDeclared: { expropriationWithin2Years: true } });
+  EX = await route({}, DB, { expropriation: {}, exclusionDeclared: { expropriationWithin2Years: true } });
   OFF = await route({}, null);
 });
 

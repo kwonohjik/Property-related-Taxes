@@ -20,6 +20,7 @@ import { bgCarryoverForm } from "./bg-carryover-parts";
 import type { CarryoverTaxationForm } from "@/lib/stores/calc-wizard-asset-carryover";
 import { isRedevCarryoverDonorBasis } from "./redev-carryover-acq-mode";
 import { landContributedOriginalApt } from "./redev-field-scope";
+import { carryoverExpropriationFact } from "./carryover-expropriation-fact";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 
 /**
@@ -94,7 +95,11 @@ export function buildCarryoverPayload(
   /** 공유 지분 비율 (단독 소유는 1.0). 호출부가 `getOwnershipRatio`로 이미 산출해 둔 값. */
   ownershipRatio: number,
   /** 함께 양도 둘째 이후 자산 — 범위 술어(`carryoverPurchasedPartScope`)가 파트 이월과세 잔재를 꺼진 것으로 읽는다. */
-  opts?: { isNonPrimary?: boolean },
+  opts?: {
+    isNonPrimary?: boolean;
+    /** 축 B 지분 카드 — 첫 카드의 사업인정고시일(`axisBShareNoticeDate`) */
+    shareNoticeDate?: string;
+  },
 ): CarryoverPayloadResult | undefined {
   const c = carryoverEventForm(asset);
   if (!c) return undefined;
@@ -129,6 +134,7 @@ export function buildCarryoverPayload(
       ? { useEstimatedAcquisition: true }
       : {};
 
+  const expropriation = carryoverExpropriationFact(asset, opts?.shareNoticeDate);
   const carryoverTaxation = {
     giftRegistryDate: c.giftRegistryDate,
     donorAcquisitionDate: c.donorAcquisitionDate,
@@ -164,6 +170,8 @@ export function buildCarryoverPayload(
     // 결정 #33·#34·#38-2 — 증여자와 계속 같은 세대 사실. 묻는 조건은 ⑤·⑧과 같은 술어(`carryoverHouseholdFactVisible`)다:
     //   증여자가 사망하지 않은 주택이면 관계(배우자·직계존비속·그 외)와 무관하게 묻는다. 아니면 stale 값을 싣지 않는다(미답 "" = 미전송 = 미확인).
     ...carryoverHouseholdPayload(asset),
+    // §97의2②1호 — 엔진이 고시일과 증여 등기접수일로 자동 판정한다. 아래 선택값은 옛 이력에만 있고 고시일이 없을 때만 쓰인다.
+    ...(expropriation ? { expropriation } : {}),
     exclusionDeclared: {
       expropriationWithin2Years: c.exclusionDeclared.expropriationWithin2Years || undefined,
       // D45 · Q-3 — 옛 이력의 선언만(③이 옮긴 값). 새 폼에는 세우는 UI가 없다.

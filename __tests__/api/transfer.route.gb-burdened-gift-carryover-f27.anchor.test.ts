@@ -203,11 +203,11 @@ describe("F27 · 일반건물 부담부증여 × 이월과세", () => {
     expect(expired.aggregated.burdenedGiftCarryoverDetail).toBeUndefined();
   });
 
-  it("F27-06: §97의2②1호 수용 선언이면 미적용", async () => {
+  it("F27-06: §97의2②1호 수용(고시일 2년 이전 증여)이면 미적용", async () => {
     const excluded = await post({
       carryoverTaxation: {
         ...CARRYOVER,
-        exclusionDeclared: { expropriationWithin2Years: true },
+        expropriation: { noticeDate: "2025-06-01" },
       },
     });
     expect(excluded.aggregated.determinedTax).toBe(TAX_B);

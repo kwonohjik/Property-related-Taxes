@@ -32,16 +32,17 @@ describe("composeSplitCarryover", () => {
     expect(out.landCarryoverTaxation!.giftDateValuation).toBe(400_000_000); // 안분 분자 = B 취득가액 (이중 진실 없음)
   });
 
-  it("사건의 관계·사망·배제 선언은 두 파트에 같은 값으로 복사되고, 파트 환산은 없다(I-4)", () => {
+  it("사건의 관계·사망·수용 사실·배제 선언은 두 파트에 같은 값으로 복사되고, 파트 환산은 없다(I-4)", () => {
     const exclusionDeclared = { expropriationWithin2Years: true };
     const out = composeSplitCarryover({
-      carryoverGiftEvent: { ...EVENT, donorDeceased: false, exclusionDeclared }, landCarryoverPart: LAND, buildingCarryoverPart: BUILDING,
+      carryoverGiftEvent: { ...EVENT, donorDeceased: false, exclusionDeclared, expropriation: { noticeDate: "2025-08-01" } }, landCarryoverPart: LAND, buildingCarryoverPart: BUILDING,
       landAcquisitionPrice: 1, buildingAcquisitionPrice: 1,
     });
     for (const ct of [out.landCarryoverTaxation!, out.buildingCarryoverTaxation!]) {
       expect(ct.donorRelation).toBe("lineal");
       expect(ct.donorDeceased).toBe(false);
       expect(ct.exclusionDeclared).toEqual(exclusionDeclared);
+      expect(ct.expropriation).toEqual({ noticeDate: new Date("2025-08-01") }); // ⑭ string → Date
       expect(ct.useEstimatedAcquisition).toBe(false);
     }
     expect(out.landCarryoverTaxation!.donorCapitalExpenditure).toBe(7_000_000);

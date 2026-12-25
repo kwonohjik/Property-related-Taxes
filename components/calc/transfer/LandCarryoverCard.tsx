@@ -29,6 +29,7 @@ import type { CarryoverTaxationForm } from "@/lib/stores/calc-wizard-asset-carry
 import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
 import { carryoverHouseholdFactVisible } from "@/lib/calc/transfer-tax-api-carryover";
 import { spousePriorResidenceCountsInRate } from "@/lib/calc/transfer-tax-api-carryover";
+import { useCarryoverExpropriationFact } from "./use-carryover-expropriation-fact";
 
 export function LandCarryoverCard(props: {
   asset: AssetForm;
@@ -43,6 +44,7 @@ export function LandCarryoverCard(props: {
   const isBuilding = props.part === "building";
   const name = isBuilding ? "건물" : "토지";
   const c = (isBuilding ? asset.carryover : asset.landCarryover) ?? CARRYOVER_DEFAULTS;
+  const expropriation = useCarryoverExpropriationFact(asset);
   const patch = (p: Partial<CarryoverTaxationForm>) => onChange(isBuilding ? { carryover: { ...c, ...p } } : { landCarryover: { ...c, ...p } });
   const isAfter2024 = (props.transferDate ?? "") >= "2024-01-01";
   const giftTaxShareHint = isFractionalOwnership(asset) ? SHARE_MODE_GIFT_TAX_HINT : "";
@@ -113,6 +115,8 @@ export function LandCarryoverCard(props: {
         <CarryoverGiftExclusionSection
           exclusionDeclared={c.exclusionDeclared}
           onChange={(p) => patch({ exclusionDeclared: { ...c.exclusionDeclared, ...p } })}
+          expropriation={expropriation}
+          giftRegistryDate={c.giftRegistryDate}
           donorRelation={c.donorRelation}
           donorDeceased={c.donorDeceased}
           spouseGiftOneHouseAtGiftDate={c.spouseGiftOneHouseAtGiftDate}

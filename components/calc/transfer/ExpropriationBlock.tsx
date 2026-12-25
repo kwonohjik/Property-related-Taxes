@@ -192,7 +192,7 @@ export function ExpropriationBlock({
             data-field="expropriationNoticeDate"
           />
           <p className="text-xs text-muted-foreground">
-            §168의14③3호(사업용 의제)·§77 감면 판정에 공용. 취득·양도 시점과 대비해 자동 판정됩니다.
+            §168의14③3호(사업용 의제)·§77 감면·이월과세 배제(§97조의2 ② 1호) 판정에 공용. 취득·양도 시점과 대비해 자동 판정됩니다.
           </p>
         </div>
 

@@ -176,13 +176,22 @@ export interface CarryoverTaxationInput {
    */
   donorBuilt?: DonorBuiltInput;
   /**
-   * 적용배제 — 사용자 선언 (§97조의2 ② 1호·2호·④항).
-   * ② 3호(비교과세)는 자동 판정이므로 선언 불필요.
+   * 양도원인이 협의매수·수용일 때만 있다(키가 없으면 수용이 아니다) — ② 1호 자동 판정의 사실(`carryover-expropriation-exclusion.ts`).
+   * 자산-수준 양도원인·고시일을 이 객체에 함께 싣는 이유: 일반건물 카드·파트·지분·비교용 재계산이 모두 이 객체를 통째로 옮긴다.
+   */
+  expropriation?: {
+    /** 사업인정고시일 — 없으면 판정하지 않고 확인 필요를 고지한다 */
+    noticeDate?: Date;
+  };
+  /**
+   * 적용배제 — 사용자 선언 (§97조의2 ④항 · 옛 이력의 ② 1호·2호).
+   * ② 1호·2호·3호는 자동 판정이므로 선언 불필요.
    * ⚠️ ① 관계요건(위 2필드)은 조문 계층이 달라 여기 넣지 않는다.
    */
   exclusionDeclared?: {
     /**
-     * ② 1호 — 사업인정고시일 2년 이전에 증여받은 토지·건물의 협의매수·수용
+     * **레거시 — 저장 당시 사용자가 직접 선택한 ② 1호.** 선택 칸은 없앴다. 양도원인이 수용(`expropriation`)이고 고시일이 없어
+     * 판정할 수 없을 때만 쓴다 — 고시일이 있으면 날짜가 이기고, 수용이 아니면 읽지 않는다.
      */
     expropriationWithin2Years?: boolean;
     /**
@@ -428,7 +437,7 @@ export interface CarryoverTaxationDetail {
    * 결과 카드가 이 구분을 표시하는데, 종전에는 전부 「사용자 선언」이라 적혀 있었다
    * (2026-09-05 · 코드리뷰 Q19). 귀속은 `transfer-tax-carryover-eligibility.ts` 게이트 순서다.
    *
-   * - "expropriation": ② 1호 — **사용자 선언**(`exclusionDeclared.expropriationWithin2Years`)
+   * - "expropriation": ② 1호 — **엔진 자동**(고시일·증여 등기접수일). 고시일이 없으면 옛 이력의 선택값 — `expropriationExclusionSource`로 가른다
    * - "one_house_exemption": ② 2호 — **선언 또는 엔진 자동** ⚠️ 두 경로가 이 값 하나를 공유한다
    *   (선언: eligibility `:85` / 자동: `transfer-tax-carryover.ts:502`). 출처를 가르려면
    *   여기에 echo 필드가 필요하다 — 없으므로 카드는 둘 다 적는다.
@@ -444,6 +453,8 @@ export interface CarryoverTaxationDetail {
    * `exclusionReason === "one_house_exemption"`일 때만 채워진다.
    */
   oneHouseExclusionSource?: "legacy_declaration" | "auto";
+  /** [echo] `expropriation`(② 1호)의 **출처** — 날짜로 자동 판정했는가, 고시일이 없어 옛 이력의 선택값을 썼는가. 없으면 자동 판정 전의 결과다. */
+  expropriationExclusionSource?: "legacy_declaration" | "auto";
   /**
    * [echo] **배우자 예외로 ② 2호를 적용하지 않았다** (D45) — D-8이 걸릴 조합(A 1세대1주택 · B 불해당)
    * 이었는데 `spouseGiftOneHouseAtGiftDate`로 풀린 경우에만 true.
