@@ -391,6 +391,11 @@ export function collectStepErrors(step: number, form: FormState): string[] {
           "물납 관리·처분 부적당 제외액·희망 물납액은 0 이상으로 입력하세요.",
         );
       }
+      // 신청일이 요건·한도의 적용 시기를 정한다 — 비우면 신고기한(기한 후 신고면 그 신고일)
+      const applied = form.paymentInKindApplicationDate;
+      if (applied && (!isRealIsoDate(applied) || (form.deathDate && applied < form.deathDate))) {
+        errors.push("물납 신청일은 상속개시일 이후의 날짜로 입력하세요(비워두면 신고기한에 신청한 것으로 봅니다).");
+      }
       // 유가증권 수납가액(상증령 §75①3호) — 결과 카드가 계산할 입력이 모두 있어야 한다
       if (form.paymentInKindSecEnabled) {
         const item = [...form.estateItems, ...form.stockItems].find(

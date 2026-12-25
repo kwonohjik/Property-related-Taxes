@@ -1182,7 +1182,7 @@ export interface DebtItem {
    * - undefined: financial 카테고리 default true / 그 외 default false
    * - true: 명시 — §10① 1호 입증 완료
    * - false: 명시 제외 — 입증 미비 등
-   * 본 플래그는 §22 순금융 계산에만 영향. 채무 본래의 과세가액 차감(§14)은 그대로 작동.
+   * 본 플래그는 §22 순금융 계산과 물납 한도②(상증령 §73①2호)에만 영향. 채무 본래의 과세가액 차감(§14)은 그대로 작동.
    */
   isFinancialDebtForDeduction?: boolean;
 }

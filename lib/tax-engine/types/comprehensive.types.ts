@@ -30,6 +30,10 @@ export type {
   PreviousYearEquivalentResult,
 };
 
+// 1세대 1주택 의제 유형 — 별도 파일(800줄 정책)
+import type { Section8Para4Type, SpecialActHouseType } from "./comprehensive-deemed-house.types";
+export type { Section8Para4Type, SpecialActHouseType };
+
 // 거주 여부·2027 기본공제 타입 — 별도 파일(800줄 정책)
 import type {
   AlternativeHousingOutcome,
@@ -97,18 +101,6 @@ export type {
 // ============================================================
 
 /**
- * §8④ 1세대1주택자 의제 특례 유형 (per-property 지정)
- *
- * - none:                  특례 없음 (기본)
- * - appurtenant_land_only: §8④1호 — 다른 주택의 부속토지(건물·토지 소유자 상이). 신청 불요.
- *                          ★ 세율 주택 수에는 포함 (시행령 §4의3③3호 다목은 "무허가·무권원 부속토지" 전용 — R-8)
- * - temporary_two_house:   §8④2호 — 일시적 2주택 (신규주택 취득 3년 이내, 령 §4의2①). §4의3③3호 라목 주택 수 제외(의제 성립 시).
- * - inherited_house:       §8④3호 — 상속주택 (5년 미경과·지분 40%·지분공시 6억/3억 중 하나, 령 §4의2②).
- *                          §4의3③3호 나목 주택 수 제외(의제 성립 무관 — 전제 없음).
- * - regional_low_price:    §8④4호 — 지방 저가주택 (공시 4억 이하 + 수도권·광역시·세종 외 소재, 령 §4의2③).
- *                          §4의3③3호 마목 주택 수 제외(의제 성립 시).
- */
-/**
  * 세율 적용 주택 수 제외 유형 (종합부동산세법 시행령 §4의3③3호 · 집행기준 9-4의3-7)
  * - unlicensed_land:          다목 — 무허가·무권원 건축 주택의 부속토지 (2022 귀속~)
  * - small_new_build:          바목1) — 소형 신축주택 (2024 귀속~)
@@ -123,13 +115,6 @@ export type RateCountExclusionType =
   | "unsold_after_completion"
   | "population_decline"
   | "population_interest";
-
-export type Section8Para4Type =
-  | "none"
-  | "appurtenant_land_only"
-  | "temporary_two_house"
-  | "inherited_house"
-  | "regional_low_price";
 
 // ============================================================
 // 2. 주택분 종합부동산세 입력 타입
@@ -213,6 +198,8 @@ export interface ComprehensiveProperty {
    * 요건(취득일·상속개시일·지분율)은 UI·Zod 검증 전용 — 엔진은 유형 지정을 신뢰 (자동 요건 판정은 후속).
    */
   section8para4Type?: Section8Para4Type;
+  /** 조특법 의제 주택(§71의2②·§98의9②)의 취득일 YYYY-MM-DD — 어느 문언으로 의제되는지 가른다(납세의무 기준). 그 밖의 요건은 Zod 검증 전용 */
+  specialActAcquisitionDate?: string;
   /**
    * 세율 적용 주택 수 제외 유형 (령 §4의3③3호 다목·바목, 미입력 = "none") — 세율(§9①·②) 주택 수에서만 뺀다.
    * 요건(취득일·취득가액·준공일 등)은 화면 ⑧·Zod가 `rateCountExclusionIssue`로 판정 — 엔진은 지정을 신뢰한다.

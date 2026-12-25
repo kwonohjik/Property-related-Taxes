@@ -25,6 +25,7 @@ import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { isHousingLike, usesHouseCountRoster } from "@/lib/calc/housing-like-asset";
 import { householdFactsAssetOf } from "@/lib/calc/household-facts-asset";
 import { housingPlusRightsAtTransfer } from "@/lib/calc/household-house-count";
+import { cardRentalSurchargeHouseCount } from "@/lib/calc/card-rental-house-count";
 import { buildPresaleRightsPayload } from "@/lib/calc/presale-rights-payload";
 import { mapPresaleRightsToEngine } from "@/lib/api/transfer-route-multi-house";
 import { canDeclareRentalHousingException } from "@/lib/calc/rental-housing-exception-scope";
@@ -36,12 +37,13 @@ import type { SoleHouseFacts } from "@/lib/tax-engine/long-residence-basic-deduc
  * MHS2612-N1 — 양도 주택 자체 배제 섹션 4종 게이트의 「주택 + 양도일 현재 보유 권리 수」.
  * 주택 1 + 조합원입주권·분양권 1은 영 §167의11①2호, 합 3 이상은 §167의4③2호가 같은 배제 호를 준용한다.
  * 기준 자산은 세대 기준 자산(`householdFactsAssetOf`) — 한시 유예 게이트(`gracePeriodInScope`)와 같은 술어다.
+ * SR1225-10 — §155⑳ 카드의 임대 호도 중과 주택 수에 든다. 카드만 적은 세대가 1로 세어져 네 섹션이 모두 닫혔다.
  */
 export function housingPlusRightsOfForm(
-  form: Pick<TransferFormData, "householdHousingCount" | "presaleRights" | "transferDate" | "assets" | "assetSplitMode">,
+  form: Pick<TransferFormData, "householdHousingCount" | "presaleRights" | "transferDate" | "assets" | "assetSplitMode" | "houses">,
 ): number {
   const primary = householdFactsAssetOf(form.assets, form.assetSplitMode);
-  return housingPlusRightsAtTransfer(form, primary?.assetKind);
+  return housingPlusRightsAtTransfer(form, primary?.assetKind) + cardRentalSurchargeHouseCount(form);
 }
 
 /**

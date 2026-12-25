@@ -4,7 +4,7 @@
  * GiftRowBesshiSection — 사전증여 행 신고서 부표 1(별지 제10호서식 부표 1) 표시 메타 섹션.
  *
  * GiftRowEditor.tsx 800줄 분할 (2026-06-26). 선택 입력·기본 접힘·print 자동 펼침.
- * 자산 종류(②)·부수토지 02/03·자산 명칭·소재지(③) 컬럼 — 결과 화면 표시용. 상속세에서는 자산 종류로 비상장주식 물납 한도(상증령 §73④)도 계산한다.
+ * 자산 종류(②)·부수토지 02/03·자산 명칭·소재지(③) 컬럼 — 결과 화면 표시용. 상속세에서는 자산 종류로 물납 요건·한도(상증법 §73①1호·상증령 §73)도 계산한다.
  */
 
 import { useState } from "react";
@@ -75,7 +75,7 @@ export function GiftRowBesshiSection({ gift, set, index, forInheritance }: GiftR
         </select>
         {forInheritance && (
           <p className="text-caption text-sky-700 dark:text-sky-300">
-            상속재산에 비상장주식이 있고 물납을 신청하면 이 종류로 물납 한도도 계산합니다(상증령 §73④).
+            물납을 신청하면 이 종류로 물납 요건과 한도도 계산합니다(상증법 §73①1호·상증령 §73).
           </p>
         )}
       </div>

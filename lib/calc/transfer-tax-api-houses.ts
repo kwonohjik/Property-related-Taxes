@@ -152,7 +152,7 @@ export function buildHousesPayload(
   transferDate: string | undefined,
   /**
    * 명부가 비어도 양도 주택 행 하나는 싣는다 — 다주택 중과 판정 메뉴 전용. 판정 메뉴에서 「목록 미입력 = 없음」이라
-   * 보유 주택이 양도 주택뿐인 세대도 정밀 판정(주택 수 1 · 조정대상지역)과 설명문을 받아야 한다. 계산기는 넘기지 않는다.
+   * 보유 주택이 양도 주택뿐인 세대도 정밀 판정(주택 수 1 · 조정대상지역)과 설명문을 받아야 한다. 계산기는 넘기지 않는다(카드 임대 호만 있는 세대는 `cardRentalHouses`).
    */
   options?: {
     includeSellingWithoutRoster?: boolean;
@@ -172,11 +172,18 @@ export function buildHousesPayload(
      * 상가 출자 표지를 싣는다 — 넘기지 않은 호출부(1주택 메뉴·다건)는 그 칸이 없어 싣지 않는다.
      */
     originQuestionOpen?: (house: HouseEntry) => boolean;
+    /**
+     * SR1225-10 — §155⑳ 카드의 임대 호수(`cardRentalSurchargeHouseCount`). 1 이상이면 명부와 권리가 비어도 양도 주택 행을 싣는다 — 그 호가 중과
+     * 주택 수에 들어가므로 양도 주택 자신의 배제 사실이 필요하다. 1주택 판정 메뉴 · 일시적 2주택 후보 계산은 중과 축이 아니라 넘기지 않는다.
+     */
+    cardRentalHouses?: number;
   },
 ): object[] | undefined {
-  const hasMultiHouseEntries = houses.length > 0 || presaleRightsCount > 0;
+  const cardRentalHouses = options?.cardRentalHouses ?? 0;
+  const hasMultiHouseEntries = houses.length > 0 || presaleRightsCount > 0 || cardRentalHouses > 0;
   if (!isHousingLike(primary.assetKind) || (!hasMultiHouseEntries && !options?.includeSellingWithoutRoster)) return undefined;
 
+  const originHouseRows = houses.length + cardRentalHouses; // SR1225-10 — 취득 경위 질문의 「다른 주택」 수(⑤·⑧ `sellingOriginHouseRows`와 같은 식)
   const se = sellingExclusion;
   // D2(건물 상속·증여 + 토지 매매, 계획서 §12 D2-Q3) — 영 §155②(상속주택 특례)·§167의3①7호(5년 내 상속주택 중과 배제)는
   // 건물만 상속에 적용하지 않는다(정면 해석례 없음 → 「모름 = 혜택 불성립」). 영 §154⑧3호 보유·거주 통산은 다른 경로(④ 본체·거주요건)가 보낸다.
@@ -225,11 +232,11 @@ export function buildHousesPayload(
      */
     inheritedDate: sellingInheritedDate(primary),
     // ④⑬ MHS2612-MS-16 — 양도 행의 12의2·구 12호 기산: 원조합원 블록의 기존주택 취득일(⑤ 블록이 열려 있을 때만 · 1주택 본문은 싣지 않는다).
-    ...(options?.omitSurchargeOnlyRowFacts || !sellingOriginalMemberHouseDate(primary, houses.length)
+    ...(options?.omitSurchargeOnlyRowFacts || !sellingOriginalMemberHouseDate(primary, originHouseRows)
       ? {}
-      : { originalMemberHouseAcquisitionDate: sellingOriginalMemberHouseDate(primary, houses.length) }),
+      : { originalMemberHouseAcquisitionDate: sellingOriginalMemberHouseDate(primary, originHouseRows) }),
     // ④⑬ 집행기준 104-0-9 — 상가·토지 출자 원조합원의 완공 주택(위기 취득 특례 취득 경위 배제). 기산일은 바꾸지 않는다. 1주택 본문은 중과 전용 사실이라 싣지 않는다.
-    ...(options?.omitSurchargeOnlyRowFacts ? {} : sellingOriginalMemberNonHouseFacts(primary, houses.length)),
+    ...(options?.omitSurchargeOnlyRowFacts ? {} : sellingOriginalMemberNonHouseFacts(primary, originHouseRows)),
     // §155② 단서·순위 게이트 — 명부 행과 **같은 술어**(`passesHouseholdGate`·`passesRankingGate`).
     // 동일세대 사실은 §154⑧3호 칸을 그대로 쓴다(두 조문이 같은 질문 — 필드 주석의 실독 근거).
     decedentSameHouseholdAtInheritance:
@@ -316,7 +323,7 @@ export function buildHousesPayload(
       regionCode: primary.regionCode,
       regionInDesignatedDistrict: primary.regionInDesignatedDistrict,
       transferDate,
-      houseRows: houses.length,
+      houseRows: houses.length + cardRentalHouses,
       presaleRights: presaleRightsCount,
     })
       ? { contractDate: se.saleContractDate, saleDepositReceived: true }

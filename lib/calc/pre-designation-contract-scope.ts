@@ -6,7 +6,7 @@
  * 갈라진다(`grace-period-scope.ts`가 겪은 Q03 · memory `feedback_shared_predicate_argument_parity`).
  *
  * 조건:
- * 1. 양도 물건이 주택 계열 + 세대 명부(보유 주택 행 ≥ 1 또는 분양권·입주권 ≥ 1) — ④ `buildHousesPayload`가
+ * 1. 양도 물건이 주택 계열 + 세대 명부(보유 주택 행 ≥ 1 또는 분양권·입주권 ≥ 1 또는 §155⑳ 카드의 임대 호 ≥ 1 — SR1225-10) — ④ `buildHousesPayload`가
  *    `houses[]`를 싣는 조건 그대로다. 이것이 없으면 정밀 중과 판정(STEP 0.5) 자체가 돌지 않는다.
  * 2. 양도일 ≥ 2018-08-28 — 호 시행(대통령령 제29242호 부칙 제5조).
  * 3. 양도 주택 법정동코드가 양도일에 조정대상지역 — 11호는 조정대상지역 소재 주택의 중과만 배제한다.
@@ -16,6 +16,7 @@ import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
 import { PRE_DESIGNATION_CONTRACT_EXCLUSION_EFFECTIVE_DATE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { isHousingLike } from "./housing-like-asset";
 import { fieldError } from "./transfer-tax-validate-field";
+import { cardRentalSurchargeHouseCount } from "./card-rental-house-count";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 
 const EFFECTIVE_FROM = PRE_DESIGNATION_CONTRACT_EXCLUSION_EFFECTIVE_DATE.toISOString().slice(0, 10);
@@ -26,6 +27,7 @@ export interface PreDesignationContractScopeArgs {
   /** 양도 주택이 지정 지구 안인가(선언) — 소재 동이 지구 한정일 때 코드 판정을 정한다 */
   regionInDesignatedDistrict?: boolean;
   transferDate: string | undefined;
+  /** 명부 행 수 + §155⑳ 카드의 임대 호수 */
   houseRows: number;
   presaleRights: number;
 }
@@ -40,7 +42,7 @@ export function preDesignationContractInScope(a: PreDesignationContractScopeArgs
 
 /** 폼 편의 래퍼 — ⑤·⑧이 부른다(④는 `buildHousesPayload` 인자로 같은 값을 넘긴다). */
 export function preDesignationContractInScopeOf(
-  form: Pick<TransferFormData, "transferDate" | "assets" | "houses" | "presaleRights">,
+  form: Pick<TransferFormData, "transferDate" | "assets" | "houses" | "presaleRights" | "householdHousingCount">,
 ): boolean {
   const primary = form.assets?.[0];
   return preDesignationContractInScope({
@@ -48,7 +50,7 @@ export function preDesignationContractInScopeOf(
     regionCode: primary?.regionCode,
     regionInDesignatedDistrict: primary?.regionInDesignatedDistrict,
     transferDate: form.transferDate,
-    houseRows: form.houses?.length ?? 0,
+    houseRows: (form.houses?.length ?? 0) + cardRentalSurchargeHouseCount(form),
     presaleRights: form.presaleRights?.length ?? 0,
   });
 }
@@ -58,7 +60,7 @@ export function preDesignationContractInScopeOf(
  * 범위 밖이면 ④가 싣지 않으므로 검증하지 않는다(⑤도 숨는다 — 보이지 않는 칸 차단 방지).
  */
 export function collectPreDesignationContractErrors(
-  form: Pick<TransferFormData, "transferDate" | "assets" | "houses" | "presaleRights" | "sellingHouseExclusion">,
+  form: Pick<TransferFormData, "transferDate" | "assets" | "houses" | "presaleRights" | "sellingHouseExclusion" | "householdHousingCount">,
 ): string[] {
   const se = form.sellingHouseExclusion;
   if (!se?.saleDepositReceived || !preDesignationContractInScopeOf(form)) return [];

@@ -7,6 +7,7 @@
  * | MX-1 | 차감 기초 = 주택분 + 주택 부수토지 초과분 · 소득 비례로 각 파트에서 뺀다 · 상가분은 그대로 |
  * | MX-2 | 단독 양도 = 함께 양도 파트 카드 합산(차감액·산출세액) |
  * | MX-3 | §99·§99의3은 주택분만(기존 결정) · 초과분이 없으면 종전 값 |
+ * | MX-5 | 세율 특칙(§98의3④·§98의5③·§98의6③ 각 2호): 주택분만 기본세율 — 토지를 양도 전 2년 안에 취득해도 단독 = 함께 양도 |
  * | MX-4 | 비사업용 토지 파트에 섞인 상가 토지 몫은 차감하지 않는다 |
  */
 import { describe, it, expect } from "vitest";
@@ -14,7 +15,7 @@ import { buildMixedUsePartCards } from "@/app/api/calc/transfer/mixed-use-part-c
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { calculateTransferTaxAggregate } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { excessLandIncludedNotice } from "@/lib/tax-engine/transfer-reductions/excess-land-scope";
-import { applyMixedIncomeDeduction, mixedHousingExcessLandIncome } from "@/lib/tax-engine/transfer-tax-mixed-use-income-deduction";
+import { applyMixedIncomeDeduction, mixedHousingExcessLandIncome, mixedRateSpecialNotice } from "@/lib/tax-engine/transfer-tax-mixed-use-income-deduction";
 import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { calcMixedUseTransferTaxIdN as calc, withIdentityHousingBuildingStd } from "../tax-engine/_helpers/mixed-use-identity-std";
 import { mixedUseCase14 } from "../tax-engine/_helpers/mixed-use-fixture";
@@ -87,7 +88,7 @@ describe("MX-2 단독 양도 = 함께 양도 파트 카드", () => {
     expect(Math.abs(s.total.transferTax - b.result.calculatedTax)).toBeLessThanOrEqual(2);
     expect(b.notices.includes(NOTICE)).toBe(s.warnings.includes(NOTICE));
   });
-  it("토지를 양도 1년 전에 취득 — 차감액은 같다(주택분 단기세율 배제 특칙은 카드에만 있어 세액은 비교하지 않는다)", () => {
+  it("토지를 양도 1년 전에 취득 — 차감액은 같고 초과 토지 카드에는 세율 특칙이 닿지 않는다", () => {
     const over = { ...BIG, landAcquisitionDate: D("2025-01-01"), reductions: [R983] };
     const cut = single(over).total.incomeDeduction.reducibleIncome;
     expect(cut).toBeGreaterThan(0);
@@ -190,5 +191,54 @@ describe("MX-4 상가 토지에서 온 몫 · 차손 통산(시행령 §167의2�
     expect(applyMixedIncomeDeduction({ ...base, after: { housingIncome: 60, nonBizIncome: 200 } })).toMatchObject({ applied: 60, excessLandApplied: 40, housingIncome: 40, nonBizIncome: 160 });
     // 200 → 100(차손 100 수령): 40 − 100 × 40/200 = 20
     expect(applyMixedIncomeDeduction({ ...base, after: { housingIncome: 60, nonBizIncome: 100 } })).toMatchObject({ applied: 40, excessLandApplied: 20, nonBizIncome: 80 });
+  });
+});
+
+describe("MX-5 세율 특칙 — 주택분은 소득세법 §104①1호 세율", () => {
+  const R985 = {
+    type: "unsold_98_5", contractDate985: D("2010-06-15"), priceReductionRatePct985: 25, isNonCapitalUnsoldAtCutoff985: true, isFirstContract985: true, isNotOccupiedAtContract985: true, isNotRecontract985: true, ...std("985"),
+  };
+  const R986 = {
+    type: "unsold_98_6", hoType986: "seller_rented", isEligibleSubject986: true, stdPriceSumAtBase986: 500_000_000, floorAreaSqm986: 84, isUnsoldAfterCompletion986: true, isFirstContract986: true,
+    isNotOccupiedAfterCompletion986: true, isNotRecontract986: true, sellerRented2Years986: true, ...std("986"),
+  };
+  const ALL: [string, Any][] = [["unsold_98_3", { ...R983, downPaymentCompletedDate983: D("2009-06-15") }], ["unsold_98_5", R985], ["unsold_98_6", R986]];
+  const LAND: [string, string][] = [["보유 1년 이상 2년 미만", "2025-01-01"], ["보유 1년 미만", "2025-09-01"]];
+  const housingClause = (r: Any) => r.total.partRateClauses?.find((c: Any) => c.kind === "housing")?.rateClause;
+
+  it.each(LAND)("토지 %s · 건물 2012년 — 단독 = 함께 양도(세 조문 · 배율 초과 유무)", (_n, land) => {
+    for (const [id, red] of ALL) {
+      for (const size of [{}, BIG]) {
+        const over = { ...size, buildingAcquisitionDate: D("2012-01-01"), landAcquisitionDate: D(land), reductions: [red] };
+        const s = single(over);
+        const b = bundled(over);
+        expect(s.total.incomeDeduction?.appliedId, id).toBe(id);
+        expect(Math.abs(s.total.transferTax - b.result.calculatedTax), `${id} ${JSON.stringify(size)}`).toBeLessThanOrEqual(3);
+        expect(s.warnings.filter((w: string) => w === mixedRateSpecialNotice(id, 1)), id).toHaveLength(1);
+      }
+    }
+  });
+  it("23억 · 대지 1,000㎡ · 토지 2025-01-01 취득: 산출세액 486,292,322(종전) → 477,821,517", () => {
+    const s = single({ ...BIG, landAcquisitionDate: D("2025-01-01"), reductions: [R983] });
+    expect([s.total.transferTax, s.total.totalPayable]).toEqual([477_821_517, 525_603_668]);
+  });
+  it("감면을 고르지 않으면 주택분은 단기세율 그대로 · §98의7은 특칙이 없어 단기세율이다", () => {
+    const over = { landAcquisitionDate: D("2025-01-01"), buildingAcquisitionDate: D("2013-02-01") };
+    const R987 = { type: "unsold_98_7", contractDate987: D("2012-10-15"), acquisitionPrice987: 200_000_000, isUnsoldAtCutoff987: true, isFirstContract987: true, isNotOccupiedAtContract987: true, isNotRecontract987: true, ...std("987") };
+    expect(housingClause(single(over))).toBe("104-1-2");
+    const s = single({ ...over, reductions: [R987] });
+    expect(s.total.incomeDeduction.appliedId).toBe("unsold_98_7");
+    expect(housingClause(s)).toBe("104-1-2");
+    expect(s.warnings.some((w: string) => w.includes("세율 특칙에 따라"))).toBe(false);
+  });
+  it("요건 불충족·미등기·보유 2년 이상이면 특칙도 안내도 없다", () => {
+    const short = { landAcquisitionDate: D("2025-01-01") };
+    const none = single(short);
+    const unmet = single({ ...short, reductions: [{ ...R983, isFirstContract983: false }] });
+    expect(unmet.total.transferTax).toBe(none.total.transferTax);
+    expect(single({ ...short, isUnregistered: true, reductions: [R983] }).total.transferTax).toBe(single({ ...short, isUnregistered: true }).total.transferTax);
+    const loss = single({ ...short, totalLandArea: 2000, reductions: [R983] }, 1_000_000_000);
+    expect(loss.housingPart.incomeAmount).toBeLessThanOrEqual(0); // 주택분 과세소득이 없으면 세율을 말할 것이 없다
+    for (const r of [unmet, loss, single({ reductions: [R983] })]) expect(r.warnings.some((w: string) => w.includes("세율 특칙에 따라"))).toBe(false);
   });
 });

@@ -30,6 +30,14 @@ export function netOfFinancialRows(rows: readonly FinancialBreakdownRow[]): numb
   return Math.max(0, rows.reduce((s, r) => s + (isDebt(r.label) ? -r.amount : r.amount), 0));
 }
 
+/** 채무 행 가운데 금융회사 채무(§10①1호) 합계 — §22 순금융재산과 물납 한도②(상증령 §73①2호)가 같은 값을 쓴다 */
+export function sumFinancialInstitutionDebtRows(debtItems: DebtItem[] | undefined): number {
+  return (debtItems ?? []).reduce(
+    (sum, d) => (d.category === "financial" && d.isFinancialDebtForDeduction !== false ? sum + d.amount : sum),
+    0,
+  );
+}
+
 export function buildPhaseDFinancialRows(
   estateItems: EstateItem[],
   debtItems: DebtItem[] | undefined,
@@ -62,12 +70,7 @@ export function buildPhaseDFinancialRows(
     }
   }
   // 금융채무 집계 (category=financial debtItem)
-  let financialDebtTotal = 0;
-  for (const debt of debtItems ?? []) {
-    if (debt.category !== "financial") continue;
-    if (debt.isFinancialDebtForDeduction === false) continue;
-    financialDebtTotal += debt.amount;
-  }
+  const financialDebtTotal = sumFinancialInstitutionDebtRows(debtItems);
   // 담보 금융저당 (estate item §14 자동공제 ON + 금융채무) — §22 순금융 차감.
   // suggestNetFinancialAssets(공제 base, deduction-suggest.ts:121)와 정합 —
   // 누락 시 표시 rows 합 > 실제 공제 base 가 되는 dual-truth 발생.

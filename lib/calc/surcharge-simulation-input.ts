@@ -8,6 +8,7 @@ import { parseAmount } from "./number-parse";
 import { judgmentDemolishedStatusRuleApplies } from "./one-house-demolished";
 import { judgmentUsageChangedStatusRuleApplies } from "./one-house-usage-changed";
 import { judgmentSimulationOwnershipRatio } from "./judgment-ownership-share";
+import { DEEMED_ACQUISITION_DATE } from "./transfer-163-9-base-date";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-redevelopment";
 import { NON_RESIDENT_EXCLUSION_TEXT } from "@/lib/tax-engine/data/non-resident-exclusion-era";
@@ -48,6 +49,10 @@ export const SIMULATION_DEMOLISHED_TEXT =
 export const SIMULATION_USAGE_CHANGED_TEXT =
   "잔금 전 용도변경 특약(2022.10.21.~2025.2.27. 계약)은 양도 대상을 주택이 아닌 건물로 보아 주택 세액을 비교하지 않습니다 — 양도세 계산기에서 양도 대상을 「상업용건물·오피스텔」로 입력해 확인하세요.";
 
+/** SR1225-11 — 의제취득일(1985.1.1.) 전 매수: ⑤에는 취득가액 한 칸뿐이라 의제취득일 현재 가액과 비교하지 못한다. */
+export const SIMULATION_PRE_DEEMED_TEXT =
+  `1985.1.1. 전에 산 주택은 취득가액을 1985.1.1. 현재 가액으로 따로 정합니다(${TRANSFER.PRE_DEEMED_PURCHASE_MAX}). 이 화면은 그 계산을 하지 않으니 양도세 계산기에서 확인하세요.`;
+
 /**
  * MHS2612-MS-27 — ⑤ 입력 카드의 고정 안내(O-23 안 A: 판정 폼에 원조합원 표식 칸을 두지 않는다).
  * 「계산하지 않는다」는 사실이 아니다 — 이 경로는 실제로 계산한다(status computed). 청산금 납부·수령 여부는 판정 폼이 모르므로 조건문으로 쓴다.
@@ -72,10 +77,11 @@ export function surchargeSimulationUnsupportedReason(form: OneHouseJudgmentFormD
   if (primary.acquisitionCause !== "purchase") {
     return SIMULATION_NOT_PURCHASE_HOUSING_TEXT;
   }
-  // MHS2612-MS-17 — 서버(`surcharge-simulation.ts`)와 같은 순서: 주택 아님 → 상속·증여 → 비거주자 → 멸실 → 용도변경
+  // MHS2612-MS-17 — 서버(`surcharge-simulation.ts`)와 같은 순서: 주택 아님 → 상속·증여 → 비거주자 → 멸실 → 용도변경 → 의제취득일 전(SR1225-11)
   if (form.transferorNonResident === true) return SIMULATION_NON_RESIDENT_TEXT;
   if (judgmentDemolishedStatusRuleApplies(form)) return SIMULATION_DEMOLISHED_TEXT;
   if (judgmentUsageChangedStatusRuleApplies(form)) return SIMULATION_USAGE_CHANGED_TEXT;
+  if (primary.acquisitionDate && primary.acquisitionDate < DEEMED_ACQUISITION_DATE) return SIMULATION_PRE_DEEMED_TEXT;
   return null;
 }
 

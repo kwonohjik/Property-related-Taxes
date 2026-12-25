@@ -52,7 +52,8 @@ export function sellingCoInheritedFactScope(primary: AssetForm | undefined): boo
  */
 export function sellingCoInheritedVisible(form: TransferFormData): boolean {
   const v = householdFactsFormView(form);
-  return sellingCoInheritedFactScope(v.assets?.[0]) && housingPlusRightsOfForm(v) >= 2;
+  // SR1225-10 — 원래 폼을 넘긴다(기준 자산은 안에서 다시 고르고, §155⑳ 카드는 원래 폼의 첫 자산 것만 실린다)
+  return sellingCoInheritedFactScope(v.assets?.[0]) && housingPlusRightsOfForm(form) >= 2;
 }
 
 /**

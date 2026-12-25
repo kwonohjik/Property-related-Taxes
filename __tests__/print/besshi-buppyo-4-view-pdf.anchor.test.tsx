@@ -95,7 +95,7 @@ describe("B14 화면 표시 조건 = 인쇄 선택 조건", () => {
     renderHook(() =>
       useInheritanceResultDerived({
         result, heirs: HEIRS, estateItems: [], priorGifts: [], deathDate: DEATH, installmentEnabled: false,
-        paymentInKindEnabled: false, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "",
+        paymentInKindEnabled: false, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "", paymentInKindApplicationDate: "", lateFilingDate: "", isUnfiled: false,
       }),
     ).result.current.availablePrintIds.has("besshi-buppyo-4");
 

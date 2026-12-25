@@ -266,7 +266,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.PAYMENT_IN_KIND",
     citation: "상증법 §73",
-    keywords: ["물납", "부동산과 유가증권", "해당 상속재산가액의 2분의 1을 초과", "상속세 납부세액이 2천만원을 초과"],
+    keywords: ["물납", "부동산과 유가증권", "해당 상속재산가액의 2분의 1을 초과", "상속세 납부세액이 2천만원을 초과", "상속재산에 가산하는 증여재산 중 상속인 및 수유자가 받은 증여재산을 포함한다"],
     keywordMode: "ALL",
   },
   {

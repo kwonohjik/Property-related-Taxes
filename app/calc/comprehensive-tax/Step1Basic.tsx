@@ -23,6 +23,7 @@ import {
 } from "@/lib/tax-engine/data/comprehensive-historical";
 import { HOLDING_CREDIT_LAST_YEAR, PERIOD_CREDIT_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-period-credit";
 import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
+import { creditApportionApplies, deemedOneHouseRef } from "@/lib/tax-engine/comprehensive-special-act-house";
 import { RESIDENCE_DEDUCTION_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-basic-deduction";
 import { jointRatioApplies, spouseSeparateApplies } from "@/lib/calc/comprehensive-residence";
 import { housingAmendment2027Notices } from "@/lib/tax-engine/comprehensive-amendment-2027-notice";
@@ -222,11 +223,14 @@ export function Step1Basic() {
       : CORP_CLASS_BADGE[corporateClass]
     : undefined;
   // §8④ 의제 지정 주택 존재 여부 (Step2에서 지정 — 개인 전용). 1세대1주택·부부특례 미선택이어도 의제로 공제 적용.
-  const hasSection8para4 =
-    !isCorporate &&
-    formData.properties.some(
-      (p) => (p.section8para4Type ?? "none") !== "none" && p.exclusionType === "none",
-    );
+  const deemedTypes = isCorporate
+    ? []
+    : formData.properties
+        .filter((p) => (p.section8para4Type ?? "none") !== "none" && p.exclusionType === "none")
+        .map((p) => p.section8para4Type);
+  const hasSection8para4 = deemedTypes.length > 0;
+  const deemedRef = deemedOneHouseRef(deemedTypes, selectedYear);
+  const creditApportioned = deemedTypes.every((t) => creditApportionApplies(t, selectedYear));
   const spouseSeparate =
     spouseSeparateApplies({ assessmentYear: selectedYear, isCorporate }) && (formData.isSpouseJointSeparate ?? false);
   const oneHouseDeductionText = selectedYear >= RESIDENCE_DEDUCTION_FIRST_YEAR ? "거주 14억·비거주 12억" : "12억";
@@ -517,11 +521,11 @@ export function Step1Basic() {
         <div className="rounded-md border border-violet-200 bg-violet-50/60 p-4 space-y-3 dark:bg-violet-950/40">
           <div className="space-y-1">
             <p className="text-sm font-semibold text-violet-800 dark:text-violet-200">
-              {section8Ref(selectedYear, "④")} 1세대1주택자 의제 적용 — 자동으로 1세대1주택자로 계산
+              {deemedRef} 1세대1주택자 의제 적용 — 자동으로 1세대1주택자로 계산
             </p>
             <p className="text-xs text-violet-900 dark:text-violet-200">
-              2단계에서 {section8Ref(selectedYear, "④")} 특례주택을 지정하셨습니다(일반주택 1채와 함께 보유 시 의제 성립).
-              고령자·{periodCreditText} 세액공제를 위해 본인(신청인)의 생년월일·취득일{selectedYear >= PERIOD_CREDIT_FIRST_YEAR ? "·거주한 기간" : ""}을 입력하세요. 산출세액은 일반주택 공시가격으로 안분됩니다.
+              2단계에서 {deemedRef} 특례주택을 지정하셨습니다(일반주택 1채와 함께 보유 시 의제 성립).
+              고령자·{periodCreditText} 세액공제를 위해 본인(신청인)의 생년월일·취득일{selectedYear >= PERIOD_CREDIT_FIRST_YEAR ? "·거주한 기간" : ""}을 입력하세요.{creditApportioned ? " 산출세액은 일반주택 공시가격으로 안분됩니다." : ""}
             </p>
           </div>
 
