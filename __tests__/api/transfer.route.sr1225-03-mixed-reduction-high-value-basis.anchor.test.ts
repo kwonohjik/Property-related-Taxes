@@ -42,6 +42,18 @@ describe("SR1225-03 겸용 × §99의3 고가주택 판정 가액", () => {
     expect((await run(mkForm({ assets: [SUWON(price, o), LAND()], n }))).tax).toBe(bundled);
   });
 
+  // 이 갈래는 세액이 같고(주택분이 12억 이하면 비과세라 차감할 소득이 0원) 감면 판정만 갈린다 — 결과 단계 제목으로 고정한다.
+  it.each([
+    ["1세대1주택 비과세 12억 — 고가주택 아님", "1200000000", 0, "양도소득금액 차감"],
+    ["1세대1주택 비과세 12억 + 1원 — 건물 전체가 고가(주택분은 12억 이하)", "1200000001", 0, "적용 불가"],
+    ["1세대1주택 비과세 15억 — 건물 전체가 고가(주택분 983,606,557)", "1500000000", 0, "적용 불가"],
+    ["2주택 15억 — 주택분으로 판정해 고가주택 아님", "1500000000", 1, "양도소득금액 차감"],
+  ])("%s", async (_l, price, n, verdict) => {
+    const { result } = await run(mkForm({ assets: [SUWON(price)], n }));
+    const step = result.steps.find((s: J) => s.id === "income-deduction-new-housing");
+    expect(step.title).toBe(`§99의3 신축주택 과세특례 — ${verdict} (주택분)`);
+  });
+
   it("15억 — 지분 60/40도 같은 결론", async () => {
     const r = await run(mkForm({ assets: shares(SUWON("1500000000")), form: { contractTotalPrice: "1500000000" } }));
     expect(r.tax).toBe(192_229_462);
