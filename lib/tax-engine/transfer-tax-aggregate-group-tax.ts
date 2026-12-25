@@ -171,8 +171,9 @@ export function aggregateByGroup(
    * SR1225-131 — 파트가 없는 자산인데 재계산(`assetTaxOf`) 승자 호가 단건 `rateClause`와 갈린 자산의 재계산 세율 문구.
    * 차손 통산으로 과세표준이 줄어 단건에서 이긴 중과세율 대신 단기세율이 이기면, 단건 문구(「… 중과세율 적용」)가 실제와 반대가 된다.
    * 갈리지 않은 자산은 `undefined`(단건 문구를 그대로 쓴다).
+   * `surchargeRate`는 그 재계산 승자가 더한 가산율이다(단기세율이 이겼으면 0) — PDF 판정 줄이 읽는다(검증 지적 B3-V7).
    */
-  assetRecomputedNote: ({ note?: string } | undefined)[];
+  assetRecomputedNote: ({ note?: string; surchargeRate: number } | undefined)[];
   /**
    * §104⑤ **크로스 조정**(부동산 §104①8호 ↔ 주식 §104①9호)용 echo — 본문 후단
    * 「제1항제8호 및 제9호의 자산은 **동일한 자산으로 보고**」.
@@ -248,7 +249,7 @@ export function aggregateByGroup(
   let clause1BucketTaxBase = 0;
   let clause1BucketTax = 0;
   const assetPartTax: AssetPartTax[] = [];
-  const assetRecomputedNote: ({ note?: string } | undefined)[] = [];
+  const assetRecomputedNote: ({ note?: string; surchargeRate: number } | undefined)[] = [];
   const assetLocalDelta = records.map(() => 0);
   // 자산별 세율(E-14n) — 같은 세율 Map을 공유하는 자산은 한 번만 파싱한다.
   // ⚠️ 신고 단위 세율로 대신하지 말 것 — 연중 시작 행이 있는 해에 자산 세액이 단건과 갈린다.
@@ -280,7 +281,7 @@ export function aggregateByGroup(
     // 파트가 있는 자산만 **자산 단독 세액**을 기록한다(§4.12 — 표시 정확화용).
     // 파트 호 echo(신고서 ③ 표시 전용)도 이 재계산에서 싣는다 — 다건 세액의 정본은 단건 결과가 아니라 이 판정이다(트랙 B V-5).
     if (tr.splitPartDetail) assetPartTax[i] = { tax: tr.calculatedTax, note: tr.shortTermNote, partRateClauses: splitPartRateClauses(tr.splitPartDetail) };
-    else if (records[i].result.rateClause && tr.rateClause !== records[i].result.rateClause) assetRecomputedNote[i] = { note: tr.shortTermNote };
+    else if (records[i].result.rateClause && tr.rateClause !== records[i].result.rateClause) assetRecomputedNote[i] = { note: tr.shortTermNote, surchargeRate: tr.surchargeRate ?? 0 };
     // 다건 세액은 이 재계산이 정본이다 — 「세율 기산일」 표시 게이트도 이 판정으로 덮는다(D1-3).
     const sd = records[i].result.splitDetail;
     if (sd && basis === "national") sd.partRateBasisApplied = tr.partRateBasisApplied;

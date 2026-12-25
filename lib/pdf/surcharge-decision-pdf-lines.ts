@@ -18,6 +18,8 @@ export interface SurchargeDecisionSource {
   isExempt?: boolean;
   /** 엔진이 실제로 더한 가산율(단기세율이 이겼으면 없다) */
   surchargeRate?: number;
+  /** 연간 합산 · 함께 양도 — 재계산 승자 호가 단건과 갈린 자산의 가산율(단기세율이 이겼으면 0). 있으면 `surchargeRate`보다 앞선다(검증 지적 B3-V7). */
+  recomputedSurchargeRate?: number;
 }
 
 const HEAD = "다주택 중과 판정 — ";
@@ -49,6 +51,7 @@ export function surchargeDecisionPdfLines(src: SurchargeDecisionSource, transfer
   if (e.rateSurchargeStatutoryExcluded) {
     return [`${HEAD}세율 가산 없음(${CRISIS_ACQ_SOURCES.ADDENDUM} · ${CRISIS_ACQ_SOURCES.RULING})${lthd}`];
   }
-  const rate = src.surchargeRate ? `(기본세율+${Math.round(src.surchargeRate * 100)}%p)` : "";
+  const added = src.recomputedSurchargeRate ?? src.surchargeRate;
+  const rate = added ? `(기본세율+${Math.round(added * 100)}%p)` : "";
   return [`${HEAD}${type}${rate}${lthd}`];
 }

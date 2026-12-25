@@ -676,6 +676,7 @@ export function computeAggregateOnce(
       nblSurchargeExcludedBy: r.result.nblSurchargeExcludedBy,
       progressiveDeduction: r.result.progressiveDeduction,
       surchargeRate: r.result.surchargeRate,
+      ...(assetRecomputedNote[idx] ? { recomputedSurchargeRate: assetRecomputedNote[idx].surchargeRate } : {}),
       refCalculatedTax,
       refCalculatedTaxNote: partAssetTax?.note,
       displayAcquisitionMode: r.item.displayAcquisitionMode,

@@ -206,3 +206,60 @@ describe("SR1225-130 다건 · 함께 양도 — 자산 라벨이 붙은 줄", (
     expect(pdfLinesFromView()).toEqual([LINE]);
   });
 });
+
+/**
+ * 검증 지적 B3-V7 — 연간 합산 · 함께 양도에서 차손 통산으로 과세표준이 줄어 재계산(`assetTaxOf`) 승자가 단기세율이면,
+ * 판정 줄도 단건 1패스 가산율(중과세율이 이김)이 아니라 재계산 승자를 따른다(단건에서 단기세율이 이기면 가산율을 빼는 것과 같은 모양).
+ * 고치기 전 관측: 「2주택 중과(기본세율+20%p) · 장기보유특별공제 배제」 — 같은 PDF의 자산 문구는 「… 커서 단기세율 적용」.
+ */
+describe("SR1225-130 연간 합산 · 함께 양도 — 재계산 승자를 따르는 판정 줄", () => {
+  const TD = new Date("2026-09-18");
+  const rates = loadFallbackTransferRates(TD);
+  const house = (id: string, acquisitionDate: string) => ({
+    id, acquisitionDate: new Date(acquisitionDate), officialPrice: 500_000_000, region: "capital", regionCode: GANGNAM,
+    isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false,
+  });
+  const selling = baseTransferInput({
+    transferPrice: 2_000_000_000, acquisitionPrice: 500_000_000, transferDate: TD, acquisitionDate: new Date("2025-06-01"),
+    residencePeriodMonths: 0, isOneHousehold: true, householdHousingCount: 2, isRegulatedArea: true, wasRegulatedAtAcquisition: true,
+    houses: [house("selling", "2025-06-01"), house("h2", "2014-01-01")], sellingHouseId: "selling",
+  } as never);
+  const lossLand = baseTransferInput({
+    propertyType: "land", transferPrice: 100_000_000, acquisitionPrice: 1_500_000_000, transferDate: TD, acquisitionDate: new Date("2014-01-01"),
+    residencePeriodMonths: 0, householdHousingCount: 2,
+  });
+  const aggregate = (props: ReturnType<typeof baseTransferInput>[]) =>
+    calculateTransferTaxAggregate(
+      {
+        taxYear: 2026, annualBasicDeductionUsed: 0,
+        properties: props.map((p, i) => ({ ...p, propertyId: i === 0 ? "primary" : `p${i + 1}`, propertyLabel: `자산 ${i + 1}` })),
+      } as unknown as AggregateTransferInput,
+      rates,
+    );
+
+  it("SR130-8 강남 2주택 2025-06-01 5억 → 20억 + 토지 차손 −14억 — 「2주택 중과 · 장기보유특별공제 배제」(가산율 없음)", () => {
+    const agg = aggregate([selling, lossLand]);
+    expect(agg.groupTaxes.filter((g) => g.groupTaxBase > 0).map((g) => [g.group, g.groupTaxBase, g.appliedRate, g.groupCalculatedTax])).toEqual([
+      ["short_term", 97_500_000, 0.6, 58_500_000],
+    ]);
+    const p = agg.properties[0];
+    expect(p.shortTermNote).toBe(
+      "보유기간 2년 미만 특례세율 적용 — 중과세율(기본세율+20%p)로 계산한 세액보다 커서 단기세율 적용(소득세법 §104 ⑦ 후단)",
+    );
+    expect(surchargeDecisionPdfLines(p, "2026-09-18")).toEqual([`${HEAD}2주택 중과 · 장기보유특별공제 배제`]);
+    const properties = agg.properties.map((x) => ({ propertyId: x.propertyId, propertyLabel: x.propertyLabel })) as unknown as PropertyItem[];
+    render(<MultiTransferTaxResultView result={agg} properties={properties} taxYear={2026} />);
+    expect(pdfLinesFromView()).toContain(`${N}[자산 1] ${HEAD}2주택 중과 · 장기보유특별공제 배제`);
+  });
+  it("SR130-8 함께 양도 — BundledAllocationCard도 같은 줄", () => {
+    const agg = aggregate([selling, lossLand]);
+    const apportionment = { apportioned: [], totalStandardAtTransfer: 0, residualAbsorbedBy: null, legalBasis: "소득세법 시행령 §166⑥", warnings: [] };
+    const formData = { transferDate: "2026-09-18", assets: [{ assetId: "primary", assetKind: "housing" }, { assetId: "p2", assetKind: "land" }] } as unknown as TransferFormData;
+    render(<BundledAllocationCard aggregated={agg} apportionment={apportionment as never} formData={formData} />);
+    expect(pdfLinesFromView()).toContain(`${N}[자산 1] ${HEAD}2주택 중과 · 장기보유특별공제 배제`);
+  });
+  it("SR130-8 (대조) 차손 자산 없이 — 중과세율이 이겨 가산율을 그대로 적는다", () => {
+    const p = aggregate([selling]).properties[0];
+    expect(surchargeDecisionPdfLines(p, "2026-09-18")).toEqual([`${HEAD}2주택 중과(기본세율+20%p) · 장기보유특별공제 배제`]);
+  });
+});
