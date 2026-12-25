@@ -188,8 +188,9 @@ export function buildGbExpenseFormula(
   const splitExpText = splitExpenseText(p.splitDetail);
   if (splitExpText) return splitExpText;
 
-  // 재개발·재건축 — 이월과세 A는 아래 전용 문구(증여세 상당액·증여자 자본적지출)가 정본이다.
-  const redevText = p.carryoverTaxationDetail?.adoptedScenario === "A" ? undefined : redevAggregateExpenseText(p);
+  // 재개발·재건축 — 이월과세 A는 아래 전용 문구(증여세 상당액·증여자 자본적지출)가 정본이다. 개산공제를 쓴 A(환산·기준시가)는 양도비가 아니라 개산공제다.
+  const redevA = p.carryoverTaxationDetail?.adoptedScenario === "A" && !((p.redevelopmentDetail?.estimatedLumpDeduction ?? 0) > 0);
+  const redevText = redevA ? undefined : redevAggregateExpenseText(p);
   if (redevText) return redevText;
 
   // 이월과세(§97의2) 카드 — 개산공제 분기로 떨어지면 「× 3% = 칸 값」이 거짓 등식이 된다(A: 본인 양도비·증여자 자본적지출·증여세 상당액 · B: 본인 지출뿐).

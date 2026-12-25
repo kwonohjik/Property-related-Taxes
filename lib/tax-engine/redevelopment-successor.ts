@@ -238,7 +238,7 @@ export function runSuccessorMember(
           }
         : {}),
       ...(!estimate && bgEstimate && estimated
-        ? { burdenedGiftExpense: { value: estimated.value, deduction: estimated.deduction, ...(estimated.swap ? { swap: estimated.swap } : {}) } }
+        ? { burdenedGiftExpense: { method: bgEstimate.method, value: estimated.value, deduction: estimated.deduction, ...(estimated.swap ? { swap: estimated.swap } : {}) } }
         : {}),
     },
   };
