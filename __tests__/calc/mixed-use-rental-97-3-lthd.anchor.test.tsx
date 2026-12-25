@@ -157,6 +157,20 @@ describe("MR-2 단독 양도 = 함께 양도 파트 카드 (원 단위)", () => 
   });
 });
 
+describe("MR-2b 임대개시일이 두 취득일 사이", () => {
+  it("건물 2010 · 임대 2014 · 토지 2016 — 단독·카드 모두 같은 사유로 적용하지 않는다", () => {
+    const over = { buildingAcquisitionDate: D("2010-01-01"), landAcquisitionDate: D("2016-01-01"), reductions: [R973] };
+    const s = single(over);
+    const c = cards(over);
+    const d = s.total.reductionDetails?.rental97LthdDetail as Any;
+    expect(d.isEligible).toBe(false);
+    for (const [id, part] of [["mu-house-land", "land"], ["mu-house-bld", "building"]] as const) {
+      expect(c[id].rental97LthdDetail.ineligibleReasons, id).toEqual(d.ineligibleReasons);
+      expect(c[id].longTermHoldingDeduction, id).toBe(s.housingPart.partLthd![part].longTermDeduction);
+    }
+  });
+});
+
 describe("MR-3 상가·배율 초과 토지에는 붙지 않는다", () => {
   it("배율 초과 — 비사업용 토지분·상가분은 특례 선택 전과 같다", () => {
     const a = single({ totalLandArea: 1000 });
