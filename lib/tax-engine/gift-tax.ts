@@ -26,6 +26,7 @@ import type {
 import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
 import { aggregatePriorGiftsForOrdinaryStream } from "./gift-prior-current-stream";
+import { everyItemFullyIndebted } from "./gift-prior-current-stream";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
 import { appliedPriorMarriageBirth } from "./deductions/gift-deductions";
 import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
@@ -184,7 +185,9 @@ export function calcGiftTax(
     priorGifts: input.priorGiftsWithin10Years,
     giftDate: input.giftDate,
     donor: input.donor,
-    hasCurrentGift: aggExclItems.length === 0 || ordinaryGiftItems.length > 0 || donorPaidTaxAddition > 0,
+    hasCurrentGift: aggExclItems.length === 0 || ordinaryGiftItems.length > 0,
+    donorPaidTaxAddition,
+    debtCoversGift: !nomineeStream && everyItemFullyIndebted(ordinaryGiftItems, (_, i) => valuationResults[i].valuatedAmount),
     lawRef: GIFT_LAW.AGGREGATION_EXCLUDED_PROVISO,
   });
   allBreakdown.push(...priorAggregation.breakdown);
@@ -208,7 +211,7 @@ export function calcGiftTax(
   // 채무가 재산가액을 초과하면 경고
   if (assumedDebtTotal > 0 && assumedDebtTotal >= grossGiftValue - exemptAmount) {
     allWarnings.push(
-      "채무인수액이 증여재산가액(비과세 차감 후)을 초과하여 과세가액을 0으로 처리합니다.",
+      "채무인수액이 증여재산가액(비과세 차감 후) 이상이어서 과세가액을 0으로 처리합니다.",
     );
   }
 

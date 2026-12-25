@@ -154,6 +154,25 @@ describe("⑧·⑫ 공용 giftPriorTimeBarredIssue — 계산할 수 없는 조�
     expect([validateStep(2, paid), validateStep(3, paid)]).toEqual([m, m]);
     expect(zod(paid)).toContain(m);
   });
+
+  it("⑧·⑫ 인수채무가 재산가액과 같으면(전액 양도) 앞 증여로 막지 않는다 — 1원이라도 적으면 막는다", () => {
+    const priors = [prior("2019-06-01", EOK, 150_000_000, 20_000_000, true), prior("2019-06-01", EOK, 150_000_000, 20_000_000)];
+    const m = giftPriorTimeBarredIssue("2024-06-01", "father", priors)!;
+    const at = (debt: number) => {
+      const form: FormState = {
+        ...INITIAL_FORM,
+        giftDate: "2024-06-01",
+        donor: "father",
+        donorRelation: "lineal_ascendant_adult",
+        giftItems: [{ id: "m", category: "cash", name: "현금", marketValue: 3 * EOK, assumedDebtForGift: debt }],
+        priorGifts: priors,
+      };
+      const parsed = giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(form))));
+      return [validateStep(2, form), validateStep(3, form), ...(parsed.success ? [] : parsed.error.issues.map((i) => i.message))];
+    };
+    expect(at(3 * EOK)).toEqual([null, null]);
+    expect(at(3 * EOK - 1)).toEqual([m, m, m]);
+  });
 });
 
 describe("§58① 단서 — 특례 스트림(조특법 §30의5⑬ — 상증법 §58)", () => {

@@ -75,3 +75,26 @@ test("[E2E-TB-2] 합산배제증여재산만 있는 신고 — 만료된 앞 증
   await expect(page.getByTestId("filing-form-10-empty-notice")).toBeVisible();
   await expect(page.getByText(/앞 증여 1건을 과세가액에 가산하지 않았습니다/).first()).toBeAttached();
 });
+
+test("[E2E-TB-3] 인수채무가 증여재산가액과 같은 신고 — 증여가 아니므로 앞 증여를 합산하지 않는다", async ({ page }) => {
+  test.setTimeout(120_000);
+  // 증여세 0원(수정 전에는 만료된 앞 증여만으로 58,200,000)
+  await page.addInitScript(() => {
+    sessionStorage.setItem("giftTaxResumeInput", JSON.stringify({
+      giftDate: "2024-03-15", donor: "father",
+      giftItems: [{ id: "x", category: "cash", name: "현금", marketValue: 300_000_000, assumedDebtForGift: 300_000_000 }],
+      priorGifts: [{ giftDate: "2020-05-01", donor: "father", isHeir: true, giftAmount: 400_000_000, giftTaxBase: 350_000_000, computedTax: 60_000_000, giftTaxPaid: 0, giftTaxTimeBarred: true }],
+    }));
+  });
+  await page.goto("/calc/gift-tax");
+  await expect(page.getByTestId("gift-donor-select")).toHaveValue("father");
+  await nextSteps(page, 3);
+  const respP = page.waitForResponse((r) => r.url().endsWith("/api/calc/gift") && r.request().method() === "POST");
+  await calcAndWaitResult(page, { taxType: "gift", timeout: 60_000 });
+  const { result } = (await (await respP).json()) as { result: { finalTax: number; aggregatedGiftValue: number } };
+  expect([result.finalTax, result.aggregatedGiftValue]).toEqual([0, 0]);
+
+  await expect(page.getByTestId("gift-result-prior-excluded-0")).toBeVisible();
+  await expect(page.locator('[data-testid="besshi10-0-㉓"]')).not.toContainText("400,000,000");
+  await expect(page.getByText(/인수한 채무가 증여재산가액 이상이라 이번에 증여받은 재산이 없어/).first()).toBeAttached();
+});

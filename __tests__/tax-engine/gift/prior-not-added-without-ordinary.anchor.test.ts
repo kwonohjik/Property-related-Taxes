@@ -125,3 +125,40 @@ describe("창업자금 특례 재산만 있는 신고 (조특법 §30의5⑪)", 
     expect(r.priorGiftsNotAggregated).toBeUndefined();
   });
 });
+
+describe("인수채무가 증여재산가액과 같은 신고 — 전액 양도라 증여가 아니다 (사용자 결정 2026-12-25 · 소득세법 §88 1호 후단)", () => {
+  const sold = cash(3 * EOK, { assumedDebtForGift: 3 * EOK });
+
+  it.each(PRIORS)("PN-12 앞 증여 %s — 증여세 0원(수정 전 만료 회차 58,200,000)", (_, p) => {
+    const r = calcGiftTax(input([sold], [p]));
+    expect([r.finalTax, r.aggregatedGiftValue, r.taxBase, r.computedTax]).toEqual([0, 0, 0, 0]);
+    expect(r.priorGiftsNotAggregated).toBe(true);
+    expect(r.warnings.filter((w) => w.includes("인수한 채무가 증여재산가액 이상이라") && w.includes("소득세법 §88 1호 후단"))).toHaveLength(1);
+  });
+
+  it("PN-13 채무가 재산가액보다 1원이라도 적으면 증여분이 있어 종전대로 합산한다", () => {
+    const r = calcGiftTax(input([cash(3 * EOK, { assumedDebtForGift: 3 * EOK - 1 })], [prior()]));
+    expect(r.aggregatedGiftValue).toBe(4 * EOK + 1);
+    expect(r.priorGiftsNotAggregated).toBeUndefined();
+  });
+
+  it("PN-14 채무 없는 증여재산이 함께 있으면 합산한다", () => {
+    const r = calcGiftTax(input([sold, cash(EOK)], [prior()]));
+    expect(r.aggregatedGiftValue).toBe(5 * EOK);
+  });
+
+  it("PN-16 한 재산의 채무가 그 가액을 넘어도 채무 없는 다른 재산은 증여다 — 재산별로 판정", () => {
+    const over = cash(3 * EOK, { assumedDebtForGift: 5 * EOK });
+    const r = calcGiftTax(input([over, cash(2 * EOK)], [prior({ giftTaxTimeBarred: true })]));
+    expect(r.priorGiftsNotAggregated).toBeUndefined();
+    expect(r.finalTax).toBe(58_200_000);
+  });
+
+  it("PN-15 특례 경로의 일반 재산 · 특례 요건 미충족 재산도 같다", () => {
+    const ordinary = cash(3 * EOK, { assumedDebtForGift: 3 * EOK, isSpecialTreatmentAsset: false });
+    expect(calcGiftTax(input([FUND, ordinary], [prior({ giftTaxTimeBarred: true })], STARTUP)).finalTax).toBe(50_000_000);
+    const ineligible = { creditInput: { ...STARTUP.creditInput!, specialTreatmentDonorAge: 50 } };
+    const fund = cash(3 * EOK, { assumedDebtForGift: 3 * EOK, isSpecialTreatmentAsset: true });
+    expect(calcGiftTax(input([fund], [prior({ giftTaxTimeBarred: true })], ineligible)).finalTax).toBe(0);
+  });
+});
