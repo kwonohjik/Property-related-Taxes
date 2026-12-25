@@ -55,6 +55,7 @@ import { lthdConversionHoldingNote } from "./lthd-conversion-display";
 import { preDeemedAcqDateNote, preDeemedAcqPriceNote, preDeemedDetailOfCard } from "./pre-deemed-purchase-filing-note";
 import { purchasedPartParentIdOf } from "@/lib/tax-engine/general-building-share-id";
 import { aggregateEstimatedDisplay } from "./aggregate-estimated-display";
+import { propertyLumpDeductionNote } from "./lump-deduction-note";
 import { summarizeSplitGain } from "@/lib/tax-engine/transfer-tax-split-display";
 import { splitAcqBasisFormula } from "@/lib/tax-engine/transfer-tax-split-display";
 import { splitAcqBasisView } from "@/lib/tax-engine/transfer-tax-split-display";
@@ -151,6 +152,8 @@ export function buildAggregateRows(
   // 취득가액 행 주석: 영 §163⑨ 단서 1호·2호 채택값(D1-4·D2-4) — 단건 신고서(`FilingFormTableHelpers` split 분기)와 같은 leaf·같은 문구.
   //   종전엔 합산 신고서에만 없어 취득가액 칸이 평가액이 아닌 채택값인데 그 이유가 보이지 않았다(2026-10-11 #11).
   const acqNotes: Record<string, string> = {};
+  // 필요경비 행 고지: 추계 자산의 자본적지출·양도비는 개산공제로 갈음되어 빠지지 않는다 — 단건 신고서와 같은 문장.
+  const expRoseNotes: Record<string, string> = {};
   const acqDateNotes: Record<string, string> = {};
   /**
    * §102② 양도차손 통산 행 — 서식(별지 제84호 부표1)에는 이 행이 없어, 종전에는 「감면후 소득금액」
@@ -240,6 +243,8 @@ export function buildAggregateRows(
     setNum("transferPrice", col, p.transferPrice);
     setNum("acquisitionPrice", col, displayAcq);
     setNum("expenses", col, displayExp);
+    const lumpNote = propertyLumpDeductionNote(p);
+    if (lumpNote) expRoseNotes[col] = lumpNote;
 
     // 양도차익 / 비과세 / 과세대상 (자산별 역산)
     // 비과세 자산은 엔진 transferGain=0 → exemptGrossGain echo 사용 (전액 비과세 → 과세대상 0).
@@ -565,7 +570,7 @@ export function buildAggregateRows(
     ["residencePeriod", "거주기간", { separatorAfter: true }],
     ["transferPrice", "양도가액"],
     ["acquisitionPrice", "취득가액", Object.keys(acqNotes).length > 0 ? { notes: acqNotes } : undefined],
-    ["expenses", "필요경비", { separatorAfter: true }],
+    ["expenses", "필요경비", { separatorAfter: true, ...(Object.keys(expRoseNotes).length > 0 ? { roseNotes: expRoseNotes } : {}) }],
     ["transferGain", "전체 양도차익"],
     ["exemptGain", "비과세 양도차익"],
     ["taxableGain", "과세대상 양도차익", { separatorAfter: true }],
