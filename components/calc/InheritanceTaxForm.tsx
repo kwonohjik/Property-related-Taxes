@@ -567,6 +567,9 @@ export function InheritanceTaxForm() {
           paymentInKindEnabled={form.paymentInKindEnabled}
           paymentInKindIneligibleAmount={form.paymentInKindIneligibleAmount}
           paymentInKindRequestedAmount={form.paymentInKindRequestedAmount}
+          paymentInKindApplicationDate={form.paymentInKindApplicationDate}
+          lateFilingDate={form.lateFilingDate}
+          isUnfiled={form.isUnfiled}
           paymentInKindSecurities={{
             enabled: form.paymentInKindSecEnabled,
             itemId: form.paymentInKindSecItemId,

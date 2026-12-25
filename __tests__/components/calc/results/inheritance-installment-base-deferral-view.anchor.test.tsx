@@ -59,7 +59,7 @@ const wire = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const amountOf = (testId: string) => parseAmount(screen.getByTestId(testId).textContent ?? "");
 const derivedArgs = (result: InheritanceTaxResult, items: EstateItem[]) => ({
   result, heirs: HEIRS, estateItems: items, deathDate: DEATH, decedentType: "resident" as const,
-  installmentEnabled: false, paymentInKindEnabled: false, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "",
+  installmentEnabled: false, paymentInKindEnabled: false, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "", paymentInKindApplicationDate: "", lateFilingDate: "", isUnfiled: false,
 });
 
 describe("B 50% 문화유산 — 분납 카드", () => {

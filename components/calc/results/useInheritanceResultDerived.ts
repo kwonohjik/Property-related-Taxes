@@ -39,8 +39,10 @@ interface DerivedArgs {
   paymentInKindEnabled: boolean;
   paymentInKindIneligibleAmount: string;
   paymentInKindRequestedAmount: string;
-  /** 유가증권 수납가액 입력 — 물납 신청일(§73④ 적용 시기)만 읽는다 */
-  paymentInKindSecurities?: { enabled: boolean; applicationDate: string };
+  /** 물납 신청일(빈칸 가능)·기한 후 신고일 — 물납 요건·한도의 적용 시기 */
+  paymentInKindApplicationDate: string;
+  lateFilingDate: string;
+  isUnfiled: boolean;
 }
 
 export function useInheritanceResultDerived({
@@ -55,7 +57,9 @@ export function useInheritanceResultDerived({
   paymentInKindEnabled,
   paymentInKindIneligibleAmount,
   paymentInKindRequestedAmount,
-  paymentInKindSecurities,
+  paymentInKindApplicationDate,
+  lateFilingDate,
+  isUnfiled,
 }: DerivedArgs) {
   // §67④ 9개월 — 엔진 결과 echo를 쓴다(별지9호·PDF와 같은 값)
   const foreignAddressHeir = result.foreignAddressHeir;
@@ -66,10 +70,8 @@ export function useInheritanceResultDerived({
   // 별지9호 ㊸ 물납액 (§73) — min(희망액, 허용한도). 화면 카드·⑧ 검증과 동일 헬퍼(단일 진실).
   // 기준 = 결정세액 − §74 징수유예(inheritancePayableBaseTax). 요건 미충족이면 신고서 ㊸에 물납액을 찍지 않는다 (IG-081).
   // ㊸은 분납 기준에서도 뺀다(§70①6호 — 분납 카드·㊹·split-payment 인쇄 게이트).
-  const secEnabled = paymentInKindSecurities?.enabled ?? false;
-  const secDate = paymentInKindSecurities?.applicationDate ?? "";
   const paymentInKindFiling = useMemo(() => {
-    const when = { paymentInKindSecEnabled: secEnabled, paymentInKindApplicationDate: secDate, deathDate, decedentType, foreignAddressHeir };
+    const when = { paymentInKindApplicationDate, lateFilingDate, isUnfiled, deathDate, decedentType, foreignAddressHeir };
     return {
       applicationDate: inheritancePaymentInKindApplicationDate(when),
       ...inheritancePaymentInKindFiling(result, estateItems ?? [], {
@@ -79,7 +81,7 @@ export function useInheritanceResultDerived({
         ...when,
       }),
     };
-  }, [paymentInKindEnabled, estateItems, result, paymentInKindIneligibleAmount, paymentInKindRequestedAmount, secEnabled, secDate, deathDate, decedentType, foreignAddressHeir]);
+  }, [paymentInKindEnabled, estateItems, result, paymentInKindIneligibleAmount, paymentInKindRequestedAmount, paymentInKindApplicationDate, lateFilingDate, isUnfiled, deathDate, decedentType, foreignAddressHeir]);
   const paymentInKindFilingAmount = paymentInKindFiling.amount;
 
   // 현재 결과뷰에 실제 렌더되는 leaf id (각 섹션 렌더 가드와 1:1 — 설계 §1)

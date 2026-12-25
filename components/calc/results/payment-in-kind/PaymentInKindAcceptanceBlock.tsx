@@ -84,6 +84,7 @@ export function PaymentInKindAcceptanceBlock({
   requestedTax,
   requestedFromLimit,
   payableByStock,
+  payableByStockLaw = TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_CAP,
   inputs,
 }: {
   result: Pick<InheritanceTaxResult, "valuationResults">;
@@ -94,6 +95,8 @@ export function PaymentInKindAcceptanceBlock({
   requestedFromLimit: boolean;
   /** 고른 종목이 비상장주식일 때 그 주식으로 낼 수 있는 상한(상증령 §73④). 한도가 없으면 undefined */
   payableByStock: number | undefined;
+  /** 그 상한의 근거 — 기본 상증령 §73④ */
+  payableByStockLaw?: string;
   inputs: PaymentInKindAcceptanceInputs;
 }) {
   const item = estateItems.find((i) => i.id === inputs.itemId);
@@ -171,7 +174,7 @@ export function PaymentInKindAcceptanceBlock({
       />
       {cappedByUnlisted && (
         <Row
-          label={`그중 비상장주식으로 낼 수 있는 금액 (${TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_CAP})`}
+          label={`그중 비상장주식으로 낼 수 있는 금액 (${payableByStockLaw})`}
           value={formatKRW(payableByStock)}
         />
       )}
