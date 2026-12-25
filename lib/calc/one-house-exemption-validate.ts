@@ -33,6 +33,7 @@ import { rightDisposalYearsLabel } from "./one-house-era-labels";
 import { memberOriginErrors } from "./right-member-origin-scope";
 import { originalMemberFactErrors } from "./right-member-origin-scope";
 import { inheritedPresaleRightFactErrors } from "./inherited-presale-right-facts";
+import { coInheritedRightShareErrors } from "./inherited-presale-right-facts";
 import {
   judgmentHouseCountExclusionReductions,
   judgmentLegacyCountExclusionCount,
@@ -350,6 +351,8 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
   }
   // 상속 분양권 피상속인 취득일 — ④가 싣는 행이면 늘(§89②·§104⑦ 공용 날짜라 양도 자산 게이트가 없다).
   for (const e of inheritedPresaleRightFactErrors(form.presaleRights ?? [])) errors.push(err(e.field, e.message));
+  // SR1225-06 — 공동상속 권리의 상속지분 지위 미선택(계산기와 같은 leaf · 다주택 중과 판정 메뉴도 이 검증을 탄다)
+  for (const e of coInheritedRightShareErrors(form.presaleRights ?? [])) errors.push(err(e.field, e.message));
 
   /**
    * §89② 3년 초과 예외 — 필수 입력 (P6-a에서 계산기 ⑧에서 **이관**).

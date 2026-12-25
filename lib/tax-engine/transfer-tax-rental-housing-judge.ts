@@ -402,10 +402,12 @@ export function surchargeDeemingHouseCount(
   parsedRates: ParsedRates,
   generalHouseAcquisitionDate: Date | undefined,
   count: number,
+  /** SR1225-45 — 재고주택을 뺀 의제 재판정. ⑳ 구성도 비과세와 같은 판정(재고 제외)으로 본다 */
+  inventoryExcluded = false,
 ): number {
   const restore = rentalUnitsToRestore({
-    // 중과 쪽 ⑳ 구성 판정은 재고주택을 일반 행으로 본다(R1 — 중과 주택 수 불변)
-    effectiveInput: withoutInventoryHouseFlags(workingInput),
+    // 중과 쪽 ⑳ 구성 판정은 재고주택을 일반 행으로 본다(R1 — 중과 주택 수 불변). SR1225-45 재판정만 표지를 살린다
+    effectiveInput: inventoryExcluded ? workingInput : withoutInventoryHouseFlags(workingInput),
     parsedRates,
     generalHouseAcquisitionDate,
     judgeHouseCount: count,

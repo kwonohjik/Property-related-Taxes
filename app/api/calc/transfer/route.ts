@@ -31,6 +31,7 @@ import { CURRENT_LAW_REVISION_LEVEL } from "@/lib/tax-engine/data/amendment-2027
 import {
   propertySchema as inputSchema,
 } from "@/lib/api/transfer-tax-schema";
+import { refinePresaleRightValues } from "@/lib/api/transfer-tax-schema-presale-right-refines";
 import { buildTransferEngineInput } from "./engine-input";
 import { substituteRelatedPartyPrice } from "./related-party-price-substitution";
 import { BUYER_PAID_TAX_MESSAGES, isBuyerPaidTaxRequested } from "@/lib/calc/buyer-paid-tax-scope";
@@ -60,6 +61,9 @@ function okJson<T extends object>(body: { data: T }) {
 // ============================================================
 // POST handler (⑫-2, ⑫-3)
 // ============================================================
+
+/** SR1225-43 — 가액기준 지역 권리의 가액은 계산기 · 다주택 중과 판정 메뉴에서만 묻는다(1주택 판정 메뉴는 같은 `propertySchema`를 쓰므로 여기서 덧붙인다). */
+const singleInputSchema = inputSchema.superRefine(refinePresaleRightValues);
 
 export async function POST(request: NextRequest) {
   // 단계 0: Rate Limiting — 분당 30회 (C6)
@@ -92,7 +96,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 단계 2: Zod 검증
-  const parsed = inputSchema.safeParse(body);
+  const parsed = singleInputSchema.safeParse(body);
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
     for (const issue of parsed.error.issues) {

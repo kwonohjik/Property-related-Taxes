@@ -505,6 +505,8 @@ export function HousesListSection({
         // 판정 메뉴는 확인 토글을 두지 않는다 → 평문 「없음」(S10-9). 계산기는 ⑧ 관문이라 그대로 둔다.
         onConfirmedChange={judgmentMenu ? undefined : (v) => onChange({ householdNoPresaleRightsConfirmed: v })}
         transferDate={form.transferDate}
+        // SR1225-43 — 계산기 · 다주택 중과 판정 메뉴(1주택 판정 메뉴는 `hideSurchargeInputs`)
+        askRightValue={!hideSurchargeInputs}
       />
 
       {/* ── 양도 주택 자체 중과배제 특례 (2주택 이상 — §167의3①·§167의10①2호) ──

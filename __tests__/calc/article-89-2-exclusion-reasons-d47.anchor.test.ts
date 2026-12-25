@@ -31,7 +31,7 @@ function menu(o: { houseAcq: string; transfer: string; rights: Right[]; houses?:
       contractTotalPrice: "800000000",
       asset: { assetKind: "housing", acquisitionDate: o.houseAcq, residenceInputMode: "direct", residencePeriodMonthsAsset: "24" },
       houses: o.houses ?? [],
-      presaleRights: o.rights.map((r, i) => ({ id: `r${i}`, region: "non_capital", ...r })),
+      presaleRights: o.rights.map((r, i) => ({ id: `r${i}`, region: "non_capital", rightValue: "500000000", /* SR1225-43 — 가액기준 지역 권리는 가액이 필수(3억 초과라 결론 불변) */ ...r })),
     } as unknown as RulingCase["form"],
   };
 }

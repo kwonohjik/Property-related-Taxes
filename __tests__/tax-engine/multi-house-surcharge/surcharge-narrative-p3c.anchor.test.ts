@@ -192,7 +192,8 @@ describe("MHS2612-MS-53 count detail 문구", () => {
 
   it("[ND-6] 양도 주택이 소형 신축 → exclusion backstop의 exclusionReasons detail에 전용·취득가", () => {
     const { n, headline } = narrate(input([smallNew("selling"), house("h2", GANGNAM), house("h3", GANGNAM)], { transferDate: new Date("2025-06-01") }));
-    const detail = "소형 신축/미분양 특례 (전용 59㎡, 취득가 500,000,000, 준공일 2024-03-01)";
+    // SR1225-100 — 배제 쪽 문장에만 근거(12호 양도 주택을 뺀 2주택 → §167의10①12호)
+    const detail = "소형 신축/미분양 특례 (전용 59㎡, 취득가 500,000,000, 준공일 2024-03-01) — 중과 배제 (소득세법 시행령 §167의10①12호)";
     expect(headline.exclusionReasons.map((e) => e.detail)).toEqual([detail]);
     expect(step(n, "exclusion").sentences[0]).toBe(`${detail}.`);
   });
@@ -326,7 +327,7 @@ describe("MHS2612-MS-43 1세대 아님 반사실 설명 (NR-Q4)", () => {
   it("[NR-Q4-14] 문화유산 OFF → 반사실을 돌리지 않는다(excluded) — 1세대 문장 없음", () => {
     const { off } = negative([house("selling", GANGNAM, { isCulturalHeritage: true }), house("h2", SEOCHO)]);
     expect(off.n.stage).toBe("excluded");
-    expect(step(off.n, "exclusion").sentences[0]).toBe("국가유산(문화재) 주택.");
+    expect(step(off.n, "exclusion").sentences[0]).toBe("국가유산(문화재) 주택 (소득세법 시행령 §167의10①2호)."); // SR1225-100 — 2주택은 §167의3①6호 준용
   });
 });
 

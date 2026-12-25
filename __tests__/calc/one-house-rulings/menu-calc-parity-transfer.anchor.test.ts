@@ -86,7 +86,9 @@ function neutralFill(t: TransferFormData): TransferFormData {
         }
       : a,
   );
-  return { ...t, assets } as TransferFormData;
+  // SR1225-43 — 가액기준 지역 권리는 계산기가 가액을 요구한다. 3억 초과(5억)는 종전 미입력과 같이 주택 수에 넣는 값이라 결론을 바꾸지 않는다.
+  const presaleRights = (t.presaleRights ?? []).map((r) => ({ ...r, rightValue: r.rightValue || "500000000" }));
+  return { ...t, assets, presaleRights } as TransferFormData;
 }
 
 /** 중과 메뉴 「양도 주택이 장기임대주택(§167의3①2호)」 선언 — 같은 store라 핸드오프로 계산기에 실린다. */

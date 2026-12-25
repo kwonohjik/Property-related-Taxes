@@ -26,6 +26,8 @@ import {
 import { houseRowIsValueCriteria } from "./surcharge-price-criteria";
 import { sellingTransferStdPriceRequired } from "./surcharge-price-criteria";
 import { surchargeJudgmentDateInScope } from "./surcharge-price-criteria";
+import { presaleRightValueErrors } from "./surcharge-price-criteria";
+import { householdFactsKindOfForm } from "./household-facts-asset";
 import { housesOwnedAtTransfer } from "./household-house-count";
 import { spouseHoldingUnansweredIndexes } from "./spouse-holding-scope";
 import { spouseHoldingUnansweredMessage } from "./spouse-holding-scope";
@@ -83,6 +85,8 @@ function surchargeRosterIssues(form: OneHouseJudgmentFormData, oneHouse: Errors)
     if (rowsWithError.has(String(i)) || !owned.has(form.houses[i])) continue;
     out.push(err(`houses.${i}.spouseHeldAtTransfer`, spouseHoldingUnansweredMessage(`보유 주택 ${i + 1}`)));
   }
+  // SR1225-43 — 가액기준 지역 권리의 가액(계산기 ⑧ · ⑫와 같은 술어). 1주택 판정 메뉴는 묻지 않는다.
+  for (const e of presaleRightValueErrors(form.presaleRights ?? [], householdFactsKindOfForm(form), form.transferDate)) out.push(err(e.field, e.message));
   // MHS2612-MS-58 — 조합원입주권 양도에는 양도 주택 전용 칸이 닫힌다(⑤ `Step2`의 `judgmentSaleIsHousing` 게이트·④와 같은 술어).
   if (judgmentSaleIsHousing(form)) {
     for (const issue of collectSellingHouseSurchargeIssues(form)) out.push(err(issue.field ?? "sellingHouseExclusion", issue.message));

@@ -479,6 +479,7 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
     // #16 — ⑥·⑦·⑧ 2중첩 고지 플래그도 서브엔진이 의제와 함께 판정한다.
     | "deemedRestsOnInheritedExclusion"
     | "mergeRestsOnInheritedExclusion" // SR1225-61 — 위와 같다(서브엔진이 의제와 함께 판정)
+    | "deemedRestsOnInventoryExclusion" // SR1225-45 — 위와 같다
     // E-14e·f — 구 8호·구 §167의11①1호 판정도 엔진이 한다(겸용 서브엔진이 `asset.temporaryTwoHouse`로 판정).
     | "oldClause8TemporaryTwoHouse"
     | "rightDeemingCitedByOldClause1"
