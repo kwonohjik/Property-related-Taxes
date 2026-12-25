@@ -155,6 +155,17 @@ export function sellingSmallNewHouseSectionVisible(form: TransferFormData, opts:
   return !!form.sellingHouseExclusion?.smallNewHouseDeclared || sellingSmallNewHouseCheckInScope(form, opts);
 }
 
+/**
+ * SR1225-26(결정 Q-12) — ⑤ 겸용주택 12호 안내 노출. 겸용의 전용면적·취득가액을 주택분으로 볼지 전체로 볼지 밝힌 자료를 찾지 못해 칸을 열지 않는다
+ * (④·⑧은 `isHouseSale`이 겸용을 빼 이미 다루지 않는다). 범위는 일반 주택에서 12호 칸이 열리는 범위와 같다.
+ */
+export function sellingMixedSmallNewHouseNoticeVisible(form: TransferFormData, opts: SellingFactsScopeOpts): boolean {
+  const v = householdFactsFormView(form);
+  const asset = v.assets?.[0];
+  if (!asset?.isMixedUseHouse) return false;
+  return sellingSmallNewHousePayloadInScope({ ...asset, isMixedUseHouse: false }, v.transferDate) && sellingFactsQuestionScope(form, opts);
+}
+
 /** 9호 근거 조문 문구 — 주택 1 + 권리 1 세대는 §167의11①9호 단서, 그 밖의 2주택은 §167의10①9호 단서(검토 P-07-L06·L07) */
 export function smallHouseZoneBasis(form: TransferFormData): string {
   const v = householdFactsFormView(form);

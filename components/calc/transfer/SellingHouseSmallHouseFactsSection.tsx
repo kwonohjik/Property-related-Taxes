@@ -10,6 +10,7 @@
  * 노출은 `selling-house-12ho-9ho.ts`의 술어 하나다(⑤·④·⑧ 3중 패턴):
  *  - 9호 블록 = `sellingRedevZoneQuestionInScope` — 결론에 쓰이는 세대·양도(주택+권리 ≥ 2 · 조정대상지역 · 계산기는 창 밖)
  *  - 12호 블록 = `sellingSmallNewHouseSectionVisible` — 토글이 켜져 있으면 늘 보인다(끌 화면을 남긴다)
+ *  - 겸용주택(SR1225-26) = 12호 입력 칸 대신 안내(`sellingMixedSmallNewHouseNoticeVisible`). 켜진 선언은 토글로 끌 수 있다
  *
  * 정책: ToggleCard/RadioCardGroup/CurrencyInput/DecimalInput/DateInput 전용 · OFF 시 onChange 직접 patch(useEffect 미러링 금지)
  *      · placeholder에 숫자 예시를 넣지 않는다(형식 설명은 hint).
@@ -24,9 +25,11 @@ import { DateInput } from "@/components/ui/date-input";
 import {
   sellingHouseApartmentAskedHere,
   sellingHouseApartmentFact,
+  sellingMixedSmallNewHouseNoticeVisible,
   sellingRedevZoneQuestionInScope,
   sellingSmallNewHouseSectionVisible,
 } from "@/lib/calc/selling-house-12ho-9ho";
+import { householdFactsFormView } from "@/lib/calc/household-facts-view";
 import { effectiveSellingUrbanLife } from "@/lib/calc/tax-incentive-rental-scope";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -49,7 +52,18 @@ interface Props {
 
 /** 이 섹션이 렌더되는가 — `HousesListSection`이 마운트 게이트로 같은 술어를 쓴다 */
 export function sellingSmallHouseFactsSectionVisible(form: TransferFormData, judgmentMenu: boolean): boolean {
-  return sellingRedevZoneQuestionInScope(form, { judgmentMenu }) || sellingSmallNewHouseSectionVisible(form, { judgmentMenu });
+  const opts = { judgmentMenu };
+  return sellingRedevZoneQuestionInScope(form, opts) || sellingSmallNewHouseSectionVisible(form, opts) || sellingMixedSmallNewHouseNoticeVisible(form, opts);
+}
+
+/** SR1225-26(결정 Q-12) — 겸용주택은 12호를 판정하지 않는다 */
+function MixedSmallNewHouseNotice() {
+  return (
+    <p className="text-caption text-muted-foreground" data-testid="selling-small-new-house-mixed-notice">
+      겸용주택은 이 화면에서 12호를 판정하지 않습니다 — 확인 필요. 소형 신축주택·준공 후 미분양주택({MULTI_HOUSE.SMALL_NEW_HOUSE_12_A_B})의 전용면적·취득가액을 주택
+      부분과 건물 전체 중 어느 쪽으로 보는지 밝힌 자료를 찾지 못해 12호는 적용하지 않고 계산합니다.
+    </p>
+  );
 }
 
 export function SellingHouseSmallHouseFactsSection({ form, onChange, judgmentMenu }: Props) {
@@ -58,6 +72,7 @@ export function SellingHouseSmallHouseFactsSection({ form, onChange, judgmentMen
   const opts = { judgmentMenu };
   const zoneOpen = sellingRedevZoneQuestionInScope(form, opts);
   const smallOpen = sellingSmallNewHouseSectionVisible(form, opts);
+  const isMixed = householdFactsFormView(form).assets?.[0]?.isMixedUseHouse === true;
   const apartmentHere = sellingHouseApartmentAskedHere(v);
   const declaredApartment = sellingHouseApartmentFact(v) === true && effectiveSellingUrbanLife(v) !== true;
 
@@ -89,6 +104,12 @@ export function SellingHouseSmallHouseFactsSection({ form, onChange, judgmentMen
         </ToneCard>
       )}
 
+      {!smallOpen && sellingMixedSmallNewHouseNoticeVisible(form, opts) && (
+        <ToneCard tone="rose">
+          <MixedSmallNewHouseNotice />
+        </ToneCard>
+      )}
+
       {smallOpen && (
         <ToggleCard
           variant="card"
@@ -112,6 +133,9 @@ export function SellingHouseSmallHouseFactsSection({ form, onChange, judgmentMen
           title={`소형 신축주택·준공 후 미분양주택 (${MULTI_HOUSE.SMALL_NEW_HOUSE_12_A_B})`}
           description="양도하는 주택이 가목(소형 신축주택) 또는 나목(수도권 밖 준공 후 미분양주택)이면 중과 대상에서 빠집니다"
         >
+          {isMixed ? (
+            <MixedSmallNewHouseNotice />
+          ) : (
           <div className="space-y-2 pt-1">
             <div className="space-y-1">
               <CurrencyInput
@@ -167,6 +191,7 @@ export function SellingHouseSmallHouseFactsSection({ form, onChange, judgmentMen
               갖췄는지 확인하세요
             </p>
           </div>
+          )}
         </ToggleCard>
       )}
     </div>
