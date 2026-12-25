@@ -27,6 +27,7 @@ import { priorGiftsDateError } from "./prior-gift-date-rule";
 import { inheritancePriorGiftsTaxBaseError } from "./prior-gift-tax-base-rule";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
 import { cohabitShareIssue } from "./inheritance-required-inputs";
+import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type {
@@ -150,7 +151,8 @@ export function validateInheritanceTaxInput(
     familyBusinessMultiDoneeAutoTaxBase(input.creditInput?.priorGifts)
   )
     return FAMILY_BUSINESS_MULTI_DONEE_MESSAGE;
-  if (input.estateItems.length === 0) return "상속재산을 1개 이상 입력하세요.";
+  const emptyEstateErr = emptyEstateIssue(input.estateItems.length, input.presumedItems);
+  if (emptyEstateErr) return emptyEstateErr;
 
   // ⑧ 장례비 음수 가드 (상증령 §9②) — Zod min(0) 통과 후에도 방어적 검증
   if (input.funeralExpense < 0) return "일반 장례비는 0원 이상이어야 합니다.";
