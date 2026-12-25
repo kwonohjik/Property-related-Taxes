@@ -33,6 +33,7 @@ import { nonPayerAllocationIssues } from "./inheritance-required-inputs";
 import { reportedTaxBaseIssue } from "./inheritance-reported-filing";
 import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
@@ -294,6 +295,8 @@ export function validateInheritanceTaxInput(
   // §15 상속추정 시기 — ⑫ superRefine·단계 진행 게이트와 같은 술어
   const presumedEraErr = presumedEraIssue(input.deathDate, input.presumedItems?.length ?? 0);
   if (presumedEraErr) return presumedEraErr;
+  const presumedHeirErr = presumedWithoutHeirIssue(input.presumedItems, input.heirs, input.deathDate);
+  if (presumedHeirErr) return presumedHeirErr;
   const passbookErr = passbookEchoIssue(input.deathDate, input.presumedItems);
   if (passbookErr) return passbookErr;
   if (input.presumedItems) {

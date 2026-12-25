@@ -406,7 +406,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           <ToggleCard
             tone="rose"
             title="§27 세대생략 할증 대상 — 자녀를 건너뛴 직계비속 유증(손자녀 등)"
-            description="ON 시: 산출세액 × (유증분 / 과세가액) × 30% (미성년+20억 초과 40%) 할증 자동 산출"
+            description="ON 시: 산출세액 × (받은 재산 / 과세가액) × 30% (미성년+20억 초과 40%) 할증 자동 산출"
             checked={heir.isGenerationSkipBeneficiary ?? false}
             onCheckedChange={(v) =>
               set({
@@ -521,7 +521,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
                 <strong>{autoIsMinor ? "예 (미성년)" : "아니오 (성년)"}</strong>)
                 {autoIsMinor && (
                   <span className="ml-1 text-rose-700 dark:text-rose-400">
-                    — 과세표준 20억 초과 시 40% 할증 적용
+                    — 받은 상속재산이 20억원을 넘으면 40% 할증 적용
                   </span>
                 )}
               </p>
@@ -556,7 +556,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
                 tone="rose"
                 size="sm"
                 title="미성년자 (생년월일 미입력 — 수동 지정)"
-                description="과세표준 20억 초과 시 40% 할증. 생년월일 입력 시 자동 판정으로 전환됩니다."
+                description="받은 상속재산이 20억원을 넘으면 40% 할증. 생년월일 입력 시 자동 판정으로 전환됩니다."
                 checked={heir.isMinorOverride === true}
                 onCheckedChange={(v) =>
                   set({ isMinorOverride: v ? true : undefined })

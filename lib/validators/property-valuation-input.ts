@@ -73,6 +73,7 @@ export {
 } from "./estate-item-schema";
 import { heirAllocationSchema, estateItemSchema } from "./estate-item-schema";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
+import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 
 // ============================================================
 // 저가·고가 양도 증여의제 판정 스키마 (상증법 §35)
@@ -605,6 +606,8 @@ export const inheritanceTaxInputSchema = z.object({
   // §15 상속추정 시기 — ⑧ validateInheritanceTaxInput과 같은 술어(presumedEraIssue)
   const presumedEraErr = presumedEraIssue(d.deathDate, d.presumedItems?.length ?? 0);
   if (presumedEraErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: presumedEraErr });
+  const presumedHeirErr = presumedWithoutHeirIssue(d.presumedItems, d.heirs, d.deathDate);
+  if (presumedHeirErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: presumedHeirErr });
   const passbookErr = passbookEchoIssue(d.deathDate, d.presumedItems);
   if (passbookErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: passbookErr });
   // §15 확인 금액 상한·1년 이내분 — ⑧ validatePresumedItem·단계 진행과 같은 술어
