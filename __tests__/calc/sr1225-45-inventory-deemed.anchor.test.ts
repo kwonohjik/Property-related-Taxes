@@ -147,3 +147,45 @@ describe("SR1225-45 겸용주택 × 재고주택 × 권리 — 단건과 같은 
     expect(await mixed({ rights: [r] })).toEqual({ type: "none", n: 2, reasons: ["right_holding_one_house"], housingRate: "104-1-1", notice: false });
   });
 });
+
+/**
+ * A2-V8 — 두 번째 판정의 §89② 게이트. 재고주택을 빼도 주택과 권리를 함께 보유해 §89②로 비과세가 꺼진 세대는 의제가 서지 않는다
+ * (재고 1 + 신규 주택 2025-01-10 + 승계 조합원입주권 2024-05-01 — 재고를 빼도 주택 2 + 권리 1).
+ * 겸용 경로는 첫 판정이 막혀도 두 번째 판정으로 가므로 이 보호가 두 번째 판정의 게이트 한 줄뿐이다. 단건도 같은 시료로 묶어 두 경로의 게이트를 같이 고정한다.
+ * 양도 주택은 2012-04-01 취득이라 세율 중과는 부칙(2008.12.26.) §14①로 빠지고 장기보유특별공제 배제만 남는다 — 중과 판정이 풀리면 공제가 살아 총액이 줄어든다.
+ */
+describe("SR1225-45 §89②로 막힌 세대 — 두 번째 판정도 의제를 세우지 않는다", () => {
+  const MIXED = {
+    isMixedUseHouse: true, mixedCommercialBaseArea: "99999", residentialFloorArea: "100", nonResidentialFloorArea: "60", mixedUseTotalLandArea: "200", buildingFootprintArea: "100",
+    mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000", mixedTransferCommercialBuildingPrice: "100000000",
+    mixedAcqHousingPrice: "300000000", mixedAcqLandPricePerSqm: "2500000", mixedAcqCommercialBuildingPrice: "50000000",
+    mixedAcqHousingBuildingStdPrice: "50000000", mixedTransferHousingBuildingStdPrice: "100000000", mixedIsMetropolitanArea: true,
+  };
+  const o: A2Args = {
+    td: "2026-09-18", price: "2000000000",
+    houses: [row("a", { acquisitionDate: "2014-01-01", isInventoryHouse: true, inventoryBusinessKind: "real_estate_dealer" }), row("b", { acquisitionDate: "2025-01-10" })],
+    rights: [right("r", { acquisitionDate: "2024-05-01" })],
+  };
+  async function run(extra: J) {
+    const f = mkCalc({ ...o, asset: { ...A, acquisitionDate: "2012-04-01", ...extra } });
+    expect(calcErrors(f)).toEqual([]);
+    const c = await runCalc(f);
+    expect(c.status).toBe(200);
+    return c;
+  }
+  it("겸용 — 3주택 이상 중과 판정 그대로 · 배제 사유 0 · 고지 없음", async () => {
+    const c = await run(MIXED);
+    const ms: J = c.result.multiHouseSurcharge;
+    expect({
+      total: c.result.total.totalPayable, type: ms.surchargeType, n: ms.effectiveHouseCount, reasons: reasonTypes(ms),
+      notice: ((ms.warnings ?? []) as string[]).some((w) => NOTICE.test(w)),
+    }).toEqual({ total: 576_865_709, type: "multi_house_3plus", n: 4, reasons: [], notice: false });
+  });
+  it("단건 — 같은 결론", async () => {
+    const c = await run({});
+    expect({
+      total: c.totalTax, type: c.result.multiHouseSurchargeEvaluation.surchargeType, n: c.detail.effectiveHouseCount, reasons: reasonTypes(c.detail),
+      notice: c.warnings.some((w) => NOTICE.test(w)),
+    }).toEqual({ total: 668_728_500, type: "multi_house_3plus", n: 4, reasons: [], notice: false });
+  });
+});
