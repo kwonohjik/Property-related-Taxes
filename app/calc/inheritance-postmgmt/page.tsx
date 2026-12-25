@@ -15,6 +15,7 @@ import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/
 import { useSearchParams } from "next/navigation";
 
 import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { DateInput } from "@/components/ui/date-input";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { Button } from "@/components/ui/button";
@@ -217,10 +218,10 @@ function FarmingPostMgmtPageInner() {
         </div>
         <div className="space-y-1">
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-            상속세 신고기한 (§67 — 상속개시일 + 6개월)
+            상속세 신고기한 (§67)
           </label>
           <DateInput value={filingDeadline} onChange={setFilingDeadline} />
-          <p className="text-micro text-muted-foreground">이자상당액 기산일 산정용</p>
+          <p className="text-micro text-muted-foreground">이자상당액 기산일 산정용 — 상속개시일이 속하는 달의 말일부터 6개월({foreignAddressHeirCondition(inheritanceStartDate)} 9개월)</p>
         </div>
         <div className="space-y-1">
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">

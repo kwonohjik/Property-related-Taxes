@@ -30,6 +30,7 @@ import type {
   PostMgmtViolationDetail,
 } from "../types/inheritance-family-business-postmgmt.types";
 import { calcInheritanceFilingDeadline } from "../deductions/family-business-autoderive";
+import { inheritanceFilingMonths } from "../inheritance-gift-filing-era";
 import {
   calcAssetDisposalRatio,
   calcFamilyBusinessInterest,
@@ -232,6 +233,8 @@ export function buildFamilyBusinessPostMgmtMeta(args: {
   familyBusinessDetail: FamilyBusinessDeductionDetail | undefined;
   estateItems: EstateItem[] | undefined;
   deathDate: string | undefined;
+  /** 외국에 주소를 둔 상속인이 있음 — 이자상당액 기산일인 신고기한 9개월(§67④) */
+  foreignAddressHeir?: boolean;
   /** 상속개시 당시 상속세 과세표준 (가업상속공제 적용 후) — 추징 재계산 base prefill */
   baseTaxableAmount: number;
 }): FamilyBusinessPostMgmtMeta | undefined {
@@ -242,7 +245,11 @@ export function buildFamilyBusinessPostMgmtMeta(args: {
     appliedDeduction: familyBusinessDetail.deduction,
     baseTaxableAmount,
     deathDate,
-    filingDeadline: calcInheritanceFilingDeadline(deathDate),
+    // 가업상속공제는 거주자의 사망에만 적용된다 — 9개월은 외국 주소 상속인일 때뿐이다
+    filingDeadline: calcInheritanceFilingDeadline(
+      deathDate,
+      inheritanceFilingMonths({ decedentType: "resident", foreignAddressHeir: args.foreignAddressHeir }),
+    ),
     ofzExemptionActive: familyBusinessDetail.ofzExemptionActive ?? false,
     usedDirectInput: familyBusinessDetail.usedDirectInput,
     inheritedAssets: (estateItems ?? [])

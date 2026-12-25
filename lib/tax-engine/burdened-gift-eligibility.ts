@@ -9,6 +9,9 @@
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { capitalizeAnnualRentAt } from "./valuation/rental-conversion-rate";
 import { scaleBurdenedGiftInfo, computeMortgageValuation } from "./burdened-gift-valuation";
+import { surchargeTransitionClause } from "./legal-codes/surcharge-transition";
+import { transitionItemCitation } from "./legal-codes/surcharge-transition";
+import { format } from "./utc-date";
 import type { BurdenedGiftInfo } from "./types/transfer-burdened-gift.types";
 
 
@@ -138,18 +141,28 @@ export function assertBurdenedGiftEligible(args: {
  * (2022.5.9. 이전 · 2026.5.10. 이후)에 엔진이 실제로 중과를 적용한 결과에도 같은 문구가 붙어 사실과 달랐다
  * (이후 E-1 잔여 A가 부담부증여 중과를 정답으로 고정했다). 이제는 **유예가 실제로 적용된 결과**에서만 정확한 조문으로 고지한다.
  *
- * 「소득세법 시행령」 §167의10①12의2 가목(1세대 2주택) · §167의3①12의2 가목(1세대 3주택 이상) — 보유기간 2년 이상인
- * 주택으로서 「2026년 5월 9일까지 양도하는 주택」(MST 290841 원문 확인). 나·다목은 매매계약·토지거래허가 요건이라 증여와 무관하다.
+ * 근거 호는 세대의 주택 · 권리 수로 고른다(`surchargeTransitionClause` — 「소득세법 시행령」 §167의10①12의2 · §167의3①12의2 · §167의11①12호 · §167의4③6의2).
+ * 가목은 보유기간 2년 이상인 주택으로서 「2026년 5월 9일까지 양도하는 주택」(MST 290841 원문 확인)이고, 목은 2026.2.27. 신설이라 그 전 양도에는 호만 적는다.
+ * 나 · 다목(허가 신청 · 매매계약 경과조치)으로 유예된 결과에는 가목 문장을 쓰지 않는다(SR1225-91).
  *
- * 호출부가 「주택이고, 중과 대상이며, 유예가 적용된 결과」인지 판정해 부른다(`transfer-tax.ts`).
+ * 호출부가 「주택(재개발 완공 APT 포함)이고, 중과 대상이며, 유예가 적용된 결과」인지 판정해 부른다.
+ *
+ * @param basis 판정이 고른 유예 근거 목 — 경과조치 입력이 없으면 비어 있고 가목이다
  */
-export function burdenedGiftSurchargeSuspendedNotice(effectiveHouseCount: number): string {
-  const clause =
-    effectiveHouseCount >= 3
-      ? "「소득세법 시행령」 제167조의3 제1항 제12호의2 가목(1세대 3주택 이상)"
-      : "「소득세법 시행령」 제167조의10 제1항 제12호의2 가목(1세대 2주택)";
+export function burdenedGiftSurchargeSuspendedNotice(
+  surcharge: { effectiveHouseCount: number; countedRightCount?: number },
+  transferDate: Date,
+  basis: "a" | "na" | "da" | undefined,
+): string {
+  const clause = surchargeTransitionClause(surcharge.effectiveHouseCount, surcharge.countedRightCount ?? 0);
+  const ground =
+    basis === "na"
+      ? `${clause} 나목(토지거래허가 신청 경과조치)에 따라 `
+      : basis === "da"
+        ? `${clause} 다목(매매계약 경과조치)에 따라 `
+        : `${transitionItemCitation(clause, "가목", format(transferDate, "yyyy-MM-dd"))}에 따라 보유기간 2년 이상인 주택을 2026년 5월 9일까지 양도하는 경우 `;
   return (
-    `다주택 중과 한시 배제를 적용했습니다 — ${clause}에 따라 보유기간 2년 이상인 주택을 2026년 5월 9일까지 양도하는 경우 ` +
+    `다주택 중과 한시 배제를 적용했습니다 — ${ground}` +
     "「소득세법」 제104조 제7항의 중과세율을 적용하지 않고 기본 세율로 산정했습니다."
   );
 }

@@ -65,7 +65,6 @@ export function validateFamilyBusinessDates(
     | {
         heirBirthDate?: string;
         heirEngagementStartDate?: string;
-        heirCEOAppointDate?: string;
         decedentShareAcquiredDate?: string;
         decedentCEOPeriods?: Array<{ startDate: string; endDate: string }>;
       }
@@ -78,9 +77,6 @@ export function validateFamilyBusinessDates(
   }
   if (fb.heirEngagementStartDate && fb.heirEngagementStartDate > deathDate) {
     return "가업종사 시작일이 상속개시일보다 늦습니다 (§15③2호나는 상속개시일 전 종사). 날짜를 확인하세요.";
-  }
-  if (fb.heirCEOAppointDate && fb.heirCEOAppointDate < deathDate) {
-    return "대표이사 취임(예정)일이 상속개시일보다 이릅니다 (§15③2호라는 신고기한 후 2년 이내). 날짜를 확인하세요.";
   }
   // Phase 2 — 피상속인 요건 날짜 정합성 (상증령 §15③1호)
   if (fb.decedentShareAcquiredDate && fb.decedentShareAcquiredDate > deathDate) {
@@ -134,6 +130,7 @@ export function validateAdditionalFamilyBusinesses(
         additionalFamilyBusinesses?: Array<{
           operatingYears: number;
           businessValue: number;
+          estateItemIds?: string[];
           label?: string;
         }>;
       }
@@ -145,8 +142,8 @@ export function validateAdditionalFamilyBusinesses(
     if (b.businessValue > 0 && b.operatingYears < 10) {
       return `${name} — 영위 10년 미만은 가업이 아닙니다 (상증법 §18의2① 가업 정의). 영위연수를 확인하세요.`;
     }
-    if (b.operatingYears >= 10 && b.businessValue <= 0) {
-      return `${name} — 가업상속재산가액을 입력하세요. (미사용 시 추가 가업 항목을 삭제)`;
+    if (b.operatingYears >= 10 && b.businessValue <= 0 && !b.estateItemIds?.length) {
+      return `${name} — 이 가업의 재산을 고르세요. (쓰지 않으면 추가 가업 항목을 삭제)`;
     }
   }
   return null;
@@ -324,6 +321,7 @@ export function validateHeirReferences(
   estateItems: EstateItem[],
   debtItems: DebtItem[],
   presumedItems: PresumedInheritanceItem[],
+  exemptions: Array<{ ruleId: string; heirAllocations?: { heirId: string }[] }> = [],
 ): string[] {
   const heirIds = new Set(heirs.map((h) => h.id));
   const errors: string[] = [];
@@ -351,6 +349,7 @@ export function validateHeirReferences(
   checkAllocs("자산", estateItems);
   checkAllocs("채무", debtItems);
   checkAllocs("추정상속재산", presumedItems);
+  checkAllocs("비과세 재산", exemptions.map((x) => ({ ...x, id: x.ruleId })));
 
   // 대습상속(민법 §1001) 입력 검증 (2026-06-09, 결정-C) — sibling 파일 위임(800줄 정책)
   errors.push(...validateSubstituteHeirs(heirs));

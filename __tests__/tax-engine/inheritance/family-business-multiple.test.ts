@@ -180,7 +180,6 @@ describe("FB-MULTI-PHASE2 — calcFamilyBusinessDeductionPhase2 복수가업 통
       input: fb,
       estateItems: undefined,
       familyBusinessValueOverride: 100 * 억, // 주 가업 가액
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.eligible).toBe(true);
@@ -206,7 +205,6 @@ describe("FB-MULTI-PHASE2 — calcFamilyBusinessDeductionPhase2 복수가업 통
       input: fb,
       estateItems: undefined,
       familyBusinessValueOverride: 100 * 억,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.eligible).toBe(false);
@@ -220,7 +218,6 @@ describe("FB-MULTI-PHASE2 — calcFamilyBusinessDeductionPhase2 복수가업 통
       input: fb,
       estateItems: undefined,
       familyBusinessValueOverride: 100 * 억,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.multipleBusinessDetail).toBeUndefined();
@@ -238,7 +235,6 @@ describe("FB-MULTI-PHASE2 — calcFamilyBusinessDeductionPhase2 복수가업 통
       input: fb,
       estateItems: undefined,
       familyBusinessValueOverride: 100 * 억,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.multipleBusinessDetail).toBeUndefined();

@@ -16,15 +16,17 @@ const COMPARED_WITH_SEC164: readonly string[] = [
   TRANSFER.INHERITED_AFTER_DEEMED_BUILDING_MAX,
 ];
 
+const CARRYOVER_NOT_APPLIED_BASIS = `증여일 현재 평가액 — 이월과세를 적용하지 않은 계산, ${TRANSFER.INHERITED_AFTER_DEEMED}`;
+
 /**
  * 취득가액이 평가액인 자산의 괄호 문구. `gross` = 줄 금액(감가상각비 공제 전, 자본적지출 제외).
  * 채택 금액이 줄 금액과 다르면(재개발처럼 평가액이 취득가액의 일부인 결과) `undefined` — 다른 금액에 평가액 이름을 붙이지 않는다.
  */
-export function inheritedAcqBasisText(result: TransferTaxResult, gross: number): string | undefined {
+export function inheritedAcqBasisText(result: Pick<TransferTaxResult, "carryoverTaxationDetail" | "inheritedAcquisitionDetail">, gross: number): string | undefined {
   // 이월과세 B 채택 — 증여자 취득가액을 승계하지 않아 증여 당시 평가액이 취득가액이다.
   const co = result.carryoverTaxationDetail;
   if (co?.adoptedScenario === "B") {
-    return co.scenarioB.acquisitionPrice === gross ? `증여일 현재 평가액 — 이월과세를 적용하지 않은 계산, ${TRANSFER.INHERITED_AFTER_DEEMED}` : undefined;
+    return co.scenarioB.acquisitionPrice === gross ? CARRYOVER_NOT_APPLIED_BASIS : undefined;
   }
   const d = result.inheritedAcquisitionDetail;
   if (!d || d.acquisitionPrice !== gross) return undefined;
@@ -38,4 +40,19 @@ export function inheritedAcqBasisText(result: TransferTaxResult, gross: number):
   }
   if (COMPARED_WITH_SEC164.includes(d.legalBasis)) return `${valued}과 취득 당시 기준시가 중 큰 금액${incidental} — ${d.legalBasis}`;
   return `${valued}${incidental} — 취득 당시 실지거래가액으로 봄, ${TRANSFER.INHERITED_AFTER_DEEMED}`;
+}
+
+/**
+ * 재개발·재건축 원조합원 — 인가 전 분 취득가액이 상속·증여 평가액일 때의 근거 문구(단건 결과와 함께 양도 자산이 같이 읽는다).
+ * 이월과세 B의 시나리오 취득가액은 신고 단위 역산(청산금 포함)이라 인가 전 분과 비교할 수 없다 — 채택 사실로 판정한다.
+ * 부담부증여는 채무비율 안분값이라 평가액이 아니다.
+ */
+export function redevValuedBasisText(
+  result: Pick<TransferTaxResult, "redevelopmentDetail" | "transferBurdenedGiftBreakdown" | "carryoverTaxationDetail" | "inheritedAcquisitionDetail">,
+): string | undefined {
+  const d = result.redevelopmentDetail;
+  if (!d || result.transferBurdenedGiftBreakdown) return undefined;
+  const scenario = result.carryoverTaxationDetail?.adoptedScenario;
+  if (scenario) return scenario === "B" ? CARRYOVER_NOT_APPLIED_BASIS : undefined;
+  return inheritedAcqBasisText(result, d.preApproval.apportionedAcquisition);
 }

@@ -9,6 +9,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { waitForCalculationSaved } from "./_helpers/history-seed";
+import { clickAndExpectUrl } from "./_helpers/navigation";
 
 /** §40 전환사채 저가인수 — 시가 1,000,000,000 · 인수 600,000,000 → 증여이익 400,000,000 */
 async function calcConvertibleBond(page: Page) {
@@ -68,8 +69,8 @@ test.describe("증여이익 계산 — 이력", () => {
     });
     await calcConvertibleBond(page);
     await waitForCalculationSaved(page, "gift_deemed");
-    await page.getByTestId("deemed-to-wizard").click();
-    await expect(page).toHaveURL(/\/calc\/gift-tax/);
+    // 샤드의 첫 테스트가 되면 증여세 화면 첫 컴파일이 기본 5초를 넘는다 — 공용 헬퍼로 기다린다
+    await clickAndExpectUrl(page, page.getByTestId("deemed-to-wizard"), /\/calc\/gift-tax/);
 
     const handoff = await page.evaluate(() => JSON.parse((window as unknown as { __handoff: string }).__handoff));
     const src = handoff.giftItems[0].deemedSource;

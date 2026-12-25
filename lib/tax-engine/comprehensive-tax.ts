@@ -40,6 +40,7 @@ import { resolveCorporateHousingClass } from "./comprehensive-corporate-class";
 import { legacyCorporateTypeNotice } from "./comprehensive-corporate-class";
 import { rateCountExcludedCount } from "./comprehensive-rate-count-requirements";
 import { jointOwnershipWarnings } from "./comprehensive-joint-ownership";
+import { renumberExclusionTexts, section8Ref } from "./comprehensive-section8-number";
 import { housingAmendment2027Notices } from "./comprehensive-amendment-2027-notice";
 import { PERIOD_CREDIT_FIRST_YEAR, periodCreditNotices } from "./comprehensive-period-credit";
 import { housingDeduction2027Of } from "./comprehensive-basic-deduction";
@@ -164,9 +165,9 @@ export function calculateComprehensiveTax(
     otherInfo: p.otherInfo,
   }));
 
-  const aggregationExclusion = applyAggregationExclusion(
-    propertiesForExclusion,
-    assessmentDate,
+  const aggregationExclusion = renumberExclusionTexts(
+    applyAggregationExclusion(propertiesForExclusion, assessmentDate),
+    input.assessmentYear,
   );
 
   // 합산배제 의무임대기간 미충족 경고 전파 (시행령 §3① — 사후 추징 위험)
@@ -244,7 +245,7 @@ export function calculateComprehensiveTax(
     !isCorporate && s84Properties.length > 0 && normalHouseCount === 1;
   if (!isCorporate && s84Properties.length > 0 && normalHouseCount !== 1) {
     warnings.push(
-      "§8④ 1세대1주택자 의제는 일반주택 1채와 특례주택을 함께 소유한 경우에만 적용됩니다. 현재 구성은 의제 요건 미충족으로 의제는 미적용됩니다(상속주택 등 시행령 §4의3③ 주택 수 제외는 별도 적용).",
+      `${section8Ref(input.assessmentYear, "④")} 1세대1주택자 의제는 일반주택 1채와 특례주택을 함께 소유한 경우에만 적용됩니다. 현재 구성은 의제 요건 미충족으로 의제는 미적용됩니다(상속주택 등 시행령 §4의3③ 주택 수 제외는 별도 적용).`,
     );
   }
   // 1세대1주택자 취급 여부 (기본공제 §8①1호 + 세액공제 §9⑤~⑨ 공통 게이트)
@@ -691,7 +692,7 @@ export function calculateComprehensiveTax(
     );
   } else if (corporateClass === "corporate_general" || corporateClass === "corporate_public") {
     warnings.push(
-      "§9②1·2호 법인 — 시행령 §4의4②에 따라 §8③ 보유현황 신고기간에 관할세무서장에게 서류를 제출해야 합니다(최초 제출 다음 연도부터 변동이 없으면 생략 가능).",
+      `§9②1·2호 법인 — 시행령 §4의4②에 따라 ${section8Ref(input.assessmentYear, "③")} 보유현황 신고기간에 관할세무서장에게 서류를 제출해야 합니다(최초 제출 다음 연도부터 변동이 없으면 생략 가능).`,
     );
   }
 

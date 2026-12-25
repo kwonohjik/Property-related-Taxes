@@ -13,6 +13,7 @@
  * - ⑤ 신청 다음 연도부터는 변경사항이 있을 때만 변경신청 · ⑥⑦ 배우자 지분 합산.
  * - §8④2~4호 병용: 각 주택의 공동명의 1주택자가 같은 사람이어야 함 — 국세청 해석(법령 본문 아님).
  */
+import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { COMPREHENSIVE } from "@/lib/tax-engine/legal-codes/comprehensive";
@@ -52,7 +53,7 @@ export function JointOwnershipGuide({ assessmentYear }: { assessmentYear: number
           연도부터 다시 신청하지 않아도 계속 적용되며, 변동이 있으면 같은 기간에 변경신청합니다 (시행령 §5의2⑤).
         </p>
         <p>
-          <span className="font-semibold">일시적 2주택·상속주택·지방 저가주택(§8④)과 함께 적용:</span> 각 주택의
+          <span className="font-semibold">일시적 2주택·상속주택·지방 저가주택({section8Ref(assessmentYear, "④")})과 함께 적용:</span> 각 주택의
           공동명의 1주택자(납세의무자)가 같은 사람이어야 합니다 (국세청 해석 법규과-1091, 2023.4.27. ·
           부동산납세과-2128, 2025.12.11.).
         </p>

@@ -7,6 +7,7 @@
  */
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import type { ReactNode } from "react";
 
@@ -100,7 +101,7 @@ export function AggregationExcludedCard({
               <td className="py-1.5 pr-2 text-muted-foreground">
                 {step.label}
                 {step.note ? (
-                  <span className="ml-1 text-xs text-emerald-700 dark:text-emerald-400">({step.note})</span>
+                  <span className="ml-1 text-xs text-emerald-700 dark:text-emerald-400">(<FormulaText value={step.note} />)</span>
                 ) : null}
               </td>
               <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">

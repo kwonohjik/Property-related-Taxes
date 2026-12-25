@@ -14,6 +14,7 @@ import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/
 import { useSearchParams } from "next/navigation";
 
 import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { DateInput } from "@/components/ui/date-input";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -343,7 +344,7 @@ function FamilyBusinessPostMgmtPageInner() {
             <DateInput value={filingDeadline} onChange={setFilingDeadline} />
             {!filingDeadline && autoFilingDeadline && (
               <p className="text-micro text-muted-foreground">
-                자동: {autoFilingDeadline} (사망월 말일 + 6개월). 직접 입력 시 우선.
+                자동: {autoFilingDeadline} (사망월 말일 + 6개월). {foreignAddressHeirCondition(deathDate)} 9개월이니 직접 입력하세요 — 직접 입력 시 우선.
               </p>
             )}
           </div>

@@ -11,6 +11,7 @@
  */
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { lossShareOnReducible, reducibleShiftOf } from "./reducible-loss-share-core";
+import { eligibleExcessLandIncome } from "./transfer-reductions/excess-land-scope";
 import { appliedPartWiseOf, bucketsOf, reducedPartKindsOf } from "./transfer-tax-aggregate-reduction-per-clause";
 import type { AssetRecord, LossOffsetOutput } from "./transfer-tax-aggregate-helpers";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
@@ -43,6 +44,15 @@ export function netLossOnReducibleUnit(
   incomeAfterOffset: number,
   partIncomeAfterOffset: number[] | undefined,
 ): { loss: number; base: number } {
+  // 조특법 §99의2 감면대상기존주택 5년 후 차감 — 배율 초과 토지는 감면 대상이 아니라 감면 대상 소득만의 통산 전후를 본다.
+  const { splitDetail } = record.result;
+  const excluded = splitDetail?.nonBusinessLandPart?.reductionExcludedIncome ?? 0;
+  if (excluded > 0 && record.lossParts && partIncomeAfterOffset) {
+    const base = Math.max(0, record.income - excluded);
+    const after = record.lossParts.reduce(
+      (s, p, k) => s + (p.kind === "non_business_land" ? (eligibleExcessLandIncome(splitDetail, partIncomeAfterOffset[k]) ?? 0) : partIncomeAfterOffset[k]), 0);
+    return { loss: base - after, base };
+  }
   const partWise = appliedPartWiseOf(record.result);
   if (!partWise || !record.lossParts || !partIncomeAfterOffset) return { loss: record.income - incomeAfterOffset, base: record.income };
   const kinds: readonly string[] = reducedPartKindsOf(partWise);

@@ -64,6 +64,8 @@ import type { Step4Autos } from "./steps";
 // ────────────────────────────────────────────────────
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
 import {
   LATE_FILING_NOTIFIED_DESCRIPTION,
   LATE_FILING_PAYMENT_REQUIRED_NOTICE,
@@ -364,16 +366,24 @@ export function Step4({
                   familyBusiness={form.familyBusiness}
                   onChange={(v) => set({ familyBusiness: v })}
                   deathDate={form.deathDate}
+                  foreignAddressHeir={inheritanceFilingAddressOf(form).foreignAddressHeir}
                   heirs={form.heirs}
-                  mainBusinessValue={parseAmount(form.familyBusinessValue)}
+                  estateItems={farmingAllItems}
+                  decedentType={form.decedentType}
+                  usesDirectAmount={parseAmount(form.familyBusinessDirectAmount) > 0}
+                  manualBusinessValue={parseAmount(form.familyBusinessValue) || undefined}
                 />
 
                 <div className="space-y-2">
                   <CurrencyInput
-                    label="가업상속재산가액 (요건 미입력 시 직접 입력)"
+                    label="가업상속재산가액 (직접 입력)"
                     value={form.familyBusinessValue}
                     onChange={(v) => set({ familyBusinessValue: v })}
-                    hint="요건 판정 모드 미사용 시 가업재산가액 직접 입력 — 중소·중견기업 가업 (최대 600억)"
+                    hint={
+                      form.familyBusiness
+                        ? "비우면 「가업상속 재산」으로 분류한 자산에서 가업상속인이 받은 몫을 더합니다. 넣으면 이 금액을 씁니다 — 담보채무·사업무관자산을 뺀, 가업상속인이 받은 몫을 넣으세요."
+                        : "담보채무·사업무관자산을 뺀, 가업상속인이 받은 가업재산가액 (최대 600억). 다른 상속인이 받은 몫은 넣지 않습니다."
+                    }
                   />
                   {parseAmount(form.familyBusinessValue) > 0 && !form.familyBusiness && (
                     <div className="space-y-1">
@@ -405,7 +415,7 @@ export function Step4({
                     label="가업상속공제 직접 입력액 (원)"
                     value={form.familyBusinessDirectAmount}
                     onChange={(v) => set({ familyBusinessDirectAmount: v })}
-                    hint="법정 요건 생략 — 직접 확인하고 입력하는 경우만 사용"
+                    hint="법정 요건 생략 — 직접 확인하고 입력하는 경우만 사용. 가업상속인이 받은 재산에 대한 공제액입니다."
                   />
                 </div>
               </div>
@@ -560,7 +570,7 @@ export function Step4({
                 value: "on_time",
                 label: "법정기한 내 신고 (정기신고)",
                 description:
-                  "상속개시일이 속하는 달의 말일부터 6개월 이내 신고 (§67① — 비거주자 9개월 §67④) — 신고세액공제 3% 적용 · 일괄공제는 「기초공제 + 인적공제」와 5억원 중 큰 금액",
+                  `상속개시일이 속하는 달의 말일부터 6개월 이내 신고 (§67① — 피상속인이 비거주자이거나 ${foreignAddressHeirCondition(form.deathDate)} 9개월 §67④) — 신고세액공제 3% 적용 · 일괄공제는 「기초공제 + 인적공제」와 5억원 중 큰 금액`,
               },
               {
                 value: "late",
@@ -582,7 +592,7 @@ export function Step4({
             <div className="space-y-2">
               <FieldCard
                 label="기한후신고일"
-                hint="법정신고기한(상속개시일이 속한 달의 말일 + 6개월, 비거주자 9개월)이 지난 후 언제 신고했는지 — 감면율이 갈립니다"
+                hint={`법정신고기한(상속개시일이 속한 달의 말일 + 6개월, 피상속인이 비거주자이거나 ${foreignAddressHeirCondition(form.deathDate)} 9개월)이 지난 후 언제 신고했는지 — 감면율이 갈립니다`}
                 warning={lateFilingReductionRequiresPayment(form.lateFilingDate) && LATE_FILING_PAYMENT_REQUIRED_NOTICE}
               >
                 <DateInput

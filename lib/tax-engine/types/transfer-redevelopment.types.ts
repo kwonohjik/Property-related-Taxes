@@ -394,6 +394,12 @@ export interface RedevelopmentInfo {
   oneHouseAtSettlementSale?: boolean;
 
   /**
+   * 완공APT + 청산금 수령 **동시신고**에서 청산금분을 빼고 신축주택분만 계산한다(SR1225-33 — 「따로 계산」 답).
+   * 판정: `aptSettlementExclusion` (`transfer-tax-redevelopment-settlement.ts`). 청산금분은 단독신고(`receiveOnlyMode`)로 따로 계산한다.
+   */
+  settlementSeparate?: boolean;
+
+  /**
    * 인가일 기준 종전주택 보유 월수 (C-1 안전장치 a — 자동 검증용).
    *
    * 사례 36 §89①4호 가목 1세대1입주권 비과세 카드에서 입력.
@@ -726,10 +732,13 @@ export interface RedevelopmentResult {
 
   /**
    * 완공APT + 청산금 수령 동시신고에서 청산금분 양도일(소유권이전 고시일 다음날)이 신축주택 양도일과
-   * **다른 해**라 청산금분을 이 계산에서 뺐다 — `settlement` 분기는 0이다(`isAptSettlementOtherYear`).
+   * **다른 해**이거나 「따로 계산」을 골라 청산금분을 이 계산에서 뺐다 — `settlement` 분기는 0이다(`aptSettlementExclusion`).
    * 표시 계층은 청산금 분 열을 숨긴다.
    */
   settlementOtherYearExcluded?: true;
+
+  /** 위 제외의 사유가 같은 해의 「따로 계산」 답이다(SR1225-33) */
+  settlementSeparateExcluded?: true;
 
   /**
    * 청산금 수령 단독 신고 × 환산의 「소득세법」 §97②2호 단서 비교(지분 반영 · 안분 전 금액).
@@ -795,11 +804,6 @@ export interface RedevelopmentResult {
     holdingDaysFromCompletion: number;
     /** 단기세율 적용 여부 (보유 < 24개월) */
     shortTermRateApplied: boolean;
-    /** 결과 카드 표시용 세율 라벨 */
-    rateLabel:
-      | "1년 미만 70% (§104①3호 주택 본문)"
-      | "1년 이상 2년 미만 60% (§104①2호 주택)"
-      | "기본누진세율 (§55·§104①1호)";
     /** 취득가액 산정 방식 — 매매 승계만 추계 3종(계획서 redev-successor-apt-estimate Q-1 a) */
     acquisitionMethod?: "actual" | "appraisal" | "salesCase" | "converted";
     /** 추계 — 개산공제(§163⑥ · 사용승인일 당시 기준시가 × 율 · 지분 축소 후) */
@@ -810,6 +814,8 @@ export interface RedevelopmentResult {
     standardPriceAtAcquisition?: number;
     /** 환산 — §97②2호 단서 비교(가목 환산+개산공제 vs 나목 자본적지출·양도비 등) */
     necessaryExpenseSwap?: { estimatedSide: number; directSide: number; chosen: "estimated" | "direct" };
+    /** [echo · 표시 전용] 추계 본문이라 개산공제로 갈음되어 차감하지 않은 자본적지출·양도비 등. 단서 채택·0이면 없다 */
+    notDeductedExpense?: number;
     /** 감정가액·환산 · 사용승인일부터 5년 이내 — 일반 신축이면 §114의2 가산세 대상. 승계조합원에는 적용하지 않고 고지만 한다(Q-2 a) */
     penalty114_2Unapplied?: boolean;
     /**

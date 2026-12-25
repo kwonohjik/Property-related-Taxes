@@ -9,6 +9,7 @@
  *   - 자동 안분 fallback 금지 — 미입력은 검증 오류
  */
 
+import { familyBusinessInputIssues } from "./family-business-input-issues";
 import { deathDateBelowTaxFloor } from "./inheritance-required-inputs";
 import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "./inheritance-required-inputs";
 import { inheritancePre2001CorporateDoneeGift } from "./inheritance-required-inputs";
@@ -59,6 +60,7 @@ import { format } from "@/lib/tax-engine/utc-date";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { filingDeadlineFrom } from "@/lib/tax-engine/inheritance-gift-filing-era";
+import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
 import { casualtyLossDateMissing } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
@@ -286,6 +288,9 @@ export function validateInheritanceTaxInput(
   // 복수가업 추가 가업 입력 정합성 (PR-4, 상증령 §15④)
   const fbMultiErr = validateAdditionalFamilyBusinesses(input.deductionInput?.familyBusiness);
   if (fbMultiErr) return fbMultiErr;
+  // 가업상속인 미지정·재직구간 한쪽 날짜·추가 가업의 재산 (⑧↔⑫ 같은 leaf)
+  const fbIssue = familyBusinessInputIssues(input.deductionInput, input.heirs, input.estateItems, input.deathDate)[0];
+  if (fbIssue) return fbIssue.message;
   if (input.debtItems) {
     for (const di of input.debtItems) {
       const e = validateDebtItemAllocations(di);
@@ -354,6 +359,7 @@ export function validateInheritanceTaxInput(
     input.estateItems,
     input.debtItems ?? [],
     input.presumedItems ?? [],
+    input.exemptions,
   );
   if (refErrs.length > 0) return refErrs[0];
   // 상속인·수유자가 아닌 사람에게 배분 — ⑫·단계 진행과 같은 술어. 상속인 id·대습 입력 검사 뒤에 본다
@@ -405,12 +411,13 @@ export function validateInheritanceTaxInput(
     if (input.deathDate && casualtyLoss.disasterDate && casualtyLoss.disasterDate < input.deathDate) {
       return "재난은 상속개시일 이후 발생해야 합니다. (§23 — 상속개시 후 신고기한 이내)";
     }
-    // 4. 재난 발생일 ≤ 신고기한(상속개시월 말일 + 6개월 · 2009.1.1. 전 개시는 상속개시일부터 6월) (상한)
-    //    엔진 calcCasualtyLossDeduction과 같은 시기 구분(`filingDeadlineFrom`)
+    // 4. 재난 발생일 ≤ 신고기한(상속개시월 말일 + 6개월, §67④ 9개월 · 2009.1.1. 전 개시는 상속개시일부터) (상한)
+    //    엔진 calcCasualtyLossDeduction과 같은 시기 구분(`filingDeadlineFrom`)·개월 수(`inheritanceFilingMonths`)
     if (input.deathDate && casualtyLoss.disasterDate) {
       const deathDateObj = toOptionalDate(input.deathDate);
       if (deathDateObj) {
-        const filingDeadline = format(filingDeadlineFrom(deathDateObj, 6), "yyyy-MM-dd");
+        const months = inheritanceFilingMonths({ decedentType: input.decedentType, foreignAddressHeir: input.foreignAddressHeir });
+        const filingDeadline = format(filingDeadlineFrom(deathDateObj, months), "yyyy-MM-dd");
         if (casualtyLoss.disasterDate > filingDeadline) {
           return `§23 요건: 신고기한(${filingDeadline}) 이내 발생한 재난이어야 합니다.`;
         }

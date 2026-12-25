@@ -8,6 +8,11 @@
  * 설계: docs/02-design/features/inheritance-deduction-besshi-forms.engine.design.md
  */
 
+import { deductFromFamilyBusinessAsset, linkedAssetIds } from "@/lib/tax-engine/deductions/family-business-value";
+import { resolveFamilyBusinessHeirId, resolveFamilyBusinessRequirements } from "@/lib/tax-engine/deductions/family-business";
+import { ratePercent, safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import { round2 } from "@/lib/tax-engine/area-utils";
+import type { FamilyBusinessDeductionDetail } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type {
   InheritanceTaxResult,
   DebtItem,
@@ -414,25 +419,27 @@ export interface Besshi1Data {
   heirAddress?: string;
   // 마. 가업상속 재산가액
   assetRows: Besshi1AssetRow[];
+  /** 「신고서 항목 주석」 — 서식 밖에 적는다 */
+  notes?: string[];
   // 바. 신고액
   declaredAmount: number;
   appliedCap?: number;
 }
 
-/** 마. 수량(면적) 도출 — 주식: 주식수("N주"), 부동산: 면적("N㎡"). 단가 역산용 숫자도 반환. */
-function deriveFamilyBusinessQuantity(e: EstateItem): { quantity?: string; quantityNum?: number } {
+/** 마. 수량(면적) — 주식: 주식수, 부동산: 면적 */
+function familyBusinessQuantity(e: EstateItem): { quantityNum?: number; unit: "주" | "㎡" | "" } {
   // 비상장은 엔진이 평가한 모드(V1·V2)의 주식수 — 평가액과 같은 쪽을 읽는다 (U-05 후속, extractShares 단일 헬퍼)
   const shares = e.listedStockShares ?? (e.category === "unlisted_stock" ? extractShares(e) : undefined);
-  if (shares != null && shares > 0) {
-    return { quantity: `${shares.toLocaleString("ko-KR")}주`, quantityNum: shares };
-  }
-  if (e.areaSqm != null && e.areaSqm > 0) {
-    return { quantity: `${e.areaSqm.toLocaleString("ko-KR")}㎡`, quantityNum: e.areaSqm };
-  }
-  if (e.quantityCount != null && e.quantityCount > 0) {
-    return { quantity: e.quantityCount.toLocaleString("ko-KR"), quantityNum: e.quantityCount };
-  }
-  return {};
+  if (shares != null && shares > 0) return { quantityNum: shares, unit: "주" };
+  if (e.areaSqm != null && e.areaSqm > 0) return { quantityNum: e.areaSqm, unit: "㎡" };
+  if (e.quantityCount != null && e.quantityCount > 0) return { quantityNum: e.quantityCount, unit: "" };
+  return { unit: "" };
+}
+
+/** 받은 비율만큼의 수량 — 면적은 소수 둘째 자리 반올림, 주식·개수는 버림 */
+function receivedQuantity(quantity: number, part: number, whole: number, unit: string): number {
+  if (part >= whole) return quantity;
+  return unit === "㎡" ? round2(quantity * (part / whole)) : safeMultiplyThenDivide(quantity, part, whole);
 }
 
 /**
@@ -451,9 +458,25 @@ function deriveFamilyBusinessIsListed(
 }
 
 /**
- * 가업상속인 식별 — 가업자산 heirAllocations 최대 금액 수령자(C-1/C-2), 미입력 시 대표 상속인(C-3).
- * 계획: docs/00-pm/inheritance-besshi1-family-business-autofill.plan.md §4
+ * 가업상속인 식별 — ① 계산에 쓴 가업상속인(엔진 echo) → 지정한 사람(1명이면 자동) ② 요건을 입력하지 않은 방식이면 가업자산을
+ * 가장 많이 받은 사람 → 대표 상속인. 요건을 입력했는데 정해지지 않았으면 비운다(추측한 이름을 적지 않는다 — N-73).
  */
+function resolveFamilyBusinessHeirs(
+  fbd: FamilyBusinessDeductionDetail,
+  fbi: FamilyBusinessInheritanceInput | undefined,
+  familyAssets: EstateItem[],
+  heirs?: Heir[],
+): Heir[] {
+  if (!heirs || heirs.length === 0) return [];
+  const designated = fbi ? resolveFamilyBusinessHeirId(heirs, fbi.heirId) : undefined;
+  const ids = fbd.heirShare?.heirIds ?? (designated ? [designated] : []);
+  const found = ids.map((id) => heirs.find((h) => h.id === id)).filter((h): h is Heir => h !== undefined);
+  if (found.length > 0) return found;
+  const largest = resolveFamilyBusinessHeir(familyAssets, heirs);
+  return !fbi || familyAssets.some((a) => a.heirAllocations?.length) ? (largest ? [largest] : []) : [];
+}
+
+/** 가업자산 heirAllocations 최대 금액 수령자, 없으면 대표 상속인(별지 제9호 신고인과 동일) */
 function resolveFamilyBusinessHeir(familyAssets: EstateItem[], heirs?: Heir[]): Heir | undefined {
   if (!heirs || heirs.length === 0) return undefined;
   const allocSum = new Map<string, number>();
@@ -489,9 +512,11 @@ export function buildBesshi1Data(
   heirs?: Heir[],
   decedentName?: string,
   decedentResidentNumber?: string,
+  deathDate?: string,
 ): Besshi1Data | null {
   const fbd = result.deductionDetail.familyBusinessDetail;
-  if (!fbd || fbd.deduction <= 0) return null;
+  // 실제 공제액 기준 — 비거주자는 detail에 금액이 남아 있어도 공제는 0이다
+  if (!fbd || (result.deductionDetail.familyBusinessDeduction ?? fbd.deduction) <= 0 || fbd.deduction <= 0) return null;
 
   const fbi = familyBusinessInput;
   const valuatedAmountOf = (id: string): number =>
@@ -499,19 +524,45 @@ export function buildBesshi1Data(
 
   const familyAssets = (estateItems ?? []).filter((e) => e.familyBusinessCategory != null);
 
-  const assetRows: Besshi1AssetRow[] = familyAssets.map((e) => {
-    const amount = valuatedAmountOf(e.id);
-    const { quantity, quantityNum } = deriveFamilyBusinessQuantity(e);
-    const unitPrice =
-      quantityNum && quantityNum > 0 ? Math.floor(amount / quantityNum) : undefined;
-    return {
-      kindLabel: FAMILY_BUSINESS_CATEGORY_LABEL[e.familyBusinessCategory!],
-      quantity,
-      unitPrice,
-      amount,
-      note: e.name?.trim() || undefined,
-    };
+  // 마. 부표 1 작성방법 1·6 — 담보채무(개인)·사업무관자산(법인)을 뺀 금액. 가업상속인이 받은 몫만 적는다(상증령 §15⑤)
+  const shareOf = new Map((fbd.heirShare?.assets ?? []).map((x) => [x.estateItemId, x]));
+  const receivers = fbd.heirShare?.heirIds ?? [];
+  let deducted = false;
+  let partial = false;
+  const assetRows: Besshi1AssetRow[] = familyAssets.flatMap((e) => {
+    const valuated = valuatedAmountOf(e.id);
+    const share = shareOf.get(e.id);
+    const net = deductFromFamilyBusinessAsset(e, valuated, deathDate);
+    const part = share ? receivers.reduce((sum, id) => sum + (share.weights[id] ?? 0), 0) : 1;
+    const whole = share ? share.weightTotal : 1;
+    if (share && part <= 0) return []; // 다른 상속인이 받은 자산
+    const amount = share ? receivers.reduce((sum, id) => sum + (share.byHeir[id] ?? 0), 0) : net;
+    if (net !== valuated) deducted = true;
+    if (part < whole) partial = true;
+    const { quantityNum, unit } = familyBusinessQuantity(e);
+    const received = quantityNum === undefined ? undefined : receivedQuantity(quantityNum, part, whole, unit);
+    return [
+      {
+        kindLabel: FAMILY_BUSINESS_CATEGORY_LABEL[e.familyBusinessCategory!],
+        quantity: received === undefined ? undefined : `${received.toLocaleString("ko-KR")}${unit}`,
+        // 단가는 평가액 기준 — 가액은 차감한 금액이라 수량 × 단가와 다를 수 있다(항목 주석)
+        unitPrice: quantityNum && quantityNum > 0 ? Math.floor(valuated / quantityNum) : undefined,
+        amount,
+        note: e.name?.trim() || undefined,
+      },
+    ];
   });
+  // 공제액을 직접 입력하면 추가 가업을 읽지 않는다
+  const typedBusinesses = (fbd.usedDirectInput ? [] : (fbi?.additionalFamilyBusinesses ?? []).map((b, i) => ({ ...b, name: b.label?.trim() || `추가 가업 ${i + 1}` }))).filter(
+    (b) => b.businessValue > 0 && linkedAssetIds(b, familyAssets.map((e) => ({ estateItemId: e.id }))).length === 0,
+  );
+  const notes = [
+    ...(fbd.usedDirectInput ? [`바. 신고액 — 직접 입력한 공제액입니다. 마. 행은 가업으로 분류한 자산 전체입니다.`] : []),
+    ...(deducted ? ["마. 가액 — 담보된 채무액(개인가업)·사업무관자산 비율(법인가업)을 뺀 금액이라 수량 × 단가와 다릅니다(부표 1 작성방법 1·6)."] : []),
+    ...(partial ? ["마. 수량·가액 — 가업상속인이 받은 몫입니다."] : []),
+    ...(fbd.manualValue !== undefined ? [`마. 가액 — 공제는 직접 입력한 가업상속재산가액 ${fbd.manualValue.toLocaleString("ko-KR")}원${fbd.manualValueAfterExclusion !== undefined ? `에서 200%를 넘은 가업상속인의 몫을 뺀 ${fbd.manualValueAfterExclusion.toLocaleString("ko-KR")}원` : ""}으로 계산했습니다.`] : []),
+    ...typedBusinesses.map((b) => `마. 가액 — ${b.name} ${b.businessValue.toLocaleString("ko-KR")}원은 금액만 입력해 행이 없습니다. 신고액은 이 금액까지 넣어 한도 안에서 계산했습니다.`),
+  ];
 
   // 가. 상호(법인명) — 비상장 corpName ?? 상장 평가조서 ① 법인명(companyName) ?? 자산명
   const businessName =
@@ -521,7 +572,15 @@ export function buildBesshi1Data(
     undefined;
 
   // 라. 가업상속인 (§4 식별)
-  const fbHeir = resolveFamilyBusinessHeir(familyAssets, heirs);
+  const fbHeirs = resolveFamilyBusinessHeirs(fbd, fbi, familyAssets, heirs);
+  const fbHeir = fbHeirs[0];
+  // 다. 최대주주 여부·지분율·재직기간 — 요건 판정에 쓴 값. 공제액 직접 입력은 요건을 판정하지 않는다
+  const judged = fbi && fbi.businessType === "corporate" && !fbd.usedDirectInput;
+  const majorShareholder =
+    judged && deathDate
+      ? resolveFamilyBusinessRequirements(fbi, undefined, deathDate).resolvedInput.decedentMajorShareholdingMet
+      : fbi?.decedentMajorShareholdingMet;
+  const ceoPeriods = (judged ? (fbi.decedentCEOPeriods ?? []) : []).filter((p) => p.startDate && p.endDate);
 
   return {
     // 가. 가업현황 — 상호는 자산명(Phase 2), 나머지 식별정보는 familyBusinessInput 표시 필드(Phase 3)
@@ -536,12 +595,14 @@ export function buildBesshi1Data(
     isListed: deriveFamilyBusinessIsListed(familyAssets, fbi?.isListedOnExchange),
     avgRevenue3Y: fbi?.averageRevenue3Y,
     operatingYears: fbd.operatingYears,
-    isMajorShareholder: fbi?.decedentMajorShareholdingMet,
+    isMajorShareholder: majorShareholder,
     decedentName: decedentName?.trim() || undefined,
     decedentResidentId: decedentResidentNumber?.trim() || undefined,
-    ceoTenure: fbi?.decedentCeoTenure?.trim() || undefined,
-    shareRatio: fbi?.decedentShareRatio?.trim() || undefined,
-    heirName: fbHeir?.name?.trim() || undefined,
+    ceoTenure: fbi?.decedentCeoTenure?.trim() || ceoPeriods.map((p) => `${p.startDate}~${p.endDate}`).join(", ") || undefined,
+    shareRatio:
+      fbi?.decedentShareRatio?.trim() ||
+      (judged && fbi.decedentShareRatioNum != null ? `${ratePercent(fbi.decedentShareRatioNum)}%` : undefined),
+    heirName: fbHeirs.map((h) => h.name?.trim()).filter(Boolean).join(", ") || undefined,
     heirResidentNumber: fbHeir?.residentNumber?.trim() || undefined,
     // 신규 구조화 필드(heirEngagementStartDate) 우선 — 미입력 시 legacy 텍스트(heirEngagementPeriod). (eligibility-autoderive)
     heirEngagement:
@@ -550,6 +611,7 @@ export function buildBesshi1Data(
       undefined,
     officerAppointDate: fbi?.heirOfficerAppointDate || undefined,
     assetRows,
+    notes,
     declaredAmount: fbd.deduction,
     appliedCap: fbd.appliedCap,
   };

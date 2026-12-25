@@ -83,6 +83,7 @@ export function PaymentInKindAcceptanceBlock({
   estateItems,
   requestedTax,
   requestedFromLimit,
+  payableByStock,
   inputs,
 }: {
   result: Pick<InheritanceTaxResult, "valuationResults">;
@@ -91,6 +92,8 @@ export function PaymentInKindAcceptanceBlock({
   requestedTax: number;
   /** 희망 물납액을 넣지 않아 허용한도를 썼는지 */
   requestedFromLimit: boolean;
+  /** 고른 종목이 비상장주식일 때 그 주식으로 낼 수 있는 상한(상증령 §73④). 한도가 없으면 undefined */
+  payableByStock: number | undefined;
   inputs: PaymentInKindAcceptanceInputs;
 }) {
   const item = estateItems.find((i) => i.id === inputs.itemId);
@@ -121,6 +124,7 @@ export function PaymentInKindAcceptanceBlock({
       </p>
     );
   }
+  const cappedByUnlisted = payableByStock !== undefined && payableByStock < requestedTax;
   const noticeUnitValue = parseAmount(inputs.noticeUnitValue);
   const otherEstateValue = parseAmount(inputs.otherEstateValue);
   const baseTotalValue =
@@ -128,6 +132,7 @@ export function PaymentInKindAcceptanceBlock({
   const r = calcSecuritiesAcceptance({
     applicationDate: inputs.applicationDate,
     requestedTax,
+    payableByStock,
     shares,
     baseTotalValue,
     noticeUnitValue,
@@ -164,6 +169,12 @@ export function PaymentInKindAcceptanceBlock({
         label={requestedFromLimit ? "물납신청세액 (희망 물납액 미입력 → 허용한도)" : "물납신청세액"}
         value={formatKRW(requestedTax)}
       />
+      {cappedByUnlisted && (
+        <Row
+          label={`그중 비상장주식으로 낼 수 있는 금액 (${TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_CAP})`}
+          value={formatKRW(payableByStock)}
+        />
+      )}
       <Row label="평가기준일 현재 가액 (상속재산 평가액)" value={formatKRW(baseTotalValue)} />
       {cc && (
         <div className="space-y-1" data-testid="pik-sec-capital-steps">
@@ -240,14 +251,14 @@ export function PaymentInKindAcceptanceBlock({
       <Row
         label={
           <>
-            물납할 주식 수 = <Frac top="물납신청세액 × 주식 수" bottom="수납가액" /> (1주 미만 버림)
+            물납할 주식 수 = <Frac top={`${cappedByUnlisted ? "비상장주식으로 낼 수 있는 금액" : "물납신청세액"} × 주식 수`} bottom="수납가액" /> (1주 미만 버림)
           </>
         }
         value={`${r.sharesToPay.toLocaleString("ko-KR")}주`}
         strong
       />
       <Row label="물납할 주식의 수납가액" value={formatKRW(r.paidValue)} />
-      {r.remainingTax > 0 && <Row label="남는 물납신청세액" value={formatKRW(r.remainingTax)} />}
+      {r.remainingTax > 0 && <Row label={cappedByUnlisted ? "비상장주식으로 낼 수 있는 금액 중 남는 세액" : "남는 물납신청세액"} value={formatKRW(r.remainingTax)} />}
       <div className="space-y-0.5 pt-1 text-caption text-gray-600 dark:text-gray-400">
         {r.warnings.map((w, i) => (
           <p key={i} className="text-amber-700 dark:text-amber-400">

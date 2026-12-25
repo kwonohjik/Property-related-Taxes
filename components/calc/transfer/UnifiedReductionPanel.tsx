@@ -426,7 +426,8 @@ export function UnifiedReductionPanel({ asset, assetIndex = 0, transferDate, onC
           <p className="text-xs" data-testid="mixed-use-reduction-housing-only-notice">
             선택한 감면 카드의 기준시가(취득시·5년 시점·양도시)는 건물 전체가 아니라 <b>주택부분과 그 부수토지</b>의
             기준시가로 입력하세요. 계산은 주택부분 양도소득금액에서만 차감하고, 상가부분에서는 차감하지 않습니다
-            (재산세과-1174 · 법령해석과-103).
+            (재산세과-1174 · 법령해석과-103). 배율을 넘는 주택 부수토지는 §98의3·§98의5·§98의6·§98의7·§98의8이면 차감 대상에
+            넣고(재산세과-861 — 확인 필요), §99·§99의3이면 넣지 않습니다.
           </p>
         </ToneCard>
       )}

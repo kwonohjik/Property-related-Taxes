@@ -30,7 +30,9 @@ import {
 import { computeLegalShares } from "./inheritance-legal-share";
 import { heirsAsIfNotRenounced } from "./inheritance-legal-share";
 import { buildPhaseDFinancialRows } from "./inheritance-tax-financial-rows";
-import { computeTaxIfNoFamilyBusinessDeduction } from "./deductions/family-business-200pct-guard";
+import { computeFamilyBusinessGuards } from "./deductions/family-business-200pct-guard";
+import { familyBusinessNotices } from "./deductions/family-business-notices";
+import type { FamilyBusinessMediumGuard } from "./types/inheritance-family-business.types";
 import { computeDefaultSpouseActualAmount } from "./deductions/spouse-actual-default";
 import { computeSpouseActualBySplit } from "./deductions/spouse-actual-split";
 import { spouseActualAssumptionNotices } from "./deductions/spouse-actual-split";
@@ -39,7 +41,6 @@ import { spouseSplitArgsFrom } from "./deductions/spouse-actual-split";
 import { computeBequestAmounts } from "./deductions/section24-bequest";
 import { resolveSection24Amounts } from "./deductions/section24-bequest";
 import { spouseLimitBequestNotice } from "./deductions/section24-bequest";
-import { deriveFamilyBusinessValue } from "./deductions/family-business";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
 
@@ -232,6 +233,7 @@ export function runInheritanceDeductionStep(
   // 본 계산(PASS2)과 가업상속공제 200% 판정(PASS1)이 같은 값을 쓴다.
   const deductionInput = {
     ...input.deductionInput,
+    foreignAddressHeir: input.foreignAddressHeir, // §67④ — §23·가업 임원 취임의 신고기한(200% 판정 PASS1도 같은 기한)
     spouseActualAmount:
       typedSpouseActual ?? (splitActualAmountTable ?? defaultActualAmountTable)?.actualAmount,
   };
@@ -269,35 +271,34 @@ export function runInheritanceDeductionStep(
   };
 
   // ─────────────────────────────────────────────
-  // E5 2-pass — §18의2② 중견기업 200% 가드용 taxIfNoFBD 실산정
-  //   PASS1: 가업상속공제 제외 산출세액 → §3의2 가업상속인 안분 (상증령 §15⑦).
-  //   중견기업(medium) 가업상속공제 경로에서만 발동 (그 외 0 → 가드 비활성, 회귀 0).
+  // §18의2② 중견기업 200% 판정 — 가업상속공제를 뺀 공제 합계로 상속인별 배부표를 돌려 사람마다 비교한다 (상증령 §15⑥⑦)
   // ─────────────────────────────────────────────
-  let taxIfNoFBD = 0;
-  const fbInput = input.deductionInput.familyBusiness;
-  if (fbInput?.enterpriseSize === "medium") {
-    const familyBusinessGross =
-      input.deductionInput.familyBusinessValue ??
-      deriveFamilyBusinessValue(input.estateItems, input.deathDate);
-    const otherEstateNet = Math.max(
-      0,
-      (fbInput.heirOtherEstateValue ?? 0) - (fbInput.heirDebt ?? 0),
-    );
-    taxIfNoFBD = computeTaxIfNoFamilyBusinessDeduction({
-      deductionInput,
-      deathDate: input.deathDate,
-      spouseLegalShareOverride: resolvedSpouseLegalShareOverride,
+  let mediumGuards: FamilyBusinessMediumGuard[] | undefined;
+  if (input.deductionInput.familyBusiness?.enterpriseSize === "medium" && input.decedentType !== "non_resident") {
+    const withoutFamilyBusiness = calcInheritanceDeductions(
+      {
+        ...deductionInput,
+        deathDate: input.deathDate,
+        spouseLegalShareOverride: resolvedSpouseLegalShareOverride,
+        familyBusiness: undefined,
+        familyBusinessValue: undefined,
+        familyBusinessYears: undefined,
+        familyBusinessDirectAmount: undefined,
+      },
       taxableEstateValue,
-      priorGiftToHeirTotal: heirOnlyGifts,
-      limitParams: deductionLimitParams,
-      estateItems: input.estateItems,
+      heirOnlyGifts,
+      deductionLimitParams,
+      { estateItems: input.estateItems },
+    );
+    mediumGuards = computeFamilyBusinessGuards({
+      input,
+      estate,
+      preGifts,
       brackets,
-      familyBusinessGross,
-      otherEstateNet,
-    }).taxIfNoFBD;
+      totalDeductionWithoutFamilyBusiness: withoutFamilyBusiness.totalDeduction,
+    });
   }
 
-  // PASS2 — 가업상속공제 적용 (taxIfNoFBD 주입)
   const deductionResult = calcInheritanceDeductions(
     {
       ...deductionInput,
@@ -310,7 +311,7 @@ export function runInheritanceDeductionStep(
     deductionLimitParams,
     {
       estateItems: input.estateItems,
-      taxIfNoFBD,
+      mediumGuards,
     },
   );
 
@@ -368,5 +369,6 @@ export function runInheritanceDeductionStep(
     }
   }
   allWarnings.push(...cohabitNotices(cohabitDetail, input));
+  allWarnings.push(...familyBusinessNotices(deductionResult.familyBusinessDetail, input));
   return { deductionResult, totalDeduction, heirOnlyGifts };
 }

@@ -52,6 +52,7 @@ import type { MultiHouseSurchargeResult } from "./types/multi-house-surcharge.ty
 import { MULTI_HOUSE } from "./legal-codes";
 import { judgeCrisisAcquisitionOfInput } from "./multi-house-surcharge-crisis-origin";
 import { redevSurchargeDates } from "./one-house/redev-apt-judgment-input";
+import { isLandContributedReceiveOnly } from "./transfer-tax-redevelopment-settlement";
 import { appurtenantCardHouseSurcharge } from "./appurtenant-card-surcharge";
 import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -82,6 +83,19 @@ export const SURCHARGE_SUBJECT_PROPERTY_TYPES: ReadonlySet<string> = new Set([
   "redevelopment_apt",
   "mixed-use-house",
 ]);
+
+/** 이 양도가 §104⑦의 「주택의 양도」인가 — 토지만 출자한 원조합원의 청산금 단독신고는 종전 토지의 양도라 뺀다(SR1225-34). */
+function isSurchargeSubjectAsset(input: Pick<SurchargeApplicationInput, "propertyType" | "redevelopment">): boolean {
+  return SURCHARGE_SUBJECT_PROPERTY_TYPES.has(input.propertyType) && !isLandContributedReceiveOnly(input);
+}
+
+/**
+ * 결과에 중과 판정 상세 · 한시 유예 근거 · 기산일 근거를 싣는 자산인가(SR1225-37) — §104⑦의 양도 대상과, 짝 주택의 판정을 따르는 부수토지 카드.
+ * 조합원입주권 · 분양권을 양도하거나 토지만 출자한 원조합원이 청산금만 신고하면 세대 주택 수 판정(`multiHouseSurchargeEvaluation`)은 다건 재계산이 읽으므로 남기지만, 이 자산에 걸 중과도 유예도 없어 근거를 싣지 않는다.
+ */
+export function showsSurchargeJudgment(input: Pick<TransferTaxInput, "propertyType" | "redevelopment" | "oneHouseUnitRole" | "appurtenantHouseVerdict" | "transferDate">): boolean {
+  return isSurchargeSubjectAsset(input) || appurtenantCardHouseSurcharge(input) !== undefined;
+}
 
 /**
  * `houses[]` 정밀 판정이 **없을 때만** 원시 플래그(조정지역·주택수)로 중과를 추정할 자산 종류.
@@ -117,6 +131,12 @@ export function noRosterCountedRightCount(presaleRights: TransferTaxInput["presa
   const start = new Date(HOUSE_COUNT_EXCLUSION_RULES.presaleRightStartDate);
   return presaleRights.filter((r) => presaleRightCountReason(r, start) === "counted").length;
 }
+
+/** 중과 유형의 세대 구분 라벨 — 계산 단계 · 확인 필요 고지가 함께 쓴다(내부 값을 화면에 내보내지 않는다 — SR1225-95). */
+export const SURCHARGE_HOUSEHOLD_LABEL = {
+  multi_house_2: "1세대 2주택",
+  multi_house_3plus: "1세대 3주택 이상",
+} as const;
 
 export interface SurchargeApplicationInput {
   propertyType: string;
@@ -247,7 +267,7 @@ export function resolveSurchargeApplication(
    */
   const cardOfHouse = appurtenantCardHouseSurcharge(input);
   if (cardOfHouse) return cardOfHouse;
-  const isSubjectAsset = SURCHARGE_SUBJECT_PROPERTY_TYPES.has(input.propertyType);
+  const isSubjectAsset = isSurchargeSubjectAsset(input);
 
   /**
    * 🔑 반사실 플래그도 **최상단**에서 닫는다(계획서 F-1). 정밀 결과를 `undefined`로 지우는 방식은 아래 fallback(원시 플래그
@@ -306,8 +326,9 @@ export function resolveSurchargeApplication(
 
   const surchargeTypeKey = effectiveHouseCount >= 3 ? "multi_house_3plus" : "multi_house_2";
 
+  // SR1225-37 — 정밀 갈래에도 자산 게이트를 건다. 권리 양도는 유예할 중과가 없어 「한시 유예」 결과가 되면 안 된다.
   const isSuspended = multiHouseSurchargeResult
-    ? multiHouseSurchargeResult.isSurchargeSuspended
+    ? isSubjectAsset && multiHouseSurchargeResult.isSurchargeSuspended
     : isSurchargeCase
       ? // 12의2 본문 「법 제95조제4항에 따른 보유기간이 2년 이상인 주택」 — 정밀 경로(`multi-house-surcharge-exclusion.ts`)와 같은 요건.
         //   종전 fallback은 양도일 창만 봐 보유 1~2년 양도도 한시배제해 §104⑦ 비교과세가 빠졌다. 취득일이 없는 호출(겸용 자산별 fallback)은 종전 그대로다.
@@ -330,14 +351,14 @@ export function resolveSurchargeApplication(
       ? { reliefHouse: resolveSurchargeReliefAnswer(input.transferDate, input.surchargeReliefHouse, input.filedFrom2027) }
       : {}),
     ...(multiHouseSurchargeResult
-      ? multiHouseSurchargeResult.rateSurchargeStatutoryExcluded
+      ? isSubjectAsset && multiHouseSurchargeResult.rateSurchargeStatutoryExcluded
         ? { rateSurchargeStatutoryExcluded: true }
         : {}
       : fallbackRateStatutoryExcluded
         ? { rateSurchargeStatutoryExcluded: true }
         : {}),
     ...(multiHouseSurchargeResult
-      ? multiHouseSurchargeResult.crisisOriginBar
+      ? isSubjectAsset && multiHouseSurchargeResult.crisisOriginBar
         ? { crisisOriginBar: multiHouseSurchargeResult.crisisOriginBar }
         : {}
       : fallbackCrisis?.bar
@@ -437,6 +458,6 @@ export function noRosterSurchargeFallbackNotice(args: {
         `제154조제1항이 적용되는 주택으로서 같은 항의 요건을 모두 충족하는 주택) 등에 해당하는 주택을 중과 대상에서 제외합니다`;
   return (
     `다른 보유 주택 목록이 입력되지 않아 「세대 보유 주택 수」(${n}채)와 조정대상지역 여부만으로 ` +
-    `${n >= 3 ? "1세대 3주택 이상" : "1세대 2주택"} 중과를 적용했습니다. ${clauses} — ${tail}`
+    `${SURCHARGE_HOUSEHOLD_LABEL[n >= 3 ? "multi_house_3plus" : "multi_house_2"]} 중과를 적용했습니다. ${clauses} — ${tail}`
   );
 }

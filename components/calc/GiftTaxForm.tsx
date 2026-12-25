@@ -227,6 +227,8 @@ export function GiftTaxForm() {
       if (hasBurdenedDebt) {
         const simpleInput = {
           ...engineInput,
+          // 단순증여는 실제로 하지 않은 신고라 신고한 과세표준이 없다 — 신고세액공제는 전부 신고한 것으로 비교한다
+          creditInput: { ...engineInput.creditInput, reportedTaxBase: undefined },
           giftItems: engineInput.giftItems.map((it) => ({
             ...it,
             assumedDebtForGift: 0,

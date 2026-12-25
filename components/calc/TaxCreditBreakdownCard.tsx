@@ -406,8 +406,17 @@ function buildSection69Formula(
     );
   }
 
-  // 과소신고 — 신고분에만 적용한 산식(상속세)
-  if (credit.filingCreditReported) return <FilingCreditReportedFormula credit={credit} detail={credit.filingCreditReported} />;
+  // 과소신고 — 신고분에만 적용한 산식
+  if (credit.filingCreditReported) {
+    return (
+      <FilingCreditReportedFormula
+        credit={credit}
+        detail={credit.filingCreditReported}
+        isInheritance={isInheritance}
+        farmlandReduction={farmlandReduction}
+      />
+    );
+  }
 
   return (
     <>

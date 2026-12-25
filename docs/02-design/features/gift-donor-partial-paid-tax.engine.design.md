@@ -193,7 +193,7 @@ const donorPaidTax = addition;         // = D = max(0, T* − P). P>0에서 T*�
 
 ### STEP G-3: 수렴 보장
 
-- `P = 0` 시: 기존과 동일 (유효 한계세율 ≤ 0.679 < 1, 축약사상).
+- `P = 0` 시: 기존과 동일 (유효 한계세율 ≤ 0.679 < 1, 축약사상). (2026-12-25 정정: 원 미만 절사 때문에 두 금액을 1원 차이로 오가며 모이지 않는 입력이 있다 — 처리 규칙은 `lib/tax-engine/gift-tax-grossup.ts` 머리말)
 - `P > 0` 시: `addition = max(0, tax − P)` 함수는 `tax`에 대해 단조증가·비확장. `finalTax`는 tax에 대해 단조증가·축약 → 합성도 축약 → **수렴 유지**.
 - `P ≥ T*` 구간: `addition = 0` → `V = A` → baseline에서 즉시 수렴 (D = 0).
 

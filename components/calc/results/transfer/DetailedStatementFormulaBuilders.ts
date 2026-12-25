@@ -504,10 +504,15 @@ export interface IncomeDeductionFormulaSource {
   taxReductionRate?: number;
   /** §98의8 공제율 echo (같은 의미 — 필드명만 다르다) */
   deductionRate?: number;
+  /** §99의2 감면대상기존주택 — 감면 대상에서 뺀 배율 초과 토지 소득(`transferIncomeApplied`는 뺀 뒤 금액) */
+  excludedLandIncome?: number;
 }
 
 /** 감면 0인 이유를 부호 케이스로 풀어쓴다(사용자 요청: 세액이 없어도 과정을 보인다). */
 function describeZeroReason(src: IncomeDeductionFormulaSource): string {
+  if (src.excludedLandIncome && (src.transferIncomeApplied ?? 0) <= 0) {
+    return "배율을 넘는 토지의 소득을 빼면 감면 대상 양도소득금액이 없다";
+  }
   const acq = src.standardPriceAtAcquisition;
   const y5 = src.standardPriceAt5Years;
   const tr = src.standardPriceAtTransfer;
@@ -534,7 +539,7 @@ export function buildIncomeDeductionReducibleFormula(
   const reducible = src.reducibleTransferIncome;
   const base = src.transferIncomeApplied ?? income;
   // 법령명을 붙인다 — 조문 번호만 두면 같은 괄호의 소득세법 §90②와 섞여 「§99의3 §90②」로 읽힌다(사례 26 풀이 2026-12-22).
-  const article = `조세특례제한법 ${src.articleLabel}`;
+  const article = `조세특례제한법 ${src.articleLabel}${src.excludedLandIncome ? ` · 배율 초과 토지 소득 ${src.excludedLandIncome.toLocaleString("ko-KR")} 제외` : ""}`;
   // 재개발·재건축 변형은 5년 이내 양도도 안분한다(조특령 §99①1호 단서 · §99의3②1호 단서 — NH-66). 변형이 아니면 전액.
   const variant = src.previousHouseStdPriceApplied != null;
   // US-77 — 하이브리드 5년 이내(세액감면)·특칙형·부적격은 소득금액 차감이 없다. 「전액 차감」「5년 안분 결과 0」으로 적지 않는다.

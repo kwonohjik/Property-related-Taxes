@@ -44,8 +44,8 @@ describe("§23 재해손실공제 — 2009.1.1. 전 개시는 「상속개시일
   });
 
   it("[C-2008-NR] 비거주자(§67④ 9월) 2008-06-10 개시 · 2009-03-10 재난 → 공제 · 2009-03-11 → 0", () => {
-    expect(calcCasualtyLossDeduction({ ...LOSS, disasterDate: "2009-03-10" }, "2008-06-10", false).deduction).toBe(100_000_000);
-    expect(calcCasualtyLossDeduction({ ...LOSS, disasterDate: "2009-03-11" }, "2008-06-10", false).deduction).toBe(0);
+    expect(calcCasualtyLossDeduction({ ...LOSS, disasterDate: "2009-03-10" }, "2008-06-10", 9).deduction).toBe(100_000_000);
+    expect(calcCasualtyLossDeduction({ ...LOSS, disasterDate: "2009-03-11" }, "2008-06-10", 9).deduction).toBe(0);
   });
 
   it("[C-2024] 2009 이후 개시는 그대로 — 2024-03-15 개시 · 2024-09-30 재난 → 공제 · 2024-10-01 → 0", () => {
@@ -122,7 +122,7 @@ describe("§70② 분납 신설 전 — 상속 별지9호 ㊹·⑧", () => {
     splitPaymentEnabled: true,
     splitPaymentAmount: "",
     deathDate,
-    decedentType: "resident" as const,
+    decedentType: "resident" as const, foreignAddressHeir: undefined,
   });
 
   it("[S-INH-44] 1999-03-15 개시(신고기한 1999-09-15) → ㊹ 없음 · 2024 개시 → 50%", () => {

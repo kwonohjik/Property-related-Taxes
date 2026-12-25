@@ -118,6 +118,7 @@ export function InheritanceTaxResultView({
           decedentName, decedentResidentNumber, decedentAddress, legacyFuneralDebt,
           splitPaymentFilingAmount: ff9SplitPaymentAmount,
           paymentInKindFilingAmount,
+          paymentInKindNote,
         }),
         selectedSectionIds: pdfSections,
         filename: `상속세_계산결과_${formatIsoStamp()}.pdf`,
@@ -140,6 +141,8 @@ export function InheritanceTaxResultView({
     availablePrintIds,
     debtItemsWithCollateral,
     paymentInKindFilingAmount,
+    paymentInKindNote,
+    paymentInKindApplicationDate,
     splitDueDates,
     assetNameById,
   } = useInheritanceResultDerived({
@@ -154,6 +157,7 @@ export function InheritanceTaxResultView({
     paymentInKindEnabled,
     paymentInKindIneligibleAmount,
     paymentInKindRequestedAmount,
+    paymentInKindSecurities,
   });
 
   // 별지9호 ㊹ 분납액 — 화면 서식과 PDF가 같은 값을 쓴다. 분납 카드와 같은 한도 조정값(빈칸이면 최대 분납액,
@@ -167,6 +171,7 @@ export function InheritanceTaxResultView({
     splitPaymentAmount,
     deathDate,
     decedentType,
+    foreignAddressHeir: result.foreignAddressHeir,
   });
 
   return (
@@ -318,6 +323,7 @@ export function InheritanceTaxResultView({
             decedentAddress={decedentAddress}
             splitPaymentAmount={ff9SplitPaymentAmount}
             paymentInKindAmount={paymentInKindFilingAmount}
+            paymentInKindNote={paymentInKindNote}
           />
         </PrintSection>
       )}
@@ -513,6 +519,7 @@ export function InheritanceTaxResultView({
                 ? parseAmount(paymentInKindRequestedAmount)
                 : undefined
             }
+            applicationDate={paymentInKindApplicationDate}
             acceptance={paymentInKindSecurities}
           />
         </PrintSection>
