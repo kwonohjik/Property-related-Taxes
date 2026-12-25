@@ -18,8 +18,9 @@ import type { TaxBracket } from "./types";
 
 import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
+import { exemptionLawsOf } from "./exemption-evaluator";
 import { aggregatePriorGiftsForOrdinaryStream } from "./gift-prior-current-stream";
-import { everyItemFullyIndebted } from "./gift-prior-current-stream";
+import { nothingTaxableReason } from "./gift-prior-current-stream";
 import { specialNoPriorAdditionCitation } from "./special-treatment-citation";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
 import { appliedPriorMarriageBirth } from "./deductions/gift-deductions";
@@ -299,10 +300,12 @@ export function calcGiftTaxTwoStream(
   // STEP 2 (일반 스트림): 비과세·채무 차감 + §47 합산
   // ─────────────────────────────────────────────
   let exemptAmount = 0;
+  let exemptLaws: string[] = [];
   if (input.exemptions && input.exemptions.length > 0) {
     const { totalExemptAmount, breakdown: exemptBreakdown, itemResults: exemptItemResults } =
       evaluateExemptions(input.exemptions, effectiveOrdinaryGrossValue, "gift", input.giftDate);
     exemptAmount = totalExemptAmount;
+    exemptLaws = exemptionLawsOf(exemptItemResults);
     allBreakdown.push(...exemptBreakdown);
     // 항목 경고(장애인 신탁 한도 초과·§52의2④ 해지 시 과세·사회통념 riskNote) — 증여 결과에는 비과세 카드가 없어
     //   「주의 사항」으로만 보인다. 2026-12-18 전에는 버려져 화면·PDF 어디에도 없었다.
@@ -345,12 +348,13 @@ export function calcGiftTaxTwoStream(
       (!specialStream.isEligible && partition.specialItems.length > 0),
     donorPaidTaxAddition: 0, // 특례 신고의 대납은 ⑧·⑫가 막는다
     // 특례에서 일반으로 넘어온 가액이 있으면 그 몫은 증여다. 요건 미충족이면 특례 귀속 재산도 일반 증여로 함께 본다
-    debtCoversGift:
-      (!specialStream.isEligible || specialStream.excessToOrdinary + fbNonBusinessToOrdinary === 0) &&
-      everyItemFullyIndebted(
-        specialStream.isEligible ? partition.ordinaryItems : twoStreamItems,
-        (item) => valuationMap.get(item) ?? 0,
-      ),
+    nothingTaxable: nothingTaxableReason(
+      specialStream.isEligible ? partition.ordinaryItems : twoStreamItems,
+      (item) => valuationMap.get(item) ?? 0,
+      exemptAmount,
+      specialStream.isEligible ? specialStream.excessToOrdinary + fbNonBusinessToOrdinary : 0,
+    ),
+    exemptLaws,
     lawRef: [
       partition.specialItems.length > 0 ? specialNoPriorAdditionCitation(input.giftDate) : "",
       aggExclItems.length > 0 ? GIFT_LAW.AGGREGATION_EXCLUDED_PROVISO : "",

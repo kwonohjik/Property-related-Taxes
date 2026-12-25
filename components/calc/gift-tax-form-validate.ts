@@ -55,6 +55,7 @@ import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-t
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
+import { giftEngineItems } from "@/lib/calc/gift-api";
 
 type GiftFormItem = FormState["giftItems"][number];
 
@@ -92,10 +93,10 @@ function giftItemLeafIssue(item: GiftFormItem, giftDate: string): string | null 
 
 /**
  * §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 · §58① ⑭ 뺄셈 전제 깨짐 · §58① 단서(부과제척기간 만료 회차) 계산 불가 조합
- * — ⑫ `refineGiftRequiredInputs`와 같은 술어. 엔진이 앞 증여를 쓰지 않는 신고(합산배제분만 · 대납 없음)는 막지 않는다.
+ * — ⑫ `refineGiftRequiredInputs`와 같은 술어. 엔진이 앞 증여를 쓰지 않는 신고(`priorGiftsNotUsed`)는 막지 않는다.
  */
 function priorCreditUnresolvedIssue(form: GiftSubFormState): string | undefined {
-  if (priorGiftsNotUsed([...form.giftItems, ...form.stockItems], form.giftDate, form.donorPaysGiftTax)) return undefined;
+  if (priorGiftsNotUsed(giftEngineItems(form), form.giftDate, form.donorPaysGiftTax, form.exemptionItems)) return undefined;
   return (
     giftDropoutPriorDeductionIssue(form.giftDate, form.donor, form.priorGifts) ??
     giftPriorTimeBarredIssue(form.giftDate, form.donor, form.priorGifts)

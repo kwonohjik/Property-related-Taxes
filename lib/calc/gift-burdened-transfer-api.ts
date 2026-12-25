@@ -31,6 +31,7 @@ import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
+import { giftEngineItems } from "@/lib/calc/gift-api";
 import { priorGiftsNotUsed } from "@/lib/calc/gift-prior-not-used";
 import { giftBurdenedValuationBasis } from "@/lib/calc/gift-burdened-valuation-basis";
 import { buildGiftBgPreDeemedPayload } from "@/lib/calc/gift-burdened-pre-deemed";
@@ -198,8 +199,9 @@ export function buildGiftBurdenedTransferBody(
   // ⑤ 과세표준·⑦ 산출세액은 §58 기납부세액공제의 한도·대상이다 — 빠지면 공제가 0이 된다(⑧이 동일인 회차에 필수로 요구).
   // §58 R-6 drop-out 차단(`giftDropoutPriorDeductionIssue` 등)은 양도 route ⑫도 같은 함수로 본다(`bgR6PriorGiftIssue` — 2026-12-22).
   // 증여세 ⑧(2·3단계)·증여 API ⑫가 같은 행을 먼저 막고, GiftTaxForm handleCalculate는 증여 API가 실패하면 이 호출 전에 끝난다.
-  // 전액 채무 인수(양도)라 증여세 계산이 앞 증여를 쓰지 않으면 싣지 않는다 — 양도 route ⑫가 같은 행으로 막지 않게
-  const priorsUnused = priorGiftsNotUsed([...(form.giftItems ?? []), ...(form.stockItems ?? [])], form.giftDate, form.donorPaysGiftTax);
+  // 전액 채무 인수(양도)이거나 나머지가 모두 비과세라 증여세 계산이 앞 증여를 쓰지 않으면 싣지 않는다 — 양도 route ⑫가 같은 행으로 막지 않게
+  const engineItems = giftEngineItems({ giftItems: form.giftItems ?? [], stockItems: form.stockItems ?? [], giftDate: form.giftDate });
+  const priorsUnused = priorGiftsNotUsed(engineItems, form.giftDate, form.donorPaysGiftTax, form.exemptionItems);
   const priorGiftsWithin10Years = !priorsUnused && form.priorGifts.some((p) => p.giftDate)
     ? form.priorGifts
         // 조특법 §30의5·§30의6 특례 행은 §47② 일반 합산에 들지 않는다(엔진 `aggregatePriorGiftsForGift` — 특례 스트림 별도 합산).

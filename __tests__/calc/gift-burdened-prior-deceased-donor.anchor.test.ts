@@ -183,4 +183,15 @@ describe("인수채무 = 증여재산가액(전액 양도) — 앞 증여를 싣
     expect(rows(bodyOf(apt))).toHaveLength(2);
     expect(await status(apt)).toBe(400);
   });
+
+  it("FD-3 채무(2억)를 뺀 3억이 모두 비과세면 싣지 않아 막히지 않는다 (사용자 결정 2026-12-26)", async () => {
+    const exempt = (v: number) =>
+      buildGiftBurdenedTransferBody(apt, {
+        ...makeForm(mixed), giftItems: [apt], exemptionItems: [{ ruleId: "gift_disabled_trust", claimedAmount: v }],
+      } as FormState);
+    expect(rows(exempt(300_000_000))).toBeUndefined();
+    expect(rows(exempt(299_999_999))).toHaveLength(2);
+    const res = await POST(new NextRequest("http://x/api/calc/transfer", { method: "POST", body: JSON.stringify(exempt(300_000_000)), headers: { "content-type": "application/json" } }));
+    expect(res.status).toBe(200);
+  });
 });

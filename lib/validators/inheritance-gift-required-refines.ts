@@ -311,6 +311,7 @@ interface GiftRequiredShape {
   >;
   donorPaysGiftTax?: boolean;
   donorHasJointLiability?: boolean;
+  exemptions?: Parameters<typeof priorGiftsNotUsed>[3];
 }
 
 /**
@@ -355,8 +356,10 @@ export function refineGiftRequiredInputs(
   });
   if (nomineeBlock) add(ctx, nomineeBlock.path, nomineeBlock.message);
   // §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 · §58① ⑭ 뺄셈 전제 깨짐 — ⑧ `gift-tax-form-validate.ts`(2·3단계)와 같은 술어
-  //   엔진이 앞 증여를 쓰지 않는 신고(합산배제분만 · 대납 없음)는 막지 않는다
-  const usedPriors = priorGiftsNotUsed(data.giftItems, data.giftDate, data.donorPaysGiftTax) ? [] : (data.priorGiftsWithin10Years as PriorGift[]);
+  //   엔진이 앞 증여를 쓰지 않는 신고(`priorGiftsNotUsed`)는 막지 않는다
+  //   route처럼 §63④ 예금 미수이자를 채운 재산으로 본다(API 직접 호출)
+  const engineItems = injectSavingsAccrualForItems(data.giftItems, data.giftDate, "giftDate");
+  const usedPriors = priorGiftsNotUsed(engineItems, data.giftDate, data.donorPaysGiftTax, data.exemptions) ? [] : (data.priorGiftsWithin10Years as PriorGift[]);
   const dropoutIssue = giftDropoutPriorDeductionIssue(data.giftDate, data.donor, usedPriors);
   if (dropoutIssue) add(ctx, ["priorGiftsWithin10Years"], dropoutIssue);
   // §58① 단서(부과제척기간 만료 회차) 계산 불가 조합 — ⑧ `gift-tax-form-validate.ts`(2·3단계·동시증여 추가 건)와 같은 술어

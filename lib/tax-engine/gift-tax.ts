@@ -25,8 +25,9 @@ import type {
 
 import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
+import { exemptionLawsOf } from "./exemption-evaluator";
 import { aggregatePriorGiftsForOrdinaryStream } from "./gift-prior-current-stream";
-import { everyItemFullyIndebted } from "./gift-prior-current-stream";
+import { nothingTaxableReason } from "./gift-prior-current-stream";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
 import { appliedPriorMarriageBirth } from "./deductions/gift-deductions";
 import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
@@ -144,10 +145,12 @@ export function calcGiftTax(
   // STEP 2: 비과세 차감
   // ─────────────────────────────────────────────
   let exemptAmount = 0;
+  let exemptLaws: string[] = [];
   if (!nomineeStream && input.exemptions && input.exemptions.length > 0) {
     const { totalExemptAmount, breakdown: exemptBreakdown, itemResults: exemptItemResults } =
       evaluateExemptions(input.exemptions, grossGiftValue, "gift", input.giftDate);
     exemptAmount = totalExemptAmount;
+    exemptLaws = exemptionLawsOf(exemptItemResults);
     allBreakdown.push(...exemptBreakdown);
     // 항목 경고(장애인 신탁 한도 초과·§52의2④ 해지 시 과세·사회통념 riskNote) — 증여 결과에는 비과세 카드가 없어
     //   「주의 사항」으로만 보인다. 2026-12-18 전에는 버려져 화면·PDF 어디에도 없었다.
@@ -187,7 +190,10 @@ export function calcGiftTax(
     donor: input.donor,
     hasCurrentGift: aggExclItems.length === 0 || ordinaryGiftItems.length > 0,
     donorPaidTaxAddition,
-    debtCoversGift: !nomineeStream && everyItemFullyIndebted(ordinaryGiftItems, (_, i) => valuationResults[i].valuatedAmount),
+    nothingTaxable: nomineeStream
+      ? undefined
+      : nothingTaxableReason(ordinaryGiftItems, (_, i) => valuationResults[i].valuatedAmount, exemptAmount),
+    exemptLaws,
     lawRef: GIFT_LAW.AGGREGATION_EXCLUDED_PROVISO,
   });
   allBreakdown.push(...priorAggregation.breakdown);
