@@ -51,6 +51,7 @@ import { isHeirIncomeTestExempt } from "@/lib/tax-engine/deductions/inheritance-
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { GROSS_RECEIPT_TEST_DESCRIPTION } from "./farming-copy";
 import { SUCCESSOR_DESCRIPTION } from "./farming-copy";
+import { SUCCESSOR_LAW_REFS } from "./farming-copy";
 import { checkFarmingResidenceCompliance } from "@/lib/calc/farming-residence-check";
 import { getAdjacentSigunguCodes } from "@/lib/geo/administrative-district-adjacency";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
@@ -233,7 +234,7 @@ export function FarmingEligibilitySection({
     farming !== undefined && !perHeir && isHeirIncomeTestExempt(farming, farming, deathDate);
   const decedentIncomeOnly = perHeir || heirIncomeExempt;
   const incomeOwner = perHeir
-    ? "상속인 것은 상속인별 카드에서 입력"
+    ? "상속인 것은 상속인별 카드에서 입력(종사 요건이 있는 상속인만)"
     : heirIncomeExempt
       ? "상속인만 해당하면 끄세요(종사 요건 없음 · 해석례 없음, 확인 필요)"
       : "피상속인 또는 상속인";
@@ -366,7 +367,7 @@ export function FarmingEligibilitySection({
             ) : (
               <>
                 <ToggleCard
-                  lawLinks="상증법"
+                  lawRefs={SUCCESSOR_LAW_REFS}
                   tone="violet"
                   size="sm"
                   title="영농·영어·임업후계자 (재정경제부령)"

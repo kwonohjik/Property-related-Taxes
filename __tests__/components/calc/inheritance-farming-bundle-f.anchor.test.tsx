@@ -109,3 +109,23 @@ describe("N-85 · N-91 자산 카드의 2년 요건", () => {
     expect(screen.getByText(/요건이 없습니다 \(§16⑤2호\)/)).toBeTruthy();
   });
 });
+
+describe("조문 배지와 마을어업 카드", () => {
+  it("후계자 토글은 상증칙 §7①로 잇는다", () => {
+    render(eligibility({}));
+    expect(screen.getByText(/^상증칙 §7①/)).toBeTruthy();
+    expect(screen.queryByText(/^§7①/)).toBeNull();
+  });
+
+  it("마을어업 제외 어업권 — 2년 판정은 날짜대로, 「포함됩니다」는 적지 않는다", () => {
+    const { container } = render(
+      <FarmingCategorySection
+        item={item({ farmingCategory: "fishing_right", fishingLicenseExcluded: true, farmingUseStartDate: "2024-06-01" })}
+        onUpdate={() => {}}
+        deathDate="2025-06-01"
+      />,
+    );
+    expect(screen.getByText(/2년 미충족/)).toBeTruthy();
+    expect(container.textContent).not.toContain("포함됩니다");
+  });
+});

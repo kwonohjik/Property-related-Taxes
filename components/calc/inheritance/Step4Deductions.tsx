@@ -343,6 +343,14 @@ export function Step4({
                 onApply={(v) => set({ farmingAssetValue: v })}
                 label="영농상속재산가액"
               />
+              {/* 넣을 자산이 0건이면 제안 배지가 없다 — 빠진 사유는 여기서 보인다 */}
+              {!autos.farming.isApplicable && autos.farming.notes && (
+                <ul data-testid="farming-excluded-notes" className="text-micro text-amber-700 dark:text-amber-300 space-y-0.5">
+                  {autos.farming.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              )}
               {/* 요건 입력(§18의3 + 시행령 §16) — 2026-09-11 배선 복구.
                   왜 사라져 있었는지는 FarmingEligibilitySection 파일 상단에 있다. */}
               <FarmingEligibilitySection

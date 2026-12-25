@@ -33,6 +33,7 @@ test("취득 2년 이내 농지 — 공제 0 · 주의 사항에 취득일 사�
   await expect(page.getByText("갑").first()).toBeVisible({ timeout: 15_000 });
 
   await page.getByTestId("step-circle-4").click();
+  await expect(page.getByTestId("farming-excluded-notes")).toContainText("취득일이 상속개시 2년 이내인 자산 1건 제외");
   await page.getByRole("button", { name: "계산하기", exact: true }).click();
   await expect(page.getByText(/취득일이 상속개시 2년 이내인 자산 1건 제외/).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/조심2014중4319/).first()).toBeVisible();

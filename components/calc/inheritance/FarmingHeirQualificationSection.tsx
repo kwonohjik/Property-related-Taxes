@@ -49,8 +49,8 @@ export function FarmingHeirQualificationSection({
             title="상속인별 자격 분리 평가 (부록 A)"
             description={
               farming.heirAssessments !== undefined
-                ? "활성화 — 각 상속인 카드에서 18세·2년·거주·결격소득 별도 입력. 자격 충족자만 영농상속재산가액 자동 합산"
-                : "체크 시 상속인별 18세·2년·거주·결격소득 분리 평가 (§16③ + §16⑭). 미체크 시 폼-수준 일괄 평가 (기본)"
+                ? `활성화 — 각 상속인 카드에서 ${farming.type === "corporate" ? "18세·2년·임원" : "18세·2년·거주·결격소득"} 별도 입력. 자격 충족자만 영농상속재산가액 자동 합산`
+                : `체크 시 상속인별 ${farming.type === "corporate" ? "18세·2년·임원 분리 평가 (§16③)" : "18세·2년·거주·결격소득 분리 평가 (§16③ + §16⑭)"}. 미체크 시 폼-수준 일괄 평가 (기본)`
             }
             checked={farming.heirAssessments !== undefined}
             onCheckedChange={(v) => {

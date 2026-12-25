@@ -29,6 +29,7 @@ import { resolveEngineValuatedAmount } from "@/lib/tax-engine/property-valuation
 import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { computeSecuredClaim } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
+import { farmingStockTwoYearNote } from "@/lib/calc/farming-asset-eligibility";
 import { farmingExclusionNotes } from "@/lib/calc/farming-asset-eligibility";
 import { farmingMissingAcquisitionNote } from "@/lib/calc/farming-asset-eligibility";
 import { resolveFarmingDeductionLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
@@ -350,7 +351,11 @@ export function suggestFarmingAssetValue(
 ): DeductionSuggestion {
   const classified = estateItems.filter((i) => i.farmingCategory !== undefined);
   const eligible = classified.filter((i) => farmingAssetExclusion(i, farming?.type, deathDate) === null);
-  const exclusionNotes = farmingExclusionNotes(classified, farming?.type, deathDate).map((n) => `ℹ️ ${n}`);
+  const stockNote = farmingStockTwoYearNote(classified, farming?.type, deathDate);
+  const exclusionNotes = [
+    ...farmingExclusionNotes(classified, farming?.type, deathDate),
+    ...(stockNote ? [stockNote] : []),
+  ].map((n) => `ℹ️ ${n}`);
   // G3: §16⑤1호 담보채무 차감 — 2026.2.27 이후 상속분부터 (시행령 부칙5). string 비교, deathDate undefined=차감(legacy)
   const applyMortgage = deathDate === undefined || deathDate >= "2026-02-27";
   if (eligible.length === 0) {

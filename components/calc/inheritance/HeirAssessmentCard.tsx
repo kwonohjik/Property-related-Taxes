@@ -19,6 +19,7 @@ import { evaluateFarmingEligibilityForHeir } from "@/lib/tax-engine/deductions/i
 import { isHeirIncomeTestExempt } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { GROSS_RECEIPT_TEST_DESCRIPTION } from "@/components/calc/inheritance/farming-copy";
 import { SUCCESSOR_DESCRIPTION } from "@/components/calc/inheritance/farming-copy";
+import { SUCCESSOR_LAW_REFS } from "@/components/calc/inheritance/farming-copy";
 import { INCOME_EXEMPT_REASON } from "@/components/calc/inheritance/farming-copy";
 import type {
   FarmingHeirAssessment,
@@ -82,7 +83,7 @@ export function HeirAssessmentCard({
       </div>
 
       <ToggleCard
-        lawLinks="상증법"
+        lawRefs={SUCCESSOR_LAW_REFS}
         tone="violet"
         size="sm"
         title="후계자 트랙 (재정경제부령)"
@@ -154,7 +155,7 @@ export function HeirAssessmentCard({
             size="sm"
             title="§16⑭1호 — 사업소득금액+총급여 3,700만원 이상 과세기간"
             description="본인 해당 — 종사 요건 기간 안의 과세기간만. 영농·부동산임대·농어가부업 소득 제외"
-            checked={assessment.hasDisqualifyingIncome ?? false}
+            checked={!incomeExempt && (assessment.hasDisqualifyingIncome ?? false)}
             onCheckedChange={(v) =>
               update({ hasDisqualifyingIncome: v ? true : undefined })
             }
@@ -165,9 +166,9 @@ export function HeirAssessmentCard({
             lawLinks="상증법"
             tone="rose"
             size="sm"
-            title="§16⑭2호 — 총수입금액 기준 이상 과세기간 (2026.2.27 신설)"
+            title="§16⑭2호 — 총수입금액 기준 이상 과세기간"
             description={`본인 해당 — ${GROSS_RECEIPT_TEST_DESCRIPTION}`}
-            checked={assessment.hasDisqualifyingGrossReceipt ?? false}
+            checked={!incomeExempt && (assessment.hasDisqualifyingGrossReceipt ?? false)}
             onCheckedChange={(v) =>
               update({ hasDisqualifyingGrossReceipt: v ? true : undefined })
             }

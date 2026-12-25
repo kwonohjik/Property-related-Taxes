@@ -15,7 +15,8 @@ import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { suggestFarmingAssetValue } from "@/lib/calc/inheritance-deduction-suggest";
 import { FARMING_FOREST_BURIAL_NOTICE } from "@/lib/tax-engine/deductions/farming-notices";
 import { FARMING_GRAVE_LAND_NOTICE } from "@/lib/tax-engine/deductions/farming-notices";
-import { FARMING_HEIR_INCOME_EXEMPT_NOTICE } from "@/lib/tax-engine/deductions/farming-notices";
+import { FARMING_UNCLASSIFIED_BURIAL_NOTICE } from "@/lib/tax-engine/deductions/farming-notices";
+import { farmingHeirIncomeExemptNotice } from "@/lib/tax-engine/deductions/farming-notices";
 import type { FarmingHeirAssessment } from "@/lib/tax-engine/types/inheritance-farming.types";
 import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-farming.types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -100,7 +101,7 @@ describe("N-28 직접 영농 종사 요건이 없는 상속인의 소득은 보�
     ]) {
       const r = await run({ items, farming });
       expect(r).toMatchObject({ deduction: 10 * E, finalTax: 424_860_000 });
-      expect(r.warnings).toContain(FARMING_HEIR_INCOME_EXEMPT_NOTICE);
+      expect(r.warnings).toContain(farmingHeirIncomeExemptNotice(D));
     }
   });
 
@@ -199,5 +200,90 @@ describe("N-138 상속개시일의 한도를 적는다", () => {
     const r = await run({ items: [farm({ marketValue: 40 * E }), cash], deathDate: "2015-06-01" });
     expect(r.deduction).toBe(5 * E);
     expect(r.notes).toContain("5억 한도 적용 시 공제액 = 5억");
+  });
+});
+
+describe("고지 — 직접 입력·시행 전·빠진 자산", () => {
+  const items = [farm({ marketValue: 5 * E }), stock, cash];
+
+  it("개인·법인을 함께 해 직접 입력하면 「들어 있지 않은지」 문장을 붙이지 않는다", async () => {
+    const r = await run({ items });
+    expect(r.warnings).toContain("§22②");
+    expect(r.warnings).not.toContain("들어 있지 않은지 확인하세요");
+  });
+
+  it("취득일 사유로 뺀 자산에는 그 문장을 마침표 뒤에 붙인다", async () => {
+    const kept = farm({ farmingAcquisitionDate: "2015-01-01" });
+    const bought = farm({ id: "n", farmingAcquisitionDate: "2024-04-01" });
+    const r = await run({ items: [kept, bought, cash] });
+    expect(r.warnings).toContain("(§16⑤1호). 직접 입력한 금액이면 취득일·사용 기간·면허 사유로");
+  });
+
+  it("2026.2.27. 전 상속에는 총수입금액·§16⑭을 적지 않고, 총수입금액 칸만으로는 알리지 않는다", async () => {
+    const heir = (a: Partial<FarmingHeirAssessment>) => ({
+      ...personal, heirAssessments: [assess("a", { isDesignatedSuccessor: true, ...a })],
+    });
+    const farmA = [farm(toA), cash];
+    const only = await run({ items: farmA, farming: heir({ hasDisqualifyingGrossReceipt: true }) });
+    expect(only.warnings).not.toContain("종사 요건이 없는 상속인");
+    const r = await run({ items: farmA, farming: heir({ hasDisqualifyingIncome: true }) });
+    expect(r.warnings).toContain("3,700만원 소득은 배제 사유로 보지 않습니다 (상증령 §16③·④)");
+    const after = await run({ items: farmA, farming: heir({ hasDisqualifyingGrossReceipt: true }), deathDate: "2026-02-27" });
+    expect(after.warnings).toContain("§16③·⑭");
+  });
+
+  it("2년 사용을 꺼 둔 법인 주식은 넣고 알린다", async () => {
+    const r = await run({ items: [{ ...stock, farmingUsedTwoYears: false }, cash], farming: corporate });
+    expect(r.deduction).toBe(10 * E);
+    expect(r.notes).toContain("1건을 넣었습니다 (§16⑤2호)");
+    expect(r.warnings).toContain("1건을 넣었습니다 (§16⑤2호)");
+  });
+
+  it("영농 분류 없이 직접 입력해도 금양임야와 겹치는지 알린다", async () => {
+    const input = {
+      decedentType: "resident", deathDate: D, heirs: HEIRS, preGiftsWithin10Years: [],
+      estateItems: [farm({ farmingCategory: undefined, name: "임야" }), cash],
+      funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+      exemptions: [{ ruleId: "inh_forest_burial", claimedAmount: 2 * E, claimedAreaM2: 5_000 }],
+      deductionInput: { heirs: HEIRS, farmingAssetValue: 10 * E }, creditInput: { isFiledOnTime: true },
+    } as InheritanceTaxInput;
+    const res = await POST(
+      new NextRequest("http://localhost/api/calc/inheritance", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+      }),
+    );
+    const json = (await res.json()) as { result: InheritanceTaxResult };
+    expect(json.result.warnings).toContain(FARMING_UNCLASSIFIED_BURIAL_NOTICE);
+  });
+});
+
+describe("재해손실 겹침 안내는 영농상속재산에 넣은 자산만 센다", () => {
+  async function lossOn(estateItemId: string) {
+    const estateItems = [farm(), farm({ id: "n", name: "산 농지", marketValue: 3 * E, farmingAcquisitionDate: "2025-12-01" }), cash];
+    const deathDate = "2026-06-01";
+    const input = {
+      decedentType: "resident", deathDate, heirs: HEIRS, estateItems, preGiftsWithin10Years: [],
+      funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+      deductionInput: {
+        heirs: HEIRS, farming: personal,
+        farmingAssetValue: suggestFarmingAssetValue(estateItems, personal, deathDate, HEIRS).value,
+        casualtyLoss: { items: [{ estateItemId, lossValue: 1 * E }], disasterType: "fire", disasterDate: "2026-07-01" },
+      },
+      creditInput: { isFiledOnTime: true },
+    } as InheritanceTaxInput;
+    const res = await POST(
+      new NextRequest("http://localhost/api/calc/inheritance", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+      }),
+    );
+    const json = (await res.json()) as { result: InheritanceTaxResult };
+    expect(res.status, JSON.stringify(json).slice(0, 400)).toBe(200);
+    expect(json.result.deductionDetail.casualtyLossDeduction).toBeGreaterThan(0);
+    return (json.result.warnings ?? []).join("\n");
+  }
+
+  it("넣은 농지의 손실은 겹침으로 알리고, 뺀 농지의 손실은 알리지 않는다", async () => {
+    expect(await lossOn("f")).toContain("함께 적용했습니다: 영농상속공제");
+    expect(await lossOn("n")).not.toContain("함께 적용했습니다: 영농상속공제");
   });
 });

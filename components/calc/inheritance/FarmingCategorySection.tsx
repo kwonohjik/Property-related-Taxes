@@ -157,11 +157,11 @@ export function FarmingCategorySection({
           )}
           {item.farmingCategory === "fishing_right" && (
             <ToggleCard
-              lawLinks="상증법"
+              lawRefs={FISHERY_LAW_REFS}
               tone="rose"
               size="sm"
               title="마을어업·협동양식업 면허 (영농상속 제외)"
-              description="시행령 §16⑤마목 단서 — 「수산업법」 §7①2호 마을어업 면허, 「양식산업발전법」 §10①5호 협동양식업 면허는 영농상속재산가액에서 제외"
+              description="시행령 §16⑤1호마목 — 「수산업법」 §7①2호 마을어업 면허, 「양식산업발전법」 §10①5호 협동양식업 면허는 영농상속재산가액에서 제외"
               checked={item.fishingLicenseExcluded === true}
               onCheckedChange={(v) =>
                 onUpdate({ ...item, fishingLicenseExcluded: v ? true : undefined })
@@ -195,6 +195,13 @@ export function FarmingCategorySection({
   );
 }
 
+/** 「수산업법」 등은 설명에서 자동 추출하면 상증법 조문으로 잘못 이어진다 */
+const FISHERY_LAW_REFS = [
+  { label: "상증령 §16⑤", legalBasis: "상속세및증여세법 시행령 §16⑤" },
+  { label: "수산업법 §7①", legalBasis: "수산업법 §7①" },
+  { label: "양식산업발전법 §10①", legalBasis: "양식산업발전법 §10①" },
+];
+
 /** §16⑤1호 2년 요건 — 취득일 · 영농 사용 개시일 · 자동판정 배지 (개인 영농 자산에만) */
 function FarmingTwoYearFields({
   item,
@@ -205,8 +212,9 @@ function FarmingTwoYearFields({
   onUpdate: (next: EstateItem) => void;
   deathDate?: string;
 }) {
-  // 유형 일치는 여기서 보지 않는다 — 카드는 요건 입력의 영농 유형을 모른다
-  const exclusion = farmingAssetExclusion(item, undefined, deathDate);
+  // 유형 일치는 여기서 보지 않는다 — 카드는 요건 입력의 영농 유형을 모른다.
+  // 마을어업 면허 제외는 아래 토글이 알린다 — 이 배지는 2년 요건만 본다
+  const exclusion = farmingAssetExclusion({ ...item, fishingLicenseExcluded: undefined }, undefined, deathDate);
   return (
     <>
       <FieldCard
@@ -243,7 +251,7 @@ function FarmingTwoYearFields({
             detail={`상속개시일 2년 전(${twoYearsBefore(deathDate)}) 이후 영농 사용 시작`}
           />
         ) : (
-          <TwoYearBadge tone="emerald" title="✓ 2년 요건 충족 — 본 자산은 영농상속재산가액에 포함됩니다 (§16⑤1호)" />
+          <TwoYearBadge tone="emerald" title="✓ 2년 요건 충족 (§16⑤1호)" />
         )
       ) : (
         /* farmingUseStartDate 미입력 시 수동 ToggleCard fallback (하위호환) */
