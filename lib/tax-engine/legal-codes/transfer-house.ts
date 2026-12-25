@@ -732,4 +732,6 @@ export const NEW_HOUSING_SUB_ARTICLE = {
 
 // 장특공제 배제 사유 · 산식 문구는 800줄 정책에 따라 ./transfer-lthd-exclusion.ts로 분리. 기존 import 경로 하위 호환을 위해 재export.
 export { LTHD_EXCLUSION_LABEL } from "./transfer-lthd-exclusion";
+export { isLthdExclusionClause4Era } from "./transfer-lthd-exclusion";
+export { lthdExclusionLabel } from "./transfer-lthd-exclusion";
 export type { LthdExclusionReason } from "./transfer-lthd-exclusion";
