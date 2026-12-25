@@ -419,6 +419,11 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
    */
   temporaryTwoHouse?: TransferTaxInput["temporaryTwoHouse"];
   /**
+   * SR1225-04 — 권리 취득 3년 경과 예외 선언(영 §156의2④ · 시행규칙 §75①). **폼-전역** 값이라 route가 주입한다(완성일은 Date 변환본).
+   * 신규 주택이 승계 입주권 등 권리로 완공된 주택이면 위 `temporaryTwoHouse`의 의제가 이 선언으로 갈린다.
+   */
+  rightThreeYearException?: TransferTaxInput["rightThreeYearException"];
+  /**
    * 1세대 여부 — **폼-전역** 값(route 주입). §155 의제(①·④⑤)를 비과세 주택 수 축에 반영할 때
    * 정본 `resolveDeemedOneHouseBy155`가 첫 게이트로 본다(OH-09). `multiHouse`(명부가 있을 때만 조립)에
    * 같은 값이 있지만, 비과세 축은 명부 유무와 무관하게 판정해야 하므로 자산-수준으로 따로 받는다.

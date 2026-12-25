@@ -258,6 +258,7 @@ export interface MixedUseCompanionContext {
     | "regionInDesignatedDistrict"
     | "oneHouseExemptionProviso"
     | "temporaryTwoHouse"
+    | "rightThreeYearException" // SR1225-04
     | "specialHouseExclusions"
     | "isSelfCultivatedExpropriatedLand"
     | "rawHouses"

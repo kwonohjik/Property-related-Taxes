@@ -4,6 +4,30 @@
  */
 import type { MixedUseAssetInput } from "./types/transfer-mixed-use.types";
 
+/**
+ * SR1225-04 — 겸용 의제 입력이 **일부러 싣지 않는** `DeemedOneHouseReqInput` 키. 호출부의 키 가드가 이 목록 밖의 누락을 컴파일 오류로 잡는다
+ * (`rightThreeYearException`이 조용히 빠져 단건만 비과세였다). 겸용에 연결하면 이 목록에서 지운다.
+ */
+export type MixedDeemedOmittedKey =
+  // 거주 개월은 호출부가 이미 통산한 값이다 — 넘기면 두 번 더한다(호출부 `exemptionReqInput` 주석)
+  | "decedentCohabitationResidenceMonths"
+  // 겸용 입력(`MixedUseAssetInput`)에 대응 필드가 없어 그 갈래를 판정하지 않는다
+  | "residenceIntervals"
+  | "residenceTransitionAcquisitionDate"
+  | "residenceRightConversionDate"
+  | "nonHousingToHousingConversion"
+  | "finalOneHouseRestart"
+  | "nonResidentHoldingPeriod"
+  | "nonHousingUsePeriod"
+  | "landPartDonorSameHousehold"
+  | "landPartPriorHouseholdResidenceMonths"
+  | "exemptionHoldingStartDate"
+  // 겸용은 §89②·§155⑳을 별도 경로로 판정한다(`transfer-tax-mixed-use-exemption.ts` · `-rental-residence.ts`)
+  | "presaleRights"
+  | "rentalHousingException"
+  // 합가 명부 입력 경로 표식 — 겸용은 명부를 원시 롤스터로 갖는다
+  | "noMergeRosterInputPath";
+
 /** 제외 판정까지 끝난 주택 수 축 — 호출부(`judgeMixedUseOneHouseExemption`)가 정한다. */
 interface MixedDeemedHouseCounts {
   householdHousingCount: number;
@@ -24,6 +48,8 @@ export function buildMixedDeemedInput<R extends object>(
       asset.multiHouse?.isRegulatedArea ?? asset.surchargeFallback?.isRegulatedArea ?? false,
     isOneHousehold: asset.multiHouse?.isOneHousehold ?? asset.isOneHousehold ?? false,
     temporaryTwoHouse: asset.temporaryTwoHouse,
+    // SR1225-04 — 신규 주택이 권리로 완공된 주택이면 §155① 의제가 이 선언으로 갈린다(`new-house-origin.ts`).
+    rightThreeYearException: asset.rightThreeYearException,
     // 이 호출은 중과 15호 ① 요소와 §155①④⑤ 비과세 축을 겸한다 — §155⑦ 농어촌주택은 여기 넘기지 않는다
     //   (`ruralHouse` 미전달 → §155⑦ 불성립). ⑥·⑦·⑧의 **비과세** 판정은 아래 `special155Basis`(`article155SpecialHouses`)가 맡는다(S08-3 — `transfer-tax-mixed-use-exemption.ts`).
     //   중과 쪽으로의 전달은 아래 `culturalOrUnavoidableDeemingBasis`(#16 — 상속·조특법 제외로 2주택이 된 세대의 ⑥·⑧)가 맡는다.

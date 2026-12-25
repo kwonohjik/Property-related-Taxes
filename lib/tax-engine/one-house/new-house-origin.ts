@@ -304,7 +304,7 @@ export function judgeNewHouseOrigin(input: NewHouseOriginInput, oneYearWaived: b
       const unconfirmed: string[] = [];
       if (r.undeclaredArticles?.length) {
         unconfirmed.push(
-          `권리 취득일(${fmt(R)})부터 3년이 지났는데 3년 경과 예외(${r.undeclaredArticles.join("·")})를 선언하지 않아 일시적 2주택(${TRANSFER.TEMPORARY_TWO_HOUSE}①)을 적용하지 않았습니다(확인 필요).`,
+          `권리 취득일(${fmt(R)})부터 3년이 지났는데 3년 경과 예외(${r.undeclaredArticles.join("·")})를 선언하지 않아 ${TRANSFER.RIGHT_ONE_HOUSE_SPECIAL}③·④의 1세대1주택 특례를 적용하지 않았습니다(확인 필요).`,
         );
       }
       return {

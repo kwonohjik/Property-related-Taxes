@@ -59,6 +59,9 @@ import type { HouseCountExclusionDetail } from "./transfer-reductions/unsold-98-
 import { resolveArticle89Clause2, type Article89Clause2Result } from "./transfer-tax-89-2-exclusion";
 import { article89ExceptionApplied } from "./transfer-tax-89-2-consequences";
 import { buildMixedDeemedInput, withInventoryExcluded } from "./transfer-tax-mixed-use-deemed-input";
+import type { MixedDeemedOmittedKey } from "./transfer-tax-mixed-use-deemed-input";
+import { temporaryTwoHouseRightClause } from "./one-house/merge-deeming";
+import type { DeemedOneHouseReqInput } from "./one-house/merge-deeming";
 import { mixedUseUnmetNotices } from "./transfer-tax-mixed-use-unmet-notices";
 import { mergeRentalCarveoutNotice } from "./one-house/merge-rental-carveout";
 import { mixedUseRequirementReviewNotice } from "./transfer-tax-mixed-use-unmet-notices";
@@ -379,6 +382,11 @@ export function judgeMixedUseOneHouseExemption(
       ? [...knownHouseExclusionHouseIds, rentalResidence.mergeRentalRowId]
       : knownHouseExclusionHouseIds,
   });
+  // SR1225-04 — 의제 판정 입력 키 누락 가드(선택 필드라 빠뜨려도 tsc가 조용하다)
+  const _deemedKeyCoverage: [
+    Exclude<keyof DeemedOneHouseReqInput, keyof typeof deemedInput | MixedDeemedOmittedKey> extends never ? true : never,
+  ] = [true];
+  void _deemedKeyCoverage;
   const deemedOneHouseBy155 = resolveDeemedOneHouseBy155(deemedInput, oneHouseSpecialRules);
   const inventoryIds = inventoryExclusion.excludedHouses.map((h) => h.houseId);
   const exemptionDeemedInput = withInventoryExcluded(deemedInput, inventoryIds);
@@ -707,10 +715,13 @@ export function judgeMixedUseOneHouseExemption(
           })
         : undefined,
     // E-14a · E-7 — 조특법 · §156의2·§156의3 경로의 근거 조문(표시용). 다른 경로는 없다.
+    //   SR1225-04 — §155①이 권리 취득 타이밍(§156의2③·④)으로 섰으면 그 조문.
     surchargeDeemedOneHouseSource:
-      surchargeBlocked || deemedOneHouseBy155 !== undefined || inheritedDeemed !== undefined
+      surchargeBlocked
         ? undefined
-        : (specialDeemed?.source ?? rightDeemed?.source),
+        : deemedOneHouseBy155 !== undefined || inheritedDeemed !== undefined
+          ? temporaryTwoHouseRightClause(deemedOneHouseBy155, deemedInput, oneHouseSpecialRules)
+          : (specialDeemed?.source ?? rightDeemed?.source),
     rightDeemingCitedByOldClause1: surchargeBlocked ? undefined : rightDeemed?.citedByOldClause1,
     article89Clause2,
     new994Detail: mixedNew994Detail,

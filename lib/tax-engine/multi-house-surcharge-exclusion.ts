@@ -407,7 +407,7 @@ export function determineSurchargeExclusion(
   );
   if (deemedReason) {
     exclusionReasons.push(deemedReason);
-    return { isExcluded: true, exclusionReasons, isSuspended: false };
+    return { isExcluded: true, exclusionReasons, isSuspended: false, ...(deemedNotices.length > 0 ? { warnings: deemedNotices } : {}) };
   }
 
   // 배제 4: ⑪ 공고일 이전 매매계약 + 계약금 수령 증빙 — 2018.8.28. 이후 양도분부터(제29242호 부칙 제5조 · E-14j)

@@ -188,6 +188,7 @@ export function calculateBundledTransfer(
       regionInDesignatedDistrict: data.regionInDesignatedDistrict,
       oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
       temporaryTwoHouse: engineInput.temporaryTwoHouse,
+      rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04
       // §155의3 상생임대 (P5-c) — ⚠️ Date 변환본(`engineInput`).
       winWinRentalHouse: engineInput.winWinRentalHouse,
       specialHouseExclusions: engineInput.specialHouseExclusions,

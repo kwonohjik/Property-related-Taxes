@@ -655,6 +655,7 @@ export function buildMixedUseCompanionItems(
     regionInDesignatedDistrict: g.regionInDesignatedDistrict,
     oneHouseExemptionProviso: g.oneHouseExemptionProviso,
     temporaryTwoHouse: g.temporaryTwoHouse,
+    rightThreeYearException: g.rightThreeYearException, // SR1225-04
     // §155의3 상생임대 (P5-c) — primary와 같은 폼-전역 값을 상속한다.
     winWinRentalHouse: g.winWinRentalHouse,
     /**
