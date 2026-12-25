@@ -96,6 +96,9 @@ export function Step4({
   autos: Step4Autos;
 }) {
   const hasSpouse = form.heirs.some((h) => h.relation === "spouse");
+  /** 자동값과 다른 금액을 직접 넣었으면 자동값의 가정 안내는 계산과 상관없다 */
+  const spouseTypedOther =
+    form.spouseActualAmount !== "" && parseAmount(form.spouseActualAmount) !== autos.spouse.value;
 
   /** 영농 요건 입력이 보는 자산 — 재산 카드 + 주식 카드 (autoAllItems 와 같은 모집단) */
   const farmingAllItems = useMemo(
@@ -278,11 +281,11 @@ export function Step4({
                   label="배우자 실제 상속액 (§19 · 최소 5억·최대 30억)"
                   value={autoFillValue(form.spouseActualAmount, autos.spouse)}
                   onChange={(v) => set({ spouseActualAmount: v })}
-                  hint="협의분할을 입력하면 배우자 배분액으로 채웁니다. 비우면 상속재산을 법정상속분대로 나눈 금액으로 계산합니다(추정상속재산·사전증여 제외)."
+                  hint="비우면 협의분할에서 배우자가 받은 재산 − 맡은 공과금·채무 − 비과세로 계산합니다. 받은 사람을 고르지 않은 것은 법정상속분으로 나눕니다(추정상속재산·사전증여 제외)."
                 />
                 <LawArticleModal legalBasis="상속세및증여세법 §19" label="§19 배우자 상속공제" />
                 <AutoSuggestBadge
-                  suggestion={autos.spouse}
+                  suggestion={spouseTypedOther ? { ...autos.spouse, notes: undefined } : autos.spouse}
                   currentValue={form.spouseActualAmount}
                   onApply={(v) => set({ spouseActualAmount: v })}
                   label="배우자 실제 상속액"

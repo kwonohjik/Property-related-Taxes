@@ -200,7 +200,8 @@ describe("요약 §69 = round-half-up(기준 × 율) · Σ⑭ = 요약 · Σ⑮ 
     ({ id, category: "real_estate_land", name: id, marketValue: amount, heirAllocations: allocs.map(([heirId, a]) => ({ heirId, amount: a })) }) as EstateItem;
   const inp = (heirs: Heir[], items: EstateItem[], deathDate = "2026-06-01", isFiledOnTime = true) =>
     ({ decedentType: "resident", deathDate, estateItems: items, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
-      preGiftsWithin10Years: [], heirs, deductionInput: { heirs, deathDate }, creditInput: { isFiledOnTime } }) as InheritanceTaxInput;
+      // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 자동 계산이 아니다
+      preGiftsWithin10Years: [], heirs, deductionInput: { heirs, spouseActualAmount: 3_000_000_000, deathDate }, creditInput: { isFiledOnTime } }) as InheritanceTaxInput;
   const grid = (deathDate: string, isFiledOnTime = true) =>
     Array.from({ length: 40 }, (_, k) => {
       const v = 1_000_000_000 + (k + 1) * 37_123_457;

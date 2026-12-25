@@ -34,6 +34,7 @@ import { buildGiftTaxInput } from "@/lib/calc/gift-api";
 import { buildSimultaneousGiftInputs } from "@/lib/calc/gift-api";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate-unlisted";
+import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
@@ -201,11 +202,13 @@ describe("U-06 (A) V2 평가기준일 비움 → ④가 화면·⑧과 같은 fa
     expect(r1.json.result.finalTax).toBeGreaterThan(0);
   });
 
-  it("상속 ④ 실제 파이프라인(InheritanceTaxForm buildInput)이 resolveActive 직후 상속개시일로 inject한다", () => {
+  it("상속 ④ 실제 파이프라인(InheritanceTaxForm buildInput)이 상속개시일로 inject한 목록을 보낸다", () => {
     const src = readFileSync(join(process.cwd(), "components/calc/InheritanceTaxForm.tsx"), "utf8");
     expect(src).toMatch(
-      /\.map\(resolveActiveUnlistedValuation\)\s*\n(?:\s*\/\/.*\n)*\s*\.map\(\(i\) => injectUnlistedV2EvaluationDate\(i, form\.deathDate \|\| undefined\)\)/,
+      /const allItems = buildInheritanceEngineItems\(\s*\[\.\.\.form\.estateItems, \.\.\.form\.stockItems\],\s*form\.deathDate \|\| undefined,?\s*\)/,
     );
+    const [item] = buildInheritanceEngineItems([cleared], "2025-06-30");
+    expect(v2Of(item)?.evaluationDate?.toISOString()).toBe("2025-06-30T00:00:00.000Z");
   });
 
   it("증여 본 건: 종전 ⑫ 400 → buildGiftTaxInput이 증여일을 싣고 200 · 증여일 명시와 같은 결과", async () => {
