@@ -617,7 +617,8 @@ describe("suggestFarmingAssetValue — 영농상속재산 §18의3", () => {
     expect(r.notes?.some((n) => n.includes("자격 충족 상속인 0명"))).toBe(true);
   });
 
-  it("FQ-4: heirAllocations 미입력 + qualifiedHeirIds=['h1'] → 전체 자산 합 (legacy fallback)", () => {
+  // 종전 기대값은 전액 10억 — 나누지 않은 자산은 자격자의 법정상속분만(사용자 결정 2026-12-25)
+  it("FQ-4: heirAllocations 미입력 + qualifiedHeirIds=['h1'] → h1의 법정상속분", () => {
     const items = [
       asset({
         id: "a1",
@@ -627,8 +628,11 @@ describe("suggestFarmingAssetValue — 영농상속재산 §18의3", () => {
         // heirAllocations 미입력
       }),
     ];
-    const r = suggestFarmingAssetValue(items, { type: "personal", decedentEightYearFarming: true, decedentResidenceMet: true, heirIsAdult: true, heirTwoYearFarming: true, heirResidenceMet: true, qualifiedHeirIds: ["h1"] });
-    expect(r.value).toBe(1_000_000_000);
+    const r = suggestFarmingAssetValue(items, { type: "personal", decedentEightYearFarming: true, decedentResidenceMet: true, heirIsAdult: true, heirTwoYearFarming: true, heirResidenceMet: true, qualifiedHeirIds: ["h1"] }, undefined, [
+      heir({ id: "h1" }),
+      heir({ id: "h2" }),
+    ]);
+    expect(r.value).toBe(500_000_000);
   });
 
   it("FQ-5: 다중 자산 × 자격자 ['h1','h2'] 합산", () => {

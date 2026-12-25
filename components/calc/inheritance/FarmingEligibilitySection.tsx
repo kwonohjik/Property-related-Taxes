@@ -29,7 +29,7 @@
  *   - feedback_three_state_optional_mode_toggle (3-state)
  *   - feedback_dialog_data_discard_confirm (OFF 시 데이터 폐기 확인)
  *   - mirror-pattern (useEffect → store 미러링 금지)
- *   - single-source-engine-helper (evaluateFarmingEligibility 엔진 헬퍼 직접 사용)
+ *   - single-source-engine-helper (evaluateFarmingForDeduction 엔진 헬퍼 직접 사용)
  */
 
 import { useMemo, useState } from "react";
@@ -45,18 +45,16 @@ import {
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
-import { evaluateFarmingEligibility } from "@/lib/tax-engine/deductions/inheritance-deductions";
+import { evaluateFarmingForDeduction } from "@/lib/tax-engine/deductions/inheritance-deductions";
+import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { checkFarmingResidenceCompliance } from "@/lib/calc/farming-residence-check";
 import { getAdjacentSigunguCodes } from "@/lib/geo/administrative-district-adjacency";
 import { ResidenceCheckPreviewCard } from "./ResidenceCheckPreviewCard";
-import { HeirAssessmentCard } from "./HeirAssessmentCard";
+import { FarmingHeirQualificationSection } from "./FarmingHeirQualificationSection";
 import { AddressSearch, type AddressValue } from "@/components/ui/address-search";
-import { deriveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-deductions";
-import type { FarmingHeirAssessment } from "@/lib/tax-engine/types/inheritance-farming.types";
 import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-farming.types";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { extractSigunguCodeFromPnu } from "@/lib/geo/pnu-sigungu";
-import { heirShortLabel } from "@/components/calc/inheritance/HeirAllocationInput";
 
 /** AddressSearch onChange → LatLng + Address 동시 영속화 */
 function ResidenceAddressField({
@@ -175,12 +173,16 @@ export function FarmingEligibilitySection({
   deathDate,
 }: FarmingEligibilitySectionProps) {
   const isActive = farming !== undefined;
+  /** 상속인별 평가를 켜면 상속인 요건은 상속인별 카드에서만 받는다 — 일괄 칸은 피상속인 것만 남긴다 */
+  const perHeir = farming?.heirAssessments !== undefined;
   const [discardOpen, setDiscardOpen] = useState(false);
 
   const evalResult = useMemo(
-    () => (farming ? evaluateFarmingEligibility(farming, deathDate) : null),
+    () => (farming ? evaluateFarmingForDeduction(farming, deathDate) : null),
     [farming, deathDate],
   );
+
+  const qualifiedCount = farming ? resolveEffectiveQualifiedHeirIds(farming, deathDate)?.length : undefined;
 
   // F-10 거주지 자동 검증 미리보기 (옵션 A 정책 — autoMet 안내용)
   // ⚠️ 연접 매트릭스를 **엔진과 같이** 주입해야 한다(V3-d) — 옵션을 빼면 기본값이 `() => []`라
@@ -337,55 +339,63 @@ export function FarmingEligibilitySection({
             <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
               상속인 요건 (§16③)
             </p>
-            <ToggleCard
-              lawLinks="상증법"
-              tone="violet"
-              size="sm"
-              title="영농·영어·임업후계자 (재정경제부령)"
-              description="체크 시 아래 18세·2년·거주 요건 면제 (피상속인 요건은 별개)"
-              checked={farming.isDesignatedSuccessor ?? false}
-              onCheckedChange={(v) =>
-                update({ isDesignatedSuccessor: v ? true : undefined })
-              }
-            />
-            <ToggleCard
-              lawLinks="상증법"
-              tone="violet"
-              size="sm"
-              title="18세 이상"
-              description="상속개시일 현재"
-              checked={farming.heirIsAdult}
-              onCheckedChange={(v) => update({ heirIsAdult: v })}
-              disabled={farming.isDesignatedSuccessor === true}
-              disabledReason="후계자 트랙 — 18세 요건 면제"
-            />
-            <ToggleCard
-              lawLinks="상증법"
-              tone="violet"
-              size="sm"
-              title={
-                farming.type === "personal"
-                  ? "2년 이상 직접 영농 종사"
-                  : "2년 이상 법인 종사"
-              }
-              description="피상속인 65세 미만 사망 시 면제 가능 (아래)"
-              checked={farming.heirTwoYearFarming}
-              onCheckedChange={(v) => update({ heirTwoYearFarming: v })}
-              disabled={farming.isDesignatedSuccessor === true}
-              disabledReason="후계자 트랙 — 2년 종사 요건 면제"
-            />
-            {farming.type === "personal" && (
-              <ToggleCard
-                lawLinks="상증법"
-                tone="violet"
-                size="sm"
-                title="상속인 거주지 충족 (§16③1호나)"
-                description="피상속인 거주 요건과 동일 (자산 유형별 분기)"
-                checked={farming.heirResidenceMet}
-                onCheckedChange={(v) => update({ heirResidenceMet: v })}
-                disabled={farming.isDesignatedSuccessor === true}
-                disabledReason="후계자 트랙 — 거주 요건 면제"
-              />
+            {perHeir ? (
+              <p className="text-micro text-violet-700 dark:text-violet-300">
+                후계자·18세·2년 종사·거주(법인은 임원) 요건은 아래 상속인별 카드에서 입력합니다.
+              </p>
+            ) : (
+              <>
+                <ToggleCard
+                  lawLinks="상증법"
+                  tone="violet"
+                  size="sm"
+                  title="영농·영어·임업후계자 (재정경제부령)"
+                  description="체크 시 아래 18세·2년·거주 요건 면제 (피상속인 요건은 별개)"
+                  checked={farming.isDesignatedSuccessor ?? false}
+                  onCheckedChange={(v) =>
+                    update({ isDesignatedSuccessor: v ? true : undefined })
+                  }
+                />
+                <ToggleCard
+                  lawLinks="상증법"
+                  tone="violet"
+                  size="sm"
+                  title="18세 이상"
+                  description="상속개시일 현재"
+                  checked={farming.heirIsAdult}
+                  onCheckedChange={(v) => update({ heirIsAdult: v })}
+                  disabled={farming.isDesignatedSuccessor === true}
+                  disabledReason="후계자 트랙 — 18세 요건 면제"
+                />
+                <ToggleCard
+                  lawLinks="상증법"
+                  tone="violet"
+                  size="sm"
+                  title={
+                    farming.type === "personal"
+                      ? "2년 이상 직접 영농 종사"
+                      : "2년 이상 법인 종사"
+                  }
+                  description="피상속인 65세 미만 사망 시 면제 가능 (아래)"
+                  checked={farming.heirTwoYearFarming}
+                  onCheckedChange={(v) => update({ heirTwoYearFarming: v })}
+                  disabled={farming.isDesignatedSuccessor === true}
+                  disabledReason="후계자 트랙 — 2년 종사 요건 면제"
+                />
+                {farming.type === "personal" && (
+                  <ToggleCard
+                    lawLinks="상증법"
+                    tone="violet"
+                    size="sm"
+                    title="상속인 거주지 충족 (§16③1호나)"
+                    description="피상속인 거주 요건과 동일 (자산 유형별 분기)"
+                    checked={farming.heirResidenceMet}
+                    onCheckedChange={(v) => update({ heirResidenceMet: v })}
+                    disabled={farming.isDesignatedSuccessor === true}
+                    disabledReason="후계자 트랙 — 거주 요건 면제"
+                  />
+                )}
+              </>
             )}
             <ToggleCard
               lawLinks="상증법"
@@ -398,7 +408,7 @@ export function FarmingEligibilitySection({
                 update({ decedentEarlyDeath: v ? true : undefined })
               }
             />
-            {farming.type === "corporate" && (
+            {farming.type === "corporate" && !perHeir && (
               <ToggleCard
                 lawLinks="상증법"
                 tone="violet"
@@ -421,8 +431,8 @@ export function FarmingEligibilitySection({
               lawLinks="상증법"
               tone="rose"
               size="sm"
-              title="사업소득금액+총급여 3,700만원 이상 과세기간 (§16⑭1호)"
-              description="피상속인 또는 상속인 — 영농소득·부동산임대소득·농어가부업소득 제외. 후계자 트랙에도 적용"
+              title={`${perHeir ? "피상속인 — " : ""}사업소득금액+총급여 3,700만원 이상 과세기간 (§16⑭1호)`}
+              description={`${perHeir ? "상속인 것은 상속인별 카드에서 입력" : "피상속인 또는 상속인"} — 영농소득·부동산임대소득·농어가부업소득 제외. 후계자 트랙에도 적용`}
               checked={farming.hasDisqualifyingIncome ?? false}
               onCheckedChange={(v) =>
                 update({ hasDisqualifyingIncome: v ? true : undefined })
@@ -432,7 +442,7 @@ export function FarmingEligibilitySection({
               lawLinks="상증법"
               tone="rose"
               size="sm"
-              title="총수입금액 기준 이상 과세기간 (§16⑭2호)"
+              title={`${perHeir ? "피상속인 — " : ""}총수입금액 기준 이상 과세기간 (§16⑭2호)`}
               description="소령 §208⑤2호 복식부기 기준(농업·임업·어업 3억 등) 이상 — 부동산임대업·농어가부업소득 제외. 2026.2.27 신설. 후계자 트랙에도 적용"
               checked={farming.hasDisqualifyingGrossReceipt ?? false}
               onCheckedChange={(v) =>
@@ -468,188 +478,12 @@ export function FarmingEligibilitySection({
             )}
           </div>
 
-          {/* 부록 A — 상속인별 분리 자격 평가 (heirAssessments, 2026-05-22) */}
-          {heirs && heirs.length > 1 && (
-            <div className="space-y-2">
-              <ToggleCard
-                lawLinks="상증법"
-                tone="violet"
-                size="sm"
-                title="상속인별 자격 분리 평가 (부록 A)"
-                description={
-                  farming.heirAssessments !== undefined
-                    ? "활성화 — 각 상속인 카드에서 18세·2년·거주·결격소득 별도 입력. 자격 충족자만 영농상속재산가액 자동 합산"
-                    : "체크 시 상속인별 18세·2년·거주·결격소득 분리 평가 (§16③ + §16⑭). 미체크 시 폼-수준 일괄 평가 (기본)"
-                }
-                checked={farming.heirAssessments !== undefined}
-                onCheckedChange={(v) => {
-                  if (v) {
-                    // ON — heirs로 default assessments 초기화
-                    const defaults: FarmingHeirAssessment[] = heirs.map((h) => ({
-                      heirId: h.id,
-                      heirIsAdult: farming.heirIsAdult,
-                      heirTwoYearFarming: farming.heirTwoYearFarming,
-                      heirResidenceMet: farming.heirResidenceMet,
-                      heirCorporateOfficer: farming.heirCorporateOfficer,
-                      isDesignatedSuccessor: farming.isDesignatedSuccessor,
-                      hasDisqualifyingIncome: farming.hasDisqualifyingIncome,
-                      hasDisqualifyingGrossReceipt: farming.hasDisqualifyingGrossReceipt,
-                    }));
-                    update({ heirAssessments: defaults, qualifiedHeirIds: undefined });
-                  } else {
-                    update({ heirAssessments: undefined });
-                  }
-                }}
-              />
-
-              {farming.heirAssessments !== undefined && (
-                <div className="space-y-2">
-                  {heirs.map((h, idx) => {
-                    const assessment =
-                      farming.heirAssessments!.find((a) => a.heirId === h.id) ?? {
-                        heirId: h.id,
-                        heirIsAdult: false,
-                        heirTwoYearFarming: false,
-                        heirResidenceMet: false,
-                      };
-                    return (
-                      <HeirAssessmentCard
-                        key={h.id || idx}
-                        farming={farming}
-                        heir={h}
-                        assessment={assessment}
-                        deathDate={deathDate}
-                        onUpdate={(next) => {
-                          const list = farming.heirAssessments!.filter(
-                            (a) => a.heirId !== h.id,
-                          );
-                          update({ heirAssessments: [...list, next] });
-                        }}
-                      />
-                    );
-                  })}
-                  {/* 자동 도출된 qualifiedHeirIds 안내 */}
-                  {(() => {
-                    const auto = deriveQualifiedHeirIds(farming, deathDate);
-                    if (auto === undefined) return null;
-                    return (
-                      <div className="rounded-md border border-violet-300 bg-violet-100/60 dark:bg-violet-900/30 dark:border-violet-700 p-2">
-                        <p className="text-caption font-semibold text-violet-900 dark:text-violet-100">
-                          🤖 자동 자격자 도출 — {auto.length}명 / {heirs.length}명
-                        </p>
-                        <p className="text-micro text-violet-800 dark:text-violet-200">
-                          {auto.length === 0
-                            ? "자격 충족 상속인 없음 — 영농상속재산가액 0"
-                            : `자격자: ${auto.map((id) => heirs.find((h) => h.id === id)?.name || id).join(", ")}`}
-                        </p>
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* §16⑤ 본문 — 자격자 분배분 (F-11). PR5: heirAssessments 입력 시에도 명시 override 노출 */}
-          {heirs && heirs.length > 1 && (
-            <div className="space-y-1.5">
-              {farming.heirAssessments !== undefined ? (
-                <>
-                  <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
-                    자격자 직접 조정 — §16⑤ 본문
-                  </p>
-                  <p className="text-micro text-violet-700 dark:text-violet-300">
-                    미선택 시 위 자동 도출 결과를 적용합니다. 직접 선택하면 자동 판정을 무시하고
-                    명시 지정한 자격자 기준으로 영농상속재산가액이 산정됩니다.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
-                    자격 충족 상속인 선택 (§16⑤ 본문)
-                  </p>
-                  {/* 🔴 IG-110: `undefined`(미선택)와 `[]`(전부 해제)는 화면상 모든 토글이 꺼진
-                      «같은 모습»이지만 계산은 정반대다 — `undefined`는 전체 합산, `[]`는 자격자
-                      0명이라 영농상속재산가액이 0이 된다(`resolveEffectiveQualifiedHeirIds`가
-                      빈 배열을 그대로 돌려준다). 고정 문구로 전자만 설명하면 후자 상태에서
-                      화면이 계산과 반대되는 규칙을 안내하게 된다. */}
-                  {farming.qualifiedHeirIds?.length === 0 ? (
-                    <p
-                      className="text-micro font-medium text-rose-700 dark:text-rose-300"
-                      data-testid="farming-qualified-zero-notice"
-                    >
-                      자격 충족 상속인 <strong>0명</strong>으로 지정된 상태입니다 — 영농상속재산가액이
-                      0이 되어 영농상속공제가 적용되지 않습니다. 전체 합산으로 되돌리려면 아래
-                      「↺ 되돌리기」를 누르세요.
-                    </p>
-                  ) : (
-                    <p className="text-micro text-violet-700 dark:text-violet-300">
-                      미체크 시 전체 상속인이 자격 충족된 것으로 간주 (전체 영농자산 합산). 1명 이상 체크하면
-                      해당 상속인 분배분만 영농상속재산가액에 합산됩니다.
-                    </p>
-                  )}
-                </>
-              )}
-              {heirs.map((h) => {
-                const ids = farming.qualifiedHeirIds ?? undefined;
-                const checked = ids !== undefined && ids.includes(h.id);
-                return (
-                  <ToggleCard
-                    lawLinks="상증법"
-                    key={h.id}
-                    tone="violet"
-                    size="sm"
-                    title={heirShortLabel(h)}
-                    description={`관계: ${h.relation}`}
-                    checked={checked}
-                    onCheckedChange={(v) => {
-                      const current = farming.qualifiedHeirIds ?? [];
-                      const next = v
-                        ? [...current, h.id]
-                        : current.filter((id) => id !== h.id);
-                      // 1명 이상 체크 시 명시 배열, 모두 해제 시 빈배열(자격자 0명, §16⑤ 본문 0원 명시)
-                      update({ qualifiedHeirIds: next });
-                    }}
-                  />
-                );
-              })}
-              {farming.qualifiedHeirIds !== undefined && (
-                <button
-                  type="button"
-                  onClick={() => update({ qualifiedHeirIds: undefined })}
-                  className="text-micro underline text-violet-700 dark:text-violet-300 hover:text-violet-900"
-                >
-                  {farming.heirAssessments !== undefined
-                    ? "↺ 자동 도출 결과로 되돌리기"
-                    : "↺ 전체 상속인 자격 충족(요건 미입력 방식)으로 되돌리기"}
-                </button>
-              )}
-              {/* PR5 — 명시 override가 자동 판정과 다를 때 경고 (중립적 사실) */}
-              {(() => {
-                if (
-                  farming.heirAssessments === undefined ||
-                  farming.qualifiedHeirIds === undefined
-                )
-                  return null;
-                const auto = deriveQualifiedHeirIds(farming, deathDate) ?? [];
-                const manual = farming.qualifiedHeirIds;
-                const differs =
-                  [...manual].sort().join(",") !== [...auto].sort().join(",");
-                if (!differs) return null;
-                return (
-                  <div className="rounded-md border border-amber-300 bg-amber-50/60 dark:bg-amber-900/30 dark:border-amber-700 p-2">
-                    <p className="text-caption font-semibold text-amber-800 dark:text-amber-200">
-                      ⚠ 명시 지정이 자동 판정과 다릅니다
-                    </p>
-                    <p className="text-micro text-amber-700 dark:text-amber-300">
-                      법령 자동 판정(§16③)과 다른 자격자를 지정했습니다. 명시 지정한 자격자
-                      기준으로 영농상속재산가액이 산정됩니다.
-                    </p>
-                  </div>
-                );
-              })()}
-            </div>
-          )}
+          <FarmingHeirQualificationSection
+            farming={farming}
+            heirs={heirs ?? []}
+            deathDate={deathDate}
+            onUpdate={update}
+          />
 
           {/* F-10 거주지 좌표 자동 검증 (personal 전용, 옵션 A 정책) */}
           {farming.type === "personal" && (
@@ -723,7 +557,7 @@ export function FarmingEligibilitySection({
             evalResult.eligible ? (
               <div className="rounded-md border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 p-2">
                 <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
-                  ✓ 모든 요건 충족 — 영농상속공제 적용 가능 (30억 한도)
+                  ✓ {perHeir ? `피상속인 요건 충족 · 자격 충족 상속인 ${qualifiedCount}명` : "모든 요건 충족"} — 영농상속공제 적용 가능 (30억 한도)
                 </p>
               </div>
             ) : (

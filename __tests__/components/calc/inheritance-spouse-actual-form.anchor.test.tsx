@@ -3,11 +3,9 @@
  *
  * 칸을 비우면 값을 보내지 않고 엔진이 정한다. 4단계 제안 금액은 엔진이 쓴 금액과 같아야 한다.
  */
-import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
-import { NextRequest } from "next/server";
+import { cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const captured = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
@@ -27,17 +25,10 @@ vi.mock("@/lib/api/rate-limit", () => ({
   getClientIp: () => "127.0.0.1",
   shouldBypassRateLimit: () => true,
 }));
-vi.mock("@/components/calc/results/InheritanceTaxResultView", () => ({
-  InheritanceTaxResultView: (props: unknown) => {
-    captured.current = props;
-    return null;
-  },
-}));
+vi.mock("@/components/calc/results/InheritanceTaxResultView", () => ({ InheritanceTaxResultView: () => null }));
 
-import { POST } from "@/app/api/calc/inheritance/route";
-import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
-import { INITIAL_FORM, type FormState } from "@/components/calc/inheritance/shared";
-import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { FormState } from "@/components/calc/inheritance/shared";
+import { runInheritanceForm } from "./_inheritance-form-harness";
 
 const E = 100_000_000;
 const heirs: FormState["heirs"] = [
@@ -64,39 +55,9 @@ afterEach(() => {
 });
 
 async function runForm(over: Partial<FormState>) {
-  captured.current = null;
-  let sent: { deductionInput: { spouseActualAmount?: number } } | undefined;
-  let result: InheritanceTaxResult | undefined;
-  vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
-    sent = JSON.parse(init.body);
-    const res = await POST(
-      new NextRequest("http://localhost/api/calc/inheritance", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: init.body,
-      }),
-    );
-    const json = await res.json();
-    result = json.result;
-    return { ok: res.status === 200, status: res.status, json: async () => json };
-  });
-  sessionStorage.setItem(
-    "inheritanceTaxResumeInput",
-    JSON.stringify({ ...INITIAL_FORM, deathDate: "2026-06-10", heirs, ...over }),
-  );
-  const { container } = render(<InheritanceTaxForm />);
-  await act(async () => {});
-  await act(async () => {
-    fireEvent.click(container.querySelector('[data-testid="step-circle-4"]')!.closest("button")!);
-  });
-  const step4 = container.textContent ?? "";
-  const button = [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "계산하기")!;
-  await act(async () => {
-    fireEvent.click(button);
-  });
-  await waitFor(() => expect(captured.current).not.toBeNull(), { timeout: 8000 });
-  const detail = result!.deductionDetail.spouseDeductionDetail!;
-  return { sent: sent!, step4, detail, spouse: result!.deductionDetail.spouseDeduction, finalTax: result!.finalTax };
+  const r = await runInheritanceForm({ deathDate: "2026-06-10", heirs, ...over });
+  const { spouseDeduction: spouse, spouseDeductionDetail } = r.result.deductionDetail;
+  return { ...r, detail: spouseDeductionDetail!, spouse };
 }
 
 const forest = land("임야", 30 * E, { c1: 15 * E, c2: 15 * E });
