@@ -52,6 +52,17 @@ function formatRateFine(rate: number): string {
   return `${Number.isInteger(pct) ? pct.toFixed(0) : pct.toFixed(1)}%`;
 }
 
+/** 안분비율 표시 — 소수 2자리까지. 무한소수(1/3 등)는 이 값으로 검산되지 않으므로 산식에는 분수(`RatioFrac`)를 쓴다. */
+function formatRatio(ratio: number): string {
+  return `${Number((ratio * 100).toFixed(2))}%`;
+}
+
+/** 산식에 쓰는 안분비율 — 엔진이 실제로 곱한 기준시가 분수. 분수 echo가 없는 구 이력은 %로 적는다. */
+function RatioFrac({ effect }: { effect: { rentalGainRatio: number; rentalGainFraction?: { num: number; den: number } } }) {
+  const f = effect.rentalGainFraction;
+  return f ? <Frac top={formatN(f.num)} bottom={formatN(f.den)} /> : <>{formatRatio(effect.rentalGainRatio)}</>;
+}
+
 const ARTICLE_LABELS: Record<string, string> = {
   rental_97_main: "§97 본문 — 장기임대 50% 감면",
   rental_97_proviso: "§97 단서 — 장기임대 100% 감면",
@@ -248,7 +259,7 @@ export function Rental97DetailCard({ detail, effectLabel, calculatedTax, aggrega
             <div className="flex justify-between border-t border-violet-100 dark:border-violet-800/30 pt-1.5 mt-0.5">
               <span className="text-muted-foreground">임대기간 분 양도차익 안분 비율</span>
               <span className="font-mono tabular-nums text-violet-900 dark:text-violet-200">
-                {(lthdEffect.rentalGainRatio * 100).toFixed(1)}%
+                {formatRatio(lthdEffect.rentalGainRatio)}
               </span>
             </div>
           )}
@@ -305,9 +316,14 @@ export function Rental97DetailCard({ detail, effectLabel, calculatedTax, aggrega
                   <p className="text-muted-foreground">
                     임대기간 분 양도차익 = 양도차익{" "}
                     <span className="font-mono text-foreground">{formatN(lthdEffect.gainApplied!)}</span> × 안분비율{" "}
-                    <span className="font-mono text-foreground">{formatRateFine(lthdEffect.rentalGainRatio)}</span> ={" "}
+                    <span className="font-mono text-foreground"><RatioFrac effect={lthdEffect} /></span> ={" "}
                     <span className="font-mono text-foreground">{formatN(lthdEffect.rentalGainApplied!)}</span>
                   </p>
+                  {lthdEffect.rentalGainFraction && (
+                    <p className="text-micro text-muted-foreground">
+                      안분비율 = <Frac top="임대 마지막 날 기준시가 − 임대개시일 기준시가" bottom="양도일 기준시가 − 취득일 기준시가" />
+                    </p>
+                  )}
                   <p className="font-mono font-semibold text-violet-900 dark:text-violet-200">
                     {formatN(lthdEffect.rentalGainApplied!)} × {formatRate(lthdEffect.overrideRate)} +{" "}
                     {formatN(lthdEffect.nonRentalGainApplied!)} × {formatRateFine(lthdEffect.baseLthdRate!)} ={" "}
@@ -417,7 +433,7 @@ export function Rental97DetailCard({ detail, effectLabel, calculatedTax, aggrega
           {taxEffect.rentalGainRatio < 1 && (
             <div className="flex justify-between">
               <span className="text-muted-foreground">임대기간 분 비율</span>
-              <span className="font-mono tabular-nums">{(taxEffect.rentalGainRatio * 100).toFixed(1)}%</span>
+              <span className="font-mono tabular-nums">{formatRatio(taxEffect.rentalGainRatio)}</span>
             </div>
           )}
           {/* V-13 — 상속 합산 구간(조특령 §97의5③ → §97⑤3호) */}
@@ -466,7 +482,7 @@ export function Rental97DetailCard({ detail, effectLabel, calculatedTax, aggrega
                 × {formatRate(taxEffect.reductionRate)} = {formatN(taxEffect.reductionAmount)}
               </p>
               <p className="text-micro text-muted-foreground">
-                감면대상 양도소득금액 = 양도소득금액 × 임대기간 분 비율 {formatRateFine(taxEffect.rentalGainRatio)} (조특령 §97의5②) ·
+                감면대상 양도소득금액 = 양도소득금액 × 임대기간 분 비율 {formatRatio(taxEffect.rentalGainRatio)} (조특령 §97의5②) ·
                 기본공제는 감면소득 외의 양도소득금액에서 먼저 공제 (소득세법 §103②)
               </p>
             </>
@@ -476,7 +492,7 @@ export function Rental97DetailCard({ detail, effectLabel, calculatedTax, aggrega
                 감면세액 = 산출세액 × 임대기간 분 비율 × 감면율
               </p>
               <p className="font-mono font-semibold text-emerald-900 dark:text-emerald-200">
-                {formatN(calculatedTax)} × {formatRateFine(taxEffect.rentalGainRatio)} ×{" "}
+                {formatN(calculatedTax)} × <RatioFrac effect={taxEffect} /> ×{" "}
                 {formatRate(taxEffect.reductionRate)} = {formatN(taxEffect.reductionAmount)}
               </p>
             </>
