@@ -17,6 +17,7 @@ import { validateIntangibleItem } from "@/lib/calc/estate-item-intangible-valida
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
 import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue, presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
 import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
@@ -197,6 +198,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       errors.push(
         "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)",
       );
+    // 영리법인 주주의 납부의무자 범위(상속개시일별) — 주주 칸이 이 단계의 상속인 편집 모달에 있다. 최종 ⑧·⑫와 같은 술어
+    const shareholderEraErr = corporateShareholderEraIssue(form.heirs, form.deathDate || undefined);
+    if (shareholderEraErr) errors.push(shareholderEraErr.message);
     // 사전증여 수증자인 수유자의 피상속인과의 관계(§53) — 칸이 이 단계 수유자 카드에 있다. 최종 ⑧과 같은 술어
     const kinshipErr = inheritancePriorGiftsLegateeKinshipError(form.priorGifts, form.heirs);
     if (kinshipErr) errors.push(kinshipErr);

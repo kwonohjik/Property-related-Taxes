@@ -7,11 +7,13 @@
 
 import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { priorFamilyBusinessYearsApplies } from "@/lib/calc/special-treatment-era-rule";
 import { priorStartupNewHiresApplies } from "@/lib/calc/special-treatment-era-rule";
 import type {
+  EstateItem,
   GiftDonorRelation,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -149,6 +151,38 @@ export function readAggregationValue(result: Record<string, unknown>): number | 
   if (typeof result.netCurrentGiftValue === "number") return result.netCurrentGiftValue;
   const debt = typeof result.debtAssumed === "number" ? result.debtAssumed : 0;
   return Math.max(0, result.grossGiftValue - result.exemptAmount - debt);
+}
+
+/** 조특법 §71 상속세 가산 제외가 시작되는 증여일 — 법률 제8146호 부칙 §2④(2007.1.1. 시행) */
+const FARMLAND_GIFT_REDUCTION_FROM = "2007-01-01";
+
+/**
+ * 이력에 든 「조특법 §71로 증여세를 감면받은 농지」 — 상속세 과세가액에 가산하지 않는 가액(그 회차 순액 `aggregationValue` 기준).
+ * excludedValue = 농지가액 × 감면세액 ÷ 농지분 산출세액(사전-2024-법규재산-0291). 회신은 인수 채무를 다루지 않는다 — 순액 기준에 맞춰
+ * 농지가액에서 채무를 뺀다. 저장된 `reducedFarmlandValue`는 채무를 빼기 전 가액으로 나눈 값이라 쓰지 않는다.
+ * 감면세액이 0이거나 2007.1.1. 전 증여이거나 농지의 순액이 0이면 undefined.
+ */
+export function readFarmlandReduction(
+  input: Record<string, unknown>,
+  result: Record<string, unknown>,
+  aggregationValue: number,
+): { reductionAmount: number; farmlandComputedTax: number; excludedValue: number } | undefined {
+  const detail = result.farmlandReductionDetail as Partial<NonNullable<GiftTaxResult["farmlandReductionDetail"]>> | undefined;
+  const { farmlandValue, reductionAmount, farmlandComputedTax } = detail ?? {};
+  if (typeof farmlandValue !== "number" || typeof reductionAmount !== "number" || typeof farmlandComputedTax !== "number") return undefined;
+  if (reductionAmount <= 0 || farmlandComputedTax <= 0) return undefined;
+  if (typeof input.giftDate !== "string" || input.giftDate < FARMLAND_GIFT_REDUCTION_FROM) return undefined;
+  // 감면 대상 자산 조건은 엔진 deriveFarmlandReduction과 같다
+  const items = Array.isArray(input.giftItems) ? (input.giftItems as Partial<EstateItem>[]) : [];
+  const farmlandDebt = items.reduce(
+    (s, i) => (i.category === "real_estate_land" && i.isFarmlandGiftReduction ? s + (i.assumedDebtForGift ?? 0) : s),
+    0,
+  );
+  const excludedValue = Math.min(
+    aggregationValue,
+    safeMultiplyThenDivide(Math.max(0, farmlandValue - farmlandDebt), reductionAmount, farmlandComputedTax),
+  );
+  return excludedValue > 0 ? { reductionAmount, farmlandComputedTax, excludedValue } : undefined;
 }
 
 /**

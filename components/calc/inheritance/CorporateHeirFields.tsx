@@ -17,16 +17,14 @@ import {
   HEIR_RELATIONS,
 } from "@/components/calc/inheritance/heir-relation-meta";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import {
+  SHAREHOLDER_RELATION_LABEL,
+  corporateShareholderEra,
+  corporateShareholderEraNotice,
+} from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { useState } from "react";
 
-const SHAREHOLDER_RELATION_LABEL: Record<ShareholderInfo["relation"], string> = {
-  heir: "상속인",
-  heir_spouse: "상속인의 배우자",
-  lineal_descendant_of_heir: "상속인의 직계비속",
-  spouse_of_lineal_descendant: "직계비속의 배우자",
-};
-
-/** §3의2② 기타 관계 3종 (상속인이 아닌 친족) */
+/** §3의2② 기타 관계 3종 (상속인이 아닌 친족) — 선택지는 상속개시일의 납부의무자(시기 표)로 거른다 */
 const GROUP2_RELATIONS: Array<
   Exclude<ShareholderInfo["relation"], "heir">
 > = [
@@ -62,13 +60,17 @@ function ShareholderRow({
   onUpdate,
   onRemove,
   allHeirs,
+  payers,
 }: {
   shareholder: ShareholderInfo;
   onUpdate: (patch: Partial<ShareholderInfo>) => void;
   onRemove: () => void;
   allHeirs: Heir[];
+  /** 이 상속개시일의 납부의무자 */
+  payers: readonly ShareholderInfo["relation"][];
 }) {
   const naturalHeirs = filterNaturalHeirs(allHeirs);
+  const isOutOfEra = !payers.includes(shareholder.relation);
 
   // 연결된 상속인 live-derive (heirRef 설정 시 현재 상속인 정보 추적)
   const linked = shareholder.heirRef
@@ -140,7 +142,7 @@ function ShareholderRow({
 
             {/* 그룹1: 입력된 상속인 */}
             {naturalHeirs.length > 0 && (
-              <optgroup label="입력된 상속인">
+              <optgroup label="입력된 상속인" disabled={!payers.includes("heir")}>
                 {naturalHeirs.map((h) => (
                   <option key={h.id} value={`heir:${h.id}`}>
                     {h.name?.trim() || HEIR_RELATION_LABELS[h.relation]} (
@@ -150,11 +152,14 @@ function ShareholderRow({
               </optgroup>
             )}
 
-            {/* 그룹2: 기타 관계 */}
+            {/* 그룹2: 기타 관계 — 대상이 아닌 현재 값도 남긴다(빼면 select가 첫 선택지를 보여 저장값과 어긋난다) */}
             <optgroup label="기타 관계">
-              {GROUP2_RELATIONS.map((r) => (
-                <option key={r} value={r}>
+              {GROUP2_RELATIONS.filter(
+                (r) => payers.includes(r) || r === shareholder.relation,
+              ).map((r) => (
+                <option key={r} value={r} disabled={!payers.includes(r)}>
                   {SHAREHOLDER_RELATION_LABEL[r]}
+                  {payers.includes(r) ? "" : " (이 상속개시일에는 대상 아님)"}
                 </option>
               ))}
             </optgroup>
@@ -171,6 +176,11 @@ function ShareholderRow({
           {isDangling && (
             <p className="text-micro text-amber-700 dark:text-amber-400">
               ⚠ 상속인 (미연결) — ⑦을 다시 선택해주세요
+            </p>
+          )}
+          {isOutOfEra && (
+            <p className="text-micro text-amber-700 dark:text-amber-400">
+              ⚠ 이 상속개시일에는 납부의무가 없는 관계입니다 — 이 주주를 삭제하세요
             </p>
           )}
         </div>
@@ -265,12 +275,17 @@ export function CorporateHeirFields({
   heir,
   set,
   allHeirs,
+  deathDate,
 }: {
   heir: Heir;
   set: (patch: Partial<Heir>) => void;
   /** 상속인 목록 전체 — ⑦ 그룹1 자동채움용 */
   allHeirs: Heir[];
+  /** 상속개시일 — 주주 납부의무자 범위의 시기 구분(없으면 현행) */
+  deathDate?: string;
 }) {
+  const payers = corporateShareholderEra(deathDate).payers;
+  const eraNotice = corporateShareholderEraNotice(deathDate);
   const shareholders = heir.shareholders ?? [];
   const sumRatio = shareholders.reduce((s, sh) => s + (sh.shareRatio || 0), 0);
   const sumOver = sumRatio > 1.0 + 1e-9;
@@ -311,10 +326,10 @@ export function CorporateHeirFields({
         shareRatio: 0,
       };
     } else {
-      // 상속인 없음 → 기타 관계(heir_spouse) 수동 모드 시작
+      // 상속인 없음 → 기타 관계 중 납부의무가 있는 첫 관계로 수동 모드 시작
       newShareholder = {
         id: generateShareholderId(),
-        relation: "heir_spouse",
+        relation: GROUP2_RELATIONS.filter((r) => payers.includes(r))[0],
         name: "",
         shareRatio: 0,
       };
@@ -399,6 +414,9 @@ export function CorporateHeirFields({
             합 {(sumRatio * 100).toFixed(2)}%
           </span>
         </div>
+        {eraNotice && (
+          <p className="text-micro text-gray-600 dark:text-gray-400">{eraNotice}</p>
+        )}
         {sumOver && (
           <p className="text-micro text-red-700 dark:text-red-400">
             ⚠ 지분율 합이 100%를 초과합니다 (외부 주주분 제외).
@@ -414,19 +432,22 @@ export function CorporateHeirFields({
                 onUpdate={(patch) => updateShareholder(i, patch)}
                 onRemove={() => removeShareholder(i)}
                 allHeirs={allHeirs}
+                payers={payers}
               />
             ))}
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={addShareholder}
-          className="w-full flex items-center justify-center gap-1 rounded-md border border-dashed border-violet-300 dark:border-violet-600 py-2 text-xs text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-800/40"
-        >
-          <span className="text-base">+</span>
-          주주 추가
-        </button>
+        {payers.length > 0 && (
+          <button
+            type="button"
+            onClick={addShareholder}
+            className="w-full flex items-center justify-center gap-1 rounded-md border border-dashed border-violet-300 dark:border-violet-600 py-2 text-xs text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-800/40"
+          >
+            <span className="text-base">+</span>
+            주주 추가
+          </button>
+        )}
       </div>
     </div>
   );

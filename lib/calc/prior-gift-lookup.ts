@@ -194,7 +194,9 @@ export type LookupWarningReason =
   /** 고치기 전 방식(앞 회차 부담부증여 이력을 총액으로 합산)으로 저장된 뒤 회차 이력(RO2612 남은 별건 2, 사용자 결정 K2-1) */
   | "legacy_gross_prior_round"
   /** 상속 모드 — 이력의 증여자 관계(부·모)가 피상속인 성별과 반대라 피상속인의 증여일 수 없다(RO2612 별건 4) */
-  | "not_decedent_parent";
+  | "not_decedent_parent"
+  /** 상속 모드 — 조특법 §71로 증여세를 감면받은 농지가 들어 있다(전액·일부·다른 재산과 섞인 이력 모두, 상속세액공제 리뷰 N-04) */
+  | "farmland_reduced";
 
 export interface LookupWarning {
   calculationId: string;

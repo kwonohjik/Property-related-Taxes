@@ -29,6 +29,7 @@ import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inpu
 import { cohabitShareIssue } from "./inheritance-required-inputs";
 import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type {
   InheritanceTaxInput,
@@ -55,6 +56,7 @@ import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs
 import { casualtyLossDateMissing } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
+import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
 import { inheritanceSplitPaymentResult } from "./inheritance-split-payment";
 import { inheritancePayableBaseTax } from "./inheritance-split-payment";
@@ -161,6 +163,9 @@ export function validateInheritanceTaxInput(
   }
   if (input.heirs.length === 0)
     return "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)";
+  // 영리법인 주주의 납부의무자 범위(상속개시일별) — ⑫·단계 진행과 같은 술어
+  const shareholderEraErr = corporateShareholderEraIssue(input.heirs, input.deathDate);
+  if (shareholderEraErr) return shareholderEraErr.message;
 
   // ⑧ 주민등록번호 필수 (자연인 전 관계, 법인 제외) — 앞 6자리에서 생년월일·성별 도출
   //    (계획서 의견1: 13자리 입력 받되 앞 7자리만 파싱, 뒷자리 체크섬 미검증)
@@ -340,6 +345,10 @@ export function validateInheritanceTaxInput(
   // buildInput에서 필드 전부 undefined 전달 → 검증 완전 통과 (UI 통과 ↔ validate 차단 모순 없음).
   const stIssue = shortTermReinheritIssue(input.creditInput, input.deathDate);
   if (stIssue) return stIssue.message;
+
+  // §29 거주자 요건 — ⑫와 같은 leaf
+  const foreignResidency = foreignTaxResidencyIssue(input.creditInput, input.decedentType);
+  if (foreignResidency) return foreignResidency.message;
 
   // §29 외국납부세액공제 교차검증 (상증령 §21①)
   // ⑧ 체크리스트 "foreignTax" 비활성 시 buildInput에서 foreignTaxPaid·foreignInheritanceTaxBase
