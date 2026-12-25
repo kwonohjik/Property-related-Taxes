@@ -13,6 +13,7 @@
 import { excluded992LandStep, isExistingHouse992 } from "./excess-land-scope";
 import { coerceOptionalDate } from "../tax-utils";
 import { surchargeExclusionBasis, SURCHARGE_EXCLUSION_STEP_LABEL, type SurchargeHousehold } from "../surcharge-exclusion-basis";
+import type { Expropriation5hoStatus } from "../surcharge-expropriation-5ho";
 import { resolveHighValuePriceCheck } from "../one-house/threshold";
 import { RENTAL_STATUTORY_PAIR_IDS } from "./rental-97-statutory-overlap";
 import { evaluateNew993, type New993Result } from "./new-99-3";
@@ -649,11 +650,15 @@ export function buildIncomeDeductionStep(
 
 /** STEP 0.45 중과 배제 단계 표시 */
 /** 중과 배제 근거 조문 라벨 — 배제 단계와 5호 자기 선언 고지(`surcharge-self-declared-reduction-notice.ts`)가 같은 표를 쓴다. */
-export function exclusionArticleLabel(id: IncomeDeductionId): string {
+export function exclusionArticleLabel(id: SurchargeExclusionId): string {
   return EXCLUSION_ARTICLE_LABELS[id];
 }
 
-const EXCLUSION_ARTICLE_LABELS: Record<IncomeDeductionId, string> = {
+/** 중과를 배제하는 감면 조문 — 차감형(`IncomeDeductionId`)과 세액감면인 §77(SR1225-60). */
+export type SurchargeExclusionId = IncomeDeductionId | "public_expropriation";
+
+const EXCLUSION_ARTICLE_LABELS: Record<SurchargeExclusionId, string> = {
+  public_expropriation: "조특법 §77",
   new_99_3: "조특법 §99의3",
   new_99: "조특법 §99",
   unsold_98_8: "조특법 §98의8",
@@ -668,7 +673,7 @@ const EXCLUSION_ARTICLE_LABELS: Record<IncomeDeductionId, string> = {
 };
 
 export function buildSurchargeExclusionStep(exclusion: {
-  appliedId?: IncomeDeductionId;
+  appliedId?: SurchargeExclusionId;
   legalBasis?: string;
 }): { label: string; formula: string; amount: number; legalBasis: string } {
   // appliedId는 중과 배제(excluded=true) 시 항상 set — fallback은 도달 불가이나 특정 조문
@@ -683,7 +688,7 @@ export function buildSurchargeExclusionStep(exclusion: {
 }
 
 /**
- * STEP 0.45 — 차감형 감면주택 중과 배제 선판정.
+ * STEP 0.45 — 차감형 감면주택·§77 수용 감면주택(SR1225-60) 중과 배제 선판정.
  * 적격 판정은 날짜·가액·면적·토글만 사용 (양도소득금액 무관) → transferIncome=0으로 호출.
  * eligible이면 양도 주택(sellingHouse)에 isTaxSpecialExemption을 주입해
  * 기존 중과 엔진 경로(multi-house-surcharge-helpers — "조세특례제한법 특례 적용 주택")로 배제.
@@ -702,10 +707,16 @@ export function resolveSurchargeExclusionByReduction(
      * 감면되는 주택」이 아니다. STEP 4.6 차감(`transfer-tax-income-steps.ts`)과 같은 게이트(NH-58). 단건·겸용·판정 메뉴가 넘긴다.
      */
     isUnregistered?: boolean;
+    /** SR1225-60 — §77 감면의 5호 해당 상태(호출부가 `expropriation5hoStatus`로 판정한다). 차감형이 배제를 세우지 못했을 때만 본다. */
+    expropriation5ho?: Expropriation5hoStatus;
   },
 ): SurchargeExclusionByReduction {
-  const { isUnregistered, ...deductionCtx } = ctx;
-  if (isUnregistered) return { excluded: false };
+  const { isUnregistered, expropriation5ho, ...deductionCtx } = ctx;
+  const byExpropriation: SurchargeExclusionByReduction = {
+    ...(expropriation5ho === "full" ? { excluded: true, appliedId: "public_expropriation", legalBasis: surchargeExclusionBasis("public_expropriation") } : { excluded: false }),
+    ...(expropriation5ho && expropriation5ho !== "none" ? { expropriation5ho } : {}),
+  };
+  if (isUnregistered) return byExpropriation;
   const resolution = resolveIncomeDeduction(reductions, { ...deductionCtx, transferIncome: 0 });
   // P2: appliedId → eligibleId 기준 — 하이브리드 5년 내(세액감면 경로)도 §167의3①5호
   // "감면되는 주택"에 해당하므로 효과 경로 무관 적격이면 배제.
@@ -714,7 +725,7 @@ export function resolveSurchargeExclusionByReduction(
   // §98 주택의 배제 근거는 5호가 아니라 3호 「…감면되는 임대주택으로서 **5년 이상 임대한** 국민주택」이다. §98 적용 요건은
   // 보유 5년뿐이므로(리뷰 US-01) 임대 확인이 없으면 감면은 성립해도 중과 배제는 없다 — 그때 세율은 중과가 우선한다
   // (Q-11 (b) 사용자 결정 2026-11-08: 법 §98①1호는 §104①만 지목하고 §104⑦은 별개 항이다. `transfer-tax-rate-calc.ts`).
-  if (surchargeId === "unsold_98" && !unsold98RentedFor5Years(reductions)) return { excluded: false };
+  if (surchargeId === "unsold_98" && !unsold98RentedFor5Years(reductions)) return byExpropriation;
   if (surchargeId && SURCHARGE_EXCLUDED_INCOME_DEDUCTION_IDS.includes(surchargeId)) {
     return {
       excluded: true,
@@ -723,10 +734,11 @@ export function resolveSurchargeExclusionByReduction(
       legalBasis: surchargeExclusionBasis(surchargeId),
     };
   }
-  return { excluded: false };
+  return byExpropriation;
 }
 
-export type SurchargeExclusionByReduction = { excluded: boolean; appliedId?: IncomeDeductionId; legalBasis?: string };
+/** `expropriation5ho` — §77 입력이 있으면 그 5호 해당 상태(SR1225-60 · 고지가 읽는다) */
+export type SurchargeExclusionByReduction = { excluded: boolean; appliedId?: SurchargeExclusionId; legalBasis?: string; expropriation5ho?: Expropriation5hoStatus };
 
 /**
  * 배제 근거를 세대 구성에 맞춘다(NH-82 · US-85). 판정 결과는 바꾸지 않는다(세액 불변). 세대 구성은 중과 판정 뒤에야 알므로

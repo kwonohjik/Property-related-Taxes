@@ -72,6 +72,7 @@
 2. `DeemedOneHouseBasis`에 `"marriage_merge" | "parental_care_merge"`를 추가하고 `resolveDeemedOneHouseBy155`가 채운다.
 3. 배제 2·3을 15호 한 갈래로 합친다: `effectiveHouseCount === 2 && deemedOneHouseBy155 ∈ {merge} && §154① 충족`.
    배제 2의 ⑨ 차감(`marriageSubtractionApplied`) 제외 조건은 유지한다.
+   🔄 **정정(SR1225-61 · 2026-12-25)**: 이 제외 조건은 2023.2.28. 전 양도의 차감 뒤 2주택에만 남겼다. 차감 뒤 3주택 이상(13호)과 2023.2.28. 이후 2주택(15호)은 의제를 그대로 보고, 그 전이라도 상속주택 제외 위에 선 의제는 구 §167의10①13호로 본다.
 4. **시점축**: 양도일 < 2023-02-28이면 구 5호(동거봉양)·구 6호(혼인) — **§154① 게이트 없이** 2주택 + 합가 전 보유 + 기한. 시점 상수는 `legal-codes`.
 5. 3주택 이상 + 합가 입력 → 결과 안내 한 줄(Q-4 · F-1).
 6. ⚠️ **범위 밖 — 기한 연수의 시점 분기**: 혼인 5년→10년(§155⑤ 2024-11-12 개정)과 구 6호 5년은 「1세대1주택 판정 자동화」 계획서 G-7(V-3 부칙 선결)이 다룬다.
@@ -332,7 +333,7 @@ OH-1 행의 A·B 값은 재현 probe(mock 세율)의 시나리오 값이다. 배
   2주택 · 먼저 양도(선언 필수) · 합가 전 **또는 당일** 취득 · 합가일 이후 양도 · 10년 이내(경계 포함).
   비과세 E-3.5(`transfer-tax-exemption.ts`)와 `resolveDeemedOneHouseBy155`가 함께 부른다.
 - `DeemedOneHouseBasis`에 `marriage_merge`·`parental_care_merge` 추가. 중과 배제 2·3을 지우고 배제 1(15호) 한 갈래로 합쳤다
-  (`multi-house-surcharge-exclusion.ts`) — ⑨ 차감(3→2) 제외, **2023-02-28 전 양도분은 구 5·6호라 §154① 게이트 없음**.
+  (`multi-house-surcharge-exclusion.ts`) — ⑨ 차감(3→2) 제외(§1의 SR1225-61 정정 참조), **2023-02-28 전 양도분은 구 5·6호라 §154① 게이트 없음**.
 - 겸용주택 경로: `isFirstTransferredInMerge`를 route → `buildMixedUseAssetInput` → `MixedUseAssetInput` → 엔진까지 이었다.
   종전 겸용은 `householdHousingCount: 0`을 넘겨 합가 의제가 설 수 없었다(주석 근거 「2를 넣으면 §155⑦ 오판정」은 `ruralHouse` 미주입이라 해당 없음).
 - Q-4 안내: 3주택 이상 + 합가 입력이면 중과 결과 `warnings`에 한계 문구(`MultiHouseSurchargeDetailCard`가 표시).
