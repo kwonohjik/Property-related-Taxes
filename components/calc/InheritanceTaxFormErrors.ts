@@ -5,6 +5,7 @@
  * 여기는 필드 라벨·API 오류 포매팅·단계별 필수값 수집만 맡는다(순수 함수 · leaf).
  */
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
+import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
@@ -255,6 +256,8 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     // §15 상속추정 시기 — 최종 validateInheritanceTaxInput·⑫와 같은 술어
     const presumedEraErr = presumedEraIssue(form.deathDate || undefined, form.presumedItems.length);
     if (presumedEraErr) errors.push(presumedEraErr);
+    const presumedHeirErr = presumedWithoutHeirIssue(form.presumedItems, form.heirs, form.deathDate || undefined);
+    if (presumedHeirErr) errors.push(presumedHeirErr);
     const passbookErr = passbookEchoIssue(form.deathDate || undefined, form.presumedItems);
     if (passbookErr) errors.push(passbookErr);
     for (const it of form.presumedItems) {

@@ -229,10 +229,7 @@ export function calcInheritanceTax(
     input,
     computedTax,
     taxBase,
-    taxableEstateValue,
-    preGifts: preGifts ?? [],
-    cutoffFilteredGifts,
-    valuatedAmountById,
+    estate,
   });
   const {
     generationSkipSurcharge,
@@ -242,6 +239,7 @@ export function calcInheritanceTax(
   } = genSkip;
   allBreakdown.push(...genSkip.breakdown);
   if (genSkip.lawApplied) allLaws.add(INH.GENERATION_SKIP);
+  allWarnings.push(...genSkip.notices);
 
   // ─────────────────────────────────────────────
   // STEP 10: 영리법인 사전증여 §28 증여세액공제 — inheritance-corporate-exemption-step.ts 분리
