@@ -161,7 +161,9 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
     longTermHoldingDeduction > 0 &&
     // 부수토지에서 표1이 이겼으면 공제율의 출처가 표2가 아니다 — 표2 형식으로 쓰면
     // 「보유 20년×4%=40% + 거주 3년×4%=12% = 30%」처럼 분해가 합과 어긋난다.
-    !appurtenantTable1Applied;
+    !appurtenantTable1Applied &&
+    // 분리취득이 아닌데 §98의2 공제율로 바꿨으면 거주분이 없다(겸용 파트 카드의 주택 부수토지). 분리취득은 파트 echo가 가른다.
+    !(lthd982Applied && !splitDetail);
   // 2009~2020 양도분 표2 — 보유 연 8% 단일축(OH-31). 계산 축(`calcLongTermRate`)과 같은 leaf로 가른다.
   const era = transferDate ? resolveLthdTable2Era(transferDate) : undefined;
   const table2Era982 = era;
@@ -222,10 +224,10 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
           ` = ${pctOf(longTermHoldingRate)}%`
         : lthdFormulaRate;
   const lthdExcluded = lthdExclusionReason !== undefined && !lthd982Applied;
-  // split: 파트별 풀어 쓰기. 용도변경(§95⑤)·가업상속 후단·§98의2 특칙과는 병용되지 않지만(엔진 분기가 split을 먼저
-  // 반환) 표시 계층도 같은 조건을 가드로 둔다 — 하나라도 걸리면 종전 문구다.
+  // split: 파트별 풀어 쓰기. 용도변경(§95⑤)·가업상속 후단과는 병용되지 않지만(엔진 분기가 split을 먼저
+  // 반환) 표시 계층도 같은 조건을 가드로 둔다 — 하나라도 걸리면 종전 문구다. §98의2 특칙은 파트 echo(`unsold982Lthd`)를 읽는다.
   const splitArgs =
-    splitDetail && !lthdExcluded && !lthd982Applied && !conv && !fbLthdFormula
+    splitDetail && !lthdExcluded && !conv && !fbLthdFormula
       ? {
           sd: splitDetail,
           longTermHoldingDeduction,
@@ -280,7 +282,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       sub: true,
     });
-  } else if (splitSub && isOneHouseSpecial && !singleAxisTable2 && longTermHoldingDeduction > 0) {
+  } else if (splitSub && isOneHouseSpecial && (!singleAxisTable2 || lthd982Applied) && longTermHoldingDeduction > 0) {
     // split — 파트별 분해의 합(거주분 = floor(공제액 × 거주% ÷ 총%), 보유분 = 잔액 흡수). 건물 보유연수 하나로 총액을
     // 안분하던 종전 금액은 신고서(split-2col)가 보이는 파트 합과 달랐다 — 합은 같고 배분만 틀렸다.
     steps.push({
@@ -289,6 +291,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
       amount: splitSub.holding.amount,
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       sub: true,
+      ...(singleAxisTable2 ? { lthdTable2HoldingOnly: true } : {}),
     });
     steps.push({
       label: LTHD_RESIDENCE_STEP_LABEL,

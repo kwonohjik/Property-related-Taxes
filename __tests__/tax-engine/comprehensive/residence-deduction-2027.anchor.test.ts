@@ -2,7 +2,7 @@
  * 2027 귀속 납세의무 기준(§7①)·거주별 기본공제(§8①②) anchor — 법률 제22153호.
  *
  * 세액 기대값은 docs/00-pm/comprehensive-2027-amendment.plan.md §7.1의 손계산(엔진과 따로 짠 스크립트, 독립 검토자가 재계산).
- * 재산세 비율은 현행 시행령 본칙 60%, 공정시장가액비율 70%. 세액공제 개정(§9⑤⑧⑨)은 범위 밖이라 세액공제 없는 사례만 쓴다.
+ * 재산세 비율은 현행 시행령 본칙 60%, 공정시장가액비율 70%. 세액공제(§9⑤⑧⑨)는 one-house-credit-2027.anchor.test.ts가 고정하므로 여기서는 세액공제 없는 사례만 쓴다.
  */
 import { describe, it, expect } from "vitest";
 import { calculateComprehensiveTax } from "@/lib/tax-engine/comprehensive-tax";

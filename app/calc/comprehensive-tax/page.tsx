@@ -46,7 +46,8 @@ import { useRecordCount } from "@/components/calc/shared/save-handler-builders";
 import { SaveButton } from "@/components/calc/shared/SaveButton";
 import { SaveToast, type SaveToastMessage } from "@/components/calc/shared/SaveToast";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
-import { validateResidence } from "@/lib/calc/comprehensive-residence";
+import { validatePriorResidence, validateResidence, validateResidenceYears } from "@/lib/calc/comprehensive-residence";
+import { PriorResidenceYearsField } from "@/components/calc/comprehensive/PriorResidenceFields";
 import { getComprehensiveParams } from "@/lib/tax-engine/data/comprehensive-historical";
 import { Step1Basic } from "./Step1Basic";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
@@ -195,6 +196,7 @@ function Step2Properties() {
                 checked={formData.previousYearAutoIsOneHouse}
                 onCheckedChange={(v) => updateFormData({ previousYearAutoIsOneHouse: v })}
               />
+              <PriorResidenceYearsField formData={formData} onChange={updateFormData} />
               <div className="rounded-md bg-sky-50/40 border border-sky-200 px-3 py-2 text-xs text-sky-700 dark:text-sky-300 dark:bg-sky-950/40">
                 <p>
                   각 주택의 직전연도 공시가격은 아래 주택 행을 열어 &lsquo;세부담 상한&rsquo; 섹션에
@@ -509,6 +511,13 @@ export default function ComprehensiveTaxPage() {
   async function handleNext() {
     setError(null);
 
+    // 1단계 → 다음: 거주기간 (⑧ — 2027 귀속부터 1세대 1주택자·부부 특례)
+    const yearsError = validateResidenceYears(formData);
+    if (yearsError) {
+      setError(yearsError);
+      return;
+    }
+
     // 2단계(주택 목록) → 다음: 세부담상한 auto 모드 직전공시 전 주택 필수 (⑧ — 혼재 침묵누락 차단)
     if (currentStep === 1) {
       // 빈 주택 칸 (⑧ — 일부만 비면 0원 주택이 주택 수에 들어감. 다른 검증의 「N채」 안내보다 먼저)
@@ -544,6 +553,12 @@ export default function ComprehensiveTaxPage() {
       const priorError = validatePriorAssessedValue(formData);
       if (priorError) {
         setError(priorError);
+        return;
+      }
+      // 직전연도 거주 여부·거주기간 (⑧ — 2028 귀속부터. Zod superRefine과 같은 판정)
+      const priorResidenceError = validatePriorResidence(formData);
+      if (priorResidenceError) {
+        setError(priorResidenceError);
         return;
       }
       // 주택 세부담상한 경과조치 직전 연도 재산세 (⑧ — 값이 있으면 0 이상 정수. 빈칸은 막지 않음)
@@ -620,6 +635,11 @@ export default function ComprehensiveTaxPage() {
     const priorRecheck = validatePriorAssessedValue(formData);
     if (priorRecheck) {
       setError(priorRecheck);
+      return;
+    }
+    const priorResidenceRecheck = validatePriorResidence(formData);
+    if (priorResidenceRecheck) {
+      setError(priorResidenceRecheck);
       return;
     }
     const transitionalRecheck = validateHousingTransitionalCap(formData);

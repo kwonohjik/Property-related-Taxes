@@ -30,6 +30,11 @@ export interface PriorGift {
    * 가산(상속 제척기간)은 그대로 유지. 증여세 모드는 §58① 단서(gift-prior-aggregation.ts). 기본 undefined=미만료.
    */
   giftTaxTimeBarred?: boolean;
+  /**
+   * 상속세 모드 · 과소신고 전용 — 기한 내 상속세 신고에 들어 있던 이 증여의 증여세 과세표준. undefined = 전부 신고, 0 = 전부 빠뜨림.
+   * 신고세액공제(§69) 기준에서 뺄 증여세액공제를 신고한 증여분으로 줄인다(기준-2016-법령해석재산-0261). §28 공제 자체는 그대로다.
+   */
+  filedGiftTaxBase?: number;
   /** 수증인 관계 */
   doneeRelation?: DonorRelation;
   // ===== Phase A: 동일인 §47 합산 + §58·§57 한도 산식용 =====

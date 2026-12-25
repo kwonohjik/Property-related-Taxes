@@ -252,7 +252,7 @@ describe("세대생략 할증 중 문화유산 몫 (서면4팀-1746 둘째 문�
   });
 
   it("S3-2022 손자가 1호 5억 + 구 §12 2호 비과세 국가지정 5억(2022-06-01): 할증 몫의 문화유산 수령액은 1호 5억만 — 44,549,356", () => {
-    // 손자 §27 분자 10억에는 비과세 국가지정 5억이 들어 있다(§27 분자 비과세 미구분 — 별건 등록). 그 별건을 고치면 할증·몫 갱신.
+    // 손자 §27 분자는 비과세 국가지정 5억을 뺀 5억(별지9호 리뷰 N-31, 2026-12-25) — 할증 전액이 1호 문화유산 몫이다. 종전 분자 10억·할증 89,098,712.
     const r = calcInheritanceTax(input("2022-06-01", [CHILD, GRANDSON], [
       land("e1", 3_000_000_000, [["c1", 3_000_000_000]]),
       heritage("e2", 500_000_000, "heritage_data", [["g1", 500_000_000]]),
@@ -263,10 +263,10 @@ describe("세대생략 할증 중 문화유산 몫 (서면4팀-1746 둘째 문�
     expect(d.denominatorTaxableValue).toBe(3_495_000_000);
     expect(d.baseDeferredTax).toBe(148_497_854);
     expect(d.surchargeShares).toEqual([
-      expect.objectContaining({ heirId: "g1", culturalValue: 500_000_000, numerator: 1_000_000_000, surcharge: 89_098_712, share: 44_549_356 }),
+      expect.objectContaining({ heirId: "g1", culturalValue: 500_000_000, numerator: 500_000_000, surcharge: 44_549_356, share: 44_549_356 }),
     ]);
     expect(r.culturalHeritageDeferredTax).toBe(193_047_210);
-    expect(r.finalTax).toBe(1_099_077_167);
+    expect(r.finalTax).toBe(1_055_864_292); // 종전 1,099,077,167 − 할증 차이 44,549,356 × 97%
     expect(r.heirAllocationResult!.perHeir.g1.culturalDeferralShare).toBe(193_047_210);
     expect(selfConsistent(r)).toBe(true);
   });

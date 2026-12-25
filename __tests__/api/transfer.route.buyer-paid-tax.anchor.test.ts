@@ -188,6 +188,17 @@ describe("S10·S11 가산세·비교 계산", () => {
     expect(off.surchargeReliefReference).toBeDefined();
     expect(off.warnings ?? []).not.toContain(BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE);
   });
+  it("S11-b 미납세액 직접 입력 — 병기는 낸 세액을 고정하고, 합산을 다시 푼 완화 결정세액에서 뺀다", async () => {
+    const house = { ...SUR3, transferDate: "2027-06-15", transferPrice: 2_000_000_000 };
+    const relief = { surchargeReliefHouse: "yes", filedFrom2027: "yes" };
+    const delayed = (unpaidTax: number, unpaidTaxMode: string) => ({ delayedPaymentDetails: { unpaidTax, unpaidTaxMode, paymentDeadline: "2027-08-31", actualPaymentDate: "2028-01-31" } });
+    const [P, R] = [(await calc({ ...ON, ...house })).determinedTax, (await calc({ ...ON, ...house, ...relief })).determinedTax];
+    const full = await calc({ ...ON, ...house, ...delayed(P, "manual") });
+    expect(full.surchargeReliefReference.totalTax).toBe((await calc({ ...ON, ...house, ...relief, ...delayed(0, "auto") })).totalTax);
+    const part = await calc({ ...ON, ...house, ...delayed(P - 100_000_000, "manual") });
+    expect(part.penaltyDetail.delayedPaymentPenalty.unpaidTax).toBe(P - 100_000_000);
+    expect(part.surchargeReliefReference.totalTax).toBe((await calc({ ...ON, ...house, ...relief, ...delayed(R - 100_000_000, "manual") })).totalTax);
+  });
 });
 
 describe("S12 이월과세(채무 없음)", () => {

@@ -59,7 +59,11 @@ function body(gifts: PriorGift[]) {
   return {
     decedentType: "resident",
     deathDate: "2026-05-21",
-    estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 1_000_000_000 }],
+    // 손자는 1억을 유증받는다 — 상속받은 재산이 없으면 할증하지 않는다(재산세과-149)
+    estateItems: [
+      { id: "e1", category: "cash", name: "현금", marketValue: 900_000_000 },
+      { id: "e2", category: "cash", name: "유증", marketValue: 100_000_000, heirAllocations: [{ heirId: "g", amount: 100_000_000 }] },
+    ],
     preGiftsWithin10Years: gifts,
     heirs,
     deductionInput: { heirs, spouseActualAmount: 0 },
@@ -75,7 +79,7 @@ describe("D1 — §27 분모에서 상속인·수유자가 아닌 자의 사전�
     expect(isGiftToNonHeirNonLegatee({ beneficiaryType: "heir", isHeir: true })).toBe(false);
   });
 
-  it("손자 수유자 2억(카드) + 며느리 1억(수동 비상속인) — 분모 = 과세가액 − 1억 · 할증 = 산출세액 × 2억 × 30% / 분모", async () => {
+  it("손자 수유자 2억(카드) + 며느리 1억(수동 비상속인) — 분모 = 과세가액 − 1억 · 할증 = 산출세액 × (유증 1억 + 증여 2억) × 30% / 분모", async () => {
     const { status, json } = await post(body([grandGift, manualNonHeir]));
     expect(status, JSON.stringify(json).slice(0, 300)).toBe(200);
     const r = json.result;
@@ -83,12 +87,12 @@ describe("D1 — §27 분모에서 상속인·수유자가 아닌 자의 사전�
     const taxable = r.taxableEstateValue;
     expect(d.excludedGifts).toBe(100_000_000);
     expect(d.denominator).toBe(taxable - 100_000_000);
-    expect(d.rows[0].numerator).toBe(200_000_000);
+    expect(d.rows[0].numerator).toBe(300_000_000);
     expect(d.rows[0].priorGiftPart).toBe(200_000_000);
     // §27 산식(정수 단일 floor) — 분모가 과세가액이었으면 더 작다
-    const expected = Math.floor((d.computedTax * 3 * 200_000_000) / ((taxable - 100_000_000) * 10));
+    const expected = Math.floor((d.computedTax * 3 * 300_000_000) / ((taxable - 100_000_000) * 10));
     expect(d.rows[0].surcharge).toBe(expected);
-    expect(Math.floor((d.computedTax * 3 * 200_000_000) / (taxable * 10))).toBeLessThan(expected);
+    expect(Math.floor((d.computedTax * 3 * 300_000_000) / (taxable * 10))).toBeLessThan(expected);
     // 요약표 할증 대상 과세가액(§27 분모 표시)도 같은 값
     expect(r.summaryTable?.surchargeTargetTaxableValue).toBe(taxable - 100_000_000);
     expect([taxable, d.computedTax, d.rows[0].surcharge, r.finalTax]).toEqual(MEASURED_D1);
@@ -134,12 +138,13 @@ describe("D2 — 세대생략 수유자 카드와 같은 이름의 수동 행 �
 
   it("카드로 고르면 분자에 들어간다(종전 수동 입력은 분자 0)", async () => {
     const { json } = await post(body([grandGift]));
-    expect(json.result.generationSkipDetail!.rows[0].numerator).toBe(200_000_000);
+    expect(json.result.generationSkipDetail!.rows[0].priorGiftPart).toBe(200_000_000);
   });
 });
 
 // [과세가액, 산출세액, 할증, 결정세액] — 과세가액 = 현금 10억 + 사전증여 3억 − 장례비 최소 500만.
-// 할증 = 49,000,000 × 3 × 200,000,000 / (1,195,000,000 × 10) = 2,460,251 (종전 분모 1,295,000,000이면 2,270,270)
+// 산출세액 = (1,295,000,000 − 공제 한도 955,000,000) × 20% − 1천만 = 58,000,000 (한도 = 과세가액 − 유증 1억 − 증여 과세표준 2.4억).
+// 할증 = 58,000,000 × 3 × 300,000,000 / (1,195,000,000 × 10) = 4,368,200 (종전 분모 1,295,000,000이면 4,030,888)
 // ── 같은 이름 일반 카드 — 「상속인에게 증여」를 끈 수동 행은 분모에서 빠지므로 카드를 고르게 한다(사용자 결정 2026-12-16, 독립 검토) ──
 describe("세대생략 카드가 있는 사건 — 「상속인에게 증여」 끈 수동 행이 다른 카드와 같은 이름이면 차단", () => {
   const SON_IN_LAW: Heir = { id: "sil", name: "사위", relation: "legatee", birthDate: "1975-01-01", legateeKinship: "other_relative" };
@@ -156,13 +161,13 @@ describe("세대생략 카드가 있는 사건 — 「상속인에게 증여」 
     expect(zodIssues(b)).toContainEqual({ path: "preGiftsWithin10Years.1.doneeId", message: msg });
   });
 
-  it("카드로 고르면 분모에 남는다 — 할증 2,270,270(수동 행이면 2,460,251로 과다였다)", async () => {
+  it("카드로 고르면 분모에 남는다 — 할증 4,030,888(수동 행이면 4,368,200으로 과다였다)", async () => {
     const viaCard: PriorGift = { ...manualNonHeir, manualDoneeName: undefined, doneeId: "sil" };
     const { status, json } = await post(withSil([grandGift, viaCard]));
     expect(status).toBe(200);
     const d = json.result.generationSkipDetail!;
     expect(d.excludedGifts).toBeUndefined();
-    expect(d.rows[0].surcharge).toBe(2_270_270);
+    expect(d.rows[0].surcharge).toBe(4_030_888);
   });
 
   it("「상속인에게 증여」 켠 행은 이름 대신 켠 행 차단 문구 · 세대생략 카드가 없는 사건도 같은 이름이면 막는다(2026-12-17)", () => {
@@ -172,4 +177,4 @@ describe("세대생략 카드가 있는 사건 — 「상속인에게 증여」 
   });
 });
 
-const MEASURED_D1 = [1_295_000_000, 49_000_000, 2_460_251, 49_916_443];
+const MEASURED_D1 = [1_295_000_000, 58_000_000, 4_368_200, 60_497_154];

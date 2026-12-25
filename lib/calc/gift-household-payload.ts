@@ -15,6 +15,7 @@ import { CRISIS_ACQ_EXCLUSION_WINDOW, TRANSFER } from "@/lib/tax-engine/legal-co
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { maxPriorResidenceMonthsBetween } from "@/lib/tax-engine/one-house/gift-household-basis";
 import { priorResidenceCapLabel } from "@/lib/tax-engine/one-house/gift-household-basis";
+import { isOneHouseExemptionAsset } from "./housing-like-asset";
 import { effectiveBuildingCauseMix } from "./transfer-land-part-cause";
 import { houseContributedOriginalApt } from "./redev-field-scope";
 import { successorGiftHoldingConsolidationApplies } from "./redev-field-scope";
@@ -58,7 +59,8 @@ export function giftPriorResidenceAsked(
   if (!asset) return false;
   if (asset.acquisitionCause === "gift")
     return giftHouseholdFactVisible(asset) && asset.giftSameHousehold === "yes" && !asset.giftDonorDeceased;
-  if (asset.assetKind !== "housing") return false;
+  // 이월과세 카드의 칸은 재개발 완공APT에도 열린다(`carryoverHouseholdFactVisible`과 같은 자산 범위).
+  if (!isOneHouseExemptionAsset(asset.assetKind)) return false;
   // 파트 이월과세(C·B)도 P5부터 세대 사실을 묻는다(건물 파트 사건 서브폼 = `carryover`) — ⑤·⑧·④와 같은 술어.
   if (asset.acquisitionCause === "carryover_gift")
     return asset.carryover?.donorSameHousehold === "yes" && !asset.carryover.donorDeceased;

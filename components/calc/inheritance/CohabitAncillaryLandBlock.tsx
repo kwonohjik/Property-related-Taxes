@@ -3,8 +3,8 @@
 /**
  * CohabitAncillaryLandBlock — §23의2① 주택부수토지 면적한도 차감 입력 (Phase 3, G4)
  *
- * 단독주택 대형토지 전용. 아파트·공동주택가격에는 부수토지 포함이므로 입력 생략.
- * 3필드 전부 입력 또는 전부 미입력 — partial 입력 시 validation 차단(⑧ 이미 구현).
+ * 단독주택 전용 — 건물·토지를 합친 한 주택 카드의 평가액에서 배율 초과 토지를 뺀다. 공동주택은 입력하지 않는다.
+ * 다섯 칸 전부 입력 또는 전부 미입력 — 일부만 넣으면 ⑧·⑫가 막는다.
  *
  * 법령: §23의2①, 소득세 시행령 §154⑦
  *   지역별 배율: 수도권 주거·상업·공업지역(3배) / 수도권 녹지(5배) / 비수도권(5배) / 그 밖(10배)
@@ -25,11 +25,13 @@ interface CohabitAncillaryLandBlockProps {
   buildingFootprintArea: string;
   ancillaryLandRegion: AncillaryLandRegion | "";
   ancillaryLandStdPrice: string;
+  ancillaryBuildingStdPrice: string;
   onChange: (patch: {
     ancillaryLandArea?: string;
     buildingFootprintArea?: string;
     ancillaryLandRegion?: AncillaryLandRegion | "";
     ancillaryLandStdPrice?: string;
+    ancillaryBuildingStdPrice?: string;
   }) => void;
 }
 
@@ -56,15 +58,10 @@ const REGION_OPTIONS: { value: AncillaryLandRegion; label: string; hint: string 
   },
 ];
 
-/** 부수토지 4필드가 부분 입력 상태인지 확인 (validation 안내 전시용) */
-function isPartial(
-  area: string,
-  footprint: string,
-  region: AncillaryLandRegion | "",
-  landStdPrice: string,
-): boolean {
-  const filledCount = [area, footprint, region, landStdPrice].filter((v) => v !== "").length;
-  return filledCount > 0 && filledCount < 4;
+/** 다섯 칸 중 일부만 입력한 상태 (차단 안내용). 0은 빈칸이다 — ⑧ `ancillaryLandMissingKeys`와 같다 */
+function isPartial(...values: string[]): boolean {
+  const filledCount = values.filter((v) => !/^[0.,]*$/.test(v)).length;
+  return filledCount > 0 && filledCount < values.length;
 }
 
 export function CohabitAncillaryLandBlock({
@@ -72,6 +69,7 @@ export function CohabitAncillaryLandBlock({
   buildingFootprintArea,
   ancillaryLandRegion,
   ancillaryLandStdPrice,
+  ancillaryBuildingStdPrice,
   onChange,
 }: CohabitAncillaryLandBlockProps) {
   const partial = isPartial(
@@ -79,6 +77,7 @@ export function CohabitAncillaryLandBlock({
     buildingFootprintArea,
     ancillaryLandRegion,
     ancillaryLandStdPrice,
+    ancillaryBuildingStdPrice,
   );
 
   // 한도 면적 미리보기
@@ -105,10 +104,9 @@ export function CohabitAncillaryLandBlock({
 
       {/* 아파트·공동주택 안내 */}
       <div className="rounded-md border border-sky-100 bg-sky-50 dark:border-sky-800 dark:bg-sky-900/10 p-2 text-micro text-sky-700 dark:text-sky-400 leading-relaxed">
-        <strong>아파트·공동주택가격</strong>에는 부수토지가 포함되어 있어 이 항목을 입력하지
-        않아도 됩니다. 단독주택 대형토지를 별도 자산 항목으로 분리 입력한 경우에만 아래 네 항목을
-        모두 입력하세요. 개별주택가격은 건물+토지 일체이므로, 초과분은 토지분 공시가격에서만
-        차감하고 건물분은 보존됩니다.
+        <strong>아파트 등 공동주택</strong>은 입력하지 않습니다. <strong>단독주택</strong>은 건물과 토지를 합친 금액을
+        주택 카드 하나에 넣고, 토지가 아래 배율 한도를 넘으면 다섯 항목을 모두 입력하세요. 토지를 다른 카드로 나누면 그
+        가액이 상속주택가액에 들어가지 않습니다. 초과분은 주택 평가액 중 토지 몫에서만 뺍니다.
       </div>
 
       {/* 부수토지 실제 면적 */}
@@ -138,10 +136,20 @@ export function CohabitAncillaryLandBlock({
       {/* 부수토지 공시가격 (토지분) */}
       <div className="space-y-1" data-testid="ancillary-land-std-price-input">
         <CurrencyInput
-          label="부수토지 공시가격 (토지분, 원)"
+          label="부수토지 기준시가 (전체 면적, 원)"
           value={ancillaryLandStdPrice}
           onChange={(v) => onChange({ ancillaryLandStdPrice: v })}
-          hint="개별공시지가 × 부수토지 면적. 초과분은 이 토지분 가액에서만 차감(건물분 보존)."
+          hint="개별공시지가 × 부수토지 면적. 토지·건물을 나눠 감정했으면 토지 감정가액을 넣으세요."
+        />
+      </div>
+
+      {/* 건물 기준시가 — 주택 평가액 중 토지 몫을 정하는 비율의 나머지 */}
+      <div className="space-y-1" data-testid="ancillary-building-std-price-input">
+        <CurrencyInput
+          label="건물 기준시가 (원)"
+          value={ancillaryBuildingStdPrice}
+          onChange={(v) => onChange({ ancillaryBuildingStdPrice: v })}
+          hint="국세청 건물 기준시가. 주택 평가액을 두 금액의 비율로 나눠 토지 몫을 구합니다. 건물을 따로 감정했으면 건물 감정가액을 넣으세요."
         />
       </div>
 
@@ -191,8 +199,8 @@ export function CohabitAncillaryLandBlock({
           className="rounded-md border border-rose-200 bg-rose-50/60 dark:border-rose-700 dark:bg-rose-900/20 p-2 text-micro text-rose-700 dark:text-rose-400"
           data-testid="ancillary-land-partial-warning"
         >
-          ⚠ 부수토지 면적·건물 정착 면적·지역 구분·부수토지 공시가격 네 항목을 모두 입력하거나
-          모두 비워야 합니다. 부분 입력 시 계산 요청이 차단됩니다.
+          ⚠ 부수토지 면적·건물 정착 면적·지역 구분·부수토지 기준시가·건물 기준시가 다섯 항목을 모두 입력하거나 모두
+          비워야 합니다(0은 빈칸으로 봅니다). 일부만 입력하면 계산하지 않습니다.
         </div>
       )}
     </div>

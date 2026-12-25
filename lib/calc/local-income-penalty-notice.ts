@@ -4,7 +4,8 @@
  * 지방세법 §103의2 3호는 지방소득세 총결정세액에 「지방세기본법 제53조부터 제55조까지에 따른 가산세」를 더하게 한다.
  * 엔진(`transfer-tax-local-income-penalty.ts`)이 이 가산세를 지방 법정기한(국세 기한 2020-03-01 이후는 +2개월, 그 전은 같은 날 → 지방세기본법 §24①)으로
  * 따로 산정해 총 납부세액에 더한다. 다만 산정은 아래 가정(`LOCAL_INCOME_PENALTY_ASSUMPTIONS`) 위에 서 있어
- * 지방자치단체 고지액과 다를 수 있다 — 그 가정을 결과 화면에 그대로 고지한다.
+ * 지방자치단체 고지액과 다를 수 있다 — 그 가정을 결과 화면에 그대로 고지한다. 결과마다 다른 조건부 가정(국세 금액의 10%로 본 항목 등)은
+ * 엔진이 결과의 `assumptions`에 더해 싣는다({@link localIncomePenaltyParagraphs} — 화면 · {@link specificLocalPenaltyAssumptions} — PDF).
  *
  * 노출 술어는 {@link shouldShowLocalIncomePenaltyNotice} 하나다.
  */
@@ -14,6 +15,23 @@ export const LOCAL_INCOME_PENALTY_NOTICE_LEAD =
   "이 금액에는 양도소득분 지방소득세의 가산세(지방세기본법 §53~§55)가 포함되어 있습니다 (지방세법 §103의2 3호). 아래 가정으로 계산했으며 확인 필요합니다.";
 
 export const LOCAL_INCOME_PENALTY_NOTICE_DETAIL = LOCAL_INCOME_PENALTY_ASSUMPTIONS.join(" ");
+
+/** 결과에 실린 지방소득세 가산세 상세 — 다건은 자산마다 하나씩이다 */
+export type LocalPenaltyDetails = readonly ({ assumptions?: readonly string[] } | undefined)[];
+
+const allAssumptions = (details: LocalPenaltyDetails): string[] => [...new Set(details.flatMap((d) => d?.assumptions ?? []))];
+
+/** 이 결과에만 해당하는 가정 — 공통 가정을 뺀 나머지(자산끼리 같은 문장은 하나로) */
+export const specificLocalPenaltyAssumptions = (details: LocalPenaltyDetails): string[] =>
+  allAssumptions(details).filter((a) => !LOCAL_INCOME_PENALTY_ASSUMPTIONS.includes(a));
+
+/** 화면 고지 문단 — 공통 가정 한 문단 뒤에 이 결과에만 해당하는 가정을 한 줄씩 둔다. 가정 목록이 없는 옛 이력은 공통 가정만이다. */
+export function localIncomePenaltyParagraphs(details: LocalPenaltyDetails): string[] {
+  const all = allAssumptions(details);
+  if (all.length === 0) return [LOCAL_INCOME_PENALTY_NOTICE_DETAIL];
+  const common = all.filter((a) => LOCAL_INCOME_PENALTY_ASSUMPTIONS.includes(a));
+  return [...(common.length > 0 ? [common.join(" ")] : []), ...specificLocalPenaltyAssumptions(details)];
+}
 
 /** 입력 단계(가산세 토글) 고지 — 같은 입력으로 지방 가산세도 함께 산정된다 */
 export const LOCAL_INCOME_PENALTY_INPUT_NOTICE =

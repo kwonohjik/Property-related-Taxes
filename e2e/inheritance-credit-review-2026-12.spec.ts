@@ -6,6 +6,10 @@
  *      토지 5억 전부 유증: 과세표준 495,000,000 → 면제 89,000,000 · (89,000,000 − 50,000,000) × 40% = 15,600,000
  * CR-2 비거주자(상증법 §29): 외국납부세액공제 칩이 없고 이유를 적는다. 거주자로 바꾸면 칩이 나온다.
  *      같은 길에 3단계 사전증여 화면의 감면 농지 안내(조특법 §71)도 확인한다.
+ * CR-3 과소신고(상증령 §65의2): 신고한 과세표준을 비우면 5단계에서 막히고, 넣으면 신고분에만 신고세액공제를 준다. 빠뜨린
+ *      사전증여를 켜면 그 증여의 증여세액공제를 빼지 않는다.
+ *      토지 20억 · 자녀 증여 2020-05-01 5억(증여세 8천만): 과세표준 1,995,000,000 · 산출 638,000,000 · 신고 1,495,000,000
+ *      → 478,100,250 × 3% = 14,343,008 (증여를 신고했다고 두면 398,100,250 × 3% = 11,943,008)
  */
 import { test, expect, type Page } from "@playwright/test";
 import {
@@ -13,6 +17,7 @@ import {
   addLandAsset,
   addHeir,
   closeHeirEditModal,
+  closePriorGiftModal,
   nextSteps,
   calcAndWaitResult,
 } from "./_helpers/tax-flow";
@@ -89,5 +94,45 @@ test.describe("상속세 세액공제 리뷰 수정분", () => {
     await page.getByRole("radio", { name: "거주자", exact: true }).click();
     await nextSteps(page, 4);
     await expect(chip).toBeVisible();
+  });
+
+  test("CR-3: 과소신고는 신고한 과세표준에만 신고세액공제를 주고, 빠뜨린 사전증여의 공제는 빼지 않는다", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.goto("/calc/inheritance-tax");
+    await fillDateAndVerify(page, { year: "2024", month: "3", day: "15" });
+    await addHeir(page, "heir", "child");
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await addLandAsset(page, { area: "1000", unitPrice: "2000000" });
+    await nextSteps(page, 2);
+    await page.getByRole("button", { name: /사전증여 추가/ }).click();
+    const gift = page.getByTestId("prior-gift-edit-dialog");
+    await fillDateAndVerify(page, { year: "2020", month: "5", day: "1" }, { scope: gift });
+    await gift.getByTestId("gift-donee-select").selectOption({ index: 1 });
+    await gift.getByRole("textbox", { name: "증여재산가액" }).first().fill("500000000");
+    await expect(gift.getByRole("textbox", { name: /기납부 증여세/ })).toHaveValue("80,000,000"); // 자동 계산값
+    await closePriorGiftModal(page);
+    await nextSteps(page, 1);
+
+    await page.getByRole("button", { name: /신고 상태·외국납부.*펼치기/ }).click();
+    await page.getByRole("switch", { name: /과소신고/ }).click();
+    await page.getByRole("button", { name: /계산하기/ }).click();
+    await expect(page.getByText(/신고한 과세표준을 입력하세요/).first()).toBeVisible();
+
+    await page.getByTestId("reported-tax-base").fill("1495000000");
+    await page.getByRole("textbox", { name: "당초 신고세액" }).fill("424860000");
+    await page.getByTestId("unfiled-gift-0").getByRole("switch").click();
+    const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/inheritance") && r.method() === "POST");
+    const respP = page.waitForResponse((r) => r.url().includes("/api/calc/inheritance") && r.request().method() === "POST");
+    await calcAndWaitResult(page, { timeout: 60_000 });
+    const body = (await reqP).postDataJSON() as { creditInput: { reportedTaxBase?: number; priorGifts: { filedGiftTaxBase?: number }[] } };
+    expect(body.creditInput.reportedTaxBase).toBe(1_495_000_000);
+    expect(body.creditInput.priorGifts[0].filedGiftTaxBase).toBe(0);
+    const { result } = (await (await respP).json()) as { result: { taxBase: number; finalTax: number; underreportPenalty: number; creditDetail: { filingCredit: number } } };
+    expect(result.taxBase).toBe(1_995_000_000);
+    expect(result.creditDetail.filingCredit).toBe(14_343_008);
+    expect(result.finalTax).toBe(543_656_992);
+    expect(result.underreportPenalty).toBe(11_879_699);
+    // 배부표 ⑭ 고지
+    await expect(page.getByText(/신고분을 상속인별로 나누는 방법을 정한 규정·해석례는 찾지 못했습니다/).first()).toBeAttached();
   });
 });

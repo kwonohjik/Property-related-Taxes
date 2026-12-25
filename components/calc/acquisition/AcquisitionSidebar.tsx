@@ -14,6 +14,7 @@ import type { WizardSidebarStep, WizardSidebarSummaryItem } from "@/components/c
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { linearInterpolationRate, getBasicRate } from "@/lib/tax-engine/acquisition-tax-rate";
 import { isNonprofitBusinessOperatorInput } from "@/lib/tax-engine/acquisition-tax-rate";
+import { isRealtyProperty, nonRealtyKindIssue } from "@/lib/tax-engine/acquisition-non-realty-rate";
 import { housingShareRateBasis } from "@/lib/tax-engine/acquisition-tax-rate";
 import { SURCHARGE_RATES } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
 import { isCorporateHouseAcquirer } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
@@ -189,14 +190,15 @@ function housingRateBasisOf(form: FormState, acqValue: number): number {
 
 /** 비주택 예상 세율 라벨 — 엔진 getBasicRate 단일 진실 */
 function estimateNonHousingRateLabel(form: FormState, acqValue: number): string | null {
-  if (!["land", "land_farmland", "building"].includes(form.propertyType)) return null;
-  const special = specialStandardRateLabel(form);
+  if (form.propertyType === "housing") return null;
+  if (nonRealtyKindIssue(form)) return null; // 종류를 고르기 전에는 세율을 정할 수 없다
+  const special = isRealtyProperty(form.propertyType) ? specialStandardRateLabel(form) : null;
   if (special) return special;
   const { rate } = getBasicRate(
     form.propertyType as PropertyObjectType,
     form.acquisitionCause as AcquisitionCause,
     acqValue,
-    { nonprofitBusinessOperator: isNonprofitBusinessOperatorInput(form) },
+    { nonprofitBusinessOperator: isNonprofitBusinessOperatorInput(form), nonRealtyKind: form.nonRealtyKind },
   );
   return pct(rate);
 }

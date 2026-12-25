@@ -16,10 +16,12 @@ import { effectiveProvisoReason } from "./transfer-tax-api-helpers";
 import { collectExemptionProvisoErrors } from "./exemption-proviso-validate";
 import { calcFinalHouseRestartInScope, collectFinalHouseRestartErrors } from "./final-house-restart";
 import { shareResidenceNeedsIntervals } from "./axis-b-share-residence";
+import { carryoverPrimaryHasEarlierShare } from "./axis-b-share-residence";
 import { collectResidenceIntervalErrors } from "./residence-interval-validate";
 import { calcGiftPriorResidenceAsked } from "./gift-household-payload";
 import { landPartResidenceAsked } from "./transfer-split-land-residence-scope";
 import { directResidenceMonthsOverflowError } from "./residence-interval-validate";
+import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import { isOneHouseExemptionAsset, usesHouseCountRoster, requiresPresaleRightsConfirmation } from "./housing-like-asset";
 import { householdFactsFormView } from "./household-facts-view";
 import { calcProvisoMode } from "./transfer-tax-api-residence";
@@ -27,6 +29,7 @@ import { redevSplitResidenceSupersedesStep4, redevAptHoldingStartDate } from "./
 import { successorAptResidenceOverflow } from "./redev-field-scope";
 import { successorAptResidenceOverflowMessage } from "./redev-field-scope";
 import { residenceStartWithMerge } from "./self-owns-scope";
+import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { deriveResidencePeriodMonths } from "@/lib/stores/calc-wizard-asset-residence";
 import { preDeemedResidenceStart } from "@/lib/stores/calc-wizard-asset-residence";
 import { preDeemedResidenceCapStart } from "@/lib/stores/calc-wizard-asset-residence";
@@ -379,7 +382,18 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   //    멸실 전 종전주택 거주가 통과한다(서면-2019-부동산-4508 「멸실 전 거주기간을 통산하지 아니함」).
   const primary = householdView.assets?.[0]; // NH-14 후속(F-1) — 거주기간 검증은 ② 섹션과 같은 세대 기준 자산
   // 토지만 본인 × 같은 세대 합가는 합가일 이후 거주만 통산(기준-2025-법규재산-0040) — 거주 산입 기준일이 합가일로 늦춰진다. 그 밖은 취득일 그대로.
-  const residenceStart = primary ? residenceStartWithMerge(redevAptHoldingStartDate(primary), primary) : undefined;
+  // 이월과세 카드에는 취득일 칸이 없다 — ④가 싣는 취득일(증여 등기접수일)로 본다. 배우자 증여의 그 전 거주는 별도 칸(「증여 전 동일세대 거주기간」)이 받는다.
+  const residenceStart = primary
+    ? residenceStartWithMerge(redevAptHoldingStartDate({ ...primary, acquisitionDate: primaryAcquisitionDateOf(primary) ?? "" }), primary)
+    : undefined;
+  const residenceStartKind =
+    primary?.acquisitionCause === "carryover_gift" && residenceStart?.kind === "acquisition" && residenceStart.start === primary.carryover?.giftRegistryDate
+      ? "carryover_gift"
+      : residenceStart?.kind;
+  const carryoverHints = {
+    earlierShareHint: carryoverPrimaryHasEarlierShare(form),
+    carryoverDonor: { donorRelation: primary?.carryover?.donorRelation, sameHousehold: primary?.carryover?.donorSameHousehold === "yes" && !primary.carryover.donorDeceased, usageConverted: isUsageConversionActive(primary) },
+  };
   // 의제취득일 전 취득 주택 — 칸 값(1985-01-01)이 아니라 실제 취득일 전 입주만 막는다. 1985.1.1. 전 거주는 ④·⑤가 같은 leaf로 잘라 센다
   // (`clampResidenceToHousingPeriod` · 계획서 `pre-deemed-residence-start.plan.md` 안 B).
   const preDeemedActualAcq = primary && residenceStart?.kind === "acquisition" && residenceStart.start === preDeemedResidenceStart(primary)
@@ -391,10 +405,11 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
     for (const message of collectResidenceIntervalErrors({
       periods: primary.residencePeriods ?? [],
       acquisitionDate: preDeemedActualAcq ?? residenceStart.start,
-      startKind: residenceStart.kind,
+      startKind: residenceStartKind,
       transferDate: form.transferDate,
       giftPriorHint: calcGiftPriorResidenceAsked(primary),
       landPriorHint: landPartResidenceAsked(primary),
+      ...carryoverHints,
     }))
       issues.push({ step, message });
   }
@@ -417,11 +432,12 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
       const overflow = directResidenceMonthsOverflowError({
         months,
         acquisitionDate: cap.start,
-        startKind: cap.deemed ? "acquisition" : residenceStart.kind,
+        startKind: cap.deemed ? "acquisition" : residenceStartKind,
         transferDate: form.transferDate,
         field: "residencePeriodMonthsAsset",
         giftPriorHint: calcGiftPriorResidenceAsked(primary),
         landPriorHint: landPartResidenceAsked(primary),
+        ...carryoverHints,
         preDeemed: !!preDeemedActualAcq || cap.deemed,
       });
       if (overflow) issues.push({ step, message: overflow });

@@ -26,6 +26,8 @@ import type {
   TaxCreditResult,
 } from "./types/inheritance-gift.types";
 import { calcLimitedShortTermReinheritCredit } from "./credits/short-term-reinheritance";
+import { calcInheritanceFilingCredit } from "./credits/inheritance-filing-credit";
+import { filedPortionOfGifts } from "./credits/inheritance-filing-credit";
 import {
   calcForeignTaxCredit,
 } from "./credits/foreign-tax-credit";
@@ -292,6 +294,11 @@ export interface InheritanceTaxCreditParams {
    * 미전달 시 전단(전체 합산) 한도 — 배부 전 1차 계산·배부 미발동(Path B).
    */
   heirGiftCreditBasis?: ReadonlyMap<string, HeirGiftCreditBasis>;
+  /**
+   * 과소신고 — 신고기한 내 신고한 과세표준과, 영리법인 공제·면제 중 신고분. 있으면 §69를 신고분에만 준다(상증령 §65의2).
+   * 정기신고 + 과소신고일 때만 호출부(inheritance-tax.ts)가 넘긴다.
+   */
+  reportedFiling?: { taxBase: number; corporateExemptionAmount: number };
   /** 피상속인 거주 구분 — §29는 「거주자의 사망으로 상속세를 부과하는 경우」만. 미전달 = 거주자 */
   decedentType?: "resident" | "non_resident";
 }
@@ -315,6 +322,7 @@ export function calcInheritanceTaxCredits(
     culturalHeritageDeferredTax = 0,
     heirGiftCreditBasis,
     decedentType,
+    reportedFiling,
   } = params;
 
   const totalComputedTax = computedTax + generationSkipSurcharge;
@@ -436,31 +444,34 @@ export function calcInheritanceTaxCredits(
   for (const law of shortTerm.appliedLaws) appliedLaws.add(law);
   remainingTax -= shortTermReinheritCredit;
 
-  // 4. 신고세액공제 (§69) — 나머지 금액의 3%
-  //   §69①1호: §74 징수유예액을 기준에서 차감 (결정세액에서는 빼지 않음). 기한 내 신고가 아니면 §69 자체가 없어
-  //     기준에서 빼지 않는다(종전 기준 그대로 — 상속인별 배부도 징수유예 몫을 나누지 않는다).
-  //   §69①2호: 영리법인 면제세액(§3의2②)도 "산출세액에서 공제·감면되는 금액"에 해당 → 기준에서 차감.
-  const culturalDeferralForFiling = creditInput.isFiledOnTime ? culturalHeritageDeferredTax : 0;
-  const filingCreditBaseAmount = Math.max(
-    0,
-    remainingTax - corporateExemptionAmount - culturalDeferralForFiling,
-  );
-  if (culturalDeferralForFiling > 0) {
-    allBreakdown.push({
-      label: "신고세액공제 기준에서 뺀 문화유산 등 징수유예세액",
-      amount: -culturalDeferralForFiling,
-      lawRef: TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL,
-    });
-  }
-  const filingResult = calcFilingCredit({
+  // 4. 신고세액공제 (§69) — 기준세액·과소신고의 신고분은 credits/inheritance-filing-credit.ts
+  const filing = calcInheritanceFilingCredit({
     isFiledOnTime: creditInput.isFiledOnTime,
-    taxBeforeFilingCredit: filingCreditBaseAmount,
-    referenceDate: deathDate,
-    // 상속세는 총액 × 율 원 미만 반올림(filing-credit.ts roundHalfUp 주석) — 상속인별 ⑭는 최대잔여법으로 이 총액을 나눈다
-    roundHalfUp: true,
+    deathDate,
+    totalComputedTax,
+    remainingTax,
+    corporateExemptionAmount,
+    culturalHeritageDeferredTax,
+    ...(reportedFiling
+      ? {
+          reported: {
+            reportedTaxBase: reportedFiling.taxBase,
+            taxBase: taxBase ?? 0,
+            giftTaxCredit: calcGiftTaxCredit(
+              filedPortionOfGifts(normalPriorGifts), computedTax, taxBase ?? 0, taxableEstateValue, heirGiftCreditBasis, deathDate,
+            ).creditAmount,
+            specialTreatmentCredit: Math.min(
+              specialTreatmentCredit,
+              filterCreditableGifts(filedPortionOfGifts(specialPriorGifts)).reduce((s, g) => s + (g.giftTaxPaid ?? 0), 0),
+            ),
+            corporateExemptionAmount: reportedFiling.corporateExemptionAmount,
+            otherCredits: foreignTaxCredit + shortTermReinheritCredit,
+          },
+        }
+      : {}),
   });
-  const filingCredit = filingResult.creditAmount;
-  allBreakdown.push(...filingResult.breakdown);
+  const filingCredit = filing.filingCredit;
+  allBreakdown.push(...filing.breakdown);
   if (filingCredit > 0) appliedLaws.add(TAX_CREDIT.FILING_CREDIT);
 
   const totalCredit =
@@ -486,10 +497,11 @@ export function calcInheritanceTaxCredits(
     // §69 산식 노출용 echo (UI TaxCreditBreakdownCard 산출근거 펼침) — PR1
     // §28·§29·§30 + 영리법인 면제(§3의2②) 차감 후·§69 적용 전 값(calcFilingCredit의
     // taxBeforeFilingCredit와 동일). 증여세 경로와 달리 단기재상속공제(§30)까지 반영됨.
-    filingCreditBase: filingCreditBaseAmount,
+    filingCreditBase: filing.filingCreditBase,
     // §69①1호로 기준에서 뺀 §74 징수유예액 echo (산식 표시용 — 옛 이력은 없음)
-    ...(culturalDeferralForFiling > 0 ? { filingCreditCulturalDeferral: culturalDeferralForFiling } : {}),
-    filingCreditRate: filingResult.appliedRate,
+    ...(filing.culturalDeferral > 0 ? { filingCreditCulturalDeferral: filing.culturalDeferral } : {}),
+    ...(filing.reportedDetail ? { filingCreditReported: filing.reportedDetail } : {}),
+    filingCreditRate: filing.appliedRate,
     totalComputedTaxWithSurcharge: totalComputedTax,
     // 🔴 G-07: 결과 화면 「가산세 미포함」 고지 게이트 (표시 전용 echo)
     isFiledOnTime: creditInput.isFiledOnTime,

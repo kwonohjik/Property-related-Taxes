@@ -33,6 +33,7 @@ import type {
 } from "./types/transfer-redevelopment.types";
 
 import { isLandContributedNewBuild, resolveRedevEffectiveOneHouseSingle, resolveRightResidenceMonths } from "./redevelopment-lthd";
+import { resolveAptResidenceMonths } from "./redevelopment-lthd";
 
 /** rationale 표시용 개산공제율(미등기 3/1000) — `estimatedDeductionRate` 단일 판정점. 「× 3%」 고정은 미등기에서 거짓 등식이 된다. */
 const lumpRatePct = (isUnregistered?: boolean): string =>
@@ -476,6 +477,7 @@ export function runOriginalMember(
     residencePeriodMonths: input.residencePeriodMonths,
     priorHouseResidenceMonths: input.priorHouseResidenceMonths,
     newHouseResidenceMonths: input.newHouseResidenceMonths,
+    carriedResidenceMonths: input.carriedResidenceMonths,
   });
 
   // ─ Step 3: 분기별 LTHD 금액 적용 (묶음 동일 율 — §166⑤2호나목 분배법칙 산술) ─
@@ -496,8 +498,11 @@ export function runOriginalMember(
   const priorResEnd = landNewBuild ? undefined : redevelopment.priorResidenceEndDate;
   const newResStart = redevelopment.newResidenceStartDate;
   const newResEnd = redevelopment.newResidenceEndDate;
-  const priorMonths = landNewBuild ? undefined : redevelopment.priorHouseResidenceMonths;
   const newMonths = redevelopment.newHouseResidenceMonths;
+  // 배우자 이월과세 — 종전주택 거주에 증여 전 거주를 더해 센다(공제율과 같은 값 · 날짜 칸은 입력한 증여 뒤 입주일 그대로).
+  const carriedMonths = isApt ? (input.carriedResidenceMonths ?? 0) : 0;
+  const existingMonths = resolveAptResidenceMonths(input) + carriedMonths;
+  const priorMonths = landNewBuild ? undefined : carriedMonths > 0 ? existingMonths - (newMonths ?? 0) : redevelopment.priorHouseResidenceMonths;
 
   // 분기별 LTHD 금액 분리 헬퍼 — total = holdingPart + residencePart (분배법칙 보존)
   function splitLthdAmount(gainAmt: number, branch: typeof lthd.preApproval) {
@@ -724,6 +729,7 @@ export function runOriginalMember(
     },
     salePriceTotal: split.salePriceTotal,
     receiveOnlyMode: redevelopment.receiveOnlyMode === true ? true : undefined,
+    ...(carriedMonths > 0 ? { carriedResidence: { months: carriedMonths, existingMonths } } : {}),
     ...(settlementOtherYear ? { settlementOtherYearExcluded: true as const } : {}),
     ...(split.receiveOnlyProvisoComparison ? { receiveOnlyProvisoComparison: split.receiveOnlyProvisoComparison } : {}),
     ...(split.conversionProviso ? { conversionProvisoComparison: split.conversionProviso } : {}),

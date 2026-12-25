@@ -9,11 +9,8 @@
  *
  * 분모 = 과세가액 − 상속인·수유자가 아닌 자가 받은 사전증여(`excludedGifts` — 영리법인·수증자 미선택 비상속인 행(사용자 결정 2026-12-16 D1)·
  *   상속인·수유자 아닌 카드(며느리·후순위 형제 등, 2026-12-17)를 고른 행).
- * 분자에 사전증여분이 있으면 「확인 필요」를 단다 — §27 본문 괄호(사전증여 포함)대로 계산하지만 국세청 서면4팀-1447(2008.6.17.)은
- * 분자에서 사전증여를 뺀다고 회신했다(사용자 결정 2026-12-16: 문언 유지 + 표기).
+ * 「확인 필요」 고지(분자의 사전증여·추정상속재산 · 맡은 공과금·장례비·채무)는 엔진 warnings로 나와 「주의 사항」(화면·PDF)이 그린다.
  */
-import { ToneCard } from "@/components/calc/shared/ToneCard";
-
 import { Fragment } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { InheritanceGenerationSkipDetail } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -29,9 +26,7 @@ export function GenerationSkipFormulaRows({
   detail: InheritanceGenerationSkipDetail;
 }) {
   const multi = detail.rows.length > 1;
-  // 대습상속 배제 행(§27 단서 — 할증 0)은 해석이 갈려도 결과가 같아 표기하지 않는다
-  const hasPriorGiftInNumerator =
-    detail.prorationActive && detail.rows.some((r) => !r.excludedBySubstitution && (r.priorGiftPart ?? 0) > 0);
+  const ratioDenominator = detail.cappedDenominator ?? detail.denominator;
 
   return (
     <div data-testid="generation-skip-formula-rows">
@@ -41,7 +36,7 @@ export function GenerationSkipFormulaRows({
         {detail.prorationActive ? (
           <>
             할증 = 산출세액 ×{" "}
-            <Frac top="유증·상속분 + §13 내 사전증여" bottom="과세가액 − 상속인·수유자가 아닌 자가 받은 사전증여" /> ×
+            <Frac top={`유증·상속분(비과세·불산입 제외)${detail.rows.some((r) => r.presumedPart) ? " + 추정상속재산" : ""} + §13 내 사전증여`} bottom="과세가액 − 상속인·수유자가 아닌 자가 받은 사전증여" /> ×
             할증율(30% / 미성년+20억초과 40%)
           </>
         ) : (
@@ -56,15 +51,10 @@ export function GenerationSkipFormulaRows({
         </div>
       )}
 
-      {hasPriorGiftInNumerator && (
-        <div data-testid="generation-skip-prior-gift-note" className="px-3 py-2 border-b border-border">
-          <ToneCard tone="amber">
-            <p className="text-xs">
-              분자에 그 사람이 받은 사전증여를 넣었습니다 — 상증법 §27 본문 괄호(「상속재산에 가산한 증여재산 중 상속인이나 수유자가 받은
-              증여재산을 포함한다」)에 따른 계산입니다. 국세청 서면4팀-1447(2008.6.17.)은 분자에서 사전증여를 빼는 것으로 회신해 결과가
-              다릅니다 — 확인 필요.
-            </p>
-          </ToneCard>
+      {detail.cappedDenominator !== undefined && (
+        <div data-testid="generation-skip-ratio-capped" className="px-3 py-2 text-caption text-muted-foreground border-b border-border">
+          할증 대상자가 받은 재산 {formatKRW(detail.cappedDenominator)}원이 할증 기준 과세가액 {formatKRW(detail.denominator)}원보다 커서 비율의
+          합을 1로 보고, 받은 재산 합계로 나눕니다.
         </div>
       )}
 
@@ -89,7 +79,20 @@ export function GenerationSkipFormulaRows({
               </Fragment>
             );
           }
+          if (row.noInheritedProperty) {
+            return (
+              <DetailRow
+                key={row.heirId}
+                label={`${prefix}${name} — 상속받은 재산이 없어 할증 없음 (재산세과-149, 2010.3.10.)`}
+                value={formatKRW(0)}
+              />
+            );
+          }
           const ratePct = (row.rate * 100).toFixed(0);
+          const parts = [
+            row.exemptPart ? `비과세·불산입 재산 ${formatKRW(row.exemptPart)}원을 뺀 금액` : "",
+            row.presumedPart ? `추정상속재산 ${formatKRW(row.presumedPart)}원을 넣은 금액` : "",
+          ].filter(Boolean);
           const higher = row.rate === 0.4;
           const tag = higher
             ? `${ratePct}%, 미성년+20억 초과`
@@ -108,7 +111,7 @@ export function GenerationSkipFormulaRows({
                   label={
                     <>
                       = 산출세액 {formatKRW(detail.computedTax)} ×{" "}
-                      <Frac top={formatKRW(row.numerator)} bottom={formatKRW(detail.denominator)} /> × {ratePct}%
+                      <Frac top={formatKRW(row.numerator)} bottom={formatKRW(ratioDenominator)} /> × {ratePct}%
                     </>
                   }
                   value=""
@@ -123,6 +126,9 @@ export function GenerationSkipFormulaRows({
                   indent
                   muted
                 />
+              )}
+              {parts.length > 0 && (
+                <DetailRow label={`할증 대상 재산 ${formatKRW(row.numerator)}원 — ${parts.join(" · ")}`} value="" indent muted />
               )}
             </Fragment>
           );

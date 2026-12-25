@@ -259,7 +259,7 @@ export function MultiTransferTaxSummaryCard({
         {localPenalty > 0 && (
           <>
             <ResultRow label="지방소득세 가산세 (지방세기본법 §53~§55)" value={localPenalty} />
-            <LocalIncomePenaltyNotice className="pt-1" />
+            <LocalIncomePenaltyNotice className="pt-1" details={result.properties.map((p) => p.localIncomePenalty)} />
           </>
         )}
 

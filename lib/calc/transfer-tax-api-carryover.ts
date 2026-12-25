@@ -19,6 +19,8 @@ import { gbBgGiftTaxNumerator } from "./gb-bg-gift-tax-return";
 import { bgCarryoverForm } from "./bg-carryover-parts";
 import type { CarryoverTaxationForm } from "@/lib/stores/calc-wizard-asset-carryover";
 import { isRedevCarryoverDonorBasis } from "./redev-carryover-acq-mode";
+import { landContributedOriginalApt } from "./redev-field-scope";
+import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 
 /**
  * buildCarryoverPayload 반환 타입.
@@ -231,6 +233,14 @@ export function carryoverHouseholdFactVisible(
   //   (엔진은 건물 파트 사건 사실로 `giftHouseholdBasis`를 만든다). 사건 서브폼이 `carryover`라 앵커·값이 자산 단위와 같다.
   //   A(토지만 — 호스트가 매매·신축)는 이 술어의 호출 맥락이 아니다(건물은 본인 취득 — P5-Q3). ⑤ 위젯·⑧ 필수·④ 전송이 이 술어 하나를 읽는다.
   return !!c && isOneHouseExemptionAsset(asset.assetKind) && !c.donorDeceased;
+}
+
+/**
+ * 배우자 이월과세가 적용되면 증여 전 거주를 표2 거주기간별 공제율에도 더하는 자산인가 — 칸 도움말·⑧ 문구가 읽는다(엔진 `countsFromSpouseAcquisition`과 같은 범위).
+ * 주택으로 보유한 기간이 증여 뒤에 시작하는 자산(비주택을 주택으로 용도변경 · 토지만 출자한 원조합원의 완공주택 · 승계조합원)은 더하지 않는다.
+ */
+export function spousePriorResidenceCountsInRate(asset: AssetForm): boolean {
+  return asset.carryover?.donorRelation === "spouse" && !isUsageConversionActive(asset) && !landContributedOriginalApt(asset) && asset.redevIsSuccessorMember !== "yes";
 }
 
 /**

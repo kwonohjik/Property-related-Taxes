@@ -127,21 +127,27 @@ export interface InheritanceGenerationSkipHeirRow {
   heirId: string;
   /** 표시용 이름 (내부 id 노출 금지) */
   heirName?: string;
-  /** 분자 = 직접 유증·상속분 + §13 cutoff 내 사전증여 */
+  /** 분자 = 유증·상속분(비과세·불산입 제외) + 상속인이면 추정상속재산 + §13 cutoff 내 사전증여 */
   numerator: number;
-  /** 분자 중 §13 cutoff 내 사전증여분(증여재산가액) — 결과 화면 「확인 필요」 표기 조건(서면4팀-1447과 다름, 사용자 결정 2026-12-16) */
+  /** 분자 중 §13 cutoff 내 사전증여분(증여재산가액) — 엔진이 「확인 필요」를 알리는 조건(서면4팀-1447과 다름, 사용자 결정 2026-12-16) */
   priorGiftPart?: number;
+  /** 분자에서 뺀 비과세·과세가액 불산입 재산 — 0이면 생략 */
+  exemptPart?: number;
+  /** 분자에 넣은 추정상속재산(상속인만) — 0이면 생략 */
+  presumedPart?: number;
   /** 할증율 0.30 / 0.40 */
   rate: number;
   /** 미성년 여부 (resolveMinorBeneficiary 도출) */
   isMinor: boolean;
-  /** floor(computedTax × numerator × rate / denominator) — 개별 단일 floor */
+  /** floor(computedTax × numerator × rate / (cappedDenominator ?? denominator)) — 개별 단일 floor */
   surcharge: number;
   /**
    * §27 단서 대습상속 배제 행 — true 시 rate=0·surcharge=0.
    * 결과 카드(GenerationSkipFormulaRows)가 "0%" 대신 "대습상속 §27 단서 배제" 전용 표시로 분기.
    */
   excludedBySubstitution?: boolean;
+  /** 상속받은 재산이 없어 할증하지 않는 행(재산세과-149) — true 시 rate=0·surcharge=0. */
+  noInheritedProperty?: boolean;
 }
 
 /**
@@ -152,6 +158,8 @@ export interface InheritanceGenerationSkipHeirRow {
 export interface InheritanceGenerationSkipDetail {
   /** adjustedDenominator = taxableEstateValue − nonHeirNonLegateeGifts */
   denominator: number;
+  /** 분자 합이 denominator보다 클 때 실제로 나눈 금액(= 분자 합 — 비율의 합 1). 넘지 않으면 생략 */
+  cappedDenominator?: number;
   /** 분모에서 뺀 「상속인·수유자가 아닌 자가 받은」 사전증여(영리법인 + 수증자 미선택 비상속인 행) — 0이면 생략 */
   excludedGifts?: number;
   /** 산출세액 (할증 전) */

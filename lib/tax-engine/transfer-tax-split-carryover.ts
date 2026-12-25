@@ -46,6 +46,7 @@ import {
 import { DONOR_CAPEX_EFFECTIVE_DATE } from "./transfer-tax-carryover";
 import { isLaterAcquiredLandExemptExcluded } from "./transfer-tax-appurtenant-land";
 import { carryoverGiftHouseholdBasis } from "./one-house/gift-household-basis";
+import { carryoverAppliedHouseholdBasis, spouseCarryoverRateResidence, spouseCarryoverRateResidenceIfLived, spouseResidenceEchoOf } from "./one-house/spouse-carryover-residence";
 import {
   assertDonorBuiltPartInput,
   donorBuiltNotAppliedEcho,
@@ -53,6 +54,7 @@ import {
   donorBuiltPartPatch,
 } from "./transfer-tax-carryover-donor-penalty";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
+import type { CarryoverRateResidence } from "./one-house/spouse-carryover-residence";
 import type { TransferTaxInput } from "./types/transfer.types";
 import type { CarryoverTaxationInput, DonorBuiltPenaltyEcho } from "./types/transfer-carryover.types";
 import type {
@@ -188,7 +190,13 @@ function buildScenarioInput(
   // 「취득 당시」 조정대상지역·2017.8.3. 경과규정·세대 보유 통산의 기준일 — 자산 단위 시나리오와 같은 leaf(P5-Q5). 「주택」은 건물이다.
   //   A면 보유는 이미 증여자 취득일(§95④ 단서)이고 판정일은 증여일(사전-2023-법규재산-0444) · B면 증여일 기산 + 계속 같은 세대면 세대 통산(조심-2022-서-7583).
   //   없으면 건물 A가 「취득 당시」를 증여자 취득일로 읽어 거주요건을 건너뛴다(실측 191,490,000 → 0). 토지만(A)은 건물이 본인 취득이라 원 입력 그대로다.
-  if (building) next.giftHouseholdBasis = carryoverGiftHouseholdBasis(building.ct, sideOf.building === "A");
+  if (building) next.giftHouseholdBasis = sideOf.building === "A" ? carryoverAppliedHouseholdBasis(raw, building.ct) : carryoverGiftHouseholdBasis(building.ct, false);
+  // 배우자 증여의 표2 거주기간별 공제율 — 이월과세를 적용한 파트에만 증여 전 거주를 더한다(사전-2022-법규재산-0523 「해당 지분」). 본인이 산 토지와 미적용(B) 파트는 0이고, 적용한 파트가 없으면 싣지 않는다.
+  const landApplied = !!land && sideOf.land === "A";
+  const appliedOnly = (m: CarryoverRateResidence | undefined) =>
+    m && (landApplied || sideOf.building === "A") ? { building: sideOf.building === "A" ? m.building : 0, land: landApplied ? m.land : 0 } : undefined;
+  next.carryoverRateResidence = building && appliedOnly(spouseCarryoverRateResidence(raw, building.ct, land?.ct.donorAcquisitionDate));
+  next.carryoverRateResidenceIfLived = building && appliedOnly(spouseCarryoverRateResidenceIfLived(raw, building.ct, land?.ct.donorAcquisitionDate));
   // 엔진은 별개 취득을 재판정하지 않는다(`transfer-tax-split-gain.ts` 주석) — 치환 날짜로 매 시나리오 다시 파생한다.
   // 안 하면 둘 다 증여일(비-별개)에서 한쪽만 A가 됐을 때 §166⑥ 기준시가 안분 경로를 탄다.
   next.isSeparateAcquisition = dayKey(next.landAcquisitionDate) !== dayKey(next.acquisitionDate);
@@ -320,6 +328,7 @@ export function calcSplitCarryoverScenarios(
     if (!plan) return undefined;
     const applied = finalSide[key] === "A";
     const comparison = comparisons.get(INDEX[key]);
+    const spouseResidence = spouseResidenceEchoOf(adoptedInput, key);
     return {
       judgment: applied ? "applied" : "excluded",
       ...(applied
@@ -332,6 +341,7 @@ export function calcSplitCarryoverScenarios(
                 : ("tax_comparison" as const),
           }),
       donorAcquisitionDate: dayKey(plan.ct.donorAcquisitionDate)!,
+      ...(spouseResidence ? { spouseResidence } : {}),
       // P6 — 환산 입력은 가액을 받지 않는다(0으로 채우면 «취득가액 0»으로 읽힌다). 분자만 싣고, 분모·환산취득가액·개산공제는 `attachSplitCarryoverEcho`가 파트 결과에서 채운다.
       ...(plan.ct.useEstimatedAcquisition === true
         ? { estimated: { donorStdPriceAtAcquisition: plan.ct.donorStandardPriceAtAcquisition! } }

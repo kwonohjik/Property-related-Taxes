@@ -529,10 +529,17 @@ function appurtenantCandidates(p: SplitPartResult, ap: NonNullable<SplitPartResu
   );
 }
 
+/** 조특법 §98의2①1호 — 표2 보유기간별 공제율만 쓴 파트 */
+function unsold982Reason(p: SplitPartResult): string {
+  const { perYearPct, capPct } = p.unsold982Lthd!;
+  return `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}①1호 — 표2 보유 ${p.holdingYears}년×${perYearPct}% = ${pct(p.longTermRate)}%, ${capPct}% 한도`;
+}
+
 function partReason(p: SplitPartResult, a: SplitLthdDisplayArgs): string {
   const years = p.holdingYears;
   if (years < 3) return `보유 ${years}년 — 3년 미만은 공제 없음`;
   const total = pct(p.longTermRate);
+  if (p.unsold982Lthd) return unsold982Reason(p);
   if (p.appurtenantLthd) return `${appurtenantCandidates(p, p.appurtenantLthd)} ${total}%`;
   if (a.singleAxis) return `표2 보유 ${years}년×8% = ${total}%, 80% 한도 — 2020.12.31. 이전 양도분`;
   if (a.isTable2) {
@@ -687,6 +694,9 @@ export function buildSplitLthdSubFormulas(
       const why = `보유 ${p.holdingYears}년 — 3년 미만은 공제 없음`;
       holdItems.push(`${label} ${won(hold)} (${why})`);
       resItems.push(`${label} ${won(res)} (${why})`);
+    } else if (p.unsold982Lthd) {
+      holdItems.push(`${label} ${won(hold)} (${unsold982Reason(p)})`);
+      resItems.push(`${label} ${won(res)} (${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}①1호 — 보유기간별 공제율만 적용)`);
     } else if (ap) {
       // 통칙 95-0…1 — 표1이 이기면 전부 보유분(거주분 없음), 표2가 이기면 보유분은 **건물 보유연수** 기준이다.
       holdItems.push(
@@ -696,6 +706,9 @@ export function buildSplitLthdSubFormulas(
       resItems.push(
         `${label} ${won(res)} (${ap.table1Applied ? "표1 적용 — 거주기간 공제 없음" : residenceTerm(p.residenceYears ?? a.residenceYears, pct(p.residenceDeductionRate!), " = ")})`,
       );
+    } else if (a.singleAxis) {
+      holdItems.push(`${label} ${won(hold)} (${partReason(p, a)})`);
+      resItems.push(`${label} ${won(res)} (2020.12.31. 이전 양도분 표2는 거주기간별 공제율이 없음)`);
     } else {
       holdItems.push(`${label} ${won(hold)} (보유 ${p.holdingYears}년×4% = ${pct(p.holdingDeductionRate!)}%)`);
       resItems.push(`${label} ${won(res)} (${residenceTerm(p.residenceYears ?? a.residenceYears, pct(p.residenceDeductionRate!), " = ")})`);

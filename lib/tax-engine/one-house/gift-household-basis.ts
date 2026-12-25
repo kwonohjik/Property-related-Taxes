@@ -51,6 +51,7 @@
  * ⚠️ 통산은 §154① 비과세 판정에만 쓴다. 장기보유특별공제와 §104② 세율 보유기간은 증여일 기준을 유지한다
  *    (결정 #38 조건). §155② 상속주택 특례로는 넓히지 않는다. 증여 전 동일세대 **거주 개월**(`priorHouseholdResidenceMonths`)도
  *    비과세 거주요건과 표2 대상 판정(거주 2년)에 더한다 — 표2 공제율의 보유·거주기간에는 더하지 않는다(결정 #38-9 · 사전-2025-법규재산-0506).
+ *    예외 — 배우자 증여에 이월과세를 적용하면 거주기간별 공제율에도 더한다(`spouse-carryover-residence.ts` · 사전-2022-법규재산-0523).
  */
 
 import { differenceInMonths } from "../utc-date";
@@ -79,11 +80,18 @@ export interface GiftHouseholdBasis {
    * **undefined = 미답**: 통산하지 않고(0) 판정하며, 거주 기간을 채우면 결론이 달라질 때만 확인 필요를 고지한다. 0은 「거주한 적 없음」이라는 답이다.
    */
   priorHouseholdResidenceMonths?: number;
+  /** 위 개월이 일부만 센 값이고 칸은 비어 있는가(`CarryoverTaxationInput.donorPriorHouseholdResidencePartial`) — 고지만 읽는다(`giftPriorResidenceUnanswered`). */
+  priorHouseholdResidencePartial?: boolean;
   /**
    * 보유기간 기산이 이미 증여자 취득일로 옮겨진 입력인가 — 이월과세 시나리오 A(법 §95④ 단서).
    * 이 입력에서는 보유 기산을 건드리지 않고 「취득 당시」 기준일만 옮긴다.
    */
   holdingAlreadyAtDonor?: boolean;
+  /**
+   * 이월과세 시나리오 A이고 표2 거주기간을 증여한 배우자의 취득일부터 세는 자산인가 — **고지 문장 · 결과 표지 전용**이다(`spouse-carryover-residence.ts`만 세운다).
+   * 판정과 공제율은 이 값을 읽지 않는다.
+   */
+  residenceFromSpouseAcquisition?: boolean;
   /**
    * 증여자가 양도 전에 사망했는가 — 통산하지 않고 계산하며 확인 필요를 고지한다(정면 해석 없음).
    * true이면 `continuousSameHousehold`와 무관하게 통산하지 않는다.
@@ -175,6 +183,11 @@ export function giftHouseholdPriorResidenceMonths(b: GiftHouseholdBasis | undefi
   return Math.min(Math.floor(m), giftHouseholdMaxPriorResidenceMonths(b));
 }
 
+/** 「증여 전 동일세대 거주기간」이 미답인가 — 비었거나, 지분 분할에서 첫 카드의 거주 구간으로 일부만 센 값이다. 채우면 결론이 달라질 때 확인 필요를 고지한다. */
+export function giftPriorResidenceUnanswered(b: GiftHouseholdBasis): boolean {
+  return b.priorHouseholdResidenceMonths === undefined || b.priorHouseholdResidencePartial === true;
+}
+
 /** 「계속 같은 세대」가 **아니라고 확인**된 경우(별도세대·세대 분리·증여자 사망·이혼 후 재결합). 통산하지 않는다. */
 export function giftHouseholdConfirmedSeparate(b: GiftHouseholdBasis | undefined): boolean {
   return !!b && (b.donorDeceased === true || b.rejoinedAfterDivorce === true || b.continuousSameHousehold === false);
@@ -263,6 +276,7 @@ export function carryoverGiftHouseholdBasis(
     | "donorSameHouseholdContinuous"
     | "donorHouseholdHoldingStartDate"
     | "donorPriorHouseholdResidenceMonths"
+    | "donorPriorHouseholdResidencePartial"
     | "donorDeceased"
     | "donorRejoinedAfterDivorce"
     | "donorRelation"
@@ -278,6 +292,7 @@ export function carryoverGiftHouseholdBasis(
     continuousSameHousehold: ct.donorSameHouseholdContinuous,
     householdHoldingStartDate: ct.donorHouseholdHoldingStartDate,
     priorHouseholdResidenceMonths: ct.donorPriorHouseholdResidenceMonths,
+    ...(ct.donorPriorHouseholdResidencePartial ? { priorHouseholdResidencePartial: true } : {}),
     donorDeceased: ct.donorDeceased === true ? true : undefined,
     // 재결합은 배우자 증여의 사실이다(결정 #38-6) — 직계존비속·그 외에 남은 값은 읽지 않는다(④도 같은 규칙으로 싣지 않는다).
     rejoinedAfterDivorce: ct.donorRelation === "spouse" && ct.donorRejoinedAfterDivorce === true ? true : undefined,

@@ -121,6 +121,8 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   acquiredBy: string;
   /** 시행령 §22 비영리사업자 해당 — 상속 외 무상취득 2.8%(§11①2호 단서). 비영리법인 선택 시만 표시·전송 */
   isNonprofitBusinessOperator: boolean;
+  /** 차량·기계장비·선박·항공기 종류(지방세법 §12①) — 물건 유형과 맞는 값만 표시·전송 */
+  nonRealtyKind: string;
   reportedPrice: string;
   marketValue: string;
   standardValue: string;
@@ -511,6 +513,7 @@ export const INITIAL_FORM: FormState = {
   acquisitionCause: "purchase",
   acquiredBy: "individual",
   isNonprofitBusinessOperator: false,
+  nonRealtyKind: "",
   reportedPrice: "",
   marketValue: "",
   standardValue: "",

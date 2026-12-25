@@ -8,9 +8,11 @@
  * ⚠️ `engineInput`을 그대로 고친다(주 자산 토지의 `primaryContextForCompanionRate`) — 종전 route 본문과 같은 동작이다.
  */
 import { inheritedShareResidenceMonths } from "@/lib/api/transfer-tax-schema-household-refines";
+import { splitInheritedSpouseShareResidence } from "@/lib/api/transfer-tax-schema-household-refines";
 import { shareStartsLaterThanPrimary } from "@/lib/api/transfer-tax-schema-household-refines";
 import { isOneHouseExemptionAsset } from "@/lib/calc/housing-like-asset";
 import { bundledCrisisOriginNotices } from "./bundled-crisis-origin-notice";
+import { earlierShareResidenceNotices } from "./bundled-earlier-share-residence-notice";
 import { bundledRightExemptionNotices } from "./bundled-right-4ho-notices";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
@@ -326,18 +328,24 @@ export function calculateBundledTransfer(
     }
     // 컴패니언 자산 빌드 + 한도 초과 split — bundled-split-helpers.ts로 추출
     const rawC = companions[idx - 1];
+    // 축 B — 같은 주택에 산 기간이라 주 자산 값을 승계한다. 컴패니언에는 거주 입력칸이 없다. 부수토지는 `buildCompanionEngineInputs`가 맡는다.
+    const inherited =
+      rawC.residencePeriodMonths === undefined && isFullFractionalBundle && rawC.landNature !== "appurtenant_to_housing" && engineInput.residencePeriodMonths !== undefined
+        ? inheritedShareResidenceMonths(engineInput.residencePeriodMonths, rawC, data)
+        : undefined;
+    // 종전 · 신축주택 거주를 나눠 보낸 재개발 지분은 그 값을 읽는다(승계 값은 쓰지 않는다).
+    const redevSplit = rawC.redevelopment?.priorHouseResidenceMonths !== undefined || rawC.redevelopment?.newHouseResidenceMonths !== undefined;
+    const spouseShare = inherited !== undefined && !redevSplit ? splitInheritedSpouseShareResidence(inherited, rawC.carryoverTaxation, data.transferDate) : undefined;
     // 함께양도 묶음의 지분 컴패니언(apportioned) — 물건 전체 양도가액을 안분액 ÷ 지분율로 채운다(12억 분모).
     const c = {
       ...rawC,
       totalPropertyTransferPrice: shareWholePropertyPrice(
         rawC.totalPropertyTransferPrice, rawC.ownershipRatio, a.allocatedSalePrice, isFullFractionalBundle,
       ),
-      // 축 B — 같은 주택에 산 기간이라 주 자산 값을 승계한다. 컴패니언에는 거주 입력칸이 없다. 부수토지는 `buildCompanionEngineInputs`가 맡는다.
-      residencePeriodMonths:
-        rawC.residencePeriodMonths ??
-        (isFullFractionalBundle && rawC.landNature !== "appurtenant_to_housing" && engineInput.residencePeriodMonths !== undefined
-          ? inheritedShareResidenceMonths(engineInput.residencePeriodMonths, rawC, data)
-          : undefined),
+      residencePeriodMonths: rawC.residencePeriodMonths ?? spouseShare?.residencePeriodMonths ?? inherited,
+      ...(spouseShare && rawC.carryoverTaxation
+        ? { carryoverTaxation: { ...rawC.carryoverTaxation, donorPriorHouseholdResidenceMonths: spouseShare.donorPriorHouseholdResidenceMonths } }
+        : {}),
     };
     const built = buildCompanionEngineInputs(c, a, {
       primaryCtxForSplit,
@@ -512,6 +520,7 @@ export function calculateBundledTransfer(
   ) {
     aggregated.warnings.push(AXIS_B_LATER_SHARE_RESIDENCE_NOTICE);
   }
+  if (isFullFractionalBundle) aggregated.warnings.push(...earlierShareResidenceNotices(companions, data, items, aggregated));
   // 늦게 취득한 지분 — 중과 배제의 보유·취득 요건을 그 지분 취득일로 판정했다(`axis-b-late-share-surcharge-and-rhe-dead-end.plan.md` Q-A2 a).
   //   조정대상지역 2주택 이상으로 중과 판정을 받은 카드에만 — 그 밖에는 이 판정이 결론에 닿지 않는다.
   if (isFullFractionalBundle) {

@@ -31,6 +31,7 @@ vi.mock("@/lib/api/rate-limit", () => ({
 import { POST } from "@/app/api/calc/inheritance/route";
 import { buildFilingPenaltyInput } from "@/lib/calc/inheritance-gift-filing-penalty-input";
 import { resolveInheritanceFilingStatus } from "@/components/calc/inheritance/shared";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { EXAMPLE_INPUT } from "../tax-engine/inheritance/fixtures/comprehensive-case-pdf.fixture";
 
 beforeEach(() => vi.clearAllMocks());
@@ -58,6 +59,9 @@ async function post(body: object): Promise<Res> {
 }
 
 const credit = (onTime: boolean) => ({ ...EXAMPLE_INPUT.creditInput, isFiledOnTime: onTime });
+/** 과소신고는 신고한 과세표준이 필수(상증령 §65의2) — 결정 과세표준과 같게 두면 세액만 적게 신고한 경우라 공제가 줄지 않는다 */
+const DECIDED_TAX_BASE = calcInheritanceTax(EXAMPLE_INPUT).taxBase;
+const creditReported = { ...credit(true), reportedTaxBase: DECIDED_TAX_BASE };
 
 describe("G-07 B1 ⑫⑭ — filingPenalty 가 Zod strip·⑭ 누락 없이 엔진에 닿는다", () => {
   it("R-I-0: 대조군 — 키가 없으면 가산세 0", async () => {
@@ -94,7 +98,7 @@ describe("G-07 B1 ⑫⑭ — filingPenalty 가 Zod strip·⑭ 누락 없이 엔�
   it("R-I-3: 🔴 과소신고 base 가 route 를 통과한다 — 당초 신고세액이 실제로 빠진다", async () => {
     const r = await post({
       ...BASE,
-      creditInput: credit(true),
+      creditInput: creditReported,
       filingPenalty: {
         filingStatus: "on_time",
         isUnderReported: true,
@@ -108,7 +112,7 @@ describe("G-07 B1 ⑫⑭ — filingPenalty 가 Zod strip·⑭ 누락 없이 엔�
   it("R-I-4: 🔴 §47의3④1호 적용제외가 route 를 통과한다 — 다목", async () => {
     const r = await post({
       ...BASE,
-      creditInput: credit(true),
+      creditInput: creditReported,
       filingPenalty: {
         filingStatus: "on_time",
         isUnderReported: true,

@@ -280,6 +280,7 @@ export function householdBuildingResidenceOverflow(acquisitionDate: Date, approv
  * 수증자의 보유기간은 증여를 받은 날부터다(영 §162①5호) — 그 전 거주는 §154① 「그 보유기간 중 거주기간」이 아니어서 종전주택 거주로 셀 수 없다.
  * 증여자와 계속 같은 세대였으면 「증여 전 동일세대 거주기간」(`giftHouseholdBasis.priorHouseholdResidenceMonths`)으로 따로 받는다 — 두 칸에 같은
  * 기간을 넣으면 두 번 센다. 관리처분계획 인가 뒤 철거 전까지의 종전주택 거주는 막지 않는다.
+ * 이월과세(§97의2①)로 증여받은 경우도 같다 — 종전주택 거주 칸은 증여받은 날부터의 거주만 받는다(직계존비속은 그날부터 센다 — 사전-2025-법규재산-1126 · 배우자의 증여 전 거주는 별도 칸이 받아 공제율에 더한다 — 사전-2022-법규재산-0523). 그 취득일은 증여 등기접수일이다.
  * 승계조합원(증여 승계의 종전주택 거주는 세대 거주다 — 사전-2020-법령해석재산-0691)·토지 출자·청산금 수령 단독신고는 대상이 아니다.
  * ⑧(`validateRedevelopmentAsset`)·⑫(`refinePrimaryAcquisitionInputs`)가 같은 leaf를 쓴다. 날짜는 YYYY-MM-DD라 문자열 비교가 날짜 순서다.
  */
@@ -293,7 +294,7 @@ export function redevGiftPriorResidenceBeforeGift(f: {
   priorResidenceStartDate?: string;
 }): boolean {
   return (
-    f.acquisitionCause === "gift" &&
+    (f.acquisitionCause === "gift" || f.acquisitionCause === "carryover_gift") &&
     f.subject === "apt" &&
     f.isSuccessorMember !== true &&
     f.originalAssetType !== "land" &&

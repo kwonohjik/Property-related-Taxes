@@ -1,5 +1,6 @@
 import { longResidencePayload } from "@/lib/calc/long-residence-scope";
 import { laterShareResidenceMonths } from "./axis-b-share-residence";
+import { sharePriorResidenceMonths, shareRedevResidenceSplit } from "./axis-b-share-residence";
 import { surchargeReliefPayload } from "./surcharge-relief-scope";
 import { buildLandHoldingResidencePayload } from "./transfer-land-holding-residence-scope";
 import { buildAppurtenantCardHoldingResidencePayload } from "./transfer-land-holding-residence-scope";
@@ -99,6 +100,10 @@ export function buildBundledPrimaryPayload(c: {
           : buildNonBusinessLandRaw(a, form.transferDate);
         // ⑬ 축 B에서 늦게 취득한 지분의 거주 — 그 지분을 보유한 동안의 구간만 센다(없으면 서버가 주 자산 값을 승계).
         const shareResidence = laterShareResidenceMonths(a, form);
+        // ⑬ 배우자에게 증여받은 지분 — 증여 전 거주는 첫 카드와 같은 필드로 나눠 싣는다(거주 개월에 합치면 엔진이 이월과세를 적용한 계산과 미적용 계산을 가르지 못한다).
+        const shareCarryover = fractionalBundleMerge ? (payload as { carryoverTaxation?: object }).carryoverTaxation : undefined;
+        const redevSplit = shareCarryover && (payload as { redevelopment?: object }).redevelopment ? shareRedevResidenceSplit(companionAsset) : undefined;
+        const sharePrior = redevSplit ? { months: redevSplit.beforeGift, partial: false } : shareCarryover ? sharePriorResidenceMonths(companionAsset, form) : undefined;
         // ④ 역방향 게이트가 읽는 사실 — 이 카드 payload에 실제로 실린 값. 컴패니언 payload에는 `propertyType`이 없고 `assetKind`뿐이다
         //   (엔진 `isSplitable`(housing·building)과 같은 범위 — 겸용은 `mixed_use_house`로 접혀 제외).
         const sentSplit = {
@@ -140,6 +145,25 @@ export function buildBundledPrimaryPayload(c: {
           ...surchargeReliefPayload(form, ci + 1), // ④ §104⑧ — 카드마다의 답(축 B 지분 포함)
           ...(nblRaw ? { nonBusinessLandRaw: nblRaw } : {}),
           ...(shareResidence !== undefined ? { residencePeriodMonths: shareResidence } : {}),
+          ...(sharePrior
+            ? {
+                carryoverTaxation: {
+                  ...shareCarryover,
+                  donorPriorHouseholdResidenceMonths: sharePrior.months,
+                  ...(sharePrior.partial ? { donorPriorHouseholdResidencePartial: true } : {}),
+                },
+              }
+            : {}),
+          ...(redevSplit
+            ? {
+                redevelopment: {
+                  ...(payload as { redevelopment?: object }).redevelopment,
+                  priorHouseResidenceMonths: redevSplit.priorHouseResidenceMonths,
+                  priorResidenceStartDate: redevSplit.priorResidenceStartDate,
+                  priorResidenceEndDate: redevSplit.priorResidenceEndDate,
+                },
+              }
+            : {}),
         };
       }),
     // 🔴 신고 단위 선언도 **파생값**이다(H8) — 자산별 계산만 안분하고 여기를 raw로 두면

@@ -24,7 +24,7 @@ export interface AmendmentInput {
   originalRuralSurtax?: number;
   /**
    * 당초 지방소득세 **결정세액**(「지방세법」 §103의9② 가산분 제외). 소득세의 10%와 다른 양도(2027년 다주택 완화 등)의 정정에 쓴다.
-   * 미제공이면 국세 차액의 10%를 참고값으로 보인다.
+   * 미제공이면 국세 차액의 10%이고, 그 10%가 맞는지 알 수 없는 양도(완화 기간의 주택 등)는 참고값으로 보인다.
    */
   originalLocalDeterminedTax?: number;
   /** 신고불성실가산세(§47의3) 적용 여부 */
@@ -64,8 +64,10 @@ export interface AmendmentDetail {
   underReportingPenalty: number;
   /** 납부지연가산세 (OFF면 0) */
   latePaymentPenalty: number;
-  /** 참고 — 추가 지방소득세(지자체 별도 신고) */
+  /** 참고 — 추가 지방소득세(지자체 별도 신고). 경정청구(국세 환급)여도 지방소득세가 늘면 0보다 크다 */
   additionalLocalIncomeTax: number;
+  /** 지방소득세 줄에 붙는 안내 — 당초 지방소득세를 몰라 10%로 본 참고값이거나, 국세와 정정 방향이 다르다 */
+  localIncomeTaxNote?: string;
   /**
    * US-29 — 참고: 추가 지방소득세에 붙는 가산세(지방세기본법 §54 과소신고 · §57②1호 감면 · §55 납부지연).
    * 지방자치단체에 따로 신고·납부하므로 국세 `totalPayable`에 넣지 않는다. 가산세 선택이 모두 꺼져 있으면 없다.
@@ -78,7 +80,7 @@ export interface AmendmentDetail {
   correctionKind?: "amend" | "refund_claim";
   /** 환급세액 = max(0, 당초 − 경정) */
   refundTax?: number;
-  /** 참고 — 지방소득세 환급(환급세액×10%, 지자체 별도) */
+  /** 참고 — 지방소득세 환급(환급세액×10%, 지자체 별도). 수정신고에서도 지방소득세가 줄면 싣는다 */
   refundLocalIncomeTax?: number;
   /** 경정청구 사유 유형 */
   claimReasonType?: "ordinary" | "posterior";

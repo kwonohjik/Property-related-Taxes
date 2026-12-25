@@ -277,7 +277,7 @@ export interface InheritanceTaxInput {
   creditInput: InheritanceTaxCreditInput;
   /** 세대생략 상속 여부 (§27 — 피상속인의 자녀를 건너뛴 손자·외손자 등) */
   isGenerationSkip?: boolean;
-  /** 세대생략 수상속인 미성년 여부 (§27 ② — 과세표준 20억 초과 시 40% 적용) */
+  /** 세대생략 수상속인 미성년 여부 (§27 — 받은 상속재산 20억원 초과 시 40% 적용) */
   isMinorHeir?: boolean;
   /**
    * 세대생략 해당 상속재산가액 (§27 ① 안분 계산용).

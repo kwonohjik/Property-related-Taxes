@@ -7,6 +7,7 @@
  * 사후관리 위반 추징 (종합부동산세법 §17⑤ + 시행령 §10②)
  */
 
+import { oneHouseCreditAmountCap, resolvePeriodCredit } from "./comprehensive-period-credit";
 import { safeMultiplyThenDivide, safeMulDivRound } from "./tax-utils";
 import { calculateRecaptureAnnualInterest } from "./comprehensive-recapture-interest";
 import { COMPREHENSIVE_CONST } from "./legal-codes";
@@ -97,7 +98,7 @@ export function toAppurtenantFraction(
  * 로컬 컴포넌트를 읽어, 서버 TZ가 과거 오프셋(1961.8.10 이전 KST=UTC+8:30)을 가질 때 1954~1961년생의
  * 6/1 경계 만 나이를 1세 저평가하는 함정이 있다(고령자 공제율 10%p 과소·납세자 불리). UTC 컴포넌트는 원문 달력값이라 TZ 독립.
  */
-function fullYearsUTC(from: Date, to: Date): number {
+export function fullYearsUTC(from: Date, to: Date): number {
   let years = to.getUTCFullYear() - from.getUTCFullYear();
   if (
     to.getUTCMonth() < from.getUTCMonth() ||
@@ -162,8 +163,41 @@ export function applyOneHouseDeduction(
     totalAssessedValue: number;
   },
 ): OneHouseDeductionResult {
-  const seniorRate = getSeniorRate(birthDate, assessmentDate);
-  const longTermRate = getLongTermRate(acquisitionDate, assessmentDate);
+  return oneHouseCreditOf(
+    taxAfterPropertyCredit,
+    getSeniorRate(birthDate, assessmentDate),
+    getLongTermRate(acquisitionDate, assessmentDate),
+    apportionment,
+  );
+}
+
+/**
+ * 2027 귀속부터의 1세대1주택 세액공제 — 기간 공제율은 거주·보유기간으로 정하고 금액 한도를 건다(§9⑤⑧⑨⑪).
+ * 고령자 공제(§9⑥)와 기간 공제는 요건이 따로라, 한쪽 날짜만 있어도 그쪽 공제는 계산한다.
+ */
+export function applyOneHouseDeductionFrom2027(
+  taxAfterPropertyCredit: number,
+  facts: { assessmentYear: number; birthDate?: Date; acquisitionDate?: Date; residenceYears?: number },
+  assessmentDate: Date,
+  apportionment?: { mainHouseAssessedValue: number; totalAssessedValue: number },
+): OneHouseDeductionResult {
+  const period = resolvePeriodCredit({
+    assessmentYear: facts.assessmentYear,
+    residenceYears: facts.residenceYears,
+    holdingYears: facts.acquisitionDate && fullYearsUTC(facts.acquisitionDate, assessmentDate),
+  });
+  const seniorRate = facts.birthDate ? getSeniorRate(facts.birthDate, assessmentDate) : 0;
+  const amountCap = oneHouseCreditAmountCap(facts.assessmentYear);
+  return { ...oneHouseCreditOf(taxAfterPropertyCredit, seniorRate, period.rate, apportionment, amountCap), period };
+}
+
+function oneHouseCreditOf(
+  taxAfterPropertyCredit: number,
+  seniorRate: number,
+  longTermRate: number,
+  apportionment?: { mainHouseAssessedValue: number; totalAssessedValue: number },
+  amountCap?: number,
+): OneHouseDeductionResult {
   const combined = seniorRate + longTermRate;
   const combinedRate = Math.min(combined, COMPREHENSIVE_CONST.ONE_HOUSE_MAX_CREDIT_RATE);
 
@@ -188,6 +222,10 @@ export function applyOneHouseDeduction(
     deductionAmount = safeMultiplyThenDivide(taxAfterPropertyCredit, rateInt, 100);
   }
 
+  // §9⑤ 단서 금액 한도 (2027 귀속부터) — 안분까지 마친 공제액에 건다
+  const amountBeforeCap = deductionAmount;
+  if (amountCap !== undefined) deductionAmount = Math.min(deductionAmount, amountCap);
+
   // 신고서 ⑦(고령자)·⑧(장기보유) 분리 — 80% 상한 발동 시에도 원 비율(senior:longTerm)로 안분 + 잔액 흡수.
   //   합 = deductionAmount 보장 (feedback_floor_residual_absorption). combined=0이면 둘 다 0.
   const rateSum = seniorRate + longTermRate;
@@ -204,6 +242,7 @@ export function applyOneHouseDeduction(
     longTermAmount,
     isMaxCapApplied: combined > COMPREHENSIVE_CONST.ONE_HOUSE_MAX_CREDIT_RATE,
     apportionmentRatio,
+    ...(amountCap !== undefined && { amountCap, amountBeforeCap }),
   };
 }
 
