@@ -57,6 +57,13 @@ describe("SR1225-07 고양시 덕양구 다섯 동 — 2019.11.8.~2020.6.18. 지
       transferDate: "2020-03-15",
     });
 
+  const contractSale = (name: string, code: string, inDistrict: boolean | undefined, contractDate: string) =>
+    regionForm({
+      asset: { regionCode: code, addressJibun: `${DEOGYANG} ${name} 1`, regionInDesignatedDistrict: inDistrict },
+      transferDate: "2020-09-01",
+      exclusion: { saleDepositReceived: true, saleContractDate: contractDate },
+    });
+
   it.each(NEW_DONGS)("SR07-1 %s · 2주택 · 지구 미선택 → 중과 + 지구 고지", async (name, code, district) => {
     const r = await runRegion(sale(name, code, undefined));
     expect(r.totalTax).toBe(245_685_000);
@@ -92,5 +99,33 @@ describe("SR1225-07 고양시 덕양구 다섯 동 — 2019.11.8.~2020.6.18. 지
     const r = await runRegion(sale("화정동", "4128112300", undefined));
     expect(r.totalTax).toBe(164_560_000);
     expect(districtNotices(r.notices)).toEqual([]);
+  });
+
+  /**
+   * 2020-06-19부터는 동 전체가 지정이라 지구 고지가 나오지 않는다. 그런데 지구 안이면 연속 지정 구간의 시작이 2017-08-03이라
+   * 「공고가 있은 날 이전」 매매계약(소득세법 시행령 §167의10①11호) 판정이 갈린다 — 갈릴 때만 한 줄 알린다.
+   */
+  it.each([
+    ["미선택", undefined, 245_685_000, [], 1],
+    ["지구 안", true, 245_685_000, [], 0],
+    ["지구 밖", false, 164_560_000, ["pre_designation_contract"], 0],
+  ] as const)("SR07-5 신원동 2020-09-01 양도 · 2020-06-10 계약 — %s", async (_n, inDistrict, total, exclusions, noticeCount) => {
+    const r = await runRegion(contractSale("신원동", "4128110300", inDistrict, "2020-06-10"));
+    expect(r.totalTax).toBe(total);
+    expect(r.exclusions).toEqual(exclusions);
+    const notices = r.notices.filter((w) => w.includes("지구 안으로 보고"));
+    expect(notices).toHaveLength(noticeCount);
+    for (const w of notices) {
+      expect(w).toContain(`2020.6.18.까지 「${SAMSONG}」만 조정대상지역이었는데`);
+      expect(w).toContain("소득세법 시행령 §167의10①11호");
+      expect(w).toContain("확인 필요");
+    }
+  });
+
+  it("SR07-6 지구 답이 11호 결론을 가르지 않으면 알리지 않는다 — 두 공고일 모두 뒤의 계약 · 지구가 없는 동", async () => {
+    const late = await runRegion(contractSale("신원동", "4128110300", undefined, "2020-07-01"));
+    expect([late.totalTax, late.notices.filter((w) => w.includes("지구 안으로 보고"))]).toEqual([245_685_000, []]);
+    const plain = await runRegion(contractSale("화정동", "4128112300", undefined, "2020-06-10"));
+    expect([plain.totalTax, plain.notices.filter((w) => w.includes("지구 안으로 보고"))]).toEqual([164_560_000, []]);
   });
 });

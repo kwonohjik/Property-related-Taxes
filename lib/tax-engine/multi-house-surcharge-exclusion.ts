@@ -33,6 +33,7 @@ import {
   SURCHARGE_TRANSITION_DESIGNATION_DATE,
 } from "./legal-codes";
 import { REGULATED_REGIONS, governingDesignationStart } from "./data/regulated-areas";
+import { designatedDistrictsForCode } from "./data/regulated-areas";
 import { resolveDeemedSurchargeExclusion } from "./multi-house-surcharge-deemed-exclusion";
 import type { RegulatedRegion } from "./data/regulated-areas";
 import type { SurchargeSpecialRulesData } from "./schemas/rate-table.schema";
@@ -286,7 +287,7 @@ function resolvePreDesignationContractExclusion(
   sellingHouse: HouseInfo | undefined,
   effectiveHouseCount: number,
   countedRightCount: number,
-): { reason?: ExclusionReason; warning?: string } {
+): { reason?: ExclusionReason; warning?: string; districtNotice?: string } {
   if (input.transferDate < PRE_DESIGNATION_CONTRACT_EXCLUSION_EFFECTIVE_DATE) return {};
   if (!sellingHouse?.contractDate || !sellingHouse.saleDepositReceived || !sellingHouse.regionCode) return {};
   const start = governingDesignationStart(
@@ -302,7 +303,6 @@ function resolvePreDesignationContractExclusion(
     };
   }
   const contract = format(sellingHouse.contractDate, "yyyy-MM-dd");
-  if (contract > announcement) return {};
   const w = PRE_DESIGNATION_CONTRACT_EXCLUSION;
   const basis =
     countedRightCount > 0
@@ -312,6 +312,19 @@ function resolvePreDesignationContractExclusion(
       : effectiveHouseCount >= 3
         ? w.THREE_PLUS_BASIS
         : w.TWO_HOUSE_BASIS;
+  if (contract > announcement) {
+    // SR1225-07 — 지구 한정 지정 뒤 동 전체가 지정된 동: 지구 밖이면 지정 구간이 늦게 시작해 이 호가 성립하는데 지구 답이 없다(결론을 가를 때만).
+    const district = sellingHouse.inDesignatedDistrict === undefined ? designatedDistrictsForCode(sellingHouse.regionCode)[0] : undefined;
+    const outsideStart = district && governingDesignationStart(sellingHouse.regionCode, format(input.transferDate, "yyyy-MM-dd"), false);
+    const outsideAnnouncement = outsideStart ? w.ANNOUNCEMENT_DATES[outsideStart] : undefined;
+    if (!district?.appliesTo || !outsideAnnouncement || contract > outsideAnnouncement) return {};
+    const until = district.appliesTo.split("-").map(Number).join(".");
+    return {
+      districtNotice:
+        `양도 주택 소재지(${district.area})는 ${until}.까지 「${district.district}」만 조정대상지역이었는데 지구 안인지 고르지 않아, 지구 안으로 보고 ` +
+        `그 지정의 공고일로 공고 전 매매계약 중과 배제(${basis})를 판정했습니다(확인 필요) — 소재지 아래에서 「지구 안·밖」을 고르세요.`,
+    };
+  }
   const effective = start === announcement ? "" : ` — 지정 효력 ${start}`;
   return {
     reason: {
@@ -709,7 +722,9 @@ export function determineSurchargeExclusion(
   }
 
   // MHS2612-MS-10 — 중과 배제 여부가 갈릴 때만(앞선 배제가 서거나 12의2 유예로 결론이 같으면 내지 않는다).
-  const terminalWarnings = suspended ? warnings : [...(warnings ?? []), ...deemedNotices];
+  const terminalWarnings = suspended
+    ? warnings
+    : [...(warnings ?? []), ...(preDesignation.districtNotice ? [preDesignation.districtNotice] : []), ...deemedNotices];
   return {
     isExcluded: false,
     exclusionReasons,
