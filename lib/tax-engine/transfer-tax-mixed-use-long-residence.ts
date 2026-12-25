@@ -5,6 +5,8 @@
  * 전체 가액만 넘으면 250만원으로 계산하고 고지한다.
  */
 import { LONG_RESIDENCE_MAX_PRICE, isActualOneHouse, judgeLongResidence, type LongResidenceFacts, type LongResidenceVerdict } from "./long-residence-basic-deduction";
+import { excludedGainIncome, longResidenceExcess, longResidenceOutcome, scaledPart, type LongResidenceOutcome } from "./long-residence-basic-deduction";
+import type { MixedUseHousingPart, MixedUseTotalTax } from "./types/transfer-mixed-use.types";
 import type { TransferTaxInput } from "./types/transfer.types";
 
 export interface MixedLongResidence {
@@ -21,6 +23,10 @@ export const mixedLongResidenceOf = (i: TransferTaxInput): MixedLongResidence =>
   facts: i.longResidenceFacts,
 });
 
+/** 판정하는 물건인가 — 주택분이 비과세이거나 소득이 없으면 뺄 소득이 없고, 주택분만으로 30억원을 넘으면 대상이 아니다. 함께 양도 파트 카드도 이 함수를 쓴다. */
+export const isMixedHousingJudged = (hp: Pick<MixedUseHousingPart, "isExempt" | "incomeAmount">, housingPrice: number): boolean =>
+  !hp.isExempt && hp.incomeAmount > 0 && housingPrice <= LONG_RESIDENCE_MAX_PRICE;
+
 export function judgeMixedLongResidence(a: {
   longResidence: MixedLongResidence | undefined;
   transferDate: Date;
@@ -29,15 +35,14 @@ export function judgeMixedLongResidence(a: {
   /** 주택분 양도가액(지분이면 100%) */
   housingPrice: number;
   isUnregistered: boolean;
-  /** 주택분이 비과세이거나 차손이라 뺄 소득이 없다 */
-  isHousingExempt: boolean;
+  housingPart: Parameters<typeof isMixedHousingJudged>[0];
   /** 1세대1주택으로 비과세 판정됐는가(1주택으로 보는 특례 포함) */
   isOneHouse: boolean;
   ownershipRatio: number | undefined;
   isBurdenedGift: boolean;
 }): LongResidenceVerdict | undefined {
   const f = a.longResidence;
-  if (!f || a.isHousingExempt || a.housingPrice > LONG_RESIDENCE_MAX_PRICE) return undefined;
+  if (!f || !isMixedHousingJudged(a.housingPart, a.housingPrice)) return undefined;
   const base = {
     transferDate: a.transferDate, propertyType: "housing" as const, transferPrice: 0, totalPropertyTransferPrice: a.wholePrice, isUnregistered: a.isUnregistered,
     isOneHousehold: true, householdHousingCount: 1, residencePeriodMonths: f.residenceMonths, ownershipRatio: a.ownershipRatio,
@@ -47,3 +52,39 @@ export function judgeMixedLongResidence(a: {
   if (!verdict || f.actualOneHouse) return verdict;
   return a.isOneHouse ? { applied: false, reasons: ["deemed_one_house"] } : undefined;
 }
+
+/**
+ * 주택분 양도소득금액(통산 전) 중 비과세 보유요건(영 §154①)을 채우지 못해 비과세에서 뺀 토지의 몫 — 나중에 취득한 토지는 토지분 전부, 증축으로 늘어난 토지는 그 몫.
+ * «그 주택의 소득»이 아니라 초과분을 빼지 않는다(단건 `rawNonHousingIncome`과 같은 규칙).
+ */
+export function mixedExcludedLandIncome(hp: Pick<MixedUseHousingPart, "partLthd" | "laterLandExemptExcluded" | "extensionLandPart">): number {
+  const land = hp.partLthd?.land;
+  if (!land) return 0;
+  if (hp.laterLandExemptExcluded) return land.taxableGain - land.longTermDeduction;
+  return hp.extensionLandPart ? excludedGainIncome(land.taxableGain, land.longTermDeduction, hp.extensionLandPart.gain) : 0;
+}
+
+/** 초과분(원)과, 통산 · 소득금액 차감 뒤 주택분 소득 중 비과세에서 뺀 토지의 몫. 일반 공제는 주택이 아닌 부분에서 먼저 빠진 것으로 본다. */
+export function mixedLongResidenceExcess(
+  lr: { used: number; excludedLandIncome: number } | undefined,
+  a: { rawHousingIncome: number; housingIncome: number; otherIncome: number; basicDeduction: number },
+): { longResidenceBasic: number; excludedLandIncome: number } {
+  if (!lr) return { longResidenceBasic: 0, excludedLandIncome: 0 };
+  const excludedLandIncome = scaledPart(lr.excludedLandIncome, a.rawHousingIncome, a.housingIncome);
+  const longResidenceBasic = longResidenceExcess({
+    housingIncome: a.housingIncome - excludedLandIncome,
+    nonHousingIncome: a.otherIncome + excludedLandIncome,
+    general: Math.min(a.basicDeduction, Math.max(0, a.housingIncome + a.otherIncome)),
+    used: lr.used,
+  });
+  return { longResidenceBasic, excludedLandIncome };
+}
+
+/** 결과에 싣는 판정 — 겸용 단건 */
+export const mixedLongResidenceOutcome = (v: LongResidenceVerdict, total: MixedUseTotalTax, used: number): LongResidenceOutcome =>
+  longResidenceOutcome(v, {
+    amount: total.longResidenceBasicDeduction ?? 0,
+    excludedLandIncome: total.longResidenceExcludedLandIncome ?? 0,
+    general: total.basicDeduction - (total.longResidenceBasicDeduction ?? 0),
+    used,
+  });

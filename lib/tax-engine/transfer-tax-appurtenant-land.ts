@@ -310,6 +310,10 @@ export function appurtenantCardCoveredByExpropriationProviso(
   return landCoveredByExpropriationProviso(input.acquisitionDate, v.expropriationLandCutoff);
 }
 
+/** 부수토지 카드(F-13)가 보유요건 미달로 비과세에서 빠지는가 — 수용 단서(5A)가 덮으면 아니다. `checkExemption`과 장기거주주택 기본공제 배분이 함께 쓴다. */
+export const appurtenantCardExemptExcluded = (input: Parameters<typeof appurtenantCardCoveredByExpropriationProviso>[0]): boolean =>
+  input.oneHouseUnitRole === "appurtenant_land" && appurtenantCardHeldTooShort(input) && !appurtenantCardCoveredByExpropriationProviso(input);
+
 /** 5A 고지(세액은 `isLaterAcquiredLandExemptExcluded`가 정한다) — 보유요건에 못 미친 나중 취득 부수토지를 수용 단서로 비과세했을 때. */
 function expropriationLaterLandNotice(input: TransferTaxInput, exemptApplies: boolean): string | null {
   if (!exemptApplies) return null;
@@ -617,7 +621,10 @@ export function applyHousingLandExclusions(args: {
           : ""),
     );
   }
-  if (laterLand) reasons.push(laterLandExclusionReason(input, housingLandGain));
+  if (laterLand) {
+    reasons.push(laterLandExclusionReason(input, housingLandGain));
+    if (exemptApplies) splitDetail.laterLandExemptExcluded = true;
+  }
   if (ext) {
     splitDetail.extensionLandPart = { addedArea: ext.addedArea, withinLimitArea: ext.withinLimitArea, gain: extGain };
     reasons.push(extensionLandExclusionReason(ext, extGain, input.transferDate));

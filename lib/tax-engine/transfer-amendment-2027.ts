@@ -13,7 +13,7 @@ import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, surchargeReliefAns
 import { withPaidTaxKept } from "./transfer-tax-unpaid-tax";
 import { isSurchargeReliefPeriod } from "./data/multi-house-surcharge-rate-history";
 import { resolveSurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
-import { meetsLongResidenceBasics } from "./long-residence-basic-deduction";
+import { isActualOneHouse, meetsLongResidenceBasics, ownSalePriceOf } from "./long-residence-basic-deduction";
 import { calculateHoldingPeriod } from "./tax-utils";
 import type { MixedUseAssetInput, MixedUseGainBreakdown } from "./types/transfer-mixed-use.types";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -89,11 +89,14 @@ function assetClassOf(input: TransferTaxInput): Amendment2027AssetClass {
   return assetClass === "land" && isPart ? "other" : assetClass;
 }
 
-/** 세대 1주택인가 — 비과세 판정이 섰거나(고가주택 초과분 과세 포함), 권리 없는 1세대의 주택 1채. 비거주자는 개정 규정에서 빠진다(소득세법 §121②). */
+/** 양도일 현재 비거주자인가 — 판정 메뉴가 넘긴 사실이거나 장기거주 기본공제 질문의 답 */
+const isNonResident = (input: TransferTaxInput): boolean => input.transferorNonResidentAtTransfer === true || input.longResidenceFacts?.nonResident === "yes";
+
+/** 세대 1주택인가 — 비과세 판정이 섰거나(고가주택 초과분 과세 포함), 실제 1세대 1주택. 비거주자는 개정 규정에서 빠진다(소득세법 §121②). */
 function isOneHouseSale(input: TransferTaxInput, r: TransferTaxResult): boolean {
-  if (input.transferorNonResidentAtTransfer === true) return false;
+  if (isNonResident(input)) return false;
   if (r.isPartialExempt === true || r.isExemptCore === true) return true;
-  return input.isOneHousehold === true && input.householdHousingCount === 1 && (input.presaleRights?.length ?? 0) === 0;
+  return isActualOneHouse(input);
 }
 
 /** 주택 공제 개편(§95②)이 닿지 않는가 — 보유 3년 미만, 중과로 공제 배제(세율만 배제된 위기취득 포함), 승계·토지 출자 입주권 */
@@ -106,8 +109,10 @@ function isOutsideLongResidenceDeduction(input: TransferTaxInput, r: TransferTax
 export function amendment2027NoticesForTransfer(input: TransferTaxInput, r: TransferTaxResult): Amendment2027Notice[] {
   const splitNbl = r.splitDetail?.nonBusinessLandPart;
   const hasNoGain = r.transferGain <= 0;
+  const nonResident = isNonResident(input);
   // 단건 차손은 세액이 없어 어느 규정도 닿지 않는다. 집계(`skipBasicDeduction`)는 중과·비사업용 세율이 차손 통산의 세율군을 가르므로 남긴다.
-  if (hasNoGain && input.skipBasicDeduction !== true) return [];
+  // 비과세 결과의 양도차익 0은 차손이 아니다 — 비거주자에게는 그 비과세가 적용되지 않을 수 있다.
+  if (hasNoGain && input.skipBasicDeduction !== true && !(r.isExempt && nonResident)) return [];
   const notices = amendment2027Notices({
     transferDate: input.transferDate,
     assetClass: assetClassOf(input),
@@ -137,6 +142,7 @@ export function amendment2027NoticesForTransfer(input: TransferTaxInput, r: Tran
     isOutsideLongResidenceDeduction: isOutsideLongResidenceDeduction(input, r),
     hasTaxCreditReduction: r.reductionAmount > 0,
     hasNoGain,
+    nonResident,
     longResidence: hasNoGain ? undefined : r.longResidenceDeduction,
   });
   // 주택분은 비과세이고 배율 초과 부수토지만 과세된 결과 — 주택 항목은 닿지 않는다.
@@ -155,7 +161,8 @@ const HOUSE_ONLY_IDS: ReadonlySet<Amendment2027Notice["id"]> = new Set(["basic_d
 function withDeemedOneHouse(input: TransferTaxInput, r: TransferTaxResult): TransferTaxResult {
   const rentalSpecial = r.rentalHousingExceptionDetail?.applied === true;
   if (r.isExempt || r.transferGain <= 0 || r.longResidenceDeduction) return r;
-  if (!(rentalSpecial || isOneHouseSale(input, r)) || !meetsLongResidenceBasics(input)) return r;
+  // 비과세에서 뺀 토지만 담은 겸용 카드는 비과세 판정이 없어 겸용 엔진의 결론을 읽는다.
+  if (!(rentalSpecial || isOneHouseSale(input, r) || input.longResidenceCard?.oneHouse === true) || !meetsLongResidenceBasics({ ...input, ownSalePrice: ownSalePriceOf(input.selfOwns, r.splitDetail) })) return r;
   return { ...r, longResidenceDeduction: { applied: false, reasons: ["deemed_one_house"] } };
 }
 
@@ -182,12 +189,13 @@ export function withMixedUseAmendment2027Notices(
 ): MixedUseGainBreakdown {
   const r = calculate(asset);
   if (r.splitMode !== "post-2022") return r;
+  const nonResident = asset.longResidence?.facts?.nonResident === "yes";
   const notices = amendment2027Notices({
     transferDate,
     assetClass: "housing",
     // 주택분이 비과세여도 상가분은 과세다 — 주택 항목만 거르고 비사업용 토지·감면 고지는 남긴다.
     isFullyExempt: false,
-    isOneHouse: !r.housingPart.isExempt && r.housingPart.exemptBasis !== undefined,
+    isOneHouse: !nonResident && !r.housingPart.isExempt && r.housingPart.exemptBasis !== undefined,
     isMultiHouseSurchargeApplied:
       r.surchargeLthdExclusion !== undefined && r.multiHouseSurcharge?.rateSurchargeStatutoryExcluded !== true,
     surchargeRelief: resolveSurchargeReliefAnswer(transferDate, asset.surchargeReliefHouse, asset.filedFrom2027),
@@ -203,6 +211,7 @@ export function withMixedUseAmendment2027Notices(
     isOutsideLongResidenceDeduction:
       r.surchargeLthdExclusion !== undefined || calculateHoldingPeriod(asset.buildingAcquisitionDate, transferDate).years < 3,
     hasTaxCreditReduction: (r.total.reductionAmount ?? 0) > 0,
+    nonResident,
     longResidence: r.longResidenceDeduction,
   });
   const lawChangeNotices = r.housingPart.isExempt ? notices.filter((n) => !HOUSE_ONLY_IDS.has(n.id)) : notices;

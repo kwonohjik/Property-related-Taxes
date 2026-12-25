@@ -8,6 +8,8 @@ import { useMemo } from "react";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { longResidenceScope } from "@/lib/calc/long-residence-scope";
+import type { LongResidenceScope } from "@/lib/calc/long-residence-scope";
+import { NON_RESIDENT_RESIDENT_BASIS_TEXT } from "@/lib/tax-engine/data/non-resident-exclusion-era";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { LongResidenceAnswer, LongResidenceFacts } from "@/lib/tax-engine/long-residence-basic-deduction";
 
@@ -16,6 +18,14 @@ const OPTIONS = [
   { value: "no", label: "아니오" },
   { value: "unknown", label: "모릅니다" },
 ];
+
+/** 본인 소유가 아닌 부분에 맞춘 질문 */
+function coOwnerCopy({ share, part }: NonNullable<LongResidenceScope["othersOwn"]>): { label: string; note: string } {
+  if (!part) return { label: "나머지 지분을 모두 배우자가 소유합니까?", note: "본인이 전부 소유한 주택의 일부만 판 경우는 「아니오」입니다." };
+  const name = part === "land" ? "토지" : "건물";
+  const note = "배우자와 다른 사람이 함께 소유하면 「아니오」입니다.";
+  return { label: share ? `본인 소유가 아닌 지분과 ${name}${part === "land" ? "를" : "을"} 모두 배우자가 소유합니까?` : `${name} 소유자가 배우자입니까?`, note };
+}
 
 function Question({ id, label, note, value, onChange }: {
   id: keyof LongResidenceFacts;
@@ -57,8 +67,13 @@ export function LongResidenceQuestion({ form, onAssetChange }: {
           <Question id="relatedBuyer" label="양수인이 특수관계인입니까?" note="가족·친족이나 본인이 지배하는 법인 등에게 판 경우입니다. 정확한 범위는 시행령으로 정합니다." value={facts.relatedBuyer} onChange={(relatedBuyer) => set({ relatedBuyer })} />
         )}
         <Question id="nonResident" label="양도일 현재 비거주자입니까?" note="국내에 주소가 없고 183일 이상 거소도 두지 않은 사람입니다." value={facts.nonResident} onChange={(nonResident) => set({ nonResident })} />
-        {scope.asksCoOwner && (
-          <Question id="coOwnerSpouse" label="나머지 지분을 모두 배우자가 소유합니까?" note="본인이 전부 소유한 주택의 일부만 판 경우는 「아니오」입니다." value={facts.coOwnerSpouse} onChange={(coOwnerSpouse) => set({ coOwnerSpouse })} />
+        {facts.nonResident === "yes" && (
+          <ToneCard tone="amber">
+            <p data-testid="long-residence-non-resident-note" className="text-xs leading-relaxed text-amber-900 dark:text-amber-200">{NON_RESIDENT_RESIDENT_BASIS_TEXT}</p>
+          </ToneCard>
+        )}
+        {scope.othersOwn && (
+          <Question id="coOwnerSpouse" {...coOwnerCopy(scope.othersOwn)} value={facts.coOwnerSpouse} onChange={(coOwnerSpouse) => set({ coOwnerSpouse })} />
         )}
       </div>
     </ToneCard>

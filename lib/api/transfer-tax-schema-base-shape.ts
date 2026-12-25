@@ -654,8 +654,10 @@ export const propertyBaseShape = {
     /** 결정 #33·#34 — 증여일부터 양도일까지 증여자와 계속 같은 세대(미전송 = 미확인) */
     donorSameHouseholdContinuous: z.boolean().optional(),
     donorHouseholdHoldingStartDate: z.string().date().optional(),
-    /** 결정 #38-7 — 증여 전 동일세대 거주 개월(§154① 비과세 거주요건·표2 대상 판정에 통산). 미전송 = 미답, 0 = 거주한 적 없음 */
+    /** 결정 #38-7 — 증여 전 동일세대 거주 개월(§154① 비과세 거주요건·표2 대상 판정에 통산 · 배우자 이월과세면 공제율에도 더함). 미전송 = 미답, 0 = 거주한 적 없음 */
     donorPriorHouseholdResidenceMonths: z.number().int().nonnegative().optional(),
+    /** 지분 분할 카드 전용(첫 카드는 쓰지 않는다) — 엔진 shape와 parity */
+    donorPriorHouseholdResidencePartial: z.boolean().optional(),
     /** 결정 #38-6 — 증여 뒤 이혼했다가 같은 배우자와 재결합(배우자 증여만). 「아니오」로 계산하고 확인 필요를 고지한다 */
     donorRejoinedAfterDivorce: z.boolean().optional(),
     /**

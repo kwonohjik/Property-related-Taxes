@@ -10,7 +10,7 @@
  */
 
 import { withReductionChoice } from "./transfer-reduction-choice";
-import { judgeMixedLongResidence } from "./transfer-tax-mixed-use-long-residence";
+import { judgeMixedLongResidence, mixedExcludedLandIncome, mixedLongResidenceOutcome } from "./transfer-tax-mixed-use-long-residence";
 import { mayHaveFiledWithRelief, withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
 import { giftHouseholdPriorResidenceMonths } from "./one-house/gift-household-basis";
 import { mixedTable2BaseResidenceMonths } from "./one-house/gift-table2-notice";
@@ -573,7 +573,7 @@ function calcMixedUseCore(
   const priorBasicDeduction = asset.annualBasicDeductionUsed ?? 0;
   const longResidence = judgeMixedLongResidence({
     longResidence: asset.longResidence, transferDate, wholePrice: asset.totalPropertyTransferPrice ?? transferPrice,
-    housingPrice: apportionment.wholeHousingTransferPrice ?? apportionment.housingTransferPrice, isUnregistered, isHousingExempt: housingPart.isExempt || housingPart.incomeAmount <= 0,
+    housingPrice: apportionment.wholeHousingTransferPrice ?? apportionment.housingTransferPrice, isUnregistered, housingPart,
     isOneHouse: exemptBasis !== undefined, ownershipRatio: asset.ownershipRatio, isBurdenedGift: asset.burdenedGift !== undefined,
   });
   const total = buildTotalTax(
@@ -609,7 +609,7 @@ function calcMixedUseCore(
     },
     incomeDeduction,
     nblRate.additionalRate,
-    longResidence?.applied ? { used: priorBasicDeduction } : undefined,
+    longResidence?.applied ? { used: priorBasicDeduction, excludedLandIncome: mixedExcludedLandIncome(housingPart) } : undefined,
   );
   if (priorBasicDeduction > 0 && !isUnregistered) total.basicDeductionPriorUsed = priorBasicDeduction;
   // 조특법 §97의3·§97의4·§98의2 — 감면세액이 아니라 주택분 장특에 이미 반영했다. 상세만 감면 카드·신고서 코드가 읽는 자리에 싣는다.
@@ -667,7 +667,7 @@ function calcMixedUseCore(
     commercialPart,
     nonBusinessLandPart,
     total,
-    ...(longResidence ? { longResidenceDeduction: { ...longResidence, ...(total.longResidenceBasicDeduction ? { amount: total.longResidenceBasicDeduction } : {}) } } : {}),
+    ...(longResidence ? { longResidenceDeduction: mixedLongResidenceOutcome(longResidence, total, priorBasicDeduction) } : {}),
     steps,
     calculationRoute,
     warnings,
