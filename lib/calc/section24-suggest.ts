@@ -5,6 +5,7 @@
 import { runEstateValuationSteps } from "@/lib/tax-engine/inheritance-tax-estate-steps";
 import { computeBequestAmounts } from "@/lib/tax-engine/deductions/section24-bequest";
 import { resolveSection24Amounts } from "@/lib/tax-engine/deductions/section24-bequest";
+import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
@@ -55,6 +56,21 @@ export function estateForSuggest(
 }
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+
+/**
+ * 2호를 직접 넣어야 할 수 있는가 — 뒤 순위(직계존속·형제자매·4촌·대습 조카)가 상속인이다. 앞 순위가 「상속포기」 칸이 없는 형제자매·대습상속인이었으면
+ * 그 카드를 지우고 계산하므로 포기로 받은 재산인지 앱이 알 수 없다. 비우면 한도에서 빠지지 않는다.
+ */
+export function mayNeedTypedHeirWaiver(heirs: readonly Heir[]): boolean {
+  const ids = new Set(computeLegalShares([...heirs]).shares.map((s) => s.heirId));
+  return heirs.some(
+    (h) =>
+      ids.has(h.id) &&
+      (h.relation === "lineal_ascendant" ||
+        h.relation === "sibling" ||
+        (h.relation === "other" && h.substituteForRelation !== "child")),
+  );
+}
 
 export interface Section24Suggestion {
   /** 1호 상속인 외 유증액 */

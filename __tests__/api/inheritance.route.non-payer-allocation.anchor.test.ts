@@ -144,7 +144,7 @@ describe("[N-07] Route — 선순위의 상속포기로 상속인이 된 후순�
     const input = inputOf([SPOUSE, ...RENOUNCED, MOTHER], estate);
     const { status, json } = await post(input);
     expect(status).toBe(400);
-    expect(json.issues[0].message).toContain("배우자가 상속하면 후순위는 상속인이 되지 않습니다(민법 §1003① · 대법원 2020그42)");
+    expect(json.issues[0].message).toContain("자녀가 모두 포기해도 배우자가 상속하면 배우자가 단독상속인입니다(대법원 2020그42)");
     expect(json.issues[0].message).toBe(validateInheritanceTaxInput(input));
     const all = await post(inputOf([{ ...SPOUSE, isHeir: false }, ...RENOUNCED, MOTHER], estate));
     expect(all.status).toBe(200);
@@ -155,15 +155,25 @@ describe("[N-07] Route — 선순위의 상속포기로 상속인이 된 후순�
     const CORP: Heir = { id: "법인", name: "법인", relation: "corporate" };
     const { status, json } = await post(inputOf([...RENOUNCED, MOTHER, CORP], cash({ 모: 1_800_000_000, 법인: 600_000_000 })));
     expect(status).toBe(200);
-    // 산출 798,000,000(공제 0). 모의 순재산 1,795,000,000 / 2,395,000,000 → 598,083,507 → × 97% = 580,141,002(신고세액공제 원 미만 버림)
+    // 산출 798,000,000(공제 0). 모의 순재산 1,795,000,000 / 2,395,000,000 → 598,083,507 → × 97% = 580,141,002(신고세액공제 원 미만 반올림)
     expect(finalTaxes(json)).toEqual({ a: 0, b: 0, 모: 580_141_002, 법인: 0 });
+  });
+
+  it("「상속포기」 칸이 없는 선순위(형제자매)는 카드를 지우고 §24 2호 금액을 넣는다 — 비우면 일괄공제 5억이 남는다", async () => {
+    const BROTHER = heir("형", "sibling");
+    const COUSIN = heir("사촌", "other", { isHeir: true });
+    const estate = cash({ 사촌: 2_400_000_000 });
+    expect((await post(inputOf([BROTHER, COUSIN], estate, 2_395_000_000))).status).toBe(400);
+    // (2,395,000,000 − 5억) × 40% − 160,000,000 = 598,000,000 → × 97%. 5단계 안내가 금액을 넣으라고 알린다(막지는 않는다)
+    expect((await post(inputOf([COUSIN], estate))).json.result.finalTax).toBe(580_060_000);
+    expect((await post(inputOf([COUSIN], estate, 2_395_000_000))).json.result.finalTax).toBe(774_060_000);
   });
 
   it("손자녀는 세대생략 수유자 카드로 넣으면 할증까지 계산된다", async () => {
     const GRANDSON = heir("손", "legatee", { birthDate: "2000-03-03", isGenerationSkipBeneficiary: true });
     const { status, json } = await post(inputOf([...RENOUNCED, GRANDSON], cash({ 손: 2_000_000_000 })));
     expect(status).toBe(200);
-    // 1,995,000,000 × 40% − 160,000,000 = 638,000,000 · 할증 × 30% × 20억 ÷ 1,995,000,000 = 191,879,699 → 829,879,699 × 97%(공제액 원 미만 버림)
+    // 1,995,000,000 × 40% − 160,000,000 = 638,000,000 · 할증 × 30% × 20억 ÷ 1,995,000,000 = 191,879,699 → 829,879,699 × 97%(공제액 원 미만 반올림)
     expect(json.result.generationSkipSurcharge).toBe(191_879_699);
     expect(json.result.finalTax).toBe(804_983_308);
   });

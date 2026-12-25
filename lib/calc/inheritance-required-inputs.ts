@@ -357,9 +357,19 @@ const isSubstituteRankMissing = (h: Heir) => h.substituteGroupId != null && !h.s
 /** 카드에 「상속포기」 칸이 있는 관계인가 — 배우자·자녀·직계존속(`isRenouncedHeir`). 형제자매·대습상속인·손자녀 수유자 카드에는 없다 */
 const hasRenounceToggle = (h: Heir) => isRenouncedHeir({ ...h, isHeir: false });
 
+/** 배우자가 포기하지 않은 경우 — 직계존속은 배우자와 함께 상속하는 순위라 판례로만, 그 뒤 순위는 민법 문언으로 상속인이 아니다 */
+function spouseHeirNote(h: Heir, seniors: readonly Heir[]): string {
+  if (h.relation !== "lineal_ascendant") return `배우자가 상속하면 후순위는 상속인이 되지 않습니다(${INH.CIVIL_SPOUSE_RANK}).`;
+  return (
+    "자녀가 모두 포기해도 배우자가 상속하면 배우자가 단독상속인입니다(대법원 2020그42)." +
+    (seniors.some((x) => x.substituteGroupId != null) ? " 대습상속인이 포기한 경우도 같은지는 확인 필요입니다." : "")
+  );
+}
+
 /**
  * 선순위 상속인의 상속포기로 상속인이 된 사람에게 하는 안내 — 지금 상속인인 사람(`computeLegalShares`)이 앞 순위다.
- * 칸이 없는 앞 순위는 카드를 지운다. 그러면 포기로 받은 재산(§24 2호)을 알 수 없는 경우가 있어 직접 넣게 한다(비우면 공제가 남는다).
+ * 칸이 없는 앞 순위는 카드를 지운다. 그러면 포기로 받은 재산(§24 2호)을 알 수 없는 경우가 있어 직접 넣게 한다(비우면 공제가 남는다 —
+ * 카드를 지우면 이 안내도 사라지므로 5단계가 다시 알린다: `mayNeedTypedHeirWaiver`).
  */
 function renouncedSeniorGuide(h: Heir, heirs: readonly Heir[]): string {
   if (!isRealHeir(h)) return "";
@@ -370,7 +380,7 @@ function renouncedSeniorGuide(h: Heir, heirs: readonly Heir[]): string {
     seniors.some((x) => !hasRenounceToggle(x))
       ? "「상속포기」 칸이 없는 선순위 상속인은 1단계에서 카드를 지우고, 5단계 「상속포기 후순위 상속」에 자동 반영 금액이 없으면 후순위가 상속받은 재산가액을 넣으세요."
       : "",
-    seniors.some((x) => x.relation === "spouse") ? "배우자가 상속하면 후순위는 상속인이 되지 않습니다(민법 §1003① · 대법원 2020그42)." : "",
+    seniors.some((x) => x.relation === "spouse") ? spouseHeirNote(h, seniors) : "",
   ];
   return ` 선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 ${steps.filter(Boolean).join(" ")}`;
 }

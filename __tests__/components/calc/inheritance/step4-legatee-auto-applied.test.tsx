@@ -7,16 +7,18 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { Step4DeductionChecklist } from "@/components/calc/inheritance/Step4DeductionChecklist";
 import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
 import type { FormState } from "@/components/calc/inheritance/shared";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 afterEach(() => cleanup());
 
-function renderChecklist(legateeAutoAmount: number, overrides: Partial<FormState> = {}) {
+function renderChecklist(legateeAutoAmount: number, overrides: Partial<FormState> = {}, heirWaiverAutoAmount = 0) {
   render(
     <Step4DeductionChecklist
       form={{ ...INITIAL_FORM, ...overrides } as FormState}
       set={vi.fn()}
       autoDetected={{ spouse: false, financial: false, cohabit: false, farming: false }}
       legateeAutoAmount={legateeAutoAmount}
+      heirWaiverAutoAmount={heirWaiverAutoAmount}
     />,
   );
 }
@@ -37,5 +39,36 @@ describe("Step4 상속외자 유증 칩 — 자동 반영 표시", () => {
   it("칩 ON(직접 입력 덮어쓰기) → 자동 반영 표시 없음", () => {
     renderChecklist(500_000_000, { deductionChecklistOverrides: { legatee: true } });
     expect(screen.queryByTestId("manual-chip-auto-legatee")).toBeNull();
+  });
+});
+
+describe("Step4 상속포기 후순위 상속 — 자동으로 알 수 없을 때의 안내", () => {
+  const H = (id: string, relation: Heir["relation"], over: Partial<Heir> = {}): Heir => ({ id, relation, name: id, ...over });
+  const child = H("자녀", "child");
+  const mother = H("모", "lineal_ascendant");
+  const sub = (forRelation: "child" | "sibling") =>
+    H("대습", "other", { substituteGroupId: "g", substituteForRelation: forRelation, substituteRole: "descendant" });
+  const shown = (heirs: Heir[], over: Partial<FormState> = {}, auto = 0) => {
+    renderChecklist(0, { heirs, ...over }, auto);
+    const note = screen.queryByTestId("heir-waiver-manual-note");
+    cleanup();
+    return note !== null;
+  };
+
+  it("뒤 순위가 상속인이고 금액이 없으면 직접 넣으라고 알린다", () => {
+    expect(shown([H("사촌", "other", { isHeir: true })])).toBe(true);
+    expect(shown([mother])).toBe(true);
+    expect(shown([H("형", "sibling")])).toBe(true);
+    expect(shown([sub("sibling")])).toBe(true);
+    expect(shown([H("배우자", "spouse", { isHeir: false }), mother])).toBe(true);
+  });
+
+  it("앞 순위가 상속인이거나, 자동 계산·직접 입력 금액이 있으면 나오지 않는다", () => {
+    expect(shown([child, mother])).toBe(false);
+    expect(shown([sub("child"), mother])).toBe(false);
+    expect(shown([H("배우자", "spouse"), child])).toBe(false);
+    expect(shown([{ ...child, isHeir: false }, mother], {}, 2_395_000_000)).toBe(false);
+    expect(shown([mother], { heirWaiverAmount: "2395000000" })).toBe(false);
+    expect(shown([])).toBe(false);
   });
 });

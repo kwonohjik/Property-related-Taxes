@@ -248,8 +248,8 @@ describe("1단계 안내", () => {
     expect(heirStatusOf(card("며느리", "other", { isHeir: false }), [child])).toBeNull();
     // 「기타」 상속인은 손자녀일 수 있다 — 그러면 할증이 빠진다
     const cousin = card("사촌", "other", { isHeir: true });
-    expect(heirStatusOf(cousin, [gaveUp(child), cousin])?.notice).toContain("손자녀를 이 카드로 넣으면 세대생략 할증(상증법 §27)이 빠집니다");
-    expect(heirStatusOf(cousin, [cousin])).toBeNull();
+    for (const heirs of [[gaveUp(child), cousin], [cousin]])
+      expect(heirStatusOf(cousin, heirs)).toEqual({ notice: expect.stringContaining("손자녀를 이 카드로 넣으면 세대생략 할증(상증법 §27)이 빠집니다") });
     expect(heirStatusOf(cousin, [child, cousin])).toBeNull();
     const nephew = card("조카", "other", { substituteGroupId: "g", substituteForRelation: "sibling", substituteRole: "descendant" });
     expect(heirStatusOf(nephew, [gaveUp(child), nephew])).toBeNull();
