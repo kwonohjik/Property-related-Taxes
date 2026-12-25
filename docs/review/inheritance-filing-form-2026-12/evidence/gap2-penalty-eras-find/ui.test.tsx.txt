@@ -1,0 +1,46 @@
+import { it, vi, afterEach } from "vitest";
+vi.setConfig({ testTimeout: 180000 });
+import { cleanup } from "@testing-library/react";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/inheritance-tax" }));
+import { calc, cash, cells, CHILD, gotoStep, installFetch, mk, mount, sent, stepError } from "./harness";
+afterEach(() => { cleanup(); sessionStorage.clear(); });
+const base = (over: Record<string, unknown> = {}) => mk({ heirs: [CHILD] as never, estateItems: [cash(20e8)], ...over } as never);
+const ctx = (t: string, k: string) => { const o: string[] = []; let i = -1; while ((i = t.indexOf(k, i + 1)) >= 0 && o.length < 4) o.push(t.slice(Math.max(0, i - 60), i + 90)); return o; };
+it("U 화면 → 계산", async () => {
+  for (const [n, o] of [
+    ["1 2014 과소신고", { deathDate: "2014-05-10", isUnderReported: true, originalFiledTax: "26100000" }],
+    ["2 2011-09-20 기한후", { deathDate: "2010-12-10", isFiledOnTime: false, lateFilingDate: "2011-09-20" }],
+    ["3 2009-12-15 기한후+미리알고", { deathDate: "2009-05-10", isFiledOnTime: false, lateFilingDate: "2009-12-15", priorAssessmentNotified: true }],
+    ["4 2013 기한후+미납", { deathDate: "2013-03-05", isFiledOnTime: false, lateFilingDate: "2013-10-20", applyLatePaymentPenalty: true, unpaidTax: "438000000", paymentDeadline: "2013-09-30", actualPaymentDate: "2014-09-30" }],
+    ["5 2020-06-30 납부 6호", { deathDate: "2018-03-10", applyLatePaymentPenalty: true, unpaidTax: "100000000", paymentDeadline: "2018-09-30", actualPaymentDate: "2020-06-30", paidOnTimeThenRevalued: true }],
+    ["6 2001 상속 미납", { deathDate: "2001-05-10", applyLatePaymentPenalty: true, unpaidTax: "100000000", paymentDeadline: "2001-11-10", actualPaymentDate: "2006-11-10" }],
+    ["7 2002 상속 과소신고", { deathDate: "2002-05-10", isUnderReported: true, originalFiledTax: "26100000" }],
+  ] as const) {
+    installFetch();
+    await calc(base(o as never));
+    const c = cells();
+    const t = (document.body.textContent ?? "").replace(/\s+/g, " ");
+    console.log("U", n, "| 오류", stepError(), "| 보낸 값", JSON.stringify(sent.at(-1)?.body.filingPenalty), "|", JSON.stringify({ "㊲": c["㊲"], "㊴": c["㊴"], "㊵": c["㊵"], "㊶": c["㊶"] }));
+    console.log("   결과 화면 시기 문구:", JSON.stringify(["2015년 7월", "2015.7.1", "종전 규정", "2012.1.1", "2021.1.1", "과세표준 비율", "시행 전", "미리 알고"].map((k) => [k, ctx(t, k).length])));
+    cleanup(); sessionStorage.clear();
+  }
+});
+it("V 5단계 안내 문구", async () => {
+  installFetch();
+  mount(base({ deathDate: "2009-05-10", isFiledOnTime: false, lateFilingDate: "2009-12-15", applyLatePaymentPenalty: true, unpaidTax: "1", paymentDeadline: "2009-11-30" }));
+  await gotoStep("공제·세액공제");
+  let t = (document.body.textContent ?? "").replace(/\s+/g, " ");
+  for (const k of ["미리 알고", "신고·납부", "신고ㆍ납부", "2012", "2011", "2015", "종전 표"]) console.log("V late", k, JSON.stringify(ctx(t, k)));
+  cleanup(); sessionStorage.clear();
+  installFetch();
+  mount(base({ deathDate: "2014-05-10", isUnderReported: true, originalFiledTax: "1", applyLatePaymentPenalty: true, unpaidTax: "1", paymentDeadline: "2014-11-30" }));
+  await gotoStep("공제·세액공제");
+  t = (document.body.textContent ?? "").replace(/\s+/g, " ");
+  for (const k of ["평가로 경정", "2021", "2015", "과소신고한 납부세액", "과세표준 비율", "당초 신고 과세표준", "시행"]) console.log("V on_time", k, JSON.stringify(ctx(t, k)));
+});

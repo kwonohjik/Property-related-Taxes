@@ -1,0 +1,68 @@
+import { afterEach, describe, it, vi } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { DeemedCategorySection } from "@/components/calc/inheritance/DeemedCategorySection";
+import { HeirAllocationInput } from "@/components/calc/inheritance/HeirAllocationInput";
+import { HeirAllocationSummaryTable } from "@/components/calc/results/HeirAllocationSummaryTable";
+import { collectStepErrors } from "@/components/calc/InheritanceTaxFormErrors";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+import { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
+import { AGGREGATION_EXCLUDED_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-round-tax";
+import { SP, C1, C2, GS, it0, giftTo, run } from "./_g";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+afterEach(cleanup);
+const NEI = { id: "n", relation: "legatee", name: "이웃", birthDate: "1970-01-01", legateeKinship: "none" };
+describe("추가", () => {
+  it("간주상속 카드 문구", () => {
+    for (const k of ["insurance", "trust", "retirement"] as const) {
+      const { container } = render(<DeemedCategorySection item={{ id: "x", category: "cash", name: "x", deemedCategory: k } as never} onUpdate={() => {}} />);
+      console.log(k, "→", container.textContent); cleanup();
+    }
+  });
+  it("협의분할 패널 문구 — 손자 수유자만", () => {
+    const { container } = render(<HeirAllocationInput allocations={[]} expectedTotal={2e9} heirs={[GS()] as never} onChange={() => {}} />);
+    console.log(container.textContent);
+  });
+  it("단계 검사 — 손자 수유자만·비움", () => {
+    const f: any = { ...INITIAL_FORM, deathDate: "2026-03-05", heirs: [GS()], estateItems: [it0("현금", "cash", 2e9)] };
+    for (let s = 0; s <= 4; s++) console.log("단계", s, JSON.stringify(collectStepErrors(s, f)));
+  });
+  it("배부표 안내 — 자녀+손자 / 손자만", async () => {
+    for (const heirs of [[C1, GS()], [GS()]]) {
+      const x = await run("배부표 " + heirs.length, { estateItems: [it0("현금", "cash", 2e9)] }, heirs);
+      const { container } = render(<HeirAllocationSummaryTable result={x!.r} heirs={heirs as never} deathDate="2026-03-05" {...({} as any)} />);
+      const t = container.textContent ?? "";
+      console.log("  안내:", t.match(/ⓘ 협의분할 미입력[^←]*/)?.[0] ?? "없음");
+    }
+  });
+  it("일반 수유자만 — 비움/배정 (⑲ 인계용)", async () => {
+    await run("이웃만·비움", { estateItems: [it0("현금", "cash", 2e9)] }, [NEI]);
+    await run("이웃만·배정", { estateItems: [it0("현금", "cash", 2e9, { n: 2e9 })] }, [NEI]);
+  });
+  it("손자만 — 증여 있음·비움", async () => {
+    await run("손자만·증여 3억·비움", { estateItems: [it0("현금", "cash", 2e9)], preGiftsWithin10Years: [giftTo("g1", "2023-03-01", 3e8, { isHeir: false, beneficiaryType: "legatee" })] }, [GS()]);
+  });
+  it("보험 — 계약자 피상속인·보험료 전액 자녀 부담(비율 0)", async () => {
+    await run("보험 100% 자녀 부담 실제", { estateItems: [it0("토지", "real_estate_land", 4e9), it0("사망보험금", "cash", 1e9, undefined, { deemedCategory: "insurance" })] });
+    await run("보험 100% 자녀 부담 기대", { estateItems: [it0("토지", "real_estate_land", 4e9)] });
+  });
+  it("보험 — 배우자 없는 자녀 2명", async () => {
+    await run("보험 60% 실제", { estateItems: [it0("토지", "real_estate_land", 4e9), it0("사망보험금", "cash", 1e9, undefined, { deemedCategory: "insurance" })] }, [C1, C2]);
+    await run("보험 60% 기대", { estateItems: [it0("토지", "real_estate_land", 4e9), it0("사망보험금", "cash", 6e8, undefined, { deemedCategory: "insurance" })] }, [C1, C2]);
+  });
+  it("합산배제 — 배우자 없는 자녀 2명", async () => {
+    await run("다 실제(자녀만)", { estateItems: [it0("토지", "real_estate_land", 5e9)], preGiftsWithin10Years: [giftTo("c1", "2022-05-01", 5e8)] }, [C1, C2]);
+    await run("다 기대(자녀만)", { estateItems: [it0("토지", "real_estate_land", 5e9)] }, [C1, C2]);
+  });
+  it("합산배제 — 5년 이내 비상속인 며느리", async () => {
+    const dil = { id: "d", relation: "other", name: "며느리", birthDate: "1982-01-01", isHeir: false };
+    await run("다 며느리 실제", { estateItems: [it0("토지", "real_estate_land", 5e9)], preGiftsWithin10Years: [giftTo("d", "2023-05-01", 5e8, { isHeir: false, beneficiaryType: "legatee", doneeRelation: "other_relative" })] }, [SP, C1, dil]);
+  });
+  it("이력 제외 안내 문구", () => { console.log(AGGREGATION_EXCLUDED_HISTORY_MESSAGE, typeof filterInheritancePriorGiftCandidates); });
+  it("배우자 0 — 협의분할 두 자산·자녀 3명", async () => {
+    await run("바 확대", { estateItems: [it0("토지", "real_estate_land", 3e9, { c1: 3e9 }), it0("예금", "deposit", 1e9, { c2: 1e9 })] }, [C2, C1, SP]);
+  });
+});

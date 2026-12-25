@@ -19,7 +19,7 @@
  *  SB-11 결과 화면: 감정 직접 / 「구분 표시 없음」 — 제목·산식이 감정가액 (Q-8)
  *  SB-12 결과 화면 구별력: echo 없는 가산세(증축)는 카드·각주가 없고 종전 문구 그대로
  *  SB-8 은 함께 양도 결과의 자산 2 카드까지 본다
- *  SB-14·SB-15 「건물(토지 제외)」 × 영 §164⑨ — 2호 공매·경락은 건물분 축(가산세액 8,571,428) · 1호 공익수용은 범위 밖 + ⑤ 고지(계획서 §14.7)
+ *  SB-14·SB-15 「건물(토지 제외)」 × 영 §164⑨ — 2호 공매·경락은 건물분 축(가산세액 8,571,428) · 1호 공익수용은 토지분만 낮추고 건물분 기준(가산세액 7,500,000 · V-16)
  *  SB-13 「건물(토지 제외)」(양쪽 소유·같은 날 · 계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-1): 부분 칸은 ③에만 1개씩 ·
  *         body 의 selfBuiltHousing 5값 · 신고서 가산세액 7,500,000(종전 20,000,000) · 결과 카드가 「기준시가 = 토지분 + 건물분」으로 쓴다
  *
@@ -333,7 +333,7 @@ test.describe("일체 주택 본인 신축 §114조의2 base 건물분", () => {
     expect(errors).toEqual([]);
   });
 
-  test("SB-15 건물(토지 제외) × 환산 × 영 §164⑨1호 공익수용: 입력 카드 없음 · «토지분이 기준에 남는다 · 확인 필요» 고지 · body selfBuiltHousing 없음", async ({ page }) => {
+  test("SB-15 건물(토지 제외) × 환산 × 영 §164⑨1호 공익수용: 건물분 카드 · 가산세액 7,500,000 · 환산 분모 = 토지분 2억 + 건물분 1.6억 (V-16)", async ({ page }) => {
     test.setTimeout(180_000);
     const errors = trackPageErrors(page);
     await seedWizard(
@@ -341,12 +341,15 @@ test.describe("일체 주택 본인 신축 §114조의2 base 건물분", () => {
       seed([asset({ assetKind: "building", standardPriceAtAcq: "160000000", standardPriceAtTransfer: "400000000", transferCause: "public_expropriation", compensationPerSqm: "2000000", compensationBasisStdPrice: "2200000" })]),
     );
     await openAcq(page);
-    await expect(card(page)).toHaveCount(0);
-    const note = page.getByTestId("self-built-building-sec164-9-1-excluded");
-    await expect(note).toBeVisible();
-    await expect(note).toContainText("확인 필요");
+    await expect(card(page)).toHaveCount(1);
+    await expect(page.getByTestId("self-built-housing-sec164-9-note")).toContainText("토지분만 낮춥니다");
     const body = (await calculate(page)) as Wire;
-    expect(body).not.toHaveProperty("selfBuiltHousing");
+    expect(body.selfBuiltHousing).toMatchObject({ landStdPriceAtTransfer: 240_000_000, buildingStdPriceAtTransfer: 160_000_000 });
+    // ⑦ 특례 카드 — 분모 = 토지분 + 건물분 · 라벨은 개별공시지가
+    await expect(page.getByText(/토지분\s*2,000,000\s*\/ ㎡ ×\s*면적 100㎡\s*\+ 건물분\s*160,000,000\s*=\s*360,000,000/).first()).toBeVisible();
+    await expect(page.getByText("건물 기준시가 (국세청 고시)")).toHaveCount(0);
+    expect(num((await formRow(page, "가산세액"))[1])).toBe(7_500_000);
+    await expect(page.getByTestId("self-built-penalty-line")).toHaveText("가산세 7,500,000 = 150,000,000 × 5%");
     expect(errors).toEqual([]);
   });
 

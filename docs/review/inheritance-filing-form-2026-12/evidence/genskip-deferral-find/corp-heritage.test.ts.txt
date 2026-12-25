@@ -1,0 +1,20 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { C, cash, land, mk, run } from "./_h";
+const D = "2026-03-05";
+const her = (id: string, amount: number, type: string, who: string) => ({ ...cash(id, amount, [[who, amount]]), category: "other", culturalHeritageType: type });
+const corp = (sh = 0) => ({ id: "k", relation: "corporate", name: "법인", isForProfit: true, businessRegistrationNumber: "1234567890",
+  ...(sh ? { shareholders: [{ id: "h1", name: "자녀", relation: "heir", shareRatio: sh, heirRef: "c" }] } : {}) });
+describe("영리법인 유증 × 징수유예", () => {
+  it("K1 법인이 문화유산 10억 유증 / 표시 없음 / 자녀가 문화유산", async () => {
+    const show = (x: Awaited<ReturnType<typeof run>>) => x && console.log("   ㉟", x.v["㉟"], "㊱", x.v["㊱"], "㉞", x.v["㉞"], "합 ㉗+㉟", x.v["㉗"] + x.v["㉟"], "정합:", JSON.stringify(Object.entries(x.r.heirAllocationResult?.perHeir ?? {}).map(([k, p]: any) => [k, p.corporateBequestExemption, p.culturalDeferralShare, p.finalTax])));
+    show(await run("K1a 법인 문화유산", mk(D, [C, corp()], [land("e1", 3e9, [["c", 3e9]]), her("e2", 1e9, "designated", "k")])));
+    show(await run("K1b 법인 같은 재산(표시 없음)", mk(D, [C, corp()], [land("e1", 3e9, [["c", 3e9]]), { ...cash("e2", 1e9, [["k", 1e9]]), category: "other" }])));
+    show(await run("K1c 전부 법인 문화유산", mk(D, [C, corp()], [her("e2", 4e9, "designated", "k")])));
+    show(await run("K1d 자녀 문화유산 + 법인 일반", mk(D, [C, corp()], [her("e1", 3e9, "designated", "c"), { ...cash("e2", 1e9, [["k", 1e9]]), category: "other" }])));
+  });
+});

@@ -45,6 +45,7 @@ import { nblHeavyCorpBracketsFor } from "./stock-basic-progressive-era";
 import { stockLocalBasisOf } from "./stock-local-basis";
 import { applyStockTaxRate } from "./stock-transfer-rate-calc";
 import { finalizeStockTax } from "./stock-transfer-finalize";
+import { stockLatePaymentPeriodNotice } from "./stock-transfer-finalize";
 import { buildPr2Detail } from "./stock-transfer-pr2-detail";
 import { resolvePreDeemedBasis } from "./stock-pre-deemed-acquisition";
 import { isPreDeemedPurchase } from "./stock-pre-deemed-acquisition";
@@ -555,6 +556,9 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
     penalty: finalizeResult.underReportPenalty,
   });
   if (penaltyEraNotice) warnings.push(penaltyEraNotice);
+  // 납부지연 끝일을 개정 부칙이 정하지 않은 건(기한 2026.6.30. 이전 + 납부 2026.7.1. 이후) — 비과세는 가산세가 0이라 싣지 않는다
+  const latePeriodNotice = classification.isExempt ? undefined : stockLatePaymentPeriodNotice(input);
+  if (latePeriodNotice) warnings.push(latePeriodNotice);
   // 전자신고를 켰는데 공제 대상이 아니면(확정·수정신고 또는 2021-02-17 전 양도) 0원이 된 사실을 알린다(V-21) — 조용한 0 금지.
   const electronicCreditNotice = electronicFilingCreditNotice({
     isElectronicFiling: input.isElectronicFiling,

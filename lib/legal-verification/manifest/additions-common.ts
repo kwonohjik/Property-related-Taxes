@@ -6,6 +6,9 @@
 
 import type { VerificationRule } from "../verifier-types";
 
+/** 2027.1.1. 시행 국세기본법 개정본(2026.12.22. 공포)의 법령일련번호 — 시행 전 공포본은 검색으로 닿지 않아 직접 지정한다 */
+const NATIONAL_TAX_BASIC_ACT_22143 = "292967";
+
 export const COMMON_ADDITIONS: VerificationRule[] = [
   {
     // common.ts PERIOD_CALCULATION_4 — 세법 기간 계산의 민법 준용(L-1 · civil-period.ts)
@@ -265,6 +268,32 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
       "1개월 이내에 기한 후 신고를 한 경우: 해당 가산세액의 100분의 50에 상당하는 금액",
       // 🔴 G-05 — ②3호라목. 이 문장이 사라지면 「라목 우선」 모델이 근거를 잃는다.
       "제2호에도 불구하고 세법에 따른 예정신고기한 및 중간신고기한까지 예정신고 및 중간신고를 하지 아니하였으나 확정신고기한까지 제45조의3에 따른 기한 후 신고를 한 경우",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    /**
+     * common.ts LATE_FILING_REDUCTION_48_2_2_TABLE_2027 — §48②2호가목 1주일 이내 75% (2027.1.1. 이후 기한 후 신고분, 2026.12.22. 개정 부칙 §6).
+     * 시행 전 선반영이라 공포본 대조다 — 2027.1.1. 이후 `basis`·`announcedMst`를 지워 enforced로 되돌린다.
+     */
+    id: "NTBL.LATE_FILING_REDUCTION_2027",
+    citation: "국세기본법 §48",
+    basis: "announced",
+    announcedMst: NATIONAL_TAX_BASIC_ACT_22143,
+    keywords: [
+      "1주일 이내에 기한 후 신고를 한 경우: 해당 가산세액의 100분의 75에 상당하는 금액",
+      "1주일 초과 1개월 이내에 기한 후 신고를 한 경우: 해당 가산세액의 100분의 50에 상당하는 금액",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // late-payment-period.ts — 법정납부기한이 2027.1.1. 이후면 납부일까지(2026.12.22. 개정 부칙 §5①). 위와 같이 시행 뒤 enforced로 되돌린다.
+    id: "NTBL.LATE_PAYMENT_PERIOD_2027",
+    citation: "국세기본법 §47의4",
+    basis: "announced",
+    announcedMst: NATIONAL_TAX_BASIC_ACT_22143,
+    keywords: [
+      "법정납부기한의 다음 날부터 납부고지일의 전날(납부고지일 전에 납부한 경우에는 그 납부일)까지의 기간",
     ],
     keywordMode: "ALL",
   },

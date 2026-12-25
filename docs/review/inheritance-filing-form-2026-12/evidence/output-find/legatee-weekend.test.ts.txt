@@ -1,0 +1,14 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+it("배부표 없는 결과로도 칸 값이 만들어지는가 · 서명란 날짜", () => {
+  for (const n of ["G-수유자만", "H-자녀전원포기·수유자", "I-자녀포기만"]) {
+    const { body, result } = JSON.parse(fs.readFileSync(path.join(__dirname, "out", `${n}.json`), "utf8"));
+    const d = buildFilingForm9Data(result, body.heirs, body.deathDate);
+    console.log(n, JSON.stringify(d.values), "㉕−㉘=", d.values["㉕"] - d.values["㉘"], "결정세액", result.finalTax, "신고인", JSON.stringify(d.declarant));
+  }
+  const { body, result } = JSON.parse(fs.readFileSync(path.join(__dirname, "out", "A-기본·분납.json"), "utf8"));
+  for (const death of ["2026-03-05", "2025-11-10", "2026-04-10"]) { const d = buildFilingForm9Data(result, body.heirs, death); console.log(death, "서명란 날짜", d.filingDueDate, "| 주석", d.rightRows.find((r) => r.number === "㊺")!.note); }
+});

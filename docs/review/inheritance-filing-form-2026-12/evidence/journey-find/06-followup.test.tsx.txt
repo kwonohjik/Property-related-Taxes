@@ -1,0 +1,50 @@
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { CHILD, SPOUSE, calc, cells, clickCalc, gate, gotoStep, installFetch, land, mount, sent, stepError } from "./harness";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { calculationRepository } from "@/lib/storage/calculation-repository";
+beforeEach(() => { installFetch(); sessionStorage.clear(); gate.wait = null; });
+afterEach(cleanup);
+const base = { deathDate: "2026-03-05", decedentName: "홍길동", decedentResidentNumber: "400505-1234567", heirs: [SPOUSE, CHILD] as never, estateItems: [land(5e9)] };
+const P = (id: string, relation: string, name: string | undefined, over: Record<string, unknown> = {}) => ({ id, relation, name, birthDate: "1975-01-01", residentNumber: "750101-1111111", gender: "male", ...over });
+const v = (k: string) => cells()[k]?.match(/(—|[\d,]+%?)$/)?.[0] ?? cells()[k];
+const hold = () => { let open: () => void = () => {}; gate.wait = new Promise<void>((r) => { open = r; }); return () => open(); };
+describe("후속", () => {
+  it("R3 계산 중 배우자 삭제", async () => {
+    const open = hold(); mount(base); await gotoStep("공제·세액공제"); await clickCalc();
+    await waitFor(() => { if (!sent.length) throw new Error("대기"); }, { timeout: 20000 });
+    await gotoStep("피상속인·상속인");
+    const row = [...document.querySelectorAll("tr,button,[role='button']")].find((e) => (e.textContent ?? "").includes("김배우")) as HTMLElement;
+    await act(async () => { fireEvent.click(row); });
+    const ed = await screen.findByTestId("heir-editor-0");
+    await act(async () => { fireEvent.click(within(ed).getByText("삭제")); });
+    await act(async () => { open(); });
+    await waitFor(() => { if (!document.querySelector("[data-testid='ff9-cover-section'],[data-testid='result-edit-steps']")) throw new Error("대기"); }, { timeout: 20000 });
+    console.log("R3 보낸 상속인", (sent[0].body.heirs as { name: string }[]).map((h) => h.name), "| 서식 ①", cells()["①"], "⑤", cells()["⑤"], "⑲", v("⑲"), "㊶", v("㊶"));
+    await calculationRepository.clearAll();
+  }, 60000);
+  it("J4b 연부연납 카드 금액", async () => {
+    await calc({ ...base, installmentEnabled: true, installmentYears: "10" });
+    const t = (document.querySelector("[data-print-id='installment-guide']")?.textContent ?? "").replace(/\s+/g, " ");
+    console.log("J4b 카드:", t.slice(0, 900), "| ㊷", v("㊷"), "㊺", v("㊺"), "㊶", v("㊶"));
+  }, 60000);
+  it("J5b 분납·물납 카드 금액", async () => {
+    await calc({ ...base, splitPaymentEnabled: true, paymentInKindEnabled: true, paymentInKindRequestedAmount: "100,000,000" });
+    const t = (document.querySelector("[data-print-id='split-payment']")?.textContent ?? "").replace(/\s+/g, " ");
+    console.log("J5b 분납 카드:", t.slice(0, 700), "| ㊸", v("㊸"), "㊹", v("㊹"), "㊺", v("㊺"), "㊶", v("㊶"));
+  }, 60000);
+  it("S1b 수유자만 — 배부 없이 어댑터 값", async () => {
+    const heirs = [P("g", "legatee", "이웃", { legateeKinship: "none" })] as never;
+    await calc({ ...base, heirs, estateItems: [land(5e9, { heirAllocations: [{ heirId: "g", amount: 5e9 }] })] });
+    const d = buildFilingForm9Data(sent[0].json.result as never, heirs, base.deathDate);
+    console.log("S1b 어댑터", JSON.stringify(d.values), "신고인", JSON.stringify(d.declarant));
+    console.log("S1b 인쇄 선택지에 별지9호:", /상속세과세표준신고/.test(document.body.textContent ?? ""), "부표3:", /채무.{0,3}공과금.{0,10}명세서/.test(document.body.textContent ?? ""), "안내 문구:", (document.body.textContent ?? "").match(/[^.]{0,40}배부[^.]{0,40}/g)?.slice(0, 5));
+  }, 60000);
+  it("S13 며느리(비상속인) 먼저 + 대습 손자", async () => {
+    await calc({ ...base, heirs: [P("o", "other", "맏며느리", { isHeir: false }), P("a", "other", "손자갑", { substituteGroupId: "subst-1", substituteForRelation: "child", substituteRole: "descendant" })] as never });
+    console.log("S13 ①", cells()["①"], "⑤", cells()["⑤"], "㊶", v("㊶"), stepError());
+  }, 60000);
+});

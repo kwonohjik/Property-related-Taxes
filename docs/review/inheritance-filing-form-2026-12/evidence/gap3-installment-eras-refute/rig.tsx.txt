@@ -1,0 +1,56 @@
+/** 반박 probe 장치 — 폼(이력 복원) → 「계산하기」(⑧) → Route POST → 결과 화면 연부연납 카드 */
+import "fake-indexeddb/auto";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+
+export const calls: { status: number; json: any; body: any }[] = [];
+export function wire() {
+  calls.length = 0;
+  globalThis.fetch = (async (url: unknown, init?: { body?: string }) => {
+    if (!String(url).includes("/api/calc/inheritance")) return new Response("{}", { status: 404 });
+    const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: init!.body! }));
+    const json = await res.json();
+    calls.push({ status: res.status, json, body: JSON.parse(init!.body!) });
+    return new Response(JSON.stringify(json), { status: res.status, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  Element.prototype.scrollIntoView = () => {};
+}
+const HEIR = { id: "h1", relation: "child", name: "박자녀", residentNumber: "790505-1234567", birthDate: "1979-05-05", gender: "male" };
+export const fbLand = (v: number) => ({ id: "fb", category: "real_estate_land", name: "공장부지", marketValue: v, familyBusinessCategory: "business_real_estate" });
+export const genLand = (v: number) => ({ id: "gn", category: "real_estate_land", name: "나대지", marketValue: v });
+const txt = (e: Element | null | undefined) => (e?.textContent ?? "").replace(/\s+/g, " ").trim();
+export async function go(label: string, over: Record<string, unknown>) {
+  cleanup(); sessionStorage.clear(); wire();
+  const form = { ...INITIAL_FORM, decedentName: "김피상", heirs: [HEIR], installmentEnabled: true, installmentYears: "10", ...over };
+  sessionStorage.setItem("inheritanceTaxResumeInput", JSON.stringify(form));
+  render(<InheritanceTaxForm />);
+  const step = screen.getAllByRole("button").find((b) => (b.getAttribute("aria-label") ?? b.textContent ?? "").includes("공제·세액공제"));
+  await act(async () => { fireEvent.click(step!); });
+  // 입력 화면 문구
+  const all = [...document.querySelectorAll("p,span,div,label")].filter((e) => e.children.length === 0).map(txt);
+  const inputTexts = all.filter((t) => /가업상속재산분|2022\. 1\. 1\. 전 상속개시는|§69② 적용 안 함 선택|2020\. 2\. 11\. 개정 가산율 적용 신청|가업상속 20년/.test(t));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: /^계산하기$/ })); });
+  await waitFor(() => { if (!document.querySelector("[data-testid='ff9-cover-section'],[data-testid='inheritance-step-error'],[data-testid='result-edit-steps']")) throw new Error("wait"); }, { timeout: 30000 });
+  const q = (t: string) => document.querySelector(`[data-testid='${t}']`);
+  const r = calls[0]?.json?.result;
+  const out: string[] = [];
+  out.push(`\n=== ${label}`);
+  out.push(`⑧오류=${txt(q("inheritance-step-error")) || "없음"} status=${calls[0]?.status} 결정세액=${r?.finalTax?.toLocaleString()} 가업공제=${r?.deductionDetail?.familyBusinessDeduction?.toLocaleString()} finalValue=${r?.deductionDetail?.familyBusinessDetail?.finalValue?.toLocaleString()} gross=${r?.grossEstateValue?.toLocaleString()}`);
+  out.push(`입력화면: ${JSON.stringify([...new Set(inputTexts)])}`);
+  const un = q("installment-schedule-unsupported");
+  const card = q("installment-schedule-card");
+  if (un) out.push(`차단: ${txt(un)}`);
+  else if (!card) out.push(`카드 없음. guide=${txt(q("installment-schedule-guide"))}`);
+  else {
+    const rows = [...card.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map(txt).join(" | "));
+    out.push(`머리: ${[...card.querySelectorAll("p")].slice(0, 2).map(txt).join(" // ")}`);
+    out.push(`배지/요약: ${[...card.querySelectorAll("span")].map(txt).filter((t) => /단서|적용|대상|신고기한|합계|즉납/.test(t)).slice(0, 12).join(" ; ")}`);
+    out.push(rows.length > 9 ? [...rows.slice(0, 5), `… 총 ${rows.length}행`, ...rows.slice(-3)].join("\n") : rows.join("\n"));
+    out.push("주석:\n" + [...card.querySelectorAll(".text-caption p")].map(txt).join("\n"));
+  }
+  console.log(out.join("\n"));
+  return { r, card, un };
+}

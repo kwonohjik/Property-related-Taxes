@@ -180,6 +180,11 @@ export interface SplitPartRateContext {
    * 없으면 감면 전 세액이 큰 쪽이다.
    */
   clauseAfterReduction?: SplitPartRateResult["chosen"];
+  /**
+   * 다필지 단건 — 같은 감면 순위 안에서 기본공제를 먼저 받을 파트의 순번. 없으면 파트 단독 세율이 높은 것부터다. 같은 호의 필지는 과세표준을
+   * 합산하므로(§104⑤2호 단서) 단독 세율로는 유리한 순서가 정해지지 않는다 — 호출부가 후보마다 끝까지 계산해 고른다(재일46014-1685).
+   */
+  basicFirstPart?: number;
   parsedRates: ParsedRates;
   /** STEP 7이 만든 세율 판정 입력 (특칙 플래그 반영 후) */
   taxRateInput: TransferTaxInput;
@@ -265,7 +270,7 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
     ctx.longResidenceBasic ?? 0,
   );
   const generalBasic = basicDeduction - (ctx.longResidenceBasic ?? 0) + longResidence.left;
-  const allocEntries = seeds.map((s, i) => ({ idx: i, income: incomes[i] - longResidence.amounts[i], rate: preRates[i].appliedRate, tier: tierOf(s) }));
+  const allocEntries = seeds.map((s, i) => ({ idx: i, income: incomes[i] - longResidence.amounts[i], rate: i === ctx.basicFirstPart ? Infinity : preRates[i].appliedRate, tier: tierOf(s) }));
   let basicLeft = generalBasic;
   const allocation = [...new Set(allocEntries.map((e) => e.tier))].sort((a, b) => a - b).flatMap((tier) => {
     const amounts = allocateBasicDeductionAcrossParts(allocEntries.filter((e) => e.tier === tier), basicLeft);

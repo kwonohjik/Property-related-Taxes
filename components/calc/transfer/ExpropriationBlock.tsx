@@ -34,6 +34,7 @@ import {
  * 보상액 → 자동 파생 (현금/채권 onChange 시 canonical 필드에 직접 write, useEffect 미사용):
  *  - 양도가액(actualSalePrice) = 현금 + 채권 보상 (수용 양도가액 = 보상총액). 수정 가능.
  *  - ㎡당 보상가액(compensationPerSqm) = (현금+채권) ÷ 양도면적 (소득령 §164⑨ 1호 후보②). 수정 가능.
+ *    건물(토지 제외)·일반건물은 채우지 않는다 — 보상금에 건물분이 섞여 있고 앱이 토지분을 추정하지 않는다(V-16 Q-3 a).
  *  직전 자동값과 현재 필드값이 같을 때만 갱신 → 사용자 수정값은 보존(clobber 방지, dual-truth 없음).
  *
  * 설계: docs/02-design/features/transfer-public-expropriation-unified.ui.design.md
@@ -126,6 +127,10 @@ export function ExpropriationBlock({
         : parseAmount(asset.standardPricePerSqmAtTransfer || "");
   const compPerSqm = parseAmount(asset.compensationPerSqm || "");
   const basisPerSqm = parseAmount(asset.compensationBasisStdPrice || "");
+  // 건물(토지 제외)·일반건물 — 3후보가 모두 토지 값이다(시행규칙 §80⑧). 특례는 토지분만 낮추고 건물분은 그대로 더한다.
+  const isBuildingOnly = asset.assetKind === "building";
+  const compIsLandPart = isBuildingOnly || asset.assetKind === "general_building";
+  const buildingStd = isBuildingOnly ? parseAmount(asset.buildingStandardPriceAtTransfer || "") : 0;
   const allThreePresent = stdPerSqm > 0 && compPerSqm > 0 && basisPerSqm > 0;
   const minPerSqm = allThreePresent ? Math.min(stdPerSqm, compPerSqm, basisPerSqm) : 0;
 
@@ -148,8 +153,8 @@ export function ExpropriationBlock({
     if (curSale === "" || parseAmount(curSale) === oldTotal) {
       patch.actualSalePrice = newTotal > 0 ? String(newTotal) : "";
     }
-    // #2 ㎡당 보상가액 = (현금+채권) ÷ 양도면적 (면적 있을 때만 — #3 후보②)
-    const area = parseFloat(asset.transferArea || "0");
+    // #2 ㎡당 보상가액 = (현금+채권) ÷ 양도면적 (면적 있을 때만 — #3 후보②). 토지분만 받는 자산은 보상금에 건물분이 섞여 채우지 않는다.
+    const area = compIsLandPart ? 0 : parseFloat(asset.transferArea || "0");
     if (area > 0) {
       const oldPerSqm = oldTotal > 0 ? Math.round(oldTotal / area) : 0;
       const curPerSqm = asset.compensationPerSqm || "";
@@ -256,8 +261,18 @@ export function ExpropriationBlock({
             환산 양도당시 기준시가 특례 (소득령 §164⑨ 1호)
           </p>
           <p className="text-caption leading-relaxed text-amber-700 dark:text-amber-400">
-            수용(2009.02.04 이후) 토지를 환산취득가액으로 계산 시, 양도시 기준시가는
-            다음 <b>세 가지 중 가장 작은 금액</b>(원/㎡)이 적용됩니다.
+            {isBuildingOnly ? (
+              <>
+                수용(2009.02.04 이후) 건물을 환산취득가액으로 계산 시, 양도시 기준시가의 <b>토지분</b>에
+                다음 <b>세 가지 중 가장 작은 금액</b>(원/㎡)이 적용됩니다. <b>건물분</b>은 보상 기초 기준시가가
+                없어(시행규칙 §80⑧) 줄이지 않고 그대로 더합니다.
+              </>
+            ) : (
+              <>
+                수용(2009.02.04 이후) 토지를 환산취득가액으로 계산 시, 양도시 기준시가는
+                다음 <b>세 가지 중 가장 작은 금액</b>(원/㎡)이 적용됩니다.
+              </>
+            )}
           </p>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:items-start">
@@ -298,12 +313,16 @@ export function ExpropriationBlock({
             )}
 
             <CurrencyInput
-              label="② 보상가액"
+              label={isBuildingOnly ? "② 토지분 보상가액" : "② 보상가액"}
               data-field="compensationPerSqm"
               value={asset.compensationPerSqm}
               onChange={(v) => onChange({ compensationPerSqm: v })}
               hideUnit
-              hint="「현금+채권」을 양도면적으로 나눠 자동 산정 (수정 가능, 원/㎡)"
+              hint={
+                compIsLandPart
+                  ? "보상금 중 토지분을 토지 면적으로 나눈 금액 (원/㎡) — 건물 보상금은 빼고 입력하세요"
+                  : "「현금+채권」을 양도면적으로 나눠 자동 산정 (수정 가능, 원/㎡)"
+              }
             />
             <CurrencyInput
               label="③ 보상산정 기초 기준시가"
@@ -318,7 +337,14 @@ export function ExpropriationBlock({
           {allThreePresent && (
             <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
               → 적용 양도시 기준시가 ={" "}
+              {isBuildingOnly && "토지분 "}
               <span className="font-mono tabular-nums">{minPerSqm.toLocaleString("ko-KR")}</span> 원/㎡ (셋 중 최소)
+              {buildingStd > 0 && (
+                <>
+                  {" "}× 토지 면적 + 건물분{" "}
+                  <span className="font-mono tabular-nums">{buildingStd.toLocaleString("ko-KR")}</span> 원
+                </>
+              )}
             </p>
           )}
         </div>

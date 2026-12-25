@@ -1,0 +1,30 @@
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { cleanup } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { amt, calls, err, ff9, pLines, person, plot, run, wire } from "./rh";
+beforeEach(() => { wire(); sessionStorage.clear(); });
+afterEach(cleanup);
+const H = [person("w", "spouse", "정아내", { gender: "female", birthDate: "1955-03-03", residentNumber: "550303-2000000" }), person("s", "child", "한아들", { birthDate: "1982-02-02", residentNumber: "820202-1000000" })];
+const D = { deathDate: "2026-02-10", decedentName: "한망인", decedentResidentNumber: "390909-1000000", heirs: H as never, estateItems: [plot("p", 3.2e9)] };
+const out = (tag: string) => {
+  const c = ff9(); const r = calls[calls.length - 1]?.json?.result ?? {};
+  const body = document.body.textContent ?? "";
+  console.log(`## ${tag} 오류=${err()} ⑩[${c["⑩"]}] ⑱${amt(c, "⑱")} ⑲${amt(c, "⑲")} ㉑${amt(c, "㉑")} ㉓${amt(c, "㉓")} ㉞${amt(c, "㉞")} ㊲${amt(c, "㊲")} ㊴${amt(c, "㊴")} ㊵${amt(c, "㊵")} ㊶${amt(c, "㊶")} ㊷${amt(c, "㊷")} ㊸${amt(c, "㊸")} ㊹${amt(c, "㊹")} ㊺${amt(c, "㊺")} finalTax=${r.finalTax}`);
+  console.log(`   구분줄=${pLines("수정신고").join("¦")} 서명줄=${pLines("신고인 (서명 또는 인)").join("¦")}`);
+  console.log(`   주석=${c["filing-annotations"]}`);
+  console.log(`   body.filingPenalty=${JSON.stringify(calls[calls.length - 1]?.body?.filingPenalty)} decedentType=${calls[calls.length - 1]?.body?.decedentType}`);
+  const inst = body.match(/.{0,40}(허가 총세액|신고기한 납부|신고기한까지 납부|1차 납부|즉시 납부).{0,60}/g) ?? [];
+  if (inst.length) console.log("   납부카드:", inst.slice(0, 6).join(" // "));
+};
+describe("신고 상태·납부방법", () => {
+  it("B1 정기신고", async () => { await run(D); out("B1 정기"); }, 90000);
+  it("B2 기한후신고 2026-10-20", async () => { await run({ ...D, isFiledOnTime: false, isUnfiled: false, lateFilingDate: "2026-10-20" }); out("B2 기한후"); }, 90000);
+  it("B3 무신고", async () => { await run({ ...D, isFiledOnTime: false, isUnfiled: true }); out("B3 무신고"); }, 90000);
+  it("B4 비거주자", async () => { await run({ ...D, decedentType: "non_resident" }); out("B4 비거주"); }, 90000);
+  it("B5 연부연납 5년", async () => { await run({ ...D, installmentEnabled: true, installmentYears: "5" }); out("B5 연부"); }, 90000);
+  it("B6 분납(희망 4천만)", async () => { await run({ ...D, splitPaymentEnabled: true, splitPaymentAmount: "40,000,000" }); out("B6 분납"); }, 90000);
+  it("B7 분납·연부·물납 없음(전액 신고납부)", async () => { await run({ ...D, estateItems: [plot("p", 1.3e9)] }); out("B7 소액"); }, 90000);
+  it("B8 상속인 외국 주소 가정: 기한후 2026-10-20 선택(9개월이면 기한 2026-11-30 이내)", async () => { await run({ ...D, isFiledOnTime: false, isUnfiled: false, lateFilingDate: "2026-10-20" }); out("B8"); }, 90000);
+});

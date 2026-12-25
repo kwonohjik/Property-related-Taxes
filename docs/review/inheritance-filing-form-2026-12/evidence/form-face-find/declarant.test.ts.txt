@@ -1,0 +1,79 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
+
+type H = Record<string, unknown> & { id: string };
+const sp = { id: "sp", relation: "spouse", name: "배우자김", residentNumber: "500101-2000000", birthDate: "1950-01-01" };
+const c1 = { id: "c1", relation: "child", name: "자녀일", residentNumber: "800101-1000000", birthDate: "1980-01-01" };
+const c2 = { id: "c2", relation: "child", name: "자녀이", residentNumber: "820101-2000000", birthDate: "1982-01-01" };
+const dil = { id: "dil", relation: "other", name: "대습며느리", isHeir: false, residentNumber: "820202-2000000", birthDate: "1982-02-02", substituteGroupId: "subst-1", substituteForRelation: "child", substituteRole: "spouse" };
+const gs = { id: "gs", relation: "other", name: "대습손자", residentNumber: "060202-3000000", birthDate: "2006-02-02", substituteGroupId: "subst-1", substituteForRelation: "child", substituteRole: "descendant" };
+const bro = { id: "bro", relation: "sibling", name: "형", residentNumber: "480101-1000000", birthDate: "1948-01-01" };
+const cousin = { id: "cz", relation: "other", name: "사촌", isHeir: true, residentNumber: "600101-1000000", birthDate: "1960-01-01" };
+const dilNon = { id: "dn", relation: "other", name: "며느리(비상속인)", isHeir: false, residentNumber: "830303-2000000", birthDate: "1983-03-03" };
+const leg = { id: "lg", relation: "legatee", name: "수유자박", legateeKinship: "none", residentNumber: "700101-1000000", birthDate: "1970-01-01" };
+const legGs = { id: "lgs", relation: "legatee", name: "유증손자", isGenerationSkipBeneficiary: true, residentNumber: "000101-3000000", birthDate: "2000-01-01" };
+const corp = { id: "co", relation: "corporate", name: "영리㈜", businessRegistrationNumber: "123-45-67890" };
+const npo = { id: "np", relation: "corporate", name: "비영리재단", isForProfit: false };
+const father = { id: "fa", relation: "lineal_ascendant", name: "부", residentNumber: "400101-1000000", birthDate: "1940-01-01" };
+
+const cases: [string, H[], Record<string, number>, unknown[]?][] = [
+  ["A 배우자+자2(입력순 자 먼저)", [c1, c2, sp], { sp: 2e9, c1: 1.5e9, c2: 1.5e9 }],
+  ["B 자2(배우자 없음)", [c2, c1], { c1: 2.5e9, c2: 2.5e9 }],
+  ["C 대습 며느리+손자만", [dil, gs], { dil: 3e9, gs: 2e9 }],
+  ["C2 대습 손자만", [gs], { gs: 5e9 }],
+  ["D 영리법인+수유자(상속인 없음)", [leg, corp], { lg: 3e9, co: 2e9 }],
+  ["D2 비영리법인+수유자(상속인 없음)", [leg, npo], { lg: 3e9, np: 2e9 }],
+  ["D3 영리법인 단독", [corp], { co: 5e9 }],
+  ["E 비상속인 며느리(배분 0)+수유자", [dilNon, leg], { lg: 5e9 }, [
+    { id: "g1", giftDate: "2024-01-10", doneeId: "dn", isHeir: false, beneficiaryType: "legatee", giftAmount: 3e8, giftTaxPaid: 0, donorRelation: "other_relative" },
+  ]],
+  ["F 형(배분 0)+대습손자", [bro, gs], { gs: 5e9 }],
+  ["F2 형(사전증여 1억)+대습손자", [bro, gs], { gs: 5e9 }, [
+    { id: "g1", giftDate: "2024-01-10", doneeId: "bro", isHeir: true, beneficiaryType: "heir", giftAmount: 1e8, giftTaxPaid: 0, donorRelation: "other_relative" },
+  ]],
+  ["P 배우자+대습 며느리·손자", [dil, gs, sp], { sp: 3e9, dil: 1e9, gs: 1e9 }],
+  ["G 부(배분 0)+대습손자", [father, gs], { gs: 5e9 }],
+  ["H 사촌(4순위 상속인)", [cousin], { cz: 5e9 }],
+  ["I 유증손자(세대생략 수유자)만", [legGs], { lgs: 5e9 }],
+  ["J 이름 없음(배우자)+자", [{ ...sp, name: undefined }, c1], { sp: 2.5e9, c1: 2.5e9 }],
+  ["L 배우자 배분 0(협의분할 전부 자)+자", [sp, c1], { c1: 5e9 }],
+  ["M 비영리법인+유증손자", [legGs, npo], { lgs: 3e9, np: 2e9 }],
+  ["N 수유자만", [leg], { lg: 5e9 }],
+  ["O 배우자+영리법인+수유자", [corp, leg, sp], { sp: 3e9, co: 1e9, lg: 1e9 }],
+  ["K 상속포기 자(isHeir=false)+부", [{ ...c1, isHeir: false }, father], { fa: 5e9 }],
+];
+
+describe("신고인 ①②⑤", () => {
+  for (const [name, heirs, alloc, gifts] of cases) {
+    it(name, async () => {
+      const total = Object.values(alloc).reduce((a, b) => a + b, 0);
+      const estateItems = [{ id: "e1", category: "cash", name: "현금", marketValue: total, heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) }];
+      const body = {
+        decedentType: "resident", deathDate: "2026-03-05", estateItems,
+        funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+        preGiftsWithin10Years: gifts ?? [], heirs,
+        deductionInput: { heirs }, creditInput: { isFiledOnTime: true, priorGifts: gifts ?? [] },
+      };
+      let v: unknown;
+      try { v = validateInheritanceTaxInput(body as never); } catch (e) { v = "THROW " + (e as Error).message; }
+      const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+      const json = await res.json();
+      if (res.status !== 200) { console.log(`[${name}] ⑧=${v ?? "통과"} route=${res.status} ${JSON.stringify(json).slice(0, 400)}`); return; }
+      const d = buildFilingForm9Data(json.result, heirs as never, body.deathDate);
+      const per = json.result.heirAllocationResult?.perHeir ?? {};
+      console.log(`[${name}] ⑧=${v ?? "통과"} route=200 hasAlloc=${!!json.result.heirAllocationResult} ①=${JSON.stringify(d.declarant?.name)} ②=${JSON.stringify(d.declarant?.residentNumber)} ⑤=${JSON.stringify(d.declarant?.relationLabel)} | 납세의무자=${heirs.map((h) => `${h.name}:${per[h.id]?.isTaxPayer === false ? "비납세" : per[h.id]?.finalTax ?? per[h.id]?.heirFinalTax ?? "?"}`).join(",")} | 법정상속인술어=${heirs.map((h) => `${h.name}:${isStatutoryHeir(h as never)}`).join(",")} | isTaxPayer=${heirs.map((h) => per[h.id]?.isTaxPayer).join(",")} | finalTax=${json.result.finalTax}`);
+      if (name.startsWith("F ") || name.startsWith("G ") || name.startsWith("D ") || name.startsWith("L ")) console.log("   perHeir keys", JSON.stringify(Object.fromEntries(Object.entries(per).map(([k, p]) => [k, p]))).slice(0, 900));
+    });
+  }
+});

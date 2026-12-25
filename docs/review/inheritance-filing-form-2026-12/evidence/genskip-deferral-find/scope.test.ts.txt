@@ -1,0 +1,22 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { C, G, cash, mk, run } from "./_h";
+describe("보강", () => {
+  it("X1 손자 전부 유증 — 장례비 1,500만·채무 0 / 자녀 없이 손자 수유자만", async () => {
+    await run("X1a 장례비 1500만", mk("2026-03-05", [C, G], [cash("e1", 1e9, [["g", 1e9]])], { debtItems: [
+      { id: "f", name: "장례", category: "funeral", amount: 1.5e7 }, { id: "f2", name: "봉안", category: "funeral", amount: 5e6, isBongan: true }] }));
+  });
+  it("X2 미성년 손자 전부 유증 30억 — 40% 상한", async () => {
+    await run("X2", mk("2026-03-05", [C, { ...G, birthDate: "2015-01-01" }], [cash("e1", 3e9, [["g", 3e9]])]));
+  });
+  it("X3 손자 2명이 전부 유증 — 합계가 30% 초과", async () => {
+    await run("X3", mk("2026-03-05", [C, G, { ...G, id: "g2", name: "손녀" }], [cash("e1", 3e9, [["g", 1.5e9], ["g2", 1.5e9]])], { debtItems: [{ id: "d", name: "대출", category: "financial", amount: 1e9 }] }));
+  });
+  it("X4 상속인(자녀) 채무 때문에 손자 비율>1", async () => {
+    await run("X4", mk("2026-03-05", [C, G], [cash("e1", 1.5e9, [["c", 5e8], ["g", 1e9]])], { debtItems: [{ id: "d", name: "대출", category: "financial", amount: 9e8, heirAllocations: [{ heirId: "c", amount: 9e8 }] }] }));
+  });
+});

@@ -27,7 +27,6 @@ import { AcqBuildingStdField } from "./AcqBuildingStdField";
 import { LandBuildingSaleSplitSection } from "./LandBuildingSaleSplitSection";
 import { TransferStdPriceCard } from "./TransferStdPriceCards";
 import { selfBuiltAppraisalNoSplit, selfBuiltHousingScope } from "@/lib/calc/self-built-housing-scope";
-import { selfBuiltBuildingExpropriationExcluded } from "@/lib/calc/self-built-housing-scope";
 import { isPartialAreaScenario } from "@/lib/calc/transfer-pre1990-housing-land-bridge";
 import { saleStdPlacement } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
@@ -43,18 +42,7 @@ interface Props {
 
 export function SelfBuiltHousingShareBlock({ asset, onChange, transferDate, isNonPrimary = false }: Props) {
   const scope = selfBuiltHousingScope(asset, { transferDate, isNonPrimary });
-  if (!scope) {
-    // 「건물(토지 제외)」 × 환산 × 영 §164⑨1호 — 이 축이 닿지 않는다(엔진 `unreachableReason`과 같은 조건). 칸은 없고 토지분이 기준에 남는다는 사실만 알린다(리뷰 후속 · 계획서 §14.7)
-    if (!selfBuiltBuildingExpropriationExcluded(asset, { transferDate, isNonPrimary })) return null;
-    return (
-      <ToneCard tone="amber" title="가산세 기준에서 토지분을 나누지 않습니다">
-        <p className="text-xs text-muted-foreground leading-relaxed" data-testid="self-built-building-sec164-9-1-excluded">
-          공익수용 특례({TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})를 적용하는 건물(토지 제외)은 양도 당시 기준시가가 ㎡당 단가로 정해져, 토지분·건물분으로 나누는 규칙을 확인하지
-          못했습니다. 그래서 {TRANSFER.BUILDING_PENALTY} 가산세 기준은 토지분이 포함된 환산취득가액 전체입니다 — 확인 필요.
-        </p>
-      </ToneCard>
-    );
-  }
+  if (!scope) return null;
   const partial = isPartialAreaScenario(asset);
   const noSplit = selfBuiltAppraisalNoSplit(asset);
   const building = asset.assetKind === "building";
@@ -75,7 +63,10 @@ export function SelfBuiltHousingShareBlock({ asset, onChange, transferDate, isNo
         {scope.sec164_9 && (
           <p className="text-xs text-muted-foreground leading-relaxed" data-testid="self-built-housing-sec164-9-note">
             {building
-              ? // 건물은 2호만 이 카드에 닿는다(1호는 위 고지) — 분모 = 기준시가(토지분 + 건물분) 합계의 차감값
+              ? scope.sec164_9 === "expropriation"
+                ? // 1호 — 토지분만 낮아진다(V-16 Q-2 a)
+                  `공익수용 특례(${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})는 양도 당시 기준시가의 토지분만 낮춥니다. 건물분은 줄이지 않으므로 가산세 기준액은 위 «양도시 기준시가»의 건물분을 그대로 쓰며, 보상가액을 여기서 다시 입력할 필요는 없습니다.`
+                : // 2호 — 분모 = 기준시가(토지분 + 건물분) 합계의 차감값
                 `공매·경락 특례(${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_2})가 적용되어 양도 당시 기준시가는 ② 양도정보에서 정한 특례 금액(기준시가·공매·경락가액 중 작은 금액)을 씁니다. 이 금액도 위 «양도시 기준시가»의 토지분·건물분 비율로 나누므로, 공매·경락가액을 여기서 다시 입력할 필요는 없습니다.`
               : `${
                   scope.sec164_9 === "expropriation"

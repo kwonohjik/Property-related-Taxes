@@ -1,0 +1,23 @@
+import { it, vi } from "vitest";
+import { render } from "@testing-library/react";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { FilingForm9CoverSection } from "@/components/calc/inheritance/filing-form-9/FilingForm9CoverSection";
+import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
+import { InheritanceTaxSummaryCard } from "@/components/calc/results/inheritance/InheritanceTaxSummaryCard";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import type { Heir, PriorGift, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+const heirs = [{ id: "c0", relation: "child", name: "자녀0", birthDate: "1980-01-01" }] as Heir[];
+const gifts = [{ giftDate: "2022-03-01", giftAmount: 1e9, giftTaxPaid: 225_000_000, doneeId: "c0", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }] as PriorGift[];
+const input = { decedentType: "resident", deathDate: "2026-03-05", funeralExpense: 0, funeralIncludesBongan: false, debts: 0, heirs, estateItems: [{ id: "h", category: "real_estate_land", name: "토지", appraisedValue: 3e8 }], preGiftsWithin10Years: gifts, deductionInput: { heirs }, creditInput: { isFiledOnTime: true, priorGifts: gifts }, appraisalFee: { realEstateAppraisalFee: 5e6 } } as unknown as InheritanceTaxInput;
+it("A1 화면(엔진 직접 호출)", () => {
+  const result = calcInheritanceTax(input);
+  const { container } = render(<FilingForm9CoverSection result={result} heirs={heirs} deathDate="2026-03-05" />);
+  console.log([...container.querySelectorAll("[data-testid^='ff9-']")].filter((e) => /[⑱-㉟㊱-㊺]/.test(e.getAttribute("data-testid")!)).map((e) => (e.textContent ?? "").slice(0, 70)).join("\n"));
+  const c2 = render(<InheritanceTaxSummaryCard result={result} />);
+  console.log("요약", c2.container.textContent);
+  try { const c3 = render(<TaxCreditBreakdownCard {...({ credit: result.creditDetail, computedTax: result.computedTax, isInheritance: true } as never)} />); console.log("공제카드", (c3.container.textContent ?? "").slice(0, 600)); } catch (e) { console.log(String(e).slice(0, 200)); }
+});

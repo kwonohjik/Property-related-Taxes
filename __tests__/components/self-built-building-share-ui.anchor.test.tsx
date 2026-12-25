@@ -125,13 +125,15 @@ describe("⑤ 본인 신축 건물(토지 제외) — 부분 칸 이중 렌더 �
     expect(screen.queryByTestId("self-built-building-sec164-9-1-excluded")).toBeNull();
   });
 
-  it("환산 × 영 §164⑨1호 공익수용: 입력 카드는 없고 «토지분이 기준에 남는다 · 확인 필요» 고지만 뜬다", () => {
+  it("환산 × 영 §164⑨1호 공익수용: 카드가 뜨고 «토지분만 낮춘다 · 건물분은 줄이지 않는다» 안내 · 부분 칸 각 1개 (V-16 Q-2 a · 종전 카드 없음 + 확인 필요 고지)", () => {
     render(<Harness init={{ transferCause: "public_expropriation" } as Partial<AssetForm>} />);
-    expect(screen.queryByTestId("self-built-housing-share")).toBeNull();
-    const t = screen.getByTestId("self-built-building-sec164-9-1-excluded").textContent ?? "";
-    expect(t).toContain("토지분");
-    expect(t).toContain("확인 필요");
+    expect(screen.getByTestId("self-built-housing-share")).toBeTruthy();
+    const t = screen.getByTestId("self-built-housing-sec164-9-note").textContent ?? "";
     expect(t).toContain("§164⑨ 1호");
+    expect(t).toContain("토지분만 낮춥니다");
+    expect(t).not.toContain("공매");
+    for (const f of PARTS) expect(count(f), f).toBe(1);
+    expect(screen.queryByTestId("self-built-building-sec164-9-1-excluded")).toBeNull();
   });
 
   it("🔴 구별력 — 건물만 소유(소유자 분리)·증축이면 카드가 없다", () => {

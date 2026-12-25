@@ -1,0 +1,18 @@
+import { vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export type A = any;
+export async function call(body: A): Promise<{ v8: A; status: number; r: A; json: A }> {
+  const v8 = validateInheritanceTaxInput(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  return { v8, status: res.status, r: json.result, json };
+}
+export const base = (heirs: A[], o: A = {}) => ({ decedentType: "resident", deathDate: "2026-06-10", estateItems: [], preGiftsWithin10Years: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, heirs, deductionInput: { heirs }, creditInput: { isFiledOnTime: true }, ...o });

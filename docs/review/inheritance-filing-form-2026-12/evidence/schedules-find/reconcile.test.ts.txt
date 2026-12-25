@@ -1,0 +1,117 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
+import { buildBuppyo3Data } from "@/lib/calc/deduction-besshi-data";
+import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
+import { EXAMPLE_INPUT } from "@/__tests__/tax-engine/inheritance/fixtures/comprehensive-case-pdf.fixture";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type A = any;
+export async function run(name: string, body: A) {
+  const v8 = validateInheritanceTaxInput(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) { console.log(`## ${name}\n  ⑧=${v8} status=${res.status} ${JSON.stringify(json.issues ?? json).slice(0, 500)}`); return null; }
+  const r = json.result;
+  const heirs = body.heirs;
+  const legacy = body.debtItems?.length ? undefined : { funeralExpense: body.funeralExpense ?? 0, funeralBonganExpense: body.funeralBonganExpense, funeralIncludesBongan: body.funeralIncludesBongan ?? false, debts: body.debts ?? 0 };
+  const b3 = buildBuppyo3Data(r, body.debtItems, legacy);
+  const b4 = buildBuppyo4Data(r);
+  const b2 = r.heirAllocationResult ? buildBuppyo2Data(r, heirs, body.estateItems, body.preGiftsWithin10Years, body.exemptions ?? [], body.deathDate) : [];
+  const f9 = r.heirAllocationResult ? buildFilingForm9Data(r, heirs, body.deathDate) : null;
+  const inc = body.preGiftsWithin10Years.filter((g: A) => isWithin13Cutoff(g, body.deathDate));
+  const S = (k: string) => b2.reduce((s, d) => s + (d.sectionTotal as A)[k], 0);
+  const b3sum = b3.debtTotal + b3.utilityTotal + b3.funeralTotal;
+  const giftSum = inc.reduce((s: number, g: A) => s + g.giftAmount, 0);
+  const ten = r.grossEstateValue, eleven = b4?.total ?? 0;
+  const non = r.exemptionDetail?.nonTaxableTotal ?? 0, not = r.exemptionDetail?.notIncludedTotal ?? 0;
+  const bp1_29 = ten + eleven - (non + not + b3sum) + giftSum;
+  const per: A = r.heirAllocationResult?.perHeir ?? {};
+  const sheetIds = new Set(b2.map((d) => d.heirId));
+  const off = Object.values(per).filter((p: A) => !sheetIds.has(p.heirId)) as A[];
+  const offGross = off.reduce((s, p) => s + (p.grossInheritance ?? 0), 0), offPres = off.reduce((s, p) => s + (p.presumedAmount ?? 0), 0), offGift = off.reduce((s, p) => s + (p.priorGiftAmount ?? 0), 0);
+  const manual = inc.filter((g: A) => !g.doneeId).reduce((s: number, g: A) => s + g.giftAmount, 0);
+  const pc = r.corporateExemption?.perCorporateBreakdown ?? [];
+  const v = f9?.values ?? {};
+  const rowAmt = (lab: string) => f9?.rightRows.find((x) => x.label === lab)?.amount;
+  const chk = {
+    "⑱": r.taxableEstateValue, "부표1㉙": bp1_29, "차(㉙-⑱)": bp1_29 - r.taxableEstateValue, "넘는금액": r.debtExcessDisregarded ?? 0,
+    "부표3(⑦,⑫,⑰)": [b3.debtTotal, b3.utilityTotal, b3.funeralTotal].join("/"), "실차감": r.deductedBeforeAggregation, "부표3차": b3sum - r.deductedBeforeAggregation,
+    "㉛-⑲": b3.deduction.total - r.totalDeduction,
+    "부표4다": b4?.total ?? null, "⑨+⑱-다": b4 ? (b4.assetTotal ?? 0) + (b4.debtTotal ?? 0) - b4.total : null, "산입-다": (r.presumedInheritanceDetail?.total ?? 0) - (b4?.total ?? 0),
+    "사전증여명세차": giftSum - r.priorGiftAggregated,
+    "부표2⑰+밖-⑩": S("grossEstateValue") + offGross - ten, "부표2⑱+밖-⑪": S("presumedAmount") + offPres - eleven,
+    "부표2비과세-⑬": S("nonTaxableFarmland") + S("nonTaxablePublic") + S("nonTaxableOther") - non, "부표2불산입-⑰": S("exclusionPublicCorp") + S("exclusionPublicTrust") + S("exclusionOther") - not,
+    "부표2증여+밖+미지정-㉕": S("priorGift13") + S("priorGift30_5") + S("priorGift30_6") + offGift + manual - giftSum,
+    "비과세클램프차": non + not - (r.exemptAmount ?? 0),
+    "명세계-㉘": b2.map((d) => d.itemRowsTotal - d.sectionTotal.total).join(","),
+    "부표5④-본체": pc.reduce((s: number, d: A) => s + d.inheritedAmount, 0) - (rowAmt("유증 등 재산가액") ?? 0),
+    "부표5⑤-본체": pc.reduce((s: number, d: A) => s + d.exemptionAmount, 0) - (rowAmt("면제세액 (「상속세 및 증여세법」 제3조의2)") ?? 0),
+    "부표5⑪-㊱": pc.reduce((s: number, d: A) => s + d.shareholderPayments.reduce((t: number, p: A) => t + p.paymentAmount, 0), 0) - (v["㊱"] ?? 0),
+    "항등㉕-㉘-결정": f9 ? v["㉕"] - v["㉘"] - r.finalTax : "본체없음",
+  } as Record<string, unknown>;
+  const bad = Object.entries(chk).filter(([k, x]) => /차|-|\+/.test(k) && typeof x === "number" && x !== 0 || (k === "명세계-㉘" && String(x).split(",").some((y) => y && y !== "0")) || x === "본체없음");
+  return { v8, r, b2, b3, b4, f9, chk, bad, off };
+}
+const show = async (name: string, body: A) => { const o = await run(name, body); if (o) console.log(`## ${name}  ⑧=${o.v8 ?? "통과"}\n  불일치: ${JSON.stringify(Object.fromEntries(o.bad))}\n  전체: ${JSON.stringify(o.chk)}`); return o; };
+
+const heirs = [
+  { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01", isHeir: true },
+  { id: "c1", relation: "child", name: "자녀1", birthDate: "1980-01-01", isHeir: true },
+  { id: "c2", relation: "child", name: "자녀2", birthDate: "1982-01-01", isHeir: true },
+];
+const mk = (o: A = {}) => { const h = o.heirs ?? heirs; return { decedentType: "resident", deathDate: "2026-03-05", estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9 }], preGiftsWithin10Years: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, heirs: h, deductionInput: { heirs: h }, creditInput: { isFiledOnTime: true }, ...o }; };
+
+describe("schedules", () => {
+  it("scenarios", async () => {
+    await show("교재 종합사례", { ...EXAMPLE_INPUT });
+    await show("기본 5000만 단순", mk());
+    await show("legacy 채무 3억+장례 3천(봉안 빈칸)", mk({ funeralExpense: 3e7, debts: 3e8 }));
+    await show("legacy 봉안 체크 옛입력", mk({ funeralExpense: 1.2e7, funeralIncludesBongan: true, debts: 1e8 }));
+    await show("legacy 봉안금액 800만", mk({ funeralExpense: 2e6, funeralBonganExpense: 8e6, debts: 1e8 }));
+    await show("debtItems 식대 3행+봉안 2행", mk({ debtItems: [{ id: "f1", category: "funeral", name: "식대", amount: 4e6 }, { id: "f2", category: "funeral", name: "제수", amount: 9e6 }, { id: "f3", category: "funeral", name: "", amount: 0 }, { id: "b1", category: "funeral", name: "봉안", amount: 3e6, isBongan: true }, { id: "b2", category: "funeral", name: "봉안2", amount: 4e6, isBongan: true }, { id: "t", category: "tax", name: "재산세", amount: 1.5e6 }, { id: "p", category: "personal", name: "사채", amount: 5e7 }] }));
+    await show("debtItems 봉안만", mk({ debtItems: [{ id: "b1", category: "funeral", name: "봉안", amount: 3e6, isBongan: true }] }));
+    await show("debtItems 식대 0원 행만", mk({ debtItems: [{ id: "b1", category: "funeral", name: "식대", amount: 0 }] }));
+    const land = { id: "e2", category: "real_estate_land", name: "토지", marketValue: 1e9, mortgageAmount: 3e8, leaseDeposit: 1e8, deductSecuredClaimAsDebt: true, securedClaimIsFinancialDebt: true };
+    await show("담보채무 자동공제+legacy", mk({ estateItems: [land, { id: "e1", category: "cash", name: "현금", marketValue: 2e9 }], debts: 5e7 }));
+    await show("비거주자 legacy+담보", mk({ decedentType: "non_resident", estateItems: [land, { id: "e1", category: "cash", name: "현금", marketValue: 2e9 }], debts: 5e7, funeralExpense: 9e6 }));
+    await show("비거주자 debtItems", mk({ decedentType: "non_resident", estateItems: [land], debtItems: [{ id: "t", category: "tax", name: "재산세", amount: 1.5e6 }, { id: "p", category: "personal", name: "사채", amount: 5e7 }, { id: "k", category: "financial", name: "은행", amount: 7e7 }, { id: "f", category: "funeral", name: "식대", amount: 9e6 }] }));
+    const g = (o: A) => ({ giftDate: "2022-05-01", isHeir: true, giftAmount: 3e8, giftTaxBase: 2.5e8, giftTaxPaid: 4e7, doneeId: "c1", beneficiaryType: "heir", ...o });
+    await show("채무초과+사전증여 2026", mk({ estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e8 }], debts: 8e8, preGiftsWithin10Years: [g({ giftAmount: 2e9, giftTaxBase: 1.95e9, giftTaxPaid: 6e8 })] }));
+    await show("채무초과+사전증여 1999", mk({ deathDate: "1999-06-05", estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e8 }], debts: 8e8, preGiftsWithin10Years: [g({ giftDate: "1999-02-01", giftAmount: 2e9, giftTaxBase: 1.95e9, giftTaxPaid: 6e8 })] }));
+    await show("비과세+불산입+채무", mk({ debts: 2e8, exemptions: [{ ruleId: "inh_forest_burial", claimedAmount: 2.5e8, claimedAreaM2: 12000 }, { ruleId: "inh_grave_land", claimedAmount: 1e8, claimedAreaM2: 1000 }, { ruleId: "inh_ritual_items", claimedAmount: 3e7 }, { ruleId: "inh_state_bequest", claimedAmount: 1e8 }, { ruleId: "inh_public_interest", claimedAmount: 5e8 }, { ruleId: "inh_public_trust", claimedAmount: 1e8 }, { ruleId: "inh_political_party", claimedAmount: 3e7 }, { ruleId: "inh_disaster_relief", claimedAmount: 1e7 }] }));
+    await show("구 문화재 비과세 2022 + 사용자 비과세", mk({ deathDate: "2022-06-01", estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9 }, { id: "e3", category: "other", name: "국보", marketValue: 7e8, culturalHeritageType: "designated" }, { id: "e4", category: "other", name: "천연", marketValue: 2e8, culturalHeritageType: "natural_monument" }], exemptions: [{ ruleId: "inh_ritual_items", claimedAmount: 3e7 }] }));
+    await show("비과세 > 상속재산", mk({ estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e8 }], exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 6e8 }] }));
+    const pres = [{ id: "p1", category: "deposit", amountWithin1Y: 3e8, amountWithin2Y: 1e8, verifiedUseAmount: 5e7, verifiedUseAmountWithin1Y: 2e7 }, { id: "p2", category: "real_estate", amountWithin1Y: 1e8, amountWithin2Y: 5e8, verifiedUseAmount: 1e8 }, { id: "p3", category: "financial_debt", amountWithin1Y: 2.5e8, amountWithin2Y: 0, verifiedUseAmount: 0, lumpLender: "other" }, { id: "p4", category: "other_asset", amountWithin1Y: 1e8, amountWithin2Y: 0, verifiedUseAmount: 0 }];
+    await show("추정상속 4종 2026", mk({ presumedItems: pres }));
+    await show("추정상속 4종 2002", mk({ deathDate: "2002-06-05", presumedItems: pres }));
+    const legat = { id: "L", relation: "legatee", name: "손자", birthDate: "2000-01-01", isHeir: false, isGenerationSkipBeneficiary: true };
+    const corp = { id: "C", relation: "corporate", name: "갑법인", isHeir: false, isForProfit: true, shareholders: [{ id: "h1", relation: "heir", name: "자녀1", shareRatio: 0.4 }, { id: "h2", relation: "lineal_descendant_of_heir", name: "손자", shareRatio: 0.35 }] };
+    const corp2 = { ...corp, id: "C2", name: "을법인", shareholders: [{ id: "h1", relation: "heir", name: "자녀1", shareRatio: 0.333 }] };
+    const np = { id: "N", relation: "corporate", name: "비영리", isHeir: false, isForProfit: false };
+    const ren = { id: "R", relation: "child", name: "포기", birthDate: "1984-01-01", isHeir: false };
+    const inlaw = { id: "W", relation: "other", name: "며느리", birthDate: "1984-01-01", isHeir: false };
+    const all = [...heirs, ren, inlaw, legat, corp, corp2, np];
+    const cg = (id: string, o: A = {}) => ({ giftDate: "2023-05-01", isHeir: false, giftAmount: 4e8, giftTaxBase: 4e8, giftTaxPaid: 0, doneeId: id, beneficiaryType: "corporate", corporateGiftComputedTax: 7e7, ...o });
+    const est = [{ id: "e1", category: "cash", name: "현금", marketValue: 7e9, heirAllocations: [{ heirId: "s", amount: 2e9 }, { heirId: "c1", amount: 1e9 }, { heirId: "c2", amount: 1e9 }, { heirId: "L", amount: 1e9 }, { heirId: "C", amount: 1e9 }, { heirId: "C2", amount: 5e8 }, { heirId: "N", amount: 5e8 }] }, { id: "e2", category: "real_estate_land", name: "미분할 토지", marketValue: 1000000003 }];
+    const gifts = [g({}), g({ giftDate: "2010-05-01", specialTreatmentType: "startup", doneeId: "c2", giftAmount: 6e8, giftTaxBase: 1e8, giftTaxPaid: 1e7, priorSpecialTaxPaid: 1e7 }), g({ giftDate: "2014-01-01", doneeId: "c1" }), g({ doneeId: "R", giftAmount: 1e8, giftTaxBase: 5e7, giftTaxPaid: 5e6 }), g({ doneeId: "W", isHeir: false, giftAmount: 1.2e8, giftTaxBase: 1.1e8, giftTaxPaid: 1.2e7 }), cg("C"), cg("C2", { giftDate: "2020-01-01" })];
+    await show("혼합 대형", mk({ heirs: all, estateItems: est, preGiftsWithin10Years: gifts, presumedItems: pres, debts: 2e8 }));
+    await show("혼합+법인 사전증여만", mk({ heirs: [...heirs, corp], preGiftsWithin10Years: [cg("C")] }));
+    await show("법인 유증+채무초과", mk({ heirs: [...heirs, corp], estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9, heirAllocations: [{ heirId: "s", amount: 1e9 }, { heirId: "c1", amount: 1e9 }, { heirId: "C", amount: 3e9 }] }], debts: 2.5e9 }));
+    await show("법인 유증 과세표준 0", mk({ heirs: [...heirs, corp], estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 8e8, heirAllocations: [{ heirId: "s", amount: 4e8 }, { heirId: "c1", amount: 3.5e8 }, { heirId: "C", amount: 5e7 }] }] }));
+    await show("수유자만(상속인 없음)", mk({ heirs: [{ ...legat, isGenerationSkipBeneficiary: false }], estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9, heirAllocations: [{ heirId: "L", amount: 5e9 }] }] }));
+    await show("비영리법인만", mk({ heirs: [np], estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9, heirAllocations: [{ heirId: "N", amount: 5e9 }] }] }));
+    await show("며느리(비상속인) 자산 배분", mk({ heirs: [...heirs, inlaw], estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9, heirAllocations: [{ heirId: "s", amount: 2e9 }, { heirId: "W", amount: 3e9 }] }] }));
+    await show("추정 중복 항목(직접호출)", mk({ presumedItems: [pres[0], { ...pres[0], id: "p9" }] }));
+    await show("비과세 중복 항목(직접호출)", mk({ exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 5e8 }, { ruleId: "inh_public_interest", claimedAmount: 1e8 }] }));
+  }, 60000);
+});

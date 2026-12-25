@@ -26,7 +26,7 @@ import { apportionByStdPrice } from "./std-price-apportion";
 import { calculateBuildingPenalty, splitExtensionPenaltyBase } from "./transfer-tax-building-penalty";
 import { resolveTransferPriceSplit } from "./transfer-tax-split-sale-price";
 import { resolveConversionDenominatorAtTransfer } from "./transfer-tax-expropriation-valuation";
-import { sec164_9Echo } from "./transfer-tax-self-built-housing-penalty";
+import { apportionTransferStd, sec164_9Echo } from "./transfer-tax-self-built-housing-penalty";
 import { calcLandStdPriceAtAcq } from "@/lib/calc/transfer-tax-split-acq-mode";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -97,18 +97,9 @@ export function assertDonorBuiltInput(rawInput: TransferTaxInput, ct: Ct): void 
   // 일반건물 건물 카드(PR-5a)는 토지·건물이 카드로 이미 나뉘어 건물분 안분 입력(housing)이 필요 없다 — 받으면 조용히 무시되므로 던진다
   if (rawInput.propertyType === "general_building_unit" && db.housing)
     invalid(`일반건물 건물 카드의 증여자 신축·증축 가산세(${law})에는 일체 주택 건물분 입력(housing)을 보낼 수 없습니다.`, "carryoverTaxation.donorBuilt.housing");
-  // 「건물(토지 제외)」 — 건물분 입력은 신축만 받는다(증축은 증축 부분 기준 · Q-6 a). 영 §164⑨1호 공익수용 특례가 **실제로 발동하면**(보상액이 있어 환산 분모가
-  //   ㎡당 단가로 정해짐) 토지분·건물분으로 나누는 규칙을 확인하지 않았다(본인 신축 `unreachableReason`과 같은 제외 — 계획서 donor-built-114-2-penalty-land-base §14.7).
-  //   양도 원인만 공익수용이고 1호가 발동하지 않으면(보상액 없음 — 분모 = 일반 기준시가) 일반과 같다(리뷰 반영 §15.7 · ⑤④⑧ `donorBuiltBuildingBase`와 같은 사실).
-  if (rawInput.propertyType === "building" && db.housing) {
-    if (db.buildingType === "extension")
-      invalid(`건물(토지 제외) 증축의 가산세(${law})는 증축한 부분의 기준시가로 구합니다 — 건물분 안분 입력(housing)은 신축에만 보냅니다.`, "carryoverTaxation.donorBuilt.housing");
-    if (resolveConversionDenominatorAtTransfer(rawInput).expropriationValuationDetail)
-      invalid(
-        `건물(토지 제외)의 공익수용 특례(${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})에서는 건물분 안분 입력(housing)을 받지 않습니다 — 그 특례의 양도 당시 기준시가는 ㎡당 단가로 정해져 토지분·건물분으로 나누는 규칙을 확인하지 않았습니다(${law}).`,
-        "carryoverTaxation.donorBuilt.housing",
-      );
-  }
+  // 「건물(토지 제외)」 — 건물분 입력은 신축만 받는다(증축은 증축 부분 기준 · Q-6 a). 영 §164⑨1호 공익수용은 토지분만 낮추므로 그대로 받는다(V-16 Q-2 a).
+  if (rawInput.propertyType === "building" && db.housing && db.buildingType === "extension")
+    invalid(`건물(토지 제외) 증축의 가산세(${law})는 증축한 부분의 기준시가로 구합니다 — 건물분 안분 입력(housing)은 신축에만 보냅니다.`, "carryoverTaxation.donorBuilt.housing");
   if (rawInput.preHousingDisclosure)
     invalid(
       `증여자 신축·증축 가산세(${law})는 개별주택가격·공동주택가격 최초공시 전 환산(${TRANSFER.PRE_HOUSING_DISCLOSURE_APPORTION})과 함께 쓸 수 없습니다 — 신축 후 5년 이내 양도 건물은 최초공시 이후 취득입니다. 일반 기준시가 환산을 선택하세요.`,
@@ -161,7 +152,8 @@ function housingBase(
   //    A 시나리오의 양도차익은 `calcTransferGain` 이 `resolveConversionDenominatorAtTransfer` 로 영 §164⑨ 특례(공익수용 1호·공매·경락 2호)가 걸린 H_T′ 를 분모로 쓰므로,
   //    가산세 base 도 같은 단일 소스를 읽는다(특례가 없으면 H_T 그대로 — 종전과 바이트 동일). 본인 신축 leaf(`resolveSelfBuiltHousingPenaltyAxis`)와 같은 규칙.
   const conv = resolveConversionDenominatorAtTransfer(rawInput);
-  const transferBuilding = apportionByStdPrice(conv.denominator, h.landStdPriceAtTransfer, h.buildingStdPriceAtTransfer).building;
+  //    예외: 「건물(토지 제외)」 × 1호 공익수용은 토지분만 낮아져 건물분이 줄지 않는다(`apportionTransferStd`).
+  const transferBuilding = apportionTransferStd(conv, rawInput.standardPriceAtTransfer!, h.landStdPriceAtTransfer, h.buildingStdPriceAtTransfer).building;
   // ③ 양도가액 건물분 S_b — 법정 서열(구분 기재 → §100③ 30% → 감정 → 기준시가) 그대로
   const sale = h.sale ?? {};
   const saleBuilding = resolveTransferPriceSplit({
@@ -190,7 +182,9 @@ function housingBase(
       acquisitionBuilding,
       transferBuilding,
       saleBuilding,
-      ...(conv.housingExpropriationValuationDetail || conv.auctionValuationDetail ? { transferHousing: conv.denominator, ...sec164_9Echo(conv) } : {}),
+      ...(conv.expropriationValuationDetail || conv.housingExpropriationValuationDetail || conv.auctionValuationDetail
+        ? { transferHousing: conv.denominator, ...sec164_9Echo(conv, rawInput.standardPriceAtTransfer!) }
+        : {}),
     },
     formula: { multiplicand: saleBuilding, numerator, denominator: transferBuilding },
   };
@@ -241,7 +235,7 @@ export function withDonorBuiltPenalty<R extends { detail: CarryoverTaxationDetai
   let housingSplit: DonorBuiltPenaltyEcho["housingSplit"];
   let formula: DonorBuiltPenaltyEcho["formula"];
   // 「건물(토지 제외)」 신축 + 건물분 입력 — 기준시가 = 토지분 + 건물분이라 일체 주택과 같은 산식으로 건물분만 쓴다(계획서 donor-built-114-2-penalty-land-base PR-2 · Q-1 a · Q-2 a).
-  //   양도 당시는 환산 분모를 토지분 : 건물분으로 비례 안분한다(Q-5 b — 두 값이 같으면 건물분 그대로). 증축·1호 공익수용은 입력 검사가 이미 막았다.
+  //   양도 당시는 환산 분모를 토지분 : 건물분으로 비례 안분한다(Q-5 b — 두 값이 같으면 건물분 그대로). 1호 공익수용은 건물분 그대로. 증축은 입력 검사가 이미 막았다.
   const building = rawInput.propertyType === "building" && db.housing !== undefined;
   if (rawInput.propertyType === "housing" || building) {
     const h = housingBase(rawInput, db);
