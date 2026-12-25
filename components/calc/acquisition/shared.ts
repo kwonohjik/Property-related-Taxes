@@ -9,6 +9,7 @@
 
 import { validateAcquisitionCrossFields } from "@/lib/calc/acquisition-tax-validate";
 import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
+import { nonRealtyKindIssue } from "@/lib/tax-engine/acquisition-non-realty-rate";
 import type { DeemedProviso } from "@/lib/tax-engine/acquisition-deemed-proviso";
 import type { SelfCultivationLandKind } from "@/lib/tax-engine/types/acquisition.types";
 import type { RentalReductionPath, RentalUnitKind } from "@/lib/tax-engine/types/acquisition-rental.types";
@@ -37,7 +38,7 @@ export const PROPERTY_TYPE_LABELS: [string, string][] = [
   ["aircraft", "항공기"],
   ["vessel", "선박"],
   ["mining_right", "광업권"],
-  ["fishing_right", "어업권"],
+  ["fishing_right", "어업권·양식업권"],
   ["membership", "회원권 (골프·승마·콘도 등)"],
   ["standing_tree", "입목"],
 ];
@@ -214,6 +215,8 @@ export function validateStep(step: number, form: FormState): string | null {
   if (step === 0) {
     if (!form.propertyType) return "물건 유형을 선택하세요.";
     if (!form.acquisitionCause) return "취득 원인을 선택하세요.";
+    const kindIssue = nonRealtyKindIssue(form);
+    if (kindIssue) return kindIssue;
     // 간주취득은 취득가액 없음 — skip
     if (!isDeemedAcquisitionCause(form.acquisitionCause)) {
       const isOnerous = isOnerousCause(form.acquisitionCause);

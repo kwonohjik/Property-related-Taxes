@@ -15,6 +15,7 @@
  */
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { ratePercentText } from "./acquisition-non-realty-rate";
 
 // ============================================================
 // 세율특례 타입 정의 (9종 enum)
@@ -210,8 +211,8 @@ export function applySpecialRate(
       rateMode: "special_rate_with_metro",
       legalBasis: `${legalBasis} + ${ACQUISITION.SPECIAL_RATE_WITH_METRO_CORP}`,
       message: isOnerousHousing
-        ? `${label} + §13②(대도시 법인) 동시 적용: (${(basicRate * 100).toFixed(1)}% × 50%) × 3 = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`
-        : `${label} + §13②(대도시 법인) 동시 적용: (${(basicRate * 100).toFixed(1)}% - 2%) × 3 = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`,
+        ? `${label} + §13②(대도시 법인) 동시 적용: (${ratePercentText(basicRate)} × 50%) × 3 = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`
+        : `${label} + §13②(대도시 법인) 동시 적용: (${ratePercentText(basicRate)} - 2%) × 3 = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`,
     };
   }
 
@@ -227,8 +228,8 @@ export function applySpecialRate(
     rateMode: "special_rate_solo",
     legalBasis,
     message: isOnerousHousing
-      ? `${label} (유상거래 주택 §11①8): ${(basicRate * 100).toFixed(1)}% × 50% = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`
-      : `${label}: ${(basicRate * 100).toFixed(1)}% - 2% = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`,
+      ? `${label} (유상거래 주택 §11①8): ${ratePercentText(basicRate)} × 50% = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`
+      : `${label}: ${ratePercentText(basicRate)} - 2% = ${(appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`,
   };
 }
 
