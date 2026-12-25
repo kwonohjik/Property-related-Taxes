@@ -94,7 +94,7 @@ export function appurtenantCardHouseHoldingMonths(
  */
 export function appurtenantCardTable2HoldingMonths(...args: Parameters<typeof appurtenantCardHouseHoldingMonths>): number {
   const [v, transferDate, , cardAcquisitionDate] = args;
-  const donorDate = v?.houseSpouseCarryover?.donorAcquisitionDate;
+  const donorDate = v?.houseSpouseGift?.donorAcquisitionDate;
   if (!v || !donorDate) return appurtenantCardHouseHoldingMonths(...args);
   const h = calculateHoldingPeriod(donorDate, transferDate);
   return appurtenantCardHouseHoldingMonths({ ...v, houseAcquisitionDate: donorDate }, transferDate, h.years * 12 + h.months, cardAcquisitionDate);

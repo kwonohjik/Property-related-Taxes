@@ -11,7 +11,7 @@ import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption";
 import { isLthdTable2SubjectAsset, resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
 import { LTHD_TABLE2_UNSUPPORTED_NOTICE, resolveLthdTable2Era, table2HoldingRateAt } from "./data/lthd-table2-era";
 import { giftTable2PriorResidenceNotice } from "./one-house/gift-table2-notice";
-import { resolveRateResidenceMonths, spouseResidenceBlankText, withSpouseResidenceIfLived } from "./one-house/spouse-carryover-residence";
+import { resolveRateResidenceMonths, spouseResidenceBlankTextOf, withSpouseResidenceIfLived } from "./one-house/spouse-carryover-residence";
 import { calcLongTermHoldingDeduction } from "./transfer-tax-lthd";
 import { landPartPriorResidenceNotice } from "./transfer-split-land-residence-notice";
 import { landHoldingResidenceCapNotice } from "./transfer-land-holding-residence-notice";
@@ -204,7 +204,7 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
   if (giftTable2Notice) a.warnings.push(giftTable2Notice);
   // 배우자 이월과세 — 미답인 개월을 채우면 공제가 커질 수 있다. 거주 2년 미만이라 표1인 경우는 위 고지가 같은 사실을 말하므로 되풀이하지 않는다.
   if (spouseMayIncrease && (meetsTable2Residence || !giftTable2Notice))
-    a.warnings.push(spouseResidenceBlankText(exemptionJudgeInput.giftHouseholdBasis, exemptionJudgeInput.carryoverRateResidenceIfLived?.building === 0));
+    a.warnings.push(spouseResidenceBlankTextOf(exemptionJudgeInput));
 
   return { longTermHoldingDeduction, longTermHoldingRate, lthd982Echo, rental97LthdDetail };
 }

@@ -136,12 +136,21 @@ const LONG_RESIDENCE_REASON_TEXT: Record<LongResidenceReason, string> = {
 const EXCLUDED_LAND_SENTENCE =
   "1세대1주택 비과세 보유요건(소득세법 시행령 §154①)을 채우지 못한 부수토지의 양도소득금액에서는 빼지 않았습니다. 그 토지에 이 공제가 닿는지 정해지지 않아 확인이 필요합니다. ";
 
+/** 같은 주택의 다른 지분에서는 빼지 않았을 때 적용 고지 뒤에 붙인다 */
+const shortResidenceSharesSentence = (labels: readonly string[]): string => {
+  const names = labels.filter(Boolean).join(", ");
+  return (
+    `상속·증여받은 지분${names && `(${names})`}은 본인이 거주한 기간만으로는 10년이 되지 않아 그 양도소득금액에서는 빼지 않았습니다. ` +
+    "상속·증여 전에 같은 세대로 거주한 기간을 더하는지 정해지지 않아 확인이 필요합니다. "
+  );
+};
+
 /**
  * 장기거주주택 기본공제 판정의 고지 — 단건 · 겸용은 `amendment2027Notices`가, 다건은 집계가 싣는다.
  * 다건은 자산마다 금액을 모른 채 부르므로 싣지 않고, 집계가 신고 전체 금액으로 싣는다. 뺀 금액이 없으면 고지하지 않는다.
  */
 export function longResidenceNotices(v: LongResidenceOutcome, hasTaxCreditReduction: boolean): Amendment2027Notice[] {
-  if (v.applied) return v.amount ? [longResidenceAppliedNotice(v.amount, hasTaxCreditReduction, v.excludedLand === true)] : [];
+  if (v.applied) return v.amount ? [longResidenceAppliedNotice(v, v.amount, hasTaxCreditReduction)] : [];
   return [
     {
       id: "basic_deduction",
@@ -156,14 +165,15 @@ export function longResidenceNotices(v: LongResidenceOutcome, hasTaxCreditReduct
 }
 
 /** 초과분을 뺀 결과의 고지 */
-function longResidenceAppliedNotice(amount: number, hasTaxCreditReduction: boolean, excludedLand: boolean): Amendment2027Notice {
+function longResidenceAppliedNotice(v: LongResidenceOutcome, amount: number, hasTaxCreditReduction: boolean): Amendment2027Notice {
   return {
     id: "basic_deduction_applied",
     tag: CHECK_TAG,
     label: "장기거주 1세대1주택 기본공제 적용",
     text:
       `${LONG_RESIDENCE_RULE}요건에 모두 해당한다고 답해 연 250만원을 넘는 ${amount.toLocaleString("ko-KR")}원을 그 주택의 양도소득금액에서 더 뺐습니다. ` +
-      (excludedLand ? EXCLUDED_LAND_SENTENCE : "") +
+      (v.excludedLand ? EXCLUDED_LAND_SENTENCE : "") +
+      (v.shortResidenceShares ? shortResidenceSharesSentence(v.shortResidenceShares) : "") +
       "1세대1주택·특수관계인의 범위와 거주기간 계산 방법을 정하는 시행령은 아직 공포되지 않았으므로 신고 전에 확인하세요." +
       (hasTaxCreditReduction
         ? " 감면세액 산식(소득세법 §90①)의 기본공제에는 연 250만원을 넘는 금액을 넣지 않되 감면세액이 산출세액에 감면율을 곱한 금액을 넘지 않게 했습니다 — 이에 관한 해석례는 아직 없습니다."

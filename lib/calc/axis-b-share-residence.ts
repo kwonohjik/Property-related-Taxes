@@ -87,11 +87,10 @@ const primaryPriorFactsOf = (primary: AssetForm): PrimaryPriorFacts => {
   return { donorRelation: spouse && "spouse", sameHousehold: !!spouse, householdStart: spouse?.householdStart, giftDate: spouse?.gift, months: parsePriorResidenceMonths(primary.carryover?.donorPriorHouseholdResidenceMonths) };
 };
 
-/** 첫 카드가 배우자에게 증여받은 지분일 때, 그 전부터 본인이 보유한 다른 지분에 더해지는 증여 전 거주 중 가장 긴 개월 — 장기거주 기본공제 질문의 거주 10년 범위가 읽는다. */
-export function earlierSharePriorResidence(form: Pick<TransferFormData, "assets">): number {
-  const facts = primaryPriorFactsOf(form.assets[0]);
-  const startOf = (a: AssetForm) => (a.acquisitionCause === "carryover_gift" ? (spouseGiftShare(a)?.gift ?? "") : redevAptHoldingStartDate(a));
-  return Math.max(0, ...form.assets.slice(1).map((a) => primaryPriorResidenceForShare(facts, startOf(a)).certain));
+/** 첫 카드가 배우자에게 증여받은 지분일 때, 그 전부터 본인이 보유한 지분 `a`에 더해지는 증여 전 거주 개월 — 장기거주 기본공제 질문의 거주 10년 범위가 읽는다. */
+export function earlierSharePriorResidence(a: AssetForm, primary: AssetForm): number {
+  const start = a.acquisitionCause === "carryover_gift" ? (spouseGiftShare(a)?.gift ?? "") : redevAptHoldingStartDate(a);
+  return primaryPriorResidenceForShare(primaryPriorFactsOf(primary), start).certain;
 }
 
 function startsLaterThanPrimary(a: AssetForm, primary: AssetForm): boolean {

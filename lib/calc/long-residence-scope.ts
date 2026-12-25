@@ -6,7 +6,8 @@
  */
 import { amendment2027FormFacts } from "./amendment-2027-form-facts";
 import { heldRightsForEngine, soleHouseFactsOfCard } from "./house-count-inputs-scope";
-import { earlierSharePriorResidence } from "./axis-b-share-residence";
+import { axisBEffectiveAsset } from "./axis-b-effective-asset";
+import { earlierSharePriorResidence, shareRedevResidenceSplit } from "./axis-b-share-residence";
 import { isFullFractionalBundle } from "./transfer-tax-api-asset-basics";
 import { getOwnershipRatio } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { effectiveBundledSaleMode } from "./bundled-sale-mode";
@@ -64,19 +65,32 @@ function othersOwnOf(form: TransferFormData, asset: TransferFormData["assets"][n
   return share || part ? { share, ...(part ? { part } : {}) } : undefined;
 }
 
+/**
+ * 본인의 거주 개월 — 지분으로 나눠 취득한 주택은 가장 긴 지분의 값이다(어느 지분이든 10년이 되면 묻는다 · 카드 순서와 무관하다).
+ * 지분 카드는 첫 카드의 거주를 승계하고, 첫 카드가 배우자에게 증여받은 지분이면 그 전부터 보유한 지분은 더 길다. 재개발 완공주택은 카드마다 종전 · 신축주택 거주를 따로 받는다.
+ */
+function longestResidenceMonths(form: TransferFormData, assetIndex: number, inputMonths: number): number {
+  const monthsOf = (asset: TransferFormData["assets"][number], inherited: number, share?: ReturnType<typeof shareRedevResidenceSplit>): number => {
+    const propertyType = primaryEnginePropertyType(asset);
+    const redevelopment = propertyType === "redevelopment_apt" ? { ...buildRedevelopmentPayload(asset), ...(share && { priorHouseResidenceMonths: share.priorHouseResidenceMonths }) } : undefined;
+    return longResidenceMonthsOf({ propertyType, residencePeriodMonths: inherited, redevelopment: redevelopment as unknown as TransferTaxInput["redevelopment"] });
+  };
+  if (!isFullFractionalBundle(form.assets, form.assetSplitMode)) return monthsOf(form.assets[assetIndex], inputMonths);
+  return Math.max(
+    ...form.assets.map((raw, i) => {
+      const asset = axisBEffectiveAsset(form, i);
+      return i === 0 ? monthsOf(asset, inputMonths) : monthsOf(asset, inputMonths + earlierSharePriorResidence(raw, form.assets[0]), shareRedevResidenceSplit(asset));
+    }),
+  );
+}
+
 export function longResidenceScope(form: TransferFormData): LongResidenceScope | undefined {
   const rows = amendment2027FormFacts(form);
   const assetIndex = rows.findIndex(({ facts, isMixedHead }) => facts.isOneHouse || isMixedHead);
   if (assetIndex < 0) return undefined;
   const { facts } = rows[assetIndex];
   const asset = form.assets[assetIndex];
-  const propertyType = primaryEnginePropertyType(asset);
-  // 지분 분할의 첫 카드가 배우자에게 증여받은 지분이면 그 전부터 보유한 지분의 거주는 더 길다 — 어느 지분이든 10년이 되면 묻는다.
-  const residenceMonths = longResidenceMonthsOf({
-    propertyType,
-    residencePeriodMonths: facts.residenceMonths ?? 0,
-    redevelopment: propertyType === "redevelopment_apt" ? (buildRedevelopmentPayload(asset) as unknown as TransferTaxInput["redevelopment"]) : undefined,
-  }) + (isFullFractionalBundle(form.assets, form.assetSplitMode) ? earlierSharePriorResidence(form) : 0);
+  const residenceMonths = longestResidenceMonths(form, assetIndex, facts.residenceMonths ?? 0);
   const price = housePriceOf(form, assetIndex);
   if (
     facts.transferDate < LONG_RESIDENCE_DEDUCTION_FROM ||

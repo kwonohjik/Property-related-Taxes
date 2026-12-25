@@ -12,6 +12,8 @@ import { aggregateSplitContextOf } from "./transfer-tax-aggregate-group-tax";
 import { parseRatesFromMap } from "./transfer-tax-helpers";
 import { aptIncomeBesideSettlement, settlementPartIncome } from "./transfer-tax-redevelopment-settlement";
 import { toHouseVerdict } from "./transfer-tax-one-house-unit";
+import { longResidenceNotices, mergeAmendment2027Notices, type Amendment2027Notice } from "./data/amendment-2027-notice";
+import { labeledReliefNotices } from "./transfer-surcharge-relief";
 import { bucketsOfRecord } from "./transfer-tax-aggregate-reduction-per-clause";
 import type { TransferTaxInput } from "./types/transfer.types";
 import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
@@ -81,6 +83,21 @@ function outcomeWithoutHouseIncome(records: readonly AssetRecord[], incomes: rea
   const verdict = lands.map((i) => records[i].result.longResidenceDeduction).find((v) => v) ?? unitHouseVerdict(records);
   const excluded = lands.filter((i) => isExcludedLandCard(records[i], records));
   return verdict && longResidenceOutcome(verdict, { amount: 0, excludedLandIncome: excluded.reduce((s, i) => s + incomes[i], 0), general: excluded.reduce((s, i) => s + general[i], 0), used });
+}
+
+/** 한 주택을 나눠 취득해 모두 양도한 지분 중 본인 거주만으로는 10년이 되지 않는 카드인가 */
+const isShortResidenceShare = (r: AssetRecord): boolean =>
+  r.item.soleSplitAcquisition === true && r.result.longResidenceDeduction?.reasons.includes("residence_period") === true;
+
+/**
+ * 신고 전체의 개정 고지 — 자산별 고지에 장기거주 기본공제의 결론을 더한다. 다른 지분에서 초과분을 뺐으면 그 결론의 고지가 빼지 않은 지분도 함께 적으므로
+ * 그 지분의 «250만원으로 계산했다» 고지는 싣지 않는다. 다른 주택의 사유는 남긴다.
+ */
+export function aggregateLawChangeNotices(records: readonly AssetRecord[], outcome: LongResidenceOutcome | undefined, hasTaxCreditReduction: boolean): Amendment2027Notice[] | undefined {
+  const own = labeledReliefNotices(records);
+  if (!outcome) return mergeAmendment2027Notices(own);
+  const kept = outcome.shortResidenceShares ? own.map((list, i) => (isShortResidenceShare(records[i]) ? list?.filter((n) => n.id !== "basic_deduction") : list)) : own;
+  return mergeAmendment2027Notices([...kept, longResidenceNotices(outcome, hasTaxCreditReduction)]);
 }
 
 export interface AllocatedBasic {
@@ -165,7 +182,8 @@ export function withLongResidenceExcess(
       used: annualUsed,
     },
   );
-  return { allocatedBasic, partBasic, excess, partExcess, outcome };
+  const shortShares = records.filter(isShortResidenceShare).map((r) => r.item.propertyLabel ?? "");
+  return { allocatedBasic, partBasic, excess, partExcess, outcome: outcome.amount && shortShares.length > 0 ? { ...outcome, shortResidenceShares: [...new Set(shortShares)] } : outcome };
 }
 
 /**

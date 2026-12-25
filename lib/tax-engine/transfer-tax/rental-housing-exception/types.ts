@@ -452,6 +452,6 @@ export type RentalHousingExceptionResult = {
   followsHouseVerdict?: true;
   /** [표시 전용] 배우자 이월과세 — 거주기간별 공제율에 증여 전 거주를 더했을 때만(`CarryoverScenarioADetail.spouseResidence`와 같은 뜻 · 이 경로의 결과에는 이월과세 상세가 없다) */
   spouseResidence?: SpouseResidenceEcho;
-  /** 배우자 이월과세를 적용한 계산인가 — 함께 양도한 부수토지 카드의 표2 보유·거주기간이 읽는다(`houseSpouseCarryover`). 세액 무영향 */
+  /** 배우자 이월과세를 적용한 계산인가 — 함께 양도한 부수토지 카드의 표2 보유·거주기간이 읽는다(`houseSpouseGift`). 세액 무영향 */
   spouseCarryoverApplied?: true;
 };

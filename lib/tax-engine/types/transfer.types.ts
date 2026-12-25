@@ -1957,10 +1957,12 @@ export interface TransferTaxInput {
     /** 짝 주택이 이월과세 §97의2②2호로 배제됐는가 — 부수토지도 따른다(F-13 Q-4) */
     carryoverOneHouseExcluded: boolean;
     /**
-     * 짝 주택(건물)이 배우자에게 증여받아 이월과세를 **적용한** 계산인가 — 표2의 보유·거주기간을 그 배우자가 주택을 취득한 날부터 센다(사전-2022-법규재산-0523 · 법 §95④ 단서).
-     * 카드의 표2 보유연수는 이 날부터 세고, 카드 자신도 이월과세를 적용하면 증여 전 거주를 더한다(`spouse-carryover-residence.ts`). 세율 기산(`houseAcquisitionDate`)은 바꾸지 않는다.
+     * 짝 주택(건물)을 배우자에게 증여받았는가 — 증여 전 같은 세대 거주(`priorResidenceMonths`)는 짝 주택의 이월과세 적용 여부와 무관한 세대의 사실이다. 카드의 표2 대상 판정에 더하고,
+     * 카드 자신이 이월과세를 적용하면 거주기간별 공제율에도 더한다(사전-2022-법규재산-0523 「해당 지분」 · `spouse-carryover-residence.ts`).
+     * - `donorAcquisitionDate`: 짝 주택이 이월과세를 **적용한** 계산일 때만 — 카드의 표2 보유연수를 이날부터 센다(법 §95④ 단서). 세율 기산(`houseAcquisitionDate`)은 바꾸지 않는다.
+     * - `maxPriorResidenceMonths`: 짝 주택이 미적용이고 개월이 미답일 때만 — 칸의 상한. 카드가 확인 필요를 고지한다(적용한 짝 주택은 주택 카드가 고지한다).
      */
-    houseSpouseCarryover?: { donorAcquisitionDate: Date; giftDate: Date; priorResidenceMonths: number };
+    houseSpouseGift?: { giftDate: Date; priorResidenceMonths: number; donorAcquisitionDate?: Date; maxPriorResidenceMonths?: number };
     /**
      * 짝 주택의 장특 표2 「1주택」 축(주택 수 제외 반영 후 1주택 ∨ §155 의제 — `lthdTable2OneHouseAxis`).
      * 부수토지 카드는 자기 원시 주택 수(주 자산 주택 수 복제본)가 아니라 이 값으로 표2 대상을 본다(S08-5 —

@@ -6,6 +6,7 @@
  */
 import { earlierSharePrior } from "@/lib/api/transfer-tax-schema-household-refines";
 import { isLthdTable2HoldingOnlyEra, table2ResidencePct } from "@/lib/tax-engine/data/lthd-table2-era";
+import { spouseCarryoverRateResidence } from "@/lib/tax-engine/one-house/spouse-carryover-residence";
 import type { AggregateTransferResult, TransferTaxItemInput } from "@/lib/tax-engine/types/transfer-aggregate.types";
 
 type ShareFacts = Parameters<typeof earlierSharePrior>[0];
@@ -28,7 +29,10 @@ export function earlierShareResidenceNotices(
     const oneHouse = p.isPartialExempt === true || p.rentalHousingApplied === true || (item.isOneHousehold && item.householdHousingCount === 1);
     if (p.isExempt || !oneHouse || p.longTermHoldingDeduction <= 0) continue;
     const pct = (months: number) => table2ResidencePct(Math.floor(months / 12));
-    if (pct(item.residencePeriodMonths + possible - certain) <= pct(item.residencePeriodMonths)) continue;
+    // 이 지분도 배우자 이월과세를 적용했으면 공제율에는 이 지분의 증여 전 거주도 들어간다.
+    const carriedOver = p.carryoverTaxationDetail?.adoptedScenario === "A" || p.rentalHousingExceptionDetail?.spouseCarryoverApplied === true;
+    const own = item.residencePeriodMonths + ((carriedOver && item.carryoverTaxation && spouseCarryoverRateResidence(item, item.carryoverTaxation)?.building) || 0);
+    if (pct(own + possible - certain) <= pct(own)) continue;
     out.push(
       `[${c.assetLabel || c.assetId}] 확인 필요: 첫 번째 카드(배우자에게 증여받은 지분)의 「증여 전 동일세대 거주기간」은 개월 수뿐이라 이 지분을 취득한 뒤의 거주인지 알 수 없습니다. ` +
         `${certain > 0 ? `확실한 ${certain}개월만 이 지분의 거주기간에 더했습니다` : "이 지분의 거주기간에는 더하지 않았습니다"}. ` +

@@ -59,18 +59,24 @@ export function spouseCarryoverRateResidence(
   landStart?: Date,
 ): CarryoverRateResidence | undefined {
   // 함께 양도한 부수토지 카드 — 거주는 짝 주택의 사실이다. 이 토지도 배우자에게 증여받아 이월과세를 적용할 때 그 토지 보유기간으로 상한해 더한다(한 자산의 토지 파트와 같은 값).
-  const house = raw.appurtenantHouseVerdict?.houseSpouseCarryover;
-  if (house && ct.donorRelation === "spouse") {
-    const months = Math.min(house.priorResidenceMonths, maxPriorResidenceMonthsBetween(ct.donorAcquisitionDate, house.giftDate));
-    return months > 0 ? { building: months, land: months } : undefined;
-  }
+  const house = raw.appurtenantHouseVerdict?.houseSpouseGift;
+  if (house && ct.donorRelation === "spouse") return landCardRateResidence(ct, house.giftDate, house.priorResidenceMonths);
   return rateResidenceOf(raw, ct, landStart, giftHouseholdPriorResidenceMonths(carryoverGiftHouseholdBasis(ct, true)));
 }
 
 /** 「증여 전 동일세대 거주기간」이 미답일 때 — 세대 보유 시작일부터 증여 등기접수일까지 전부 거주했다고 가정한 위 개월(고지의 반사실 전용). 답했으면 undefined. */
 export function spouseCarryoverRateResidenceIfLived(raw: RateResidenceRaw, ct: CarryoverCt, landStart?: Date): CarryoverRateResidence | undefined {
+  // 부수토지 카드 — 미답인 칸은 짝 주택 카드에 있다. 짝 주택이 이월과세를 적용했으면 그 카드가 고지하므로 상한이 실려 오지 않는다.
+  const house = raw.appurtenantHouseVerdict?.houseSpouseGift;
+  if (house?.maxPriorResidenceMonths !== undefined && ct.donorRelation === "spouse") return landCardRateResidence(ct, house.giftDate, house.maxPriorResidenceMonths);
   const basis = carryoverGiftHouseholdBasis(ct, true);
   return giftPriorResidenceUnanswered(basis) ? rateResidenceOf(raw, ct, landStart, giftHouseholdMaxPriorResidenceMonths(basis)) : undefined;
+}
+
+/** 부수토지 카드 — 짝 주택의 증여 전 거주를 이 토지의 (증여한 배우자) 보유기간으로 상한한다. */
+function landCardRateResidence(ct: Pick<CarryoverCt, "donorAcquisitionDate">, houseGiftDate: Date, priorMonths: number): CarryoverRateResidence | undefined {
+  const months = Math.min(priorMonths, maxPriorResidenceMonthsBetween(ct.donorAcquisitionDate, houseGiftDate));
+  return months > 0 ? { building: months, land: months } : undefined;
 }
 
 function rateResidenceOf(raw: RateResidenceRaw, ct: CarryoverCt, landStart: Date | undefined, months: number): CarryoverRateResidence | undefined {
@@ -82,10 +88,12 @@ function rateResidenceOf(raw: RateResidenceRaw, ct: CarryoverCt, landStart: Date
 
 /** 위 가정을 넣은 입력 — 장기보유특별공제를 다시 계산해 미답이 공제액을 가르는지 본다(파트마다 이월과세 적용 여부와 통칙 95-0…1이 달라 개월 비교로는 가를 수 없다). 답했으면 undefined. */
 export function withSpouseResidenceIfLived(input: TransferTaxInput): TransferTaxInput | undefined {
-  const { carryoverRateResidenceIfLived: lived, giftHouseholdBasis: basis } = input;
+  const { carryoverRateResidenceIfLived: lived, giftHouseholdBasis: basis, appurtenantHouseVerdict: verdict } = input;
   if (!lived || !basis) return undefined;
+  const house = verdict?.houseSpouseGift;
   return {
     ...input,
+    ...(verdict && house ? { appurtenantHouseVerdict: { ...verdict, houseSpouseGift: { ...house, priorResidenceMonths: house.maxPriorResidenceMonths ?? house.priorResidenceMonths } } } : {}),
     carryoverRateResidence: lived,
     carryoverRateResidenceIfLived: undefined,
     giftHouseholdBasis: { ...basis, priorHouseholdResidenceMonths: giftHouseholdMaxPriorResidenceMonths(basis), priorHouseholdResidencePartial: undefined },
@@ -131,13 +139,18 @@ export function spouseCarryoverResidenceBlankNotice(a: {
   return pct(a.rateMonths + more) > pct(a.rateMonths) ? spouseResidenceBlankText(basis) : undefined;
 }
 
-/** 위 고지 문장 — `landOnly`는 토지·건물 파트 중 토지에만 이월과세가 적용된 경우다. */
-export function spouseResidenceBlankText(basis: GiftHouseholdBasis | undefined, landOnly = false): string {
+/** 위 고지 문장 — 일반 · §155⑳ 경로. 토지·건물 파트 중 토지에만 이월과세가 적용됐거나 짝 주택은 미적용인 부수토지 카드면 토지로 적는다. */
+export function spouseResidenceBlankTextOf(input: Pick<TransferTaxInput, "giftHouseholdBasis" | "carryoverRateResidenceIfLived" | "appurtenantHouseVerdict">): string {
+  const isLandCard = input.appurtenantHouseVerdict !== undefined;
+  return spouseResidenceBlankText(input.giftHouseholdBasis, isLandCard || input.carryoverRateResidenceIfLived?.building === 0, isLandCard ? "주택 카드의 " : "");
+}
+
+function spouseResidenceBlankText(basis: GiftHouseholdBasis | undefined, landOnly = false, fieldOwner = ""): string {
   const counted = giftHouseholdPriorResidenceMonths(basis);
   return (
     `확인 필요: 배우자에게 증여받아 이월과세가 적용된 ${landOnly ? "토지는" : "주택은"} 표2의 거주기간을 그 배우자가 ${landOnly ? "토지를" : "주택을"} 취득한 날부터 셉니다(${SPOUSE_CARRYOVER_RESIDENCE_RULING}). ` +
     (counted > 0
       ? `「증여 전 동일세대 거주기간」이 비어 있어 첫 번째 지분 카드의 거주 구간에서 센 ${counted}개월만 더했습니다. 증여 전 같은 세대로 이 집에 거주한 전체 개월 수를 입력하세요.`
-      : "「증여 전 동일세대 거주기간」이 비어 있어 증여 등기접수일 이후 거주만으로 계산했습니다. 증여 전 같은 세대로 이 집에 거주한 기간이 있으면 그 개월 수를, 없으면 0을 입력하세요.")
+      : `${fieldOwner}「증여 전 동일세대 거주기간」이 비어 있어 증여 등기접수일 이후 거주만으로 계산했습니다. 증여 전 같은 세대로 이 집에 거주한 기간이 있으면 그 개월 수를, 없으면 0을 입력하세요.`)
   );
 }

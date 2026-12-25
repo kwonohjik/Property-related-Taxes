@@ -59,7 +59,7 @@ import { buildRentalLthdParts } from "./transfer-tax-rental-housing-lthd-parts";
 import { rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
 import { pushRentalLthdDisplaySteps } from "./transfer-tax-rental-housing-lthd-parts";
 import { resolveExemptionRequirementResidenceMonths } from "./one-house/residence-months";
-import { resolveRateResidenceMonths, spouseResidenceBlankText, spouseResidenceEchoOf, withSpouseResidenceIfLived } from "./one-house/spouse-carryover-residence";
+import { resolveRateResidenceMonths, spouseResidenceBlankTextOf, spouseResidenceEchoOf, withSpouseResidenceIfLived } from "./one-house/spouse-carryover-residence";
 import {
   rentalResidenceProvisoLabel,
   rentalResidenceProvisoNotice,
@@ -582,15 +582,16 @@ export function runRentalHousingExceptionStep(
   const fullyExempt = totalTaxableIncomeBeforeDeduction === 0 && !(unitShare !== undefined && rhe.scenarioId === "RH-A2");
   // 해석 (5) 구주택 멸실·신축 통산 — 이 경로는 파트별 세율 판정을 거치지 않으므로(`partRateBasisApplied !== true`) 통산이 세율에 반영되지 않았다는 확인 필요를 낸다(세액 불변).
   const rebuildNotice = landRebuildNoticeOf(effectiveInput, splitDetail) ?? undefined;
-  // 배우자 이월과세 — 「증여 전 동일세대 거주기간」이 미답이고 전부 거주했다고 가정하면 과세표준이 준다(일반 경로와 같은 고지 — B의 보고 공제액은 표1 몫이라 과세표준으로 비교한다). 짝 주택이 이미 고지한 부수토지 카드에는 싣지 않는다.
-  const lived = card || fullyExempt ? undefined : withSpouseResidenceIfLived(effectiveInput);
+  // 배우자 이월과세 — 「증여 전 동일세대 거주기간」이 미답이고 전부 거주했다고 가정하면 과세표준이 준다(일반 경로와 같은 고지 — B의 보고 공제액은 표1 몫이라 과세표준으로 비교한다). 부수토지 카드는 짝 주택이 미적용이라 고지하지 않은 때만이다.
+  const lived = fullyExempt ? undefined : withSpouseResidenceIfLived(effectiveInput);
   const livedResult = lived && runRentalHousingExceptionStep({
     ...args, effectiveInput: lived, steps: [], unmetOut: undefined,
+    ...(card?.livedLthdParts ? { appurtenantCardPhrp: { ...card, lthdParts: card.livedLthdParts, livedLthdParts: undefined } } : {}),
     splitDetail: splitDetail && { ...splitDetail, land: { ...splitDetail.land }, building: { ...splitDetail.building } },
   });
   const spouseBlankNotice =
     livedResult && livedResult.taxBase < rheTaxBase
-      ? spouseResidenceBlankText(effectiveInput.giftHouseholdBasis, lived.carryoverRateResidence?.building === 0)
+      ? spouseResidenceBlankTextOf(effectiveInput)
       : undefined;
   const spouseResidence = spouseResidenceEchoOf(effectiveInput, "building");
   return {
@@ -611,7 +612,7 @@ export function runRentalHousingExceptionStep(
       ? {
           warnings: card
             // 부수토지 카드 — 카드 고지만(짝 주택이 이미 낸 판정·중과 장특 배제·B 중과 문장은 주택 문구라 싣지 않는다 · `appurtenant-card-phrp.ts`).
-            ? [card.notice, ...card.cardNotices, reductionNotice, deductionOrderNotice, lthdNotice, periodPendingNotice, table2ReadingNotice, highValueExcessNotice, laterLandNotice, rebuildNotice]
+            ? [card.notice, ...card.cardNotices, reductionNotice, deductionOrderNotice, lthdNotice, periodPendingNotice, table2ReadingNotice, highValueExcessNotice, laterLandNotice, rebuildNotice, spouseBlankNotice]
               .filter((x): x is string => x !== undefined)
             : [
             phrp154_10Notice,

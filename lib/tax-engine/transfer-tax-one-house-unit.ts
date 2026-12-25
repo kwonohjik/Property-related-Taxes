@@ -21,6 +21,7 @@ import {
   landOnlyHouseholdMergeDate,
 } from "./land-only-owner-household";
 import { carryoverGiftHouseholdBasis, giftHouseholdPriorResidenceMonths } from "./one-house/gift-household-basis";
+import { giftHouseholdMaxPriorResidenceMonths, giftPriorResidenceUnanswered } from "./one-house/gift-household-basis";
 import { countsFromSpouseAcquisition } from "./one-house/spouse-carryover-residence";
 import type { TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
 import type { TransferTaxItemInput } from "./types/transfer-aggregate.types";
@@ -133,20 +134,23 @@ function isHousePartialExempt(result: TransferTaxResult): boolean {
   return result.isPartialExempt === true || (rental?.applied === true && rental.scenarioId === "RH-A2");
 }
 
-/** 주택 카드(파트로 나눠 증여받았으면 건물)가 배우자 이월과세를 적용한 계산인가 — 부수토지 카드의 표2 보유·거주기간이 읽는 사실. 아니면 undefined. */
-function houseSpouseCarryoverOf(house: TransferTaxItemInput, result: TransferTaxResult): NonNullable<TransferTaxInput["appurtenantHouseVerdict"]>["houseSpouseCarryover"] {
-  const ct =
-    // §155⑳ 경로의 결과에는 이월과세 상세가 없어 표지로 본다.
-    result.carryoverTaxationDetail?.adoptedScenario === "A" || result.rentalHousingExceptionDetail?.spouseCarryoverApplied
-      ? (house.carryoverTaxation ?? house.buildingCarryoverTaxation)
-      : result.splitDetail?.building.carryover?.judgment === "applied"
-        ? house.buildingCarryoverTaxation
-        : undefined;
+/**
+ * 주택 카드(파트로 나눠 증여받았으면 건물)를 배우자에게 증여받았는가 — 부수토지 카드의 표2 보유·거주기간이 읽는 사실. 아니면 undefined.
+ * 증여 전 거주는 주택이 이월과세를 적용하지 않은 계산이어도 넘기고(토지만 적용될 수 있다), 보유 기산일은 적용한 계산일 때만 넘긴다.
+ */
+function houseSpouseGiftOf(house: TransferTaxItemInput, result: TransferTaxResult): NonNullable<TransferTaxInput["appurtenantHouseVerdict"]>["houseSpouseGift"] {
+  const ct = house.carryoverTaxation ?? house.buildingCarryoverTaxation;
   if (!ct || !countsFromSpouseAcquisition(house, ct)) return undefined;
+  const applied =
+    // §155⑳ 경로의 결과에는 이월과세 상세가 없어 표지로 본다.
+    result.carryoverTaxationDetail?.adoptedScenario === "A" ||
+    result.rentalHousingExceptionDetail?.spouseCarryoverApplied === true ||
+    result.splitDetail?.building.carryover?.judgment === "applied";
+  const basis = carryoverGiftHouseholdBasis(ct, true);
   return {
-    donorAcquisitionDate: ct.donorAcquisitionDate,
     giftDate: ct.giftRegistryDate,
-    priorResidenceMonths: giftHouseholdPriorResidenceMonths(carryoverGiftHouseholdBasis(ct, true)),
+    priorResidenceMonths: giftHouseholdPriorResidenceMonths(basis),
+    ...(applied ? { donorAcquisitionDate: ct.donorAcquisitionDate } : giftPriorResidenceUnanswered(basis) ? { maxPriorResidenceMonths: giftHouseholdMaxPriorResidenceMonths(basis) } : {}),
   };
 }
 
@@ -164,7 +168,7 @@ export function toHouseVerdict(
     isPartialExempt: isHousePartialExempt(result),
     houseAcquisitionDate: house.acquisitionDate,
     carryoverOneHouseExcluded: result.carryoverTaxationDetail?.exclusionReason === "one_house_exemption",
-    houseSpouseCarryover: houseSpouseCarryoverOf(house, result),
+    houseSpouseGift: houseSpouseGiftOf(house, result),
     oneHouseForTable2: result.lthdTable2OneHouseAxis === true || rentalA,
     houseTable2Subject: isLthdTable2SubjectAsset(house),
     // ⑳을 선언한 짝 주택이 임대주택을 세대 주택 수에 넣어 표1이 됐다(⑳ 불성립 STEP 0.96 · §89② 게이트 Q-9 · 명부 「장기임대」 행).

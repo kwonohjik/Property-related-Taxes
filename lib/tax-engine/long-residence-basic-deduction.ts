@@ -66,6 +66,8 @@ export interface LongResidenceOutcome extends LongResidenceVerdict {
   amount?: number;
   /** 비과세 보유요건을 채우지 못한 부수토지의 소득이 남았는데 거기서는 빼지 않았다 — 고지 문장용 */
   excludedLand?: true;
+  /** 초과분을 뺀 신고에서, 본인 거주만으로는 10년이 되지 않아 빼지 않은 같은 주택의 다른 지분(자산 이름) — 고지 문장용 */
+  shortResidenceShares?: string[];
 }
 
 /** 연간 기사용액의 상한 — 2027년부터 장기거주주택에 쓴 금액이 있으면 250만원을 넘는다. */
