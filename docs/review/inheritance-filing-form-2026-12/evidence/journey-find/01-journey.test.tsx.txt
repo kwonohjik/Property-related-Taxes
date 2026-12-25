@@ -1,0 +1,19 @@
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { cleanup } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { CHILD, SPOUSE, calc, cash, cells, installFetch, kindLine, land, sent, signLine, stepError } from "./harness";
+beforeEach(() => { installFetch(); sessionStorage.clear(); });
+afterEach(cleanup);
+const ADDR = { road: "서울특별시 종로구 세종대로 1", detail: "101호", jibun: "", building: "", lng: "", lat: "" };
+const base = { deathDate: "2026-03-05", decedentName: "홍길동", decedentResidentNumber: "400505-1234567", decedentAddress: ADDR, heirs: [SPOUSE, CHILD] as never, estateItems: [land(5e9)] };
+const dump = (n: string) => console.log(`## ${n}\n오류:${stepError()}\n${JSON.stringify(cells(), null, 0)}\n구분:${kindLine()}\n서명:${signLine()}\n주석:${document.querySelector("[data-testid='ff9-filing-annotations']")?.textContent}`);
+describe("journey", () => {
+  it("J1 기본", async () => { await calc(base); dump("기본"); }, 60000);
+  it("J2 비거주자", async () => { await calc({ ...base, decedentType: "non_resident" }); dump("비거주자"); }, 60000);
+  it("J3 기한후신고 2026-11-10", async () => { await calc({ ...base, isFiledOnTime: false, lateFilingDate: "2026-11-10" }); dump("기한후"); console.log(JSON.stringify(sent[0].body.filingPenalty)); }, 60000);
+  it("J4 연부연납", async () => { await calc({ ...base, installmentEnabled: true, installmentYears: "10" }); dump("연부연납"); }, 60000);
+  it("J5 물납+분납", async () => { await calc({ ...base, splitPaymentEnabled: true, paymentInKindEnabled: true, paymentInKindRequestedAmount: "100,000,000" }); dump("물납+분납"); }, 60000);
+  it("J6 과소신고", async () => { await calc({ ...base, isUnderReported: true, originalFiledTax: "100,000,000" }); dump("과소신고"); }, 60000);
+});

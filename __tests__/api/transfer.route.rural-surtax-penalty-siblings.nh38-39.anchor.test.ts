@@ -80,7 +80,7 @@ describe("NH-38 겸용 route", () => {
     expect(t.ruralSurtax).toBe(1_064_086);
     expect(t.penaltyTax).toBe(0); // 소득세 완납(manual 0)
     const expected = lateOf(1_064_086, "2024-05-31", "2024-12-31");
-    expect(expected).toBe(49_863); // 1,064,086 × 213일 × 0.022% = 49,863.07
+    expect(expected).toBe(50_097); // 1,064,086 × 214일(2024-06-01 ~ 12-31) × 0.022% = 50,097.16
     expect(t.ruralSurtaxDelayedPenalty.penalty).toBe(expected);
     expect(t.totalPayable).toBe(plain.json.data.result.total.totalPayable + expected);
   });

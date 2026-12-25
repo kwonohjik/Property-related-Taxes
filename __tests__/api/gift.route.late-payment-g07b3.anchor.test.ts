@@ -166,12 +166,12 @@ describe("B3-P2 route 관통 — ⑫가 strip 하면 RED", () => {
     const late = await post(LATE_BODY);
 
     expect(none.latePaymentPenalty ?? 0).toBe(0);
-    // 미납 1억 × 99일 × 0.022%
-    expect(late.latePaymentPenalty).toBe(2_178_000);
-    expect(late.latePaymentPenaltyDetail!.elapsedDays).toBe(99);
+    // 미납 1억 × 100일(5/1 ~ 8/8, 납부일 포함) × 0.022%
+    expect(late.latePaymentPenalty).toBe(2_200_000);
+    expect(late.latePaymentPenaltyDetail!.elapsedDays).toBe(100);
     // 결정세액은 불변, 총 납부세액만 늘어난다
     expect(late.finalTax).toBe(none.finalTax);
-    expect(late.totalPayableWithPenalty).toBe(none.finalTax + 2_178_000);
+    expect(late.totalPayableWithPenalty).toBe(none.finalTax + 2_200_000);
   });
 
   it("B3-P2-2: 🔴 신고불성실과 **합산**된다 (두 축은 독립이다)", async () => {
@@ -181,7 +181,7 @@ describe("B3-P2 route 관통 — ⑫가 strip 하면 RED", () => {
       originalFiledTax: 25_000_000,
     });
     expect(both.underreportPenalty!).toBeGreaterThan(0);
-    expect(both.latePaymentPenalty).toBe(2_178_000);
+    expect(both.latePaymentPenalty).toBe(2_200_000);
     expect(both.totalPayableWithPenalty).toBe(
       both.finalTax + both.underreportPenalty! + both.latePaymentPenalty!,
     );
@@ -199,7 +199,7 @@ describe("B3-P2 route 관통 — ⑫가 strip 하면 RED", () => {
     const row = (r: Res) => r.besshi10Rows!.find((x) => x.number === "㊽")!;
     expect(row(none).display).toBe("dash");
     expect(row(late).display).toBe("amount");
-    expect(row(late).amount).toBe(2_178_000);
+    expect(row(late).amount).toBe(2_200_000);
   });
 
   it("B3-P2-5: 🔑 별지10호 ㊿ 항등식이 그대로 성립한다 (㊽ 가 산식에 들어 있다)", async () => {

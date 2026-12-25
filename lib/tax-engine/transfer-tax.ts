@@ -50,6 +50,7 @@ import { FB_LTHD_GAIN_CAP_SENTENCE } from "./transfer-tax-lthd-fb-latter";
 import { cbMixedSignLthdNotice } from "./nbl-confirm-notices";
 import { applyCommercialBuildingAndNblPart } from "./transfer-tax-commercial-nbl-part";
 import { oneHouseJudgmentWarnings } from "./transfer-tax-one-house-warnings";
+import { transferPenaltyNotices } from "./transfer-tax-penalty-format";
 import { appurtenantLand2xNotice } from "./transfer-reductions/new-housing-appurtenant-land-2x";
 import { meetsOneHouseHoldingResidence } from "./transfer-tax-exemption";
 import { resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
@@ -109,7 +110,8 @@ export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRates
       (reductions) => calculateTransferTaxCore(reductions ? { ...i, reductions } : i, rates, options, e),
       (x) => x.determinedTax + x.localIncomeTax + (x.ruralSurtax ?? 0),
     );
-  const r = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
+  const computed = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
+  const r = withNotices(computed, transferPenaltyNotices(computed));
   return echo.preDeemedPurchaseDetail ? { ...r, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : r;
 }
 
@@ -757,7 +759,7 @@ function calculateTransferTaxCore(
   return longResidenceDeduction ? { ...result, longResidenceDeduction } : result;
 }
 
-/** 조기 반환 결과에 고지를 덧붙인다 — 이미 실린 문구는 다시 싣지 않는다. */
+/** 결과에 고지를 덧붙인다 — 이미 실린 문구는 다시 싣지 않는다. */
 function withNotices(r: TransferTaxResult, notices: readonly string[]): TransferTaxResult {
   const fresh = notices.filter((n) => !(r.warnings ?? []).includes(n));
   return fresh.length > 0 ? { ...r, warnings: [...(r.warnings ?? []), ...fresh] } : r;

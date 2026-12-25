@@ -344,6 +344,9 @@
 
 ### G-03 — 납부지연가산세 경과일수가 「납부일 전날까지」가 아니라 납부일 당일까지 계산 — 전 건 1일 과다
 
+> **2026-12-25 정정** — 이 항목의 일괄 −1일 수정은 2026.6.30. 이전 납부분과 2027.1.1. 이후 기한분을 하루 적게 만들었다(아래 「정정 1」이 맞았다).
+> 지금은 `lib/tax-engine/late-payment-period.ts`가 끝일을 세 시기로 가른다(별지 제9호 리뷰 N-04).
+
 `lib/tax-engine/transfer-tax-penalty.ts:417` · 법령정합 · 축 `delayed-payment` · **3개 축이 독립 발견**(delayed-payment, stock-penalty, transfer-plumbing)
 
 **조문**: 국세기본법 제47조의4 제1항 제1호 (동일 문언: 같은 법 제47조의5 제1항 제2호)

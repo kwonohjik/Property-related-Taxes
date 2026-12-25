@@ -1,0 +1,34 @@
+import { it, vi } from "vitest";
+vi.setConfig({ testTimeout: 240000 });
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { calc, cells } from "./rh";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+const E8 = 100_000_000;
+const log = (...a: unknown[]) => console.log("RF2", ...a);
+it("적용제외 사유 × 2004 전 상속", async () => {
+  for (const dd of ["1999-03-03", "2002-09-03", "2005-03-15", "2013-08-20"])
+    for (const ex of ["ownership_dispute", "deduction_error", "supplementary_valuation", "corporate_adjustment"] as const) {
+      const x = await calc(dd, 30 * E8, "on_time", { isUnderReported: true, originalFiledTax: "133650000", underReportExclusion: ex });
+      log("제외", dd, ex, x.status, x.status === 200 ? cells(x) : (x as never as { err: string }).err, x.status === 200 ? JSON.stringify(x.warnings) : "");
+    }
+});
+it("⑧ 화면 검증이 옛 시기 가산세 입력을 막는가", async () => {
+  const kids = [{ id: "k1", relation: "child", name: "갑", birthDate: "1965-03-03" }];
+  for (const [dd, fp] of [
+    ["2013-08-20", { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 133650000 }],
+    ["2002-09-03", { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 133650000 }],
+    ["2011-02-10", { filingStatus: "late", statutoryDeadline: "2011-08-31", actualFilingDate: "2011-11-15" }],
+    ["2010-05-20", { filingStatus: "late", statutoryDeadline: "2010-11-30", actualFilingDate: "2010-12-28", priorAssessmentNotified: true }],
+    ["2016-04-05", { filingStatus: "on_time", unpaidTax: 250000000, paymentDeadline: "2016-10-31", actualPaymentDate: "2019-01-31", paidOnTimeThenRevalued: true }],
+    ["1999-03-03", { filingStatus: "on_time", unpaidTax: 40000000, paymentDeadline: "1999-09-03", actualPaymentDate: "1999-09-20" }],
+  ] as const) {
+    const input = { decedentType: "resident", deathDate: dd, estateItems: [{ id: "a1", category: "cash", name: "예금", marketValue: 30 * E8 }], preGiftsWithin10Years: [], heirs: kids, deductionInput: { heirs: kids }, creditInput: { isFiledOnTime: fp.filingStatus === "on_time" }, filingPenalty: fp };
+    let out: unknown;
+    try { out = validateInheritanceTaxInput(input as never); } catch (e) { out = "THROW " + String(e).slice(0, 200); }
+    log("⑧", dd, JSON.stringify(fp), "→", JSON.stringify(out));
+  }
+});

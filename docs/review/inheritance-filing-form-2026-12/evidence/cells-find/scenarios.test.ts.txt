@@ -1,0 +1,59 @@
+import { it, vi, describe } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run, check, fillTax } from "./lib";
+import type { Heir, PriorGift, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+const D = "2026-03-05";
+const S = { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01" } as Heir;
+const C = (i: number) => ({ id: `c${i}`, relation: "child", name: `자녀${i}`, birthDate: `198${i}-01-01` }) as Heir;
+const CO = { id: "co", relation: "corporate", name: "영리법인" } as Heir;
+const heirGift = (id: string, date: string, amt: number, ex: object = {}) => ({ giftDate: date, giftAmount: amt, giftTaxPaid: -1, doneeId: id, isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", ...ex }) as PriorGift;
+const corpGift = (date: string, amt: number) => ({ giftDate: date, giftAmount: amt, giftTaxPaid: 0, doneeId: "co", isHeir: false, beneficiaryType: "corporate" }) as PriorGift;
+const land = (id: string, v: number, al?: Record<string, number>, ex: object = {}) => ({ id, category: "real_estate_land", name: id, marketValue: v, ...(al ? { heirAllocations: Object.entries(al).map(([heirId, amount]) => ({ heirId, amount })) } : {}), ...ex }) as never;
+const base = (o: object): InheritanceTaxInput => {
+  const i = { decedentType: "resident", deathDate: D, funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: [], ...o } as InheritanceTaxInput;
+  i.preGiftsWithin10Years = fillTax(i.preGiftsWithin10Years, i.heirs);
+  i.deductionInput = { ...(i.deductionInput ?? {}), heirs: i.heirs } as never;
+  i.creditInput = { isFiledOnTime: true, ...(i.creditInput ?? {}), priorGifts: i.preGiftsWithin10Years } as never;
+  return i;
+};
+async function show(name: string, input: InheritanceTaxInput) {
+  const r = await run(input);
+  console.log(`\n### ${name}\n⑧=${r.v} status=${r.status}`);
+  if (!r.result) { console.log(JSON.stringify(r.json).slice(0, 500)); return; }
+  console.log(Object.entries(r.d!.values).filter(([k, v]) => v !== 0 || ["㉜", "㉘", "㊲"].includes(k)).map(([k, v]) => `${k}${v.toLocaleString()}`).join(" "));
+  const disp = [...r.d!.leftRows, ...r.d!.rightRows].filter((x) => ["㉙", "㉚", "㉛", "㉜", "㉝", "㉘", "㉟"].includes(x.number)).map((x) => `${x.number}:${x.display === "dash" ? "—" : x.amount.toLocaleString()}`).join(" ");
+  console.log("표시", disp);
+  console.log("finalTax", r.result.finalTax, "giftTaxCredit", r.result.creditDetail.giftTaxCredit, "foreign", r.result.creditDetail.foreignTaxCredit, "totalTaxCredit", r.result.totalTaxCredit, "corp", r.result.corporateExemption?.amount);
+  console.log("검사", JSON.stringify(check(r.result, r.d!)));
+  console.log("perHeir", JSON.stringify(Object.fromEntries(Object.entries(r.result.heirAllocationResult?.perHeir ?? {}).map(([k, p]) => [k, { b: p.taxBaseShare, t: p.computedTaxShare, c: p.priorGiftCredit, lim: p.priorGiftCreditLimit, f: p.finalTax }]))));
+  console.log("경고", r.result.warnings.map((w) => w.slice(0, 130)).join("\n     "));
+}
+describe("scenarios", () => {
+  it("A 감정평가수수료 + 한도에 걸린 공제 + 자녀 증여", async () => {
+    const heirs = [C(0)];
+    const mk = (fee: number) => base({ heirs, estateItems: [{ id: "h", category: "real_estate_land", name: "토지", appraisedValue: 3e8 }], preGiftsWithin10Years: [heirGift("c0", "2022-03-01", 1e9)], ...(fee ? { appraisalFee: { realEstateAppraisalFee: fee } } : {}) });
+    await show("A0 수수료 없음", mk(0));
+    await show("A1 수수료 500만", mk(5e6));
+    await show("A2 수수료 100만", mk(1e6));
+  });
+  it("B 영리법인 + 다른 공제", async () => {
+    const heirs = [C(0), CO];
+    await show("B1 영리법인 유증 + 가업승계 특례", base({ heirs, estateItems: [land("a", 3e8, { co: 3e8 }), land("b", 3e8, { c0: 3e8 })], preGiftsWithin10Years: [heirGift("c0", "2022-03-01", 1e9, { specialTreatmentType: "family_business" })] }));
+    await show("B2 영리법인 증여 + 단기재상속", base({ heirs, estateItems: [land("b", 6e8, { c0: 6e8 })], preGiftsWithin10Years: [corpGift("2024-03-01", 1e9)], creditInput: { shortTermReinheritPriorDeathDate: "2025-06-01", shortTermReinheritAssets: [{ name: "x", priorValue: 5e8 }], shortTermReinheritTaxPaid: 3e8, shortTermReinheritPriorEstateValue: 5e8 } }));
+    await show("B3 영리법인 유증 + 외국납부", base({ heirs, estateItems: [land("a", 1.5e9, { co: 1.5e9 }), land("b", 1e9, { c0: 1e9 })], creditInput: { foreignTaxPaid: 4e8, foreignInheritanceTaxBase: 1.8e9 } }));
+  });
+  it("C 채무를 한 상속인이 몰아 인수", async () => {
+    const heirs = [S, C(0), C(1)];
+    const mk = (debt: number, g: number) => base({ heirs, estateItems: [land("a", 4e9, { c0: 4e9 }), land("b", 3e9, { c1: 3e9 })], debtItems: [{ id: "d", category: "financial", name: "은행채무", amount: debt, heirAllocations: [{ heirId: "s", amount: debt }] }], preGiftsWithin10Years: [heirGift("c0", "2022-03-01", g)] });
+    await show("C1 채무 45억 증여 3억", mk(4.5e9, 3e8));
+    await show("C2 채무 40억", mk(4.0e9, 3e8));
+    await show("C3 채무 20억", mk(2.0e9, 3e8));
+    const same = base({ heirs, estateItems: [land("a", 4e9, { c0: 4e9 }), land("b", 3e9, { c1: 3e9 })], debtItems: [{ id: "d", category: "financial", name: "은행채무", amount: 4.5e9, heirAllocations: [{ heirId: "c0", amount: 2.5e9 }, { heirId: "c1", amount: 2e9 }] }], preGiftsWithin10Years: [heirGift("c0", "2022-03-01", 3e8)] });
+    await show("C4 채무 45억을 자녀들이 인수(비교)", same);
+  });
+});

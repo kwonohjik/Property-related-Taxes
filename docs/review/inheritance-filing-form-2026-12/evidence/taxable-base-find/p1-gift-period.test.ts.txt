@@ -1,0 +1,73 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { deriveIsHeirFromHeir, deriveBeneficiaryTypeFromHeir, deriveDoneeRelationFromHeir } from "@/lib/calc/prior-gift-donee-derive";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+const S: Heir = { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01" } as Heir;
+const C: Heir = { id: "c", relation: "child", name: "자녀", birthDate: "1980-01-01" } as Heir;
+const SIB: Heir = { id: "b", relation: "sibling", name: "형제", birthDate: "1955-01-01" } as Heir;
+const ASC: Heir = { id: "p", relation: "lineal_ascendant", name: "부모", birthDate: "1930-01-01" } as Heir;
+const OTH: Heir = { id: "o", relation: "other", name: "며느리", birthDate: "1982-01-01", isHeir: false } as Heir;
+const LEG: Heir = { id: "l", relation: "legatee", name: "수유자", birthDate: "1982-01-01", legateeKinship: "other_relative" } as Heir;
+const SUB: Heir = { id: "g", relation: "other", name: "대습손", birthDate: "2001-01-01", substituteGroupId: "subst-1", substituteForRelation: "child", substituteRole: "descendant" } as Heir;
+
+const gift = (h: Heir, giftDate: string, amount: number, extra: object = {}) => ({
+  giftDate, giftAmount: amount, giftTaxPaid: 0, doneeId: h.id,
+  isHeir: deriveIsHeirFromHeir(h), beneficiaryType: deriveBeneficiaryTypeFromHeir(h), doneeRelation: deriveDoneeRelationFromHeir(h), ...extra,
+});
+
+export async function run(label: string, over: Record<string, unknown>) {
+  const heirs = (over.heirs as Heir[]) ?? [S, C];
+  const gifts = normalizeInheritancePriorGifts((over.gifts as never[]) ?? []);
+  const body = {
+    decedentType: "resident", deathDate: "2026-03-05",
+    estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9 }],
+    funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    preGiftsWithin10Years: gifts, heirs, deductionInput: { heirs }, creditInput: { isFiledOnTime: true, priorGifts: gifts },
+    ...Object.fromEntries(Object.entries(over).filter(([k]) => k !== "gifts" && k !== "heirs")),
+  };
+  const v8 = validateInheritanceTaxInput(body as never);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) { console.log(label, "⑧:", v8, "| HTTP", res.status, JSON.stringify(json).slice(0, 600)); return null; }
+  const r = json.result;
+  const d = buildFilingForm9Data(r, heirs as never, body.deathDate as string);
+  console.log(label, "⑧:", v8, "| ⑱", r.taxableEstateValue, "gift", r.priorGiftAggregated, "exempt", r.exemptAmount, "debt", r.deductedBeforeAggregation, "공제", r.totalDeduction, "㉑", r.taxBase, "㉒", r.computedTaxAppliedRate, "㉓", r.computedTax, "final", r.finalTax, "warn", JSON.stringify(r.warnings));
+  return { r, d };
+}
+
+describe("probe", () => {
+  it("가산 기간", async () => {
+    await run("형제(자녀 있음) 7년 전 1억", { heirs: [S, C, SIB], gifts: [gift(SIB, "2019-03-05", 1e8)] });
+    await run("형제 카드 없이(증여 없음)", { heirs: [S, C] });
+    await run("부모(자녀 있음) 7년 전 1억", { heirs: [S, C, ASC], gifts: [gift(ASC, "2019-03-05", 1e8)] });
+    await run("형제 단독 상속 7년 전 1억", { heirs: [SIB], gifts: [gift(SIB, "2019-03-05", 1e8)] });
+    await run("며느리 7년 전", { heirs: [S, C, OTH], gifts: [gift(OTH, "2019-03-05", 1e8)] });
+    await run("며느리 5년 경계 당일", { heirs: [S, C, OTH], gifts: [gift(OTH, "2021-03-05", 1e8)] });
+    await run("며느리 5년 경계 전날", { heirs: [S, C, OTH], gifts: [gift(OTH, "2021-03-04", 1e8)] });
+    await run("자녀 10년 경계 당일", { heirs: [S, C], gifts: [gift(C, "2016-03-05", 1e8)] });
+    await run("자녀 10년 경계 전날", { heirs: [S, C], gifts: [gift(C, "2016-03-04", 1e8)] });
+    await run("수유자 5년 경계 전날", { heirs: [S, C, LEG], gifts: [gift(LEG, "2021-03-04", 1e8)] });
+    await run("대습손 7년 전", { heirs: [S, SUB], gifts: [gift(SUB, "2019-03-05", 1e8)] });
+    await run("상속개시일 당일", { heirs: [S, C], gifts: [gift(C, "2026-03-05", 1e8)] });
+    await run("상속개시일 다음날", { heirs: [S, C], gifts: [gift(C, "2026-03-06", 1e8)] });
+    await run("1998-12-31 증여 · 2003-12-31 개시(5년)", { deathDate: "2003-12-31", heirs: [S, C], gifts: [gift(C, "1998-12-31", 1e8)] });
+    await run("1998-12-31 증여 · 2004-01-01 개시", { deathDate: "2004-01-01", heirs: [S, C], gifts: [gift(C, "1998-12-31", 1e8)] });
+    await run("1999-01-01 증여 · 2009-01-01 개시(10년)", { deathDate: "2009-01-01", heirs: [S, C], gifts: [gift(C, "1999-01-01", 1e8)] });
+    await run("윤년 개시 2024-02-29 / 2014-02-28", { deathDate: "2024-02-29", heirs: [S, C], gifts: [gift(C, "2014-02-28", 1e8)] });
+    await run("특례 가업승계 15년 전", { heirs: [S, C], gifts: [gift(C, "2011-03-05", 1e9, { specialTreatmentType: "family_business", giftTaxPaid: 5e7 })] });
+  });
+  it("부칙 §5", async () => {
+    await run("2005 개시·1999 증여 31억", { deathDate: "2005-06-01", heirs: [S, C], gifts: [gift(C, "1999-03-01", 31e8)] });
+    await run("2005 개시·1999 증여 30억", { deathDate: "2005-06-01", heirs: [S, C], gifts: [gift(C, "1999-03-01", 30e8)] });
+  });
+});

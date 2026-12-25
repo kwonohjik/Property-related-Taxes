@@ -20,6 +20,7 @@ import {
 } from "./transfer-tax-aggregate-carryover-scope";
 import { classifyRateGroup } from "./transfer-tax-aggregate-helpers";
 import { computeAggregateOnce } from "./transfer-tax-aggregate-once";
+import { transferPenaltyNotices } from "./transfer-tax-penalty-format";
 import { REDUCTION_CHOICE_PARTIAL_NOTICE, withFilingReductionChoice } from "./transfer-reduction-choice";
 import { applyDebtUnits, attachPurchasedPartSplit, deriveCarryoverDebtUnits, stripDebtKey } from "./transfer-tax-aggregate-debt-units";
 
@@ -178,7 +179,14 @@ function aggregateWithUnits(
       (r) => r.determinedTax + r.localIncomeTax + r.ruralSurtax,
       (r) => r.properties.map((p) => p.reductionType),
     );
-    const computed = partial ? { ...result, warnings: [...result.warnings, REDUCTION_CHOICE_PARTIAL_NOTICE] } : result;
+    // 신고서 단위 가산세·수정신고의 확인 필요 고지(자산별 가산세 고지는 단건 결과 경고로 이미 모였다)
+    const penaltyNotices = transferPenaltyNotices({
+      penaltyDetail: result.filingUnitPenaltyDetail,
+      ruralSurtaxDelayedPenalty: result.filingUnitRuralSurtaxDelayedPenalty,
+      amendmentDetail: result.amendmentDetail,
+    }).filter((n) => !result.warnings.includes(n));
+    const added = [...penaltyNotices, ...(partial ? [REDUCTION_CHOICE_PARTIAL_NOTICE] : [])];
+    const computed = added.length > 0 ? { ...result, warnings: [...result.warnings, ...added] } : result;
     chosenOf.set(computed, chosen);
     memo.set(key, computed);
     return computed;

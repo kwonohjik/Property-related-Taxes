@@ -1,0 +1,27 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: () => ({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: () => "127.0.0.1", shouldBypassRateLimit: () => false }));
+import { calc, kid, spouse, cash, mk, eqs } from "./rh";
+
+const g = (amt: number, tax: number) => [{ giftDate: "2021-06-01", giftAmount: amt, giftTaxPaid: tax, doneeId: "a", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }];
+async function one(name: string, input: any) {
+  const r = await calc(input);
+  if (r.status !== 200 || !r.d) { console.log(name, "⑧", r.v, r.status, JSON.stringify(r.json).slice(0, 200)); return; }
+  const x = r.d.values; const ph: any = r.result!.heirAllocationResult!.perHeir;
+  console.log(`${name} ⑧=${JSON.stringify(r.v)} | ㉑${x["㉑"].toLocaleString()} ㉕${x["㉕"].toLocaleString()} ㉚${x["㉚"].toLocaleString()} ㉞${x["㉞"].toLocaleString()} ㉘${x["㉘"].toLocaleString()} ㊲${x["㊲"].toLocaleString()} | ㉕−㉘=${(x["㉕"] - x["㉘"]).toLocaleString()} finalTax=${r.result!.finalTax.toLocaleString()} 요약§28=${r.result!.creditDetail.giftTaxCredit.toLocaleString()} | ` +
+    Object.entries(ph).map(([k, p]: any) => `${k}:⑥${p.taxBaseShare.toLocaleString()} ⑪${p.computedTaxShare.toLocaleString()} b${(p.priorGiftCreditLimit ?? 0).toLocaleString()} c${p.priorGiftCredit.toLocaleString()} ⑮${p.finalTax.toLocaleString()}`).join(" / ") +
+    ` | ${JSON.stringify(eqs(r.result!, r.d).filter((m) => /EFIN|E37|G30/.test(m)))} | W:${r.result!.warnings.filter((w) => /배부표/.test(w)).map((w) => w.slice(0, 70)).join("")}`);
+}
+it("F1 scan — 자녀 3명, a 12억·b 11억, c가 채무 전액, a 증여 3억(증여세 4천만)", async () => {
+  const heirs = [kid("a"), kid("b", 1983), kid("c", 1986)];
+  for (const debt of [8e8, 1.2e9, 1.4e9, 1.5e9, 1.6e9, 1.7e9, 1.8e9]) {
+    await one(`채무 ${debt / 1e8}억→c`, mk({ heirs, estateItems: [cash("x", 1.2e9, { a: 1.2e9 }), cash("y", 1.1e9, { b: 1.1e9 })], debtItems: [{ id: "d", category: "financial", name: "대출", amount: debt, heirAllocations: [{ heirId: "c", amount: debt }] }], preGiftsWithin10Years: g(3e8, 4e7) }));
+  }
+  await one("비교: 채무 15억→b 11억·a 4억", mk({ heirs, estateItems: [cash("x", 1.2e9, { a: 1.2e9 }), cash("y", 1.1e9, { b: 1.1e9 })], debtItems: [{ id: "d", category: "financial", name: "대출", amount: 1.5e9, heirAllocations: [{ heirId: "b", amount: 1.1e9 }, { heirId: "a", amount: 4e8 }] }], preGiftsWithin10Years: g(3e8, 4e7) }));
+  await one("비교: 채무 15억 배분 없음", mk({ heirs, estateItems: [cash("x", 1.2e9, { a: 1.2e9 }), cash("y", 1.1e9, { b: 1.1e9 })], debtItems: [{ id: "d", category: "financial", name: "대출", amount: 1.5e9 }], preGiftsWithin10Years: g(3e8, 4e7) }));
+});
+it("F1 scan2 — 배우자+자녀 2, 배우자가 채무 전액(실제 상속액 0)", async () => {
+  const heirs = [spouse, kid("a"), kid("b", 1983)];
+  for (const debt of [1e9, 2e9, 2.6e9, 3e9]) {
+    await one(`채무 ${debt / 1e8}억→배우자`, mk({ heirs, estateItems: [cash("x", 2.5e9, { a: 2.5e9 }), cash("y", 2e9, { b: 2e9 })], debtItems: [{ id: "d", category: "financial", name: "대출", amount: debt, heirAllocations: [{ heirId: "sp", amount: debt }] }], preGiftsWithin10Years: g(5e8, 9e7), deductionInput: { spouseActualAmount: 0 } }));
+  }
+});

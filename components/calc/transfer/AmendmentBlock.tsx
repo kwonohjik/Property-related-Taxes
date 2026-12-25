@@ -8,6 +8,7 @@ import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { RURAL_SURTAX_FILING_7_1 } from "@/lib/tax-engine/legal-codes";
 import { REFUND_GAIN_RATE_ANNUAL } from "@/lib/tax-engine/legal-codes";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { LATE_PAYMENT_PERIOD_HINT, latePaymentPeriodNotice } from "@/lib/tax-engine/late-payment-period";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { resolveAmendmentReductionRate, resolveClaimDeadline } from "@/lib/tax-engine/transfer-tax-amendment";
 
@@ -326,7 +327,7 @@ export function AmendmentBlock({
           checked={form.applyLatePaymentPenalty}
           onCheckedChange={(v) => onChange({ applyLatePaymentPenalty: v })}
           title="납부지연가산세 적용"
-          description="추가 납부세액 × 산정일수(법정납부기한 다음 날 ~ 납부일 전날) × 일 0.022% (국세기본법 §47의4①1호) — 같은 법 §48② 감면 대상 아님"
+          description="추가 납부세액 × 산정일수(법정납부기한 다음 날부터) × 일 0.022% (국세기본법 §47의4①1호) — 같은 법 §48② 감면 대상 아님"
           tone="rose"
         >
           <div className="space-y-1.5">
@@ -337,8 +338,13 @@ export function AmendmentBlock({
               data-field="amendedPaymentDate"
             />
             <p className="text-xs text-muted-foreground">
-              법정신고기한 다음날부터 이 날까지 경과일수로 계산됩니다.
+              {LATE_PAYMENT_PERIOD_HINT}
             </p>
+            {latePaymentPeriodNotice(form.statutoryFilingDeadline, form.amendedPaymentDate) && (
+              <p className="text-xs font-medium text-destructive">
+                {latePaymentPeriodNotice(form.statutoryFilingDeadline, form.amendedPaymentDate)}
+              </p>
+            )}
           </div>
         </ToggleCard>
       </div>

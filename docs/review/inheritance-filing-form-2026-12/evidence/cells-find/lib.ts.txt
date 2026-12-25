@@ -1,0 +1,67 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data, inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
+import type { InheritanceTaxInput, InheritanceTaxResult, Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+export async function run(input: InheritanceTaxInput) {
+  const v = validateInheritanceTaxInput(input);
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/inheritance", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }),
+  );
+  const json = await res.json();
+  if (res.status !== 200) return { v, status: res.status, json, result: undefined, d: undefined } as const;
+  const result = json.result as InheritanceTaxResult;
+  const d = buildFilingForm9Data(result, input.heirs as Heir[], input.deathDate);
+  return { v, status: 200, json, result, d } as const;
+}
+
+export function check(result: InheritanceTaxResult, d: ReturnType<typeof buildFilingForm9Data>) {
+  const x = d.values;
+  const e: string[] = [];
+  const eq = (n: string, a: number, b: number) => { if (a !== b) e.push(`${n}: ${a} vs ${b} (d ${a - b})`); };
+  const belowMin = !!result.belowTaxBaseMinimum;
+  if (!belowMin) eq("㉑=max0(⑱−⑲−⑳)", x["㉑"], Math.max(0, x["⑱"] - x["⑲"] - x["⑳"]));
+  else if (x["㉑"] !== 0) e.push("belowMin but nonzero");
+  if (x["⑱"] - x["⑲"] - x["⑳"] < 0) e.push("INFO ⑱−⑲−⑳<0");
+  eq("㉕", x["㉕"], x["㉓"] + x["㉔"]);
+  eq("㉙", x["㉙"], x["㉚"] + x["㉛"]);
+  eq("㉘", x["㉘"], x["㉙"] + x["㉜"] + x["㉝"] + x["㉞"] + x["㉟"]);
+  if (x["㉘"] > x["㉕"]) e.push(`㉘>㉕: ${x["㉘"]} > ${x["㉕"]} (${x["㉘"] - x["㉕"]})`);
+  else eq("㉕−㉘=finalTax", x["㉕"] - x["㉘"], result.finalTax);
+  eq("㊲", x["㊲"], Math.max(0, x["㉕"] + x["㉖"] - x["㉗"] - x["㉘"]) + x["㊱"]);
+  if (x["㉕"] + x["㉖"] - x["㉗"] - x["㉘"] < 0) e.push("INFO ㉕−㉗−㉘<0");
+  eq("㊶", x["㊶"], x["㊲"] - x["㊳"] + x["㊴"] + x["㊵"]);
+  eq("㊶=총납부", x["㊶"], inheritanceForm9TotalPayable(result));
+  eq("㉚=요약", x["㉚"], result.creditDetail.giftTaxCredit + (result.corporateExemption?.priorGiftCreditAmount ?? 0));
+  eq("㉟=요약", x["㉟"], (result.corporateExemption?.amount ?? 0) - (result.corporateExemption?.priorGiftCreditAmount ?? 0));
+  const pc = result.corporateExemption?.perCorporateBreakdown ?? [];
+  eq("부표5④합", d.corporateBequestValue ?? 0, pc.reduce((s, c) => s + c.inheritedAmount, 0));
+  eq("부표5⑤합", x["㉟"], pc.reduce((s, c) => s + c.exemptionAmount, 0));
+  eq("부표5⑪합", x["㊱"], pc.reduce((s, c) => s + c.shareholderPayments.reduce((q, z) => q + z.paymentAmount, 0), 0));
+  eq("⑳·㉔·㉛~㉞·㉗·㊴·㊵ 옮김", [x["⑳"] - (result.appraisalFeeDeduction ?? 0), x["㉔"] - result.generationSkipSurcharge, x["㉛"] - result.creditDetail.specialTreatmentCredit, x["㉜"] - result.creditDetail.foreignTaxCredit, x["㉝"] - result.creditDetail.shortTermReinheritCredit, x["㉞"] - result.creditDetail.filingCredit, x["㉗"] - (result.culturalHeritageDeferredTax ?? 0), x["㊴"] - (result.underreportPenalty ?? 0), x["㊵"] - (result.latePaymentPenalty ?? 0)].filter((n) => n !== 0).length, 0);
+  for (const [k, n] of Object.entries(x)) {
+    if (!Number.isFinite(n)) e.push(`nonfinite ${k}`);
+    if (n < 0) e.push(`neg ${k} ${n}`);
+    if (k !== "㉒" && !Number.isInteger(n)) e.push(`nonint ${k} ${n}`);
+  }
+  for (const r of [...d.leftRows, ...d.rightRows]) if (r.display === "dash" && r.amount !== 0) e.push(`dash≠0 ${r.number} ${r.amount}`);
+  return e;
+}
+
+export const fillTax = (gifts: PriorGift[], heirs: Heir[]) => {
+  const g = gifts.map((z) => ({ ...z }));
+  // 날짜순으로 화면 자동값을 채운다
+  const order = g.map((_, i) => i).sort((a, b) => (g[a].giftDate < g[b].giftDate ? -1 : 1));
+  for (const i of order) {
+    const t = autoComputePriorGiftTaxInList(g, i, heirs);
+    if (g[i].beneficiaryType === "corporate") g[i].corporateGiftComputedTax ??= t;
+    else if (g[i].giftTaxPaid === -1) g[i].giftTaxPaid = t;
+  }
+  return g;
+};

@@ -1,0 +1,35 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { body, run } from "./h";
+import { nationalTaxDeadlineEnd } from "@/lib/tax-engine/civil-period";
+import { parseISO } from "@/lib/tax-engine/utc-date";
+const show = (n: string, x: any) => console.log(n, x.status !== 200 ? `STATUS ${x.status} ${x.err}` : JSON.stringify({ "㊲": x.v["㊲"], "㊴": x.v["㊴"], "㊵": x.v["㊵"], "㊶": x.v["㊶"], fp: x.fp && { base: x.fp.penaltyBase, rate: x.fp.penaltyRate, red: x.fp.reductionRate, ex: x.fp.exclusionApplied }, lp: x.lp && { d: x.lp.elapsedDays, ex: x.lp.exclusionApplied } }));
+it("N 적용제외 일부", async () => {
+  for (const ex of [undefined, "ownership_dispute", "deduction_error", "supplementary_valuation"])
+    show(`N ${ex}`, await run(body("2026-01-10", { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 200_000_000, ...(ex ? { underReportExclusion: ex } : {}) })));
+});
+it("O 기한후신고인데 6호 — Zod·엔진 통과 여부", async () => {
+  for (const st of ["late", "none"]) for (const p of [false, true])
+    show(`O ${st} 6호=${p}`, await run(body("2025-03-05", { filingStatus: st, ...(st === "late" ? { statutoryDeadline: "2025-09-30", actualFilingDate: "2025-10-20" } : {}), unpaidTax: 1_000_000_000, paymentDeadline: "2025-09-30", actualPaymentDate: "2025-11-10", ...(p ? { paidOnTimeThenRevalued: true } : {}) })));
+});
+it("P 2009 전 공휴일 기한", async () => {
+  const e = nationalTaxDeadlineEnd(parseISO("2008-02-08")); console.log("P 2008-02-08(설 연휴 금요일)", e.end.toISOString().slice(0, 10), "표 밖", e.holidayTableUncovered);
+  const f = nationalTaxDeadlineEnd(parseISO("1999-02-28")); console.log("P 1999-02-28(일)→", f.end.toISOString().slice(0, 10), "표 밖", f.holidayTableUncovered);
+  show("P 2008-02-11 신고", await run(body("2007-08-08", { filingStatus: "late", statutoryDeadline: "2008-02-08", actualFilingDate: "2008-02-11" })));
+});
+it("Q 정상 확인 격자", async () => {
+  // 상속세 40%·60%·감면·예고
+  show("Q late 1개월 끝(2025-10-31)", await run(body("2025-03-05", { filingStatus: "late", statutoryDeadline: "2025-09-30", actualFilingDate: "2025-10-31" })));
+  show("Q late 11-03(10-31 다음)", await run(body("2025-03-05", { filingStatus: "late", statutoryDeadline: "2025-09-30", actualFilingDate: "2025-11-01" })));
+  show("Q late 12-31", await run(body("2025-03-05", { filingStatus: "late", statutoryDeadline: "2025-09-30", actualFilingDate: "2025-12-31" })));
+  show("Q late 2026-01-02", await run(body("2025-03-05", { filingStatus: "late", statutoryDeadline: "2025-09-30", actualFilingDate: "2026-01-02" })));
+  show("Q late 2026-03-31", await run(body("2025-03-05", { filingStatus: "late", statutoryDeadline: "2025-09-30", actualFilingDate: "2026-03-31" })));
+  show("Q late 2026-04-01", await run(body("2025-03-05", { filingStatus: "late", statutoryDeadline: "2025-09-30", actualFilingDate: "2026-04-01" })));
+  show("Q late 통지", await run(body("2025-03-05", { filingStatus: "late", statutoryDeadline: "2025-09-30", actualFilingDate: "2025-10-31", priorAssessmentNotified: true })));
+  show("Q 부정 일부", await run(body("2025-03-05", { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 200_000_000, penaltyReason: "fraudulent", fraudulentPortion: 100_000_000 })));
+  show("Q 비거주 late 6~9개월", await run(body("2025-03-05", { filingStatus: "late", statutoryDeadline: "2025-12-31", actualFilingDate: "2025-12-20" }, { decedentType: "non_resident" })));
+});

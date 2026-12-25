@@ -1,0 +1,46 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const S = { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01", gender: "female" };
+export const C = { id: "c", relation: "child", name: "자녀", birthDate: "1975-01-01" };
+export const G = { id: "g", relation: "legatee", name: "손자", birthDate: "1995-01-01", isGenerationSkipBeneficiary: true };
+export const cash = (id: string, amount: number, allocs?: Array<[string, number]>, over: any = {}) => ({
+  id, category: "cash", name: id, marketValue: amount,
+  ...(allocs ? { heirAllocations: allocs.map(([heirId, a]) => ({ heirId, amount: a })) } : {}), ...over,
+});
+export const land = (id: string, amount: number, allocs?: Array<[string, number]>, over: any = {}) => ({
+  ...cash(id, amount, allocs), category: "real_estate_land", ...over,
+});
+export function mk(deathDate: string, heirs: any[], estateItems: any[], over: any = {}) {
+  const gifts = over.preGiftsWithin10Years ?? [];
+  return {
+    decedentType: "resident", deathDate, estateItems, preGiftsWithin10Years: gifts, heirs,
+    deductionInput: { heirs, ...(over.ded ?? {}) },
+    creditInput: { isFiledOnTime: true, priorGifts: gifts, ...(over.credit ?? {}) },
+    ...Object.fromEntries(Object.entries(over).filter(([k]) => !["ded", "credit"].includes(k))),
+  };
+}
+export async function run(label: string, body: any) {
+  const fe8 = validateInheritanceTaxInput({ funeralExpense: 0, debts: 0, ...body } as never);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }));
+  const json = await res.json();
+  if (res.status !== 200) {
+    console.log(`[${label}] ⑧=${fe8} status=${res.status} ${JSON.stringify(json).slice(0, 700)}`);
+    return null;
+  }
+  const r = json.result;
+  const v = buildFilingForm9Data(r, body.heirs as never, body.deathDate).values as Record<string, number>;
+  const d = r.generationSkipDetail;
+  console.log(`[${label}] ⑧=${fe8 ?? "통과"} ` +
+    ["⑱", "⑲", "㉑", "㉓", "㉔", "㉕", "㉖", "㉗", "㉘", "㊱", "㊲", "㊳", "㊶"].map((k) => `${k}${v[k].toLocaleString()}`).join(" ") +
+    `\n   분모=${d?.denominator?.toLocaleString()} rows=${JSON.stringify(d?.rows?.map((x: any) => [x.heirName, x.numerator, x.priorGiftPart, x.rate, x.isMinor, x.surcharge, x.excludedBySubstitution]))}` +
+    `\n   ㉔/㉓=${(v["㉔"] / v["㉓"]).toFixed(6)} finalTax=${r.finalTax.toLocaleString()} ㉕-㉘=${(v["㉕"] - v["㉘"]).toLocaleString()}` +
+    `\n   warnings=${JSON.stringify(r.warnings)}` +
+    (r.culturalHeritageDeferralDetail ? `\n   유예=${JSON.stringify({ q: r.culturalHeritageDeferralDetail.qualifyingAssetValue, den: r.culturalHeritageDeferralDetail.denominatorTaxableValue, base: r.culturalHeritageDeferralDetail.baseDeferredTax, sh: r.culturalHeritageDeferralDetail.surchargeShares, n: r.culturalHeritageDeferralDetail.notices })}` : ""));
+  return { r, v };
+}

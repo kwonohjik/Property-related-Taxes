@@ -13,6 +13,7 @@ import { unregisteredReductionNotice } from "./transfer-tax-reductions-calc";
 import { applyReductionStatutoryCap } from "./transfer-tax-reduction-cap";
 import { resolveTaxCreditRuralSurtax } from "./transfer-tax-rural-surtax";
 import { resolveUnpaidTax } from "./transfer-tax-unpaid-tax";
+import { transferPenaltyNotices } from "./transfer-tax-penalty-format";
 import {
   computeRuralSurtaxDelayedPenalty,
   type RuralSurtaxDelayedPenaltyDetail,
@@ -730,6 +731,7 @@ function computeMixedUsePostTax(
       : undefined;
   // NH-38 — 농특세 미납분 납부지연가산세(국세기본법 §2 1호 차목·§47의4①)
   const ruralSurtaxDelayedPenalty = computeRuralSurtaxDelayedPenalty(input.delayedPaymentDetails, surtax.surtax);
+  input.warnings?.push(...transferPenaltyNotices({ penaltyDetail: penalty, ruralSurtaxDelayedPenalty }));
   // US-29 — 지방소득세 가산세(지방세기본법 §53~§55)
   const localIncomePenalty = computeLocalIncomePenalty(input.filingPenaltyDetails, penalty, {
     delayed: input.delayedPaymentDetails,

@@ -573,6 +573,7 @@ export function calcGiftTax(
     combinedFinalTax,
     input,
   });
+  allWarnings.push(...penalty.notices);
 
   const partialResult = {
     grossGiftValue: grossGiftValue + (aggExcl?.grossValue ?? 0),

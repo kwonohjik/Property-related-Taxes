@@ -1,0 +1,35 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildFilingPenaltyInput, type FilingPenaltyFormFields } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+
+export const F0: FilingPenaltyFormFields = { lateFilingDate: "", priorAssessmentNotified: false, isUnderReported: false, originalFiledTax: "", underReportExclusion: "", penaltyReason: "normal", fraudulentPortion: "", corporateAdjustmentByFraud: false, applyLatePaymentPenalty: false, unpaidTax: "", paymentDeadline: "", actualPaymentDate: "", paidOnTimeThenRevalued: false };
+export const child = [{ id: "c", relation: "child", name: "자녀", birthDate: "1960-01-01" }];
+
+/** 폼 값 → ④ buildFilingPenaltyInput → Route → 별지9호 칸 */
+export async function run(deathDate: string, amount: number, st: "on_time" | "late" | "none", f: Partial<FilingPenaltyFormFields> = {}, over: Record<string, unknown> = {}) {
+  const fp = buildFilingPenaltyInput(st, { ...F0, ...f }, getInheritanceFilingDueDates(deathDate, "resident").filing || undefined);
+  const heirs = (over.heirs as typeof child) ?? child;
+  const { creditInput, ...rest } = over as { creditInput?: Record<string, unknown> };
+  const b = {
+    decedentType: "resident", deathDate,
+    estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: amount }],
+    preGiftsWithin10Years: [], heirs,
+    deductionInput: { heirs, ...(st === "none" ? { isUnfiled: true } : {}) },
+    creditInput: { isFiledOnTime: st === "on_time", ...(creditInput ?? {}) },
+    ...fp, ...rest,
+  };
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
+  const json = await res.json();
+  if (res.status !== 200) throw new Error(`${deathDate} ${st} ${res.status} ${JSON.stringify(json).slice(0, 500)}`);
+  const r = json.result;
+  const d = buildFilingForm9Data(r, heirs as never, deathDate);
+  const v = d.values as unknown as Record<string, number>;
+  return { r, v, fp: r.filingPenaltyDetail, lp: r.latePaymentPenaltyDetail, due: getInheritanceFilingDueDates(deathDate, "resident").filing,
+    warn: ((r.warnings ?? []) as string[]).filter((s) => /가산세|국세기본법|종전|시행/.test(s)) };
+}
+export const pick = (x: Awaited<ReturnType<typeof run>>) => JSON.stringify({
+  "⑱": x.v["⑱"], "㉑": x.v["㉑"], "㉓": x.v["㉓"], "㉔": x.v["㉔"], "㉚": x.v["㉚"], "㉝": x.v["㉝"], "㉞": x.v["㉞"], "㊲": x.v["㊲"], "㊴": x.v["㊴"], "㊵": x.v["㊵"], "㊶": x.v["㊶"],
+  fp: x.fp && { base: x.fp.penaltyBase, rate: x.fp.penaltyRate, gross: x.fp.grossPenalty, red: x.fp.reductionRate, ex: x.fp.exclusionApplied, steps: x.fp.steps?.map((s: { label: string; legalBasis?: string }) => `${s.label}[${s.legalBasis}]`) },
+  lp: x.lp && { d: x.lp.elapsedDays, ex: x.lp.exclusionApplied, seg: x.lp.breakdown?.map((b: { effectiveFrom: string; days: number; amount: number }) => [b.effectiveFrom, b.days, b.amount]) }, due: x.due, warn: x.warn });

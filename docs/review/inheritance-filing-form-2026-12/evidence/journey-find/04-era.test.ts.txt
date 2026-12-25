@@ -1,0 +1,45 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+const heirs = [
+  { id: "c1", relation: "child", name: "자녀1", birthDate: "1960-01-01" },
+  { id: "c2", relation: "child", name: "자녀2", birthDate: "1962-01-01" },
+];
+const run = async (deathDate: string, amt: number, decedentType = "resident") => {
+  const body = { decedentType, deathDate, estateItems: [{ id: "e1", category: "real_estate_land", name: "토지", marketValue: amt }], preGiftsWithin10Years: [], heirs, deductionInput: { heirs }, creditInput: { isFiledOnTime: true } };
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j = await res.json();
+  if (res.status !== 200) return { err: JSON.stringify(j.issues ?? j).slice(0, 200) };
+  return { d: buildFilingForm9Data(j.result, heirs as never, deathDate), r: j.result };
+};
+const OLD = [[1e8, 0.1, 0], [5e8, 0.2, 1e7], [1e9, 0.3, 6e7], [5e9, 0.4, 1.6e8], [Infinity, 0.45, 4.1e8]];
+const NEW = [[1e8, 0.1, 0], [5e8, 0.2, 1e7], [1e9, 0.3, 6e7], [3e9, 0.4, 1.6e8], [Infinity, 0.5, 4.6e8]];
+const exp = (b: number, t: number[][]) => { const x = t.find(([u]) => b <= u)!; return Math.floor((b * Math.round(x[1] * 100)) / 100) - x[2]; };
+const eom = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+const due = (d: string, n: number) => {
+  const [y, m, dd] = d.split("-").map(Number);
+  if (d >= "2009-01-01") return eom(y, m + n);
+  const last = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(dd, last))).toISOString().slice(0, 10);
+};
+describe("시기 경계", () => {
+  it("상속개시일별 ㉑~㉓·등식·기한", async () => {
+    const dates = ["1996-12-31", "1997-01-01", "1998-12-31", "1999-01-01", "1999-12-31", "2000-01-01", "2000-02-29", "2000-12-31", "2001-01-01", "2002-12-31", "2003-01-01", "2003-12-31", "2004-01-01", "2008-08-31", "2008-12-31", "2009-01-01", "2010-12-31", "2015-12-31", "2016-01-01", "2016-12-31", "2017-01-01", "2017-12-31", "2018-01-01", "2018-12-31", "2019-01-01", "2020-01-01", "2024-02-29", "2025-12-31", "2026-01-01", "2026-06-30", "2026-08-15", "2026-12-31", "2027-01-01", "2027-06-30", "2027-07-01", "2027-12-31", "2028-01-01", "2028-02-29"];
+    for (const dt of dates) for (const amt of [2e9, 8e9]) for (const t of ["resident", "non_resident"]) {
+      const o = await run(dt, amt, t);
+      if ("err" in o) { if (amt === 2e9 && t === "resident") console.log(dt, o.err); continue; }
+      const v = o.d!.values; const bad: string[] = [];
+      const e23 = exp(v["㉑"], dt < "2000-01-01" ? OLD : NEW);
+      if (v["㉓"] !== e23) bad.push(`㉓ ${v["㉓"]}≠${e23}`);
+      if (v["㉑"] !== v["⑱"] - v["⑲"] - v["⑳"]) bad.push("㉑등식");
+      if (v["㉕"] - v["㉘"] !== o.r.finalTax) bad.push("㉕−㉘");
+      if (v["㊶"] !== v["㊲"] - v["㊳"] + v["㊴"] + v["㊵"]) bad.push("㊶");
+      const ed = due(dt, t === "resident" ? 6 : 9);
+      if (o.d!.filingDueDate !== ed) bad.push(`기한 ${o.d!.filingDueDate}≠${ed}`);
+      if (amt === 8e9) console.log(dt, t, `⑲${v["⑲"]} ㉒${v["㉒"]} ㉓${v["㉓"]} ㉞/㉓ ${(v["㉞"] / v["㉓"]).toFixed(4)} 기한 ${o.d!.filingDueDate} 분납 ${o.d!.installmentDueDate || "없음"}`, bad.length ? `불일치 ${bad}` : "일치");
+      else if (bad.length) console.log(dt, t, amt, "불일치", bad);
+    }
+  }, 120000);
+});
