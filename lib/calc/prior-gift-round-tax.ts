@@ -237,7 +237,7 @@ export function innerPriorRows(input: Record<string, unknown>): PriorGift[] {
  */
 export function isAggregatedByLaterOtherParent(
   record: { id: string; inputData?: unknown },
-  records: ReadonlyArray<{ id: string; taxType: string; inputData?: unknown }>,
+  records: ReadonlyArray<{ id: string; taxType: string; inputData?: unknown; resultData?: unknown }>,
   grossGiftValue: number,
   aggregationValue: number,
 ): boolean {
@@ -250,6 +250,9 @@ export function isAggregatedByLaterOtherParent(
     const oDonor = o?.donor as GiftDonorRelation | undefined;
     if (other.taxType !== "gift" || other.id === record.id || !o || !oDonor || oDonor === donor) return false;
     if (getDonorGroup(oDonor) !== "A" || typeof o.giftDate !== "string") return false;
+    // 합산할 재산이 없어 엔진이 앞 증여를 가산하지 않은 이력(§47② 단서 등)
+    const raw = other.resultData as { priorGiftsNotAggregated?: boolean; result?: { priorGiftsNotAggregated?: boolean } } | undefined;
+    if ((raw?.result ?? raw)?.priorGiftsNotAggregated) return false;
     return aggregatePriorGiftsForGift(innerPriorRows(o), o.giftDate, oDonor).matchedPriorGifts.some(
       (p) =>
         p.sourceCalculationId === record.id ||

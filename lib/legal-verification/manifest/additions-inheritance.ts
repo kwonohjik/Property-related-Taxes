@@ -158,6 +158,13 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** 앞 증여를 가산하지 않는 근거(`GIFT.AGGREGATION_EXCLUDED_PROVISO`) · KoreanLaw 현행(2026.1.2. 시행본) 실독 2026-12-25 */
+    id: "GIFT.AGGREGATION_EXCLUDED_PROVISO",
+    citation: "상증법 §47② 단서",
+    keywords: ["다만, 합산배제증여재산의 경우에는 그러하지 아니하다"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH.PUBLIC_CORP_GIFT_EXCLUSION",
     citation: "상증법 §48",
     keywords: ["공익법인등이 출연받은 재산의 가액", "증여세 과세가액에 산입하지 아니한다", "직접 공익목적사업", "발행주식총수등"],

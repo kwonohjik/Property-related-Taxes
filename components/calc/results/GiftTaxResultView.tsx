@@ -238,7 +238,9 @@ export function GiftTaxResultView({
   const nomineeShare = result.penaltyStreams?.find((x) => x.key === "nominee_trust");
   const penaltyTotal = (result.totalPayableWithPenalty ?? result.finalTax) - result.finalTax;
   // 이관 항목이 전부 증여의제이익(§55①2호)이고 사전증여가 없으면 별지 제10호 금액이 전부 0원 — 표 대신 안내(Q-1)
-  const ordinaryStreamEmpty = isOrdinaryGiftStreamEmpty(estateItems, priorGifts.length);
+  // 합산할 재산이 없어 엔진이 가산하지 않은 앞 증여는 신고서 표·부표1에 싣지 않는다
+  const aggregatedPriorGifts = result.priorGiftsNotAggregated ? [] : priorGifts;
+  const ordinaryStreamEmpty = isOrdinaryGiftStreamEmpty(estateItems, aggregatedPriorGifts.length);
   const hasFilingFormTable =
     result.filingFormRows && result.filingFormRows.length > 0 && !ordinaryStreamEmpty;
 
@@ -388,7 +390,7 @@ export function GiftTaxResultView({
       {/* 사전증여 합산 — 엔진 판정(합산·제외 사유) + 이력 출처 배지 (RO2612 view-gift-10) */}
       {priorGifts.length > 0 && (
         <PrintSection id="prior-gift" selectedIds={selectedPrintIds}>
-          <GiftPriorGiftAggregationCard priorGifts={priorGifts} giftDate={giftDate} mainDonor={mainDonor} />
+          <GiftPriorGiftAggregationCard priorGifts={priorGifts} giftDate={giftDate} mainDonor={mainDonor} notAggregated={result.priorGiftsNotAggregated} />
         </PrintSection>
       )}
 
@@ -491,7 +493,7 @@ export function GiftTaxResultView({
               publicInterestExclusion={result.publicInterestExclusion}
               publicTrustExclusion={result.publicTrustExclusion}
               disabledTrustExclusion={result.disabledTrustExclusion}
-              priorGifts={priorGifts.map((pg) => ({
+              priorGifts={aggregatedPriorGifts.map((pg) => ({
                 giftDate: pg.giftDate,
                 giftAmount: pg.giftAmount,
                 isHeir: false,
@@ -524,7 +526,7 @@ export function GiftTaxResultView({
               publicInterestExclusion={result.publicInterestExclusion}
               publicTrustExclusion={result.publicTrustExclusion}
               disabledTrustExclusion={result.disabledTrustExclusion}
-              priorGifts={priorGifts.map((pg) => ({
+              priorGifts={aggregatedPriorGifts.map((pg) => ({
                 giftDate: pg.giftDate,
                 giftAmount: pg.giftAmount,
                 isHeir: false,
