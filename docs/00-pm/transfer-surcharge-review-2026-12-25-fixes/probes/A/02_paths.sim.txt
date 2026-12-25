@@ -1,0 +1,131 @@
+
+== 기본
+주택 ⑧[]
+   현재 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=907435000 tot=998178500
+   모사 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=907435000 tot=998178500
+   명부 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=907435000 tot=998178500
+겸용 ⑧[]
+   현재 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=705060744 tot=775566818
+   모사 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=705060744 tot=775566818
+   명부 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=705060744 tot=775566818
+주택BG ⑧[]
+   현재 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=334510000 tot=367961000
+   모사 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=334510000 tot=367961000
+   명부 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=334510000 tot=367961000
+겸용BG ⑧[]
+   현재 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=248997620 tot=273897382
+   모사 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=248997620 tot=273897382
+   명부 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=248997620 tot=273897382
+겸용+토지 ⑧[]
+   현재 agg tax=705060744 det=705060744 tot=775566818 :: mu-house-lan[- +0.2 n2 xr:] mu-house-bld[- +0.2 n2 xr:] mu-comm-land[- +undefined n2 xr:] mu-comm-bld#[- +undefined n2 xr:] asset-179817[- +undefined nundefined xr:]
+   모사 agg tax=705060744 det=705060744 tot=775566818 :: mu-house-lan[- +0.2 n2 xr:] mu-house-bld[- +0.2 n2 xr:] mu-comm-land[- +undefined n2 xr:] mu-comm-bld#[- +undefined n2 xr:] asset-179817[- +undefined nundefined xr:]
+   명부 agg tax=705060744 det=705060744 tot=775566818 :: mu-house-lan[- +0.2 n2 xr:] mu-house-bld[- +0.2 n2 xr:] mu-comm-land[- +undefined n2 xr:] mu-comm-bld#[- +undefined n2 xr:] asset-179817[- +undefined nundefined xr:]
+토지+겸용 ⑧[]
+   현재 agg tax=153989032 det=153989032 tot=169387935 :: primary[- +undefined nundefined xr:] mu-house-lan[- +undefined nundefined xr:] mu-house-bld[- +undefined nundefined xr:] mu-comm-land[- +undefined nundefined xr:] mu-comm-bld#[- +undefined nundefined xr:]
+   모사 agg tax=153989032 det=153989032 tot=169387935 :: primary[- +undefined n1 xr:] mu-house-lan[- +undefined n1 xr:] mu-house-bld[- +undefined n1 xr:] mu-comm-land[- +undefined n1 xr:] mu-comm-bld#[- +undefined n1 xr:]
+   명부 agg tax=705060744 det=705060744 tot=775566818 :: primary[- +undefined n2 xr:] mu-house-lan[- +0.2 n2 xr:] mu-house-bld[- +0.2 n2 xr:] mu-comm-land[- +undefined n2 xr:] mu-comm-bld#[- +undefined n2 xr:]
+주택+토지 ⑧[]
+   현재 agg tax=907435000 det=907435000 tot=998178500 :: primary[- +0.2 n2 xr:] asset-179817[- +undefined nundefined xr:]
+   모사 agg tax=907435000 det=907435000 tot=998178500 :: primary[- +0.2 n2 xr:] asset-179817[- +undefined nundefined xr:]
+   명부 agg tax=907435000 det=907435000 tot=998178500 :: primary[- +0.2 n2 xr:] asset-179817[- +undefined nundefined xr:]
+재개발 ⑧[]
+   현재 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=907435000 tot=998178500
+   모사 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=907435000 tot=998178500
+   명부 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=907435000 tot=998178500
+
+== 어린이집
+주택 ⑧[]
+   현재 n=2 t=undefined app=undefined sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=445935000 tot=490528500
+   모사 n=2 t=undefined app=undefined sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=445935000 tot=490528500
+   명부 n=2 t=undefined app=undefined sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=445935000 tot=490528500
+겸용 ⑧[]
+   현재 n=2 t=none app=false sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=445935000 tot=490528500
+   모사 n=2 t=none app=false sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=445935000 tot=490528500
+   명부 n=2 t=none app=false sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=445935000 tot=490528500
+주택BG ⑧[]
+   현재 n=2 t=undefined app=undefined sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=155460000 tot=171006000
+   모사 n=2 t=undefined app=undefined sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=155460000 tot=171006000
+   명부 n=2 t=undefined app=undefined sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=155460000 tot=171006000
+겸용BG ⑧[]
+   현재 n=2 t=none app=false sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=155460001 tot=171006001
+   모사 n=2 t=none app=false sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=155460001 tot=171006001
+   명부 n=2 t=none app=false sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=155460001 tot=171006001
+겸용+토지 ⑧[]
+   현재 agg tax=445935000 det=445935000 tot=490528500 :: mu-house-lan[- +undefined n2 xr:daycare_center_5years] mu-house-bld[- +undefined n2 xr:daycare_center_5years] mu-comm-land[- +undefined n2 xr:daycare_center_5years] mu-comm-bld#[- +undefined n2 xr:daycare_center_5years] asset-179817[- +undefined nundefined xr:]
+   모사 agg tax=445935000 det=445935000 tot=490528500 :: mu-house-lan[- +undefined n2 xr:daycare_center_5years] mu-house-bld[- +undefined n2 xr:daycare_center_5years] mu-comm-land[- +undefined n2 xr:daycare_center_5years] mu-comm-bld#[- +undefined n2 xr:daycare_center_5years] asset-179817[- +undefined nundefined xr:]
+   명부 agg tax=445935000 det=445935000 tot=490528500 :: mu-house-lan[- +undefined n2 xr:daycare_center_5years] mu-house-bld[- +undefined n2 xr:daycare_center_5years] mu-comm-land[- +undefined n2 xr:daycare_center_5years] mu-comm-bld#[- +undefined n2 xr:daycare_center_5years] asset-179817[- +undefined nundefined xr:]
+토지+겸용 ⑧[]
+   현재 agg tax=153989032 det=153989032 tot=169387935 :: primary[- +undefined nundefined xr:] mu-house-lan[- +undefined nundefined xr:] mu-house-bld[- +undefined nundefined xr:] mu-comm-land[- +undefined nundefined xr:] mu-comm-bld#[- +undefined nundefined xr:]
+   모사 agg tax=153989032 det=153989032 tot=169387935 :: primary[- +undefined n1 xr:] mu-house-lan[- +undefined n1 xr:] mu-house-bld[- +undefined n1 xr:] mu-comm-land[- +undefined n1 xr:] mu-comm-bld#[- +undefined n1 xr:]
+   명부 agg tax=445935000 det=445935000 tot=490528500 :: primary[- +undefined n2 xr:daycare_center_5years] mu-house-lan[- +undefined n2 xr:daycare_center_5years] mu-house-bld[- +undefined n2 xr:daycare_center_5years] mu-comm-land[- +undefined n2 xr:daycare_center_5years] mu-comm-bld#[- +undefined n2 xr:daycare_center_5years]
+주택+토지 ⑧[]
+   현재 agg tax=445935000 det=445935000 tot=490528500 :: primary[- +undefined n2 xr:daycare_center_5years] asset-179817[- +undefined nundefined xr:]
+   모사 agg tax=445935000 det=445935000 tot=490528500 :: primary[- +undefined n2 xr:daycare_center_5years] asset-179817[- +undefined nundefined xr:]
+   명부 agg tax=445935000 det=445935000 tot=490528500 :: primary[- +undefined n2 xr:daycare_center_5years] asset-179817[- +undefined nundefined xr:]
+재개발 ⑧[]
+   현재 n=2 t=none app=false sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=410835000 tot=451918500
+   모사 n=2 t=none app=false sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=410835000 tot=451918500
+   명부 n=2 t=none app=false sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=410835000 tot=451918500
+
+== ⑳ 성립(거주 30개월)
+주택 ⑧[]
+   현재 n=2 t=undefined app=undefined sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=97860000 tot=107646000
+   모사 n=2 t=undefined app=undefined sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=97860000 tot=107646000
+   명부 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=907435000 tot=998178500
+겸용 ⑧[]
+   현재 n=2 t=none app=false sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=145919651 tot=160511616
+   모사 n=2 t=none app=false sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=145919651 tot=160511616
+   명부 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=705060744 tot=775566818
+주택BG ⑧[]
+   현재 n=2 t=undefined app=undefined sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=27365000 tot=30101500
+   모사 n=2 t=undefined app=undefined sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=27365000 tot=30101500
+   명부 n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=334510000 tot=367961000
+겸용BG ⑧[]
+   현재 n=2 t=none app=false sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=44796668 tot=49276334
+   모사 n=2 t=none app=false sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=44796668 tot=49276334
+   명부 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=248997620 tot=273897382
+겸용+토지 ⑧[]
+   현재 agg tax=145919650 det=145919650 tot=160511615 :: mu-house-lan[- +undefined n2 xr:long_term_rental_residence] mu-house-bld[- +undefined n2 xr:long_term_rental_residence] mu-comm-land[- +undefined n2 xr:only_general_two_house] mu-comm-bld#[- +undefined n2 xr:only_general_two_house] asset-179817[- +undefined nundefined xr:]
+   모사 agg tax=145919650 det=145919650 tot=160511615 :: mu-house-lan[- +undefined n2 xr:long_term_rental_residence] mu-house-bld[- +undefined n2 xr:long_term_rental_residence] mu-comm-land[- +undefined n2 xr:only_general_two_house] mu-comm-bld#[- +undefined n2 xr:only_general_two_house] asset-179817[- +undefined nundefined xr:]
+   명부 agg tax=705060744 det=705060744 tot=775566818 :: mu-house-lan[- +0.2 n2 xr:] mu-house-bld[- +0.2 n2 xr:] mu-comm-land[- +undefined n2 xr:] mu-comm-bld#[- +undefined n2 xr:] asset-179817[- +undefined nundefined xr:]
+토지+겸용 ⑧[]
+   현재 agg tax=145919651 det=145919651 tot=160511616 :: primary[- +undefined nundefined xr:] mu-house-lan[- +undefined nundefined xr:] mu-house-bld[- +undefined nundefined xr:] mu-comm-land[- +undefined nundefined xr:] mu-comm-bld#[- +undefined nundefined xr:]
+   모사 agg tax=145919651 det=145919651 tot=160511616 :: primary[- +undefined n1 xr:] mu-house-lan[- +undefined n1 xr:] mu-house-bld[- +undefined n1 xr:] mu-comm-land[- +undefined n1 xr:] mu-comm-bld#[- +undefined n1 xr:]
+   명부 agg tax=705060744 det=705060744 tot=775566818 :: primary[- +undefined n2 xr:] mu-house-lan[- +0.2 n2 xr:] mu-house-bld[- +0.2 n2 xr:] mu-comm-land[- +undefined n2 xr:] mu-comm-bld#[- +undefined n2 xr:]
+주택+토지 ⑧[]
+   현재 agg tax=97860000 det=97860000 tot=107646000 :: primary[- +undefined n2 xr:long_term_rental_residence] asset-179817[- +undefined nundefined xr:]
+   모사 agg tax=97860000 det=97860000 tot=107646000 :: primary[- +undefined n2 xr:long_term_rental_residence] asset-179817[- +undefined nundefined xr:]
+   명부 agg tax=907435000 det=907435000 tot=998178500 :: primary[- +0.2 n2 xr:] asset-179817[- +undefined nundefined xr:]
+재개발 ⑧[]
+   현재 n=2 t=none app=false sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=102660000 tot=112926000
+   모사 n=2 t=none app=false sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=102660000 tot=112926000
+   명부 n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=907435000 tot=998178500
+
+== SR-09
+카드1 명부0 주택 ⑧[] n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=907435000 tot=998178500
+카드1 명부0 겸용 ⑧[] n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=705060744 tot=775566818
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항
+카드1 명부0 주택BG ⑧[] n=2 t=multi_house_2 app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=334510000 tot=367961000
+카드1 명부0 겸용BG ⑧[] n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=248997620 tot=273897382
+카드1 명부0 겸용+토지 ⑧[] agg tax=705060744 det=705060744 tot=775566818 :: mu-house-lan[- +0.2 n2 xr:] mu-house-bld[- +0.2 n2 xr:] mu-comm-land[- +undefined n2 xr:] mu-comm-bld#[- +undefined n2 xr:] asset-179817[- +undefined nundefined xr:]
+카드1 명부0 토지+겸용 ⑧[] agg tax=445935000 det=445935000 tot=490528500 :: primary[- +undefined nundefined xr:] mu-house-lan[- +undefined nundefined xr:] mu-house-bld[- +undefined nundefined xr:] mu-comm-land[- +undefined nundefined xr:] mu-comm-bld#[- +undefined nundefined xr:]
+카드1 명부0 주택+토지 ⑧[] agg tax=907435000 det=907435000 tot=998178500 :: primary[- +0.2 n2 xr:] asset-179817[- +undefined nundefined xr:]
+카드1 명부0 재개발 ⑧[] n=2 t=multi_house_2 app=true sus=false cr=- xr=[] exc=[] ex=false calc=907435000 tot=998178500
+카드2 명부0 주택 ⑧[] n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=1057185000 tot=1162903500
+카드2 명부0 겸용 ⑧[] n=3 t=multi_house_3plus app=true sus=false cr=- xr=[] exc=[] ex=false calc=803700221 tot=884070243
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항
+카드2 명부0 주택BG ⑧[] n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=394260000 tot=433686000
+카드2 명부0 겸용BG ⑧[] n=3 t=multi_house_3plus app=true sus=false cr=- xr=[] exc=[] ex=false calc=288303410 tot=317133751
+카드2 명부0 겸용+토지 ⑧[] agg tax=803700221 det=803700221 tot=884070243 :: mu-house-lan[- +0.3 n3 xr:] mu-house-bld[- +0.3 n3 xr:] mu-comm-land[- +undefined n3 xr:] mu-comm-bld#[- +undefined n3 xr:] asset-179817[- +undefined nundefined xr:]
+카드2 명부0 토지+겸용 ⑧[] agg tax=445935000 det=445935000 tot=490528500 :: primary[- +undefined nundefined xr:] mu-house-lan[- +undefined nundefined xr:] mu-house-bld[- +undefined nundefined xr:] mu-comm-land[- +undefined nundefined xr:] mu-comm-bld#[- +undefined nundefined xr:]
+카드2 명부0 주택+토지 ⑧[] agg tax=1057185000 det=1057185000 tot=1162903500 :: primary[- +0.3 n3 xr:] asset-179817[- +undefined nundefined xr:]
+카드2 명부0 재개발 ⑧[] n=3 t=multi_house_3plus app=true sus=false cr=- xr=[] exc=[] ex=false calc=1057185000 tot=1162903500
+카드1 명부1 주택 ⑧[] n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=1057185000 tot=1162903500
+카드1 명부1 겸용 ⑧[] n=3 t=multi_house_3plus app=true sus=false cr=- xr=[] exc=[] ex=false calc=803700221 tot=884070243
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항
+카드1 명부1 주택BG ⑧[] n=3 t=multi_house_3plus app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=394260000 tot=433686000
+카드1 명부1 겸용BG ⑧[] n=3 t=multi_house_3plus app=true sus=false cr=- xr=[] exc=[] ex=false calc=288303410 tot=317133751
+카드1 명부1 겸용+토지 ⑧[] agg tax=803700221 det=803700221 tot=884070243 :: mu-house-lan[- +0.3 n3 xr:] mu-house-bld[- +0.3 n3 xr:] mu-comm-land[- +undefined n3 xr:] mu-comm-bld#[- +undefined n3 xr:] asset-179817[- +undefined nundefined xr:]
+카드1 명부1 토지+겸용 ⑧[] agg tax=705060744 det=705060744 tot=775566818 :: primary[- +undefined n2 xr:] mu-house-lan[- +0.2 n2 xr:] mu-house-bld[- +0.2 n2 xr:] mu-comm-land[- +undefined n2 xr:] mu-comm-bld#[- +undefined n2 xr:]
+카드1 명부1 주택+토지 ⑧[] agg tax=1057185000 det=1057185000 tot=1162903500 :: primary[- +0.3 n3 xr:] asset-179817[- +undefined nundefined xr:]
+카드1 명부1 재개발 ⑧[] n=3 t=multi_house_3plus app=true sus=false cr=- xr=[] exc=[] ex=false calc=1057185000 tot=1162903500

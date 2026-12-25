@@ -1,0 +1,43 @@
+// E2E 스펙이 폼에 심는 시드를 모아 SR-79 차단(같은 날 양도 묶음) 여부를 본다. 브라우저는 띄우지 않는다.
+import { it, vi } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { out, type J } from "./__probe_planE_lib";
+const reg = vi.hoisted(() => ({ tests: [] as { name: string; fn: (a: unknown) => unknown }[] }));
+const h = vi.hoisted(() => {
+  const mk = (): unknown => new Proxy(function () {}, {
+    get: (_t, p) => (p === "then" ? undefined : p === Symbol.toPrimitive ? () => "" : p === Symbol.iterator ? function* () {} : mk()),
+    apply: () => mk(), construct: () => mk() as object, set: () => true });
+  return { mk };
+});
+vi.mock("@playwright/test", () => {
+  const t = ((name: string, a: unknown, b?: unknown) => { reg.tests.push({ name: String(name), fn: (b ?? a) as never }); }) as J;
+  t.describe = Object.assign((_n: unknown, f: unknown) => { if (typeof f === "function") f(); }, { configure: () => {}, serial: (_n: unknown, f: J) => f(), parallel: (_n: unknown, f: J) => f(), skip: () => {} });
+  for (const k of ["beforeEach", "beforeAll", "afterEach", "afterAll", "use", "skip", "fixme", "slow", "setTimeout", "info", "fail", "extend"]) t[k] = () => {};
+  t.only = t; t.step = (_n: unknown, f: J) => f();
+  return { test: t, expect: h.mk(), default: t, devices: h.mk(), request: h.mk() };
+});
+import { sameDayHousingBundleIssue } from "@/lib/calc/same-day-housing-bundle";
+const F = "08_e2e.txt";
+it("E2E 시드의 같은 날 양도 묶음 차단", async () => {
+  const dir = join(process.cwd(), "e2e");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".spec.ts") && /assets/.test(readFileSync(join(dir, f), "utf8")));
+  let seeds = 0, noSeed = 0; const failed: string[] = [];
+  for (const f of files) {
+    reg.tests.length = 0;
+    try { await import(/* @vite-ignore */ join(dir, f)); } catch (e) { failed.push(`${f}: ${String(e).slice(0, 80)}`); continue; }
+    for (const { name, fn } of [...reg.tests]) {
+      const got: J[] = [];
+      const cap = (_f: unknown, arg: unknown) => { let v = arg as J; try { if (typeof v === "string") v = JSON.parse(v); } catch { /* 문자열 */ }
+        const fd = (Array.isArray(v) ? v : [v]).flatMap((x: J) => { let y = x; try { if (typeof y === "string") y = JSON.parse(y); } catch { /* 문자열 */ } return y?.state?.formData ?? y?.seed?.state?.formData ?? y?.formData ?? []; });
+        if (fd.length) { got.push(...fd); throw new Error("STOP"); } return Promise.resolve(h.mk()); };
+      const page = new Proxy({}, { get: (_t, p) => (p === "evaluate" || p === "addInitScript" ? cap : p === "then" ? undefined : (h.mk() as J)[p]) });
+      await Promise.race([(async () => { try { await fn({ page, context: h.mk(), request: h.mk(), browser: h.mk() }); } catch { /* STOP */ } })(), new Promise((r) => setTimeout(r, 500))]);
+      if (!got.length) { noSeed++; continue; }
+      for (const fd of got) { seeds++; if (!Array.isArray(fd.assets) || fd.assets.length < 2) continue;
+        const m = (() => { try { return sameDayHousingBundleIssue(fd); } catch (e) { return { message: `ERR ${String(e).slice(0, 60)}` }; } })();
+        if (m) out(F, { f, name: name.slice(0, 60), msg: m.message.slice(0, 40) }); }
+    }
+  }
+  out(F, { files: files.length, seeds, noSeed, failed: failed.length, failedList: failed.slice(0, 20) });
+}, 170000);

@@ -1,0 +1,70 @@
+import { appendFileSync } from "node:fs";
+const OUTF = "<scratchpad>/F/04_overlap.txt";
+import { describe, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "./tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { houseRow, allIssues } from "./calc/_helpers/redev-one-house-route";
+import { runSingle, runMulti } from "./calc/_helpers/single-multi-route-parity";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates()); });
+const row = (id: string, o: object = {}) => houseRow(id, "2008-01-01", { region: "capital", regionCode: "1165010100", officialPrice: "800000000", ...o } as never);
+const inhSame = (d: string, same: boolean) => ({ acquisitionCause: "inheritance", fixedAcquisitionPrice: "", inheritanceValuationMode: "auto", inheritanceAssetKind: "house_individual", publishedValueAtInheritance: "300000000", inheritanceStartDate: d, acquisitionDate: d, decedentAcquisitionDate: "1995-01-01", decedentSameHouseholdBeforeInheritance: same, ...(same ? { decedentCohabitationHoldingStartDate: "1996-01-01" } : {}) });
+const giftA = (d: string, o: object = {}) => ({ acquisitionCause: "gift", fixedAcquisitionPrice: "300000000", acquisitionDate: d, landAcquisitionDate: d, donorAcquisitionDate: "1995-01-01", giftDonorRelation: "spouse", giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "1996-01-01", ...o });
+function form(assetOver: Record<string, unknown>, houses: ReturnType<typeof houseRow>[], o: Record<string, unknown> = {}): TransferFormData {
+  const asset = { ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2010-06-01", landAcquisitionDate: "2010-06-01", fixedAcquisitionPrice: "300000000", actualSalePrice: "900000000",
+    addressJibun: "서울특별시 강남구 역삼동 1-1", regionCode: "1168010100", standardPriceAtTransfer: "600000000", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", directExpenses: "0", ...assetOver };
+  return { ...createDefaultTransferFormData(), assets: [asset], transferDate: "2026-06-01", filingDate: "2026-08-31", contractTotalPrice: "900000000", isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true,
+    wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true, houses, presaleRights: [], householdNoPresaleRightsConfirmed: true, householdHousingCount: String(houses.length + 1), ...o } as unknown as TransferFormData;
+}
+describe("N3 overlap", () => {
+  it("matrix", async () => {
+    const z = { sellingHouseExclusion: { redevelopmentZoneAnswer: "no" } };
+    const low = { standardPriceAtTransfer: "90000000" };
+    const cases: [string, TransferFormData][] = [
+      ["2h purchase 2009-03-15", form({ acquisitionDate: "2009-03-15", landAcquisitionDate: "2009-03-15" }, [row("a")])],
+      ["2h purchase 2009-03-16", form({ acquisitionDate: "2009-03-16", landAcquisitionDate: "2009-03-16" }, [row("a")])],
+      ["2h purchase 2012-12-31", form({ acquisitionDate: "2012-12-31", landAcquisitionDate: "2012-12-31" }, [row("a")])],
+      ["2h purchase 2013-01-01", form({ acquisitionDate: "2013-01-01", landAcquisitionDate: "2013-01-01" }, [row("a")])],
+      ["2h crisis + 9ho(no)", form(low, [row("a")], z)],
+      ["2h inh same", form(inhSame("2010-06-01", true), [row("a")])],
+      ["2h inh sep", form(inhSame("2010-06-01", false), [row("a")])],
+      ["2h inh same + 9ho", form({ ...inhSame("2010-06-01", true), ...low }, [row("a")], z)],
+      ["2h inh same grace 2026-05-09", form(inhSame("2010-06-01", true), [row("a")], { transferDate: "2026-05-09", filingDate: "2026-07-31" })],
+      ["2h inh same 2026-05-10", form(inhSame("2010-06-01", true), [row("a")], { transferDate: "2026-05-10", filingDate: "2026-07-31" })],
+      ["2h inh same + temp2 new 2025", form(inhSame("2010-06-01", true), [row("a", { acquisitionDate: "2025-01-10", acquisitionOrigin: "general" })])],
+      ["2h purchase crisis + temp2 15eok", form({ actualSalePrice: "1500000000" }, [row("a", { acquisitionDate: "2025-01-10", acquisitionOrigin: "general" })], { contractTotalPrice: "1500000000" })],
+      ["2h gift same yes", form(giftA("2010-06-01"), [row("a")])],
+      ["2h gift no unanswered", form(giftA("2010-06-01", { giftSameHousehold: "no" }), [row("a")])],
+      ["2h gift no + same", form(giftA("2010-06-01", { giftSameHousehold: "no", giftDonorHouseholdAtGift: "same" }), [row("a")])],
+      ["H gift same, origin member house (model1)", form(giftA("2010-02-01", { sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-02-01" }), [row("a")])],
+      ["H gift no unanswered, origin member house", form(giftA("2010-02-01", { giftSameHousehold: "no", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-02-01" }), [row("a")])],
+      ["H gift no+same, origin member house", form(giftA("2010-02-01", { giftSameHousehold: "no", giftDonorHouseholdAtGift: "same", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-02-01" }), [row("a")])],
+      ["H gift same, self_rebuild", form(giftA("2010-02-01", { sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: "2010-02-01" }), [row("a")])],
+      ["H inh same, origin member house", form({ ...inhSame("2010-02-01", true), sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-02-01" }, [row("a")])],
+      ["H purchase 2010 origin member house completion 2019 (block model)", form({ acquisitionDate: "2019-06-01", landAcquisitionDate: "2019-06-01", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-02-01" }, [row("a")])],
+      ["H shop approval 2009-03-15", form({ acquisitionDate: "2011-06-01", landAcquisitionDate: "2011-06-01", sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2009-03-15" }, [row("a")])],
+      ["H shop approval 2009-03-16", form({ acquisitionDate: "2011-06-01", landAcquisitionDate: "2011-06-01", sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2009-03-16" }, [row("a")])],
+      ["H shop approval blank", form({ acquisitionDate: "2011-06-01", landAcquisitionDate: "2011-06-01", sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "" }, [row("a")])],
+      ["H shop approval 2009-03-15 + gift same", form(giftA("2011-06-01", { sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2009-03-15" }), [row("a")])],
+      ["2h inh same 2027", form(inhSame("2010-06-01", true), [row("a")], { transferDate: "2027-06-01", filingDate: "2027-08-31" })],
+      ["2h inh sep 2027", form(inhSame("2010-06-01", false), [row("a")], { transferDate: "2027-06-01", filingDate: "2027-08-31" })],
+      ["2h purchase 2013 2027", form({ acquisitionDate: "2013-01-01", landAcquisitionDate: "2013-01-01" }, [row("a")], { transferDate: "2027-06-01", filingDate: "2027-08-31" })],
+    ];
+    for (const [n, f] of cases) {
+      const iss = allIssues(f).map((i) => i.message.slice(0, 100));
+      const o = await runSingle(f); const r = o.r as any; const ev = r?.multiHouseSurchargeEvaluation;
+      let m: any; try { const x = await runMulti([f]); const p = (x.props[0] ?? {}) as any; m = { st: x.status, tax: x.totalTax, err: x.status !== 200 ? JSON.stringify(x.json).slice(0, 160) : undefined, surType: p.surchargeType, bar: p.crisisOriginBar?.kind ?? p.multiHouseSurchargeEvaluation?.crisisOriginBar?.kind, notice: /같은 세대원/.test(JSON.stringify(x.json)) }; } catch (e) { m = String(e).slice(0, 100); }
+      appendFileSync(OUTF, "\n" + JSON.stringify({ n, status: o.status, err: o.status !== 200 ? JSON.stringify(o.json).slice(0, 200) : undefined, tax: r?.totalTax, ex: r?.isExempt, lthd: r?.longTermHoldingDeduction, rate: r?.appliedRate, st: r?.surchargeType, sr: r?.surchargeRate, app: ev?.surchargeApplicable, stat: ev?.rateSurchargeStatutoryExcluded, exr: ev?.exclusionReasons?.map((x: any) => x.type), bar: ev?.crisisOriginBar?.kind ?? r?.crisisOriginBar?.kind, notice: /같은 세대원/.test(JSON.stringify(r)), m, iss }));
+    }
+  }, 58_000);
+});
