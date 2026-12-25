@@ -67,16 +67,24 @@ export function mixedExcludedLandIncome(hp: Pick<MixedUseHousingPart, "partLthd"
 /** 초과분(원)과, 통산 · 소득금액 차감 뒤 주택분 소득 중 비과세에서 뺀 토지의 몫. 일반 공제는 주택이 아닌 부분에서 먼저 빠진 것으로 본다. */
 export function mixedLongResidenceExcess(
   lr: { used: number; excludedLandIncome: number } | undefined,
-  a: { rawHousingIncome: number; housingIncome: number; otherIncome: number; basicDeduction: number },
+  a: {
+    rawHousingIncome: number;
+    housingIncome: number;
+    otherIncome: number;
+    basicDeduction: number;
+    /** SR1225-23 — 주택분 세율 파트가 토지·건물로 갈렸을 때 통산·차감 뒤 토지 파트의 소득. 갈리면 이 토지가 곧 비과세에서 뺀 나중 취득 토지라 비율로 나누지 않는다 */
+    housingLandIncome?: number;
+  },
 ): { longResidenceBasic: number; excludedLandIncome: number } {
   if (!lr) return { longResidenceBasic: 0, excludedLandIncome: 0 };
-  const excludedLandIncome = scaledPart(lr.excludedLandIncome, a.rawHousingIncome, a.housingIncome);
-  const longResidenceBasic = longResidenceExcess({
-    housingIncome: a.housingIncome - excludedLandIncome,
-    nonHousingIncome: a.otherIncome + excludedLandIncome,
-    general: Math.min(a.basicDeduction, Math.max(0, a.housingIncome + a.otherIncome)),
-    used: lr.used,
-  });
+  const excludedLandIncome =
+    lr.excludedLandIncome > 0 && a.housingLandIncome !== undefined ? a.housingLandIncome : scaledPart(lr.excludedLandIncome, a.rawHousingIncome, a.housingIncome);
+  const general = Math.min(a.basicDeduction, Math.max(0, a.housingIncome + a.otherIncome));
+  const nonHousingIncome = a.otherIncome + excludedLandIncome;
+  const excess = longResidenceExcess({ housingIncome: a.housingIncome - excludedLandIncome, nonHousingIncome, general, used: lr.used });
+  // 토지·건물 파트가 갈리면 토지 차손이 다른 자산으로 통산돼 건물 소득이 그대로 남을 수 있다 — 그래도 «그 주택의 소득»(통산 전 합)까지만 뺀다(함께 양도 `withLongResidenceExcess`와 같은 규칙).
+  const houseIncome = a.rawHousingIncome - Math.max(0, lr.excludedLandIncome);
+  const longResidenceBasic = Math.max(0, Math.min(excess, houseIncome - Math.max(0, general - nonHousingIncome)));
   return { longResidenceBasic, excludedLandIncome };
 }
 

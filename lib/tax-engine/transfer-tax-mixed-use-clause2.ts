@@ -83,10 +83,10 @@ function mixedPartRateKey(p: MixedUseRatePart, brackets: TaxBracket[]): string {
 /**
  * SR1225-23 — 주택 토지 · 건물을 세율 파트 둘로 가를 것인가. 일반 주택의 토지·건물 분리 취득(`prepareSplitParts` 게이트 7)과 같은 규칙이다:
  * 확정 세율(단기세율 · 누진 구간 + 가산율)이 같으면 가르지 않는다. 단기세율 구간이 같으면 해당 호 집합이 같아 §104⑤2호에서 다시 합산되므로
- * 역시 가르지 않는다. 주택분 소득 합이 0 이하이면 나눌 세액이 없다.
+ * 역시 가르지 않는다. 주택분 소득 합이 0 이하여도 가른다 — 토지 차손과 건물 이익이 통산되는 세율군이 다르고(영 §167의2①), 합이 0원을 지나는
+ * 순간 건물의 세율이 단기세율로 바뀌면 세액이 끊긴다.
  */
 export function shouldSplitHousingRateParts(land: MixedUseRatePart, building: MixedUseRatePart, brackets: TaxBracket[]): boolean {
-  if (land.income + building.income <= 0) return false;
   if (shortTermRate(land.holdingYears, true) === shortTermRate(building.holdingYears, true)) return false;
   const fixedRate = (p: MixedUseRatePart) => {
     const key = mixedPartRateKey(p, brackets);

@@ -161,7 +161,7 @@ export function buildTotalTax(
     rateParts = deduction.rateParts;
   }
   // §103① 단서 초과분 — 주택분에서 먼저 떼어 낸 뒤 나머지(일반 공제 · 세율 비교)를 종전대로 한다. 일반 공제는 주택이 아닌 부분에서 먼저 빠진 것으로 본다.
-  const { longResidenceBasic, excludedLandIncome } = mixedLongResidenceExcess(isUnregistered ? undefined : longResidence, { rawHousingIncome: inputs.housingIncome, housingIncome, otherIncome: commercialIncome + nonBizIncome, basicDeduction: BASIC_DEDUCTION });
+  const { longResidenceBasic, excludedLandIncome } = mixedLongResidenceExcess(isUnregistered ? undefined : longResidence, { rawHousingIncome: inputs.housingIncome, housingIncome, otherIncome: commercialIncome + nonBizIncome, basicDeduction: BASIC_DEDUCTION, housingLandIncome: rateParts?.find((p) => p.kind === "housing_land")?.income });
   if (longResidenceBasic > 0) {
     // SR1225-23 — 주택분이 토지·건물로 갈렸으면 건물부터 뺀다. 갈리는 것은 보유 2년 미만인 나중 취득 토지라 비과세 보유요건 밖이다(`mixedExcludedLandIncome`).
     let left = longResidenceBasic;
