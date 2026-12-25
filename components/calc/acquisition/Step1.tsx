@@ -22,6 +22,7 @@ import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
 import { isVehicleOrMachinery } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
 import { HouseLandOnlyField } from "./TaxBaseFields";
 import { VehiclePriceExceptionField } from "./TaxBaseFields";
+import { InheritedVehicleExemptField } from "./InheritedVehicleExemptField";
 import { InstallmentPaymentsSection } from "./InstallmentPaymentsSection";
 import type { InstallmentRow } from "./InstallmentPaymentsSection";
 
@@ -81,6 +82,9 @@ export function Step1({
 
   return (
     <div className="space-y-4">
+      {/* 비과세면 시가표준액이 필요 없어 그 앞에서 묻는다 */}
+      <InheritedVehicleExemptField form={form} set={set} />
+
       {/* 면적·시가표준액 — sky 카드 */}
       <ToneCard tone="sky" sectionNum={1} title="물건 상세" bodyClassName="space-y-3">
         {isHousing && (

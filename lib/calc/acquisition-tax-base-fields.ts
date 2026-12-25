@@ -15,6 +15,8 @@ import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing"
 import { isVehicleOrMachinery } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
 import { isVehiclePriceException } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
 import { vehicleTaxBaseIssue } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
+import { inheritedVehicleExemptBody } from "@/lib/calc/acquisition-inherited-vehicle-fields";
+import { validateInheritedVehicleExempt } from "@/lib/calc/acquisition-inherited-vehicle-fields";
 
 const isInstallment = (form: FormState) => form.acquisitionCause === "purchase" && form.isInstallmentAcquisition === true;
 
@@ -52,7 +54,7 @@ export function houseLandOnlyVisible(form: FormState): boolean {
 
 /** ④ body — 보이는 칸의 값만. 전체 주택 시가표준액은 기존 칸(wholeHouseStandardValue)을 함께 쓴다 */
 export function taxBaseBody(form: FormState): Record<string, unknown> {
-  const body: Record<string, unknown> = {};
+  const body: Record<string, unknown> = { ...inheritedVehicleExemptBody(form) };
   if (vehiclePriceExceptionVisible(form) && isVehiclePriceException(form.vehiclePriceException)) {
     body.vehiclePriceException = form.vehiclePriceException;
   }
@@ -64,6 +66,7 @@ export function taxBaseBody(form: FormState): Record<string, unknown> {
 export function validateTaxBaseFields(form: FormState): string | null {
   const standardValue = parseAmount(form.standardValue);
   return (
+    validateInheritedVehicleExempt(form) ??
     vehicleTaxBaseIssue({ propertyType: form.propertyType, acquisitionCause: form.acquisitionCause, standardValue }) ??
     houseLandOnlyIssue({
       isHouseLandOnly: houseLandOnlyVisible(form) && form.isHouseLandOnly,

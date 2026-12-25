@@ -46,6 +46,7 @@ import { replacementFieldFlags } from "@/lib/calc/acquisition-replacement-fields
 import { isUrbanRedevReductionVisible } from "@/components/calc/acquisition/shared";
 import { urbanRedevFieldFlags } from "@/lib/calc/acquisition-urban-redev-fields";
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
+import { isInheritedVehicleExemptForm } from "@/lib/calc/acquisition-inherited-vehicle-fields";
 import { burdenedGiftSpecialRateIssue } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 
 /**
@@ -460,7 +461,7 @@ function missingTaxBaseSourceMessage(form: FormState): string | null {
   if (isGiftLikeCause(cause) && !sv && !positive(form.marketValue)) {
     return "과세표준을 정할 값이 없습니다 — 시가인정액 또는 시가표준액을 입력하세요.";
   }
-  if (isInheritanceCause(cause) && !sv) {
+  if (isInheritanceCause(cause) && !sv && !isInheritedVehicleExemptForm(form)) {
     return "과세표준을 정할 값이 없습니다 — 상속은 시가표준액으로 과세하므로 시가표준액을 입력하세요.";
   }
   if (isOriginalCause(cause) && !sv && !positive(form.constructionCost)) {

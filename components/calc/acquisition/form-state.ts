@@ -125,6 +125,10 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   nonRealtyKind: string;
   /** 차량·기계장비 — 시가표준액보다 적은 신고가액을 인정하는 사유(영 §18의3①). "" = 해당 없음 */
   vehiclePriceException: string;
+  /** 자동차 상속 — 사용할 수 없는 차량의 비과세 사유(§9⑦). "" = 해당 없음 */
+  inheritedVehicleExempt: string;
+  vehicleDeregistrationDate: string;
+  hasOverseasHeir: boolean;
   reportedPrice: string;
   marketValue: string;
   standardValue: string;
@@ -519,6 +523,9 @@ export const INITIAL_FORM: FormState = {
   isNonprofitBusinessOperator: false,
   nonRealtyKind: "",
   vehiclePriceException: "",
+  inheritedVehicleExempt: "",
+  vehicleDeregistrationDate: "",
+  hasOverseasHeir: false,
   reportedPrice: "",
   marketValue: "",
   standardValue: "",
