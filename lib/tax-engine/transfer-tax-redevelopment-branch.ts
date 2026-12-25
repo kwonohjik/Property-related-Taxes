@@ -12,6 +12,8 @@ import { detectRedevelopmentBurdenedGiftNotice } from "./redevelopment-burdened-
 import { redevSettlementSimultaneousHoldingNotice } from "./transfer-tax-redevelopment-land-apt-notices";
 import { redevRightSettlementExcludedNotice } from "./transfer-tax-redevelopment-land-apt-notices";
 import { redevAptSettlementOtherYearNotice } from "./transfer-tax-redevelopment-land-apt-notices";
+import { burdenedGiftSurchargeSuspendedNotice } from "./burdened-gift-eligibility";
+import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { TransferTaxAcquisitionOptions } from "./transfer-tax-acquisition-override";
 import type { PreCalcResult } from "./transfer-tax-precalc";
 import type { runSurchargeAndLandSteps } from "./transfer-tax-precalc";
@@ -163,6 +165,14 @@ export function runRedevelopmentBranch(a: RedevelopmentBranchArgs): TransferTaxR
   });
   if (redevSettlementHoldingNotice && (redevResult.rateClause === "104-1-2" || redevResult.rateClause === "104-1-3")) {
     redevResult.warnings = [...(redevResult.warnings ?? []), redevSettlementHoldingNotice];
+  }
+  // SR1225-91 — 부담부증여 × 한시 유예 고지. 일반 주택(`transfer-tax.ts`)과 같은 문장이고, 전액 비과세면 세율이 쓰이지 않아 싣지 않는다.
+  if (transferBurdenedGiftBreakdown && redevResult.isSurchargeSuspended && !redevResult.isExempt) {
+    const surcharge = resolveSurchargeApplication(redevInput, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules);
+    redevResult.warnings = [
+      ...(redevResult.warnings ?? []),
+      burdenedGiftSurchargeSuspendedNotice(surcharge, redevInput.transferDate, multiHouseSurchargeResult?.surchargeSuspensionBasis),
+    ];
   }
   return redevResult;
 }

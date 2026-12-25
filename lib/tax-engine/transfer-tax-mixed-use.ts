@@ -626,7 +626,7 @@ function calcMixedUseCore(
   }
   steps.push(buildTotalStep(total));
   if (bg && bgApplied) {
-    warnings.push(...bgApplied.notices, ...[mixedBurdenedGiftSurchargeNotice(bg, surchargeApplication)].filter((n): n is string => !!n));
+    warnings.push(...bgApplied.notices, ...[mixedBurdenedGiftSurchargeNotice(bg, surchargeApplication, transferDate, multiHouseSurcharge?.surchargeSuspensionBasis)].filter((n): n is string => !!n));
   }
 
   // 계산 경로 메타 (학습·검증용) — 표2 사유 표시는 게이트에 쓴 통산 값(table2ResidenceYears)을 그대로 주입
