@@ -240,6 +240,9 @@ export function runSuccessorMember(
             estimatedValue: estimated.value,
             standardPriceAtAcquisition: estimate!.standardPriceAtAcquisition,
             ...(estimated.swap ? { necessaryExpenseSwap: estimated.swap } : {}),
+            ...(estimated.swap?.chosen !== "direct" && (input.redevelopment.postApprovalExpenses ?? 0) > 0
+              ? { notDeductedExpense: input.redevelopment.postApprovalExpenses }
+              : {}),
             ...(successorPenalty114_2Applies(estimate!.method, completionDate, transferDate) ? { penalty114_2Unapplied: true } : {}),
           }
         : {}),
