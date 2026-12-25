@@ -24,7 +24,7 @@
  *   별도합산 토지    → comprehensive-separate-land.ts
  */
 
-import { truncateToTenThousand } from "./tax-utils";
+import { applyRate, truncateToTenThousand } from "./tax-utils";
 import { COMPREHENSIVE_CONST } from "./legal-codes";
 import {
   getComprehensiveParams,
@@ -32,6 +32,7 @@ import {
   isMultiHouseRate,
   getPropertyFmrForProration,
   COMPREHENSIVE_MIN_SUPPORTED_YEAR,
+  HOUSE_COUNT_RATE_ABOLISHED_YEAR,
 } from "./data/comprehensive-historical";
 import { calcHousingTax } from "./property-tax";
 import { calcHousingPropertyTaxLines } from "./comprehensive-property-tax-lines";
@@ -39,6 +40,7 @@ import { resolveCorporateHousingClass } from "./comprehensive-corporate-class";
 import { legacyCorporateTypeNotice } from "./comprehensive-corporate-class";
 import { rateCountExcludedCount } from "./comprehensive-rate-count-requirements";
 import { jointOwnershipWarnings } from "./comprehensive-joint-ownership";
+import { housingAmendment2027Notices } from "./comprehensive-amendment-2027-notice";
 import type { CorporateHousingClass } from "./types/comprehensive-corporate.types";
 import { calculateSeparateAggregateLandTax } from "./comprehensive-separate-land";
 import {
@@ -269,7 +271,7 @@ export function calculateComprehensiveTax(
   ).length;
   // 다목·바목(무허가 부속토지·소형 신축·준공 후 미분양·인구감소) — 개인·법인 공통 (령 §4의3③은 §9①·② 주택 수)
   const rateCountExcluded = rateCountExcludedCount(input.properties, excludedIdSet);
-  if (rateCountExcluded > 0) {
+  if (rateCountExcluded > 0 && input.assessmentYear < HOUSE_COUNT_RATE_ABOLISHED_YEAR) {
     warnings.push(`세율 적용 주택 수에서 ${rateCountExcluded}채를 뺐습니다(시행령 §4의3③3호 다목·바목) — 보유현황 신고기간에 「세율 적용 시 주택 수 산정 제외 신청서」를 내야 합니다(시행령 §4의3④).`);
   }
   const rateHouseCount = isCorporate
@@ -285,6 +287,10 @@ export function calculateComprehensiveTax(
     warnings.push(
       `${input.assessmentYear}년 귀속은 미지원 연도입니다 — ${COMPREHENSIVE_MIN_SUPPORTED_YEAR}년 이후 기준으로 계산하세요. (현행 세법으로 계산됨)`,
     );
+  }
+
+  if (input.properties.length > 0) {
+    warnings.push(...housingAmendment2027Notices(input.assessmentYear, isCorporate));
   }
 
   // ── Step 3: 기본공제 차감 (연도별 일반/1세대1주택 + 법인 분기) ──
@@ -303,8 +309,9 @@ export function calculateComprehensiveTax(
   const afterBasicDeduction = Math.max(effectiveIncludedAssessedValue - basicDeduction, 0);
 
   // ── Step 4: 공정시장가액비율 (연도별) + 만원 미만 절사 ──
+  //   applyRate(정수 연산) — 0.7을 실수로 곱하면 700,000원 → 489,999.99…로 만원이 사라진다
   const fairMarketRatio = yearParams.fairMarketRatioHousing;
-  const taxBase = truncateToTenThousand(Math.floor(afterBasicDeduction * fairMarketRatio));
+  const taxBase = truncateToTenThousand(applyRate(afterBasicDeduction, fairMarketRatio));
 
   const isSubjectToHousingTax = taxBase > 0;
   if (!isSubjectToHousingTax) {
@@ -328,7 +335,7 @@ export function calculateComprehensiveTax(
 
   if (corporateClass === "corporate_special") {
     // §9②3호: 단일 비례세율 (누진공제 없음) — 가목 2주택 이하 / 나목 3주택 이상(≤2022 조정 2주택 포함)
-    // 2021·2022 = 3.0%/6.0% (구법 §9②) / 2023~ = 2.7%/5.0%
+    // 2021·2022 = 3.0%/6.0% (구법 §9②) / 2023~2026 = 2.7%/5.0% / 2027 = 3.5%/5.0% / 2028~ = 5.0%
     // 분수 정수 연산: rate × 1000을 정수화 후 ×/÷ (float 직접 곱 floor 1원 부족 방지)
     const corporateRate = useMultiRate
       ? yearParams.corporateRate3HouseOrMore
@@ -337,7 +344,7 @@ export function calculateComprehensiveTax(
     appliedRate = corporateRate;
     progressiveDeduction = 0;
   } else if (corporateClass === "corporate_general") {
-    // §9②1호 (공공주택사업자 등): 주택 수 무관 §9①1호 general 표 고정
+    // §9②1호 (공공주택사업자 등): 주택 수 무관 general 표 — 2027까지 2주택 이하 표, 2028부터 §9①2호 단일 표(연도 표에서 두 표가 같다)
     ({ calculatedTax, appliedRate, progressiveDeduction } =
       calcHousingTaxAmount(taxBase, yearParams.housingBracketsGeneral));
   } else {
@@ -576,7 +583,7 @@ export function calculateComprehensiveTax(
         input.landAggregatePreviousYearTotalTax,
       )
     : input.landAggregate
-      ? calculateAggregateLandTax(input.landAggregate, yearParams.fairMarketRatioLand)
+      ? calculateAggregateLandTax(input.landAggregate, yearParams.fairMarketRatioLand, yearParams.landAggregateTopBracket)
       : undefined;
 
   // ── Step B: 별도합산 토지분 (토지 FMR 연도별 동일 + §15② 세부담상한 G-3) ──

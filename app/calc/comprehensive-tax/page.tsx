@@ -46,6 +46,7 @@ import { useRecordCount } from "@/components/calc/shared/save-handler-builders";
 import { SaveButton } from "@/components/calc/shared/SaveButton";
 import { SaveToast, type SaveToastMessage } from "@/components/calc/shared/SaveToast";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
+import { getComprehensiveParams } from "@/lib/tax-engine/data/comprehensive-historical";
 import { Step1Basic } from "./Step1Basic";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { RecaptureEntryCard } from "@/components/calc/comprehensive-recapture/RecaptureCalculatorLink";
@@ -302,6 +303,9 @@ function Step3Exclusion() {
 function Step4Land() {
   const { formData, updateFormData, addSeparateLand, removeSeparateLand, updateSeparateLand } =
     useComprehensiveWizardStore();
+  const landTopRatePct = Math.round(
+    getComprehensiveParams(parseInt(formData.assessmentYear) || new Date().getFullYear()).landAggregateTopBracket.rate * 100,
+  );
 
   return (
     <div className="space-y-6">
@@ -309,7 +313,7 @@ function Step4Land() {
       <ToggleCard
         tone="sky"
         title="종합합산 토지 보유 (§11)"
-        description="나대지·잡종지 등 — 기본공제 5억원, 세율 1%~3%"
+        description={`나대지·잡종지 등 — 기본공제 5억원, 세율 1%~${landTopRatePct}%`}
         checked={formData.hasAggregateLand}
         onCheckedChange={(v) => updateFormData({ hasAggregateLand: v })}
       >
