@@ -65,11 +65,11 @@ const TYPE_FIELDS: Record<RentalHousingType, Array<keyof RentalDeclaration>> = {
   A: ["rentalStartOfficialPrice", "rentIncreaseUnder5Pct"],
   B: ["acquisitionOfficialPrice", "isNationalSizeHousing", "hasMinimum2Units"],
   C: ["rentalStartOfficialPrice", "hasMinimum2Units", "rentalLandArea", "rentalTotalFloorArea", "rentIncreaseUnder5Pct", "isConvertedToSale"],
-  D: ["acquisitionOfficialPrice", "firstSaleContractDate", "rentalLandArea", "rentalTotalFloorArea", "hasMinimum5UnitsInCity", "isExcludedAfter20200711Apt"],
+  D: ["acquisitionOfficialPrice", "firstSaleContractDate", "rentalLandArea", "rentalTotalFloorArea", "hasMinimum5UnitsInCity", "isExcludedAfter20200711Apt", "isExcludedShortToLongChange"], // SR1225-64 라목 7)
   E: ["rentalStartOfficialPrice", "rentIncreaseUnder5Pct", "isExcluded918Rule", "hasContractDepositProof", "isExcludedAfter20200711Apt", "isExcludedShortToLongChange"],
   F: ["rentalStartOfficialPrice", "hasMinimum2Units", "rentalLandArea", "rentalTotalFloorArea", "rentIncreaseUnder5Pct", "isConvertedToSale", "isExcludedShortToLongChange"],
   // 사목(G): 말소 게이트 + base 목 selector. base 목의 "해당 목의 다른 요건" 필드는 saMokBaseArticle 선택 시 동적 추가.
-  G: ["saMokBaseArticle", "rentalCancellationDate", "hasHalfDutyPeriodMet", "isSoldWithin1YearOfCancellation"],
+  G: ["saMokBaseArticle", "rentalCancellationDate", "hasHalfDutyPeriodMet"], // SR1225-02 — 1년 이내 양도는 말소일 · 양도일로 판정
   H: ["rentalStartOfficialPrice", "rentIncreaseUnder5Pct", "isExcluded918Rule", "hasContractDepositProof"],
   I: ["rentalStartOfficialPrice", "hasMinimum2Units", "rentalLandArea", "rentalTotalFloorArea", "rentIncreaseUnder5Pct"],
 };
@@ -91,7 +91,6 @@ const FIELD_META: Record<string, { kind: FieldKind; label: string; hint?: string
   hasMinimum5UnitsInCity: { kind: "bool", label: "같은 시·군 5호 이상 보유" },
   isConvertedToSale: { kind: "bool", label: "분양전환 해당" },
   hasHalfDutyPeriodMet: { kind: "bool", label: "임대의무기간 1/2 이상 충족" },
-  isSoldWithin1YearOfCancellation: { kind: "bool", label: "말소일 이후 1년 이내 양도" },
   saMokBaseArticle: { kind: "select", label: "말소 전 근거 목", hint: "사목은 근거 목의 기준시가·면적 등 다른 요건도 충족해야 합니다(임대기간요건만 면제)" },
   // 결격(제외) 사유 — 체크 시 중과배제가 적용되지 않음
   isExcluded918Rule: { kind: "bool", label: "1주택 이상 보유 중 2018.9.14 이후 조정지역에서 새로 취득 (결격)" },
@@ -274,14 +273,14 @@ export function HouseEntryRentalTypeSection({
         </div>
       )}
 
-      {/* 가목2) 괄호 — 도시형 생활주택인 아파트는 아래 양도기한만 비적용(2020.7.11. 이후 등록 아파트 결격은 그대로). ④와 같은 술어 */}
+      {/* 가목2) 괄호 — 도시형 생활주택인 아파트는 아래 양도기한 비적용 · SR1225-01 마목(2021.3.16. 이후 신청)·라목·아·자목 아파트 결격 비적용. ④와 같은 술어 */}
       {aptDeadlineExtensionEnabled && urbanLifeHousingQuestionEnabled && rentalDeclarationUrbanLifeQuestionInScope(house) && (
         <ToggleCard
           variant="card"
           size="sm"
           tone="violet"
           title="「주택법」에 따른 도시형 생활주택인 아파트입니다."
-          description="도시형 생활주택인 아파트는 아파트 양도기한(2027.12.31. — 소령 §167의3⑪)을 적용하지 않습니다(같은 조 ①2호 가목2) 괄호). 2020.7.11. 이후 등록 신청한 아파트의 결격에는 그대로 아파트로 봅니다."
+          description="도시형 생활주택인 아파트는 아파트 양도기한(2027.12.31. — 소령 §167의3⑪)을 적용하지 않습니다(같은 조 ①2호 가목2) 괄호). 단기(아·자목)이거나 2021.3.16. 이후 장기일반으로 등록 신청한 도시형 생활주택인 아파트는 아파트 결격도 적용하지 않습니다(민간임대주택에 관한 특별법 §2 5호·6호의2 괄호 — 다주택 중과를 직접 다룬 해석은 없어 확인 필요). 2021.3.15. 이전 신청분은 결격에 그대로 아파트로 봅니다."
           checked={house.isUrbanLifeHousingApartment === true}
           onCheckedChange={(v) => onUpdate({ isUrbanLifeHousingApartment: v ? true : undefined })}
         />

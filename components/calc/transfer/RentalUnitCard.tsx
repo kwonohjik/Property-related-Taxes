@@ -122,7 +122,13 @@ export function RentalUnitCard({ unit, index, onChange, onRemove, canRemove, tra
   // 바목 2025.2.28. 상한은 「등록한」 — 지자체 등록일(V-3)
   const cap = deriveStdPriceCap(article, unit.region, effRegDate && registeredDate ? new Date(registeredDate) : null);
   // 묻지 않는 구분(아·자)의 남은 「아파트」 값은 ④가 보내지 않으므로 경고에도 쓰지 않는다(SYNC-3).
-  const aptRestricted = isApartmentRestricted(article, regAppDate, rentalUnitApartmentInScope(unit) && unit.isApartment);
+  // SR1225-01 — 2021.3.16. 이후 신청한 도시형 생활주택인 아파트(마목)는 아파트 결격이 아니다(엔진과 같은 술어).
+  const aptRestricted = isApartmentRestricted(
+    article,
+    regAppDate,
+    rentalUnitApartmentInScope(unit) && unit.isApartment,
+    unit.isUrbanLifeHousingApartment === true,
+  );
 
   const isNa = article === "나"; // 기존사업자 매입임대(취득당시 3억·국민주택·2호·지역무관)
   const isLa = article === "라"; // 미분양 매입임대(취득당시 3억·비수도권·5호·298/149)

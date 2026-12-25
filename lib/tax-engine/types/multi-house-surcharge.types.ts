@@ -310,8 +310,6 @@ export interface HouseInfo {
   isConvertedToSale?: boolean;
   /** 임대의무기간 1/2 이상 충족 여부 (사목 G형) */
   hasHalfDutyPeriodMet?: boolean;
-  /** 말소일 이후 1년 이내 양도 여부 (사목 G형) */
-  isSoldWithin1YearOfCancellation?: boolean;
   /**
    * 사목(G형) base 목 (가·다·라·마) — §167조의3①2호 사목 "해당 목의 다른 요건" 검증 대상.
    * 사목은 base 목의 기준시가·면적·호수·5%룰 등을 모두 갖춰야 하며 임대기간요건만 면제된다.

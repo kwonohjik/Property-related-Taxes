@@ -67,14 +67,14 @@ export function SellingHouseLongTermRentalSection({ value, onChange }: Props) {
         description="유형을 고르면 목별 요건(기간·기준시가·호수·아파트 제한 등)으로 정밀 판정합니다. 유형을 고르지 않으면 등록 완비 + 임대 5년 이상으로 판정합니다."
       >
         <div className="space-y-3 pt-1">
-          {/* 아파트 여부 — 아·자목 일괄 제외 / 가·마목 2020.7.11 이후 등록 제외의 판정 입력 */}
+          {/* 아파트 여부 — 아·자목 일괄 제외 / 가·마목 2020.7.11 이후 등록 제외의 판정 입력 · SR1225-01 도시형은 아래 질문 */}
           <ToggleCard
             variant="chip"
             tone="violet"
             checked={ltr.isApartment ?? false}
             onCheckedChange={(b) => patch({ isApartment: b })}
             title="임대주택이 아파트"
-            description="단기(아·자목)는 아파트가 일괄 제외되고, 매입 장기(가·마목)는 2020.7.11 이후 등록분이 제외됩니다."
+            description="단기(아·자목)는 아파트가 일괄 제외되고, 매입 장기(가·마목)는 2020.7.11 이후 등록분이 제외됩니다. 도시형 생활주택인 아파트는 아래에서 따로 표시하세요."
           />
 
           {/* 등록 — 엔진 hasRentalBasicRegistration(등록 플래그 + 등록일 2종) */}

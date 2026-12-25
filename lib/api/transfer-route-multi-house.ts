@@ -134,7 +134,6 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     acquisitionOfficialPrice: h.acquisitionOfficialPrice,
     rentalStartOfficialPrice: h.rentalStartOfficialPrice,
     hasHalfDutyPeriodMet: h.hasHalfDutyPeriodMet,
-    isSoldWithin1YearOfCancellation: h.isSoldWithin1YearOfCancellation,
     rentalCancellationDate: toOptionalDate(h.rentalCancellationDate),
     saMokBaseArticle: h.saMokBaseArticle,
     isExcluded918Rule: h.isExcluded918Rule,

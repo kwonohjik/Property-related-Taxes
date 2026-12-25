@@ -56,7 +56,7 @@ const RENTAL_KEYS = [
   "decedentBusinessRegistrationDate", "decedentRentalRegistrationDate", "decedentRentalRegisteredDate",
   "rentalCancelledDate", "rentalCancellationReason", "rentalGiftDonorHousehold", "rentalType", "rentIncreaseUnder5Pct", "rentIncreaseContractDate",
   "isNationalSizeHousing", "hasMinimum2Units", "hasMinimum5UnitsInCity", "rentalLandArea", "rentalTotalFloorArea", "isConvertedToSale",
-  "firstSaleContractDate", "acquisitionOfficialPrice", "rentalStartOfficialPrice", "hasHalfDutyPeriodMet", "isSoldWithin1YearOfCancellation",
+  "firstSaleContractDate", "acquisitionOfficialPrice", "rentalStartOfficialPrice", "hasHalfDutyPeriodMet",
   "rentalCancellationDate", "saMokBaseArticle", "isExcluded918Rule", "isExcludedAfter20200711Apt", "isExcludedShortToLongChange",
   "hasContractDepositProof", "rentalAptDeadlineExtension",
   // 가목2) 괄호 도시형 생활주택인 아파트 — 명부 행은 2호·3호가 한 칸, 양도 주택은 3호 칸과 합친 유효 사실(V-12)
@@ -182,7 +182,6 @@ export const ROW_FIELD_DISPOSITION = {
   acquisitionOfficialPrice: "carried",
   rentalStartOfficialPrice: "carried",
   hasHalfDutyPeriodMet: "carried",
-  isSoldWithin1YearOfCancellation: "carried",
   rentalCancellationDate: "carried",
   saMokBaseArticle: "carried",
   isExcluded918Rule: "carried",

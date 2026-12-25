@@ -84,7 +84,6 @@ export function buildSellingRentalPayload(ltr: RentalDeclaration | undefined): o
             ? parseInt(ltr.rentalStartOfficialPrice)
             : undefined,
           hasHalfDutyPeriodMet: ltr.hasHalfDutyPeriodMet,
-          isSoldWithin1YearOfCancellation: ltr.isSoldWithin1YearOfCancellation,
           rentalCancellationDate: ltr.rentalCancellationDate || undefined,
           saMokBaseArticle: ltr.saMokBaseArticle,
           isExcluded918Rule: ltr.isExcluded918Rule,
@@ -531,7 +530,6 @@ export function buildOtherHousesPayload(
               ? parseInt(h.rentalStartOfficialPrice)
               : undefined,
             hasHalfDutyPeriodMet: h.hasHalfDutyPeriodMet,
-            isSoldWithin1YearOfCancellation: h.isSoldWithin1YearOfCancellation,
             rentalCancellationDate: h.rentalCancellationDate || undefined,
             saMokBaseArticle: h.saMokBaseArticle,
             isExcluded918Rule: h.isExcluded918Rule,

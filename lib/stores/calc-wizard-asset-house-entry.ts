@@ -343,9 +343,7 @@ export interface HouseEntry {
   rentalStartOfficialPrice?: string;
   /** 임대의무기간 1/2 이상 충족 여부 — G */
   hasHalfDutyPeriodMet?: boolean;
-  /** 말소일 이후 1년 이내 양도 여부 — G */
-  isSoldWithin1YearOfCancellation?: boolean;
-  /** 자진·자동 말소일 (YYYY-MM-DD) — G (rentalCancelledDate와 별개) */
+  /** 자진말소일 (YYYY-MM-DD) — G (rentalCancelledDate와 별개) · 1년 이내 양도는 이 날짜와 양도일로 판정(SR1225-02) */
   rentalCancellationDate?: string;
   /** 사목(G) base 목 (가·다·라·마) — §167조의3①2호 사목 "해당 목의 다른 요건" 검증 대상 */
   saMokBaseArticle?: "가" | "다" | "라" | "마";

@@ -59,7 +59,6 @@ export type RentalDeclaration = Partial<
     | "acquisitionOfficialPrice"
     | "rentalStartOfficialPrice"
     | "hasHalfDutyPeriodMet"
-    | "isSoldWithin1YearOfCancellation"
     | "rentalCancellationDate"
     | "saMokBaseArticle"
     | "isExcluded918Rule"

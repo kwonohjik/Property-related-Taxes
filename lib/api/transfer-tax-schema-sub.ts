@@ -310,7 +310,6 @@ export const houseSchema = z.object({
   acquisitionOfficialPrice: z.number().int().nonnegative().optional(),
   rentalStartOfficialPrice: z.number().int().nonnegative().optional(),
   hasHalfDutyPeriodMet: z.boolean().optional(),
-  isSoldWithin1YearOfCancellation: z.boolean().optional(),
   rentalCancellationDate: z.string().date().optional(),
   saMokBaseArticle: z.enum(["가", "다", "라", "마"]).optional(),
   isExcluded918Rule: z.boolean().optional(),
