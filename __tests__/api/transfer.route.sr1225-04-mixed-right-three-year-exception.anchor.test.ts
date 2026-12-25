@@ -76,7 +76,7 @@ describe("SR1225-04 Q-3 — 15호가 §156의2를 인용하지 않는다는 확�
     const res = await JUDGMENT_POST(
       new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
         method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
-        body: JSON.stringify(buildMultiHouseSurchargeApiBody(form((o) => [HOUSE(o)], "1500000000"))),
+        body: JSON.stringify(buildMultiHouseSurchargeApiBody(form((o) => [HOUSE(o)], "1500000000") as never)),
       }),
     );
     expect(res.status).toBe(200);
