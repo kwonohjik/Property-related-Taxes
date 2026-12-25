@@ -29,6 +29,7 @@ const FIELD_LABEL: Record<string, string> = {
   // 메인(기본 정보·세부담상한)
   isOneHouseOwner: "1세대 1주택자 여부",
   isJointOwnershipSpecialCase: "부부 공동명의 1주택 특례",
+  isSpouseJointSeparate: "부부 공동명의 1주택 각자 납부",
   assessmentYear: "과세연도",
   birthDate: "생년월일",
   acquisitionDate: "취득일",
@@ -44,6 +45,7 @@ const FIELD_LABEL: Record<string, string> = {
   section8para4Type: "§8④ 1세대1주택자 의제 특례 유형",
   reductionRate: "재산세 감면율",
   ownershipRatio: "공유지분율",
+  residenceStatus: "거주 여부",
   propertyTaxAmount: "재산세 부과세액",
   priorAssessedValue: "직전연도 공시가격(세부담상한)",
   previousYearHousingBaseTax: "직전 연도 재산세(본세)",

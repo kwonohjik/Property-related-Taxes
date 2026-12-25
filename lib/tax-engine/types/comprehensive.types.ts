@@ -30,6 +30,14 @@ export type {
   PreviousYearEquivalentResult,
 };
 
+// 거주 여부·2027 기본공제 타입 — 별도 파일(800줄 정책)
+import type {
+  AlternativeHousingOutcome,
+  HousingDeduction2027Detail,
+  ResidenceStatus,
+} from "./comprehensive-residence.types";
+export type { AlternativeHousingOutcome, HousingDeduction2027Detail, ResidenceStatus };
+
 // ============================================================
 // -1. 납세의무자 유형 (종합부동산세법 §9②)
 // ============================================================
@@ -208,6 +216,8 @@ export interface ComprehensiveProperty {
    * 요건(취득일·취득가액·준공일 등)은 화면 ⑧·Zod가 `rateCountExclusionIssue`로 판정 — 엔진은 지정을 신뢰한다.
    */
   rateCountExclusionType?: RateCountExclusionType;
+  /** 과세기준일 현재 거주 여부 — 2027 귀속부터 개인의 기본공제를 가른다(§8①②). 그 전 귀속·법인은 무시 */
+  residenceStatus?: ResidenceStatus;
   rentalInfo?: RentalExclusionInput;
   otherInfo?: OtherExclusionInput;
 }
@@ -351,6 +361,13 @@ export interface ComprehensiveTaxInput {
    * - isOneHouseOwner와 상호배타 (Zod refine 차단), 법인(taxpayerType ≠ individual)이면 무시
    */
   isJointOwnershipSpecialCase?: boolean;
+
+  /**
+   * 부부 공동명의 1주택을 특례 신청 없이 각자 납부(§8①2호, 2027 귀속부터). 미입력 = false.
+   * 공제 9억(거주)·6억(비거주), 납세의무 기준 9억. properties에는 본인 지분율을 넣는다.
+   * isOneHouseOwner·isJointOwnershipSpecialCase와 상호배타(Zod), 법인·2026 이전 귀속은 무시.
+   */
+  isSpouseJointSeparate?: boolean;
 
   // ── 1세대1주택자 세액공제 (isOneHouseOwner 또는 §10의2 특례 적용 시) ──
   birthDate?: Date;        // 생년월일 (고령자 공제 계산용)
@@ -617,10 +634,14 @@ export interface ComprehensiveTaxResult {
    * 과세표준·재산세 비율안분공제 ②ⓒ 분모 산정에 사용.
    */
   effectiveIncludedAssessedValue: number;
-  basicDeduction: number;         // 기본공제 (9억 or 12억)
-  fairMarketRatio: number;        // 공정시장가액비율 (0.60)
+  basicDeduction: number;         // 기본공제 (연도·거주 여부별)
+  /** 2027 귀속부터 — 납세의무 기준과 기본공제 산정 내역 (그 전 귀속·옛 이력 미존재) */
+  housingDeduction2027?: HousingDeduction2027Detail;
+  /** 해석·시행령이 정해지지 않아 함께 보여 주는 주택분 세액 (해당할 때만) */
+  alternativeHousingOutcomes?: AlternativeHousingOutcome[];
+  fairMarketRatio: number;        // 공정시장가액비율 (0.60, 2027부터 0.70)
   taxBase: number;                // 과세표준 (만원 미만 절사)
-  isSubjectToHousingTax: boolean; // 종부세 납세의무 여부 (기본공제 초과 여부)
+  isSubjectToHousingTax: boolean; // 종부세 납세의무 여부 (2026까지 기본공제 초과, 2027부터 §7① 기준 초과이면서 과세표준 양수)
 
   // ── 주택분 세율 적용 ──
   appliedRate: number;            // 적용 세율

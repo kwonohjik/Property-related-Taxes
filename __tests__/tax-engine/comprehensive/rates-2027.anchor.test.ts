@@ -2,7 +2,7 @@
  * 종합부동산세 2027·2028 귀속 세율·공정시장가액비율 anchor — 법률 제22153호(2026.12.22. 공포)
  *
  * 기대값은 법령 표의 구간별 기초세액(§9①·②, §14①)과 손계산이다. 엔진 출력으로 고치지 않는다.
- * 기본공제·납세의무 기준·세액공제 개정(§7①·§8①·§9⑤⑧⑨)은 이 테스트의 범위가 아니다(계획서 PR-3·PR-4).
+ * 기본공제·납세의무 기준(§7①·§8①)은 residence-deduction-2027.anchor.test.ts가 고정한다. 여기 개인 다주택은 모두 비거주(공제 4억)다.
  */
 import { describe, it, expect } from "vitest";
 import { calcHousingTaxAmount, calculateComprehensiveTax } from "@/lib/tax-engine/comprehensive-tax";
@@ -72,22 +72,24 @@ describe("귀속연도 경계", () => {
 describe("주택분 통합 — 공정시장가액비율 70%", () => {
   it("70% 곱셈에서 만원이 사라지지 않는다: 공제 후 70만원 → 과세표준 49만원", () => {
     // 700,000 × 0.7을 실수로 곱하면 489,999.99… → 48만원이 된다
-    expect(calculateComprehensiveTax(houses(2027, [9 * EOK + 700_000])).taxBase).toBe(490_000);
+    const one = houses(2027, [14 * EOK + 700_000], { isOneHouseOwner: true });
+    one.properties[0].residenceStatus = "resident"; // 공제 14억
+    expect(calculateComprehensiveTax(one).taxBase).toBe(490_000);
   });
   it("개인 3주택: 2027은 나목 표, 2028은 단일 표(다주택 표시 없음)", () => {
     const y27 = calculateComprehensiveTax(houses(2027, [15 * EOK, 10 * EOK, 6 * EOK]));
-    // (31억 − 9억) × 70% = 15.4억 → 1,140만 + 3.4억 × 2% = 1,820만
-    expect(y27.taxBase).toBe(1_540_000_000);
-    expect(y27.calculatedTax).toBe(18_200_000);
+    // (31억 − 4억) × 70% = 18.9억 → 1,140만 + 6.9억 × 2% = 2,520만
+    expect(y27.taxBase).toBe(1_890_000_000);
+    expect(y27.calculatedTax).toBe(25_200_000);
     expect(y27.isMultiHouseRateApplied).toBe(true);
     const y28 = calculateComprehensiveTax(houses(2028, [15 * EOK, 10 * EOK, 6 * EOK]));
-    expect(y28.calculatedTax).toBe(18_200_000);
+    expect(y28.calculatedTax).toBe(25_200_000);
     expect(y28.isMultiHouseRateApplied).toBe(false);
   });
   it("개인 2주택 같은 과세표준: 2027 1.5% → 2028 2.0%", () => {
-    // 15.4억: 2027 1,140만 + 3.4억 × 1.5% = 1,650만
-    expect(calculateComprehensiveTax(houses(2027, [21 * EOK, 10 * EOK])).calculatedTax).toBe(16_500_000);
-    expect(calculateComprehensiveTax(houses(2028, [21 * EOK, 10 * EOK])).calculatedTax).toBe(18_200_000);
+    // 18.9억: 2027 1,140만 + 6.9억 × 1.5% = 2,175만 / 2028 1,140만 + 6.9억 × 2% = 2,520만
+    expect(calculateComprehensiveTax(houses(2027, [21 * EOK, 10 * EOK])).calculatedTax).toBe(21_750_000);
+    expect(calculateComprehensiveTax(houses(2028, [21 * EOK, 10 * EOK])).calculatedTax).toBe(25_200_000);
   });
 });
 
@@ -155,13 +157,19 @@ describe("주택 직전연도 상당액 — 직전연도 표를 쓴다", () => {
 });
 
 describe("아직 반영되지 않은 개정의 고지", () => {
-  const notice = (i: ComprehensiveTaxInput) => calculateComprehensiveTax(i).warnings.filter((w) => w.includes("제22153호"));
-  it("2026은 없음, 2027 개인은 비율·공제 두 건", () => {
+  const notice = (i: ComprehensiveTaxInput) => calculateComprehensiveTax(i).warnings.filter((w) => /공정시장가액비율은 시행령|§8⑦|§9⑤⑧⑨|§10의2②|직전연도 상당액에는/.test(w));
+  it("2026은 없음, 2027 개인은 비율·거주 판정, 1세대 1주택이면 세액공제까지", () => {
     expect(notice(houses(2026, [10 * EOK]))).toEqual([]);
     const n = notice(houses(2027, [10 * EOK]));
     expect(n).toHaveLength(2);
     expect(n[0]).toContain("70%");
-    expect(n[1]).toContain("거주");
+    expect(n[1]).toContain("거주 판정");
+    expect(notice(houses(2027, [30 * EOK], { isOneHouseOwner: true }))[2]).toContain("§9⑤⑧⑨");
+  });
+  it("직전연도 자동 계산은 2028부터 고지", () => {
+    const prior = { previousYearAuto: { assessedValue: 20 * EOK, isOneHouseOwner: false } };
+    expect(notice(houses(2027, [20 * EOK], prior)).join()).not.toContain("직전연도 상당액");
+    expect(notice(houses(2028, [20 * EOK], prior)).join()).toContain("직전연도 상당액");
   });
   it("2028은 80% 가능성을 함께 적는다", () => {
     expect(notice(houses(2028, [10 * EOK]))[0]).toContain("80%");

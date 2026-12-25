@@ -386,6 +386,20 @@ function oneHouseDeductionAmount(r: R): number {
 function ComprehensiveSection({ r, selectedSectionIds }: { r: R; selectedSectionIds?: string[] }) {
   // housing-tax 대표 노드 — 선택 필터 적용 시 미포함이면 null (주택분 계산표만, 토지분 PDF 없음, 검토 U1)
   if (selectedSectionIds !== undefined && !selectedSectionIds.includes("housing-tax")) return null;
+  // 2027~: 납세의무 기준 이하(§7①) — 공제·세율 행 대신 이유를 적는다(공제 후 금액이 남아도 과세하지 않는다)
+  const d27 = isRecord(r.housingDeduction2027) ? r.housingDeduction2027 : undefined;
+  if (d27 && d27.exceedsThreshold === false) {
+    return (
+      <>
+        <Text style={s.sectionTitle}>계산 내역 (주택분)</Text>
+        <View style={s.table}>
+          <View style={s.row}><Text style={s.lbl}>공시가격 합산액 (합산배제 주택 포함)</Text><Text style={s.val}>{fmt(d27.thresholdValue)}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>납세의무 기준 (종합부동산세법 §7①)</Text><Text style={s.val}>{fmt(d27.threshold)}</Text></View>
+          <View style={s.rowLast}><Text style={s.lbl}>주택분 종합부동산세</Text><Text style={s.val}>납세의무 없음</Text></View>
+        </View>
+      </>
+    );
+  }
   return (
     <>
       <Text style={s.sectionTitle}>계산 내역 (주택분)</Text>
