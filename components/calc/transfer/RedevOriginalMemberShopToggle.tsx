@@ -9,7 +9,7 @@
  *
  * 🔑 값은 주택 갈래와 같은 필드(`sellingHouseRebuildKind: "original_member_non_house"`)에 둔다 — 자산 종류마다 칸을 따로 만들지 않는다.
  * 🔑 관리처분계획 인가일은 다시 묻지 않는다 — 재개발 카드의 `redevApprovalDate`를 ④가 그대로 읽는다(`sellingOriginalMemberNonHouseFacts`).
- * 🔑 열림 조건은 `redevShopQuestionVisible`(⑤)과 같은 술어다 — 명부에 행이 있고 토지만 출자한 원조합원 완공APT. 1주택 판정 메뉴(`hideSurchargeInputs`)는 호출부가 닫는다.
+ * 🔑 열림 조건은 `redevShopQuestionVisible`(⑤)과 같은 술어다 — 명부 행이나 §155⑳ 카드의 임대 호가 있고 토지만 출자한 원조합원 완공APT. 1주택 판정 메뉴(`hideSurchargeInputs`)는 호출부가 닫는다.
  * 🔴 미러링을 하지 않는다 — 토글을 끄면 onChange에서 값을 함께 비운다(useEffect 아님).
  */
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
