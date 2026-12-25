@@ -207,6 +207,7 @@ export function redevAptSettlementExcludedNotice(input: Pick<TransferTaxInput, "
  *
  * 동시신고는 세율이 하나라 청산금 몫에도 신축주택 양도일의 중과 결론이 걸린다. 두 날의 결론이 유예 기간 때문에 갈리는 입력은 ⑧ · ⑫가 막고
  * (`lib/calc/redev-settlement-window.ts`), 주택 수나 지정 현황이 달라 갈리는지는 청산금 양도일의 사실을 입력받지 않아 알 수 없다.
+ * 중과 시행일(2018.4.1.)이나 가산율이 오른 날(2021.6.1.)이 두 날 사이에 있는 입력도 막지 않고 이 고지로 알린다(추가 질문 9 기본안 — 답이 바뀌면 고친다).
  * 두 날 모두 조정대상지역이 아니면 중과가 없고, 1주택 세대가 청산금 양도일에도 1주택이었다고 답했으면 두 결론이 같아 내지 않는다.
  */
 export function redevSettlementAnotherDayNotice(
@@ -224,7 +225,7 @@ export function redevSettlementAnotherDayNotice(
   const singleHousehold = input.householdHousingCount + (input.presaleRights?.length ?? 0) < 2;
   if (singleHousehold && redev.oneHouseAtSettlementSale === true) return undefined;
   return (
-    "청산금 몫은 청산금 양도일의 주택 수 · 조정대상지역 지정 현황으로 다주택 중과를 판정해야 합니다. " +
-    "두 날의 현황이 다르면 청산금분을 단독 신고로 나눠 계산하세요 — 확인이 필요합니다."
+    "청산금 몫은 청산금 양도일의 주택 수 · 조정대상지역 지정 현황 · 그 날 시행 중인 중과 규정으로 판정해야 합니다. " +
+    "두 날의 현황이나 규정이 다르면 청산금분을 단독 신고로 나눠 계산하세요 — 확인이 필요합니다."
   );
 }

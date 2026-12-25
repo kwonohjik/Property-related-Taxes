@@ -113,6 +113,19 @@ describe("SR1225-33 동시신고 — 막지 않는 경우의 확인 필요 고�
   });
 });
 
+/** 추가 질문 9 기본안 (가) — 중과 시행일(2018.4.1.)과 가산율이 오른 날(2021.6.1.)이 두 양도일 사이에 있으면 막지 않고 알린다. */
+describe("SR1225-33 두 양도일 사이에 중과 규정이 바뀐 동시신고", () => {
+  const older = { redevApprovalDate: "2012-06-01", redevCompletionDate: "2015-06-01" };
+
+  it.each([
+    ["2018-03-20", "2018-04-10", 639_300_000],
+    ["2021-05-20", "2021-06-10", 777_975_000],
+  ])("F1-33-9: 청산금 %s / 신축 %s — 세액 그대로, 「그 날 시행 중인 중과 규정」 고지 1건", async (settle, sale, tax) => {
+    const o = await expectTax(form(settle, sale, 1, older), tax);
+    expect(o.has("그 날 시행 중인 중과 규정")).toBe(1);
+  });
+});
+
 describe("SR1225-33 「따로 계산」 답의 범위", () => {
   const sent = (f: J) => (buildTransferTaxRequestBody(f) as J).redevelopment?.settlementSeparate;
   const yes = { redevSettlementSeparate: "yes" };
