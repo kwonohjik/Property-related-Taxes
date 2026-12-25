@@ -62,7 +62,7 @@ export function CarryoverDonorSplitToggle({
       <ToggleCard
         tone="amber"
         title="증여자 토지·건물 나눠 입력"
-        description="증여자가 토지와 건물을 서로 다른 날 취득했거나, 부수토지가 배율 한도를 넘으면 켜세요(같은 날 취득해 구분 금액이 없으면 취득 당시 기준시가 비율로 나눠 입력) — 토지·건물을 각각 증여자 취득일·취득가액으로 계산하고, 파트별로 이월과세 적용 여부를 비교합니다 (소득세법 §97의2②3호)."
+        description="증여자의 토지·건물 취득일이 다르거나 부수토지가 배율 한도를 넘으면 켜세요 — 파트별로 계산·비교합니다 (소득세법 §97의2②3호). 구분 금액이 없으면 취득 당시 기준시가 비율로 나눠 입력합니다."
         checked={checked}
         disabled={!checked && ownerSplit}
         disabledReason="토지·건물 소유자가 다른 자산에는 쓸 수 없습니다 — «토지·건물 소유자 다름»을 끄면 켤 수 있습니다."
