@@ -165,6 +165,7 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
           <div className="space-y-3 pt-1">
             <RadioCardGroup
               name="grace-period-basis"
+              data-field="gracePeriod.isLandPermitTarget" // SR1225-115 — ⑧ 오류의 필드 이동 대상
               tone="rose"
               value={
                 gp.isLandPermitTarget === true

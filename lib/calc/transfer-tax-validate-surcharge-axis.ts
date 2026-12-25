@@ -172,6 +172,11 @@ export function collectGracePeriodIssues(form: TransferFormData): SurchargeIssue
   // 술어는 ⑤ 위젯·④ 전송과 **같은 함수**다 (Q03). 종전에는 여기만 `houses.length > 0`이라
   // 「분양권·입주권만 있는 세대」에서 검증이 빠졌고, 그 상태로 ④가 보내 ⑫ Zod가 400을 냈다.
   if (gracePeriodInScope(form) && form.gracePeriod) {
+    // SR1225-115 — 계약일·신청일 칸은 허가 대상 여부를 고른 뒤에야 화면에 나온다. 답이 없으면 그 질문만 묻는다.
+    if (form.gracePeriod.isLandPermitTarget === undefined) {
+      out.push({ field: "gracePeriod.isLandPermitTarget", message: "중과 한시 유예: 토지거래허가 대상 여부를 고르세요." });
+      return out;
+    }
     if (!form.gracePeriod.contractDate)
       out.push({ field: "gracePeriod.contractDate", message: "중과 한시 유예: 매매계약 체결일을 입력하세요." });
     if (form.gracePeriod.isLandPermitTarget === true && !form.gracePeriod.permitApplicationDate)
