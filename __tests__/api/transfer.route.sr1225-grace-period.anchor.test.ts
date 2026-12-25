@@ -114,3 +114,28 @@ describe("SR1225-118 가목(2026-05-09까지 양도) 유예의 근거 목 — �
     expect(r.basis).toBeUndefined();
   });
 });
+
+describe("SR1225-112 2017.8.3.~2018.3.31. 구 소득세법 §104④ 지정지역 가산 미반영 고지(세액 불변)", () => {
+  const addon = (r: { notices: string[] }) => r.notices.filter((w) => w.includes("지정지역에 있으면 구 소득세법 §104 ④")).length;
+  const three = [otherHouse("h1", { acquisitionDate: "2012-03-01" }), otherHouse("h2", { acquisitionDate: "2012-03-01" })];
+  it.each([
+    ["2017-08-02", 0],
+    ["2017-08-03", 1],
+    ["2018-03-31", 1],
+    ["2018-04-01", 0],
+  ] as const)("SR112-1 강남 3주택 · 양도 %s → 고지 %i건", async (td, n) => {
+    const r = await runGrace(graceForm({ asset: { acquisitionDate: "2010-01-01" }, transferDate: td, houses: three }));
+    expect(addon(r)).toBe(n);
+  });
+
+  it("SR112-1 짝 2주택 · 2017-12-31 → 고지 없음", async () => {
+    const r = await runGrace(graceForm({ asset: { acquisitionDate: "2010-01-01" }, transferDate: "2017-12-31", houses: [three[0]] }));
+    expect(addon(r)).toBe(0);
+  });
+
+  it("SR112-4 세액 불변 — 3주택 2017-12-31 산출세액 124,050,000", async () => {
+    const r = await runGrace(graceForm({ asset: { acquisitionDate: "2010-01-01" }, transferDate: "2017-12-31", houses: three }));
+    expect(r.calculatedTax).toBe(124_050_000);
+    expect(addon(r)).toBe(1);
+  });
+});

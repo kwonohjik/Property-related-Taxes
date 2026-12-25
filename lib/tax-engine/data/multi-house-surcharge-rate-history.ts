@@ -2,7 +2,7 @@
  * 조정대상지역 다주택 중과 가산율 — 시행일별 역사 데이터 (소득세법 §104⑦).
  *
  * 개정 없는 확정 역사 데이터(정적 상수). 양도일 기준 적용.
- *   ~2018.3.31      : 중과 미적용 (제도 시행 전)
+ *   ~2018.3.31      : §104⑦ 시행 전. 구 §104④ 지정지역 가산(2017.8.3.~)은 미반영 — 고지만(SR1225-112)
  *   2018.4.1~2021.5.31 : 2주택 +10%p / 3주택+ +20%p
  *   2021.6.1~          : 2주택 +20%p / 3주택+ +30%p (현행)
  *
@@ -21,7 +21,7 @@ export const MULTI_HOUSE_SURCHARGE_RATE_HISTORY = [
   { from: "2018-04-01", multi_house_2: 0.1, multi_house_3plus: 0.2 },
 ] as const;
 
-/** 중과 제도 시행일 — 이 날짜 이전 양도분은 중과 미적용. */
+/** §104⑦ 시행일 — 이 날짜 이전 양도분은 §104⑦ 시행 전. 구 §104④ 지정지역 가산은 미반영(SR1225-112 — 고지만). */
 export const MULTI_HOUSE_SURCHARGE_START_DATE = "2018-04-01";
 
 /** 「대통령령으로 정하는 주택」(§104⑧)인가에 대한 자산별 답 */
@@ -68,7 +68,7 @@ export const isSurchargeReliefPeriod = (transferDate: Date): boolean => resolveS
 /**
  * 양도일·중과유형에 해당하는 중과 가산율을 반환한다.
  * @param relief 완화 여부(`resolveSurchargeReliefAnswer`가 합친 답) — `"yes"`만 완화한다(모르면 원칙 가산율 · 계획서 Q-1). 빠뜨리면 완화가 조용히 사라지므로 필수 인자다.
- * @returns 가산율(0.05~0.3). 2018.4.1 이전 양도분은 `null`(중과 미적용).
+ * @returns 가산율(0.05~0.3). 2018.4.1 이전 양도분은 `null`(§104⑦ 시행 전. 구 §104④ 지정지역 가산은 미반영 — SR1225-112).
  */
 export function resolveSurchargeAddonRate(
   transferDate: Date,

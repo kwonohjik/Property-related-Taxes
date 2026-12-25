@@ -32,7 +32,9 @@ import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { NBL } from "@/lib/tax-engine/legal-codes/transfer-nbl";
 
 const SCOPE_REASON_TEXT: Record<SurchargeJudgmentScopeReason, string> = {
-  before_2018_04_01: "2018년 4월 1일 전 양도는 다주택 중과(소득세법 §104⑦) 시행 전이라 판정하지 않습니다.",
+  // SR1225-112 — 그 전 양도에도 구 §104④ 지정지역 가산이 있었다(2017.8.3.~2018.3.31.). 판정하지 않으므로 확인 필요로 남긴다.
+  before_2018_04_01:
+    "2018년 4월 1일 전 양도는 다주택 중과(소득세법 §104⑦) 시행 전이라 판정하지 않습니다. 2017년 8월 3일~2018년 3월 31일 양도는 구 소득세법 §104④ 지정지역 가산(1세대 3주택 이상 주택 등) 여부를 확인하세요(확인 필요).",
   rules_not_loaded: "주택 수 산정 규칙을 불러오지 못해 판정하지 않았습니다. 잠시 뒤 다시 판정해 주세요.",
   non_housing_sale: "양도 대상이 조합원입주권·분양권입니다 — 다주택 중과는 주택을 양도할 때 적용하므로 중과 대상이 아닙니다.",
   no_house_roster: "보유 주택 정보가 없어 판정하지 않았습니다.",
