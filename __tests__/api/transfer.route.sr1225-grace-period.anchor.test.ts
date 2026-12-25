@@ -92,3 +92,25 @@ describe("SR1225-49 나목4) 표 밖 조정대상지역 — 4개월", () => {
     expect(short.totalTax).toBe(328_350_000);
   });
 });
+
+describe("SR1225-118 가목(2026-05-09까지 양도) 유예의 근거 목 — 경과조치 입력 없이 날짜로 유예해도 「a」를 싣는다", () => {
+  it.each([
+    ["2022-05-10", 155_760_000],
+    ["2024-06-03", 146_366_000],
+    ["2026-02-26", SUSPENDED],
+    ["2026-02-27", SUSPENDED],
+    ["2026-05-09", SUSPENDED],
+  ] as const)("SR118-1 강남 2주택 · 양도 %s — 세액 그대로 · 근거 a", async (td, total) => {
+    const r = await runGrace(graceForm({ transferDate: td }));
+    expect(r.totalTax).toBe(total);
+    expect(r.suspended).toBe(true);
+    expect(r.basis).toBe("a");
+  });
+
+  it.each(["2024-06-03", "2026-05-09"])("SR118-2 보유 2년 미만(양도 %s · 취득 1년 전) — 유예 아님 · 근거 없음", async (td) => {
+    const acquisitionDate = `${Number(td.slice(0, 4)) - 1}${td.slice(4)}`;
+    const r = await runGrace(graceForm({ asset: { acquisitionDate }, transferDate: td }));
+    expect(r.suspended).toBe(false);
+    expect(r.basis).toBeUndefined();
+  });
+});

@@ -721,6 +721,8 @@ export function determineSurchargeExclusion(
       }
     } else if (suspensionRules) {
       suspended = isSurchargeSuspended(suspensionRules, input.transferDate, surchargeKey);
+      // SR1225-118 — 양도일 창(가목)으로 유예했다. 보유 2년 게이트 안이라 가목 요건이 모두 섰다.
+      if (suspended) suspensionBasis = "a";
     }
   }
 
