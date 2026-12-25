@@ -532,6 +532,7 @@ export const acquisitionTaxInputSchema = z.object({
     "lineal_descendant_step",
     "other",
   ]).optional(),
+  giftDebtRepaymentProven: z.boolean().optional(),
   giftorIs1HHHolder: z.boolean().optional(),
 
   // ─── [P1] §13의2④ 조정대상지역 지정 전 계약 보호 ───

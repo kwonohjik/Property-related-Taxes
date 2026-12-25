@@ -417,6 +417,8 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
     | "lineal_descendant"       // 다목 1: 직계비속 (자녀·손자녀)
     | "lineal_descendant_step"  // 다목 2: 의붓자녀 (혼인 중 배우자의 직계비속)
     | "other";
+  /** 배우자·직계존비속 부담부증여 — 취득자 본인의 소득·재산(증여받는 부동산 제외)으로 인수한 채무를 갚을 수 있음이 증명되는지 (지법 §7⑪4호). true면 채무 부분은 유상 */
+  giftDebtRepaymentProven?: boolean;
   /** [P1-3 v3] 증여자가 무상취득 직전 1세대 1주택자인지 (무상취득 단서 적용 필수) */
   giftorIs1HHHolder?: boolean;
 

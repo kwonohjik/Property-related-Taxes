@@ -128,6 +128,8 @@ export interface SurchargeCheckInput {
   // ── [P1-6] 부담부증여 관계 ──
   /** 부담부증여 시 증여자 관계 (배우자·직계존비속 간 → 전체 무상 처리) */
   giftRelation?: "spouse_or_lineal" | "other";
+  /** §7⑪4호 — 취득자의 소득·재산으로 채무를 갚을 수 있음이 증명되는지(true면 분리 계산) */
+  giftDebtRepaymentProven?: boolean;
 
   // ── [P1-6.5] §13의2④ 지정 전 계약 보호 ──
   /** 계약일이 조정지역 지정고시일 이전인지 */
@@ -246,7 +248,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
   // ── 3단계: 부담부증여 배우자/직계존비속 → 취득 원인 재정의 (P1-6) ──
   let effectiveCause = input.acquisitionCause;
   if (input.acquisitionCause === "burdened_gift") {
-    const excluded = isBurdenedGiftExcluded(input.giftRelation);
+    const excluded = isBurdenedGiftExcluded(input.giftRelation, input.giftDebtRepaymentProven);
     if (excluded) {
       effectiveCause = "gift"; // 전체 무상 처리
       exceptions.push(getBurdenedGiftExclusionMessage());

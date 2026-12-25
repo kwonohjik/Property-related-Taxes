@@ -37,6 +37,7 @@ import { isGiftLikeCause } from "@/lib/calc/acquisition-cause-group";
 import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
 import { hasAcquisitionDateInput } from "@/lib/calc/acquisition-cause-group";
 import { acquisitionDateFromBody } from "@/lib/calc/acquisition-date-from-body";
+import { burdenedGiftDebtProofApplies } from "@/lib/tax-engine/acquisition-burdened-family";
 import { isLuxuryReductionExcluded } from "@/lib/tax-engine/acquisition-surcharge/luxury";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 import type { HouseCountInput, OwnedHouseInfo as EngineOwnedHouseInfo, RightAsset, OfficeAsset, PendingAcquisition } from "@/lib/tax-engine/house-count/types";
@@ -501,6 +502,7 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
   if (isGift) {
     const gor = strOrUndef(form.giftorRelation);
     if (gor) body.giftorRelation = gor;
+    if (form.giftDebtRepaymentProven && burdenedGiftDebtProofApplies(form)) body.giftDebtRepaymentProven = true;
     if (form.giftorIs1HHHolder) body.giftorIs1HHHolder = true;
   }
 
