@@ -364,6 +364,7 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
                 confirmed={householdView.householdNoPresaleRightsConfirmed}
                 onConfirmedChange={(v) => householdOnChange({ householdNoPresaleRightsConfirmed: v })}
                 transferDate={householdView.transferDate}
+                askRightValue // SR1225-43
               />
             )}
 

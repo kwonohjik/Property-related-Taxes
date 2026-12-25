@@ -67,7 +67,8 @@ const READING: PipelineCell = {
       id: "co", acquisitionDate: "2015-03-01", region: "non_capital", isInherited: true, inheritedDate: "2015-03-01", isCoInherited: true,
       isLargestCoInheritedShareholder: false, decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true, acquisitionOrigin: "general",
     }],
-    presaleRights: [{ id: "r", type: "redevelopment_right", acquisitionDate: "2023-03-15", region: "non_capital", memberOrigin: "successor" }],
+    // SR1225-43 — 가액기준 지역 권리는 가액이 필수(3억 초과라 결론 불변)
+    presaleRights: [{ id: "r", type: "redevelopment_right", acquisitionDate: "2023-03-15", region: "non_capital", memberOrigin: "successor", rightValue: "500000000" }],
   } as Form,
 };
 

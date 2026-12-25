@@ -27,6 +27,7 @@
 import { isWithinDeadline } from "./civil-period";
 import { MULTI_HOUSE } from "./legal-codes";
 import { presaleRightCountReason } from "./multi-house-surcharge-count";
+import type { PresaleRightCountReason } from "./multi-house-surcharge-count";
 import { readMarriageNewAcquisition } from "./spouse-holding-at-transfer";
 import { readSpouseHolding } from "./spouse-holding-at-transfer";
 import { format } from "./utc-date";
@@ -48,7 +49,7 @@ export interface MarriageGateHouse {
 export interface MarriageGateRight {
   id: string;
   acquisitionDate: Date;
-  countReason: "counted" | "presale_before_start" | "low_value_local";
+  countReason: PresaleRightCountReason;
 }
 export interface MarriageProvisoRow {
   id: string;

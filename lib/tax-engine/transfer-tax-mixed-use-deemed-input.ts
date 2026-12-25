@@ -80,7 +80,8 @@ export function buildMixedDeemedInput<R extends object>(
 /**
  * 재고주택을 뺀 **비과세 축 전용** 의제 입력 — 단건(`exemptionJudgeInput`)과 같은 값(주택 수·알려진 제외 건수·행 id에 재고를 더한다). `buildMixedDeemedInput` 값은
  * 중과 15호 ① 요소와 공유하므로 재고를 반영하지 않는다(중과 주택 수 불변 · R1). 재고가 없으면 같은 참조라 종전 동작이다.
- * §155①④⑤ 비과세·notice 문구만 이 입력을 쓴다 — `surchargeDeemedOneHouseBy155` 등 중과 쪽은 `deemedOneHouseBy155`를 그대로 쓴다.
+ * §155①④⑤ 비과세·notice 문구가 이 입력을 쓴다 — `surchargeDeemedOneHouseBy155` 등 중과 쪽은 `deemedOneHouseBy155`를 쓰고, 그것으로 서지 않을 때만
+ * 이 입력의 의제를 잇는다(SR1225-45 — `transfer-tax-mixed-use-surcharge-deemed.ts`).
  */
 export function withInventoryExcluded<D extends MixedDeemedHouseCounts>(deemedInput: D, inventoryIds: string[]): D {
   if (inventoryIds.length === 0) return deemedInput;

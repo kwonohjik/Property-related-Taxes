@@ -18,6 +18,7 @@ import { MULTI_HOUSE } from "./legal-codes";
 import { CO_INHERITED_SHARE_STATUS_UNCONFIRMED_NOTICE } from "./legal-codes";
 import { isCoInheritedMinorShare } from "./multi-house-surcharge-co-inherited-self";
 import { isCoInheritedShareStatusUnconfirmed } from "./multi-house-surcharge-co-inherited-self";
+import { isHeirInheritedRight } from "./transfer-inheritance-exclusion";
 import { isWithinDeadline } from "./civil-period";
 import { isSmallNewHouseSpecial, resolvePopulationDeclineSecondHome } from "./multi-house-surcharge-12ho";
 import { isCapitalAreaHouse } from "./multi-house-surcharge-12ho";
@@ -381,26 +382,50 @@ export function isPresaleRightCounted(right: PresaleRight, presaleStartDate: Dat
   return presaleRightCountReason(right, presaleStartDate) === "counted";
 }
 
+export type PresaleRightCountReason = "counted" | "presale_before_start" | "co_inherited_minor_share" | "low_value_local";
+
+/**
+ * SR1225-06 — 공동상속 소수지분 조합원입주권·분양권. 영 §167의4④ · §167의11③이 §167의3②~⑧·⑩을 준용하고 §167의3②2호는
+ * 「상속지분이 가장 큰 상속인의 소유로 하여 주택수를 계산」한다(재산세제과-1407 — 공동상속주택이 재개발로 입주권 2개가 된 사안).
+ * 상속인(수유자 아님)의 공동상속 권리이고 「소유자로 봄」이 아니면 소수지분이다. 화면은 두 답 중 하나를 요구하고(⑧ · ⑫), ④는 답이 있을 때만
+ * `isLargestCoInheritedShareholder`를 싣는다(`inherited-presale-right-facts.ts`).
+ */
+export function isCoInheritedMinorRight(
+  right: Pick<PresaleRight, "isInherited" | "nonHeirBequest" | "isCoInherited" | "isLargestCoInheritedShareholder">,
+): boolean {
+  return isHeirInheritedRight(right) && right.isCoInherited === true && right.isLargestCoInheritedShareholder !== true;
+}
+
 /**
  * `isPresaleRightCounted`의 **사유** — 다주택 중과 판정 메뉴 표 ③(계획서 §4.4). 술어는 이 함수 하나다.
  * - `presale_before_start` — 2021.1.1. 전 취득 분양권(§88 10호 정의 신설 적용례)
+ * - `co_inherited_minor_share` — 공동상속 소수지분(영 §167의4④ · §167의11③이 준용하는 §167의3②2호 · SR1225-06)
  * - `low_value_local` — 가액기준 지역 3억 이하(영 §167의4②1호·§167의11②1호)
  */
 export function presaleRightCountReason(
   right: PresaleRight,
   presaleStartDate: Date,
-): "counted" | "presale_before_start" | "low_value_local" {
+): PresaleRightCountReason {
   // 분양권 전용 — §88 10호 정의 신설 적용례. 조합원입주권은 그 이전부터 산입 요소였다(위 주석).
   // 상속 분양권은 동일세대면 피상속인 취득일 — §89②와 같은 leaf(`presale-right-definition-date.ts`).
   if (right.type === "presale_right" && presaleRightDefinitionAcquisitionDate(right) < presaleStartDate)
     return "presale_before_start";
-  // 소재지 법정동코드(10자리)가 있으면 그것으로 분류한다 — 선택값(수도권/광역시·세종/그 외 지방)으로는 읍·면을 고를 수 없다.
-  const rc =
-    right.regionCode && right.regionCode.length >= 10
-      ? classifyRegionCriteriaByCode(right.regionCode)
-      : (right.regionCriteria ?? (right.region === "capital" ? "REGION" : "VALUE"));
-  if (rc === "VALUE" && (right.rightValue ?? Infinity) <= MULTI_HOUSE.PRESALE_LOW_VALUE_CAP) return "low_value_local";
+  if (isCoInheritedMinorRight(right)) return "co_inherited_minor_share";
+  // SR1225-102 — 가액 0원은 미입력과 같이 「모름」이다(3억 이하로 읽지 않는다). 화면 · API는 가액기준 지역 권리의 가액을 요구한다(SR1225-43).
+  const value = right.rightValue ?? 0;
+  if (presaleRightRegionCriteria(right) === "VALUE" && value > 0 && value <= MULTI_HOUSE.PRESALE_LOW_VALUE_CAP) return "low_value_local";
   return "counted";
+}
+
+/**
+ * 권리 소재지가 가액기준(VALUE)인가 지역기준(REGION)인가 — 엔진 `presaleRightCountReason`과 ⑤ · ⑧ · ⑫의 가액 필수 술어
+ * (`presaleRightValueRequired`)가 함께 쓴다. 소재지 법정동코드(10자리)가 있으면 그것으로 분류한다 — 선택값(수도권/광역시·세종/그 외 지방)으로는
+ * 읍·면을 고를 수 없다.
+ */
+export function presaleRightRegionCriteria(right: Pick<PresaleRight, "regionCode" | "regionCriteria" | "region">): "REGION" | "VALUE" {
+  return right.regionCode && right.regionCode.length >= 10
+    ? classifyRegionCriteriaByCode(right.regionCode)
+    : (right.regionCriteria ?? (right.region === "capital" ? "REGION" : "VALUE"));
 }
 
 /**

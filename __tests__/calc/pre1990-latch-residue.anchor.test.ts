@@ -26,6 +26,7 @@ import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import { hasPre1990LandEstimation } from "@/lib/calc/transfer-pre1990-land-gate";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
 import { runSingle, runMulti, buildMultiBody } from "./_helpers/single-multi-route-parity";
 
 beforeEach(() => {
@@ -204,4 +205,77 @@ describe("[P6] 다건 ④ 3키 — 단건 `hasPre1990` 갈래와 같다 (Q-3 a)"
     const p = ((await buildMultiBody([mk({ ...BUY, useEstimatedAcquisition: true, fixedAcquisitionPrice: "", pre1990Enabled: true })])).properties as Record<string, unknown>[])[0];
     expect(p.acquisitionMethod).toBe("actual");
   });
+});
+
+/**
+ * F3·F4 — 이월과세(증여)·신축(자가건축) 토지에는 토지등급 카드가 없다. 매매에서 켠 설정이 남아도 읽지 않는다.
+ * 계획서 `docs/00-pm/pre1990-latch-carryover-newbuild.plan.md` Q-1~Q-5 모두 (a) — 사용자 결정 2026-12-26.
+ * 법 §97①1호 단서(실가를 확인할 수 없는 경우에 한정하여 환산) · §97의2①1호(취득가액은 증여자의 취득 당시 금액).
+ */
+const CO_BASE = {
+  ...CARRYOVER_DEFAULTS, giftRegistryDate: "2021-06-01", donorAcquisitionDate: "1985-06-01", donorAcquisitionPrice: "100000000",
+  useEstimatedAcquisition: false, giftTaxAmount: "60000000", donorCapitalExpenditure: "5000000", giftDateValuation: "600000000",
+  donorRelation: "spouse" as const, donorSameHousehold: "no" as const,
+};
+const F3: P = { ...C, landNature: "standalone", directExpenses: "", fixedAcquisitionPrice: "", acquisitionCause: "carryover_gift", carryover: CO_BASE };
+const F4: P = { ...C, landNature: "standalone", acquisitionCause: "newConstruction", occupancyApprovalDate: "1985-06-01" };
+const HALF: P = { ownershipNumerator: "1", ownershipDenominator: "2", ownershipRemainderThirdParty: "yes" };
+
+describe("[P7] 술어 — 이월과세·신축은 남은 설정을 읽지 않는다", () => {
+  for (const [name, a] of [["이월과세", F3], ["신축", F4]] as const) {
+    it(`${name} · 래치 → false (실가 · useEst 잔재 · 부담부증여)`, () => {
+      for (const extra of [{}, { useEstimatedAcquisition: true }, { transferType: "burdened_gift" as const, useEstimatedAcquisition: true }])
+        expect(hasPre1990LandEstimation(asset({ ...a, ...extra, pre1990Enabled: true }))).toBe(false);
+    });
+  }
+  it("의제취득일 전 상속 → 이월과세·신축 전환 뒤 남은 래치 → false", () => {
+    for (const cause of ["carryover_gift", "newConstruction"] as const)
+      expect(hasPre1990LandEstimation(asset({ ...INH1980, acquisitionCause: cause, pre1990Enabled: true }))).toBe(false);
+  });
+});
+
+/** 인수채무 사례의 단건 결과는 증여분·매입분 합산 모양이다(`data.aggregated`). */
+const singleTax = (s: Awaited<ReturnType<typeof runSingle>>) =>
+  s.totalTax ?? (s.json as { data?: { aggregated?: { totalTax?: number } } }).data?.aggregated?.totalTax;
+
+describe("[P8] route 세액 — 래치 잔재 이월과세·신축 토지 = 래치 지운 계산 (단건 = 다건)", () => {
+  const cases: [string, P, number][] = [
+    ["F3 실가", F3, 197_010_000],
+    ["F3 지분 1/2", { ...F3, ...HALF }, 75_773_500],
+    ["F3 숨은 양도시 기준시가 빈칸", { ...F3, standardPriceAtTransfer: "" }, 197_010_000],
+    ["F3 인수채무 1억 (수정 전 ⑧ 차단)", { ...F3, carryover: { ...CO_BASE, giftDebtAssumed: true, giftAssumedDebt: "100000000" } }, 177_679_332],
+    [
+      "F3 일반 환산 (수정 전 ⑧ 0건 · ⑫ 400)",
+      { ...F3, carryover: { ...CO_BASE, donorAcquisitionPrice: "", useEstimatedAcquisition: true, estimationMode: "general", donorStandardPriceAtAcquisition: "30000000", donorStandardPriceAtTransfer: "150000000" } },
+      173_368_800,
+    ],
+    ["F4 실가", F4, 216_414_000],
+    ["F4 지분 1/2", { ...F4, ...HALF }, 93_329_500],
+    ["F4 숨은 양도시 기준시가 빈칸", { ...F4, standardPriceAtTransfer: "" }, 216_414_000],
+  ];
+  for (const [name, a, want] of cases) {
+    it(`${name} → ${want.toLocaleString()}`, async () => {
+      const f = mk({ ...a, pre1990Enabled: true }, oc);
+      expect(issues(f)).toEqual([]);
+      const s = await runSingle(f);
+      const m = await runMulti([f]);
+      expect([s.status, singleTax(s), m.status, m.totalTax]).toEqual([200, want, 200, want]);
+      expect((s.body as Record<string, unknown>).pre1990Land).toBeUndefined();
+      expect(singleTax(await runSingle(mk({ ...a, pre1990Enabled: false }, oc)))).toBe(want);
+    });
+  }
+  const bundle = (a: P, latch: boolean) => {
+    const house = { ...makeDefaultAsset(2), assetId: "h", addressJibun: "테스트 9", regionCode: "1168010100", assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2015-01-01", fixedAcquisitionPrice: "300000000", actualSalePrice: "600000000", standardPriceAtTransfer: "400000000", useEstimatedAcquisition: false } as AssetForm;
+    const f = mk(a, { ...oc, contractTotalPrice: "1500000000", assetSplitMode: "companion", bundledSaleMode: "actual" });
+    f.assets = [{ ...makeDefaultAsset(1), ...a, assetId: "l", pre1990Enabled: latch } as AssetForm, house];
+    return f;
+  };
+  for (const [name, a, want] of [["F3", F3, 310_662_000], ["F4", F4, 330_066_000]] as const) {
+    it(`${name} 함께 양도 첫째 자산 → ${want.toLocaleString()} (설정 켬 = 끔)`, async () => {
+      for (const latch of [true, false]) {
+        const s = await runSingle(bundle(a, latch));
+        expect([s.status, singleTax(s)]).toEqual([200, want]);
+      }
+    });
+  }
 });

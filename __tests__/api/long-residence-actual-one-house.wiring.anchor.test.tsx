@@ -194,7 +194,7 @@ describe("수도권 이주 감면 고지 — 1세대가 «수도권주택 1채 �
 });
 
 describe("분양권 · 입주권 — 주택 수에 들어가는 권리만 센다", () => {
-  const right = (o: object) => ({ householdNoPresaleRightsConfirmed: false, presaleRights: [{ id: "r1", type: "presale_right", region: "non_capital", regionCode: "5011010100", ...o }] });
+  const right = (o: object) => ({ householdNoPresaleRightsConfirmed: false, presaleRights: [{ id: "r1", type: "presale_right", region: "non_capital", regionCode: "5011010100", rightValue: "500000000", /* SR1225-43 — 가액기준 지역 권리는 가액이 필수(3억 초과라 결론 불변) */ ...o }] });
   it("2020-12-31 취득 분양권만 있으면 실제 1주택이다 — 질문이 뜨고, 확인하면 7,634,594", async () => {
     // 11.5억 × 6.5/18.5 × 20% = 80,810,811 − 25,000,000 = 55,810,811 × 24% − 5,760,000
     const f = form({}, right({ acquisitionDate: "2020-12-31" }));

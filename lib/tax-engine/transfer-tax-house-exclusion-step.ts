@@ -156,7 +156,8 @@ export function resolveExemptionHouseCountExclusions(
       ...new Set([...nonInventoryExcludedIds, ...inventoryExclusion.excludedHouses.map((h) => h.houseId)]),
     ],
     /**
-     * 중과(§167의10①15호 ① 요소) 쪽으로 넘기는 제외 행 id — 재고주택 행을 **뺀** 목록(중과 주택 수 불변 · R1).
+     * 중과(§167의10①15호 ① 요소) 쪽으로 넘기는 제외 행 id — 재고주택 행을 **뺀** 목록(중과 주택 수 불변 · R1). 이 목록으로 의제가 서지 않으면
+     * 위 `knownHouseExclusionHouseIds`(재고 포함)로 다시 판정한다(SR1225-45 — `resolveSurchargeDeemedOneHouseDetail`).
      * 15호 ① 요소의 주택 수(`surcharge15HouseCount`)는 재고를 빼지 않으므로, id만 빼 넘기면 `resolveMergeComposition`이 행 수와 주택 수를
      * 대조하다 `roster_missing`으로 떨어진다(`merge-composition.ts:226-237`).
      */

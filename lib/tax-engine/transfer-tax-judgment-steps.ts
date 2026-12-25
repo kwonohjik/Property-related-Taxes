@@ -182,6 +182,7 @@ export function runMultiHouseSurchargeStep(
       deemedOneHouseSource: deemed?.source,
       deemedRestsOnInheritedExclusion: deemed?.restsOnInheritedExclusion,
       mergeRestsOnInheritedExclusion: deemed?.mergeRestsOnInheritedExclusion, // SR1225-61
+      deemedRestsOnInventoryExclusion: deemed?.restsOnInventoryExclusion, // SR1225-45
       // 영 §167의10①4호 — §155⑧ 수도권 밖 부득이 주택. 15호와 **별개 호**라 슬롯이 다르다.
       //   요건(2주택·해소일부터 3년) 판정은 비과세와 같은 정본을 쓴다.
       //   #16 — 주택 수는 비과세 E-3.7과 **같은 제외 후 값**이다(종전에는 원시 수라 ③+⑧ 공동상속 소수지분 세대에서 늘 false).

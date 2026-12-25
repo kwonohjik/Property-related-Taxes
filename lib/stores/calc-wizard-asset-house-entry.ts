@@ -532,7 +532,16 @@ export interface PresaleRightEntry {
    */
   isRankingDisqualifiedInheritedRight?: boolean;
   isCoInherited?: boolean;
+  /**
+   * 옛 저장분의 공동상속 지위 boolean — 답으로 보지 않는다(SR1225-06 · 사용자 결정 Q-5). ④ · ⑧은 `coInheritedShareAnswer`만 읽는다.
+   * @deprecated 다시 불러온 행은 ⑧이 `coInheritedShareAnswer` 선택을 요구한다.
+   */
   isLargestCoInheritedShareholder?: boolean;
+  /**
+   * SR1225-06 — 공동상속 권리의 상속지분 지위(영 §167의4④ · §167의11③ → §167의3②2호). 「모름」은 두지 않는다(Q-5).
+   * 상속 · 수유자 아님 · 공동상속 행에서만 묻는다(`coInheritedRightShareInScope`).
+   */
+  coInheritedShareAnswer?: "minor" | "owner";
   /** 피상속인이 상속개시 당시 **주택**을 소유했는가 — ⑮ 선택으로도 면제되지 않는다 */
   decedentOwnedHouseAtDeath?: boolean;
   /** 피상속인이 **다른 종류의 권리**를 소유했는가 — ⑮ 선택이 이 요건만 면제한다 */

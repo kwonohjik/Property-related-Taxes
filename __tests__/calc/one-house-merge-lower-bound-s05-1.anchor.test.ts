@@ -21,7 +21,7 @@ beforeEach(() => {
   );
 });
 
-const RIGHT = { id: "R", type: "redevelopment_right", memberOrigin: "successor", acquisitionDate: "2020-01-01", region: "non_capital" };
+const RIGHT = { id: "R", type: "redevelopment_right", memberOrigin: "successor", acquisitionDate: "2020-01-01", region: "non_capital", rightValue: "500000000" /* SR1225-43 — 가액기준 지역 권리는 가액이 필수(3억 초과라 결론 불변) */ };
 
 function jform(over: Record<string, unknown>) {
   return {
