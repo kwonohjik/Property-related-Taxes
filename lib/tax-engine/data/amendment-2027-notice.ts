@@ -12,8 +12,10 @@
  * 항목별 발동 조건·제거 PR은 계획서 `docs/00-pm/transfer-2027-amendment.plan.md` §6.1이 정본이다. 클라이언트도 직접 import한다(DB·서버 의존 없음).
  */
 
-import type { LongResidenceReason, LongResidenceVerdict } from "../long-residence-basic-deduction";
+import type { LongResidenceOutcome, LongResidenceReason } from "../long-residence-basic-deduction";
 import { TRANSFER_AMENDMENT_2027 as LAW } from "../legal-codes/transfer-amendment-2027";
+import { TRANSFER } from "../legal-codes/transfer";
+import { NON_RESIDENT_HOUSE_EXCLUSION_TRANSFER_START, NON_RESIDENT_RESIDENT_BASIS_TEXT } from "./non-resident-exclusion-era";
 import type { SurchargeReliefAnswer } from "./multi-house-surcharge-rate-history";
 
 // ── 경계일 (공포본 부칙) ────────────────────────────────────────────
@@ -31,6 +33,7 @@ const RELOCATION_RESIDENCE_MONTHS = 60;
 // ── 고지 ────────────────────────────────────────────────────────────
 
 export type Amendment2027NoticeId =
+  | "non_resident"
   | "basic_deduction"
   | "basic_deduction_applied"
   | "surcharge_relief"
@@ -91,8 +94,10 @@ export interface Amendment2027Facts {
   longTermRentalRelief?: "97_3" | "97_4";
   /** 보유기간별 공제가 개정 전후 모두 없는 자산(보유 3년 미만·중과 공제 배제·승계 입주권) 또는 토지 출자 입주권 — 주택 공제 개편이 닿지 않는다 */
   isOutsideLongResidenceDeduction?: boolean;
+  /** 양도일 현재 비거주자라고 답했다 — 엔진 결과만 싣는다(화면은 질문 카드가 같은 문장을 안내한다) */
+  nonResident?: boolean;
   /** 장기거주 1세대1주택 기본공제 판정(§103① 단서) — 엔진 결과만 싣는다 */
-  longResidence?: LongResidenceVerdict & { amount?: number };
+  longResidence?: LongResidenceOutcome;
   /** 양도차손 — 공제·기본공제·감면이 닿지 않는다 */
   hasNoGain?: boolean;
   /** 세액감면이 적용됐다(차감형 제외) */
@@ -112,27 +117,53 @@ const LONG_RESIDENCE_RULE =
 
 /** 초과분을 적용하지 않은 사유 — 완결되지 않은 구(「 · 」로 잇는다) */
 const LONG_RESIDENCE_REASON_TEXT: Record<LongResidenceReason, string> = {
-  whole_price: "내 지분이나 주택분이 아니라 물건 전체 양도가액이 30억원을 넘습니다(판정 기준 가액을 정한 규정이 아직 없음)",
+  settlement_part: "청산금 수령분은 종전 주택의 일부를 양도한 것이라 공제액을 나누는 방법이 정해지지 않았습니다(소득세법 §103④)",
+  whole_price: "내 몫이나 주택분이 아니라 물건 전체 양도가액이 30억원을 넘습니다(판정 기준 가액을 정한 규정이 아직 없음)",
   burdened_gift: "부담부증여는 재산의 일부만 양도로 보아 공제액을 나누는 방법이 정해지지 않았습니다",
   related_buyer: "특수관계인에게 양도한 주택은 제외됩니다",
   related_buyer_unknown: "양수인이 특수관계인인지 확인하지 못했습니다",
   non_resident: "양도일 현재 비거주자는 제외됩니다(소득세법 §121②)",
   non_resident_unknown: "양도일 현재 거주자인지 확인하지 못했습니다",
-  co_owner: "배우자 외의 사람과 공동으로 소유하거나 일부만 양도한 경우 공제액을 나누는 방법이 정해지지 않았습니다(소득세법 §103④)",
-  co_owner_unknown: "나머지 지분을 배우자가 소유하는지 확인하지 못했습니다",
+  co_owner: "배우자 외의 사람이 지분이나 토지 · 건물 한쪽을 소유하거나 일부만 양도한 경우 공제액을 나누는 방법이 정해지지 않았습니다(소득세법 §103④)",
+  co_owner_unknown: "나머지 지분이나 토지 · 건물 한쪽을 배우자가 소유하는지 확인하지 못했습니다",
   deemed_one_house: "일시적 2주택 등 특례로 1주택으로 보는 경우가 포함되는지 정해지지 않았습니다",
   residence_period: "본인이 거주한 기간만으로는 10년이 되지 않고, 상속·증여 전에 같은 세대로 거주한 기간을 더하는지 정해지지 않았습니다",
-  house_exempt: "주택은 비과세이고 토지 일부만 과세되어, 그 토지에 이 공제가 닿는지 정해지지 않았습니다",
+  house_exempt: "주택은 비과세이고 토지 일부나 청산금 수령분만 과세되어, 그 부분에 이 공제가 닿는지 정해지지 않았습니다",
+  later_land: "더 뺄 주택 소득이 없고, 1세대1주택 비과세 보유요건(소득세법 시행령 §154①)을 채우지 못한 부수토지의 소득에 이 공제가 닿는지 정해지지 않았습니다",
 };
 
-/** 장기거주주택 초과분을 뺀 결과의 고지 — 단건 · 겸용은 `amendment2027Notices`가, 다건은 집계가 싣는다. */
-export function longResidenceAppliedNotice(amount: number, hasTaxCreditReduction: boolean): Amendment2027Notice {
+/** 초과분을 빼지 않은 토지가 있을 때 적용 고지 뒤에 붙인다 */
+const EXCLUDED_LAND_SENTENCE =
+  "1세대1주택 비과세 보유요건(소득세법 시행령 §154①)을 채우지 못한 부수토지의 양도소득금액에서는 빼지 않았습니다. 그 토지에 이 공제가 닿는지 정해지지 않아 확인이 필요합니다. ";
+
+/**
+ * 장기거주주택 기본공제 판정의 고지 — 단건 · 겸용은 `amendment2027Notices`가, 다건은 집계가 싣는다.
+ * 다건은 자산마다 금액을 모른 채 부르므로 싣지 않고, 집계가 신고 전체 금액으로 싣는다. 뺀 금액이 없으면 고지하지 않는다.
+ */
+export function longResidenceNotices(v: LongResidenceOutcome, hasTaxCreditReduction: boolean): Amendment2027Notice[] {
+  if (v.applied) return v.amount ? [longResidenceAppliedNotice(v.amount, hasTaxCreditReduction, v.excludedLand === true)] : [];
+  return [
+    {
+      id: "basic_deduction",
+      tag: CHECK_TAG,
+      label: "장기거주 1세대1주택 기본공제 2,500만원",
+      text:
+        `${LONG_RESIDENCE_RULE}이 계산은 다음 이유로 연 250만원으로 계산했습니다: ${v.reasons.map((x) => LONG_RESIDENCE_REASON_TEXT[x]).join(" · ")}. ` +
+        "세부 요건을 정하는 시행령은 아직 공포되지 않았습니다.",
+      legalBasis: LAW.LONG_RESIDENCE_BASIC_DEDUCTION,
+    },
+  ];
+}
+
+/** 초과분을 뺀 결과의 고지 */
+function longResidenceAppliedNotice(amount: number, hasTaxCreditReduction: boolean, excludedLand: boolean): Amendment2027Notice {
   return {
     id: "basic_deduction_applied",
     tag: CHECK_TAG,
     label: "장기거주 1세대1주택 기본공제 적용",
     text:
       `${LONG_RESIDENCE_RULE}요건에 모두 해당한다고 답해 연 250만원을 넘는 ${amount.toLocaleString("ko-KR")}원을 그 주택의 양도소득금액에서 더 뺐습니다. ` +
+      (excludedLand ? EXCLUDED_LAND_SENTENCE : "") +
       "1세대1주택·특수관계인의 범위와 거주기간 계산 방법을 정하는 시행령은 아직 공포되지 않았으므로 신고 전에 확인하세요." +
       (hasTaxCreditReduction
         ? " 감면세액 산식(소득세법 §90①)의 기본공제에는 연 250만원을 넘는 금액을 넣지 않되 감면세액이 산출세액에 감면율을 곱한 금액을 넘지 않게 했습니다 — 이에 관한 해석례는 아직 없습니다."
@@ -143,28 +174,19 @@ export function longResidenceAppliedNotice(amount: number, hasTaxCreditReduction
 
 export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice[] {
   const t = f.transferDate.getTime();
-  // 미등기는 70% 단일세율이고 공제·기본공제·감면이 모두 배제돼 아래 어느 규정도 닿지 않는다.
-  if (Number.isNaN(t) || t < SURCHARGE_RETRO_START || f.isFullyExempt || f.isUnregistered) return [];
   const out: Amendment2027Notice[] = [];
   const isHousing = f.assetClass === "housing";
+  // 비거주자 배제(§121② 단서)는 이번 개정이 아니고 비과세로 나온 결과에도 닿으므로 아래 거름보다 먼저 싣는다. 미등기는 비과세 · 표2가 원래 없다.
+  if (f.nonResident && isHousing && !f.isUnregistered && t >= NON_RESIDENT_HOUSE_EXCLUSION_TRANSFER_START.getTime()) {
+    out.push({ id: "non_resident", tag: CHECK_TAG, label: "양도일 현재 비거주자", text: NON_RESIDENT_RESIDENT_BASIS_TEXT, legalBasis: TRANSFER.NON_RESIDENT_EXEMPTION_EXCLUSION });
+  }
+  // 미등기는 70% 단일세율이고 공제·기본공제·감면이 모두 배제돼 아래 어느 규정도 닿지 않는다.
+  if (Number.isNaN(t) || t < SURCHARGE_RETRO_START || f.isFullyExempt || f.isUnregistered) return out;
   const hasGain = f.hasNoGain !== true;
   const residence = f.residenceMonths ?? 0;
 
   // 화면(폼)은 판정을 싣지 않는다 — 요건을 묻는 카드(`LongResidenceQuestion`)가 같은 내용을 안내한다.
-  // 다건은 자산마다 금액을 모른 채 부르므로 싣지 않고, 집계가 신고 전체 금액으로 싣는다. 뺀 금액이 없으면 고지하지 않는다.
-  if (f.longResidence?.applied) {
-    if (f.longResidence.amount) out.push(longResidenceAppliedNotice(f.longResidence.amount, f.hasTaxCreditReduction === true));
-  } else if (f.longResidence) {
-    out.push({
-      id: "basic_deduction",
-      tag: CHECK_TAG,
-      label: "장기거주 1세대1주택 기본공제 2,500만원",
-      text:
-        `${LONG_RESIDENCE_RULE}이 계산은 다음 이유로 연 250만원으로 계산했습니다: ${f.longResidence.reasons.map((x) => LONG_RESIDENCE_REASON_TEXT[x]).join(" · ")}. ` +
-        "세부 요건을 정하는 시행령은 아직 공포되지 않았습니다.",
-      legalBasis: LAW.LONG_RESIDENCE_BASIC_DEDUCTION,
-    });
-  }
+  if (f.longResidence) out.push(...longResidenceNotices(f.longResidence, f.hasTaxCreditReduction === true));
 
   if (isHousing && f.isMultiHouseSurchargeApplied) {
     if (within(t, SURCHARGE_RETRO_START, Y2029)) {

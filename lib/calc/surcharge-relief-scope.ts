@@ -4,7 +4,7 @@
  * 폼으로는 중과가 확정되지 않는다(각 호 배제 · 위기취득 등은 엔진이 가린다). 그래서 «걸릴 수 있는» 주택에 묻고, 엔진은 가산율이 실제로 걸린
  * 주택에서만 답을 읽는다. 답하지 않으면 모름이다 — 원칙 가산율로 계산하고 완화 시 세액을 병기하므로 ⑧은 막지 않는다.
  */
-import { amendment2027FormFacts } from "./amendment-2027-form-notices";
+import { amendment2027FormFacts } from "./amendment-2027-form-facts";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { isPublicRentalLandRetroPeriod } from "@/lib/tax-engine/public-rental-land-reduction";

@@ -51,6 +51,7 @@ import type { TransferTaxItemInput } from "@/lib/tax-engine/types/transfer-aggre
 import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import type { MixedUseBurdenedGiftBreakdown } from "@/lib/tax-engine/types/mixed-use-burdened-gift.types";
 import { calcMixedUseTransferTax } from "@/lib/tax-engine/transfer-tax-mixed-use";
+import { isMixedHousingJudged } from "@/lib/tax-engine/transfer-tax-mixed-use-long-residence";
 import { mixedNblDeemNotices } from "@/lib/tax-engine/transfer-tax-mixed-use-nbl-rate";
 import { TaxCalculationError, TaxErrorCode } from "@/lib/tax-engine/tax-errors";
 import { buildMixedUseAssetInput } from "./mixed-use-asset-input";
@@ -331,6 +332,18 @@ export function buildMixedUsePartCards(
   const modeOf = (part: "land" | "building"): TransferTaxItemInput["displayAcquisitionMode"] =>
     directChosen(part) ? undefined : sep ? (part === "land" ? sep.landMode : sep.buildingMode) : totalMode;
 
+  // §103① 단서 — 30억원 판정이 볼 물건 전체(상가 포함) 가액과 부담부증여 여부. 카드 금액에는 주택분만 남는다.
+  const longResidenceCard = {
+    wholePrice: mixedAsset.totalPropertyTransferPrice ?? partTransferPrice,
+    burdenedGift: companionEngine.transferType === "burdened_gift",
+  };
+  /**
+   * 나중에 취득해 비과세 보유요건을 채우지 못한 토지 — 그 소득은 «그 주택의 소득»이 아니다(겸용 엔진 `mixedExcludedLandIncome`과 같은 규칙).
+   * 초과분을 받지 않을 뿐 판정은 이 카드에도 남긴다 — 주택 건물 카드가 차손이거나 소득이 0이면 사유를 실을 카드가 이것뿐이다.
+   */
+  const landCardFacts = { ...(isMixedHousingJudged(hp, housingTotalSplit) ? {} : { unjudged: true as const }), ...(hp.exemptBasis ? { oneHouse: true as const } : {}) };
+  const excludedLandCard = hp.laterLandExemptExcluded ? { longResidenceCard: { ...longResidenceCard, excludedLand: true as const, ...landCardFacts } } : {};
+
   const card = (
     idBase: string,
     label: string,
@@ -350,11 +363,7 @@ export function buildMixedUsePartCards(
       partOfBuildingSale: true,
       ...(r.partialUsageChange ? { usageConversion: mixedUsageConversionOf(r.partialUsageChange.direction) } : {}),
     },
-    // §103① 단서 — 30억원 판정이 볼 물건 전체(상가 포함) 가액과 부담부증여 여부. 카드 금액에는 주택분만 남는다.
-    longResidenceCard: {
-      wholePrice: mixedAsset.totalPropertyTransferPrice ?? partTransferPrice,
-      burdenedGift: companionEngine.transferType === "burdened_gift",
-    },
+    longResidenceCard,
     ...amounts,
     acquisitionDate,
     transferDate,
@@ -389,6 +398,7 @@ export function buildMixedUsePartCards(
         ...(hp.highValueExcessRuling ? { highValueExcessShare: hp.nonBusinessTransferredGain } : {}),
         // 증축 증가분 — 겸용 엔진이 비과세에서 뗀 몫(주택분)을 카드 엔진이 같은 식으로 과세하도록 싣는다.
         ...(extArea && extArea.gain !== 0 ? { houseExtensionLandShare: extArea.gain } : {}),
+        ...excludedLandCard,
         // 기본통칙 95-0…1 — 카드는 취득일이 토지 취득일뿐이라 «주택 부수토지로서의 보유기간»(건물 보유기간)을 모른다.
         //   겸용 엔진(`buildHousingPart`)과 같은 표1·표2 비교를 단건 엔진이 하도록 건물 취득일을 싣는다.
         appurtenantHouseAcquisitionDate: bldAcqDate,
@@ -423,7 +433,7 @@ export function buildMixedUsePartCards(
       },
       landAcqDate,
       {
-        ...(wholeHouse ? { totalPropertyTransferPrice: housingTotal } : nonHousing),
+        ...(wholeHouse ? { totalPropertyTransferPrice: housingTotal, ...excludedLandCard } : nonHousing),
         // 상가분 상속·증여 부대비용 각주(3차 C-2 · 표시 전용) — 상가분 취득가액(토지·건물 합계)에 들어 있다.
         ...(cp.inheritedAcquisitionDetail?.incidentalCost ? { inheritanceIncidentalCost: cp.inheritedAcquisitionDetail.incidentalCost } : {}),
       },

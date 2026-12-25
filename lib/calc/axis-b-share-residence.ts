@@ -14,6 +14,7 @@ import { isOneHouseExemptionAsset } from "./housing-like-asset";
 import { redevAptHoldingStartDate, redevSplitResidenceSupersedesStep4 } from "./redev-field-scope";
 import { landContributedOriginalApt } from "./redev-field-scope";
 import { resolveRedevSubject } from "./redev-field-scope";
+import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { redevOneHouseAxisCandidate } from "./redev-one-house-axis";
 
 /** 이 지분의 거주를 세기 시작하는 날 — 이월과세는 증여자 취득일(법규과-1660), 그 밖은 취득일(증여·상속은 증여일·상속개시일, 사전-2025-법규재산-0506 질의2). */
@@ -48,6 +49,20 @@ export function shareResidenceNeedsIntervals(form: ShareResidenceForm): boolean 
   if (!primary || !residenceAskedOnShares(form) || primary.residenceInputMode !== "direct") return false;
   if (deriveResidencePeriodMonths(primary, form.transferDate, form.residencePeriodMonths) <= 0) return false;
   return form.assets.slice(1).some((a) => startsLaterThanPrimary(a, primary));
+}
+
+/**
+ * ⑧ — 첫 카드가 이월과세 지분이고, 그 증여 등기접수일보다 먼저 취득한 지분이 있는가. 거주 칸은 첫 카드에만 있고 증여 등기접수일부터만 받으므로
+ * (`transfer-tax-validate-step1.ts`) 먼저 취득한 지분의 거주를 넣으려면 그 지분이 첫 카드여야 한다.
+ */
+export function carryoverPrimaryHasEarlierShare(form: ShareResidenceForm): boolean {
+  const primary = form.assets[0];
+  const gift = primary?.acquisitionCause === "carryover_gift" ? primary.carryover?.giftRegistryDate : undefined;
+  if (!gift || !residenceAskedOnShares(form)) return false;
+  return form.assets.slice(1).some((a) => {
+    const date = primaryAcquisitionDateOf(a);
+    return !!date && date < gift;
+  });
 }
 
 /** ④ — 구간 입력에서 늦게 취득한 지분의 거주 개월. 그 밖은 undefined(서버 승계). */

@@ -50,6 +50,7 @@ export { hasPartialNonBusinessLand };
 import { resolveClause5TaxDetailed, rentalLaterLandPartDetail } from "./transfer-tax-rental-housing-nbl-split";
 import { allocateBasicDeductionAcrossParts } from "./transfer-tax-aggregate-helpers";
 import { allocateExcessToHousing } from "./long-residence-basic-deduction";
+import { housingIncomeOfPart } from "./transfer-tax-split-part-seeds";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
@@ -167,7 +168,7 @@ export interface SplitPartRateContext {
   transferIncome: number;
   /** 자산의 기본공제 합계(장기거주주택 초과분 포함) */
   basicDeduction: number;
-  /** 그중 장기거주주택 초과분(§103① 단서) — 비사업용 토지 파트에는 배분하지 않는다. */
+  /** 그중 장기거주주택 초과분(§103① 단서) — 비사업용 토지와 비과세 보유요건을 채우지 못한 토지에는 배분하지 않는다(`housingIncomeOfPart`). */
   longResidenceBasic?: number;
   /** 초과분의 파트별 몫 — `partBasicDeduction`을 줄 때 함께 준다(그 안에 들어 있는 금액) */
   partLongResidenceBasic?: readonly number[];
@@ -261,7 +262,7 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
   const isReduced = ({ kind: k, reduced }: (typeof seeds)[number]) =>
     reduced ?? (ctx.reducedPart === "land" ? k === "land" || k === "non_business_land" : ctx.reducedPart === k);
   const longResidence = allocateExcessToHousing(
-    seeds.map((s, i) => ({ income: incomes[i], rate: preRates[i].appliedRate, housing: s.kind !== "non_business_land" })),
+    seeds.map((s, i) => ({ housing: housingIncomeOfPart({ kind: s.kind, income: incomes[i] }, ctx.splitDetail), rate: preRates[i].appliedRate })),
     ctx.longResidenceBasic ?? 0,
   );
   const generalBasic = basicDeduction - (ctx.longResidenceBasic ?? 0) + longResidence.left;

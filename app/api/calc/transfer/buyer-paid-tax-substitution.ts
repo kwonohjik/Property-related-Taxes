@@ -14,6 +14,7 @@ import {
   isBuyerPaidTaxRequested,
 } from "@/lib/calc/buyer-paid-tax-scope";
 import { TaxCalculationError, TaxErrorCode } from "@/lib/tax-engine/tax-errors";
+import { LONG_RESIDENCE_MAX_PRICE } from "@/lib/tax-engine/long-residence-basic-deduction";
 import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
 import { resolveBuyerPaidTax, type BuyerPaidTaxAddition } from "@/lib/tax-engine/transfer-buyer-paid-tax";
 
@@ -61,6 +62,8 @@ export function createBuyerPaidTaxSolver(
       const rural = calcAt(echo.mode === "full" ? echo.adjustedTransferPrice : echo.contractPrice).ruralSurtax ?? 0;
       if (rural > 0) echo.ruralSurtaxIncluded = rural;
     }
+    if (echo.contractPrice <= LONG_RESIDENCE_MAX_PRICE && echo.adjustedTransferPrice > LONG_RESIDENCE_MAX_PRICE && calcAt(echo.contractPrice).longResidenceDeduction)
+      echo.longResidencePriceExceeded = true;
     return { input: vary(args.buildInput(echo.adjustedTransferPrice)), echo };
   };
 }

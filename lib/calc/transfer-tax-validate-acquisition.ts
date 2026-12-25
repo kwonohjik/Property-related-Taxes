@@ -314,7 +314,7 @@ function validateAssetAcquisitionBranches(
     // MHS2612-MS-20 (P-03-h) — 준공일 > 양도일: 준공 전 양도는 조합원입주권 양도다(⑫ 같은 술어·같은 문구 · 승계 분기의 조기 반환보다 앞).
     if (redevCompletionAfterTransferInScope(asset, formTransferDate))
       return fieldError("redevCompletionDate", `${label}: ${REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE}`);
-    const redevError = validateRedevelopmentAsset(asset, label, isOneHousehold, typeToggleSection, isFractionalSplitAxis === true);
+    const redevError = validateRedevelopmentAsset(asset, label, isOneHousehold, typeToggleSection, isFractionalSplitAxis === true, isNonPrimaryAsset && isFractionalSplitAxis === true);
     if (redevError) return redevError;
     // 재개발 × 이월과세(비부담부증여) — 이 분기는 `validateCarryoverAsset`를 타지 않으므로 증여 사건 칸(가업상속·날짜·관계·평가액 / 음수·채무·세대)을
     //   같은 leaf로 본다(⑫ `refineCarryoverTaxation`과 같은 규칙 · 계획서 `redev-carryover-validation-scope.plan.md` Q-2 a). 환산 방식·PHD·증여자 신축 칸은 재개발에 없다.

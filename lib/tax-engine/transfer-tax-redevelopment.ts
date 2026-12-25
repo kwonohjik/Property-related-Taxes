@@ -32,6 +32,7 @@ import { newHouseDeductionBase, attachRightBaseNotice } from "./transfer-reducti
 import { settleCarryoverGiftTaxForRedevelopment } from "./redevelopment-burdened-gift";
 import type { TransferBurdenedGiftBreakdown } from "./types/transfer-burdened-gift.types";
 import { runRedevelopmentGainSteps } from "./transfer-tax-redevelopment-steps";
+import { settlementPartIncome } from "./transfer-tax-redevelopment-settlement";
 import { resolveRightTable2Clause, rightTable2Notices } from "./redevelopment-right-table2";
 import { calcTaxWithLocal } from "./transfer-tax-rate-calc";
 import { applyRedevelopmentReductions } from "./transfer-tax-redevelopment-reductions";
@@ -300,11 +301,14 @@ export function calculateRedevelopmentTax(
         parsedRates.basicDeductionRules,
       );
   // §103① 단서 — 완공 주택 전체가 «1세대 1주택»이다(조합원입주권 양도는 문언상 대상이 아니다).
-  const longResidence = judgeLongResidence(input);
-  const excessAt = (income: number) =>
-    longResidence?.applied && !input.skipBasicDeduction
-      ? longResidenceExcess({ housingIncome: income, nonHousingIncome: 0, general: generalDeduction, used: input.annualBasicDeductionUsed })
-      : 0;
+  // 완공 주택분이 비과세면 청산금 수령분만 과세된다. 함께 신고한 청산금 수령분은 종전 주택의 일부 양도라 초과분을 뺄 소득이 아니다.
+  const judged = judgeLongResidence(input);
+  const longResidence = judged && redevAfterRight.aptOneHouseExemptionApplied === true ? { applied: false, reasons: ["house_exempt" as const] } : judged;
+  const excessAt = (income: number) => {
+    if (!longResidence?.applied || input.skipBasicDeduction) return 0;
+    const nonHousingIncome = settlementPartIncome(input.redevelopment, redevAfterRight, income);
+    return longResidenceExcess({ housingIncome: income - nonHousingIncome, nonHousingIncome, general: generalDeduction, used: input.annualBasicDeductionUsed });
+  };
   const longResidenceBasic = excessAt(transferIncome);
   const basicDeduction = generalDeduction + longResidenceBasic;
   if (!input.skipBasicDeduction) {

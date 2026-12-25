@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { directResidenceMonthsOverflowError } from "@/lib/calc/residence-interval-validate";
+import { isCarryoverResidenceUnsettled } from "@/lib/calc/residence-interval-validate";
 import { residenceStartWithMerge } from "@/lib/calc/self-owns-scope";
 import { preDeemedResidenceCapStart } from "@/lib/stores/calc-wizard-asset-residence";
 import { collectAppurtenantCardHoldingResidenceIssues } from "@/lib/tax-engine/transfer-land-holding-residence";
@@ -58,6 +59,7 @@ export type HouseholdRefineInput = {
   donorAcquisitionDate?: string;
   giftHouseholdHoldingStartDate?: string;
   carryoverTaxation?: unknown;
+  carryoverGiftEvent?: unknown;
   landCarryoverPart?: unknown;
   buildingCarryoverPart?: unknown;
   sellingHouseId?: string;
@@ -251,8 +253,18 @@ interface ResidenceCapFacts {
   donorAcquisitionDate?: string;
   giftHouseholdHoldingStartDate?: string;
   carryoverTaxation?: unknown;
-  landCarryoverPart?: unknown;
+  carryoverGiftEvent?: unknown;
   buildingCarryoverPart?: unknown;
+}
+
+type CarryoverGiftFacts = { giftRegistryDate?: string; donorRelation?: string; donorSameHouseholdContinuous?: boolean } | null | undefined;
+
+/**
+ * 이월과세(「소득세법」 §97의2①)로 주택(건물)을 증여받은 사실 — 자산 전체 이월과세이거나 건물 파트 이월과세일 때. 토지만 이월과세면 주택은 본인이 취득했으므로 해당하지 않는다.
+ * 그 거주기간은 증여받은 날부터 센다(사전-2025-법규재산-1126 — 보유기간과 달리 증여자 취득일로 거슬러 올라가지 않는다). 배우자 · 같은 세대는 회신이 엇갈려 문구에 그 사실을 적는다(`isCarryoverResidenceUnsettled`).
+ */
+function carryoverHouseGift(d: ResidenceCapFacts): CarryoverGiftFacts {
+  return (d.carryoverTaxation as CarryoverGiftFacts) ?? (d.buildingCarryoverPart ? (d.carryoverGiftEvent as CarryoverGiftFacts) : undefined);
 }
 
 function residenceCapStart(d: ResidenceCapFacts, acquisitionDate: string, includeMixedDates: boolean) {
@@ -262,11 +274,16 @@ function residenceCapStart(d: ResidenceCapFacts, acquisitionDate: string, includ
   const earliest = [
     acquisitionDate, d.landAcquisitionDate, d.donorAcquisitionDate, d.giftHouseholdHoldingStartDate,
     ...(includeMixedDates ? [mu?.landAcquisitionDate, mu?.buildingAcquisitionDate] : []),
-    ...donorDates(d.carryoverTaxation), ...donorDates(d.landCarryoverPart), ...donorDates(d.buildingCarryoverPart),
+    ...donorDates(d.carryoverTaxation),
   ]
     .filter((x): x is string => typeof x === "string" && x.length > 0)
     .reduce((a, b) => (b < a ? b : a));
-  return residenceStartWithMerge(earliest, {
+  return startWithMerge(d, earliest);
+}
+
+/** 토지만 본인 × 같은 세대 합가면 합가일이 기준일을 늦춘다 — ⑧과 같은 leaf. */
+function startWithMerge(d: ResidenceCapFacts, baseStart: string) {
+  return residenceStartWithMerge(baseStart, {
     assetKind: "housing",
     isMixedUseHouse: !!d.mixedUse,
     selfOwns: (d.selfOwns ?? "both") as "both" | "land_only" | "building_only",
@@ -308,8 +325,9 @@ export function inheritedShareResidenceMonths(primaryMonths: number, c: ShareRes
  * 오류 없이 장특 거주분 40%(10년)로 계산됐다(계획서 `land-only-o11-o13-o14-o16-o17-measure.plan.md` O-14 · Q-3 a). 법 근거: 법 §95② 표2 «보유기간 중 거주기간» · 시행령 §154① 괄호 «그 보유기간 중 거주기간».
  *
  * **기준일 = 취득일 · 통산 기산 후보 중 가장 이른 날**이다 — UI ⑧(`transfer-tax-validate-step1.ts`)은 취득일만 보고 통산분은 별도 칸(증여 전 동일세대 거주기간)에 받지만, API는 토지 취득일(`landAcquisitionDate` — 분리취득),
- * 증여자 취득일(`donorAcquisitionDate` · 이월과세 `carryoverTaxation`·`landCarryoverPart`·`buildingCarryoverPart`의 `donorAcquisitionDate`)·세대 보유 시작일(`giftHouseholdHoldingStartDate` · `donorHouseholdHoldingStartDate`)로 보유가 거슬러 올라가는 입력을 받는다.
+ * 일반 증여의 증여자 취득일(`donorAcquisitionDate`)·세대 보유 시작일(`giftHouseholdHoldingStartDate`)로 보유가 거슬러 올라가는 입력을 받는다.
  * 그래서 ⑫는 ⑧보다 **느슨**하다(⑧ 통과 ⇒ ⑫ 통과 — «⑧ 통과 ↔ ⑫ 400» 막다른 길 없음). 어떤 기산일로도 설명되지 않는 값(120 > 60 · 999)만 막는다.
+ * **이월과세 주택은 느슨하지 않다** — 증여 등기접수일이 기준일이다(⑧과 같다 · `carryoverHouseGift`). 증여 전 같은 세대 거주는 별도 칸(`donorPriorHouseholdResidenceMonths`)이 받는다.
  * 같은 leaf(`directResidenceMonthsOverflowError` · `residenceStartWithMerge`)를 쓰고, 통산 후보가 취득일보다 이르면 그 날짜를 밝히는 문구를 쓴다.
  *
  * **겸용주택**(`propertyType: "mixed-use-house"`)은 거주를 연수(`mixedUse.residencePeriodYears` = floor(개월 / 12))로 받아 **연수 × 12**(실제 개월의 하한)로 비교한다 — ⑧ 통과 ⇒ ⑫ 통과를 지킨다. 겸용 토지·건물 취득일도 기산 후보다
@@ -325,6 +343,9 @@ export function residenceMonthsOverflowIssue(d: ResidenceCapFacts & {
   isOneHousehold?: boolean;
   residencePeriodMonths?: number;
   redevelopment?: unknown;
+}, opts?: {
+  /** 같은 주택의 지분 카드(축 B) — 거주 개월은 사용자가 넣은 값이 아니라 ④가 `laterShareResidenceMonths`로 센 값이라 그 기산일(이월과세는 증여자 취득일)을 따른다. */
+  isShare?: boolean;
 }): string | null {
   const isMixedUse = d.propertyType === "mixed-use-house";
   if ((d.propertyType !== "housing" && !isMixedUse) || d.isOneHousehold !== true || d.redevelopment) return null;
@@ -333,22 +354,25 @@ export function residenceMonthsOverflowIssue(d: ResidenceCapFacts & {
   // 겸용은 거주를 연수로 받는다(`mixedUse.residencePeriodYears` = floor(개월 / 12)) — 실제 개월은 12 × 연수 이상이므로 그 하한이 상한을 넘을 때만 막는다(⑧ 통과 ⇒ ⑫ 통과).
   const residenceMonths = isMixedUse ? (mu?.residencePeriodYears === undefined ? undefined : mu.residencePeriodYears * 12) : d.residencePeriodMonths;
   if (residenceMonths === undefined || !d.acquisitionDate) return null;
-  const start = residenceCapStart(d, d.acquisitionDate, isMixedUse);
+  const gift = opts?.isShare ? undefined : carryoverHouseGift(d);
+  const start = gift?.giftRegistryDate ? startWithMerge(d, gift.giftRegistryDate) : residenceCapStart(d, d.acquisitionDate, isMixedUse);
+  const startKind = gift?.giftRegistryDate && start.kind === "acquisition" ? "carryover_gift" : start.kind;
   // 칸이 실제 날짜(< 1985)인 매매·상속·증여는 의제취득일부터 — ⑧과 같은 leaf(계획서 pre-deemed-inherit-gift-residence Q-3).
   //   ⑫ 기산일(가장 이른 후보) ≤ ⑧ 기산일이므로 둘 다 1985-01-01로 늦춰도 「⑧ 통과 ⇒ ⑫ 통과」가 유지된다.
   const cap = preDeemedResidenceCapStart(start.start, { acquisitionDate: d.acquisitionDate, acquisitionCause: d.acquisitionCause });
   const msg = directResidenceMonthsOverflowError({
     months: residenceMonths,
     acquisitionDate: cap.start,
-    startKind: cap.deemed ? "acquisition" : start.kind,
+    startKind: cap.deemed ? "acquisition" : startKind,
     transferDate: d.transferDate,
     field: "residencePeriodMonthsAsset",
-    giftPriorHint: d.acquisitionCause === "gift",
+    giftPriorHint: gift ? gift.donorSameHouseholdContinuous === true : d.acquisitionCause === "gift",
+    carryoverUnsettled: !!gift && isCarryoverResidenceUnsettled({ donorRelation: gift.donorRelation, sameHousehold: gift.donorSameHouseholdContinuous === true }),
     preDeemed: cap.deemed || (start.kind === "acquisition" && start.start === "1985-01-01" && !!(d.preDeemedPurchase as { originalAcquisitionDate?: string } | undefined)?.originalAcquisitionDate),
   });
   // 통산 후보가 기준일이 된 경우 — leaf 문구는 «취득일(…)»이라 그 날짜가 무엇인지 밝히도록 바꾼다(값 판정은 같은 leaf).
   //   의제취득일 문구(«의제취득일(1985-01-01)»)는 «취득일(…)»을 부분 문자열로 품어 바꾸면 깨진다 — 건너뛴다.
-  return msg && !cap.deemed && start.kind === "acquisition" && start.start !== d.acquisitionDate
+  return msg && !cap.deemed && startKind === "acquisition" && start.start !== d.acquisitionDate
     ? msg.replace(`취득일(${start.start})`, `보유 기산 후보 중 가장 이른 날(${start.start} — 증여자 취득일·세대 보유 시작일 포함)`)
     : msg;
 }

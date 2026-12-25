@@ -9,6 +9,7 @@
  * 계획서 `docs/02-design/features/transfer-104-5-split-nonhouse-followups.plan.md` §3 ·
  * `transfer-split-basic-deduction-units-and-order-rounding.plan.md` §4.
  */
+import { excludedGainIncome, scaledPart } from "./long-residence-basic-deduction";
 import { applyFairMarketRatio } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { calcTax } from "./transfer-tax-rate-calc";
@@ -213,27 +214,54 @@ export const partialNblIncome = (income: number, ratio: number, share?: Transfer
   return income >= 0 ? part(income) : -part(-income);
 };
 
-/** 주택 자산에서 주택이 아닌 몫(배율 초과 부수토지)의 통산 **전** 금액 — 차손이면 음수 */
+/** 토지 파트의 양도소득금액(통산 전) */
+const rawLandIncome = ({ land }: SplitGainResult): number => (land.taxableGainAfterProration ?? land.gain) - land.longTermDeduction;
+
+/**
+ * 토지 파트 소득(통산 전) 중 1세대1주택 비과세 보유요건(영 §154①)을 채우지 못해 비과세에서 떼어 낸 몫 — 나중에 취득한 토지는 전부, 증축으로 늘어난 토지는 그 몫.
+ * 양도가액이 12억원 이하이면 «주택은 비과세, 그 토지만 과세»라 장기거주주택 기본공제 초과분을 빼지 않는다. 12억원을 넘어도 같은 토지다.
+ */
+function rawExcludedLandIncome(splitDetail: SplitGainResult): number {
+  const { land, extensionLandPart: ext } = splitDetail;
+  if (splitDetail.laterLandExemptExcluded) return rawLandIncome(splitDetail);
+  return ext ? excludedGainIncome(land.taxableGainAfterProration ?? land.gain, land.longTermDeduction, ext.gain) : 0;
+}
+
+/** 주택 자산에서 «그 주택의 소득»이 아닌 몫(배율 초과 부수토지 · 비과세에서 떼어 낸 토지)의 통산 **전** 금액 — 차손이면 음수 */
 export function rawNonHousingIncome(income: number, splitDetail: SplitGainResult | undefined, input: TransferTaxInput): number {
   if (!splitDetail) return hasPartialNonBusinessLand(input) ? partialNblIncome(income, input.nonBusinessLandAreaRatio!, input.nonBusinessLandPartShare) : 0;
   const nb = splitDetail.nonBusinessLandPart;
-  return nb ? (nb.taxableGainAfterProration ?? nb.gain) - nb.longTermDeduction : 0;
+  return (nb ? (nb.taxableGainAfterProration ?? nb.gain) - nb.longTermDeduction : 0) + rawExcludedLandIncome(splitDetail);
+}
+
+/** 자산 양도소득금액이 `transferIncome`일 때 통산 전 `raw`의 몫. 토지만 본인이고 배율 초과분이 없으면 파트 시드가 없다 — 토지 파트가 자산 전부다. */
+function partOfTransferIncome(raw: number, transferIncome: number, splitDetail: SplitGainResult, input: TransferTaxInput): number {
+  if (raw <= 0) return 0;
+  const seeds = buildSplitPartSeeds(splitDetail, input);
+  const total = seeds ? seeds.reduce((s, p) => s + p.raw, 0) : input.selfOwns === "land_only" ? rawLandIncome(splitDetail) : transferIncome;
+  return scaledPart(raw, total, transferIncome);
 }
 
 /**
- * 주택 자산의 양도소득금액 중 **주택이 아닌** 몫 — 배율 초과 부수토지(「1세대 1주택(이에 딸린 토지 포함)」이 아니다). 차손은 서로 통산한다.
- * 장기거주주택 기본공제 초과분(§103① 단서)을 주택 소득에서만 빼는 데 쓴다.
+ * 주택 자산의 양도소득금액 중 **«그 주택의 소득»이 아닌** 몫 — 배율 초과 부수토지(「1세대 1주택(이에 딸린 토지 포함)」이 아니다)와 비과세 보유요건을 채우지 못한
+ * 토지. 차손은 서로 통산한다. 장기거주주택 기본공제 초과분(§103① 단서)을 주택 소득에서만 빼는 데 쓴다.
  */
 export function nonHousingIncomeOf(transferIncome: number, splitDetail: SplitGainResult | undefined, input: TransferTaxInput): number {
   if (transferIncome <= 0) return 0;
   if (!splitDetail) return hasPartialNonBusinessLand(input) ? partialNblIncome(transferIncome, input.nonBusinessLandAreaRatio!, input.nonBusinessLandPartShare) : 0;
-  const nb = splitDetail.nonBusinessLandPart;
-  if (!nb) return 0;
-  const seeds = buildSplitPartSeeds(splitDetail, input);
-  const raw = rawNonHousingIncome(transferIncome, splitDetail, input);
-  const total = seeds ? seeds.reduce((s, p) => s + p.raw, 0) : transferIncome;
-  if (raw <= 0 || total <= 0) return 0;
-  return transferIncome === total ? Math.min(raw, total) : safeMultiplyThenDivide(transferIncome, Math.min(raw, total), total);
+  return partOfTransferIncome(rawNonHousingIncome(transferIncome, splitDetail, input), transferIncome, splitDetail, input);
+}
+
+/** 그중 비과세 보유요건을 채우지 못한 토지의 몫 — 초과분을 빼지 않은 사유 고지용 */
+export const excludedLandIncomeOf = (transferIncome: number, splitDetail: SplitGainResult | undefined, input: TransferTaxInput): number =>
+  splitDetail ? partOfTransferIncome(rawExcludedLandIncome(splitDetail), transferIncome, splitDetail, input) : 0;
+
+/** 파트 소득 중 «그 주택의 소득»인 금액 — 초과분을 파트에 나눌 때 쓴다(단건 `transfer-tax-split-rate.ts` · 다건 `transfer-tax-aggregate-long-residence.ts`). */
+export function housingIncomeOfPart(part: { kind: SplitRatePart["kind"]; income: number }, splitDetail: SplitGainResult | undefined): number {
+  const income = Math.max(0, part.income);
+  if (part.kind === "non_business_land") return 0;
+  if (part.kind !== "land" || !splitDetail) return income;
+  return income - scaledPart(rawExcludedLandIncome(splitDetail), rawLandIncome(splitDetail), income);
 }
 
 /**

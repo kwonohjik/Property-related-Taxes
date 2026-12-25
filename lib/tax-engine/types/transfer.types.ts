@@ -2071,8 +2071,11 @@ export interface TransferTaxInput {
 
   /** 장기거주 1세대1주택 기본공제(§103① 단서) 요건 답 — 비우면 모름(초과분 미적용 + 고지) */
   longResidenceFacts?: import("../long-residence-basic-deduction").LongResidenceFacts;
-  /** 겸용 파트 카드가 잃는 사실 — 물건 전체(상가 포함) 양도가액과 부담부증여 여부. route가 카드를 만들 때만 싣는다. */
-  longResidenceCard?: { wholePrice: number; burdenedGift: boolean };
+  /**
+   * 겸용 파트 카드가 잃는 사실 — 물건 전체(상가 포함) 양도가액, 부담부증여 여부, 비과세 보유요건을 채우지 못해 비과세에서 뺀 토지 카드인가(`excludedLand`),
+   * 겸용 단건이 판정하지 않는 물건인가(`unjudged` — `isMixedHousingJudged`), 겸용 엔진이 1세대1주택으로 본 물건인가(`oneHouse` — 특례 포함). route가 카드를 만들 때만 싣는다.
+   */
+  longResidenceCard?: { wholePrice: number; burdenedGift: boolean; excludedLand?: true; unjudged?: true; oneHouse?: true };
 
   /**
    * [고지 전용 — 세액 불변] 물건을 나눈 파트 카드가 잃어버리는 사실. route가 카드를 만들 때 싣고 `transfer-amendment-2027.ts`만 읽는다.

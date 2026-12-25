@@ -8,7 +8,7 @@
  * 순수 함수. DB 직접 호출 없음.
  */
 
-import { longResidenceAppliedNotice, mergeAmendment2027Notices } from "./data/amendment-2027-notice";
+import { longResidenceNotices, mergeAmendment2027Notices } from "./data/amendment-2027-notice";
 import { buildBundleBurdenedGiftWhole } from "./transfer-tax-aggregate-burdened-gift";
 import { withCardAcquisitions } from "./transfer-tax-aggregate-burdened-gift";
 import {
@@ -237,7 +237,7 @@ export function computeAggregateOnce(
       : allocateBasicDeduction(units.eligible, availableThisCalc, allocationAxis, tieRank, reducibleRank);
   const general = foldBasicUnitAllocation(assetRecords, units, allocation);
   // §103① 단서 — 일반분을 배분한 뒤 장기거주주택의 남은 소득에서 초과분을 뺀다.
-  const { allocatedBasic, partBasic, excess: longResidenceBasic, partExcess } = withLongResidenceExcess(assetRecords, taxableAfterReduction, general, input.annualBasicDeductionUsed);
+  const { allocatedBasic, partBasic, excess: longResidenceBasic, partExcess, outcome: longResidence } = withLongResidenceExcess(assetRecords, taxableAfterReduction, general, input.annualBasicDeductionUsed);
   const longResidenceTotal = longResidenceBasic.reduce((s, v) => s + v, 0);
   const totalBasicDeduction = allocatedBasic.reduce((s, v) => s + v, 0);
   /**
@@ -723,7 +723,7 @@ export function computeAggregateOnce(
     };
   });
 
-  const noticesOut = longResidenceTotal > 0 ? mergeAmendment2027Notices([lawChangeNotices, [longResidenceAppliedNotice(longResidenceTotal, reductionAmount > 0)]]) : lawChangeNotices;
+  const noticesOut = longResidence ? mergeAmendment2027Notices([lawChangeNotices, longResidenceNotices(longResidence, reductionAmount > 0)]) : lawChangeNotices;
   return {
     properties,
     // 축 B × 부담부증여 — 물건 전체 §159 1건 (표시 전용, M-0.5)

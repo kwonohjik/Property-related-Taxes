@@ -68,6 +68,22 @@ export function settlementHighValueThreshold(
   return resolveHighValueHouseThreshold(settlementSaleDateOf(input));
 }
 
+/**
+ * 양도소득금액 중 청산금 **수령**분의 몫 — 종전 주택의 분할 양도라 완공주택의 소득이 아니다(납부한 청산금은 신축주택의 취득대가라 완공주택분이다).
+ * 차감형 감면 · 통산으로 소득이 분기 합계와 다르면 비율로 나눈다(`nonHousingIncomeOf`와 같은 방식). 청산금분이 차손이면 이미 완공주택분과 통산돼 0이다.
+ */
+export function settlementPartIncome(
+  info: Pick<RedevelopmentInfo, "subject" | "settlementDirection"> | undefined,
+  redev: Pick<RedevelopmentResult, "settlement" | "total"> | undefined,
+  income: number,
+): number {
+  if (!redev || info?.subject !== "apt" || info.settlementDirection !== "receive") return 0;
+  const total = redev.total.taxableIncome;
+  const part = Math.min(redev.settlement.gain - redev.settlement.lthd, total);
+  if (part <= 0) return 0;
+  return income === total ? part : safeMultiplyThenDivide(Math.max(0, income), part, total);
+}
+
 /** 같은 날인가 — 엔진 Date는 `YYYY-MM-DD` 문자열에서 온다(`lib/api/date-coerce.ts`)라 날짜 키로 비교한다. */
 function sameDay(a: Date, b: Date): boolean {
   return a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);

@@ -66,7 +66,6 @@ import { landOnlyOtherHouseholdRateNotice } from "./land-only-owner-household";
 import { landOnlyMergeDateAppliedNotice } from "./land-only-owner-household";
 import { nblDeferralAreaNotice } from "./transfer-tax-nbl-deferral-notice";
 import { handleMultiParcelBranch } from "./transfer-tax-multi-parcel-branch";
-import { nonHousingIncomeOf } from "./transfer-tax-split-part-seeds";
 import { resolveSplitAwareTax, buildCalculatedTaxStep, hasHousingLandExemptExclusion } from "./transfer-tax-split-rate";
 import { publicExpropriationReducedPart } from "./public-expropriation-reduction";
 import { resolveTaxableGain, buildGainFormula } from "./transfer-tax-taxable-gain";
@@ -641,7 +640,7 @@ function calculateTransferTaxCore(
   const { transferIncome, incomeDeduction, new993PreliminaryResult, basicDeduction, taxBase, transferIncomeBefore993, longResidenceBasic, longResidenceBasicBeforeReduction, longResidenceDeduction } =
     runIncomeAndBaseSteps({
       input, effectiveInput, parsedRates, taxableGain, longTermHoldingDeduction, steps, lthd982Echo: lthd982.lthd982Echo,
-      isHousingExempt: exemptionResult.isExempt, nonHousingIncome: (income) => nonHousingIncomeOf(income, splitDetail, taxRateInputBase),
+      isHousingExempt: exemptionResult.isExempt, splitDetail, taxRateInput: taxRateInputBase,
     });
 
   // STEP 7: 산출세액

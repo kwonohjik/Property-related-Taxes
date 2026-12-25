@@ -156,28 +156,31 @@ describe("A-8 · 매입분 차손", () => {
 });
 
 describe("A-9 · 1세대1주택 15억 — §97의2②2호는 집 전체로 판정한다", () => {
-  const house = { isOneHousehold: true, householdHousingCount: 1, residencePeriodMonths: 36 };
+  // 거주는 증여받은 날부터다(⑫ 상한 — 2023-06-01~2026-03-01 만 33개월)
+  const house = { isOneHousehold: true, householdHousingCount: 1, residencePeriodMonths: 33 };
   const sameHh = { donorSameHouseholdContinuous: true, donorHouseholdHoldingStartDate: "2000-06-01" };
-  it("A도 B도 고가주택 1세대1주택 → ②2호 불발 · ②3호 비교 · A′ 25,909,000(채택 A) vs B 18,685,000", () => {
+  it("A도 B도 고가주택 1세대1주택 → ②2호 불발 · ②3호 비교 · A′ 28,261,000(채택 A) vs B 18,685,000", () => {
+    // 증여분 8.4억 × 3/15 = 1.68억 − 48%(보유 40% + 거주 2년 8%) = 87,360,000 · 매입분 2억 × 3/15 = 40,000,000(보유 2년 — 공제 없음)
+    // 합 127,360,000 − 2,500,000 = 124,860,000 × 35% − 15,440,000 = 28,261,000
     const r = agg([card(house, sameHh)]);
     const d = rowOf(r, "primary").carryoverTaxationDetail!;
     expect(d.isEligible).toBe(true);
     expect(d.exclusionReason).toBeUndefined();
     expect(d.adoptedScenario).toBe("A");
-    expect(d.filingUnitComparison).toEqual({ determinedTaxWithCarryover: 25_909_000, determinedTaxWithout: 18_685_000 });
-    expect(r.determinedTax).toBe(25_909_000);
+    expect(d.filingUnitComparison).toEqual({ determinedTaxWithCarryover: 28_261_000, determinedTaxWithout: 18_685_000 });
+    expect(r.determinedTax).toBe(28_261_000);
     expect(rowOf(r, "primary").carryoverTaxationDetail?.scenarioA.purchasedPartSplit).toBeDefined();
     // 조각마다 따로 비과세 판정하지 않는다 — 두 조각 모두 같은 12억 초과분 안분(물건 전체 15억 분모)을 받는다
     expect([rowOf(r, "primary").isExempt, rowOf(r, "primary__purchased").isExempt]).toEqual([false, false]);
   });
   it("세대 통산이 매입분에도 이어진다 — 10억 · 증여 9개월 · 계속 같은 세대(2000-06-01 보유 시작) → 두 조각 모두 비과세 · 결정 0 (매입분을 손조립하면 9개월 보유로 과세된다)", () => {
-    const r = agg([card({ ...house, transferPrice: 1_000_000_000, acquisitionDate: "2025-06-01" }, { ...sameHh, giftRegistryDate: "2025-06-01" })]);
+    const r = agg([card({ ...house, transferPrice: 1_000_000_000, acquisitionDate: "2025-06-01", residencePeriodMonths: 9 }, { ...sameHh, giftRegistryDate: "2025-06-01" })]);
     expect(r.properties.map((p) => [p.propertyId, p.isExempt])).toEqual([["primary", true], ["primary__purchased", true]]);
     expect(r.determinedTax).toBe(0);
     expect(rowOf(r, "primary").carryoverTaxationDetail?.adoptedScenario).toBe("A");
   });
   it("A만 1세대1주택이 되는 조합(증여 9개월 · 세대 통산 아님) → 집 전체 ②2호로 배제 · B 채택 · 조각 없음 · 채무 키가 없는 같은 입력과 같은 세액", () => {
-    const over = { ...house, transferPrice: 1_000_000_000, acquisitionDate: "2025-06-01" };
+    const over = { ...house, transferPrice: 1_000_000_000, acquisitionDate: "2025-06-01", residencePeriodMonths: 9 };
     const ct = { giftRegistryDate: "2025-06-01", donorSameHouseholdContinuous: false };
     const r = agg([card(over, ct)]);
     const d = rowOf(r, "primary").carryoverTaxationDetail!;

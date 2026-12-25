@@ -1,0 +1,408 @@
+// @vitest-environment jsdom
+/**
+ * anchor(배선): 장기거주 1세대1주택 기본공제 초과분(「소득세법」 §103① 단서)은 비과세 보유요건(영 §154①)을 채우지 못해 비과세에서 떼어 낸
+ * 부수토지의 소득에서 빼지 않는다. 폼 → ④ → route → 엔진.
+ *
+ * 양도가액 12억원에서는 «주택은 비과세, 그 토지만 과세»라 250만원이다 — 1원 넘었다고 같은 토지에서 2,250만원을 더 빼면 세액이 끊긴다.
+ * 소유 · 보유요건을 채운 부수토지는 종전대로 주택의 소득이다. 매수자 부담 양도소득세(양도가액 = 매매대금 + 부담세액)도 같은 구간을 지난다.
+ *
+ * 기대값은 법 산식의 손계산이다(각 줄 주석). 토지 1~2년 보유 60% · 건물 표2 80% · 세율 §55① 누진.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+import { NextRequest } from "next/server";
+
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn(() => ({ allowed: true, limit: 999, remaining: 999, resetAt: 0 })),
+  getClientIp: () => "127.0.0.1",
+  shouldBypassRateLimit: () => true,
+}));
+
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { Step4 } from "@/app/calc/transfer-tax/steps/Step4";
+import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { buyerPaidTaxPdfLines } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
+import { withIdentityHousingBuildingStdOnForm } from "../tax-engine/_helpers/mixed-use-identity-std-form";
+
+afterEach(cleanup);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type J = any;
+const OK = { relatedBuyer: "no", nonResident: "no" };
+const G = 2_500_000;
+const X = 22_500_000;
+
+async function send(handler: (r: NextRequest) => Promise<Response>, body: unknown): Promise<{ status: number; json: J }> {
+  const res = await handler(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}
+async function post(handler: (r: NextRequest) => Promise<Response>, body: unknown): Promise<J> {
+  const { status, json } = await send(handler, body);
+  expect(status, JSON.stringify(json).slice(0, 500)).toBe(200);
+  return json.data;
+}
+const HOUSE = {
+  assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2012-02-01", fixedAcquisitionPrice: "650000000", addressJibun: "제주시 2-2", regionCode: "5011010100",
+  residenceInputMode: "direct", residencePeriodMonthsAsset: "160", longResidenceFacts: OK,
+};
+function form(asset: J, over: J = {}, more: J[] = []): TransferFormData {
+  return {
+    ...createDefaultTransferFormData(), transferDate: "2027-09-15", contractTotalPrice: asset.actualSalePrice, isOneHousehold: true, householdHousingCount: "1",
+    householdNoOtherHousesConfirmed: true, householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual", ...over,
+    assets: [{ ...HOUSE, ...asset }, ...more].map((a, i) => ({ ...makeDefaultAsset(i + 1), ...a })),
+  } as unknown as TransferFormData;
+}
+/** ⑧을 통과한 폼만 보낸다 */
+const body = (f: TransferFormData): J => {
+  expect([0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, f).map((i) => `${s}:${i.message}`))).toEqual([]);
+  return buildTransferTaxRequestBody(f);
+};
+const single = async (f: TransferFormData) => {
+  const d = await post(SINGLE, body(f));
+  return d.result ?? d.aggregated;
+};
+const multi = async (f: TransferFormData, used = 0) =>
+  post(MULTI, { taxYear: 2027, annualBasicDeductionUsed: used, properties: [{ ...buildPropertyPayload(f), propertyId: "p1", propertyLabel: "p1" }] });
+/** 차익 없는 토지를 함께 양도 */
+const bundled = (f: TransferFormData): TransferFormData => ({
+  ...f, contractTotalPrice: String(Number(f.contractTotalPrice) + 50_000_000), assetSplitMode: "companion",
+  assets: [...f.assets, {
+    ...makeDefaultAsset(f.assets.length + 1), assetKind: "land", landNature: "standalone", acquisitionCause: "purchase", acquisitionDate: "2020-01-01", fixedAcquisitionPrice: "50000000",
+    actualSalePrice: "50000000", addressJibun: "제주시 9-9", regionCode: "5011010100",
+  }],
+}) as unknown as TransferFormData;
+const asked = (f: TransferFormData): boolean => {
+  const { container } = render(<Step4 form={f} onChange={() => {}} />);
+  const seen = container.querySelector('[data-testid^="long-residence-"]') !== null;
+  cleanup();
+  return seen;
+};
+const notices = (r: J): { id: string; text: string }[] => (r.lawChangeNotices ?? []).filter((n: J) => n.id.startsWith("basic_deduction"));
+const UNTOUCHED = "부수토지의 양도소득금액에서는 빼지 않았습니다";
+const taxOf = (r: J) => [r.basicDeduction, r.calculatedTax];
+
+/** 토지를 양도 1~2년 전에 따로 취득한 주택 — 토지 4.5억 · 건물 2억에 취득 */
+const LATER = { hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", saleSplitMode: "actual", landAcquisitionDate: "2026-06-01", landAcquisitionPrice: "450000000", buildingAcquisitionPrice: "200000000" };
+const later = (land: number, building: number, o: J = {}) =>
+  form({ ...LATER, landTransferPrice: String(land), buildingTransferPrice: String(building), landStandardPriceAtTransfer: String(land), buildingStandardPriceAtTransfer: String(building), actualSalePrice: String(land + building), ...o });
+
+describe("나중에 취득해 보유요건을 채우지 못한 부수토지", () => {
+  it("양도가액 12억과 12억 + 1원의 산출세액이 이어진다(단건 · 다건 · 함께 양도)", async () => {
+    // 토지 2억 − 250만 = 197,500,000 × 60%. 1원 넘어도 건물 과세소득은 0원이라 더 뺄 주택 소득이 없다.
+    for (const land of [650_000_000, 650_000_001]) {
+      const f = later(land, 550_000_000);
+      for (const r of [await single(f), await multi(f), await single(bundled(f))]) {
+        expect(taxOf(r), String(land)).toEqual([G, 118_500_000]);
+        expect(notices(r).map((n) => n.id)).toEqual(["basic_deduction"]);
+        expect(notices(r)[0].text).toContain(land === 650_000_000 ? "주택은 비과세이고" : "보유요건(소득세법 시행령 §154①)을 채우지 못한 부수토지의 소득");
+        expect(notices(r)[0].text).not.toContain("확인하지 못했습니다");
+      }
+    }
+    expect((await single(later(650_000_000, 550_000_000))).longResidenceDeduction).toEqual({ applied: false, reasons: ["house_exempt"] });
+    expect((await single(later(650_000_001, 550_000_000))).longResidenceDeduction).toEqual({ applied: false, reasons: ["later_land"] });
+  });
+  it.each([
+    // 14억: 건물 4.5억 × 2/14 = 64,285,714 − 80% = 12,857,143까지만 더 뺀다. 토지 297,500,000 × 60%
+    ["14억", 750_000_000, 650_000_000, 12_857_143, 178_500_000],
+    // 18억: 건물 7억 × 6/18 − 80% = 46,666,667 − 22,500,000 = 24,166,667 × 15% − 1,260,000 = 2,365,000 + 토지 447,500,000 × 60%
+    ["18억", 900_000_000, 900_000_000, X, 270_865_000],
+  ] as const)("%s — 초과분은 건물 소득에서만 빠지고, 그 사실을 고지한다", async (_n, land, building, excess, tax) => {
+    const f = later(land, building);
+    const [r, m, b] = [await single(f), await multi(f), await single(bundled(f))];
+    expect(r.longResidenceDeduction).toEqual({ applied: true, reasons: [], amount: excess, excludedLand: true });
+    for (const x of [r, m, b]) {
+      expect(taxOf(x)).toEqual([G + excess, tax]);
+      expect(notices(x).map((n) => n.id)).toEqual(["basic_deduction_applied"]);
+      expect(notices(x)[0].text).toContain(UNTOUCHED);
+      expect(notices(x)[0].text).toContain("확인이 필요합니다");
+    }
+    expect([m.longResidenceBasicDeduction, b.longResidenceBasicDeduction]).toEqual([excess, excess]);
+  });
+  it("같은 해 공제 한도 2,500만원을 이미 다 썼으면 그 토지를 이유로 들지 않는다", async () => {
+    const r = await multi(later(750_000_000, 650_000_000), 25_000_000);
+    expect([r.basicDeduction, notices(r)]).toEqual([0, []]);
+  });
+  it("양도가액이 오를 때 세액이 줄지 않는다", async () => {
+    let prev = 0;
+    for (const [land, building] of [[650, 550], [650.000001, 550], [650.1, 550], [660, 560], [700, 600], [800, 700], [1000, 900]]) {
+      const { calculatedTax } = await single(later(land * 1e6, building * 1e6));
+      expect(calculatedTax, `${land}/${building}`).toBeGreaterThanOrEqual(prev);
+      prev = calculatedTax;
+    }
+  }, 30_000);
+  it("부수토지를 따로 입력한 카드 — 주택 카드에서만 빠지고 한 물건으로 입력한 값과 같다", async () => {
+    const unit = (land: number, building: number, landDate: string) =>
+      form(
+        { actualSalePrice: String(building), fixedAcquisitionPrice: "200000000", buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true },
+        { contractTotalPrice: String(land + building), assetSplitMode: "companion" },
+        [{ assetKind: "land", landNature: "appurtenant", acquisitionCause: "purchase", acquisitionDate: landDate, fixedAcquisitionPrice: "450000000", actualSalePrice: String(land), addressJibun: "제주시 2-3", regionCode: "5011010100", acquisitionArea: "200", transferArea: "200", areaScenario: "same", landType: "building_site", isNonBusinessLand: false }],
+      );
+    const edge = await single(unit(650_000_001, 550_000_000, "2026-06-01"));
+    expect([...taxOf(edge), notices(edge).map((n) => n.id)]).toEqual([G, 118_500_000, ["basic_deduction"]]);
+    expect(taxOf(await single(unit(750_000_000, 650_000_000, "2026-06-01")))).toEqual([G + 12_857_143, 178_500_000]);
+    expect(taxOf(await single(unit(900_000_000, 900_000_000, "2026-06-01")))).toEqual([G + X, 270_865_000]);
+    // 대조 — 보유요건을 채운 토지 카드: 토지 4.5억 × 6/18 − 56% = 66,000,000 + 건물 46,666,667 − 25,000,000 = 87,666,667 × 24% − 5,760,000
+    const held = await single(unit(900_000_000, 900_000_000, "2020-06-01"));
+    expect([...taxOf(held), notices(held)[0].text.includes(UNTOUCHED)]).toEqual([G + X, 15_280_000, false]);
+  });
+  it("부수토지를 따로 입력한 카드 — 주택 카드의 차익이 없거나 차손이어도 한 장으로 입력한 것과 같은 사유를 싣는다", async () => {
+    const LAND_PRICE = 800_000_000;
+    const unit = (acq: number, facts: J = OK, o: J = {}) =>
+      form(
+        { actualSalePrice: "500000000", fixedAcquisitionPrice: String(acq), buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, longResidenceFacts: facts, ...o },
+        { contractTotalPrice: String(LAND_PRICE + 500_000_000), assetSplitMode: "companion" },
+        [{ assetKind: "land", landNature: "appurtenant", acquisitionCause: "purchase", acquisitionDate: "2026-06-01", fixedAcquisitionPrice: "450000000", actualSalePrice: String(LAND_PRICE), addressJibun: "제주시 2-3", regionCode: "5011010100", acquisitionArea: "200", transferArea: "200", areaScenario: "same", landType: "building_site", isNonBusinessLand: false }],
+      );
+    const one = (acq: number, facts: J = OK) => later(LAND_PRICE, 500_000_000, { buildingAcquisitionPrice: String(acq), fixedAcquisitionPrice: String(acq + 450_000_000), longResidenceFacts: facts });
+    // 건물 5억 취득: 토지 3.5억 − 250만 = 347,500,000 × 60% / 5.5억 취득: 건물 차손 5천만 × 1/13 = 3,846,154를 통산해 343,653,846 × 60%
+    for (const [acq, tax] of [[500_000_000, 208_500_000], [550_000_000, 206_192_307]] as const) {
+      for (const facts of [OK, {}]) {
+        const [u, o] = [await single(unit(acq, facts)), await single(one(acq, facts))];
+        expect([taxOf(u), taxOf(o)], String(acq)).toEqual([[G, tax], [G, tax]]);
+        expect(notices(u), String(acq)).toHaveLength(1);
+        expect(notices(u)).toEqual(notices(o));
+        expect(notices(u)[0].text).toContain(facts === OK ? "더 뺄 주택 소득이 없고" : "양수인이 특수관계인인지 확인하지 못했습니다");
+      }
+    }
+    // 대조 — 거주 10년이 안 되면 대상이 아니라 사유도 없다
+    expect(notices(await single(unit(550_000_000, OK, { residencePeriodMonthsAsset: "119" })))).toEqual([]);
+    // 주택이 비과세면(전체 11억 — 질문이 뜨지 않는다) 묻지 않은 요건도, «더 뺄 주택 소득이 없다»도 적지 않는다
+    const exempt = unit(550_000_000, OK, { actualSalePrice: "300000000" });
+    const r = await single({ ...exempt, contractTotalPrice: "1100000000" });
+    expect([...taxOf(r), notices(r).filter((n) => /더 뺄 주택 소득이 없고|확인하지 못했습니다/.test(n.text))]).toEqual([G, 208_500_000, []]);
+  });
+  it("부수토지를 따로 입력한 카드 — 전체가 30억원을 넘거나 통산 뒤 소득이 남지 않으면 한 장으로 입력한 것처럼 사유가 없다", async () => {
+    const unit = (land: [number, number, string], house: [number, number], facts: J) =>
+      form(
+        { actualSalePrice: String(house[0]), fixedAcquisitionPrice: String(house[1]), buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, longResidenceFacts: facts },
+        { contractTotalPrice: String(land[0] + house[0]), assetSplitMode: "companion" },
+        [{ assetKind: "land", landNature: "appurtenant", acquisitionCause: "purchase", acquisitionDate: land[2], fixedAcquisitionPrice: String(land[1]), actualSalePrice: String(land[0]), addressJibun: "제주시 2-3", regionCode: "5011010100", acquisitionArea: "200", transferArea: "200", areaScenario: "same", landType: "building_site", isNonBusinessLand: false }],
+      );
+    // 32억: 토지 12억 − 주택 차손 1억 × 20/32 = 1,137,500,000 − 2,500,000 = 1,135,000,000 × 60%
+    expect([...taxOf(await single(unit([2_200_000_000, 1_000_000_000, "2026-06-01"], [1_000_000_000, 1_100_000_000], OK))), notices(await single(unit([2_200_000_000, 1_000_000_000, "2026-06-01"], [1_000_000_000, 1_100_000_000], OK)))]).toEqual([G, 681_000_000, []]);
+    // 13억: 주택 차손 4억이 토지 차익 3.5억보다 크다
+    const loss = await single(unit([800_000_000, 450_000_000, "2020-06-01"], [500_000_000, 900_000_000], {}));
+    expect([loss.calculatedTax, notices(loss)]).toEqual([0, []]);
+  });
+  it("보유요건을 채운 토지 카드는 주택 카드가 차손이어도 그 주택의 소득이다 — 통산한 소득까지 뺀다", async () => {
+    // 전체 13억. 토지 8억 − 4.5억 = 3.5억 × 1/13 − 56% = 11,846,154, 주택 5.5억 취득(차손 5천만 × 1/13 = 3,846,154)을 통산하면 8,000,000 — 전부 공제된다
+    const unit = (acq: string, facts: J = OK) =>
+      form(
+        { actualSalePrice: "500000000", fixedAcquisitionPrice: acq, buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, longResidenceFacts: facts },
+        { contractTotalPrice: "1300000000", assetSplitMode: "companion" },
+        [{ assetKind: "land", landNature: "appurtenant", acquisitionCause: "purchase", acquisitionDate: "2020-06-01", fixedAcquisitionPrice: "450000000", actualSalePrice: "800000000", addressJibun: "제주시 2-3", regionCode: "5011010100", acquisitionArea: "200", transferArea: "200", areaScenario: "same", landType: "building_site", isNonBusinessLand: false }],
+      );
+    for (const [acq, basic] of [["500000000", 11_846_154], ["550000000", 8_000_000]] as const) {
+      const r = await single(unit(acq));
+      expect([...taxOf(r), notices(r).map((n) => n.id)], acq).toEqual([basic, 0, ["basic_deduction_applied"]]);
+      // 답하지 않으면 250만원 + 사유: (11,846,154 − 2,500,000) × 6% = 560,769 / (8,000,000 − 2,500,000) × 6% = 330,000
+      const none = await single(unit(acq, {}));
+      expect([...taxOf(none), notices(none).map((n) => n.id)], acq).toEqual([G, acq === "500000000" ? 560_769 : 330_000, ["basic_deduction"]]);
+    }
+  });
+  it("대조 — 취득일만 다르고 둘 다 2년 이상이면 토지도 주택의 소득이다", async () => {
+    // 토지 4.5억 × 6/18 − 56% = 66,000,000 + 건물 7억 × 6/18 − 80% = 46,666,667 − 25,000,000 = 87,666,667 × 24% − 5,760,000
+    const f = later(900_000_000, 900_000_000, { landAcquisitionDate: "2020-06-01" });
+    for (const r of [await single(f), await multi(f)]) {
+      expect(taxOf(r)).toEqual([G + X, 15_280_000]);
+      expect(notices(r)[0].text).not.toContain(UNTOUCHED);
+    }
+    // 13억(토지 7억 · 건물 6억): 토지 2.5억 × 1/13 − 56% = 8,461,539 + 건물 4억 × 1/13 − 80% = 6,153,847 → 14,615,386이 전부 공제된다
+    const small = await single(later(700_000_000, 600_000_000, { landAcquisitionDate: "2020-06-01" }));
+    expect([small.basicDeduction, small.taxBase]).toEqual([14_615_386, 0]);
+  });
+  it("토지만 본인 소유(건물은 배우자)인 나중 취득 토지 — 더 뺄 주택 소득이 없다", async () => {
+    // 토지 4.5억 − 250만 = 447,500,000 × 60%
+    const f = later(900_000_000, 900_000_000, { selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, longResidenceFacts: { ...OK, coOwnerSpouse: "yes" } });
+    for (const r of [await single(f), await multi(f)]) expect([...taxOf(r), notices(r).map((n) => n.id)]).toEqual([G, 268_500_000, ["basic_deduction"]]);
+  });
+});
+
+describe("증축으로 늘어난 부수토지", () => {
+  /** 토지 300㎡ 중 120㎡가 2026-06-01 증축으로 한도에 들어왔다 — 토지분 양도차익의 40%가 비과세에서 빠진다 */
+  const ext = (price: string, extendedOn = "2026-06-01") =>
+    form({
+      acquisitionDate: "2012-01-02", fixedAcquisitionPrice: "500000000", buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, areaScenario: "same", acquisitionArea: "300", transferArea: "300",
+      standardPriceAtAcq: "300000000", standardPricePerSqmAtAcq: "400000", buildingStandardPriceAtAcq: "150000000", standardPricePerSqmAtTransfer: "800000", buildingStandardPriceAtTransfer: "400000000",
+      hasFootprintExtension: true, preExtensionFootprintArea: "60", footprintExtensionDate: extendedOn, actualSalePrice: price,
+    });
+  it("12억과 12억 + 1원이 이어지고, 넘으면 나머지 주택분에서만 빠진다", async () => {
+    // 토지 양도차익 227,777,779 × 40% = 91,111,111 − 80% = 18,222,223 − 2,500,000 = 15,722,223 × 15% − 1,260,000
+    for (const price of ["1200000000", "1200000001"]) {
+      const f = ext(price);
+      for (const r of [await single(f), await multi(f), await single(bundled(f))]) expect(taxOf(r), price).toEqual([G, 1_098_333]);
+    }
+    // 13억: 늘어난 몫 106,111,111 − 80% = 21,222,223 · 나머지 (159,166,667 + 534,722,222) × 1/13 − 80% = 10,675,213만 더 뺀다 → 18,722,223 × 15% − 1,260,000
+    const f = ext("1300000000");
+    for (const r of [await single(f), await multi(f), await single(bundled(f))]) {
+      expect(taxOf(r)).toEqual([G + 10_675_213, 1_548_333]);
+      expect(notices(r)[0].text).toContain(UNTOUCHED);
+    }
+  });
+  it("대조 — 증축 뒤 2년을 채웠으면 종전대로 뺀다", async () => {
+    // 13억 × 1/13 구간: 양도차익 8억 × 1/13 − 80% = 12,307,693이 전부 공제된다
+    const r = await single(ext("1300000000", "2024-06-01"));
+    expect([r.basicDeduction, r.taxBase]).toEqual([12_307_693, 0]);
+  });
+});
+
+describe("겸용주택 — 주택 부수토지를 나중에 취득했거나 증축으로 늘었다", () => {
+  const MIXED = {
+    isMixedUseHouse: true, residentialFloorArea: "70", nonResidentialFloorArea: "30", buildingFootprintArea: "50", mixedUseTotalLandArea: "100", mixedZoneType: "general_residential", mixedIsMetropolitanArea: true,
+    mixedTransferHousingPrice: "400000000", mixedTransferCommercialBuildingPrice: "80000000", mixedTransferLandPricePerSqm: "2000000", mixedAcqHousingPrice: "200000000", mixedAcqCommercialBuildingPrice: "40000000",
+    mixedAcqLandPricePerSqm: "1000000",
+  };
+  const LAND_LATER = { hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2026-06-01", mixedAcqLandPricePerSqmAtBuildingAcq: "900000", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", fixedAcquisitionPrice: "500000000" };
+  const mixed = (price: string, o: J) => withIdentityHousingBuildingStdOnForm(form({ ...MIXED, actualSalePrice: price, ...o }));
+  const housingBuildingIncome = (r: J) => r.housingPart.partLthd.building.taxableGain - r.housingPart.partLthd.building.longTermDeduction;
+  it("나중에 취득한 토지 — 초과분은 주택 건물 소득까지만, 함께 양도와 같다", async () => {
+    // 주택분 양도가액이 12억을 막 넘으면 건물 과세소득이 작다
+    const f = mixed("1800000000", LAND_LATER);
+    const [one, two, off] = [await single(f), await single(bundled(f)), await single(mixed("1800000000", { ...LAND_LATER, longResidenceFacts: undefined }))];
+    expect(one.housingPart.laterLandExemptExcluded).toBe(true);
+    expect(housingBuildingIncome(one)).toBeLessThan(X);
+    expect(housingBuildingIncome(one)).toBeGreaterThan(0);
+    expect(one.longResidenceDeduction).toEqual({ applied: true, reasons: [], amount: housingBuildingIncome(one), excludedLand: true });
+    expect(off.total.taxBase - one.total.taxBase).toBe(housingBuildingIncome(one));
+    expect([two.longResidenceBasicDeduction, two.taxBase, two.calculatedTax]).toEqual([one.longResidenceDeduction.amount, one.total.taxBase, one.total.transferTax]);
+    for (const r of [one, two]) expect(notices(r).map((n) => [n.id, n.text.includes(UNTOUCHED)])).toEqual([["basic_deduction_applied", true]]);
+  });
+  it("상가 건물 차손을 통산하면 남은 주택분 소득의 건물 몫까지만 뺀다", async () => {
+    // 주택분 133,999,999(토지 116,666,666 + 건물 17,333,333) · 상가 토지 50,000,000 · 상가 건물 △133,333,324(소득 비율로 안분)
+    // 주택분 133,999,999 − 97,101,442 = 36,898,557, 그중 토지 32,125,609 → 건물 4,772,948. 과세표준 50,666,675 − 2,500,000 − 4,772,948
+    const f = mixed("1800000000", { ...LAND_LATER, fixedAcquisitionPrice: "900000000", landAcquisitionPrice: "500000000", buildingAcquisitionPrice: "400000000" });
+    const [one, two] = [await single(f), await single(bundled(f))];
+    expect([one.longResidenceDeduction.amount, one.total.taxBase]).toEqual([4_772_948, 43_393_727]);
+    expect([two.longResidenceBasicDeduction, two.taxBase]).toEqual([4_772_948, 43_393_727]);
+  });
+  it.each([
+    ["33억 — 전체 가액 30억 초과", "3300000000", "1500000000", "1500000000", "1000000", OK, "물건 전체 양도가액이 30억원을 넘습니다"],
+    ["24억 — 답하지 않음", "2400000000", "700000000", "900000000", "1000000", undefined, "양수인이 특수관계인인지 확인하지 못했습니다"],
+    ["17억 — 요건을 모두 갖춤", "1700000000", "600000000", "900000000", "10000000", OK, "더 뺄 주택 소득이 없고"],
+  ] as const)("주택 건물이 차손이거나 과세소득이 0이어도 함께 양도에 단건과 같은 사유를 싣는다 — %s", async (_n, price, land, building, used, facts, reason) => {
+    const f = { ...mixed(price, { ...LAND_LATER, mixedUseTotalLandArea: "400", landAcquisitionPrice: land, buildingAcquisitionPrice: building, fixedAcquisitionPrice: String(Number(land) + Number(building)), longResidenceFacts: facts }), annualBasicDeductionUsed: used };
+    const [one, two] = [await single(f), await single(bundled(f))];
+    expect(housingBuildingIncome(one)).toBeLessThanOrEqual(0);
+    expect(notices(one)).toHaveLength(1);
+    expect(notices(one)[0].text).toContain(reason);
+    expect(notices(two)).toEqual(notices(one));
+    expect([two.basicDeduction, two.calculatedTax]).toEqual([one.total.basicDeduction, one.total.transferTax]);
+  });
+  it("주택분만으로 30억원을 넘으면 대상이 아니다 — 주택 건물이 차손이어도 단건 · 함께 양도 모두 사유가 없다", async () => {
+    const f = mixed("6000000000", { ...LAND_LATER, mixedUseTotalLandArea: "400", landAcquisitionPrice: "2700000000", buildingAcquisitionPrice: "2700000000", fixedAcquisitionPrice: "5400000000" });
+    const [one, two] = [await single(f), await single(bundled(f))];
+    expect(one.apportionment.housingTransferPrice).toBeGreaterThan(3_000_000_000);
+    expect([housingBuildingIncome(one) < 0, one.housingPart.incomeAmount > 0]).toEqual([true, true]);
+    expect([notices(one), notices(two)]).toEqual([[], []]);
+    expect(two.calculatedTax).toBe(one.total.transferTax);
+  });
+  it("특례로 1주택으로 보는 세대도 건물 과세소득이 0이면 함께 양도에 단건과 같은 사유를 싣는다", async () => {
+    // 2025-10-01 취득 분양권 보유 — 취득 3년 안에 종전주택을 양도해 1주택으로 본다(영 §156의3②)
+    const f = {
+      ...mixed("1700000000", { ...LAND_LATER, mixedUseTotalLandArea: "400", landAcquisitionPrice: "600000000", buildingAcquisitionPrice: "300000000", fixedAcquisitionPrice: "900000000" }), householdNoPresaleRightsConfirmed: false,
+      presaleRights: [{ id: "r1", type: "presale_right", region: "capital", regionCode: "1135010500", acquisitionDate: "2025-10-01" }],
+    } as unknown as TransferFormData;
+    const [one, two] = [await single(f), await single(bundled(f))];
+    expect(one.longResidenceDeduction).toEqual({ applied: false, reasons: ["deemed_one_house"] });
+    expect(notices(two)).toEqual(notices(one));
+  });
+  it("전체 12억 이하 — 함께 양도해도 과세되는 토지에서 빼지 않고, 묻지 않은 요건을 적지 않는다", async () => {
+    const f = mixed("1150000000", LAND_LATER);
+    expect(asked(f)).toBe(false);
+    // 질문이 뜨지 않아 답이 전송되지 않는다 — 직접 보낸 답에도 같다
+    for (const facts of [undefined, OK]) {
+      const send1 = async (x: TransferFormData) => { const d = await post(SINGLE, { ...body(x), longResidenceFacts: facts }); return d.result ?? d.aggregated; };
+      const [one, two] = [await send1(f), await send1(bundled(f))];
+      expect([one.housingPart.isExempt, one.total.basicDeduction, one.total.transferTax > 0]).toEqual([true, G, true]);
+      expect([two.basicDeduction, two.taxBase, two.calculatedTax]).toEqual([G, one.total.taxBase, one.total.transferTax]);
+      expect([...notices(one), ...notices(two)].filter((n) => n.text.includes("확인하지 못했습니다"))).toEqual([]);
+    }
+  });
+  it("증축으로 늘어난 토지 — 그 몫을 뺀 주택분에서만 빠지고 함께 양도와 같다", async () => {
+    const EXT = { fixedAcquisitionPrice: "900000000", hasFootprintExtension: true, preExtensionResidentialFloorArea: "20", preExtensionFootprintArea: "20", footprintExtensionDate: "2026-06-01", mixedCommercialBaseArea: "99999" };
+    // 13억: 주택분은 12억을 넘지 않아 과세소득이 늘어난 토지 14,814,815뿐이다 → 더 빼지 않는다. 상가 72,592,593 + 14,814,815 − 2,500,000
+    const edge = mixed("1300000000", EXT);
+    const [one, two] = [await single(edge), await single(bundled(edge))];
+    expect([one.total.basicDeduction, one.total.taxBase, one.longResidenceDeduction.reasons]).toEqual([G, 84_907_408, ["later_land"]]);
+    expect([two.basicDeduction, two.taxBase]).toEqual([G, 84_907_408]);
+    // 18억: 늘어난 토지 밖의 주택분 소득이 2,250만원에 못 미친다 — 그 소득까지만 빼고, 함께 양도의 토지 카드도 같다
+    const mid = mixed("1800000000", EXT);
+    const [c, d, off] = [await single(mid), await single(bundled(mid)), await single(mixed("1800000000", { ...EXT, longResidenceFacts: undefined }))];
+    const { land } = c.housingPart.partLthd;
+    const grown = c.housingPart.extensionLandPart.gain;
+    // 늘어난 토지 소득 = 양도차익 − 80%(토지분 공제율), 원 미만 올림(공제액 절사)
+    const rest = c.housingPart.incomeAmount - (grown - Math.floor((land.longTermDeduction * grown) / land.taxableGain));
+    expect(rest).toBeGreaterThan(0);
+    expect(rest).toBeLessThan(X);
+    expect([c.longResidenceDeduction.amount, off.total.taxBase - c.total.taxBase]).toEqual([rest, rest]);
+    expect([d.longResidenceBasicDeduction, d.taxBase]).toEqual([rest, c.total.taxBase]);
+    const over = mixed("2600000000", EXT);
+    const [a, b] = [await single(over), await single(bundled(over))];
+    expect([a.total.basicDeduction, b.basicDeduction, a.total.transferTax]).toEqual([G + X, G + X, b.calculatedTax]);
+  });
+  it("대조 — 같은 날 취득한 겸용은 종전대로 뺀다", async () => {
+    // 주택분 소득 94,928,775 − 22,500,000 · 상가분 308,518,520 − 2,500,000 = 378,447,295 × 40% − 25,940,000 = 125,438,918
+    const r = await single(mixed("2600000000", { fixedAcquisitionPrice: "900000000" }));
+    expect([r.total.basicDeduction, r.total.transferTax, r.longResidenceDeduction]).toEqual([G + X, 125_438_918, { applied: true, reasons: [], amount: X }]);
+  });
+});
+
+describe("매수자 부담 양도소득세 — 매매대금이 12억원 이하여도 양도가액은 넘을 수 있다", () => {
+  /** 건물 2010년 · 토지 2026년 취득(3.5억 · 1.5억), 기준시가 2 : 1로 안분 */
+  const BUYER = {
+    acquisitionDate: "2010-03-02", hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", saleSplitMode: "apportioned", landAcquisitionDate: "2026-03-10", landAcquisitionPrice: "350000000",
+    buildingAcquisitionPrice: "150000000", fixedAcquisitionPrice: "500000000", landStandardPriceAtTransfer: "600000000", buildingStandardPriceAtTransfer: "300000000", residencePeriodMonthsAsset: "168",
+  };
+  const ON = { buyerPaysTransferTax: true, buyerPaidTaxScope: "with_surtaxes" };
+  const buyer = (price: number, o: J = {}) => form({ ...BUYER, ...ON, actualSalePrice: String(price), ...o });
+  const paid = async (price: number, o: J = {}) => single(buyer(price, o));
+  it("12억에서도 질문이 뜨고 답이 전송된다 — 부담세액 527,826,023, 매매대금 1원 차이에 끊기지 않는다", async () => {
+    // P = 12억 + X, X = 1.1 × {(P × 2/3 − 352,500,000) × 60% + ((P/3 − 1.5억) × (P − 12억)/P × 20% − 22,500,000) × 6%} → X = 527,826,023.1
+    for (const price of [1_200_000_000, 1_200_000_001]) {
+      const f = buyer(price);
+      expect(asked(f), String(price)).toBe(true);
+      const r = await single(f);
+      expect(r.longResidenceDeduction).toEqual({ applied: true, reasons: [], amount: X, excludedLand: true });
+      expect(Math.abs(r.buyerPaidTaxAddition.buyerPaidTax - 527_826_023), String(price)).toBeLessThanOrEqual(5);
+      expect(Math.abs(r.totalTax - r.buyerPaidTaxAddition.buyerPaidTax)).toBeLessThanOrEqual(20);
+    }
+    // 미응답이면 250만원: 532,681,622
+    expect((await paid(1_200_000_000, { longResidenceFacts: undefined })).buyerPaidTaxAddition.buyerPaidTax).toBe(532_681_622);
+  });
+  it("토글이 꺼진 폼은 종전대로 12억원 이하에서 묻지 않는다", () => {
+    expect([asked(buyer(1_200_000_000, { buyerPaysTransferTax: false })), asked(buyer(1_200_000_001, { buyerPaysTransferTax: false }))]).toEqual([false, true]);
+  });
+  it("매매대금 8.8억~12.2억 어디서나 풀리고, 부담세액이 매매대금을 따라 오른다", async () => {
+    let prev = 0;
+    for (let price = 880_000_000; price <= 1_220_000_000; price += 4_000_000) {
+      const { status, json } = await send(SINGLE, buildTransferTaxRequestBody(buyer(price)));
+      expect(status, `${price} ${JSON.stringify(json.error)}`).toBe(200);
+      const { buyerPaidTax } = json.data.result.buyerPaidTaxAddition;
+      expect(buyerPaidTax, String(price)).toBeGreaterThanOrEqual(prev);
+      prev = buyerPaidTax;
+    }
+  }, 60_000);
+  it("합산액만 30억원을 넘어 공제하지 않았으면 그 이유를 싣는다", async () => {
+    // 오래 보유한 주택: 매매대금 29.4억은 30억 이하지만 부담세액을 더하면 넘는다
+    const plain = { acquisitionDate: "2012-02-01", fixedAcquisitionPrice: "1000000000", ...ON };
+    const over = await single(form({ ...plain, actualSalePrice: "2940000000" }));
+    expect(over.buyerPaidTaxAddition.adjustedTransferPrice).toBeGreaterThan(3_000_000_000);
+    expect([over.basicDeduction, over.longResidenceDeduction]).toEqual([G, undefined]);
+    expect(over.warnings.filter((w: string) => w.includes("매수자 부담세액을 더한 양도가액이 30억원을 넘어"))).toHaveLength(1);
+    // PDF는 `warnings`를 싣지 않아 합산 주석 줄이 같은 문장을 싣는다
+    expect(buyerPaidTaxPdfLines(over.buyerPaidTaxAddition, []).filter((l) => l.includes("더한 양도가액이 30억원을 넘어"))).toHaveLength(1);
+    // 대조 — 합산액도 30억 이하 / 매매대금부터 30억 초과 / 실제 1주택이 아닌 세대
+    const none = async (f: TransferFormData) => (await single(f)).warnings?.some((w: string) => w.includes("더한 양도가액이 30억원을 넘어")) ?? false;
+    expect(await none(form({ ...plain, actualSalePrice: "2500000000" }))).toBe(false);
+    expect(await none(form({ ...plain, actualSalePrice: "3000000001" }))).toBe(false);
+    expect(await none(form({ ...plain, actualSalePrice: "2940000000", residencePeriodMonthsAsset: "100" }))).toBe(false);
+  });
+});
