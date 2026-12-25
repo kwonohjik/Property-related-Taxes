@@ -10,6 +10,7 @@
 import { refineBundleParcels } from "./transfer-tax-schema-parcel-refines";
 import { maxAnnualBasicDeductionUsed } from "@/lib/tax-engine/long-residence-basic-deduction";
 import { refineMixedSaleSplitSingleOnly } from "./transfer-tax-schema-mixed-use";
+import { refineMixedUsageChangeDate } from "./transfer-tax-schema-mixed-use";
 import { z } from "zod";
 import { familyBusinessShareMarketValueVanishes } from "@/lib/tax-engine/family-business-share";
 import { FB_SHARE_MARKET_VALUE_ZERO_MESSAGE } from "@/lib/tax-engine/family-business-share";
@@ -223,6 +224,7 @@ export const propertySchema = z
     const companions = data.companionAssets ?? [];
     // 겸용 안분 기준·감가상각·건물 귀속 양도비는 단건 겸용 전용(Q-2) — 주 자산 겸용에 컴패니언이 붙으면 막는다.
     if (companions.length > 0) refineMixedSaleSplitSingleOnly(data.mixedUse ?? undefined, ctx, ["mixedUse"]);
+    refineMixedUsageChangeDate(data.mixedUse, data.transferDate, ctx, ["mixedUse"]); // SR1225-136
     refineBundleParcels(data, companions, ctx);
     // 축 B(같은 물건 지분 분할)인가 — 명시 플래그(⑬ — 사용자의 선택)가 있으면 그것, 없으면(종전 클라이언트) 본문 모양 추론. 함께 양도 묶음의 전 자산이 지분이면
     // 모양만으로는 축 B와 구분되지 않는다(2026-10-18 — 계획서 `transfer-companion-all-fractional-distinct-assets.plan.md`).
@@ -232,6 +234,7 @@ export const propertySchema = z
       (primaryIsFractional && companions.every((c) => c.totalPropertyTransferPrice !== undefined));
     companions.forEach((c, i) => {
       refineMixedSaleSplitSingleOnly(c.mixedUse ?? undefined, ctx, ["companionAssets", i, "mixedUse"]);
+      refineMixedUsageChangeDate(c.mixedUse, data.transferDate, ctx, ["companionAssets", i, "mixedUse"]); // SR1225-136
       refineUnregisteredSelfFarming(c.isUnregistered, c.reductions, ctx, ["companionAssets", i, "reductions"]);
       refineReductionAssetKindGate(c.reductions, c.assetKind, ctx, ["companionAssets", i, "reductions"], {
         isSuccessorRightToMoveIn: c.isSuccessorRightToMoveIn,

@@ -40,9 +40,13 @@ describe("보유 중 일부 용도변경 — 용도변경일 라벨", () => {
     expect(screen.queryByText("용도변경일 (필수)")).toBeNull();
   });
 
-  it("U-3: 상가 → 주택은 PHD가 켜져 있어도 「(선택)」 — §164⑦을 쓰지 않아 계산에 쓰이지 않는다(⑧은 PHD 토글로 먼저 막는다)", () => {
-    view({ usePreHousingDisclosure: true, partialChangeDirection: "commercial_to_house" });
-    expect(screen.getByText("용도변경일 (선택)")).toBeTruthy();
-    expect(screen.getByText(/상가 → 주택은 3-시점 환산\(§164⑦\)을 쓰지 않아/)).toBeTruthy();
+  it("U-3: 상가 → 주택은 PHD와 무관하게 「(필수)」 — 비과세 보유기간을 이 날부터 센다(SR1225-136 · ⑧ 필수)", () => {
+    for (const usePreHousingDisclosure of [true, false]) {
+      cleanup();
+      view({ usePreHousingDisclosure, partialChangeDirection: "commercial_to_house" });
+      expect(screen.getByText("용도변경일 (필수)")).toBeTruthy();
+      expect(screen.getByText(/1세대1주택 비과세 보유기간은 상가를 주택으로 바꾼 날부터 셉니다/)).toBeTruthy();
+      expect(screen.queryByText(/계산에 쓰이지 않습니다/)).toBeNull();
+    }
   });
 });
