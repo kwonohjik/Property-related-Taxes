@@ -8,6 +8,7 @@
  * 설계: docs/02-design/features/inheritance-deduction-besshi-forms.engine.design.md
  */
 
+import { typedNetFinancialNote } from "@/lib/tax-engine/deductions/financial-deduction-notices";
 import { deductFromFamilyBusinessAsset, linkedAssetIds } from "@/lib/tax-engine/deductions/family-business-value";
 import { resolveFamilyBusinessHeirId, resolveFamilyBusinessRequirements } from "@/lib/tax-engine/deductions/family-business";
 import { ratePercent, safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
@@ -275,6 +276,8 @@ export interface Besshi5Data {
   netFinancial: number; // ③
   capLimit: number; // ④
   deduction: number; // ⑤
+  /** 신고서 항목 주석 — 서식 밖에 둔다 */
+  notes?: string[];
 }
 
 /** 금융재산 종류(종류 칸) 라벨 — name 우선, 없으면 엔진 집계 라벨과 동일 종류명 (보험금·상장주식·예금 등) */
@@ -374,6 +377,10 @@ export function buildBesshi5Data(
     netFinancial: fdd.netFinancial,
     capLimit: fdd.cappedDeduction,
     deduction: finalDeduction,
+    notes:
+      fdd.itemizedNetFinancial === undefined
+        ? undefined
+        : [`③ ${typedNetFinancialNote(fdd.itemizedNetFinancial)} ① − ②와 다를 수 있습니다.`],
   };
 }
 

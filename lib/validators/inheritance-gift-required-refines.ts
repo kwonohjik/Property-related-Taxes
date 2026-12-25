@@ -17,7 +17,6 @@ import { ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE } from "@/lib/calc/gift-round-marr
 import type { z } from "zod";
 import {
   ancillaryLandMissingKeys,
-  casualtyLossDateMissing,
   heirLacksBirthDateSource,
   shortTermReinheritIssue,
 } from "@/lib/calc/inheritance-required-inputs";
@@ -80,8 +79,12 @@ import type {
   CohabitantDependent,
   InheritanceDeductionInput,
   GiftDeductionInput,
+  InheritanceTaxInput,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { casualtyLossIssues } from "@/lib/calc/casualty-loss-input-issues";
+import { section22ConflictIssues } from "@/lib/tax-engine/section22-major-shareholder-conflict";
+import { injectSavingsAccrualForItems } from "@/lib/api/savings-accrual-route-inject";
 
 type Ctx = z.RefinementCtx;
 type Path = (string | number)[];
@@ -240,9 +243,16 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
     const m = disabledLifeTableMessage(dep, d.deathDate || undefined, "동거가족");
     if (m) add(ctx, ["deductionInput", "cohabitantDependents", i, "lifeExpectancyOverride"], m);
   });
-  // #7 §23 재해손실 — 재난 발생일
-  if (casualtyLossDateMissing(d.deductionInput.casualtyLoss))
-    add(ctx, ["deductionInput", "casualtyLoss", "disasterDate"], "재난 발생일이 필요합니다 (상속세 및 증여세법 §23① 신고기한 이내 재난)");
+  // §23 재해손실 — 재산·금액·재난 발생일(⑧과 같은 술어). 예금 미수이자는 ⑭가 넣은 뒤의 평가액으로 본다
+  if (d.deductionInput.casualtyLoss) {
+    const estateItems = injectSavingsAccrualForItems(d.estateItems as EstateItem[], d.deathDate, "deathDate");
+    const ctxOf = d as Pick<InheritanceTaxInput, "deathDate" | "decedentType" | "foreignAddressHeir">;
+    for (const iss of casualtyLossIssues(d.deductionInput.casualtyLoss, { ...ctxOf, estateItems }))
+      if (!iss.outOfPeriod) add(ctx, ["deductionInput", "casualtyLoss", ...iss.path], iss.message);
+  }
+  // §22② 최대주주 — 다른 칸의 최대주주 답과 어긋나면 고를 때까지 막는다(⑧·단계 진행과 같은 술어)
+  for (const iss of section22ConflictIssues({ ...d, estateItems: d.estateItems as EstateItem[], deductionInput: d.deductionInput as InheritanceDeductionInput }))
+    add(ctx, iss.path, iss.message);
   // #11 §23의2① 주택부수토지 면적한도 — 전부 또는 전무
   for (const k of ancillaryLandMissingKeys(d.deductionInput))
     add(ctx, ["deductionInput", k], ANCILLARY_LAND_PARTIAL_MESSAGE);

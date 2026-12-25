@@ -39,6 +39,8 @@ async function fillListedMajorShareholder(page: Page) {
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   // 2010 평가기준일: 중소기업이면 조특법 제외라 50% 칸이 없다 → 대기업
   await page.getByText("대기업", { exact: true }).click();
+  // 최대주주로 답했으므로 금융재산공제의 최대주주 여부도 골라야 계산된다 (상증법 §22②)
+  await page.getByTestId(/^section22-question-/).getByRole("radio", { name: /^해당 금융재산/ }).click();
 }
 
 async function gotoLastStepAndCalc(page: Page) {
@@ -129,6 +131,7 @@ test.describe("§63③ 최대주주 할증 평가기준일별 가산율 (상장�
     const toggle = page.getByRole("switch", { name: /§63③ 최대주주/ });
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await page.getByTestId(/^section22-question-/).getByRole("radio", { name: /^해당 금융재산/ }).click();
     await closeStockModal(page);
     await gotoLastStepAndCalc(page);
 

@@ -167,6 +167,25 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywords: ["비과세되는 상속재산", "제사를 주재하는 상속인", "금양임야", "묘토인 농지"],
     keywordMode: "ALL",
   },
+  // ── §22 금융재산 범위·§23 재해손실 — KoreanLaw 현행(영 2026.10.1.·칙 2026.3.20. 시행) 본문 실독(2026-12-25) ──
+  {
+    id: "INH_DECREE.FINANCIAL_ASSET_SCOPE",
+    citation: "상증령 §19",
+    keywords: ["금융회사등이 취급하는", "금전신탁재산에 한한다", "해당 주주등 1인과 그의 특수관계인 모두를 말한다", "입증된 금융회사등에 대한 채무"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_RULE.FINANCIAL_ASSET_SCOPE",
+    citation: "상증칙 §8",
+    keywords: ["직접 모집하거나 매출하는 방법으로 발행한 회사채", "금융회사등이 취급하지 아니하는 것"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_DECREE.DISASTER_DEDUCTION",
+    citation: "상증령 §20",
+    keywords: ["재난으로 인하여 손실된 상속재산의 가액으로 한다", "재해손실공제신고서"],
+    keywordMode: "ALL",
+  },
   {
     id: "INH_DECREE.APPRAISAL_FEE_DEDUCTION",
     citation: "상증령 §20의3",

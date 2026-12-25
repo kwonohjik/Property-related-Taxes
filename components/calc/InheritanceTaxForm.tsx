@@ -23,6 +23,7 @@ import { useAutoSaveCalculation } from "@/lib/storage/use-auto-save-calculation"
 import { useProfessionalStore } from "@/lib/stores/professional-store";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { parseDecimal } from "@/components/calc/inputs/DecimalInput";
+import { buildCasualtyLossInput } from "@/lib/calc/casualty-loss-form";
 import { SaveButton } from "@/components/calc/shared/SaveButton";
 import { SaveToast, type SaveToastMessage } from "@/components/calc/shared/SaveToast";
 import {
@@ -267,13 +268,17 @@ export function InheritanceTaxForm() {
   const autos = useMemo(
     () => ({
       spouse: spouseAuto,
-      netFin: suggestNetFinancialAssets(autoAllItems, form.debtItems, form.deathDate || undefined),
+      netFin: suggestNetFinancialAssets(autoAllItems, form.debtItems, form.deathDate || undefined, {
+        aggregateDebt: parseAmount(form.debts),
+        exemptions: form.exemptionItems,
+        decedentType: form.decedentType,
+      }),
       cohabit: deriveCohabitHouseStdPrice(autoAllItems, form.heirs, form.deathDate || undefined),
       farming: suggestFarmingAssetValue(autoAllItems, form.farming, form.deathDate, form.heirs),
       legatee: section24Auto.legatee,
       heirWaiver: section24Auto.heirWaiver,
     }),
-    [spouseAuto, section24Auto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate],
+    [spouseAuto, section24Auto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate, form.debts, form.exemptionItems, form.decedentType],
   );
 
   const buildInput = (): InheritanceTaxInput => {
@@ -328,15 +333,7 @@ export function InheritanceTaxForm() {
         : undefined,
       // ④⑬ §23 재해손실공제 — 토글 OFF → undefined (3-state, feedback_three_state_optional_mode_toggle)
       // casualtyLoss는 casualtyLossEnabled 단일 진실 (isManualItemActive("casualtyLoss") = casualtyLossEnabled)
-      // API max(0,loss−comp) fallback은 엔진이 처리 (⑧ validate와 동일 로직 3중 패턴)
-      casualtyLoss: form.casualtyLossEnabled
-        ? {
-            lossValue: parseAmount(form.casualtyLossValue),
-            compensatedValue: parseAmount(form.casualtyLossCompensated) || undefined,
-            disasterType: form.casualtyLossType || undefined,
-            disasterDate: form.casualtyLossDate || undefined,
-          }
-        : undefined,
+      casualtyLoss: buildCasualtyLossInput(form),
       deathDate: form.deathDate || undefined,
       // 영농상속공제 정밀화 (2026-05-21, §18의3 + 시행령 §16)
       // form.farming: undefined(legacy) | FarmingInheritanceInput(활성)
@@ -648,7 +645,7 @@ export function InheritanceTaxForm() {
             />
           )}
           {step === 1 && <Step1 form={form} set={set} />}
-          {step === 2 && <Step2 form={form} set={set} />}
+          {step === 2 && <Step2 form={form} set={set} netFinancialAuto={autos.netFin.value} />}
           {step === 3 && <Step3 form={form} set={set} />}
           {step === 4 && <Step4 form={form} set={set} autos={autos} />}
         </div>

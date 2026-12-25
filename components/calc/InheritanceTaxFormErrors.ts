@@ -21,6 +21,7 @@ import { validatePeriodicItem } from "@/lib/calc/estate-item-periodic-validate";
 import { validateIntangibleItem } from "@/lib/calc/estate-item-intangible-validate";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
 import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { section22FormIssues } from "@/lib/calc/financial-deduction-form";
 import { passbookEchoIssue, presumedEraIssue, presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -103,6 +104,10 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   priorGiftDeductionTotal: "사전증여재산 공제 합계",
   disasterLossDeduction: "재해손실공제",
   casualtyLoss: "재해손실공제",
+  estateItemId: "재산",
+  lossValue: "재해손실재산가액",
+  compensatedValue: "보전가능금액",
+  disasterDate: "재난 발생일",
 
   // ── inheritanceTaxCreditInputSchema
   priorGifts: "사전증여 이력",
@@ -247,6 +252,8 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         if (itemErr) errors.push(itemErr);
       }
     }
+    // §22② 최대주주 — 다른 칸의 최대주주 답과 어긋난 주식. 칸이 이 단계 주식 카드에 있다. 최종 ⑧·⑫와 같은 술어
+    errors.push(...section22FormIssues(form));
     const undividedErr = undividedWithoutHeirIssue([...form.estateItems, ...form.stockItems], form.heirs);
     if (undividedErr) errors.push(undividedErr);
     // §23의2 동거주택 상속인별 지분(협의분할) — 칸이 이 단계 자산 카드에 있다. 최종 ⑧·⑫·엔진 share_missing과 같은 술어

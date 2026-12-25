@@ -6,6 +6,7 @@
  * 7개 DetailCard 조립 + §24 한도 통합
  */
 
+import { inheritanceAssetNames } from "@/lib/calc/inheritance-result-warnings";
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type {
@@ -214,6 +215,12 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
                     label="− 보전가능금액 (보험금·구상권)"
                     value={`− ${formatKRW(dd.casualtyLossDeductionDetail.compensatedValue)}`}
                   />
+                  <p className="px-4 pb-2 pl-8 text-caption text-muted-foreground" data-testid="casualty-loss-assets">
+                    손실된 재산:{" "}
+                    {dd.casualtyLossDeductionDetail.items
+                      .map((i) => inheritanceAssetNames(estateItems ?? []).get(i.estateItemId) ?? "재산")
+                      .join(", ")}
+                  </p>
                 </>
               )}
             </div>

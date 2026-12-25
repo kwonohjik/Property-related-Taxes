@@ -119,6 +119,7 @@ export function DeductionBesshiFormsSection({
       <div className={open ? "block space-y-4 px-4 pb-4" : "hidden space-y-4 px-4 pb-4 print:block"}>
         <Buppyo3FormTable data={bp3} />
         {b5 ? <Besshi5FormTable data={b5} /> : null}
+        <FormNotes title="별지5호" notes={b5?.notes} testId="b5-notes" />
         {b1 ? <Besshi1FormTable data={b1} /> : null}
         <FormNotes title="별지1호" notes={b1?.notes} testId="b1-notes" />
         {b6_2 ? <Besshi6_2FormTable data={b6_2} /> : null}

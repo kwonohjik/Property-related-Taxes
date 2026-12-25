@@ -151,6 +151,19 @@ function B5FinancialTable({ rows, totalLabel, total }: {
   );
 }
 
+/** 신고서 항목 주석 — 화면 FormNotes와 같은 문구 */
+function BesshiNotes({ notes }: { notes?: string[] }) {
+  if (!notes?.length) return null;
+  return (
+    <View style={{ marginTop: 6 }}>
+      <Text style={{ fontSize: 7, color: "#374151" }}>신고서 항목 주석</Text>
+      {notes.map((n) => (
+        <Text key={n} style={{ fontSize: 7, color: "#374151", marginTop: 1 }}>{n}</Text>
+      ))}
+    </View>
+  );
+}
+
 function Besshi5Page({ d }: { d: Besshi5Data }) {
   const P = B5_COLS.person;
   const AM = B5_COLS.amount;
@@ -203,6 +216,7 @@ function Besshi5Page({ d }: { d: Besshi5Data }) {
           </View>
         ))}
       </View>
+      <BesshiNotes notes={d.notes} />
       <Text style={s.footer}>{B5.subtitle} · 인쇄 후 식별정보 수기 작성</Text>
     </Page>
   );
@@ -380,15 +394,7 @@ function Besshi1Page({ d }: { d: Besshi1Data }) {
           ※ 적용 한도: {f(d.appliedCap)} (영위기간 기준)
         </Text>
       ) : null}
-      {/* 신고서 항목 주석 — 화면 FormNotes와 같은 문구 */}
-      {d.notes && d.notes.length > 0 ? (
-        <View style={{ marginTop: 6 }}>
-          <Text style={{ fontSize: 7, color: "#374151" }}>신고서 항목 주석</Text>
-          {d.notes.map((n) => (
-            <Text key={n} style={{ fontSize: 7, color: "#374151", marginTop: 1 }}>{n}</Text>
-          ))}
-        </View>
-      ) : null}
+      <BesshiNotes notes={d.notes} />
       <Text style={s.footer}>{B1.subtitle} · 인쇄 후 식별정보 수기 작성</Text>
     </Page>
   );

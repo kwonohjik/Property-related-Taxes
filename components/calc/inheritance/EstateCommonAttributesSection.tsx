@@ -57,6 +57,7 @@ import {
   STOCK_CATEGORY_LABELS,
   type StockCategory,
 } from "@/components/calc/inheritance/stock/stock-category-meta";
+import { Section22MajorShareholderQuestion } from "@/components/calc/inheritance/Section22MajorShareholderQuestion";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // 카테고리 라벨·아이콘은 stock-category-meta 단일 출처 import (PR-E 로컬 매핑 추출).
@@ -239,6 +240,9 @@ function EstateCommonAttributesSectionInner({
           onCheckedChange={(v) => onUpdate({ ...item, isSection22MajorShareholder: v })}
         />
       )}
+
+      {/* 할증·가업·영농에서 최대주주로 답했는데 §22②가 꺼진 주식 — 답이 없으면 계산이 막힌다. 정식평가도 여기서 묻는다 */}
+      <Section22MajorShareholderQuestion item={item} onUpdate={onUpdate} />
 
       {/* 협의분할 (heirs 있을 때만) */}
       {heirs && (

@@ -29,6 +29,8 @@ export function AppraisalFeeSection({
   onChange,
   hasAppraisalAsset,
 }: AppraisalFeeSectionProps) {
+  /** 증여는 상증령 §46의2가 §20의3의 「상속세」를 「증여세」로 읽는다 */
+  const taxName = taxType === "inheritance" ? "상속세" : "증여세";
   const lawLabel =
     taxType === "inheritance" ? "§25①2호·시행령 §20의3" : "§55①·시행령 §46의2";
 
@@ -50,8 +52,8 @@ export function AppraisalFeeSection({
           onChange={(v) => onChange({ appraisalRealEstateFee: v })}
           hint={
             hasAppraisalAsset
-              ? "「감정평가법」 감정평가법인등 수수료 (500만원 한도)."
-              : "감정가액으로 신고한 경우에만 공제됩니다(시행령 §20의3②). 현재 감정가액 평가 자산이 없어 공제되지 않습니다."
+              ? `「감정평가법」 감정평가법인등의 ${taxName} 납부목적용 평가 수수료만 (500만원 한도, 시행령 §20의3①1호).`
+              : `${taxName} 납부목적용 평가의 감정가액으로 신고한 경우에만 공제됩니다(시행령 §20의3①1호·②). 현재 감정가액 평가 자산이 없어 공제되지 않습니다.`
           }
         />
       </div>
@@ -63,7 +65,7 @@ export function AppraisalFeeSection({
           label="신용평가전문기관 수수료"
           value={value.appraisalUnlistedFee}
           onChange={(v) => onChange({ appraisalUnlistedFee: v })}
-          hint="평가대상 법인 수 × 신용평가기관 수 × 1천만원 한도 (시행령 §20의3③)."
+          hint="평가심의위원회가 평가를 의뢰해 납세자가 부담한 수수료만(시행령 §49의2⑨). 납세자가 직접 맡긴 평가는 대상이 아닙니다. 한도 = 법인 수 × 평가기관 수 × 1천만원(§20의3③)."
         />
         <CurrencyInput
           label="평가대상 법인 수"
