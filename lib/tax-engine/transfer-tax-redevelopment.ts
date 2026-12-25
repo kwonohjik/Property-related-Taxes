@@ -232,7 +232,7 @@ export function calculateRedevelopmentTax(
    * `transfer-tax-redevelopment-steps.ts`로 분리했다(800줄 정책 — 이 함수가 828줄이었다).
    * 입력 3개·출력 5개로 이음매가 좁아 **구조분해로 받으면 하류 참조가 바뀌지 않는다**.
    */
-  const { allocated, isHighValue, lthdExclusionReason, redevAfterRight, rental97Special, settlementWarning, oneRightThresholdNotice, oneRightRequirementNotices, oneRightSharedNotice, surchargeFallbackNotice, lthdTable2UnsupportedNotice } =
+  const { allocated, isHighValue, lthdExclusionReason, redevAfterRight, rental97Special, settlementWarning, oneRightThresholdNotice, oneRightRequirementNotices, oneRightSharedNotice, surchargeFallbackNotice, surchargeCrisisOriginNotice, rateSurchargeStatutoryExcluded, lthdTable2UnsupportedNotice } =
     runRedevelopmentGainSteps(input, parsedRates, steps, isOneHouseSingle, isOneHouseForTable2, lthdSpecialNotice, multiHouseSurchargeResult, opts?.exemptionResult, opts?.burdenedGift);
 
   // ─ Step B: 양도차익·LTHD steps emit (인가전 / 인가후 기존 / 청산금 3분할) ─
@@ -538,6 +538,7 @@ export function calculateRedevelopmentTax(
       // 표2 대상이어도 공제가 0이면(미등기 배제 · 전액 비과세) 「표2를 적용했습니다」를 말하지 않는다
       ...(rightTable2Clause !== undefined && redevAfterRight.total.lthd <= 0 ? [] : rightTable2Notices(input, rightTable2Clause)),
       ...(surchargeFallbackNotice ? [surchargeFallbackNotice] : []),
+      ...(surchargeCrisisOriginNotice ? [surchargeCrisisOriginNotice] : []),
       ...(lthdTable2UnsupportedNotice ? [lthdTable2UnsupportedNotice] : []),
       ...(spouseBlankNotice ? [spouseBlankNotice] : []),
       // 승계조합원 신축주택 감정가액·환산 · 사용승인일부터 5년 이내 — §114의2를 더하지 않았다는 고지(계획서 redev-successor-apt-estimate Q-2 a)
@@ -567,6 +568,8 @@ export function calculateRedevelopmentTax(
     isSurchargeSuspended: taxResult.surchargeSuspended,
     surchargeRate: taxResult.surchargeRate,
     surchargeType: taxResult.surchargeType,
+    // SR1225-38 · SR1225-89 — 위기 취득 세율 배제 표지(일반 경로 `transfer-tax-normal-return.ts`와 같은 규약). 개정 고지 게이트(`transfer-amendment-2027.ts`)·다건 세율군이 읽는다.
+    ...(rateSurchargeStatutoryExcluded ? { rateSurchargeStatutoryExcluded: true } : {}),
     /**
      * 🔴 **다건 집계가 중과를 재판정하지 않게 하는 echo** (F01과 동형).
      *

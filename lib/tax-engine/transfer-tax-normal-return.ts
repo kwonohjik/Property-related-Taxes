@@ -270,6 +270,7 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
     totalTax,
     steps,
     ...buildTransferResultDetails({
+      asset: effectiveInput,
       multiHouseSurchargeResult,
       nonBusinessLandJudgment,
       pre1990LandResult,

@@ -577,7 +577,7 @@ function calculateTransferTaxCore(
   }
   // 부담부증여 × 다주택 중과 — 한시 배제가 실제로 적용된 결과에서만 고지한다(1h-G1-11)
   if (transferBurdenedGiftBreakdown && effectiveInput.propertyType === "housing" && isSurchargeCase && suspendedResult) {
-    warnings.push(burdenedGiftSurchargeSuspendedNotice(multiHouseSurchargeResult?.effectiveHouseCount ?? effectiveInput.householdHousingCount));
+    warnings.push(burdenedGiftSurchargeSuspendedNotice(surchargeApplication, effectiveInput.transferDate, multiHouseSurchargeResult?.surchargeSuspensionBasis));
   }
 
   // STEP 4: 장기보유특별공제 (장기임대 특례율 포함 — §97의3·§97의4는 L-2' 블록)

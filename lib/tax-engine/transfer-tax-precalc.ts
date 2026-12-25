@@ -384,13 +384,12 @@ export function runSurchargeAndLandSteps(
     surchargeExclusionByReduction,
     hceGeneralHouseAcquisitionDate,
   );
-  // MHS2612-MS-20 — 재개발 W1·W2·W3·W3′은 재개발 결과에 중과 카드가 없어 호출부 `warnings`(결과 `warnings`)로 싣는다(일반 경로는 닿지 않는다).
+  // MHS2612-MS-20 · SR1225-38 — 재개발 중과 판정의 확인 필요 경고는 재개발 결과에 중과 카드가 없어 호출부 `warnings`(결과 `warnings`)로 싣는다(일반 경로는 닿지 않는다).
   if (warnings && workingInput.propertyType === "redevelopment_apt") {
-    warnings.push(
-      ...redevCalcSurchargeNotices(workingInput, multiHouseSurchargeResult, (alt) =>
-        runMultiHouseSurchargeStep(alt, parsedRates, [], surchargeExclusionByReduction, hceGeneralHouseAcquisitionDate),
-      ),
+    const notices = redevCalcSurchargeNotices(workingInput, multiHouseSurchargeResult, (alt) =>
+      runMultiHouseSurchargeStep(alt, parsedRates, [], surchargeExclusionByReduction, hceGeneralHouseAcquisitionDate),
     );
+    for (const n of notices) if (!warnings.includes(n)) warnings.push(n);
   }
 
   /**
