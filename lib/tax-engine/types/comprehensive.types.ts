@@ -34,10 +34,11 @@ export type {
 import type {
   AlternativeHousingOutcome,
   HousingDeduction2027Detail,
+  JointOwnershipComparison,
   OneHousePeriodCredit,
   ResidenceStatus,
 } from "./comprehensive-residence.types";
-export type { AlternativeHousingOutcome, HousingDeduction2027Detail, OneHousePeriodCredit, ResidenceStatus };
+export type { AlternativeHousingOutcome, HousingDeduction2027Detail, JointOwnershipComparison, OneHousePeriodCredit, ResidenceStatus };
 
 // ============================================================
 // -1. 납세의무자 유형 (종합부동산세법 §9②)
@@ -362,6 +363,8 @@ export interface ComprehensiveTaxInput {
    * - isOneHouseOwner와 상호배타 (Zod refine 차단), 법인(taxpayerType ≠ individual)이면 무시
    */
   isJointOwnershipSpecialCase?: boolean;
+  /** 특례 신청인의 지분율 0~1 (§10의2② 두 방식 비교, 2027 귀속부터) */
+  jointApplicantRatio?: number;
 
   /**
    * 부부 공동명의 1주택을 특례 신청 없이 각자 납부(§8①2호, 2027 귀속부터). 미입력 = false.
@@ -710,6 +713,7 @@ export interface ComprehensiveTaxResult {
   corporateHousingClass?: CorporateHousingClass;
   /** §10의2 부부 공동명의 1주택자 특례 적용 여부 echo — 결과뷰 배지·기본공제 라벨용 */
   isJointOwnershipApplied: boolean;
+  jointComparison?: JointOwnershipComparison;
   warnings: string[];             // 경고 메시지 (v1.3 scope 한계 등)
   appliedLawDate: string;         // 적용 법령 기준일
 }

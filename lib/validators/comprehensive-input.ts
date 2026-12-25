@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { requiredCorporateReqKey } from "@/lib/tax-engine/comprehensive-corporate-class";
 import { rentalExclusionInfoSchema } from "./comprehensive-rental-info";
-import { RESIDENCE_STATUSES, priorResidenceIssue, residenceInputIssue, residenceYearsIssue } from "@/lib/calc/comprehensive-residence";
+import { RESIDENCE_STATUSES, jointRatioIssue, priorResidenceIssue, residenceInputIssue, residenceYearsIssue } from "@/lib/calc/comprehensive-residence";
 import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { countsAsNormalHouse } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { rateCountExclusionIssue } from "@/lib/tax-engine/comprehensive-rate-count-requirements";
@@ -389,6 +389,8 @@ export const comprehensiveTaxInputSchema = z.object({
    * 1세대1주택자로 보아 계산 (§10의2③) — isOneHouseOwner와 상호배타 (하단 refine).
    */
   isJointOwnershipSpecialCase: z.boolean().optional(),
+  /** 특례 신청인의 지분율 0~1 (§10의2② — 2027 귀속부터 특례 선택 시 필수: 하단 superRefine) */
+  jointApplicantRatio: z.number().min(0).max(1).optional(),
 
   /** 부부 공동명의 1주택 각자 납부 (§8①2호, 2027 귀속부터) — 1세대1주택자·§10의2 특례와 상호배타 */
   isSpouseJointSeparate: z.boolean().optional(),
@@ -617,6 +619,13 @@ export const comprehensiveTaxInputSchema = z.object({
       path: residenceIssue.index === null ? ["isSpouseJointSeparate"] : ["properties", residenceIssue.index, "residenceStatus"],
     });
   }
+  const ratioIssue = jointRatioIssue({
+    assessmentYear: v.assessmentYear,
+    isCorporate: !isIndividual,
+    isJointSpecial: v.isJointOwnershipSpecialCase ?? false,
+    ratio: v.jointApplicantRatio,
+  });
+  if (ratioIssue) ctx.addIssue({ code: "custom", message: ratioIssue, path: ["jointApplicantRatio"] });
   const yearsIssue = residenceYearsIssue({
     assessmentYear: v.assessmentYear,
     isCorporate: !isIndividual,

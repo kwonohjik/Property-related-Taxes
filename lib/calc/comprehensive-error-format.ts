@@ -30,6 +30,7 @@ const FIELD_LABEL: Record<string, string> = {
   isOneHouseOwner: "1세대 1주택자 여부",
   isJointOwnershipSpecialCase: "부부 공동명의 1주택 특례",
   isSpouseJointSeparate: "부부 공동명의 1주택 각자 납부",
+  jointApplicantRatio: "부부 공동명의 특례 신청인 지분율",
   assessmentYear: "과세연도",
   birthDate: "생년월일",
   acquisitionDate: "취득일",

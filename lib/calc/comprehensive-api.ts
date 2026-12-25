@@ -7,7 +7,7 @@
 
 import { parseAmount } from "@/lib/calc/number-parse";
 import { rateCountApiFields } from "./comprehensive-rate-count";
-import { priorResidenceApiFields, residenceStatusApiValue, residenceYearsApiValue, spouseSeparateApplies } from "./comprehensive-residence";
+import { jointRatioApiValue, priorResidenceApiFields, residenceStatusApiValue, residenceYearsApiValue, spouseSeparateApplies } from "./comprehensive-residence";
 import type { RegionalLowPriceMetroArea } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import type { ComprehensiveFormData } from "@/lib/stores/comprehensive-wizard-store";
@@ -530,6 +530,7 @@ export async function callComprehensiveApi(
     isJointOwnershipSpecialCase: isCorporate
       ? false
       : (formData.isJointOwnershipSpecialCase ?? false),  // ③ normalize fallback (3중 일치)
+    jointApplicantRatio: jointRatioApiValue(formData),
     isSpouseJointSeparate:
       spouseSeparateApplies({ ...transitionalCtx, isCorporate }) && (formData.isSpouseJointSeparate ?? false) ? true : undefined,
     birthDate: isCorporate ? undefined : formData.birthDate || undefined,

@@ -3,6 +3,7 @@
  * 화면 노출·API 전송·⑧ 검증·Zod가 같은 술어를 쓴다.
  */
 import { RESIDENCE_DEDUCTION_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-basic-deduction";
+import { JOINT_COMPARISON_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-joint-comparison";
 import { PERIOD_CREDIT_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-period-credit";
 import { fullYearsUTC } from "@/lib/tax-engine/comprehensive-tax-helpers";
 import type { ResidenceStatus } from "@/lib/tax-engine/types/comprehensive-residence.types";
@@ -24,6 +25,18 @@ export function residenceInputApplies(ctx: {
 /** 부부 공동명의 1주택 각자 납부 카드를 보이는가 */
 export function spouseSeparateApplies(ctx: { assessmentYear: number; isCorporate: boolean }): boolean {
   return ctx.assessmentYear >= RESIDENCE_DEDUCTION_FIRST_YEAR && !ctx.isCorporate;
+}
+
+/** 공동명의 특례의 신청인 지분율을 묻는가 — 2027 귀속부터 두 방식을 비교한다(§10의2②) */
+export function jointRatioApplies(ctx: { assessmentYear: number; isCorporate: boolean; isJointSpecial: boolean }): boolean {
+  return ctx.assessmentYear >= JOINT_COMPARISON_FIRST_YEAR && !ctx.isCorporate && ctx.isJointSpecial;
+}
+
+/** 신청인 지분율의 문제 (없으면 null) — 화면 ⑧과 Zod가 같이 쓴다 */
+export function jointRatioIssue(v: Parameters<typeof jointRatioApplies>[0] & { ratio?: number }): string | null {
+  if (!jointRatioApplies(v)) return null;
+  if (v.ratio !== undefined && v.ratio > 0 && v.ratio < 1) return null;
+  return "1단계에서 부부 공동명의 특례 신청인의 지분율을 0% 초과 100% 미만으로 입력하세요 — 부부가 각각 낼 때의 세액과 비교합니다(종합부동산세법 §10의2②).";
 }
 
 /** 1세대 1주택 세액공제용 거주기간을 묻는가 — 2027 귀속부터 · 개인 · 1세대 1주택자(부부 특례·§8⑤ 의제 포함) */
@@ -193,6 +206,27 @@ export function validateResidence(formData: ComprehensiveFormData): string | nul
   });
   if (!issue) return null;
   return issue.index === null ? issue.message : `주택 ${issue.index + 1}: ${issue.message}`;
+}
+
+function jointRatioArgs(formData: ComprehensiveFormData) {
+  const ratio = parseFloat(formData.jointApplicantRatio ?? "");
+  return {
+    assessmentYear: parseInt(formData.assessmentYear) || new Date().getFullYear(),
+    isCorporate: (formData.taxpayerType ?? "individual") !== "individual",
+    isJointSpecial: formData.isJointOwnershipSpecialCase ?? false,
+    ratio: Number.isFinite(ratio) ? ratio / 100 : undefined,
+  };
+}
+
+/** ⑧ 화면 검증 — 공동명의 특례 신청인 지분율 */
+export function validateJointRatio(formData: ComprehensiveFormData): string | null {
+  return jointRatioIssue(jointRatioArgs(formData));
+}
+
+/** ④ API 전송값 — 공동명의 특례 신청인 지분율 (0~1) */
+export function jointRatioApiValue(formData: ComprehensiveFormData): number | undefined {
+  const a = jointRatioArgs(formData);
+  return jointRatioApplies(a) ? a.ratio : undefined;
 }
 
 /** ⑧ 화면 검증 — 거주기간 (Zod와 같은 판정) */

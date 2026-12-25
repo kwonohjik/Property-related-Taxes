@@ -24,7 +24,7 @@ import {
 import { HOLDING_CREDIT_LAST_YEAR, PERIOD_CREDIT_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-period-credit";
 import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
 import { RESIDENCE_DEDUCTION_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-basic-deduction";
-import { spouseSeparateApplies } from "@/lib/calc/comprehensive-residence";
+import { jointRatioApplies, spouseSeparateApplies } from "@/lib/calc/comprehensive-residence";
 import { housingAmendment2027Notices } from "@/lib/tax-engine/comprehensive-amendment-2027-notice";
 import {
   resolveCorporateHousingClass,
@@ -39,6 +39,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { JointOwnershipGuide } from "@/components/calc/comprehensive/JointOwnershipGuide";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { HouseholdScopeHint } from "@/components/calc/comprehensive/HouseholdScopeHint";
+import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { PeriodCreditFields } from "@/components/calc/comprehensive/PeriodCreditFields";
 import { isHousingTransitionalCapYear } from "@/lib/calc/comprehensive-housing-transitional-cap";
 import { COMPREHENSIVE } from "@/lib/tax-engine/legal-codes/comprehensive";
@@ -451,6 +452,24 @@ export function Step1Basic() {
         >
           {/* 안내 — 지분 합산 · 납세의무자(연도별) · 거주자 · 계속 적용 · §8④ 병용 (집행기준 10의2-5의2-1) */}
           <JointOwnershipGuide assessmentYear={selectedYear} />
+
+          {/* 신청인 지분율 — 두 방식 비교 (§10의2②, 2027 귀속부터) */}
+          {jointRatioApplies({ assessmentYear: selectedYear, isCorporate, isJointSpecial: true }) && (
+            <div className="space-y-1.5" data-testid="joint-applicant-ratio">
+              <label className="block text-sm font-medium" htmlFor="joint-applicant-ratio-input">
+                납세의무자(신청인) 지분율 (%) <span className="text-destructive">*</span>
+              </label>
+              <DecimalInput
+                id="joint-applicant-ratio-input"
+                value={formData.jointApplicantRatio}
+                onChange={(v) => updateFormData({ jointApplicantRatio: v })}
+              />
+              <p className="text-xs text-muted-foreground">
+                부부 지분을 합친 것을 100으로 보고 신청인의 몫을 넣습니다. 부부가 각각 낼 때의 세액 합계와 특례
+                세액을 비교해 적은 금액을 결정세액으로 합니다 (§10의2②). 2단계 주택의 지분율은 100으로 두세요.
+              </p>
+            </div>
+          )}
 
           {/* 납세의무자(신청인) 생년월일 */}
           <div className="space-y-1.5">

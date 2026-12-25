@@ -208,6 +208,8 @@ export interface ComprehensiveFormData {
   isOneHouseOwner: boolean;
   /** 부부 공동명의 1주택자 특례 (§10의2) — 개인에만 적용, 법인 시 엔진 무시 */
   isJointOwnershipSpecialCase: boolean;
+  /** 특례 신청인의 지분율 % (§10의2② 두 방식 비교 — 2027 귀속부터, "" = 미입력) */
+  jointApplicantRatio: string;
   /** 부부 공동명의 1주택을 특례 없이 각자 납부 (§8①2호, 2027 귀속부터) */
   isSpouseJointSeparate: boolean;
   birthDate: string;               // 생년월일 YYYY-MM-DD (고령자·신청인 공제용)
@@ -335,6 +337,7 @@ export const defaultFormData: ComprehensiveFormData = {
   corporateHousingType: "general_corp",    // ② 법인 선택 시 기본 (D-4) — corp* 플래그는 undefined(3-state)
   isOneHouseOwner: false,
   isJointOwnershipSpecialCase: false,      // ② initial value
+  jointApplicantRatio: "",
   isSpouseJointSeparate: false,
   birthDate: "",
   acquisitionDate: "",
@@ -438,6 +441,7 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
   fd.isJointOwnershipSpecialCase =
     fd.isJointOwnershipSpecialCase ?? false;
   fd.isSpouseJointSeparate = fd.isSpouseJointSeparate ?? false;
+  fd.jointApplicantRatio = fd.jointApplicantRatio ?? "";
   fd.oneHouseResidenceYears = fd.oneHouseResidenceYears ?? "";
   // §8④ per-property 신규 필드: 구 세션 복원 시 undefined → 기본값 (3중 일치)
   if (Array.isArray(fd.properties)) {

@@ -687,6 +687,7 @@ function MultiFamilyBreakdownRow({
 // 트랙 B(주택 세부담상한 산식 펼침)는 ②ⓐ 메인 주택별 행에 inline 통합됨 — 별도 컴포넌트 폐지
 
 function Step6({ result, yr }: { result: ComprehensiveTaxResult; yr: string }) {
+  const joint = result.jointComparison;
   const excess = result.taxCap
     ? Math.max(0, (result.currentYearTotalEquivalent ?? 0) - result.taxCap.capAmount)
     : 0;
@@ -695,14 +696,20 @@ function Step6({ result, yr }: { result: ComprehensiveTaxResult; yr: string }) {
       <StepLine
         badge="6"
         label={`해당연도('${yr.slice(2)}년) 종합부동산세 납부할세액`}
-        formula="(④ − ⑤)"
+        formula={joint ? "(④ − ⑤와 부부 각각 합계 중 적은 금액 — §10의2②)" : "(④ − ⑤)"}
         amount={result.determinedHousingTax}
         strong
         testId="payable-step6"
       />
       <Bullet>
-        {won(result.determinedHousingTax)}(= {won(result.taxBeforeCap)} − {won(excess)})
+        {joint ? "특례 세액 " : ""}
+        {won(joint?.specialTax ?? result.determinedHousingTax)}(= {won(result.taxBeforeCap)} − {won(excess)})
       </Bullet>
+      {joint && (
+        <Bullet testId="payable-step6-joint">
+          부부 각각 계산한 합계 {won(joint.separateTax)}(= 신청인 {won(joint.applicantTax)} + 배우자 {won(joint.spouseTax)})
+        </Bullet>
+      )}
     </div>
   );
 }
