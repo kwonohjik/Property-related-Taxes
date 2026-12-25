@@ -24,6 +24,7 @@ import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inher
 import type { MixedPartLthdEcho } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildLthdFallbackFormulas } from "./DetailedStatementLthdFormulas";
+import { LTHD_982_RESIDENCE_FORMULA } from "./DetailedStatementLthdFormulas";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import {
   holdingMonthsFromDates,
@@ -342,7 +343,9 @@ export function setLongTermDeductionItems(
         holdLabel: string,
         holdYears: number | undefined,
       ) =>
-        t2
+        hRates.building.unsold982
+          ? `표2 [보유기간별${years(holdYears)} ${pct(e.longTermRate)}]`
+          : t2
           ? `표2 [${holdLabel}${years(holdYears)} ${pct(e.holdingDeductionRate)} + 거주 ${e.residenceYears ?? hResYears}년 ${pct(e.residenceDeductionRate)}]`
           : `표1 [${holdLabel}${years(holdYears)} ${pct(e.longTermRate)}]`;
       const landBracket = bracket(hp.land, landT2, landHoldLabel, landHoldYears);
@@ -352,7 +355,8 @@ export function setLongTermDeductionItems(
         : "";
       const r97 = hp.land.rental97Lthd ?? hp.building.rental97Lthd;
       const partBasis =
-        (landT2 === hT2 ? hBasis : "소득세법 §95② 표1·표2") +
+        (hRates.building.unsold982 ? "소득세법 §95② 표2" : landT2 === hT2 ? hBasis : "소득세법 §95② 표1·표2") +
+        (hRates.building.unsold982 ? ` · ${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}①` : "") +
         (r97 ? ` · ${r97.kind === "special" ? TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3 : TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4}①` : "");
       // 조특법 §97의3·§97의4를 적용한 파트는 율이 둘(임대분·그 밖)이거나 가산율이라 한 율로 적지 않는다.
       const partFormula = (e: MixedPartLthdEcho, br: string) =>
@@ -386,7 +390,7 @@ export function setLongTermDeductionItems(
           ? `토지분 ${landT2 ? resText(hp.land) : "0 (표1 — 거주기간 공제 없음)"}` +
             ` + 건물분 ${resText(hp.building)}` +
             ` = ${amt(hSplit.residenceAmount)}`
-          : "0 (표1 — 거주기간 공제 대상 아님)",
+          : hRates.building.unsold982 ? LTHD_982_RESIDENCE_FORMULA : "0 (표1 — 거주기간 공제 대상 아님)",
         legalBasis: partBasis,
       });
     } else {

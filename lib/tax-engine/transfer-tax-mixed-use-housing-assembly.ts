@@ -1,5 +1,5 @@
 /**
- * 겸용주택 **주택부분 조립** — 12억 안분·장기보유특별공제(`buildHousingPart`) + 조특법 §97의3·§97의4 임대 특례 + 그 고지.
+ * 겸용주택 **주택부분 조립** — 12억 안분·장기보유특별공제(`buildHousingPart`) + 조특법 §97의3·§97의4 임대 특례 · §98의2 특칙 + 그 고지.
  *
  * `transfer-tax-mixed-use.ts`(799줄)에서 분리했다(800줄 정책). 고지는 호출부 배열에 종전 순서대로 push한다.
  */
@@ -8,9 +8,11 @@ import { mixedUseGiftTable2Notices } from "./one-house/gift-table2-notice";
 import { resolveMixedLandHoldingResidence } from "./transfer-land-holding-residence";
 import { landHoldingResidenceCapNotice } from "./transfer-land-holding-residence-notice";
 import type { Rental97Result } from "./transfer-reductions/types";
+import type { UnsoldHybridResult } from "./transfer-reductions/unsold-hybrid";
 import { highValueExcessRulingNoticeText } from "./transfer-tax-appurtenant-land";
 import { buildHousingPart } from "./transfer-tax-mixed-use-helpers";
 import { applyMixedRental97 } from "./transfer-tax-mixed-use-rental97";
+import { applyMixedUnsold982 } from "./transfer-tax-mixed-use-unsold982";
 import type { MixedUseAssetInput, MixedUseHousingPart } from "./types/transfer-mixed-use.types";
 
 type BuildArgs = Parameters<typeof buildHousingPart>;
@@ -18,6 +20,7 @@ type BuildArgs = Parameters<typeof buildHousingPart>;
 export function assembleMixedHousingPart(args: {
   asset: MixedUseAssetInput;
   transferDate: Date;
+  transferPrice: number;
   apportionment: BuildArgs[0];
   housingAcqResult: BuildArgs[1];
   housingGainSplit: BuildArgs[2];
@@ -33,7 +36,7 @@ export function assembleMixedHousingPart(args: {
   /** 영 §155⑳ 거주주택으로 비과세를 판정했는가 */
   isRentalResidence: boolean;
   warnings: string[];
-}): { housingPart: MixedUseHousingPart; rental97Detail?: Rental97Result; rental97Notice?: string } {
+}): { housingPart: MixedUseHousingPart; rental97Detail?: Rental97Result; unsold982Detail?: UnsoldHybridResult; lthdSpecialNotices: string[] } {
   const { asset, transferDate, housingGainSplit, isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExemptExcluded, warnings } = args;
 
   // ─── 🔴 2026-08-10 — 용도변경일 기반 LTHD **시간 비례 분할을 폐지**했다 ───
@@ -91,8 +94,10 @@ export function assembleMixedHousingPart(args: {
     lthdExcluded: isUnregistered || surchargeLthdExcluded,
     isRentalResidence: args.isRentalResidence,
   });
-  const housingPart = rental97.housingPart;
-  if (rental97.notice) warnings.push(rental97.notice);
+  const unsold982 = applyMixedUnsold982({ asset, transferDate, transferPrice: args.transferPrice, housingPart: rental97.housingPart, isUnregistered });
+  const housingPart = unsold982.housingPart;
+  const lthdSpecialNotices = [...(rental97.notice ? [rental97.notice] : []), ...unsold982.notices];
+  warnings.push(...lthdSpecialNotices);
 
   const landCapNotice = landHoldingResidenceCapNotice(housingPart.landHoldingResidenceCap, "years"); // 겸용은 정수 연수 입력 — 연 단위로 적는다
   if (landCapNotice && !housingPart.isExempt) warnings.push(landCapNotice);
@@ -107,5 +112,5 @@ export function assembleMixedHousingPart(args: {
   if (landAppurtenant?.changedFromOwnYears && !housingPart.isExempt) {
     warnings.push(appurtenantLandLthdNoticeText({ landHoldingYears: housingGainSplit.landHoldingYears, ...landAppurtenant }));
   }
-  return { housingPart, rental97Detail: rental97.detail, rental97Notice: rental97.notice };
+  return { housingPart, rental97Detail: rental97.detail, unsold982Detail: unsold982.detail, lthdSpecialNotices };
 }

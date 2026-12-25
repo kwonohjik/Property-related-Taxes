@@ -145,7 +145,8 @@ function partEcho(p: MixedPartLthdEcho, deduction: number, rental97Lthd: MixedPa
   };
 }
 
-function withPartLthd(h: MixedUseHousingPart, land: MixedPartLthdEcho, building: MixedPartLthdEcho): MixedUseHousingPart {
+/** 바뀐 파트 공제액으로 주택분 합계·소득금액·고가주택 echo를 맞춘다. */
+export function withPartLthd(h: MixedUseHousingPart, land: MixedPartLthdEcho, building: MixedPartLthdEcho): MixedUseHousingPart {
   const longTermDeductionAmount = land.longTermDeduction + building.longTermDeduction;
   return {
     ...h,
