@@ -17,6 +17,7 @@ import {
 import type {
   CasualtyLossInput,
   Heir,
+  HeirAllocation,
   InheritanceDeductionInput,
   InheritanceTaxCreditInput,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -26,6 +27,15 @@ import { resolveCohabitShareSource } from "@/lib/tax-engine/deductions/inheritan
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { isGiftCreditValueRatioEra } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
 import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
+import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
+import { isInheritanceTaxPayer } from "@/lib/tax-engine/inheritance-gift-common";
+import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
+import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
+import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
+import { INH } from "@/lib/tax-engine/legal-codes";
+import { PRESUMED_CATEGORY_META } from "@/components/calc/inheritance/presumed/presumed-category-meta";
+import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 /**
  * #6 자연인 상속인의 생년월일 원천이 없다 — 생년월일도, 생년월일을 도출할 수 있는 주민등록번호도 없다.
@@ -323,3 +333,142 @@ export function familyBusinessMultiDonee(gifts: readonly PriorGift[] | undefined
 
 export const FAMILY_BUSINESS_MULTI_DONEE_MESSAGE =
   `가업승계 특례 증여를 받은 수증자가 2명 이상이면 과세표준을 자동 도출하지 않습니다. 이 경우 1인이 모두 증여받은 것으로 보아 증여세를 부과하고 각자 세액은 대통령령으로 정하는 방법으로 나누므로(${TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE}) 수증자마다 특례 공제를 따로 뺄 수 없습니다. 가업승계 특례 증여의 과세표준을 증여세 신고서대로 직접 입력하세요.`;
+
+// ============================================================
+// 상속인·수유자가 아닌 사람에게 배분 (⑧·단계 진행·⑫·배분 화면 단일 소스 — N-07, 사용자 결정 2026-12-25)
+// ============================================================
+
+/**
+ * 납부의무자가 아닌 자연인 카드의 id — 며느리·사위 등 「기타」, 선순위 상속인이 있는 형제자매·직계존속.
+ * 배부 엔진의 비납부 자연인(`inheritance-allocation.ts` nonPayerNaturals)과 같은 판정이다. 엔진은 이 사람에게 배분한
+ * 재산·채무·추정상속재산·비과세를 0으로 두므로 그 몫의 세액이 다른 상속인에게 간다 — 그래서 배분을 막는다.
+ * 상속포기자·대습상속인·수유자·비영리법인은 납부의무자이고 영리법인은 면제 경로가 따로 있어 들어가지 않는다.
+ */
+export function nonPayerNaturalIds(heirs: readonly Heir[]): Set<string> {
+  const list = [...heirs];
+  const legalShares = computeLegalShares(list);
+  return new Set(
+    list.filter((h) => !isForProfitCorporate(h) && !isInheritanceTaxPayer(h, legalShares)).map((h) => h.id),
+  );
+}
+
+/** 대습상속인으로 넣었지만 원래 상속순위를 고르지 않아 법정상속분에 들어가지 못한 카드 */
+const isSubstituteRankMissing = (h: Heir) => h.substituteGroupId != null && !h.substituteForRelation;
+
+/**
+ * 선순위 상속인이 모두 상속을 포기하면 상속인이 되는 후순위 카드 — 직계존속·형제자매·상속인 여부를 켠 「기타」·후순위 대습.
+ * 상속포기를 적는 칸이 화면에 없어 5단계 「상속포기 후순위 상속」 금액(§24 2호)이 있으면 포기한 것으로 읽고 배분을 받아들인다.
+ * 결정세액은 포기를 표시한 계산과 같고 상속인별 배부만 다르다 — 배부표가 확인 필요로 알린다(nonPayerAllocatedHeirIds).
+ */
+export function canInheritByRenunciation(h: Heir): boolean {
+  return isRealHeir(h) && !isSubstituteRankMissing(h);
+}
+
+/** 상속포기와 관계없이 늘 배분할 수 없는 카드 id — 며느리·사위 등(배분 후보·채무 배지·단계 진행) */
+export function neverPayerIds(heirs: readonly Heir[]): Set<string> {
+  const ids = nonPayerNaturalIds(heirs);
+  for (const h of heirs) if (canInheritByRenunciation(h)) ids.delete(h.id);
+  return ids;
+}
+
+const RENOUNCED_SENIOR_GUIDE =
+  " 선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 그대로 두고 5단계에서 「상속포기 후순위 상속」 금액을 넣으세요.";
+
+/** 배분할 수 없는 사람을 고치는 방법 — 차단 문구와 배분 화면이 같이 쓴다 */
+export function nonPayerFixGuide(h: Heir): string {
+  if (isSubstituteRankMissing(h)) {
+    return "대습상속인의 원래 상속순위를 고르지 않아 상속인으로 볼 수 없습니다. 1단계 「상속인 편집」에서 사망한 자녀·형제자매 중 하나를 고르세요.";
+  }
+  const heirToggle =
+    h.relation !== "other" || h.substituteGroupId != null
+      ? ""
+      : h.isHeir === false
+        ? " 상속인이면 같은 창에서 「상속인 여부」나 「대습상속인」을 켜세요."
+        : " 대습상속인이면 같은 창에서 「대습상속인」을 켜세요.";
+  return `유증·사인증여 등을 받은 사람이면 1단계 「상속인 편집」의 「관계 변경」에서 수유자로 바꾸세요.${heirToggle}${canInheritByRenunciation(h) ? RENOUNCED_SENIOR_GUIDE : ""}`;
+}
+
+const NON_PAYER_RELATION: Partial<Record<Heir["relation"], string>> = {
+  spouse: "배우자",
+  child: "자녀",
+  lineal_ascendant: "직계존속",
+  sibling: "형제자매",
+};
+
+export interface NonPayerAllocationIssue {
+  /** ⑫ 경로(상속세 입력 루트 기준) */
+  path: (string | number)[];
+  message: string;
+}
+
+/**
+ * 상속인·수유자가 아닌 사람에게 금액을 배분한 항목 — 자산·채무(공과금·장례비 포함)·추정상속재산·비과세(불산입 포함).
+ * 추정상속재산은 가산액이 있을 때만 본다 — 가산액이 0이면 엔진이 배분을 읽지 않고 화면에도 배분 칸이 없다.
+ * 후순위 카드(`canInheritByRenunciation`)는 「상속포기 후순위 상속」 금액이 있으면 막지 않는다. 그 칸은 5단계라 1~4단계 진행 검사는
+ * `beforeWaiverInput`으로 이들을 미루고, 계산 직전 ⑧과 ⑫가 본다.
+ */
+export function nonPayerAllocationIssues(
+  input: Partial<Pick<InheritanceTaxInput, "estateItems" | "debtItems" | "presumedItems" | "exemptions" | "deathDate">> & {
+    heirs: readonly Heir[];
+    deductionInput?: Pick<InheritanceDeductionInput, "heirWaiverAmount">;
+  },
+  opts: { beforeWaiverInput?: boolean } = {},
+): NonPayerAllocationIssue[] {
+  const allowJunior = opts.beforeWaiverInput || (input.deductionInput?.heirWaiverAmount ?? 0) > 0;
+  const ids = allowJunior ? neverPayerIds(input.heirs) : nonPayerNaturalIds(input.heirs);
+  if (ids.size === 0) return [];
+  const issues: NonPayerAllocationIssue[] = [];
+  const check = (
+    key: "estateItems" | "debtItems" | "presumedItems" | "exemptions",
+    index: number,
+    allocations: readonly HeirAllocation[] | undefined,
+    label: string,
+    otherwise: string,
+  ) => {
+    for (const a of allocations ?? []) {
+      const h = a.amount > 0 && ids.has(a.heirId) ? input.heirs.find((x) => x.id === a.heirId) : undefined;
+      if (!h) continue;
+      const relation = NON_PAYER_RELATION[h.relation] ?? "기타";
+      const who = h.name?.trim() ? `「${h.name.trim()}」(${relation})` : `「${relation}」(이름 없음)`;
+      issues.push({
+        path: [key, index, "heirAllocations"],
+        message: isSubstituteRankMissing(h)
+          ? `${label}: 배분받은 ${who}은(는) ${nonPayerFixGuide(h)}`
+          : `${label}: 배분받은 ${who}은(는) 이 상속의 상속인·수유자가 아닙니다. ${nonPayerFixGuide(h)} ${otherwise} (${INH.LEGATEE_DEFINITION} · ${INH.TAXPAYER_SHARE})`,
+      });
+    }
+  };
+  const TO_PAYER = "그 밖에는 상속인·수유자에게 배분하세요.";
+  input.estateItems?.forEach((it, i) =>
+    check(
+      "estateItems",
+      i,
+      it.heirAllocations,
+      `자산 「${it.name?.trim() || "이름 없음"}」`,
+      "상속인이 받은 재산을 넘겨준 것이면 그 상속인에게 배분하세요.",
+    ),
+  );
+  input.presumedItems?.forEach((it, i) => {
+    if (evaluatePresumedItem(it, input.deathDate).addedAmount <= 0) return;
+    check("presumedItems", i, it.heirAllocations, `추정상속재산 「${PRESUMED_CATEGORY_META[it.category].label}」`, TO_PAYER);
+  });
+  input.exemptions?.forEach((it, i) =>
+    check(
+      "exemptions",
+      i,
+      it.heirAllocations,
+      `비과세·불산입 「${findExemptionRuleById(it.ruleId)?.name ?? it.ruleId}」`,
+      TO_PAYER,
+    ),
+  );
+  input.debtItems?.forEach((it, i) =>
+    check(
+      "debtItems",
+      i,
+      it.heirAllocations,
+      `${it.category === "funeral" ? "장례비" : it.category === "tax" ? "공과금" : "채무"} 「${it.name?.trim() || "이름 없음"}」`,
+      TO_PAYER,
+    ),
+  );
+  return issues;
+}
