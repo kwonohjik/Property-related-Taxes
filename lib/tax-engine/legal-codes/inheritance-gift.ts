@@ -116,8 +116,11 @@ export const INH = {
   LUMP_SUM:               "상증법 §21",
   /** 상증법 §22 — 금융재산 상속공제 (최대 2억) */
   FINANCIAL_DEDUCTION:    "상증법 §22",
+  FINANCIAL_ASSET_SCOPE_ENF:  "상증령 §19", // 금융재산(①)·최대주주(②)·금융채무(④)
+  FINANCIAL_ASSET_SCOPE_RULE: "상증칙 §8", // 비상장주식(1호)·직접 모집·매출한 회사채(2호)
   /** 상증법 §23 — 재해손실공제 */
   DISASTER_DEDUCTION:     "상증법 §23",
+  DISASTER_DEDUCTION_ENF: "상증령 §20", // 재난(①)·손실가액(②)·공제신고서(③)
   /** 상증법 §23의2 — 동거주택 상속공제 (6억) */
   COHABIT_DEDUCTION:      "상증법 §23의2",
   COHABIT_REASON_CONSCRIPTION: "상증령 §20의2②1호", // 함께 살지 못한 사유 — 징집

@@ -2,6 +2,7 @@
  * InheritanceTaxForm shared types — 800줄 정책 분리용.
  */
 
+import type { CasualtyLossFormRow } from "@/lib/calc/casualty-loss-form";
 import type { ForeignAddressHeirAnswer } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { pruneFamilyBusinessHeirs } from "@/lib/calc/family-business-heir-fields";
 import type {
@@ -133,9 +134,11 @@ export interface FormState extends AppraisalFeeFormFields {
   // §23 재해손실공제 (신규, 2026-06-07) — 상속세 과세가액 직접 공제
   /** §23 재해손실공제 신청 여부 (토글 ON/OFF) */
   casualtyLossEnabled: boolean;
-  /** §23 재해손실재산가액 (원) */
+  /** §23 손실된 재산별 손실가액·보전가능금액 (별지 제6호서식 3.) */
+  casualtyLossItems: CasualtyLossFormRow[];
+  /** 옛 이력의 손실가액 — 재산을 고르지 않고 한 금액으로 저장했다. 재산을 고르면 그 행으로 옮기고 비운다 */
   casualtyLossValue: string;
-  /** §23 보전가능금액 (보험금·구상권) */
+  /** 옛 이력의 보전가능금액 */
   casualtyLossCompensated: string;
   /** §23 재난 종류 (상증령 §20①) */
   casualtyLossType: "fire" | "collapse" | "explosion" | "environmental" | "natural" | "other";
@@ -357,6 +360,7 @@ export const INITIAL_FORM: FormState = {
   deductionChecklistOverrides: {},
   // §23 재해손실공제 초기값
   casualtyLossEnabled: false,
+  casualtyLossItems: [],
   casualtyLossValue: "",
   casualtyLossCompensated: "",
   casualtyLossType: "fire",

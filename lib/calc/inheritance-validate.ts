@@ -51,18 +51,15 @@ import { validatePeriodicItem } from "./estate-item-periodic-validate";
 import { validateIntangibleItem } from "./estate-item-intangible-validate";
 import { disabledLifeTableMessage } from "./disabled-life-table-validate";
 import { injectSavingsAccrualIfAuto } from "@/lib/tax-engine/property-valuation";
-import { toOptionalDate } from "@/lib/api/date-coerce";
+import { casualtyLossIssues } from "@/lib/calc/casualty-loss-input-issues";
+import { section22ConflictIssues } from "@/lib/tax-engine/section22-major-shareholder-conflict";
 import { validateUnlistedStockV2 } from "./inheritance-validate-unlisted";
 import { listedStockPremiumError } from "./inheritance-validate-unlisted";
 export { validateUnlistedStockV2 };
 import { isCompleteResidentNumber } from "@/lib/calc/resident-number";
-import { format } from "@/lib/tax-engine/utc-date";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
-import { filingDeadlineFrom } from "@/lib/tax-engine/inheritance-gift-filing-era";
-import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
-import { casualtyLossDateMissing } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
@@ -395,40 +392,13 @@ export function validateInheritanceTaxInput(
     }
   }
 
-  // ⑧ §23 재해손실공제 검증 (2026-06-07)
-  // 3중 패턴: API max(0,loss−comp) fallback ↔ validate 동일 fallback (UI 통과 ↔ validate 차단 모순 금지)
-  const casualtyLoss = input.deductionInput?.casualtyLoss;
-  if (casualtyLoss !== undefined) {
-    // 1. 재해손실재산가액 필수, 0 초과
-    if (!casualtyLoss.lossValue || casualtyLoss.lossValue <= 0) {
-      return "재해손실재산가액을 입력하세요. (§23 재해손실공제)";
-    }
-    // 2. 재난 발생일 필수 — ⑫와 같은 술어(`casualtyLossDateMissing`)
-    if (casualtyLossDateMissing(casualtyLoss)) {
-      return "재난 발생일을 입력하세요. (§23 재해손실공제)";
-    }
-    // 3. 재난 발생일 ≥ 상속개시일 (하한 — §23: 상속개시 후 재해)
-    if (input.deathDate && casualtyLoss.disasterDate && casualtyLoss.disasterDate < input.deathDate) {
-      return "재난은 상속개시일 이후 발생해야 합니다. (§23 — 상속개시 후 신고기한 이내)";
-    }
-    // 4. 재난 발생일 ≤ 신고기한(상속개시월 말일 + 6개월, §67④ 9개월 · 2009.1.1. 전 개시는 상속개시일부터) (상한)
-    //    엔진 calcCasualtyLossDeduction과 같은 시기 구분(`filingDeadlineFrom`)·개월 수(`inheritanceFilingMonths`)
-    if (input.deathDate && casualtyLoss.disasterDate) {
-      const deathDateObj = toOptionalDate(input.deathDate);
-      if (deathDateObj) {
-        const months = inheritanceFilingMonths({ decedentType: input.decedentType, foreignAddressHeir: input.foreignAddressHeir });
-        const filingDeadline = format(filingDeadlineFrom(deathDateObj, months), "yyyy-MM-dd");
-        if (casualtyLoss.disasterDate > filingDeadline) {
-          return `§23 요건: 신고기한(${filingDeadline}) 이내 발생한 재난이어야 합니다.`;
-        }
-      }
-    }
-    // 5. 보전가능금액 > 손실재산가액 차단 (전액보전=0은 허용 — max(0,…) fallback과 동기화)
-    const compensated = casualtyLoss.compensatedValue ?? 0;
-    if (compensated > casualtyLoss.lossValue) {
-      return "보전가능금액이 재해손실재산가액을 초과합니다. 보전가능금액은 손실액 이하여야 합니다.";
-    }
-  }
+  // §23 재해손실공제 — ⑫와 같은 술어
+  const casualtyIssue = casualtyLossIssues(input.deductionInput?.casualtyLoss, input)[0];
+  if (casualtyIssue) return casualtyIssue.message;
+
+  // §22② 최대주주 — 다른 칸의 최대주주 답과 어긋나면 고를 때까지 막는다. ⑫·단계 진행과 같은 술어
+  const section22Issue = section22ConflictIssues(input)[0];
+  if (section22Issue) return section22Issue.message;
 
   // ⑧ G4 §23의2① 주택부수토지 면적한도 — 다섯 칸 중 일부만 입력 차단 (전부 또는 전무)
   // 자동 안분 fallback 금지: 미입력=차감 없음이므로, 일부만 입력 시 의도 불명확 → 오류 차단

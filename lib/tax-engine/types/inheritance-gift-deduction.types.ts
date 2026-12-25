@@ -23,15 +23,23 @@ import type {
 // §23 재해손실공제 입력 타입 (상증법 §23 + 상증령 §20)
 // ============================================================
 
+/** 재난으로 손실된 상속재산 1건 (별지 제6호서식 3. 한 줄) */
+export interface CasualtyLossItemInput {
+  /** 손실된 상속재산 — `estateItems[].id` */
+  estateItemId: string;
+  /** ① 재난으로 손실된 재산가액 (상증령 §20②) — 원 단위 정수. 그 재산의 평가액 이하 */
+  lossValue: number;
+  /** ② 보상금 등 (보험금 + 구상권, §23① 단서) — 미입력 시 0 */
+  compensatedValue?: number;
+}
+
 /**
  * §23 재해손실공제 입력 (상증법 §23 + 상증령 §20).
  * ⚠️ §24 3호 분자 보정용 disasterLossDeduction(§54 증여세 재해손실)과 완전히 별개.
  */
 export interface CasualtyLossInput {
-  /** 재해손실 상속재산 가액 (상증령 §20②) — 원 단위 정수 */
-  lossValue: number;
-  /** 보전 가능 금액 (보험금 + 구상권, §23① 단서) — 미입력 시 0 처리 */
-  compensatedValue?: number;
+  /** 손실된 상속재산별 명세 — 별지 제6호서식 3. (재산마다 ① 손실가액 · ② 보상금 등) */
+  items: CasualtyLossItemInput[];
   /**
    * 재난 종류 (상증령 §20① — 신고서·표시용, 산식 무영향).
    * fire=화재 / collapse=붕괴 / explosion=폭발 / environmental=환경오염 / natural=자연재해 / other=기타

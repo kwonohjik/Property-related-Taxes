@@ -17,6 +17,7 @@
  *   4. 주식 §22 법령 override (hidden_permanent 최종 고정)
  */
 
+import { getCategoryDefaultEligibility } from "@/lib/calc/financial-deduction-resolver";
 import { resolveFinancialEligibility } from "@/lib/calc/financial-deduction-resolver";
 import type { AssetCategory, EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -94,7 +95,8 @@ const MATRIX: Record<AssetCategory, AssetToggleVisibility> = {
   convertible_bond: {
     farming: "hidden_permanent",
     familyBusiness: "hidden_permanent",
-    // §19①: 채권·유가증권은 금융재산이나 "금융회사등 취급" 요건 → 금융회사 보유분만 적격(상장 CB 등). 사인간 직접 보유분은 비적격 → 기본숨김+확장선택(KoreanLaw 검증 2026-06-27)
+    // 상증령 §19① 「금융회사등이 취급하는 채권」 — 거래소 거래분은 아래 override에서 기본 노출. 그 밖은 금융회사등이 취급했거나
+    //   발행회사가 직접 모집·매출한 회사채(상증칙 §8 2호)일 때만 대상 → 추가옵션에서 사용자가 정한다.
     financialDeduction: "hidden_expandable",
     deemedRetirementOption: "hidden",
   },
@@ -194,6 +196,9 @@ export function resolveAssetToggleVisibility(
     base.financialDeduction = "hidden_permanent";
     base.deemedRetirementOption = "visible";
   }
+
+  // 거래소 거래 전환사채·신주인수권부사채 — 기본 포함이라, 끈 뒤에도 다시 켤 칩이 남아야 한다
+  if (item.category === "convertible_bond" && getCategoryDefaultEligibility(item)) base.financialDeduction = "default";
 
   // 우선순위 3: 활성 상태 우선 (deemed 분기 후 — 명시 override·활성 토글 보호)
   //   DC-4: trust+real_estate + isFinancialAssetForDeduction=true 명시 → financialDeduction default 승격

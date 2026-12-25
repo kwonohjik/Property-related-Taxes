@@ -63,6 +63,7 @@ import type { Step4Autos } from "./steps";
 // autoFillValue — steps.tsx와 동일 (DRY 불가 — 순환 import 회피)
 // ────────────────────────────────────────────────────
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
+import { isTypedNetFinancialOther } from "@/lib/calc/financial-deduction-form";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -119,12 +120,12 @@ export function Step4({
   const autoDetected = useMemo(
     () => ({
       spouse: hasSpouse,
-      financial: autos.netFin.isApplicable,
+      financial: autos.netFin.value > 0,
       cohabit: autos.cohabit.isApplicable,
       farming: autos.farming.isApplicable,
     }),
      
-    [hasSpouse, autos.netFin.isApplicable, autos.cohabit.isApplicable, autos.farming.isApplicable],
+    [hasSpouse, autos.netFin.value, autos.cohabit.isApplicable, autos.farming.isApplicable],
   );
 
   // ── isManualItemActive 파생 ──
@@ -312,7 +313,11 @@ export function Step4({
                 />
                 <LawArticleModal legalBasis="상속세및증여세법 §22" label="§22 금융재산 상속공제" />
                 <AutoSuggestBadge
-                  suggestion={autos.netFin}
+                  suggestion={
+                    isTypedNetFinancialOther(form.netFinancialAssets, autos.netFin.value)
+                      ? { ...autos.netFin, notes: undefined }
+                      : autos.netFin
+                  }
                   currentValue={form.netFinancialAssets}
                   onApply={(v) => set({ netFinancialAssets: v })}
                   label="순 금융재산"

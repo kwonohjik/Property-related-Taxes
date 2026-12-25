@@ -58,7 +58,7 @@ test.describe("비상장주식 V2 §22② 최대주주 토글", () => {
     await openV2FormalCard(page);
 
     // children 펼침 영역 고유 문구 (description·ⓘ 안내와 구분)
-    const guide = page.getByText(/\[적용\] 버튼으로 반영/);
+    const guide = page.getByText(/제안값에서 이 주식을 뺐습니다/);
     // OFF(기본): 펼침 안내 미표시
     await expect(guide).toHaveCount(0);
 

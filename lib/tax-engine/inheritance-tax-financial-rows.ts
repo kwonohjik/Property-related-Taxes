@@ -22,6 +22,14 @@ import { isFinancialAssetEligible } from "./inheritance-tax-financial-eligibilit
 /** 담보 금융저당 fdd.rows 행 라벨 — 부표5 어댑터(deduction-besshi-data)와 단일출처 */
 export const COLLATERAL_FINANCIAL_DEBT_ROW_LABEL = "담보 금융저당";
 
+const FINANCIAL_DEBT_ROW_LABEL = "금융채무";
+
+/** 분해 행의 순금융재산(자산 − 금융채무, 0 미만은 0) — 자동 기준액 `suggestNetFinancialAssets`와 같은 산식 */
+export function netOfFinancialRows(rows: readonly FinancialBreakdownRow[]): number {
+  const isDebt = (label: string) => label === FINANCIAL_DEBT_ROW_LABEL || label === COLLATERAL_FINANCIAL_DEBT_ROW_LABEL;
+  return Math.max(0, rows.reduce((s, r) => s + (isDebt(r.label) ? -r.amount : r.amount), 0));
+}
+
 export function buildPhaseDFinancialRows(
   estateItems: EstateItem[],
   debtItems: DebtItem[] | undefined,
@@ -69,7 +77,7 @@ export function buildPhaseDFinancialRows(
   if (listedStockTotal > 0) rows.push({ label: "상장주식", amount: listedStockTotal });
   if (insuranceTotal > 0) rows.push({ label: "보험금", amount: insuranceTotal });
   if (otherFinancialTotal > 0) rows.push({ label: "기타금융", amount: otherFinancialTotal });
-  if (financialDebtTotal > 0) rows.push({ label: "금융채무", amount: financialDebtTotal });
+  if (financialDebtTotal > 0) rows.push({ label: FINANCIAL_DEBT_ROW_LABEL, amount: financialDebtTotal });
   if (collateralFinancialTotal > 0)
     rows.push({ label: COLLATERAL_FINANCIAL_DEBT_ROW_LABEL, amount: collateralFinancialTotal });
   return rows;

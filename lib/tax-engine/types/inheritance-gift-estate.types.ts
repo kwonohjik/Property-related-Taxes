@@ -677,6 +677,11 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    */
   isSection22MajorShareholder?: boolean;
   /**
+   * 할증평가·가업·영농에서 최대주주로 답한 주식인데 §22② 최대주주에는 「해당 안 함」이라고 고른 답.
+   * 두 답이 어긋나면 답을 고를 때까지 계산을 막는다(`section22-major-shareholder-conflict.ts`). 계산값에는 쓰지 않는다.
+   */
+  isSection22NotMajorConfirmed?: boolean;
+  /**
    * 신탁 유형 — deemedCategory==="trust"일 때만 의미.
    * §19① "금전신탁만" §22 적용 — trustType==="cash_trust"만 default true, 그 외 false.
    * 미입력 시 보수적으로 §22 미적용.

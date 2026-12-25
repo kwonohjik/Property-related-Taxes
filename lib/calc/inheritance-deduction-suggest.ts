@@ -13,8 +13,13 @@
 import {
   resolveFinancialDebt,
   resolveFinancialEligibility,
-  resolveFormFinancialAssetValue,
+  tryResolveFormFinancialAssetValue,
 } from "@/lib/calc/financial-deduction-resolver";
+import {
+  aggregateDebtFinancialNotice,
+  excludedBondNotice,
+  exemptFinancialNotice,
+} from "@/lib/tax-engine/deductions/financial-deduction-notices";
 import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { sumCollateralFinancialDebt } from "@/lib/tax-engine/inheritance-collateral-debt";
@@ -37,6 +42,7 @@ import type {
   DebtItem,
   DonorRelation,
   EstateItem,
+  ExemptionCheckedItem,
   FarmingInheritanceInput,
   Heir,
   PriorGift,
@@ -139,11 +145,14 @@ export function suggestNetFinancialAssets(
   debtItems: DebtItem[] | undefined,
   /** 상속개시일 — 엔진 §22 rows와 같은 평가기준일 (U-18) */
   deathDate?: string,
+  /** 안내 문구용 — 한 금액으로 넣은 공과금·채무, 비과세·불산입 입력. 자동값에는 쓰지 않는다 */
+  extra: { aggregateDebt?: number; exemptions?: ExemptionCheckedItem[]; decedentType?: "resident" | "non_resident" } = {},
 ): DeductionSuggestion {
   const eligibleAssets = estateItems.filter(resolveFinancialEligibility);
   const eligibleDebts = (debtItems ?? []).filter(resolveFinancialDebt);
   // 종류별 평가기 반영 — 시가류 칸만 보면 대여금·전환사채·전세보증금·신탁수익권이 0원(IB-1)
-  const assets = eligibleAssets.reduce((sum, i) => sum + resolveFormFinancialAssetValue(i, deathDate), 0);
+  const values = eligibleAssets.map((i) => tryResolveFormFinancialAssetValue(i, deathDate));
+  const assets = values.reduce<number>((sum, v) => sum + (v ?? 0), 0);
   const debtItemsSum = eligibleDebts.reduce((sum, d) => sum + d.amount, 0);
   // 담보채무 §14 자동공제 중 금융채무(저당분)를 §22 순금융 차감에도 반영 (collateral-debt-auto-deduction)
   const collateralFinancial = sumCollateralFinancialDebt(
@@ -164,13 +173,26 @@ export function suggestNetFinancialAssets(
   const notes: string[] = [];
   if (collateralFinancial > 0) {
     notes.push(
-      "🔒 자산 평가의 담보채무(금융 저당)가 §22 순금융재산 제안에 반영되었습니다 — [적용] 버튼을 눌러야 순금융재산 입력값에 반영됩니다.",
+      "🔒 자산 평가의 담보채무(금융 저당)가 §22 순금융재산 제안에 반영되었습니다. 순 금융재산 칸을 비워 두면 이 금액으로 계산합니다.",
     );
   }
   if (debtItems === undefined) {
     notes.push(
       "💡 부채 협의분할 모드를 켜면 §22 금융채무 차감을 자동 적용할 수 있습니다.",
     );
+  }
+  // 결과 「주의 사항」과 같은 문구 — 채무를 넣지 않았거나 금융재산이 없으면 달라질 것이 없다
+  const resident = extra.decedentType !== "non_resident"; // 비거주자는 §22 공제가 없다
+  if (value > 0 && resident) {
+    if (!debtItems?.length && (extra.aggregateDebt ?? 0) > 0) notes.push(`⚠️ ${aggregateDebtFinancialNotice(extra.aggregateDebt!)}`);
+    const exempt = exemptFinancialNotice((extra.exemptions ?? []).map((e) => ({ ruleId: e.ruleId, amount: e.claimedAmount })));
+    if (exempt) notes.push(`⚠️ ${exempt}`);
+  }
+  const bond = resident ? excludedBondNotice(estateItems) : undefined;
+  if (bond) notes.push(`⚠️ ${bond}`);
+  const unfinished = values.some((v) => v === undefined);
+  if (unfinished) {
+    notes.push("⚠️ 입력이 끝나지 않아 평가액을 구하지 못한 금융재산은 0원으로 두었습니다. 상속재산 단계에서 입력을 마치세요.");
   }
   if (assets - debts < 0) {
     notes.push("⚠️ 차감 채무가 자산보다 큽니다 — 순 금융재산은 0원으로 처리됩니다.");
@@ -180,7 +202,8 @@ export function suggestNetFinancialAssets(
     value,
     reason: "§22 대상 금융재산 − 금융채무",
     breakdown,
-    isApplicable: assets > 0 || debts > 0,
+    // 제안할 금액이 없어도 알릴 것(기본으로 뺀 회사채·평가 중인 재산)이 있으면 배지를 보인다
+    isApplicable: assets > 0 || debts > 0 || bond !== undefined || unfinished,
     notes: notes.length > 0 ? notes : undefined,
   };
 }
