@@ -39,8 +39,9 @@ export function expandSplitBasicUnits(records: AssetRecord[], eligible: BasicDed
     const units = splitPartBasicUnits(aggregateSplitContextOf(r, e.income, 0, parseRatesFromMap(r.rates)));
     if (!units) return [e];
     const reducedKinds = partWise ? reducedPartKindsOf(partWise) : [];
-    // 감면소득(B)은 자산 하나의 값이다 — 감면 파트가 둘 이상으로 갈리면 나눌 근거가 없다.
-    if (units.filter((u) => reducedKinds.includes(u.key)).length > 1) return [e];
+    // 감면소득(B)은 자산 하나의 값이다 — 감면 파트가 둘 이상으로 갈리면 나눌 근거가 없다. 파트마다 감면율이 정해진 자산(§77의3)은 파트 소득이 곧 B다.
+    const tiers = partWise?.parcels?.tiers;
+    if (!tiers && units.filter((u) => reducedKinds.includes(u.key)).length > 1) return [e];
     return units.flatMap((u, part) => {
       const idx = next++;
       partOf.set(idx, { asset: e.idx, part, parts: units.length });
@@ -52,8 +53,8 @@ export function expandSplitBasicUnits(records: AssetRecord[], eligible: BasicDed
           idx,
           income: u.income,
           rate: u.rate,
-          reducibleIncome: reduced ? e.reducibleIncome : 0,
-          reducibleBuckets: reduced ? e.reducibleBuckets : [],
+          reducibleIncome: !reduced ? 0 : tiers ? u.income : e.reducibleIncome,
+          reducibleBuckets: !reduced ? [] : tiers ? [{ income: u.income, rate: tiers.find((t) => t.keys.includes(u.key))!.rate }] : e.reducibleBuckets,
         },
       ];
     });

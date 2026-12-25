@@ -1,0 +1,55 @@
+import { it, vi, afterEach } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { body, run } from "./h";
+import { getInheritanceFilingDueDates, displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+afterEach(() => { vi.useRealTimers(); });
+const show = (n: string, x: any) => {
+  if (x.status !== 200) return console.log(n, "STATUS", x.status, x.err);
+  console.log(n, JSON.stringify({ 결정: x.r.finalTax, "㉕": x.v["㉕"], "㉘": x.v["㉘"], "㉚": x.v["㉚"], "㉝": x.v["㉝"], "㉞": x.v["㉞"], "㊲": x.v["㊲"], "㊴": x.v["㊴"], "㊵": x.v["㊵"], "㊶": x.v["㊶"], fp: x.fp && { base: x.fp.penaltyBase, rate: x.fp.penaltyRate, gross: x.fp.grossPenalty, red: x.fp.reductionRate, ex: x.fp.exclusionApplied, ov: x.fp.exclusionOverriddenByFraud }, lp: x.lp && { d: x.lp.elapsedDays, ex: x.lp.exclusionApplied } }));
+  const w = (x.r.warnings ?? []).filter((s: string) => /가산세|기한|국세기본법/.test(s)); if (w.length) console.log("   경고:", w);
+};
+it("D 다목 × 부정행위 시기", async () => {
+  for (const d of ["2016-05-10", "2022-12-31", "2023-01-01"])
+    show(`D ${d}`, await run(body(d, { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 200_000_000, underReportExclusion: "supplementary_valuation", penaltyReason: "fraudulent" })));
+});
+it("E 과소신고 시기·수정신고", async () => {
+  for (const d of ["2003-05-10", "2005-05-10", "2012-05-10", "2026-01-10"])
+    show(`E ${d}`, await run(body(d, { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 200_000_000 })));
+});
+it("G 단기재상속공제 있는 2014 무신고", async () => {
+  for (const d of ["2014-05-10", "2016-05-10"])
+    show(`G ${d}`, await run(body(d, { filingStatus: "none" }, { creditInput: { isFiledOnTime: false, shortTermReinheritYears: 1, shortTermReinheritTaxPaid: 300_000_000, shortTermReinheritAssetValue: 1_000_000_000, shortTermReinheritPriorEstateValue: 2_000_000_000, shortTermReinheritPriorTaxEquivalent: 0 } })));
+});
+it("I 오늘 = 한국 새벽 vs 낮", async () => {
+  for (const t of ["2026-12-25T08:30:00+09:00", "2026-12-25T09:30:00+09:00"]) {
+    vi.useFakeTimers({ now: new Date(t), toFake: ["Date"] });
+    show(`I ${t}`, await run(body("2026-02-10", { filingStatus: "on_time", unpaidTax: 1_000_000_000, paymentDeadline: "2026-08-31" })));
+    vi.useRealTimers();
+  }
+});
+it("J 외국 주소 상속인 — 8개월째 신고", async () => {
+  const dl = getInheritanceFilingDueDates("2026-01-10", "resident").filing;
+  console.log("J 앱 기한", dl, displayDueDate(dl), "9개월", displayDueDate(getInheritanceFilingDueDates("2026-01-10", "non_resident").filing));
+  show("J late 2026-09-15", await run(body("2026-01-10", { filingStatus: "late", statutoryDeadline: dl, actualFilingDate: "2026-09-15" })));
+  show("J on_time", await run(body("2026-01-10")));
+});
+it("K 상태별 전체 고리", async () => {
+  const h = [ { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01" }, ...["c1","c2","c3","c4","c5","c6"].map((id, i) => ({ id, relation: "child", name: id, birthDate: `${2015 + i}-01-01` })) ];
+  for (const st of ["on_time", "late", "none"] as const) {
+    const b = body("2026-01-10", st === "on_time" ? undefined : { filingStatus: st, ...(st === "late" ? { statutoryDeadline: "2026-07-31", actualFilingDate: "2026-08-20" } : {}) }, {});
+    b.heirs = h as never; b.deductionInput = { heirs: h, ...(st === "none" ? { isUnfiled: true } : {}) } as never;
+    const x: any = await run(b);
+    console.log("K", st, JSON.stringify({ 일괄: x.r.deductionDetail?.lumpSumDeduction, 선택: x.r.deductionDetail?.chosenMethod, "⑲": x.v["⑲"], "㉞": x.v["㉞"], "㊴": x.v["㊴"], "㊶": x.v["㊶"] }));
+  }
+});
+it("L 납부기한이 신고기한과 모순·미납세액이 납부세액보다 큼", async () => {
+  show("L1 기한 이전", await run(body("2025-03-05", { filingStatus: "on_time", unpaidTax: 1_000_000_000, paymentDeadline: "2025-03-31", actualPaymentDate: "2025-11-10" })));
+});
+it("M 2015.7.1 전 사전증여 있는 무신고", async () => {
+  const g = [{ id: "g1", doneeId: "c", giftDate: "2010-05-10", giftAmount: 1_000_000_000, giftTaxBase: 970_000_000, giftTaxPaid: 231_000_000, isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }];
+  show("M 2014", await run(body("2014-05-10", { filingStatus: "none" }, { preGiftsWithin10Years: g })));
+});

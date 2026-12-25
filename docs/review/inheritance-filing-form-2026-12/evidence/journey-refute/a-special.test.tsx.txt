@@ -1,0 +1,30 @@
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { cleanup } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { amt, calls, err, ff9, hasForm, person, plot, run, wire } from "./rh";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+beforeEach(() => { wire(); sessionStorage.clear(); });
+afterEach(cleanup);
+const D = { deathDate: "2026-02-10", decedentName: "한망인", decedentResidentNumber: "390909-1000000" };
+const out = (tag: string, heirs?: unknown[]) => {
+  const c = ff9(); const r = calls[0]?.json?.result ?? {};
+  const body = document.body.textContent ?? "";
+  console.log(`## ${tag} 오류=${err()} 서식=${hasForm()} ①${c["①"]}|②${c["②"]}|⑤${c["⑤"]} ⑱${amt(c, "⑱")} ⑲${amt(c, "⑲")} ㉑${amt(c, "㉑")} ㉓${amt(c, "㉓")} ㉞${amt(c, "㉞")} ㉟${amt(c, "㉟")} ㊶${amt(c, "㊶")} | finalTax=${r.finalTax} alloc=${!!r.heirAllocationResult} warn=${JSON.stringify(r.warnings ?? []).slice(0, 300)}`);
+  console.log(`   화면에 '별지 제9호' 글자:${/별지 제9호/.test(body)} '신고서' 관련 안내:${(body.match(/[^.。\n]{0,40}(신고서를 만들|서식을 만들|배부표를 산출하지|서식이 출력되지)[^.\n]{0,40}/g) ?? []).join(" / ")}`);
+  if (!hasForm() && r.finalTax != null && heirs) {
+    const d = buildFilingForm9Data(r, heirs as never, D.deathDate);
+    console.log(`   (직접 어댑터) ⑱${d.values["⑱"]} ⑲${d.values["⑲"]} ㉑${d.values["㉑"]} ㉓${d.values["㉓"]} ㉞${d.values["㉞"]} ㊶${d.values["㊶"]} ①${d.declarant?.name}`);
+  }
+};
+describe("특수 구성 반박", () => {
+  it("A1 수유자(친족 아님) 1명만 — 24억 전부 유증", async () => { const h = [person("n", "legatee", "옆집", { legateeKinship: "none" })]; await run({ ...D, heirs: h as never, estateItems: [plot("p", 2.4e9, [{ heirId: "n", amount: 2.4e9 }])] }); out("A1", h); }, 90000);
+  it("A1b 수유자 1명만 — 협의분할 입력 없음", async () => { const h = [person("n", "legatee", "옆집", { legateeKinship: "none" })]; await run({ ...D, heirs: h as never, estateItems: [plot("p", 2.4e9)] }); out("A1b", h); }, 90000);
+  it("A2 형제 1명 + 수유자(대조: 법정상속인 있음)", async () => { const h = [person("b", "sibling", "한동생"), person("n", "legatee", "옆집", { legateeKinship: "none" })]; await run({ ...D, heirs: h as never, estateItems: [plot("p", 2.4e9, [{ heirId: "n", amount: 2.4e9 }])] }); out("A2", h); }, 90000);
+  it("A3 영리법인 6억 + 수유자 18억", async () => { const h = [{ id: "k", relation: "corporate", name: "가나상사㈜" }, person("n", "legatee", "옆집", { legateeKinship: "none" })]; await run({ ...D, heirs: h as never, estateItems: [plot("p", 2.4e9, [{ heirId: "k", amount: 6e8 }, { heirId: "n", amount: 18e8 }])] }); out("A3", h); }, 90000);
+  it("A4 포기한 자녀(받은 재산 없음) + 직계존속(어머니)", async () => { const h = [person("m", "lineal_ascendant", "한모친", { birthDate: "1945-01-01", gender: "female" }), person("c", "child", "한포기", { isHeir: false })]; await run({ ...D, heirs: h as never, estateItems: [plot("p", 2.4e9)] }); out("A4", h); }, 90000);
+  it("A5 기타(사위, 상속인 아님, 받은 것 없음) + 형제", async () => { const h = [person("b", "sibling", "한동생"), person("o", "other", "박사위", { isHeir: false })]; await run({ ...D, heirs: h as never, estateItems: [plot("p", 2.4e9)] }); out("A5", h); }, 90000);
+  it("A6 대습상속인 1명(형제 순위·피대습자의 배우자) + 생존 형제 없음", async () => { const h = [person("w", "other", "최제수", { gender: "female", substituteGroupId: "sg1", substituteForRelation: "sibling", substituteRole: "spouse" })]; await run({ ...D, heirs: h as never, estateItems: [plot("p", 2.4e9)] }); out("A6", h); }, 90000);
+  it("A7 대습상속인 손자 1명(자녀 순위·직계비속)", async () => { const h = [person("g", "other", "한손자", { substituteGroupId: "sg1", substituteForRelation: "child", substituteRole: "descendant" })]; await run({ ...D, heirs: h as never, estateItems: [plot("p", 2.4e9)] }); out("A7", h); }, 90000);
+});

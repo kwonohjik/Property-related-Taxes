@@ -1,0 +1,69 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// 반박용: gen.test.tsx가 남긴 out/*.json(Route 결과 + 화면 칸 + 두 PDF 경로가 실제로 받은 인자)로 PDF를 만들고 화면과 대조
+// node 환경 — 운영 registerFonts()가 CDN의 실제 글꼴을 쓴다
+import { it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import React from "react";
+import { execFileSync } from "node:child_process";
+import { renderToBuffer } from "@react-pdf/renderer";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { InheritanceFilingForm9PdfDocument } from "@/lib/pdf/InheritanceFilingForm9PdfDocument";
+import { ResultPdfDocument } from "@/lib/pdf/ResultPdfDocument";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { extractTotalTax, resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
+const O = path.resolve(__dirname, "out");
+const norm = (s: string) => s.replace(/\s+/g, "");
+const pages = (f: string) => { const n = Number(execFileSync("/opt/homebrew/bin/pdfinfo", [f]).toString().match(/Pages:\s+(\d+)/)![1]); return Array.from({ length: n }, (_, i) => execFileSync("/opt/homebrew/bin/pdftotext", ["-layout", "-f", String(i + 1), "-l", String(i + 1), f, "-"]).toString("utf8")); };
+for (const f of fs.readdirSync(O).filter((x) => x.endsWith(".json"))) {
+  it(f, async () => {
+    const j = JSON.parse(fs.readFileSync(path.join(O, f), "utf8")); const name = f.replace(".json", "");
+    const log = [`\n==== ${name}`, "⑧ validate: " + (validateInheritanceTaxInput(j.body) ?? "통과")];
+    if (!j.button) {
+      // 배부표 없는 구성 — 통합 PDF에 9호가 실리는가, 어댑터는 값을 만들 수 있는가
+      const buf = await renderToBuffer(React.createElement(ResultPdfDocument as any, { taxType: "inheritance", taxTypeLabel: "상속세", createdAt: "T", resultData: j.result,
+        inputData: { heirs: j.body.heirs, estateItems: j.body.estateItems, deathDate: j.body.deathDate, ...j.view }, selectedSectionIds: ["tax-summary", "filing-form-9"] }) as any);
+      const pf = path.join(O, name + ".unified.pdf"); fs.writeFileSync(pf, buf); const pg = pages(pf);
+      log.push(`통합 PDF(과세요약+9호 선택) ${pg.length}쪽 · 「별지 제9호서식」 글자 포함=${pg.some((t) => t.includes("별지 제9호서식]"))}`);
+      const d = buildFilingForm9Data(j.result, j.body.heirs, j.body.deathDate, j.view.decedentName, j.view.decedentResidentNumber, undefined, undefined, j.view.decedentAddress);
+      const v: any = d.values; log.push("어댑터 직접 호출 values: " + JSON.stringify(v));
+      const g = (k: string) => Number(v[k] ?? 0);
+      log.push(`등식 ㉑=⑱−⑲−⑳ ${g("㉑") === g("⑱") - g("⑲") - g("⑳")} · ㉕=㉓+㉔ ${g("㉕") === g("㉓") + g("㉔")} · ㉕−㉘=finalTax ${g("㉕") - g("㉘") === j.result.finalTax} · ㊶ ${g("㊶")} · finalTax ${j.result.finalTax} · 헤드라인 ${(resolveHeadlineTax("inheritance", j.result) as any).amount}`);
+      console.log(log.join("\n")); return;
+    }
+    const b = j.button;
+    const d1 = buildFilingForm9Data(j.result, b.heirs, b.deathDate, b.decedentName, b.decedentResidentNumber, b.splitPaymentAmount, b.paymentInKindAmount, b.decedentAddress);
+    const f1 = path.join(O, name + ".single.pdf"); fs.writeFileSync(f1, await renderToBuffer(React.createElement(InheritanceFilingForm9PdfDocument, { data: d1 }) as any));
+    const u = j.unified;
+    const f2 = path.join(O, name + ".unified.pdf"); fs.writeFileSync(f2, await renderToBuffer(React.createElement(ResultPdfDocument as any, { taxType: u.taxType, taxTypeLabel: u.taxTypeLabel, createdAt: "T", resultData: j.result, inputData: u.inputData, selectedSectionIds: ["tax-summary", "filing-form-9"] }) as any));
+    const p1 = pages(f1), p2 = pages(f2);
+    log.push(`개별 PDF ${p1.length}쪽 · 통합(과세요약+9호) ${p2.length}쪽 · 버튼 인자 분납=${b.splitPaymentAmount} 물납=${b.paymentInKindAmount} · 통합 인자 분납=${u.inputData.splitPaymentFilingAmount} 물납=${u.inputData.paymentInKindFilingAmount}`);
+    // (a) 화면 계산 행 → 개별 PDF·통합 PDF에서 번호로 줄을 찾아 금액 끝자리 비교 + 어느 쪽에 있는지
+    const t1 = p1.join("\n"); const i9 = p2.findIndex((t) => t.includes("별지 제9호서식]")); const t2 = p2.slice(i9).join("\n");
+    const bad: string[] = []; const where: string[] = [];
+    for (const row of j.screenRows as string[][]) {
+      if (row.length !== 3) continue; const [no, label, amt] = row.map(norm);
+      for (const [tag, pgs] of [["개별", p1], ["통합", p2.slice(i9)]] as const) {
+        let hit = "";
+        pgs.forEach((t, pi) => { for (const l of t.split("\n")) { const n = norm(l); if ((no ? n.startsWith(no) : n.startsWith(label.slice(0, 6))) && n.includes(label.slice(0, 4))) { hit = n; if (tag === "개별") where.push(`${no || label.slice(0, 4)}:p${pi + 1}`); } } });
+        if (!hit) bad.push(`${tag} 줄 없음 ${no}${label}`); else if (!hit.endsWith(amt)) bad.push(`${tag} ${no} 화면 ${amt} ↔ PDF ${hit}`);
+      }
+    }
+    log.push("화면 계산 행 ↔ PDF 불일치: " + (bad.length ? bad.join(" ; ") : "없음(" + j.screenRows.length + "행)"));
+    log.push("개별 PDF 행 위치: " + where.join(" "));
+    // (b) 식별정보
+    const idBad = ["①", "②", "⑤", "⑧", "⑨", "⑪", "⑬", "⑫", "⑩", "⑦"].filter((k) => j.screenCells[k] && !(norm(t1).includes(norm(j.screenCells[k])) && norm(t2).includes(norm(j.screenCells[k]))));
+    log.push("식별정보 화면값이 PDF에 없는 칸: " + (idBad.length ? idBad.map((k) => k + j.screenCells[k]).join(",") : "없음"));
+    log.push(`통합의 9호 글자 == 개별 글자: ${norm(t2) === norm(t1)}`);
+    // (c) 03: 수수료·동의서 서명
+    for (const kw of ["수수료 없음", "신청인 (서명 또는 인)", "신고인 (서명 또는 인)", "행정정보 공동이용 동의서"]) log.push(`  「${kw}」 개별 ${(norm(t1).split(norm(kw)).length - 1)}회 · 통합 ${(norm(t2).split(norm(kw)).length - 1)}회`);
+    // (d) 주석
+    log.push("주석 PDF 누락: " + JSON.stringify((j.ann as string[]).filter((a) => !norm(t1).includes(norm(a.replace(/^※\s*/, ""))))));
+    // (e) 헤드라인·요약
+    const h = resolveHeadlineTax("inheritance", j.result) as any; const v41 = (d1.values as any)["㊶"];
+    log.push(`㊶ ${v41} · 헤드라인 ${h.amount}(${h.label}) · 이력 extractTotalTax ${extractTotalTax(j.result)} · 통합 PDF 1쪽에 ㊶ 글자 ${norm(p2[0]).includes(Number(v41).toLocaleString("ko-KR"))} · 화면 요약에 ㊶ ${(j.summary as string[]).some((s) => norm(s).includes(Number(v41).toLocaleString("ko-KR")))}`);
+    log.push("개별 PDF 1쪽 끝 5줄: " + p1[0].trim().split("\n").filter((l) => l.trim()).slice(-5).map((l) => l.trim()).join(" ⏎ "));
+    if (p1[1]) log.push("개별 PDF 2쪽 첫 4줄: " + p1[1].trim().split("\n").filter((l) => l.trim()).slice(0, 4).map((l) => l.trim()).join(" ⏎ "));
+    console.log(log.join("\n"));
+  }, 180_000);
+}

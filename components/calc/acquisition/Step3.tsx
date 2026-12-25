@@ -8,6 +8,7 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { isPre2026TempTwoHouseContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
+import { burdenedGiftDebtProofApplies } from "@/lib/tax-engine/acquisition-burdened-family";
 import { resolveFormHouseCount } from "@/lib/calc/acquisition-tax-api";
 import { isHousingSaleContractAcquisition } from "@/lib/calc/acquisition-sale-contract-transition";
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
@@ -426,7 +427,7 @@ export function Step3({
             <p className="text-xs font-medium mb-1">수증자 관점 — 증여자의 신분</p>
             {form.acquisitionCause === "burdened_gift" && (
               <p className="text-xs text-muted-foreground mb-1">
-                부담부증여: 증여자가 배우자·직계존속·직계비속이면 인수한 채무 부분도 증여로 보아 전체를 무상취득으로 계산합니다 (지방세법 §7⑫ 단서·§7⑪). 계부모·의붓자녀는 해당하지 않습니다.
+                부담부증여: 증여자가 배우자·직계존속·직계비속이면 인수한 채무 부분도 증여로 보아 전체를 무상취득으로 계산합니다 (지방세법 §7⑫ 단서·§7⑪). 취득자의 채무 상환능력이 증명되면 채무 부분은 유상취득입니다 (§7⑪4호). 계부모·의붓자녀는 이 규정에 해당하지 않습니다.
               </p>
             )}
             <RadioCardGroup
@@ -445,6 +446,25 @@ export function Step3({
               ]}
             />
           </div>
+
+          {/* 배우자·직계존비속 부담부증여 — 채무 상환능력 증명 (§7⑪4호) */}
+          {burdenedGiftDebtProofApplies(form) && (
+            <div className="space-y-1" data-testid="burdened-debt-proof">
+              <ToggleCard
+                tone="rose"
+                size="sm"
+                title="취득자의 채무 상환능력이 증명됨"
+                description="취득자 본인의 소득이나 재산으로 인수한 채무 전부를 갚을 수 있음을 증명하는 경우 — 채무 부분을 유상취득으로 계산"
+                checked={form.giftDebtRepaymentProven}
+                onCheckedChange={(v) => set("giftDebtRepaymentProven", v)}
+              />
+              <ul className="text-xs text-muted-foreground list-disc pl-4 space-y-0.5">
+                <li>인정되는 자력(지방세법 §7⑪4호): 취득자의 소득, 소유재산을 처분·담보한 금액, 이미 상속세·증여세를 신고했거나 과세받은 상속·수증 재산, 그에 준하는 취득자의 재산</li>
+                <li>취득 시점을 기준으로 판단하며, 증여받는 부동산 자체와 그 부동산으로 앞으로 받을 임대보증금은 셈하지 않습니다 (대법원 2024두67238).</li>
+                <li>인정 여부는 지방자치단체가 판단합니다. 증명할 수 있는지 모르면 켜지 마세요 — 전체를 증여로 계산합니다.</li>
+              </ul>
+            </div>
+          )}
 
           {/* 증여자 1세대 1주택 여부 */}
           <ToggleCard

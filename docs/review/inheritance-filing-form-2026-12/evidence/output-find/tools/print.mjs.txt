@@ -1,0 +1,17 @@
+import { chromium } from "@playwright/test"; import path from "node:path"; import fs from "node:fs";
+const O = path.resolve(process.argv[2]);
+const b = await chromium.launch();
+for (const h of fs.readdirSync(O).filter((x) => x.endsWith(".html"))) {
+  const p = await b.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: process.argv[3] === "dark" ? "dark" : "light" });
+  await p.goto("file://" + path.join(O, h)); await p.evaluate(() => document.fonts.ready);
+  const buf = await p.pdf({ preferCSSPageSize: true, format: "A4", printBackground: true });
+  const out = path.join(O, h.replace(".html", "-브라우저인쇄.pdf")); fs.writeFileSync(out, buf);
+  await p.emulateMedia({ media: "print" });
+  // 인쇄 폭(A4 − 10mm×2)에서 격자 열 수·서식 높이
+  await p.setViewportSize({ width: 718, height: 1047 });
+  const m = await p.evaluate(() => { const s = document.querySelector("[data-testid=ff9-cover-section]"); if (!s) return null; const g = s.querySelector(".grid"); const c = s.querySelector(":scope > div:nth-child(2)");
+    return { display: getComputedStyle(c).display, cols: getComputedStyle(g).gridTemplateColumns, h: Math.round(s.getBoundingClientRect().height), w: Math.round(s.getBoundingClientRect().width), bodyH: document.body.scrollHeight }; });
+  console.log(h, "쪽", (buf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length, JSON.stringify(m));
+  await p.close();
+}
+await b.close();

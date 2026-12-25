@@ -13,7 +13,7 @@
  * `calculateFilingPenalty` — 세목 중립이고 주식 엔진도 같은 함수를 쓴다). 이 파일은
  * **상속·증여에만 있는 두 가지 층**을 그 위에 얹는다:
  *
- * 1. **§48②2호 기한후신고 감면** — 1개월 50% · 3개월 30% · 6개월 20%.
+ * 1. **§48②2호 기한후신고 감면** — 신고일 시기별 표(현행 1개월 50% · 3개월 30% · 6개월 20%, 2027.1.1. 이후 1주일 75% 추가).
  *    §47조의2 무신고가산세**만** 대상이고, 「결정할 것을 미리 알고」 제출하면 배제된다.
  * 2. **§47의3④1호 적용제외 4사유** — 상속·증여 **전용**이다. 특히 「다」목(§60②③·§66
  *    보충적 평가액으로 과세표준을 결정한 경우)은 이 앱이 정면으로 다루는 국면이라,
@@ -37,6 +37,7 @@ import {
   type PenaltyStep,
 } from "./transfer-tax-penalty";
 import { resolveLateFilingReduction } from "./late-filing-reduction";
+import type { LatePaymentEndRule } from "./late-payment-period";
 import { parseISO } from "./utc-date";
 
 /** 신고 상태 — 「기한까지 신고했는가·언제」 축 */
@@ -162,8 +163,12 @@ export interface InheritanceGiftLatePaymentResult {
   penalty: number;
   /** 미납세액 */
   unpaidTax: number;
-  /** 산정일수 — 「법정납부기한의 다음 날부터 납부일의 **전날**까지」(§47의4①1호) */
+  /** 산정일수 — 법정납부기한의 다음 날부터 `endRule`이 정한 끝일까지(§47의4①1호) */
   elapsedDays: number;
+  /** 끝일이 납부일인가 그 전날인가 — 시기별(`late-payment-period.ts`). 산정하지 않았으면 없음 */
+  endRule?: LatePaymentEndRule;
+  /** 끝일을 개정 부칙이 정하지 않은 건의 확인 필요 고지 — 엔진이 결과 경고에도 싣는다 */
+  notice?: string;
   /** 이자율 구간별 내역 — 개정 시행일을 걸치면 2개 이상이 된다 */
   breakdown: DelayedPaymentRateSegment[];
   /** §47의4③으로 0이 된 경우 그 호 */
@@ -181,10 +186,12 @@ export interface InheritanceGiftPenaltyResult {
   penaltyRate: number;
   /** 감면 전 가산세 */
   grossPenalty: number;
-  /** §48②2호 감면율 (0 · 0.2 · 0.3 · 0.5) */
+  /** §48②2호 감면율 (0 · 0.2 · 0.3 · 0.5 · 0.75) */
   reductionRate: number;
   /** 감면액 */
   reductionAmount: number;
+  /** 감면율 판정의 확인 필요 고지(2011~2014년 신고분 납부 요건) — 엔진이 결과 경고에도 싣는다 */
+  notice?: string;
   /** 적용 조문 — 가산세가 0이면 빈 문자열 */
   ruleRef: string;
   /** §47의3④1호로 0이 된 경우 그 사유 */
@@ -354,6 +361,9 @@ export function calcInheritanceGiftFilingPenalty(
             statutoryDeadline: input.statutoryDeadline,
             actualFilingDate: input.actualFilingDate,
             priorAssessmentNotified: input.priorAssessmentNotified,
+            ...(input.unpaidTax !== undefined
+              ? { unpaid: { amount: input.unpaidTax, paidOn: input.actualPaymentDate } }
+              : {}),
           }
         : undefined,
   });
@@ -365,6 +375,7 @@ export function calcInheritanceGiftFilingPenalty(
     grossPenalty: r.grossFilingPenalty,
     reductionRate: r.lateFilingReductionRate,
     reductionAmount: r.lateFilingReductionAmount,
+    ...(r.lateFilingNotice ? { notice: r.lateFilingNotice } : {}),
     ruleRef: r.filingPenalty > 0 ? r.legalBasis : "",
     steps: r.steps,
   };
@@ -387,10 +398,10 @@ const LATE_PAYMENT_ZERO: InheritanceGiftLatePaymentResult = {
  *
  * ## 산식은 부동산 정본을 그대로 쓴다
  *
- * §47의4①1호는 세목 중립이다 — 「납부하지 아니한 세액 × **법정납부기한의 다음 날부터
- * 납부일의 전날까지**의 기간 × 대통령령으로 정하는 이자율」. `calculateDelayedPaymentPenalty`
- * 가 그 산식의 정본이고(G-03 에서 「납부일의 전날까지」로 정정됐다), 이자율 개정 시행일을
- * 걸치는 구간 분해도 거기에 있다.
+ * §47의4①1호는 세목 중립이다 — 「납부하지 아니한 세액 × **법정납부기한의 다음 날부터**의
+ * 기간 × 대통령령으로 정하는 이자율」. `calculateDelayedPaymentPenalty`가 그 산식의 정본이고,
+ * 끝일(납부일 또는 그 전날)은 `late-payment-period.ts`가 시기별로 정한다. 이자율 개정 시행일을
+ * 걸치는 구간 분해도 정본에 있다.
  *
  * ## 상속·증여에만 있는 것 — §47의4③의 두 호
  *
@@ -417,7 +428,8 @@ export function calcInheritanceGiftLatePayment(
   // ⚠️ 4호는 §47의3④1호 라목과 **같은 사실**을 가리킨다(문언이 같다) — 폼이 그 사실을
   //    한 번만 받으므로 여기서도 같은 필드를 읽는다. 부정행위로 인한 법인세 경정이면
   //    두 조문 모두 단서에 걸려 적용제외가 성립하지 않는다.
-  const exclusion: LatePaymentExclusion | undefined = input.paidOnTimeThenRevalued
+  // ⚠️ 6호는 「§67·§68에 따라 신고한 자」가 요건이다 — 기한후신고·무신고에서 온 값은 읽지 않는다.
+  const exclusion: LatePaymentExclusion | undefined = input.filingStatus === "on_time" && input.paidOnTimeThenRevalued
     ? "revalued_after_timely_filing"
     : input.underReportExclusion === "corporate_adjustment" &&
         !input.corporateAdjustmentByFraud
@@ -452,7 +464,17 @@ export function calcInheritanceGiftLatePayment(
     penalty: r.delayedPaymentPenalty,
     unpaidTax: r.unpaidTax,
     elapsedDays: r.elapsedDays,
+    endRule: r.endRule,
+    ...(r.notice ? { notice: r.notice } : {}),
     breakdown: r.breakdown,
     steps: r.steps,
   };
+}
+
+/** 가산세 두 결과의 확인 필요 고지 — 상속·증여 엔진이 결과 경고(「주의 사항」·PDF)에 싣는다 */
+export function inheritanceGiftPenaltyNotices(
+  filing: Pick<InheritanceGiftPenaltyResult, "notice"> | undefined,
+  latePayment: Pick<InheritanceGiftLatePaymentResult, "notice"> | undefined,
+): string[] {
+  return [filing?.notice, latePayment?.notice].filter((n): n is string => !!n);
 }

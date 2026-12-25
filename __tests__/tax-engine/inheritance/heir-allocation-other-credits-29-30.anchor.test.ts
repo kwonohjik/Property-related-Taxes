@@ -191,7 +191,9 @@ describe("§29 안분 — 영리법인 유증 수유자 포함 (영리법인 몫
 });
 
 describe("⑬ 음수 재배부 — 한 상속인 ⑬이 0이면 다 못 뺀 공제는 나머지에게 같은 비율로", () => {
-  // 배우자 현금 30억, 장남은 10년 내 증여 10억(증여세 2.25억, 증여세 과세표준 9.5억 — 직접배부만) → 장남 ⑬(§29 전) 16,162,632
+  // 배우자 현금 30억, 장남은 10년 내 증여 10억(증여세 2.25억, 증여세 과세표준 9.5억 — 직접배부만) → 장남 ⑬(§29 전) 16,187,215
+  //   과세표준 1,095,000,000 · 산출 278,000,000 · 장남 ⑪ = 278,000,000 × 950/1,095 = 241,187,215.
+  //   장남은 받은 재산 없이 장례비 200만을 분담해 다목 0(사용자 결정 2026-12-25 N-06). 수정 전에는 다목 −200만으로 16,162,632
   const GIFT: PriorGift = {
     giftDate: "2022-01-01", isHeir: true, doneeId: "ch", giftAmount: 1_000_000_000, giftTaxPaid: 225_000_000,
   } as PriorGift;
@@ -203,10 +205,10 @@ describe("⑬ 음수 재배부 — 한 상속인 ⑬이 0이면 다 못 뺀 공�
   it("장남 ⑬ = 0 · 장남 몫을 넘은 안분액은 배우자에게 재배부 · Σ⑬ = 요약 §69 기준 · Σ⑮ = 결정세액", () => {
     const r = calcInheritanceTax(mk({ items: ITEMS, gifts: [GIFT], credit }));
     expect(r.creditDetail!.foreignTaxCredit).toBe(30_000_000);
-    // 안분 전 ⑬: 배우자 36,837,368 / 장남 16,162,632 (공제 없는 대조 실측)
-    expect(per(r, "ch").otherCreditShare).toBe(16_162_632);
+    // 안분 전 ⑬: 배우자 278,000,000 × 145/1,095 = 36,812,785 / 장남 241,187,215 − 225,000,000 = 16,187,215
+    expect(per(r, "ch").otherCreditShare).toBe(16_187_215);
     expect(per(r, "ch").preFilingCreditTax).toBe(0);
-    expect(per(r, "sp").otherCreditShare).toBe(13_837_368);
+    expect(per(r, "sp").otherCreditShare).toBe(13_812_785);
     expect(per(r, "sp").preFilingCreditTax).toBe(23_000_000);
     expect(per(r, "sp").filingCredit).toBe(690_000);
     expect(per(r, "sp").finalTax).toBe(22_310_000);
@@ -215,10 +217,10 @@ describe("⑬ 음수 재배부 — 한 상속인 ⑬이 0이면 다 못 뺀 공�
     expect(s.share).toBe(30_000_000);
     expect(s.s13).toBe(r.creditDetail!.filingCreditBase);
     expect(s.s15).toBe(r.finalTax);
-    // 납부비율 안분(1회)이면 장남 몫은 30,000,000 × 949,903,172/1,095,000,000 → 26,023,...  — 그 중 장남이 못 뺀 부분이 재배부액
+    // 납부비율 안분(1회)이면 장남 몫은 30,000,000 × 950/1,095 = 26,027,397 — 그 중 장남이 못 뺀 9,840,182가 재배부액
     const d = buildSummaryTable(r, [SP, CH]);
-    expect(r.heirAllocationResult!.otherCreditRedistributed).toBe(9_862_112);
-    expect(d.otherCreditRedistributed).toBe(9_862_112);
+    expect(r.heirAllocationResult!.otherCreditRedistributed).toBe(9_840_182);
+    expect(d.otherCreditRedistributed).toBe(9_840_182);
   });
 });
 

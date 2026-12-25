@@ -1,0 +1,13 @@
+import { it } from "vitest";
+import { render } from "@testing-library/react";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { FilingForm9CoverSection } from "@/components/calc/inheritance/filing-form-9/FilingForm9CoverSection";
+import { EXAMPLE_HEIRS, EXAMPLE_INPUT } from "@/__tests__/tax-engine/inheritance/fixtures/comprehensive-case-pdf.fixture";
+
+it("화면 서식 칸", () => {
+  const { container } = render(
+    <FilingForm9CoverSection result={calcInheritanceTax(EXAMPLE_INPUT)} heirs={EXAMPLE_HEIRS} deathDate="2023-03-05" />,
+  );
+  const cells = [...container.querySelectorAll("[data-testid^='ff9-']")].map((e) => `${e.getAttribute("data-testid")}=${(e.textContent ?? "").slice(0, 60)}`);
+  console.log(cells.join("\n"));
+});

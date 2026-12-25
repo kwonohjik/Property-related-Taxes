@@ -1,0 +1,91 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { it, vi, beforeAll, afterEach } from "vitest";
+import React from "react";
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { render, cleanup, screen, fireEvent, waitFor } from "@testing-library/react";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+const cap = vi.hoisted(() => ({ unified: null as any, button: null as any }));
+vi.mock("@/lib/pdf/generate-result-pdf", () => ({ generateResultPdf: async (p: any) => { cap.unified = p; } }));
+vi.mock("@/components/calc/inheritance/filing-form-9/FilingForm9PdfDownloadButton", () => ({ FilingForm9PdfDownloadButton: (p: any) => { cap.button = p; return null; } }));
+vi.mock("@/lib/pdf/fonts", async (o) => ({ ...(await o<any>()), registerFonts: (await import("./_fonts")).registerRealFonts }));
+vi.mock("@react-pdf/renderer", async (o) => ({ ...(await o<any>()), PDFDownloadLink: () => null }));
+import { renderToBuffer } from "@react-pdf/renderer";
+import { InheritanceTaxResultView } from "@/components/calc/results/InheritanceTaxResultView";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { InheritanceFilingForm9PdfDocument } from "@/lib/pdf/InheritanceFilingForm9PdfDocument";
+import { ResultPdfDocument } from "@/lib/pdf/ResultPdfDocument";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { extractTotalTax, historyHeadlineLabel, resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
+import { registerRealFonts } from "./_fonts";
+import { CASES, callRoute } from "./_cases";
+
+beforeAll(registerRealFonts);
+afterEach(cleanup);
+const OUT = path.resolve(__dirname, "out"); fs.mkdirSync(OUT, { recursive: true });
+const pdfText = (f: string) => execFileSync("/opt/homebrew/bin/pdftotext", ["-layout", f, "-"]).toString("utf8");
+const pagesOf = (buf: Buffer) => (buf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+const norm = (s: string) => s.replace(/\s+/g, "");
+
+for (const c of CASES) {
+  it(c.name, async () => {
+    const log: string[] = [`\n==== ${c.name}`];
+    cap.unified = null; cap.button = null;
+    log.push("⑧ " + (validateInheritanceTaxInput(c.body) ?? "통과"));
+    const { status, json } = await callRoute(c.body);
+    if (status !== 200) { console.log(log.join("\n"), status, JSON.stringify(json).slice(0, 900)); return; }
+    const result = json.result;
+    fs.writeFileSync(path.join(OUT, `${c.name}.json`), JSON.stringify({ body: c.body, view: c.view, result }));
+    const { container } = render(
+      <InheritanceTaxResultView result={result} onReset={() => {}} onBack={() => {}} heirs={c.body.heirs} estateItems={c.body.estateItems}
+        priorGifts={c.body.preGiftsWithin10Years} deathDate={c.body.deathDate} {...c.view} />);
+    const labels = [...container.querySelectorAll("[data-testid='print-selection-panel'] label")].map((e) => e.textContent);
+    log.push("출력 항목: " + labels.length + " 별지9호=" + labels.some((l) => l?.includes("별지 제9호서식 (앞쪽)")) + " 배부표=" + !!result.heirAllocationResult);
+    const sec = container.querySelector("[data-testid='ff9-cover-section']");
+    log.push("warnings: " + JSON.stringify(result.warnings));
+    if (!sec) { log.push("화면 서식 없음. 화면 글자에 「별지」: " + JSON.stringify([...container.querySelectorAll("p,h3,li,span")].map((e) => e.textContent ?? "").filter((t) => /배부|별지 ?제?9호/.test(t)).slice(0, 8)));
+      log.push("결정세액 " + result.finalTax); console.log(log.join("\n")); return; }
+    await waitFor(() => { if (!cap.button) throw new Error("버튼 미로딩"); });
+    fireEvent.click(screen.getByRole("button", { name: "전체 선택" }));
+    fireEvent.click(screen.getByRole("button", { name: /선택 항목 PDF/ }));
+    await waitFor(() => { if (!cap.unified) throw new Error("통합 PDF 미호출"); });
+    // 화면 칸 → 값
+    const cell = (n: string) => { const e = sec.querySelector(`[data-testid="ff9-${n}"]`); if (!e) return "(없음)"; const td = e.tagName === "TR" ? e.querySelector("td:last-child")! : e; return (td.textContent ?? "").trim(); };
+    const nums = [..."①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳㉑㉒㉓㉔㉕㉖㉗㉘㉙㉚㉛㉜㉝㉞㉟㊱㊲㊳㊴㊵㊶㊷㊸㊹㊺"];
+    log.push("화면: " + nums.map((n) => `${n}${cell(n)}`).join(" | "));
+    const ann = [...(container.querySelector("[data-testid='ff9-filing-annotations']")?.querySelectorAll("li") ?? [])].map((e) => e.textContent ?? "");
+    log.push("화면 주석: " + ann.join(" // "));
+    // 개별 PDF — 버튼이 받은 인자 그대로
+    const b = cap.button;
+    const dBtn = buildFilingForm9Data(b.result, b.heirs, b.deathDate, b.decedentName, b.decedentResidentNumber, b.splitPaymentAmount, b.paymentInKindAmount, b.decedentAddress);
+    const buf1 = await renderToBuffer(<InheritanceFilingForm9PdfDocument data={dBtn} />);
+    const f1 = path.join(OUT, `${c.name}-개별.pdf`); fs.writeFileSync(f1, buf1);
+    // 통합 PDF — 별지9호만 선택
+    const u = cap.unified;
+    const buf2 = await renderToBuffer(<ResultPdfDocument taxType={u.taxType} taxTypeLabel={u.taxTypeLabel} createdAt="T" resultData={u.resultData} inputData={u.inputData} selectedSectionIds={["filing-form-9", "tax-summary"]} /> as any);
+    const f2 = path.join(OUT, `${c.name}-통합.pdf`); fs.writeFileSync(f2, buf2);
+    const t1 = pdfText(f1), t2 = pdfText(f2);
+    log.push(`쪽수 개별 ${pagesOf(buf1)} · 통합(과세요약+9호) ${pagesOf(buf2)}`);
+    const formPart2 = t2.slice(t2.indexOf("[별지 제9호서식]"));
+    log.push("통합의 9호 글자 = 개별 글자: " + (norm(formPart2) === norm(t1)));
+    // 화면 행을 PDF에서 찾기
+    const miss: string[] = [];
+    for (const tr of sec.querySelectorAll("tr[data-testid^='ff9-']")) {
+      const tds = [...tr.querySelectorAll("td")].map((x) => norm(x.textContent ?? ""));
+      const line = t1.split("\n").find((l) => norm(l).startsWith(tds[0]) && norm(l).includes(tds[1]));
+      if (!line || !norm(line).endsWith(tds[2])) miss.push(`${tds.join("|")} ↔ ${line?.trim()}`);
+    }
+    log.push("계산 칸 불일치: " + (miss.length ? miss.join(" ; ") : "없음"));
+    // 화면 글자 중 PDF에 없는 줄
+    const n1 = norm(t1);
+    const uniq = [...new Set([...sec.querySelectorAll("p,th,td,li,div")].filter((e) => e.children.length === 0).map((e) => (e.textContent ?? "").trim()).filter(Boolean))];
+    log.push("화면에만 있는 글자: " + JSON.stringify(uniq.filter((x) => !n1.includes(norm(x)))));
+    log.push("주석 불일치: " + JSON.stringify(ann.filter((x) => !n1.includes(norm(x)))));
+    const h = resolveHeadlineTax("inheritance", result) as any;
+    log.push(`헤드라인 ${h.label} ${h.amount} · 이력 ${historyHeadlineLabel(result)} ${extractTotalTax(result)} · 통합PDF 1쪽 포함 ${norm(t2).includes(norm(h.amount.toLocaleString("ko-KR")))}`);
+    console.log(log.join("\n"));
+  }, 60_000);
+}

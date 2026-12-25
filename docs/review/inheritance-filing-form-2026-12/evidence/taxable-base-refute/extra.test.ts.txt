@@ -1,0 +1,19 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run, SP, K1, K2 } from "./h";
+const SIS = { id: "sis", relation: "sibling", name: "누나", birthDate: "1949-01-01" };
+const base = { giftDate: "2018-12-01", giftAmount: 3e8, giftTaxPaid: 0 };
+describe("extra", () => {
+  it("F01 기대값·특례", async () => {
+    const heirs = [SP, K1, K2, SIS];
+    const a = await run("카드(상속인 파생)", { preGiftsWithin10Years: [{ ...base, doneeId: "sis", isHeir: true, beneficiaryType: "heir", doneeRelation: "other_relative" }] }, heirs);
+    const b = await run("수동 행(다른 이름) 비상속인", { preGiftsWithin10Years: [{ ...base, isHeir: false, beneficiaryType: "legatee", doneeRelation: "other_relative", manualDoneeName: "피상속인의 누나 김씨" }] }, heirs);
+    const c = await run("카드인데 isHeir=false로 보냄", { preGiftsWithin10Years: [{ ...base, doneeId: "sis", isHeir: false, beneficiaryType: "legatee", doneeRelation: "other_relative" }] }, heirs);
+    for (const x of [a, b, c]) if (x) console.log("  form", JSON.stringify(Object.fromEntries(Object.entries(x.d.values as Record<string, unknown>).filter(([k]) => ["⑱", "㉑", "㉓", "㉘", "㉚", "㊲", "㊶"].includes(k)))), "alloc", JSON.stringify(x.r.heirAllocationResult?.heirs?.map((h: Record<string, unknown>) => [h.heirId, h.isTaxPayer])));
+    await run("특례 가업 2008 증여(17년 전)", { preGiftsWithin10Years: [{ giftDate: "2008-03-03", giftAmount: 5e8, giftTaxPaid: 0, doneeId: "k1", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", specialTreatmentType: "family_business" }] });
+  });
+});

@@ -1,0 +1,49 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run } from "./h";
+
+const kid = (d: string, a: number) => [{ giftDate: d, giftAmount: a, giftTaxPaid: 0, doneeId: "k1", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }];
+describe("F03~F09", () => {
+  it("F03·F04 비거주자", async () => {
+    const nr = { decedentType: "non_resident" };
+    await run("NR 기준(채무 없음)", nr);
+    await run("NR 합계칸 8천만", { ...nr, debts: 8e7 });
+    await run("NR 항목 공과금 8천만", { ...nr, debtItems: [{ id: "x1", category: "tax", name: "재산세", amount: 8e7 }] });
+    await run("NR 항목 금융 8천만", { ...nr, debtItems: [{ id: "x1", category: "financial", name: "사업장 차입금", amount: 8e7 }] });
+    await run("NR 항목 사적 8천만", { ...nr, debtItems: [{ id: "x1", category: "personal", name: "사업장 미지급금", amount: 8e7 }] });
+    await run("거주 합계칸 8천만", { debts: 8e7 });
+  });
+  it("F05 봉안 시기", async () => {
+    for (const dd of ["2000-08-15", "2001-12-31", "2002-01-01"]) {
+      await run(`${dd} 일반 9백만+봉안 4백만(legacy)`, { deathDate: dd, funeralExpense: 9e6, funeralBonganExpense: 4e6 });
+      await run(`${dd} 항목 일반 9백만+봉안 4백만`, { deathDate: dd, debtItems: [{ id: "f1", category: "funeral", name: "장례", amount: 9e6 }, { id: "f2", category: "funeral", name: "납골", amount: 4e6, isBongan: true }] });
+    }
+  });
+  it("F06 금양·족보 시기", async () => {
+    for (const dd of ["2000-08-15", "2001-12-31", "2002-01-01"]) await run(`${dd} 금양 3.5억 6000㎡`, { deathDate: dd, exemptions: [{ ruleId: "inh_forest_burial", claimedAmount: 3.5e8, claimedAreaM2: 6000 }] });
+    for (const dd of ["2012-11-20", "2013-02-14", "2013-02-15"]) await run(`${dd} 족보 3천만`, { deathDate: dd, exemptions: [{ ruleId: "inh_ritual_items", claimedAmount: 3e7 }] });
+  });
+  it("F07 §16② 비율", async () => {
+    for (const dd of ["2010-04-10", "2020-12-31", "2021-01-01"]) for (const t of ["general", "non_qualified"]) {
+      const x = await run(`${dd} ${t} 4만/50만주 2만원`, { deathDate: dd, exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 8e8, publicInterestType: t, relatedStockTotalShares: 500_000, relatedStockDonatedShares: 40_000, relatedStockValuePerShare: 20_000 }] });
+      if (x) console.log("   item", JSON.stringify(x.r.exemptionDetail?.itemResults?.map((i: Record<string, unknown>) => [i.exemptAmount, i.taxableOverflow, i.warnings])));
+    }
+  });
+  it("F08 불산입 뒤 초과", async () => {
+    const est = [{ id: "a1", category: "cash", name: "예금", marketValue: 2e9 }];
+    await run("재산20 불산입15 채무8 증여10", { estateItems: est, debts: 8e8, preGiftsWithin10Years: kid("2023-05-01", 1e9), exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 15e8 }] });
+    await run("재산20 불산입0 채무8 증여10", { estateItems: est, debts: 8e8, preGiftsWithin10Years: kid("2023-05-01", 1e9) });
+    await run("재산20 불산입15 채무0 증여10", { estateItems: est, preGiftsWithin10Years: kid("2023-05-01", 1e9), exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 15e8 }] });
+  });
+  it("F09 비거주 임대보증금 시기", async () => {
+    const est = (lease: number, mort: number) => [{ id: "a1", category: "cash", name: "예금", marketValue: 18e8 }, { id: "a2", category: "real_estate_building", name: "상가", marketValue: 12e8, leaseDeposit: lease, mortgageAmount: mort, deductSecuredClaimAsDebt: true }];
+    for (const dd of ["2002-10-10", "2003-12-31", "2004-01-01"]) {
+      await run(`NR ${dd} 임대보증금 4억`, { decedentType: "non_resident", deathDate: dd, estateItems: est(4e8, 0) });
+      await run(`NR ${dd} 저당 4억`, { decedentType: "non_resident", deathDate: dd, estateItems: est(0, 4e8) });
+    }
+  });
+});

@@ -54,6 +54,7 @@ export {
 export {
   evaluateFarmingEligibility,
   evaluateFarmingEligibilityForHeir,
+  evaluateFarmingForDeduction,
   deriveQualifiedHeirIds,
   resolveEffectiveQualifiedHeirIds,
   calcFarmingDeduction,

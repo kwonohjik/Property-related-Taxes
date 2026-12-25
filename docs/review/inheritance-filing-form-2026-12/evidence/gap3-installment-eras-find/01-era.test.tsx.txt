@@ -1,0 +1,39 @@
+/** (가) 상속개시일 5개 × 가업 토글 — 폼 → ⑧ → Route → 결과뷰 */
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { cleanup } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { CHILD, calc, installFetch, land, sent, stepError } from "./harness";
+beforeEach(() => { installFetch(); sessionStorage.clear(); });
+afterEach(cleanup);
+export const card = () => {
+  const q = (t: string) => document.querySelector(`[data-testid='${t}']`);
+  const un = q("installment-schedule-unsupported"); if (un) return `차단: ${un.textContent}`;
+  const c = q("installment-schedule-card"); if (!c) return `카드 없음 (guide: ${(q("installment-schedule-guide")?.textContent ?? "-").replace(/\s+/g, " ").slice(0, 120)})`;
+  const rows = [...c.querySelectorAll("tbody tr")].map((r) => [...r.querySelectorAll("td")].map((x) => (x.textContent ?? "").trim()).join(" | "));
+  const sum = [...c.querySelectorAll(".space-y-1\\.5 > div")].map((x) => (x.textContent ?? "").trim()).join(" / ");
+  const notes = [...c.querySelectorAll(".text-caption p")].map((p) => (p.textContent ?? "").trim());
+  const head = (c.querySelector("p")?.textContent ?? "").trim();
+  return { head, sum, rows, notes };
+};
+const U = (v: number) => land(v, { id: "u", name: "가업용 토지", familyBusinessCategory: "business_real_estate" });
+const G = (v: number) => land(v, { id: "g", name: "일반 토지" });
+const run = async (t: string, deathDate: string, fb: number, gen: number, mode: "straight20" | "grace10", years = deathDate < "2022-01-01" ? "5" : "10") => {
+  cleanup(); sessionStorage.clear(); installFetch();
+  await calc({ deathDate, decedentName: "홍길동", heirs: [CHILD] as never, estateItems: [U(fb), G(gen)], familyBusinessValue: String(fb), familyBusinessYears: "12", installmentEnabled: true, installmentYears: years, installmentFamilyBusiness: true, installmentFbMode: mode } as never);
+  const r = sent[0]?.json.result as { finalTax: number; deductionDetail: { familyBusinessDeduction: number; familyBusinessDetail?: { finalValue: number } }; grossEstateValue: number } | undefined;
+  console.log(`\n## ${t} ${deathDate} ${mode} fb=${fb} gen=${gen} | ⑧오류:${stepError()} status:${sent[0]?.status} 결정세액:${r?.finalTax?.toLocaleString()} 공제:${r?.deductionDetail.familyBusinessDeduction.toLocaleString()} fbValue:${r?.deductionDetail.familyBusinessDetail?.finalValue?.toLocaleString()} gross:${r?.grossEstateValue.toLocaleString()}`);
+  const c = card();
+  if (typeof c === "string") console.log(c); else { console.log(c.head); console.log(c.sum); console.log(c.rows.join("\n")); console.log(c.notes.join("\n")); }
+};
+describe("era", () => {
+  it("비율 50% 미만(가업 400억·일반 600억)", async () => {
+    for (const d of ["2021-12-31", "2022-01-01", "2022-06-15", "2022-12-31", "2023-01-01"]) await run("비율40%", d, 4e10, 6e10, "straight20");
+    await run("비율40%", "2022-06-15", 4e10, 6e10, "grace10");
+  }, 120000);
+  it("비율 50% 이상(가업 600억·일반 200억)", async () => {
+    await run("비율75%", "2022-06-15", 6e10, 2e10, "straight20");
+    await run("비율75%", "2022-06-15", 6e10, 2e10, "grace10");
+  }, 120000);
+});

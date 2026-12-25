@@ -51,8 +51,11 @@ export interface FarmingResidenceCheckOptions {
 export interface FarmingResidenceCheckResult {
   /** 피상속인 거주지 최종 충족 — 사용자 명시값(farming.decedentResidenceMet) 그대로 (옵션 A) */
   decedentMet: boolean;
-  /** 상속인 거주지 최종 충족 — 사용자 명시값(farming.heirResidenceMet) 그대로 (옵션 A) */
-  heirMet: boolean;
+  /**
+   * 상속인 거주지 최종 충족 — 사용자 명시값(farming.heirResidenceMet) 그대로 (옵션 A).
+   * 상속인별 평가를 켜면 undefined — 거주 요건은 상속인별 카드의 값이고 일괄 칸은 쓰지 않는다.
+   */
+  heirMet: boolean | undefined;
   /** 피상속인 자동 검증 결과 (3가지 OR). 평가 가능한 자산이 없으면 null. UI 안내용 — met를 덮어쓰지 않음 */
   decedentAutoMet: boolean | null;
   /** 상속인 자동 검증 결과. null 의미는 위와 동일 */
@@ -243,7 +246,7 @@ export function checkFarmingResidenceCompliance(
 
   // 옵션 A — 최종 met는 사용자 명시값 그대로. 자동 검증은 안내용
   const decedentMet = farming?.decedentResidenceMet === true;
-  const heirMet = farming?.heirResidenceMet === true;
+  const heirMet = farming?.heirAssessments === undefined ? farming?.heirResidenceMet === true : undefined;
 
   return {
     decedentMet,

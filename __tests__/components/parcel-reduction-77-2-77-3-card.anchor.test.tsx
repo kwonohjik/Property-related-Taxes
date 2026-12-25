@@ -79,3 +79,31 @@ describe("신고서 ⑲ 세액감면대상금액 — 감면율 전, 요건을 �
     );
   });
 });
+
+describe("토지·건물 따로 취득 — 필지가 아니라 토지분 · 건물분으로 적는다", () => {
+  const split = (reduction: object, landOn: string, buildingOn: string) =>
+    calculateTransferTax(
+      baseTransferInput({
+        propertyType: "building", isOneHousehold: false, householdHousingCount: 0, residencePeriodMonths: 0, transferDate: d("2026-02-16"), transferPrice: 800e6, acquisitionPrice: 450e6,
+        acquisitionDate: d(buildingOn), landAcquisitionDate: d(landOn), isSeparateAcquisition: true, landAcqMode: "actual", buildingAcqMode: "actual", landTransferPrice: 500e6, buildingTransferPrice: 300e6,
+        landStandardPriceAtTransfer: 500e6, buildingStandardPriceAtTransfer: 300e6, landAcquisitionPrice: 300e6, buildingAcquisitionPrice: 150e6, expenses: 0, reductions: [reduction],
+      } as unknown as Partial<TransferTaxInput>),
+      rates,
+    );
+  it("§77의3", () => {
+    const r = split(GB, "1995-06-01", "2003-06-01"); // 소득 토지 140,000,000(40%) · 건물 105,000,000(25%)
+    const { container, getByTestId } = render(<GbDesignatedLand77_3DetailCard detail={r.gbDesignatedLandDetail!} calculatedTax={r.calculatedTax} taxBase={r.taxBase} />);
+    expect(getByTestId("reduction-part-wise").textContent).toContain("토지·건물별 판정");
+    expect(container.textContent).toContain("건물분 = (105,000,000 − 2,500,000) × 25% = 25,625,000");
+    expect(container.textContent).not.toContain("필지");
+    expect(eligibleIncomeBasisText("gb_designated_land", 245_000_000, r.gbDesignatedLandDetail!.partWise)).toBe("감면대상 양도소득금액 245,000,000 (건물분 감면율 25%, 토지분 감면율 40%, 조특법 §77의3)");
+  });
+  it("§77의2 — 호가 갈리면 감면 파트의 호로 적는다", () => {
+    const r = split({ ...RL, cashCompensation: 0, replacementLandComp: 800e6 }, "2024-06-01", "2010-06-01"); // 토지 단기 40%
+    const { container, getByTestId } = render(<ReplacementLand77_2DetailCard detail={r.replacementLandDetail!} calculatedTax={r.calculatedTax} taxBase={r.taxBase} />);
+    expect(getByTestId("reduction-part-wise").textContent).toContain("감면대상 건물분 양도소득금액 105,000,000 · 감면 제외 토지분 200,000,000");
+    expect(container.textContent).toContain("② 건물분 중 대토보상분 소득");
+    expect(container.textContent).toContain("감면대상 건물분이 속한 호의 산출세액");
+    expect(container.textContent).not.toContain("필지");
+  });
+});

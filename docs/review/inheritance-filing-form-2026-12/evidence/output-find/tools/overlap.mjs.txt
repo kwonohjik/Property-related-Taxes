@@ -1,0 +1,17 @@
+// 별지9호 앞쪽 상단 여백(앞에 인쇄되는 내용의 높이)을 바꿔 가며 ㉟ 줄과 확인 문구가 겹치는지 잰다
+import { chromium } from "@playwright/test"; import path from "node:path"; import fs from "node:fs"; import { execFileSync } from "node:child_process";
+const O = path.resolve(process.argv[2]); const h = process.argv[3]; const b = await chromium.launch(); console.log("chromium", b.version());
+for (let off = 0; off <= 900; off += 60) {
+  const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  await p.goto("file://" + path.join(O, h)); await p.evaluate(() => document.fonts.ready);
+  await p.evaluate((o) => { const s = document.querySelector("[data-print-id='filing-form-9']"); const d = document.createElement("div"); d.style.height = o + "px"; s.parentElement.insertBefore(d, s); }, off);
+  const f = path.join(O, "ov.pdf"); await p.pdf({ path: f, preferCSSPageSize: true, format: "A4", printBackground: true });
+  const x = execFileSync("/opt/homebrew/bin/pdftotext", ["-bbox", f, "-"]).toString();
+  let pg = 0; const w = [];
+  for (const l of x.split("\n")) { if (l.includes("<page ")) pg++; const m = l.match(/xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*)<\/word>/); if (m) w.push({ pg, x: +m[1], y0: +m[2], y1: +m[4], t: m[5] }); }
+  const etc = w.filter((v) => v.t === "밖의").at(-1); const conf = w.filter((v) => v.t.includes("제67조")).at(-1); const last45 = w.filter((v) => v.t.includes("신고납부"))[0];
+  const ov = etc && conf && etc.pg === conf.pg && conf.y0 < etc.y1;
+  console.log(`여백+${off}px  ⑱p${w.find((v) => v.t.includes("상속세과세가액"))?.pg}  ㉟ p${etc?.pg} y${etc?.y0.toFixed(0)}~${etc?.y1.toFixed(0)}  확인문구 p${conf?.pg} y${conf?.y0.toFixed(0)}~${conf?.y1.toFixed(0)}  겹침=${ov}  총${pg}쪽`);
+  await p.close();
+}
+await b.close();

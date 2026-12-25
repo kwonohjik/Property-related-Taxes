@@ -5,6 +5,8 @@
  */
 
 import { INH, TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { EXEMPTION } from "@/lib/tax-engine/legal-codes";
+import { netShareClause } from "@/lib/tax-engine/inheritance-allocation-net-share";
 import { fmt, type SummaryTableData } from "@/lib/calc/heir-allocation-summary";
 import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 
@@ -65,6 +67,39 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     out.push({
       key: "aggregate-debt-legal-share-note",
       text: `공과금·채무를 합산 입력한 ${fmt(data.aggregateDebtTotal)}원은 법정상속분(${INH.CIVIL_LEGAL_SHARE} · 대법원 97다8809)으로 상속인별로 나눴습니다. 합산 입력에 공과금이 섞여 있으면 그 몫은 국세는 ${INH.NATIONAL_TAX_SUCCESSION_SHARE}, 지방세는 ${INH.LOCAL_TAX_SUCCESSION_SHARE}의 비율(협의분할 상속분·수유자 등이 있으면 받은 재산 비율)과 다를 수 있습니다(확인 필요). 채무 협의분할 입력으로 공과금·채무를 항목별로 넣고 상속인별 부담을 지정하면 그대로 나눕니다.`,
+    });
+  }
+
+  if (data.nonPayerAllocatedLabels.length > 0) {
+    out.push({
+      key: "non-payer-allocated-note",
+      text:
+        `${data.nonPayerAllocatedLabels.join(" · ")}에게 배분한 재산·채무는 상속인별 배부에 넣지 못했습니다 — 선순위 상속인의 상속포기를 적는 칸이 없어 다른 상속인의 ⑥~⑮가 실제와 다릅니다. 상속인별 금액은 확인 필요입니다.` +
+        (data.nonPayerAllocatedMayBeGrandchild
+          ? ` 손자녀가 상속인이 됐으면 세대생략 할증(${INH.GENERATION_SKIP})이 빠져 있어 결정세액도 확인 필요입니다.`
+          : "") +
+        (data.nonPayerAllocatedHasPriorGift
+          ? ` 사전증여도 받아 증여세액공제(${TAX_CREDIT.GIFT_TAX_CREDIT})가 상속인 외의 자 기준으로 계산됐으므로 결정세액도 확인 필요입니다.`
+          : ""),
+    });
+  }
+
+  if (data.negativeNetShares.length > 0) {
+    const who = data.negativeNetShares.map((x) => `${x.label} ${fmt(x.amount)}원`).join(" · ");
+    const total =
+      data.negativeNetShares.length > 1
+        ? `, 합계 ${fmt(data.negativeNetShares.reduce((s, x) => s + x.amount, 0))}원`
+        : "";
+    const shared = data.negativeNetShareDistributed
+      ? ` 넘는 금액은 나머지 사람${data.negativeNetShareToCorporate ? "(영리법인 유증 포함)" : ""}에게 받은 순재산의 비율로 나눠 ⑥ 간접배부를 계산했습니다.`
+      : "";
+    const clause = netShareClause(data.deathDate);
+    const basis = clause
+      ? ""
+      : `${EXEMPTION.TAXPAYER_RATIO_PRE2001}은 각자가 받았거나 받을 재산의 비율에 따라 납부한다고만 정하고, `;
+    out.push({
+      key: "negative-net-share-note",
+      text: `채무·공과금·장례비 등 분담이 받은 재산(사전증여 제외)보다 큰 사람의 몫(${clause ? `${clause} — ` : ""}상속인별 과세가액 상당액에서 가산한 증여재산을 뺀 금액)은 0원으로 봤습니다 — 넘는 금액: ${who}${total}.${shared} ④·*1·*2 상속인별 금액은 넘는 금액을 빼기 전이라 상속인별 합이 합계와 다릅니다. ${basis}받은 순재산이 음수일 때를 정한 규정과 직접 해석례를 찾지 못했습니다(확인 필요).`,
     });
   }
 

@@ -1,0 +1,75 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { item, body, calc } from "./_r";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+const kid = { id: "k1", relation: "child", name: "딸", birthDate: "1970-05-05" };
+const kid2 = { id: "k2", relation: "child", name: "아들", birthDate: "1972-05-05" };
+const gs = { id: "gs", relation: "legatee", name: "손녀", birthDate: "1998-07-07", isGenerationSkipBeneficiary: true };
+const forest = (amt: number, who: string) => ({ ruleId: "inh_forest_burial", claimedAmount: amt, claimedAreaM2: 3000, heirAllocations: [{ heirId: who, amount: amt }] });
+const pub = (amt: number, who: string) => ({ ruleId: "inh_public_interest", claimedAmount: amt, heirAllocations: [{ heirId: who, amount: amt }] });
+const heritage = (id: string, amt: number, type: string, who: string) => item(id, "other", amt, { [who]: amt }, { culturalHeritageType: type });
+const corp = { id: "co", relation: "corporate", name: "주식회사", isForProfit: true, businessRegistrationNumber: "1234567890" };
+
+describe("03 분자 비과세", () => {
+  it("C1 딸 현금 15억 · 손녀 금양임야 1.5억뿐(비과세 1.5억 손녀 귀속) 2025-10-01", async () => {
+    await calc("C1", body("2025-10-01", [kid, gs], [item("a", "cash", 1.5e9, { k1: 1.5e9 }), item("f", "real_estate_land", 1.5e8, { gs: 1.5e8 })], [], { exemptions: [forest(1.5e8, "gs")] }));
+    await calc("C1-대조(임야·비과세 없음, 손녀 0)", body("2025-10-01", [kid, gs], [item("a", "cash", 1.5e9, { k1: 1.5e9 })]));
+  });
+  it("C2 2021-05-10 개시 · 손녀 천연기념물 8억(구 §12 비과세) · 딸 25억", async () => {
+    await calc("C2", body("2021-05-10", [kid, gs], [item("a", "cash", 2.5e9, { k1: 2.5e9 }), heritage("h", 8e8, "natural_monument", "gs")]));
+  });
+  it("C3 미성년 손녀 현금 19.9억 + 금양임야 1.5억 / 임야 없는 대조", async () => {
+    const m = { ...gs, birthDate: "2012-01-01" };
+    await calc("C3", body("2025-10-01", [kid, m], [item("a", "cash", 3.99e9, { k1: 2e9, gs: 1.99e9 }), item("f", "real_estate_land", 1.5e8, { gs: 1.5e8 })], [], { exemptions: [forest(1.5e8, "gs")] }));
+    await calc("C3-대조", body("2025-10-01", [kid, m], [item("a", "cash", 3.99e9, { k1: 2e9, gs: 1.99e9 })]));
+  });
+});
+describe("04 영리법인 문화유산", () => {
+  it("D1 딸 토지 20억 · 법인 유증 등록문화유산(1호) 5억 / 표시 끔", async () => {
+    const show = (x: any) => x && console.log("  배부:", JSON.stringify(Object.entries(x.r.heirAllocationResult?.perHeir ?? {}).map(([k, p]: any) => [k, p.computedTaxShare ?? p.computedTax, p.corporateBequestExemption, p.culturalDeferralShare, p.finalTax])));
+    show(await calc("D1 표시", body("2025-10-01", [kid, corp], [item("l", "real_estate_land", 2e9, { k1: 2e9 }), heritage("h", 5e8, "heritage_data", "co")])));
+    show(await calc("D1 표시끔", body("2025-10-01", [kid, corp], [item("l", "real_estate_land", 2e9, { k1: 2e9 }), item("h", "other", 5e8, { co: 5e8 })])));
+  });
+});
+describe("05 출연 × 문화유산", () => {
+  it("E1 아들은 박물관자료 6억만 받고 전액 출연(아들 귀속) · 딸 토지 20억 — 겹침이 입력상 명확", async () => {
+    await calc("E1 표시", body("2025-10-01", [kid, kid2], [item("l", "real_estate_land", 2e9, { k1: 2e9 }), heritage("h", 6e8, "museum", "k2")], [], { exemptions: [pub(6e8, "k2")] }));
+    await calc("E1 표시끔", body("2025-10-01", [kid, kid2], [item("l", "real_estate_land", 2e9, { k1: 2e9 }), item("h", "other", 6e8, { k2: 6e8 })], [], { exemptions: [pub(6e8, "k2")] }));
+  });
+  it("E2 딸이 토지 20억 + 박물관자료 6억, 출연 6억(딸 귀속) — 어느 재산을 출연했는지 입력에 없음", async () => {
+    await calc("E2", body("2025-10-01", [kid], [item("l", "real_estate_land", 2e9, { k1: 2e9 }), heritage("h", 6e8, "museum", "k1")], [], { exemptions: [pub(6e8, "k1")] }));
+  });
+});
+describe("06 상속포기 후순위 손자녀", () => {
+  it("F1 손자 단독 상속 18억, §24 2호 18억", async () => {
+    const e = [item("a", "cash", 1.8e9)];
+    await calc("F1 자녀로 입력", body("2025-10-01", [{ id: "x", relation: "child", name: "손자", birthDate: "1999-01-01" }], e, [], { ded: { heirWaiverAmount: 1.8e9 } }));
+    await calc("F1 기타+상속인", body("2025-10-01", [{ id: "x", relation: "other", name: "손자", birthDate: "1999-01-01", isHeir: true }], e, [], { ded: { heirWaiverAmount: 1.8e9 } }));
+    await calc("F1 자녀+할증플래그(화면에 없는 조합)", body("2025-10-01", [{ id: "x", relation: "child", name: "손자", birthDate: "1999-01-01", isGenerationSkipBeneficiary: true }], e, [], { ded: { heirWaiverAmount: 1.8e9 } }));
+    await calc("F1 수유자+할증", body("2025-10-01", [{ id: "x", relation: "legatee", name: "손자", birthDate: "1999-01-01", isGenerationSkipBeneficiary: true }], [item("a", "cash", 1.8e9, { x: 1.8e9 })], [], { ded: { heirWaiverAmount: 1.8e9 } }));
+  });
+});
+describe("07 유증 0 손녀 카드", () => {
+  it("G1 딸 현금 15억 전부 · 손녀 카드 유증 0 · 2022-08-01 증여 2억", async () => {
+    const gifts = [{ giftDate: "2022-08-01", giftAmount: 2e8, giftTaxPaid: 2e7, doneeId: "gs", isHeir: false, beneficiaryType: "legatee", doneeRelation: "lineal_descendant" }];
+    await calc("G1 카드", body("2025-10-01", [kid, gs], [item("a", "cash", 1.5e9, { k1: 1.5e9 })], gifts));
+    // 수동 행(수증자 미선택, 비상속인)
+    const manual = [{ giftDate: "2022-08-01", giftAmount: 2e8, giftTaxPaid: 2e7, isHeir: false, beneficiaryType: "legatee", doneeRelation: "lineal_descendant", doneeName: "손녀", doneeWasMinorAtGift: false }];
+    await calc("G1 수동행(카드 없음)", body("2025-10-01", [kid], [item("a", "cash", 1.5e9, { k1: 1.5e9 })], manual));
+    await calc("G1 카드·협의분할 미입력", body("2025-10-01", [kid, gs], [item("a", "cash", 1.5e9)], gifts));
+  });
+});
+describe("08 2016 미성년 20억 판정", () => {
+  it("H1 2016-09-01 / 2017-09-01 · 미성년 유증 19.5억 + 2014 증여 1억", async () => {
+    const m = { ...gs, birthDate: "2006-01-01" };
+    for (const d of ["2016-09-01", "2017-09-01"]) {
+      const gifts = [{ giftDate: "2014-10-01", giftAmount: 1e8, giftTaxPaid: 5e6, doneeId: "gs", isHeir: false, beneficiaryType: "legatee", doneeRelation: "lineal_descendant", doneeWasMinorAtGift: true }];
+      await calc("H1 " + d, body(d, [kid, m], [item("a", "cash", 3.95e9, { k1: 2e9, gs: 1.95e9 })], gifts));
+    }
+  });
+});

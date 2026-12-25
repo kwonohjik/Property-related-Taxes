@@ -47,6 +47,7 @@ export interface FarmingInheritanceInput {
   // ─ 영농 부정 §16⑭ (피상속인·상속인 모두 적용, 후계자 트랙 포함) ─
   /**
    * §16⑭1호 — 사업소득금액+총급여 3,700만 이상 과세기간 존재.
+   * 상속인별 평가(heirAssessments)를 켜면 이 값과 아래 2호는 **피상속인** 것으로 본다(상속인 것은 상속인별 값).
    * (2026.2.27 신설 §16⑭2호 분리 전 통합 필드였으나 이제 1호 전용으로 의미 축소)
    */
   hasDisqualifyingIncome?: boolean;
@@ -92,7 +93,7 @@ export interface FarmingInheritanceInput {
   /**
    * 상속인별 자격 평가 (선택). undefined 시 폼-수준 boolean을 모든 상속인에 동일 적용 (legacy).
    * 입력 시 deriveQualifiedHeirIds로 heirAssessments 중 자격 충족 상속인 자동 도출.
-   * 명시 qualifiedHeirIds와 함께 입력 시 heirAssessments 자동 도출이 우선 (단, 사용자 명시 보장 옵션은 미지원 — 별도 PR).
+   * 상속인 요건은 이 값(또는 명시 qualifiedHeirIds — 명시가 우선)으로만 판정하고 일괄 상속인 칸은 쓰지 않는다.
    */
   heirAssessments?: FarmingHeirAssessment[];
 
@@ -101,7 +102,7 @@ export interface FarmingInheritanceInput {
    * 자격 충족 상속인 ID 목록 (heirAllocations 연계).
    * - undefined: 모든 상속인 자격 충족 가정 (기존 동작 호환 — 전체 영농자산 합산)
    * - []: 명시 0건 — 자격자 없음 (영농상속재산가액 0)
-   * - [...]: 명시 자격자 — heirAllocations 중 본 ID 분배분만 합산
+   * - [...]: 명시 자격자 — heirAllocations 중 본 ID 분배분만 합산. 분배가 없는 자산은 본 ID의 법정상속분만
    *
    * 시행령 §16⑤ 본문: "법 제18의3제1항에서 '영농상속 재산가액'이란 다음 각 호의 구분에 따라
    * 제3항의 요건을 갖춘 상속인이 받거나 받을 상속재산의 가액을 말한다."
@@ -129,9 +130,9 @@ export interface FarmingDeductionDetail {
    * 결과 카드는 `detail.appliedLimit || 3_000_000_000` fallback 처리.
    */
   appliedLimit?: number;
-  /** 부록 A — heirAssessments 입력 시 자동 도출된 자격자 ID 수 (undefined 시 부록 A 미사용) */
+  /** 부록 A — heirAssessments 입력 시 적용한 자격자 수: 직접 지정이 있으면 그 인원, 없으면 자동 도출 (undefined 시 부록 A 미사용) */
   qualifiedHeirCount?: number;
-  /** 부록 A — heirAssessments 입력 시 전체 평가 대상 heir 수 */
+  /** 부록 A — heirAssessments 입력 시 전체 평가 대상 heir 수 (자격자를 직접 지정하면 없음) */
   totalHeirCount?: number;
   /**
    * v4.1.1 D8/14지점 ⑦ — §16②1호나 거주지 OR 자동 판정 결과 echo (옵션 C 산식 근거).

@@ -1,0 +1,67 @@
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { CHILD, SPOUSE, calc, cells, clickCalc, gotoStep, installFetch, land, sent } from "./harness";
+import { calculationRepository } from "@/lib/storage/calculation-repository";
+import { resumeCalculationRecord } from "@/lib/calc/history-resume-entry";
+import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
+beforeEach(async () => { installFetch(); sessionStorage.clear(); await calculationRepository.clearAll(); });
+afterEach(cleanup);
+const base = { deathDate: "2026-03-05", decedentName: "홍길동", decedentResidentNumber: "400505-1234567", heirs: [SPOUSE, CHILD] as never, estateItems: [land(5e9)] };
+const v = (k: string) => cells()[k]?.match(/(—|[\d,]+%?)$/)?.[0] ?? cells()[k];
+const waitFf9 = () => waitFor(() => { if (!document.querySelector("[data-testid='ff9-cover-section']")) throw new Error("대기"); }, { timeout: 20000 });
+describe("결과 뒤 수정", () => {
+  it("C1 결과 → 1단계 수정 칩 → 이름·거주구분 변경 → 서식 사라짐 → 재계산", async () => {
+    await calc(base);
+    console.log("C1 전", cells()["⑧"], v("㊶"));
+    for (const label of ["뒤로 가기", "다시 계산"]) {
+      const b = [...document.querySelectorAll("button")].find((x) => (x.textContent ?? "").includes(label))!;
+      await act(async () => { fireEvent.click(b); });
+      console.log(`C1 「${label}」 뒤 서식 칸 수`, Object.keys(cells()).length);
+      await gotoStep("공제·세액공제"); await clickCalc(); await waitFf9();
+    }
+    const chip = [...document.querySelectorAll("[data-testid='result-edit-steps'] button")][0] as HTMLElement;
+    await act(async () => { fireEvent.click(chip); });
+    console.log("C1 1단계 칩 뒤 서식 칸 수", Object.keys(cells()).length);
+    await act(async () => { fireEvent.change(screen.getByPlaceholderText("성명"), { target: { value: "박다른" } }); });
+    await act(async () => { fireEvent.click(screen.getByRole("radio", { name: /비거주자/ })); });
+    await gotoStep("공제·세액공제"); await clickCalc(); await waitFf9();
+    console.log("C1 후", cells()["⑧"], v("⑲"), v("㊶"), sent.at(-1)!.body.decedentType);
+    await calculationRepository.clearAll();
+  }, 90000);
+  it("C2 결과 저장 뒤 입력만 바꿔 임시저장 → 이력 레코드의 입력·결과", async () => {
+    await calc(base);
+    await waitFor(async () => { if (!(await calculationRepository.list({ taxType: "inheritance" })).length) throw new Error("대기"); }, { timeout: 8000 });
+    const chip = [...document.querySelectorAll("[data-testid='result-edit-steps'] button")][0] as HTMLElement;
+    await act(async () => { fireEvent.click(chip); });
+    await act(async () => { fireEvent.click(screen.getByRole("radio", { name: /비거주자/ })); });
+    const save = [...document.querySelectorAll("button")].find((x) => (x.textContent ?? "").includes("저장"))!;
+    await act(async () => { fireEvent.click(save); });
+    await new Promise((r) => setTimeout(r, 600));
+    const recs = await calculationRepository.list({ taxType: "inheritance" });
+    console.log("C2 건수", recs.length, "입력", recs[0].inputData.decedentType, "결과", (recs[0].resultData as { decedentType: string; finalTax: number }).decedentType, (recs[0].resultData as { finalTax: number }).finalTax);
+    cleanup();
+    await resumeCalculationRecord(recs[0], { push: () => {} } as never);
+    render(<InheritanceTaxForm />);
+    console.log("C2 복원 직후 서식 칸 수", Object.keys(cells()).length);
+    await gotoStep("공제·세액공제"); await clickCalc(); await waitFf9();
+    console.log("C2 복원 재계산", v("⑲"), v("㊶"));
+    await calculationRepository.clearAll();
+  }, 90000);
+  it("C3 새 칸이 없는 옛 이력(최소 키) 복원", async () => {
+    await calc({ deathDate: "2026-03-05", decedentType: "resident", heirs: [CHILD] as never, estateItems: [land(2e9)] });
+    console.log("C3", cells()["①"], cells()["⑧"], v("⑱"), v("㊶"), v("㊹"));
+  }, 60000);
+  it("C4 분납·물납·가산세 필드 왕복(기한 후·납부지연)", async () => {
+    await calc({ ...base, isFiledOnTime: false, lateFilingDate: "2026-10-20", applyLatePaymentPenalty: true, unpaidTax: "438,000,000", paymentDeadline: "2026-09-30", actualPaymentDate: "2026-10-20" });
+    const a = cells();
+    const recs = await waitFor(async () => { const r = await calculationRepository.list({ taxType: "inheritance" }); if (!r.some((x) => x.inputData.isFiledOnTime === false)) throw new Error("대기"); return r.filter((x) => x.inputData.isFiledOnTime === false); }, { timeout: 8000 });
+    cleanup(); await resumeCalculationRecord(recs[0], { push: () => {} } as never); render(<InheritanceTaxForm />);
+    await gotoStep("공제·세액공제"); await clickCalc(); await waitFf9();
+    const b = cells();
+    console.log("C4 ㊴", v("㊴"), "㊵", v("㊵"), "㊶", v("㊶"), "차이", Object.keys(a).filter((k) => a[k] !== b[k]), "본문 동일", JSON.stringify(sent[0].body) === JSON.stringify(sent[1].body));
+    await calculationRepository.clearAll();
+  }, 90000);
+});

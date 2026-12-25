@@ -158,6 +158,8 @@ export interface Heir {
    * 같은 substituteGroupId 멤버가 공유. UI 그룹 라벨("故 {name} 갈음")·신고서 표시에만 사용.
    */
   substituteAncestorName?: string;
+  /** 세대생략 수유자 카드에서 「대습상속」을 켜 바꾼 사람 — **화면 전용**(엔진 미사용). 대습상속인을 끄면 세대생략 수유자로 되돌린다. */
+  substituteFromLegatee?: boolean;
 
   /**
    * §27 미성년 여부 수동 override (3-state).

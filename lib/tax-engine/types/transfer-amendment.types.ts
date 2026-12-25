@@ -91,6 +91,8 @@ export interface AmendmentDetail {
    * 당초·정정 후 농특세가 모두 0이면 키가 없다.
    */
   ruralSurtax?: AmendmentRuralSurtaxDetail;
+  /** 납부지연가산세 끝일의 확인 필요 고지(소득세분·농특세분) — 엔진이 결과 `warnings`에 싣는다 */
+  latePaymentNotice?: string;
   steps: CalculationStep[];
 }
 

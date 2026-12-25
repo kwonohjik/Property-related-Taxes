@@ -117,6 +117,8 @@ export interface ParcelExpropriationParts {
     eligibleName: string;
     excludedName: string;
     clauseBasis?: PartClauseBasis;
+    /** 토지·건물을 나눈 묶음이면 `"split"`, 없으면 필지 묶음 */
+    unit?: "split";
   };
 }
 
@@ -190,8 +192,9 @@ export interface PublicExpropriationReductionResult {
 
 /** §77·§77의2·§77의3 — 감면대상이 자산의 일부(토지·건물 중 한 파트 · 필지 일부)로 한정됐을 때의 근거. */
 export interface ReductionPartWise {
-  eligiblePart: "land" | "building" | "parcels";
-  /** 다필지(`eligiblePart === "parcels"`) — 요건을 채운 파트의 키와 표시 이름(`excludedName`은 감면 제외 필지가 없으면 빈 문자열) */
+  /** `split` — §77의2·§77의3에서 토지·건물의 판정이 갈린 자산(내역은 다필지와 같은 `parcels` 칸에 싣는다) */
+  eligiblePart: "land" | "building" | "parcels" | "split";
+  /** 다필지·`split` — 요건을 채운 파트의 키와 표시 이름(`excludedName`은 감면 제외 필지가 없으면 빈 문자열) */
   parcels?: Pick<ParcelExpropriationParts["parcels"], "eligibleKeys" | "eligibleName" | "excludedName"> & {
     /** §77의3 — 필지마다 감면율(40%·25%)이 다르다. 감면율 오름차순이고 감면이 없는 필지는 싣지 않는다. */
     tiers?: ParcelReductionTier[];
@@ -554,29 +557,6 @@ export function buildPublicExpropriationParts(
       ...(buildingBasis ? { clauseBasis: buildingBasis } : {}),
     },
   };
-}
-
-/**
- * §77 감면소득이 토지·건물 중 **한 파트에만** 생기는 자산이면 그 파트(5B와 같은 판정). 아니면 `undefined`.
- *
- * 「소득세법」 §103② — 「감면소득금액이 있는 경우에는 그 감면소득금액 외의 양도소득금액에서 먼저 공제」한다. 파트별 세율
- * 계산의 파트 내부 기본공제 배분(`evaluateSplitPartTax`)이 이 순서를 따르게 하는 데 쓴다 — 세율 높은 파트부터 주면
- * 감면 파트가 공제를 먼저 받아 §90①의 C·D가 토지 자산 + 건물 자산 분리 신고와 갈린다(리뷰 #4, 90,000원).
- * 세액 계산(STEP 7)이 감면 계산보다 앞서므로 입력만으로 판정한다 — 단건·다건이 같은 술어를 쓴다.
- */
-export function publicExpropriationReducedPart(
-  input: Parameters<typeof buildPublicExpropriationParts>[0] & Pick<TransferTaxInput, "reductions" | "transferDate">,
-  splitDetail: SplitGainResult | undefined,
-): "land" | "building" | undefined {
-  const r = input.reductions?.find((x) => x.type === "public_expropriation");
-  if (!r || r.type !== "public_expropriation") return undefined;
-  if (r.cashCompensation + r.bondCompensation <= 0 || input.transferDate > PUBLIC_EXPROPRIATION_SUNSET) return undefined;
-  const parts = buildPublicExpropriationParts(input, splitDetail);
-  if (!parts) return undefined;
-  const acqCutoff = expropriationAcqCutoff(input.transferDate, r.businessApprovalDate);
-  const landOk = parts.land.acquisitionDate <= acqCutoff;
-  const buildingOk = parts.building.acquisitionDate <= acqCutoff;
-  return landOk === buildingOk ? undefined : landOk ? "land" : "building";
 }
 
 /** §77① 「사업인정고시일(고시 전 양도면 양도일)부터 소급하여 2년」이 되는 날 — 이날까지 취득한 토지등이 감면대상이다. */

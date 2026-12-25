@@ -1,0 +1,19 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { item, body, calc } from "./_r";
+const kid = { id: "k1", relation: "child", name: "딸", birthDate: "1970-05-05" };
+const corp = { id: "co", relation: "corporate", name: "법인", isForProfit: true, businessRegistrationNumber: "1234567890",
+  shareholders: [{ id: "h1", name: "딸", relation: "heir", shareRatio: 0.6, heirRef: "k1" }] };
+describe("㊲ 0 하한 위치", () => {
+  it("F ㉗ > 결정세액, ㊱ > 0, 무신고", async () => {
+    const gifts = [{ giftDate: "2021-03-01", giftAmount: 2.5e9, giftTaxPaid: 9.8e8, giftTaxBase: 2.45e9, doneeId: "k1", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }];
+    for (const [n, extra] of [["기한내", {}], ["무신고", { credit: { isFiledOnTime: false }, filingPenalty: { filingStatus: "none" } }]] as const) {
+      const x = await calc("F2 " + n, body("2025-10-01", [kid, corp], [item("h", "other", 2e9, { k1: 2e9 }, { culturalHeritageType: "designated" }), item("c", "cash", 1e8, { co: 1e8 })], gifts, extra));
+      if (x) console.log("  finalTax−㉗=", (x.r.finalTax - x.v["㉗"]).toLocaleString(), "검산 ㊲=", (Math.max(0, x.r.finalTax - x.v["㉗"]) + x.v["㊱"]).toLocaleString(), "㊶검산=", (x.v["㊲"] + x.v["㊴"] + (x.v["㊵"] ?? 0)).toLocaleString(), "㉕−㉘=", (x.v["㉕"] - x.v["㉘"]).toLocaleString());
+    }
+  });
+});

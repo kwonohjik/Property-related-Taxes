@@ -24,120 +24,138 @@ import { getAdjacentSigunguCodes } from "@/lib/geo/administrative-district-adjac
 // 영농 자격 평가
 // ============================================================
 
-/**
- * 영농상속공제 자격 평가 (§18의3 + 시행령 §16).
- *
- * KoreanLaw MCP 검증 2026-05-21:
- *   - §16②(피상속인 8년 종사·거주), §16③(상속인 2년·18세·후계자),
- *     §16⑭(영농 부정), §18의3⑥(조세포탈)
- *
- * 평가 순서:
- *   1. §18의3⑥ 조세포탈 → early return (다른 사유 평가 차단)
- *   2. §16⑭ 영농 부정 (소득세법 영농=personal 트랙 전용 — §16④/⑭은 §16②1호·§16③1호에만 적용)
- *   3. 피상속인 요건 (personal §16②1호 / corporate §16②2호)
- *   4. 후계자 트랙(isDesignatedSuccessor=true) → 18세·2년·거주 면제 후 return
- *   5. 상속인 요건 §16③ (개인/법인 분기)
- */
-export function evaluateFarmingEligibility(
-  input: FarmingInheritanceInput,
-  deathDate?: string,
-): FarmingEligibilityResult {
-  const reasons: string[] = [];
-
-  // 1. §18의3⑥ 조세포탈·회계부정 — 우선 배제 (단독 사유로 종결)
-  if (input.hasTaxFraudConviction) {
-    reasons.push("§18의3⑥ — 조세포탈·회계부정 형 확정 (공제 배제)");
-    return { eligible: false, reasons };
-  }
-
-  // 1-b. §16② 단서 — 영농상속 후 최대주주 사망 상속 (corporate 전용, F-9 2026-05-21)
+/** 단독으로 공제를 배제하는 사유 — 있으면 다른 요건을 보지 않는다 */
+function standaloneExclusion(input: FarmingInheritanceInput): string | undefined {
+  // §18의3⑥ 조세포탈·회계부정 — 우선 배제
+  if (input.hasTaxFraudConviction) return "§18의3⑥ — 조세포탈·회계부정 형 확정 (공제 배제)";
+  // §16② 단서 — 영농상속 후 최대주주 사망 상속 (corporate 전용, F-9 2026-05-21)
   // KoreanLaw MCP 검증: 시행령 §16② 단서 — "제2호에 해당하는 경우로서 영농상속이 이루어진 후에
   // 영농상속 당시 최대주주등에 해당하는 사람(영농상속을 받은 상속인은 제외한다)의 사망으로 상속이
   // 개시되는 경우는 적용하지 아니한다."
-  if (
-    input.type === "corporate" &&
-    input.isSecondaryAfterFarmingInheritance === true
-  ) {
+  if (input.type === "corporate" && input.isSecondaryAfterFarmingInheritance === true) {
+    return "§16② 단서 — 영농상속 후 최대주주 사망에 의한 상속 (적용 배제)";
+  }
+  return undefined;
+}
+
+/**
+ * §16⑭ 영농 부정 — 소득세법 영농(personal 트랙)에만 적용 (P-2).
+ * KoreanLaw 검증 2026-07-17: §16⑭은 §16④("직접 영농에 종사")를 수정하며, §16④/⑭은
+ *   §16②1호가목·§16③1호가목(소득세법 영농)에만 적용된다. 법인세법 영농(corporate,
+ *   §16②2호·§16③2호)은 "경영/기업 종사" 요건이라 결격소득(직접 종사 부정) 대상이 아니다.
+ * KoreanLaw 검증 2026-06-04: §16⑭1호 = 사업소득금액+총급여 3,700만 이상
+ *                             §16⑭2호 = 사업소득 총수입금액 소령§208⑤2호 기준 이상 (2026.2.27 신설)
+ *
+ * @param who 누구의 소득인지 — 상속인별 평가를 켠 경우의 일괄 칸은 「피상속인 」
+ */
+function disqualifyingReasons(
+  type: FarmingInheritanceInput["type"],
+  flags: Pick<FarmingInheritanceInput, "hasDisqualifyingIncome" | "hasDisqualifyingGrossReceipt">,
+  deathDate: string | undefined,
+  who: "" | "피상속인 " = "",
+): string[] {
+  if (type !== "personal") return [];
+  const reasons: string[] = [];
+  if (flags.hasDisqualifyingIncome === true) {
+    reasons.push(`§16⑭1호 — ${who}사업소득금액+총급여 3,700만원 이상 과세기간 (직접 종사 부정)`);
+  }
+  // §16⑭2호는 2026.2.27 신설 — 부칙: 영 시행일 이후 상속개시분부터 적용 (P-4).
+  //   구(舊) 상속에 소급 결격 금지. undefined=적용(legacy·엔진은 항상 deathDate 보유).
+  //   suggest G3(§16⑤ 담보채무 2026-02-27) 게이팅과 동일 컨벤션.
+  const grossReceiptEffective = deathDate === undefined || deathDate >= "2026-02-27";
+  if (grossReceiptEffective && flags.hasDisqualifyingGrossReceipt === true) {
     reasons.push(
-      "§16② 단서 — 영농상속 후 최대주주 사망에 의한 상속 (적용 배제)",
+      `§16⑭2호 — ${who}사업소득 총수입금액 소령§208⑤2호 기준 이상 과세기간 (직접 종사 부정, 2026.2.27 신설)`,
     );
-    return { eligible: false, reasons };
   }
+  return reasons;
+}
 
-  // 2. §16⑭ 영농 부정 — 소득세법 영농(personal 트랙)에만 적용 (P-2)
-  // KoreanLaw 검증 2026-07-17: §16⑭은 §16④("직접 영농에 종사")를 수정하며, §16④/⑭은
-  //   §16②1호가목·§16③1호가목(소득세법 영농)에만 적용된다. 법인세법 영농(corporate,
-  //   §16②2호·§16③2호)은 "경영/기업 종사" 요건이라 결격소득(직접 종사 부정) 대상이 아니다.
-  // KoreanLaw 검증 2026-06-04: §16⑭1호 = 사업소득금액+총급여 3,700만 이상
-  //                             §16⑭2호 = 사업소득 총수입금액 소령§208⑤2호 기준 이상 (2026.2.27 신설)
-  if (input.type === "personal") {
-    const disq1 = input.hasDisqualifyingIncome === true;
-    // §16⑭2호는 2026.2.27 신설 — 부칙: 영 시행일 이후 상속개시분부터 적용 (P-4).
-    //   구(舊) 상속에 소급 결격 금지. undefined=적용(legacy·엔진은 항상 deathDate 보유).
-    //   suggest G3(§16⑤ 담보채무 2026-02-27) 게이팅과 동일 컨벤션.
-    const disq2Effective = deathDate === undefined || deathDate >= "2026-02-27";
-    const disq2 = disq2Effective && input.hasDisqualifyingGrossReceipt === true;
-    if (disq1 || disq2) {
-      if (disq1 && disq2) {
-        reasons.push(
-          "§16⑭1호 — 사업소득금액+총급여 3,700만원 이상 과세기간 (직접 종사 부정)",
-        );
-        reasons.push(
-          "§16⑭2호 — 사업소득 총수입금액 소령§208⑤2호 기준 이상 과세기간 (직접 종사 부정, 2026.2.27 신설)",
-        );
-      } else if (disq1) {
-        reasons.push(
-          "§16⑭1호 — 사업소득금액+총급여 3,700만원 이상 과세기간 (직접 종사 부정)",
-        );
-      } else {
-        reasons.push(
-          "§16⑭2호 — 사업소득 총수입금액 소령§208⑤2호 기준 이상 과세기간 (직접 종사 부정, 2026.2.27 신설)",
-        );
-      }
-    }
+/** 피상속인 요건 §16② */
+function decedentReasons(input: FarmingInheritanceInput): string[] {
+  if (input.type === "corporate") {
+    return input.decedentCorporateMet
+      ? []
+      : ["§16②2호 — 피상속인 법인 8년 경영 + 최대주주 50%+ 미충족"];
   }
+  return [
+    ...(input.decedentEightYearFarming ? [] : ["§16②1호가 — 피상속인 8년 직접 영농 종사 미충족"]),
+    ...(input.decedentResidenceMet ? [] : ["§16②1호나 — 피상속인 거주지 미충족"]),
+  ];
+}
 
-  // 3. 피상속인 요건 §16②
-  if (input.type === "personal") {
-    if (!input.decedentEightYearFarming) {
-      reasons.push("§16②1호가 — 피상속인 8년 직접 영농 종사 미충족");
-    }
-    if (!input.decedentResidenceMet) {
-      reasons.push("§16②1호나 — 피상속인 거주지 미충족");
-    }
-  } else {
-    if (!input.decedentCorporateMet) {
-      reasons.push("§16②2호 — 피상속인 법인 8년 경영 + 최대주주 50%+ 미충족");
-    }
-  }
-
-  // 4. 후계자 트랙 — 18세·2년·거주 요건 면제
-  if (input.isDesignatedSuccessor === true) {
-    return { eligible: reasons.length === 0, reasons };
-  }
-
-  // 5. 상속인 요건 §16③
-  if (!input.heirIsAdult) {
+/** 상속인 요건 §16③ — 후계자는 18세·2년·거주 면제 */
+function heirReasons(
+  input: Pick<FarmingInheritanceInput, "type" | "decedentEarlyDeath">,
+  heir: Omit<FarmingHeirAssessment, "heirId">,
+): string[] {
+  if (heir.isDesignatedSuccessor === true) return [];
+  const reasons: string[] = [];
+  if (!heir.heirIsAdult) {
     reasons.push("§16③ — 상속인 18세 이상 미충족");
   }
   const skip2Year = input.decedentEarlyDeath === true;
-  if (!skip2Year && !input.heirTwoYearFarming) {
+  if (!skip2Year && !heir.heirTwoYearFarming) {
     reasons.push(
       input.type === "personal"
         ? "§16③1호가 — 상속인 2년 직접 영농 종사 미충족 (피상속인 65세 미만 사망 시 면제)"
         : "§16③2호가 — 상속인 2년 법인 종사 미충족",
     );
   }
-  if (input.type === "personal" && !input.heirResidenceMet) {
+  if (input.type === "personal" && !heir.heirResidenceMet) {
     reasons.push("§16③1호나 — 상속인 거주지 미충족");
   }
-  if (input.type === "corporate" && !input.heirCorporateOfficer) {
-    reasons.push(
-      "§16③2호나 — 상속인 신고기한 내 임원 + 2년 내 대표이사 미충족",
-    );
+  if (input.type === "corporate" && !heir.heirCorporateOfficer) {
+    reasons.push("§16③2호나 — 상속인 신고기한 내 임원 + 2년 내 대표이사 미충족");
   }
+  return reasons;
+}
 
-  return { eligible: reasons.length === 0, reasons };
+const toResult = (reasons: string[]): FarmingEligibilityResult => ({
+  eligible: reasons.length === 0,
+  reasons,
+});
+
+/**
+ * 영농상속공제 자격 평가 — 상속인 요건도 일괄 칸으로 보는 경우 (§18의3 + 시행령 §16).
+ *
+ * KoreanLaw MCP 검증 2026-05-21:
+ *   - §16②(피상속인 8년 종사·거주), §16③(상속인 2년·18세·후계자),
+ *     §16⑭(영농 부정), §18의3⑥(조세포탈)
+ *
+ * 순서: 단독 배제(§18의3⑥·§16② 단서) → §16⑭ 영농 부정 → 피상속인 요건 → 상속인 요건(후계자 면제).
+ * 상속인별 평가(`heirAssessments`)를 켠 경우의 최종 판정은 `evaluateFarmingForDeduction`.
+ */
+export function evaluateFarmingEligibility(
+  input: FarmingInheritanceInput,
+  deathDate?: string,
+): FarmingEligibilityResult {
+  const excluded = standaloneExclusion(input);
+  if (excluded) return toResult([excluded]);
+  return toResult([
+    ...disqualifyingReasons(input.type, input, deathDate),
+    ...decedentReasons(input),
+    ...heirReasons(input, input),
+  ]);
+}
+
+/**
+ * 상속인별 평가를 켰을 때 모든 상속인에게 공통인 사유 — 단독 배제 + 피상속인 §16⑭ + 피상속인 §16②.
+ * 일괄 칸의 §16⑭ 토글은 이때 피상속인 것으로 본다(「피상속인 또는 상속인」 — 상속인 것은 상속인별 카드).
+ */
+function commonReasonsForAssessments(
+  input: FarmingInheritanceInput,
+  deathDate?: string,
+): { reasons: string[]; standalone: boolean } {
+  const excluded = standaloneExclusion(input);
+  if (excluded) return { reasons: [excluded], standalone: true };
+  return {
+    reasons: [
+      ...disqualifyingReasons(input.type, input, deathDate, "피상속인 "),
+      ...decedentReasons(input),
+    ],
+    standalone: false,
+  };
 }
 
 /**
@@ -147,10 +165,7 @@ export function evaluateFarmingEligibility(
  *   - §16③ "상속인이 ... 요건을 충족하는 경우" — 상속인 단위 평가
  *   - §16⑭ "피상속인 또는 상속인" — 상속인별 결격소득 분리
  *
- * 흐름:
- *   1. 폼-수준 사유 (피상속인 8년·거주·법인 + §18의3⑥ + §16② 단서 + 피상속인 §16⑭) 전체 평가
- *      → 미충족이면 해당 heir 자동 미충족 (전체 자격 영향)
- *   2. 폼-수준 충족이면 heir-수준 사유 (18세·2년·거주·임원·후계자 트랙·결격소득) 평가
+ * 공통 사유(피상속인 등)가 있으면 모든 상속인이 미충족이고, 없으면 그 상속인의 요건만 본다.
  *
  * @param input    폼-수준 FarmingInheritanceInput
  * @param assessment 상속인별 평가 (heirAssessments 항목)
@@ -160,22 +175,32 @@ export function evaluateFarmingEligibilityForHeir(
   assessment: FarmingHeirAssessment,
   deathDate?: string,
 ): FarmingEligibilityResult {
-  // 폼-수준 사유 (피상속인 + §18의3⑥ + §16② 단서)를 동일 적용
-  // — heir.hasDisqualifyingIncome로 §16⑭ 평가 분리 (input.hasDisqualifyingIncome은 무시)
-  // — heir.isDesignatedSuccessor·heir.heirIsAdult·heirTwoYearFarming·heirResidenceMet·heirCorporateOfficer로 §16③ 평가 분리
-  const heirInput: FarmingInheritanceInput = {
-    ...input,
-    // §16⑭1호 — 상속인 단위 결격소득
-    hasDisqualifyingIncome: assessment.hasDisqualifyingIncome,
-    // §16⑭2호 — 상속인 단위 결격 총수입금액 (2026.2.27 신설)
-    hasDisqualifyingGrossReceipt: assessment.hasDisqualifyingGrossReceipt,
-    heirIsAdult: assessment.heirIsAdult,
-    heirTwoYearFarming: assessment.heirTwoYearFarming,
-    heirResidenceMet: assessment.heirResidenceMet,
-    heirCorporateOfficer: assessment.heirCorporateOfficer,
-    isDesignatedSuccessor: assessment.isDesignatedSuccessor,
-  };
-  return evaluateFarmingEligibility(heirInput, deathDate);
+  const common = commonReasonsForAssessments(input, deathDate);
+  if (common.standalone) return toResult(common.reasons);
+  return toResult([
+    ...disqualifyingReasons(input.type, assessment, deathDate),
+    ...common.reasons,
+    ...heirReasons(input, assessment),
+  ]);
+}
+
+/**
+ * 공제 여부 최종 판정 — `calcFarmingDeduction`과 입력 화면 미리보기가 함께 쓴다.
+ *   - 상속인별 평가를 켜면 공통 사유(피상속인 등)만 보고, 상속인 요건은 자격자 목록으로 본다.
+ *   - 자격자가 0명으로 정해지면 받을 상속인이 없으므로 공제하지 않는다(§16⑤ 본문).
+ */
+export function evaluateFarmingForDeduction(
+  input: FarmingInheritanceInput,
+  deathDate?: string,
+): FarmingEligibilityResult {
+  const base =
+    input.heirAssessments === undefined
+      ? evaluateFarmingEligibility(input, deathDate)
+      : toResult(commonReasonsForAssessments(input, deathDate).reasons);
+  if (!base.eligible) return base;
+  return resolveEffectiveQualifiedHeirIds(input, deathDate)?.length === 0
+    ? toResult(["자격 충족 상속인 0명 — 영농상속재산가액 0 (§16⑤ 본문)"])
+    : base;
 }
 
 /**
@@ -236,7 +261,7 @@ export function calcFarmingDeduction(
   detail: FarmingDeductionDetail;
 } {
   const evalResult: FarmingEligibilityResult = farming
-    ? evaluateFarmingEligibility(farming, deathDate)
+    ? evaluateFarmingForDeduction(farming, deathDate)
     : { eligible: true, reasons: [] };
   const evaluated = farming !== undefined;
   const safeAssetValue = Math.max(0, farmingAssetValue);
@@ -244,10 +269,12 @@ export function calcFarmingDeduction(
   const limit = resolveFarmingDeductionLimit(deathDate);
 
   // 부록 A — heirAssessments 입력 시 자격자 N명 / 전체 M명 메타 계산
-  const totalHeirCount = farming?.heirAssessments?.length;
+  //   직접 지정은 평가 목록 밖의 상속인도 고를 수 있어 「전체 M명」과 견주지 않는다
+  const totalHeirCount =
+    farming?.qualifiedHeirIds === undefined ? farming?.heirAssessments?.length : undefined;
   const qualifiedHeirCount =
     farming?.heirAssessments !== undefined
-      ? (deriveQualifiedHeirIds(farming, deathDate) ?? []).length
+      ? (resolveEffectiveQualifiedHeirIds(farming, deathDate) ?? []).length // 직접 지정이 있으면 그 인원
       : undefined;
 
   // v4.1.1 D8/14지점 ⑦ — type="personal"일 때만 거주지 OR echo 생성 (corporate 트랙은 §16②2호 거주지 요건 없음)

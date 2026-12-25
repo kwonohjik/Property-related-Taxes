@@ -10,6 +10,7 @@
  */
 import { finalizeTransferTax, buildTransferResultDetails } from "./transfer-tax-finalize";
 import { publicExpropriationPartWiseNotice } from "./public-expropriation-reduction";
+import { parcelReductionNotices } from "./transfer-tax-parcel-reduction-parts";
 import { resolveLTHDStartDate } from "./transfer-tax-lthd-start";
 import { UNSOLD_98_FLAT_RATE } from "./transfer-reductions/unsold-98-constants";
 import { surchargeClauseBeatenByShortTerm, surchargeReliefEcho } from "./transfer-tax-rate-clause";
@@ -138,6 +139,7 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
   // 5B — §77 「소급 2년 이전 취득」 요건을 토지·건물 파트별로 판정해 감면대상을 한 파트로 한정했으면 확인 필요 고지.
   const partWiseNotice = publicExpropriationPartWiseNotice(finalize.publicExpropriationDetail);
   if (partWiseNotice) warnings.push(partWiseNotice);
+  warnings.push(...parcelReductionNotices(finalize, finalize.reductionTypeApplied)); // §77의2·§77의3 — 토지·건물별 판정
   const {
     new993FinalResult,
     new99FinalResult,

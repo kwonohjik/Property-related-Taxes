@@ -23,6 +23,8 @@ import type { CarryoverTaxationDetail } from "./types/transfer-carryover.types";
 import type { TransferTaxAcquisitionOptions } from "./transfer-tax-acquisition-override";
 import { buildCalculatedTaxStep } from "./transfer-tax-split-rate";
 import { resolveSplitAwareTax } from "./transfer-tax-split-rate";
+import { resolveFavorableTax } from "./transfer-tax-104-5-after-reduction";
+import type { BasicOrder } from "./transfer-tax-104-5-after-reduction";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
 import { hasPartialNonBusinessLand } from "./transfer-tax-split-part-seeds";
 import { buildParcelRateParts } from "./transfer-tax-parcel-rate-parts";
@@ -181,7 +183,7 @@ export function handleMultiParcelBranch(
   const mpRatesDiffer = parcelRatesDiffer(mpResult.parcelResults, effectiveInput);
   // 한 필지 중 일부만 비사업용이면 §104⑤ 후단 파트 분리 — 일반 경로 STEP 7과 같은 함수·같은 몫(장특 차감 후 `netShare`)이다.
   // 종전에는 자산 단위 `calcTax`만 불러 «전체 누진 + 비사업용분 × 10%p»로 과대했다(5억/1억 · 80%: 122,620,000 — 비다필지 107,884,000).
-  const resolveMpTax = (clauseAfterReduction?: "aggregate" | "per_asset") => resolveSplitAwareTax({
+  const resolveMpTax = (choice: Parameters<Parameters<typeof resolveFavorableTax>[2]>[0]) => resolveSplitAwareTax({
     taxBase: mpTaxBase,
     transferIncome: mpTransferIncome,
     basicDeduction: mpBasicDeduction,
@@ -191,7 +193,7 @@ export function handleMultiParcelBranch(
     parsedRates,
     taxRateInput: withNblPartNetShare(effectiveInput, mpResult.nblPartLthd),
     multiHouseSurchargeResult,
-    clauseAfterReduction,
+    ...choice,
   });
   const reduceMp = (tax: ReturnType<typeof resolveMpTax>) => calcReductions(
     tax.calculatedTax,
@@ -216,18 +218,9 @@ export function handleMultiParcelBranch(
     undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로
     input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)
   );
-  let mpTaxResult = resolveMpTax();
-  let mpReductions = reduceMp(mpTaxResult);
-  // §104⑤ 본문 — 감면이 있으면 1호(합산 누진)·2호(자산별 합계) 중 감면세액을 뺀 세액이 더 큰 쪽의 산출세액이다.
-  const chosenBefore = mpTaxResult.splitPartDetail?.chosen;
-  if (chosenBefore && mpReductions.reductionAmount > 0) {
-    const tax = resolveMpTax(chosenBefore === "aggregate" ? "per_asset" : "aggregate");
-    const reductions = reduceMp(tax);
-    if (tax.calculatedTax - reductions.reductionAmount > mpTaxResult.calculatedTax - mpReductions.reductionAmount) {
-      mpTaxResult = tax;
-      mpReductions = reductions;
-    }
-  }
+  // 기본공제를 먼저 받을 필지를 바꿔 가며 끝까지 계산해 총 부담이 가장 작은 것을 쓴다.
+  const mpOrders: BasicOrder[] = [{}, ...(mpBasicDeduction > 0 && mpRateParts ? [...mpRateParts.map((_, basicFirstPart) => ({ basicFirstPart })), { reducedTiersDescending: true }] : [])];
+  const { tax: mpTaxResult, reductions: mpReductions } = resolveFavorableTax(input, mpOrders, resolveMpTax, reduceMp);
   steps.push(buildCalculatedTaxStep(mpTaxResult, mpTaxBase));
   const mpPartRateClauses = splitPartRateClauses(mpTaxResult.splitPartDetail);
   const {

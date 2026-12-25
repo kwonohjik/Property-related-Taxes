@@ -40,6 +40,7 @@ import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction"
 import {
   calcInheritanceGiftFilingPenalty,
   calcInheritanceGiftLatePayment,
+  inheritanceGiftPenaltyNotices,
 } from "./inheritance-gift-penalty";
 import { calcCulturalHeritageDeferral } from "./inheritance-cultural-heritage-deferral";
 import { netTaxAfterCulturalDeferral } from "./inheritance-cultural-heritage-deferral";
@@ -602,6 +603,7 @@ export function calcInheritanceTax(
   const latePaymentResult = calcInheritanceGiftLatePayment(
     input.filingPenalty ?? { filingStatus: "on_time" },
   );
+  allWarnings.push(...inheritanceGiftPenaltyNotices(filingPenaltyResult, latePaymentResult));
   const totalPenalty = filingPenaltyResult.filingPenalty + latePaymentResult.penalty;
 
   return {
