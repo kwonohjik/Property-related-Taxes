@@ -185,6 +185,7 @@ function calcMixedUseCore(
     laterLandExemptExcluded,
     extensionLandHeldTooShort,
     usageChangeCarve,
+    usageChangeNotices,
     surchargeDeemedOneHouseBy155,
     surchargeDeemedOneHouseSource,
     surchargeDeemedRestsOnInheritedExclusion, surchargeMergeRestsOnInheritedExclusion, surchargeDeemedRestsOnInventoryExclusion,
@@ -444,6 +445,7 @@ function calcMixedUseCore(
     isRentalResidence: rentalResidence?.deemed === true,
     warnings,
   });
+  lthdSpecialNotices.unshift(...usageChangeNotices); // SR1225-136 — 함께 양도 카드도 보유 기산 · 바꾼 부분 고지를 받는다
   // ⚠️ 상가분에는 `surchargeLthdExcluded`를 넘기지 않는다 — §104⑦의 대상은
   //    「주택(이에 딸린 토지 포함)」이라 상가건물·상가부수토지는 그 자산이 아니다.
   const splitCommercialPart = buildCommercialPart(commercialGainSplit, isUnregistered);

@@ -71,6 +71,7 @@ import { toAreaMicro } from "@/lib/tax-engine/area-limit";
 import { mixedUsageConversionOf } from "@/lib/tax-engine/transfer-amendment-2027";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { RENTAL_97_LTHD_IDS } from "@/lib/tax-engine/transfer-reductions/rental-97-router";
+import { minusAmounts, usageChangePartAmounts, usageConversionHousingCardFacts } from "./mixed-use-usage-change-cards";
 
 /** 상가분이 주택에서 갈라진 카드(land·building)에서 그 종류에 허용되지 않는 감면을 뺀다. 주택 카드·모르는 종류는 그대로. */
 function reductionsForCommercialCard(
@@ -93,6 +94,7 @@ export const MIXED_USE_PART_IDS = {
   commercialLandExcess: "mu-comm-land-excess",
   /** 주택 부분 증축으로 늘어난 한도 내 토지 중 상가 부수토지 몫 — 비과세 대상이 아니라 상가 토지로 과세한다(겸용 엔진 `exemptCommercialPartAsHouse`의 `extensionLandGain`). */
   commercialLandExtension: "mu-comm-land-ext",
+  housingLandUsageChange: "mu-house-land-chg", housingBuildingUsageChange: "mu-house-bld-chg", // SR1225-136 — 일부가 이미 주택이던 겸용에서 상가를 주택으로 바꾼 부분(`mixed-use-usage-change-cards.ts`)
 } as const;
 
 export function buildMixedUsePartCards(
@@ -408,17 +410,14 @@ export function buildMixedUsePartCards(
     };
   };
 
+  const changed = usageChangePartAmounts(hp, { acquisitionPrice: hp.landAcqPrice - nblA, expenses: hp.landAppraisalDed - nblE }); // SR1225-136 — 주택 카드에서 뺀다(아래 «바꾼 부분» 카드)
   const cards = [
     card(
       MIXED_USE_PART_IDS.housingLand,
       "주택 부수토지",
       "housing",
       false,
-      {
-        transferPrice: housingLandT,
-        acquisitionPrice: hp.landAcqPrice - nblA,
-        expenses: hp.landAppraisalDed - nblE,
-      },
+      minusAmounts({ transferPrice: housingLandT, acquisitionPrice: hp.landAcqPrice - nblA, expenses: hp.landAppraisalDed - nblE }, changed?.land),
       landAcqDate,
       {
         totalPropertyTransferPrice: housingTotal,
@@ -443,11 +442,7 @@ export function buildMixedUsePartCards(
       "주택 건물",
       "housing",
       true,
-      {
-        transferPrice: hp.buildingTransferPrice,
-        acquisitionPrice: hp.buildingAcqPrice,
-        expenses: hp.buildingAppraisalDed,
-      },
+      minusAmounts({ transferPrice: hp.buildingTransferPrice, acquisitionPrice: hp.buildingAcqPrice, expenses: hp.buildingAppraisalDed }, changed?.building),
       bldAcqDate,
       { totalPropertyTransferPrice: housingTotal },
     ),
@@ -507,6 +502,9 @@ export function buildMixedUsePartCards(
     ...(cExtT !== 0
       ? [card(MIXED_USE_PART_IDS.commercialLandExtension, "상가 부수토지(증축 증가분)", "land", false, { transferPrice: cExtT, acquisitionPrice: cExtA, expenses: cExtE }, landAcqDate, nonHousing)]
       : []),
+    // SR1225-136 — 주택 세율 · 취득일부터 표1(세대 축을 지워 비과세 · 표2 · 중과가 걸리지 않는다 — 단건 겸용 `buildHousingPart`의 `usageChangeCarve`와 같다)
+    ...(changed ? [card(MIXED_USE_PART_IDS.housingLandUsageChange, "주택 부수토지(상가에서 바꾼 부분)", "housing", false, changed.land, landAcqDate, nonHousing),
+      card(MIXED_USE_PART_IDS.housingBuildingUsageChange, "주택 건물(상가에서 바꾼 부분)", "housing", true, changed.building, bldAcqDate, nonHousing)] : []),
   ];
 
   /**
@@ -536,7 +534,8 @@ export function buildMixedUsePartCards(
    * 판정했을 때)만 주택 카드라 늦춰도 판정이 같다 — 대상에서 뺐다.
    */
   const buildingCard = cards.find((c) => c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingBuilding}#`))!;
-  const buildingStart = resolveBaseHoldingStartDate(buildingCard);
+  const conversionFacts = usageConversionHousingCardFacts(mixedAsset, companionEngine, transferDate); // SR1225-136 — 기산일 비교도 같은 사실로
+  const buildingStart = resolveBaseHoldingStartDate({ ...buildingCard, ...conversionFacts });
   const isCommercialCard = (c: TransferTaxItemInput) =>
     c.propertyId.startsWith(`${MIXED_USE_PART_IDS.commercialLand}#`) ||
     c.propertyId.startsWith(`${MIXED_USE_PART_IDS.commercialBuilding}#`);
@@ -573,20 +572,22 @@ export function buildMixedUsePartCards(
     const drop = (type: string) => RENTAL_97_LTHD_IDS.has(type) || (!isHousePart && type === "unsold_98_2");
     return c.reductions?.some((x) => drop(x.type)) ? { reductions: c.reductions.filter((x) => !drop(x.type)) } : {};
   };
+  const changedIds = [MIXED_USE_PART_IDS.housingLandUsageChange, MIXED_USE_PART_IDS.housingBuildingUsageChange].map((id) => `${id}#`);
   return cards.map((c) => {
     if (c.propertyType !== "housing") return c;
+    if (changedIds.some((p) => c.propertyId.startsWith(p))) return { ...c, ...(r.housingRatePartsSplit && c.propertyId.startsWith(changedIds[1]) ? {} : rateBasis) }; // SR1225-136 — 세율 기산만 주택 카드와 같게(SR1225-23 포함)
     /**
      * 「소득세법 시행령」 §154③ 본문은 「법 제89조제1항제3호를 적용할 때」 전부를 주택으로 본다 — 비과세 축 규정이다. 상가 카드는
      * 비과세 판정 때문에 주택 카드로 싣지만 세율은 상가 토지·건물 그대로(단건 겸용 `rateParts`의 `commercial_land`·`commercial_building`).
      * 종전엔 나중에 취득한 상가 토지(보유 2년 미만 — 비과세 제외)가 주택 단기세율(1년 미만 70%)을 받았다(정답 50%).
      */
-    if (isCommercialCard(c)) return { ...c, nonHousingForRate: true, ...rental97Card(c, false), ...laterLandOwnStart(c) };
+    if (isCommercialCard(c)) return { ...c, ...conversionFacts, nonHousingForRate: true, ...rental97Card(c, false), ...laterLandOwnStart(c) };
     const laterStart =
-      c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingLand}#`) && buildingStart > resolveBaseHoldingStartDate(c);
+      c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingLand}#`) && buildingStart > resolveBaseHoldingStartDate({ ...c, ...conversionFacts });
     const exemptionStart = laterStart ? { exemptionHoldingStartDate: buildingStart } : {};
     // SR1225-23 — 서브엔진이 토지·건물 세율을 갈랐으면 건물 카드는 건물 취득일부터 센다.
     const cardRateBasis = r.housingRatePartsSplit && c === buildingCard ? {} : rateBasis;
-    return { ...c, ...cardRateBasis, ...rental97Card(c, true), ...exemptionStart, ...laterLandOwnStart(c) };
+    return { ...c, ...conversionFacts, ...cardRateBasis, ...rental97Card(c, true), ...exemptionStart, ...laterLandOwnStart(c) };
   });
 }
 

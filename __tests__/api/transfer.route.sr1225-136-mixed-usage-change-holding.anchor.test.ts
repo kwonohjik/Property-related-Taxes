@@ -174,3 +174,51 @@ describe("SR1225-136 — 장기보유특별공제는 취득일부터(Q-54 (4)) �
     expect(count(r.warnings, LTHD_NOTICE)).toBe(1);
   });
 });
+
+/** 함께 양도(겸용 + 차익 0원 토지)와 지분 60/40으로 나눈 같은 물건 — 파트 카드 경로 */
+const withLand = (f: ReturnType<typeof mkForm>) =>
+  ({ ...f, assets: [...f.assets, LAND()], contractTotalPrice: String(Number(f.contractTotalPrice) + 100_000_000) }) as ReturnType<typeof mkForm>;
+const split6040 = (f: ReturnType<typeof mkForm>) =>
+  ({
+    ...f,
+    assets: [
+      { ...f.assets[0], ownershipNumerator: "60", ownershipDenominator: "100" },
+      { ...f.assets[0], ownershipNumerator: "40", ownershipDenominator: "100", assetId: "asset-2b" },
+    ],
+  }) as ReturnType<typeof mkForm>;
+
+describe("SR1225-136 커밋 4 — 함께 양도 · 지분 카드가 단건과 같은 결론을 낸다", () => {
+  it.each<[string, () => ReturnType<typeof mkForm>, number, number]>([
+    // [시료, 폼, 단건 = 함께 양도, 지분 60/40(카드 금액 절사로 단건과 1~2원 다를 수 있다 — 종전 「1세대 아님」 대조도 같은 크기)]
+    ["부산 전부 상가 · 용도변경 2026-01-10", () => busan("2026-01-10"), 93_507_759, 93_507_760],
+    ["부산 전부 상가 · 용도변경 2023-01-10(회귀)", () => busan("2023-01-10"), 0, 0],
+    ["강남 신규주택 2025-02-01 — §155① 불성립 → 중과", () => gangnam("2026-01-10", "2025-02-01"), 217_704_448, 217_704_448],
+    ["강남 신규주택 2023-06-20 · 용도변경 2023-07-10", () => gangnam("2023-07-10", "2023-06-20"), 217_704_448, 217_704_448],
+    ["강남 용도변경 2022-01-10 · 신규주택 2024-06-01(회귀)", () => gangnam("2022-01-10", "2024-06-01", { residencePeriodMonthsAsset: "30" }), 0, 0],
+    ["강남 1주택 · 용도변경일 조정 · 거주 12개월", () => mkForm({ assets: [C2H("2023-01-10", { residencePeriodMonthsAsset: "12" })], n: 0 }), 93_507_759, 93_507_760],
+    ["대구 수성 · 용도변경 2026-03-02", () => mkForm({ assets: [C2H("2026-03-02", DAEGU)], n: 0, form: NOT_REGULATED, transferDate: "2026-09-15" }), 80_054_521, 80_054_522],
+    ["부산 일부 주택 · 용도변경 2026-01-10 — 바꾼 부분 카드", () => busan("2026-01-10", PART), 68_867_097, 68_867_098],
+    ["부산 일부 주택 · 2024-02-28 양도", () => mkForm({ assets: [C2H("2023-01-10", { ...BUSAN, ...PART })], n: 0, form: NOT_REGULATED, transferDate: "2024-02-28" }), 75_953_183, 75_953_185],
+    ["강남 일부 주택 · 용도변경일 조정 · 거주 12개월", () => mkForm({ assets: [C2H("2023-01-10", { ...PART, residencePeriodMonthsAsset: "12" })], n: 0 }), 68_867_097, 68_867_098],
+    ["부산 일부 주택 18억 — 당초 주택분 12억원 이하", () => busan("2026-01-10", { ...PART, actualSalePrice: "1800000000" }), 130_335_178, 130_335_180],
+  ])("%s", async (_l, f, tax, shareTax) => {
+    const form = f();
+    expect((await run(form)).tax).toBe(tax);
+    expect((await run(withLand(form))).tax).toBe(tax);
+    expect((await run(split6040(form))).tax).toBe(shareTax);
+  });
+
+  // 표지(`mixedPartUsageConversion`)를 빼면 카드가 §95⑤(상가 7년 표1 14% + 주택 4년 표2 16% + 거주 12% = 42%)로 계산해 52,935,453이 된다(실측)
+  it("2025.1.1. 이후 양도 · 30억 · 거주 36개월 — 카드도 §95⑤ 혼합 공제율을 걸지 않고 취득일부터 표2 52%(단건과 같다)", async () => {
+    const form = busan("2022-01-10", { actualSalePrice: "3000000000", residencePeriodMonthsAsset: "36" });
+    const single = await run(form);
+    expect(single.result.housingPart.longTermDeductionRate).toBe(0.52);
+    expect(single.tax).toBe(34_795_690);
+    expect((await run(withLand(form))).tax).toBe(34_795_690);
+  });
+
+  it("함께 양도 결과에도 보유 기산 · 바꾼 부분 고지가 한 번씩 실린다", async () => {
+    expect(count((await run(withLand(busan("2026-01-10")))).warnings, HOLDING_NOTICE)).toBe(1);
+    expect(count((await run(withLand(busan("2026-01-10", PART)))).warnings, CARVE_NOTICE)).toBe(1);
+  });
+});

@@ -811,6 +811,12 @@ export interface TransferTaxInput {
    */
   nonHousingForRate?: boolean;
   /**
+   * [엔진 내부] SR1225-136 — 겸용주택 파트 카드(취득 때 전부 상가였던 건물)의 `nonHousingToHousingConversion`은 1세대1주택 비과세 판정
+   * (보유 기산 · 거주 「취득 당시」 · §155① 순서)에만 쓰고, 「소득세법」 §95⑤ 혼합 공제율은 걸지 않는다 — 단건 겸용과 같다(결정 Q-54 (4) — 장특은 취득일부터).
+   * 사용자 입력 필드가 아니다(`mixed-use-usage-change-cards.ts`가 주입).
+   */
+  mixedPartUsageConversion?: boolean;
+  /**
    * [엔진 내부] 「소득세법」 §95④ **후단** — 가업상속공제가 적용된 **비율에 해당하는 자산**의
    * LTHD 보유기간을 피상속인 취득일부터 기산한다.
    *

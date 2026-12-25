@@ -317,6 +317,7 @@ export function calcLongTermHoldingDeduction(
   //    — 진입하지 못하면 아래 L-3이 §159의4 축(`useTable2`)으로 표2를 적용한다.
   if (
     input.nonHousingToHousingConversion &&
+    !input.mixedPartUsageConversion && // SR1225-136 — 겸용 파트 카드는 취득일부터(단건 겸용과 같다)
     input.transferDate >= LTHD_CONVERSION_95_5_CUTOFF &&
     isOneHouseSingle &&
     meetsTable2ResidenceRequirement(input, table2ResidenceYears) &&

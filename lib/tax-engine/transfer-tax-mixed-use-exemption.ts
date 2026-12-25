@@ -130,6 +130,8 @@ export function judgeMixedUseOneHouseExemption(
   extensionLandHeldTooShort: boolean;
   /** SR1225-136 — 일부가 이미 주택이던 겸용의 바꾼 부분을 비과세에서 뗀다(`buildHousingPart`). 떼지 않으면 undefined. */
   usageChangeCarve: { changedArea: number; residentialFloorArea: number } | undefined;
+  /** SR1225-136 — 보유 기산 · 바꾼 부분 고지(`warnings`에도 있다). 함께 양도 카드가 결과 경고로 옮긴다. */
+  usageChangeNotices: string[];
   /** §89② 판정(E-7) — `article89Clause2Facts` 미전달이면 undefined(판정하지 않음). */
   article89Clause2: Article89Clause2Result | undefined;
   new994Detail: New994Result | undefined;
@@ -621,13 +623,13 @@ export function judgeMixedUseOneHouseExemption(
     changedPartUnmet && usageChange?.shape === "partial"
       ? { changedArea: usageChange.changedArea, residentialFloorArea: asset.residentialFloorArea }
       : undefined;
-  if (usageChange && isOneHouseholdForHouseCount) {
-    warnings.push(
-      ...mixedUsageChangeNotices({
-        change: usageChange, transferDate, residentialFloorArea: asset.residentialFloorArea, carved: usageChangeCarve !== undefined, changedPartUnmet, isOneHouseExempt,
-      }),
-    );
-  }
+  const usageChangeNotices =
+    usageChange && isOneHouseholdForHouseCount
+      ? mixedUsageChangeNotices({
+          change: usageChange, transferDate, residentialFloorArea: asset.residentialFloorArea, carved: usageChangeCarve !== undefined, changedPartUnmet, isOneHouseExempt,
+        })
+      : [];
+  warnings.push(...usageChangeNotices);
 
   /**
    * 중과 배제 ① 요소 — 단건 `resolveSurchargeDeemedOneHouseDetail`과 같은 순서·같은 술어(E-7)(`transfer-tax-mixed-use-surcharge-deemed.ts`).
@@ -694,6 +696,7 @@ export function judgeMixedUseOneHouseExemption(
     laterLandExemptExcluded,
     extensionLandHeldTooShort,
     usageChangeCarve,
+    usageChangeNotices,
     ...surchargeDeemed,
     article89Clause2,
     new994Detail: mixedNew994Detail,

@@ -114,11 +114,15 @@ export function assembleMixedHousingPart(args: {
     warnings.push(highValueExcessRulingNoticeText(transferDate, laterLandExemptExcluded));
   }
   // SR1225-136 — 12억원 판정 가액 · 안분 범위(추가 결정 5) · §95⑤ 혼합 공제율 미적용(Q-54 (4)) 확인 필요
-  if (args.usageChangeCarve && isOneHouseExempt && !housingPart.isExempt) warnings.push(MIXED_USAGE_CHANGE_HIGH_VALUE_NOTICE);
-  const conversionLthdNotice = args.usageChangeCarve
-    ? undefined
-    : mixedConversionLthdNotice(resolveMixedUsageChange(asset), transferDate, isOneHouseExempt && !housingPart.isExempt && housingPart.longTermDeductionTable === 2);
-  if (conversionLthdNotice) warnings.push(conversionLthdNotice);
+  //   함께 양도 카드도 같은 배열(`lthdSpecialNotices`)로 받는다.
+  const usageChangeNotices = [
+    ...(args.usageChangeCarve && isOneHouseExempt && !housingPart.isExempt ? [MIXED_USAGE_CHANGE_HIGH_VALUE_NOTICE] : []),
+    ...(args.usageChangeCarve
+      ? []
+      : [mixedConversionLthdNotice(resolveMixedUsageChange(asset), transferDate, isOneHouseExempt && !housingPart.isExempt && housingPart.longTermDeductionTable === 2)]),
+  ].filter((n): n is string => n !== undefined);
+  warnings.push(...usageChangeNotices);
+  lthdSpecialNotices.push(...usageChangeNotices);
   // 기본통칙 95-0…1 — 토지분 공제율이 토지 자신의 보유연수 값과 달라졌을 때만 고지한다(일반 분리취득 경로와 같은 문구·조건). 비과세면 장특이 없다.
   const landAppurtenant = housingPart.appurtenantLthd;
   if (landAppurtenant?.changedFromOwnYears && !housingPart.isExempt) {

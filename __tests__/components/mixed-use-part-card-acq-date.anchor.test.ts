@@ -27,15 +27,17 @@ describe("겸용 파트 카드 취득일 — 토지 파트는 토지 취득일, 
     MIXED_USE_PART_IDS.nonBusinessLand,
     MIXED_USE_PART_IDS.commercialLandExcess,
     MIXED_USE_PART_IDS.commercialLandExtension,
+    MIXED_USE_PART_IDS.housingLandUsageChange, // SR1225-136
   ];
   it.each(LAND)("%s#primary → 토지 취득일", (id) => {
     expect(getAcqDateForCard(asset, `${id}#primary`)).toBe("2015-03-01");
   });
-  it.each([MIXED_USE_PART_IDS.housingBuilding, MIXED_USE_PART_IDS.commercialBuilding])("%s#primary → 건물 취득일", (id) => {
+  const BUILDINGS = [MIXED_USE_PART_IDS.housingBuilding, MIXED_USE_PART_IDS.commercialBuilding, MIXED_USE_PART_IDS.housingBuildingUsageChange];
+  it.each(BUILDINGS)("%s#primary → 건물 취득일", (id) => {
     expect(getAcqDateForCard(asset, `${id}#primary`)).toBe("2023-09-01");
   });
-  it("모든 토지 파트 카드 id를 열거한다(새 카드가 생기면 이 목록과 MIXED_USE_PART_IDS를 함께 본다) — 건물 2종 외 전부 토지", () => {
-    const buildings = new Set<string>([MIXED_USE_PART_IDS.housingBuilding, MIXED_USE_PART_IDS.commercialBuilding]);
+  it("모든 토지 파트 카드 id를 열거한다(새 카드가 생기면 이 목록과 MIXED_USE_PART_IDS를 함께 본다) — 건물 3종 외 전부 토지", () => {
+    const buildings = new Set<string>(BUILDINGS);
     const landIds = Object.values(MIXED_USE_PART_IDS).filter((id) => !buildings.has(id));
     expect([...landIds].sort()).toEqual([...LAND].sort());
   });
