@@ -159,16 +159,8 @@ export function runSuccessorMember(
   const lthdRate = lthdSplit.total;
   const lthdAmount = gain > 0 && lthdRate > 0 ? applyLthdToGain(gain, lthdRate) : 0;
 
-  // ─ Step 4: 세율 라벨 (보유기간 기준 — UI/anchor 검증용) ─
+  // ─ Step 4: 단기세율 구간 표지 — 적용 세율은 결과의 `appliedRate` · `rateClause`가 말한다(SR1225-39 — 보유 개월만 본 라벨은 중과 · 2021.6.1. 전 세율과 어긋났다) ─
   const totalMonthsForRate = holdingPeriod.years * 12 + holdingPeriod.months;
-  const rateLabel: NonNullable<
-    RedevelopmentResult["successorMemberDetail"]
-  >["rateLabel"] =
-    totalMonthsForRate < 12
-      ? "1년 미만 70% (§104①3호 주택 본문)"
-      : totalMonthsForRate < 24
-        ? "1년 이상 2년 미만 60% (§104①2호 주택)"
-        : "기본누진세율 (§55·§104①1호)";
 
   // ─ Step 5: RedevelopmentBranchDetail 3분기 (preApproval·settlement = 0 fill) ─
   const zeroBranch: RedevelopmentBranchDetail = {
@@ -232,7 +224,6 @@ export function runSuccessorMember(
       holdingDaysFromCompletion:
         holdingPeriod.years * 365 + holdingPeriod.months * 30 + holdingPeriod.days, // approx
       shortTermRateApplied: totalMonthsForRate < 24,
-      rateLabel,
       acquisitionMethod: estimate?.method ?? "actual",
       ...(estimate && estimated
         ? {

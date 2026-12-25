@@ -795,11 +795,6 @@ export interface RedevelopmentResult {
     holdingDaysFromCompletion: number;
     /** 단기세율 적용 여부 (보유 < 24개월) */
     shortTermRateApplied: boolean;
-    /** 결과 카드 표시용 세율 라벨 */
-    rateLabel:
-      | "1년 미만 70% (§104①3호 주택 본문)"
-      | "1년 이상 2년 미만 60% (§104①2호 주택)"
-      | "기본누진세율 (§55·§104①1호)";
     /** 취득가액 산정 방식 — 매매 승계만 추계 3종(계획서 redev-successor-apt-estimate Q-1 a) */
     acquisitionMethod?: "actual" | "appraisal" | "salesCase" | "converted";
     /** 추계 — 개산공제(§163⑥ · 사용승인일 당시 기준시가 × 율 · 지분 축소 후) */

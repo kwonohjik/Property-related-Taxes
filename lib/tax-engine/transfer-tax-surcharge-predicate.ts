@@ -84,6 +84,14 @@ export const SURCHARGE_SUBJECT_PROPERTY_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * 결과에 중과 판정 상세 · 한시 유예 근거 · 기산일 근거를 싣는 자산인가(SR1225-37) — §104⑦의 양도 대상과, 짝 주택의 판정을 따르는 부수토지 카드.
+ * 조합원입주권 · 분양권을 양도하면 세대 주택 수 판정(`multiHouseSurchargeEvaluation`)은 다건 재계산이 읽으므로 남기지만, 이 자산에 걸 중과도 유예도 없어 근거를 싣지 않는다.
+ */
+export function showsSurchargeJudgment(input: Pick<TransferTaxInput, "propertyType" | "oneHouseUnitRole" | "appurtenantHouseVerdict" | "transferDate">): boolean {
+  return SURCHARGE_SUBJECT_PROPERTY_TYPES.has(input.propertyType) || appurtenantCardHouseSurcharge(input) !== undefined;
+}
+
+/**
  * `houses[]` 정밀 판정이 **없을 때만** 원시 플래그(조정지역·주택수)로 중과를 추정할 자산 종류.
  *
  * `SURCHARGE_SUBJECT_PROPERTY_TYPES`의 부분집합이며 `mixed-use-house`가 빠져 있다 — 겸용주택은
@@ -312,8 +320,9 @@ export function resolveSurchargeApplication(
 
   const surchargeTypeKey = effectiveHouseCount >= 3 ? "multi_house_3plus" : "multi_house_2";
 
+  // SR1225-37 — 정밀 갈래에도 자산 게이트를 건다. 권리 양도는 유예할 중과가 없어 「한시 유예」 결과가 되면 안 된다.
   const isSuspended = multiHouseSurchargeResult
-    ? multiHouseSurchargeResult.isSurchargeSuspended
+    ? isSubjectAsset && multiHouseSurchargeResult.isSurchargeSuspended
     : isSurchargeCase
       ? // 12의2 본문 「법 제95조제4항에 따른 보유기간이 2년 이상인 주택」 — 정밀 경로(`multi-house-surcharge-exclusion.ts`)와 같은 요건.
         //   종전 fallback은 양도일 창만 봐 보유 1~2년 양도도 한시배제해 §104⑦ 비교과세가 빠졌다. 취득일이 없는 호출(겸용 자산별 fallback)은 종전 그대로다.
@@ -336,14 +345,14 @@ export function resolveSurchargeApplication(
       ? { reliefHouse: resolveSurchargeReliefAnswer(input.transferDate, input.surchargeReliefHouse, input.filedFrom2027) }
       : {}),
     ...(multiHouseSurchargeResult
-      ? multiHouseSurchargeResult.rateSurchargeStatutoryExcluded
+      ? isSubjectAsset && multiHouseSurchargeResult.rateSurchargeStatutoryExcluded
         ? { rateSurchargeStatutoryExcluded: true }
         : {}
       : fallbackRateStatutoryExcluded
         ? { rateSurchargeStatutoryExcluded: true }
         : {}),
     ...(multiHouseSurchargeResult
-      ? multiHouseSurchargeResult.crisisOriginBar
+      ? isSubjectAsset && multiHouseSurchargeResult.crisisOriginBar
         ? { crisisOriginBar: multiHouseSurchargeResult.crisisOriginBar }
         : {}
       : fallbackCrisis?.bar

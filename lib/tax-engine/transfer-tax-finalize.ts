@@ -71,6 +71,7 @@ import { resolveLTHDStartDate } from "./transfer-tax-lthd-start"; // 로컬 사�
 import type { AmendmentDetail } from "./types/transfer-amendment.types";
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
 import { appliedConversionStdPrice } from "./transfer-tax-expropriation-valuation";
+import { showsSurchargeJudgment } from "./transfer-tax-surcharge-predicate";
 
 // `resolveSplitBuildingPenaltyAxis`는 `transfer-tax-building-penalty.ts`로 옮겼다(손실 경로와 공유) — 종전 import 경로 보존용 재수출.
 export { resolveSplitBuildingPenaltyAxis } from "./transfer-tax-building-penalty";
@@ -544,6 +545,8 @@ export { resolveLTHDStartDate, getEffectiveAcquisitionDate } from "./transfer-ta
  * 선언되지 않은 변수(cbStep·splitDetail 등)는 호출측에서 ctx에 생략하면 undefined로 처리된다.
  */
 export function buildTransferResultDetails(ctx: {
+  /** 양도 자산 — 권리 양도면 중과 판정 상세 · 유예 근거를 싣지 않는다(SR1225-37) */
+  asset: Parameters<typeof showsSurchargeJudgment>[0];
   multiHouseSurchargeResult?: MultiHouseSurchargeResult;
   nonBusinessLandJudgment?: NonBusinessLandJudgment;
   pre1990LandResult?: Pre1990LandValuationResult;
@@ -575,14 +578,13 @@ export function buildTransferResultDetails(ctx: {
   | "surchargeSuspensionDeadline"
   | "surchargeSuspensionClause"
 > {
+  const surcharge = showsSurchargeJudgment(ctx.asset) ? ctx.multiHouseSurchargeResult : undefined;
   return {
-    multiHouseSurchargeDetail: ctx.multiHouseSurchargeResult
-      ? buildMultiHouseSurchargeDetail(ctx.multiHouseSurchargeResult)
-      : undefined,
+    multiHouseSurchargeDetail: surcharge ? buildMultiHouseSurchargeDetail(surcharge) : undefined,
     // ⑦ echo — 중과 유예 근거 목(가/나/다)·양도기한 (§167의3①12의2 나·다목 UI 표시용)
-    surchargeSuspensionBasis: ctx.multiHouseSurchargeResult?.surchargeSuspensionBasis,
-    surchargeSuspensionDeadline: ctx.multiHouseSurchargeResult?.surchargeSuspensionDeadline,
-    surchargeSuspensionClause: ctx.multiHouseSurchargeResult?.surchargeSuspensionClause,
+    surchargeSuspensionBasis: surcharge?.surchargeSuspensionBasis,
+    surchargeSuspensionDeadline: surcharge?.surchargeSuspensionDeadline,
+    surchargeSuspensionClause: surcharge?.surchargeSuspensionClause,
     nonBusinessLandJudgmentDetail: ctx.nonBusinessLandJudgment,
     pre1990LandValuationDetail: ctx.pre1990LandResult,
     carryoverTaxationDetail: ctx.carryoverDetail,
@@ -734,6 +736,7 @@ export function buildExemptEarlyResult(p: {
     totalTax: 0,
     steps: p.steps,
     ...buildTransferResultDetails({
+      asset: p.effectiveInput,
       multiHouseSurchargeResult: p.multiHouseSurchargeResult,
       nonBusinessLandJudgment: p.nonBusinessLandJudgment,
       pre1990LandResult: p.pre1990LandResult,
