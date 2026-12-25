@@ -61,6 +61,7 @@ export {
   deriveQualifiedHeirIds,
   resolveEffectiveQualifiedHeirIds,
   calcFarmingDeduction,
+  isHeirIncomeTestExempt,
 } from "./inheritance-farming-deduction";
 
 // ============================================================

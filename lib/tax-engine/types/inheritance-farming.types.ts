@@ -20,7 +20,7 @@ export interface FarmingInheritanceInput {
   type: "personal" | "corporate";
 
   // ─ 피상속인 요건 (§16②) ─
-  /** 8년 이상 직접 영농 종사 (질병·수용 1년 인정) — §16②1호가 (personal 전용) */
+  /** 8년 이상 직접 영농 종사 (질병 요양 기간 전부 · 수용등 1년 이내는 종사 기간) — §16②1호가 (personal 전용) */
   decedentEightYearFarming: boolean;
   /** 거주지 충족 (자산 유형별 분기) — §16②1호나 (personal 전용) */
   decedentResidenceMet: boolean;
@@ -34,17 +34,18 @@ export interface FarmingInheritanceInput {
   heirTwoYearFarming: boolean;
   /** 거주지 충족 (personal 전용) */
   heirResidenceMet: boolean;
-  /** 피상속인 65세 미만 사망 or 천재지변·인재 사망 (상속인 2년 요건 면제) */
+  /** 피상속인 65세 이전 사망 or 천재지변·인재 사망 (상속인 2년 요건 면제) */
   decedentEarlyDeath?: boolean;
   /** [법인] 신고기한 내 임원 + 2년 내 대표이사 취임 예정 — §16③2호나 */
   heirCorporateOfficer?: boolean;
   /**
    * 후계자 트랙 — 재정경제부령 영농·영어·임업후계자 자격 (§16③ 본문 후단).
-   * true 시 18세·2년·거주 요건 면제. 단 피상속인 요건·§16⑭·§18의3⑥은 적용.
+   * true 시 18세·2년·거주 요건 면제. 단 피상속인 요건·§18의3⑥은 적용.
+   * 2016.2.5. 이후 상속은 후계자 본인의 §16⑭(직접 종사 부정)을 보지 않는다 — `isHeirIncomeTestExempt`.
    */
   isDesignatedSuccessor?: boolean;
 
-  // ─ 영농 부정 §16⑭ (피상속인·상속인 모두 적용, 후계자 트랙 포함) ─
+  // ─ 영농 부정 §16⑭ (직접 종사 요건이 있는 사람에게만 — 피상속인, 2년 종사 요건을 지는 상속인) ─
   /**
    * §16⑭1호 — 사업소득금액+총급여 3,700만 이상 과세기간 존재.
    * 상속인별 평가(heirAssessments)를 켜면 이 값과 아래 2호는 **피상속인** 것으로 본다(상속인 것은 상속인별 값).
@@ -165,7 +166,7 @@ export interface FarmingHeirAssessment {
   heirId: string;
   /** 18세 이상 — 상속인 단위 */
   heirIsAdult: boolean;
-  /** 2년 직접 영농 종사 — 상속인 단위 (피상속인 65세 미만 사망 시 면제는 farming 폼-수준 decedentEarlyDeath로 일괄) */
+  /** 2년 직접 영농 종사 — 상속인 단위 (피상속인 65세 이전 사망 시 면제는 farming 폼-수준 decedentEarlyDeath로 일괄) */
   heirTwoYearFarming: boolean;
   /** 거주지 충족 (personal 전용) — 상속인 단위 */
   heirResidenceMet: boolean;

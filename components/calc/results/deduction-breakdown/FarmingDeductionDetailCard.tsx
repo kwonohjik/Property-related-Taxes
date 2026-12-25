@@ -32,11 +32,14 @@ function labelMatchKind(
 
 /** 기존 FarmingDeductionDetailRow 인라인 컨텐츠 (펼침 없이 그대로 표시하는 레거시 인터페이스) */
 function FarmingDetailContent({ detail }: { detail: FarmingDeductionDetail }) {
-  if (!detail.evaluated) {
+  if (!detail.evaluated && detail.cappedDeduction > 0) {
     return (
       <div className="mx-4 my-2 rounded-md border border-violet-200 bg-violet-50 dark:bg-violet-950/20 dark:border-violet-800 p-2">
         <p className="text-caption text-violet-700 dark:text-violet-300">
           ⓘ 요건 미평가(요건 미입력 방식). Step4에서 영농상속공제 요건 입력을 활성화하면 자격을 자동 평가합니다.
+          {detail.appliedLimit !== undefined &&
+            detail.appliedAssetValue > detail.appliedLimit &&
+            ` 영농자산 ${formatKRW(detail.appliedAssetValue)} → 한도 ${detail.appliedLimit / 100_000_000}억 적용.`}
         </p>
       </div>
     );
@@ -60,7 +63,7 @@ function FarmingDetailContent({ detail }: { detail: FarmingDeductionDetail }) {
   if (detail.cappedDeduction === 0) {
     return (
       <div className="mx-4 my-2 text-caption text-gray-600 dark:text-gray-400">
-        ⓘ 영농상속재산가액 0원 — 영농 자산이 없거나 자격 충족 상속인이 받는 금액이 없습니다
+        ⓘ 영농상속재산가액 0원 — 영농 자산이 없거나 자격 충족 상속인이 받는 금액이 없습니다. 빠진 자산이 있으면 사유를 「주의 사항」에 적었습니다
       </div>
     );
   }
