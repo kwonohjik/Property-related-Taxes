@@ -23,6 +23,7 @@ import { validateAllSteps } from "@/lib/calc/one-house-exemption-validate";
 import { presaleRightCountReason } from "@/lib/tax-engine/multi-house-surcharge-count";
 import { rentalUnitLowPriceFacts } from "@/lib/tax-engine/rental-card-surcharge-rows";
 import { GUMI, calcErrors, menuErrors, mkCalc, mkMenu, right, runCalc, runMenu, type A2Args, type J } from "./_helpers/sr1225-a2-forms";
+import { runMulti } from "./_helpers/single-multi-route-parity";
 
 const T = { td: "2026-09-18", price: "2000000000", asset: { acquisitionDate: "2014-11-01", fixedAcquisitionPrice: "300000000" } };
 const VAL = { region: "non_capital", regionCriteria: "VALUE", regionCode: GUMI };
@@ -103,5 +104,26 @@ describe("SR1225-102 권리 가액 0원 — 「3억 이하」로 읽지 않는�
   it("§155⑳ 카드 임대 호 — 가액기준 지역 · 기준시가 0원은 「모름」(1호 판정 불가)", () => {
     expect(rentalUnitLowPriceFacts({ regionCode: GUMI, officialPriceAtTransfer: 0, region: "non_capital" } as J)).toEqual({ criteria: "REGION", price: 0, known: false });
     expect(rentalUnitLowPriceFacts({ regionCode: GUMI, officialPriceAtTransfer: 200_000_000, region: "non_capital" } as J)).toEqual({ criteria: "VALUE", price: 200_000_000, known: true });
+  });
+});
+
+/**
+ * A2-V3 — 다건(연간 합산) 항목(`propertyItemSchema`)에 건 refine. 이 블록이 없으면 그 호출을 지워도 이 파일이 모두 통과했다(뮤테이션 실측).
+ * 두 번째 건(같은 해 3월 양도 · 권리 없음)은 첫 건의 오류 경로가 `properties.0`임을 가르기 위한 짝이다.
+ */
+describe("SR1225-43 다건(연간 합산) 항목 — 같은 술어로 막는다", () => {
+  const other = mkCalc({ td: "2026-03-03", price: "900000000", asset: { addressJibun: "서울특별시 강남구 역삼동 2", acquisitionDate: "2014-11-01", fixedAcquisitionPrice: "300000000" } });
+  const withRight = (value: string) => mkCalc({ ...T, rights: [right("a", { ...VAL, rightValue: value })] });
+
+  it("구미 입주권 가액 빈칸 — 건별 ⑧ 차단 · 다건 route 400(properties.0.presaleRights.0.rightValue)", async () => {
+    expect(calcErrors(withRight("")).filter((x) => x.startsWith("presaleRights"))).toEqual(["presaleRights.0.rightValue"]);
+    const r = await runMulti([withRight(""), other]);
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.json)).toContain("properties.0.presaleRights.0.rightValue");
+  });
+
+  it("가액 3억 1원 입력 — 다건 route 200", async () => {
+    const r = await runMulti([withRight("300000001"), other]);
+    expect(r.status).toBe(200);
   });
 });
