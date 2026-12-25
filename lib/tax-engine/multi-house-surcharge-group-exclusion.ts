@@ -29,7 +29,8 @@ import {
 export function isGroupExcludable(house: HouseInfo, transferDate: Date): boolean {
   if (house.regionCriteria === "VALUE") {
     const price = house.transferOfficialPrice ?? house.officialPrice;
-    if (price <= 300_000_000) return true;
+    // SR1225-101 — 0원은 미입력(1호 주택 수 판정 `isLowPriceLocalHouseUndecidable`과 같은 규칙)
+    if (price > 0 && price <= 300_000_000) return true;
   }
   // ②·⑦은 D16부터 주택 수에서 빠지지 않고 여기에 도달한다 — 양도 주택 자체 배제와 같은 술어.
   if (isSurchargeExemptRental(house, transferDate)) return true;
@@ -82,7 +83,7 @@ export function isMortgageExecutionWithin3Years(house: HouseInfo, transferDate: 
 export function getGroupExcludeReason(house: HouseInfo, transferDate: Date): string {
   if (house.regionCriteria === "VALUE") {
     const price = house.transferOfficialPrice ?? house.officialPrice;
-    if (price <= 300_000_000) return "① 지방 저가주택 (3억 이하)";
+    if (price > 0 && price <= 300_000_000) return "① 지방 저가주택 (3억 이하)"; // SR1225-101
   }
   if (isSurchargeExemptRental(house, transferDate)) {
     return house.rentalType
