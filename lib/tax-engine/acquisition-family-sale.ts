@@ -5,9 +5,9 @@
  * (사실인정이라 계산기가 추정하지 않는다) 비우면 전체 증여다. 취득일에 따라 계산이 갈린다.
  *
  * - 2026.1.1. 이후 취득: 「그 취득한 부동산등 전체를 유상으로」 — 단 증명된 대가와 시가의 차액이 3억원 이상이거나 시가의 30% 이상이면
- *   전체 증여(§7⑪4호 단서 · 영 §11의3). 유상이면 특수관계인 거래라 부당행위계산(§10의3② · 영 §18의2 — 3억원·5%)을 그대로 본다.
+ *   전체 증여(§7⑪4호 단서 · 영 §11의3). 유상이면 특수관계인 거래라 부동산은 부당행위계산(§10의3② · 영 §18의2 — 3억원·5%)을 그대로 본다.
  * - 2025.12.31. 이전 취득: 증명된 금액만 유상, 나머지는 증여(조세심판원 2022지0753 · 2018지1266 · 2024지1090).
- *   전체 과세표준은 2022년까지 신고가액과 시가표준액 중 큰 금액, 2023년부터 거래금액(부당행위계산에 해당하면 시가인정액).
+ *   전체 과세표준은 2022년까지 신고가액과 시가표준액 중 큰 금액, 2023년부터 거래금액(부동산이 부당행위계산에 해당하면 시가인정액).
  *
  * 연부취득·세율특례(§15①)와는 함께 계산하지 않는다 — 화면·API는 같은 술어로 막고, 엔진은 일반 매매로 계산하고 알린다.
  */
@@ -15,6 +15,7 @@ import { ACQUISITION, ACQUISITION_FAMILY_SALE as L, ACQUISITION_FAMILY_SALE_CONS
 import { HOUSE_LAND_CONVERSION_NOTICE, houseLandBasis, isRelatedPartyLowPrice, priceGap, priceGapText } from "./acquisition-low-price";
 import { isVehicleOrMachinery, vehicleGratuitousTaxBase, vehicleOnerousTaxBase } from "./acquisition-vehicle-tax-base";
 import { calcStandardPrice } from "./acquisition-standard-price";
+import { isRealtyProperty } from "./acquisition-non-realty-rate";
 import { determineAcquisitionTiming } from "./acquisition-timing";
 import { assessPreRegulationContract } from "./acquisition-surcharge/exclusion";
 import type { AcquisitionTaxInput, TaxBaseResult } from "./types/acquisition.types";
@@ -127,7 +128,9 @@ export function resolveFamilySale(input: ResolveInput, acquisitionDate: string =
           ? vehicleUntil2025(input, date, price, proven, standard)
           : until2025(input, isPre2023, price, proven, value);
 
-  if (r.outcome !== "onerous" || date >= C.WHOLE_RECOGNITION_FROM) {
+  // 2025년까지의 부동산 아닌 물건 분리 계산은 전체가 거래금액이라 시가를 쓰지 않는다
+  const marketUnused = r.outcome === "split" && !isRealtyProperty(input.propertyType);
+  if (!marketUnused && (r.outcome !== "onerous" || date >= C.WHOLE_RECOGNITION_FROM)) {
     if (!isPre2023 && market === undefined && (vehicleStandard === undefined || (date >= C.WHOLE_RECOGNITION_FROM && proven > 0))) {
       r.warnings.push(
         `시가인정액이 입력되지 않아 거래금액(${L.MARKET_VALUE_SALE})과 시가표준액 중 큰 금액 ${won(value)}을 시가로 보았습니다 — 매매사례가액·감정가액이 있으면 결과가 달라질 수 있어 확인 필요입니다.`,
@@ -162,7 +165,8 @@ function giftOutcome(value: number, isPre2023: boolean, market: number | undefin
 }
 
 function until2025(input: ResolveInput, isPre2023: boolean, price: number, proven: number, value: number): FamilySaleResolution {
-  const isLow = !isPre2023 && isRelatedPartyLowPrice(value, price);
+  // 부당행위계산(영 §18의2)은 부동산만
+  const isLow = !isPre2023 && isRealtyProperty(input.propertyType) && isRelatedPartyLowPrice(value, price);
   const total = isPre2023 || isLow ? value : price;
   const totalNote = isPre2023 ? "거래금액과 시가표준액 중 큰 금액" : isLow ? "시가인정액" : "거래금액";
   if (proven >= total) {

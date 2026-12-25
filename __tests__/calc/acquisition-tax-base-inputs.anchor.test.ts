@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
 import { normalizeAcquisitionForm } from "@/components/calc/acquisition/normalize";
 import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { formKnownEngineTaxBase } from "@/lib/calc/acquisition-form-price";
 import { houseLandOnlyVisible, relatedPartyVisible, usesMarketValueInput, vehiclePriceExceptionVisible } from "@/lib/calc/acquisition-tax-base-fields";
 import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
 import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
@@ -90,5 +91,23 @@ describe("주택의 부속토지만 취득", () => {
     expect(validateStep(3, f)).toMatch(msg);
     expect(parse(f).success).toBe(false);
     expect(validateStep(1, { ...f, isHouseLandOnly: false })).toBeNull();
+  });
+});
+
+describe("부동산이 아닌 물건 — 특수관계인 칸 없음(영 §18의2는 부동산만)", () => {
+  const vessel = (p: Partial<FormState> = {}): FormState => ({
+    ...INITIAL_FORM, propertyType: "vessel", nonRealtyKind: "vessel_registered", acquisitionCause: "purchase", acquiredBy: "individual",
+    isRelatedParty: true, reportedPrice: "600,000,000", marketValue: "1,000,000,000", balancePaymentDate: "2026-07-01", ...p,
+  });
+  it.each(["vessel", "aircraft", "membership", "mining_right", "fishing_right", "standing_tree"])("%s — 칸을 숨기고 남은 선택은 보내지 않는다", (propertyType) => {
+    const f = vessel({ propertyType });
+    expect(relatedPartyVisible(f)).toBe(false);
+    expect(buildAcquisitionTaxBody(f)).not.toHaveProperty("isRelatedParty");
+    expect(formKnownEngineTaxBase(f)).toBe(600_000_000);
+  });
+  it.each(["housing", "land", "land_farmland", "building"])("%s — 부동산은 묻는다", (propertyType) => {
+    const f = vessel({ propertyType });
+    expect(relatedPartyVisible(f)).toBe(true);
+    expect(formKnownEngineTaxBase(f)).toBeUndefined();
   });
 });
