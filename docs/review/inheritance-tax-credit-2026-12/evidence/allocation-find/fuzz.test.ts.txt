@@ -1,0 +1,68 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { viaRoute, invariants, payers, SP, kid, DIL, GC, LEG, CORP, cash, type C } from "./harness";
+import { calcInheritanceGiftTax } from "@/lib/tax-engine/inheritance-gift-common";
+import type { Heir, PriorGift, DebtItem, EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+let seed = 1;
+const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+const amt = (max: number) => { const m = Math.floor(rnd() * max); return pick([m, Math.floor(m / 1e6) * 1e6, Math.floor(m / 1e8) * 1e8]); };
+const split = (v: number, ids: string[]): Record<string, number> => { const o: Record<string, number> = {}; let rest = v; ids.forEach((id, i) => { const a = i === ids.length - 1 ? rest : Math.floor(rest * rnd()); o[id] = a; rest -= a; }); return o; };
+function gen(): C {
+  const deathDate = pick(["2026-05-21", "2024-06-01", "2018-06-01", "2017-06-01", "2015-06-01", "2005-06-01", "2000-06-01"]);
+  const heirs: Heir[] = [];
+  if (rnd() < 0.6) heirs.push(SP);
+  const n = pick([1, 2, 3]); for (let i = 1; i <= n; i++) heirs.push(kid(i));
+  if (rnd() < 0.35) heirs.push(GC);
+  if (rnd() < 0.15) heirs.push(LEG);
+  if (rnd() < 0.2) heirs.push(DIL);
+  if (rnd() < 0.2) heirs.push(CORP);
+  heirs.sort(() => rnd() - 0.5);
+  const alloc = heirs.filter((h) => h.id !== "dil");
+  const items: EstateItem[] = [];
+  const k = pick([1, 2, 3]);
+  for (let i = 0; i < k; i++) { const v = Math.max(1_000_000, amt(pick([2e9, 5e9, 2e10]))); const ids = alloc.filter(() => rnd() < 0.5).map((h) => h.id); items.push(rnd() < 0.3 || ids.length === 0 ? cash(`e${i}`, v) : cash(`e${i}`, v, split(v, ids))); }
+  const gifts: PriorGift[] = [];
+  const g = pick([0, 1, 2, 3]);
+  const y = Number(deathDate.slice(0, 4));
+  for (let i = 0; i < g; i++) {
+    const h = pick(heirs); const v = Math.max(1_000_000, amt(pick([5e8, 2e9]))); const isHeir = ["spouse", "child"].includes(h.relation);
+    const corp = h.id === "corp";
+    const special = isHeir && h.relation === "child" && y >= 2010 && rnd() < 0.2;
+    const tb = special ? Math.max(0, v - 5e8) : Math.max(0, v - (h.id === "sp" ? 6e8 : isHeir ? 5e7 : 0));
+    const tax = special ? Math.floor(tb * 0.1) : calcInheritanceGiftTax(tb);
+    gifts.push({ giftDate: `${y - pick([1, 2, 3, 4])}-0${pick([1, 2, 3, 4])}-01`, giftAmount: v, isHeir, doneeId: h.id,
+      beneficiaryType: corp ? "corporate" : isHeir ? "heir" : "legatee",
+      doneeRelation: h.id === "sp" ? "spouse" : isHeir || h.id === "gc" ? "lineal_descendant" : "other_relative",
+      ...(corp ? { giftTaxPaid: 0, corporateGiftComputedTax: calcInheritanceGiftTax(v) } : { giftTaxPaid: rnd() < 0.8 ? tax : amt(3e8), priorGiftTaxSource: "manual" }),
+      ...(special ? { specialTreatmentType: "startup" } : {}), ...(rnd() < 0.1 ? { giftTaxTimeBarred: true } : {}) } as PriorGift);
+  }
+  const debtItems: DebtItem[] = [];
+  if (rnd() < 0.5) { const v = amt(1e9); if (v > 0) { const ids = alloc.filter((h) => h.id !== "corp" && rnd() < 0.5).map((h) => h.id); debtItems.push({ id: "d1", category: pick(["financial", "tax", "personal"]), name: "채무", amount: v, ...(ids.length && rnd() < 0.6 ? { heirAllocations: Object.entries(split(v, ids)).map(([heirId, amount]) => ({ heirId, amount })) } : {}) } as DebtItem); } }
+  const credit: Record<string, unknown> = {};
+  if (rnd() < 0.4) { credit.foreignTaxPaid = amt(5e8); credit.foreignInheritanceTaxBase = amt(3e9); }
+  if (rnd() < 0.3 && y >= 2003) { credit.shortTermReinheritTaxPaid = amt(5e8) + 1; credit.shortTermReinheritPriorDeathDate = `${y - 3}-01-01`; credit.shortTermReinheritPriorEstateValue = 3e9; credit.shortTermReinheritAssetValue = 1e9; if (y < 2020) credit.shortTermReinheritPriorTaxEquivalent = 1e8; }
+  return { deathDate, heirs, items, gifts, ...(debtItems.length ? { debtItems } : { debts: rnd() < 0.3 ? amt(5e8) : 0 }), funeral: pick([0, 7e6, 2e7]), filed: rnd() < 0.85, credit, deduction: { spouseActualAmount: 0 } };
+}
+describe("fuzz", () => {
+  it("run", async () => {
+    const N = Number(process.env.FZ ?? 3000); const OFF = Number(process.env.OFF ?? 0); const SHOW = process.env.SHOW ?? ""; let shown = 0;
+    const errs = new Map<string, number>(); const hits = new Map<string, { n: number; ex: string; size: number }>(); let ok = 0;
+    for (let i = 0; i < N; i++) {
+      seed = (i + OFF) * 7919 + 13; const c = gen(); const { r, err } = await viaRoute(c);
+      if (err) { const k = err.replace(/[\d,]+/g, "#").slice(0, 110); errs.set(k, (errs.get(k) ?? 0) + 1); continue; }
+      ok++;
+      const inv = invariants(r!);
+      const den = r!.heirAllocationResult?.indirectDistributionBase ?? 1; const num = r!.heirAllocationResult?.indirectNumerator ?? 1;
+      if (process.env.POSONLY && (den <= 0 || num < 0)) continue;
+      if (process.env.NOKNOWN && payers(r!).some((h) => h.indirectTaxBaseShare < 0 || (h.taxBaseShare <= 0 && h.generationSkipSurcharge > 0))) continue;
+      if (SHOW && inv.some((s) => s.startsWith(SHOW)) && shown++ < 12) console.log(`>> #${i + OFF} ${inv.join(" | ")} num=${num} den=${den} :: ${JSON.stringify({ ...c, heirs: c.heirs.map((h) => h.id) })}`);
+      const keys = new Set(inv.map((s) => s.replace(/-?\d+$/, "").replace(/(c\d|sp|gc|leg)\b/, "H").trim()));
+      const size = JSON.stringify(c).length;
+      for (const k of keys) { const p = hits.get(k); if (!p || size < p.size) hits.set(k, { n: (p?.n ?? 0) + 1, size, ex: `#${i} ${inv.join(" | ")} :: ${JSON.stringify({ ...c, heirs: c.heirs.map((h) => h.id) })}` }); else p.n++; }
+    }
+    console.log("OK", ok, "of", N); console.log([...errs].map(([k, v]) => `${v} ${k}`).join("\n"));
+    for (const [k, v] of hits) console.log(`== ${k} n=${v.n}\n   ${v.ex}`);
+    void payers;
+  }, 600_000);
+});

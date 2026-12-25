@@ -1,0 +1,17 @@
+// 재판정 probe — CRD2612-gap2-credit-cap-corporate-04. Route 경로. 2026-05-01 개시, 현금 30억(아들 10억·손녀 5억·수유자 15억).
+import { it } from "vitest";
+import { go, base, money, son, gk, corp, dau, D26, ST } from "../gap2-credit-cap-corporate-find/_h";
+
+const nat = { id: "co", relation: "other", name: "자연인 수유자", isHeir: false, birthDate: "1970-01-01" };
+const items = [money("c1", 3_000_000_000, { s: 1_000_000_000, g: 500_000_000, co: 1_500_000_000 })];
+it("04 경계·대조", async () => {
+  for (const st of [460_270_450, 460_270_451, 500_000_000, 600_000_000, 838_000_000]) {
+    await go(`법인 §30 ${st}`, base({ death: D26, heirs: [son, gk, corp], items, credit: ST(st) }), { per: true, form: false, notices: st === 500_000_000 });
+  }
+  await go("자연인 §30 6억", base({ death: D26, heirs: [son, gk, nat], items, credit: ST(600_000_000) }), { per: true, form: false });
+  await go("자연인 §30 8.38억", base({ death: D26, heirs: [son, gk, nat], items, credit: ST(838_000_000) }), { per: true, form: false });
+  // 할증 없는 변형
+  const items2 = [money("c1", 3_000_000_000, { s: 1_000_000_000, d: 500_000_000, co: 1_500_000_000 })];
+  await go("법인 할증없음 §30 6억", base({ death: D26, heirs: [son, dau, corp], items: items2, credit: ST(600_000_000) }), { per: true, form: false });
+  await go("자연인 할증없음 §30 6억", base({ death: D26, heirs: [son, dau, nat], items: items2, credit: ST(600_000_000) }), { per: true, form: false });
+});

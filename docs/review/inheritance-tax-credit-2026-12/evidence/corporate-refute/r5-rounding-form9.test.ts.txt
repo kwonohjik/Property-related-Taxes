@@ -1,0 +1,46 @@
+import { it } from "vitest";
+import { body, child, corpCard, plot, corpGift, route, w } from "./rh";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+let seed = 20261225;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+const pick = (lo: number, hi: number, step = 10_000_000) => lo + Math.floor(rnd() * ((hi - lo) / step + 1)) * step;
+it("C1 보강 — 영리법인 ↔ 자연인 수유자 최대 차이 · 「음수」 경고 오발", async () => {
+  let n = 0, maxD = 0, nd = 0, spurious = 0, warned = 0; const cuts: number[] = [];
+  for (let i = 0; i < 120; i++) {
+    const sp = { id: "s", relation: "spouse", name: "배우자", birthDate: "1955-01-01" };
+    const a = pick(200_000_000, 2_500_000_000), b = pick(100_000_000, 1_500_000_000), c = pick(0, 1_000_000_000), z = pick(100_000_000, 1_800_000_000);
+    const items = [plot("A", a, [["s", a]]), plot("B", b, [["k1", b]]), ...(c ? [plot("C", c, [["k2", c]])] : []), plot("Z", z, [["z", z]])];
+    const over = { debts: pick(0, 300_000_000), funeralExpense: pick(0, 15_000_000, 1_000_000) };
+    const death = ["2018-05-05", "2021-07-07", "2026-08-01"][i % 3];
+    const x = await route(body(death, [sp, child("k1"), child("k2"), corpCard("z")], items, [], over));
+    const y = await route(body(death, [sp, child("k1"), child("k2"), { id: "z", relation: "legatee", name: "지인", birthDate: "1975-01-01", legateeKinship: "none" }], items, [], over));
+    if (x.status !== 200 || y.status !== 200) continue;
+    n++;
+    const ax = x.r.heirAllocationResult.perHeir, ay = y.r.heirAllocationResult.perHeir;
+    let d = 0;
+    for (const id of ["s", "k1", "k2"]) d = Math.max(d, Math.abs((ax[id]?.computedTaxShare ?? 0) - (ay[id]?.computedTaxShare ?? 0)), Math.abs((ax[id]?.finalTax ?? 0) - (ay[id]?.finalTax ?? 0)));
+    d = Math.max(d, Math.abs((ax.z.corporateBequestExemption ?? 0) - ay.z.computedTaxShare), Math.abs(x.r.finalTax - (y.r.finalTax - ay.z.finalTax)));
+    if (d > 0) nd++; maxD = Math.max(maxD, d);
+    const cut = x.r.heirAllocationResult.corporateBequestOverflowCapped ?? 0;
+    const hasWarn = (x.r.warnings ?? []).some((m: string) => m.includes("과세가액 상당액이 음수"));
+    if (hasWarn) { warned++; cuts.push(cut); const neg = ["s", "k1", "k2"].some((id) => (ax[id]?.directEstateAmount ?? 0) + (ax[id]?.presumedAmount ?? 0) - (ax[id]?.debtShare ?? 0) - (ax[id]?.excludedFromTaxation ?? 0) < 0); if (!neg) spurious++; }
+  }
+  console.log(`유효 ${n} · 차이 있는 건 ${nd} · 최대 차이 ${maxD}원 · 「음수」 경고 ${warned}건 중 음수 상속인이 없는 건 ${spurious} · 줄인 금액 분포 ${JSON.stringify([...new Set(cuts)].sort((p, q) => p - q).slice(0, 10))}`);
+});
+it("별지9호 — 같은 법인 유증+증여 / 법인 2곳", async () => {
+  const D = "2026-08-01";
+  const f9 = (tag: string, r: any, heirs: any[]) => {
+    const v = (buildFilingForm9Data(r, heirs as never, D) as any);
+    const rows = [...(v.leftRows ?? []), ...(v.rightRows ?? [])];
+    const get = (n: string) => rows.find((x: any) => x.number === n)?.amount ?? 0;
+    const g = Object.fromEntries(["㉓", "㉔", "㉕", "㉘", "㉙", "㉚", "㉛", "㉜", "㉝", "㉞", "㉟", "㊱", "㊲", "㊶"].map((k) => [k, get(k)]));
+    console.log(`${tag} ${Object.entries(g).map(([k, x]) => `${k}${w(x as number)}`).join(" ")} | 결정 ${w(r.finalTax)} ㉕−㉘=${w(g["㉕"] - g["㉘"])} corpEx ${w(r.corporateExemption?.amount)} = ㉟+§28분 ${w(g["㉟"] + (r.corporateExemption?.priorGiftCreditAmount ?? 0))}`);
+  };
+  const sh = [{ id: "s1", relation: "heir", heirRef: "k", name: "갑", shareRatio: 0.4 }];
+  let heirs: any[] = [child("k"), corpCard("z", sh)];
+  let x = await route(body(D, heirs, [plot("A", 1_500_000_000, [["k", 1_500_000_000]]), plot("B", 500_000_000, [["z", 500_000_000]])], [corpGift("z", "2024-02-01", 300_000_000, 50_000_000)]));
+  f9("같은 법인", x.r, heirs);
+  heirs = [child("k"), corpCard("z", sh), corpCard("y")];
+  x = await route(body(D, heirs, [plot("A", 1_500_000_000, [["k", 1_500_000_000]]), plot("B", 500_000_000, [["z", 500_000_000]])], [corpGift("y", "2024-02-01", 300_000_000, 50_000_000), corpGift("y", "2025-02-01", 100_000_000, 5_000_000)]));
+  f9("법인 2곳", x.r, heirs);
+});

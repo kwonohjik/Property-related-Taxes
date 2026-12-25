@@ -1,0 +1,23 @@
+import { it } from "vitest";
+import { go, base, money, land, son, dau, gk, corp, dil, D26, corpGift, dilGift, ST } from "./_h";
+import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
+const H = { culturalHeritageType: "designated" };
+const corp2 = { ...corp, id: "co2", name: "㈜을" };
+it("문화유산 → 영리법인 유증: 무신고 가산세·분납 기준", async () => {
+  for (const [t, her] of [["문화유산", H], ["일반토지", {}]] as const) {
+    const r = await go(`무신고 ${t}`, base({ death: D26, heirs: [son, corp], items: [money("c1", 2_000_000_000, { s: 2_000_000_000 }), land("L", 2_000_000_000, { co: 2_000_000_000 }, her)], filed: false, extra: { filingPenalty: { filingStatus: "none" } } }), { notices: false });
+    if (r) console.log(`    가산세=${r.underreportPenalty} 분납기준=${inheritancePayableBaseTax(r)}`);
+  }
+  const r = await go(`일부 유증(법인 5억)`, base({ death: D26, heirs: [son, dau, corp], items: [money("c1", 3_000_000_000, { s: 1_500_000_000, d: 1_500_000_000 }), land("L", 500_000_000, { co: 500_000_000 }, { culturalHeritageType: "museum" })] }), {});
+  const r2 = await go(`일부 유증(법인 5억) 대조 일반토지`, base({ death: D26, heirs: [son, dau, corp], items: [money("c1", 3_000_000_000, { s: 1_500_000_000, d: 1_500_000_000 }), land("L", 500_000_000, { co: 500_000_000 })] }), {});
+});
+it("분모 0", async () => {
+  const items = [money("c1", 500_000_000, { s: 500_000_000 })];
+  const g2 = [corpGift(500_000_000, 90_000_000), { ...corpGift(500_000_000, 90_000_000, "2022-09-01"), doneeId: "co2" }];
+  await go("분모0 법인2", base({ death: D26, heirs: [son, corp, corp2], items, gifts: g2 }), { per: true });
+  await go("분모0 법인2 + §30 3천만", base({ death: D26, heirs: [son, corp, corp2], items, gifts: g2, credit: ST(30_000_000) }), { per: true });
+  await go("분모0 법인1 10억", base({ death: D26, heirs: [son, corp], items, gifts: [corpGift(1_000_000_000, 240_000_000)] }), { per: true });
+  // 분모가 아주 작은 양수
+  await go("분모 1백만", base({ death: D26, heirs: [son, corp, corp2], items: [money("c1", 506_000_000, { s: 506_000_000 })], gifts: g2 }), { per: true });
+  await go("분모0 상속인 2", base({ death: D26, heirs: [son, dau, corp, corp2], items: [money("c1", 500_000_000, { s: 300_000_000, d: 200_000_000 })], gifts: g2 }), { per: true });
+});

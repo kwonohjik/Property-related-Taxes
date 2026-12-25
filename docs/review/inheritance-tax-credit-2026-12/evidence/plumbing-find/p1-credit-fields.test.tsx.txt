@@ -1,0 +1,45 @@
+import { describe, it, vi } from "vitest";
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/lib/storage/use-auto-save-calculation", async (orig) => ({
+  ...(await orig<typeof import("@/lib/storage/use-auto-save-calculation")>()),
+  useAutoSaveCalculation: () => ({ savedId: null, status: "idle" }),
+}));
+vi.mock("@/components/calc/results/InheritanceTaxResultView", () => ({ InheritanceTaxResultView: () => <div data-testid="probe-result" /> }));
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { baseForm, runForm, show } from "./harness";
+
+const ST = { shortTermReinheritPriorDeathDate: "2020-06-01", shortTermReinheritTaxPaid: "200,000,000", shortTermReinheritPriorEstateValue: "4,000,000,000", shortTermReinheritAssets: [{ name: "토지", value: "1,000,000,000" }] };
+
+describe("P1 §29·§30 폼→결과", () => {
+  const cases: [string, any][] = [
+    ["기준(공제 없음)", {}],
+    ["§30 정상", ST],
+    ["§30 1차 상속개시일만 비움", { ...ST, shortTermReinheritPriorDeathDate: "" }],
+    ["§30 재산 행 이름만·가액 빈칸 + 분모 빈칸", { ...ST, shortTermReinheritPriorEstateValue: "", shortTermReinheritAssets: [{ name: "토지", value: "" }] }],
+    ["§30 재산 행 이름만·가액 빈칸 + 분모 있음", { ...ST, shortTermReinheritAssets: [{ name: "토지", value: "" }] }],
+    ["§30 재산 2행 중 1행 가액 빈칸", { ...ST, shortTermReinheritAssets: [{ name: "토지", value: "1,000,000,000" }, { name: "건물", value: "" }] }],
+    ["§30 날짜·산출세액만(전부재상속 fallback)", { shortTermReinheritPriorDeathDate: "2020-06-01", shortTermReinheritTaxPaid: "200,000,000" }],
+    ["§30 날짜만", { shortTermReinheritPriorDeathDate: "2020-06-01" }],
+    ["§30 1차 월 00", { ...ST, shortTermReinheritPriorDeathDate: "2020-00-05" }],
+    ["§30 칩 끔", { ...ST, deductionChecklistOverrides: { shortTermReinherit: false } }],
+    ["§29 정상", { foreignTaxPaid: "50,000,000", foreignInheritanceTaxBase: "500,000,000" }],
+    ["§29 세액만", { foreignTaxPaid: "50,000,000" }],
+    ["§29 과표만", { foreignInheritanceTaxBase: "500,000,000" }],
+    ["§29 세액 0·과표 있음", { foreignTaxPaid: "0", foreignInheritanceTaxBase: "500,000,000" }],
+    ["§29 칩 끔", { foreignTaxPaid: "50,000,000", foreignInheritanceTaxBase: "500,000,000", deductionChecklistOverrides: { foreignTax: false } }],
+    ["§69 2017 개시", { deathDate: "2017-06-01" }],
+    ["§69 2016 개시", { deathDate: "2016-06-01" }],
+    ["무신고", { isFiledOnTime: false, isUnfiled: true }],
+    ["기한후 — 신고일 없음", { isFiledOnTime: false }],
+  ];
+  it.each(cases)("%s", async (label, x) => { show(label, await runForm(baseForm(x))); }, 30_000);
+});

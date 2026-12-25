@@ -1,0 +1,46 @@
+import { go, base, money, dump, notes, W, rdiv } from "./_h";
+import { it } from "vitest";
+const sp = { id: "w", relation: "spouse", name: "처", birthDate: "1940-05-05" };
+const son = { id: "s", relation: "child", name: "자녀", birthDate: "1968-05-05" };
+const dau = { id: "d", relation: "child", name: "딸", birthDate: "1971-05-05" };
+const dil = { id: "x", relation: "other", name: "며느리", birthDate: "1970-05-05", isHeir: false };
+
+/** 한 결과에서 후단 한도 읽기 4가지를 낸다 (할증 0 전제) */
+function readings(r: any, id: string, giftValue: number, giftBase: number) {
+  const a = r.heirAllocationResult; const p = a.perHeir[id];
+  const D = BigInt(a.distributableTax), B = BigInt(a.computedTaxShareDenominator);
+  const T = D * BigInt(p.taxBaseShare); // ⑪ 분자
+  return {
+    engine: p.priorGiftCreditLimit,
+    ruling1998_x_engine11: rdiv(T * BigInt(giftValue), B * BigInt(p.taxableValueShare)), // 재삼46014-1500 산식 × 엔진 ⑪
+    ruling2000: rdiv(D * BigInt(giftBase), B), // 재재산46014-247 = ⑪ × 증여 과표 ÷ ⑥
+  };
+}
+it("H 현금 20억(5·15) 1999 증여 10억", async () => {
+  for (const death of ["1998-06-01", "1999-06-01", "2000-06-01", "2000-12-31", "2001-01-01"]) {
+    const g = { giftDate: death < "1999-06-01" ? "1997-01-05" : "1999-01-05", isHeir: true, doneeId: "s", giftAmount: 1_000_000_000, giftTaxPaid: 330_000_000 };
+    const x = await go(base({ death, heirs: [son, dau], items: [money("c1", 2_000_000_000, { s: 500_000_000, d: 1_500_000_000 })], gifts: [g] }));
+    dump(`H ${death}`, x);
+    if (x.r) console.log("   읽기", JSON.stringify(readings(x.r, "s", 1_000_000_000, 970_000_000)));
+    if (x.r && death === "2000-12-31") for (const n of notes(x.r)) console.log("   ", n);
+  }
+});
+it("R 재재산46014-247 계산사례(과세가액 576,912천원 · 처 257,906 · 자녀 증여 319,006)", async () => {
+  for (const death of ["2000-06-01", "2001-06-01"]) {
+    // 장례비 최소 500만원이 빠지므로 현금 = 257,906천원 + 5,000천원
+    const x = await go(base({ death, heirs: [sp, son], items: [money("c1", 262_906_000, { w: 262_906_000 })], gifts: [{ giftDate: "1999-01-05", isHeir: true, doneeId: "s", giftAmount: 319_006_000, giftTaxPaid: 47_801_200 }] }));
+    dump(`R ${death}`, x);
+    if (x.r) console.log("   읽기", JSON.stringify(readings(x.r, "s", 319_006_000, 289_006_000)));
+  }
+});
+it("N 비상속인만 증여 — 전단(재재산46014-138 갑설 vs 병설)", async () => {
+  for (const death of ["1999-06-01", "2000-12-31", "2001-01-01"]) {
+    const gd = "1998-01-05";
+    const x = await go(base({ death, heirs: [son, dil], items: [money("c1", 1_000_000_000)], gifts: [{ giftDate: gd, isHeir: false, doneeId: "x", giftAmount: 600_000_000, giftTaxPaid: 118_500_000 }] }));
+    dump(`N ${death}`, x);
+    if (x.r) {
+      const gb = x.r.heirAllocationResult?.perHeir?.x?.directTaxBaseShare;
+      console.log("   갑설(과표/과표)=", W(Math.floor(x.r.computedTax * gb / x.r.taxBase)), "병설(가액/과세가액)=", W(Math.floor(x.r.computedTax * 600_000_000 / x.r.taxableEstateValue)), "증여과표", W(gb));
+    }
+  }
+});

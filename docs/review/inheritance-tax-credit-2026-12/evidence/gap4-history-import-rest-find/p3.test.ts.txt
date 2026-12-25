@@ -1,0 +1,29 @@
+import { it } from "vitest";
+import { A, B, EOK, cash, form, go, hist, importRows, pick, row, show } from "./g4h";
+it("동시증여 — 조부 주 건 / 부 추가 · 부 주 / 조부 추가", async () => {
+  for (const [t, main, sub] of [["부주·조부추가", "father", "grandparent"], ["조부주·부추가", "grandparent", "father"], ["부주·모추가", "father", "mother"]] as const) {
+    const base = form(main, "2020-03-01", 5 * EOK);
+    const { simultaneousGiftForms: _x, ...s } = form(sub, "2020-03-01", 5 * EOK) as any;
+    const h = await hist(t, { ...base, simultaneousGiftForms: [s] }); show(t, h.r); console.log("⑧", h.v8, h.err);
+    if (!h.r) continue;
+    const { out, warnings } = importRows([h.rec], "2026-06-01"); console.log("제외", JSON.stringify(warnings));
+    const rows = out.flatMap((x) => x.rows).map((g) => pick(g, A)); rows.forEach((g) => console.log("  행", row(g)));
+    await go(t, rows);
+  }
+});
+it("같은 날", async () => {
+  const h = await hist("sd", form("father", "2026-06-01", 5 * EOK)); show("sd", h.r);
+  console.log(JSON.stringify(importRows([h.rec], "2026-06-01").warnings));
+  await go("같은 날 직접", [pick({ giftDate: "2026-06-01", isHeir: true, giftAmount: 5 * EOK, giftTaxPaid: 80_000_000 }, A)]);
+});
+it("농지 부분 감면", async () => {
+  const land = { id: "L", category: "real_estate_land", name: "농지", marketValue: 10 * EOK, isFarmlandGiftReduction: true };
+  const h = await hist("fl", form("father", "2020-03-01", 0, { giftItems: [land] })); show("fl", h.r); console.log("⑧", h.v8, h.err, JSON.stringify(h.r?.farmlandReductionDetail ?? {}).slice(0, 600));
+  const { out } = importRows([h.rec], "2026-06-01");
+  const rows = out.flatMap((x) => x.rows).map((g) => pick(g, A)); rows.forEach((g) => console.log("  행", row(g)));
+  await go("농지 10억 이력", rows);
+  const T = h.r.computedTax, R = 100_000_000, V = 10 * EOK;
+  const inc = V - Math.floor((V * R) / T);
+  for (const [t, tax, base] of [["T−R·가액비율 과표", T - R, inc - 50_000_000], ["T−R·과표도 비율", T - R, Math.floor((h.r.taxBase * (T - R)) / T)], ["T 전액", T, inc - 50_000_000]] as const) await go("농지 과세분만 " + t + ` 가액=${inc} 세액=${tax}`, [{ ...rows[0], giftAmount: inc, giftTaxPaid: tax, giftTaxBase: Math.min(base, inc) }]);
+});
+void B; void cash;

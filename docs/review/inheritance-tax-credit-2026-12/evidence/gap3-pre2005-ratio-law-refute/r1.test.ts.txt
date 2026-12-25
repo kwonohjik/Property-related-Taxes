@@ -1,0 +1,66 @@
+import { vi, it } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { valueRatioLimit } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
+
+const F = (v: any) => (typeof v === "number" ? v.toLocaleString("en-US") : String(v));
+async function call(input: any) {
+  const v8 = validateInheritanceTaxInput(input);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  const j = await res.json();
+  return { v8, status: res.status, j };
+}
+const cash = (id: string, alloc: Record<string, number>) => ({ id, category: "cash", name: id, marketValue: Object.values(alloc).reduce((a, b) => a + b, 0), heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) });
+function mk(death: string, heirs: any[], items: any[], gifts: any[], ded?: number) {
+  const b: any = { decedentType: "resident", deathDate: death, estateItems: items, funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: gifts, heirs, deductionInput: { heirs, deathDate: death }, creditInput: { priorGifts: gifts, isFiledOnTime: true } };
+  if (ded !== undefined) b.deductionInput.priorGiftDeductionTotal = ded;
+  return b;
+}
+async function show(tag: string, input: any) {
+  const x = await call(input);
+  if (x.status !== 200) { console.log(`[${tag}] ⑧=${x.v8} status=${x.status} ${JSON.stringify(x.j).slice(0, 300)}`); return undefined; }
+  const r = x.j.result; const a = r.heirAllocationResult; const per = Object.values(a?.perHeir ?? {}) as any[];
+  const pay = per.filter((p) => p.isTaxPayer !== false);
+  const L = r.deductionDetail?.deductionLimitDetail;
+  console.log(`[${tag}] ⑧=${x.v8 ?? "통과"} 과세가액=${F(r.taxableEstateValue)} 공제=${F(r.totalDeduction)} §24차감=${F(L?.netPriorGiftDeducted)} §24한도=${F(L?.ceiling)} 과표=${F(r.taxBase)} 산출=${F(r.computedTax)} §28=${F(r.creditDetail?.giftTaxCredit)} §69=${F(r.creditDetail?.filingCredit)} 결정=${F(r.finalTax)} Σ⑮=${F(pay.reduce((s, p) => s + p.finalTax, 0))} ⑪분모=${F(a?.computedTaxShareDenominator)} 배부대상=${F(a?.distributableTax)} VR=${JSON.stringify(a?.giftCreditValueRatio ?? null)}`);
+  for (const p of per) console.log(`    ${p.heirId} 납부=${p.isTaxPayer} 과세가액상당=${F(p.taxableValueShare)} ⑥=${F(p.taxBaseShare)}(직접 ${F(p.directTaxBaseShare)}) ⑪=${F(p.computedTaxShare)} ⑫a=${F(p.priorGiftComputedTax)} ⑫b=${F(p.priorGiftCreditLimit)} ⑫c=${F(p.priorGiftCredit)} ⑩b=${F(p.nonHeirGiftCreditLimit)} ⑩c=${F(p.nonHeirGiftCredit)} ⑮=${F(p.finalTax)}`);
+  return r;
+}
+const W = { id: "w", relation: "spouse", name: "처", birthDate: "1942-03-03" };
+const A = { id: "a", relation: "child", name: "장남", birthDate: "1966-03-03" };
+const B = { id: "b", relation: "child", name: "차남", birthDate: "1969-03-03" };
+const X = { id: "x", relation: "other", name: "며느리", birthDate: "1970-05-05", isHeir: false };
+
+it("F02-가: 배우자 증여 7억(1997-03-10, 과표 2억, 증여세 3천만) · 현금 6.05억 · 1998-09-01 개시", async () => {
+  const g = [{ giftDate: "1997-03-10", isHeir: true, doneeId: "w", giftAmount: 700_000_000, giftTaxPaid: 30_000_000 }];
+  const items = [cash("c", { w: 405_000_000, a: 100_000_000, b: 100_000_000 })];
+  for (const d of ["1998-09-01", "1999-09-01", "2000-12-31", "2001-01-01"]) {
+    await show(`가 ${d} 자동`, mk(d, [W, A, B], items, [{ ...g[0], giftDate: d >= "2001" ? "1997-03-10" : g[0].giftDate }]));
+  }
+  await show(`가 1998-09-01 문언(공제 되돌림 0)`, mk("1998-09-01", [W, A, B], items, g, 0));
+});
+it("F02-나 / F01: 자녀 증여 5억(1999-02-01, 과표 4.7억, 증여세 8,400만 = 4.7억×20%−1천만) · 처 현금 4.05억", async () => {
+  const g = [{ giftDate: "1999-02-01", isHeir: true, doneeId: "a", giftAmount: 500_000_000, giftTaxPaid: 84_000_000 }];
+  const items = [cash("c", { w: 405_000_000 })];
+  for (const d of ["2000-09-15", "2000-12-31", "2001-01-01"]) await show(`나 ${d} 자동`, mk(d, [W, A], items, g));
+  await show(`나 2000-09-15 문언`, mk("2000-09-15", [W, A], items, g, 0));
+});
+it("F01-H2: 증여세를 당시 세율 산출값(2.31억)으로 — 자녀 2명 현금 20억(5·15) 1999-01-05 증여 10억", async () => {
+  for (const tax of [231_000_000, 330_000_000]) for (const d of ["2000-12-31", "2001-01-01"])
+    await show(`H2 세${tax / 1e6}M ${d}`, mk(d, [A, B], [cash("c", { a: 500_000_000, b: 1_500_000_000 })], [{ giftDate: "1999-01-05", isHeir: true, doneeId: "a", giftAmount: 1_000_000_000, giftTaxPaid: tax }]));
+});
+it("F(4): 2001~2004 ⑪ 분모 — 며느리 증여 6억(2000-03-01, 증여세 1.185억) · 자녀 2명 현금 30.05억", async () => {
+  for (const d of ["2000-06-01", "2002-06-01", "2004-06-01", "2005-06-01"]) {
+    const r = await show(`분모 ${d}`, mk(d, [A, B, X], [cash("c", { a: 1_805_000_000, b: 1_200_000_000 })], [{ giftDate: "2000-03-01", isHeir: false, doneeId: "x", giftAmount: 600_000_000, giftTaxPaid: 118_500_000 }]));
+    if (r) console.log(`    과표−과세표준(5.95억)=${F(r.taxBase - 595_000_000)} 과표−가액(6억)=${F(r.taxBase - 600_000_000)}`);
+  }
+});
+it("산술: 국심2001서0104", () => {
+  console.log("valueRatioLimit=", F(valueRatioLimit(962_254_643, 802_869_600, 2_805_636_609)), "BigInt=", String((962_254_643n * 802_869_600n) / 2_805_636_609n));
+});

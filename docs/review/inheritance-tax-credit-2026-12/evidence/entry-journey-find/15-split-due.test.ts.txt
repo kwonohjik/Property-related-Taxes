@@ -1,0 +1,19 @@
+import { it } from "vitest";
+import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceSplitPaymentResult, inheritancePayableBaseTax, inheritanceSplitPaymentFilingAmount } from "@/lib/calc/inheritance-split-payment";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { mk, cash } from "./_h";
+it("신고기한·분납 시기", () => {
+  for (const [d, t] of [["2000-06-29","resident"],["2000-06-30","resident"],["2000-07-01","resident"],["2008-12-31","resident"],["2009-01-01","resident"],["2008-12-31","non_resident"],["2009-01-01","non_resident"],["2026-03-10","resident"],["2026-03-10","non_resident"]] as const) {
+    const dd = getInheritanceFilingDueDates(d, t);
+    const s = (tax: number) => { const r = inheritanceSplitPaymentResult(tax, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "", deathDate: d, decedentType: t }); return r?.applied ? r.secondPayment : `불가`; };
+    console.log(d, t, JSON.stringify(dd), "분납 1천만", s(10_000_000), "1천만+1", s(10_000_001), "2천만", s(20_000_000), "2천만+1", s(20_000_001));
+  }
+});
+it("면제분 납부세액(㊱)만 있는 신고 — 분납 기준", () => {
+  const heirs: any[] = [{ id: "a", relation: "child", name: "가", birthDate: "1970-01-01" }, { id: "c", relation: "corporate", name: "법인", isForProfit: true, isHeir: false, shareholders: [{ heirId: "a", name: "가", relation: "child", shareRatio: 1, isHeirOrDescendant: true }] }];
+  const r = calcInheritanceTax(mk({ deathDate: "2026-03-10", heirs, items: [cash("e1", 4e9, [["c", 3.9e9], ["a", 0.1e9]])] }));
+  const v = buildFilingForm9Data(r, heirs, "2026-03-10").values;
+  console.log("FT", r.finalTax, "㊱", v["㊱"], "㊲", v["㊲"], "㊶", v["㊶"], "분납 기준", inheritancePayableBaseTax(r), "㊹", inheritanceSplitPaymentFilingAmount(inheritancePayableBaseTax(r), { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "", deathDate: "2026-03-10" }));
+});

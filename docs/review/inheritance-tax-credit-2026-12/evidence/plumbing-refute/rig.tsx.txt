@@ -1,0 +1,55 @@
+/** plumbing 반박 probe 공용 — 실제 폼 렌더 → fetch를 실제 Route POST로 연결 */
+import { vi } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const KID: any = { id: "k1", relation: "child", name: "장남", birthDate: "1975-05-05", residentNumber: "750505-1234567" };
+/** 반박 시료: 상속개시일 2025-03-10 · 자녀 1명 · 현금 20억 · 기한 내 신고 */
+export const seed = (x: any = {}): any => ({
+  ...INITIAL_FORM,
+  deathDate: "2025-03-10",
+  heirs: [KID],
+  estateItems: [{ id: "c1", category: "cash", name: "예금", marketValue: 2_000_000_000 }],
+  ...x,
+});
+export const post = async (body: any) => {
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+};
+export interface Out { error: string | null; body: any; status: number | null; json: any; summary: string; screenText: string }
+export async function drive(form: any, act?: () => void | Promise<void>): Promise<Out> {
+  cleanup();
+  let body: any = null, status: number | null = null, json: any = null;
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: any) => {
+    body = JSON.parse(init.body);
+    const r = await post(body); status = r.status; json = r.json;
+    return { ok: status === 200, status, json: async () => json } as any;
+  }));
+  Element.prototype.scrollIntoView = (() => {}) as any;
+  sessionStorage.setItem("inheritanceTaxResumeInput", JSON.stringify(form));
+  render(<InheritanceTaxForm />);
+  fireEvent.click(screen.getByRole("button", { name: /^공제·세액공제 단계로 이동/ }));
+  await waitFor(() => screen.getByTestId("inheritance-review-summary"));
+  if (act) await act();
+  const summary = screen.getByTestId("inheritance-review-summary").textContent ?? "";
+  const screenText = document.body.textContent ?? "";
+  fireEvent.click(screen.getByRole("button", { name: "계산하기" }));
+  await waitFor(() => {
+    if (!screen.queryByTestId("inheritance-step-error") && !screen.queryByTestId("probe-result")) throw new Error("wait");
+  }, { timeout: 8000 });
+  return { error: screen.queryByTestId("inheritance-step-error")?.textContent ?? null, body, status, json, summary, screenText };
+}
+export const brief = (label: string, o: Out) => {
+  const r = o.json?.result, c = r?.creditDetail;
+  console.log(`\n## ${label}\n err=${o.error} status=${o.status} computed=${r?.computedTax} final=${r?.finalTax} 28=${c?.giftTaxCredit} 29=${c?.foreignTaxCredit} 30=${c?.shortTermReinheritCredit} 69=${c?.filingCredit} taxableValue=${r?.taxableValue ?? r?.taxableEstateValue}\n ci=${JSON.stringify(o.body?.creditInput && { ...o.body.creditInput, priorGifts: (o.body.creditInput.priorGifts ?? []).map((g: any) => g.giftDate) })}\n warnings=${JSON.stringify(r?.warnings)} issues=${JSON.stringify(o.json?.issues ?? o.json?.error)}\n 요약=${o.summary}`);
+};
+export const typeIn = (el: HTMLElement, v: string) => fireEvent.change(el, { target: { value: v } });
+export const creditGroup = () => screen.getByTestId("step4-group-credit");
+export const chip = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+export const priorDateBox = () => { let n: HTMLElement | null = screen.getByText("1차(전의) 상속개시일"); while (n && !n.querySelector('[aria-label="연도"]')) n = n.parentElement; return within(n!); };
+export const setPriorDate = (y: string, m: string, d: string) => { const b = priorDateBox(); typeIn(b.getByLabelText("연도"), y); typeIn(b.getByLabelText("월"), m); typeIn(b.getByLabelText("일"), d); };
+export { screen, fireEvent, within, render, cleanup, waitFor };
