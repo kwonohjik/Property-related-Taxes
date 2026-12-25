@@ -85,7 +85,7 @@ describe("「상속인에게 증여」를 켠 수동 행 — 차단 안내(사�
   });
 });
 
-describe("결과 §27 산식 — 분모 차감 행(D1) · 분자 사전증여 확인 필요(Q-4)", () => {
+describe("결과 §27 산식 — 분모 차감 행(D1) · 비율 상한 · 할증 없는 행", () => {
   const detail = (over: Partial<InheritanceGenerationSkipDetail> = {}, priorGiftPart = 200_000_000): InheritanceGenerationSkipDetail => ({
     denominator: 1_195_000_000,
     computedTax: 49_000_000,
@@ -106,16 +106,34 @@ describe("결과 §27 산식 — 분모 차감 행(D1) · 분자 사전증여 �
     expect(screen.queryByTestId("generation-skip-denominator-excluded")).toBeNull();
   });
 
-  it("분자에 사전증여가 있으면 서면4팀-1447 확인 필요, 없으면 없음", () => {
+  it("「확인 필요」 고지는 산식 카드가 아니라 「주의 사항」이 그린다 — 엔진 warnings", () => {
     render(<GenerationSkipFormulaRows detail={detail()} />);
-    expect(screen.getByTestId("generation-skip-prior-gift-note").textContent).toContain("서면4팀-1447");
+    expect(screen.getByTestId("generation-skip-formula-rows").textContent).not.toContain("1447");
+  });
+
+  it("비율 상한 — 받은 재산 합계로 나누고 이유를 적는다 · 넘지 않으면 없음", () => {
+    render(<GenerationSkipFormulaRows detail={detail({ cappedDenominator: 1_300_000_000 })} />);
+    expect(screen.getByTestId("generation-skip-ratio-capped").textContent).toContain("비율의 합을 1로");
+    // 산식의 분수: 분자 200,000,000 / 분모 1,300,000,000 (안내 문장이 아니라 분수를 본다)
+    expect(screen.getByTestId("generation-skip-formula-rows").textContent).toContain("200,000,0001,300,000,000 × 30%");
     cleanup();
-    render(<GenerationSkipFormulaRows detail={detail({}, 0)} />);
-    expect(screen.queryByTestId("generation-skip-prior-gift-note")).toBeNull();
+    render(<GenerationSkipFormulaRows detail={detail()} />);
+    expect(screen.queryByTestId("generation-skip-ratio-capped")).toBeNull();
+  });
+
+  it("상속받은 재산이 없는 행 — 할증이 없는 이유 · 비과세를 뺀 행 — 뺀 금액", () => {
+    const base = detail();
+    render(<GenerationSkipFormulaRows detail={{ ...base, rows: [{ ...base.rows[0], rate: 0, surcharge: 0, noInheritedProperty: true }] }} />);
+    const none = screen.getByTestId("generation-skip-formula-rows").textContent ?? "";
+    expect(none).toContain("손자 — 상속받은 재산이 없어 할증 없음 (재산세과-149, 2010.3.10.)");
+    expect(none).not.toContain("(0%)");
     cleanup();
-    // 대습상속 배제 행(할증 0)의 사전증여만 있으면 표기하지 않는다
-    const sub = detail();
-    render(<GenerationSkipFormulaRows detail={{ ...sub, rows: [{ ...sub.rows[0], rate: 0, surcharge: 0, excludedBySubstitution: true }] }} />);
-    expect(screen.queryByTestId("generation-skip-prior-gift-note")).toBeNull();
+    render(<GenerationSkipFormulaRows detail={{ ...base, rows: [{ ...base.rows[0], exemptPart: 150_000_000 }] }} />);
+    const exempt = screen.getByTestId("generation-skip-formula-rows").textContent;
+    expect(exempt).toContain("비과세·불산입 재산 150,000,000원을 뺀 금액");
+    expect(exempt).not.toContain("추정상속재산");
+    cleanup();
+    render(<GenerationSkipFormulaRows detail={{ ...base, rows: [{ ...base.rows[0], presumedPart: 50_000_000 }] }} />);
+    expect(screen.getByTestId("generation-skip-formula-rows").textContent).toContain("유증·상속분(비과세·불산입 제외) + 추정상속재산 + §13 내 사전증여");
   });
 });

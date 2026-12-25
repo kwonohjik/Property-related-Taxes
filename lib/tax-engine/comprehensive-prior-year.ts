@@ -30,6 +30,9 @@ import {
 } from "./property-tax";
 import { calcHousingTaxAmount } from "./comprehensive-tax";
 import { getSeniorRate, getLongTermRate, applyEffectiveFactor, toAppurtenantFraction } from "./comprehensive-tax-helpers";
+import { applyOneHouseDeductionFrom2027 } from "./comprehensive-tax-helpers";
+import { RESIDENCE_DEDUCTION_FIRST_YEAR, resolveHousingDeduction2027 } from "./comprehensive-basic-deduction";
+import { PERIOD_CREDIT_FIRST_YEAR } from "./comprehensive-period-credit";
 import { COMPREHENSIVE_CONST } from "./legal-codes";
 import type {
   PreviousYearAutoInput,
@@ -55,7 +58,14 @@ import type {
 export function calcPreviousYearEquivalent(
   auto: PreviousYearAutoInput,
   currentYear: number,
-  opts?: { oneHouseSpecial?: boolean },
+  opts?: {
+    oneHouseSpecial?: boolean;
+    /** 부부 공동명의 1주택자 특례(§10의2) / 특례 없이 각자 납부(§8①2호) — 직전연도 2027 이후의 공제를 가른다 */
+    isJointSpecial?: boolean;
+    isSpouseJointSeparate?: boolean;
+    /** 과세표준합산주택의 §8⑤ 의제 유형 — priorHouseValues와 같은 순서 */
+    section8para4Types?: (string | undefined)[];
+  },
 ): PreviousYearEquivalentResult {
   const py = currentYear - 1;
   const p = getComprehensiveParams(py);
@@ -88,14 +98,30 @@ export function calcPreviousYearEquivalent(
 
   // ── (1) 재산세 공제 전 종부세액 ──
   // ② 공제금액 (1주택 시 추가공제 포함 합계)
-  const basicDeduction = auto.isOneHouseOwner
-    ? p.basicDeductionOneHouse
-    : p.basicDeductionGeneral;
+  //   직전연도가 2027 이후면 그 해의 법대로 거주별 공제와 납세의무 기준(§7①·§8①)을 쓴다. 영 §5②은 「해당 연도의
+  //   과세표준합산주택」만 직전연도에 소유한 것으로 보므로 기준과 비교하는 금액에도 그 주택만 넣는다.
+  const priorS84 = auto.priorSection8Para4Value ?? 0;
+  const deduction2027 =
+    py >= RESIDENCE_DEDUCTION_FIRST_YEAR
+      ? resolveHousingDeduction2027({
+          oneHouseBasis: !auto.isOneHouseOwner ? null : opts?.isJointSpecial ? "joint_special" : priorS84 > 0 ? "deemed" : "actual",
+          isSpouseJointSeparate: opts?.isSpouseJointSeparate ?? false,
+          thresholdValue: effectiveAssessedValue,
+          houses: priorHouses.map((v, i) => ({
+            value: applyEffectiveFactor(v, houseRate(i), houseRatio(i), appurtenant),
+            residenceStatus: auto.priorHouseResident?.[i] ? "resident" : "non_resident",
+            section8para4Type: opts?.section8para4Types?.[i],
+          })),
+        })
+      : undefined;
+  const basicDeduction =
+    deduction2027?.amount ?? (auto.isOneHouseOwner ? p.basicDeductionOneHouse : p.basicDeductionGeneral);
   // ③ 공정시장가액비율 (2021 = 0.95)
   const fairMarketRatio = p.fairMarketRatioHousing;
   // ④ 종부세 과세표준 = trunc10k(floor((감면후 ① − ②) × ③)) — applyRate: 0.7 실수 곱은 만원을 잃는다
   // D 지점: effectiveAssessedValue 기준으로 taxBase 산정
-  const afterDeduction = Math.max(effectiveAssessedValue - basicDeduction, 0);
+  const belowThreshold = deduction2027 !== undefined && !deduction2027.exceedsThreshold;
+  const afterDeduction = belowThreshold ? 0 : Math.max(effectiveAssessedValue - basicDeduction, 0);
   const taxBase = truncateToTenThousand(applyRate(afterDeduction, fairMarketRatio));
   // ⑤⑥ 누진세율 — 직전연도 다주택 중과 분기 (시행령 §5② 직전연도 세법 적용)
   //   조정 2주택(≤2022) 또는 3주택 이상 → housingBracketsMulti. 미입력 = 일반(하위호환).
@@ -172,8 +198,25 @@ export function calcPreviousYearEquivalent(
   // ⑥ − ⑩ (재산세 공제 후)
   const afterPropertyCredit = Math.max(calculatedTax - creditAmount, 0);
   // ⑪ 1세대1주택 세액공제 (직전연도 기준일 연령·보유기간 재판정)
-  let oneHouseDeductionRate = 0;
-  if (auto.isOneHouseOwner && auto.birthDate && auto.acquisitionDate) {
+  //   직전연도가 2027 이후면 거주기간·금액 한도(§9⑤⑧⑨)를 쓰는 당해연도 함수를 직전연도 기준으로 그대로 부른다
+  const deductionFrom2027 =
+    py >= PERIOD_CREDIT_FIRST_YEAR && auto.isOneHouseOwner && !belowThreshold
+      ? applyOneHouseDeductionFrom2027(
+          afterPropertyCredit,
+          {
+            assessmentYear: py,
+            birthDate: auto.birthDate,
+            acquisitionDate: auto.acquisitionDate,
+            residenceYears: auto.residenceYears,
+          },
+          priorAssessmentDate,
+          priorS84 > 0 && priorS84 < priorSum
+            ? { mainHouseAssessedValue: priorSum - priorS84, totalAssessedValue: priorSum }
+            : undefined,
+        )
+      : undefined;
+  let oneHouseDeductionRate = deductionFrom2027?.combinedRate ?? 0;
+  if (py < PERIOD_CREDIT_FIRST_YEAR && auto.isOneHouseOwner && auto.birthDate && auto.acquisitionDate) {
     const seniorRate = getSeniorRate(auto.birthDate, priorAssessmentDate);
     const longTermRate = getLongTermRate(auto.acquisitionDate, priorAssessmentDate);
     oneHouseDeductionRate = Math.min(
@@ -183,9 +226,9 @@ export function calcPreviousYearEquivalent(
   }
   // §9⑦⑨: 직전 §8④ 해당 1세대1주택 고령자·장기보유 공제는 §8④분(공시 안분) 제외 후 공제율.
   //   당해 applyOneHouseDeduction과 동일 정수연산(safeMultiplyThenDivide 단일식). main = priorSum − §8④ 공시.
-  const priorS84 = auto.priorSection8Para4Value ?? 0;
-  const oneHouseDeductionAmount =
-    priorS84 > 0 && priorS84 < priorSum && oneHouseDeductionRate > 0
+  const oneHouseDeductionAmount = deductionFrom2027
+    ? deductionFrom2027.deductionAmount
+    : priorS84 > 0 && priorS84 < priorSum && oneHouseDeductionRate > 0
       ? safeMultiplyThenDivide(
           afterPropertyCredit * Math.round(oneHouseDeductionRate * 100),
           priorSum - priorS84,
@@ -218,6 +261,8 @@ export function calcPreviousYearEquivalent(
       propertyTaxBaseAmount: propertyTaxBase,   // 교재 ⑤나 감면후 재산세 과세표준 echo
       effectiveAssessedValue,                   // ②ⓐⓑ 라벨용 — 감면후 공시 합 echo
       propertyTaxBreakdown,                     // ① 주택별 산출 내역 (산출근거 표시용 — oneHouseSpecialApplied·appliedRate·progressiveDeduction echo 포함)
+      ...(deduction2027 && { housingDeduction2027: deduction2027 }),
+      ...(deductionFrom2027 && { oneHouseDeduction: deductionFrom2027 }),
     },
   };
 }
@@ -276,6 +321,7 @@ export function restrictPriorAutoToIncluded(
     priorHouseValues,
     priorHouseReductionRates: pick(auto.priorHouseReductionRates),
     priorHouseOwnershipRatios: pick(auto.priorHouseOwnershipRatios),
+    priorHouseResident: pick(auto.priorHouseResident),
     taxableHouseCount: Math.max((auto.taxableHouseCount ?? values.length) - removed, 0),
   };
 }

@@ -83,6 +83,31 @@ export interface InheritanceTaxCreditInput {
   shortTermReinheritAssetValue?: number;
   /** 법정신고기한 내 신고 여부 (§69 3% 공제) */
   isFiledOnTime: boolean;
+  /**
+   * 신고기한 내 신고한 과세표준 (§69 · 상증령 §65의2) — 정기신고 + 과소신고(filingPenalty.isUnderReported)일 때만 읽고 그때는 필수(⑧·⑫).
+   * 평가 차이·공제 누락으로 많이 신고한 금액은 뺀 금액이고, 수정신고한 금액은 넣지 않는다.
+   */
+  reportedTaxBase?: number;
+}
+
+/** §69 신고분 산식 echo — 과소신고일 때만 (credits/inheritance-filing-credit.ts) */
+export interface FilingCreditReportedDetail {
+  /** 신고기한 내 신고한 과세표준 */
+  reportedTaxBase: number;
+  /** 결정 과세표준 */
+  taxBase: number;
+  /** 결정 산출세액(할증 포함) × 신고한 과세표준 ÷ 결정 과세표준 */
+  reportedComputedTax: number;
+  /** 신고분에서 뺀 증여세액공제 (§28) */
+  giftTaxCredit: number;
+  /** 신고분에서 뺀 조특법 특례 증여세 공제 */
+  specialTreatmentCredit: number;
+  /** 신고분에서 뺀 영리법인 공제·면제 */
+  corporateExemption: number;
+  /** 신고분 기준 — 이 금액 × 율 = 신고세액공제 */
+  base: number;
+  /** 결정 전체 기준(filingCreditBase)을 넘어 그 금액으로 줄였을 때, 줄이기 전 금액 */
+  uncappedBase?: number;
 }
 
 /** 증여세 세액공제 입력 */
@@ -156,6 +181,8 @@ export interface TaxCreditResult {
    * 이 차감 전에 저장된 옛 이력에는 없다 — 표시 측은 이 값이 있을 때만 「− 징수유예」 항을 그린다.
    */
   filingCreditCulturalDeferral?: number;
+  /** 과소신고 — 신고분 기준 산식. 있으면 신고세액공제 = 이 base × 율이고 filingCreditBase는 결정 전체 기준이다 (상속세) */
+  filingCreditReported?: FilingCreditReportedDetail;
   /**
    * §69 적용 신고세액공제율 (연도별, 상속개시일/증여일 기준).
    * 결과카드·신고서 양식 율 표시용 echo. 미전달 이력 호환: 표시 측 `?? 0.03` fallback.

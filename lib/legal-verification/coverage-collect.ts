@@ -10,6 +10,7 @@ import * as transfer from "@/lib/tax-engine/legal-codes/transfer";
 import * as inheritanceGift from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import * as inheritanceGiftValuation from "@/lib/tax-engine/legal-codes/inheritance-gift-valuation";
 import * as inheritanceGiftExemption from "@/lib/tax-engine/legal-codes/inheritance-gift-exemption";
+import * as inheritanceGiftTaxCredit from "@/lib/tax-engine/legal-codes/inheritance-gift-tax-credit";
 import * as acquisition from "@/lib/tax-engine/legal-codes/acquisition";
 import * as property from "@/lib/tax-engine/legal-codes/property";
 import * as comprehensive from "@/lib/tax-engine/legal-codes/comprehensive";
@@ -42,6 +43,7 @@ import * as acquisition282Exclusion from "@/lib/tax-engine/legal-codes/acquisiti
 import * as acquisitionAgri from "@/lib/tax-engine/legal-codes/acquisition-agri";
 import * as acquisitionBurdenedFamily from "@/lib/tax-engine/legal-codes/acquisition-burdened-family";
 import * as acquisitionFamilySale from "@/lib/tax-engine/legal-codes/acquisition-family-sale";
+import * as acquisitionNonRealty from "@/lib/tax-engine/legal-codes/acquisition-non-realty";
 import * as acquisitionBusiness from "@/lib/tax-engine/legal-codes/acquisition-business";
 import * as acquisitionVeteranCalamity from "@/lib/tax-engine/legal-codes/acquisition-veteran-calamity";
 import * as acquisitionRegionalHousing from "@/lib/tax-engine/legal-codes/acquisition-regional-housing";
@@ -57,6 +59,7 @@ const MODULES: unknown[] = [
   inheritanceGift,
   inheritanceGiftValuation,
   inheritanceGiftExemption,
+  inheritanceGiftTaxCredit,
   acquisition,
   property,
   comprehensive,
@@ -85,6 +88,7 @@ const MODULES: unknown[] = [
   acquisitionAgri,
   acquisitionBurdenedFamily,
   acquisitionFamilySale,
+  acquisitionNonRealty,
   acquisitionBusiness,
   acquisitionVeteranCalamity,
   acquisitionRegionalHousing,

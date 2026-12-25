@@ -545,7 +545,7 @@ export function MixedUseCalculationSections({
                     ? (rates.land.echo.rental97Lthd || rates.building.echo.rental97Lthd
                         ? `토지분 ${mixedPartLthdExpr(rates.land.echo)} + 건물분 ${mixedPartLthdExpr(rates.building.echo)} (조특법 ${rates.land.echo.rental97Lthd?.kind === "additional" || rates.building.echo.rental97Lthd?.kind === "additional" ? "§97의4" : "§97의3"} 특례)`
                         : `토지분 ${fmtPlain(rates.land.echo.taxableGain)} × ${fmtPct(rates.land.echo.longTermRate)} = ${fmtPlain(rates.land.echo.longTermDeduction)}` +
-                          ` + 건물분 ${fmtPlain(rates.building.echo.taxableGain)} × ${fmtPct(rates.building.echo.longTermRate)} = ${fmtPlain(rates.building.echo.longTermDeduction)}${rates.building.unsold982 ? " (조특법 §98의2①1호 특례)" : ""}`) +
+                          ` + 건물분 ${fmtPlain(rates.building.echo.taxableGain)} × ${fmtPct(rates.building.echo.longTermRate)} = ${fmtPlain(rates.building.echo.longTermDeduction)}${rates.building.unsold982 ? " (조특법 §98의2①1호 특례)" : rates.land.unsold982 ? " (토지분 조특법 §98의2①1호 특례)" : ""}`) +
                       (app?.table1Applied
                         ? ` — 토지분은 주택보다 먼저 취득해 표1·표2 중 큰 공제율(${app.basis.source === "circular" ? "소득세법 기본통칙 95-0…1" : "과세관청 해석 재산세과-4375(2008.12.24.)"})`
                         : "")

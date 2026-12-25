@@ -28,6 +28,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { CarryoverTaxationForm } from "@/lib/stores/calc-wizard-asset-carryover";
 import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
 import { carryoverHouseholdFactVisible } from "@/lib/calc/transfer-tax-api-carryover";
+import { spousePriorResidenceCountsInRate } from "@/lib/calc/transfer-tax-api-carryover";
 
 export function LandCarryoverCard(props: {
   asset: AssetForm;
@@ -118,6 +119,7 @@ export function LandCarryoverCard(props: {
           donorSameHousehold={c.donorSameHousehold}
           donorHouseholdHoldingStartDate={c.donorHouseholdHoldingStartDate}
           donorPriorHouseholdResidenceMonths={c.donorPriorHouseholdResidenceMonths}
+          spouseResidenceInRate={spousePriorResidenceCountsInRate(asset)}
           donorAcquisitionDate={c.donorAcquisitionDate}
           // P5 — B(건물)는 세대 사실을 묻는다(④가 사건에 싣는다 · 같은 술어). A(토지)는 묻지 않는다. 배우자 예외는 A·B 모두 묻지 않는다(P5-Q3·Q4).
           showHouseholdFact={isBuilding && carryoverHouseholdFactVisible(asset)}

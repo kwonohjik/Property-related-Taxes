@@ -966,6 +966,12 @@ export interface RedevelopmentResult {
   aptOneHouseExemptionApplied?: boolean;
 
   /**
+   * 배우자 이월과세를 적용해 기존건물분 거주에 증여 전 거주를 더한 경우(사전-2022-법규재산-0523) — 표시용.
+   * `months` = 더한 개월 · `existingMonths` = 기존건물분 공제율에 쓴 거주 전체(종전 + 신축 + 더한 개월).
+   */
+  carriedResidence?: { months: number; existingMonths: number };
+
+  /**
    * LTHD 분기별 거주월수 귀속 (디버그·결과카드 표시용).
    * 사전법령해석재산 2020-386 + 시행령 §154⑧ 적용 결과 노출.
    * 1세대1주택 redev 케이스에서만 부착.

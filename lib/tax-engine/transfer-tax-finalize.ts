@@ -55,6 +55,7 @@ import type { UnsoldHybridResult } from "./transfer-reductions/unsold-hybrid";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
 import type { TransferTaxPenaltyResult } from "./transfer-tax-penalty";
+import { mayHaveFiledWithRelief } from "./transfer-amendment-2027";
 import { computeAmendment } from "./transfer-tax-amendment";
 import {
   computeLocalIncomePenalty,
@@ -480,7 +481,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   // ── STEP 12.5: 수정신고(경정) — 추가납부세액 + 선택적 가산세 (끝 append) ──
   // 당초 결정세액은 입력값, 수정 결정세액은 이번 run → 2-pass 불필요.
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta)
+    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta, mayHaveFiledWithRelief([input]))
     : undefined;
   if (amendmentDetail) {
     for (const s of amendmentDetail.steps) steps.push({ ...s, sub: s.sub ?? true });
@@ -641,7 +642,7 @@ export function buildExemptEarlyResult(p: {
     // [F1] 경정 결과 비과세 → refund면 전액환급 산출(determinedTax=0)
     // US-28 — 농특세 인자(3번째)를 넘기지 않는 것이 정답: 이 조기반환은 감면 산출 전에 반환해 정정 후 농특세가 항상 0이다.
     //   당초 농특세가 있었다면 기본값 0으로 환급 줄이 나온다(anchor transfer.route.amendment-rural-surtax-exempt-loss.us28).
-    amendmentDetail: p.input.amendment ? computeAmendment(p.input.amendment, 0) : undefined,
+    amendmentDetail: p.input.amendment ? computeAmendment(p.input.amendment, 0, 0, 0, mayHaveFiledWithRelief([p.input])) : undefined,
     exemptReason: p.exemptReason,
     ...(p.article89ExceptionApplied ? { article89ExceptionApplied: p.article89ExceptionApplied } : {}),
     new994Detail: p.new994Detail,
@@ -697,7 +698,9 @@ export function buildExemptEarlyResult(p: {
      *   (계획서 `bg-exempt-early-return-statement.plan.md` §1·§2). 재개발 경로가 같은 이유로 고친 선례: `transfer-tax-redevelopment.ts` D-4.
      */
     transferBurdenedGiftBreakdown: p.transferBurdenedGiftBreakdown,
-    usedEstimatedAcquisition: p.effectiveInput.useEstimatedAcquisition,
+    // 정상·양도차손 경로와 같은 축 — 감정가액·매매사례가액도 추계다(개산공제 §163⑥). 환산 플래그만 실으면 명세서가 「실제 거래가액」으로,
+    // 집계가 취득가액 0 · 필요경비 = 감정가액 + 개산공제로 표시했다(계획서 `exempt-presumed-acq-flag.plan.md`). 표시 전용 — 세액 0 불변.
+    usedEstimatedAcquisition: grossForEcho.usedEstimated,
     ...(grossForEcho.usedEstimated
       ? { estimatedBase: grossForEcho.estimatedBase, estimatedDeduction: grossForEcho.estimatedDeduction }
       : {}),

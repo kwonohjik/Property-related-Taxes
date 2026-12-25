@@ -114,18 +114,14 @@ describe("⑫ 거주 개월 상한 — 순수 술어(⑧ `directResidenceMonthsO
     expect(residenceMonthsOverflowIssue({ ...base, acquisitionDate: "2027-01-01" })).toBeNull();
   });
 
-  it("🔑 통산 기산 후보 — 증여자 취득일·세대 보유 시작일·이월과세 증여자 날짜가 취득일보다 이르면 그 날부터가 상한(⑧보다 느슨: ⑧ 통과 ⇒ ⑫ 통과)", () => {
+  it("🔑 통산 기산 후보 — 일반 증여의 증여자 취득일·세대 보유 시작일이 취득일보다 이르면 그 날부터가 상한(⑧보다 느슨: ⑧ 통과 ⇒ ⑫ 통과)", () => {
     // 취득(증여) 2025-06-01 · 양도 2026-06-15 → 취득일 기준 상한 12개월
     const gift = { ...base, acquisitionDate: "2025-06-01", acquisitionCause: "gift", residencePeriodMonths: 36 };
     expect(residenceMonthsOverflowIssue(gift)).toContain("취득일(2025-06-01)부터 양도일까지의 12개월"); // 통산 후보 없으면 ⑧과 같다
     expect(residenceMonthsOverflowIssue({ ...gift, giftHouseholdHoldingStartDate: "2000-06-01" })).toBeNull();
     expect(residenceMonthsOverflowIssue({ ...gift, donorAcquisitionDate: "2000-06-01" })).toBeNull();
-    expect(residenceMonthsOverflowIssue({ ...gift, carryoverTaxation: { donorHouseholdHoldingStartDate: "2000-06-01" } })).toBeNull();
-    expect(residenceMonthsOverflowIssue({ ...gift, carryoverTaxation: { donorAcquisitionDate: "2000-06-01" } })).toBeNull();
-    // 토지 분리취득 · 이월과세 파트(B/C)의 증여자 취득일도 같은 후보다
+    // 토지 분리취득일도 같은 후보다
     expect(residenceMonthsOverflowIssue({ ...gift, landAcquisitionDate: "2008-01-01", residencePeriodMonths: 120 })).toBeNull();
-    expect(residenceMonthsOverflowIssue({ ...gift, buildingCarryoverPart: { donorAcquisitionDate: "2015-06-01" }, residencePeriodMonths: 120 })).toBeNull();
-    expect(residenceMonthsOverflowIssue({ ...gift, landCarryoverPart: { donorAcquisitionDate: "1995-03-01" }, residencePeriodMonths: 120 })).toBeNull();
     // 통산 후보에서도 넘으면 막고, 그 날짜가 무엇인지 문구가 밝힌다(2023-06-01~2026-06-15 = 36개월 → 37 차단)
     const msg = residenceMonthsOverflowIssue({ ...gift, giftHouseholdHoldingStartDate: "2023-06-01", residencePeriodMonths: 37 });
     expect(msg).toContain("보유 기산 후보 중 가장 이른 날(2023-06-01");
@@ -133,6 +129,21 @@ describe("⑫ 거주 개월 상한 — 순수 술어(⑧ `directResidenceMonthsO
     expect(residenceMonthsOverflowIssue({ ...gift, giftHouseholdHoldingStartDate: "2023-06-01", residencePeriodMonths: 36 })).toBeNull();
     // 취득일보다 늦은 후보는 기준일을 늦추지 않는다
     expect(residenceMonthsOverflowIssue({ ...gift, giftHouseholdHoldingStartDate: "2026-01-01" })).toContain("취득일(2025-06-01)");
+  });
+
+  it("🔑 이월과세 증여자 날짜는 기산 후보가 아니다 — 주택(건물)을 증여받았으면 증여 등기접수일부터(⑧과 같다 · 사전-2025-법규재산-1126)", () => {
+    // 증여 등기접수일 2025-06-01 · 양도 2026-06-15 → 상한 12개월
+    const donor = { donorAcquisitionDate: "2000-06-01", donorHouseholdHoldingStartDate: "2000-06-01" };
+    const carried = { ...base, acquisitionDate: "2025-06-01", acquisitionCause: "carryover_gift", residencePeriodMonths: 13 };
+    const event = { giftRegistryDate: "2025-06-01", ...donor };
+    for (const facts of [{ carryoverTaxation: event }, { carryoverGiftEvent: event, buildingCarryoverPart: donor }, { carryoverGiftEvent: event, landCarryoverPart: donor, buildingCarryoverPart: donor, landAcquisitionDate: "2008-01-01" }]) {
+      expect(residenceMonthsOverflowIssue({ ...carried, ...facts })).toContain("증여 등기접수일(2025-06-01)부터 양도일까지의 12개월");
+      expect(residenceMonthsOverflowIssue({ ...carried, ...facts, residencePeriodMonths: 12 })).toBeNull();
+    }
+    // 토지만 이월과세 — 주택(건물)은 본인이 취득했다. 토지 증여자의 취득일이 건물 취득일보다 빨라도 상한을 넓히지 않는다
+    const land = { ...base, acquisitionCause: "purchase", carryoverGiftEvent: event, landCarryoverPart: donor, landAcquisitionDate: "2025-06-01" };
+    expect(residenceMonthsOverflowIssue({ ...land, residencePeriodMonths: 61 })).toContain("취득일(2021-06-01)부터 양도일까지의 60개월");
+    expect(residenceMonthsOverflowIssue({ ...land, residencePeriodMonths: 60 })).toBeNull();
   });
 
   it("증여 취득이면 «증여 전 동일세대 거주기간» 칸 안내가 붙는다(⑧ `giftPriorHint`와 같은 문구)", () => {

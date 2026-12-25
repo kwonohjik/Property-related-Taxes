@@ -23,6 +23,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { isCohabitDeductionEligibleHeir } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { resolveCohabitShareSource } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { isGiftCreditValueRatioEra } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
@@ -65,17 +66,59 @@ const ANCILLARY_KEYS = [
   "buildingFootprintArea",
   "ancillaryLandRegion",
   "ancillaryLandStdPrice",
+  "ancillaryBuildingStdPrice",
 ] as const;
 
+export const ANCILLARY_LAND_PARTIAL_MESSAGE =
+  "주택부수토지 면적한도(§23의2①)는 부수토지 면적·건물 정착 면적·지역 구분·부수토지 기준시가·건물 기준시가 다섯 항목을 모두 입력하거나 모두 비워야 합니다(0은 빈칸으로 봅니다).";
+
+
 /**
- * #11 상속세 및 증여세법 §23의2① 주택부수토지 면적한도 — 네 항목 중 일부만 입력. 엔진은 네 항목이 모두 있어야 차감하므로
+ * #11 상속세 및 증여세법 §23의2① 주택부수토지 면적한도 — 다섯 항목 중 일부만 입력. 엔진은 모두 있어야 차감하므로
  * 일부만 오면 차감 없이 동거주택공제가 커진다. 전부 또는 전무여야 한다. 반환: 비어 있는 키(부분 입력일 때만).
+ * 0은 입력하지 않은 것으로 본다 — 토지 기준시가 0이면 토지 몫이 0이 돼 초과분이 조용히 사라진다. 화면도 0을 빈칸으로 보낸다.
  */
 export function ancillaryLandMissingKeys(
   di: Pick<InheritanceDeductionInput, (typeof ANCILLARY_KEYS)[number]> | undefined,
 ): (typeof ANCILLARY_KEYS)[number][] {
-  const missing = ANCILLARY_KEYS.filter((k) => di?.[k] === undefined);
+  const missing = ANCILLARY_KEYS.filter((k) => !di?.[k]);
   return missing.length > 0 && missing.length < ANCILLARY_KEYS.length ? missing : [];
+}
+
+/**
+ * 동거 칸이 숨은 카드(공제 대상이 아니게 된 상속인 — 앞 순위 추가·상속개시일 변경)에 남은 동거기간 값을 계산 입력에서 뺀다.
+ * 엔진은 그 값을 읽지 않는데 빈 날짜가 ⑧·⑫를 막으면 고칠 칸이 없다. 동거 선언은 남긴다 — 「대상 상속인이 아니다」를 알리는 데 쓴다.
+ */
+export function withoutHiddenCohabitPeriods(heirs: Heir[], deathDate: string | undefined): Heir[] {
+  return heirs.map((h) =>
+    h.cohabitReasons === undefined || (h.isCohabitant === true && isCohabitDeductionEligibleHeir(h, heirs, deathDate))
+      ? h
+      : { ...h, cohabitReasons: undefined },
+  );
+}
+
+/**
+ * 요양 사유에 「1년 이상 치료·요양이 필요한 질병인가」(상증칙 §9의2 3호)를 답하지 않았다 — 답에 따라 그 기간을 빼는지, 동거가 끊긴 것인지가
+ * 갈린다. 칸이 보이는 카드(공제 대상 상속인 + 동거 선언)만 본다 — 숨은 옛 값으로 막지 않는다. 단계 진행·⑧·⑫ 공용.
+ */
+export function cohabitMedicalUnanswered(
+  heirs: readonly Heir[],
+  deathDate: string | undefined,
+): { heirIndex: number; reasonIndex: number; message: string } | null {
+  for (const [heirIndex, h] of heirs.entries()) {
+    if (h.isCohabitant !== true || !isCohabitDeductionEligibleHeir(h, heirs, deathDate)) continue;
+    const reasonIndex = (h.cohabitReasons ?? []).findIndex(
+      (r) => r.type === "medical" && r.needsOverOneYearTreatment === undefined,
+    );
+    if (reasonIndex >= 0) {
+      return {
+        heirIndex,
+        reasonIndex,
+        message: `${h.name?.trim() || "동거 상속인"}의 요양 사유에 「1년 이상 치료·요양이 필요한 질병인가」를 답하세요 (${INH.COHABIT_REASON_RULE} 3호).`,
+      };
+    }
+  }
+  return null;
 }
 
 /**

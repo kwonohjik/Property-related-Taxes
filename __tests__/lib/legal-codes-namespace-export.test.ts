@@ -122,7 +122,8 @@ const MODULES: ReadonlyArray<{
     minCitations: 190,
     // UNLISTED_STATUTORY_CAPITALIZATION_RATE — 상증칙 §17 환원율 수치 상수(간편평가 법정 10% 고정 · U-51)
     // GIFT_RULING — §45의3 일감몰아주기 해석례 근거 문구(재산세제과-4·-24·-228 등, 2026-12-11)
-    symbols: ["INH", "GIFT", "VALUATION", "TAX_CREDIT", "EXEMPTION", "UNLISTED_STATUTORY_CAPITALIZATION_RATE", "GIFT_RULING"],
+    // FILING_CREDIT_RULING — 과소신고 신고세액공제의 신고분 해석례·재결례(재산세제과-118 등, 2026-12-25)
+    symbols: ["INH", "GIFT", "VALUATION", "TAX_CREDIT", "EXEMPTION", "UNLISTED_STATUTORY_CAPITALIZATION_RATE", "GIFT_RULING", "FILING_CREDIT_RULING"],
   },
   {
     name: "acquisition",

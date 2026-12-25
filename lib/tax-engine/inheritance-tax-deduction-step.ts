@@ -7,6 +7,8 @@
  * ⚠️ `allBreakdown`·`allLaws`·`allWarnings`는 호출부 컬렉션을 그대로 받아 push/add한다.
  */
 import { cohabitHeirDisplayName } from "./deductions/inheritance-cohabit-helpers";
+import { formatCohabitPeriod } from "./deductions/inheritance-cohabit-helpers";
+import { cohabitNotices } from "./deductions/cohabit-notices";
 import type { InheritanceTaxInput, CalculationStep } from "./types/inheritance-gift.types";
 import type {
   SpouseLegalShareTable,
@@ -352,18 +354,19 @@ export function runInheritanceDeductionStep(
     if (isCohabitDirect) {
       if (cohabitDetail?.exclusionReason === "under_ten_years" && j.failReason === "under_ten_years" && j.cohabitYears) {
         allWarnings.push(
-          `동거연수 ${j.cohabitYears.effectiveYears}년(${who}) — §23의2①1호 10년 요건(미성년 기간 제외) 미충족으로 동거주택 상속공제를 적용하지 않았습니다. 실제 동거기간을 확인하세요.`,
+          `동거연수 ${formatCohabitPeriod(j.cohabitYears.effectiveYears, j.cohabitYears.effectiveMonths)}(${who}) — §23의2①1호 10년 요건(미성년 기간 제외) 미충족으로 동거주택 상속공제를 적용하지 않았습니다. 실제 동거기간을 확인하세요.`,
         );
       }
     } else if (j.failReason === "under_ten_years" && j.cohabitYears) {
       allWarnings.push(
-        `동거연수 ${j.cohabitYears.effectiveYears}년(${who}) — §23의2①1호 10년 요건(미성년 기간 제외) 미충족으로 이 상속인의 동거주택 지분은 동거주택 상속공제에서 제외했습니다. 실제 동거기간을 확인하세요.`,
+        `동거연수 ${formatCohabitPeriod(j.cohabitYears.effectiveYears, j.cohabitYears.effectiveMonths)}(${who}) — §23의2①1호 10년 요건(미성년 기간 제외) 미충족으로 이 상속인의 동거주택 지분은 동거주택 상속공제에서 제외했습니다. 실제 동거기간을 확인하세요.`,
       );
     } else if (j.failReason === "relation" && j.declaredCohabitant) {
       allWarnings.push(
-        `${who} — 동거주택 상속공제 대상 상속인(직계비속, 2022.1.1. 이후 상속개시분은 대습상속인이 된 직계비속의 배우자 포함)이 아니어서 이 상속인의 동거주택 지분을 제외했습니다.`,
+        `${who} — 동거주택 상속공제 대상 상속인(직계비속, 대습상속인이 된 직계비속의 배우자는 2022.1.1. 이후 상속개시분 또는 그 전 상속을 2022.1.1. 이후 결정·경정하는 경우)이 아니어서 이 상속인의 동거주택 지분을 제외했습니다.`,
       );
     }
   }
+  allWarnings.push(...cohabitNotices(cohabitDetail, input));
   return { deductionResult, totalDeduction, heirOnlyGifts };
 }

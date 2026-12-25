@@ -1,0 +1,62 @@
+/** planD 교차 검토 x1 — 다른 시료로 high 4건(SR-03 · 04 · 05 · 136)과 SR-27 · 140을 다시 잰다. 고치기 전 코드의 값이다. */
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, mk, issues, run, sum, line, logger, other, type J } from "./__probe_planD_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("x1_recheck");
+const go = async (nm: string, f: J, wl = 0, patch: (b: J) => void = () => {}) => { const x = await run(f, patch); log(`[${nm}] ⑧=${JSON.stringify(issues(f)).slice(0, 200)}\n   ${line(sum(x), wl)}`); return x; };
+it("SR-03 다른 시료(용인 수지 · 주거 180 > 상가 90 · 14억)", async () => {
+  log("== SR-03");
+  const YI = { addressJibun: "경기도 용인시 수지구 풍덕천동 1", regionCode: "4146510100", residentialFloorArea: "180", nonResidentialFloorArea: "90" };
+  const red = { type: "new_99_3", contractDate993: "2003-05-10", acquisitionType993: "from_builder", firstContract993: "yes", region993: "outside_speculation", standardPriceAtAcquisition993: "100000000", standardPriceAt5Years: "200000000", standardPriceAtTransfer993: "400000000", exclusiveAreaSqm993: "84", isRecontractExcluded993: false, recontractUnavoidableCause993: false, isRedevelopedNewHouse993: false, previousHouseStdPrice993: "", isResident993: true, isHousingConstructionBusiness993: false, hasOccupancyAtContract: false };
+  for (const sale of ["1150000000", "1400000000", "2200000000"]) {
+    const a = MIX({ ...YI, acquisitionDate: "2004-02-10", actualSalePrice: sale, reductions: [red] });
+    const x = await go(`단건 ${sale}`, mk({ asset: a, td: "2026-07-01" })); log(`   주택분=${x.r?.apportionment?.housingTransferPrice}`);
+    await go(`토지함께 ${sale}`, mk({ assets: [a, LAND()], td: "2026-07-01" }));
+    await go(`단건 감면 없음 ${sale}`, mk({ asset: { ...a, reductions: [] }, td: "2026-07-01" }));
+  }
+}, 60000);
+it("SR-04 다른 시료(10억 · 18억)", async () => {
+  log("\n== SR-04");
+  const EX = { rightThreeYearExceptionKind: "new_house", rightNewHouseCompletionDate: "2025-08-20", rightMovedInWithin3Years: true, rightResidedOneYearOrMore: true };
+  const SUCC = [other("n1", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2022-02-10", acquisitionDate: "2025-08-20" })];
+  for (const p of ["1000000000", "1800000000"]) {
+    const o = { acquisitionDate: "2016-04-01", residencePeriodMonthsAsset: "48", actualSalePrice: p };
+    await go(`일반주택 ${p}`, mk({ asset: HOUSE(o), houses: SUCC, form: EX, td: "2026-07-01" }));
+    await go(`겸용 ${p}`, mk({ asset: MIX(o), houses: SUCC, form: EX, td: "2026-07-01" }), 90);
+    await go(`겸용+토지 ${p}`, mk({ assets: [MIX(o), LAND()], houses: SUCC, form: EX, td: "2026-07-01" }));
+  }
+}, 60000);
+it("SR-05 다른 시료(주택 12/3 + 부수토지 3/1 · 60㎡)", async () => {
+  log("\n== SR-05");
+  const L = LAND({ landNature: "appurtenant", assetId: "asset-L", actualSalePrice: "300000000", fixedAcquisitionPrice: "100000000", acquisitionArea: "60", transferArea: "60" });
+  const FP = { buildingFootprintArea: "80", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential" };
+  const H = { actualSalePrice: "1200000000", fixedAcquisitionPrice: "300000000" };
+  for (const n of [0, 1, 2]) {
+    await go(`한 장 15/4 n${n}`, mk({ asset: HOUSE({ actualSalePrice: "1500000000", fixedAcquisitionPrice: "400000000" }), n }));
+    await go(`정착 빈칸 n${n}`, mk({ assets: [HOUSE(H), L], n }), n === 0 ? 120 : 0);
+    await go(`정착 80 n${n}`, mk({ assets: [HOUSE({ ...H, ...FP }), L], n }));
+  }
+}, 60000);
+it("SR-136 다른 시료(대구 수성 · 환산 2015-09-01 · 9.5억 · 용도변경 2026-03-02 · 양도 2026-09-15)", async () => {
+  log("\n== SR-136");
+  const DG = { regionCode: "2726010100", addressJibun: "대구광역시 수성구 범어동 1" }, NR = { isRegulatedArea: false };
+  const C = (d: string, o: J = {}): J => MIX({ ...DG, acquisitionDate: "2015-09-01", useEstimatedAcquisition: true, fixedAcquisitionPrice: "", hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: d, mixedAcqHousingPrice: "", actualSalePrice: "950000000", ...o });
+  const x = await go("1주택 전부 상가 → 2026-03-02", mk({ asset: C("2026-03-02"), n: 0, form: NR, td: "2026-09-15" }), 120);
+  log(`   body.partialUsageChange=${JSON.stringify(x.body?.mixedUse?.partialUsageChange)}`);
+  await go("대조: 1세대 아님", mk({ asset: C("2026-03-02"), n: 0, form: { ...NR, isOneHousehold: false }, td: "2026-09-15" }));
+  await go("대조: buildingAcquisitionDate를 용도변경일로(결론만)", mk({ asset: C("2026-03-02"), n: 0, form: NR, td: "2026-09-15" }), 120, (b) => { b.mixedUse.buildingAcquisitionDate = "2026-03-02"; });
+  await go("용도변경 2023-03-02(2년 경과 · 회귀)", mk({ asset: C("2023-03-02"), n: 0, form: NR, td: "2026-09-15" }));
+  await go("용도변경일 빈칸", mk({ asset: C(""), n: 0, form: NR, td: "2026-09-15" }));
+}, 60000);
+it("SR-140 다른 시료(토지만 본인 9/3.5 · 같은 세대) — §100③ 판정이 토지 양도가액을 바꾸는가", async () => {
+  log("\n== SR-140");
+  const LO = (o: J = {}): J => HOUSE({ selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "350000000", buildingAcquisitionPrice: "", saleSplitMode: "actual", landTransferPrice: "900000000", buildingTransferPrice: "", actualSalePrice: "900000000", fixedAcquisitionPrice: "350000000", landStandardPriceAtTransfer: "600000000", buildingStandardPriceAtTransfer: "200000000", landAcquisitionDate: "2014-03-15", acquisitionArea: "90", transferArea: "90", buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential", ...o });
+  for (const n of [0, 1]) {
+    const x = await go(`토지만 본인 n${n}`, mk({ asset: LO(), n }), 100);
+    log(`   body land/bld price=${x.body?.landTransferPrice}/${x.body?.buildingTransferPrice} std=${x.body?.landStandardPriceAtTransfer}/${x.body?.buildingStandardPriceAtTransfer} split=${JSON.stringify(x.r?.splitDetail?.transferPriceSplit ?? x.r?.splitDetail?.saleSplitJudgment ?? null)?.slice(0, 260)} gain=${x.r?.transferGain}`);
+    await go(`대조: 일반 주택 9/3.5 n${n}`, mk({ asset: HOUSE({ actualSalePrice: "900000000", fixedAcquisitionPrice: "350000000" }), n }));
+    await go(`대조: 일반 토지 9/3.5 n${n}`, mk({ asset: { ...LAND({ actualSalePrice: "900000000", fixedAcquisitionPrice: "350000000" }), assetId: "asset-1" }, n }));
+  }
+}, 60000);

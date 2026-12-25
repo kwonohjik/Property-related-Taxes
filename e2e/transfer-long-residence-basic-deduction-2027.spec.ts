@@ -45,6 +45,18 @@ test("답하지 않으면 250만원으로 계산하고 이유를 적는다", asy
   await expect(page.getByRole("listitem").filter({ hasText: /양수인이 특수관계인인지 확인하지 못했습니다/ })).toHaveCount(1);
 });
 
+test("비거주자라고 답하면 세액은 거주자 기준임을 질문 카드와 결과가 알린다", async ({ page }) => {
+  await seed(page, "2027-06-01");
+  await page.getByTestId("long-residence-relatedBuyer").getByText("아니오", { exact: true }).click();
+  const note = page.getByTestId("long-residence-non-resident-note");
+  await expect(note).toHaveCount(0);
+  await page.getByTestId("long-residence-nonResident").getByText("예", { exact: true }).click();
+  await expect(note).toContainText("이 세액은 거주자 기준으로 계산한 금액");
+  const r = await calculate(page);
+  expect([r.basicDeduction, r.calculatedTax]).toEqual([2_500_000, 12_840_000]);
+  await expect(page.getByRole("listitem").filter({ hasText: /1세대1주택 비과세도 적용받지 못합니다/ })).toHaveCount(1);
+});
+
 test("대조군 — 2026-12-31 양도에는 질문도 고지도 없다", async ({ page }) => {
   await seed(page, "2026-12-31");
   await expect(page.getByTestId("long-residence-relatedBuyer")).toHaveCount(0);

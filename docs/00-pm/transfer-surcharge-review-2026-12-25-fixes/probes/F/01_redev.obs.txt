@@ -1,0 +1,49 @@
+## 33a 동시 청산금2026-03-02 신축2026-07-01 2주택
+   st200 세율0.65 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출777435000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기582810000 경고[] ⑧  장특사유multi_house_surcharge 
+## 33b 단독 2026-03-02 2주택
+   st200 세율0.24 가산undefined 호104-1-1/- 유형- 유예true 장특33333333 산출12306666 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧  장특사유- 
+## 33c 신축분만(청산금 다른해) 2주택
+   st200 세율0.65 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출705212776 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기527254443 경고["지급받은 청산금 200,000,000에 대한 양도소득세는 이 계산에 들어 있지 않습니다. 청산금은 종전 부동산 일부를 판 것으로 보아(법규재산2012-358) 양도시기가 소유권이전 고시일의 다음날(2025-03-02 · 양도소득세 집행기준 98-162-14)이고, 그 날이 신축주택 양도일과 다른 해이므로 그 해에 따로 신고합니다. 청산금 분만 계산하려면 「"] ⑧  장특사유multi_house_surcharge 
+## 33d 동시 청산금2022-04-01 신축2022-06-01 2주택
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특389999999 산출345750000 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧  장특사유- 
+## 33e 동시 청산금2026-06-02 신축2026-08-04 1주택
+   st200 세율0.38 가산undefined 호104-1-1/- 유형- 유예false 장특104666666 산출71914444 비과세false 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧  장특사유- 
+## 33f 동시 같은 창(2026-06-01/07-01) 2주택
+   st200 세율0.65 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출777435000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기582810000 경고[] ⑧  장특사유multi_house_surcharge 
+## 34 토지출자 단독 2026-07-01 1주택
+   st200 세율0.24 가산undefined 호104-1-1/- 유형- 유예false 장특33333333 산출12306666 비과세false 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧  장특사유- 
+## 34 토지출자 단독 2026-07-01 2주택
+   st200 세율0.55 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출44296111 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기28004444 경고[] ⑧  장특사유multi_house_surcharge 
+## 34 토지출자 단독 2026-07-01 3주택
+   st200 세율0.65 가산0.3 호104-7-3/- 유형multi_house_3plus 유예false 장특0 산출55157222 비과세false 세율배제- 판정[적용true 수3 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기33435000 경고[] ⑧  장특사유multi_house_surcharge 
+## 34s 토지출자 동시 2026-07-01 2주택
+   st200 세율0.65 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출777435000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2020-06-01T00:00:00.000Z","rowAcquisitionDate":"2005-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_land_completion","date":"2020-06-01","rowAcquisitionDate":"2005-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[surcharge_relief] 병기582810000 경고[] ⑧  장특사유multi_house_surcharge 
+## 34s0 토지출자 신축분만 2주택
+   st200 세율0.65 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출705212776 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산{"kind":"redev_land_completion","startDate":"2020-06-01T00:00:00.000Z","rowAcquisitionDate":"2005-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_land_completion","date":"2020-06-01","rowAcquisitionDate":"2005-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[surcharge_relief] 병기527254443 경고["지급받은 청산금 200,000,000에 대한 양도소득세는 이 계산에 들어 있지 않습니다. 청산금은 종전 부동산 일부를 판 것으로 보아(법규재산2012-358) 양도시기가 소유권이전 고시일의 다음날(2025-07-01 · 양도소득세 집행기준 98-162-14)이고, 그 날이 신축주택 양도일과 다른 해이므로 그 해에 따로 신고합니다. 청산금 분만 계산하려면 「"] ⑧  장특사유multi_house_surcharge 
+## 37a 원조합원 입주권 2026-03-04 3주택
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예true 장특120000000 산출332610000 비과세false 세율배제- 판정[적용false 수3 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧  장특사유- 
+## 37b 원조합원 입주권 2026-07-04 3주택
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예false 장특120000000 산출332610000 비과세false 세율배제- 판정[적용true 수3 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧  장특사유- 
+## 37c 승계 입주권 2026-03-04
+   st400 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출undefined 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧0:redevCompletionDate:자산: 승계조합원 모드 — 준공일(사용검사필증 교부일)을 입력하세요. (시행령 §162①4호) {"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"redevelopment.completionDate":["승계조합원은 준공일(사용검사필증 교부일)이 필요합니다 (소득세법 시행령 §162①4호)"]}} 장특사유- 
+## 37d 분양권 2026-07-04
+   st200 세율0.6 가산undefined 호104-1-1/- 유형- 유예false 장특0 산출658500000 비과세false 세율배제- 판정[적용undefined 수3 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧  장특사유presale_right 
+## 38a 완공APT 2주택 기준시가 미입력
+   st200 세율0.62 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출582510000 비과세false 세율배제- 판정[적용true 수2 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기432885000 경고["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"] ⑧  장특사유multi_house_surcharge 
+## 38a' 일반주택 2주택 기준시가 미입력
+   st200 세율0.65 가산0.2 호104-7-1/- 유형multi_house_2 유예false 장특0 산출647435000 비과세false 세율배제- 판정[적용undefined 수2 권리- 배제 기산"-" 위기"-"] 고지[surcharge_relief] 병기482810000 경고["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"] ⑧  장특사유multi_house_surcharge 
+## 38b 완공APT 2010 위기 3주택
+   st200 세율0.42 가산undefined 호104-1-1/- 유형- 유예false 장특0 산출383010000 비과세false 세율배제- 판정[적용false 수3 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고["주택을 출자한 원조합원 신축주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다(재건축주택은 기존주택의 연장). 이 특례에 대한 직접 해석은 없어 준공일로 보면 결론이 달라집니다 — 확인이 필요합니다."] ⑧  장특사유multi_house_surcharge 
+## 90 주택출자2010 단독 2026-07-04 2주택
+   st200 세율0.35 가산undefined 호104-1-1/- 유형- 유예false 장특0 산출22573889 비과세false 세율배제- 판정[적용false 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고["주택을 출자한 원조합원 신축주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다. 준공일(사용승인일)이 입력되지 않아 준공일로 보면 결론이 달라지는지 확인하지 못했습니다 — 확인이 필요합니다."] ⑧  장특사유multi_house_surcharge 
+## 89 토지출자 준공2010 2028-03-04 2주택
+   st400 세율undefined 가산undefined 호undefined/- 유형- 유예undefined 장특undefined 산출undefined 비과세undefined 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧0:undefined:자산: 인가 법령 근거는 본 PR에서 "도정법 §74"만 지원합니다. (빈집소규모법 §29는 후속 PR) {"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"redevelopment.approvalLawBasis":["Invalid option: expected one of \"urban_renovation_art_74\"|\"small_housing_art_29\""]}} 장특사유- []
+## 89' 일반 2010 2028-03-04 2주택
+   st200 세율0.45 가산undefined 호104-1-1/- 유형- 유예false 장특0 산출427935000 비과세false 세율배제true 판정[적용undefined 수2 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고[] ⑧  장특사유multi_house_surcharge []
+## 39가 승계 준공2022-12-02 2026-09-18 3주택
+   st200 세율0.72 가산0.3 호104-7-3/- 유형multi_house_3plus 유예false 장특0 산출610260000 비과세false 세율배제- 판정[적용true 수3 권리- 배제 기산{"kind":"redev_successor_completion","startDate":"2022-12-02T00:00:00.000Z","rowAcquisitionDate":"2018-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_successor_completion","date":"2022-12-02","rowAcquisitionDate":"2018-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[surcharge_relief] 병기430760000 경고[] ⑧0:undefined:자산: 승계조합원 모드에서 청산금 분기(납부·수령)는 본 PR에서 미지원입니다. (후속 PR)  장특사유multi_house_surcharge rateLabel="기본누진세율 (§55·§104①1호)"
+## 39나 승계 준공2026-01-05 3주택
+   st200 세율0.7 가산undefined 호104-1-3/104-7-3 유형- 유예false 장특0 산출628250000 비과세false 세율배제- 판정[적용true 수3 권리- 배제 기산{"kind":"redev_successor_completion","startDate":"2026-01-05T00:00:00.000Z","rowAcquisitionDate":"2018-03-01T00:00:00.000Z","provision":"12의2"} 위기{"kind":"redev_successor_completion","date":"2026-01-05","rowAcquisitionDate":"2018-03-01","rowAcquisitionInWindow":false,"excluded":false}] 고지[] 병기- 경고[] ⑧0:undefined:자산: 승계조합원 모드에서 청산금 분기(납부·수령)는 본 PR에서 미지원입니다. (후속 PR)  장특사유multi_house_surcharge rateLabel="1년 미만 70% (§104①3호 주택 본문)"
+## 39다 승계 준공2020-01-05 2020-08-10 1주택
+   st200 세율0.4 가산undefined 호104-1-3/- 유형- 유예false 장특0 산출359000000 비과세false 세율배제- 판정[적용undefined 수undefined 권리- 배제 기산"-" 위기"-"] 고지[] 병기- 경고["조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업","1세대1주택 비과세(소득세법 시행령 §154①)를 적용하지 않았습니다 — 보유기간 2년 이상 미충족(보유 기"] ⑧0:undefined:자산: 승계조합원 모드에서 청산금 분기(납부·수령)는 본 PR에서 미지원입니다. (후속 PR)  장특사유- rateLabel="1년 미만 70% (§104①3호 주택 본문)"
+## 95 steps: [{"label":"장기보유특별공제 배제 (다주택 중과)","formula":"§95② 괄호 — 「제104조제7항 각 호에 따른 자산은 제외한다」. 중과 유형 multi_house_3plus · 배제 전 공제액 294,000,000","amount":0,"legalBasis":"소득세법 §95 ②"}]

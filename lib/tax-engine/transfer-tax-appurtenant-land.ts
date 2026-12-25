@@ -154,6 +154,7 @@ export function buildLandRateInput(input: TransferTaxInput, basisDate: Date): Tr
  *
  * `propertyType`을 토지로 두어 `calcTax`의 주택 단기세율(70%/60%) 분기에 걸리지 않게 하고, §104② 기산일은 주택 부수토지의 `max` 규칙이 아니라
  * 토지 본래 취득일(`basisDate`)이다. 자산 단위 면적안분 비율은 이미 초과분만 떼어낸 파트에 의미가 없다.
+ * 조특법 §98 시리즈의 기본세율 특칙(`suppressShortTermRate`)은 주택과 배율 이내 부수토지의 세율이라 이 파트에는 싣지 않는다(사용자 결정 2026-12-25 — 배율 초과분은 주택 부수토지가 아니다).
  * **단일 소스** — 일반 split(`computeSplitPartTax`)·§155⑳ 단건(`splitAppurtenantExcess`)·다건 §155⑳ 재계산이 같은 객체 형태를 써야 한다.
  */
 export function buildNblPartRateInput(input: TransferTaxInput, basisDate: Date, deemedBusiness = false): TransferTaxInput {
@@ -163,6 +164,8 @@ export function buildNblPartRateInput(input: TransferTaxInput, basisDate: Date, 
     // NBL2611-C4 — 수용 의제·유예로 비사업용이 아닌 초과분은 같은 토지 파트이되 중과(+10%p)가 없다.
     isNonBusinessLand: !deemedBusiness,
     nonBusinessLandAreaRatio: undefined,
+    suppressShortTermRate: undefined,
+    suppressShortTermRateBy: undefined,
   };
 }
 
@@ -306,6 +309,10 @@ export function appurtenantCardCoveredByExpropriationProviso(
   if (!appurtenantCardHeldTooShort(input)) return false;
   return landCoveredByExpropriationProviso(input.acquisitionDate, v.expropriationLandCutoff);
 }
+
+/** 부수토지 카드(F-13)가 보유요건 미달로 비과세에서 빠지는가 — 수용 단서(5A)가 덮으면 아니다. `checkExemption`과 장기거주주택 기본공제 배분이 함께 쓴다. */
+export const appurtenantCardExemptExcluded = (input: Parameters<typeof appurtenantCardCoveredByExpropriationProviso>[0]): boolean =>
+  input.oneHouseUnitRole === "appurtenant_land" && appurtenantCardHeldTooShort(input) && !appurtenantCardCoveredByExpropriationProviso(input);
 
 /** 5A 고지(세액은 `isLaterAcquiredLandExemptExcluded`가 정한다) — 보유요건에 못 미친 나중 취득 부수토지를 수용 단서로 비과세했을 때. */
 function expropriationLaterLandNotice(input: TransferTaxInput, exemptApplies: boolean): string | null {
@@ -614,7 +621,10 @@ export function applyHousingLandExclusions(args: {
           : ""),
     );
   }
-  if (laterLand) reasons.push(laterLandExclusionReason(input, housingLandGain));
+  if (laterLand) {
+    reasons.push(laterLandExclusionReason(input, housingLandGain));
+    if (exemptApplies) splitDetail.laterLandExemptExcluded = true;
+  }
   if (ext) {
     splitDetail.extensionLandPart = { addedArea: ext.addedArea, withinLimitArea: ext.withinLimitArea, gain: extGain };
     reasons.push(extensionLandExclusionReason(ext, extGain, input.transferDate));

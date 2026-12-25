@@ -27,9 +27,13 @@ import { priorGiftsDateError } from "./prior-gift-date-rule";
 import { inheritancePriorGiftsTaxBaseError } from "./prior-gift-tax-base-rule";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
 import { cohabitShareIssue } from "./inheritance-required-inputs";
+import { cohabitMedicalUnanswered } from "./inheritance-required-inputs";
+import { ANCILLARY_LAND_PARTIAL_MESSAGE } from "./inheritance-required-inputs";
 import { nonPayerAllocationIssues } from "./inheritance-required-inputs";
+import { reportedTaxBaseIssue } from "./inheritance-reported-filing";
 import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
@@ -206,14 +210,17 @@ export function validateInheritanceTaxInput(
     if (heir.cohabitReasons && heir.cohabitReasons.length > 0) {
       const who = heir.name?.trim() || "동거 상속인";
       for (const reason of heir.cohabitReasons) {
+        if (!reason.startDate || !reason.endDate) return `${who}의 함께 살지 못한 기간에 시작일과 종료일을 모두 입력하세요.`;
         if (reason.startDate >= reason.endDate) {
           return `${who}의 부득이사유 종료일(${reason.endDate})은 시작일(${reason.startDate})보다 늦어야 합니다.`;
         }
-        // endDate가 deathDate보다 늦으면 경고 (비차단 — clamp 처리되므로 validation 차단 안 함)
-        // overseas_grad·medical 1년 미만 경고는 엔진이 hasMedicalUnder1YWarning 등으로 처리
+        // 종료일이 상속개시일보다 늦으면 엔진이 상속개시일까지로 자른다
       }
     }
   }
+
+  const medical = cohabitMedicalUnanswered(input.heirs, input.deathDate);
+  if (medical) return medical.message;
 
   // ⑧ 동거가족(§20 P1, 시령 §18①) 장애인도 동일 — 성별 필수 (자동추정 금지)
   for (const dep of input.deductionInput?.cohabitantDependents ?? []) {
@@ -288,6 +295,8 @@ export function validateInheritanceTaxInput(
   // §15 상속추정 시기 — ⑫ superRefine·단계 진행 게이트와 같은 술어
   const presumedEraErr = presumedEraIssue(input.deathDate, input.presumedItems?.length ?? 0);
   if (presumedEraErr) return presumedEraErr;
+  const presumedHeirErr = presumedWithoutHeirIssue(input.presumedItems, input.heirs, input.deathDate);
+  if (presumedHeirErr) return presumedHeirErr;
   const passbookErr = passbookEchoIssue(input.deathDate, input.presumedItems);
   if (passbookErr) return passbookErr;
   if (input.presumedItems) {
@@ -414,12 +423,12 @@ export function validateInheritanceTaxInput(
     }
   }
 
-  // ⑧ G4 §23의2① 주택부수토지 면적한도 — 4필드 partial 입력 차단 (전부 또는 전무)
+  // ⑧ G4 §23의2① 주택부수토지 면적한도 — 다섯 칸 중 일부만 입력 차단 (전부 또는 전무)
   // 자동 안분 fallback 금지: 미입력=차감 없음이므로, 일부만 입력 시 의도 불명확 → 오류 차단
   //    ⑫와 같은 술어(`ancillaryLandMissingKeys`).
   {
     if (ancillaryLandMissingKeys(input.deductionInput).length > 0) {
-      return "주택부수토지 면적한도(§23의2①): 부수토지 면적·건물 정착 면적·지역 구분·부수토지 공시가격 네 항목을 모두 입력하거나 모두 비워야 합니다.";
+      return ANCILLARY_LAND_PARTIAL_MESSAGE;
     }
   }
 
@@ -440,6 +449,8 @@ export function validateInheritanceTaxInput(
     if (fp?.filingStatus === "late" && fp.statutoryDeadline && isLateFilingWithinDeadline(fp.statutoryDeadline, fp.actualFilingDate)) {
       return lateFilingWithinDeadlineMessage(fp.statutoryDeadline);
     }
+    const reportedErr = reportedTaxBaseIssue(input);
+    if (reportedErr) return reportedErr;
     if (fp?.filingStatus === "on_time" && fp.isUnderReported) {
       if (fp.originalFiledTax === undefined) {
         return "당초 신고세액을 입력하세요. (국세기본법 §47의3① 「과소신고한 납부세액」 산정에 필요)";
@@ -516,50 +527,6 @@ export function validateListedStockBesshi(item: EstateItem, evaluationDate?: str
 // KoreanLaw 검증 2026-05-22: §54④ 4호 삭제 / 조특법 §101 삭제
 // ────────────────────────────────────────────────────
 
-
-// ────────────────────────────────────────────────────
-// CV-1·CV-3 동거주택 자산 유형 경고 (비차단)
-// ────────────────────────────────────────────────────
-
-/**
- * CV-1: isCohabitantHouse=true 자산에 cohabitHouseRightType 미선택 → 경고(차단 아님).
- * CV-3: cohabitHouseRightType ∈ {one_plus_one_right, sale_right} + 공제 금액 입력 → 경고.
- * 설계 §23의2 EN-3(B): fallback 없음, 미선택=경고·undefined → 엔진 적용(house 동일 처리).
- */
-export function warnCohabitHouseRightType(
-  estateItems: EstateItem[],
-  cohabitHouseStdPrice: string | undefined,
-  cohabitDirectAmount: string | undefined,
-): string[] {
-  const warnings: string[] = [];
-
-  const cohabitItems = estateItems.filter((i) => i.isCohabitantHouse === true);
-  for (const item of cohabitItems) {
-    const rightType = item.cohabitHouseRightType;
-    const name = item.name?.trim() || "동거주택 자산";
-
-    // CV-1: 유형 미선택
-    if (!rightType) {
-      warnings.push(
-        `"${name}"의 §23의2 자산 유형(일반주택·입주권·분양권)을 선택하지 않았습니다. ` +
-          `미선택 시 일반주택(공제 적용)으로 계산됩니다.`,
-      );
-    }
-
-    // CV-3: 미적용 유형인데 공제 금액 입력
-    if (
-      (rightType === "one_plus_one_right" || rightType === "sale_right") &&
-      (Number(cohabitHouseStdPrice) > 0 || Number(cohabitDirectAmount) > 0)
-    ) {
-      warnings.push(
-        `"${name}"은 §23의2 미적용 자산이므로 동거주택공제는 0으로 처리됩니다. ` +
-          `공제 금액 입력란은 무시됩니다.`,
-      );
-    }
-  }
-
-  return warnings;
-}
 
 /**
  * ⑧ 분납 희망액 한도(상증법 §70②·상증령 §66②) — 결정세액을 받은 뒤(결과 화면 진입 전) 부른다.

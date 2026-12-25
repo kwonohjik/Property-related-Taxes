@@ -443,7 +443,8 @@ export function UnifiedReductionPanel({ asset, assetIndex = 0, transferDate, onC
         <ToneCard tone="sky" title="겸용주택 — §98의2 특례는 주택부분(부수토지 포함)에만 적용합니다" bodyClassName="space-y-1">
           <p className="text-xs" data-testid="mixed-use-unsold982-housing-only-notice">
             장기보유특별공제 표2 보유기간별 공제율과 기본세율을 주택부분에만 반영하고 상가부분과 배율 초과 토지에는 적용하지 않습니다(재산세과-1174와 같은
-            방식 — 이 조문을 겸용주택에 적용한 해석례는 찾지 못해 확인이 필요합니다).
+            방식 — 이 조문을 겸용주택에 적용한 해석례는 찾지 못해 확인이 필요합니다). 배율 초과 토지는 §98의3에 「부수토지 면적 제한은 없다」는
+            회신(재산세과-861)이 있어 확인이 필요합니다.
           </p>
         </ToneCard>
       )}

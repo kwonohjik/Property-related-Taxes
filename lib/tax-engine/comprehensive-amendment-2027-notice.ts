@@ -8,8 +8,6 @@ const FIRST_YEAR = 2027;
 
 export interface AmendmentNoticeContext {
   isCorporate: boolean;
-  /** 1세대 1주택 세액공제 대상(실제·부부 특례·§8⑤ 의제) */
-  isOneHouse?: boolean;
   isJointSpecial?: boolean;
   /** 직전연도 상당액을 자동 계산하는가 */
   usesPriorYearAuto?: boolean;
@@ -27,11 +25,6 @@ export function housingAmendment2027Notices(assessmentYear: number, ctx: Amendme
   notices.push(
     "거주 판정 기준과 공제금액 계산방법은 시행령(종합부동산세법 §8⑦ 위임)에서 정합니다. 아직 개정되지 않아 입력한 거주 여부와 공시가격(지분·감면 반영, 합산배제 제외)으로 계산했습니다 — 확인 필요.",
   );
-  if (ctx.isOneHouse) {
-    notices.push(
-      "1세대 1주택 세액공제의 거주기간 기준과 금액 한도(개정 종합부동산세법 §9⑤⑧⑨ — 2027년 800만원, 2028년부터 600만원)는 아직 계산에 반영되지 않았습니다. 실제 세액과 다를 수 있습니다.",
-    );
-  }
   if (ctx.isJointSpecial) {
     notices.push(
       "부부 공동명의 1주택은 부부가 각각 낼 때의 세액 합계와 특례 세액 중 적은 금액으로 결정될 수 있습니다(개정 종합부동산세법 §10의2②). 이 결과는 특례 세액만 계산한 것입니다.",
@@ -39,7 +32,7 @@ export function housingAmendment2027Notices(assessmentYear: number, ctx: Amendme
   }
   if (assessmentYear >= 2028 && ctx.usesPriorYearAuto) {
     notices.push(
-      "세부담 상한의 직전연도 상당액에는 직전연도의 거주 여부별 기본공제와 세액공제 개정이 아직 반영되지 않았습니다. 상한이 적용된 세액은 실제와 다를 수 있습니다.",
+      `세부담 상한의 직전연도 상당액은 직전연도(${assessmentYear - 1}년)의 법으로 계산했습니다. 거주 여부와 거주기간은 직전연도 6월 1일 현재로 보았습니다 — 시행령 §5②2호는 연령과 보유기간의 기준일만 정하고 있어 확인 필요.`,
     );
   }
   return notices;

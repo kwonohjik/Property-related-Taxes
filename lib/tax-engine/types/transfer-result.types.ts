@@ -270,7 +270,7 @@ export interface TransferTaxResult {
   /** 기본공제 */
   basicDeduction: number;
   /** 장기거주 1세대1주택 기본공제(§103① 단서) 판정 — 대상이 될 수 있는 주택에만. `amount`는 250만원을 넘겨 뺀 금액(`basicDeduction`에 들어 있다) */
-  longResidenceDeduction?: import("../long-residence-basic-deduction").LongResidenceVerdict & { amount?: number };
+  longResidenceDeduction?: import("../long-residence-basic-deduction").LongResidenceOutcome;
   /** 과세표준 (소득세법 §92 — 원 단위) */
   taxBase: number;
   /** 적용 세율 */

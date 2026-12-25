@@ -1,0 +1,32 @@
+import { it, vi, beforeEach } from "vitest";
+const m = vi.hoisted(() => ({ unit: false, seen: "" }));
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/tax-engine/transfer-tax-aggregate", async (o) => {
+  const a = await o<typeof import("@/lib/tax-engine/transfer-tax-aggregate")>();
+  const fn = a.calculateTransferTaxAggregateWithUnits as unknown as (...x: unknown[]) => unknown;
+  return { ...a, calculateTransferTaxAggregateWithUnits: (...x: unknown[]) => { if (m.unit) { const inp = x[0] as { properties: Record<string, unknown>[] }; const props = inp.properties.map((p) => (p.propertyType === "redevelopment_apt" ? { ...p, oneHouseUnitRole: "house" } : p.landNature === "appurtenant_to_housing" ? { ...p, oneHouseUnitRole: "appurtenant_land" } : p)); m.seen = props.map((p) => `${p.propertyType}:${p.oneHouseUnitRole}`).join(","); return fn({ ...inp, properties: props }, ...x.slice(1)); } return fn(...x); } };
+});
+vi.mock("@/lib/tax-engine/transfer-tax-redevelopment", async (o) => {
+  const a = await o<typeof import("@/lib/tax-engine/transfer-tax-redevelopment")>();
+  const { resolveSurchargeApplication } = await import("@/lib/tax-engine/transfer-tax-surcharge-predicate");
+  return { ...a, calculateRedevelopmentTax: (...x: Parameters<typeof a.calculateRedevelopmentTax>) => { const r = a.calculateRedevelopmentTax(...x); return m.unit ? { ...r, surchargeEcho: resolveSurchargeApplication(x[0], x[3], x[1].surchargeSpecialRules) } : r; } };
+});
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, APT, mk, issues, run, sum, line, logger, type J } from "./__probe_planD_lib";
+beforeEach(() => { m.unit = false; vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("06_redev");
+const go = async (nm: string, f: J, wl = 0, patch: (b: J) => void = () => {}) => { const x = await run(f, patch); const s = sum(x); log(`[${nm}] ⑧=${JSON.stringify(issues(f)).slice(0, 240)}\n   ${line(s, wl)}`); return x; };
+it("SR-28 재개발 + 부수토지", async () => {
+  log("== SR-28");
+  const AL = LAND({ landNature: "appurtenant", actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000", acquisitionArea: "50", transferArea: "50" });
+  const F = { buildingFootprintArea: "150", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, acquisitionArea: "100", transferArea: "100" };
+  for (const n of [0, 1, 2]) for (const u of [false, true]) { m.unit = u; m.seen = ""; await go(`재개발+부수토지 n${n} ${u ? "«단위+중과 echo 주입=기대»" : "현재"}`, mk({ assets: [APT(F), AL], n }), n === 0 ? 120 : 0); if (u) log("   " + m.seen); }
+  m.unit = false; for (const n of [0, 1, 2]) await go(`일반 주택+부수토지 n${n}`, mk({ assets: [HOUSE(F), AL], n }));
+}, 60000);
+it("SR-77 · 73", async () => {
+  log("\n== SR-77");
+  for (const h of ["same", "separate"]) { const x = await go(`명부 없음 ${h}`, mk({ asset: MIX({ acquisitionCause: "gift", acquisitionDate: "2010-06-15", donorAcquisitionDate: "2001-01-01", giftDonorHouseholdAtGift: h, giftSameHousehold: "no" }) }), 0, (b) => { log(`   ④ 본문 giftDonorHouseholdAtGift=${b.giftDonorHouseholdAtGift}`); delete b.houses; delete b.sellingHouseId; b.householdHousingCount = 2; b.giftDonorHouseholdAtGift = h; }); void x; }
+  log("\n== SR-73");
+  const jj = { addressJibun: "전북특별자치도 전주시 완산구 효자동1가 1", regionCode: "5211113600", mixedTransferHousingPrice: "290000000", mixedTransferCommercialBuildingPrice: "44000000", mixedTransferLandPricePerSqm: "100000" };
+  const x = await go("전주 2주택", mk({ asset: MIX(jj), n: 1, td: "2022-03-01" })); log(`   ${JSON.stringify((x.r?.warnings ?? []).map((w: string) => w.slice(0, 90)))}`);
+}, 60000);

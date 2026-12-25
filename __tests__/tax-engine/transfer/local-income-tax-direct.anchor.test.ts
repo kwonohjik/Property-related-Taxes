@@ -321,10 +321,16 @@ describe("가산세 · 수정신고", () => {
     expect(r.amendmentDetail!.refundTax).toBe(102_065_000);
     expect(r.amendmentDetail!.refundLocalIncomeTax).toBe(30_000_000 - 27_256_000);
   });
-  it("갈리지 않는 수정신고는 종전 그대로다", () => {
-    const r = calculateTransferTax(house2({ amendment: amendment({}) }), rates).amendmentDetail!;
-    expect(r.additionalLocalIncomeTax).toBe(17_256_000);
-    expect(r.steps.some((s) => s.label.includes("추가 지방소득세"))).toBe(false);
+  it("갈리지 않는 수정신고는 국세 차액의 10%다 — 완화 기간의 주택에서 당초 지방소득세를 모르면 같은 금액이 참고값이 된다", () => {
+    const run = (o: object, d = "2027-06-01") => calculateTransferTax(house2({ transferDate: D(d), amendment: amendment(o) }), rates).amendmentDetail!;
+    const localStep = (r: ReturnType<typeof run>) => r.steps.find((s) => s.label.includes("추가 지방소득세"));
+    const known = run({ originalLocalDeterminedTax: 10_000_000 });
+    expect([known.additionalLocalIncomeTax, localStep(known)]).toEqual([17_256_000, undefined]);
+    const after = run({}, "2029-06-01");
+    expect([after.additionalLocalIncomeTax, localStep(after)]).toEqual([17_256_000, undefined]);
+    const blank = run({});
+    expect(blank.additionalLocalIncomeTax).toBe(17_256_000);
+    expect(localStep(blank)?.formula).toContain("확정할 수 없다");
   });
 });
 

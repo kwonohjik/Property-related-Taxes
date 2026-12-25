@@ -176,6 +176,8 @@ export function mixedPartLthdRates(part: {
   if (!p) return undefined;
   // 조특법 §98의2 — 공제율이 같아도 「표2 보유기간별」임을 밝혀야 하므로 돌려준다
   if (part.lthd982Applied) return { land: { table: 2, echo: p.land, unsold982: true }, building: { table: 2, echo: p.building, unsold982: true } };
+  // 1세대1주택 표2 대상인데 토지에만 적용한 경우 — 건물은 표2(보유+거주) 그대로다
+  if (p.land.unsold982Lthd) return { land: { table: 2, echo: p.land, unsold982: true }, building: { table: part.longTermDeductionTable ?? 1, echo: p.building } };
   const rental97 = p.land.rental97Lthd !== undefined || p.building.rental97Lthd !== undefined;
   if (!rental97 && p.land.longTermRate === p.building.longTermRate && p.land.holdingDeductionRate === p.building.holdingDeductionRate) {
     return undefined;

@@ -32,6 +32,7 @@ import { newHouseDeductionBase, attachRightBaseNotice } from "./transfer-reducti
 import { settleCarryoverGiftTaxForRedevelopment } from "./redevelopment-burdened-gift";
 import type { TransferBurdenedGiftBreakdown } from "./types/transfer-burdened-gift.types";
 import { runRedevelopmentGainSteps } from "./transfer-tax-redevelopment-steps";
+import { settlementPartIncome } from "./transfer-tax-redevelopment-settlement";
 import { resolveRightTable2Clause, rightTable2Notices } from "./redevelopment-right-table2";
 import { calcTaxWithLocal } from "./transfer-tax-rate-calc";
 import { applyRedevelopmentReductions } from "./transfer-tax-redevelopment-reductions";
@@ -45,12 +46,15 @@ import {
 } from "./transfer-tax-redevelopment-transforms";
 import type { MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
 import { basicDeductionFormula, judgeLongResidence, longResidenceExcess } from "./long-residence-basic-deduction";
+import { longResidenceMonthsOf } from "./long-residence-basic-deduction";
+import { spouseCarryoverResidenceBlankNotice } from "./one-house/spouse-carryover-residence";
 import { calcBasicDeduction } from "./transfer-tax-helpers";
 import { truncateToWon } from "./tax-utils";
 import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import { REDEVELOPMENT, TRANSFER } from "./legal-codes";
 import { resolveLTHDStartDate } from "./transfer-tax-finalize";
 import { emitPenaltySteps } from "./transfer-tax-penalty-steps";
+import { mayHaveFiledWithRelief } from "./transfer-amendment-2027";
 import { computeAmendment } from "./transfer-tax-amendment";
 import { computeRuralSurtaxDelayedPenalty, ruralSurtaxDelayedPenaltyStep } from "./transfer-tax-rural-surtax-penalty";
 import {
@@ -234,6 +238,14 @@ export function calculateRedevelopmentTax(
   // ─ Step B: 양도차익·LTHD steps emit (인가전 / 인가후 기존 / 청산금 3분할) ─
   emitRedevelopmentSteps(steps, redevAfterRight, input.redevelopment!);
 
+  // 배우자 이월과세 — 「증여 전 동일세대 거주기간」이 비어 있고 채우면 기존건물분 공제율이 달라질 수 있다. 거주 2년도 이 개월로 채울 수 있어 1주택 축만 본다.
+  const spouseBlankNotice = spouseCarryoverResidenceBlankNotice({
+    basis: input.giftHouseholdBasis,
+    rateMonths: longResidenceMonthsOf(input) + (input.carryoverRateResidence?.building ?? 0),
+    table2Applied: isOneHouseForTable2 && redevAfterRight.total.lthd > 0 && input.redevelopment!.receiveOnlyMode !== true,
+    transferDate: input.transferDate,
+  });
+
   // ─ Step C: 양도소득금액 ─
   const transferIncomeBefore993 = redevAfterRight.total.taxableIncome;
   steps.push({
@@ -300,11 +312,14 @@ export function calculateRedevelopmentTax(
         parsedRates.basicDeductionRules,
       );
   // §103① 단서 — 완공 주택 전체가 «1세대 1주택»이다(조합원입주권 양도는 문언상 대상이 아니다).
-  const longResidence = judgeLongResidence(input);
-  const excessAt = (income: number) =>
-    longResidence?.applied && !input.skipBasicDeduction
-      ? longResidenceExcess({ housingIncome: income, nonHousingIncome: 0, general: generalDeduction, used: input.annualBasicDeductionUsed })
-      : 0;
+  // 완공 주택분이 비과세면 청산금 수령분만 과세된다. 함께 신고한 청산금 수령분은 종전 주택의 일부 양도라 초과분을 뺄 소득이 아니다.
+  const judged = judgeLongResidence(input);
+  const longResidence = judged && redevAfterRight.aptOneHouseExemptionApplied === true ? { applied: false, reasons: ["house_exempt" as const] } : judged;
+  const excessAt = (income: number) => {
+    if (!longResidence?.applied || input.skipBasicDeduction) return 0;
+    const nonHousingIncome = settlementPartIncome(input.redevelopment, redevAfterRight, income);
+    return longResidenceExcess({ housingIncome: income - nonHousingIncome, nonHousingIncome, general: generalDeduction, used: input.annualBasicDeductionUsed });
+  };
   const longResidenceBasic = excessAt(transferIncome);
   const basicDeduction = generalDeduction + longResidenceBasic;
   if (!input.skipBasicDeduction) {
@@ -436,7 +451,7 @@ export function calculateRedevelopmentTax(
   // ─ Step H.5: 수정신고(경정) — 추가납부세액 + 선택적 가산세 (끝 append) ─
   // input.amendment 없으면 undefined → 무영향(additive). finalize STEP 12.5와 동일 패턴.
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta)
+    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta, mayHaveFiledWithRelief([input]))
     : undefined;
   if (amendmentDetail) {
     for (const s of amendmentDetail.steps) steps.push({ ...s, sub: s.sub ?? true });
@@ -524,6 +539,7 @@ export function calculateRedevelopmentTax(
       ...(rightTable2Clause !== undefined && redevAfterRight.total.lthd <= 0 ? [] : rightTable2Notices(input, rightTable2Clause)),
       ...(surchargeFallbackNotice ? [surchargeFallbackNotice] : []),
       ...(lthdTable2UnsupportedNotice ? [lthdTable2UnsupportedNotice] : []),
+      ...(spouseBlankNotice ? [spouseBlankNotice] : []),
       // 승계조합원 신축주택 감정가액·환산 · 사용승인일부터 5년 이내 — §114의2를 더하지 않았다는 고지(계획서 redev-successor-apt-estimate Q-2 a)
       ...(redevAfterRight.successorMemberDetail?.penalty114_2Unapplied ? [SUCCESSOR_PENALTY_114_2_NOTICE] : []),
     ],

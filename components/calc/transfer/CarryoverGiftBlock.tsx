@@ -42,6 +42,7 @@ import { carryoverGiftEventForm } from "@/lib/calc/carryover-gift-assumed-debt";
 import { gbCarryoverDebtUnsupportedReason } from "@/lib/calc/carryover-gift-assumed-debt";
 import { isFractionalOwnership } from "@/lib/calc/transfer-tax-api-helpers";
 import { carryoverHouseholdFactVisible } from "@/lib/calc/transfer-tax-api-carryover";
+import { spousePriorResidenceCountsInRate } from "@/lib/calc/transfer-tax-api-carryover";
 import { gbBgSplitsGiftValuation } from "@/lib/calc/gb-bg-gift-tax-return";
 import { bgHouseSplitMode } from "@/lib/calc/bg-house-split";
 import { effectiveCarryoverDonorSplit } from "@/lib/calc/transfer-land-part-cause";
@@ -606,6 +607,7 @@ export function CarryoverGiftBlock({ asset, transferDate, onChange, part = "land
           donorSameHousehold={c.donorSameHousehold}
           donorHouseholdHoldingStartDate={c.donorHouseholdHoldingStartDate}
           donorPriorHouseholdResidenceMonths={c.donorPriorHouseholdResidenceMonths}
+          spouseResidenceInRate={spousePriorResidenceCountsInRate(asset)}
           donorAcquisitionDate={c.donorAcquisitionDate}
           showHouseholdFact={carryoverHouseholdFactVisible(asset)}
           // C(통째 증여)도 P5부터 배우자 예외를 묻는다 — ④가 사건에 싣는다(P5-Q4).

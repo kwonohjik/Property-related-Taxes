@@ -33,6 +33,7 @@ import type { ParsedRates } from "./transfer-tax-helpers";
 import { isSurchargeSuspended } from "./tax-utils";
 import type { OneHouseJudgment } from "./one-house/types";
 import { revokeOneHouseExemption } from "./one-house/revoke-exemption";
+import { SPOUSE_CARRYOVER_RESIDENCE_RULING } from "./one-house/spouse-carryover-residence";
 import { resolveRentalResidenceComposition, type RentalResidenceComposition } from "./transfer-tax-rental-residence-composition";
 import { isAddendumTransitionEffective } from "./data/rental-155-20-era";
 import { withoutInventoryHouseFlags } from "./transfer-inventory-house-exclusion";
@@ -187,7 +188,10 @@ export function rentalResidenceConsolidationText(effectiveInput: TransferTaxInpu
   const before = effectiveInput.acquisitionCause === "inheritance" ? "상속개시" : "증여";
   return (
     `장기임대주택 보유자 거주주택 특례의 거주기간 — 본인 거주 ${own}개월 + ${before} 전 같은 세대 거주 ${total - own}개월 = ${total}개월을 ` +
-    "「거주기간 2년」 요건 판정에 통산했습니다(장기보유특별공제 거주기간 공제율에는 넣지 않습니다 · 서면-2022-부동산-2643 · 서면-2016-부동산-3992)."
+    "「거주기간 2년」 요건 판정에 통산했습니다" +
+    ((effectiveInput.carryoverRateResidence?.building ?? 0) > 0
+      ? `(서면-2022-부동산-2643 · 서면-2016-부동산-3992). 배우자에게 증여받아 이월과세가 적용되므로 장기보유특별공제 표2 거주기간별 공제율에도 더했습니다(${SPOUSE_CARRYOVER_RESIDENCE_RULING}).`
+      : "(장기보유특별공제 거주기간 공제율에는 넣지 않습니다 · 서면-2022-부동산-2643 · 서면-2016-부동산-3992).")
   );
 }
 

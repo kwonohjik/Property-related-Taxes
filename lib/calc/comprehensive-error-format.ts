@@ -33,10 +33,13 @@ const FIELD_LABEL: Record<string, string> = {
   assessmentYear: "과세연도",
   birthDate: "생년월일",
   acquisitionDate: "취득일",
+  oneHouseResidenceYears: "거주한 기간",
   taxpayerType: "납세의무자 유형",
   corporateHousingType: "법인 세부 유형",
   previousYearTotalTax: "전년도 총세액(직접입력)",
   previousYearAuto: "직전연도 공시가격 자동계산",
+  priorHouseResident: "직전연도 거주 여부",
+  residenceYears: "직전연도까지 거주한 기간",
   // 주택(properties[*])
   assessedValue: "공시가격",
   area: "전용면적",

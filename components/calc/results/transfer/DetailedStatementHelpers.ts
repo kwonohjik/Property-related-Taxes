@@ -118,6 +118,7 @@ import { nontaxableIncomeLabel } from "@/lib/tax-engine/transfer-tax/rental-hous
 import { filingExemptGainOf } from "./DetailedStatementRhPartialFormulas";
 import { filingTaxableGainOf } from "./DetailedStatementRhPartialFormulas";
 import { companionRightStatementText } from "./companion-right-exemption-facts";
+import { spouseResidenceOf } from "./spouse-residence-display";
 export { findStepByLabel, buildPerAssetWithFormula };
 
 
@@ -215,7 +216,9 @@ export function buildStatementItems(
     ? bgMixed.transferPrice
     : redevInverseTransferPrice(result, receiveOnly.transferPrice);
 
-  const residenceMs = residenceMonthsOfAsset(primary, transferDate);
+  // 배우자 이월과세를 적용했으면 증여 전 거주를 더한 값(엔진 echo) — 공제율과 같은 거주기간을 적는다.
+  const spouseResidence = spouseResidenceOf(result);
+  const residenceMs = spouseResidence?.months ?? residenceMonthsOfAsset(primary, transferDate);
   // ── 1단계: 일자·기간 (DetailedStatementDateItems.ts) ─────────────
   setDateAndResidenceItems(items, {
     preDeemed: isAggregate ? undefined : result.preDeemedPurchaseDetail,
@@ -225,6 +228,7 @@ export function buildStatementItems(
     primary,
     transferDate,
     residenceMs,
+    priorResidenceMonths: spouseResidence?.priorMonths,
     acquisitionDateLabel,
     acquisitionDateOverride,
     transferDateOf,
@@ -236,8 +240,10 @@ export function buildStatementItems(
    * 1번 자산의 거주 개월수를 그대로 썼다 — 거주 사실이 없는 토지·상가에까지 「거주 기간분」이
    * 배정되고, 반대 배치에서는 실제 거주한 자산의 거주분이 0으로 눌렸다.
    */
-  const residenceMsOf = (pid: string) =>
-    residenceMonthsOfAsset(assetOf(pid), transferDateOf(pid));
+  const residenceMsOf = (pid: string) => {
+    const p = properties.find((x) => x.propertyId === pid);
+    return (p && spouseResidenceOf(p)?.months) ?? residenceMonthsOfAsset(assetOf(pid), transferDateOf(pid));
+  };
 
 
   // ── 2단계: 양도차익 산정 ─────────────────────────────────────
