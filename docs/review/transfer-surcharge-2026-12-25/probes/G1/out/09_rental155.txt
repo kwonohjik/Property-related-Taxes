@@ -1,0 +1,319 @@
+
+== 성립 카드1 명부0
+주택 iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[long_term_rental_residence] +undefined ltd=900000000 tax=70310000 loc=7031000
+     W=[]
+겸용 iss=[]
+     mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=50433631 tax=141884960 loc=14188496
+     W=["장기임대주택 1호를 소득세법 시행령 §155⑳에 따라 주택 수에서 빼고 겸용주택의 주택 부분을 거주주택으로 보아 1세대1주택 비과세 요건(소득세법 시행령 §154)을 적용","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2"]
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[long_term_rental_residence] +undefined ltd=360000000 tax=17285000 loc=1728500
+     W=[]
+겸용BG iss=[]
+     mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=20173451 tax=43263485 loc=4326348
+     W=["장기임대주택 1호를 소득세법 시행령 §155⑳에 따라 주택 수에서 빼고 겸용주택의 주택 부분을 거주주택으로 보아 1세대1주택 비과세 요건(소득세법 시행령 §154)을 적용","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2","12억원 고가주택 판정·안분은 양도로 보는 채무액이 아니라 증여가액(2,000,000,000원)을 기준으로 했습니다(국심2007서2099 등 — 겸용주택을 직접 다룬 해석","채무 귀속은 입력하신 사실 선언(임대차계약서의 임차 대상·근저당 설정 대상 등 증빙 필요)에 따랐습니다 — 국세청 부동산거래관리과-119(2010.01.22.) — 부담부","증여세 평가에 쓰는 상가건물 기준시가는 양도세 기준시가와 같다고 보았습니다.","구분이 분명하지 않은 채무는 주택·상가 증여가액 비율로 나누었습니다 — 이 안분은 국세청 해석례가 직접 답하지
+겸용+토지 iss=[]
+     agg tax=141884960 loc=14188496 :: mu-house-land[g543892120 l326335272 r0.15 +undefined - sus- xr:long_term_rental_residence] mu-house-bld[g445002644 l267001586 r0.15 +undefined - sus- xr:long_term_rental_residence] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-1798170039192-2[g0 l0 r0.06 +undefined - su
+     W=["장기임대주택 1호를 소득세법 시행령 §155⑳에 따라 주택 수에서 빼고 겸용주택의 주택 부분을 거주주택으로 보아 1세대1주택 비과세 요건(소득세법 시행령 §154)을 적용"]
+토지+겸용 iss=[]
+     agg tax=141884960 loc=14188496 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l27738497 r0.15 +undefined - sus-] mu-house-bld[g445002644 l22695134 r0.15 +undefined - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-]
+     W=[]
+주택+토지 iss=[]
+     agg tax=70310000 loc=7031000 :: primary[g1500000000 l900000000 r0.38 +undefined - sus- xr:long_term_rental_residence] asset-1798170039271-2[g0 l0 r0.06 +undefined - sus-]
+     W=[]
+겸용지분 iss=[]
+     agg tax=141884960 loc=14188496 :: mu-house-land[g326335272 l195801163 r0.06 +undefined - sus- xr:long_term_rental_residence] mu-house-bld[g267001586 l160200951 r0.06 +undefined - sus- xr:long_term_rental_residence] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus-] mu-house-land[g217556848 l130534108 r0.06 +undefi
+     W=["장기임대주택 1호를 소득세법 시행령 §155⑳에 따라 주택 수에서 빼고 겸용주택의 주택 부분을 거주주택으로 보아 1세대1주택 비과세 요건(소득세법 시행령 §154)을 적용"]
+재개발 iss=[]
+     single n=2 none app=false sus=false cr=- bar=- xr=[long_term_rental_residence] +undefined ltd=343200000 tax=76694000 loc=7669400
+     W=[]
+
+== 성립 카드1 명부1(임대행)
+주택 iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[long_term_rental_residence] +undefined ltd=900000000 tax=70310000 loc=7031000
+     W=[]
+겸용 iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[long_term_rental_residence] +undefined ltd=50433631 tax=141884960 loc=14188496
+     W=["장기임대주택 1호를 소득세법 시행령 §155⑳에 따라 주택 수에서 빼고 겸용주택의 주택 부분을 거주주택으로 보아 1세대1주택 비과세 요건(소득세법 시행령 §154)을 적용","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2"]
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[long_term_rental_residence] +undefined ltd=360000000 tax=17285000 loc=1728500
+     W=[]
+겸용BG iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[long_term_rental_residence] +undefined ltd=20173451 tax=43263485 loc=4326348
+     W=["장기임대주택 1호를 소득세법 시행령 §155⑳에 따라 주택 수에서 빼고 겸용주택의 주택 부분을 거주주택으로 보아 1세대1주택 비과세 요건(소득세법 시행령 §154)을 적용","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2","12억원 고가주택 판정·안분은 양도로 보는 채무액이 아니라 증여가액(2,000,000,000원)을 기준으로 했습니다(국심2007서2099 등 — 겸용주택을 직접 다룬 해석","채무 귀속은 입력하신 사실 선언(임대차계약서의 임차 대상·근저당 설정 대상 등 증빙 필요)에 따랐습니다 — 국세청 부동산거래관리과-119(2010.01.22.) — 부담부","증여세 평가에 쓰는 상가건물 기준시가는 양도세 기준시가와 같다고 보았습니다.","구분이 분명하지 않은 채무는 주택·상가 증여가액 비율로 나누었습니다 — 이 안분은 국세청 해석례가 직접 답하지
+겸용+토지 iss=[]
+     agg tax=141884960 loc=14188496 :: mu-house-land[g543892120 l326335272 r0.15 +undefined - sus- xr:long_term_rental_residence] mu-house-bld[g445002644 l267001586 r0.15 +undefined - sus- xr:long_term_rental_residence] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus- xr:only_general_two_house] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus- xr:only_general_two_hous
+     W=["장기임대주택 1호를 소득세법 시행령 §155⑳에 따라 주택 수에서 빼고 겸용주택의 주택 부분을 거주주택으로 보아 1세대1주택 비과세 요건(소득세법 시행령 §154)을 적용"]
+토지+겸용 iss=[]
+     agg tax=445935000 loc=44593500 :: primary[g0 l0 r0.06 +undefined - sus- xr:only_general_two_house] mu-house-land[g543892120 l130534108 r0.4 +undefined - sus- xr:only_general_two_house] mu-house-bld[g445002644 l106800634 r0.4 +undefined - sus- xr:only_general_two_house] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus- xr:only_general_two_house] mu-comm-bld[g115547330 l27
+     W=["[자산 1 주택 부수토지] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취","[자산 1 주택 건물] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일"]
+주택+토지 iss=[]
+     agg tax=70310000 loc=7031000 :: primary[g1500000000 l900000000 r0.38 +undefined - sus- xr:long_term_rental_residence] asset-1798170039379-2[g0 l0 r0.06 +undefined - sus-]
+     W=[]
+겸용지분 iss=[]
+     agg tax=141884960 loc=14188496 :: mu-house-land[g326335272 l195801163 r0.06 +undefined - sus- xr:long_term_rental_residence] mu-house-bld[g267001586 l160200951 r0.06 +undefined - sus- xr:long_term_rental_residence] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus- xr:only_general_two_house] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus- xr:only_general_two_hous
+     W=["장기임대주택 1호를 소득세법 시행령 §155⑳에 따라 주택 수에서 빼고 겸용주택의 주택 부분을 거주주택으로 보아 1세대1주택 비과세 요건(소득세법 시행령 §154)을 적용"]
+재개발 iss=[]
+     single n=2 none app=false sus=false cr=- bar=- xr=[long_term_rental_residence] +undefined ltd=343200000 tax=76694000 loc=7669400
+     W=[]
+
+== 성립 카드1 명부2(임대행+일반)
+주택 iss=[]
+     single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=1057185000 loc=105718500 ref=757685000
+     W=[]
+겸용 iss=[]
+     mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=803700221 loc=80370022 ref=606421268
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 외에 장기임대주택이 아닌 주택이 1채 더 있고 일시적 2주택·상속주택 특례로 제외","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2"]
+주택BG iss=[]
+     single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=394260000 loc=39426000 ref=274760000
+     W=[]
+겸용BG iss=[]
+     mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=288303410 loc=28830341 ref=209691829
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 외에 장기임대주택이 아닌 주택이 1채 더 있고 일시적 2주택·상속주택 특례로 제외","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2","12억원 고가주택 판정·안분은 양도로 보는 채무액이 아니라 증여가액(2,000,000,000원)을 기준으로 했습니다(국심2007서2099 등 — 겸용주택을 직접 다룬 해석","채무 귀속은 입력하신 사실 선언(임대차계약서의 임차 대상·근저당 설정 대상 등 증빙 필요)에 따랐습니다 — 국세청 부동산거래관리과-119(2010.01.22.) — 부담부","증여세 평가에 쓰는 상가건물 기준시가는 양도세 기준시가와 같다고 보았습니다.","구분이 분명하지 않은 채무는 주택·상가 증여가액 비율로 나누었습니다 — 이 안분은 국세청 해석례가 직접 답하지
+겸용+토지 iss=[]
+     agg tax=803700221 loc=80370022 :: mu-house-land[g543892120 l0 r0.72 +0.3 - sus-] mu-house-bld[g445002644 l0 r0.7 +0.3 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-1798170039433-2[g0 l0 r0.06 +undefined - sus-]
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 외에 장기임대주택이 아닌 주택이 1채 더 있고 일시적 2주택·상속주택 특례로 제외"]
+토지+겸용 iss=[]
+     agg tax=803700221 loc=80370022 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l0 r0.72 +0.3 - sus-] mu-house-bld[g445002644 l0 r0.7 +0.3 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-]
+     W=[]
+주택+토지 iss=[]
+     agg tax=1057185000 loc=105718500 :: primary[g1500000000 l0 r0.75 +0.3 - sus-] asset-1798170039515-2[g0 l0 r0.06 +undefined - sus-]
+     W=[]
+겸용지분 iss=[]
+     agg tax=803700220 loc=80370022 :: mu-house-land[g326335272 l0 r0.7 +0.3 - sus-] mu-house-bld[g267001586 l0 r0.68 +0.3 - sus-] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus-] mu-house-land[g217556848 l0 r0.68 +0.3 - sus-] mu-house-bld[g178001057 l0 r0.68 +0.3 - sus-] mu-comm-land[g158223163 l37973559 r0.35 +unde
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 외에 장기임대주택이 아닌 주택이 1채 더 있고 일시적 2주택·상속주택 특례로 제외"]
+재개발 iss=[]
+     single n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=1057185000 loc=105718500 ref=757685000
+     W=[]
+
+== 카드1 명부1(일반만 — 카드 임대 별도)
+주택 iss=[]
+     single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=1057185000 loc=105718500 ref=757685000
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(3주택)"]
+겸용 iss=[]
+     mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=803700221 loc=80370022 ref=606421268
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 외에 장기임대주택이 아닌 주택이 1채 더 있고 일시적 2주택·상속주택 특례로 제외","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(3주택)","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2"]
+주택BG iss=[]
+     single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=394260000 loc=39426000 ref=274760000
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(3주택)"]
+겸용BG iss=[]
+     mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=288303410 loc=28830341 ref=209691829
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 외에 장기임대주택이 아닌 주택이 1채 더 있고 일시적 2주택·상속주택 특례로 제외","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(3주택)","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2","12억원 고가주택 판정·안분은 양도로 보는 채무액이 아니라 증여가액(2,000,000,000원)을 기준으로 했습니다(국심2007서2099 등 — 겸용주택을 직접 다룬 해석","채무 귀속은 입력하신 사실 선언(임대차계약서의 임차 대상·근저당 설정 대상 등 증빙 필요)에 따랐습니다 — 국세청 부동산거래관리과-119(2010.01.22.) — 부담부","증여세 평가에 
+겸용+토지 iss=[]
+     agg tax=803700221 loc=80370022 :: mu-house-land[g543892120 l0 r0.72 +0.3 - sus-] mu-house-bld[g445002644 l0 r0.7 +0.3 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-1798170039583-2[g0 l0 r0.06 +undefined - sus-]
+     W=["[주 자산 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세","[주 자산 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세대 ","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 외에 장기임대주택이 아닌 주택이 1채 더 있고 일시적 2주택·상속주택 특례로 제외"]
+토지+겸용 iss=[]
+     agg tax=705060744 loc=70506074 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-]
+     W=["[자산 1 주택 부수토지] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취","[자산 1 주택 건물] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일"]
+주택+토지 iss=[]
+     agg tax=1057185000 loc=105718500 :: primary[g1500000000 l0 r0.75 +0.3 - sus-] asset-1798170039656-2[g0 l0 r0.06 +undefined - sus-]
+     W=["[주 자산(주택)] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세대 주택"]
+겸용지분 iss=[]
+     agg tax=803700220 loc=80370022 :: mu-house-land[g326335272 l0 r0.7 +0.3 - sus-] mu-house-bld[g267001586 l0 r0.68 +0.3 - sus-] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus-] mu-house-land[g217556848 l0 r0.68 +0.3 - sus-] mu-house-bld[g178001057 l0 r0.68 +0.3 - sus-] mu-comm-land[g158223163 l37973559 r0.35 +unde
+     W=["[주 자산 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세","[주 자산 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세대 ","[자산 1 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세","[자산 1 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세대 ","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 외에 장기임대주택이 아닌 주택이 1채 더 있고 일시적 2주택·상속주택 특례로 제외"]
+재개발 iss=[]
+     single n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=1057185000 loc=105718500 ref=757685000
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 세대 구성 요건(「장기임대주택과 그 밖의 1주택」)을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(3주택)"]
+
+== 거주0 불성립 카드1 명부0
+주택 iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=360000000 tax=445935000 loc=44593500
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·12억 초"]
+겸용 iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=237334742 tax=445935000 loc=44593500
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·12억 초","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2"]
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=144000000 tax=155460000 loc=15546000
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·12억 초"]
+겸용BG iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=94933896 tax=155460001 loc=15546000
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·12억 초","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2","12억원 고가주택 판정·안분은 양도로 보는 채무액이 아니라 증여가액(2,000,000,000원)을 기준으로 했습니다(국심2007서2099 등 — 겸용주택을 직접 다룬 해석","채무 귀속은 입력하신 사실 선언(임대차계약서의 임차 대상·근저당 설정 대상 등 증빙 필요)에 따랐습니다 — 국세청 부동산거래관리과-119(2010.01.22.) — 부담부","증여세 평가에 쓰는 상가건물 기준시가는 양도세 기준시가와 같
+겸용+토지 iss=[]
+     agg tax=445935000 loc=44593500 :: mu-house-land[g543892120 l130534108 r0.4 +undefined - sus- xr:only_general_two_house] mu-house-bld[g445002644 l106800634 r0.4 +undefined - sus- xr:only_general_two_house] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-1798170039708-2[g0 l0 r0.06 +undefined - sus-]
+     W=["[주 자산 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1","[주 자산 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)"]
+토지+겸용 iss=[]
+     agg tax=153989032 loc=15398903 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l11095398 r0.15 +undefined - sus-] mu-house-bld[g445002644 l9078053 r0.15 +undefined - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-]
+     W=[]
+주택+토지 iss=[]
+     agg tax=445935000 loc=44593500 :: primary[g1500000000 l360000000 r0.45 +undefined - sus- xr:only_general_two_house] asset-1798170039740-2[g0 l0 r0.06 +undefined - sus-]
+     W=["[주 자산(주택)] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주"]
+겸용지분 iss=[]
+     agg tax=445935001 loc=44593500 :: mu-house-land[g326335272 l78320465 r0.38 +undefined - sus- xr:only_general_two_house] mu-house-bld[g267001586 l64080380 r0.38 +undefined - sus- xr:only_general_two_house] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus-] mu-house-land[g217556848 l52213643 r0.38 +undefined - sus- 
+     W=["[주 자산 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1","[주 자산 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대","[자산 1 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1","[자산 1 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)"]
+재개발 iss=[]
+     single n=2 none app=false sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=438000000 tax=410835000 loc=41083500
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·12억 초"]
+
+== 거주0 불성립 결격호 카드1 명부0
+주택 iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=360000000 tax=445935000 loc=44593500
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·12억 초"]
+겸용 iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=237334742 tax=445935000 loc=44593500
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·12억 초","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2"]
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=144000000 tax=155460000 loc=15546000
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·12억 초"]
+겸용BG iss=[]
+     mixed n=2 none app=false sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=94933896 tax=155460001 loc=15546000
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·12억 초","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2","12억원 고가주택 판정·안분은 양도로 보는 채무액이 아니라 증여가액(2,000,000,000원)을 기준으로 했습니다(국심2007서2099 등 — 겸용주택을 직접 다룬 해석","채무 귀속은 입력하신 사실 선언(임대차계약서의 임차 대상·근저당 설정 대상 등 증빙 필요)에 따랐습니다 — 국세청 부동산거래관리과-119(2010.01.22.) — 부담부","증여세 평가에 쓰는 상가건물 기준시가는 양도세 기준시가와 같
+겸용+토지 iss=[]
+     agg tax=445935000 loc=44593500 :: mu-house-land[g543892120 l130534108 r0.4 +undefined - sus- xr:only_general_two_house] mu-house-bld[g445002644 l106800634 r0.4 +undefined - sus- xr:only_general_two_house] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-1798170039769-2[g0 l0 r0.06 +undefined - sus-]
+     W=["[주 자산 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1","[주 자산 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)"]
+토지+겸용 iss=[]
+     agg tax=153989032 loc=15398903 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l11095398 r0.15 +undefined - sus-] mu-house-bld[g445002644 l9078053 r0.15 +undefined - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-]
+     W=[]
+주택+토지 iss=[]
+     agg tax=445935000 loc=44593500 :: primary[g1500000000 l360000000 r0.45 +undefined - sus- xr:only_general_two_house] asset-1798170039801-2[g0 l0 r0.06 +undefined - sus-]
+     W=["[주 자산(주택)] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주"]
+겸용지분 iss=[]
+     agg tax=445935001 loc=44593500 :: mu-house-land[g326335272 l78320465 r0.38 +undefined - sus- xr:only_general_two_house] mu-house-bld[g267001586 l64080380 r0.38 +undefined - sus- xr:only_general_two_house] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus-] mu-house-land[g217556848 l52213643 r0.38 +undefined - sus- 
+     W=["[주 자산 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1","[주 자산 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대","[자산 1 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1","[자산 1 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)"]
+재개발 iss=[]
+     single n=2 none app=false sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=438000000 tax=410835000 loc=41083500
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 — 1세대1주택 비과세·12억 초"]
+
+== 거주0 불성립 결격호 카드2 명부0
+주택 iss=[]
+     single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=360000000 tax=445935000 loc=44593500
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1세대1주택 비과세·12억 초"]
+겸용 iss=[]
+     mixed n=3 none app=false sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=237334742 tax=445935000 loc=44593500
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1세대1주택 비과세·12억 초","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2"]
+주택BG iss=[]
+     single n=3 undefined app=undefined sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=144000000 tax=155460000 loc=15546000
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1세대1주택 비과세·12억 초"]
+겸용BG iss=[]
+     mixed n=3 none app=false sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=94933896 tax=155460001 loc=15546000
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1세대1주택 비과세·12억 초","상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2","12억원 고가주택 판정·안분은 양도로 보는 채무액이 아니라 증여가액(2,000,000,000원)을 기준으로 했습니다(국심2007서2099 등 — 겸용주택을 직접 다룬 해석","채무 귀속은 입력하신 사실 선언(임대차계약서의 임차 대상·근저당 설정 대상 등 증빙 필요)에 따랐습니다 — 국세청 부동산거래관리과-119(2010.01.22.) — 부담부","증여세 평가에 쓰는 상가건물 기준시가는 양도세 기준시가와 같
+겸용+토지 iss=[]
+     agg tax=445935000 loc=44593500 :: mu-house-land[g543892120 l130534108 r0.4 +undefined - sus- xr:only_one_remaining] mu-house-bld[g445002644 l106800634 r0.4 +undefined - sus- xr:only_one_remaining] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-1798170039831-2[g0 l0 r0.06 +undefined - sus-]
+     W=["[주 자산 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1","[주 자산 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1세대","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)"]
+토지+겸용 iss=[]
+     agg tax=153989032 loc=15398903 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l11095398 r0.15 +undefined - sus-] mu-house-bld[g445002644 l9078053 r0.15 +undefined - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-]
+     W=[]
+주택+토지 iss=[]
+     agg tax=445935000 loc=44593500 :: primary[g1500000000 l360000000 r0.45 +undefined - sus- xr:only_one_remaining] asset-1798170039862-2[g0 l0 r0.06 +undefined - sus-]
+     W=["[주 자산(주택)] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1세대1주"]
+겸용지분 iss=[]
+     agg tax=445935001 loc=44593500 :: mu-house-land[g326335272 l78320465 r0.38 +undefined - sus- xr:only_one_remaining] mu-house-bld[g267001586 l64080380 r0.38 +undefined - sus- xr:only_one_remaining] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus-] mu-house-land[g217556848 l52213643 r0.38 +undefined - sus- xr:only_
+     W=["[주 자산 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1","[주 자산 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1세대","[자산 1 주택 부수토지] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1","[자산 1 주택 건물] 장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1세대","장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)를 적용하지 않았습니다 — 거주주택 거주기간 2년 미충족 (현재: 0년)"]
+재개발 iss=[]
+     single n=3 none app=false sus=false cr=- bar=- xr=[only_one_remaining] +undefined ltd=438000000 tax=410835000 loc=41083500
+     W=["장기임대주택 거주주택 특례(소득세법 시행령 §155⑳)가 요건을 충족하지 못해 임대주택 2호를 세대 주택 수에 넣어(3주택) 계산했습니다 — 1세대1주택 비과세·12억 초"]
+
+== 1세대 아님 결격호 카드1 명부0
+주택 iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=360000000 tax=445935000 loc=44593500
+     W=[]
+겸용 iss=[]
+     mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=237334742 tax=445935000 loc=44593500
+     W=["상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2"]
+주택BG iss=[]
+     single n=2 undefined app=undefined sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=144000000 tax=155460000 loc=15546000
+     W=[]
+겸용BG iss=[]
+     mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=94933896 tax=155460001 loc=15546000
+     W=["상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2","12억원 고가주택 판정·안분은 양도로 보는 채무액이 아니라 증여가액(2,000,000,000원)을 기준으로 했습니다(국심2007서2099 등 — 겸용주택을 직접 다룬 해석","채무 귀속은 입력하신 사실 선언(임대차계약서의 임차 대상·근저당 설정 대상 등 증빙 필요)에 따랐습니다 — 국세청 부동산거래관리과-119(2010.01.22.) — 부담부","증여세 평가에 쓰는 상가건물 기준시가는 양도세 기준시가와 같다고 보았습니다.","구분이 분명하지 않은 채무는 주택·상가 증여가액 비율로 나누었습니다 — 이 안분은 국세청 해석례가 직접 답하지 않아 확인이 필요합니다.","주택·상가로 구분된 감정평가가액이 없다고 보아 시가를 양도시 기준시가 비율로 주택·상가에 나누었습니다(부가가치세법 시행령 §64 ① 1호 — 기준
+겸용+토지 iss=[]
+     agg tax=445935000 loc=44593500 :: mu-house-land[g543892120 l130534108 r0.4 +undefined - sus- xr:only_general_two_house] mu-house-bld[g445002644 l106800634 r0.4 +undefined - sus- xr:only_general_two_house] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-1798170039890-2[g0 l0 r0.06 +undefined - sus-]
+     W=[]
+토지+겸용 iss=[]
+     agg tax=445935000 loc=44593500 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l130534108 r0.4 +undefined - sus-] mu-house-bld[g445002644 l106800634 r0.4 +undefined - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-]
+     W=[]
+주택+토지 iss=[]
+     agg tax=445935000 loc=44593500 :: primary[g1500000000 l360000000 r0.45 +undefined - sus- xr:only_general_two_house] asset-1798170039919-2[g0 l0 r0.06 +undefined - sus-]
+     W=[]
+겸용지분 iss=[]
+     agg tax=445935001 loc=44593500 :: mu-house-land[g326335272 l78320465 r0.38 +undefined - sus- xr:only_general_two_house] mu-house-bld[g267001586 l64080380 r0.38 +undefined - sus- xr:only_general_two_house] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus-] mu-house-land[g217556848 l52213643 r0.38 +undefined - sus- 
+     W=[]
+재개발 iss=[]
+     single n=2 none app=false sus=false cr=- bar=- xr=[only_general_two_house] +undefined ltd=438000000 tax=410835000 loc=41083500
+     W=[]
+
+== 1세대 아님 결격호 카드1 명부1(일반)
+주택 iss=[]
+     single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=1057185000 loc=105718500 ref=757685000
+     W=[]
+겸용 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=705060744 loc=70506074 ref=557101530
+     W=["상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2"]
+주택BG iss=[]
+     single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=394260000 loc=39426000 ref=274760000
+     W=[]
+겸용BG iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=248997620 loc=24899762 ref=194402238
+     W=["상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2","12억원 고가주택 판정·안분은 양도로 보는 채무액이 아니라 증여가액(2,000,000,000원)을 기준으로 했습니다(국심2007서2099 등 — 겸용주택을 직접 다룬 해석","채무 귀속은 입력하신 사실 선언(임대차계약서의 임차 대상·근저당 설정 대상 등 증빙 필요)에 따랐습니다 — 국세청 부동산거래관리과-119(2010.01.22.) — 부담부","증여세 평가에 쓰는 상가건물 기준시가는 양도세 기준시가와 같다고 보았습니다.","구분이 분명하지 않은 채무는 주택·상가 증여가액 비율로 나누었습니다 — 이 안분은 국세청 해석례가 직접 답하지 않아 확인이 필요합니다.","주택·상가로 구분된 감정평가가액이 없다고 보아 시가를 양도시 기준시가 비율로 주택·상가에 나누었습니다(부가가치세법 시행령 §64 ① 1호 — 기준
+겸용+토지 iss=[]
+     agg tax=803700221 loc=80370022 :: mu-house-land[g543892120 l0 r0.72 +0.3 - sus-] mu-house-bld[g445002644 l0 r0.7 +0.3 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-1798170039946-2[g0 l0 r0.06 +undefined - sus-]
+     W=[]
+토지+겸용 iss=[]
+     agg tax=705060744 loc=70506074 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-]
+     W=[]
+주택+토지 iss=[]
+     agg tax=1057185000 loc=105718500 :: primary[g1500000000 l0 r0.75 +0.3 - sus-] asset-1798170040006-2[g0 l0 r0.06 +undefined - sus-]
+     W=[]
+겸용지분 iss=[]
+     agg tax=803700220 loc=80370022 :: mu-house-land[g326335272 l0 r0.7 +0.3 - sus-] mu-house-bld[g267001586 l0 r0.68 +0.3 - sus-] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus-] mu-house-land[g217556848 l0 r0.68 +0.3 - sus-] mu-house-bld[g178001057 l0 r0.68 +0.3 - sus-] mu-comm-land[g158223163 l37973559 r0.35 +unde
+     W=[]
+재개발 iss=[]
+     single n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=1057185000 loc=105718500 ref=757685000
+     W=[]
+
+== 1세대 아님 명부2(임대 일반행+일반)
+주택 iss=[]
+     single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=1057185000 loc=105718500 ref=757685000
+     W=[]
+겸용 iss=[]
+     mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=803700221 loc=80370022 ref=606421268
+     W=["상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2"]
+주택BG iss=[]
+     single n=3 multi_house_3plus app=undefined sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=394260000 loc=39426000 ref=274760000
+     W=[]
+겸용BG iss=[]
+     mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=288303410 loc=28830341 ref=209691829
+     W=["상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2","12억원 고가주택 판정·안분은 양도로 보는 채무액이 아니라 증여가액(2,000,000,000원)을 기준으로 했습니다(국심2007서2099 등 — 겸용주택을 직접 다룬 해석","채무 귀속은 입력하신 사실 선언(임대차계약서의 임차 대상·근저당 설정 대상 등 증빙 필요)에 따랐습니다 — 국세청 부동산거래관리과-119(2010.01.22.) — 부담부","증여세 평가에 쓰는 상가건물 기준시가는 양도세 기준시가와 같다고 보았습니다.","구분이 분명하지 않은 채무는 주택·상가 증여가액 비율로 나누었습니다 — 이 안분은 국세청 해석례가 직접 답하지 않아 확인이 필요합니다.","주택·상가로 구분된 감정평가가액이 없다고 보아 시가를 양도시 기준시가 비율로 주택·상가에 나누었습니다(부가가치세법 시행령 §64 ① 1호 — 기준
+겸용+토지 iss=[]
+     agg tax=803700221 loc=80370022 :: mu-house-land[g543892120 l0 r0.72 +0.3 - sus-] mu-house-bld[g445002644 l0 r0.7 +0.3 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-1798170040047-2[g0 l0 r0.06 +undefined - sus-]
+     W=[]
+토지+겸용 iss=[]
+     agg tax=803700221 loc=80370022 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l0 r0.72 +0.3 - sus-] mu-house-bld[g445002644 l0 r0.7 +0.3 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-]
+     W=[]
+주택+토지 iss=[]
+     agg tax=1057185000 loc=105718500 :: primary[g1500000000 l0 r0.75 +0.3 - sus-] asset-1798170040108-2[g0 l0 r0.06 +undefined - sus-]
+     W=[]
+겸용지분 iss=[]
+     agg tax=803700220 loc=80370022 :: mu-house-land[g326335272 l0 r0.7 +0.3 - sus-] mu-house-bld[g267001586 l0 r0.68 +0.3 - sus-] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus-] mu-house-land[g217556848 l0 r0.68 +0.3 - sus-] mu-house-bld[g178001057 l0 r0.68 +0.3 - sus-] mu-comm-land[g158223163 l37973559 r0.35 +unde
+     W=[]
+재개발 iss=[]
+     single n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=1057185000 loc=105718500 ref=757685000
+     W=[]
+
+== 1세대 아님 명부1(일반)
+주택 iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+     W=[]
+겸용 iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=705060744 loc=70506074 ref=557101530
+     W=["상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2"]
+주택BG iss=[]
+     single n=2 multi_house_2 app=undefined sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=334510000 loc=33451000 ref=244885000
+     W=[]
+겸용BG iss=[]
+     mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=248997620 loc=24899762 ref=194402238
+     W=["상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2","12억원 고가주택 판정·안분은 양도로 보는 채무액이 아니라 증여가액(2,000,000,000원)을 기준으로 했습니다(국심2007서2099 등 — 겸용주택을 직접 다룬 해석","채무 귀속은 입력하신 사실 선언(임대차계약서의 임차 대상·근저당 설정 대상 등 증빙 필요)에 따랐습니다 — 국세청 부동산거래관리과-119(2010.01.22.) — 부담부","증여세 평가에 쓰는 상가건물 기준시가는 양도세 기준시가와 같다고 보았습니다.","구분이 분명하지 않은 채무는 주택·상가 증여가액 비율로 나누었습니다 — 이 안분은 국세청 해석례가 직접 답하지 않아 확인이 필요합니다.","주택·상가로 구분된 감정평가가액이 없다고 보아 시가를 양도시 기준시가 비율로 주택·상가에 나누었습니다(부가가치세법 시행령 §64 ① 1호 — 기준
+겸용+토지 iss=[]
+     agg tax=705060744 loc=70506074 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-1798170040148-2[g0 l0 r0.06 +undefined - sus-]
+     W=[]
+토지+겸용 iss=[]
+     agg tax=705060744 loc=70506074 :: primary[g0 l0 r0.06 +undefined - sus-] mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-]
+     W=[]
+주택+토지 iss=[]
+     agg tax=907435000 loc=90743500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-1798170040210-2[g0 l0 r0.06 +undefined - sus-]
+     W=[]
+겸용지분 iss=[]
+     agg tax=705060744 loc=70506074 :: mu-house-land[g326335272 l0 r0.6 +0.2 - sus-] mu-house-bld[g267001586 l0 r0.58 +0.2 - sus-] mu-comm-land[g237334745 l56960338 r0.38 +undefined - sus-] mu-comm-bld[g69328397 l16638815 r0.24 +undefined - sus-] mu-house-land[g217556848 l0 r0.58 +0.2 - sus-] mu-house-bld[g178001057 l0 r0.58 +0.2 - sus-] mu-comm-land[g158223163 l37973559 r0.35 +unde
+     W=[]
+재개발 iss=[]
+     single n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+     W=[]

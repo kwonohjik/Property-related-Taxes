@@ -1,0 +1,137 @@
+{
+  "label": "v-B1-반박",
+  "base": "255876089e877309df63c5a1c33f0d02737f3f1f",
+  "verdicts": [
+    {
+      "id": "E1-01",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "반박 실패 — 직접 만든 시료로 재현됐다. 화면이 실제로 보내는 본문(gracePeriod 실림)으로 route까지 닿고, ⑧·⑫가 막지 않으며 결과에 경고가 없다. 「의도된 설계」 반론은 성립하나(PR#758이 일부러 null로 바꿈) 그 근거는 법문에 없는 추론이고 사용자 확정 결정이 아니다. 법문은 다목·나목 어디에도 2026.5.9. 현재 조정대상지역일 것을 요구하지 않는다. 심각도 medium 유지: 2026-07-01 지정 지역 + 2026.5.9.까지 계약(또는 허가 신청) + 지정 뒤 기한 안 양도라는 좁은 조건이고, 입력 화면이 「대상 지역 아님」을 알리기는 하나 그 단정이 법문과 다르며, 다목 사안은 같은 화면의 11호 칸을 채우면 배제된다.",
+      "evidence": "probe docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/a_grace.obs.txt (④→⑫→⑭ route, 계산기·판정 메뉴 둘 다 · 2014-06-10 취득 4억 → 9억 양도 · 다른 주택 서초 1채): 구리(41310)·기흥(41463)·동탄(41597) 다목(계약 2026-04-22·계약금 증빙·허가 대상 아님) 양도 2026-08-05 → 총 299,816,000(산출 272,560,000 · +0.2 · 장특 0 · sus=false · 엔진 warnings []), 메뉴 stage=surcharged. 같은 사실을 11호 칸에 넣으면 총 137,566,000(pre_designation_contract · §167의10①11호). 차 162,250,000. 강남 같은 입력은 sus=true/basis=da 137,566,000. 구리 나목(신청 05-07·계약 07-10·양도 08-28) 299,816,000. ⑧ 오류 0건. 렌더 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/e_render.obs.txt: 구리 폼에서 「이 소재지는 나·다목 경과조치 대상 지역이 아닙니다(2026.5.9까지 허가신청·계약 요건이므로 그 시점에 조정대상지역이 아니었던 지역은 대상 제외). 이 경과조치로는 중과가 배제되지 않습니다.」+「미충족 — … 소재지 — 나·다목 대상 지역이 아닙니다(위 안내)」가 뜨고 같은 섹션에 「공고 전 매매계약」 카드가 함께 있으나 문구가 그 카드를 가리키지 않는다. 코드 lib/tax-engine/multi-house-surcharge-exclusion.ts:184-188(null 반환)·241(unmet region)·250(months null → suspended false), 145-146행 주석은 「보수적 4개월」로 남아 코드와 어긋남. 법령(KoreanLaw MCP, 시행 2026.12.3. 본문) 영 §167의10①12의2 다목 「토지거래허가 대상이 아닌 주택부수토지에 정착된 주택으로서 다음의 요건을 모두 갖춘 주택 1) 해당 주택을 양도하기 위해 2026년 5월 9일까지 매매계약을 체결하고 계약금을 지급받은 사실이 증빙서류에 의해 확인될 것 2) 1)에 따른 매매계약 체결일부터 4개월[나목4)의 표에 따른 지역에 소재한 주택의 경우 6개월] 이내에 양도할 것」 — 지역 요건 문언 없음. §167의3①12의2도 같은 문언(같은 조회). 종전 처리: 커밋 4c32a155e(PR#758, 2026-07-24)가 「그 외 4개월」을 null로 바꿨고 memory project_transfer_surcharge_transition_na_da.md는 「자가검증」 정정으로 적는다 — 사용자 결정 기록·해석례 인용 없음, MEMORY 「재제안 금지」에도 없음.",
+      "correction": "1주택+권리1·3주택 갈래는 다시 재지 않았다(2주택만 계산기·메뉴에서 재현). 「고지 없이」는 결과 화면 기준이다 — 입력 화면(Step4 미리보기)은 「대상 지역 아님 · 미충족」을 띄운다.",
+      "decision": "PR#758의 「표 밖·2026-07-01 지정 지역 = 나·다목 부적용」을 바꿀지 결정 필요. (가) 법문대로 표 밖 조정대상지역은 4개월(나목 2026.5.10. 이후 계약은 2026-09-09)로 판정 (나) 현행 결론 유지하되 단정 문구를 「확인 필요」로 바꾸고 공고 전 계약이면 11호 칸으로 안내. 다목·나목의 지역 범위를 직접 다룬 해석례는 이번에도 확보하지 못함(국세청 해석 본문 조회 502)."
+    },
+    {
+      "id": "E3-01",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "반박 실패 — 직접 만든 시료로 재현됐다. 화면이 실제로 보내는 본문(gracePeriod 실림)으로 route까지 닿고, ⑧·⑫가 막지 않으며 결과에 경고가 없다. 「의도된 설계」 반론은 성립하나(PR#758이 일부러 null로 바꿈) 그 근거는 법문에 없는 추론이고 사용자 확정 결정이 아니다. 법문은 다목·나목 어디에도 2026.5.9. 현재 조정대상지역일 것을 요구하지 않는다. 심각도 medium 유지: 2026-07-01 지정 지역 + 2026.5.9.까지 계약(또는 허가 신청) + 지정 뒤 기한 안 양도라는 좁은 조건이고, 입력 화면이 「대상 지역 아님」을 알리기는 하나 그 단정이 법문과 다르며, 다목 사안은 같은 화면의 11호 칸을 채우면 배제된다.",
+      "evidence": "probe docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/a_grace.obs.txt (④→⑫→⑭ route, 계산기·판정 메뉴 둘 다 · 2014-06-10 취득 4억 → 9억 양도 · 다른 주택 서초 1채): 구리(41310)·기흥(41463)·동탄(41597) 다목(계약 2026-04-22·계약금 증빙·허가 대상 아님) 양도 2026-08-05 → 총 299,816,000(산출 272,560,000 · +0.2 · 장특 0 · sus=false · 엔진 warnings []), 메뉴 stage=surcharged. 같은 사실을 11호 칸에 넣으면 총 137,566,000(pre_designation_contract · §167의10①11호). 차 162,250,000. 강남 같은 입력은 sus=true/basis=da 137,566,000. 구리 나목(신청 05-07·계약 07-10·양도 08-28) 299,816,000. ⑧ 오류 0건. 렌더 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/e_render.obs.txt: 구리 폼에서 「이 소재지는 나·다목 경과조치 대상 지역이 아닙니다(2026.5.9까지 허가신청·계약 요건이므로 그 시점에 조정대상지역이 아니었던 지역은 대상 제외). 이 경과조치로는 중과가 배제되지 않습니다.」+「미충족 — … 소재지 — 나·다목 대상 지역이 아닙니다(위 안내)」가 뜨고 같은 섹션에 「공고 전 매매계약」 카드가 함께 있으나 문구가 그 카드를 가리키지 않는다. 코드 lib/tax-engine/multi-house-surcharge-exclusion.ts:184-188(null 반환)·241(unmet region)·250(months null → suspended false), 145-146행 주석은 「보수적 4개월」로 남아 코드와 어긋남. 법령(KoreanLaw MCP, 시행 2026.12.3. 본문) 영 §167의10①12의2 다목 「토지거래허가 대상이 아닌 주택부수토지에 정착된 주택으로서 다음의 요건을 모두 갖춘 주택 1) 해당 주택을 양도하기 위해 2026년 5월 9일까지 매매계약을 체결하고 계약금을 지급받은 사실이 증빙서류에 의해 확인될 것 2) 1)에 따른 매매계약 체결일부터 4개월[나목4)의 표에 따른 지역에 소재한 주택의 경우 6개월] 이내에 양도할 것」 — 지역 요건 문언 없음. §167의3①12의2도 같은 문언(같은 조회). 종전 처리: 커밋 4c32a155e(PR#758, 2026-07-24)가 「그 외 4개월」을 null로 바꿨고 memory project_transfer_surcharge_transition_na_da.md는 「자가검증」 정정으로 적는다 — 사용자 결정 기록·해석례 인용 없음, MEMORY 「재제안 금지」에도 없음.",
+      "correction": "발견의 세액(266,560,000 등)은 그 시료 값이라 대조하지 않았고, 내 시료에서 같은 방향(다목 중과 299,816,000 ↔ 11호 137,566,000)을 확인했다. 145-146행 주석 ↔ 184-188행 코드 불일치는 실제 파일로 확인.",
+      "decision": "PR#758의 「표 밖·2026-07-01 지정 지역 = 나·다목 부적용」을 바꿀지 결정 필요. (가) 법문대로 표 밖 조정대상지역은 4개월(나목 2026.5.10. 이후 계약은 2026-09-09)로 판정 (나) 현행 결론 유지하되 단정 문구를 「확인 필요」로 바꾸고 공고 전 계약이면 11호 칸으로 안내. 다목·나목의 지역 범위를 직접 다룬 해석례는 이번에도 확보하지 못함(국세청 해석 본문 조회 502)."
+    },
+    {
+      "id": "C1-02",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "반박 실패 — 직접 만든 시료로 재현됐다. 화면이 실제로 보내는 본문(gracePeriod 실림)으로 route까지 닿고, ⑧·⑫가 막지 않으며 결과에 경고가 없다. 「의도된 설계」 반론은 성립하나(PR#758이 일부러 null로 바꿈) 그 근거는 법문에 없는 추론이고 사용자 확정 결정이 아니다. 법문은 다목·나목 어디에도 2026.5.9. 현재 조정대상지역일 것을 요구하지 않는다. 심각도 medium 유지: 2026-07-01 지정 지역 + 2026.5.9.까지 계약(또는 허가 신청) + 지정 뒤 기한 안 양도라는 좁은 조건이고, 입력 화면이 「대상 지역 아님」을 알리기는 하나 그 단정이 법문과 다르며, 다목 사안은 같은 화면의 11호 칸을 채우면 배제된다.",
+      "evidence": "probe docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/a_grace.obs.txt (④→⑫→⑭ route, 계산기·판정 메뉴 둘 다 · 2014-06-10 취득 4억 → 9억 양도 · 다른 주택 서초 1채): 구리(41310)·기흥(41463)·동탄(41597) 다목(계약 2026-04-22·계약금 증빙·허가 대상 아님) 양도 2026-08-05 → 총 299,816,000(산출 272,560,000 · +0.2 · 장특 0 · sus=false · 엔진 warnings []), 메뉴 stage=surcharged. 같은 사실을 11호 칸에 넣으면 총 137,566,000(pre_designation_contract · §167의10①11호). 차 162,250,000. 강남 같은 입력은 sus=true/basis=da 137,566,000. 구리 나목(신청 05-07·계약 07-10·양도 08-28) 299,816,000. ⑧ 오류 0건. 렌더 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/e_render.obs.txt: 구리 폼에서 「이 소재지는 나·다목 경과조치 대상 지역이 아닙니다(2026.5.9까지 허가신청·계약 요건이므로 그 시점에 조정대상지역이 아니었던 지역은 대상 제외). 이 경과조치로는 중과가 배제되지 않습니다.」+「미충족 — … 소재지 — 나·다목 대상 지역이 아닙니다(위 안내)」가 뜨고 같은 섹션에 「공고 전 매매계약」 카드가 함께 있으나 문구가 그 카드를 가리키지 않는다. 코드 lib/tax-engine/multi-house-surcharge-exclusion.ts:184-188(null 반환)·241(unmet region)·250(months null → suspended false), 145-146행 주석은 「보수적 4개월」로 남아 코드와 어긋남. 법령(KoreanLaw MCP, 시행 2026.12.3. 본문) 영 §167의10①12의2 다목 「토지거래허가 대상이 아닌 주택부수토지에 정착된 주택으로서 다음의 요건을 모두 갖춘 주택 1) 해당 주택을 양도하기 위해 2026년 5월 9일까지 매매계약을 체결하고 계약금을 지급받은 사실이 증빙서류에 의해 확인될 것 2) 1)에 따른 매매계약 체결일부터 4개월[나목4)의 표에 따른 지역에 소재한 주택의 경우 6개월] 이내에 양도할 것」 — 지역 요건 문언 없음. §167의3①12의2도 같은 문언(같은 조회). 종전 처리: 커밋 4c32a155e(PR#758, 2026-07-24)가 「그 외 4개월」을 null로 바꿨고 memory project_transfer_surcharge_transition_na_da.md는 「자가검증」 정정으로 적는다 — 사용자 결정 기록·해석례 인용 없음, MEMORY 「재제안 금지」에도 없음.",
+      "correction": "narrative.ts S3 민감도는 months===null이면 건너뛴다(lib/tax-engine/multi-house-surcharge-narrative.ts:383-384 `row && months !== null`) — 「같은 null을 쓴다」는 정적 확인만 했고 메뉴 표 ⑤ 출력은 재지 않았다.",
+      "decision": "PR#758의 「표 밖·2026-07-01 지정 지역 = 나·다목 부적용」을 바꿀지 결정 필요. (가) 법문대로 표 밖 조정대상지역은 4개월(나목 2026.5.10. 이후 계약은 2026-09-09)로 판정 (나) 현행 결론 유지하되 단정 문구를 「확인 필요」로 바꾸고 공고 전 계약이면 11호 칸으로 안내. 다목·나목의 지역 범위를 직접 다룬 해석례는 이번에도 확보하지 못함(국세청 해석 본문 조회 502)."
+    },
+    {
+      "id": "E1-02",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "재현은 된다 — 부담부증여 폼에서 11호·한시 유예 카드가 열리고(렌더 확인) 값을 넣으면 route가 중과를 배제한다. 다만 결과가 틀리려면 사용자가 「양도 매매계약의 계약금을 받은 증빙이 있음」(11호) 또는 「계약금 수령 증빙 확인」(다목)을 켜야 한다. 부담부증여에는 매매계약·계약금이 없으므로 사실과 다른 답을 해야만 생긴다. 카드 문구가 「이 주택을 파는 매매계약」이라고 명시한다. 그래서 「그럴듯한 입력에서 틀림」이 아니라 칸을 닫거나 알리지 않은 안전망 공백으로 보고 low로 낮춘다.",
+      "evidence": "probe docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/b_bg.obs.txt: 부담부증여(시가 9억·채무 3억·취득 4억) 구리 2026-08-05 — 무입력 총 82,804,332(+0.2) / 11호 수령 켬·계약 06-15 → 30,820,166(pre_designation_contract · §167의10①11호) / 수령 끔 → 82,804,332(④가 계약일을 싣지 않음). 강남 다목(계약 04-22) → 30,820,166(sus=true/da). ⑧ 0건. 렌더 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/e_render.obs.txt [calc BG 구리]: 공고전매매계약=true 한시유예=true 부담부=false. 문구 components/calc/transfer/SellingHousePreDesignationContractSection.tsx:78-79 「양도 매매계약의 계약금을 받은 증빙이 있음 · 이 주택을 파는 매매계약」. 범위 술어 lib/calc/pre-designation-contract-scope.ts:33-39에 양도 유형 조건 없음. 법령 영 §167의10①11호 「…양도하기 위하여 매매계약을 체결하고 계약금을 지급받은 사실이 증빙서류에 의하여 확인되는 주택」(MCP 확인).",
+      "correction": "서면-2021-법규재산-1989(2023.06.26.)는 국세청 해석 검색에서 제목 「다주택자가 조정대상지역 지정 이전에 주택에 대한 부담부증여 계약한 경우 중과배제 적용 여부」로 존재만 확인했다. 본문 조회가 3회 모두 HTTP 502라 발견이 인용한 회신 문장은 내가 대조하지 못했다 — 확인 필요. 심각도 medium → low.",
+      "decision": "나·다목(12의2)을 부담부증여에서 닫을지, 「확인 필요」로 알릴지 — 직접 해석 미확보."
+    },
+    {
+      "id": "E1-10",
+      "verdict": "uncertain",
+      "severity": "low",
+      "reason": "코드 쪽 사실은 맞다 — 주석은 차용 회신만 적고, 판정은 당일 포함이다. 그러나 「직접 회신이 11호에 해당한다고 답했다」는 부분은 본문을 열지 못해 확인하지 못했다. 회신 결론이 반대라면 주석 보강이 아니라 판정 결함이 되므로 본문 확인 전에는 확정하지 않는다.",
+      "evidence": "lib/tax-engine/legal-codes/transfer-house.ts:355 「비교는 당일 포함(`양도 매매계약일 <= 공고일` — Q-2, 서면-2021-부동산-0624의 같은 문구 해석 차용)」. probe docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/a_grace.obs.txt: 구리 11호 계약 2026-07-01 → 137,566,000(배제) / 07-02 → 299,816,000(중과). 국세청 해석 검색 결과: 사전-2026-법규재산-1125(2026.09.22.) 제목 「다주택자가 조정대상지역의 공고가 있은 날에 매매계약을 체결하고 계약금을 지급받은 경우 중과배제 가능 여부」 — 존재 확인. 본문 조회 HTTP 502(3회).",
+      "correction": "회신 결론(해당 여부)은 미확인 — 「확인 필요」. 같은 검색에서 사전-2026-법규재산-1206(2026.11.20. 「조정대상지역 공고 전 매매계약을 체결하고 계약금을 지급받은 경우 중과배제 적용 여부」)도 나왔으나 본문 미확인이고 저장소 인용 없음.",
+      "decision": ""
+    },
+    {
+      "id": "T1-05",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 변이 두 개가 모두 살아남는다. 현재 코드 값은 법문과 일치하므로 결함이 아니라 안전망 공백이다.",
+      "evidence": "뮤테이션 실측 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/mutation-run.obs.txt: vitest transform 플러그인(docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/__probe_v-B1-반박_mut.config.ts.txt)으로 B02·B03·B07·B08 네 변이를 동시에 넣고 관련 키워드(gracePeriod·isLandPermitTarget·unavoidable·부득이 등)를 쓰는 기존 테스트 270파일 5,099건 실행 → 실패 1건은 무관한 5초 timeout(nbl-state-history…, 단독 재실행 24건 통과), 나머지 전부 통과. 변이가 실제로 들어갔는지는 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/f_bound_mut.obs.txt로 확인(경계 4건이 137,566,000 → 299,816,000으로 뒤집힘). 현행 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/f_bound.obs.txt: 나목 신청 05-09 → sus=true/na 137,566,000, 05-10 → 299,816,000 / 다목 계약 05-09 → sus=true/da 137,566,000, 05-10 → 299,816,000. 기존 테스트의 permitApplicationDate 값은 2026-05-01·05-10·04-17·04-01·04-20뿐(grep), 다목 계약일 2026-05-09 리터럴 없음. 법령 영 §167의10①12의2 나목1) 「2026년 5월 9일까지 그 주택부수토지의 거래에 대한 토지거래허가를 신청하였을 것」, 다목1) 「2026년 5월 9일까지 매매계약을 체결하고…」(MCP).",
+      "correction": "전체 테스트가 아니라 키워드로 고른 270파일로 쟀다(전체 실행 금지 규칙). 그 밖의 파일이 잡을 가능성은 배제하지 못함 — 확인 필요.",
+      "decision": ""
+    },
+    {
+      "id": "T1-06",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 3억원·1년 경계 변이가 모두 살아남는다. 현재 값은 법문과 일치한다.",
+      "evidence": "뮤테이션 실측 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/mutation-run.obs.txt: vitest transform 플러그인(docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/__probe_v-B1-반박_mut.config.ts.txt)으로 B02·B03·B07·B08 네 변이를 동시에 넣고 관련 키워드(gracePeriod·isLandPermitTarget·unavoidable·부득이 등)를 쓰는 기존 테스트 270파일 5,099건 실행 → 실패 1건은 무관한 5초 timeout(nbl-state-history…, 단독 재실행 24건 통과), 나머지 전부 통과. 변이가 실제로 들어갔는지는 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/f_bound_mut.obs.txt로 확인(경계 4건이 137,566,000 → 299,816,000으로 뒤집힘). 현행 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/f_bound.obs.txt: 3호 취득 당시 기준시가 3억·거주 2년 → unavoidable_reason_two_house 137,566,000 / 3억 1원 → 299,816,000 / 2억·거주 1년 → 배제 / 0.9년 → 중과. 코드 lib/tax-engine/multi-house-surcharge-exclusion.ts:107·109. 법령 영 §167의10①3호 「취득 당시 법 제99조에 따른 기준시가의 합계액이 3억원을 초과하지 아니하는 것에 한정한다 … 취득 후 1년 이상 거주하고 해당 사유가 해소된 날부터 3년이 경과하지 아니한 경우에 한정한다」(MCP).",
+      "correction": "T1-05와 같은 범위 한계(270파일).",
+      "decision": ""
+    },
+    {
+      "id": "U1-09",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 한시 유예 창 안 양도는 ④가 gracePeriod를 싣지 않아(gracePeriodInScope) 엔진이 날짜 범위 갈래(isSurchargeSuspended)로만 유예하고 basis를 채우지 않는다. 배너의 basis===\"a\" 줄은 계산기 화면 경로로 닿지 않는다. 세액·결론은 맞고 「유예 기간 적용」 문구는 나오므로 low.",
+      "evidence": "probe docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/a_grace.obs.txt: 강남 3주택 양도 2026-05-09 — gracePeriod 비움·남음 모두 본문 gp=undefined, sus=true/basis=-/clause=소득세법 시행령 §167의3①12의2, 총 141,966,000. 대조 강남 2026-07-03 다목 → basis=da. 코드 components/calc/results/TransferTaxResultView.tsx:518-522(`result.surchargeSuspensionBasis &&` 안에서만 근거 줄), lib/tax-engine/multi-house-surcharge-exclusion.ts:694-709(gracePeriod가 있을 때만 basis), lib/calc/grace-period-scope.ts:54(창 안이면 범위 밖).",
+      "correction": "결과 화면 렌더는 하지 않고 route 응답 필드와 컴포넌트 조건문으로 확인했다. 판정 메뉴 쪽 근거 표시는 재지 않음.",
+      "decision": ""
+    },
+    {
+      "id": "C1-06",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 토글만 켠 상태에서 ⑧은 계약일만 요구하고, 그 칸은 허가 대상 여부를 고르기 전에는 그려지지 않는다. 질문에 답하면 풀리므로 막다른 길은 아니다.",
+      "evidence": "probe docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/a_grace.obs.txt [C1-06]: 계산기 ⑧ 「1:gracePeriod.contractDate:중과 한시 유예: 매매계약 체결일을 입력하세요.」 1건, 판정 메뉴 ⑧ 같은 1건. 렌더 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/e_render.obs.txt [매매 강남 토글만(허가 미답)]: contractDateField=false(data-field=\"gracePeriod.contractDate\" 없음), 허가대상질문=true. 코드 lib/calc/transfer-tax-validate-surcharge-axis.ts:174-176, GracePeriodSection.tsx:228.",
+      "correction": "발견의 「정적 확인만」과 달리 렌더로도 확인됨.",
+      "decision": ""
+    },
+    {
+      "id": "M1-02",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "재현된다 — 카드만 선언한 세대는 계산기·판정 메뉴 모두 배제 사유 칸이 하나도 열리지 않고(렌더), 엔진은 2주택 중과로 계산한다. 다만 두 가지를 바로잡아 high에서 낮춘다. (1) 조건이 겹쳐야 한다: ⑳ 불성립 + 카드 임대 호가 2호 장기임대주택으로도 불성립 + 배제 사실 존재. 임대 호가 2호로 성립하면 10호로 이미 배제된다(내 첫 시료 c_card: 2018-02-01 등록 호 → only_general_two_house 310,431,000). (2) 「고지 없이」는 정확하지 않다: 계산기 결과는 「…임대주택 1호를 세대 주택 수에 넣어(2주택) 계산했습니다 … 다른 특례(일시적 2주택 등)에 해당하는지는 「보유 주택 목록」에 임대주택을 취득일과 함께 넣어야 판정합니다. 다주택 중과 판정의 주택 수에도 임대주택 1호를 넣었습니다」를, 메뉴는 「§155⑳ 장기임대주택 카드에 입력한 임대주택 1호도 중과 판정 주택 집합에 넣어 판정했습니다」를 낸다. 묻지 않은 배제 사유(12의2 나·다목·11호·8호 등)가 있다는 안내는 없다.",
+      "evidence": "probe docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/d_card2.obs.txt(임대 호 = 2019-04-10 등록 · 9.13 뒤 취득이라 2호 불성립 · 거주 0개월로 ⑳ 불성립 · 강남 14억 양도): 다목(계약 04-10·양도 07-08) 카드만 → 계산기 640,761,000(+0.2 · 본문 houses 0·gracePeriod 미전송) · 메뉴 surcharged / 같은 임대주택을 명부 행으로 → 310,431,000(sus=true/da). 11호(기흥 · 계약 06-05 · 양도 08-03) 카드만 640,761,000 ↔ 명부 행 310,431,000(pre_designation_contract). ⑧ 0건. 술어 실측 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/c_card.obs.txt: 카드만 hc=1 → grace=false · h11=false · facts=false · relief=[]. 렌더 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/e_render.obs.txt: 계산기 HousesListSection 카드만 len=557(공고전매매계약·한시유예·저당권·사원용 모두 false) ↔ 명부 행 len≈3,300(모두 true), 메뉴 Step2 카드만 len=1,369 ↔ 명부 행 5,583. 코드 lib/calc/grace-period-scope.ts:57-58, pre-designation-contract-scope.ts:35, household-house-count.ts:179-185.",
+      "correction": "심각도 high → medium. 「확인 필요 0건 · 고지 없음」은 「임대 호를 주택 수에 넣었다는 고지는 있고, 묻지 않은 배제 사유 고지는 없다」로 고친다. 카드를 둔 채 명부에도 넣으면 3주택으로 세므로(카드+명부 무입력 750,486,000) 안내대로 명부에 옮기려면 카드를 꺼야 한다. 저당권·어린이집·사원용·소송 갈래의 세액은 재지 않았다(칸이 닫힌 것만 렌더로 확인).",
+      "decision": ""
+    },
+    {
+      "id": "M1-03",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "반박 실패 — 카드만 선언한 세대는 9호 단서 질문이 열리지 않고 ⑧도 요구하지 않는데, 엔진은 양도 당시 기준시가 1억 이하를 「정비구역 아님」으로 보아 배제한다. 명부 행이 있으면 미답은 ⑧이 막고 「예」는 중과다. 계획서 P-07-V18이 도달 여부를 미확인으로 남긴 경로이고 사용자 결정·처리 기록은 없다(P-07.md:541-544·589, 01-work-packages §7 WP-H 행에 V18 없음). M1-02와 같은 선행 조건(⑳·2호 모두 불성립)이라 medium.",
+      "evidence": "probe docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/d_card2.obs.txt(임대 호 = 2019-04-10 등록 · 9.13 뒤 취득이라 2호 불성립 · 거주 0개월로 ⑳ 불성립 · 강남 14억 양도): 기준시가 9천만 카드만 → 계산기·메뉴 모두 low_price_two_house 배제 310,431,000 · ⑧ 0건 / 폼에 redevelopmentZoneAnswer \"yes\"가 남아 있어도 계산기는 배제 310,431,000 · 메뉴는 surcharged(둘이 갈림) / 명부 행: 미답 → ⑧ 「양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요…」, 「예」 → 640,761,000. 1억 1원 카드만 → 640,761,000. 렌더 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/e_render.obs.txt: 카드만 9천만 정비구역=false ↔ 명부 행 9천만 정비구역=true. 코드 lib/calc/selling-house-12ho-9ho.ts:125-130, lib/tax-engine/transfer-tax-surcharge-house-set.ts:252-268(noRosterSellingHouse에 정비구역 키 없음). 법령 영 §167의10①9호 단서 「…정비구역 … 또는 … 사업시행구역에 소재하는 주택(…)은 제외한다」(MCP).",
+      "correction": "임대 호가 2호로 성립하면 10호가 먼저 걸려 이 경로에 닿지 않는다(c_card.obs.txt).",
+      "decision": ""
+    },
+    {
+      "id": "M1-04",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 카드만 선언한 세대는 완화 질문이 없고 폼에 답이 있어도 ④가 싣지 않아 원칙 가산율로 계산한다. 메뉴는 「완화 대상인지 알 수 없어 원칙 가산율로 판정 — 시행령 미공포, 확인 필요」를 내므로 결론이 고지 없이 틀리는 것은 아니다. 대상 주택을 정하는 시행령이 아직 없어 low 유지.",
+      "evidence": "probe docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/d_card2.obs.txt(임대 호 = 2019-04-10 등록 · 9.13 뒤 취득이라 2호 불성립 · 거주 0개월로 ⑳ 불성립 · 강남 14억 양도): 2027-06-10 양도 · surchargeReliefHouse \"yes\" — 카드만: 본문 relief 미전송 · +0.2 · 640,761,000, 메뉴 문구 「대통령령으로 정하는 주택이면 가산율이 5%p입니다(소득세법 §104 ⑧). 완화 대상인지 알 수 없어 원칙 가산율로 판정했습니다 — 시행령 미공포, 확인 필요.」 / 명부 행: relief=yes 전송 · +0.05 · 491,136,000. 술어 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/c_card.obs.txt relief=[] ↔ [0]. 코드 lib/calc/surcharge-relief-scope.ts:15-19.",
+      "correction": "발견 시료는 임대 2호·가산율 0.3이고 내 시료는 1호·0.2다(같은 현상). 계산기 결과 화면의 완화 병기 여부는 재지 않았다.",
+      "decision": ""
+    },
+    {
+      "id": "E1-08",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 양도 주택 칸 설명에는 특수관계인 제외가 없고 보유 주택 행 설명에는 있다. 법문은 특수관계인을 뺀다. 문구 문제라 low.",
+      "evidence": "components/calc/transfer/SellingHouseExclusionSection.tsx:71-72 「사원용 주택 / 종업원에게 10년 이상 무상 제공」 ↔ components/calc/transfer/HouseEntrySpecialExclusionSection.tsx:79 「종업원(특수관계인 제외)에게 10년 이상 무상 제공하는 사용자 소유 주택 (소령 §167의3①4호)」. 렌더 docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/e_render.obs.txt [명부행 강남 7-08 사원용 켬]: 「사원용 주택종업원에게 10년 이상 무상 제공무상 제공 기간 (년)10년 이상이어야 배제 적용」, 특수관계=false. route docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/b_bg.obs.txt: 11년 → employee_housing_10years 배제, 9.5년 → 중과. 법령 영 §167의3①4호 「종업원(사용자의 「국세기본법 시행령」 제1조의2제1항에 따른 특수관계인을 제외한다)에게 무상으로 제공하는 사용자 소유의 주택으로서 당해 무상제공기간이 10년 이상…」(MCP).",
+      "correction": "「정적 확인만」이 아니라 렌더로도 확인됨.",
+      "decision": ""
+    },
+    {
+      "id": "E1-09",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "반박 실패 — 8호·4호·5호 선언·6호 결과 문구에 조문이 없고, 결과 카드 라벨 표도 조문을 붙이지 않는다. 같은 블록의 7호·8의2호는 조문이 붙는다. 결론·세액은 맞다.",
+      "evidence": "probe docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/b_bg.obs.txt(route): 「mortgage_execution_3years|저당권 실행·채권변제 취득(2024-11-11)부터 3년이 경과하지 아니한 양도」 · 「employee_housing_10years|사원용 주택 11년 무상 제공 (10년 이상)」 · 「tax_special_exemption|조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용」 · 「cultural_heritage|국가유산(문화재) 주택」(2주택·3주택 같음). 대조: 「daycare_center_5years|… (소득세법 시행령 §167의10①2호)」 · 「litigation_housing_two_house|… (소득세법 시행령 §167의10①7호)」. 코드 lib/tax-engine/multi-house-surcharge-exclusion.ts:474·483·491-498·504, 라벨 components/calc/MultiHouseSurchargeDetailCard.tsx:72·75(조문 없음).",
+      "correction": "3호 감면대상장기임대(521행)·12호 가나목(532행)은 내 시료로 재지 않았다 — 코드 독해로만 조문 없음 확인.",
+      "decision": ""
+    }
+  ],
+  "extra": [
+    "국세청 해석 본문 조회가 세 건 모두 HTTP 502였다(서면-2021-법규재산-1989 · 사전-2026-법규재산-1125 · 사전-2026-법규재산-1206). 제목·일자만 확인했고 회신 결론은 확인 필요다. 특히 1206(2026.11.20. 「조정대상지역 공고 전 매매계약을 체결하고 계약금을 지급받은 경우 중과배제 적용 여부」)은 저장소에 인용이 없고 11호·12의2 지역 범위 쟁점과 닿을 수 있다.",
+    "M1-03 파생: 카드만 선언한 세대에서 폼에 정비구역 「예」 답이 남아 있으면 계산기는 9호 배제(310,431,000), 판정 메뉴는 중과로 결론이 갈린다(docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/d_card2.obs.txt [카드만 9호 9천만 정비구역 예]).",
+    "lib/tax-engine/multi-house-surcharge-exclusion.ts:142-146의 「나목4) 표 지역 판정」 주석이 `civilMonthsDeadline` 주석 위에 떨어져 있고 내용(「그 외 … 보수적 4개월」)이 현재 코드(null)와 다르다."
+  ]
+}

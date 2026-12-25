@@ -1,0 +1,17 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+import { mk, single, issues, brief, house } from "./__probe_v-B5-반박_harness";
+it("era", async () => {
+  // C1-01 / E3-04: 2017.8.3~2018.3.31 3주택
+  for (const others of [1, 2, 3]) for (const td of ["2017-08-02", "2017-08-03", "2017-11-20", "2018-02-10", "2018-03-31", "2018-04-01"]) {
+    const f = mk({ td, others });
+    log(`[2017] n=${others + 1} ${td} ${brief(await single(f))} iss=${JSON.stringify(issues(f)).slice(0, 300)}`);
+  }
+  // E3-05: 2009.3.16~2011.12.31
+  for (const others of [1, 2]) for (const td of ["2009-03-16", "2010-07-01", "2011-12-31", "2012-01-01"]) {
+    const f = mk({ td, others, asset: { acquisitionDate: "2003-02-03" }, houses: Array.from({ length: others }, (_, i) => house(`o${i}`, { acquisitionDate: "2002-05-10" })) });
+    log(`[2011] n=${others + 1} ${td} ${brief(await single(f))} iss=${JSON.stringify(issues(f)).slice(0, 300)}`);
+  }
+}, 58000);

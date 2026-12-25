@@ -1,0 +1,24 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, LAND, mk, issues, run, mixBrief, aggBrief, logger, other } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("c3_a");
+it("base", async () => {
+  const f = mk(); const r = await run(f);
+  log("[single] " + JSON.stringify(issues(f)) + "\n" + mixBrief(r) + "\nW " + JSON.stringify(r.r?.warnings?.map((w: string) => w.slice(0, 140))));
+  // 묶음: 겸용 + 독립 토지
+  const b = mk({ assets: [MIX(), LAND(2)] }); const rb = await run(b);
+  log("[bundle] " + JSON.stringify(issues(b)) + "\n" + aggBrief(rb) + "\nW " + JSON.stringify((rb.r?.warnings ?? rb.data?.aggregated?.warnings)?.map((w: string) => w.slice(0, 200))));
+  // 9호: 건물 전체 1억 초과 / 주택분만
+  const small = { mixedTransferHousingPrice: "90000000", mixedTransferCommercialBuildingPrice: "14000000", mixedTransferLandPricePerSqm: "100000", mixedAcqHousingPrice: "50000000", mixedAcqCommercialBuildingPrice: "10000000", mixedAcqLandPricePerSqm: "70000" };
+  for (const [lab, a, se] of [["9ho whole>1eok", small, "no"], ["9ho whole=1eok", { ...small, mixedTransferHousingPrice: "70000000" }, "no"], ["9ho house<=shop", { ...small, residentialFloorArea: "100", nonResidentialFloorArea: "200" }, "no"]] as const) {
+    const fm = { sellingHouseExclusion: { redevelopmentZoneAnswer: se } };
+    const s = mk({ asset: MIX(a), form: fm }); const rs = await run(s);
+    log(`[${lab} single] ` + JSON.stringify(issues(s)) + "\n" + mixBrief(rs));
+    const bb = mk({ assets: [MIX(a), LAND(2)], form: fm }); const rbb = await run(bb);
+    log(`[${lab} bundle] ` + JSON.stringify(issues(bb)) + "\n" + aggBrief(rbb));
+  }
+  void other;
+});

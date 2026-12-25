@@ -1,0 +1,18 @@
+import { it } from "vitest";
+import { HOUSE, mk, run, issues, line, other, logger } from "./__probe_G2_lib";
+import { designatedDistrictsForCode, isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+it("고양 지구 한정 구간 — route", async () => {
+  const log = logger("goyang");
+  const P: [string, string][] = [["삼송동", "4128111100"], ["원흥동", "4128110400"], ["도내동", "4128110500"], ["신원동", "4128110300"], ["용두동", "4128111300"], ["오금동", "4128111000"], ["대자동", "4128111700"], ["행신동(대조)", "4128112400"]];
+  for (const [n, code] of P) {
+    log(`\n== ${n} ${code} 2020-03-15 판정=${JSON.stringify(isRegulatedByBjdCode(code, "2020-03-15"))} 지구질문=${JSON.stringify(designatedDistrictsForCode(code, ["2020-03-15"]))}`);
+    for (const inD of [undefined, true, false]) {
+      const f = mk({ asset: HOUSE({ regionCode: code, regionInDesignatedDistrict: inD, addressJibun: `경기도 고양시 덕양구 ${n} 1` }), houses: [other("h1")], td: "2020-03-15" });
+      const x = await run(f); log(`양도2020-03-15 2주택 지구=${inD}: ${line(x, inD === undefined ? 200 : 0)} iss=${issues(f).length}`);
+    }
+    for (const inD of [undefined, true]) {
+      const f = mk({ asset: HOUSE({ regionCode: code, regionInDesignatedDistrict: inD, acquisitionDate: "2020-01-10", addressJibun: `경기도 고양시 덕양구 ${n} 1` }), td: "2026-06-10" });
+      const x = await run(f); log(`취득2020-01-10 1주택 거주0 양도2026-06-10 지구=${inD}: exempt=${x.r?.isExempt} 합계=${x.r?.totalTax} ${x.err ?? ""} 고지=${JSON.stringify((x.notices ?? []).map((s: string) => s.slice(0, 120)))} iss=${issues(f)}`);
+    }
+  }
+}, 60000);

@@ -1,0 +1,44 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+type J = any;
+const G = "1168010600";
+const mk = (td: string, asset: J, n: number): J => ({
+  ...createDefaultTransferFormData(), transferDate: td, contractTotalPrice: "1000000000", isOneHousehold: true, householdHousingCount: String(n + 1), isRegulatedArea: true,
+  houses: Array.from({ length: n }, (_, i) => ({ ...createHouseEntry(`h${i + 1}`), acquisitionOrigin: "general", acquisitionDate: "2006-03-01", officialPrice: "900000000", region: "capital", regionCode: G })),
+  householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual",
+  assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2005-01-01", fixedAcquisitionPrice: "500000000", actualSalePrice: "1000000000", addressJibun: "서울특별시 강남구 역삼동 1", regionCode: G, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", surchargeReliefHouse: "", ...asset }],
+});
+const APT = { assetKind: "redevelopment_apt", redevSubject: "apt", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2012-02-20", redevCompletionDate: "2015-12-02", redevSettlementDirection: "pay", redevSettlementAmount: "0", redevPreApprovalExpenses: "0", redevPostApprovalExpenses: "0", standardPriceAtTransfer: "600000000" };
+const SPLIT = { hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2004-03-01", landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "200000000", acquisitionArea: "100", transferArea: "100" };
+const RB = { landRebuildEnabled: true, landRebuildStartMode: "since_land", landRebuildPriorHouseStartDate: "", landRebuildDemolitionDate: "2009-06-01", landRebuildFootprintUnchanged: true };
+const V: Record<string, J> = {
+  "토지2024-09건물2005": { ...SPLIT, landAcquisitionDate: "2024-09-01", acquisitionDate: "2005-01-01" },
+  "토지2004건물2024-09": { ...SPLIT, landAcquisitionDate: "2004-03-01", acquisitionDate: "2024-09-01" },
+  "토지2009-03-15건물2005": { ...SPLIT, landAcquisitionDate: "2009-03-15", acquisitionDate: "2005-01-01" },
+  "토지2009-03-16건물2005": { ...SPLIT, landAcquisitionDate: "2009-03-16", acquisitionDate: "2005-01-01" },
+  "토지2012-12-31건물2005": { ...SPLIT, landAcquisitionDate: "2012-12-31", acquisitionDate: "2005-01-01" },
+  "토지2013-01-01건물2005": { ...SPLIT, landAcquisitionDate: "2013-01-01", acquisitionDate: "2005-01-01" },
+};
+it("crisis", async () => {
+  const out: string[] = [];
+  for (const [name, a] of Object.entries(V)) for (const n of [2]) for (const td of ["2026-05-01", "2026-06-01"]) for (const roster of [true, false]) {
+    const f = mk(td, a, n); if (!roster) f.houses = [];
+    const iss = [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 90)}`); } catch (e) { return [String(e).slice(0, 80)]; } });
+    const body: J = buildTransferTaxRequestBody(f);
+    const res = await SINGLE(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+    const j: J = await res.json(); const r = j.data?.result ?? {};
+    const dd = r.multiHouseSurchargeDetail ?? {};
+    out.push([name, n + 1, roster ? "명부" : "무명부", td, `st${res.status}`, `산출${r.calculatedTax}`, `가산${r.surchargeRate}`, `장특${r.longTermHoldingDeduction}`, `세율배제${r.rateSurchargeStatutoryExcluded}`, `파트${JSON.stringify((r.splitPartRateClauses ?? []).map((p: J) => [p.kind, p.rateClause]))}`, `전송통산${JSON.stringify(body.landRebuildPriorHouse ?? null)}`, `경고${JSON.stringify([...(r.warnings ?? []), ...(dd.warnings ?? [])].map((w: string) => w.slice(0, 60)))}`, `⑧${iss.join("|")}`, res.status !== 200 ? JSON.stringify(j.error).slice(0, 200) : ""].join(" "));
+  }
+  writeFileSync(process.env.E3_OUT + "/crisis2.txt", out.join("\n"));
+}, 60000);

@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+# sched.py stage ids... -> writes per-mutant file lists & runs. env P (parallel) W (workers)
+import json,sys,glob,os,subprocess,re,concurrent.futures as cf
+S="<scratchpad>/t1"
+WT=".claude/worktrees/wf_cf7d701b-9af-15"
+stage=sys.argv[1]; ids=sys.argv[2:]
+hits={}
+for p in glob.glob(S+"/hits/*.jsonl"):
+    for l in open(p):
+        d=json.loads(l)
+        for h in d['h']: hits.setdefault(h,set()).add("__tests__/"+d['f'])
+alias=json.load(open(S+"/alias.json")) if os.path.exists(S+"/alias.json") else {}
+dur={};base_fail=set()
+for b in ("base1","base2","hit"):
+    try: d=json.load(open(f"{S}/out/{b}.json"))
+    except Exception: continue
+    for t in d['testResults']:
+        n="__tests__/"+t['name'].split('__tests__/')[1]
+        dur[n]=max(dur.get(n,0),t['endTime']-t['startTime'])
+        for a in t['assertionResults']:
+            if a['status']=='failed': base_fail.add((n,a['title']))
+KW=[r'surcharge',r'multi-house',r'104-8|relief|retro|local|inventor|crisis|origin|redev|mixed',r'mhs|ms\d\d']
+nh={}
+for h,fs in hits.items():
+    for f in fs: nh[f]=nh.get(f,0)+1
+def files(i):
+    fs=set(hits.get(i,set()))
+    for a in alias.get(i,[]): fs|=hits.get(a,set())
+    def score(f):
+        s=sum(1 for k in KW if re.search(k,f,re.I))
+        dom=1 if f.endswith('.tsx') else 0
+        return (dom, -s, dur.get(f,500))
+    return sorted(fs,key=score)
+N=int(os.environ.get("N","30"))
+RAN={}
+_src={}
+def SRC(f):
+    if f not in _src:
+        try:_src[f]=open(WT+"/"+f).read()
+        except Exception:_src[f]=""
+    return _src[f]
+MS={m['id']:m for m in json.load(open(S+"/mutants.json"))}
+EXTRA=json.load(open(S+"/extra.json")) if os.path.exists(S+"/extra.json") else {}
+import math
+def TOK(i):
+    m=MS[i]; t=set(re.findall(r"[A-Za-z_][A-Za-z0-9_]{6,}|\d{4}-\d\d-\d\d",m['find']+" "+m['replace']))|set(EXTRA.get(i,[]))
+    t={x for x in t if x not in("undefined","return","transferDate","acquisitionDate","options","primary","multi_house_2","multi_house_3plus")}
+    fs=files(i); r=[]
+    for x in t:
+        df=sum(1 for f in fs if x in SRC(f))
+        if df: r.append((x,(5 if x in EXTRA.get(i,[]) else 1)*math.log(1+len(fs)/df)))
+    return r
+def run(i):
+    fs=files(i)
+    if stage=="1": sel=fs[:N]
+    elif stage=="2":
+        rest=fs[25:]
+        toks=TOK(i)
+        rk=sorted(rest,key=lambda f:(-sum(w for t,w in toks if t in SRC(f)), dur.get(f,500)))
+        sel=rk[:N]; RAN[i]=sel
+    elif stage=="3":
+        prev=json.load(open(f"{S}/out/{i}_ran2.json")) if os.path.exists(f"{S}/out/{i}_ran2.json") else []
+        sel=[f for f in fs[25:] if f not in prev]
+    else: sel=fs[N:]
+    if stage=="2": json.dump(sel,open(f"{S}/out/{i}_ran2.json","w"))
+    if not sel: return f"{i} s{stage} hits {len(fs)} NOFILES"
+    out=f"{S}/out/{i}_s{stage}.json"
+    env=dict(os.environ,MUT=i,MUTDIR=S,VITE_CONFIG_NATIVE_IGNORE_WARNING="true")
+    mk=f"{S}/out/{i}.marker"
+    if os.path.exists(mk): os.remove(mk)
+    if os.path.exists(out): os.remove(out)
+    cmd=["npx","vitest","run","--config","vitest.mut.config.ts","--reporter=json","--outputFile="+out,"--maxWorkers="+os.environ.get("W","2"),"--testTimeout=90000"]
+    if os.environ.get("BAIL","1")!="0": cmd.append("--bail="+os.environ.get("BAIL","1"))
+    subprocess.run(cmd+sel,cwd=WT,env=env,stdout=open(out[:-5]+".log","w"),stderr=subprocess.STDOUT)
+    try: d=json.load(open(out))
+    except Exception as e: return f"{i} s{stage} hits {len(fs)} NOJSON"
+    m=','.join(sorted(set(open(mk).read().split()))) if os.path.exists(mk) else '-'
+    f=[]; fe=[]
+    for t in d['testResults']:
+        n="__tests__/"+t['name'].split('__tests__/')[1]
+        bad=[a for a in t['assertionResults'] if a['status']=='failed']
+        f+=[(n,a['title'],(a.get('failureMessages') or [''])[0].split('\n')[0]) for a in bad if (n,a['title']) not in base_fail]
+        if t['status']!='passed' and not bad: fe.append(n)
+    r=f"{i} s{stage} hits {len(fs)} ran {len(sel)} mk {m} tests {d['numTotalTests']} fail {len(f)} err {len(fe)} {'KILLED' if f or fe else 'SURVIVED'}"
+    for a in f[:2]: r+=f"\n    {a[0][10:]} | {a[1][:80]} | {a[2][:140]}"
+    for a in fe[:2]: r+=f"\n    ERR {a}"
+    return r
+if __name__=="__main__":
+    if stage=="ls":
+        for i in ids: fs=files(i); print(i,len(fs),[f.split('/')[-1] for f in fs[:4]])
+        sys.exit()
+    with cf.ThreadPoolExecutor(int(os.environ.get("P","3"))) as ex:
+        for r in ex.map(run,ids): print(r,flush=True)

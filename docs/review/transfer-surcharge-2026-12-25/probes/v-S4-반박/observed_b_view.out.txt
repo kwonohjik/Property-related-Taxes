@@ -1,0 +1,50 @@
+=== G3-03 2019 수용 중과 주택 + 토지 gate={"notReady":null,"block":null,"notices":[]}
+  calc=407450000 (2호=407450000 1호=316350000 groups) red=33660000 det=373790000 loc=37379000 rur=6732000 total=417901000
+    p1[multi_house_surcharge inc=600000000 base=600000000 r=0.62 s=0.2 bd=0 red=33660000 mh=3/undefined/undefined/]
+    p2[progressive inc=240000000 base=237500000 r=0.38 s=- bd=2500000]
+  labels=[["104-7-3"]] eval=[["p1","multi_house_surcharge",0.62,0.2,null,null],["p2","progressive",0.38,null,null,null]]
+  내부코드=["특법 §77 + 조특법 §133 ①해당 호 산출세액 (104-7-3)336,600,000합산 감면대상소득 (감면율 前)6","감·감면율 반영)60,000,000해당 호 과세표준 (104-7-3)600,000,000재계산 원시 감면33,660,00"]
+  방법B="세율군별 산출세액 (방법 B)다주택 중과과세표준 600,000,000336,600,000(62.0%, 중과 20%p 포함)일반 누진과세표준 237,500,00070,850,000(38.0%)세율군별 합계407,450,000전체 누진세율 적용 (방법 A)316,350,000두 금액 중 큰 금액인 세율군별 407,450,000을(를) 산출세액으로 결정했습니다 (소득세법 §104⑤)건별 상"
+  배지수(다주택 중과)=8 일반누진=2
+=== G3-03b 2019 수용 중과 주택 + 수용 토지(호 둘) gate={"notReady":null,"block":null,"notices":[]}
+  calc=406850000 (2호=406850000 1호=316350000 groups) red=40685000 det=366165000 loc=36616500 rur=8137000 total=410918500
+    p1[multi_house_surcharge inc=600000000 base=597500000 r=0.62 s=0.2 bd=2500000 red=33660000 mh=3/undefined/undefined/]
+    p2[progressive inc=240000000 base=240000000 r=0.38 s=- bd=0 red=7180000]
+  labels=[["104-7-3","§104①1호"]] eval=[["p1","multi_house_surcharge",0.62,0.2,null,null],["p2","progressive",0.38,null,null,null]]
+  내부코드=["대상소득 (기본공제 차감·감면율 반영)과세표준원시 감면104-7-3335,050,00059,750,000597,500,0"]
+  방법B="세율군별 산출세액 (방법 B)다주택 중과과세표준 597,500,000335,050,000(62.0%, 중과 20%p 포함)일반 누진과세표준 240,000,00071,800,000(38.0%)세율군별 합계406,850,000전체 누진세율 적용 (방법 A)316,350,000두 금액 중 큰 금액인 세율군별 406,850,000을(를) 산출세액으로 결정했습니다 (소득세법 §104⑤)건별 상"
+  배지수(다주택 중과)=8 일반누진=2
+=== G3-04 시행 전 3주택(송파) + 토지 gate={"notReady":null,"block":null,"notices":[]}
+  calc=277290000 (2호=277290000 1호=277290000 groups) red=0 det=277290000 loc=27729000 rur=0 total=305019000
+    p1[multi_house_surcharge inc=528000000 base=525500000 r=0.42 s=- bd=2500000]
+    p2[progressive inc=219000000 base=219000000 r=0.38 s=- bd=0]
+  labels=[] eval=[["p1","multi_house_surcharge",0.42,null,null,null],["p2","progressive",0.38,null,null,null]]
+  내부코드=null
+  방법B="세율군별 산출세액 (방법 B)다주택 중과과세표준 525,500,000195,723,164(호별 합계)일반 누진과세표준 219,000,00081,566,836(호별 합계)세율군별 합계277,290,000전체 누진세율 적용 (방법 A)277,290,000두 금액 중 큰 금액인 세율군별 277,290,000을(를) 산출세액으로 결정했습니다 (소득세법 §104⑤)건별 상세건1다주택 중과525"
+  배지수(다주택 중과)=3 일반누진=2
+=== G3-04 대조 시행 전 3주택(명부 같음·양도주택만 비조정 처리) gate={"notReady":null,"block":null,"notices":[]}
+  calc=277290000 (2호=277290000 1호=277290000 none) red=0 det=277290000 loc=27729000 rur=0 total=305019000
+    p1[progressive inc=528000000 base=525500000 r=0.42 s=- bd=2500000]
+    p2[progressive inc=219000000 base=219000000 r=0.38 s=- bd=0]
+  labels=[] eval=[["p1","progressive",0.42,null,null,null],["p2","progressive",0.38,null,null,null]]
+  내부코드=null
+  방법B=undefined
+  배지수(다주택 중과)=1 일반누진=2
+=== G3-04x 시행 전 주택(송파) + 토지 + 6월 중과 주택 gate={"notReady":null,"block":null,"notices":[]}
+  calc=431890000 (2호=431890000 1호=403290000 groups) red=0 det=431890000 loc=43189000 rur=0 total=475079000
+    p1[multi_house_surcharge inc=528000000 base=525500000 r=0.42 s=- bd=2500000]
+    p2[progressive inc=219000000 base=219000000 r=0.38 s=- bd=0]
+    p3[multi_house_surcharge inc=300000000 base=300000000 r=0.58 s=0.2 bd=0 mh=3/undefined/undefined/]
+  labels=[] eval=[["p1","multi_house_surcharge",0.42,null,null,null],["p2","progressive",0.38,null,null,null],["p3","multi_house_surcharge",0.58,0.2,null,null]]
+  내부코드=null
+  방법B="세율군별 산출세액 (방법 B)다주택 중과과세표준 825,500,000350,323,164(호별 합계)일반 누진과세표준 219,000,00081,566,836(호별 합계)세율군별 합계431,890,000전체 누진세율 적용 (방법 A)403,290,000두 금액 중 큰 금액인 세율군별 431,890,000을(를) 산출세액으로 결정했습니다 (소득세법 §104⑤)건별 상세건1다주택 중과525"
+  배지수(다주택 중과)=9 일반누진=2
+=== G3-04x 대조(시행 전 주택을 비조정 코드로) + 토지 + 6월 중과 주택 gate={"notReady":null,"block":null,"notices":[]}
+  calc=431890000 (2호=431890000 1호=403290000 groups) red=0 det=431890000 loc=43189000 rur=0 total=475079000
+    p1[progressive inc=528000000 base=525500000 r=0.42 s=- bd=2500000]
+    p2[progressive inc=219000000 base=219000000 r=0.38 s=- bd=0]
+    p3[multi_house_surcharge inc=300000000 base=300000000 r=0.58 s=0.2 bd=0 mh=3/undefined/undefined/]
+  labels=[] eval=[["p1","progressive",0.42,null,null,null],["p2","progressive",0.38,null,null,null],["p3","multi_house_surcharge",0.58,0.2,null,null]]
+  내부코드=null
+  방법B="세율군별 산출세액 (방법 B)일반 누진과세표준 744,500,000277,290,000(42.0%)다주택 중과과세표준 300,000,000154,600,000(58.0%, 중과 20%p 포함)세율군별 합계431,890,000전체 누진세율 적용 (방법 A)403,290,000두 금액 중 큰 금액인 세율군별 431,890,000을(를) 산출세액으로 결정했습니다 (소득세법 §104⑤)건별 "
+  배지수(다주택 중과)=8 일반누진=3

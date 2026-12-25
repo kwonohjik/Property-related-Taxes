@@ -1,0 +1,45 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { calcForm, calc, line, rrow, plain, decl, mkLog, menuForm, menu, menuLine, SEOCHO, TD, type J } from "./__probe_vB11r_lib";
+import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+const log = mkLog("01_urban");
+const sent = (o: J) => JSON.stringify((o.body.houses ?? []).map((h: J) => ({ id: h.id, t: h.rentalType, apt: h.isApartment, urban: h.isUrbanLifeHousingApartment })));
+it("C5-01 마목 · 다른 주택 1채/2채", async () => {
+  const u = { isApartment: true, isUrbanLifeHousingApartment: true };
+  for (const n of [1, 2]) {
+    const mk = (f: (id: string) => J) => Array.from({ length: n }, (_, i) => f("r" + i));
+    for (const [lab, reg, ov] of [["비아파트 2022-02-10", "2022-02-10", {}], ["도시형 아파트 2022-02-10", "2022-02-10", u], ["일반 아파트 2022-02-10", "2022-02-10", { isApartment: true }], ["도시형 아파트 2020-07-25", "2020-07-25", u], ["도시형 아파트 2020-07-05", "2020-07-05", u]] as [string, string, J][]) {
+      const o = await calc(calcForm(mk((id) => rrow(id, "E", reg, ov))));
+      log(`[마 n=${n}] ${lab} :: ${line(o)} · ④${sent(o)}`);
+    }
+  }
+  const m = await menu(menuForm([rrow("r0", "E", "2022-02-10", u), rrow("r1", "E", "2022-02-10", u)]));
+  log("[메뉴 마 도시형 2채] " + menuLine(m));
+  const m2 = await menu(menuForm([rrow("r0", "E", "2022-02-10"), rrow("r1", "E", "2022-02-10")]));
+  log("[메뉴 마 비아파트 2채] " + menuLine(m2));
+});
+it("C5-01 아목", async () => {
+  const h = { rentalStartOfficialPrice: "380000000" };
+  for (const [lab, ov] of [["비아파트", {}], ["아파트(도시형 칸 없음)", { isApartment: true }], ["도시형 아파트", { isApartment: true, isUrbanLifeHousingApartment: true }]] as [string, J][]) {
+    const o = await calc(calcForm([rrow("r0", "H", "2025-08-12", { ...h, ...ov }), rrow("r1", "H", "2025-08-12", { ...h, ...ov })]));
+    log(`[아 2채 2025-08-12] ${lab} :: ${line(o)} · ④${sent(o)}`);
+  }
+});
+it("C5-01 양도 주택 자신 마목(도시형)", async () => {
+  for (const [lab, ov] of [["비아파트", {}], ["도시형 아파트", { isApartment: true, isUrbanLifeHousingApartment: true }]] as [string, J][]) {
+    const o = await calc(calcForm([plain("g0"), plain("g1")], { sellingHouseExclusion: { longTermRental: decl("E", "2015-03-02", ov) } }));
+    log(`[양도 주택 마 2015 등록 · 10년 충족] ${lab} :: ${line(o)}`);
+    const o2 = await calc(calcForm([plain("g0"), plain("g1")], { sellingHouseExclusion: { longTermRental: decl("E", "2022-02-10", ov) } }));
+    log(`[양도 주택 마 2022 등록 · 기간 미달] ${lab} :: ${line(o2)}`);
+  }
+});
+it("C5-01 ⑳ 카드", async () => {
+  const unit = (id: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: id, regionCode: SEOCHO, businessRegistrationDate: "2021-11-15", rentalRegistrationDate: "2021-11-15", rentalRegisteredDate: "2021-11-15", standardPriceAtRentalStart: "450000000", rentalInputMode: "direct", rentalMonths: "60", requirementsConfirmed: true, ...o });
+  for (const [lab, ov] of [["비아파트", {}], ["도시형 아파트", { isApartment: true, isUrbanLifeHousingApartment: true }], ["일반 아파트", { isApartment: true }]] as [string, J][]) {
+    const base = calcForm([], { householdHousingCount: "2", householdNoOtherHousesConfirmed: true });
+    const f = calcForm([], { householdHousingCount: "2", householdNoOtherHousesConfirmed: true }, { residencePeriodMonthsAsset: "40", rentalHousingException: { ...base.assets[0].rentalHousingException, applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: [unit("u0", ov)] } });
+    const o = await calc(f);
+    const dd = o.r.rentalHousingExceptionDetail ?? {};
+    log(`[⑳ 카드 1호 2021-11-15] ${lab} :: ${line(o)} · ⑳applied=${dd.applied} 사유=${JSON.stringify((dd.failReasons ?? dd.ineligibleReasons ?? []).map((s: J) => String(s.message ?? s).slice(0, 160)))} · ④unit=${JSON.stringify({ apt: o.body.rentalHousingException?.rentalUnits?.[0]?.isApartment, urban: o.body.rentalHousingException?.rentalUnits?.[0]?.isUrbanLifeHousingApartment })}`);
+  }
+});

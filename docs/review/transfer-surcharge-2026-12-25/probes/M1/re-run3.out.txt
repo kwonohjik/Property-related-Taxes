@@ -1,0 +1,50 @@
+npm warn Unknown project config "allow-remote". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 ~/workspace/wt-mhs-review
+
+stderr | __tests__/__probe_M1_re_find_A5_01.test.ts > find-A5-01 > P2 — 사원용 주택 무상제공 3년(종료 여부 칸 없음) vs 어린이집 3년 사용 종료
+[multi-house-surcharge-judgment route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: '사원용 주택: 무상 제공을 그만둔 날을 입력하거나 「양도일 현재 종업원에게 무상 제공 중」을 고르세요 (소득세법 시행령 §167의3①4호 · 소득세법 시행령 §167의3④)',
+      code: 'custom'
+    }
+  ]
+}
+
+ ❯ |node-isolated| __tests__/__probe_M1_re_find_A5_01.test.ts (3 tests | 1 failed) 92ms
+     × P2 — 사원용 주택 무상제공 3년(종료 여부 칸 없음) vs 어린이집 3년 사용 종료 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |node-isolated| __tests__/__probe_M1_re_find_A5_01.test.ts > find-A5-01 > P2 — 사원용 주택 무상제공 3년(종료 여부 칸 없음) vs 어린이집 3년 사용 종료
+AssertionError: {"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.employeeHousingEndDate":["사원용 주택: 무상 제공을 그만둔 날을 입력하거나 「양도일 현재 종업원에게 무상 제공 중」을 고르세요 (소득세법 시행령 §167의3①4호 · 소득세법 시행령 §167의3④)"]}}: expected 400 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 400
+
+ ❯ judge __tests__/__probe_M1_re_find_A5_01.test.ts:56:51
+     54|   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     55|   const json = (await res.json()) as any;
+     56|   expect(res.status, JSON.stringify(json?.error)).toBe(200);
+       |                                                   ^
+     57|   return { data: json.data, body };
+     58| }
+ ❯ __tests__/__probe_M1_re_find_A5_01.test.ts:111:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 6 passed (7)
+   Start at  09:20:12
+   Duration  5.51s (transform 10.87s, setup 0ms, import 15.83s, tests 235ms, environment 0ms)
+

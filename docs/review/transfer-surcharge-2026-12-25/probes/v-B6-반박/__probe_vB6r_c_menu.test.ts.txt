@@ -1,0 +1,47 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { surchargeSimulationUnsupportedReason, toSurchargeSimulationPayload } from "@/lib/calc/surcharge-simulation-input";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { buildCaseForm } from "./calc/one-house-rulings/harness";
+import { post, issues, out, GANGNAM, SEOCHO, type J } from "./__probe_vB6r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const jform = (top: J, asset: J, houses: J[]) => buildCaseForm({ id: "b6m", docNo: "", docDate: "", basis: "current", today: "2026-12-25", summary: "", bucket: "match",
+  form: { contractTotalPrice: "1300000000", isOneHousehold: true, transferDate: "2026-08-20", ...top, asset: { assetKind: "housing", acquisitionDate: "2016-05-20", regionCode: GANGNAM, standardPriceAtTransfer: "900000000", residencePeriodMonthsAsset: "0", ...asset }, houses } } as J);
+const row = (o: J = {}) => ({ id: "r1", region: "capital", regionCode: SEOCHO, officialPrice: "850000000", acquisitionOrigin: "general", acquisitionDate: "2014-09-01", ...o });
+const menu = async (f: J, acq: string) => {
+  const ve = validateAllSurchargeSteps(f).filter((e: J) => e.severity === "error").map((e: J) => `${e.field}:${e.message}`.slice(0, 120));
+  const unsupported = surchargeSimulationUnsupportedReason(f);
+  const { status, json } = await post(MENU, { ...buildMultiHouseSurchargeApiBody(f), simulation: toSurchargeSimulationPayload({ acquisitionPrice: acq, expenses: "0" } as J, f) });
+  const d = json?.data;
+  return { status, ve, unsupported, err: status === 200 ? undefined : JSON.stringify(json).slice(0, 300), head: d?.headline?.result?.surchargeType, addon: d?.rateImpact?.addonRate, shortTermNote: d?.rateImpact?.shortTermNote, sim: d?.simulation ? { status: d.simulation.status, reason: d.simulation.reason, A: d.simulation.withSurcharge && { gain: d.simulation.withSurcharge.transferGain, tot: d.simulation.withSurcharge.totalTax, acq: d.simulation.withSurcharge.acquisitionPrice }, B: d.simulation.withoutSurcharge?.totalTax, notices: (d.simulation.lawChangeNotices ?? []).map((n: J) => n.id), keys: Object.keys(d.simulation.withSurcharge ?? {}).join(",") } : null, simWarn: (d?.simulation?.warnings ?? d?.simulation?.withSurcharge?.warnings ?? []).filter((w: string) => /의제|1985|물가/.test(w)) };
+};
+const calc = async (f: J, acq: string) => {
+  const m = { ...createDefaultTransferFormData(), ...toTransferFormPatch(f, undefined, undefined, "surcharge") } as J;
+  m.assets = m.assets.map((a: J, i: number) => (i === 0 ? { ...a, fixedAcquisitionPrice: acq, expenses: "0", addressJibun: a.addressJibun || "서울 강남구 역삼동 9" } : a));
+  const body = buildTransferTaxRequestBody(m) as J; const { status, json } = await post(SINGLE, body); const r = json?.data?.result ?? json?.data;
+  return { status, err: status === 200 ? undefined : JSON.stringify(json).slice(0, 400), is: issues(m).filter((i) => !i.includes("addressJibun")).slice(0, 4), acqDateSent: body.acquisitionDate, pre: body.preDeemedPurchase, acqPriceSent: body.acquisitionPrice, acqUsed: r?.acquisitionPrice ?? r?.effectiveAcquisitionPrice, gain: r?.transferGain, tot: r?.totalTax, sr: r?.surchargeRate, pdEcho: r?.preDeemedPurchase ?? r?.preDeemedAcquisition, w: (r?.warnings ?? []).filter((w: string) => /의제|물가/.test(w)).map((w: string) => w.slice(0, 200)) };
+};
+it("M1-05 단기 문구 × ⑤", async () => {
+  const o: J = {};
+  o["매매 9개월(거주자·대조)"] = await menu(jform({}, { acquisitionDate: "2025-11-15" }, [row()]), "900000000");
+  o["증여 9개월"] = await menu(jform({}, { acquisitionDate: "2025-11-15", acquisitionCause: "gift" }, [row()]), "900000000");
+  o["상속 9개월"] = await menu(jform({}, { acquisitionDate: "2025-11-15", acquisitionCause: "inheritance" }, [row()]), "900000000");
+  o["비거주자 매매 9개월"] = await menu(jform({ transferorNonResident: true }, { acquisitionDate: "2025-11-15" }, [row()]), "900000000");
+  out("c_short", o);
+}, 60000);
+it("X1-03 의제취득일 전 매수", async () => {
+  const o: J = {};
+  for (const [acqDate, price, td] of [["1981-07-10", "40000000", "2026-08-20"], ["1981-07-10", "15000000", "2026-08-20"], ["1984-12-31", "40000000", "2026-08-20"], ["1985-01-02", "40000000", "2026-08-20"], ["1976-02-03", "40000000", "2026-08-20"], ["1981-07-10", "40000000", "2026-05-08"]]) {
+    const f = jform({ transferDate: td }, { acquisitionDate: acqDate }, [row()]);
+    o[`취득 ${acqDate} ${price} 양도 ${td}`] = { M: await menu(f, price), C: await calc(f, price) };
+  }
+  out("c_predeemed", o);
+}, 60000);

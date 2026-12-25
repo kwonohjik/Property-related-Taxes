@@ -1,0 +1,72 @@
+{
+  "label": "v-B9-반박",
+  "verdicts": [
+    {
+      "id": "C3-01",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "새 시료(송파, 주거 180㎡ > 상가 90㎡, 2016 취득 1.1억, 양도 2.6억, 건물 전체 기준시가 9,800만, 정비구역 「아니오」, 2주택, 양도 2026-07-01)로 재현했다. 단건은 9호 배제(26,735,000원), 토지 함께 양도는 41,922,776원(주택 카드 2장 +20%p·장특 0), 지분 1/2+1/2는 41,922,777원. 요청 body의 양도 행 officialPrice=0이고 ⑧ 이슈 0건. 1호도 청주 2022-04-01·건물 전체 2.8억에서 단건 379,350,001원(주택 수 1) 대 함께 양도 540,125,746원으로 재현. 대조(전체 1.3억·3.3억)는 단건·묶음 일치. 막는 다른 층은 없고, O-4 해소(84f7082f2, 2026-12-14)는 단건 엔진만 고쳤다. 다만 「고지 0건」은 사실이 아니고(아래 correction), 조건(겸용 ∧ 함께 양도·지분 분할 ∧ 조정대상지역 ∧ 건물 전체 1억 이하 또는 2022.5.9. 이전 지방 3억 이하)이 드물어 medium으로 낮춘다.",
+      "evidence": "probe docs/review/transfer-surcharge-2026-12-25/probes/v-B9-반박/__probe_vB9r_a_std.test.ts.txt · __probe_vB9r_b_red.test.ts.txt · __probe_vB9r_c_path.test.ts.txt (관측 observed_a_std.out.txt · observed_b_red.out.txt · observed_c_path.out.txt). 코드: lib/calc/selling-std-price-scope.ts:72-74(겸용이면 화면에 없는 칸 값 그대로), lib/tax-engine/transfer-tax-mixed-use-surcharge-judge.ts:96-112(단건만 덮어씀), app/api/calc/transfer/mixed-use-part-cards.ts:342-344(카드는 companionEngine 명부 그대로).",
+      "correction": "「결과 warnings에 기준시가·9호 문구 0건」은 틀리다. aggregated.warnings는 비어 있지만 주택 카드마다 properties[i].multiHouseSurchargeDetail.warnings에 「양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다」가 실리고(1호는 「…주택 수에 넣고 중과를 판정했습니다」), 함께 양도 결과의 카드별 ValuationDetailCards → MultiHouseSurchargeDetailCard.tsx:232-238이 이를 그린다(정적 확인, 렌더는 하지 않았다). 문제는 고지가 없다는 것이 아니라 겸용 화면에 그 값을 넣을 칸이 없어 고지를 풀 길이 없고, 정비구역 질문에 한 답이 버려진다는 점이다. 발견자 시료(양도 20억·기준시가 1억)는 비현실적이나 현실 금액에서도 같은 갈림이 난다.",
+      "decision": ""
+    },
+    {
+      "id": "C3-02",
+      "verdict": "confirmed",
+      "severity": "high",
+      "reason": "새 시료(용인 수지, 주거 180㎡ > 상가 90㎡, 2003-05-10 최초 분양계약·2004-02-10 취득, §99의3 선택, 2주택, 양도 2026-07-01)로 재현했다. 건물 전체 14억(주택분 1,012,048,192원): 단건 468,044,362원(중과 +20%p·감면주택 배제 없음), 토지 함께 양도 189,282,794원, 지분 3/4+1/4 189,282,796원(주택 카드 누진·장특 적용). 감면을 빼면 묶음도 468,044,362원이라 원인은 감면 고가주택 판정이다. 전체 11.5억·22억과 주거 ≤ 상가 대조는 모두 단건·묶음 일치. ⑧ 0건, 묶음 응답에 「고가」 문구 0건. 단건 쪽 규칙(mixedHighValueJudgmentPrice)은 문서화된 설계이고 카드가 주택분을 싣는 이유(L-10 주석)는 12억 안분 분모에 대한 것이라 감면 판정까지 의도한 설계가 아니다.",
+      "evidence": "probe __probe_vB9r_b_red.test.ts.txt (관측 observed_b_red.out.txt 「house>shop 1400000000」 행). 코드: lib/tax-engine/transfer-tax-mixed-use-reduction-surcharge.ts:45-55(단건 = 건물 전체), app/api/calc/transfer/mixed-use-part-cards.ts:186-187·198-199·386·412(카드 totalPropertyTransferPrice = 주택분), lib/tax-engine/transfer-reductions/new-99-3-eligibility.ts:171-175.",
+      "correction": "법령 독법(영 §156②가 §99의3 단서의 고가주택 판정에 건물 전체 가액을 쓰게 하는지)은 이번에 원문을 다시 조회하지 않았다 — 단건 엔진 주석의 독법을 전제로 한 「두 경로 불일치」로 확인했다.",
+      "decision": ""
+    },
+    {
+      "id": "N3-08",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "청주(가액기준) 2022-04-01, 주택분 2.6억·건물 전체 3.4억에서 2주택 561,150,957원(+20%p), 3주택 647,699,862원(+30%p)이고 기준시가 범위 고지가 없다. wholeExceeds는 1억 상한과 effectiveHouseCount === 2에만 걸려 있다. 건물 전체 2.8억으로 1호에서 빠진 경우(주택 수 1)도 근거 문구가 없다. 도달 구간이 2022.1.1.~2022.5.9. 지방 조정대상지역 양도로 좁아 low 유지.",
+      "evidence": "probe __probe_vB9r_d_notice.test.ts.txt · __probe_vB9r_b_red.test.ts.txt(1ho whole 2.8eok single: W=[]). 코드: lib/tax-engine/transfer-tax-mixed-use-surcharge-judge.ts:178-183.",
+      "correction": "",
+      "decision": ""
+    },
+    {
+      "id": "N3-09",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "송파 2026-07-01, 주택분 8,000만·건물 전체 1.25억에서 결과 경고가 「…기준시가 125,000,000원로 판정하므로…」로 나온다. 「원」은 받침이 있어 「원으로」가 맞다.",
+      "evidence": "probe __probe_vB9r_d_notice.test.ts.txt (관측 observed_d_notice.out.txt). 코드: lib/tax-engine/mixed-use-surcharge-std-price.ts:56.",
+      "correction": "",
+      "decision": ""
+    },
+    {
+      "id": "C3-04",
+      "verdict": "confirmed",
+      "severity": "medium",
+      "reason": "새 시료(송파 겸용, 건물 2007-03-02·토지 2025-01-15 취득, 2주택)로 재현했다. 양도 2026-04-20(한시 유예): 겸용 523,575,382원 — 주택 건물 카드가 장특 162,650,601원을 받으면서 세율은 60%. 같은 금액의 일반 주택은 349,668,432원(토지 60% + 건물 40%). 양도 2026-07-01: 겸용 621,133,968원(주택 토지·건물 60%), 일반 주택 523,955,780원(토지 60% + 건물 62%). 토지 2025-09-20이면 건물까지 70%(730,883,969원). 토지 2023-01-15(2년 이상)이면 겸용도 건물 62%. 겸용 규칙은 계획서가 정한 설계(주택분 min 연수)이나, 그 계획서는 「G-3 max 규칙 재사용」이라 적고 「겸용 맥락 별도 검증 미수행」(plan :2129)이라고도 적는다. 실제 G-3 구현(일반 주택)은 max를 토지 파트에만 걸고 건물은 자기 취득일로 세므로 두 경로가 같은 사실에 다른 세액을 낸다. 고지·⑧ 없음. 어느 쪽이 맞는지 정면 해석은 없다.",
+      "evidence": "probe __probe_vB9r_e_rate.test.ts.txt (관측 observed_e_rate.out.txt). 코드: lib/tax-engine/transfer-tax-mixed-use-rate-parts.ts:43-46(Math.min), lib/tax-engine/transfer-tax-split-part-seeds.ts:93-118(토지 landBasisDate · 건물 input.acquisitionDate), lib/tax-engine/transfer-tax-appurtenant-land.ts:57-66(「토지를 나중에 취득한 방향은 여전히 간접」), app/api/calc/transfer/mixed-use-part-cards.ts:470-485, docs/02-design/features/transfer-104-5-proviso-mixed-use-rate-gaps.plan.md:381·2129.",
+      "correction": "부동산거래관리과-102(2012.02.14.)의 전체 제목은 「재개발사업에 따라 추가로 청산금을 납부한 경우로서 주택부수토지면적 증가분 세율적용시 보유기간 계산」이다(MCP 검색 목록) — 재개발 사안이라 겸용 일반론의 직접 근거가 아닐 수 있다. 본문 조회는 이번에도 HTTP 502로 실패했다(확인 필요). 발견자의 「손계산 611,265,780원」은 재현 대상에서 뺐다.",
+      "decision": "겸용주택에서 부수토지만 2년 안에 취득한 경우 주택 건물의 세율 보유기간을 (a) 일반 주택 분리취득과 같이 건물 취득일부터 셀지(토지만 단기세율) (b) 현행대로 주택분 전체를 늦은 취득일로 셀지. 정면 해석례는 확보하지 못했다."
+    },
+    {
+      "id": "C3-05",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "재현했고 겸용에 한정되지 않는다. 일반 주택 + 토지 함께 양도, 2주택, 양도 2026-07-01, 주택 취득 2024-07-02(초일 산입 정확히 2년): 카드 세율 60%·가산 +20%p(중과)인데 rateGroup=short_term, groupTaxes의 군 이름도 short_term(surchargeRate 없음). 하루 이른 2024-07-01은 multi_house_surcharge. 산출세액은 두 날 모두 294,920,000원으로 같다. 하루 늦은 2024-07-03은 실제 단기(320,860,000원). 세액 영향 없는 표시 분류라 low.",
+      "evidence": "probe __probe_vB9r_e_rate.test.ts.txt 「plain+land acq=…」 행. 코드: lib/tax-engine/transfer-tax-aggregate-helpers.ts:67-77·153-158(monthsBetween은 초일 불산입), components/calc/results/MultiTransferPropertyBreakdown.tsx:280-286·361-364(정적 확인).",
+      "correction": "제목의 「겸용」 한정은 좁다 — 함께 양도하는 모든 주택 카드에서 난다. 응답의 groupTaxes[].group·surchargeRate echo도 같이 어긋난다.",
+      "decision": ""
+    },
+    {
+      "id": "E1-12",
+      "verdict": "confirmed",
+      "severity": "low",
+      "reason": "수치는 재현된다. 주택 자산, 취득일 2025-02-10(완공), 원조합원 기존주택 + 헐기 전 취득일 2014-04-01, 다른 주택 1채: 양도 2026-05-08 총 328,350,000원(60%·장특 0) 대 취득일을 2014-04-01로 넣으면 137,566,000원(40%·장특 120,000,000원). 양도 2026-07-01은 328,350,000원 대 299,816,000원. 그러나 이 갈림은 계획 P-03이 실측해 알고도 「메뉴와 계산기 문구만 가른다 · 계산기 정본 경로는 자산 종류 재개발/재건축 APT」로 정한 설계다. 「고지 없이」도 과하다 — 칸 안내가 자산 종류를 바꾸라고 하고 이 날짜가 「일시적 2주택 선후와 한시 유예 보유기간 기산에만」 쓰인다고 적으며, 결과에는 「보유기간 2년 미만 특례세율 적용」과 「다주택 중과 한시 유예 보유기간 기산일 2014-04-01(기존주택 취득일)」 줄이 함께 나온다. 남는 것은 안내가 자산 종류를 바꿀 이유로 장특만 들고 단기세율을 말하지 않는다는 문구 보완이라 low로 낮춘다.",
+      "evidence": "probe __probe_vB9r_e_rate.test.ts.txt 「E1-12」 (관측: block 모델 hs={kind:original_member_house,startDate:2014-04-01,rowAcquisitionDate:2025-02-10}, note=「보유기간 2년 미만 특례세율 적용」, 양도 행 originalMemberHouseAcquisitionDate=2014-04-01). 코드: components/calc/transfer/SellingHouseOriginBlock.tsx:39-40, components/calc/results/surcharge/SurchargeHoldingStartLine.tsx:84-88, docs/00-pm/multi-house-surcharge-menu-review-fixes/P-03.md:27.",
+      "correction": "「경위를 선언하지 않은 것과 같다」는 세액만 그렇다 — 선언하면 기산일 echo(holdingStart)와 그 줄이 결과에 붙는다. 기산일 줄은 SurchargeHoldingStartLine 코드로 정적 확인했고 렌더는 하지 않았다.",
+      "decision": ""
+    }
+  ],
+  "extra": [
+    "C3-04 곁가지: 한시 유예 양도(2026-04-20)에서 겸용 주택 건물 카드는 장기보유특별공제(162,650,601원 — 건물 2007 취득 기준)를 받으면서 세율은 2년 미만 60%로 계산된다. 한 카드 안에서 보유기간이 두 가지로 세어지는데 설명 문구가 없다(probe observed_e_rate.out.txt 「mix td=2026-04-20」).",
+    "C3-01 곁가지: 위기 취득(2011-05-20) 겸용 시료에서도 같은 갈림이 난다 — 단건 286,410,000원(9호 배제·장특 199,999,999원) 대 함께 양도·지분 70/30·토지 주자산 370,410,000원(세율 가산은 없고 장특만 0). 정비구역 답 「예」·「모름」이면 단건도 370,410,000원이다(observed_a_std.out.txt)."
+  ]
+}

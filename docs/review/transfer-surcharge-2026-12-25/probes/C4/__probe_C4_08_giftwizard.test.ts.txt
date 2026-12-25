@@ -1,0 +1,35 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { giftBody, giftForm, giftItem, post } from "./api/_gift-burdened-pr7-harness";
+import { OUT, brief, type J } from "./__probe_C4_lib";
+const PNU = "1168010600100120034";
+const base: J = { acquisitionDate: new Date("2005-01-01"), standardPriceAtAcquisition: 200_000_000, householdHousingCount: 2, isRegulatedArea: undefined };
+const V2: [string, string, J][] = [
+  ["1주택", "2026-07-01", { householdHousingCount: 1 }],
+  ["1주택 비1세대", "2026-07-01", { householdHousingCount: 1, isOneHousehold: false }],
+  ["2주택 유예", "2026-03-01", {}],
+  ["2주택", "2026-07-01", {}],
+  ["3주택", "2026-07-01", { householdHousingCount: 3 }],
+  ["2주택 유예 취득 2024-03-02 양도 2026-03-01", "2026-03-01", { acquisitionDate: new Date("2024-03-02") }],
+  ["2주택 유예 취득 2024-03-03 양도 2026-03-01", "2026-03-01", { acquisitionDate: new Date("2024-03-03") }],
+  ["2주택 매매 2010", "2026-07-01", { acquisitionDate: new Date("2010-06-01") }],
+  ["2주택 상속 2010 별도", "2026-07-01", { acquisitionDate: new Date("2010-06-01"), acquisitionCause: "inheritance", decedentAcquisitionDate: "2000-01-01" }],
+  ["2주택 상속 2010 동일", "2026-07-01", { acquisitionDate: new Date("2010-06-01"), acquisitionCause: "inheritance", decedentAcquisitionDate: "2000-01-01", decedentSameHouseholdBeforeInheritance: true, decedentCohabitationHoldingStartDate: "2000-01-01", decedentCohabitationResidenceMonths: "24" }],
+  ["2주택 상속 2023-01(5년내)", "2026-07-01", { acquisitionDate: new Date("2023-01-01"), acquisitionCause: "inheritance", decedentAcquisitionDate: "2000-01-01" }],
+  ["2주택 유예 상속 2025-06 피상속인2000", "2026-03-01", { acquisitionDate: new Date("2025-06-01"), acquisitionCause: "inheritance", decedentAcquisitionDate: "2000-01-01" }],
+  ["2주택 신축주택 아님/일시적2주택 신규2025", "2026-07-01", { temporaryTwoHouse: { newAcquisitionDate: "2025-01-01" } }],
+  ["2주택 2027", "2027-03-01", { surchargeReliefHouse: "yes" }],
+];
+it("gift", async () => {
+  const out: string[] = [];
+  for (const [nm, gd, o] of V2) {
+    const b = { ...base, ...o };
+    const body = giftBody(gd, b, { pnu: PNU, standardPrice: 900_000_000, debt: 400_000_000 });
+    const res = await post(body); const j: J = await res.json();
+    out.push(`## ${nm} ${gd}\n   ${brief({ iss: [], status: res.status, j, r: j.data?.result ?? {}, err: res.status !== 200 ? JSON.stringify(j.error).slice(0, 300) : undefined }, 260)}\n   양도가${j.data?.result?.transferPrice} 차익${j.data?.result?.transferGain}`);
+  }
+  writeFileSync(`${OUT}/08.txt`, out.join("\n"));
+  void giftForm; void giftItem;
+}, 60000);

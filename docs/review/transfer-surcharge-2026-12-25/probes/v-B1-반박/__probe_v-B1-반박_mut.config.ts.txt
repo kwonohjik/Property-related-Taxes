@@ -1,0 +1,27 @@
+import fs from "fs";
+import base from "../vitest.config";
+const MARK = process.env.MUT_MARK!;
+const MUTS: [string, string][] = (process.env.MUT_IDS ?? "").split(",").filter(Boolean).map((id) => ({
+  B02: ["acquisitionPrice > UNAVOIDABLE_ACQ_PRICE_CAP", "acquisitionPrice >= UNAVOIDABLE_ACQ_PRICE_CAP"],
+  B03: ["(house.unavoidableResidenceYears ?? 0) < 1", "(house.unavoidableResidenceYears ?? 0) <= 1"],
+  B07: ["permitApplicationDate > cutoff", "permitApplicationDate >= cutoff"],
+  B08: ["const contractAfter0510 = contractDate > cutoff;", "const contractAfter0510 = contractDate >= cutoff;"],
+} as Record<string, [string, string]>)[id]);
+const plugin = {
+  name: "vb1-mut",
+  enforce: "pre" as const,
+  transform(code: string, fid: string) {
+    if (!fid.split("?")[0].endsWith("/lib/tax-engine/multi-house-surcharge-exclusion.ts")) return undefined;
+    let out = code;
+    for (const [a, b] of MUTS) {
+      const n = out.split(a).length - 1;
+      fs.appendFileSync(MARK, `${a} => found ${n}\n`);
+      if (n !== 1) throw new Error("mutant find " + n);
+      out = out.replace(a, () => b);
+    }
+    return out;
+  },
+};
+const c = base as any;
+c.test.projects = c.test.projects.map((p: any) => ({ ...p, plugins: [plugin, ...(p.plugins ?? [])] }));
+export default c;

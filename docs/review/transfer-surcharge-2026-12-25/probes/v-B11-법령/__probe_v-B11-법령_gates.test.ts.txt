@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { isApartmentRestrictedForArticle } from "@/lib/tax-engine/rental-article/check";
+import { rentalCancellationStatus } from "@/lib/tax-engine/rental-cancellation-deeming";
+
+it("probe v-B11", () => {
+  const d = (s: string) => new Date(s + "T00:00:00Z");
+  const out: Record<string, unknown> = {};
+  // C5-01: 마목·아목·자목 아파트 — 함수에 도시형 인자가 없다
+  out["마 2021-11-01 apt"] = isApartmentRestrictedForArticle("마", d("2021-11-01"), true);
+  out["마 2020-07-10 apt"] = isApartmentRestrictedForArticle("마", d("2020-07-10"), true);
+  out["아 2025-07-01 apt"] = isApartmentRestrictedForArticle("아", d("2025-07-01"), true);
+  out["자 2025-07-01 apt"] = isApartmentRestrictedForArticle("자", d("2025-07-01"), true);
+  out["fn.length"] = isApartmentRestrictedForArticle.length;
+  // C5-08: 라목 2020-08-01 apt
+  out["라 2020-08-01 apt"] = isApartmentRestrictedForArticle("라", d("2020-08-01"), true);
+  // C5-09·C5-11: 단서 대상 판정
+  const base = { id: "x", isLongTermRental: true, acquisitionDate: d("2015-01-01"), rentalCancelledDate: d("2024-06-01"), rentalCancellationReason: "auto" } as never as Parameters<typeof rentalCancellationStatus>[0];
+  for (const t of ["A", "B", "C", "D", "E", "F"]) {
+    out[`auto ${t} 비아파트`] = rentalCancellationStatus({ ...base, rentalType: t, isApartment: false } as never, d("2026-12-01"));
+  }
+  console.log(JSON.stringify(out, null, 1));
+});

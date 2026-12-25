@@ -1,0 +1,28 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, multi, multiGate, log, reset, cs, runSingle, singleGate, addAsset, GANGNAM } from "./__probe_G3_lib";
+const F = "partial.txt";
+const prog = (b: number) => { const t: [number, number, number][] = [[14e6, .06, 0], [50e6, .15, 126e4], [88e6, .24, 576e4], [150e6, .35, 1544e4], [300e6, .38, 1994e4], [500e6, .4, 2594e4], [1e9, .42, 3594e4], [Infinity, .45, 6594e4]]; const r = t.find((x) => b <= x[0])!; return Math.floor(b * r[1] + 1e-6) - r[2]; };
+const check = (d: any) => { const m = new Map<string, number>(); for (const p of d.properties) { if (p.isExempt || p.taxBaseShare <= 0) continue; const k = String(p.surchargeRate ?? 0); m.set(k, (m.get(k) ?? 0) + p.taxBaseShare); } let s = 0; for (const [k, b] of m) s += prog(b) + Math.floor(b * Number(k) + 1e-6); const tot = [...m.values()].reduce((a, b) => a + b, 0); return `손계산 2호=${s} 1호=${prog(tot)} 일치=${s === d.calculatedTaxByGroups && prog(tot) === d.calculatedTaxByGeneral}`; };
+const run = async (label: string, forms: any[]) => { const g = multiGate(forms); const m = await multi(forms); log(F, `=== ${label} | gate=${(g.notReady ?? "OK").replace(/\n/g, " ")} / ${g.block ?? "OK"} / N=${g.notices.length} | ${m.status} ${m.err ? JSON.stringify(m.err).slice(0, 400) : ""}\n    ${cs(m.data)}\n    ${m.data ? check(m.data) : ""} partial=${JSON.stringify((m.data?.properties ?? []).map((p: any) => [p.partialExempt ?? p.highValueExempt ?? p.taxableGain, p.transferGain, p.longTermHoldingDeduction]))}`); return m.data; };
+it("부분과세 × 완화", async () => {
+  reset(F);
+  for (const ans of ["yes", "no", "unknown"]) {
+    // 중과 주택 A(2026-06, 3주택) → 이후 B(보유 다 처분, 1주택 고가)
+    const A = mk("a", "2014-05-10", "2026-06-10", "900000000", "400000000", [row("hv", "2012-05-10")], { filedFrom2027: "yes" }, { surchargeReliefHouse: ans });
+    const HV = mk("hv", "2012-05-10", "2026-11-10", "2000000000", "800000000", [], { filedFrom2027: "yes", householdNoOtherHousesConfirmed: true, residencePeriodMonths: "120" }, { surchargeReliefHouse: "yes", residencePeriodMonthsAsset: "120" });
+    await run(`고가 1주택 + 중과 ${ans}`, [A, HV]);
+    // 일시적 2주택(종전주택 고가 + 신규주택 보유)
+    const T = mk("t", "2014-05-10", "2026-11-10", "2000000000", "800000000", [row("n", "2025-01-10")], { filedFrom2027: "yes", residencePeriodMonths: "120", temporaryTwoHouseSpecial: true, temporaryTwoHouse: { previousAcquisitionDate: "2014-05-10", newAcquisitionDate: "2025-01-10" } }, { surchargeReliefHouse: ans, residencePeriodMonthsAsset: "120" });
+    const A2 = mk("a", "2014-05-10", "2026-06-10", "900000000", "400000000", [row("t", "2014-05-10"), row("n", "2025-01-10")], { filedFrom2027: "yes" }, { surchargeReliefHouse: ans });
+    const s: any = await runSingle(T); log(F, `단건 일시2 ${ans} gate=${singleGate(T) ?? "OK"} exempt=${s.r.isExempt}/${s.r.exemptReason} partial=${s.r.isPartialExempt} calc=${s.r.calculatedTax} s=${s.r.surchargeRate} REF=${JSON.stringify(s.r.surchargeReliefReference)}`);
+    await run(`일시적 2주택 고가 + 중과 ${ans}`, [A2, T]);
+  }
+  // 함께 양도: 주택 두 채 (고가 1주택 불성립 → 중과) 완화 모름
+  for (const ans of ["yes", "no", "unknown"]) { const f = addAsset(mk("a", "2014-05-10", "2026-06-10", "900000000", "400000000", [row("c", "2013-01-10"), row("d", "2012-01-10")], { filedFrom2027: "yes" }, { surchargeReliefHouse: ans }), { assetKind: "housing", acquisitionDate: "2016-01-10", actualSalePrice: "700000000", fixedAcquisitionPrice: "300000000", addressJibun: "둘째", regionCode: GANGNAM, surchargeReliefHouse: ans }); const s: any = await runSingle(f); log(F, `함께 2주택 ${ans} gate=${singleGate(f) ?? "OK"} ${cs(s.json?.data?.aggregated)} ${s.status !== 200 ? JSON.stringify(s.json).slice(0, 300) : ""}`); }
+});

@@ -1,0 +1,28 @@
+import fs from "fs";
+import base from "../vitest.config";
+const MARK = process.env.MUT_MARK!;
+const TABLE: Record<string, [string, string, string]> = {
+  L04: ["/lib/tax-engine/transfer-tax-amendment.ts", "if (localBasisDelta === 0 && original === applyRate(a.originalDeterminedTax, 0.1))", "if (localBasisDelta === 0)"],
+  X14: ["/lib/tax-engine/transfer-tax-mixed-use-totals.ts", "Math.max(localSurcharged, applyRate(bases[i], st))", "localSurcharged"],
+};
+const MUTS = (process.env.MUT_IDS ?? "").split(",").filter(Boolean).map((id) => TABLE[id]);
+const plugin = {
+  name: "vb7-mut",
+  enforce: "pre" as const,
+  transform(code: string, fid: string) {
+    let out = code;
+    for (const [file, a, b] of MUTS) {
+      if (!fid.split("?")[0].endsWith(file)) continue;
+      const n = out.split(a).length - 1;
+      fs.appendFileSync(MARK, `${file} found ${n}\n`);
+      if (n !== 1) throw new Error("mutant find " + n);
+      out = out.replace(a, () => b);
+    }
+    return out === code ? undefined : out;
+  },
+};
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const c = base as any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+c.test.projects = c.test.projects.map((p: any) => ({ ...p, plugins: [plugin, ...(p.plugins ?? [])] }));
+export default c;

@@ -1,0 +1,60 @@
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { calc, menu, runCalc, runMenu, sb, sm, calcIssues, smi, row, right, type J } from "./__probe_E1_harness";
+const OUT: string[] = [];
+afterAll(() => writeFileSync("docs/review/transfer-surcharge-2026-12-25/probes/E1_06.out.txt.tmp", OUT.join("\n")));
+const se = (o: J) => ({ sellingHouseExclusion: o });
+type C = [string, J, J[], J, string?];
+const NEW = (o: J = {}) => row("s", { acquisitionDate: "2024-08-01", completionDate: "2024-06-20", exclusiveArea: "55", acquisitionPrice: "500000000", officialPrice: "350000000", isApartment: false, ...o });
+const CASES: C[] = [
+  // §77 연혁 — 5호 선언
+  ["5호 양도 2020-08-20 3주택", se({ isTaxSpecialExemption: true }), [row("g"), row("g2")], {}, "2020-08-20"],
+  ["5호 없음 2020-08-20 3주택", {}, [row("g"), row("g2")], {}, "2020-08-20"],
+  ["5호 양도 2021-02-16", se({ isTaxSpecialExemption: true }), [row("g"), row("g2")], {}, "2021-02-16"],
+  // 12호 가목 전매 취득(최초계약 아님) — 양도 주택 취득 2024-03(1년 미경과라 일시적2주택 불성립)
+  ["신축행 2주택(비일시적)", {}, [NEW()], { acquisitionDate: "2024-03-01" }],
+  ["신축행 준공일 없음 2주택", {}, [NEW({ completionDate: "" })], { acquisitionDate: "2024-03-01" }],
+  ["신축행+일반 3주택", {}, [NEW(), row("g")], {}],
+  ["신축행 준공일없음+일반", {}, [NEW({ completionDate: "" }), row("g")], {}],
+  // 7호 상속 5년(양도 주택 자신)
+  ["상속 5년 당일", {}, [row("g"), row("g2")], { acquisitionCause: "inheritance", inheritanceDate: "2021-09-18", acquisitionDate: "2021-09-18", decedentAcquisitionDate: "2000-01-01", decedentSameHouseholdBeforeInheritance: false }],
+  ["상속 5년 익일", {}, [row("g"), row("g2")], { acquisitionCause: "inheritance", inheritanceDate: "2021-09-17", acquisitionDate: "2021-09-17", decedentAcquisitionDate: "2000-01-01", decedentSameHouseholdBeforeInheritance: false }],
+  ["상속 동일세대", {}, [row("g"), row("g2")], { acquisitionCause: "inheritance", inheritanceDate: "2022-09-18", acquisitionDate: "2022-09-18", decedentAcquisitionDate: "2000-01-01", decedentSameHouseholdBeforeInheritance: true }],
+  // 10호 — 다른 주택이 각 호 (3주택: 어린이집 + 저당권)
+  ["10호 3주택 어린이+저당", {}, [row("d", { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true }), row("m", { isMortgageExecution: true, acquisitionDate: "2024-01-10" })], {}],
+  ["10호 3주택 저당 3년경과", {}, [row("d", { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true }), row("m", { isMortgageExecution: true, acquisitionDate: "2023-09-17" })], {}],
+  ["의제 어린이집 3년·사용중(§④)", {}, [row("d", { isDayCareCenter: true, dayCareOperationYears: "3", dayCareInUse: true })], {}],
+  ["의제 어린이집 3년·종료", {}, [row("d", { isDayCareCenter: true, dayCareOperationYears: "3", dayCareEndDate: "2026-08-01" })], {}],
+  ["다른주택 사원용 5년·사용중", {}, [row("d", { isEmployeeHousing: true, freeProvisionYears: "5", employeeHousingInUse: true })], {}],
+  ["다른주택 국가유산", {}, [row("d", { isCulturalHeritage: true })], {}],
+  ["다른주택 5호 칩", {}, [row("d", { isUnsoldHousing: true })], {}],
+  ["다른주택 부득이", {}, [row("d", { isUnavoidableReason: true, unavoidableResidenceYears: "1", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "300000000" })], {}],
+  ["다른주택 부득이 3억+1", {}, [row("d", { isUnavoidableReason: true, unavoidableResidenceYears: "1", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "300000001" })], {}],
+  ["다른주택 소송중", {}, [row("d", { isLitigationHousing: true, litigationPending: true })], {}],
+  ["다른주택 1억이하(9호는 10호 범위 밖)", {}, [row("d", { officialPrice: "90000000" })], {}],
+  ["다른주택 부득이+일반 3주택", {}, [row("d", { isUnavoidableReason: true, unavoidableResidenceYears: "1", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "300000000" }), row("g")], {}],
+  // 15호 의제
+  ["일시적2 요건충족 15억", {}, [row("g", { acquisitionDate: "2024-01-10" })], {}],
+  ["일시적2 3년 당일", {}, [row("g", { acquisitionDate: "2023-09-18" })], {}],
+  ["일시적2 3년 익일", {}, [row("g", { acquisitionDate: "2023-09-17" })], {}],
+  ["일시적2 조정취득 거주0", {}, [row("g", { acquisitionDate: "2024-01-10" })], { acquisitionDate: "2018-06-01" }],
+  ["일시적2 보유 2년미만", {}, [row("g", { acquisitionDate: "2026-03-01" })], { acquisitionDate: "2024-12-01" }],
+  ["구8호 2022-05-01 조정취득 거주0", {}, [row("g", { acquisitionDate: "2020-01-10" })], { acquisitionDate: "2018-06-01" }, "2022-05-01"],
+  ["구8호 2023-02-27", {}, [row("g", { acquisitionDate: "2021-01-10" })], { acquisitionDate: "2018-06-01" }, "2023-02-27"],
+  // 1호 양도 주택 자신
+  ["1호 자신(강릉 3억) 2주택", {}, [row("g")], { regionCode: "4215010100", standardPriceAtTransfer: "300000000" }],
+  // 세컨드홈 다목 — 삼척 4223? (인구감소) 같은 날 취득
+];
+describe("E1-06", () => {
+  it("연혁·10호·의제·12호", async () => {
+    for (const [n, form, h, asset, td] of CASES) {
+      const price = n.includes("15억") ? "1500000000" : undefined;
+      const f = calc({ td: td ?? "2026-09-18", houses: h, asset: { ...asset, ...(price ? { actualSalePrice: price } : {}) }, form, price });
+      const x = await runCalc(f);
+      OUT.push(`[계 ${n}] iss=${JSON.stringify(calcIssues(f))} ${sb(x)}`);
+      const mf = menu({ td: td ?? "2026-09-18", houses: h, asset, form });
+      OUT.push(`[메 ${n}] iss=${smi(mf)} ${sm(await runMenu(mf))}`);
+    }
+    void right;
+  });
+});

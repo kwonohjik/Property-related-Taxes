@@ -1,0 +1,35 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, LAND, mk, issues, run, logger, other, type J } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("c3_d");
+// 단건 겸용 ↔ 함께 양도(차익 0 토지) 패리티 격자
+it("grid", async () => {
+  const ZL = LAND(2, { actualSalePrice: "100000000", fixedAcquisitionPrice: "100000000" });
+  let n = 0, diff = 0;
+  for (const td of ["2022-03-01", "2024-06-01", "2026-05-09", "2026-05-10", "2026-12-31", "2027-01-01", "2027-12-31", "2028-01-01", "2028-12-31", "2029-01-01"])
+    for (const relief of ["yes", "no", "unknown"])
+      for (const filed of td.startsWith("2026") ? ["yes", "no", "unknown"] : ["yes"])
+        for (const cnt of [1, 2])
+          for (const [hl, h] of [["long", {}], ["1~2y", { acquisitionDate: `${Number(td.slice(0, 4)) - 2}${td.slice(4) === "-01-01" ? "-06-15" : "-12-31"}` }], ["<1y", { acquisitionDate: `${Number(td.slice(0, 4)) - 1}${td.slice(4) === "-01-01" ? "-06-15" : "-12-31"}` }]] as [string, J][])
+            for (const [al, a] of [["no-nbl", {}], ["nbl", { mixedUseTotalLandArea: "900", mixedResidentialLandAreaOverride: "740" }]] as [string, J][]) {
+              if (relief !== "no" && td < "2026-05-10") continue;
+              if (relief === "no" && filed !== "yes") continue;
+              if (hl !== "long" && (relief === "unknown" || (td.startsWith("2026-12") && filed !== "yes"))) continue;
+              if (h.acquisitionDate && h.acquisitionDate >= td) continue;
+              const asset = MIX({ ...h, ...a, surchargeReliefHouse: relief });
+              const form = { transferDate: td, filedFrom2027: filed };
+              const houses = Array.from({ length: cnt }, (_, i) => other(`h${i}`, { acquisitionDate: "2013-05-01" }));
+              const s = mk({ asset, form, houses }); const b = mk({ assets: [asset, ZL], form, houses });
+              const [rs, rb] = [await run(s), await run(b)]; n++;
+              if (rs.err || rb.err) { log(`ERR ${td} ${relief}/${filed} n${cnt} ${hl} ${al} S:${rs.err?.slice(0, 200)} B:${rb.err?.slice(0, 200)}`); continue; }
+              const is = issues(s), ib = issues(b);
+              const ag = rb.data.aggregated; const t = rs.r.total;
+              const same = t.transferTax === ag.calculatedTax && t.localTax === ag.localIncomeTax;
+              if (!same) diff++;
+              if (!same || is.length || ib.length) log(`${same ? "ok " : "DIFF"} ${td} ${relief}/${filed} n${cnt} ${hl} ${al} S tax=${t.transferTax} loc=${t.localTax} add=${t.surchargeAddon} | B tax=${ag.calculatedTax} loc=${ag.localIncomeTax} | iss ${JSON.stringify(is).slice(0, 200)} ${JSON.stringify(ib).slice(0, 200)}`);
+            }
+  log(`total=${n} diff=${diff}`);
+}, 55_000);

@@ -1,0 +1,61 @@
+/** v-S2-반박 G1 묶음 공용 — 화면 폼 → ⑧ → ④ → ⑫ → ⑭ route. 값은 발견자와 다르게 잡았다(서초 겸용 22억/6억 · 주거 240 > 상가 110). */
+import { NextRequest } from "next/server";
+import { appendFileSync } from "node:fs";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset, makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+export type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+export const SC = "1165010800", SP = "1171010100";
+export const other = (id: string, o: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2015-05-06", officialPrice: "800000000", region: "capital", regionCode: SP, ...o });
+const COMMON = { acquisitionCause: "purchase", acquisitionDate: "2013-04-22", regionCode: SC, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", surchargeReliefHouse: "" };
+export const MIX = (o: J = {}): J => ({
+  ...makeDefaultAsset(1), ...COMMON, assetKind: "housing", isMixedUseHouse: true, addressJibun: "서울특별시 서초구 서초동 20-3",
+  useEstimatedAcquisition: false, fixedAcquisitionPrice: "600000000",
+  residentialFloorArea: "240", nonResidentialFloorArea: "110", buildingFootprintArea: "170", mixedUseTotalLandArea: "420", mixedResidentialLandAreaOverride: "288", mixedCommercialLandAreaOverride: "132",
+  mixedZoneType: "general_residential", mixedIsMetropolitanArea: true, mixedTransferHousingPrice: "900000000", mixedTransferCommercialBuildingPrice: "120000000", mixedTransferLandPricePerSqm: "2200000",
+  mixedAcqHousingPrice: "450000000", mixedAcqCommercialBuildingPrice: "70000000", mixedAcqLandPricePerSqm: "1100000", actualSalePrice: "2200000000", ...o });
+export const HOUSE = (o: J = {}): J => ({ ...makeDefaultAsset(1), ...COMMON, assetKind: "housing", fixedAcquisitionPrice: "600000000", actualSalePrice: "2200000000", addressJibun: "서울특별시 서초구 서초동 20", standardPriceAtTransfer: "1000000000", ...o });
+export const LAND = (o: J = {}): J => ({ ...makeDefaultAsset(2), ...COMMON, assetKind: "land", fixedAcquisitionPrice: "120000000", actualSalePrice: "120000000", addressJibun: "서울특별시 서초구 서초동 99", acquisitionArea: "110", transferArea: "110", landNature: "standalone", standardPricePerSqmAtTransfer: "1000000", ...o });
+export const BG = (o: J = {}): J => ({ transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "2200000000", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "600000000", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "900000000", ...o });
+export const BGM = (o: J = {}): J => BG({ bgHousingAppraisalDeclared: "none", bgMortgageAttribution: "unallocated", ...o });
+export const APT = (o: J = {}): J => ({ ...HOUSE(), assetKind: "redevelopment_apt", redevSubject: "apt", acquisitionDate: "2006-04-03", fixedAcquisitionPrice: "", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2016-09-01", redevOriginalAssetType: "housing", redevSettlementDirection: "pay", redevSettlementAmount: "120000000", redevRightsValue: "950000000", redevIsSuccessorMember: "no", redevActualAcquisitionPrice: "450000000", redevNewHouseCompletionDate: "2019-10-01", ...o });
+const RHE = makeDefaultAsset(1).rentalHousingException as J;
+export const unit = (id: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: id, regionCode: SP, businessRegistrationDate: "2022-03-10", rentalRegistrationDate: "2022-03-10", rentalRegisteredDate: "2022-03-10", rentalCategory: "long_general", isApartment: false, standardPriceAtRentalStart: "310000000", rentalInputMode: "direct", rentalMonths: "50", requirementsConfirmed: true, isExcluded918Rule: true, ...o });
+export const card = (n = 1): J => ({ rentalHousingException: { ...RHE, applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: Array.from({ length: n }, (_, i) => unit("u" + i)) } });
+export const RHE_OFF = RHE;
+export function mk(o: { assets: J[]; houses?: J[]; form?: J; td?: string }): TransferFormData {
+  const houses = o.houses ?? [];
+  const f = {
+    ...createDefaultTransferFormData(), transferDate: o.td ?? "2026-08-12", filingDate: "", contractTotalPrice: String(o.assets.reduce((s: number, a: J) => s + Number(a.actualSalePrice || 0), 0)),
+    isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true,
+    householdHousingCount: String(houses.length + 1), houses, presaleRights: [], householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: true,
+    bundledSaleMode: "actual", ...(o.form ?? {}), assets: o.assets,
+  } as unknown as TransferFormData;
+  return withIdentityHousingBuildingStdOnForm(f);
+}
+export const issues = (f: TransferFormData): string[] => [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 150)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 100)}`]; } });
+export async function run(f: TransferFormData): Promise<J> {
+  let body: J; try { body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))) as J; } catch (e) { return { status: 0, err: "④ " + String(e).slice(0, 200), body: {} }; }
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = (await res.json()) as J;
+  if (res.status !== 200) return { status: res.status, err: JSON.stringify(json).slice(0, 400), body };
+  return { status: 200, body, r: json.data.result ?? json.data.aggregated ?? json.data, data: json.data };
+}
+export function line(x: J, wre?: RegExp): string {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const r = x.r; let s: string; let ws: string[];
+  if (r.total && r.housingPart) { const m = r.multiHouseSurcharge ?? {}, t = r.total; ws = [...new Set([...(r.warnings ?? []), ...(m.warnings ?? [])])] as string[];
+    s = `겸용 n=${m.effectiveHouseCount} ${m.surchargeType} app=${m.surchargeApplicable} xr=[${(m.exclusionReasons ?? []).map((e: J) => e.type)}] +${t.surchargeAddon ?? "-"} 장특(주택)=${r.housingPart.longTermDeductionAmount} 산출=${t.transferTax}`; }
+  else if (x.data.aggregated) { const a = x.data.aggregated; ws = (a.warnings ?? []).concat((a.properties ?? []).flatMap((p: J) => p.multiHouseSurchargeDetail?.warnings ?? []));
+    s = `합산 산출=${a.calculatedTax} :: ${(a.properties ?? []).map((p: J) => `[${String(p.propertyId).slice(0, 14)} +${p.surchargeRate} ${p.surchargeType ?? "-"} n=${p.multiHouseSurchargeDetail?.effectiveHouseCount} xr=${(p.multiHouseSurchargeDetail?.exclusionReasons ?? []).map((e: J) => e.type)} 장특=${p.longTermHoldingDeduction}]`).join(" ")}`; }
+  else { const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? {}; ws = [...new Set([...(r.warnings ?? []), ...(d.warnings ?? [])])] as string[];
+    s = `단건 n=${d.effectiveHouseCount} ${d.surchargeType ?? r.surchargeType} app=${d.surchargeApplicable} xr=[${(d.exclusionReasons ?? []).map((e: J) => e.type)}] +${r.surchargeRate} 장특=${r.longTermHoldingDeduction} 산출=${r.calculatedTax}`; }
+  const shown = wre ? ws.filter((w) => wre.test(w)) : ws;
+  return s + `\n        W(${ws.length}→${shown.length}):` + shown.map((w) => "\n          - " + w.slice(0, 260)).join("");
+}
+const DIR = "<scratchpad>/vs2/";
+export const logger = (name: string) => (s: string) => appendFileSync(DIR + name + ".txt", s + "\n");

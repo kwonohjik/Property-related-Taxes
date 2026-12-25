@@ -1,0 +1,40 @@
+/** @vitest-environment jsdom */
+// v-X2S1-반박 — 발견 04·07 화면 렌더(주소 없는 보유 주택 행 · 토지 출자 청산금 Step4)
+import { it, vi } from "vitest";
+import { appendFileSync } from "node:fs";
+import { render, cleanup, fireEvent } from "@testing-library/react";
+import { HouseEntryEditor } from "@/components/calc/transfer/HouseEntryEditor";
+import { Step4 } from "@/app/calc/transfer-tax/steps/Step4";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const log = (s: string) => appendFileSync("<scratchpad>/vx2s1r/e.txt", s + "\n");
+const txt = (c: HTMLElement) => (c.textContent ?? "").replace(/\s+/g, " ");
+const openAll = (c: HTMLElement) => { for (let k = 0; k < 4; k++) c.querySelectorAll("button[aria-expanded=false]").forEach((b) => fireEvent.click(b)); c.querySelectorAll("details").forEach((d) => { (d as HTMLDetailsElement).open = true; }); };
+it("04 주소 없는 행(비교 주택 · 후보)", () => {
+  for (const [nm, h] of [
+    ["비교 주택(주소 없음·그 외 지방)", { ...createHouseEntry("g"), acquisitionDate: "2018-09-04", acquisitionOrigin: "general", region: "non_capital", officialPrice: "170000000" }],
+    ["후보(주소 없음·토글 켬)", { ...createHouseEntry("s"), acquisitionDate: "2026-03-12", acquisitionOrigin: "general", region: "non_capital", officialPrice: "410000000", isPopulationDeclineArea: true }],
+  ] as [string, J][]) {
+    const patches: J[] = [];
+    const { container: c } = render(<HouseEntryEditor house={h} onUpdate={(p) => patches.push(p)} transferDate="2026-09-22" countExclusionEnabled />);
+    openAll(c); const t = txt(c);
+    log(`■ ${nm} regionCode=${h.regionCode ?? "-"} 라디오수=${c.querySelectorAll("[role=radio],input[type=radio]").length} 「지역 구분」=${t.includes("지역 구분")} 「인구감소지역 소재 주택」=${t.includes("인구감소지역 소재 주택")} 「취득일 현재 기준시가」=${t.includes("취득일 현재 기준시가")} 주소 필수 문구=${/주소를 입력|주소 필수|주소가 필요/.test(t)}`);
+    log("   시군구 언급 " + JSON.stringify([...t.matchAll(/.{0,50}(시·군·구|시군구).{0,70}/g)].map((m) => m[0]).slice(0, 6)));
+    const j = t.indexOf("지역 구분"); log("   지역구분 문맥 " + t.slice(Math.max(0, j - 30), j + 220));
+    cleanup();
+  }
+});
+it("07 Step4", () => {
+  const base: J = createDefaultTransferFormData();
+  const mk = (o: J): J => ({ ...makeDefaultAsset(1), acquisitionCause: "purchase", acquisitionDate: "2006-08-10", actualSalePrice: "210000000", ...o });
+  const redev = { assetKind: "redevelopment_apt", redevSubject: "apt", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2018-04-12", redevOriginalAssetType: "land", redevSettlementDirection: "receive", redevSettlementAmount: "210000000", redevRightsValue: "900000000", redevIsSuccessorMember: "no", redevReceiveOnlyMode: "yes", redevSettlementSaleDate: "2026-06-18" };
+  for (const [nm, a] of [["재개발APT·토지 출자·청산금 단독", mk(redev)], ["일반 토지(대조)", mk({ assetKind: "land" })]] as [string, J][]) {
+    const f: J = { ...base, transferDate: "2026-06-18", assets: [a], isOneHousehold: true };
+    const s4 = render(<Step4 form={f} onChange={() => {}} />); openAll(s4.container); const t4 = txt(s4.container);
+    log(`■ ${nm} Step4 「비사업용 토지 여부 검토」=${t4.includes("비사업용 토지 여부 검토")} 「비사업용」 횟수=${(t4.match(/비사업용/g) ?? []).length}`);
+    log("   문맥 " + [...t4.matchAll(/.{0,70}비사업용.{0,70}/g)].map((m) => m[0]).join(" ‖ ").slice(0, 900)); cleanup();
+  }
+});

@@ -1,0 +1,54 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it } from "vitest";
+import { R, other, calcForm, menuForm, calcIssues, menuIssues, runCalc, runMenu, cs, ms, logger } from "./__probe_v-B1-반박_lib";
+const log = logger("a_grace");
+const da = (c: string) => ({ gracePeriod: { contractDate: c, isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } });
+const na = (app: string, c: string) => ({ gracePeriod: { contractDate: c, isLandPermitTarget: true, permitApplicationDate: app, permitGranted: true, depositReceiptConfirmed: true } });
+const h11 = (c: string) => ({ sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: c } });
+describe("grace region", () => {
+  it("다목·11호 × 지역", async () => {
+    const regions: [string, string][] = [["구리", R.guri], ["기흥", R.giheung], ["동탄", R.dongtan], ["강남", R.gangnam], ["분당", R.bundang]];
+    for (const [nm, rc] of regions) {
+      for (const [k, td, form] of [
+        ["입력없음", "2026-08-05", {}],
+        ["다목 계약4-22", "2026-08-05", da("2026-04-22")],
+        ["11호 계약4-22", "2026-08-05", h11("2026-04-22")],
+        ["다목+11호", "2026-08-05", { ...da("2026-04-22"), ...h11("2026-04-22") }],
+        ["다목 기한뒤(9-01)", "2026-09-01", da("2026-04-22")],
+      ] as [string, string, any][]) {
+        const f = calcForm({ td, form, asset: { regionCode: rc } });
+        const x = await runCalc(f);
+        log(`[calc ${nm} ${k}] iss=${JSON.stringify(calcIssues(f))} gp=${JSON.stringify(x.body?.gracePeriod)} sell=${JSON.stringify((x.body?.houses ?? []).filter((h: any) => h.contractDate || h.saleDepositReceived).map((h: any) => [h.id, h.contractDate, h.saleDepositReceived]))} ${cs(x)}`);
+        const g = menuForm({ td, form, asset: { regionCode: rc } });
+        const y = await runMenu(g);
+        log(`[menu ${nm} ${k}] iss=${JSON.stringify(menuIssues(g))} gp=${JSON.stringify(y.body?.gracePeriod ?? y.body?.property?.gracePeriod)} ${ms(y)}`);
+      }
+    }
+  });
+  it("나목 구리 · 경계", async () => {
+    for (const [k, td, form, rc] of [
+      ["구리 나목 신청5-07 계약7-10 양도8-28", "2026-08-28", na("2026-05-07", "2026-07-10"), R.guri],
+      ["구리 11호 계약7-01(당일)", "2026-08-05", h11("2026-07-01"), R.guri],
+      ["구리 11호 계약7-02", "2026-08-05", h11("2026-07-02"), R.guri],
+      ["강남 나목 신청5-09 계약6-02 양도9-09", "2026-09-09", na("2026-05-09", "2026-06-02"), R.gangnam],
+      ["강남 나목 신청5-10", "2026-09-09", na("2026-05-10", "2026-06-02"), R.gangnam],
+      ["강남 다목 계약5-09 양도8-21", "2026-08-21", da("2026-05-09"), R.gangnam],
+      ["강남 다목 계약5-10", "2026-08-21", da("2026-05-10"), R.gangnam],
+      ["강남 3주택 양도5-09 gp없음", "2026-05-09", {}, R.gangnam],
+      ["강남 3주택 양도5-09 gp남음", "2026-05-09", da("2026-04-22"), R.gangnam],
+      ["강남 양도7-03 다목", "2026-07-03", da("2026-04-22"), R.gangnam],
+    ] as [string, string, any, string][]) {
+      const three = k.includes("3주택");
+      const f = calcForm({ td, form, asset: { regionCode: rc }, houses: three ? [other("o1"), other("o2", { regionCode: R.mapo })] : undefined });
+      const x = await runCalc(f);
+      log(`[calc ${k}] iss=${JSON.stringify(calcIssues(f))} gp=${JSON.stringify(x.body?.gracePeriod)} ${cs(x)}`);
+      if (three) { const g = menuForm({ td, form, asset: { regionCode: rc }, houses: [other("o1"), other("o2", { regionCode: R.mapo })] }); log(`[menu ${k}] ${ms(await runMenu(g))}`); }
+    }
+  });
+  it("C1-06 토글만 켬", async () => {
+    const f = calcForm({ td: "2026-08-12", form: { gracePeriod: { contractDate: "", isLandPermitTarget: undefined, permitApplicationDate: undefined, permitGranted: false, depositReceiptConfirmed: false } } });
+    log(`[C1-06 calc] iss=${JSON.stringify(calcIssues(f))}`);
+    const g = menuForm({ td: "2026-08-12", form: { gracePeriod: { contractDate: "", isLandPermitTarget: undefined, permitGranted: false, depositReceiptConfirmed: false } } });
+    log(`[C1-06 menu] iss=${JSON.stringify(menuIssues(g))}`);
+  });
+});

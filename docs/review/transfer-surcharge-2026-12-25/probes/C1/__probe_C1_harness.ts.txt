@@ -1,0 +1,57 @@
+/** C1 리뷰 probe 공용 — 화면 폼 → ⑧ → ④ → ⑫ → ⑭ route → 엔진 */
+import { NextRequest } from "next/server";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const GANGNAM = "1168010600";
+export const BUSAN = "2635010500";
+export const other = (id: string, o: J = {}) => ({
+  ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: GANGNAM, ...o,
+});
+export const right = (id: string, o: J = {}) => ({ id, type: "redevelopment_right", acquisitionDate: "2021-06-01", region: "capital", ...o });
+export function mk(o: { n?: number; houses?: J[]; rights?: J[]; asset?: J; form?: J } = {}): TransferFormData {
+  const houses = o.houses ?? Array.from({ length: o.n ?? 1 }, (_, i) => other(`h${i + 1}`));
+  const rights = o.rights ?? [];
+  return {
+    ...createDefaultTransferFormData(),
+    transferDate: "2026-09-18", contractTotalPrice: "1000000000", isOneHousehold: true,
+    householdHousingCount: String(houses.length + 1), isRegulatedArea: true,
+    houses, presaleRights: rights,
+    householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: rights.length === 0,
+    bundledSaleMode: "actual",
+    ...(o.form ?? {}),
+    assets: [{
+      ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "500000000",
+      actualSalePrice: "1000000000", addressJibun: "서울특별시 강남구 역삼동 1", regionCode: GANGNAM, residenceInputMode: "direct", residencePeriodMonthsAsset: "0",
+      ...(o.asset ?? {}),
+    }],
+  } as unknown as TransferFormData;
+}
+export const issues = (f: TransferFormData) => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 90)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 80)}`]; } });
+export async function postBody(body: unknown): Promise<{ status: number; json: J }> {
+  const res = await SINGLE(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}
+export async function run(f: TransferFormData, patch: J = {}): Promise<J> {
+  const body = { ...(buildTransferTaxRequestBody(f) as J), ...patch };
+  for (const k of Object.keys(body)) if (body[k] === "__DEL__") delete body[k];
+  const { status, json } = await postBody(body);
+  if (status !== 200) return { status, err: JSON.stringify(json).slice(0, 400), body };
+  return { status, body, r: json.data.result ?? json.data, mode: json.data.mode };
+}
+export const brief = (x: J) => {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const r = x.r;
+  const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation;
+  return [
+    `tax=${r.calculatedTax}`, `local=${r.localIncomeTax}`, `tot=${r.totalTax}`, `rate=${r.appliedRate}`, `add=${r.surchargeRate}`, `st=${r.surchargeType}`,
+    `ltd=${r.longTermHoldingDeduction}@${r.longTermHoldingRate}`, `sus=${r.isSurchargeSuspended}`, `clause=${r.rateClause}`, `ex=${r.isExempt}/${r.isPartialExempt}`,
+    `n=${d?.effectiveHouseCount}`, `t=${d?.surchargeType}`, `app=${d?.surchargeApplicable}`, `xr=${(d?.exclusionReasons ?? []).map((e: J) => e.type).join(",")}`,
+    `relief=${r.surchargeReliefReference?.determinedTax}`,
+  ].join(" ");
+};

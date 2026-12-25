@@ -1,0 +1,111 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+/** X2S1 — v-S2-반박 공용 헬퍼 사본 — 계산기 폼 → ⑧ → ④ → ⑫ → ⑭ route / 판정 메뉴 폼 → ⑧ → ④ → route. 시료는 발견자와 다른 값으로 새로 만든다. */
+import { NextRequest } from "next/server";
+import { appendFileSync } from "node:fs";
+import { POST } from "@/app/api/calc/transfer/route";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+const SC = "1165010800"; // 서초구 서초동
+const GN = "1168010600";
+const DIR = "<scratchpad>/vx2s1/out/";
+const logger = (name: string) => (s: string) => appendFileSync(DIR + name + ".txt", s + "\n");
+const row = (id: string, over: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2004-06-15", officialPrice: "1100000000", region: "capital", regionCode: SC, ...over });
+const PRICE = "1800000000";
+const form = (td: string, houses: J[], top: J = {}, asset: J = {}): J => ({
+  ...createDefaultTransferFormData(), transferDate: td, contractTotalPrice: asset.actualSalePrice ?? PRICE, isOneHousehold: true, householdHousingCount: String(houses.length + 1),
+  isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: true, wasRegulatedAtAcquisitionTouched: true,
+  houses, householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: houses.length === 0, bundledSaleMode: "actual",
+  assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2008-05-10", fixedAcquisitionPrice: "600000000", actualSalePrice: PRICE,
+    addressJibun: "서울특별시 서초구 서초동 10", regionCode: SC, residenceInputMode: "direct", residencePeriodMonthsAsset: "48", standardPriceAtTransfer: "1100000000", surchargeReliefHouse: "", ...asset }],
+  ...top,
+});
+async function run(f: J, mutBody?: (b: J) => void) {
+  const iss = [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field ?? "-"}:${String(i.message).slice(0, 140)}`); } catch (e) { return [`throw ${String(e).slice(0, 80)}`]; } });
+  let body: J; try { body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))); } catch (e) { return { iss, err: `④ throw ${String(e).slice(0, 160)}`, r: {}, body: {}, status: 0, j: {} } as J; }
+  mutBody?.(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, j, r: j.data?.result ?? j.data?.aggregated ?? {}, err: res.status !== 200 ? JSON.stringify(j.error ?? j).slice(0, 400) : undefined } as J;
+}
+const det = (r: J): J => r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? r.multiHouseSurcharge ?? {};
+const menuForm = (td: string, houses: J[], top: J = {}, asset: J = {}): J => { const b = createInitialOneHouseJudgmentForm(); return {
+  ...b, transferDate: td, contractTotalPrice: asset.actualSalePrice ?? PRICE, isOneHousehold: true, houses, householdNoPresaleRightsConfirmed: true, ...top,
+  assets: [{ ...b.assets[0], assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2008-05-10", regionCode: SC, addressJibun: "서울특별시 서초구 서초동 10", residenceInputMode: "direct", residencePeriodMonthsAsset: "48", standardPriceAtTransfer: "1100000000", ...asset }] }; };
+async function menu(f: J) {
+  const iss = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}:${e.message.slice(0, 120)}`);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await MENU(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, d: j.data, err: res.status !== 200 ? JSON.stringify(j.error ?? j).slice(0, 300) : undefined } as J;
+}
+/** 결과 한 줄 — 경고·고지는 자르지 않고 전부(고지 유무가 쟁점) */
+const sb = (o: J, w = 400) => { const r = o.r; const d = det(r); if (o.err) return `ERR st${o.status} ${o.err} ⑧[${o.iss.join(" | ")}]`;
+  const ws = [...new Set([...(r.warnings ?? []), ...(d.warnings ?? [])])].map((x: J) => String(x).slice(0, w));
+  return `${r.surchargeType ?? d.surchargeType ?? "-"}/+${r.surchargeRate ?? 0}/세율${r.appliedRate}/산출${r.calculatedTax}/장특${r.longTermHoldingDeduction}/비과세${r.isExempt}/사유[${String(r.exemptReason ?? "-")}] 수${d.effectiveHouseCount} 차감${JSON.stringify(d.marriageSubtractionStatus ?? "-")} 배제[${(d.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`).join(" / ")}]\n      경고(${ws.length})${ws.map((x) => "\n        - " + x).join("")}\n      고지${JSON.stringify((r.lawChangeNotices ?? []).map((n: J) => n.id))} ⑧[${o.iss.join(" | ")}]`; };
+const mb = (o: J, w = 300) => { const h = o.d?.headline?.result ?? {}; if (o.err) return `메뉴ERR ${o.err}`; return `메뉴 ${h.surchargeType}/app${h.surchargeApplicable} 수${h.effectiveHouseCount} 배제[${(h.exclusionReasons ?? []).map((e: J) => `${e.type}:${String(e.detail ?? "").slice(0, w)}`)}] 경고${JSON.stringify((h.warnings ?? []).map((x: J) => String(x).slice(0, w)))} 알림${JSON.stringify((o.d?.notices ?? []).map((x: J) => String(x).slice(0, w)))} ⑧[${o.iss.map((x: string) => x.slice(0, 100)).join(" | ")}]`; };
+
+
+// ── 관찰 1·2·3 ──
+const log = logger("a");
+const tax = { standardPriceAtTransfer: "1050000000", actualSalePrice: "1650000000", acquisitionDate: "2008-04-02", fixedAcquisitionPrice: "550000000", residencePeriodMonthsAsset: "60" };
+const go = async (label: string, td: string, hs: J[], top: J = {}, asset: J = {}, m = true) => {
+  const o = await run(form(td, hs, top, { ...tax, ...asset })); log(`■ ${label} @${td}\n   ` + sb(o));
+  log("   body.houses " + JSON.stringify((o.body.houses ?? []).map((h: J) => ({ id: h.id, sp: h.spouseHeldAtTransfer, mo: h.mergeOrigin, inh: h.isInherited, acq: h.acquisitionDate, nonHouse: h.originalMemberNonHouse }))) + " tth " + JSON.stringify(o.body.temporaryTwoHouse ?? null) + " parental " + JSON.stringify(o.body.parentalCareMerge ?? null) + " marriage " + JSON.stringify(o.body.marriageMerge ?? null));
+  if (m) log("   " + mb(await menu(menuForm(td, hs, top, { ...tax, ...asset }))));
+};
+const mar = (d: string): J => ({ marriageDate: d, marriageNewAcquisition: "no", isFirstTransferredInMerge: true });
+const care = (d: string): J => ({ parentalCareMergeDate: d, parentalCareParentAge: "over_60", isFirstTransferredInMerge: true });
+it("관찰1 — 이중 합가 vs 혼인 단독 vs 중첩", async () => {
+  log("== 관찰1");
+  const td = "2026-10-15";
+  const P = (o: J = {}) => row("pa", { acquisitionDate: "2007-11-20", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "no", ...o });
+  const Z = (o: J = {}) => row("sp", { acquisitionDate: "2012-08-14", spouseHeldAtTransfer: "yes", ...o });
+  const W = row("w", { isInherited: true, inheritedDate: "2014-05-09", acquisitionDate: "2014-05-09", decedentHouseholdSeparate: true, decedentHousehold: "separate", isSelectedInheritedHouse: true, mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" });
+  const Y = row("y", { acquisitionDate: "2025-02-17", mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" });
+  for (const a of ["yes", "no", "unknown", ""]) await go(`이중 합가(동거봉양 2021-09-01 → 혼인 2024-05-20) 배우자 보유 「${a}」`, td, [P(), Z({ mergeOrigin: "second_merge_side", spouseHeldAtTransfer: a || undefined })], { ...care("2021-09-01"), ...mar("2024-05-20") });
+  await go("이중 합가 12억 이하(11억)", td, [P(), Z({ mergeOrigin: "second_merge_side" })], { ...care("2021-09-01"), ...mar("2024-05-20") }, { actualSalePrice: "1100000000" }, false);
+  await go("이중 합가 · 거주 0·§154① 미충족(2019 취득)", td, [P(), Z({ mergeOrigin: "second_merge_side" })], { ...care("2021-09-01"), ...mar("2024-05-20") }, { acquisitionDate: "2019-03-11", residencePeriodMonthsAsset: "0" }, false);
+  await go("혼인 단독 + 상속 W · 배우자 yes", td, [W, Z({ mergeOrigin: "counterpart_side" })], mar("2024-05-20"));
+  await go("혼인 단독 + 상속 W · 배우자 no", td, [W, Z({ mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "no" })], mar("2024-05-20"), {}, false);
+  await go("§155①·⑤ 중첩 · 배우자 yes", td, [Y, Z({ mergeOrigin: "counterpart_side" })], mar("2025-08-01"));
+  await go("§155①·⑤ 중첩 · 배우자 no", td, [Y, Z({ mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "no" })], mar("2025-08-01"), {}, false);
+  await go("순서 반대(혼인 2022-03-02 → 동거봉양 2024-05-20) 배우자 yes", td, [P({ mergeOrigin: "second_merge_side" }), Z({ mergeOrigin: "counterpart_side" })], { ...care("2024-05-20"), ...mar("2022-03-02") });
+});
+it("관찰2 — 차감 뒤 2주택 표기·고지", async () => {
+  log("== 관찰2");
+  const td = "2026-10-15";
+  const M = row("m", { acquisitionDate: "2015-06-30", mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" });
+  const Z = (o: J = {}) => row("sp", { acquisitionDate: "2012-08-14", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", ...o });
+  await go("본인 2채 + 배우자 1채 · yes", td, [M, Z()], mar("2024-05-20"));
+  await go("본인 2채 + 배우자 1채 · no", td, [M, Z({ spouseHeldAtTransfer: "no" })], mar("2024-05-20"));
+  await go("혼인 없음 본인 2채", td, [row("m", { acquisitionDate: "2015-06-30" })], {});
+  await go("본인 1채 + 배우자 2채 · yes(차감 뒤 1)", td, [Z(), row("sp2", { acquisitionDate: "2016-08-14", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" })], mar("2024-05-20"), {}, false);
+  const o = await run(form(td, [M, Z()], mar("2024-05-20"), tax)); const d = det(o.r);
+  log("   detail keys " + JSON.stringify(Object.keys(d))); log("   legalBasis/steps " + JSON.stringify((o.r.steps ?? []).filter((s: J) => /중과|주택 수|세율/.test(JSON.stringify(s))).map((s: J) => ({ l: s.label, f: s.formula, b: s.legalBasis }))).slice(0, 3000));
+  log("   notices " + JSON.stringify(o.r.lawChangeNotices ?? []).slice(0, 1500));
+  const mm = await menu(menuForm(td, [M, Z()], mar("2024-05-20"), tax)); log("   menu narrative " + JSON.stringify(mm.d?.headline?.narrative ?? {}).slice(0, 4000));
+});
+it("관찰3 — 상가·토지 출자 원조합원 신규주택", async () => {
+  log("== 관찰3");
+  const N = (o: J = {}) => row("n", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2023-11-20", acquisitionDate: "2026-02-10", ...o });
+  await go("인가 2023-11-20 · 완공 2026-02-10 → 양도 2026-10-15(인가 3년 안)", "2026-10-15", [N()]);
+  await go("인가 3년 되는 날 양도 2026-11-20", "2026-11-20", [N()], {}, {}, false);
+  await go("인가 3년 지난 다음 날 양도 2026-11-21(완공 3년 안)", "2026-11-21", [N()]);
+  await go("같은 날짜를 일반 취득으로: 취득 2026-02-10 · 양도 2026-11-21", "2026-11-21", [N({ acquisitionOrigin: "general", rightAcquisitionDate: "" })], {}, {}, false);
+  await go("인가일 비움 · 양도 2026-10-15", "2026-10-15", [N({ rightAcquisitionDate: "" })], {}, {}, false);
+  await go("상가 원조합원 · 인가가 종전주택 취득보다 앞(인가 2007-01-10)", "2026-10-15", [N({ rightAcquisitionDate: "2007-01-10" })], {}, {}, false);
+  // 서면-2021-법규재산-8497 사실관계 꼴(토지 출자 · 인가 2021-12 · 완공 뒤 3년 안 종전주택 양도 · §156의2④)
+  const late = { rightAcquisitionDate: "2021-12-20", acquisitionDate: "2025-03-10" };
+  await go("토지 출자 인가 2021-12-20 · 완공 2025-03-10 · 3년 경과 예외 미선언", "2026-10-15", [N(late)], {}, {}, false);
+  await go("토지 출자 인가 2021-12-20 · 완공 2025-03-10 · §156의2④ 선언(전입·1년 거주)", "2026-10-15", [N(late)], { rightThreeYearExceptionKind: "new_house", rightNewHouseCompletionDate: "2025-03-10", rightMovedInWithin3Years: true, rightResidedOneYearOrMore: true });
+});

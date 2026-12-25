@@ -1,0 +1,24 @@
+import { describe, it, afterAll } from "vitest";
+import { writeFileSync } from "node:fs";
+import { calc, runCalc, sb, calcIssues, row, right, type J, GURI } from "./__probe_E1_harness";
+import { RH_ANSWERED_NO } from "./calc/_helpers/phrp-154-10-answer";
+const OUT: string[] = [];
+afterAll(() => writeFileSync("docs/review/transfer-surcharge-2026-12-25/probes/E1_05.out.txt.tmp", OUT.join("\n")));
+const BG = { transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "1000000000", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "500000000", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "400000000", rentalHousingException: RH_ANSWERED_NO };
+describe("E1-05", () => {
+  it("부담부증여 × 11호 · 나다목", async () => {
+    const C: [string, string, J, J[], number][] = [
+      ["BG 구리 11호 없음", "2026-07-20", {}, [row("g")], 0],
+      ["BG 구리 11호 계약 6-20", "2026-07-20", { sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2026-06-20" } }, [row("g")], 0],
+      ["BG 구리 11호 3주택", "2026-07-20", { sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2026-06-20" } }, [row("g"), row("g2")], 0],
+      ["BG 구리 11호 1+1", "2026-07-20", { sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2026-06-20" } }, [], 1],
+      ["BG 강남 다목", "2026-07-20", { gracePeriod: { contractDate: "2026-04-20", isLandPermitTarget: false, depositReceiptConfirmed: true } }, [row("g")], 0],
+      ["BG 강남 다목없음", "2026-07-20", {}, [row("g")], 0],
+    ];
+    for (const [n, td, form, h, r] of C) {
+      const f = calc({ td, houses: h, rights: Array.from({ length: r }, (_, i) => right(`r${i}`)), form, asset: { ...BG, ...(n.includes("구리") ? { regionCode: GURI } : {}) } });
+      const x = await runCalc(f);
+      OUT.push(`[${n}] iss=${JSON.stringify(calcIssues(f))} type=${x.body?.transferType} hs=${JSON.stringify(x.body?.houses?.[0] && { c: x.body.houses[0].contractDate, d: x.body.houses[0].saleDepositReceived })} gp=${JSON.stringify(x.body?.gracePeriod)} ${sb(x)}`);
+    }
+  });
+});

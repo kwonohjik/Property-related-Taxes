@@ -1,0 +1,45 @@
+[한 자산 2026-05-06 다른주택1] ⑧[]
+  mode=single 산출=218370000 결정=218370000 지방=21837000 총=240207000 세율=0.42 가산=undefined 유형=undefined 호=104-1-1/- 장특=191999999@0 장특배제=undefined 유예=true n=2 적용=undefined 세율배제=undefined 배제=
+  파트호=undefined 초과분={"gain":182857143,"hy":12,"rate":0.24,"ded":43885714,"area":160} 토지장특=65828571 건물장특=82285714
+  warnings=[]
+  장특 step=[["장기보유특별공제","토지분 274,285,715 × 24% = 65,828,571 (보유 12년×2% = 24%, 30% 한도) + 건물분 342,857,142 × 24% = 82,285,714 (보유 12년×2% = 24%, 30% 한도) + 배율초과 부수토지분 182,857,143 × 24% = 43,885,714 (표1 보유 12년×2% = 24%, 30% 한도)",191999999]]
+[분리 입력 2026-05-06 다른주택1] ⑧[]
+mode=bundled 산출=218370000 결정=218370000 지방=21837000 총=240207000
+   primary 비과세=false 군=progressive 차익=617142857 장특=148114285 세율=0.4 가산=undefined 유형=undefined
+   asset-1798168124384-2__excess 비과세=false 군=non_business_land 차익=182857143 장특=43885714 세율=0.45 가산=0.1 유형=undefined
+[한 자산 2026-08-20 다른주택0] ⑧[]
+  mode=single 산출=48503162 결정=48503162 지방=4850316 총=53353478 세율=0.45 가산=0.1 유형=non_business_land 호=undefined/- 장특=60277550@0 장특배제=undefined 유예=false n=undefined 적용=undefined 세율배제=undefined 배제=
+  파트호=[{"kind":"land","rateClause":"104-1-1","taxed":false},{"kind":"building","rateClause":"104-1-1","taxed":true},{"kind":"non_business_land","rateClause":"104-1-8","taxed":true}] 초과분={"gain":182857143,"hy":13,"rate":0.26,"ded":47542857,"area":160} 토지장특=0 건물장특=12734693
+  warnings=["고가주택에 배율 초과 부수토지가 함께 있어 기획재정부 재산세제과-915(2011.10.27.) 회신 방식으로 계산했습니다 — 배율 초과분의 양도차익은 12억 안분 없이 전액 과세하고, 기준면적 이내 토지분은 전체 부수토지 양도차익의 12억 안분값에서 "]
+  장특 step=[["장기보유특별공제","토지분 0 × 26% = 0 (보유 13년×2% = 26%, 30% 한도) + 건물분 48,979,591 × 26% = 12,734,693 (보유 13년×2% = 26%, 30% 한도) + 배율초과 부수토지분 182,857,143 × 26% = 47,542,857 (표1 보유 13년×2% = 26%, 30% 한도)",60277550]]
+[분리 입력 2026-08-20 다른주택0] ⑧[]
+mode=bundled 산출=55320939 결정=55320939 지방=5532093 총=60853032
+   primary 비과세=false 군=progressive 차익=617142857 장특=22922448 세율=0.24 가산=undefined 유형=undefined
+   asset-1798168124437-2__excess 비과세=false 군=non_business_land 차익=182857143 장특=47542857 세율=0.45 가산=0.1 유형=undefined
+[한 자산 2026-08-20 다른주택1] ⑧[]
+  mode=single 산출=412969998 결정=412969998 지방=41296999 총=454266997 세율=0.6 가산=0.2 유형=multi_house_2 호=undefined/- 장특=0@0 장특배제=multi_house_surcharge 유예=false n=2 적용=undefined 세율배제=undefined 배제=
+  파트호=[{"kind":"land","rateClause":"104-7-1","taxed":true},{"kind":"building","rateClause":"104-7-1","taxed":true},{"kind":"non_business_land","rateClause":"104-1-8","taxed":true}] 초과분={"gain":182857143,"hy":13,"rate":0,"ded":0,"area":160} 토지장특=0 건물장특=0
+  warnings=[]
+  장특 step=[["장기보유특별공제","0 — 조정대상지역 다주택 중과 대상 — 장기보유특별공제 배제 (§95② 본문 괄호·§104⑦)",0]]
+[분리 입력 2026-08-20 다른주택1] ⑧[]
+mode=bundled 산출=390589998 결정=390589998 지방=39058999 총=429648997
+   primary 비과세=false 군=multi_house_surcharge 차익=617142857 장특=0 세율=0.62 가산=0.2 유형=undefined
+   asset-1798168124456-2__excess 비과세=false 군=non_business_land 차익=182857143 장특=47542857 세율=0.45 가산=0.1 유형=undefined
+[한 자산 2026-08-20 다른주택2] ⑧[]
+  mode=single 산출=474434284 결정=474434284 지방=47443428 총=521877712 세율=0.7 가산=0.3 유형=multi_house_3plus 호=undefined/- 장특=0@0 장특배제=multi_house_surcharge 유예=false n=3 적용=undefined 세율배제=undefined 배제=
+  파트호=[{"kind":"land","rateClause":"104-7-3","taxed":true},{"kind":"building","rateClause":"104-7-3","taxed":true},{"kind":"non_business_land","rateClause":"104-1-8","taxed":true}] 초과분={"gain":182857143,"hy":13,"rate":0,"ded":0,"area":160} 토지장특=0 건물장특=0
+  warnings=[]
+  장특 step=[["장기보유특별공제","0 — 조정대상지역 다주택 중과 대상 — 장기보유특별공제 배제 (§95② 본문 괄호·§104⑦)",0]]
+[분리 입력 2026-08-20 다른주택2] ⑧[]
+mode=bundled 산출=452054284 결정=452054284 지방=45205428 총=497259712
+   primary 비과세=false 군=multi_house_surcharge 차익=617142857 장특=0 세율=0.72 가산=0.3 유형=undefined
+   asset-1798168124469-2__excess 비과세=false 군=non_business_land 차익=182857143 장특=47542857 세율=0.45 가산=0.1 유형=undefined
+[한 자산 2027-03-10 다른주택1] ⑧[]
+  mode=single 산출=412969998 결정=412969998 지방=41296999 총=454266997 세율=0.6 가산=0.2 유형=multi_house_2 호=undefined/- 장특=0@0 장특배제=multi_house_surcharge 유예=false n=2 적용=undefined 세율배제=undefined 배제=
+  파트호=[{"kind":"land","rateClause":"104-7-1","taxed":true},{"kind":"building","rateClause":"104-7-1","taxed":true},{"kind":"non_business_land","rateClause":"104-1-8","taxed":true}] 초과분={"gain":182857143,"hy":13,"rate":0,"ded":0,"area":160} 토지장특=0 건물장특=0
+  warnings=[]
+  장특 step=[["장기보유특별공제","0 — 조정대상지역 다주택 중과 대상 — 장기보유특별공제 배제 (§95② 본문 괄호·§104⑦)",0]]
+[분리 입력 2027-03-10 다른주택1] ⑧[]
+mode=bundled 산출=390589998 결정=390589998 지방=39058999 총=429648997
+   primary 비과세=false 군=multi_house_surcharge 차익=617142857 장특=0 세율=0.62 가산=0.2 유형=undefined
+   asset-1798168124480-2__excess 비과세=false 군=non_business_land 차익=182857143 장특=47542857 세율=0.45 가산=0.1 유형=undefined

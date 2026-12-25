@@ -1,0 +1,37 @@
+import { it } from "vitest";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { mk, run, issues, sum, line, logger, HOUSE, MIX, LAND, other, type J } from "./__probe_v-X2S2-법령_lib";
+const log = logger("a.obs");
+const BS = { regionCode: "2638010100", addressJibun: "부산광역시 사하구 괴정동 1" }, GN = { regionCode: "1168010600", addressJibun: "서울특별시 강남구 역삼동 1-1" };
+const C2H = (d: string, o: J = {}): J => MIX({ useEstimatedAcquisition: true, fixedAcquisitionPrice: "", hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: d, mixedAcqHousingPrice: "", actualSalePrice: "1100000000", ...o });
+const CONV = (d: string, o: J = {}): J => HOUSE({ hasNonHousingConversion: true, residentialUseStartDate: d, actualSalePrice: "1100000000", ...o });
+const go = async (nm: string, assets: J[], houses: J[], form: J = {}, td = "2026-06-10") => {
+  const f = mk({ assets, houses, form, td }); const x = await run(f); const s = sum(x);
+  log(`## ${nm} n${houses.length} ${td} ⑧=${JSON.stringify(issues(f))}\n   partial=${JSON.stringify(x.body?.mixedUse?.partialUsageChange)} conv=${JSON.stringify(x.body?.nonHousingToHousingConversion)}\n   ${line(s, 330)}\n   exBasis=${x.r?.housingPart?.exemptBasis ?? x.r?.exemptReason ?? "-"}`);
+};
+it("01 용도변경", async () => {
+  const NR = { isRegulatedArea: false };
+  const nw = [other("n1", { acquisitionDate: "2025-02-01" })];
+  // 신규주택이 용도변경 뒤에 취득된 대조 — 겸용이 종전주택인 꼴(용도변경 2024-01-10 · 신규 2025-02-01)
+  await go("[부산1] 겸용 c2h 2026-01-10", [C2H("2026-01-10", BS)], [], NR);
+  await go("[부산1] 일반 conv 2026-01-10", [CONV("2026-01-10", BS)], [], NR);
+  await go("[강남 일시2] 겸용 c2h 2026-01-10", [C2H("2026-01-10", GN)], nw);
+  await go("[강남 일시2] 일반 conv 2026-01-10", [CONV("2026-01-10", GN)], nw);
+  await go("[강남 일시2] 겸용 c2h 2026-01-10", [C2H("2026-01-10", GN)], nw, {}, "2026-05-09");
+  await go("[강남 일시2] 일반 conv 2026-01-10", [CONV("2026-01-10", GN)], nw, {}, "2026-05-09");
+  await go("[강남 일시2] 일반 conv 2025-08-10(신규 취득 뒤 전환·10개월)", [CONV("2025-08-10", GN)], nw);
+}, 55000);
+it("03·04·08", async () => {
+  const STD = { standardPriceAtAcq: "350000000", standardPricePerSqmAtAcq: "500000", buildingStandardPriceAtAcq: "150000000", standardPricePerSqmAtTransfer: "1000000", buildingStandardPriceAtTransfer: "300000000", standardPriceAtTransfer: "700000000" };
+  const WHOLE = (o: J = {}): J => HOUSE({ acquisitionDate: "2013-07-10", fixedAcquisitionPrice: "600000000", actualSalePrice: "1400000000", buildingFootprintArea: "80", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, areaScenario: "same", acquisitionArea: "400", transferArea: "400", surchargeReliefHouse: "no", ...STD, ...o });
+  const PART = (o: J = {}): J => WHOLE({ acquisitionArea: "240", transferArea: "240", actualSalePrice: "1080000000", fixedAcquisitionPrice: "462857143", standardPriceAtAcq: "270000000", standardPriceAtTransfer: "540000000", ...o });
+  const CARD = (o: J = {}): J => ({ ...makeDefaultAsset(2), assetKind: "land", acquisitionCause: "purchase", acquisitionDate: "2013-07-10", fixedAcquisitionPrice: "137142857", actualSalePrice: "320000000", addressJibun: "서울특별시 강남구 역삼동 77", regionCode: "1168010600", acquisitionArea: "160", transferArea: "160", landNature: "appurtenant", standardPricePerSqmAtTransfer: "1000000", standardPriceAtTransfer: "160000000", ...o });
+  await go("03 한 자산", [WHOLE()], [], {}, "2026-08-20");
+  await go("03 분리 카드", [PART(), CARD()], [], {}, "2026-08-20");
+  const H = (o: J) => HOUSE({ actualSalePrice: "1100000000", fixedAcquisitionPrice: "300000000", ...o }), L = (o: J = {}) => LAND({ landNature: "appurtenant", actualSalePrice: "500000000", fixedAcquisitionPrice: "100000000", acquisitionArea: "90", transferArea: "90", ...o });
+  await go("04 11+5 정착 빈칸", [H({}), L()], []);
+  await go("04 11+5 정착 100", [H({ buildingFootprintArea: "100", isUrbanArea: true }), L()], []);
+  const LO = (o: J = {}): J => HOUSE({ selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "400000000", buildingAcquisitionPrice: "", saleSplitMode: "actual", landTransferPrice: "1000000000", buildingTransferPrice: "", actualSalePrice: "1000000000", fixedAcquisitionPrice: "400000000", landStandardPriceAtTransfer: "675000000", buildingStandardPriceAtTransfer: "225000000", landAcquisitionDate: "2014-03-15", acquisitionArea: "200", transferArea: "200", buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential", standardPriceAtAcquisition: "400000000", standardPriceAtTransfer: "900000000", standardPricePerSqmAtAcquisition: "1000000", standardPricePerSqmAtTransfer: "3000000", ...o });
+  await go("08 토지만 본인·같은 세대·건물가 빈칸", [LO()], []);
+  await go("08 토지만 본인·다른 세대", [LO({ buildingOwnerSameHousehold: false, buildingOwnerHouseholdMerged: undefined })], []);
+}, 55000);

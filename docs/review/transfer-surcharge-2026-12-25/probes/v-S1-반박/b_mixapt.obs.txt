@@ -1,0 +1,103 @@
+## APT+부수 n1 2026-06-10 iss=[]
+   houses=2 comp=[{"ln":"appurtenant_to_housing","ar":90,"k":"land"}] pt=redevelopment_apt fp=100
+   agg tax=997239000 loc=99723900 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-L[g380000000 l91200000 r0.38 +undefined - sus-]
+      W:[주 자산] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+## APT+나대지 n1 2026-06-10 iss=[]
+   houses=2 comp=[{"ln":"non_appurtenant","k":"land"}] pt=redevelopment_apt fp=100
+   agg tax=997239000 loc=99723900 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-L[g380000000 l91200000 r0.38 +undefined - sus-]
+      W:[주 자산] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+## APT단독 n1 2026-06-10 iss=[]
+   houses=2 comp=undefined pt=redevelopment_apt fp=100
+   single n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=907435000 loc=90743500 ref=682810000
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+## 주택(정착100)+부수 n1 2026-06-10 iss=[]
+   houses=2 comp=[{"ln":"appurtenant_to_housing","ar":90,"k":"land"}] pt=housing fp=100
+   agg tax=1154435000 loc=115443500 :: primary[g1500000000 l0 r0.65 +0.2 - sus-] asset-L[g380000000 l0 r0.6 +0.2 - sus-]
+      W:[주 자산(주택)] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+      W:[자산 2] 함께 양도한 부수토지 카드 — 짝 주택이 다주택 중과(「소득세법」 §104⑦) 대상이라 「주택(이에 딸린 토지를 포함한다)」인 이 부수토지에도 중과 규정(§104⑦ 세율·보유기간 2년 미만 세율 비교)을 적용하고 장기보유특별공제는 배제했습니다(§95② 본문 괄호 「같은 조 제7항 각 호에 따른 자산」 제외 — §104⑦ 각 호 자산). 보유기간이 2년 미만이면 비교하는 §104①2·3호 세율은 부수토지도 주택(이에 딸린 토지로서 대통령령으로 정하는 토지를 포함한다)이므로 주택 단기세율(1~2년 60% · 1년 미만 70%)입니다.
+## 겸용+부수 n1 2026-06-10 iss=[]
+   houses=2 comp=[{"ln":"appurtenant_to_housing","ar":90,"k":"land"}] pt=mixed-use-house fp=150
+   agg tax=824125543 loc=82412554 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-L[g380000000 l91200000 r0.38 +undefined - sus-]
+      W:주택부수토지를 첫 자산으로 입력한 구성에서 짝 주택을 정하지 못해(함께 양도하는 주택이 일반 주택 1건이고 그 주택의 건물 정착면적이 입력돼 있어야 합니다) 배율 이내·초과 구분과 1세대1주택 합산 판정(소득세법 §89①3호)을 하지 않았습니다 — 주택부수토지는 주택과 따로 일반 토지로 계산했습니다. 주택을 첫 자산으로 입력하면 이 판정을 합니다.
+      W:[주 자산 주택 부수토지] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+      W:[주 자산 주택 건물] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+## 겸용+나대지 n1 2026-06-10 iss=[]
+   houses=2 comp=[{"ln":"non_appurtenant","k":"land"}] pt=mixed-use-house fp=150
+   agg tax=824125543 loc=82412554 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-L[g380000000 l91200000 r0.38 +undefined - sus-]
+      W:[주 자산 주택 부수토지] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+      W:[주 자산 주택 건물] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+## 겸용단독 n1 2026-06-10 iss=[]
+   houses=2 comp=undefined pt=mixed-use-house fp=150
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=705060744 loc=70506074 ref=557101530
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 시행령」 제168조의11 제6항 제1호) — 이 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요). 양도일 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산했습니다.
+## APT+부수 n2 2026-06-10 iss=[]
+   houses=3 comp=[{"ln":"appurtenant_to_housing","ar":90,"k":"land"}] pt=redevelopment_apt fp=100
+   agg tax=1146989000 loc=114698900 :: primary[g1500000000 l0 r0.75 +0.3 - sus-] asset-L[g380000000 l91200000 r0.38 +undefined - sus-]
+      W:
+## APT+나대지 n2 2026-06-10 iss=[]
+   houses=3 comp=[{"ln":"non_appurtenant","k":"land"}] pt=redevelopment_apt fp=100
+   agg tax=1146989000 loc=114698900 :: primary[g1500000000 l0 r0.75 +0.3 - sus-] asset-L[g380000000 l91200000 r0.38 +undefined - sus-]
+      W:
+## APT단독 n2 2026-06-10 iss=[]
+   houses=3 comp=undefined pt=redevelopment_apt fp=100
+   single n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=1057185000 loc=105718500 ref=757685000
+      W:
+## 주택(정착100)+부수 n2 2026-06-10 iss=[]
+   houses=3 comp=[{"ln":"appurtenant_to_housing","ar":90,"k":"land"}] pt=housing fp=100
+   agg tax=1342185000 loc=134218500 :: primary[g1500000000 l0 r0.75 +0.3 - sus-] asset-L[g380000000 l0 r0.7 +0.3 - sus-]
+      W:[자산 2] 함께 양도한 부수토지 카드 — 짝 주택이 다주택 중과(「소득세법」 §104⑦) 대상이라 「주택(이에 딸린 토지를 포함한다)」인 이 부수토지에도 중과 규정(§104⑦ 세율·보유기간 2년 미만 세율 비교)을 적용하고 장기보유특별공제는 배제했습니다(§95② 본문 괄호 「같은 조 제7항 각 호에 따른 자산」 제외 — §104⑦ 각 호 자산). 보유기간이 2년 미만이면 비교하는 §104①2·3호 세율은 부수토지도 주택(이에 딸린 토지로서 대통령령으로 정하는 토지를 포함한다)이므로 주택 단기세율(1~2년 60% · 1년 미만 70%)입니다.
+## 겸용+부수 n2 2026-06-10 iss=[]
+   houses=3 comp=[{"ln":"appurtenant_to_housing","ar":90,"k":"land"}] pt=mixed-use-house fp=150
+   agg tax=922765020 loc=92276502 :: mu-house-land[g543892120 l0 r0.72 +0.3 - sus-] mu-house-bld[g445002644 l0 r0.7 +0.3 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-L[g380000000 l91200000 r0.38 +undefined - sus-]
+      W:주택부수토지를 첫 자산으로 입력한 구성에서 짝 주택을 정하지 못해(함께 양도하는 주택이 일반 주택 1건이고 그 주택의 건물 정착면적이 입력돼 있어야 합니다) 배율 이내·초과 구분과 1세대1주택 합산 판정(소득세법 §89①3호)을 하지 않았습니다 — 주택부수토지는 주택과 따로 일반 토지로 계산했습니다. 주택을 첫 자산으로 입력하면 이 판정을 합니다.
+## 겸용+나대지 n2 2026-06-10 iss=[]
+   houses=3 comp=[{"ln":"non_appurtenant","k":"land"}] pt=mixed-use-house fp=150
+   agg tax=922765020 loc=92276502 :: mu-house-land[g543892120 l0 r0.72 +0.3 - sus-] mu-house-bld[g445002644 l0 r0.7 +0.3 - sus-] mu-comm-land[g395557906 l94933897 r0.4 +undefined - sus-] mu-comm-bld[g115547330 l27731359 r0.24 +undefined - sus-] asset-L[g380000000 l91200000 r0.38 +undefined - sus-]
+      W:
+## 겸용단독 n2 2026-06-10 iss=[]
+   houses=3 comp=undefined pt=mixed-use-house fp=150
+   mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 tax=803700221 loc=80370022 ref=606421268
+      W:상가 부수토지(160㎡)가 건축물 바닥면적 기준(상가 몫 160.33㎡ × 배율 = 480.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 시행령」 제168조의11 제6항 제1호) — 이 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요). 양도일 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산했습니다.
+## 겸용+부수 2027 n1 2027-06-10 iss=[]
+   houses=2 comp=[{"ln":"appurtenant_to_housing","ar":90,"k":"land"}] pt=mixed-use-house fp=150
+   agg tax=816640259 loc=81664025 :: mu-house-land[g543892120 l0 r0.62 +0.2 - sus-] mu-house-bld[g445002644 l0 r0.6 +0.2 - sus-] mu-comm-land[g395557906 l102845055 r0.38 +undefined - sus-] mu-comm-bld[g115547330 l30042305 r0.24 +undefined - sus-] asset-L[g380000000 l98800000 r0.38 +undefined - sus-]
+      W:주택부수토지를 첫 자산으로 입력한 구성에서 짝 주택을 정하지 못해(함께 양도하는 주택이 일반 주택 1건이고 그 주택의 건물 정착면적이 입력돼 있어야 합니다) 배율 이내·초과 구분과 1세대1주택 합산 판정(소득세법 §89①3호)을 하지 않았습니다 — 주택부수토지는 주택과 따로 일반 토지로 계산했습니다. 주택을 첫 자산으로 입력하면 이 판정을 합니다.
+      W:[주 자산 주택 부수토지] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2027-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+      W:[주 자산 주택 건물] 일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2027-06-10) — 역상 말일 2019-03-01이 토요일·공휴일이라 기한이 2019-03-04까지 늘어났습니다(국세기본법 §4 → 민법 §161).
+## 토지단건 부수 n0 2026-06-10 iss=[]
+   houses=undefined comp=undefined pt=land fp=undefined
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W:
+## 토지단건 나대지 n0 2026-06-10 iss=[]
+   houses=undefined comp=undefined pt=land fp=undefined
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W:
+## 토지단건 부수 n1 2026-06-10 iss=[]
+   houses=undefined comp=undefined pt=land fp=undefined
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W:
+## 토지단건 나대지 n1 2026-06-10 iss=[]
+   houses=undefined comp=undefined pt=land fp=undefined
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W:
+## 토지단건 부수 n2 2026-06-10 iss=[]
+   houses=undefined comp=undefined pt=land fp=undefined
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W:
+## 토지단건 나대지 n2 2026-06-10 iss=[]
+   houses=undefined comp=undefined pt=land fp=undefined
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=360000000 tax=445935000 loc=44593500
+      W:
+## 10+10 빈칸 n0 2026-06-10 iss=[]
+   houses=undefined comp=[{"ln":"appurtenant_to_housing","ar":100,"k":"land"}] pt=housing fp=undefined
+   agg tax=202410000 loc=20241000 :: primary[g0 l0 r0 +undefined - sus- 비과세] asset-L[g750000000 l180000000 r0.42 +undefined - sus-]
+      W:
+## 10+10 정착100 n0 2026-06-10 iss=[]
+   houses=undefined comp=[{"ln":"appurtenant_to_housing","ar":100,"k":"land"}] pt=housing fp=100
+   agg tax=155460000 loc=15546000 :: primary[g750000000 l72000000 r0.38 +undefined - sus-] asset-L[g750000000 l72000000 r0.38 +undefined - sus-]
+      W:
+## 한장20 n0 2026-06-10 iss=[]
+   houses=undefined comp=undefined pt=housing fp=undefined
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=144000000 tax=155460000 loc=15546000
+      W:

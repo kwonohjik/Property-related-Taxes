@@ -1,0 +1,33 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { NextRequest } from "next/server";
+import { mk, row, land, multi, log, reset, cs } from "./__probe_G3_lib";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { POST as STOCK } from "@/app/api/calc/stock-transfer/route";
+import { POST as CROSS } from "@/app/api/calc/cross-104-5/route";
+import { pickBestAllocation } from "@/lib/calc/cross-104-5-allocation";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
+import { defaultMultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
+import { vi as V } from "vitest";
+const F = "cross.txt";
+const stock = (gain: number, over: any = {}): any => ({ ...createInitialStockFormData(), securityName: "기타자산", marketType: "other_asset", isHeavyRealEstateForRate: true, isMajorShareholder: true, selfShareRatio: "60", selfMarketCap: "0", totalIssuedShares: "100000", priorYearEndDate: "2025-12-31", acquisitionDate: "2015-01-10", transferDate: "2026-08-01", shareCount: "10000", acquisitionCause: "purchase", transferPriceMode: "actual", transferActualInputMode: "total", transferTotalPrice: "1000000000", acquisitionMode: "actual", acquisitionActualInputMode: "total", acquisitionTotalPrice: String(1000000000 - gain), filingType: "preliminary", filingDate: "2026-10-31", ...over });
+const rec = (inputData: any, over: any = {}): any => ({ id: "r1", title: "부동산", taxType: "transfer", taxYear: 2026, inputData, resultData: {}, ...over });
+const stub = () => V.stubGlobal("fetch", V.fn(async (u: string, init: RequestInit) => { const req = new NextRequest("http://l" + u, { method: "POST", headers: { "Content-Type": "application/json" }, body: init.body as string }); const h: any = u.includes("multi") ? MULTI : u.includes("stock") ? STOCK : CROSS; return h(req); }));
+it("크로스 §102② × 중과", async () => {
+  reset(F);
+  const roster = [row("b", "2016-05-10"), row("c", "2013-01-10")];
+  const H = (ans: string) => mk("a", "2014-05-10", "2026-06-10", "900000000", "400000000", roster, { filedFrom2027: "yes" }, { surchargeReliefHouse: ans });
+  const HL = (ans: string) => mk("a", "2014-05-10", "2026-06-10", "400000000", "900000000", roster, { filedFrom2027: "yes" }, { surchargeReliefHouse: ans });
+  const L = land("l", "2010-01-10", "2026-07-10", "600000000", "300000000", {}, { regionCode: "4711010100" });
+  const multiForm = (forms: any[]) => ({ ...defaultMultiTransferFormData, __multiTransfer: true, taxYear: 2026, annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER", properties: forms.map((form, i) => ({ propertyId: `p${i + 1}`, propertyLabel: `건${i + 1}`, form, completionPercent: 100 })) });
+  const run = async (label: string, re: any, st: any) => { stub(); try { const r: any = await pickBestAllocation({ realEstateRecord: re, otherAssetRecord: rec(st, { id: "s1", taxType: "stock_transfer" }), taxYear: 2026 }); const b = r.best; log(F, `=== ${label} best=${b.side} cross=${b.cross.applied} 1호=${b.cross.clause1Tax} 2호=${b.cross.clause2Tax} calc=${b.cross.calculatedTax} skipped=${r.crossLossSkipped ?? "-"} fail=${JSON.stringify(r.failures).slice(0, 300)}\n    RE ${cs(b.realEstate)}\n    OA inc=${b.otherAsset.transferIncome} base=${b.otherAsset.taxBase} tax=${b.otherAsset.calculatedTax} cat=${b.otherAsset.taxCategory}\n    loss=${JSON.stringify(r.crossLoss)}\n    병기=${b.realEstate.surchargeReliefReference ? JSON.stringify(b.realEstate.surchargeReliefReference) : "-"}`); } catch (e: any) { log(F, `=== ${label} THROW ${e.message.slice(0, 600)}`); } finally { V.unstubAllGlobals(); } };
+  for (const ans of ["no", "yes", "unknown"]) await run(`중과차익+토지차익 / 기타차손 ${ans}`, rec(multiForm([H(ans), L]), { taxType: "transfer_multi" }), stock(-200000000));
+  for (const ans of ["no", "yes"]) await run(`중과차손+토지차익 / 기타차익 ${ans}`, rec(multiForm([HL(ans), L]), { taxType: "transfer_multi" }), stock(400000000));
+  for (const ans of ["no", "yes", "unknown"]) await run(`단건 중과 / 기타차손 ${ans}`, rec(H(ans)), stock(-200000000));
+  void multi;
+});

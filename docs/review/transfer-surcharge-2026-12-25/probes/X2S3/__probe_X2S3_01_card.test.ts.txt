@@ -1,0 +1,37 @@
+/** 관찰 1 — ⑳ 카드만 선언한 세대 + 남은 정비구역 「예」 · 상속 양도 주택 */
+import { it } from "vitest";
+import { calc, calcForm, cl, logger, menu, menuForm, ml, other, R, type J } from "./__probe_X2S3_lib";
+import { sellingRedevZoneQuestionInScope } from "@/lib/calc/selling-house-12ho-9ho";
+const log = logger("01_card");
+const unit = (o: J = {}): J => ({ unitId: "u1", businessRegistrationDate: "2019-06-03", rentalRegistrationDate: "2019-06-03", rentalRegisteredDate: "2019-06-03", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: R.gwanak, standardPriceAtRentalStart: "280000000", acquisitionOfficialPrice: "280000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "85", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...o });
+const card = (u: J[]): J => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", phrp154_10Answer: "no", rentalUnits: u } });
+const zone = (f: J, judgmentMenu: boolean) => String(sellingRedevZoneQuestionInScope(f, { judgmentMenu }));
+it("카드만 vs 명부 행", async () => {
+  const td = "2026-08-12";
+  const small = { standardPriceAtTransfer: "87000000", acquisitionDate: "2008-09-05", fixedAcquisitionPrice: "210000000" };
+  const yes = { sellingHouseExclusion: { redevelopmentZoneAnswer: "yes" } };
+  const no = { sellingHouseExclusion: { redevelopmentZoneAnswer: "no" } };
+  const inh = { acquisitionCause: "inheritance", acquisitionDate: "2023-03-15", decedentAcquisitionDate: "2005-02-10", fixedAcquisitionPrice: "600000000", publishedValueAtInheritance: "600000000" };
+  const C: [string, J, J][] = [["9호 아님 · 8.2억", {}, {}], ["9호 8,700만 미답", small, {}], ["9호 8,700만 정비구역 「예」", small, yes], ["9호 8,700만 정비구역 「아니오」", small, no], ["상속 3년 5개월", inh, {}]];
+  for (const [k, a, form] of C) for (const mode of ["카드만", "명부행"]) {
+    const asset = mode === "카드만" ? { ...a, ...card([unit()]) } : a;
+    const houses = mode === "카드만" ? [] : [other("h1", { acquisitionDate: "2019-05-20", regionCode: R.gwanak })];
+    const f = calcForm({ td, asset, houses, form, price: "880000000"});
+    const x = await calc(f);
+    log(`[계산기 ${mode}] ${k} 질문칸열림=${zone(f, false)} 전송된houses=${(x.body.houses ?? []).length} 양도행=${JSON.stringify((x.body.houses ?? []).find((h: J) => h.id === x.body.sellingHouseId) ?? null)?.slice(0, 260)}\n   ${cl(x, 200)}`);
+    const g = menuForm({ td, asset, houses, form, price: "880000000" });
+    const y = await menu(g);
+    log(`[메뉴 ${mode}] ${k} 질문칸열림=${zone(g, true)} 양도행9호=${JSON.stringify(y.body.houses?.[0]?.isRedevelopmentZone ?? y.body.property?.houses?.[0]?.isRedevelopmentZone ?? "키 못찾음")} body키=${Object.keys(y.body).slice(0, 12)}\n   ${ml(y, 200)}`);
+  }
+}, 60000);
+it("카드가 2호에 해당 — 표시 사유만 갈림", async () => {
+  const td = "2026-08-12";
+  const ok = unit({ isExcluded918Rule: false });
+  const inh = { acquisitionCause: "inheritance", acquisitionDate: "2023-03-15", decedentAcquisitionDate: "2005-02-10", fixedAcquisitionPrice: "600000000", publishedValueAtInheritance: "600000000" };
+  for (const [k, a] of [["상속 3년 5개월", inh], ["매매 2013", {}]] as [string, J][]) for (const mode of ["카드만", "명부행"]) {
+    const row = other("h1", { acquisitionDate: "2019-05-20", regionCode: R.gwanak, isLongTermRental: true, isRegisteredRental: true, rentalType: "E", rentalStartOfficialPrice: "280000000", rentIncreaseUnder5Pct: true, businessRegistrationDate: "2019-06-03", rentalRegistrationDate: "2019-06-03", rentalRegisteredDate: "2019-06-03", rentalStartDate: "2019-06-03", isApartment: false });
+    const o = { td, price: "880000000", asset: mode === "카드만" ? { ...a, ...card([ok]) } : a, houses: mode === "카드만" ? [] : [row] };
+    const x = await calc(calcForm(o)); const y = await menu(menuForm(o));
+    log(`[2호 해당 · ${mode}] ${k}\n   계산기 ${cl(x, 200)}\n   ${ml(y, 200)}`);
+  }
+}, 60000);

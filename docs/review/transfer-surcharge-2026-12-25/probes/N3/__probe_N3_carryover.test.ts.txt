@@ -1,0 +1,40 @@
+import { describe, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { carryoverFacts, carryoverResidenceForm } from "./_helpers/l24-carryover-residence-form";
+import { houseRow, allIssues } from "./_helpers/redev-one-house-route";
+import { runSingle } from "./_helpers/single-multi-route-parity";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates()); });
+const row = (id: string) => houseRow(id, "2008-01-01", { region: "capital", regionCode: "1165010100", officialPrice: "800000000" } as never);
+function form(gift: string, c: Record<string, unknown>, price = "900000000") {
+  const f = carryoverResidenceForm("", gift, "carryover_gift", { addressJibun: "서울특별시 강남구 역삼동 1-1", regionCode: "1168010100", standardPriceAtTransfer: "600000000", actualSalePrice: price,
+    residencePeriodMonthsAsset: "0", carryover: { ...carryoverFacts(gift), donorAcquisitionDate: "2010-06-01", giftDateValuation: "700000000", donorAcquisitionPrice: "100000000", ...c } } as never,
+    { transferDate: "2026-06-01", filingDate: "2026-08-31", contractTotalPrice: price, isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true, residencePeriodMonths: "0", householdNoOtherHousesConfirmed: false } as never);
+  return { ...f, houses: [row("a")], householdHousingCount: "2" } as typeof f;
+}
+const same = { donorSameHousehold: "yes", householdHoldingStartDate: "2010-06-01", donorHouseholdHoldingStartDate: "2010-06-01", giftHouseholdHoldingStartDate: "2010-06-01" };
+describe("N3 carryover", () => {
+  it("matrix", async () => {
+    const cases: [string, ReturnType<typeof form>][] = [
+      ["gift 2024, donor 2010, same yes", form("2024-03-01", same)],
+      ["gift 2024, donor 2010, same no", form("2024-03-01", { donorSameHousehold: "no" })],
+      ["gift 2024, donor 2005, same yes", form("2024-03-01", { ...same, donorAcquisitionDate: "2005-06-01", householdHoldingStartDate: "2005-06-01", giftHouseholdHoldingStartDate: "2005-06-01", donorHouseholdHoldingStartDate: "2005-06-01" })],
+      ["gift 2024, donor 2005, same no", form("2024-03-01", { donorSameHousehold: "no", donorAcquisitionDate: "2005-06-01" })],
+    ];
+    for (const [n, f] of cases) {
+      const iss = allIssues(f).map((i) => (i.field ?? "") + ":" + i.message.slice(0, 100));
+      const o = await runSingle(f); const r = o.r as any; const ev = r?.multiHouseSurchargeEvaluation; const b = o.body as any;
+      const all = JSON.stringify(o.json);
+      console.log(JSON.stringify({ n, status: o.status, err: o.status !== 200 ? all.slice(0, 300) : undefined, tax: r?.totalTax, rate: r?.appliedRate, sr: r?.surchargeRate, lthd: r?.longTermHoldingDeduction, app: ev?.surchargeApplicable, stat: ev?.rateSurchargeStatutoryExcluded, bar: ev?.crisisOriginBar, w: ev?.warnings?.map((x: string) => x.slice(0, 120)), sel: (() => { const s = b?.houses?.find((h: any) => h.id === "selling"); return s && { acq: s.acquisitionDate, g: s.giftDonorHouseholdAtGift }; })(), co: r?.carryoverTaxation && Object.fromEntries(Object.entries(r.carryoverTaxation).filter(([, v]) => typeof v !== "object").slice(0, 14)), cmp: (() => { const m = all.match(/"scenario[A-Za-z]*":\{[^{}]{0,300}/g); return m?.slice(0, 3); })(), iss }));
+    }
+  }, 55_000);
+});

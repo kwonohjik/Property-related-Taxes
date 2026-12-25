@@ -1,0 +1,18 @@
+단건 §99의3 2021-02-10 gate=OK 200 calc=86050000 r=0.38 s=undefined lthd=180000000 red=0 type=undefined total=105765000 rur=11110000 ex=[{"type":"tax_special_exemption","detail":"조세특례제한법 특례 적용 주택 — 입력한 감면의 요건 판정으로 적용"}] W=[]
+단건 §99의3 2021-07-10 gate=OK 200 calc=86050000 r=0.38 s=undefined lthd=180000000 red=0 type=undefined total=105765000 rur=11110000 ex=[{"type":"tax_special_exemption","detail":"조세특례제한법 특례 적용 주택 — 입력한 감면의 요건 판정으로 적용"}] W=[]
+단건 §99의3 2026-06-10 gate=OK 200 calc=85510000 r=0.38 s=undefined lthd=180000000 red=0 type=undefined total=105171000 rur=11110000 ex=[{"type":"tax_special_exemption","detail":"조세특례제한법 특례 적용 주택 — 입력한 감면의 요건 판정으로 적용"}] W=[]
+다건 §99의3+중과 no gate=OK/OK 200 
+    calc=339570000 (2호=339570000 1호=248610000 groups) red=0 det=339570000 loc=33957000 rur=11110000 total=384637000
+    p1[progressive inc=420000000 base=277500000 r=0.38 s=- bd=2500000 mh=3/undefined/undefined/tax_special_exemption]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    W: 
+다건 §99의3+중과 yes gate=OK/OK 200 
+    calc=259570000 (2호=259570000 1호=248610000 groups) red=0 det=259570000 loc=33957000 rur=11110000 total=304637000
+    p1[progressive inc=420000000 base=277500000 r=0.38 s=- bd=2500000 mh=3/undefined/undefined/tax_special_exemption]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.5 s=0.1 rel=0.1 bd=0 mh=3/undefined/undefined/]
+    W: 
+다건 §99의3+중과 unknown gate=OK/OK 200 
+    calc=339570000 (2호=339570000 1호=248610000 groups) red=0 det=339570000 loc=33957000 rur=11110000 total=384637000 REF={"determinedTax":259570000,"localIncomeTax":33957000,"totalTax":304637000}
+    p1[progressive inc=420000000 base=277500000 r=0.38 s=- bd=2500000 mh=3/undefined/undefined/tax_special_exemption]
+    p2[multi_house_surcharge inc=400000000 base=400000000 r=0.7 s=0.3 bd=0 mh=3/undefined/undefined/]
+    W: 

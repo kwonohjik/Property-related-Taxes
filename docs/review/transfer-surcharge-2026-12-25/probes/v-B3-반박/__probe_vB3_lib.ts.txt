@@ -1,0 +1,62 @@
+/** v-B3-반박 probe 공용 — 화면 폼 → ⑧ → ④ → ⑫ → ⑭ route → 엔진 (판정 메뉴 · 계산기). 발견자 시료와 다른 값으로 새로 만든다. */
+import { NextRequest } from "next/server";
+import { appendFileSync } from "node:fs";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const DIR = "<scratchpad>/vb3";
+export const mkLog = (name: string) => (s: string) => appendFileSync(`${DIR}/${name}.out.txt`, s + "\n");
+export const SONGPA = "1171010100"; // 서울 송파구 잠실동
+export const SEOCHO = "1165010800";
+export const GUMI = "4719010100";
+export const CHUNCHEON = "4211010100";
+export const TD = "2026-10-20";
+export const row = (id: string, o: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2017-05-10", officialPrice: "800000000", region: "capital", regionCode: SEOCHO, ...o });
+export const right = (id: string, o: J = {}): J => ({ id, type: "redevelopment_right", memberOrigin: "successor", acquisitionDate: "2019-04-03", region: "capital", regionCriteria: "REGION", regionCode: SEOCHO, rightValue: "700,000,000", ...o });
+export function calcForm(o: { td?: string; houses?: J[]; rights?: J[]; asset?: J; top?: J } = {}): J {
+  const houses = o.houses ?? []; const rights = o.rights ?? [];
+  return { ...createDefaultTransferFormData(), transferDate: o.td ?? TD, contractTotalPrice: "1800000000", isOneHousehold: true, householdHousingCount: String(houses.length + 1), isRegulatedArea: true,
+    houses, presaleRights: rights, householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: rights.length === 0, bundledSaleMode: "actual", ...(o.top ?? {}),
+    assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2015-03-02", fixedAcquisitionPrice: "400000000", actualSalePrice: "1800000000",
+      addressJibun: "서울특별시 송파구 잠실동 1", regionCode: SONGPA, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", standardPriceAtTransfer: "1100000000", ...(o.asset ?? {}) }] };
+}
+export function menuForm(o: { td?: string; houses?: J[]; rights?: J[]; asset?: J; top?: J } = {}): J {
+  const b: J = createInitialOneHouseJudgmentForm(); const houses = o.houses ?? []; const rights = o.rights ?? [];
+  return { ...b, transferDate: o.td ?? TD, contractTotalPrice: "1800000000", isOneHousehold: true, houses, presaleRights: rights,
+    householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: rights.length === 0, ...(o.top ?? {}),
+    assets: [{ ...b.assets[0], assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2015-03-02", regionCode: SONGPA, addressJibun: "서울특별시 송파구 잠실동 1",
+      standardPriceAtTransfer: "1100000000", residenceInputMode: "direct", residencePeriodMonthsAsset: "0",
+      rentalHousingException: { ...(b.assets[0].rentalHousingException ?? {}), phrp154_10Answer: "no" }, ...(o.asset ?? {}) }] };
+}
+const post = async (fn: J, body: unknown) => { const res = await fn(new NextRequest("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) })); return { status: res.status as number, json: (await res.json()) as J }; };
+export async function runCalc(f: J, mut?: (b: J) => void): Promise<J> {
+  const iss = [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 120)}`); } catch (e) { return [`${s}:THROW:${String(e).slice(0, 80)}`]; } });
+  const body: J = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))); mut?.(body);
+  const { status, json } = await post(SINGLE, body);
+  return { iss, body, status, r: json.data?.result ?? {}, err: status !== 200 ? JSON.stringify(json.error ?? json).slice(0, 400) : undefined };
+}
+export async function runMenu(f: J, mut?: (b: J) => void): Promise<J> {
+  const iss = (validateAllSurchargeSteps(f) as J[]).filter((e) => e.severity === "error").map((e) => `${e.field}:${String(e.message).slice(0, 120)}`);
+  const body: J = JSON.parse(JSON.stringify(buildMultiHouseSurchargeApiBody(f))); mut?.(body);
+  const { status, json } = await post(MENU, body);
+  return { iss, body, status, d: json.data, err: status !== 200 ? JSON.stringify(json.error ?? json).slice(0, 400) : undefined };
+}
+export const cb = (o: J, w = 170): string => { if (o.err) return `ERR ${o.status} ${o.err} ⑧${JSON.stringify(o.iss)}`; const r = o.r; const d = r.multiHouseSurchargeDetail ?? {};
+  return [`총${r.totalTax}`, `산출${r.calculatedTax}`, `가산${r.surchargeRate ?? 0}`, `유형${r.surchargeType}`, `유예${r.isSurchargeSuspended}`, `비과세${r.isExempt}`, `수${d.effectiveHouseCount}`,
+    `배제[${(d.exclusionReasons ?? []).map((e: J) => `${e.type}|${String(e.detail).slice(0, w)}`).join(" ; ")}]`, `불산입${JSON.stringify((d.excludedHouses ?? []).map((e: J) => `${e.houseId}:${e.reason}`))}`,
+    `경고${JSON.stringify([...new Set([...(r.warnings ?? []), ...(d.warnings ?? [])])].map((x: J) => String(x).slice(0, w)))}`, `⑧${JSON.stringify(o.iss)}`].join(" · "); };
+export const mb = (o: J, w = 170): string => { if (o.err) return `ERR ${o.status} ${o.err} ⑧${JSON.stringify(o.iss)}`; const h = o.d?.headline?.result ?? {};
+  return [`수${h.effectiveHouseCount}`, `유형${h.surchargeType}`, `중과${h.surchargeApplicable}`, `유예${h.isSurchargeSuspended}`,
+    `배제[${(h.exclusionReasons ?? []).map((e: J) => `${e.type}|${String(e.detail).slice(0, w)}`).join(" ; ")}]`, `불산입${JSON.stringify((h.excludedHouses ?? []).map((e: J) => `${e.houseId}:${e.reason}`))}`,
+    `권리불산입${JSON.stringify(h.excludedPresaleRights ?? null)}`, `경고${JSON.stringify((h.warnings ?? []).map((x: J) => String(x).slice(0, w)))}`, `알림${JSON.stringify((o.d?.notices ?? []).map((x: J) => (typeof x === "string" ? x : JSON.stringify(x)).slice(0, w)))}`,
+    `키${Object.keys(o.d ?? {}).join(",")}`, `⑧${JSON.stringify(o.iss)}`].join(" · "); };

@@ -1,0 +1,21 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, multi, multiGate, log, reset, cs, addAsset, runSingle, singleGate, JIBANG } from "./__probe_G3_lib";
+import { getReductionDefault } from "@/components/calc/transfer/UnifiedReductionPanel-defaults";
+const F = "sec99.txt";
+const W = (d: any) => JSON.stringify((d?.warnings ?? []).map((w: string) => w.slice(0, 300)));
+it("§99의3·§99 + 중과", async () => {
+  reset(F);
+  const n = { surchargeReliefHouse: "no" };
+  const RED = { ...(getReductionDefault as any)("new_99_3"), acquisitionType993: "from_builder", contractDate993: "2002-06-10", region993: "outside_speculation", houseType993: "apartment", exclusiveAreaSqm993: "84", firstContract993: "yes", isResident993: true, standardPriceAtAcquisition993: "200000000", standardPriceAt5Years: "300000000", standardPriceAtTransfer993: "500000000" };
+  const R993 = (td: string, fo: any = {}, rel: any = n) => mk("n", "2003-06-10", td, "900000000", "300000000", [row("b", "2016-05-10"), row("c", "2013-01-10")], { ...fo }, { ...rel, regionCode: JIBANG === "" ? "" : "1168010100", reductions: [RED] });
+  const B = (td: string, fo: any = {}, rel: any = n) => mk("b", "2016-05-10", td, "900000000", "500000000", [row("c", "2013-01-10"), row("d", "2012-01-10")], fo, rel);
+  for (const td of ["2021-02-10", "2021-07-10", "2026-06-10"]) { const f = R993(td); const s: any = await runSingle(f); log(F, `단건 §99의3 ${td} gate=${singleGate(f) ?? "OK"} ${s.status} ${s.status !== 200 ? JSON.stringify(s.json).slice(0, 700) : `calc=${s.r.calculatedTax} r=${s.r.appliedRate} s=${s.r.surchargeRate} lthd=${s.r.longTermHoldingDeduction} red=${s.r.reductionAmount} type=${s.r.reductionTypeApplied} total=${s.r.totalTax} rur=${s.r.ruralSurtax} ex=${JSON.stringify(s.r.multiHouseSurchargeDetail?.exclusionReasons)} W=${W(s.r)}`}`); }
+  for (const ans of ["no", "yes", "unknown"]) { const a = { surchargeReliefHouse: ans }; const fs = [R993("2026-06-10", { filedFrom2027: "yes" }, a), B("2026-09-10", { filedFrom2027: "yes" }, a)]; const g = multiGate(fs); const m = await multi(fs); log(F, `다건 §99의3+중과 ${ans} gate=${(g.notReady ?? "OK").slice(0, 200)}/${g.block ?? "OK"} ${m.status} ${m.err ? JSON.stringify(m.err).slice(0, 500) : ""}\n    ${cs(m.data, true)}`); }
+  void addAsset;
+});

@@ -1,0 +1,35 @@
+// @vitest-environment jsdom
+/** 관찰 5 — 위기취득 특례 판정일: 자가 재건축 ↔ 재건축 원조합원 (계산기 route + 결과 화면 렌더 · 다주택 중과 판정 메뉴 route) */
+import { afterEach, it, vi } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResultView";
+import { calcForm, menuForm, runCalc, runMenu, calcIssues, menuIssues, cs, ms, other, R, logger } from "./__probe_X2S4_lib2";
+afterEach(cleanup);
+const log = logger("o5_rebuild");
+const TD = "2026-08-19"; // 유예 종료 뒤 · 강남 · 서초 주택 2채 보유(3주택)
+const hs = () => [other("o1"), other("o2", { acquisitionDate: "2016-08-02", regionCode: R.mapo })];
+const C: [string, Record<string, unknown>][] = [
+  ["A 자가재건축 종전 2004-02-01(창 밖) · 완공 2011-09-01(창 안)", { acquisitionDate: "2011-09-01", sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: "2004-02-01" }],
+  ["A' 같은 사실 · 취득 경위 «일반 취득»으로 둠", { acquisitionDate: "2011-09-01" }],
+  ["B 자가재건축 종전 2010-05-01(창 안) · 완공 2014-03-10(창 밖)", { acquisitionDate: "2014-03-10", sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: "2010-05-01" }],
+  ["C 원조합원 종전 2004-02-01(창 밖) · 완공 2011-09-01(창 안)", { acquisitionDate: "2011-09-01", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2004-02-01" }],
+  ["D 원조합원 종전 2010-05-01(창 안) · 완공 2014-03-10(창 밖)", { acquisitionDate: "2014-03-10", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-05-01" }],
+  ["대조 매매 2004-02-01", { acquisitionDate: "2004-02-01" }],
+];
+it("cases", async () => {
+  for (const [n, a] of C) {
+    const f = calcForm({ td: TD, houses: hs(), asset: a, price: "900000000" }); const x = await runCalc(f);
+    log(`\n[${n}]\n  계산기 ⑧=${JSON.stringify(calcIssues(f))} body.houses양도행=${JSON.stringify((x.body?.houses ?? []).find((h: { id: string }) => h.id === "selling"))}\n  ${cs(x)}`);
+    if (x.r) {
+      const { container } = render(<TransferTaxResultView result={x.r} formData={f} onReset={vi.fn()} onBack={vi.fn()} />);
+      const t = container.textContent ?? "";
+      const hits = [...t.matchAll(/2009\.3\.1[56]|위기 취득|부칙 제14조|완공일|종전주택 취득일/g)].map((m) => t.slice(Math.max(0, m.index! - 60), m.index! + 110));
+      log(`  결과 화면 관련 문구 ${hits.length}건: ${JSON.stringify([...new Set(hits)])}`); cleanup();
+    }
+    const m = menuForm({ td: TD, houses: hs(), asset: a }); const y = await runMenu(m);
+    log(`  메뉴 ⑧=${JSON.stringify(menuIssues(m))} ${ms(y)}`);
+  }
+}, 60000);

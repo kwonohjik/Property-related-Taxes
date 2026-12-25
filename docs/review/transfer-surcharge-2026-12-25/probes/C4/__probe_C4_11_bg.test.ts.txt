@@ -1,0 +1,22 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { RH_ANSWERED_NO } from "./calc/_helpers/phrp-154-10-answer";
+import { APT, LAND, SUCC, OUT, brief, form, run, type J } from "./__probe_C4_lib";
+const BG: J = { transferType: "burdened_gift", bgDonorRelation: "lineal_descendant", bgValuationMode: "sangjeungbeop_market", bgMarketValueAtTransfer: "1500000000", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "400000000", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "600000000", rentalHousingException: RH_ANSWERED_NO };
+const S: J = { ...SUCC, redevSettlementAmount: "0", acquisitionDate: "2018-03-01", redevCompletionDate: "2020-03-01", bgActualAcquisitionTotal: "600000000" };
+const INH: J = { acquisitionCause: "inheritance", fixedAcquisitionPrice: "", publishedValueAtInheritance: "400000000" };
+const V: [string, string, J, number?, J?][] = [];
+for (const td of ["2026-03-02", "2026-07-01", "2027-03-01"]) for (const n of [1, 2]) {
+  V.push([`BG 주택`, td, BG, n], [`BG APT주택출자`, td, { ...APT, ...BG }, n], [`BG APT토지출자`, td, { ...LAND, ...BG, redevCompletionDate: "2020-03-01" }, n], [`BG APT승계`, td, { ...BG, ...S }, n]);
+}
+V.push(["BG 주택 2010매매", "2026-07-01", { ...BG, acquisitionDate: "2010-06-01" }, 1]);
+V.push(["BG 주택 상속2023", "2026-07-01", { ...BG, ...INH, acquisitionDate: "2023-01-02", inheritanceDate: "2023-01-02", decedentAcquisitionDate: "2000-01-01" }, 1]);
+V.push(["BG APT 2010종전", "2026-07-01", { ...APT, ...BG, acquisitionDate: "2010-06-01" }, 1]);
+V.push(["BG 입주권", "2026-03-02", { ...APT, ...BG, assetKind: "right_to_move_in", redevSubject: "right" }, 1]);
+it("bg", async () => {
+  const out: string[] = [];
+  for (const [nm, td, a, n, top] of V) { const o = await run(form(td, a, n ?? 1, top)); out.push(`## ${nm} ${td} ${(n ?? 1) + 1}주택 mode=${o.j?.data?.mode}\n   ${brief(o, 150)}`); }
+  writeFileSync(`${OUT}/11.txt`, out.join("\n"));
+}, 60000);

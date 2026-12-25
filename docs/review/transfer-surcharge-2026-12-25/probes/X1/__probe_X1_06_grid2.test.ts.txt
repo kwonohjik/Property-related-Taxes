@@ -1,0 +1,74 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { jform, row, right, calcForm, menu, single, multi, mixed, key, same, out, SEOCHO, post, type J } from "./__probe_X1_lib";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const PO = { regionCode: "4711110100", region: "non_capital" };
+const r1 = row("a"), r2 = row("b", { acquisitionDate: "2016-01-01" });
+const se = (o: J) => ({ sellingHouseExclusion: o });
+const cells: [string, J, J?][] = [];
+const add = (n: string, f: J, mx: J = {}) => cells.push([n, f, mx]);
+const gp = { contractDate: "2026-05-01", isLandPermitTarget: false, depositReceiptConfirmed: true };
+add("1+입주권 다목", jform({ transferDate: "2026-07-01", gracePeriod: gp, presaleRights: [right("p")] }));
+add("1+분양권 다목", jform({ transferDate: "2026-07-01", gracePeriod: gp, presaleRights: [right("p", { type: "presale_right" })] }));
+add("비1세대 다목", jform({ isOneHousehold: false, transferDate: "2026-07-01", gracePeriod: gp }, {}, [r1]));
+for (const a of ["yes", "no", "unknown"]) add(`1+입주권 2027 완화 ${a}`, jform({ transferDate: "2027-06-01", presaleRights: [right("p")] }, { surchargeReliefHouse: a }));
+add("1+2입주권 2027 완화 yes", jform({ transferDate: "2027-06-01", presaleRights: [right("p"), right("q")] }, { surchargeReliefHouse: "yes" }));
+add("완화 2028-12-31 yes 3채", jform({ transferDate: "2028-12-31" }, { surchargeReliefHouse: "yes" }, [r1, r2]));
+add("완화 2029 yes 3채", jform({ transferDate: "2029-01-01" }, { surchargeReliefHouse: "yes" }, [r1, r2]));
+add("완화 2026-05-10 신고yes", jform({ transferDate: "2026-05-10", filedFrom2027: "yes" }, { surchargeReliefHouse: "yes" }, [r1]));
+add("완화 2026-05-10 신고unk", jform({ transferDate: "2026-05-10", filedFrom2027: "unknown" }, { surchargeReliefHouse: "yes" }, [r1]));
+// 단기
+add("단기 1년미만", jform({ transferDate: "2026-09-01" }, { acquisitionDate: "2026-01-01" }, [r1]));
+add("단기 2년미만", jform({ transferDate: "2026-09-01" }, { acquisitionDate: "2025-01-01" }, [r1]));
+add("한시배제 창·2년미만", jform({ transferDate: "2026-05-09" }, { acquisitionDate: "2024-05-10" }, [r1]));
+add("한시배제 창·2년", jform({ transferDate: "2026-05-09" }, { acquisitionDate: "2024-05-09" }, [r1]));
+add("2020 양도 2채", jform({ transferDate: "2020-07-01" }, {}, [r1]));
+// 권리
+add("입주권 양도", jform({}, { assetKind: "right_to_move_in", redevApprovalDate: "2020-01-01" }, [r1]));
+add("재개발APT", jform({}, { assetKind: "redevelopment_apt", redevApprovalDate: "2016-01-01", redevCompletionDate: "2020-01-01", redevIsSuccessorMember: "no", redevSubject: "apt" }, [r1]));
+add("입주권 지방3억", jform({ presaleRights: [right("p", { ...PO, rightValue: "300000000", regionCriteria: "VALUE" })] }));
+add("입주권 지방3억+1", jform({ presaleRights: [right("p", { ...PO, rightValue: "300000001", regionCriteria: "VALUE" })] }));
+add("상속 입주권 공동", jform({ presaleRights: [right("p", { isInherited: true, inheritedDate: "2021-06-01", isCoInherited: true, isLargestCoInheritedShareholder: false, decedentHouseholdSeparate: true })] }));
+// 명부 특수
+add("공동상속 소수 행", jform({}, {}, [row("a", { isInherited: true, inheritedDate: "2018-01-01", acquisitionDate: "2018-01-01", isCoInherited: true, isLargestCoInheritedShareholder: false, decedentHouseholdSeparate: true })]));
+add("세컨드홈 2026 9억", jform({ transferDate: "2026-09-01" }, {}, [row("a", { regionCode: "4311125000", region: "non_capital", officialPrice: "900000000", isPopulationDeclineArea: true, populationAreaType: "decline", acquisitionOfficialPrice: "900000000", acquisitionDate: "2026-02-01", popDeclSoleAtAcquisition: "yes", popDeclAcquiredByGift: "no", popDeclPriorRight: "no" })]));
+add("보은 세컨드홈 2026", jform({ transferDate: "2026-09-01" }, {}, [row("a", { regionCode: "4372025021", region: "non_capital", officialPrice: "900000000", isPopulationDeclineArea: true, populationAreaType: "decline", acquisitionOfficialPrice: "900000000", acquisitionDate: "2026-02-01", popDeclSoleAtAcquisition: "yes", popDeclAcquiredByGift: "no", popDeclPriorRight: "no" })]));
+add("미분양 나목 행 7억", jform({}, {}, [row("a", { ...PO, officialPrice: "500000000", isUnsoldNewHouse: true, acquisitionPrice: "700000000", exclusiveArea: "85", acquisitionDate: "2026-03-01" })]));
+add("매매업 재고 행", jform({}, {}, [row("a", { isInventoryHouse: true, inventoryBusinessKind: "trading" })]));
+add("신축판매업 재고 행", jform({}, {}, [row("a", { isInventoryHouse: true, inventoryBusinessKind: "builder" })]));
+add("당일취득 행", jform({ transferDate: "2026-09-01" }, {}, [row("a", { acquisitionDate: "2026-09-01" })]));
+add("부득이 수도권밖 155⑧", jform({}, {}, [row("a", { ...PO, officialPrice: "500000000", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalUnresolved: true })]));
+add("임대행 의무기간 전", jform({}, {}, [row("a", { isLongTermRental: true, isRegisteredRental: true, businessRegistrationDate: "2022-02-01", rentalRegisteredDate: "2022-02-01", rentalRegistrationDate: "2022-02-01", rentalStartDate: "2022-02-01", rentalType: "E", rentalStartOfficialPrice: "500000000", rentIncreaseUnder5Pct: true, isApartment: false })]));
+add("99의4 제외행", jform({}, { acquisitionDate: "2015-01-01" }, [row("a", { ...PO, officialPrice: "200000000", countExclusion: { article: "rural_99_4" } })]));
+// 위기취득 경위
+add("위기 증여", jform({}, { acquisitionCause: "gift", acquisitionDate: "2010-06-01", donorAcquisitionDate: "2000-01-01", giftDonorHouseholdAtGift: "separate" }, [r1]));
+add("위기 증여 동일세대", jform({}, { acquisitionCause: "gift", acquisitionDate: "2010-06-01", donorAcquisitionDate: "2000-01-01", giftDonorHouseholdAtGift: "same" }, [r1]));
+add("위기 증여 미답", jform({}, { acquisitionCause: "gift", acquisitionDate: "2010-06-01", donorAcquisitionDate: "2000-01-01" }, [r1]));
+add("위기 상속", jform({}, { acquisitionCause: "inheritance", acquisitionDate: "2010-06-01", inheritanceStartDate: "2010-06-01", decedentAcquisitionDate: "2000-01-01" }, [r1]));
+add("위기 상속 동일세대", jform({}, { acquisitionCause: "inheritance", acquisitionDate: "2010-06-01", inheritanceStartDate: "2010-06-01", decedentAcquisitionDate: "2000-01-01", decedentSameHouseholdBeforeInheritance: true }, [r1]));
+add("위기 자가재건", jform({}, { acquisitionDate: "2020-01-01", sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: "2010-06-01" }, [r1]));
+// 겸용 9호
+const low = { mixedTransferHousingPrice: "50000000", mixedTransferCommercialBuildingPrice: "10000000", mixedTransferLandPricePerSqm: "100000", mixedAcqHousingPrice: "40000000", mixedAcqCommercialBuildingPrice: "9000000", mixedAcqLandPricePerSqm: "90000", mixedCommercialLocalStdPrice: "9000000" };
+for (const a of ["yes", "no", "unknown", undefined]) add(`겸용 9호 1억이하 정비 ${a}`, jform(se(a ? { redevelopmentZoneAnswer: a } : {}), { standardPriceAtTransfer: "68000000" }, [r1]), low);
+add("명부 없음 카운트1", jform({}, {}, []));
+it("grid2", async () => {
+  const L: string[] = [];
+  for (const [n, f, mx] of cells) {
+    try {
+      const cf = calcForm(f); const m = await menu(f), s = await single(cf), u = await multi(cf), x = f.transferDate >= "2022-01-01" && f.assets[0].assetKind === "housing" ? await mixed(cf, mx) : undefined;
+      const ok = same([m, s, u, ...(x ? [x] : [])]) && (m.tax === undefined || m.tax === s.tax) && s.tax === u.tax && (m.add ?? 0) === (s.add ?? 0) && (s.add ?? 0) === (u.add ?? 0) && (!x || x.st !== 200 || (x.add ?? 0) === (s.add ?? 0)) && [m, s, u, x].every((q) => !q || q.st === 200);
+      const g = (a: J) => a ? `${key(a)} add=${a.add ?? 0} ltd=${a.ltd} ex=${a.ex} tax=${a.tax}${a.err ? " ERR " + a.err : ""}` : "-";
+      const uq = (a?: string[]) => [...new Set(a ?? [])]; const sw = uq(s.warn), mw = uq(m.warn), xw = uq(x?.warn);
+      L.push(`${ok ? "OK " : "XX "} ${n}\n   M ${g(m)}${m.ve.length ? " VE:" + m.ve.join("|").slice(0, 400) : ""}\n   S ${g(s)}${s.is.length ? " IS:" + s.is.join("|").slice(0, 400) : ""}\n   U ${g(u)}\n   X ${g(x)}${x?.is.length ? " IS:" + x.is.join("|").slice(0, 300) : ""}\n   W S-notX: ${x?.st === 200 ? sw.filter((w) => !xw.includes(w)).map((w) => w.slice(0, 160)).join(" ¶ ") : "-"} || M-notS: ${mw.filter((w) => !sw.includes(w)).map((w) => w.slice(0, 160)).join(" ¶ ")}`);
+    } catch (e) { L.push(`EE  ${n} ${String(e).slice(0, 300)}`); }
+  }
+  // 겸용 12호 — 본문에 사실을 직접 실으면 엔진이 읽는가
+  const cf = calcForm(jform({}, { acquisitionDate: "2024-03-01" }, [r1])); const x = await mixed(cf);
+  const b = structuredClone(x.body); Object.assign(b.houses[0], { acquisitionPrice: 600000000, exclusiveArea: 60, completionDate: "2024-02-01", isApartment: false });
+  const y = await post(SINGLE as never, b); const e = y.json?.data?.result?.multiHouseSurcharge;
+  L.push(`겸용 12호 본문 직접: ${y.status} n${e?.effectiveHouseCount} ${e?.surchargeType} add=${y.json?.data?.result?.total?.surchargeAddon} tax=${y.json?.data?.result?.total?.totalPayable} (미전송: ${key(x)} add=${x.add} tax=${x.tax})`);
+  out("grid2", L.join("\n"));
+}, 100000);

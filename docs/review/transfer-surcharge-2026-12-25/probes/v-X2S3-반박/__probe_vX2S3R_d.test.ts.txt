@@ -1,0 +1,15 @@
+/** v-X2S3-반박 — 보충: 04 대조(§99의2 부적격 + 선언 → 고지 있음) · 07 짝(화성 열흘 고지 게이트 · 메뉴의 지구 문구) */
+import { it } from "vitest";
+import { calc, calcForm, cl, logger, menu, menuForm, other, R, strs, type J } from "./__probe_vX2S3R_lib";
+import { getReductionDefault } from "@/components/calc/transfer/UnifiedReductionPanel-defaults";
+const log = logger("d");
+it("보충", async () => {
+  const dec = { sellingHouseExclusion: { isTaxSpecialExemption: true } };
+  const hs = [other("h1", { acquisitionDate: "2010-07-05" }), other("h2", { acquisitionDate: "2016-02-22", regionCode: R.gwanak })];
+  const r992 = { ...getReductionDefault("unsold_99_2"), contractDate992: "2013-05-20", acquisitionPrice992: "570000000", exclusiveAreaSqm992: "109", meetsHouseTypeRequirement992: true, isNotRecontract992: true, hasConfirmationSeal992: false, standardPriceAtAcquisition992: "380000000", standardPriceAt5Years992: "470000000", standardPriceAtTransfer992: "760000000" } as J;
+  for (const f of [{}, dec] as J[]) { const x = await calc(calcForm({ td: "2021-09-14", price: "980000000", asset: { regionCode: R.songpa, fixedAcquisitionPrice: "570000000", acquisitionDate: "2013-08-12", standardPriceAtAcq: "380000000", reductions: [r992] }, houses: hs, form: f })); log(`[§99의2 부적격 · 선언=${!!f.sellingHouseExclusion}] ${cl(x, 420, /감면주택|선언/)}`); }
+  for (const acq of ["2011-08-09", "2014-08-11"]) for (const td of ["2020-06-23", "2020-07-08"]) { const o = { td, price: "870000000", asset: { regionCode: "4159510100", addressJibun: "경기도 화성시 병점구 진안동 31", acquisitionDate: acq, fixedAcquisitionPrice: "380000000", standardPriceAtTransfer: "540000000" }, houses: [other("h1", { acquisitionDate: "2006-10-02" })] };
+    const x = await calc(calcForm(o)); log(`[화성 ${td} · 취득 ${acq}] reg=${x.d.isRegulatedAtTransfer} rateExcluded=${x.d.rateSurchargeStatutoryExcluded} ${cl(x, 200, /화성/)} 화성 문구=${strs(x.r, /정정공고|제2020-877호|화성/).length}건`); }
+  for (const acq of ["2011-08-09"]) { const o = { td: "2020-02-12", price: "870000000", asset: { regionCode: "4128111100", addressJibun: "경기도 고양시 덕양구 삼송동 31", acquisitionDate: acq, fixedAcquisitionPrice: "380000000", standardPriceAtTransfer: "540000000" }, houses: [other("h1", { acquisitionDate: "2006-10-02" })], form: { isRegulatedArea: false } };
+    const y = await menu(menuForm(o)); log(`[메뉴 삼송동 미선택 · 취득 ${acq}] ⑧=${JSON.stringify(y.iss)} 지구 문구=${JSON.stringify(strs(y.dd, /지구/).map((s) => s.slice(0, 160)))}`); }
+}, 60000);

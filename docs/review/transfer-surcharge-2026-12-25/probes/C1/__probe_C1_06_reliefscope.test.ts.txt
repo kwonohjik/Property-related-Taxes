@@ -1,0 +1,28 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, issues, other, right, BUSAN, GANGNAM, type J } from "./__probe_C1_harness";
+import { surchargeReliefAssetIndexes } from "@/lib/calc/surcharge-relief-scope";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+it("grid", async () => {
+  const comps: Record<string, J> = {
+    h1: { n: 0 }, h2: { n: 1 }, h3: { n: 2 }, "h1r1": { n: 0, rights: [right("r1", { memberOrigin: "successor" })] }, "h1r1low": { n: 0, rights: [right("r1", { memberOrigin: "successor", region: "non_capital", rightValue: "200000000" })] },
+    "h2low": { houses: [other("h1", { region: "non_capital", regionCode: "4211010100", officialPrice: "200000000" })] },
+    "h2+low": { houses: [other("h1"), other("h2", { region: "non_capital", regionCode: "4211010100", officialPrice: "200000000" })] },
+    "h2after": { houses: [other("h1", { acquisitionDate: "2029-01-01" })] },
+    "r2020": { n: 0, rights: [right("r1", { type: "presale_right", acquisitionDate: "2020-06-01" })] },
+  };
+  const rows: string[] = [];
+  for (const [cn, c] of Object.entries(comps)) for (const [rn, rc] of [["강남", GANGNAM], ["부산", BUSAN], ["기흥", "4146310100"]] as const) for (const d of ["2026-05-10", "2026-07-01", "2026-12-31", "2027-06-01", "2028-12-31", "2029-01-01"]) for (const hh of [true, false]) {
+    const f = mk({ ...c, asset: { regionCode: rc, addressJibun: "x" }, form: { transferDate: d, isOneHousehold: hh } });
+    const q = surchargeReliefAssetIndexes(f).length > 0;
+    const x = await run(f);
+    const applied = x.r?.surchargeType?.startsWith?.("multi_house") ?? false;
+    const relief = !!x.r?.surchargeReliefReference;
+    if (applied !== q || relief !== (applied && d < "2029") ) rows.push(`${cn}/${rn}/${d}/hh=${hh}: 질문=${q} 중과=${applied} 병기=${relief} tax=${x.r?.calculatedTax ?? x.err} iss=${issues(f).length}`);
+  }
+  log("[GRID]\n" + rows.join("\n"));
+}, 60000);

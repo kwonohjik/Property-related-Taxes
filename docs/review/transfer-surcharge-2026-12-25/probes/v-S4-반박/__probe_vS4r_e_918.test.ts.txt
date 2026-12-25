@@ -1,0 +1,20 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync, appendFileSync } from "node:fs";
+import { form, run, sb, mb, rental, menuForm, menu, type J } from "./__probe_vS4r_lib4";
+import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+const O = "<scratchpad>/vS4r/e_918.txt"; writeFileSync(O, ""); const log = (s: string) => appendFileSync(O, s + "\n");
+const TOP: J = { contractTotalPrice: "1300000000" };
+const AS: J = { acquisitionDate: "2014-02-03", fixedAcquisitionPrice: "700000000", actualSalePrice: "1300000000", standardPriceAtTransfer: "900000000" };
+it("G2-05 918 선언 ↔ 주소·취득일", async () => {
+  for (const [n, code, acq, region] of [["성동(서울) 2019-06-03 취득", "1120010100", "2019-06-03", "capital"], ["성동 2018-09-13 취득(종전 규정)", "1120010100", "2018-09-13", "capital"], ["춘천(지정 이력 없음 추정)", "5111010100", "2019-06-03", "non_capital"], ["청주 상당 2019-06-03(당시 미지정)", "4311110100", "2019-06-03", "non_capital"]] as string[][]) {
+    log(`\n== ${n} 지역판정=${JSON.stringify(isRegulatedByBjdCode(code, acq))}`);
+    for (const [sn, s] of [["칩 끔", {}], ["칩 켬", { isExcluded918Rule: true }], ["칩+증빙", { isExcluded918Rule: true, hasContractDepositProof: true }]] as [string, J][]) {
+      const hs = [rental("r1", "E", "2019-07-01", { acquisitionDate: acq, regionCode: code, region, isApartment: false, rentalStartOfficialPrice: "280000000", officialPrice: "400000000", addressJibun: n, ...s })];
+      const o = await run(form("2028-03-10", hs, TOP, AS));
+      log(`${sn}: ${sb(o, 260)}`);
+      if (sn === "칩 끔") { const m = await menu(menuForm("2028-03-10", hs, TOP, AS)); log("   " + mb(m, 200) + ` 알림=${JSON.stringify((m.d?.notices ?? []).map((x: J) => String(x.message ?? x).slice(0, 120)))} 확인=${JSON.stringify(m.d?.confirmations ?? m.d?.needsConfirmation ?? null).slice(0, 300)}`); }
+    }
+  }
+});

@@ -1,0 +1,31 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, mk, issues, run, mixBrief, aggBrief, brief, logger, other, type J } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void HOUSE; void brief; void other;
+const warn = (r: J) => JSON.stringify([...(r.data?.aggregated?.warnings ?? []), ...(r.r?.warnings ?? []), ...(r.r?.breakdown?.warnings ?? [])].map((w: string) => String(w).slice(0, 230)));
+const log = logger("c3_i");
+const H = (o: J = {}) => HOUSE(1, { standardPriceAtTransfer: "900000000", buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, ...o });
+const CARD = (o: J = {}) => LAND(2, { landNature: "appurtenant", acquisitionArea: "200", transferArea: "200", actualSalePrice: "400000000", fixedAcquisitionPrice: "200000000", standardPriceAtTransfer: "200000000", ...o });
+it("부수토지 카드 × 중과 — 합쳐 입력한 단건과 대조", async () => {
+  let n = 0, diff = 0;
+  for (const td of ["2022-03-01", "2026-05-09", "2026-05-10", "2026-12-31", "2027-06-10", "2028-06-10", "2029-01-01"]) for (const cnt of [1, 2]) for (const relief of ["yes", "no"]) for (const [dl, d] of [["2014", "2014-01-01"], ["crisis", "2011-03-15"], ["1.5y", `${Number(td.slice(0, 4)) - 2}-12-31`]] as [string, string][]) {
+    if (td < "2026-05-10" && relief === "yes") continue;
+    if (d >= "2026-12-26") continue;
+    const f = { transferDate: td, filedFrom2027: "yes" };
+    const houses = Array.from({ length: cnt }, (_, i) => other(`h${i}`, { acquisitionDate: "2013-05-01" }));
+    const b = mk({ assets: [H({ acquisitionDate: d, surchargeReliefHouse: relief }), CARD({ acquisitionDate: d })], houses, form: f });
+    const s = mk({ asset: H({ acquisitionDate: d, surchargeReliefHouse: relief, actualSalePrice: "1400000000", fixedAcquisitionPrice: "700000000", acquisitionArea: "200", transferArea: "200" }), houses, form: f });
+    const [rb, rs] = [await run(b), await run(s)]; n++;
+    if (rb.err || rs.err) { log(`ERR ${td} ${cnt} ${relief} ${dl} B:${rb.err?.slice(0, 300)} S:${rs.err?.slice(0, 300)}`); continue; }
+    const ag = rb.data.aggregated; const same = ag.calculatedTax === rs.r.calculatedTax && ag.localIncomeTax === rs.r.localIncomeTax; if (!same) diff++;
+    const w = (ag.warnings ?? []).filter((x: string) => x.includes("부수토지 카드")).map((x: string) => x.slice(0, 260));
+    log(`${same ? "ok  " : "DIFF"} ${td} n${cnt} ${relief} ${dl} iss ${JSON.stringify(issues(b)).slice(0, 160)}|${JSON.stringify(issues(s)).slice(0, 160)} B ${ag.calculatedTax}/${ag.localIncomeTax} S ${rs.r.calculatedTax}/${rs.r.localIncomeTax} W ${JSON.stringify(w)}`);
+  }
+  log(`total=${n} diff=${diff}`);
+}, 55000);
+it("겸용 + 부수토지 카드", async () => {
+  const b = mk({ assets: [MIX(), CARD()] }); const rb = await run(b); log(`[mix+appurt] ${JSON.stringify(issues(b))} ${aggBrief(rb)}`);
+}, 50000);

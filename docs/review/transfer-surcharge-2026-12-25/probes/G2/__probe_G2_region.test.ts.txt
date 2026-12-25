@@ -1,0 +1,28 @@
+import { it } from "vitest";
+import fs from "node:fs";
+import { logger, OUT } from "./__probe_G2_lib";
+import { classifyRegionCriteriaByCode, classifyRegionCriteriaDetail } from "@/lib/tax-engine/multi-house-surcharge-region-criteria";
+import { populationDeclineLocationExcluded } from "@/lib/tax-engine/data/population-decline-areas";
+it("1호 지역기준·가액기준 — 법정동 전수", () => {
+  const log = logger("region");
+  const rows = fs.readFileSync(OUT + "code/full.tsv", "utf8").trim().split("\n").slice(1).map((l) => l.split("\t"));
+  const GW = new Set(["동구", "서구", "남구", "북구", "광산구"]);
+  const stat: Record<string, number> = {}; const bad = new Map<string, string[]>(); const badOld = new Map<string, string[]>(); const popbad = new Map<string, number>();
+  for (const [c, n, s] of rows) {
+    const t = n.split(" "); if (t.length < 2) continue; // 시·도만
+    const [sd, sgg] = t; if (c.endsWith("00000") && sd !== "세종특별자치시") continue; // 시군구 행
+    // 이름으로 독립 분류: 읍·면(그 아래 리 포함) 또는 광역시 군 또는 그 밖의 도 → VALUE
+    const eupmyeon = t.slice(1).some((x) => /[가-힣]{1,}(읍|면)$/.test(x) && x.length >= 2);
+    const gun = /군$/.test(sgg);
+    const metro = /^(서울특별시|인천광역시|경기도|부산광역시|대구광역시|광주광역시|대전광역시|울산광역시|세종특별자치시|인천직할시|부산직할시)$/.test(sd) || (sd === "전남광주통합특별시" && GW.has(sgg));
+    const exp = metro && !eupmyeon && !gun ? "REGION" : "VALUE";
+    const got = classifyRegionCriteriaByCode(c); const k = `${s} ${exp}`; stat[k] = (stat[k] ?? 0) + 1;
+    if (got !== exp) { const m = s === "존재" ? bad : badOld; const kk = `${sd} ${sgg} 기대${exp} 실제${got}/${classifyRegionCriteriaDetail(c).reason}`; (m.get(kk) ?? m.set(kk, []).get(kk)!).push(n + ":" + c); }
+    // 다·라목 소재지 제외: 광역시 자치구(통합특별시 자치구 포함)
+    if (s === "존재") { const isMetroGu = (/^(부산|대구|인천|대전|울산)광역시$/.test(sd) || (sd === "전남광주통합특별시" && GW.has(sgg))) && !gun; const ex = populationDeclineLocationExcluded(c, "interest", "2026-12-10"); if (isMetroGu !== (ex === "metro_district")) { const kk = `${sd} ${sgg} 자치구=${isMetroGu} 제외=${ex}`; popbad.set(kk, (popbad.get(kk) ?? 0) + 1); } }
+  }
+  log(JSON.stringify(stat)); log("현행 불일치 " + bad.size); for (const [k, v] of bad) log(`${k} ${v.length}건 예:${v.slice(0, 3)}`);
+  log("폐지 불일치 " + badOld.size); for (const [k, v] of badOld) log(`${k} ${v.length}건 예:${v.slice(0, 3)}`);
+  log("다·라목 소재지 제외 불일치"); for (const [k, v] of popbad) log(`${k} ${v}`);
+  for (const c of ["", "4", "41", "41590", "4159025000", "36110", "3611025000", "3611010100", "11680", "27720", "47720"]) log(`${c || "(빈)"} → ${JSON.stringify(classifyRegionCriteriaDetail(c))}`);
+}, 60000);

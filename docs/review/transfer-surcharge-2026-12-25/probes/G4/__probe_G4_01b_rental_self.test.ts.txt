@@ -1,0 +1,43 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, sb, mb, gen, rental, ltr, det, log, menuForm, menu, G, type J } from "./__probe_G4_lib";
+const go = async (label: string, td: string, hs: J[], top: J = {}, asset: J = {}, m = false) => { log(`${label} @${td} :: ` + sb(await run(form(td, hs, top, asset)), 130)); if (m) log("    " + mb(await menu(menuForm(td, hs, top, asset)), 130)); };
+const own = (o: J): J => ({ sellingHouseExclusion: { longTermRental: o } });
+const other = [gen("h1", { acquisitionDate: "2010-03-02" })];
+it("양도 주택 자신 — 말소·사목(부칙 제31083호 제4조①)", async () => {
+  log("== 양도 주택 자신이 가목 단기 4년 자동말소(2016-06-01 등록 · 2020-06-01 만료 → 2020-08-18 말소)");
+  const A = ltr("A", "2016-06-01", { isApartment: true, rentalCancelledDate: "2020-08-18", rentalCancellationReason: "auto" });
+  for (const td of ["2020-08-17", "2020-08-18", "2020-10-06", "2020-10-07", "2021-05-31", "2022-05-09"]) await go("가목 자동말소", td, other, own(A), {}, td === "2020-10-06");
+  log("== 사목 자진말소 2020-09-01(1/2 이상) — 소급 적용");
+  const S = ltr("G", "2016-06-01", { saMokBaseArticle: "가", rentalCancellationDate: "2020-09-01", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: true });
+  for (const td of ["2020-09-15", "2020-10-06", "2020-10-07", "2021-09-01"]) await go("사목", td, other, own(S));
+  await go("사목 말소 2020-08-17", "2020-10-07", other, own({ ...S, rentalCancellationDate: "2020-08-17" }));
+});
+it("10년·8년 경계 — 마·바목 의무기간", async () => {
+  log("== 마목 양도 주택 자신 · 등록 신청일로 8/10년 · 실제 8년 채움");
+  await go("마목 신청 2013-04-01(준공공 전환) 8년", "2021-05-31", other, own(ltr("E", "2013-04-01", { isApartment: true })));
+  for (const td of ["2021-04-01", "2022-05-09"]) await go("마목 2014-04-01 8년 미만/이상", td, other, own(ltr("E", "2014-04-01", { isApartment: true })));
+  await go("가목 5년 2017-05-01", "2022-04-30", other, own(ltr("A", "2017-05-01")));
+  await go("가목 5년 2017-05-01", "2022-05-02", other, own(ltr("A", "2017-05-01")));
+  await go("가목 5년 2017-05-01", "2022-04-29", other, own(ltr("A", "2017-05-01")));
+});
+it("3호 감면대상장기임대", async () => {
+  log("== 3호 §97 등 5년 임대 국민주택 — 양도일 격자(전 구간 존재 · 후단 2020.8.18.? 아파트 기한)");
+  const T = (o: J = {}) => gen("h1", { acquisitionDate: "1998-03-02", isTaxIncentiveRental: true, isTaxIncentiveRentalPurchase: true, taxIncentiveRentalRegistrationType: "other", rentalStartDate: "1998-06-01", rentalPeriodYears: "10", isNationalSizeHousing: true, isApartment: true, ...o });
+  for (const td of ["2018-04-01", "2020-08-17", "2021-05-31", "2022-05-09"]) await go("3호 다른 주택(일반주택 양도)", td, [T()], {}, {}, td === "2021-05-31");
+  await go("3호 매입 단기 아파트", "2021-05-31", [T({ taxIncentiveRentalRegistrationType: "short_term" })]);
+});
+it("⑳ 형제 — 2020.7.11.~10.6. 거주주택", async () => {
+  log("== §155⑳ 거주주택 비과세 · 명부 임대 마목 · 신청 2020-07-20 아파트");
+  const { makeDefaultRentalUnit } = await import("@/lib/stores/calc-wizard-asset-factory");
+  const { form: F } = await import("./__probe_G4_lib");
+  const unit = (d: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: "u0", regionCode: G, businessRegistrationDate: d, rentalRegistrationDate: d, rentalRegisteredDate: d, standardPriceAtRentalStart: "500000000", rentalInputMode: "direct", rentalMonths: "1", requirementsConfirmed: true, ...o });
+  const card = (td: string, u: J): J => ({ residencePeriodMonthsAsset: "60", acquisitionDate: "2010-01-04", rentalHousingException: { ...F(td, []).assets[0].rentalHousingException, applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: [u] } });
+  for (const [n, u] of [["비아파트 7-20", unit("2020-07-20")], ["아파트 7-20", unit("2020-07-20", { isApartment: true })], ["아파트 7-10", unit("2020-07-10", { isApartment: true })]] as [string, J][])
+    for (const td of ["2020-08-31", "2020-10-06", "2020-10-07"]) {
+      const o = await run(form(td, [], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true }, card(td, u)));
+      log(`⑳ ${n} @${td} :: ⑳${o.r.rentalHousingExceptionDetail?.applied} ` + sb(o, 200) + " 사유 " + JSON.stringify(o.r.rentalHousingExceptionDetail ?? {}).slice(0, 700));
+    }
+  void rental; void det;
+});
