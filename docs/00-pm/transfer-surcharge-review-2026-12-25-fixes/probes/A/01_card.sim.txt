@@ -1,0 +1,78 @@
+== 기본
+  ⑧ []
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=582510000 tot=640761000
+  모사(카드) n=2 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=582510000 tot=640761000
+  명부대조   ⑧[] n=2 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=582510000 tot=640761000
+  메뉴(카드) n=2 t=multi_house_2 app=true sus=false xr=[] exc=[]
+== 상속 5년 내(별도세대)
+  ⑧ []
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=false cr=- xr=[inherited_house_5years] exc=[] ex=false calc=357810000 tot=393591000
+  모사(카드) n=2 t=undefined app=undefined sus=false cr=- xr=[inherited_house_5years] exc=[] ex=false calc=357810000 tot=393591000
+  명부대조   ⑧[] n=2 t=undefined app=undefined sus=false cr=- xr=[inherited_house_5years] exc=[] ex=false calc=357810000 tot=393591000
+  메뉴(카드) n=2 t=none app=false sus=false xr=[inherited_house_5years] exc=[]
+== 어린이집
+  ⑧ []
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=290610000 tot=319671000
+  모사(카드) n=2 t=undefined app=undefined sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=290610000 tot=319671000
+  명부대조   ⑧[] n=2 t=undefined app=undefined sus=false cr=- xr=[daycare_center_5years] exc=[] ex=false calc=290610000 tot=319671000
+  메뉴(카드) n=2 t=none app=false sus=false xr=[daycare_center_5years] exc=[]
+== 사원용
+  ⑧ []
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=false cr=- xr=[employee_housing_10years] exc=[] ex=false calc=290610000 tot=319671000
+  모사(카드) n=2 t=undefined app=undefined sus=false cr=- xr=[employee_housing_10years] exc=[] ex=false calc=290610000 tot=319671000
+  명부대조   ⑧[] n=2 t=undefined app=undefined sus=false cr=- xr=[employee_housing_10years] exc=[] ex=false calc=290610000 tot=319671000
+  메뉴(카드) n=2 t=none app=false sus=false xr=[employee_housing_10years] exc=[]
+== 저당권 실행
+  ⑧ []
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=false cr=- xr=[mortgage_execution_3years] exc=[] ex=false calc=383010000 tot=421311000
+  모사(카드) n=2 t=undefined app=undefined sus=false cr=- xr=[mortgage_execution_3years] exc=[] ex=false calc=383010000 tot=421311000
+  명부대조   ⑧[] n=2 t=undefined app=undefined sus=false cr=- xr=[mortgage_execution_3years] exc=[] ex=false calc=383010000 tot=421311000
+  메뉴(카드) n=2 t=none app=false sus=false xr=[mortgage_execution_3years] exc=[]
+== 위기취득 2010-06-01 증여(동일세대)
+  ⑧ ["donorAcquisitionDate:자산: 증여받은 주택이면 증여자 취득일을 입력하세요."]
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=false cr=true xr=[] exc=[] ex=false calc=383010000 tot=421311000
+  모사(카드) n=2 t=undefined app=undefined sus=false cr=true xr=[] exc=[] ex=false calc=383010000 tot=421311000
+  명부대조   ⑧["donorAcquisitionDate:자산: 증여받은 주택이면 증여자 취득일을 입력하세요."] n=2 t=undefined app=undefined sus=false cr=true xr=[] exc=[] ex=false calc=383010000 tot=421311000
+  메뉴(카드) n=2 t=multi_house_2 app=false sus=false xr=[] exc=[]
+== 다목 경과조치
+  ⑧ []
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=true cr=- xr=[] exc=[] ex=false calc=290610000 tot=319671000
+  모사(카드) n=2 t=undefined app=undefined sus=true cr=- xr=[] exc=[] ex=false calc=290610000 tot=319671000
+  명부대조   ⑧[] n=2 t=undefined app=undefined sus=true cr=- xr=[] exc=[] ex=false calc=290610000 tot=319671000
+  메뉴(카드) n=2 t=multi_house_2 app=false sus=true xr=[] exc=[]
+== 9호 기준시가 9천만(정비구역 미답)
+  ⑧ ["sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을 고르세요 (소득세법 시행령 §167의10①9호 단서)"]
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=false cr=- xr=[low_price_two_house] exc=[] ex=false calc=290610000 tot=319671000
+  모사(카드) n=2 t=undefined app=undefined sus=false cr=- xr=[low_price_two_house] exc=[] ex=false calc=290610000 tot=319671000
+  명부대조   ⑧["sellingHouseExclusion.redevelopmentZoneAnswer:양도 주택이 정비구역·사업시행구역에 소재하는지 답하세요 — 모르면 「모름」을 고르세요 (소득세법 시행령 §167의10①9호 단서)"] n=2 t=undefined app=undefined sus=false cr=- xr=[low_price_two_house] exc=[] ex=false calc=290610000 tot=319671000
+  메뉴(카드) n=2 t=none app=false sus=false xr=[low_price_two_house] exc=[]
+== 9호 기준시가 9천만(정비구역 예)
+  ⑧ []
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=582510000 tot=640761000
+  모사(카드) n=2 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=582510000 tot=640761000
+  명부대조   ⑧[] n=2 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=582510000 tot=640761000
+  메뉴(카드) n=2 t=multi_house_2 app=true sus=false xr=[] exc=[]
+== 완화 2027-06-01
+  ⑧ []
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=582510000 tot=640761000
+  모사(카드) n=2 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=582510000 tot=640761000
+  명부대조   ⑧[] n=2 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=582510000 tot=640761000
+  메뉴(카드) n=2 t=multi_house_2 app=true sus=false xr=[] exc=[]
+== 거주 24개월·⑳성립
+  ⑧ []
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=20085000 tot=22093500
+  모사(카드) n=2 t=undefined app=undefined sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=false calc=20085000 tot=22093500
+  명부대조   ⑧[] n=2 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=582510000 tot=640761000
+  메뉴(카드) n=2 t=none app=false sus=false xr=[long_term_rental_residence] exc=[]
+== 거주 24개월·12억 이하
+  ⑧ []
+  현재(카드) houses=1 n=2 t=undefined app=undefined sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=true calc=0 tot=0
+  모사(카드) n=2 t=undefined app=undefined sus=false cr=- xr=[long_term_rental_residence] exc=[] ex=true calc=0 tot=0
+  명부대조   ⑧[] n=2 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=272560000 tot=299816000
+  메뉴(카드) n=2 t=none app=false sus=false xr=[long_term_rental_residence] exc=[]
+== 카드 2호
+  ⑧ []
+  현재(카드) houses=1 n=3 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=682260000 tot=750486000
+  모사(카드) n=3 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=682260000 tot=750486000
+  명부대조   ⑧[] n=3 t=undefined app=undefined sus=false cr=- xr=[] exc=[] ex=false calc=682260000 tot=750486000
+  메뉴(카드) n=3 t=multi_house_3plus app=true sus=false xr=[] exc=[]

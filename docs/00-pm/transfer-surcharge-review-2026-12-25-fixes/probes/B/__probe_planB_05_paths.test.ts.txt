@@ -1,0 +1,36 @@
+/** 계획 B probe 05 — 경로 확인: SR-112(연혁 고지가 재개발 완공APT·겸용·다건 경로에 닿는가) · SR-132(나) · SR-143(재개발) · SR-134(재개발 N8 시료의 다주택 여부) · SR-47(취득세 쪽 분류). 고치기 전 관측 기록. */
+import { it } from "vitest";
+import { D, mk as redevMk, rates } from "./calc/_helpers/redev-surcharge-engine";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { classifyPopulationDeclineArea, populationDeclineLocationExcluded, taxFilteredPopulationDeclineDesignation } from "@/lib/tax-engine/data/population-decline-areas";
+import { SEC104_6_THREE_HOUSE_UNSUPPORTED_NOTICE } from "@/lib/tax-engine/transfer-tax-rate-era-notice";
+import { baseTransferInput } from "./tax-engine/_helpers/mock-rates";
+import { logger, type J } from "./__probe_planB_lib";
+const log = logger("05_paths");
+const has = (r: J) => (r.warnings ?? []).includes(SEC104_6_THREE_HOUSE_UNSUPPORTED_NOTICE);
+const stepOf = (r: J) => (r.steps ?? []).find((s: J) => s.label === "산출세액");
+it("SR-112 — 기존 2009 고지(같은 함수)가 닿는 경로", () => {
+  const h = calculateTransferTax(baseTransferInput({ transferDate: D("2009-02-01"), acquisitionDate: D("2003-01-01"), householdHousingCount: 3, transferPrice: 800_000_000, acquisitionPrice: 300_000_000, isOneHousehold: true } as J), rates);
+  log(`일반 주택 2009-02-01 3주택 고지=${has(h)}`);
+  const re = calculateTransferTax(redevMk("house", { acq: "2000-01-01", approval: "2004-01-01", completion: "2007-06-01", transfer: "2009-02-01", roster: false }), rates);
+  log(`재개발 완공APT 2009-02-01 3주택 고지=${has(re)} · 산출=${re.calculatedTax}`);
+  const re17 = calculateTransferTax(redevMk("house", { acq: "2000-01-01", approval: "2010-01-01", completion: "2014-06-01", transfer: "2017-12-31" }), rates);
+  log(`재개발 완공APT 2017-12-31 3주택 경고=${JSON.stringify((re17.warnings ?? []).map((w) => w.slice(0, 80)))} · 산출=${re17.calculatedTax} evaluation=${re17.multiHouseSurchargeEvaluation == null ? "null" : "있음"}`);
+});
+it("SR-132(나) — 재개발 완공APT 산출세액 단계", () => {
+  const r = calculateTransferTax(redevMk("house", { acq: "2003-01-01", approval: "2017-06-01", completion: "2020-06-01", transfer: "2026-12-01" }), rates);
+  const s = stepOf(r);
+  log(`재개발 중과: rateClause=${r.rateClause} surchargeRate=${r.surchargeRate} applied=${r.appliedRate} 산출=${r.calculatedTax} | ${s?.formula} | ${s?.legalBasis}`);
+});
+it("SR-134 — redev-apt N8·N8b 시료의 후보 호", () => {
+  const base = redevMk("land", { acq: "2013-03-01", completion: "2024-06-01", transfer: "2025-03-04", hh: true, roster: false });
+  const r = calculateTransferTax({ ...base, isRegulatedArea: false, wasRegulatedAtAcquisition: false, householdHousingCount: 1 }, rates);
+  log(`N8: rateClause=${r.rateClause} candidates=${JSON.stringify((r as J).candidateClauses ?? null)} surchargeShortTermClause=${(r as J).surchargeShortTermClause} note=${r.shortTermNote}`);
+  const w = calculateTransferTax(redevMk("land", { acq: "2013-03-01", completion: "2024-06-01", transfer: "2025-12-01", hh: false }), rates);
+  log(`R20-L5n 중과 승: rateClause=${w.rateClause} note=${w.shortTermNote} surchargeShortTermClause=${(w as J).surchargeShortTermClause}`);
+});
+it("SR-47 — 취득세가 쓰는 분류: 광주 자치구 현행·옛 코드", () => {
+  for (const c of ["12210", "12240", "12270", "12300", "12330", "29110", "29140", "29155", "29170", "29200", "12790", "46820"])
+    for (const at of ["2026-01-02", "2026-08-01"])
+      log(`${c} ${at}: kind=${classifyPopulationDeclineArea(c, at).kind} filtered=${JSON.stringify(taxFilteredPopulationDeclineDesignation(c, at))} excl(interest)=${populationDeclineLocationExcluded(c, "interest", at)} excl(decline)=${populationDeclineLocationExcluded(c, "decline", at)}`);
+});

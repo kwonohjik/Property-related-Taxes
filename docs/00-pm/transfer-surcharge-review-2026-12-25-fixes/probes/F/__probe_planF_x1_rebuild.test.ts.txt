@@ -1,0 +1,54 @@
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUTF = "<scratchpad>/F/x1.txt";
+import { describe, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "./tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { houseRow, allIssues } from "./calc/_helpers/redev-one-house-route";
+import { runSingle } from "./calc/_helpers/single-multi-route-parity";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates()); });
+const row = (id: string, o: object = {}) => houseRow(id, "2008-01-01", { region: "capital", regionCode: "1165010100", officialPrice: "800000000", ...o } as never);
+const inhSame = (d: string, same: boolean) => ({ acquisitionCause: "inheritance", fixedAcquisitionPrice: "", inheritanceValuationMode: "auto", inheritanceAssetKind: "house_individual", publishedValueAtInheritance: "300000000", inheritanceStartDate: d, acquisitionDate: d, decedentAcquisitionDate: "1995-01-01", decedentSameHouseholdBeforeInheritance: same, ...(same ? { decedentCohabitationHoldingStartDate: "1996-01-01" } : {}) });
+const giftA = (d: string, o: object = {}) => ({ acquisitionCause: "gift", fixedAcquisitionPrice: "300000000", acquisitionDate: d, landAcquisitionDate: d, donorAcquisitionDate: "1995-01-01", giftDonorRelation: "spouse", giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "1996-01-01", ...o });
+function form(assetOver: Record<string, unknown>, houses: ReturnType<typeof houseRow>[], o: Record<string, unknown> = {}): TransferFormData {
+  const asset = { ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2010-06-01", landAcquisitionDate: "2010-06-01", fixedAcquisitionPrice: "300000000", actualSalePrice: "900000000",
+    addressJibun: "서울특별시 강남구 역삼동 1-1", regionCode: "1168010100", standardPriceAtTransfer: "600000000", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", directExpenses: "0", ...assetOver };
+  return { ...createDefaultTransferFormData(), assets: [asset], transferDate: "2026-06-01", filingDate: "2026-08-31", contractTotalPrice: "900000000", isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true,
+    wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true, houses, presaleRights: [], householdNoPresaleRightsConfirmed: true, householdHousingCount: String(houses.length + 1), ...o } as unknown as TransferFormData;
+}
+describe("x1", () => {
+  it("self rebuild x gift/inherit, dates differ", async () => {
+    writeFileSync(OUTF, "");
+    const SR = (e: string) => ({ sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: e });
+    const OM = (e: string) => ({ sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: e });
+    const cases: [string, TransferFormData][] = [
+      ["SR gift row2011-09-01 exist2010-02-01", form(giftA("2011-09-01", SR("2010-02-01")), [row("a")])],
+      ["SR gift row2014-03-10 exist2010-05-01", form(giftA("2014-03-10", SR("2010-05-01")), [row("a")])],
+      ["SR gift row2011-09-01 exist2004-02-01", form(giftA("2011-09-01", SR("2004-02-01")), [row("a")])],
+      ["SR inh  row2011-09-01 exist2010-02-01", form({ ...inhSame("2011-09-01", true), ...SR("2010-02-01") }, [row("a")])],
+      ["SR inh  row=exist 2010-02-01", form({ ...inhSame("2010-02-01", true), ...SR("2010-02-01") }, [row("a")])],
+      ["SR purchase row2011-09-01 exist2010-02-01", form({ acquisitionDate: "2011-09-01", landAcquisitionDate: "2011-09-01", ...SR("2010-02-01") }, [row("a")])],
+      ["OM gift row2019-06-01 exist2010-02-01", form(giftA("2019-06-01", OM("2010-02-01")), [row("a")])],
+      ["OM inh  row2019-06-01(inhDate same) exist2010-02-01", form({ ...inhSame("2019-06-01", true), ...OM("2010-02-01") }, [row("a")])],
+      ["SR gift NO-unanswered row2014-03-10 exist2010-05-01", form(giftA("2014-03-10", { giftSameHousehold: "no", ...SR("2010-05-01") }), [row("a")])],
+      ["SR gift NO-unanswered row2011-09-01 exist2010-02-01", form(giftA("2011-09-01", { giftSameHousehold: "no", ...SR("2010-02-01") }), [row("a")])],
+      ["OM gift NO-unanswered row=exist 2010-02-01", form(giftA("2010-02-01", { giftSameHousehold: "no", ...OM("2010-02-01") }), [row("a")])],
+      ["OM gift NO-unanswered row2019-06-01 exist2010-02-01", form(giftA("2019-06-01", { giftSameHousehold: "no", ...OM("2010-02-01") }), [row("a")])],
+    ];
+    for (const [n, f] of cases) {
+      const iss = allIssues(f).map((i) => i.message.slice(0, 100));
+      const o = await runSingle(f); const r = o.r as any; const ev = r?.multiHouseSurchargeEvaluation;
+      appendFileSync(OUTF, "\n" + JSON.stringify({ n, status: o.status, err: o.status !== 200 ? JSON.stringify(o.json).slice(0, 300) : undefined, tax: r?.totalTax, rate: r?.appliedRate, sr: r?.surchargeRate, app: ev?.surchargeApplicable, stat: ev?.rateSurchargeStatutoryExcluded, crisis: ev?.crisisAcquisition, bar: ev?.crisisOriginBar?.kind ?? r?.crisisOriginBar?.kind, iss }));
+    }
+  }, 58_000);
+});

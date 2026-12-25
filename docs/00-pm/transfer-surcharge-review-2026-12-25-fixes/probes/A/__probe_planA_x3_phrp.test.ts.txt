@@ -1,0 +1,84 @@
+/** 묶음 A 계획서 probe — 화면 폼 → ⑧ → ④ → ⑫ → ⑭ route → 엔진 (계산기·판정 메뉴). 저장소 소스는 읽기만 한다. */
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync, appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { buildHousesPayload } from "@/lib/calc/transfer-tax-api-houses";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset, makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type J = any;
+const OUTDIR = process.env.PLAN_A_OUT ?? "/tmp/";
+const mkLog = (n: string) => { const p = OUTDIR + n + ".txt"; writeFileSync(p, ""); return (s: string) => appendFileSync(p, s + "\n"); };
+const GN = "1168010100", SC = "1165010100";
+const row = (id: string, o: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: SC, ...o });
+const right = (id: string, o: J = {}): J => ({ id, type: "redevelopment_right", memberOrigin: "successor", acquisitionDate: "2018-06-01", region: "capital", regionCriteria: "REGION", regionCode: SC, rightValue: "900,000,000", ...o });
+const RHE = makeDefaultAsset(1).rentalHousingException as J;
+const unit = (id: string, o: J = {}): J => ({ ...makeDefaultRentalUnit(), unitId: id, regionCode: SC, businessRegistrationDate: "2021-11-01", rentalRegistrationDate: "2021-11-01", rentalRegisteredDate: "2021-11-01", rentalCategory: "long_general", isApartment: false, standardPriceAtRentalStart: "250000000", rentalInputMode: "direct", rentalMonths: "54", requirementsConfirmed: true, isExcluded918Rule: true, ...o });
+const card = (n = 1, o: J = {}): J => ({ rentalHousingException: { ...RHE, applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: Array.from({ length: n }, (_, i) => unit("u" + i, o)) } });
+const BASE = { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2015-01-01", regionCode: GN, addressJibun: "서울특별시 강남구 역삼동 1", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", fixedAcquisitionPrice: "500000000", standardPriceAtTransfer: "900000000" };
+const mkCalc = (o: J = {}): TransferFormData => {
+  const houses = o.houses ?? [], rights = o.rights ?? [], price = o.price ?? "1500000000";
+  const assets = o.assets ?? [{ ...makeDefaultAsset(1), ...BASE, actualSalePrice: price, ...(o.asset ?? {}) }];
+  return { ...createDefaultTransferFormData(), transferDate: o.td ?? "2026-07-01", filingDate: "", contractTotalPrice: price, isOneHousehold: true, householdHousingCount: String(houses.length + 1),
+    isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true, houses, presaleRights: rights,
+    householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: rights.length === 0, bundledSaleMode: "actual", ...(o.form ?? {}), assets } as unknown as TransferFormData;
+};
+const mkMenu = (o: J = {}): OneHouseJudgmentFormData => {
+  const b = createInitialOneHouseJudgmentForm();
+  return { ...b, transferDate: o.td ?? "2026-07-01", contractTotalPrice: o.price ?? "1500000000", isOneHousehold: true, houses: o.houses ?? [], presaleRights: o.rights ?? [], ...(o.form ?? {}),
+    assets: [{ ...b.assets[0], ...BASE, ...(o.asset ?? {}) }] } as unknown as OneHouseJudgmentFormData;
+};
+const iss = (f: TransferFormData): string[] => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).filter((i: J) => i.severity !== "warning").map((i: J) => `${i.field}:${String(i.message).slice(0, 110)}`); } catch (e) { return [`ERR:${String(e).slice(0, 90)}`]; } });
+const missM = (f: OneHouseJudgmentFormData): string[] => (validateAllSurchargeSteps(f) as J[]).filter((e) => e.severity === "error").map((e) => `${e.field}:${String(e.message).slice(0, 110)}`);
+const post = async (fn: J, url: string, body: unknown) => { const r = await fn(new NextRequest("http://localhost" + url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })); return { status: r.status as number, json: (await r.json()) as J }; };
+const runC = async (f: TransferFormData, mut?: (b: J) => void): Promise<J> => {
+  let body: J; try { body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))); } catch (e) { return { err: "④ " + String(e).slice(0, 200) }; }
+  mut?.(body);
+  const { status, json } = await post(SINGLE, "/api/calc/transfer", body);
+  return status === 200 ? { body, data: json.data, r: json.data.result ?? json.data.aggregated ?? json.data } : { body, err: status + " " + JSON.stringify(json).slice(0, 500) };
+};
+const runM = async (f: OneHouseJudgmentFormData, mut?: (b: J) => void, sim?: J): Promise<J> => {
+  const body = JSON.parse(JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), ...(sim ? { simulation: sim } : {}) })); mut?.(body);
+  const { status, json } = await post(MENU, "/api/calc/multi-house-surcharge-judgment", body);
+  return status === 200 ? { body, d: json.data } : { body, err: status + " " + JSON.stringify(json).slice(0, 400) };
+};
+/** 수정 후 모사 — 카드만 세대에 판정 메뉴와 같은 양도 주택 행을 더한다 */
+const injectSelling = (f: TransferFormData, extra: J = {}) => (b: J) => { b.houses = JSON.parse(JSON.stringify(buildHousesPayload(f.assets[0], f.houses, f.presaleRights.length, f.sellingHouseExclusion, f.transferDate, { includeSellingWithoutRoster: true, originQuestionOpen: () => false }))); b.sellingHouseId = "selling"; Object.assign(b, extra); };
+const evalOf = (r: J): J => r?.multiHouseSurchargeDetail ?? r?.multiHouseSurchargeEvaluation ?? r?.multiHouseSurcharge ?? {};
+const sc = (x: J, wl = 0): string => {
+  if (x.err) return "ERR " + x.err;
+  const r = x.r, d = evalOf(r), t = r.total;
+  const W = [...new Set([...(r.warnings ?? []), ...(d.warnings ?? [])])] as string[];
+  if (x.data?.aggregated) return `agg tax=${r.calculatedTax} det=${r.determinedTax} tot=${r.totalTax} :: ${(r.properties ?? []).map((p: J) => `${String(p.propertyId).slice(0, 12)}[${p.surchargeType ?? "-"} +${p.surchargeRate} n${evalOf(p).effectiveHouseCount} xr:${(evalOf(p).exclusionReasons ?? []).map((e: J) => e.type)}]`).join(" ")}`;
+  return `n=${d.effectiveHouseCount} t=${d.surchargeType} app=${d.surchargeApplicable} sus=${d.isSurchargeSuspended ?? r.isSurchargeSuspended} cr=${d.rateSurchargeStatutoryExcluded ?? "-"} xr=[${(d.exclusionReasons ?? []).map((e: J) => e.type)}] exc=${JSON.stringify((d.excludedHouses ?? []).map((e: J) => `${e.houseId}:${e.reason}`))} ex=${r.isExempt ?? r.housingPart?.isExempt} calc=${t ? t.transferTax : r.calculatedTax} tot=${t ? t.totalTax ?? (t.transferTax + (t.localTax ?? 0)) : r.totalTax}${wl ? "\n      W:" + W.map((w) => w.slice(0, wl)).join("\n      W:") : ""}`;
+};
+const sm = (x: J, wl = 0): string => { if (x.err) return "ERR " + x.err; const h = x.d.headline?.result; return `n=${h?.effectiveHouseCount} t=${h?.surchargeType} app=${h?.surchargeApplicable} sus=${h?.isSurchargeSuspended} xr=[${(h?.exclusionReasons ?? []).map((e: J) => e.type)}] exc=${JSON.stringify((h?.excludedHouses ?? []).map((e: J) => `${e.houseId}:${e.reason}`))}${wl ? "\n      W:" + (h?.warnings ?? []).map((w: string) => w.slice(0, wl)).join("\n      W:") : ""}`; };
+void [runM, sm, missM, right, withIdentityHousingBuildingStdOnForm, injectSelling, mkMenu, iss, describe];
+const log = mkLog("x3_phrp");
+describe("교차 검토 x3", () => {
+  it("SR-10 — 시나리오 B(직전거주주택보유주택) 카드만 세대에 양도 행을 실으면", async () => {
+    const B = (o: J = {}) => { const c = card(1, { isExcluded918Rule: false }); Object.assign(c.rentalHousingException, { scenario: "B", priorResidenceTransferDate: "2020-05-01", standardPriceAtAcquisitionForPhrp: "400000000", standardPriceAtPriorTransfer: "600000000", standardPriceAtTransferForPhrp: "900000000", ...o }); return c; };
+    for (const [n, c] of [
+      ["B 거주 24", { asset: { residencePeriodMonthsAsset: "24", ...B() } }],
+      ["B 거주 24 · 12억 이하", { asset: { residencePeriodMonthsAsset: "24", ...B() }, price: "1000000000" }],
+      ["B 거주 0(불성립)", { asset: { ...B() } }],
+      ["B 거주 24 + 어린이집", { asset: { residencePeriodMonthsAsset: "24", ...B() }, form: { sellingHouseExclusion: { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true } } }],
+      ["A 성립 + 어린이집", { asset: { residencePeriodMonthsAsset: "24", ...card(1, { isExcluded918Rule: false }) }, form: { sellingHouseExclusion: { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true } } }],
+    ] as [string, J][]) {
+      const f = mkCalc(c);
+      const now = await runC(f), fix = await runC(f, injectSelling(f));
+      log(`== ${n}\n  ⑧ ${JSON.stringify(iss(f)).slice(0, 300)}\n  현재 houses=${now.body?.houses?.length ?? 0} ${sc(now, 90)}\n  주입 ${sc(fix, 90)}`);
+    }
+  }, 55_000);
+});

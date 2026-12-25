@@ -1,0 +1,48 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { runSingle } from "./calc/_helpers/single-multi-route-parity";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { computeAutoPriorPaid } from "@/lib/calc/multi-prior-filed";
+import { mk, row, show, settings, out, prog, type J } from "./__probe_planE_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const rC = () => row("C", "2015-01-01"), rD = () => row("D", "2016-01-01");
+const issues = (f: J) => [0, 1, 2, 3, 4, 5, 6].flatMap((s) => { try { return collectStepIssues(s, f); } catch { return []; } }).map((i: J) => `${i.field}:${String(i.message).slice(0, 80)}`);
+async function one(file: string, label: string, f: J) {
+  const s = await runSingle(f); const r = s.r as J; const a = r.amendmentDetail as J;
+  out(file, { label, status: s.status, err: s.status === 200 ? undefined : s.json, issues: issues(f), base: r.taxBase, det: r.determinedTax, rate: r.appliedRate, sur: r.surchargeRate, excl: r.rateSurchargeStatutoryExcluded, local: r.localIncomeTax, localDetail: !!r.localIncomeTaxDetail, total: r.totalTax, ref: r.surchargeReliefReference, warn: (r.warnings ?? []).map((w: string) => w.slice(0, 140)), notices: (r.lawChangeNotices ?? []).map((n: J) => [n.id, n.text, n.legalBasis]),
+    amend: a && { add: a.additionalTax ?? a.additionalIncomeTax, addLocal: a.additionalLocalIncomeTax, refund: a.refundTax, refundLocal: a.refundLocalIncomeTax, steps: a.steps?.filter((x: J) => /지방/.test(x.label)).map((x: J) => [x.label, x.formula, x.amount]) } });
+}
+const A = (acq: string, td: string, h: J[], over: J = {}, asset: J = {}) => mk("A", acq, td, "1000000000", "500000000", h, over, asset);
+it("SR-58 위기취득 지방소득세", async () => {
+  for (const [acq, h] of [["2010-06-01", [rC()]], ["2010-06-01", [rC(), rD()]], ["2009-03-15", [rC()]], ["2009-03-15", [rC(), rD()]], ["2009-03-16", [rC()]], ["2012-12-31", [rC()]], ["2013-01-01", [rC()]]] as [string, J[]][])
+    await one("02_local.txt", `58 ${acq} ${h.length + 1}주택`, A(acq, "2026-06-01", h, {}, { surchargeReliefHouse: "no" }));
+  out("02_local.txt", { 손계산: "⑩ 2주택/3주택(국세 눈금/10) · 가산 없음", two: Math.floor(prog("2023", 497_500_000, 20) / 10), three: Math.floor(prog("2023", 497_500_000, 30) / 10), none: Math.floor(prog("2023", 497_500_000) / 10) });
+}, 60000);
+const AM = { amendmentMode: true, underReductionMode: "auto_48_2", underReportingReason: "normal", originalLocalDeterminedTax: "" };
+it("SR-59 · SR-127 정정 지방소득세", async () => {
+  const amend = (o: J) => ({ ...AM, correctionKind: "amend", statutoryFilingDeadline: "2028-05-31", amendedFilingDate: "2028-07-31", amendedPaymentDate: "2028-07-31", originalDeterminedTax: "197935000", applyUnderReportingPenalty: false, applyLatePaymentPenalty: false, ...o });
+  const f = (ans: string, o: J) => A("2014-01-01", "2027-06-01", [rC()], amend(o), { surchargeReliefHouse: ans });
+  await one("02_local.txt", "59 수정신고 완화→아님 · 당초 지방 빈 칸", f("no", {}));
+  await one("02_local.txt", "127 수정신고 완화→아님 · 당초 지방 27,256,000", f("no", { originalLocalDeterminedTax: "27256000" }));
+  const ref = (o: J) => ({ ...AM, correctionKind: "refund_claim", claimReasonType: "ordinary", statutoryFilingDeadline: "2028-05-31", amendedFilingDate: "2028-07-31", originalDeterminedTax: "272560000", ...o });
+  await one("02_local.txt", "59 역방향 경정청구 아님→완화 · 빈 칸", A("2014-01-01", "2027-06-01", [rC()], ref({}), { surchargeReliefHouse: "yes" }));
+  // 당초 완화(197,935,000)로 신고 → 취득가액 증액 정정 결과가 중과 아님(1주택)
+  await one("02_local.txt", "59 환급 완화→중과 없음 · 빈 칸", A("2014-01-01", "2027-06-01", [], ref({ originalDeterminedTax: "250000000" }), { surchargeReliefHouse: "" }));
+  await one("02_local.txt", "59 환급 — 완화 아님 결과 · 당초 완화 349,435,000 빈 칸", f("no", { ...ref({ originalDeterminedTax: "349435000" }) }));
+}, 60000);
+it("SR-120 「아니오」 × 2027년 신고일 · SR-126 경계", async () => {
+  const f = (td: string, house: string, filed: string, o: J = {}) => A("2014-01-01", td, [rC()], { filedFrom2027: filed, ...o }, { surchargeReliefHouse: house });
+  for (const fd of ["", "2026-12-31", "2027-01-15", "2027-05-20"]) await one("02_relief.txt", `120 td=2026-11-30 주택예 신고아니오 신고일=${fd || "-"}`, f("2026-11-30", "yes", "no", { filingDate: fd }));
+  await one("02_relief.txt", "120 대조 신고예 2027-05-20", f("2026-11-30", "yes", "yes", { filingDate: "2027-05-20" }));
+  for (const td of ["2026-05-09", "2026-05-10", "2026-12-31", "2027-01-01"]) for (const filed of ["yes", "no", ""]) await one("02_relief.txt", `126 td=${td} 주택예 신고=${filed || "-"}`, f(td, "yes", filed));
+}, 60000);
+it("SR-57 두 건 모두 2026년 신고 + 「예」", async () => {
+  const mkp = (id: string, acq: string, td: string, fd: string, h: J[]) => mk(id, acq, td, "1000000000", "500000000", h, { filedFrom2027: "yes", filingDate: fd }, { surchargeReliefHouse: "yes" });
+  const forms = [mkp("A", "2014-01-01", "2026-06-10", "2026-08-31", [row("B", "2015-01-01"), rC()]), mkp("B", "2015-01-01", "2026-09-10", "2026-11-30", [rC()])];
+  const s = settings(forms) as J; s.properties[0].priorPaidNational = 272560000; s.properties[0].priorPaidLocal = 27256000; s.properties[1].priorPaidNational = 260000000; s.properties[1].priorPaidLocal = 26000000;
+  out("02_relief.txt", { label: "57 자동 기납부", auto: computeAutoPriorPaid(s.properties) });
+  await show("02_relief.txt", "57 계산", forms);
+}, 60000);

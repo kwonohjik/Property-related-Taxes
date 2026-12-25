@@ -1,0 +1,27 @@
+import fs from "fs";
+import base from "<worktree>/vitest.config";
+const S = "<scratchpad>/mut";
+const ids = (process.env.MUT ?? "").split(",").filter(Boolean);
+type M = { id: string; file: string; find: string; replace: string };
+const all: M[] = JSON.parse(fs.readFileSync(`${S}/mutants.json`, "utf8"));
+const ms = all.filter((m) => ids.includes(m.id));
+if (ids.some((i) => !all.some((m) => m.id === i))) throw new Error("mutant 없음");
+const plugin = {
+  name: "planE-mut",
+  enforce: "pre" as const,
+  transform(code: string, fid: string) {
+    const f = fid.split("?")[0];
+    let out = code;
+    for (const m of ms) {
+      if (!f.endsWith("/" + m.file)) continue;
+      const n = out.split(m.find).length - 1;
+      fs.appendFileSync(`${S}/out/marker.txt`, `${m.id} ${m.file} ${n}\n`);
+      if (n !== 1) throw new Error(`mutant ${m.id}: find ${n}회 (${m.file})`);
+      out = out.replace(m.find, () => m.replace);
+    }
+    return out === code ? undefined : out;
+  },
+};
+const c = base as { test: { projects: { plugins?: unknown[] }[] } };
+c.test.projects = c.test.projects.map((p) => ({ ...p, plugins: [plugin, ...(p.plugins ?? [])] }));
+export default c as never;

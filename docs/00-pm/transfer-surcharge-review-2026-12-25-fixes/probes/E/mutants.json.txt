@@ -1,0 +1,128 @@
+[
+ {
+  "id": "S30",
+  "file": "lib/tax-engine/transfer-tax-aggregate-group-tax.ts",
+  "find": "const id = u.surchargeReliefRate === undefined ? clauseId : `relief:${clauseId}`;",
+  "replace": "const isEra = (u.candidateClauses ?? []).some((c) => c === \"104-7-1\" || c === \"104-7-3\") && u.rateInput.transferDate < new Date(\"2021-06-01\");\n    const id = u.surchargeReliefRate !== undefined ? `relief:${clauseId}` : isEra ? `era:${clauseId}` : clauseId;"
+ },
+ {
+  "id": "S30",
+  "file": "lib/tax-engine/loss-offset-rate-key.ts",
+  "find": "  surchargeReliefRate,\n}: LossOffsetRateKeyArgs): string {",
+  "replace": "  surchargeReliefRate: reliefArg,\n  transferDate,\n}: any): string {\n  const surchargeReliefRate = reliefArg ?? (transferDate && transferDate < new Date(\"2021-06-01\") ? (rateClause === \"104-7-3\" ? 0.2 : 0.1) : undefined);"
+ },
+ {
+  "id": "S30",
+  "file": "lib/tax-engine/transfer-tax-aggregate-asset-records.ts",
+  "find": "      propertyType: pa.correctedItem.propertyType,\n",
+  "replace": "      propertyType: pa.correctedItem.propertyType,\n      transferDate: pa.correctedSingleInput.transferDate,\n"
+ },
+ {
+  "id": "S30",
+  "file": "lib/tax-engine/transfer-tax-aggregate-asset-records.ts",
+  "find": "      surchargeReliefRate: p.surchargeReliefRate,\n    }),\n  }));",
+  "replace": "      surchargeReliefRate: p.surchargeReliefRate,\n      transferDate: pa.correctedSingleInput.transferDate,\n    }),\n  }));"
+ },
+ {
+  "id": "S30",
+  "file": "lib/tax-engine/transfer-tax-split-part-seeds.ts",
+  "find": "surchargeReliefRate: t.surchargeReliefRate }),",
+  "replace": "surchargeReliefRate: t.surchargeReliefRate, transferDate: s.rateInput.transferDate }),"
+ },
+ {
+  "id": "S86",
+  "file": "lib/tax-engine/transfer-tax-rate-clause.ts",
+  "find": "  unit: string | number,\n): string {\n  return (candidates?.length ?? 0) >= 2 && !isSec104_5_2ProvisoInForce(transferDate)",
+  "replace": "  unit: string | number,\n  basis: \"national\" | \"local\" = \"national\",\n): string {\n  return (candidates?.length ?? 0) >= 2 && !(basis === \"local\" ? transferDate >= new Date(\"2020-01-01\") : isSec104_5_2ProvisoInForce(transferDate))"
+ },
+ {
+  "id": "S86",
+  "file": "lib/tax-engine/transfer-tax-aggregate-group-tax.ts",
+  "find": "provisoMergeId(key, u.candidateClauses, u.rateInput.transferDate, n);",
+  "replace": "provisoMergeId(key, u.candidateClauses, u.rateInput.transferDate, n, basis);"
+ },
+ {
+  "id": "S84",
+  "file": "lib/tax-engine/transfer-tax-aggregate-helpers.ts",
+  "find": "    item.isRegulatedArea &&\n    item.householdHousingCount >= 2 &&",
+  "replace": "    item.isRegulatedArea &&\n    item.transferDate >= new Date(\"2018-04-01\") &&\n    item.householdHousingCount >= 2 &&"
+ },
+ {
+  "id": "S79",
+  "file": "lib/calc/same-day-housing-bundle.ts",
+  "find": "isRegulatedArea: calcEffectiveIsRegulatedAtTransfer(form) })) return null;",
+  "replace": "isRegulatedArea: calcEffectiveIsRegulatedAtTransfer(form) || housing.some(({ asset, index }) => index > 0 && companionRegulatedFlags(asset, form.transferDate).isRegulatedArea === true) })) return null;"
+ },
+ {
+  "id": "S79",
+  "file": "lib/calc/same-day-housing-bundle.ts",
+  "find": "import { calcEffectiveIsRegulatedAtTransfer, type",
+  "replace": "import { calcEffectiveIsRegulatedAtTransfer, companionRegulatedFlags, type"
+ },
+ {
+  "id": "S58",
+  "file": "lib/tax-engine/transfer-tax-rate-calc.ts",
+  "find": "  const {\n    isSuspended: suspended,\n    isRateSurchargeApplied: surchargeApplicable,\n    effectiveSurchargeType,\n    reliefHouse,\n  } = resolveSurchargeApplication(input, multiHouseSurchargeResult, surchargeSpecialRules);",
+  "replace": "  const mhApp = resolveSurchargeApplication(input, multiHouseSurchargeResult, surchargeSpecialRules);\n  const { isSuspended: suspended, effectiveSurchargeType, reliefHouse } = mhApp;\n  const surchargeApplicable = mhApp.isRateSurchargeApplied || (isLocal && mhApp.isSurchargeApplied && mhApp.rateSurchargeStatutoryExcluded === true);"
+ },
+ {
+  "id": "S59",
+  "file": "lib/tax-engine/transfer-tax-amendment.ts",
+  "find": "if (original === undefined) return { kind: localBasisDelta === 0 ? \"ten_percent\" : \"unknown\" };",
+  "replace": "if (original === undefined) return { kind: localBasisDelta === 0 && !(a as any).originalReliefPossible ? \"ten_percent\" : \"unknown\" };"
+ },
+ {
+  "id": "S59",
+  "file": "app/api/calc/transfer/engine-input.ts",
+  "find": "          originalLocalDeterminedTax: data.amendment.originalLocalDeterminedTax,",
+  "replace": "          ...({ originalReliefPossible: data.isRegulatedArea === true && String(data.transferDate) >= \"2026-05-10\" && String(data.transferDate) < \"2029-01-01\" && data.amendment.originalDeterminedTax > 0 } as object),\n          originalLocalDeterminedTax: data.amendment.originalLocalDeterminedTax,"
+ },
+ {
+  "id": "S124",
+  "file": "lib/calc/swap-selling-house.ts",
+  "find": "\"transferorNonResident\", \"nonResidentPeriod\", \"nonResidentStartDate\", \"residentFromDate\", \"legacyHouseCountPrecedence\",\n]",
+  "replace": "\"transferorNonResident\", \"nonResidentPeriod\", \"nonResidentStartDate\", \"residentFromDate\", \"legacyHouseCountPrecedence\", \"filedFrom2027\",\n]"
+ },
+ {
+  "id": "S31",
+  "file": "lib/calc/multi-roster-parity.ts",
+  "find": "  if (!a || !td || !DATE_RE.test(td) || !a.acquisitionDate || !DATE_RE.test(a.acquisitionDate)) return null;",
+  "replace": "  const acq = primaryAcquisitionDateOf(a);\n  if (!a || !td || !DATE_RE.test(td) || !acq || !DATE_RE.test(acq)) return null;"
+ },
+ {
+  "id": "S31",
+  "file": "lib/calc/multi-roster-parity.ts",
+  "find": "    acquisitionDate: a.acquisitionDate,\n    address",
+  "replace": "    acquisitionDate: acq,\n    address"
+ },
+ {
+  "id": "S31",
+  "file": "lib/calc/multi-roster-parity.ts",
+  "find": "import { sameDayOrderMayDecide } from",
+  "replace": "import { primaryAcquisitionDateOf } from \"@/lib/calc/transfer-tax-api-carryover\";\nimport { sameDayOrderMayDecide } from"
+ },
+ {
+  "id": "S58W",
+  "file": "lib/tax-engine/transfer-tax.ts",
+  "find": "  const r = withNotices(computed, transferPenaltyNotices(computed));",
+  "replace": "  const r = withNotices(computed, [...transferPenaltyNotices(computed), ...((computed as any).rateSurchargeStatutoryExcluded === true && !computed.isExempt ? [\"지방세법에는 이 특례의 명문이 없습니다 — 확인 필요.\"] : [])]);"
+ },
+ {
+  "id": "S31R",
+  "file": "lib/calc/transfer-tax-validate-step1.ts",
+  "find": "const residenceStart = primary ? residenceStartWithMerge(redevAptHoldingStartDate(primary), primary) : undefined;",
+  "replace": "const residenceStart = primary ? residenceStartWithMerge(primary.acquisitionCause === \"carryover_gift\" ? (primaryAcquisitionDateOf(primary) ?? \"\") : redevAptHoldingStartDate(primary), primary) : undefined;"
+ },
+ {
+  "id": "S31R",
+  "file": "lib/calc/transfer-tax-validate-step1.ts",
+  "find": "import { filedFrom2027Issue } from \"./surcharge-relief-scope\";",
+  "replace": "import { primaryAcquisitionDateOf } from \"@/lib/calc/transfer-tax-api-carryover\";\nimport { filedFrom2027Issue } from \"./surcharge-relief-scope\";"
+ },
+ {
+  "id": "S86B",
+  "file": "lib/tax-engine/transfer-tax-split-rate.ts",
+  "find": "      input.transferDate,\n      i,\n    );\n    clauseGroups.set(k,",
+  "replace": "      input.transferDate,\n      i,\n      parsedRates.surchargeBasis === \"local\" ? \"local\" : \"national\",\n    );\n    clauseGroups.set(k,"
+ }
+]

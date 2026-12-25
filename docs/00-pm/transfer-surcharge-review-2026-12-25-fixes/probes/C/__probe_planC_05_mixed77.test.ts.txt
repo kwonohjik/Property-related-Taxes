@@ -1,0 +1,46 @@
+/** planC 05 — 겸용주택 양도 × §77 감면 입력 × 5호 선언 유무(화면 폼 → ④ → ⑫ → route → 엔진). 관측만 한다. */
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { validateStep } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const OUT = process.env.PLANC_OUT ?? "";
+const log = (s: string) => OUT && fs.appendFileSync(OUT, s + "\n");
+const other = (id: string): any => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: "1165010100" });
+const form = (red: boolean, dec: boolean): any => withIdentityHousingBuildingStdOnForm({
+  ...createDefaultTransferFormData(), transferDate: "2026-06-10", filingDate: "", contractTotalPrice: "2000000000", isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true,
+  wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true, householdHousingCount: "3", houses: [other("h1"), other("h2")], presaleRights: [], householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual",
+  ...(dec ? { sellingHouseExclusion: { isTaxSpecialExemption: true } } : {}),
+  assets: [{ ...makeDefaultAsset(1), acquisitionCause: "purchase", acquisitionDate: "2014-03-15", regionCode: "1168010600", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", surchargeReliefHouse: "no",
+    assetKind: "housing", isMixedUseHouse: true, addressJibun: "서울특별시 강남구 역삼동 1-1", useEstimatedAcquisition: true, fixedAcquisitionPrice: "",
+    housingCompensationTotal: "900000000", housingCompensationBasisTotal: "800000000", mixedCommercialLandCompensationTotal: "400000000", mixedCommercialLandCompensationBasisTotal: "320000000",
+    residentialFloorArea: "200", nonResidentialFloorArea: "100", buildingFootprintArea: "150", mixedUseTotalLandArea: "380", mixedResidentialLandAreaOverride: "220", mixedCommercialLandAreaOverride: "160",
+    mixedZoneType: "general_residential", mixedIsMetropolitanArea: true, mixedTransferHousingPrice: "800000000", mixedTransferCommercialBuildingPrice: "100000000", mixedTransferLandPricePerSqm: "2000000",
+    mixedAcqHousingPrice: "400000000", mixedAcqCommercialBuildingPrice: "60000000", mixedAcqLandPricePerSqm: "1000000", actualSalePrice: "2000000000",
+    transferCause: "public_expropriation", expropriationNoticeDate: "2025-01-02",
+    reductions: red ? [{ type: "public_expropriation", expropriationCash: "2000000000", expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: "2025-01-02" }] : [] }],
+} as any);
+it("SR-60 겸용", async () => {
+  if (OUT) fs.writeFileSync(OUT, "");
+  for (const [red, dec] of [[false, false], [true, false], [true, true]] as const) {
+    const f = form(red, dec);
+    const gate = [0, 1, 2].map((s) => validateStep(s, f)).find(Boolean) ?? "OK";
+    const body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f)));
+    const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+    const j: any = await res.json();
+    if (res.status !== 200) { log(`감면=${red} 선언=${dec} st=${res.status} ${JSON.stringify(j).slice(0, 400)}`); continue; }
+    const r = j.data.result, m = r.multiHouseSurcharge, t = r.total;
+    log(`감면=${red} 선언=${dec} ⑧=${gate} body.reductions=${JSON.stringify(body.reductions ?? body.mixedUse?.reductions ?? null)} 유형=${m?.surchargeType} 적용=${m?.surchargeApplicable} 배제=${JSON.stringify((m?.exclusionReasons ?? []).map((e: any) => e.type))} 가산=${t.surchargeAddon} 장특(주택)=${r.housingPart.longTermDeductionAmount} 산출=${t.transferTax ?? t.calculatedTax} 감면액=${t.reductionAmount} 총=${t.totalPayable ?? t.totalTax} keys=${Object.keys(t).join(",").slice(0, 400)}`);
+    log("  W=" + JSON.stringify((r.warnings ?? []).concat(m?.warnings ?? []).map((w: string) => w.slice(0, 160))));
+  }
+}, 60000);
