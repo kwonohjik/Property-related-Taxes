@@ -96,6 +96,7 @@ import { buildHouseFirstDisclosurePayload } from "./house-first-disclosure";
 import { bgIgnoresCommercialEstimated } from "./bg-asset-acq-mode-scope";
 import { assetContractDateForCause } from "@/lib/tax-engine/transfer-reductions/asset-contract-date";
 import { isForeignRealEstateForm } from "./transfer-foreign-scope";
+import { withoutUnusedBgPriorGifts } from "./transfer-bg-prior-not-used";
 import { FOREIGN_DOMESTIC_PATH_GUARD_MESSAGE } from "./transfer-foreign-messages";
 import type { ForeignTransferResult } from "./transfer-foreign-result";
 export { toEngineReductions } from "./transfer-tax-api-helpers";
@@ -124,7 +125,7 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
   if (isForeignRealEstateForm(formInput)) throw new Error(FOREIGN_DOMESTIC_PATH_GUARD_MESSAGE);
   // 화면에 보이는 양도비만 싣는다 — 숨은 총 양도비·꺼진 자산 양도비를 비운다(O-9, ⑥과 같은 leaf).
   // 재개발 × 이월과세 — ⑤ 라디오 대신 이월과세 ② 토글이 산정 방식을 정한 사본(⑧·⑤와 같은 leaf · `redev-carryover-acq-mode.ts`) · 이월과세 승계 입주권은 숨은 승계 산정 방식 플래그를 끈다.
-  const form = withHiddenSuccessorRightModeActual(withRedevCarryoverAcqMode(withInScopeTransferExpenses(formInput)));
+  const form = withHiddenSuccessorRightModeActual(withRedevCarryoverAcqMode(withInScopeTransferExpenses(withoutUnusedBgPriorGifts(formInput))));
   const primary = form.assets[0];
   if (!primary) throw new Error("자산이 없습니다.");
 

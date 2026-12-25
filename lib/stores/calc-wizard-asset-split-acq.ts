@@ -177,7 +177,7 @@ export interface SplitAcquisitionFormSlice {
 
   // ── 파트 이월과세(소득세법 §97의2①) — C: 통째 이월과세인데 증여자가 토지·건물을 다른 날 취득 (P2) ──
   /**
-   * 「증여자가 토지·건물을 다른 날 취득」 토글(클라이언트 전용 — ④가 보내지 않는다). 유효 여부는 이 값 단독이 아니라
+   * 「증여자 토지·건물 나눠 입력」 토글(클라이언트 전용 — ④가 보내지 않는다). 유효 여부는 이 값 단독이 아니라
    * `effectiveCarryoverDonorSplit`(lib/calc/transfer-land-part-cause.ts)가 정한다 — 취득 원인·소유자 분리·부담부증여·첫 자산을 함께 본다.
    * 켜면 기존 `carryover`(자산 전체 증여자 입력)는 **건물 파트**로 읽히고 토지 파트는 `landCarryover`가 받는다.
    */

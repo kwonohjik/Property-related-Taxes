@@ -63,7 +63,10 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
   const showFarming =
     dd.farmingDeduction > 0 ||
     (!isNonResident &&
-      (dd.farmingDetail?.evaluated === true || (dd.farmingDetail?.appliedAssetValue ?? 0) > 0));
+      (dd.farmingDetail?.evaluated === true ||
+        (dd.farmingDetail?.appliedAssetValue ?? 0) > 0 ||
+        // 영농으로 분류했는데 전부 빠진 경우에도 0원 행을 보인다 (사유는 「주의 사항」)
+        (estateItems ?? []).some((i) => i.farmingCategory !== undefined)));
   // 비거주자 — 가업·영농 입력이 있는데 카드가 빠지는 이유 (상증법 §18의2①·§18의3① 「거주자의 사망으로」).
   //   2023.1.1. 전 시행본은 두 공제가 §18② 1·2호에 함께 있었다(법률 제19195호로 분리 — 2001·2014·2022 시행본 대조).
   const nonResidentBizFarmExcluded =

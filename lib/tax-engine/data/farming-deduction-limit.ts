@@ -42,3 +42,8 @@ export function resolveFarmingDeductionLimit(deathDate?: string): number {
   }
   return 3_000_000_000;
 }
+
+/** 화면 표시용 — 「30억」「15억」 */
+export function formatFarmingLimit(deathDate?: string): string {
+  return `${resolveFarmingDeductionLimit(deathDate) / 100_000_000}억`;
+}
