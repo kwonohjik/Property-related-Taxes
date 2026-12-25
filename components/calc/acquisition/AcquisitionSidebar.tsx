@@ -7,6 +7,7 @@
  * computeAcquisitionSummary(form) 순수 함수로 합계 계산.
  */
 
+import { formFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { useMemo } from "react";
 import { WizardSidebar } from "@/components/calc/shared/WizardSidebar";
 import type { WizardSidebarStep, WizardSidebarSummaryItem } from "@/components/calc/shared/WizardSidebar";
@@ -426,6 +427,9 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
   } else {
     estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
   }
+  // 배우자·직계존비속 매매가 전부·일부 증여로 계산되면 유상거래 예상 세율을 보이지 않는다(§7⑪ — 증여와 같은 처리)
+  const familySale = formFamilySale(form);
+  if (familySale && familySale.outcome !== "onerous") estimatedBaseRate = null;
 
   return {
     acquisitionValue: acqValue,

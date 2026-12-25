@@ -458,9 +458,9 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
         {/* 부담부증여 분리 내역 */}
         {result.burdenedGiftBreakdown && (
           <div className="mb-3 rounded bg-muted/30 p-3 text-sm">
-            <p className="mb-2 font-medium text-muted-foreground">부담부증여 분리 계산</p>
+            <p className="mb-2 font-medium text-muted-foreground">{result.familySaleOutcome === "split" ? "배우자·직계존비속 매매 — 유상·증여 분리 계산" : "부담부증여 분리 계산"}</p>
             <TaxRow
-              label={`유상분 과세표준 (채무 ${formatKRW(result.burdenedGiftBreakdown.onerousTaxBase)})`}
+              label={`유상분 과세표준 (${result.familySaleOutcome === "split" ? "지급 증명" : "채무"} ${formatKRW(result.burdenedGiftBreakdown.onerousTaxBase)})`}
               amount={result.burdenedGiftBreakdown.onerousTax}
               sub
             />

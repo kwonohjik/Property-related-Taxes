@@ -45,6 +45,7 @@ import {
 import { assessSurcharge, resolveFinalRate } from "./acquisition-tax-surcharge";
 import { resolveBurdenedGiftRelation } from "./acquisition-surcharge/corp-house";
 import { resolveFamilyBurdenedGift } from "./acquisition-burdened-family";
+import { applyFamilySale, FAMILY_SALE_SPLIT_LABEL } from "./acquisition-family-sale";
 import { burdenedGiftSpecialRateIssue, burdenedGiftWholeSpecialRate, BURDENED_GIFT_WHOLE_SPECIAL_RATE_NOTICE } from "./acquisition-burdened-special-rate";
 import { chooseFirstHomeLiftScenario } from "./acquisition-first-home-lift";
 import { appliesFirstHome } from "./acquisition-first-home-lift";
@@ -74,6 +75,7 @@ import { resolveHouseCount } from "./house-count/index";
 import {
   resolveTransitional17473,
   resolvePre17473Rate,
+  applyPre17473CorpRate,
   countHousesForPre17473,
 } from "./acquisition-surcharge/transitional-17473";
 import type {
@@ -111,7 +113,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   const warnings: string[] = [];
   // 부담부증여와 함께 성립하지 않는 §15① 특례는 빼고 계산한다(화면·API는 같은 술어로 막는다)
   const burdenedSpecialIssue = burdenedGiftSpecialRateIssue(rawInput);
-  const input = burdenedSpecialIssue ? { ...rawInput, specialRateType: undefined } : rawInput;
+  let input = burdenedSpecialIssue ? { ...rawInput, specialRateType: undefined } : rawInput;
   if (burdenedSpecialIssue) warnings.push(burdenedSpecialIssue);
   const legalBasis: string[] = [];
   const steps: AcquisitionCalculationStep[] = [];
@@ -182,7 +184,14 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   legalBasis.push(timingResult.legalBasis);
 
   // ── Step 4: 과세표준 결정 ──
-  const taxBaseResult = determineTaxBase(effectiveInput);
+  // 배우자·직계존비속 매매(§7⑪) — 취득일로 갈리는 증여·분리·유상을 정하고 이후 단계의 취득원인·증여자·과세표준을 바꾼다
+  const familySale = applyFamilySale(input, effectiveInput, timingResult.acquisitionDate);
+  if (familySale) {
+    ({ input, effectiveInput } = familySale);
+    warnings.push(...familySale.warnings);
+    legalBasis.push(...familySale.legalBasis);
+  }
+  const taxBaseResult = familySale?.taxBase ?? determineTaxBase(effectiveInput, timingResult.acquisitionDate);
   warnings.push(...taxBaseResult.warnings);
   legalBasis.push(taxBaseResult.legalBasis);
 
@@ -226,7 +235,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   // ── Step 4.6: [E-6] 법률 제17473호 부칙 제6조 — 2020.7.10. 이전 매매계약 경과조치 ──
   const transitional17473 = resolveTransitional17473({
     propertyType: effectiveInput.propertyType,
-    acquisitionCause: effectiveInput.acquisitionCause,
+    acquisitionCause: familySale ? "purchase" : effectiveInput.acquisitionCause, // 부칙 제6조는 매매계약 기준
     acquiredBy: input.acquiredBy,
     acquisitionDate: timingResult.acquisitionDate,
     saleContractDate: input.saleContractDate,
@@ -238,9 +247,10 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   // ── Step 5: 기본세율 결정 ──
   // P1-6 적용 시 effectiveInput.acquisitionCause = "gift"로 fallback되어 일반 무상취득 흐름.
   // §11①8호 후단 — 지분 취득 주택은 전체 주택의 취득당시가액(지분 가액 ÷ 지분율)으로 세율 판정 (교재 대조 T6)
+  const isFamilySaleSplit = familySale?.outcome === "split";
   const shareRateBasis = housingShareRateBasis({
     propertyType: effectiveInput.propertyType,
-    acquisitionCause: effectiveInput.acquisitionCause,
+    acquisitionCause: isFamilySaleSplit ? "purchase" : effectiveInput.acquisitionCause,
     taxBase,
     acquisitionOwnershipShare: input.acquisitionOwnershipShare,
     acquisitionDate: timingResult.acquisitionDate,
@@ -263,7 +273,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   // §11①8호 후단(지분 → 전체가액 기준)은 2015.7.24. 이후 취득분부터 — 그 전 지분 취득은 지분 가액으로 판정
   const shareBasisIfInForce = housingShareRateBasis({
     propertyType: effectiveInput.propertyType,
-    acquisitionCause: effectiveInput.acquisitionCause,
+    acquisitionCause: isFamilySaleSplit ? "purchase" : effectiveInput.acquisitionCause,
     taxBase,
     acquisitionOwnershipShare: input.acquisitionOwnershipShare,
   });
@@ -362,28 +372,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     pre17473?.fourHouseRate !== undefined
       ? { ...rawBasicRateDecision, appliedRate: pre17473.fourHouseRate, rateType: "basic" as const, legalBasis: ACQUISITION.PRE_17473_FOUR_HOUSE_RATE }
       : rawBasicRateDecision;
-  if (pre17473?.metroCorpHousingRate !== undefined) {
-    corpSurchargeResult = {
-      ...corpSurchargeResult,
-      isSurcharged: true,
-      surchargeRate: pre17473.metroCorpHousingRate,
-      surchargeType: "pre17473_metro_corp_housing",
-      reason: pre17473.exception,
-      legalBasis: [ACQUISITION.PRE_17473_METRO_CORP_HOUSING],
-      isCorpMetroContext: true,
-    };
-  }
-  if (pre17473?.metroCorpGratuitousRate !== undefined) {
-    corpSurchargeResult = {
-      ...corpSurchargeResult,
-      isSurcharged: true,
-      surchargeRate: pre17473.metroCorpGratuitousRate,
-      surchargeType: "pre17473_metro_corp_gratuitous",
-      reason: pre17473.exception,
-      legalBasis: [ACQUISITION.METRO_CORP_SURCHARGE],
-      isCorpMetroContext: true,
-    };
-  }
+  corpSurchargeResult = applyPre17473CorpRate(corpSurchargeResult, pre17473);
 
   // ── Step 5b: [P2-1] §15 세율특례 적용 ──
   // §13①(본점·공장) 중과 대상이면 §15 배제.
@@ -575,6 +564,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
       timingResult.acquisitionDate,
       effectiveCorpMetro === true,
       natResolution.scope,
+      isFamilySaleSplit ? { rateBasisValue: shareRateBasis ?? taxBase, pre17473: pre17473 !== undefined } : undefined,
     );
     acquisitionTax = bgResult.acquisitionTax;
     burdenedGiftBreakdown = bgResult.breakdown;
@@ -587,7 +577,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
       const wholeReasonAt = surchargeDecision.surchargeReason ? warnings.indexOf(surchargeDecision.surchargeReason) : -1;
       if (wholeReasonAt >= 0) warnings.splice(wholeReasonAt, 1);
     }
-    const notices = burdenedPartNotices(bgResult);
+    const notices = burdenedPartNotices(bgResult, isFamilySaleSplit ? FAMILY_SALE_SPLIT_LABEL : undefined);
     warnings.push(...notices.warnings);
     legalBasis.push(...notices.legalBasis);
     if (isNonprofitBusinessOperatorInput(input) && bgResult.breakdown.gratuitousRate === 0.028) {
@@ -736,5 +726,6 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax, surchargeTypeForEdu, reduction, timingResult,
     housingRateEra, transitional17473, pre17473, resolvedHouseCount, houseCountDetail,
     deemedDetailResult, burdenedGiftBreakdown, burdenedParts, burdenedLuxury, burdenedCorp, natHousingEcho: natResolution.echo,
+    familySaleOutcome: familySale?.outcome,
   });
 }

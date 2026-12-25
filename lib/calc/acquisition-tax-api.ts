@@ -6,6 +6,7 @@
  * 빈 값은 undefined로 정규화하여 전송. Zod 서버 스키마와 일치.
  */
 
+import { familySaleBody, isFormFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
 import { formInstallmentPayments } from "@/lib/calc/acquisition-form-price";
@@ -318,7 +319,9 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
 
   // 특수관계인
   // 특수관계인 토글은 유상거래 화면에서만 보인다(Step1) — 증여로 바꾼 뒤 남은 값은 보내지 않는다
-  if (form.isRelatedParty && !isGift && form.acquisitionCause !== "donation") body.isRelatedParty = true;
+  if (form.isRelatedParty && !isGift && form.acquisitionCause !== "donation" && !isFormFamilySale(form)) body.isRelatedParty = true;
+  // 배우자·직계존비속 매매(지법 §7⑪) — 매도인 관계·지급 증명 금액 · 주택 외 저가 거래 판정용 지분율
+  Object.assign(body, familySaleBody(form));
 
   // 시행령 §22 비영리사업자(§11①2호 단서 2.8%) — 비영리법인 선택 시만 보인다(Step0). 다른 취득자로 바꾼 뒤 남은 값은 보내지 않는다
   if (form.acquiredBy === "nonprofit" && form.isNonprofitBusinessOperator) body.isNonprofitBusinessOperator = true;

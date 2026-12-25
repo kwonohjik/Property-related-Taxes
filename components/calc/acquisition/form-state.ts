@@ -188,6 +188,11 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   /** 증여자가 1세대 1주택자인지 */
   giftorIs1HHHolder: boolean;
 
+  /** 매매 — 매도인이 배우자·직계존비속인지(지법 §7⑪ 증여 간주). "" = 해당 없음 */
+  saleSellerRelation: string; // "spouse" | "lineal_ascendant" | "lineal_descendant" | ""
+  /** 배우자·직계존비속 매매 — 지급이 증명되는 금액(지법 §7⑪4호). 비우면 전체 증여 */
+  saleProvenPayment: string;
+
   // ─── [P1 v3] §13의2④ 조정지역 지정 전 계약 보호 ───
   /** 계약일이 조정지역 지정고시일 이전인지 */
   contractDateBeforeRegulation: boolean;
@@ -551,6 +556,8 @@ export const INITIAL_FORM: FormState = {
   giftorRelation: "",
   giftDebtRepaymentProven: false,
   giftorIs1HHHolder: false,
+  saleSellerRelation: "",
+  saleProvenPayment: "",
 
   // P1 §13의2④
   contractDateBeforeRegulation: false,
