@@ -127,6 +127,8 @@ export interface DelayedPaymentInput {
   unpaidTax: number;
   /** PEN-C — 「자동(결정세액 전액)」·「직접 입력(0=완납 포함)」. 결정세액 주입은 `resolveUnpaidTax` */
   unpaidTaxMode?: import("./transfer-tax-unpaid-tax").UnpaidTaxMode;
+  /** 가정 계산 전용(Zod에 없다) — 이미 낸 세액. `withPaidTaxKept`가 싣고 `resolveUnpaidTax`가 읽는다. */
+  paidTax?: number;
   /**
    * NH-38 — 기납부 농어촌특별세. 농특세 미납세액 = 농특세 − 이 값(`transfer-tax-rural-surtax-penalty.ts`).
    * 미제공 = 0(농특세 전액 미납). 소득세 미납세액(`unpaidTax`)과 상계하지 않는다(Q-22).

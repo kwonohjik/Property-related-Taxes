@@ -426,7 +426,7 @@ export function AggregatedTaxSummary({ aggregated }: { aggregated: AggregateTran
               <Row label="지방소득세 가산세 (지방세기본법 §53~§55)" value={formatKRW(localPenalty)} sub />
               <tr>
                 <td colSpan={2} className="pb-1.5 pl-5">
-                  <LocalIncomePenaltyNotice />
+                  <LocalIncomePenaltyNotice details={[aggregated.filingUnitLocalIncomePenalty, ...aggregated.properties.map((p) => p.localIncomePenalty)]} />
                 </td>
               </tr>
             </>

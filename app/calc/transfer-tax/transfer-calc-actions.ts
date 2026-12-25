@@ -9,6 +9,7 @@
  */
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
+import { filledUnpaidTaxMode } from "@/lib/calc/transfer-unpaid-tax-mode";
 import type { TransferTaxPenaltyResult } from "@/lib/tax-engine/transfer-tax-penalty";
 import {
   useMultiTransferStore,
@@ -132,12 +133,12 @@ export async function runPenaltyCalc(
   const updatedUnpaidTax = autoUnpaid > 0 ? String(autoUnpaid) : "0";
   cb.setUnpaidTax(updatedUnpaidTax);
 
-  // PEN-C — 산출한 미납세액은 「직접 입력」으로 싣는다. 완납(0)이 자동(결정세액 전액)으로 읽히면
-  //    가산세가 붙는다(종전 결함: 완납인데 납부지연가산세).
+  // PEN-C — 기납부가 있으면 산출한 미납세액을 「직접 입력」으로 싣는다. 완납(0)이 자동(결정세액 전액)으로 읽히면
+  //    가산세가 붙는다(종전 결함: 완납인데 납부지연가산세). 기납부가 없으면 전액 미납이라 「자동」이다.
   const penaltyRes = await callTransferTaxAPI({
     ...formData,
     unpaidTax: updatedUnpaidTax,
-    unpaidTaxMode: "manual",
+    unpaidTaxMode: filledUnpaidTaxMode(formData.priorPaidTax),
   });
   const penaltyResult =
     penaltyRes.mode === "single" ? (penaltyRes.result.penaltyDetail ?? null) : null;
