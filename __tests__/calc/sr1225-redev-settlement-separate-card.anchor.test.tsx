@@ -1,6 +1,7 @@
 /** SR1225-33 ⑤ — 「청산금분을 빼고 신축주택분만 계산」 토글은 같은 해 · 다른 날의 청산금 동시신고에서만 보이고, 켜고 끄면 답을 바꾼다. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { RedevelopmentBlock } from "@/components/calc/transfer/RedevelopmentBlock";
 import { RedevSettlementSeparateCard } from "@/components/calc/transfer/RedevSettlementSeparateCard";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
@@ -48,5 +49,13 @@ describe("SR1225-33 따로 계산 토글", () => {
   ] as const)("%s — 보이지 않는다", (_l, over, transferDate) => {
     view(over as Partial<AssetForm>, transferDate);
     expect(screen.queryByText(TITLE)).toBeNull();
+  });
+
+  it("재개발 블록이 양도일을 넘겨 토글을 그린다", () => {
+    render(<RedevelopmentBlock asset={base} onChange={() => {}} isOneHouseSingle={false} transferDate="2026-07-01" />);
+    expect(screen.queryAllByText(TITLE)).toHaveLength(1);
+    cleanup();
+    render(<RedevelopmentBlock asset={base} onChange={() => {}} isOneHouseSingle={false} transferDate="2027-01-05" />);
+    expect(screen.queryAllByText(TITLE)).toHaveLength(0);
   });
 });

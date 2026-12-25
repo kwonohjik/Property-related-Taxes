@@ -68,6 +68,7 @@ describe("SR1225-33 동시신고 — 유예 창 경계 차단", () => {
     expect(o.has(CHECK_DATE)).toBe(0);
     expect(o.result.redevelopmentDetail.settlementOtherYearExcluded).toBe(true);
     expect(o.result.redevelopmentDetail.settlementSeparateExcluded).toBe(true);
+    expect(o.result.redevelopmentDetail.settlementSeparateConsideration).toBeUndefined(); // 신고서 · 사이드바 양도가액 합계에 더하지 않는다
     expect(o.result.redevelopmentDetail.settlement.gain).toBe(0);
   });
 
