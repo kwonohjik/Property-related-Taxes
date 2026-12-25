@@ -244,11 +244,39 @@ jobs:
   #
   # `check`를 기다리지 않는다(`needs` 없음) — 병렬이라야 벽시계가 줄고, public 저장소는
   # Actions 분이 무료라 "typecheck가 깨졌을 때 낭비되는 E2E 분"이 비용이 아니다.
+  # 하나의 계획을 공유해 일부 샤드만 기본 분배로 돌아가는 일을 막는다.
+  e2e-plan:
+    needs: scope
+    if: ${{ !cancelled() && github.event.pull_request.draft == false && (needs.scope.result != 'success' || needs.scope.outputs.e2e == 'full') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.publish.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: 전체 목록 분배 및 검증
+        id: plan
+        continue-on-error: true
+        run: npx playwright test --list --reporter=./scripts/e2e-plan.mjs
+      - uses: actions/upload-artifact@v4
+        id: publish
+        if: steps.plan.outcome == 'success'
+        with:
+          name: e2e-plan-${{ github.run_attempt }}
+          path: e2e-plan/*.txt
+          if-no-files-found: error
+          retention-days: 7
+
   e2e:
     name: E2E (${{ matrix.shard }}/12)
     # `__tests__/`만 바뀐 PR은 생략, 최상위 spec만 바뀐 PR은 아래 `e2e-changed`가 그 spec만 돈다.
     # 판정 실패 시 전체.
-    needs: scope
+    needs: [scope, e2e-plan]
     if: ${{ !cancelled() && github.event.pull_request.draft == false && (needs.scope.result != 'success' || needs.scope.outputs.e2e == 'full') }}
     runs-on: ubuntu-latest
     # 실측 역산: 894건을 2 worker로 전건 ~29분 → 4샤드면 샤드당 ~7분 + 준비 2분 ≈ 9분.
@@ -306,9 +334,23 @@ jobs:
       #
       # `blob` 리포터는 샤드별 부분 결과를 낸다 — 아래 `e2e-report` job이 HTML 하나로 합친다.
       # (config의 html 리포터를 CLI로 덮어쓴다. 샤드마다 별도 HTML을 내면 합칠 수 없다.)
+      - uses: actions/download-artifact@v4
+        if: needs.e2e-plan.outputs.ready != ''
+        with:
+          artifact-ids: ${{ needs.e2e-plan.outputs.ready }}
+          merge-multiple: true
+          path: e2e-plan
+
       - name: E2E 샤드 ${{ matrix.shard }}/12 (알려진 사전존재 실패 제외)
-        run: npx playwright test --shard=${{ matrix.shard }}/12 --reporter=list,blob
+        run: |
+          if [[ -n "$PLAN_ID" ]]; then
+            npx playwright test --test-list="e2e-plan/${{ matrix.shard }}.txt" --reporter=list,blob
+          else
+            echo "::warning::E2E 계획 없음 — 전체 기본 샤딩"
+            npx playwright test --shard=${{ matrix.shard }}/12 --reporter=list,blob
+          fi
         env:
+          PLAN_ID: ${{ needs.e2e-plan.outputs.ready }}
           # 🔑 `e2e/law-*.spec.ts` 16 spec 중 **조문 본문을 단언하는 5건**
           # (POPUP-1·HTML-1·TBL-1·CITE-1·IMP-1)은 2026-08-06부터 **fixture mock**이라
           # 이 키 없이도 결정적이다(`e2e/_helpers/law-api-mock.ts`). 나머지 11건은 여전히
