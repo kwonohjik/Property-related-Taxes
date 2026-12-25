@@ -41,7 +41,7 @@ import {
   unitIdOf,
   type BasicDeductionUnits,
 } from "./transfer-tax-aggregate-basic-units";
-import { lthdConversionStartEcho, resolveDisplayAcquisitionAndExpense, resolveLthdPartsEcho } from "./transfer-tax-aggregate-display-echo";
+import { filingDisplayEcho, lthdConversionStartEcho, resolveDisplayAcquisitionAndExpense } from "./transfer-tax-aggregate-display-echo";
 import { computeSettlement } from "./transfer-tax-settlement";
 import { TRANSFER } from "./legal-codes";
 import { applyRate } from "./tax-utils";
@@ -685,17 +685,7 @@ export function computeAggregateOnce(
       ...(r.item.inheritanceIncidentalCost ? { inheritanceIncidentalCost: r.item.inheritanceIncidentalCost } : {}),
       ...lthdConversionStartEcho(r.singleInput, r.result),
       // [echo] 신고서 표가 단건과 같은 분기를 하도록 파생 입력을 그대로 실어 보낸다(세액 불변).
-      filingDisplay: {
-        estimatedBase: r.result.estimatedBase,
-        estimatedDeduction: r.result.estimatedDeduction,
-        swapApplied: r.result.swapApplied,
-        commercialEstimatedAcquisition:
-          r.result.commercialBuildingValuationDetail?.estimatedAcquisitionTotal,
-        commercialEstimatedDeduction:
-          r.result.commercialBuildingValuationDetail?.estimatedDeductionTotal,
-        lthdHoldingPart: resolveLthdPartsEcho(r.result).holding,
-        lthdResidencePart: resolveLthdPartsEcho(r.result).residence,
-      },
+      filingDisplay: filingDisplayEcho(r),
       // [echo] §166 분할 열 게이트용 (표시 전용 — 세액 불변). 결과탭 코드리뷰 #080 ③.
       redevelopmentDetail: r.result.redevelopmentDetail,
       // [echo] 자산별 부담부증여 §159 명세 — 연간 합산만. 묶음(`burdenedGiftWholeInfo`)은 물건 전체 1건(`burdenedGift`)이 맡는다(타입 주석 · V-BG1).

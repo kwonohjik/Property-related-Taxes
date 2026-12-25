@@ -5,6 +5,7 @@
  * 세액 경로(`taxableAfterReduction`·`groupTaxes`)는 읽지 않는다.
  */
 import type { TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
+import type { PerPropertyBreakdown } from "./types/transfer-aggregate.types";
 import { summarizeSplitGain, sumSplitLthdAmounts } from "./transfer-tax-split-display";
 import { LTHD_HOLDING_STEP_LABEL, LTHD_RESIDENCE_STEP_LABEL } from "./transfer-tax-lthd-steps";
 import { redevFilingTotals } from "./redev-acquisition-inverse";
@@ -293,6 +294,47 @@ export function resolveLthdPartsEcho(result: TransferTaxResult): { holding?: num
     return { holding: result.longTermHoldingDeduction };
   }
   return {};
+}
+
+type AssetEchoSource = { result: TransferTaxResult; singleInput: TransferTaxInput };
+
+/**
+ * 감정가액·매매사례가액 추계인가 — `estimatedBase`는 세 추계가 같이 쓰는 칸이라 그것만으로는 환산과 구별되지 않는다.
+ * 환산 기준시가 echo가 있으면 엔진이 실제로 환산한 자산이다(의제취득일 전 상속·증여의 ③ 환산 채택 등 — 입력 산정방식과 다를 수 있다).
+ */
+function presumedMethodOf({ result, singleInput }: AssetEchoSource): "appraisal" | "salesCase" | undefined {
+  if (result.estimatedBase === undefined || result.estimatedStdPriceAtAcquisition !== undefined || singleInput.useEstimatedAcquisition) return undefined;
+  const m = singleInput.acquisitionMethod;
+  return m === "appraisal" || m === "salesCase" ? m : undefined;
+}
+
+/**
+ * 추계 본문(§97②2호)이라 개산공제로 갈음되어 차감하지 않은 자본적지출 + 양도비 — 지분·총 양도비 배분이 반영된 자산별 엔진 입력에서 읽는다.
+ * 단서 채택(차감됨)·토지·건물 분리(파트마다 다름)·부담부증여(§159 명세)·재개발(§166 분기)은 싣지 않는다 — 단건 신고서도 이 고지가 없다.
+ */
+function notDeductedExpenseOf({ result, singleInput }: AssetEchoSource): number | undefined {
+  const presumed = result.estimatedBase !== undefined || result.commercialBuildingValuationDetail !== undefined;
+  if (!presumed || result.swapApplied || result.splitDetail || result.transferBurdenedGiftBreakdown || result.redevelopmentDetail) return undefined;
+  const entered = (singleInput.capitalExpenditure ?? 0) + (singleInput.transferExpense ?? 0);
+  return entered > 0 ? entered : undefined;
+}
+
+/** **[표시 전용]** 합산 신고서·명세서가 단건과 같은 분기를 하도록 싣는 자산별 파생 입력(`PerPropertyBreakdown.filingDisplay`). */
+export function filingDisplayEcho(r: AssetEchoSource): NonNullable<PerPropertyBreakdown["filingDisplay"]> {
+  const lthd = resolveLthdPartsEcho(r.result);
+  const presumedMethod = presumedMethodOf(r);
+  const notDeductedExpense = notDeductedExpenseOf(r);
+  return {
+    estimatedBase: r.result.estimatedBase,
+    estimatedDeduction: r.result.estimatedDeduction,
+    swapApplied: r.result.swapApplied,
+    commercialEstimatedAcquisition: r.result.commercialBuildingValuationDetail?.estimatedAcquisitionTotal,
+    commercialEstimatedDeduction: r.result.commercialBuildingValuationDetail?.estimatedDeductionTotal,
+    lthdHoldingPart: lthd.holding,
+    lthdResidencePart: lthd.residence,
+    ...(presumedMethod ? { presumedMethod } : {}),
+    ...(notDeductedExpense ? { notDeductedExpense } : {}),
+  };
 }
 
 /** 용도변경으로 장특 기산일이 옮겨진 카드의 표시 echo — 판정은 엔진 기산일(`lthdStartDate`)을 그대로 읽는다(재판정 금지). */
