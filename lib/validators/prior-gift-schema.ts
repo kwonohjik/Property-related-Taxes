@@ -66,7 +66,7 @@ export const priorGiftSchema = z
     // 상속 모드 세액 칸 출처 표지(UI 메타) — 엔진 무시. ⑧·⑫ 공용 `isLegacyGeneralAutoTax`가 manual을 예전 자동값으로 보지 않으므로
     // ⑫도 이 값을 봐야 ⑧과 갈리지 않는다(빠지면 ⑧ 통과·⑫ 400 — RO2612 별건 O 사용자 결정 O-2).
     priorGiftTaxSource: z.enum(["auto", "manual"]).optional(),
-    // 신고서 부표 1 표시 메타 (2026-05-20) — 엔진 무관
+    // 신고서 부표 1 표시 메타 (2026-05-20) — propertyCategory는 비상장주식 물납 한도(상증령 §73④)도 읽는다
     // PR 3 (2026-05-22): real_estate_individual_house · officetel · acquisition_right 신규 + isAttachedLandToBuilding
     propertyCategory: z
       .enum([

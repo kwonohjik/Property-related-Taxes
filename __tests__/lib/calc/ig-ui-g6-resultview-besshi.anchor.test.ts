@@ -50,12 +50,12 @@ describe("IG-073 — 부표 1 본문 A24는 «엔진이 합산한 회차»만 �
 
 describe("IG-080 · IG-081 — 신고기한·물납액이 화면과 신고서에서 갈리지 않는다", () => {
   it("F-4 (양성): 비거주자는 §67④ 9개월 — 훅이 공용 헬퍼에 위임한다", () => {
-    const r = getInheritanceFilingDueDates("2024-01-15", "resident");
-    const n = getInheritanceFilingDueDates("2024-01-15", "non_resident");
+    const r = getInheritanceFilingDueDates("2024-01-15", { decedentType: "resident", foreignAddressHeir: undefined });
+    const n = getInheritanceFilingDueDates("2024-01-15", { decedentType: "non_resident", foreignAddressHeir: undefined });
     expect(r.filing).toBe("2024-07-31");
     expect(n.filing).toBe("2024-10-31");
     const src = read("components/calc/results/useInheritanceResultDerived.ts");
-    expect(src).toMatch(/getInheritanceFilingDueDates\(deathDate, decedentType\)/);
+    expect(src).toMatch(/getInheritanceFilingDueDates\(deathDate, \{ decedentType, foreignAddressHeir \}\)/);
     expect(src).not.toMatch(/addMonths\(endOfMonth\(base\), 6\)/); // 종전 6개월 하드코딩
   });
 
@@ -105,12 +105,13 @@ describe("IG-082 — 「납부할세액 (별지9호 ㊶)」이 신고서와 같�
 });
 
 describe("IG-052 — 별지9호 PDF가 ㊸·㊹을 받는다", () => {
-  it("F-9: PDF 버튼이 8인자(⑪ 주소 포함 — RO2612 pdf-besshi-inheritance-10)로 어댑터를 부르고 부모가 그 값을 넘긴다", () => {
+  it("F-9: PDF 버튼이 9인자(⑪ 주소 포함 — RO2612 pdf-besshi-inheritance-10 · ㊸ 주석 N-08)로 어댑터를 부르고 부모가 그 값을 넘긴다", () => {
     const btn = read("components/calc/inheritance/filing-form-9/FilingForm9PdfDownloadButton.tsx");
-    expect(btn).toMatch(/splitPaymentAmount,\s*\n\s*paymentInKindAmount,\s*\n\s*decedentAddress,\s*\n\s*\)/);
+    expect(btn).toMatch(/splitPaymentAmount,\s*\n\s*paymentInKindAmount,\s*\n\s*decedentAddress,\s*\n\s*paymentInKindNote,\s*\n\s*\)/);
     const section = read("components/calc/inheritance/filing-form-9/FilingForm9CoverSection.tsx");
     expect(section).toMatch(/splitPaymentAmount=\{splitPaymentAmount\}/);
     expect(section).toMatch(/paymentInKindAmount=\{paymentInKindAmount\}/);
+    expect(section).toMatch(/paymentInKindNote=\{paymentInKindNote\}/);
     expect(section).toMatch(/decedentAddress=\{decedentAddress\}/);
   });
 });

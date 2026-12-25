@@ -56,7 +56,7 @@ describe("C-2 평가심의위 기한 — 넘겨받은 법정신고기한에서 �
   const shown = () => screen.getByTestId("evaluation-committee-deadline-card").textContent ?? "";
 
   it("상속 비거주자 2025-01-15 사망 → 신고기한 10.31. → 신청 6.30.까지 (거주자 파생이면 3.31.)", () => {
-    const filing = getInheritanceFilingDueDates("2025-01-15", "non_resident").filing;
+    const filing = getInheritanceFilingDueDates("2025-01-15", { decedentType: "non_resident", foreignAddressHeir: undefined }).filing;
     expect(filing).toBe("2025-10-31");
     render(
       <EvaluationCommitteeResultCard result={result} taxpayerPerShareValuation={9_500} baseDate={D("2025-01-15")} taxKind="inheritance" filingDeadline={filing} today={today} />,

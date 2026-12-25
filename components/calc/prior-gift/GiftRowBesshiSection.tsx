@@ -4,7 +4,7 @@
  * GiftRowBesshiSection — 사전증여 행 신고서 부표 1(별지 제10호서식 부표 1) 표시 메타 섹션.
  *
  * GiftRowEditor.tsx 800줄 분할 (2026-06-26). 선택 입력·기본 접힘·print 자동 펼침.
- * 자산 종류(②)·부수토지 02/03·자산 명칭·소재지(③) 컬럼 — 결과 화면 표시 전용.
+ * 자산 종류(②)·부수토지 02/03·자산 명칭·소재지(③) 컬럼 — 결과 화면 표시용. 상속세에서는 자산 종류로 비상장주식 물납 한도(상증령 §73④)도 계산한다.
  */
 
 import { useState } from "react";
@@ -23,9 +23,11 @@ interface GiftRowBesshiSectionProps {
   gift: PriorGift;
   set: (patch: Partial<PriorGift>) => void;
   index: number;
+  /** 상속세 사전증여 행 — 자산 종류가 물납 한도에도 쓰인다고 알린다 */
+  forInheritance?: boolean;
 }
 
-export function GiftRowBesshiSection({ gift, set, index }: GiftRowBesshiSectionProps) {
+export function GiftRowBesshiSection({ gift, set, index, forInheritance }: GiftRowBesshiSectionProps) {
   // 부표1(신고서 메타) 기본 접힘 (donee-phase2 — 입력 간소화, print 자동 펼침)
   const [besshiOpen, setBesshiOpen] = useState(false);
 
@@ -71,6 +73,11 @@ export function GiftRowBesshiSection({ gift, set, index }: GiftRowBesshiSectionP
             </option>
           ))}
         </select>
+        {forInheritance && (
+          <p className="text-caption text-sky-700 dark:text-sky-300">
+            상속재산에 비상장주식이 있고 물납을 신청하면 이 종류로 물납 한도도 계산합니다(상증령 §73④).
+          </p>
+        )}
       </div>
 
       {/* PR 3 (2026-05-22): 토지 부수토지 토글 — 02/03 코드 분기 */}

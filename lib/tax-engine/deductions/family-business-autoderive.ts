@@ -41,10 +41,10 @@ export type FamilyBusinessRequirementSource = "auto" | "override" | "legacy";
  * 2009.1.1. 전 상속개시는 구 §67① 「상속개시일부터 6월」(법률 제9269호 부칙 제2조) — 분납 카드·별지9호와
  * 같은 시기 구분(`filingDeadlineIsoFrom`). 가업상속 경로는 2009년 전 상속개시를 막지 않는다(family-business.ts의
  * 상속개시일 분기는 한도·매출 기준뿐) — 그래서 요건 판정도 이 시기 구분을 따라야 한다. YYYY-MM-DD 보장.
- * 외국 거주 시 9개월(§67④)은 본 함수 미적용 — 호출처에서 별도 처리.
+ * 외국에 주소를 둔 상속인이 있으면 9개월(§67④) — 호출처가 `inheritanceFilingMonths`를 넘긴다.
  */
-export function calcInheritanceFilingDeadline(deathDate: string): string {
-  return filingDeadlineIsoFrom(deathDate, 6);
+export function calcInheritanceFilingDeadline(deathDate: string, filingMonths: 6 | 9 = 6): string {
+  return filingDeadlineIsoFrom(deathDate, filingMonths);
 }
 
 /**
@@ -319,13 +319,15 @@ export interface ResolvedFamilyBusinessRequirements {
  * @param input         FamilyBusinessInheritanceInput (신·구 필드)
  * @param heirBirthDate 가업상속인 생년월일 (orchestrator가 heirs[heirId].birthDate에서 도출). 없으면 input.heirBirthDate fallback.
  * @param deathDate     상속개시일 (orchestrator baseDate)
+ * @param filingMonths  신고기한 개월 수(`inheritanceFilingMonths`) — 다목·라목
  */
 export function resolveFamilyBusinessRequirements(
   input: FamilyBusinessInheritanceInput,
   heirBirthDate: string | undefined,
   deathDate: string,
+  filingMonths: 6 | 9 = 6,
 ): ResolvedFamilyBusinessRequirements {
-  const filingDeadline = calcInheritanceFilingDeadline(deathDate);
+  const filingDeadline = calcInheritanceFilingDeadline(deathDate, filingMonths);
   const effectiveBirthDate = heirBirthDate ?? input.heirBirthDate;
   const earlyDeath = input.decedentEarlyDeath === true;
 

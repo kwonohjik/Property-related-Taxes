@@ -56,7 +56,7 @@ function run(items: EstateItem[], fp?: InheritanceTaxInput["filingPenalty"]): In
     creditInput: { isFiledOnTime: fp ? fp.filingStatus === "on_time" : true }, ...(fp ? { filingPenalty: fp } : {}),
   } as InheritanceTaxInput);
 }
-const SPLIT = { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "", deathDate: DEATH, decedentType: "resident" as const };
+const SPLIT = { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "", deathDate: DEATH, decedentType: "resident" as const, foreignAddressHeir: undefined };
 const f9 = (r: InheritanceTaxResult) => buildFilingForm9Data(r, [CHILD], DEATH).values ?? {};
 const schedule = (base: number) =>
   calcInstallmentSchedule({
@@ -69,7 +69,10 @@ const pik = (r: InheritanceTaxResult, items: EstateItem[]) =>
     priorGiftToHeirTotal: r.priorGiftToHeirTotal ?? 0, taxableEstateValue: r.taxableEstateValue,
     assets: derivePaymentInKindAssets(items, r, 0),
   });
-const PIK_ON = { paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "" };
+const PIK_ON = {
+  paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "", paymentInKindSecEnabled: false, paymentInKindApplicationDate: "",
+  deathDate: DEATH, decedentType: "resident" as const, foreignAddressHeir: undefined,
+};
 
 describe("A 100% 문화유산 — 납부할 세액 0이라 분납·연부연납·물납 모두 없음", () => {
   const r = run(A_ITEMS);

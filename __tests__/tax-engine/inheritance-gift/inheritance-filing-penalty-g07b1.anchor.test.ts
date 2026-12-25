@@ -44,7 +44,7 @@ function inh(pen?: InheritanceGiftPenaltyInput, onTime = true): InheritanceTaxIn
 }
 
 /** §67① 상속개시일이 속한 달의 말일 + 6개월 (EXAMPLE_INPUT.deathDate 기준) */
-const DEADLINE = getInheritanceFilingDueDates(EXAMPLE_INPUT.deathDate, "resident").filing;
+const DEADLINE = getInheritanceFilingDueDates(EXAMPLE_INPUT.deathDate, { decedentType: "resident", foreignAddressHeir: undefined }).filing;
 
 const LATE = (filed: string, notified?: boolean): InheritanceGiftPenaltyInput => ({
   filingStatus: "late",
@@ -117,9 +117,9 @@ describe("B1-I-2 기한후신고 감면 — 국세기본법 §48②2호", () => 
   });
 
   it("B1-I-2-3: 🔑 법정신고기한은 §67① 단일 소스에서 나온다 (달의 말일 + 6개월)", () => {
-    expect(getInheritanceFilingDueDates("2025-01-10", "resident").filing).toBe("2025-07-31");
+    expect(getInheritanceFilingDueDates("2025-01-10", { decedentType: "resident", foreignAddressHeir: undefined }).filing).toBe("2025-07-31");
     // §67④ 비거주자는 9개월 — 같은 상속개시일에서 기한이 달라진다
-    expect(getInheritanceFilingDueDates("2025-01-10", "non_resident").filing).toBe("2025-10-31");
+    expect(getInheritanceFilingDueDates("2025-01-10", { decedentType: "non_resident", foreignAddressHeir: undefined }).filing).toBe("2025-10-31");
   });
 
   it("B1-I-2-4: 🔴 §67④ 비거주자 9개월이 감면 구간을 실제로 바꾼다 (구별력)", () => {
@@ -127,7 +127,7 @@ describe("B1-I-2 기한후신고 감면 — 국세기본법 §48②2호", () => 
     //                    비거주자(§67④ 기한 2023-12-31)는 1개월 이내(50%)
     const nonResidentDeadline = getInheritanceFilingDueDates(
       EXAMPLE_INPUT.deathDate,
-      "non_resident",
+      { decedentType: "non_resident", foreignAddressHeir: undefined },
     ).filing;
     expect(nonResidentDeadline).toBe("2023-12-31");
     const resident = calcInheritanceTax(

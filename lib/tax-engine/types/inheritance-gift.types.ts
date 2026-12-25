@@ -241,6 +241,8 @@ export type {
 export interface InheritanceTaxInput {
   /** 거주자 / 비거주자 */
   decedentType: "resident" | "non_resident";
+  /** 외국에 주소를 둔 상속인이 있음 — 신고기한 9개월(§67④). 2024.3.15. 전 상속개시분은 상속인 전원일 때만 true */
+  foreignAddressHeir?: boolean;
   deathDate: string; // ISO date YYYY-MM-DD
   estateItems: EstateItem[];
   /**
@@ -302,6 +304,8 @@ export interface InheritanceTaxInput {
 export interface InheritanceTaxResult extends TaxResultMeta {
   /** 피상속인 거주자/비거주자 echo — 신고기한 §67④ 비거주자 9개월 표시용 (M-17). */
   decedentType?: "resident" | "non_resident";
+  /** 외국에 주소를 둔 상속인이 있음 echo — 신고기한 9개월(§67④)·별지9호 ⑦. 옛 이력은 undefined(6개월) */
+  foreignAddressHeir?: boolean;
   /** 상속재산가액 (평가 후) */
   grossEstateValue: number;
   /** 비과세 차감액 */
@@ -320,6 +324,8 @@ export interface InheritanceTaxResult extends TaxResultMeta {
   priorGiftAggregated: number;
   /** 상속인·수유자 사전증여 §13 (= heirOnlyGifts) — 물납 §73①1호 분모 echo, 계산 불변 */
   priorGiftToHeirTotal?: number;
+  /** 상속인·수유자 사전증여의 물납 종류별 금액 — 비상장주식 물납 한도(상증령 §73④) echo, 계산 불변. 없으면 생략 */
+  paymentInKindGifts?: import("./inheritance-payment-in-kind.types").PaymentInKindGiftTotals;
   /** 상속세 과세가액 */
   taxableEstateValue: number;
   /** 공제 합계 (§24 한도 적용 후) */

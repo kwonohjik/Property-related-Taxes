@@ -104,7 +104,7 @@ export interface PriorGift {
    */
   priorGiftTaxSource?: "auto" | "manual";
 
-  // 신고서 부표 1 표시 메타 (2026-05-20) — 엔진 무관. 사전증여 행 ②/③ 컬럼.
+  // 신고서 부표 1 표시 메타 (2026-05-20) — 사전증여 행 ②/③ 컬럼. propertyCategory만 비상장주식 물납 한도(§73④ echo)가 읽는다.
   /** ② 재산종류코드. 미입력 시 fallback "12 기타재산". */
   propertyCategory?: GiftPriorPropertyCategory;
   /** 자산 명칭. ③ 보조. */
