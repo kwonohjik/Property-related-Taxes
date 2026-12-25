@@ -17,6 +17,8 @@ import { capExInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
 import { acquisitionColumnShiftOfProperty } from "./exempt-gross-gain";
 import { incidentalCostInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
 import { splitExpenseText } from "./split-acq-text";
+import { parcelExpenseFormulaText } from "./parcel-acq-text";
+import { aggregateEstimatedDisplay } from "./aggregate-estimated-display";
 import { splitAcqModeLabel } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildBgExpenseFormula, bgOwnerSplitPerAssetFormulas } from "./DetailedStatementBgFormulas";
 import { bgAssetRowFormulas } from "./DetailedStatementBgFormulas";
@@ -192,6 +194,10 @@ export function buildGbExpenseFormula(
   );
   if (carryoverText !== undefined) return carryoverText;
 
+  // 다필지 토지 — 필지마다 개산공제·자본적지출·양도비가 다르다(필지 echo).
+  const parcelText = parcelExpenseFormulaText(p.parcelDetails, p.necessaryExpense);
+  if (parcelText) return parcelText;
+
   const capExShift = capExInAcquisitionColumnOfProperty(p);
   // 취득 부대비용(일반건물 증축 일괄 echo)은 취득가액 칸으로 옮겨 적는다(시행령 §163①1호) — 신고서 표와 같은 leaf.
   const incidental = incidentalCostInAcquisitionColumnOfProperty(p);
@@ -199,6 +205,10 @@ export function buildGbExpenseFormula(
 
   // gbDetail 없는 일반 다건(사례 27·28 등) fallback
   if (!gb) {
+    // 환산·감정·매매사례·상가 환산의 본문 — 필요경비는 개산공제다(§97②2호). `capitalExpenditureForDisplay`는 입력값을 필요경비 이하로 자른 수라
+    // 아래 실가 분기로 가면 개산공제가 「자본적지출 + 양도비」로 쪼개져 입력하지 않은 양도비가 적혔다. 줄 금액과 같을 때만 쓴다.
+    const lump = aggregateEstimatedDisplay(p)?.deduction ?? 0;
+    if (lump > 0 && lump === displayExp) return `개산공제 ${fmt(lump)} — ${NECESSARY_EXPENSE.LUMP_DEDUCTION}`;
     // 예외 축(swap·이월과세 A) — 자본적지출이 취득가액 칸에 얹혀 있어 이 칸은 양도비만
     if (capExShift > 0) {
       return `필요경비 ${fmt(p.necessaryExpense)} − 자본적지출 ${fmt(capExShift)}(취득가액 흡수) = 양도비 ${fmt(displayExp)}`;

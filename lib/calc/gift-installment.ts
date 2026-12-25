@@ -80,13 +80,18 @@ export function giftInstallmentFamilyBusinessSpecial(
  * 국세기본법 §5① 연장은 `giftMaxYears`가 반영한다(결과 카드·엔진과 같은 판정).
  */
 export function giftInstallmentMaxYearsFor(
-  slice: Pick<GiftInstallmentSlice, "statutoryDeadline"> & SpecialSlice,
+  slice: Pick<GiftInstallmentSlice, "statutoryDeadline"> &
+    Partial<Pick<GiftInstallmentSlice, "installmentPermitDate">> &
+    SpecialSlice,
   exclusionPriors: ReadonlyArray<SpecialExclusionPrior>,
 ): number {
   const filing = giftInstallmentFilingDeadline(slice);
   return giftMaxYears(
     filing ? parseISO(filing) : localTodayAsUtc(),
     giftInstallmentFamilyBusinessSpecial(slice, exclusionPriors),
+    slice.installmentPermitDate && isRealIsoDate(slice.installmentPermitDate)
+      ? parseISO(slice.installmentPermitDate)
+      : undefined,
   );
 }
 

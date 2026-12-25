@@ -67,6 +67,7 @@ import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-
 import { withoutHiddenCohabitPeriods } from "@/lib/calc/inheritance-required-inputs";
 import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
+import { buildInstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
 import { isShortTermReinheritPre2020Regime } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import {
   type FormState,
@@ -550,8 +551,7 @@ export function InheritanceTaxForm() {
           savedId={autoSave.savedId ?? undefined}
           installmentEnabled={form.installmentEnabled}
           installmentYears={form.installmentYears}
-          installmentFamilyBusiness={form.installmentFamilyBusiness}
-          installmentFbMode={form.installmentFbMode}
+          installmentFb={buildInstallmentFbSelection(form)}
           installmentFutureRate={form.installmentFutureRate}
           installmentPermitDate={form.installmentPermitDate}
           installmentElect2020={form.installmentElect2020}

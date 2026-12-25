@@ -626,6 +626,10 @@ export const TAX_CREDIT = {
   INSTALLMENT:         "상증법 §71",
   /** 상증법 §72 — 연부연납 가산금 (가산율 상증령 §69 → 국기령 §43의3②) */
   INSTALLMENT_SURCHARGE: "상증법 §72",
+  /** 상증령 §68② — 가업상속재산분 연부연납 세액 = 납부세액 × (기업상속재산가액 − 가업상속공제) ÷ (총 상속재산가액 − 가업상속공제) */
+  INSTALLMENT_FAMILY_BUSINESS_SHARE: "상증령 §68②",
+  /** 상증령 §68③ — 가업상속공제 없이 가업상속재산분 20년이 되는 요건 (중소·중견, 지분 40%/20%·5년, 경영·재직, 상속인) */
+  INSTALLMENT_FAMILY_BUSINESS_REQUIREMENTS: "상증령 §68③",
   /** 상증법 §73 — 물납 */
   PAYMENT_IN_KIND:     "상증법 §73",
   /** 상증령 §73① — 물납신청의 범위 (허용한도 min 산식) */

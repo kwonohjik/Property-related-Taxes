@@ -98,7 +98,7 @@ export function suggestFBOperatingYears(openingDate: string, deathDate: string):
  * 구간[ps,pe]과 윈도우[lo,hi]의 교집합 일수 (비중첩 구간 가정 — 중첩=사용자 오류).
  * YYYY-MM-DD 사전순 max/min, differenceInDays는 parseISO 후.
  */
-function clipDays(ps: string, pe: string, lo: string, hi: string): number {
+export function clipDays(ps: string, pe: string, lo: string, hi: string): number {
   const s = ps > lo ? ps : lo;
   const e = pe < hi ? pe : hi;
   if (s >= e) return 0;

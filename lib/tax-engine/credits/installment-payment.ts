@@ -9,6 +9,7 @@
 export { CURRENT_SURCHARGE_RATE } from "../data/installment-surcharge-rates";
 export {
   calcInstallmentSchedule,
+  familyBusinessInstallmentEraBlock,
   giftMaxYears,
   inheritanceGeneralMaxYears,
   isInstallmentEligible,
@@ -18,3 +19,4 @@ export {
   type InstallmentScheduleRow,
   type SurchargeElections,
 } from "./installment-schedule";
+export { surchargeElectionAvailability } from "./installment-surcharge";
