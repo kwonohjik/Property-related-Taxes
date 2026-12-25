@@ -34,6 +34,8 @@ import {
   calcPersonalDeductions,
 } from "./personal-deduction-calc";
 import {
+  cohabitLandValue,
+  formatCohabitPeriod,
   applyAncillaryLandLimit,
   isCohabitDeductionApplicableHouse,
   judgeCohabitHeir,
@@ -208,24 +210,28 @@ export function calcInheritanceDeductions(
 
   // ⑥ 동거주택공제 (Phase E: 직접 입력 모드)
 
-  // G4: §23의2① 주택부수토지 면적한도 차감 — InheritanceDeductionInput 3필드 전부 입력 시
-  // 미입력 시 차감 없음 (자동 안분 fallback 금지 정책)
+  // G4: §23의2① 주택부수토지 면적한도 차감 — 다섯 칸을 모두 입력했을 때만(일부만이면 ⑧·⑫가 막는다).
+  //   초과분은 주택 평가액 중 토지 몫(토지·건물 기준시가 비율)에서 뺀다.
+  const landStd = input.ancillaryLandStdPrice;
+  const buildingStd = input.ancillaryBuildingStdPrice;
+  const housePrice = input.cohabitHouseStdPrice ?? 0;
   const ancillaryLimitResult = applyAncillaryLandLimit(
     input.buildingFootprintArea,
     input.ancillaryLandArea,
     input.ancillaryLandRegion,
-    input.cohabitHouseStdPrice ?? 0,
-    input.ancillaryLandStdPrice,
+    housePrice,
+    landStd !== undefined && buildingStd !== undefined ? cohabitLandValue(housePrice, landStd, buildingStd) : undefined,
   );
   // G4 차감 후 실질 공시가격 (directAmount 모드는 사용자가 이미 반영한 금액이므로 적용 안 함)
   const adjustedCohabitHouseStdPrice = ancillaryLimitResult.adjustedHousePrice;
-  // G4 사용 여부: 3필드 전부 입력 시에만 number(0 포함), 미입력 시 undefined
+  // G4 사용 여부: 다섯 칸 전부 입력 시에만 number(0 포함), 미입력 시 undefined
   // 0 = 한도 이내(차감 없음), >0 = 초과 차감액, undefined = G4 미사용
   const g4Used =
     input.ancillaryLandArea !== undefined &&
     input.buildingFootprintArea !== undefined &&
     input.ancillaryLandRegion !== undefined &&
-    input.ancillaryLandStdPrice !== undefined;
+    landStd !== undefined &&
+    buildingStd !== undefined;
   const ancillaryLandLimitReduction = g4Used
     ? ancillaryLimitResult.limitReductionAmount
     : undefined;
@@ -280,13 +286,14 @@ export function calcInheritanceDeductions(
       deduction: 0,
       breakdown: [
         {
-          label: `동거주택공제 미적용 — 동거기간 ${failed.cohabitYears!.effectiveYears}년 < 10년 (§23의2①1호, 미성년 기간 제외)`,
+          label: `동거주택공제 미적용 — 동거기간 ${formatCohabitPeriod(failed.cohabitYears!.effectiveYears, failed.cohabitYears!.effectiveMonths)} < 10년 (§23의2①1호, 미성년 기간 제외)`,
           amount: 0,
           lawRef: INH.COHABIT_DEDUCTION,
         },
       ],
     };
     cohabitDeductionDetail = {
+      isDirectInput: true,
       housingValue: directAmount,
       securedDebt: 0,
       base: 0,
@@ -315,6 +322,7 @@ export function calcInheritanceDeductions(
     };
     // directAmount 모드: 내부 산식은 단순 — housingValue=directAmount, securedDebt=0, base=directAmount, rate=1.0
     cohabitDeductionDetail = {
+      isDirectInput: true,
       housingValue: directAmount,
       securedDebt: 0,
       base: directAmount,

@@ -116,6 +116,8 @@ export const INH = {
   DISASTER_DEDUCTION:     "상증법 §23",
   /** 상증법 §23의2 — 동거주택 상속공제 (6억) */
   COHABIT_DEDUCTION:      "상증법 §23의2",
+  COHABIT_REASON_CONSCRIPTION: "상증령 §20의2②1호", // 함께 살지 못한 사유 — 징집
+  COHABIT_REASON_RULE:    "상증칙 §9의2", // 취학(1호)·근무상의 형편(2호)·1년 이상 치료·요양이 필요한 질병(3호)
   /** 상증법 §24 — 공제 적용의 종합한도 */
   DEDUCTION_LIMIT:     "상증법 §24",
   /** 상증법 §25①2호 — 상속 과세표준 차감(감정평가수수료) */
