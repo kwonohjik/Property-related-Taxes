@@ -56,6 +56,26 @@ function resolveSpec(spec: string, from: string): string | null {
   return null;
 }
 
+/**
+ * 파일 하나에서 필요한 것(훅 호출 여부·import 대상)만 뽑아 기억한다.
+ * 라우트들은 대부분 같은 파일을 공유하는데 라우트마다 다시 읽고 풀면 수천 번을 되풀이해, 부하가 높은 기기에서 기본 5초를 넘었다.
+ */
+const FILE_FACTS = new Map<string, { callsHook: boolean; imports: string[] }>();
+function fileFacts(f: string): { callsHook: boolean; imports: string[] } {
+  let facts = FILE_FACTS.get(f);
+  if (!facts) {
+    const src = readFileSync(f, "utf8");
+    facts = {
+      callsHook: !f.endsWith(HOOK_FILE) && HOOK_CALL.test(src),
+      imports: [...src.matchAll(IMPORT_RE)]
+        .map((m) => resolveSpec(m[1] ?? m[2], f))
+        .filter((r): r is string => r !== null && !r.endsWith(HOOK_FILE)),
+    };
+    FILE_FACTS.set(f, facts);
+  }
+  return facts;
+}
+
 /** page에서 import 그래프를 따라가 훅 **호출**을 만나면 그 파일을 돌려준다 */
 function reachesAutoSave(page: string): string | null {
   const seen = new Set<string>();
@@ -64,12 +84,9 @@ function reachesAutoSave(page: string): string | null {
     const f = stack.pop()!;
     if (seen.has(f)) continue;
     seen.add(f);
-    const src = readFileSync(f, "utf8");
-    if (!f.endsWith(HOOK_FILE) && HOOK_CALL.test(src)) return relative(ROOT, f);
-    for (const m of src.matchAll(IMPORT_RE)) {
-      const r = resolveSpec(m[1] ?? m[2], f);
-      if (r && !r.endsWith(HOOK_FILE)) stack.push(r);
-    }
+    const { callsHook, imports } = fileFacts(f);
+    if (callsHook) return relative(ROOT, f);
+    stack.push(...imports);
   }
   return null;
 }
