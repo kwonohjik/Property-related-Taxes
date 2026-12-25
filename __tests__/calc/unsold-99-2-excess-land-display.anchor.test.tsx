@@ -29,7 +29,12 @@ describe("§99의2 감면대상기존주택 — 배율 초과 토지 제외 표�
     const r = run("2017-06-01", false);
     const text = card(r).textContent!;
     expect(text).toContain("양도소득금액 277,200,000은 감면 대상에서 뺐습니다");
-    expect(text).toContain("산출세액 258,690,000 × (감면 대상 소득 426,800,000 − 기본공제 0) × 100% ÷ 과세표준 701,500,000 = 157,389,724");
+    expect(r.unsold992Detail.reductionFormula).toBe(
+      "산출세액 258,690,000 × (감면소득 426,800,000) ÷ (과세표준 701,500,000) = 157,389,724, 감면소득 = (감면 대상 소득 426,800,000 − 기본공제 0) × 100%",
+    );
+    const formula = card(r).querySelector('[data-testid="hybrid-excluded-land-formula"]')!.textContent!;
+    expect(formula).not.toContain("÷"); // 분수로 그린다
+    for (const v of ["산출세액 258,690,000", "감면소득 426,800,000", "과세표준 701,500,000", "157,389,724"]) expect(formula).toContain(v);
     expect(text).not.toContain("감면세액 = 산출세액 × 감면율");
     expect(statement(r, "reductionTargetIncome")).toContain("감면대상 주택과 배율 이내 토지 양도소득금액 426,800,000");
   });

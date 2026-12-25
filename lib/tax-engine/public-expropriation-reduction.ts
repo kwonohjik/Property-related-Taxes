@@ -291,8 +291,8 @@ export function limitHybridTaxReduction(
   const amount = clauseReductions ? clauseReductions.reduce((s, c) => s + c.amount, 0) : base > 0 ? safeMultiplyThenDivide(tax, applyRate(taxable, rate), base) : 0;
   const won = (n: number) => n.toLocaleString("ko-KR");
   const formula = clauseReductions
-    ? `${clauseReductions.map((c) => `산출세액 ${won(c.calculatedTax)} × 감면소득 ${won(c.reducibleIncome)} ÷ 과세표준 ${won(c.taxBase)} = ${won(c.amount)}`).join(" + ")} (감면 대상이 속한 세율별 계산)`
-    : `${basis ? "감면 대상이 속한 세율의 " : ""}산출세액 ${won(tax)} × (감면 대상 소득 ${won(transferIncome)} − 기본공제 ${won(basicDeduction)}) × ${Math.floor(rate * 100)}% ÷ 과세표준 ${won(base)} = ${won(amount)}`;
+    ? `${clauseReductions.map((c) => `산출세액 ${won(c.calculatedTax)} × (감면소득 ${won(c.reducibleIncome)}) ÷ (과세표준 ${won(c.taxBase)}) = ${won(c.amount)}`).join(" + ")} (감면 대상이 속한 세율별 계산)`
+    : `${basis ? "감면 대상이 속한 세율의 " : ""}산출세액 ${won(tax)} × (감면소득 ${won(applyRate(taxable, rate))}) ÷ (과세표준 ${won(base)}) = ${won(amount)}, 감면소득 = (감면 대상 소득 ${won(transferIncome)} − 기본공제 ${won(basicDeduction)}) × ${Math.floor(rate * 100)}%`;
   return { amount, eligibleIncome: transferIncome, formula, ...(limit.parcels ? { partWise } : {}) };
 }
 

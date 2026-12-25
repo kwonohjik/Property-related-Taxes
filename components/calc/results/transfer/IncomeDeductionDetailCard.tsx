@@ -260,8 +260,8 @@ export function IncomeDeductionDetailCard({ kind, result, calculatedTax, aggrega
             </p>
           ) : reductionFormula ? (
             <>
-              <p className="text-caption text-muted-foreground">감면세액 = 산출세액 × (감면 대상 소득 − 기본공제) × 감면율 ÷ 과세표준 (소득세법 §90①)</p>
-              <p data-testid="hybrid-excluded-land-formula" className="text-xs font-mono tabular-nums font-semibold text-emerald-900 dark:text-emerald-200">{reductionFormula}</p>
+              <p className="text-caption text-muted-foreground">산출세액에 감면소득이 과세표준에서 차지하는 비율을 곱한 금액입니다 (소득세법 §90①)</p>
+              <p data-testid="hybrid-excluded-land-formula" className="text-xs font-mono tabular-nums font-semibold text-emerald-900 dark:text-emerald-200"><FormulaText value={reductionFormula} /></p>
             </>
           ) : (
             <>
