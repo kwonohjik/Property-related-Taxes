@@ -183,6 +183,7 @@ export function normalizeAcquisitionForm(
       : INITIAL_FORM.isMetropolitanRegion,
 
     giftorRelation: (legacy.giftorRelation as string) ?? INITIAL_FORM.giftorRelation,
+    giftDebtRepaymentProven: legacy.giftDebtRepaymentProven === true,
     giftorIs1HHHolder: typeof legacy.giftorIs1HHHolder === "boolean"
       ? (legacy.giftorIs1HHHolder as boolean)
       : INITIAL_FORM.giftorIs1HHHolder,

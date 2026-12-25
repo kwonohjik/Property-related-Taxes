@@ -44,6 +44,7 @@ import {
 } from "./acquisition-tax-rate";
 import { assessSurcharge, resolveFinalRate } from "./acquisition-tax-surcharge";
 import { resolveBurdenedGiftRelation } from "./acquisition-surcharge/corp-house";
+import { resolveFamilyBurdenedGift } from "./acquisition-burdened-family";
 import { burdenedGiftSpecialRateIssue, burdenedGiftWholeSpecialRate, BURDENED_GIFT_WHOLE_SPECIAL_RATE_NOTICE } from "./acquisition-burdened-special-rate";
 import { chooseFirstHomeLiftScenario } from "./acquisition-first-home-lift";
 import { appliesFirstHome } from "./acquisition-first-home-lift";
@@ -146,18 +147,18 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
 
   // [P1-6] 부담부증여 — 배우자·직계존비속 간 채무인수는 전체 무상으로 처리 (지법 §7⑫ 단서 → §7⑪)
   // 후속 단계(과세표준·세율·중과)가 일반 gift 흐름을 따르도록 cause 자체를 변환.
+  // 취득자의 채무 상환능력이 증명되면(§7⑪4호) 변환하지 않고 유상·무상으로 나눈다.
   const burdenedGiftRelation = resolveBurdenedGiftRelation(input); // U1: 증여자 신분 단일 소스
+  const familyBurdened = resolveFamilyBurdenedGift(input, input.contractDate ?? input.balancePaymentDate);
   const burdenedWholeSpecial = burdenedGiftWholeSpecialRate(input);
   if (burdenedWholeSpecial) {
     // 재산분할·벌채용 입목 — 채무 부분을 나누지 않고 전체를 한 세율로 계산(`acquisition-burdened-special-rate.ts`)
     effectiveInput = { ...effectiveInput, acquisitionCause: "gift" };
     warnings.push(BURDENED_GIFT_WHOLE_SPECIAL_RATE_NOTICE[burdenedWholeSpecial]);
-  } else if (input.acquisitionCause === "burdened_gift" && burdenedGiftRelation === "spouse_or_lineal") {
-    effectiveInput = { ...effectiveInput, acquisitionCause: "gift" };
-    warnings.push(
-      `배우자·직계존비속 간 부담부증여는 채무액 인수 부분도 증여로 간주되어 전체 무상 처리됩니다 (${ACQUISITION.BURDENED_GIFT_FAMILY} → §7⑪).`,
-    );
-    legalBasis.push(ACQUISITION.BURDENED_GIFT_FAMILY);
+  } else if (familyBurdened) {
+    if (familyBurdened.whole) effectiveInput = { ...effectiveInput, acquisitionCause: "gift" };
+    warnings.push(...familyBurdened.warnings);
+    legalBasis.push(...familyBurdened.legalBasis);
   }
 
   const deemedStep = runDeemedAcquisitionStep(input, effectiveInput, targetDate, warnings, legalBasis);
@@ -473,7 +474,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     newHouseRegion: input.newHouseRegion,
     saleContractDate: input.saleContractDate, // §28의5① 2026 개정 부칙 제2조②
     // [P1-6] 부담부증여 배우자·직계존비속 배제 (지법 §7⑫ 단서 → §7⑪)
-    giftRelation: burdenedGiftRelation,
+    giftRelation: burdenedGiftRelation, giftDebtRepaymentProven: input.giftDebtRepaymentProven,
     // [P1-6.5] §13의2④ 지정 전 매매계약 보호
     contractDateBeforeRegulation: input.contractDateBeforeRegulation,
     hasContractDepositProof: input.hasContractDepositProof,
