@@ -360,7 +360,7 @@ export function validateAssetEntry(
   // 보유 중 수평 증축 — ⑤ 칸 노출·④ 전송과 같은 술어(`footprintExtensionActive`). 분리 5칸(아래)보다 먼저 소재지·면적을 요구한다.
   const extensionError = footprintExtensionError(a, { transferDate: form.transferDate, isNonPrimary: index > 0 });
   if (extensionError) return fieldError(extensionError.field, `${label}: ${extensionError.message}`);
-  const housingExcessError = validateHousingExcessSplitInputs(a, label, form.transferDate, index > 0);
+  const housingExcessError = validateHousingExcessSplitInputs(a, label, form.transferDate, index > 0, form.assets.length > 1);
   if (housingExcessError) return housingExcessError;
 
   // NBL2611-C4 — 배율 초과분 유예기간 행(영 §168의14①) 필수 입력·역순 — NBL 섹션과 같은 helper(`graceRowIssue`). 입력이 보이는 자산(⑤ `housingExcessGraceApplies`)만 막는다.

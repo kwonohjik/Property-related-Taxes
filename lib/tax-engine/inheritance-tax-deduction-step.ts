@@ -33,6 +33,7 @@ import { buildPhaseDFinancialRows } from "./inheritance-tax-financial-rows";
 import { netOfFinancialRows } from "./inheritance-tax-financial-rows";
 import { financialDeductionNotices } from "./deductions/financial-deduction-notices";
 import { casualtyLossNotices } from "./deductions/casualty-loss-notices";
+import { farmingNotices } from "./deductions/farming-notices";
 import { computeFamilyBusinessGuards } from "./deductions/family-business-200pct-guard";
 import { familyBusinessNotices } from "./deductions/family-business-notices";
 import type { FamilyBusinessMediumGuard } from "./types/inheritance-family-business.types";
@@ -377,6 +378,7 @@ export function runInheritanceDeductionStep(
   }
   allWarnings.push(...cohabitNotices(cohabitDetail, input));
   allWarnings.push(...familyBusinessNotices(deductionResult.familyBusinessDetail, input));
+  allWarnings.push(...farmingNotices(deductionResult, input, estate.exemptionDetail?.itemResults));
   allWarnings.push(
     ...financialDeductionNotices({
       deduction: deductionResult.financialDeduction,

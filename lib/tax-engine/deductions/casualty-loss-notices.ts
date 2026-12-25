@@ -1,6 +1,7 @@
 /**
  * 상속 재해손실공제(§23) 결과 고지 — 결과 「주의 사항」·PDF. 계산을 바꾸지 않는다. 증여(§54) 문구와 같은 구성이다.
  */
+import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
 import { INH } from "../legal-codes";
 import { isLegacyNonTaxableCulturalHeritage } from "../inheritance-legacy-cultural-nontaxable";
 import { computeLegalShares } from "../inheritance-legal-share";
@@ -25,7 +26,7 @@ export function casualtyLossNotices(
     | "familyBusinessDeduction"
     | "spouseDeduction"
   >,
-  input: Pick<InheritanceTaxInput, "estateItems" | "heirs" | "decedentType" | "deathDate">,
+  input: Pick<InheritanceTaxInput, "estateItems" | "heirs" | "decedentType" | "deathDate" | "deductionInput">,
   exemptAmount: number,
 ): string[] {
   const detail = result.casualtyLossDeductionDetail;
@@ -43,7 +44,10 @@ export function casualtyLossNotices(
   const lost = input.estateItems.filter((i) => detail.items.some((d) => d.estateItemId === i.id && d.netDeduction > 0));
   const overlaps = [
     result.cohabitationDeduction > 0 && lost.some((i) => i.isCohabitantHouse) && "동거주택 상속공제",
-    result.farmingDeduction > 0 && lost.some((i) => i.farmingCategory) && "영농상속공제",
+    result.farmingDeduction > 0 &&
+      // 영농상속재산에서 빠진 자산은 겹치지 않는다
+      lost.some((i) => i.farmingCategory && farmingAssetExclusion(i, input.deductionInput.farming?.type, input.deathDate) === null) &&
+      "영농상속공제",
     result.familyBusinessDeduction > 0 && lost.some((i) => i.familyBusinessCategory) && "가업상속공제",
     result.spouseDeduction > 0 &&
       // 나누지 않은 재산은 법정상속분만큼 배우자 몫이다(상속을 포기했으면 아니다)

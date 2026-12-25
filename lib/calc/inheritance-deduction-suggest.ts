@@ -28,6 +28,12 @@ import { calcCorporateStockAdjustedValue } from "@/lib/tax-engine/property-valua
 import { resolveEngineValuatedAmount } from "@/lib/tax-engine/property-valuation";
 import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { computeSecuredClaim } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
+import { farmingStockTwoYearNote } from "@/lib/calc/farming-asset-eligibility";
+import { farmingExclusionNotes } from "@/lib/calc/farming-asset-eligibility";
+import { farmingMissingAcquisitionNote } from "@/lib/calc/farming-asset-eligibility";
+import { resolveFarmingDeductionLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
+import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import { resolveFamilyBusinessAssetValue } from "@/lib/tax-engine/deductions/family-business";
 import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-farming-deduction";
@@ -323,25 +329,11 @@ const FARMING_CATEGORY_LABEL: Record<NonNullable<EstateItem["farmingCategory"]>,
 };
 
 /**
- * 상속개시일 기준 "2년 전" 날짜 문자열 반환 (§16⑤1호 자동판정 전용).
- *
- * string 조작만 사용 — Date·parseISO·new Date 금지 ([[feedback_api_date_serialize]]).
- * 윤년 2/29 edge(2024-02-29 → 2022-02-29): 드물어 무시 (실무상 2/28 또는 3/1로 보정 필요 시
- * 사용자가 수동 입력하면 됨 — 자동판정은 근사값으로 충분).
- *
- * @param deathDate YYYY-MM-DD 상속개시일
- * @returns YYYY-MM-DD (연도만 -2)
- */
-export function twoYearsBefore(deathDate: string): string {
-  const [y, m, d] = deathDate.split("-");
-  return `${Number(y) - 2}-${m}-${d}`;
-}
-
-/**
  * 영농상속재산가액 자동 도출 (§18의3 + 시행령 §16⑤).
  * - estateItems 중 farmingCategory 지정된 자산 합
  * - §16⑤1호 — 담보채무 차감(`computeSecuredClaim`, 2026.2.27. 이후 상속분). 평가액은 상속재산에 넣은 값과 같다(§66 하한 포함)
- * - 30억 cap은 엔진에서 적용 (본 헬퍼는 한도 적용 전 값 반환)
+ * - 넣는 자산 판정은 `farming-asset-eligibility.ts` (영농 유형·취득일·사용 개시일·마을어업)
+ * - 한도 cap은 엔진에서 적용 (본 헬퍼는 한도 적용 전 값 반환)
  * - 자격자 분배분만 합산 (§16⑤ 본문) — resolveEffectiveQualifiedHeirIds 단일진실로 자격자 도출:
  *   heirAssessments(부록A 자동도출)·명시 qualifiedHeirIds 모두 반영 (C-14 — 자동도출 모드 미필터 정정).
  * - 협의분할을 입력하지 않은 자산은 자격자의 법정상속분만 (사용자 결정 2026-12-25 — 배우자 실제 상속액·상속인별 배부표와 같은 기준).
@@ -357,62 +349,22 @@ export function suggestFarmingAssetValue(
    */
   heirs?: Heir[],
 ): DeductionSuggestion {
-  // D4: §16⑤1호 2년 영농사용 판정 헬퍼 — 자동판정(farmingUseStartDate) 우선, 수동 boolean fallback
-  // KoreanLaw 검증 2026-06-04: "상속개시일 2년 전부터 영농에 사용한 자산" (취득일 기준 아님 — 조심2014중4319)
-  const twoYearsBeforeDate = deathDate ? twoYearsBefore(deathDate) : undefined;
-  const isFarmingTwoYearMet = (i: EstateItem): boolean => {
-    if (i.farmingUseStartDate !== undefined && twoYearsBeforeDate !== undefined) {
-      // 자동판정: 영농 사용 개시일이 "2년 전" 이전이면 충족 (string 비교 YYYY-MM-DD)
-      return i.farmingUseStartDate <= twoYearsBeforeDate;
-    }
-    // fallback: 수동 boolean (farmingUseStartDate 미입력 시)
-    // undefined=충족 가정(legacy 호환), false=제외
-    return i.farmingUsedTwoYears !== false;
-  };
-
-  const eligible = estateItems.filter((i) => {
-    if (i.farmingCategory === undefined) return false;
-    // PR-RE-1: §16⑤마목 단서 — 마을어업·협동양식업 면허 제외
-    if (i.farmingCategory === "fishing_right" && i.fishingLicenseExcluded === true) {
-      return false;
-    }
-    // D4: §16⑤1호 본문 — 자동판정(farmingUseStartDate) 우선, 수동 fallback
-    if (!isFarmingTwoYearMet(i)) return false;
-    return true;
-  });
-  const excludedFishing = estateItems.filter(
-    (i) => i.farmingCategory === "fishing_right" && i.fishingLicenseExcluded === true,
-  );
-  const excludedTwoYear = estateItems.filter(
-    (i) => i.farmingCategory !== undefined && !isFarmingTwoYearMet(i),
-  );
+  const classified = estateItems.filter((i) => i.farmingCategory !== undefined);
+  const eligible = classified.filter((i) => farmingAssetExclusion(i, farming?.type, deathDate) === null);
+  const stockNote = farmingStockTwoYearNote(classified, farming?.type, deathDate);
+  const exclusionNotes = [
+    ...farmingExclusionNotes(classified, farming?.type, deathDate),
+    ...(stockNote ? [stockNote] : []),
+  ].map((n) => `ℹ️ ${n}`);
   // G3: §16⑤1호 담보채무 차감 — 2026.2.27 이후 상속분부터 (시행령 부칙5). string 비교, deathDate undefined=차감(legacy)
   const applyMortgage = deathDate === undefined || deathDate >= "2026-02-27";
   if (eligible.length === 0) {
-    // 자동판정 제외 or 수동 제외된 경우에도 notes 안내 생성
-    const earlyNotes: string[] = [];
-    if (excludedTwoYear.length > 0) {
-      const autoExcluded = excludedTwoYear.filter(
-        (i) => i.farmingUseStartDate !== undefined && twoYearsBeforeDate !== undefined,
-      );
-      const manualExcluded = excludedTwoYear.length - autoExcluded.length;
-      if (autoExcluded.length > 0) {
-        earlyNotes.push(
-          `ℹ️ 영농 사용 개시일이 상속개시 2년 이내인 자산 ${autoExcluded.length}건 제외 (§16⑤1호 자동판정)`,
-        );
-      }
-      if (manualExcluded > 0) {
-        earlyNotes.push(
-          `ℹ️ '상속개시일 2년 전부터 영농 사용' 미충족 ${manualExcluded}건 제외 (§16⑤1호, 수동 설정)`,
-        );
-      }
-    }
     return {
       value: 0,
-      reason: earlyNotes.length > 0 ? "영농 자산 미지정 (2년 미충족 제외)" : "영농 자산 미지정",
+      reason: exclusionNotes.length > 0 ? "영농 자산 미지정 (요건 미충족 제외)" : "영농 자산 미지정",
       breakdown: [],
       isApplicable: false,
-      notes: earlyNotes.length > 0 ? earlyNotes : undefined,
+      notes: exclusionNotes.length > 0 ? exclusionNotes : undefined,
     };
   }
   // C-14: 엔진 단일진실. heirAssessments(부록A) 자동도출·명시 override 모두 반영 →
@@ -491,12 +443,13 @@ export function suggestFarmingAssetValue(
   const value = Math.max(0, totalValue - totalMortgage);
   breakdown.push(
     applyMortgage
-      ? `영농자산 합계: ${formatKrw(value)}원 (자산 ${formatKrw(totalValue)} − 담보 ${formatKrw(totalMortgage)}, 30억 한도 적용 전)`
-      : `영농자산 합계: ${formatKrw(value)}원 (30억 한도 적용 전)`,
+      ? `영농자산 합계: ${formatKrw(value)}원 (자산 ${formatKrw(totalValue)} − 담보 ${formatKrw(totalMortgage)}, ${formatFarmingLimit(deathDate)} 한도 적용 전)`
+      : `영농자산 합계: ${formatKrw(value)}원 (${formatFarmingLimit(deathDate)} 한도 적용 전)`,
   );
   const notes: string[] = [];
-  if (value > 3_000_000_000) {
-    notes.push("💡 30억 한도 적용 시 공제액 = 30억 (§18의3①)");
+  const limitText = formatFarmingLimit(deathDate);
+  if (value > resolveFarmingDeductionLimit(deathDate)) {
+    notes.push(`💡 ${limitText} 한도 적용 시 공제액 = ${limitText} (§18의3①)`);
   }
   if (useAllocation && qualifiedIds!.length === 0) {
     notes.push("⚠️ 자격 충족 상속인 0명 — 영농상속재산가액 0 (§16⑤ 본문)");
@@ -518,27 +471,9 @@ export function suggestFarmingAssetValue(
       "ℹ️ 임대보증금도 그 자산에 담보된 채무로 보아 뺐습니다(가업상속공제와 같은 기준). 영농상속공제에서 직접 다룬 해석례는 찾지 못했습니다(확인 필요).",
     );
   }
-  if (excludedFishing.length > 0) {
-    notes.push(
-      `ℹ️ 마을어업·협동양식업 면허 ${excludedFishing.length}건 제외 (§16⑤마목 단서)`,
-    );
-  }
-  if (excludedTwoYear.length > 0) {
-    const autoExcluded = excludedTwoYear.filter(
-      (i) => i.farmingUseStartDate !== undefined && twoYearsBeforeDate !== undefined,
-    );
-    const manualExcluded = excludedTwoYear.length - autoExcluded.length;
-    if (autoExcluded.length > 0) {
-      notes.push(
-        `ℹ️ 영농 사용 개시일이 상속개시 2년 이내인 자산 ${autoExcluded.length}건 제외 (§16⑤1호 자동판정)`,
-      );
-    }
-    if (manualExcluded > 0) {
-      notes.push(
-        `ℹ️ '상속개시일 2년 전부터 영농 사용' 미충족 ${manualExcluded}건 제외 (§16⑤1호, 수동 설정)`,
-      );
-    }
-  }
+  notes.push(...exclusionNotes);
+  const missingAcquisition = farmingMissingAcquisitionNote(classified, farming?.type, deathDate);
+  if (missingAcquisition) notes.push(`ℹ️ ${missingAcquisition}`);
   if (!applyMortgage) {
     notes.push(
       // 종전 §16⑤1호(2025.10.1. 시행본)는 「영농에 사용한 자산의 가액」뿐 — 직접 입력도 차감 전 금액(2026-12-15)

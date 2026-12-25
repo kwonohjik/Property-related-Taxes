@@ -7,6 +7,7 @@
  *   - `giftDropoutPriorDeductionIssue` — 직전 회차 공제 역산·감면 농지·재산세과-602 「그 회차 납부세액공제」·더 이른 증여 입력·
  *     「그 회차 증여세 과세가액」
  *   - `giftPriorTimeBarredIssue` — §58① 단서(만료 표시는 화면 칸이 없어 API 직접 호출에서만 생긴다)
+ * 인수채무가 증여가액 이상이면 증여세 계산이 없어 ④·⑧이 행을 먼저 뺀다(`transfer-bg-prior-not-used.ts`).
  */
 import { burdenedGiftDonor } from "@/lib/tax-engine/burdened-gift-gift-tax";
 import { burdenedGiftPriorGifts } from "@/lib/tax-engine/burdened-gift-gift-tax";

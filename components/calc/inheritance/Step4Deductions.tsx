@@ -23,6 +23,7 @@
  *  - CasualtyLossSection은 casualtyLossEnabled 단일 진실 — 체크리스트 칩 = 동일 필드 토글
  */
 
+import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { useMemo, useState } from "react";
 import { FarmingEligibilitySection } from "./FarmingEligibilitySection";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -330,7 +331,7 @@ export function Step4({
             {/* 영농 §18의3 — 항상 노출 */}
             <div className="space-y-2">
               <CurrencyInput
-                label="영농상속재산가액 (§18의3 · 공제 최대 30억)"
+                label={`영농상속재산가액 (§18의3 · 공제 최대 ${formatFarmingLimit(form.deathDate)})`}
                 value={autoFillValue(form.farmingAssetValue, autos.farming)}
                 onChange={(v) => set({ farmingAssetValue: v })}
                 hint="자산 카드에서 농지·초지·어선 등으로 분류하면 자동 도출(시행령 §16⑤)."
@@ -342,6 +343,14 @@ export function Step4({
                 onApply={(v) => set({ farmingAssetValue: v })}
                 label="영농상속재산가액"
               />
+              {/* 넣을 자산이 0건이면 제안 배지가 없다 — 빠진 사유는 여기서 보인다 */}
+              {!autos.farming.isApplicable && autos.farming.notes && (
+                <ul data-testid="farming-excluded-notes" className="text-micro text-amber-700 dark:text-amber-300 space-y-0.5">
+                  {autos.farming.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              )}
               {/* 요건 입력(§18의3 + 시행령 §16) — 2026-09-11 배선 복구.
                   왜 사라져 있었는지는 FarmingEligibilitySection 파일 상단에 있다. */}
               <FarmingEligibilitySection

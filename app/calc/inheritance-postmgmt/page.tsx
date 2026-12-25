@@ -11,6 +11,7 @@
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { Suspense, useMemo, useState } from "react";
+import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/shared/ExpandToggleButton";
 import { useSearchParams } from "next/navigation";
 
@@ -234,7 +235,7 @@ function FarmingPostMgmtPageInner() {
           label="공제받은 영농상속공제액"
           value={originalDeduction}
           onChange={setOriginalDeduction}
-          hint="원 상속 시 적용된 §18의3 공제액 (최대 30억)"
+          hint={`원 상속 시 적용된 §18의3 공제액 (최대 ${formatFarmingLimit(inheritanceStartDate || undefined)})`}
         />
         <CurrencyInput
           label="원래 상속세 과세표준 (영농공제 반영 후)"

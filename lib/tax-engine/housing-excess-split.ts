@@ -183,6 +183,7 @@ type EngineFacts = Pick<
   TransferTaxInput,
   | "propertyType"
   | "acquisitionCause"
+  | "reductionAcquisitionCause"
   | "useEstimatedAcquisition"
   | "acquisitionMethod"
   | "inheritedAcquisition"
@@ -244,7 +245,8 @@ export function housingExcessAreaOfInput(input: EngineFacts): number {
 export function housingExcessSplitAppliesToInput(input: EngineFacts): boolean {
   return housingExcessSplitApplies({
     isPlainHousing: input.propertyType === "housing" && !input.pre1990Land && !input.redevelopment,
-    isPurchase: (input.acquisitionCause ?? "purchase") === "purchase",
+    // 이월과세 미적용 비교 입력(B)은 «매매»로 바뀌어 들어온다 — 실제 원인은 증여라 A처럼 범위 밖이다(화면도 5칸을 받지 않는다).
+    isPurchase: (input.acquisitionCause ?? "purchase") === "purchase" && input.reductionAcquisitionCause !== "carryover_gift",
     // 상속·증여(단순 증여 — 이월과세·부담부증여는 취득원인이 달라 제외) + 보충적 평가 주택 + 가업상속·토지 취득원인 혼합이 아닌 것(#17-5 ②).
     suppValuedInherited:
       (input.acquisitionCause === "inheritance" || input.acquisitionCause === "gift") &&
