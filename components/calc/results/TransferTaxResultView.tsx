@@ -499,7 +499,7 @@ export function TransferTaxResultView({
             <p className="font-medium text-amber-800 dark:text-amber-400">
               ⚠️ 중과세 적용 —{" "}
               {result.surchargeType === "multi_house_2" ? "2주택" : result.surchargeType === "multi_house_3plus" ? "3주택+" : "비사업용토지"}{" "}
-              (+{formatRate(result.surchargeRate ?? 0)})
+              (+{formatRate(result.surchargeRate ?? 0)}p){/* SR1225-135 */}
             </p>
           </div>
         )}
