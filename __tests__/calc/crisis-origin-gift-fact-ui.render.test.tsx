@@ -150,10 +150,11 @@ describe("⑦ 결과 줄 — 취득 경위 echo", () => {
 
   const evaluation = (over: Partial<MultiHouseSurchargeResult> = {}) =>
     ({ crisisOriginBar: bar, surchargeApplicable: true, surchargeType: "multi_house_2", isSurchargeSuspended: false, warnings: [], ...over }) as unknown as MultiHouseSurchargeResult;
-  it("카드 없는 결과(재개발) — 줄과 엔진 안내문을 이 컴포넌트가 그린다", () => {
+  // SR1225-38 — 재개발 결과 `warnings`가 엔진 안내문을 싣게 돼 이 컴포넌트는 줄만 그린다(종전 「안내문도 그린다」 단언을 반전)
+  it("카드 없는 결과(재개발) — 줄만 그리고 엔진 안내문은 결과 경고 카드에 맡긴다", () => {
     render(<SurchargeHoldingStartLine evaluation={evaluation()} cardShown={false} />);
     expect(screen.getByTestId("surcharge-crisis-origin-bar")).toBeTruthy();
-    expect(screen.getByTestId("surcharge-crisis-origin-notice").textContent).toBe(crisisOriginNotice(bar));
+    expect(document.body.textContent).not.toContain(CRISIS_ORIGIN_HOUSEHOLD_CONFLICT_NOTICE);
   });
   it("카드가 있으면 같은 사실을 두 번 그리지 않는다 · 한시 유예(세율 가산 없음)면 그리지 않는다 · hasAny 술어와 한 몸", () => {
     const { container } = render(<SurchargeHoldingStartLine evaluation={evaluation()} cardShown />);
