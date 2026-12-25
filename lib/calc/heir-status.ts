@@ -17,6 +17,12 @@ export interface HeirStatus {
 export function heirStatusOf(heir: Heir, heirs: readonly Heir[]): HeirStatus | null {
   if (!statutoryHeirIds(heirs).has(heir.id)) return null;
   if (isRenouncedHeir(heir)) return { badge: "상속포기" };
+  if (heir.relation === "other" && heir.substituteGroupId == null && heirs.some((h) => h.relation === "child" && isRenouncedHeir(h)))
+    return {
+      badge: "상속인",
+      notice:
+        "자녀가 모두 상속을 포기해 상속인입니다. 손자녀를 이 카드로 넣으면 세대생략 할증(상증법 §27)이 빠집니다 — 손자녀이면 「관계 변경」에서 수유자로 바꾸고 「세대생략 할증 대상」을 켜세요.",
+    };
   if (heir.relation !== "legatee" || isSubstituteLegatee(heir)) return null;
   return {
     badge: "상속인",

@@ -262,24 +262,20 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     }
     // 상속인·수유자가 아닌 사람에게 배분한 자산·추정상속재산 — 최종 ⑧·⑫와 같은 술어
     errors.push(
-      ...nonPayerAllocationIssues(
-        {
-          heirs: form.heirs,
-          estateItems: [...form.estateItems, ...form.stockItems],
-          presumedItems: form.presumedItems,
-          deathDate: form.deathDate || undefined,
-        },
-        { beforeWaiverInput: true },
-      ).map((iss) => iss.message),
+      ...nonPayerAllocationIssues({
+        heirs: form.heirs,
+        estateItems: [...form.estateItems, ...form.stockItems],
+        presumedItems: form.presumedItems,
+        deathDate: form.deathDate || undefined,
+      }).map((iss) => iss.message),
     );
   }
   if (step === 2) {
     // 상속인·수유자가 아닌 사람에게 배분한 비과세·채무 — 최종 ⑧·⑫와 같은 술어
     errors.push(
-      ...nonPayerAllocationIssues(
-        { heirs: form.heirs, exemptions: form.exemptionItems, debtItems: form.debtItems },
-        { beforeWaiverInput: true },
-      ).map((iss) => iss.message),
+      ...nonPayerAllocationIssues({ heirs: form.heirs, exemptions: form.exemptionItems, debtItems: form.debtItems }).map(
+        (iss) => iss.message,
+      ),
     );
     // 방안 C — 협의분할 ON 모드일 때만 항목 검증
     if (form.debtItems !== undefined) {
