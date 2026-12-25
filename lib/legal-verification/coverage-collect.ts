@@ -10,6 +10,7 @@ import * as transfer from "@/lib/tax-engine/legal-codes/transfer";
 import * as inheritanceGift from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import * as inheritanceGiftValuation from "@/lib/tax-engine/legal-codes/inheritance-gift-valuation";
 import * as inheritanceGiftExemption from "@/lib/tax-engine/legal-codes/inheritance-gift-exemption";
+import * as inheritanceGiftTaxCredit from "@/lib/tax-engine/legal-codes/inheritance-gift-tax-credit";
 import * as acquisition from "@/lib/tax-engine/legal-codes/acquisition";
 import * as property from "@/lib/tax-engine/legal-codes/property";
 import * as comprehensive from "@/lib/tax-engine/legal-codes/comprehensive";
@@ -56,6 +57,7 @@ const MODULES: unknown[] = [
   inheritanceGift,
   inheritanceGiftValuation,
   inheritanceGiftExemption,
+  inheritanceGiftTaxCredit,
   acquisition,
   property,
   comprehensive,
