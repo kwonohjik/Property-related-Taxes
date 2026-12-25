@@ -13,6 +13,7 @@
 
 import { natHousingInputIssue } from "@/lib/tax-engine/acquisition-nat-housing-scope";
 import { familySaleInputIssue } from "@/lib/tax-engine/acquisition-family-sale";
+import { NON_REALTY_KINDS, nonRealtyKindIssue } from "@/lib/tax-engine/acquisition-non-realty-rate";
 import { burdenedGiftSpecialRateIssue } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 import { ACQUIRED_HOUSE_EXCLUSION_CODES } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import { z } from "zod";
@@ -399,6 +400,7 @@ export const acquisitionTaxInputSchema = z.object({
   // ─── 취득자 정보 ───
   acquiredBy: acquirerTypeSchema,
   isNonprofitBusinessOperator: z.boolean().optional(),
+  nonRealtyKind: z.enum(NON_REALTY_KINDS).optional(),
   isRelatedParty: z.boolean().optional(),
 
   // ─── 주택 관련 ───
@@ -638,6 +640,9 @@ export const acquisitionTaxInputSchema = z.object({
   // 부담부증여 — 채무액이 없으면 유상분 없이 전액 무상취득으로 계산됐다.
   if (d.acquisitionCause === "burdened_gift" && !((d.encumbrance ?? 0) > 0))
     issue(["encumbrance"], "부담부증여는 인수 채무액(encumbrance)이 필요합니다");
+  // 차량·기계장비·선박·항공기 종류(§12①) — ⑧·엔진과 같은 술어
+  const kindIssue = nonRealtyKindIssue(d);
+  if (kindIssue) issue(["nonRealtyKind"], kindIssue);
   // 부담부증여와 함께 성립하지 않는 §15① 세율특례 — ⑧과 같은 술어
   const burdenedSpecialIssue = burdenedGiftSpecialRateIssue(d);
   if (burdenedSpecialIssue) issue(["specialRateType"], burdenedSpecialIssue);
