@@ -53,6 +53,7 @@ import { deriveCalcTemporaryTwoHouse } from "./transfer-tax-api-body-blocks";
 import { eraFormWithOriginDates } from "./temporary-two-house-era-facts";
 import { temporaryTwoHouseEraIssues } from "./temporary-two-house-era-facts";
 import { sellingHouseOriginIssue } from "./selling-house-origin-scope";
+import { sellingOriginHouseRows } from "./card-rental-house-count";
 import { duplicateOwnedUnavoidableOutsideCapitalRows } from "./house-row-required-issues";
 import { housesOwnedAtTransfer } from "./household-house-count";
 import { houseRowSurchargeAxisIssue } from "./transfer-tax-validate-surcharge-axis";
@@ -236,7 +237,7 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   }
 
   // ⑧ 양도 주택이 기존주택의 연장이면 헐기 전 주택 취득일 필수 — ⑤ `HousesListSection`·④ `deriveCalcTemporaryTwoHouse`와 같은 leaf(결정 #43 하위 2).
-  const sellingOrigin = sellingHouseOriginIssue(householdView.assets?.[0], houses.length); // NH-14 후속 — 양도 주택 = 세대 기준 자산
+  const sellingOrigin = sellingHouseOriginIssue(householdView.assets?.[0], sellingOriginHouseRows(form)); // NH-14 후속 — 양도 주택 = 세대 기준 자산 · 카드 임대 호는 원래 폼으로 센다(SR1225-10)
   if (sellingOrigin) issues.push({ step, field: sellingOrigin.field as "sellingHouseExistingAcquisitionDate", message: sellingOrigin.message });
 
   // ⑧ 양도 주택 자체 중과배제 특례·공고 전 매매계약 — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.

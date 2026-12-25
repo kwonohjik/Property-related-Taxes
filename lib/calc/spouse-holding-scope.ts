@@ -16,6 +16,7 @@
  * 계산기와 같은 술어·같은 문구 함수(`spouseHoldingUnansweredMessage`)로 ⑧이 요구한다(MHS2612-Q1).
  */
 import { isSurchargeSuppressedForPrimary } from "./surcharge-holding-start";
+import { sellingOriginHouseRows } from "./card-rental-house-count";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { calcEffectiveIsRegulatedAtTransfer, type RegulatedFlagsForm } from "./effective-regulated-at-acquisition";
 import { housesOwnedAtTransfer } from "./household-house-count";
@@ -40,7 +41,7 @@ import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 
 type Form = Pick<
   TransferFormData,
-  "marriageDate" | "parentalCareMergeDate" | "transferDate" | "houses" | "presaleRights" | "regionCode" | "assets"
+  "marriageDate" | "parentalCareMergeDate" | "transferDate" | "houses" | "householdHousingCount" | "presaleRights" | "regionCode" | "assets"
 > &
   Partial<Pick<TransferFormData, "marriageNewAcquisition">> &
   RegulatedFlagsForm;
@@ -88,7 +89,7 @@ export function marriageWindowQuestionApplies(form: Form): boolean {
   if (!calcEffectiveIsRegulatedAtTransfer(form)) return false;
   const primaryAcquisition = primaryAcquisitionDateOf(primary);
   // MHS2612-MS-16·MS-24 — 한시 유예 보유기간 기산일은 엔진·④와 같은 leaf. 혼인 창 계산(아래 취득일 목록)은 행 취득일 그대로다.
-  if (isSurchargeSuppressedForPrimary(form.transferDate, primary, form.houses?.length)) return false;
+  if (isSurchargeSuppressedForPrimary(form.transferDate, primary, sellingOriginHouseRows(form))) return false;
   const held = housesOwnedAtTransfer(form.houses ?? [], form.transferDate, primary?.assetKind);
   const rights = form.presaleRights ?? [];
   // MHS2612-MS-12 — §155⑳ 카드의 임대 호는 엔진 STEP 0.5가 카드마다 1행으로 더하고 Step 1.5가 혼인일 현재 보유로 센다(`cardRentalHouseIds`).
