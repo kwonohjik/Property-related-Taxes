@@ -25,6 +25,7 @@ import type {
 
 import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
+import { aggregatePriorGiftsForOrdinaryStream } from "./gift-prior-current-stream";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
 import { appliedPriorMarriageBirth } from "./deductions/gift-deductions";
 import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
@@ -49,7 +50,6 @@ import {
   calcGiftGenerationSkipSurchargeWithLimit,
 } from "./inheritance-gift-common";
 import {
-  aggregatePriorGiftsForGift,
   getDonorGroup,
   resolveEffectivePriorAggregation,
   priorGiftCreditEcho,
@@ -179,11 +179,14 @@ export function calcGiftTax(
   // ─────────────────────────────────────────────
   // STEP 3: §47 ② 동일인 합산 (donor 그룹화)
   // ─────────────────────────────────────────────
-  const priorAggregation = aggregatePriorGiftsForGift(
-    input.priorGiftsWithin10Years,
-    input.giftDate,
-    input.donor,
-  );
+  const donorPaidTaxAddition = input._donorPaidTaxAddition ?? 0;
+  const { aggregation: priorAggregation, skipped: priorGiftsNotAggregated } = aggregatePriorGiftsForOrdinaryStream({
+    priorGifts: input.priorGiftsWithin10Years,
+    giftDate: input.giftDate,
+    donor: input.donor,
+    hasCurrentGift: aggExclItems.length === 0 || ordinaryGiftItems.length > 0 || donorPaidTaxAddition > 0,
+    lawRef: GIFT_LAW.AGGREGATION_EXCLUDED_PROVISO,
+  });
   allBreakdown.push(...priorAggregation.breakdown);
   allWarnings.push(...priorAggregation.warnings);
   allLaws.add(GIFT_LAW.AGGREGATION_SAME_PERSON);
@@ -210,7 +213,6 @@ export function calcGiftTax(
   }
 
   // STEP G-3: _donorPaidTaxAddition — aggregatedGiftValue에만 가산 (netCurrentGiftValue 불변 → §53 공제 동결)
-  const donorPaidTaxAddition = input._donorPaidTaxAddition ?? 0;
   const aggregatedGiftValue = netCurrentGiftValue + priorAggregation.totalAmount + donorPaidTaxAddition;
   const aggregatedNote = `금번 ${netCurrentGiftValue.toLocaleString("ko-KR")} + 기증여 ${priorAggregation.totalAmount.toLocaleString("ko-KR")}${donorPaidTaxAddition > 0 ? ` + 대납가산 ${donorPaidTaxAddition.toLocaleString("ko-KR")}` : ""}`;
   allBreakdown.push({ label: "10년 합산 증여가액 ③", amount: aggregatedGiftValue, lawRef: GIFT_LAW.TAXABLE_VALUE, note: aggregatedNote });
@@ -627,6 +629,7 @@ export function calcGiftTax(
     // 동시증여 2-pass 안분 분모 산출용 echo (gift-tax.ts STEP 3 계산값 노출 — 산식 영향 0)
     netCurrentGiftValue,
     priorUndeductedAmount: undeductedPrior,
+    ...(priorGiftsNotAggregated ? { priorGiftsNotAggregated } : {}),
     // 별지 제10호서식 표시 전용 (default 0)
     publicInterestExclusion: 0,
     publicTrustExclusion: 0,

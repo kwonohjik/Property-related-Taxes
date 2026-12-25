@@ -821,6 +821,11 @@ export interface MultiHouseSurchargeInput {
    */
   deemedRestsOnInheritedExclusion?: boolean;
   /**
+   * SR1225-61 — 혼인 합가 의제(`"marriage_merge"`)가 §155②③ 상속주택 제외에 기대어 섰는가. 배우자 주택을 차감한 뒤 2주택이 된 세대의 구 §167의10①13호 판정에 쓴다.
+   * 위 `deemedRestsOnInheritedExclusion`(⑥·⑦·⑧ 2중첩 고지)과 다른 표지다 — 같이 켜면 농어촌주택용 고지가 함께 나간다.
+   */
+  mergeRestsOnInheritedExclusion?: boolean;
+  /**
    * 영 §167의10①**4호**「제155조제8항에 따른 수도권 밖에 소재하는 주택」.
    *
    * 15호(§155 의제)를 거치지 않고 **직접** 배제하는 별개 호라 슬롯을 따로 둔다.

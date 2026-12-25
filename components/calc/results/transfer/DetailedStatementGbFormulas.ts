@@ -27,6 +27,7 @@ import { incidentalCostInAcquisitionColumnOfProperty } from "./exempt-gross-gain
 import { splitAcqFormulaText } from "./split-acq-text";
 import { parcelAcqFormulaText } from "./parcel-acq-text";
 import { redevAggregateAcqText } from "./redev-aggregate-text";
+import { BG_STD_ACQ_LABEL } from "./redev-aggregate-text";
 import { splitAcqModeLabel } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildBgAcquisitionFormula, bgOwnerSplitPerAssetFormulas } from "./DetailedStatementBgFormulas";
 import { bgAssetRowFormulas } from "./DetailedStatementBgFormulas";
@@ -342,7 +343,10 @@ function buildGbAcquisitionFormulaCore(
     //   「환산취득가」가 아니다(계획서 `redev-carryover-residue-bundle.plan.md` B-2). 이월과세 A 채택이면 `redevelopmentDetail`이 A의 분할이다.
     const redevPre = p.redevelopmentDetail?.preApproval;
     if (redevPre) {
-      const preLabel = a.acquisitionWasEstimated ? "§166③ 환산" : "증여자 취득가액";
+      // 부담부증여 A는 환산 표지가 없다 — 재개발 결과의 평가 방식·개산공제로 가른다.
+      const preLabel = p.redevelopmentDetail?.valuationMeta?.burdenedGiftStdLumpRate !== undefined
+        ? BG_STD_ACQ_LABEL
+        : a.acquisitionWasEstimated || (p.redevelopmentDetail?.estimatedLumpDeduction ?? 0) > 0 ? "§166③ 환산" : "증여자 취득가액";
       return `증여자 취득 당시 기준 취득가액 ${fmt(a.acquisitionPrice)}${capExStr} — §166 분할 합(인가 전 분 ${preLabel} ${fmt(redevPre.apportionedAcquisition)} 포함) · 이월과세 §97의2① (증여자 취득가액 승계)`;
     }
     return `${head} ${fmt(a.acquisitionPrice)}${capExStr} — 이월과세 §97의2① (증여자 취득가액 승계)`;
@@ -358,7 +362,7 @@ function buildGbAcquisitionFormulaCore(
   const splitText = splitAcqFormulaText(p.splitDetail);
   if (splitText) return splitText;
   // 재개발·재건축 — 이월과세 A는 위 분기가 증여자 기준 문구로 먼저 적는다.
-  const redevText = redevAggregateAcqText(p);
+  const redevText = redevAggregateAcqText(p, burdenedGift);
   if (redevText) return redevText;
   // 다필지 토지 — 필지별 산정방식(필지 echo). 전 필지가 실거래가면 아래 종전 문구.
   const parcelText = parcelAcqFormulaText(p.parcelDetails, p.acquisitionPrice);

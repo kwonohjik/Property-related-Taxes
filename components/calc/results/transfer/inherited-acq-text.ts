@@ -45,13 +45,20 @@ export function inheritedAcqBasisText(result: Pick<TransferTaxResult, "carryover
 /**
  * 재개발·재건축 원조합원 — 인가 전 분 취득가액이 상속·증여 평가액일 때의 근거 문구(단건 결과와 함께 양도 자산이 같이 읽는다).
  * 이월과세 B의 시나리오 취득가액은 신고 단위 역산(청산금 포함)이라 인가 전 분과 비교할 수 없다 — 채택 사실로 판정한다.
- * 부담부증여는 채무비율 안분값이라 평가액이 아니다.
+ * 부담부증여는 채무비율 안분값이라 이월과세 B만 따로 적는다.
  */
 export function redevValuedBasisText(
   result: Pick<TransferTaxResult, "redevelopmentDetail" | "transferBurdenedGiftBreakdown" | "carryoverTaxationDetail" | "inheritedAcquisitionDetail">,
 ): string | undefined {
   const d = result.redevelopmentDetail;
-  if (!d || result.transferBurdenedGiftBreakdown) return undefined;
+  if (!d) return undefined;
+  const bg = result.transferBurdenedGiftBreakdown;
+  if (bg) {
+    // 부담부증여는 채무비율 안분값이다 — 이월과세 B(실지)만 「증여일 평가액 × 채무비율」로 밝힌다.
+    return result.carryoverTaxationDetail?.adoptedScenario === "B" && bg.acquisitionMethodUsed === "actual"
+      ? `증여일 현재 평가액 × 채무비율 — 이월과세를 적용하지 않은 계산, ${TRANSFER.INHERITED_AFTER_DEEMED}`
+      : undefined;
+  }
   const scenario = result.carryoverTaxationDetail?.adoptedScenario;
   if (scenario) return scenario === "B" ? CARRYOVER_NOT_APPLIED_BASIS : undefined;
   return inheritedAcqBasisText(result, d.preApproval.apportionedAcquisition);

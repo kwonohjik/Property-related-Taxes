@@ -101,6 +101,7 @@ import { surchargeDeclarationMatters } from "./transfer-tax-89-2-consequences";
 import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purchase.types";
 import { withAmendment2027Notices } from "./transfer-amendment-2027";
 import { withReductionChoice } from "./transfer-reduction-choice";
+import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
 export { calcTax };
 
 export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRatesMap, options?: TransferTaxAcquisitionOptions): TransferTaxResult {
@@ -211,7 +212,7 @@ function calculateTransferTaxCore(
       parsedRates,
       steps,
       warnings,
-      multiHouseSurchargeResult,
+      multiHouseSurchargeResult, expropriation5ho: surchargeExclusionByReduction.expropriation5ho,
       carryoverDetail,
       inheritedAcquisitionStep,
       transferBurdenedGiftBreakdown,
@@ -562,6 +563,8 @@ function calculateTransferTaxCore(
     isSurchargeApplied: isSurchargeCase && !suspendedResult && !appurtenantCardHouseSurcharge(effectiveInput),
   });
   if (surchargeFallbackNotice) warnings.push(surchargeFallbackNotice);
+  // SR1225-60 — §77 혼합 보상이라 5호로 잇지 않은 채 중과가 남았다(명부 유무 공통 · 부수토지 카드는 주 카드 몫)
+  if (surchargeExclusionByReduction.expropriation5ho === "mixed" && isSurchargeCase && !suspendedResult && !appurtenantCardHouseSurcharge(effectiveInput)) warnings.push(MIXED_EXPROPRIATION_SURCHARGED_NOTICE);
   // 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9·10) — 정밀 경로는 `determineMultiHouseSurcharge`가 이미 같은 문장을 `warnings`에 실었다(여기서 다시 싣지 않는다).
   if (!multiHouseSurchargeResult && surchargeApplication.crisisOriginBar && surchargeApplication.isRateSurchargeApplied) {
     warnings.push(crisisOriginNotice(surchargeApplication.crisisOriginBar));

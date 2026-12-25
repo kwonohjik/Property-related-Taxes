@@ -5,6 +5,8 @@
 > 작성 2026-06-06 · KoreanLaw 실측(상증법 §73, 상증령 §73·§74·§71·§70, 조심2016서3563·2024중4490) · 13단계 자가검토 반영(STEP 5)
 
 > **2026-12-25 변경(리뷰 N-08)** — 허용한도 = `min(limit1, limit2, 비상장주식이 아닌 물납 재산 + §73④ 금액)`. 2018.4.1. 이후 신청분부터(영 제28638호 부칙 §11). 사전증여 비상장주식은 과세가액에서 빼고 사전증여 부동산은 물납 재산에 넣는다(엔진 echo `paymentInKindGifts`). 정본은 `lib/tax-engine/credits/payment-in-kind.ts`의 `resolveUnlistedLimit` — 아래 §2·§4의 `min(limit1, limit2)`는 그 앞 단계다.
+>
+> **2026-12-25 변경(리뷰 묶음 F)** — 아래 §2·§4보다 이 줄이 앞선다. 분모 = `grossEstateValue − exemptAmount + paymentInKindGifts.total`(상속인·수유자, 추정상속재산 제외 — 재재산46014-66). 분자에 사전증여 부동산·비상장주식을 넣는다. 비상장주식의 부족 판정은 §74②1~3호 재산만 센다. 허용한도는 물납할 수 있는 재산의 가액을 넘지 않는다. 한도②의 금융회사 채무에 채무 행(`financialInstitutionDebtRows`)도 넣는다. 시기 구분(2008 상속개시 · 2014 · 2016 · 2018.1.1. · 2018.4.1. 신청)은 `payment-in-kind-rules.ts`가 정본이다.
 
 ---
 

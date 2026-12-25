@@ -133,6 +133,27 @@ describe("⑧·⑫ 공용 giftPriorTimeBarredIssue — 계산할 수 없는 조�
     const ok = { ...form, priorGifts: [prior("2019-06-01", EOK, 150_000_000, 20_000_000, true)] };
     expect(validateStep(2, ok)).toBeNull();
   });
+
+  it("⑧·⑫ 합산배제증여재산만 있으면 앞 증여를 쓰지 않으므로(§47② 단서) 막지 않고, 대납을 켜면 다시 막는다", () => {
+    const priors = [prior("2019-06-01", EOK, 150_000_000, 20_000_000, true), prior("2019-06-01", EOK, 150_000_000, 20_000_000)];
+    const form: FormState = {
+      ...INITIAL_FORM,
+      giftDate: "2024-06-01",
+      donor: "father",
+      donorRelation: "lineal_ascendant_adult",
+      giftItems: [{ id: "x", category: "cash", name: "합산배제 이익", marketValue: 10 * EOK, isAggregationExcludedGift: true, aggregationExcludedClass: "general" }],
+      priorGifts: priors,
+    };
+    const m = giftPriorTimeBarredIssue("2024-06-01", "father", priors)!;
+    const zod = (f: FormState) => {
+      const parsed = giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(f))));
+      return parsed.success ? [] : parsed.error.issues.map((i) => i.message);
+    };
+    expect([validateStep(2, form), validateStep(3, form), zod(form)]).toEqual([null, null, []]);
+    const paid = { ...form, donorPaysGiftTax: true };
+    expect([validateStep(2, paid), validateStep(3, paid)]).toEqual([m, m]);
+    expect(zod(paid)).toContain(m);
+  });
 });
 
 describe("§58① 단서 — 특례 스트림(조특법 §30의5⑬ — 상증법 §58)", () => {

@@ -33,10 +33,10 @@ import { withSurchargeExclusionRegime } from "./transfer-reductions";
 import { qualifiesOldClause8TemporaryTwoHouse } from "./data/surcharge-old-clauses-era";
 import { judgeNewHouseOrigin, OLD_CLAUSE_8_ORIGIN_DIVERGENCE_NOTE } from "./one-house/new-house-origin";
 import { waivesTempTwoHousePairOneYearGap } from "./transfer-tax-exemption-requirements";
-import type { IncomeDeductionId } from "./transfer-reductions";
+import type { SurchargeExclusionByReduction } from "./transfer-reductions/income-deduction-router";
 import { translateRedevAptForHousingJudgment } from "./one-house/redev-apt-judgment-input";
 import { redevSurchargeDates } from "./one-house/redev-apt-judgment-input";
-import { selfDeclaredReductionHouseNotice } from "./surcharge-self-declared-reduction-notice";
+import { selfDeclaredReductionHouseNotices } from "./surcharge-self-declared-reduction-notice";
 import { assembleSurchargeHouseSet } from "./transfer-tax-surcharge-house-set";
 import { closeNonResidentSellingRental3ho } from "./surcharge-non-resident";
 import { withNonResidentSurchargeNotices } from "./surcharge-non-resident";
@@ -52,9 +52,6 @@ export {
   type SurchargeHouseSet,
 } from "./transfer-tax-surcharge-house-set";
 
-
-/** `resolveSurchargeExclusionByReduction` 반환형 (조특법 감면주택 중과 배제 선판정) */
-type SurchargeExclusionByReduction = { excluded: boolean; appliedId?: IncomeDeductionId; legalBasis?: string };
 
 /** §99의4⑤ 평가 결과 → 계산 과정 한 줄 (성립 · 불성립 사유 모두 남긴다 — 성공만 담으면 실패 사유가 사라진다) */
 function buildNew994Para5Step(r: New994Para5Result): CalculationStep {
@@ -184,6 +181,7 @@ export function runMultiHouseSurchargeStep(
       deemedOneHouseBy155: deemed?.basis,
       deemedOneHouseSource: deemed?.source,
       deemedRestsOnInheritedExclusion: deemed?.restsOnInheritedExclusion,
+      mergeRestsOnInheritedExclusion: deemed?.mergeRestsOnInheritedExclusion, // SR1225-61
       // 영 §167의10①4호 — §155⑧ 수도권 밖 부득이 주택. 15호와 **별개 호**라 슬롯이 다르다.
       //   요건(2주택·해소일부터 3년) 판정은 비과세와 같은 정본을 쓴다.
       //   #16 — 주택 수는 비과세 E-3.7과 **같은 제외 후 값**이다(종전에는 원시 수라 ③+⑧ 공동상속 소수지분 세대에서 늘 false).
@@ -274,9 +272,9 @@ export function runMultiHouseSurchargeStep(
       steps.push(buildNew994Para5Step(para5));
       multiHouseSurchargeResult = withNew994Para5(multiHouseSurchargeResult, para5, surchargeExclusionByReduction.excluded);
     }
-    // US-19 — 5호 자기 선언이 중과를 뺐는데 입력한 §98 계열 감면은 엔진이 부적격으로 판정했다(다른 조문 근거가 있을 때만 유효 — 고지만)
-    const declaredNotice = selfDeclaredReductionHouseNotice(houses, sellingId, workingInput.reductions, surchargeExclusionByReduction, multiHouseSurchargeResult);
-    if (declaredNotice) multiHouseSurchargeResult = { ...multiHouseSurchargeResult, warnings: [...(multiHouseSurchargeResult.warnings ?? []), declaredNotice] };
+    // US-19 · SR1225-142 · SR1225-128 — 5호 자기 선언이 중과를 뺐는데 입력한 §98 계열·§77 감면은 엔진이 부적격으로 판정했거나, §77이 5호에 들어오기 전 양도다(고지만)
+    const declaredNotices = selfDeclaredReductionHouseNotices(houses, sellingId, workingInput.transferDate, workingInput.reductions, surchargeExclusionByReduction, multiHouseSurchargeResult);
+    if (declaredNotices.length > 0) multiHouseSurchargeResult = { ...multiHouseSurchargeResult, warnings: [...(multiHouseSurchargeResult.warnings ?? []), ...declaredNotices] };
     // 근거는 세대 구성(산입 조합원입주권·분양권 유무)에 맞춘다 — NH-82
     //   MHS2612-MS-25 — 비거주자라 §98 자동 표지를 닫았으면(사용자 5호 선언이 없을 때) 그 배제는 적용하지 않았으므로 단계도 싣지 않는다.
     const closedAuto98 =

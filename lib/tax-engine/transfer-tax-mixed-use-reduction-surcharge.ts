@@ -31,6 +31,7 @@
  * 나머지 차감형은 그대로 고지만 한다.
  */
 import { resolveSurchargeExclusionByReduction, buildSurchargeExclusionStep } from "./transfer-reductions";
+import { expropriation5hoStatus } from "./surcharge-expropriation-5ho";
 import { stripAcquisitionCauseGatedReductions } from "./transfer-reductions/unsold-98-acquisition-cause";
 import type { MixedUseApportionment, MixedUseAssetInput, MixedUseStep } from "./types/transfer-mixed-use.types";
 import type { HouseInfo } from "./types/multi-house-surcharge.types";
@@ -78,17 +79,29 @@ export function resolveMixedReductionSurchargeExclusion(
     // 취득 원인 게이트 — 상속·증여(지분 포함)로 받은 주택은 §99·§99의3 «감면되는 주택»이 아니다(단건 STEP 0.45와 같은 값 · L1c).
     // 컴패니언 겸용은 이 echo가 비어 매매로 보고 최초 계약 여부(감면 입력 칸)로 판정한다.
     acquisitionCause: asset.acquisitionCause,
+    // SR1225-60 — §77 세액감면. 겸용은 토지·건물 취득일이 따로 있어 둘 다 본다(감면 계산은 토지 취득일로 판정한다). 양도가액은 상가분까지 더한 값이라 보상 합계와 견주지 않는다.
+    expropriation5ho: expropriation5hoStatus(reductions, {
+      transferDate,
+      // §77⑨ 상속 — 상속개시일(= 건물 취득일)에 취득한 파트만 피상속인 취득일(`transfer-tax-mixed-use.ts` `isInheritedPart`와 같은 규칙)
+      acquisitionDates: [asset.landAcquisitionDate, asset.buildingAcquisitionDate].map((d) =>
+        asset.nonHeirBequest !== true && d.getTime() === asset.buildingAcquisitionDate.getTime() ? (asset.decedentAcquisitionDate ?? d) : d,
+      ),
+      isUnregistered: asset.isUnregistered,
+    }),
   });
 }
 
-/** 단건 `housesForSurcharge`와 같다 — 양도 주택 행에만 «조세특례제한법 특례 적용 주택» 표시를 얹는다. */
+/**
+ * 단건 `housesForSurcharge`와 같다 — 양도 주택 행에만 «조세특례제한법 특례 적용 주택» 표시를 얹는다.
+ * 사용자가 이미 선언했으면 자기 선언 문구를 유지하고, 자동 판정만 조문 표지를 단다(배제 사유 문구 구분 — US-19).
+ */
 export function withReductionExcludedSellingHouse(
   houses: HouseInfo[],
   sellingHouseId: string,
   exclusion: MixedReductionSurchargeExclusion,
 ): HouseInfo[] {
   return exclusion.excluded
-    ? houses.map((h) => (h.id === sellingHouseId ? { ...h, isTaxSpecialExemption: true } : h))
+    ? houses.map((h) => (h.id === sellingHouseId ? { ...h, isTaxSpecialExemption: true, ...(h.isTaxSpecialExemption ? {} : { taxSpecialExemptionAutoId: exclusion.appliedId }) } : h))
     : houses;
 }
 
@@ -106,8 +119,10 @@ export function buildMixedReductionSurchargeExclusionStep(exclusion: MixedReduct
 /** 중과 배제 반영 고지 — §99·§99의3·§98의3~§98의8은 주택분 차감도 함께 계산하므로(NH-33 · US-13) «차감 미반영» 문구를 붙이지 않는다. 그 밖의 차감형은 종전 문구를 유지한다. */
 export function mixedReductionSurchargeExclusionNotice(exclusion: MixedReductionSurchargeExclusion): string {
   const s = buildSurchargeExclusionStep(exclusion);
-  // §98의2는 차감형이 아니라 장특·세율 특칙이고 주택분에 반영한다(`transfer-tax-mixed-use-unsold982.ts`)
-  const deductionComputed = exclusion.appliedId !== undefined && (MIXED_INCOME_DEDUCTION_COMPUTED_IDS.has(exclusion.appliedId) || exclusion.appliedId === "unsold_98_2");
+  // §98의2는 차감형이 아니라 장특·세율 특칙이고 주택분에 반영한다(`transfer-tax-mixed-use-unsold982.ts`). §77은 세액감면이라 감면 단계가 계산한다(SR1225-60).
+  const deductionComputed =
+    exclusion.appliedId !== undefined &&
+    (MIXED_INCOME_DEDUCTION_COMPUTED_IDS.has(exclusion.appliedId) || exclusion.appliedId === "unsold_98_2" || exclusion.appliedId === "public_expropriation");
   return (
     `다주택 중과 배제를 반영했습니다 — ${s.formula}(${s.legalBasis}).` +
     (deductionComputed

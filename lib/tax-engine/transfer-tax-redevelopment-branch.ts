@@ -20,6 +20,7 @@ import type { TransferTaxAcquisitionOptions } from "./transfer-tax-acquisition-o
 import type { PreCalcResult } from "./transfer-tax-precalc";
 import type { runSurchargeAndLandSteps } from "./transfer-tax-precalc";
 import type { CalculationStep, TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
+import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
 
 export interface RedevelopmentBranchArgs {
   /** 원본 입력(고지 판정용) */
@@ -31,6 +32,8 @@ export interface RedevelopmentBranchArgs {
   steps: CalculationStep[];
   warnings: string[];
   multiHouseSurchargeResult: ReturnType<typeof runSurchargeAndLandSteps>["multiHouseSurchargeResult"];
+  /** SR1225-60 — §77 수용 감면의 5호 해당 상태(혼합 보상 고지용) */
+  expropriation5ho: ReturnType<typeof runSurchargeAndLandSteps>["surchargeExclusionByReduction"]["expropriation5ho"];
   carryoverDetail: PreCalcResult["carryoverDetail"];
   inheritedAcquisitionStep: PreCalcResult["inheritedAcquisitionStep"];
   transferBurdenedGiftBreakdown: PreCalcResult["transferBurdenedGiftBreakdown"];
@@ -174,6 +177,10 @@ export function runRedevelopmentBranch(a: RedevelopmentBranchArgs): TransferTaxR
   });
   if (redevSettlementHoldingNotice && (redevResult.rateClause === "104-1-2" || redevResult.rateClause === "104-1-3")) {
     redevResult.warnings = [...(redevResult.warnings ?? []), redevSettlementHoldingNotice];
+  }
+  // SR1225-60 — §77 혼합 보상이라 5호로 잇지 않은 채 중과가 남았다(일반 경로 `transfer-tax.ts`와 같은 고지)
+  if (a.expropriation5ho === "mixed" && !redevResult.isExempt && redevResult.surchargeType && !redevResult.isSurchargeSuspended) {
+    redevResult.warnings = [...(redevResult.warnings ?? []), MIXED_EXPROPRIATION_SURCHARGED_NOTICE];
   }
   // SR1225-91 — 부담부증여 × 한시 유예 고지. 일반 주택(`transfer-tax.ts`)과 같은 문장이고, 전액 비과세면 세율이 쓰이지 않아 싣지 않는다.
   if (transferBurdenedGiftBreakdown && redevResult.isSurchargeSuspended && !redevResult.isExempt) {

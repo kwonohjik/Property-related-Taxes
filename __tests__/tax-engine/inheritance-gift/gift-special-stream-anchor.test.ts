@@ -138,14 +138,10 @@ describe("[B] 일반 prior 10억 + 창업자금 20억 — §30의5⑪ 미합산"
    *
    * 수동 계산:
    *   특례 스트림: 신규 창업 20억 - 5억(공제) = 15억 × 10% = 1.5억 (일반 prior 미합산)
-   *   일반 스트림: 일반 prior 10억(§47 10년 합산)
-   *     §53 공제 잔여: priorUsedDeduction=5천만 → 총 한도(5천만) 이미 소진 → 공제 0
-   *     과세표준: 10억
-   *     §56: 10억×30% - 6천만 = 2.4억
-   *     §58 기납부: min(5천만, 2.4억×1) = 5천만
-   *     §69 base: 2.4억 - 5천만 = 1.9억, §69: 1.9억×3% = 570만
-   *     일반 최종: 2.4억 - 5천만 - 570만 = 184,300,000
-   *   최종: 1.5억 + 184,300,000 = 334,300,000
+   *   일반 스트림: 이번에 받은 일반 증여재산이 없어 과세할 것이 없다 → 0
+   *   최종: 1.5억
+   *
+   * 기대값 교체(2026-12-25): 종전 334,300,000은 앞 증여 10억만으로 일반 증여세 184,300,000을 다시 매긴 엔진 실측값이었다.
    */
 
   const priorOrdinary: PriorGift = {
@@ -172,9 +168,9 @@ describe("[B] 일반 prior 10억 + 창업자금 20억 — §30의5⑪ 미합산"
     },
   });
 
-  it("[B-1] finalTax = 1.5억(특례) + 184,300,000(일반) = 334,300,000", () => {
+  it("[B-1] finalTax = 1.5억(특례)", () => {
     const r = calcGiftTax(input);
-    expect(r.finalTax).toBe(334_300_000);
+    expect(r.finalTax).toBe(150_000_000);
   });
 
   it("[B-2] specialStreamTax = 150,000,000 (창업 20억만 기준)", () => {
@@ -182,15 +178,15 @@ describe("[B] 일반 prior 10억 + 창업자금 20억 — §30의5⑪ 미합산"
     expect(r.specialStreamTax).toBe(150_000_000);
   });
 
-  it("[B-3] ordinaryStreamTax = 184,300,000 (일반 prior 10억 별도 처리)", () => {
+  it("[B-3] ordinaryStreamTax = 0 (일반 증여재산이 없으면 일반 prior에 다시 과세하지 않음)", () => {
     const r = calcGiftTax(input);
-    expect(r.ordinaryStreamTax).toBe(184_300_000);
+    expect(r.ordinaryStreamTax).toBe(0);
   });
 
-  it("[B-4] §30의5⑪: 특례 스트림에 일반 prior 미합산 — aggregatedGiftValue = 일반 prior만", () => {
+  it("[B-4] §30의5⑪: 일반 prior는 어느 스트림에도 가산하지 않는다", () => {
     const r = calcGiftTax(input);
-    // 일반 스트림 합산 = 일반 prior 10억 (신규 창업자금 미포함)
-    expect(r.aggregatedGiftValue).toBe(1_000_000_000);
+    expect(r.aggregatedGiftValue).toBe(0);
+    expect(r.priorGiftsNotAggregated).toBe(true);
   });
 });
 

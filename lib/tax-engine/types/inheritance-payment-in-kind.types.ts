@@ -3,7 +3,7 @@
  * 설계: docs/02-design/features/inheritance-payment-in-kind.engine.design.md §3
  *
  * 결정세액 미영향 납부방법 투영. inheritance-gift.types.ts에서 re-export(800줄 정책).
- * 분모 확정(조심2016서3563·2024중4490): estateBase = grossEstateValue − exemptAmount + priorGiftToHeirTotal.
+ * 분모(조심2016서3563·2024중4490): estateBase = grossEstateValue − exemptAmount + 상속인·수유자 사전증여(`gifts.total`).
  */
 
 /** 물납 충당재산 가액 — estate 자동도출 + 관리처분 보정 후. 엔진은 계산만. */
@@ -72,7 +72,7 @@ export interface PaymentInKindInput {
   grossEstateValue: number;
   /** 비과세재산 (result.exemptAmount) — 분모 차감 */
   exemptAmount: number;
-  /** 상속인·수유자 사전증여 §13 (result.priorGiftToHeirTotal echo) — 분모·1/2 요건 가산 */
+  /** 상속인 사전증여 §13 (result.priorGiftToHeirTotal echo) — `gifts.total`이 없는 옛 이력에서만 분모에 쓴다 */
   priorGiftToHeirTotal: number;
   /** 상속세 과세가액 (result.taxableEstateValue) — §73④ 비상장 캡 기준 (채무 차감 後) */
   taxableEstateValue: number;
@@ -81,8 +81,14 @@ export interface PaymentInKindInput {
   requestedAmount?: number;
   /** 상속인·수유자 사전증여 종류별 금액 (result.paymentInKindGifts) — 옛 이력은 undefined */
   gifts?: PaymentInKindGiftTotals;
-  /** 물납 신청일 "YYYY-MM-DD" — §73④는 2018.4.1. 이후 신청분부터. 없으면 현행(적용) */
+  /** 받은 사람과 관계없이 §13에 가산한 사전증여 전부 (result.paymentInKindGiftsAllDonees) — 2016.1.1.~2017.12.31. 신청분. 상속인·수유자분과 같으면 undefined */
+  giftsAllDonees?: PaymentInKindGiftTotals;
+  /** 추정상속재산 §15 (result.presumedInheritanceDetail.total) — 상속재산가액에 넣지 않았다고 알리는 데만 쓴다(재재산46014-66) */
+  presumedTotal?: number;
+  /** 물납 신청일 "YYYY-MM-DD" — 요건·한도의 적용 시기(`payment-in-kind-rules.ts`). 없으면 현행 */
   applicationDate?: string;
+  /** 상속개시일 "YYYY-MM-DD" — 비상장주식 물납 제한(2008.1.1. 이후 개시분). 없으면 현행 */
+  deathDate?: string;
 }
 
 /**
@@ -90,7 +96,9 @@ export interface PaymentInKindInput {
  * 엔진이 결과에 echo한다 — 화면·별지9호·⑧이 같은 값을 쓴다.
  */
 export interface PaymentInKindGiftTotals {
-  /** 비상장주식 — §73④ 과세가액에서 뺀다(사전-2019-법령해석재산-0284) */
+  /** 종류와 관계없는 합계 — 해당 상속재산가액(분모)에 넣는다. 2026-12-25 전 이력에는 없다 */
+  total?: number;
+  /** 비상장주식 — 부족할 때 물납 재산. §73④ 과세가액에서 뺀다(사전-2019-법령해석재산-0284) */
   unlistedStock: number;
   /** 국내 부동산(토지·주택·건물 — 취득할 수 있는 권리 제외) — 물납할 수 있는 상속재산(기획재정부 재산세제과-772 · 상증령 §75②) */
   realEstate: number;
@@ -115,10 +123,8 @@ export interface UnlistedStockLimit {
     heirResidence: number;
     excludedUnlisted: number;
   };
-  /** total이 한도①·②보다 작아 허용한도를 정했는지 */
+  /** total이 허용한도를 정했는지 */
   binding: boolean;
-  /** binding일 때 고지 문장 — 물납 카드(줄마다)와 별지9호 ㊸ 주석(이어서)이 함께 쓴다 */
-  notices: string[];
 }
 
 export interface PaymentInKindRequirement {
@@ -128,13 +134,15 @@ export interface PaymentInKindRequirement {
   halfThreshold: number;
   /** 요건1 — §73①1호 */
   meetsOverHalf: boolean;
-  /** 20,000,000 */
+  /** 20,000,000 (2014.1.1. 전 신청분은 10,000,000) */
   taxThreshold: number;
-  /** 요건2 — §73①2호 */
-  meetsTaxOver20M: boolean;
+  /** 요건2 — §73①2호. 납부세액 > taxThreshold */
+  meetsMinTax: boolean;
   /** 금융재산 gross (§73⑤, 요건3 기준 — 금융회사 채무 차감 前) */
   financialValue: number;
-  /** 요건3 — §73①3호 */
+  /** 요건3이 있는 시기인가(2016.1.1. 이후 신청분) */
+  financialApplies: boolean;
+  /** 요건3 — §73①3호. 요건이 없는 시기면 true */
   meetsTaxOverFinancial: boolean;
 }
 
@@ -151,23 +159,34 @@ export interface PaymentInKindResult {
   /** 3요건 모두 충족 */
   eligible: boolean;
   requirement: PaymentInKindRequirement;
-  /** 해당 상속재산가액(분모) = gross − 비과세 + 사전증여(상속인) — echo, §1.3 */
+  /** 해당 상속재산가액(분모) = gross − 비과세 + 사전증여(giftTotal) — echo, §1.3 */
   estateBase: number;
+  /** 분모에 넣은 사전증여 합계 */
+  giftTotal: number;
   /** 1호: floor(finalTax × 충당가능부동산유가증권 / estateBase) */
   limit1: number;
-  /** 2호: max(0, finalTax − 순금융 − 처분제한제외상장) */
-  limit2: number;
-  /** min(limit1, limit2, unlistedLimit.total) ≥ 0 */
+  /** 2호: max(0, finalTax − 순금융 − 처분제한제외상장). 2018.4.1. 전 신청분은 이 한도가 없어 null */
+  limit2: number | null;
+  /** min(limit1, limit2, unlistedLimit.total, 물납할 수 있는 재산 가액) ≥ 0 */
   allowedLimit: number;
+  /** 물납할 수 있는 재산의 가액이 다른 한도보다 작아 허용한도를 정했으면 true */
+  cappedByPropertyValue: boolean;
+  /** 한도②가 없는 시기에 한도①이 납부세액을 넘어(비과세·출연 재산은 분모에서만 빠진다) 납부세액으로 낮췄으면 true */
+  cappedByTax: boolean;
+  /** 비상장주식이 물납 재산에 들었는가 — 아니면 비상장주식으로는 물납할 수 없다(§74①2호나목). 비상장주식이 없으면 뜻이 없다 */
+  unlistedIncluded: boolean;
   /** §73④ 비상장 별도 캡 (기준=taxableEstateValue, 사전증여 비상장주식도 뺀다) */
   unlistedStockCap: number;
-  /** §73④를 허용한도에 반영한 값 — 비상장주식이 없거나 2018.4.1. 전 신청이면 undefined */
+  /** §73④를 허용한도에 반영한 값 — 비상장주식이 없거나 물납 재산에 들지 않거나 2018.4.1. 전 신청이면 undefined */
   unlistedLimit?: UnlistedStockLimit;
   /** §74② 충당순서 6단계 */
   fillOrder: FillOrderStep[];
   requestedAmount?: number;
   /** min(requestedAmount, allowedLimit) — 별지9호 ㊸ 표시값 */
   acceptedRequest?: number;
+  /** 허용한도를 정한 가정 — 요건을 갖췄을 때만. 별지9호 ㊸ 주석이 이어서 싣는다(카드에는 warnings로 나온다) */
+  limitNotices: string[];
+  /** 카드 고지 전부(limitNotices 포함) */
   warnings: string[];
 }
 

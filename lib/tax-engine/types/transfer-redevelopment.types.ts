@@ -823,6 +823,8 @@ export interface RedevelopmentResult {
      * 부담부증여 카드는 이 값으로 필요경비 줄을 그린다(계획서 remaining-4-measurements §F.4).
      */
     burdenedGiftExpense?: {
+      /** 승계 분기가 읽은 §159 산정방식 — 표시 문구가 기준시가와 환산을 가른다 */
+      method?: "converted" | "standard_price";
       /** §159 안분 취득가액(택일 전) */
       value: number;
       /** 개산공제(택일 전) */

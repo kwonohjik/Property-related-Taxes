@@ -52,7 +52,7 @@ export function buildGiftAvailablePrintIds({
   if (result.creditDetail.totalCredit > 0) s.add("tax-credit");
   if (priorGifts.length > 0) s.add("prior-gift");
   // 이관 항목뿐이면 일반 증여분 서식 금액이 전부 0원 — 인쇄 선택에서 뺀다(화면 hasFilingFormTable과 같은 술어)
-  if (result.filingFormRows && result.filingFormRows.length > 0 && !isOrdinaryGiftStreamEmpty(items, priorGifts.length))
+  if (result.filingFormRows && result.filingFormRows.length > 0 && !isOrdinaryGiftStreamEmpty(items, result.priorGiftsNotAggregated ? 0 : priorGifts.length))
     s.add("filing-form-10");
   if (items.some((it) => it.businessOpportunityDetail?.form && !it.businessOpportunityDetail.settlement)) s.add("filing-form-10-4");
   // 렌더 가드(GiftTaxResultView의 rcItem)와 같은 술어 — 화면에 있는 서식만 인쇄 선택에 뜬다

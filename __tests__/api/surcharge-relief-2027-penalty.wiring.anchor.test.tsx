@@ -249,9 +249,10 @@ describe("병기 세액 — 직접 입력한 미납세액은 «낸 세액»을 �
     expect(r.surchargeReliefReference.totalTax).toBe((await multi(2027, [answered, other("yes")])).totalTax);
   });
   it("다건 — 답한 자산도 앞선 주택의 완화로 감면 한도(조특법 §133)가 풀려 예정신고 세액이 달라지면 «낸 세액»을 고정한다", async () => {
+    // 보상액이 양도가액보다 1원 적다 — 전액 §77이면 영 §167의3①5호로 중과가 빠져(SR1225-60) 완화 병기 자체가 없다. 감면세액은 보상액이 아니라 산출세액 × 15%라 아래 산식은 그대로다.
     const taken = (sale: number) => ({
       transferCause: "public_expropriation", expropriationNoticeDate: "2026-06-01",
-      reductions: [{ type: "public_expropriation", expropriationCash: String(sale), expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: "" }],
+      reductions: [{ type: "public_expropriation", expropriationCash: String(sale - 1), expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: "" }],
     });
     const first = (relief: string) => form({ transferDate: "2027-03-10", ...household(3) }, [{ ...house(2600 * M, 300 * M, relief), ...taken(2600 * M) }]);
     const LATE = { enablePenalty: true, filingType: "correct", paymentDeadline: "2027-12-31", actualPaymentDate: "2028-06-30" };

@@ -72,7 +72,7 @@ export function resolveSurchargeDeemedOneHouseDetail(
   workingInput: TransferTaxInput,
   parsedRates: ParsedRates,
   generalHouseAcquisitionDate?: Date,
-): { basis: DeemedOneHouseBasis; source?: string; citedByOldClause1?: boolean; restsOnInheritedExclusion?: boolean } | undefined {
+): { basis: DeemedOneHouseBasis; source?: string; citedByOldClause1?: boolean; restsOnInheritedExclusion?: boolean; mergeRestsOnInheritedExclusion?: boolean } | undefined {
   // 🔴 주택 수 제외는 번역 **전** 원본을 본다 — 상속주택 제외(E-8)가 입주권 취득일과 준공일을 따로 받는다.
   const ex = resolveExemptionHouseCountExclusions(workingInput, generalHouseAcquisitionDate);
   const inheritedExcluded = ex.inheritedExclusion.excludedCount;
@@ -132,7 +132,14 @@ export function resolveSurchargeDeemedOneHouseDetail(
   );
   // ②③ 상속 제외 뒤 ⑦(농어촌)·⑥·⑧이 겹친 2중첩은 해석 미확보 확인 필요를 단다(#16 — `overlap-notice.ts`).
   const restsOnInherited = inheritedExcluded > 0;
-  if (deemed) return { basis: deemed, ...(restsOnInherited && deemed === "rural_house" ? { restsOnInheritedExclusion: true } : {}) };
+  if (deemed) {
+    return {
+      basis: deemed,
+      ...(restsOnInherited && deemed === "rural_house" ? { restsOnInheritedExclusion: true } : {}),
+      // SR1225-61 — 상속주택을 뺀 1주택 + 배우자 1주택 위에 선 혼인 의제
+      ...(restsOnInherited && deemed === "marriage_merge" ? { mergeRestsOnInheritedExclusion: true } : {}),
+    };
+  }
   const inherited = inheritedGeneralHouseSurchargeBasis({
     isOneHousehold: workingInput.isOneHousehold,
     houseCount: count,

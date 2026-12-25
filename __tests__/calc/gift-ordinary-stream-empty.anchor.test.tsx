@@ -4,7 +4,8 @@
  * 일반 별지 제10호 0원 표 숨김(계획서 Q-1·F-8·V-6) — 이관 항목이 전부 증여의제이익(§55①2호)이고 사전증여가 없으면
  * 일반 증여재산 스트림이 비어 별지 제10호 금액이 전부 0원이다. 화면·인쇄 가용 id·PDF 세 곳이 같은 술어(`isOrdinaryGiftStreamEmpty`)를 쓴다.
  *
- * 술어의 전제(「비면 전부 0원」·「사전증여가 있으면 0이 아니다」)는 엔진 실측으로 고정한다 — 추정 금지.
+ * 사전증여는 합산할 재산(일반 증여재산·증여자 대납분)이 있을 때만 가산된다(§47② 단서).
+ * 술어의 전제(「비면 전부 0원」·「가산한 사전증여가 있으면 0이 아니다」)는 엔진 실측으로 고정한다 — 추정 금지.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
@@ -26,6 +27,7 @@ import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { calcGiftTaxWithDonorPaidTax } from "@/lib/tax-engine/gift-tax";
 import type { EstateItem, GiftTaxInput, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 afterEach(cleanup);
@@ -89,9 +91,15 @@ describe("[OSE-2] 술어의 전제 — 엔진 실측", () => {
     expect(nonZeroAmounts(r.besshi10Rows)).toBe(0);
     expect(nonZeroAmounts(r.filingFormRows)).toBe(0);
   });
-  it("사전증여가 있으면 0이 아닌 행이 있다(V-6) — 술어가 사전증여를 보는 이유", () => {
+  it("사전증여가 있어도 합산할 재산이 없으면 가산하지 않아 전부 0원이다(§47② 단서) — 엔진이 표시를 싣는다", () => {
     const r = calcGiftTax(giftInput([deemed], [prior]));
+    expect(nonZeroAmounts(r.besshi10Rows)).toBe(0);
+    expect(r.priorGiftsNotAggregated).toBe(true);
+  });
+  it("증여자가 대납한 세액이 있으면 그 금액에 사전증여를 합산해 0이 아닌 행이 있다(V-6) — 술어가 사전증여를 보는 이유", () => {
+    const r = calcGiftTaxWithDonorPaidTax({ ...giftInput([deemed], [prior]), donorPaysGiftTax: true });
     expect(nonZeroAmounts(r.besshi10Rows)).toBeGreaterThan(0);
+    expect(r.priorGiftsNotAggregated).toBeUndefined();
   });
   it("일반 항목이 섞이면 0이 아닌 행이 있다", () => {
     const r = calcGiftTax(giftInput([deemed, cash]));
@@ -113,9 +121,10 @@ describe("[OSE-3] 인쇄 가용 id", () => {
     expect(s.has("filing-form-10")).toBe(false);
     expect(s.has("aggregation-excluded")).toBe(true);
   });
-  it("일반 항목 또는 사전증여가 있으면 있다", () => {
+  it("일반 항목이 있으면 있고, 가산하지 않은 사전증여만 있으면 없다", () => {
     expect(ids([deemed, cash]).has("filing-form-10")).toBe(true);
-    expect(ids([deemed], [prior]).has("filing-form-10")).toBe(true);
+    expect(ids([deemed], [prior]).has("filing-form-10")).toBe(false);
+    expect(ids([deemed], [prior]).has("prior-gift")).toBe(true);
     expect(ids([cash]).has("filing-form-10")).toBe(true);
   });
 });
@@ -128,6 +137,7 @@ describe("[OSE-4] 화면", () => {
         estateItems={items}
         priorGifts={priors}
         giftDate="2025-12-31"
+        mainDonor="other"
         onReset={() => {}}
         onBack={() => {}}
       />,
@@ -138,6 +148,15 @@ describe("[OSE-4] 화면", () => {
     const notice = screen.getByTestId("filing-form-10-empty-notice");
     expect(notice.textContent).toContain("별지 제10호");
     expect(notice.textContent).toContain("0원");
+  });
+  it("가산하지 않은 사전증여 — 표 없음 · 합산 내역 카드에 제외 사유", () => {
+    const { container } = view([deemed], [prior]);
+    expect(container.querySelector('[data-print-id="filing-form-10"]')).toBeNull();
+    expect(screen.getByTestId("gift-result-prior-excluded-0").textContent).toBe("이번 증여에 합산할 재산 없음 · 합산 제외");
+  });
+  it("같은 사전증여도 일반 항목이 있으면 제외 사유가 없다", () => {
+    view([deemed, cash], [prior]);
+    expect(screen.queryByTestId("gift-result-prior-excluded-0")).toBeNull();
   });
   it("일반 항목이 있으면 표가 있고 안내는 없다", () => {
     const { container } = view([deemed, cash]);
@@ -158,8 +177,8 @@ describe("[OSE-5] PDF", () => {
   it("이관만 → 별지 제10호 쪽 없음", () => {
     expect(pdf([deemed]).length).toBe(0);
   });
-  it("일반 항목·사전증여가 있으면 쪽이 있다", () => {
+  it("일반 항목이 있으면 쪽이 있고, 가산하지 않은 사전증여만 있으면 없다", () => {
     expect(pdf([deemed, cash]).length).toBeGreaterThan(0);
-    expect(pdf([deemed], [prior]).length).toBeGreaterThan(0);
+    expect(pdf([deemed], [prior]).length).toBe(0);
   });
 });

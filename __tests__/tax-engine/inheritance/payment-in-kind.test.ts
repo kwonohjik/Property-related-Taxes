@@ -57,11 +57,11 @@ describe("물납 — 요건 판정 (§73①1~3호)", () => {
   it("PIK-02 경계 — 정확히 2천만원 부적격, 초과 충족(요건2)", () => {
     expect(
       calcPaymentInKindAssessment({ ...base, finalTax: 20_000_000 }).requirement
-        .meetsTaxOver20M,
+        .meetsMinTax,
     ).toBe(false);
     expect(
       calcPaymentInKindAssessment({ ...base, finalTax: 20_000_001 }).requirement
-        .meetsTaxOver20M,
+        .meetsMinTax,
     ).toBe(true);
   });
 
