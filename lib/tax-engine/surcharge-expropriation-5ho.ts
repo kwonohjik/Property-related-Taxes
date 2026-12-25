@@ -33,12 +33,12 @@ export type Expropriation5hoStatus =
 export interface Expropriation5hoFacts {
   /** 「사업인정고시일부터 소급 2년 이전 취득」을 판정할 취득일 — 자산(건물)과 따로 취득한 토지. 상속이면 피상속인 취득일(§77⑨) */
   acquisitionDates: readonly (Date | undefined)[];
-  /** 보상 합계와 견줄 **입력** 양도가액. 안분으로 구한 값(함께 양도의 기준시가 안분·겸용)이면 넘기지 않는다 — 전액 수용이어도 보상 합계와 어긋난다. */
+  /**
+   * 보상 합계와 견줄 **입력** 양도가액. 안분으로 구한 값(함께 양도의 기준시가 안분·겸용)이면 넘기지 않는다 — 전액 수용이어도 보상 합계와 어긋난다.
+   * 지분 양도는 **물건 전체** 양도가액이다 — 화면은 지분 모드의 모든 금액을 100% 기준으로 받고 ④는 보상액에 지분율을 곱하지 않는다(지분 가액과 견주면 지분이 작은 카드만 `full`이 된다).
+   */
   enteredTransferPrice?: number;
 }
-
-/** 지분 양도가액은 「총 양도가액 × 지분율」의 원 미만 절사·잔액 흡수라 전액 보상이어도 몇 원 어긋난다. */
-const SHARE_ROUNDING_WON = 10;
 
 export function expropriation5hoStatus(
   reductions: readonly TransferReduction[] | undefined,
@@ -56,13 +56,13 @@ export function expropriation5hoStatus(
   const chosen = markedReductionType(reductions);
   if (chosen !== undefined && chosen !== r.type && chosen !== "replacement_land_comp") return "none";
   if (reductions.some((x) => x.type === "replacement_land_comp")) return "mixed";
-  const short = ctx.enteredTransferPrice !== undefined && compensation + SHARE_ROUNDING_WON < ctx.enteredTransferPrice;
+  const short = ctx.enteredTransferPrice !== undefined && compensation < ctx.enteredTransferPrice;
   return short || !met.every(Boolean) ? "mixed" : "full";
 }
 
 const MIXED_REASON =
   `보상액 가운데 ${TRANSFER.REDUCTION_PUBLIC_EXPROPRIATION} 감면 대상이 아닌 부분이 있거나 있을 수 있습니다(대토보상을 함께 입력했거나, 토지·건물 가운데 한쪽만 ` +
-  "취득 시기 요건을 갖췄거나, 입력한 보상액 합계가 양도가액보다 적은 경우).";
+  "취득 시기 요건을 갖췄거나, 입력한 보상액 합계가 양도가액보다 적은 경우 — 지분 양도는 둘 다 물건 전체 기준).";
 
 /** 혼합 보상이라 5호로 잇지 않았고 중과가 남은 결과의 고지. */
 export const MIXED_EXPROPRIATION_SURCHARGED_NOTICE =

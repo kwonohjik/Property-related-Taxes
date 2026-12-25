@@ -272,6 +272,8 @@ export function buildMixedUsePartCards(
     standardPriceAtAcquisition: undefined,
     standardPriceAtTransfer: undefined,
     totalPropertyTransferPrice: undefined,
+    /** SR1225-60 — 카드 양도가액(과 주택분 합계)은 겸용 엔진이 나눈 값이다 — 단건 겸용처럼 §77 보상액 합계와 견주지 않는다. */
+    transferPriceApportioned: true,
     /** 겸용 서브객체는 **파트로 대체**됐다 — 남기면 item이 겸용 엔진을 다시 부른다. */
     mixedUse: undefined,
     /**

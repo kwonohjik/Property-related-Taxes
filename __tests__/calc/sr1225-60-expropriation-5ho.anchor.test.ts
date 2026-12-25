@@ -187,6 +187,52 @@ describe("SR1225-60 — 짝: 잇지 않는 경우", () => {
   });
 });
 
+describe("SR1225-60 — 지분 양도 · 보상액은 물건 전체 양도가액과 견준다(화면은 지분 모드의 모든 금액을 100% 기준으로 받는다)", () => {
+  const share = (cash: string, num: string, asset: any = {}) =>
+    expropriated("2026-06-10", "2025-01-02", TWO_MORE, { reductions: [red77(cash, "2025-01-02")], ownershipNumerator: num, ownershipDenominator: "100", ...asset });
+  /** 같은 주택을 60% · 40%로 나눠 취득해 전부 양도(축 B) */
+  const split = (cash: string) => {
+    const f = share(cash, "60");
+    f.assets.push({ ...share(cash, "40").assets[0], assetId: `${f.assets[0].assetId}-2` });
+    f.assetSplitMode = "fractional";
+    return f;
+  };
+  const runSplit = async (cash: string) => {
+    const f = split(cash);
+    expect(gate(f)).toBeNull();
+    const s: any = await runSingle(f);
+    expect(s.status).toBe(200);
+    return s.json.data.aggregated;
+  };
+  const mixedOf = (w: string[]) => w.filter((x) => x.includes("보상이 섞인 주택"));
+
+  it("60% · 40% 카드에 §77 5억(양도가액 9억) — 두 카드 모두 중과, 총 납부세액은 단건 100%와 같다", async () => {
+    const a = await runSplit("500000000");
+    expect(a.properties.map(reasons)).toEqual([[], []]);
+    expect(a.totalTax).toBe(311_029_150); // 고치기 전 212,473,700 — 40% 카드(양도가액 3.6억 < 5억)만 배제됐다
+    expect(mixedOf(a.warnings)).toHaveLength(2); // 카드마다 1건
+  });
+
+  it("짝: 전액 9억이면 두 카드 모두 5호 배제 — 단건 100%와 같다", async () => {
+    const a = await runSplit("900000000");
+    expect(a.properties.map(reasons)).toEqual([["tax_special_exemption"], ["tax_special_exemption"]]);
+    expect(a.totalTax).toBe(120_682_900);
+    expect(mixedOf(a.warnings)).toEqual([]);
+  });
+
+  it("타인 공유 지분 50% — §77 5억이면 중과 그대로 + 확인 필요, 전액 9억이면 배제(단건 · 다건)", async () => {
+    const co = (cash: string) => share(cash, "50", { ownershipRemainderThirdParty: "yes" });
+    const short = await single(co("500000000"));
+    const full = await single(co("900000000"));
+    expect([reasons(short), mixedOf(allWarnings(short)).length]).toEqual([[], 1]);
+    expect([reasons(full), mixedOf(allWarnings(full)).length]).toEqual([["tax_special_exemption"], 0]);
+    // 차익 2.5억 − 250만 = 2.475억 × 68% − 1,994만 = 148,360,000 · 감면 15% 22,254,000 · 지방소득세 12,610,600 · 농특세 4,450,800
+    expect([short.totalTax, full.totalTax]).toEqual([143_167_400, 49_514_150]); // 고치기 전 둘 다 49,514,150
+    expect((await runMulti([co("500000000")])).totalTax).toBe(short.totalTax);
+    expect((await runMulti([co("900000000")])).totalTax).toBe(full.totalTax);
+  });
+});
+
 describe("SR1225-60 — 겸용주택(주택 200㎡ · 상가 100㎡, 20억 환산, 3주택 2026-06-10)", () => {
   const other = (id: string): any => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: "1165010100" });
   const mixed = (reductions: any[]): any =>
@@ -229,6 +275,23 @@ describe("SR1225-60 — 겸용주택(주택 200㎡ · 상가 100㎡, 20억 환�
     const r = await single(f);
     expect(r.multiHouseSurcharge.surchargeType).toBe("none");
     expect(r.warnings.filter((w: string) => w.includes("입력한 조특법 §77 감면은 요건을 충족하지 않아"))).toHaveLength(1);
+  });
+
+  it("C3-60m 함께 양도(실제 가액 방식) · 지분 분할 취득 안의 겸용도 카드 가액이 안분값이라 견주지 않는다 — 주택분 보상액 9억만 적어도 배제", async () => {
+    const land = { assetKind: "land", landNature: "standalone", acquisitionDate: "2010-01-10", actualSalePrice: "500000000", fixedAcquisitionPrice: "200000000", addressJibun: "토지", regionCode: "4711010100" };
+    const bundle = addAsset(mixed([red77("900000000", "2025-01-02")]), land);
+    const split = mixed([red77("900000000", "2025-01-02")]);
+    Object.assign(split.assets[0], { ownershipNumerator: "60", ownershipDenominator: "100" });
+    split.assets.push({ ...split.assets[0], assetId: `${split.assets[0].assetId}-2`, ownershipNumerator: "40" });
+    split.assetSplitMode = "fractional";
+    const totals: number[] = [];
+    for (const f of [bundle, split]) {
+      expect(gate(f)).toBeNull();
+      const a = ((await runSingle(f)) as any).json.data.aggregated;
+      expect(a.warnings.some((w: string) => w.includes("보상이 섞인 주택"))).toBe(false);
+      totals.push(a.totalTax);
+    }
+    expect(totals).toEqual([357_361_940, 261_553_693]); // 5호를 선언한 같은 입력과 같다(지분 분할은 단건 261,553,691 + 카드별 절사 2원)
   });
 
   it("대토보상이 섞이면 겸용도 중과 그대로 + 확인 필요", async () => {
@@ -325,8 +388,7 @@ describe("SR1225-60 — 5호 해당 상태 술어(`expropriation5hoStatus`)", ()
     ["대토보상과 함께", [row77(), { type: "replacement_land_comp" }], ctx(), "mixed"],
     ["대토보상을 고른 계산", [row77(), { type: "replacement_land_comp", choice: "only" }], ctx(), "mixed"],
     ["다른 감면을 고른 계산(§127⑦)", [row77(), { type: "self_farming", choice: "only" }], ctx(), "none"],
-    ["보상 합계 < 입력 양도가액", [row77({ cashCompensation: 899_999_000 })], ctx(), "mixed"],
-    ["지분 안분 단수(1원) 차이", [row77({ cashCompensation: 899_999_999 })], ctx(), "full"],
+    ["보상 합계 < 입력 양도가액", [row77({ cashCompensation: 899_999_999 })], ctx(), "mixed"],
     ["안분 양도가액이면 견주지 않는다", [row77({ cashCompensation: 1_000 })], ctx({ enteredTransferPrice: undefined }), "full"],
   ])("%s", (_l, reductions, c, expected) => {
     expect(expropriation5hoStatus(reductions as never, c)).toBe(expected);

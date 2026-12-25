@@ -382,7 +382,7 @@ export function runSurchargeAndLandSteps(
     expropriation5ho: expropriation5hoStatus(input.reductions, {
       transferDate: input.transferDate,
       acquisitionDates: [expropriationAcquisitionDate(input), expropriationLandAcquisitionDate(input)],
-      enteredTransferPrice: input.transferPriceApportioned ? undefined : input.transferPrice,
+      enteredTransferPrice: input.transferPriceApportioned ? undefined : (input.totalPropertyTransferPrice ?? input.transferPrice),
       isUnregistered: input.isUnregistered,
     }),
   });
