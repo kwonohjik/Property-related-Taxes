@@ -810,6 +810,8 @@ export interface RedevelopmentResult {
     standardPriceAtAcquisition?: number;
     /** 환산 — §97②2호 단서 비교(가목 환산+개산공제 vs 나목 자본적지출·양도비 등) */
     necessaryExpenseSwap?: { estimatedSide: number; directSide: number; chosen: "estimated" | "direct" };
+    /** [echo · 표시 전용] 추계 본문이라 개산공제로 갈음되어 차감하지 않은 자본적지출·양도비 등. 단서 채택·0이면 없다 */
+    notDeductedExpense?: number;
     /** 감정가액·환산 · 사용승인일부터 5년 이내 — 일반 신축이면 §114의2 가산세 대상. 승계조합원에는 적용하지 않고 고지만 한다(Q-2 a) */
     penalty114_2Unapplied?: boolean;
     /**
