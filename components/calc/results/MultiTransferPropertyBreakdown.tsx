@@ -47,6 +47,7 @@ import { filingTaxableGainOf } from "@/components/calc/results/transfer/Detailed
 import { findStepByLabel } from "@/components/calc/results/transfer/DetailedStatementLeaf";
 import { nontaxableIncomeLabel } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/display-labels";
 import { reductionEligibleIncome } from "@/components/calc/results/transfer/reduction-eligible-income";
+import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
 import type { RentalHousingExceptionResult } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/types";
 import { Article89ExceptionBasisLine } from "@/components/calc/results/shared/Article89ExceptionBasisLine";
 import { LandExclusionExemptBasisCard } from "@/components/calc/results/shared/LandExclusionExemptBasisCard";
@@ -162,12 +163,13 @@ export function breakdownToFilingResult(b: PerPropertyBreakdown): TransferTaxRes
     // 영 §167의2② 반영 후 B — 자산별 신고서 ⑲가 합계 카드와 같은 수를 보이게(Q-3).
     // §155⑳ 부분과세 자산은 ⑲를 합산 신고서 자산 열과 같은 함수·인자(`income` 기준 · `FilingFormTableAggregateHelpers`)로 미리 정해 넘긴다.
     //   단건 `isRH` 분기도 이제 과세대상 양도소득금액(= 위 `taxableGain` = `income`)을 쓰므로 §77·§77의3은 미리 정하지 않아도 같은 값이다.
-    //   남겨 두는 이유는 §77의2 대토보상 — 이 어댑터는 `replacementLandDetail`을 싣지 않아 단건 분기에 맡기면 대토분 echo 대신 `reducibleIncome`으로 떨어진다.
     eligibleIncomeAfterLoss: rhBasis
-      ? reductionEligibleIncome(b.reductionType, b.income, b.reducibleIncome ?? 0, b.replacementLandDetail?.eligibleTransferIncome, b.eligibleIncomeAfterLoss, b.publicExpropriationDetail?.partWise?.eligibleIncome)
+      ? reductionEligibleIncome(b.reductionType, b.income, b.reducibleIncome ?? 0, b.replacementLandDetail?.eligibleTransferIncome, b.eligibleIncomeAfterLoss, reductionPartWiseOf(b.reductionType, b)?.eligibleIncome)
       : b.eligibleIncomeAfterLoss,
-    // §77 5B 파트별 감면 echo — 자산별 신고서 ⑲가 감면대상 파트 소득만 싣게(R-c11-01). 표시 전용(세액 불변).
+    // 일부만 감면대상인 자산의 echo — 자산별 신고서 ⑲가 감면대상 파트·필지 소득만 싣게(R-c11-01). 표시 전용(세액 불변).
     publicExpropriationDetail: b.publicExpropriationDetail,
+    replacementLandDetail: b.replacementLandDetail,
+    gbDesignatedLandDetail: b.gbDesignatedLandDetail,
     /**
      * 🔴 종전에는 이 필드를 싣지 않았다. 신고서 ⑲ 「세액감면대상금액」은
      *   `reductionEligibleIncome(reductionTypeApplied, …)`으로 갈리는데(§77·§77의3은

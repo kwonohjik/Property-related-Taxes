@@ -18,6 +18,7 @@ import { AGGREGATE_RATED_REDUCIBLE_INCOME_LABEL } from "@/components/calc/result
 import { AGGREGATE_BASIC_DEDUCTION_NOTE } from "@/components/calc/results/transfer/reduction-eligible-income";
 import { ReductionStatutoryCapRow } from "@/components/calc/results/transfer/ReductionStatutoryCapRow";
 import { ReductionDetailWarnings } from "@/components/calc/results/transfer/ReductionDetailWarnings";
+import { ClauseReductionRows, ParcelJudgementRow, hasClauseReduction } from "@/components/calc/results/transfer/ReductionPartWiseRows";
 
 export function ReplacementLand77_2DetailCard({
   detail: d,
@@ -65,8 +66,9 @@ export function ReplacementLand77_2DetailCard({
         <p className="text-muted-foreground">① 대토보상 비율 = <Frac top="대토보상" bottom="현금보상 + 대토보상" /></p>
         <p>{(d.replacementRatio * 100).toFixed(2)}%</p>
       </div>
+      {d.partWise && <ParcelJudgementRow partWise={d.partWise} criterion="사업인정고시일부터 소급 2년 이전 취득" />}
       <div className="space-y-0.5">
-        <p className="text-muted-foreground">② 대토보상분 소득 ({aggregatedContext ? "기본공제 전" : "기본공제 배정 후"})</p>
+        <p className="text-muted-foreground">② {d.partWise ? "감면대상 필지의 " : ""}대토보상분 소득 ({aggregatedContext ? "기본공제 전" : "기본공제 배정 후"})</p>
         <p>{formatKRW(d.replacementTaxableIncome)}</p>
       </div>
       <div className="space-y-0.5">
@@ -88,11 +90,17 @@ export function ReplacementLand77_2DetailCard({
       ) : (
         <>
           <div className="space-y-0.5 border-t border-primary/20 pt-1.5">
-            <p className="text-muted-foreground">④ 감면세액 = 산출세액 × <Frac top={RATED_REDUCIBLE_INCOME_LABEL} bottom="과세표준" /></p>
-            <p className="font-medium">
-              {formatKRW(calculatedTax ?? 0)} × <Frac top={formatKRW(d.reducibleIncome)} bottom={formatKRW(taxBase ?? 0)} />
-              {" = "}{formatKRW(d.rawReductionAmount)}
-            </p>
+            {hasClauseReduction(d.partWise) ? (
+              <ClauseReductionRows no="④" partWise={d.partWise} reducibleIncome={d.reducibleIncome} amount={d.rawReductionAmount} ratedLabel={RATED_REDUCIBLE_INCOME_LABEL} />
+            ) : (
+              <>
+                <p className="text-muted-foreground">④ 감면세액 = 산출세액 × <Frac top={RATED_REDUCIBLE_INCOME_LABEL} bottom="과세표준" /></p>
+                <p className="font-medium">
+                  {formatKRW(calculatedTax ?? 0)} × <Frac top={formatKRW(d.reducibleIncome)} bottom={formatKRW(taxBase ?? 0)} />
+                  {" = "}{formatKRW(d.rawReductionAmount)}
+                </p>
+              </>
+            )}
           </div>
           {d.cappedByAnnualLimit && (
             <div className="space-y-0.5">

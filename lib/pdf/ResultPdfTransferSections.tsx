@@ -19,6 +19,8 @@ import {
   Text,
 } from "@react-pdf/renderer";
 import { reductionEligibleIncome } from "@/components/calc/results/transfer/reduction-eligible-income";
+import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
+import type { ReductionPartWiseSource } from "@/lib/tax-engine/reduction-part-wise";
 import { incomeDeductionReducible } from "@/components/calc/results/transfer/reduction-eligible-income";
 import { incomeDeductionRuralSurtax } from "@/components/calc/results/transfer/reduction-eligible-income";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
@@ -99,7 +101,7 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
     reducibleIncome,
     (r.replacementLandDetail as { eligibleTransferIncome?: number } | undefined)?.eligibleTransferIncome,
     num(r.eligibleIncomeAfterLoss),
-    (r.publicExpropriationDetail as { partWise?: { eligibleIncome?: number } } | undefined)?.partWise?.eligibleIncome,
+    reductionPartWiseOf(r.reductionTypeApplied as string | undefined, r as ReductionPartWiseSource)?.eligibleIncome,
   );
   // 신고서 코드 칸(③·⑯·㉑·㉒) — 화면 신고서 표 행과 같은 라벨·값(`buildFilingCodePdfRows`). PDF가 다시 계산하지 않는다.
   const codeRowsOf = (prefix: string) => (codeRows ?? []).filter((row) => row.label === prefix || row.label.startsWith(`${prefix} `));
@@ -519,7 +521,7 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
       (num(p.reducibleIncome) ?? 0) as number,
       (p.replacementLandDetail as { eligibleTransferIncome?: number } | undefined)?.eligibleTransferIncome,
       num(p.eligibleIncomeAfterLoss),
-      (p.publicExpropriationDetail as { partWise?: { eligibleIncome?: number } } | undefined)?.partWise?.eligibleIncome,
+      reductionPartWiseOf(p.reductionType as string | undefined, p as ReductionPartWiseSource)?.eligibleIncome,
     );
     const np = p.new993Detail as { isEligible?: boolean; reducibleTransferIncome?: number; ruralSurtax?: number } | undefined;
     // 소득금액 감면대상 = 합산 엔진이 자산별로 실제 뺀 금액(`incomeDeductionReducible` — 화면 신고서 표 ⑳과 같은 정본).
@@ -648,7 +650,7 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
               (num(p.reducibleIncome) ?? 0) as number,
               (p.replacementLandDetail as { eligibleTransferIncome?: number } | undefined)?.eligibleTransferIncome,
               num(p.eligibleIncomeAfterLoss),
-              (p.publicExpropriationDetail as { partWise?: { eligibleIncome?: number } } | undefined)?.partWise?.eligibleIncome,
+              reductionPartWiseOf(p.reductionType as string | undefined, p as ReductionPartWiseSource)?.eligibleIncome,
             );
             const propNew993Reducible = num(p.incomeDeductionReducible) ?? ((np?.isEligible && np.reducibleTransferIncome) ? np.reducibleTransferIncome : 0);
             // 자산별 농특세 = 그 자산 엔진의 소득금액차감 감면 detail 합(§99의3·§99·§98의8·하이브리드 — 화면 신고서 표와 같은 헬퍼). 종전에는 `new993Detail`만 읽어 §99 등이 빠졌다.

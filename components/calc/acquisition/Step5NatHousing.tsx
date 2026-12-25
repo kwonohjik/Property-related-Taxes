@@ -8,6 +8,7 @@ import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { natHousingFieldFlags } from "@/lib/calc/acquisition-nat-housing-fields";
 import { natHousingAreaLimit } from "@/lib/tax-engine/acquisition-nat-housing-scope";
+import { burdenedGiftWholeSpecialRate } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { labelCls, type FormState } from "./shared";
 
@@ -160,7 +161,9 @@ export function Step5NatHousing({ form, set }: Props) {
             )}
             {burdenedOneField && (
               <p data-testid="nat-housing-burdened-one-field" className={hintCls}>
-                증여자가 배우자·직계존비속이면 부담부증여를 전부 증여로 계산하므로 유상분·무상분을 나누지 않고 한 칸에 입력합니다
+                {burdenedGiftWholeSpecialRate(form) === "divorce_division"
+                  ? "이혼 재산분할은 채무 부분을 나누지 않고 계산하므로 한 칸에 입력합니다"
+                  : "증여자가 배우자·직계존비속이면 부담부증여를 전부 증여로 계산하므로 유상분·무상분을 나누지 않고 한 칸에 입력합니다"}
               </p>
             )}
             <ToneCard tone="amber" bodyClassName="space-y-1">
