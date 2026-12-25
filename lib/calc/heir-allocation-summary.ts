@@ -12,6 +12,7 @@ import type {
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
 import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { corporateShareholderEra } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
@@ -98,6 +99,17 @@ export interface SummaryTableData {
    * 비상속인 증여) — 고지용. 과세표준이 양수이거나 그런 증여가 없으면 null
    */
   zeroTaxBaseGiftTaxBase: number | null;
+  /**
+   * 채무 등 분담이 받은 재산(사전증여 제외)을 넘어 상증령 §3①1호 다목을 0으로 본 사람과 넘는 금액(엔진 echo
+   * negativeNetShareByHeir, 표 열 순서) — 고지용. 없거나 옛 이력이면 빈 배열
+   */
+  negativeNetShares: { label: string; amount: number }[];
+  /** 위 넘는 금액을 나머지 사람에게 나눠 간접배부했는지 — 가목이 0원이면(과세표준 0원 등) 나눌 금액이 없어 false */
+  negativeNetShareDistributed: boolean;
+  /** 나눠 받은 사람 중 영리법인이 있는지 — 유증 몫(다목)이 양수인 영리법인. 넘는 쪽이거나 사전증여만 받은 영리법인은 아니다 */
+  negativeNetShareToCorporate: boolean;
+  /** 재산·채무를 배분했지만 배부에 들어가지 않은 사람(엔진 echo nonPayerAllocatedHeirIds) — 고지용. 없거나 옛 이력이면 빈 배열 */
+  nonPayerAllocatedLabels: string[];
 }
 
 /**
@@ -674,5 +686,17 @@ export function buildSummaryTable(
         ? result.heirAllocationResult!.distributableTax
         : null,
     zeroTaxBaseGiftTaxBase: zeroBaseGiftTaxBase > 0 ? zeroBaseGiftTaxBase : null,
+    negativeNetShares: heirOrder
+      .map((id) => ({
+        label: labelOf(id, heirs),
+        amount: result.heirAllocationResult?.negativeNetShareByHeir?.[id] ?? 0,
+      }))
+      .filter((x) => x.amount > 0),
+    negativeNetShareDistributed: (result.heirAllocationResult?.indirectNumerator ?? 0) !== 0,
+    negativeNetShareToCorporate: sorted.some((h) => {
+      const p = isForProfitCorporate(h) ? get(h.id) : undefined;
+      return p !== undefined && p.taxableValueShare > p.priorGiftAmount;
+    }),
+    nonPayerAllocatedLabels: (result.heirAllocationResult?.nonPayerAllocatedHeirIds ?? []).map((id) => labelOf(id, heirs)),
   };
 }

@@ -7,7 +7,8 @@
  *   ⑪ 산식의 분모(computedTaxShareDenominator)는 영리법인 유증분을 포함하므로 다르면 따로 적는다.
  * 과세표준 0원: 엔진이 ㉠·㉡·㉢을 0으로 두고 증여 과세표준을 priorGiftTaxBase로 남긴다 — 그 사유를 ㉠ 아래에 적는다.
  * echo: perHeir.directTaxBaseShare/indirectTaxBaseShare/taxBaseShare/priorGiftTaxBase,
- *       heirAllocationResult.indirectNumerator/indirectDistributionBase/computedTaxShareDenominator
+ *       heirAllocationResult.indirectNumerator/indirectDistributionBase/negativeNetShareTotal/computedTaxShareDenominator
+ * 간접배부 분모 = 증여재산 제외 과세가액 + 0원으로 본 사람의 넘는 금액(있을 때만 — 옛 결과는 echo가 없어 종전 표시).
  */
 
 import { useState } from "react";
@@ -16,6 +17,7 @@ import type { Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inherita
 import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton } from "../deduction-breakdown/shared";
 import { Frac } from "../shared/FormulaParts";
+import { NegativeNetShareRow } from "./NegativeNetShareRow";
 
 export function TaxBaseShareDetailCard({
   result,
@@ -28,7 +30,9 @@ export function TaxBaseShareDetailCard({
   const a = result.heirAllocationResult;
   const perHeir = a?.perHeir ?? {};
   const numerator = a?.indirectNumerator ?? 0;
-  const denomBase = a?.indirectDistributionBase ?? 0;
+  const netEstateBase = a?.indirectDistributionBase ?? 0;
+  const shortfall = a?.negativeNetShareTotal ?? 0;
+  const denomBase = netEstateBase + shortfall;
   const allocDenom = a?.computedTaxShareDenominator ?? 0;
   // 집계표 *3과 같은 값 (RO2612 view-inheritance-06). 구 결과(필드 없음)는 ⑪ 분모로 대체 — 유증 기능 전엔 같은 값.
   const star3 = result.summaryTable?.distributableTaxBaseAfterGifts ?? allocDenom;
@@ -46,7 +50,13 @@ export function TaxBaseShareDetailCard({
       <div className={open ? "block" : "hidden print:block"}>
         <DetailTable>
           <DetailRow label="간접배부대상 과세표준" value={formatKRW(numerator)} muted />
-          <DetailRow label="간접배부 분모 (증여재산 제외 과세가액)" value={formatKRW(denomBase)} muted />
+          <DetailRow label="간접배부 분모 (증여재산 제외 과세가액)" value={formatKRW(netEstateBase)} muted />
+          {shortfall > 0 && (
+            <>
+              <DetailRow label="+ 0원으로 본 사람의 넘는 금액" value={formatKRW(shortfall)} indent muted />
+              <DetailRow label="= 간접배부에 쓴 분모" value={formatKRW(denomBase)} indent muted />
+            </>
+          )}
           {rows.map((h) => {
             const p = perHeir[h.id];
             if (!p) return null;
@@ -90,6 +100,7 @@ export function TaxBaseShareDetailCard({
                     muted
                   />
                 )}
+                <NegativeNetShareRow result={result} heirId={h.id} />
                 <DetailRow
                   label={`${labelOf(h.id, heirs)} ㉢ 과세표준 상당액 계`}
                   value={formatKRW(p.taxBaseShare)}

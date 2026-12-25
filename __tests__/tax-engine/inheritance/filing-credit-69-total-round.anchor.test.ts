@@ -163,7 +163,10 @@ describe("집행기준 28-20의4-2(2009-04-01 개시, 율 10%) — §28 7,000,00
 });
 
 describe("음수 ⑬ 상속인 —음수 ⑭ 유지(Σ⑬ 보존 설계), 내림은 −∞ 방향", () => {
-  // special-prior-gift-24-3-exclusion 입력: 배우자 ⑬ −133,828,563 · 장남 ⑬ 561,828,563 · 요약 기준 428,000,000
+  // special-prior-gift-24-3-exclusion 입력: 배우자 ⑬ −131,069,212 · 장남 ⑬ 559,069,212 · 요약 기준 428,000,000
+  //   과세표준 2,095,000,000 · 산출 678,000,000 · 가목 2,095,000,000 − 2,500,000,000 = −405,000,000. 장남은 받은 재산 없이
+  //   장례비 200만을 분담해 다목 0(사용자 결정 2026-12-25 N-06) → 가목 전부 배우자 97/97 → ⑪ 678,000,000 × −405/2,095.
+  //   수정 전 배우자 −133,828,563(= 678,000,000 × −405 × 97/95 ÷ 2,095) · 장남 561,828,563.
   const SP: Heir = { id: "sp", relation: "spouse", name: "배우자" };
   const CH: Heir = { id: "ch", relation: "child", name: "장남", birthDate: "1975-01-01" };
   const G = [
@@ -183,10 +186,10 @@ describe("음수 ⑬ 상속인 —음수 ⑭ 유지(Σ⑬ 보존 설계), 내림
     expect(r.finalTax).toBe(415_160_000);
   });
 
-  it("배우자 ⑭ −4,014,857(−4,014,856.89 내림) · 장남 ⑭ 16,854,857(내림 + 1원) · Σ⑭ = 요약", () => {
-    expect(r.heirAllocationResult!.perHeir.sp.preFilingCreditTax).toBe(-133_828_563);
-    expect(fc(r, "sp")).toBe(-4_014_857);
-    expect(fc(r, "ch")).toBe(16_854_857);
+  it("배우자 ⑭ −3,932,076(−3,932,076.36을 −3,932,077로 내림 + 나머지 .64가 더 커 1원) · 장남 ⑭ 16,772,076 · Σ⑭ = 요약", () => {
+    expect(r.heirAllocationResult!.perHeir.sp.preFilingCreditTax).toBe(-131_069_212);
+    expect(fc(r, "sp")).toBe(-3_932_076);
+    expect(fc(r, "ch")).toBe(16_772_076);
     expect(sum14(r)).toBe(12_840_000);
     expect(sum15(r)).toBe(r.finalTax);
   });
@@ -271,6 +274,13 @@ describe("최대잔여법 단위 — 동률 규칙·나머지 0·범위", () => 
     const p = run([h("a", 50, 100), h("b", 50, 100)]);
     expect(p.a.filingCredit).toBe(2);
     expect(p.b.filingCredit).toBe(1);
+  });
+
+  it("음수 ⑬은 −∞ 방향으로 내린다 — −4,014,856.89 → −4,014,857(나머지 .11), 남는 1원은 나머지 .89인 상속인에게", () => {
+    // 위 통합 시료의 수정 전 값. 0 쪽 절사면 음수 상속인 −4,014,856이 된다
+    const p = run([h("sp", -133_828_563, 1), h("ch", 561_828_563, 2)]);
+    expect(p.sp.filingCredit).toBe(-4_014_857);
+    expect(p.ch.filingCredit).toBe(16_854_857);
   });
 
   it("나머지 0인 상속인(⑬ = 0 포함)은 +1을 받지 않는다", () => {
