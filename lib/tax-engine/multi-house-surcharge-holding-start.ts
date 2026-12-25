@@ -176,13 +176,6 @@ export const CRISIS_HOUSE_CONTRIBUTED_NOTICE =
 export const CRISIS_HOUSE_CONTRIBUTED_NO_COMPLETION_NOTICE =
   "주택을 출자한 원조합원 신축주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다. 준공일(사용승인일)이 입력되지 않아 준공일로 보면 결론이 달라지는지 확인하지 못했습니다 — 확인이 필요합니다.";
 
-/** 계산기 재개발 결과에는 중과 카드가 없어 호출부 `warnings`로 옮기는 문장들(`transfer-tax-precalc.ts`) — 같은 상수를 쓴다. */
-export const REDEV_SURCHARGE_NOTICES: readonly string[] = [
-  HOLDING_START_HOUSEHOLD_BUILDING_NOTICE,
-  HOLDING_START_LAND_ONLY_NOTICE,
-  CRISIS_HOUSE_CONTRIBUTED_NOTICE,
-];
-
 /** 위기 취득 세율 가산 여부 — W3 반사실은 이것만 본다(한시 유예로 이미 가산이 없는 양도에서 세액에 닿지 않는 경고가 뜨지 않게). */
 const rateApplicable = (r: MultiHouseSurchargeResult): boolean => r.surchargeApplicable;
 

@@ -118,6 +118,12 @@ export function noRosterCountedRightCount(presaleRights: TransferTaxInput["presa
   return presaleRights.filter((r) => presaleRightCountReason(r, start) === "counted").length;
 }
 
+/** 중과 유형의 세대 구분 라벨 — 계산 단계 · 확인 필요 고지가 함께 쓴다(내부 값을 화면에 내보내지 않는다 — SR1225-95). */
+export const SURCHARGE_HOUSEHOLD_LABEL = {
+  multi_house_2: "1세대 2주택",
+  multi_house_3plus: "1세대 3주택 이상",
+} as const;
+
 export interface SurchargeApplicationInput {
   propertyType: string;
   isRegulatedArea?: boolean;
@@ -437,6 +443,6 @@ export function noRosterSurchargeFallbackNotice(args: {
         `제154조제1항이 적용되는 주택으로서 같은 항의 요건을 모두 충족하는 주택) 등에 해당하는 주택을 중과 대상에서 제외합니다`;
   return (
     `다른 보유 주택 목록이 입력되지 않아 「세대 보유 주택 수」(${n}채)와 조정대상지역 여부만으로 ` +
-    `${n >= 3 ? "1세대 3주택 이상" : "1세대 2주택"} 중과를 적용했습니다. ${clauses} — ${tail}`
+    `${SURCHARGE_HOUSEHOLD_LABEL[n >= 3 ? "multi_house_3plus" : "multi_house_2"]} 중과를 적용했습니다. ${clauses} — ${tail}`
   );
 }

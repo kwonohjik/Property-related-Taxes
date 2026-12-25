@@ -543,7 +543,7 @@ function computeMultiHouseSurcharge(
     isLowPriceSmallHouseUndecidable(input.houses.find((h) => h.id === input.sellingHouseId))
   ) {
     warnings.push(
-      `양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(${twoRegimeBasis("small_house", { countedRightCount, effectiveHouseCount })}) 해당 여부를 판정하지 못했습니다`, // MHS2612-MS-41
+      `양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(${twoRegimeBasis("small_house", { countedRightCount, effectiveHouseCount })}) 해당 여부를 판정하지 못했습니다 (정비구역 · 사업시행구역에 있는 주택은 제외)`, // MHS2612-MS-41 · SR1225-38(9호 단서)
     );
   }
 
