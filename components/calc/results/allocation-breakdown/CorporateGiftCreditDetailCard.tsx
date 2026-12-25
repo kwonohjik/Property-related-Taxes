@@ -22,6 +22,7 @@ import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton } from "../deduction-breakdown/shared";
 import { Frac } from "../shared/FormulaParts";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { isValueRatioAtCap } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
 
 export function CorporateGiftCreditDetailCard({
@@ -202,7 +203,7 @@ export function CorporateGiftCreditDetailCard({
           )}
           {bequestExemption > 0 && (
             <div className="px-3 py-2 text-caption text-muted-foreground leading-relaxed">
-              ⓘ 영리법인 유증분 면제세액 {formatKRW(bequestExemption)}(§3의2②)은 증여세액공제가 아니어서
+              ⓘ 영리법인 유증분 면제세액 {formatKRW(bequestExemption)}({corporateExemptionArticleLabel(result.appliedLawDate)})은 증여세액공제가 아니어서
               ⓒ에 넣지 않습니다 — 상속인별 집계표 ⑩d·위 ⑪ 산출세액 배부의 영리법인 행 참조. 주주 환원 명세는 별지 부표5 참조.
             </div>
           )}

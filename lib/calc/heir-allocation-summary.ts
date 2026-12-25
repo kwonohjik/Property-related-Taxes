@@ -12,6 +12,8 @@ import type {
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderEra } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { buildFinalRows } from "@/lib/calc/heir-allocation-summary-final-rows";
 import { buildValueRows } from "@/lib/calc/heir-allocation-summary-value-rows";
@@ -474,11 +476,12 @@ export function buildSummaryTable(
   }
 
   if (bequestExemptionTotal > 0) {
+    const { ratioDecree } = corporateShareholderEra(result.appliedLawDate);
     rows.push({
       rowId: "row-10d-corpBequest",
       groupId: "credit10",
       rowNo: "d",
-      label: "영리법인 유증분 면제세액 (§3의2②, 상증령 §3① 비율)",
+      label: `영리법인 유증분 면제세액 (${corporateExemptionArticleLabel(result.appliedLawDate)}${ratioDecree ? `, ${ratioDecree} 비율` : ""})`,
       isGroupChild: true,
       total: bequestExemptionTotal,
       perHeir: buildPerHeir(sorted, (h) => (bequestOf(h.id) > 0 ? bequestOf(h.id) : null)),

@@ -19,6 +19,16 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywords: ["상속인", "수유자", "각자가 받았거나 받을 재산", "연대하여 납부할 의무"],
     keywordMode: "ALL",
   },
+  // 납부의무자 범위가 상속개시일로 갈린다(inheritance-corporate-shareholder-era.ts) — 범위가 다시 바뀌면 여기서 잡는다
+  {
+    id: "INH.TAXPAYER_CORPORATE_SHAREHOLDER",
+    citation: "상증법 §3의2②",
+    keywords: [
+      "그 영리법인의 주주 또는 출자자",
+      "상속인, 상속인의 배우자, 상속인의 직계비속 또는 그 직계비속의 배우자가 있는 경우",
+    ],
+    keywordMode: "ALL",
+  },
   {
     id: "INH.GIFT_TAX_SUBJECT",
     citation: "상증법 §4",

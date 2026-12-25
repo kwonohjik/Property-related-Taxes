@@ -24,7 +24,13 @@ import {
   filterCreditableGifts,
   isGiftCreditExcludedByEstateThreshold,
 } from "./inheritance-gift-credit-proviso";
-import { INH, TAX_CREDIT } from "./legal-codes";
+import {
+  corporateExemptionArticleLabel,
+  corporateExemptionLawRef,
+  corporateShareholderEra,
+  shareholderFormulaGapWarning,
+} from "./inheritance-corporate-shareholder-era";
+import { TAX_CREDIT } from "./legal-codes";
 import type {
   PriorGift,
   Heir,
@@ -32,6 +38,7 @@ import type {
   HeirAllocationResult,
   CorporateExemptionResult,
   PerCorporateExemptionDetail,
+  ShareholderInfo,
 } from "./types/inheritance-gift.types";
 
 export interface CorporateExemptionStepResult {
@@ -162,13 +169,15 @@ export interface CorporateBequestMergeResult {
  * 배부 엔진이 산정한 영리법인 유증분 §3의2② 면제(perHeir.corporateBequestExemption)를 부표 5로 만들고,
  *   사전증여분 §28 공제(prior)와 금액만 합산한다(amount — §69 기준·결정세액 단일 값).
  *   부표 5는 영리법인별 1장(작성방법 1) — ④ = 유증 재산가액, ⑤ = 유증 면제세액(작성방법 2·3). 사전증여분은 넣지 않는다.
- *   ⑪은 buildPerCorporateDetail 단일 소스.
+ *   ⑪은 buildPerCorporateDetail 단일 소스 — 상속개시일에 납부의무가 있는 관계의 주주만 넘긴다(시기 표).
  */
 export function mergeCorporateBequestExemption(
   prior: CorporateExemptionResult | undefined,
   allocation: HeirAllocationResult,
   heirs: Heir[],
+  deathDate: string,
 ): CorporateBequestMergeResult {
+  const era = corporateShareholderEra(deathDate);
   const rows = heirs
     .filter((h) => h.relation === "corporate")
     .map((h) => ({ heir: h, row: allocation.perHeir[h.id] }))
@@ -180,11 +189,17 @@ export function mergeCorporateBequestExemption(
   const perCorporate: PerCorporateExemptionDetail[] = [];
   let bequestExemptionTotal = 0;
   const warnings: string[] = [];
+  const relationPayments: { relation: ShareholderInfo["relation"]; paymentAmount: number }[] = [];
   for (const { heir, row } of rows) {
     const bequestTax = row.corporateBequestExemption ?? 0;
     const bequestValue = row.directEstateAmount + row.presumedAmount;
     bequestExemptionTotal += bequestTax;
-    perCorporate.push(buildPerCorporateDetail(heir.id, bequestValue, bequestTax, heir.shareholders ?? []));
+    const payers = (heir.shareholders ?? []).filter((s) => era.payers.includes(s.relation));
+    const detail = buildPerCorporateDetail(heir.id, bequestValue, bequestTax, payers);
+    perCorporate.push(detail);
+    detail.shareholderPayments.forEach((p, i) =>
+      relationPayments.push({ relation: payers[i].relation, paymentAmount: p.paymentAmount }),
+    );
     if (row.debtShare > 0) {
       warnings.push(
         `영리법인 ${heir.name ?? heir.id}이(가) 채무·공과금·장례비를 분담했습니다. 부담부 유증의 「유증 등 재산가액」(부표 5 ④)을 총액과 순액 중 무엇으로 볼지는 확인 필요 — 총액 ${bequestValue.toLocaleString("ko-KR")}원으로 계산했습니다.`,
@@ -197,14 +212,21 @@ export function mergeCorporateBequestExemption(
     (s, d) => s + d.shareholderPayments.reduce((t, p) => t + p.paymentAmount, 0),
     0,
   );
+  const lawRef = corporateExemptionLawRef(deathDate);
   const breakdown: CalculationStep[] = [
     {
-      label: "영리법인 유증분 면제세액 — 유증 재산 기준 상증령 §3① 비율 세액",
+      label: `영리법인 유증분 면제세액 — 유증 재산 기준 ${era.ratioDecree ? `${era.ratioDecree} ` : ""}비율 세액`,
       amount: bequestExemptionTotal,
-      lawRef: INH.TAXPAYER,
+      lawRef,
     },
-    { label: "영리법인 관련 산출세액 차감 합계 (사전증여 §28 공제 + 유증 §3의2② 면제)", amount, lawRef: INH.TAXPAYER },
+    {
+      label: `영리법인 관련 산출세액 차감 합계 (사전증여 §28 공제 + 유증 ${corporateExemptionArticleLabel(deathDate)} 면제)`,
+      amount,
+      lawRef,
+    },
   ];
+  const formulaGap = shareholderFormulaGapWarning(deathDate, relationPayments);
+  if (formulaGap) warnings.push(formulaGap);
   if (paymentTotal > 0) {
     warnings.push(
       `영리법인 주주인 상속인 등의 면제분 납부세액(지분상당액) 합계 ${paymentTotal.toLocaleString("ko-KR")}원은 결정세액과 별도로 납부하며 신고세액공제를 적용하지 않습니다 — 상증법 §69①의 공제 대상은 상속세산출세액이고, 별지 제9호서식(2026.3.20. 개정) ㊲은 세액공제 계(㉘)를 뺀 뒤 면제분 납부세액(㊱)을 더합니다.`,
