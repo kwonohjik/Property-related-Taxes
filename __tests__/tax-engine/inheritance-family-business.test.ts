@@ -107,7 +107,7 @@ describe("FB-GUARD — §18의2② 중견기업 200% 가드", () => {
       input: fb,
       estateItems: undefined,
       familyBusinessValueOverride: 10_000_000_000, // 100억
-      taxIfNoFBD: 3_000_000_000, // 30억
+      mediumGuards: [check200PercentGuard(fb, 3_000_000_000, 7_500_000_000)!],
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.eligible).toBe(false);
@@ -130,7 +130,7 @@ describe("FB-GUARD — §18의2② 중견기업 200% 가드", () => {
       input: fb,
       estateItems: undefined,
       familyBusinessValueOverride: 10_000_000_000,
-      taxIfNoFBD: 3_000_000_000,
+      mediumGuards: [check200PercentGuard(fb, 3_000_000_000, 4_500_000_000)!],
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.eligible).toBe(true);
@@ -140,7 +140,7 @@ describe("FB-GUARD — §18의2② 중견기업 200% 가드", () => {
   });
 
   it("FB-GUARD-3: sme는 200% 가드 비활성 (mediumGuard=undefined)", () => {
-    const guard = check200PercentGuard(buildPassingFB({ enterpriseSize: "sme" }), 3_000_000_000);
+    const guard = check200PercentGuard(buildPassingFB({ enterpriseSize: "sme" }), 3_000_000_000, 0);
     expect(guard).toBeUndefined();
   });
 });
@@ -377,7 +377,6 @@ describe("FB-AUTO — EstateItem 자동 합산", () => {
     const noOverride = calcFamilyBusinessDeductionPhase2({
       input: fb,
       estateItems: items,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(noOverride.detail.finalValue).toBe(5_000_000_000);
@@ -387,7 +386,6 @@ describe("FB-AUTO — EstateItem 자동 합산", () => {
       input: fb,
       estateItems: items,
       familyBusinessValueOverride: 8_000_000_000,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(withOverride.detail.finalValue).toBe(8_000_000_000);
@@ -523,7 +521,6 @@ describe("FB-INTEGRATION — Phase B 통합 산출", () => {
       input: buildPassingFB({ operatingYears: 15 }),
       estateItems: undefined,
       familyBusinessValueOverride: 20_000_000_000,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.eligible).toBe(true);
@@ -537,7 +534,6 @@ describe("FB-INTEGRATION — Phase B 통합 산출", () => {
       input: buildPassingFB({ operatingYears: 9 }),
       estateItems: undefined,
       familyBusinessValueOverride: 20_000_000_000,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.eligible).toBe(false);
@@ -551,7 +547,6 @@ describe("FB-INTEGRATION — Phase B 통합 산출", () => {
       input: buildPassingFB({ operatingYears: 15 }),
       estateItems: undefined,
       familyBusinessValueOverride: 50_000_000_000,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.deduction).toBe(30_000_000_000);
@@ -568,7 +563,6 @@ describe("FB-APPLIED-RATE — 가업상속공제 적용률 (소령 §163의2③)
       input: buildPassingFB({ operatingYears: 15 }),
       estateItems: undefined,
       familyBusinessValueOverride: 20_000_000_000,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.deduction).toBe(20_000_000_000);
@@ -580,7 +574,6 @@ describe("FB-APPLIED-RATE — 가업상속공제 적용률 (소령 §163의2③)
       input: buildPassingFB({ operatingYears: 15 }),
       estateItems: undefined,
       familyBusinessValueOverride: 50_000_000_000,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.deduction).toBe(30_000_000_000);
@@ -592,7 +585,6 @@ describe("FB-APPLIED-RATE — 가업상속공제 적용률 (소령 §163의2③)
       input: buildPassingFB({ operatingYears: 9 }),
       estateItems: undefined,
       familyBusinessValueOverride: 10_000_000_000,
-      taxIfNoFBD: 0,
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.deduction).toBe(0);
@@ -635,16 +627,18 @@ describe("FB-APPLIED-RATE — 가업상속공제 적용률 (소령 §163의2③)
 //   계획서: docs/00-pm/inheritance-family-business-gap-supplement.plan.md
 // ============================================================
 
-describe("FB-GUARD-200 — §18의2② taxIfNoFBD 미연동 안전장치 (계획 §5-1)", () => {
-  it("FB-GUARD-200-3: medium + taxIfNoFBD=0(미연동) → 가드 비활성(active=false)·미배제(공제 유지)", () => {
+describe("FB-GUARD-200 — §18의2② 비교 세액을 구하지 못한 경우와 0원인 경우", () => {
+  it("FB-GUARD-200-3: 비교 세액을 구하지 못하면(undefined) 판정하지 않고, 실제로 0원이면 0원과 비교한다", () => {
     const fb = buildPassingFB({
       enterpriseSize: "medium",
       averageRevenue3Y: 400_000_000_000,
       heirOtherEstateValue: 8_000_000_000, // 80억 (정상 입력)
       heirDebt: 0,
     });
-    // taxIfNoFBD=0 → cap200pct=0이지만 안전장치로 exceeded=false (오배제 차단)
-    const guard = check200PercentGuard(fb, 0);
+    // 종전에는 0원도 「미연동」으로 보고 공제를 유지했다 — 채무가 받은 재산만큼 많아 세액 몫이 0원인 상속인이 통과했다
+    expect(check200PercentGuard(fb, 0, 1)).toMatchObject({ active: true, exceeded: true, cap200pct: 0 });
+    expect(check200PercentGuard(fb, 0, -1)).toMatchObject({ active: true, exceeded: false, otherEstateNet: 0 });
+    const guard = check200PercentGuard(fb, undefined, 8_000_000_000);
     expect(guard?.active).toBe(false);
     expect(guard?.exceeded).toBe(false);
     expect(guard?.otherEstateNet).toBe(8_000_000_000);
@@ -653,7 +647,7 @@ describe("FB-GUARD-200 — §18의2② taxIfNoFBD 미연동 안전장치 (계획
       input: fb,
       estateItems: undefined,
       familyBusinessValueOverride: 10_000_000_000,
-      taxIfNoFBD: 0, // orchestrator 현행 fallback
+      mediumGuards: [guard!],
       lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
     });
     expect(r.detail.eligible).toBe(true); // 오배제 차단 — 정상 입력 보호
@@ -663,8 +657,9 @@ describe("FB-GUARD-200 — §18의2② taxIfNoFBD 미연동 안전장치 (계획
 
   it("FB-GUARD-200-active: taxIfNoFBD>0이면 active=true (정상 비교)", () => {
     const guard = check200PercentGuard(
-      buildPassingFB({ enterpriseSize: "medium", heirOtherEstateValue: 1_000_000_000 }),
+      buildPassingFB({ enterpriseSize: "medium" }),
       3_000_000_000,
+      1_000_000_000,
     );
     expect(guard?.active).toBe(true);
     expect(guard?.cap200pct).toBe(6_000_000_000);

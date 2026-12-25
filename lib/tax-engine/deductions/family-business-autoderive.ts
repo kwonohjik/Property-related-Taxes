@@ -12,7 +12,20 @@
  *   - store=기초데이터, 엔진=resolve(미러링 없음).
  */
 
-import { addYears, differenceInDays, differenceInYears, format, parseISO, subYears } from "../utc-date";
+import {
+  addMonths,
+  addYears,
+  differenceInCalendarDays,
+  differenceInCalendarMonths,
+  differenceInDays,
+  differenceInYears,
+  format,
+  parseISO,
+  subDays,
+  subMonths,
+  subYears,
+} from "../utc-date";
+import { mergeIntervals, type DateInterval } from "../date-intervals";
 import { statutoryHeirIds } from "../inheritance-legal-share";
 import { filingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
 
@@ -95,7 +108,7 @@ export function suggestFBOperatingYears(openingDate: string, deathDate: string):
 // ─ Phase 2 — 피상속인 요건 자동판정 (상증령 §15③1호, corporate) ─
 
 /**
- * 구간[ps,pe]과 윈도우[lo,hi]의 교집합 일수 (비중첩 구간 가정 — 중첩=사용자 오류).
+ * 구간[ps,pe]과 윈도우[lo,hi]의 교집합 일수 (구간 1건 — 겹치는 구간은 부르는 쪽에서 합친다).
  * YYYY-MM-DD 사전순 max/min, differenceInDays는 parseISO 후.
  */
 export function clipDays(ps: string, pe: string, lo: string, hi: string): number {
@@ -140,49 +153,116 @@ export function deriveFBDecedentShareholding(
 /** deriveFBDecedentCEO 결과 */
 export interface DecedentCEOResult {
   met: boolean;
-  /** 충족 대안 (1호 50% / 3호 소급10년중5년 / 미충족 null). 2호(승계)는 자동 제외 → override. */
+  /** 충족한 목 (나목 1) 50% / 3) 10년 중 5년 / 미충족 null). 2)(상속인 승계)는 자동으로 보지 않는다 → override. */
   satisfiedAlternative: 1 | 3 | null;
   /** 영위기간 내 대표이사 재직 비율(%) — 표시용 */
   ratioPercent: number;
+  /** 50%를 날수로 세면 요건 판정이 반대로 나온다 (확인 필요 고지용) */
+  halfDependsOnUnit: boolean;
+  /** 나누어 재직한 기간의 합이 5년 근처라 합치는 방법에 따라 결과가 갈릴 수 있다 */
+  fiveYearsDependsOnMethod: boolean;
+}
+
+/** 재직구간을 [lo, hi]로 자르고 겹치는 것을 합친다 */
+function clippedPeriods(periods: Array<{ startDate: string; endDate: string }>, lo: string, hi: string): DateInterval[] {
+  return mergeIntervals(
+    periods
+      .filter((p) => p.startDate && p.endDate)
+      .map((p) => ({ start: p.startDate > lo ? p.startDate : lo, end: p.endDate < hi ? p.endDate : hi }))
+      .filter((iv) => iv.start < iv.end),
+  );
+}
+
+/** 여러 구간을 이어 붙인 한 구간 — 앞 구간들의 만 개월과 남은 날수를 따로 모아 마지막 구간 앞에 한 번만 붙인다 */
+function splicePeriods(intervals: DateInterval[]): { from: Date; to: Date } | null {
+  const last = intervals.at(-1);
+  if (!last) return null;
+  let months = 0;
+  let days = 0;
+  for (const { start, end } of intervals.slice(0, -1)) {
+    const full = fullMonths(parseISO(start), parseISO(end));
+    months += full;
+    days += differenceInCalendarDays(parseISO(end), addMonths(parseISO(start), full));
+  }
+  return { from: subMonths(subDays(parseISO(last.start), days), months), to: parseISO(last.end) };
 }
 
 /**
- * §15③1호나 — 가업 영위기간 중 대표이사 재직 요건 자동판정 (1호·3호만, 2호 승계는 override).
- *   1호: 영위기간(개업~상속개시)의 50% 이상 재직 — 정수 비교(윤년 artifact 회피).
- *   3호: 상속개시일 소급 10년 중 5년 이상 재직.
+ * 합쳐서 5년인가. 한 번에 재직했으면 달력으로 만 5년(민법 §160).
+ * 나누어 재직한 기간을 합치는 방법은 정한 규정을 찾지 못했다 — 만 개월의 합 + 남은 날수의 합(31일 = 1개월)이 60개월이거나
+ * 날수 합이 5년의 최소 일수(1,826일)면 충족으로 본다. 두 방법은 1,816~1,825일에서 갈릴 수 있고(2월이 든 달 수), 구간이 맞닿아
+ * 합쳐지면 그 안에서 결과가 바뀌기도 한다 → `dependsOnMethod`로 알린다(확인 필요).
+ */
+function servedFiveYears(intervals: DateInterval[]): { met: boolean; dependsOnMethod: boolean } {
+  let months = 0;
+  let restDays = 0;
+  let totalDays = 0;
+  for (const { start, end } of intervals) {
+    const from = parseISO(start);
+    const to = parseISO(end);
+    const full = fullMonths(from, to);
+    months += full;
+    restDays += differenceInCalendarDays(to, addMonths(from, full));
+    totalDays += differenceInCalendarDays(to, from);
+  }
+  const split = intervals.length > 1;
+  return {
+    met: months * 31 + restDays >= 60 * 31 || (split && totalDays >= 1826),
+    dependsOnMethod: split && totalDays >= 1816 && totalDays < 1826,
+  };
+}
+
+/** 만 개월 — 해당일이 없는 달은 말일에 찬다(민법 §160③) */
+function fullMonths(from: Date, to: Date): number {
+  let m = Math.max(0, differenceInCalendarMonths(to, from));
+  while (m > 0 && addMonths(from, m) > to) m -= 1;
+  return m;
+}
+
+/**
+ * §15③1호나 — 가업 영위기간 중 대표이사 재직 요건 자동판정 (1)·3)만, 2) 승계는 override).
+ *   1): 영위기간(개업~상속개시)의 50% 이상. 영위기간의 만 개월을 반으로 나누고 남는 날수는 두 배로 견준다.
+ *   3): 상속개시일 소급 10년 중 5년 이상.
+ * 달력(연·월)으로 센다 — 국세기본법 §4 → 민법 §160. 날수로 비교하면 정확히 5년·절반인 사람이 윤일 때문에 미충족이 됐다.
+ * 50%의 단위는 직접 다룬 해석례가 없어 사용자 결정(2026-12-25)으로 달력을 쓰고, 날수로 센 결과와 갈리면 알린다.
  */
 export function deriveFBDecedentCEO(
   periods: Array<{ startDate: string; endDate: string }> | undefined,
   openingDate: string | undefined,
   deathDate: string,
 ): DecedentCEOResult {
-  if (!periods?.length || !openingDate) {
-    return { met: false, satisfiedAlternative: null, ratioPercent: 0 };
-  }
-  const operatingDays = differenceInDays(parseISO(deathDate), parseISO(openingDate));
-  if (operatingDays <= 0) return { met: false, satisfiedAlternative: null, ratioPercent: 0 };
+  const none: DecedentCEOResult = { met: false, satisfiedAlternative: null, ratioPercent: 0, halfDependsOnUnit: false, fiveYearsDependsOnMethod: false };
+  if (!periods?.length || !openingDate) return none;
+  const death = parseISO(deathDate);
+  const opening = parseISO(openingDate);
+  const operatingDays = differenceInDays(death, opening);
+  if (operatingDays <= 0) return none;
 
-  // 1호 — 영위기간 내 재직일 합 (정수 비교: ceoDays*2 >= operatingDays)
-  const ceoDaysOp = periods.reduce(
-    (sum, p) => sum + clipDays(p.startDate, p.endDate, openingDate, deathDate),
-    0,
-  );
-  const alt1 = ceoDaysOp * 2 >= operatingDays;
+  const served = clippedPeriods(periods, openingDate, deathDate);
+  const ceoDays = served.reduce((sum, iv) => sum + differenceInDays(parseISO(iv.end), parseISO(iv.start)), 0);
+  const halfMonths = Math.floor(fullMonths(opening, death) / 2);
+  const restDays = differenceInCalendarDays(death, addMonths(opening, halfMonths * 2));
+  const span = splicePeriods(served);
+  const overDays = span ? differenceInCalendarDays(span.to, addMonths(span.from, halfMonths)) : -1;
+  const half = overDays >= 0 && overDays * 2 >= restDays;
 
-  // 3호 — 소급 10년 [death−10y, death] 내 재직일 합 >= 5년치 일수
-  const windowStart = format(subYears(parseISO(deathDate), 10), "yyyy-MM-dd");
-  const fiveYearDays = differenceInDays(parseISO(deathDate), subYears(parseISO(deathDate), 5));
-  const ceoDaysWin = periods.reduce(
-    (sum, p) => sum + clipDays(p.startDate, p.endDate, windowStart, deathDate),
-    0,
-  );
-  const alt3 = ceoDaysWin >= fiveYearDays;
+  const { met: fiveYears, dependsOnMethod } = servedFiveYears(clippedPeriods(periods, format(subYears(death, 10), "yyyy-MM-dd"), deathDate));
 
   return {
-    met: alt1 || alt3,
-    satisfiedAlternative: alt1 ? 1 : alt3 ? 3 : null,
-    ratioPercent: (ceoDaysOp / operatingDays) * 100,
+    met: half || fiveYears,
+    satisfiedAlternative: half ? 1 : fiveYears ? 3 : null,
+    ratioPercent: (ceoDays / operatingDays) * 100,
+    halfDependsOnUnit: !fiveYears && half !== ceoDays * 2 >= operatingDays,
+    fiveYearsDependsOnMethod: !half && dependsOnMethod,
   };
+}
+
+/** 법인가업의 재직 요건을 저장된 토글 값으로 정하는가 — 재직구간과 개업연월일이 모두 있어야 자동으로 판정한다(엔진·화면 공용) */
+export function usesStoredCeoFlag(
+  fb: Pick<FamilyBusinessInheritanceInput, "decedentCEOPeriods" | "openingDate" | "decedentCEORequirementMetOverride">,
+): boolean {
+  if (fb.decedentCEORequirementMetOverride != null) return false;
+  return !fb.openingDate || !fb.decedentCEOPeriods?.some((p) => p.startDate || p.endDate);
 }
 
 /**
@@ -214,6 +294,10 @@ export interface ResolvedFamilyBusinessRequirements {
   resolvedInput: FamilyBusinessInheritanceInput;
   /** §67 신고기한 (다목·라목 근거 — 결과 표시) */
   filingDeadline: string;
+  /** 재직 50%가 날수로 세면 반대로 나온다 — 확인 필요 고지용 */
+  ceoHalfDependsOnUnit?: boolean;
+  /** 나누어 재직한 5년이 합치는 방법에 따라 갈릴 수 있다 — 확인 필요 고지용 */
+  ceoFiveYearsDependsOnMethod?: boolean;
   /** 요건별 판정 출처 (heir 4종 + decedent 2종) */
   source: Record<
     | "heirIsAdult"
@@ -331,18 +415,21 @@ export function resolveFamilyBusinessRequirements(
     srcShare = "legacy";
   }
 
-  // 나목 — 대표이사 종사 (1호·3호 자동, 2호 승계 override)
+  // 나목 — 대표이사 종사 (1)·3) 자동, 2) 승계 override). 재직구간·보정 칸은 법인 화면에만 있다 — 개인사업은 토글만 읽는다
+  //   (유형을 바꾼 뒤 숨은 값이 판정을 정하던 결함 N-68)
   let decedentCEORequirementMet: boolean;
   let srcDecedentCEO: FamilyBusinessRequirementSource;
-  if (input.decedentCEORequirementMetOverride != null) {
+  let ceoHalfDependsOnUnit = false;
+  let ceoFiveYearsDependsOnMethod = false;
+  const isCorporate = input.businessType === "corporate";
+  if (isCorporate && input.decedentCEORequirementMetOverride != null) {
     decedentCEORequirementMet = input.decedentCEORequirementMetOverride;
     srcDecedentCEO = "override";
-  } else if (input.decedentCEOPeriods?.length && input.openingDate) {
-    decedentCEORequirementMet = deriveFBDecedentCEO(
-      input.decedentCEOPeriods,
-      input.openingDate,
-      deathDate,
-    ).met;
+  } else if (isCorporate && !usesStoredCeoFlag(input)) {
+    const ceo = deriveFBDecedentCEO(input.decedentCEOPeriods, input.openingDate, deathDate);
+    decedentCEORequirementMet = ceo.met;
+    ceoHalfDependsOnUnit = ceo.halfDependsOnUnit;
+    ceoFiveYearsDependsOnMethod = ceo.fiveYearsDependsOnMethod;
     srcDecedentCEO = "auto";
   } else {
     decedentCEORequirementMet = input.decedentCEORequirementMet;
@@ -362,6 +449,8 @@ export function resolveFamilyBusinessRequirements(
       decedentCEORequirementMet,
     },
     filingDeadline,
+    ...(ceoHalfDependsOnUnit ? { ceoHalfDependsOnUnit } : {}),
+    ...(ceoFiveYearsDependsOnMethod ? { ceoFiveYearsDependsOnMethod } : {}),
     source: {
       heirIsAdult: srcAdult,
       heirTwoYearEngagement: srcEngagement,

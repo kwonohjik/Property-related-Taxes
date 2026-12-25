@@ -2,6 +2,7 @@
  * InheritanceTaxForm shared types — 800줄 정책 분리용.
  */
 
+import { pruneFamilyBusinessHeirs } from "@/lib/calc/family-business-heir-fields";
 import type {
   AncillaryLandRegion,
   EstateItem,
@@ -514,6 +515,8 @@ export function pruneOrphanHeirReferences(form: FormState, prevHeirs?: FormState
   const stockItems = form.stockItems.map(pruneAllocs);
   const presumedItems = form.presumedItems.map(pruneAllocs);
   const debtItems = form.debtItems?.map(pruneAllocs);
+  const exemptionItems = form.exemptionItems.map(pruneAllocs);
+  const familyBusiness = pruneFamilyBusinessHeirs(form.familyBusiness, form.heirs, prevHeirs);
 
   // 지우는 순간(지우기 전 목록 기준) 표지 없는 옛 저장분 자동값에 auto 표지 — 값은 그대로 둔다(사용자 결정 M-1·M-2, RO2612 별건 M).
   const prunedGifts = form.priorGifts.map((g, i) =>
@@ -549,6 +552,8 @@ export function pruneOrphanHeirReferences(form: FormState, prevHeirs?: FormState
     stockItems,
     presumedItems,
     debtItems,
+    exemptionItems,
+    familyBusiness,
     priorGifts,
     farming,
   };

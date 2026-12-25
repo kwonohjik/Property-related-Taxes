@@ -10,6 +10,7 @@
  * 영농상속공제 관련 함수는 800줄 정책에 따라 inheritance-farming-deduction.ts로 분리 (2026-05-31).
  */
 
+import type { FamilyBusinessMediumGuard } from "../types/inheritance-family-business.types";
 import { INH } from "../legal-codes";
 import { statutoryHeirIds } from "../inheritance-legal-share";
 import type {
@@ -122,8 +123,8 @@ export function calcInheritanceDeductions(
     disasterLossDeduction?: number;
   },
   familyBusinessAux?: {
-    /** §18의2② 200% 가드 산정용 — 가업상속공제 미적용 시 산출세액 (가업상속인 부담분). orchestrator 1차 산정값. */
-    taxIfNoFBD?: number;
+    /** §18의2② 중견기업 200% 판정 결과 — 가업상속인마다 1건(family-business-200pct-guard.ts) */
+    mediumGuards?: FamilyBusinessMediumGuard[];
     /** EstateItem.familyBusinessCategory 자동 합산용. 동거주택공제(§23의2) 지분(heirAllocations)도 여기서 읽는다. */
     estateItems?: EstateItem[];
   },
@@ -461,9 +462,15 @@ export function calcInheritanceDeductions(
         input: resolved.resolvedInput,
         estateItems: familyBusinessAux?.estateItems,
         familyBusinessValueOverride: input.familyBusinessValue,
-        taxIfNoFBD: familyBusinessAux?.taxIfNoFBD ?? 0,
+        heirs: input.heirs,
+        mediumGuards: familyBusinessAux?.mediumGuards,
         lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
-        resolvedMeta: { filingDeadline: resolved.filingDeadline, source: resolved.source },
+        resolvedMeta: {
+          filingDeadline: resolved.filingDeadline,
+          source: resolved.source,
+          ...(resolved.ceoHalfDependsOnUnit ? { ceoHalfDependsOnUnit: true } : {}),
+          ...(resolved.ceoFiveYearsDependsOnMethod ? { ceoFiveYearsDependsOnMethod: true } : {}),
+        },
       });
     }
     return calcFamilyBusinessDeductionLegacy(
