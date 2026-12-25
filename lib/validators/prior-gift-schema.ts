@@ -31,6 +31,8 @@ export const priorGiftSchema = z
     giftTaxBase: z.number().nonnegative().optional(),
     // §28① 단서 전단 — 증여세 부과제척기간 만료(국기법 §26의2④⑤) → 상속세 증여세액공제 제외
     giftTaxTimeBarred: z.boolean().optional(),
+    // 상속세 과소신고 — 신고서에 들어 있던 증여세 과세표준(§69 신고분). ⑫ 동기화 지점(빠지면 침묵 strip). 증여 route에서는 엔진이 읽지 않는다
+    filedGiftTaxBase: z.number().nonnegative().optional(),
     doneeRelation: z
       .enum([
         "spouse",

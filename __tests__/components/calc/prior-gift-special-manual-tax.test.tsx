@@ -201,7 +201,7 @@ describe("[O-1] applySpecialPriorGiftTaxMigration — manual·이력 행은 바�
     // prior-gift-auto-tax에서 가져오는 것은 이 하나뿐이어야 한다.
     expect([...src.matchAll(/import \{([^}]*)\} from "@\/lib\/calc\/prior-gift-auto-tax"/g)].map((m) => m[1].trim())).toEqual(["applyCorporateGiftTaxBase"]);
     const form = readFileSync(join(process.cwd(), "components/calc/InheritanceTaxForm.tsx"), "utf8");
-    expect(form).toMatch(/const normalizedPriorGifts = normalizeInheritancePriorGifts\(form\.priorGifts\);/);
+    expect(form).toMatch(/const normalizedPriorGifts = priorGiftsForFiling\(filingStatus, form\.isUnderReported, normalizeInheritancePriorGifts\(form\.priorGifts\)\);/);
   });
 });
 

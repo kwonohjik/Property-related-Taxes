@@ -28,6 +28,7 @@ import { inheritancePriorGiftsTaxBaseError } from "./prior-gift-tax-base-rule";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
 import { cohabitShareIssue } from "./inheritance-required-inputs";
 import { nonPayerAllocationIssues } from "./inheritance-required-inputs";
+import { reportedTaxBaseIssue } from "./inheritance-reported-filing";
 import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
@@ -440,6 +441,8 @@ export function validateInheritanceTaxInput(
     if (fp?.filingStatus === "late" && fp.statutoryDeadline && isLateFilingWithinDeadline(fp.statutoryDeadline, fp.actualFilingDate)) {
       return lateFilingWithinDeadlineMessage(fp.statutoryDeadline);
     }
+    const reportedErr = reportedTaxBaseIssue(input);
+    if (reportedErr) return reportedErr;
     if (fp?.filingStatus === "on_time" && fp.isUnderReported) {
       if (fp.originalFiledTax === undefined) {
         return "당초 신고세액을 입력하세요. (국세기본법 §47의3① 「과소신고한 납부세액」 산정에 필요)";

@@ -61,6 +61,8 @@ import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing
 import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
 import { suggestSpouseActualAmount } from "@/lib/calc/spouse-actual-suggest";
 import { suggestSection24Amounts } from "@/lib/calc/section24-suggest";
+import { priorGiftsForFiling } from "@/lib/calc/inheritance-reported-filing";
+import { reportedTaxBaseInput } from "@/lib/calc/inheritance-reported-filing";
 import {
   suggestNetFinancialAssets,
   suggestFarmingAssetValue,
@@ -370,7 +372,8 @@ export function InheritanceTaxForm() {
     // 표시 fallback(GiftRowEditor)과 동일 산식 — mirror 3중 single-source. store는 불변(엔진 전달용 정제).
     // 특례 행에 남은 예전 일반 산식 자동값 → 증여일 시행본 특례 자동값 (결정 2-2 ② — 표시 GiftRowEditor·AggregationSummary와 같은 헬퍼)
     // 결과 화면·PDF(아래 InheritanceTaxResultView priorGifts)도 같은 정제본을 읽는다 — 명세의 기납부 칸 = 엔진 공제 입력.
-    const normalizedPriorGifts = normalizeInheritancePriorGifts(form.priorGifts);
+    const filingStatus = resolveInheritanceFilingStatus(form);
+    const normalizedPriorGifts = priorGiftsForFiling(filingStatus, form.isUnderReported, normalizeInheritancePriorGifts(form.priorGifts));
     // ④ creditInput — 수동 항목은 isManualItemActive 게이팅 (⑧ validate와 동기화).
     // foreignTax / shortTermReinherit 비활성 시 해당 필드 undefined → validate §29·§30 검증 통과.
     // validate.ts의 if(foreignCreditInput) / if(shortTermCreditInput) 분기가 undefined를 무시하므로
@@ -421,6 +424,7 @@ export function InheritanceTaxForm() {
           ? parseAmount(form.shortTermReinheritPriorTaxEquivalent)
           : undefined,
       isFiledOnTime: form.isFiledOnTime,
+      ...reportedTaxBaseInput(filingStatus, form),
     };
     // 종합사례 PDF — debtItems 입력 시 legacy debts·funeralExpense는 0으로 (엔진 분기 통일)
     // 방안 C 3-state: undefined / [] / [...]. ON 모드 == debtItems !== undefined
@@ -459,7 +463,7 @@ export function InheritanceTaxForm() {
       //   게이팅은 증여와 공용 leaf. 여기서 넘기는 것은 **상속 고유의 법정신고기한**뿐 —
       //   §67① 상속개시일이 속한 달의 말일 + 6개월, §67④ 비거주자 9개월.
       ...buildFilingPenaltyInput(
-        resolveInheritanceFilingStatus(form),
+        filingStatus,
         form,
         getInheritanceFilingDueDates(form.deathDate, form.decedentType).filing || undefined,
       ),

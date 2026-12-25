@@ -82,14 +82,16 @@ export function buildFinalRows({ result, sumByHeirNoCorp, perHeirOf, get }: Fina
   // 합계 = 총액(Σ기준) × 율 원 미만 반올림, 상속인별 값은 그 총액을 1원 단위로 나눈 몫(inheritance-allocation-filing-credit.ts
   //   최대잔여법) — 상속인별 「⑬ × 율」과 1원 다를 수 있다. 라벨은 산식의 뜻(⑬에 율)만 적는다.
   const filingRate = `${ratePercent(result.creditDetail?.filingCreditRate ?? 0.03)}%`;
+  // 과소신고 — 신고분 비율(신고분 기준 ÷ 결정 전체 기준)을 곱한 뒤의 율이다
+  const filedPart = result.creditDetail?.filingCreditReported ? " × 신고분 비율" : "";
   rows.push({
     rowId: "row-14-filingCredit",
     groupId: "final",
     rowNo: "⑭",
     label:
       culturalDeferralTotal > 0
-        ? `신고세액공제 ((⑬ − 징수유예) × ${filingRate})`
-        : `신고세액공제 (⑬ × ${filingRate})`,
+        ? `신고세액공제 ((⑬ − 징수유예)${filedPart} × ${filingRate})`
+        : `신고세액공제 (⑬${filedPart} × ${filingRate})`,
     total: sumByHeirNoCorp((id) => get(id)?.filingCredit) || null,
     perHeir: perHeirOf((id) => get(id)?.filingCredit),
   });
