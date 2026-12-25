@@ -61,6 +61,24 @@ export function isAptSettlementOtherYear(
   );
 }
 
+/**
+ * 토지만 출자한 원조합원의 청산금 수령 **단독신고**인가(SR1225-34) — 청산금은 종전 토지의 양도라 주택의 양도(「소득세법」 §104⑦)가 아니다.
+ * 준공일은 보지 않는다: 단독신고는 신축주택을 양도하지 않아 준공일이 필수가 아니다(`isLandContributedOriginalApt`는 준공일이 있어야 참이라 쓰지 않는다).
+ */
+export function isLandContributedReceiveOnly(input: {
+  propertyType: string;
+  redevelopment?: Pick<RedevelopmentInfo, "subject" | "isSuccessorMember" | "originalAssetType" | "receiveOnlyMode">;
+}): boolean {
+  const redev = input.redevelopment;
+  return (
+    input.propertyType === "redevelopment_apt" &&
+    redev?.subject === "apt" &&
+    redev.isSuccessorMember !== true &&
+    redev.originalAssetType === "land" &&
+    redev.receiveOnlyMode === true
+  );
+}
+
 /** 청산금분 고가주택 기준금액 — **청산금분 양도일** 시점 값(6억·9억·12억). step 문구와 판정이 같은 값을 본다. */
 export function settlementHighValueThreshold(
   input: Pick<TransferTaxInput, "transferDate" | "redevelopment">,

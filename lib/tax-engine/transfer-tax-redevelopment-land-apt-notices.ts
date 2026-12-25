@@ -20,6 +20,7 @@ import { describeOneHouseResidenceRequirement } from "./transfer-tax-exemption-h
 import { householdBuildingCarryover } from "./one-house/redev-apt-judgment-input";
 import { REDEVELOPMENT } from "./legal-codes/transfer-redevelopment";
 import { isAptSettlementOtherYear } from "./transfer-tax-redevelopment-settlement";
+import { isLandContributedReceiveOnly } from "./transfer-tax-redevelopment-settlement";
 import { isLandContributedOriginalApt } from "./one-house/redev-apt-judgment-input";
 import { redevRateBasisAcquisitionDate } from "./one-house/redev-apt-judgment-input";
 import { translateRedevAptForHousingJudgment } from "./one-house/redev-apt-judgment-input";
@@ -138,6 +139,27 @@ export function redevSettlementSimultaneousHoldingNotice(input: TransferTaxInput
     "이 계산은 신축주택과 청산금 수령분을 한 건으로 보아 단기세율 보유기간을 준공일(사용승인일)부터 세었습니다. " +
     "청산금 몫은 단독신고로 나눠 계산하세요 — 확인 필요."
   );
+}
+
+/**
+ * SR1225-34 · SR1225-138 — 토지만 출자한 원조합원의 청산금 수령 단독신고 확인 필요 고지(세액 불변).
+ *
+ * 다주택 중과를 적용하지 않은 근거는 「소득세법」 §104⑦의 문언(「주택(이에 딸린 토지를 포함한다)」)이고 이 경우를 직접 정한 해석은 찾지 못했다.
+ * 비사업용 토지(§104①8호) 여부는 이 자산에서 묻지 않으므로 늘 알린다.
+ *
+ * @param surchargedIfHouse 같은 양도가 주택의 양도였다면 다주택 중과가 걸리는 세대인가(호출부가 중과 술어로 판정한다)
+ */
+export function redevLandReceiveOnlyNotices(input: Pick<TransferTaxInput, "propertyType" | "redevelopment">, surchargedIfHouse: boolean): string[] {
+  if (!isLandContributedReceiveOnly(input)) return [];
+  return [
+    ...(surchargedIfHouse
+      ? [
+          "토지만 출자한 조합원의 청산금은 종전 토지의 양도로 보아 다주택 중과를 적용하지 않았습니다. 이 경우를 정면으로 정한 해석은 찾지 못했습니다. " +
+            "그 토지가 양도 당시 같은 세대 주택의 부수토지였다면 중과 대상일 수 있습니다 — 확인이 필요합니다.",
+        ]
+      : []),
+    "출자한 토지가 비사업용 토지이면 세율이 달라질 수 있습니다 — 확인이 필요합니다.",
+  ];
 }
 
 /**

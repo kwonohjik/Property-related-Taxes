@@ -108,6 +108,29 @@ export const simultaneous = (saleDate: string, over: J = {}): J => ({
   ...over,
 });
 
+/** 함께 양도 — 폼의 첫 자산(양도가액 `price`)에 강남 토지 카드(2014-01-01 5천만원 취득 · 1억원 양도)를 더한다 */
+export const withBundledLand = (form: J, price: number): J => {
+  const first = { ...form.assets[0], assetId: "A1", actualSalePrice: String(price) };
+  const land = {
+    ...makeDefaultAsset(2),
+    assetId: "A2",
+    assetKind: "land",
+    acquisitionCause: "purchase",
+    acquisitionDate: "2014-01-01",
+    fixedAcquisitionPrice: "50000000",
+    actualSalePrice: "100000000",
+    acquisitionArea: "100",
+    transferArea: "100",
+    landNature: "standalone",
+    standardPricePerSqmAtTransfer: "500000",
+    addressJibun: "서울특별시 강남구 역삼동 9",
+    regionCode: GANGNAM,
+    residenceInputMode: "direct",
+    residencePeriodMonthsAsset: "0",
+  };
+  return { ...form, contractTotalPrice: String(price + 100_000_000), filingDate: "2026-07-31", assets: [first, land] };
+};
+
 /** ⑧ 전 단계 이슈 문장 */
 export const issuesOf = (form: J): string[] => [0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, form).map((i: J) => String(i.message)));
 

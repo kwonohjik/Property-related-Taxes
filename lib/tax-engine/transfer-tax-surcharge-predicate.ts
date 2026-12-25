@@ -52,6 +52,7 @@ import type { MultiHouseSurchargeResult } from "./types/multi-house-surcharge.ty
 import { MULTI_HOUSE } from "./legal-codes";
 import { judgeCrisisAcquisitionOfInput } from "./multi-house-surcharge-crisis-origin";
 import { redevSurchargeDates } from "./one-house/redev-apt-judgment-input";
+import { isLandContributedReceiveOnly } from "./transfer-tax-redevelopment-settlement";
 import { appurtenantCardHouseSurcharge } from "./appurtenant-card-surcharge";
 import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -83,12 +84,17 @@ export const SURCHARGE_SUBJECT_PROPERTY_TYPES: ReadonlySet<string> = new Set([
   "mixed-use-house",
 ]);
 
+/** 이 양도가 §104⑦의 「주택의 양도」인가 — 토지만 출자한 원조합원의 청산금 단독신고는 종전 토지의 양도라 뺀다(SR1225-34). */
+function isSurchargeSubjectAsset(input: Pick<SurchargeApplicationInput, "propertyType" | "redevelopment">): boolean {
+  return SURCHARGE_SUBJECT_PROPERTY_TYPES.has(input.propertyType) && !isLandContributedReceiveOnly(input);
+}
+
 /**
  * 결과에 중과 판정 상세 · 한시 유예 근거 · 기산일 근거를 싣는 자산인가(SR1225-37) — §104⑦의 양도 대상과, 짝 주택의 판정을 따르는 부수토지 카드.
- * 조합원입주권 · 분양권을 양도하면 세대 주택 수 판정(`multiHouseSurchargeEvaluation`)은 다건 재계산이 읽으므로 남기지만, 이 자산에 걸 중과도 유예도 없어 근거를 싣지 않는다.
+ * 조합원입주권 · 분양권을 양도하거나 토지만 출자한 원조합원이 청산금만 신고하면 세대 주택 수 판정(`multiHouseSurchargeEvaluation`)은 다건 재계산이 읽으므로 남기지만, 이 자산에 걸 중과도 유예도 없어 근거를 싣지 않는다.
  */
-export function showsSurchargeJudgment(input: Pick<TransferTaxInput, "propertyType" | "oneHouseUnitRole" | "appurtenantHouseVerdict" | "transferDate">): boolean {
-  return SURCHARGE_SUBJECT_PROPERTY_TYPES.has(input.propertyType) || appurtenantCardHouseSurcharge(input) !== undefined;
+export function showsSurchargeJudgment(input: Pick<TransferTaxInput, "propertyType" | "redevelopment" | "oneHouseUnitRole" | "appurtenantHouseVerdict" | "transferDate">): boolean {
+  return isSurchargeSubjectAsset(input) || appurtenantCardHouseSurcharge(input) !== undefined;
 }
 
 /**
@@ -261,7 +267,7 @@ export function resolveSurchargeApplication(
    */
   const cardOfHouse = appurtenantCardHouseSurcharge(input);
   if (cardOfHouse) return cardOfHouse;
-  const isSubjectAsset = SURCHARGE_SUBJECT_PROPERTY_TYPES.has(input.propertyType);
+  const isSubjectAsset = isSurchargeSubjectAsset(input);
 
   /**
    * 🔑 반사실 플래그도 **최상단**에서 닫는다(계획서 F-1). 정밀 결과를 `undefined`로 지우는 방식은 아래 fallback(원시 플래그

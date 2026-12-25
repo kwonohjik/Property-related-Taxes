@@ -279,6 +279,13 @@ export function isReceiveOnlyFiling(
   );
 }
 
+/** 토지만 출자한 원조합원의 청산금 단독신고인가 — 다주택 중과가 걸리지 않는다(SR1225-34 · 엔진 `isLandContributedReceiveOnly`와 같은 사실의 폼 값). */
+export function isLandContributedReceiveOnlyFiling(
+  asset: Parameters<typeof isReceiveOnlyFiling>[0] & Pick<AssetForm, "redevIsSuccessorMember" | "redevOriginalAssetType">,
+): boolean {
+  return isReceiveOnlyFiling(asset) && asset.redevIsSuccessorMember !== "yes" && asset.redevOriginalAssetType === "land";
+}
+
 /**
  * 완공APT의 **§154① 거주기간을 재개발 카드의 분리 입력이 대신하는가** — ⑤ Step4 · ⑧ validate 공용
  * (2026-09-26 · OH-48).

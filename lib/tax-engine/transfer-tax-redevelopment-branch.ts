@@ -12,6 +12,7 @@ import { detectRedevelopmentBurdenedGiftNotice } from "./redevelopment-burdened-
 import { redevSettlementSimultaneousHoldingNotice } from "./transfer-tax-redevelopment-land-apt-notices";
 import { redevRightSettlementExcludedNotice } from "./transfer-tax-redevelopment-land-apt-notices";
 import { redevAptSettlementOtherYearNotice } from "./transfer-tax-redevelopment-land-apt-notices";
+import { redevLandReceiveOnlyNotices } from "./transfer-tax-redevelopment-land-apt-notices";
 import { burdenedGiftSurchargeSuspendedNotice } from "./burdened-gift-eligibility";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { TransferTaxAcquisitionOptions } from "./transfer-tax-acquisition-override";
@@ -141,6 +142,13 @@ export function runRedevelopmentBranch(a: RedevelopmentBranchArgs): TransferTaxR
   // 완공 아파트 양도 + 청산금 수령 — 청산금분 양도일이 다른 해면 청산금분을 뺐음을 알린다.
   const settlementOtherYearNotice = redevAptSettlementOtherYearNotice(redevInput);
   if (settlementOtherYearNotice) warnings.push(settlementOtherYearNotice);
+  // SR1225-34 · SR1225-138 — 토지 출자 청산금 단독신고. 「주택의 양도였다면 중과인가」는 출자 종류만 주택으로 바꿔 같은 술어로 본다.
+  if (redevInput.redevelopment) {
+    const asHouse: TransferTaxInput = { ...redevInput, redevelopment: { ...redevInput.redevelopment, originalAssetType: "housing" } };
+    warnings.push(
+      ...redevLandReceiveOnlyNotices(redevInput, resolveSurchargeApplication(asHouse, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules).isSurchargeApplied),
+    );
+  }
   // MHS2612-MS-20 (P-03-h) — 청산금 수령 동시신고 × 토지 출자 준공일 단기세율 기산: 세액은 현행, 몫별 분리는 확인 필요로만 알린다.
   //   고지는 단기세율(104-1-2·104-1-3)이 실제로 세율을 정한 결과에만 싣는다(R20-L5n — 중과·일반 누진이 이기면 준공일 기산 단기세율이 선 것이 아니다). 아래 계산 뒤에 붙인다.
   const redevSettlementHoldingNotice = redevSettlementSimultaneousHoldingNotice(redevInput);
