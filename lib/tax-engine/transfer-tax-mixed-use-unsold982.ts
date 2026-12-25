@@ -21,8 +21,9 @@ import { applyRate } from "./tax-utils";
 import { resolveIncomeDeduction } from "./transfer-reductions/income-deduction-router";
 import { stripAcquisitionCauseGatedReductions } from "./transfer-reductions/unsold-98-acquisition-cause";
 import type { UnsoldHybridResult } from "./transfer-reductions/unsold-hybrid";
-import { landUnsold982NoticeText, withUnsold982LthdEcho } from "./transfer-reductions/unsold-hybrid-p4";
+import { UNSOLD982_EXCESS_LAND_NOTICE, landUnsold982NoticeText, withUnsold982LthdEcho } from "./transfer-reductions/unsold-hybrid-p4";
 import { exceedsRate, unsold982PartEcho } from "./transfer-tax-lthd-982-split";
+import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
 import { withPartLthd } from "./transfer-tax-mixed-use-rental97";
 import type { MixedPartLthdEcho, MixedUseAssetInput, MixedUseHousingPart } from "./types/transfer-mixed-use.types";
 
@@ -51,8 +52,6 @@ export function applyMixedUnsold982(args: {
   const partLthd = housingPart.partLthd;
   // 미등기는 조특법 §129②로 적용하지 않는다 — 고지는 `computeMixedUsePostTax`가 모든 감면에 한 번에 한다.
   if (selected.length === 0 || !partLthd || isUnregistered) return none;
-  if (Math.max(partLthd.land.taxableGain, 0) + Math.max(partLthd.building.taxableGain, 0) <= 0) return none;
-
   const gated = stripAcquisitionCauseGatedReductions(selected, asset.acquisitionCause, asset.inheritedPresaleCompletedByHeir);
   if (!gated.reductions?.length) return { housingPart, notices: gated.notices };
   // 취득일 = 건물 취득일 — 겸용 감면 판정(중과 배제 선판정·주택분 차감)과 같은 인자
@@ -62,6 +61,13 @@ export function applyMixedUnsold982(args: {
     assetContractDate: asset.assetContractDate,
     acquisitionCause: asset.acquisitionCause,
   }).unsold982Detail;
+  // 배율 초과분(비사업용 토지 파트)은 표1이다 — §98의2 공제율과 다를 때만 확인을 안내한다(일반 주택 `transfer-tax-lthd-982-step.ts`와 같은 문구).
+  const landYears = partLthd.land.holdingYears ?? 0;
+  const excessNotices =
+    detail?.isEligible && housingPart.nonBusinessTransferredGain > 0 && exceedsRate(table2HoldingRateAt(transferDate, landYears), calcLongTermRate(landYears, 0, false, false, transferDate))
+      ? [UNSOLD982_EXCESS_LAND_NOTICE]
+      : [];
+  if (Math.max(partLthd.land.taxableGain, 0) + Math.max(partLthd.building.taxableGain, 0) <= 0) return { housingPart, notices: excessNotices };
   if (!detail?.isEligible) return { housingPart, detail, notices: [] };
 
   const rateOf = (p: MixedPartLthdEcho) => table2HoldingRateAt(transferDate, p.holdingYears ?? 0);
@@ -87,7 +93,7 @@ export function applyMixedUnsold982(args: {
       return {
         housingPart,
         detail: withUnsold982LthdEcho(detail, { outcome: "one_house_table2_kept", ...holding, appliedDeduction: housingPart.longTermDeductionAmount }),
-        notices: [], // 공제액이 바뀌지 않아 적용 범위 고지를 붙이지 않는다(§155⑳ 카드의 「미반영」 고지와 부딪친다). 유지 사유는 감면 카드가 적는다.
+        notices: excessNotices, // 공제액이 바뀌지 않아 적용 범위 고지를 붙이지 않는다(§155⑳ 카드의 「미반영」 고지와 부딪친다). 유지 사유는 감면 카드가 적는다.
       };
     }
     // 토지를 주택보다 먼저 취득 — 토지만 §98의2 공제율이 더 크다(기본통칙 95-0…1의 표1 자리). 건물은 1세대1주택 표2 그대로다. 일반 주택 분리취득과 같은 규칙.
@@ -99,6 +105,7 @@ export function applyMixedUnsold982(args: {
       detail: withUnsold982LthdEcho(detail, { outcome: "land_table2_holding", ...holding, appliedDeduction: next.longTermDeductionAmount, buildingDeduction: partLthd.building.longTermDeduction }),
       notices: [
         HOUSING_ONLY_NOTICE,
+        ...excessNotices,
         landUnsold982NoticeText({ landHoldingYears: land.holdingYears ?? 0, houseHoldingYears: ap.houseHoldingYears, table2Rate: ap.table2Rate, rate982: land.longTermRate, source: ap.basis.source }),
       ],
     };
@@ -114,6 +121,6 @@ export function applyMixedUnsold982(args: {
     detail: withUnsold982LthdEcho(detail, {
       outcome: "table2_holding", ...holding, appliedDeduction: holding.holdingDeduction,
     }),
-    notices: [HOUSING_ONLY_NOTICE],
+    notices: [HOUSING_ONLY_NOTICE, ...excessNotices],
   };
 }
