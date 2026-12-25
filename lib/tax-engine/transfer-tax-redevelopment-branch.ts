@@ -116,6 +116,7 @@ export function runRedevelopmentBranch(a: RedevelopmentBranchArgs): TransferTaxR
         input,
         judgeInput: redevJudgeInput,
         surchargeApplicable: multiHouseSurchargeResult?.surchargeApplicable,
+        lthdOnlyExcluded: multiHouseSurchargeResult?.rateSurchargeStatutoryExcluded === true && !multiHouseSurchargeResult.isSurchargeSuspended,
         oneHouseRules: parsedRates.oneHouseSpecialRules,
       }),
     );

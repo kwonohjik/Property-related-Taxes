@@ -61,6 +61,8 @@ export function oneHouseJudgmentWarnings(
     /** 판정이 실제로 본 입력 — 합가 「모름」 고지가 판정과 같은 술어를 보게 한다. */
     judgeInput: TransferTaxInput;
     surchargeApplicable: boolean | undefined;
+    /** 세율 가산만 빠지고 장기보유특별공제 배제는 남은 결과(위기 취득 — SR1225-143). 조정대상지역 고지에만 쓴다. */
+    lthdOnlyExcluded: boolean;
     oneHouseRules: OneHouseSpecialRulesData;
   },
 ): string[] {
@@ -101,7 +103,7 @@ export function oneHouseJudgmentWarnings(
     }
   }
   // 다주택 중과가 양도일 조정 여부에 달려 있으면(판정 메뉴는 중과를 계산하지 않는다) 양도 주택 지구 미선언도 알린다(S02-7).
-  warnings.push(...surchargeRegulatedAreaNotices(input, surchargeApplicable, exemptionResult));
+  warnings.push(...surchargeRegulatedAreaNotices(input, surchargeApplicable, exemptionResult, ctx.lthdOnlyExcluded));
   // OH-22 — §154⑤ 단서 재기산을 적용했으면 판정 메뉴 결과 카드와 같은 문장으로 알린다(재기산 기산일·근거).
   if (exemptionResult.finalOneHouseRestart?.applied) warnings.push(exemptionResult.finalOneHouseRestart.description);
   // OH-38 삭제 전 §154①4호 · §155① 취득 선후(D-1) 미충족이면 판정 메뉴의 「적용되지 않은 특례」와 같은 사유를 낸다.

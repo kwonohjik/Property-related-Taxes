@@ -5,6 +5,8 @@
  * SR1225-07: 고양시 덕양구 다섯 동(신원 · 오금 · 대자 · 용두 · 도내)은 삼송택지개발지구 · 원흥 공공주택지구에 걸쳐 2019.11.8.~2020.6.18.에도
  *   지구 안은 조정대상지역이었다(국토교통부공고 제2019-1540호). 데이터에 없어 지구를 묻지 않고 미지정으로 계산됐다.
  * SR1225-107: 주소에 「전남광주통합특별시 해남군」을 직접 적으면 시·도를 알아보지 못해 조정대상지역으로 보고 중과했다.
+ * SR1225-143: 2009.3.16.~2012.12.31. 취득 주택(법률 제9270호 부칙 §14①)은 세율 가산만 빠지고 장기보유특별공제 배제는 남는데, 지구 미선택·화성 열흘 고지가
+ *   「중과가 적용됐을 때」만 나와 침묵했다.
  * 공통 시료: 2014-03-15 취득 3억 → 8억 · 서초구 1채를 더 보유한 2주택. 금액은 지방소득세 포함.
  */
 import { describe, it, expect, vi } from "vitest";
@@ -140,5 +142,52 @@ describe("SR1225-107 직접 적은 「전남광주통합특별시 해남군」 �
       }),
     );
     expect(r.totalTax).toBe(137_566_000);
+  });
+});
+
+describe("SR1225-143 위기 취득 주택 — 장기보유특별공제만 배제될 때의 조정대상지역 고지", () => {
+  const regionNotices = (r: { notices: string[] }) => r.notices.filter((n) => /지구 안인지 고르지 않아|화성시 지정/.test(n));
+  const samsong = (over: Record<string, unknown> = {}) =>
+    runRegion(
+      regionForm({
+        asset: {
+          regionCode: "4128111100", addressJibun: `${DEOGYANG} 삼송동 1`, acquisitionDate: "2010-10-15", fixedAcquisitionPrice: "410000000", actualSalePrice: "920000000",
+          standardPriceAtTransfer: "560000000", ...over,
+        },
+        transferDate: "2019-11-20",
+      }),
+    );
+
+  it("SR143-1 삼송동 · 지구 미선택 — 세액은 그대로, 장기보유특별공제 문구 1건", async () => {
+    const r = await samsong();
+    expect([r.totalTax, r.longTermHoldingDeduction]).toEqual([195_525_000, 0]);
+    expect(regionNotices(r)).toHaveLength(1);
+    expect(regionNotices(r)[0]).toContain("조정대상지역으로 보고 장기보유특별공제를 적용하지 않았습니다(확인 필요)");
+    expect(regionNotices(r)[0]).not.toContain("다주택 중과를 적용했습니다");
+  });
+
+  it("SR143-2 지구 안·밖을 고르면 고지가 없다", async () => {
+    const inside = await samsong({ regionInDesignatedDistrict: true });
+    const outside = await samsong({ regionInDesignatedDistrict: false });
+    expect([inside.totalTax, regionNotices(inside)]).toEqual([195_525_000, []]);
+    expect([outside.totalTax, regionNotices(outside)]).toEqual([154_968_000, []]);
+  });
+
+  it("SR143-3 (대조) 위기 취득이 아니면 중과 문구 그대로", async () => {
+    const r = await samsong({ acquisitionDate: "2014-10-15" });
+    expect(r.totalTax).toBe(251_350_000);
+    expect(regionNotices(r)).toHaveLength(1);
+    expect(regionNotices(r)[0]).toContain("조정대상지역으로 보고 다주택 중과를 적용했습니다");
+  });
+
+  it("SR143-4 화성 진안동 — 지정 시작 열흘 안의 양도만 1건", async () => {
+    const jinan = (transferDate: string) =>
+      runRegion(regionForm({ asset: { regionCode: "4159510100", addressJibun: "경기도 화성시 병점구 진안동 1", acquisitionDate: "2010-10-15" }, transferDate }));
+    const inWindow = regionNotices(await jinan("2020-06-24"));
+    expect(inWindow).toHaveLength(1);
+    expect(inWindow[0]).toContain("장기보유특별공제를 적용하지 않았습니다");
+    expect(inWindow[0]).toContain("조정대상지역이 아니면 장기보유특별공제 배제가 없습니다");
+    expect(inWindow[0]).not.toContain("다주택 중과를 적용했습니다");
+    expect(regionNotices(await jinan("2020-06-29"))).toEqual([]);
   });
 });
