@@ -183,3 +183,48 @@ describe("G77-3-9: 상속 토지 = 피상속인 취득일 (caller 주입)", () =
     expect(r.reductionRate).toBe(0.4);
   });
 });
+
+describe("G77-3-10: 감면 묶음의 호가 따로 있는 자산 × 장기거주주택 초과분(「소득세법」 §103① 단서)", () => {
+  type Slice = NonNullable<Parameters<typeof calculateGbDesignatedLandReduction>[0]["parcelSlices"]>["slices"][number];
+  const run = (calculatedTax: number, transferIncome: number, basicDeduction: number, slice: Omit<Slice, "rate">) =>
+    calculateGbDesignatedLandReduction({
+      ...base,
+      branch: "in_zone",
+      designationDate: new Date("2015-01-01"),
+      acquisitionDate: new Date("2012-02-01"),
+      triggerDate: new Date("2027-08-15"),
+      transferDate: new Date("2027-09-15"),
+      calculatedTax,
+      transferIncome,
+      basicDeduction,
+      taxBase: transferIncome - basicDeduction,
+      parcelSlices: { slices: [{ rate: 0.4, ...slice }], excludedName: "감면 없는 쪽" },
+    });
+  /** 토지(감면 없음 · 60%) + 건물(40% · 누진). 초과분은 건물 소득에서만, 일반분 250만원은 토지에서 빠졌다 */
+  const building = (income: number, excess: number, clauseTax: number): Omit<Slice, "rate"> => ({
+    name: "건물분", keys: ["building"], income, clauseBasis: { calculatedTax: clauseTax, taxBase: income - excess, basicDeduction: 0, hasLongResidenceExcess: true },
+  });
+  it("초과분이 감면 묶음의 소득을 다 지우면 그 호의 산출세액이 0이라 감면세액도 0이다 — 토지 세액으로 감면하지 않는다", () => {
+    const r = run(186_900_000, 314_000_000 + 15_485_319, 2_500_000 + 15_485_319, building(15_485_319, 15_485_319, 0));
+    expect([r.taxableIncome, r.reducibleIncome, r.reductionAmount]).toEqual([0, 0, 0]);
+  });
+  it("소득이 남으면 그 호의 산출세액 × 40%다 — 과세표준에서만 빠진 초과분으로 비율이 커지지 않는다", () => {
+    // 46,666,667 − 22,500,000 = 24,166,667 × 15% − 1,260,000 = 2,365,000. 감면 2,365,000 × 9,666,666(24,166,667 × 40%) ÷ 24,166,667
+    const r = run(270_865_000, 450_000_000 + 46_666_667, 25_000_000, building(46_666_667, 22_500_000, 2_365_000));
+    expect([r.taxableIncome, r.reducibleIncome, r.reductionAmount]).toEqual([24_166_667, 9_666_666, 945_999]);
+    expect(r.partWise?.basicDeductionOnExcluded).toBe(2_500_000);
+  });
+  it("감면 묶음이 두 호에 걸치면 호마다 같은 규칙이다 — 초과분은 과세표준에 맞는 만큼만 C로 본다", () => {
+    // 토지(40%) = 주택 부수토지 16,969,697 + 배율 초과분 163,333,334. 건물(감면 없음) 9,090,909는 일반분 2,500,000 + 초과분 6,590,909로 다 빠지고, 남은 초과분 15,909,091은 부수토지에서 빠졌다
+    // 누진 호 1,060,606 × 6% = 63,636 × 40% → 25,454 · 비사업용 호 163,333,334 × 38% − 19,940,000 + 10%p 16,333,333 = 58,459,999 × 40% → 23,383,999
+    const r = run(58_523_635, 189_393_940, 25_000_000, {
+      name: "토지분", keys: ["land", "non_business_land"], income: 180_303_031,
+      clauseBasis: {
+        calculatedTax: 58_523_635, taxBase: 164_393_940, basicDeduction: 0, hasLongResidenceExcess: true,
+        clauses: [{ calculatedTax: 63_636, taxBase: 1_060_606, basicDeduction: 0, income: 16_969_697, hasLongResidenceExcess: true }, { calculatedTax: 58_459_999, taxBase: 163_333_334, basicDeduction: 0, income: 163_333_334 }],
+      },
+    });
+    expect(r.partWise?.clauseReductions?.map((c) => c.amount)).toEqual([25_454, 23_383_999]);
+    expect(r.reductionAmount).toBe(23_409_453);
+  });
+});

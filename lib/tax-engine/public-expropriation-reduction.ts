@@ -145,7 +145,7 @@ export interface PartClauseBasis {
    * 다필지 — 감면 필지가 둘 이상의 호에 걸칠 때 호마다의 값(위 값은 그 합). 보상이 한 가지(현금 또는 채권)면 호마다 감면세액을 구해 더한다.
    * 현금·채권이 섞이면 필지별 보상 구성을 알 수 없어 합계로 한 번 계산한다.
    */
-  clauses?: { calculatedTax: number; taxBase: number; basicDeduction: number; income: number }[];
+  clauses?: (Pick<PartClauseBasis, "calculatedTax" | "taxBase" | "basicDeduction" | "hasLongResidenceExcess"> & { income: number })[];
 }
 
 export interface PublicExpropriationReductionResult {
@@ -230,9 +230,18 @@ export const clauseReductionsOf = (basis: PartClauseBasis | undefined, rate: num
   basis?.clauses
     ?.filter((c) => c.taxBase > 0)
     .map((c) => {
-      const reducibleIncome = applyRate(Math.max(0, c.income - c.basicDeduction), rate);
+      const reducibleIncome = applyRate(Math.max(0, c.income - basicDeductionInClause(c, c.income)), rate);
       return { calculatedTax: c.calculatedTax, taxBase: c.taxBase, reducibleIncome, amount: safeMultiplyThenDivide(c.calculatedTax, reducibleIncome, c.taxBase) };
     });
+
+/**
+ * 감면 파트의 호가 정해졌을 때 §90①의 C — 세액 계산이 그 파트에 준 일반분이고, 장기거주주택 초과분이 있으면 (B − C) ÷ D가 1을 넘지 않게 한다(계획서 Q-10).
+ * 그 호에 과세표준이 없으면 산출세액(A)도 0이라 소득 전액을 C로 본다 — 자산 전체 산식으로 돌아가면 다른 호의 세액을 감면한다.
+ */
+export function basicDeductionInClause(basis: Pick<PartClauseBasis, "taxBase" | "basicDeduction" | "hasLongResidenceExcess">, eligibleIncome: number): number {
+  if (basis.taxBase <= 0) return eligibleIncome;
+  return Math.min(basis.hasLongResidenceExcess ? Math.max(basis.basicDeduction, eligibleIncome - basis.taxBase) : basis.basicDeduction, eligibleIncome);
+}
 
 /** 감면대상을 한 파트로 한정한다 — 감면 산식이 쓸 소득·기본공제와 그 근거(§77·§77의2 공용). 기본공제는 감면 제외분이 먼저 받는다. */
 export function limitToEligiblePart(
@@ -245,11 +254,8 @@ export function limitToEligiblePart(
   let basicDeductionOnExcluded = Math.min(Math.max(0, asset.basicDeduction), excludedIncome);
   let basicDeduction = asset.basicDeduction - basicDeductionOnExcluded;
   const clauseBasis = eligible.clauseBasis && eligible.clauseBasis.taxBase > 0 ? eligible.clauseBasis : undefined;
-  if (clauseBasis) {
-    basicDeduction = Math.min(
-      clauseBasis.hasLongResidenceExcess ? Math.max(clauseBasis.basicDeduction, eligibleIncome - clauseBasis.taxBase) : clauseBasis.basicDeduction,
-      eligibleIncome,
-    );
+  if (eligible.clauseBasis) {
+    basicDeduction = basicDeductionInClause(eligible.clauseBasis, eligibleIncome);
     basicDeductionOnExcluded = Math.max(0, asset.basicDeduction - basicDeduction);
   }
   return {
@@ -614,7 +620,8 @@ export function partClauseBasisOf(
           return {
             calculatedTax: sum((p) => p.calculatedTax, false),
             taxBase: sum((p) => p.taxBase, false),
-            basicDeduction: sum((p) => p.allocatedBasicDeduction, true),
+            basicDeduction: sum((p) => p.allocatedBasicDeduction - (p.longResidenceBasic ?? 0), true),
+            ...(sum((p) => p.longResidenceBasic ?? 0, false) > 0 ? { hasLongResidenceExcess: true } : {}),
             income: sum((p) => p.income, true),
           };
         })

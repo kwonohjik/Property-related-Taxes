@@ -333,16 +333,20 @@ export function buildMixedUsePartCards(
     directChosen(part) ? undefined : sep ? (part === "land" ? sep.landMode : sep.buildingMode) : totalMode;
 
   // §103① 단서 — 30억원 판정이 볼 물건 전체(상가 포함) 가액과 부담부증여 여부. 카드 금액에는 주택분만 남는다.
+  // 겸용 단건이 판정하지 않는 물건이면 모든 카드를 판정하지 않는다 — 토지 차손으로 주택분 소득이 없는데 건물 카드만 보고 더 빼지 않는다.
+  // 지분으로 나눠 신고하면 지분마다 싣는다 — 다른 지분이 판정됐으면 집계가 같은 집으로 합쳐 본다(`transfer-tax-aggregate-long-residence.ts`).
   const longResidenceCard = {
     wholePrice: mixedAsset.totalPropertyTransferPrice ?? partTransferPrice,
     burdenedGift: companionEngine.transferType === "burdened_gift",
+    ...(isMixedHousingJudged(hp, housingTotalSplit) ? {} : { unjudged: true as const }),
   };
   /**
    * 나중에 취득해 비과세 보유요건을 채우지 못한 토지 — 그 소득은 «그 주택의 소득»이 아니다(겸용 엔진 `mixedExcludedLandIncome`과 같은 규칙).
    * 초과분을 받지 않을 뿐 판정은 이 카드에도 남긴다 — 주택 건물 카드가 차손이거나 소득이 0이면 사유를 실을 카드가 이것뿐이다.
    */
-  const landCardFacts = { ...(isMixedHousingJudged(hp, housingTotalSplit) ? {} : { unjudged: true as const }), ...(hp.exemptBasis ? { oneHouse: true as const } : {}) };
-  const excludedLandCard = hp.laterLandExemptExcluded ? { longResidenceCard: { ...longResidenceCard, excludedLand: true as const, ...landCardFacts } } : {};
+  const excludedLandCard = hp.laterLandExemptExcluded
+    ? { longResidenceCard: { ...longResidenceCard, excludedLand: true as const, ...(hp.exemptBasis ? { oneHouse: true as const } : {}) } }
+    : {};
 
   const card = (
     idBase: string,

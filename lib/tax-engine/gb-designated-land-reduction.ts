@@ -17,7 +17,7 @@
 import { subYears } from "./utc-date";
 import { TRANSFER } from "./legal-codes";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
-import { clauseReductionsOf, getInvoluntaryTransferLimits } from "./public-expropriation-reduction";
+import { basicDeductionInClause, clauseReductionsOf, getInvoluntaryTransferLimits } from "./public-expropriation-reduction";
 import type { ClauseReduction, ParcelReductionTier, PartClauseBasis, ReductionPartWise } from "./public-expropriation-reduction";
 import type { SplitPartKey } from "./transfer-tax-split-part-key";
 
@@ -241,8 +241,8 @@ function reduceByParcelSlices(input: GbDesignatedLandInput, parcels: GbParcelSli
   const tiers = parcels.slices.map((s, i): ParcelReductionTier => {
     const income = incomes[i];
     const basis = s.clauseBasis && s.clauseBasis.taxBase > 0 ? s.clauseBasis : undefined;
-    const basic = Math.min(left, income); // 세액 계산의 파트 배분(`evaluateSplitPartTax`)과 같은 순서라 호별 산정의 C와도 같다
-    left -= basic;
+    const basic = s.clauseBasis ? basicDeductionInClause(s.clauseBasis, income) : Math.min(left, income); // 호별 산정이면 세액 계산이 실제로 준 기본공제(한도 때문에 순서가 바뀔 수 있다)
+    left -= Math.min(left, basic);
     const reducibleIncome = applyRate(income - basic, s.rate);
     if (basis) {
       const { calculatedTax, taxBase } = basis;

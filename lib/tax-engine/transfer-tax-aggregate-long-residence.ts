@@ -10,7 +10,8 @@ import { excludedLandIncomeOf, housingIncomeOfPart, nonHousingIncomeOf, rawNonHo
 import { appurtenantCardExemptExcluded } from "./transfer-tax-appurtenant-land";
 import { aggregateSplitContextOf } from "./transfer-tax-aggregate-group-tax";
 import { parseRatesFromMap } from "./transfer-tax-helpers";
-import { settlementPartIncome } from "./transfer-tax-redevelopment-settlement";
+import { aptIncomeBesideSettlement, settlementPartIncome } from "./transfer-tax-redevelopment-settlement";
+import { toHouseVerdict } from "./transfer-tax-one-house-unit";
 import { bucketsOfRecord } from "./transfer-tax-aggregate-reduction-per-clause";
 import type { TransferTaxInput } from "./types/transfer.types";
 import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
@@ -26,23 +27,44 @@ function unitHouseVerdict(records: readonly AssetRecord[]): LongResidenceVerdict
   return house.result.longResidenceDeduction ?? judgeLongResidence({ ...(house.item as unknown as TransferTaxInput), ownSalePrice });
 }
 
-/** 초과분을 받을 수 있는 자산인가 — 주택 카드와, 같은 신고에서 그 주택에 딸린 토지로 나눠 입력한 카드 */
+/** 입력으로 본 판정이 적용인 카드인가 — 겸용주택 지분 카드의 «판정하지 않음»(`unjudged`)은 그 지분만 보고 실은 것이라 빼고 본다. */
+function isSameHouseByInput(r: AssetRecord): boolean {
+  const item = r.item as unknown as TransferTaxInput;
+  return judgeLongResidence(item.longResidenceCard ? { ...item, longResidenceCard: { ...item.longResidenceCard, unjudged: undefined } } : item)?.applied === true;
+}
+
+/**
+ * 초과분을 받을 수 있는 자산인가 — 주택 카드와, 같은 신고에서 그 주택에 딸린 토지로 나눠 입력한 카드.
+ * 겸용주택을 지분으로 나눠 신고하면 지분마다 물건 하나로 계산해, 주택분에 소득이 없는 지분은 판정하지 않는다(`unjudged`). 다른 지분이 판정된 신고에서는 그 지분도 같은 집이다 —
+ * 빼놓으면 그 지분의 차손이 «그 주택의 소득»에서 빠지고, 주택분 소득이 0원을 지나는 순간 세액이 끊긴다.
+ */
 function eligibleFlags(records: readonly AssetRecord[]): boolean[] {
   const applied = (r: AssetRecord) => r.result.longResidenceDeduction?.applied === true;
   const unitApplied = unitHouseVerdict(records)?.applied === true;
-  return records.map((r) => !r.result.isExempt && !isExcludedLandCard(r) && (applied(r) || (unitApplied && r.item.oneHouseUnitRole === "appurtenant_land")));
+  const anyApplied = records.some(applied);
+  const byUnit = (r: AssetRecord) =>
+    (unitApplied && r.item.oneHouseUnitRole === "appurtenant_land") || (anyApplied && r.item.longResidenceCard?.unjudged === true && isSameHouseByInput(r));
+  return records.map((r) => !r.result.isExempt && !isExcludedLandCard(r, records) && (applied(r) || byUnit(r)));
 }
 
 /** 비과세 보유요건을 채우지 못해 비과세에서 빠진 토지만 담은 카드인가 — 부수토지로 나눠 입력한 카드와 겸용주택 토지 카드. 소득 전부가 «그 주택의 소득»이 아니다. */
-const isExcludedLandCard = (r: AssetRecord): boolean => r.item.longResidenceCard?.excludedLand === true || appurtenantCardExemptExcluded(r.item as unknown as TransferTaxInput);
+const isExcludedLandCard = (r: AssetRecord, records: readonly AssetRecord[]): boolean =>
+  r.item.longResidenceCard?.excludedLand === true || appurtenantCardExemptExcluded(withHouseVerdict(r, records));
+
+/** 지분 · 부담부증여가 섞여 한 물건으로 묶지 못한 신고(`resolveOneHouseUnit`)의 토지 카드에는 주택 카드의 판정이 실려 있지 않다 — 같은 함수로 만들어 취득일을 견준다. */
+function withHouseVerdict(r: AssetRecord, records: readonly AssetRecord[]): TransferTaxInput {
+  const item = r.item as unknown as TransferTaxInput;
+  const house = item.oneHouseUnitRole === "appurtenant_land" && !item.appurtenantHouseVerdict ? records.find((x) => x.item.oneHouseUnitRole === "house") : undefined;
+  return house ? { ...item, appurtenantHouseVerdict: toHouseVerdict(house.item, house.result) } : item;
+}
 
 /** 겸용주택 토지 카드 소득 중 증축으로 늘어난 토지의 몫 — 겸용 엔진이 카드에 실은 양도차익(`houseExtensionLandShare`)에서 구한다. 이 카드에는 `splitDetail`이 없다. */
 const extensionShareOf = (r: AssetRecord, income: number): number =>
   scaledPart(excludedGainIncome(r.taxableGain, r.lthd, r.item.houseExtensionLandShare ?? 0), r.income, income);
 
 /** 비과세 보유요건을 채우지 못한 토지의 소득 — 고지용 */
-const excludedLandOf = (r: AssetRecord, income: number): number =>
-  isExcludedLandCard(r) ? Math.max(0, income) : excludedLandIncomeOf(income, r.result.splitDetail, r.correctedSingleInput) + extensionShareOf(r, income);
+const excludedLandOf = (r: AssetRecord, income: number, records: readonly AssetRecord[]): number =>
+  isExcludedLandCard(r, records) ? Math.max(0, income) : excludedLandIncomeOf(income, r.result.splitDetail, r.correctedSingleInput) + extensionShareOf(r, income);
 
 /** 자산 소득 중 재개발 청산금 수령분의 몫 — 단건(`transfer-tax-redevelopment.ts`)과 같은 규칙이다. 재개발 자산에는 `splitDetail`이 없어 배율 초과 토지 몫과 겹치지 않는다. */
 const settlementOf = (r: AssetRecord, income: number) => settlementPartIncome(r.item.redevelopment, r.result.redevelopmentDetail, income);
@@ -54,10 +76,10 @@ const otherNonHousingOf = (r: AssetRecord, income: number) => settlementOf(r, in
  * 겸용주택은 토지 카드의 판정을, 부수토지를 따로 입력한 물건은 주택 카드의 판정을 읽는다.
  */
 function outcomeWithoutHouseIncome(records: readonly AssetRecord[], incomes: readonly number[], general: readonly number[], used: number): LongResidenceOutcome | undefined {
-  const lands = records.map((_, i) => i).filter((i) => incomes[i] > 0 && (isExcludedLandCard(records[i]) || records[i].item.oneHouseUnitRole === "appurtenant_land"));
+  const lands = records.map((_, i) => i).filter((i) => incomes[i] > 0 && (isExcludedLandCard(records[i], records) || records[i].item.oneHouseUnitRole === "appurtenant_land"));
   if (lands.length === 0) return undefined;
   const verdict = lands.map((i) => records[i].result.longResidenceDeduction).find((v) => v) ?? unitHouseVerdict(records);
-  const excluded = lands.filter((i) => isExcludedLandCard(records[i]));
+  const excluded = lands.filter((i) => isExcludedLandCard(records[i], records));
   return verdict && longResidenceOutcome(verdict, { amount: 0, excludedLandIncome: excluded.reduce((s, i) => s + incomes[i], 0), general: excluded.reduce((s, i) => s + general[i], 0), used });
 }
 
@@ -94,8 +116,11 @@ export function withLongResidenceExcess(
   // «그 주택의 양도소득금액»은 주택과 딸린 토지를 합친 한 물건의 소득이다 — 나눠 계산한 카드 · 파트의 한쪽이 차손이면 먼저 합쳐 본다.
   // 그 차손이 통산에서 다른 자산으로 갔더라도 이익이 난 쪽만 보고 초과분을 더 빼지 않는다(단건과 같은 금액이 된다).
   // 차손 카드는 결과에 판정이 없어 입력으로 같은 집인지 본다.
-  const sameHouse = records.map((_, i) => i).filter((i) => eligible[i] || (records[i].income < 0 && judgeLongResidence(records[i].item as unknown as TransferTaxInput)?.applied === true));
-  let houseLeft = sameHouse.reduce((s, i) => s + records[i].income - rawNonHousingIncome(records[i].income, records[i].result.splitDetail, records[i].correctedSingleInput) - otherNonHousingOf(records[i], records[i].income), 0);
+  const sameHouse = records.map((_, i) => i).filter((i) => eligible[i] || (records[i].income < 0 && isSameHouseByInput(records[i])));
+  const houseIncomeOf = (r: AssetRecord): number =>
+    aptIncomeBesideSettlement(r.item.redevelopment, r.result.redevelopmentDetail) ??
+    r.income - rawNonHousingIncome(r.income, r.result.splitDetail, r.correctedSingleInput) - extensionShareOf(r, r.income);
+  let houseLeft = sameHouse.reduce((s, i) => s + houseIncomeOf(records[i]), 0);
   /** 이 자산의 일반분 중 주택 몫을 빼고 남은 한도 */
   const capAfterGeneral = (housingGeneral: number) => {
     houseLeft -= housingGeneral;
@@ -104,7 +129,7 @@ export function withLongResidenceExcess(
   for (const i of order) {
     const r = records[i];
     const given = partBasic[i];
-    const units = given ? splitPartBasicUnits(aggregateSplitContextOf(r, incomes[i], 0, parseRatesFromMap(r.rates))) : null;
+    const units = splitPartBasicUnits(aggregateSplitContextOf(r, incomes[i], 0, parseRatesFromMap(r.rates)));
     if (given && units?.length === given.length) {
       // 파트가 받은 일반분은 그 파트의 주택이 아닌 소득에서 먼저 빠진 것으로 본다.
       const parts = units.map((u, k) => {
@@ -119,7 +144,10 @@ export function withLongResidenceExcess(
       partExcess[i] = amounts;
       excess[i] = amount;
     } else {
-      const nonHousingIncome = nonHousingIncomeOf(incomes[i], r.result.splitDetail, r.correctedSingleInput) + otherNonHousingOf(r, incomes[i]);
+      // 일반분을 자산 한 행으로 배분했어도 차손은 같은 세율 파트부터 통산돼 있다(영 §167의2①) — 파트가 있으면 통산 뒤 파트 소득으로 센다.
+      const nonHousingIncome = units
+        ? incomes[i] - units.reduce((s, u) => s + housingIncomeOfPart(u, r.result.splitDetail), 0)
+        : nonHousingIncomeOf(incomes[i], r.result.splitDetail, r.correctedSingleInput) + otherNonHousingOf(r, incomes[i]);
       const cap = capAfterGeneral(Math.max(0, allocatedBasic[i] - nonHousingIncome));
       excess[i] = Math.min(cap, longResidenceExcess({ housingIncome: incomes[i] - nonHousingIncome, nonHousingIncome, general: allocatedBasic[i], used }));
     }
@@ -127,12 +155,12 @@ export function withLongResidenceExcess(
     houseLeft -= excess[i];
     used += excess[i];
   }
-  const excluded = records.map((r, i) => ({ r, i })).filter(({ r, i }) => sameHouse.includes(i) || isExcludedLandCard(r));
+  const excluded = records.map((r, i) => ({ r, i })).filter(({ r, i }) => sameHouse.includes(i) || isExcludedLandCard(r, records));
   const outcome = longResidenceOutcome(
     { applied: true, reasons: [] },
     {
       amount: excess.reduce((s, v) => s + v, 0),
-      excludedLandIncome: excluded.reduce((s, { r, i }) => s + excludedLandOf(r, incomes[i]), 0),
+      excludedLandIncome: excluded.reduce((s, { r, i }) => s + excludedLandOf(r, incomes[i], records), 0),
       general: excluded.reduce((s, { i }) => s + general.allocatedBasic[i], 0),
       used: annualUsed,
     },

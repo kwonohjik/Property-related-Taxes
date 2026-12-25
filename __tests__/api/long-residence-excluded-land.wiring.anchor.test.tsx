@@ -71,6 +71,9 @@ const single = async (f: TransferFormData) => {
 };
 const multi = async (f: TransferFormData, used = 0) =>
   post(MULTI, { taxYear: 2027, annualBasicDeductionUsed: used, properties: [{ ...buildPropertyPayload(f), propertyId: "p1", propertyLabel: "p1" }] });
+/** 자산마다 폼 한 장인 다건 */
+const several = async (forms: TransferFormData[], o: J = {}) =>
+  post(MULTI, { taxYear: 2027, annualBasicDeductionUsed: 0, ...o, properties: forms.map((f, i) => ({ ...buildPropertyPayload(f), propertyId: `p${i}`, propertyLabel: `p${i}` })) });
 /** 차익 없는 토지를 함께 양도 */
 const bundled = (f: TransferFormData): TransferFormData => ({
   ...f, contractTotalPrice: String(Number(f.contractTotalPrice) + 50_000_000), assetSplitMode: "companion",
@@ -208,6 +211,102 @@ describe("나중에 취득해 보유요건을 채우지 못한 부수토지", ()
       expect([...taxOf(none), notices(none).map((n) => n.id)], acq).toEqual([G, acq === "500000000" ? 560_769 : 330_000, ["basic_deduction"]]);
     }
   });
+  /** 주택 카드(100㎡) + 딸린 토지 카드(200㎡) */
+  const cards = (house: J, land: J, over: J, more: J[] = []) =>
+    form(
+      { buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, ...house },
+      { assetSplitMode: "companion", ...over },
+      [{ assetKind: "land", landNature: "appurtenant", acquisitionCause: "purchase", addressJibun: "제주시 2-3", regionCode: "5011010100", acquisitionArea: "200", transferArea: "200", areaScenario: "same", landType: "building_site", isNonBusinessLand: false, ...land }, ...more],
+    );
+  it("지분으로 가진 주택 + 부수토지 카드 — 한 물건으로 묶어 판정하지 않아도 나중에 취득한 토지에서는 빼지 않는다", async () => {
+    // 배우자와 1/2씩. 주택 16억 · 부수토지 9억(4.5억 취득) — 금액은 물건 전체. 주택분은 (16 − 12) / 16 − 80%, 토지 카드는 2.25억 − 40%(현행 공제율) = 135,000,000
+    const HALF = { ownershipNumerator: "1", ownershipDenominator: "2" };
+    const unit = (acq: string, landDate: string, landShare: J = HALF) =>
+      cards(
+        { ...HALF, actualSalePrice: "1600000000", fixedAcquisitionPrice: acq, longResidenceFacts: { ...OK, coOwnerSpouse: "yes" } },
+        { ...landShare, acquisitionDate: landDate, fixedAcquisitionPrice: "450000000", actualSalePrice: "900000000" },
+        { contractTotalPrice: landShare === HALF ? "1250000000" : "1700000000" },
+      );
+    // 16.5억 취득: 135,000,000 − 주택 차손 6,250,000 − 2,500,000 = 126,250,000 × 35% − 15,440,000
+    const loss = await single(unit("1650000000", "2026-06-01"));
+    expect([...taxOf(loss), notices(loss).map((n) => n.id)]).toEqual([G, 28_747_500, ["basic_deduction"]]);
+    expect(notices(loss)[0].text).toContain("더 뺄 주택 소득이 없고");
+    // 토지를 혼자 소유: 270,000,000 − 6,250,000 − 2,500,000 = 261,250,000 × 38% − 19,940,000
+    expect(taxOf(await single(unit("1650000000", "2026-06-01", {})))).toEqual([G, 79_335_000]);
+    // 14억 취득: 주택 소득 5,000,000까지만 — 140,000,000 − 7,500,000 = 132,500,000 × 35% − 15,440,000
+    const gain = await single(unit("1400000000", "2026-06-01"));
+    expect([...taxOf(gain), notices(gain)[0].text.includes(UNTOUCHED)]).toEqual([G + 5_000_000, 30_935_000, true]);
+    // 대조 — 보유요건을 채운 토지 카드는 종전대로: 72,000,000 − 6,250,000 − 25,000,000 = 40,750,000 × 15% − 1,260,000 / 주택 14억 취득 77,000,000 − 25,000,000 = 52,000,000 × 24% − 5,760,000
+    expect(taxOf(await single(unit("1650000000", "2020-06-01")))).toEqual([G + X, 4_852_500]);
+    expect(taxOf(await single(unit("1400000000", "2020-06-01")))).toEqual([G + X, 6_720_000]);
+  });
+  it.each([
+    // 건물 과세소득 46,666,667이 같은 세율군(누진)의 차손을 먼저 받는다(영 §167의2①1호). 남은 차손은 토지로 간다
+    // 3천만: 건물 16,666,667만 더 뺀다 → 토지 447,500,000 × 60%
+    ["3천만", 30_000_000, 16_666_667, 268_500_000],
+    // 1억: 건물이 다 지워진다 → 토지 450,000,000 − 53,333,333 − 2,500,000 = 394,166,667 × 60%
+    ["1억", 100_000_000, 0, 236_500_000],
+    // 2억: 토지 450,000,000 − 153,333,333 − 2,500,000 = 294,166,667 × 60%
+    ["2억", 200_000_000, 0, 176_500_000],
+  ] as const)("다른 자산의 차손 %s을 통산해도 남은 건물 소득까지만 뺀다 — 한 장 = 부수토지 카드 = 다건", async (_n, loss, excess, tax) => {
+    const LOSS = { assetKind: "land", landNature: "standalone", acquisitionCause: "purchase", acquisitionDate: "2020-01-01", fixedAcquisitionPrice: String(200_000_000 + loss), actualSalePrice: "200000000", addressJibun: "제주시 9-9", regionCode: "5011010100" };
+    const house = later(900_000_000, 900_000_000);
+    const one = { ...house, contractTotalPrice: "2000000000", assetSplitMode: "companion", assets: [...house.assets, { ...makeDefaultAsset(2), ...LOSS }] } as unknown as TransferFormData;
+    const card = cards(
+      { actualSalePrice: "900000000", fixedAcquisitionPrice: "200000000" }, { acquisitionDate: "2026-06-01", fixedAcquisitionPrice: "450000000", actualSalePrice: "900000000" }, { contractTotalPrice: "2000000000" }, [LOSS],
+    );
+    const land = form({ ...LOSS, longResidenceFacts: undefined });
+    const FIRST = { basicDeductionAllocation: "FIRST" };
+    for (const r of [await single(one), await single(card), await several([house, land]), await several([house, land], FIRST), await several([land, house], FIRST)]) {
+      expect([...taxOf(r), r.longResidenceBasicDeduction ?? 0]).toEqual([G + excess, tax, excess]);
+    }
+  });
+  it("소득금액 차감 감면(조특법 §99의3)이 있는 주택도 통산 뒤 건물 소득까지만 뺀다", async () => {
+    // 감면소득 = 통산 뒤 소득 × (2.5억 − 2억) / (9억 − 2억) = 1/14. 다른 자산의 차손은 건물 46,666,667이 먼저 받는다
+    const f = later(900_000_000, 900_000_000, {
+      acquisitionDate: "2002-10-01", residencePeriodMonthsAsset: "280",
+      reductions: [{
+        type: "new_99_3", houseType993: "apartment", firstContract993: "yes", contractDate993: "2002-03-01", usageApprovalDate993: "", standardPriceAt5Years: "250000000", standardPriceAtAcquisition993: "200000000", standardPriceAtTransfer993: "900000000",
+        isRecontractExcluded993: false, recontractUnavoidableCause993: false, isRedevelopedNewHouse993: false, previousHouseStdPrice993: "", exclusiveAreaSqm993: "84", region993: "outside_speculation", acquisitionType993: "from_builder",
+        hasOccupancyAtContract: false, isResident993: true, isHousingConstructionBusiness993: false,
+      }],
+    });
+    for (const [loss, excess, tax] of [
+      // 466,666,667 × 13/14 = 433,333,334 중 건물 몫 15,476,191. 토지 417,857,143 − 2,500,000 = 415,357,143 × 60%
+      [30_000_000, 15_476_191, 249_214_285],
+      // 건물이 다 지워진다: 396,666,667 × 13/14 = 368,333,334 − 2,500,000 = 365,833,334 × 60%
+      [100_000_000, 0, 219_500_000],
+    ]) {
+      const LOSS = { assetKind: "land", landNature: "standalone", acquisitionCause: "purchase", acquisitionDate: "2020-01-01", fixedAcquisitionPrice: String(50_000_000 + loss), actualSalePrice: "50000000", addressJibun: "제주시 9-9", regionCode: "5011010100" };
+      const one = { ...f, contractTotalPrice: "1850000000", assetSplitMode: "companion", assets: [...f.assets, { ...makeDefaultAsset(2), ...LOSS }] } as unknown as TransferFormData;
+      for (const r of [await single(one), await several([f, form({ ...LOSS, longResidenceFacts: undefined })])]) expect(taxOf(r), String(loss)).toEqual([G + excess, tax]);
+    }
+  });
+  describe("건물분만 수용 감면(조특법 §77) 대상일 때", () => {
+    const paid = (land: number, landAcq: number, building: number, buildingAcq: number) =>
+      later(land, building, {
+        landAcquisitionPrice: String(landAcq), buildingAcquisitionPrice: String(buildingAcq), transferCause: "public_expropriation",
+        reductions: [{ type: "public_expropriation", expropriationCash: String(land + building), expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: "2026-08-01" }],
+      });
+    it("초과분이 건물 소득을 다 지우면 감면소득도 없다 — 토지 세액으로 감면하지 않는다(단건 · 다건 · 함께 양도)", async () => {
+      // 건물 2.31억 × 6.05/18.05 − 80% = 15,485,319이 전부 공제된다 → 건물 호의 산출세액 0. 토지 314,000,000 − 2,500,000 = 311,500,000 × 60%
+      const f = paid(1_042_000_000, 728_000_000, 763_000_000, 532_000_000);
+      const [r, m, b] = [await single(f), await multi(f), await single(bundled(f))];
+      for (const x of [r, m, b]) expect([...taxOf(x), x.reductionAmount, x.determinedTax]).toEqual([G + 15_485_319, 186_900_000, 0, 186_900_000]);
+      // 감면 카드의 산식도 0원이다 — 일반분 250만원은 감면 제외 토지에서 먼저 빠졌다
+      const d = r.publicExpropriationDetail;
+      expect([d.partWise.eligibleIncome, d.partWise.basicDeductionOnExcluded, d.breakdown.basicDeductionOnCash, d.breakdown.reducibleIncome, d.rawReductionAmount]).toEqual([15_485_319, G, 15_485_319, 0, 0]);
+    });
+    it("건물 소득이 남으면 그 호의 세액에서 감면한다 — 다른 자산의 차손을 통산해도 단건 묶음과 다건이 같다", async () => {
+      // 건물 46,666,667 − 22,500,000 = 24,166,667 × 15% − 1,260,000 = 2,365,000. 감면 2,365,000 × 3,625,000(24,166,667 × 15%) / 24,166,667. 토지 447,500,000 × 60%
+      const f = paid(900_000_000, 450_000_000, 900_000_000, 200_000_000);
+      for (const x of [await single(f), await multi(f), await single(bundled(f))]) expect([...taxOf(x), x.reductionAmount]).toEqual([G + X, 270_865_000, 354_749]);
+      // 토지 차손 3천만: 건물 16,666,667이 전부 공제된다
+      const LOSS = { assetKind: "land", landNature: "standalone", acquisitionCause: "purchase", acquisitionDate: "2020-01-01", fixedAcquisitionPrice: "230000000", actualSalePrice: "200000000", addressJibun: "제주시 9-9", regionCode: "5011010100" };
+      const one = { ...f, contractTotalPrice: "2000000000", assetSplitMode: "companion", assets: [...f.assets, { ...makeDefaultAsset(2), ...LOSS }] } as unknown as TransferFormData;
+      for (const x of [await single(one), await several([f, form({ ...LOSS, longResidenceFacts: undefined })])]) expect([...taxOf(x), x.reductionAmount]).toEqual([G + 16_666_667, 268_500_000, 0]);
+    });
+  });
   it("대조 — 취득일만 다르고 둘 다 2년 이상이면 토지도 주택의 소득이다", async () => {
     // 토지 4.5억 × 6/18 − 56% = 66,000,000 + 건물 7억 × 6/18 − 80% = 46,666,667 − 25,000,000 = 87,666,667 × 24% − 5,760,000
     const f = later(900_000_000, 900_000_000, { landAcquisitionDate: "2020-06-01" });
@@ -314,6 +413,30 @@ describe("겸용주택 — 주택 부수토지를 나중에 취득했거나 증�
     expect(one.longResidenceDeduction).toEqual({ applied: false, reasons: ["deemed_one_house"] });
     expect(notices(two)).toEqual(notices(one));
   });
+  /** 2020-12-01에 1억으로 취득한 분양권을 3억에 함께 양도 — 2021.1.1. 전 취득이라 1주택이고, 세율은 60%다 */
+  const withRight = (f: TransferFormData): TransferFormData => ({
+    ...f, contractTotalPrice: String(Number(f.contractTotalPrice) + 300_000_000), assetSplitMode: "companion",
+    assets: [...f.assets, { ...makeDefaultAsset(2), assetKind: "presale_right", acquisitionCause: "purchase", acquisitionDate: "2020-12-01", fixedAcquisitionPrice: "100000000", actualSalePrice: "300000000", addressJibun: "제주시 9-9", regionCode: "5011010100" }],
+  }) as unknown as TransferFormData;
+  it("나중에 취득한 토지의 차손이 주택 건물 소득보다 크면 주택분 소득이 없다 — 초과분도 없다(다른 자산의 이익을 함께 양도)", async () => {
+    // 주택 건물 19,348,837
+    // 토지 7.0억 취득: 주택 토지 △17,906,977 → 주택분 1,441,860까지만 / 7.1억: △24,906,977 → 주택분 △5,558,140이라 없다
+    for (const [land, excess, tax] of [["700000000", 1_441_860, 328_545_136], ["710000000", 0, 323_826_268]] as const) {
+      const f = mixed("2900000000", { ...LAND_LATER, mixedTransferCommercialBuildingPrice: "400000000", landAcquisitionPrice: land, buildingAcquisitionPrice: "500000000", fixedAcquisitionPrice: String(Number(land) + 500_000_000) });
+      const one = await single(f);
+      expect([housingBuildingIncome(one), one.housingPart.incomeAmount], land).toEqual([19_348_837, land === "700000000" ? 1_441_860 : -5_558_140]);
+      const two = await single(withRight(f));
+      expect([two.longResidenceBasicDeduction ?? 0, ...taxOf(two)], land).toEqual([excess, G + excess, tax]);
+      if (excess === 0) expect([notices(one), notices(two)]).toEqual([[], []]);
+    }
+  });
+  it("주택 건물 차손이 나중에 취득한 토지의 이익보다 커서 단건이 판정하지 않는 물건은 함께 양도에도 사유를 싣지 않는다", async () => {
+    // 주택 토지 62,222,221 − 주택 건물 차손 77,569,444 < 0. 분양권 200,000,000과 함께 통산하면 토지에 43,815,913이 남는다
+    const f = mixed("2400000000", { ...LAND_LATER, mixedAcqHousingBuildingStdPrice: "1000000000", landAcquisitionPrice: "800000000", buildingAcquisitionPrice: "1450000000", fixedAcquisitionPrice: "2250000000" });
+    const [one, two] = [await single(f), await single(withRight(f))];
+    expect([one.housingPart.incomeAmount, two.properties.find((p: J) => p.propertyLabel.includes("주택 부수토지")).incomeAfterOffset]).toEqual([-15_347_223, 43_815_913]);
+    expect([notices(one), notices(two), two.basicDeduction]).toEqual([[], [], G]);
+  });
   it("전체 12억 이하 — 함께 양도해도 과세되는 토지에서 빼지 않고, 묻지 않은 요건을 적지 않는다", async () => {
     const f = mixed("1150000000", LAND_LATER);
     expect(asked(f)).toBe(false);
@@ -347,6 +470,47 @@ describe("겸용주택 — 주택 부수토지를 나중에 취득했거나 증�
     const over = mixed("2600000000", EXT);
     const [a, b] = [await single(over), await single(bundled(over))];
     expect([a.total.basicDeduction, b.basicDeduction, a.total.transferTax]).toEqual([G + X, G + X, b.calculatedTax]);
+  });
+  it("증축으로 늘어난 토지의 소득을 빼면 주택분 소득이 없는 물건 — 함께 양도도 단건처럼 더 빼지 않는다", async () => {
+    // 주택 토지 과세차익 429,402,844 − 늘어난 몫 388,440,073 = 40,962,771 × 20% = 8,192,555, 건물 차손 △13,768,808 → 남는 주택 소득이 없다. 425,499,051 × 40% − 25,940,000
+    const f = mixed("2200000000", {
+      fixedAcquisitionPrice: "1200000000", mixedAcqHousingPrice: "900000000", mixedAcqLandPricePerSqm: "300000", hasFootprintExtension: true, preExtensionResidentialFloorArea: "20", preExtensionFootprintArea: "20",
+      footprintExtensionDate: "2026-06-01", mixedCommercialBaseArea: "99999",
+    });
+    const [one, two] = [await single(f), await single(bundled(f))];
+    expect([one.housingPart.extensionLandPart.gain, one.housingPart.incomeAmount > 0, housingBuildingIncome(one)]).toEqual([388_440_073, true, -13_768_808]);
+    expect([one.total.basicDeduction, one.total.taxBase, one.total.transferTax]).toEqual([G, 425_499_051, 144_259_620]);
+    expect([two.basicDeduction, two.longResidenceBasicDeduction, two.taxBase, two.calculatedTax]).toEqual([G, undefined, 425_499_051, 144_259_620]);
+    expect(notices(two)).toEqual(notices(one));
+  });
+  it("지분으로 나눠 취득한 겸용주택 — 한 지분의 주택분에 소득이 없으면 그 차손을 다른 지분의 주택 소득과 합쳐 본다", async () => {
+    const shares = (price: string, first: J, second: J) => {
+      const half = (o: J) => mixed(price, { ...o, ownershipNumerator: "1", ownershipDenominator: "2", longResidenceFacts: { ...OK, coOwnerSpouse: "yes" } });
+      const f = half(first);
+      return { ...f, assetSplitMode: "fractional", bundledSaleMode: "apportioned", assets: [f.assets[0], { ...half(second).assets[0], assetId: "asset-2" }] } as unknown as TransferFormData;
+    };
+    const housingOf = (r: J) => r.properties.filter((p: J) => p.propertyLabel.includes("주택")).map((p: J) => p.income);
+    // 28억, 취득가액은 물건 전체 기준 34억 / 8억 — 주택분 합계 △31,216,929. 이익 243,915,345 − 차손 171,428,570 − 2,500,000 = 69,986,775 × 24% − 5,760,000
+    const r = await single(shares("2800000000", { fixedAcquisitionPrice: "3400000000" }, { fixedAcquisitionPrice: "800000000" }));
+    expect(housingOf(r)).toEqual([-32_777_777, -60_873_015, 21_851_852, 40_582_011]);
+    expect([r.longResidenceBasicDeduction, r.taxBase, ...taxOf(r)]).toEqual([undefined, 69_986_775, G, 11_036_826]);
+    const landLater = (std: string, land: number, building: number) => ({
+      ...LAND_LATER, mixedAcqHousingBuildingStdPrice: std, landAcquisitionPrice: String(land), buildingAcquisitionPrice: String(building), fixedAcquisitionPrice: String(land + building),
+    });
+    // 24억, 토지만 나중에 취득 — 첫 지분의 주택분 소득이 1원에서 0원이 되어도 그 건물 차손 △114,007,936은 남는다(둘째 지분 건물 16,662,699)
+    // 통산 뒤 60% 자산 124,245,509 − 2,500,000 = 121,745,509 × 60% + 40% 자산 76,515,830 × 40%
+    for (const [land, tax] of [[563_151_925, 103_653_637], [563_151_926, 103_653_636]]) {
+      const x = await single(shares("2400000000", landLater("100000000", land, 2_600_000_000), landLater("100000000", 300_000_000, 900_000_000)));
+      expect(housingOf(x), String(land)).toEqual([677_159_862 - land, -114_007_936, 206_111_110, 16_662_699]);
+      expect([x.longResidenceBasicDeduction, ...taxOf(x)], String(land)).toEqual([undefined, G, tax]);
+    }
+    // 20.4억, 둘째 지분은 토지 차손이 건물 소득과 맞먹는다 — 1원에서 0원이 되어도 두 지분의 건물에서 합친 소득(12,673,203 + 12,901,961 − 토지 차손)까지 뺀다
+    // 통산 뒤 60% 자산 20,433,025 − 2,500,000 − 12,673,204 = 5,259,821 × 60% + 상가 건물 8,821,879 × 6%
+    for (const [land, loss] of [[792_418_299, 12_901_960], [792_418_300, 12_901_961]]) {
+      const x = await single(shares("2040000000", landLater("50000000", 730_000_000, 660_000_000), landLater("50000000", land, 640_000_000)));
+      expect(housingOf(x), String(land)).toEqual([8_944_444, 12_673_203, -loss, 12_901_961]);
+      expect([x.longResidenceBasicDeduction, ...taxOf(x)], String(land)).toEqual([25_575_164 - loss, G + 25_575_164 - loss, 3_685_204]);
+    }
   });
   it("대조 — 같은 날 취득한 겸용은 종전대로 뺀다", async () => {
     // 주택분 소득 94,928,775 − 22,500,000 · 상가분 308,518,520 − 2,500,000 = 378,447,295 × 40% − 25,940,000 = 125,438,918

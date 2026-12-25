@@ -301,6 +301,23 @@ describe("재개발 청산금 수령분 — 종전 주택의 일부 양도다", 
     const r = await single(base);
     expect([r.totalIncomeAfterOffset, r.longResidenceBasicDeduction, ...taxOf(r)]).toEqual([115_507_693, 9_634_731, G + 9_634_731, 20_740_536]);
   });
+  it("지분으로 나눠 취득한 완공주택 — 한 지분의 청산금분 차손은 완공주택의 차손이 아니다", async () => {
+    // 권리가액 22억 · 완공주택 16억 · 청산금 10억(지분마다 5억). 취득가액은 물건 전체 기준 4억 / 26억
+    // 첫 지분 164,710,745 = 완공주택 34,545,455 + 청산금 130,165,290 · 둘째 지분 △18,595,041 = 완공주택 22,727,272 + 청산금 △41,322,313
+    // 완공주택 소득 57,272,727 → 초과분 22,500,000. 146,115,704 − 25,000,000 = 121,115,704 × 35% − 15,440,000
+    const shares = (price: string, rights: string) => {
+      const share = (acq: string) => ({ ...HOUSE, ...BOTH, ownershipNumerator: "1", ownershipDenominator: "2", actualSalePrice: price, redevRightsValue: rights, redevSettlementAmount: "500000000", redevActualAcquisitionPrice: acq });
+      return form(share("400000000"), { transferDate: "2027-10-01", assetSplitMode: "fractional", bundledSaleMode: "apportioned" }, [share("2600000000")]);
+    };
+    const r = await single(shares("1600000000", "2200000000"));
+    expect(r.properties.map((p: J) => p.income)).toEqual([164_710_745, -18_595_041]);
+    expect([r.longResidenceBasicDeduction, ...taxOf(r)]).toEqual([22_500_000, G + 22_500_000, 26_950_496]);
+    // 반대로 완공주택분의 차손은 청산금분 이익에 가려도 완공주택의 차손이다 — 권리가액 30억 · 완공주택 14억
+    // 첫 지분 198,190,476 = 16,190,476 + 182,000,000 · 둘째 지분 4,190,477 = △23,809,523 + 28,000,000 → 완공주택 소득이 남지 않는다. 202,380,953 − 2,500,000 = 199,880,953 × 38% − 19,940,000
+    const loss = await single(shares("1400000000", "3000000000"));
+    expect(loss.properties.map((p: J) => p.income)).toEqual([198_190_476, 4_190_477]);
+    expect([loss.longResidenceBasicDeduction, ...taxOf(loss)]).toEqual([undefined, G, 56_014_762]);
+  });
   it("대조 — 납부한 청산금은 신축주택의 취득대가다: 전부 완공주택분이다", async () => {
     // 완공주택 14억(취득 4억 · 권리가액 8억 · 납부 3억) — 과세분 2/14: 종전 57,142,857 + 신축 기존분 31,168,831은 80%, 납부분 11,688,312는 40%(보유 8년 32% + 거주 2년 8%)
     // 양도소득금액 24,675,327 − 2,500,000 = 22,175,327이 모두 초과분으로 빠진다
