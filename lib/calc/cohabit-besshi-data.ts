@@ -23,6 +23,9 @@ import type {
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
+import { formatCohabitPeriod } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
+import type { CohabitYearsResult } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
+
 // ─────────────────────────────────────────────
 // 데이터 타입
 // ─────────────────────────────────────────────
@@ -34,12 +37,15 @@ export interface Besshi6_2HeirRow {
   residentNumber?: string;
   /** ⑤ 동거주택지분 (0~1) */
   cohabitShare?: number;
+  /** ⑤ 표시 — 분배액의 기약분수(「3/7」). 정수 %로 반올림하면 ② × ⑨가 ⑩과 맞지 않는다 */
+  cohabitShareLabel?: string;
   /** ⑥ 10년 이상 동거 요건 충족 여부 */
   meetsCohabitYears?: boolean;
   /** ⑦ 무주택자 요건 — 미수집, 공란 */
   meetsNoHouse?: undefined;
   /** ⑧ 요건충족 지분 */
   qualifiedShare?: number;
+  qualifiedShareLabel?: string;
 }
 
 export interface Besshi6_2Data {
@@ -60,9 +66,9 @@ export interface Besshi6_2Data {
   address?: string;
   /** 동거주택 취득일 (미수집 시 공란) */
   acquisitionDate?: string;
-  /** ① 동거기간 — 유효 동거연수 (cohabitYears.effectiveYears). 미입력 시 공란 */
+  /** ① 동거기간 「10년 5개월」 (작성방법 1) — 미성년 기간·동거하지 못한 기간을 뺀 값. 미입력 시 공란 */
   cohabitPeriod?: string;
-  /** ② 평가가액 = 주택가액 − 담보채무액 (CohabitDeductionDetail.base) */
+  /** ② 평가가액 = 주택가액 − 담보채무액 (CohabitDeductionDetail.base). 직접 입력이면 평가액을 몰라 공란 */
   evaluatedValue?: number;
   /** ③ 1세대 1주택 여부 */
   isSingleHousehold?: boolean;
@@ -70,19 +76,31 @@ export interface Besshi6_2Data {
   heirRows: Besshi6_2HeirRow[];
   /** ⑨ 계 — 요건충족 지분 합계 */
   totalQualifiedShare?: number;
+  totalQualifiedShareLabel?: string;
 
   // 3. 동거주택 상속공제
-  /** ⑩ 공제대상액 = ② 평가가액 × ⑨ 요건충족 지분 합계 */
+  /** ⑩ 공제대상액 = ② 평가가액 × ⑨ 요건충족 지분 합계. 직접 입력이면 공란 */
   deductionBase?: number;
   /** ⑪ 한도금액 (6억) */
   cap: number;
   /** ⑫ 동거주택상속공제액 = min(⑩, ⑪) */
   deductionAmount?: number;
+  /** 「신고서 항목 주석」 — 서식 밖에 적는다(서식에는 항목명과 금액만) */
+  notes: string[];
 }
 
 // ─────────────────────────────────────────────
 // 빌더
 // ─────────────────────────────────────────────
+
+const periodOf = (cy: CohabitYearsResult) => formatCohabitPeriod(cy.effectiveYears, cy.effectiveMonths);
+
+/** 정수 금액 비율의 기약분수 표기 */
+function fractionLabel(numerator: number, denominator: number): string {
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const g = gcd(numerator, denominator);
+  return g > 0 ? `${numerator / g}/${denominator / g}` : "0";
+}
 
 /**
  * buildBesshi6_2Data — [별지 제6호의2서식] 동거주택상속공제신고서 데이터 빌더.
@@ -92,7 +110,7 @@ export interface Besshi6_2Data {
  * @param decedentName 피상속인 성명
  * @param decedentResidentNumber 피상속인 주민번호
  * @param deathDate 상속개시일 (InheritanceTaxInput.deathDate — result에 없어 별도 전달)
- * @returns Besshi6_2Data | null (동거주택공제 미적용 시 null)
+ * @returns Besshi6_2Data | null (공제액이 0이면 null — 신청하지 않은 사건·비거주자·요건 미충족)
  */
 export function buildBesshi6_2Data(
   result: InheritanceTaxResult,
@@ -102,8 +120,8 @@ export function buildBesshi6_2Data(
   deathDate?: string,
 ): Besshi6_2Data | null {
   const detail = result.deductionDetail?.cohabitDeductionDetail;
-  // 동거주택공제 결과가 없으면 서식 미출력
-  if (!detail) return null;
+  // 공제를 받으려는 신고인이 내는 신고서다 — 공제액이 0이면 만들지 않는다(N-121). 비거주자는 detail에 금액이 남아도 공제가 0이다.
+  if (!detail || (result.deductionDetail?.cohabitationDeduction ?? detail.cappedDeduction) <= 0) return null;
 
   // 상속인별 행 — 엔진의 상속인별 판정(heirJudgments·동거주택 분배액)이 있으면 그것으로 만든다(단일 진실).
   //   ⑤ 동거주택지분 = 분배액 ÷ 분배액 합계 · ⑥ 10년 이상 동거 · ⑧ 요건충족 지분 = 요건 충족이면 ⑤, 아니면 0.
@@ -120,6 +138,7 @@ export function buildBesshi6_2Data(
         : j.declaredCohabitant;
   let heirRows: Besshi6_2HeirRow[];
   let totalQualifiedShare: number;
+  let totalQualifiedShareLabel: string | undefined;
   let cohabitPeriod: string | undefined;
   let applicant: Heir | undefined;
   if (judgments && allocationTotal !== undefined && allocationTotal > 0) {
@@ -130,15 +149,18 @@ export function buildBesshi6_2Data(
         name: j.heirName?.trim() || h?.name?.trim() || "(이름 미입력)",
         residentNumber: h?.residentNumber,
         cohabitShare: share,
+        cohabitShareLabel: fractionLabel(j.allocationAmount, allocationTotal),
         meetsCohabitYears: meetsYearsOf(j),
         qualifiedShare: j.qualified ? share : 0,
+        qualifiedShareLabel: j.qualified ? fractionLabel(j.allocationAmount, allocationTotal) : "0",
       };
     });
     totalQualifiedShare = (detail.qualifiedAllocationTotal ?? 0) / allocationTotal;
+    totalQualifiedShareLabel = fractionLabel(detail.qualifiedAllocationTotal ?? 0, allocationTotal);
     // ① 동거기간은 주택 단위 칸 — 요건 충족 상속인 중 동거연수가 있는 사람이 1명일 때만 채운다(2명 이상=수기)
     const withYears = judgments.filter((j) => j.qualified && j.cohabitYears);
     cohabitPeriod =
-      withYears.length === 1 ? `${withYears[0].cohabitYears!.effectiveYears}년 이상` : undefined;
+      withYears.length === 1 ? periodOf(withYears[0].cohabitYears!) : undefined;
     // 신청인 — 첫 번째 요건 충족 상속인
     const firstQualified = judgments.find((j) => j.qualified);
     applicant = firstQualified ? heirOf(firstQualified.heirId) : undefined;
@@ -161,12 +183,12 @@ export function buildBesshi6_2Data(
         cohabitShare: single,
         // 직접 입력 결과는 엔진 상속인별 판정이 있다 — 요건 미충족이면 ⑥ 「아니오」·⑧ 0
         meetsCohabitYears: j ? meetsYearsOf(j) : cy ? cy.meetsRequirement : undefined,
-        qualifiedShare: j && !j.qualified ? 0 : single,
+        qualifiedShare: single !== undefined && j && !j.qualified ? 0 : single,
       };
     });
     totalQualifiedShare = heirRows.reduce((s, r) => s + (r.qualifiedShare ?? 0), 0);
     const cy0 = cohabitHeirs.length === 1 ? yearsOf(cohabitHeirs[0].id) : detail.cohabitYears;
-    cohabitPeriod = cy0 ? `${cy0.effectiveYears}년 이상` : undefined;
+    cohabitPeriod = cy0 ? periodOf(cy0) : undefined;
     applicant = cohabitHeirs[0];
   }
 
@@ -178,9 +200,10 @@ export function buildBesshi6_2Data(
   // ⑩ 공제대상액 = ② base × ⑨ × §23의2 시기별 공제율 — 엔진 rawDeduction(= floor(공제요건을 충족하는
   // 상속인의 지분 상당액) × 율) 그대로. cappedDeduction = min(rawDeduction, cap).
   // 종전 base×지분(율 미반영)은 rate<1(2009~2019 상속)에서 ⑫=min(⑩,⑪)과 자체모순 (M-12·M-13).
-  const evaluatedValue = detail.base;
+  // 직접 입력은 평가액을 모른다 — ②와 그 곱인 ⑩을 비운다(N-54). ⑫에는 입력한 공제액(한도 적용)이 들어간다.
+  const evaluatedValue = detail.isDirectInput ? undefined : detail.base;
   const deductionBase =
-    totalQualifiedShare > 0 ? detail.rawDeduction : undefined;
+    totalQualifiedShare > 0 && !detail.isDirectInput ? detail.rawDeduction : undefined;
 
   return {
     decedentName,
@@ -195,8 +218,19 @@ export function buildBesshi6_2Data(
     isSingleHousehold: undefined, // 미수집 — 공란
     heirRows,
     totalQualifiedShare: totalQualifiedShare > 0 ? totalQualifiedShare : undefined,
+    totalQualifiedShareLabel,
     deductionBase,
     cap: detail.cap,
     deductionAmount: detail.cappedDeduction,
+    notes: detail.isDirectInput
+      ? ["②·⑩ — 공제액을 직접 입력해 평가가액을 알 수 없습니다. 직접 적으세요."]
+      : [
+          ...((detail.ancillaryLandLimitReduction ?? 0) > 0
+            ? [`② — 배율 한도를 넘는 부수토지 ${detail.ancillaryLandLimitReduction!.toLocaleString("ko-KR")}원을 뺀 금액입니다.`]
+            : []),
+          ...(detail.rate < 1
+            ? [`⑩ — ② × ⑨에 상속개시일 당시 공제율 ${Math.round(detail.rate * 100)}%를 곱한 금액입니다.`]
+            : []),
+        ],
   };
 }

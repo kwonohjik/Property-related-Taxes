@@ -10,41 +10,38 @@
 // ============================================================
 
 /**
- * §23의2② + 상증령 §20의2② + 시행규칙 §9의2 부득이한 사유 유형.
+ * 함께 살지 못한 사유 (§23의2② · 상증령 §20의2② · 상증칙 §9의2).
  *
- * 법령 근거 (KoreanLaw MST 283637·284609 실측):
- *   conscription:          §20의2②1호 직접 열거 (징집)
- *   schooling:             §20의2②2호 + 시행규칙 §9의2①1호 (고교·대학·국내대학원; 초·중학교 제외)
- *   work:                  §20의2②2호 + 시행규칙 §9의2①2호 (근무상 형편)
- *   medical:               §20의2②2호 + 시행규칙 §9의2①3호 (1년 이상 질병 요양)
- *   reconstruction_lease:  해석례 미확인(교재 재산-248 근거) → INCLUDED(차감 없음) + UI amber 경고
- *   overseas_grad:         시행규칙 §9의2①1호 적용 불가(국내 고등교육법 학교 한정) → NOT_RECOGNIZED + 계속성 경고
+ *   conscription          징집 (영 §20의2②1호)
+ *   mobilization          소집 — 영에는 「징집」만 있다. 징집과 같게 계산하고 확인 필요를 알린다 (사용자 결정 2026-12-25)
+ *   schooling             취학 (칙 §9의2 1호 — 초·중등교육법(초·중학교 제외)·고등교육법에 따른 학교)
+ *   work                  직장의 변경·전근 등 근무상의 형편 (칙 §9의2 2호)
+ *   medical               1년 이상의 치료나 요양이 필요한 질병의 치료·요양 (칙 §9의2 3호)
+ *   reconstruction_lease  재건축 기간 전세로 함께 산 기간 — 동거기간에 넣는다 (재산세과-248, 2012.7.4.)
+ *   overseas_grad         국외 학교 취학 — 사유가 아니다 (사전-2024-법규재산-0419 · 조심 2022서1899)
  *
- * 효과 분류:
- *   EXCLUDED (conscription·schooling·work·medical): §23의2② 본문 — 계속 동거 인정, 동거기간 차감
- *   INCLUDED (reconstruction_lease): 해석례상 차감 배제 — rawYears에 그대로 포함
- *   NOT_RECOGNIZED (overseas_grad): 법정 사유 미해당 — 차감 없음 + 계속성 단절 경고
+ * 효과: 인정되는 사유 = 계속 동거로 보되 그 날수를 뺀다(§23의2②) / 인정되지 않는 사유 = 단절 — 다시 함께 산 날부터 센다.
  */
 export type CohabitReasonType =
-  | "conscription"         // 징집 (§20의2②1호) → EXCLUDED
-  | "schooling"            // 취학 — 고교·대학·국내대학원 (시행규칙 §9의2①1호) → EXCLUDED
-  | "work"                 // 근무상 형편 (시행규칙 §9의2①2호) → EXCLUDED
-  | "medical"              // 질병 요양 1년 이상 (시행규칙 §9의2①3호) → EXCLUDED
-  | "reconstruction_lease" // 재건축 전세 — 해석례 미확인(교재 근거) → INCLUDED
-  | "overseas_grad";       // 국외 대학원 — 법정 사유 미해당 → NOT_RECOGNIZED
+  | "conscription"
+  | "mobilization"
+  | "schooling"
+  | "work"
+  | "medical"
+  | "reconstruction_lease"
+  | "overseas_grad";
 
 /**
- * §23의2② 부득이한 사유 1건.
- *
- * 입력 규칙:
- *   - startDate·endDate: YYYY-MM-DD (ISO date string)
- *   - startDate < endDate 검증은 Zod에서 .superRefine() 처리
- *   - 기간이 동거기간(cohabitStartDate~deathDate) 밖이면 엔진이 clamp 처리
+ * 함께 살지 못한 기간 1건.
+ *   - startDate·endDate: YYYY-MM-DD. startDate < endDate 는 Zod·⑧이 검증한다
+ *   - 동거기간 밖은 엔진이 잘라 낸다. 끝나는 날(다시 함께 산 날)은 떨어져 산 날로 세지 않는다
  */
 export interface CohabitReason {
   type: CohabitReasonType;
   startDate: string; // YYYY-MM-DD
   endDate: string;   // YYYY-MM-DD
+  /** medical 전용 — 1년 이상의 치료나 요양이 필요한 질병인가 (칙 §9의2 3호). 답이 없으면 ⑧·⑫가 막는다 */
+  needsOverOneYearTreatment?: boolean;
 }
 
 // ============================================================
@@ -228,6 +225,12 @@ export interface Heir {
    *   CohabitReasonType 참조.
    */
   cohabitReasons?: CohabitReason[];
+
+  /**
+   * 2022.1.1. 전 상속의 대습상속인이 된 직계비속의 배우자 — 과세표준과 세액을 2022.1.1. 이후에 결정·경정하는가.
+   * 그러면 §23의2①1호 개정규정을 적용한다(법률 제18591호 부칙 제3조). 미입력 = 적용하지 않는다.
+   */
+  cohabitAssessedFrom2022?: boolean;
 }
 
 /**
