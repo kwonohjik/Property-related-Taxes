@@ -301,12 +301,13 @@ const INTEGRATED_SIDO_NAME = "전남광주통합특별시";
 const INTEGRATED_GWANGJU_GU: ReadonlySet<string> = new Set(["동구", "서구", "남구", "북구", "광산구"]);
 
 /**
- * 통합특별시 주소를 지정 당시의 시·도 이름으로 — 자치구는 광주광역시, 시·군은 전라남도. 시·군·구가 없으면 광주광역시다:
- * 광주의 지정 기간(2020-12-18~2022-09-25)이 여수·순천·광양의 기간(2020-12-18~2022-07-04)을 덮는다.
+ * 통합특별시 주소를 지정 당시의 시·도·시군구로 — 자치구는 광주광역시, 시·군은 전라남도. 그 밖(동·도로명이나 「광주시 ○○」)은 구를 알 수 없어
+ * 시·군·구를 비운 광주광역시로 본다: 광주의 지정 기간(2020-12-18~2022-09-25)이 여수·순천·광양의 기간(2020-12-18~2022-07-04)을 덮는다.
  */
-function designationSidoName(sido: string, sigungu: string): string {
-  if (sido !== INTEGRATED_SIDO_NAME) return sido;
-  return !sigungu || INTEGRATED_GWANGJU_GU.has(sigungu) ? "광주광역시" : "전라남도";
+function designationRegionNames(sido: string, sigungu: string): { sido: string; sigungu: string } {
+  if (sido !== INTEGRATED_SIDO_NAME) return { sido, sigungu };
+  if (INTEGRATED_GWANGJU_GU.has(sigungu)) return { sido: "광주광역시", sigungu };
+  return /^(?!광주).+[시군]$/.test(sigungu) ? { sido: "전라남도", sigungu } : { sido: "광주광역시", sigungu: "" };
 }
 
 /** 시·도 어절을 데이터 이름으로 — 모르는 어절이면 `null`. */
@@ -338,7 +339,7 @@ function coveredSidoNamesOf(regions: RegulatedRegion[]): Set<string> {
  *
  * @param regions 조정대상지역 이력 데이터 (REGULATED_REGIONS 또는 fixture)
  * @param typedSido 시도 전체명 (예: "서울특별시", "경기도")
- * @param sigungu 시군구명 (예: "강남구", "성남시 수정구"). 생략 시 시도 전역 엔트리만 조회.
+ * @param typedSigungu 시군구명 (예: "강남구", "성남시 수정구"). 생략 시 시도 전역 엔트리만 조회.
  * @param date    YYYY-MM-DD (양도일 또는 취득일)
  */
 /** 행정구역 명칭 변경 — 주소에 옛 이름을 쓰면 데이터 이름으로 읽는다(인천 남구 → 미추홀구 2018.7.1.). */
@@ -349,13 +350,13 @@ const SIGUNGU_RENAMED: Record<string, string> = {
 export function isRegulatedByAddressIn(
   regions: RegulatedRegion[],
   typedSido: string,
-  sigungu: string,
+  typedSigungu: string,
   date: string,
 ): RegulatedAreaJudgment {
   if (!typedSido || !date) {
     return { isRegulated: false, confidence: "low", basis: "시도 또는 날짜 누락" };
   }
-  const sido = designationSidoName(typedSido, sigungu);
+  const { sido, sigungu } = designationRegionNames(typedSido, typedSigungu);
 
   const typedName = sigungu ? `${sido} ${sigungu}` : sido;
   const fullName = SIGUNGU_RENAMED[typedName] ?? typedName;

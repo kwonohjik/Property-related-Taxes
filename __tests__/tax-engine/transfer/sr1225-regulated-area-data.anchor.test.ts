@@ -65,6 +65,16 @@ describe("SR1225-107 직접 적은 「전남광주통합특별시」", () => {
     }
   });
 
+  // 구를 빼고 동·도로명을 적으면 옛 광주인지 옛 전남인지 알 수 없다 — 전라남도 미지정으로 단정하지 않는다.
+  it.each(["치평동 1", "상무대로 1", "광주 동구 1", "광주시 동구 1", "광주시 치평동 1", "광주광역시 서구 1"])("SR107-6 시·군·구를 알아볼 수 없는 주소 — %s", (rest) => {
+    const designated = checkRegulatedArea(`전남광주통합특별시 ${rest}`, "2021-06-01");
+    expect(designated).toMatchObject({ isRegulated: true, confidence: "low" });
+    expect(designated.basis).toContain("직접 확인 필요");
+    for (const date of ["2020-12-17", "2022-09-26", "2026-08-10"]) {
+      expect(checkRegulatedArea(`전남광주통합특별시 ${rest}`, date), date).toMatchObject({ isRegulated: false, confidence: "high" });
+    }
+  });
+
   it("시·군·구 없는 주소의 문구는 적은 이름 그대로 말한다", () => {
     expect(checkRegulatedArea("전남광주통합특별시", "2021-06-01").basis).toContain("전남광주통합특별시 안의 조정대상지역 여부");
   });

@@ -133,7 +133,7 @@ describe("SR1225-07 고양시 덕양구 다섯 동 — 2019.11.8.~2020.6.18. 지
   });
 });
 
-describe("SR1225-107 직접 적은 「전남광주통합특별시 해남군」 — 옛 이름 「전라남도 해남군」과 같은 세액", () => {
+describe("SR1225-107 직접 적은 「전남광주통합특별시 해남군」 — 옛 이름 「전라남도 해남군」과 같은 세액 · 구를 뺀 광주 주소는 확인 필요로 지정", () => {
   it.each(["전남광주통합특별시 해남군 해남읍 1", "전라남도 해남군 해남읍 1"])("%s · 2주택 5억 → 10억 · 2026-08-10 양도", async (addressJibun) => {
     const r = await runRegion(
       regionForm({
@@ -142,6 +142,11 @@ describe("SR1225-107 직접 적은 「전남광주통합특별시 해남군」 �
       }),
     );
     expect(r.totalTax).toBe(137_566_000);
+  });
+
+  it.each(["전남광주통합특별시 치평동 1", "전남광주통합특별시 서구 치평동 1"])("%s · 1주택 · 2021-03-01 취득 · 거주 0개월 → 거주요건 미충족 과세", async (addressJibun) => {
+    const r = await runRegion(regionForm({ asset: { addressJibun, acquisitionDate: "2021-03-01" }, houses: [], transferDate: "2026-08-10" }));
+    expect([r.isExempt, r.totalTax]).toEqual([false, 168_366_000]);
   });
 });
 
