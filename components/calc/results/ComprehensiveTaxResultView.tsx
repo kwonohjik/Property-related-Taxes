@@ -46,6 +46,7 @@ import {
   AggregationExclusionSection,
   hasAggregationExclusionContent,
 } from "@/components/calc/results/comprehensive-result/AggregationExclusionSection";
+import { JointComparisonRows } from "@/components/calc/results/comprehensive-result/JointComparison2027";
 import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
 import {
   CreditAmountCapRow,
@@ -335,6 +336,8 @@ function HousingTaxSection({
             세부담 상한 미적용 (§10 단서 — §9②3호 세율 적용 법인 배제)
           </div>
         )}
+
+        {result.jointComparison && <JointComparisonRows comparison={result.jointComparison} />}
 
         {/* 결정세액 */}
         <TaxRow

@@ -44,3 +44,17 @@ export interface OneHousePeriodCredit {
   /** 2027 귀속만 — 2028부터 보유기간 공제가 없다 */
   holdingRate?: number;
 }
+
+/** 공동명의 1주택의 두 방식 비교 (§10의2②, 2027 귀속부터) — 금액은 모두 결정세액(농어촌특별세 제외) */
+export interface JointOwnershipComparison {
+  /** 신청인(공동명의 1주택자)의 지분율 0~1. 배우자는 나머지 */
+  applicantRatio: number;
+  applicantTax: number;
+  spouseTax: number;
+  /** 부부 각각 계산한 세액의 합계 (1호) */
+  separateTax: number;
+  /** 한 사람을 납세의무자로 한 특례 세액 (2호) */
+  specialTax: number;
+  /** 결정세액으로 쓴 방식 — 같으면 special */
+  applied: "separate" | "special";
+}

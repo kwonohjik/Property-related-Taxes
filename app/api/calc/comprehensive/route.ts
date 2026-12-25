@@ -155,6 +155,7 @@ function toEngineInput(
     corpHoldsQualifyingRentalHousingOnly: schema.corpHoldsQualifyingRentalHousingOnly,
     corpMeetsSocialEnterpriseRequirements: schema.corpMeetsSocialEnterpriseRequirements,
     isJointOwnershipSpecialCase: schema.isJointOwnershipSpecialCase,
+    jointApplicantRatio: schema.jointApplicantRatio,
     isSpouseJointSeparate: schema.isSpouseJointSeparate,
     isOneHouseOwner: schema.isOneHouseOwner,
     oneHouseResidenceYears: schema.oneHouseResidenceYears,

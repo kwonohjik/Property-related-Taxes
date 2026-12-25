@@ -41,6 +41,7 @@ import { legacyCorporateTypeNotice } from "./comprehensive-corporate-class";
 import { rateCountExcludedCount } from "./comprehensive-rate-count-requirements";
 import { jointOwnershipWarnings } from "./comprehensive-joint-ownership";
 import { renumberExclusionTexts, section8Ref } from "./comprehensive-section8-number";
+import { compareJointOwnership } from "./comprehensive-joint-comparison";
 import { housingAmendment2027Notices } from "./comprehensive-amendment-2027-notice";
 import { PERIOD_CREDIT_FIRST_YEAR, periodCreditNotices } from "./comprehensive-period-credit";
 import { housingDeduction2027Of } from "./comprehensive-basic-deduction";
@@ -298,7 +299,6 @@ export function calculateComprehensiveTax(
     warnings.push(
       ...housingAmendment2027Notices(input.assessmentYear, {
         isCorporate,
-        isJointSpecial: isJointApplied,
         usesPriorYearAuto: input.previousYearAuto !== undefined,
       }),
     );
@@ -598,7 +598,15 @@ export function calculateComprehensiveTax(
     );
   }
 
-  const determinedHousingTax = taxCap ? taxCap.cappedTax : comprehensiveTaxAfterCredit;
+  // 공동명의 1주택 특례(§10의2②) — 2027 귀속부터 부부 각각 계산한 합계와 비교해 적은 금액
+  const ownDeterminedTax = taxCap ? taxCap.cappedTax : comprehensiveTaxAfterCredit;
+  const joint =
+    isJointApplied && isSubjectToHousingTax
+      ? compareJointOwnership(input, ownDeterminedTax, (i) => calculateComprehensiveTax(i, rates))
+      : {};
+  if (joint.notice) warnings.push(joint.notice);
+  const determinedHousingTax =
+    joint.comparison?.applied === "separate" ? joint.comparison.separateTax : ownDeterminedTax;
 
   // ── 서식 칸 echo ──
   // 구 별지 제3호서식 부표 ⑤·구 별지 제5호서식 ③ 1세대1주택 추가공제 = 기본공제 − 일반공제 (1세대1주택 취급 시만)
@@ -734,6 +742,7 @@ export function calculateComprehensiveTax(
     corporateHousingType: input.corporateHousingType,
     corporateHousingClass: corporateClass,
     isJointOwnershipApplied: isJointApplied,
+    ...(joint.comparison && { jointComparison: joint.comparison }),
     warnings,
     appliedLawDate: assessmentDateStr,
   };
