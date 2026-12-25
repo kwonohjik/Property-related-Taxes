@@ -3,6 +3,7 @@
  *
  * SR1225-11 — 1985.1.1. 전에 산 주택은 취득가액을 의제취득일 현재 가액과 비교해 정한다(「소득세법 시행령」 §176조의2④). ⑤는 취득가액 한 칸뿐이라
  *   그 계산을 하지 못하는데도 세액을 냈다(PRE-1 — ⑤ 962,428,500 · 계산기 950,766,381). 화면과 서버가 같은 경계로 막는다. ④ 판정은 그대로다.
+ * SR1225-62 — 단기 보유 줄은 「금액은 ⑤에서 확인하세요」로 끝나는데, ⑤가 막힌 구성(증여 취득 · 비거주자 · 의제취득일 전)에서도 ⑤를 가리켰다.
  *
  * 폼 → ④ 본문 → route → 응답. 시료: 강남 양도 주택 + 서초 1호 · 2026-09-01 양도 · 15억.
  */
@@ -76,4 +77,36 @@ describe("SR1225-11 ⑤ — 1985.1.1. 전 매수 주택은 계산하지 않는�
     expect(SIMULATION_PRE_DEEMED_TEXT).toContain("소득세법 시행령 §176조의2 ④");
     expect(SIMULATION_PRE_DEEMED_TEXT).toContain("양도세 계산기");
   });
+});
+
+describe("SR1225-62 단기 보유 줄 — ⑤가 막힌 구성에서는 ⑤를 가리키지 않는다", () => {
+  const TAIL = "⑤ 세부담 시뮬레이션에서 확인하세요";
+  const NINE_MONTHS = "2025-12-01";
+  const notes = async (f: OneHouseJudgmentFormData) => {
+    const d = await judge(f);
+    const card = d.rateImpact!.shortTermNote!;
+    // 카드와 설명문 결론이 같은 문장을 쓴다
+    expect(d.headline!.narrative.steps.find((s) => s.id === "conclusion")!.sentences).toContain(card);
+    return { card, simulation: d.simulation };
+  };
+
+  it("ST-1a 증여 취득 9개월 — 꼬리 없음", async () => {
+    const f = form(NINE_MONTHS, { asset: { acquisitionCause: "gift", donorAcquisitionDate: "2013-01-01", giftDonorRelation: "spouse", giftSameHousehold: "no" } });
+    const { card, simulation } = await notes(f);
+    expect(simulation).toEqual({ status: "unsupported", reason: "not_purchase_housing" });
+    expect(card).not.toContain(TAIL);
+    expect(card).toContain("큰 세액을 산출세액으로 합니다. 배우자·직계존비속에게 증여받은 주택이면");
+  }, 60_000);
+
+  it("ST-1b 비거주자 · 매수 9개월 — 꼬리 없음", async () => {
+    const { card, simulation } = await notes(form(NINE_MONTHS, { top: { transferorNonResident: true } }));
+    expect(simulation).toEqual({ status: "unsupported", reason: "non_resident" });
+    expect(card).toMatch(/큰 세액을 산출세액으로 합니다\.$/);
+  }, 60_000);
+
+  it("ST-2 거주자 · 매수 9개월 — ⑤를 계산하므로 꼬리 있음", async () => {
+    const { card, simulation } = await notes(form(NINE_MONTHS));
+    expect(simulation).toMatchObject({ status: "computed" });
+    expect(card).toMatch(/산출세액으로 합니다 — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요\.$/);
+  }, 60_000);
 });
