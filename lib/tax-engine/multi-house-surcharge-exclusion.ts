@@ -142,9 +142,9 @@ function matchesLitigationHousing(house: HouseInfo, transferDate: Date): boolean
 
 /**
  * 나목4) 표 지역 판정 — 계약일부터 양도 기한 개월수(4 또는 6).
- * 강남4구(서초·송파·용산 포함)는 4개월. 그 외 2025-10-16 지정 조정대상지역(서울 나머지 21구 +
- * 경기 신규지정 12개 시군구)은 6개월. 그 외(용인기흥·구리 등 2026-07-01 지정)는 보수적 4개월.
- * regionCode 미제공 시에도 보수적 4개월(§7 — 근사 방향은 UI 경고로 안내, 여기선 배제로 이어지지 않음).
+ * 나목4) 표(서울 21구 + 경기 12개 시·구 — 2025-10-16 지정 조정대상지역)는 6개월, 그 밖은 4개월이다(강남4구 ·
+ * 용인 기흥구 · 구리시 등 2026-07-01 지정 포함 — SR1225-49 · 결정 Q-28: 조문에 「2026.5.9. 당시 조정대상지역」 요건이 없다).
+ * regionCode 미제공이면 null — 표 지역인지 몰라 기한을 셀 수 없다.
  *
  * 단일 진실: REGULATED_REGIONS(data/regulated-areas.ts) 데이터에서 직접 파생 — 명단 하드코딩 금지.
  */
@@ -167,7 +167,7 @@ export function transitionExemptionMonths(
   regionCode: string | undefined,
   regions: RegulatedRegion[] = REGULATED_REGIONS,
 ): number | null {
-  // 소재지 미확보 — 나·다목 대상 지역 판정 불가(근거 없이 배제하지 않음). UI가 소재지 입력 유도.
+  // 소재지 미확보 — 4개월·6개월을 가를 수 없다(근거 없이 배제하지 않음). UI가 소재지 입력 유도.
   if (!regionCode) return null;
   const sgg = regionCode.slice(0, 5);
   if (SURCHARGE_TRANSITION_FOUR_MONTH_SGG.has(sgg)) return SURCHARGE_TRANSITION.MONTHS_DEFAULT;
@@ -183,10 +183,9 @@ export function transitionExemptionMonths(
   if (hasDesignation20251016(sgg)) return SURCHARGE_TRANSITION.MONTHS_TABLE_REGION;
   if (sgg.startsWith("11") && hasDesignation20251016("11")) return SURCHARGE_TRANSITION.MONTHS_TABLE_REGION;
 
-  // 강남4구·2025-10-16 지정 지역이 아니면 나·다목 경과조치 대상 아님.
-  // 나·다목은 "2026-05-09까지 허가신청/계약"이 요건이므로, 그 시점에 조정대상지역이 아니었던
-  // 지역(예: 용인 기흥·구리 등 2026-07-01 지정)은 처음부터 대상이 될 수 없다 → null(부적용).
-  return null;
+  // SR1225-49 — 표 밖 지역은 본문의 4개월(나목 2026-05-10 이후 계약은 절대기한 2026-09-09). 양도일에 조정대상지역이
+  // 아니면 중과 자체가 없어 이 값은 쓰이지 않는다.
+  return SURCHARGE_TRANSITION.MONTHS_DEFAULT;
 }
 
 /**
@@ -204,7 +203,7 @@ export function transitionExemptionMonths(
  * `isSuspended`일 때만 싣는다(`multi-house-surcharge.ts` `surchargeSuspensionBasis`·`surchargeSuspensionDeadline`).
  */
 export type GraceUnmetCode =
-  | "region" // 소재지가 나·다목 대상 지역(강남4구·2025-10-16 지정) 아님
+  | "region" // 소재지(법정동코드) 미확보 — 4개월·6개월을 가를 수 없다(SR1225-49)
   | "na1_application" // 나목1) 허가 신청일 없음 또는 2026-05-09 뒤
   | "na2_permit" // 나목2) 허가 받지 않음
   | "deposit" // 나목3)·다목1) 계약금 지급받은 사실 증빙 미확인
@@ -237,8 +236,7 @@ export function checkGracePeriodExemption(
   const contractAfter0510 = contractDate > cutoff;
   const unmet: GraceUnmetCode[] = [];
 
-  // 소재지가 나·다목 경과조치 대상 지역(강남4구 또는 2025-10-16 지정)이 아니면 부적용.
-  // 미확보·2026-07-01 지정(용인기흥·구리 등)은 2026-05-09 기준 조정대상이 아니므로 나·다목 성립 불가.
+  // 소재지 미확보 — 4개월·6개월을 가를 수 없어 나·다목을 인정하지 않는다(SR1225-49).
   if (months === null) unmet.push("region");
   if (isLandPermitTarget) {
     if (!permitApplicationDate || permitApplicationDate > cutoff) unmet.push("na1_application");
@@ -723,6 +721,8 @@ export function determineSurchargeExclusion(
       }
     } else if (suspensionRules) {
       suspended = isSurchargeSuspended(suspensionRules, input.transferDate, surchargeKey);
+      // SR1225-118 — 양도일 창(가목)으로 유예했다. 보유 2년 게이트 안이라 가목 요건이 모두 섰다.
+      if (suspended) suspensionBasis = "a";
     }
   }
 

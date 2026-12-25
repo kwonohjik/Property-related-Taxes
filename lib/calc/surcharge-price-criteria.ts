@@ -37,7 +37,7 @@ export function sellingHouseIsValueCriteria(form: Pick<OneHouseJudgmentFormData,
 
 /**
  * MHS2612-MS-60 — 양도일이 메뉴 판정 범위(2018-04-01 이후)인가. 양도일을 모르면 범위 안으로 본다.
- * route 게이트(`surcharge-judgment-payload.ts`의 `before_2018_04_01`)와 같은 상수다 — 그 전 양도는 중과가 없어 가액기준 기준시가가 결론에 쓰이지 않는다.
+ * route 게이트(`surcharge-judgment-payload.ts`의 `before_2018_04_01`)와 같은 상수다 — 그 전 양도는 §104⑦ 시행 전이라 가액기준 기준시가가 결론에 쓰이지 않는다(SR1225-112).
  */
 export function surchargeJudgmentDateInScope(form: Pick<OneHouseJudgmentFormData, "transferDate">): boolean {
   return !form.transferDate || form.transferDate >= MULTI_HOUSE_SURCHARGE_START_DATE;
