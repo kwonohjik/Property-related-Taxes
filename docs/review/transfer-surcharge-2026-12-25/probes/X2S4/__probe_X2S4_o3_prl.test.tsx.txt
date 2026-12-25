@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+/** 관찰 3 — §97의10 토지 신고 시기 미답·모름: 결과 화면(단건·함께 양도·연간 합산) 어디에 고지가 보이는가 */
+import fs from "node:fs";
+import { afterEach, it, vi } from "vitest";
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { NextRequest } from "next/server";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { buildMultiBody } from "./calc/_helpers/single-multi-route-parity";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResultView";
+import { BundledAllocationCard } from "@/components/calc/results/BundledAllocationCard";
+import { MultiTransferTaxResultView } from "@/components/calc/results/MultiTransferTaxResultView";
+import { Step5 } from "@/app/calc/transfer-tax/steps/Step5";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type J = any;
+const OUTF = "<scratchpad>/X2S4/obs/o3_prl.txt"; fs.writeFileSync(OUTF, "");
+const log = (s: string) => fs.appendFileSync(OUTF, s + "\n");
+afterEach(cleanup);
+const PRL = (o: J = {}) => ({ type: "public_rental_land", prlQualified: "yes", prlRule: "", ...o });
+const LAND: J = { assetKind: "land", landNature: "standalone", acquisitionCause: "purchase", acquisitionDate: "2006-03-02", fixedAcquisitionPrice: "500000000", actualSalePrice: "1800000000", acquisitionArea: "120", transferArea: "120", addressJibun: "경기도 하남시 천현동 11", regionCode: "4145010100" };
+const HOUSE: J = { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2015-02-10", fixedAcquisitionPrice: "700000000", actualSalePrice: "1200000000", addressJibun: "서울특별시 송파구 잠실동 10", regionCode: "1171010100", residenceInputMode: "direct", residencePeriodMonthsAsset: "0" };
+const form = (assets: J[], over: J = {}): J => ({ ...createDefaultTransferFormData(), transferDate: "2026-11-12", isOneHousehold: false, householdHousingCount: "0", bundledSaleMode: "actual", householdNoPresaleRightsConfirmed: true, contractTotalPrice: String(assets.reduce((s, a) => s + Number(a.actualSalePrice), 0)), ...over, assets: assets.map((a, i) => ({ ...makeDefaultAsset(i + 1), ...a })) });
+const send = async (h: (r: NextRequest) => Promise<Response>, body: unknown) => { const r = await h(new NextRequest("http://localhost/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })); return { status: r.status, json: (await r.json()) as J }; };
+const iss = (f: J) => [0, 1, 2, 3, 4, 5].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 90)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 60)}`]; } });
+const SENT = "확인하지 못해 종전 규정(10%)으로 계산했습니다";
+function report(label: string, c: HTMLElement) {
+  const all = [...c.querySelectorAll("p,li,div")].filter((e) => e.textContent?.includes(SENT)); const leaf = all[all.length - 1];
+  let hid = "", e: Element | null = leaf ?? null; while (e) { const cls = String(e.getAttribute("class") ?? ""); if (/(^|\s)hidden(\s|$)/.test(cls)) hid += `[hidden:${cls.slice(0, 60)}]`; e = e.parentElement; }
+  log(`${label}: 화면 문장=${leaf ? JSON.stringify(leaf.textContent) : "없음"} 접힘=${hid || "아님"} testid=${leaf?.closest("[data-testid]")?.getAttribute("data-testid") ?? "-"}`);
+}
+for (const [filed, rule] of [["", ""], ["unknown", ""], ["", "amended"], ["yes", "amended"], ["no", ""]] as const) {
+  it(`단건 ${filed}/${rule}`, async () => {
+    const f = form([{ ...LAND, reductions: [PRL({ prlRule: rule })] }], { filedFrom2027: filed });
+    const { status, json } = await send(SINGLE, buildTransferTaxRequestBody(f)); const r = json.data?.result;
+    log(`\n[단건 신고=${filed || "미답"} 규정=${rule || "-"}] ⑧=${JSON.stringify(iss(f))} ${status} 산출=${r?.calculatedTax} 감면=${r?.reductionAmount} 총=${r?.totalTax} rule=${r?.publicRentalLandDetail?.rule} detail.warnings=${JSON.stringify(r?.publicRentalLandDetail?.warnings)}`);
+    if (!r) return; const { container } = render(<TransferTaxResultView result={r} formData={f} onReset={vi.fn()} onBack={vi.fn()} />); report("  결과", container);
+  });
+  it(`함께 ${filed}/${rule}`, async () => {
+    const f = form([HOUSE, { ...LAND, reductions: [PRL({ prlRule: rule })] }], { filedFrom2027: filed, isRegulatedArea: true, isOneHousehold: true, householdHousingCount: "2", surchargeReliefHouse: "", houses: [{ ...createHouseEntry("o1"), acquisitionOrigin: "general", acquisitionDate: "2017-04-03", officialPrice: "800000000", region: "capital", regionCode: "1165010100" }] });
+    f.assets[0].surchargeReliefHouse = "yes";
+    const { status, json } = await send(SINGLE, buildTransferTaxRequestBody(f)); const a = json.data?.aggregated;
+    log(`\n[함께 신고=${filed || "미답"} 규정=${rule || "-"}] ⑧=${JSON.stringify(iss(f))} ${status} ${status === 200 ? "" : JSON.stringify(json).slice(0, 200)} 산출=${a?.calculatedTax} 감면=${a?.reductionAmount} 총=${a?.totalTax} agg.warnings=${JSON.stringify((a?.warnings ?? []).map((w: string) => w.slice(0, 60)))}`);
+    if (!a) return; const { container } = render(<BundledAllocationCard apportionment={json.data.apportionment} aggregated={a} formData={f} />); report("  펼치기 전", container);
+    container.querySelectorAll("button[aria-expanded='false']").forEach((b) => fireEvent.click(b)); report("  펼친 뒤", container);
+  });
+}
+it("연간 합산", async () => {
+  const f = form([{ ...LAND, reductions: [PRL()] }], {}); const body = await buildMultiBody([f]); const { status, json } = await send(MULTI, body); const d = json.data;
+  log(`\n[연간 합산 신고=미답] ${status} 산출=${d?.calculatedTax} 감면=${d?.reductionAmount} 총=${d?.totalTax}`);
+  const { container } = render(<MultiTransferTaxResultView result={d} properties={[{ propertyId: "p1", propertyLabel: "p1", form: f, completionPercent: 100 }] as never} taxYear={2026} />); report("  펼치기 전", container);
+  container.querySelectorAll("button[aria-expanded='false']").forEach((b) => fireEvent.click(b)); report("  펼친 뒤", container);
+});
+it("입력 화면", () => {
+  const f = form([{ ...LAND, reductions: [PRL()] }], {}); const { container } = render(<Step5 form={f} onChange={vi.fn()} />);
+  const q = container.querySelector("[data-testid='filed-from-2027-land-0']"); log(`\n[입력 화면 질문] ${q?.textContent} checked=${(q?.querySelector("input:checked") as HTMLInputElement | null)?.value}`);
+});

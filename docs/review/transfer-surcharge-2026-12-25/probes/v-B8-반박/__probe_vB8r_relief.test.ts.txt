@@ -1,0 +1,32 @@
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, land, row, show, settings, OUT, SEOCHO, type J } from "./__probe_vB8r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void land; void SEOCHO; void settings;
+
+const T = process.env.MUT || "BASE";
+const F = `relief_${T}.txt`;
+it("init", () => fs.writeFileSync(OUT + F, ""));
+const big = () => [row("x1", "2015-01-05"), row("x2", "2016-02-06"), row("x3", "2017-03-07")];
+const H = (id: string, acq: string, td: string, sale: string, cost: string, ans: string, o: J = {}) => house(id, acq, td, sale, cost, big(), {}, { surchargeReliefHouse: ans, ...o });
+const SPLIT = { hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2026-03-02", landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "400000000", buildingAcquisitionPrice: "200000000", landSplitMode: "actual", landTransferPrice: "800000000", buildingTransferPrice: "400000000", standardPricePerSqmAtTransfer: "4000000", buildingStandardPriceAtTransfer: "300000000", acquisitionArea: "120", transferArea: "120" };
+// (가) 단기 1~2년 × 완화 혼합
+it("가", async () => {
+  await show(F, "가 단기예(4월)+단기아니오(9월)", [H("a", "2025-12-10", "2027-04-15", "2500000000", "1000000000", "yes"), H("b", "2026-01-12", "2027-09-15", "2500000000", "1000000000", "no")]);
+  await show(F, "가r 단기아니오(4월)+단기예(9월)", [H("b", "2026-01-12", "2027-04-15", "2500000000", "1000000000", "no"), H("a", "2025-12-10", "2027-09-15", "2500000000", "1000000000", "yes")]);
+});
+// (나) 분리취득(토지 단기) 완화 예 + 단독 아니오
+it("나", async () => {
+  await show(F, "나 분리완화예+단독아니오", [H("a", "2013-02-03", "2027-04-15", "1200000000", "600000000", "yes", SPLIT), H("b", "2013-02-03", "2027-09-15", "1000000000", "550000000", "no")]);
+  await show(F, "나r 단독아니오+분리완화예", [H("b", "2013-02-03", "2027-04-15", "1000000000", "550000000", "no"), H("a", "2013-02-03", "2027-09-15", "1200000000", "600000000", "yes", SPLIT)]);
+});
+// (다) 분리취득 완화 차손 → 비완화·완화 차익
+it("다", async () => {
+  await show(F, "다 분리완화차손+비완화+완화", [H("a", "2013-02-03", "2027-04-15", "1200000000", "1500000000", "yes", { ...SPLIT, landAcquisitionPrice: "1000000000", buildingAcquisitionPrice: "500000000" }), H("b", "2013-02-03", "2027-06-15", "1000000000", "550000000", "no"), H("c", "2013-02-03", "2027-09-15", "1000000000", "550000000", "yes")]);
+});

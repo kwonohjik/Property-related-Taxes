@@ -1,0 +1,26 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIXED, PLOT, form, issues, call, one, agg, allWarn, logger, type J } from "./__probe_vB9r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("a_std");
+// 건물 전체 = 주택 5,500만 + 상가건물 1,000만 + 25만/㎡ × 상가부수토지 100㎡(2,500만) = 9,000만 (≤ 1억)
+const low = { mixedTransferHousingPrice: "55000000", mixedTransferCommercialBuildingPrice: "10000000", mixedTransferLandPricePerSqm: "250000", mixedAcqHousingPrice: "30000000", mixedAcqCommercialBuildingPrice: "6000000", mixedAcqLandPricePerSqm: "120000" };
+// 건물 전체 = 1.3억 (> 1억) 대조
+const over = { ...low, mixedTransferHousingPrice: "95000000" };
+const selRow = (x: J) => JSON.stringify((x.body.houses ?? []).filter((h: J) => h.id === "selling").map((h: J) => ({ op: h.officialPrice, z: h.isRedevelopmentZone, zu: h.redevelopmentZoneUnknown })));
+it("9호 — 단건 / 토지 함께 / 지분 70·30 / 토지 주자산", async () => {
+  for (const [lab, std] of [["whole 0.9eok", low], ["whole 1.3eok", over]] as [string, J][]) for (const z of ["no", "yes", "unknown"]) {
+    const se = { sellingHouseExclusion: { redevelopmentZoneAnswer: z } };
+    const s = form({ assets: [MIXED(std)], f: se }); const rs = await call(s);
+    log(`[${lab} z=${z} single] iss=${JSON.stringify(issues(s))} ${one(rs)} sel=${selRow(rs)}\n   W=${JSON.stringify(allWarn(rs).filter((w) => /기준시가|소형|정비/.test(w)).map((w) => w.slice(0, 160)))}`);
+    const b = form({ assets: [MIXED(std), PLOT(2)], f: se }); const rb = await call(b);
+    log(`[${lab} z=${z} +land] iss=${JSON.stringify(issues(b))} ${agg(rb)} sel=${selRow(rb)}\n   W=${JSON.stringify(allWarn(rb).filter((w) => /기준시가|소형|정비|확인/.test(w)).map((w) => w.slice(0, 200)))}`);
+    if (z !== "no") continue;
+    const sh = form({ assets: [MIXED({ ...std, ownershipNumerator: "70", ownershipDenominator: "100" }), { ...MIXED({ ...std, ownershipNumerator: "30", ownershipDenominator: "100" }), assetId: "asset-b" }], f: { ...se, contractTotalPrice: "1500000000" } }); const rsh = await call(sh);
+    log(`[${lab} z=${z} share70/30] iss=${JSON.stringify(issues(sh))} ${agg(rsh)} sel=${selRow(rsh)}\n   W=${JSON.stringify(allWarn(rsh).filter((w) => /기준시가|소형|정비|확인/.test(w)).map((w) => w.slice(0, 200)))}`);
+    const lp = form({ assets: [PLOT(1), { ...MIXED(std), assetId: "asset-m" }], f: se }); const rl = await call(lp);
+    log(`[${lab} z=${z} land-primary] iss=${JSON.stringify(issues(lp))} ${agg(rl)} sel=${selRow(rl)} houses=${JSON.stringify(rl.body?.houses?.map((h: J) => [h.id, h.officialPrice]))}`);
+  }
+}, 55000);

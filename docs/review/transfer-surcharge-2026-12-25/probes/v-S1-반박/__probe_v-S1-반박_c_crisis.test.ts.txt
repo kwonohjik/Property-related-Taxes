@@ -1,0 +1,18 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, MIX, LAND, type J } from "./__probe_v-S1-반박_lib";
+const log = logger("c_crisis");
+const gift = (o: J = {}): J => ({ acquisitionCause: "gift", fixedAcquisitionPrice: "600000000", acquisitionDate: "2011-09-20", donorAcquisitionDate: "1998-04-01", giftDonorRelation: "lineal", giftSameHousehold: "no", giftDonorHouseholdAtGift: "", mixedHousingGiftValueOverride: "400000000", mixedCommercialGiftValueOverride: "200000000", ...o });
+const L = { ...LAND(), assetId: "asset-land1" };
+it("G1-05", async () => {
+  for (const [n, assets] of [
+    ["토지+주택(증여2011)", [L, HOUSE({ ...gift(), assetId: "c-h", assetLabel: "둘째집" })]],
+    ["토지+겸용(증여2011)", [L, MIX({ ...gift(), assetId: "c-m", assetLabel: "둘째겸용" })]],
+    ["토지+겸용(상속2011)", [L, MIX({ ...gift({ acquisitionCause: "inheritance" }), assetId: "c-m", assetLabel: "둘째겸용" })]],
+    ["토지+겸용(매매2011)", [L, MIX({ acquisitionDate: "2011-09-20", assetId: "c-m" })]],
+    ["겸용 첫자산(증여2011)", [MIX({ ...gift() })]],
+    ["겸용 첫자산(증여2011·same)", [MIX({ ...gift({ giftDonorHouseholdAtGift: "same" }) })]],
+  ] as [string, J[]][]) {
+    const f = mk({ assets, n: 1 }); const x = await run(f); const s = sum(x);
+    log(`## ${n} iss=${JSON.stringify(issues(f))}\n  comp=${JSON.stringify(x.body?.companionAssets?.map((c: J) => ({ k: c.assetKind, mu: !!c.mixedUse || c.isMixedUseHouse, cause: c.acquisitionCause, hh: c.giftDonorHouseholdAtGift })))}\n  ${line(s).slice(0, 700)}\n  flags=${JSON.stringify((x.data?.aggregated?.properties ?? []).map((p: J) => [p.propertyId, p.rateSurchargeStatutoryExcluded]))}\n  W=${JSON.stringify((s.w ?? []).filter((w: string) => /세대|위기|취득 경위|2009/.test(w)).map((w: string) => w.slice(0, 260)))}`);
+  }
+}, 60000);

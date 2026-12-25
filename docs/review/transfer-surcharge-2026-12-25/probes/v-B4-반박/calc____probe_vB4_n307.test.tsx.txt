@@ -1,0 +1,47 @@
+import { it, afterEach, vi } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+import { writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { makeHouse } from "./one-house-rulings/harness";
+vi.mock("@/components/ui/law-article-modal", () => ({ LawArticleModal: ({ label }: { label: string }) => <span>{label}</span> }));
+afterEach(cleanup);
+type J = any;
+function form(sellAcq: string, over: J, td = "2026-10-20"): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return { ...f, isOneHousehold: true, transferDate: td, contractTotalPrice: "1100000000",
+    assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: sellAcq, regionCode: "1168010600", standardPriceAtTransfer: "750000000", residenceInputMode: "direct", residencePeriods: [] }],
+    houses: [makeHouse("b", { regionCode: "1171010100", officialPrice: "650000000", acquisitionDate: "2010-11-15", acquisitionOrigin: "general", ...over } as never)], presaleRights: [] } as OneHouseJudgmentFormData;
+}
+it("n307", async () => {
+  const out: string[] = [];
+  const cases: [string, OneHouseJudgmentFormData][] = [
+    ["일반", form("2003-06-01", {})],
+    ["상가토지 원조합원 인가일2007-12-10", form("2003-06-01", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2007-12-10" })],
+    ["상가토지 원조합원 인가일 빈칸", form("2003-06-01", { acquisitionOrigin: "original_member_non_house" })],
+    ["상가토지 원조합원 인가일2009-06-01", form("2003-06-01", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2009-06-01" })],
+    ["양도주택2016취득(경위닫힘) 상가토지 잔존값", form("2016-06-01", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2007-12-10" })],
+    ["양도주택2016취득 일반", form("2016-06-01", {})],
+    ["상가토지 행 2014-02 완공(창 밖)", form("2003-06-01", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2007-12-10", acquisitionDate: "2014-02-01" })],
+  ];
+  for (const [n, f] of cases) {
+    const iss = (validateAllSurchargeSteps as J)(f);
+    const body = buildMultiHouseSurchargeApiBody(f) as J;
+    const res = await POST(new NextRequest("http://localhost/x", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+    const j = await res.json(); const d = j.data;
+    if (!d) { out.push(`${n} st${res.status} ${JSON.stringify(j).slice(0, 300)}`); continue; }
+    const { container } = render(<MultiHouseSurchargeResultView result={d} formHouses={f.houses} formRights={f.presaleRights} sellingStdPrice="750000000" />);
+    const text = container.textContent ?? "";
+    const row = (d.rows?.houses ?? []).find((r: J) => r.id === "b" || r.houseId === "b") ?? d.rows?.houses?.[1];
+    const sent = (body.houses ?? body.property?.houses ?? []).find((h: J) => h.id === "b");
+    out.push([n, `st${res.status}`, `셀「${screen.queryByTestId("surcharge-cell-ifSold-b")?.textContent}」`, `행bar${JSON.stringify(row?.result?.crisisOriginBar ?? null)}`, `행적용${row?.result?.surchargeApplicable}`, `행세율배제${row?.result?.rateSurchargeStatutoryExcluded}`, `행경고${JSON.stringify((row?.result?.warnings ?? []).map((w: string) => w.slice(0, 120)))}`, `민감도${JSON.stringify((row?.sensitivity ?? []).map((s: J) => s.id))}`,
+      `전송{nonHouse:${sent?.originalMemberNonHouse},approval:${sent?.originalMemberApprovalDate},right:${sent?.rightAcquisitionDate},origin:${sent?.acquisitionOrigin}}`, `화면104-0:${text.includes("104-0-")}`, `화면상가를출자:${text.includes("상가를 출자")}`, `⑧${JSON.stringify(iss).slice(0, 200)}`].join(" "));
+    cleanup();
+  }
+  writeFileSync(process.env.VB4_OUT + "/n307.txt", out.join("\n"));
+}, 55000);

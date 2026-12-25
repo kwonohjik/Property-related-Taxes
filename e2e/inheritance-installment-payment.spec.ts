@@ -203,5 +203,48 @@ test.describe("연부연납 일정표 (§71·§72)", () => {
     await expect(table.getByText("2017-09-28")).toBeVisible(); // 회차1 허가일 + 1년
     await expect(card.getByText(/2회차부터 납부기한은 허가일부터 매년/)).toBeVisible();
   });
+
+  test("INST-E2E-7: 가업상속재산 포함 — 공제 없으면 일반분 + 이유, 상증령 §68③ 요건을 갖추면 20년", async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await fillStep0WithChild(page);
+    await addLandAsset(page);
+    await gotoStep4(page);
+    await page.getByRole("button", { name: /납부 방법/ }).click();
+    await page.getByRole("switch", { name: /연부연납 신청/ }).click();
+    await page.getByRole("switch", { name: /가업상속재산 포함/ }).click();
+
+    // 근거 기본값 「가업상속공제를 받음」 — 공제가 없으므로 전액 일반분 + 적용하지 않은 이유
+    await calcAndWaitResult(page);
+    const card = page.getByTestId("installment-schedule-card");
+    await card.getByRole("button", { name: /펼치기/ }).click();
+    await expect(card.getByText(/가업상속공제를 받지 않아/)).toBeVisible();
+    await expect(page.getByTestId("installment-schedule-table").locator("tbody tr")).toHaveCount(7);
+
+    // 입력으로 돌아가 근거를 §68③ 요건으로 — 개인기업, 요건을 모두 입력
+    await page.getByTestId("result-edit-steps").getByRole("button", { name: /공제·세액공제/ }).click();
+    const fields = page.getByTestId("installment-fb-fields");
+    if (!(await fields.isVisible())) await page.getByRole("button", { name: /납부 방법/ }).click();
+    await page.getByTestId("installment-fb-basis-requirements").click();
+    for (const name of [
+      "중소기업 또는 중견기업",
+      "상속개시일 현재 18세 이상",
+      "상속세 신고기한까지 임원으로 취임",
+      "신고기한부터 2년 이내에 대표이사로 취임",
+    ]) {
+      await fields.getByRole("switch", { name }).click();
+    }
+    for (const id of ["installment-fb-managed-since", "installment-fb-ceo-from"]) {
+      await fillDateAndVerify(page, { year: "2015", month: "3", day: "2" }, { scope: page.getByTestId(id) });
+    }
+    await expect(page.getByTestId("installment-fb-requirements-status")).toContainText("요건을 모두 갖췄습니다");
+    await fields.getByRole("textbox", { name: "기업상속재산가액" }).fill("2000000000");
+
+    await calcAndWaitResult(page);
+    await page.getByTestId("installment-schedule-card").getByRole("button", { name: /펼치기/ }).click();
+    const table = page.getByTestId("installment-schedule-table");
+    await expect(table.getByText("가업", { exact: true })).toHaveCount(21); // 0~20회
+    await expect(page.getByText(/상증령 §68③ 요건을 모두 갖춘 것으로 보고/)).toBeVisible();
+  });
 });
 

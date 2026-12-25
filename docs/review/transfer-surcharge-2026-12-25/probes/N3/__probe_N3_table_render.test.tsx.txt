@@ -1,0 +1,36 @@
+import { describe, it, afterEach, vi } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { makeHouse } from "./one-house-rulings/harness";
+vi.mock("@/components/ui/law-article-modal", () => ({ LawArticleModal: ({ label }: { label: string }) => <span>{label}</span> }));
+afterEach(cleanup);
+const G = "1168010100";
+function form(sellAcq: string, over: Record<string, unknown>): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return { ...f, isOneHousehold: true, transferDate: "2026-11-02", contractTotalPrice: "900000000",
+    assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: sellAcq, regionCode: G, standardPriceAtTransfer: "700000000", residenceInputMode: "direct", residencePeriods: [] }],
+    houses: [makeHouse("a", { regionCode: "1165010100", officialPrice: "800000000", acquisitionDate: "2011-06-01", acquisitionOrigin: "general", ...over } as never)], presaleRights: [] } as OneHouseJudgmentFormData;
+}
+describe("N3 table", () => {
+  it("row", async () => {
+    const cases: [string, OneHouseJudgmentFormData][] = [
+      ["general", form("2005-01-01", {})],
+      ["non_house approval 2008 (open)", form("2005-01-01", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2008-05-01" })],
+      ["inherited same household 2011", form("2005-01-01", { isInherited: true, inheritedDate: "2011-06-01", decedentSameHouseholdAtInheritance: true, inheritedDecedentSameHousehold: "yes" })],
+    ];
+    for (const [n, f] of cases) {
+      const res = await POST(new NextRequest("http://localhost/x", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)) }));
+      const j = await res.json(); const d = j.data;
+      if (!d) { console.log(JSON.stringify({ n, status: res.status, e: JSON.stringify(j).slice(0, 300) })); continue; }
+      const { container } = render(<MultiHouseSurchargeResultView result={d} formHouses={f.houses} formRights={f.presaleRights} sellingStdPrice="700000000" />);
+      const text = container.textContent ?? "";
+      console.log(JSON.stringify({ n, status: res.status, cell: screen.queryByTestId("surcharge-cell-ifSold-a")?.textContent, bar: d.rows?.houses?.[1]?.result?.crisisOriginBar, wInJson: d.rows?.houses?.[1]?.result?.warnings?.length, pageHas1040: text.includes("104-0-"), pageHasSangga: text.includes("상가를 출자") }));
+      cleanup();
+    }
+  }, 55_000);
+});

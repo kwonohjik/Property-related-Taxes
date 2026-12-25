@@ -1,0 +1,12 @@
+import json,sys,re,html
+for f in sys.argv[1:]:
+    d=json.load(open(f))['data']['ASIQTB002PR01']['dcmDVO']
+    def c(s):
+        s=s or ''
+        s=re.sub(r'<(script|style)[^>]*>.*?</\1>','',s,flags=re.S|re.I)
+        s=re.sub(r'<br\s*/?>|</(p|div|tr|li)>','\n',s,flags=re.I)
+        s=re.sub(r'<[^>]+>','',s); s=html.unescape(s)
+        return re.sub(r'\n\s*\n+','\n',re.sub(r'[ \t\xa0]+',' ',s)).strip()
+    print('=====',d.get('ntstDcmDscmCntn'),d.get('ntstDcmTtl'),d.get('ntstDcmRgtDt'))
+    print('[요지]',c(d.get('ntstDcmGistCntn')))
+    print('[본문]',c(d.get('ntstDcmCntn'))[:int(3500)])

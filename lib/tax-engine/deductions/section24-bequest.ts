@@ -16,7 +16,6 @@ import { computeDebtByHeirWithFuneralCap } from "../inheritance-allocation-deduc
 import { computeExemptByHeir } from "../inheritance-allocation-deductions";
 import { computePresumedByHeir } from "../inheritance-allocation-deductions";
 import { computeLegalShares } from "../inheritance-legal-share";
-import { isRealHeir } from "../inheritance-legal-share";
 import { nextRankHeirIds } from "../inheritance-legal-share";
 import { statutoryHeirIds } from "../inheritance-legal-share";
 import { allocationDebtItems } from "../inheritance-tax-estate-steps";
@@ -37,8 +36,6 @@ export interface BequestAmounts {
   nonHeirGross: number;
   /** §24 2호 — 상속포기로 상속인이 된 다음 순위가 받은 재산(추정상속재산 포함 — 상증법 §15① 「상속받은 것으로 추정」) */
   nextRankForLimit: number;
-  /** nonHeirForLimit 중 뒤 순위 친족 카드 몫 — 앞 순위의 「상속포기」를 켜지 않고 2호 금액만 넣은 배분(⑧은 2호가 이 몫 이상일 때만 받는다) */
-  lowerRankForLimit: number;
   /** nonHeirForLimit 중 세대생략 수유자(손자녀) 몫 */
   grandchildForLimit: number;
   /** 배우자 아닌 상속인이 받은 재산(아무것도 빼지 않은 금액) */
@@ -88,7 +85,6 @@ export function computeBequestAmounts(
     nonHeirForLimit: sum(nonHeirs.map((h) => h.id), forLimit),
     nonHeirGross: sum(nonHeirs.map((h) => h.id), (id) => received.get(id) ?? 0),
     nextRankForLimit: sum(nextRankHeirIds(input.heirs), (id) => net(id, (debts.funeralByHeir.get(id) ?? 0) - (presumed.get(id) ?? 0))),
-    lowerRankForLimit: sum(nonHeirs.filter(isRealHeir).map((h) => h.id), forLimit),
     grandchildForLimit: sum(nonHeirs.filter((h) => h.isGenerationSkipBeneficiary).map((h) => h.id), forLimit),
     bloodHeirGross: sum([...statutory].filter((id) => !spouseIds.has(id)), (id) => received.get(id) ?? 0),
   };
@@ -108,12 +104,8 @@ export function resolveSection24Amounts(
   auto: BequestAmounts,
   typed: { legatee?: number; heirWaiver?: number },
 ): Section24Amounts {
-  // 2호를 직접 입력하면 같은 재산을 1호에서 다시 빼지 않는다. 뒤 순위 친족에게 배분한 몫은 2호에 든 것이고(⑧의 통과 조건),
-  //   나머지가 상속인이 받은 재산보다 크면 넘는 부분은 수유자 카드로 넣은 손자녀 몫이다.
-  const waiver = typed.heirWaiver ?? 0;
-  const lowerRank = Math.min(auto.lowerRankForLimit, waiver);
-  const grandchild = Math.min(auto.grandchildForLimit, Math.max(0, waiver - lowerRank - auto.bloodHeirGross));
-  const overlap = lowerRank + grandchild;
+  // 2호를 직접 입력하면 같은 재산을 1호에서 다시 빼지 않는다. 상속인이 받은 재산보다 크면 넘는 부분은 수유자 카드로 넣은 손자녀 몫이다.
+  const overlap = Math.min(auto.grandchildForLimit, Math.max(0, (typed.heirWaiver ?? 0) - auto.bloodHeirGross));
   return {
     legateeForSpouse: typed.legatee ?? auto.nonHeirForSpouse,
     legateeForLimit: typed.legatee ?? auto.nonHeirForLimit - overlap,

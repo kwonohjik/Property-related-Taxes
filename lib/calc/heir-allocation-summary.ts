@@ -107,12 +107,6 @@ export interface SummaryTableData {
   negativeNetShareDistributed: boolean;
   /** 나눠 받은 사람 중 영리법인이 있는지 — 유증 몫(다목)이 양수인 영리법인. 넘는 쪽이거나 사전증여만 받은 영리법인은 아니다 */
   negativeNetShareToCorporate: boolean;
-  /** 재산·채무를 배분했지만 배부에 들어가지 않은 사람(엔진 echo nonPayerAllocatedHeirIds) — 고지용. 없거나 옛 이력이면 빈 배열 */
-  nonPayerAllocatedLabels: string[];
-  /** 그중 「기타」 카드가 있는지 — 손자녀면 세대생략 할증 칸이 없어 할증이 빠진다(대습상속인은 할증 대상이 아니다) */
-  nonPayerAllocatedMayBeGrandchild: boolean;
-  /** 그중 사전증여도 받은 사람이 있는지 — §28 증여세액공제가 상속인 한도가 아니라 상속인 외의 자 한도로 계산돼 결정세액이 달라질 수 있다 */
-  nonPayerAllocatedHasPriorGift: boolean;
 }
 
 /**
@@ -687,15 +681,5 @@ export function buildSummaryTable(
       const p = isForProfitCorporate(h) ? get(h.id) : undefined;
       return p !== undefined && p.taxableValueShare > p.priorGiftAmount;
     }),
-    nonPayerAllocatedLabels: (result.heirAllocationResult?.nonPayerAllocatedHeirIds ?? []).map((id) => labelOf(id, heirs)),
-    nonPayerAllocatedMayBeGrandchild: heirs.some(
-      (h) =>
-        h.relation === "other" &&
-        h.substituteGroupId == null &&
-        (result.heirAllocationResult?.nonPayerAllocatedHeirIds ?? []).includes(h.id),
-    ),
-    nonPayerAllocatedHasPriorGift: (result.heirAllocationResult?.nonPayerAllocatedHeirIds ?? []).some(
-      (id) => (get(id)?.priorGiftAmount ?? 0) > 0,
-    ),
   };
 }

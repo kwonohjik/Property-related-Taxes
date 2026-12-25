@@ -1,0 +1,3 @@
+L04 (transfer-tax-amendment.ts:338 조건에서 'original === 10%' 제거) — 선정 23파일: Test Files 23 passed · Tests 372 passed · mark: found 1 ×3
+X14 (transfer-tax-mixed-use-totals.ts:332 지방 후단 MAX 제거) — 선정 98파일: Test Files 98 passed · Tests 1662 passed · mark: found 1 ×3
+자체 시료(d_mixed): 기준 지방 31,623,584 → 뮤턴트 29,029,584 (국세 316,235,849 불변)

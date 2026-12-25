@@ -14,7 +14,7 @@
 // 계획 인가일 전 6개월부터 준공일 후 6개월까지 계속하여 임대한 것으로 본다」로 재개발 아파트가
 // §97의3 대상임을 **전제**한다.
 //
-// ⚠️ **§155⑳ 경로와 겸용 §98의2는 세액에 반영하지 않는다**(겸용 §97의3·§97의4는 2026-12-25부터 주택부분에 적용). 이 anchor가 고정하는 것은
+// ⚠️ **§155⑳ 경로는 세액에 반영하지 않는다**(겸용은 2026-12-25부터 주택부분에 적용). 이 anchor가 고정하는 것은
 // **침묵이 사라졌다**(경고가 남는다)는 사실이다.
 //
 // ## CB-05 — 겸용 경로가 `calcReductions` 15번 인자(시한 기준일)를 빠뜨렸다
@@ -67,24 +67,14 @@ function mixed(over: Partial<MixedUseAssetInput> = {}) {
 }
 
 describe("CB-02 겸용주택 — LTHD 특례", () => {
-  // §97의3·§97의4는 2026-12-25부터 주택부분에 적용한다(`mixed-use-rental-97-3-lthd.anchor.test.tsx`). 고지는 계산하지 않는 §98의2에만 남는다.
-  const UNSOLD_98_2 = [{ type: "unsold_98_2" }] as unknown as MixedUseAssetInput["reductions"];
+  // §97의3·§97의4·§98의2 모두 2026-12-25부터 주택부분에 적용한다(`mixed-use-rental-97-3-lthd` · `mixed-use-unsold-98-2-lthd` anchor) — 미반영 고지가 없다.
+  const NOT_APPLIED = "장기보유특별공제 특례 — 조특법";
 
-  it("CB-02-M1: §98의2 선택 시 경고가 남는다 · §97의3에는 없다", () => {
-    const of = (reductions: MixedUseAssetInput["reductions"]) => mixed({ reductions }).warnings.filter((w) => w.includes("장기보유특별공제 특례"));
-    expect(of(UNSOLD_98_2)).toHaveLength(1);
-    expect(of(UNSOLD_98_2)[0]).toContain("§98의2");
-    expect(of([RENTAL_97_3] as MixedUseAssetInput["reductions"])).toHaveLength(0);
-  });
-
-  it("CB-02-M2 대조군: 미선택이면 경고가 없다 (구별력)", () => {
-    expect(mixed().warnings.some((w) => w.includes("장기보유특별공제 특례"))).toBe(false);
-  });
-
-  it("CB-02-M3: 차감형 고지와 «별개» 문구다 (두 축이 섞이지 않는다)", () => {
-    const r = mixed({ reductions: UNSOLD_98_2 });
-    expect(r.warnings.filter((w) => w.includes("장기보유특별공제 특례"))).toHaveLength(1);
-    expect(r.warnings.filter((w) => w.includes("소득금액 차감형"))).toHaveLength(0);
+  it("CB-02-M1: 세 조문 모두 「미반영」 고지가 없다", () => {
+    for (const r of [RENTAL_97_3, { type: "rental_97_4" }, { type: "unsold_98_2" }]) {
+      const w = mixed({ reductions: [r] as unknown as MixedUseAssetInput["reductions"] }).warnings;
+      expect(w.some((x) => x.includes(NOT_APPLIED) || x.includes("소득금액 차감형")), r.type).toBe(false);
+    }
   });
 });
 

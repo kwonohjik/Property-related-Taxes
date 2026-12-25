@@ -1,0 +1,21 @@
+// @vitest-environment jsdom
+/** 관찰 7 — 지축동(4128110900): 질문 문구 + 지구 안/밖/미선택별 2주택 중과 (계산기 ⑧→④→⑫→⑭) · 장항동·대화동 짝 */
+import { afterEach, it, vi } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { DesignatedDistrictQuestion } from "@/components/calc/transfer/DesignatedDistrictQuestion";
+import { regulatedAddressAssumptions } from "@/lib/calc/effective-regulated-at-acquisition";
+import { calcForm, runCalc, calcIssues, cs, other, logger } from "./__probe_X2S4_lib2";
+afterEach(cleanup);
+const log = logger("o7_jichuk");
+const P: [string, string][] = [["덕양구 지축동", "4128110900"], ["덕양구 원흥동", "4128110400"], ["일산동구 장항동", "4128510400"], ["일산서구 대화동", "4128710400"]];
+it("질문", () => { for (const [n, c] of P) { const { container } = render(<DesignatedDistrictQuestion regionCode={c} value={undefined} onChange={vi.fn()} idSuffix="x" />); log(`[질문 ${n}] ${container.textContent}`); cleanup(); } });
+it("세액", async () => {
+  for (const [n, c] of P) for (const inD of [undefined, true, false]) {
+    const f = calcForm({ td: "2020-02-25", houses: [other("o1", { acquisitionDate: "2008-07-01", regionCode: "1165010700" })], price: "750000000", form: { isRegulatedArea: false, isRegulatedAreaTouched: false },
+      asset: { acquisitionDate: "2014-03-14", fixedAcquisitionPrice: "420000000", standardPriceAtTransfer: "480000000", regionCode: c, regionInDesignatedDistrict: inD, addressJibun: `경기도 고양시 ${n} 700` } });
+    const x = await runCalc(f);
+    log(`[${n} 지구=${inD ?? "미선택"}] ⑧=${JSON.stringify(calcIssues(f))} body.isReg=${x.body?.isRegulatedArea} inD=${x.body?.regionInDesignatedDistrict} ${cs(x).slice(0, 900)} 화면판정=${JSON.stringify(regulatedAddressAssumptions(f).map((r: { which: string; isRegulated: boolean; confidence: string; basis: string }) => [r.which, r.isRegulated, r.confidence, r.basis]))}`);
+  }
+}, 60000);

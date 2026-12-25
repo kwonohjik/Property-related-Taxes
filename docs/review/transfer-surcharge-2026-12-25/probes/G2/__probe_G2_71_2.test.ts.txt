@@ -1,0 +1,11 @@
+import { it } from "vitest";
+import { HOUSE, mk, run, issues, line, other, logger } from "./__probe_G2_lib";
+it("조특법 71의2 — 통합특별시 자치구", async () => {
+  const log = logger("71_2");
+  for (const [n, code] of [["광주 동구(통합)", "1221010100"], ["광주 광산구(통합)", "1233010100"], ["광주 동구(구 코드)", "2911010100"], ["대전 동구", "3011010100"], ["해남군(통합)", "1279025000"]] as [string, string][])
+    for (const [sn, s] of [["손대지 않음", {}], ["켬+라목", { isPopulationDeclineArea: true, populationAreaType: "interest" }], ["켬+다목", { isPopulationDeclineArea: true, populationAreaType: "decline" }]] as [string, object][]) {
+      const f = mk({ asset: HOUSE({ regionCode: "1168010600", acquisitionDate: "2015-01-01", residencePeriodMonthsAsset: "60", fixedAcquisitionPrice: "500000000", actualSalePrice: "1200000000", addressJibun: "서울특별시 강남구 역삼동 1" }), td: "2029-10-10",
+        houses: [other("h2", { regionCode: code, region: code.startsWith("1279") ? "non_capital" : "capital", acquisitionDate: "2026-08-01", officialPrice: "320000000", acquisitionOfficialPrice: "300000000", ...s })] });
+      const x = await run(f); log(`${n} ${sn}: ${line(x)} iss=${JSON.stringify(issues(f))} W=${JSON.stringify((x.notices ?? []).map((q: string) => q.slice(0, 140)))}`);
+    }
+}, 60000);

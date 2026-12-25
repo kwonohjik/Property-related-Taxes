@@ -1,0 +1,62 @@
+[mix td=2026-07-01 land=2025-01-15] iss=[] mode=mixed-use tax=621133968 total=683247364 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr=
+  rateParts=null
+  hp={"lt":542168674,"bt":542168675,"la":166666666,"ba":2,"inc":917670681} W=[]
+  [plain house same amounts] iss=[] mode=single tax=523955780 total=576351358 addon=0.2 rate=0.62 ltdH=0 | n=2 type=undefined app=undefined susp=undefined xr= clauses=[{"kind":"land","rateClause":"104-1-2","surchargeShortTermClause":"104-7-1","taxed":true},{"kind":"building","rateClause":"104-7-1","taxed":true}] steps=[["산출세액","과세표준 915,170,681 × 세율 62% (+중과 20%) (파트별 세율(소득세법 §104⑤2호): 토지 60% 225,301,204 + 건물 62% 298,654,576 (합산 누진세액 348,431,686과 비교한 큰 세액))",523955780]]
+  [mix+land bundle] mode=bundled calc=621133968 total=683247364 method=groups
+   mu-house-land#primary rg=short_term gain=375502008 ltd=0 inc=375502008 rate=0.6 add=undefined st=undefined red=0
+   mu-house-bld#primary rg=short_term gain=542168673 ltd=0 inc=542168673 rate=0.6 add=undefined st=undefined red=0
+   mu-comm-land#primary rg=short_term gain=187751003 ltd=0 inc=187751003 rate=0.4 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=-5421684 ltd=0 inc=-5421684 rate=0.06 add=undefined st=undefined red=0
+   asset-1798168282616-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+[mix td=2026-07-01 land=2025-09-20] iss=[] mode=mixed-use tax=730883969 total=803972365 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr=
+  rateParts=null
+  hp={"lt":542168674,"bt":542168675,"la":166666666,"ba":2,"inc":917670681} W=[]
+  [plain house same amounts] iss=[] mode=single tax=561305981 total=617436579 addon=0.2 rate=0.7 ltdH=0 | n=2 type=undefined app=undefined susp=undefined xr= clauses=[{"kind":"land","rateClause":"104-1-3","surchargeShortTermClause":"104-7-1","taxed":true},{"kind":"building","rateClause":"104-7-1","taxed":true}] steps=[["산출세액","과세표준 915,170,681 × 세율 70% (+중과 20%) (파트별 세율(소득세법 §104⑤2호): 토지 70% 261,101,405 + 건물 62% 300,204,576 (합산 누진세액 348,431,686과 비교한 큰 세액))",561305981]]
+  [mix+land bundle] mode=bundled calc=730883969 total=803972365 method=groups
+   mu-house-land#primary rg=short_term gain=375502008 ltd=0 inc=375502008 rate=0.7 add=undefined st=undefined red=0
+   mu-house-bld#primary rg=short_term gain=542168673 ltd=0 inc=542168673 rate=0.7 add=undefined st=undefined red=0
+   mu-comm-land#primary rg=short_term gain=187751003 ltd=0 inc=187751003 rate=0.5 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=-5421684 ltd=0 inc=-5421684 rate=0.06 add=undefined st=undefined red=0
+   asset-1798168282687-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+[mix td=2026-04-20 land=2025-01-15] iss=[] mode=mixed-use tax=523575382 total=575932920 addon=undefined rate=undefined ltdH=162650601 | n=2 type=multi_house_2 app=false susp=true xr=
+  rateParts=null
+  hp={"lt":542168674,"bt":542168675,"la":166666666,"ba":2,"inc":755020080} W=[]
+  [plain house same amounts] iss=[] mode=single tax=349668432 total=384635275 addon=undefined rate=0.6 ltdH=162650601 | n=2 type=undefined app=undefined susp=undefined xr= clauses=[{"kind":"land","rateClause":"104-1-2","taxed":true},{"kind":"building","rateClause":"104-1-1","taxed":true}] steps=[["산출세액","과세표준 752,520,080 × 세율 60% (파트별 세율(소득세법 §104⑤2호): 토지 60% 223,801,204 + 건물 40% 125,867,228 (합산 누진세액 280,118,433과 비교한 큰 세액))",349668432]]
+  [mix+land bundle] mode=bundled calc=523575382 total=575932920 method=groups
+   mu-house-land#primary rg=short_term gain=375502008 ltd=0 inc=375502008 rate=0.6 add=undefined st=undefined red=0
+   mu-house-bld#primary rg=short_term gain=542168673 ltd=162650601 inc=379518072 rate=0.6 add=undefined st=undefined red=0
+   mu-comm-land#primary rg=short_term gain=187751003 ltd=0 inc=187751003 rate=0.4 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=-5421684 ltd=0 inc=-5421684 rate=0.06 add=undefined st=undefined red=0
+   asset-1798168282719-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+[mix td=2026-07-01 land=2023-01-15] iss=[] mode=mixed-use tax=576530240 total=634183264 addon=0.2 rate=undefined ltdH=0 | n=2 type=multi_house_2 app=true susp=false xr=
+  rateParts=null
+  hp={"lt":542168674,"bt":542168675,"la":166666666,"ba":2,"inc":917670681} W=[]
+  [plain house same amounts] iss=[] mode=single tax=531465822 total=584612404 addon=0.2 rate=0.62 ltdH=0 | n=2 type=undefined app=undefined susp=undefined xr= clauses=[{"kind":"land","rateClause":"104-7-1","taxed":true},{"kind":"building","rateClause":"104-7-1","taxed":true}] steps=[["산출세액","과세표준 915,170,681 × 세율 62% (+중과 20%) (파트별 세율(소득세법 §104⑤2호): 토지 60% 218,064,769 + 건물 62% 313,401,053 (합산 누진세액 348,431,686과 비교한 큰 세액))",531465822]]
+  [mix+land bundle] mode=bundled calc=576530240 total=634183264 method=groups
+   mu-house-land#primary rg=multi_house_surcharge gain=375502008 ltd=0 inc=375502008 rate=0.6 add=0.2 st=undefined red=0
+   mu-house-bld#primary rg=multi_house_surcharge gain=542168673 ltd=0 inc=542168673 rate=0.62 add=0.2 st=undefined red=0
+   mu-comm-land#primary rg=progressive gain=187751003 ltd=11265060 inc=176485943 rate=0.38 add=undefined st=undefined red=0
+   mu-comm-bld#primary rg=progressive gain=-5421684 ltd=0 inc=-5421684 rate=0.06 add=undefined st=undefined red=0
+   asset-1798168282745-2 rg=progressive gain=0 ltd=0 inc=0 rate=0.06 add=undefined st=undefined red=0
+[plain+land acq=2024-07-01] iss=[] mode=bundled calc=294920000 total=324412000 method=groups
+   primary rg=multi_house_surcharge gain=500000000 ltd=0 inc=500000000 rate=0.6 add=0.2 st=undefined red=0
+   asset-1798168282765-2 rg=progressive gain=150000000 ltd=42000000 inc=108000000 rate=0.35 add=undefined st=undefined red=0 groupTaxes=[{"group":"multi_house_surcharge","assetIds":["primary"],"groupGrossGain":500000000,"groupGrossLoss":0,"groupIncomeAmount":500000000,"groupBasicDeduction":2500000,"groupTaxBase":497500000,"groupCalculatedTax":272560000,"appliedRate":0.6,"surchargeRate":0.2,"progressiveDeduction":25940000},{"group":"progressive","assetIds":["asset-1798168282765-2"],"groupGrossGain":108000000,"groupGrossLoss":0,"groupIncomeAmount":108000000,"groupBasicDeduction":0,"groupTaxBase":108000000,"groupCalculatedTax":2236
+   [single] mode=single tax=272560000 total=299816000 addon=0.2 rate=0.6 ltdH=0 | n=2 type=undefined app=undefined susp=undefined xr= note=
+[plain+land acq=2024-07-02] iss=[] mode=bundled calc=294920000 total=324412000 method=groups
+   primary rg=short_term gain=500000000 ltd=0 inc=500000000 rate=0.6 add=0.2 st=undefined red=0
+   asset-1798168282778-2 rg=progressive gain=150000000 ltd=42000000 inc=108000000 rate=0.35 add=undefined st=undefined red=0 groupTaxes=[{"group":"short_term","assetIds":["primary"],"groupGrossGain":500000000,"groupGrossLoss":0,"groupIncomeAmount":500000000,"groupBasicDeduction":2500000,"groupTaxBase":497500000,"groupCalculatedTax":272560000,"appliedRate":0.6,"progressiveDeduction":0},{"group":"progressive","assetIds":["asset-1798168282778-2"],"groupGrossGain":108000000,"groupGrossLoss":0,"groupIncomeAmount":108000000,"groupBasicDeduction":0,"groupTaxBase":108000000,"groupCalculatedTax":22360000,"appliedRate":0.35,"surchargeRate
+   [single] mode=single tax=272560000 total=299816000 addon=0.2 rate=0.6 ltdH=0 | n=2 type=undefined app=undefined susp=undefined xr= note=
+[plain+land acq=2024-07-03] iss=[] mode=bundled calc=320860000 total=352946000 method=groups
+   primary rg=short_term gain=500000000 ltd=0 inc=500000000 rate=0.6 add=undefined st=undefined red=0
+   asset-1798168282789-2 rg=progressive gain=150000000 ltd=42000000 inc=108000000 rate=0.35 add=undefined st=undefined red=0 groupTaxes=[{"group":"short_term","assetIds":["primary"],"groupGrossGain":500000000,"groupGrossLoss":0,"groupIncomeAmount":500000000,"groupBasicDeduction":2500000,"groupTaxBase":497500000,"groupCalculatedTax":298500000,"appliedRate":0.6,"progressiveDeduction":0},{"group":"progressive","assetIds":["asset-1798168282789-2"],"groupGrossGain":108000000,"groupGrossLoss":0,"groupIncomeAmount":108000000,"groupBasicDeduction":0,"groupTaxBase":108000000,"groupCalculatedTax":22360000,"appliedRate":0.35,"surchargeRate
+   [single] mode=single tax=298500000 total=328350000 addon=undefined rate=0.6 ltdH=0 | n=2 type=undefined app=undefined susp=undefined xr= note=보유기간 2년 미만 특례세율 적용
+[block 완공2025-02-10+기존2014 td=2026-05-08] iss=[] mode=single tax=298500000 total=328350000 addon=undefined rate=0.6 ltdH=0 | n=2 type=undefined app=undefined susp=undefined xr= note=보유기간 2년 미만 특례세율 적용 hs={"kind":"original_member_house","startDate":"2014-04-01T00:00:00.000Z","rowAcquisitionDate":"2025-02-10T00:00:00.000Z","provision":"12의2"} sel=[{"a":"2025-02-10","o":"2014-04-01"}]
+  W=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2015-07-01, 처분기한 2018-07-02, 양도(예정)일 2026-05-08) — 역상 말일 2018-07-01이 토요일·공휴일이라 기한이 2018-07-02까지 늘어났습니다(국세기본법 §4 → 민법 "]
+[no-origin 2025-02-10 td=2026-05-08] iss=[] mode=single tax=298500000 total=328350000 addon=undefined rate=0.6 ltdH=0 | n=2 type=undefined app=undefined susp=undefined xr= note=보유기간 2년 미만 특례세율 적용 hs=null sel=[{"a":"2025-02-10"}]
+  W=[]
+[model1 취득일=2014 td=2026-05-08] iss=[] mode=single tax=125060000 total=137566000 addon=undefined rate=0.4 ltdH=120000000 | n=2 type=undefined app=undefined susp=undefined xr= note= hs={"kind":"original_member_house","startDate":"2014-04-01T00:00:00.000Z","rowAcquisitionDate":"2014-04-01T00:00:00.000Z","provision":"12의2"} sel=[{"a":"2014-04-01","o":"2014-04-01"}]
+  W=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2015-07-01, 처분기한 2018-07-02, 양도(예정)일 2026-05-08) — 역상 말일 2018-07-01이 토요일·공휴일이라 기한이 2018-07-02까지 늘어났습니다(국세기본법 §4 → 민법 "]
+[block td=2026-07-01] iss=[] mode=single tax=298500000 total=328350000 addon=undefined rate=0.6 ltdH=0 | n=2 type=undefined app=undefined susp=undefined xr= note=보유기간 2년 미만 특례세율 적용 hs={"kind":"original_member_house","startDate":"2014-04-01T00:00:00.000Z","rowAcquisitionDate":"2025-02-10T00:00:00.000Z","provision":"12의2"} sel=[{"a":"2025-02-10","o":"2014-04-01"}]
+  W=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2015-07-01, 처분기한 2018-07-02, 양도(예정)일 2026-07-01) — 역상 말일 2018-07-01이 토요일·공휴일이라 기한이 2018-07-02까지 늘어났습니다(국세기본법 §4 → 민법 "]
+[model1 td=2026-07-01] iss=[] mode=single tax=272560000 total=299816000 addon=0.2 rate=0.6 ltdH=0 | n=2 type=undefined app=undefined susp=undefined xr= note= hs={"kind":"original_member_house","startDate":"2014-04-01T00:00:00.000Z","rowAcquisitionDate":"2014-04-01T00:00:00.000Z","provision":"12의2"} sel=[{"a":"2014-04-01","o":"2014-04-01"}]
+  W=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2015-07-01, 처분기한 2018-07-02, 양도(예정)일 2026-07-01) — 역상 말일 2018-07-01이 토요일·공휴일이라 기한이 2018-07-02까지 늘어났습니다(국세기본법 §4 → 민법 "]

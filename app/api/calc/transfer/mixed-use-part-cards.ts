@@ -116,7 +116,7 @@ export function buildMixedUsePartCards(
   const r = calcMixedUseTransferTax(partTransferPrice, transferDate, mixedAsset, rates);
   if (r.burdenedGift) onBgDetail?.(r.burdenedGift);
   if (r.nonBusinessLandPart) onNblDeemNotices?.(mixedNblDeemNotices(mixedAsset, transferDate));
-  if (r.rental97Notice) onNblDeemNotices?.([r.rental97Notice]); // 조특법 §97의3·§97의4 미반영 사유 — 같은 sink(자산명 접두)
+  if (r.lthdSpecialNotices) onNblDeemNotices?.(r.lthdSpecialNotices); // 조특법 §97의3·§97의4·§98의2 주택분 장특 특례 고지 — 같은 sink(자산명 접두)
   if (r.rentalResidenceNotices) onRentalNotices?.(r.rentalResidenceNotices);
   /**
    * 2022.1.1. 전 양도는 엔진이 전부 0인 거부 결과를 낸다. 단건은 그 결과를 그대로 보여 주지만 여기서는 0인 파트 카드가 합산에 섞여
@@ -528,7 +528,9 @@ export function buildMixedUsePartCards(
           : undefined;
       return { rental97HouseUnit: { buildingAcquisitionDate: bldAcqDate, landAcquisitionDate: landAcqDate, ...(comparison ? { comparison } : {}) } };
     }
-    return c.reductions?.some((x) => RENTAL_97_LTHD_IDS.has(x.type)) ? { reductions: c.reductions.filter((x) => !RENTAL_97_LTHD_IDS.has(x.type)) } : {};
+    // §98의2도 주택부분에만 붙는다 — 주택 카드가 된 상가 카드에서 뺀다. 주택 카드는 일반 엔진이 스스로 판정한다(파트별 공제라 주택 단위 값이 필요 없다).
+    const drop = (type: string) => RENTAL_97_LTHD_IDS.has(type) || (!isHousePart && type === "unsold_98_2");
+    return c.reductions?.some((x) => drop(x.type)) ? { reductions: c.reductions.filter((x) => !drop(x.type)) } : {};
   };
   return cards.map((c) => {
     if (c.propertyType !== "housing") return c;

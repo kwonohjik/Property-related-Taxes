@@ -1,0 +1,26 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/transfer-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, issues, mixedView, singleView, multi, multiView, asset, bundledView, log, around, type J } from "./__probe_U1_lib";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+const MIXED: J = { isMixedUseHouse: true, mixedCommercialBaseArea: "99999", residentialFloorArea: "100", nonResidentialFloorArea: "60", mixedUseTotalLandArea: "200", buildingFootprintArea: "100", mixedTransferHousingPrice: "600000000", mixedTransferLandPricePerSqm: "5000000", mixedTransferCommercialBuildingPrice: "100000000", mixedAcqHousingPrice: "300000000", mixedAcqLandPricePerSqm: "2500000", mixedAcqCommercialBuildingPrice: "50000000", mixedAcqHousingBuildingStdPrice: "50000000", mixedTransferHousingBuildingStdPrice: "100000000", mixedIsMetropolitanArea: true, mixedUseBuildingUnit: "dong" };
+const CO: J = { acquisitionCause: "carryover_gift", carryover: { ...CARRYOVER_DEFAULTS, giftRegistryDate: "2020-06-01", donorAcquisitionDate: "2014-01-01", donorAcquisitionPrice: "300000000", useEstimatedAcquisition: false, giftTaxAmount: "60000000", giftDateValuation: "600000000", donorRelation: "spouse", donorSameHousehold: "no" } };
+const KW = /중과|유예|완화|단기세율|2009/;
+it("겸용·이월과세", async () => {
+  for (const [k, o] of Object.entries({ "위기취득 2010": { n: 2, asset: { acquisitionDate: "2010-06-01" } }, "완화 2027": { n: 2, form: { transferDate: "2027-06-01" }, asset: { surchargeReliefHouse: "yes" } }, "보유 1~2년": { n: 2, asset: { acquisitionDate: "2025-03-10", fixedAcquisitionPrice: "300000000" } } } as Record<string, J>)) {
+    const f = mk({ ...o, asset: { ...MIXED, ...(o.asset ?? {}) } }); const s = await run(f); const m = s.r?.multiHouseSurcharge;
+    log("\n#### 겸용", k, "⑧", issues(f).join("|").slice(0, 200), s.err ?? JSON.stringify({ tax: s.r.total.transferTax, addon: s.r.total.surchargeAddon, crisis: m?.rateSurchargeStatutoryExcluded, st: m?.surchargeType, w: (s.r.warnings ?? []).map((x: string) => x.slice(0, 80)) }));
+    if (!s.err) around(mixedView(s, f), KW, 70).forEach((x) => log("  -", x));
+  }
+  for (const [k, d] of [["이월과세 중과", "2026-09-18"], ["이월과세 유예", "2026-05-09"]]) {
+    const f = mk({ n: 2, asset: CO, form: { transferDate: d } }); const s = await run(f); const r = s.r;
+    log("\n#### 단건", k, "⑧", issues(f).join("|").slice(0, 300), s.err ?? JSON.stringify({ tax: r.calculatedTax, rate: r.appliedRate, st: r.surchargeType, sus: r.isSurchargeSuspended, co: r.carryoverTaxationDetail && JSON.stringify(r.carryoverTaxationDetail).slice(0, 400) }));
+    if (!s.err) around(singleView(s, f), KW, 55).slice(0, 14).forEach((x) => log("  -", x));
+  }
+  const mf = [mk({ n: 2, asset: { acquisitionDate: "2025-03-10", fixedAcquisitionPrice: "300000000" } })]; const m = await multi(mf);
+  log("\n#### 다건 1~2년 중과 이김", m.err ?? m.r.calculatedTax); if (!m.err) around(multiView(m), /특례세율/, 70).forEach((x) => log("   *", x));
+  const bf = mk({ n: 2, form: { contractTotalPrice: "1500000000" }, assets: [asset(1, { acquisitionDate: "2025-03-10", fixedAcquisitionPrice: "300000000" }), asset(2, { assetKind: "land", landNature: "standalone", acquisitionDate: "2015-01-01", fixedAcquisitionPrice: "300000000", actualSalePrice: "500000000" })] });
+  const b = await run(bf); log("\n#### 함께 1~2년 중과 이김", b.err ?? b.r.calculatedTax); if (!b.err) around(bundledView(b, bf), /특례세율/, 70).forEach((x) => log("   *", x));
+  expect(1).toBe(1);
+}, 60000);

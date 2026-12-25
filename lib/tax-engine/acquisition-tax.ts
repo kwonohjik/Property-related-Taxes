@@ -296,13 +296,12 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   // 7호나목만 밀어내고 5호를 밀어내지 않는다. §13의2도 적용하지 않는다(`acquisition-surcharge/co-ownership-split.ts`).
   const isCoSplitStandardRate = input.specialRateType === "co_ownership_split"
     && !(effectiveInput.acquisitionCause === "burdened_gift" && taxBaseResult.breakdown)
-    && !effectiveInput.acquisitionCause.startsWith("deemed_");
+    && !effectiveInput.acquisitionCause.startsWith("deemed_")
+    && effectiveInput.propertyType !== "standing_tree"; // §11①은 부동산 세율 — 입목은 §12①5호
   const rawBasicRateDecision = isCoSplitStandardRate
     ? { ...decidedBasicRate, appliedRate: ACQUISITION_CONST.CO_OWNERSHIP_SPLIT_RATE, rateType: "basic" as const, legalBasis: ACQUISITION.RATE_CO_OWNERSHIP_SPLIT }
-    : burdenedWholeSpecial === "timber"
-      ? { ...decidedBasicRate, appliedRate: ACQUISITION_CONST.STANDING_TREE_RATE, rateType: "basic" as const, legalBasis: ACQUISITION.RATE_STANDING_TREE }
-      : decidedBasicRate;
-  if (burdenedWholeSpecial === "timber") legalBasis.push(ACQUISITION.RATE_STANDING_TREE);
+    : decidedBasicRate;
+  if (rawBasicRateDecision.legalBasis === ACQUISITION.RATE_STANDING_TREE) legalBasis.push(ACQUISITION.RATE_STANDING_TREE);
   if (isCoSplitStandardRate) legalBasis.push(ACQUISITION.RATE_CO_OWNERSHIP_SPLIT, ACQUISITION.RATE_JOINT_OWNERSHIP_SPLIT);
   if (rawBasicRateDecision.legalBasis === ACQUISITION.NONPROFIT_GRATUITOUS_RATE) {
     legalBasis.push(ACQUISITION.NONPROFIT_GRATUITOUS_RATE, ACQUISITION.NONPROFIT_BUSINESS_SCOPE);

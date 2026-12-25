@@ -1,0 +1,36 @@
+## §99의3 겸용 단건 1100000000 n1 ⑧=["2:reduction.new_99_3.houseType993:§99의3 적용: 고급주택 판정을 위해 주택 유형(공동주택·단독주택)을 선택하세요 (기준일 당시 소득세법 시행령 §156)."]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[tax_special_exemption] +undefined ltd=129296667 tax=116951509 loc=11695150
+   주택분양도가=721311475 det=116951509 W수=3
+   고가문구=[]
+## §99의3 겸용 단건 1300000000 n1 ⑧=["2:reduction.new_99_3.houseType993:§99의3 적용: 고급주택 판정을 위해 주택 유형(공동주택·단독주택)을 선택하세요 (기준일 당시 소득세법 시행령 §156)."]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[tax_special_exemption] +undefined ltd=168640930 tax=161355305 loc=16135530
+   주택분양도가=852459016 det=161355305 W수=3
+   고가문구=[]
+## §99의3 겸용 단건 1600000000 n1 ⑧=["2:reduction.new_99_3.houseType993:§99의3 적용: 고급주택 판정을 위해 주택 유형(공동주택·단독주택)을 선택하세요 (기준일 당시 소득세법 시행령 §156)."]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[tax_special_exemption] +undefined ltd=227657324 tax=230656049 loc=23065604
+   주택분양도가=1049180327 det=230656049 W수=3
+   고가문구=[]
+## §99의3 겸용 단건 2300000000 n1 ⑧=["2:reduction.new_99_3.houseType993:§99의3 적용: 고급주택 판정을 위해 주택 유형(공동주택·단독주택)을 선택하세요 (기준일 당시 소득세법 시행령 §156)."]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[tax_special_exemption] +undefined ltd=365362242 tax=394538573 loc=39453857
+   주택분양도가=1508196721 det=394538573 W수=3
+   고가문구=[]
+## 감면 없음 1300000000 n1 ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 tax=367666298 loc=36766629 ref=283739191
+   주택분양도가=852459016 det=367666298 W수=2
+   고가문구=[]
+## §99의3 겸용+토지 1300000000 n1 ⑧=["2:reduction.new_99_3.houseType993:§99의3 적용: 고급주택 판정을 위해 주택 유형(공동주택·단독주택)을 선택하세요 (기준일 당시 소득세법 시행령 §156)."]
+   agg tax=161355305 loc=16135530 :: mu-house-land[g309175039 l92752511 r0.35 +undefined - sus- xr:tax_special_exemption] mu-house-bld[g252961397 l75888419 r0.35 +undefined - sus- xr:tax_special_exemption] mu-comm-land[g224854574 l67456372 r0.38 +undefined - sus-] mu-comm-bld[g63008990 l18902697 r0.15 +undefined - sus-] asset-1798173915497-2[g0 l0 r0.06 +undefined - sus-]
+   주택분양도가=undefined det=161355305 W수=3
+   고가문구=[]
+## §99의3 겸용 1300000000 주거≤상가 n1 ⑧=["2:reduction.new_99_3.houseType993:§99의3 적용: 고급주택 판정을 위해 주택 유형(공동주택·단독주택)을 선택하세요 (기준일 당시 소득세법 시행령 §156)."]
+   mixed n=2 none app=false sus=false cr=- bar=- xr=[tax_special_exemption] +undefined ltd=164424907 nbl[g14053410 l4216023 +0.1] tax=162597922 loc=16259792
+   주택분양도가=852459016 det=162597922 W수=3
+   고가문구=[]
+## §99의3 일반주택 1300000000(대조: 단건 주택 13억) n1 ⑧=["2:reduction.new_99_3.houseType993:§99의3 적용: 고급주택 판정을 위해 주택 유형(공동주택·단독주택)을 선택하세요 (기준일 당시 소득세법 시행령 §156)."]
+   single n=2 undefined app=undefined sus=false cr=- bar=- xr=[tax_special_exemption] +undefined ltd=255000000 tax=135902105 loc=13590210
+   주택분양도가=undefined det=undefined W수=1
+   고가문구=[]
+## §99의3 일반주택 1100000000 n1 ⑧=["2:reduction.new_99_3.houseType993:§99의3 적용: 고급주택 판정을 위해 주택 유형(공동주택·단독주택)을 선택하세요 (기준일 당시 소득세법 시행령 §156)."]
+   single n=2 undefined app=undefined sus=false cr=- bar=- xr=[tax_special_exemption] +undefined ltd=195000000 tax=97586316 loc=9758631
+   주택분양도가=undefined det=undefined W수=1
+   고가문구=[]

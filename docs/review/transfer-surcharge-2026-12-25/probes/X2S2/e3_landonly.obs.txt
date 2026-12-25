@@ -1,0 +1,40 @@
+## 토지 자산·부수토지 n0 2026-06-10 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=144000000 tax=155460000 loc=15546000
+      W:
+   과세양도차익=600000000 장특율=0.24 호=104-1-1 비과세사유=- body.landNature=appurtenant_to_housing selfOwns=undefined
+## 토지 자산·나대지 n0 2026-06-10 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=144000000 tax=155460000 loc=15546000
+      W:
+   과세양도차익=600000000 장특율=0.24 호=104-1-1 비과세사유=- body.landNature=non_appurtenant selfOwns=undefined
+## 토지 자산·부수토지 n1 2026-06-10 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=144000000 tax=155460000 loc=15546000
+      W:
+   과세양도차익=600000000 장특율=0.24 호=104-1-1 비과세사유=- body.landNature=appurtenant_to_housing selfOwns=undefined
+## 토지 자산·나대지 n1 2026-06-10 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=144000000 tax=155460000 loc=15546000
+      W:
+   과세양도차익=600000000 장특율=0.24 호=104-1-1 비과세사유=- body.landNature=non_appurtenant selfOwns=undefined
+## 토지 자산·부수토지 거주 120개월 n0 2026-06-10 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=144000000 tax=155460000 loc=15546000
+      W:
+   과세양도차익=600000000 장특율=0.24 호=104-1-1 비과세사유=- body.landNature=appurtenant_to_housing selfOwns=undefined
+## 토지 자산·부수토지 보유 1.5년 n0 2026-06-10 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=0 tax=239000000 loc=23900000
+      W:
+   과세양도차익=600000000 장특율=0 호=104-1-2 비과세사유=- body.landNature=appurtenant_to_housing selfOwns=undefined
+## 토지 자산·나대지 보유 1.5년 n0 2026-06-10 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=0 tax=239000000 loc=23900000
+      W:
+   과세양도차익=600000000 장특율=0 호=104-1-2 비과세사유=- body.landNature=non_appurtenant selfOwns=undefined
+## 토지 자산·부수토지 보유 0.5년 n0 2026-06-10 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=0 tax=298750000 loc=29875000
+      W:
+   과세양도차익=600000000 장특율=0 호=104-1-3 비과세사유=- body.landNature=appurtenant_to_housing selfOwns=undefined
+## 주택 자산·토지만 본인·같은 세대 n0 2026-06-10 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=0 tax=0 loc=0 비과세
+      W:
+   과세양도차익=0 장특율=0 호=undefined 비과세사유=1세대1주택 비과세 body.landNature=undefined selfOwns=land_only
+## 주택 자산·토지만 본인·다른 세대 n0 2026-06-10 ⑧=[]
+   single n=undefined undefined app=undefined sus=false cr=- bar=- xr=[] +undefined ltd=108000000 tax=109860000 loc=10986000
+      W:토지만 본인 소유이고 건물(주택) 소유자가 양도일 현재 본인과 다른 세대라, 이 토지에는 1세대1주택 비과세와 장기보유특별공제 표2(장기임대주택 거주주택 특례 포함)를 적용하지 않았습니다(「소득세법 시행령」 §154① · 조심 2008중3554).
+   과세양도차익=450000000 장특율=0 호=104-1-1 비과세사유=- body.landNature=undefined selfOwns=land_only

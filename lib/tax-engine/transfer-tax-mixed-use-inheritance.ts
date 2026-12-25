@@ -154,6 +154,8 @@ export function mixedPartLthdEcho(
 export interface MixedPartLthdRate {
   table: 1 | 2;
   echo: MixedPartLthdEcho;
+  /** 조특법 §98의2①1호 — 표2 **보유기간별** 공제율만(거주분 없음) */
+  unsold982?: true;
 }
 
 /**
@@ -168,9 +170,12 @@ export function mixedPartLthdRates(part: {
   partLthd?: MixedPartLthd;
   longTermDeductionTable?: 1 | 2;
   appurtenantLthd?: { table1Applied: boolean };
+  lthd982Applied?: true;
 }): { land: MixedPartLthdRate; building: MixedPartLthdRate } | undefined {
   const p = part.partLthd;
   if (!p) return undefined;
+  // 조특법 §98의2 — 공제율이 같아도 「표2 보유기간별」임을 밝혀야 하므로 돌려준다
+  if (part.lthd982Applied) return { land: { table: 2, echo: p.land, unsold982: true }, building: { table: 2, echo: p.building, unsold982: true } };
   const rental97 = p.land.rental97Lthd !== undefined || p.building.rental97Lthd !== undefined;
   if (!rental97 && p.land.longTermRate === p.building.longTermRate && p.land.holdingDeductionRate === p.building.holdingDeductionRate) {
     return undefined;
@@ -189,7 +194,7 @@ export function mixedPartLthdRateText(
 ): string {
   const one = (x: MixedPartLthdRate) => {
     const r97 = x.echo.rental97Lthd;
-    const general = `표${x.table} ${pct(x.echo.longTermRate)}`;
+    const general = `표${x.table}${x.unsold982 ? " 보유기간별" : ""} ${pct(x.echo.longTermRate)}`;
     if (r97?.kind === "special") return `임대분 ${pct(r97.rate)}` + (r97.nonRentalGain > 0 ? ` + 그 밖 ${general}` : "");
     return r97 ? `${general} + 추가 ${pct(r97.rate)}` : general;
   };

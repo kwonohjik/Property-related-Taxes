@@ -631,6 +631,27 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
 
+  // ── 상증령 §68②·③ 연부연납 가업상속재산분 — KoreanLaw MCP 현행(시행 2026.10.1.) 실독 2026-12-25 ──
+  {
+    id: "TAX_CREDIT.INSTALLMENT_FAMILY_BUSINESS_SHARE",
+    citation: "상증령 §68②",
+    keywords: ["기업상속재산가액", "총 상속재산가액", "가업상속공제 금액"],
+    keywordMode: "ALL",
+  },
+  {
+    // credits/installment-family-business.ts 의 비율·연수 — 개정되면 판정이 틀어진다
+    id: "TAX_CREDIT.INSTALLMENT_FAMILY_BUSINESS_REQUIREMENTS",
+    citation: "상증령 §68③",
+    keywords: [
+      "100분의 40(거래소에 상장되어 있는 법인이면 100분의 20) 이상을 5년 이상 계속하여 보유할 것",
+      "피상속인이 해당 기업을 5년 이상 계속하여 경영한 경우",
+      "100분의 30 이상의 기간",
+      "상속개시일부터 소급하여 5년 중 3년 이상의 기간",
+      "상속세 신고기한부터 2년 이내에 대표이사등으로 취임할 것",
+    ],
+    keywordMode: "ALL",
+  },
+
   // ══ 조세특례제한법 시행령 (증여세 감면) ═════════════════════════════
   {
     id: "GIFT_DECREE.FARMING_CHILD_EXEMPTION",

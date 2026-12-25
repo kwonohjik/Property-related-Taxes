@@ -1,0 +1,71 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { NextRequest } from "next/server";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+export const DIR = "docs/review/transfer-surcharge-2026-12-25/probes/v-B1-반박/";
+export function logger(name: string) {
+  const f = DIR + name + ".obs.txt"; writeFileSync(f, "");
+  return (...a: unknown[]) => appendFileSync(f, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+}
+export const R = { gangnam: "1168010300", seocho: "1165010700", guri: "4131010300", giheung: "4146310200", dongtan: "4159710500", bundang: "4113510500", mapo: "1144010100" };
+export const other = (id: string, o: any = {}) => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2017-05-02", officialPrice: "800000000", region: "capital", regionCode: R.seocho, ...o });
+export function calcForm(o: { td: string; houses?: any[]; rights?: any[]; asset?: any; form?: any; price?: string }): any {
+  const houses = o.houses ?? [other("o1")];
+  const rights = o.rights ?? [];
+  const price = o.price ?? "900000000";
+  return {
+    ...createDefaultTransferFormData(),
+    transferDate: o.td, contractTotalPrice: price, isOneHousehold: true,
+    householdHousingCount: String(houses.length + 1), isRegulatedArea: true,
+    houses, presaleRights: rights,
+    householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: rights.length === 0,
+    bundledSaleMode: "actual",
+    ...(o.form ?? {}),
+    assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-06-10", fixedAcquisitionPrice: "400000000",
+      actualSalePrice: price, addressJibun: "테스트 1", regionCode: R.gangnam, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", standardPriceAtTransfer: "600000000", ...(o.asset ?? {}) }],
+  };
+}
+export function menuForm(o: { td: string; houses?: any[]; rights?: any[]; asset?: any; form?: any }): any {
+  const base: any = createInitialOneHouseJudgmentForm();
+  return { ...base, transferDate: o.td, contractTotalPrice: "900000000", isOneHousehold: true, houses: o.houses ?? [other("o1")], presaleRights: o.rights ?? [], ...(o.form ?? {}),
+    assets: [{ ...base.assets[0], assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-06-10", regionCode: R.gangnam, addressJibun: "테스트 1", standardPriceAtTransfer: "600000000",
+      residenceInputMode: "direct", residencePeriodMonthsAsset: "0", rentalHousingException: { ...(base.assets[0].rentalHousingException ?? {}), phrp154_10Answer: "no" }, ...(o.asset ?? {}) }] };
+}
+export const calcIssues = (f: any) => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: any) => `${s}:${i.field}:${String(i.message).slice(0, 120)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 80)}`]; } });
+export const menuIssues = (f: any) => { try { return (validateAllSurchargeSteps(f) as any[]).filter((i) => i.severity !== "warning").map((i) => `${i.field}:${String(i.message).slice(0, 120)}`); } catch (e) { return [`ERR ${String(e).slice(0, 100)}`]; } };
+async function post(fn: any, url: string, body: unknown) {
+  const res = await fn(new NextRequest(url, { method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  return { status: res.status as number, json: (await res.json()) as any };
+}
+export async function runCalc(f: any) {
+  const body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f)));
+  const { status, json } = await post(SINGLE, "http://localhost/api/calc/transfer", body);
+  if (status !== 200) return { status, err: JSON.stringify(json).slice(0, 500), body };
+  return { status, body, r: json.data.result ?? json.data };
+}
+export async function runMenu(f: any) {
+  const body = JSON.parse(JSON.stringify(buildMultiHouseSurchargeApiBody(f)));
+  const { status, json } = await post(MENU, "http://localhost/api/calc/multi-house-surcharge-judgment", body);
+  if (status !== 200) return { status, err: JSON.stringify(json).slice(0, 500), body };
+  return { status, body, d: json.data };
+}
+export const cs = (x: any) => {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const r = x.r; const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? {};
+  return `tot=${r.totalTax} calc=${r.calculatedTax} add=${r.surchargeRate ?? 0} relief=${r.surchargeReliefComparison ? "Y" : "-"} st=${r.surchargeType ?? ""} lthd=${r.longTermHoldingDeduction} sus=${r.isSurchargeSuspended}/basis=${r.surchargeSuspensionBasis ?? d.surchargeSuspensionBasis ?? "-"}/clause=${r.surchargeSuspensionClause ?? "-"} n=${d.effectiveHouseCount} xr=${(d.exclusionReasons ?? []).map((e: any) => `${e.type}|${e.detail}`).join(" ; ")} W=${JSON.stringify(d.warnings ?? [])} RW=${JSON.stringify((r.warnings ?? []).map((w: any) => String(typeof w === "string" ? w : JSON.stringify(w)).slice(0, 200)))}`;
+};
+export const ms = (x: any) => {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const h = x.d.headline?.result;
+  return `scope=${x.d.scope ?? ""} stage=${x.d.headline?.decisionStage ?? ""} n=${h?.effectiveHouseCount} t=${h?.surchargeType} app=${h?.surchargeApplicable} sus=${h?.isSurchargeSuspended}/${h?.surchargeSuspensionBasis ?? "-"} xr=${(h?.exclusionReasons ?? []).map((e: any) => `${e.type}|${e.detail}`).join(" ; ")} W=${JSON.stringify(h?.warnings ?? [])} notices=${JSON.stringify((x.d.notices ?? x.d.headline?.notices ?? []).map((n: any) => String(typeof n === "string" ? n : JSON.stringify(n)).slice(0, 200)))}`;
+};

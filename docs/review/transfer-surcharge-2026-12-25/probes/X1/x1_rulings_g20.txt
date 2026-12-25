@@ -1,0 +1,51 @@
+total 464 same 205
+{
+ "nonHousing": 50,
+ "menuOut:{\"supported\":false,\"reason\":\"before_2018_04_01\"}": 190,
+ "400:n1 none sus0 rs0 []/n1 none sus0 rs0 []/n1 none sus0 rs0 []/": 1,
+ "menuOut:{\"supported\":false,\"reason\":\"demolished_before_balance\"}": 1,
+ "400:n2 multi_house_2 sus0 rs0 []/n2 multi_house_2 sus0 rs0 []/n2": 1,
+ "400:n1 none sus0 rs0 []/st400/st400/st400": 2
+}
+{
+ "n3 multi_house_3plus sus0 rs0 []": 5,
+ "n3 multi_house_3plus sus1 rs0 []": 3,
+ "n2 multi_house_2 sus0 rs0 []": 27,
+ "n2 none sus0 rs0 [temporary_two_house]": 27,
+ "n2 multi_house_2 sus1 rs0 []": 16,
+ "n1 none sus0 rs0 []": 92,
+ "n3 none sus0 rs0 [temporary_two_house]": 2,
+ "n2 none sus0 rs0 [inherited_general_house]": 8,
+ "n2 none sus0 rs0 [only_general_two_house]": 7,
+ "n2 multi_house_2 sus1 rs1 []": 1,
+ "n2 none sus0 rs0 [parental_care_merge]": 4,
+ "n3 none sus0 rs0 [marriage_merge]": 3,
+ "n5 multi_house_3plus sus1 rs0 []": 1,
+ "n5 multi_house_3plus sus0 rs0 []": 1,
+ "n5 none sus0 rs0 [marriage_merge]": 1,
+ "n3 none sus0 rs0 [only_one_remaining]": 5,
+ "n2 none sus0 rs0 [long_term_rental_residence]": 10,
+ "n3 multi_house_3plus sus1 rs1 []": 1,
+ "n5 none sus0 rs0 [only_one_remaining]": 1,
+ "n6 none sus0 rs0 [only_one_remaining]": 1,
+ "n2 multi_house_2 sus0 rs1 []": 3,
+ "n2 none sus0 rs0 [right_holding_one_house]": 4
+}
+E166-current | 2026-03-20 | ve0 is0 menuTax97405000 sTax97405000 mTax97405000 mxTax165749241 exfalse/false/false addnull/null/null ltd780000000/780000000/45650525 | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+E175-current | 2026-03-20 | ve0 is0 menuTax149886000 sTax149886000 mTax149886000 mxTax200427783 exfalse/false/false addnull/null/null ltd480000000/480000000/28092631 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E177-era | 2022-06-15 | ve0 is0 menuTax237105000 sTax237105000 mTax237105000 mxTax232568999 exfalse/false/false addnull/null/null ltd0/0/0 | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+E177-current | 2026-03-15 | ve0 is0 menuTax118206000 sTax118206000 mTax118206000 mxTax186523642 exfalse/false/false addnull/null/null ltd660000000/660000000/38627367 | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+E178-current | 2026-03-20 | ve0 is0 menuTax107646000 sTax107646000 mTax107646000 mxTax180557494 exfalse/false/false addnull/null/null ltd720000000/720000000/42138946 | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | n3 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+E180-era | 2023-03-15 | ve0 is0 menuTax77341000 sTax77341000 mTax77341000 mxTax162659052 exfalse/false/false addnull/null/null ltd900000000/900000000/52673683 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E182-era-pos | 2023-08-15 | ve0 is0 menuTax128766000 sTax128766000 mTax128766000 mxTax192540978 exfalse/false/false addnull/null/null ltd600000000/600000000/35115788 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E185-era | 2024-03-15 | ve0 is0 menuTax47245000 sTax47245000 mTax47245000 mxTax135918505 exfalse/false/false addnull/null/null ltd1080000000/1080000000/63208419 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E199-era-pos | 2022-06-15 | ve0 is0 menuTax28847500 sTax28847500 mTax28847500 mxTax133422316 exfalse/false/false addnull/null/null ltd1200000000/1200000000/70231577 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E203-current | 2026-04-15 | ve0 is0 menuTax128766000 sTax128766000 mTax128766000 mxTax192540978 exfalse/false/false addnull/null/null ltd600000000/600000000/35115788 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E204-current | 2026-03-15 | ve0 is0 menuTax107646000 sTax107646000 mTax107646000 mxTax180557494 exfalse/false/false addnull/null/null ltd720000000/720000000/42138946 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E208-current | 2026-03-15 | ve0 is0 menuTax107646000 sTax107646000 mTax107646000 mxTax180557494 exfalse/false/false addnull/null/null ltd720000000/720000000/42138946 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+E209-current | 2026-03-15 | ve0 is0 menuTax118206000 sTax118206000 mTax118206000 mxTax186523642 exfalse/false/false addnull/null/null ltd660000000/660000000/38627367 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+F059-current | 2026-06-02 | ve0 is0 menuTax998178500 sTax991664021 mTax991664021 mxTaxundefined exfalse/false/undefined add0.2/0.2/undefined ltd0/0/undefined | n2 multi_house_2 sus0 rs0 [] | n2 multi_house_2 sus0 rs0 [] | n2 multi_house_2 sus0 rs0 [] | st400 |  |  |  | {"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"mixedUse.acquisitionStandardPrice.landPricePerSqmAtBuildingAcq":["건물 취득일 기준 주택부수토지 개별공시지가(landPricePerSqmAtBuildingAcq)는 0보다 커야 합니다"]}}}
+F068-current | 2026-06-15 | ve0 is0 menuTax77341000 sTax77341000 mTax77341000 mxTax162659052 exfalse/false/false addnull/null/null ltd900000000/900000000/52673683 | n5 none sus0 rs0 [only_one_remaining] | n5 none sus0 rs0 [only_one_remaining] | n5 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+F069-current | 2026-05-20 | ve0 is0 menuTax77341000 sTax77341000 mTax77341000 mxTax158237999 exfalse/false/false addnull/null/null ltd900000000/900000000/52673683 | n6 none sus0 rs0 [only_one_remaining] | n6 none sus0 rs0 [only_one_remaining] | n6 none sus0 rs0 [only_one_remaining] | noEval |  |  |  | 
+F070-current | 2026-05-20 | ve0 is0 menuTax77341000 sTax77341000 mTax77341000 mxTax158237999 exfalse/false/false addnull/null/null ltd900000000/900000000/52673683 | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | n2 none sus0 rs0 [long_term_rental_residence] | noEval |  |  |  | 
+N-G105-completed-exception | 2026-06-15 | ve0 is0 menuTax176286000 sTax176286000 mTax176286000 mxTax783016473 exfalse/false/false addnull/null/0.2 ltd132000000/132000000/0 | n2 none sus0 rs0 [temporary_two_house] | n2 none sus0 rs0 [temporary_two_house] | n2 none sus0 rs0 [temporary_two_house] | n2 multi_house_2 sus0 rs0 [] |  |  |  | 

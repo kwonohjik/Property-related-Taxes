@@ -4,9 +4,8 @@
  * 배부 엔진은 비납부 자연인(며느리·사위·후순위 혈족)에게 배분한 재산·채무·추정상속재산·비과세를 0으로 두고, 그 몫의
  * 세액이 다른 상속인에게 간다. ⑧·단계 진행·⑫가 같은 술어(`nonPayerAllocationIssues`)로 막는다.
  * 기대 표(blocked)는 상증법 §2 4호·5호, 민법 §1000·§1001·§1003으로 손으로 적은 것이다 — 술어를 불러 만들지 않는다.
- * 후순위 혈족(junior)은 배우자가 없고 선순위가 모두 상속을 포기하면 상속인이 된다. 화면에 상속포기 칸이 없어 5단계 「상속포기 후순위
- * 상속」 금액(§24 2호)이 배분한 재산 이상이면 막지 않고, 그 칸보다 앞인 1~4단계 진행 검사에서도 막지 않는다.
- * 배우자가 있으면 자녀가 모두 포기해도 배우자가 단독상속인이라(대법원 2020그42) 후순위도 며느리·사위와 같이 막는다.
+ * 후순위 혈족(junior)은 선순위가 모두 상속을 포기하면 상속인이 된다 — 선순위 카드의 「상속포기」(isHeir: false)로만 풀린다.
+ * 배우자가 포기하지 않았으면 자녀가 모두 포기해도 배우자가 단독상속인이라(대법원 2020그42) 그대로 막는다.
  */
 import { describe, it, expect } from "vitest";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
@@ -28,6 +27,7 @@ const H = (id: string, relation: Heir["relation"], over: Partial<Heir> = {}): He
   ...over,
 });
 const CHILDREN = [H("자녀1", "child"), H("자녀2", "child")];
+const renounce = (h: Heir): Heir => ({ ...h, isHeir: false });
 
 /** 대상 카드 X — 자녀 2명이 함께 있을 때 배분을 막아야 하는가 */
 const CARDS: { title: string; heir: Heir; blocked: boolean; junior?: true }[] = [
@@ -162,22 +162,36 @@ describe("[N-07] 관계 × 배분 4종 — ⑧·단계 진행·⑫가 같이 막
         expect(fe).toContain(kind.label);
         expect(fe).toContain("「엑스」");
         expect(fe).toContain("「관계 변경」에서 수유자로 바꾸세요");
-        expect(step).toEqual(card.junior ? [] : [fe]);
+        expect(step).toEqual([fe]);
         expect(zod).toEqual([{ path: kind.path, message: fe }]);
 
-        // 「상속포기 후순위 상속」 금액이 있으면 후순위 혈족만 통과한다 — 며느리·사위는 그대로 막힌다
+        // 「상속포기 후순위 상속」 금액(§24 2호)만으로는 풀리지 않는다
         const waived = { ...input, deductionInput: { ...input.deductionInput, heirWaiverAmount: 800_000_000 } };
-        expect(validateInheritanceTaxInput(waived)).toBe(card.junior ? null : fe);
-        expect(zodAllocationIssues(waived)).toEqual(card.junior ? [] : [{ path: kind.path, message: fe }]);
+        expect(validateInheritanceTaxInput(waived)).toBe(fe);
+        expect(zodAllocationIssues(waived)).toEqual([{ path: kind.path, message: fe }]);
+        if (!card.junior) return;
 
-        // 배우자가 있으면 후순위도 단계 진행부터 막고, 금액이 있어도 막는다
-        const withSpouse = [...heirs, H("배우자", "spouse")];
-        const spouseInput = { ...waived, heirs: withSpouse, deductionInput: { ...waived.deductionInput, heirs: withSpouse } };
-        const spouseFe = validateInheritanceTaxInput(spouseInput);
-        expect(spouseFe).toContain(NOT_PAYER);
-        expect(spouseFe!.includes("자녀의 상속포기로 후순위가 상속인이 되지는 않습니다(대법원 2020그42)")).toBe(card.junior === true);
+        // 자녀 전원의 「상속포기」를 켜면 풀린다
+        const renounced = [...CHILDREN.map(renounce), card.heir];
+        expect(validateInheritanceTaxInput(inputOf(renounced, alloc))).toBeNull();
+        expect(zodAllocationIssues(inputOf(renounced, alloc))).toEqual([]);
+        expect(collectStepErrors(kind.step, formOf(renounced, alloc))).toEqual([]);
+        // 한 명이라도 남으면 막는다
+        const partly = [renounce(CHILDREN[0]), CHILDREN[1], card.heir];
+        expect(validateInheritanceTaxInput(inputOf(partly, alloc))).toContain(NOT_PAYER);
+
+        // 배우자가 남아 있으면 막고, 배우자도 포기하면 풀린다
+        const SPOUSE = H("배우자", "spouse");
+        const withSpouse = [...renounced, SPOUSE];
+        const spouseFe = validateInheritanceTaxInput(inputOf(withSpouse, alloc));
+        expect(spouseFe).toContain(
+          card.heir.relation === "lineal_ascendant"
+            ? "자녀가 모두 포기해도 배우자가 상속하면 배우자가 단독상속인입니다(대법원 2020그42)."
+            : "배우자가 상속하면 후순위는 상속인이 되지 않습니다(민법 §1003①).",
+        );
         expect(collectStepErrors(kind.step, formOf(withSpouse, alloc))).toEqual([spouseFe]);
-        expect(zodAllocationIssues(spouseInput)).toEqual([{ path: kind.path, message: spouseFe }]);
+        expect(zodAllocationIssues(inputOf(withSpouse, alloc))).toEqual([{ path: kind.path, message: spouseFe }]);
+        expect(validateInheritanceTaxInput(inputOf([...renounced, renounce(SPOUSE)], alloc))).toBeNull();
       });
     }
   }
@@ -279,6 +293,7 @@ describe("[N-07] 단계·문구", () => {
     expect(validateInheritanceTaxInput(inputOf(heirs, alloc))).toBe(
       "자산 「예금」: 배분받은 「사위」(기타)은(는) 이 상속의 상속인·수유자가 아닙니다. " +
         "유증·사인증여 등을 받은 사람이면 1단계 「상속인 편집」의 「관계 변경」에서 수유자로 바꾸세요. " +
+        "손자녀이면 수유자로 바꾼 뒤 「세대생략 할증 대상」도 켜세요. " +
         "상속인이면 같은 창에서 「상속인 여부」나 「대습상속인」을 켜세요. " +
         "상속인이 받은 재산을 넘겨준 것이면 그 상속인에게 배분하세요. (상증법 §2 5호 · 상증법 §3의2①)",
     );
@@ -289,9 +304,32 @@ describe("[N-07] 단계·문구", () => {
     expect(validateInheritanceTaxInput(inputOf([...CHILDREN, H("모", "lineal_ascendant")], alloc))).toBe(
       "자산 「예금」: 배분받은 「모」(직계존속)은(는) 이 상속의 상속인·수유자가 아닙니다. " +
         "유증·사인증여 등을 받은 사람이면 1단계 「상속인 편집」의 「관계 변경」에서 수유자로 바꾸세요. " +
-        "선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 5단계에서 「상속포기 후순위 상속」 금액을 배분한 재산 이상으로 넣으세요. " +
+        "선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 1단계 「상속인 편집」에서 선순위 상속인의 「상속포기」를 켜세요. " +
         "상속인이 받은 재산을 넘겨준 것이면 그 상속인에게 배분하세요. (상증법 §2 5호 · 상증법 §3의2①)",
     );
+  });
+
+  it("「상속포기」 칸이 없는 선순위(형제자매·대습상속인)는 카드를 지우고 §24 2호 금액을 넣으라고 안내한다", () => {
+    const COUSIN = H("사촌", "other", { isHeir: true });
+    const SUB = H("손녀", "other", { substituteGroupId: "g", substituteForRelation: "child", substituteRole: "descendant" });
+    const TOGGLE = "1단계 「상속인 편집」에서 선순위 상속인의 「상속포기」를 켜세요.";
+    const REMOVE =
+      "「상속포기」 칸이 없는 선순위 상속인은 1단계에서 카드를 지우고, 5단계 「상속포기 후순위 상속」에 자동 반영 금액이 없으면 후순위가 상속받은 재산가액을 넣으세요.";
+    const SPOUSE_NOTE = "배우자가 상속하면 배우자가 단독상속인입니다(대법원 2020그42)";
+    const SUB_NOTE = "대습상속인이 포기한 경우도 같은지는 확인 필요입니다.";
+    const shown = (seniors: Heir[], h: Heir) => {
+      const alloc: Alloc = { estateItems: [{ ...ESTATE[0], heirAllocations: to(h.id, 2_400_000_000) }] };
+      const [message] = collectStepErrors(1, formOf([...seniors, h], alloc));
+      return [TOGGLE, REMOVE, SPOUSE_NOTE, SUB_NOTE].map((x) => message.includes(x));
+    };
+    expect(shown([H("형", "sibling")], COUSIN)).toEqual([false, true, false, false]);
+    expect(shown([SUB], H("모", "lineal_ascendant"))).toEqual([false, true, false, false]);
+    expect(shown([CHILDREN[0], SUB], H("모", "lineal_ascendant"))).toEqual([true, true, false, false]);
+    expect(shown([H("처", "spouse"), CHILDREN[0]], H("모", "lineal_ascendant"))).toEqual([true, false, true, false]);
+    // 2020그42는 자녀 전부의 포기만 다뤘다 — 대습상속인이 앞 순위이면 단정하지 않는다
+    expect(shown([H("처", "spouse"), SUB], H("모", "lineal_ascendant"))).toEqual([true, true, true, true]);
+    // 자녀가 포기한 뒤에는 다음 선순위를 안내한다
+    expect(shown([renounce(CHILDREN[0]), H("형", "sibling")], COUSIN)).toEqual([false, true, false, false]);
   });
 
   it("상속포기 안내는 선순위가 없으면 상속인이 되는 사람에게만 나온다 — 상속인 여부를 끈 기타(사위)에는 나오지 않는다", () => {

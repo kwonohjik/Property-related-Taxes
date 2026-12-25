@@ -1,0 +1,16 @@
+import { it } from "vitest";
+import { mk, run, issues, sum, line, logger, HOUSE, MIX, LAND, BGM, BG, PATHS, other, SC, GN, type J } from "./__probe_G1_lib";
+const log = logger("14_misc");
+const has = (x: J, re: RegExp) => { const m = JSON.stringify(x.data ?? x).match(re); return m ? m[0].slice(0, 160) : "없음"; };
+const card = (o: J = {}): J => ({ rentalHousingException: { applyException: true, scenario: "A", units: [{ id: "u1", rentalType: "E", registrationDate: "2015-03-01", rentalStartDate: "2015-03-01", rentalStartOfficialPrice: "300000000", region: "capital", regionCode: SC, rentIncreaseUnder5Pct: true, ...o }] } });
+it("9호 1억 이하 — 정비구역 고지가 응답 어디에든 있는가", async () => {
+  for (const [n, f] of PATHS) { const fm = mk({ assets: f({ standardPriceAtTransfer: "90000000", mixedTransferHousingPrice: "90000000" }), td: "2026-06-10" }); const x = await run(fm); log(`${n} iss=${JSON.stringify(issues(fm))} ${line(sum(x)).slice(0, 230)}\n   → ${has(x, /[^"]{0,20}정비구역[^"]{0,120}/)}`); }
+}, 60000);
+it("구역 질문 칸 — 명부 있는 겸용에서 답을 받는가", async () => {
+  for (const [q, se] of [["미답", {}], ["아님", { isInRedevelopmentZone: false, inRedevelopmentZone: false, redevelopmentZone: "no" }]] as [string, J][]) for (const [n, f] of PATHS.slice(0, 5)) { const fm = mk({ assets: f({ mixedTransferHousingPrice: "90000000" }), td: "2026-06-10", form: { sellingHouseExclusion: se } }); const x = await run(fm); log(`구역${q} ${n} iss=${JSON.stringify(issues(fm).map((t) => t.slice(0, 110)))} sellRow=${JSON.stringify(x.body?.houses?.[0])?.slice(0, 260)} ${line(sum(x)).slice(0, 200)}`); }
+}, 60000);
+it("11호 — 토지 먼저 묶음 / 채무 전부 상가", async () => {
+  const se = { saleDepositReceived: true, saleContractDate: "2015-01-01" };
+  for (const [n, f] of PATHS) { const fm = mk({ assets: f({}), td: "2026-06-10", form: { sellingHouseExclusion: se } }); const x = await run(fm); log(`11호 ${n} sent=${JSON.stringify([x.body?.houses?.[0]?.saleContractDate, x.body?.houses?.[0]?.id])} ${line(sum(x)).slice(0, 330)}`); }
+  const fm = mk({ asset: MIX({ ...BGM({ bgMortgageAttribution: "commercial", bgHousingDebt: "0" }) }), td: "2026-06-10" }); const x = await run(fm); log(`BG상가귀속 iss=${JSON.stringify(issues(fm))} ${line(sum(x))} total=${JSON.stringify({ a: x.r?.total?.surchargeAddon, b: x.r?.total?.rateBasis, c: x.r?.total?.clause2Terms })?.slice(0, 700)}`);
+}, 60000);

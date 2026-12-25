@@ -1,0 +1,25 @@
+import { it } from "vitest";
+import { HOUSE, mk, run, issues, line, other, logger } from "./__probe_vS3r_lib";
+import { designatedDistrictsForCode, isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+import { regulatedAddressAssumptions } from "@/lib/calc/effective-regulated-at-acquisition";
+it("vS3r 고양", async () => {
+  const log = logger("goyang");
+  const P: [string, string][] = [["삼송동", "4128111100"], ["동산동", "4128111200"], ["원흥동", "4128110400"], ["도내동", "4128110500"], ["신원동", "4128110300"], ["용두동", "4128111300"], ["오금동", "4128111000"], ["대자동", "4128111700"], ["덕은동", "4128113100"], ["향동동", "4128113200"], ["지축동", "4128110900"], ["대화동", "4128710400"], ["장항동", "4128510400"], ["화정동(대조)", "4128112800"]];
+  for (const [n, code] of P) {
+    for (const d of ["2019-11-07", "2019-11-08", "2020-02-20", "2020-06-18", "2020-06-19"]) log(`${n} ${code} @${d} ${JSON.stringify(isRegulatedByBjdCode(code, d))}`);
+    log(`  지구질문=${JSON.stringify(designatedDistrictsForCode(code))}`);
+  }
+  // 내 시료: 양도가 7억·취득가 4억(2012-05-20 취득) · 양도 2020-02-20 · 서울 송파 주택 1채 보유
+  for (const [n, code] of P.filter(([n]) => ["삼송동", "원흥동", "도내동", "신원동", "용두동", "오금동", "대자동", "덕은동", "대화동", "화정동(대조)"].includes(n))) {
+    for (const inD of [undefined, true, false]) {
+      const f = mk({ asset: HOUSE({ regionCode: code, regionInDesignatedDistrict: inD, acquisitionDate: "2012-05-20", fixedAcquisitionPrice: "400000000", actualSalePrice: "700000000", addressJibun: `경기도 고양시 덕양구 ${n} 100` }), houses: [other("h1", { regionCode: "1171010100" })], td: "2020-02-20" });
+      const x = await run(f);
+      log(`[a] ${n} 지구=${inD}: body.code=${x.body?.regionCode} body.inD=${x.body?.regionInDesignatedDistrict} body.isReg=${x.body?.isRegulatedArea} ${line(x, inD === undefined ? 220 : 0)} iss=${JSON.stringify(issues(f))} 화면=${JSON.stringify(regulatedAddressAssumptions(f).map((r: any) => [r.which, r.isRegulated, r.confidence, r.basis]))}`);
+    }
+  }
+  for (const [n, code] of P.filter(([n]) => ["삼송동", "도내동", "신원동"].includes(n))) for (const inD of [undefined, true]) {
+    const f = mk({ asset: HOUSE({ regionCode: code, regionInDesignatedDistrict: inD, acquisitionDate: "2020-02-03", fixedAcquisitionPrice: "450000000", actualSalePrice: "900000000", addressJibun: `경기도 고양시 덕양구 ${n} 100` }), td: "2026-09-10" });
+    const x = await run(f);
+    log(`[b] ${n} 지구=${inD}: exempt=${x.r?.isExempt} 합계=${x.r?.totalTax} ${x.err ?? ""} 고지=${JSON.stringify((x.notices ?? []).map((s: string) => s.slice(0, 140)))} iss=${JSON.stringify(issues(f))}`);
+  }
+}, 60000);

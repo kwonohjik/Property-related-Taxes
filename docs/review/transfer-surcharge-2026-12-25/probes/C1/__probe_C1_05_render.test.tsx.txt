@@ -1,0 +1,32 @@
+import { it, vi, expect } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, other, type J } from "./__probe_C1_harness";
+import { MultiHouseSurchargeDetailCard } from "@/components/calc/MultiHouseSurchargeDetailCard";
+import { GracePeriodSection } from "@/app/calc/transfer-tax/steps/step4-sections/GracePeriodSection";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+it("card", async () => {
+  const f = mk({ houses: [other(`house_${1766612345678}`, { region: "non_capital", regionCode: "4211010100", officialPrice: "200000000" }), other("house_1766612399999")] });
+  const x = await run(f);
+  const { container } = render(<MultiHouseSurchargeDetailCard detail={x.r.multiHouseSurchargeDetail as J} />);
+  log("[CARD]", container.textContent);
+  cleanup();
+  // 유예 창 안
+  const y = await run(mk({ n: 1, form: { transferDate: "2026-05-09" } }));
+  const r2 = render(<MultiHouseSurchargeDetailCard detail={y.r.multiHouseSurchargeDetail as J} />);
+  log("[CARD 유예]", r2.container.textContent);
+  cleanup();
+  expect(1).toBe(1);
+});
+it("grace", () => {
+  for (const [n, rc, addr] of [["기흥", "4146310100", "경기도 용인시 기흥구 구갈동 1"], ["강남", "1168010600", "서울 강남"]]) {
+    const f = mk({ asset: { regionCode: rc, addressJibun: addr }, form: { transferDate: "2026-08-10", gracePeriod: { contractDate: "2026-04-20", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } } });
+    const { container } = render(<GracePeriodSection form={f} onChange={() => {}} />);
+    log(`[GRACE ${n}]`, container.textContent);
+    cleanup();
+  }
+});

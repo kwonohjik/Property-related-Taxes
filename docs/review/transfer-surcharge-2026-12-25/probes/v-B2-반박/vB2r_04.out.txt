@@ -1,0 +1,37 @@
+선언(58㎡·5.5억·준공 2024-05-01)
+  M n1 none app0 [] exH[selling:small_new_house] tax=470728500 ⑧[]
+  S n1 none app0 [] exH[selling:small_new_house] tax=544978500 ⑧[]
+  D n1 none app0 [] exH[selling:small_new_house] tax=544978500
+  X n2 multi_house_2 app1 [] exH[] tax=682105945 ⑧[] warn12=[]
+  X(본문에 4칸 직접) n1 none app0 [] exH[selling:small_new_house] tax=544978500
+  ④ 일반 양도행: {"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2024-06-10","officialPrice":1100000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"acquisitionPrice":550000000,"exclusiveArea":58,"completionDate":"2024-05-01","isOfficetel":false,"isUnsoldHousing":false}
+  ④ 겸용 양도행: {"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2024-06-10","officialPrice":1100000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+  겸용 폼: 섹션보임=true ⑧12=없음 ④={} | 일반 폼: 섹션보임=true ⑧12=없음
+미선언(대조)
+  M n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧[]
+  S n2 multi_house_2 app1 [] exH[] tax=819428500 ⑧[]
+  D n2 multi_house_2 app1 [] exH[] tax=819428500
+  X n2 multi_house_2 app1 [] exH[] tax=682105945 ⑧[] warn12=[]
+  X(본문에 4칸 직접) n2 multi_house_2 app1 [] exH[] tax=682105945
+  ④ 일반 양도행: {"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2024-06-10","officialPrice":1100000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+  ④ 겸용 양도행: {"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2024-06-10","officialPrice":1100000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+  겸용 폼: 섹션보임=false ⑧12=없음 ④={} | 일반 폼: 섹션보임=true ⑧12=없음
+선언 60.5㎡(요건 밖 대조)
+  M n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧[]
+  S n2 multi_house_2 app1 [] exH[] tax=819428500 ⑧[]
+  D n2 multi_house_2 app1 [] exH[] tax=819428500
+  X n2 multi_house_2 app1 [] exH[] tax=682105945 ⑧[] warn12=[]
+  X(본문에 4칸 직접) n2 multi_house_2 app1 [] exH[] tax=682105945
+  ④ 일반 양도행: {"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2024-06-10","officialPrice":1100000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"acquisitionPrice":550000000,"exclusiveArea":60.5,"completionDate":"2024-05-01","isOfficetel":false,"isUnsoldHousing":false}
+  ④ 겸용 양도행: {"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2024-06-10","officialPrice":1100000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+  겸용 폼: 섹션보임=true ⑧12=없음 ④={} | 일반 폼: 섹션보임=true ⑧12=없음
+선언·칸 비움
+  M n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧["sellingHouseExclusion.acquisitionPrice: 양도 주택 소형 신축·준공 후 미분양주택(소득세법 시행령 §167의3①12호 가·나목): 취득가액을 입력하세요.","sellingHouseExclusion.exclusiveArea: 양도 주택 소형 신축·준공 후 미분양주택(소득세법 시행령 §167의3①12호 가·나목): 전용면적(㎡)을 입력하세요.","sellingHouseExclusion.completionDate: 양도 주택 소형 신축·준공 후 미분양주택(소득세법 시행령 §167의3①12호 가·나목): 준공일을 입력하세요.","sellingHouseExclusion.isApartment: 양도 주택 소형 신축·준공 후 미분양주택(소득세법 시행령 §167의3①12호 가·나목): 아파트(도시형 생활주택인 아파트 제외)인지 고르세요."]
+  S n2 multi_house_2 app1 [] exH[] tax=819428500 ⑧["1:sellingHouseExclusion.acquisitionPrice:양도 주택 소형 신축·준공 후 미분양주택(소득세법 시행령 §167의3①12호 가·나목): 취득가액을 입력하세요.","1:sellingHouseExclusion.exclusiveArea:양도 주택 소형 신축·준공 후 미분양주택(소득세법 시행령 §167의3①12호 가·나목): 전용면적(㎡)을 입력하세요.","1:sellingHouseExclusion.completionDate:양도 주택 소형 신축·준공 후 미분양주택(소득세법 시행령 §167의3①12호 가·나목): 준공일을 입력하세요.","1:sellingHouseExclusion.isApartment:양도 주택 소형 신축·준공 후 미분양주택(소득세법 시행령 §167의3①12호 가·나목): 아파트(도시형 생활주택인 아파트 제외)인지 고르세요."]
+  D n2 multi_house_2 app1 [] exH[] tax=819428500
+  X n2 multi_house_2 app1 [] exH[] tax=682105945 ⑧[] warn12=[]
+  X(본문에 4칸 직접) n2 multi_house_2 app1 [] exH[] tax=682105945
+  ④ 일반 양도행: {"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2024-06-10","officialPrice":1100000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+  ④ 겸용 양도행: {"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2024-06-10","officialPrice":1100000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+  겸용 폼: 섹션보임=true ⑧12=없음 ④={} | 일반 폼: 섹션보임=true ⑧12=sellingHouseExclusion.acquisitionPrice,sellingHouseExclusion.exclusiveArea,sellingHouseExclusion.completionDate,sellingHouseExclusion.isApartment
+처음부터 겸용·미선언: 섹션보임=false

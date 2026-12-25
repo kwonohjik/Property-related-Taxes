@@ -1,0 +1,41 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { N, OUT, RA, RL, RS, RCV, mkForm, run, sum, type J } from "./__probe_vB10_lib";
+const parts = (r: J) => { const s = r.redevelopmentDetail ?? {}; return JSON.stringify(s, (k, v) => (typeof v === "object" || /gain|lthd|settle|taxable/i.test(k) ? v : undefined)).slice(0, 500); };
+it("redev", async () => {
+  const out: string[] = [];
+  const go = async (nm: string, td: string, a: J, n: number, top: J = {}) => { const o = await run(mkForm(td, a, N(n), top)); out.push(`## ${nm} | 양도${td} 다른주택${n}\n   ${sum(o)}\n   분할 ${parts(o.r)}\n   전송 redev=${JSON.stringify(o.body.redevelopment ?? {}).slice(0, 420)}`); return o; };
+  // C4-01 (1) 유예 창 안 청산금 · 창 밖 신축
+  await go("C4-01a 동시 청산금2026-02-10", "2026-08-20", { ...RA, ...RCV("2026-02-10", false), redevOneHouseAtSettlementSale: "no" }, 1);
+  await go("C4-01a 단독 청산금2026-02-10", "2026-02-10", { ...RA, ...RCV("2026-02-10", true) }, 1);
+  await go("C4-01a 동시 청산금=신축 2026-08-20", "2026-08-20", { ...RA, ...RCV("2026-08-20", false), redevOneHouseAtSettlementSale: "no" }, 1);
+  await go("C4-01a 단독 청산금2026-08-20", "2026-08-20", { ...RA, ...RCV("2026-08-20", true) }, 1);
+  await go("C4-01a 청산금 없음(납부) 신축만", "2026-08-20", RA, 1);
+  // (2) 반대 방향 2022
+  await go("C4-01b 동시 청산금2022-03-10 신축2022-09-15", "2022-09-15", { ...RA, ...RCV("2022-03-10", false), redevOneHouseAtSettlementSale: "no", redevCompletionDate: "2020-02-03" }, 1);
+  await go("C4-01b 단독 청산금2022-03-10", "2022-03-10", { ...RA, ...RCV("2022-03-10", true), redevCompletionDate: "2020-02-03" }, 1);
+  // (3) 세대 변동
+  await go("C4-01c 동시 청산금2026-06-15(당시 2주택=no) 신축 1주택", "2026-09-10", { ...RA, ...RCV("2026-06-15", false), redevOneHouseAtSettlementSale: "no" }, 0);
+  await go("C4-01c 단독 2026-06-15 2주택", "2026-06-15", { ...RA, ...RCV("2026-06-15", true) }, 1);
+  // 다른 해
+  await go("C4-01d 동시 청산금2025-11-10(다른 해)", "2026-08-20", { ...RA, ...RCV("2025-11-10", false), redevOneHouseAtSettlementSale: "no" }, 1);
+  // C4-02 토지 출자 청산금 단독
+  for (const n of [0, 1, 2]) await go("C4-02 토지출자 단독수령", "2026-08-20", { ...RL, ...RCV("2026-08-20", true) }, n);
+  await go("C4-02 토지출자 동시", "2026-08-20", { ...RL, ...RCV("2026-08-20", false), redevOneHouseAtSettlementSale: "no" }, 1);
+  // C4-08 주택 출자 단독수령(종전 2010 위기 취득)
+  await go("C4-08 주택출자2010 단독수령", "2026-08-20", { ...RA, acquisitionDate: "2010-07-07", ...RCV("2026-08-20", true), redevCompletionDate: "" }, 1);
+  await go("C4-08 주택출자2008 단독수령(준공 비움)", "2026-08-20", { ...RA, ...RCV("2026-08-20", true), redevCompletionDate: "" }, 1);
+  await go("C4-08 주택출자2010 단독수령(준공 입력)", "2026-08-20", { ...RA, acquisitionDate: "2010-07-07", ...RCV("2026-08-20", true) }, 1);
+  // C4-03 토지 출자 상속
+  const INH = (d: string): J => ({ acquisitionCause: "inheritance", acquisitionDate: d, inheritanceDate: d, decedentAcquisitionDate: "1999-09-09", fixedAcquisitionPrice: "", publishedValueAtInheritance: "500000000", redevActualAcquisitionPrice: "500000000" });
+  const T3 = { redevApprovalDate: "2022-10-04", redevCompletionDate: "2024-05-02" };
+  const a = await go("C4-03 토지출자 상속2021-12-01", "2026-09-10", { ...RL, ...INH("2021-12-01"), ...T3 }, 1);
+  out.push(`   양도행 ${JSON.stringify((a.body.houses ?? []).find((h: J) => h.id === a.body.sellingHouseId) ?? {})}`);
+  await go("C4-03 토지출자 매매2021-12-01", "2026-09-10", { ...RL, acquisitionDate: "2021-12-01", redevActualAcquisitionPrice: "500000000", ...T3 }, 1);
+  await go("C4-03 토지출자 상속2021-09-09(5년 경과)", "2026-09-10", { ...RL, ...INH("2021-09-09"), ...T3 }, 1);
+  await go("C4-03 주택출자 상속2021-12-01", "2026-09-10", { ...RA, ...INH("2021-12-01"), ...T3 }, 1);
+  await go("C4-03 승계 상속2023-01-05", "2026-09-10", { ...RS, ...INH("2023-01-05"), redevApprovalDate: "2020-03-02", redevCompletionDate: "2024-05-02" }, 1);
+  writeFileSync(`${OUT}/01.txt`, out.join("\n"));
+}, 60000);

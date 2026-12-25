@@ -1,0 +1,42 @@
+## 겸용 배율초과 n0 2026-08-20 ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 nbl[g401754385 l96421052 +0.1] tax=313570000 loc=31357000
+      W:고가주택에 배율 초과 부수토지가 함께 있어 기획재정부 재산세제과-915(2011.10.27.) 회신 방식으로 계산했습니다 — 배율 초과분의 양도차익은 12억 안분 없이 전액 과세하고, 기준면적 이내 토지분은 전체 부수토지 양도차익의 12억 안분값에서 초과분 양도차익을 뺀 금액(음수면 0
+      W:상가 부수토지(300㎡)가 건축물 바닥면적 기준(상가 몫 300.33㎡ × 배율 = 900.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 
+   초과분={"excessArea":300,"appliedMultiplier":3,"transferGain":401754385,"longTermDeductionRate":0.24,"longTermDeductionAmount":96421052,"incomeAmount":305333333,"additionalRate":0.1,"excessBasis":{"landArea":600,"footprintArea":100,"wholeBuildingDeemedHouse":false}} notices=[]
+## 겸용 배율초과 n1 2026-08-20 ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 nbl[g401754385 l96421052 +0.1] tax=526719297 loc=52671929
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2026-08-20) — 역상 말일 2019-03-01이 토요일·공휴일이
+      W:상가 부수토지(300㎡)가 건축물 바닥면적 기준(상가 몫 300.33㎡ × 배율 = 900.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 
+   초과분={"excessArea":300,"appliedMultiplier":3,"transferGain":401754385,"longTermDeductionRate":0.24,"longTermDeductionAmount":96421052,"incomeAmount":305333333,"additionalRate":0.1,"excessBasis":{"landArea":600,"footprintArea":100,"wholeBuildingDeemedHouse":false}} notices=[]
+## 겸용 배율초과 n2 2026-08-20 ⑧=[]
+   mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 nbl[g401754385 l96421052 +0.1] tax=566644736 loc=56664473
+      W:상가 부수토지(300㎡)가 건축물 바닥면적 기준(상가 몫 300.33㎡ × 배율 = 900.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 
+   초과분={"excessArea":300,"appliedMultiplier":3,"transferGain":401754385,"longTermDeductionRate":0.24,"longTermDeductionAmount":96421052,"incomeAmount":305333333,"additionalRate":0.1,"excessBasis":{"landArea":600,"footprintArea":100,"wholeBuildingDeemedHouse":false}} notices=[]
+## 겸용 배율초과 n0 2027-12-20 ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 nbl[g401754385 l104456140 +0.1] tax=304344737 loc=30434473
+      W:고가주택에 배율 초과 부수토지가 함께 있어 기획재정부 재산세제과-915(2011.10.27.) 회신 방식으로 계산했습니다 — 배율 초과분의 양도차익은 12억 안분 없이 전액 과세하고, 기준면적 이내 토지분은 전체 부수토지 양도차익의 12억 안분값에서 초과분 양도차익을 뺀 금액(음수면 0
+      W:상가 부수토지(300㎡)가 건축물 바닥면적 기준(상가 몫 300.33㎡ × 배율 = 900.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 
+   초과분={"excessArea":300,"appliedMultiplier":3,"transferGain":401754385,"longTermDeductionRate":0.26,"longTermDeductionAmount":104456140,"incomeAmount":297298245,"additionalRate":0.1,"excessBasis":{"landArea":600,"footprintArea":100,"wholeBuildingDeemedHouse":false}} notices=[]
+## 겸용 배율초과 n1 2027-12-20 ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 nbl[g401754385 l104456140 +0.1] tax=516905262 loc=51690526
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2027-12-20) — 역상 말일 2019-03-01이 토요일·공휴일이
+      W:상가 부수토지(300㎡)가 건축물 바닥면적 기준(상가 몫 300.33㎡ × 배율 = 900.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 
+   초과분={"excessArea":300,"appliedMultiplier":3,"transferGain":401754385,"longTermDeductionRate":0.26,"longTermDeductionAmount":104456140,"incomeAmount":297298245,"additionalRate":0.1,"excessBasis":{"landArea":600,"footprintArea":100,"wholeBuildingDeemedHouse":false}} notices=[]
+## 겸용 배율초과 n2 2027-12-20 ⑧=[]
+   mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 nbl[g401754385 l104456140 +0.1] tax=556830701 loc=55683070
+      W:상가 부수토지(300㎡)가 건축물 바닥면적 기준(상가 몫 300.33㎡ × 배율 = 900.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 
+   초과분={"excessArea":300,"appliedMultiplier":3,"transferGain":401754385,"longTermDeductionRate":0.26,"longTermDeductionAmount":104456140,"incomeAmount":297298245,"additionalRate":0.1,"excessBasis":{"landArea":600,"footprintArea":100,"wholeBuildingDeemedHouse":false}} notices=[]
+## 겸용 배율초과 n0 2028-01-15 ⑧=[]
+   mixed n=undefined undefined app=undefined sus=undefined cr=- bar=- xr=[] +undefined ltd=0 nbl[g401754385 l104456140 +0.1] tax=304344737 loc=30434473
+      W:고가주택에 배율 초과 부수토지가 함께 있어 기획재정부 재산세제과-915(2011.10.27.) 회신 방식으로 계산했습니다 — 배율 초과분의 양도차익은 12억 안분 없이 전액 과세하고, 기준면적 이내 토지분은 전체 부수토지 양도차익의 12억 안분값에서 초과분 양도차익을 뺀 금액(음수면 0
+      W:상가 부수토지(300㎡)가 건축물 바닥면적 기준(상가 몫 300.33㎡ × 배율 = 900.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 
+   초과분={"excessArea":300,"appliedMultiplier":3,"transferGain":401754385,"longTermDeductionRate":0.26,"longTermDeductionAmount":104456140,"incomeAmount":297298245,"additionalRate":0.1,"excessBasis":{"landArea":600,"footprintArea":100,"wholeBuildingDeemedHouse":false}} notices=["long_residence_deduction","non_business_land"]
+## 겸용 배율초과 n1 2028-01-15 ⑧=[]
+   mixed n=2 multi_house_2 app=true sus=false cr=- bar=- xr=[] +0.2 ltd=0 nbl[g401754385 l104456140 +0.1] tax=516905262 loc=51690526
+      W:일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-03-01, 처분기한 2019-03-04, 양도(예정)일 2028-01-15) — 역상 말일 2019-03-01이 토요일·공휴일이
+      W:상가 부수토지(300㎡)가 건축물 바닥면적 기준(상가 몫 300.33㎡ × 배율 = 900.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 
+   초과분={"excessArea":300,"appliedMultiplier":3,"transferGain":401754385,"longTermDeductionRate":0.26,"longTermDeductionAmount":104456140,"incomeAmount":297298245,"additionalRate":0.1,"excessBasis":{"landArea":600,"footprintArea":100,"wholeBuildingDeemedHouse":false}} notices=["non_business_land"]
+## 겸용 배율초과 n2 2028-01-15 ⑧=[]
+   mixed n=3 multi_house_3plus app=true sus=false cr=- bar=- xr=[] +0.3 ltd=0 nbl[g401754385 l104456140 +0.1] tax=556830701 loc=55683070
+      W:상가 부수토지(300㎡)가 건축물 바닥면적 기준(상가 몫 300.33㎡ × 배율 = 900.99㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 
+   초과분={"excessArea":300,"appliedMultiplier":3,"transferGain":401754385,"longTermDeductionRate":0.26,"longTermDeductionAmount":104456140,"incomeAmount":297298245,"additionalRate":0.1,"excessBasis":{"landArea":600,"footprintArea":100,"wholeBuildingDeemedHouse":false}} notices=["non_business_land"]

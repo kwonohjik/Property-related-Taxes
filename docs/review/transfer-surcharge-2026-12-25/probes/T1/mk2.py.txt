@@ -1,0 +1,153 @@
+import json,sys
+R=".claude/worktrees/wf_cf7d701b-9af-15/"
+RH="lib/tax-engine/data/multi-house-surcharge-rate-history.ts"
+LH="lib/tax-engine/data/local-surcharge-rate-history.ts"
+RC="lib/tax-engine/transfer-tax-rate-calc.ts"
+P="lib/tax-engine/transfer-tax-surcharge-predicate.ts"
+TT="lib/tax-engine/transfer-tax.ts"
+GT="lib/tax-engine/transfer-tax-aggregate-group-tax.ts"
+MU="lib/tax-engine/transfer-tax-mixed-use.ts"
+MJ="lib/tax-engine/transfer-tax-mixed-use-surcharge-judge.ts"
+MT="lib/tax-engine/transfer-tax-mixed-use-totals.ts"
+MR="lib/tax-engine/transfer-tax-mixed-use-rate-parts.ts"
+CO="lib/tax-engine/multi-house-surcharge-crisis-origin.ts"
+ST="lib/tax-engine/legal-codes/surcharge-transition.ts"
+SR="lib/tax-engine/transfer-surcharge-relief.ts"
+M=[]
+def m(i,f,a,b): M.append(dict(id=i,file=f,find=a,replace=b))
+# --- relief tiers
+m("A01",RH,'until: "2029-01-01"','until: "2028-12-31"')
+m("A02",RH,'multi_house_2: 0.1, multi_house_3plus: 0.15','multi_house_2: 0.1, multi_house_3plus: 0.1')
+m("A03",RH,'multi_house_2: 0.1, multi_house_3plus: 0.15','multi_house_2: 0.05, multi_house_3plus: 0.15')
+m("A04",RH,'{ from: "2028-01-01", until','{ from: "2028-01-02", until')
+m("A05",RH,'{ from: "2027-01-01", until: "2028-01-01"','{ from: "2027-01-02", until: "2028-01-01"')
+m("A06",RH,'{ from: "2026-05-10", until: "2027-01-01"','{ from: "2026-05-11", until: "2027-01-01"')
+m("A07",RH,'{ from: "2026-05-10", until: "2027-01-01"','{ from: "2026-05-10", until: "2026-12-31"')
+m("A08",RH,'transferDate >= new Date("2026-05-10") && transferDate < new Date("2027-01-01")','transferDate >= new Date("2026-05-11") && transferDate < new Date("2027-01-01")')
+m("A09",RH,'transferDate >= new Date("2026-05-10") && transferDate < new Date("2027-01-01")','transferDate >= new Date("2026-05-10") && transferDate <= new Date("2027-01-01")')
+m("A10",RH,'transferDate >= new Date("2026-05-10") && transferDate < new Date("2027-01-01")','transferDate >= new Date("2026-05-10") && transferDate < new Date("2026-12-31")')
+m("A11",RH,'answers.every((a) => a === "yes")','answers.some((a) => a === "yes")')
+m("A12",RH,'if (answers.includes("no")) return "no";','')
+m("A13",RH,'{ from: "2021-06-01", multi_house_2: 0.2','{ from: "2021-06-02", multi_house_2: 0.2')
+m("A14",RH,'{ from: "2018-04-01", multi_house_2: 0.1','{ from: "2018-04-02", multi_house_2: 0.1')
+m("A15",RH,'relief === "yes" ? resolveSurchargeReliefRate','relief !== "no" ? resolveSurchargeReliefRate')
+# --- local
+m("A20",LH,'{ from: "2021-06-01", multi_house_2: 0.2','{ from: "2021-06-02", multi_house_2: 0.2')
+m("A21",LH,'{ from: "2018-04-01", multi_house_2: 0.1, multi_house_3plus: 0.2','{ from: "2018-04-01", multi_house_2: 0.2, multi_house_3plus: 0.2')
+m("A22",LH,'{ from: "2018-04-01", multi_house_2: 0.1, multi_house_3plus: 0.2','{ from: "2018-04-01", multi_house_2: 0.1, multi_house_3plus: 0.3')
+m("A23",LH,'LOCAL_NON_BUSINESS_ADDON_RATE = 0.1','LOCAL_NON_BUSINESS_ADDON_RATE = 0.2')
+m("A24",LH,'multi_house_3plus: 0.3 }','multi_house_3plus: 0.2 }')
+m("A25",LH,'{ from: "2018-04-01", multi_house_2: 0.1','{ from: "2018-04-02", multi_house_2: 0.1')
+# --- rate-calc
+m("A30",RC,'= isLocal ? resolveLocalSurchargeAddonRate : resolveSurchargeAddonRate;','= resolveSurchargeAddonRate;')
+m("A31",RC,'isLocal ? LOCAL_NON_BUSINESS_ADDON_RATE : surchargeRates.non_business_land.additionalRate','surchargeRates.non_business_land.additionalRate')
+m("A32",RC,'!isLocal && reliefHouse === "yes"','reliefHouse === "yes"')
+m("A33",RC,'multiHouseAddonRate(input.transferDate, stSurchargeType, reliefHouse)','multiHouseAddonRate(input.transferDate, stSurchargeType, undefined)')
+m("A34",RC,'multiHouseAddonRate(input.transferDate, effectiveSurchargeType, reliefHouse)','multiHouseAddonRate(input.transferDate, effectiveSurchargeType, undefined)')
+m("A35",RC,'if (input.forceFlatRate20 && !surchargeApplicable)','if (input.forceFlatRate20)')
+m("A36",RC,'local: calcTax(taxBase, toLocalRates(parsedRates), rawInput','local: calcTax(taxBase, parsedRates, rawInput')
+m("A37",RC,'surchargeBasis: "local" })','})')
+m("A38",RC,'...(stSurchargeActive ? reliefEcho : {}),','')
+m("A39",RC,'candidateClauses: clauseSet(surchargeClause(effectiveSurchargeType)),\n        ...reliefEcho,','candidateClauses: clauseSet(surchargeClause(effectiveSurchargeType)),')
+m("A40",RC,'candidateClauses: stCandidates,\n          ...reliefEcho,','candidateClauses: stCandidates,')
+m("A41",RC,'stSurchargeActive ? surchargeClause(effectiveSurchargeType) : undefined,','undefined,')
+m("A42",RC,'if (surchargeTaxST > shortTermTax)','if (false)')
+m("A43",RC,'stSurchargeType === "multi_house_3plus"\n        ? surchargeRates.multi_house_3plus\n        : surchargeRates.multi_house_2','surchargeRates.multi_house_2')
+m("A44",RC,'isCrisisAcqExempt(input.landAcquisitionDate ?? input.acquisitionDate)','isCrisisAcqExempt(input.acquisitionDate)')
+m("A45",RC,'const input = appurtenantCardSurchargeRateInput(rawInput);','const input = rawInput;')
+m("A46",RC,'const cardAsHousingForShortRate = appurtenantCardFollowsSurchargeRate(input);','const cardAsHousingForShortRate = false;')
+# --- predicate
+m("P01",P,'resolveSurchargeReliefAnswer(input.transferDate, input.surchargeReliefHouse, input.filedFrom2027)','resolveSurchargeReliefAnswer(input.transferDate, input.surchargeReliefHouse, undefined)')
+m("P02",P,'resolveSurchargeReliefAnswer(input.transferDate, input.surchargeReliefHouse, input.filedFrom2027)','resolveSurchargeReliefAnswer(input.transferDate, input.surchargeReliefHouse, "yes")')
+m("P03",P,'const surchargeTypeKey = effectiveHouseCount >= 3','const surchargeTypeKey = effectiveHouseCount > 3')
+m("P04",P,'fallbackHouseCount >= 2 &&','fallbackHouseCount > 2 &&')
+m("P05",P,'input.surchargeExcludedByReduction !== true);','true);')
+m("P06",P,'redevDates?.crisis.date ?? input.acquisitionDate','input.acquisitionDate')
+m("P07",P,'redevDates?.holdingStart.date ?? input.acquisitionDate','input.acquisitionDate')
+m("P08",P,'(!input.acquisitionDate || meetsSurchargeSuspensionHolding(redevDates?.holdingStart.date ?? input.acquisitionDate, input.transferDate)) &&','')
+m("P09",P,'!isSuspended && !fallbackRateStatutoryExcluded','!isSuspended')
+m("P10",P,'const fallbackRightCount = multiHouseSurchargeResult ? 0 : noRosterCountedRightCount(input.presaleRights);','const fallbackRightCount = 0 as number;')
+m("P11",P,'|| landOnlyBuildingOwnerOtherHousehold(input)) {',') {')
+m("P12",P,'(fallbackHouseCount >= 3 ? "multi_house_3plus" : "multi_house_2")','(input.householdHousingCount >= 3 ? "multi_house_3plus" : "multi_house_2")')
+m("P13",P,'isSurchargeApplied: isSurchargeCase && !isSuspended,','isSurchargeApplied: isSurchargeCase,')
+m("P14",P,'input.householdHousingCount + noRosterCountedRightCount(input.presaleRights) >= 2','input.householdHousingCount >= 2')
+m("P15",P,'if (cardOfHouse) return cardOfHouse;','')
+m("P16",P,'const isSubjectAsset = SURCHARGE_SUBJECT_PROPERTY_TYPES.has(input.propertyType);','const isSubjectAsset = true;')
+m("P17",P,'!multiHouseSurchargeResult && isSurchargeCase && input.isRegulatedArea === true\n      ? judgeCrisisAcquisitionOfInput(input,','!multiHouseSurchargeResult && isSurchargeCase && input.isRegulatedArea === true\n      ? judgeCrisisAcquisitionOfInput({} as never,')
+m("P18",P,'=== "counted").length','!== undefined).length')
+# --- transfer-tax args
+m("T01",TT,'filedFrom2027: effectiveInput.filedFrom2027, surchargeReliefHouse: effectiveInput.surchargeReliefHouse,','')
+m("T02",TT,'acquisitionDate: effectiveInput.acquisitionDate, surchargeExcludedByReduction: effectiveInput.surchargeExcludedByReduction,','surchargeExcludedByReduction: effectiveInput.surchargeExcludedByReduction,')
+m("T03",TT,'acquisitionDate: effectiveInput.acquisitionDate, surchargeExcludedByReduction: effectiveInput.surchargeExcludedByReduction,','acquisitionDate: effectiveInput.acquisitionDate,')
+m("T04",TT,'acquisitionCause: effectiveInput.acquisitionCause, decedentSameHouseholdBeforeInheritance: effectiveInput.decedentSameHouseholdBeforeInheritance, giftHouseholdBasis: effectiveInput.giftHouseholdBasis, giftDonorHouseholdAtGift: effectiveInput.giftDonorHouseholdAtGift,','')
+m("T05",TT,'presaleRights: effectiveInput.presaleRights, // fallback 전용','// fallback 전용')
+m("T06",TT,'    forceNoMultiHouseSurcharge: effectiveInput.forceNoMultiHouseSurcharge,\n    selfOwns','    selfOwns')
+m("T07",TT,'    selfOwns: effectiveInput.selfOwns,\n    buildingOwnerSameHousehold: effectiveInput.buildingOwnerSameHousehold,\n    oneHouse','    oneHouse')
+# --- group tax
+m("G01",GT,'const tr = basis === "local" ? both.local : both;','const tr = both;')
+m("G02",GT,'assetLocalDelta[i] = both.local.calculatedTax - both.calculatedTax;','assetLocalDelta[i] = 0;')
+m("G03",GT,'reliefRate: tr.surchargeReliefRate,','reliefRate: undefined,')
+m("G04",GT,'const id = u.surchargeReliefRate === undefined ? clauseId : `relief:${clauseId}`;','const id = clauseId;')
+m("G05",GT,'surchargeRightOf(u) ? `right:${mergeId}` : mergeId;','mergeId;')
+m("G06",GT,'parsed = basis === "local" ? toLocalRates(parseRatesFromMap(own)) : parseRatesFromMap(own);','parsed = parseRatesFromMap(own);')
+m("G07",GT,'surchargeReliefRate: p.surchargeReliefRate,','surchargeReliefRate: undefined,')
+m("G08","lib/tax-engine/loss-offset-rate-key.ts",'surchargeReliefRate !== undefined && (rateClause','false && (rateClause')
+m("G09","lib/tax-engine/transfer-tax-aggregate-asset-records.ts",'return { rateClause: tr.rateClause, appliedRate: tr.appliedRate, surchargeReliefRate: tr.surchargeReliefRate };','return { rateClause: tr.rateClause, appliedRate: tr.appliedRate, surchargeReliefRate: undefined };')
+m("G10","lib/tax-engine/transfer-tax-aggregate-asset-records.ts",'      surchargeReliefRate: p.surchargeReliefRate,\n    }),\n  }));','      surchargeReliefRate: undefined,\n    }),\n  }));')
+m("G11","lib/tax-engine/transfer-tax-aggregate-asset-records.ts",'surchargeReliefRate: pa.result.surchargeReliefRate };','surchargeReliefRate: undefined };')
+# --- mixed
+m("X01",MU,'surchargeApplication.effectiveSurchargeType, surchargeApplication.reliefHouse) ??','surchargeApplication.effectiveSurchargeType, undefined) ??')
+m("X02",MU,'? resolveLocalSurchargeAddonRate(transferDate, surchargeApplication.effectiveSurchargeType) ?? undefined','? surchargeAddon')
+m("X03",MU,'const surchargeLthdExcluded = surchargeApplication.isSurchargeApplied;','const surchargeLthdExcluded = surchargeApplication.isRateSurchargeApplied;')
+m("X04",MU,'surchargeExcludedByReduction: reductionExclusion?.excluded === true','surchargeExcludedByReduction: false')
+m("X05",MU,'surchargeRelief: surchargeApplication.reliefHouse === "yes" }','}')
+m("X06",MR,'nonBusinessLandPart!.additionalRate > 0 ? LOCAL_NON_BUSINESS_ADDON_RATE : 0','nonBusinessLandPart!.additionalRate')
+m("X07",MR,'nonBusinessLandPart!.additionalRate > 0 ? LOCAL_NON_BUSINESS_ADDON_RATE : 0','LOCAL_NON_BUSINESS_ADDON_RATE')
+m("X08",MJ,'    surchargeReliefHouse: asset.surchargeReliefHouse,\n    filedFrom2027: asset.filedFrom2027,\n','')
+m("X09",MJ,'acquisitionDate: asset.buildingAcquisitionDate,\n    // 위기','acquisitionDate: asset.landAcquisitionDate,\n    // 위기')
+m("X10",MJ,'    giftHouseholdBasis: asset.giftHouseholdBasis,\n    giftDonorHouseholdAtGift: asset.giftDonorHouseholdAtGift,\n','')
+m("X11",MJ,'decedentSameHouseholdBeforeInheritance: asset.sameHouseholdInheritance ? true : undefined,','')
+m("X12",MJ,'...(h.isRedevelopmentZone === undefined ? { redevelopmentZoneUnknown: true as const } : {}),','')
+m("X13",MT,'applyRate(bases[i], part.localSurchargeAddon ?? addon)','applyRate(bases[i], addon)')
+m("X14",MT,'Math.max(localSurcharged, applyRate(bases[i], st))','localSurcharged')
+m("X15",MT,'const localBasisTax = unregisteredTax ?? Math.max(clause2?.localTax ?? 0, localClause1);','const localBasisTax = unregisteredTax ?? (usesClause2 ? (clause2?.localTax ?? 0) : localClause1);')
+# --- redev / rental / split / lthd
+m("R01","lib/tax-engine/transfer-tax-redevelopment-steps.ts",'surchargeApplication.isSurchargeApplied && isMultiHouseLthdExclusionEra(input.transferDate);','surchargeApplication.isRateSurchargeApplied && isMultiHouseLthdExclusionEra(input.transferDate);')
+m("R02","lib/tax-engine/transfer-tax-redevelopment-steps.ts",'surchargeApplication.isSurchargeApplied && isMultiHouseLthdExclusionEra(input.transferDate);','surchargeApplication.isSurchargeApplied;')
+m("R03","lib/tax-engine/transfer-tax-rental-housing-step.ts",'surchargeForLthd.isSurchargeCase && !surchargeForLthd.isSuspended &&','surchargeForLthd.isRateSurchargeApplied &&')
+m("R04","lib/tax-engine/transfer-tax-rental-housing-step.ts",'    lthdSurchargeGateOpen &&\n    surcharge','    surcharge')
+m("R05","lib/tax-engine/transfer-tax-rental-housing-nbl-split.ts",'parsedRates: toLocalRates(args.parsedRates),','parsedRates: args.parsedRates,')
+m("R06","lib/tax-engine/transfer-tax-split-rate.ts",'parsedRates: toLocalRates(ctx.parsedRates),','')
+m("R07","lib/tax-engine/transfer-tax-split-rate.ts",'const relief = parts.parts.some((p) => p.surchargeReliefRate !== undefined);','const relief = false;')
+m("R08","lib/tax-engine/transfer-tax-split-part-seeds.ts",'const uniform = !reliefSplitsClauses && preRates.every(','const uniform = preRates.every(')
+m("R09","lib/tax-engine/transfer-tax-split-part-seeds.ts",'propertyId: splitPartKeyOf(s), surchargeReliefRate: t.surchargeReliefRate })','propertyId: splitPartKeyOf(s), surchargeReliefRate: undefined })')
+m("R10","lib/tax-engine/transfer-tax-lthd.ts",'if (isSurcharge && !isSuspended && isMultiHouseLthdExclusionEra(input.transferDate))','if (isSurcharge && !isSuspended)')
+m("R11","lib/tax-engine/data/lthd-multi-house-exclusion-era.ts",'"2018-04-01"','"2018-04-02"')
+# --- crisis
+m("C01",ST,'acquisitionDate >= new Date(CRISIS_ACQ_EXCLUSION_WINDOW.start)','acquisitionDate > new Date(CRISIS_ACQ_EXCLUSION_WINDOW.start)')
+m("C02",ST,'acquisitionDate <= new Date(CRISIS_ACQ_EXCLUSION_WINDOW.end)','acquisitionDate < new Date(CRISIS_ACQ_EXCLUSION_WINDOW.end)')
+m("C03",ST,'CRISIS_ACQ_PRE_WINDOW_LAST_DAY = "2009-03-15"','CRISIS_ACQ_PRE_WINDOW_LAST_DAY = "2009-03-16"')
+m("C04",CO,'if (kind === "share" || kind === "original_member_house") return { excluded: true };','if (kind === "original_member_house") return { excluded: true };')
+m("C05",CO,'if (kind === "share" || kind === "original_member_house") return { excluded: true };','if (kind === "share") return { excluded: true };')
+m("C06",CO,'if (facts.inheritance === "unknown") return { kind: "same_household_inheritance", confirmed: false };','')
+m("C07",CO,'if (facts.gift === "unknown") return { kind: "same_household_gift", confirmed: false };','')
+m("C08",CO,'if (facts.shop) return { kind: "original_member_shop", confirmed: false };','')
+m("C09",CO,'if (input.giftHouseholdBasis?.continuousSameHousehold === true) facts.gift = "same";\n  else if','if')
+m("C10",CO,'if (input.acquisitionCause === "inheritance" && input.decedentSameHouseholdBeforeInheritance === true) facts.inheritance = "same";','')
+m("C11",CO,'if (h.originalMemberNonHouse === true) facts.shop = { approvalDate: h.originalMemberApprovalDate };','')
+m("C12",CO,'if (h.decedentSameHouseholdAtInheritance === true) facts.inheritance = "same";\n    else if','if')
+m("C13","lib/tax-engine/multi-house-surcharge-holding-start.ts",'if (h.shareAcquisitionDate) return { date: h.shareAcquisitionDate, kind: "share" };\n  return { date: h.acquisitionDate, kind: "acquisition" };\n}\n\n/** 기산일이','return { date: h.acquisitionDate, kind: "acquisition" };\n}\n\n/** 기산일이')
+# --- relief leaf
+m("S01",SR,'return house ? (house.reliefHouse ?? "unknown") : resolveSurchargeReliefAnswer','return resolveSurchargeReliefAnswer')
+m("S02",SR,'surchargeReliefHouse: "yes" as const,\n    filedFrom2027: "yes" as const,','surchargeReliefHouse: "yes" as const,')
+m("S03",SR,'    localIncomeTax === (r.localIncomeTax ?? r.total?.localTax) &&\n    totalTax === (r.totalTax ?? r.total?.totalPayable);','    true;')
+m("S04",SR,'...(house ? { appurtenantHouseVerdict: { ...i.appurtenantHouseVerdict!, houseSurcharge: { ...house, reliefHouse: "yes" as const } } } : {}),','')
+m("S05","lib/tax-engine/transfer-amendment-2027.ts",'calculate({ ...asset, surchargeReliefHouse: "yes", filedFrom2027: "yes" })','calculate({ ...asset, surchargeReliefHouse: "yes" })')
+exec(open("<scratchpad>/t1/more.py").read()) if __import__("os").path.exists("<scratchpad>/t1/more.py") else None
+bad=0
+for x in M:
+  t=open(R+x["file"]).read(); n=t.count(x["find"])
+  if n!=1: bad+=1; print("BAD",x["id"],n)
+assert len({x["id"] for x in M})==len(M)
+json.dump(M,open("<scratchpad>/t1/mutants_new.json","w"),ensure_ascii=False)
+print(len(M),"bad",bad)

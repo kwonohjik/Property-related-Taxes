@@ -85,8 +85,7 @@ export function InheritanceTaxResultView({
   decedentAddress,
   installmentEnabled = false,
   installmentYears = "5",
-  installmentFamilyBusiness = false,
-  installmentFbMode = "straight20",
+  installmentFb,
   installmentFutureRate = "3.1",
   installmentPermitDate = "",
   installmentElect2020 = false,
@@ -465,8 +464,8 @@ export function InheritanceTaxResultView({
           deathDate={deathDate}
           enabled={installmentEnabled}
           years={installmentYears}
-          familyBusiness={installmentFamilyBusiness}
-          fbMode={installmentFbMode}
+          familyBusiness={installmentFb}
+          paymentInKindAmount={paymentInKindFilingAmount}
           futureRate={installmentFutureRate}
           permitDate={installmentPermitDate}
           surchargeElections={{

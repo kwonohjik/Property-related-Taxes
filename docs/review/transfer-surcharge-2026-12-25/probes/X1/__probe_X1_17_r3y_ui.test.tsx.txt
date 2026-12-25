@@ -1,0 +1,15 @@
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { writeFileSync } from "node:fs";
+import { ImportedOneHouseFactsCard } from "@/components/calc/transfer/ImportedOneHouseFactsCard";
+import { jform, row, calcForm, mixedForm, type J } from "./__probe_X1_lib";
+it("ui", () => {
+  const L: string[] = [];
+  const f = jform({ transferDate: "2026-06-15", rightThreeYearExceptionKind: "new_house", rightNewHouseCompletionDate: "2025-09-15", rightMovedInWithin3Years: true, rightResidedOneYearOrMore: true }, { acquisitionDate: "2015-03-15", residencePeriodMonthsAsset: "60" }, [row("a", { acquisitionOrigin: "successor_right", rightAcquisitionDate: "2022-03-15", acquisitionDate: "2025-09-15" })]);
+  for (const [k, g] of [["일반주택", calcForm(f)], ["겸용", mixedForm(calcForm(f))]] as [string, J][]) {
+    render(<ImportedOneHouseFactsCard facts={g.importedOneHouseFacts} rights={g as never} specials={g as never} transferDate={g.transferDate} />);
+    L.push(`${k}: facts=${g.importedOneHouseFacts !== undefined} mixed=${g.assets[0].isMixedUseHouse} | ${(document.body.textContent ?? "").replace(/\s+/g, " ").slice(0, 700)}`);
+    cleanup();
+  }
+  writeFileSync("<scratchpad>/x1_r3y_ui.txt", L.join("\n"));
+});

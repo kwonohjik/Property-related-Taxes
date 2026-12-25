@@ -1,0 +1,144 @@
+{
+ "2026-05-09 신고 no": {
+  "asks": false,
+  "calc": 125060000,
+  "tot": 137566000,
+  "ids": []
+ },
+ "2026-05-09 신고 -": {
+  "asks": false,
+  "calc": 125060000,
+  "tot": 137566000,
+  "ids": []
+ },
+ "2026-05-09 신고 yes": {
+  "asks": false,
+  "calc": 125060000,
+  "tot": 137566000,
+  "ids": []
+ },
+ "2026-05-10 신고 no": {
+  "asks": true,
+  "sentFiled": "no",
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": []
+ },
+ "2026-05-10 신고 -": {
+  "asks": true,
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": 225191000,
+  "ids": [
+   "surcharge_relief"
+  ]
+ },
+ "2026-05-10 신고 yes": {
+  "asks": true,
+  "sentFiled": "yes",
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ]
+ },
+ "2026-05-11 신고 no": {
+  "asks": true,
+  "sentFiled": "no",
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": []
+ },
+ "2026-05-11 신고 -": {
+  "asks": true,
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": 225191000,
+  "ids": [
+   "surcharge_relief"
+  ]
+ },
+ "2026-05-11 신고 yes": {
+  "asks": true,
+  "sentFiled": "yes",
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ]
+ },
+ "2026-12-30 신고 no": {
+  "asks": true,
+  "sentFiled": "no",
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": []
+ },
+ "2026-12-30 신고 -": {
+  "asks": true,
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": 225191000,
+  "ids": [
+   "surcharge_relief"
+  ]
+ },
+ "2026-12-30 신고 yes": {
+  "asks": true,
+  "sentFiled": "yes",
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ]
+ },
+ "2026-12-31 신고 no": {
+  "asks": true,
+  "sentFiled": "no",
+  "calc": 272560000,
+  "tot": 299816000,
+  "ids": []
+ },
+ "2026-12-31 신고 -": {
+  "asks": true,
+  "calc": 272560000,
+  "tot": 299816000,
+  "ref": 225191000,
+  "ids": [
+   "surcharge_relief"
+  ]
+ },
+ "2026-12-31 신고 yes": {
+  "asks": true,
+  "sentFiled": "yes",
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ]
+ },
+ "2027-01-01 신고 no": {
+  "asks": false,
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ]
+ },
+ "2027-01-01 신고 -": {
+  "asks": false,
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ]
+ },
+ "2027-01-01 신고 yes": {
+  "asks": false,
+  "calc": 197935000,
+  "tot": 225191000,
+  "ids": [
+   "surcharge_relief_applied"
+  ]
+ }
+}

@@ -1,0 +1,24 @@
+import { describe, it } from "vitest";
+import { mk, judge, head, calc, chead, logger, errs, rowOf } from "./__probe_M1_lib";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = logger("carry2");
+const SIM = { acquisitionPrice: "500000000", expenses: "0" };
+const gift = (o: any) => ({ acquisitionCause: "gift", giftDonorRelation: "lineal", giftSameHousehold: "no", ...o });
+describe("carry", () => {
+  it("menu vs calc", async () => {
+    const A: [string, any][] = [
+      ["C1 증여자2010·증여2020·양도2026-11 이월A", mk("2026-11-02", gift({ acquisitionDate: "2020-06-01", donorAcquisitionDate: "2010-06-01" }), [{}])],
+      ["C2 증여자2005·증여2020 대조", mk("2026-11-02", gift({ acquisitionDate: "2020-06-01", donorAcquisitionDate: "2005-06-01" }), [{}])],
+      ["C3 증여2026-01(9개월)·증여자2015", mk("2026-11-02", gift({ acquisitionDate: "2026-01-05", donorAcquisitionDate: "2015-06-01" }), [{}])],
+      ["C4 증여2026-01·증여자2010", mk("2026-11-02", gift({ acquisitionDate: "2026-01-05", donorAcquisitionDate: "2010-06-01" }), [{}])],
+      ["C5 증여2012(위기창)·증여자2005·양도2026-11(10년 지남)", mk("2026-11-02", gift({ acquisitionDate: "2012-06-01", donorAcquisitionDate: "2005-06-01" }), [{}])],
+      ["C6 배우자 증여2020·증여자2010", mk("2026-11-02", gift({ acquisitionDate: "2020-06-01", donorAcquisitionDate: "2010-06-01", giftDonorRelation: "spouse", giftSameHousehold: "yes" }), [{}])],
+      ["C7 증여2024-08·증여자2010·양도2026-03 유예", mk("2026-03-02", gift({ acquisitionDate: "2024-08-01", donorAcquisitionDate: "2010-06-01" }), [{}])],
+    ];
+    for (const [k, f] of A) {
+      const d = await judge(f, SIM);
+      const c = await calc(f, { fixedAcquisitionPrice: "", carryover: { ...(f.assets[0] as any).carryover, donorAcquisitionPrice: "100,000,000", giftDateValuation: "1,000,000,000", giftTaxAmount: "0" } });
+      log(k, "errs", errs(f), "\n  head", head(d), "checks", d.headline?.narrative?.checks?.map((x: any) => x.text ?? x), "note", d.rateImpact?.shortTermNote, "steps", d.headline?.narrative?.steps?.map((x: any) => x.title + ":" + x.verdict), "\n  calc", c.status, c.err?.message ?? c.err, chead(c.result), c.result?.appliedRate, c.result?.surchargeRate, c.result?.totalTax, "co", c.result?.carryoverTaxationDetail?.adoptedScenario);
+    }
+  });
+});

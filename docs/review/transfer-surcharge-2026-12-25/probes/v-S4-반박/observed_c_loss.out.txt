@@ -1,0 +1,26 @@
+=== 시행 전 주택(송파·조정 표시) + 차손 토지 + 소액 토지 + 6월 중과 주택 gate={"notReady":null,"block":null,"notices":[]} 200 
+  calc=234760000 (2호=234760000 1호=200640000 groups) red=0 det=234760000 loc=23476000 rur=0 total=258236000
+    p1[multi_house_surcharge inc=528000000 base=244897697 r=0.42 s=- bd=2500000 loss=280602303/0]
+    p2[progressive inc=-300000000 base=0 r=0.06 s=- bd=0]
+    p3[progressive inc=36500000 base=17102303 r=0.15 s=- bd=0 loss=19397697/0]
+    p4[multi_house_surcharge inc=300000000 base=300000000 r=0.58 s=0.2 bd=0 mh=3/undefined/undefined/]
+  body.p1={isRegulatedArea:""}
+=== 대조: 시행 전 주택 비조정 코드 gate={"notReady":null,"block":null,"notices":[]} 200 
+  calc=234760000 (2호=234760000 1호=200640000 groups) red=0 det=234760000 loc=23476000 rur=0 total=258236000
+    p1[progressive inc=528000000 base=244897697 r=0.42 s=- bd=2500000 loss=280602303/0]
+    p2[progressive inc=-300000000 base=0 r=0.06 s=- bd=0]
+    p3[progressive inc=36500000 base=17102303 r=0.15 s=- bd=0 loss=19397697/0]
+    p4[multi_house_surcharge inc=300000000 base=300000000 r=0.58 s=0.2 bd=0 mh=3/undefined/undefined/]
+  body.p1={isRegulatedArea:""}
+=== 3건: 시행 전 주택(송파) + 차손 토지 + 중과 주택 gate={"notReady":null,"block":null,"notices":[]} 200 
+  calc=220890000 (2호=220890000 1호=185310000 groups) red=0 det=220890000 loc=22089000 rur=0 total=242979000
+    p1[multi_house_surcharge inc=528000000 base=225500000 r=0.42 s=- bd=2500000 loss=300000000/0]
+    p2[progressive inc=-300000000 base=0 r=0.06 s=- bd=0]
+    p3[multi_house_surcharge inc=300000000 base=300000000 r=0.58 s=0.2 bd=0 mh=3/undefined/undefined/]
+  body.p1={isRegulatedArea:""}
+=== 3건 대조 gate={"notReady":null,"block":null,"notices":[]} 200 
+  calc=220890000 (2호=220890000 1호=185310000 groups) red=0 det=220890000 loc=22089000 rur=0 total=242979000
+    p1[progressive inc=528000000 base=225500000 r=0.42 s=- bd=2500000 loss=300000000/0]
+    p2[progressive inc=-300000000 base=0 r=0.06 s=- bd=0]
+    p3[multi_house_surcharge inc=300000000 base=300000000 r=0.58 s=0.2 bd=0 mh=3/undefined/undefined/]
+  body.p1={isRegulatedArea:""}

@@ -1,0 +1,52 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { buildCaseForm } from "./calc/one-house-rulings/harness";
+import { mkForm, run, type J } from "./__probe_vB4_lib";
+const SP = "1171010100", SC = "1165010800";
+const unit = (id: string, over: J = {}) => ({ unitId: id, businessRegistrationDate: "2018-02-01", rentalRegistrationDate: "2018-02-01", rentalRegisteredDate: "2018-02-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: SC, standardPriceAtRentalStart: "280000000", acquisitionOfficialPrice: "280000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "100", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...over });
+const LATE = process.env.VB4_LATE === "1" ? { businessRegistrationDate: "2019-05-10", rentalRegistrationDate: "2019-05-10", rentalRegisteredDate: "2019-05-10", rentalMonths: "87" } : {};
+const rhe = (n = 1) => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: Array.from({ length: n }, (_, i) => unit(`u${i + 1}`, LATE)) } });
+const INH = { acquisitionCause: "inheritance", acquisitionDate: "2022-09-15", inheritanceStartDate: "2022-09-15", decedentAcquisitionDate: "2008-03-01", fixedAcquisitionPrice: "", inheritanceValuationMode: "auto", inheritanceAssetKind: "house_individual", publishedValueAtInheritance: "600000000", decedentSameHouseholdBeforeInheritance: false };
+const base = { addressJibun: "서울특별시 송파구 잠실동 20", regionCode: SP, actualSalePrice: "1400000000", standardPriceAtTransfer: "850000000" };
+const TD = "2026-08-20";
+const calcF = (asset: J, houses: J[], top: J = {}) => { const f = mkForm(TD, { ...base, ...asset }, houses.length, { contractTotalPrice: "1400000000", isRegulatedAreaTouched: true, ...top }); f.houses = houses; return f; };
+const rosterRow = (over: J = {}) => ({ ...createHouseEntry("x1"), acquisitionOrigin: "general", acquisitionDate: "2013-05-01", officialPrice: "700000000", region: "capital", regionCode: SC, ...over });
+const cl = (o: J) => { const r = o.r; const e = r.multiHouseSurchargeEvaluation ?? r.multiHouseSurchargeDetail ?? {};
+  return `st${o.status} 총${r.totalTax} 산출${r.calculatedTax} 유형${r.surchargeType} 가산${r.surchargeRate} 장특${r.longTermHoldingDeduction} 비과세${r.isExempt} 평가{n:${e.effectiveHouseCount},type:${e.surchargeType},사유:[${(e.exclusionReasons ?? []).map((x: J) => x.type)}]} houses전송${o.body?.houses?.length ?? "없음"} hhc${o.body?.householdHousingCount} 경고${JSON.stringify([...(r.warnings ?? []), ...(e.warnings ?? [])].map((w: string) => w.slice(0, 70)))} ⑧[${o.iss.join("|")}] ${o.status !== 200 ? JSON.stringify(o.err).slice(0, 300) : ""}`; };
+async function menu(asset: J, houses: J[], top: J = {}) {
+  const f = buildCaseForm({ id: "v", docNo: "", docDate: "", basis: "current", today: "2026-12-25", summary: "", bucket: "match", form: { transferDate: TD, contractTotalPrice: "1400000000", isOneHousehold: true, ...top, asset: { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-04-01", regionCode: SP, standardPriceAtTransfer: "850000000", residenceInputMode: "direct", residencePeriodMonthsAsset: "0", ...asset }, houses } } as J);
+  const errs = (validateAllSurchargeSteps as J)(f).filter((e: J) => e.severity === "error").map((e: J) => `${e.field}:${String(e.message).slice(0, 60)}`);
+  const body = buildMultiHouseSurchargeApiBody(f) as J;
+  const res = await MENU(new NextRequest("http://localhost/x", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  const j = await res.json(); const h = j.data?.headline?.result;
+  return `st${res.status} {n:${h?.effectiveHouseCount},type:${h?.surchargeType},적용:${h?.surchargeApplicable},사유:[${(h?.exclusionReasons ?? []).map((x: J) => x.type)}]} houses전송${body.property?.houses?.length} ⑧[${errs.join("|")}] ${res.status !== 200 ? JSON.stringify(j.error).slice(0, 200) : ""}`;
+}
+it("m1", async () => {
+  const out: string[] = [];
+  const MINH = { acquisitionCause: "inheritance", acquisitionDate: "2022-09-15", decedentAcquisitionDate: "2008-03-01", sellingInheritedSameHousehold: "no" };
+  const C: [string, J][] = [
+    ["계산기 상속5년내 카드만 hhc1 확인O", calcF({ ...INH, ...rhe() }, [], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true })],
+    ["계산기 상속5년내 카드만 hhc2 확인O", calcF({ ...INH, ...rhe() }, [], { householdHousingCount: "2", householdNoOtherHousesConfirmed: true })],
+    ["계산기 상속5년내 카드2호 hhc1", calcF({ ...INH, ...rhe(2) }, [], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true })],
+    ["계산기 상속5년내 명부1행(일반) 카드없음", calcF({ ...INH }, [rosterRow()], {})],
+    ["계산기 상속5년내 카드+명부 임대행(장기임대 표시)", calcF({ ...INH, ...rhe() }, [rosterRow({ isLongTermRental: true })], {})],
+    ["계산기 매매 카드만 hhc1(대조)", calcF({ acquisitionDate: "2014-04-01", fixedAcquisitionPrice: "600000000", ...rhe() }, [], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true })],
+    ["계산기 상속6년차(2020-08-01) 카드만", calcF({ ...INH, acquisitionDate: "2020-08-01", inheritanceStartDate: "2020-08-01", ...rhe() }, [], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true })],
+    ["계산기 증여2010 same 카드만", calcF({ acquisitionCause: "gift", acquisitionDate: "2010-09-01", landAcquisitionDate: "2010-09-01", fixedAcquisitionPrice: "600000000", donorAcquisitionDate: "1999-01-01", giftDonorRelation: "lineal", giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "2000-01-01", ...rhe() }, [], { householdHousingCount: "1", householdNoOtherHousesConfirmed: true })],
+    ["계산기 증여2010 same 명부1행", calcF({ acquisitionCause: "gift", acquisitionDate: "2010-09-01", landAcquisitionDate: "2010-09-01", fixedAcquisitionPrice: "600000000", donorAcquisitionDate: "1999-01-01", giftDonorRelation: "lineal", giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "2000-01-01" }, [rosterRow()], {})],
+  ];
+  for (const [n, f] of C) out.push(`${n} :: ${cl(await run(f))}`);
+  out.push(`메뉴 상속5년내 카드만 :: ${await menu({ ...MINH, ...rhe() }, [])}`);
+  out.push(`메뉴 상속5년내 카드2호 :: ${await menu({ ...MINH, ...rhe(2) }, [])}`);
+  out.push(`메뉴 상속5년내 명부1행 :: ${await menu({ ...MINH }, [{ id: "x1", region: "capital", regionCode: SC, officialPrice: "700000000", acquisitionDate: "2013-05-01", acquisitionOrigin: "general" }])}`);
+  out.push(`메뉴 매매 카드만 :: ${await menu({ ...rhe() }, [])}`);
+  writeFileSync(process.env.VB4_OUT + "/m1" + (process.env.VB4_LATE ?? "") + ".txt", out.join("\n"));
+}, 60000);

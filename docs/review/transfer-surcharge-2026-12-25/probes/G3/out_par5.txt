@@ -1,0 +1,47 @@
+=== E3-02가 토지2010건물2005
+ 단건 200 calc=322310000 s=0.3 ex=[] gate=OK 
+ 다건 200 calc=322310000 (2호=322310000 1호=173060000 groups) red=0 det=322310000 loc=32231000 rur=0 total=354541000
+    p1[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+ 함께 gate=OK 200 calc=322352000 (2호=322352000 1호=173340000 groups) red=0 det=322352000 loc=32235200 rur=0 total=354587200
+    primary[multi_house_surcharge inc=500000000 base=497500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    asset-1798170179775-2[progressive inc=700000 base=700000 r=0.06 s=- bd=0] 
+=== E3-02나 토지2014건물2010
+ 단건 200 calc=173060000 s=undefined ex=[] gate=OK 
+ 다건 200 calc=173060000 (2호=173060000 1호=173060000 none) red=0 det=173060000 loc=17306000 rur=0 total=190366000
+    p1[progressive inc=500000000 base=497500000 r=0.4 s=- bd=2500000 mh=3/undefined/undefined/]
+ 함께 gate=OK 200 calc=173340000 (2호=173340000 1호=173340000 none) red=0 det=173340000 loc=17334000 rur=0 total=190674000
+    primary[progressive inc=500000000 base=497500000 r=0.4 s=- bd=2500000 mh=3/undefined/undefined/]
+    asset-1798170179883-2[progressive inc=700000 base=700000 r=0.06 s=- bd=0] 
+=== C5-02 유형 미선택 임대 2채
+ 단건 200 calc=682260000 s=0.3 ex=[] gate=보유 주택 1: 임대사업자 등록일(등록증의 등록일)을 입력하세요. 
+ 다건 200 calc=682260000 (2호=682260000 1호=383010000 groups) red=0 det=682260000 loc=68226000 rur=0 total=750486000
+    p1[multi_house_surcharge inc=1000000000 base=997500000 r=0.72 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+ 함께 gate=보유 주택 1: 임대사업자 등록일(등록증의 등록일)을 입력하세요. 200 calc=682302000 (2호=682302000 1호=383304000 groups) red=0 det=682302000 loc=68230200 rur=0 total=750532200
+    primary[multi_house_surcharge inc=1000000000 base=997500000 r=0.72 s=0.3 bd=2500000 mh=3/undefined/undefined/]
+    asset-1798170179915-2[progressive inc=700000 base=700000 r=0.06 s=- bd=0] 
+=== M1-01 카드만 상속
+ 단건 200 calc=582510000 s=0.2 ex=[] gate=OK 
+ 다건 200 calc=582510000 (2호=582510000 1호=383010000 groups) red=0 det=582510000 loc=58251000 rur=0 total=640761000 REF={"determinedTax":432885000,"localIncomeTax":58251000,"totalTax":491136000}
+    p1[multi_house_surcharge inc=1000000000 base=997500000 r=0.62 s=0.2 bd=2500000 mh=2/undefined/undefined/]
+ 함께 gate=OK 200 calc=582552000 (2호=582552000 1호=383304000 groups) red=0 det=582552000 loc=58255200 rur=0 total=640807200 REF={"determinedTax":432927000,"localIncomeTax":58255200,"totalTax":491182200}
+    primary[multi_house_surcharge inc=1000000000 base=997500000 r=0.62 s=0.2 bd=2500000 mh=2/undefined/undefined/]
+    asset-1798170179955-2[progressive inc=700000 base=700000 r=0.06 s=- bd=0] 
+=== M1-01 명부 상속
+ 단건 200 calc=357810000 s=undefined ex=["inherited_house_5years"] gate=OK 
+ 다건 200 calc=357810000 (2호=357810000 1호=357810000 none) red=0 det=357810000 loc=35781000 rur=0 total=393591000
+    p1[progressive inc=940000000 base=937500000 r=0.42 s=- bd=2500000 mh=2/undefined/undefined/inherited_house_5years]
+ 함께 gate=OK 200 calc=358104000 (2호=358104000 1호=358104000 none) red=0 det=358104000 loc=35810400 rur=0 total=393914400
+    primary[progressive inc=940000000 base=937500000 r=0.42 s=- bd=2500000 mh=2/undefined/undefined/inherited_house_5years]
+    asset-1798170179985-2[progressive inc=700000 base=700000 r=0.06 s=- bd=0] 
+=== 이월채무 no gate=OK {"notReady":null,"block":null,"notices":[]}
+ 단건 200 mode=single calc=252310000 s=0.3 REF=undefined 
+ 다건 200 calc=252310000 (2호=252310000 1호=133060000 groups) red=0 det=252310000 loc=25231000 rur=0 total=277541000
+    p1[multi_house_surcharge inc=400000000 base=397500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/] 
+=== 이월채무 yes gate=OK {"notReady":null,"block":null,"notices":[]}
+ 단건 200 mode=single calc=172810000 s=0.1 REF=undefined 
+ 다건 200 calc=172810000 (2호=172810000 1호=133060000 groups) red=0 det=172810000 loc=25231000 rur=0 total=198041000
+    p1[multi_house_surcharge inc=400000000 base=397500000 r=0.5 s=0.1 rel=0.1 bd=2500000 mh=3/undefined/undefined/] 
+=== 이월채무 unknown gate=OK {"notReady":null,"block":null,"notices":[]}
+ 단건 200 mode=single calc=252310000 s=0.3 REF={"determinedTax":172810000,"localIncomeTax":25231000,"totalTax":198041000} 
+ 다건 200 calc=252310000 (2호=252310000 1호=133060000 groups) red=0 det=252310000 loc=25231000 rur=0 total=277541000 REF={"determinedTax":172810000,"localIncomeTax":25231000,"totalTax":198041000}
+    p1[multi_house_surcharge inc=400000000 base=397500000 r=0.7 s=0.3 bd=2500000 mh=3/undefined/undefined/] 

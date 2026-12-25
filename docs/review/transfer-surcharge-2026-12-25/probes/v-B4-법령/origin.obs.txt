@@ -1,0 +1,8 @@
+N3-04 토지출자 상속2005 준공2011 {"excluded":false,"bar":{"kind":"same_household_inheritance","confirmed":true,"date":"2011-06-01"}}
+   notice: 양도 주택을 2009-03-16부터 2012-12-31까지 취득(2011-06-01)했지만 같은 세대원(피상속인)으로부터 상속받은 주택이라 소득세 집행기준 104-0-10에 따라 …
+N3-04 승계 상속2008 준공2011 {"excluded":false,"bar":{"kind":"same_household_inheritance","confirmed":true,"date":"2011-06-01"}}
+N3-02 원조합원주택 증여same 2010 {"excluded":true}
+대조 일반 증여same 2010 {"excluded":false,"bar":{"kind":"same_household_gift","confirmed":true,"date":"2010-02-01"}}
+N3-07 shop 인가일없음 준공2011 {"excluded":false,"bar":{"kind":"original_member_shop","confirmed":false,"date":"2011-06-01"}}
+N3-07 shop 인가2008 준공2011 {"excluded":false,"bar":{"kind":"original_member_shop","confirmed":true,"date":"2011-06-01"}}
+(엔진 leaf judgeCrisisAcquisitionOfHouse 직접 호출 — route 도달은 발견자의 probe 관측 파일을 따름)

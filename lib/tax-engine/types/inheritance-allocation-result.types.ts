@@ -225,11 +225,6 @@ export interface HeirAllocationResult {
   negativeNetShareTotal?: number;
   /** 위 금액의 사람별 내역 — Heir.id → 넘는 금액(양수). negativeNetShareTotal과 함께만 있다 */
   negativeNetShareByHeir?: Record<string, number>;
-  /**
-   * 재산·채무 등을 배분했지만 납부의무자가 아니어서 배부에 넣지 않은 자연인 id — 그 몫의 세액이 다른 상속인에게 들어간다.
-   * ⑧·⑫가 막으므로 「상속포기 후순위 상속」 금액(§24 2호)을 넣은 후순위 상속인만 여기에 온다. 배부표 고지용.
-   */
-  nonPayerAllocatedHeirIds?: string[];
   /** 간접배부 분자 = taxBase − Σ직접배부 − corporateGiftTaxBase */
   indirectNumerator: number;
   /** 산출세액상당액 분모 = taxBase − corporateGiftTaxBase */

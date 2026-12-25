@@ -21,7 +21,7 @@ import {
   isHeirAllocationMatched,
 } from "./HeirAllocationInput";
 import { CATEGORY_STYLES } from "./debt-category-meta";
-import { neverPayerIds } from "@/lib/calc/inheritance-required-inputs";
+import { nonPayerNaturalIds } from "@/lib/calc/inheritance-required-inputs";
 
 // ============================================================
 // 배지 derive (read-only — 실제 입력된 비기본 옵션만)
@@ -59,8 +59,8 @@ export function resolveDebtBadges(item: DebtItem, heirs: Heir[]): DebtBadge[] {
     const firstLabel = first ? heirShortLabel(first) : "상속인";
     const rest = allocs.length - 1;
     const summary = rest > 0 ? `${firstLabel} 외 ${rest}명` : firstLabel;
-    // 상속인·수유자가 아닌 사람에게 배분했으면 합계가 맞아도 ⑧이 막는다(후순위 혈족은 상속포기 금액에 달려 있어 표시하지 않는다)
-    const nonPayers = neverPayerIds(heirs);
+    // 상속인·수유자가 아닌 사람에게 배분했으면 합계가 맞아도 ⑧이 막는다
+    const nonPayers = nonPayerNaturalIds(heirs);
     const matched =
       isHeirAllocationMatched(allocs, item.amount) &&
       !allocs.some((a) => a.amount > 0 && nonPayers.has(a.heirId));

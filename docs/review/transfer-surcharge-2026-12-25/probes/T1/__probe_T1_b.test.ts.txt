@@ -1,0 +1,32 @@
+/** T1 — 정정·겸용·fallback 경로. MUT=<id> · CASE=<id> */
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, brief, issues, other, right, type J } from "./__probe_T1_lib";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+const only = process.env.CASE ?? "";
+const c = (id: string, name: string, f: () => J, extra: (x: J) => string = () => "", patch: J = {}) => {
+  if (!only || only.split(",").includes(id)) it(`${id} ${name}`, async () => {
+    const form = f(); const x = await run(form, patch);
+    log(`[${process.env.MUT || "BASE"} | ${id} ${name}]`, brief(x), x.err ? "" : extra(x), "ISS", JSON.stringify(issues(form)));
+  });
+};
+const amend = (o: J) => ({ amendmentMode: true, correctionKind: "amend", statutoryFilingDeadline: "2027-08-31", amendmentDate: "2027-12-01", ...o });
+const am = (x: J) => { const d = x.r.amendmentDetail; return `추가국세=${d?.additionalTax} 추가지방=${d?.additionalLocalIncomeTax}`; };
+c("L04", "당초 완화 신고(지방 27,256,000) → 정정 비완화", () => mk({ asset: { surchargeReliefHouse: "no" }, form: { transferDate: "2027-06-01", ...amend({ originalDeterminedTax: "197935000", originalLocalDeterminedTax: "27256000" }) } }), am);
+// 소급기간 경계 — 주택 «예» · 신고시기 «아니오» · 완화 미적용이 정답
+c("A08", "소급 첫날 2026-05-10 · 주택 예 · 2027 신고 아니오", () => mk({ asset: { surchargeReliefHouse: "yes" }, form: { transferDate: "2026-05-10", filedFrom2027: "no" } }));
+c("A08q", "소급 첫날 2026-05-10 · 주택 예 · 신고시기 미답", () => mk({ asset: { surchargeReliefHouse: "yes" }, form: { transferDate: "2026-05-10" } }));
+c("A10", "소급 끝날 2026-12-31 · 주택 예 · 2027 신고 아니오", () => mk({ asset: { surchargeReliefHouse: "yes" }, form: { transferDate: "2026-12-31", filedFrom2027: "no" } }));
+c("A10q", "소급 끝날 2026-12-31 · 주택 예 · 신고시기 미답", () => mk({ asset: { surchargeReliefHouse: "yes" }, form: { transferDate: "2026-12-31" } }));
+// 명부 없음 — 주택 수만 2 + 권리
+const RO = (o: J = {}) => mk({ n: 0, rights: [right("r1", o)], form: { householdHousingCount: "1", householdNoOtherHousesConfirmed: false } });
+c("P14", "명부 없음 · 1주택 + 입주권 1", () => RO());
+c("P14b", "명부 없음 · 주택수 2 + 입주권 1", () => mk({ n: 0, rights: [right("r1")], form: { householdHousingCount: "2", householdNoOtherHousesConfirmed: false } }));
+c("P18", "명부 없음 · 주택수 2 + 불산입 분양권(2020 취득)", () => mk({ n: 0, rights: [right("r1", { type: "presale_right", acquisitionDate: "2020-06-01" })], form: { householdHousingCount: "2", householdNoOtherHousesConfirmed: false } }));
+c("P14d", "API 직접(houses 없음) · 1주택 + 입주권 1", () => RO(), () => "", { houses: "__DEL__", sellingHouseId: "__DEL__", householdHousingCount: 1 });
+c("P18d", "API 직접(houses 없음) · 1주택 + 2020 분양권", () => RO({ type: "presale_right", acquisitionDate: "2020-06-01" }), () => "", { houses: "__DEL__", sellingHouseId: "__DEL__", householdHousingCount: 1 });
+c("P14c", "API 직접(houses 없음) · 감면주택 배제 후보", () => RO(), () => "", { houses: "__DEL__", sellingHouseId: "__DEL__", householdHousingCount: 1, reductions: [{ type: "new_99_3" }] });

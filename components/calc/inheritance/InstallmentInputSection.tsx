@@ -11,7 +11,6 @@
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
-import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import {
@@ -23,7 +22,10 @@ import {
 } from "@/components/ui/select";
 import { installmentMaxYearsFor, type FormState, type FormSet } from "./shared";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { installmentElectionsFor } from "@/lib/calc/installment-elections";
 import { DateInput } from "@/components/ui/date-input";
+import { InstallmentFamilyBusinessFields } from "./InstallmentFamilyBusinessFields";
+import { installmentFbEraBlock } from "@/lib/calc/inheritance-installment-family-business";
 
 export function InstallmentInputSection({
   form,
@@ -35,10 +37,11 @@ export function InstallmentInputSection({
   const maxYears = installmentMaxYearsFor(form.deathDate);
   const yearOptions = Array.from({ length: maxYears }, (_, i) => String(i + 1));
   const isPre2022 = maxYears < 10;
-  // 신청일(=신고기한)이 가산율 개정일 전이면 부칙 선택권이 생긴다 (상증령 §69 부칙)
+  // 가업상속재산분은 2023.1.1. 전 상속개시면 기간이 달라 일정표를 만들지 않는다 (일반분 2022.1.1.과 시작일이 다르다)
+  const fbEraBlock = installmentFbEraBlock(form.deathDate);
+  // 신청일(신고기한, 허가일이 더 이르면 허가일)·허가일이 가산율 개정일 전이면 부칙 선택권이 생긴다 (상증령 §69 부칙)
   const filing = getInheritanceFilingDueDates(form.deathDate, form.decedentType).filing;
-  const appliedBefore2020 = filing !== "" && filing < "2020-02-11";
-  const permittedBefore2023 = filing !== "" && filing < "2023-02-28";
+  const elections = installmentElectionsFor(filing, form.installmentPermitDate);
 
   return (
     <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">
@@ -77,7 +80,7 @@ export function InstallmentInputSection({
         lawLinks="상증법"
         tone="amber"
         title="연부연납 신청 (상증법 §71)"
-        description="결정세액 2천만원 초과 시 분할납부 — 일반 10년(2022. 1. 1. 전 상속개시는 5년) / 가업상속 20년. 결과 화면에 회차별 일정표(일자·원금·가산금·합계)가 표시됩니다."
+        description="결정세액 2천만원 초과 시 분할납부 — 일반 10년(2022. 1. 1. 전 상속개시는 5년) / 가업상속 20년(2023. 1. 1. 전 상속개시는 계산하지 않음). 결과 화면에 회차별 일정표(일자·원금·가산금·합계)가 표시됩니다."
         checked={form.installmentEnabled}
         onCheckedChange={(v) => set({ installmentEnabled: v })}
         disabled={form.splitPaymentEnabled}
@@ -126,42 +129,18 @@ export function InstallmentInputSection({
             size="sm"
             title="가업상속재산 포함 (§71②1가)"
             description={
-              isPre2022
-                ? "2022. 1. 1. 전 상속개시는 가업상속재산분 기간이 현행과 달라(당시 §71②1호) 결과 화면에 일정표 대신 안내만 표시됩니다."
-                : "가업상속공제를 받은 경우 — 가업상속재산분은 최대 20년 분할. 일반분과 안분하여 별도 일정으로 계산(§68②)."
+              fbEraBlock
+                ? "2023. 1. 1. 전 상속개시는 가업상속재산분 기간이 현행과 달라(당시 §71②1호) 결과 화면에 일정표 대신 안내만 표시됩니다."
+                : "가업상속공제를 받았거나 상증령 제68조제3항 요건을 갖춘 경우 — 가업상속재산분은 최대 20년 분할. 일반분과 안분하여 별도 일정으로 계산합니다."
             }
             checked={form.installmentFamilyBusiness}
             onCheckedChange={(v) => set({ installmentFamilyBusiness: v })}
           >
-            <div className="pt-1">
-              <p className="mb-1.5 text-caption font-semibold text-emerald-700 dark:text-emerald-300">
-                가업상속 납부방식
-              </p>
-              <RadioCardGroup
-                lawLinks="상증법"
-                name="installment-fb-mode"
-                tone="emerald"
-                layout="inline"
-                value={form.installmentFbMode}
-                onChange={(v) => set({ installmentFbMode: v })}
-                options={[
-                  {
-                    value: "straight20",
-                    label: "20년 균등",
-                    hint: "허가일부터 20년간 매년 균등 분할 (21분의 1)",
-                  },
-                  {
-                    value: "grace10",
-                    label: "10년 거치 + 10년",
-                    hint: "허가 후 10년 거치(가산금만) 후 10년간 원금 분할",
-                  },
-                ]}
-              />
-            </div>
+            {!fbEraBlock && <InstallmentFamilyBusinessFields form={form} set={set} />}
           </ToggleCard>
 
-          {/* 가산율 적용 방법 부칙 선택 — 신청일(=신고기한)이 개정일 전일 때만 */}
-          {appliedBefore2020 && (
+          {/* 가산율 적용 방법 부칙 선택 — 계산과 같은 날짜로 가른다 */}
+          {elections.elect2020Amendment && (
             <ToggleCard
               lawLinks="상증법 시행령"
               tone="amber"
@@ -172,7 +151,7 @@ export function InstallmentInputSection({
               onCheckedChange={(v) => set({ installmentElect2020: v })}
             />
           )}
-          {permittedBefore2023 && (!appliedBefore2020 || form.installmentElect2020) && (
+          {elections.optOut2023Split && (!elections.elect2020Amendment || form.installmentElect2020) && (
             <ToggleCard
               lawLinks="상증법 시행령"
               tone="amber"

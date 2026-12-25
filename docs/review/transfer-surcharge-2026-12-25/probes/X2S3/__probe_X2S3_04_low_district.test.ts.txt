@@ -1,0 +1,29 @@
+/** 관찰 6(수도권 읍 양도 주택 3억 이하 — 근거 조문) · 관찰 7(지구 한정 지정 동 — 지구 미선택 고지) */
+import { it } from "vitest";
+import { calc, calcForm, cl, logger, menu, menuForm, ml, other, R, strs, type J } from "./__probe_X2S3_lib";
+import { classifyRegionCriteriaByCode } from "@/lib/tax-engine/multi-house-surcharge-count";
+import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+const log = logger("04_low_district");
+it("관찰 6", async () => {
+  const CODE = "4122025321"; // 평택시 안중읍
+  log(`안중읍 ${CODE} 기준=${classifyRegionCriteriaByCode(CODE)} 2021-10-05=${JSON.stringify(isRegulatedByBjdCode(CODE, "2021-10-05"))}`);
+  const hs = (n: number) => ["2010-03-02", "2015-06-08", "2016-11-21"].slice(0, n).map((d, i) => other(`h${i + 1}`, { acquisitionDate: d, regionCode: i % 2 ? R.gwanak : R.mapo }));
+  for (const n of [1, 2, 3]) for (const p of ["260000000", "300000001"]) {
+    const o = { td: "2021-10-05", price: "480000000", asset: { regionCode: CODE, addressJibun: "경기도 평택시 안중읍 안중리 1", acquisitionDate: "2014-04-09", fixedAcquisitionPrice: "210000000", standardPriceAtTransfer: p }, houses: hs(n) };
+    const x = await calc(calcForm(o)); const y = await menu(menuForm(o));
+    log(`다른 주택 ${n}채(모두 서울) 기준시가 ${p} :: raw=${x.d.rawHouseCount} 제외=${JSON.stringify((x.d.excludedHouses ?? []).map((e: J) => e.houseId + ":" + e.reason))} lowPriceSelfBasis=${x.d.lowPriceSelfBasis} ${cl(x, 240, /3억|지방/)}\n   ${ml(y, 240, /3억|지방/)}`);
+  }
+}, 60000);
+it("관찰 7", async () => {
+  const RE = /지구 안인지|지구 안·밖|일부 지구/;
+  const SITES: [string, string, string, string][] = [["삼송동", "4128111100", "경기도 고양시 덕양구 삼송동 20", "2019-11-20"], ["원흥동", "4128110400", "경기도 고양시 덕양구 원흥동 20", "2019-11-20"], ["덕은동", "4128113100", "경기도 고양시 덕양구 덕은동 20", "2019-11-20"], ["대화동", "4128710400", "경기도 고양시 일산서구 대화동 20", "2019-11-20"], ["이의동(수원)", "4111710300", "경기도 수원시 영통구 이의동 20", "2019-11-20"]];
+  for (const [n, code, addr, td] of SITES) { log(`== ${n} ${td} ${JSON.stringify(isRegulatedByBjdCode(code, td))}`);
+    for (const acq of ["2008-10-15", "2010-10-15", "2014-10-15"]) for (const inD of [undefined, true, false]) {
+      const o = { td, price: "920000000", asset: { regionCode: code, addressJibun: addr, regionInDesignatedDistrict: inD, acquisitionDate: acq, fixedAcquisitionPrice: "410000000", standardPriceAtTransfer: "560000000" }, houses: [other("h1")], form: { isRegulatedArea: false } };
+      const x = await calc(calcForm(o)); const y = inD === undefined ? await menu(menuForm(o)) : undefined;
+      log(` 취득 ${acq} 지구=${inD ?? "미선택"} body.inD=${x.body.regionInDesignatedDistrict} :: reg=${x.d.isRegulatedAtTransfer} rateExcluded=${x.d.rateSurchargeStatutoryExcluded} ${cl(x, 230, RE)} 응답 전체의 지구 문구=${JSON.stringify(strs(x.r, RE).map((s) => s.slice(0, 200)))}`);
+      if (y) log(`   ${ml(y, 200, RE)} 메뉴 응답의 지구 문구=${JSON.stringify(strs(y.dd, RE).map((s) => s.slice(0, 200)))}`);
+    } }
+  // 한시 유예 갈래 — 2020.6.30.까지 10년 이상 보유
+  for (const inD of [undefined, false]) { const o = { td: "2020-01-15", price: "920000000", asset: { regionCode: "4128111100", addressJibun: "경기도 고양시 덕양구 삼송동 20", regionInDesignatedDistrict: inD, acquisitionDate: "2005-10-15", fixedAcquisitionPrice: "410000000", standardPriceAtTransfer: "560000000" }, houses: [other("h1")] }; const x = await calc(calcForm(o)); log(`[유예 2020-01-15 · 2005 취득] 지구=${inD ?? "미선택"} sus=${x.d.isSurchargeSuspended} reg=${x.d.isRegulatedAtTransfer} ${cl(x, 230, RE)}`); }
+}, 90000);

@@ -1,0 +1,65 @@
+행1 유형없음 2021-02-01 등록(아파트·임대개시 8억·5% 아님)
+  M n2 none app0 [only_general_two_house] exH[] tax=335379000 ⑧[] warn=[]
+  S n2 none app0 [only_general_two_house] exH[] tax=335379000 ⑧[] warn=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-07-01, 처분기한 2019-07-01, 양도(예정)일 2026-11-20)."]
+  D n2 none app0 [only_general_two_house] exH[] tax=335379000
+  ④ r1: {"id":"r1","region":"capital","regionCode":"1144010100","acquisitionDate":"2016-07-01","officialPrice":800000000,"isInherited":false,"isLongTermRental":true,"isApartment":true,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false,"isRegisteredRental":true,"rentalRegistrationDate":"2021-02-01","rentalRegisteredDate":"2021-02-01","businessRegistrationDate":"2021-02-01","rentalStartDate":"2021-02-01"}
+행1 유형=E(마목) 같은 사실
+  M n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧[] warn=[]
+  S n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧[] warn=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-07-01, 처분기한 2019-07-01, 양도(예정)일 2026-11-20)."]
+  D n2 multi_house_2 app1 [] exH[] tax=712178500
+  ④ r1: {"id":"r1","region":"capital","regionCode":"1144010100","acquisitionDate":"2016-07-01","officialPrice":800000000,"isInherited":false,"isLongTermRental":true,"isApartment":true,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false,"isRegisteredRental":true,"rentalRegistrationDate":"2021-02-01","rentalRegisteredDate":"2021-02-01","businessRegistrationDate":"2021-02-01","rentalStartDate":"2021-02-01","rentalType":"E","rentIncreaseUnder5Pct":false,"rentalStartOfficialPrice":800000000}
+행1 유형=E 요건 충족형(비아파트 5억 5%) 2021 등록
+  M n2 none app0 [only_general_two_house] exH[] tax=335379000 ⑧[] warn=["의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다(
+  S n2 none app0 [only_general_two_house] exH[] tax=335379000 ⑧[] warn=["의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다(
+  D n2 none app0 [only_general_two_house] exH[] tax=335379000
+  ④ r1: {"id":"r1","region":"capital","regionCode":"1144010100","acquisitionDate":"2016-07-01","officialPrice":800000000,"isInherited":false,"isLongTermRental":true,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false,"isRegisteredRental":true,"rentalRegistrationDate":"2021-02-01","rentalRegisteredDate":"2021-02-01","businessRegistrationDate":"2021-02-01","rentalStartDate":"2021-02-01","rentalType":"E","rentIncreaseUnder5Pct":true,"rentalStartOfficialPrice":500000000}
+행1 유형없음 2017-02-01 등록
+  M n2 none app0 [only_general_two_house] exH[] tax=335379000 ⑧[] warn=[]
+  S n2 none app0 [only_general_two_house] exH[] tax=335379000 ⑧[] warn=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-07-01, 처분기한 2019-07-01, 양도(예정)일 2026-11-20)."]
+  D n2 none app0 [only_general_two_house] exH[] tax=335379000
+  ④ r1: {"id":"r1","region":"capital","regionCode":"1144010100","acquisitionDate":"2016-07-01","officialPrice":800000000,"isInherited":false,"isLongTermRental":true,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false,"isRegisteredRental":true,"rentalRegistrationDate":"2017-02-01","rentalRegisteredDate":"2017-02-01","businessRegistrationDate":"2017-02-01","rentalStartDate":"2017-02-01"}
+행1 유형=A(가목) 2017-02-01 등록 5억
+  M n2 none app0 [only_general_two_house] exH[] tax=335379000 ⑧[] warn=[]
+  S n2 none app0 [only_general_two_house] exH[] tax=335379000 ⑧[] warn=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-07-01, 처분기한 2019-07-01, 양도(예정)일 2026-11-20)."]
+  D n2 none app0 [only_general_two_house] exH[] tax=335379000
+  ④ r1: {"id":"r1","region":"capital","regionCode":"1144010100","acquisitionDate":"2016-07-01","officialPrice":800000000,"isInherited":false,"isLongTermRental":true,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false,"isRegisteredRental":true,"rentalRegistrationDate":"2017-02-01","rentalRegisteredDate":"2017-02-01","businessRegistrationDate":"2017-02-01","rentalStartDate":"2017-02-01","rentalType":"A","rentIncreaseUnder5Pct":true,"rentalStartOfficialPrice":500000000}
+행1 유형=A(가목) 2021-02-01 등록 5억
+  M n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧[] warn=[]
+  S n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧[] warn=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-07-01, 처분기한 2019-07-01, 양도(예정)일 2026-11-20)."]
+  D n2 multi_house_2 app1 [] exH[] tax=712178500
+  ④ r1: {"id":"r1","region":"capital","regionCode":"1144010100","acquisitionDate":"2016-07-01","officialPrice":800000000,"isInherited":false,"isLongTermRental":true,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false,"isRegisteredRental":true,"rentalRegistrationDate":"2021-02-01","rentalRegisteredDate":"2021-02-01","businessRegistrationDate":"2021-02-01","rentalStartDate":"2021-02-01","rentalType":"A","rentIncreaseUnder5Pct":true,"rentalStartOfficialPrice":500000000}
+행1 유형없음 2022-06-01 등록(5년 미만)
+  M n2 none app0 [only_general_two_house] exH[] tax=335379000 ⑧[] warn=["의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다(
+  S n2 none app0 [only_general_two_house] exH[] tax=335379000 ⑧[] warn=["의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다(
+  D n2 none app0 [only_general_two_house] exH[] tax=335379000
+  ④ r1: {"id":"r1","region":"capital","regionCode":"1144010100","acquisitionDate":"2016-07-01","officialPrice":800000000,"isInherited":false,"isLongTermRental":true,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false,"isRegisteredRental":true,"rentalRegistrationDate":"2022-06-01","rentalRegisteredDate":"2022-06-01","businessRegistrationDate":"2022-06-01","rentalStartDate":"2022-06-01"}
+행2 유형없음 2021
+  M n3 none app0 [only_one_remaining] exH[] tax=335379000 ⑧[] warn=[]
+  S n3 none app0 [only_one_remaining] exH[] tax=335379000 ⑧[] warn=[]
+  D n3 none app0 [only_one_remaining] exH[] tax=335379000
+  ④ r1: {"id":"r1","region":"capital","regionCode":"1144010100","acquisitionDate":"2016-07-01","officialPrice":800000000,"isInherited":false,"isLongTermRental":true,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false,"isRegisteredRental":true,"rentalRegistrationDate":"2021-02-01","rentalRegisteredDate":"2021-02-01","businessRegistrationDate":"2021-02-01","rentalStartDate":"2021-02-01"}
+행2 유형=E 9억 아파트
+  M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧[] warn=[]
+  S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧[] warn=[]
+  D n3 multi_house_3plus app1 [] exH[] tax=832903500
+  ④ r1: {"id":"r1","region":"capital","regionCode":"1144010100","acquisitionDate":"2016-07-01","officialPrice":800000000,"isInherited":false,"isLongTermRental":true,"isApartment":true,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false,"isRegisteredRental":true,"rentalRegistrationDate":"2021-02-01","rentalRegisteredDate":"2021-02-01","businessRegistrationDate":"2021-02-01","rentalStartDate":"2021-02-01","rentalType":"E","rentIncreaseUnder5Pct":false,"rentalStartOfficialPrice":900000000}
+일반 1채(대조)
+  M n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧[] warn=[]
+  S n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧[] warn=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-07-01, 처분기한 2019-07-01, 양도(예정)일 2026-11-20)."]
+  D n2 multi_house_2 app1 [] exH[] tax=712178500
+  ④ r1: undefined
+일반 2채(대조)
+  M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧[] warn=[]
+  S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧[] warn=[]
+  D n3 multi_house_3plus app1 [] exH[] tax=832903500
+  ④ r1: undefined
+양도주택 유형없음 2021
+  M n2 none app0 [long_term_rental_house] exH[] tax=335379000 ⑧[] warn=[]
+  S n2 none app0 [long_term_rental_house] exH[] tax=335379000 ⑧[] warn=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-07-01, 처분기한 2019-07-01, 양도(예정)일 2026-11-20)."]
+  폼 se: {"longTermRental":{"isLongTermRental":true,"isRegisteredRental":true,"businessRegistrationDate":"2021-02-01","rentalRegistrationDate":"2021-02-01","rentalRegisteredDate":"2021-02-01","rentalStartDate":"2021-02-01","isApartment":true}}
+  ④ selling: {"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2013-05-01","officialPrice":1100000000,"isInherited":false,"isLongTermRental":true,"isApartment":true,"isRegisteredRental":true,"rentalRegistrationDate":"2021-02-01","rentalRegisteredDate":"2021-02-01","businessRegistrationDate":"2021-02-01","rentalStartDate":"2021-02-01","isOfficetel":false,"isUnsoldHousing":false}
+양도주택 유형E 2021 아파트 9억
+  M n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧[] warn=[]
+  S n2 multi_house_2 app1 [] exH[] tax=712178500 ⑧[] warn=["일시적 2주택 비과세 특례(소득세법 시행령 §155①)를 적용하지 않았습니다 — 신규주택 취득일부터 3년 이내 종전주택 양도 미충족(신규주택 취득일 2016-07-01, 처분기한 2019-07-01, 양도(예정)일 2026-11-20)."]
+  폼 se: {"longTermRental":{"isLongTermRental":true,"isRegisteredRental":true,"rentalType":"E","businessRegistrationDate":"2021-02-01","rentalRegistrationDate":"2021-02-01","rentalRegisteredDate":"2021-02-01","rentalStartDate":"2021-02-01","isApartment":true,"rentalStartOfficialPrice":"900000000","rentIncreaseUnder5Pct":false}}
+  ④ selling: {"id":"selling","region":"capital","regionCode":"1171010100","acquisitionDate":"2013-05-01","officialPrice":1100000000,"isInherited":false,"isLongTermRental":true,"isApartment":true,"isRegisteredRental":true,"rentalRegistrationDate":"2021-02-01","rentalRegisteredDate":"2021-02-01","businessRegistrationDate":"2021-02-01","rentalStartDate":"2021-02-01","rentalType":"E","rentIncreaseUnder5Pct":false,"rentalStartOfficialPrice":900000000,"isOfficetel":false,"isUnsoldHousing":false}

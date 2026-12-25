@@ -1,0 +1,136 @@
+{
+ "무신고": {
+  "bundledYes": {
+   "mode": "bundled",
+   "calc": 432885000,
+   "det": 432885000,
+   "loc": 58251000,
+   "tot": 605005059,
+   "pen": 101052674,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "comp": "groups"
+  },
+  "bundledUnknown": {
+   "mode": "bundled",
+   "calc": 582510000,
+   "det": 582510000,
+   "loc": 58251000,
+   "tot": 789558519,
+   "pen": 135981134,
+   "ref": {
+    "determinedTax": 432885000,
+    "localIncomeTax": 58251000,
+    "totalTax": 605005059
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "comp": "groups"
+  },
+  "singleYes": {
+   "mode": "single",
+   "calc": 197935000,
+   "det": 197935000,
+   "loc": 27256000,
+   "tot": 277393811,
+   "pen": 0,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "srr": 0.05,
+   "echo": "yes"
+  },
+  "singleUnknown": {
+   "mode": "single",
+   "calc": 272560000,
+   "det": 272560000,
+   "loc": 27256000,
+   "tot": 369439271,
+   "pen": 0,
+   "ref": {
+    "determinedTax": 197935000,
+    "localIncomeTax": 27256000,
+    "totalTax": 277393811
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2,
+   "echo": "unknown"
+  },
+  "match": [
+   true,
+   true
+  ]
+ },
+ "과소": {
+  "bundledYes": {
+   "mode": "bundled",
+   "calc": 432885000,
+   "det": 432885000,
+   "loc": 58251000,
+   "tot": 548895209,
+   "pen": 52764174,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "comp": "groups"
+  },
+  "bundledUnknown": {
+   "mode": "bundled",
+   "calc": 582510000,
+   "det": 582510000,
+   "loc": 58251000,
+   "tot": 719982419,
+   "pen": 72730134,
+   "ref": {
+    "determinedTax": 432885000,
+    "localIncomeTax": 58251000,
+    "totalTax": 548895209
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "comp": "groups"
+  },
+  "singleYes": {
+   "mode": "single",
+   "calc": 197935000,
+   "det": 197935000,
+   "loc": 27256000,
+   "tot": 248628461,
+   "pen": 0,
+   "ids": [
+    "surcharge_relief_applied"
+   ],
+   "sr": 0.05,
+   "srr": 0.05,
+   "echo": "yes"
+  },
+  "singleUnknown": {
+   "mode": "single",
+   "calc": 272560000,
+   "det": 272560000,
+   "loc": 27256000,
+   "tot": 333957671,
+   "pen": 0,
+   "ref": {
+    "determinedTax": 197935000,
+    "localIncomeTax": 27256000,
+    "totalTax": 248628461
+   },
+   "ids": [
+    "surcharge_relief"
+   ],
+   "sr": 0.2,
+   "echo": "unknown"
+  },
+  "match": [
+   true,
+   true
+  ]
+ }
+}

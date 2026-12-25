@@ -39,6 +39,13 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // inheritance-gift.ts INH.CIVIL_SPOUSE_RANK — 후순위 배분 차단 안내(2026.3.17. 시행본 실독 2026-12-25)
+    id: "CIVIL.SPOUSE_RANK",
+    citation: "민법 §1003①",
+    keywords: ["배우자의 상속순위", "그 상속인과 동순위로 공동상속인이 되고 그 상속인이 없는 때에는 단독상속인이 된다"],
+    keywordMode: "ALL",
+  },
+  {
     // inheritance-gift.ts INH.CIVIL_LEGAL_SHARE — 합산 입력 공과금·채무 상속인별 배분(RO2612 확인 필요 1 · 2026-12-09 현행 본문 실독)
     id: "CIVIL.LEGAL_SHARE",
     citation: "민법 §1009",

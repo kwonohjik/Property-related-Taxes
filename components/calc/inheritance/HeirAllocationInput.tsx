@@ -30,7 +30,6 @@ import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/
 import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
 import { nonPayerFixGuide } from "@/lib/calc/inheritance-required-inputs";
 import { nonPayerNaturalIds } from "@/lib/calc/inheritance-required-inputs";
-import { neverPayerIds } from "@/lib/calc/inheritance-required-inputs";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 /**
@@ -125,11 +124,8 @@ export function HeirAllocationInput({
   const hasInput = allocs.length > 0;
 
   // 영리법인은 기본 제외 — 상속재산 유증(includeForProfitCorporate)에서만 포함. 비영리법인은 수유자로 포함
-  // 상속인·수유자가 아닌 사람(며느리·사위)은 새로 고를 수 없다 — ⑧·⑫와 같은 판정.
-  // 배우자가 없으면 후순위 혈족은 선순위의 상속포기로 상속인이 될 수 있어 고를 수 있게 두고 조건을 적는다(5단계 금액이 없으면 ⑧·⑫가 막는다).
-  const nonPayers = neverPayerIds(heirs);
-  const currentNonPayers = nonPayerNaturalIds(heirs);
-  const juniorHeirs = heirs.filter((h) => currentNonPayers.has(h.id) && !nonPayers.has(h.id));
+  // 상속인·수유자가 아닌 사람(며느리·사위 · 선순위 상속인이 있는 후순위)은 새로 고를 수 없다 — ⑧·⑫와 같은 판정
+  const nonPayers = nonPayerNaturalIds(heirs);
   const distributableHeirs = heirs.filter((h) =>
     isForProfitCorporate(h) ? includeForProfitCorporate : !nonPayers.has(h.id),
   );
@@ -166,10 +162,9 @@ export function HeirAllocationInput({
     );
   };
 
-  const soleHeirs = distributableHeirs.filter((h) => !juniorHeirs.includes(h));
   const handleAutoFillSingle = () => {
-    if (soleHeirs.length === 1 && !hasInput) {
-      onChange([{ heirId: soleHeirs[0].id, amount: expectedTotal }]);
+    if (distributableHeirs.length === 1 && !hasInput) {
+      onChange([{ heirId: distributableHeirs[0].id, amount: expectedTotal }]);
     }
   };
 
@@ -229,7 +224,7 @@ export function HeirAllocationInput({
             </span>
           )}
         </div>
-        {!hasInput && soleHeirs.length === 1 && expectedTotal > 0 && (
+        {!hasInput && distributableHeirs.length === 1 && expectedTotal > 0 && (
           <button
             type="button"
             onClick={handleAutoFillSingle}
@@ -320,15 +315,6 @@ export function HeirAllocationInput({
             </div>
           </ToneCard>
         </div>
-      ))}
-      {juniorHeirs.map((h) => (
-        <p
-          key={h.id}
-          data-testid={`heir-allocation-junior-${h.id}`}
-          className="text-caption text-muted-foreground leading-relaxed"
-        >
-          {heirShortLabel(h)}: 선순위 상속인이 있어 상속인이 아닙니다. {nonPayerFixGuide(h, heirs)}
-        </p>
       ))}
       {excludedNotice}
     </div>

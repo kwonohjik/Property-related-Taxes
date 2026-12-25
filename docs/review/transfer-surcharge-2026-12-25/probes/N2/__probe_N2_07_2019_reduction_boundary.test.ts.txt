@@ -1,0 +1,21 @@
+/** N2-02 경계 — 2018-12-31 / 2019-01-01 / 2019-12-31 / 2020-01-01, 보유 1년 이상(단일 호)·3건·비사업용 단기 짝 */
+import { writeFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, multi, type J } from "./__probe_N2_harness";
+const out: string[] = [];
+describe("N2-07", () => {
+  it("경계일", async () => {
+    for (const t of ["2018-12-31", "2019-01-01", "2019-12-31", "2020-01-01"]) for (const [tag, acq] of [["1년 미만", 0], ["2년 이상", 5]] as const) {
+      const y = Number(t.slice(0, 4));
+      const a = acq === 0 ? (t.endsWith("01-01") ? `${y - 1}-06-01` : `${y}-03-01`) : `${y - 5}-03-01`;
+      const mk = (g: number) => form([{ acquisitionDate: a, fixedAcquisitionPrice: "300000000", actualSalePrice: String(300e6 + g) }], { transferDate: t, contractTotalPrice: String(300e6 + g) }, 1);
+      const r: J = await multi(y, [mk(300e6), mk(100e6)]);
+      const s: J = await multi(y, [mk(300e6)]); 
+      out.push(`${t} 보유 ${tag}: 국세 ${r.calculatedTax} 지방 ${r.localIncomeTax} (${r.comparedTaxApplied}) · 1건 지방 ${s.localIncomeTax} · 고지 ${(JSON.stringify(r).match(/[^"]*(지방세법|지방소득세)[^"]*/g) ?? []).filter((x) => /단서|2020|확인 필요/.test(x)).length}`);
+    }
+    writeFileSync("<scratchpad>/N2_07.txt", out.join("\n"));
+    expect(1).toBe(1);
+  }, 60000);
+});

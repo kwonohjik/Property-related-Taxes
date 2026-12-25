@@ -26,6 +26,7 @@ import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import type { FormState } from "@/components/calc/inheritance/shared";
 import { installmentMaxYearsFor } from "@/components/calc/inheritance/shared";
+import { installmentFbIssues } from "@/lib/calc/inheritance-installment-family-business";
 import { acceptanceStockShares } from "@/lib/tax-engine/credits/payment-in-kind-acceptance";
 import { capitalChangeIssues } from "@/lib/calc/payment-in-kind-capital-change";
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
@@ -262,24 +263,20 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     }
     // 상속인·수유자가 아닌 사람에게 배분한 자산·추정상속재산 — 최종 ⑧·⑫와 같은 술어
     errors.push(
-      ...nonPayerAllocationIssues(
-        {
-          heirs: form.heirs,
-          estateItems: [...form.estateItems, ...form.stockItems],
-          presumedItems: form.presumedItems,
-          deathDate: form.deathDate || undefined,
-        },
-        { beforeWaiverInput: true },
-      ).map((iss) => iss.message),
+      ...nonPayerAllocationIssues({
+        heirs: form.heirs,
+        estateItems: [...form.estateItems, ...form.stockItems],
+        presumedItems: form.presumedItems,
+        deathDate: form.deathDate || undefined,
+      }).map((iss) => iss.message),
     );
   }
   if (step === 2) {
     // 상속인·수유자가 아닌 사람에게 배분한 비과세·채무 — 최종 ⑧·⑫와 같은 술어
     errors.push(
-      ...nonPayerAllocationIssues(
-        { heirs: form.heirs, exemptions: form.exemptionItems, debtItems: form.debtItems },
-        { beforeWaiverInput: true },
-      ).map((iss) => iss.message),
+      ...nonPayerAllocationIssues({ heirs: form.heirs, exemptions: form.exemptionItems, debtItems: form.debtItems }).map(
+        (iss) => iss.message,
+      ),
     );
     // 방안 C — 협의분할 ON 모드일 때만 항목 검증
     if (form.debtItems !== undefined) {
@@ -349,6 +346,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       if (!Number.isFinite(rate) || rate < 0) {
         errors.push("연부연납 미래 회차 가산율은 0 이상으로 입력하세요.");
       }
+      errors.push(...installmentFbIssues(form));
     }
     // R-1 분납·연부연납 배타 (§70② 단서) — UI disabled 1차 차단 + 방어
     if (form.splitPaymentEnabled && form.installmentEnabled) {

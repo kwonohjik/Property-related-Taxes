@@ -1,0 +1,59 @@
+/** v-B9-반박 공용 — 폼 → ⑧ → ④ → ⑫ → ⑭ route */
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const SONGPA = "1171010100"; // 송파구 잠실동
+export const YONGSAN = "1117010100";
+export const rosterHouse = (id: string, o: J = {}) => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2015-07-01", officialPrice: "700000000", region: "capital", regionCode: YONGSAN, ...o });
+export const MIXED = (o: J = {}): J => ({
+  ...makeDefaultAsset(1), assetKind: "housing", isMixedUseHouse: true, addressJibun: "서울특별시 송파구 잠실동 10-1", regionCode: SONGPA, acquisitionCause: "purchase",
+  acquisitionDate: "2011-05-20", useEstimatedAcquisition: false, fixedAcquisitionPrice: "400000000",
+  residentialFloorArea: "180", nonResidentialFloorArea: "90", buildingFootprintArea: "120", mixedUseTotalLandArea: "300", mixedResidentialLandAreaOverride: "200", mixedCommercialLandAreaOverride: "100",
+  mixedZoneType: "general_residential", mixedIsMetropolitanArea: true, mixedTransferHousingPrice: "600000000", mixedTransferCommercialBuildingPrice: "80000000", mixedTransferLandPricePerSqm: "1500000",
+  mixedAcqHousingPrice: "300000000", mixedAcqCommercialBuildingPrice: "50000000", mixedAcqLandPricePerSqm: "800000", actualSalePrice: "1500000000", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...o });
+export const PLAIN = (i: number, o: J = {}): J => ({
+  ...makeDefaultAsset(i), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2013-02-01", fixedAcquisitionPrice: "400000000", actualSalePrice: "900000000",
+  addressJibun: "서울특별시 송파구 잠실동 10", regionCode: SONGPA, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...o });
+export const PLOT = (i: number, o: J = {}): J => ({
+  ...makeDefaultAsset(i), assetKind: "land", acquisitionCause: "purchase", acquisitionDate: "2012-04-01", fixedAcquisitionPrice: "150000000", actualSalePrice: "150000000",
+  addressJibun: "서울특별시 송파구 잠실동 99", regionCode: SONGPA, acquisitionArea: "80", transferArea: "80", landNature: "standalone", standardPricePerSqmAtTransfer: "1200000", ...o });
+export function form(o: { assets: J[]; houses?: J[]; f?: J }): TransferFormData {
+  const houses = o.houses ?? [rosterHouse("r1")];
+  const f = {
+    ...createDefaultTransferFormData(), transferDate: "2026-07-01", filingDate: "", contractTotalPrice: String(o.assets.reduce((s: number, a: J) => s + Number(a.actualSalePrice || 0), 0)),
+    isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true,
+    householdHousingCount: String(houses.length + 1), houses, presaleRights: [], householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: true,
+    bundledSaleMode: "actual", ...(o.f ?? {}), assets: o.assets,
+  } as unknown as TransferFormData;
+  return withIdentityHousingBuildingStdOnForm(f);
+}
+export const issues = (f: TransferFormData) => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 120)}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 100)}`]; } });
+export async function call(f: TransferFormData): Promise<J> {
+  const body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))) as J;
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = (await res.json()) as J;
+  if (res.status !== 200) return { status: res.status, err: JSON.stringify(json).slice(0, 600), body };
+  return { status: 200, body, mode: json.data.mode, r: json.data.result ?? json.data.aggregated ?? json.data, data: json.data };
+}
+export const allWarn = (x: J) => [...(x.data?.aggregated?.warnings ?? []), ...(x.data?.warnings ?? []), ...(x.r?.warnings ?? []), ...(x.r?.breakdown?.warnings ?? []), ...(x.r?.multiHouseSurcharge?.warnings ?? [])].map(String);
+export const one = (x: J) => {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const r = x.r, t = r.total ?? {}, m = r.multiHouseSurcharge ?? r.multiHouseSurchargeDetail;
+  return `mode=${x.mode} tax=${t.transferTax ?? r.calculatedTax} total=${t.totalPayable ?? r.totalTax} addon=${t.surchargeAddon ?? r.surchargeRate} rate=${r.appliedRate} ltdH=${r.housingPart?.longTermDeductionAmount ?? r.longTermHoldingDeduction} | n=${m?.effectiveHouseCount} type=${m?.surchargeType} app=${m?.surchargeApplicable} susp=${m?.isSurchargeSuspended} xr=${(m?.exclusionReasons ?? []).map((e: J) => e.type).join(",")}`;
+};
+export const agg = (x: J) => {
+  if (x.err) return `ERR ${x.status} ${x.err}`;
+  const a = x.data.aggregated ?? x.r;
+  return [`mode=${x.mode} calc=${a.calculatedTax} total=${a.totalTax} method=${a.comparedTaxApplied}`,
+    ...(a.properties ?? []).map((p: J) => `   ${p.propertyId} rg=${p.rateGroup} gain=${p.transferGain} ltd=${p.longTermHoldingDeduction} inc=${p.income ?? p.transferIncome} rate=${p.appliedRate} add=${p.surchargeRate} st=${p.surchargeType} red=${p.reductionAmount}`)].join("\n");
+};
+const OUT = "<scratchpad>/b9/";
+export const logger = (name: string) => { const p = OUT + name + ".txt"; fs.writeFileSync(p, ""); return (s: string) => fs.appendFileSync(p, s + "\n"); };

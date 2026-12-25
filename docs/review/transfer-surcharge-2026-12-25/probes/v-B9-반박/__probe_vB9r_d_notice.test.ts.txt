@@ -1,0 +1,19 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIXED, PLAIN, PLOT, form, issues, call, one, agg, allWarn, logger, rosterHouse, type J } from "./__probe_vB9r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void MIXED; void PLAIN; void PLOT; void agg; void one; void rosterHouse; void allWarn; void issues;
+const log = logger("d_notice");
+it("N3-08·09 — 고지 문구", async () => {
+  const cj = { addressJibun: "충청북도 청주시 상당구 용암동 1", regionCode: "4311111300", mixedIsMetropolitanArea: false, acquisitionDate: "2016-09-05" };
+  // 1호: 주택분 2.6억 / 전체 3.4억 (상가건물 3천 + 50만×100㎡)
+  for (const n of [1, 2]) {
+    const s = form({ assets: [MIXED({ ...cj, mixedTransferHousingPrice: "260000000", mixedTransferCommercialBuildingPrice: "30000000", mixedTransferLandPricePerSqm: "500000" })], houses: Array.from({ length: n }, (_, i) => rosterHouse(`r${i}`)), f: { transferDate: "2022-04-01" } });
+    const r = await call(s); log(`[1ho housing2.6/whole3.4 roster=${n}] iss=${JSON.stringify(issues(s))} ${one(r)}\n  allW=${JSON.stringify(allWarn(r).map((w) => w.slice(0, 200)))}`);
+  }
+  // 9호: 주택분 0.8억 / 전체 1.25억 (상가건물 1.5천 + 30만×100㎡), 송파 2026-07-01
+  const s9 = form({ assets: [MIXED({ acquisitionDate: "2016-09-05", mixedTransferHousingPrice: "80000000", mixedTransferCommercialBuildingPrice: "15000000", mixedTransferLandPricePerSqm: "300000" })] });
+  const r9 = await call(s9); log(`[9ho housing0.8/whole1.25] iss=${JSON.stringify(issues(s9))} ${one(r9)}\n  allW=${JSON.stringify(allWarn(r9).filter((w) => /겸용|기준시가/.test(w)))}`);
+}, 50000);

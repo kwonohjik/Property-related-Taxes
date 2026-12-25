@@ -1,0 +1,52 @@
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, land, row, show, settings, OUT, SEOCHO, type J } from "./__probe_vB8r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void land; void SEOCHO; void settings;
+
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { sameDayHousingBundleIssue } from "@/lib/calc/same-day-housing-bundle";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { runSingle } from "./calc/_helpers/single-multi-route-parity";
+const F = "bundle.txt";
+it("init", () => fs.writeFileSync(OUT + F, ""));
+const HAEUNDAE = "2635010500"; // 부산 해운대구
+const D = "2026-06-23";
+const LOW = { region: "non_capital", regionCode: "4775025000", officialPrice: "80000000", addressJibun: "경상북도 영양군 영양읍 1" };
+async function bundle(label: string, form: J, hs: J[], aO: J = {}, bO: J = {}) {
+  const f = house("U", "2013-04-05", D, "700000000", "450000000", hs, { isOneHousehold: false, isRegulatedArea: false, ...form }, { regionCode: HAEUNDAE, addressJibun: "부산광역시 해운대구 우동 1", ...aO }) as J;
+  const b = { ...makeDefaultAsset(2), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2016-06-07", actualSalePrice: "1200000000", fixedAcquisitionPrice: "600000000", addressJibun: "서울특별시 서초구 서초동 V", regionCode: SEOCHO, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...bO };
+  f.assets = [f.assets[0], b];
+  Object.assign(f, { contractTotalPrice: "1900000000", bundledSaleMode: "actual" });
+  const iss = [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 70)}`); } catch (e) { return [`${s}:ERR ${String(e).slice(0, 60)}`]; } });
+  const s = await runSingle(f);
+  const d = (s.json.data ?? {}) as J; const agg = (d.aggregated ?? {}) as J;
+  fs.appendFileSync(OUT + F, JSON.stringify({ label, block: sameDayHousingBundleIssue(f)?.message.slice(0, 50) ?? null, iss, status: s.status, err: s.status === 200 ? undefined : JSON.stringify(s.json).slice(0, 300), mode: d.mode, calc: agg.calculatedTax, total: agg.totalTax,
+    body: { hc: (s.body as J).householdHousingCount, nh: (s.body as J).houses?.map((h: J) => [h.id, h.regionCode, h.officialPrice]), sell: (s.body as J).sellingHouseId, comp: (s.body as J).companionAssets?.map((c: J) => [c.assetKind, c.regionCode, c.isRegulatedArea]) },
+    props: (agg.properties ?? []).map((p: J) => ({ id: p.propertyId, ex: p.isExempt, g: p.rateGroup, inc: p.income ?? p.transferIncome, rate: p.appliedRate, add: p.surchargeRate, st: p.surchargeType, ltd: p.longTermHoldingDeduction })), warnings: (agg.warnings ?? []).map((w: string) => w.slice(0, 300)) }) + "\n");
+}
+const rV = () => row("V", "2016-06-07");
+it("b1 비1세대 · 주 비조정 · 컴패니언 서초 · 명부 V + 저가 W", async () => { await bundle("b1 명부 V+저가W", {}, [rV(), row("W", "2012-01-02", LOW)]); });
+it("b2 명부 V만", async () => { await bundle("b2 명부 V", {}, [rV()]); });
+it("b3 명부 V + 서초 W(산입)", async () => { await bundle("b3 명부 V+서초W", {}, [rV(), row("W", "2014-01-02")]); });
+it("b4 명부 비움·없음 확인", async () => { await bundle("b4 빈 명부", {}, []); });
+it("b5 1세대 켬(차단 대조)", async () => { await bundle("b5 1세대", { isOneHousehold: true }, [rV(), row("W", "2012-01-02", LOW)]); });
+// 같은 사실을 연간 합산으로
+it("m 연간 합산 대조", async () => {
+  const U = (hs: J[]) => house("U", "2013-04-05", D, "700000000", "450000000", hs, { isOneHousehold: false, isRegulatedArea: false }, { regionCode: HAEUNDAE, addressJibun: "부산광역시 해운대구 우동 1" });
+  const V = (hs: J[]) => house("V", "2016-06-07", D, "1200000000", "600000000", hs, { isOneHousehold: false });
+  const rU = (o: J) => row("U", "2013-04-05", { regionCode: HAEUNDAE, region: "non_capital", addressJibun: "부산광역시 해운대구 우동 1", ...o });
+  const W = () => row("W", "2012-01-02", LOW);
+  const FIRST = { soldSameDay: true, sameDayTransferOrder: "first" }, LATER = { soldSameDay: true, sameDayTransferOrder: "later" };
+  await show(F, "합산 U 먼저(저가W)", [U([row("V", "2016-06-07", LATER), W()]), V([rU(FIRST), W()])]);
+  await show(F, "합산 V 먼저(저가W)", [U([row("V", "2016-06-07", FIRST), W()]), V([rU(LATER), W()])]);
+});
+it("b6 명부에 컴패니언 V 없이 저가 W만", async () => { await bundle("b6 명부 저가W만", {}, [row("W", "2012-01-02", LOW)]); });
+it("b7 명부에 컴패니언 V 없이 서초 W만", async () => { await bundle("b7 명부 서초W만", {}, [row("W", "2014-01-02")]); });
+it("b8 명부 V+저가W, U도 서초(둘 다 조정) 비1세대 → 차단?", async () => { await bundle("b8 둘 다 조정", { isRegulatedArea: true }, [rV(), row("W", "2012-01-02", LOW)], { regionCode: SEOCHO, addressJibun: "서울특별시 서초구 서초동 U" }); });

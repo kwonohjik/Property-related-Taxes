@@ -27,6 +27,8 @@ export function buildMixedRateParts(args: {
   surchargeClause?: SurchargeRateClause;
   /** 위 가산율이 §104⑧ 완화 값인가 */
   surchargeRelief?: boolean;
+  /** 조특법 §98의2①2호 — 주택분에 「소득세법」 §104①1호 세율을 적용한다(단기세율 배제 · 단건 `suppressShortTermRate`와 같은 뜻) */
+  housingBasicRateOnly?: boolean;
 }): MixedUseRatePart[] | undefined {
   const { housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart } = args;
   const { landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon, surchargeClause, surchargeRelief } = args;
@@ -40,9 +42,13 @@ export function buildMixedRateParts(args: {
         {
           kind: "housing" as const,
           income: housingPart.incomeAmount,
-          holdingYears: Math.min(
-            landRateYears(housingGainSplit.landHoldingYears),
-            buildingRateYears(housingGainSplit.buildingHoldingYears),
+          // 단기세율(§104①2·3호)은 2년 미만에만 걸린다 — 배제 대상이면 하한을 2년으로 둔다
+          holdingYears: Math.max(
+            args.housingBasicRateOnly ? 2 : 0,
+            Math.min(
+              landRateYears(housingGainSplit.landHoldingYears),
+              buildingRateYears(housingGainSplit.buildingHoldingYears),
+            ),
           ),
           // §104⑦ — 상가 파트에는 붙이지 않는다(대상이 「주택+딸린 토지」).
           ...(surchargeAddon !== undefined ? { surchargeAddon, localSurchargeAddon, ...(surchargeClause ? { surchargeClause } : {}), ...(surchargeRelief ? { surchargeRelief } : {}) } : {}),
