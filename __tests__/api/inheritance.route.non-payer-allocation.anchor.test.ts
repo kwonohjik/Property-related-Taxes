@@ -159,7 +159,7 @@ describe("[N-07] Route — 선순위의 상속포기로 상속인이 된 후순�
     const input = inputOf([SPOUSE, A, B, MOTHER], cash({ 처: 2_000_000_000, 모: 400_000_000 }), 400_000_000);
     const { status, json } = await post(input);
     expect(status).toBe(400);
-    expect(json.issues[0].message).toContain("배우자가 단독상속인입니다(대법원 2020그42)");
+    expect(json.issues[0].message).toContain("자녀의 상속포기로 후순위가 상속인이 되지는 않습니다(대법원 2020그42)");
     expect(json.issues[0].message).toBe(validateInheritanceTaxInput(input));
   });
 
@@ -172,6 +172,31 @@ describe("[N-07] Route — 선순위의 상속포기로 상속인이 된 후순�
     expect(json.issues[0].message).toBe(validateInheritanceTaxInput(input));
     // 유증이 없는 영리법인 카드는 상관없다
     expect((await post(inputOf([A, B, MOTHER, CORP], cash({ 모: 2_400_000_000 }), 2_400_000_000))).json.result.finalTax).toBe(774_060_000);
+  });
+
+  it("후순위가 사전증여도 받았으면 §28 공제 방식이 달라 결정세액도 확인 필요라고 적는다", async () => {
+    const gift = {
+      giftDate: "2022-06-01",
+      isHeir: false,
+      beneficiaryType: "legatee",
+      doneeRelation: "lineal_ascendant",
+      doneeId: "모",
+      giftAmount: 135_000_000,
+      giftTaxPaid: 12_500_000,
+      giftTaxBase: 125_000_000,
+    };
+    const base = inputOf([A, B, MOTHER], cash({ 모: 2_400_000_000 }), 2_400_000_000);
+    const input = { ...base, preGiftsWithin10Years: [gift], creditInput: { ...base.creditInput, priorGifts: [gift] } } as unknown as InheritanceTaxInput;
+    const textOf = async (x: InheritanceTaxInput) => {
+      const { status, json } = await post(x);
+      expect(status).toBe(200);
+      return buildAllocationNotices(buildSummaryTable(json.result, [A, B, MOTHER]), json.result.finalTax).find(
+        (n) => n.key === "non-payer-allocated-note",
+      )!.text;
+    };
+    const GIFT_NOTE = "증여세액공제(상증법 §28)가 상속인 외의 자 기준으로 계산됐으므로 결정세액도 확인 필요입니다.";
+    expect(await textOf(input)).toContain(GIFT_NOTE);
+    expect(await textOf(base)).not.toContain(GIFT_NOTE);
   });
 
   it("손자녀일 수 있는 「기타」 카드면 세대생략 할증이 빠졌다고 적는다", async () => {

@@ -46,7 +46,7 @@ describe("[N-07] HeirAllocationInput 후보", () => {
     render(<HeirAllocationInput allocations={[]} expectedTotal={100} heirs={[WIFE, SON, BROTHER]} onChange={vi.fn()} />);
     expect(chips()).toEqual(["+ 배우자 (처)", "+ 자녀 (아들)"]);
     expect(screen.queryByTestId("heir-allocation-junior-h-bro")).toBeNull();
-    expect(screen.getByTestId("heir-allocation-excluded-h-bro").textContent).toContain("배우자가 단독상속인입니다(대법원 2020그42)");
+    expect(screen.getByTestId("heir-allocation-excluded-h-bro").textContent).toContain("자녀의 상속포기로 후순위가 상속인이 되지는 않습니다(대법원 2020그42)");
   });
 
   it("자녀가 없으면 형은 상속인이라 후보에 남고 이유 문구도 없다", () => {

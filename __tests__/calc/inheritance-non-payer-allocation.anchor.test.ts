@@ -174,7 +174,7 @@ describe("[N-07] 관계 × 배분 4종 — ⑧·단계 진행·⑫가 같이 막
         const spouseInput = { ...waived, heirs: withSpouse, deductionInput: { ...waived.deductionInput, heirs: withSpouse } };
         const spouseFe = validateInheritanceTaxInput(spouseInput);
         expect(spouseFe).toContain(NOT_PAYER);
-        expect(spouseFe!.includes("배우자가 단독상속인입니다(대법원 2020그42)")).toBe(card.junior === true);
+        expect(spouseFe!.includes("자녀의 상속포기로 후순위가 상속인이 되지는 않습니다(대법원 2020그42)")).toBe(card.junior === true);
         expect(collectStepErrors(kind.step, formOf(withSpouse, alloc))).toEqual([spouseFe]);
         expect(zodAllocationIssues(spouseInput)).toEqual([{ path: kind.path, message: spouseFe }]);
       });

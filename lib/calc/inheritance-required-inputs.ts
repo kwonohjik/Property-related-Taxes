@@ -398,7 +398,12 @@ function isRenunciationDeclared(
 
 function renouncedSeniorGuide(h: Heir, heirs: readonly Heir[]): string {
   if (!isRealHeir(h)) return "";
-  if (hasHeirSpouse(heirs)) return " 배우자가 있으면 자녀가 모두 상속을 포기해도 배우자가 단독상속인입니다(대법원 2020그42).";
+  if (hasHeirSpouse(heirs)) {
+    return (
+      " 상속받는 배우자가 있으면 자녀의 상속포기로 후순위가 상속인이 되지는 않습니다(대법원 2020그42)." +
+      " 배우자도 상속을 포기했으면 아직 계산할 수 없습니다."
+    );
+  }
   return (
     " 선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 5단계에서 「상속포기 후순위 상속」 금액을 배분한 재산 이상으로 넣으세요." +
     (heirs.some(isForProfitCorporate) ? " 영리법인이 유증받은 재산이 있으면 아직 계산할 수 없습니다." : "")

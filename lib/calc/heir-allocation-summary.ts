@@ -112,6 +112,8 @@ export interface SummaryTableData {
   nonPayerAllocatedLabels: string[];
   /** 그중 「기타」 카드가 있는지 — 손자녀면 세대생략 할증 칸이 없어 할증이 빠진다(대습상속인은 할증 대상이 아니다) */
   nonPayerAllocatedMayBeGrandchild: boolean;
+  /** 그중 사전증여도 받은 사람이 있는지 — §28 증여세액공제가 상속인 한도가 아니라 상속인 외의 자 한도로 계산돼 결정세액이 달라질 수 있다 */
+  nonPayerAllocatedHasPriorGift: boolean;
 }
 
 /**
@@ -705,6 +707,9 @@ export function buildSummaryTable(
         h.relation === "other" &&
         h.substituteGroupId == null &&
         (result.heirAllocationResult?.nonPayerAllocatedHeirIds ?? []).includes(h.id),
+    ),
+    nonPayerAllocatedHasPriorGift: (result.heirAllocationResult?.nonPayerAllocatedHeirIds ?? []).some(
+      (id) => (get(id)?.priorGiftAmount ?? 0) > 0,
     ),
   };
 }

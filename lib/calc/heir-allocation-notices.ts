@@ -77,6 +77,9 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
         `${data.nonPayerAllocatedLabels.join(" · ")}에게 배분한 재산·채무는 상속인별 배부에 넣지 못했습니다 — 선순위 상속인의 상속포기를 적는 칸이 없어 다른 상속인의 ⑥~⑮가 실제와 다릅니다. 상속인별 금액은 확인 필요입니다.` +
         (data.nonPayerAllocatedMayBeGrandchild
           ? ` 손자녀가 상속인이 됐으면 세대생략 할증(${INH.GENERATION_SKIP})이 빠져 있어 결정세액도 확인 필요입니다.`
+          : "") +
+        (data.nonPayerAllocatedHasPriorGift
+          ? ` 사전증여도 받아 증여세액공제(${TAX_CREDIT.GIFT_TAX_CREDIT})가 상속인 외의 자 기준으로 계산됐으므로 결정세액도 확인 필요입니다.`
           : ""),
     });
   }
