@@ -1,7 +1,7 @@
 // CI playwright test --list: known-failures 필터 적용 후의 목록이 유일한 분배 기준.
-const { readFileSync, writeFileSync, mkdirSync } = require("node:fs");
-const { relative } = require("node:path");
-const assert = require("node:assert/strict");
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { relative } from "node:path";
+import assert from "node:assert/strict";
 
 function validate(keys, shards) {
   const actual = shards.flat();
@@ -55,9 +55,9 @@ function plan(tests, root, ms) {
   return shards;
 }
 
-module.exports = class Planner {
+export default class Planner {
   onBegin(config, suite) {
-    this.shards = plan(suite.allTests(), config.rootDir, JSON.parse(readFileSync(require.resolve("./e2e-timings.json"), "utf8")).ms);
+    this.shards = plan(suite.allTests(), config.rootDir, JSON.parse(readFileSync(new URL("./e2e-timings.json", import.meta.url), "utf8")).ms);
   }
   onEnd(result) {
     if (result.status !== "passed" || !this.shards) return { status: "failed" };
@@ -67,6 +67,5 @@ module.exports = class Planner {
       writeFileSync(`e2e-plan/${i + 1}.txt`, keys.join("\n") + "\n");
     });
   }
-};
-module.exports.plan = plan;
-module.exports.validate = validate;
+}
+export { plan, validate };

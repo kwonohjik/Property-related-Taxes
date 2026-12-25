@@ -262,7 +262,7 @@ jobs:
       - name: 전체 목록 분배 및 검증
         id: plan
         continue-on-error: true
-        run: npx playwright test --list --reporter=./scripts/e2e-plan.cjs
+        run: npx playwright test --list --reporter=./scripts/e2e-plan.mjs
       - uses: actions/upload-artifact@v4
         id: publish
         if: steps.plan.outcome == 'success'

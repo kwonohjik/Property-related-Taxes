@@ -1,6 +1,6 @@
-const assert = require("node:assert/strict");
-const test = require("node:test");
-const { plan, validate } = require("./e2e-plan.cjs");
+import assert from "node:assert/strict";
+import test from "node:test";
+import { plan, validate } from "./e2e-plan.mjs";
 
 test("신규 테스트와 중첩 serial 그룹을 한 번씩 분배", () => {
   const serial = { _parallelMode: "serial" };
