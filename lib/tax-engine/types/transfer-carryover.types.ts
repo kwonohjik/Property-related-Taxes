@@ -360,6 +360,8 @@ export interface CarryoverScenarioADetail {
    * 신고서 양식 보유/거주분 분할 계산에 사용.
    */
   longTermHoldingRate?: number;
+  /** [echo] 율이 둘인 조특법 §97의3 특례의 율 표기(「임대분 70% · 그 밖 26%」) — `longTermHoldingRate`는 두 율을 섞은 값이다. 특례가 없으면 undefined. */
+  longTermHoldingRateText?: string;
   /** 과세대상 양도차익 (12억 초과분 안분 후) */
   taxableGain?: number;
   /** 과세표준 (기본공제 차감 후) */
@@ -397,6 +399,8 @@ export interface CarryoverScenarioBDetail {
   longTermHoldingDeduction?: number;
   /** 장기보유특별공제율 */
   longTermHoldingRate?: number;
+  /** [echo] `CarryoverScenarioADetail.longTermHoldingRateText`와 같은 정의. */
+  longTermHoldingRateText?: string;
   /** 과세표준 */
   taxBase?: number;
   /** 산출세액 */
