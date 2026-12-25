@@ -72,7 +72,7 @@ describe("RT-G 사목: 말소 게이트 + base 목 '해당 목의 다른 요건'
     hasHalfDutyPeriodMet: true,
     // base 목(마) 다른 요건 — 임대기간요건만 면제
     saMokBaseArticle: "마" as const,
-    isApartment: false,
+    isApartment: true, // SR1225-18 — 사목은 부칙 제5조① 적용 주택만: 마목(장기일반 매입)은 아파트여야 폐지 유형
     rentalStartOfficialPrice: 500_000_000, // 마목 6억 이하(수도권)
     isCapitalArea: true,
     rentIncreaseUnder5Pct: true,
@@ -116,6 +116,8 @@ describe("RT-G 사목: 말소 게이트 + base 목 '해당 목의 다른 요건'
     const baseGa = {
       ...qualifying,
       saMokBaseArticle: "가" as const,
+      isApartment: false,
+      terminatedRegistrationType: "short_term" as const, // SR1225-18 — 비아파트 가목은 종전 단기였어야 부칙 제5조① 적용 주택
       businessRegistrationDate: new Date("2017-01-01"),
       rentalRegistrationDate: new Date("2017-01-01"),
     };

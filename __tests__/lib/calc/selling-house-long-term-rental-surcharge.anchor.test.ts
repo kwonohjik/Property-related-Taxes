@@ -254,6 +254,7 @@ const ENG_SAMOK = {
   ...ENG_REG,
   rentalType: "G",
   saMokBaseArticle: "가",
+  terminatedRegistrationType: "short_term", // SR1225-18 — 비아파트 가목은 종전 단기였어야 사목(부칙 제5조① 적용 주택)
   rentalCancellationDate: new Date("2025-10-01"),
   hasHalfDutyPeriodMet: true,
   rentalStartOfficialPrice: 500_000_000,

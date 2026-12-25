@@ -138,23 +138,31 @@ export function rentalCancellationNotices(
   result: MultiHouseSurchargeResult,
   recompute: (alt: MultiHouseSurchargeInput) => MultiHouseSurchargeResult,
 ): string[] {
+  // SR1225-18 — 말소 전 등록 유형은 자동말소를 고를 때만 묻는다. 모르는 호는 단기민간임대주택이었던 경우로 바꿔 본다(고지에 그 조건을 적는다).
+  const asAuto = (h: HouseInfo): HouseInfo => ({
+    ...h,
+    rentalCancellationReason: "auto",
+    terminatedRegistrationType: h.terminatedRegistrationType ?? "short_term",
+  });
   const asked = (h: HouseInfo) =>
     h.isLongTermRental &&
     rentalCancellationStatus(h, input.transferDate) === "not_deemed" &&
-    rentalCancellationStatus({ ...h, rentalCancellationReason: "auto" }, input.transferDate) === "auto_deemed";
+    rentalCancellationStatus(asAuto(h), input.transferDate) === "auto_deemed";
   const targets = input.houses.filter(asked);
   if (targets.length === 0) return [];
   const alt = recompute({
     ...input,
-    houses: input.houses.map((h) => (asked(h) ? { ...h, rentalCancellationReason: "auto" as const } : h)),
+    houses: input.houses.map((h) => (asked(h) ? asAuto(h) : h)),
   });
+  const typeCond = (h: HouseInfo) =>
+    provisoAddenda5Target(h, effectiveRentalCancelledTs(h), "auto") === undefined ? "말소 전 단기민간임대주택이었고 " : "";
   if (!differs(result, alt)) return [];
   return targets.map((h) =>
     h.rentalCancellationReason === "voluntary"
       ? `${houseLabel(h.id)}: 자진말소(${RENTAL_REGISTRATION_4HO.VOLUNTARY_CANCELLATION})된 임대주택이라 장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})으로 보지 않았습니다 — ` +
         `${MULTI_HOUSE.LONG_TERM_RENTAL_VOLUNTARY_CANCEL_BASIS}는 말소 후 1년 이내에 그 주택을 양도하는 경우만 정하고, 다른 주택을 양도할 때 장기임대주택으로 보는지는 해석을 확인하지 못했습니다(확인 필요).`
       : `${houseLabel(h.id)}: 임대사업자 등록이 말소됐는데 말소 사유를 고르지 않아 장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})으로 보지 않았습니다 — ` +
-        `임대의무기간이 끝난 날 자동말소(${RENTAL_REGISTRATION_4HO.AUTO_CANCELLATION})됐다면 「자동말소」를 고르세요. ${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}에 따라 임대기간요건을 갖춘 것으로 봅니다(확인 필요).`,
+        `${typeCond(h)}임대의무기간이 끝난 날 자동말소(${RENTAL_REGISTRATION_4HO.AUTO_CANCELLATION})됐다면 「자동말소」를 고르세요. ${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}에 따라 임대기간요건을 갖춘 것으로 봅니다(확인 필요).`,
   );
 }
 
