@@ -414,6 +414,8 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "해당 자산에 담보된 채무액을 차감한 가액",
       // N-08 — §73④는 ①(허용한도)·②(적합한 물건이 없을 때의 초과 허가)보다 먼저 걸린다
       "제1항 및 제2항에도 불구하고",
+      // N-52 — 한도②에서 금융재산을 줄이는 금융회사 채무
+      "금융회사등에 대한 채무의 금액을 차감한 금액을 말한다",
     ],
     keywordMode: "ALL",
   },
@@ -425,6 +427,19 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "국내에 소재하는 부동산",
       "국채 및 공채",
       "상속개시일 현재 상속인이 거주하는 주택",
+      // N-51 — 비상장주식은 ②1~3호 재산으로 부족할 때만, 3호 부동산은 거주주택을 뺀다
+      "제2항제1호부터 제3호까지의 상속재산으로 상속세 물납에 충당하더라도 부족하면",
+      "제6호의 재산을 제외한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // §67① — §70①이 물납 신청에 준용(신고·수정신고·기한 후 신고와 함께, 결정통지를 받으면 납부고지서의 납부기한까지) · 2026-12-25 KoreanLaw 실독
+    id: "INH_DECREE.INSTALLMENT_APPLICATION",
+    citation: "상증령 §67",
+    keywords: [
+      "기한 후 신고를 하는 경우를 포함한다",
+      "해당 납부고지서의 납부기한",
     ],
     keywordMode: "ALL",
   },

@@ -70,7 +70,7 @@ const pik = (r: InheritanceTaxResult, items: EstateItem[]) =>
     assets: derivePaymentInKindAssets(items, r, 0),
   });
 const PIK_ON = {
-  paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "", paymentInKindSecEnabled: false, paymentInKindApplicationDate: "",
+  paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "", paymentInKindApplicationDate: "", lateFilingDate: "", isUnfiled: false,
   deathDate: DEATH, decedentType: "resident" as const, foreignAddressHeir: undefined,
 };
 

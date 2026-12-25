@@ -136,9 +136,11 @@ export function inheritanceSplitPaymentFilingAmount(
 }
 
 export interface PaymentInKindApplicationSlice {
-  /** 유가증권 수납가액 계산(§75①)을 켰는가 — 물납 신청일 칸은 이때만 보인다 */
-  paymentInKindSecEnabled: boolean;
   paymentInKindApplicationDate: string;
+  /** 기한 후 신고일(정기신고면 빈칸) — 물납은 신고와 함께 신청한다(상증령 §70①·§67①) */
+  lateFilingDate: string;
+  /** 무신고 — 결정통지 뒤 신청하므로 신고기한을 신청일로 볼 수 없다 */
+  isUnfiled: boolean;
   deathDate: string | undefined;
   decedentType: "resident" | "non_resident" | undefined;
   foreignAddressHeir: boolean | undefined;
@@ -150,14 +152,24 @@ export interface InheritancePaymentInKindSlice extends PaymentInKindApplicationS
   paymentInKindRequestedAmount: string;
 }
 
-/** 물납 신청일 — 화면에서 넣은 날, 없으면 신고기한(국세기본법 §5①로 늘어난 날 — 신고서 ㊺ 주석과 같은 날). §73④ 적용 시기 판정용 */
+/** 물납 신청일 — 화면에서 넣은 날 > 기한 후 신고일 > 신고기한(국세기본법 §5①로 늘어난 날 — 신고서 ㊺ 주석과 같은 날). 무신고면 undefined(현행 규정 + 고지). 요건·한도의 적용 시기 판정용 */
 export function inheritancePaymentInKindApplicationDate(slice: PaymentInKindApplicationSlice): string | undefined {
-  if (slice.paymentInKindSecEnabled && isRealIsoDate(slice.paymentInKindApplicationDate)) return slice.paymentInKindApplicationDate;
+  if (isRealIsoDate(slice.paymentInKindApplicationDate)) return slice.paymentInKindApplicationDate;
+  if (slice.isUnfiled) return undefined;
+  if (isRealIsoDate(slice.lateFilingDate)) return slice.lateFilingDate;
   const { filing } = getInheritanceFilingDueDates(slice.deathDate, {
     decedentType: slice.decedentType,
     foreignAddressHeir: slice.foreignAddressHeir,
   });
   return filing ? extendedFilingDeadline(filing) : undefined;
+}
+
+/** 물납 요건·한도의 적용 시기 — 빠뜨리면 현행 규정으로 계산되므로 키를 생략할 수 없다 */
+export interface PaymentInKindTiming {
+  /** `inheritancePaymentInKindApplicationDate` */
+  applicationDate: string | undefined;
+  /** 상속개시일 — 비상장주식 물납 제한(2008.1.1. 이후 개시분) */
+  deathDate: string | undefined;
 }
 
 /**
@@ -169,8 +181,7 @@ export function inheritancePaymentInKindAssessment(
   estateItems: EstateItem[],
   ineligibleAmount: number,
   requestedAmount: number | undefined,
-  /** `inheritancePaymentInKindApplicationDate` */
-  applicationDate: string | undefined,
+  timing: PaymentInKindTiming,
 ) {
   return calcPaymentInKindAssessment({
     finalTax: inheritancePayableBaseTax(result),
@@ -180,8 +191,10 @@ export function inheritancePaymentInKindAssessment(
     taxableEstateValue: result.taxableEstateValue,
     assets: derivePaymentInKindAssets(estateItems, result, ineligibleAmount),
     gifts: result.paymentInKindGifts,
+    giftsAllDonees: result.paymentInKindGiftsAllDonees,
+    presumedTotal: result.presumedInheritanceDetail?.total,
     requestedAmount,
-    applicationDate,
+    ...timing,
   });
 }
 
@@ -198,7 +211,7 @@ export function inheritancePaymentInKindFilingAmount(
   return inheritancePaymentInKindFiling(result, estateItems, slice)?.amount;
 }
 
-/** 별지9호 ㊸ 금액과 신고서 항목 주석(비상장주식 한도가 이 금액을 정했을 때만) */
+/** 별지9호 ㊸ 금액과 신고서 항목 주석(허용한도가 이 금액을 정했을 때만 — 한도를 정한 가정) */
 export function inheritancePaymentInKindFiling(
   result: InheritanceTaxResult,
   estateItems: EstateItem[],
@@ -210,11 +223,11 @@ export function inheritancePaymentInKindFiling(
     estateItems,
     parseAmount(slice.paymentInKindIneligibleAmount),
     slice.paymentInKindRequestedAmount ? parseAmount(slice.paymentInKindRequestedAmount) : undefined,
-    inheritancePaymentInKindApplicationDate(slice),
+    { applicationDate: inheritancePaymentInKindApplicationDate(slice), deathDate: slice.deathDate },
   );
   if (!d.eligible) return undefined;
   const amount = d.acceptedRequest ?? d.allowedLimit;
-  const note = amount === d.allowedLimit ? d.unlistedLimit?.notices.join(" ") : undefined;
+  const note = amount === d.allowedLimit ? d.limitNotices.join(" ") : undefined;
   return { amount, ...(note ? { note } : {}) };
 }
 

@@ -95,6 +95,9 @@ export function InheritanceTaxResultView({
   paymentInKindEnabled = false,
   paymentInKindIneligibleAmount = "",
   paymentInKindRequestedAmount = "",
+  paymentInKindApplicationDate: paymentInKindDateInput = "",
+  lateFilingDate = "",
+  isUnfiled = false,
   paymentInKindSecurities,
   decedentType = "resident",
   legacyFuneralDebt,
@@ -157,7 +160,9 @@ export function InheritanceTaxResultView({
     paymentInKindEnabled,
     paymentInKindIneligibleAmount,
     paymentInKindRequestedAmount,
-    paymentInKindSecurities,
+    paymentInKindApplicationDate: paymentInKindDateInput,
+    lateFilingDate,
+    isUnfiled,
   });
 
   // 별지9호 ㊹ 분납액 — 화면 서식과 PDF가 같은 값을 쓴다. 분납 카드와 같은 한도 조정값(빈칸이면 최대 분납액,
@@ -520,6 +525,7 @@ export function InheritanceTaxResultView({
                 : undefined
             }
             applicationDate={paymentInKindApplicationDate}
+            deathDate={deathDate}
             acceptance={paymentInKindSecurities}
           />
         </PrintSection>
