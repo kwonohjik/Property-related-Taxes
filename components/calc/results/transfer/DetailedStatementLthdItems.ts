@@ -25,6 +25,7 @@ import type { MixedPartLthdEcho } from "@/lib/tax-engine/types/transfer-mixed-us
 import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildLthdFallbackFormulas } from "./DetailedStatementLthdFormulas";
 import { LTHD_982_RESIDENCE_FORMULA } from "./DetailedStatementLthdFormulas";
+import { unsold982RateText } from "@/lib/tax-engine/transfer-reductions/unsold-hybrid-p4";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import {
   holdingMonthsFromDates,
@@ -88,6 +89,10 @@ const LTHD_TABLE_GROUP_BASIS: Record<string, string> = {
 };
 /** ⑯처럼 단정하지 않는 자산(토지·건물 분리·재개발) */
 const LTHD_TABLE_GROUP_UNDETERMINED = "자산 안에서 표1·표2 구분(자산별 펼침 참고)";
+/** 1세대1주택 분리취득 — 토지만 §98의2①1호 공제율(건물은 표2 보유+거주) */
+const LTHD_TABLE_GROUP_LAND_982 = `토지 ${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 · 건물 표2(자산별 펼침 참고)`;
+/** §98의2①1호 공제율 + 배율 초과 부수토지분 표1 */
+const LTHD_TABLE_GROUP_EXCESS_982 = `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 · 배율 초과 부수토지분 표1(자산별 펼침 참고)`;
 
 /** 공제액 0원·엔진 sub-step 없음 — 어느 표로도 계산하지 않은 결과의 보유·거주 기간분 표시 */
 const NO_LTHD_NOTE = "장기보유특별공제 없음 (공제액 0원)";
@@ -156,6 +161,9 @@ export function setLongTermDeductionItems(
   // 공제 0인 자산은 어느 표도 쓰지 않아 제외한다.
   const lthdAssets = isAggregate ? properties.filter((p) => p.longTermHoldingDeduction > 0) : [];
   const groupOf = (p: PerPropertyBreakdown): string => {
+    const echo982 = p.unsold982Detail?.lthd982Echo;
+    if (echo982?.outcome === "land_table2_holding") return LTHD_TABLE_GROUP_LAND_982;
+    if (echo982?.outcome === "table2_holding" && (echo982.excessLandDeduction ?? 0) > 0) return LTHD_TABLE_GROUP_EXCESS_982;
     const kind = resolveLthdFilingKind(breakdownFilingCodeSource(p), !!(p.splitDetail || p.redevelopmentDetail));
     return kind ? LTHD_TABLE_GROUP_LABEL[kind] : LTHD_TABLE_GROUP_UNDETERMINED;
   };
@@ -265,8 +273,10 @@ export function setLongTermDeductionItems(
   const lthResidenceStep = findStepByLabel(result.steps, "거주 기간분 장특");
   // 조특법 §98의2 특칙(표2 보유기간별 공제율 단독) — 엔진이 보유·거주 sub-step을 내지 않아 아래 fallback이 「표1」 문구로 떨어졌다.
   // 단건만 본다(다건은 자산별 합계 행 경로). 1세대1주택 표2 유지·§97의3 유지 결과는 특칙 공제율을 쓰지 않으므로 제외한다.
-  const lthd982Echo = isAggregate ? undefined : result.unsold982Detail?.lthd982Echo;
-  const lthd982RatePct = lthd982Echo?.outcome === "table2_holding" ? lthd982Echo.holdingRatePct : undefined;
+  // 토지에만 특칙을 쓴 1세대1주택(`land_table2_holding`)은 엔진 sub-step이 토지·건물을 나눠 적는다 — 비고·근거만 덧붙인다.
+  const raw982Echo = isAggregate ? undefined : result.unsold982Detail?.lthd982Echo;
+  const lthd982Echo = raw982Echo?.outcome === "table2_holding" ? raw982Echo : undefined;
+  const land982 = raw982Echo?.outcome === "land_table2_holding";
   const lthd982Basis = `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① · 소득세법 §95② 표2`;
   const {
     exclusionLabel: lthdExclusionLabel,
@@ -274,14 +284,14 @@ export function setLongTermDeductionItems(
     residenceFormula: lthResidenceTableFormula,
   } = buildLthdFallbackFormulas({
     result, isAggregate, totalHoldingMs, residenceMs, useTable2, totalLth, lthSplit, transferDate,
-    lthd982HoldingRatePct: lthd982RatePct,
+    lthd982Echo,
   });
   /**
    * 공제액 0원인데 엔진 sub-step도 없으면 어느 표로 계산한 결과가 아니다(전액 비과세·양도차손·보유 3년 미만 등).
    * 이런 결과는 판정 표지(`lthdTable2OneHouseAxis`)도 없어 `table2Fallback`이 화면 거주 ≥ 24개월로 「표2」를 추정했다 —
    * 2주택 양도차손에도 「1세대1주택 … 표2」·근거 §95② 표2·표2 산식이 붙었다. 표1·표2를 단정하지 않는다(배제 사유가 있으면 그것이 먼저).
    */
-  const noLthd = totalLth <= 0 && !lthHoldingStep && !lthResidenceStep && lthd982RatePct === undefined && !lthdExclusionLabel;
+  const noLthd = totalLth <= 0 && !lthHoldingStep && !lthResidenceStep && lthd982Echo === undefined && !lthdExclusionLabel;
   const lthHoldingFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthHoldingTableFormula;
   const lthResidenceFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthResidenceTableFormula;
   // 배제 사유(미등기·중과 등)로 0원인 결과도 어느 표로 계산한 것이 아니다 — 근거는 표 없이 §95②(비고가 배제 사유를 말한다).
@@ -291,8 +301,10 @@ export function setLongTermDeductionItems(
     ? lthdExclusionLabel
     : mixedTableNote
       ? mixedTableNote
-    : lthd982RatePct !== undefined && !lthHoldingStep
-      ? `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 — 표2 보유기간별 공제율 ${lthd982RatePct}% (거주분 0)`
+    : land982
+      ? `토지분 ${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙(표2 보유기간별 공제율) · ${raw982Echo?.buildingDeduction ? "건물분 1세대1주택 표2 적용" : "건물분 공제 없음"}`
+    : lthd982Echo !== undefined
+      ? `${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 — 표2 보유기간별 공제율 ${unsold982RateText(lthd982Echo)} (거주분 0)`
     : result.usageConversionDetail
       // §95⑤ — 보유분이 표2 단독이 아니라 「비주택 기간 표1 + 주택 기간 표2」다.
       ? `비주택 → 주택 용도변경 (§95⑤) — 비주택 ${result.usageConversionDetail.nonHousingYears}년 표1 ${result.usageConversionDetail.table1Pct}% + 주택 ${result.usageConversionDetail.housingYears}년 표2 ${result.usageConversionDetail.table2HoldingPct}%`
@@ -337,26 +349,28 @@ export function setLongTermDeductionItems(
       const landT2 = hRates.land.table === 2;
       const landHoldLabel = app && !app.table1Applied ? "주택 부수토지로서 보유" : "보유";
       const landHoldYears = app && !app.table1Applied ? app.houseHoldingYears : hp.land.holdingYears;
+      const any982 = hRates.land.unsold982 || hRates.building.unsold982;
       const bracket = (
         e: MixedPartLthdEcho,
         t2: boolean,
+        special982: boolean,
         holdLabel: string,
         holdYears: number | undefined,
       ) =>
-        hRates.building.unsold982
+        special982
           ? `표2 [보유기간별${years(holdYears)} ${pct(e.longTermRate)}]`
           : t2
           ? `표2 [${holdLabel}${years(holdYears)} ${pct(e.holdingDeductionRate)} + 거주 ${e.residenceYears ?? hResYears}년 ${pct(e.residenceDeductionRate)}]`
           : `표1 [${holdLabel}${years(holdYears)} ${pct(e.longTermRate)}]`;
-      const landBracket = bracket(hp.land, landT2, landHoldLabel, landHoldYears);
-      const bldBracket = bracket(hp.building, hT2, "보유", hp.building.holdingYears ?? h.holdingYears);
+      const landBracket = bracket(hp.land, landT2, hRates.land.unsold982 === true, landHoldLabel, landHoldYears);
+      const bldBracket = bracket(hp.building, hT2, hRates.building.unsold982 === true, "보유", hp.building.holdingYears ?? h.holdingYears);
       const ground = app
         ? ` (토지분: ${app.basis.source === "circular" ? "소득세법 기본통칙 95-0…1" : "과세관청 해석 재산세과-4375(2008.12.24.)"} — 표1 ${pct(app.table1Rate)}와 표2 ${pct(app.table2Rate)} 중 큰 공제율)`
         : "";
       const r97 = hp.land.rental97Lthd ?? hp.building.rental97Lthd;
       const partBasis =
-        (hRates.building.unsold982 ? "소득세법 §95② 표2" : landT2 === hT2 ? hBasis : "소득세법 §95② 표1·표2") +
-        (hRates.building.unsold982 ? ` · ${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}①` : "") +
+        (any982 ? "소득세법 §95② 표2" : landT2 === hT2 ? hBasis : "소득세법 §95② 표1·표2") +
+        (any982 ? ` · ${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}①` : "") +
         (r97 ? ` · ${r97.kind === "special" ? TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3 : TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4}①` : "");
       // 조특법 §97의3·§97의4를 적용한 파트는 율이 둘(임대분·그 밖)이거나 가산율이라 한 율로 적지 않는다.
       const partFormula = (e: MixedPartLthdEcho, br: string) =>
@@ -387,7 +401,7 @@ export function setLongTermDeductionItems(
         label: " · 주택 거주 기간분",
         value: hSplit.residenceAmount,
         formula: hT2
-          ? `토지분 ${landT2 ? resText(hp.land) : "0 (표1 — 거주기간 공제 없음)"}` +
+          ? `토지분 ${hRates.land.unsold982 ? LTHD_982_RESIDENCE_FORMULA : landT2 ? resText(hp.land) : "0 (표1 — 거주기간 공제 없음)"}` +
             ` + 건물분 ${resText(hp.building)}` +
             ` = ${amt(hSplit.residenceAmount)}`
           : hRates.building.unsold982 ? LTHD_982_RESIDENCE_FORMULA : "0 (표1 — 거주기간 공제 대상 아님)",
@@ -445,7 +459,7 @@ export function setLongTermDeductionItems(
       label: " 보유 기간분 장특",
       value: aggLthdTotals?.holdingAmount ?? lthHoldingStep?.amount ?? lthSplit.holdingAmount,
       formula: aggLthdTotals ? aggSumFormula((s) => s.holdingAmount) : (lthHoldingStep?.formula ?? lthHoldingFallbackFormula),
-      legalBasis: lthHoldingStep?.legalBasis ?? (lthd982RatePct !== undefined ? lthd982Basis : lthdPartBasis),
+      legalBasis: land982 || lthd982Echo ? lthd982Basis : lthHoldingStep?.legalBasis ?? lthdPartBasis,
       note: holdingNote,
       perAsset: ltHoldingPerAsset,
     });
@@ -453,7 +467,7 @@ export function setLongTermDeductionItems(
       label: " 거주 기간분 장특",
       value: aggLthdTotals?.residenceAmount ?? lthResidenceStep?.amount ?? lthSplit.residenceAmount,
       formula: aggLthdTotals ? aggSumFormula((s) => s.residenceAmount) : (lthResidenceStep?.formula ?? lthResidenceFallbackFormula),
-      legalBasis: lthResidenceStep?.legalBasis ?? (lthd982RatePct !== undefined ? lthd982Basis : lthdPartBasis),
+      legalBasis: land982 || lthd982Echo ? lthd982Basis : lthResidenceStep?.legalBasis ?? lthdPartBasis,
       perAsset: ltResidencePerAsset,
     });
   }

@@ -96,6 +96,7 @@ import { resolveFilingRateCode } from "./filing-rate-code";
 import { fillMixedRateCodeCells } from "./FilingFormMixedRateCode";
 import { LTHD_FILING_CODE } from "./filing-form-codes";
 import { resolveLthdFilingCode } from "./filing-form-codes";
+import { partUnsold982Codes } from "./filing-form-codes";
 import { resolveFilingReductionKind } from "./filing-form-codes";
 import { resolveRuralSurtaxReductionBase } from "./filing-form-codes";
 import {
@@ -699,6 +700,10 @@ export function buildRows(
   const lthdCode = resolveLthdFilingCode(result, !!(mu || sp || isRedevMode));
   // 겸용주택은 조특법 §97의3·§97의4·§98의2 특례가 주택부분에만 붙는다 — 상가 열은 표1이라 합계 열이 아니라 주택 두 열에 적는다(배제 03은 전체라 합계 열).
   if (lthdCode) for (const col of mu && lthdCode !== LTHD_FILING_CODE.excluded ? (["housingLand", "housingBuilding"] as const) : (["total"] as const)) setStr("lthdCode", col, lthdCode);
+  // §98의2 공제율이 토지에만 쓰였거나 배율 초과분 표1이 섞인 결과 — 토지·건물 열의 코드가 다르다.
+  const part982Codes = partUnsold982Codes(result);
+  if (part982Codes?.land) setStr("lthdCode", mu ? "housingLand" : "land", part982Codes.land);
+  if (part982Codes?.building) setStr("lthdCode", mu ? "housingBuilding" : "building", part982Codes.building);
   const reductionKind = resolveFilingReductionKind(result);
   if (reductionKind) setStr("reductionKind", "total", reductionKind);
   const ruralReductionBase = resolveRuralSurtaxReductionBase(result);
