@@ -158,6 +158,17 @@ export function computeLegalShares(heirs: Heir[]): LegalShareResult {
   return { shares: [], denominator: 1 };
 }
 
+/**
+ * 상증법 §2 4호 「상속인」인가 — 민법 순위에 들어 실제 상속하는 사람(`computeLegalShares` 멤버)과 그 순위에서 상속을 포기한 사람.
+ *   선순위 상속인이 있는 직계존속·형제자매·4촌은 상속인이 아니다(§13①2호 — 사전증여 5년 합산).
+ *   포기자는 자기만 포기하지 않은 것으로 되돌려 순위를 본다 — 자녀가 상속하면 직계존속은 포기 여부와 관계없이 상속인이 아니다.
+ *   수유자·법인은 법정상속분이 없어 false.
+ */
+export function isHeirInLegalOrder(h: Heir, heirs: readonly Heir[]): boolean {
+  const ranked = isRenouncedHeir(h) ? heirs.map((x) => (x.id === h.id ? { ...x, isHeir: true } : x)) : [...heirs];
+  return computeLegalShares(ranked).shares.some((s) => s.heirId === h.id);
+}
+
 // ============================================================
 // 대습상속 확장 (민법 §1001·§1003②·§1010) — 2026-06-09
 // ============================================================

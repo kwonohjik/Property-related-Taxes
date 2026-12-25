@@ -70,14 +70,17 @@ export interface FilingPenaltyFormFields {
  * ⚠️ 금액·기한을 **파생하지 않는다** — 상증법 §70①은 연부연납·납부유예·물납 신청분을
  *    자진납부 대상에서 빼고 §70② 분납은 기한이 2개월 뒤다. 결정세액에서 유도하면 과대가 된다.
  */
-function latePaymentPart(fields: FilingPenaltyFormFields): Partial<InheritanceGiftPenaltyInput> {
+function latePaymentPart(
+  status: InheritanceGiftFilingStatus,
+  fields: FilingPenaltyFormFields,
+): Partial<InheritanceGiftPenaltyInput> {
   if (!fields.applyLatePaymentPenalty) return {};
   return {
     ...(fields.unpaidTax.trim() ? { unpaidTax: parseAmount(fields.unpaidTax) } : {}),
     ...(fields.paymentDeadline ? { paymentDeadline: fields.paymentDeadline } : {}),
     ...(fields.actualPaymentDate ? { actualPaymentDate: fields.actualPaymentDate } : {}),
-    // §47의4③6호는 「법정신고기한까지 **납부**한 자」가 요건이라 정기신고에서만 성립한다.
-    ...(fields.paidOnTimeThenRevalued ? { paidOnTimeThenRevalued: true } : {}),
+    // §47의4③6호는 「신고한 자가 … 법정신고기한까지 납부한 경우」가 요건이라 정기신고에서만 성립한다.
+    ...(status === "on_time" && fields.paidOnTimeThenRevalued ? { paidOnTimeThenRevalued: true } : {}),
   };
 }
 
@@ -136,7 +139,7 @@ export function buildFilingPenaltyInput(
     // 과소신고가 아니면 §47의3 축은 없다. 다만 **납부지연(§47의4)은 독립**이라
     // 정기·정확 신고여도 납부가 늦으면 붙는다 — 그 축만 있으면 그것만 보낸다.
     if (!fields.isUnderReported) {
-      const late = latePaymentPart(fields);
+      const late = latePaymentPart(status, fields);
       return Object.keys(late).length > 0
         ? { filingPenalty: { filingStatus: "on_time", ...late } }
         : {};
@@ -170,7 +173,7 @@ export function buildFilingPenaltyInput(
         fields.corporateAdjustmentByFraud
           ? { corporateAdjustmentByFraud: true }
           : {}),
-        ...latePaymentPart(fields),
+        ...latePaymentPart(status, fields),
       },
     };
   }
@@ -188,7 +191,7 @@ export function buildFilingPenaltyInput(
         ...(fields.penaltyReason !== "normal"
           ? { penaltyReason: fields.penaltyReason }
           : {}),
-        ...latePaymentPart(fields),
+        ...latePaymentPart(status, fields),
       },
     };
   }
@@ -199,7 +202,7 @@ export function buildFilingPenaltyInput(
       filingStatus: "none",
       // 🔴 B2 — §47의2①1호 부정 40%·역외 60%. 무신고에는 가목·나목 분해가 없다.
       ...(fields.penaltyReason !== "normal" ? { penaltyReason: fields.penaltyReason } : {}),
-      ...latePaymentPart(fields),
+      ...latePaymentPart(status, fields),
     },
   };
 }

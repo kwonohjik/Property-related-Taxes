@@ -9,14 +9,18 @@
  */
 import { describe, it, expect } from "vitest";
 import {
-  deriveIsHeirFromHeir,
-  deriveBeneficiaryTypeFromHeir,
+  deriveIsHeirFromHeir as deriveIsHeir,
+  deriveBeneficiaryTypeFromHeir as deriveBeneficiaryType,
 } from "@/lib/calc/prior-gift-donee-derive";
 import { changeHeirRelation } from "@/components/calc/HeirEditor";
 import { calcInheritanceDeductions } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 
+
+/** 상속인 목록을 따로 주지 않으면 그 사람 혼자인 목록으로 본다 */
+const deriveIsHeirFromHeir = (h: Heir, heirs: Heir[] = [h]) => deriveIsHeir(h, heirs);
+const deriveBeneficiaryTypeFromHeir = (h: Heir, heirs: Heir[] = [h]) => deriveBeneficiaryType(h, heirs);
 describe("Pre-Do A-1: derive 데이터 모델 (green 증거)", () => {
   it("기타 + isHeir=false → 비상속인(legatee) 5년", () => {
     const h: Heir = { id: "h1", relation: "other", isHeir: false };
