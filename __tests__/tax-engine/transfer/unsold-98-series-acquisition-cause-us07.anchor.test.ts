@@ -296,6 +296,7 @@ describe("US-07 겸용 경로 — 중과 배제 선판정도 같은 게이트 (c
       new Date("2022-02-16"),
       2_300_000_000,
       { wholeHousingTransferPrice: 500_000_000, housingTransferPrice: 500_000_000 } as never,
+      false,
     ).excluded;
 
   it("M-1: 🔴 증여·상속(답 없음) 겸용 + §98의3 → 중과 배제 없음 (종전: 배제)", () => {

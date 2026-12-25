@@ -531,6 +531,7 @@ export function buildCompanionEngineInputs(
       isAxisB: ctx.isAxisB,
       onMixedBgDetail: ctx.onMixedBgDetail,
       onNblNotices: ctx.onMixedNblNotices,
+      onMixedSellingStd: ctx.onMixedSellingStd,
       rentalResidence: ctx.primaryEngineInput.onShareMixedRentalNotices
         ? { input: { ...companionEngine, annualBasicDeductionUsed: 0 }, onNotices: ctx.primaryEngineInput.onShareMixedRentalNotices } // 판정 함수는 기본공제를 읽지 않는다
         : undefined,

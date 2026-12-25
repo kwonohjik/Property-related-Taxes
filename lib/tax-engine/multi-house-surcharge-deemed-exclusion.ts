@@ -131,7 +131,7 @@ function resolveClause(
 function deemedSourceLabel(input: MultiHouseSurchargeInput): string {
   switch (input.deemedOneHouseBy155) {
     case "temporary_two_house":
-      return "일시적 2주택 1세대1주택 의제(§155①)";
+      return `일시적 2주택 1세대1주택 의제(${input.deemedOneHouseSource ?? "§155①"})`; // SR1225-04 — 권리 취득 타이밍으로 섰으면 그 조문
     case "rural_house":
       return "농어촌주택 보유 1세대1주택 의제(§155⑦)";
     case "inherited_general_house":
@@ -271,6 +271,12 @@ function twoHouseReason(
       };
     }
     default:
+      if (input.deemedOneHouseSource) {
+        return {
+          type: "temporary_two_house",
+          detail: `일시적 2주택 1세대1주택 의제 — 권리로 취득한 신규 주택(${input.deemedOneHouseSource}) (${MULTI_HOUSE.RIGHT_TIMING_2HOUSE_BASIS})`,
+        };
+      }
       return {
         type: "temporary_two_house",
         detail: `일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (${MULTI_HOUSE.TEMP_TWO_HOUSE_2HOUSE_BASIS})`,
@@ -287,7 +293,7 @@ function twoHouseReason(
  * @param marriageSubtractionApplied §167의3⑨·§167의4⑤ 배우자 차감이 일어났는가 — 2023.2.28. 전 양도의 차감 뒤 2주택은 구 6호가 받지 않는다(`resolveDeemedAfterSubtraction` · SR1225-61)
  * @param countedRightList 산입된 권리 목록 — 구 §167의11①6·7호 「합침으로써」 판정(E-14f). 미제공은 빈 목록.
  * @returns `reason` 배제 사유(없으면 `undefined`) · `notices` 판정이 갈린 바로 그 분기에서 만든 설명(MS-10) —
- *   종단(`determineSurchargeExclusion`)이 중과 배제 여부가 갈릴 때만 `warnings`에 합친다.
+ *   종단(`determineSurchargeExclusion`)이 중과 배제 여부가 갈릴 때와 이 의제로 배제했을 때(SR1225-04) `warnings`에 합친다.
  */
 export function resolveDeemedSurchargeExclusion(
   input: MultiHouseSurchargeInput,
@@ -337,7 +343,12 @@ function resolveDeemedAfterOldClause(
   const oldRule = clause.kind === "two_house" && clause.oldRule;
   if (!oldRule && !(input.sellingHouseMeetsOneHouseRequirements ?? true)) return { reason: undefined, notices: [] };
 
-  if (clause.kind === "two_house") return { reason: twoHouseReason(input, oldRule), notices: [] };
+  // 권리를 아직 가진 세대의 호(`house_right_*`)는 §156의2·§156의3을 인용하므로 고지하지 않는다.
+  const rightTimingNotices =
+    deemed === "temporary_two_house" && input.deemedOneHouseSource && (clause.kind === "two_house" || clause.kind === "three_plus")
+      ? [rightTimingClauseNotCitedNotice(input.deemedOneHouseSource, clause.kind === "two_house" ? MULTI_HOUSE.RIGHT_TIMING_2HOUSE_BASIS : MULTI_HOUSE.MERGE_3HOUSE_OVERLAP_BASIS)]
+      : [];
+  if (clause.kind === "two_house") return { reason: twoHouseReason(input, oldRule), notices: rightTimingNotices };
   const basis =
     clause.kind === "three_plus"
       ? MULTI_HOUSE.MERGE_3HOUSE_OVERLAP_BASIS
@@ -346,7 +357,20 @@ function resolveDeemedAfterOldClause(
         : MULTI_HOUSE.HOUSE_RIGHT_3PLUS_DEEMED_BASIS;
   // 합가 중첩(F-1)은 종전 문구를 그대로 둔다(3주택 13호 — 종전 anchor가 이 문장을 본다).
   if (clause.kind === "three_plus" && isOverlap(deemed)) return { reason: twoHouseReason(input, false, true), notices: [] };
-  return { reason: { type: typeOf(deemed, input), detail: `${mergeAwareLabel(input)} — 중과 배제 (${basis})` }, notices: [] };
+  return { reason: { type: typeOf(deemed, input), detail: `${mergeAwareLabel(input)} — 중과 배제 (${basis})` }, notices: rightTimingNotices };
+}
+
+/**
+ * SR1225-04(결정 Q-3) — 신규 주택이 권리로 완공된 주택이라 영 §156의2③·④(분양권이면 §156의3②·③)로 1세대1주택으로 본 의제로 중과를 배제했다는 확인 필요.
+ * §167의10①15호·§167의3①13호는 「제155조 또는 「조세특례제한법」에 따라」만 인용한다(MST 292131). 권리를 아직 가진 세대의 §167의11①13호·§167의4③7호는
+ * 그 조문을 인용하므로 대상이 아니다. 판정 메뉴·단건·함께 양도·겸용이 모두 이 문장을 쓴다.
+ */
+export function rightTimingClauseNotCitedNotice(rightClause: string, exclusionBasis: string): string {
+  const article = rightClause.includes(TRANSFER.PRESALE_ONE_HOUSE_SPECIAL) ? "제156조의3을" : "제156조의2를";
+  return (
+    `신규 주택을 조합원입주권·분양권으로 취득해 ${rightClause}의 요건으로 1세대1주택으로 보고 중과를 배제했습니다 — ` +
+    `${exclusionBasis}는 제155조와 「조세특례제한법」을 인용하고 ${article} 직접 인용하지 않습니다(확인 필요).`
+  );
 }
 
 /**

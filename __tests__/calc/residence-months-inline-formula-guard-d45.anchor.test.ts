@@ -49,7 +49,6 @@ const INLINE_ALLOWED: Record<string, string> = {
   "lib/tax-engine/same-adjustment-period-std-price.ts": "같은 조정기간 기준시가(달력 월 차)",
   "lib/tax-engine/separate-aggregate-land.ts": "별도합산 토지 월 단위 판정",
   "lib/tax-engine/transfer-land-rebuild-rate.ts": "등가 기산일 역산(월 인덱스)",
-  "lib/tax-engine/transfer-tax-aggregate-helpers.ts": "`monthsBetween` — §95·§104 보유기간 내림 축",
   "lib/tax-engine/utc-date.ts": "date-fns 대체 달력 함수",
 };
 

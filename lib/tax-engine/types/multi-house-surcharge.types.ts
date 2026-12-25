@@ -813,6 +813,7 @@ export interface MultiHouseSurchargeInput {
   /**
    * 의제 근거 조문 **표시용** — 조특법 감면주택(`special_act_house_exclusion` — 예: 「조특법 §99의2②」)과
    * §156의2·§156의3(충족한 예외 항 — 예: 「소득세법 시행령 §156의2 ③」)만 채운다. 판정에는 쓰지 않는다.
+   * SR1225-04 — 일시적 2주택(`temporary_two_house`)도 신규 주택의 권리 취득 타이밍으로 섰으면 그 조문을 채운다(배제 사유 표기 + 확인 필요 고지).
    */
   deemedOneHouseSource?: string;
   /**

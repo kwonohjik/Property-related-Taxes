@@ -292,6 +292,7 @@ export async function POST(request: NextRequest) {
         regionInDesignatedDistrict: data.regionInDesignatedDistrict,
         oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
         temporaryTwoHouse: engineInput.temporaryTwoHouse,
+        rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04
         householdHousingCount: data.householdHousingCount,
         // ⑭ §155②③ 상속주택 제외 (E-14d) — ⚠️ `engineInput`(증여일 Date 변환본).
         inheritedHouseExclusion: {

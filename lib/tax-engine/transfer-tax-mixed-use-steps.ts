@@ -395,6 +395,8 @@ export function buildNonBusinessStep(
 
 const MIXED_PART_LABEL = {
   housing: "주택분",
+  housing_land: "주택 토지",
+  housing_building: "주택 건물",
   commercial_land: "상가 부수토지",
   commercial_building: "상가 건물",
   non_business_land: "배율 초과 토지(비사업용)",
