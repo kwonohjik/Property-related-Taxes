@@ -44,6 +44,7 @@ import type { ParsedRates } from "./transfer-tax-helpers";
 import { emitPenaltySteps } from "./transfer-tax-helpers";
 import { buildMultiHouseSurchargeDetail } from "./transfer-tax-helpers";
 import { resolveLTHDStartDate } from "./transfer-tax-finalize";
+import { mayHaveFiledWithRelief } from "./transfer-amendment-2027";
 import { computeAmendment } from "./transfer-tax-amendment";
 import { computeRuralSurtaxDelayedPenalty, ruralSurtaxDelayedPenaltyStep } from "./transfer-tax-rural-surtax-penalty";
 import {
@@ -561,7 +562,7 @@ export function runRentalHousingExceptionStep(
   // 인자 축은 finalize와 동일한 「감면 전 결정세액」 — 이 경로는 감면이 없어 산출세액과 같다.
   // `amendmentDetail`은 totalTax에 반영되지 않는 echo이므로 세액은 불변이다.
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, rheDeterminedTax, ruralSurtaxTotal, rheLocal.basisDelta)
+    ? computeAmendment(input.amendment, rheDeterminedTax, ruralSurtaxTotal, rheLocal.basisDelta, mayHaveFiledWithRelief([input]))
     : undefined;
   if (amendmentDetail) {
     for (const s of amendmentDetail.steps) steps.push({ ...s, sub: s.sub ?? true });

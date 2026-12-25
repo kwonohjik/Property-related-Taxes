@@ -25,12 +25,11 @@ import {
   SPECIAL_RELATIONS,
 } from "@/components/calc/inheritance/heir-relation-meta";
 import { isCohabitDeductionEligibleRelation } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
-import { isCohabitDeductionEligibleHeir } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { heirStatusOf } from "@/lib/calc/heir-status";
 import { isLowerRankHeir } from "@/lib/calc/prior-gift-donee-derive";
 import { collectSubstituteGroups, substituteGroupLabel, toSubstituteHeir } from "@/lib/calc/substitute-group-id";
-import { CohabitRequirementBlock } from "@/components/calc/inheritance/CohabitRequirementBlock";
+import { HeirCohabitFields } from "@/components/calc/inheritance/HeirCohabitFields";
 import { SubstituteHeirPanel } from "@/components/calc/inheritance/SubstituteHeirPanel";
 import { DisabledLifeExpectancyField } from "@/components/calc/inheritance/DisabledLifeExpectancyField";
 import { parseResidentNumber } from "@/lib/calc/resident-number";
@@ -65,7 +64,7 @@ const RELATION_ICONS: Record<HeirRelation, string> = {
 export function changeHeirRelation(heir: Heir, newRelation: HeirRelation): Heir {
   if (heir.relation === newRelation) return heir;
 
-  const next: Heir = { ...heir, relation: newRelation };
+  const next: Heir = { ...heir, relation: newRelation, cohabitAssessedFrom2022: undefined };
   // B-2 (2026-06-01): legatee 추가 — §27 미성년 판정용 생년월일 보존
   const showBirthDate =
     newRelation === "child" ||
@@ -238,8 +237,6 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
     .filter(({ group }) => group.forRelation === "child");
 
   const isLegatee = heir.relation === "legatee";
-  // §23의2① 「상속인」 — 엔진 judgeCohabitHeir와 같은 술어(관계 + 상속인)
-  const showCohabitant = isCohabitDeductionEligibleHeir(heir, allHeirs, deathDate);
   /** 상속세법상 상속인인가 — 인적공제(§20)는 상속인과 동거가족만 */
   const isStatutory = statutoryHeirIds(allHeirs).has(heir.id);
   const statusNotice = heirStatusOf(heir, allHeirs)?.notice;
@@ -671,46 +668,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         </div>
       )}
 
-      {/* 동거주택 요건 (G5 적격 관계: 자녀·세대생략 손자녀·2022~ 대습배우자) */}
-      {showCohabitant && (
-        <>
-          <ToggleCard
-            tone="violet"
-            title="동거주택 상속공제 해당 (§23의2)"
-            description={
-              deathDate && deathDate >= "2020-01-01"
-                ? "피상속인·상속인 10년 이상 동거, 무주택자 요건 등 — 공시가격의 100%, 최대 6억 (2020~)"
-                : deathDate && deathDate >= "2009-01-01"
-                ? "피상속인·상속인 10년 이상 동거, 무주택자 요건 등 — 공시가격의 80%, 최대 5억 (~2019)"
-                : "피상속인·상속인 10년 이상 동거, 무주택자 요건 등 (§23의2)"
-            }
-            checked={heir.isCohabitant ?? false}
-            onCheckedChange={(v) =>
-              set({
-                isCohabitant: v,
-                cohabitStartDate: v ? heir.cohabitStartDate : undefined,
-                cohabitExcludedYears: v ? heir.cohabitExcludedYears : undefined,
-                cohabitReasons: v ? heir.cohabitReasons : undefined,
-              })
-            }
-          />
-
-          {/* G3 동거기간 입력 블록 — isCohabitant ON 시만 노출 */}
-          {heir.isCohabitant && (
-            <CohabitRequirementBlock
-              cohabitStartDate={heir.cohabitStartDate}
-              cohabitReasons={heir.cohabitReasons}
-              cohabitExcludedYears={heir.cohabitExcludedYears}
-              birthDate={heir.birthDate}
-              deathDate={deathDate}
-              // patch를 그대로 넘긴다. 키를 나열해 재구성하면 patch에 없던 키가
-              // `undefined` own property로 들어가 set의 spread(:217)에서 기존 값을 지운다
-              // — 시작일 입력 후 사유 토글을 켜면 시작일이 사라지던 결함.
-              onChange={set}
-            />
-          )}
-        </>
-      )}
+      <HeirCohabitFields heir={heir} allHeirs={allHeirs} deathDate={deathDate} set={set} />
 
       {/* 법인 — 영리법인 여부 */}
       {isCorporate && (

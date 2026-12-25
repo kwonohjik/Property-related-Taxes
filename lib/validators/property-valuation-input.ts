@@ -189,6 +189,7 @@ export const heirSchema = z.object({
       z.object({
         type: z.enum([
           "conscription",
+          "mobilization",
           "schooling",
           "work",
           "medical",
@@ -197,6 +198,7 @@ export const heirSchema = z.object({
         ]),
         startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식"),
         endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식"),
+        needsOverOneYearTreatment: z.boolean().optional(), // medical — 답이 없으면 루트 refine이 막는다
       }).superRefine((reason, ctx) => {
         if (reason.startDate >= reason.endDate) {
           ctx.addIssue({
@@ -208,6 +210,7 @@ export const heirSchema = z.object({
       }),
     )
     .optional(),
+  cohabitAssessedFrom2022: z.boolean().optional(), // §23의2①1호 — 법률 제18591호 부칙 제3조
   // donee-phase2 — 영리법인 여부 (corporate Heir, §3의2② 적용 판정). ⚠️ z.object 침묵 strip 방지.
   isForProfit: z.boolean().optional(),
   corporateGiftComputedTax: z.number().nonnegative().optional(),
@@ -447,7 +450,7 @@ export const inheritanceDeductionInputSchema = z.object({
     })
     .optional(),
   // ⑨⑫ 동기화 (2026-06-07, G4 §23의2① 주택부수토지 면적한도 Phase 3).
-  // 세 필드 전부 또는 전무 — validate ⑧에서 partial 입력 차단.
+  // 다섯 칸 전부 또는 전무 — ⑧·루트 refine이 일부 입력을 막는다.
   // ancillaryLandArea: 부수토지 실제 면적(㎡). 미입력=차감 없음(자동 안분 fallback 금지).
   ancillaryLandArea: z.number().nonnegative().optional(),
   // buildingFootprintArea: 건물 정착 면적(㎡). 소득세 시행령 §154⑦ 배율 계산 분모.
@@ -461,8 +464,9 @@ export const inheritanceDeductionInputSchema = z.object({
       "other",
     ])
     .optional(),
-  // ancillaryLandStdPrice: 부수토지 공시가격(토지분, 원). 초과분 차감 기준가액(건물분 보존).
+  // 부수토지·건물 기준시가 — 주택 평가액 중 토지 몫을 정하는 비율
   ancillaryLandStdPrice: z.number().nonnegative().optional(),
+  ancillaryBuildingStdPrice: z.number().nonnegative().optional(),
 });
 
 // ============================================================

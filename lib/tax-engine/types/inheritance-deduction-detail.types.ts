@@ -23,16 +23,15 @@ export interface CohabitReasonBreakdown {
   type: CohabitReasonType;
   inputStartDate: string;        // 사용자 입력 시작일 (YYYY-MM-DD)
   inputEndDate: string;          // 사용자 입력 종료일 (YYYY-MM-DD)
-  clampedStartDate: string;      // effectiveStart~deathDate 구간 clamp 후 시작일
-  clampedEndDate: string;        // clamp 후 종료일
-  clampedDays: number;           // clamp 후 일수 (0이면 차감 없음)
+  clampedStartDate: string;      // 세는 구간(시작일~상속개시일)으로 자른 시작일
+  clampedEndDate: string;        // 세는 구간으로 자른 종료일
+  clampedDays: number;           // 잘라 낸 뒤 떨어져 산 날수 (구간 밖이면 0)
   /** 법적 효과:
-   *   excluded      = §23의2② 본문 차감 대상 (conscription·schooling·work·medical)
-   *   included      = 해석례상 차감 배제 — rawYears에 그대로 포함 (reconstruction_lease)
-   *   not_recognized = 법정 사유 미해당 — 차감 없음 (overseas_grad)
+   *   excluded       = 인정되는 사유 — clampedDays를 동거기간에서 뺀다 (§23의2②)
+   *   included       = 동거기간에 넣는다 (reconstruction_lease)
+   *   not_recognized = 인정되지 않는 사유 — 단절. 끝난 날부터 다시 센다
    */
   effect: "excluded" | "included" | "not_recognized";
-  warningCode?: "MEDICAL_UNDER_1Y" | "OVERSEAS_GRAD_CONTINUITY" | "RECONSTRUCTION_UNVERIFIED";
 }
 
 /**
@@ -42,31 +41,31 @@ export interface CohabitReasonBreakdown {
  * CohabitDeductionDetail.cohabitYears 타입으로 사용.
  */
 export interface CohabitYearsResult {
-  // ===== Phase 2 호환 필드 (유지) =====
-  /** effectiveStart → deathDate 연수 (date-fns differenceInYears, 소수점 버림) */
+  /** 세기 시작한 날 → 상속개시일 (연 단위, 끝수 버림). 미성년 기간·단절 전 기간은 이미 빠져 있다 */
   rawYears: number;
-  /** 미성년 기간 제외 연수 — echo용 (rawYears 산정에 이미 반영됨, 이중차감 아님) */
+  /** rawYears 뒤의 끝수 개월 (옛 저장 결과에는 없음) */
+  rawMonths?: number;
+  /** 미성년 기간 제외 연수 — echo용 (rawYears 산정에 이미 반영됨) */
   minorYearsDeducted: number;
-  /** rawYears − reasonExcludedYears (≥0). 동거공제 10년 요건 판정 기준. */
+  /** 제외 일수를 뺀 실제 동거기간 (연). 10년 이상이면 요건 충족 */
   effectiveYears: number;
-  /** effectiveYears >= 10 (경고 표시용 — 자동 차단 아님) */
+  /** effectiveYears 뒤의 끝수 개월 (옛 저장 결과에는 없음) */
+  effectiveMonths?: number;
+  /** effectiveYears >= 10 */
   meetsRequirement: boolean;
-
-  // ===== Phase 4 신규 필드 =====
-  /** 사유별 breakdown 배열 (reasons=undefined 시 []) */
+  /** 사유별 내역 (reasons=undefined 시 []) */
   reasonBreakdown: CohabitReasonBreakdown[];
-  /**
-   * EXCLUDED 구간 union merge 후 floor(totalDays / 365.25).
-   * reasons=undefined(legacy fallback)이면 cohabitExcludedYears 값을 그대로 사용.
-   */
+  /** 인정되는 사유로 떨어져 산 날수 합 — 겹치는 기간은 한 번만 (옛 저장 결과에는 없음) */
+  reasonExcludedDays?: number;
+  /** 옛 수동 입력 경로에서만 — cohabitExcludedYears 값 그대로. 사유별 입력에서는 0 */
   reasonExcludedYears: number;
-  /** overseas_grad(국외 대학원) 입력 시 true — 계속성 단절 경고 표시용 */
-  hasOverseasGradWarning: boolean;
-  /** reconstruction_lease(재건축 전세) 입력 시 true — 해석례 미확인 amber 경고 표시용 */
+  /** 단절 뒤 다시 세기 시작한 날 (YYYY-MM-DD). 단절이 없으면 undefined */
+  restartDate?: string;
+  /** 옛 민법 §4(만 20세)로 성년일을 본 탓에 10년에 못 미쳤다(만 19세로 보면 충족) — 확인 필요 고지용 */
+  failsOnlyByFormerAdultAge?: boolean;
+  /** 재건축 전세 기간을 동거기간에 넣었다 — 확인 필요 고지용 */
   hasReconstructionLeaseNote: boolean;
-  /** medical 기간이 365일 미만인 항목 존재 시 true — 1년 미만 경고 표시용 */
-  hasMedicalUnder1YWarning: boolean;
-  /** cohabitReasons=undefined → cohabitExcludedYears legacy 경로 사용 여부 */
+  /** cohabitReasons=undefined → cohabitExcludedYears 경로 사용 여부 */
   usedLegacyFallback: boolean;
 }
 
@@ -308,7 +307,9 @@ export interface CohabitHeirJudgment {
  * §23의2 동거주택공제 계산 근거 detail.
  */
 export interface CohabitDeductionDetail {
-  /** 동거주택 공시가격 (평가액) */
+  /** 직접 입력 모드 — housingValue·base·rawDeduction에는 평가액이 아니라 입력한 공제액이 들어 있다 (옛 저장 결과에는 없음) */
+  isDirectInput?: boolean;
+  /** 상속주택가액 (평가액에서 배율 초과 토지를 뺀 금액) */
   housingValue: number;
   /** − 담보된 피상속인 채무액 (§23의2 ①) */
   securedDebt: number;

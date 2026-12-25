@@ -15,6 +15,8 @@
  */
 import type { AmendmentDetail } from "@/lib/tax-engine/types/transfer-amendment.types";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { ADDITIONAL_LOCAL_TAX_LABEL } from "@/lib/tax-engine/transfer-tax-amendment";
+import { REFUND_LOCAL_TAX_LABEL } from "@/lib/tax-engine/transfer-tax-amendment";
 import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 
@@ -76,6 +78,13 @@ export function amendmentHeadlineOf(d: AmendmentDetail): { label: string; amount
   return d.correctionKind === "refund_claim"
     ? { label: `환급 청구세액${scope}`, amount: d.refundTax ?? 0 }
     : { label: `수정신고 추가 납부세액${scope}`, amount: d.totalPayable };
+}
+
+/** 수정신고·경정청구의 지방소득세 줄 — 정정 방향이 국세와 다르면 지방 쪽 방향대로 쓴다. 결과 카드와 PDF가 함께 쓴다. */
+export function amendmentLocalTaxRow(d: AmendmentDetail): { label: string; amount: number } {
+  const refund = d.refundLocalIncomeTax ?? 0;
+  const isRefund = d.correctionKind === "refund_claim" ? !(d.additionalLocalIncomeTax > 0) : refund > 0;
+  return isRefund ? { label: REFUND_LOCAL_TAX_LABEL, amount: refund } : { label: ADDITIONAL_LOCAL_TAX_LABEL, amount: d.additionalLocalIncomeTax };
 }
 
 /** 수정신고·경정청구 — `AmendmentResultCard` 맨 위 금액과 같은 라벨·값. */

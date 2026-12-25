@@ -28,6 +28,7 @@ import { BuildingStdReportPdfPages } from "@/lib/pdf/BuildingStdReportPdfPages";
 import { buildBuildingStdReportsFromInput } from "@/lib/calc/building-std-pdf-data";
 import { resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
 import { DEFAULT_HEADLINE_LABEL } from "@/lib/calc/result-headline-tax";
+import { amendmentLocalTaxRow } from "@/lib/calc/result-headline-tax";
 import type { HeadlineTax } from "@/lib/calc/result-headline-tax";
 import { multiTransferSettlementBreakdown } from "@/lib/calc/result-headline-tax";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
@@ -99,6 +100,8 @@ function headlineSubLines(taxType: string, r: R, headline: HeadlineTax | undefin
     return [
       `당초 결정세액 ${fmt(d.originalDeterminedTax)}`,
       `${word} 결정세액 ${fmt(d.amendedDeterminedTax)}`,
+      // 지방소득세가 참고값이거나 국세와 방향이 다를 때 — 안내 문장은 「계산 상세 주석」이 싣는다.
+      ...(d.localIncomeTaxNote ? [`${amendmentLocalTaxRow(d).label} ${fmt(amendmentLocalTaxRow(d).amount)}`] : []),
       `참고 · ${word} 후 전체 세액${scope} ${fmt(r.totalTax)}`,
     ];
   }

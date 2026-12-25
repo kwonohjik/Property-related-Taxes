@@ -11,7 +11,10 @@
  *   G4: 주택부수토지 면적한도 차감 (소득세 시행령 §154⑦ 배율)
  */
 
-import { differenceInCalendarDays, differenceInYears } from "../utc-date";
+import { addYears, differenceInCalendarDays, differenceInMonths, differenceInYears, subDays, subYears } from "../utc-date";
+import { birthdayAtAge } from "../civil-adult-age";
+import { civilAdultDate } from "../civil-adult-age";
+import { safeMultiplyThenDivide } from "../tax-utils";
 import { statutoryHeirIds } from "../inheritance-legal-share";
 import type {
   AncillaryLandRegion,
@@ -74,6 +77,25 @@ export function isCohabitDeductionApplicableHouse(
   }
 }
 
+/** 대습상속인이 된 직계비속의 배우자가 §23의2①1호에 들어온 날 (법률 제18591호) */
+const COHABIT_SUBSTITUTE_SPOUSE_FROM = "2022-01-01";
+
+/** 대습상속인이 된 직계비속의 배우자(며느리·사위) — 사망한 형제자매의 배우자는 대상이 아니다(§23의2①1호 「그 직계비속의 배우자」) */
+const isSubstituteDescendantSpouse = (h: Heir) =>
+  h.relation === "other" &&
+  (h.isSubstituteInheritance === true ||
+    (h.substituteGroupId != null && h.substituteRole === "spouse" && h.substituteForRelation !== "sibling"));
+
+/** 「2022.1.1. 이후 결정·경정하는가」를 물어야 하는 카드 — 제도가 생긴 2009년부터 2021년까지 상속의 대습 며느리·사위 */
+export function asksCohabitAssessmentDate(heir: Heir, deathDate: string | undefined): boolean {
+  return (
+    !!deathDate &&
+    deathDate >= "2009-01-01" &&
+    deathDate < COHABIT_SUBSTITUTE_SPOUSE_FROM &&
+    isSubstituteDescendantSpouse(heir)
+  );
+}
+
 /**
  * §23의2①1호 괄호의 **관계**만 판정한다(직계비속 또는 대습상속인이 된 그 배우자). 상속인인지는 보지 않는다 —
  * 공제 대상 판정은 `isCohabitDeductionEligibleHeir`를 쓴다.
@@ -81,6 +103,7 @@ export function isCohabitDeductionApplicableHouse(
  * 법령 근거 (KoreanLaw time_travel 20210101↔20220101 검증, 자수 755→787):
  *   ~2021.12.31.:  직계비속(child + 손자녀 legatee+isGenerationSkipBeneficiary=true)만 적격
  *   2022.1.1.~:   직계비속 + 민법§1003② 대습상속된 직계비속의 배우자도 적격
+ *                 (그 전 상속도 2022.1.1. 이후 결정·경정하면 적격 — 부칙 제3조, heir.cohabitAssessedFrom2022)
  *
  * 계약 C1: HeirRelation에 lineal_descendant 추가 금지.
  *   손자녀 = legatee + isGenerationSkipBeneficiary=true (대습상속을 켜도 직계비속이다)
@@ -107,20 +130,12 @@ export function isCohabitDeductionEligibleRelation(
       heir.substituteRole === "descendant" &&
       heir.substituteForRelation === "child");
 
-  // 대습상속된 직계비속의 배우자: 2022.1.1.~ §23의2①1호 개정 (KoreanLaw time_travel 검증)
-  // relation="other" + isSubstituteInheritance=true (계약 C2)
-  // 신규(2026-06-09): 그룹키 모델 며느리·사위 = substituteGroupId + substituteRole="spouse"도 동치
-  //   (deriveSubstituteFlag orchestrator 선처리 대신 소비처에서 직접 동치 처리 — 환류)
-  const isSubstituteDescendantSpouse =
-    d >= "2022-01-01" &&
-    heir.relation === "other" &&
-    (heir.isSubstituteInheritance === true ||
-      (heir.substituteGroupId != null &&
-        heir.substituteRole === "spouse" &&
-        // 「그 직계비속의 배우자」 — 사망한 형제자매의 배우자(형수·매부)는 대상 아님(§23의2①1호 괄호)
-        heir.substituteForRelation !== "sibling"));
-
-  return isLinealDescendant || isSubstituteDescendantSpouse;
+  // 대습상속된 직계비속의 배우자: 2022.1.1. 이후 상속, 또는 그 전 상속이라도 2022.1.1. 이후 결정·경정하는 경우
+  //   (법률 제18591호 부칙 제3조 — 사용자 결정 2026-12-25)
+  return (
+    isLinealDescendant ||
+    ((d >= COHABIT_SUBSTITUTE_SPOUSE_FROM || heir.cohabitAssessedFrom2022 === true) && isSubstituteDescendantSpouse(heir))
+  );
 }
 
 /**
@@ -135,6 +150,13 @@ export function isCohabitDeductionEligibleHeir(
   return isCohabitDeductionEligibleRelation(heir, deathDate) && statutoryHeirIds(heirs).has(heir.id);
 }
 
+/** §23의2①3호 상속인의 주택 요건 — 화면 안내용. 공동 보유자는 2020.1.1. 이후 상속개시분부터(법률 제16846호 부칙 제2조) */
+export function cohabitHouseholdRequirement(deathDate: string | undefined): string {
+  return deathDate && deathDate < "2020-01-01"
+    ? "상속개시일 현재 무주택"
+    : "상속개시일 현재 무주택(또는 피상속인과 공동으로 1세대 1주택 보유)";
+}
+
 // ============================================================
 // 상속인별 요건 × 동거주택 지분 (별지 제6호의2 ⑤~⑨ · 재산세과-97)
 // ============================================================
@@ -146,6 +168,11 @@ export type CohabitShareSource =
   | { status: "multiple_houses"; indices: number[] }
   | { status: "missing_allocation"; index: number; house: EstateItem }
   | { status: "ok"; index: number; house: EstateItem };
+
+/** 동거주택으로 지정한 주택 카드 — 다른 종류로 바꾼 카드에 남은 지정(옛 이력)은 세지 않는다(§23의2① 「상속받은 주택」) */
+export function isCohabitHouseItem(item: Pick<EstateItem, "category" | "isCohabitantHouse">): boolean {
+  return item.isCohabitantHouse === true && item.category === "real_estate_apartment";
+}
 
 /**
  * 동거주택공제 일반 경로의 지분 출처 판정.
@@ -167,7 +194,7 @@ export function resolveCohabitShareSource(
   }
   const indices: number[] = [];
   (estateItems ?? []).forEach((item, i) => {
-    if (item.isCohabitantHouse === true) indices.push(i);
+    if (isCohabitHouseItem(item)) indices.push(i);
   });
   if (indices.length === 0) {
     return (di.cohabitHouseStdPrice ?? 0) > 0
@@ -286,121 +313,78 @@ export function judgeCohabitHeirShares(
 // G3+G3-R: §23의2①1호 동거연수 계산 (Phase 2~4 통합)
 // ============================================================
 
-// ─── G3-R 상수: 사유 유형 → 법적 효과 매핑 ─────────────────
-/**
- * §23의2② + 상증령 §20의2② + 시행규칙 §9의2 법적 효과 매핑.
- *
- * excluded:       §23의2② 본문 — 계속 동거 인정, 동거기간 차감
- * included:       해석례상 차감 배제(재건축 전세) — rawYears에 그대로 포함
- * not_recognized: 법정 사유 미해당(국외 대학원) — 차감 없음 + 계속성 경고
- */
-const REASON_EFFECT_MAP: Record<
-  CohabitReasonType,
-  "excluded" | "included" | "not_recognized"
-> = {
-  conscription: "excluded",         // §20의2②1호
-  schooling: "excluded",            // 시행규칙 §9의2①1호
-  work: "excluded",                 // 시행규칙 §9의2①2호
-  medical: "excluded",              // 시행규칙 §9의2①3호 (1년 이상 요건 별도 검증)
-  reconstruction_lease: "included", // 해석례 미확인(교재 재산-248)
-  overseas_grad: "not_recognized",  // 시행규칙 §9의2①1호 적용 불가(국내 학교 한정)
+const REASON_EFFECT: Record<CohabitReasonType, CohabitReasonBreakdown["effect"]> = {
+  conscription: "excluded",
+  mobilization: "excluded",
+  schooling: "excluded",
+  work: "excluded",
+  medical: "excluded",
+  reconstruction_lease: "included",
+  overseas_grad: "not_recognized",
 };
 
-// ─── 내부 헬퍼: effectiveStart 계산 ─────────────────────────
-/**
- * 동거기간 산정 유효 시작일 계산.
- * 2016.1.1.~ 미성년 제외 규정 적용.
- *
- * @returns { effectiveStart: Date, minorYearsDeducted: number, effectiveStartStr: string }
- */
-function calcEffectiveStart(
-  cohabitStartDate: string,
-  deathDate: string,
-  birthDate: string | undefined,
-): { effectiveStart: Date; minorYearsDeducted: number; effectiveStartStr: string } {
-  const startD = new Date(cohabitStartDate);
-  let effectiveStart = startD;
-  let minorYearsDeducted = 0;
-
-  if (deathDate >= "2016-01-01" && birthDate) {
-    // 만 19세 도달일 = birthDate + 19년 (date-fns 생일 기념일 기반)
-    const birthD = new Date(birthDate);
-    const adultD = new Date(birthD);
-    adultD.setUTCFullYear(adultD.getUTCFullYear() + 19);
-
-    if (adultD > startD) {
-      effectiveStart = adultD;
-    }
-
-    if (effectiveStart > startD) {
-      minorYearsDeducted = differenceInYears(effectiveStart, startD);
-    }
-  }
-
-  // effectiveStartStr: YYYY-MM-DD 형식으로 변환
-  const effectiveStartStr = effectiveStart.toISOString().slice(0, 10);
-
-  return { effectiveStart, minorYearsDeducted, effectiveStartStr };
+/** 사유 1건의 효과 — 엔진·입력 화면 공용. 요양은 1년 이상 치료·요양이 필요한 질병일 때만 인정한다(칙 §9의2 3호) */
+export function cohabitReasonEffect(
+  reason: Pick<CohabitReason, "type" | "needsOverOneYearTreatment">,
+): CohabitReasonBreakdown["effect"] {
+  if (reason.type === "medical" && reason.needsOverOneYearTreatment !== true) return "not_recognized";
+  return REASON_EFFECT[reason.type];
 }
 
-// ─── 내부 헬퍼: EXCLUDED 구간 union merge 후 총일수 합산 ──────
-/**
- * EXCLUDED 효과를 가진 breakdown 항목들의 clampedStartDate~clampedEndDate 구간을
- * union merge 하여 이중 차감 없이 총일수를 반환한다.
- *
- * 정렬 후 인접/겹침 구간을 확장하는 표준 interval merge 알고리즘 사용.
- * 합산 후 1회 floor(totalDays/365.25) — 각각 변환 후 합산 금지 (floor 오차 누적).
- */
-function mergeAndSumExcludedDays(breakdown: CohabitReasonBreakdown[]): number {
-  const excluded = breakdown
-    .filter((b) => b.effect === "excluded" && b.clampedDays > 0)
-    .map((b) => ({ start: b.clampedStartDate, end: b.clampedEndDate }))
-    .sort((a, b) => a.start.localeCompare(b.start));
+/** 「9년 10개월」 — 끝수 개월이 없거나(옛 저장 결과) 0이면 연만 적는다 */
+export function formatCohabitPeriod(years: number, months: number | undefined): string {
+  return months ? `${years}년 ${months}개월` : `${years}년`;
+}
 
-  if (excluded.length === 0) return 0;
+const daysBetween = (start: string, end: string) => differenceInCalendarDays(new Date(end), new Date(start));
 
-  // 인접/겹침 구간 union merge
-  const merged: { start: string; end: string }[] = [excluded[0]];
-  for (let i = 1; i < excluded.length; i++) {
-    const cur = excluded[i];
-    const prev = merged[merged.length - 1];
-    if (cur.start <= prev.end) {
-      // 겹침 또는 인접 → end를 더 큰 값으로 확장
-      if (cur.end > prev.end) prev.end = cur.end;
-    } else {
-      merged.push(cur);
-    }
+interface DateInterval {
+  start: string;
+  end: string;
+}
+
+/** 겹치거나 맞닿은 구간을 합쳐 날짜순으로 */
+function mergeIntervals(intervals: readonly DateInterval[]): DateInterval[] {
+  const merged: DateInterval[] = [];
+  for (const iv of [...intervals].sort((a, b) => a.start.localeCompare(b.start))) {
+    const last = merged.at(-1);
+    if (last && iv.start <= last.end) last.end = iv.end > last.end ? iv.end : last.end;
+    else merged.push({ ...iv });
   }
-
-  return merged.reduce(
-    (sum, iv) =>
-      sum + differenceInCalendarDays(new Date(iv.end), new Date(iv.start)),
-    0,
-  );
+  return merged;
 }
 
 /**
- * §23의2①1호 동거연수 계산 v2 — 부득이사유 자동산입.
+ * 떨어져 산 구간을 잘라 내고, 그 앞에서 함께 산 기간을 마지막 구간 앞에 이어 붙인 시작일.
+ *   함께 산 구간마다 연수와 남은 날수를 재서 따로 모으고, 끝에 한 번만 이어 붙인다. 떨어져 산 날수를 시작일에 더하거나
+ *   구간마다 이어 붙여 다시 재면 윤일이 다른 해에 떨어져 하루가 어긋난다(2년 + 8년이 9년 11개월, 9년 364일이 10년).
+ */
+function spliceAbsences(countFrom: string, absences: readonly DateInterval[]): Date {
+  let from = new Date(countFrom);
+  let years = 0;
+  let days = 0;
+  for (const { start, end } of absences) {
+    const left = new Date(start);
+    const full = differenceInYears(left, from);
+    years += full;
+    days += differenceInCalendarDays(left, addYears(from, full));
+    from = new Date(end);
+  }
+  return subYears(subDays(from, days), years);
+}
+
+/**
+ * §23의2①1호 「상속개시일부터 소급하여 10년 이상(상속인이 미성년자인 기간은 제외한다) 계속하여 … 동거」.
  *
- * 법령 근거:
- *   - §23의2①1호: "상속개시일부터 소급하여 10년 이상(상속인이 미성년자인 기간은 제외한다)"
- *   - 미성년 제외 규정: 2016.1.1.~ 시행 (교재 §1-2 명시)
- *   - 민법 §4: 만 19세 이상이 성인
- *   - §23의2②: 부득이한 사유(상증령 §20의2) 기간은 계속 동거로 인정하되 동거기간 산입 안 함
- *   - 상증령 §20의2②: 호별 사유 (KoreanLaw MST 283637 실측)
- *   - 시행규칙 §9의2: 취학·근무·질병 구체화 (KoreanLaw MST 284609 실측)
+ *   1. 세기 시작하는 날 = max(동거 시작일, 성년일). 미성년 제외는 2016.1.1. 이후 상속개시분, 성년일은 그때 시행되던 민법 §4.
+ *   2. 인정되지 않는 사유로 떨어져 살았으면 단절 — 그 기간이 끝난 날부터 다시 센다(사전-2024-법규재산-0419 「동거기간이 단절되어
+ *      10년 이상 계속하여 동거하지 못한 경우에는 특례를 적용받을 수 없는 것」). 상속개시일까지 이어졌으면 0년이다.
+ *   3. 인정되는 사유로 떨어져 산 구간은 잘라 내고(§23의2② 「산입하지 아니한다」) 앞뒤 동거기간을 이어 센다. 판정과 표시가 같은 값이다.
  *
- * 정밀 연산:
- *   - effectiveStart = max(cohabitStartDate, adultDate) — 미성년 이중차감 자동 방지
- *   - rawYears = differenceInYears(deathDate, effectiveStart)
- *   - EXCLUDED 구간: union merge 후 합산 → floor(totalDays/365.25)
- *   - effectiveYears = max(0, rawYears − reasonExcludedYears)
+ * 연수를 각각 버림한 뒤 빼지 않는다 — 징집 365일이 0년으로 사라져 9년 동거가 10년이 됐다(N-12).
+ * 날짜를 아직 넣지 않은 사유 행(빈 문자열)은 세지 않는다 — ⑧이 막는다.
  *
- * @param cohabitStartDate 동거 시작일 (YYYY-MM-DD)
- * @param deathDate        상속개시일 (YYYY-MM-DD)
- * @param birthDate        상속인 생년월일 (optional — 미성년 제외, 2016.1.1.~)
- * @param reasons          부득이한 사유 배열. undefined=사유 없음→legacy fallback. []=사유 없음.
- * @param excludedYearsLegacy Phase 2 수동값. reasons===undefined 일 때만 사용.
+ * @param reasons undefined = 사유별 입력을 쓰지 않음 → excludedYearsLegacy(옛 수동 연수)를 뺀다
  */
 export function calcCohabitYears(
   cohabitStartDate: string,
@@ -409,140 +393,87 @@ export function calcCohabitYears(
   reasons: CohabitReason[] | undefined,
   excludedYearsLegacy: number,
 ): CohabitYearsResult {
-  // 1. 미성년 제외 → effectiveStart 계산 (Phase 2 로직 동일)
-  const { effectiveStart, minorYearsDeducted, effectiveStartStr } =
-    calcEffectiveStart(cohabitStartDate, deathDate, birthDate);
+  const excludesMinority = deathDate >= "2016-01-01" && !!birthDate;
+  const count = (adultDate: string) =>
+    countCohabitYears(cohabitStartDate, deathDate, adultDate, reasons, excludedYearsLegacy);
+  const result = count(excludesMinority ? civilAdultDate(birthDate) : "");
+  return excludesMinority && !result.meetsRequirement && count(birthdayAtAge(birthDate, 19)).meetsRequirement
+    ? { ...result, failsOnlyByFormerAdultAge: true }
+    : result;
+}
 
-  const deathD = new Date(deathDate);
+function countCohabitYears(
+  cohabitStartDate: string,
+  deathDate: string,
+  /** 성년일 — 미성년 기간을 빼지 않으면 빈 문자열 */
+  adultDate: string,
+  reasons: CohabitReason[] | undefined,
+  excludedYearsLegacy: number,
+): CohabitYearsResult {
+  const adultStart = adultDate > cohabitStartDate ? adultDate : cohabitStartDate;
+  const clamp = (r: CohabitReason, from: string) => ({
+    start: r.startDate > from ? r.startDate : from,
+    end: r.endDate < deathDate ? r.endDate : deathDate,
+  });
+  const dated = (reasons ?? []).filter((r) => r.startDate && r.endDate);
 
-  // 2. rawYears (effectiveStart 기준 — 미성년 이미 제외)
-  const rawYears =
-    effectiveStart <= deathD
-      ? differenceInYears(deathD, effectiveStart)
-      : 0;
+  // 단절 — 마지막으로 끝난 인정되지 않는 기간
+  const breakEnds = dated
+    .filter((r) => cohabitReasonEffect(r) === "not_recognized")
+    .map((r) => clamp(r, adultStart))
+    .filter((iv) => iv.start < iv.end)
+    .map((iv) => iv.end)
+    .sort();
+  const restartDate = breakEnds.at(-1);
+  const countFrom = restartDate ?? adultStart;
 
-  // 3. reasons===undefined → legacy fallback
-  if (reasons === undefined) {
-    const effectiveYears = Math.max(0, rawYears - excludedYearsLegacy);
+  const reasonBreakdown: CohabitReasonBreakdown[] = dated.map((r) => {
+    const effect = cohabitReasonEffect(r);
+    const iv = clamp(r, effect === "not_recognized" ? adultStart : countFrom);
     return {
-      rawYears,
-      minorYearsDeducted,
-      effectiveYears,
-      meetsRequirement: effectiveYears >= 10,
-      reasonBreakdown: [],
-      reasonExcludedYears: excludedYearsLegacy,
-      hasOverseasGradWarning: false,
-      hasReconstructionLeaseNote: false,
-      hasMedicalUnder1YWarning: false,
-      usedLegacyFallback: excludedYearsLegacy > 0,
+      type: r.type,
+      inputStartDate: r.startDate,
+      inputEndDate: r.endDate,
+      clampedStartDate: iv.start,
+      clampedEndDate: iv.end,
+      clampedDays: iv.start < iv.end ? daysBetween(iv.start, iv.end) : 0,
+      effect,
     };
-  }
+  });
+  const absences = mergeIntervals(
+    reasonBreakdown
+      .filter((b) => b.effect === "excluded" && b.clampedDays > 0)
+      .map((b) => ({ start: b.clampedStartDate, end: b.clampedEndDate })),
+  );
 
-  // 4. 사유 배열 처리 — 각 사유를 분류하고 clamp 적용
-  const breakdown: CohabitReasonBreakdown[] = [];
-  let hasOverseasGradWarning = false;
-  let hasReconstructionLeaseNote = false;
-  let hasMedicalUnder1YWarning = false;
-
-  for (const reason of reasons) {
-    const effect = REASON_EFFECT_MAP[reason.type];
-
-    // clamp: effectiveStart~deathDate 구간 내 제한 (미성년 이중차감 자동 방지)
-    const clampedStartStr =
-      reason.startDate > effectiveStartStr ? reason.startDate : effectiveStartStr;
-    const clampedEndStr =
-      reason.endDate < deathDate ? reason.endDate : deathDate;
-
-    // clamp 후 유효 일수
-    const rawClampedDays =
-      clampedStartStr < clampedEndStr
-        ? differenceInCalendarDays(
-            new Date(clampedEndStr),
-            new Date(clampedStartStr),
-          )
-        : 0;
-
-    if (effect === "excluded") {
-      // §9의2①3호: medical 1년 미만 → 차감 없음 + MEDICAL_UNDER_1Y 경고
-      if (reason.type === "medical") {
-        const totalDays = differenceInCalendarDays(
-          new Date(reason.endDate),
-          new Date(reason.startDate),
-        );
-        if (totalDays < 365) {
-          hasMedicalUnder1YWarning = true;
-          breakdown.push({
-            type: reason.type,
-            inputStartDate: reason.startDate,
-            inputEndDate: reason.endDate,
-            clampedStartDate: clampedStartStr,
-            clampedEndDate: clampedEndStr,
-            clampedDays: 0, // 1년 미만 → 차감 없음
-            effect: "excluded",
-            warningCode: "MEDICAL_UNDER_1Y",
-          });
-          continue;
-        }
-      }
-
-      breakdown.push({
-        type: reason.type,
-        inputStartDate: reason.startDate,
-        inputEndDate: reason.endDate,
-        clampedStartDate: clampedStartStr,
-        clampedEndDate: clampedEndStr,
-        clampedDays: rawClampedDays,
-        effect: "excluded",
-      });
-    } else if (effect === "included") {
-      // reconstruction_lease: 차감 없음 + RECONSTRUCTION_UNVERIFIED 경고
-      hasReconstructionLeaseNote = true;
-      breakdown.push({
-        type: reason.type,
-        inputStartDate: reason.startDate,
-        inputEndDate: reason.endDate,
-        clampedStartDate: clampedStartStr,
-        clampedEndDate: clampedEndStr,
-        clampedDays: 0, // INCLUDED → 차감 없음
-        effect: "included",
-        warningCode: "RECONSTRUCTION_UNVERIFIED",
-      });
-    } else {
-      // not_recognized: overseas_grad — 차감 없음 + OVERSEAS_GRAD_CONTINUITY 경고
-      hasOverseasGradWarning = true;
-      breakdown.push({
-        type: reason.type,
-        inputStartDate: reason.startDate,
-        inputEndDate: reason.endDate,
-        clampedStartDate: clampedStartStr,
-        clampedEndDate: clampedEndStr,
-        clampedDays: 0, // NOT_RECOGNIZED → 차감 없음
-        effect: "not_recognized",
-        warningCode: "OVERSEAS_GRAD_CONTINUITY",
-      });
-    }
-  }
-
-  // 5. EXCLUDED 구간 union merge → 이중차감 방지
-  const totalExcludedDays = mergeAndSumExcludedDays(breakdown);
-
-  // 6. 연 단위 변환 (합산 후 1회 — 각각 변환 후 합산 금지: floor 오차 누적)
-  const reasonExcludedYears = Math.floor(totalExcludedDays / 365.25);
-
-  // 7. effectiveYears (rawYears에 미성년 이미 제외됨 — 이중차감 없음)
-  const effectiveYears = Math.max(0, rawYears - reasonExcludedYears);
+  const death = new Date(deathDate);
+  const since = (from: Date) => {
+    if (from > death) return { years: 0, months: 0 };
+    const years = differenceInYears(death, from);
+    return { years, months: Math.min(11, differenceInMonths(death, addYears(from, years))) };
+  };
+  const raw = since(new Date(countFrom));
+  const usedLegacyFallback = reasons === undefined && excludedYearsLegacy > 0;
+  // 옛 수동 연수는 소수(1.5년)일 수 있어 개월로 뺀다
+  const legacyMonths = Math.max(0, raw.years * 12 + raw.months - Math.ceil(excludedYearsLegacy * 12));
+  const effective = usedLegacyFallback
+    ? { years: Math.floor(legacyMonths / 12), months: legacyMonths % 12 }
+    : since(spliceAbsences(countFrom, absences));
 
   return {
-    rawYears,
-    minorYearsDeducted,
-    effectiveYears,
-    meetsRequirement: effectiveYears >= 10,
-    reasonBreakdown: breakdown,
-    reasonExcludedYears,
-    hasOverseasGradWarning,
-    hasReconstructionLeaseNote,
-    hasMedicalUnder1YWarning,
-    usedLegacyFallback: false,
+    rawYears: raw.years,
+    rawMonths: raw.months,
+    minorYearsDeducted:
+      adultStart > cohabitStartDate ? differenceInYears(new Date(adultStart), new Date(cohabitStartDate)) : 0,
+    effectiveYears: effective.years,
+    effectiveMonths: effective.months,
+    meetsRequirement: effective.years >= 10,
+    reasonBreakdown,
+    reasonExcludedDays: absences.reduce((sum, iv) => sum + daysBetween(iv.start, iv.end), 0),
+    reasonExcludedYears: usedLegacyFallback ? excludedYearsLegacy : 0,
+    restartDate,
+    hasReconstructionLeaseNote: reasonBreakdown.some((b) => b.effect === "included" && b.clampedDays > 0),
+    usedLegacyFallback,
   };
 }
 
@@ -557,6 +488,16 @@ export const ANCILLARY_LAND_RATIO: Record<AncillaryLandRegion, number> = {
   non_metro: 5,                               // §154⑦1호다
   other: 10,                                  // §154⑦2호
 };
+
+/**
+ * 주택 평가액 중 부수토지 몫 — 토지·건물 기준시가 비율로 나눈다. 배율 초과분을 주택 평가액과 같은 기준으로 빼기 위한 값이다.
+ *   시가 8억(토지 기준시가 3억·건물 1억)에서 개별공시지가 3억만 토지로 보면 초과분이 절반으로 줄었다(N-46).
+ *   근거: 상증령 §49③ 단서 → 부가령 §64①1호(기준시가 비례 · 감정가액이 있으면 그 비율), 개별주택가격은 서면4팀-685의 방식.
+ *   동거주택공제에 이 방식을 직접 쓴 규정·회신은 찾지 못했다 — 결과에 「확인 필요」를 적는다.
+ */
+export function cohabitLandValue(housePrice: number, landStdPrice: number, buildingStdPrice: number): number {
+  return safeMultiplyThenDivide(housePrice, landStdPrice, landStdPrice + buildingStdPrice);
+}
 
 /**
  * §23의2① 주택부수토지 면적한도 초과분 차감 계산.
@@ -582,8 +523,8 @@ export const ANCILLARY_LAND_RATIO: Record<AncillaryLandRegion, number> = {
  * @param buildingFootprintArea 건물 정착 면적 (㎡)
  * @param ancillaryLandArea 부수토지 실제 면적 (㎡)
  * @param region 지역 구분
- * @param cohabitHouseStdPrice 동거주택 공시가격 (건물+토지 결합, 원)
- * @param ancillaryLandStdPrice 부수토지 공시가격 (토지분만, 원) — 초과분 차감의 기준가액
+ * @param cohabitHouseStdPrice 상속주택가액 (건물+토지 결합 평가액, 원)
+ * @param ancillaryLandStdPrice 위 평가액 중 부수토지 몫 (원, `cohabitLandValue`) — 초과분 차감의 기준가액
  */
 export function applyAncillaryLandLimit(
   buildingFootprintArea: number | undefined,
