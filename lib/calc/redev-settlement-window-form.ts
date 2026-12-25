@@ -7,7 +7,9 @@ import { gracePeriodInScope } from "./grace-period-scope";
 import { householdFactsAssetOf } from "./household-facts-asset";
 import { housingPlusRightsAtTransfer } from "./household-house-count";
 import { parseAmount } from "./number-parse";
+import { isRedevSurchargeHoldingBranch } from "./redev-field-scope";
 import { landContributedOriginalApt } from "./redev-field-scope";
+import { redevSurchargeHoldingStartDate } from "./redev-field-scope";
 import { settlementOneHouseAtSaleInScope } from "./redev-field-scope";
 import { settlementSeparateApplies } from "./redev-field-scope";
 import { redevSettlementWindowIssue } from "./redev-settlement-window";
@@ -29,6 +31,7 @@ export function redevSettlementWindowIssueOfForm(form: TransferFormData, asset: 
     separate: settlementSeparateApplies(asset, form.transferDate),
     isRegulatedArea: cardIsRegulatedAtTransfer(form, asset),
     housePlusRights: housingPlusRightsAtTransfer(form, asset.assetKind),
+    landHoldingStart: isRedevSurchargeHoldingBranch(asset) ? redevSurchargeHoldingStartDate(asset) : undefined,
     gracePeriod: gracePeriodInScope(form) ? form.gracePeriod : undefined,
     regionCode: householdFactsAssetOf(form.assets, form.assetSplitMode)?.regionCode || undefined, // ④가 양도 주택 행에 싣는 코드
   });

@@ -206,6 +206,28 @@ describe("SR1225-34 토지 출자 동시신고", () => {
     expect((await runRedevForm(form("2026-07-01", "2026-07-01", 1, LAND_SIDE, { gracePeriod: GRACE }))).issues).toEqual([]);
   });
 
+  it("F1-V3: 청산금 양도일이 유예 기간 밖이어도 신축주택이 유예되면 두 몫 모두 중과가 없어 막지 않는다", async () => {
+    for (const [settle, sale, tax] of [["2022-04-01", "2022-06-01", 345_750_000], ["2026-05-20", "2026-05-05", 345_210_000]] as const) {
+      const o = await expectTax(form(settle, sale, 1, LAND_SIDE), tax);
+      expect(o.result.isSurchargeSuspended).toBe(true);
+      expect(o.result.rateClause).toBe("104-1-1");
+      expect(o.has(CHECK_DATE)).toBe(1);
+    }
+    // 신축주택 양도일만 유예 기간 밖이면 신축주택에만 중과가 걸린다
+    await expectBlocked(form("2026-03-02", "2026-07-01", 1, LAND_SIDE));
+  });
+
+  /** 신축주택 보유기간은 준공일부터 센다. 2년 미만이면 유예 기간 안이거나 경과조치 요건을 채워도 중과다(수정 전 3주택 907,185,000 · 104-7-3). */
+  it("F1-V3b: 준공일부터 2년이 안 된 신축주택은 유예되지 않아 막고, 세대원 건물 통산으로 2년을 채우면 막지 않는다", async () => {
+    await expectBlocked(form("2026-03-02", "2026-04-01", 2, { ...LAND_SIDE, redevCompletionDate: "2024-06-01" }));
+    await expectBlocked(form("2026-07-01", "2026-07-01", 2, { ...LAND_SIDE, redevCompletionDate: "2024-09-01" }, { gracePeriod: GRACE }));
+    const building = { redevHouseholdBuildingCarryover: "yes", redevHouseholdBuildingAcquisitionDate: "2010-03-01", redevHouseholdBuildingResidenceMonths: "0" };
+    const o = await runRedevForm(form("2026-03-02", "2026-04-01", 2, { ...LAND_SIDE, redevCompletionDate: "2024-06-01", ...building }));
+    expect(o.issues).toEqual([]);
+    expect(o.status, JSON.stringify(o.json).slice(0, 300)).toBe(200);
+    expect(o.result.multiHouseSurchargeEvaluation.isSurchargeSuspended).toBe(true); // 세율은 준공일 기산 단기세율이 정한다(MS-20 현행)
+  });
+
   it("주택 출자는 두 날이 같으면 막지 않고 「따로 계산」 답도 싣지 않는다", async () => {
     const o = await runRedevForm(form("2026-07-01", "2026-07-01", 1, { redevSettlementSeparate: "yes" }));
     expect(o.status).toBe(200);

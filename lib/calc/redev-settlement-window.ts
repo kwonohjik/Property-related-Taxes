@@ -7,6 +7,7 @@
  */
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { checkGracePeriodExemption } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
+import { meetsSurchargeSuspensionHolding } from "@/lib/tax-engine/tax-utils";
 import { MULTI_HOUSE_SURCHARGE_START_DATE } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 import { SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW } from "@/lib/tax-engine/legal-codes";
 
@@ -43,6 +44,13 @@ function meetsTransition(sale: string, grace: SettlementWindowGracePeriod | unde
   ).suspended;
 }
 
+/** 보유 2년(영 §167의3①12의2 본문)을 못 채운 신축주택인가. 기산일을 모르면 아니라고 본다. */
+function shortHeld(holdingStart: string | undefined, sale: string): boolean {
+  const start = toOptionalDate(holdingStart);
+  const transferDate = toOptionalDate(sale);
+  return !!start && !!transferDate && !meetsSurchargeSuspensionHolding(start, transferDate);
+}
+
 /** 추가 질문 8 기본안 (가) — 토지만 출자한 조합원의 청산금은 종전 토지의 양도라 중과 대상이 아니다(SR1225-34 · 사용자 결정 Q-18). 두 양도일이 같아도 갈린다. */
 export const REDEV_LAND_SETTLEMENT_MESSAGE = `토지만 출자한 조합원의 청산금은 종전 토지의 양도로 보아 신축주택과 다주택 중과 결론이 다를 수 있어 한 번에 계산할 수 없습니다. ${SPLIT_GUIDE}`;
 
@@ -61,13 +69,22 @@ export function redevSettlementWindowIssue(f: {
   housePlusRights: number;
   /** 한시 유예 나 · 다목 경과조치 입력 — 요건을 채우면 유예 기간 뒤의 신축주택도 유예되어 막지 않고 고지한다 */
   gracePeriod?: SettlementWindowGracePeriod;
+  /**
+   * 토지만 출자한 신축주택의 유예 보유기간 기산일(준공일 · 세대원 건물 통산이면 그 건물 취득일). 2년 미만이면 유예 기간 안이어도 중과다.
+   * 주택 출자는 두 몫의 기산일이 같은 종전주택 취득일이라 결론이 갈리지 않아 읽지 않는다.
+   */
+  landHoldingStart?: string;
   /** 엔진이 경과조치 지역 요건을 보는 양도 주택 행의 법정동코드 */
   regionCode?: string;
 }): string | null {
   const { settlementSaleDate: settle, transferDate: sale } = f;
   if (!f.simultaneous || f.separate || !settle || !sale || settle.slice(0, 4) !== sale.slice(0, 4)) return null;
   if (!f.isRegulatedArea || f.housePlusRights < 2) return null;
-  if (meetsTransition(sale, f.gracePeriod, f.regionCode)) return null;
-  if (f.landContributed && sale >= MULTI_HOUSE_SURCHARGE_START_DATE && !inSuspensionWindow(sale)) return REDEV_LAND_SETTLEMENT_MESSAGE;
-  return straddlesSuspensionWindow(settle, sale) ? REDEV_SETTLEMENT_WINDOW_MESSAGE : null;
+  const transition = meetsTransition(sale, f.gracePeriod, f.regionCode);
+  // 토지 출자 — 청산금은 어느 날이든 중과가 아니므로 신축주택에 중과가 걸릴 때만 갈린다. 신축주택이 유예되면 청산금 양도일이 유예 기간 밖이어도 막지 않는다.
+  if (f.landContributed) {
+    const suspended = (inSuspensionWindow(sale) || transition) && !shortHeld(f.landHoldingStart, sale);
+    return sale >= MULTI_HOUSE_SURCHARGE_START_DATE && !suspended ? REDEV_LAND_SETTLEMENT_MESSAGE : null;
+  }
+  return !transition && straddlesSuspensionWindow(settle, sale) ? REDEV_SETTLEMENT_WINDOW_MESSAGE : null;
 }

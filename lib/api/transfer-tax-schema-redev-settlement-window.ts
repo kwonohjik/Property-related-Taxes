@@ -16,6 +16,8 @@ type RedevLike = {
   receiveOnlyMode?: boolean;
   isSuccessorMember?: boolean;
   originalAssetType?: string;
+  completionDate?: string;
+  householdBuilding?: { acquisitionDate: string };
 } | null;
 
 interface SettlementWindowData {
@@ -27,8 +29,9 @@ interface SettlementWindowData {
   gracePeriod?: SettlementWindowGracePeriod;
   houses?: readonly { id: string; regionCode?: string }[];
   sellingHouseId?: string;
+  acquisitionCause?: string;
   redevelopment?: RedevLike;
-  companionAssets?: readonly { assetKind: string; isRegulatedArea?: boolean; redevelopment?: RedevLike }[];
+  companionAssets?: readonly { assetKind: string; acquisitionCause?: string; isRegulatedArea?: boolean; redevelopment?: RedevLike }[];
 }
 
 /** 세대의 주택 수 + 양도일 현재 보유한 조합원입주권 · 분양권 수 — 완공 APT 카드가 있는 요청에서만 쓴다(⑧ `housingPlusRightsAtTransfer`와 같다) */
@@ -37,7 +40,7 @@ export function bodyHousePlusRights(data: Pick<SettlementWindowData, "householdH
 }
 
 export function refineRedevSettlementWindow(data: SettlementWindowData, ctx: z.RefinementCtx): void {
-  const check = (kind: string, rd: RedevLike | undefined, isRegulatedArea: boolean, basePath: (string | number)[]) => {
+  const check = (kind: string, rd: RedevLike | undefined, acquisitionCause: string | undefined, isRegulatedArea: boolean, basePath: (string | number)[]) => {
     if (kind !== "redevelopment_apt" || !rd) return;
     const message = redevSettlementWindowIssue({
       simultaneous:
@@ -52,11 +55,12 @@ export function refineRedevSettlementWindow(data: SettlementWindowData, ctx: z.R
       separate: rd.settlementSeparate === true,
       isRegulatedArea,
       housePlusRights: bodyHousePlusRights(data),
+      landHoldingStart: acquisitionCause === "carryover_gift" ? undefined : (rd.householdBuilding?.acquisitionDate ?? rd.completionDate), // ⑧ `redevSurchargeHoldingStartDate`와 같다
       gracePeriod: data.gracePeriod,
       regionCode: data.houses?.find((h) => h.id === (data.sellingHouseId ?? data.houses![0].id))?.regionCode, // 엔진과 같은 양도 주택 행
     });
     if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...basePath, "redevelopment", "settlementSaleDate"], message });
   };
-  check(data.propertyType, data.redevelopment, data.isRegulatedArea, []);
-  (data.companionAssets ?? []).forEach((c, i) => check(c.assetKind, c.redevelopment, c.isRegulatedArea ?? data.isRegulatedArea, ["companionAssets", i]));
+  check(data.propertyType, data.redevelopment, data.acquisitionCause, data.isRegulatedArea, []);
+  (data.companionAssets ?? []).forEach((c, i) => check(c.assetKind, c.redevelopment, c.acquisitionCause, c.isRegulatedArea ?? data.isRegulatedArea, ["companionAssets", i]));
 }
