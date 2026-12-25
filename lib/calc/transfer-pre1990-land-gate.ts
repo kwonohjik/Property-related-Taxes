@@ -52,6 +52,7 @@ export function pre1990LandGateAcquisitionDate(asset: AssetForm): string {
  * 4. post-1985 증여 배제 — §163⑨ 신고가액이 취득당시 실지거래가액으로 확인 가능하므로
  *    토지등급 환산 대상이 아니다(PR#731)
  * 5. 매매는 ④ 유효 방식이 환산일 때만(2026-12-23 · pre1990-latch-residue Q-1 a) — 실가·감정·매매사례로 바꾼 뒤 남은 래치 배제
+ * 6. 이월과세(증여)·신축(자가건축)은 제외 — 그 화면에는 토지등급 카드가 없다(2026-12-26 · pre1990-latch-carryover-newbuild Q-1 a)
  *
  * ⚠️ **§163⑨1호의 ②(가목) 산출용 게이트와 혼동하지 말 것.** 그쪽(`hasPre1990ForSec164`)은
  *    override를 켜지 않으므로 `pre1990Enabled` 래치를 조건에 넣지 않는다.
@@ -73,6 +74,11 @@ export function hasPre1990LandEstimation(asset: AssetForm): boolean {
   //   방식은 ④와 같은 유효 leaf로 본다(원시 플래그면 부담부증여 「useEst + 감정 잔재」에서 ④와 갈라진다).
   //   의제취득일 전 상속 등은 토글이 화면 모드 신호라 손대지 않는다(계획서 `docs/00-pm/pre1990-latch-residue.plan.md` Q-1·Q-2 a).
   if (asset.acquisitionCause === "purchase" && !acqEstimatedLeaf(asset).isEstimated) return false;
+
+  // 이월과세(증여)·신축(자가건축) — 토지등급 카드가 없어 매매에서 켠 래치를 끌 수 없다. 값은 지우지 않고 읽지 않는다(매매로 돌아가면 살아난다).
+  //   이월과세의 취득가액은 증여자의 취득 당시 금액이고(법 §97의2①1호) 신축은 신축비용 실가다. 남은 취득일·등급은 그 근거가 아니다.
+  //   계획서 `docs/00-pm/pre1990-latch-carryover-newbuild.plan.md`.
+  if (asset.acquisitionCause === "carryover_gift" || asset.acquisitionCause === "newConstruction") return false;
 
   return true;
 }
