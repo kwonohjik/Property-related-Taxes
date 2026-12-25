@@ -162,7 +162,7 @@ export function computeLegalShares(heirs: Heir[]): LegalShareResult {
 // 대습상속 확장 (민법 §1001·§1003②·§1010) — 2026-06-09
 // ============================================================
 
-function gcd(a: number, b: number): number {
+export function gcd(a: number, b: number): number {
   let x = Math.abs(a);
   let y = Math.abs(b);
   while (y) {

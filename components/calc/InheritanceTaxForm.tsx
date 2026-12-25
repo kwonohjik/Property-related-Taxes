@@ -255,7 +255,7 @@ export function InheritanceTaxForm() {
       spouse: spouseAuto,
       netFin: suggestNetFinancialAssets(autoAllItems, form.debtItems, form.deathDate || undefined),
       cohabit: deriveCohabitHouseStdPrice(autoAllItems, form.heirs, form.deathDate || undefined),
-      farming: suggestFarmingAssetValue(autoAllItems, form.farming, form.deathDate),
+      farming: suggestFarmingAssetValue(autoAllItems, form.farming, form.deathDate, form.heirs),
       legatee: suggestLegateeAmountNonHeir(autoAllItems, form.heirs),
     }),
     [spouseAuto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate],

@@ -131,7 +131,8 @@ export function FarmingHeirQualificationSection({
               ) : (
                 <p className="text-micro text-violet-700 dark:text-violet-300">
                   미선택 시 위 자동 도출 결과를 적용합니다. 직접 선택하면 자동 판정을 무시하고
-                  명시 지정한 자격자 기준으로 영농상속재산가액이 산정됩니다.
+                  명시 지정한 자격자 기준으로 영농상속재산가액이 산정됩니다. 협의분할을 입력하지 않은 자산은
+                  자격자의 법정상속분만 합산합니다.
                 </p>
               )}
             </>
@@ -150,7 +151,8 @@ export function FarmingHeirQualificationSection({
               ) : (
                 <p className="text-micro text-violet-700 dark:text-violet-300">
                   미체크 시 전체 상속인이 자격 충족된 것으로 간주 (전체 영농자산 합산). 1명 이상 체크하면
-                  해당 상속인 분배분만 영농상속재산가액에 합산됩니다.
+                  해당 상속인 분배분만 영농상속재산가액에 합산되고, 협의분할을 입력하지 않은 자산은 그
+                  상속인의 법정상속분만 합산됩니다.
                 </p>
               )}
             </>
