@@ -341,6 +341,18 @@ describe("SR1225-60 — 겸용주택(주택 200㎡ · 상가 100㎡, 20억 환�
     expect(notice[0]).not.toContain("차감은 반영하지 않으므로");
   });
 
+  it("중과 배제 사유 문구가 단건과 같다 — 자동 판정이면 「요건 판정으로 적용」, 선언했으면 「선언으로 적용」", async () => {
+    const f = mixed([red77("2000000000", "2025-01-02")]);
+    const auto = await single(f);
+    expect(auto.multiHouseSurcharge.exclusionReasons.map((x: any) => x.detail)).toEqual([
+      (await single(expropriated("2026-06-10", "2025-01-02"))).multiHouseSurchargeDetail.exclusionReasons[0].detail,
+    ]);
+    expect(auto.multiHouseSurcharge.exclusionReasons[0].detail).toContain("입력한 감면의 요건 판정으로 적용");
+    const declared = await single({ ...f, sellingHouseExclusion: { isTaxSpecialExemption: true } });
+    expect(declared.multiHouseSurcharge.exclusionReasons[0].detail).toContain("「조특법 감면주택」 선언으로 적용");
+    expect(declared.total.totalPayable).toBe(auto.total.totalPayable);
+  });
+
   it("C3-60m 주택분 보상액만 적어도(9억 < 양도가액 20억) 전액 §77이면 배제한다", async () => {
     const r = await single(mixed([red77("900000000", "2025-01-02")]));
     expect(r.multiHouseSurcharge.surchargeType).toBe("none");

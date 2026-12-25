@@ -91,14 +91,17 @@ export function resolveMixedReductionSurchargeExclusion(
   });
 }
 
-/** 단건 `housesForSurcharge`와 같다 — 양도 주택 행에만 «조세특례제한법 특례 적용 주택» 표시를 얹는다. */
+/**
+ * 단건 `housesForSurcharge`와 같다 — 양도 주택 행에만 «조세특례제한법 특례 적용 주택» 표시를 얹는다.
+ * 사용자가 이미 선언했으면 자기 선언 문구를 유지하고, 자동 판정만 조문 표지를 단다(배제 사유 문구 구분 — US-19).
+ */
 export function withReductionExcludedSellingHouse(
   houses: HouseInfo[],
   sellingHouseId: string,
   exclusion: MixedReductionSurchargeExclusion,
 ): HouseInfo[] {
   return exclusion.excluded
-    ? houses.map((h) => (h.id === sellingHouseId ? { ...h, isTaxSpecialExemption: true } : h))
+    ? houses.map((h) => (h.id === sellingHouseId ? { ...h, isTaxSpecialExemption: true, ...(h.isTaxSpecialExemption ? {} : { taxSpecialExemptionAutoId: exclusion.appliedId }) } : h))
     : houses;
 }
 
