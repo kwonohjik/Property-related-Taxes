@@ -41,7 +41,8 @@ afterEach(() => {
 
 const GANGNAM = "1168010100"; // 취득(2018)·양도(2021) 모두 조정대상지역
 const YANGPYEONG = "4183010100"; // 경기 양평군 — 2018·2021 모두 미지정(수록 시도 내 미매칭 = high)
-const JEJU = "5011010100"; // 데이터 미수록 — 신뢰도 낮음
+const UNKNOWN_SIDO = "9911010100"; // 데이터 미수록 시도 — 신뢰도 낮음
+const JEJU = "5011010100"; // 지정된 적 없는 시·도 — 미지정 확정(SR1225-108)
 
 function cform(over: { regionCode?: string; acq?: string; transfer?: string; storedTransfer?: boolean; storedAcq?: boolean; houseCount?: string; touched?: boolean }): TransferFormData {
   const f = createDefaultTransferFormData();
@@ -118,8 +119,11 @@ describe("#5 ⑤ 화면 — 주소(법정동코드)가 있으면 토글 대신 �
   });
 
   it("하위 2 가 — 「소재지를 지우면 직접 선택」 안내는 신뢰도 낮음(미수록 시도)에서만", () => {
-    render(<Step4 form={cform({ regionCode: JEJU, houseCount: "2" })} onChange={() => {}} />);
+    render(<Step4 form={cform({ regionCode: UNKNOWN_SIDO, houseCount: "2" })} onChange={() => {}} />);
     expect(document.body.textContent).toContain("소재지를 지우세요"); // 자동 판정 카드의 정정 안내
+    cleanup();
+    render(<Step4 form={cform({ regionCode: JEJU, houseCount: "2" })} onChange={() => {}} />);
+    expect(document.body.textContent).not.toContain("소재지를 지우세요");
     cleanup();
     render(<Step4 form={cform({ regionCode: GANGNAM, houseCount: "2" })} onChange={() => {}} />);
     expect(document.body.textContent).not.toContain("소재지를 지우세요");

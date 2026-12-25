@@ -24,6 +24,7 @@
  */
 
 import { hasAnySigunguAlias } from "@/lib/geo/sigungu-code-alias";
+import { INTEGRATED_GWANGJU_DISTRICT_CODES } from "@/lib/geo/sigungu-code-alias";
 
 /**
  * 인구감소지역 시군구코드(법정동 5자리) 집합 — 소령 §167의3①12 다목 적용 대상(84곳).
@@ -203,6 +204,7 @@ const METRO_CITY_SIDO = new Set(["26", "27", "28", "29", "30", "31"]);
  * - 인구감소지역(decline): 수도권(접경지역 제외) · 광역시(군 제외)
  * - 인구감소관심지역(interest): 수도권(본문 「수도권 밖의 지역으로서」) · 광역시(군 제외)
  * 광역시의 군은 시·군·구 코드 셋째 자리가 7이다(부산 기장 26710 · 대구 달성 27710·군위 27720 · 인천 강화 28710·옹진 28720 · 울산 울주 31710).
+ * 전남광주통합특별시의 자치구도 광역시로 본다(「전남광주통합특별시 설치를 위한 특별법」 §11⑩).
  * @returns 빼는 사유(고지 문구용) — 빼지 않으면 `null`. 코드가 없으면 판단하지 않는다(`null`).
  */
 export function populationDeclineLocationExcluded(
@@ -213,7 +215,7 @@ export function populationDeclineLocationExcluded(
   const sgg = toSigunguCode(regionCode);
   if (!sgg) return null;
   const sido = sgg.slice(0, 2);
-  if (METRO_CITY_SIDO.has(sido) && sgg[2] !== "7") return "metro_district";
+  if ((METRO_CITY_SIDO.has(sido) && sgg[2] !== "7") || INTEGRATED_GWANGJU_DISTRICT_CODES.has(sgg)) return "metro_district"; // SR1225-47
   if (!CAPITAL_SIDO.has(sido)) return null;
   if (kind === "interest") return "capital";
   const borderFrom = CAPITAL_BORDER_FROM[sgg];

@@ -53,8 +53,8 @@ describe("leaf — ④가 실은 값 중 신뢰도 high가 아닌 주소 문자�
   it("N-7 토지 → 없음", () => {
     expect(which(form({ assetKind: "land", addressJibun: "강남구 테헤란로 1" }))).toEqual([]);
   });
-  it("N-8 데이터에 없는 시·도(제주) → 아님 · low 줄", () => {
-    expect(which(form({ addressJibun: "제주특별자치도 제주시 1" }))).toEqual(["transfer:false:low", "acquisition:false:low"]);
+  it("N-8 지정된 적 없는 시·도(제주) → 아님이 확실해 줄이 없다(SR1225-108)", () => {
+    expect(which(form({ addressJibun: "제주특별자치도 제주시 1" }))).toEqual([]);
   });
 });
 

@@ -78,14 +78,14 @@ test.describe("P2 조정대상지역 자동판정 토글", () => {
     await expect(page.getByText("중과세 적용 여부를 검토하세요")).toBeVisible({ timeout: 15000 });
   });
 
-  test("미수록 시도(제주) regionCode → 미지정 + 신뢰도 낮음 안내(소재지를 지우면 직접 선택)", async ({ page }) => {
+  test("미수록 시도 regionCode → 미지정 + 신뢰도 낮음 안내(소재지를 지우면 직접 선택)", async ({ page }) => {
     const ok = await seedStep4(
       page,
       {
         assetKind: "housing",
-        regionCode: "5011010100", // 제주시(50110) — 데이터 미수록
+        regionCode: "9911010100", // 없는 시·도 코드 — 데이터 미수록
         acquisitionDate: "2018-06-01",
-        addressJibun: "제주특별자치도 제주시 이도동",
+        addressJibun: "테스트 주소 1",
       },
       "2021-06-01",
     );
@@ -97,6 +97,24 @@ test.describe("P2 조정대상지역 자동판정 토글", () => {
     await expect(page.getByTestId("transfer-regulated-acquisition-auto")).toContainText("자동 판정이 불확실합니다", {
       timeout: 15000,
     });
+  });
+
+  test("SR1225-108 지정된 적 없는 시·도(제주) regionCode → 미지정, 신뢰도 낮음 안내 없음", async ({ page }) => {
+    const ok = await seedStep4(
+      page,
+      {
+        assetKind: "housing",
+        regionCode: "5011010100", // 제주시(50110)
+        acquisitionDate: "2018-06-01",
+        addressJibun: "제주특별자치도 제주시 이도동",
+      },
+      "2021-06-01",
+    );
+    expect(ok).toBe(true);
+
+    await expect(page.getByText("조정대상지역 자동 판별")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("미지정").first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("transfer-regulated-acquisition-auto")).not.toContainText("자동 판정이 불확실합니다");
   });
 
   test("강남 2017-05-02 취득(지정 고시 이전) + 2021-06-01 양도 → 취득일 미해당 · 양도일 해당 자동 판정 카드, 토글 없음", async ({ page }) => {

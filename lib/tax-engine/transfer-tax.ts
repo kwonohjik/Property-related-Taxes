@@ -247,6 +247,7 @@ function calculateTransferTaxCore(
       input,
       judgeInput: exemptionJudgeInput,
       surchargeApplicable: multiHouseSurchargeResult?.surchargeApplicable,
+      lthdOnlyExcluded: multiHouseSurchargeResult?.rateSurchargeStatutoryExcluded === true && !multiHouseSurchargeResult.isSurchargeSuspended,
       oneHouseRules: parsedRates.oneHouseSpecialRules,
     }),
   );
