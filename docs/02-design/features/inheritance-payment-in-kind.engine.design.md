@@ -4,6 +4,8 @@
 > 순수 엔진 함수 `calcPaymentInKindAssessment()` 단일 진실. 결정세액 불변(납부방법 투영).
 > 작성 2026-06-06 · KoreanLaw 실측(상증법 §73, 상증령 §73·§74·§71·§70, 조심2016서3563·2024중4490) · 13단계 자가검토 반영(STEP 5)
 
+> **2026-12-25 변경(리뷰 N-08)** — 허용한도 = `min(limit1, limit2, 비상장주식이 아닌 물납 재산 + §73④ 금액)`. 2018.4.1. 이후 신청분부터(영 제28638호 부칙 §11). 사전증여 비상장주식은 과세가액에서 빼고 사전증여 부동산은 물납 재산에 넣는다(엔진 echo `paymentInKindGifts`). 정본은 `lib/tax-engine/credits/payment-in-kind.ts`의 `resolveUnlistedLimit` — 아래 §2·§4의 `min(limit1, limit2)`는 그 앞 단계다.
+
 ---
 
 ## 1. 책임 범위

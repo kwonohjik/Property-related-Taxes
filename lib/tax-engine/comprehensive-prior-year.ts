@@ -65,6 +65,8 @@ export function calcPreviousYearEquivalent(
     isSpouseJointSeparate?: boolean;
     /** 과세표준합산주택의 §8⑤ 의제 유형 — priorHouseValues와 같은 순서 */
     section8para4Types?: (string | undefined)[];
+    /** 의제 문언이 §7①1호를 인용하는 조특법 주택인가 — 납세의무 기준 14억 */
+    deemedBySection7?: boolean;
   },
 ): PreviousYearEquivalentResult {
   const py = currentYear - 1;
@@ -104,7 +106,7 @@ export function calcPreviousYearEquivalent(
   const deduction2027 =
     py >= RESIDENCE_DEDUCTION_FIRST_YEAR
       ? resolveHousingDeduction2027({
-          oneHouseBasis: !auto.isOneHouseOwner ? null : opts?.isJointSpecial ? "joint_special" : priorS84 > 0 ? "deemed" : "actual",
+          oneHouseBasis: !auto.isOneHouseOwner ? null : opts?.isJointSpecial ? "joint_special" : priorS84 > 0 && !opts?.deemedBySection7 ? "deemed" : "actual",
           isSpouseJointSeparate: opts?.isSpouseJointSeparate ?? false,
           thresholdValue: effectiveAssessedValue,
           houses: priorHouses.map((v, i) => ({
@@ -139,7 +141,8 @@ export function calcPreviousYearEquivalent(
 
   // ── (2) 종합부동산세 상당액 ──
   // 직전연도 재산세 FMR (2021 1주택 특례 없음 → 60%, getPropertyFmrForProration이 분기)
-  const propertyFMR = getPropertyFmrForProration(py, auto.isOneHouseOwner);
+  //   부부 각자 납부도 재산세에서는 세대가 1주택이라 1세대1주택 비율을 쓴다(지방세법 시행령 §109①2호 단서·§110의2)
+  const propertyFMR = getPropertyFmrForProration(py, auto.isOneHouseOwner || opts?.isSpouseJointSeparate === true);
   // §111의2 특례세율 적용 연도 — 법률 제17769호 부칙(2021~2026 성립분). v ≤ 9억 판정은 calcHousingTax가 수행.
   const specialRateYear = isOneHouseSpecialRateYear(py);
   const useSpecialRate = (opts?.oneHouseSpecial ?? false) && specialRateYear;

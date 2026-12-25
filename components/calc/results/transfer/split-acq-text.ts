@@ -37,6 +37,7 @@ import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggre
 import type { SplitGainResult } from "@/lib/tax-engine/types/transfer-split-gain.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { parcelAcqModes } from "./parcel-acq-text";
+import { redevAcqMode } from "./redev-aggregate-text";
 
 const fmt = (n: number) => n.toLocaleString("ko-KR");
 
@@ -260,6 +261,7 @@ const BG_STANDARD_LABEL = "취득시 기준시가 × 채무비율";
 /**
  * 집계 자산들의 취득가액 산정방식 집합 — **응답에 실재하는 echo 세 종**에서 파생한다(우선순위):
  *  1. `p.splitDetail` — 분리 자산의 소유 파트 `acqMode`
+ *  1-0-0. `p.redevelopmentDetail` — 재개발·재건축(§166)·승계조합원의 산정방식
  *  1-0. `p.parcelDetails` — 다필지 토지의 필지별 방식(단서 필지는 실가 축)
  *  1-1. 겸용 컴패니언 파트 카드의 `displayAcquisitionMode`(겸용 엔진이 정한 산정방식 — 카드는 실가 item이라 다른 echo가 없다)
  *  2. 일반건물 `assetCards[]` 중 이 자산의 카드 `acquisitionMode`(구 이력은 `usedEstimatedAcquisition`)
@@ -277,6 +279,10 @@ export function aggregateAcqModes(
     if (isPurchasedPieceId(p.propertyId)) continue;
     if (p.splitDetail) {
       for (const part of summarizeSplitGain(p.splitDetail).parts) modes.add(part.mode ?? "actual");
+      continue;
+    }
+    if (p.redevelopmentDetail) {
+      modes.add(redevAcqMode(p.redevelopmentDetail));
       continue;
     }
     if (p.parcelDetails?.length) {

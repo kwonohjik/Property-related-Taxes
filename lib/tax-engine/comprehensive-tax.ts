@@ -40,6 +40,9 @@ import { resolveCorporateHousingClass } from "./comprehensive-corporate-class";
 import { legacyCorporateTypeNotice } from "./comprehensive-corporate-class";
 import { rateCountExcludedCount } from "./comprehensive-rate-count-requirements";
 import { jointOwnershipWarnings } from "./comprehensive-joint-ownership";
+import { renumberExclusionTexts, section8Ref } from "./comprehensive-section8-number";
+import { creditApportionApplies, deemedOneHouseRef, deemedUnderSection7, specialActHouseNotices } from "./comprehensive-special-act-house";
+import { compareJointOwnership } from "./comprehensive-joint-comparison";
 import { housingAmendment2027Notices } from "./comprehensive-amendment-2027-notice";
 import { PERIOD_CREDIT_FIRST_YEAR, periodCreditNotices } from "./comprehensive-period-credit";
 import { housingDeduction2027Of } from "./comprehensive-basic-deduction";
@@ -164,9 +167,9 @@ export function calculateComprehensiveTax(
     otherInfo: p.otherInfo,
   }));
 
-  const aggregationExclusion = applyAggregationExclusion(
-    propertiesForExclusion,
-    assessmentDate,
+  const aggregationExclusion = renumberExclusionTexts(
+    applyAggregationExclusion(propertiesForExclusion, assessmentDate),
+    input.assessmentYear,
   );
 
   // 합산배제 의무임대기간 미충족 경고 전파 (시행령 §3① — 사후 추징 위험)
@@ -244,12 +247,15 @@ export function calculateComprehensiveTax(
     !isCorporate && s84Properties.length > 0 && normalHouseCount === 1;
   if (!isCorporate && s84Properties.length > 0 && normalHouseCount !== 1) {
     warnings.push(
-      "§8④ 1세대1주택자 의제는 일반주택 1채와 특례주택을 함께 소유한 경우에만 적용됩니다. 현재 구성은 의제 요건 미충족으로 의제는 미적용됩니다(상속주택 등 시행령 §4의3③ 주택 수 제외는 별도 적용).",
+      `${deemedOneHouseRef(s84Properties.map((p) => p.section8para4Type), input.assessmentYear)} 1세대1주택자 의제는 일반주택 1채와 특례주택을 함께 소유한 경우에만 적용됩니다. 현재 구성은 의제 요건 미충족으로 의제는 미적용됩니다(상속주택 등 시행령 §4의3③ 주택 수 제외는 별도 적용).`,
     );
   }
   // 1세대1주택자 취급 여부 (기본공제 §8①1호 + 세액공제 §9⑤~⑨ 공통 게이트)
   const oneHouseTreatment =
     !isCorporate && (input.isOneHouseOwner || isJointApplied || isSection8para4Applied);
+  // 조특법 의제(§71의2②·§98의9②) — 다른 특례주택과 겹치면 ⑧·Zod가 막는다
+  const deemedBySection7 = s84Properties.some((p) => deemedUnderSection7(p.section8para4Type, p.specialActAcquisitionDate));
+  if (isSection8para4Applied) warnings.push(...specialActHouseNotices(s84Properties, input.assessmentYear));
   // §8④ 특례주택 공시 합산 (§9⑦⑨ 안분 분자 = effectiveIncludedAssessedValue − 이 값)
   //   과세표준과 같은 기준 — 지분·감면(법 §6③)·부속토지 안분 반영 공시가격 (집행기준 9-0-3·9-0-4)
   const excludedAssessedValueS84 = s84Properties.reduce(
@@ -297,7 +303,6 @@ export function calculateComprehensiveTax(
     warnings.push(
       ...housingAmendment2027Notices(input.assessmentYear, {
         isCorporate,
-        isJointSpecial: isJointApplied,
         usesPriorYearAuto: input.previousYearAuto !== undefined,
       }),
     );
@@ -310,7 +315,7 @@ export function calculateComprehensiveTax(
   //   2027 귀속부터: 거주 여부·공동명의·거주주택 비율로 갈리고 납세의무 기준이 공제액과 분리된다(§7①·§8①②)
   const deduction2027 = housingDeduction2027Of(input, {
     corporateClass,
-    oneHouseBasis: !oneHouseTreatment ? null : isJointApplied ? "joint_special" : isSection8para4Applied ? "deemed" : "actual",
+    oneHouseBasis: !oneHouseTreatment ? null : isJointApplied ? "joint_special" : isSection8para4Applied && !deemedBySection7 ? "deemed" : "actual",
     propertyResults,
     thresholdValue: effectiveTotalFromLoop, // Q-3: 합산배제 주택 포함
   });
@@ -407,6 +412,7 @@ export function calculateComprehensiveTax(
             isJointSpecial: isJointApplied,
             isSpouseJointSeparate: input.isSpouseJointSeparate,
             section8para4Types: input.properties.filter((p) => !excludedIdSet.has(p.propertyId)).map((p) => p.section8para4Type),
+            deemedBySection7,
           },
         )
       : undefined;
@@ -530,7 +536,9 @@ export function calculateComprehensiveTax(
   ) {
     // §8④ 의제 성립 시만 안분 (일반 1세대1주택·부부특례는 비율 1 — 안분 생략)
     const apportionment =
-      isSection8para4Applied && excludedAssessedValueS84 > 0
+      isSection8para4Applied &&
+      excludedAssessedValueS84 > 0 &&
+      s84Properties.every((p) => creditApportionApplies(p.section8para4Type, input.assessmentYear))
         ? {
             mainHouseAssessedValue: effectiveIncludedAssessedValue - excludedAssessedValueS84,
             totalAssessedValue: effectiveIncludedAssessedValue,
@@ -597,7 +605,15 @@ export function calculateComprehensiveTax(
     );
   }
 
-  const determinedHousingTax = taxCap ? taxCap.cappedTax : comprehensiveTaxAfterCredit;
+  // 공동명의 1주택 특례(§10의2②) — 2027 귀속부터 부부 각각 계산한 합계와 비교해 적은 금액
+  const ownDeterminedTax = taxCap ? taxCap.cappedTax : comprehensiveTaxAfterCredit;
+  const joint =
+    isJointApplied && isSubjectToHousingTax
+      ? compareJointOwnership(input, ownDeterminedTax, (i) => calculateComprehensiveTax(i, rates))
+      : {};
+  if (joint.notice) warnings.push(joint.notice);
+  const determinedHousingTax =
+    joint.comparison?.applied === "separate" ? joint.comparison.separateTax : ownDeterminedTax;
 
   // ── 서식 칸 echo ──
   // 구 별지 제3호서식 부표 ⑤·구 별지 제5호서식 ③ 1세대1주택 추가공제 = 기본공제 − 일반공제 (1세대1주택 취급 시만)
@@ -691,7 +707,7 @@ export function calculateComprehensiveTax(
     );
   } else if (corporateClass === "corporate_general" || corporateClass === "corporate_public") {
     warnings.push(
-      "§9②1·2호 법인 — 시행령 §4의4②에 따라 §8③ 보유현황 신고기간에 관할세무서장에게 서류를 제출해야 합니다(최초 제출 다음 연도부터 변동이 없으면 생략 가능).",
+      `§9②1·2호 법인 — 시행령 §4의4②에 따라 ${section8Ref(input.assessmentYear, "③")} 보유현황 신고기간에 관할세무서장에게 서류를 제출해야 합니다(최초 제출 다음 연도부터 변동이 없으면 생략 가능).`,
     );
   }
 
@@ -733,6 +749,7 @@ export function calculateComprehensiveTax(
     corporateHousingType: input.corporateHousingType,
     corporateHousingClass: corporateClass,
     isJointOwnershipApplied: isJointApplied,
+    ...(joint.comparison && { jointComparison: joint.comparison }),
     warnings,
     appliedLawDate: assessmentDateStr,
   };

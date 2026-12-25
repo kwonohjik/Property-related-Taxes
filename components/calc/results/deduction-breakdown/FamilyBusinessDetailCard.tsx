@@ -6,11 +6,12 @@
  * 소비: result.deductionDetail.familyBusinessDetail
  */
 
+import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business";
+import { familyBusinessReasonLabel } from "@/lib/calc/family-business-reason-label";
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type {
   FamilyBusinessDeductionDetail,
-  FamilyBusinessIneligibleReason,
 } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { Heir, HeirRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { formatBillion, DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
@@ -38,22 +39,6 @@ const SOURCE_LABEL: Record<"auto" | "override" | "legacy", string> = {
   auto: "자동판정",
   override: "수동 보정",
   legacy: "기존 입력",
-};
-
-const FamilyBusinessIneligibleReasonLabels: Record<FamilyBusinessIneligibleReason, string> = {
-  operating_years_below_10: "영위 10년 미만 (§18의2① 가업 정의 미충족)",
-  enterprise_size_exceeded: "기업 규모 초과 (자산 5천억 / 매출 5천억 미만 요건 위반)",
-  industry_not_eligible: "별표 업종 외 사업 (상증령 §15①1·②1)",
-  decedent_ceo_requirement_failed: "피상속인 대표이사 종사 요건 미충족 (상증령 §15③1호 나)",
-  decedent_majority_share_failed: "피상속인 지분 요건 미충족 — 40% (상장 20%) × 10년 (상증령 §15③1호 가)",
-  heir_not_adult: "상속인 18세 미만 (상증령 §15③2호 가)",
-  heir_engagement_short: "상속인 2년 가업 종사 요건 미충족 (상증령 §15③2호 나)",
-  heir_officer_not_appointed: "신고기한 내 임원 미취임 (상증령 §15③2호 다)",
-  heir_ceo_not_scheduled: "신고기한 후 2년 내 대표이사 미취임 예정 (상증령 §15③2호 라)",
-  medium_other_estate_exceeds_200pct: "중견기업 — 가업외 상속재산이 미공제 산출세액의 200% 초과 (§18의2②)",
-  tax_fraud_conviction: "조세포탈·회계부정 형 확정 (§18의2⑧1호)",
-  heir_not_statutory: "가업상속인이 상속인이 아님 — 수유자·뒤 순위 친족은 대상이 아닙니다 (상증령 §15③2호)",
-  decedent_non_resident: "피상속인 비거주자 (§18의2① — 거주자 사망만 적용)",
 };
 
 /**
@@ -92,6 +77,9 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
   const [open, setOpen] = useState(false);
 
   const hasExpandable = detail !== undefined;
+  // 상속인이 1명이면 고르지 않아도 자동으로 정해진다 — 엔진과 같은 규칙으로 이름을 보인다
+  const autoHeirId = heirs ? resolveFamilyBusinessHeirId(heirs, heirId) : heirId;
+  const fbHeirIds = detail?.heirShare?.heirIds ?? (autoHeirId ? [autoHeirId] : []);
 
   return (
     <>
@@ -125,7 +113,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               </p>
               <ul className="space-y-0.5 text-micro text-rose-700 dark:text-rose-300 list-disc pl-4">
                 {detail.ineligibleReasons.map((r, i) => (
-                  <li key={i}>{FamilyBusinessIneligibleReasonLabels[r] ?? r}</li>
+                  <li key={i}>{familyBusinessReasonLabel(r, { deathDate, isMedium: detail.mediumGuard !== undefined }) ?? r}</li>
                 ))}
               </ul>
             </div>
@@ -171,9 +159,21 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
                 label={`영위 ${detail.operatingYears}년 → 적용한도`}
                 value={formatBillion(detail.appliedCap)}
               />
+              {detail.heirShare && detail.heirShare.grossValue !== detail.heirShare.receivedValue && (
+                <DetailRow
+                  label="가업으로 분류한 자산 전체 (담보채무·사업무관자산 차감 후)"
+                  value={formatKRW(detail.heirShare.grossValue)}
+                  indent
+                  muted
+                />
+              )}
               {detail.autoDerivedValue !== undefined && detail.autoDerivedValue > 0 && (
                 <DetailRow
-                  label="자산 자동합산"
+                  label={
+                    detail.heirShare
+                      ? `가업상속인이 받은 몫${detail.heirShare.usedLegalShare ? " (협의분할이 없는 자산은 법정상속분)" : ""}`
+                      : "가업으로 분류한 자산 합계"
+                  }
                   value={formatKRW(detail.autoDerivedValue)}
                   indent
                   muted
@@ -181,7 +181,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               )}
               {detail.manualValue !== undefined && (
                 <DetailRow
-                  label="사용자 입력"
+                  label="직접 입력한 가업상속재산가액"
                   value={formatKRW(detail.manualValue)}
                   indent
                   muted
@@ -203,23 +203,30 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
             </div>
           )}
 
-          {/* 중견기업 200% 가드 */}
+          {/* 중견기업 200% 판정 — 가업상속인마다 (별지 제1호서식 부표 1 라.) */}
           {detail.mediumGuard && (
             <div className="mx-4 mb-2 rounded-md border border-sky-200 bg-sky-50/60 dark:bg-sky-950/20 dark:border-sky-800 p-2 text-micro text-sky-800 dark:text-sky-300">
               <p className="font-semibold mb-1">§18의2② 200% 한도 (중견기업)</p>
-              {detail.mediumGuard.active === false ? (
-                <p>
-                  미공제 산출세액 미연동 — 200% 비교 보류, 공제 유지(가업외 상속재산 net{" "}
-                  {formatKRW(detail.mediumGuard.otherEstateNet)}).
-                </p>
-              ) : (
-                <ul className="space-y-0.5 list-disc pl-4">
-                  <li>미공제 산출세액: {formatKRW(detail.mediumGuard.taxIfNoFBD)}</li>
-                  <li>200% 상한: {formatKRW(detail.mediumGuard.cap200pct)}</li>
-                  <li>가업외 상속재산 net: {formatKRW(detail.mediumGuard.otherEstateNet)}</li>
-                  <li>판정: {detail.mediumGuard.exceeded ? "초과 → 공제 배제" : "통과"}</li>
-                </ul>
-              )}
+              {(detail.mediumGuards ?? [detail.mediumGuard]).map((g, i) => (
+                <div key={g.heirId ?? i}>
+                  {detail.mediumGuards && <p className="font-medium">{resolveHeirName(g.heirId, heirs)}</p>}
+                  {g.active === false ? (
+                    <p>
+                      비교할 상속세액을 구하지 못해 200% 비교를 하지 않았습니다. 공제를 유지합니다(가업상속재산 외의 상속재산{" "}
+                      {formatKRW(g.otherEstateNet)}원).
+                    </p>
+                  ) : (
+                    <ul className="space-y-0.5 list-disc pl-4">
+                      <li>
+                        가업상속재산 외의 상속재산{g.typedOtherEstate ? " (직접 입력)" : ""}: {formatKRW(g.otherEstateNet)}
+                      </li>
+                      <li>가업상속공제를 받지 않았을 때 산출세액 중 가업상속인 부담분: {formatKRW(g.taxIfNoFBD)}</li>
+                      <li>위 부담분 × 200%: {formatKRW(g.cap200pct)}</li>
+                      <li>판정: {g.exceeded ? "초과 — 이 상속인이 받은 가업재산은 공제 배제" : "초과하지 않음"}</li>
+                    </ul>
+                  )}
+                </div>
+              ))}
             </div>
           )}
 
@@ -228,8 +235,8 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
             <div className="mx-4 mb-2 rounded-md border border-sky-200 bg-sky-50/40 dark:bg-sky-950/20 dark:border-sky-800 p-2 text-micro text-sky-800 dark:text-sky-300 space-y-1">
               <p className="font-semibold">요건 자동판정 근거 (상증령 §15③2호)</p>
               {/* 가업상속인명 (id 직접 노출 금지) */}
-              {heirId && (
-                <p>가업상속인: {resolveHeirName(heirId, heirs)}</p>
+              {fbHeirIds.length > 0 && (
+                <p>가업상속인: {fbHeirIds.map((id) => resolveHeirName(id, heirs)).join(", ")}</p>
               )}
               <p>신고기한 (§67): {detail.resolvedRequirements.filingDeadline}</p>
               <ul className="space-y-0.5 list-none pl-1">

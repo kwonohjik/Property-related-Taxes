@@ -37,21 +37,28 @@ import {
 } from "@/components/ui/dialog";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
+import { familyBusinessFormValues } from "@/lib/calc/family-business-form-values";
+import { familyBusinessReasonLabel, familyBusinessShareThresholds, thresholdLabel } from "@/lib/calc/family-business-reason-label";
+import { familyBusinessTotal, violatesSoleSuccessor } from "@/lib/tax-engine/deductions/family-business-value";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { DateInput } from "@/components/ui/date-input";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import {
   evaluateFamilyBusinessEligibility,
   familyBusinessCap,
+  appliesMediumOtherEstateLimit,
+  getMediumRevenueThresholdByDate,
   resolveFamilyBusinessHeirId,
   resolveFamilyBusinessRequirements,
   suggestFBOperatingYears,
 } from "@/lib/tax-engine/deductions/family-business";
-import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
-import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { FamilyBusinessIneligibleReason, FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { FbMediumGuardFields } from "./family-business/FbMediumGuardFields";
 import { FamilyBusinessHeirSelector } from "./family-business/FamilyBusinessHeirSelector";
 import { FbHeirRequirementsSection } from "./family-business/FbHeirRequirementsSection";
 import { FbDecedentRequirementsSection } from "./family-business/FbDecedentRequirementsSection";
@@ -95,22 +102,6 @@ function isEmptyFb(f: FamilyBusinessInheritanceInput): boolean {
   );
 }
 
-const INELIGIBLE_REASON_LABELS: Record<string, string> = {
-  operating_years_below_10: "영위 기간 10년 미만 (§18의2①)",
-  enterprise_size_exceeded: "자산/매출 5천억 이상 (상증령 §15①3·②3)",
-  industry_not_eligible: "별표 업종 미해당 (상증령 §15①1·②1)",
-  decedent_ceo_requirement_failed: "피상속인 대표이사 요건 미충족 (상증령 §15③1호 나)",
-  decedent_majority_share_failed: "피상속인 지분 40%(상장20%) 미충족 (상증령 §15③1호 가)",
-  heir_not_adult: "상속인 18세 미만 (상증령 §15③2호 가)",
-  heir_engagement_short: "상속인 2년 종사 미충족 (상증령 §15③2호 나)",
-  heir_officer_not_appointed: "신고기한 내 임원 미취임 (상증령 §15③2호 다)",
-  heir_ceo_not_scheduled: "2년 내 대표이사 미취임 (상증령 §15③2호 라)",
-  medium_other_estate_exceeds_200pct: "가업외 상속재산 200% 초과 (§18의2② + 상증령 §15⑥⑦)",
-  tax_fraud_conviction: "조세포탈·회계부정 형 확정 (§18의2⑧1호)",
-  heir_not_statutory: "가업상속인이 상속인이 아님 — 수유자·뒤 순위 친족은 대상이 아닙니다 (상증령 §15③2호)",
-  decedent_non_resident: "피상속인 비거주자 (§18의2① — 거주자 사망만 적용)",
-};
-
 /** 신고서 표시 정보 — 짧은 텍스트 입력 (계산 미사용) */
 function FbTextField({
   label,
@@ -146,19 +137,32 @@ export interface FamilyBusinessEligibilitySectionProps {
   onChange: (fb: FamilyBusinessInheritanceInput | undefined) => void;
   /** 상속개시일 — 영위연수 제안·신고기한·18세 useMemo 계산용 */
   deathDate?: string;
+  /** 외국에 주소를 둔 상속인이 있음 — 임원 취임 기한인 신고기한 9개월(§67④) */
+  foreignAddressHeir?: boolean;
   /** 상속인 목록 — 가업상속인 선택 RadioCardGroup용 */
   heirs?: Heir[];
-  /** 주 가업 가업상속재산가액 (원) — 복수가업 순차공제 미리보기용 (form.familyBusinessValue) */
-  mainBusinessValue?: number;
+  /** 재산·주식 카드 전체 — 가업상속인이 받은 몫 미리보기와 추가 가업의 재산 고르기에 쓴다 */
+  estateItems?: EstateItem[];
+  /** 공제액을 직접 입력했다 — 요건 판정·순차공제를 계산에 쓰지 않으므로 미리보기를 내지 않는다 */
+  usesDirectAmount?: boolean;
+  /** 비거주자의 사망에는 적용하지 않는다(법 §18의2①) — 미리보기도 같은 판정을 쓴다 */
+  decedentType?: "resident" | "non_resident";
+  /** 가업상속재산가액 칸에 직접 넣은 금액 (빈칸·0이면 undefined) */
+  manualBusinessValue?: number;
 }
 
 export function FamilyBusinessEligibilitySection({
   familyBusiness,
   onChange,
   deathDate,
+  foreignAddressHeir,
   heirs,
-  mainBusinessValue,
+  estateItems,
+  manualBusinessValue,
+  decedentType,
+  usesDirectAmount = false,
 }: FamilyBusinessEligibilitySectionProps) {
+  const filingMonths = inheritanceFilingMonths({ decedentType, foreignAddressHeir });
   const isActive = familyBusiness !== undefined;
   const [discardOpen, setDiscardOpen] = useState(false);
 
@@ -192,12 +196,38 @@ export function FamilyBusinessEligibilitySection({
     if (!familyBusiness || !deathDate) return null;
     const heirId = heirs ? resolveFamilyBusinessHeirId(heirs, familyBusiness.heirId) : undefined;
     const { resolvedInput } = resolveFamilyBusinessRequirements(
-      { ...familyBusiness, heirIsStatutory: heirId === undefined ? undefined : statutoryHeirIds(heirs!).has(heirId) },
+      { ...familyBusiness, decedentType, heirIsStatutory: heirId === undefined ? undefined : statutoryHeirIds(heirs!).has(heirId) },
       selectedHeirBirthDate,
       deathDate,
+      filingMonths,
     );
-    return evaluateFamilyBusinessEligibility(resolvedInput);
-  }, [familyBusiness, heirs, selectedHeirBirthDate, deathDate]);
+    const result = evaluateFamilyBusinessEligibility(resolvedInput);
+    // 가업상속인을 고르지 않으면 계산도 막힌다 — 「충족」으로 보이지 않게 한다
+    const undesignated = (heirs?.length ?? 0) > 0 && heirId === undefined;
+    return undesignated
+      ? { eligible: false, reasons: [...result.reasons, "heir_not_designated" as const] }
+      : result;
+  }, [familyBusiness, heirs, selectedHeirBirthDate, deathDate, decedentType, filingMonths]);
+
+  // 가업상속재산가액 — 엔진과 같은 함수(가업상속인이 받은 몫, 추가 가업에 연결한 자산 제외)
+  const values = useMemo(
+    () =>
+      heirs && familyBusiness
+        ? familyBusinessFormValues({ fb: familyBusiness, estateItems: estateItems ?? [], heirs, deathDate, manualMain: manualBusinessValue })
+        : null,
+    [heirs, familyBusiness, estateItems, deathDate, manualBusinessValue],
+  );
+  const grossValue = values?.shares.reduce((sum, a) => sum + a.netValue, 0) ?? 0;
+  /** 요건은 갖췄지만 누가 받았는지 때문에 공제하지 않는 경우 — 엔진과 같은 술어 */
+  const shareReasons: FamilyBusinessIneligibleReason[] =
+    values === null || manualBusinessValue !== undefined
+      ? []
+      : violatesSoleSuccessor(values.shares, values.heirIds[0], deathDate)
+        ? ["heir_not_sole_successor"]
+        : grossValue > 0 && familyBusinessTotal(values) === 0
+          ? ["heir_received_nothing"]
+          : [];
+  const previewEligible = evalResult !== null && evalResult.eligible && shareReasons.length === 0;
 
   // 한도 미리보기 (엔진 단일 소스) — 한도는 «상속개시일 시기별»이다
   // (2018~2022는 200/300/500억, 2014~2017은 구간 경계까지 다르다).
@@ -225,6 +255,7 @@ export function FamilyBusinessEligibilitySection({
 
   const isCorporate = familyBusiness?.businessType === "corporate";
   const isMedium = familyBusiness?.enterpriseSize === "medium";
+  const share = familyBusinessShareThresholds(deathDate);
 
   return (
     <div className="space-y-3">
@@ -291,9 +322,10 @@ export function FamilyBusinessEligibilitySection({
               value={familyBusiness.businessType}
               options={[
                 { value: "individual", label: "개인사업 (소득세법)", description: "지분 요건 미적용" },
-                { value: "corporate", label: "법인 (법인세법)", description: "지분 40%·상장 20% 요건 적용" },
+                { value: "corporate", label: "법인 (법인세법)", description: `지분 ${share.unlisted}%·상장 ${share.listed}% 요건 적용` },
               ]}
-              onChange={(v) => update({ businessType: v })}
+              // 법인은 재직구간으로 판정한다 — 개인사업에서 켠 대표자 토글이 남아 충족으로 굳지 않게 끈다
+              onChange={(v) => update({ businessType: v, ...(v === "corporate" ? { decedentCEORequirementMet: false } : {}) })}
             />
 
             {/* 영위 연수 + 제안 */}
@@ -301,7 +333,9 @@ export function FamilyBusinessEligibilitySection({
               <p className="text-caption font-semibold text-amber-700 dark:text-amber-300">가업 영위 연수</p>
               <DecimalInput
                 value={familyBusiness.operatingYears > 0 ? String(familyBusiness.operatingYears) : ""}
-                onChange={(v) => update({ operatingYears: parseDecimal(v) ?? 0 })}
+                onChange={(v) => {
+                  if (!v.includes(".")) update({ operatingYears: parseDecimal(v) ?? 0 }); // 만 연수만 — 소수는 받지 않는다
+                }}
                 placeholder="영위 연수 입력 (년)"
               />
               {/* 영위연수 제안 (자동 덮어쓰기 금지 — 버튼 클릭으로만 채움) */}
@@ -341,8 +375,8 @@ export function FamilyBusinessEligibilitySection({
                 tone="amber"
                 value={familyBusiness.enterpriseSize}
                 options={[
-                  { value: "sme", label: "중소기업", description: "자산총액 5천억 미만" },
-                  { value: "medium", label: "중견기업", description: "평균매출 5천억 미만 + 200% 한도 적용" },
+                  { value: "sme", label: "중소기업", description: "자산총액 5천억원 미만 · 매출 규모·독립성 요건" },
+                  { value: "medium", label: "중견기업", description: `평균 매출 ${thresholdLabel(getMediumRevenueThresholdByDate(deathDate))}원 미만${appliesMediumOtherEstateLimit(deathDate) ? " · 200% 한도 적용" : ""}` },
                 ]}
                 onChange={(v) => update({ enterpriseSize: v })}
               />
@@ -351,14 +385,14 @@ export function FamilyBusinessEligibilitySection({
                   label="자산총액 (원)"
                   value={familyBusiness.totalAssets != null ? String(familyBusiness.totalAssets) : ""}
                   onChange={(v) => update({ totalAssets: parseAmount(v) || undefined })}
-                  hint="중소기업 기준 5천억 이하 확인용 — 미입력 시 계산이 차단됩니다 (미입력을 「기준 이하」로 간주하지 않습니다)"
+                  hint="직전 사업연도 말 자산총액입니다. 5천억원 미만이고, 매출액이 업종별 중소기업 기준(「중소기업기본법 시행령」 별표 1) 이내이며, 공시대상기업집단에 속하지 않는 등 독립성 요건도 갖춰야 합니다 (상증령 §15①2·3호)."
                 />
               ) : (
                 <CurrencyInput
                   label="직전 3개 과세기간 평균 매출액 (원)"
                   value={familyBusiness.averageRevenue3Y != null ? String(familyBusiness.averageRevenue3Y) : ""}
                   onChange={(v) => update({ averageRevenue3Y: parseAmount(v) || undefined })}
-                  hint="중견기업 기준 5천억 이하 확인용 — 미입력 시 계산이 차단됩니다 (미입력을 「기준 이하」로 간주하지 않습니다)"
+                  hint={`직전 3개 사업연도 평균 매출액입니다. ${thresholdLabel(getMediumRevenueThresholdByDate(deathDate))}원 미만이고, 상호출자제한기업집단에 속하지 않는 등 독립성 요건도 갖춰야 합니다 (상증령 §15②2·3호). 독립성은 자동으로 확인하지 않습니다.`}
                 />
               )}
             </div>
@@ -396,8 +430,8 @@ export function FamilyBusinessEligibilitySection({
                 lawLinks="상증법"
                 tone="amber"
                 size="sm"
-                title="대표이사 종사 요건 충족 (상증령 §15③1호 나)"
-                description="50% 이상 재임 / 상속인 승계 후 10년 계속 / 10년 중 5년 이상 재임 중 1 충족"
+                title="대표자 재직 요건 충족 (상증령 §15③1호 나)"
+                description="피상속인의 재직기간 기준 — 영위기간의 50% 이상 / 10년 이상(상속인이 승계해 상속개시일까지 계속 재직) / 상속개시일 전 10년 중 5년 이상, 이 중 하나"
                 checked={familyBusiness.decedentCEORequirementMet}
                 onCheckedChange={(v) => update({ decedentCEORequirementMet: v })}
               />
@@ -413,8 +447,7 @@ export function FamilyBusinessEligibilitySection({
             {heirs && heirs.length > 0 && deathDate ? (
               <FamilyBusinessHeirSelector
                 heirs={heirs}
-                heirId={familyBusiness.heirId}
-                heirBirthDate={familyBusiness.heirBirthDate}
+                familyBusiness={familyBusiness}
                 deathDate={deathDate}
                 onChange={update}
               />
@@ -431,6 +464,7 @@ export function FamilyBusinessEligibilitySection({
               familyBusiness={familyBusiness}
               heirBirthDate={selectedHeirBirthDate}
               deathDate={deathDate}
+              filingMonths={filingMonths}
               onChange={update}
             />
           ) : (
@@ -442,44 +476,23 @@ export function FamilyBusinessEligibilitySection({
           {/* ── 섹션⑤ 안내·동의 (amber) ── */}
 
           {/* 200% 가드 (중견기업 한정) */}
-          {isMedium && (
-            <div className="rounded-md border border-amber-300 bg-amber-50/70 dark:bg-amber-950/20 dark:border-amber-700 p-3 space-y-2">
-              <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
-                §18의2② 200% 한도 산정 (중견기업 한정)
-              </p>
-              <p className="text-micro text-amber-700 dark:text-amber-300">
-                가업상속인의 가업외 상속재산(채무 차감)이 납부세액의 200%를 초과하면 공제 배제됩니다.
-                미입력 시 200% 한도를 계산하지 않습니다 (적용 여부 불명확).
-              </p>
-              <CurrencyInput
-                label="가업외 상속재산가액 (원)"
-                value={familyBusiness.heirOtherEstateValue != null ? String(familyBusiness.heirOtherEstateValue) : ""}
-                onChange={(v) => update({ heirOtherEstateValue: parseAmount(v) || undefined })}
-                hint="가업상속인이 받는 가업 외 상속재산 가액"
-              />
-              <CurrencyInput
-                label="가업상속인 부담 채무 (원)"
-                value={familyBusiness.heirDebt != null ? String(familyBusiness.heirDebt) : ""}
-                onChange={(v) => update({ heirDebt: parseAmount(v) || undefined })}
-                hint="가업상속인이 승계하는 채무 (상증령 §15⑥1호 차감)"
-              />
-            </div>
-          )}
+          {isMedium && appliesMediumOtherEstateLimit(deathDate) && <FbMediumGuardFields familyBusiness={familyBusiness} onChange={update} />}
 
           {/* 사업무관자산 안내 (sky tone) — 설명은 접기, 자기확인 토글은 항상 노출 */}
           <div className="space-y-2">
             <CollapsibleHintCard tone="sky" summary="사업무관자산 차감 안내 (§15⑤2호)">
               <p className="text-sky-700 dark:text-sky-300">
-                「가업 법인 주식」은 §15⑤2호에 따라 사업무관자산 가액을 차감한 후 가업상속재산에 포함됩니다.
-                Step1 자산 카드에서 가업 자산 분류를 고를 때, 사업무관자산 차감 후 평가액을 직접 입력하세요.
+                「가업 법인 주식」은 주식가액에 사업무관자산을 뺀 자산 비율을 곱한 금액만 가업상속재산에 들어갑니다(§15⑤2호).
+                주식 카드의 평가액은 빼기 전 금액으로 넣고, 그 카드의 「법인 총자산」과 사업무관자산을 입력하면 여기서 뺍니다.
+                평가액을 줄여 넣으면 상속재산까지 줄어듭니다.
               </p>
             </CollapsibleHintCard>
             <ToggleCard
               lawLinks="상증법"
               tone="sky"
               size="sm"
-              title="사업무관자산 차감 후 가액 입력 완료 자기 확인"
-              description="체크 시 계산 진행. 미체크 시 결과에 경고 표시"
+              title="사업무관자산을 확인했습니다"
+              description="입력 확인용 표시입니다. 계산에는 반영하지 않습니다."
               checked={familyBusiness.unrelatedAssetsAcknowledged}
               onCheckedChange={(v) => update({ unrelatedAssetsAcknowledged: v })}
             />
@@ -497,7 +510,7 @@ export function FamilyBusinessEligibilitySection({
               tone="amber"
               size="sm"
               title="5년 사후관리 의무 인지·동의"
-              description="체크 시 계산 진행. 미체크 시 결과에 경고 표시"
+              description="입력 확인용 표시입니다. 계산에는 반영하지 않습니다."
               checked={familyBusiness.postManagementAcknowledged}
               onCheckedChange={(v) => update({ postManagementAcknowledged: v })}
             />
@@ -543,17 +556,30 @@ export function FamilyBusinessEligibilitySection({
           />
 
           {/* 실시간 자격 미리보기 */}
-          {evalResult && (
-            evalResult.eligible ? (
+          {usesDirectAmount && (
+            <p className="text-caption text-muted-foreground" data-testid="fb-direct-amount-note">
+              공제액을 직접 입력해 요건 판정과 순차공제는 계산에 쓰지 않습니다.
+            </p>
+          )}
+          {evalResult && !usesDirectAmount && (
+            previewEligible ? (
               <div className="rounded-md border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 p-2">
                 <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
-                  ✓ 모든 요건 충족 — 가업상속공제 적용 가능
+                  ✓ 입력한 요건 충족 — 가업상속공제 적용 가능
                   {capPreview !== null && capPreview > 0 && (
                     <span className="ml-1 font-normal">
                       (한도 {(capPreview / 100_000_000).toLocaleString("ko-KR")}억)
                     </span>
                   )}
                 </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-caption text-emerald-800 dark:text-emerald-200">
+                  {isMedium && appliesMediumOtherEstateLimit(deathDate) && <li>중견기업 200% 한도는 결과에서 판정합니다.</li>}
+                  <li>
+                    이 가업에서 이미 가업상속이 이루어진 뒤 그 당시 최대주주등이던 분(가업을 상속받은 사람 제외)이 사망한 경우에는
+                    적용하지 않습니다(상증령 §15③ 후단). 이 화면은 이를 확인하지 않습니다.
+                  </li>
+                  {!isCorporate && <li>비사업용 토지는 가업상속 재산가액에서 제외합니다(§15⑤1호 · 2025.2.28. 이후 상속).</li>}
+                </ul>
               </div>
             ) : (
               <div className="rounded-md border border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-800 p-2 space-y-1">
@@ -561,10 +587,8 @@ export function FamilyBusinessEligibilitySection({
                   ✗ 자격 미충족
                 </p>
                 <ul className="space-y-0.5 text-micro text-rose-700 dark:text-rose-300 list-disc pl-4">
-                  {evalResult.reasons.map((r, i) => (
-                    <li key={i}>
-                      {INELIGIBLE_REASON_LABELS[r] ?? r}
-                    </li>
+                  {[...evalResult.reasons, ...shareReasons].map((r) => (
+                    <li key={r}>{familyBusinessReasonLabel(r, { deathDate, isMedium })}</li>
                   ))}
                 </ul>
               </div>
@@ -576,9 +600,13 @@ export function FamilyBusinessEligibilitySection({
             value={familyBusiness.additionalFamilyBusinesses}
             onChange={(v) => update({ additionalFamilyBusinesses: v })}
             mainOperatingYears={familyBusiness.operatingYears}
-            mainValue={mainBusinessValue ?? 0}
+            mainValue={values?.main ?? manualBusinessValue ?? 0}
+            linkedValues={values?.additional}
+            assets={(estateItems ?? []).filter((e) => e.familyBusinessCategory !== undefined)}
+            allowTyped={manualBusinessValue !== undefined}
             deathDate={deathDate}
-            eligible={evalResult?.eligible}
+            eligible={evalResult ? previewEligible : undefined}
+            hidePreview={usesDirectAmount}
           />
         </div>
       )}

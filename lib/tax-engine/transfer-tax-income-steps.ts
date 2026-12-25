@@ -7,6 +7,8 @@ import { TRANSFER } from "./legal-codes";
 import { basicDeductionFormula, judgeLongResidence, longResidenceExcess, longResidenceOutcome, ownSalePriceOf } from "./long-residence-basic-deduction";
 import { excludedLandIncomeOf, nonHousingIncomeOf } from "./transfer-tax-split-part-seeds";
 import { calcBasicDeduction } from "./transfer-tax-helpers";
+import { safeMultiplyThenDivide } from "./tax-utils";
+import { excluded992LandIncome } from "./transfer-reductions/excess-land-scope";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import { buildIncomeDeductionStep, resolveIncomeDeduction } from "./transfer-reductions/income-deduction-router";
 import type { New993Result } from "./transfer-reductions/new-99-3";
@@ -44,9 +46,10 @@ export function runIncomeAndBaseSteps(args: {
   // 5년 내 = 발생분 전액(§98의8은 50%) / 5년 후 = 기준시가 안분. 농특세는 finalize 2-pass.
   let transferIncome = transferIncomeBefore993;
   // 조특법 §129② — 미등기면 차감형도 적용하지 않는다(D15, `unregisteredReductionNotice`).
+  const excluded992 = excluded992LandIncome(input.reductions, splitDetail);
   const incomeDeductionRaw = resolveIncomeDeduction(input.isUnregistered ? undefined : input.reductions, {
     transferDate: input.transferDate,
-    acquisitionDate: input.acquisitionDate,
+    acquisitionDate: input.reductionHouseAcquisitionDate ?? input.acquisitionDate,
     assetContractDate: input.assetContractDate,
     transferPrice: input.transferPrice,
     // 고가주택 가액 요건은 물건 전체 기준 — §89 12억 안분(:447-465)과 같은 소스를 쓴다.
@@ -58,7 +61,11 @@ export function runIncomeAndBaseSteps(args: {
     // 상속·증여(지분 포함)로 받은 주택은 §99·§99의3 불성립 (NH-03 · NH-17 · NH-40) — 이월과세 B는 실제 취득 원인 (NH-34)
     acquisitionCause: reductionAcquisitionCauseOf(input),
     standardPriceAtTransfer: input.standardPriceAtTransfer,
-    transferIncome: transferIncomeBefore993,
+    // 겸용 비사업용 토지 카드 — 상가 토지에서 온 몫은 주택 감면 대상이 아니다(`incomeDeductionShare`)
+    transferIncome: input.incomeDeductionShare
+      ? safeMultiplyThenDivide(transferIncomeBefore993, input.incomeDeductionShare.numerator, input.incomeDeductionShare.denominator)
+      : transferIncomeBefore993,
+    excluded992LandIncome: excluded992?.income,
   });
   const incomeDeduction =
     args.lthd982Echo && incomeDeductionRaw.unsold982Detail
@@ -67,6 +74,10 @@ export function runIncomeAndBaseSteps(args: {
   const new993PreliminaryResult: New993Result | undefined = incomeDeduction.new993Detail;
   if (incomeDeduction.appliedId) {
     transferIncome = Math.max(0, transferIncomeBefore993 - incomeDeduction.reducible);
+    // 차감액을 파트에 나눌 때 배율 초과 토지에는 배분하지 않는다(조특령 §99의2③·④ — `prepareSplitParts`)
+    if (excluded992 && splitDetail?.nonBusinessLandPart && incomeDeduction.appliedId === "unsold_99_2") {
+      splitDetail.nonBusinessLandPart.reductionExcludedIncome = excluded992.income;
+    }
   }
   if (incomeDeduction.stepLabel) {
     steps.push(buildIncomeDeductionStep(incomeDeduction, transferIncomeBefore993, transferIncome));

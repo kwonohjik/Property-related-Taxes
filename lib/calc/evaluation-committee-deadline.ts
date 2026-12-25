@@ -18,7 +18,7 @@
  *
  * ⇒ 이름을 사실과 맞추고(`…FilingDeadline` = 신고기한), 신청·통지 기한을 별도 파생한다.
  * 신고기한 산정은 저장소 정본 헬퍼(`inheritance-gift-filing-deadline.ts`)에 위임한다 —
- * §67④ 비거주자 9개월 분기가 그쪽에만 있다.
+ * §67④ 비거주자·외국 주소 상속인 9개월 분기가 그쪽에만 있다.
  *
  * 본 모듈은 UI 카운트다운(D-N일) 표시용이다. 본 결과(보충적 평가가액)에 영향 없음.
  */
@@ -28,15 +28,16 @@ import {
   getGiftFilingDueDates,
   getInheritanceFilingDueDates,
 } from "@/lib/calc/inheritance-gift-filing-deadline";
+import type { InheritanceFilingAddress } from "@/lib/tax-engine/inheritance-gift-filing-era";
 
 export type EvaluationTaxKind = "inheritance" | "gift";
 
-/** 상속세 신고기한 (§67① 말일 + 6개월 · §67④ 비거주자 9개월). 정본 헬퍼 위임. */
+/** 상속세 신고기한 (§67① 말일 + 6개월 · §67④ 비거주자·외국 주소 상속인 9개월). 정본 헬퍼 위임. */
 export function inheritanceFilingDeadline(
   deathDate: Date,
-  decedentType?: "resident" | "non_resident",
+  address?: InheritanceFilingAddress,
 ): Date {
-  const iso = getInheritanceFilingDueDates(toISO(deathDate), decedentType).filing;
+  const iso = getInheritanceFilingDueDates(toISO(deathDate), address).filing;
   return iso ? parseISO(iso) : addMonths(deathDate, 6);
 }
 
@@ -53,17 +54,17 @@ export function giftFilingDeadline(giftDate: Date): Date {
 export function evaluationCommitteeApplicationDeadline(
   baseDate: Date,
   taxKind: EvaluationTaxKind,
-  decedentType?: "resident" | "non_resident",
+  address?: InheritanceFilingAddress,
 ): Date {
   return applicationDeadlineFromFiling(
-    taxKind === "inheritance" ? inheritanceFilingDeadline(baseDate, decedentType) : giftFilingDeadline(baseDate),
+    taxKind === "inheritance" ? inheritanceFilingDeadline(baseDate, address) : giftFilingDeadline(baseDate),
     taxKind,
   );
 }
 
 /**
  * 법정신고기한이 이미 정해진 경우의 신청기한(§49의2⑤) — 기준일에서 파생하면 틀리는 건:
- * 상속 §67④ 비거주자 9개월, 증여 §68① 단서(§45의3·§45의5·§41의3·§41의5 정산) 기한.
+ * 상속 §67④ 비거주자·외국 주소 상속인 9개월, 증여 §68① 단서(§45의3·§45의5·§41의3·§41의5 정산) 기한.
  * 화면은 상위(상속·증여 1단계)에서 그 기한을 계산해 넘긴다(리뷰 C-2, 2026-12-08).
  */
 export function applicationDeadlineFromFiling(filingDeadline: Date, taxKind: EvaluationTaxKind): Date {
@@ -82,10 +83,10 @@ export function notificationDeadlineFromFiling(filingDeadline: Date, taxKind: Ev
 export function evaluationCommitteeNotificationDeadline(
   baseDate: Date,
   taxKind: EvaluationTaxKind,
-  decedentType?: "resident" | "non_resident",
+  address?: InheritanceFilingAddress,
 ): Date {
   return notificationDeadlineFromFiling(
-    taxKind === "inheritance" ? inheritanceFilingDeadline(baseDate, decedentType) : giftFilingDeadline(baseDate),
+    taxKind === "inheritance" ? inheritanceFilingDeadline(baseDate, address) : giftFilingDeadline(baseDate),
     taxKind,
   );
 }

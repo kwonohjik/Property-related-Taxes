@@ -90,15 +90,19 @@ export interface InheritanceTaxCreditInput {
   reportedTaxBase?: number;
 }
 
-/** §69 신고분 산식 echo — 과소신고일 때만 (credits/inheritance-filing-credit.ts) */
+/** §69 신고분 산식 echo — 과소신고일 때만 (credits/inheritance-filing-credit.ts · credits/gift-filing-credit.ts) */
 export interface FilingCreditReportedDetail {
   /** 신고기한 내 신고한 과세표준 */
   reportedTaxBase: number;
   /** 결정 과세표준 */
   taxBase: number;
-  /** 결정 산출세액(할증 포함) × 신고한 과세표준 ÷ 결정 과세표준 */
+  /** 결정 산출세액(할증 포함 — 증여세는 앞 증여 할증을 빼기 전) × 신고한 과세표준 ÷ 결정 과세표준 */
   reportedComputedTax: number;
-  /** 신고분에서 뺀 증여세액공제 (§28) */
+  /** 증여세 — 산출세액 ⑦ + 앞 증여 할증을 빼기 전 할증 ⑧ (할증이 있을 때만) */
+  wholeComputedTax?: number;
+  /** 증여세 — 신고분에서 뺀 앞 증여 할증 (할증이 있을 때만) */
+  priorSurchargeCredit?: number;
+  /** 신고분에서 뺀 증여세액공제 (§28) · 증여세는 기납부세액공제 (§58) */
   giftTaxCredit: number;
   /** 신고분에서 뺀 조특법 특례 증여세 공제 */
   specialTreatmentCredit: number;
@@ -123,6 +127,13 @@ export interface GiftTaxCreditInput {
   foreignGiftTaxBase?: number;
   /** 법정신고기한 내 신고 여부 (§69 3% 공제) */
   isFiledOnTime: boolean;
+  /**
+   * 신고기한 내 신고한 과세표준 (§69② · 상증령 §65의2) — 정기신고 + 과소신고(filingPenalty.isUnderReported)면 필수(⑧·⑩). 신고세액공제가 없는 특례분만의 신고는 묻지 않는다.
+   * 많이 신고한 금액과 조특법 특례로 신청한 금액은 뺀다.
+   */
+  reportedTaxBase?: number;
+  /** 신고서에서 뺀 기납부세액 — 앞 증여 가운데 일부만 신고서에 합산했을 때만 필수(⑧·⑩) */
+  reportedPriorTaxCredit?: number;
   /** 조특법 과세특례 선택 (창업자금 §30의5 / 가업승계 §30의6) */
   specialTreatment?: "startup" | "family_business";
   /** 창업자금: 창업법인 설립 후 2년 이내 투자 완료 여부 */
@@ -181,7 +192,7 @@ export interface TaxCreditResult {
    * 이 차감 전에 저장된 옛 이력에는 없다 — 표시 측은 이 값이 있을 때만 「− 징수유예」 항을 그린다.
    */
   filingCreditCulturalDeferral?: number;
-  /** 과소신고 — 신고분 기준 산식. 있으면 신고세액공제 = 이 base × 율이고 filingCreditBase는 결정 전체 기준이다 (상속세) */
+  /** 과소신고 — 신고분 기준 산식. 있으면 신고세액공제 = 이 base × 율이고 filingCreditBase는 결정 전체 기준이다 */
   filingCreditReported?: FilingCreditReportedDetail;
   /**
    * §69 적용 신고세액공제율 (연도별, 상속개시일/증여일 기준).

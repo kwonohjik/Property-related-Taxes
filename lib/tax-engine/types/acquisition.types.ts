@@ -25,6 +25,7 @@
 import type { AcquiredHouseExclusionCode } from "../acquisition-surcharge/acquired-house-exclusion";
 import type { DeemedProviso } from "../acquisition-deemed-proviso";
 import type { NonRealtyKind } from "../acquisition-non-realty-rate";
+import type { VehiclePriceException } from "../acquisition-vehicle-tax-base";
 import type { FirstHomeRegime } from "../acquisition-first-home-era";
 import type { PrivateRentalDetail, RentalReductionInput } from "./acquisition-rental.types";
 import type { ReplacementDetail } from "./acquisition-replacement.types";
@@ -331,6 +332,10 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
   isNonprofitBusinessOperator?: boolean;
   /** 차량·기계장비·선박·항공기의 종류(§12①1~4호 세율 구분) — 이 물건들은 간주취득이 아니면 필수 */
   nonRealtyKind?: NonRealtyKind;
+  /** 차량·기계장비 유상취득 — 신고가액이 시가표준액보다 적어도 사실상취득가격으로 하는 사유(영 §18의3①). 미입력 = 해당 없음. 경매·공매는 취득 원인으로 판정 */
+  vehiclePriceException?: VehiclePriceException;
+  /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2, 2026.6.1. 이후). standardValue(부속토지)·wholeHouseStandardValue(전체 주택) 필수 */
+  isHouseLandOnly?: boolean;
   /** 특수관계인 여부 (지방세기본법 §2④ 기준) */
   isRelatedParty?: boolean;
 

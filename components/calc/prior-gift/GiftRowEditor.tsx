@@ -712,7 +712,7 @@ export function GiftRowEditor({
       )}
 
       {/* 신고서 부표 1 (별지 제10호서식 부표 1) 표시 메타 — 800줄 분할로 GiftRowBesshiSection 추출 */}
-      <GiftRowBesshiSection gift={gift} set={set} index={index} />
+      <GiftRowBesshiSection gift={gift} set={set} index={index} forInheritance={showIsHeir} />
 
     </div>
   );

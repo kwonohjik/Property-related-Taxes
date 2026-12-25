@@ -24,14 +24,13 @@ import {
 } from "./transfer-tax-penalty";
 import { computeLocalIncomePenalty, type LocalIncomePenaltyDetail } from "./transfer-tax-local-income-penalty";
 import { ALL_INCOME_DEDUCTION_IDS } from "./transfer-reductions/income-deduction-router";
-import type { IncomeDeductionResolution } from "./transfer-reductions/income-deduction-router";
 import {
   applyIncomeDeductionSurtax,
   pickIncomeDeductionDetails,
   selectActiveIncomeDeduction,
   type IncomeDeductionDetails,
 } from "./transfer-tax-income-deduction-details";
-import { applyHousingIncomeDeduction } from "./transfer-tax-mixed-use-income-deduction";
+import { applyMixedIncomeDeduction, type MixedIncomeDeductionResolution } from "./transfer-tax-mixed-use-income-deduction";
 import { MIXED_INCOME_DEDUCTION_COMPUTED_IDS } from "./transfer-tax-mixed-use-reduction-surcharge";
 import { LTHD_SPECIAL_REDUCTION_IDS } from "./transfer-reductions/unsold-hybrid-p3";
 import { REDUCTION_METADATA } from "./transfer-reductions/metadata";
@@ -206,7 +205,7 @@ export function buildTotalTax(
    * NH-33 — 조특법 §99·§99의3 주택분 양도소득금액 차감(`transfer-tax-mixed-use-income-deduction.ts`). 라우터 결과를 받는다.
    * 미전달이면 종전과 같다(차감 0). 차감은 파트 차손 통산 **뒤** 주택분에서 하고, 농특세는 차감 전·후 산출세액 차에서 구한다.
    */
-  incomeDeduction?: IncomeDeductionResolution,
+  incomeDeduction?: MixedIncomeDeductionResolution,
   /**
    * `rateParts` 미전달 fallback 경로의 비사업용 가산율 — 위기취득 토지는 0(NBL2611-V4-HS01). 생략하면 기본 +10%p.
    * `rateParts`가 있으면 비사토 파트 자신의 `surchargeAddon`이 정한다(이 값은 읽히지 않는다).
@@ -230,17 +229,13 @@ export function buildTotalTax(
     commercialIncome = sumOf(["commercial_land", "commercial_building"]);
     nonBizIncome = sumOf(["non_business_land"]);
   }
-  // NH-33 — §99·§99의3 차감: 통산 뒤 주택분에서 뺀다(`reducibleShiftOf` 안분 포함). 감면 전 산출세액은 아래에서 같은 함수로 다시 구한다.
+  // NH-33 — 차감: 통산 뒤 주택분(§98의3·5·6·7·8은 배율 초과 부수토지분까지)에서 뺀다(`reducibleShiftOf` 안분 포함). 감면 전 산출세액은 아래에서 같은 함수로 다시 구한다.
   const deduction = incomeDeduction?.appliedId
-    ? applyHousingIncomeDeduction({
-        reducible: incomeDeduction.reducible,
-        housingBeforeOffset: inputs.housingIncome,
-        housingAfterOffset: housingIncome,
-        rateParts,
-      })
+    ? applyMixedIncomeDeduction({ resolution: incomeDeduction, before: inputs, after: { housingIncome, nonBizIncome }, rateParts })
     : undefined;
   if (deduction && deduction.applied > 0) {
     housingIncome = deduction.housingIncome;
+    nonBizIncome = deduction.nonBizIncome;
     rateParts = deduction.rateParts;
   }
   // §103① 단서 초과분 — 주택분에서 먼저 떼어 낸 뒤 나머지(일반 공제 · 세율 비교)를 종전대로 한다. 일반 공제는 주택이 아닌 부분에서 먼저 빠진 것으로 본다.
@@ -463,6 +458,7 @@ export function buildTotalTax(
           incomeDeduction: {
             appliedId: incomeDeduction.appliedId,
             reducibleIncome: housingDeductionApplied,
+            ...(deduction?.excessLandApplied ? { excessLandReducible: deduction.excessLandApplied } : {}),
             taxBeforeDeduction,
             taxReduction: Math.max(0, taxBeforeDeduction - transferTax),
             ruralSurtax: deductionSurtax?.ruralSurtax ?? 0,

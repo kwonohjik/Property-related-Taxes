@@ -26,6 +26,7 @@ import { capExInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
 import { incidentalCostInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
 import { splitAcqFormulaText } from "./split-acq-text";
 import { parcelAcqFormulaText } from "./parcel-acq-text";
+import { redevAggregateAcqText } from "./redev-aggregate-text";
 import { splitAcqModeLabel } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildBgAcquisitionFormula, bgOwnerSplitPerAssetFormulas } from "./DetailedStatementBgFormulas";
 import { bgAssetRowFormulas } from "./DetailedStatementBgFormulas";
@@ -356,6 +357,9 @@ function buildGbAcquisitionFormulaCore(
   if (ownerSplitFormulas) return ownerSplitFormulas.acquisition;
   const splitText = splitAcqFormulaText(p.splitDetail);
   if (splitText) return splitText;
+  // 재개발·재건축 — 이월과세 A는 위 분기가 증여자 기준 문구로 먼저 적는다.
+  const redevText = redevAggregateAcqText(p);
+  if (redevText) return redevText;
   // 다필지 토지 — 필지별 산정방식(필지 echo). 전 필지가 실거래가면 아래 종전 문구.
   const parcelText = parcelAcqFormulaText(p.parcelDetails, p.acquisitionPrice);
   if (parcelText) return parcelText;

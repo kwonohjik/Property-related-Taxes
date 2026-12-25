@@ -21,6 +21,7 @@ import { isMixedUseSplitTransfer } from "@/lib/tax-engine/data/mixed-use-split-e
 import { householdFactsFormView } from "./household-facts-view";
 import { mixedSellingStdPriceOfForm } from "./mixed-use-selling-std-form";
 import { housingPlusRightsAtTransfer } from "./household-house-count";
+import { cardRentalSurchargeHouseCount } from "./card-rental-house-count";
 import { isHouseSale, sellingHouseStdPriceAtTransfer } from "./selling-std-price-scope";
 import { isSurchargeSuppressedForPrimary } from "./surcharge-holding-start";
 import { effectiveSellingTaxIncentiveRental } from "./tax-incentive-rental-scope";
@@ -126,9 +127,11 @@ export function sellingFactsQuestionScope(form: TransferFormData, opts: SellingF
   const v = householdFactsFormView(form);
   const primary = v.assets?.[0];
   if (!primary) return false;
-  if (housingPlusRightsAtTransfer(v, primary.assetKind) < 2) return false;
+  // SR1225-10 — §155⑳ 카드의 임대 호를 더한다(카드는 뷰가 아니라 원래 폼의 첫 자산 것만 실린다)
+  const cardRentalHouses = cardRentalSurchargeHouseCount(form);
+  if (housingPlusRightsAtTransfer(v, primary.assetKind) + cardRentalHouses < 2) return false;
   if (!calcEffectiveIsRegulatedAtTransfer(v)) return false;
-  if (!opts.judgmentMenu && isSurchargeSuppressedForPrimary(v.transferDate, primary, v.houses?.length)) return false;
+  if (!opts.judgmentMenu && isSurchargeSuppressedForPrimary(v.transferDate, primary, (v.houses?.length ?? 0) + cardRentalHouses)) return false;
   return true;
 }
 

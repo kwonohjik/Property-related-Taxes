@@ -31,6 +31,8 @@ import {
   buildRedevPerAssetForLthdPart,
   redevLthdPart,
 } from "./DetailedStatementRedevelopmentBuilders";
+import { conversionProvisoFormulas } from "./DetailedStatementRedevExpenseFormulas";
+import { NECESSARY_EXPENSE } from "@/lib/tax-engine/legal-codes/transfer-necessary-expense";
 
 /** 개산공제율 표시 — 엔진 echo(§163⑥ 3/100 · 미등기 3/1000). */
 const lumpRatePct = (rate: number): string => `${(rate * 100).toFixed(1).replace(/\.0$/, "")}%`;
@@ -82,6 +84,8 @@ export function applyLandContribOverrides(
    * 「합계 ≠ 분할 합」이 되며 신고서와 명세서가 같은 자산을 정면으로 다르게 표시했다.
    */
   const post = redev.settlement;
+  // §97②2호 단서면 인가 전 분에서 환산취득가액·개산공제 대신 자본적지출·양도비 등을 뺐다.
+  const proviso = conversionProvisoFormulas(redev);
 
   // 양도가액
   const transferItem = items.get("transferPrice");
@@ -121,6 +125,7 @@ export function applyLandContribOverrides(
         label: `① 인가전 분 (§166③ — 권리가액 × ${carryoverDonor ? "증여자 취득 당시 " : "취득"}기준시가 / 관리처분 직전 기준시가)`,
         value: pre.apportionedAcquisition,
         formula:
+          proviso?.acquisition ??
           `환산취득가 = ${fmt(pre.apportionedTransfer)} × (${fmt(lcd.landStdPriceAtAcq)} ÷ ${fmt(lcd.landStdPriceAtApproval)}) = ${fmt(lcd.convertedAcquisition)} (1원 미만 절사)`,
       },
       {
@@ -135,21 +140,28 @@ export function applyLandContribOverrides(
   const expItem = items.get("expenses");
   if (expItem) {
     expItem.value = redevBranchTotals(redev).expenses;
-    expItem.formula = "분할별 필요경비 합 — 인가전 개산공제(§163⑥) + 인가후 분 필요경비";
-    expItem.legalBasis = "소득세법 시행령 §163⑥";
+    expItem.formula = proviso
+      ? "분할별 필요경비 합 — 인가전 자본적지출·양도비 등(§97②2호 단서 — 환산취득가액 대신) + 인가후 분 필요경비"
+      : "분할별 필요경비 합 — 인가전 개산공제(§163⑥) + 인가후 분 필요경비";
+    expItem.legalBasis = proviso ? NECESSARY_EXPENSE.SWAP_PROVISO : "소득세법 시행령 §163⑥";
     expItem.perAsset = [
       {
-        label: "① 인가전 분 (§163⑥)",
+        label: proviso ? "① 인가전 분 (§97②2호 단서)" : "① 인가전 분 (§163⑥)",
         value: pre.expenses ?? lcd.estimatedDeduction,
         formula:
+          proviso?.expense ??
           // base·율은 엔진 echo(지분 기준시가 · 미등기 3/1000) — echo가 없는 옛 결과만 100% 공시지가 × 3%로 적는다.
           `${fmt(lcd.estimatedDeductionBase ?? lcd.landStdPriceAtAcq)} × ${lumpRatePct(lcd.estimatedDeductionRate ?? 0.03)} = ${fmt(lcd.estimatedDeduction)} (1원 미만 절사)` +
-          (giftTax > 0 ? ` + 이월과세 증여세 상당액 ${fmt(giftTax)} (소득세법 §97의2①3호) = ${fmt(pre.expenses ?? 0)}` : ""),
+            (giftTax > 0 ? ` + 이월과세 증여세 상당액 ${fmt(giftTax)} (소득세법 §97의2①3호) = ${fmt(pre.expenses ?? 0)}` : ""),
       },
       {
         label: "② 인가후 분",
-        value: 0,
-        formula: "해당 분할에는 개산공제 미적용",
+        // 납부한 청산금(+ 인가후 필요경비)은 이 분할의 필요경비다 — 종전 0 고정은 합계(`redevBranchTotals`)·신고서와 어긋났다.
+        value: post.expenses ?? 0,
+        formula:
+          (post.expenses ?? 0) > 0
+            ? `납부한 청산금(인가후 필요경비가 있으면 포함) ${fmt(post.expenses ?? 0)} (개산공제 미적용)`
+            : "해당 분할에는 개산공제 미적용",
       },
     ];
   }
@@ -163,7 +175,9 @@ export function applyLandContribOverrides(
       {
         label: "① 인가전 분",
         value: pre.gain,
-        formula: `권리가액 ${fmt(pre.apportionedTransfer)} − 환산취득가 ${fmt(lcd.convertedAcquisition)} − 개산공제 ${fmt(lcd.estimatedDeduction)}${giftTerm} = ${fmt(pre.gain)}`,
+        formula: proviso
+          ? `권리가액 ${fmt(pre.apportionedTransfer)} − 자본적지출·양도비 등 ${fmt((pre.expenses ?? 0) - giftTax)}${giftTerm} = ${fmt(pre.gain)}`
+          : `권리가액 ${fmt(pre.apportionedTransfer)} − 환산취득가 ${fmt(lcd.convertedAcquisition)} − 개산공제 ${fmt(lcd.estimatedDeduction)}${giftTerm} = ${fmt(pre.gain)}`,
       },
       {
         label: "② 인가후 분",
@@ -274,6 +288,8 @@ export function applyRedevelopmentOverrides(
   lthdExclusionReason?: LthdExclusionReason,
   /** 이월과세 시나리오 A 채택 — 인가 전 분 종전 취득가액이 당초 증여자 기준이다(산식 문구만 바뀐다). */
   carryoverDonor?: boolean,
+  /** 인가 전 분 취득가액이 상속·증여 평가액이면 그 근거 문구(`redevValuedBasisText`) — 없으면 실가 문구. */
+  valuedBasis?: string,
 ): void {
   // 사례 37 — 토지 출자 §166③ 분기: landContribDetail 존재 시 2분할 산식으로 오버라이드
   if (redev.landContribDetail) {
@@ -344,7 +360,7 @@ export function applyRedevelopmentOverrides(
       acqItem.legalBasis = isRightSubject ? "소득세법 시행령 §166①③ · §163" : "소득세법 시행령 §166③ · §163";
     }
     acqItem.note = undefined;
-    acqItem.perAsset = buildRedevPerAssetForAcquisition(redev, subject, settlementDirection, carryoverDonor);
+    acqItem.perAsset = buildRedevPerAssetForAcquisition(redev, subject, settlementDirection, carryoverDonor, valuedBasis);
   }
 
   // 필요경비 — 개산공제(§163⑥, 인가전만)
@@ -366,7 +382,9 @@ export function applyRedevelopmentOverrides(
       const lumpApplied = (redev.estimatedLumpDeduction ?? 0) > 0;
       expItem.formula = lumpApplied
         ? "분할별 필요경비 합 — 인가전 개산공제(§163⑥) + 인가후·청산금 분 필요경비"
-        : "분할별 필요경비 합 — 인가전 필요경비(실지거래가액 — 개산공제 미적용) + 인가후·청산금 분 필요경비";
+        : conversionProvisoFormulas(redev)
+          ? "분할별 필요경비 합 — 인가전 자본적지출·양도비 등(§97②2호 단서 — 환산취득가액 대신) + 인가후·청산금 분 필요경비"
+          : "분할별 필요경비 합 — 인가전 필요경비(실지거래가액 — 개산공제 미적용) + 인가후·청산금 분 필요경비";
       expItem.legalBasis = lumpApplied ? "소득세법 시행령 §163⑥" : "소득세법 §97 ①";
     }
     expItem.perAsset = buildRedevPerAssetForExpense(redev, subject, settlementDirection);

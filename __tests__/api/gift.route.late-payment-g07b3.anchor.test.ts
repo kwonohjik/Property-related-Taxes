@@ -123,7 +123,8 @@ const BASE = {
   isGenerationSkip: false,
   isMinorDonee: false,
   deductionInput: { donorRelation: "lineal_descendant" as const },
-  creditInput: { isFiledOnTime: true },
+  // 신고한 과세표준 = 결정 과세표준(세액만 적게 신고) — 신고세액공제가 전액이라 이 파일은 가산세 축만 본다(상증령 §65의2)
+  creditInput: { isFiledOnTime: true, reportedTaxBase: 950_000_000 },
 };
 
 interface Res {

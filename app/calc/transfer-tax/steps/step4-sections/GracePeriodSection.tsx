@@ -9,6 +9,7 @@
 
 import { useMemo } from "react";
 import { surchargeHoldingMetForPrimary } from "@/lib/calc/surcharge-holding-start";
+import { sellingOriginHouseRows } from "@/lib/calc/card-rental-house-count";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -101,6 +102,7 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
     onChange({ gracePeriod: { ...gp, ...patch } });
   }
 
+  const originHouseRows = sellingOriginHouseRows(form);
   /**
    * 기한 미리보기 — 엔진 판정 함수 재사용(단일 진실 소스, 드리프트 방지).
    *
@@ -123,7 +125,7 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
      *    그 경우는 종전처럼 나·다목 조건만 미리 보여 준다.
      */
     // 보유기간 기산일은 ④ 와이어·엔진과 같은 leaf(이월과세 증여 등기접수일 · 원조합원 기존주택 취득일 · 상속개시일) — §95④ 초일 산입(E-11). MHS2612-MS-16·MS-24.
-    if (surchargeHoldingMetForPrimary(transferDate, form.assets?.[0], form.houses?.length) === false) {
+    if (surchargeHoldingMetForPrimary(transferDate, form.assets?.[0], originHouseRows) === false) {
       return { suspended: false, deadline: undefined, holdingGateFailed: true };
     }
     return checkGracePeriodExemption(
@@ -143,7 +145,7 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
     gp,
     form.transferDate,
     form.assets,
-    form.houses,
+    originHouseRows,
     sellingRegionCode,
   ]);
 

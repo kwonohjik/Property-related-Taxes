@@ -229,7 +229,7 @@ export interface SplitPartRateContext {
    * §77·§77의2·§77의3 감면이 토지 · 건물마다 갈리는 자산의 감면 순위(`splitReductionTiers`). 주면 파트 내부 기본공제를 **순위가 낮은 파트에
    * 먼저** 준다 — 「소득세법」 §103② 「감면소득금액 외의 양도소득금액에서 먼저 공제」.
    */
-  partReductionTiers?: { land: number; building: number };
+  partReductionTiers?: { land: number; building: number; /** 배율 초과 비사업용 토지 — 없으면 토지와 같다 */ nonBusiness?: number };
   /**
    * 다건 — §103② 배분을 **파트 단위로** 이미 마친 결과(`splitPartBasicUnits`와 같은 순서). 주면 파트 내부 배분(세율 높은 파트부터)을
    * 건너뛰고 이 값을 쓴다. 합은 `basicDeduction`이어야 한다(Σ과세표준 불변식이 지킨다).
@@ -270,7 +270,15 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
   // §103② — 감면 파트가 있으면 감면 제외 파트부터(감면율이 갈리면 낮은 것부터), 그 안에서는 세율 높은 파트부터.
   // 다건이 파트 단위로 이미 배분했으면(`partBasicDeduction`) 그 값을 쓴다.
   const tierOf = ({ kind: k, reductionTier }: (typeof seeds)[number]) =>
-    reductionTier ?? (k === "building" ? ctx.partReductionTiers?.building : k === "housing" ? undefined : ctx.partReductionTiers?.land) ?? 0;
+    reductionTier ??
+    (k === "building"
+      ? ctx.partReductionTiers?.building
+      : k === "housing"
+        ? undefined
+        : k === "non_business_land"
+          ? (ctx.partReductionTiers?.nonBusiness ?? ctx.partReductionTiers?.land)
+          : ctx.partReductionTiers?.land) ??
+    0;
   const longResidence = allocateExcessToHousing(
     seeds.map((s, i) => ({ housing: housingIncomeOfPart({ kind: s.kind, income: incomes[i] }, ctx.splitDetail), rate: preRates[i].appliedRate })),
     ctx.longResidenceBasic ?? 0,

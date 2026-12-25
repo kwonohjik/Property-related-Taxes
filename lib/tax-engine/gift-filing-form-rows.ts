@@ -39,6 +39,8 @@ export interface FilingFormRowsInput {
    * formula "× N%" 표시에 사용 (2018 증여 = 5% 등).
    */
   filingCreditRate?: number;
+  /** 과소신고 — 신고세액공제가 신고한 과세표준분 기준이면 산식 문구를 바꾼다(credits/gift-filing-credit.ts) */
+  filingCreditReported?: boolean;
   /**
    * §59 외국납부세액공제액.
    * filingCreditBase가 전달된 경우 formula에 반영.
@@ -46,6 +48,8 @@ export interface FilingFormRowsInput {
   foreignTaxCredit?: number;
   /** 구 §41의2② 초과배당 소득세 상당액 공제 — 0 초과 시 결정세액·§69 산식에 차감 항 표기 */
   excessDividendCredit?: number;
+  /** 조특법 §71 농지 감면세액 — 0 초과 시 결정세액·§69 산식에 차감 항 표기 */
+  farmlandReduction?: number;
   /**
    * 비과세재산가액 합계 (§46) — ⑤ formula 표시 정합용.
    * 0 초과 시 ⑤ 산식에 "− 비과세재산가액" 표기 (①은 비과세 차감 전 가액이므로).
@@ -76,8 +80,10 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
     hasPriorGifts,
     filingCreditBase,
     filingCreditRate,
+    filingCreditReported,
     foreignTaxCredit,
     excessDividendCredit,
+    farmlandReduction,
     exemptTotal,
     appraisalFeeTotal,
     disasterLossTotal,
@@ -86,22 +92,23 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
   const limitFormula = priorGiftCreditDetail?.valueRatio
     ? { formula: "⑦ × (가산한 증여재산가액) / (합산 증여재산가액)", lawRef: GIFT.PRIOR_TAX_CREDIT_LIMIT_PRE2001 }
     : { formula: "⑦ × (직전 ⑤) / (⑤)", lawRef: GIFT.PRIOR_TAX_CREDIT_LIMIT_FORMULA };
-  const dividendTerm = (excessDividendCredit ?? 0) > 0 ? " − 초과배당 소득세 상당액" : "";
+  // 이 표에 행이 없는 공제·감면 — 결정세액과 신고세액공제 산식에 같은 항을 적어야 금액이 재현된다
+  const otherTerms = [
+    (foreignTaxCredit ?? 0) > 0 ? " − §59 외국납부세액" : "",
+    (excessDividendCredit ?? 0) > 0 ? " − 초과배당 소득세 상당액" : "",
+    (farmlandReduction ?? 0) > 0 ? " − 농지 감면세액" : "",
+  ].join("");
 
   // §69 적용율 (연도별, 미전달 이력 호환 fallback 3%).
   const filingRatePct = ratePercent(filingCreditRate ?? 0.03);
 
   // §69 신고세액공제 formula 문자열 빌드.
   // filingCreditBase가 전달된 경우: "신고세액공제 대상금액 × N%" 풀어쓰기로 base를 echo.
-  // 외국납부세액 > 0 이면 차감 단계를 formula에 포함 (표시 정합 — feedback_detailed_statement_formula_sync).
   function buildFilingCreditFormula(baseRow: string): string {
-    if (filingCreditBase !== undefined) {
-      const hasForeign = (foreignTaxCredit ?? 0) > 0;
-      if (hasForeign) {
-        return `(${baseRow} − §59 외국납부세액${dividendTerm}) × ${filingRatePct}%`;
-      }
-      return dividendTerm ? `(${baseRow}${dividendTerm}) × ${filingRatePct}%` : `${baseRow} × ${filingRatePct}%`;
-    }
+    if (filingCreditReported) return `신고한 과세표준에 대한 세액 × ${filingRatePct}%`;
+    // 기한후신고·무신고 — 기준 세액은 있는데 공제가 0원이다
+    if (reportingCredit === 0 && (filingCreditBase ?? 0) > 0) return "신고기한 안에 신고하지 않아 공제 없음";
+    if (filingCreditBase !== undefined) return `(${baseRow}${otherTerms}) × ${filingRatePct}%`;
     // filingCreditBase 미전달 시 종전 formula
     return baseRow;
   }
@@ -251,9 +258,6 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
       label: "신고세액공제",
       amount: reportingCredit,
       display: "amount",
-      // §69 formula: 외국납부(§59) 차감 후 남은 세액의 3%.
-      // filingCreditBase echo 시 "신고세액공제 대상금액 × 3%"로 풀어쓰기.
-      // 외국납부 > 0이면 차감 단계 명시 (§59 표시 정합).
       formula: buildFilingCreditFormula("⑬ − ⑯"),
     });
     rows.push({
@@ -261,7 +265,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
       label: "차가감자진납부세액",
       amount: finalTax,
       display: "amount",
-      formula: `⑬ − ⑯${dividendTerm} − ⑰`,
+      formula: `⑬ − ⑯${otherTerms} − ⑰`,
     });
   } else {
     // 12행 매핑: ⑧~⑫ (사례 1)
@@ -291,7 +295,6 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
       label: "신고세액공제",
       amount: reportingCredit,
       display: "amount",
-      // §69 formula: 외국납부(§59) 차감 후 남은 세액의 3%.
       formula: buildFilingCreditFormula("⑦ − ⑩"),
     });
     rows.push({
@@ -299,7 +302,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
       label: "차가감자진납부세액",
       amount: finalTax,
       display: "amount",
-      formula: `⑦ − ⑩${dividendTerm} − ⑪`,
+      formula: `⑦ − ⑩${otherTerms} − ⑪`,
     });
   }
 

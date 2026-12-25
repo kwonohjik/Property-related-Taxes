@@ -29,10 +29,13 @@ import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInpu
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { calcMultipleFamilyBusinessDeduction } from "@/lib/tax-engine/deductions/family-business";
 import type { FamilyBusinessUnit } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export type AdditionalFamilyBusiness = {
   operatingYears: number;
   businessValue: number;
+  /** 이 가업에 속한 자산 카드 */
+  estateItemIds?: string[];
   label?: string;
 };
 
@@ -44,6 +47,12 @@ interface Props {
   mainOperatingYears: number;
   /** 주 가업 가업상속재산가액 (원) — 미리보기용 */
   mainValue: number;
+  /** 추가 가업별 가액 — 연결한 자산에서 가업상속인이 받은 몫(엔진과 같은 함수). 없으면 입력한 금액 */
+  linkedValues?: number[];
+  /** 「가업상속 재산」으로 분류한 자산 카드 */
+  assets?: Pick<EstateItem, "id" | "name">[];
+  /** 주 가업 가액을 직접 입력한 경우 — 추가 가업도 금액으로 넣을 수 있다 */
+  allowTyped?: boolean;
   /** 상속개시일 — 시기별 한도 (familyBusinessCap) */
   deathDate?: string;
   /**
@@ -56,6 +65,8 @@ interface Props {
    * undefined(판정 전)는 종전 동작을 보존한다.
    */
   eligible?: boolean;
+  /** 공제액 직접 입력 — 순차공제를 계산하지 않는다 */
+  hidePreview?: boolean;
 }
 
 export function FbAdditionalBusinessesSection({
@@ -63,8 +74,12 @@ export function FbAdditionalBusinessesSection({
   onChange,
   mainOperatingYears,
   mainValue,
+  linkedValues,
+  assets = [],
+  allowTyped = false,
   deathDate,
   eligible,
+  hidePreview = false,
 }: Props) {
   const isActive = value !== undefined;
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -78,16 +93,21 @@ export function FbAdditionalBusinessesSection({
     if (eligible === false) return null;
     const units: FamilyBusinessUnit[] = [
       { operatingYears: mainOperatingYears, value: mainValue, label: "주 가업" },
-      ...value.map((b) => ({
+      ...value.map((b, i) => ({
         operatingYears: b.operatingYears,
-        value: b.businessValue,
+        value: linkedValues?.[i] ?? b.businessValue,
         label: b.label?.trim() || undefined,
       })),
     ];
     return calcMultipleFamilyBusinessDeduction(units, deathDate);
-  }, [value, mainOperatingYears, mainValue, deathDate, eligible]);
+  }, [value, linkedValues, mainOperatingYears, mainValue, deathDate, eligible]);
 
-  const hasData = list.some((b) => b.operatingYears > 0 || b.businessValue > 0 || (b.label ?? "").trim());
+  /** 지금 있는 가업 자산만 — 지운 카드의 id는 세지 않는다 */
+  const linkedOf = (b: AdditionalFamilyBusiness) =>
+    (b.estateItemIds ?? []).filter((id) => assets.some((a) => a.id === id));
+  const linkedTo = (assetId: string) => list.findIndex((b) => b.estateItemIds?.includes(assetId));
+
+  const hasData = list.some((b) => b.operatingYears > 0 || b.businessValue > 0 || b.estateItemIds?.length || (b.label ?? "").trim());
 
   const handleToggleOn = () => onChange([{ operatingYears: 0, businessValue: 0 }]);
   const handleToggleOff = () => {
@@ -116,7 +136,7 @@ export function FbAdditionalBusinessesSection({
         description={
           isActive
             ? "피상속인이 둘 이상의 독립된 가업을 영위 — 영위연수 긴 가업부터 순차 공제. 총한도는 가장 긴 기업의 한도."
-            : "둘 이상의 독립된 가업을 상속하는 경우 체크. 추가 가업의 영위연수·가업상속재산가액을 입력합니다."
+            : "둘 이상의 독립된 가업을 상속하는 경우 체크. 추가 가업의 영위연수와 재산을 고릅니다."
         }
         checked={isActive}
         onCheckedChange={(v) => (v ? handleToggleOn() : handleToggleOff())}
@@ -126,7 +146,7 @@ export function FbAdditionalBusinessesSection({
         <div className="rounded-md border border-sky-200 bg-sky-50/40 dark:bg-sky-950/10 dark:border-sky-800 p-3 space-y-3">
           <p className="text-caption text-sky-700 dark:text-sky-300">
             주 가업(위에서 입력한 가업)에 더해 추가 가업을 입력하세요. 각 추가 가업은 §15③ 요건을
-            충족함을 전제로 영위연수·가업상속재산가액만 반영합니다.
+            충족함을 전제로 계산합니다. 여기서 고른 자산은 주 가업에서 빠집니다.
           </p>
 
           {list.map((b, idx) => (
@@ -160,23 +180,68 @@ export function FbAdditionalBusinessesSection({
                   </span>
                   <DecimalInput
                     value={b.operatingYears > 0 ? String(b.operatingYears) : ""}
-                    onChange={(v) => updateItem(idx, { operatingYears: parseDecimal(v) || 0 })}
+                    onChange={(v) => {
+                      if (!v.includes(".")) updateItem(idx, { operatingYears: parseDecimal(v) || 0 }); // 만 연수만
+                    }}
                     unit="년"
                   />
                 </label>
-                <label className="space-y-1">
-                  <span className="block text-caption font-medium text-sky-700 dark:text-sky-300">
-                    가업상속재산가액
-                  </span>
-                  <CurrencyInput
-                    label="가업상속재산가액"
-                    hideLabel
-                    value={b.businessValue > 0 ? String(b.businessValue) : ""}
-                    onChange={(v) => updateItem(idx, { businessValue: parseAmount(v) })}
-                  />
-                </label>
+                {linkedOf(b).length > 0 ? (
+                  <div className="space-y-1" data-testid={`fb-additional-linked-value-${idx}`}>
+                    <span className="block text-caption font-medium text-sky-700 dark:text-sky-300">
+                      가업상속인이 받은 몫 (원)
+                    </span>
+                    <p className="py-1.5 text-right font-mono text-sm tabular-nums">{formatKRW(linkedValues?.[idx] ?? 0)}</p>
+                  </div>
+                ) : (
+                  (allowTyped || b.businessValue > 0) && (
+                    <label className="space-y-1">
+                      <span className="block text-caption font-medium text-sky-700 dark:text-sky-300">
+                        가업상속재산가액
+                      </span>
+                      <CurrencyInput
+                        label="가업상속재산가액"
+                        hideLabel
+                        value={b.businessValue > 0 ? String(b.businessValue) : ""}
+                        onChange={(v) => updateItem(idx, { businessValue: parseAmount(v) })}
+                      />
+                    </label>
+                  )
+                )}
               </div>
-              {b.businessValue > 0 && b.operatingYears > 0 && b.operatingYears < 10 && (
+              <div className="space-y-1.5" data-testid={`fb-additional-assets-${idx}`}>
+                <p className="text-caption font-medium text-sky-700 dark:text-sky-300">이 가업의 재산</p>
+                {assets.length === 0 ? (
+                  <p className="text-caption text-muted-foreground">
+                    재산·주식 카드에서 「가업상속 재산」으로 분류하면 여기서 고를 수 있습니다.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {assets.map((a) => {
+                      const owner = linkedTo(a.id);
+                      return (
+                        <ToggleCard
+                          key={a.id}
+                          variant="chip"
+                          tone="sky"
+                          title={a.name?.trim() || "이름 없는 자산"}
+                          checked={owner === idx}
+                          disabled={owner >= 0 && owner !== idx}
+                          disabledReason="다른 추가 가업에서 골랐습니다"
+                          onCheckedChange={(on) =>
+                            updateItem(idx, {
+                              estateItemIds: on
+                                ? [...linkedOf(b), a.id]
+                                : linkedOf(b).filter((id) => id !== a.id),
+                            })
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              {(b.businessValue > 0 || linkedOf(b).length > 0) && b.operatingYears > 0 && b.operatingYears < 10 && (
                 <p className="text-micro text-rose-700 dark:text-rose-400">
                   ⚠️ 영위 10년 미만은 가업이 아닙니다 (상증법 §18의2① 가업 정의).
                 </p>
@@ -194,7 +259,7 @@ export function FbAdditionalBusinessesSection({
 
           {/* 미리보기 — 엔진 단일 소스 순차공제 */}
           {/* 자격 미충족이면 «왜 0인지»를 말한다 — 조용히 숨기면 사용자가 이유를 알 수 없다. (IG-123) */}
-          {eligible === false && list.length > 0 && (
+          {!hidePreview && eligible === false && list.length > 0 && (
             <div
               className="rounded-md border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20 p-2 text-caption text-amber-800 dark:text-amber-200"
               data-testid="fb-multi-preview-ineligible"
@@ -203,7 +268,7 @@ export function FbAdditionalBusinessesSection({
               (상증령 §15④).
             </div>
           )}
-          {preview && (
+          {!hidePreview && preview && (
             <div className="rounded-md border border-sky-300 bg-sky-100/60 dark:bg-sky-900/30 dark:border-sky-700 p-2 space-y-1.5">
               <p className="text-caption font-semibold text-sky-800 dark:text-sky-200">
                 순차공제 미리보기 (총한도 {formatKRW(preview.totalCap)})

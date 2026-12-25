@@ -55,6 +55,7 @@ import {
   validateLatePaymentFields,
 } from "@/lib/calc/inheritance-gift-filing-penalty-input";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
 import { suggestSpouseActualAmount } from "@/lib/calc/spouse-actual-suggest";
 import { suggestSection24Amounts } from "@/lib/calc/section24-suggest";
@@ -432,6 +433,7 @@ export function InheritanceTaxForm() {
     const legacyFuneralDebt = buildLegacyFuneralDebtInput(form);
     return {
       decedentType: form.decedentType,
+      foreignAddressHeir: inheritanceFilingAddressOf(form).foreignAddressHeir || undefined,
       deathDate: form.deathDate,
       estateItems: allItems,
       funeralExpense: legacyFuneralDebt?.funeralExpense ?? 0,
@@ -460,11 +462,11 @@ export function InheritanceTaxForm() {
       appraisalFee: isManualItemActive(form, "appraisalFee") ? buildAppraisalFee(form) : undefined,
       // 🔴 G-07 B1 — 신고불성실가산세 (「국세기본법」 §47의2·§47의3).
       //   게이팅은 증여와 공용 leaf. 여기서 넘기는 것은 **상속 고유의 법정신고기한**뿐 —
-      //   §67① 상속개시일이 속한 달의 말일 + 6개월, §67④ 비거주자 9개월.
+      //   §67① 상속개시일이 속한 달의 말일 + 6개월, §67④ 비거주자·외국 주소 상속인 9개월.
       ...buildFilingPenaltyInput(
         filingStatus,
         form,
-        getInheritanceFilingDueDates(form.deathDate, form.decedentType).filing || undefined,
+        getInheritanceFilingDueDates(form.deathDate, inheritanceFilingAddressOf(form)).filing || undefined,
       ),
     };
   };
@@ -507,7 +509,7 @@ export function InheritanceTaxForm() {
       // ⑧ 분납 희망액 한도(§70②·상증령 §66②) — 한도가 «결정세액 − §74 징수유예 − 물납 신청액(㊸)»에 달려 있어
       //    엔진 결과를 받은 뒤 막는다. 분납 카드·별지9호 ㊹와 같은 기준·calcInstallmentSplit(inheritance-split-payment.ts).
       //    ㊸은 결과 화면과 같은 자산 목록(autoAllItems = 화면 estateItems 변환과 같음)으로 계산한다.
-      const splitErr = validateInheritanceSplitPaymentForResult(res.data.result, form, autoAllItems);
+      const splitErr = validateInheritanceSplitPaymentForResult(res.data.result, { ...form, ...inheritanceFilingAddressOf(form) }, autoAllItems);
       if (splitErr) {
         setError(splitErr);
         return;

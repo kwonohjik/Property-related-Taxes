@@ -20,12 +20,15 @@ function householdIndexOf(form: ViewForm): number {
   return hh ? (form.assets ?? []).indexOf(hh) : -1;
 }
 
-/** 세대 기준 폼 뷰 — 기준 주택을 맨 앞으로 돌린다(나머지는 상대 순서 그대로). 첫 자산이 기준이면 같은 객체를 돌려준다. */
+/**
+ * 세대 기준 폼 뷰 — 기준 주택을 맨 앞으로 돌린다(나머지는 상대 순서 그대로). 첫 자산이 기준이면 같은 객체를 돌려준다.
+ * 돌린 뷰에는 `headIsCompanion`을 단다 — 첫 자산의 것만 전송되는 사실(§155⑳ 카드 — `card-rental-house-count.ts`)을 맨 앞 주택에서 세지 않게 한다(SR1225-10).
+ */
 export function householdFactsFormView<T extends ViewForm>(form: T): T {
   const k = householdIndexOf(form);
   if (k <= 0) return form;
   const assets = form.assets;
-  return { ...form, assets: [assets[k], ...assets.filter((_, i) => i !== k)] };
+  return { ...form, assets: [assets[k], ...assets.filter((_, i) => i !== k)], headIsCompanion: true };
 }
 
 /**

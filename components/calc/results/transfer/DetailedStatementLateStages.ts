@@ -36,6 +36,7 @@ import {
   buildSurtaxAndLocalTaxItems,
 } from "./DetailedStatementFormulaBuilders";
 import { applyRedevelopmentOverrides } from "./DetailedStatementRedevOverrides";
+import { redevValuedBasisText } from "./inherited-acq-text";
 import { redevLabelContext } from "./DetailedStatementRedevOverrides";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import { findStepByLabel, buildPerAssetWithFormula } from "./DetailedStatementLeaf";
@@ -274,7 +275,7 @@ export function appendLateStageItems(
     const { subject: redevSubject, settlementDirection: redevSettlementDir } = redevLabelContext(primary);
     // 이월과세 A 채택이면 `redevelopmentDetail`이 A의 분할이다 — 인가 전 분 종전 취득가액을 「증여자」로 적는다.
     const carryoverDonor = result.carryoverTaxationDetail?.adoptedScenario === "A";
-    applyRedevelopmentOverrides(items, result.redevelopmentDetail, totalTransferPrice, redevSubject, redevSettlementDir, result.lthdExclusionReason, carryoverDonor);
+    applyRedevelopmentOverrides(items, result.redevelopmentDetail, totalTransferPrice, redevSubject, redevSettlementDir, result.lthdExclusionReason, carryoverDonor, redevValuedBasisText(result));
     // 조특법 §97의3·§97의4 특례를 적용한 재개발 결과 — 분기별 공제액(아래 자산 행)은 이미 특례가 반영된 값인데 머리 행은 일반 §166⑤ 문구뿐이었다.
     //   엔진 특례 단계(적용된 경우만 — 「미적용」·「미가산」 안내 단계는 제외)의 산식을 덧붙이고 근거에 특례 조문을 더한다.
     const special = findStepByLabel(result.steps, REDEV_RENTAL_SPECIAL_APPLIED_97_3, REDEV_RENTAL_SPECIAL_APPLIED_97_4);

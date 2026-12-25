@@ -21,6 +21,7 @@ import type {
   FamilyBusinessInheritanceInput,
   FamilyBusinessMediumGuard,
   FamilyBusinessUnit,
+  Heir,
   MultipleFamilyBusinessResult,
 } from "../types/inheritance-gift.types";
 import {
@@ -30,11 +31,17 @@ import {
   FAMILY_BUSINESS_OTHER_ESTATE_RATIO,
   FAMILY_BUSINESS_SCALE_THRESHOLD,
 } from "../types/inheritance-gift.types";
-import { calcCorporateStockAdjustedValue } from "../property-valuation-corporate";
 import {
-  resolveEstateItemValue,
-  computeSecuredClaim,
-} from "../valuation/resolve-estate-item-value";
+  violatesSoleSuccessor,
+  deriveFamilyBusinessValue,
+  familyBusinessAssetShares,
+  familyBusinessTotal,
+  familyBusinessValuesFor,
+  resolveFamilyBusinessHeirIds,
+} from "./family-business-value";
+import type { FamilyBusinessHeirShareDetail } from "../types/inheritance-family-business.types";
+
+export { deriveFamilyBusinessValue, resolveFamilyBusinessAssetValue } from "./family-business-value";
 
 // 요건 자동판정(Phase 1) — re-export로 import 사이트 단일화 (eligibility-autoderive)
 export {
@@ -235,88 +242,30 @@ export function evaluateFamilyBusinessEligibility(
   return { eligible: reasons.length === 0, reasons };
 }
 
-/**
- * EstateItem.familyBusinessCategory 자동 합산 (상증령 §15⑤).
- *
- * §15⑤2호 사업무관자산 차감 (PR4): familyBusinessCategory==="corporate_stock" +
- *   corporateTotalAssets 입력 시 `calcCorporateStockAdjustedValue`로 차감
- *   (주식가액 × (총자산 − 사업무관자산) / 총자산). single-source — suggest와 동일 산식.
- * corporateTotalAssets 미입력 = 직접입력 모드(평가액에 차감 후 가액). 이중차감 가드:
- *   동일 입력에 차감 2회 적용 불가 (corporateTotalAssets 입력 여부로 모드 분기).
- * (J-1) raw 평가액 = resolveEstateItemValue — §60 평가 우선순위(시가→감정가→기준시가→비상장 V2).
- *   marketValue 외(감정가·기준시가·V2)로 평가한 가업자산이 0으로 누락되던 갭 해소. gross(차감 전) 반환.
- */
-export function deriveFamilyBusinessValue(
-  estateItems: EstateItem[] | undefined,
-  deathDate?: string,
-): number {
-  if (!estateItems) return 0;
-  return estateItems
-    .filter((item) => item.familyBusinessCategory !== undefined)
-    .reduce((sum, item) => sum + resolveFamilyBusinessAssetValue(item, deathDate), 0);
+/** 중견기업 200% 배제는 2019.1.1. 이후 상속부터 — 법률 제15224호 부칙 §1 단서(구 §18③의 개정규정) */
+export function appliesMediumOtherEstateLimit(deathDate: string | undefined): boolean {
+  return !deathDate || deathDate >= "2019-01-01";
 }
 
 /**
- * 가업상속재산가액 자산별 산정 (상증령 §15⑤) — 엔진·suggest 단일 진실.
+ * §18의2② 중견기업 200% 판정 (상증령 §15⑥⑦) — 비교만 한다. 두 금액은 family-business-200pct-guard.ts가 구한다.
  *
- * - §15⑤2호 법인가업(corporate_stock + 총자산): 주식가액 × (총자산 − 사업무관자산)/총자산.
- *   corporateTotalAssets 미입력 = 직접입력 모드(차감 후 가액) → raw.
- * - §15⑤1호 개인가업(그 외 사업용 자산): 자산가액 − 해당 자산 담보채무(computeSecuredClaim), 음수 0.
- *   담보채무는 §14로 별도 차감되므로 가업공제 base에서도 차감하지 않으면 이중공제(C-11).
- * - familyBusinessCategory 미지정: raw (분류 없는 자산은 차감 미적용).
- */
-export function resolveFamilyBusinessAssetValue(
-  item: EstateItem,
-  deathDate?: string,
-): number {
-  const raw = resolveEstateItemValue(item, deathDate);
-  if (item.familyBusinessCategory === "corporate_stock") {
-    return item.corporateTotalAssets
-      ? calcCorporateStockAdjustedValue(
-          raw,
-          item.corporateTotalAssets,
-          item.corporateNonBusinessAssets,
-          deathDate,
-        ).adjustedValue
-      : raw;
-  }
-  if (item.familyBusinessCategory !== undefined) {
-    return Math.max(0, raw - computeSecuredClaim(item));
-  }
-  return raw;
-}
-
-/**
- * §18의2② 중견기업 200% 가드 (상증령 §15⑥⑦).
- *
- * - enterpriseSize !== "medium" → undefined (가드 비활성)
- * - 가업상속인의 가업외 상속재산 net (= heirOtherEstateValue − heirDebt)
- *   가 가업상속공제 미적용 시 산출세액(taxIfNoFBD) × 200% 초과 시 exceeded=true → 공제 배제.
- *
- * taxIfNoFBD는 orchestrator에서 주입 (Phase F+ 정밀화 예정).
+ * @param taxIfNoFBD 가업상속공제를 받지 않았을 때의 그 가업상속인 부담 산출세액. undefined = 구하지 못함 → 판정하지 않는다.
+ *   실제로 0원이면 0원과 비교한다(가업외 상속재산이 있으면 초과).
+ * @param otherEstate 가업상속재산 외의 상속재산(채무를 뺀 금액)
  */
 export function check200PercentGuard(
-  input: FamilyBusinessInheritanceInput,
-  taxIfNoFBD: number,
+  input: Pick<FamilyBusinessInheritanceInput, "enterpriseSize">,
+  taxIfNoFBD: number | undefined,
+  otherEstate: number,
 ): FamilyBusinessMediumGuard | undefined {
   if (input.enterpriseSize !== "medium") return undefined;
-  const otherEstateNet = Math.max(0, (input.heirOtherEstateValue ?? 0) - (input.heirDebt ?? 0));
-
-  // 안전장치 (계획서 §5-1): taxIfNoFBD가 orchestrator에서 미연동(≤0)이면 200% 비교가 무의미
-  //   (cap200pct = 0 → otherEstateNet>0인 정상 입력이 전부 exceeded=true로 오배제됨).
-  //   → 가드 비활성(active:false, exceeded 강제 false). 실연동(2-pass) 전까지 정상 입력 보호.
-  if (taxIfNoFBD <= 0) {
-    return { taxIfNoFBD, cap200pct: 0, otherEstateNet, exceeded: false, active: false };
+  const otherEstateNet = Math.max(0, otherEstate);
+  if (taxIfNoFBD === undefined) {
+    return { taxIfNoFBD: 0, cap200pct: 0, otherEstateNet, exceeded: false, active: false };
   }
-
   const cap200pct = taxIfNoFBD * FAMILY_BUSINESS_OTHER_ESTATE_RATIO;
-  return {
-    taxIfNoFBD,
-    cap200pct,
-    otherEstateNet,
-    exceeded: otherEstateNet > cap200pct,
-    active: true,
-  };
+  return { taxIfNoFBD, cap200pct, otherEstateNet, exceeded: otherEstateNet > cap200pct, active: true };
 }
 
 /**
@@ -333,12 +282,15 @@ export function calcFamilyBusinessDeductionPhase2(args: {
   input: FamilyBusinessInheritanceInput;
   estateItems: EstateItem[] | undefined;
   familyBusinessValueOverride?: number;
-  taxIfNoFBD: number;
+  /** 상속인 — 있으면 가업상속인이 받은 몫만 센다(상증령 §15⑤). 없으면 자산 전체(단위 테스트·미리보기용) */
+  heirs?: Heir[];
+  /** 중견기업 200% 판정 — 가업상속인마다 1건 */
+  mediumGuards?: FamilyBusinessMediumGuard[];
   lawRef: string;
   /** 요건 자동판정 메타 (resolveFamilyBusinessRequirements 결과) — detail.resolvedRequirements echo. */
   resolvedMeta?: FamilyBusinessDeductionDetail["resolvedRequirements"];
 }): Phase2FamilyBusinessResult {
-  const { input, estateItems, familyBusinessValueOverride, taxIfNoFBD, lawRef, resolvedMeta } = args;
+  const { input, estateItems, familyBusinessValueOverride: manualValue, heirs, lawRef, resolvedMeta } = args;
 
   // 1) 요건 판정
   const elig = evaluateFamilyBusinessEligibility(input);
@@ -348,22 +300,42 @@ export function calcFamilyBusinessDeductionPhase2(args: {
   const ofzExemptionActive = input.isInOpportunityDevelopmentZone === true
     && input.ofzWorkforceRatio50PlusMet === true;
 
-  // 2) 200% 가드 (중견기업 한정)
-  const guard = check200PercentGuard(input, taxIfNoFBD);
-  if (guard?.exceeded) {
-    reasons.push("medium_other_estate_exceeds_200pct");
-  }
+  // 2) 가업상속인과 받은 몫
+  const heirIds = heirs ? resolveFamilyBusinessHeirIds(heirs, input, input.deathDate) : [];
+  if (heirs && heirIds.length === 0 && input.heirIsStatutory !== false) reasons.push("heir_not_designated");
+  const shares = heirs ? familyBusinessAssetShares(estateItems, heirs, input.deathDate) : [];
+  const grossValue = shares.reduce((sum, a) => sum + a.netValue, 0);
+  if (manualValue === undefined && violatesSoleSuccessor(shares, heirIds[0], input.deathDate)) reasons.push("heir_not_sole_successor");
 
-  // 3) 자격 충족 시 한도 결정, 미충족 시 0
+  // 3) 200% 판정 (중견기업) — 넘은 사람이 받은 몫만 뺀다(법 §18의2② 「해당 상속인이 상속받거나 받을 가업상속재산」)
+  const guards = args.mediumGuards ?? [];
+  const exceededIds = new Set(guards.filter((g) => g.exceeded).map((g) => g.heirId));
+  const includedIds = heirIds.filter((id) => !exceededIds.has(id));
+  if (guards.length > 0 && guards.every((g) => g.exceeded)) reasons.push("medium_other_estate_exceeds_200pct");
+
+  // 4) 가액 (직접 입력 > 자동 합산)
+  const values = heirs
+    ? familyBusinessValuesFor({
+        fb: input,
+        shares,
+        heirIds,
+        ids: reasons.length === 0 ? includedIds : heirIds,
+        manualMain: manualValue,
+      })
+    : {
+        mainAuto: deriveFamilyBusinessValue(estateItems, input.deathDate),
+        main: manualValue ?? deriveFamilyBusinessValue(estateItems, input.deathDate),
+        additional: (input.additionalFamilyBusinesses ?? []).map((b) => b.businessValue),
+      };
+  if (reasons.length === 0 && grossValue > 0 && familyBusinessTotal(values) === 0) reasons.push("heir_received_nothing");
+  const autoDerivedValue = values.mainAuto;
+  const finalValue = values.main;
+
   const finalEligible = reasons.length === 0;
+  const manualValueAfterExclusion = finalEligible && manualValue !== undefined && finalValue !== manualValue ? finalValue : undefined;
   const cap: FamilyBusinessCap = finalEligible
     ? familyBusinessCap(input.operatingYears, input.deathDate)
     : 0;
-
-  // 4) 가액 결정 (manual > auto)
-  const autoDerivedValue = deriveFamilyBusinessValue(estateItems, input.deathDate);
-  const manualValue = familyBusinessValueOverride;
-  const finalValue = manualValue ?? autoDerivedValue;
 
   // 4-1) 복수가업 순차공제 (상증령 §15④ + 상증칙 §5) — 추가 가업 입력 + 자격 충족 시
   //   주 가업(operatingYears + finalValue) + 추가 가업을 units로 모아 순차 공제.
@@ -373,9 +345,9 @@ export function calcFamilyBusinessDeductionPhase2(args: {
   if (hasMultiple) {
     const units: FamilyBusinessUnit[] = [
       { operatingYears: input.operatingYears, value: finalValue, label: "주 가업" },
-      ...additional.map((b) => ({
+      ...additional.map((b, i) => ({
         operatingYears: b.operatingYears,
-        value: b.businessValue,
+        value: values.additional[i],
         label: b.label,
       })),
     ];
@@ -407,11 +379,27 @@ export function calcFamilyBusinessDeductionPhase2(args: {
     manualValue,
     cap: effectiveCap,
     deduction,
-    guard,
+    exceeded: guards.filter((g) => g.exceeded && (!finalEligible || g.familyBusinessValue !== 0)),
+    manualValueAfterExclusion,
+    heirNameOf: (id) => heirs?.find((h) => h.id === id)?.name?.trim() || "가업상속인",
     finalEligible,
     lawRef,
     multipleBusinessDetail,
+    heirShareOnly: heirs !== undefined,
   });
+  const echoIds = includedIds.length > 0 ? includedIds : heirIds;
+  const heirShare: FamilyBusinessHeirShareDetail | undefined =
+    heirIds.length > 0 && shares.length > 0
+      ? {
+          heirIds: echoIds,
+          grossValue,
+          receivedValue: shares.reduce((sum, a) => sum + echoIds.reduce((t, id) => t + (a.byHeir[id] ?? 0), 0), 0),
+          usedLegalShare: shares.some(
+            (a) => !a.allocated && echoIds.reduce((t, id) => t + (a.weights[id] ?? 0), 0) < a.weightTotal,
+          ),
+          assets: shares,
+        }
+      : undefined;
 
   return {
     deduction,
@@ -422,11 +410,14 @@ export function calcFamilyBusinessDeductionPhase2(args: {
       operatingYears: input.operatingYears,
       autoDerivedValue,
       manualValue,
+      ...(manualValueAfterExclusion !== undefined ? { manualValueAfterExclusion } : {}),
       finalValue: effectiveFinalValue,
       deduction,
       appliedRate,
       usedDirectInput: false,
-      mediumGuard: guard,
+      mediumGuard: guards[0],
+      ...(guards.length > 1 ? { mediumGuards: guards } : {}),
+      ...(heirShare ? { heirShare } : {}),
       multipleBusinessDetail,
       ofzExemptionActive: ofzExemptionActive || undefined,
       resolvedRequirements: resolvedMeta,
@@ -525,24 +516,42 @@ function buildPhase2Breakdown(args: {
   manualValue: number | undefined;
   cap: FamilyBusinessCap;
   deduction: number;
-  guard: FamilyBusinessMediumGuard | undefined;
+  exceeded: FamilyBusinessMediumGuard[];
+  manualValueAfterExclusion: number | undefined;
+  heirNameOf: (id: string | undefined) => string;
   finalEligible: boolean;
   lawRef: string;
   multipleBusinessDetail?: MultipleFamilyBusinessResult;
+  heirShareOnly: boolean;
 }) {
-  const { operatingYears, autoDerivedValue, manualValue, cap, deduction, guard, finalEligible, lawRef, multipleBusinessDetail } = args;
+  const { operatingYears, autoDerivedValue, manualValue, cap, deduction, exceeded, finalEligible, lawRef, multipleBusinessDetail } = args;
   const steps: Array<{ label: string; amount: number; lawRef?: string }> = [];
 
   if (autoDerivedValue > 0) {
-    steps.push({ label: "가업상속재산가액 (EstateItem 자동합산)", amount: autoDerivedValue });
+    steps.push({
+      label: args.heirShareOnly
+        ? "가업상속재산가액 (가업으로 분류한 자산 중 가업상속인이 받은 몫)"
+        : "가업상속재산가액 (가업으로 분류한 자산 합계)",
+      amount: autoDerivedValue,
+    });
   }
   if (manualValue !== undefined) {
-    steps.push({ label: "가업상속재산가액 (사용자 직접 입력)", amount: manualValue });
+    steps.push({ label: "가업상속재산가액 (직접 입력)", amount: manualValue });
   }
+
+  const afterExclusion =
+    args.manualValueAfterExclusion !== undefined
+      ? [{ label: "가업상속재산가액 (직접 입력한 금액에서 200%를 넘은 가업상속인의 몫을 뺀 금액)", amount: args.manualValueAfterExclusion }]
+      : [];
+  const guardSteps = exceeded.map((g) => ({
+    label: `${finalEligible ? `${args.heirNameOf(g.heirId)}이(가) 받은 몫만 제외 — ` : ""}가업상속재산 외의 상속재산 ${g.otherEstateNet.toLocaleString("ko-KR")}원이 가업상속인 부담 상속세의 200%인 ${g.cap200pct.toLocaleString("ko-KR")}원을 초과 → 공제 배제 (§18의2②)`,
+    amount: 0,
+    lawRef,
+  }));
 
   // 복수가업 순차공제 (상증령 §15④ + 상증칙 §5) — 기업별 명세
   if (multipleBusinessDetail) {
-    steps.push({
+    steps.push(...guardSteps, ...afterExclusion, {
       label: `복수가업 총한도 (가장 긴 기업 → ${formatBillion(multipleBusinessDetail.totalCap)})`,
       amount: multipleBusinessDetail.totalCap,
       lawRef: "상증령 §15④ · 상증칙 §5",
@@ -561,17 +570,13 @@ function buildPhase2Breakdown(args: {
   }
 
   steps.push({
-    label: `가업상속공제 한도 (영위 ${operatingYears}년 → ${formatBillion(cap)})`,
+    label: finalEligible
+      ? `가업상속공제 한도 (영위 ${operatingYears}년 → ${formatBillion(cap)})`
+      : "가업상속공제 한도 (요건 미충족)",
     amount: cap,
     lawRef,
   });
-  if (guard?.exceeded) {
-    steps.push({
-      label: `§18의2② 200% 한도 — 외산 net ${guard.otherEstateNet.toLocaleString("ko-KR")} > 200% cap ${guard.cap200pct.toLocaleString("ko-KR")} → 공제 배제`,
-      amount: 0,
-      lawRef,
-    });
-  }
+  steps.push(...guardSteps, ...afterExclusion);
   steps.push({
     label: finalEligible ? "가업상속공제 적용액" : "가업상속공제 — 자격 미충족",
     amount: deduction,

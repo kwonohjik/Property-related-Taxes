@@ -107,11 +107,19 @@ function basisText(r: JudgedReduction, tier: number): string {
 }
 
 /** 감면 유형별 필지 · 토지·건물 입력 — 판정이 갈린 유형만 있다(토지·건물의 §77은 판정 전 5B 입력). */
+export interface Excluded992Parts {
+  eligibleIncome: number;
+  /** 초과분 파트 전부가 빠질 때만 — 파트(토지·건물)로 귀속할 수 있다 */
+  parcels?: ParcelExpropriationParts["parcels"];
+}
+
 export interface ReductionPartsByType {
   byType: {
     public_expropriation?: ParcelExpropriationParts | PublicExpropriationParts;
     replacement_land_comp?: ParcelExpropriationParts;
     gb_designated_land?: GbParcelSlices;
+    /** 조특법 §99의2 감면대상기존주택 — 배율 초과 토지를 뺀 감면 대상(5년 이내 세액감면) */
+    unsold_99_2?: Excluded992Parts;
   };
 }
 

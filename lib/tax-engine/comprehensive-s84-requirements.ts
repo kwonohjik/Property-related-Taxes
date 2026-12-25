@@ -20,7 +20,9 @@
  * 한계: 2026.8.4. 이후 조정대상지역 종전주택 보유자가 조정대상지역 신규주택을 취득한 경우의 2년은
  *   조정대상지역 여부 칸이 없어 판정하지 않는다(3년으로 본다). 화면은 2026 귀속까지만 고를 수 있어 아직 닿지 않는다.
  */
-
+import { isSpecialActHouse, specialActHouseIssue, type SpecialActHouseInput } from "./comprehensive-special-act-house";
+import type { SpecialActHouseType } from "./types/comprehensive-deemed-house.types";
+import { renumberSection8 } from "./comprehensive-section8-number";
 import { addYears, format, parseISO } from "./utc-date";
 
 export type Section8Para4Kind =
@@ -28,16 +30,13 @@ export type Section8Para4Kind =
   | "appurtenant_land_only"
   | "temporary_two_house"
   | "inherited_house"
-  | "regional_low_price";
+  | "regional_low_price"
+  | SpecialActHouseType;
 
 /** 령 §4의2③2호 라목 — 서울 외 수도권 중 재정경제부령으로 정하는 지역 */
 export type RegionalLowPriceMetroArea = "yeoncheon_ganghwa_ongjin" | "gapyeong";
 
-export interface Section8Para4RequirementInput {
-  section8para4Type?: string;
-  /** 주택 전체 공시가격(원) */
-  assessedValue: number;
-  location?: "metro" | "non_metro";
+export interface Section8Para4RequirementInput extends SpecialActHouseInput {
   newHouseAcquisitionDate?: string;
   inheritanceOpenDate?: string;
   /** 상속 지분율 % (0~100) */
@@ -78,7 +77,7 @@ function legacyInheritedShareIssue(p: Section8Para4RequirementInput): string | n
 }
 
 /**
- * 요건 미충족 사유 (충족·해당 없음이면 null).
+ * 요건 미충족 사유 (충족·해당 없음이면 null). 조항 번호는 귀속연도의 것으로 적는다(2027 귀속부터 §8⑤).
  * @param baseDate 과세기준일 YYYY-MM-DD (`targetDate ?? ${assessmentYear}-06-01`)
  */
 export function section8para4RequirementIssue(
@@ -86,8 +85,19 @@ export function section8para4RequirementIssue(
   assessmentYear: number,
   baseDate: string,
 ): string | null {
+  const issue = requirementIssue(p, assessmentYear, baseDate);
+  return issue && renumberSection8(issue, assessmentYear);
+}
+
+function requirementIssue(
+  p: Section8Para4RequirementInput,
+  assessmentYear: number,
+  baseDate: string,
+): string | null {
   const kind = (p.section8para4Type ?? "none") as Section8Para4Kind;
   if (kind === "none" || kind === "appurtenant_land_only") return null;
+
+  if (isSpecialActHouse(kind)) return specialActHouseIssue(p, assessmentYear, baseDate);
 
   if (assessmentYear < 2022) {
     if (kind === "inherited_house") return legacyInheritedShareIssue(p);

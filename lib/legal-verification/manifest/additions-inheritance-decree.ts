@@ -118,6 +118,29 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // 가업상속인이 받은 몫·200% 판정·대표이사 재직·선행 가업상속 — 화면·고지 문구가 인용(KoreanLaw 시행 2026.10.1. 본문 실독 2026-12-25)
+  {
+    id: "INH_DECREE.FAMILY_BUSINESS_HEIR_SHARE_AND_LIMIT",
+    citation: "상증령 §15",
+    keywords: [
+      "이 경우 가업상속이 이루어진 후에 가업상속 당시 최대주주 또는 최대출자자",
+      "상속개시일부터 소급하여 10년 중 5년 이상의 기간",
+      "피상속인이 65세 이전에 사망하거나",
+      "받거나 받을 상속재산의 가액을 말한다",
+      "해당 가업상속인이 부담하는 채무로서 제10조제1항에 따라 증명되는 채무의 금액",
+      "해당 가업상속인이 납부할 의무가 있는 상속세액에 100분의 200을 곱한 금액",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    id: "GIFT_DECREE.FAMILY_BUSINESS_SPECIAL_STOCK_AT_DEATH",
+    citation: "조특령 §27의6⑨",
+    keywords: [
+      "상속개시일 현재 다음 각 호의 요건을 모두 갖춘 경우",
+      "수증자가 증여받은 주식등을 처분하거나 지분율이 낮아지지 아니한 경우로서 가업에 종사하거나 대표이사로 재직하고 있을 것",
+    ],
+    keywordMode: "ALL",
+  },
   {
     id: "INH_DECREE.FAMILY_BUSINESS_CGT_EQUIVALENT",
     citation: "상증령 §15",
@@ -389,6 +412,8 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "비상장주식등",
       // U-48 — §73④ 비상장 물납 한도의 거주주택·비상장 가액(담보채무 차감)
       "해당 자산에 담보된 채무액을 차감한 가액",
+      // N-08 — §73④는 ①(허용한도)·②(적합한 물건이 없을 때의 초과 허가)보다 먼저 걸린다
+      "제1항 및 제2항에도 불구하고",
     ],
     keywordMode: "ALL",
   },
@@ -423,6 +448,8 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "물납허가통지서 발송일 전일",
       "100분의 30 이상 하락한 경우",
       "해당 미달하는 세액을 물납신청한 유가증권의 전체평가액에 가산한다",
+      // N-08 — §75② 사전증여재산의 수납가액
+      "상속재산에 가산하는 증여재산의 수납가액은 상속개시일 현재 법 제4장에 따라 평가한 가액으로 한다",
     ],
     keywordMode: "ALL",
   },

@@ -20,6 +20,8 @@ import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-fa
 import { getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import type { InheritanceGiftPenaltyInput } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { buildFilingPenaltyInput } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { giftReportedFilingInput } from "@/lib/calc/gift-reported-filing";
+import { priorGiftsForFiling } from "@/lib/calc/inheritance-reported-filing";
 import type {
   GiftTaxInput,
   GiftDeductionInput,
@@ -140,6 +142,8 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
     // 🔴 G-07 B1: §69 신고세액공제 축 — 폼 3-state에서 파생한다(단일 소스).
     //   기한후신고·무신고 모두 「신고기한 이내 신고」가 아니므로 공제 없음(종전과 동일).
     isFiledOnTime: form.filingStatus === "on_time",
+    // §69② 신고분 — 과소신고일 때만 (신고한 과세표준·신고서에서 뺀 기납부세액)
+    ...giftReportedFilingInput(form),
     // 특례 선택·창업자금 투자 완료·가업 영위기간·연령 요건(§30의5①·§30의6①) — ⑧과 같은 변환(단일 소스)
     ...buildSpecialTreatmentFacts(form),
     // G-M8: startupNewHiresAtLeast10 — startup 선택 시에만 전달 (3중 패턴: specialTreatment!=="startup"이면 undefined strip)
@@ -158,7 +162,8 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
     // sourceCalculationId(UI 메타)는 엔진 입력에서 strip (지점 ④).
     // specialTreatmentType·priorSpecialTaxPaid는 엔진 필요 필드 — strip 금지.
     // baseTaxPrefilled(⑤·⑦ 자동 채움 표시)도 UI 메타 — ⑧ 게이트 전용, 엔진 비전달.
-    priorGiftsWithin10Years: form.priorGifts.map(
+    // 신고서에 합산하지 않은 앞 증여 표시(filedGiftTaxBase)는 과소신고일 때만 보낸다
+    priorGiftsWithin10Years: priorGiftsForFiling(form.filingStatus, form.isUnderReported, form.priorGifts).map(
       ({ sourceCalculationId: _src, baseTaxPrefilled: _prefilled, ...rest }) => rest,
     ),
     // G-M2b: isGenerationSkip → donor === "grandparent" 자동 파생

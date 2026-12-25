@@ -1396,6 +1396,11 @@ export interface TransferTaxInput {
   skipBasicDeduction?: boolean;
   /** P3 특칙 — §98의3④·§98의5③·§98의6③ 단기세율(§104①2·3호) 배제. 엔진 내부 주입 (STEP 7). */
   suppressShortTermRate?: boolean;
+  /**
+   * 소득금액 차감형 주택 감면의 대상이 이 자산 양도소득금액의 일부일 때 그 비율 — 겸용주택을 함께 양도할 때의 비사업용 토지 카드 전용
+   * (`mixed-use-part-cards.ts`: 주택 부수토지 배율 초과분 ÷ 카드 전체. 상가 토지에서 온 몫은 감면 대상이 아니다). 없으면 전부.
+   */
+  incomeDeductionShare?: { numerator: number; denominator: number };
   /** 단기세율을 배제한 세율 특칙 조문 — 산출세액 단계 고지(US-81)가 적용 조문만 밝히도록. 엔진 내부 주입 (STEP 7). */
   suppressShortTermRateBy?: "unsold_98_3" | "unsold_98_5" | "unsold_98_6";
   /** P5 특례 — §98①1호 세율 20% 단일 (§104① 불구). 엔진 내부 주입 (STEP 7). */
@@ -2050,6 +2055,13 @@ export interface TransferTaxInput {
    * (= 건물 보유기간)을 알 수 없어 겸용 엔진이 건물 취득일을 싣는다. 미주입이면 종전 계산이다. API 입력(⑫)이 아니다 — Zod에 없다.
    */
   appurtenantHouseAcquisitionDate?: Date;
+
+  /**
+   * **겸용주택 토지 카드 전용 — 주택 감면이 볼 「그 주택」의 취득일(건물)** (엔진 내부 값 — `mixed-use-part-cards.ts`가 주택 토지·배율 초과 토지 카드에 주입).
+   * 겸용 단건은 소득금액 차감형 감면(§99·§99의3·§98 시리즈)을 건물 취득일로 판정한다(`resolveMixedIncomeDeduction`). 카드의 `acquisitionDate`는 토지 취득일이라
+   * 토지를 나중에 샀으면 요건·5년 경과 판정이 갈렸다. API 입력(⑫)이 아니다 — Zod에 없다.
+   */
+  reductionHouseAcquisitionDate?: Date;
 
   /**
    * **겸용주택 파트 카드 전용 — 조특법 §97의3·§97의4 판정의 주택 단위 사실** (엔진 내부 값 — `mixed-use-part-cards.ts`가 주택 토지·건물 카드에만 주입).

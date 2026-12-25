@@ -68,7 +68,8 @@ import {
 } from "./transfer-tax-mixed-use-helpers";
 import { isMixedUseSplitTransfer } from "./data/mixed-use-split-era";
 import { calcMixedSec163_9Compare } from "./mixed-use-sec163-9-compare";
-import { buildMixedIncomeDeductionStep, mixedLandPriorNotice, resolveMixedIncomeDeduction } from "./transfer-tax-mixed-use-income-deduction";
+import { buildMixedIncomeDeductionStep, mixedHousingExcessLandIncome, mixedLandPriorNotice, mixedRateSpecialIdOf, mixedRateSpecialNotice, resolveMixedIncomeDeduction } from "./transfer-tax-mixed-use-income-deduction";
+import { excessLandIncludedNotice } from "./transfer-reductions/excess-land-scope";
 import { assertMixedInheritedSplitDateSupported } from "./mixed-use-inherited-split-date";
 import { hasMixedBuildingExtras, isConversionAcq, prepareMixedSaleSplit, salePartsFor } from "./mixed-use-sale-split";
 import { assetContractDateForCause } from "./transfer-reductions/asset-contract-date";
@@ -559,13 +560,23 @@ function calcMixedUseCore(
   // NH-33 · US-13 — 조특법 §99·§99의3·§98의3~§98의8 주택분 양도소득금액 차감(Q-14 (a)) — 라우터가 주택분 소득을 기초로 차감액을 정한다. 적용·불가 사유 모두 step으로 싣는다.
   const incomeDeduction = resolveMixedIncomeDeduction({
     asset, transferDate, transferPrice, apportionment, housingIncome: housingPart.incomeAmount, isUnregistered,
+    excessLandIncome: mixedHousingExcessLandIncome(nonBusinessLandPart, housingPart),
   });
+  // §98의3·5·6·7·8 — 배율 초과 부수토지도 차감 대상에 넣은 사실과 확인 필요(함께 양도 카드도 같은 배열로 받는다)
+  const excessLandNotice = incomeDeduction?.excessLandIncome && incomeDeduction.reducible > 0 ? excessLandIncludedNotice(incomeDeduction.appliedId!) : undefined;
+  if (excessLandNotice) {
+    warnings.push(excessLandNotice);
+    lthdSpecialNotices.push(excessLandNotice);
+  }
   const landPriorNotice = mixedLandPriorNotice(incomeDeduction, asset); // US-13 · Q-7 (b) — 세액 불변
   if (landPriorNotice) warnings.push(landPriorNotice);
+  const rateSpecialId = mixedRateSpecialIdOf(incomeDeduction);
+  const rateSpecialNotice = mixedRateSpecialNotice(rateSpecialId, Math.min(landRateYears(housingGainSplit.landHoldingYears), buildingRateYears(housingGainSplit.buildingHoldingYears)));
+  if (rateSpecialNotice && housingPart.incomeAmount > 0) warnings.push(rateSpecialNotice);
   const rateParts = buildMixedRateParts({
     housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart,
     landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon,
-    housingBasicRateOnly: unsold982Detail?.isEligible === true, // 조특법 §98의2①2호
+    housingBasicRateOnly: unsold982Detail?.isEligible === true || rateSpecialId !== undefined, // 조특법 §98의2①2호 · §98의3④2호 · §98의5③2호 · §98의6③2호
     // 신고서 ③ — 중과 호는 주택 수 판정이 정한다(가산율은 시기마다 2주택·3주택 값이 달라 호를 못 가른다)
     ...(surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none" ? { surchargeClause: surchargeClause(surchargeApplication.effectiveSurchargeType) as SurchargeRateClause, surchargeRelief: surchargeApplication.reliefHouse === "yes" } : {}),
   });
@@ -620,13 +631,13 @@ function calcMixedUseCore(
       buildMixedIncomeDeductionStep(
         incomeDeduction,
         housingPart.incomeAmount,
-        housingPart.incomeAmount - (total.incomeDeduction?.reducibleIncome ?? 0),
+        total.incomeDeduction?.reducibleIncome ?? 0,
       ),
     );
   }
   steps.push(buildTotalStep(total));
   if (bg && bgApplied) {
-    warnings.push(...bgApplied.notices, ...[mixedBurdenedGiftSurchargeNotice(bg, surchargeApplication)].filter((n): n is string => !!n));
+    warnings.push(...bgApplied.notices, ...[mixedBurdenedGiftSurchargeNotice(bg, surchargeApplication, transferDate, multiHouseSurcharge?.surchargeSuspensionBasis)].filter((n): n is string => !!n));
   }
 
   // 계산 경로 메타 (학습·검증용) — 표2 사유 표시는 게이트에 쓴 통산 값(table2ResidenceYears)을 그대로 주입

@@ -295,11 +295,11 @@ describe("케이스 12 — 다주택 중과 한시 배제 적용 고지", () => 
 
   // 1h-G1-11 — 종전 F-2 경고(「Phase 2 비스코프 · 한시 유예 기준으로 산정」)는 날짜 게이트가 없어 유예 밖 양도일에도 붙었다.
   //   이제는 한시 배제가 **실제로 적용된** 결과(2024-03-01 증여 = 유예 창 안)에서만, 정확한 조문으로 고지한다.
-  it("유예 창 안(2024-03-01) 2주택 → 한시 배제 적용 고지 · 소령 §167의10①12의2 가목 · 「Phase 2」 개발 용어 없음", () => {
+  it("유예 창 안(2024-03-01) 2주택 → 한시 배제 적용 고지 · 소령 §167의10①12의2(목 신설 2026-02-27 전이라 호만) · 「Phase 2」 개발 용어 없음", () => {
     const result = calculateTransferTax(case12Input(), rates);
     expect(result.isSurchargeSuspended).toBe(true);
     expect(result.warnings).toHaveLength(1);
-    expect(result.warnings![0]).toContain("제167조의10 제1항 제12호의2 가목");
+    expect(result.warnings![0]).toContain("소득세법 시행령 §167의10①12의2에 따라"); // SR1225-91
     expect(result.warnings![0]).toContain("2026년 5월 9일까지");
     expect(result.warnings![0]).not.toMatch(/Phase 2|비스코프|별도 PR/);
   });
@@ -313,10 +313,10 @@ describe("케이스 12 — 다주택 중과 한시 배제 적용 고지", () => 
     }
   });
 
-  it("3주택 이상이면 소령 §167의3①12의2 가목으로 고지한다", () => {
+  it("3주택 이상이면 소령 §167의3①12의2로 고지한다", () => {
     const result = calculateTransferTax(case12Input({ householdHousingCount: 3 }), rates);
     expect(result.isSurchargeSuspended).toBe(true);
-    expect(result.warnings![0]).toContain("제167조의3 제1항 제12호의2 가목");
+    expect(result.warnings![0]).toContain("소득세법 시행령 §167의3①12의2에 따라"); // SR1225-91
   });
 
   it("isRegulatedArea=false 시 warnings 미첨부 (회귀)", () => {

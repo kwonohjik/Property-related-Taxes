@@ -360,6 +360,11 @@ export interface SplitNonBusinessLandPart {
    * 초과분은 비과세 범위(영 §154⑦)가 아니라서 여전히 이 파트로 떼어 과세하되, 세율 판정은 비사업용(+10%p)이 아니라 일반 토지다. 없으면 비사업용 토지.
    */
   deemedBusiness?: DeemedBusinessExcess;
+  /**
+   * 조특법 §99의2 감면대상기존주택의 5년 후 소득금액 차감에서 **감면 대상이 아닌** 이 파트의 소득(조특령 §99의2③·④ — 배율 5배·10배를 넘는 몫).
+   * 차감액을 파트에 나눌 때 이 소득에는 배분하지 않는다(`prepareSplitParts`). 차감을 적용한 결과에만 있다.
+   */
+  reductionExcludedIncome?: number;
 }
 
 /** 배율 초과분을 비사업용 토지로 보지 않은 사유 — `SplitNonBusinessLandPart.deemedBusiness` */
