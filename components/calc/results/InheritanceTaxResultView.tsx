@@ -94,6 +94,7 @@ export function InheritanceTaxResultView({
   splitPaymentAmount = "",
   paymentInKindEnabled = false,
   paymentInKindIneligibleAmount = "",
+  paymentInKindLaterIneligibleAmount = "",
   paymentInKindRequestedAmount = "",
   paymentInKindApplicationDate: paymentInKindDateInput = "",
   lateFilingDate = "",
@@ -159,6 +160,7 @@ export function InheritanceTaxResultView({
     installmentEnabled,
     paymentInKindEnabled,
     paymentInKindIneligibleAmount,
+    paymentInKindLaterIneligibleAmount,
     paymentInKindRequestedAmount,
     paymentInKindApplicationDate: paymentInKindDateInput,
     lateFilingDate,
@@ -519,6 +521,7 @@ export function InheritanceTaxResultView({
             decedentType={decedentType}
             enabled={paymentInKindEnabled}
             ineligibleAmount={parseAmount(paymentInKindIneligibleAmount)}
+            laterIneligibleAmount={parseAmount(paymentInKindLaterIneligibleAmount)}
             requestedAmount={
               paymentInKindRequestedAmount
                 ? parseAmount(paymentInKindRequestedAmount)

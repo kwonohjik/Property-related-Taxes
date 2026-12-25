@@ -563,6 +563,7 @@ export function InheritanceTaxForm() {
           splitPaymentAmount={form.splitPaymentAmount}
           paymentInKindEnabled={form.paymentInKindEnabled}
           paymentInKindIneligibleAmount={form.paymentInKindIneligibleAmount}
+          paymentInKindLaterIneligibleAmount={form.paymentInKindLaterIneligibleAmount}
           paymentInKindRequestedAmount={form.paymentInKindRequestedAmount}
           paymentInKindApplicationDate={form.paymentInKindApplicationDate}
           lateFilingDate={form.lateFilingDate}

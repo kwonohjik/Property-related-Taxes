@@ -38,6 +38,7 @@ interface DerivedArgs {
   installmentEnabled: boolean;
   paymentInKindEnabled: boolean;
   paymentInKindIneligibleAmount: string;
+  paymentInKindLaterIneligibleAmount: string;
   paymentInKindRequestedAmount: string;
   /** 물납 신청일(빈칸 가능)·기한 후 신고일 — 물납 요건·한도의 적용 시기 */
   paymentInKindApplicationDate: string;
@@ -55,7 +56,7 @@ export function useInheritanceResultDerived({
   decedentType,
   installmentEnabled,
   paymentInKindEnabled,
-  paymentInKindIneligibleAmount,
+  paymentInKindIneligibleAmount, paymentInKindLaterIneligibleAmount,
   paymentInKindRequestedAmount,
   paymentInKindApplicationDate,
   lateFilingDate,
@@ -76,12 +77,12 @@ export function useInheritanceResultDerived({
       applicationDate: inheritancePaymentInKindApplicationDate(when),
       ...inheritancePaymentInKindFiling(result, estateItems ?? [], {
         paymentInKindEnabled,
-        paymentInKindIneligibleAmount,
+        paymentInKindIneligibleAmount, paymentInKindLaterIneligibleAmount,
         paymentInKindRequestedAmount,
         ...when,
       }),
     };
-  }, [paymentInKindEnabled, estateItems, result, paymentInKindIneligibleAmount, paymentInKindRequestedAmount, paymentInKindApplicationDate, lateFilingDate, isUnfiled, deathDate, decedentType, foreignAddressHeir]);
+  }, [paymentInKindEnabled, estateItems, result, paymentInKindIneligibleAmount, paymentInKindLaterIneligibleAmount, paymentInKindRequestedAmount, paymentInKindApplicationDate, lateFilingDate, isUnfiled, deathDate, decedentType, foreignAddressHeir]);
   const paymentInKindFilingAmount = paymentInKindFiling.amount;
 
   // 현재 결과뷰에 실제 렌더되는 leaf id (각 섹션 렌더 가드와 1:1 — 설계 §1)

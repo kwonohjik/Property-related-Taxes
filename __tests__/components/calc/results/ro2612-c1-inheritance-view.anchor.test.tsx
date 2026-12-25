@@ -341,7 +341,7 @@ describe("pdf-besshi-inheritance-11 — 부표2 선택 가능 술어 = 렌더 �
         deathDate: DEATH,
         installmentEnabled: false,
         paymentInKindEnabled: false,
-        paymentInKindIneligibleAmount: "",
+        paymentInKindIneligibleAmount: "", paymentInKindLaterIneligibleAmount: "",
         paymentInKindRequestedAmount: "",
         paymentInKindApplicationDate: "",
         lateFilingDate: "", isUnfiled: false,

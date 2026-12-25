@@ -34,8 +34,9 @@ export interface PaymentInKindCardProps {
   estateItems: EstateItem[];
   decedentType?: "resident" | "non_resident";
   enabled: boolean;
-  /** 관리·처분 부적당 제외액 (원) */
+  /** 처음부터 부적당한 재산(§71, 원) */
   ineligibleAmount: number;
+  laterIneligibleAmount: number;
   /** 희망 물납액 (원, 미입력 시 undefined) */
   requestedAmount?: number;
   /** 유가증권 수납가액 입력 (상증령 §75①3호) — enabled=false면 블록 없음 */
@@ -81,7 +82,7 @@ function unlistedCapFormula(p: UnlistedStockLimit["capParts"]): string {
   const base =
     `과세가액 ${formatKRW(p.taxableEstateValue)}${minus("비상장주식", p.unlistedStock)}` +
     `${minus("사전증여 비상장주식", p.giftUnlistedStock)}${minus("상속인 거주주택", p.heirResidence)}`;
-  return `납부세액 ${formatKRW(p.finalTax)} − (${base})${minus("관리·처분 부적당 제외액", p.excludedUnlisted)}, 0보다 작으면 0`;
+  return `납부세액 ${formatKRW(p.finalTax)} − (${base})${minus("부적당 재산", p.excludedUnlisted)}, 0보다 작으면 0`;
 }
 
 export function PaymentInKindCard({
@@ -90,6 +91,7 @@ export function PaymentInKindCard({
   decedentType = "resident",
   enabled,
   ineligibleAmount,
+  laterIneligibleAmount,
   requestedAmount,
   acceptance,
   applicationDate,
@@ -100,7 +102,7 @@ export function PaymentInKindCard({
   // 요건2·3·한도·§73④ 비상장 캡의 「납부세액」 = 결정세액 − §74 징수유예(상증법 §70①1호) — 별지9호 ㊸과 같은 판정 헬퍼
   const payable = inheritancePayableBaseTax(result);
   const hasDeferral = (result.culturalHeritageDeferredTax ?? 0) > 0;
-  const data = inheritancePaymentInKindAssessment(result, estateItems, ineligibleAmount, requestedAmount, { applicationDate, deathDate });
+  const data = inheritancePaymentInKindAssessment(result, estateItems, { fromStart: ineligibleAmount, later: laterIneligibleAmount }, requestedAmount, { applicationDate, deathDate });
   const r = data.requirement;
   const filingMonths = inheritanceFilingMonths({ decedentType, foreignAddressHeir: result.foreignAddressHeir });
   const unlistedLimit = data.unlistedLimit;
@@ -198,7 +200,7 @@ export function PaymentInKindCard({
               {data.cappedByPropertyValue && (
                 <div className="flex justify-between text-xs" data-testid="payment-in-kind-property-cap">
                   <span>④ 물납할 수 있는 재산의 가액 (상증령 §75①)</span>
-                  <span className={amountCell}>{formatKRW(r.realEstateSecuritiesValue)}</span>
+                  <span className={amountCell}>{formatKRW(data.allowedLimit)}</span>
                 </div>
               )}
               <div className="flex justify-between text-xs font-semibold text-sky-700 dark:text-sky-300">

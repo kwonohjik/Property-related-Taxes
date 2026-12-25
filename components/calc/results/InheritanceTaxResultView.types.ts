@@ -88,6 +88,8 @@ export interface InheritanceTaxResultViewProps {
   /** 물납 입력 (Step4, §73) — 결정세액 미영향 투영 */
   paymentInKindEnabled?: boolean;
   paymentInKindIneligibleAmount?: string;
+  /** 상속 뒤에 부적당해진 재산(§73③) */
+  paymentInKindLaterIneligibleAmount?: string;
   paymentInKindRequestedAmount?: string;
   /** 물납 신청일(빈칸이면 기한 후 신고일, 그것도 없으면 신고기한) */
   paymentInKindApplicationDate?: string;

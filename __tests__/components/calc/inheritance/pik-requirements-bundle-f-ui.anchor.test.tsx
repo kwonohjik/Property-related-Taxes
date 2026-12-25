@@ -72,6 +72,32 @@ describe("물납 카드", () => {
   });
 });
 
+describe("관리·처분 부적당 재산", () => {
+  const presumed = { presumedItems: [{ id: "p", category: "deposit", amountWithin1Y: 30 * E, amountWithin2Y: 30 * E, verifiedUseAmount: 0 }] };
+  const big = [item("토지", "real_estate_land", 20 * E)];
+  it("상속 뒤 부적당 — 절반 판정에는 넣고, ④ 물납할 수 있는 재산 가액에서는 뺀 금액을 보인다", () => {
+    const t = view(big, "2026-02-20", presumed, { paymentInKindLaterIneligibleAmount: String(5 * E) });
+    expect(t).toContain("부동산·유가증권 > 상속재산 1/22,000,000,000 vs 1,000,000,000");
+    expect(screen.getByTestId("payment-in-kind-property-cap").textContent).toContain("1,500,000,000");
+    expect(screen.getByTestId("payment-in-kind-allowed-limit").textContent).toContain("1,500,000,000");
+  });
+  it("처음부터 부적당 — 절반 판정에서도 뺀 금액을 보인다", () => {
+    const t = view(big, "2026-02-20", presumed, { paymentInKindIneligibleAmount: String(5 * E) });
+    expect(t).toContain("부동산·유가증권 > 상속재산 1/21,500,000,000 vs 1,000,000,000");
+  });
+  it("입력 칸 두 개 — 각각 어디에서 빼는지 적고 따로 저장한다", () => {
+    const set = vi.fn();
+    render(<PaymentInKindInputSection form={{ ...INITIAL_FORM, paymentInKindEnabled: true } as FormState} set={set} />);
+    const t = document.body.textContent ?? "";
+    expect(t).toContain("처음부터 부적당한 재산");
+    expect(t).toContain("절반 판정과 물납 한도에서 모두 뺍니다");
+    expect(t).toContain("상속 뒤에 부적당해진 재산");
+    expect(t).toContain("물납 한도에서만 빼고 절반 판정에서는 빼지 않습니다");
+    fireEvent.change(screen.getByRole("textbox", { name: "상속 뒤에 부적당해진 재산" }), { target: { value: "500000000" } });
+    expect(set).toHaveBeenCalledWith({ paymentInKindLaterIneligibleAmount: expect.stringContaining("500") });
+  });
+});
+
 describe("납부세액 상한", () => {
   it("한도②가 없는 시기에 ①이 납부세액을 넘으면 「납부세액」 줄과 라벨로 보인다", () => {
     const t = view([item("토지", "real_estate_land", 30 * E)], "2015-03-05", { exemptions: [{ ruleId: "inh_public_interest", claimedAmount: 5 * E }] });
