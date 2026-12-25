@@ -382,7 +382,11 @@ export function runSurchargeAndLandSteps(
     expropriation5ho: expropriation5hoStatus(input.reductions, {
       transferDate: input.transferDate,
       acquisitionDates: [expropriationAcquisitionDate(input), expropriationLandAcquisitionDate(input)],
-      enteredTransferPrice: input.transferPriceApportioned ? undefined : (input.totalPropertyTransferPrice ?? input.transferPrice),
+      // `totalPropertyTransferPrice`는 지분 양도(`ownershipRatio < 1`)일 때만 이 물건의 전체 가액이다 — 1세대1주택 단위 카드에는 주택 + 부수토지 합계액이 실린다(`applyOneHouseUnitPrice`).
+      //   단위 역할(`oneHouseUnitRole`)로 가르지 않는다: 함께 양도의 첫 자산 주택은 지분 카드여도 `house`라, 지분 가액과 견주게 된다.
+      enteredTransferPrice: input.transferPriceApportioned
+        ? undefined
+        : (input.ownershipRatio ?? 1) < 1 ? (input.totalPropertyTransferPrice ?? input.transferPrice) : input.transferPrice,
       isUnregistered: input.isUnregistered,
     }),
   });

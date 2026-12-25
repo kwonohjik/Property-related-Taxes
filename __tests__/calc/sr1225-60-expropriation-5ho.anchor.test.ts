@@ -22,6 +22,7 @@ import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { case44RedevelopmentInfo } from "@/__tests__/tax-engine/transfer-tax/redevelopment/_helpers";
 import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
 import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+import { postTransfer } from "./_helpers/redev-one-house-route";
 import { runMulti, runSingle } from "./_helpers/single-multi-route-parity";
 import { withIdentityHousingBuildingStdOnForm } from "../tax-engine/_helpers/mixed-use-identity-std-form";
 
@@ -213,6 +214,12 @@ describe("SR1225-60 — 지분 양도 · 보상액은 물건 전체 양도가액
     expect(mixedOf(a.warnings)).toHaveLength(2); // 카드마다 1건
   });
 
+  it("60% 카드 양도가액 5.4억을 넘는 5.6억도 물건 전체 9억보다 적으므로 두 카드 모두 중과 — 첫 카드의 단위 역할(house)이 비교 기준을 바꾸지 않는다", async () => {
+    const a = await runSplit("560000000");
+    expect(a.properties.map(reasons)).toEqual([[], []]);
+    expect(a.totalTax).toBe(311_029_150);
+  });
+
   it("짝: 전액 9억이면 두 카드 모두 5호 배제 — 단건 100%와 같다", async () => {
     const a = await runSplit("900000000");
     expect(a.properties.map(reasons)).toEqual([["tax_special_exemption"], ["tax_special_exemption"]]);
@@ -230,6 +237,78 @@ describe("SR1225-60 — 지분 양도 · 보상액은 물건 전체 양도가액
     expect([short.totalTax, full.totalTax]).toEqual([143_167_400, 49_514_150]); // 고치기 전 둘 다 49,514,150
     expect((await runMulti([co("500000000")])).totalTax).toBe(short.totalTax);
     expect((await runMulti([co("900000000")])).totalTax).toBe(full.totalTax);
+  });
+});
+
+describe("SR1225-60 — 1세대1주택 단위(주택 카드 9억 + 배율 이내 부수토지 카드 1억, 실제 가액 방식) · 보상액은 주택 카드 자신의 양도가액과 견준다", () => {
+  // 합산 엔진은 단위 카드의 `totalPropertyTransferPrice`를 12억 판정용 합계액(10억)으로 덮는다(`applyOneHouseUnitPrice`) — 보상 비교는 그 값을 읽지 않는다.
+  const comp = (cash?: string): any =>
+    cash ? { transferCause: "public_expropriation", expropriationNoticeDate: "2025-01-02", reductions: [red77(cash, "2025-01-02")] } : {};
+  const HOUSE_LAND = {
+    buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, areaScenario: "same", acquisitionArea: "200", transferArea: "200",
+  };
+  const landCard = (cash?: string, over: any = {}) => ({
+    assetKind: "land", landNature: "appurtenant", acquisitionDate: "2014-05-10", actualSalePrice: "100000000", fixedAcquisitionPrice: "50000000", addressJibun: "토지",
+    regionCode: GANGNAM, areaScenario: "same", acquisitionArea: "50", transferArea: "50", ...comp(cash), ...over,
+  });
+  const unitForm = (house: string, land?: string, houseOver: any = {}, landOver: any = {}) =>
+    addAsset(expropriated("2026-06-10", "2025-01-02", TWO_MORE, { ...HOUSE_LAND, ...comp(house), ...houseOver }), landCard(land, landOver));
+  const mixedOf = (a: any): string[] => a.warnings.filter((x: string) => x.includes("보상이 섞인 주택"));
+  const run = async (f: any) => {
+    expect(gate(f)).toBeNull();
+    const s: any = await runSingle(f);
+    expect(s.status).toBe(200);
+    return s.json.data.aggregated;
+  };
+
+  it.each<[string, string | undefined, any, number]>([
+    ["부수토지 카드에도 §77 1억", "100000000", {}, 135_350_900], // 고치기 전 345,720,900
+    ["부수토지 카드에 §77 없음", undefined, {}, 136_968_699], // 고치기 전 349,916,958
+    ["부수토지 200㎡ — 배율 초과분이 갈라져도 같다", "100000000", { acquisitionArea: "200", transferArea: "200" }, 135_350_900], // 고치기 전 331,718,750
+  ])("주택 카드 보상액 9억(= 주택 양도가액 전액) → 5호 배제 · 혼합 고지 없음 — %s", async (_l, land, landOver, total) => {
+    const a = await run(unitForm("900000000", land, {}, landOver));
+    expect(reasons(a.properties[0])).toEqual(["tax_special_exemption"]);
+    expect(mixedOf(a)).toEqual([]);
+    expect(a.totalTax).toBe(total);
+  });
+
+  it("짝: 주택 카드 보상액 5억(< 9억)이면 중과 그대로 + 확인 필요 1건", async () => {
+    const a = await run(unitForm("500000000", "100000000"));
+    expect(reasons(a.properties[0])).toEqual([]);
+    expect(mixedOf(a)).toHaveLength(1);
+    expect(a.totalTax).toBe(345_720_900);
+  });
+
+  /** 토지를 첫 자산으로 넣은 역방향 단위 — 화면은 ⑧이 막아 본문으로만 닿는다. 주택 카드 정착면적은 본문에 싣는다. */
+  const runReverse = async (house: string, land?: string) => {
+    const f = unitForm(house, land);
+    f.assets.reverse();
+    const body: any = (await runSingle(f)).body;
+    body.companionAssets = body.companionAssets.map((c: any) => ({ ...c, buildingFootprintArea: 100, isUrbanArea: true, appurtenantLandZone: "metropolitan_residential" }));
+    const res = await postTransfer(body);
+    expect(res.status).toBe(200);
+    return res.json.data.aggregated;
+  };
+  it.each<[string, string, string | undefined, string[], number, number]>([
+    ["보상액 9억 · 토지 §77 1억 → 배제", "900000000", "100000000", ["tax_special_exemption"], 0, 135_350_900], // 고치기 전 345,720,900
+    ["보상액 9억 · 토지 §77 없음 → 배제", "900000000", undefined, ["tax_special_exemption"], 0, 136_968_699], // 고치기 전 349,916,958
+    ["짝: 보상액 5억 → 중과 그대로 + 확인 필요", "500000000", "100000000", [], 1, 345_720_900],
+  ])("역방향(첫 자산 = 부수토지) — 주택 먼저 순서와 같은 세액 · %s", async (_l, house, land, expected, notices, total) => {
+    const a = await runReverse(house, land);
+    expect(reasons(a.properties[1])).toEqual(expected);
+    expect(mixedOf(a)).toHaveLength(notices);
+    expect(a.totalTax).toBe(total);
+  });
+
+  it("지분 50% 주택 카드 + 부수토지 카드 — 단위를 만들지 않으므로 보상액은 물건 전체 9억과 견준다(5억 중과 · 9억 배제)", async () => {
+    const make = (cash: string) => {
+      const f = unitForm(cash, "100000000", { ownershipNumerator: "50", ownershipDenominator: "100", ownershipRemainderThirdParty: "yes" });
+      return Object.assign(f, { contractTotalPrice: "550000000", assetSplitMode: "companion" });
+    };
+    const short = await run(make("500000000")); // 지분 양도가액 4.5억보다 크지만 물건 전체 9억보다 적다
+    const full = await run(make("900000000"));
+    expect([reasons(short.properties[0]), mixedOf(short).length, short.totalTax]).toEqual([[], 1, 147_452_000]);
+    expect([reasons(full.properties[0]), mixedOf(full).length, full.totalTax]).toEqual([["tax_special_exemption"], 0, 63_448_750]);
   });
 });
 
