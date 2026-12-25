@@ -128,9 +128,10 @@ export function sellingFactsQuestionScope(form: TransferFormData, opts: SellingF
   const primary = v.assets?.[0];
   if (!primary) return false;
   // SR1225-10 — §155⑳ 카드의 임대 호를 더한다(카드는 뷰가 아니라 원래 폼의 첫 자산 것만 실린다)
-  if (housingPlusRightsAtTransfer(v, primary.assetKind) + cardRentalSurchargeHouseCount(form) < 2) return false;
+  const cardRentalHouses = cardRentalSurchargeHouseCount(form);
+  if (housingPlusRightsAtTransfer(v, primary.assetKind) + cardRentalHouses < 2) return false;
   if (!calcEffectiveIsRegulatedAtTransfer(v)) return false;
-  if (!opts.judgmentMenu && isSurchargeSuppressedForPrimary(v.transferDate, primary, v.houses?.length)) return false;
+  if (!opts.judgmentMenu && isSurchargeSuppressedForPrimary(v.transferDate, primary, (v.houses?.length ?? 0) + cardRentalHouses)) return false;
   return true;
 }
 

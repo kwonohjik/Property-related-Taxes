@@ -230,6 +230,17 @@ const CELLS: Cell[] = [
     mk: () => cardOnly({ sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2017-08-01" } }, {}, "2021-06-01"),
     want: { effectiveHouseCount: 2, surchargeType: "none", exclusionTypes: ["pre_designation_contract"] },
   },
+  {
+    id: "CS-상가 출자",
+    mk: () => cardOnly({}, { acquisitionDate: "2010-06-01", sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2008-01-01" }),
+    want: { effectiveHouseCount: 2, surchargeType: "multi_house_2", exclusionTypes: [], rateStatutory: false },
+  },
+  {
+    id: "CS-원조합원 기존주택",
+    mk: () =>
+      cardOnly({}, { acquisitionDate: "2025-03-01", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2005-01-01" }, "2026-04-01"),
+    want: { effectiveHouseCount: 2, surchargeType: "multi_house_2", exclusionTypes: [], suspended: true },
+  },
   // 한시 유예 — isSurchargeSuspended 비교 칸의 양성 셀(2주택 · 2023-06-01 · ⑳ 없음)
   { id: "G1", mk: () => twoHouse("2023-06-01"), want: { effectiveHouseCount: 2, surchargeType: "multi_house_2", exclusionTypes: [], suspended: true } },
 ];

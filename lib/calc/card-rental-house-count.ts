@@ -31,3 +31,14 @@ export function cardRentalSurchargeHouseCount(
       : parseInt(form.householdHousingCount || "1", 10) === 1;
   return addable ? (exception.rentalUnits?.length ?? 0) : 0;
 }
+
+/**
+ * 양도 주택 취득 경위(`selling-house-origin-scope.ts` — 원조합원 기존주택 취득일 · 상가 출자 원조합원)를 묻고 싣는 「다른 주택」 수 — 명부 행 + 카드 임대 호.
+ * 중과 축의 ⑤ 질문 · ④ 양도 행 · ⑧ 검증 · 한시배제 창 게이트가 함께 쓴다. 두 곳은 명부 행만 센다.
+ *  - 「소득세법 시행령」 §155① 종전주택 취득일 대체(`sellingHousePreviousDateOverride`) — 짝이 될 신규 주택은 명부에서 고른다.
+ *  - 1세대1주택 판정 메뉴 — 중과를 판정하지 않는다.
+ * 분양권·입주권은 세지 않는다 — 다른 주택 없이 권리만 있는 세대에는 이 질문이 열리지 않는다(기존 동작).
+ */
+export function sellingOriginHouseRows(form: Parameters<typeof cardRentalSurchargeHouseCount>[0]): number {
+  return (form.houses?.length ?? 0) + cardRentalSurchargeHouseCount(form);
+}
