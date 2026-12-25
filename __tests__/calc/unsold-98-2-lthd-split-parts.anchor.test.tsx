@@ -187,10 +187,11 @@ describe("SP2-5 배율 초과 부수토지 — 표1 유지", () => {
     expect(r.warnings.filter((w: string) => w.includes(EXCESS_NOTICE))).toHaveLength(1);
     expect(r.unsold982Detail.formulaSteps[0].formula).toContain("384,000,000원 + 배율 초과 부수토지분 표1 162,000,000원 = 장기보유특별공제 546,000,000원");
   });
-  it("1세대1주택 표2 유지 — 값도 고지도 그대로", () => {
+  it("1세대1주택 표2 유지 — 값은 그대로 · 초과분이 표1인 사실은 안내한다", () => {
     const c = { one: true, res: 3, land: jan(16), bld: jan(16), over: excess };
     expect(run(c).longTermHoldingDeduction).toBe(run(c, false).longTermHoldingDeduction);
-    expect(run(c).warnings.some((w: string) => w.includes(EXCESS_NOTICE))).toBe(false);
+    expect(run(c).warnings.filter((w: string) => w.includes(EXCESS_NOTICE))).toHaveLength(1);
+    expect((run(c, false).warnings ?? []).some((w: string) => w.includes(EXCESS_NOTICE))).toBe(false);
   });
   it("1세대1주택 토지 16년·건물 5년 — 이내 토지 과세차익이 0이면 공제가 그대로라 「토지에 §98의2」로 표시하지 않는다", () => {
     const c = { one: true, res: 2, land: jan(16), bld: jan(5), over: excess };
@@ -198,7 +199,8 @@ describe("SP2-5 배율 초과 부수토지 — 표1 유지", () => {
     expect(a.splitDetail.land.taxableGainAfterProration).toBe(0);
     expect([a.longTermHoldingDeduction, a.totalTax]).toEqual([b.longTermHoldingDeduction, b.totalTax]);
     expect(a.unsold982Detail.lthd982Echo.outcome).toBe("one_house_table2_kept");
-    expect(a.warnings.some((w: string) => w.includes(LAND_NOTICE) || w.includes(EXCESS_NOTICE))).toBe(false);
+    expect(a.warnings.some((w: string) => w.includes(LAND_NOTICE))).toBe(false);
+    expect(a.warnings.filter((w: string) => w.includes(EXCESS_NOTICE))).toHaveLength(1);
   });
   it("신고서 코드 — 토지 열에 표1 초과분이 섞이면 비우고 건물 열에만 06", () => {
     const r = run({ land: jan(16), bld: jan(16), over: excess });

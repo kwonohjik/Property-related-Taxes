@@ -88,6 +88,7 @@ export { parseRatesFromMap } from "./transfer-tax-helpers";
 import { calcTax } from "./transfer-tax-rate-calc";
 import { surchargeClauseBeatenByShortTerm } from "./transfer-tax-rate-clause";
 import { unsold98RateNotices } from "./transfer-tax-unsold98-rate-notice";
+import { unsoldExcessLandRateNotice } from "./transfer-reductions/unsold-hybrid-p4";
 import { unregisteredReductionNotice } from "./transfer-tax-reductions-calc";
 import { selfFarmingRuleMissingNotice } from "./transfer-tax-reductions-calc";
 import { resolveRentalArticle89Clause2Gate } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
@@ -672,6 +673,7 @@ function calculateTransferTaxCore(
         singleAssetReductions({ input, parsedRates, taxableGain, longTermHoldingDeduction, basicDeduction, taxBase, splitDetailForRate: splitDetail }, tax)).tax
     : resolveTax({});
   if (splitDetail) splitDetail.partRateBasisApplied = taxResult.partRateBasisApplied; // D1-3 「세율 기산일」 표시 게이트
+  if (rateSpecialActive && taxResult.splitPartDetail?.chosen === "per_asset") warnings.push(unsoldExcessLandRateNotice(incomeDeduction.eligibleId!));
   // §98①1호 — 중과 우선(Q-11 (b)) 또는 기본세율 비교(Q-10 (b)) 고지. 비교값은 같은 경로·같은 과세표준에서 20% 강제만 뺀 산출세액이다.
   warnings.push(...unsold98RateNotices({
     flatRate20Active, taxRateInput, multiHouseSurchargeResult, surchargeSpecialRules: parsedRates.surchargeSpecialRules, flatRateTax: taxResult.calculatedTax,

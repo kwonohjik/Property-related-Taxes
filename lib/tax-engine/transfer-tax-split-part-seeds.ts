@@ -79,8 +79,11 @@ export function buildSplitPartSeeds(
   //    (§104⑤ 후단 「한 필지의 토지가 … 비사업용 토지와 그 외의 토지로 구분되는 경우에는 각각을 별개의 자산으로」).
   const landOnly = input.selfOwns === "land_only";
   if ((input.selfOwns ?? "both") !== "both" && !(landOnly && splitDetail.nonBusinessLandPart)) return null;
-  // 3. 세율 강제 특칙 — 조특법 §98①1호 20% 단일 / P3 특칙(단기세율 배제)은 파트 무관.
-  if (input.forceFlatRate20 || input.suppressShortTermRate) return null;
+  // 3. 세율 강제 특칙 — 조특법 §98①1호 20% 단일은 「§104①에도 불구하고」라 파트 무관.
+  if (input.forceFlatRate20) return null;
+  //    단기세율 배제 특칙(§98의2·§98의3·§98의5·§98의6 기본세율)은 주택과 배율 이내 부수토지의 세율이라 토지·건물 파트가 같은 기본세율이다 — 배율 초과분이 없으면 나눌 이유가 없다.
+  //    배율 초과분이 있으면 그 파트만 자기 세율(§104①8호 등)로 계산한다. 특칙이 배제하는 호(현행 3호 · 2012년 2~7호 · 2009년 2호의2~2호의6)에는 비사업용 토지 호가 없다.
+  if (input.suppressShortTermRate && !splitDetail.nonBusinessLandPart) return null;
   // 4. 부담부증여는 §159 안분이 총액을 override한다(`transfer-tax-api-split.ts`와 동일 사유).
   if (input.transferType === "burdened_gift" || input.acquisitionCause === "burdened_gift") return null;
 
