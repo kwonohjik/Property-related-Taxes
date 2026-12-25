@@ -491,7 +491,7 @@ export function TransferSplitSection({ r, phdApartment }: { r: R; phdApartment?:
   );
 }
 
-export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R; selectedSectionIds?: string[]; codeRows?: { label: string; value: string; note?: string }[] }) {
+export function TransferMultiSection({ r, selectedSectionIds, codeRows, filingNotes = [] }: { r: R; selectedSectionIds?: string[]; codeRows?: { label: string; value: string; note?: string }[]; filingNotes?: string[] }) {
   // form-table(1차 소유)·summary(회귀호환 별칭) 대표 노드 — 둘 다 미포함일 때만 null (단일 렌더, 중복 없음)
   if (
     selectedSectionIds !== undefined &&
@@ -573,6 +573,7 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
 
   // 「계산 상세 주석」 — 신고서 표 안의 ※ 줄(본인 신축 가산세 산식·고지 · 자산별 취득가액 산정 근거)을 모은다(2026-12-18 — 신고서 양식은 항목명·금액만)
   const multiNoteLines = [
+    ...filingNotes, // SR1225-130 — 뷰가 만든 건별 다주택 중과 판정 근거(자산 라벨 포함)
     ...selfViews.flatMap(({ label: l, view }) => [...view.formulaLines, view.notice].map((line) => (l ? `[${l}] ${line}` : line))),
     ...props.flatMap((p, idx) => acqBasisNotesOf(p).map((n) => `[${str(p.propertyLabel) ?? `자산 ${idx + 1}`}] 취득가액 — ${n}`)),
   ];
