@@ -196,30 +196,30 @@ describe("컴패니언 겸용주택 — 상속 피상속인 취득일", () => {
   describe("토지를 상속개시일과 다른 날(2023-10-01) 취득 — 종전 ⑫ 400(「매매」로 지정하라는데 겸용엔 그 칸이 없음)", () => {
     const SEP = { landAcquisitionDate: "2023-10-01", hasSeperateLandAcquisitionDate: true, mixedAcqLandPricePerSqmAtBuildingAcq: "1000000" };
 
-    it("계산된다 — 주택 카드는 주택분 늦은 날(토지 2023-10-01)로 둘 다 70%(§104①2호 괄호) · 상가 토지 50% · 상가 건물은 피상속인 취득일(누진)", async () => {
+    it("계산된다 — 주택 토지 카드 70%(토지 2023-10-01) · 주택 건물 카드는 피상속인 취득일(누진 · SR1225-23, 종전 70% · 88,756,549) · 상가 토지 50% · 상가 건물은 피상속인 취득일(누진)", async () => {
       const { a, card } = await calc({ ...INH, ...SEP, decedentAcquisitionDate: "2000-01-01" });
       expect(card("mu-house-land").appliedRate).toBe(0.7);
-      expect(card("mu-house-bld").appliedRate).toBe(0.7);
+      expect(card("mu-house-bld").rateGroup).toBe("progressive");
       expect(card("mu-comm-land").appliedRate).toBe(0.5);
       expect(card("mu-comm-bld").rateGroup).toBe("progressive");
-      expect(a.totalTax).toBe(88_756_549);
+      expect(a.totalTax).toBe(82_045_238);
     }, 60_000);
 
-    it("긍정 짝 — 피상속인 2023-06-01이면 상가 건물 카드도 단기(40%) · 주택 카드는 늦은 날 기준 70%", async () => {
+    it("긍정 짝 — 피상속인 2023-06-01이면 상가 건물 카드도 단기(40%) · 주택 건물 카드는 60%(SR1225-23, 종전 늦은 날 기준 70% · 89,497,053)", async () => {
       const { a, card } = await calc({ ...INH, ...SEP, decedentAcquisitionDate: "2023-06-01" });
-      expect(card("mu-house-bld").appliedRate).toBe(0.7);
+      expect(card("mu-house-bld").appliedRate).toBe(0.6);
       expect(card("mu-comm-bld").appliedRate).toBe(0.4);
-      // 주택 토지 카드 차손(-35,714,285)이 같은 70% 세율군의 주택 건물 카드 차익과 먼저 통산된다(「소득세법 시행령」 §167의2①).
-      expect(a.totalTax).toBe(89_497_053);
+      // 주택 토지 카드 차손(-35,714,285)은 같은 세율(70%) 카드가 없어 다른 세율 카드에 소득 비율로 안분된다(「소득세법 시행령」 §167의2①2호).
+      expect(a.totalTax).toBe(92_284_538);
     }, 60_000);
 
     it("§77 — 토지 카드는 자기 취득일(2023-10-01)로 불성립, 건물 카드만 감면", async () => {
       const { a } = await calc({ ...INH, ...SEP, decedentAcquisitionDate: "2000-01-01" }, true);
-      // 감면 카드(주택 건물·상가 건물)의 B는 받은 차손을 뺀 53,562,250(위 §77⑨ 사례와 같은 사유 — 종전 112,605,041).
-      // 종전 감면 5,866,193 · 총세액 84,026,974.
-      expect(a.reductionAmount).toBe(2_344_896);
-      // 농특세 floor(2,344,896 × 20%) = 468,979 — 과세 대상 감면세액 합계에 한 번(위 §77⑨ 사례와 같은 사유).
-      expect(a.totalTax).toBe(87_196_142);
+      // SR1225-23 — 주택 건물 카드가 누진이 되어 누진 카드끼리 합산한 세액에서 감면한다(종전 건물 70% · 감면 2,344,896 · 총세액 87,196,142):
+      //   누진 과세표준 226,861,823(차손 통산 · 기본공제 뒤)의 세액 66,267,492 × 감면소득 (4,066,862 + 3,056,791) ÷ 226,861,823.
+      expect(a.reductionAmount).toBe(2_080_855);
+      // 농특세 floor(2,080,855 × 20%) = 416,171 — 과세 대상 감면세액 합계에 한 번(위 §77⑨ 사례와 같은 사유).
+      expect(a.totalTax).toBe(80_172_468);
     }, 60_000);
   });
 });

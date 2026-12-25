@@ -204,7 +204,6 @@ describe("MX-5 세율 특칙 — 주택분은 소득세법 §104①1호 세율",
   };
   const ALL: [string, Any][] = [["unsold_98_3", { ...R983, downPaymentCompletedDate983: D("2009-06-15") }], ["unsold_98_5", R985], ["unsold_98_6", R986]];
   const LAND: [string, string][] = [["보유 1년 이상 2년 미만", "2025-01-01"], ["보유 1년 미만", "2025-09-01"]];
-  const housingClause = (r: Any) => r.total.partRateClauses?.find((c: Any) => c.kind === "housing")?.rateClause;
 
   it.each(LAND)("토지 %s · 건물 2012년 — 단독 = 함께 양도(세 조문 · 배율 초과 유무)", (_n, land) => {
     for (const [id, red] of ALL) {
@@ -222,13 +221,15 @@ describe("MX-5 세율 특칙 — 주택분은 소득세법 §104①1호 세율",
     const s = single({ ...BIG, landAcquisitionDate: D("2025-01-01"), reductions: [R983] });
     expect([s.total.transferTax, s.total.totalPayable]).toEqual([477_821_517, 525_603_668]);
   });
-  it("감면을 고르지 않으면 주택분은 단기세율 그대로 · §98의7은 특칙이 없어 단기세율이다", () => {
+  it("감면을 고르지 않으면 나중에 산 토지는 단기세율 그대로 · §98의7은 특칙이 없어 단기세율이다", () => {
+    // SR1225-23 — 토지를 건물보다 나중에 샀으면 주택분을 토지·건물로 가르고 단기세율은 토지에만 적용한다
+    const split = (r: Any) => ["housing_land", "housing_building"].map((k) => r.total.partRateClauses?.find((c: Any) => c.kind === k)?.rateClause);
     const over = { landAcquisitionDate: D("2025-01-01"), buildingAcquisitionDate: D("2013-02-01") };
     const R987 = { type: "unsold_98_7", contractDate987: D("2012-10-15"), acquisitionPrice987: 200_000_000, isUnsoldAtCutoff987: true, isFirstContract987: true, isNotOccupiedAtContract987: true, isNotRecontract987: true, ...std("987") };
-    expect(housingClause(single(over))).toBe("104-1-2");
+    expect(split(single(over))).toEqual(["104-1-2", "104-1-1"]);
     const s = single({ ...over, reductions: [R987] });
     expect(s.total.incomeDeduction.appliedId).toBe("unsold_98_7");
-    expect(housingClause(s)).toBe("104-1-2");
+    expect(split(s)).toEqual(["104-1-2", "104-1-1"]);
     expect(s.warnings.some((w: string) => w.includes("세율 특칙에 따라"))).toBe(false);
   });
   it("요건 불충족·미등기·보유 2년 이상이면 특칙도 안내도 없다", () => {

@@ -30,9 +30,8 @@ import {
   mixedReductionSurchargeExclusionNotice,
 } from "./transfer-tax-mixed-use-reduction-surcharge";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
-import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
-import { resolveLocalSurchargeAddonRate } from "./data/local-surcharge-rate-history";
-import { buildMixedRateParts } from "./transfer-tax-mixed-use-rate-parts";
+import { MIXED_LATER_LAND_RATE_NOTICE } from "./transfer-tax-mixed-use-rate-parts";
+import { buildMixedRateParts, mixedRateYears, mixedSurchargeAddons } from "./transfer-tax-mixed-use-rate-parts";
 import { surchargeClause } from "./transfer-tax-rate-clause";
 import type { SurchargeRateClause } from "./transfer-tax-rate-clause";
 import { applyMixedAcqModeGainSplits } from "./transfer-tax-mixed-use-acq-mode";
@@ -42,7 +41,6 @@ import {
 } from "./mixed-use-burdened-gift";
 import { computeAmendment } from "./transfer-tax-amendment";
 import type { AmendmentInput } from "./types/transfer-amendment.types";
-import { calculateHoldingPeriod } from "./tax-utils";
 import {
   assertMixedSeparateAcqSupported,
   isMixedUsePerPartAcq,
@@ -229,10 +227,11 @@ function calcMixedUseCore(
     : apportionmentBase;
 
   // ── 법 §104⑦ 다주택 중과 판정 + 감면주택 중과 배제 선판정(NH-09) — `transfer-tax-mixed-use-surcharge-judge.ts` ──
-  const { multiHouseSurcharge, reductionExclusion, sellingStdNotices } = judgeMixedUseMultiHouseSurcharge({
+  const { multiHouseSurcharge, reductionExclusion, sellingStdNotices, sellingStdPrice } = judgeMixedUseMultiHouseSurcharge({
     asset, transferDate, transferPrice, apportionment, derived, rentalResidence,
     rates: { houseCountExclusionRules, regulatedAreaHistory, surchargeSpecialRules },
     exemption: {
+      isOneHouseExempt,
       meetsOneHouseRequirements,
       surchargeDeemedOneHouseBy155,
       surchargeDeemedOneHouseSource,
@@ -241,7 +240,7 @@ function calcMixedUseCore(
       rightDeemingCitedByOldClause1,
     },
   });
-  // 겸용 결과 화면은 판정 echo(`multiHouseSurcharge.warnings`·`exclusionReasons`)를 그리지 않고 `warnings`만 그린다 — 정밀 판정의 「모름·미입력 = 혜택 불성립 + 확인 필요」·
+  // 판정 경고는 결과 화면의 「확인이 필요한 사항」(`warnings`)에 모은다. 판정 카드(SR1225-25)는 여기 합친 문장을 다시 그리지 않는다 — 정밀 판정의 「모름·미입력 = 혜택 불성립 + 확인 필요」·
   // 위기취득 경위(집행기준 104-0-10) 고지가 화면에서 사라지지 않게 여기서 합류한다(중복 제거). `sellingStdNotices`는 기준시가 판정 범위 고지(집행기준 104-167의10-6)다.
   for (const w of [...(multiHouseSurcharge?.warnings ?? []), ...sellingStdNotices]) if (!warnings.includes(w)) warnings.push(w);
 
@@ -527,43 +526,18 @@ function calcMixedUseCore(
   }
 
   // STEP 9: 합산 세액
-  // §104①2·3호 단기세율 판정용 파트 — 주택분(주택+부수토지 **일체**, §104①2호 괄호) 1개 +
+  // §104①2·3호 단기세율 판정용 파트 — 주택분(주택+부수토지, §104①2호 괄호) 1개(토지를 나중에 취득해 세율이 갈리면 토지·건물 2개) +
   // 상가 토지·건물 각 1개. 상가는 §94①1호상 토지·건물이 별개 자산이라 보유기간이 따로 간다.
   //
-  // 주택분 기산은 **토지·건물 중 늦은 취득**(= 짧은 보유)이다 — 부수토지를 나중에 취득하면
-  // 그 시점부터가 「주택과 그 부수토지」의 보유기간이다(선행 계획서 G-3 `max(취득일)` 규칙과 동일).
-  // 「소득세법」 §104②1호 — 상속받은 파트의 세율 보유기간은 피상속인 취득일부터(장특 보유연수는 상속개시일 기산 그대로 — §95④).
-  const landInherited = isInheritedPart(asset, asset.landAcquisitionDate);
-  // 수유자(상속인 아닌 유증·사인증여)는 §104②1호의 「상속받은 자산」이 아니다 — 통산하지 않는다(`resolveRateBasis`와 같은 선).
-  const rateDecedent = asset.nonHeirBequest === true ? undefined : asset.decedentAcquisitionDate;
-  const decedentYears = rateDecedent ? calculateHoldingPeriod(rateDecedent, transferDate).years : 0;
-  const landRateYears = (lthdYears: number) => (landInherited && rateDecedent ? decedentYears : lthdYears);
-  const buildingRateYears = (lthdYears: number) => (rateDecedent ? decedentYears : lthdYears);
-
-  // 「소득세법」 제104조 제7항 가산율 — **주택분 전용**.
-  //
-  // ⚠️ 세율의 술어는 `surchargeApplicable`이다(장특 배제와 **다르다**). 2008 위기취득
-  //    (부칙 §9270호 §14①)은 **세율만** 배제하므로 여기서는 빠지고, 장특 배제는 존속한다.
-  // ⚠️ `resolveSurchargeAddonRate`는 2018-04-01 이전 양도에 **null**을 돌려준다(중과 신설 전).
-  //    ⇒ 두 축을 각각 노출하는 leaf(`isSurchargeApplied` ↔ `isRateSurchargeApplied`)를 그대로 쓴다.
-  //      위 §95② 배제와 **같은 판정 객체**에서 나오므로 「장특은 배제인데 세율은 그대로」가 생길 수 없다.
-  const surchargeAddon =
-    surchargeApplication.isRateSurchargeApplied &&
-    surchargeApplication.effectiveSurchargeType !== "none"
-      ? resolveSurchargeAddonRate(transferDate, surchargeApplication.effectiveSurchargeType, surchargeApplication.reliefHouse) ??
-        undefined
-      : undefined;
-
-  const localSurchargeAddon =
-    surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none"
-      ? resolveLocalSurchargeAddonRate(transferDate, surchargeApplication.effectiveSurchargeType) ?? undefined
-      : undefined;
+  // 주택분 기산은 건물 취득일이다. 부수토지는 토지·건물 중 **늦은 취득일**부터 센다 — 토지를 나중에 취득했으면 단기세율은 토지에만 걸린다(SR1225-23).
+  const { landInherited, landRateYears, buildingRateYears } = mixedRateYears(asset, transferDate);
+  const { surchargeAddon, localSurchargeAddon } = mixedSurchargeAddons(surchargeApplication, transferDate);
 
   // P6(계획서 D-8) — 배율초과 비사업용 토지도 §104⑤2호 파트로 들어가므로 종전의
   // 「중과 세율 가산 미적용」 경고는 더 이상 사실이 아니다. 삭제했다.
   // NH-33 · US-13 — 조특법 §99·§99의3·§98의3~§98의8 주택분 양도소득금액 차감(Q-14 (a)) — 라우터가 주택분 소득을 기초로 차감액을 정한다. 적용·불가 사유 모두 step으로 싣는다.
   const incomeDeduction = resolveMixedIncomeDeduction({
-    asset, transferDate, transferPrice, apportionment, housingIncome: housingPart.incomeAmount, isUnregistered,
+    asset, transferDate, transferPrice, apportionment, housingIncome: housingPart.incomeAmount, isUnregistered, isOneHouseExempt,
     excessLandIncome: mixedHousingExcessLandIncome(nonBusinessLandPart, housingPart),
   });
   // §98의3·5·6·7·8 — 배율 초과 부수토지도 차감 대상에 넣은 사실과 확인 필요(함께 양도 카드도 같은 배열로 받는다)
@@ -579,11 +553,16 @@ function calcMixedUseCore(
   if (rateSpecialNotice && housingPart.incomeAmount > 0) warnings.push(rateSpecialNotice);
   const rateParts = buildMixedRateParts({
     housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart,
-    landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon,
+    landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon, brackets, isUnregistered,
     housingBasicRateOnly: unsold982Detail?.isEligible === true || rateSpecialId !== undefined, // 조특법 §98의2①2호 · §98의3④2호 · §98의5③2호 · §98의6③2호
     // 신고서 ③ — 중과 호는 주택 수 판정이 정한다(가산율은 시기마다 2주택·3주택 값이 달라 호를 못 가른다)
     ...(surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none" ? { surchargeClause: surchargeClause(surchargeApplication.effectiveSurchargeType) as SurchargeRateClause, surchargeRelief: surchargeApplication.reliefHouse === "yes" } : {}),
   });
+  const housingRatePartsSplit = rateParts?.some((p) => p.kind === "housing_land") === true;
+  if (housingRatePartsSplit) {
+    warnings.push(MIXED_LATER_LAND_RATE_NOTICE);
+    lthdSpecialNotices.push(MIXED_LATER_LAND_RATE_NOTICE); // 함께 양도 카드가 같은 배열로 받는다
+  }
   // §103① — 연 한도에서 같은 해 다른 양도에 쓴 공제를 뺀 나머지만 공제한다(단건 `calcBasicDeduction`과 같은 규칙).
   const priorBasicDeduction = asset.annualBasicDeductionUsed ?? 0;
   const longResidence = judgeMixedLongResidence({
@@ -679,6 +658,7 @@ function calcMixedUseCore(
     // 함께 양도 파트 카드는 서브엔진 `warnings`를 버린다 — ⑳·0061 고지를 판정 뒤 문형 그대로 넘긴다(D-72).
     ...(rentalResidence ? { rentalResidenceNotices: [...rentalResidence.notices, ...(mergeRentalNotice ? [mergeRentalNotice] : [])] } : {}),
     ...(lthdSpecialNotices.length > 0 ? { lthdSpecialNotices } : {}),
+    ...(housingRatePartsSplit ? { housingRatePartsSplit } : {}),
     commercialPart,
     nonBusinessLandPart,
     total,
@@ -688,6 +668,7 @@ function calcMixedUseCore(
     warnings,
     // §104⑦ 판정 echo — 세율·장특 배제와 결과 카드 표시가 **같은 값**을 보게 한다.
     multiHouseSurcharge,
+    ...(sellingStdPrice !== undefined ? { surchargeSellingStd: { price: sellingStdPrice, notices: sellingStdNotices } } : {}), // SR1225-22
     // §89①3호 주택수 제외 echo (D4-02) — 근거 카드가 조문을 표시할 수 있게 한다.
     new994Detail: mixedNew994Detail,
     unsold989Detail: mixedUnsold989Detail,
@@ -747,11 +728,3 @@ import {
   buildTotalStep,
   buildPartialUsageChangeMeta,
 } from "./transfer-tax-mixed-use-steps";
-
-/** 상속개시일(`buildingAcquisitionDate`)과 같은 날 취득한 파트인가 — 피상속인 취득일은 그 파트에만 쓴다(다른 날 취득한 토지는 원인을 모른다). */
-function isInheritedPart(asset: MixedUseAssetInput, partAcquisitionDate: Date): boolean {
-  return (
-    asset.decedentAcquisitionDate !== undefined &&
-    partAcquisitionDate.getTime() === asset.buildingAcquisitionDate.getTime()
-  );
-}

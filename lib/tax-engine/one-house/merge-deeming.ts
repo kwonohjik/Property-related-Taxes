@@ -220,6 +220,20 @@ export function resolveDeemedOneHouseBy155(
 }
 
 /**
+ * SR1225-04 — §155① 의제가 신규 주택의 **권리 취득 타이밍**(영 §156의2③·④, §156의3②·③)으로 섰으면 그 조문, 아니면 `undefined`.
+ * 중과 배제 사유의 근거 표시와 「15호는 그 조문을 직접 인용하지 않는다」 확인 필요 고지(`multi-house-surcharge-deemed-exclusion.ts`)에만 쓴다.
+ */
+export function temporaryTwoHouseRightClause(
+  basis: DeemedOneHouseBasis | undefined,
+  input: DeemedOneHouseReqInput,
+  oneHouseRules: OneHouseSpecialRulesData | undefined,
+): string | undefined {
+  const rule = oneHouseRules?.temporary_two_house;
+  if (basis !== "temporary_two_house" || !rule || !input.temporaryTwoHouse) return undefined;
+  return evaluateTemporaryTwoHouseTiming(input, rule).origin.viaTimingClause;
+}
+
+/**
  * §155④(동거봉양)·⑤(혼인) 1세대1주택 **의제 성립** 여부 — §154① 충족은 **보지 않는다**.
  *
  * 비과세 E-3.5(`checkExemption`)와 중과 배제(영 §167의10①15호 ① 요소)가 함께 쓰는 정본이다.

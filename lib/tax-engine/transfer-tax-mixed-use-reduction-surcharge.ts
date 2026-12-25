@@ -20,8 +20,11 @@
  * ## 고가주택 판정 가액 — 겸용 §89①3호 판정(`buildHousingPart` `highValueJudgmentBase ?? highValueBase`)과 같은 소스
  *
  * 조특법 §99①·§99의3① 단서가 가리키는 고가주택은 소득세법 §89①3호의 개념이고, 겸용의 판정 가액은 소령 §156②다.
- * - 주택 연면적 > 주택 외 연면적(소령 §154③ 본문): 건물 전부를 주택으로 보므로 **겸용 전체 양도가액**(공유지분이면 물건 전체)
- * - 그 밖(§154③ 단서): **주택분 양도가액**(공유지분이면 물건 전체 기준 주택분 `wholeHousingTransferPrice`)
+ * - 1세대1주택 비과세가 적용되고 주택 연면적 > 주택 외 연면적(소령 §154③ 본문): 건물 전부를 주택으로 보므로 **겸용 전체 양도가액**(공유지분이면 물건 전체)
+ * - 그 밖(비과세가 아니거나 §154③ 단서): **주택분 양도가액**(공유지분이면 물건 전체 기준 주택분 `wholeHousingTransferPrice`)
+ *
+ * SR1225-03(결정 Q-2) — 주택 외 부분까지 더해 고가주택을 판정하는 것은 1세대1주택 비과세에 한한다(서일46014-11115 · 서면4팀-1408 · 서면4팀-1412 ·
+ * 양도소득세 집행기준 89-156-3). 고가주택을 감면에서 빼는 것은 최초 계약 2003.1.1. 이후분이고, 그 여부는 감면 판정(라우터)이 계약일로 가른다.
  * 코드: `transfer-tax-mixed-use.ts`의 `wholeBuildingPrice`(L-10)와 `transfer-tax-mixed-use-helpers.ts`의 `highValueBase`.
  *
  * 감면 불성립(고가·기간 밖 등)이면 소령 §167의3①5호 «감면되는 주택»이 아니므로 중과도 배제하지 않는다 —
@@ -47,8 +50,10 @@ export function mixedHighValueJudgmentPrice(
   asset: Pick<MixedUseAssetInput, "residentialFloorArea" | "nonResidentialFloorArea" | "totalPropertyTransferPrice">,
   transferPrice: number,
   apportionment: Pick<MixedUseApportionment, "wholeHousingTransferPrice" | "housingTransferPrice">,
+  /** 양도 주택이 1세대1주택 비과세 요건을 갖췄는가 — `transfer-tax-mixed-use.ts`의 건물 전체 의제와 같은 값(SR1225-03) */
+  isOneHouseExempt: boolean,
 ): number {
-  const wholeBuildingDeemedHouse = asset.residentialFloorArea > asset.nonResidentialFloorArea;
+  const wholeBuildingDeemedHouse = isOneHouseExempt && asset.residentialFloorArea > asset.nonResidentialFloorArea;
   return wholeBuildingDeemedHouse
     ? (asset.totalPropertyTransferPrice ?? transferPrice)
     : (apportionment.wholeHousingTransferPrice ?? apportionment.housingTransferPrice);
@@ -60,6 +65,7 @@ export function resolveMixedReductionSurchargeExclusion(
   transferDate: Date,
   transferPrice: number,
   apportionment: MixedUseApportionment,
+  isOneHouseExempt: boolean,
 ): MixedReductionSurchargeExclusion {
   // US-07 — 상속·증여로 받은 주택은 §98 시리즈 «감면되는 주택»이 아니다. 단건은 진입부(`stripUnsold98GatedReductions`)가 걷어 내지만
   //   겸용은 `calculateTransferTax`를 거치지 않으므로 여기서 같은 leaf로 거른다(리뷰 게이트 N-1 실측: 증여 겸용 + §98의3 → 중과 배제).
@@ -73,7 +79,7 @@ export function resolveMixedReductionSurchargeExclusion(
     acquisitionDate: asset.buildingAcquisitionDate,
     assetContractDate: asset.assetContractDate,
     transferPrice,
-    totalPropertyTransferPrice: mixedHighValueJudgmentPrice(asset, transferPrice, apportionment),
+    totalPropertyTransferPrice: mixedHighValueJudgmentPrice(asset, transferPrice, apportionment, isOneHouseExempt),
     // 조특법 §129② — 미등기면 «감면되는 주택»이 아니다(단건 STEP 0.45와 같은 게이트 · NH-58)
     isUnregistered: asset.isUnregistered,
     // 취득 원인 게이트 — 상속·증여(지분 포함)로 받은 주택은 §99·§99의3 «감면되는 주택»이 아니다(단건 STEP 0.45와 같은 값 · L1c).

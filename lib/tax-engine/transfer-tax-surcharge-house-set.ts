@@ -11,6 +11,7 @@ import {
   resolveDeemedOneHouseBy155,
   presaleRightStartDate,
 } from "./transfer-tax-helpers";
+import { temporaryTwoHouseRightClause } from "./one-house/merge-deeming";
 import { resolveArticle89Clause2 } from "./transfer-tax-89-2-exclusion";
 import { clause2BlocksSurchargeDeeming, clause2SurchargeDeemed } from "./transfer-tax-89-2-consequences";
 import {
@@ -133,8 +134,10 @@ export function resolveSurchargeDeemedOneHouseDetail(
   // ②③ 상속 제외 뒤 ⑦(농어촌)·⑥·⑧이 겹친 2중첩은 해석 미확보 확인 필요를 단다(#16 — `overlap-notice.ts`).
   const restsOnInherited = inheritedExcluded > 0;
   if (deemed) {
+    const rightClause = temporaryTwoHouseRightClause(deemed, judgedInput, parsedRates.oneHouseSpecialRules); // SR1225-04
     return {
       basis: deemed,
+      ...(rightClause ? { source: rightClause } : {}),
       ...(restsOnInherited && deemed === "rural_house" ? { restsOnInheritedExclusion: true } : {}),
       // SR1225-61 — 상속주택을 뺀 1주택 + 배우자 1주택 위에 선 혼인 의제
       ...(restsOnInherited && deemed === "marriage_merge" ? { mergeRestsOnInheritedExclusion: true } : {}),

@@ -114,11 +114,17 @@ export function buildMixedUsePartCards(
   onNblDeemNotices?: (notices: string[]) => void,
   /** §155⑳·0061 고지(`rentalResidenceNotices`) — 판정 뒤 문형이다(D-72). 서브엔진 `warnings`는 버려지므로 호출부가 결과 `warnings`에 싣는다. */
   onRentalNotices?: (notices: string[]) => void,
+  /** SR1225-22 — 서브엔진이 중과 판정에 쓴 양도 주택 기준시가. 호출부가 카드 명부 양도 행에 싣는다(`mixed-use-roster-facts.ts`). */
+  onSellingStd?: (price: number) => void,
 ): TransferTaxItemInput[] {
   const r = calcMixedUseTransferTax(partTransferPrice, transferDate, mixedAsset, rates);
   if (r.burdenedGift) onBgDetail?.(r.burdenedGift);
   if (r.nonBusinessLandPart) onNblDeemNotices?.(mixedNblDeemNotices(mixedAsset, transferDate));
   if (r.lthdSpecialNotices) onNblDeemNotices?.(r.lthdSpecialNotices); // 조특법 §97의3·§97의4·§98의2 주택분 장특 특례 고지 — 같은 sink(자산명 접두)
+  if (r.surchargeSellingStd) {
+    onSellingStd?.(r.surchargeSellingStd.price);
+    if (r.surchargeSellingStd.notices.length > 0) onNblDeemNotices?.(r.surchargeSellingStd.notices); // 소형·지방 저가주택 기준시가 범위 고지(SR1225-22)
+  }
   if (r.rentalResidenceNotices) onRentalNotices?.(r.rentalResidenceNotices);
   /**
    * 2022.1.1. 전 양도는 엔진이 전부 0인 거부 결과를 낸다. 단건은 그 결과를 그대로 보여 주지만 여기서는 0인 파트 카드가 합산에 섞여
@@ -504,10 +510,13 @@ export function buildMixedUsePartCards(
   ];
 
   /**
-   * 「소득세법」 §104①2호 괄호 — 주택과 그 부수토지는 **늦은 취득일 하나**로 세율을 판정한다(조심 2024인3140).
-   * 주택 카드는 장특을 파트별로 계산하려고 취득일을 따로 가지므로, 세율 기산일만 주택 카드들의 §104② 기산일 중
-   * 늦은 날로 맞춘다 — 단건 겸용 `rateParts` 주택분(`Math.min` 보유연수)과 같은 규칙. 종전엔 카드마다 자기 취득일로
-   * 판정해 토지 2015·건물 2023-09 매매에서 토지 카드가 누진(정답 70%)이었다. §154③ 본문으로 주택이 된 상가 카드는 같은 토지·건물
+   * 「소득세법」 §104①2호 괄호 — 토지를 **먼저** 산 겸용은 주택을 취득하기 전의 토지 보유기간을 세지 않는다(조심 2024인3140 — 토지를 먼저 산
+   * 사안이다). 주택 카드는 장특을 파트별로 계산하려고 취득일을 따로 가지므로, 세율 기산일만 주택 카드들의 §104② 기산일 중
+   * 늦은 날로 맞춘다 — 단건 겸용 `rateParts`와 같은 규칙. 종전엔 카드마다 자기 취득일로 판정해 토지 2015·건물 2023-09 매매에서
+   * 토지 카드가 누진(정답 70%)이었다.
+   * SR1225-23(결정 Q-11) — 토지를 **나중에** 사 토지에만 단기세율이 걸리면 건물 카드에는 싣지 않는다(건물은 건물 취득일부터 센다). 위 심판례는
+   * 토지의 짧은 보유기간을 건물로 옮기는 근거가 아니다. 가를지는 서브엔진이 정한 echo(`housingRatePartsSplit`)를 읽는다 — 여기서 다시 판정하지 않는다.
+   * §154③ 본문으로 주택이 된 상가 카드는 같은 토지·건물
    * 날짜라 최댓값을 바꾸지 않고, 그 카드에는 이 날짜를 싣지 않는다(아래 `nonHousingForRate`).
    */
   const housingDates = cards
@@ -575,7 +584,9 @@ export function buildMixedUsePartCards(
     const laterStart =
       c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingLand}#`) && buildingStart > resolveBaseHoldingStartDate(c);
     const exemptionStart = laterStart ? { exemptionHoldingStartDate: buildingStart } : {};
-    return { ...c, ...rateBasis, ...rental97Card(c, true), ...exemptionStart, ...laterLandOwnStart(c) };
+    // SR1225-23 — 서브엔진이 토지·건물 세율을 갈랐으면 건물 카드는 건물 취득일부터 센다.
+    const cardRateBasis = r.housingRatePartsSplit && c === buildingCard ? {} : rateBasis;
+    return { ...c, ...cardRateBasis, ...rental97Card(c, true), ...exemptionStart, ...laterLandOwnStart(c) };
   });
 }
 
@@ -612,6 +623,8 @@ export function buildMixedUseCompanionItems(
     onMixedBgDetail?: (assetId: string, breakdown: MixedUseBurdenedGiftBreakdown) => void;
     /** 배율 초과분 수용 의제·유예 고지 수집(NBL2611-C5) — `bundled-route.ts`가 결과 `warnings`에 싣는다. */
     onNblNotices?: (notices: string[]) => void;
+    /** SR1225-22 — 중과 판정에 쓴 양도 주택 기준시가 수집(자산 id 키) */
+    onMixedSellingStd?: (assetId: string, price: number) => void;
     /**
      * §155⑳ 거주주택 · §155④⑤ 합가 상대 쪽 임대 — 선언을 받는 주 자산만 넘긴다(`route.ts`와 같은 `engineInput`).
      * 상가 카드의 주택 취급(§154③ 본문)이 이 판정을 본다. 근거 문장은 서브엔진 `warnings`가 버려지므로 `onNotices`로 돌려준다.
@@ -655,6 +668,7 @@ export function buildMixedUseCompanionItems(
     regionInDesignatedDistrict: g.regionInDesignatedDistrict,
     oneHouseExemptionProviso: g.oneHouseExemptionProviso,
     temporaryTwoHouse: g.temporaryTwoHouse,
+    rightThreeYearException: g.rightThreeYearException, // SR1225-04
     // §155의3 상생임대 (P5-c) — primary와 같은 폼-전역 값을 상속한다.
     winWinRentalHouse: g.winWinRentalHouse,
     /**
@@ -729,5 +743,6 @@ export function buildMixedUseCompanionItems(
     // 묶음에는 겸용이 둘 이상일 수 있어 어느 자산의 고지인지 `[자산명]` 접두로 밝힌다(0061 고지와 같은 규약).
     asset.onNblNotices ? (n) => asset.onNblNotices!(n.map((t) => (asset.assetLabel ? `[${asset.assetLabel}] ${t}` : t))) : undefined,
     asset.rentalResidence?.onNotices,
+    asset.onMixedSellingStd ? (price) => asset.onMixedSellingStd!(asset.assetId, price) : undefined,
   );
 }

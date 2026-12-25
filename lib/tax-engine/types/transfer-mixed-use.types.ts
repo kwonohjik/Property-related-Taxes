@@ -419,6 +419,11 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
    */
   temporaryTwoHouse?: TransferTaxInput["temporaryTwoHouse"];
   /**
+   * SR1225-04 — 권리 취득 3년 경과 예외 선언(영 §156의2④ · 시행규칙 §75①). **폼-전역** 값이라 route가 주입한다(완성일은 Date 변환본).
+   * 신규 주택이 승계 입주권 등 권리로 완공된 주택이면 위 `temporaryTwoHouse`의 의제가 이 선언으로 갈린다.
+   */
+  rightThreeYearException?: TransferTaxInput["rightThreeYearException"];
+  /**
    * 1세대 여부 — **폼-전역** 값(route 주입). §155 의제(①·④⑤)를 비과세 주택 수 축에 반영할 때
    * 정본 `resolveDeemedOneHouseBy155`가 첫 게이트로 본다(OH-09). `multiHouse`(명부가 있을 때만 조립)에
    * 같은 값이 있지만, 비과세 축은 명부 유무와 무관하게 판정해야 하므로 자산-수준으로 따로 받는다.
@@ -1134,10 +1139,16 @@ export interface MixedUseNonBusinessLandPart {
   };
 }
 
+/**
+ * 겸용 세율 파트 — 주택분은 보통 `housing` 하나다. 토지를 건물보다 나중에 취득해 토지에만 단기세율이 걸리고 두 파트의 확정 세율이 다르면
+ * `housing_land` · `housing_building` 둘로 갈린다(SR1225-23 · `transfer-tax-mixed-use-rate-parts.ts`). 두 형태가 함께 나오지는 않는다.
+ */
+export type MixedUseRatePartKind = "housing" | "housing_land" | "housing_building" | "commercial_land" | "commercial_building" | "non_business_land";
+
 /** 합산 세액 */
 /** 겸용 파트별 적용 호 — 신고서 ③ 세율구분 코드 표시 전용 echo(`mixedPartRateClauses`). 세액 무영향. */
 export interface MixedUsePartRateClause {
-  kind: "housing" | "commercial_land" | "commercial_building" | "non_business_land";
+  kind: MixedUseRatePartKind;
   /** 그 파트에 적용된 §104 호. 주택 중과 파트인데 중과 판정 호가 없으면 undefined(빈 칸). */
   rateClause?: import("../transfer-tax-rate-clause").RateClause;
   /** §104⑦ 후단에서 단기세율이 이긴 주택 중과 파트의 중과 후보 호 */
@@ -1156,8 +1167,8 @@ export interface MixedUseTotalTax {
    * 파트 소득금액(`housingPart.incomeAmount` 등)은 통산 **전** 값이고, `aggregateIncome`은 통산 후 합이다.
    */
   partLossOffset?: {
-    from: "housing" | "commercial_land" | "commercial_building" | "non_business_land";
-    to: "housing" | "commercial_land" | "commercial_building" | "non_business_land";
+    from: MixedUseRatePartKind;
+    to: MixedUseRatePartKind;
     amount: number;
     scope: "same_group" | "other_group";
   }[];
@@ -1207,7 +1218,7 @@ export interface MixedUseTotalTax {
    *   shortTermRate·shortTermClause — 보유 2년 미만 단기세율 후보(채택 여부와 무관) · addon — 가산율(§104⑦·§104①8호)
    */
   clause2Terms?: {
-    kinds: ("housing" | "commercial_land" | "commercial_building" | "non_business_land")[];
+    kinds: MixedUseRatePartKind[];
     taxBase: number;
     tax: number;
     applied: "progressive" | "short_term" | "surcharge";
@@ -1439,6 +1450,13 @@ export interface MixedUseGainBreakdown {
    * (계산-표시 drift 차단 — `feedback_engine_result_display_drift`).
    */
   multiHouseSurcharge?: MultiHouseSurchargeResult;
+  /**
+   * SR1225-22 — 중과 판정이 명부 양도 행에 쓴 «양도 당시 기준시가»(집행기준 104-167의10-6 — 건물 전체 또는 주택분)와 그 범위 고지.
+   * 함께 양도 파트 카드가 자기 명부 양도 행에 같은 값을 싣는다(`mixed-use-roster-facts.ts`).
+   */
+  surchargeSellingStd?: { price: number; notices: string[] };
+  /** SR1225-23 — 주택분을 토지·건물 세율 파트로 갈랐다. 함께 양도 파트 카드는 이 echo가 있을 때만 건물 카드의 세율 기산일을 건물 취득일로 둔다. */
+  housingRatePartsSplit?: true;
 
   /**
    * 🔴 §95② 장기보유특별공제 **배제 판정 echo** — 표시가 계산을 **재도출하지 않게** 한다.

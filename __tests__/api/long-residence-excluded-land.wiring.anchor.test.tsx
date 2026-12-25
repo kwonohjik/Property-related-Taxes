@@ -394,13 +394,15 @@ describe("겸용주택 — 주택 부수토지를 나중에 취득했거나 증�
     expect([two.longResidenceBasicDeduction, two.taxBase, two.calculatedTax]).toEqual([one.longResidenceDeduction.amount, one.total.taxBase, one.total.transferTax]);
     for (const r of [one, two]) expect(notices(r).map((n) => [n.id, n.text.includes(UNTOUCHED)])).toEqual([["basic_deduction_applied", true]]);
   });
-  it("상가 건물 차손을 통산하면 남은 주택분 소득의 건물 몫까지만 뺀다", async () => {
-    // 주택분 133,999,999(토지 116,666,666 + 건물 17,333,333) · 상가 토지 50,000,000 · 상가 건물 △133,333,324(소득 비율로 안분)
-    // 주택분 133,999,999 − 97,101,442 = 36,898,557, 그중 토지 32,125,609 → 건물 4,772,948. 과세표준 50,666,675 − 2,500,000 − 4,772,948
+  it("상가 건물 차손이 주택 건물 소득을 모두 없애면 더 뺄 주택 소득이 없다", async () => {
+    // SR1225-23 — 주택 토지(보유 2년 미만 60%)와 건물(누진)은 세율이 다르다. 상가 건물 △133,333,324는 같은 누진인 주택 건물 17,333,333부터 없애고(영 §167의2①1호)
+    // 나머지 △115,999,991을 주택 토지 116,666,666 · 상가 토지 50,000,000에 안분한다 → 35,466,672 · 15,200,003.
+    // (35,466,672 − 2,500,000) × 60% + 15,200,003 × 40% = 25,860,004. 남은 주택 소득은 비과세 보유요건을 채우지 못한 토지뿐이다
     const f = mixed("1800000000", { ...LAND_LATER, fixedAcquisitionPrice: "900000000", landAcquisitionPrice: "500000000", buildingAcquisitionPrice: "400000000" });
     const [one, two] = [await single(f), await single(bundled(f))];
-    expect([one.longResidenceDeduction.amount, one.total.taxBase]).toEqual([4_772_948, 43_393_727]);
-    expect([two.longResidenceBasicDeduction, two.taxBase]).toEqual([4_772_948, 43_393_727]);
+    expect([one.longResidenceDeduction, one.total.taxBase, one.total.transferTax]).toEqual([{ applied: false, reasons: ["later_land"] }, 48_166_675, 25_860_004]);
+    expect([two.longResidenceBasicDeduction, two.taxBase, two.calculatedTax]).toEqual([undefined, 48_166_675, 25_860_004]);
+    expect(notices(two)).toEqual(notices(one));
   });
   it.each([
     ["33억 — 전체 가액 30억 초과", "3300000000", "1500000000", "1500000000", "1000000", OK, "물건 전체 양도가액이 30억원을 넘습니다"],
@@ -441,20 +443,24 @@ describe("겸용주택 — 주택 부수토지를 나중에 취득했거나 증�
   it("나중에 취득한 토지의 차손이 주택 건물 소득보다 크면 주택분 소득이 없다 — 초과분도 없다(다른 자산의 이익을 함께 양도)", async () => {
     // 주택 건물 19,348,837
     // 토지 7.0억 취득: 주택 토지 △17,906,977 → 주택분 1,441,860까지만 / 7.1억: △24,906,977 → 주택분 △5,558,140이라 없다
-    for (const [land, excess, tax] of [["700000000", 1_441_860, 328_545_136], ["710000000", 0, 323_826_268]] as const) {
+    // SR1225-23 — 건물은 누진이라 토지 차손(60%)은 분양권 200,000,000(60%)에서 먼저 빠지고, 상가 토지 차손(40%)은 남은 이익에 안분된다.
+    //   7.0억: (180,336,601 − 2,500,000) × 60% + (19,162,203 + 588,454,693 − 1,441,860) × 42% − 35,940,000
+    //   7.1억: (172,723,063 − 2,500,000) × 60% + (19,086,942 + 586,143,492) × 42% − 35,940,000
+    for (const [land, excess, tax] of [["700000000", 1_441_860, 325_355_475], ["710000000", 0, 320_390_619]] as const) {
       const f = mixed("2900000000", { ...LAND_LATER, mixedTransferCommercialBuildingPrice: "400000000", landAcquisitionPrice: land, buildingAcquisitionPrice: "500000000", fixedAcquisitionPrice: String(Number(land) + 500_000_000) });
       const one = await single(f);
       expect([housingBuildingIncome(one), one.housingPart.incomeAmount], land).toEqual([19_348_837, land === "700000000" ? 1_441_860 : -5_558_140]);
+      expect(one.total.longResidenceBasicDeduction ?? 0, land).toBe(excess); // 단건도 토지 차손을 합친 주택분 소득까지만
       const two = await single(withRight(f));
       expect([two.longResidenceBasicDeduction ?? 0, ...taxOf(two)], land).toEqual([excess, G + excess, tax]);
       if (excess === 0) expect([notices(one), notices(two)]).toEqual([[], []]);
     }
   });
   it("주택 건물 차손이 나중에 취득한 토지의 이익보다 커서 단건이 판정하지 않는 물건은 함께 양도에도 사유를 싣지 않는다", async () => {
-    // 주택 토지 62,222,221 − 주택 건물 차손 77,569,444 < 0. 분양권 200,000,000과 함께 통산하면 토지에 43,815,913이 남는다
+    // 주택 토지 62,222,221 − 주택 건물 차손 77,569,444 < 0. 주택 건물(누진)의 차손은 같은 누진인 상가 건물에서 모두 빠져 토지 소득이 그대로 남는다(SR1225-23)
     const f = mixed("2400000000", { ...LAND_LATER, mixedAcqHousingBuildingStdPrice: "1000000000", landAcquisitionPrice: "800000000", buildingAcquisitionPrice: "1450000000", fixedAcquisitionPrice: "2250000000" });
     const [one, two] = [await single(f), await single(withRight(f))];
-    expect([one.housingPart.incomeAmount, two.properties.find((p: J) => p.propertyLabel.includes("주택 부수토지")).incomeAfterOffset]).toEqual([-15_347_223, 43_815_913]);
+    expect([one.housingPart.incomeAmount, two.properties.find((p: J) => p.propertyLabel.includes("주택 부수토지")).incomeAfterOffset]).toEqual([-15_347_223, 62_222_221]);
     expect([notices(one), notices(two), two.basicDeduction]).toEqual([[], [], G]);
   });
   it("전체 12억 이하 — 함께 양도해도 과세되는 토지에서 빼지 않고, 묻지 않은 요건을 적지 않는다", async () => {
@@ -518,18 +524,19 @@ describe("겸용주택 — 주택 부수토지를 나중에 취득했거나 증�
       ...LAND_LATER, mixedAcqHousingBuildingStdPrice: std, landAcquisitionPrice: String(land), buildingAcquisitionPrice: String(building), fixedAcquisitionPrice: String(land + building),
     });
     // 24억, 토지만 나중에 취득 — 첫 지분의 주택분 소득이 1원에서 0원이 되어도 그 건물 차손 △114,007,936은 남는다(둘째 지분 건물 16,662,699)
-    // 통산 뒤 60% 자산 124,245,509 − 2,500,000 = 121,745,509 × 60% + 40% 자산 76,515,830 × 40%
-    for (const [land, tax] of [[563_151_925, 103_653_637], [563_151_926, 103_653_636]]) {
+    // SR1225-23 — 건물 차손 △114,007,936 · △193,650,793(누진)은 누진 이익 16,662,699 · 34,444,445를 없애고 나머지 △256,551,585를 60% · 40% 자산에 안분한다
+    // 통산 뒤 60% 자산 140,532,937 − 2,500,000 = 138,032,937 × 60% + 40% 자산 60,228,402 × 40%
+    for (const [land, tax] of [[563_151_925, 106_911_122], [563_151_926, 106_911_121]]) {
       const x = await single(shares("2400000000", landLater("100000000", land, 2_600_000_000), landLater("100000000", 300_000_000, 900_000_000)));
       expect(housingOf(x), String(land)).toEqual([677_159_862 - land, -114_007_936, 206_111_110, 16_662_699]);
       expect([x.longResidenceBasicDeduction, ...taxOf(x)], String(land)).toEqual([undefined, G, tax]);
     }
     // 20.4억, 둘째 지분은 토지 차손이 건물 소득과 맞먹는다 — 1원에서 0원이 되어도 두 지분의 건물에서 합친 소득(12,673,203 + 12,901,961 − 토지 차손)까지 뺀다
-    // 통산 뒤 60% 자산 20,433,025 − 2,500,000 − 12,673,204 = 5,259,821 × 60% + 상가 건물 8,821,879 × 6%
+    // SR1225-23 — 건물은 모두 누진이다. 통산 뒤 누진 자산 29,254,904 − 2,500,000 − 12,673,204 = 14,081,700 × 15% − 1,260,000
     for (const [land, loss] of [[792_418_299, 12_901_960], [792_418_300, 12_901_961]]) {
       const x = await single(shares("2040000000", landLater("50000000", 730_000_000, 660_000_000), landLater("50000000", land, 640_000_000)));
       expect(housingOf(x), String(land)).toEqual([8_944_444, 12_673_203, -loss, 12_901_961]);
-      expect([x.longResidenceBasicDeduction, ...taxOf(x)], String(land)).toEqual([25_575_164 - loss, G + 25_575_164 - loss, 3_685_204]);
+      expect([x.longResidenceBasicDeduction, ...taxOf(x)], String(land)).toEqual([25_575_164 - loss, G + 25_575_164 - loss, 852_255]);
     }
   });
   it("대조 — 같은 날 취득한 겸용은 종전대로 뺀다", async () => {
