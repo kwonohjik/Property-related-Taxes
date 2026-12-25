@@ -22,14 +22,12 @@ interface SplitUnit {
   dates: { own: Date; inherited: Date };
 }
 
-/** 토지 · 건물 — 둘 다 본인 소유인 별개취득 자산만(§77 5B와 같은 게이트). 배율 초과 부수토지는 토지다. */
+/** 토지 · 건물 — 둘 다 본인 소유인 별개취득 자산만(§77 5B와 같은 게이트 · 배율 초과 부수토지는 토지다). */
 function splitUnitsOf(input: TransferTaxInput, splitDetail: SplitGainResult | undefined): [land: SplitUnit, building: SplitUnit] | undefined {
   const parts = buildPublicExpropriationParts(input, splitDetail);
   if (!parts || !input.landAcquisitionDate) return undefined;
-  const excess = splitDetail?.nonBusinessLandPart;
-  const excessIncome = excess ? (excess.taxableGainAfterProration ?? excess.gain) - excess.longTermDeduction : 0;
   return [
-    { name: "토지분", keys: ["land", "non_business_land"], income: parts.land.income + excessIncome, dates: { own: input.landAcquisitionDate, inherited: parts.land.acquisitionDate } },
+    { name: "토지분", keys: ["land", "non_business_land"], income: parts.land.income, dates: { own: input.landAcquisitionDate, inherited: parts.land.acquisitionDate } },
     { name: "건물분", keys: ["building"], income: parts.building.income, dates: { own: input.acquisitionDate, inherited: parts.building.acquisitionDate } },
   ];
 }

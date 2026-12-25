@@ -522,6 +522,7 @@ export function calculatePublicExpropriationReduction(
 /**
  * 5B — 토지·건물을 따로 취득한 자산의 §77 파트 입력. 둘 다 본인 소유인 별개취득 자산만 만든다(그 밖은 종전 자산 단위 판정).
  * 파트 양도소득금액 = 고가주택 안분 후 과세 양도차익(`taxableGainAfterProration`, 없으면 `gain`) − 그 파트의 장기보유특별공제.
+ * 배율 초과 부수토지(`nonBusinessLandPart`)도 그 토지의 소득이라 토지 파트에 넣는다 — 종전에는 빠져 토지만 요건을 채운 주택의 감면이 과소했다.
  * 취득일은 자산 단위 판정과 같은 축이다(건물 = 자산 취득일, 토지 = 토지 취득일) — 상속받은 파트는 §77⑨로 피상속인 취득일.
  * 토지 파트의 원인은 `landAcquisitionCause`가 있으면 그것, 없으면 자산 원인이다(`resolveLandRateBasis`와 같은 선택).
  */
@@ -538,7 +539,8 @@ export function buildPublicExpropriationParts(
 ): PublicExpropriationParts | undefined {
   if (input.isSeparateAcquisition !== true || !input.landAcquisitionDate || !splitDetail) return undefined;
   if ((input.selfOwns ?? "both") !== "both") return undefined;
-  const income = (p: SplitGainResult["land"]) => (p.taxableGainAfterProration ?? p.gain) - p.longTermDeduction;
+  const income = (p: Pick<SplitGainResult["land"], "gain" | "taxableGainAfterProration" | "longTermDeduction">) => (p.taxableGainAfterProration ?? p.gain) - p.longTermDeduction;
+  const excessLand = splitDetail.nonBusinessLandPart;
   const useLandCause = input.landAcquisitionCause !== undefined;
   const landDate = inheritedAcquisitionDate(
     useLandCause ? input.landAcquisitionCause : input.acquisitionCause,
@@ -550,7 +552,7 @@ export function buildPublicExpropriationParts(
   const landBasis = partClauseBasisOf(partTax, isKind("land", "non_business_land"), input.transferDate);
   const buildingBasis = partClauseBasisOf(partTax, isKind("building"), input.transferDate);
   return {
-    land: { acquisitionDate: landDate, income: income(splitDetail.land), ...(landBasis ? { clauseBasis: landBasis } : {}) },
+    land: { acquisitionDate: landDate, income: income(splitDetail.land) + (excessLand ? income(excessLand) : 0), ...(landBasis ? { clauseBasis: landBasis } : {}) },
     building: {
       acquisitionDate: expropriationAcquisitionDate(input)!,
       income: income(splitDetail.building),
