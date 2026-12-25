@@ -83,6 +83,8 @@ interface Props {
   toggleSection: (id: string) => void;
   allSectionsOpen: boolean;
   setAllSections: (value: boolean) => void;
+  /** 본문 끝에 덧붙일 카드 — 「계산 내역」 인쇄 구역은 하나여야 한다(SR1225-25 다주택 중과 판정) */
+  footer?: React.ReactNode;
 }
 
 export function MixedUseCalculationSections({
@@ -93,6 +95,7 @@ export function MixedUseCalculationSections({
   toggleSection,
   allSectionsOpen,
   setAllSections,
+  footer,
 }: Props) {
   const { apportionment: a, housingPart: h, commercialPart: c, nonBusinessLandPart: nb, total: t, surchargeLthdExclusion } = breakdown;
   // 겸용 × 부담부증여 — 이 값의 존재로 분기한다. 양도가액이 «양도로 보는 채무액»이라 일반 겸용 문구가 맞지 않는다.
@@ -775,6 +778,7 @@ export function MixedUseCalculationSections({
         open={openSections.total}
         onToggle={() => toggleSection("total")}
       />
+      {footer}
       </PrintSection>
   );
 }

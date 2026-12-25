@@ -141,18 +141,19 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
         toggleSection={toggleSection}
         allSectionsOpen={allSectionsOpen}
         setAllSections={setAllSections}
+        footer={
+          // 다주택 중과 판정 — 「계산 내역」 인쇄 구역 안에 그린다
+          surcharge && (
+            <>
+              {surcharge.isSurchargeSuspended && <SurchargeSuspendedNotice suspension={surcharge} transferDate={formData?.transferDate} />}
+              <MultiHouseSurchargeDetailCard
+                detail={{ ...surcharge, warnings: surcharge.warnings.filter((w) => !breakdown.warnings.includes(w)) }}
+                lthdExcludedBySurcharge={breakdown.surchargeLthdExclusion !== undefined}
+              />
+            </>
+          )
+        }
       />
-
-      {/* ── 다주택 중과 판정 — 「계산 내역」 인쇄 선택을 따른다 ── */}
-      {surcharge && (
-        <PrintSection id="calculation" selectedIds={selectedPrintIds} className="space-y-4">
-          {surcharge.isSurchargeSuspended && <SurchargeSuspendedNotice suspension={surcharge} transferDate={formData?.transferDate} />}
-          <MultiHouseSurchargeDetailCard
-            detail={{ ...surcharge, warnings: surcharge.warnings.filter((w) => !breakdown.warnings.includes(w)) }}
-            lthdExcludedBySurcharge={breakdown.surchargeLthdExclusion !== undefined}
-          />
-        </PrintSection>
-      )}
 
       {/* ── 부담부증여 평가 명세·증여세 (겸용 × 부담부증여일 때만) ── */}
       {breakdown.burdenedGift && (
