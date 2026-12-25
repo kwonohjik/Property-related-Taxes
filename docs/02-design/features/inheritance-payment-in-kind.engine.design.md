@@ -5,6 +5,8 @@
 > 작성 2026-06-06 · KoreanLaw 실측(상증법 §73, 상증령 §73·§74·§71·§70, 조심2016서3563·2024중4490) · 13단계 자가검토 반영(STEP 5)
 
 > **2026-12-25 변경(리뷰 N-08)** — 허용한도 = `min(limit1, limit2, 비상장주식이 아닌 물납 재산 + §73④ 금액)`. 2018.4.1. 이후 신청분부터(영 제28638호 부칙 §11). 사전증여 비상장주식은 과세가액에서 빼고 사전증여 부동산은 물납 재산에 넣는다(엔진 echo `paymentInKindGifts`). 정본은 `lib/tax-engine/credits/payment-in-kind.ts`의 `resolveUnlistedLimit` — 아래 §2·§4의 `min(limit1, limit2)`는 그 앞 단계다.
+>
+> **2026-12-25 변경(리뷰 묶음 F)** — 아래 §2·§4보다 이 줄이 앞선다. 분모 = `grossEstateValue − exemptAmount + paymentInKindGifts.total`(상속인·수유자, 추정상속재산 제외 — 재재산46014-66). 분자에 사전증여 부동산·비상장주식을 넣는다. 비상장주식의 부족 판정은 §74②1~3호 재산만 센다. 허용한도는 물납할 수 있는 재산의 가액을 넘지 않는다. 한도②의 금융회사 채무에 채무 행(`financialInstitutionDebtRows`)도 넣는다. 시기 구분(2008 상속개시 · 2014 · 2016 · 2018.1.1. · 2018.4.1. 신청)은 `payment-in-kind-rules.ts`가 정본이다.
 
 ---
 
@@ -100,10 +102,11 @@ export interface PaymentInKindResult {
 ## 4. 알고리즘 `calcPaymentInKindAssessment(input): PaymentInKindResult`
 
 ```
-1. eligibleRealSec = max(0, realEstateValue + eligibleSecuritiesValue − ineligibleManagementValue)
-   (비상장주식 원칙 제외 — §74①2호나목 단서로 최후순위, §73④ 캡 별도)
+1. requirementRealSec = max(0, realEstateValue + eligibleSecuritiesValue − ineligibleManagementValue)   ← 처음부터 부적당(§71)만 뺀다
+   eligibleRealSec    = max(0, realEstateValue + eligibleSecuritiesValue − ineligibleManagementValue − laterIneligibleValue)   ← 한도·물납 재산 가액
+   (비상장주식 원칙 제외 — §74①2호나목 단서로 최후순위, §73④ 캡 별도. 부족 여부는 처음부터 부적당한 재산을 빼고 잰다 — 서면-2015-상속증여-0794)
 2. estateBase = max(0, grossEstateValue − exemptAmount + priorGiftToHeirTotal)   ← §1.3 확정 분모
-3. 요건: meetsOverHalf = eligibleRealSec > estateBase / 2
+3. 요건: meetsOverHalf = requirementRealSec > estateBase / 2
         meetsTaxOver20M = finalTax > 20_000_000
         meetsTaxOverFinancial = finalTax > netFinancialValue
         eligible = 3개 모두 true
@@ -152,7 +155,8 @@ export interface PaymentInKindResult {
 | PIK-07 | 비상장 비중·다른재산 부족 | unlistedStockCap>0 | §73④ |
 | PIK-07b | 다른 재산 충당 가능 | unlistedStockCap=0 | §73④ |
 | PIK-08 | 충당순서 | fillOrder 6행, 비상장5·거주주택6 | §74② |
-| PIK-09 | ineligibleManagementValue>0 | 분자·요건1 차감 반영 | §73③·§71 |
+| PIK-09 | 처음부터 부적당(ineligibleManagementValue)>0 | 요건1·한도에서 차감 | §71 · 조심2018서2437 |
+| PIK-09b | 상속 뒤 부적당(laterIneligibleValue)>0 | 한도에서만 차감 · 요건1은 차감 前 | §73③ |
 | PIK-10 | 충당 부동산·유가증권 부족 | §73② 초과허가 warning | §73② |
 | PIK-11 | requested>allowed | acceptedRequest=allowed | §73① |
 | PIK-12 | 거주자/비거주자 | ⚠️ 엔진 input에 decedentType 없음 → **UI E2E 이관**(PIK-UI) | §70①·§67④ |

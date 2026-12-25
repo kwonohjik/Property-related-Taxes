@@ -7,14 +7,18 @@
  * steps.tsx 800줄 정책 분리(2026-06-12). 외부 동작·마크업 동일.
  */
 
-import { useMemo } from "react";
 import { DateInput } from "@/components/ui/date-input";
-import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { CurrencyInput, formatKRW, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { ToggleChip } from "@/components/calc/inputs/ToggleChip";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { activeCasualtyRows, casualtyAssetValue, type CasualtyLossFormRow } from "@/lib/calc/casualty-loss-form";
+import { inheritanceAssetNames } from "@/lib/calc/inheritance-result-warnings";
+import { CASUALTY_LOSS_NON_RESIDENT_NOTICE } from "@/lib/tax-engine/deductions/casualty-loss-notices";
+import { CASUALTY_LOSS_FILING_NOTICE } from "@/lib/tax-engine/deductions/casualty-loss-notices";
 import type { FormState, FormSet } from "./shared";
 
 /** §23 재난 종류 enum → 한국어 라벨 (단일 출처 — RadioCardGroup·결과 표시 공용) */
@@ -37,13 +41,29 @@ export function CasualtyLossSection({
   form: FormState;
   set: FormSet;
 }) {
-  // 자동계산 박스 — useMemo (useEffect→store 미러링 금지)
-  const autoDeduction = useMemo(() => {
-    if (!form.casualtyLossEnabled) return 0;
-    const loss = parseAmount(form.casualtyLossValue);
-    const comp = parseAmount(form.casualtyLossCompensated) || 0;
-    return Math.max(0, loss - comp);
-  }, [form.casualtyLossEnabled, form.casualtyLossValue, form.casualtyLossCompensated]);
+  const assets = [...form.estateItems, ...form.stockItems];
+  const names = inheritanceAssetNames(assets);
+  const rows = activeCasualtyRows(form);
+  const nonResident = form.decedentType === "non_resident";
+  // 재산별 손실 − 보전, 0 미만은 0 — 엔진 calcCasualtyLossDeduction과 같은 산식
+  const rowDeduction = (r: CasualtyLossFormRow) => Math.max(0, parseAmount(r.value) - parseAmount(r.compensated));
+  const autoDeduction = rows.reduce((sum, r) => sum + rowDeduction(r), 0);
+  /** 옛 이력 — 재산을 고르지 않고 한 금액으로 저장한 손실 */
+  const legacyValue = parseAmount(form.casualtyLossValue);
+
+  const toggleAsset = (id: string, on: boolean) => {
+    if (!on) return set({ casualtyLossItems: rows.filter((r) => r.estateItemId !== id) });
+    const moved = rows.length === 0 && legacyValue > 0;
+    set({
+      casualtyLossItems: [
+        ...rows,
+        { estateItemId: id, value: moved ? form.casualtyLossValue : "", compensated: moved ? form.casualtyLossCompensated : "" },
+      ],
+      ...(moved ? { casualtyLossValue: "", casualtyLossCompensated: "" } : {}),
+    });
+  };
+  const updateRow = (id: string, patch: Partial<CasualtyLossFormRow>) =>
+    set({ casualtyLossItems: rows.map((r) => (r.estateItemId === id ? { ...r, ...patch } : r)) });
 
   const disasterTypeOptions = (
     Object.keys(DISASTER_TYPE_LABELS) as Array<keyof typeof DISASTER_TYPE_LABELS>
@@ -58,6 +78,11 @@ export function CasualtyLossSection({
       checked={form.casualtyLossEnabled}
       onCheckedChange={(v) => set({ casualtyLossEnabled: v })}
     >
+      {nonResident && (
+        <p className="text-caption text-amber-700 dark:text-amber-300" data-testid="casualty-non-resident">
+          {CASUALTY_LOSS_NON_RESIDENT_NOTICE}
+        </p>
+      )}
       {/* ① 재난 정보 (sky 카드) */}
       <ToneCard tone="sky" sectionNum={1} title="재난 정보" bodyClassName="space-y-3">
         <div className="space-y-1">
@@ -91,27 +116,87 @@ export function CasualtyLossSection({
 
       {/* ② 손실 산정 (rose 카드) */}
       <ToneCard tone="rose" sectionNum={2} title="손실 산정" bodyClassName="space-y-3">
-        <CurrencyInput
-          label="재해손실재산가액"
-          value={form.casualtyLossValue}
-          onChange={(v) => set({ casualtyLossValue: v })}
-          hint="멸실·훼손된 상속재산의 평가액 (상속개시일 평가 기준, §20②)"
-        />
-        <CurrencyInput
-          label="보전가능금액"
-          value={form.casualtyLossCompensated}
-          onChange={(v) => set({ casualtyLossCompensated: v })}
-          hint="보험금 수령액·구상권 행사로 보전 가능한 금액. 없으면 0 또는 빈칸."
-        />
-        {/* 자동계산 박스 */}
-        <div className="rounded-md border border-rose-200 bg-rose-100/60 px-3 py-2 text-xs space-y-1 dark:bg-rose-900/40">
-          <p className="text-rose-700 font-medium dark:text-rose-300">
-            공제 신청액 = 재해손실재산가액 − 보전가능금액
-          </p>
-          <p className="text-right font-mono tabular-nums text-rose-900 font-semibold text-sm dark:text-rose-200">
-            {autoDeduction.toLocaleString("ko-KR")}
-          </p>
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-gray-700 dark:text-gray-300">손실된 상속재산 (여러 개 선택)</p>
+          {assets.length === 0 ? (
+            <p className="text-caption text-muted-foreground">「상속재산」 단계에서 재산을 먼저 입력하세요.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="손실된 상속재산" data-testid="casualty-asset-chips">
+              {assets.map((a) => (
+                <ToggleChip
+                  key={a.id}
+                  tone="rose"
+                  label={names.get(a.id)!}
+                  checked={rows.some((r) => r.estateItemId === a.id)}
+                  onCheckedChange={(on) => toggleAsset(a.id, on)}
+                  data-testid={`casualty-asset-${a.id}`}
+                />
+              ))}
+            </div>
+          )}
+          {legacyValue > 0 && rows.length === 0 && (
+            <p className="text-caption text-amber-700 dark:text-amber-300" data-testid="casualty-legacy-notice">
+              저장된 손실가액 {formatKRW(legacyValue)}은 어느 재산의 손실인지 정해지지 않았습니다. 재산을 고르면 그 재산의 금액으로 옮깁니다.
+            </p>
+          )}
         </div>
+
+        {rows.map((r) => {
+          const asset = assets.find((a) => a.id === r.estateItemId)!;
+          const value = casualtyAssetValue(asset, form.deathDate);
+          const over = value !== undefined && parseAmount(r.value) > value;
+          return (
+            <div
+              key={r.estateItemId}
+              data-testid={`casualty-row-${r.estateItemId}`}
+              role="group"
+              aria-label={names.get(asset.id)}
+              className="space-y-2 rounded-lg border border-rose-200 bg-white/60 p-3 dark:border-rose-800 dark:bg-rose-950/20"
+            >
+              <p className="flex flex-wrap items-baseline justify-between gap-2 text-xs font-semibold text-rose-800 dark:text-rose-200">
+                <span>{names.get(asset.id)}</span>
+                <span className="font-normal">
+                  평가액 {value === undefined ? "미입력" : <span className="font-mono tabular-nums">{formatKRW(value)}</span>}
+                </span>
+              </p>
+              <CurrencyInput
+                label="재해손실재산가액"
+                value={r.value}
+                onChange={(v) => updateRow(r.estateItemId, { value: v })}
+                hint="재난으로 멸실·훼손된 상속재산의 가액 (§20②). 이 재산의 평가액을 넘을 수 없습니다. 복구비·재건축비가 아닙니다."
+              />
+              {over && (
+                <p role="alert" className="text-caption text-destructive" data-testid={`casualty-over-${r.estateItemId}`}>
+                  이 재산의 평가액보다 큽니다. 평가액 이하로 고치세요.
+                </p>
+              )}
+              <CurrencyInput
+                label="보전가능금액"
+                value={r.compensated}
+                onChange={(v) => updateRow(r.estateItemId, { compensated: v })}
+                hint="보험금 수령액·구상권 행사로 보전 가능한 금액. 없으면 비워 두세요. 손실가액에서 빼며, 법 §23① 단서(보전받을 수 있으면 공제하지 않음)의 해석은 확인 필요합니다."
+              />
+            </div>
+          );
+        })}
+
+        {!nonResident && (
+          <>
+            {/* 자동계산 박스 */}
+            <div className="rounded-md border border-rose-200 bg-rose-100/60 px-3 py-2 text-xs space-y-1 dark:bg-rose-900/40">
+              <p className="text-rose-700 font-medium dark:text-rose-300">
+                공제 신청액 = 재산별 (재해손실재산가액 − 보전가능금액)의 합계
+              </p>
+              <p
+                data-testid="casualty-preview"
+                className="text-right font-mono tabular-nums text-rose-900 font-semibold text-sm dark:text-rose-200"
+              >
+                {autoDeduction.toLocaleString("ko-KR")}
+              </p>
+            </div>
+            <p className="text-caption text-muted-foreground">{CASUALTY_LOSS_FILING_NOTICE}</p>
+          </>
+        )}
       </ToneCard>
     </ToggleCard>
   );

@@ -14,9 +14,13 @@ import { aptIncomeBesideSettlement, settlementPartIncome } from "./transfer-tax-
 import { toHouseVerdict } from "./transfer-tax-one-house-unit";
 import { longResidenceNotices, mergeAmendment2027Notices, type Amendment2027Notice } from "./data/amendment-2027-notice";
 import { labeledReliefNotices } from "./transfer-surcharge-relief";
+import { aggregateFarmingLimitRemainderNotices, isExpropriationWithFarming } from "./farming-limit-remainder-notice";
+import { aggregateReductions, type AggregateReductionArgs } from "./transfer-tax-aggregate-reduction-step";
+import { reducibleAfterLossOf } from "./transfer-tax-aggregate-reducible-loss-share";
 import { bucketsOfRecord } from "./transfer-tax-aggregate-reduction-per-clause";
 import type { TransferTaxInput } from "./types/transfer.types";
-import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
+import type { AssetRecord, LossOffsetOutput } from "./transfer-tax-aggregate-helpers";
+import type { ReductionBreakdownEntry } from "./types/transfer-aggregate.types";
 
 /**
  * 부수토지를 따로 입력한 물건의 주택 카드 판정 — 양도차익이 없는 카드는 결과에 판정이 없어 입력으로 본다(토지 카드에 소득이 남을 수 있다).
@@ -89,15 +93,39 @@ function outcomeWithoutHouseIncome(records: readonly AssetRecord[], incomes: rea
 const isShortResidenceShare = (r: AssetRecord): boolean =>
   r.item.soleSplitAcquisition === true && r.result.longResidenceDeduction?.reasons.includes("residence_period") === true;
 
+/** 이 신고의 감면 계산 입력과 통산 결과 — 감면만 바꿔 다시 계산할 때 쓴다 */
+type FilingReductionArgs = Omit<AggregateReductionArgs, "assetRecords" | "steps" | "warnings"> & Pick<LossOffsetOutput, "incomeAfterOffset" | "partIncomeAfterOffset">;
+
+/** 두 감면의 요건을 채워 §77을 적용한 자산에 자경농지 감면을 대신 적용했을 때의 유형별 감면 */
+function breakdownWithFarming(records: readonly AssetRecord[], args: FilingReductionArgs): ReductionBreakdownEntry[] {
+  const swapped = records.map((r): AssetRecord => {
+    if (!isExpropriationWithFarming(r.result)) return r;
+    const { reducibleIncome } = r.result.selfFarmingReductionDetail!;
+    return { ...r, result: { ...r.result, reductionTypeApplied: "self_farming", reducibleIncome, reducibleIncomeBuckets: undefined, aggregateReductionRate: undefined } };
+  });
+  const afterLoss = reducibleAfterLossOf(swapped, args);
+  const assetRecords = swapped.map((r, i) => ({ ...r, reducibleAfterLoss: afterLoss[i] }));
+  return aggregateReductions({ ...args, assetRecords, steps: [], warnings: [] }).reductionBreakdown;
+}
+
 /**
  * 신고 전체의 개정 고지 — 자산별 고지에 장기거주 기본공제의 결론을 더한다. 다른 지분에서 초과분을 뺐으면 그 결론의 고지가 빼지 않은 지분도 함께 적으므로
  * 그 지분의 «250만원으로 계산했다» 고지는 싣지 않는다. 다른 주택의 사유는 남긴다.
  */
-export function aggregateLawChangeNotices(records: readonly AssetRecord[], outcome: LongResidenceOutcome | undefined, hasTaxCreditReduction: boolean): Amendment2027Notice[] | undefined {
+export function aggregateLawChangeNotices(
+  records: readonly AssetRecord[],
+  outcome: LongResidenceOutcome | undefined,
+  hasTaxCreditReduction: boolean,
+  reductionBreakdown: readonly ReductionBreakdownEntry[],
+  reductionArgs: FilingReductionArgs,
+): Amendment2027Notice[] | undefined {
   const own = labeledReliefNotices(records);
-  if (!outcome) return mergeAmendment2027Notices(own);
+  const farming = aggregateFarmingLimitRemainderNotices(
+    records, reductionBreakdown, () => breakdownWithFarming(records, reductionArgs), reductionArgs.taxYear, reductionArgs.priorReductionUsage,
+  );
+  if (!outcome) return mergeAmendment2027Notices([...own, farming]);
   const kept = outcome.shortResidenceShares ? own.map((list, i) => (isShortResidenceShare(records[i]) ? list?.filter((n) => n.id !== "basic_deduction") : list)) : own;
-  return mergeAmendment2027Notices([...kept, longResidenceNotices(outcome, hasTaxCreditReduction)]);
+  return mergeAmendment2027Notices([...kept, farming, longResidenceNotices(outcome, hasTaxCreditReduction)]);
 }
 
 export interface AllocatedBasic {

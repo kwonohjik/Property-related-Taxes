@@ -71,6 +71,9 @@ export function getFinancialDeductionHint(category: AssetCategory): string {
   ) {
     return "부동산은 §19① 미열거 — 원칙적 §22 미적용 (단, 부동산신탁 → 금전신탁 전환분은 §19① 적용)";
   }
+  if (category === "convertible_bond") {
+    return "거래소에서 거래되지 않는 전환사채등은 기본으로 빠져 있습니다. 금융회사가 취급했거나 발행회사가 직접 모집·매출한 회사채(상증칙 §8 2호)이면 켜세요. 사모 회사채·신주인수권증권·신주인수권증서는 해석례 미확인 — 확인 필요";
+  }
   if (category === "trust_benefit") {
     return '§19① "신탁재산(금전신탁재산에 한한다)" — 금융회사등이 취급하는 금전신탁의 수익권일 때만 켜세요. 수익권이 이 신탁재산에 해당하는지 해석례 미확인 — 확인 필요';
   }

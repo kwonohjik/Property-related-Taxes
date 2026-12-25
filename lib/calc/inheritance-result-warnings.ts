@@ -18,11 +18,18 @@
  * 자산·항목별로 묶어 PDF 「주의 사항」 아래에 싣는다(2026-12-18 — 그 전에는 PDF 어디에도 없었다).
  */
 import type { EstateItem, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { distinctNames } from "@/lib/tax-engine/distinct-names";
 import { ASSET_CATEGORY_LABELS } from "@/components/calc/results/InheritanceTaxResultView.types";
 
 /** 재산 표시명 — 이름(공백 제거)이 있으면 이름, 없으면 재산 종류 라벨. 화면 「재산 평가 내역」과 PDF가 같이 쓴다(내부 id 노출 금지). */
 export function inheritanceAssetDisplayName(item: EstateItem | undefined): string {
   return item?.name?.trim() || (item ? ASSET_CATEGORY_LABELS[item.category] : undefined) || "재산";
+}
+
+/** 재산 id → 표시명. 이름이 같거나 없는 재산은 순번으로 가른다 */
+export function inheritanceAssetNames(items: readonly EstateItem[]): Map<string, string> {
+  const names = distinctNames(items.map(inheritanceAssetDisplayName));
+  return new Map(items.map((i, k) => [i.id, names[k]]));
 }
 
 export function inheritanceWarningsShownElsewhere(result: InheritanceTaxResult): Set<string> {

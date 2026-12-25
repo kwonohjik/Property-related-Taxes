@@ -189,7 +189,7 @@ describe("D-2 §97의2② 배제 — 증여일 기산 유지 (계획서 §2 ⑧ 
     });
 
   it("C-1 ②1호 수용 배제 — 단기 40% 유지", () => {
-    const r = excluded({ exclusionDeclared: { expropriationWithin2Years: true } });
+    const r = excluded({ expropriation: {}, exclusionDeclared: { expropriationWithin2Years: true } });
     expect(r.appliedRate).toBe(0.4);
     expect(r.calculatedTax).toBe(199_000_000);
   });

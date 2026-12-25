@@ -43,7 +43,7 @@ import { redevPreApprovalAcqMode } from "@/lib/calc/redev-pre-approval-acq-mode"
 import { isRedevCarryoverDonorBasis } from "@/lib/calc/redev-carryover-acq-mode";
 import { redevPreApprovalExpensesUnused } from "@/lib/calc/redev-pre-approval-acq-mode";
 import { redevPreApprovalExpensesScenarioDependent } from "@/lib/calc/redev-pre-approval-acq-mode";
-import { REDEV_PRE_APPROVAL_SCENARIO_DEPENDENT_NOTE } from "@/lib/calc/redev-pre-approval-acq-mode";
+import { redevPreApprovalScenarioNote } from "@/lib/calc/redev-pre-approval-acq-mode";
 import { isBgPreDeemedAsset } from "@/lib/calc/bg-pre-deemed";
 import { bgActualFieldSec163_9Cause } from "@/lib/calc/bg-share-own-acquisition";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -488,8 +488,8 @@ export function RedevelopmentBlock({ asset, onChange, isOneHouseSingle, judgment
               hint={
                 bgPreDeemedThreeWay
                   ? "의제취득일(1985.1.1.) 전 상속·증여 종전자산 — ①·②가 채택되면 채무비율을 곱해 공제하고, ③(§166③ 환산)이 채택되면 개산공제(시행령 §163⑥)를 적용합니다 (소득세법 시행령 §166①1호). ③이 채택되어도 이 금액을 포함한 자본적지출·양도비 합계가 ③과 개산공제의 합보다 크면 그 합계를 공제합니다 (소득세법 §97②2호 단서)."
-                  : redevPreApprovalExpensesScenarioDependent(asset)
-                    ? REDEV_PRE_APPROVAL_SCENARIO_DEPENDENT_NOTE
+                  : redevPreApprovalExpensesScenarioDependent(asset, isFractionalSplit)
+                    ? redevPreApprovalScenarioNote(asset)
                     : undefined
               }
             >

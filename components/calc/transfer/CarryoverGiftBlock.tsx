@@ -13,7 +13,7 @@
  *  ④ 비교과세 기준 — Scenario B 취득가 (증여 당시 평가액)
  *  ⑤ 당초 증여 때 인수한 채무 (CarryoverGiftDebtSection — 주택·토지·상업용건물 E1 · 채무 부분(매입분) 시나리오 A 분할)
  *     일반건물(E2)은 토글을 ③ 필요경비 가산 안에, 파트 채무 칸을 ④ 평가액 아래에 둔다(앵커·E2E 보존 — 설계서 Q-UI-5 a)
- *  ⑥ 적용배제 선언 (CarryoverGiftExclusionSection)
+ *  ⑥ 적용배제 (CarryoverGiftExclusionSection)
  */
 
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
@@ -24,6 +24,7 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { useCarryoverExpropriationFact } from "./use-carryover-expropriation-fact";
 import { CarryoverGiftExclusionSection } from "./CarryoverGiftExclusionSection";
 import { CarryoverEstimationSection } from "./CarryoverEstimationSection";
 import { CarryoverDonorBuiltSection } from "./CarryoverDonorBuiltSection";
@@ -136,6 +137,7 @@ const BUILDING_DONOR_DATE_HINT =
 export function CarryoverGiftBlock({ asset, transferDate, onChange, part = "land", isNonPrimaryAsset, hasCompanions, eventGiftDebtAssumed }: Props) {
   const isBuildingPart = part === "building";
   const c = asset.carryover ?? CARRYOVER_DEFAULTS;
+  const expropriation = useCarryoverExpropriationFact(asset);
   // P2 C — 증여자가 토지·건물을 다른 날 취득(파트 이월과세). 이 값 하나로 카드 구성·⑥·④·⑧이 갈린다(`effectiveCarryoverDonorSplit`).
   //   일반건물 파트 블록(`part` 지정)에서는 쓰지 않는다 — 일반건물은 자체 파트 카드가 있다.
   const splitMode = effectiveCarryoverDonorSplit(asset, { isNonPrimary: isNonPrimaryAsset });
@@ -593,7 +595,7 @@ export function CarryoverGiftBlock({ asset, transferDate, onChange, part = "land
       )}
       </>)}
 
-      {/* ⑥ 적용배제 선언 — 관계·사망·적용배제도 증여 사건 칸이다(Q-1 a). */}
+      {/* ⑥ 적용배제 — 관계·사망·적용배제도 증여 사건 칸이다(Q-1 a). */}
       {!eventOnLandBlock && (
       <div className="rounded-md border border-rose-200/70 bg-rose-50/40 p-3 dark:bg-rose-950/40">
         <CarryoverGiftExclusionSection
@@ -601,6 +603,8 @@ export function CarryoverGiftBlock({ asset, transferDate, onChange, part = "land
           onChange={(patch) =>
             onChange({ carryover: patchExclusion(asset.carryover, patch) })
           }
+          expropriation={expropriation}
+          giftRegistryDate={c.giftRegistryDate}
           donorRelation={c.donorRelation}
           donorDeceased={c.donorDeceased}
           spouseGiftOneHouseAtGiftDate={c.spouseGiftOneHouseAtGiftDate}

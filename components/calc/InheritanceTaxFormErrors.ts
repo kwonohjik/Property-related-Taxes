@@ -21,6 +21,7 @@ import { validatePeriodicItem } from "@/lib/calc/estate-item-periodic-validate";
 import { validateIntangibleItem } from "@/lib/calc/estate-item-intangible-validate";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
 import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { section22FormIssues } from "@/lib/calc/financial-deduction-form";
 import { passbookEchoIssue, presumedEraIssue, presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -103,6 +104,10 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   priorGiftDeductionTotal: "사전증여재산 공제 합계",
   disasterLossDeduction: "재해손실공제",
   casualtyLoss: "재해손실공제",
+  estateItemId: "재산",
+  lossValue: "재해손실재산가액",
+  compensatedValue: "보전가능금액",
+  disasterDate: "재난 발생일",
 
   // ── inheritanceTaxCreditInputSchema
   priorGifts: "사전증여 이력",
@@ -247,6 +252,8 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         if (itemErr) errors.push(itemErr);
       }
     }
+    // §22② 최대주주 — 다른 칸의 최대주주 답과 어긋난 주식. 칸이 이 단계 주식 카드에 있다. 최종 ⑧·⑫와 같은 술어
+    errors.push(...section22FormIssues(form));
     const undividedErr = undividedWithoutHeirIssue([...form.estateItems, ...form.stockItems], form.heirs);
     if (undividedErr) errors.push(undividedErr);
     // §23의2 동거주택 상속인별 지분(협의분할) — 칸이 이 단계 자산 카드에 있다. 최종 ⑧·⑫·엔진 share_missing과 같은 술어
@@ -378,11 +385,17 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     if (form.paymentInKindEnabled) {
       if (
         parseAmount(form.paymentInKindIneligibleAmount) < 0 ||
+        parseAmount(form.paymentInKindLaterIneligibleAmount) < 0 ||
         parseAmount(form.paymentInKindRequestedAmount) < 0
       ) {
         errors.push(
-          "물납 관리·처분 부적당 제외액·희망 물납액은 0 이상으로 입력하세요.",
+          "물납 부적당 재산 가액·희망 물납액은 0 이상으로 입력하세요.",
         );
+      }
+      // 신청일이 요건·한도의 적용 시기를 정한다 — 비우면 신고기한(기한 후 신고면 그 신고일)
+      const applied = form.paymentInKindApplicationDate;
+      if (applied && (!isRealIsoDate(applied) || (form.deathDate && applied < form.deathDate))) {
+        errors.push("물납 신청일은 상속개시일 이후의 날짜로 입력하세요(비워두면 신고기한에 신청한 것으로 봅니다).");
       }
       // 유가증권 수납가액(상증령 §75①3호) — 결과 카드가 계산할 입력이 모두 있어야 한다
       if (form.paymentInKindSecEnabled) {

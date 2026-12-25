@@ -7,6 +7,7 @@ import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
+import { ACQUISITION_NON_REALTY } from "@/lib/tax-engine/legal-codes";
 import {
   isDeemedAcquisitionCause,
   type FormState,
@@ -15,7 +16,13 @@ import { DeemedMajorShareholderSection } from "./deemed/DeemedMajorShareholderSe
 import { DeemedLandCategorySection } from "./deemed/DeemedLandCategorySection";
 import { DeemedRenovationSection } from "./deemed/DeemedRenovationSection";
 import { FamilySaleSection, PriceGapShareField } from "./FamilySaleSection";
-import { isFormFamilySale, priceGapShareVisible, saleSellerRelationVisible } from "@/lib/calc/acquisition-family-sale-fields";
+import { priceGapShareVisible, saleSellerRelationVisible } from "@/lib/calc/acquisition-family-sale-fields";
+import { relatedPartyVisible } from "@/lib/calc/acquisition-tax-base-fields";
+import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
+import { isVehicleOrMachinery } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
+import { HouseLandOnlyField } from "./TaxBaseFields";
+import { VehiclePriceExceptionField } from "./TaxBaseFields";
+import { InheritedVehicleExemptField } from "./InheritedVehicleExemptField";
 import { InstallmentPaymentsSection } from "./InstallmentPaymentsSection";
 import type { InstallmentRow } from "./InstallmentPaymentsSection";
 
@@ -50,6 +57,7 @@ export function Step1({
   referenceDate,
   isHousing,
 }: Step1Props) {
+  const isVehicle = isVehicleOrMachinery(form.propertyType);
   // 간주취득 — Step 1-D 전용 패널로 대체
   const isDeemed = isDeemedAcquisitionCause(form.acquisitionCause);
   if (isDeemed) {
@@ -74,6 +82,9 @@ export function Step1({
 
   return (
     <div className="space-y-4">
+      {/* 비과세면 시가표준액이 필요 없어 그 앞에서 묻는다 */}
+      <InheritedVehicleExemptField form={form} set={set} />
+
       {/* 면적·시가표준액 — sky 카드 */}
       <ToneCard tone="sky" sectionNum={1} title="물건 상세" bodyClassName="space-y-3">
         {isHousing && (
@@ -93,7 +104,7 @@ export function Step1({
 
         <div className="space-y-1.5">
           <p className="text-sm font-medium leading-none">
-            {isHousing ? "주택공시가격 (시가표준액, 선택)" : "시가표준액 (선택)"}
+            {isHousing ? "주택공시가격 (시가표준액, 선택)" : isVehicle ? "시가표준액" : "시가표준액 (선택)"}
           </p>
           {["housing", "land", "land_farmland"].includes(form.propertyType) ? (
             <StandardPriceInput
@@ -115,15 +126,23 @@ export function Step1({
               label=""
               value={form.standardValue}
               onChange={(v) => set("standardValue", v)}
-              placeholder="없으면 신고가액으로 과세"
+              placeholder={isVehicle ? "지방자치단체가 결정한 시가표준액" : "없으면 신고가액으로 과세"}
+              data-testid="acq-standard-value"
             />
+          )}
+          {isVehicle && (
+            <p className="text-xs text-muted-foreground" data-testid="vehicle-standard-value-notice">
+              차량·기계장비는 상속·증여로 받으면 시가표준액으로, 사면 신고가액과 시가표준액 중 큰 금액으로 과세합니다 ({ACQUISITION_NON_REALTY.VEHICLE_TAX_BASE}).
+            </p>
           )}
         </div>
       </ToneCard>
 
+      <VehiclePriceExceptionField form={form} set={set} />
+
       {/* 증여·기부 — 과세표준은 시가인정액 (§10의2①). 특수관계인 토글 안에 숨어 있던 칸을 바로 보인다(U2).
           부담부증여는 기본 정보 단계에서 시가를 받으므로 여기서 다시 묻지 않는다. */}
-      {(form.acquisitionCause === "gift" || form.acquisitionCause === "donation") && (
+      {(form.acquisitionCause === "gift" || form.acquisitionCause === "donation") && usesMarketValueInput(form) && (
         <ToneCard tone="amber" title="시가인정액" bodyClassName="space-y-2">
           <CurrencyInput
             label="시가인정액 (매매사례가액·감정가액·공매가액 등)"
@@ -141,7 +160,7 @@ export function Step1({
       {saleSellerRelationVisible(form) && <FamilySaleSection form={form} set={set} />}
 
       {/* 특수 조건 — amber 카드 (유상거래 전용 — §10의3② 부당행위계산) */}
-      {!["gift", "donation", "burdened_gift"].includes(form.acquisitionCause) && !isFormFamilySale(form) && (
+      {relatedPartyVisible(form) && (
         <ToggleCard
           tone="amber"
           title="특수관계인 간 거래"
@@ -159,6 +178,7 @@ export function Step1({
       )}
 
       {priceGapShareVisible(form) && <PriceGapShareField form={form} set={set} />}
+      <HouseLandOnlyField form={form} set={set} />
 
       {/* 연부 회차 정보 — 매매 + 연부 ON 시만 표시 */}
       {!isDeemedAcquisitionCause(form.acquisitionCause) &&

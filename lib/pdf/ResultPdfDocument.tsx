@@ -448,6 +448,12 @@ function ComprehensiveSection({ r, selectedSectionIds }: { r: R; selectedSection
             <Text style={s.val}>{fmt(r.taxCap.cappedTax)}</Text>
           </View>
         )}
+        {isRecord(r.jointComparison) && (
+          <>
+            <View style={s.row}><Text style={s.lbl}>공동명의 1주택 특례 세액 (종합부동산세법 §10의2②2호)</Text><Text style={s.val}>{fmt(r.jointComparison.specialTax)}</Text></View>
+            <View style={s.row}><Text style={s.lbl}>부부 각각 계산한 세액 합계 (같은 항 1호)</Text><Text style={s.val}>{fmt(r.jointComparison.separateTax)}</Text></View>
+          </>
+        )}
         {num(r.determinedHousingTax) !== undefined && (
           <View style={s.rowBg}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.determinedHousingTax)}</Text></View>
         )}

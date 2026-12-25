@@ -183,7 +183,7 @@ export function resolveChips({ item, mode, heirsCount, showMajorShareholderChip,
       isUserOverride,
       // 적용(✓)되었거나 사용자가 명시 설정(override)한 경우만 실제 데이터
       isActiveData: eligible || isUserOverride,
-      tooltip: "§22 금융재산공제 (상증령 §19①) — 클릭하여 ON→OFF→기본 순환",
+      tooltip: "§22 금융재산공제 (상증령 §19①) — 노란우산공제금·국외 금융회사 예금·신고하지 않은 타인 명의 재산은 대상 아님 · 클릭하여 ON→OFF→기본 순환",
     });
   }
 

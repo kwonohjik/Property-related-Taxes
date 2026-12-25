@@ -88,7 +88,7 @@ export function DebtItemEditor({ item, heirs, onUpdate }: DebtItemEditorProps) {
         title="§22 순금융재산 차감 채무"
         description={
           item.category === "financial"
-            ? "§10① 1호 입증된 금융회사등 채무 (상증령 §19④)"
+            ? "§10① 1호 입증된 금융회사등 채무 (상증령 §19④). 물납을 신청하면 한도에서 금융재산을 줄이는 데도 씁니다(상증령 §73①2호)."
             : "§19④ — 금융회사등 채무만 §22 차감 대상. 사적채무·공과금·장례비는 제외"
         }
         checked={

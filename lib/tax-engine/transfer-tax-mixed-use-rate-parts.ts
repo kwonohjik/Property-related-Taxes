@@ -34,7 +34,7 @@ export function buildMixedRateParts(args: {
   surchargeClause?: SurchargeRateClause;
   /** 위 가산율이 §104⑧ 완화 값인가 */
   surchargeRelief?: boolean;
-  /** 조특법 §98의2①2호 — 주택분에 「소득세법」 §104①1호 세율을 적용한다(단기세율 배제 · 단건 `suppressShortTermRate`와 같은 뜻) */
+  /** 조특법 §98의2①2호 · §98의3④2호 · §98의5③2호 · §98의6③2호 — 주택분에 「소득세법」 §104①1호 세율을 적용한다(단기세율 배제 · 단건 `suppressShortTermRate`와 같은 뜻) */
   housingBasicRateOnly?: boolean;
   /** §55① 누진세율표 — 주택분을 토지·건물로 가를지 판정한다(SR1225-23) */
   brackets: TaxBracket[];

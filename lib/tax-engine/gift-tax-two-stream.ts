@@ -18,6 +18,9 @@ import type { TaxBracket } from "./types";
 
 import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
+import { aggregatePriorGiftsForOrdinaryStream } from "./gift-prior-current-stream";
+import { everyItemFullyIndebted } from "./gift-prior-current-stream";
+import { specialNoPriorAdditionCitation } from "./special-treatment-citation";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
 import { appliedPriorMarriageBirth } from "./deductions/gift-deductions";
 import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
@@ -47,7 +50,6 @@ import {
   calcGiftGenerationSkipSurchargeWithLimit,
 } from "./inheritance-gift-common";
 import {
-  aggregatePriorGiftsForGift,
   getDonorGroup,
   resolveEffectivePriorAggregation,
   priorGiftCreditEcho,
@@ -331,11 +333,29 @@ export function calcGiftTaxTwoStream(
   );
 
   // §47② 일반 prior 합산 (specialTreatmentType prior 제외는 gift-prior-aggregation에서 처리)
-  const priorAggregation = aggregatePriorGiftsForGift(
-    ordinaryPriorGifts,
-    input.giftDate,
-    input.donor,
-  );
+  const { aggregation: priorAggregation, skipped: priorGiftsNotAggregated } = aggregatePriorGiftsForOrdinaryStream({
+    priorGifts: ordinaryPriorGifts,
+    giftDate: input.giftDate,
+    donor: input.donor,
+    // 요건 미충족이면 특례 귀속 재산도 일반 증여다. 평가액 0원인 일반 재산도 메인 경로와 같이 있는 것으로 본다
+    hasCurrentGift:
+      input.giftItems.length === 0 ||
+      partition.ordinaryItems.length > 0 ||
+      effectiveOrdinaryGrossValue > 0 ||
+      (!specialStream.isEligible && partition.specialItems.length > 0),
+    donorPaidTaxAddition: 0, // 특례 신고의 대납은 ⑧·⑫가 막는다
+    // 특례에서 일반으로 넘어온 가액이 있으면 그 몫은 증여다. 요건 미충족이면 특례 귀속 재산도 일반 증여로 함께 본다
+    debtCoversGift:
+      (!specialStream.isEligible || specialStream.excessToOrdinary + fbNonBusinessToOrdinary === 0) &&
+      everyItemFullyIndebted(
+        specialStream.isEligible ? partition.ordinaryItems : twoStreamItems,
+        (item) => valuationMap.get(item) ?? 0,
+      ),
+    lawRef: [
+      partition.specialItems.length > 0 ? specialNoPriorAdditionCitation(input.giftDate) : "",
+      aggExclItems.length > 0 ? GIFT_LAW.AGGREGATION_EXCLUDED_PROVISO : "",
+    ].filter(Boolean).join(" · "),
+  });
   allBreakdown.push(...priorAggregation.breakdown);
   allWarnings.push(...priorAggregation.warnings);
   allLaws.add(GIFT_LAW.AGGREGATION_SAME_PERSON);
@@ -659,6 +679,7 @@ export function calcGiftTaxTwoStream(
     // 동시증여 §46①2호 안분 분모용 echo — 일반 스트림 순 과세가액·합산 사전증여 미공제분 (메인 경로와 같은 필드)
     netCurrentGiftValue: ordinaryNetValue,
     priorUndeductedAmount: undeductedPrior,
+    ...(priorGiftsNotAggregated ? { priorGiftsNotAggregated } : {}),
     totalDeduction,
     taxBase: ordinaryTaxBase,
     computedTax: ordinaryComputedTax,

@@ -9,7 +9,7 @@
  * 우선순위 (resolveFinancialEligibility):
  *   1. item.isFinancialAssetForDeduction (사용자 명시)
  *   2. deemedCategory override (insurance=true / trust=cash_trust만 true / retirement=false)
- *   3. CATEGORY_DEFAULT (financial·deposit·listed_stock·unlisted_stock=true)
+ *   3. 기본값 (financialEligibilityDefault — 예금·주식·거래소 거래 회사채=true)
  */
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -59,7 +59,7 @@ export function FinancialDeductionChip({
         tone="emerald"
         size="sm"
         title={eligible ? "공제 대상으로 포함" : "공제 대상 제외"}
-        description="예금·신탁(금전)·보험금·주식·채권·수익증권 등이 §22 대상 (상증령 §19①)"
+        description="예금·금전신탁·보험금·주식·채권·수익증권 등이 §22 대상 (상증령 §19①). 노란우산공제금·국외 금융회사 예금·신고기한까지 신고하지 않은 타인 명의 재산(2016년 이후 상속)은 대상이 아니니 끄세요."
         checked={eligible}
         onCheckedChange={(v) =>
           onUpdate({ ...item, isFinancialAssetForDeduction: v })

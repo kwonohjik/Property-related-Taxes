@@ -38,6 +38,9 @@ import {
 } from "@/components/ui/dialog";
 import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-debt";
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
+import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { isTypedNetFinancialOther } from "@/lib/calc/financial-deduction-form";
+import { aggregateDebtFinancialNotice } from "@/lib/tax-engine/deductions/financial-deduction-notices";
 import type { FormState, FormSet } from "./shared";
 
 /** Step4 추가공제 자동 도출값 — InheritanceTaxForm useMemo에서 계산해 prop 전달(3중 일치). */
@@ -195,7 +198,22 @@ export { Step1 } from "./Step1Estate";
 // Step 2 — 비과세·장례비·채무 (debtItems 협의분할 모드 추가)
 // ============================================================
 
-export function Step2({ form, set }: { form: FormState; set: FormSet }) {
+export function Step2({
+  form,
+  set,
+  netFinancialAuto = 0,
+}: {
+  form: FormState;
+  set: FormSet;
+  /** 순 금융재산 자동값 — 금융재산공제가 있을 때만 채무 안내를 보인다 */
+  netFinancialAuto?: number;
+}) {
+  const aggregateDebt = parseAmount(form.debts);
+  const showFinancialDebtNotice =
+    form.decedentType === "resident" &&
+    aggregateDebt > 0 &&
+    netFinancialAuto > 0 &&
+    !isTypedNetFinancialOther(form.netFinancialAssets, netFinancialAuto);
   // 방안 C 3-state: undefined(OFF) / [] (ON 빈) / [...] (ON 데이터)
   const isAllocationMode = form.debtItems !== undefined;
   const itemCount = form.debtItems?.length ?? 0;
@@ -299,6 +317,13 @@ export function Step2({ form, set }: { form: FormState; set: FormSet }) {
               onChange={(v) => set({ debts: v })}
               hint="상속개시일 현재 피상속인이 부담해야 할 채무 총액"
             />
+            {showFinancialDebtNotice && (
+              <div data-testid="aggregate-debt-financial-notice">
+                <ToneCard tone="amber">
+                  <p className="text-xs text-amber-800 dark:text-amber-200">{aggregateDebtFinancialNotice(aggregateDebt)}</p>
+                </ToneCard>
+              </div>
+            )}
           </div>
         </>
       )}

@@ -108,6 +108,28 @@ test.describe("종부세 2027 거주 여부", () => {
     await expect(page.getByText("1,429,056").first()).toBeVisible();
   });
 
+  test("부부 공동명의 특례 24억·50%·비거주·70세 → 부부 각각 합계가 적어 2,858,112원", async ({ page }) => {
+    test.setTimeout(90_000);
+    await start(page, 2027);
+    await page.getByRole("switch", { name: /부부 공동명의 1주택자 특례/ }).click();
+    await page.getByLabel(/거주한 기간/).fill("0");
+    await next(page);
+    // 신청인 지분율 미입력이면 1단계에서 막는다 (§10의2②)
+    await expect(page.getByText(/신청인의 지분율을 0% 초과 100% 미만으로/)).toBeVisible();
+    await page.getByLabel(/신청인\) 지분율/).fill("50");
+    await page.getByLabel("연도", { exact: true }).first().fill("1955");
+    await page.getByLabel("월").first().fill("3");
+    await page.getByLabel("일").first().fill("1");
+    await next(page);
+    await openHouseModal(page, 0);
+    await fillHouse(page, 24 * E, "거주하지 않음");
+    await closeHouseModal(page);
+    const body = await calculate(page);
+    expect(body.jointApplicantRatio).toBe(0.5);
+    await expect(page.getByTestId("joint-ownership-comparison").first()).toContainText("2,822,400");
+    await expect(page.getByText("2,858,112").first()).toBeVisible();
+  });
+
   test("2028 귀속·직전 공시가격 자동계산 → 2027년 법으로 상한을 계산해 943,920원", async ({ page }) => {
     test.setTimeout(90_000);
     await page.clock.setFixedTime(new Date("2028-01-15T10:00:00+09:00"));

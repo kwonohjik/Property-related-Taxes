@@ -46,7 +46,7 @@ import { useRecordCount } from "@/components/calc/shared/save-handler-builders";
 import { SaveButton } from "@/components/calc/shared/SaveButton";
 import { SaveToast, type SaveToastMessage } from "@/components/calc/shared/SaveToast";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
-import { validatePriorResidence, validateResidence, validateResidenceYears } from "@/lib/calc/comprehensive-residence";
+import { validateJointRatio, validatePriorResidence, validateResidence, validateResidenceYears } from "@/lib/calc/comprehensive-residence";
 import { PriorResidenceYearsField } from "@/components/calc/comprehensive/PriorResidenceFields";
 import { getComprehensiveParams } from "@/lib/tax-engine/data/comprehensive-historical";
 import { Step1Basic } from "./Step1Basic";
@@ -511,8 +511,8 @@ export default function ComprehensiveTaxPage() {
   async function handleNext() {
     setError(null);
 
-    // 1단계 → 다음: 거주기간 (⑧ — 2027 귀속부터 1세대 1주택자·부부 특례)
-    const yearsError = validateResidenceYears(formData);
+    // 1단계 → 다음: 특례 신청인 지분율·거주기간 (⑧ — 2027 귀속부터 1세대 1주택자·부부 특례)
+    const yearsError = validateJointRatio(formData) ?? validateResidenceYears(formData);
     if (yearsError) {
       setError(yearsError);
       return;

@@ -47,6 +47,8 @@ import {
   findApplicableBracket,
 } from "./inheritance-gift-common";
 import { calcInheritanceTaxCredits } from "./inheritance-gift-tax-credit";
+import { isNonResidentExcludedDebt } from "./inheritance-tax-estate-steps";
+import { sumFinancialInstitutionDebtRows } from "./inheritance-tax-financial-rows";
 import { derivePaymentInKindGifts } from "./credits/payment-in-kind";
 import { buildFamilyBusinessPostMgmtMeta } from "./credits/family-business-postmgmt-orchestrator";
 import { computeCorporateExemptionStep } from "./inheritance-corporate-exemption-step";
@@ -593,7 +595,11 @@ export function calcInheritanceTax(
   allWarnings.push(...inheritanceGiftPenaltyNotices(filingPenaltyResult, latePaymentResult));
   const totalPenalty = filingPenaltyResult.filingPenalty + latePaymentResult.penalty;
 
-  const paymentInKindGifts = derivePaymentInKindGifts(cutoffFilteredGifts ?? [], input.heirs);
+  const pikGifts = derivePaymentInKindGifts(cutoffFilteredGifts ?? [], input.heirs);
+  // 비거주자의 무담보 채무는 과세가액에서 빼지 않으므로(§14②) 물납 한도②에서도 세지 않는다 — 상증령 §10①은 §14④의 「빼는 채무」를 증명하는 규정이다
+  const financialInstitutionDebtRows = sumFinancialInstitutionDebtRows(
+    input.decedentType === "non_resident" ? input.debtItems?.filter((d) => !isNonResidentExcludedDebt(d)) : input.debtItems,
+  );
 
   return {
     decedentType: input.decedentType, // M-17: 신고기한 §67④ 비거주자 9개월 표시용 echo
@@ -604,7 +610,10 @@ export function calcInheritanceTax(
     deductedBeforeAggregation,
     priorGiftAggregated,
     priorGiftToHeirTotal: heirOnlyGifts, // 물납 §73①1호 분모 echo (계산 불변)
-    ...(paymentInKindGifts ? { paymentInKindGifts } : {}), // 비상장주식 물납 한도 §73④ echo (계산 불변)
+    // 물납 요건·한도 echo (계산 불변)
+    ...(pikGifts.gifts ? { paymentInKindGifts: pikGifts.gifts } : {}),
+    ...(pikGifts.giftsAllDonees ? { paymentInKindGiftsAllDonees: pikGifts.giftsAllDonees } : {}),
+    ...(financialInstitutionDebtRows > 0 ? { financialInstitutionDebtRows } : {}),
     taxableEstateValue,
     // §13① — 2000.1.1. 이후 개시분 공과금·채무 등이 상속재산을 넘어 없는 것으로 본 금액 (echo · 표시 자기일관용)
     ...(estate.debtExcessDisregarded > 0 ? { debtExcessDisregarded: estate.debtExcessDisregarded } : {}),

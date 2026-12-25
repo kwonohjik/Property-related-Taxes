@@ -7,6 +7,7 @@
  * computeAcquisitionSummary(form) 순수 함수로 합계 계산.
  */
 
+import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
 import { formFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { useMemo } from "react";
 import { WizardSidebar } from "@/components/calc/shared/WizardSidebar";
@@ -15,6 +16,8 @@ import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { linearInterpolationRate, getBasicRate } from "@/lib/tax-engine/acquisition-tax-rate";
 import { isNonprofitBusinessOperatorInput } from "@/lib/tax-engine/acquisition-tax-rate";
 import { isRealtyProperty, nonRealtyKindIssue } from "@/lib/tax-engine/acquisition-non-realty-rate";
+import { ACQUISITION_NON_REALTY } from "@/lib/tax-engine/legal-codes";
+import { isInheritedVehicleExemptForm } from "@/lib/calc/acquisition-inherited-vehicle-fields";
 import { housingShareRateBasis } from "@/lib/tax-engine/acquisition-tax-rate";
 import { SURCHARGE_RATES } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
 import { isCorporateHouseAcquirer } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
@@ -192,6 +195,7 @@ function housingRateBasisOf(form: FormState, acqValue: number): number {
 function estimateNonHousingRateLabel(form: FormState, acqValue: number): string | null {
   if (form.propertyType === "housing") return null;
   if (nonRealtyKindIssue(form)) return null; // 종류를 고르기 전에는 세율을 정할 수 없다
+  if (isInheritedVehicleExemptForm(form)) return `비과세 (${ACQUISITION_NON_REALTY.NON_TAXABLE_INHERITED_VEHICLE})`;
   const special = isRealtyProperty(form.propertyType) ? specialStandardRateLabel(form) : null;
   if (special) return special;
   const { rate } = getBasicRate(
@@ -400,7 +404,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
 
   let rawValue = 0;
   if (isBurdened) {
-    rawValue = parseAmount(form.marketValue) ?? 0;
+    rawValue = usesMarketValueInput(form) ? parseAmount(form.marketValue) : parseAmount(form.standardValue);
   } else if (isOriginal) {
     rawValue = parseAmount(form.constructionCost) ?? 0;
   } else {

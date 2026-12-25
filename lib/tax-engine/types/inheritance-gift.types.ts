@@ -322,10 +322,14 @@ export interface InheritanceTaxResult extends TaxResultMeta {
   debtExcessDisregarded?: number;
   /** 사전증여재산 합산 */
   priorGiftAggregated: number;
-  /** 상속인·수유자 사전증여 §13 (= heirOnlyGifts) — 물납 §73①1호 분모 echo, 계산 불변 */
+  /** 상속인 사전증여 §13 (= heirOnlyGifts) — 물납 분모는 `paymentInKindGifts.total`을 쓰고, 옛 이력에서만 이 값을 쓴다 */
   priorGiftToHeirTotal?: number;
-  /** 상속인·수유자 사전증여의 물납 종류별 금액 — 비상장주식 물납 한도(상증령 §73④) echo, 계산 불변. 없으면 생략 */
+  /** 상속인·수유자 사전증여의 물납 종류별 금액 — 물납 요건·한도 echo, 계산 불변. 없으면 생략 */
   paymentInKindGifts?: import("./inheritance-payment-in-kind.types").PaymentInKindGiftTotals;
+  /** 받은 사람과 관계없는 사전증여 전부 — 2016.1.1.~2017.12.31. 물납 신청분 echo. 위와 합계가 같으면 생략 */
+  paymentInKindGiftsAllDonees?: import("./inheritance-payment-in-kind.types").PaymentInKindGiftTotals;
+  /** 채무 행 가운데 금융회사 채무 합계 — 물납 한도②(상증령 §73①2호) echo. 없으면 생략 */
+  financialInstitutionDebtRows?: number;
   /** 상속세 과세가액 */
   taxableEstateValue: number;
   /** 공제 합계 (§24 한도 적용 후) */

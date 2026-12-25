@@ -74,7 +74,7 @@ function mkInput(over: Partial<PaymentInKindInput["assets"]>): PaymentInKindInpu
       // §73④ 순액 — 담보채무 없음(= 총액) · U-48
       unlistedStockNetOfSecured: 0,
       heirResidenceNetOfSecured: 0,
-      ineligibleManagementValue: 0,
+      ineligibleManagementValue: 0, laterIneligibleValue: 0,
       ...over,
     },
   } as PaymentInKindInput;

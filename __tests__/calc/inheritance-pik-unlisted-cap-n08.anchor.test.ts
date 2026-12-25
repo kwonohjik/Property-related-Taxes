@@ -45,8 +45,8 @@ function run(items: EstateItem[], deathDate = "2026-05-12", gifts: PriorGift[] =
   } as unknown as InheritanceTaxInput);
 }
 const slice = (over: object = {}) => ({
-  paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "",
-  paymentInKindSecEnabled: false, paymentInKindApplicationDate: "", deathDate: "2026-05-12",
+  paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindLaterIneligibleAmount: "", paymentInKindRequestedAmount: "",
+  paymentInKindApplicationDate: "", lateFilingDate: "", isUnfiled: false, deathDate: "2026-05-12",
   decedentType: "resident" as const, foreignAddressHeir: false, ...over,
 });
 const b43 = (items: EstateItem[], over: object = {}) => {
@@ -55,10 +55,10 @@ const b43 = (items: EstateItem[], over: object = {}) => {
 };
 const assess = (items: EstateItem[], over: object = {}, ineligible = 0) => {
   const s = slice(over);
-  return inheritancePaymentInKindAssessment(run(items, s.deathDate), items, ineligible, undefined, inheritancePaymentInKindApplicationDate(s));
+  return inheritancePaymentInKindAssessment(run(items, s.deathDate), items, { fromStart: ineligible, later: 0 }, undefined, { applicationDate: inheritancePaymentInKindApplicationDate(s), deathDate: s.deathDate });
 };
 const assessResult = (r: InheritanceTaxResult, items: EstateItem[], ineligible = 0) =>
-  inheritancePaymentInKindAssessment(r, items, ineligible, undefined, inheritancePaymentInKindApplicationDate(slice()));
+  inheritancePaymentInKindAssessment(r, items, { fromStart: ineligible, later: 0 }, undefined, { applicationDate: inheritancePaymentInKindApplicationDate(slice()), deathDate: "2026-05-12" });
 const capNotice = (w: string[]) => w.filter((x) => x.includes("비상장주식 한도"));
 
 describe("㊸ = min(한도①, 한도②, 다른 충당 재산 + §73④)", () => {
@@ -71,12 +71,12 @@ describe("㊸ = min(한도①, 한도②, 다른 충당 재산 + §73④)", () =
   it("비상장주식이 없으면 그대로", () => {
     const items = [land(40 * E), loan(15 * E)];
     const r = assess(items);
-    expect(b43(items)).toBe(Math.min(r.limit1, r.limit2));
+    expect(b43(items)).toBe(Math.min(r.limit1, r.limit2!));
     expect([r.unlistedLimit, capNotice(r.warnings)]).toEqual([undefined, []]);
   });
   it("한도가 걸리지 않으면 금액도 고지도 그대로 — 비상장만 상속", () => {
     const r = assess([unlisted(50 * E)]);
-    expect(r.allowedLimit).toBe(Math.min(r.limit1, r.limit2));
+    expect(r.allowedLimit).toBe(Math.min(r.limit1, r.limit2!));
     expect(capNotice(r.warnings)).toEqual([]);
   });
   it("희망액도 새 한도로 조정된다", () => {
@@ -122,7 +122,7 @@ describe("고지", () => {
     const only = assess([unlisted(40 * E), loan(15 * E)], {}, 1 * E);
     expect(only.unlistedLimit).toMatchObject({ unlistedCap: 381_375_000, capParts: { excludedUnlisted: 1 * E } });
     // 물납 재산이 비상장주식뿐이면 「다른 재산이면 더 적다」고 하지 않는다
-    expect(only.warnings.join("\n")).toContain("관리·처분 부적당 제외액은 비상장주식 한도에서도 뺐습니다.");
+    expect(only.warnings.join("\n")).toContain("부적당 재산은 비상장주식 한도에서도 뺐습니다.");
     expect(only.warnings.join("\n")).not.toContain("부동산 등 다른 재산이면");
     expect(assess([unlisted(40 * E), loan(15 * E)], {}, 10 * E).allowedLimit).toBe(0);
     expect(capNotice(assess(items, {}, 1 * E).warnings).join("\n")).toContain("어느 재산인지");
@@ -142,12 +142,10 @@ describe("적용 시기 — 2018.4.1. 이후 물납 신청분", () => {
     expect(assess(items, { deathDate: "2017-08-10" }).fillOrder[4].note).toBe("최후순위·관리처분 부적당 주의(§71②)");
     expect(assess(items).fillOrder[4].note).toContain("§73④ 한도");
   });
-  it("수납가액 계산에 넣은 물납 신청일이 있으면 그날로 판정한다", () => {
-    const on = { deathDate: "2017-08-10", paymentInKindSecEnabled: true };
+  it("물납 신청일을 넣으면 그날로 판정한다", () => {
+    const on = { deathDate: "2017-08-10" };
     expect(assess(items, { ...on, paymentInKindApplicationDate: "2018-04-01" }).unlistedLimit).toBeDefined();
     expect(assess(items, { ...on, paymentInKindApplicationDate: "2018-03-31" }).unlistedLimit).toBeUndefined();
-    // 수납가액 계산을 끄면 숨은 날짜를 쓰지 않는다
-    expect(assess(items, { ...on, paymentInKindSecEnabled: false, paymentInKindApplicationDate: "2018-04-01" }).unlistedLimit).toBeUndefined();
   });
   it("시기 때문에 적용하지 않으면 그 사실을 알린다", () => {
     const w = assess(items, { deathDate: "2017-08-10" }).warnings.join("\n");
@@ -176,7 +174,7 @@ describe("사전증여 — 상속인이 미리 증여받은 재산", () => {
     const assets = {
       realEstateValue: 672 * M, heirResidenceValue: 672 * M, heirResidenceNetOfSecured: 672 * M, unlistedStockValue: 70_110 * M, unlistedStockNetOfSecured: 70_110 * M,
       tradableListedValue: 642 * M, grossFinancialValue: 5_254 * M, eligibleSecuritiesValue: 0, governmentBondValue: 0, restrictedListedValue: 0,
-      financialInstitutionDebt: 0, ineligibleManagementValue: 0,
+      financialInstitutionDebt: 0, ineligibleManagementValue: 0, laterIneligibleValue: 0,
     };
     const base = { finalTax: 14_168 * M, grossEstateValue: 76_978 * M, exemptAmount: 0, priorGiftToHeirTotal: 11_036 * M, taxableEstateValue: 88_014 * M, assets };
     expect(calcPaymentInKindAssessment({ ...base, gifts: { unlistedStock: 10_430 * M, realEstate: 0, unknownType: 0 } }).unlistedStockCap).toBe(7_366 * M);
@@ -197,8 +195,9 @@ describe("사전증여 — 상속인이 미리 증여받은 재산", () => {
   });
   it("현금·분양권은 물납 재산이 아니고, 상속인·수유자가 아닌 사람과 합산 기간이 지난 증여는 세지 않는다", () => {
     const echo = (over: GiftOver) => run(items, "2026-05-12", [gift(over)]).paymentInKindGifts;
-    expect(echo({ propertyCategory: "cash" })).toBeUndefined();
-    expect(echo({ propertyCategory: "real_estate_acquisition_right" })).toBeUndefined();
+    const none = { total: 10 * E, unlistedStock: 0, realEstate: 0, unknownType: 0 };
+    expect(echo({ propertyCategory: "cash" })).toMatchObject(none);
+    expect(echo({ propertyCategory: "real_estate_acquisition_right" })).toMatchObject(none);
     const land = { propertyCategory: "real_estate_land" } as const;
     expect(echo({ ...land, giftDate: "2016-05-11" })).toBeUndefined();
     expect(echo({ ...land, giftDate: "2016-05-12" })).toMatchObject({ realEstate: 10 * E });

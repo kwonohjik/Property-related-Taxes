@@ -19,7 +19,8 @@
  *      - "trust" + trustType==="cash_trust" → true (§19① 금전신탁만)
  *      - "trust" + 그 외(undefined 포함) → false (안전 default)
  *      - "retirement" → false (§19① 미열거)
- *   3. 카테고리 default (CATEGORY_DEFAULT)
+ *   3. 거래소에서 거래되는 전환사채·신주인수권부사채 → true (§19① 금융회사등이 취급하는 채권)
+ *   4. 카테고리 default (CATEGORY_DEFAULT)
  *
  * M-5 수정 (2026-06-04):
  *   - 이 단일 헬퍼로 buildPhaseDFinancialRows + resolveFinancialEligibility 판정 통일
@@ -101,7 +102,7 @@ export function isSection22MajorShareholderExcluded(item: EstateItem): boolean {
  *   0. §22② 법정 강제 배제 (isSection22MajorShareholderExcluded)
  *   1. 사용자 명시값 (item.isFinancialAssetForDeduction)
  *   2. deemedCategory override
- *   3. 카테고리 default (FINANCIAL_CATEGORY_DEFAULT)
+ *   3. 기본값 (financialEligibilityDefault)
  */
 export function isFinancialAssetEligible(item: EstateItem): boolean {
   // 우선순위 0: §22② 최대주주 강제 배제
@@ -112,19 +113,33 @@ export function isFinancialAssetEligible(item: EstateItem): boolean {
   if (item.isFinancialAssetForDeduction !== undefined) {
     return item.isFinancialAssetForDeduction;
   }
-  // 우선순위 2: deemedCategory override
-  if (item.deemedCategory === "insurance") {
-    // §8 보험금 — §19① 보험금 명시 → true
-    return true;
-  }
-  if (item.deemedCategory === "trust") {
-    // §9 신탁재산 — §19① "금전신탁만". cash_trust만 true, 그 외(undefined 포함) false
-    return item.trustType === "cash_trust";
-  }
-  if (item.deemedCategory === "retirement") {
-    // §10 퇴직금 — §19① 미열거 → false
-    return false;
-  }
-  // 우선순위 3: 카테고리 default
+  return financialEligibilityDefault(item);
+}
+
+/**
+ * 전환사채·신주인수권부사채(회사채) 여부. 신주인수권증권·신주인수권증서는 채권이 아니고, 금융재산인지 직접 답한
+ * 해석례를 찾지 못해 기본값을 켜지 않는다(확인 필요).
+ */
+export function isCorporateBondItem(item: Pick<EstateItem, "category" | "cbSecurityType">): boolean {
+  const type = item.cbSecurityType ?? "convertible_bond";
+  return item.category === "convertible_bond" && (type === "convertible_bond" || type === "bond_with_warrant");
+}
+
+/**
+ * 사용자가 정하지 않았을 때의 §22 대상 여부 — 엔진 판정과 화면 「기본 적용/기본 제외」 배지가 같이 쓴다.
+ *
+ * 전환사채등: 거래소 거래분은 「금융회사등이 취급하는 채권」(상증령 §19①)이라 기본 포함. 거래소에서 거래되지 않는 것은
+ * 금융회사등이 취급했거나 발행회사가 직접 모집·매출한 회사채(상증칙 §8 2호)일 때만 대상이라 사용자가 정한다.
+ */
+export function financialEligibilityDefault(
+  item: Pick<EstateItem, "category" | "deemedCategory" | "trustType" | "cbTradedOnExchange" | "cbSecurityType">,
+): boolean {
+  // §8 보험금 — §19① 보험금 명시
+  if (item.deemedCategory === "insurance") return true;
+  // §9 신탁재산 — §19① 「금전신탁재산에 한한다」. cash_trust만 true, 그 외(undefined 포함) false
+  if (item.deemedCategory === "trust") return item.trustType === "cash_trust";
+  // §10 퇴직금 — §19① 미열거
+  if (item.deemedCategory === "retirement") return false;
+  if (isCorporateBondItem(item)) return item.cbTradedOnExchange === true;
   return FINANCIAL_CATEGORY_DEFAULT[item.category] ?? false;
 }

@@ -67,7 +67,7 @@ import {
 } from "./transfer-tax-mixed-use-helpers";
 import { isMixedUseSplitTransfer } from "./data/mixed-use-split-era";
 import { calcMixedSec163_9Compare } from "./mixed-use-sec163-9-compare";
-import { buildMixedIncomeDeductionStep, mixedHousingExcessLandIncome, mixedLandPriorNotice, resolveMixedIncomeDeduction } from "./transfer-tax-mixed-use-income-deduction";
+import { buildMixedIncomeDeductionStep, mixedHousingExcessLandIncome, mixedLandPriorNotice, mixedRateSpecialIdOf, mixedRateSpecialNotice, resolveMixedIncomeDeduction } from "./transfer-tax-mixed-use-income-deduction";
 import { excessLandIncludedNotice } from "./transfer-reductions/excess-land-scope";
 import { assertMixedInheritedSplitDateSupported } from "./mixed-use-inherited-split-date";
 import { hasMixedBuildingExtras, isConversionAcq, prepareMixedSaleSplit, salePartsFor } from "./mixed-use-sale-split";
@@ -548,10 +548,13 @@ function calcMixedUseCore(
   }
   const landPriorNotice = mixedLandPriorNotice(incomeDeduction, asset); // US-13 · Q-7 (b) — 세액 불변
   if (landPriorNotice) warnings.push(landPriorNotice);
+  const rateSpecialId = mixedRateSpecialIdOf(incomeDeduction);
+  const rateSpecialNotice = mixedRateSpecialNotice(rateSpecialId, Math.min(landRateYears(housingGainSplit.landHoldingYears), buildingRateYears(housingGainSplit.buildingHoldingYears)));
+  if (rateSpecialNotice && housingPart.incomeAmount > 0) warnings.push(rateSpecialNotice);
   const rateParts = buildMixedRateParts({
     housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart,
     landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon, brackets, isUnregistered,
-    housingBasicRateOnly: unsold982Detail?.isEligible === true, // 조특법 §98의2①2호
+    housingBasicRateOnly: unsold982Detail?.isEligible === true || rateSpecialId !== undefined, // 조특법 §98의2①2호 · §98의3④2호 · §98의5③2호 · §98의6③2호
     // 신고서 ③ — 중과 호는 주택 수 판정이 정한다(가산율은 시기마다 2주택·3주택 값이 달라 호를 못 가른다)
     ...(surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none" ? { surchargeClause: surchargeClause(surchargeApplication.effectiveSurchargeType) as SurchargeRateClause, surchargeRelief: surchargeApplication.reliefHouse === "yes" } : {}),
   });
@@ -585,7 +588,7 @@ function calcMixedUseCore(
       transferDate,
       acquisitionDate: asset.landAcquisitionDate,
       // 조특법 §77⑨·§77의3③ — 상속받은 토지는 피상속인 취득일로 「취득 시기」 요건을 판정한다.
-      // 수유자(상속인 아닌 유증·사인증여)는 소급하지 않는다 — 단건 `expropriationAcquisitionDate`와 같은 선(계획서 `sp69-77-non-heir-bequest.plan.md`).
+      // 수유자(상속인 아닌 유증·사인증여)는 소급하지 않는다 — 단건 `reductionAcquisitionDatesOf`와 같은 선(계획서 `sp69-77-non-heir-bequest.plan.md`).
       expropriationAcquisitionDate:
         landInherited && asset.nonHeirBequest !== true ? asset.decedentAcquisitionDate : undefined,
       nonHeirBequest: asset.nonHeirBequest,

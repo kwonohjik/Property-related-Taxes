@@ -167,6 +167,25 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywords: ["비과세되는 상속재산", "제사를 주재하는 상속인", "금양임야", "묘토인 농지"],
     keywordMode: "ALL",
   },
+  // ── §22 금융재산 범위·§23 재해손실 — KoreanLaw 현행(영 2026.10.1.·칙 2026.3.20. 시행) 본문 실독(2026-12-25) ──
+  {
+    id: "INH_DECREE.FINANCIAL_ASSET_SCOPE",
+    citation: "상증령 §19",
+    keywords: ["금융회사등이 취급하는", "금전신탁재산에 한한다", "해당 주주등 1인과 그의 특수관계인 모두를 말한다", "입증된 금융회사등에 대한 채무"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_RULE.FINANCIAL_ASSET_SCOPE",
+    citation: "상증칙 §8",
+    keywords: ["직접 모집하거나 매출하는 방법으로 발행한 회사채", "금융회사등이 취급하지 아니하는 것"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_DECREE.DISASTER_DEDUCTION",
+    citation: "상증령 §20",
+    keywords: ["재난으로 인하여 손실된 상속재산의 가액으로 한다", "재해손실공제신고서"],
+    keywordMode: "ALL",
+  },
   {
     id: "INH_DECREE.APPRAISAL_FEE_DEDUCTION",
     citation: "상증령 §20의3",
@@ -414,6 +433,8 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "해당 자산에 담보된 채무액을 차감한 가액",
       // N-08 — §73④는 ①(허용한도)·②(적합한 물건이 없을 때의 초과 허가)보다 먼저 걸린다
       "제1항 및 제2항에도 불구하고",
+      // N-52 — 한도②에서 금융재산을 줄이는 금융회사 채무
+      "금융회사등에 대한 채무의 금액을 차감한 금액을 말한다",
     ],
     keywordMode: "ALL",
   },
@@ -425,6 +446,19 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "국내에 소재하는 부동산",
       "국채 및 공채",
       "상속개시일 현재 상속인이 거주하는 주택",
+      // N-51 — 비상장주식은 ②1~3호 재산으로 부족할 때만, 3호 부동산은 거주주택을 뺀다
+      "제2항제1호부터 제3호까지의 상속재산으로 상속세 물납에 충당하더라도 부족하면",
+      "제6호의 재산을 제외한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // §67① — §70①이 물납 신청에 준용(신고·수정신고·기한 후 신고와 함께, 결정통지를 받으면 납부고지서의 납부기한까지) · 2026-12-25 KoreanLaw 실독
+    id: "INH_DECREE.INSTALLMENT_APPLICATION",
+    citation: "상증령 §67",
+    keywords: [
+      "기한 후 신고를 하는 경우를 포함한다",
+      "해당 납부고지서의 납부기한",
     ],
     keywordMode: "ALL",
   },

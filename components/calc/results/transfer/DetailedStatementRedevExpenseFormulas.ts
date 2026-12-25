@@ -46,6 +46,8 @@ export function conversionProvisoFormulas(redev: RedevelopmentResult): { acquisi
  */
 export function successorEstimateFormulas(redev: RedevelopmentResult): { acquisition: string; expense: string } | undefined {
   const d = redev.successorMemberDetail;
+  const bge = d?.burdenedGiftExpense;
+  if (redev.successorMemberApplied === true && bge?.method) return successorBurdenedGiftFormulas(redev, bge);
   const method = d?.acquisitionMethod;
   if (redev.successorMemberApplied !== true || !d || !method || method === "actual") return undefined;
   const branch = redev.postApprovalExistingHouse;
@@ -64,6 +66,28 @@ export function successorEstimateFormulas(redev: RedevelopmentResult): { acquisi
       : `${method === "appraisal" ? "감정가액" : "매매사례가액"} = ${fmt(branch.apportionedAcquisition)} (소득세법 시행령 §176의2③${method === "appraisal" ? "2" : "1"}호 — 사용승인일 전후 3개월 이내)`;
   return { acquisition, expense: lump };
 }
+
+/** 부담부증여 승계조합원 — 취득가액·개산공제·단서는 `burdenedGiftExpense` echo(§159 채무비율 안분)가 정본이다. */
+function successorBurdenedGiftFormulas(
+  redev: RedevelopmentResult,
+  bge: NonNullable<NonNullable<RedevelopmentResult["successorMemberDetail"]>["burdenedGiftExpense"]>,
+): { acquisition: string; expense: string } {
+  const branch = redev.postApprovalExistingHouse;
+  if (bge.swap?.chosen === "direct") {
+    return {
+      acquisition: `환산취득가액 차감 안 함 (소득세법 §97②2호 단서 — 환산취득가액 + 개산공제 ${fmt(bge.swap.estimatedSide)} < 자본적지출·양도비 등 ${fmt(bge.swap.directSide)})`,
+      expense: `자본적지출·양도비 등 ${fmt(branch.expenses ?? 0)} (소득세법 §97②2호 단서 — 환산취득가액 대신)`,
+    };
+  }
+  const acquisition = bge.method === "standard_price"
+    ? `취득시 기준시가 × 채무비율 = ${fmt(branch.apportionedAcquisition)} (소득세법 시행령 §159①1호 괄호 — 부담부증여 기준시가 평가)`
+    : `환산취득가액 × 채무비율 = ${fmt(branch.apportionedAcquisition)} (소득세법 시행령 §159①1호 · §176의2②2호)`;
+  return { acquisition, expense: `개산공제 ${fmt(branch.expenses ?? 0)} (소득세법 시행령 §163⑥ — 부담부증여 취득시 기준시가 × 채무비율)` };
+}
+
+/** 청산금 분에 실린 개산공제 몫 — 수령 구조는 개산공제를 청산금 비율로 나눈다. */
+const settlementLumpShare = (redev: RedevelopmentResult) =>
+  (redev.estimatedLumpDeduction ?? 0) > 0 && (redev.settlementSeparateConsideration ?? 0) > 0;
 
 /** 필요경비(개산공제 §163⑥) 분할별 산식 */
 export function buildRedevExpenseFormula(
@@ -135,6 +159,8 @@ export function buildRedevExpenseFormula(
     const est = successorEstimateFormulas(redev);
     if (est) return est.expense;
   }
+  if (branch === "settlement" && amount > 0 && settlementLumpShare(redev))
+    return `청산금 분 개산공제 ${fmt(amount)} (개산공제를 청산금 비율로 안분 — 소득세법 시행령 §163⑥ · §166①2호)`;
   // 인가후·청산금 분에는 개산공제(§163⑥)가 없다 — 다만 그 분할 몫의 필요경비는 있을 수 있다.
   return amount > 0
     ? `${branch === "settlement" ? (subject === "right" ? "인가후" : "청산금 분") : "인가후 기존건물분"} 필요경비 ${fmt(amount)} (개산공제 미적용)`
