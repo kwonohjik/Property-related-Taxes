@@ -230,6 +230,7 @@ function calcMixedUseCore(
     asset, transferDate, transferPrice, apportionment, derived, rentalResidence,
     rates: { houseCountExclusionRules, regulatedAreaHistory, surchargeSpecialRules },
     exemption: {
+      isOneHouseExempt,
       meetsOneHouseRequirements,
       surchargeDeemedOneHouseBy155,
       surchargeDeemedOneHouseSource,
@@ -536,7 +537,7 @@ function calcMixedUseCore(
   // 「중과 세율 가산 미적용」 경고는 더 이상 사실이 아니다. 삭제했다.
   // NH-33 · US-13 — 조특법 §99·§99의3·§98의3~§98의8 주택분 양도소득금액 차감(Q-14 (a)) — 라우터가 주택분 소득을 기초로 차감액을 정한다. 적용·불가 사유 모두 step으로 싣는다.
   const incomeDeduction = resolveMixedIncomeDeduction({
-    asset, transferDate, transferPrice, apportionment, housingIncome: housingPart.incomeAmount, isUnregistered,
+    asset, transferDate, transferPrice, apportionment, housingIncome: housingPart.incomeAmount, isUnregistered, isOneHouseExempt,
     excessLandIncome: mixedHousingExcessLandIncome(nonBusinessLandPart, housingPart),
   });
   // §98의3·5·6·7·8 — 배율 초과 부수토지도 차감 대상에 넣은 사실과 확인 필요(함께 양도 카드도 같은 배열로 받는다)

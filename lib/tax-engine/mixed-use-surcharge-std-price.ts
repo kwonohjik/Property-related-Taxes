@@ -5,7 +5,8 @@
  * 「주택의 면적이 상가 면적보다 큰 경우」 소형주택 판정은 **건물 전체(주택 + 상가)의 기준시가**로 한다(사례: 89 + 45 = 134백만 → 소형주택 아님).
  * 그 밖(주택 연면적 ≤ 주택 외 연면적)은 §154③ 단서로 주택 외 부분이 주택이 아니므로 **주택분 기준시가**다.
  *
- * 분기 술어는 겸용 §89①3호 고가주택 판정 가액(`mixedHighValueJudgmentPrice`)과 같다 — `residentialFloorArea > nonResidentialFloorArea`.
+ * 분기 술어는 `residentialFloorArea > nonResidentialFloorArea`다(영 §154③ 본문과 같은 비교). 고가주택 판정 가액(`mixedHighValueJudgmentPrice`)은 여기에
+ * 「1세대1주택 비과세가 적용될 때만」을 더하므로 같지 않다(SR1225-03).
  * 양도시 기준시가 4부분 정의(`mixedTransferStd4`)를 그대로 쓴다: 주택분 = 개별주택가격(부수토지 포함),
  * 상가분 = 개별공시지가 × 상가부수토지 면적 + 상가건물 기준시가.
  *

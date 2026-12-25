@@ -77,6 +77,7 @@ export function resolveMixedIncomeDeduction(args: {
   /** 주택 부수토지 배율 초과분의 양도소득금액(`mixedHousingExcessLandIncome`) */
   excessLandIncome: number;
   isUnregistered: boolean;
+  isOneHouseExempt: boolean;
 }): MixedIncomeDeductionResolution | undefined {
   const { asset, transferDate, transferPrice, apportionment, housingIncome, excessLandIncome, isUnregistered } = args;
   const selected = (asset.reductions ?? []).filter((r) => MIXED_INCOME_DEDUCTION_COMPUTED_IDS.has(r.type));
@@ -87,7 +88,7 @@ export function resolveMixedIncomeDeduction(args: {
     acquisitionDate: asset.buildingAcquisitionDate,
     assetContractDate: asset.assetContractDate,
     transferPrice,
-    totalPropertyTransferPrice: mixedHighValueJudgmentPrice(asset, transferPrice, apportionment),
+    totalPropertyTransferPrice: mixedHighValueJudgmentPrice(asset, transferPrice, apportionment, args.isOneHouseExempt),
     acquisitionCause: asset.acquisitionCause,
     transferIncome,
   });

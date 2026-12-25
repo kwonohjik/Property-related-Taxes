@@ -43,6 +43,7 @@ export interface MixedSurchargeJudgeArgs {
   /** §89①3호 판정이 만든 §155 의제 값 — 단건이 `transfer-tax.ts`에서 넘기는 값과 같은 함수의 결과다. */
   exemption: Pick<
     Exemption,
+    | "isOneHouseExempt" // SR1225-03 — 감면 고가주택 판정 가액
     | "meetsOneHouseRequirements"
     | "surchargeDeemedOneHouseBy155"
     | "surchargeDeemedOneHouseSource"
@@ -79,6 +80,7 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
   const { asset, transferDate, transferPrice, apportionment, derived, rentalResidence, rates, exemption } = args;
   const { houseCountExclusionRules, regulatedAreaHistory, surchargeSpecialRules } = rates;
   const {
+    isOneHouseExempt,
     meetsOneHouseRequirements,
     surchargeDeemedOneHouseBy155,
     surchargeDeemedOneHouseSource,
@@ -145,7 +147,7 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
   //   명부가 없어도 fallback이 중과를 걸 수 있으면 같은 선판정을 돌린다 — 단건 STEP 0.45(`transfer-tax-precalc.ts` `isFallbackSurchargeCandidate`)와 같은 게이트.
   const reductionExclusion =
     (multiHouse && houseCountExclusionRules) || (!multiHouse && isFallbackSurchargeCandidate(mixedSurchargeFallbackFacts(asset)))
-      ? resolveMixedReductionSurchargeExclusion(asset, transferDate, transferPrice, apportionment)
+      ? resolveMixedReductionSurchargeExclusion(asset, transferDate, transferPrice, apportionment, isOneHouseExempt)
       : undefined;
   const mixedHouses = multiHouse
     ? withReductionExcludedSellingHouse(
