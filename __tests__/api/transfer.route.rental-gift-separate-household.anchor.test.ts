@@ -129,6 +129,7 @@ const ga = (o: Partial<HouseEntry> = {}) =>
     rentalRegistrationDate: "2017-01-02",
     rentalStartDate: "2017-01-02",
     isExcluded918Rule: false,
+    terminatedRegistrationType: "short_term", // SR1225-18 — 가목 비아파트는 말소 전 등록 유형(단기)이어야 부칙 제5조① 대상
     ...o,
   });
 
@@ -181,6 +182,7 @@ describe("S-4 양도 주택 자신 — 2021-03-01 증여받은 가목(증여자 
           rentIncreaseUnder5Pct: true,
           rentalCancelledDate: "2021-01-02",
           rentalCancellationReason: "auto" as const,
+          terminatedRegistrationType: "short_term" as const, // SR1225-18
           rentalGiftDonorHousehold: g,
         },
       },

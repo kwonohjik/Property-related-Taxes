@@ -30,6 +30,8 @@
  */
 import { MULTI_HOUSE, RENTAL_REGISTRATION_4HO } from "./legal-codes";
 import { RA_CUT } from "./rental-article/rules";
+import { registeredDateOf } from "./rental-article/registered-date";
+import { isAbolishedTypeTermination } from "./transfer-tax/rental-housing-exception/termination-window";
 import type {
   HouseInfo,
   MultiHouseSurchargeInput,
@@ -39,6 +41,36 @@ import type {
 
 /** 단서 대상 목 — 가·다·라·마목 */
 const PROVISO_TYPES: ReadonlySet<RentalHousingType> = new Set(["A", "C", "D", "E"]);
+
+const SA_MOK_BASE: Readonly<Record<string, RentalHousingType>> = { 가: "A", 다: "C", 라: "D", 마: "E" };
+/** 민간임대주택법 §6⑤ 도시형 괄호(법률 제17944호 · 2021.3.16. 시행) · §6①11호 도시형 괄호(같은 법률 부칙 — 2021.5.17. 시행) */
+const URBAN_AUTO_CANCEL_EXCLUDED_FROM = Date.UTC(2021, 2, 16);
+const URBAN_VOLUNTARY_CANCEL_EXCLUDED_FROM = Date.UTC(2021, 4, 17);
+
+/**
+ * SR1225-18 — 단서 · 사목의 「법률 제17482호 … 부칙 제5조제1항이 적용되는 주택」인가(종전 단기민간임대주택 · 장기일반민간임대주택 중
+ * 아파트 민간매입임대주택). 사목은 말소 전 목(`saMokBaseArticle`)으로 읽는다. `undefined` = 말소 전 등록 유형을 몰라 정할 수 없다
+ * (⑧ · ⑫가 먼저 막는다 — 직접 API만 닿는다 · 불성립). 묻는 범위는 화면 쪽 `rentalTerminatedTypeInScope`와 같은 표다.
+ * - 장기일반으로 등록한 도시형 생활주택인 아파트는 부칙 제5조①에는 들지만 2021.3.16. 시행 §6⑤(자동말소)가, 2021.5.17. 시행 §6①11호
+ *   (자진말소)가 도시형을 말소 대상에서 뺐다 — 그 뒤 말소는 단서의 「제6조제5항에 따라 … 말소되는 경우」 · 사목이 아니다.
+ */
+export function provisoAddenda5Target(house: HouseInfo, cancelledTs: number | undefined, kind: "auto" | "voluntary"): boolean | undefined {
+  const type = house.rentalType === "G" ? SA_MOK_BASE[house.saMokBaseArticle ?? ""] : house.rentalType;
+  if (!type || !PROVISO_TYPES.has(type)) return false;
+  const registered = registeredDateOf(house.rentalRegisteredDate, house.rentalRegistrationDate);
+  if (registered && registered.getTime() >= RA_CUT.Y2020_08_18) return false; // 부칙 제5조① 「이 법 시행 당시」 등록분만
+  const apt = house.isApartment === true;
+  const urban = apt && house.isUrbanLifeHousingApartment === true;
+  const urbanLongTermStillCancellable = () =>
+    cancelledTs === undefined ||
+    cancelledTs < (kind === "auto" ? URBAN_AUTO_CANCEL_EXCLUDED_FROM : URBAN_VOLUNTARY_CANCEL_EXCLUDED_FROM);
+  if (type === "E") return apt && (!urban || urbanLongTermStillCancellable()); // 마목 = 장기일반 매입 — 아파트만 폐지 유형
+  if ((type === "A" || type === "D") && apt && !urban) return true; // 단기든 장기일반이든 폐지 유형
+  const t = house.terminatedRegistrationType;
+  if (t === undefined) return undefined;
+  if (!isAbolishedTypeTermination({ terminatedRegistrationType: t, isApartment: apt, rentalAcquisitionType: type === "C" ? "construction" : "purchase" })) return false;
+  return t === "short_term" || !urban || urbanLongTermStillCancellable();
+}
 
 /**
  * - `none`: 양도일 현재 말소되지 않았다
@@ -71,7 +103,8 @@ export function rentalCancellationStatus(house: HouseInfo, transferDate: Date): 
   if (house.rentalCancellationReason === "after_duty") return "after_duty";
   if (isPreAddendaDemolishedCancellation(house)) return "not_deemed";
   // 자동말소면 말소일은 늘 2020.8.18. 이후다(그 전 날짜는 위 간주로 2020.8.18.).
-  return house.rentalCancellationReason === "auto" && house.rentalType != null && PROVISO_TYPES.has(house.rentalType)
+  // SR1225-18 — 단서 대상 목이어도 부칙 제5조① 적용 주택(폐지된 두 유형)만이다.
+  return house.rentalCancellationReason === "auto" && provisoAddenda5Target(house, cancelledTs, "auto") === true
     ? "auto_deemed"
     : "not_deemed";
 }

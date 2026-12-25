@@ -65,7 +65,7 @@ export interface C1Run {
 
 /** ⑧ → ④ → route. ⑧ 오류가 있어도 본문을 보낸다(⑧ ↔ ⑫ 격자를 함께 보려고). */
 export async function run(f: J, mutBody?: (b: J) => void): Promise<C1Run> {
-  const issues = [0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, f)).filter((i: J) => i.severity === "error");
+  const issues = [0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, f)); // ⑧ 오류는 모두 막는다(severity 칸이 없다)
   const body = buildTransferTaxRequestBody(f);
   mutBody?.(body);
   const res = await post(body);

@@ -35,6 +35,7 @@ import { sellingOriginalMemberNonHouseFacts } from "./selling-house-origin-scope
 import { giftDonorHouseholdAtGiftOf } from "./gift-household-payload";
 import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
 import { sellingSmallNewHousePayload } from "./selling-house-12ho-9ho";
+import { rentalTerminatedTypeInScope } from "./rental-terminated-type-scope";
 
 /**
  * ④⑬ 양도 주택의 §167의3①2호 장기임대 선언 → `houseSchema` 필드.
@@ -60,6 +61,8 @@ export function buildSellingRentalPayload(ltr: RentalDeclaration | undefined): o
     rentalCancelledDate: ltr.rentalCancelledDate || undefined,
     // 말소 사유(§167의3①2호 단서) — 말소일이 있을 때만(⑤가 그때만 묻는다)
     rentalCancellationReason: (ltr.rentalCancelledDate && ltr.rentalCancellationReason) || undefined,
+    // SR1225-18 — 말소 전 등록 유형(⑤ · ⑧과 같은 범위)
+    terminatedRegistrationType: rentalTerminatedTypeInScope(ltr) ? ltr.terminatedRegistrationType : undefined,
     // S-4 — 증여자 세대(말소된 등록이 있을 때만)
     ...rentalGiftDonorPayload(ltr),
     // 가목2) 괄호 — 도시형 생활주택인 아파트는 양도기한(⑪)만 비적용. 명부 행과 같은 규약(묻는 범위에서 「예」일 때만).
@@ -472,6 +475,8 @@ export function buildOtherHousesPayload(
       // 말소 사유(§167의3①2호 단서) — 말소일이 있을 때만(⑤가 그때만 묻는다)
       rentalCancellationReason:
         (h.isLongTermRental && h.rentalCancelledDate && h.rentalCancellationReason) || undefined,
+      // SR1225-18 — 말소 전 등록 유형(⑤ · ⑧과 같은 범위)
+      terminatedRegistrationType: rentalTerminatedTypeInScope(h) ? h.terminatedRegistrationType : undefined,
       // S-4 — 증여자 세대(말소된 등록이 있을 때만)
       ...rentalGiftDonorPayload(h),
       // P2 특수 배제 (2주택 전용·인구감소) — 독립 플래그, 토글 ON 시 부속값 전달

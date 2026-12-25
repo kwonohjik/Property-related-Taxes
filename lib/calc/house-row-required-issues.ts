@@ -17,6 +17,8 @@ import { employeeHousingUsageStatusIssue } from "./employee-housing-usage-status
 import { housesOwnedAtTransfer, isOwnedAtTransfer } from "./household-house-count";
 import { parseAmount } from "./number-parse";
 import { isGiftRentalCardRowId } from "./rental-card-row-id";
+import { rentalTerminatedTypeInScope } from "./rental-terminated-type-scope";
+import { TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE } from "./rental-terminated-type-scope";
 
 export interface HouseRowIssue {
   field: string;
@@ -35,6 +37,13 @@ type RentalFields = Partial<Pick<
   | "firstSaleContractDate"
   | "rentalCancellationDate"
   | "saMokBaseArticle"
+  | "isApartment"
+  | "isUrbanLifeHousingApartment"
+  | "rentalCancellationReason"
+  | "rentalCancelledDate"
+  | "rentalRegistrationDate"
+  | "rentalRegisteredDate"
+  | "terminatedRegistrationType"
 >>;
 
 type RentalRegistrationFields = Partial<
@@ -82,6 +91,9 @@ export function houseRentalTypeIssue(h: RentalFields): HouseRowIssue | null {
     };
   if (t === "D" && !h.firstSaleContractDate)
     return { field: "firstSaleContractDate", message: "최초 분양계약일을 입력하세요." };
+  // SR1225-18 — 단서 · 사목 대상(법률 제17482호 부칙 제5조①)을 목 · 아파트 여부로 정할 수 없는 행은 말소 전 등록 유형을 묻는다(⑫ 같은 술어)
+  if (rentalTerminatedTypeInScope(h) && !h.terminatedRegistrationType)
+    return { field: "terminatedRegistrationType", message: TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE };
   if (t === "G") {
     if (!h.rentalCancellationDate)
       return { field: "rentalCancellationDate", message: "자진·자동 말소일을 입력하세요." };

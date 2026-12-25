@@ -118,6 +118,8 @@ export function collectSellingHouseSurchargeIssues(form: TransferFormData): Surc
       rentalPeriodDatesIssue(sellLtr) ??
       houseRentalTypeIssue({
         ...sellLtr,
+        // SR1225-18 — 말소 전 등록 유형 범위는 ④와 같은 유효 도시형 사실(3호 칸과 합친 보기)로 본다
+        isUrbanLifeHousingApartment: sellingRentalDeclarationView(se)?.isUrbanLifeHousingApartment,
         acquisitionOfficialPrice: sellLtr.acquisitionOfficialPrice || (se?.isUnavoidableReason ? se.acquisitionOfficialPrice : undefined),
       })?.message;
     if (sellLtrIssue) out.push({ message: `양도 주택 장기임대: ${sellLtrIssue}` });

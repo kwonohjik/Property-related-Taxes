@@ -11,6 +11,7 @@
  */
 
 import { rentalCancellationStatus } from "./rental-cancellation-deeming";
+import { provisoAddenda5Target } from "./rental-cancellation-deeming";
 import { isSeparateHouseholdGiftOfCancelledRental } from "./rental-cancellation-deeming";
 import { calcLongTermRentalPeriodYears } from "./multi-house-rental-period";
 import { calcTaxIncentiveRentalPeriodYears } from "./multi-house-rental-period";
@@ -189,6 +190,8 @@ export function isLongTermRentalHousingExempt(house: HouseInfo, transferDate: Da
 
   const article = ARTICLE_BY_RENTAL_TYPE[house.rentalType];
   if (!passesRegistrationCap(house, article)) return false;
+  // SR1225-18 — 사목도 법률 제17482호 부칙 제5조① 적용 주택(폐지된 두 유형)만이다.
+  if (article === "사" && provisoAddenda5Target(house, house.rentalCancellationDate?.getTime(), "voluntary") !== true) return false;
 
   const r = checkRentalArticle(article, toNormalizedFromHouse(house, transferDate));
   if (cancellation === "auto_deemed") return r.failCodes.every((c) => c === "RENTAL_PERIOD_SHORT");

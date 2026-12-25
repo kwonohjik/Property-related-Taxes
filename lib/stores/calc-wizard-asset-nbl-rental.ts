@@ -44,6 +44,7 @@ export type RentalDeclaration = Partial<
     | "decedentRentalRegisteredDate"
     | "rentalCancelledDate"
     | "rentalCancellationReason"
+    | "terminatedRegistrationType"
     | "rentalGiftDonorHousehold"
     // 9유형 매트릭스 (가~자목)
     | "rentalType"

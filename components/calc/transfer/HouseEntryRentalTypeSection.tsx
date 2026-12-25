@@ -22,6 +22,7 @@ import { rentIncreaseContractDateInScope } from "@/lib/calc/rent-cap-contract-da
 import { rentalDeclarationAptDeadlineInScope } from "@/lib/calc/apt-deadline-extension-scope";
 import { rentalDeclarationUrbanLifeQuestionInScope } from "@/lib/calc/apt-deadline-extension-scope";
 import { isGiftRentalCardRowId } from "@/lib/calc/rental-card-row-id";
+import { rentalTerminatedTypeInScope } from "@/lib/calc/rental-terminated-type-scope";
 import { AptDeadlineExtensionFields } from "@/components/calc/transfer/AptDeadlineExtensionFields";
 
 interface Props {
@@ -270,6 +271,29 @@ export function HouseEntryRentalTypeSection({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* SR1225-18 — 단서 · 사목은 법률 제17482호 부칙 제5조① 적용 주택(종전 단기 · 장기일반 중 아파트 매입)만 — 목 · 아파트 여부로 정할 수 없는 행만 묻는다(④ · ⑧ · ⑫ 같은 술어) */}
+      {rentalTerminatedTypeInScope(house) && (
+        <div className="space-y-1" data-testid={`rental-terminated-type-${idPrefix}`}>
+          <label className="block text-caption text-muted-foreground font-medium">말소 전 민간임대주택 등록 유형</label>
+          <RadioCardGroup
+            name={`rental-terminated-type-${idPrefix}`}
+            layout="inline"
+            tone="violet"
+            value={house.terminatedRegistrationType ?? ""}
+            onChange={(v) => onUpdate({ terminatedRegistrationType: (v || undefined) as RentalDeclaration["terminatedRegistrationType"] })}
+            options={[
+              { value: "short_term", label: "단기민간임대", testId: `rental-terminated-type-short-${idPrefix}` },
+              { value: "long_term_general", label: "장기일반민간임대", testId: `rental-terminated-type-long-${idPrefix}` },
+            ]}
+          />
+          <p className="text-caption text-muted-foreground">
+            {house.rentalType === "G" ? "자진말소(사목)" : "자동말소"} 특례는 종전 단기민간임대주택이거나 장기일반민간임대주택 중 아파트를
+            매입해 임대한 주택만 받습니다(법률 제17482호 민간임대주택에 관한 특별법 부칙 제5조①). 아파트가 아닌 장기일반민간임대주택은 받지
+            않습니다 — 예전 계산을 다시 할 때도 이 칸을 고르세요.
+          </p>
         </div>
       )}
 

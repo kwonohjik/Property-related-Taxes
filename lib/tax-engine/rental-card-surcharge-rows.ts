@@ -116,6 +116,7 @@ function rowFor(unit: RentalUnitInput, index: number, transferDate: Date, rental
           rentalCancelledDate: unit.registrationCancellationDate ?? transferDate,
           rentalCancellationReason: unit.terminationReason,
           preAddendaDemolished: unit.preAddendaDemolished, // V-10 — 2020.8.18. 전 멸실 답(⑳과 같은 사실)
+          terminatedRegistrationType: unit.terminatedRegistrationType, // SR1225-18 — 단서 대상(부칙 제5조①)은 ⑳과 같은 사실로 가른다
         }
       : {}),
   };
