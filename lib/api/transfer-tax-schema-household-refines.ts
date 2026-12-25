@@ -35,6 +35,8 @@ type RentalRow = {
   saMokBaseArticle?: string;
 };
 
+type CoInheritedRightRow = { isInherited?: boolean; nonHeirBequest?: boolean; isCoInherited?: boolean; isLargestCoInheritedShareholder?: boolean };
+
 export type HouseholdRefineInput = {
   propertyType?: string;
   acquisitionCause?: string;
@@ -65,6 +67,7 @@ export type HouseholdRefineInput = {
   buildingCarryoverPart?: unknown;
   sellingHouseId?: string;
   houses?: ReadonlyArray<RentalRow>;
+  presaleRights?: ReadonlyArray<CoInheritedRightRow>;
   generalHouseGiftedFromDecedentWithin2yr?: boolean;
   generalHouseGiftDate?: string;
   oneHouseExemptionProviso?: { reason: string; preContractNoHouse?: boolean };
@@ -149,6 +152,20 @@ export function refineHouseholdRequiredInputs(data: HouseholdRefineInput, ctx: z
   }
 
   refineRentalRows(data, issue);
+
+  /**
+   * SR1225-06 — 공동상속 권리의 상속지분 지위(⑧ `coInheritedRightShareErrors`). 엔진 `isCoInheritedMinorRight`와 같은 조건
+   * (상속 · 수유자 아님 · 공동상속)에서만 요구한다 — 상속이 아니거나 수유자인 행에 `isCoInherited`가 남아 있어도 막지 않는다.
+   * 비우면 엔진이 소수지분으로 읽어 주택 수에서 뺀다(영 §167의4④ · §167의3②2호).
+   */
+  (data.presaleRights ?? []).forEach((r, i) => {
+    if (r.isInherited === true && r.nonHeirBequest !== true && r.isCoInherited === true && r.isLargestCoInheritedShareholder === undefined) {
+      issue(
+        ["presaleRights", i, "isLargestCoInheritedShareholder"],
+        "공동상속 조합원입주권·분양권은 상속지분이 가장 큰 상속인(소유자로 봄)인지 여부가 필요합니다 (소득세법 시행령 §167의4④ · §167의3②2호)",
+      );
+    }
+  });
 
   /**
    * 한시 유예 나목(§167의3①12의2 나목) — 토지거래허가 대상이면 허가신청일 (⑧ `transfer-tax-validate-step1.ts`).

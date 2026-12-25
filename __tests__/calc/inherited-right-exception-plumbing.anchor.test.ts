@@ -50,7 +50,8 @@ function throughAllLayers(e: PresaleRightEntry) {
 
 describe("권리 항목 상속 7필드 — ④→⑫→⑭", () => {
   it("★ `true`가 전 구간을 살아서 통과한다", () => {
-    const over = Object.fromEntries(RIGHT_FIELDS.map((f) => [f, true]));
+    // SR1225-06 — 지분 지위는 폼의 옛 boolean이 아니라 답(`coInheritedShareAnswer`)으로 싣는다: owner → true
+    const over = { ...Object.fromEntries(RIGHT_FIELDS.map((f) => [f, true])), coInheritedShareAnswer: "owner" as const };
     const engine = throughAllLayers(entry(over)) as unknown as Record<string, unknown>;
     for (const f of RIGHT_FIELDS) {
       expect(engine[f], f).toBe(true);
@@ -62,8 +63,15 @@ describe("권리 항목 상속 7필드 — ④→⑫→⑭", () => {
     const over = { ...Object.fromEntries(RIGHT_FIELDS.map((f) => [f, false])), decedentHouseholdSeparate: true };
     const engine = throughAllLayers(entry(over)) as unknown as Record<string, unknown>;
     for (const f of RIGHT_FIELDS) {
-      expect(engine[f], f).toBe(false);
+      // SR1225-06 — 공동상속이 아니면 지분 지위를 싣지 않는다(아래 「minor → false」가 따로 지킨다)
+      if (f === "isLargestCoInheritedShareholder") expect(engine[f], f).toBeUndefined();
+      else expect(engine[f], f).toBe(false);
     }
+  });
+
+  it("SR1225-06 공동상속 · 「소수지분」 답 → isLargestCoInheritedShareholder false가 전 구간을 지난다", () => {
+    const engine = throughAllLayers(entry({ isCoInherited: true, coInheritedShareAnswer: "minor" })) as unknown as Record<string, unknown>;
+    expect(engine.isLargestCoInheritedShareholder).toBe(false);
   });
 
   it("미선언은 undefined로 남는다", () => {
@@ -76,7 +84,7 @@ describe("권리 항목 상속 7필드 — ④→⑫→⑭", () => {
   it("⑫ 스키마가 7필드를 **전부** 안다 (집합 대조 — 한 방향이라도 어긋나면 strip)", () => {
     const payload = buildPresaleRightsPayload(
       "housing",
-      [entry(Object.fromEntries(RIGHT_FIELDS.map((f) => [f, true])))],
+      [entry({ ...Object.fromEntries(RIGHT_FIELDS.map((f) => [f, true])), coInheritedShareAnswer: "owner" })],
     )![0] as unknown as Record<string, unknown>;
     for (const f of RIGHT_FIELDS) {
       expect(Object.keys(payload), `④ payload에 ${f}`).toContain(f);

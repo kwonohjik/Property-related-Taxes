@@ -21,6 +21,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DesignatedDistrictQuestion } from "@/components/calc/transfer/DesignatedDistrictQuestion";
 import { rightRowDistrictAnswerUsed } from "@/lib/tax-engine/one-house/designated-district-undeclared";
 import { effectiveMemberOrigin } from "@/lib/calc/right-member-origin-scope";
+import { coInheritedRightShareInScope } from "@/lib/calc/inherited-presale-right-facts";
 import type { PresaleRightEntry } from "@/lib/stores/calc-wizard-store";
 import { isAddressReplaced } from "@/lib/calc/house-region";
 import { deriveHouseRegionFromCode } from "@/lib/calc/house-region";
@@ -468,16 +469,30 @@ export function PresaleRightsSection({
                     onCheckedChange={(v) => update(r.id, { isCoInherited: v })}
                     title="공동상속 권리"
                   />
-                  {r.isCoInherited && (
-                    <ToggleCard
-                      variant="chip"
-                      tone="violet"
-                      checked={r.isLargestCoInheritedShareholder ?? false}
-                      onCheckedChange={(v) =>
-                        update(r.id, { isLargestCoInheritedShareholder: v })
-                      }
-                      title="상속지분이 가장 큰 상속인"
-                    />
+                  {/*
+                    SR1225-06 — 상속지분 지위 2지(사용자 결정 Q-5 · 「모름」 없음). 소수지분이면 다주택 중과 주택 수에 넣지 않는다
+                    (영 §167의4④ · §167의11③ → §167의3②2호). ⑤ 노출 · ④ · ⑧이 같은 술어(`coInheritedRightShareInScope`)를 쓴다.
+                  */}
+                  {coInheritedRightShareInScope(r) && (
+                    <div className="space-y-1" data-field={`presaleRights.${idx}.coInheritedShareAnswer`}>
+                      <span className="block text-caption text-muted-foreground font-medium">상속지분 지위</span>
+                      <RadioCardGroup
+                        name={`presaleCoInheritedShare-${r.id}`}
+                        data-testid={`presale-co-inherited-share-${idx}`}
+                        tone="violet"
+                        options={[
+                          { value: "minor", label: "소수지분", testId: `presale-co-inherited-share-minor-${idx}` },
+                          {
+                            value: "owner",
+                            label: "소유자로 봄",
+                            description: "상속지분이 가장 크거나, 지분이 같으면 소득세법 시행령 §155③ 순서로 소유자가 되는 상속인",
+                            testId: `presale-co-inherited-share-owner-${idx}`,
+                          },
+                        ]}
+                        value={r.coInheritedShareAnswer ?? ""}
+                        onChange={(v) => update(r.id, { coInheritedShareAnswer: v })}
+                      />
+                    </div>
                   )}
                   {/*
                     피상속인 세대 — 한 칸의 3상태(주택 행 「상속 정보」와 같은 규약 · #42-2). 종전 토글은 미답과 「동일세대 아님」을
