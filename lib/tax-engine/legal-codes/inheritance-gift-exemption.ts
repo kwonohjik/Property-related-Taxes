@@ -99,4 +99,12 @@ export const EXEMPTION = {
     mutual_investment_restricted: 0.05,
     art48_11_unmet: 0.05,
   },
+  /**
+   * 조특법 §71 — 증여세를 감면받은 농지등은 상증법 §13① 상속세 과세가액에 가산하지 않는다(법률 제8146호 부칙 §2④ — 2007.1.1. 이후 증여분).
+   * 항 번호는 상속개시일 시행본마다 다르다 — `farmlandInheritanceExclusionLawRef(deathDate)`로 고른다(KoreanLaw 시행본 대조):
+   * ~2022.12.31. ⑤ (MST 237393) · 2023.1.1.~ ⑥ (MST 247473, 신고·납부 ③ 신설). 증여세 합산 배제 항은 `GIFT.FARMLAND_AGGREGATION_EXCLUSION*`.
+   */
+  FARMLAND_INHERITANCE_EXCLUSION_PRE_2023: "조특법 §71 ⑤",
+  /** 현행(2023.1.1.~) */
+  FARMLAND_INHERITANCE_EXCLUSION: "조특법 §71 ⑥",
 } as const;

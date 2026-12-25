@@ -17,6 +17,7 @@
 
 import { isBefore, parseISO, subYears } from "./utc-date";
 import { GIFT } from "./legal-codes";
+import { EXEMPTION } from "./legal-codes";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import type {
   GiftDonorRelation,
@@ -121,6 +122,13 @@ export function farmlandAggregationExclusionLawRef(giftDate: string): string {
   return giftDate < "2023-01-01"
     ? GIFT.FARMLAND_AGGREGATION_EXCLUSION_PRE_2023
     : GIFT.FARMLAND_AGGREGATION_EXCLUSION;
+}
+
+/** 조특법 §71 상속세 과세가액 가산 제외 항 — 상속개시일 시행본 (2022.12.31.까지 ⑤ · 2023.1.1.부터 ⑥). */
+export function farmlandInheritanceExclusionLawRef(deathDate: string): string {
+  return deathDate < "2023-01-01"
+    ? EXEMPTION.FARMLAND_INHERITANCE_EXCLUSION_PRE_2023
+    : EXEMPTION.FARMLAND_INHERITANCE_EXCLUSION;
 }
 
 export function priorAggregatedValue(p: PriorGift): number {

@@ -593,6 +593,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
       "자경농민등",
       "영농자녀등",
       "증여세의 100분의 100에 상당하는 세액을 감면한다",
+      "상속세 과세가액에 가산하는 증여재산가액에 포함시키지 아니한다",
       "이자상당액을 가산하여 징수한다",
     ],
     keywordMode: "ALL",
