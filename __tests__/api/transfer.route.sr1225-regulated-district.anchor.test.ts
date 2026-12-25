@@ -21,7 +21,9 @@ vi.mock("@/lib/api/rate-limit", async (importOriginal) => ({
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
 }));
 
-import { regionForm, runRegion } from "./_helpers/sr1225-region-form";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import { redevAptForm } from "../calc/_helpers/redev-one-house-route";
+import { otherHouse, regionForm, runRegion } from "./_helpers/sr1225-region-form";
 
 const DEOGYANG = "경기도 고양시 덕양구";
 const SAMSONG = "삼송택지개발지구";
@@ -194,5 +196,27 @@ describe("SR1225-143 위기 취득 주택 — 장기보유특별공제만 배제
     expect(inWindow[0]).toContain("조정대상지역이 아니면 장기보유특별공제 배제가 없습니다");
     expect(inWindow[0]).not.toContain("다주택 중과를 적용했습니다");
     expect(regionNotices(await jinan("2020-06-29"))).toEqual([]);
+  });
+
+  it.each([
+    ["미선택", undefined, 155_760_000, 0, 1],
+    ["지구 안", true, 155_760_000, 0, 0],
+    ["지구 밖", false, 121_862_400, 77_040_000, 0],
+  ] as const)("SR143-5 삼송동 재개발 완공 아파트(원조합원 · 종전주택 2010-10-15 취득) — %s", async (_n, inDistrict, total, lthd, noticeCount) => {
+    const r = await runRegion(
+      redevAptForm({
+        price: "920000000",
+        count: "2",
+        houses: [otherHouse("h1") as unknown as HouseEntry],
+        assetOver: {
+          acquisitionDate: "2010-10-15", redevApprovalDate: "2013-06-01", regionCode: "4128111100", addressJibun: `${DEOGYANG} 삼송동 1`,
+          regionInDesignatedDistrict: inDistrict, standardPriceAtTransfer: "560000000", residenceInputMode: "direct", residencePeriods: [],
+        },
+        formOver: { transferDate: "2019-11-20", filingDate: "" },
+      }),
+    );
+    expect([r.totalTax, r.longTermHoldingDeduction]).toEqual([total, lthd]);
+    expect(regionNotices(r)).toHaveLength(noticeCount);
+    for (const n of regionNotices(r)) expect(n).toContain("장기보유특별공제를 적용하지 않았습니다(확인 필요)");
   });
 });
