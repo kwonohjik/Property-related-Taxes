@@ -70,7 +70,7 @@ export interface GiftTaxCreditParams {
    * (§69②2호 「산출세액에서 공제되거나 감면되는 금액」). ③ 판정은 §58 차감 후 세액으로 한다.
    */
   excessDividend?: { items: EstateItem[]; giftDate: string };
-  /** 과소신고 일반분 — 신고세액공제를 신고분에만 준다 (resolveGiftReportedFiling) */
+  /** 과소신고(일반분·합산배제분) — 신고세액공제를 신고분에만 준다 (resolveGiftReportedFiling) */
   reportedFiling?: GiftReportedFiling;
 }
 

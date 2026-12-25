@@ -67,10 +67,15 @@ describe("과소신고 입력", () => {
     expect([latest.form.isUnderReported, latest.form.reportedTaxBase, latest.form.reportedPriorTaxCredit]).toEqual([false, "", ""]);
   });
 
-  it("GF-4 합산배제분만 있으면 칸 대신 안내 · 특례를 고르면 특례 신청분을 빼라는 안내", () => {
-    render(<Harness initial={{ isUnderReported: true, giftItems: [{ ...CASH[0], isAggregationExcludedGift: true }] }} />);
+  it("GF-4 합산배제분만 있으면 앞 증여를 묻지 않고, 호가 둘 이상이면 칸 대신 나눠 계산하라는 안내 · 특례를 고르면 특례 신청분을 빼라는 안내", () => {
+    const excluded = { ...CASH[0], isAggregationExcludedGift: true };
+    render(<Harness initial={{ isUnderReported: true, giftItems: [excluded], priorGifts: [prior()] }} />);
+    expect(screen.getByTestId("gift-reported-tax-base")).toBeTruthy();
+    expect(screen.queryByTestId("gift-omitted-prior-0")).toBeNull();
+    cleanup();
+    render(<Harness initial={{ isUnderReported: true, giftItems: [excluded, { ...excluded, id: "p", aggregationExcludedClass: "deemed_profit" }] }} />);
     expect(screen.queryByTestId("gift-reported-tax-base")).toBeNull();
-    expect(screen.getByTestId("gift-reported-excluded-notice").textContent).toContain("확인 필요");
+    expect(screen.getByTestId("gift-reported-class-issue").textContent).toContain("서식(신고)별로 나눠 계산하세요");
     cleanup();
     render(<Harness initial={{ isUnderReported: true, specialTreatment: "family_business" }} />);
     expect(screen.getByTestId("gift-reported-special-hint").textContent).toContain("특례로 신청한 금액은 신고한 과세표준에 넣지 않습니다 (조심 2025서3928");

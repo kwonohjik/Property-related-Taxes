@@ -9,6 +9,7 @@ import { isUnderReportedOnTime } from "@/lib/tax-engine/credits/gift-filing-cred
 import { reportedFilingLawRef } from "@/lib/tax-engine/credits/inheritance-filing-credit";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
+import { excludedClassesReportedIssue } from "@/lib/tax-engine/gift-aggregation-excluded-stream";
 import { detectGiftPenaltyStreamKeys } from "@/lib/tax-engine/gift-penalty-streams";
 import type { GiftStreamGateFacts } from "@/lib/tax-engine/gift-penalty-streams";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -44,19 +45,24 @@ export function giftReportedFilingInput(form: ReportedFilingForm): { reportedTax
   };
 }
 
-/** ⑧·⑩ — 과소신고인데 신고분 입력이 없다. 비우면 결정된 세액 전체에 신고세액공제를 주게 된다. 일반분이 없는 신고(특례·합산배제만)는 묻지 않는다 */
+/** ⑧·⑩ — 과소신고인데 신고분 입력이 없다. 비우면 결정된 세액 전체에 신고세액공제를 주게 된다. 신고세액공제가 없는 특례분만의 신고는 묻지 않는다 */
 export function giftReportedFilingIssue(
   f: GiftStreamGateFacts,
 ): { field: "reportedTaxBase" | "reportedPriorTaxCredit"; message: string } | null {
   if (!isUnderReportedOnTime(f as Parameters<typeof isUnderReportedOnTime>[0])) return null;
-  if (!detectGiftPenaltyStreamKeys(f).includes("ordinary")) return null;
+  const keys = detectGiftPenaltyStreamKeys(f);
+  if (!keys.some((k) => k !== "special")) return null;
+  const ordinary = keys.includes("ordinary");
+  const classIssue = ordinary ? null : excludedClassesReportedIssue(f.giftItems);
+  if (classIssue) return { field: "reportedTaxBase", message: classIssue };
   if (f.creditInput?.reportedTaxBase === undefined) {
     return {
       field: "reportedTaxBase",
       message: `신고한 과세표준을 입력하세요. 과소신고이면 신고세액공제는 신고기한 안에 신고한 과세표준에 대한 산출세액에만 적용합니다. (${reportedFilingLawRef(f.giftDate)})`,
     };
   }
-  const matched = aggregatedPriorGifts([...(f.priorGiftsWithin10Years ?? [])], f.giftDate, f.donor);
+  // 합산배제분은 앞 증여와 합산하지 않는다(§47②)
+  const matched = ordinary ? aggregatedPriorGifts([...(f.priorGiftsWithin10Years ?? [])], f.giftDate, f.donor) : [];
   if (isPartlyOmittedPriors(matched) && f.creditInput.reportedPriorTaxCredit === undefined) {
     return {
       field: "reportedPriorTaxCredit",

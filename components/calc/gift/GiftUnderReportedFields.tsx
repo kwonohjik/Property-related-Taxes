@@ -14,6 +14,7 @@ import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { aggregatedPriorGifts } from "@/lib/calc/gift-reported-filing";
 import { isOmittedFromGiftReturn, isPartlyOmittedPriors } from "@/lib/tax-engine/credits/gift-filing-credit";
 import { reportedFilingLawRef } from "@/lib/tax-engine/credits/inheritance-filing-credit";
+import { excludedClassesReportedIssue } from "@/lib/tax-engine/gift-aggregation-excluded-stream";
 import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { FILING_CREDIT_RULING } from "@/lib/tax-engine/legal-codes";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
@@ -21,10 +22,12 @@ import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 
 export function GiftUnderReportedFields({ form, set }: { form: FormState; set: (patch: Partial<FormState>) => void }) {
   const items = [...form.giftItems, ...form.stockItems];
-  // 합산배제분만 있는 신고는 신고분 계산이 없다(엔진이 결과에 알린다). 그 밖은 특례 신고라도 요건 미충족이면 일반분이 되므로 칸을 둔다
+  // 합산배제분은 앞 증여와 합산하지 않아 앞 증여를 묻지 않고, §55① 호가 둘 이상이면 신고별로 나눠야 한다.
+  // 특례 신고는 요건 미충족이면 일반분이 되므로 칸을 둔다
   const onlyExcluded =
     items.length > 0 && items.every((i) => i.isAggregationExcludedGift) && !isNomineeGeneralStreamFiling(items, form.giftDate);
-  const matched = aggregatedPriorGifts(form.priorGifts, form.giftDate, form.donor);
+  const classIssue = onlyExcluded ? excludedClassesReportedIssue(items) : null;
+  const matched = onlyExcluded ? [] : aggregatedPriorGifts(form.priorGifts, form.giftDate, form.donor);
   const setOmitted = (gift: FormState["priorGifts"][number], omitted: boolean) =>
     set({ priorGifts: form.priorGifts.map((g) => (g === gift ? { ...g, filedGiftTaxBase: omitted ? 0 : undefined } : g)) });
 
@@ -51,9 +54,9 @@ export function GiftUnderReportedFields({ form, set }: { form: FormState; set: (
       }
     >
       <div className="space-y-2">
-        {onlyExcluded ? (
-          <p className="text-xs text-muted-foreground" data-testid="gift-reported-excluded-notice">
-            합산배제증여재산만 있는 신고는 신고세액공제를 결정된 세액 전체를 기준으로 계산합니다 (확인 필요).
+        {classIssue ? (
+          <p className="text-xs text-muted-foreground" data-testid="gift-reported-class-issue">
+            {classIssue}
           </p>
         ) : (
           <>
@@ -62,7 +65,7 @@ export function GiftUnderReportedFields({ form, set }: { form: FormState; set: (
               value={form.reportedTaxBase ?? ""}
               onChange={(v) => set({ reportedTaxBase: v })}
               data-testid="gift-reported-tax-base"
-              hint={`신고기한 안에 낸 증여세 신고서(별지 제10호 ㉞)의 과세표준에서, 재산을 높게 평가했거나 채무·공제를 빠뜨려 많이 신고한 금액을 뺀 금액. 신고기한이 지나 수정신고한 금액은 넣지 않습니다 (${reportedFilingLawRef(form.giftDate)} · ${FILING_CREDIT_RULING.OVER_REPORTED})`}
+              hint={`신고기한 안에 낸 증여세 신고서${onlyExcluded ? "" : "(별지 제10호 ㉞)"}의 과세표준에서, 재산을 높게 평가했거나 채무·공제를 빠뜨려 많이 신고한 금액을 뺀 금액. 신고기한이 지나 수정신고한 금액은 넣지 않습니다 (${reportedFilingLawRef(form.giftDate)} · ${FILING_CREDIT_RULING.OVER_REPORTED})`}
             />
             {form.specialTreatment !== "" && (
               <p className="text-xs text-muted-foreground" data-testid="gift-reported-special-hint">

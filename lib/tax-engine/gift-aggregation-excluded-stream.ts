@@ -29,6 +29,10 @@ import {
   getDonorGroup,
 } from "./gift-prior-aggregation";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
+import { giftReportedFilingWarnings } from "./credits/gift-filing-credit";
+import { resolveGiftReportedFiling } from "./credits/gift-filing-credit";
+import { TaxCalculationError } from "./tax-errors";
+import { TaxErrorCode } from "./tax-errors";
 import { GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE } from "./credits/foreign-tax-credit";
 import { giftTaxBaseMinimum } from "./gift-tax-helpers";
 import type {
@@ -36,6 +40,7 @@ import type {
   GiftTaxInput,
   CalculationStep,
 } from "./types/inheritance-gift.types";
+import type { FilingCreditReportedDetail } from "./types/inheritance-tax-credit.types";
 import type { TaxBracket } from "./types";
 
 /** §55①3호 합산배제증여재산 정액공제 */
@@ -53,8 +58,19 @@ const CLASS_LABEL: Record<AggExclClass, string> = {
 function classDeduction(cls: AggExclClass): number {
   return cls === "general" ? AGG_EXCL_DEDUCTION : 0;
 }
-function resolveAggExclClass(item: EstateItem): AggExclClass {
+function resolveAggExclClass(item: Pick<EstateItem, "aggregationExcludedClass">): AggExclClass {
   return item.aggregationExcludedClass ?? "general";
+}
+
+/**
+ * 합산배제분만 있는 과소신고인데 §55① 호가 둘 이상이면 차단 사유 — 과세표준이 호마다 따로라 신고한 과세표준 하나로 신고분을 정할 수
+ * 없다(자동 안분 금지). ⑧·⑩(gift-reported-filing.ts)과 이 엔진이 같은 문구로 막는다.
+ */
+export function excludedClassesReportedIssue(items: readonly Pick<EstateItem, "isAggregationExcludedGift" | "aggregationExcludedClass">[]): string | null {
+  const classes = new Set(items.filter((i) => i.isAggregationExcludedGift).map(resolveAggExclClass));
+  if (classes.size < 2) return null;
+  const names = CLASS_ORDER.filter((c) => classes.has(c)).map((c) => CLASS_LABEL[c]).join("·");
+  return `${names}은 과세표준이 따로라 과소신고의 신고세액공제를 한 번에 계산할 수 없습니다. 서식(신고)별로 나눠 계산하세요 (자동 안분 없음).`;
 }
 
 export interface AggregationExcludedStreamResult {
@@ -76,6 +92,8 @@ export interface AggregationExcludedStreamResult {
   warnings: string[];
   /** 평가액이 있는 §55① 호분기 그룹 (표시 순서) — 화면 문구가 호를 따라간다 */
   classes: AggExclClass[];
+  /** 과소신고의 신고분 산식 echo */
+  filingCreditReported?: FilingCreditReportedDetail;
 }
 
 /**
@@ -194,7 +212,18 @@ export function calcAggregationExcludedStream(
   //   메인+합산배제 각각 전액 공제되던 2배 공제 방지 (실제 부과받은 외국세액 1회분만 공제, §59).
   // H-30: 조특법 §30의5·§30의6 특례공제(specialTreatment)는 특례 스트림 전용 — 합산배제 스트림에서 제거
   //   (2스트림 경로에서 creditInput.specialTreatment 누출 시 합산배제세액이 특례공제로 과다감소).
+  // 과소신고 — 신고한 과세표준분에만(상증령 §65의2). §55① 호가 둘 이상이면 과세표준이 호마다 따로라 나눌 수 없다
+  const reportedFiling = resolveGiftReportedFiling({
+    input,
+    hasCurrentGift: true,
+    taxBase,
+    matchedPriorGifts: [],
+    surchargeDetail: surchargeResult.detail,
+  });
+  const classIssue = reportedFiling ? excludedClassesReportedIssue(items) : null;
+  if (classIssue) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, classIssue);
   const creditResult = calcGiftTaxCredits({
+    reportedFiling,
     creditInput: { ...input.creditInput, foreignTaxPaid: undefined, specialTreatment: undefined },
     computedTax,
     generationSkipSurcharge: surchargeResult.additionalSurcharge,
@@ -206,6 +235,7 @@ export function calcAggregationExcludedStream(
     aggregatedTaxBase: taxBase,
   });
   breakdown.push(...creditResult.breakdown);
+  warnings.push(...giftReportedFilingWarnings(creditResult, { giftDate: input.giftDate, farmlandReduction: 0 }));
   // 외국 재산이 합산배제분인지 엔진은 모른다 — 공제는 일반분에서만 했다는 확인 필요 안내(사용자 결정 2026-12-19)
   if ((input.creditInput?.foreignTaxPaid ?? 0) > 0) warnings.push(GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE);
 
@@ -230,5 +260,6 @@ export function calcAggregationExcludedStream(
     breakdown,
     warnings,
     classes: CLASS_ORDER.filter((c) => (grossByClass.get(c) ?? 0) > 0),
+    ...(creditResult.filingCreditReported ? { filingCreditReported: creditResult.filingCreditReported } : {}),
   };
 }
