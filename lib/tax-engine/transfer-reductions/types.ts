@@ -640,7 +640,7 @@ export interface Unsold989EvaluationInput {
   transferDate: Date;
   /** 준공후미분양주택 취득일 — 시한(2024.1.10~2027.12.31)·취득순서·양도시점 */
   unsoldHouseAcquisitionDate?: Date;
-  /** 취득가액 (원) — 7억 이하 (령 §98의8①2호. 기준시가 아님) */
+  /** 취득가액 (원) — 6억 이하, 2026.2.27. 이후 취득분 7억 이하 (령 §98의8①2호. 기준시가 아님) */
   unsoldHouseAcquisitionPrice?: number;
   /** 전용면적 (㎡) — 85 이하 (령 §98의8①1호) */
   unsoldHouseExclusiveArea?: number;
