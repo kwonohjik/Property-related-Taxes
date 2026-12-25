@@ -62,6 +62,27 @@ export const LOCAL_NON_REALTY_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition-non-realty.ts `VEHICLE_TAX_BASE` — 차량·기계장비 과세표준 특례(시행 2026.7.1. 본문 실독 2026-12-25) */
+    id: "ACQUISITION_NON_REALTY.VEHICLE_TAX_BASE",
+    citation: "지방세법 §10의5①",
+    keywords: ["차량 또는 기계장비를 무상취득하는 경우: 제4조제2항에 따른 시가표준액", "그 신고가액이 제4조제2항에 따른 시가표준액보다 적은 경우 취득당시가액은 같은 항에 따른 시가표준액으로 한다"],
+    keywordMode: "ALL",
+  },
+  {
+    /** acquisition-non-realty.ts `SPECIAL_ONEROUS_TAX_BASE` — 교환 등의 과세표준 특례 */
+    id: "ACQUISITION_NON_REALTY.SPECIAL_ONEROUS_TAX_BASE",
+    citation: "지방세법 §10의5③",
+    keywords: ["대물변제, 교환, 양도담보 등 유상거래를 원인으로 취득하는 경우"],
+    keywordMode: "ALL",
+  },
+  {
+    /** acquisition-non-realty.ts `VEHICLE_PRICE_EXCEPTION` — 사실상취득가격 인정 사유(시행 2026.12.3. 본문 실독 2026-12-25) */
+    id: "ACQUISITION_NON_REALTY.VEHICLE_PRICE_EXCEPTION",
+    citation: "지방세법 시행령 §18의3",
+    keywords: ["천재지변, 화재, 교통사고 등으로 중고 차량이나 중고 기계장비의 가액이 시가표준액보다 낮은 것으로", "지방자치단체조합으로부터 취득하는 경우", "수입으로 취득하는 경우", "경매 또는 공매로 취득하는 경우", "해당 시가표준액을 취득당시가액으로 한다"],
+    keywordMode: "ALL",
+  },
+  {
     /** acquisition-non-realty.ts `VEHICLE_SCOPE` — 비영업용 승용차·경자동차·이륜차·영업용의 범위(시행 2026.12.3. 본문 실독 2026-12-25) */
     id: "ACQUISITION_NON_REALTY.VEHICLE_SCOPE",
     citation: "지방세법 시행령 §23",

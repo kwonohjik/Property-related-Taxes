@@ -27,6 +27,7 @@ export interface LegacyFormState {
   acquiredBy?: string;
   isNonprofitBusinessOperator?: boolean;
   nonRealtyKind?: string;
+  vehiclePriceException?: string;
   reportedPrice?: string;
   marketValue?: string;
   standardValue?: string;
@@ -114,6 +115,7 @@ export function normalizeAcquisitionForm(
       ? legacy.isNonprofitBusinessOperator
       : INITIAL_FORM.isNonprofitBusinessOperator,
     nonRealtyKind: typeof legacy.nonRealtyKind === "string" ? legacy.nonRealtyKind : INITIAL_FORM.nonRealtyKind,
+    vehiclePriceException: typeof legacy.vehiclePriceException === "string" ? legacy.vehiclePriceException : INITIAL_FORM.vehiclePriceException,
     reportedPrice: (legacy.reportedPrice as string) ?? INITIAL_FORM.reportedPrice,
     marketValue: (legacy.marketValue as string) ?? INITIAL_FORM.marketValue,
     standardValue: (legacy.standardValue as string) ?? INITIAL_FORM.standardValue,
@@ -191,6 +193,7 @@ export function normalizeAcquisitionForm(
       : INITIAL_FORM.giftorIs1HHHolder,
     saleSellerRelation: (legacy.saleSellerRelation as string) ?? INITIAL_FORM.saleSellerRelation,
     saleProvenPayment: (legacy.saleProvenPayment as string) ?? INITIAL_FORM.saleProvenPayment,
+    isHouseLandOnly: legacy.isHouseLandOnly === true,
 
     contractDateBeforeRegulation: typeof legacy.contractDateBeforeRegulation === "boolean"
       ? (legacy.contractDateBeforeRegulation as boolean)
