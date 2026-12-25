@@ -11,7 +11,7 @@
 
 import { withReductionChoice } from "./transfer-reduction-choice";
 import { judgeMixedLongResidence } from "./transfer-tax-mixed-use-long-residence";
-import { withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
+import { mayHaveFiledWithRelief, withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
 import { giftHouseholdPriorResidenceMonths } from "./one-house/gift-household-basis";
 import { mixedTable2BaseResidenceMonths } from "./one-house/gift-table2-notice";
 import { mixedUseGiftTable2Notices } from "./one-house/gift-table2-notice";
@@ -707,7 +707,7 @@ function calcMixedUseCore(
   // ⚠️ buildRejectionResult 경로에는 부착하지 않는다 — 계산 불가 상태이지 '세액 0'이라는 유효한 결과가 아니다
   //    (determinedTax=0으로 부착 시 refundTax = 당초 전액 오표시).
   const amendmentDetail = amendment
-    ? computeAmendment(amendment, total.transferTax, total.ruralSurtax, total.localBasisDelta)
+    ? computeAmendment(amendment, total.transferTax, total.ruralSurtax, total.localBasisDelta, mayHaveFiledWithRelief([{ transferDate, propertyType: "mixed-use-house", filedFrom2027: asset.filedFrom2027 }]))
     : undefined;
 
   return {

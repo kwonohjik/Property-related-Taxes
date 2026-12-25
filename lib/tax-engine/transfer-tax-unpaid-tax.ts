@@ -14,10 +14,29 @@
  */
 export type UnpaidTaxMode = "auto" | "manual";
 
-export function resolveUnpaidTax(
-  details: { unpaidTax: number; unpaidTaxMode?: UnpaidTaxMode },
-  determinedTax: number,
-): number {
+interface UnpaidTaxDetails {
+  unpaidTax: number;
+  unpaidTaxMode?: UnpaidTaxMode;
+  /** 가정 계산 전용({@link withPaidTaxKept}) — 있으면 미납세액 = 결정세액 − 이 값. 음수면 결정세액보다 많이 적은 초과분이다 */
+  paidTax?: number;
+}
+
+export function resolveUnpaidTax(details: UnpaidTaxDetails, determinedTax: number): number {
+  if (details.paidTax !== undefined) return Math.max(0, determinedTax - details.paidTax);
   if (details.unpaidTaxMode === "manual") return details.unpaidTax;
   return details.unpaidTax === 0 ? determinedTax : details.unpaidTax;
+}
+
+/**
+ * 결정세액만 다른 가정 계산(중과 가산율 완화의 병기 세액)의 입력 — 직접 입력한 미납세액은 `determinedTax`(가정 전 결정세액)에서
+ * 이미 낸 세액을 뺀 값이라 그대로 넘기면 안 된다. **낸 세액을 고정**하고 미납세액은 가정한 결정세액에서 다시 구하게 한다.
+ * 낸 세액이 없으면 「자동」으로 넘긴다 — 지방소득세도 지방 결정세액 전액이 미납이 된다.
+ * 결정세액보다 많이 적은 미납세액은 초과분을 그대로 남긴다 — 결정세액이 같은 가정이면 가산세도 같아야 한다.
+ */
+export function withPaidTaxKept<T extends { delayedPaymentDetails?: UnpaidTaxDetails }>(input: T, determinedTax: number): T {
+  const d = input.delayedPaymentDetails;
+  if (!d || d.unpaidTaxMode === "auto" || (d.unpaidTaxMode === undefined && d.unpaidTax === 0)) return input;
+  const paidTax = determinedTax - d.unpaidTax;
+  const kept: UnpaidTaxDetails = paidTax === 0 && d.unpaidTax > 0 ? { ...d, unpaidTax: 0, unpaidTaxMode: "auto" } : { ...d, paidTax };
+  return { ...input, delayedPaymentDetails: kept };
 }

@@ -20,6 +20,7 @@ import {
 } from "./transfer-tax-aggregate-carryover-scope";
 import { classifyRateGroup } from "./transfer-tax-aggregate-helpers";
 import { computeAggregateOnce } from "./transfer-tax-aggregate-once";
+import { withPaidTaxKept } from "./transfer-tax-unpaid-tax";
 import { REDUCTION_CHOICE_PARTIAL_NOTICE, withFilingReductionChoice } from "./transfer-reduction-choice";
 import { applyDebtUnits, attachPurchasedPartSplit, deriveCarryoverDebtUnits, stripDebtKey } from "./transfer-tax-aggregate-debt-units";
 
@@ -121,12 +122,17 @@ export function calculateTransferTaxAggregateWithUnits(
   rates: TaxRatesMap,
   ratesByTransferDate: RatesByTransferDate | undefined,
   externalUnits: readonly ExternalCarryoverUnit[],
+  /**
+   * false면 병기를 싣지 않는다 — 자산별 가산세가 있는 다건 route용. 그 가산세의 기준(예정신고 세액)은 route가 구해 여기서는 완화로 바꿀 수 없다.
+   * 여기서 비교하면 연간 세액이 같을 때 고지가 지워져, route가 가산세까지 바꾼 신고 전체와 비교할 수 없다.
+   */
+  compareSurchargeRelief = true,
 ): AggregateWithUnits {
   const out = aggregateWithUnits(input, rates, ratesByTransferDate, externalUnits);
-  if (!hasUnansweredSurchargeRelief(out.result)) return out;
+  if (!compareSurchargeRelief || !hasUnansweredSurchargeRelief(out.result)) return out;
   // 완화 대상인지 모르는 중과 주택(§104⑧) — 모두 완화 대상으로 보고 신고 전체를 한 번 더 계산해 병기한다.
   const alt = aggregateWithUnits(
-    { ...input, properties: input.properties.map(assumeSurchargeRelief) },
+    withPaidTaxKept({ ...input, properties: input.properties.map(assumeSurchargeRelief) }, out.result.determinedTax),
     rates,
     ratesByTransferDate,
     externalUnits.map((u) => ({ ...u, cardsA: u.cardsA.map(assumeSurchargeRelief) })),

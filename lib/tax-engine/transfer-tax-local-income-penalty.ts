@@ -393,7 +393,7 @@ export const LOCAL_INCOME_PENALTY_ASSUMPTIONS: readonly string[] = [
 ];
 
 /** 국세와 지방의 세율이 갈리는 양도에서 국세 금액만 입력받은 항목이 있을 때 */
-const LOCAL_PENALTY_NATIONAL_INPUT_NOTICE =
+export const LOCAL_PENALTY_NATIONAL_INPUT_NOTICE =
   "이 양도는 지방소득세가 소득세의 10%와 다릅니다. 입력한 당초 신고세액·기납부세액·미납세액의 지방소득세분은 그 금액의 10%로 보았습니다. 확인 필요.";
 
 function toDate(v: Date | string | undefined): Date | undefined {
@@ -521,6 +521,8 @@ export function computeLocalIncomePenalty(
 export interface LocalAmendmentPenaltyArgs {
   /** 추가 납부 지방소득세 — 국세 추가분의 10%와 다를 때만 준다 */
   localAdditionalTax?: number;
+  /** 당초 지방소득세를 몰라 국세 추가분의 10%로 본 사유(문장의 앞부분) — 있으면 가정 목록에 싣는다 */
+  unknownOriginalCause?: string;
   /** 추가 납부 본세(국세) */
   additionalTax: number;
   applyUnderReportingPenalty: boolean;
@@ -547,6 +549,8 @@ export function computeAmendmentLocalPenalty(a: LocalAmendmentPenaltyArgs): Loca
   const localAdditional = a.localAdditionalTax ?? applyRate(a.additionalTax, 0.1);
   if ((a.localAdditionalTax ?? a.additionalTax) <= 0 || !a.nationalDeadline) return undefined;
   const assumptions = [...LOCAL_INCOME_PENALTY_ASSUMPTIONS];
+  if (a.unknownOriginalCause)
+    assumptions.push(`추가 지방소득세를 국세 추가분의 10%로 보고 가산세를 계산했습니다. ${a.unknownOriginalCause} 당초 지방소득세를 입력하지 않아 확정할 수 없습니다 — 확인 필요.`);
   const local = localDeadlineOf(a.nationalDeadline);
   const localIso = isoOf(local.end);
   let filingDetail: LocalFilingPenaltyDetail | undefined;

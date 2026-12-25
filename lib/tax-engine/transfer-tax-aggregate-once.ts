@@ -15,6 +15,7 @@ import {
   parseRatesFromMap,
   type CalculationStep,
 } from "./transfer-tax";
+import { mayHaveFiledWithRelief } from "./transfer-amendment-2027";
 import { computeAmendment } from "./transfer-tax-amendment";
 import { resolveUnpaidTax } from "./transfer-tax-unpaid-tax";
 import { computeRuralSurtaxDelayedPenalty, ruralSurtaxDelayedPenaltyStep } from "./transfer-tax-rural-surtax-penalty";
@@ -559,7 +560,7 @@ export function computeAggregateOnce(
   // correctionKind ?? "amend" 내부 분기(refund면 computeRefundClaim 자동 호출).
   // NH-39 — 농특세 총액이 확정된 뒤에 부른다(농특세 정정 별도 줄).
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, determinedTaxBeforePenalty, ruralSurtaxAll, local.basisDelta)
+    ? computeAmendment(input.amendment, determinedTaxBeforePenalty, ruralSurtaxAll, local.basisDelta, mayHaveFiledWithRelief(input.properties))
     : undefined;
 
   // M-11: 예정신고 기납부세액 정산 (소득세법 §111③) — 항상 실행(P??0).

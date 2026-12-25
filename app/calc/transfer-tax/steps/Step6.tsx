@@ -14,6 +14,7 @@ import {
 import { AmendmentBlock } from "@/components/calc/transfer/AmendmentBlock";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { effectiveUnpaidTaxMode } from "@/lib/calc/transfer-unpaid-tax-mode";
+import { filledUnpaidTaxMode } from "@/lib/calc/transfer-unpaid-tax-mode";
 import { filingUnitCorrectionStepNotice, type FilingUnitCorrection } from "@/lib/calc/filing-unit-correction";
 
 // ============================================================
@@ -34,7 +35,7 @@ export function Step6({
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   // 기납부세액 변경 시 미납세액 자동 재계산
-  // PEN-C: 산출한 값은 「직접 입력(manual)」으로 싣는다 — 완납이면 0이 「완납」으로 엔진에 닿아야 한다.
+  // PEN-C: 기납부가 있으면 「직접 입력(manual)」으로 싣는다 — 완납이면 0이 「완납」으로 엔진에 닿아야 한다. 없으면 전액 미납이라 「자동」이다.
   function handlePriorPaidChange(v: string) {
     onChange({ priorPaidTax: v });
     if (determinedTax !== null) {
@@ -43,7 +44,7 @@ export function Step6({
       onChange({
         priorPaidTax: v,
         unpaidTax: autoUnpaid > 0 ? String(autoUnpaid) : "0",
-        unpaidTaxMode: "manual",
+        unpaidTaxMode: filledUnpaidTaxMode(v),
       });
     }
   }

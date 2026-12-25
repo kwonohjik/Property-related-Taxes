@@ -225,7 +225,7 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
       </View>
       {showLossOffset && <LossOffsetTable lossTable={aggLossTable} />}
       <TransferSplitSection r={r} phdApartment={phdApartment} />
-      <PdfNoteSection lines={noteLines} />
+      <PdfNoteSection lines={noteLines} localTaxOf={[r, r.amendmentDetail]} />
     </>
   );
 }
@@ -695,7 +695,7 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
           })}
         </>
       )}
-      <PdfNoteSection lines={multiNoteLines} />
+      <PdfNoteSection lines={multiNoteLines} localTaxOf={[...props, r.amendmentDetail]} />
     </>
   );
 }

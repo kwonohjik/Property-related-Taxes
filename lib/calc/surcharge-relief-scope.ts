@@ -5,14 +5,20 @@
  * 주택에서만 답을 읽는다. 답하지 않으면 모름이다 — 원칙 가산율로 계산하고 완화 시 세액을 병기하므로 ⑧은 막지 않는다.
  */
 import { amendment2027FormFacts } from "./amendment-2027-form-notices";
+import { householdFactsKindOfForm } from "./household-facts-asset";
+import { houseCountInputsVisible } from "./house-count-inputs-scope";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { isPublicRentalLandRetroPeriod } from "@/lib/tax-engine/public-rental-land-reduction";
 import { extendedFilingDeadline, getFilingDeadline, isAllBurdenedGift } from "./filing-deadline";
 import { isRetroSurchargeReliefPeriod, isSurchargeReliefPeriod, type SurchargeReliefAnswer } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 
-/** 완화 대상인지 물어야 하는 자산 카드의 위치(`form.assets` 순서) */
+/**
+ * 완화 대상인지 물어야 하는 자산 카드의 위치(`form.assets` 순서). 질문은 주택 수 입력 섹션 안에 있다 — 섹션이 그려지지 않는 폼
+ * (분양권 첫 자산 · 주택 수 1 이하 · 목록 없음)에서는 묻지 않으므로 남은 답을 보내지도, 그 답으로 막지도 않는다.
+ */
 export function surchargeReliefAssetIndexes(form: TransferFormData): number[] {
+  if (!houseCountInputsVisible(form, householdFactsKindOfForm(form))) return [];
   return amendment2027FormFacts(form).flatMap(({ facts, surchargePossible }, i) =>
     surchargePossible && !facts.isUnregistered && isSurchargeReliefPeriod(facts.transferDate) ? [i] : [],
   );
