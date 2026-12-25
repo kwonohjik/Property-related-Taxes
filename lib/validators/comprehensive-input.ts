@@ -11,6 +11,7 @@ import { rentalExclusionInfoSchema } from "./comprehensive-rental-info";
 import { RESIDENCE_STATUSES, jointRatioIssue, priorResidenceIssue, residenceInputIssue, residenceYearsIssue } from "@/lib/calc/comprehensive-residence";
 import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { countsAsNormalHouse } from "@/lib/tax-engine/comprehensive-s84-requirements";
+import { SPECIAL_ACT_REGIONS, specialActCombinationIssue } from "@/lib/tax-engine/comprehensive-special-act-house";
 import { rateCountExclusionIssue } from "@/lib/tax-engine/comprehensive-rate-count-requirements";
 import { rateCountRequirementInputOf } from "@/lib/tax-engine/comprehensive-rate-count-requirements";
 
@@ -108,6 +109,8 @@ const section8para4TypeSchema = z.enum([
   "temporary_two_house",   // 2호 일시적 2주택
   "inherited_house",       // 3호 상속주택
   "regional_low_price",    // 4호 지방 저가주택
+  "population_decline_71_2", // 조특법 §71의2② 인구감소지역 주택
+  "unsold_98_9",             // 조특법 §98의9② 준공후미분양주택
 ]);
 
 /** 건물·부속토지 소유자 분리 시가표준액 안분 (사례6) — 당해·직전 공용 */
@@ -165,6 +168,13 @@ export const comprehensivePropertySchema = z
 
     /** §8④4호 수도권 소재 지방 저가주택 지역 (령 §4의2③2호 라목·칙 §4의6) — 검증 전용 (엔진 미전달) */
     regionalLowPriceMetroArea: z.enum(["yeoncheon_ganghwa_ongjin", "gapyeong"]).optional(),
+
+    /** 조특법 의제 2종(§71의2②·§98의9②) — 취득일은 엔진 전달, 나머지는 요건 검증 전용 */
+    specialActAcquisitionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "YYYY-MM-DD 형식이어야 합니다." }).optional(),
+    specialActAcquisitionPrice: z.number().int().nonnegative().optional(),
+    specialActAcquisitionStdPrice: z.number().int().nonnegative().optional(),
+    specialActRegion: z.enum(SPECIAL_ACT_REGIONS).optional(),
+    specialActDeclared: z.boolean().optional(),
 
     /** 세율 적용 주택 수 제외 유형 (령 §4의3③3호 다목·바목) — 엔진 전달 */
     rateCountExclusionType: z
@@ -651,6 +661,12 @@ export const comprehensiveTaxInputSchema = z.object({
       message: priorIssue.message,
       path: ["previousYearAuto", priorIssue.index === null ? "residenceYears" : "priorHouseResident"],
     });
+  }
+  const combination = isIndividual
+    ? specialActCombinationIssue(v.properties.map((p) => ((p.exclusionType ?? "none") === "none" ? p.section8para4Type : undefined)))
+    : null;
+  if (combination) {
+    ctx.addIssue({ code: "custom", message: combination.message, path: ["properties", combination.index, "section8para4Type"] });
   }
   v.properties.forEach((p, i) => {
     if ((p.exclusionType ?? "none") !== "none") return; // 화면 ⑤·⑧과 같이 — 합산배제 신청 주택에는 두 카드가 없다

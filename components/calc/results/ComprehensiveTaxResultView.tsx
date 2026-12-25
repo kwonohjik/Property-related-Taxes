@@ -48,6 +48,7 @@ import {
 } from "@/components/calc/results/comprehensive-result/AggregationExclusionSection";
 import { JointComparisonRows } from "@/components/calc/results/comprehensive-result/JointComparison2027";
 import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
+import { SPECIAL_ACT_LABEL, deemedLegalBasis, deemedOneHouseRef } from "@/lib/tax-engine/comprehensive-special-act-house";
 import {
   CreditAmountCapRow,
   creditBadge,
@@ -116,7 +117,7 @@ function HousingTaxBaseSection({
                 : result.isJointOwnershipApplied
                 ? "부부 공동명의 특례 (1세대1주택 의제)"
                 : result.section8para4Detail
-                ? `${section8Ref(yearOf(result), "④")} 1세대1주택자 의제`
+                ? `${deemedOneHouseRef(result.section8para4Detail.appliedTypes, yearOf(result))} 1세대1주택자 의제`
                 : result.housingDeduction2027?.kind === "joint_separate"
                 ? "부부 공동명의 각자 납부"
                 : "일반"
@@ -201,6 +202,7 @@ function HousingTaxSection({
         temporary_two_house: `${s84}2호 일시적 2주택`,
         inherited_house: `${s84}3호 상속주택`,
         regional_low_price: `${s84}4호 지방 저가주택`,
+        ...SPECIAL_ACT_LABEL,
       };
       return result.section8para4Detail.appliedTypes
         .map((t) => TYPE_LABEL[t] ?? t)
@@ -224,7 +226,7 @@ function HousingTaxSection({
     if (result.corporateHousingClass === "corporate_public")
       return "종합부동산세법 §9";
     if (result.isJointOwnershipApplied) return "종합부동산세법 §10의2"; // 공동명의 1주택자 특례 (검증 2026-06-17)
-    if (result.section8para4Detail) return "종합부동산세법 §8";
+    if (result.section8para4Detail) return deemedLegalBasis(result.section8para4Detail.appliedTypes);
     if (result.isMultiHouseRateApplied)
       return parseInt(result.assessmentDate.slice(0, 4)) <= 2022
         ? undefined // 구 §9①3호 — 현행 삭제, 보류
