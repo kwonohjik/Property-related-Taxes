@@ -70,6 +70,8 @@ import { handleMultiParcelBranch } from "./transfer-tax-multi-parcel-branch";
 import { nonHousingIncomeOf } from "./transfer-tax-split-part-seeds";
 import { resolveSplitAwareTax, buildCalculatedTaxStep, hasHousingLandExemptExclusion } from "./transfer-tax-split-rate";
 import { publicExpropriationReducedPart } from "./public-expropriation-reduction";
+import { resolveTaxAfterReduction } from "./transfer-tax-104-5-after-reduction";
+import { singleAssetReductions } from "./transfer-tax-finalize";
 import { resolveTaxableGain, buildGainFormula } from "./transfer-tax-taxable-gain";
 import { isLaterAcquiredLandExemptExcluded, houseExtensionLandNotice, laterLandExemptNotice, expropriationLaterLandNotices, expropriationZoneNoticeFor, appurtenantExcessDeemNoticesFor, housingExcessUnseparatedNotice, highValueExcessFormulaNotice, housingExcessCapexNotice, housingExcessAcqContractNotice, housingExcessInheritedNotice } from "./transfer-tax-appurtenant-land";
 import { buildingSec164ApportionNotice, houseLandSec164Notice, landBeforeBuildingAcquisitionRateNotice } from "./transfer-tax-appurtenant-land";
@@ -660,15 +662,20 @@ function calculateTransferTaxCore(
       ? { ...taxRateInputBase, suppressShortTermRate: true, suppressShortTermRateBy: incomeDeduction.eligibleId as TransferTaxInput["suppressShortTermRateBy"] }
       : taxRateInputBase;
   // 토지·건물 취득일이 다른 split 자산은 파트별 세율 + §104⑤ 비교과세 (transfer-tax-split-rate.ts)
-  const taxResult = resolveSplitAwareTax({
-    taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput, multiHouseSurchargeResult,
-    reducedPart: publicExpropriationReducedPart(input, splitDetail), // §103② — 감면 제외 파트에 기본공제 먼저
+  const reducedPart = publicExpropriationReducedPart(input, splitDetail); // §103② — 감면 제외 파트에 기본공제 먼저
+  const resolveTax = (clauseAfterReduction?: "aggregate" | "per_asset") => resolveSplitAwareTax({
+    taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput, multiHouseSurchargeResult, reducedPart, clauseAfterReduction,
   });
+  // 감면 파트의 호로 감면을 산정하는 자산만 감면 후 비교가 답을 바꾼다 — 나머지는 두 호의 감면이 산출세액에 비례해 감면 전 순서와 같다.
+  const taxResult = reducedPart
+    ? resolveTaxAfterReduction(input, resolveTax, (tax) =>
+        singleAssetReductions({ input, parsedRates, taxableGain, longTermHoldingDeduction, basicDeduction, taxBase, splitDetailForRate: splitDetail }, tax)).tax
+    : resolveTax();
   if (splitDetail) splitDetail.partRateBasisApplied = taxResult.partRateBasisApplied; // D1-3 「세율 기산일」 표시 게이트
   // §98①1호 — 중과 우선(Q-11 (b)) 또는 기본세율 비교(Q-10 (b)) 고지. 비교값은 같은 경로·같은 과세표준에서 20% 강제만 뺀 산출세액이다.
   warnings.push(...unsold98RateNotices({
     flatRate20Active, taxRateInput, multiHouseSurchargeResult, surchargeSpecialRules: parsedRates.surchargeSpecialRules, flatRateTax: taxResult.calculatedTax,
-    generalRateTax: () => resolveSplitAwareTax({ taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput: taxRateInputBase, multiHouseSurchargeResult, reducedPart: publicExpropriationReducedPart(input, splitDetail) }).calculatedTax,
+    generalRateTax: () => resolveSplitAwareTax({ taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput: taxRateInputBase, multiHouseSurchargeResult, reducedPart }).calculatedTax,
   }));
   // NH-22 — §99·§99의3 딸린 토지가 연면적의 2배를 확정적으로 넘으면 확인 필요 고지(세액 불변 — 안분 방법이 법령에 없다).
   const land2xNotice = appurtenantLand2xNotice(input.reductions, incomeDeduction.appliedId);

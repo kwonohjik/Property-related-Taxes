@@ -166,14 +166,45 @@ export interface FinalizeResult {
   amendmentDetail?: AmendmentDetail;
 }
 
+/** STEP 8 감면세액 — 산출세액 하나에 대한 `calcReductions`. §104⑤ 감면 후 비교(`resolveTaxAfterReduction`)도 같은 인자로 부른다. */
+export function singleAssetReductions(
+  args: Pick<FinalizeArgs, "input" | "parsedRates" | "taxableGain" | "longTermHoldingDeduction" | "basicDeduction" | "taxBase" | "splitDetailForRate">,
+  taxResult: Pick<FinalizeArgs["taxResult"], "calculatedTax" | "splitPartDetail">,
+) {
+  const { input, parsedRates } = args;
+  return calcReductions(
+    taxResult.calculatedTax,
+    input.reductions,
+    parsedRates.selfFarmingRules,
+    input.newHousingDetails,
+    parsedRates.newHousingMatrix,
+    input.transferDate,
+    // 양도소득금액 = 과세양도차익 − 장기보유특별공제 (§77 감면 소득 안분 기준)
+    Math.max(0, args.taxableGain - args.longTermHoldingDeduction),
+    args.basicDeduction,
+    args.taxBase,
+    input.acquisitionDate,
+    input.standardPriceAtAcquisition,
+    input.standardPriceAtTransfer,
+    // Phase 2 (2026-06-11): §97의2·§97의5 시한 — 매매계약일 우선
+    input.assetContractDate,
+    input.isUnregistered,
+    buildPublicExpropriationParts(input, args.splitDetailForRate, taxResult.splitPartDetail), // 5B — §77 「소급 2년 이전 취득」 파트별 판정 · Q-F2c 감면 파트의 호
+    expropriationAcquisitionDate(input), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
+    input.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
+    undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로
+    input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)
+  );
+}
+
 /**
  * STEP 7.5 ~ STEP 11/12 통합 finalize.
  */
 export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   const {
     input, effectiveInput, steps, taxResult, taxRateInput, parsedRates,
-    multiHouseSurchargeResult, taxableGain, longTermHoldingDeduction,
-    basicDeduction, taxBase, estimatedBase,
+    multiHouseSurchargeResult,
+    basicDeduction, estimatedBase,
     transferIncomeBefore993, splitDetailForRate, new993PreliminaryResult,
     new99PreliminaryResult, unsold988PreliminaryResult,
     unsold987PreliminaryResult, unsold992PreliminaryResult,
@@ -247,29 +278,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
     selfFarmingReductionDetail,
     rental97TaxDetail,
     hybridTaxDetail,
-  } = calcReductions(
-    taxResult.calculatedTax,
-    input.reductions,
-    parsedRates.selfFarmingRules,
-    input.newHousingDetails,
-    parsedRates.newHousingMatrix,
-    input.transferDate,
-    // 양도소득금액 = 과세양도차익 − 장기보유특별공제 (§77 감면 소득 안분 기준)
-    Math.max(0, taxableGain - longTermHoldingDeduction),
-    basicDeduction,
-    taxBase,
-    input.acquisitionDate,
-    input.standardPriceAtAcquisition,
-    input.standardPriceAtTransfer,
-    // Phase 2 (2026-06-11): §97의2·§97의5 시한 — 매매계약일 우선
-    input.assetContractDate,
-    input.isUnregistered,
-    buildPublicExpropriationParts(input, splitDetailForRate, taxResult.splitPartDetail), // 5B — §77 「소급 2년 이전 취득」 파트별 판정 · Q-F2c 감면 파트의 호
-    expropriationAcquisitionDate(input), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
-    input.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
-    undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로
-    input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)
-  );
+  } = singleAssetReductions(args, taxResult);
   steps.push({
     label: "감면세액",
     formula: reductionType ? `${reductionType} 감면 ${reductionAmount.toLocaleString("ko-KR")}` : "감면 없음",
