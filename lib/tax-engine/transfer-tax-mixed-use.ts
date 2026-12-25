@@ -240,7 +240,7 @@ function calcMixedUseCore(
       rightDeemingCitedByOldClause1,
     },
   });
-  // 겸용 결과 화면은 판정 echo(`multiHouseSurcharge.warnings`·`exclusionReasons`)를 그리지 않고 `warnings`만 그린다 — 정밀 판정의 「모름·미입력 = 혜택 불성립 + 확인 필요」·
+  // 판정 경고는 결과 화면의 「확인이 필요한 사항」(`warnings`)에 모은다. 판정 카드(SR1225-25)는 여기 합친 문장을 다시 그리지 않는다 — 정밀 판정의 「모름·미입력 = 혜택 불성립 + 확인 필요」·
   // 위기취득 경위(집행기준 104-0-10) 고지가 화면에서 사라지지 않게 여기서 합류한다(중복 제거). `sellingStdNotices`는 기준시가 판정 범위 고지(집행기준 104-167의10-6)다.
   for (const w of [...(multiHouseSurcharge?.warnings ?? []), ...sellingStdNotices]) if (!warnings.includes(w)) warnings.push(w);
 

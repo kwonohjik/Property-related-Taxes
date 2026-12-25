@@ -138,7 +138,7 @@ export function mixedUseToFilingResult(b: MixedUseGainBreakdown): TransferTaxRes
     // 여기서 0으로 넘긴다(단건 엔진 `transfer-tax-rate-calc.ts` 미등기 분기와 같은 규약). 상세명세서 산식이 이 값을 읽는다.
     progressiveDeduction: t.rateBasis === "unregistered" ? 0 : t.progressiveDeduction,
     calculatedTax: adoptedCalculatedTax(t),
-    isSurchargeSuspended: false,
+    isSurchargeSuspended: b.multiHouseSurcharge?.isSurchargeSuspended ?? false, // SR1225-25
     /**
      * 🔴 종전에는 이 네 줄이 **0 하드코딩**이었다(F17-B, 2026-08-23).
      *

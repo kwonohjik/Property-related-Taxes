@@ -34,6 +34,8 @@ import {
   BurdenedGiftFilingFormSection,
   hasBurdenedGiftFilingForm,
 } from "@/components/calc/results/transfer/BurdenedGiftFilingFormSection";
+import { MultiHouseSurchargeDetailCard } from "@/components/calc/MultiHouseSurchargeDetailCard";
+import { SurchargeSuspendedNotice } from "@/components/calc/results/transfer/SurchargeSuspendedNotice";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
 import {
   mixedUseToFilingResult,
@@ -80,8 +82,10 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
     );
   }
 
-  // `multiHouseSurcharge`는 더 이상 구조분해하지 않는다 — §95② 배제 표시가 그것을 **재도출**하던
-  // 것을 엔진 echo(`surchargeLthdExclusion`)로 대체했기 때문이다(2026-08-25).
+  // SR1225-25 — 다주택 중과 판정 echo를 단건 결과(`TransferTaxResultView`)와 같은 카드로 보인다. 재도출하지 않고 그대로 읽는다
+  // (장특 배제는 별도 echo `surchargeLthdExclusion`). 전액 비과세면 세율이 쓰이지 않아 그리지 않는다.
+  // 판정 경고는 엔진이 `breakdown.warnings`에 이미 합쳐 위쪽 「확인이 필요한 사항」에 나오므로 카드에서는 뺀다.
+  const surcharge = breakdown.housingPart.isExempt ? undefined : breakdown.multiHouseSurcharge;
   // 🔑 `breakdown` 파생은 **자식이 한다** — 분리계산 본문이 그 15개를 전부 쓰기 때문이다.
   //    부모에 남기면 props 가 17개가 되고 dual-truth 가 생긴다(자식 파일 상단 주석 참조).
   const nb = breakdown.nonBusinessLandPart;
@@ -138,6 +142,17 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
         allSectionsOpen={allSectionsOpen}
         setAllSections={setAllSections}
       />
+
+      {/* ── 다주택 중과 판정 — 「계산 내역」 인쇄 선택을 따른다 ── */}
+      {surcharge && (
+        <PrintSection id="calculation" selectedIds={selectedPrintIds} className="space-y-4">
+          {surcharge.isSurchargeSuspended && <SurchargeSuspendedNotice suspension={surcharge} transferDate={formData?.transferDate} />}
+          <MultiHouseSurchargeDetailCard
+            detail={{ ...surcharge, warnings: surcharge.warnings.filter((w) => !breakdown.warnings.includes(w)) }}
+            lthdExcludedBySurcharge={breakdown.surchargeLthdExclusion !== undefined}
+          />
+        </PrintSection>
+      )}
 
       {/* ── 부담부증여 평가 명세·증여세 (겸용 × 부담부증여일 때만) ── */}
       {breakdown.burdenedGift && (

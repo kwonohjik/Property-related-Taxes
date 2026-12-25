@@ -172,8 +172,7 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
           judgeMixedSurcharge,
         )
       : undefined;
-  // 기준시가 판정 범위 고지 — 겸용 결과 화면은 중과 판정의 `warnings`·`exclusionReasons`를 그리지 않고 `breakdown.warnings`만 그리므로
-  // 호출부가 이 고지를 그리로 싣는다(`sellingStdNotices`). 소형주택·지방 저가로 배제했으면 어느 범위로 봤는지, 주택분만 보면 배제되나
+  // 기준시가 판정 범위 고지 — 호출부가 결과 `warnings`에 합치도록 `sellingStdNotices`로 넘긴다(함께 양도 카드는 하위 엔진의 판정 카드를 그리지 않는다). 소형주택·지방 저가로 배제했으면 어느 범위로 봤는지, 주택분만 보면 배제되나
   // 전체는 초과한 사례(집행기준)는 그 사실을 알린다. 판정 echo 자체(`exclusionReasons`·`warnings`)에도 같은 근거를 남긴다.
   const isStdPriceReason = (type: string) => type === "low_price_two_house" || type === "low_price_local_house";
   // 9호(1억원)는 2주택 전용이고, 1호(지방 3억원)는 주택 수와 관계없다(SR1225-73). 1호의 지역·상한은 판정 함수를 주택분 값으로 불러 그대로 쓴다.
