@@ -8,6 +8,18 @@ import type { VerificationRule } from "../verifier-types";
 
 export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
+    id: "INH.COHABIT_REASON_CONSCRIPTION",
+    citation: "상증령 §20의2②1호",
+    keywords: ["징집"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH.COHABIT_REASON_RULE",
+    citation: "상증칙 §9의2",
+    keywords: ["초등학교 및 중학교는 제외한다", "직장의 변경이나 전근 등 근무상의 형편", "1년 이상의 치료나 요양이 필요한 질병의 치료 또는 요양"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH.INHERITANCE_TAX_SUBJECT",
     citation: "상증법 §3",
     keywords: ["피상속인이 거주자인 경우", "모든 상속재산", "비거주자인 경우", "국내에 있는 모든 상속재산"],

@@ -14,6 +14,7 @@
  *   { rawYears, minorYearsDeducted, effectiveYears, meetsRequirement }
  */
 import { describe, it, expect } from "vitest";
+import { civilAdultDate } from "@/lib/tax-engine/civil-adult-age";
 import { calcCohabitYears } from "@/lib/tax-engine/deductions/inheritance-deductions";
 
 describe("G3 §23의2①1호 동거연수 계산 — calcCohabitYears (legacy fallback 경로)", () => {
@@ -67,13 +68,24 @@ describe("G3 §23의2①1호 동거연수 계산 — calcCohabitYears (legacy fa
     expect(r.meetsRequirement).toBe(false);
   });
 
-  it("G3-MINOR-ADULT 2000-01-01 동거, 1985-01-01 생(성인=2004-01-01) → 성인 후 동거=같음", () => {
-    // adultDate=1985+19=2004-01-01
-    // effectiveStart=max(2000-01-01, 2004-01-01)=2004-01-01
-    // rawYears=differenceInYears(2023-01-01, 2004-01-01)=19
+  // 2013.7.1. 전에는 만 20세가 성년이다(당시 민법 §4). 종전 기대값은 만 19세로 세어 1년씩 많았다(N-49)
+  it("G3-MINOR-ADULT 2000-01-01 동거, 1985-01-01 생(성년 2005-01-01) → 18년", () => {
     const r = calcCohabitYears("2000-01-01", "2023-01-01", "1985-01-01", undefined, 0);
-    expect(r.effectiveYears).toBe(19);
+    expect(r.effectiveYears).toBe(18);
     expect(r.meetsRequirement).toBe(true);
+    expect(r.failsOnlyByFormerAdultAge).toBeUndefined(); // 결과가 갈리지 않으면 고지하지 않는다
+  });
+
+  it.each([
+    ["1993-06-30", "2013-06-30"],
+    ["1993-07-01", "2013-07-01"],
+    ["1994-06-30", "2013-07-01"],
+    ["1994-07-01", "2013-07-01"],
+    ["1994-07-02", "2013-07-02"],
+    ["1992-02-29", "2012-02-29"],
+    ["2000-02-29", "2019-03-01"],
+  ])("G3-ADULT-DATE %s생 → 성년 %s", (birth, adult) => {
+    expect(civilAdultDate(birth)).toBe(adult);
   });
 
   it("G3-MINOR-NO-BIRTHDATE birthDate 미입력 → minorYearsDeducted=0(추정 금지)", () => {
@@ -117,22 +129,16 @@ describe("G3 §23의2①1호 동거연수 계산 — calcCohabitYears (legacy fa
   });
 
   // ─── 복합: 미성년 + 부득이 사유 legacy ──────────────────────
-  it("G3-COMBINED 2000-01-01 동거, 1990-01-01 생(성인=2009-01-01), legacy부득이1년 → effectiveYears=13", () => {
-    // effectiveStart=max(2000-01-01, 2009-01-01)=2009-01-01
-    // rawYears=differenceInYears(2023-01-01, 2009-01-01)=14
-    // effectiveYears=14-1=13, meets=true
+  it("G3-COMBINED 2000-01-01 동거, 1990-01-01 생(성년 2010-01-01), 수동 1년 → 13 − 1 = 12년", () => {
     const r = calcCohabitYears("2000-01-01", "2023-01-01", "1990-01-01", undefined, 1);
-    expect(r.effectiveYears).toBe(13);
+    expect(r.effectiveYears).toBe(12);
     expect(r.meetsRequirement).toBe(true);
   });
 
-  it("G3-MEETS-EXACTLY-10-AFTER-DEDUCTIONS 미성년+부득이로 정확히 10년", () => {
-    // 동거 2000-01-01~2023-01-01=23년
-    // 생년=1994-01-01 → 성인=2013-01-01 → effectiveStart=2013-01-01
-    // rawYears=differenceInYears(2023-01-01,2013-01-01)=10
-    // excludedYearsLegacy=0 → effectiveYears=10 meets=true
+  it("G3-FORMER-ADULT 1994-01-01 생 — 성년 2013-07-01부터 9년 6개월. 만 19세로 세면 10년이라 고지 대상이다", () => {
     const r = calcCohabitYears("2000-01-01", "2023-01-01", "1994-01-01", undefined, 0);
-    expect(r.effectiveYears).toBe(10);
-    expect(r.meetsRequirement).toBe(true);
+    expect([r.effectiveYears, r.effectiveMonths, r.meetsRequirement]).toEqual([9, 6, false]);
+    expect(r.failsOnlyByFormerAdultAge).toBe(true);
+    expect(calcCohabitYears("2000-01-01", "2023-07-01", "1994-01-01", undefined, 0).meetsRequirement).toBe(true);
   });
 });

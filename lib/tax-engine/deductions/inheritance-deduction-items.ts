@@ -238,6 +238,11 @@ export function calcFinancialDeduction(netFinancialAssets: number): {
   };
 }
 
+/** 담보채무를 빼는 상속인가 — 2017.1.1. 이후 상속개시분(법률 제14388호 부칙 제2조). 화면의 담보채무 칸·자동 제안도 같은 술어를 쓴다 */
+export function deductsCohabitSecuredDebt(deathDate: string | undefined): boolean {
+  return !deathDate || deathDate >= "2017-01-01";
+}
+
 /**
  * 동거주택 상속공제 (§23의2)
  * 공제액 = 주택 공시가격 × 율(시기별), 최대 한도(시기별)
@@ -268,8 +273,7 @@ export function calcCohabitationDeduction(
   // 담보채무 차감 개정(법률 제14388호, 2016.12.20.) — 2017.1.1. 이후 상속분부터 적용 (부칙2).
   // KoreanLaw time_travel(20160101↔20170101) 검증: 2017 시행본에 "담보된 피상속인의 채무액을 뺀 가액" 문구 신설.
   // string(YYYY-MM-DD) 비교, deathDate undefined=차감(legacy) — §16⑤ G3 패턴 일관.
-  const applySecuredDebt = deathDate === undefined || deathDate >= "2017-01-01";
-  const effectiveSecuredDebt = applySecuredDebt ? securedDebt : 0;
+  const effectiveSecuredDebt = deductsCohabitSecuredDebt(deathDate) ? securedDebt : 0;
   const base = Math.max(0, cohabitHouseStdPrice - effectiveSecuredDebt);
   if (base <= 0) {
     return {
