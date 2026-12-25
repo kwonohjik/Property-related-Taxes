@@ -54,6 +54,10 @@ import {
 } from "./gift-prior-aggregation";
 import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
+import { aggregationExcludedUnderReportNotice } from "./credits/gift-filing-credit";
+import { giftReportedFilingWarnings } from "./credits/gift-filing-credit";
+import { isUnderReportedOnTime } from "./credits/gift-filing-credit";
+import { resolveGiftReportedFiling } from "./credits/gift-filing-credit";
 import { GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE } from "./credits/foreign-tax-credit";
 import { buildFilingFormRows } from "./gift-filing-form-rows";
 import { buildBesshi10Rows } from "./gift-tax-filing-form-besshi10";
@@ -419,6 +423,8 @@ export function calcGiftTaxTwoStream(
   if (aggExcl) {
     allBreakdown.push(...aggExcl.breakdown);
     for (const w of aggExcl.warnings) allWarnings.push(w);
+    // 이 스트림의 세액공제는 신고세액공제뿐이다 — 0원이면 줄어들 것이 없다
+    if (aggExcl.totalCredit > 0 && isUnderReportedOnTime(input)) allWarnings.push(aggregationExcludedUnderReportNotice(input.giftDate));
   }
   // 외국납부세액공제는 아래 일반 스트림(STEP 7)에서만 뺀다 — 특례분이 따로 계산되면 외국 재산이 그쪽일 수 있어
   //   확인 필요 안내(사용자 결정 2026-12-19). 합산배제 스트림이 이미 같은 안내를 냈으면 한 번만.
@@ -523,10 +529,19 @@ export function calcGiftTaxTwoStream(
     // 2001.1.1. 전 증여분 구 §58② 재산가액 비율 — 일반 스트림 가산 증여재산가액·합산 증여가액
     priorGiftAddedValue: priorAggregation.totalAmount,
     aggregatedGiftValue: aggregatedOrdinaryValue,
+    // 과소신고 — 특례가 요건 미충족으로 일반분 하나가 된 신고(둘 이상이면 과소신고가 막힌다)
+    reportedFiling: resolveGiftReportedFiling({
+      input,
+      hasCurrentGift: effectiveOrdinaryGrossValue > 0,
+      taxBase: ordinaryTaxBase,
+      matchedPriorGifts: priorAggregation.matchedPriorGifts,
+      surchargeDetail: surchargeResult.detail,
+    }),
   });
   allBreakdown.push(...creditResult.breakdown);
   for (const law of creditResult.appliedLaws) allLaws.add(law);
   if (creditResult.excessDividendWarning) allWarnings.push(creditResult.excessDividendWarning);
+  allWarnings.push(...giftReportedFilingWarnings(creditResult, { giftDate: input.giftDate, farmlandReduction: 0 }));
 
   // ─────────────────────────────────────────────
   // STEP 8: 최종 납부세액 합산
@@ -607,6 +622,7 @@ export function calcGiftTaxTwoStream(
     // §69 신고세액공제율 — 미전달 시 별지 서식 라벨이 3% 고정(gift-filing-form-rows `?? 0.03`)이 되어
     //   계산이 적용한 증여연도별 율(2017 7%·2018 5%)과 어긋난다 (메인 경로 gift-tax.ts:403과 동일 전달).
     filingCreditRate: creditResult.filingCreditRate,
+    filingCreditReported: creditResult.filingCreditReported !== undefined,
     foreignTaxCredit: creditResult.foreignTaxCredit,
     excessDividendCredit: creditResult.excessDividendIncomeTaxCredit,
     exemptTotal: exemptAmount,
