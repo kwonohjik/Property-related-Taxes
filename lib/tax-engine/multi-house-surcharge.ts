@@ -43,6 +43,7 @@ import { HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE } from "./surcharge-exclusion-ba
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { REVERSE_DOUBLE_MERGE_NOTICE } from "./one-house/merge-deeming";
 import { INHERITED_SPECIAL_OVERLAP_NOTICE } from "./one-house/overlap-notice";
+import { INVENTORY_DEEMED_SURCHARGE_NOTICE } from "./one-house/overlap-notice";
 
 // ============================================================
 // 타입 정의 — 공개 타입은 ./types/multi-house-surcharge.types 로 분리
@@ -623,6 +624,10 @@ function computeMultiHouseSurcharge(
       exclusionReasons.some((r) => r.type === input.deemedOneHouseBy155)
     ) {
       warnings.push(INHERITED_SPECIAL_OVERLAP_NOTICE);
+    }
+    // SR1225-45 — 재고주택을 뺀 주택 수로 선 의제로 배제했으면 해석 미확보를 알린다(위와 같은 모양).
+    if (input.deemedRestsOnInventoryExclusion === true && exclusionReasons.some((r) => r.type === input.deemedOneHouseBy155)) {
+      warnings.push(INVENTORY_DEEMED_SURCHARGE_NOTICE);
     }
     return {
       effectiveHouseCount,

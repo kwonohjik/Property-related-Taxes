@@ -73,10 +73,43 @@ export function resolveSurchargeDeemedOneHouseDetail(
   workingInput: TransferTaxInput,
   parsedRates: ParsedRates,
   generalHouseAcquisitionDate?: Date,
-): { basis: DeemedOneHouseBasis; source?: string; citedByOldClause1?: boolean; restsOnInheritedExclusion?: boolean; mergeRestsOnInheritedExclusion?: boolean } | undefined {
+): SurchargeDeemedDetail | undefined {
   // 🔴 주택 수 제외는 번역 **전** 원본을 본다 — 상속주택 제외(E-8)가 입주권 취득일과 준공일을 따로 받는다.
   const ex = resolveExemptionHouseCountExclusions(workingInput, generalHouseAcquisitionDate);
+  const first = deemedOnExclusions(workingInput, parsedRates, generalHouseAcquisitionDate, ex, false);
+  /**
+   * SR1225-45 — 재고주택을 뺀 주택 수로 다시 판정한다(사용자 결정 Q-25 (가) · 추가 질문 1). 비과세(§89①3호)는 재고주택을 판정 주택 수에서 빼고
+   * (집행기준 89-154-5) §155 의제를 세우며, 15호·13호의 「제155조 … 에 따라 … 1세대 1주택으로 보아 제154조제1항이 적용되는 주택」은 그 의제를
+   * 가리킨다. 지금 입력으로 서지 않을 때만 비과세와 같은 제외 목록(`resolveInventoryHouseExclusion` 결과)으로 다시 본다. 중과 **주택 수**는
+   * 그대로다(영 §167의3②3호). 정면으로 답한 해석이 없어 그 의제로 배제했으면 확인 필요를 단다(`deemedRestsOnInventoryExclusion`).
+   */
+  if (first || ex.inventoryExclusion.excludedCount === 0) return first;
+  const second = deemedOnExclusions(workingInput, parsedRates, generalHouseAcquisitionDate, ex, true);
+  return second && { ...second, restsOnInventoryExclusion: true };
+}
+
+type SurchargeDeemedDetail = {
+  basis: DeemedOneHouseBasis;
+  source?: string;
+  citedByOldClause1?: boolean;
+  restsOnInheritedExclusion?: boolean;
+  mergeRestsOnInheritedExclusion?: boolean;
+  /** SR1225-45 — 재고주택을 뺀 주택 수로 다시 판정해 섰다 */
+  restsOnInventoryExclusion?: boolean;
+};
+
+/** `resolveSurchargeDeemedOneHouseDetail`의 한 번 판정 — `withInventory`이면 재고주택 행과 그 수를 뺀 입력(비과세와 같은 제외 목록)으로 본다. */
+function deemedOnExclusions(
+  workingInput: TransferTaxInput,
+  parsedRates: ParsedRates,
+  generalHouseAcquisitionDate: Date | undefined,
+  ex: ReturnType<typeof resolveExemptionHouseCountExclusions>,
+  withInventory: boolean,
+): SurchargeDeemedDetail | undefined {
   const inheritedExcluded = ex.inheritedExclusion.excludedCount;
+  const inventoryExcluded = withInventory ? ex.inventoryExclusion.excludedCount : 0;
+  // 중과 쪽은 재고주택 id를 뺀 목록(R1). SR1225-45 두 번째 판정만 비과세와 같은 목록(재고 포함)이다.
+  const excludedIds = withInventory ? ex.knownHouseExclusionHouseIds : ex.knownHouseExclusionHouseIdsExInventory;
   /**
    * 🔴 §155⑳ A가 **불성립**이면 임대주택을 더한 수로 판정한다 (결정 #20 G8-1 — 비과세 STEP 0.96과 같은 규칙 `rentalUnitsToRestore`).
    * 종전에는 임대주택을 뺀 수로 §155①②·조특법 의제를 세워 중과를 배제했다 — 요건(호별·거주)을 못 갖췄거나 3중첩이라 비과세는 거둬도
@@ -84,16 +117,20 @@ export function resolveSurchargeDeemedOneHouseDetail(
    * 소유하고 있는 것으로 보아」이므로 불성립이면 임대주택도 주택이고 §155①·②의 「1주택」이 서지 않는다(조심 2021서1571).
    * 중과 주택 수 자체는 STEP 0.5가 카드 행을 명부에 더해 반영한다(`cardRentalSurchargeHouses` — 결정 #20 C).
    */
-  const count = surchargeDeemingHouseCount(
-    workingInput,
-    parsedRates,
-    generalHouseAcquisitionDate,
-    surcharge15HouseCount(
-      workingInput.householdHousingCount,
-      inheritedExcluded,
-      ex.specialActExcludedCount,
-      ex.specialActVerified15Count,
-    ),
+  const count = Math.max(
+    surchargeDeemingHouseCount(
+      workingInput,
+      parsedRates,
+      generalHouseAcquisitionDate,
+      surcharge15HouseCount(
+        workingInput.householdHousingCount,
+        inheritedExcluded,
+        ex.specialActExcludedCount,
+        ex.specialActVerified15Count,
+      ),
+      withInventory,
+    ) - inventoryExcluded,
+    0,
   );
   /**
    * 🔴 **재개발 완공APT는 비과세 판정(`judgeRedevAptOneHouseExemption`)과 같은 번역을 거친 입력으로 판정한다**
@@ -111,8 +148,8 @@ export function resolveSurchargeDeemedOneHouseDetail(
    */
   const clause2 = resolveArticle89Clause2(
     // 주택 수에서 이미 빠진 행은 §89② 단서의 특수주택(이농주택·국가유산주택)으로 다시 쓰지 않는다 — 비과세와 같은 대조(NH-12 · V-14).
-    // 🔴 중과 쪽은 재고주택 id를 뺀 목록(`…ExInventory`) — 재고는 중과 주택 수에 산입한다(R1: 15호 주택 수는 재고를 빼지 않는다)
-    { ...judgedInput, householdHousingCount: count, knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIdsExInventory },
+    // 🔴 중과 쪽은 재고주택 id를 뺀 목록(`…ExInventory`) — 재고는 중과 주택 수에 산입한다(R1). SR1225-45 두 번째 판정은 비과세와 같은 목록
+    { ...judgedInput, householdHousingCount: count, knownHouseExclusionHouseIds: excludedIds },
     presaleRightStartDate(parsedRates),
   );
   if (clause2BlocksSurchargeDeeming(clause2)) return undefined;
@@ -124,9 +161,9 @@ export function resolveSurchargeDeemedOneHouseDetail(
     {
       ...judgedInput,
       householdHousingCount: count,
-      knownHouseExclusionCount: inheritedExcluded + ex.specialActExcludedCount,
+      knownHouseExclusionCount: inheritedExcluded + ex.specialActExcludedCount + inventoryExcluded,
       inheritedHouseExclusionCount: inheritedExcluded,
-      knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIdsExInventory, // R1 — 재고 id 제외
+      knownHouseExclusionHouseIds: excludedIds, // R1 — 재고 id 제외(SR1225-45 두 번째 판정만 포함)
       noMergeRosterInputPath: hasNoMergeRosterInputPath(workingInput),
     },
     parsedRates.oneHouseSpecialRules,
@@ -163,7 +200,7 @@ export function resolveSurchargeDeemedOneHouseDetail(
     culturalHeritageHouse: workingInput.culturalHeritageHouse,
     culturalHeritageHouseId: workingInput.culturalHeritageHouseId,
     unavoidableOutsideCapitalHouse: workingInput.unavoidableOutsideCapitalHouse,
-    knownHouseExclusionHouseIds: ex.knownHouseExclusionHouseIdsExInventory, // R1 — 재고 id 제외
+    knownHouseExclusionHouseIds: excludedIds, // R1 — 재고 id 제외(SR1225-45 두 번째 판정만 포함)
   });
   if (culturalOrUnavoidable) {
     return { basis: culturalOrUnavoidable, ...(restsOnInherited ? { restsOnInheritedExclusion: true } : {}) };
@@ -177,7 +214,7 @@ export function resolveSurchargeDeemedOneHouseDetail(
     specialActVerified15Basis: ex.specialActVerified15Basis,
   });
   if (special) return special;
-  if (qualifiesRentalResidenceDeeming(workingInput, parsedRates, generalHouseAcquisitionDate)) {
+  if (qualifiesRentalResidenceDeeming(workingInput, parsedRates, generalHouseAcquisitionDate, withInventory)) {
     return { basis: "long_term_rental_residence" };
   }
   // §156의2·§156의3 예외 충족 → `house_with_*_right`(겸용 단건 엔진과 같은 leaf — E-7). ⑤ 대체주택은 받지 않는다.
@@ -207,13 +244,20 @@ export function qualifiesRentalResidenceDeeming(
   workingInput: TransferTaxInput,
   parsedRates: ParsedRates,
   generalHouseAcquisitionDate?: Date,
+  /** SR1225-45 — 재고주택을 「그 밖의 주택」에서 뺀 세대 구성(비과세와 같은 판정)으로 본다. `resolveSurchargeDeemedOneHouseDetail`의 두 번째 판정만 켠다. */
+  inventoryExcluded = false,
 ): boolean {
   const rhe = workingInput.rentalHousingException;
   if (!workingInput.isOneHousehold || workingInput.isUnregistered) return false;
   if (rhe?.applyException !== true || rhe.scenario !== "A") return false;
   if (judgeRentalHousingEligibility(workingInput)?.passed !== true) return false;
-  // R1 — 중과 ⑳ 의제는 재고주택을 「그 밖의 주택」으로 센다(중과 주택 수 불변 — `withoutInventoryHouseFlags`)
-  const composition = resolveRentalResidenceComposition(withoutInventoryHouseFlags(workingInput), parsedRates, generalHouseAcquisitionDate);
+  // 첫 판정은 재고주택을 「그 밖의 주택」으로 센다. 그것으로 서지 않으면 SR1225-45 두 번째 판정이 비과세와 같은 구성(재고 제외)으로 다시 본다
+  //   (사용자 결정 추가 질문 1 — 종전 R1 「중과 ⑳ 의제는 재고주택을 그 밖의 주택으로 센다」를 뒤집었다). 중과 주택 수는 그대로다.
+  const composition = resolveRentalResidenceComposition(
+    inventoryExcluded ? workingInput : withoutInventoryHouseFlags(workingInput),
+    parsedRates,
+    generalHouseAcquisitionDate,
+  );
   if (composition.status === "met") return true;
   /**
    * MHS2612-MS-12 R4 ① 열기 — 명부 없음 · 세대 주택 수 1 · 카드 ≥ 1호. 카드는 임대주택을 세대 주택 수에서 뺀 채로 입력받으므로

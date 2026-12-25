@@ -325,6 +325,7 @@ export function judgeMixedUseOneHouseExemption(
   /**
    * 재고주택(`isInventoryHouse`, 집행기준 89-154-5) — 비과세 주택 수 축 전용(`effectiveHouseCount`·§89②·§155⑥⑦⑧ 상대방 대조). 단건과 같은 leaf·같은 게이트
    * (1세대 · 양도 행·이미 빠진 행 건너뜀). `deemedInput`(§155①④⑤·중과 15호 ① 요소 공유)에는 반영하지 않는다 — 겸용 §155①④⑤×재고의 비과세는 열지 않는다(확인 필요).
+   * SR1225-45 — 중과 15호 ① 요소는 `deemedInput`으로 서지 않을 때만 재고를 뺀 의제(`exemptionDeemed155`)를 잇는다(`resolveMixedUseSurchargeDeemed`).
    */
   const inventoryExclusion =
     asset.householdHousingCountForExclusion !== undefined && asset.multiHouse?.sellingHouseId
@@ -614,6 +615,8 @@ export function judgeMixedUseOneHouseExemption(
     special155Facts,
     clause2ForSurcharge: clause2Facts ? clause2Judge(surcharge15Count) : undefined,
     oneHouseSpecialRules,
+    inventoryExcludedCount: inventoryIds.length, // SR1225-45
+    inventoryDeemedOneHouseBy155: inventoryIds.length > 0 ? exemptionDeemed155 : undefined,
   });
 
   /**

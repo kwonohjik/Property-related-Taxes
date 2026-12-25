@@ -830,6 +830,11 @@ export interface MultiHouseSurchargeInput {
    */
   mergeRestsOnInheritedExclusion?: boolean;
   /**
+   * SR1225-45 — 의제(`deemedOneHouseBy155`)가 재고주택을 뺀 주택 수로 다시 판정해 섰는가. 판정에는 쓰지 않고 `true`이고 그 의제로 배제했을 때
+   * 중과 상세에 확인 필요(`INVENTORY_DEEMED_SURCHARGE_NOTICE`)를 싣는다. 중과 주택 수는 재고주택을 그대로 센다.
+   */
+  deemedRestsOnInventoryExclusion?: boolean;
+  /**
    * 영 §167의10①**4호**「제155조제8항에 따른 수도권 밖에 소재하는 주택」.
    *
    * 15호(§155 의제)를 거치지 않고 **직접** 배제하는 별개 호라 슬롯을 따로 둔다.

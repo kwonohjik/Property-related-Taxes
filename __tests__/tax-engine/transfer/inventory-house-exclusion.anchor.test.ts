@@ -5,7 +5,7 @@
  * |---|---|---|
  * | U-* | leaf `resolveInventoryHouseExclusion` | 개수 무제한 · 양도 행·이미 빠진 행 건너뜀 · 비1세대·입주권 양도 미적용 · `withoutInventoryHouseFlags` |
  * | E-* | 엔진 `calculateTransferTax` | 표지 off(현행) 결과를 먼저 고정하고 on에서 바뀌는 것만 단언. 매트릭스 #1·#3·#4·#5·#6·#8 |
- * | R1-* | 중과 불변 | 중과 쪽 `knownHouseExclusionHouseIds`는 재고 id를 뺀 목록 — 누수하면 15호 ⑥ 의제가 사라진다(뮤테이션 실측) |
+ * | R1-* | 중과 불변 | 중과 쪽 `knownHouseExclusionHouseIds`는 재고 id를 뺀 목록 — 누수하면 15호 ⑥ 의제가 사라진다(뮤테이션 실측). SR1225-45 의제 재판정만 재고 id를 쓴다 |
  * | C-* | §155⑳ 세대 구성 | 비과세는 재고를 「그 밖의 주택」에서 빼고, 중과 쪽(`withoutInventoryHouseFlags`)은 센다 |
  * | M-* | 겸용 경로 | 같은 판정 |
  * | J-* | 판정 메뉴 route | `houseCount.countedForExemption`·`excluded` 명세 |
@@ -14,6 +14,7 @@
  * ⚠️ 세액은 `makeMockRatesWithHouseEngine()` — 정본 세액이 아니다.
  * 매트릭스 #2(12억 초과 + 조정대상지역): 법령상 기대값을 정하지 못해(확인 필요) 값을 고정하지 않는다 — 중과 유형 불변만 단언한다.
  */
+import { INVENTORY_DEEMED_SURCHARGE_NOTICE } from "@/lib/tax-engine/one-house/overlap-notice";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
@@ -231,12 +232,15 @@ describe("R1 중과 불변 — 중과 쪽 제외 id 목록에서 재고 행이 �
     expect(off.totalTax).toBe(28_253_500);
   });
 
-  it("R1-4 소스 가드 — 중과 집합(`transfer-tax-surcharge-house-set.ts`)은 재고 id가 든 목록을 읽지 않고, 중과·비과세 공유 ⑳ helper는 표지를 벗긴 입력을 받는다", () => {
+  it("R1-4 소스 가드 — 중과 집합(`transfer-tax-surcharge-house-set.ts`)은 재고 id가 든 목록을 의제 재판정(SR1225-45 `withInventory`)에서만 읽고, 중과·비과세 공유 ⑳ helper는 그 밖에는 표지를 벗긴 입력을 받는다", () => {
     const set = readFileSync("lib/tax-engine/transfer-tax-surcharge-house-set.ts", "utf8");
-    expect(set).not.toMatch(/ex\.knownHouseExclusionHouseIds(?!ExInventory)/);
-    expect(set.match(/ex\.knownHouseExclusionHouseIdsExInventory/g)).toHaveLength(4);
+    // SR1225-45 — 재고 id가 든 목록은 두 번째 판정의 한 줄에서만 읽는다
+    expect(set.match(/ex\.knownHouseExclusionHouseIds(?!ExInventory)/g)).toHaveLength(1);
+    expect(set).toMatch(/withInventory \? ex\.knownHouseExclusionHouseIds : ex\.knownHouseExclusionHouseIdsExInventory/);
+    expect(set.match(/ex\.knownHouseExclusionHouseIdsExInventory/g)).toHaveLength(2);
     expect(set.match(/withoutInventoryHouseFlags\(/g)).toHaveLength(3);
-    expect(readFileSync("lib/tax-engine/transfer-tax-rental-housing-judge.ts", "utf8")).toMatch(/effectiveInput: withoutInventoryHouseFlags\(workingInput\)/);
+    expect(set).toMatch(/inventoryExcluded \? workingInput : withoutInventoryHouseFlags\(workingInput\)/);
+    expect(readFileSync("lib/tax-engine/transfer-tax-rental-housing-judge.ts", "utf8")).toMatch(/effectiveInput: inventoryExcluded \? workingInput : withoutInventoryHouseFlags\(workingInput\)/);
     expect(readFileSync("lib/tax-engine/transfer-tax-mixed-use-rental-residence.ts", "utf8")).toMatch(/withoutInventoryHouseFlags\(\{ \.\.\.asset\.rentalResidenceInput/);
   });
 });
@@ -356,14 +360,19 @@ describe("M2 겸용 경로 × 재고 × 신규주택(§155① 일시적 2주택)
     expect(mixed("2022-01-01", true).total.taxBase).toBe(mixed("2022-01-01", false).total.taxBase);
   });
 
-  it("M2-3 중과 불변 — 비과세가 열려도 겸용 중과 판정(15호 ① 요소)은 on/off 같다(재고는 중과 주택 수에 산입)", () => {
+  it("M2-3 SR1225-45 — 재고를 뺀 §155① 의제가 겸용 중과 판정(15호 ① 요소)에도 이어진다 · 주택 수는 재고를 그대로 센다 · 확인 필요 고지", () => {
     const off = mixed("2025-06-01", false).multiHouseSurcharge;
     const on = mixed("2025-06-01", true).multiHouseSurcharge;
     expect(off?.surchargeType).toBe("multi_house_3plus");
     expect(off?.surchargeApplicable).toBe(true);
-    expect(on?.surchargeType).toBe(off?.surchargeType);
-    expect(on?.surchargeApplicable).toBe(off?.surchargeApplicable);
-    expect(on?.exclusionReasons ?? []).toEqual(off?.exclusionReasons ?? []);
+    expect(on?.surchargeType).toBe("none");
+    expect(on?.surchargeApplicable).toBe(false);
+    expect(on?.exclusionReasons.map((e) => e.type)).toEqual(["temporary_two_house"]);
+    expect(on?.effectiveHouseCount).toBe(off?.effectiveHouseCount);
+    expect(on?.warnings).toContain(INVENTORY_DEEMED_SURCHARGE_NOTICE);
+    expect(off?.warnings ?? []).not.toContain(INVENTORY_DEEMED_SURCHARGE_NOTICE);
+    // 3년을 넘긴 신규 주택은 재고를 빼도 §155①이 서지 않는다 — 중과 그대로
+    expect(mixed("2022-01-01", true).multiHouseSurcharge?.surchargeType).toBe("multi_house_3plus");
   });
 });
 
