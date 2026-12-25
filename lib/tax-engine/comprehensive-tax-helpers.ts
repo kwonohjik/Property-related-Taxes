@@ -155,8 +155,8 @@ export function getLongTermRate(
  */
 export function applyOneHouseDeduction(
   taxAfterPropertyCredit: number,
-  birthDate: Date,
-  acquisitionDate: Date,
+  birthDate: Date | undefined,
+  acquisitionDate: Date | undefined,
   assessmentDate: Date,
   apportionment?: {
     mainHouseAssessedValue: number;
@@ -165,8 +165,8 @@ export function applyOneHouseDeduction(
 ): OneHouseDeductionResult {
   return oneHouseCreditOf(
     taxAfterPropertyCredit,
-    getSeniorRate(birthDate, assessmentDate),
-    getLongTermRate(acquisitionDate, assessmentDate),
+    birthDate ? getSeniorRate(birthDate, assessmentDate) : 0,
+    acquisitionDate ? getLongTermRate(acquisitionDate, assessmentDate) : 0,
     apportionment,
   );
 }

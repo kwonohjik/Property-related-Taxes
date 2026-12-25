@@ -219,9 +219,10 @@ export function calcPreviousYearEquivalent(
         )
       : undefined;
   let oneHouseDeductionRate = deductionFrom2027?.combinedRate ?? 0;
-  if (py < PERIOD_CREDIT_FIRST_YEAR && auto.isOneHouseOwner && auto.birthDate && auto.acquisitionDate) {
-    const seniorRate = getSeniorRate(auto.birthDate, priorAssessmentDate);
-    const longTermRate = getLongTermRate(auto.acquisitionDate, priorAssessmentDate);
+  if (py < PERIOD_CREDIT_FIRST_YEAR && auto.isOneHouseOwner) {
+    // 고령자(§9⑥)와 장기보유(§9⑧) 공제는 요건이 따로라, 한쪽 날짜만 있어도 그쪽은 계산한다
+    const seniorRate = auto.birthDate ? getSeniorRate(auto.birthDate, priorAssessmentDate) : 0;
+    const longTermRate = auto.acquisitionDate ? getLongTermRate(auto.acquisitionDate, priorAssessmentDate) : 0;
     oneHouseDeductionRate = Math.min(
       seniorRate + longTermRate,
       COMPREHENSIVE_CONST.ONE_HOUSE_MAX_CREDIT_RATE,

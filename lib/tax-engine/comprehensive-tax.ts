@@ -532,7 +532,7 @@ export function calculateComprehensiveTax(
     // 1세대1주택 세액공제(§9⑤~⑨) — 개인 1세대1주택·§10의2 부부 특례·§8④ 의제 (신청인 기준, 령 §5의2⑧)
     oneHouseTreatment &&
     isSubjectToHousingTax &&
-    (creditFrom2027 || (input.birthDate && input.acquisitionDate))
+    (creditFrom2027 || input.birthDate || input.acquisitionDate)
   ) {
     // §8④ 의제 성립 시만 안분 (일반 1세대1주택·부부특례는 비율 1 — 안분 생략)
     const apportionment =
@@ -556,8 +556,8 @@ export function calculateComprehensiveTax(
     } else {
       oneHouseDeduction = applyOneHouseDeduction(
         taxAfterPropertyCredit,
-        input.birthDate!,
-        input.acquisitionDate!,
+        input.birthDate,
+        input.acquisitionDate,
         assessmentDate,
         apportionment,
       );
