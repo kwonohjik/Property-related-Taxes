@@ -32,7 +32,7 @@ export function housingAmendment2027Notices(assessmentYear: number, ctx: Amendme
   }
   if (assessmentYear >= 2028 && ctx.usesPriorYearAuto) {
     notices.push(
-      "세부담 상한의 직전연도 상당액에는 직전연도의 거주 여부별 기본공제와 세액공제 개정이 아직 반영되지 않았습니다. 상한이 적용된 세액은 실제와 다를 수 있습니다.",
+      `세부담 상한의 직전연도 상당액은 직전연도(${assessmentYear - 1}년)의 법으로 계산했습니다. 거주 여부와 거주기간은 직전연도 6월 1일 현재로 보았습니다 — 시행령 §5②2호는 연령과 보유기간의 기준일만 정하고 있어 확인 필요.`,
     );
   }
   return notices;

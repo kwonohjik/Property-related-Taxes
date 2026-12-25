@@ -148,16 +148,17 @@ describe("주택 직전연도 상당액 — 직전연도 표를 쓴다", () => {
     const f = (y: number) => calcPreviousYearEquivalent({ assessedValue: 20 * EOK, isOneHouseOwner: false }, y).detail;
     // 2026: 11억 × 60% = 6.6억 → 360만 + 0.6억 × 1.0% = 420만
     expect(f(2027)).toMatchObject({ fairMarketRatio: 0.6, taxBase: 660_000_000, calculatedTax: 4_200_000 });
-    // 2027: 11억 × 70% = 7.7억 → 360만 + 1.7억 × 1.3% = 581만
-    expect(f(2028)).toMatchObject({ fairMarketRatio: 0.7, taxBase: 770_000_000, calculatedTax: 5_810_000 });
+    // 2027 비거주: (20억 − 4억) × 70% = 11.2억 → 360만 + 5.2억 × 1.3% = 1,036만
+    expect(f(2028)).toMatchObject({ fairMarketRatio: 0.7, taxBase: 1_120_000_000, calculatedTax: 10_360_000 });
   });
   it("직전연도도 70% 곱셈에서 만원이 사라지지 않는다", () => {
-    expect(calcPreviousYearEquivalent({ assessedValue: 9 * EOK + 700_000, isOneHouseOwner: false }, 2028).detail.taxBase).toBe(490_000);
+    const prior = { assessedValue: 14 * EOK + 700_000, isOneHouseOwner: true, priorHouseResident: [true] }; // 공제 14억
+    expect(calcPreviousYearEquivalent(prior, 2028).detail.taxBase).toBe(490_000);
   });
 });
 
 describe("아직 반영되지 않은 개정의 고지", () => {
-  const notice = (i: ComprehensiveTaxInput) => calculateComprehensiveTax(i).warnings.filter((w) => /공정시장가액비율은 시행령|§8⑦|§10의2②|직전연도 상당액에는/.test(w));
+  const notice = (i: ComprehensiveTaxInput) => calculateComprehensiveTax(i).warnings.filter((w) => /공정시장가액비율은 시행령|§8⑦|§10의2②|세부담 상한의 직전연도 상당액은/.test(w));
   it("2026은 없음, 2027 개인은 비율·거주 판정", () => {
     expect(notice(houses(2026, [10 * EOK]))).toEqual([]);
     const n = notice(houses(2027, [10 * EOK]));
@@ -167,8 +168,8 @@ describe("아직 반영되지 않은 개정의 고지", () => {
   });
   it("직전연도 자동 계산은 2028부터 고지", () => {
     const prior = { previousYearAuto: { assessedValue: 20 * EOK, isOneHouseOwner: false } };
-    expect(notice(houses(2027, [20 * EOK], prior)).join()).not.toContain("직전연도 상당액");
-    expect(notice(houses(2028, [20 * EOK], prior)).join()).toContain("직전연도 상당액");
+    expect(notice(houses(2027, [20 * EOK], prior)).join()).not.toContain("직전연도(");
+    expect(notice(houses(2028, [20 * EOK], prior)).join()).toContain("직전연도(2027년)의 법으로 계산");
   });
   it("2028은 80% 가능성을 함께 적는다", () => {
     expect(notice(houses(2028, [10 * EOK]))[0]).toContain("80%");

@@ -404,6 +404,9 @@ export function calculateComprehensiveTax(
           {
             oneHouseSpecial:
               input.isOneHouseOwner && input.properties.length === 1 && input.previousYearAuto.isOneHouseOwner,
+            isJointSpecial: isJointApplied,
+            isSpouseJointSeparate: input.isSpouseJointSeparate,
+            section8para4Types: input.properties.filter((p) => !excludedIdSet.has(p.propertyId)).map((p) => p.section8para4Type),
           },
         )
       : undefined;

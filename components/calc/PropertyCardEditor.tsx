@@ -18,6 +18,7 @@ import { AddressSearch, type AddressValue } from "@/components/ui/address-search
 import { StandardPriceInput } from "@/components/calc/inputs/StandardPriceInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { PriorResidenceField } from "@/components/calc/comprehensive/PriorResidenceFields";
 import { ResidenceStatusField } from "@/components/calc/comprehensive/ResidenceStatusField";
 import { residenceInputApplies } from "@/lib/calc/comprehensive-residence";
 import { RateCountExclusionCard } from "@/components/calc/comprehensive/RateCountExclusionCard";
@@ -293,6 +294,7 @@ export function PropertyCardEditor({
             required
             hint={`직전연도 6월 1일 기준 — ${priorCapHint}. 합산배제로 판정된 주택은 계산에서 빠집니다. 같은 지번으로 직전연도가 조회됩니다.`}
           />
+          <PriorResidenceField property={property} assessmentYear={assessmentYearNum} isCorporate={isCorporate} onUpdate={onUpdate} />
         </SectionCard>
       )}
 
