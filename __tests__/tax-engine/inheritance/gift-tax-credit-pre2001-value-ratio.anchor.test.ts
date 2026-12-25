@@ -38,7 +38,8 @@ function run(deathDate: string, gifts: PriorGift[], heirs: Heir[], cash: number)
     funeralExpense: 0,
     funeralIncludesBongan: false,
     debts: 0,
-    deductionInput: { heirs, deathDate },
+    // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
+    deductionInput: { heirs, spouseActualAmount: 3_000_000_000, deathDate },
     creditInput: { priorGifts: gifts, isFiledOnTime: true },
   } as unknown as InheritanceTaxInput);
 }
@@ -274,7 +275,8 @@ describe("§28② 후단 — 세대생략 수유자(손자) 수증: 할증 몫 =
     decedentType: "resident", deathDate: "1999-06-01",
     estateItems: [item("a", "sp", 3e9), item("b", "ch", 2e9), item("c", "gs", 1e9)],
     funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: [G], heirs,
-    deductionInput: { heirs, deathDate: "1999-06-01" }, creditInput: { priorGifts: [G], isFiledOnTime: true },
+    // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
+    deductionInput: { heirs, spouseActualAmount: 3_000_000_000, deathDate: "1999-06-01" }, creditInput: { priorGifts: [G], isFiledOnTime: true },
   } as unknown as InheritanceTaxInput);
 
   it("손자 ⑫b 230,078,628 = 176,983,560 + 53,095,068 · Σ⑮ = 결정세액", () => {
@@ -316,7 +318,8 @@ describe("§28② 후단 한도 ≤ 각자가 납부할 상속세액 — 채무�
       estateItems: [item("a", "sp", estate.sp), item("b", "ch", estate.ch)],
       heirs, preGiftsWithin10Years: gifts, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
       debtItems: [{ id: "d1", category: "debt", name: "채무", amount: debt, heirAllocations: [{ heirId: "sp", amount: debt / 2 }, { heirId: "ch", amount: debt / 2 }] }],
-      deductionInput: { heirs, deathDate: "1999-06-01" }, creditInput: { priorGifts: gifts, isFiledOnTime: true },
+      // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
+      deductionInput: { heirs, spouseActualAmount: 3_000_000_000, deathDate: "1999-06-01" }, creditInput: { priorGifts: gifts, isFiledOnTime: true },
     } as unknown as InheritanceTaxInput);
 
   it("장남 ⑫b = ⑪ + 할증 263,685,201 · ⑫c 263,685,201 · ⑮ ≥ 0 · Σ⑮ = 결정세액 0", () => {

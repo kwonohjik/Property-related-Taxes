@@ -7,6 +7,8 @@
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import type { TransferTaxResult } from "./transfer-tax";
 import type { SplitPartKey } from "./transfer-tax-split-part-key";
+import type { ReductionPartWise } from "./public-expropriation-reduction";
+import { reductionPartWiseOf } from "./reduction-part-wise";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
 import type { ReductionClauseRow, TransferTaxItemInput } from "./types/transfer-aggregate.types";
 import type { ClauseTaxEcho } from "./transfer-tax-aggregate-group-tax";
@@ -115,8 +117,8 @@ export type PartKind = SplitPartKey;
  * 호**로 귀속한다 — 안분이 아니라 귀속이 확정돼 있다(Q-F2a, `transfer-104-5-split-nonhouse-followups.plan.md` §2).
  * 감면 파트 자체가 둘 이상의 호에 걸치면(주택 토지 + 배율 초과분) 귀속할 수 없어 종전 키 그대로 둔다(합산 + 안내).
  */
-export function reductionClauseKeysOf(i: number, result: TransferTaxResult, ctx: PerClauseContext): string[] {
-  return reductionAttributionOf(i, result, ctx)?.keys ?? ctx.assetClauseKeys[i];
+export function reductionClauseKeysOf(i: number, record: AggregateAssetRecord, ctx: PerClauseContext): string[] {
+  return reductionAttributionOf(i, record, ctx)?.keys ?? ctx.assetClauseKeys[i];
 }
 
 /**
@@ -126,19 +128,19 @@ export function reductionClauseKeysOf(i: number, result: TransferTaxResult, ctx:
  */
 function reductionAttributionOf(
   i: number,
-  result: TransferTaxResult,
+  record: AggregateAssetRecord,
   ctx: PerClauseContext,
 ): { keys: string[]; basic: number } | undefined {
   if (ctx.assetClauseKeys[i].length <= 1) return undefined;
-  const partWise = result.publicExpropriationDetail?.partWise;
-  if (result.reductionTypeApplied !== "public_expropriation" || !partWise) return undefined;
+  const partWise = appliedPartWiseOf(record.result);
+  if (!partWise) return undefined;
   const byKind = ctx.assetPartClauseKeys?.[i] ?? {};
   // §155⑳ 특례 자산은 파트가 주택분·배율 초과분이라 토지·건물 귀속이 성립하지 않는다.
   if (byKind.housing) return undefined;
   const kinds = reducedPartKindsOf(partWise);
   const own = [...new Set(kinds.flatMap((k) => byKind[k] ?? []))];
   if (own.length !== 1) return undefined;
-  return { keys: own, basic: partBasicOfKinds(kinds, ctx.assetPartBasic?.[i] ?? {}) };
+  return { keys: own, basic: basicOnReducibleParts(record, kinds, ctx.assetPartBasic?.[i] ?? {}) };
 }
 
 /** 파트별 귀속을 실측으로 확인한 감면 유형(계획서 Q-2) — 다른 유형은 재기 전까지 합산 + 안내로 둔다. */
@@ -160,8 +162,8 @@ function wholeAssetPartSlicesOf(
 ): { key: string; buckets: ReducibleIncomeBucket[]; basic: number }[] | undefined {
   if (ctx.assetClauseKeys[i].length <= 1) return undefined;
   const { result } = record;
-  if (!WHOLE_ASSET_PART_TYPES.has(result.reductionTypeApplied ?? "")) return undefined;
-  const partWise = result.publicExpropriationDetail?.partWise;
+  const partWise = appliedPartWiseOf(result);
+  if (!WHOLE_ASSET_PART_TYPES.has(result.reductionTypeApplied ?? "") && !partWise?.parcels) return undefined;
   // 다필지는 요건을 채운 필지마다 소득 전부가 감면대상이라 그 필지들만 같은 방식으로 나눈다.
   if (partWise && !partWise.parcels) return undefined;
   const byKind = ctx.assetPartClauseKeys?.[i] ?? {};
@@ -171,31 +173,45 @@ function wholeAssetPartSlicesOf(
   if (kinds.some((k) => byKind[k]?.length !== 1)) return undefined;
   const buckets = bucketsOfRecord(record);
   const incomeOf = (k: PartKind) => ctx.assetPartIncome?.[i]?.[k] ?? 0;
-  if (buckets.length !== 1 || buckets[0].income !== kinds.reduce((t, k) => t + incomeOf(k), 0)) return undefined;
+  // §77의3 다필지는 필지마다 감면율이 정해져 있어 조각이 둘이어도 파트 몫을 안다.
+  const tiers = partWise?.parcels?.tiers;
+  const bucketOf = (k: PartKind) => (tiers ? buckets.find((b) => b.rate === tiers.find((t) => t.keys.includes(k))?.rate) : buckets[0]);
+  if (!tiers && buckets.length !== 1) return undefined;
+  if (buckets.some((b) => b.income !== kinds.reduce((t, k) => t + (bucketOf(k) === b ? incomeOf(k) : 0), 0))) return undefined;
   // 파트 안 차손으로 소득이 0인 파트는 감면소득이 없다 — 호별 표에 0원 행을 만들지 않는다.
   return kinds.filter((k) => incomeOf(k) > 0).map((k) => ({
     key: byKind[k]![0],
-    buckets: [{ ...buckets[0], income: incomeOf(k) }],
+    buckets: [{ ...bucketOf(k)!, income: incomeOf(k) }],
     basic: ctx.assetPartBasic?.[i]?.[k] ?? 0,
   }));
 }
 
 /** 감면 자산을 호 하나(또는 파트별 호)에 귀속할 수 없는가 — 그런 자산이 있으면 신고 전체가 합산 산식이다. */
 export function reductionSpansClauses(i: number, record: AggregateAssetRecord, ctx: PerClauseContext): boolean {
-  return reductionClauseKeysOf(i, record.result, ctx).length !== 1 && !wholeAssetPartSlicesOf(i, record, ctx);
+  return reductionClauseKeysOf(i, record, ctx).length !== 1 && !wholeAssetPartSlicesOf(i, record, ctx);
 }
 
-/** §77 감면소득이 생긴 파트 종류(5B `partWise`). */
-type ReducedPart = Pick<NonNullable<NonNullable<TransferTaxResult["publicExpropriationDetail"]>["partWise"]>, "eligiblePart" | "parcels">;
-export const reducedPartKindsOf = (partWise: ReducedPart): readonly PartKind[] =>
+/** 적용한 감면이 자산의 일부로 한정됐을 때의 근거 — §77(토지·건물 파트 · 필지) · §77의2·§77의3(필지). */
+export const appliedPartWiseOf = (result: TransferTaxResult): ReductionPartWise | undefined => reductionPartWiseOf(result.reductionTypeApplied, result);
+/** 감면소득이 생긴 파트 종류. */
+export const reducedPartKindsOf = (partWise: Pick<ReductionPartWise, "eligiblePart" | "parcels">): readonly PartKind[] =>
   partWise.parcels
     ? partWise.parcels.eligibleKeys
     : partWise.eligiblePart === "land" ? ["land", "non_business_land"] : ["building"];
-const partBasicOfKinds = (kinds: readonly PartKind[], basicByKind: Partial<Record<PartKind, number>>) =>
-  kinds.reduce((s, k) => s + (basicByKind[k] ?? 0), 0);
+/**
+ * 감면 파트가 받은 기본공제 중 감면소득 몫(C). §77의2는 감면 필지 안에도 감면이 없는 현금보상분이 있어 그쪽이 먼저 흡수한다(§103②).
+ * 현금보상분은 단건 엔진의 비율(감면 필지 소득 : 그중 대토보상분)로 통산 뒤 소득에서 다시 구한다.
+ */
+function basicOnReducibleParts(record: AggregateAssetRecord, kinds: readonly PartKind[], basicByKind: Partial<Record<PartKind, number>>): number {
+  const basic = kinds.reduce((s, k) => s + (basicByKind[k] ?? 0), 0);
+  const { reductionTypeApplied, replacementLandDetail: d } = record.result;
+  if (reductionTypeApplied !== "replacement_land_comp" || !d?.partWise || !d.eligibleTransferIncome) return basic;
+  const cash = safeMultiplyThenDivide(sumBucketIncome(bucketsOfRecord(record)), d.partWise.eligibleIncome - d.eligibleTransferIncome, d.eligibleTransferIncome);
+  return Math.max(0, basic - cash);
+}
 
 /**
- * F-A — 감면 파트가 확정된 split 자산(§77 5B `partWise`)의 C를 **감면 파트가 세액 계산에서 받은 기본공제**로 읽는다.
+ * F-A — 감면 파트가 확정된 split·다필지 자산(`partWise`)의 C를 **감면 파트가 세액 계산에서 받은 기본공제**로 읽는다.
  * 전체 누진 경로(`perClause` 없음)용이다. 호별 경로는 `reductionAttributionOf`가 같은 값을 쓴다.
  *
  * 자산 단위 식 `배분 기본공제 − (통산 후 소득 − B)`는 받은 차손이 감면 파트에 닿아 통산 후 소득이 B보다 작아지면
@@ -203,13 +219,13 @@ const partBasicOfKinds = (kinds: readonly PartKind[], basicByKind: Partial<Recor
  * `transfer-split-basic-deduction-units-and-order-rounding.plan.md` §2). 파트가 없거나 주택 파트면 `undefined`(자산 단위 식).
  */
 export function reducedPartBasicOf(
-  result: TransferTaxResult,
+  record: AggregateAssetRecord,
   basicByKind: Partial<Record<PartKind, number>> | undefined,
 ): number | undefined {
-  const partWise = result.publicExpropriationDetail?.partWise;
-  if (result.reductionTypeApplied !== "public_expropriation" || !partWise) return undefined;
+  const partWise = appliedPartWiseOf(record.result);
+  if (!partWise) return undefined;
   if (!basicByKind || Object.keys(basicByKind).length === 0 || basicByKind.housing !== undefined) return undefined;
-  return partBasicOfKinds(reducedPartKindsOf(partWise), basicByKind);
+  return basicOnReducibleParts(record, reducedPartKindsOf(partWise), basicByKind);
 }
 
 /** `104-1-10|0.7` → 「§104①10호 (70%)」. 호 불명(`solo-*`)은 「호 미상」. */
@@ -252,11 +268,11 @@ export function perClauseRowsOf(
       continue;
     }
     const own = bucketsOfRecord(assetRecords[i]);
-    addSlice(reductionClauseKeysOf(i, assetRecords[i].result, ctx)[0], {
+    addSlice(reductionClauseKeysOf(i, assetRecords[i], ctx)[0], {
       i,
       buckets: own,
       basic:
-        reductionAttributionOf(i, assetRecords[i].result, ctx)?.basic ??
+        reductionAttributionOf(i, assetRecords[i], ctx)?.basic ??
         Math.max(0, ctx.allocatedBasic[i] - Math.max(0, taxableAfterReduction[i] - sumBucketIncome(own))),
     });
   }

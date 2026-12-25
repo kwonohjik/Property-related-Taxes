@@ -12,6 +12,7 @@
  */
 
 import { natHousingInputIssue } from "@/lib/tax-engine/acquisition-nat-housing-scope";
+import { burdenedGiftSpecialRateIssue } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 import { ACQUIRED_HOUSE_EXCLUSION_CODES } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import { z } from "zod";
 import { DEEMED_PROVISO_VALUES } from "@/lib/tax-engine/acquisition-deemed-proviso";
@@ -633,6 +634,9 @@ export const acquisitionTaxInputSchema = z.object({
   // 부담부증여 — 채무액이 없으면 유상분 없이 전액 무상취득으로 계산됐다.
   if (d.acquisitionCause === "burdened_gift" && !((d.encumbrance ?? 0) > 0))
     issue(["encumbrance"], "부담부증여는 인수 채무액(encumbrance)이 필요합니다");
+  // 부담부증여와 함께 성립하지 않는 §15① 세율특례 — ⑧과 같은 술어
+  const burdenedSpecialIssue = burdenedGiftSpecialRateIssue(d);
+  if (burdenedSpecialIssue) issue(["specialRateType"], burdenedSpecialIssue);
   // 간주취득 — 원인에 맞는 서브객체가 없으면 「과세 요건 미충족」으로 세액 0이었다.
   const deemedKey = {
     deemed_major_shareholder: "majorShareholder",

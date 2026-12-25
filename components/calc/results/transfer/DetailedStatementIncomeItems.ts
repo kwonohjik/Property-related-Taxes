@@ -25,6 +25,7 @@ import { buildPerAssetWithFormula } from "./DetailedStatementLeaf";
 import { buildIncomeFormula } from "./DetailedStatementFormulaBuilders";
 import { buildIncomeDeductionReducibleFormula } from "./DetailedStatementFormulaBuilders";
 import { reductionEligibleIncome } from "./reduction-eligible-income";
+import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
 import { incomeDeductionReducible } from "./reduction-eligible-income";
 import { pickIncomeDeductionFormulaSource } from "./reduction-eligible-income";
 import { eligibleIncomeBasisText } from "./reduction-eligible-income";
@@ -149,7 +150,7 @@ export function setIncomeAndBasicDeductionItems(
       p.reducibleIncome ?? 0,
       p.replacementLandDetail?.eligibleTransferIncome,
       p.eligibleIncomeAfterLoss,
-      p.publicExpropriationDetail?.partWise?.eligibleIncome,
+      reductionPartWiseOf(p.reductionType, p)?.eligibleIncome,
     );
   const eligibleValue = isAggregate
     ? properties.reduce((s, p) => s + eligibleIncomeOf(p), 0)
@@ -160,7 +161,7 @@ export function setIncomeAndBasicDeductionItems(
         result.reducibleIncome ?? 0,
         result.replacementLandDetail?.eligibleTransferIncome,
         result.eligibleIncomeAfterLoss,
-        result.publicExpropriationDetail?.partWise?.eligibleIncome,
+        reductionPartWiseOf(result.reductionTypeApplied, result)?.eligibleIncome,
       );
   // §161 경로 꼬리 문구 — 위 `taxableGain` 인자가 실제로 ⑲ 값이 되는 경우(전액 기준 조문 · 차손 통산·파트 안분 없음)에만 붙인다.
   const rhTaxableGainIsEligible =
@@ -168,8 +169,8 @@ export function setIncomeAndBasicDeductionItems(
     isRentalHousingException &&
     eligibleValue > 0 &&
     result.eligibleIncomeAfterLoss === undefined &&
-    ((result.reductionTypeApplied === "public_expropriation" && result.publicExpropriationDetail?.partWise?.eligibleIncome === undefined) ||
-      result.reductionTypeApplied === "gb_designated_land");
+    (result.reductionTypeApplied === "public_expropriation" || result.reductionTypeApplied === "gb_designated_land") &&
+    reductionPartWiseOf(result.reductionTypeApplied, result) === undefined;
   items.set("reductionTargetIncome", {
     label: "세액감면대상금액",
     value: eligibleValue,
@@ -177,7 +178,7 @@ export function setIncomeAndBasicDeductionItems(
     // 조문마다 기준이 달라(전액/대토보상분/임대기간 안분) 그 근거를 함께 보인다.
     formula: isAggregate
       ? `자산별 감면 적용 대상 양도소득금액 합계 = ${eligibleValue.toLocaleString("ko-KR")} (§90① 세액감면방식 — 감면율·기본공제 前)`
-      : `${eligibleIncomeBasisText(result.reductionTypeApplied, eligibleValue, result.publicExpropriationDetail?.partWise)}${rhTaxableGainIsEligible ? " · 위 비과세 양도소득금액을 뺀 과세대상 양도소득금액 기준" : ""} — §90① 세액감면방식이라 감면율·기본공제를 곱하기 전 금액이며, 소득금액에서 차감하지 않습니다`,
+      : `${eligibleIncomeBasisText(result.reductionTypeApplied, eligibleValue, reductionPartWiseOf(result.reductionTypeApplied, result))}${rhTaxableGainIsEligible ? " · 위 비과세 양도소득금액을 뺀 과세대상 양도소득금액 기준" : ""} — §90① 세액감면방식이라 감면율·기본공제를 곱하기 전 금액이며, 소득금액에서 차감하지 않습니다`,
     legalBasis: "소득세법 §90① · 조세특례제한법 §127",
     perAsset: isAggregate
       ? buildPerAssetWithFormula(

@@ -17,9 +17,18 @@
 import { subYears } from "./utc-date";
 import { TRANSFER } from "./legal-codes";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
-import { getInvoluntaryTransferLimits } from "./public-expropriation-reduction";
+import { clauseReductionsOf, getInvoluntaryTransferLimits } from "./public-expropriation-reduction";
+import type { ClauseReduction, ParcelReductionTier, PartClauseBasis, ReductionPartWise } from "./public-expropriation-reduction";
+import type { SplitPartKey } from "./transfer-tax-split-part-key";
 
 export const GB_DESIGNATED_LAND_SUNSET = new Date("2028-12-31T23:59:59.999Z");
+
+/** 다필지 — 필지마다 취득일이 달라 감면율(40% · 25% · 없음)이 갈린 자산의 감면율별 필지 묶음(감면율 오름차순). */
+export interface GbParcelSlices {
+  slices: { rate: 0.25 | 0.4; name: string; keys: SplitPartKey[]; income: number; clauseBasis?: PartClauseBasis }[];
+  /** 감면이 없는 필지 — 없으면 빈 문자열 */
+  excludedName: string;
+}
 
 export interface GbDesignatedLandInput {
   /** ①구역 내 / ②해제 후 */
@@ -44,6 +53,8 @@ export interface GbDesignatedLandInput {
   basicDeduction: number;
   /** 과세표준 = 양도소득금액 − 기본공제 (산출세액 분모) */
   taxBase: number;
+  /** 다필지 필지별 판정(`buildParcelReductionParts`) — 있으면 `acquisitionDate` 대신 필지 묶음마다 정한 감면율을 쓴다 */
+  parcelSlices?: GbParcelSlices;
 }
 
 export interface GbDesignatedLandResult {
@@ -67,6 +78,8 @@ export interface GbDesignatedLandResult {
   legalBasis: string;
   warnings: string[];
   notEligibleReason?: string;
+  /** 다필지 — 필지마다 감면율이 갈렸을 때만. 이때 `reductionRate`·`appliedClause`는 가장 높은 감면율의 값이다(감면율별 내역은 `parcels.tiers`). */
+  partWise?: ReductionPartWise;
 }
 
 function ineligible(
@@ -87,19 +100,17 @@ function ineligible(
   };
 }
 
-/** 40% 우선 → 25% → 0% 율 결정 (해제 게이트·거주·sunset 선검사 포함) */
-function resolveRate(input: GbDesignatedLandInput): {
-  rate: 0 | 0.25 | 0.4;
-  clause?: "1호" | "2호";
-  reason?: string;
-} {
+/** 취득일과 무관한 요건(일몰 · 해제 후 고시 기한 · 거주)을 못 채운 사유. 채웠으면 `undefined`. */
+export function gbDesignatedLandGateReason(
+  input: Pick<GbDesignatedLandInput, "branch" | "triggerDate" | "releasedDate" | "freeEconZone" | "residedFromAcqToTrigger" | "transferDate">,
+): string | undefined {
   if (input.transferDate > GB_DESIGNATED_LAND_SUNSET) {
-    return { rate: 0, reason: "양도일이 2028-12-31 이후입니다 (§77의3 일몰)" };
+    return "양도일이 2028-12-31 이후입니다 (§77의3 일몰)";
   }
   // ②항 해제 게이트: 해제일부터 1년(경제자유구역 5년) 내 사업인정고시
   if (input.branch === "released") {
     if (!input.releasedDate) {
-      return { rate: 0, reason: "해제분은 해제일 입력이 필요합니다" };
+      return "해제분은 해제일 입력이 필요합니다";
     }
     const allowedYears = input.freeEconZone ? 5 : 1;
     const cutoff = subYears(input.triggerDate, allowedYears);
@@ -117,21 +128,24 @@ function resolveRate(input: GbDesignatedLandInput): {
      * 조특령 §74②는 5년 창이 열리는 **지역 목록만** 정할 뿐 창의 기산점·방향을 바꾸지 않는다.
      */
     if (input.releasedDate > input.triggerDate) {
-      return {
-        rate: 0,
-        reason: `사업인정고시일이 해제일보다 앞섭니다 — §77의3② 단서는 해제일부터 ${allowedYears}년 이내 고시된 경우에 한정합니다`,
-      };
+      return `사업인정고시일이 해제일보다 앞섭니다 — §77의3② 단서는 해제일부터 ${allowedYears}년 이내 고시된 경우에 한정합니다`;
     }
     if (input.releasedDate < cutoff) {
-      return {
-        rate: 0,
-        reason: `해제일부터 ${allowedYears}년 이내 사업인정고시 요건 미충족 (§77의3②)`,
-      };
+      return `해제일부터 ${allowedYears}년 이내 사업인정고시 요건 미충족 (§77의3②)`;
     }
   }
   if (!input.residedFromAcqToTrigger) {
-    return { rate: 0, reason: "취득일~매수/고시일 소재지 거주 요건 미충족" };
+    return "취득일~매수/고시일 소재지 거주 요건 미충족";
   }
+  return undefined;
+}
+
+/** 취득일로 정하는 감면율 — 40%(1호) 우선 → 25%(2호) → 0%. */
+export function gbRateByAcquisitionDate(input: Pick<GbDesignatedLandInput, "acquisitionDate" | "designationDate" | "triggerDate">): {
+  rate: 0 | 0.25 | 0.4;
+  clause?: "1호" | "2호";
+  reason?: string;
+} {
   // 1호 우선: 지정일 이전 취득 → 40%
   if (input.acquisitionDate < input.designationDate) {
     return { rate: 0.4, clause: "1호" };
@@ -168,21 +182,22 @@ export function calculateGbDesignatedLandReduction(
     );
   }
 
-  const { rate, clause, reason } = resolveRate(input);
+  const gateReason = gbDesignatedLandGateReason(input);
+  if (gateReason) return ineligible(gateReason, annualLimit);
+  const top = input.parcelSlices?.slices.at(-1);
+  const { rate, clause, reason } = top
+    ? { rate: top.rate, clause: top.rate === 0.4 ? ("1호" as const) : ("2호" as const), reason: undefined }
+    : gbRateByAcquisitionDate(input);
   if (rate === 0) {
     return ineligible(reason ?? "감면 요건 미충족", annualLimit);
   }
 
   const warnings: string[] = [];
-  // 감면대상소득금액 = (양도소득금액 − 기본공제) × 감면율
-  const taxableIncome = Math.max(0, input.transferIncome - Math.max(0, input.basicDeduction));
-  const reducibleIncome = applyRate(taxableIncome, rate);
-  // 감면세액 = 산출세액 × 감면대상소득금액 / 과세표준 (원 미만 절사)
-  const rawReductionAmount = safeMultiplyThenDivide(
-    input.calculatedTax,
-    reducibleIncome,
-    input.taxBase,
-  );
+  // 감면대상소득금액 = (양도소득금액 − 기본공제) × 감면율. 감면세액 = 산출세액 × 감면대상소득금액 / 과세표준 (원 미만 절사)
+  const byParcel = input.parcelSlices && reduceByParcelSlices(input, input.parcelSlices);
+  const taxableIncome = byParcel?.taxableIncome ?? Math.max(0, input.transferIncome - Math.max(0, input.basicDeduction));
+  const reducibleIncome = byParcel?.reducibleIncome ?? applyRate(taxableIncome, rate);
+  const rawReductionAmount = byParcel?.amount ?? safeMultiplyThenDivide(input.calculatedTax, reducibleIncome, input.taxBase);
 
   const cappedByAnnualLimit = rawReductionAmount > annualLimit;
   const reductionAmount = Math.min(rawReductionAmount, annualLimit, input.calculatedTax);
@@ -205,5 +220,50 @@ export function calculateGbDesignatedLandReduction(
     appliedAnnualLimit: annualLimit,
     legalBasis: TRANSFER.REDUCTION_GB_DESIGNATED_LAND,
     warnings,
+    ...(byParcel ? { partWise: byParcel.partWise } : {}),
+  };
+}
+
+/**
+ * 감면율별 필지 묶음의 감면 — 기본공제는 감면이 없는 필지, 감면율이 낮은 필지 순으로 받는다(「소득세법」 §103② · 부동산거래관리과-0893).
+ * 감면 필지의 호가 따로 있으면 묶음마다 그 호의 산출세액·과세표준으로 산정하고(재산세과-3820), 아니면 자산 전체의 값으로 한 번에 산정한다.
+ */
+function reduceByParcelSlices(input: GbDesignatedLandInput, parcels: GbParcelSlices) {
+  let room = input.transferIncome;
+  const incomes = parcels.slices.map((s) => {
+    const income = Math.min(Math.max(0, s.income), room);
+    room -= income;
+    return income;
+  });
+  const basicDeduction = Math.max(0, input.basicDeduction);
+  let left = basicDeduction - Math.min(basicDeduction, room);
+  const clauseRows: ClauseReduction[] = [];
+  const tiers = parcels.slices.map((s, i): ParcelReductionTier => {
+    const income = incomes[i];
+    const basis = s.clauseBasis && s.clauseBasis.taxBase > 0 ? s.clauseBasis : undefined;
+    const basic = Math.min(left, income); // 세액 계산의 파트 배분(`evaluateSplitPartTax`)과 같은 순서라 호별 산정의 C와도 같다
+    left -= basic;
+    const reducibleIncome = applyRate(income - basic, s.rate);
+    if (basis) {
+      const { calculatedTax, taxBase } = basis;
+      clauseRows.push(...(clauseReductionsOf(basis, s.rate) ?? [{ calculatedTax, taxBase, reducibleIncome, amount: safeMultiplyThenDivide(calculatedTax, reducibleIncome, taxBase) }]));
+    }
+    return { rate: s.rate, name: s.name, keys: s.keys, income, basicDeduction: basic, reducibleIncome };
+  });
+  const sum = (pick: (t: ParcelReductionTier) => number) => tiers.reduce((s, t) => s + pick(t), 0);
+  const reducibleIncome = sum((t) => t.reducibleIncome);
+  const partWise: ReductionPartWise = {
+    eligiblePart: "parcels",
+    parcels: { eligibleKeys: tiers.flatMap((t) => t.keys), eligibleName: tiers.map((t) => t.name).join(", "), excludedName: parcels.excludedName, tiers },
+    eligibleIncome: sum((t) => t.income),
+    excludedIncome: room,
+    basicDeductionOnExcluded: Math.max(0, basicDeduction - sum((t) => t.basicDeduction)),
+    ...(clauseRows.length > 0 ? { clauseReductions: clauseRows } : {}),
+  };
+  return {
+    taxableIncome: sum((t) => t.income - t.basicDeduction),
+    reducibleIncome,
+    amount: clauseRows.length > 0 ? clauseRows.reduce((s, c) => s + c.amount, 0) : safeMultiplyThenDivide(input.calculatedTax, reducibleIncome, input.taxBase),
+    partWise,
   };
 }

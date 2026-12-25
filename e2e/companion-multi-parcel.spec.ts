@@ -5,6 +5,8 @@
  *   CMP-2. 둘째 자산 필지의 취득가액을 비우고 「다음」 → 「자산 2: 필지 1: …」
  *   CMP-3. 단건 토지에 단기 필지 + 장기 필지 → 필지 카드에 필지마다 다른 세율 문구
  *   CMP-4. 수용 감면(조특법 §77) — 사업인정고시일 2년 전까지 취득한 필지만 감면대상으로 보인다
+ *   CMP-5. 개발제한구역 감면(조특법 §77의3) — 필지마다 감면율(40% · 25% · 없음)을 정해 보인다
+ *   CMP-6. 대토보상 감면(조특법 §77의2) — 사업인정고시일 2년 전까지 취득한 필지만 감면대상으로 보인다
  * 세액은 DB 세율에 따라 달라 단언하지 않는다(vitest anchor `companion-multi-parcel.anchor.test.ts`가 mock 세율로 고정).
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -109,9 +111,44 @@ test.describe("함께 양도 둘째 자산 다필지", () => {
       await page.waitForTimeout(400);
     }
     expect((await res).status()).toBe(200);
-    const rows = page.getByTestId("parcel-expropriation-basis");
+    const rows = page.getByTestId("parcel-reduction-basis");
     await expect(rows).toHaveText([/감면대상/, /감면 제외/], { timeout: 30_000 });
     await expect(page.getByTestId("expropriation-part-wise")).toContainText("감면대상 필지 1 양도소득금액");
     await page.screenshot({ path: "test-results/cmp-4-result.png", fullPage: true });
+  });
+
+  const calculate = async (page: Page) => {
+    const res = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST", { timeout: 90_000 });
+    for (let i = 0; i < 4; i++) {
+      const calc = page.getByRole("button", { name: /계산하기/ }).last();
+      if (await calc.isVisible()) { await calc.click(); break; }
+      await next(page).click();
+      await page.waitForTimeout(400);
+    }
+    expect((await res).status()).toBe(200);
+  };
+  const lot = (id: string, acquisitionDate: string, area: string) => ({ ...PARCEL, id, acquisitionDate, acquisitionPrice: "40000000", acquisitionArea: area, transferArea: area });
+
+  test("CMP-5: 개발제한구역 감면 — 필지마다 감면율을 정해 보인다", async ({ page }) => {
+    await seed(page, undefined, land(1, {
+      acquisitionDate: "1995-01-01", parcelMode: true, parcels: [lot("p1", "1995-01-01", "40"), lot("p2", "2003-01-01", "30"), lot("p3", "2015-01-01", "30")],
+      reductions: [{ type: "gb_designated_land", gbBranch: "in_zone", gbPurchaseRoute: "negotiated", gbDesignationDate: "2000-01-01", gbTriggerDate: "2026-02-01", gbReleasedDate: "", gbFreeEconZone: false, gbResided: true }],
+    }));
+    await calculate(page);
+    await expect(page.getByTestId("parcel-reduction-basis")).toHaveText([/감면율 40%/, /감면율 25%/, /감면 제외/], { timeout: 30_000 });
+    await expect(page.getByTestId("reduction-part-wise")).toContainText("감면 제외 필지 3");
+    await page.screenshot({ path: "test-results/cmp-5-result.png", fullPage: true });
+  });
+
+  test("CMP-6: 대토보상 감면 — 필지마다 취득 시기 요건을 판정해 보인다", async ({ page }) => {
+    await seed(page, undefined, land(1, {
+      acquisitionDate: "2010-01-01", parcelMode: true, parcels: [lot("p1", "2010-01-01", "60"), lot("p2", "2023-06-01", "40")],
+      transferCause: "public_expropriation", expropriationNoticeDate: "2025-01-01",
+      reductions: [{ type: "replacement_land_comp", rlCashComp: "0", rlLandComp: "500000000" }],
+    }));
+    await calculate(page);
+    await expect(page.getByTestId("parcel-reduction-basis")).toHaveText([/감면대상/, /감면 제외/], { timeout: 30_000 });
+    await expect(page.getByTestId("reduction-part-wise")).toContainText("감면대상 필지 1 양도소득금액");
+    await page.screenshot({ path: "test-results/cmp-6-result.png", fullPage: true });
   });
 });

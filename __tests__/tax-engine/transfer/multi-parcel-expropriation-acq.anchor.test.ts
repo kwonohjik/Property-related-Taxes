@@ -57,7 +57,10 @@ describe("ME-1 단기 필지는 감면에서 빠지고 장기 필지만 감면�
   });
   it("필지 순서와 무관하고, 필지 카드·고지에 판정을 적는다", () => {
     expect(single(parcels([OLD, SHORT])).reductionAmount).toBe(3_564_000);
-    expect(r.parcelDetails!.map((p) => p.expropriationEligible)).toEqual([false, true]);
+    expect(r.parcelDetails!.map((p) => p.reductionBasis)).toEqual([
+      "수용 감면(조특법 §77): 감면 제외 — 사업인정고시일부터 소급 2년 이전 취득이 아님",
+      "수용 감면(조특법 §77): 감면대상 — 사업인정고시일부터 소급 2년 이전 취득",
+    ]);
     expect(r.warnings?.join()).toContain("요건을 충족한 필지 2의 양도소득금액만 감면대상으로 하고, 필지 1은(는) 감면하지 않았습니다");
   });
 });
@@ -77,7 +80,7 @@ describe("ME-2 세율이 같고 감면 요건만 갈리는 필지", () => {
 describe("ME-3 판정이 갈리지 않으면 종전 자산 단위 계산이다", () => {
   it("모든 필지가 요건을 채움 — 고시일 2년 전 당일 취득 포함", () => {
     const r = single(parcels([OLD, ["2023-01-01", 20_000_000]]));
-    expect([pw(r), r.reductionAmount > 0, r.parcelDetails![0].expropriationEligible]).toEqual([undefined, true, undefined]);
+    expect([pw(r), r.reductionAmount > 0, r.parcelDetails![0].reductionBasis]).toEqual([undefined, true, undefined]);
   });
   it("하루 늦으면 갈린다", () => {
     expect(pw(single(parcels([OLD, ["2023-01-02", 20_000_000]])))!.parcels!.excludedName).toBe("필지 2");

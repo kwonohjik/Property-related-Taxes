@@ -174,7 +174,8 @@ const iInput = (pre: PriorGift[], credit: PriorGift[] = pre, deathDate = "2024-0
     decedentType: "resident", deathDate, estateItems: [{ id: "land", category: "cash", name: "현금", marketValue: 30 * EOK }], debtItems: [],
     funeralExpense: 0, funeralIncludesBongan: false, debts: 0, exemptions: [],
     preGiftsWithin10Years: pre, heirs: HEIRS,
-    deductionInput: { heirs: HEIRS, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
+    // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
+    deductionInput: { heirs: HEIRS, spouseActualAmount: 3_000_000_000, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
     creditInput: { priorGifts: credit, isFiledOnTime: true },
   }) as unknown as InheritanceTaxInput;
 /** 이력 복원(JSON 왕복) 형태로 ⑧·⑫ */

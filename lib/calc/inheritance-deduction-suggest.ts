@@ -725,7 +725,7 @@ export function suggestSpouseActualAmount(
   if (!hasAllocations) {
     return {
       value: 0,
-      reason: "협의분할 미입력 — 법정상속분으로 계산",
+      reason: "협의분할 미입력 — 상속재산을 법정상속분대로 나눈 금액으로 계산(추정상속재산·사전증여 제외)",
       breakdown: [],
       isApplicable: false,
     };
