@@ -3,7 +3,11 @@
  *
  * 로직은 오케스트레이터에 있던 것을 **그대로** 옮겼다(동작 불변) — 호출부 한 곳.
  */
-import { LOCAL_NON_BUSINESS_ADDON_RATE } from "./data/local-surcharge-rate-history";
+import { LOCAL_NON_BUSINESS_ADDON_RATE, resolveLocalSurchargeAddonRate } from "./data/local-surcharge-rate-history";
+import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
+import { calculateHoldingPeriod } from "./tax-utils";
+import type { MixedUseAssetInput } from "./types/transfer-mixed-use.types";
+import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { MixedUseRatePart } from "./transfer-tax-mixed-use-totals";
 import type { SurchargeRateClause } from "./transfer-tax-rate-clause";
 import type { HousingGainSplit } from "./transfer-tax-mixed-use-housing";
@@ -80,4 +84,47 @@ export function buildMixedRateParts(args: {
           : []),
       ]
     : undefined;
+}
+
+/** 파트별 세율 판정 연수 — 장특 보유연수를 받아 §104② 기산으로 바꾼다. `landInherited`는 토지가 상속개시일에 취득한 파트인가 */
+export function mixedRateYears(asset: MixedUseAssetInput, transferDate: Date) {
+  // 「소득세법」 §104②1호 — 상속받은 파트의 세율 보유기간은 피상속인 취득일부터(장특 보유연수는 상속개시일 기산 그대로 — §95④).
+  const landInherited = isInheritedPart(asset, asset.landAcquisitionDate);
+  // 수유자(상속인 아닌 유증·사인증여)는 §104②1호의 「상속받은 자산」이 아니다 — 통산하지 않는다(`resolveRateBasis`와 같은 선).
+  const rateDecedent = asset.nonHeirBequest === true ? undefined : asset.decedentAcquisitionDate;
+  const decedentYears = rateDecedent ? calculateHoldingPeriod(rateDecedent, transferDate).years : 0;
+  const landRateYears = (lthdYears: number) => (landInherited && rateDecedent ? decedentYears : lthdYears);
+  const buildingRateYears = (lthdYears: number) => (rateDecedent ? decedentYears : lthdYears);
+  return { landInherited, landRateYears, buildingRateYears };
+}
+
+/** §104⑦ 가산율(국세 · 지방) — 중과가 세율에 걸리지 않으면 둘 다 `undefined` */
+export function mixedSurchargeAddons(surchargeApplication: SurchargeApplication, transferDate: Date) {
+  // 「소득세법」 제104조 제7항 가산율 — **주택분 전용**.
+  //
+  // ⚠️ 세율의 술어는 `surchargeApplicable`이다(장특 배제와 **다르다**). 2008 위기취득
+  //    (부칙 §9270호 §14①)은 **세율만** 배제하므로 여기서는 빠지고, 장특 배제는 존속한다.
+  // ⚠️ `resolveSurchargeAddonRate`는 2018-04-01 이전 양도에 **null**을 돌려준다(중과 신설 전).
+  //    ⇒ 두 축을 각각 노출하는 leaf(`isSurchargeApplied` ↔ `isRateSurchargeApplied`)를 그대로 쓴다.
+  //      위 §95② 배제와 **같은 판정 객체**에서 나오므로 「장특은 배제인데 세율은 그대로」가 생길 수 없다.
+  const surchargeAddon =
+    surchargeApplication.isRateSurchargeApplied &&
+    surchargeApplication.effectiveSurchargeType !== "none"
+      ? resolveSurchargeAddonRate(transferDate, surchargeApplication.effectiveSurchargeType, surchargeApplication.reliefHouse) ??
+        undefined
+      : undefined;
+
+  const localSurchargeAddon =
+    surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none"
+      ? resolveLocalSurchargeAddonRate(transferDate, surchargeApplication.effectiveSurchargeType) ?? undefined
+      : undefined;
+  return { surchargeAddon, localSurchargeAddon };
+}
+
+/** 상속개시일(`buildingAcquisitionDate`)과 같은 날 취득한 파트인가 — 피상속인 취득일은 그 파트에만 쓴다(다른 날 취득한 토지는 원인을 모른다). */
+function isInheritedPart(asset: MixedUseAssetInput, partAcquisitionDate: Date): boolean {
+  return (
+    asset.decedentAcquisitionDate !== undefined &&
+    partAcquisitionDate.getTime() === asset.buildingAcquisitionDate.getTime()
+  );
 }
