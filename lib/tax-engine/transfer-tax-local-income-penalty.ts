@@ -437,7 +437,6 @@ export function computeLocalIncomePenalty(
   const localFiledUnknown = basisDelta !== 0 && !!filing && (filing.priorPaidTax > 0 || filing.originalFiledTax > 0);
   const filingBasis = f ? Math.max(0, f.penaltyBase + (localFiledUnknown ? 0 : basisDelta)) : 0;
   if (filing && f && filing.filingType !== "correct" && filingBasis > 0) {
-    if (localFiledUnknown) assumptions.push(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE);
     const base = applyRate(filingBasis, 0.1);
     // 부정행위분은 입력한 국세 금액의 10%로 두고, 세율이 갈린 차이는 그 밖의 분에서 먼저 더하거나 뺀다(근거 조문을 찾지 못한 선택 — 설계 D-1).
     const fraudBasis = f.fraudSplit ? Math.min(f.fraudSplit.fraudBase, filingBasis) : 0;
@@ -472,6 +471,8 @@ export function computeLocalIncomePenalty(
         assumptions.push("기한 후 신고 날짜 입력이 없어 지방세기본법 §57② 감면은 적용하지 않았습니다.");
       }
       if (!filedWithinLocalDeadline) {
+        // 지방 예정신고기한 이내에 신고했으면 무신고가산세가 없어 10%로 본 당초 세액이 금액에 닿지 않는다.
+        if (localFiledUnknown) assumptions.push(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE);
         filingDetail = buildFilingPenalty({
           kind,
           base,
@@ -491,15 +492,18 @@ export function computeLocalIncomePenalty(
   }
 
   // 결정세액 전액 미납이면 지방도 지방 결정세액 전액이 미납이다. 미납세액을 직접 입력했으면 그 국세 금액의 10%로 본다.
-  const fullyUnpaid = ctx?.delayed?.unpaidTaxMode !== "manual" && d?.unpaidTax === localBasis?.determinedTax;
+  // 가정 계산에서 낸 세액이 없으면(`auto` + `paidTax`) 결정세액보다 많이 적은 초과분이 있어도 전액 미납이다 — 초과분은 그 위에 더한다.
+  const nothingPaid = ctx?.delayed?.unpaidTaxMode === "auto" && ctx.delayed.paidTax !== undefined;
+  const fullyUnpaid = nothingPaid || (ctx?.delayed?.unpaidTaxMode !== "manual" && d?.unpaidTax === localBasis?.determinedTax);
   const unpaidBasis = d ? (fullyUnpaid ? Math.max(0, d.unpaidTax + basisDelta) : d.unpaidTax) : 0;
   if (d && unpaidBasis > 0) {
-    if (basisDelta !== 0 && !fullyUnpaid && !assumptions.includes(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE)) assumptions.push(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE);
     delayedDetail = computeLocalDelayedPenalty({
       unpaidLocalTax: applyRate(unpaidBasis, 0.1),
       nationalDeadline: d.paymentDeadline,
       paymentDate: d.calculationDate,
     });
+    // 지방 납부기한 전에 내 0원이면 10%로 본 미납세액이 금액에 닿지 않는다.
+    if (basisDelta !== 0 && !fullyUnpaid && delayedDetail.penalty > 0 && !assumptions.includes(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE)) assumptions.push(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE);
     pushDelayedAssumptions(delayedDetail, assumptions);
     if (delayedDetail.unsupportedReason) unsupportedReason = delayedDetail.unsupportedReason;
   }

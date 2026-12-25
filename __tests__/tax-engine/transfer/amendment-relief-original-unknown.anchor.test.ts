@@ -18,12 +18,12 @@ it("완화 기간(2026.5.10.~2028.12.31.)에 양도한 주택이 하나라도 �
   expect([at("2027-06-01", "land", "housing"), at("2027-06-01", "land", "building"), at("2027-06-01")]).toEqual([true, false, false]);
 });
 
-it("2026년 양도분은 2027.1.1. 이후 신고했을 때만 완화다 — 「아니오」라고 답한 주택은 뺀다", () => {
-  const at = (d: string, ...filed: TransferTaxInput["filedFrom2027"][]) =>
-    mayHaveFiledWithRelief(filed.map((filedFrom2027) => ({ transferDate: D(d), propertyType: "housing" as const, filedFrom2027 })));
-  expect(([undefined, "yes", "unknown", "no"] as const).map((f) => at("2026-12-31", f))).toEqual([true, true, true, false]);
-  expect(at("2026-12-31", "no", undefined)).toBe(true);
-  // 2027년 이후 양도분에는 신고 시기 요건이 없다
+it("2026년 양도분의 신고 시기 답은 보지 않는다 — 정정하면서 고친 답이라 당초 신고가 완화였는지 알 수 없다", () => {
+  const at = (d: string, filedFrom2027: TransferTaxInput["filedFrom2027"]) => {
+    const sold = { transferDate: D(d), propertyType: "housing" as const, filedFrom2027 };
+    return mayHaveFiledWithRelief([sold]);
+  };
+  expect(([undefined, "yes", "unknown", "no"] as const).map((f) => at("2026-12-31", f))).toEqual([true, true, true, true]);
   expect(at("2027-01-01", "no")).toBe(true);
 });
 

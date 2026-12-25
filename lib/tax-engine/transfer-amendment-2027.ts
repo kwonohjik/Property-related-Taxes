@@ -11,7 +11,7 @@ import { amendment2027Notices } from "./data/amendment-2027-notice";
 import type { Amendment2027AssetClass, Amendment2027Facts, Amendment2027Notice } from "./data/amendment-2027-notice";
 import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, surchargeReliefAnswerOf, withSurchargeReliefReference } from "./transfer-surcharge-relief";
 import { withPaidTaxKept } from "./transfer-tax-unpaid-tax";
-import { isRetroSurchargeReliefPeriod, isSurchargeReliefPeriod } from "./data/multi-house-surcharge-rate-history";
+import { isSurchargeReliefPeriod } from "./data/multi-house-surcharge-rate-history";
 import { resolveSurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
 import { meetsLongResidenceBasics } from "./long-residence-basic-deduction";
 import { calculateHoldingPeriod } from "./tax-utils";
@@ -39,15 +39,10 @@ export function amendment2027AssetClassOf(propertyType: TransferTaxInput["proper
 /**
  * 정정하는 신고의 **당초** 신고가 중과 가산율 완화(§104⑧ · 부칙 §14②)였을 수 있는가 — 완화 기간에 양도한 주택이 하나라도 있으면 그렇다.
  * 정정한 뒤에 중과가 걸리는지는 묻지 않는다. 비과세 · 비조정지역으로 고쳐 중과가 풀려도 당초 신고는 완화였을 수 있다.
- * 2026년 양도분은 2027.1.1. 이후 신고했을 때만 완화다 — 신고 시기는 당초 신고를 기준으로 답하므로 「아니오」면 당초도 원칙 가산율이다.
+ * 2026년 양도분의 신고 시기 답도 보지 않는다 — 「아니오」는 완화를 잘못 적용해 신고한 사람이 정정하면서 고르는 답이기도 하다.
  */
-export const mayHaveFiledWithRelief = (sold: readonly Pick<TransferTaxInput, "transferDate" | "propertyType" | "filedFrom2027">[]): boolean =>
-  sold.some(
-    (i) =>
-      isSurchargeReliefPeriod(i.transferDate) &&
-      amendment2027AssetClassOf(i.propertyType) === "housing" &&
-      !(isRetroSurchargeReliefPeriod(i.transferDate) && i.filedFrom2027 === "no"),
-  );
+export const mayHaveFiledWithRelief = (sold: readonly Pick<TransferTaxInput, "transferDate" | "propertyType">[]): boolean =>
+  sold.some((i) => isSurchargeReliefPeriod(i.transferDate) && amendment2027AssetClassOf(i.propertyType) === "housing");
 
 /** 고른 감면에서 장기임대 특례를 읽는다 — 둘 다 있으면 바뀌는 폭이 큰 §97의3 */
 export function longTermRentalReliefOf(types: readonly string[]): Amendment2027Facts["longTermRentalRelief"] {

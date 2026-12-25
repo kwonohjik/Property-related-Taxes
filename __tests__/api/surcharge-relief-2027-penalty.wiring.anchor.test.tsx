@@ -104,6 +104,7 @@ const CASE_B = (relief: string, over: object = {}) =>
     [house(1500 * M, 700 * M, relief, "2015-03-02")],
   );
 const manual = (unpaidTax: number) => ({ unpaidTax: String(unpaidTax), unpaidTaxMode: "manual" });
+const issuesOf = (f: TransferFormData) => [0, 1, 2, 3].flatMap((s) => collectStepIssues(s, f));
 
 describe("화면이 채운 미납세액 — 기납부가 없으면 «자동»", () => {
   const store = () => useCalcWizardStore.getState() as J;
@@ -209,10 +210,19 @@ describe("병기 세액 — 직접 입력한 미납세액은 «낸 세액»을 �
     const b = await single(CASE_B("", { ...paid, ...manual(498_260_000) }));
     expect(b.surchargeReliefReference.totalTax).toBe(459_520_129);
   });
-  it("단건 — 결정세액보다 많이 적은 미납세액은 초과분이 병기에도 남는다", async () => {
+  it("단건 — 결정세액보다 많이 적은 미납세액은 초과분이 병기에도 남고, 지방소득세도 전액 미납에 초과분을 더한다", async () => {
     const r = await single(CASE_A("", manual(334_510_000 + 10_000_000)));
     expect(r.penaltyDetail.delayedPaymentPenalty.unpaidTax).toBe(344_510_000);
-    expect(r.surchargeReliefReference.totalTax).toBe((await single(CASE_A("yes", manual(244_885_000 + 10_000_000)))).totalTax);
+    // 278,336,000 + 무신고 48,977,000 · 6,690,200 + 254,885,000 × 203일 11,383,164 + 지방 (33,451,000 + 1,000,000) × 141일 1,068,670
+    expect(r.surchargeReliefReference.totalTax).toBe(346_455_034);
+    // 정상신고 — 전액 미납에서 1원을 더 적어도 병기가 끊기지 않는다. 10%로 본 금액이 아니므로 그 문장도 없다
+    const correct = (unpaid: number) => CASE_A("", { filingType: "correct", ...manual(unpaid) });
+    for (const [unpaid, total] of [[334_510_000, 290_310_214], [334_510_001, 290_310_214], [334_600_000, 290_314_512]] as const) {
+      expect(issuesOf(correct(unpaid))).toEqual([]);
+      const s = await single(correct(unpaid));
+      expect(s.surchargeReliefReference.totalTax, String(unpaid)).toBe(total);
+      expect(reliefNotice(s), String(unpaid)).not.toContain(NOTE);
+    }
   });
   it("단건 — 완납(0)이면 병기에도 납부지연가산세가 없다", async () => {
     const r = await single(CASE_A("", { filingType: "correct", ...manual(0) }));
@@ -238,6 +248,39 @@ describe("병기 세액 — 직접 입력한 미납세액은 «낸 세액»을 �
     const r = await multi(2027, [answered, other("")]);
     expect(r.surchargeReliefReference.totalTax).toBe((await multi(2027, [answered, other("yes")])).totalTax);
   });
+  it("다건 — 답한 자산도 앞선 주택의 완화로 감면 한도(조특법 §133)가 풀려 예정신고 세액이 달라지면 «낸 세액»을 고정한다", async () => {
+    const taken = (sale: number) => ({
+      transferCause: "public_expropriation", expropriationNoticeDate: "2026-06-01",
+      reductions: [{ type: "public_expropriation", expropriationCash: String(sale), expropriationBond: "0", expropriationBondHoldingYears: "none", expropriationApprovalDate: "" }],
+    });
+    const first = (relief: string) => form({ transferDate: "2027-03-10", ...household(3) }, [{ ...house(2600 * M, 300 * M, relief), ...taken(2600 * M) }]);
+    const LATE = { enablePenalty: true, filingType: "correct", paymentDeadline: "2027-12-31", actualPaymentDate: "2028-06-30" };
+    const second = (relief: string, over: object) => form({ transferDate: "2027-10-10", ...household(2), ...LATE, ...over }, [{ ...house(900 * M, 300 * M, relief), ...taken(900 * M) }]);
+    // ①의 감면은 완화면 (2,297,500,000 × 55% − 65,940,000) × 15% = 179,652,750 → ②의 남은 한도 20,347,250(원칙이면 0).
+    // ②의 예정신고 세액: «아니오» 336,060,000 → 315,712,750, «예» 246,060,000 → 225,712,750. 국세 182일 · 지방 122일(지방 미납 = 국세 미납의 10%).
+    // 가산세 밖: 결정세액 + 지방소득세 179,324,500 + 농특세 40,000,000 + 농특세 납부지연 162,940
+    const NO = 1_333_745_000 + 179_324_500 + 40_000_000 + 162_940;
+    const YES = NO - 90_000_000;
+    const cases = [
+      ["no", {}, NO + 12_641_138 + 847_373],
+      ["no", manual(336_060_000), NO + 12_641_138 + 847_373],
+      ["no", manual(286_060_000), NO + 10_639_138 + 713_173], // 5천만원을 냈다
+      ["no", manual(346_060_000), NO + 13_041_538 + 874_213], // 1천만원을 더 적었다
+      ["no", manual(0), NO], // 완납
+      ["yes", manual(246_060_000), YES + 9_037_538 + 605_813],
+    ] as const;
+    expect(issuesOf(first(""))).toEqual([]);
+    for (const [answer, over, total] of cases) {
+      const f = second(answer, over);
+      expect(issuesOf(f)).toEqual([]);
+      const r = await multi(2027, [first(""), f]);
+      expect(r.surchargeReliefReference.totalTax, `${answer} ${JSON.stringify(over)}`).toBe(total);
+      // 본 세액의 미납세액은 입력한 그대로다
+      if ("unpaidTax" in over) expect(r.properties[1].penaltyDetail.delayedPaymentPenalty.unpaidTax).toBe(Number(over.unpaidTax));
+    }
+    // ①이 완화였던 신고의 총액과 같다
+    expect((await multi(2027, [first("yes"), second("no", {})])).totalTax).toBe(cases[0][2]);
+  }, 60_000);
   it("함께 양도 — 신고 단위 미납세액", async () => {
     // 명부 기준 2주택 · 두 카드 각 차익 5억 — 과세표준 997,500,000 · 원칙 +20%p 582,510,000 · 완화 +5%p 432,885,000 · 지방 58,251,000
     const f = (relief: string, over: object) =>
@@ -253,6 +296,52 @@ describe("병기 세액 — 직접 입력한 미납세액은 «낸 세액»을 �
     const paid = await bundled(f("", manual(482_510_000)));
     expect(paid.surchargeReliefReference.totalTax).toBe(432_885_000 + 58_251_000 + 11_204_909 + 666_435);
     expect(paid.filingUnitPenaltyDetail.delayedPaymentPenalty.unpaidTax).toBe(482_510_000);
+    // 주택 차익 5억 + 토지 차손 1억 — 과세표준 397,500,000 · 원칙 212,560,000 · 완화 152,935,000 · 지방 21,256,000
+    // 1천만원을 더 적었다 — 국세 162,935,000 × 153일 = 5,484,392 · 지방 22,256,000 × 91일 = 445,565
+    const over = form(
+      { transferDate: "2027-06-01", ...household(2), enablePenalty: true, filingType: "correct", paymentDeadline: "2027-08-31", actualPaymentDate: "2028-01-31", ...manual(222_560_000) },
+      [house(1000 * M, 500 * M, ""), land(200 * M, 300 * M, "2014-05-01")],
+    );
+    expect(issuesOf(over)).toEqual([]);
+    const r = await bundled(over);
+    expect(r.determinedTax).toBe(212_560_000);
+    expect(r.surchargeReliefReference.totalTax).toBe(152_935_000 + 21_256_000 + 5_484_392 + 445_565);
+  });
+  it("함께 양도 — 완화 「예」인 주택이 섞여 본 결과의 지방소득세가 이미 갈려 있어도, 완화가 세액을 바꾸지 않으면 고지가 없다", async () => {
+    const f = (acquisitionDate: string, over: object) =>
+      form(
+        { transferDate: "2027-06-01", ...household(2), enablePenalty: true, filingType: "correct", paymentDeadline: "2027-08-31", actualPaymentDate: "2028-01-31", ...over },
+        [house(1000 * M, 500 * M, "yes"), house(1000 * M, 500 * M, "", acquisitionDate)],
+      );
+    // 답하지 않은 주택이 보유 1년 미만 — 단기세율 70%가 중과보다 크다. 547,310,000 · 지방 62,231,000
+    for (const over of [{}, manual(547_310_000), manual(547_310_001), manual(557_310_000), manual(447_310_000), manual(0)]) {
+      const r = await bundled(f("2026-12-01", over));
+      expect(r.determinedTax).toBe(547_310_000);
+      expect([r.surchargeReliefReference, reliefNotice(r)], JSON.stringify(over)).toEqual([undefined, undefined]);
+    }
+    // 완화가 세액을 바꾸는 신고(원칙 471,620,000 → 432,885,000)는 전액 미납이면 지방 58,251,000 × 91일이다
+    for (const over of [{}, manual(471_620_000), manual(471_620_001)])
+      expect((await bundled(f("2014-05-01", over))).surchargeReliefReference.totalTax, JSON.stringify(over)).toBe(432_885_000 + 58_251_000 + 14_570_909 + 1_166_185);
+  });
+  it("같은 주택을 지분으로 나눠 취득 — 첫 지분만 완화 「예」로 답하고 늦게 취득한 지분은 비웠어도, 완화가 세액을 바꾸지 않으면 고지가 없다", async () => {
+    const half = { ownershipNumerator: "50", ownershipDenominator: "100", addressJibun: "서울특별시 강남구 역삼동 1" };
+    const f = (over: object) =>
+      form(
+        {
+          transferDate: "2027-06-01", ...household(2), assetSplitMode: "fractional", contractTotalPrice: String(2000 * M),
+          enablePenalty: true, filingType: "correct", paymentDeadline: "2027-08-31", actualPaymentDate: "2028-01-31", ...over,
+        },
+        [{ ...house(2000 * M, 500 * M, "yes"), ...half }, { ...house(2000 * M, 500 * M, "", "2026-12-01"), ...half }],
+      );
+    // 지분마다 차익 7억 5천만원 — 늦게 취득한 지분은 70%(747,500,000 → 523,250,000), 첫 지분은 47%(316,560,000 · 지방 62% 429,060,000). 지방 95,231,000
+    // 전액 미납 직접 입력 — 국세 839,810,000 × 153일 = 28,268,004 · 지방 83,981,000 × 91일 = 1,681,299
+    for (const over of [manual(839_810_000), manual(839_810_001), manual(849_810_000), manual(739_810_000), manual(0), {}]) {
+      expect(issuesOf(f(over))).toEqual([]);
+      const r = await bundled(f(over));
+      expect([r.determinedTax, r.localIncomeTax]).toEqual([839_810_000, 95_231_000]);
+      if ("unpaidTax" in over && over.unpaidTax === "839810000") expect(r.totalTax).toBe(964_990_303);
+      expect([r.surchargeReliefReference, reliefNotice(r)], JSON.stringify(over)).toEqual([undefined, undefined]);
+    }
   });
   it("겸용 — 합산 미납세액", async () => {
     const mixed = async (surchargeReliefHouse: "yes" | undefined, delayed: object) =>
@@ -280,6 +369,9 @@ describe("병기 세액 — 직접 입력한 미납세액은 «낸 세액»을 �
     expect(paid.surchargeReliefReference.totalTax).toBe((await mixed("yes", { unpaidTax: R - 100 * M, unpaidTaxMode: "manual" })).total.totalPayable);
     expect(paid.total.penaltyDetail.delayedPaymentPenalty.unpaidTax).toBe(P - 100 * M);
     expect([reliefNotice(paid)?.endsWith(NOTE), reliefNotice(full)?.includes(NOTE)]).toEqual([true, false]);
+    const over = await mixed(undefined, { unpaidTax: P + 1, unpaidTaxMode: "manual" });
+    expect(over.surchargeReliefReference.totalTax - full.surchargeReliefReference.totalTax).toBeLessThanOrEqual(1);
+    expect(reliefNotice(over)).not.toContain(NOTE);
   });
 });
 
@@ -302,6 +394,63 @@ describe("병기 문장 — 지방소득세분을 10%로 본 금액이면 밝힌
       expect(JSON.stringify(paid).split("10%로 보").length, name).toBe(2);
       for (const over of [{}, manual(tax), manual(0)]) expect(reliefNotice(await run(over)), name).not.toContain(NOTE);
     }
+  });
+  it("지방 납부기한 전에 나머지를 내 지방소득세 가산세가 0원이면 붙지 않는다", async () => {
+    const f = (actualPaymentDate: string) => CASE_A("", { filingType: "correct", priorPaidTax: "40000000", ...manual(294_510_000), actualPaymentDate });
+    expect(issuesOf(f("2027-12-20"))).toEqual([]);
+    // 국세 204,885,000 × 20일 = 901,494 · 지방 기한은 2028-01-31이라 0일
+    for (const r of [await single(f("2027-12-20")), await multi(2027, [f("2027-12-20")])]) {
+      expect(r.surchargeReliefReference.totalTax).toBe(244_885_000 + 33_451_000 + 901_494);
+      expect(reliefNotice(r)).toContain("총 납부세액 279,237,494원입니다.");
+      expect(reliefNotice(r)).not.toContain(NOTE);
+    }
+    // 하루라도 넘기면 지방 가산세가 생긴다 — 20,488,500 × 1일 = 4,507
+    const late = await single(f("2028-02-01"));
+    expect(late.surchargeReliefReference.totalTax).toBe(244_885_000 + 33_451_000 + 2_839_706 + 4_507);
+    expect(reliefNotice(late)?.endsWith(NOTE)).toBe(true);
+  });
+  it("무신고 — 지방 무신고가산세는 지방 결정세액 전액이 기준이고 납부지연은 0원이면 붙지 않는다", async () => {
+    // 3주택 · 14억/5억 — 과세표준 897,500,000 · 원칙 610,260,000 · 완화 430,760,000 · 지방 61,026,000. 6천만원을 냈고 기납부세액 칸은 비웠다
+    const f = (relief: string, unpaid: number, over: object = {}) =>
+      form(
+        { transferDate: "2027-06-10", ...household(3), enablePenalty: true, filingType: "none", penaltyReason: "normal", paymentDeadline: "2027-08-31", actualPaymentDate: "2027-10-15", ...manual(unpaid), ...over },
+        [house(1400 * M, 500 * M, relief, "2017-04-10")],
+      );
+    // 무신고 국세 86,152,000 · 지방 12,205,200. 국세 370,760,000 × 45일 = 3,670,524, 지방 기한은 2027-11-01이라 0일
+    const NON_FILING = 430_760_000 + 61_026_000 + 86_152_000 + 12_205_200;
+    expect(issuesOf(f("", 550_260_000))).toEqual([]);
+    for (const r of [await single(f("", 550_260_000)), await multi(2027, [f("", 550_260_000)])]) {
+      expect(r.surchargeReliefReference.totalTax).toBe(NON_FILING + 3_670_524);
+      expect(reliefNotice(r)).toContain("총 납부세액 593,813,724원입니다.");
+      expect(reliefNotice(r)).not.toContain(NOTE);
+    }
+    // 완화 「예」의 본 결과도 같은 금액이고, 가정 목록에 그 문장이 없다
+    const yes = await single(f("yes", 370_760_000));
+    expect(yes.totalTax).toBe(NON_FILING + 3_670_524);
+    expect(JSON.stringify(yes)).not.toContain("10%로 보");
+    // 지방 기한을 하루 넘기면 37,076,000 × 1일 = 8,156(국세 63일 5,138,733) — 10%로 본 금액이 들어간다
+    const late = { actualPaymentDate: "2027-11-02" };
+    const blankLate = await single(f("", 550_260_000, late));
+    expect(blankLate.surchargeReliefReference.totalTax).toBe(NON_FILING + 5_138_733 + 8_156);
+    expect(reliefNotice(blankLate)?.endsWith(NOTE)).toBe(true);
+    expect(JSON.stringify(await single(f("yes", 370_760_000, late))).split("10%로 보")).toHaveLength(2);
+    // 기납부세액 칸에 적었으면 지방 무신고가산세의 기준이 370,760,000의 10%다(국세 74,152,000 · 지방 7,415,200) — 납부지연이 0원이어도 붙는다
+    const prior = await single(f("", 550_260_000, { priorPaidTax: "60000000" }));
+    expect(prior.surchargeReliefReference.totalTax).toBe(430_760_000 + 61_026_000 + 74_152_000 + 7_415_200 + 3_670_524);
+    expect(reliefNotice(prior)?.endsWith(NOTE)).toBe(true);
+    // 지방 예정신고기한(2027-11-01) 이내에 기한 후 신고했으면 지방 무신고가산세가 없다 — 기납부세액 칸에 적은 금액도 지방 가산세에 닿지 않는다. 국세 무신고는 50% 감면해 37,076,000
+    const inLocalTerm = { priorPaidTax: "60000000", filingDate: "2027-10-15" };
+    const yesInTerm = f("yes", 370_760_000, inLocalTerm);
+    expect(issuesOf(yesInTerm)).toEqual([]);
+    const paidInTerm = await single(yesInTerm);
+    expect(paidInTerm.totalTax).toBe(430_760_000 + 61_026_000 + 37_076_000 + 3_670_524);
+    expect(JSON.stringify(paidInTerm)).not.toContain("10%로 보");
+    // 미납세액 «자동»으로 2028-01-31 납부 — 국세 430,760,000 × 153일 = 14,499,381 · 지방 61,026,000 × 91일 = 1,221,740(지방 결정세액 전액 기준)
+    const autoInTerm = await single(f("", 0, { ...inLocalTerm, unpaidTax: "0", unpaidTaxMode: "auto", actualPaymentDate: "2028-01-31" }));
+    expect(autoInTerm.surchargeReliefReference.totalTax).toBe(430_760_000 + 61_026_000 + 37_076_000 + 14_499_381 + 1_221_740);
+    expect(reliefNotice(autoInTerm)).not.toContain(NOTE);
+    // 지방 예정신고기한을 하루 넘겨 신고하면 지방 무신고가산세가 생겨 문장이 붙는다
+    expect(JSON.stringify(await single(f("yes", 370_760_000, { ...inLocalTerm, filingDate: "2027-11-02", actualPaymentDate: "2027-11-02" }))).split("10%로 보")).toHaveLength(2);
   });
 });
 

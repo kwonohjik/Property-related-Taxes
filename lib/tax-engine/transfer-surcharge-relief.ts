@@ -143,10 +143,10 @@ const landRuleNotChosen = (r: ReferenceResult): boolean =>
   r.publicRentalLandDetail?.amendedNotChosen === true || r.properties?.some((p) => p.publicRentalLandDetail?.amendedNotChosen) === true;
 const LAND_PRIOR_RULE_TEXT =
   ` 이 금액의 공공매입임대주택 건설용 토지(${LAW.PUBLIC_RENTAL_LAND}) 감면은 종전 규정(10%)으로 계산했습니다. 개정규정(15%)을 선택하면 달라집니다(${LAW.PUBLIC_RENTAL_LAND_RETRO}).`;
-/** 답을 모르는 주택의 본 세액은 원칙 세율이라 국세와 지방이 갈리지 않는다 — 완화로 바꾼 계산에서 생긴 이 가정은 병기 문장이 밝힌다. */
+/** 답을 모르는 주택의 본 세액은 원칙 세율이라 국세와 지방이 갈리지 않는다 — 완화로 바꾼 계산에서 생긴 이 가정은 병기 문장이 밝힌다. 가산세가 0원이면 금액에 닿지 않아 뺀다. */
 const localPenaltyFromNationalInput = (r: ReferenceResult): boolean =>
   [r.localIncomePenalty, r.filingUnitLocalIncomePenalty, ...(r.properties ?? []).map((p) => p.localIncomePenalty)].some(
-    (d) => typeof d === "object" && d.assumptions.includes(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE),
+    (d) => typeof d === "object" && d.total > 0 && d.assumptions.includes(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE),
   );
 const LOCAL_PENALTY_TEXT =
   " 이 금액의 지방소득세 가산세는 입력한 당초 신고세액·기납부세액·미납세액의 지방소득세분을 그 금액의 10%로 보고 계산했습니다 — 확인 필요.";

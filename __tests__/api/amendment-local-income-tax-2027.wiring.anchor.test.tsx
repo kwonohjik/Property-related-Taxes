@@ -180,18 +180,24 @@ describe("당초 지방소득세를 모르고 당초 신고가 완화였을 수 
     const f = form({ transferDate: "2026-10-20", ...correction({ determinedTax: 300 * M }, "amend", "") }, [house(1200 * M, "no")]);
     expectUnknown((await single(f)).amendmentDetail);
   });
-  it("그 신고를 2027년 이후에 하지 않았으면(「아니오」) 당초도 원칙 가산율이다 — 국세 차액의 10%로 확정한다", async () => {
-    const at = (filedFrom2027: string, relief = "yes") =>
-      single(form({ transferDate: "2026-10-20", filedFrom2027, ...correction({ determinedTax: 300 * M }, "amend", "") }, [house(1200 * M, relief)]));
-    for (const relief of ["yes", "no", ""]) {
-      // 797,500,000 × 72% − 35,940,000 = 538,260,000
-      const d: AmendmentDetail = (await at("no", relief)).amendmentDetail;
-      expect([d.amendedDeterminedTax, d.additionalLocalIncomeTax], relief).toEqual([538_260_000, 23_826_000]);
-      expect(d.steps.some((s) => s.label.includes("추가 지방소득세 (")), relief).toBe(false);
-      expectSettled(d);
+  it("2026년 양도 — 완화로 잘못 신고한 것을 신고 시기 「아니오」로 고쳐도 참고값이다: 15,950,000, 채우면 지방소득세 추가분은 0이다", async () => {
+    // 797,500,000 × 52% − 35,940,000 = 378,760,000 → × 72% − 35,940,000 = 538,260,000. 지방소득세는 양쪽 모두 53,826,000
+    const original = await single(form({ transferDate: "2026-10-20", filedFrom2027: "yes" }, [house(1200 * M, "yes")]));
+    expect([original.determinedTax, original.localIncomeTax]).toEqual([378_760_000, 53_826_000]);
+    const FILED = { statutoryFilingDeadline: "2027-05-31", amendedFilingDate: "2027-12-20", amendedPaymentDate: "2027-12-20" };
+    const fix = (filedFrom2027: string, local?: string, relief = "yes") =>
+      form({ transferDate: "2026-10-20", filedFrom2027, ...correction(original, "amend", local), ...FILED }, [house(1200 * M, relief)]);
+    for (const [filed, relief] of [["no", "yes"], ["no", "no"], ["no", ""], ["", "no"], ["unknown", "no"]]) {
+      expect([0, 1, 2, 3].flatMap((s) => collectStepIssues(s, fix(filed, "", relief)))).toEqual([]);
+      const d: AmendmentDetail = (await single(fix(filed, "", relief))).amendmentDetail;
+      expect([d.amendedDeterminedTax, d.additionalTax, d.additionalLocalIncomeTax], `${filed}/${relief}`).toEqual([538_260_000, 159_500_000, 15_950_000]);
+      // 과소신고 10%의 50% 797,500 + 140일 491,260
+      expect(d.localIncomePenalty?.total).toBe(1_288_760);
+      expectUnknown(d);
     }
-    // 답이 없거나 「모릅니다」면 완화였을 수 있다
-    for (const filed of ["", "unknown"]) expectUnknown((await at(filed, "no")).amendmentDetail);
+    const known: AmendmentDetail = (await single(fix("no"))).amendmentDetail;
+    expect([known.additionalLocalIncomeTax, known.localIncomePenalty]).toEqual([0, undefined]);
+    expectSettled(known);
   });
 });
 
@@ -235,11 +241,11 @@ describe("신고 단위 정정 — 경로마다", () => {
   it("겸용", async () => {
     expectUnknown(await mixed("2027-03-01", AMEND));
     expectSettled(await mixed("2029-03-01", AMEND));
-    // 2026년 양도 — 신고 시기에 「아니오」면 당초도 원칙 가산율이다
+    // 2026년 양도 — 신고 시기를 「아니오」로 고쳐도 당초 신고는 완화였을 수 있다
     expectUnknown(await mixed("2026-10-20", AMEND));
-    expectSettled(await mixed("2026-10-20", AMEND, "no"));
+    expectUnknown(await mixed("2026-10-20", AMEND, "no"));
   });
-  it("2026년 양도 — 함께 양도 · 다건도 신고 시기에 「아니오」면 확정이다", async () => {
+  it("2026년 양도 — 함께 양도 · 다건도 신고 시기의 답과 상관없이 참고값이다", async () => {
     const LAND = land(300 * M, 200 * M);
     const at = async (filedFrom2027: string) => {
       const over = { transferDate: "2026-10-20", filedFrom2027 };
@@ -250,8 +256,7 @@ describe("신고 단위 정정 — 경로마다", () => {
       });
       return [(await post(SINGLE, buildTransferTaxRequestBody(f))).aggregated.amendmentDetail, multi.amendmentDetail] as AmendmentDetail[];
     };
-    for (const d of await at("no")) expectSettled(d);
-    for (const d of await at("")) expectUnknown(d);
+    for (const filed of ["no", ""]) for (const d of await at(filed)) expectUnknown(d);
   });
   it("완화 기간 밖의 주택과 주택이 없는 신고는 종전대로 국세 차액의 10%다", async () => {
     const at = async (transferDate: string, assets: J[], over: object = {}) =>

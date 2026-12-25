@@ -173,6 +173,16 @@ describe("바뀌지 않는 것", () => {
     expect([count(screenOut, NATIONAL_10), count(pdf, NATIONAL_10)]).toEqual([0, 0]);
     expect([count(screenOut, SAME_DAY), count(pdf, SAME_DAY)]).toEqual([1, 0]);
   });
+  it("일부를 냈어도 지방 납부기한 전에 나머지를 내 지방 납부지연가산세가 0원이면 그 문장이 없다", async () => {
+    // 국세 기한 2028-05-31 · 지방 기한 2028-07-31
+    const paidOn = (actualPaymentDate: string) => form({ ...LATE, unpaidTax: "100000000", unpaidTaxMode: "manual", actualPaymentDate });
+    for (const [date, days, times] of [["2028-07-31", 0, 0], ["2028-08-01", 1, 1]] as const) {
+      const f = paidOn(date);
+      const r = await singleResult(f);
+      expect([r.localIncomePenalty.delayed.days, r.localIncomePenalty.total]).toEqual([days, days * 2_200]); // 1천만원 × 10만분의 22
+      expect([count(singleView(r, f), NATIONAL_10), count(pdfText("transfer", r), NATIONAL_10)], date).toEqual([times, times]);
+    }
+  });
   it("가정 목록이 없는 옛 이력은 공통 가정을 그린다", async () => {
     const f = form(UNDER);
     const r = await singleResult(f);

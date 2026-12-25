@@ -301,10 +301,11 @@ export async function POST(request: NextRequest) {
     };
     const { finalInput, finalUnits, filingTaxes, calc } = computeFiling(engineInput, gbCarryoverUnits);
     // 완화 대상인지 모르는 중과 주택의 병기 세액(§104⑧) — 자산별 가산세 기준(예정신고 세액)도 «완화 대상»으로 다시 구한다(이미 낸 세액은 그대로).
+    // 답한 자산도 낸 세액을 고정한다 — 앞서 양도한 주택의 완화로 감면 한도(조특법 §133)가 풀리면 그 자산의 예정신고 세액이 달라진다.
     if (hasPenalty && hasUnansweredSurchargeRelief(calc.result)) {
       const assumed = engineInput.properties.map((p, idx) => {
         const relieved = assumeSurchargeRelief(p);
-        return relieved === p ? p : withPaidTaxKept(relieved, filingTaxes[idx]);
+        return withPaidTaxKept(relieved, filingTaxes[idx], relieved === p);
       });
       // 이월과세 비교의 A 카드도 같은 가정으로 바꾼다 — 채택된 카드의 감면이 병기에 쓰인다.
       const assumedUnits = gbCarryoverUnits.map((u) => ({ ...u, cardsA: u.cardsA.map(assumeSurchargeRelief) }));

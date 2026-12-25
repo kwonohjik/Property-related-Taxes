@@ -138,7 +138,11 @@ export function calculateTransferTaxAggregateWithUnits(
     ratesByTransferDate,
     externalUnits.map((u) => ({ ...u, cardsA: u.cardsA.map(assumeSurchargeRelief) })),
   ).result;
-  return { ...out, result: withSurchargeReliefReference(out.result, alt) };
+  // 다른 주택이 완화 「예」라 이미 국세와 지방이 갈린 신고는 본 결과가 직접 입력한 미납세액의 지방분을 10%로 보고, 병기는 낸 세액이 없으면 전액으로 본다.
+  // 신고 단위 가산세는 아래 세액으로만 정해지므로, 셋이 같으면 총액 차이는 그 가정 차이뿐이다 — 완화가 바꾸는 것이 없어 고지를 뺀다.
+  const { determinedTax, localIncomeTax, ruralSurtax } = out.result;
+  const sameTax = alt.determinedTax === determinedTax && alt.localIncomeTax === localIncomeTax && alt.ruralSurtax === ruralSurtax;
+  return { ...out, result: withSurchargeReliefReference(out.result, input.delayedPaymentDetails && sameTax ? out.result : alt) };
 }
 
 export interface AggregateWithUnits {
