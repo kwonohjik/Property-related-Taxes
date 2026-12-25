@@ -35,6 +35,7 @@ import {
   getAcqDateForCard,
 } from "./FilingFormTableHelpers";
 import { gbCarryoverAcqDateOverride, purchasedPartAcqDateOverride } from "./FilingFormTableDateHelpers";
+import { spouseResidenceNote, spouseResidenceOf } from "./spouse-residence-display";
 import { fmtRatePct } from "./FilingFormTableRowDefs";
 import { FILING_CODE_ROW_LABEL } from "./FilingFormTableRowDefs";
 import { resolveBreakdownLthdFilingCode } from "./filing-form-codes";
@@ -148,6 +149,7 @@ export function buildAggregateRows(
   const taxNotes: Record<string, string> = {};
   const taxedAssetCodes: Array<string | undefined> = [];
   const holdingNotes: Record<string, string> = {};
+  const residenceNotes: Record<string, string> = {};
   // 취득가액 행 주석: 영 §163⑨ 단서 1호·2호 채택값(D1-4·D2-4) — 단건 신고서(`FilingFormTableHelpers` split 분기)와 같은 leaf·같은 문구.
   //   종전엔 합산 신고서에만 없어 취득가액 칸이 평가액이 아닌 채택값인데 그 이유가 보이지 않았다(2026-10-11 #11).
   const acqNotes: Record<string, string> = {};
@@ -202,7 +204,9 @@ export function buildAggregateRows(
     const lastMoveOut = periods.length > 0
       ? (periods[periods.length - 1].moveOutDate || colTransferDate)
       : "";
-    const residenceMs = (() => {
+    const spouseResidence = spouseResidenceOf(p);
+    if (spouseResidence) residenceNotes[col] = spouseResidenceNote(spouseResidence);
+    const residenceMs = spouseResidence?.months ?? (() => {
       // interval 모드는 구간이 0개여도 0개월이다 — 숨은 개월 칸은 읽지 않는다(`deriveResidencePeriodMonths`와 같은 규칙, S12-2).
       if (a?.residenceInputMode === "interval") {
         // 의제취득일 전 취득 주택 — 1985.1.1. 전 거주는 빼고 센다(단건 `FilingFormTableHelpers`와 같은 규칙)
@@ -562,7 +566,7 @@ export function buildAggregateRows(
     ["holdingPeriod", "보유기간", Object.keys(holdingNotes).length > 0 ? { notes: holdingNotes } : undefined],
     ["moveOut", "퇴거일"],
     ["moveIn", "입주일"],
-    ["residencePeriod", "거주기간", { separatorAfter: true }],
+    ["residencePeriod", "거주기간", { separatorAfter: true, ...(Object.keys(residenceNotes).length > 0 ? { notes: residenceNotes } : {}) }],
     ["transferPrice", "양도가액"],
     ["acquisitionPrice", "취득가액", Object.keys(acqNotes).length > 0 ? { notes: acqNotes } : undefined],
     ["expenses", "필요경비", { separatorAfter: true }],

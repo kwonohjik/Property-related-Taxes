@@ -11,6 +11,8 @@ import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption";
 import { isLthdTable2SubjectAsset, resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
 import { LTHD_TABLE2_UNSUPPORTED_NOTICE, resolveLthdTable2Era, table2HoldingRateAt } from "./data/lthd-table2-era";
 import { giftTable2PriorResidenceNotice } from "./one-house/gift-table2-notice";
+import { resolveRateResidenceMonths, spouseResidenceBlankText, withSpouseResidenceIfLived } from "./one-house/spouse-carryover-residence";
+import { calcLongTermHoldingDeduction } from "./transfer-tax-lthd";
 import { landPartPriorResidenceNotice } from "./transfer-split-land-residence-notice";
 import { landHoldingResidenceCapNotice } from "./transfer-land-holding-residence-notice";
 import { appurtenantLandLthdNoticeText } from "./appurtenant-land-lthd-rate";
@@ -62,6 +64,20 @@ export interface Lthd982StepResult {
   lthd982Echo?: Unsold982LthdEcho;
   /** §97의3 echo — §98의2가 장특을 대체했으면 엔진 공제액과 맞춘 사본(결과 카드가 엔진 값과 어긋나지 않게). */
   rental97LthdDetail?: Rental97Result;
+}
+
+/** 배우자 이월과세 — 「증여 전 동일세대 거주기간」이 미답이고, 세대 보유 시작일부터 전부 거주했다고 가정하면 장기보유특별공제가 커지는가(확인 필요 고지의 게이트). */
+function spouseResidenceMayIncreaseLthd(taxableGain: number, input: TransferTaxInput, splitDetail: SplitGainResult | undefined, deemedOneHouseBy155: boolean): boolean {
+  const lived = withSpouseResidenceIfLived(input);
+  if (!lived) return false;
+  const deductionOf = (i: TransferTaxInput) =>
+    calcLongTermHoldingDeduction(
+      taxableGain, i, false, false,
+      // 계산이 파트 객체를 고쳐 쓴다 — 사본을 넘긴다.
+      splitDetail && { ...splitDetail, land: { ...splitDetail.land }, building: { ...splitDetail.building }, ...(splitDetail.nonBusinessLandPart ? { nonBusinessLandPart: { ...splitDetail.nonBusinessLandPart } } : {}) },
+      deemedOneHouseBy155,
+    ).deduction;
+  return deductionOf(lived) > deductionOf(input);
 }
 
 export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult {
@@ -119,20 +135,21 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
       }
     }
   }
+  // 표시 축도 계산 축과 **같은 술어**를 쓴다 — §155의3 면제를 계산에만 반영하고 문구가 표1이면
+  // 「공제율은 표2인데 문구는 표1」 드리프트가 난다.
+  // 자산 축(순수 토지·건물·배율 초과·판정 불가 카드는 표1 — S08-6)도 같은 술어다.
+  const meetsTable2Residence =
+    isLthdTable2SubjectAsset(exemptionJudgeInput) &&
+    meetsTable2ResidenceRequirement(exemptionJudgeInput, table2ResidenceYearsForStep);
   pushLongTermHoldingSteps({
     steps: a.steps,
     taxableGain,
     holdingPeriod,
     longTermHoldingRate,
     longTermHoldingDeduction,
-    residenceYearsForStep: Math.floor(a.effectiveInput.residencePeriodMonths / 12),
+    residenceYearsForStep: Math.floor(resolveRateResidenceMonths(a.effectiveInput) / 12),
     table2ResidenceYearsForStep,
-    // 표시 축도 계산 축과 **같은 술어**를 쓴다 — §155의3 면제를 계산에만 반영하고 문구가 표1이면
-    // 「공제율은 표2인데 문구는 표1」 드리프트가 난다.
-    // 자산 축(순수 토지·건물·배율 초과·판정 불가 카드는 표1 — S08-6)도 같은 술어다.
-    meetsTable2Residence:
-      isLthdTable2SubjectAsset(exemptionJudgeInput) &&
-      meetsTable2ResidenceRequirement(exemptionJudgeInput, table2ResidenceYearsForStep),
+    meetsTable2Residence,
     isOneHousehold: exemptionJudgeInput.isOneHousehold,
     // 표시 축도 계산 축과 맞춘다 — §159의4 의제 1세대1주택은 표2를 적용받으므로 산식 문구도
     // 표2(보유 4% + 거주 4%)여야 한다. 어긋나면 「공제율 64%인데 문구는 표1」 drift가 난다.
@@ -175,14 +192,19 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
   // OH-31 — 2009-01-01 전 양도분의 표2 연혁은 미지원이다(현행 식으로 계산) — 숨기지 않는다.
   if (longTermHoldingDeduction > 0 && resolveLthdTable2Era(exemptionJudgeInput.transferDate) === "unsupported" && resolveLthdTable2OneHouseAxis(exemptionJudgeInput, deemedOneHouseBy155) && isLthdTable2SubjectAsset(exemptionJudgeInput)) a.warnings.push(LTHD_TABLE2_UNSUPPORTED_NOTICE);
 
+  const spouseMayIncrease =
+    taxableGain > 0 && !lthd982Applied && a.lthdExclusionReason === undefined && spouseResidenceMayIncreaseLthd(taxableGain, exemptionJudgeInput, a.splitDetail, deemedOneHouseBy155);
   // 결정 #38-8 — 증여 전 동일세대 거주를 표2 대상 판정에 통산하면 결론이 갈릴 때만 확인 필요(세액은 통산하지 않은 값 — 별건 #38-9 결정 대기).
   const giftTable2Notice = giftTable2PriorResidenceNotice({
     input: exemptionJudgeInput,
     deemedOneHouseBy155,
     isHighValuePartial: a.isHighValuePartial,
-    lthdApplies: taxableGain > 0 && holdingPeriod.years >= 3 && a.lthdExclusionReason === undefined && !a.usageConversionDetail && !a.splitDetail,
+    lthdApplies: taxableGain > 0 && holdingPeriod.years >= 3 && a.lthdExclusionReason === undefined && !a.usageConversionDetail && (!a.splitDetail || spouseMayIncrease),
   });
   if (giftTable2Notice) a.warnings.push(giftTable2Notice);
+  // 배우자 이월과세 — 미답인 개월을 채우면 공제가 커질 수 있다. 거주 2년 미만이라 표1인 경우는 위 고지가 같은 사실을 말하므로 되풀이하지 않는다.
+  if (spouseMayIncrease && (meetsTable2Residence || !giftTable2Notice))
+    a.warnings.push(spouseResidenceBlankText(exemptionJudgeInput.giftHouseholdBasis, exemptionJudgeInput.carryoverRateResidenceIfLived?.building === 0));
 
   return { longTermHoldingDeduction, longTermHoldingRate, lthd982Echo, rental97LthdDetail };
 }

@@ -46,28 +46,38 @@ const LAND_PART_PRIOR_HINT =
  */
 const MERGE_BASIS = "토지만 본인 주택의 거주기간은 동일세대원으로서 건물 소유자와 함께 거주한 기간만 통산됩니다 (서면인터넷방문상담4팀-331 · 기준-2025-법규재산-0040 · 재산46014-610). 합가 전 거주는 제외하고 입력하세요.";
 
-/**
- * 이월과세(「소득세법」 §97의2①) 주택의 문구 — 취득가액과 보유기간은 증여자 기준이지만 거주기간은 증여받은 날부터 센다. 이월과세 카드에는 취득일 칸이 없고
- * 등기접수일이 취득일이라 「취득 전 임차 거주」도 사실과 맞지 않는다.
- */
-const CARRYOVER_GIFT_BASIS = "이월과세 주택도 거주기간은 증여받은 날부터 셉니다(사전-2025-법규재산-1126). 증여 등기접수일 이후 거주만 입력하세요.";
+/** 이월과세 증여자의 관계와 세대 사실 — 거주기간 문구가 이 값으로 갈린다. */
+export interface CarryoverDonorFacts {
+  donorRelation?: string;
+  /** 증여일부터 양도일까지 계속 같은 세대였다고 답했는가 — 「증여 전 동일세대 거주기간」 칸이 열리는 조건이다 */
+  sameHousehold: boolean;
+  /** 비주택을 주택으로 용도변경한 자산인가 — 증여 전은 주택으로 보유한 기간이 아니라 배우자 증여여도 공제율에 더하지 않는다 */
+  usageConverted?: boolean;
+}
 
 /**
- * 1126은 별도세대인 직계존속에게서 증여받은 사안이다. 배우자 지분을 증여받은 사안에는 반대 방향의 회신(0523 · 법규과-1660)이 있고, 계속 같은 세대였던 직계존비속을 다룬 회신은 찾지 못했다.
- * 그 두 경우에는 1126을 확정된 근거로 적지 않는다.
+ * 이월과세(「소득세법」 §97의2①) 주택의 거주기간 기산 문구 — 거주기간 칸은 어느 경우든 증여 등기접수일 이후 거주만 받는다. ⑧ · ⑫와 재개발 종전주택 거주 칸이 함께 쓴다.
+ * 이월과세 카드에는 취득일 칸이 없고 등기접수일이 취득일이라 「취득 전 임차 거주」는 사실과 맞지 않는다.
+ * - 배우자: 이월과세를 적용하면 그 배우자가 취득한 날부터 센다(0523) — 증여 전 거주는 별도 칸이 받아 공제율에도 더한다. 그 칸이 없으면 증여받은 날부터다.
+ * - 별도세대 직계존비속: 증여받은 날부터(1126). 계속 같은 세대였던 직계존비속을 다룬 회신은 찾지 못했다.
  */
-export const isCarryoverResidenceUnsettled = (g: { donorRelation?: string; sameHousehold: boolean }): boolean => g.sameHousehold || g.donorRelation === "spouse";
-
-/** 위 두 경우의 문구 — ⑧ · ⑫와 재개발 종전주택 거주 칸이 함께 쓴다. */
-export const CARRYOVER_RESIDENCE_UNSETTLED =
-  "확인 필요: 이월과세 주택의 거주기간을 언제부터 세는지 회신이 엇갈립니다. 별도세대인 직계존속에게서 증여받은 사안은 증여받은 날부터(사전-2025-법규재산-1126), 배우자 지분을 증여받은 사안은 그 배우자가 취득한 날 이후로(사전-2022-법규재산-0523) 답했습니다.";
+export function carryoverResidenceBasisText(g: CarryoverDonorFacts): string {
+  if (g.donorRelation === "spouse" && g.usageConverted)
+    return "증여 등기접수일 이후 거주만 입력하세요. 비주택을 주택으로 용도변경한 자산은 주거용으로 사용한 날 이후 거주만 거주기간별 공제율에 셉니다(소득세법 §95⑤).";
+  if (g.donorRelation === "spouse")
+    return g.sameHousehold
+      ? "증여 등기접수일 이후 거주만 입력하세요. 배우자에게 증여받은 주택이라 증여 전 같은 세대 거주는 이월과세가 적용될 때 표2 거주기간별 공제율에도 더합니다(사전-2022-법규재산-0523)."
+      : "증여 등기접수일 이후 거주만 입력하세요. 확인 필요: 배우자에게 증여받아 이월과세가 적용되면 그 배우자가 취득한 날부터 거주기간을 센다는 회신이 있으나(사전-2022-법규재산-0523), 계속 같은 세대가 아니었던 경우(이혼 · 사망 · 재결합)를 다룬 회신은 찾지 못해 증여받은 날부터 셉니다.";
+  return g.sameHousehold
+    ? "증여 등기접수일 이후 거주만 입력하세요. 확인 필요: 계속 같은 세대였던 직계존비속에게 증여받은 이월과세 주택의 거주기간을 다룬 회신을 찾지 못해 증여받은 날부터 셉니다."
+    : "이월과세 주택도 거주기간은 증여받은 날부터 셉니다(사전-2025-법규재산-1126). 증여 등기접수일 이후 거주만 입력하세요.";
+}
 
 /** 지분 분할 취득에서 첫 카드가 나중에 받은 증여 지분일 때 — 거주 칸은 첫 카드에만 있어 먼저 취득한 지분의 거주를 넣을 곳이 없다. */
 const EARLIER_SHARE_HINT = " 이보다 먼저 취득한 지분이 있으면 먼저 취득한 지분을 첫 번째 카드로 입력하세요(거주기간은 지분마다 나눠 셉니다).";
 
-const carryoverGiftTail = (a: { giftPriorHint?: boolean; earlierShareHint?: boolean; carryoverUnsettled?: boolean }): string =>
-  `${a.carryoverUnsettled ? "이 계산기는 이월과세 주택의 거주기간을 증여받은 날부터 셉니다. 증여 등기접수일 이후 거주만 입력하세요." : CARRYOVER_GIFT_BASIS}` +
-  `${a.giftPriorHint ? GIFT_PRIOR_HINT : ""}${a.earlierShareHint ? EARLIER_SHARE_HINT : ""}${a.carryoverUnsettled ? ` ${CARRYOVER_RESIDENCE_UNSETTLED}` : ""}`;
+const carryoverGiftTail = (a: { giftPriorHint?: boolean; earlierShareHint?: boolean; carryoverDonor?: CarryoverDonorFacts }): string =>
+  `${carryoverResidenceBasisText(a.carryoverDonor ?? { sameHousehold: false })}${a.giftPriorHint ? GIFT_PRIOR_HINT : ""}${a.earlierShareHint ? EARLIER_SHARE_HINT : ""}`;
 
 /**
  * 의제취득일 전 취득 주택의 개월 직접 입력 문구 — 「취득 전 임차 거주」는 사실과 다르다(자기 소유 주택에 산 기간이다).
@@ -89,8 +99,8 @@ export function collectResidenceIntervalErrors(args: {
   landPriorHint?: boolean;
   /** 지분 분할의 첫 카드가 이월과세이고 먼저 취득한 지분이 따로 있으면 true */
   earlierShareHint?: boolean;
-  /** 이월과세 증여자가 배우자이거나 계속 같은 세대였으면 true(`isCarryoverResidenceUnsettled`) */
-  carryoverUnsettled?: boolean;
+  /** 이월과세 증여자 — 기준일이 증여 등기접수일일 때의 문구(`carryoverResidenceBasisText`) */
+  carryoverDonor?: CarryoverDonorFacts;
 }): string[] {
   const { periods, acquisitionDate, transferDate } = args;
   const errors: string[] = [];
@@ -176,8 +186,8 @@ export function directResidenceMonthsOverflowError(args: {
   landPriorHint?: boolean;
   /** 지분 분할의 첫 카드가 이월과세이고 먼저 취득한 지분이 따로 있으면 true */
   earlierShareHint?: boolean;
-  /** 이월과세 증여자가 배우자이거나 계속 같은 세대였으면 true(`isCarryoverResidenceUnsettled`) */
-  carryoverUnsettled?: boolean;
+  /** 이월과세 증여자 — 기준일이 증여 등기접수일일 때의 문구(`carryoverResidenceBasisText`) */
+  carryoverDonor?: CarryoverDonorFacts;
   /**
    * 의제취득일 전 취득 주택(기준일 = 1985-01-01)이면 true — 「취득 전 임차 거주」가 아니라 의제취득일 문구를 쓴다.
    * 구간 입력은 1985.1.1. 전 거주를 잘라 세지만(`clampResidenceToHousingPeriod`) 개월 수에는 날짜가 없어 자를 수 없다.

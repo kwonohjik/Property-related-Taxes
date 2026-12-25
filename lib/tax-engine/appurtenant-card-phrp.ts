@@ -15,7 +15,7 @@ import { calculateHoldingPeriod } from "./tax-utils";
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import { appurtenantCardHeldTooShort } from "./transfer-tax-appurtenant-land";
 import { appurtenantCardCoveredByExpropriationProviso } from "./transfer-tax-appurtenant-land";
-import { appurtenantCardHouseHoldingMonths } from "./land-only-owner-household";
+import { appurtenantCardTable2HoldingMonths } from "./land-only-owner-household";
 import { resolveHighValuePriceCheck } from "./one-house/threshold";
 import { rentalHousingBasisOf, rentalHousingBasisShort } from "./transfer-tax/rental-housing-exception/display-labels";
 import type { EligibilityResult } from "./transfer-tax/rental-housing-exception";
@@ -59,11 +59,11 @@ export function appurtenantCardPhrpOf(
   const land = calculateHoldingPeriod(input.acquisitionDate, td);
   const cardMonths = land.years * 12 + land.months;
   const house = calculateHoldingPeriod(v.houseAcquisitionDate, td);
-  const houseMonths = appurtenantCardHouseHoldingMonths(
+  const houseMonths = appurtenantCardTable2HoldingMonths(
     v, td, input.primaryContextForCompanionRate?.holdingMonths ?? house.years * 12 + house.months, input.acquisitionDate,
   );
   const houseYears = Math.floor(houseMonths / 12);
-  const liveYears = Math.floor((input.landHoldingResidenceMonths ?? Math.min(input.residencePeriodMonths, cardMonths)) / 12);
+  const liveYears = Math.floor(((input.landHoldingResidenceMonths ?? Math.min(input.residencePeriodMonths, cardMonths)) + (input.carryoverRateResidence?.land ?? 0)) / 12);
   const lthdParts: RentalLthdParts = {
     land: { gain: transferGain, holdYears: land.years, ...(land.years > houseYears ? { houseHoldYears: houseYears } : {}), liveYears },
     building: { gain: 0, holdYears: houseYears },

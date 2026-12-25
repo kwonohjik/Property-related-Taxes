@@ -47,8 +47,7 @@ import { redevReceiveSettlementReachesValue } from "./redev-receive-settlement-l
 import { REDEV_RIGHTS_VALUE_REQUIRED_MESSAGE } from "./redev-rights-value-required";
 import { successorAptAcquisitionIssue } from "./redev-successor-estimate";
 import { redevRightsValueMissing } from "./redev-rights-value-required";
-import { CARRYOVER_RESIDENCE_UNSETTLED } from "./residence-interval-validate";
-import { isCarryoverResidenceUnsettled } from "./residence-interval-validate";
+import { carryoverResidenceBasisText } from "./residence-interval-validate";
 const SETTLEMENT_SALE_DATE_BASIS = `${REDEVELOPMENT.REDEV_SETTLEMENT_SALE_DATE_DECREE} · ${REDEVELOPMENT.REDEV_SETTLEMENT_SALE_DATE_GUIDELINE}`;
 
 export function validateRedevelopmentAsset(
@@ -678,14 +677,12 @@ export function validateRedevelopmentAsset(
     })
   ) {
     if (isCarryover) {
-      const { donorRelation, donorSameHousehold } = asset.carryover ?? {};
-      const unsettled = isCarryoverResidenceUnsettled({ donorRelation, sameHousehold: donorSameHousehold === "yes" });
+      const { donorRelation, donorSameHousehold, donorDeceased } = asset.carryover ?? {};
       return fieldError(
         "redevPriorResidenceStartDate",
         `${label}: 종전주택 입주일이 증여 등기접수일(${acqDate})보다 앞섭니다 — ` +
-          (unsettled ? "이 계산기는 이월과세 주택의 거주기간을 증여받은 날부터 셉니다. " : "이월과세 주택도 거주기간은 증여받은 날부터 셉니다(사전-2025-법규재산-1126). ") +
-          "증여 등기접수일 이후 거주만 입력하고, 증여자와 계속 같은 세대로 거주했다면 그 기간은 이월과세 카드의 「증여 전 동일세대 거주기간」에 입력하세요." +
-          (unsettled ? ` ${CARRYOVER_RESIDENCE_UNSETTLED}` : ""),
+          `${carryoverResidenceBasisText({ donorRelation, sameHousehold: donorSameHousehold === "yes" && !donorDeceased })} ` +
+          "증여자와 계속 같은 세대로 거주했다면 그 기간은 이월과세 카드의 「증여 전 동일세대 거주기간」에 입력하세요.",
       );
     }
     return fieldError(

@@ -46,6 +46,8 @@ import {
 } from "./transfer-tax-redevelopment-transforms";
 import type { MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
 import { basicDeductionFormula, judgeLongResidence, longResidenceExcess } from "./long-residence-basic-deduction";
+import { longResidenceMonthsOf } from "./long-residence-basic-deduction";
+import { spouseCarryoverResidenceBlankNotice } from "./one-house/spouse-carryover-residence";
 import { calcBasicDeduction } from "./transfer-tax-helpers";
 import { truncateToWon } from "./tax-utils";
 import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
@@ -234,6 +236,14 @@ export function calculateRedevelopmentTax(
 
   // ─ Step B: 양도차익·LTHD steps emit (인가전 / 인가후 기존 / 청산금 3분할) ─
   emitRedevelopmentSteps(steps, redevAfterRight, input.redevelopment!);
+
+  // 배우자 이월과세 — 「증여 전 동일세대 거주기간」이 비어 있고 채우면 기존건물분 공제율이 달라질 수 있다. 거주 2년도 이 개월로 채울 수 있어 1주택 축만 본다.
+  const spouseBlankNotice = spouseCarryoverResidenceBlankNotice({
+    basis: input.giftHouseholdBasis,
+    rateMonths: longResidenceMonthsOf(input) + (input.carryoverRateResidence?.building ?? 0),
+    table2Applied: isOneHouseForTable2 && redevAfterRight.total.lthd > 0 && input.redevelopment!.receiveOnlyMode !== true,
+    transferDate: input.transferDate,
+  });
 
   // ─ Step C: 양도소득금액 ─
   const transferIncomeBefore993 = redevAfterRight.total.taxableIncome;
@@ -528,6 +538,7 @@ export function calculateRedevelopmentTax(
       ...(rightTable2Clause !== undefined && redevAfterRight.total.lthd <= 0 ? [] : rightTable2Notices(input, rightTable2Clause)),
       ...(surchargeFallbackNotice ? [surchargeFallbackNotice] : []),
       ...(lthdTable2UnsupportedNotice ? [lthdTable2UnsupportedNotice] : []),
+      ...(spouseBlankNotice ? [spouseBlankNotice] : []),
       // 승계조합원 신축주택 감정가액·환산 · 사용승인일부터 5년 이내 — §114의2를 더하지 않았다는 고지(계획서 redev-successor-apt-estimate Q-2 a)
       ...(redevAfterRight.successorMemberDetail?.penalty114_2Unapplied ? [SUCCESSOR_PENALTY_114_2_NOTICE] : []),
     ],
