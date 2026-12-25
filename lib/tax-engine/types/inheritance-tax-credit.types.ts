@@ -128,7 +128,7 @@ export interface GiftTaxCreditInput {
   /** 법정신고기한 내 신고 여부 (§69 3% 공제) */
   isFiledOnTime: boolean;
   /**
-   * 신고기한 내 신고한 과세표준 (§69② · 상증령 §65의2) — 정기신고 + 과소신고(filingPenalty.isUnderReported)이고 일반분이 있으면 필수(⑧·⑩).
+   * 신고기한 내 신고한 과세표준 (§69② · 상증령 §65의2) — 정기신고 + 과소신고(filingPenalty.isUnderReported)면 필수(⑧·⑩). 신고세액공제가 없는 특례분만의 신고는 묻지 않는다.
    * 많이 신고한 금액과 조특법 특례로 신청한 금액은 뺀다.
    */
   reportedTaxBase?: number;

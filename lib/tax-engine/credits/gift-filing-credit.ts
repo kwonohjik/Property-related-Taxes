@@ -7,7 +7,7 @@
  *   - 할증은 앞 증여 할증 ⑪을 빼기 전 금액 ⑧에 비율을 곱하고, 신고서에 합산한 앞 증여의 할증만 뺀다. 기납부세액공제(§58)도 같다.
  *   - 외국납부·초과배당 소득세 상당액·농지 감면을 신고분으로 나누는 자료는 찾지 못했다 — 전부 빼고 알린다(확인 필요).
  *   - 원 미만은 버린다(상속세 §69①의 반올림과 다르다 — lib/tax-engine/CLAUDE.md).
- * 일반분(별지 제10호)만 다룬다. 합산배제분은 별건 — `aggregationExcludedUnderReportNotice`로 알린다.
+ * 일반분과 합산배제분(gift-aggregation-excluded-stream.ts — 앞 증여가 없다)이 같이 쓴다. 둘이 함께 있는 신고는 과소신고가 막힌다.
  *
  * 계획서: docs/00-pm/gift-filing-credit-reported-base.plan.md · Pure Engine.
  */
@@ -62,7 +62,7 @@ export interface GiftReportedFiling {
   priorSurcharge: number;
 }
 
-/** 과소신고 일반분이면 신고분 계산 값, 아니면 undefined(종전 계산) */
+/** 과소신고면 신고분 계산 값, 아니면 undefined(종전 계산) */
 export function resolveGiftReportedFiling(p: {
   input: Pick<GiftTaxInput, "filingPenalty" | "creditInput">;
   /** 이 스트림에 이번 증여재산이 있는가 — 없으면(합산배제분만 있는 신고 등) 신고한 과세표준이 이 스트림의 것이 아니다 */
@@ -177,8 +177,10 @@ export function calcGiftFilingCredit(p: GiftFilingCreditParams): GiftFilingCredi
  * 커도 같다(합산한 앞 증여의 몫은 전체를 넘지 않는다). 결정 금액은 계산해야 나와 ⑧·⑩이 볼 수 없다.
  * 대납 반복·동시증여 1차 계산의 과세표준은 확정 전이라, 마지막 결과에만 건다(gift-tax-grossup.ts · gift-simultaneous.ts).
  */
-export function assertGiftReportedFiling(result: Pick<GiftTaxResult, "creditDetail" | "appliedLawDate">): void {
-  const d = result.creditDetail.filingCreditReported;
+export function assertGiftReportedFiling(
+  result: Pick<GiftTaxResult, "creditDetail" | "aggregationExcludedDetail" | "appliedLawDate">,
+): void {
+  const d = result.creditDetail.filingCreditReported ?? result.aggregationExcludedDetail?.filingCreditReported;
   if (!d) return;
   const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
   if (d.giftTaxCredit > result.creditDetail.giftTaxCredit) {
@@ -242,9 +244,10 @@ export function giftReportedFilingWarnings(
   return out;
 }
 
-/** 합산배제분만 있는 과소신고 — 신고분 계산은 아직 없다(별건) */
-export function aggregationExcludedUnderReportNotice(giftDate: string): string {
-  return (
-    `합산배제증여재산의 신고세액공제는 과소신고여도 결정된 세액 전체를 기준으로 계산했습니다. 신고기한 안에 신고한 과세표준에 대한 산출세액에만 적용하는 것이 규정이라(${reportedFilingLawRef(giftDate)}) 공제가 줄어들 수 있습니다(확인 필요).`
-  );
+/**
+ * 합산배제분만 있는 과소신고 — 일반 스트림에 따로 남은 과세표준(증여자가 대납한 세액 등)의 신고세액공제는 전부 신고한 것으로 준다.
+ * 신고한 과세표준은 합산배제분의 것이라 이 몫을 나눌 입력이 없다.
+ */
+export function ordinaryRemainderReportNotice(): string {
+  return "합산배제증여재산과 따로 과세한 금액(증여자가 대신 낸 세액 등)의 신고세액공제는 전부 신고기한 안에 신고한 것으로 계산했습니다. 신고하지 않았으면 공제가 줄어듭니다(확인 필요).";
 }

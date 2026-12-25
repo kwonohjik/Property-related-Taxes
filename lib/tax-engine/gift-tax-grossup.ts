@@ -8,8 +8,10 @@
  *   §4의2⑥ 연대납세의무 단서 — 연대의무자 대납은 재차증여 아님(국세청 해석[207328])
  *   §69② 신고세액공제 — 대납액 = finalTax(신고세액공제 후 결정세액)
  *
- * 수렴 보장:
- *   유효 한계세율 ≤ 0.5 × 1.4 × 0.97 = 0.679 < 1 → 축약사상 → 반드시 수렴
+ * 수렴:
+ *   유효 한계세율 ≤ 0.5 × 1.4 = 0.7 < 1(기한 후 신고·무신고는 신고세액공제 없음) → 축약사상이라 한 금액 근처로 모인다.
+ *   단 원 미만 절사 때문에 두 금액을 번갈아 오가며 멈추지 않을 수 있다(농지 감면이 있으면 대납액이 1원 늘 때 결정세액이 1원 줄기도
+ *   한다 — 「결정세액 = 대납액 + 수증자 납부액」인 원 단위 금액이 없다). 그때는 작은 쪽을 대납액으로 하고 남는 금액(보통 1원)은 수증자가 낸 것으로 본다.
  *
  * 주입 지점:
  *   _donorPaidTaxAddition → gift-tax.ts STEP3 aggregatedGiftValue에만 가산
@@ -129,32 +131,38 @@ export function calcGiftTaxWithDonorPaidTax(
   //   addition_n+1 = max(0, tax_n − P)
   //   tax_n+1 = calcGiftTax(input with _donorPaidTaxAddition=addition_n+1).finalTax
   //   |tax_n+1 - tax_n| < TOLERANCE → 수렴
-  //   수렴 보장: max(0,·)는 비확장 + finalTax 한계세율 ≤0.679<1 축약 → 합성 수렴.
+  //   수렴과 원 단위 해가 없는 경우: 파일 머리말
   // ─────────────────────────────────────────────
   const doneePaid = Math.max(0, input.doneePaidGiftTax ?? 0);
-  let addition = 0;
-  let prevTax = baseline;
+  const shortfall = (tax: number) => Math.max(0, tax - doneePaid);
+  let addition = 0; // 증여자 대납분 D
+  let totalGiftTax = baseline; // 그 D로 계산한 결정세액 T(D)
   let iterations = 0;
+  let roundingGap = 0;
 
   for (let n = 0; n < MAX_ITER; n++) {
-    const nextAddition = Math.max(0, prevTax - doneePaid);
+    const nextAddition = shortfall(totalGiftTax);
     const nextTax = runGrossUpIteration(input, options, nextAddition).finalTax;
     iterations = n + 1;
-    addition = nextAddition;
 
-    if (Math.abs(nextTax - prevTax) < TOLERANCE) {
-      prevTax = nextTax;
+    // 두 금액을 오간다(다음 대납액이 직전 대납액으로 돌아간다) — 작은 쪽에서 멈춘다
+    if (nextAddition !== addition && shortfall(nextTax) === addition) {
+      roundingGap = Math.abs(nextAddition - addition);
+      if (nextAddition < addition) {
+        addition = nextAddition;
+        totalGiftTax = nextTax;
+      }
       break;
     }
-    prevTax = nextTax;
+    const converged = Math.abs(nextTax - totalGiftTax) < TOLERANCE;
+    addition = nextAddition;
+    totalGiftTax = nextTax;
+    if (converged) break;
   }
 
-  // 수렴 후: prevTax = 총세액 T*, addition = 증여자 대납분 D = max(0, T* − P)
-  // 최종 prevTax 기준으로 addition 재정렬(고정점 정합 — grossedUpNetGift·besshi10 일치)
-  const totalGiftTax = prevTax;
-  addition = Math.max(0, totalGiftTax - doneePaid);
   const donorPaidTax = addition;
-  const doneePaidTax = Math.min(doneePaid, totalGiftTax); // 세액 한도 캡 → D + doneePaidTax == T*
+  // D + doneePaidTax == T* — 보통은 min(입력 P, T*), 원 단위 해가 없으면 남는 금액이 더해진다
+  const doneePaidTax = totalGiftTax - donorPaidTax;
   const grossedUpNetGift = originalNetGift + addition;
 
   // STEP G-3: echo를 포함하여 최종 결과 재계산
@@ -167,6 +175,7 @@ export function calcGiftTaxWithDonorPaidTax(
     donorPaidTax,
     totalGiftTax,
     doneePaidTax,
+    ...(roundingGap > 0 ? { roundingGap } : {}),
     baselineTax: baseline,
   };
   const lastResult = runGrossUpIteration(input, options, addition, finalEcho);

@@ -213,7 +213,7 @@ export interface GiftTaxResult extends TaxResultMeta {
   /** 2004~2018 명의신탁 증여의제만의 신고 — §47② 합산 근거 echo (일반 스트림). 그 밖에는 undefined */
   nomineeAggregationDetail?: NomineeAggregationDetail;
 
-  aggregationExcludedDetail?: { classes?: ("general" | "nominee_trust" | "deemed_profit")[]; grossValue: number; taxBase: number; computedTax: number; generationSkipSurcharge: number; totalCredit: number; finalTax: number; breakdown: { label: string; amount: number; lawRef?: string; note?: string }[] }; // §47① 합산배제 별도 스트림 echo
+  aggregationExcludedDetail?: { classes?: ("general" | "nominee_trust" | "deemed_profit")[]; grossValue: number; taxBase: number; computedTax: number; generationSkipSurcharge: number; totalCredit: number; finalTax: number; breakdown: { label: string; amount: number; lawRef?: string; note?: string }[]; /** 과소신고의 신고분 산식 echo */ filingCreditReported?: import("./inheritance-tax-credit.types").FilingCreditReportedDetail }; // §47① 합산배제 별도 스트림 echo
 
   // ===== 조특법 특례 2-스트림 분리과세 결과 (2026-06-11) =====
   /**
@@ -396,8 +396,10 @@ export interface GiftTaxResult extends TaxResultMeta {
     donorPaidTax: number;
     /** 총 결정세액 T* = 수렴 finalTax (= 증여자 대납분 D + 수증자 부담 doneePaidTax). applied=true 시 세팅. */
     totalGiftTax?: number;
-    /** 수증자 본인 납부액 = min(입력 P, 총세액 T*) (세액 한도 캡 — 자기일관). applied=true 시 세팅. */
+    /** 수증자 본인 납부액 = 총세액 T* − 대납분 D (= min(입력 P, T*), roundingGap이 있으면 그만큼 더). applied=true 시 세팅. */
     doneePaidTax?: number;
+    /** 반복 계산이 한 금액으로 모이지 않고 두 금액을 오갈 때 수증자가 낸 것으로 본 금액(원 미만 절사 · 보통 1원) */
+    roundingGap?: number;
     /** 비대납 결정세액 (비교용 echo) */
     baselineTax: number;
   };
