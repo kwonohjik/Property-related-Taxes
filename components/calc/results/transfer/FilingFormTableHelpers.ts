@@ -11,6 +11,7 @@ import { localTaxRowsOf } from "@/components/calc/results/transfer/local-income-
 import { donorBuiltPenaltyFilingNote, resultDonorBuiltEcho } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
 import { splitPartIncidentalNote } from "./split-acq-text";
 import { resultSelfBuiltEchoes, selfBuiltPenaltyFilingNote } from "@/lib/tax-engine/transfer-tax-self-built-display";
+import { parcelNotDeductedExpense } from "./parcel-acq-text";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
 import { buyerPaidTaxBasis, buyerPaidTaxFormula, saleDisplayPrice } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
@@ -119,6 +120,10 @@ export function ownershipRatioOfAsset(primary: AssetForm | undefined): number {
   const ownDen = parseFloat(primary?.ownershipDenominator || "100");
   return isFinite(ownNum) && isFinite(ownDen) && ownDen > 0 && ownNum > 0 ? Math.min(ownNum / ownDen, 1.0) : 1.0;
 }
+
+/** 환산 본문이라 차감하지 않은 자본적지출·양도비 고지(§163⑥) */
+const lumpDeductionNote = (amount: number, of = "") =>
+  `${of}자본적지출·양도비 ${amount.toLocaleString("ko-KR")}은 필요경비개산공제로 갈음되어 차감되지 않습니다 (소득세법 시행령 §163⑥)`;
 
 export function buildRows(
   result: TransferTaxResult,
@@ -474,7 +479,7 @@ export function buildRows(
       setRoseNote(
         "expenses",
         "total",
-        `자본적지출·양도비 ${notDeducted.toLocaleString("ko-KR")}은 필요경비개산공제로 갈음되어 차감되지 않습니다 (소득세법 시행령 §163⑥)`,
+        lumpDeductionNote(notDeducted),
       );
     }
   } else {
@@ -491,6 +496,9 @@ export function buildRows(
     const displayExpenses = Math.max(0, totalEngineExpenses - capExShift);
     setNum("acquisitionPrice", "total", displayAcqPrice > 0 ? displayAcqPrice : null);
     setNum("expenses", "total", displayExpenses || null);
+    // 다필지의 환산 필지 — 위 환산 분기와 같은 고지(필지 echo).
+    const parcelNotDeducted = parcelNotDeductedExpense(result.parcelDetails);
+    if (parcelNotDeducted > 0) setRoseNote("expenses", "total", lumpDeductionNote(parcelNotDeducted, "환산 필지의 "));
   }
 
   // §97③ 감가상각비 — 서식 부표3 ⑤ 계(= ①+③−④)가 부표1 ⑫ 취득가액으로 가므로 이 칸은 공제 후 값이다.

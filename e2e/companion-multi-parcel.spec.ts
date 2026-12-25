@@ -7,6 +7,7 @@
  *   CMP-4. 수용 감면(조특법 §77) — 사업인정고시일 2년 전까지 취득한 필지만 감면대상으로 보인다
  *   CMP-5. 개발제한구역 감면(조특법 §77의3) — 필지마다 감면율(40% · 25% · 없음)을 정해 보인다
  *   CMP-7. 토지·건물을 따로 취득한 주택 — 개발제한구역 감면을 토지분·건물분으로 나눠 판정한다
+ *   CMP-8. 환산 필지 + 실가 필지 — 상세명세서가 필지마다 산정방식(환산취득가·실거래가, 개산공제·양도비)을 적는다
  *   CMP-6. 대토보상 감면(조특법 §77의2) — 사업인정고시일 2년 전까지 취득한 필지만 감면대상으로 보인다
  * 세액은 DB 세율에 따라 달라 단언하지 않는다(vitest anchor `companion-multi-parcel.anchor.test.ts`가 mock 세율로 고정).
  */
@@ -129,6 +130,18 @@ test.describe("함께 양도 둘째 자산 다필지", () => {
     expect((await res).status()).toBe(200);
   };
   const lot = (id: string, acquisitionDate: string, area: string) => ({ ...PARCEL, id, acquisitionDate, acquisitionPrice: "40000000", acquisitionArea: area, transferArea: area });
+
+  test("CMP-8: 환산 필지 + 실가 필지 → 명세서가 필지마다 산정방식을 적는다", async ({ page }) => {
+    const est = { ...PARCEL, acquisitionMethod: "estimated", standardPricePerSqmAtAcq: "1000000", standardPricePerSqmAtTransfer: "5000000", capitalExpenditure: "1000000" };
+    await seed(page, undefined, land(1, { parcelMode: true, parcels: [est, { ...lot("p2", "2010-01-01", "40"), transferExpense: "2000000" }] }));
+    await calculate(page);
+    const body = page.locator("body");
+    await expect(body).toContainText("취득가액 100,000,000 = 필지 1 환산취득가 60,000,000 + 필지 2 실거래가 40,000,000", { timeout: 30_000 });
+    await expect(body).toContainText("필요경비 3,800,000 = 필지 1 개산공제 1,800,000 + 필지 2 양도비 2,000,000");
+    await expect(body).toContainText("환산 필지의 자본적지출·양도비 1,000,000은 필요경비개산공제로 갈음되어 차감되지 않습니다");
+    await expect(body).not.toContainText("(실제 거래가액)");
+    await page.screenshot({ path: "test-results/cmp-8-result.png", fullPage: true });
+  });
 
   test("CMP-5: 개발제한구역 감면 — 필지마다 감면율을 정해 보인다", async ({ page }) => {
     await seed(page, undefined, land(1, {
