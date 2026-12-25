@@ -6,6 +6,7 @@ export interface ReductionPartWiseSource {
   publicExpropriationDetail?: Detail;
   replacementLandDetail?: Detail;
   gbDesignatedLandDetail?: Detail;
+  unsold992Detail?: Detail;
 }
 
 export function reductionPartWiseOf(reductionType: string | undefined, source: ReductionPartWiseSource): ReductionPartWise | undefined {
@@ -16,6 +17,8 @@ export function reductionPartWiseOf(reductionType: string | undefined, source: R
       return source.replacementLandDetail?.partWise;
     case "gb_designated_land":
       return source.gbDesignatedLandDetail?.partWise;
+    case "unsold_99_2":
+      return source.unsold992Detail?.partWise;
     default:
       return undefined;
   }

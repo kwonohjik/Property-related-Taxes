@@ -11,6 +11,7 @@
  * 부수효과: `steps` 배열에 9~12개 step push (가산세 합계·sub 항목 포함).
  */
 
+import { MIXED_INCOME_DEDUCTION_COMPUTED_IDS } from "./transfer-reductions/mixed-use-computed-ids";
 import { truncateToWon } from "./tax-utils";
 import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import type { LocalIncomeTaxDetail } from "./transfer-local-income-tax";
@@ -176,7 +177,8 @@ export function singleAssetReductions(
   const { input, parsedRates } = args;
   return calcReductions(
     taxResult.calculatedTax,
-    input.reductions,
+    // 겸용 토지 카드 — 차감형 감면은 STEP 4.6이 건물 취득일로 판정했다. 카드의 토지 취득일로 5년 이내 세액감면을 다시 판정하면 이중 혜택이 된다.
+    input.reductionHouseAcquisitionDate ? input.reductions?.filter((r) => !MIXED_INCOME_DEDUCTION_COMPUTED_IDS.has(r.type)) : input.reductions,
     parsedRates.selfFarmingRules,
     input.newHousingDetails,
     parsedRates.newHousingMatrix,

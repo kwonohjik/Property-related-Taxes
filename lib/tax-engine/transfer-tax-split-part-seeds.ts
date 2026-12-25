@@ -10,6 +10,7 @@
  * `transfer-split-basic-deduction-units-and-order-rounding.plan.md` §4.
  */
 import { excludedGainIncome, scaledPart } from "./long-residence-basic-deduction";
+import { eligibleExcessLandIncome } from "./transfer-reductions/excess-land-scope";
 import { applyFairMarketRatio } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { calcTax } from "./transfer-tax-rate-calc";
@@ -237,10 +238,45 @@ export function rawNonHousingIncome(income: number, splitDetail: SplitGainResult
   return (nb ? (nb.taxableGainAfterProration ?? nb.gain) - nb.longTermDeduction : 0) + rawExcludedLandIncome(splitDetail);
 }
 
+/**
+ * 소득금액 차감이 배율 초과 토지에 닿지 않는 자산(조특법 §99의2 감면대상기존주택 — `reductionExcludedIncome`)의 차감 후 파트 소득.
+ * 차감액(= 파트 소득 합 − 자산 양도소득금액)을 감면 대상 소득에만 비례해 나눈다 — 조특령 §40①은 양도소득금액에 한 비율을 곱하므로 비례 배분이 산식과 같다.
+ * 해당하지 않거나 감면 대상 소득이 차감액보다 작으면 `undefined` — 호출부가 소득 비례로 나눈다.
+ */
+function incomesAfterPartialDeduction(
+  seeds: readonly SplitPartSeed[],
+  weights: readonly number[],
+  transferIncome: number,
+  splitDetail: SplitGainResult | undefined,
+): number[] | undefined {
+  const excluded = splitDetail?.nonBusinessLandPart?.reductionExcludedIncome ?? 0;
+  const deduction = weights.reduce((s, w) => s + w, 0) - transferIncome;
+  if (excluded <= 0 || deduction <= 0) return undefined;
+  const eligible = weights.map((w, i) => Math.max(0, seeds[i].kind === "non_business_land" ? (eligibleExcessLandIncome(splitDetail, w) ?? w) : w));
+  const total = eligible.reduce((s, v) => s + v, 0);
+  if (total < deduction) return undefined;
+  const cuts = eligible.map((v) => safeMultiplyThenDivide(deduction, v, total));
+  let left = deduction - cuts.reduce((s, v) => s + v, 0);
+  for (let i = 0; i < cuts.length && left > 0; i++) {
+    const add = Math.min(left, eligible[i] - cuts[i]);
+    cuts[i] += add;
+    left -= add;
+  }
+  return weights.map((w, i) => w - cuts[i]);
+}
+
 /** 자산 양도소득금액이 `transferIncome`일 때 통산 전 `raw`의 몫. 토지만 본인이고 배율 초과분이 없으면 파트 시드가 없다 — 토지 파트가 자산 전부다. */
 function partOfTransferIncome(raw: number, transferIncome: number, splitDetail: SplitGainResult, input: TransferTaxInput): number {
   if (raw <= 0) return 0;
   const seeds = buildSplitPartSeeds(splitDetail, input);
+  const cut = seeds && incomesAfterPartialDeduction(seeds, seeds.map((s) => s.raw), transferIncome, splitDetail);
+  if (cut) {
+    // 차감이 배율 초과 토지에 닿지 않은 자산 — 「raw」가 어느 파트의 몫인지에 따라 그 파트의 차감 후 소득에서 읽는다
+    const incomeOf = (kind: SplitRatePart["kind"]) => Math.max(0, cut[seeds.findIndex((s) => s.kind === kind)] ?? 0);
+    const excludedLand = rawExcludedLandIncome(splitDetail);
+    const land = excludedLand > 0 ? scaledPart(excludedLand, rawLandIncome(splitDetail), incomeOf("land")) : 0;
+    return raw === excludedLand ? land : land + incomeOf("non_business_land");
+  }
   const total = seeds ? seeds.reduce((s, p) => s + p.raw, 0) : input.selfOwns === "land_only" ? rawLandIncome(splitDetail) : transferIncome;
   return scaledPart(raw, total, transferIncome);
 }
@@ -341,7 +377,7 @@ export function prepareSplitParts(
   // 자산 단위 양도소득금액과 어긋나면(감면 등) 비율 안분 후 잔액은 **마지막 파트가 흡수**한다.
   // 큰 금액의 곱(최대 1e18)이 2^53을 넘길 수 있어 BigInt로 계산한다.
   let allocatedIncome = 0;
-  const incomes = seeds.map((_, i) => {
+  const incomes = incomesAfterPartialDeduction(seeds, weights, transferIncome, splitDetail) ?? seeds.map((_, i) => {
     if (i === seeds.length - 1) return transferIncome - allocatedIncome;
     const v =
       transferIncome === rawSum

@@ -51,6 +51,7 @@ import { cbMixedSignLthdNotice } from "./nbl-confirm-notices";
 import { applyCommercialBuildingAndNblPart } from "./transfer-tax-commercial-nbl-part";
 import { oneHouseJudgmentWarnings } from "./transfer-tax-one-house-warnings";
 import { transferPenaltyNotices } from "./transfer-tax-penalty-format";
+import { housingReductionExcessLandNotice } from "./transfer-reductions/excess-land-scope";
 import { appurtenantLand2xNotice } from "./transfer-reductions/new-housing-appurtenant-land-2x";
 import { meetsOneHouseHoldingResidence } from "./transfer-tax-exemption";
 import { resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
@@ -651,7 +652,9 @@ function calculateTransferTaxCore(
   // STEP 7: 산출세액
   // selfOwns="land_only" 시 단기/장기 세율 판정은 토지 취득일 기준 (소령 §166⑥)
   // P3 특칙: §98의3④·§98의5③·§98의6③ — 적격 시 단기세율(§104①2·3호) 배제 (세율 §104①1호 강제)
+  // 겸용 배율 초과 토지 카드(`incomeDeductionShare`)는 주택이 아니라 세율 특칙이 닿지 않는다 — 소득금액 차감만 받는다.
   const rateSpecialActive =
+    input.incomeDeductionShare === undefined &&
     incomeDeduction.eligibleId !== undefined &&
     RATE_SPECIAL_REDUCTION_IDS.includes(incomeDeduction.eligibleId);
   // P5: §98①1호 — 세율 20% 단일 강제 (§104① 불구)
@@ -681,6 +684,9 @@ function calculateTransferTaxCore(
   // NH-22 — §99·§99의3 딸린 토지가 연면적의 2배를 확정적으로 넘으면 확인 필요 고지(세액 불변 — 안분 방법이 법령에 없다).
   const land2xNotice = appurtenantLand2xNotice(input.reductions, incomeDeduction.appliedId);
   if (land2xNotice) warnings.push(land2xNotice);
+  // §98의3·5·6·7·8·§99의2 × 배율 초과 부수토지 — 감면 대상에 넣었거나(확인 안내) 뺀(§99의2 감면대상기존주택) 사실.
+  const excessLandNotice = housingReductionExcessLandNotice({ eligibleId: incomeDeduction.eligibleId, input, splitDetail });
+  if (excessLandNotice) warnings.push(excessLandNotice);
   // US-10·US-11·Q-30 (b) — 세율표·표1 연혁 미지원 고지(세액 불변). 장특은 실제 공제가 걸렸을 때만.
   warnings.push(...transferRateEraNotices({
     transferDate: effectiveInput.transferDate,

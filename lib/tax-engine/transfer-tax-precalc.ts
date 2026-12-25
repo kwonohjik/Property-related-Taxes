@@ -352,7 +352,7 @@ export function runSurchargeAndLandSteps(
   // 증여자 취득일(carryover.ts donorAcquisitionDate)로 감면을 판정하면 선판정·본판정이 어긋난다 (리뷰 M-2).
   const surchargeExclusionByReduction = resolveSurchargeExclusionByReduction(input.reductions, {
     transferDate: input.transferDate,
-    acquisitionDate: input.acquisitionDate,
+    acquisitionDate: input.reductionHouseAcquisitionDate ?? input.acquisitionDate,
     assetContractDate: input.assetContractDate,
     transferPrice: input.transferPrice,
     // 고가주택·소유자 분리 판정은 STEP 4.6 본판정(`runIncomeAndBaseSteps`)과 같은 값을 넘긴다 — 감면은 불성립인데 중과만 배제되는 어긋남 방지 (NH-10 · NH-08).

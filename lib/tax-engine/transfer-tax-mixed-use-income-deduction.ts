@@ -15,7 +15,9 @@
  * (`resolveIncomeDeduction`)를 **주택분 양도소득금액**을 기초로 불러 그 금액을 주택분에서만 뺀다.
  *   · 5년 이내 양도: 주택분 양도소득금액 전액 차감(라우터가 정한다)
  *   · 5년 후 양도: 기준시가 안분 — 감면 입력의 취득·5년·양도 시 기준시가(`standardPriceAt…`)로 라우터가 정한다
- *   · 비과세 부분·상가분·배율 초과 비사업용 토지분은 주택분 소득에 들어 있지 않아 차감되지 않는다.
+ *   · 비과세 부분·상가분은 주택분 소득에 들어 있지 않아 차감되지 않는다.
+ *   · 배율 초과 비사업용 토지분: §99·§99의3은 차감하지 않는다(「연면적 2배」 문언이 따로 있다). §98의3·5·6·7·8은 부수토지 면적 문언이 없어 일반 주택과 같이
+ *     **주택 부수토지에서 온 초과분**도 차감 대상에 넣는다(재산세과-861 등 · 사용자 결정 2026-12-25 Q-3 A — `excess-land-scope.ts`). 상가 토지에서 온 몫은 넣지 않는다.
  *
  * 파트 간 차손 통산(시행령 §167의2①)이 있으면 차감액을 다건 합산과 **같은 leaf**(`reducibleShiftOf`)로 안분한다 —
  * 시행령 §167의2②: 통산받은 차손을 «순양도소득금액 : 감면소득금액» 비율로 안분해 감면소득금액을 줄인다.
@@ -56,9 +58,12 @@ export function mixedLandPriorNotice(
 }
 import { buildIncomeDeductionStep, resolveIncomeDeduction } from "./transfer-reductions/income-deduction-router";
 import type { IncomeDeductionResolution } from "./transfer-reductions/income-deduction-router";
+import { EXCESS_LAND_INCLUDED_IDS } from "./transfer-reductions/excess-land-scope";
 import { reducibleShiftOf } from "./reducible-loss-share-core";
+import { safeMultiplyThenDivide } from "./tax-utils";
 import { MIXED_INCOME_DEDUCTION_COMPUTED_IDS, mixedHighValueJudgmentPrice } from "./transfer-tax-mixed-use-reduction-surcharge";
 import type { MixedUseRatePart } from "./transfer-tax-mixed-use-totals";
+import type { MixedUseHousingPart, MixedUseNonBusinessLandPart } from "./types/transfer-mixed-use.types";
 import type { MixedUseApportionment, MixedUseAssetInput, MixedUseStep } from "./types/transfer-mixed-use.types";
 
 /** 겸용 감면 선택 중 이 파일이 계산하는 것 — 없으면 undefined(라우터를 부르지 않는다). 미등기는 조특법 §129②로 적용하지 않는다. */
@@ -69,12 +74,14 @@ export function resolveMixedIncomeDeduction(args: {
   apportionment: MixedUseApportionment;
   /** 주택분 양도소득금액(장기보유특별공제 후 · 비과세 부분 제외) — 차감의 한도 기초 */
   housingIncome: number;
+  /** 주택 부수토지 배율 초과분의 양도소득금액(`mixedHousingExcessLandIncome`) */
+  excessLandIncome: number;
   isUnregistered: boolean;
-}): IncomeDeductionResolution | undefined {
-  const { asset, transferDate, transferPrice, apportionment, housingIncome, isUnregistered } = args;
+}): MixedIncomeDeductionResolution | undefined {
+  const { asset, transferDate, transferPrice, apportionment, housingIncome, excessLandIncome, isUnregistered } = args;
   const selected = (asset.reductions ?? []).filter((r) => MIXED_INCOME_DEDUCTION_COMPUTED_IDS.has(r.type));
   if (isUnregistered || selected.length === 0) return undefined;
-  return resolveIncomeDeduction(selected, {
+  const resolve = (rows: typeof selected, transferIncome: number) => resolveIncomeDeduction(rows, {
     transferDate,
     // 감면 취득일 = 건물 취득일(겸용 §89 판정의 주택 부분 취득일) — NH-09 중과 배제 선판정과 같은 인자
     acquisitionDate: asset.buildingAcquisitionDate,
@@ -82,8 +89,53 @@ export function resolveMixedIncomeDeduction(args: {
     transferPrice,
     totalPropertyTransferPrice: mixedHighValueJudgmentPrice(asset, transferPrice, apportionment),
     acquisitionCause: asset.acquisitionCause,
-    transferIncome: Math.max(0, housingIncome),
+    transferIncome,
   });
+  const base = Math.max(0, housingIncome);
+  const housingOnly = resolve(selected, base);
+  const id = housingOnly.appliedId;
+  if (id === undefined || excessLandIncome <= 0 || !EXCESS_LAND_INCLUDED_IDS.has(id)) return housingOnly;
+  return { ...resolve(selected.filter((r) => r.type === id), base + excessLandIncome), excessLandIncome };
+}
+
+/** 라우터 결과 + 차감 대상에 넣은 배율 초과 토지 소득(넣지 않았으면 없음) */
+export type MixedIncomeDeductionResolution = IncomeDeductionResolution & { excessLandIncome?: number };
+
+/** 비사업용 토지 파트 소득 중 **주택 부수토지**의 배율 초과분 몫 — 상가 토지에서 온 몫(OH-17 · 1구 · 기준면적 초과)을 뺀다. 차손이면 0. */
+export function mixedHousingExcessLandIncome(
+  nb: Pick<MixedUseNonBusinessLandPart, "transferGain" | "incomeAmount"> | null | undefined,
+  housingPart: Pick<MixedUseHousingPart, "nonBusinessTransferredGain">,
+): number {
+  if (!nb || nb.transferGain <= 0 || nb.incomeAmount <= 0) return 0;
+  const own = Math.min(nb.transferGain, Math.max(0, housingPart.nonBusinessTransferredGain));
+  return safeMultiplyThenDivide(nb.incomeAmount, own, nb.transferGain);
+}
+
+/**
+ * 주택분과 배율 초과 토지에 차감액을 나눠 뺀다 — 산식이 소득에 한 비율을 곱하는 것이라 소득 비례 배분이 산식과 같다(조특령 §40①).
+ * 초과 토지는 비사업용 토지 파트(상가 토지에서 온 몫 포함) 단위로 통산되므로 그 파트의 통산 전후 소득으로 §167의2② 안분을 한다.
+ */
+export function applyMixedIncomeDeduction(args: {
+  resolution: MixedIncomeDeductionResolution;
+  before: { housingIncome: number; nonBizIncome: number };
+  after: { housingIncome: number; nonBizIncome: number };
+  rateParts?: MixedUseRatePart[];
+}): { applied: number; excessLandApplied: number; housingIncome: number; nonBizIncome: number; rateParts?: MixedUseRatePart[] } {
+  const { resolution, before, after, rateParts } = args;
+  const excess = resolution.excessLandIncome ?? 0;
+  const reducibleOnExcess = excess > 0 ? safeMultiplyThenDivide(resolution.reducible, excess, Math.max(0, before.housingIncome) + excess) : 0;
+  const housing = applyHousingIncomeDeduction({
+    reducible: resolution.reducible - reducibleOnExcess, housingBeforeOffset: before.housingIncome, housingAfterOffset: after.housingIncome, rateParts,
+  });
+  const shift = reducibleShiftOf({ loss: before.nonBizIncome - after.nonBizIncome, base: before.nonBizIncome }, reducibleOnExcess);
+  const onExcess = Math.min(Math.max(0, reducibleOnExcess - shift), Math.max(0, after.nonBizIncome));
+  return {
+    applied: housing.applied + onExcess,
+    excessLandApplied: onExcess,
+    housingIncome: housing.housingIncome,
+    nonBizIncome: after.nonBizIncome - onExcess,
+    rateParts: onExcess > 0 ? housing.rateParts?.map((p) => (p.kind === "non_business_land" ? { ...p, income: p.income - onExcess } : p)) : housing.rateParts,
+  };
 }
 
 /**
@@ -109,14 +161,15 @@ export function applyHousingIncomeDeduction(args: {
 
 /** 결과 step — 단건 STEP 4.6과 같은 라벨·산식 문구(`buildIncomeDeductionStep`). 적용 불가여도 사유를 싣는다(조용히 버리지 않는다). */
 export function buildMixedIncomeDeductionStep(
-  resolution: IncomeDeductionResolution,
-  housingIncomeBefore: number,
-  housingIncomeAfter: number,
+  resolution: MixedIncomeDeductionResolution,
+  housingIncome: number,
+  applied: number,
 ): MixedUseStep {
-  const s = buildIncomeDeductionStep(resolution, housingIncomeBefore, housingIncomeAfter);
+  const before = housingIncome + (resolution.excessLandIncome ?? 0);
+  const s = buildIncomeDeductionStep(resolution, before, before - applied);
   return {
     id: "income-deduction-new-housing",
-    title: `${s.label} (주택분)`,
+    title: `${s.label} (${resolution.excessLandIncome ? "주택분·배율 초과 부수토지" : "주택분"})`,
     legalBasis: s.legalBasis,
     values: [{ label: s.formula, value: s.amount, isResult: true }],
   };
