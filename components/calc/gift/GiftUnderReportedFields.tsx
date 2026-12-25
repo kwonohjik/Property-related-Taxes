@@ -12,10 +12,10 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { DONOR_LABELS } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { aggregatedPriorGifts } from "@/lib/calc/gift-reported-filing";
+import { isOnlyAggregationExcluded } from "@/lib/calc/gift-prior-not-used";
 import { isOmittedFromGiftReturn, isPartlyOmittedPriors } from "@/lib/tax-engine/credits/gift-filing-credit";
 import { reportedFilingLawRef } from "@/lib/tax-engine/credits/inheritance-filing-credit";
 import { excludedClassesReportedIssue } from "@/lib/tax-engine/gift-aggregation-excluded-stream";
-import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { FILING_CREDIT_RULING } from "@/lib/tax-engine/legal-codes";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
@@ -24,8 +24,7 @@ export function GiftUnderReportedFields({ form, set }: { form: FormState; set: (
   const items = [...form.giftItems, ...form.stockItems];
   // 합산배제분은 앞 증여와 합산하지 않아 앞 증여를 묻지 않고, §55① 호가 둘 이상이면 신고별로 나눠야 한다.
   // 특례 신고는 요건 미충족이면 일반분이 되므로 칸을 둔다
-  const onlyExcluded =
-    items.length > 0 && items.every((i) => i.isAggregationExcludedGift) && !isNomineeGeneralStreamFiling(items, form.giftDate);
+  const onlyExcluded = isOnlyAggregationExcluded(items, form.giftDate);
   const classIssue = onlyExcluded ? excludedClassesReportedIssue(items) : null;
   const matched = onlyExcluded ? [] : aggregatedPriorGifts(form.priorGifts, form.giftDate, form.donor);
   const setOmitted = (gift: FormState["priorGifts"][number], omitted: boolean) =>

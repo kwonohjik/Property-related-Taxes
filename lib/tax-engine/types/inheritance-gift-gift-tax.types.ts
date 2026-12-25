@@ -363,6 +363,8 @@ export interface GiftTaxResult extends TaxResultMeta {
   netCurrentGiftValue?: number;
   /** 합산 사전증여 중 그때 공제받지 못한 금액 (echo — 동시증여 2-pass 입력) */
   priorUndeductedAmount?: number;
+  /** 이번 증여에 앞 증여와 합산할 재산이 없어 앞 증여를 가산하지 않음(gift-prior-current-stream.ts) — 결과 표시용. 옛 이력은 undefined */
+  priorGiftsNotAggregated?: boolean;
 
   /**
    * 대납 gross-up 상세 (echo — UI 표시 전용, 미적용 시 applied=false).
