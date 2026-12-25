@@ -13,6 +13,7 @@ import type { ExcludedHouse, ExclusionReason } from "@/lib/tax-engine/multi-hous
 import { marriageSubtractionStatusSentences } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
 import type { MarriageSubtractionStatus, MultiHouseSurchargeResult } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer";
 import { CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import { CrisisOriginBarLine } from "@/components/calc/results/surcharge/CrisisOriginBarLine";
 
@@ -77,7 +78,7 @@ export const EXCLUSION_REASON_LABEL = {
   tax_incentive_rental: "조특법 감면 임대주택",
   small_new_house: "소형 신축·미분양 중과배제",
   population_decline_second_home: "인구감소지역 세컨드홈 양도 — 중과배제",
-  low_price_local_house: "지방 3억 이하 주택 양도 — 중과배제",
+  low_price_local_house: "가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택 양도 — 중과배제", // SR1225-133 — 수도권 읍·면도 1호다
   unavoidable_reason_two_house: "2주택 부득이한 사유 (취학·근무·질병)",
   unavoidable_outside_capital: "수도권 밖 부득이한 사유 주택 (§155⑧)",
   low_price_two_house: "2주택 기준시가 1억 이하 소형",
@@ -242,7 +243,7 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge 
       {/* 조정대상지역 표시 */}
       <div className="px-4 py-2 bg-muted/20 text-xs text-muted-foreground">
         양도일 기준 조정대상지역: {detail.isRegulatedAtTransfer ? "해당" : "미해당"}
-        {" — "}소득세법 §104 ②
+        {" — "}{MULTI_HOUSE.SURCHARGE_RATE}{/* SR1225-114 — §104 ②는 보유기간 규정. 조정대상지역 소재는 §104 ⑦ 각 호의 요건 */}
       </div>
     </div>
   );

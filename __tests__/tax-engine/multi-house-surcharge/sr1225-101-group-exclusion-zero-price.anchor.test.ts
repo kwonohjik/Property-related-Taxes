@@ -66,6 +66,6 @@ describe("SR1225-101 10호 그룹 배제 — 기준시가 0원은 미입력", ()
     expect(getGroupExcludeReason(zero, TD)).toBe("일반주택 (배제 불가)");
     const low = { ...house("h1", JEONJU, 200_000_000), regionCriteria: "VALUE" } as unknown as HouseInfo;
     expect(isGroupExcludable(low, TD)).toBe(true);
-    expect(getGroupExcludeReason(low, TD)).toBe("① 지방 저가주택 (3억 이하)");
+    expect(getGroupExcludeReason(low, TD)).toBe("① 가액기준 지역 · 양도 당시 기준시가 3억원 이하" /* SR1225-133 */);
   });
 });

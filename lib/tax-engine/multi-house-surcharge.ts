@@ -402,7 +402,7 @@ function computeMultiHouseSurcharge(
       exclusionReasons: [
         {
           type: "low_price_local_house",
-          detail: `양도 주택이 지방 저가주택(양도 당시 기준시가 ${price.toLocaleString("ko-KR")}, 3억 이하) — 중과 배제 (${selfLowPriceBasis})`,
+          detail: `양도 주택이 가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택(기준시가 ${price.toLocaleString("ko-KR")}) — 중과 배제 (${selfLowPriceBasis})`, // SR1225-133
         },
       ],
       lowPriceSelfBasis: selfLowPriceBasis,
@@ -510,13 +510,13 @@ function computeMultiHouseSurcharge(
     const undecided = input.houses.filter((h) => !excludedIds.has(h.id) && isLowPriceLocalHouseUndecidable(h));
     if (undecided.some((h) => h.id === input.sellingHouseId)) {
       warnings.push(
-        `양도 주택의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(양도 당시 기준시가 3억원 이하 — ${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣고 중과를 판정했습니다`,
+        `양도 주택의 양도 당시 기준시가가 입력되지 않아 가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택(${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣고 중과를 판정했습니다`, // SR1225-133
       );
     }
     const others = undecided.filter((h) => h.id !== input.sellingHouseId).length;
     if (others > 0) {
       warnings.push(
-        `다른 보유 주택 ${others}채의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(3억원 이하 — ${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다`,
+        `다른 보유 주택 ${others}채의 양도 당시 기준시가가 입력되지 않아 가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택(${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다`, // SR1225-133
       );
     }
     // SR1225-48 — 양도 뒤 읍에서 동으로 바뀐 곳(옛 오포읍). 읍이었다면 1호로 빠지는 행(3억원 이하·미입력)만 알린다 — 판정은 그대로(Q-27).
