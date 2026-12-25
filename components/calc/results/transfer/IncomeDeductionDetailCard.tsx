@@ -165,6 +165,8 @@ export function IncomeDeductionDetailCard({ kind, result, calculatedTax, aggrega
   // §98의2 특칙 전용 (감면세액 없음) / §98의4 중과 배제 비대상 (소령 §167의3①5호 비열거)
   const hybridEffect = isHybrid ? (result as UnsoldHybridResult).effectCategory : undefined;
   const isSpecialOnly = hybridEffect === "lthd_rate_special" || hybridEffect === "flat_rate_20";
+  /** §99의2 감면대상기존주택 — 배율 초과 토지를 뺀 §90① 산식 */
+  const reductionFormula = isHybrid ? (result as UnsoldHybridResult).reductionFormula : undefined;
   const isRuralExempt = isHybrid && (result as UnsoldHybridResult).ruralSurtaxExempt;
   const hybridRatePct = isHybrid
     ? Math.round((result as UnsoldHybridResult).taxReductionRate * 100)
@@ -230,7 +232,7 @@ export function IncomeDeductionDetailCard({ kind, result, calculatedTax, aggrega
         {!isSpecialOnly && !aggregatedTaxAmount && !excludedTaxAmount && (
           <div className="border-t border-emerald-200 dark:border-emerald-800/40 pt-1.5 flex items-baseline justify-between">
             <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
-              {isTaxAmountMode ? `감면세액 (산출세액의 ${hybridRatePct}%)` : "과세대상소득금액에서 차감한 양도소득금액"}
+              {isTaxAmountMode ? (reductionFormula ? "감면세액 (배율 초과 토지 제외)" : `감면세액 (산출세액의 ${hybridRatePct}%)`) : "과세대상소득금액에서 차감한 양도소득금액"}
             </span>
             <span className="text-sm font-bold text-emerald-900 dark:text-emerald-100 font-mono tabular-nums">
               {isTaxAmountMode
@@ -256,6 +258,11 @@ export function IncomeDeductionDetailCard({ kind, result, calculatedTax, aggrega
             <p data-testid="hybrid-aggregate-reduction" className="text-caption text-muted-foreground">
               감면세액은 여러 건을 합산한 산출세액으로 다시 계산해 확정합니다 — 합산 결과의 감면세액 참조
             </p>
+          ) : reductionFormula ? (
+            <>
+              <p className="text-caption text-muted-foreground">감면세액 = 산출세액 × (감면 대상 소득 − 기본공제) × 감면율 ÷ 과세표준 (소득세법 §90①)</p>
+              <p data-testid="hybrid-excluded-land-formula" className="text-xs font-mono tabular-nums font-semibold text-emerald-900 dark:text-emerald-200">{reductionFormula}</p>
+            </>
           ) : (
             <>
               <p className="text-caption text-muted-foreground">감면세액 = 산출세액 × 감면율</p>

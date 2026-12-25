@@ -275,6 +275,27 @@ export function limitToEligiblePart(
   };
 }
 
+/** 감면 대상이 자산의 일부인 세액감면(감면율 하나) — 「소득세법」 §90① `산출세액 × (감면소득 − 기본공제) × 감면율 ÷ 과세표준`. 감면 파트의 호가 따로 있으면 호마다 구해 더한다. */
+export function limitHybridTaxReduction(
+  rate: number,
+  limit: { eligibleIncome: number; parcels?: ParcelExpropriationParts["parcels"] },
+  asset: { calculatedTax: number; transferIncome: number; basicDeduction: number; taxBase: number },
+): { amount: number; eligibleIncome: number; formula: string; partWise?: ReductionPartWise } {
+  const { transferIncome, basicDeduction, partWise } = limitToEligiblePart({ part: "split", income: limit.eligibleIncome, clauseBasis: limit.parcels?.clauseBasis }, asset, limit.parcels);
+  const basis = partWise.clauseBasis;
+  const clauseReductions = clauseReductionsOf(basis, rate);
+  if (clauseReductions) partWise.clauseReductions = clauseReductions;
+  const base = basis?.taxBase ?? asset.taxBase;
+  const tax = basis?.calculatedTax ?? asset.calculatedTax;
+  const taxable = Math.min(base, Math.max(0, transferIncome - basicDeduction));
+  const amount = clauseReductions ? clauseReductions.reduce((s, c) => s + c.amount, 0) : base > 0 ? safeMultiplyThenDivide(tax, applyRate(taxable, rate), base) : 0;
+  const won = (n: number) => n.toLocaleString("ko-KR");
+  const formula = clauseReductions
+    ? `${clauseReductions.map((c) => `산출세액 ${won(c.calculatedTax)} × 감면소득 ${won(c.reducibleIncome)} ÷ 과세표준 ${won(c.taxBase)} = ${won(c.amount)}`).join(" + ")} (감면 대상이 속한 세율별 계산)`
+    : `${basis ? "감면 대상이 속한 세율의 " : ""}산출세액 ${won(tax)} × (감면 대상 소득 ${won(transferIncome)} − 기본공제 ${won(basicDeduction)}) × ${Math.floor(rate * 100)}% ÷ 과세표준 ${won(base)} = ${won(amount)}`;
+  return { amount, eligibleIncome: transferIncome, formula, ...(limit.parcels ? { partWise } : {}) };
+}
+
 function pickBondRate(
   rates: { bond: number; bond3y: number; bond5y: number },
   bondHoldingYears: 3 | 5 | null | undefined,
