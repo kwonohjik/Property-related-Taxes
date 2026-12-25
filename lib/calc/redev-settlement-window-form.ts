@@ -4,6 +4,7 @@ import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { calcEffectiveIsRegulatedAtTransfer } from "./effective-regulated-at-acquisition";
 import { companionRegulatedFlags } from "./effective-regulated-at-acquisition";
 import { gracePeriodInScope } from "./grace-period-scope";
+import { householdFactsAssetOf } from "./household-facts-asset";
 import { housingPlusRightsAtTransfer } from "./household-house-count";
 import { parseAmount } from "./number-parse";
 import { landContributedOriginalApt } from "./redev-field-scope";
@@ -28,6 +29,7 @@ export function redevSettlementWindowIssueOfForm(form: TransferFormData, asset: 
     separate: settlementSeparateApplies(asset, form.transferDate),
     isRegulatedArea: cardIsRegulatedAtTransfer(form, asset),
     housePlusRights: housingPlusRightsAtTransfer(form, asset.assetKind),
-    hasGracePeriod: gracePeriodInScope(form) && !!form.gracePeriod,
+    gracePeriod: gracePeriodInScope(form) ? form.gracePeriod : undefined,
+    regionCode: householdFactsAssetOf(form.assets, form.assetSplitMode)?.regionCode || undefined, // ④가 양도 주택 행에 싣는 코드
   });
 }

@@ -87,7 +87,7 @@ describe("SR1225-33 동시신고 — 유예 창 경계 차단", () => {
     expect(straddling.status).toBe(200);
   });
 
-  it("F1-33-10: 조정대상지역이 아니거나, 경과조치(나목 · 다목)를 입력한 신축주택은 막지 않는다", async () => {
+  it("F1-33-10: 조정대상지역이 아니거나, 경과조치(나목 · 다목) 요건을 채운 신축주택은 막지 않는다", async () => {
     const o = await runRedevForm(form("2026-03-02", "2026-07-01", 1, {}, { gracePeriod: GRACE }));
     expect(o.issues).toEqual([]);
     expect(o.status, JSON.stringify(o.json).slice(0, 300)).toBe(200);
@@ -96,6 +96,42 @@ describe("SR1225-33 동시신고 — 유예 창 경계 차단", () => {
     const outside = await runRedevForm(form("2026-03-02", "2026-07-01", 1, { regionCode: "4215010100", addressJibun: "강원특별자치도 강릉시 홍제동 1" }, { isRegulatedArea: false }));
     expect(outside.issues.filter((m) => m.includes(BLOCK))).toEqual([]);
     expect(outside.status).toBe(200);
+  });
+});
+
+/** 경과조치 칸에 값이 있어도 요건을 못 채우면 엔진은 신축주택에 중과를 적용한다. 칸의 존재만으로 차단을 풀면 777,435,000이 나왔다. */
+describe("SR1225-33 · SR1225-34 경과조치 입력은 있지만 요건을 못 채운 동시신고", () => {
+  const PERMIT = { contractDate: "2026-05-20", isLandPermitTarget: true, permitApplicationDate: "2026-05-01", permitGranted: true, depositReceiptConfirmed: true };
+  const unmet: [string, string, J][] = [
+    ["계약일이 2026-05-09 뒤(다목1)", "2026-07-01", { ...GRACE, contractDate: "2026-06-01" }],
+    ["계약금 미확인", "2026-07-01", { ...GRACE, depositReceiptConfirmed: false }],
+    ["계약일부터 4개월 경과", "2026-07-01", { ...GRACE, contractDate: "2026-01-20" }],
+    ["양도일이 절대기한 뒤", "2026-12-01", GRACE],
+    ["허가 대상 여부 미선택", "2026-07-01", { ...GRACE, isLandPermitTarget: undefined }],
+    ["허가 미수령(나목2)", "2026-07-01", { ...PERMIT, permitGranted: false }],
+  ];
+
+  it.each(unmet)("F1-V1: %s — 주택 출자 · 토지 출자 모두 ⑧ 1건 · route 400", async (_l, sale, gracePeriod) => {
+    await expectBlocked(form("2026-03-02", sale, 1, {}, { gracePeriod }));
+    await expectBlocked(form(sale, sale, 1, LAND_SIDE, { gracePeriod }));
+  });
+
+  it("F1-V1b: 나목 요건을 채우면 막지 않고 엔진도 유예한다", async () => {
+    for (const f of [form("2026-03-02", "2026-07-01", 1, {}, { gracePeriod: PERMIT }), form("2026-07-01", "2026-07-01", 1, LAND_SIDE, { gracePeriod: PERMIT })]) {
+      const o = await expectTax(f, 345_210_000);
+      expect(o.result.isSurchargeSuspended).toBe(true);
+    }
+  });
+
+  it("F1-V1c: 함께 양도에서 토지가 첫 자산이어도 ⑧ · ⑫가 양도 주택의 소재지로 판정한다", async () => {
+    const bundled = (gracePeriod: J) => {
+      const f = withBundledLand(form("2026-03-02", "2026-07-01", 1, {}, { gracePeriod }), 1_500_000_000);
+      return { ...f, filingDate: "2026-09-30", assets: [{ ...f.assets[1], regionCode: "4215010100" }, f.assets[0]] };
+    };
+    await expectBlocked(bundled({ ...GRACE, depositReceiptConfirmed: false }));
+    const o = await runRedevForm(bundled(GRACE));
+    expect(o.issues).toEqual([]);
+    expect(o.status, JSON.stringify(o.json).slice(0, 400)).toBe(200);
   });
 });
 

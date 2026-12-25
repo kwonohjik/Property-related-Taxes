@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { rightsOwnedAtTransfer } from "@/lib/calc/household-house-count";
 import { redevSettlementWindowIssue } from "@/lib/calc/redev-settlement-window";
+import type { SettlementWindowGracePeriod } from "@/lib/calc/redev-settlement-window";
 
 type RedevLike = {
   subject?: string;
@@ -23,7 +24,9 @@ interface SettlementWindowData {
   isRegulatedArea: boolean;
   householdHousingCount: number;
   presaleRights?: readonly { acquisitionDate?: string }[];
-  gracePeriod?: unknown;
+  gracePeriod?: SettlementWindowGracePeriod;
+  houses?: readonly { id: string; regionCode?: string }[];
+  sellingHouseId?: string;
   redevelopment?: RedevLike;
   companionAssets?: readonly { assetKind: string; isRegulatedArea?: boolean; redevelopment?: RedevLike }[];
 }
@@ -49,7 +52,8 @@ export function refineRedevSettlementWindow(data: SettlementWindowData, ctx: z.R
       separate: rd.settlementSeparate === true,
       isRegulatedArea,
       housePlusRights: bodyHousePlusRights(data),
-      hasGracePeriod: !!data.gracePeriod,
+      gracePeriod: data.gracePeriod,
+      regionCode: data.houses?.find((h) => h.id === (data.sellingHouseId ?? data.houses![0].id))?.regionCode, // 엔진과 같은 양도 주택 행
     });
     if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...basePath, "redevelopment", "settlementSaleDate"], message });
   };
