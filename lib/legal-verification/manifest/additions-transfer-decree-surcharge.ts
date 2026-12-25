@@ -26,6 +26,17 @@ const SURCHARGE_SUSPENSION_KEYWORDS = [
 
 export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
   {
+    // SR1225-100 — 양도 주택 자체의 배제 근거 §167의3①6호(국가유산주택)·8호(저당권 실행·채권변제 취득 3년). 엔진 `CULTURAL_HERITAGE_6HO`·`MORTGAGE_EXECUTION_8HO`.
+    //   원문 소득세법 시행령(시행 2026.12.3.) §167의3① 실독 2026-12-26.
+    id: "TRANSFER_DECREE.CULTURAL_HERITAGE_6HO_AND_MORTGAGE_8HO_167_3",
+    citation: "소득세법 시행령 §167의3",
+    keywords: [
+      "제155조제6항제1호에 해당하는 국가유산주택",
+      "저당권의 실행으로 인하여 취득하거나 채권변제를 대신하여 취득한 주택으로서 취득일부터 3년이 경과하지 아니한 주택",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // MHS2612-MS-23 — §167의3①4호 장기사원용주택(「제공하는」 현재시제 · 무상제공기간 10년 이상)과 ④ 의무무상기간 충족 전 의제.
     // 엔진 `dutyPeriodPendingReason`·`EMPLOYEE_HOUSING_4HO`. 원문 MST 292131(시행 2026.12.3.) 실독 2026-12-07.
     id: "TRANSFER_DECREE.EMPLOYEE_HOUSING_4HO_AND_DUTY_PENDING_167_3",
