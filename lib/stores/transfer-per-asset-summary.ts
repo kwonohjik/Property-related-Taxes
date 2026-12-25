@@ -296,6 +296,8 @@ export function computeTransferPerAssetSummary(
     // 청산금 **수령** 동시신고는 신고 단위가 두 개의 양도다 — 사이드바 양도가액도 신고서 합계와
     // 같은 값을 말해야 한다(그러지 않으면 「양도가 = 취득가 + 경비 + 차익」이 사이드바에서 깨진다).
     if (redevResultTotals) salePrice = redevResultTotals.transferPrice;
+    // 함께 양도는 결과가 단건 모양이 아니다 — 재개발 자산의 신고 단위 양도가액(청산금 수령분 포함)은 자산별 echo가 갖는다(신고서와 같은 값).
+    else if (bundledProperty?.redevelopmentDetail) salePrice = bundledProperty.transferPrice;
 
     // ── 취득가액 ──
     const acqSource = directAcqRaw(a);
