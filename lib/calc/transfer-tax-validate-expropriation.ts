@@ -145,7 +145,7 @@ export function validateExprValuationAsset(
       return fieldError("standardPriceAtTransfer", `${label}: 양도시 기준시가가 「양도시 ㎡당 공시지가 × 면적」(${multiplyByArea(perSqm, round2(area)).toLocaleString("ko-KR")})과 다릅니다 — 같은 값으로 맞추세요.`);
   }
   if (!parseAmount(asset.compensationPerSqm))
-    return fieldError("compensationPerSqm", `${label}: 공익수용 환산 특례 — 보상가액(원/㎡)을 입력하세요.`);
+    return fieldError("compensationPerSqm", `${label}: 공익수용 환산 특례 — ${asset.assetKind === "building" ? "토지분 보상가액" : "보상가액"}(원/㎡)을 입력하세요.`);
   if (!parseAmount(asset.compensationBasisStdPrice))
     return fieldError("compensationBasisStdPrice", `${label}: 공익수용 환산 특례 — 보상산정 기초 기준시가(원/㎡)를 입력하세요.`);
   return null;

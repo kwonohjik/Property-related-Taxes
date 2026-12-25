@@ -27,7 +27,6 @@ import { LandBuildingSaleSplitSection } from "./LandBuildingSaleSplitSection";
 import { TransferStdPriceCard } from "./TransferStdPriceCards";
 import { donorBuiltApplicable, donorBuiltNeedsHousingSplit } from "@/lib/calc/donor-built-scope";
 import { donorBuiltBuildingBase } from "@/lib/calc/donor-built-scope";
-import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { donorBuiltPartApplicable } from "@/lib/calc/donor-built-part-scope";
 import { donorBuiltBgApplicable } from "@/lib/calc/donor-built-bg-scope";
 import { donorBuiltGbApplicable, gbBuildingCarryoverForm } from "@/lib/calc/donor-built-gb-scope";
@@ -96,10 +95,9 @@ export function CarryoverDonorBuiltSection({ mode = "whole", bgBundled = false, 
   // 건물 파트·일반건물은 기준시가가 이미 토지·건물로 나뉘어 있다. 부담부증여 일체 주택은 §159 스텝의 건물 자리가 주택 전체(토지 포함)라
   // **신축이면** 건물분 안분 입력을 받는다(V-7 · ④ `bgDonorBuiltNeedsHousing`·⑧과 같은 조건 — 증축은 증축 부분 기준이 따로 있다).
   const isExtension = c.donorBuiltType === "extension";
-  const housing = !part && !gb && donorBuiltNeedsHousingSplit(asset, { transferDate, isNonPrimary: isNonPrimaryAsset }) && (!bg || c.donorBuiltType === "new");
-  // 「건물(토지 제외)」 신축 — 기준시가 = 토지분 + 건물분이라 같은 칸으로 건물분만 기준으로 한다(PR-2 · Q-4 a). 영 §164⑨1호가 엔진에 닿는 자산(④가 보상액을 싣는다)은 칸 없이 고지만(종전 기준 · 리뷰 반영 §15.7).
-  const buildingBase = !part && !gb && !bg ? donorBuiltBuildingBase(asset, { transferDate, isNonPrimary: isNonPrimaryAsset }) : undefined;
-  const building = buildingBase === "split";
+  const housing = !part && !gb && donorBuiltNeedsHousingSplit(asset) && (!bg || c.donorBuiltType === "new");
+  // 「건물(토지 제외)」 신축 — 기준시가 = 토지분 + 건물분이라 같은 칸으로 건물분만 기준으로 한다(PR-2 · Q-4 a).
+  const building = !part && !gb && !bg && donorBuiltBuildingBase(asset);
 
   return (
     <ToggleCard
@@ -174,15 +172,6 @@ export function CarryoverDonorBuiltSection({ mode = "whole", bgBundled = false, 
               </FieldCard>
             )}
           </>
-        )}
-
-        {buildingBase === "expropriation_excluded" && (
-          <ToneCard tone="amber" title="가산세 기준에서 토지분을 나누지 않습니다">
-            <p className="text-xs text-muted-foreground" data-testid="donor-built-building-sec164-9-1-excluded">
-              공익수용 특례({TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})로 양도 당시 기준시가를 ㎡당 단가로 정하는 경우, 그 금액을 토지분·건물분으로 나누는 규칙을
-              확인하지 못해 {TRANSFER.BUILDING_PENALTY} 가산세 기준은 증여자 기준 환산취득가액 전체(토지분 포함)입니다 — 확인 필요.
-            </p>
-          </ToneCard>
         )}
 
         {housing && (
