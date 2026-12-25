@@ -62,6 +62,7 @@ import { EXCESS_LAND_INCLUDED_IDS } from "./transfer-reductions/excess-land-scop
 import { reducibleShiftOf } from "./reducible-loss-share-core";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { MIXED_INCOME_DEDUCTION_COMPUTED_IDS, mixedHighValueJudgmentPrice } from "./transfer-tax-mixed-use-reduction-surcharge";
+import { isHousingRatePart } from "./transfer-tax-mixed-use-clause2";
 import type { MixedUseRatePart } from "./transfer-tax-mixed-use-totals";
 import type { MixedUseHousingPart, MixedUseNonBusinessLandPart } from "./types/transfer-mixed-use.types";
 import type { MixedUseApportionment, MixedUseAssetInput, MixedUseStep } from "./types/transfer-mixed-use.types";
@@ -156,8 +157,22 @@ export function applyHousingIncomeDeduction(args: {
   return {
     applied,
     housingIncome: housingAfterOffset - applied,
-    rateParts: rateParts?.map((p) => (p.kind === "housing" ? { ...p, income: p.income - applied } : p)),
+    rateParts: rateParts && deductFromHousingParts(rateParts, applied),
   };
+}
+
+/** 주택분 파트에서 차감액을 한 번만 뺀다 — 토지·건물로 갈렸으면(SR1225-23) 소득 비율로 나누고 나머지는 마지막 파트가 받는다. */
+function deductFromHousingParts(rateParts: MixedUseRatePart[], applied: number): MixedUseRatePart[] {
+  let leftIncome = rateParts.reduce((s, p) => s + (isHousingRatePart(p.kind) ? Math.max(0, p.income) : 0), 0);
+  let left = applied;
+  return rateParts.map((p) => {
+    if (!isHousingRatePart(p.kind)) return p;
+    const own = Math.max(0, p.income);
+    const take = own === leftIncome ? left : safeMultiplyThenDivide(left, own, leftIncome);
+    leftIncome -= own;
+    left -= take;
+    return { ...p, income: p.income - take };
+  });
 }
 
 /** 결과 step — 단건 STEP 4.6과 같은 라벨·산식 문구(`buildIncomeDeductionStep`). 적용 불가여도 사유를 싣는다(조용히 버리지 않는다). */

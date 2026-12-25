@@ -510,10 +510,13 @@ export function buildMixedUsePartCards(
   ];
 
   /**
-   * 「소득세법」 §104①2호 괄호 — 주택과 그 부수토지는 **늦은 취득일 하나**로 세율을 판정한다(조심 2024인3140).
-   * 주택 카드는 장특을 파트별로 계산하려고 취득일을 따로 가지므로, 세율 기산일만 주택 카드들의 §104② 기산일 중
-   * 늦은 날로 맞춘다 — 단건 겸용 `rateParts` 주택분(`Math.min` 보유연수)과 같은 규칙. 종전엔 카드마다 자기 취득일로
-   * 판정해 토지 2015·건물 2023-09 매매에서 토지 카드가 누진(정답 70%)이었다. §154③ 본문으로 주택이 된 상가 카드는 같은 토지·건물
+   * 「소득세법」 §104①2호 괄호 — 토지를 **먼저** 산 겸용은 주택을 취득하기 전의 토지 보유기간을 세지 않는다(조심 2024인3140 — 토지를 먼저 산
+   * 사안이다). 주택 카드는 장특을 파트별로 계산하려고 취득일을 따로 가지므로, 세율 기산일만 주택 카드들의 §104② 기산일 중
+   * 늦은 날로 맞춘다 — 단건 겸용 `rateParts`와 같은 규칙. 종전엔 카드마다 자기 취득일로 판정해 토지 2015·건물 2023-09 매매에서
+   * 토지 카드가 누진(정답 70%)이었다.
+   * SR1225-23(결정 Q-11) — 토지를 **나중에** 사 토지에만 단기세율이 걸리면 건물 카드에는 싣지 않는다(건물은 건물 취득일부터 센다). 위 심판례는
+   * 토지의 짧은 보유기간을 건물로 옮기는 근거가 아니다. 가를지는 서브엔진이 정한 echo(`housingRatePartsSplit`)를 읽는다 — 여기서 다시 판정하지 않는다.
+   * §154③ 본문으로 주택이 된 상가 카드는 같은 토지·건물
    * 날짜라 최댓값을 바꾸지 않고, 그 카드에는 이 날짜를 싣지 않는다(아래 `nonHousingForRate`).
    */
   const housingDates = cards
@@ -581,7 +584,9 @@ export function buildMixedUsePartCards(
     const laterStart =
       c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingLand}#`) && buildingStart > resolveBaseHoldingStartDate(c);
     const exemptionStart = laterStart ? { exemptionHoldingStartDate: buildingStart } : {};
-    return { ...c, ...rateBasis, ...rental97Card(c, true), ...exemptionStart, ...laterLandOwnStart(c) };
+    // SR1225-23 — 서브엔진이 토지·건물 세율을 갈랐으면 건물 카드는 건물 취득일부터 센다.
+    const cardRateBasis = r.housingRatePartsSplit && c === buildingCard ? {} : rateBasis;
+    return { ...c, ...cardRateBasis, ...rental97Card(c, true), ...exemptionStart, ...laterLandOwnStart(c) };
   });
 }
 

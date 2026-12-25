@@ -37,6 +37,7 @@ import type { TransferReductionId } from "./transfer-reductions/types";
 import type { TransferReduction, TransferTaxInput } from "./types/transfer.types";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { TransferReductionDetailSource } from "./types/transfer-result.types";
+import { isHousingRatePart } from "./transfer-tax-mixed-use-clause2";
 import { evaluateMixedClause2, offsetMixedPartLosses, type MixedUseRatePart } from "./transfer-tax-mixed-use-clause2";
 import { calcLongTermRate, type ExcessLandResult } from "./transfer-tax-mixed-use-helpers";
 import type {
@@ -146,7 +147,7 @@ export function buildTotalTax(
     rateParts = offset.parts;
     const sumOf = (kinds: MixedUseRatePart["kind"][]) =>
       rateParts!.filter((p) => kinds.includes(p.kind)).reduce((a, p) => a + p.income, 0);
-    housingIncome = sumOf(["housing"]);
+    housingIncome = sumOf(["housing", "housing_land", "housing_building"]);
     commercialIncome = sumOf(["commercial_land", "commercial_building"]);
     nonBizIncome = sumOf(["non_business_land"]);
   }
@@ -162,12 +163,15 @@ export function buildTotalTax(
   // §103① 단서 초과분 — 주택분에서 먼저 떼어 낸 뒤 나머지(일반 공제 · 세율 비교)를 종전대로 한다. 일반 공제는 주택이 아닌 부분에서 먼저 빠진 것으로 본다.
   const { longResidenceBasic, excludedLandIncome } = mixedLongResidenceExcess(isUnregistered ? undefined : longResidence, { rawHousingIncome: inputs.housingIncome, housingIncome, otherIncome: commercialIncome + nonBizIncome, basicDeduction: BASIC_DEDUCTION });
   if (longResidenceBasic > 0) {
+    // SR1225-23 — 주택분이 토지·건물로 갈렸으면 건물부터 뺀다. 갈리는 것은 보유 2년 미만인 나중 취득 토지라 비과세 보유요건 밖이다(`mixedExcludedLandIncome`).
     let left = longResidenceBasic;
-    rateParts = rateParts?.map((p) => {
-      const take = p.kind === "housing" ? Math.min(left, Math.max(0, p.income)) : 0;
-      left -= take;
-      return take > 0 ? { ...p, income: p.income - take } : p;
-    });
+    for (const kind of ["housing", "housing_building", "housing_land"] as const) {
+      rateParts = rateParts?.map((p) => {
+        const take = p.kind === kind ? Math.min(left, Math.max(0, p.income)) : 0;
+        left -= take;
+        return take > 0 ? { ...p, income: p.income - take } : p;
+      });
+    }
     housingIncome -= longResidenceBasic;
   }
   const aggregateIncome = Math.max(0, housingIncome + commercialIncome + nonBizIncome);
@@ -210,7 +214,7 @@ export function buildTotalTax(
   // 갖지만 그것은 §104①8호로 근거 조문이 달라, 섞으면 결과 카드가 「다주택 중과 10%p」로
   // 오표시한다.
   const housingSurchargeAddon = rateParts?.find(
-    (p) => p.kind === "housing" && (p.surchargeAddon ?? 0) > 0,
+    (p) => isHousingRatePart(p.kind) && (p.surchargeAddon ?? 0) > 0,
   )?.surchargeAddon;
   // §104①10호 70% 단일세율 — 보유기간·비사업용 여부와 무관한 **최우선** 분기다.
   const unregisteredTax = isUnregistered ? applyRate(taxBase, 0.7) : null;

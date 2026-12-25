@@ -39,6 +39,8 @@ interface Props {
 
 const PART_LABEL = {
   housing: "주택부분",
+  housing_land: "주택 토지", // SR1225-23 — 토지를 나중에 취득해 세율이 갈린 경우
+  housing_building: "주택 건물",
   commercial_land: "상가 부수토지",
   commercial_building: "상가 건물",
   non_business_land: "비사업용토지(배율·기준면적 초과)",

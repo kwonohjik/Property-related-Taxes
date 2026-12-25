@@ -49,14 +49,16 @@ export function fillMixedRateCodeCells(
         })
       : undefined;
   const find = (k: MixedUsePartRateClause["kind"]) => parts.find((p) => p.kind === k);
-  const housing = codeOf(find("housing"), "housing");
+  // SR1225-23 — 토지를 나중에 취득해 주택분 세율이 갈렸으면 열마다 자기 파트의 호를 적는다.
+  const housingLand = codeOf(find("housing_land") ?? find("housing"), "housing");
+  const housingBuilding = codeOf(find("housing_building") ?? find("housing"), "housing");
   const commercialLand = codeOf(find("commercial_land"), undefined);
   const commercialBuilding = codeOf(find("commercial_building"), undefined);
   const nblPart = find("non_business_land");
   const nbl = nblPart ? codeOf(nblPart, "land") : undefined;
   // 자기 파트 몫과 배율 초과 몫이 한 열에 섞였을 때 — 두 코드가 같을 때만 적는다.
   const merge = (own: string | undefined) => (!nblPart || own === nbl ? own : undefined);
-  const ownCode: Record<(typeof cols)[number], string | undefined> = { housingLand: housing, housingBuilding: housing, commercialLand, commercialBuilding };
+  const ownCode: Record<(typeof cols)[number], string | undefined> = { housingLand, housingBuilding, commercialLand, commercialBuilding };
   const byCol = {} as Record<(typeof cols)[number], string | undefined>;
   const taxedCols = cols.filter((c) => taxable[c].own !== 0 || taxable[c].nb !== 0);
   for (const c of cols) {

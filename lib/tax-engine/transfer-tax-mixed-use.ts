@@ -30,6 +30,7 @@ import {
   mixedReductionSurchargeExclusionNotice,
 } from "./transfer-tax-mixed-use-reduction-surcharge";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
+import { MIXED_LATER_LAND_RATE_NOTICE } from "./transfer-tax-mixed-use-rate-parts";
 import { buildMixedRateParts, mixedRateYears, mixedSurchargeAddons } from "./transfer-tax-mixed-use-rate-parts";
 import { surchargeClause } from "./transfer-tax-rate-clause";
 import type { SurchargeRateClause } from "./transfer-tax-rate-clause";
@@ -525,11 +526,10 @@ function calcMixedUseCore(
   }
 
   // STEP 9: 합산 세액
-  // §104①2·3호 단기세율 판정용 파트 — 주택분(주택+부수토지 **일체**, §104①2호 괄호) 1개 +
+  // §104①2·3호 단기세율 판정용 파트 — 주택분(주택+부수토지, §104①2호 괄호) 1개(토지를 나중에 취득해 세율이 갈리면 토지·건물 2개) +
   // 상가 토지·건물 각 1개. 상가는 §94①1호상 토지·건물이 별개 자산이라 보유기간이 따로 간다.
   //
-  // 주택분 기산은 **토지·건물 중 늦은 취득**(= 짧은 보유)이다 — 부수토지를 나중에 취득하면
-  // 그 시점부터가 「주택과 그 부수토지」의 보유기간이다(선행 계획서 G-3 `max(취득일)` 규칙과 동일).
+  // 주택분 기산은 건물 취득일이다. 부수토지는 토지·건물 중 **늦은 취득일**부터 센다 — 토지를 나중에 취득했으면 단기세율은 토지에만 걸린다(SR1225-23).
   const { landInherited, landRateYears, buildingRateYears } = mixedRateYears(asset, transferDate);
   const { surchargeAddon, localSurchargeAddon } = mixedSurchargeAddons(surchargeApplication, transferDate);
 
@@ -550,11 +550,16 @@ function calcMixedUseCore(
   if (landPriorNotice) warnings.push(landPriorNotice);
   const rateParts = buildMixedRateParts({
     housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart,
-    landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon,
+    landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon, brackets, isUnregistered,
     housingBasicRateOnly: unsold982Detail?.isEligible === true, // 조특법 §98의2①2호
     // 신고서 ③ — 중과 호는 주택 수 판정이 정한다(가산율은 시기마다 2주택·3주택 값이 달라 호를 못 가른다)
     ...(surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none" ? { surchargeClause: surchargeClause(surchargeApplication.effectiveSurchargeType) as SurchargeRateClause, surchargeRelief: surchargeApplication.reliefHouse === "yes" } : {}),
   });
+  const housingRatePartsSplit = rateParts?.some((p) => p.kind === "housing_land") === true;
+  if (housingRatePartsSplit) {
+    warnings.push(MIXED_LATER_LAND_RATE_NOTICE);
+    lthdSpecialNotices.push(MIXED_LATER_LAND_RATE_NOTICE); // 함께 양도 카드가 같은 배열로 받는다
+  }
   // §103① — 연 한도에서 같은 해 다른 양도에 쓴 공제를 뺀 나머지만 공제한다(단건 `calcBasicDeduction`과 같은 규칙).
   const priorBasicDeduction = asset.annualBasicDeductionUsed ?? 0;
   const longResidence = judgeMixedLongResidence({
@@ -650,6 +655,7 @@ function calcMixedUseCore(
     // 함께 양도 파트 카드는 서브엔진 `warnings`를 버린다 — ⑳·0061 고지를 판정 뒤 문형 그대로 넘긴다(D-72).
     ...(rentalResidence ? { rentalResidenceNotices: [...rentalResidence.notices, ...(mergeRentalNotice ? [mergeRentalNotice] : [])] } : {}),
     ...(lthdSpecialNotices.length > 0 ? { lthdSpecialNotices } : {}),
+    ...(housingRatePartsSplit ? { housingRatePartsSplit } : {}),
     commercialPart,
     nonBusinessLandPart,
     total,

@@ -7,6 +7,7 @@ import { applyRate, calculateProgressiveTax } from "./tax-utils";
 import { compareWithClause1 } from "./transfer-tax-rate-calc";
 import { offsetLossesCore } from "./loss-offset-core";
 import type { SurchargeRateClause } from "./transfer-tax-rate-clause";
+import type { MixedUseRatePartKind } from "./types/transfer-mixed-use.types";
 import type { MixedUseTotalTax } from "./types/transfer-mixed-use.types";
 import type { TaxBracket } from "./types";
 
@@ -22,8 +23,12 @@ function shortTermRate(holdingYears: number, isHousing: boolean): number | null 
   return null;
 }
 
+/** 주택분 파트인가 — 가르기 전(`housing`)과 가른 뒤(`housing_land` · `housing_building`)를 함께 본다. */
+export const isHousingRatePart = (kind: MixedUseRatePartKind): boolean =>
+  kind === "housing" || kind === "housing_land" || kind === "housing_building";
+
 /**
- * §104⑤ 비교과세용 파트 — 겸용주택의 주택분·상가토지분·상가건물분.
+ * §104⑤ 비교과세용 파트 — 겸용주택의 주택분(SR1225-23 — 토지·건물로 갈릴 수 있다)·상가토지분·상가건물분.
  * 세율 기산 연수는 caller가 산정해 넣는다(재도출 금지).
  */
 export interface MixedUseRatePart {
@@ -33,7 +38,7 @@ export interface MixedUseRatePart {
    * 구분되는 경우에는 **각각을 별개의 자산으로 보아** 양도소득 산출세액을 계산한다"고 정한다
    * (2018.1.1. 이후 양도분 — 대법원 2014.10.30. 2012두15371 취지 반영).
    */
-  kind: "housing" | "commercial_land" | "commercial_building" | "non_business_land";
+  kind: MixedUseRatePartKind;
   income: number;
   holdingYears: number;
   /**
@@ -59,7 +64,7 @@ export interface MixedUseRatePart {
  */
 function mixedPartRateKey(p: MixedUseRatePart, brackets: TaxBracket[]): string {
   const base = Math.max(0, p.income);
-  const st = shortTermRate(p.holdingYears, p.kind === "housing");
+  const st = shortTermRate(p.holdingYears, isHousingRatePart(p.kind));
   const addon = p.surchargeAddon ?? 0;
   const progressive = calculateProgressiveTax(base, brackets);
   // §104⑧ 완화 주택은 2027년 3주택 +10%p처럼 비사업용 토지와 가산율이 같을 수 있다 — 호가 다르면 표도 다르다(`loss-offset-rate-key.ts` 규약 1).
@@ -73,6 +78,23 @@ function mixedPartRateKey(p: MixedUseRatePart, brackets: TaxBracket[]): string {
   }
   if (st === null) return "prog:0";
   return progressive > applyRate(base, st) ? "prog:0" : `rate:${st}`;
+}
+
+/**
+ * SR1225-23 — 주택 토지 · 건물을 세율 파트 둘로 가를 것인가. 일반 주택의 토지·건물 분리 취득(`prepareSplitParts` 게이트 7)과 같은 규칙이다:
+ * 확정 세율(단기세율 · 누진 구간 + 가산율)이 같으면 가르지 않는다. 단기세율 구간이 같으면 해당 호 집합이 같아 §104⑤2호에서 다시 합산되므로
+ * 역시 가르지 않는다. 주택분 소득 합이 0 이하이면 나눌 세액이 없다.
+ */
+export function shouldSplitHousingRateParts(land: MixedUseRatePart, building: MixedUseRatePart, brackets: TaxBracket[]): boolean {
+  if (land.income + building.income <= 0) return false;
+  if (shortTermRate(land.holdingYears, true) === shortTermRate(building.holdingYears, true)) return false;
+  const fixedRate = (p: MixedUseRatePart) => {
+    const key = mixedPartRateKey(p, brackets);
+    if (key.startsWith("rate:")) return key;
+    const base = Math.max(0, p.income);
+    return `${key}:${(brackets.find((b) => base <= (b.max ?? Infinity)) ?? brackets[brackets.length - 1]).rate}`;
+  };
+  return fixedRate(land) !== fixedRate(building);
 }
 
 /**
@@ -96,7 +118,7 @@ export function evaluateMixedClause2(
   { taxBase, aggregateIncome, basicDeduction }: { taxBase: number; aggregateIncome: number; basicDeduction: number },
 ) {
   if (!rateParts || rateParts.length === 0 || taxBase <= 0) return null;
-  const rates = rateParts.map((p) => shortTermRate(p.holdingYears, p.kind === "housing"));
+  const rates = rateParts.map((p) => shortTermRate(p.holdingYears, isHousingRatePart(p.kind)));
   const addonOf = (i: number) => rateParts[i].surchargeAddon ?? 0;
   // 전 파트가 2년 이상이고 중과도 없으면 §55① 누진 하나뿐 — 1호와 같아지므로 진입 의미가 없다.
   if (rates.every((r) => r === null) && rateParts.every((_, i) => addonOf(i) === 0)) return null;
@@ -126,7 +148,7 @@ export function evaluateMixedClause2(
   //   · 같은 단기세율 호(1호 + 2·3호 같은 세율 — 예: 1~2년 상가 토지 · 건물 40%) → 과세표준을 **합산한 뒤** §104① 후단(누진과 큰 것).
   //     합산된 자산이 둘 이상의 호에 해당하면 합산액에 호별 세율을 적용해 큰 것을 취하는 것이 §104⑤2호 단서다
   //     (2019.1.1. 이후 양도분 — 겸용 경로는 2022.1.1. 이후 양도만 계산한다. 교재 사례2 · D-11/P9 — 「별도로 비교하는 것이 아니라 합산한 금액에 대해」).
-  //   · 중과(§104⑦) · 비사업용(§104①8호) 파트는 호가 달라 단독이다(겸용에 각 하나뿐).
+  //   · 중과(§104⑦) · 비사업용(§104①8호) 파트는 호가 달라 단독이다(겸용에 각 하나뿐 — 주택분을 토지·건물로 가른 경우도 단기세율 구간이 달라 해당 호 집합이 다르다).
   //
   //   🔁 2026-08-13 F20 구현은 단기 파트를 파트마다 후단 비교했다(「버킷 합계에 MAX를 씌우면 과다과세」) — 위 예규와 어긋나
   //      리뷰 F20이 지적한 과소(주택 10억 · 상가 토지 12억 · 상가 건물 8억 · 1.5년: 34,060,000)가 그대로 남았다. 계획서 p3 §9.1 Q-R1(2026-10-20 사용자 결정).
@@ -196,7 +218,7 @@ export function evaluateMixedClause2(
   return best;
 }
 
-/** 0..n-1의 모든 순열(n ≤ 4 — 겸용 파트는 주택·상가 토지·상가 건물·배율 초과분뿐이다). */
+/** 0..n-1의 모든 순열(n ≤ 5 — 겸용 파트는 주택(토지·건물로 갈리면 둘)·상가 토지·상가 건물·배율 초과분뿐이다). */
 function permutationsOf(n: number): number[][] {
   if (n <= 1) return [Array.from({ length: n }, (_, i) => i)];
   const out: number[][] = [];

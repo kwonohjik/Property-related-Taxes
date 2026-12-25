@@ -87,9 +87,10 @@ describe("겸용주택 1세대1주택 — 나중 취득 부수토지 보유요�
     const r = calc(2_500_000_000, TD, asset(), rates);
     // 토지 191,968,422 전액 + 건물 251,118,947 안분분
     expect(r.housingPart.proratedTaxableGain).toBe(259_870_985);
+    // SR1225-23 — 단기세율 70%는 토지분에만(종전 주택분 전체 70% · 241,282,198). 토지 189,468,422 × 70% + 상가 토지 127,978,948 × 50% + 건물 두 파트 111,192,054 누진
     // 장특은 건물 안분분에만(토지 보유 8개월 → 0)
     expect(r.housingPart.longTermDeductionAmount).toBe(16_296_615);
-    expect(r.total.determinedTax).toBe(241_282_198);
+    expect(r.total.determinedTax).toBe(220_094_587);
   });
 
   it("§154③ 단서(상가 ≥ 주택) → 주택 토지분만 추가 과세 (종전 33,523,028)", () => {
@@ -98,9 +99,9 @@ describe("겸용주택 1세대1주택 — 나중 취득 부수토지 보유요�
     expect(r.total.determinedTax).toBe(63_836_361);
   });
 
-  it("부정 짝: 1세대1주택 비과세 요건 미충족 → 원래 전액 과세라 불변", () => {
+  it("부정 짝: 1세대1주택 비과세 요건 미충족 → 원래 전액 과세라 비과세 제외가 닿지 않는다(세율은 SR1225-23 — 종전 140,299,972)", () => {
     const r = calc(1_000_000_000, TD, asset({ isOneHouseExempt: false }), rates);
-    expect(r.total.determinedTax).toBe(140_299_972);
+    expect(r.total.determinedTax).toBe(98_646_691);
     expect(r.warnings.some((w) => w.includes(LATER_NOTICE))).toBe(false);
   });
 });

@@ -5,10 +5,13 @@
  */
 import { LOCAL_NON_BUSINESS_ADDON_RATE, resolveLocalSurchargeAddonRate } from "./data/local-surcharge-rate-history";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
+import { TRANSFER } from "./legal-codes";
 import { calculateHoldingPeriod } from "./tax-utils";
 import type { MixedUseAssetInput } from "./types/transfer-mixed-use.types";
 import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { MixedUseRatePart } from "./transfer-tax-mixed-use-totals";
+import { shouldSplitHousingRateParts } from "./transfer-tax-mixed-use-clause2";
+import type { TaxBracket } from "./types";
 import type { SurchargeRateClause } from "./transfer-tax-rate-clause";
 import type { HousingGainSplit } from "./transfer-tax-mixed-use-housing";
 import type { CommercialGainSplit } from "./transfer-tax-mixed-use-commercial";
@@ -33,9 +36,13 @@ export function buildMixedRateParts(args: {
   surchargeRelief?: boolean;
   /** 조특법 §98의2①2호 — 주택분에 「소득세법」 §104①1호 세율을 적용한다(단기세율 배제 · 단건 `suppressShortTermRate`와 같은 뜻) */
   housingBasicRateOnly?: boolean;
+  /** §55① 누진세율표 — 주택분을 토지·건물로 가를지 판정한다(SR1225-23) */
+  brackets: TaxBracket[];
+  /** 미등기(§104①10호 70% 단일세율)는 보유기간으로 세율이 갈리지 않는다 — 주택분을 가르지 않는다 */
+  isUnregistered: boolean;
 }): MixedUseRatePart[] | undefined {
   const { housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart } = args;
-  const { landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon, surchargeClause, surchargeRelief } = args;
+  const { landRateYears, buildingRateYears } = args;
   const commercialLandIncome = commercialPart.landIncomeAmount;
   const commercialBuildingIncome = commercialPart.buildingIncomeAmount;
   return commercialLandIncome !== undefined &&
@@ -43,20 +50,7 @@ export function buildMixedRateParts(args: {
     // 불변식 — 파트 합이 자산 소득금액과 어긋나면(음수 차익 clamp 등) 진입하지 않는다.
     commercialLandIncome + commercialBuildingIncome === commercialPart.incomeAmount
     ? [
-        {
-          kind: "housing" as const,
-          income: housingPart.incomeAmount,
-          // 단기세율(§104①2·3호)은 2년 미만에만 걸린다 — 배제 대상이면 하한을 2년으로 둔다
-          holdingYears: Math.max(
-            args.housingBasicRateOnly ? 2 : 0,
-            Math.min(
-              landRateYears(housingGainSplit.landHoldingYears),
-              buildingRateYears(housingGainSplit.buildingHoldingYears),
-            ),
-          ),
-          // §104⑦ — 상가 파트에는 붙이지 않는다(대상이 「주택+딸린 토지」).
-          ...(surchargeAddon !== undefined ? { surchargeAddon, localSurchargeAddon, ...(surchargeClause ? { surchargeClause } : {}), ...(surchargeRelief ? { surchargeRelief } : {}) } : {}),
-        },
+        ...housingRateParts(args),
         {
           kind: "commercial_land" as const,
           income: commercialLandIncome,
@@ -84,6 +78,35 @@ export function buildMixedRateParts(args: {
           : []),
       ]
     : undefined;
+}
+
+/** SR1225-23 — 나중에 취득한 토지에만 단기세율을 적용했다는 고지(겸용에 대한 정면 해석 미확인). 단건 · 함께 양도가 같은 문장을 쓴다. */
+export const MIXED_LATER_LAND_RATE_NOTICE =
+  "겸용주택의 주택 부수토지를 건물보다 나중에 취득하여 토지와 건물의 세율 보유기간을 각각 셌습니다 — " +
+  `단기세율(${TRANSFER.TAX_RATE_SHORT_1Y_TO_2Y} · ${TRANSFER.TAX_RATE_SHORT_UNDER_1Y}) 해당 여부를 토지는 토지 취득일부터, 건물은 건물 취득일부터 판정했습니다. ` +
+  "겸용주택에 대한 정면 해석은 확인하지 못했습니다 — 확인 필요";
+
+/**
+ * 주택분 세율 파트 — 보통 하나다(「소득세법」 §104①2호 괄호 — 주택과 이에 딸린 토지).
+ *
+ * SR1225-23(결정 Q-11) — 토지를 건물보다 나중에 취득했으면 단기세율은 토지에만 걸리고 건물은 건물 취득일부터 센다. 토지를 먼저 취득했으면
+ * 주택을 취득하기 전의 토지 보유기간은 세지 않으므로(조심 2024인3140) 토지도 건물 연수를 쓴다 — 그때는 두 연수가 같아 갈리지 않는다.
+ * 파트 소득은 장특까지 뺀 파트 echo(`partLthd`)에서 읽는다. 그 합이 주택분 소득금액과 어긋나면 가르지 않는다.
+ */
+function housingRateParts(args: Parameters<typeof buildMixedRateParts>[0]): MixedUseRatePart[] {
+  const { housingPart, housingGainSplit, surchargeAddon, localSurchargeAddon, surchargeClause, surchargeRelief } = args;
+  // 단기세율(§104①2·3호)은 2년 미만에만 걸린다 — 배제 대상이면 하한을 2년으로 둔다
+  const floorYears = args.housingBasicRateOnly ? 2 : 0;
+  const buildingYears = Math.max(floorYears, args.buildingRateYears(housingGainSplit.buildingHoldingYears));
+  const landYears = Math.min(Math.max(floorYears, args.landRateYears(housingGainSplit.landHoldingYears)), buildingYears);
+  // §104⑦ — 상가 파트에는 붙이지 않는다(대상이 「주택+딸린 토지」).
+  const surcharge = surchargeAddon !== undefined ? { surchargeAddon, localSurchargeAddon, ...(surchargeClause ? { surchargeClause } : {}), ...(surchargeRelief ? { surchargeRelief } : {}) } : {};
+  const whole: MixedUseRatePart = { kind: "housing", income: housingPart.incomeAmount, holdingYears: landYears, ...surcharge };
+  const p = housingPart.partLthd;
+  if (!p || args.isUnregistered) return [whole];
+  const land: MixedUseRatePart = { kind: "housing_land", income: p.land.taxableGain - p.land.longTermDeduction, holdingYears: landYears, ...surcharge };
+  const building: MixedUseRatePart = { kind: "housing_building", income: p.building.taxableGain - p.building.longTermDeduction, holdingYears: buildingYears, ...surcharge };
+  return land.income + building.income === whole.income && shouldSplitHousingRateParts(land, building, args.brackets) ? [land, building] : [whole];
 }
 
 /** 파트별 세율 판정 연수 — 장특 보유연수를 받아 §104② 기산으로 바꾼다. `landInherited`는 토지가 상속개시일에 취득한 파트인가 */
