@@ -13,6 +13,7 @@
  * 순수 함수. 값이 없으면(개별주택가격 ≤ 0) `undefined` — 호출부가 종전 값을 그대로 둔다(미입력은 「산입 + 경고」로 남는다 · 자동 보정 금지).
  */
 import { multiplyByArea } from "./area-utils";
+import { MULTI_HOUSE } from "./legal-codes/transfer-house";
 import { MIXED_USE } from "./legal-codes/transfer-mixed-use";
 import type { HouseInfo } from "./types/multi-house-surcharge.types";
 import type { MixedUseAssetInput, MixedUseDerivedAreas } from "./types/transfer-mixed-use.types";
@@ -59,18 +60,28 @@ export function withMixedSellingStdPrice(houses: HouseInfo[], sellingHouseId: st
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
+/** 집행기준 104-167의10-6은 소형주택(영 §167의10①9호)에 답한다. 지방 저가주택(영 §167의3①1호)에 쓰는 것은 유추다(SR1225-73 · 결정 Q-38). */
+const LOCAL_LOW_PRICE_ANALOGY = `소형주택 판정 기준(${MIXED_USE.SURCHARGE_STD_PRICE_WHOLE})을 유추했습니다 — 확인 필요`;
+
+/** 어느 호의 기준시가인가 — `small` = 2주택 소형주택 1억원(9호) · `local` = 지방 저가주택 3억원(1호) */
+export type MixedStdPriceItem = "small" | "local";
+
 /** 배제 사유 상세에 붙이는 근거 — 어느 범위의 기준시가로 판정했는지 */
-export function mixedSellingStdBasisNote(s: MixedSellingStdPrice): string {
+export function mixedSellingStdBasisNote(s: MixedSellingStdPrice, item: MixedStdPriceItem): string {
   return s.wholeBuilding
-    ? `겸용주택 — 주택 연면적이 주택 외 부분보다 커 건물 전체(주택분 + 상가분) 기준시가로 판정 (${MIXED_USE.SURCHARGE_STD_PRICE_WHOLE})`
+    ? `겸용주택 — 주택 연면적이 주택 외 부분보다 커 건물 전체(주택분 + 상가분) 기준시가로 판정 ` +
+        (item === "local" ? `— ${LOCAL_LOW_PRICE_ANALOGY}` : `(${MIXED_USE.SURCHARGE_STD_PRICE_WHOLE})`)
     : `겸용주택 — 주택 연면적이 주택 외 부분 이하라 주택분 기준시가로 판정 (${MIXED_USE.HOUSE_RANGE_154_3} 단서)`;
 }
 
 /** 주택분만 보면 상한 이하이나 건물 전체는 초과해 배제하지 않았을 때의 고지 — 집행기준 사례와 같은 모양 */
-export function mixedSellingStdWholeExceedsNotice(s: MixedSellingStdPrice, cap: number): string | undefined {
+export function mixedSellingStdWholeExceedsNotice(s: MixedSellingStdPrice, cap: number, item: MixedStdPriceItem): string | undefined {
   if (!s.wholeBuilding || !(s.housingOnly <= cap && s.price > cap)) return undefined;
   return (
     `겸용주택이라 주택분 기준시가(${won(s.housingOnly)})만 보면 ${won(cap)} 이하이나, 주택 연면적이 주택 외 부분보다 커 ` +
-    `건물 전체(주택분 + 상가분) 기준시가 ${won(s.price)}로 판정하므로 소형주택 중과배제를 적용하지 않았습니다 (${MIXED_USE.SURCHARGE_STD_PRICE_WHOLE})`
+    `건물 전체(주택분 + 상가분) 기준시가 ${won(s.price)}으로 판정하므로 ` +
+    (item === "local"
+      ? `지방 저가주택 중과배제를 적용하지 않았습니다 (${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) — ${LOCAL_LOW_PRICE_ANALOGY}`
+      : `소형주택 중과배제를 적용하지 않았습니다 (${MIXED_USE.SURCHARGE_STD_PRICE_WHOLE})`)
   );
 }
