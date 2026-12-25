@@ -138,8 +138,14 @@ describe("§155⑳ 다건 — §103② 기본공제는 감면 외 소득(토지)
   it("R-5b 시나리오 B · 대토 전액(중과가 남는 경로) — 주택 전액이 감면소득이라 기본공제는 토지 · 산출 559,260,000 / 과세표준 960,000,000", async () => {
     const rh = await bundled("B", RL_LAND);
     expect(rh.properties.map((p) => p.allocatedBasicDeduction)).toEqual([0, 2_500_000]);
-    expect(rh.calculatedTax).toBe(591_945_000);
+    expect([rh.calculatedTax, rh.reductionAmount, rh.totalTax]).toEqual([591_945_000, 200_000_000, 471_139_500]); // 559,260,000 × 40% = 223,704,000 → §133② 연 2억 한도
     expect(rh.reductionBreakdown?.[0]).toMatchObject({ aggregateCalculatedTax: 559_260_000, aggregateTaxBase: 960_000_000, eligibleIncomeBeforeRate: 960_000_000, basicDeductionApplied: 0 });
+  });
+
+  it("R-5c 시나리오 B · §77 현금 14억(양도가액 15억 — 혼합 보상이라 중과가 남는다) — 감면 = 559,260,000 × 15%, 한도 안", async () => {
+    const rh = await bundled("B", { ...EXPR_CASH, expropriationCash: "1400000000" });
+    expect(rh.properties.map((p) => p.allocatedBasicDeduction)).toEqual([0, 2_500_000]);
+    expect([rh.calculatedTax, rh.reductionAmount, rh.totalTax]).toEqual([591_945_000, 83_889_000, 575_639_400]);
   });
 
   it("R-6 감면 없는 §155⑳ 일괄은 세액 불변(A 79,681,800 · B 650,397,000)", async () => {
