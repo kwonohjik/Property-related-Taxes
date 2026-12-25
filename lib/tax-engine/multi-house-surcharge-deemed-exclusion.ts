@@ -284,7 +284,7 @@ function twoHouseReason(
  * @param effectiveHouseCount 중과 주택 수(산입 주택 + 산입 권리)
  * @param countedRightCount 그중 산입된 조합원입주권·분양권 수 — 0이면 주택만의 세대(15호·13호),
  *   1 이상이면 법 §104⑦2호·4호 세대(§167의11①13호·§167의4③7호)
- * @param marriageSubtractionApplied §167의3⑨ 차감으로 3→2가 된 경우는 §155⑤ 비해당(#2a) — 혼인 의제를 받지 않는다
+ * @param marriageSubtractionApplied §167의3⑨·§167의4⑤ 배우자 차감이 일어났는가 — 2023.2.28. 전 양도의 차감 뒤 2주택은 구 6호가 받지 않는다(`resolveDeemedAfterSubtraction` · SR1225-61)
  * @param countedRightList 산입된 권리 목록 — 구 §167의11①6·7호 「합침으로써」 판정(E-14f). 미제공은 빈 목록.
  * @returns `reason` 배제 사유(없으면 `undefined`) · `notices` 판정이 갈린 바로 그 분기에서 만든 설명(MS-10) —
  *   종단(`determineSurchargeExclusion`)이 중과 배제 여부가 갈릴 때만 `warnings`에 합친다.
@@ -311,10 +311,11 @@ function resolveDeemedAfterOldClause(
 ): { reason: ExclusionReason | undefined; notices: string[] } {
   const deemed = input.deemedOneHouseBy155;
   if (!deemed) return { reason: undefined, notices: [] };
-  if ((deemed === "marriage_merge" || deemed === "marriage_merge_overlap") && marriageSubtractionApplied) {
-    return { reason: undefined, notices: [] };
-  }
   const countedRights = Math.max(countedRightCount, 0);
+  if (marriageSubtractionApplied && effectiveHouseCount === 2 && input.transferDate < MERGE_SURCHARGE_154_GATE_EFFECTIVE_DATE) {
+    const subtracted = resolveDeemedAfterSubtraction(input, countedRights);
+    if (subtracted) return subtracted;
+  }
   const clause = resolveClause(deemed, input.transferDate, effectiveHouseCount, countedRights);
   if (!clause) return { reason: undefined, notices: [] };
 
@@ -346,6 +347,52 @@ function resolveDeemedAfterOldClause(
   // 합가 중첩(F-1)은 종전 문구를 그대로 둔다(3주택 13호 — 종전 anchor가 이 문장을 본다).
   if (clause.kind === "three_plus" && isOverlap(deemed)) return { reason: twoHouseReason(input, false, true), notices: [] };
   return { reason: { type: typeOf(deemed, input), detail: `${mergeAwareLabel(input)} — 중과 배제 (${basis})` }, notices: [] };
+}
+
+/**
+ * SR1225-61 · SR1225-129 — 배우자 주택 차감(§167의3⑨) 뒤 2주택이 된 세대의 합가 의제, 2023.2.28. 전 양도. 다른 의제면 `undefined`(그 뒤 판정이 이어진다).
+ *
+ * 구 6호(혼인)는 1주택자와 1주택자의 혼인으로 2주택이 된 세대만 받으므로(MHS2612-MS-09) `resolveClause`로 넘기지 않는다. 2023.2.28. 이후(15호)와
+ * 차감 뒤 3주택 이상(13호)은 「제155조에 따라 1세대 1주택으로 보는 주택」 문언이라 차감 여부로 갈리지 않는다 — 여기로 오지 않는다.
+ *
+ * 상속주택 제외 위에 선 혼인 의제(`mergeRestsOnInheritedExclusion`)는 남은 2채가 상속주택과 일반주택이라 구 13호로 본다: 차감 전 3주택으로 읽어도 §167의3①13호로
+ * 배제라 결론이 갈리지 않는다. 두 호 모두 2021.2.17. 이후 양도분부터이고 §154① 요건이 있다. 그 밖의 중첩은 의제를 버린다(중과 유지).
+ */
+function resolveDeemedAfterSubtraction(
+  input: MultiHouseSurchargeInput,
+  countedRights: number,
+): { reason: ExclusionReason | undefined; notices: string[] } | undefined {
+  const deemed = input.deemedOneHouseBy155;
+  const clause13Era = input.transferDate >= CLAUSE_13_SURCHARGE_EXCLUSION_EFFECTIVE_DATE;
+  if (deemed === "marriage_merge" || deemed === "marriage_merge_overlap") {
+    if (countedRights > 0 || !clause13Era || input.mergeRestsOnInheritedExclusion !== true) return { reason: undefined, notices: [] };
+    if (!(input.sellingHouseMeetsOneHouseRequirements ?? true)) return { reason: undefined, notices: [] };
+    return {
+      reason: {
+        type: "inherited_general_house",
+        detail:
+          `${mergeAwareLabel(input)} · 배우자 보유 주택 차감(${MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS}) 뒤 상속주택 보유 일반주택 — ` +
+          `중과 배제 (${MULTI_HOUSE.INHERITED_GENERAL_HOUSE_2HOUSE_BASIS_OLD})`,
+      },
+      notices: [],
+    };
+  }
+  if (deemed === "double_merge" && countedRights === 0) {
+    // SR1225-129(결정 Q-51 b) — 결론은 두고 구 5호 해당 여부를 확인 필요로 알린다. 구 5호는 60세 이상 직계존속만 정한다(MHS2612-MS-10).
+    const clauses = [
+      ...(parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "156_2_8", input.transferDate) === "met" ? [MULTI_HOUSE.PARENTAL_CARE_MERGE_2HOUSE_BASIS_OLD] : []),
+      ...(clause13Era && (input.sellingHouseMeetsOneHouseRequirements ?? true) ? [MULTI_HOUSE.MERGE_3HOUSE_OVERLAP_BASIS] : []), // 13호는 §154① 요건이 있다
+    ];
+    return { reason: undefined, notices: clauses.length > 0 ? [doubleMergeOldClauseNotice(clauses)] : [] };
+  }
+  return undefined;
+}
+
+function doubleMergeOldClauseNotice(clauses: readonly string[]): string {
+  return (
+    `동거봉양 합가와 혼인 합가가 겹친 세대입니다. 배우자가 보유한 주택을 빼고(${MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS}) 남은 2주택으로 중과를 적용했습니다 — ` +
+    `${clauses.join(" 또는 ")}에 해당하는지 확인이 필요합니다(이 구성을 직접 다룬 해석은 확인하지 못했습니다).`
+  );
 }
 
 /** MHS2612-MS-10 — 구 5호 요양급여 갈래 없음 설명(확정 사실 — 「확인 필요」 문구를 쓰지 않는다). */
