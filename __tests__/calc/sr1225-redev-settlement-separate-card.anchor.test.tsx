@@ -34,6 +34,11 @@ describe("SR1225-33 따로 계산 토글", () => {
     expect(off).toHaveBeenCalledWith({ redevSettlementSeparate: "" });
   });
 
+  it("토지만 출자했으면 같은 날에도 보인다(SR1225-34)", () => {
+    view({ redevOriginalAssetType: "land" }, "2026-03-02");
+    expect(screen.queryByText(TITLE)).not.toBeNull();
+  });
+
   it.each([
     ["다른 해", {}, "2027-01-05"],
     ["같은 날", {}, "2026-03-02"],

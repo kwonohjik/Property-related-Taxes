@@ -29,6 +29,7 @@ const DEDUCTION_ONCE = "기본공제는 한 번만 적용하세요";
 const CHECK_DATE = "청산금 몫은 청산금 양도일의 주택 수";
 const GRACE = { contractDate: "2026-04-20", isLandPermitTarget: false, depositReceiptConfirmed: true };
 
+const LAND_SIDE = { redevOriginalAssetType: "land" };
 const form = (settle: string, sale: string, n = 1, over: J = {}, top: J = {}) => redevForm(sale, { ...APT, ...simultaneous(settle), ...over }, n, top);
 const expectBlocked = async (f: J, mut?: (b: J) => void) => {
   const o = await runRedevForm(f, mut);
@@ -123,6 +124,41 @@ describe("SR1225-33 두 양도일 사이에 중과 규정이 바뀐 동시신고
   ])("F1-33-9: 청산금 %s / 신축 %s — 세액 그대로, 「그 날 시행 중인 중과 규정」 고지 1건", async (settle, sale, tax) => {
     const o = await expectTax(form(settle, sale, 1, older), tax);
     expect(o.has("그 날 시행 중인 중과 규정")).toBe(1);
+  });
+});
+
+/**
+ * 추가 질문 8 기본안 (가) — 토지만 출자한 조합원의 청산금은 중과 대상이 아니고(SR1225-34) 신축주택은 중과 대상이라 한 세율로 계산할 수 없다.
+ * 두 양도일이 같아도 갈리므로 「따로 계산」 답도 같은 날에 열린다.
+ */
+describe("SR1225-34 토지 출자 동시신고", () => {
+  it("F1-34-3: 신축주택 양도일에 중과가 걸리면 두 날이 달라도 같아도 ⑧ 1건 · route 400", async () => {
+    await expectBlocked(form("2026-06-01", "2026-07-01", 1, LAND_SIDE));
+    await expectBlocked(form("2026-07-01", "2026-07-01", 1, LAND_SIDE));
+    await expectBlocked(form("2018-05-02", "2018-06-01", 1, { ...LAND_SIDE, redevApprovalDate: "2012-06-01", redevCompletionDate: "2015-06-01" }));
+  });
+
+  it("F1-34-3b: 「따로 계산」을 고르면 청산금이 다른 해일 때의 신축주택분과 같다", async () => {
+    const otherYear = await runRedevForm(form("2025-07-01", "2026-07-01", 1, LAND_SIDE));
+    expect(otherYear.status).toBe(200);
+    for (const settle of ["2026-06-01", "2026-07-01"]) {
+      const o = await expectTax(form(settle, "2026-07-01", 1, { ...LAND_SIDE, redevSettlementSeparate: "yes" }), otherYear.result.calculatedTax);
+      expect(o.has(SEPARATED)).toBe(1);
+      expect(o.result.redevelopmentDetail.settlement.gain).toBe(0);
+    }
+  });
+
+  it("F1-34-5: 둘 다 유예 기간이거나 1주택이거나 경과조치를 입력했으면 막지 않는다", async () => {
+    const o = await expectTax(form("2026-03-02", "2026-04-01", 1, LAND_SIDE), 345_210_000);
+    expect(o.result.isSurchargeSuspended).toBe(true);
+    expect((await runRedevForm(form("2026-07-01", "2026-07-01", 0, LAND_SIDE))).issues).toEqual([]);
+    expect((await runRedevForm(form("2026-07-01", "2026-07-01", 1, LAND_SIDE, { gracePeriod: GRACE }))).issues).toEqual([]);
+  });
+
+  it("주택 출자는 두 날이 같으면 막지 않고 「따로 계산」 답도 싣지 않는다", async () => {
+    const o = await runRedevForm(form("2026-07-01", "2026-07-01", 1, { redevSettlementSeparate: "yes" }));
+    expect(o.status).toBe(200);
+    expect(o.body.redevelopment.settlementSeparate).toBeUndefined();
   });
 });
 

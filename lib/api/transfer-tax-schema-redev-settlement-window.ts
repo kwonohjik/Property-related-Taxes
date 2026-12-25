@@ -14,6 +14,7 @@ type RedevLike = {
   settlementSeparate?: boolean;
   receiveOnlyMode?: boolean;
   isSuccessorMember?: boolean;
+  originalAssetType?: string;
 } | null;
 
 interface SettlementWindowData {
@@ -42,6 +43,7 @@ export function refineRedevSettlementWindow(data: SettlementWindowData, ctx: z.R
         (rd.settlementAmount ?? 0) > 0 &&
         rd.receiveOnlyMode !== true &&
         rd.isSuccessorMember !== true,
+      landContributed: rd.originalAssetType === "land",
       settlementSaleDate: rd.settlementSaleDate,
       transferDate: data.transferDate,
       separate: rd.settlementSeparate === true,

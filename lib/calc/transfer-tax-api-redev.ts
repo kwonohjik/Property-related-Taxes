@@ -79,7 +79,7 @@ import { effectiveRedevLandPricePerSqmAtAcq } from "./transfer-pre1990-redev-bri
  * @param ownershipRatio 공유지분율(0<r<1). 미전달·1.0이면 완전 무변경(단독 소유).
  * @param isFractionalSplit 지분 분할 축 — 산정방식 판정(`redevPreApprovalAcqMode`)이 지분 담보 승을 확정하는 데 쓴다.
  */
-/** @param transferDate 신축주택 양도일 — 「청산금분을 빼고 계산」 답의 날짜 범위(같은 해 · 다른 날)를 볼 때만 쓴다. 요청 본문을 만드는 곳은 넘긴다. */
+/** @param transferDate 신축주택 양도일 — 「청산금분을 빼고 계산」 답의 날짜 범위(`settlementSeparateInScope`)를 볼 때만 쓴다. 요청 본문을 만드는 곳은 넘긴다. */
 export function buildRedevelopmentPayload(asset: AssetForm, ownershipRatio?: number, isFractionalSplit?: boolean, transferDate?: string) {
   const fractional =
     ownershipRatio !== undefined && ownershipRatio > 0 && ownershipRatio < 1;
@@ -241,7 +241,7 @@ export function buildRedevelopmentPayload(asset: AssetForm, ownershipRatio?: num
         : asset.redevOneHouseAtSettlementSale === "no"
           ? false
           : undefined,
-    // SR1225-33 — 청산금분을 빼고 신축주택분만 계산. 범위(동시신고 · 같은 해 · 다른 날) 밖이면 보내지 않는다(stale 가드).
+    // SR1225-33 — 청산금분을 빼고 신축주택분만 계산. 범위(동시신고 · 같은 해 · 다른 날이거나 토지 출자) 밖이면 보내지 않는다(stale 가드).
     settlementSeparate: settlementSeparateApplies(asset, transferDate) ? true : undefined,
     // #13 — 토지만 출자한 입주권의 세대원 건물 소유 선언(§89①4호 본문). 토지 출자 입주권 축 밖이면 보내지 않는다
     //       (출자 자산을 주택으로 되돌린 뒤 남은 값이 엔진에 닿지 않게 — stale 가드). 엔진도 토지 출자일 때만 읽는다.

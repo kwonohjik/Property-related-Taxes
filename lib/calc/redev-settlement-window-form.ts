@@ -6,6 +6,7 @@ import { companionRegulatedFlags } from "./effective-regulated-at-acquisition";
 import { gracePeriodInScope } from "./grace-period-scope";
 import { housingPlusRightsAtTransfer } from "./household-house-count";
 import { parseAmount } from "./number-parse";
+import { landContributedOriginalApt } from "./redev-field-scope";
 import { settlementOneHouseAtSaleInScope } from "./redev-field-scope";
 import { settlementSeparateApplies } from "./redev-field-scope";
 import { redevSettlementWindowIssue } from "./redev-settlement-window";
@@ -21,6 +22,7 @@ export function cardIsRegulatedAtTransfer(form: TransferFormData, asset: AssetFo
 export function redevSettlementWindowIssueOfForm(form: TransferFormData, asset: AssetForm): string | null {
   return redevSettlementWindowIssue({
     simultaneous: asset.assetKind === "redevelopment_apt" && settlementOneHouseAtSaleInScope(asset) && parseAmount(asset.redevSettlementAmount) > 0,
+    landContributed: landContributedOriginalApt(asset),
     settlementSaleDate: asset.redevSettlementSaleDate,
     transferDate: form.transferDate,
     separate: settlementSeparateApplies(asset, form.transferDate),

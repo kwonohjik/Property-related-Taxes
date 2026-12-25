@@ -137,13 +137,15 @@ export function settlementOneHouseAtSaleInScope(
 /**
  * 「청산금분을 빼고 신축주택분만 계산」 답(`redevSettlementSeparate`)이 의미를 갖는 축인가(SR1225-33) — ⑤ · ④ · ⑧ 공용.
  * 청산금 수령 동시신고이고 두 양도일이 다르지만 같은 해일 때다. 다른 해면 엔진이 청산금분을 스스로 뺀다(`aptSettlementExclusion`).
+ * 토지만 출자했으면 같은 날이어도 연다 — 청산금 몫만 중과 대상이 아니라 두 몫의 결론이 갈리고(SR1225-34) ⑧이 이 답을 요구한다.
  */
 export function settlementSeparateInScope(
-  asset: Parameters<typeof settlementOneHouseAtSaleInScope>[0] & Pick<AssetForm, "redevSettlementSaleDate">,
+  asset: Parameters<typeof settlementOneHouseAtSaleInScope>[0] & Pick<AssetForm, "redevSettlementSaleDate" | "redevOriginalAssetType">,
   transferDate: string | undefined,
 ): boolean {
   const settle = asset.redevSettlementSaleDate;
-  return settlementOneHouseAtSaleInScope(asset) && !!settle && !!transferDate && settle !== transferDate && settle.slice(0, 4) === transferDate.slice(0, 4);
+  if (!settlementOneHouseAtSaleInScope(asset) || !settle || !transferDate || settle.slice(0, 4) !== transferDate.slice(0, 4)) return false;
+  return settle !== transferDate || asset.redevOriginalAssetType === "land";
 }
 
 /** 청산금분을 빼고 계산하는 중인가 — 범위 안 ∧ 답 「예」 */
