@@ -30,6 +30,13 @@ export function corpSurchargeTypeLabel(type: string): string {
  */
 export function isGiftSurcharge(result: AcquisitionTaxResult): boolean {
   if (!result.isSurcharged || result.rateType !== "surcharge_regulated") return false;
-  const cause = result.acquisitionCause;
+  const cause = effectiveResultCause(result);
   return cause === "gift" || cause === "donation" || (cause === "burdened_gift" && !result.burdenedGiftBreakdown);
+}
+
+/** 세율·감면이 따른 취득원인 — 배우자·직계존비속 매매(§7⑪)는 전체 증여면 증여, 일부 유상이면 부담부증여와 같은 분리 계산이다 */
+export function effectiveResultCause(result: AcquisitionTaxResult): AcquisitionTaxResult["acquisitionCause"] {
+  if (result.familySaleOutcome === "gift") return "gift";
+  if (result.familySaleOutcome === "split") return "burdened_gift";
+  return result.acquisitionCause;
 }

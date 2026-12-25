@@ -17,6 +17,7 @@ import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { round2 } from "./area-utils";
 import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
 import { isFamilyBurdenedGiftWhole } from "./acquisition-burdened-family";
+import { isFamilySaleSplit } from "./acquisition-family-sale";
 import { burdenedGiftWholeSpecialRate } from "./acquisition-burdened-special-rate";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
@@ -104,10 +105,18 @@ type ScopeInput = Pick<
   | "natHousingWithinUnitsExist" | "natHousingNonScaleTaxBase" | "natHousingNonScaleOnerousTaxBase"
   | "isRuralHousingReduction" | "ruralHousingExistingArea" | "giftRelation" | "giftorRelation"
   | "giftDebtRepaymentProven" | "specialRateType"
->;
+> & Partial<Pick<
+  AcquisitionTaxInput,
+  | "acquiredBy" | "reportedPrice" | "marketValue" | "standardValue" | "standardPriceInput" | "saleSellerRelation" | "saleProvenPayment"
+  | "installments" | "acquisitionOwnershipShare" | "balancePaymentDate" | "registrationDate"
+>>;
 
 /** 부담부증여를 유상분·무상분으로 나눠 계산하는가 — 배우자·직계존비속 간은 채무 상환능력을 증명하지 않으면 전부 증여로 본다(R-10) · 이혼 재산분할은 나누지 않는다 */
 function isBurdenedSeparated(input: ScopeInput): boolean {
+  // 배우자·직계존비속 매매(§7⑪)를 유상·증여로 나누는 경우도 두 부분이다
+  if (input.acquisitionCause === "purchase") {
+    return input.acquiredBy !== undefined && isFamilySaleSplit({ ...input, acquiredBy: input.acquiredBy, reportedPrice: input.reportedPrice ?? 0 });
+  }
   return input.acquisitionCause === "burdened_gift" && !isFamilyBurdenedGiftWhole(input)
     && burdenedGiftWholeSpecialRate(input) === undefined;
 }
@@ -171,7 +180,7 @@ export function natHousingInputIssue(input: ScopeInput): { path: string; message
   if (isBurdenedSeparated(input)) {
     const on = input.natHousingNonScaleOnerousTaxBase;
     if (on === undefined) {
-      return { path: "natHousingNonScaleOnerousTaxBase", message: "부담부증여는 서민주택이 아닌 부분 중 유상분(채무 인수분) 몫(0 가능)을 직접 입력해야 합니다" };
+      return { path: "natHousingNonScaleOnerousTaxBase", message: "유상분과 무상분을 나누는 취득(부담부증여·배우자·직계존비속 매매)은 서민주택이 아닌 부분 중 유상분 몫(0 가능)을 직접 입력해야 합니다" };
     }
     if (on < 0 || on > nonScale) {
       return { path: "natHousingNonScaleOnerousTaxBase", message: "유상분 몫은 0 이상이고 서민주택이 아닌 부분 과세표준 이하여야 합니다" };
@@ -278,7 +287,7 @@ export function natHousingScopeForBurdened(
 ): { onerous: NatHousingScope | undefined; gratuitous: NatHousingScope | undefined } {
   if (scope?.mode !== "partial") return { onerous: scope, gratuitous: scope };
   const on = input.natHousingNonScaleOnerousTaxBase;
-  if (on === undefined) return invalid("부담부증여는 서민주택이 아닌 부분 중 유상분 몫을 입력해야 합니다.");
+  if (on === undefined) return invalid("유상분과 무상분을 나누는 취득은 서민주택이 아닌 부분 중 유상분 몫을 입력해야 합니다.");
   const gr = scope.nonScaleTaxBase - on;
   if (on < 0 || gr < 0) invalid("유상분 몫은 0 이상이고 서민주택이 아닌 부분 과세표준 이하여야 합니다.");
   if (on > onerousTaxBase) invalid(`유상분 몫(${on.toLocaleString("ko-KR")}원)이 유상분 과세표준(${onerousTaxBase.toLocaleString("ko-KR")}원)보다 큽니다.`);

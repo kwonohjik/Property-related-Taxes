@@ -10,6 +10,7 @@
  * - 가능한 항목이 1개 이상일 때만 렌더
  */
 
+import { effectiveResultCause } from "./acquisition-result-labels";
 import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
 import { FIRST_HOME_ONEROUS_CAUSES } from "@/lib/tax-engine/acquisition-first-home-era";
 import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
@@ -41,7 +42,7 @@ export function ReductionPossibilityPanel({ result, isIndividual = true, onGoToS
   if (
     isIndividual &&
     result.propertyType === "housing" &&
-    FIRST_HOME_ONEROUS_CAUSES.includes(result.acquisitionCause) &&
+    FIRST_HOME_ONEROUS_CAUSES.includes(effectiveResultCause(result)) &&
     (firstHomeRegime === "pre_19232" || wholeHouseValue <= ACQUISITION_CONST.FIRST_HOME_PRICE_LIMIT) &&
     result.reductionType !== "first_home" &&
     result.reductionAmount === 0 &&
@@ -131,7 +132,7 @@ export function ReductionPossibilityPanel({ result, isIndividual = true, onGoToS
 
   // 무상취득 중과 단서 배제 미확인 (증여 + 중과 적용)
   if (
-    (result.acquisitionCause === "gift" || result.acquisitionCause === "burdened_gift") &&
+    ["gift", "burdened_gift"].includes(effectiveResultCause(result)) &&
     result.isSurcharged
   ) {
     items.push({

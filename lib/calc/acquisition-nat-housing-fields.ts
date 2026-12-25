@@ -17,6 +17,7 @@ import {
   type NatHousingKind,
   type NatHousingQuestionFlags,
 } from "@/lib/tax-engine/acquisition-nat-housing-scope";
+import { formFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { ruralHousingFlags } from "@/lib/calc/acquisition-local-reduction-fields";
 import { parseAmount } from "@/lib/calc/number-parse";
 import type { FormState } from "@/components/calc/acquisition/shared";
@@ -29,7 +30,7 @@ export interface NatHousingFieldFlags extends NatHousingQuestionFlags {
   scaleAreaSqm: number | undefined;
   /** 서민주택이 아닌 부분 과세표준 칸 노출 */
   nonScaleBase: boolean;
-  /** 부담부증여(유상·무상 분리 계산) — 금액 2칸. 배우자·직계존비속 간은 채무 상환능력을 증명하지 않으면 전부 증여라 1칸(R-10) · 이혼 재산분할도 나누지 않아 1칸 */
+  /** 부담부증여(유상·무상 분리 계산) — 금액 2칸. 배우자·직계존비속 간은 채무 상환능력을 증명하지 않으면 전부 증여라 1칸(R-10) · 이혼 재산분할도 나누지 않아 1칸. 일부만 유상인 배우자·직계존비속 매매(§7⑪)도 2칸 */
   burdenedTwo: boolean;
 }
 
@@ -67,9 +68,10 @@ export function natHousingFieldFlags(form: FormState, acquisitionDate?: string):
     withinUnitsExist,
   });
   const burdenedTwo =
-    nonScaleBase && form.acquisitionCause === "burdened_gift"
-    && !isFamilyBurdenedGiftWhole(form)
-    && burdenedGiftWholeSpecialRate(form) === undefined;
+    nonScaleBase && (
+      (form.acquisitionCause === "burdened_gift" && !isFamilyBurdenedGiftWhole(form) && burdenedGiftWholeSpecialRate(form) === undefined)
+      || formFamilySale(form)?.outcome === "split"
+    );
   return { ...q, kind, scaleAreaSqm: scale.areaSqm, nonScaleBase, burdenedTwo };
 }
 
