@@ -115,7 +115,7 @@ export function applyOneHouseUnitPrice(
   if (!unit) return items;
   const members = new Set([unit.houseIdx, ...unit.landIdxs]);
   return items.map((it, i) =>
-    members.has(i) ? { ...it, totalPropertyTransferPrice: unit.combinedTransferPrice } : it,
+    members.has(i) ? { ...it, totalPropertyTransferPrice: unit.combinedTransferPrice, oneHouseUnitPriced: true } : it,
   );
 }
 

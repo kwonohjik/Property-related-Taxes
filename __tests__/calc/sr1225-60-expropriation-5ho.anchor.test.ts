@@ -23,7 +23,7 @@ import { case44RedevelopmentInfo } from "@/__tests__/tax-engine/transfer-tax/red
 import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
 import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
 import { postTransfer } from "./_helpers/redev-one-house-route";
-import { runMulti, runSingle } from "./_helpers/single-multi-route-parity";
+import { buildMultiBody, postMulti, runMulti, runSingle } from "./_helpers/single-multi-route-parity";
 import { withIdentityHousingBuildingStdOnForm } from "../tax-engine/_helpers/mixed-use-identity-std-form";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -237,6 +237,44 @@ describe("SR1225-60 — 지분 양도 · 보상액은 물건 전체 양도가액
     expect([short.totalTax, full.totalTax]).toEqual([143_167_400, 49_514_150]); // 고치기 전 둘 다 49,514,150
     expect((await runMulti([co("500000000")])).totalTax).toBe(short.totalTax);
     expect((await runMulti([co("900000000")])).totalTax).toBe(full.totalTax);
+  });
+
+  it("C3-V8 본문 직접 호출 — 물건 전체 양도가액만 있고 `ownershipRatio`가 없는 지분 본문도 물건 전체와 견준다(⑫는 막지 않는다 · 단건 · 다건)", async () => {
+    const run = async (cash: string) => {
+      const f = share(cash, "50", { ownershipRemainderThirdParty: "yes" });
+      const { ownershipRatio, ...body } = (await runSingle(f)).body as any;
+      expect([ownershipRatio, body.transferPrice, body.totalPropertyTransferPrice]).toEqual([0.5, 450_000_000, 900_000_000]);
+      const s = await postTransfer(body);
+      expect(s.status).toBe(200);
+      const mb: any = await buildMultiBody([f]);
+      mb.properties = mb.properties.map(({ ownershipRatio: _r, ...p }: any) => p);
+      const m = await postMulti(mb);
+      expect([m.status, m.totalTax]).toEqual([200, s.result.totalTax]);
+      return [reasons(s.result), mixedOf(allWarnings(s.result)).length, s.result.totalTax];
+    };
+    expect(await run("500000000")).toEqual([[], 1, 143_167_400]); // 고치기 전 [tax_special_exemption] · 0건 · 49,514,150 — 지분 가액 4.5억과 견줬다
+    expect(await run("900000000")).toEqual([["tax_special_exemption"], 0, 49_514_150]);
+  });
+
+  it("C3-V8 함께 양도의 첫 자산 주택(단위 역할 house)도 `ownershipRatio`가 빠진 본문에서 물건 전체와 견준다 — 지분 분할 · 토지와 함께 양도", async () => {
+    const strip = ({ ownershipRatio: _r, ...b }: any) => b;
+    const run = async (body: any) => {
+      const s = await postTransfer(body);
+      expect(s.status).toBe(200);
+      const a = s.json.data.aggregated;
+      return [a.properties.map(reasons), mixedOf(a.warnings).length, a.totalTax];
+    };
+    const b: any = (await runSingle(split("560000000"))).body;
+    // 고치기 전 두 카드 모두 배제 · 고지 0건 · 120,682,900 — 카드 양도가액 5.4억 · 3.6억과 견줬다
+    expect(await run({ ...strip(b), companionAssets: b.companionAssets.map(strip) })).toEqual([[[], []], 2, 311_029_150]);
+    const land = {
+      assetKind: "land", landNature: "standalone", acquisitionDate: "2010-01-10", actualSalePrice: "500000000", fixedAcquisitionPrice: "200000000", addressJibun: "토지",
+      regionCode: "4711010100",
+    };
+    const c = addAsset(share("500000000", "50", { ownershipRemainderThirdParty: "yes" }), land);
+    const cb: any = (await runSingle(Object.assign(c, { contractTotalPrice: "950000000", assetSplitMode: "companion" }))).body;
+    expect(await run(cb)).toEqual([[[], []], 1, 209_608_900]);
+    expect(await run(strip(cb))).toEqual([[[], []], 1, 209_608_900]); // 고치기 전 첫 카드 배제 · 137,779,865
   });
 });
 

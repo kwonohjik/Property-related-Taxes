@@ -275,6 +275,8 @@ export interface TransferTaxInput {
   totalPropertyTransferPrice?: number;
   /** [엔진 내부 · 와이어 아님] SR1225-60 — `transferPrice`가 입력값이 아니라 함께 양도의 기준시가 안분값(영 §166⑥)이다. 보상액 합계와 견주지 않는다. */
   transferPriceApportioned?: true;
+  /** [엔진 내부 · 와이어 아님] SR1225-60 — `totalPropertyTransferPrice`가 1세대1주택 단위의 합계액(주택 + 부수토지)으로 덮였다(`applyOneHouseUnitPrice`). */
+  oneHouseUnitPriced?: true;
   /**
    * 같은 물건의 지분을 **한 사람이 나눠 취득해 전부 양도**하는 카드(축 B · 지분 분할 취득)인가 — route(⑭)가 싣는다.
    * 공유(타인 소유 지분이 있음)와 구별하는 데만 쓴다 — 입주권 공유지분 양도의 「확인 필요」 고지는 공유에만 붙인다(#11).
