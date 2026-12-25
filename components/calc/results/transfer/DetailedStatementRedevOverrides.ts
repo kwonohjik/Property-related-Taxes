@@ -15,6 +15,7 @@ import type { RedevelopmentResult } from "@/lib/tax-engine/types/transfer-redeve
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { LthdExclusionReason } from "@/lib/tax-engine/legal-codes/transfer";
 import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer";
+import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { redevRental973Expr, redevRental973RateText } from "@/lib/tax-engine/redevelopment-rental973-display";
 import { redevBranchTotals, redevFilingTotals } from "./redev-acquisition-inverse";
@@ -205,7 +206,7 @@ export function applyLandContribOverrides(
   // 보유/거주 분리 항목 — 같은 세대가 철거 대상 건물을 소유했다고 선언해 §89①4호가 성립하면 표2(거주분 > 0), 아니면 표1.
   //   값은 엔진 분해(신고서와 같은 값)를 쓴다 — 범용 항목은 자산 거주월수로 표를 짐작해 다시 나눠 엔진·신고서와 어긋났다.
   // 표2 단일축(2020.12.31. 이전 양도 · 보유 연 8% · 거주분 0)도 표2다 — 엔진 표지 `lthdHoldingOnlyTable2` (R-c08-05 형제 경로).
-  const preTable2 = pre.lthdHoldingOnlyTable2 === true || (pre.lthdResidencePart ?? 0) > 0;
+  const preTable2 = pre.lthdHoldingOnlyTable2 === true || pre.rental973Lthd?.baseTable2 === true || (pre.lthdResidencePart ?? 0) > 0;
   const preHolding = pre.lthdHoldingPart ?? pre.lthd;
   const preResidence = pre.lthdResidencePart ?? 0;
   const tableBasis = preTable2 ? "소득세법 §95② 표2 · 시행령 §166⑤1호" : "소득세법 §95② 표1 · 시행령 §166⑤1호";
@@ -440,10 +441,15 @@ export function applyRedevelopmentOverrides(
     ltHoldItem.note = splitNote;
     ltHoldItem.perAsset = buildRedevPerAssetForLthdPart(redev, "holding", subject, settlementDirection);
   }
+  // 표2 대상인데 거주분이 0원 — 양도차익이 전부 임대분이라 특례 공제율만 적용했다.
+  const onlySpecial = [redev.preApproval, redev.postApprovalExistingHouse, redev.settlement].some((b) => b.rental973Lthd?.baseTable2);
+  const noResidence = onlySpecial
+    ? `0 (${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3} 특례 공제율은 거주기간별 공제율이 아니다)`
+    : isSuccessor ? "0 (거주기간 공제 없음 — 표1)" : "0 (거주기간 공제가 있는 분기 없음 — 표1)";
   const ltResItem = items.get("ltResidencePart");
   if (ltResItem) {
     ltResItem.value = residenceTotal;
-    ltResItem.formula = residenceTotal > 0 ? `${partPrefix}거주기간분${partSuffix} ${fmt(residenceTotal)}` : isSuccessor ? "0 (거주기간 공제 없음 — 표1)" : "0 (거주기간 공제가 있는 분기 없음 — 표1)";
+    ltResItem.formula = residenceTotal > 0 ? `${partPrefix}거주기간분${partSuffix} ${fmt(residenceTotal)}` : noResidence;
     ltResItem.legalBasis = partLegal;
     ltResItem.note = splitNote;
     ltResItem.perAsset = buildRedevPerAssetForLthdPart(redev, "residence", subject, settlementDirection);
