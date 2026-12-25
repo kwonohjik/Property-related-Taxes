@@ -25,6 +25,7 @@ import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import type { FormState } from "@/components/calc/inheritance/shared";
 import { installmentMaxYearsFor } from "@/components/calc/inheritance/shared";
+import { installmentFbIssues } from "@/lib/calc/inheritance-installment-family-business";
 import { acceptanceStockShares } from "@/lib/tax-engine/credits/payment-in-kind-acceptance";
 import { capitalChangeIssues } from "@/lib/calc/payment-in-kind-capital-change";
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
@@ -346,6 +347,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       if (!Number.isFinite(rate) || rate < 0) {
         errors.push("연부연납 미래 회차 가산율은 0 이상으로 입력하세요.");
       }
+      errors.push(...installmentFbIssues(form));
     }
     // R-1 분납·연부연납 배타 (§70② 단서) — UI disabled 1차 차단 + 방어
     if (form.splitPaymentEnabled && form.installmentEnabled) {
