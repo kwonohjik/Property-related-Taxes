@@ -247,6 +247,11 @@ export interface SplitPartResult {
    */
   holdingResidenceRateUsed?: boolean;
   /**
+   * 조특법 §98의2①1호 — 이 파트의 장특을 표2 **보유기간별** 공제율로 계산했다(거주분 없음 · `longTermRate`가 그 공제율이다).
+   * 값은 공제율 문구용이다: 양도일 시행 표2의 연 공제율과 한도(정수 %).
+   */
+  unsold982Lthd?: { perYearPct: number; capPct: number };
+  /**
    * 소득세법 기본통칙 95-0…1 적용 echo(표시 전용·세액은 `longTermRate`·`longTermDeduction`이 정본) — **토지 파트**이고
    * 1세대1주택 표2 대상이며 토지가 주택(건물)보다 보유기간이 오래된 경우에만 채운다. 표1(토지 전체 보유기간)과
    * 표2(주택 부수토지로서의 보유기간 = 건물 보유연수) 중 **큰 공제율**을 `longTermRate`로 삼았다는 사실이다.

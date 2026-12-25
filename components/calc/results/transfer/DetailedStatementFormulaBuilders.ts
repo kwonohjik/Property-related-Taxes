@@ -186,9 +186,9 @@ export function buildLthFormula(
   // RO2612 r2-transfer-changed-02 — 가업상속공제 자산(§95④ 후단)은 부분별 공제율이라 «공제액 ÷ 과세대상양도차익» 혼합율 하나로 적지 않는다(단건 명세서·FB 카드와 같은 축).
   const fbSlices = p.fbLthdDetail?.basis === "slice_gain" ? p.fbLthdDetail : undefined;
   if (fbSlices) return fbSliceLthFormula(fbSlices, p.longTermHoldingDeduction);
-  // 토지·건물 분리 + 조특법 §97의3·§97의4 — 파트·임대분마다 공제율이 달라 혼합율 하나로 적지 않는다(단건 step과 같은 산식).
+  // 토지·건물 분리 + 조특법 §97의3·§97의4·§98의2 — 파트·임대분마다 공제율이 달라 혼합율 하나로 적지 않는다(단건 step과 같은 산식).
   const sd = p.splitDetail;
-  if (sd && (sd.land.rental97Lthd || sd.building.rental97Lthd) && sumSplitLthdAmounts(sd, p.longTermHoldingDeduction)) {
+  if (sd && (sd.land.rental97Lthd || sd.building.rental97Lthd || sd.land.unsold982Lthd || sd.building.unsold982Lthd) && sumSplitLthdAmounts(sd, p.longTermHoldingDeduction)) {
     const nb = sd.nonBusinessLandPart?.longTermDeduction ?? 0;
     const terms = [
       ...(sd.selfOwns !== "building_only" ? [`토지분 ${splitPartLthdExpr(sd.land)}`] : []),
