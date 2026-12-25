@@ -7,6 +7,7 @@
 
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
+import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
 import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { countsAsNormalHouse } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import type { RegionalLowPriceMetroArea } from "@/lib/tax-engine/comprehensive-s84-requirements";
@@ -230,7 +231,7 @@ export function validateOneHouseConsistency(formData: ComprehensiveFormData): st
     return (
       `${label}는 과세 대상 일반주택이 1채일 때만 적용됩니다. ` +
       `현재 일반주택이 ${normalHouseCount}채입니다. ` +
-      `특례를 끄거나, 1주택 외의 주택에 합산배제 또는 §8④ 의제 유형(일시적 2주택·상속·지방 저가주택 등)을 지정하세요.`
+      `특례를 끄거나, 1주택 외의 주택에 합산배제 또는 ${section8Ref(parseInt(formData.assessmentYear), "④")} 의제 유형(일시적 2주택·상속·지방 저가주택 등)을 지정하세요.`
     );
   }
   return null;

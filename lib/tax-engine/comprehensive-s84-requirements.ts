@@ -20,7 +20,7 @@
  * 한계: 2026.8.4. 이후 조정대상지역 종전주택 보유자가 조정대상지역 신규주택을 취득한 경우의 2년은
  *   조정대상지역 여부 칸이 없어 판정하지 않는다(3년으로 본다). 화면은 2026 귀속까지만 고를 수 있어 아직 닿지 않는다.
  */
-
+import { renumberSection8 } from "./comprehensive-section8-number";
 import { addYears, format, parseISO } from "./utc-date";
 
 export type Section8Para4Kind =
@@ -78,10 +78,19 @@ function legacyInheritedShareIssue(p: Section8Para4RequirementInput): string | n
 }
 
 /**
- * 요건 미충족 사유 (충족·해당 없음이면 null).
+ * 요건 미충족 사유 (충족·해당 없음이면 null). 조항 번호는 귀속연도의 것으로 적는다(2027 귀속부터 §8⑤).
  * @param baseDate 과세기준일 YYYY-MM-DD (`targetDate ?? ${assessmentYear}-06-01`)
  */
 export function section8para4RequirementIssue(
+  p: Section8Para4RequirementInput,
+  assessmentYear: number,
+  baseDate: string,
+): string | null {
+  const issue = requirementIssue(p, assessmentYear, baseDate);
+  return issue && renumberSection8(issue, assessmentYear);
+}
+
+function requirementIssue(
   p: Section8Para4RequirementInput,
   assessmentYear: number,
   baseDate: string,

@@ -18,6 +18,7 @@ import { AddressSearch, type AddressValue } from "@/components/ui/address-search
 import { StandardPriceInput } from "@/components/calc/inputs/StandardPriceInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
 import { PriorResidenceField } from "@/components/calc/comprehensive/PriorResidenceFields";
 import { ResidenceStatusField } from "@/components/calc/comprehensive/ResidenceStatusField";
 import { residenceInputApplies } from "@/lib/calc/comprehensive-residence";
@@ -111,6 +112,7 @@ export function PropertyCardEditor({
 
   // 주택 세부담상한 경과조치(2024~2028) — 직전 연도 재산세 칸 노출 술어 (④ API 변환·⑧ validate와 같은 leaf)
   const assessmentYearNum = parseInt(referenceDate?.slice(0, 4) ?? "", 10);
+  const s84 = section8Ref(assessmentYearNum, "④"); // 1세대 1주택자 의제 항 번호 (2027 귀속부터 §8⑤)
   const showTransitionalCap =
     Number.isFinite(assessmentYearNum) &&
     housingTransitionalCapInputApplies({
@@ -416,7 +418,7 @@ export function PropertyCardEditor({
         </div>
         {!showAdvanced && (
           <p className="mt-1.5 text-caption text-slate-600 dark:text-slate-400">
-            소유자 분리 · 다가구주택 · 합산배제 신청 · §8④ 의제 특례
+            소유자 분리 · 다가구주택 · 합산배제 신청 · {s84} 의제 특례
           </p>
         )}
 
@@ -426,7 +428,7 @@ export function PropertyCardEditor({
             <ToggleCard
               tone="amber"
               title="건물·부속토지 소유자 분리"
-              description="주택의 건물과 부속토지 소유자가 다른 경우(부속토지만 또는 건물만 소유), 공시가격을 건물·토지 시가표준액 비율로 안분합니다 (종부세법 §8④1호)"
+              description={`주택의 건물과 부속토지 소유자가 다른 경우(부속토지만 또는 건물만 소유), 공시가격을 건물·토지 시가표준액 비율로 안분합니다 (종부세법 ${s84}1호)`}
               checked={property.appurtenantSplitEnabled}
               onCheckedChange={(v) => onUpdate({ appurtenantSplitEnabled: v })}
             >
@@ -599,10 +601,10 @@ export function PropertyCardEditor({
             {!isCorporate && property.exclusionType === "none" && (
               <ToggleCard
                 tone="violet"
-                title="1세대 1주택 의제 (§8④)"
+                title={`1세대 1주택 의제 (${s84})`}
                 description="일시적 2주택 · 상속주택 · 지방 저가주택 · 다른 주택의 부속토지"
                 trailing={
-                  <LawArticleModal legalBasis="종합부동산세법 §8④" label="§8④" />
+                  <LawArticleModal legalBasis={`종합부동산세법 ${s84}`} label={s84} />
                 }
                 checked={(property.section8para4Type ?? "none") !== "none"}
                 onCheckedChange={(v) =>
@@ -628,7 +630,7 @@ export function PropertyCardEditor({
                   options={[
                     {
                       value: "temporary_two_house",
-                      label: "일시적 2주택 (§8④2호)",
+                      label: `일시적 2주택 (${s84}2호)`,
                       description: "1주택 양도 전 신규주택 취득 — 과세기준일 현재 취득일부터 3년 이내 (2022 귀속은 2년)",
                       trailing: (
                         <LawArticleModal
@@ -640,7 +642,7 @@ export function PropertyCardEditor({
                     },
                     {
                       value: "inherited_house",
-                      label: "상속주택 (§8④3호)",
+                      label: `상속주택 (${s84}3호)`,
                       description: "상속개시 5년 미경과 / 지분 40% 이하 / 지분 상당 공시가격 6억(수도권 밖 3억) 이하 중 하나 — 일반주택이 2채 이상이어도 지정하면 세율 주택 수에서 빠집니다 (2021 귀속은 공동상속 지분 20%·3억 이하만, 의제 없음)",
                       trailing: (
                         <LawArticleModal
@@ -652,7 +654,7 @@ export function PropertyCardEditor({
                     },
                     {
                       value: "regional_low_price",
-                      label: "지방 저가주택 (§8④4호)",
+                      label: `지방 저가주택 (${s84}4호)`,
                       description: "공시가격 4억원 이하(2024 귀속까지 3억) + 수도권 밖(광역시·세종은 군·읍·면만) 또는 수도권 중 연천·강화·옹진·가평",
                       trailing: (
                         <LawArticleModal
@@ -664,7 +666,7 @@ export function PropertyCardEditor({
                     },
                     {
                       value: "appurtenant_land_only",
-                      label: "다른 주택의 부속토지 (§8④1호)",
+                      label: `다른 주택의 부속토지 (${s84}1호)`,
                       description: "건물·토지 소유자가 다른 경우 — 신청 불요(당연 적용). 세율 주택 수에는 포함됩니다",
                       testId: `s84-appurtenant-${property.id}`,
                     },
