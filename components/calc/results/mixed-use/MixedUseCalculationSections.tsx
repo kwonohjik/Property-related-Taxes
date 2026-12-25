@@ -23,6 +23,7 @@ import { MIXED_USE } from "@/lib/tax-engine/legal-codes/transfer-mixed-use";
 import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { mixedPartLthdRates } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedPartLthdRateText } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { AmendmentResultCard } from "@/components/calc/results/transfer/AmendmentResultCard";
 import { MixedUseExpropriationValuationCard } from "@/components/calc/results/mixed-use/MixedUseExpropriationValuationCard";
 import { MixedSec163_9ComparisonCard } from "@/components/calc/results/mixed-use/MixedSec163_9ComparisonCard";
@@ -541,8 +542,10 @@ export function MixedUseCalculationSections({
                       ? " ※ 다른 보유 주택 목록 미입력 — 「세대 보유 주택 수」로 판정한 근사입니다."
                       : "")
                   : rates
-                    ? `토지분 ${fmtPlain(rates.land.echo.taxableGain)} × ${fmtPct(rates.land.echo.longTermRate)} = ${fmtPlain(rates.land.echo.longTermDeduction)}` +
-                      ` + 건물분 ${fmtPlain(rates.building.echo.taxableGain)} × ${fmtPct(rates.building.echo.longTermRate)} = ${fmtPlain(rates.building.echo.longTermDeduction)}` +
+                    ? (rates.land.echo.rental97Lthd || rates.building.echo.rental97Lthd
+                        ? `토지분 ${mixedPartLthdExpr(rates.land.echo)} + 건물분 ${mixedPartLthdExpr(rates.building.echo)} (조특법 ${rates.land.echo.rental97Lthd?.kind === "additional" || rates.building.echo.rental97Lthd?.kind === "additional" ? "§97의4" : "§97의3"} 특례)`
+                        : `토지분 ${fmtPlain(rates.land.echo.taxableGain)} × ${fmtPct(rates.land.echo.longTermRate)} = ${fmtPlain(rates.land.echo.longTermDeduction)}` +
+                          ` + 건물분 ${fmtPlain(rates.building.echo.taxableGain)} × ${fmtPct(rates.building.echo.longTermRate)} = ${fmtPlain(rates.building.echo.longTermDeduction)}`) +
                       (app?.table1Applied
                         ? ` — 토지분은 주택보다 먼저 취득해 표1·표2 중 큰 공제율(${app.basis.source === "circular" ? "소득세법 기본통칙 95-0…1" : "과세관청 해석 재산세과-4375(2008.12.24.)"})`
                         : "")

@@ -576,7 +576,7 @@ function guardOk(a: Pick<SplitLthdDisplayArgs, "sd" | "longTermHoldingDeduction"
  * 파트 하나의 장특 산식(「= 공제액」까지) — 조특법 §97의3·§97의4를 적용한 파트는 두 항(임대기간 분·그 밖) 또는 가산율로 푼다.
  * 단건 step·다건 명세서 자산 행이 함께 쓴다(혼합율 하나로 적으면 산식이 공제액을 만들지 못한다).
  */
-export function splitPartLthdExpr(p: SplitPartResult): string {
+export function splitPartLthdExpr(p: Pick<SplitPartResult, "gain" | "taxableGainAfterProration" | "longTermRate" | "longTermDeduction" | "rental97Lthd">): string {
   const base = Math.max(p.taxableGainAfterProration ?? p.gain, 0);
   const r = p.rental97Lthd;
   if (r?.kind === "special") {
