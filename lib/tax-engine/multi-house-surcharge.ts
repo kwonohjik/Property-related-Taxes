@@ -35,6 +35,7 @@ import { CO_INHERITED_SELF_PURCHASED_SHARE_NOTICE } from "./legal-codes";
 import { isCoInheritedMinorShare } from "./multi-house-surcharge-co-inherited-self";
 import { coInheritedSelfBasis } from "./multi-house-surcharge-co-inherited-self";
 import { surchargeTransitionClause } from "./legal-codes";
+import { formerEupMyeonOf } from "./multi-house-surcharge-region-criteria";
 import { lowPriceSelfBasis } from "./surcharge-exclusion-basis";
 import { twoRegimeBasis } from "./surcharge-exclusion-basis";
 import { houseRightOtherHouseAnalogyBasis } from "./surcharge-exclusion-basis";
@@ -510,6 +511,17 @@ function computeMultiHouseSurcharge(
     if (others > 0) {
       warnings.push(
         `다른 보유 주택 ${others}채의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(3억원 이하 — ${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다`,
+      );
+    }
+    // SR1225-48 — 양도 뒤 읍에서 동으로 바뀐 곳(옛 오포읍). 읍이었다면 1호로 빠지는 행(3억원 이하·미입력)만 알린다 — 판정은 그대로(Q-27).
+    for (const h of isSuspended ? [] : input.houses) {
+      const formerArea = formerEupMyeonOf(h.regionCode, format(input.transferDate, "yyyy-MM-dd"));
+      const threshold = houseCountRules.lowPriceThreshold.local ?? houseCountRules.lowPriceThreshold.non_capital;
+      if (!formerArea || excludedIds.has(h.id) || (h.transferOfficialPrice ?? h.officialPrice) > threshold) continue;
+      const isSelling = h.id === input.sellingHouseId;
+      warnings.push(
+        `${isSelling ? "양도 주택" : "보유 주택"}(${formerArea.name})은 ${formerArea.until.split("-").map(Number).join(".")}. 전에는 ${formerArea.former}이었습니다. ` +
+          `양도 당시 읍·면이었다면 기준시가 3억원 이하 주택은 주택 수에서 빠${isSelling ? "지고 중과 대상에서도 빠" : ""}집니다(${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) — 확인 필요`,
       );
     }
   }

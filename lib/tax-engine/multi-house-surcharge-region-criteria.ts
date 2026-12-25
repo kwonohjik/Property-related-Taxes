@@ -156,3 +156,28 @@ export function classifyRegionCriteriaDetail(regionCode: string): RegionCriteria
   // 기타 도 지역: VALUE
   return { criteria: "VALUE", reason: "province" };
 }
+
+/**
+ * SR1225-48 — 양도 뒤 **읍·면이 동으로 바뀐** 곳. 현행 동 코드로 들어오면 읍이던 때의 양도도 지역기준(REGION)이 된다.
+ * 분류는 바꾸지 않고(결정 Q-27 (2안) — 전환지 전수 목록 없음 · 「소재」의 기준 시점을 밝힌 해석 없음) 고지에만 쓴다.
+ *
+ * 수록은 조례로 전환일을 확인한 곳만: 경기 광주시 오포읍 → 7개 동
+ * (「광주시 읍ㆍ면ㆍ동ㆍ리의 명칭 및 관할 구역에 관한 조례」 제1380호 · 공포 2022.5.6. · 시행 2022.9.1. ·
+ *  행정안전부 법정동코드 전체자료: 오포읍과 그 7개 리 폐지, 아래 7개 동 존재). 평택 고덕동(4122012800)은 전환일을 확인하지 못했다(확인 필요).
+ */
+const OPO = { former: "오포읍", until: "2022-09-01" };
+const FORMER_EUP_MYEON: Record<string, { name: string; former: string; until: string }> = {
+  "4161011400": { name: "경기도 광주시 고산동", ...OPO },
+  "4161011500": { name: "경기도 광주시 신현동", ...OPO },
+  "4161011600": { name: "경기도 광주시 능평동", ...OPO },
+  "4161011700": { name: "경기도 광주시 문형동", ...OPO },
+  "4161011800": { name: "경기도 광주시 추자동", ...OPO },
+  "4161011900": { name: "경기도 광주시 매산동", ...OPO },
+  "4161012000": { name: "경기도 광주시 양벌동", ...OPO },
+};
+
+/** 양도일(ISO) 당시에는 읍·면이던 동이면 그 이름·전환일, 아니면 `null` */
+export function formerEupMyeonOf(regionCode: string | undefined, transferDate: string): { name: string; former: string; until: string } | null {
+  const hit = regionCode ? FORMER_EUP_MYEON[regionCode] : undefined;
+  return hit && transferDate < hit.until ? hit : null;
+}
