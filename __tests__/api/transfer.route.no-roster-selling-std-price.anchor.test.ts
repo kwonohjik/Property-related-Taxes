@@ -14,6 +14,9 @@
  * | N-1 | 4억 | 400,000,000 | 667,342,500(값 무시 · 0 → 1호) | **1,141,772,500**(2주택 중과) |
  * | N-2 | 2억 | 200,000,000 | 667,342,500 | 667,342,500(1호 — 값으로 판정) |
  * | N-3 | 비움(⑧ 우회 — 옛 이력) | 없음 | 667,342,500 | **1,141,772,500** + 판정 불가 경고(backstop) |
+ *
+ * SR1225-10 — ④가 카드만 적은 세대에도 양도 주택 행(`houses` 1건)을 싣는다. 화면 경로(N-1~N-3)는 이제 그 행의 `officialPrice`로 판정하고 세액은
+ * 그대로다. 전용 키 경로는 행 없이 보낸 본문(직접 API)에 남아 N-4가 지킨다.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
@@ -102,8 +105,9 @@ async function bodyOf(send: () => Promise<unknown>): Promise<Obj> {
 const post = (handler: (req: NextRequest) => Promise<Response>, url: string, body: unknown) =>
   handler(new NextRequest(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
 
-async function single(f: Form) {
+async function single(f: Form, mutate?: (body: Obj) => void) {
   const body = await bodyOf(() => callTransferTaxAPI(f));
+  mutate?.(body);
   const res = await post(SINGLE, "http://l/api/calc/transfer", body);
   const json = (await res.json()) as { data: { result: Obj } };
   expect(res.status, JSON.stringify(json).slice(0, 400)).toBe(200);
@@ -111,11 +115,12 @@ async function single(f: Form) {
   const detail = json.data.result.multiHouseSurchargeDetail as { warnings?: string[] } | undefined;
   return { body, totalTax: json.data.result.totalTax as number, surchargeWarnings: detail?.warnings ?? [] };
 }
-async function multi(f: Form) {
+async function multi(f: Form, mutate?: (property: Obj) => void) {
   const mf = { taxYear: 2021, annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER" } as MultiTransferFormData;
   const body = await bodyOf(() =>
     callMultiTransferTaxAPI(mf, [{ propertyId: "p1", propertyLabel: "p1", form: f, completionPercent: 100 }]),
   );
+  if (mutate) (body.properties as Obj[]).forEach(mutate);
   const res = await post(MULTI, "http://l/api/calc/transfer/multi", body);
   const json = (await res.json()) as { data: { totalTax: number } };
   expect(res.status, JSON.stringify(json).slice(0, 400)).toBe(200);
@@ -129,11 +134,18 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("SP-6 명부 없는 구성 — 양도 주택 기준시가 전용 키", () => {
+/** 직접 API — 양도 주택 행 없이 보낸 본문(전용 키만 남긴다) */
+const withoutRows = (o: Obj) => {
+  delete o.houses;
+  delete o.sellingHouseId;
+};
+
+describe("SP-6 카드만 적은 세대 — 양도 주택의 양도 당시 기준시가(행 `officialPrice` · 전용 키)", () => {
   it("[N-1] 칸 4억 → 본문 키 400,000,000 · 2주택 중과 · 단건 = 다건", async () => {
     const s = await single(form("400000000"));
     expect(s.body.sellingHouseStdPriceAtTransfer).toBe(400_000_000);
-    expect(s.body.houses).toBeUndefined(); // 명부 경로가 아니다
+    // SR1225-10 — 종전에는 `houses`가 없었다. 카드 임대 호가 중과 주택 수에 들어가므로 양도 주택 행 1건이 실린다
+    expect((s.body.houses as Obj[]).map((h) => [h.id, h.officialPrice])).toEqual([["selling", 400_000_000]]);
     expect(s.totalTax).toBe(SURCHARGED);
     const m = await multi(form("400000000"));
     expect((m.body.properties as Obj[])[0].sellingHouseStdPriceAtTransfer).toBe(400_000_000);
@@ -149,5 +161,11 @@ describe("SP-6 명부 없는 구성 — 양도 주택 기준시가 전용 키", 
     expect("sellingHouseStdPriceAtTransfer" in s.body).toBe(false);
     expect(s.totalTax).toBe(SURCHARGED);
     expect(s.surchargeWarnings.join("\n")).toMatch(/양도 주택의 양도 당시 기준시가가 입력되지 않아 지방 저가주택/);
+  });
+  it("[N-4] 행 없이 보낸 본문 — 전용 키로 판정한다(4억 중과 · 2억 1호) · 단건 = 다건 (SR1225-10)", async () => {
+    for (const [std, total] of [["400000000", SURCHARGED], ["200000000", LOW_PRICE]] as const) {
+      expect((await single(form(std), withoutRows)).totalTax, std).toBe(total);
+      expect((await multi(form(std), withoutRows)).totalTax, std).toBe(total);
+    }
   });
 });

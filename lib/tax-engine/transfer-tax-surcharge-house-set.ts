@@ -248,7 +248,11 @@ function noRosterRentalResidenceHouses(
   return { houses: [noRosterSellingHouse(workingInput), ...rows], cardRentalHouseIds: rows.map((r) => r.id) };
 }
 
-/** 명부 없는 구성의 양도 주택 행 — 명부 경로 ④(`buildHousesPayload`)의 양도 행과 같은 원천(취득일 · 양도 당시 기준시가 · 법정동코드). */
+/**
+ * 명부 없는 구성의 양도 주택 행 — 명부 경로 ④(`buildHousesPayload`)의 양도 행과 같은 원천(취득일 · 양도 당시 기준시가 · 법정동코드).
+ * SR1225-10 — 화면 경로는 §155⑳ 카드만 있어도 양도 행을 싣는다(어린이집 · 상속 · 경과조치 등 자신의 배제 사실 포함). 이 행은 그 행 없이 보낸
+ * 본문(직접 API · 옛 이력)에서만 쓰이고 자신의 배제 사실을 모른다.
+ */
 function noRosterSellingHouse(workingInput: TransferTaxInput): NonNullable<TransferTaxInput["houses"]>[number] {
   const regionCode = workingInput.regionCode || undefined;
   return {

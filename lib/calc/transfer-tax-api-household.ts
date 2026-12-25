@@ -21,6 +21,7 @@ import { buildRightThreeYearExceptionPayload } from "./transfer-tax-api-helpers"
 import { buildMergedHouseholdFirstHousePayload } from "./transfer-tax-api-helpers";
 import { buildPresaleRightsPayload } from "./presale-rights-payload";
 import { buildHousesPayload } from "./transfer-tax-api-houses";
+import { cardRentalSurchargeHouseCount } from "./card-rental-house-count";
 import { rosterOriginQuestionOpen } from "./roster-origin-question";
 import { householdFactsAssetOf } from "./household-facts-asset";
 import { buildOneHouseExtraFactsPayload } from "./one-house-extra-facts-payload";
@@ -32,7 +33,7 @@ import { calcParentalCareMergeSendable } from "./temporary-two-house-section-sco
 /** 세대·주택 현황의 기준 자산과 명부·권리 목록 */
 export function buildHouseholdRoster(form: TransferFormData, primary: AssetForm) {
   // ── 다른 보유 주택 목록 (④⑬ 헬퍼로 위임 — transfer-tax-api-houses.ts) ──
-  // 분양권/입주권만 있고 다른 주택은 없는 경우(양도주택 + 분양권)도 정밀 판정되도록 게이트 확장.
+  // 분양권/입주권만 있고 다른 주택은 없는 경우(양도주택 + 분양권)도 정밀 판정되도록 게이트 확장. SR1225-10 — §155⑳ 카드만 있는 경우도 같다.
   // NH-14 — 첫 자산이 주택 계열이 아니어도 함께 양도 주택이 있으면 그 주택이 «세대·주택 현황»의 기준 자산이다(⑤ `Step4` 칸 · ⑧과 같은 leaf).
   //   명부의 양도 주택 행(`sellingHouseId`)·세대 주택 수·분양권 목록이 모두 이 자산 종류로 갈린다.
   const householdAsset = householdFactsAssetOf(form.assets, form.assetSplitMode) ?? primary;
@@ -43,7 +44,7 @@ export function buildHouseholdRoster(form: TransferFormData, primary: AssetForm)
     form.sellingHouseExclusion,
     form.transferDate,
     // MHS2612-MS-16 — 원조합원 기존건물 취득일은 ⑤ 경위 질문이 열린 행만(⑤ `HousesListSection`과 같은 leaf)
-    { originQuestionOpen: (h) => rosterOriginQuestionOpen(form, h, false) },
+    { originQuestionOpen: (h) => rosterOriginQuestionOpen(form, h, false), cardRentalHouses: cardRentalSurchargeHouseCount(form) },
   );
 
   // ── 세대 보유 분양권·입주권 (취득일 입력분만 — §104⑦2호·4호 주택수 산입) ──

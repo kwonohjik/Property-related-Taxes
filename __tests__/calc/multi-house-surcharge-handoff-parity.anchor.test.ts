@@ -7,7 +7,7 @@
  * 비교 칸: surchargeType · effectiveHouseCount · isSurchargeSuspended · exclusionReasons[].type · rateSurchargeStatutoryExcluded.
  * 기존 MH-P2(`multi-house-surcharge-judgment-route.anchor.test.ts`)는 핸드오프를 거치지 않는 `buildJudgmentEngineInput` 직접 호출이다.
  *
- * 격자: 0061 S0~S7 · MS-12 a-1~a-3(= K1~K3) · c-1~c-3 · MS-18 A1·A3, 그리고 KNOWN_DIVERGENT(이월과세).
+ * 격자: 0061 S0~S7 · MS-12 a-1~a-3(= K1~K3) · c-1~c-3 · MS-18 A1·A3 · SR1225-10 CS-*(카드만 × 양도 주택 자신의 사실), 그리고 KNOWN_DIVERGENT(이월과세).
  * 격자 안 셀의 갈림은 실패다 — 고치는 곳은 이 파일이 아니다. KNOWN_DIVERGENT 밖의 새 갈림도 실패한다.
  *
  * 절대값 짝 단언: 메뉴와 계산기가 같은 carved 입력으로 같은 `assembleSurchargeHouseSet`을 부르므로 메뉴↔계산기 비교만으로는
@@ -87,6 +87,10 @@ const twoHouse = (td: string) =>
   mkForm({ transferDate: td }, { acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "1000000000", residenceInputMode: "direct", residencePeriodMonthsAsset: "60" }, [
     { id: "sc", region: "capital", regionCode: SEOCHO, officialPrice: "500000000", acquisitionDate: "2015-01-01", acquisitionOrigin: "general" },
   ]);
+
+/** SR1225-10 — 카드 1호(918 — 2호 비해당) · 명부 없음 · 거주 0개월(⑳ 불성립) × 양도 주택 자신의 사실 */
+const cardOnly = (top: Any, asset: Any = {}, td = "2026-07-01") =>
+  mkForm({ transferDate: td, ...top }, { ...gangnamAsset([cardUnit("u1", td, "2019-03-01", SEOCHO, true)]), residencePeriodMonthsAsset: "0", ...asset }, []);
 
 // 0061 — 동거봉양 합가 2023-06-28 · 상대 쪽 서초 주택(a) + 임대 1호. 카드만(명부에 a만) / 명부 행(명부에 임대 b도 「장기임대」로 표시 · 카드는 그대로 — 계획 §5.3 p05-12와 같다).
 const cardOf0061 = (td: string) => ({
@@ -199,6 +203,33 @@ const CELLS: Cell[] = [
   // MS-18 A1·A3 — 3주택 이상 중과 / 위기 취득(세율만 빠짐)
   { id: "A1", mk: () => a18("2020-08-03", "2015-01-01"), want: { effectiveHouseCount: 3, surchargeType: "multi_house_3plus", exclusionTypes: [] } },
   { id: "A3", mk: () => a18("2020-08-03", "2010-06-01"), want: { effectiveHouseCount: 3, surchargeType: "multi_house_3plus", exclusionTypes: [], rateStatutory: true } },
+  // SR1225-10 카드만 × 양도 주택 자신의 배제 사실 — 종전 계산기는 양도 주택 행을 싣지 않아 메뉴만 배제했다(경과조치 · 9호 단서는 메뉴도 묻지 않았다)
+  { id: "CS-0", mk: () => cardOnly({}), want: { effectiveHouseCount: 2, surchargeType: "multi_house_2", exclusionTypes: [] } },
+  {
+    id: "CS-어린이집",
+    mk: () => cardOnly({ sellingHouseExclusion: { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true } }),
+    want: { effectiveHouseCount: 2, surchargeType: "none", exclusionTypes: ["daycare_center_5years"] },
+  },
+  {
+    id: "CS-저당권",
+    mk: () => cardOnly({ sellingHouseExclusion: { isMortgageExecution: true } }, { acquisitionDate: "2024-01-05" }),
+    want: { effectiveHouseCount: 2, surchargeType: "none", exclusionTypes: ["mortgage_execution_3years"] },
+  },
+  {
+    id: "CS-경과조치",
+    mk: () => cardOnly({ gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true } }),
+    want: { effectiveHouseCount: 2, surchargeType: "multi_house_2", exclusionTypes: [], suspended: true },
+  },
+  {
+    id: "CS-9호 단서",
+    mk: () => cardOnly({ sellingHouseExclusion: { redevelopmentZoneAnswer: "yes" } }, { standardPriceAtTransfer: "90000000" }),
+    want: { effectiveHouseCount: 2, surchargeType: "multi_house_2", exclusionTypes: [] },
+  },
+  {
+    id: "CS-11호",
+    mk: () => cardOnly({ sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2017-08-01" } }, {}, "2021-06-01"),
+    want: { effectiveHouseCount: 2, surchargeType: "none", exclusionTypes: ["pre_designation_contract"] },
+  },
   // 한시 유예 — isSurchargeSuspended 비교 칸의 양성 셀(2주택 · 2023-06-01 · ⑳ 없음)
   { id: "G1", mk: () => twoHouse("2023-06-01"), want: { effectiveHouseCount: 2, surchargeType: "multi_house_2", exclusionTypes: [], suspended: true } },
 ];

@@ -152,7 +152,7 @@ export function buildHousesPayload(
   transferDate: string | undefined,
   /**
    * 명부가 비어도 양도 주택 행 하나는 싣는다 — 다주택 중과 판정 메뉴 전용. 판정 메뉴에서 「목록 미입력 = 없음」이라
-   * 보유 주택이 양도 주택뿐인 세대도 정밀 판정(주택 수 1 · 조정대상지역)과 설명문을 받아야 한다. 계산기는 넘기지 않는다.
+   * 보유 주택이 양도 주택뿐인 세대도 정밀 판정(주택 수 1 · 조정대상지역)과 설명문을 받아야 한다. 계산기는 넘기지 않는다(카드 임대 호만 있는 세대는 `cardRentalHouses`).
    */
   options?: {
     includeSellingWithoutRoster?: boolean;
@@ -172,9 +172,15 @@ export function buildHousesPayload(
      * 상가 출자 표지를 싣는다 — 넘기지 않은 호출부(1주택 메뉴·다건)는 그 칸이 없어 싣지 않는다.
      */
     originQuestionOpen?: (house: HouseEntry) => boolean;
+    /**
+     * SR1225-10 — §155⑳ 카드의 임대 호수(`cardRentalSurchargeHouseCount`). 1 이상이면 명부와 권리가 비어도 양도 주택 행을 싣는다 — 그 호가 중과
+     * 주택 수에 들어가므로 양도 주택 자신의 배제 사실이 필요하다. 1주택 판정 메뉴 · 일시적 2주택 후보 계산은 중과 축이 아니라 넘기지 않는다.
+     */
+    cardRentalHouses?: number;
   },
 ): object[] | undefined {
-  const hasMultiHouseEntries = houses.length > 0 || presaleRightsCount > 0;
+  const cardRentalHouses = options?.cardRentalHouses ?? 0;
+  const hasMultiHouseEntries = houses.length > 0 || presaleRightsCount > 0 || cardRentalHouses > 0;
   if (!isHousingLike(primary.assetKind) || (!hasMultiHouseEntries && !options?.includeSellingWithoutRoster)) return undefined;
 
   const se = sellingExclusion;
@@ -316,7 +322,7 @@ export function buildHousesPayload(
       regionCode: primary.regionCode,
       regionInDesignatedDistrict: primary.regionInDesignatedDistrict,
       transferDate,
-      houseRows: houses.length,
+      houseRows: houses.length + cardRentalHouses,
       presaleRights: presaleRightsCount,
     })
       ? { contractDate: se.saleContractDate, saleDepositReceived: true }
