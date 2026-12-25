@@ -20,9 +20,9 @@ const other = (i: number): HouseInfo => makeHouse(`x${i}`, { regionCode: "11650"
 
 /** 세대 구성 — 다른 일반주택 수 · 권리 수. `selfCounted`가 false(12호)면 양도 주택이 주택 수에서 빠지므로 다른 주택을 하나 더 둔다 */
 const HH = [
-  { name: "2주택", houses: 1, rights: 0, n: 2, regime: () => `${D}§167의10①2호`, twelve: `${D}§167의10①12호` },
+  { name: "2주택", houses: 1, rights: 0, n: 2, regime: (_x: string) => `${D}§167의10①2호`, twelve: `${D}§167의10①12호` },
   { name: "3주택", houses: 2, rights: 0, n: 3, regime: (x: string) => `${D}${x}`, twelve: `${D}§167의3①12호 가·나목` },
-  { name: "주택+권리 각 1", houses: 0, rights: 1, n: 2, regime: () => `${D}§167의11①2호`, twelve: `${D}§167의11①11호` },
+  { name: "주택+권리 각 1", houses: 0, rights: 1, n: 2, regime: (_x: string) => `${D}§167의11①2호`, twelve: `${D}§167의11①11호` },
   { name: "합 3 이상(주택 1 + 권리 2)", houses: 0, rights: 2, n: 3, regime: (x: string) => `${D}${x}·§167의4③2호`, twelve: `${D}§167의4③6호` },
 ] as const;
 
