@@ -35,6 +35,7 @@ import {
   type FraudPortionSplit,
 } from "@/lib/tax-engine/transfer-tax-penalty";
 import { resolveLatePaymentPeriod } from "@/lib/tax-engine/late-payment-period";
+import { todayKstDate } from "@/lib/korean-law/today";
 import { floorTen, floorLocalTax, calcElectronicFilingCredit } from "./stock-transfer-helpers";
 import { isElectronicFilingCreditApplicable } from "@/lib/tax-engine/data/electronic-filing-credit-scope";
 
@@ -191,7 +192,7 @@ export function computeStockLatePaymentPenalty(input: FilingAxisFields): number 
 /** 납부지연가산세 끝일의 확인 필요 고지 — 미납세액과 기한이 있어 계산한 경우에만(`late-payment-period.ts`) */
 export function stockLatePaymentPeriodNotice(input: FilingAxisFields): string | undefined {
   if ((input.unpaidTax ?? 0) <= 0 || !input.paymentDeadline) return undefined;
-  return resolveLatePaymentPeriod(input.paymentDeadline, input.actualPaymentDate ?? new Date()).notice;
+  return resolveLatePaymentPeriod(input.paymentDeadline, input.actualPaymentDate ?? todayKstDate()).notice;
 }
 
 /**

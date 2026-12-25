@@ -20,12 +20,16 @@ import {
 } from "@/components/calc/deemed-gift/deemed-form-state";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
 import {
-  deriveIsHeirFromHeir,
-  deriveBeneficiaryTypeFromHeir,
+  deriveIsHeirFromHeir as deriveIsHeir,
+  deriveBeneficiaryTypeFromHeir as deriveBeneficiaryType,
 } from "@/lib/calc/prior-gift-donee-derive";
 import { convertibleBondItemSchema } from "@/lib/validators/estate-item-schema";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 
+
+/** 상속인 목록을 따로 주지 않으면 그 사람 혼자인 목록으로 본다 */
+const deriveIsHeirFromHeir = (h: Heir, heirs: Heir[] = [h]) => deriveIsHeir(h, heirs);
+const deriveBeneficiaryTypeFromHeir = (h: Heir, heirs: Heir[] = [h]) => deriveBeneficiaryType(h, heirs);
 // ────────────────────────────────────────────────
 // §45의3 일감몰아주기 — roster 공통 픽스처
 // 다른 규칙(R-1~R-4·R-6 매출처)에 먼저 걸리면 이 anchor가 측정하려는 축에

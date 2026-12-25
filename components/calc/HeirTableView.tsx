@@ -16,6 +16,7 @@ import type { Heir, HeirRelation } from "@/lib/tax-engine/types/inheritance-gift
 import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
 import { HEIR_RELATION_LABELS } from "@/components/calc/inheritance/heir-relation-meta";
 import { parseResidentNumber } from "@/lib/calc/resident-number";
+import { isLowerRankHeir } from "@/lib/calc/prior-gift-donee-derive";
 
 // ============================================================
 // 타입 정의
@@ -141,9 +142,11 @@ interface HeirTableRowProps {
   isSelected: boolean;
   onSelect: () => void;
   deathDate?: string;
+  /** 선순위 상속인이 있어 상속인이 아닌 카드 */
+  isLowerRank: boolean;
 }
 
-function HeirTableRow({ heir, isSelected, onSelect, deathDate }: HeirTableRowProps) {
+function HeirTableRow({ heir, isSelected, onSelect, deathDate, isLowerRank }: HeirTableRowProps) {
   const kind = deriveHeirKind(heir);
   const relationDisplay = deriveRelationDisplay(heir);
   const nameDisplay = heir.name?.trim() || CATEGORY_FALLBACK_LABEL[heir.relation];
@@ -201,6 +204,7 @@ function HeirTableRow({ heir, isSelected, onSelect, deathDate }: HeirTableRowPro
   if (heir.substituteGroupId !== undefined) badges.push(<Badge key="subst" text="대습 §1001" tone="amber" />);
   if (kind === "for_profit_corp") badges.push(<Badge key="forProfit" text="영리법인" tone="sky" />);
   if (kind === "non_profit_corp") badges.push(<Badge key="nonProfit" text="비영리법인" tone="sky" />);
+  if (isLowerRank) badges.push(<Badge key="lowerRank" text="후순위 — 상속인 아님" tone="amber" />);
   if (isMinor) badges.push(<Badge key="minor" text="미성년" tone="rose" />);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTableRowElement>) => {
@@ -288,6 +292,7 @@ export function HeirTableView({ heirs, selectedHeirId, onSelect, deathDate }: He
               isSelected={heir.id === selectedHeirId}
               onSelect={() => onSelect(heir.id)}
               deathDate={deathDate}
+              isLowerRank={isLowerRankHeir(heir, heirs)}
             />
           ))}
         </tbody>

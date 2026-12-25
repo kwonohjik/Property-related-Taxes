@@ -61,8 +61,8 @@ const giftTo = (h: Heir, giftAmount: number, giftDate = "2023-03-01"): PriorGift
   giftAmount,
   giftTaxPaid: 0,
   doneeId: h.id,
-  isHeir: deriveIsHeirFromHeir(h),
-  beneficiaryType: deriveBeneficiaryTypeFromHeir(h),
+  isHeir: deriveIsHeirFromHeir(h, [h]),
+  beneficiaryType: deriveBeneficiaryTypeFromHeir(h, [h]),
   doneeRelation: deriveDoneeRelationFromHeir(h),
 });
 

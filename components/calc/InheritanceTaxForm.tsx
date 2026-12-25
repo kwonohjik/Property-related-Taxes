@@ -90,6 +90,9 @@ import {
 // ─── 단계 오류 수집·문구 — InheritanceTaxFormErrors.ts로 분리 (800줄 정책) ───
 import { collectStepErrors, formatStepErrors, formatInheritanceApiError } from "./InheritanceTaxFormErrors";
 
+const INPUT_CHANGED_WHILE_CALCULATING =
+  "계산하는 동안 입력이 바뀌어 결과를 표시하지 않았습니다. 바뀐 입력으로 다시 계산하세요.";
+
 export function InheritanceTaxForm() {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
@@ -97,6 +100,11 @@ export function InheritanceTaxForm() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<InheritanceTaxResult | null>(null);
+  // 지금 화면의 입력 — 계산 응답이 왔을 때 요청한 입력과 같은지 본다(handleCalculate)
+  const latestFormRef = useRef(form);
+  useEffect(() => {
+    latestFormRef.current = form;
+  }, [form]);
   // 오류 박스 — 표시될 때 시야로 스크롤(긴 Step4에서 하단 오류를 놓치지 않도록)
   const errorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -456,6 +464,7 @@ export function InheritanceTaxForm() {
   };
 
   const handleCalculate = async () => {
+    const requestedForm = form;
     setLoading(true);
     setError(null);
     setWarnings([]);
@@ -484,6 +493,11 @@ export function InheritanceTaxForm() {
       if (cohabitWarns.length > 0) setWarnings(cohabitWarns);
       // lib/calc/inheritance-api 단일 진입점 — body spread 신규 필드 누락 차단 (지점 ④⑬)
       const res = await callInheritanceTaxAPI(input);
+      // 응답을 기다리는 동안 입력이 바뀌었으면 버린다 — 결과 화면·신고서·이력은 지금 폼으로 그려서 옛 세액과 섞인다.
+      if (latestFormRef.current !== requestedForm) {
+        if (latestFormRef.current !== INITIAL_FORM) setError(INPUT_CHANGED_WHILE_CALCULATING); // 초기화했으면 안내 없이 버린다
+        return;
+      }
       if (!res.ok || !("success" in res.data) || !res.data.success) {
         setError(
           "error" in res.data || "issues" in res.data

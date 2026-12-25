@@ -428,7 +428,8 @@ export function calcInheritanceGiftLatePayment(
   // ⚠️ 4호는 §47의3④1호 라목과 **같은 사실**을 가리킨다(문언이 같다) — 폼이 그 사실을
   //    한 번만 받으므로 여기서도 같은 필드를 읽는다. 부정행위로 인한 법인세 경정이면
   //    두 조문 모두 단서에 걸려 적용제외가 성립하지 않는다.
-  const exclusion: LatePaymentExclusion | undefined = input.paidOnTimeThenRevalued
+  // ⚠️ 6호는 「§67·§68에 따라 신고한 자」가 요건이다 — 기한후신고·무신고에서 온 값은 읽지 않는다.
+  const exclusion: LatePaymentExclusion | undefined = input.filingStatus === "on_time" && input.paidOnTimeThenRevalued
     ? "revalued_after_timely_filing"
     : input.underReportExclusion === "corporate_adjustment" &&
         !input.corporateAdjustmentByFraud

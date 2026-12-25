@@ -6,14 +6,19 @@
  */
 
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { isSubstituteLegatee } from "@/lib/calc/prior-gift-donee-derive";
 
 export function validateSubstituteHeirs(heirs: Heir[]): string[] {
   const errors: string[] = [];
   const spouseRoleByGroup = new Map<string, number>();
 
   for (const h of heirs) {
-    if (h.substituteGroupId == null) continue;
     const label = h.name?.trim() || "대습상속인";
+    // 수유자로 남은 대습상속인 — 법정상속분이 없어 배우자공제 한도·공제 종합한도가 틀린다(별지 제9호 리뷰 N-30)
+    if (isSubstituteLegatee(h)) {
+      errors.push(`${label} — 상속인 카드의 「대습상속」에서 대습상속인으로 바꾸세요 (민법 §1001)`);
+    }
+    if (h.substituteGroupId == null) continue;
     if (!h.substituteForRelation) {
       errors.push(`${label} — 대습상속인의 원래순위(사망 자녀/형제)를 선택하세요`);
     }

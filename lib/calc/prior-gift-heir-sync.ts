@@ -1,5 +1,6 @@
 /**
  * 상속세 사전증여 — 수증자(doneeId)로 연결된 행을 지금 상속인 정보로 다시 파생한다 (상속인 변경·이력 복원 경로).
+ * 상속인 여부는 민법 순위라 다른 상속인을 넣고 뺄 때도 바뀐다(자녀를 추가하면 형제자매는 상속인이 아니다).
  * 수유자의 세대생략 토글·피상속인과의 관계(legateeKinship)를 바꿔도 같은 경로로 doneeRelation(§53 관계)이 다시 파생된다.
  *
  * 수증자를 고르면 GiftRowEditor `handleDoneeSelect`가 isHeir·beneficiaryType·doneeRelation을 그 상속인에서 파생해 store에 쓴다.
@@ -46,8 +47,8 @@ export function syncPriorGiftsToHeirs(gifts: PriorGift[], heirs: readonly Heir[]
   const out = gifts.map((g, i) => {
     const h = g.doneeId ? byId.get(g.doneeId) : undefined;
     if (!h) return g;
-    const isHeir = deriveIsHeirFromHeir(h);
-    const beneficiaryType = deriveBeneficiaryTypeFromHeir(h);
+    const isHeir = deriveIsHeirFromHeir(h, heirs);
+    const beneficiaryType = deriveBeneficiaryTypeFromHeir(h, heirs);
     const doneeRelation = deriveDoneeRelationFromHeir(h);
     if (g.isHeir === isHeir && g.beneficiaryType === beneficiaryType && g.doneeRelation === doneeRelation) return g;
     changed.push(i);

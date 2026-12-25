@@ -45,7 +45,7 @@ export function GiftRowDoneeSelect({
           <option key={h.id} value={h.id}>
             {donorSummaryLabel(h)}
             {h.name ? ` (${h.name})` : ""}
-            {h.relation !== "corporate" && !deriveIsHeirFromHeir(h)
+            {h.relation !== "corporate" && !deriveIsHeirFromHeir(h, heirs)
               ? " — 비상속인"
               : ""}
           </option>
@@ -61,7 +61,7 @@ export function GiftRowDoneeSelect({
           {donorSummaryLabel(matchedHeir)}
           {matchedHeir.name ? ` (${matchedHeir.name})` : ""}
           {" · "}
-          {deriveBeneficiaryTypeFromHeir(matchedHeir) === "heir"
+          {deriveBeneficiaryTypeFromHeir(matchedHeir, heirs) === "heir"
             ? "상속인 · §13①1호 10년 합산"
             : "비상속인 · §13①2호 5년 합산"}
         </div>
