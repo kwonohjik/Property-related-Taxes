@@ -22,6 +22,10 @@ import { POST } from "@/app/api/calc/transfer/route";
 import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
 import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { calculateTransferTaxAggregate } from "@/lib/tax-engine/transfer-tax-aggregate";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import type { AggregateTransferInput } from "@/lib/tax-engine/types/transfer-aggregate.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
 import { otherHouse, regionForm, type Obj } from "./_helpers/sr1225-region-form";
 
 const GANGNAM = "1168010100";
@@ -75,5 +79,45 @@ describe("SR1225-134 단기세율이 이긴 다주택 — 중과세율과 비교
     expect(r.note).toBe(
       "보유기간 1년 미만 특례세율 적용 — 중과세율(기본세율+20%p)로 계산한 세액보다 커서 단기세율 적용(소득세법 §104 ⑦ 후단)",
     );
+  });
+});
+
+/**
+ * 검증 지적 B3-V2 — 연간 합산에서 차손 통산으로 과세표준이 줄면 재계산(`assetTaxOf`)에서 단기세율이 이길 수 있다.
+ * 자산 문구는 1패스 단건 값(중과세율이 이김)이 아니라 재계산 승자의 문구여야 한다. 세액은 그대로다.
+ * 고치기 전 관측: 자산 1 shortTermNote 「단기세율 60%로 계산한 세액보다 커서 중과세율 적용(소득세법 §104 ⑦ 후단)」 · 세율군 short_term 60%.
+ */
+describe("SR1225-131 연간 합산 — 재계산 승자의 문구", () => {
+  const TD = new Date("2026-09-18");
+  const house = baseTransferInput({
+    transferPrice: 1_000_000_000, acquisitionPrice: 300_000_000, transferDate: TD, acquisitionDate: new Date("2025-03-10"),
+    residencePeriodMonths: 0, isOneHousehold: true, householdHousingCount: 3, isRegulatedArea: true, wasRegulatedAtAcquisition: true,
+  });
+  const lossLand = baseTransferInput({
+    propertyType: "land", transferPrice: 100_000_000, acquisitionPrice: 700_000_000, transferDate: TD, acquisitionDate: new Date("2014-01-01"),
+    residencePeriodMonths: 0, householdHousingCount: 3,
+  });
+  const run = (props: ReturnType<typeof baseTransferInput>[]) =>
+    calculateTransferTaxAggregate(
+      { taxYear: 2026, annualBasicDeductionUsed: 0, properties: props.map((p, i) => ({ ...p, propertyId: `p${i + 1}`, propertyLabel: `자산 ${i + 1}` })) } as unknown as AggregateTransferInput,
+      loadFallbackTransferRates(TD),
+    );
+
+  it("SR131-4 강남 3주택 2025-03-10 3억 → 10억 + 토지 차손 −6억 — 단기세율이 이긴 문구", () => {
+    const agg = run([house, lossLand]);
+    const p = agg.properties[0];
+    expect(p.incomeAfterOffset).toBe(100_000_000);
+    expect(agg.groupTaxes.map((g) => [g.group, g.groupTaxBase, g.appliedRate, g.groupCalculatedTax])).toEqual([
+      ["short_term", 97_500_000, 0.6, 58_500_000],
+      ["progressive", 0, 0.06, 0],
+    ]);
+    // 97,500,000 × 60% = 58,500,000 > 97,500,000 × 65% − 15,440,000 = 47,935,000
+    expect(p.shortTermNote).toBe(
+      "보유기간 2년 미만 특례세율 적용 — 중과세율(기본세율+30%p)로 계산한 세액보다 커서 단기세율 적용(소득세법 §104 ⑦ 후단)",
+    );
+  });
+  it("SR131-4 (대조) 차손 자산 없이 — 단건 문구(중과세율이 이김) 그대로", () => {
+    const agg = run([house]);
+    expect(agg.properties[0].shortTermNote).toBe("단기세율 60%로 계산한 세액보다 커서 중과세율 적용(소득세법 §104 ⑦ 후단)");
   });
 });

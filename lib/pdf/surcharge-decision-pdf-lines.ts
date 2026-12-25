@@ -3,6 +3,7 @@
  *
  * 화면 판정 카드가 보인 결론(중과 · 한시 유예 · 배제 사유 · 위기 취득 세율 배제)을 인쇄물에도 남긴다.
  * 판정은 하지 않는다 — 결과에 이미 있는 `multiHouseSurchargeEvaluation` · `lthdExclusionReason` · `isExempt` · `surchargeRate`만 읽는다.
+ * 싣는 자산은 엔진의 `surchargeJudgmentShown`(화면 판정 카드 · 유예 근거와 같은 술어 `showsSurchargeJudgment`)으로 거른다 — 원본 echo는 권리 양도에도 남는다(SR1225-37).
  * 전액 비과세이거나 판정이 없으면(중과 없음 · 배제 사유 없음) 줄을 싣지 않는다. 경고 목록은 PDF에 싣지 않는 기존 설계를 그대로 둔다.
  */
 import { EXCLUSION_REASON_LABEL } from "@/components/calc/MultiHouseSurchargeDetailCard";
@@ -11,6 +12,7 @@ import { CRISIS_ACQ_SOURCES, SURCHARGE_TRANSITION, transitionItemCitation } from
 import type { MultiHouseSurchargeResult } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 
 export interface SurchargeDecisionSource {
+  surchargeJudgmentShown?: boolean;
   multiHouseSurchargeEvaluation?: MultiHouseSurchargeResult;
   lthdExclusionReason?: string;
   isExempt?: boolean;
@@ -33,7 +35,7 @@ function suspensionCitation(e: MultiHouseSurchargeResult, transferYmd: string | 
 /** @param transferYmd 양도일(YYYY-MM-DD) — 가목 표기를 가른다. 모르면 목을 붙인다(화면과 같다). */
 export function surchargeDecisionPdfLines(src: SurchargeDecisionSource, transferYmd: string | undefined): string[] {
   const e = src.multiHouseSurchargeEvaluation;
-  if (src.isExempt || !e) return [];
+  if (src.isExempt || !e || !src.surchargeJudgmentShown) return [];
   const lthd = src.lthdExclusionReason === "multi_house_surcharge" ? " · 장기보유특별공제 배제" : "";
   if (e.surchargeType === "none") {
     if (e.exclusionReasons.length === 0) return [];

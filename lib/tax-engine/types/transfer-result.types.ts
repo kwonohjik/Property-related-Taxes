@@ -522,6 +522,11 @@ export interface TransferTaxResult {
    */
   multiHouseSurchargeEvaluation?: MultiHouseSurchargeResult;
   /**
+   * SR1225-130 — 이 자산이 중과 판정 근거를 싣는 자산인가(`showsSurchargeJudgment` echo · 세액 불변). 결과 PDF의 판정 근거 줄이 읽는다.
+   * 위 원본 echo는 조합원입주권 · 분양권 양도와 토지만 출자한 원조합원의 청산금 단독신고에도 남고(다건 재계산용), 재개발 완공 주택 결과에는 표시용 상세가 없어 둘 다 게이트가 못 된다.
+   */
+  surchargeJudgmentShown?: boolean;
+  /**
    * 비사업용 토지 판정 상세 결과 (nonBusinessLandDetails 제공 시만 포함)
    * UI에서 사업용/비사업용 판정 근거 표시용
    */
@@ -768,6 +773,7 @@ export type TransferValuationDetailSource = Pick<
   | "nblSurchargeExcludedBy"
   | "multiHouseSurchargeDetail"
   | "multiHouseSurchargeEvaluation"
+  | "surchargeJudgmentShown"
   | "lthdExclusionReason"
   | "expropriationValuationDetail"
   | "housingExpropriationValuationDetail"

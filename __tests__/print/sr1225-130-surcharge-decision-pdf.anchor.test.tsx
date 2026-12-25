@@ -44,6 +44,7 @@ import { ResultPdfDocument } from "@/lib/pdf/ResultPdfDocument";
 import { surchargeDecisionPdfLines } from "@/lib/pdf/surcharge-decision-pdf-lines";
 import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
 import { otherHouse, regionForm, type Obj } from "../api/_helpers/sr1225-region-form";
+import { APT, LAND, receiveOnly, redevForm } from "../calc/_helpers/sr1225-redev-route";
 
 afterEach(() => {
   cleanup();
@@ -130,6 +131,41 @@ describe("SR1225-130 단건 — 「선택 항목 PDF」의 계산 상세 주석"
     expect(surchargeDecisionPdfLines({ ...r, isExempt: true }, "2026-09-18")).toEqual([]);
     expect(surchargeDecisionPdfLines({ ...r, multiHouseSurchargeEvaluation: undefined }, "2026-09-18")).toEqual([]);
   });
+});
+
+/**
+ * 검증 지적 B3-V1 — 권리를 양도하면 이 자산에 걸 중과도 유예도 없다(SR1225-37). 원본 echo(`multiHouseSurchargeEvaluation`)는 다건 재계산용으로 남으므로
+ * 줄은 엔진의 `surchargeJudgmentShown`(화면 판정 카드와 같은 술어)으로 거른다.
+ * 고치기 전 관측: 원조합원 입주권 · 분양권 2026-03-04 「… — 3주택 이상 중과 — 한시 유예(…12의2 가목)」 · 2026-07-04 「… — 3주택 이상 중과」,
+ * 토지만 출자한 원조합원의 청산금 단독신고도 같은 두 줄.
+ */
+describe("SR1225-130 권리 양도 · 토지 출자 청산금 단독신고 — 줄을 싣지 않는다", () => {
+  const MEMBER_RIGHT: Obj = { ...APT, assetKind: "right_to_move_in", redevSubject: "right" };
+  const PRESALE: Obj = { assetKind: "presale_right", acquisitionDate: "2022-01-01" };
+  it.each([
+    ["원조합원 입주권", "2026-03-04", MEMBER_RIGHT, 332_610_000],
+    ["원조합원 입주권", "2026-07-04", MEMBER_RIGHT, 332_610_000],
+    ["분양권", "2026-03-04", PRESALE, 658_500_000],
+    ["분양권", "2026-07-04", PRESALE, 658_500_000],
+    ["토지 출자 청산금 단독신고", "2026-03-04", { ...LAND, ...receiveOnly("2026-03-04") }, 12_306_666],
+    ["토지 출자 청산금 단독신고", "2026-07-04", { ...LAND, ...receiveOnly("2026-07-04") }, 12_306_666],
+  ] as [string, string, Obj, number][])("SR130-7 %s · 양도 %s — 세액 그대로 · 줄 없음", async (_n, td, asset, tax) => {
+    const { r, lines } = await singlePdf(redevForm(td, asset, 2) as TransferFormData);
+    expect(r.calculatedTax).toBe(tax);
+    // 다건 재계산이 읽는 판정은 그대로 남는다
+    expect(r.multiHouseSurchargeEvaluation?.surchargeType).toBe("multi_house_3plus");
+    expect(r.surchargeJudgmentShown).toBeUndefined();
+    expect(lines).toEqual([]);
+  }, 30_000);
+  it.each([
+    ["2026-03-04", `${HEAD}3주택 이상 중과 — 한시 유예(소득세법 시행령 §167의3①12의2 가목)`, 259_950_000],
+    ["2026-07-04", `${HEAD}3주택 이상 중과(기본세율+30%p) · 장기보유특별공제 배제`, 682_260_000],
+  ])("SR130-7 (대조) 재개발 완공 주택 · 양도 %s — 표시용 상세가 없어도 줄을 싣는다", async (td, line, tax) => {
+    const { r, lines } = await singlePdf(redevForm(td, { ...APT, redevCompletionDate: "2020-06-01" }, 2) as TransferFormData);
+    expect(r.calculatedTax).toBe(tax);
+    expect(r.multiHouseSurchargeDetail).toBeUndefined();
+    expect(lines).toEqual([`${N}${line}`]);
+  }, 30_000);
 });
 
 describe("SR1225-130 다건 · 함께 양도 — 자산 라벨이 붙은 줄", () => {

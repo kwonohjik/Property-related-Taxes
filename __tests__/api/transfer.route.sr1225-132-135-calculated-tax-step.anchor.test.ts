@@ -26,6 +26,9 @@ import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 import { redevAptForm } from "../calc/_helpers/redev-one-house-route";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
 import { otherHouse, regionForm } from "./_helpers/sr1225-region-form";
 
 const GANGNAM = "1168010100";
@@ -69,6 +72,34 @@ describe("SR1225-132 산출세액 단계의 근거 조문", () => {
     expect([r.totalTax, r.rateClause]).toEqual([1_162_903_500, "104-7-3"]);
     expect(r.step.legalBasis).toBe("소득세법 §104 ⑦");
     expect(r.step.formula).toBe("과세표준 1,497,500,000 × 세율 75% (중과 30%p 포함) - 누진공제 65,940,000");
+  });
+  /**
+   * 검증 지적 B3-V3 — 파트별 세율 경로는 `rateClause`가 없어 `surchargeType`으로 근거를 고른다. 그 갈래를 지키는 시료다
+   * (갈래를 지우면 근거가 「소득세법 §104 ①」로 바뀐다 — 실측).
+   */
+  it("SR132-3 토지·건물 별개 취득(건물 2014-01-01 · 토지 2025-12-01) 강남 3주택 명부 · 2026-09-18 양도 — rateClause 없음 · §104 ⑦", () => {
+    const TD = new Date("2026-09-18");
+    const house = (id: string) => ({
+      id, acquisitionDate: new Date("2014-01-01"), officialPrice: 500_000_000, region: "capital", regionCode: GANGNAM,
+      isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false,
+    });
+    const r = calculateTransferTax(
+      baseTransferInput({
+        transferDate: TD, acquisitionDate: new Date("2014-01-01"), landAcquisitionDate: new Date("2025-12-01"),
+        transferPrice: 1_000_000_000, acquisitionPrice: 500_000_000, expenses: 0,
+        landTransferPrice: 600_000_000, buildingTransferPrice: 400_000_000,
+        landStandardPriceAtTransfer: 600_000_000, buildingStandardPriceAtTransfer: 400_000_000,
+        landAcquisitionPrice: 300_000_000, buildingAcquisitionPrice: 200_000_000,
+        landAcqMode: "actual", buildingAcqMode: "actual", isSeparateAcquisition: true,
+        isOneHousehold: true, householdHousingCount: 3, isRegulatedArea: true, wasRegulatedAtAcquisition: true, residencePeriodMonths: 0,
+        houses: [house("selling"), house("h2"), house("h3")], sellingHouseId: "selling",
+      } as Parameters<typeof baseTransferInput>[0]),
+      loadFallbackTransferRates(TD),
+    );
+    const step = r.steps.find((s) => s.label === "산출세액")!;
+    expect([r.totalTax, r.rateClause, r.surchargeType]).toEqual([356_741_000, undefined, "multi_house_3plus"]);
+    expect(step.formula).toContain("파트별 세율(소득세법 §104⑤2호)");
+    expect(step.legalBasis).toBe("소득세법 §104 ⑦");
   });
 });
 

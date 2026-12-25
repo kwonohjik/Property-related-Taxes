@@ -71,6 +71,7 @@ import type {
 } from "./types/transfer.types";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import { filingRateEcho } from "./transfer-tax-rate-clause";
+import { showsSurchargeJudgment } from "./transfer-tax-surcharge-predicate";
 
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -578,6 +579,8 @@ export function calculateRedevelopmentTax(
      * 그 위험을 새로 활성화**한다(memory `feedback_ui_gate_expansion_activates_latent_defect`).
      */
     multiHouseSurchargeEvaluation: multiHouseSurchargeResult,
+    // SR1225-130 — 이 결과에는 표시용 `multiHouseSurchargeDetail`이 없다. 결과 PDF 판정 근거 줄은 이 게이트를 읽는다(권리 양도 · 토지 출자 청산금 단독신고는 싣지 않는다).
+    surchargeJudgmentShown: multiHouseSurchargeResult && showsSurchargeJudgment(input) ? true : undefined,
     // 명부 없는 fallback 감면주택 배제(US-38) — 다건 재계산이 원 입력으로 중과를 되살리지 않게 echo
     ...(input.surchargeExcludedByReduction ? { surchargeExcludedByReduction: true } : {}),
     /**

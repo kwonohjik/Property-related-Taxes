@@ -70,6 +70,7 @@ import { landRebuildNoticeOf } from "./transfer-tax-rebuild-notice";
 import { landOnlyRateInput } from "./land-only-owner-household";
 import { landOnlyAppurtenantHouseYears } from "./land-only-owner-household";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
+import { showsSurchargeJudgment } from "./transfer-tax-surcharge-predicate";
 import { qualifiesRentalResidenceDeeming } from "./transfer-tax-surcharge-house-set";
 import { RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE } from "./transfer-tax-rental-housing-step-notices";
 import { buildRentalSpecialNotices } from "./transfer-tax-rental-housing-step-notices";
@@ -706,6 +707,7 @@ export function runRentalHousingExceptionStep(
     surchargeEcho: houseSurchargeEcho,
     // MHS2612-MS-12 — 특례 결과에도 계산기 중과 카드(주택 수·카드 임대 호 출처)가 그려지도록 상세를 싣는다. 일반 경로(`transfer-tax-finalize.ts`)와 같은 조건 · 세액 불변.
     multiHouseSurchargeDetail: multiHouseSurchargeResult ? buildMultiHouseSurchargeDetail(multiHouseSurchargeResult) : undefined,
+    surchargeJudgmentShown: multiHouseSurchargeResult && showsSurchargeJudgment(effectiveInput) ? true : undefined, // SR1225-130 — 결과 PDF 판정 근거 줄의 게이트
     /**
      * 감면 fan-out — **다건(aggregate) 전파**까지 포함한다(F08).
      *
