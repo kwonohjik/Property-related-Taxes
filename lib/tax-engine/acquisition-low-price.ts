@@ -50,7 +50,7 @@ export function houseLandOnlyIssue(p: Omit<HouseLandInput, "propertyType">): str
 
 /** 전체 주택 환산을 적용했을 때의 고지 — 환산 산식은 이 규정에 없다 */
 export const HOUSE_LAND_CONVERSION_NOTICE =
-  `주택의 부속토지만 취득 — 차액 3억원 기준은 전체 주택을 취득한 것으로 보아 계산합니다(${L.LOW_PRICE_TYPE}). 환산 방법은 정해져 있지 않아 지분 취득 주택의 산식(${ACQUISITION.HOUSING_SHARE_RATE_BASIS})과 같이 「전체 주택 시가표준액 ÷ 부속토지 시가표준액」을 곱했습니다. 직접 답한 해석례를 찾지 못해 확인 필요입니다.`;
+  `주택의 부속토지만 취득 — 차액 3억원 기준은 전체 주택을 취득한 것으로 보아 계산합니다(${L.LOW_PRICE_TYPE}). 환산 방법은 정해져 있지 않아 지분 취득 주택의 산식(${ACQUISITION.HOUSING_SHARE_RATE_BASIS})과 같이 전체 주택 시가표준액을 부속토지 시가표준액으로 나눈 값을 곱했습니다. 직접 답한 해석례를 찾지 못해 확인 필요입니다.`;
 
 export interface PriceGap {
   /** 취득한 지분 기준 차액(시가 − 대가) */
