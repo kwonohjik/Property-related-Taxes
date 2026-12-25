@@ -63,7 +63,7 @@ import {
   landOnlyOtherHouseholdAppurtenantCardRateNotice,
 } from "./land-only-appurtenant-card-notice";
 import { LAND_ONLY_OTHER_HOUSEHOLD_SURCHARGE_NOTICE } from "./land-only-owner-household";
-import { transferRateEraNotices } from "./transfer-tax-rate-era-notice";
+import { transferRateEraNotices, designatedAreaAddonNotice, redevelopmentRightCountOf } from "./transfer-tax-rate-era-notice";
 import { landOnlyOtherHouseholdRateNotice } from "./land-only-owner-household";
 import { landOnlyMergeDateAppliedNotice } from "./land-only-owner-household";
 import { nblDeferralAreaNotice } from "./transfer-tax-nbl-deferral-notice";
@@ -176,7 +176,9 @@ function calculateTransferTaxCore(
   const nblNoticeInputOf = (inp: TransferTaxInput, sd: TransferTaxResult["splitDetail"]): TransferTaxInput =>
     sd?.nonBusinessLandPart && !sd.nonBusinessLandPart.deemedBusiness ? { ...inp, isNonBusinessLand: true } : inp;
   const withUnregisteredNotice = (r: TransferTaxResult, inp: TransferTaxInput): TransferTaxResult => {
-    const extra = [unregisteredNotice, selfFarmingMissingNotice, nblDeferralNoticeOf(r, inp)].filter((n): n is string => !!n);
+    // SR1225-112 — §155⑳ 특례 조기 반환도 일반 경로와 같은 지정지역 가산 미반영 고지(전액 비과세 · 차손이면 세율이 쓰이지 않아 싣지 않는다).
+    const addon = r.isExempt || r.transferGain <= 0 ? undefined : designatedAreaAddonNotice({ transferDate: inp.transferDate, isHouse: inp.propertyType === "housing", houseAndRightCount: inp.householdHousingCount + redevelopmentRightCountOf(inp.presaleRights) });
+    const extra = [unregisteredNotice, selfFarmingMissingNotice, nblDeferralNoticeOf(r, inp), addon].filter((n): n is string => !!n);
     return withNotices(r, [...assetGate.notices, ...extra]);
   };
 

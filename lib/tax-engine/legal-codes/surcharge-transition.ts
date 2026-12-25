@@ -59,9 +59,10 @@ export function transitionItemCitation(clause: string, item: "가목" | "나목"
 
 /**
  * 나목4) 표 = 소재 지역별 양도 기한 (국세청 해설서 이미지45, 2026-07-24 확정).
- * 4개월 = 강남·서초·송파·용산 4구. 6개월 = 2025-10-16 추가 지정 조정대상지역.
+ * 6개월 = 표 지역(2025-10-16 추가 지정 조정대상지역). 4개월 = 그 밖 — 강남·서초·송파·용산 4구와 표 밖 조정대상지역
+ * (용인 기흥구 · 구리시 등 2026-07-01 지정 포함 — SR1225-49 · 결정 Q-28).
  * 6개월 명단은 REGULATED_REGIONS(data/regulated-areas.ts) designatedDate==="2025-10-16" 파생
- * (transitionExemptionMonths in multi-house-surcharge-exclusion.ts) — 이 상수는 4개월 지역·기준일만 보유.
+ * (transitionExemptionMonths in multi-house-surcharge-exclusion.ts) — 이 상수는 서울 전역 재지정에서 4개월로 빼낼 4구·기준일만 보유.
  */
 export const SURCHARGE_TRANSITION_FOUR_MONTH_SGG: ReadonlySet<string> = new Set([
   "11680", // 강남구
@@ -72,6 +73,23 @@ export const SURCHARGE_TRANSITION_FOUR_MONTH_SGG: ReadonlySet<string> = new Set(
 
 /** 6개월 지역 판별 기준일 — 이 날짜에 조정대상지역으로 지정된 지역이 표 지역(6개월) */
 export const SURCHARGE_TRANSITION_DESIGNATION_DATE = "2025-10-16" as const;
+
+/**
+ * SR1225-112 — 구 소득세법 §104④ 1·2호(2017.7.1. 시행본 MST 188354 · 본문 조회 2026-12-26): 「제104조의2제2항에 따른 지정지역에 있는
+ * 부동산으로서 대통령령으로 정하는 1세대 3주택 이상에 해당하는 주택」 · 「…1세대가 주택과 조합원입주권을 보유한 경우로서 그 수의 합이
+ * 3 이상인 경우의 해당 주택」은 「제55조제1항에 따른 세율에 100분의 10을 더한 세율」. 후단 — 보유기간 2년 미만이면 그 세액과
+ * §104①2·3호 세율 세액 중 큰 세액. 두 호는 2017.12.19. 개정으로 삭제되고 2018.4.1. 양도분부터 §104⑦(조정대상지역)이 대신한다(MST 199742).
+ * 주택 지정지역은 2017.8.3. 지정됐다(기획재정부 공고 제2017-114호 — 리뷰 인용. 지정 구 목록·해제일은 확인 필요).
+ * 엔진은 이 가산을 계산하지 않고 고지만 한다(결정 Q-46). 개정 전 조문이라 현행 본문과 대조하는 `verify:legal` 키워드는 등록하지 않는다
+ * (§104 조 단위 등록만 적용 — `TRANSFER.TAX_RATE_THREE_HOUSE_2009`와 같은 방식).
+ */
+export const OLD_DESIGNATED_AREA_HOUSE_ADDON = {
+  CLAUSE: "소득세법 §104 ④ 1호·2호",
+  /** 주택 지정지역 지정일 */
+  FROM: "2017-08-03",
+  /** §104⑦ 시행(2018.4.1.) 전날 */
+  TO: "2018-03-31",
+} as const;
 
 /**
  * MHS2612-C37 — 소득세법 부칙(2008.12.26.) 제14조① — 2009.3.16~2012.12.31 취득 자산 양도세 중과세율 배제(→§104①1호 기본세율,

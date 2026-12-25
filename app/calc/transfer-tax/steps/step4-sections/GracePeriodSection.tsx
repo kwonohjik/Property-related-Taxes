@@ -49,7 +49,7 @@ interface GracePeriodSectionProps {
 
 /** 엔진 `checkGracePeriodExemption`의 미충족 요건 코드 → 문구 (`deadline`은 날짜를 넣어 렌더에서 만든다). */
 const UNMET_LABEL: Record<Exclude<GraceUnmetCode, "deadline">, string> = {
-  region: "소재지 — 나·다목 대상 지역이 아닙니다(위 안내)",
+  region: "소재지 — 법정동코드가 없어 기한을 셀 수 없습니다", // SR1225-49
   na1_application: `나목1) 토지거래허가 신청일이 없거나 ${SURCHARGE_TRANSITION.DEADLINE} 뒤입니다`,
   na2_permit: "나목2) 「토지거래허가 수령」이 확인되지 않았습니다",
   deposit: "나목3)·다목1) 「계약금 수령 증빙 확인」이 꺼져 있습니다",
@@ -165,6 +165,7 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
           <div className="space-y-3 pt-1">
             <RadioCardGroup
               name="grace-period-basis"
+              data-field="gracePeriod.isLandPermitTarget" // SR1225-115 — ⑧ 오류의 필드 이동 대상
               tone="rose"
               value={
                 gp.isLandPermitTarget === true
@@ -258,37 +259,31 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
             {/* 4/6개월 소재지 자동 판정 + 기한 미리보기 */}
             {gp.isLandPermitTarget !== undefined && (
               <div className="rounded-md border border-violet-200 bg-violet-100/50 p-2.5 space-y-1 dark:bg-violet-900/40">
+                {/* SR1225-49 — 표 밖 조정대상지역도 4개월(결정 Q-28). 양도일에 비조정이면 중과가 없어 기한·충족 줄을 그리지 않는다. */}
                 <p className="text-caption font-medium text-violet-800 dark:text-violet-200">
-                  소재지 강남·서초·송파·용산 → 4개월 / 그 외 조정대상지역(2025.10.16 지정) → 6개월
+                  서울 21개 구와 경기 12개 시·구(나목4) 표) → 6개월 / 그 밖의 조정대상지역 → 4개월
                 </p>
-                {months === null && !sellingRegionCode && (
+                {months === null && (
                   <p className="text-caption text-amber-800 dark:text-amber-300">
-                    양도 주택 소재지(법정동코드) 미확보 — 나·다목 경과조치는 소재지가 강남·서초·송파·용산
-                    또는 2025.10.16 지정 조정대상지역일 때만 적용됩니다. ① 자산 정보에서 주소를 확인하세요.
+                    양도 주택 소재지(법정동코드) 미확보 — 소재지에 따라 4개월 또는 6개월이 갈립니다. ① 자산 정보에서 주소를 확인하세요.
                   </p>
                 )}
-                {months === null && sellingRegionCode && notRegulatedAtTransfer && (
+                {notRegulatedAtTransfer && (
                   <p className="text-caption text-violet-700 dark:text-violet-300" data-testid="grace-period-not-regulated-at-transfer">
                     양도일 현재 조정대상지역이 아니어서 다주택 중과 대상이 아닙니다(경과조치 불필요).
                   </p>
                 )}
-                {months === null && sellingRegionCode && !notRegulatedAtTransfer && (
-                  <p className="text-caption text-rose-700 dark:text-rose-300">
-                    이 소재지는 나·다목 경과조치 대상 지역이 아닙니다(2026.5.9까지 허가신청·계약 요건이므로
-                    그 시점에 조정대상지역이 아니었던 지역은 대상 제외). 이 경과조치로는 중과가 배제되지 않습니다.
-                  </p>
-                )}
-                {months !== null && (
+                {months !== null && !notRegulatedAtTransfer && (
                   <p className="text-caption text-violet-700 dark:text-violet-300">
                     적용 개월수: {months}개월
                   </p>
                 )}
-                {preview?.deadline && (
+                {preview?.deadline && !notRegulatedAtTransfer && (
                   <p className="text-caption text-violet-700 dark:text-violet-300">
                     계산된 양도 기한: {fmtYmd(preview.deadline)}까지
                   </p>
                 )}
-                {preview && !(months === null && notRegulatedAtTransfer) && (
+                {preview && !notRegulatedAtTransfer && (
                   <p
                     className={`text-caption font-medium ${preview.suspended ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}
                   >
@@ -299,7 +294,7 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
                         : "미충족 — 현재 입력 기준 경과조치 배제 미해당"}
                   </p>
                 )}
-                {preview && "unmet" in preview && preview.unmet && preview.unmet.length > 0 && (
+                {preview && !notRegulatedAtTransfer && "unmet" in preview && preview.unmet && preview.unmet.length > 0 && (
                   <ul
                     className="list-disc pl-4 text-caption text-rose-700 dark:text-rose-300"
                     data-testid="grace-period-unmet-reasons"
