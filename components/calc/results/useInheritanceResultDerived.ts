@@ -96,13 +96,13 @@ export function useInheritanceResultDerived({
     //   선택해도 출력되지 않는다. 렌더 술어와 맞춘다 (RO2612 pdf-besshi-inheritance-11)
     if (
       hasAlloc &&
-      (items.length > 0 || (priorGifts?.length ?? 0) > 0) &&
+      (items.length > 0 || (priorGifts?.length ?? 0) > 0 || (result.presumedInheritanceDetail?.total ?? 0) > 0) &&
       heirs!.some((h) => isStatutoryHeir(h) || isRenouncedHeir(h))
     )
       s.add("besshi-buppyo-2");
     if (result.deductionDetail) s.add("deduction-besshi");
     if (buildBuppyo4Data(result)) s.add("besshi-buppyo-4");
-    s.add("valuation-detail");
+    if (result.valuationResults.length > 0) s.add("valuation-detail");
     if (hasBuildingStdReport({ estateItems: items })) s.add("building-std-report");
     if (items.some((it) => it.unlistedStockValuationV2)) s.add("unlisted-stock-besshi");
     if (items.some(isSimpleModeUnlisted)) s.add("unlisted-stock-simple");

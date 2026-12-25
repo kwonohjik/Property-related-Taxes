@@ -195,6 +195,24 @@ export function presumedItemIssue(item: PresumedInheritanceItem, deathDate: stri
   return null;
 }
 
+export const EMPTY_ESTATE_MESSAGE =
+  "상속재산을 입력하세요. 남은 재산이 없으면 상속개시 전에 처분·인출한 재산이나 부담한 채무를 추정상속재산에 입력하세요.";
+
+/**
+ * 상속재산이 0건이면 금액이 있는 추정상속재산(합계 칸 금액 또는 명세 1행 이상)이 하나는 있어야 한다 — 없으면 오류 문구.
+ * ⑧·단계 진행·⑫가 같은 술어를 쓴다. 추정 기준(1년 2억·2년 5억)에 못 미쳐도 통과한다(결과가 0원과 이유를 보여 준다).
+ */
+export function emptyEstateIssue(
+  estateCount: number,
+  presumed: readonly PresumedInheritanceItem[] | undefined,
+): string | null {
+  if (estateCount > 0) return null;
+  const hasAmount = (presumed ?? []).some(
+    (it) => it.amountWithin1Y + it.amountWithin2Y > 0 || (it.rows?.length ?? 0) > 0,
+  );
+  return hasAmount ? null : EMPTY_ESTATE_MESSAGE;
+}
+
 /** 금액이나 명세가 들어 있는가 — 빈 항목에는 이유 문구를 띄우지 않는다 */
 export function hasPresumedAmount(r: PresumedInheritanceItemResult): boolean {
   return r.amountWithin1Y + r.amountWithin2Y > 0 || (r.rows?.length ?? 0) > 0;

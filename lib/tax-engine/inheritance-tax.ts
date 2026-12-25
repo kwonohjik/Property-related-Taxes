@@ -52,6 +52,8 @@ import {
 import { calcInheritanceTaxCredits } from "./inheritance-gift-tax-credit";
 import { buildFamilyBusinessPostMgmtMeta } from "./credits/family-business-postmgmt-orchestrator";
 import { computeCorporateExemptionStep } from "./inheritance-corporate-exemption-step";
+import { corporateExemptionArticleLabel } from "./inheritance-corporate-shareholder-era";
+import { corporateExemptionLawRef } from "./inheritance-corporate-shareholder-era";
 import { isGiftCreditExcludedByEstateThreshold } from "./inheritance-gift-credit-proviso";
 import { bequestExemptedPayableTotal } from "./inheritance-corporate-exemption";
 import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemption-step";
@@ -299,6 +301,7 @@ export function calcInheritanceTax(
       // §69①1호 — §74 징수유예액도 신고세액공제 기준에서 차감 (STEP 13.1·13.2 재계산도 같은 클로저)
       culturalHeritageDeferredTax: culturalHeritageDeferral.deferredTax,
       heirGiftCreditBasis,
+      decedentType: input.decedentType, // §29 거주자 요건
     });
   let creditResult = runCredits(corporateExemption?.amount ?? 0);
 
@@ -346,7 +349,7 @@ export function calcInheritanceTax(
     );
     if (hasCorporateBequest) {
       allWarnings.push(
-        "영리법인 유증분 면제세액(§3의2②)은 상속인별 배부표로 산정하므로 이 입력에서는 반영되지 않았습니다. 세대생략 상속인·수유자를 개별 지정하면 반영됩니다.",
+        `영리법인 유증분 면제세액(${corporateExemptionArticleLabel(input.deathDate)})은 상속인별 배부표로 산정하므로 이 입력에서는 반영되지 않았습니다. 세대생략 상속인·수유자를 개별 지정하면 반영됩니다.`,
       );
     }
   } else if (hasHeirAllocations) {
@@ -448,12 +451,13 @@ export function calcInheritanceTax(
       corporateExemption,
       heirAllocationResult,
       input.heirs,
+      input.deathDate,
     );
     if (bequest.bequestExemptionTotal > 0) {
       corporateExemption = bequest.corporateExemption;
       allBreakdown.push(...bequest.breakdown);
       allWarnings.push(...bequest.warnings);
-      allLaws.add(INH.TAXPAYER);
+      allLaws.add(corporateExemptionLawRef(input.deathDate));
       const prevCreditLen = creditResult.breakdown.length;
       creditResult = runCredits(corporateExemption?.amount ?? 0);
       allBreakdown.splice(creditBreakdownAt, prevCreditLen, ...creditResult.breakdown);

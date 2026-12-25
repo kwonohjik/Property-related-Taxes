@@ -18,11 +18,13 @@ import { isWithinDeadline } from "./civil-period";
 import { resolveNaDisposalDelay } from "./data/temporary-two-house-delay-era";
 import { REDEVELOPMENT } from "./legal-codes";
 import { preApprovalNecessaryExpense } from "./redevelopment-split";
+import { redevRental973Expr } from "./redevelopment-rental973-display";
 import { oneRightOtherHouseCount } from "./one-house/right-sale-marriage-merge";
 import { nonResidentExcludesOneRight } from "./data/non-resident-exclusion-era";
 import type {
   TransferTaxInput,
   RedevelopmentResult,
+  RedevelopmentBranchDetail,
   CalculationStep,
   TemporaryTwoHouseDelayReason,
 } from "./types/transfer.types";
@@ -720,15 +722,15 @@ export function emitRedevelopmentSteps(
 
   // LTHD 3줄 (finalize emit 매칭 — FilingFormTable 3열)
   // 두 분기 부호가 달라 상계했으면 양수 분기 줄이 상계한 기존건물분양도차익(`lthdBaseGain`)에 공제한다(§166②1호).
-  pushLthdStep(steps, "인가전 분 장기보유공제", redev.preApproval.lthdBaseGain ?? redev.preApproval.gain, redev.preApproval.lthdRate, redev.preApproval.lthd, redev.preApproval.holdingMonths, redev.preApproval.lthdRateBasis, redev.preApproval.lthdBaseGain !== undefined);
+  pushLthdStep(steps, "인가전 분 장기보유공제", redev.preApproval);
   // 입주권은 인가 후 분에 공제 대상 차익이 없다(§95② 본문 괄호) — 「보유 0년 0개월」로 쓰면 보유기간이 짧아 0%인 것처럼 읽힌다.
   if (redevInfo.subject === "right") {
     pushRightNoLthdStep(steps, "인가후 기존주택분 장기보유공제", redev.postApprovalExistingHouse.gain);
     pushRightNoLthdStep(steps, "청산금 분 장기보유공제", redev.settlement.gain);
     return;
   }
-  pushLthdStep(steps, "인가후 기존주택분 장기보유공제", redev.postApprovalExistingHouse.lthdBaseGain ?? redev.postApprovalExistingHouse.gain, redev.postApprovalExistingHouse.lthdRate, redev.postApprovalExistingHouse.lthd, redev.postApprovalExistingHouse.holdingMonths, redev.postApprovalExistingHouse.lthdRateBasis, redev.postApprovalExistingHouse.lthdBaseGain !== undefined);
-  pushLthdStep(steps, "청산금 분 장기보유공제", redev.settlement.gain, redev.settlement.lthdRate, redev.settlement.lthd, redev.settlement.holdingMonths, redev.settlement.lthdRateBasis);
+  pushLthdStep(steps, "인가후 기존주택분 장기보유공제", redev.postApprovalExistingHouse);
+  pushLthdStep(steps, "청산금 분 장기보유공제", redev.settlement);
 }
 
 function pushRightNoLthdStep(steps: CalculationStep[], label: string, gain: number): void {
@@ -741,25 +743,21 @@ function pushRightNoLthdStep(steps: CalculationStep[], label: string, gain: numb
   });
 }
 
-function pushLthdStep(
-  steps: CalculationStep[],
-  label: string,
-  gain: number,
-  rate: number,
-  amount: number,
-  holdingMonths: number,
-  /** 공제율 산정 근거(토지 출자 원조합원 표1·표2 선택/합산) — 있으면 산식 뒤에 덧붙인다 */
-  rateBasis?: string,
-  /** 인가 전 분과 인가 후 기존주택분을 상계한 기존건물분양도차익에 공제했는가 */
-  netted = false,
-): void {
-  if (gain <= 0 && amount === 0) return; // 대상 부존재 분기 skip
-  const years = Math.floor(holdingMonths / 12);
-  const months = holdingMonths % 12;
+function pushLthdStep(steps: CalculationStep[], label: string, b: RedevelopmentBranchDetail): void {
+  // 인가 전 분과 인가 후 기존주택분을 상계했으면 기존건물분양도차익(`lthdBaseGain`)에 공제했다.
+  const netted = b.lthdBaseGain !== undefined;
+  const gain = b.lthdBaseGain ?? b.gain;
+  if (gain <= 0 && b.lthd === 0) return; // 대상 부존재 분기 skip
+  const holding = `보유 ${Math.floor(b.holdingMonths / 12)}년 ${b.holdingMonths % 12}개월, ${REDEVELOPMENT.LTHD_PERIOD}`;
+  const base = `${netted ? "기존건물분 양도차익(인가 전 분과 인가 후 기존주택분을 합한 금액)" : "양도차익"} ${gain.toLocaleString("ko-KR")}`;
+  // 조특법 §97의3 특례 — `lthdRate`는 두 율을 섞은 값이라 두 항으로 적는다.
+  const rentalExpr = redevRental973Expr(b);
+  // 공제율 산정 근거(토지 출자 원조합원 표1·표2 선택/합산) — 있으면 산식 뒤에 덧붙인다
+  const rateBasis = b.rental973Lthd ? (b.rental973Lthd.nonRentalGain > 0 ? b.rental973Lthd.baseRateBasis : undefined) : b.lthdRateBasis;
   steps.push({
     label,
-    formula: `${netted ? "기존건물분 양도차익(인가 전 분과 인가 후 기존주택분을 합한 금액)" : "양도차익"} ${gain.toLocaleString("ko-KR")} × ${Math.round(rate * 100)}% (보유 ${years}년 ${months}개월, ${REDEVELOPMENT.LTHD_PERIOD})${rateBasis ? ` — ${rateBasis}` : ""}`,
-    amount,
+    formula: `${rentalExpr ? `${netted ? `${base} 중 ` : ""}${rentalExpr}` : `${base} × ${Math.round(b.lthdRate * 100)}%`} (${holding})${rateBasis ? ` — ${rateBasis}` : ""}`,
+    amount: b.lthd,
     legalBasis: REDEVELOPMENT.LTHD_PERIOD,
   });
 }

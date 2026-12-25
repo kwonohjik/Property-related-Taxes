@@ -26,6 +26,13 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywords: ["대통령령으로 정하는 비율", "상속세 과세표준 상당액", "나누어 계산한 비율"],
     keywordMode: "ALL",
   },
+  // ── §3② 영리법인 주주 지분상당액 — KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-25). 계산식 상자는 줄이 나뉘어 짧은 구절만 쓴다 ──
+  {
+    id: "INH_DECREE.CORPORATE_SHARE_FORMULA",
+    citation: "상증령 §3②",
+    keywords: ["대통령령으로 정하는 바에 따라 계산한 지분상당액", "그 직계비속의 배우자의"],
+    keywordMode: "ALL",
+  },
   // ── §41의3 증권시장(유가증권·코스닥) — KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-05) ──
   {
     id: "INH_DECREE.LISTING_GAIN_MARKET",

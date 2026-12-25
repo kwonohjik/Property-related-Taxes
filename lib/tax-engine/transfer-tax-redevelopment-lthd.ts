@@ -124,11 +124,23 @@ export function applyRental97LthdSpecial(
       // §97의3 — 임대분 × 70% + 비임대분 × 그 분기의 §166⑤ 율
       const rentalGain = applyRentalGainShare(gain, special);
       const nonRentalGain = gain - rentalGain;
-      const lthd =
-        applyFairMarketRatio(rentalGain, special.overrideRate) + applyFairMarketRatio(nonRentalGain, b.lthdRate);
+      const rentalDeduction = applyFairMarketRatio(rentalGain, special.overrideRate);
+      const nonRentalDeduction = applyFairMarketRatio(nonRentalGain, b.lthdRate);
+      const lthd = rentalDeduction + nonRentalDeduction;
       const blendedRate =
         special.overrideRate * special.rentalGainRatio + b.lthdRate * (1 - special.rentalGainRatio);
-      return { ...b, lthd, lthdRate: blendedRate, lthdRateBasis: undefined, lthdHoldingOnlyTable2: undefined, ...clearLthdParts(b) };
+      // 임대분 차익이 0원이면(안분 비율 0) 율은 일반 공제율 하나다 — 두 항으로 풀지 않는다.
+      const rental973Lthd: RedevelopmentBranchDetail["rental973Lthd"] = rentalGain <= 0 ? undefined : {
+        rentalGain,
+        nonRentalGain,
+        overrideRate: special.overrideRate,
+        baseRate: b.lthdRate,
+        rentalDeduction,
+        nonRentalDeduction,
+        ...(b.lthdRateBasis ? { baseRateBasis: b.lthdRateBasis } : {}),
+        ...(b.lthdHoldingOnlyTable2 === true || (b.lthdResidencePart ?? 0) > 0 ? { baseTable2: true as const } : {}),
+      };
+      return { ...b, lthd, lthdRate: blendedRate, ...(rental973Lthd ? { rental973Lthd } : {}), lthdRateBasis: undefined, lthdHoldingOnlyTable2: undefined, ...clearLthdParts(b) };
     }
 
     if (special.additionalRate !== undefined) {

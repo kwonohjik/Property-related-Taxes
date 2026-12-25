@@ -209,6 +209,13 @@ export function PriorGiftInput({
           ※ 이력 조회는 1단계 증여일·증여자 관계가 입력된 후 활성화됩니다.
         </p>
       )}
+      {/* 조특법 §71⑥ — 행에 농지 표시가 없어 예전에 불러온 행을 가려낼 수 없다. 상시 안내로 알린다 */}
+      {mode === "inheritance" && (
+        <p className="text-caption text-gray-600 dark:text-gray-400 -mt-2" data-testid="prior-gift-farmland-exclusion-note">
+          ※ 조특법 §71로 증여세를 감면받은 영농자녀 농지는 상속세 과세가액에 가산하지 않으므로 입력하지 마세요(감면세액이 추징된 농지는 입력).
+          일부만 감면받았으면 감면받은 농지가액을 뺀 금액을 입력하세요. 예전에 이력에서 불러온 행에 이런 농지가 있으면 금액을 확인하세요.
+        </p>
+      )}
 
       {mode === "gift" && <NomineePriorScopeHint />}
       {mode === "gift" && nomineeAggregation && <NomineePriorInputGuide />}

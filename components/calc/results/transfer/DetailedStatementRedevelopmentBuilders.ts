@@ -14,6 +14,7 @@ import type { PerAssetValue } from "./DetailedStatementHelpers";
 import type { RedevelopmentResult } from "@/lib/tax-engine/types/transfer-redevelopment.types";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { formatHighValueThresholdLabel } from "@/lib/tax-engine/one-house/threshold";
+import { redevRental973Expr } from "@/lib/tax-engine/redevelopment-rental973-display";
 import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { rightTransferFormula } from "./DetailedStatementRedevRightFormulas";
 import { rightAcquisitionFormula } from "./DetailedStatementRedevRightFormulas";
@@ -583,9 +584,17 @@ export function buildRedevLthdFormula(
     }
   }
 
-  const basisMemo = detail.lthdRateBasis ? ` · ${detail.lthdRateBasis}` : "";
+  const rental = detail.rental973Lthd;
+  const rateBasis = rental ? rental.baseRateBasis : detail.lthdRateBasis;
+  const basisMemo = rateBasis ? ` · ${rateBasis}` : "";
   // 상계했으면 기존건물분양도차익(인가 전 분 + 인가 후 기존주택분)에 공제했다 — `lthdBaseGain`.
-  const base = detail.lthdBaseGain !== undefined ? `기존건물분 양도차익(인가 전 분 + 인가 후 기존주택분) ${fmt(detail.lthdBaseGain)}` : fmt(detail.gain);
+  const nettedBase = detail.lthdBaseGain !== undefined ? `기존건물분 양도차익(인가 전 분 + 인가 후 기존주택분) ${fmt(detail.lthdBaseGain)}` : undefined;
+  const base = nettedBase ?? fmt(detail.gain);
+  // 조특법 §97의3 특례 — 분기 율은 두 율을 섞은 값이라 두 항으로 적는다. 표·거주 메모는 비임대분에 쓴 일반 공제율의 근거다.
+  if (rental) {
+    const memo = rental.nonRentalGain > 0 ? `${residenceMemo}${basisMemo}` : "";
+    return `${nettedBase ? `${nettedBase} 중 ` : ""}${redevRental973Expr(detail)} (보유 ${years}년 ${months}개월${memo}) = ${fmt(detail.lthd)}`;
+  }
   return `${base} × ${pct}% (보유 ${years}년 ${months}개월${residenceMemo}${basisMemo}) = ${fmt(detail.lthd)}`;
 }
 

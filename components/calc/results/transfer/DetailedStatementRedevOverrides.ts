@@ -16,6 +16,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { LthdExclusionReason } from "@/lib/tax-engine/legal-codes/transfer";
 import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { redevRental973Expr, redevRental973RateText } from "@/lib/tax-engine/redevelopment-rental973-display";
 import { redevBranchTotals, redevFilingTotals } from "./redev-acquisition-inverse";
 import {
   fmt,
@@ -185,12 +186,13 @@ export function applyLandContribOverrides(
     ltItem.legalBasis = "소득세법 §95② 본문 괄호 · 시행령 §166⑤1호";
     const preYears = Math.floor(pre.holdingMonths / 12);
     const preMons = pre.holdingMonths % 12;
-    const prePct = (pre.lthdRate * 100).toFixed(0);
+    const preRate = redevRental973RateText(pre) ?? `${(pre.lthdRate * 100).toFixed(0)}%`;
+    const preExpr = redevRental973Expr(pre) ?? `${fmt(pre.gain)} × ${preRate}`;
     ltItem.perAsset = [
       {
-        label: `① 인가전 분 (§166⑤1호 — 취득일~인가일, ${prePct}%)`,
+        label: `① 인가전 분 (§166⑤1호 — 취득일~인가일, ${preRate})`,
         value: pre.lthd,
-        formula: `${fmt(pre.gain)} × ${prePct}% (보유 ${preYears}년 ${preMons}개월) = ${fmt(pre.lthd)}`,
+        formula: `${preExpr} (보유 ${preYears}년 ${preMons}개월) = ${fmt(pre.lthd)}`,
       },
       {
         label: "② 인가후 분 (장기보유특별공제 0 — §95② 본문 괄호)",

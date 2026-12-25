@@ -2,6 +2,7 @@
  * 재산평가 입력 Zod 스키마
  * 상속·증여 API Route에서 입력 검증에 사용
  */
+import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue, presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { z } from "zod";
 import { unlistedStockDataSchema } from "./property-valuation-input-unlisted-data";
@@ -552,7 +553,7 @@ export const inheritanceGiftFilingPenaltySchema = z.object({
 export const inheritanceTaxInputSchema = z.object({
   decedentType: z.enum(["resident", "non_resident"]),
   deathDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식"),
-  estateItems: z.array(estateItemSchema).min(1, "상속재산이 1개 이상 필요합니다.").superRefine((items, ctx) => {
+  estateItems: z.array(estateItemSchema).superRefine((items, ctx) => {
     // v4.1.1 Phase 5 D11 — cross-item 룰: forestManageableArea=true 사용 시 forest_land 자산 1건+ 필수
     // 본 룰은 estateItems 배열 수준에서만 평가 가능 — farming 객체와의 cross-validation은 inheritanceTaxInputSchema에서
     const hasForestLand = items.some((i) => i.farmingCategory === "forest_land");
@@ -587,6 +588,9 @@ export const inheritanceTaxInputSchema = z.object({
    */
   filingPenalty: inheritanceGiftFilingPenaltySchema.optional(),
 }).superRefine((d, ctx) => {
+  // 상속재산 0건은 금액이 있는 추정상속재산이 있을 때만 — ⑧·단계 진행과 같은 술어(emptyEstateIssue)
+  const emptyEstateErr = emptyEstateIssue(d.estateItems.length, d.presumedItems);
+  if (emptyEstateErr) ctx.addIssue({ code: "custom", path: ["estateItems"], message: emptyEstateErr });
   // §15 상속추정 시기 — ⑧ validateInheritanceTaxInput과 같은 술어(presumedEraIssue)
   const presumedEraErr = presumedEraIssue(d.deathDate, d.presumedItems?.length ?? 0);
   if (presumedEraErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: presumedEraErr });

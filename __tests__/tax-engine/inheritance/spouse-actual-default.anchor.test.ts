@@ -160,7 +160,7 @@ describe("배우자 실제 상속액 빈칸 — 추정상속재산·사전증여
     expect(r.deductionDetail.spouseDeduction).toBe(12 * E);
   });
 
-  it("[S10] 근거 표 — 기본값을 쓴 때만 산출 내역을 싣고, 일부 자산 배분액 표는 싣지 않는다", () => {
+  it("[S10] 근거 표 — 나눈 것이 없을 때만 기본값 산출 내역을 싣고, 나눈 것이 있으면 협의분할 산출표를 싣는다", () => {
     const r = run({ estateItems: [cash(20 * E)], debts: 5 * E, presumedItems: [presumed(12 * E)] });
     expect(r.deductionDetail.spouseDeductionDetail!.defaultActualAmountTable).toEqual({
       estateValue: 20 * E,
@@ -175,7 +175,7 @@ describe("배우자 실제 상속액 빈칸 — 추정상속재산·사전증여
       estateItems: [cash(20 * E), { ...cash(5 * E), id: "e2", heirAllocations: [{ heirId: "c1", amount: 5 * E }] }],
     });
     const d = partial.deductionDetail.spouseDeductionDetail!;
-    expect(d.actualAmountTable).toBeUndefined();
-    expect(d.defaultActualAmountTable!.actualAmount).toBe(15 * E);
+    expect(d.defaultActualAmountTable).toBeUndefined();
+    expect(d.actualAmountTable!.actualAmount).toBe(12 * E); // 자녀가 받은 5억은 빼고 나누지 않은 20억 × 3/5
   });
 });
