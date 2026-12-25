@@ -56,6 +56,9 @@ export function mixedLandPriorNotice(
   if (resolution?.appliedId !== "unsold_98_3" || resolution.reducible <= 0) return undefined;
   return asset.landAcquisitionDate.getTime() < asset.buildingAcquisitionDate.getTime() ? UNSOLD_983_LAND_PRIOR_NOTICE : undefined;
 }
+import { RATE_SPECIAL_REDUCTION_IDS } from "./transfer-reductions/unsold-hybrid-p3";
+import { REDUCTION_METADATA } from "./transfer-reductions/metadata";
+import type { TransferReductionId } from "./transfer-reductions/types";
 import { buildIncomeDeductionStep, resolveIncomeDeduction } from "./transfer-reductions/income-deduction-router";
 import type { IncomeDeductionResolution } from "./transfer-reductions/income-deduction-router";
 import { EXCESS_LAND_INCLUDED_IDS } from "./transfer-reductions/excess-land-scope";
@@ -100,6 +103,23 @@ export function resolveMixedIncomeDeduction(args: {
 
 /** 라우터 결과 + 차감 대상에 넣은 배율 초과 토지 소득(넣지 않았으면 없음) */
 export type MixedIncomeDeductionResolution = IncomeDeductionResolution & { excessLandIncome?: number };
+
+/**
+ * 세율 특칙(§98의3④2호 · §98의5③2호 · §98의6③2호 「세율: 「소득세법」 제104조제1항제1호에 따른 세율」)이 주택분에 걸리는 조문 — 일반 엔진 STEP 7과 같은 목록·같은 술어(`eligibleId`).
+ * 겸용주택의 미분양주택 특례는 주택부분에만 적용한다(재산세과-1174) — 상가부분과 배율 초과 토지는 각자의 세율이다. §98의2는 `transfer-tax-mixed-use-unsold982.ts`가 정한다.
+ */
+export const mixedRateSpecialIdOf = (resolution: MixedIncomeDeductionResolution | undefined): string | undefined =>
+  resolution?.eligibleId !== undefined && RATE_SPECIAL_REDUCTION_IDS.includes(resolution.eligibleId) ? resolution.eligibleId : undefined;
+
+/** 위 특칙 때문에 주택분 단기보유 세율이 배제된 사실의 고지 — 보유 2년 이상이면 특칙이 세율을 바꾸지 않아 내지 않는다. */
+export function mixedRateSpecialNotice(reductionId: string | undefined, housingRateYears: number): string | undefined {
+  if (reductionId === undefined || housingRateYears >= 2) return undefined;
+  const article = REDUCTION_METADATA[reductionId as TransferReductionId].article;
+  return (
+    `${article} 세율 특칙에 따라 주택부분(배율 이내 부수토지 포함)에는 단기보유 세율 대신 기본세율(소득세법 §104①1호)을 적용했습니다. ` +
+    "상가부분과 배율을 넘는 토지에는 각자의 보유기간에 따른 세율을 적용했습니다."
+  );
+}
 
 /** 비사업용 토지 파트 소득 중 **주택 부수토지**의 배율 초과분 몫 — 상가 토지에서 온 몫(OH-17 · 1구 · 기준면적 초과)을 뺀다. 차손이면 0. */
 export function mixedHousingExcessLandIncome(
