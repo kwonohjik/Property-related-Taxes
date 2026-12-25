@@ -17,7 +17,6 @@ import { ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE } from "@/lib/calc/gift-round-marr
 import type { z } from "zod";
 import {
   ancillaryLandMissingKeys,
-  casualtyLossDateMissing,
   heirLacksBirthDateSource,
   shortTermReinheritIssue,
 } from "@/lib/calc/inheritance-required-inputs";
@@ -46,6 +45,7 @@ import { reportedTaxBaseIssue } from "@/lib/calc/inheritance-reported-filing";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
 import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
 import { giftPriorTimeBarredIssue } from "@/lib/calc/gift-required-inputs";
+import { priorGiftsNotUsed } from "@/lib/calc/gift-prior-not-used";
 import { spouseDeductedBefore2003Issue } from "@/lib/calc/gift-required-inputs";
 import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
 import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inputs";
@@ -79,8 +79,12 @@ import type {
   CohabitantDependent,
   InheritanceDeductionInput,
   GiftDeductionInput,
+  InheritanceTaxInput,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { casualtyLossIssues } from "@/lib/calc/casualty-loss-input-issues";
+import { section22ConflictIssues } from "@/lib/tax-engine/section22-major-shareholder-conflict";
+import { injectSavingsAccrualForItems } from "@/lib/api/savings-accrual-route-inject";
 
 type Ctx = z.RefinementCtx;
 type Path = (string | number)[];
@@ -239,9 +243,16 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
     const m = disabledLifeTableMessage(dep, d.deathDate || undefined, "동거가족");
     if (m) add(ctx, ["deductionInput", "cohabitantDependents", i, "lifeExpectancyOverride"], m);
   });
-  // #7 §23 재해손실 — 재난 발생일
-  if (casualtyLossDateMissing(d.deductionInput.casualtyLoss))
-    add(ctx, ["deductionInput", "casualtyLoss", "disasterDate"], "재난 발생일이 필요합니다 (상속세 및 증여세법 §23① 신고기한 이내 재난)");
+  // §23 재해손실 — 재산·금액·재난 발생일(⑧과 같은 술어). 예금 미수이자는 ⑭가 넣은 뒤의 평가액으로 본다
+  if (d.deductionInput.casualtyLoss) {
+    const estateItems = injectSavingsAccrualForItems(d.estateItems as EstateItem[], d.deathDate, "deathDate");
+    const ctxOf = d as Pick<InheritanceTaxInput, "deathDate" | "decedentType" | "foreignAddressHeir">;
+    for (const iss of casualtyLossIssues(d.deductionInput.casualtyLoss, { ...ctxOf, estateItems }))
+      if (!iss.outOfPeriod) add(ctx, ["deductionInput", "casualtyLoss", ...iss.path], iss.message);
+  }
+  // §22② 최대주주 — 다른 칸의 최대주주 답과 어긋나면 고를 때까지 막는다(⑧·단계 진행과 같은 술어)
+  for (const iss of section22ConflictIssues({ ...d, estateItems: d.estateItems as EstateItem[], deductionInput: d.deductionInput as InheritanceDeductionInput }))
+    add(ctx, iss.path, iss.message);
   // #11 §23의2① 주택부수토지 면적한도 — 전부 또는 전무
   for (const k of ancillaryLandMissingKeys(d.deductionInput))
     add(ctx, ["deductionInput", k], ANCILLARY_LAND_PARTIAL_MESSAGE);
@@ -344,10 +355,12 @@ export function refineGiftRequiredInputs(
   });
   if (nomineeBlock) add(ctx, nomineeBlock.path, nomineeBlock.message);
   // §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 · §58① ⑭ 뺄셈 전제 깨짐 — ⑧ `gift-tax-form-validate.ts`(2·3단계)와 같은 술어
-  const dropoutIssue = giftDropoutPriorDeductionIssue(data.giftDate, data.donor, data.priorGiftsWithin10Years as PriorGift[]);
+  //   엔진이 앞 증여를 쓰지 않는 신고(합산배제분만 · 대납 없음)는 막지 않는다
+  const usedPriors = priorGiftsNotUsed(data.giftItems, data.giftDate, data.donorPaysGiftTax) ? [] : (data.priorGiftsWithin10Years as PriorGift[]);
+  const dropoutIssue = giftDropoutPriorDeductionIssue(data.giftDate, data.donor, usedPriors);
   if (dropoutIssue) add(ctx, ["priorGiftsWithin10Years"], dropoutIssue);
   // §58① 단서(부과제척기간 만료 회차) 계산 불가 조합 — ⑧ `gift-tax-form-validate.ts`(2·3단계·동시증여 추가 건)와 같은 술어
-  const timeBarredIssue = giftPriorTimeBarredIssue(data.giftDate, data.donor, data.priorGiftsWithin10Years as PriorGift[]);
+  const timeBarredIssue = giftPriorTimeBarredIssue(data.giftDate, data.donor, usedPriors);
   if (timeBarredIssue) add(ctx, ["priorGiftsWithin10Years"], timeBarredIssue);
   if (foreignGiftTaxBaseMissing(data.creditInput.foreignTaxPaid, data.creditInput.foreignGiftTaxBase))
     add(ctx, ["creditInput", "foreignGiftTaxBase"], "외국납부세액이 있으면 국외 증여재산 과세표준이 필요합니다 (상속세 및 증여세법 §59 · 같은 법 시행령 §48에서 준용하는 §21① 한도)");

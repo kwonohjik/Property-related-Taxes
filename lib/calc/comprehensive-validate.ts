@@ -8,6 +8,8 @@
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
+import { specialActCombinationIssue } from "@/lib/tax-engine/comprehensive-special-act-house";
+import { specialActApiFields } from "./comprehensive-special-act";
 import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { countsAsNormalHouse } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import type { RegionalLowPriceMetroArea } from "@/lib/tax-engine/comprehensive-s84-requirements";
@@ -189,12 +191,18 @@ export function validateSection8para4Requirements(formData: ComprehensiveFormDat
           p.location === "metro" && p.regionalLowPriceMetroArea
             ? (p.regionalLowPriceMetroArea as RegionalLowPriceMetroArea)
             : undefined,
+        area: p.area ? parseFloat(p.area) : undefined,
+        ...specialActApiFields(p),
       },
       year,
       baseDate,
     );
     if (issue) return `주택 ${i + 1}: ${issue}`;
   }
+  const combination = specialActCombinationIssue(
+    formData.properties.map((p) => (p.exclusionType === "none" ? p.section8para4Type : undefined)),
+  );
+  if (combination) return `주택 ${combination.index + 1}: ${combination.message}`;
   return null;
 }
 

@@ -33,7 +33,7 @@ describe("1단계 게이트 = 최종 검증의 상장주식 검사", () => {
     expect(collectStepErrors(1, form(item))).toContain(expected);
   });
   it("평가기준일은 상속개시일 — 2015 대기업 최대주주는 50% 초과 입력 필요, 2025는 불요", () => {
-    const item = listed({ isMaxShareholder: true, companySize: "large" });
+    const item = listed({ isMaxShareholder: true, companySize: "large", isSection22MajorShareholder: true });
     expect(collectStepErrors(1, form(item, "2015-06-01"))).toEqual([validateListedStockBesshi(item, "2015-06-01")]);
     expect(validateListedStockBesshi(item, "2015-06-01")).not.toBeNull();
     expect(collectStepErrors(1, form(item, "2025-03-01"))).toEqual([]);

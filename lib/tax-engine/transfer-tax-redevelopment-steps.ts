@@ -56,6 +56,7 @@ import type {
   CalculationStep,
 } from "./types/transfer.types";
 import type { TransferBurdenedGiftBreakdown } from "./types/transfer-burdened-gift.types";
+import { redevEnteredExpense } from "./transfer-tax-aggregate-display-echo";
 import { burdenedGiftPerAssetTotals } from "./burdened-gift-totals";
 import type { ParsedRates } from "./transfer-tax-helpers";
 
@@ -116,6 +117,10 @@ export function runRedevelopmentGainSteps(
       ? { carryoverGiftTaxExpense: input.carryoverGiftTaxExpense } // 비부담부증여 이월과세 A — 증여세 상당액 그대로(안분이 없다)
       : {}),
   });
+
+  // 부담부증여 승계조합원이 개산공제를 썼으면 차감되지 않은 지출을 입력값(채무비율 곱하기 전)으로 고지한다.
+  const successor = redevRaw.successorMemberDetail;
+  if (successor?.burdenedGiftExpense?.swap?.chosen === "estimated") successor.notDeductedExpense = redevEnteredExpense(input);
 
   /**
    * ─ Step A.45: §89①3호가목 **전액 비과세** (완공 신축주택 전용) — 2026-08-25 신설 (E3-01) ─

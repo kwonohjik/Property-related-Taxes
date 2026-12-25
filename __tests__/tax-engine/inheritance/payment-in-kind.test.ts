@@ -43,7 +43,7 @@ const base: PaymentInKindInput = {
     // §73④ 순액 — 담보채무 없음(= 총액) · U-48
     unlistedStockNetOfSecured: 200_000_000,
     heirResidenceNetOfSecured: 100_000_000,
-    ineligibleManagementValue: 0,
+    ineligibleManagementValue: 0, laterIneligibleValue: 0,
   },
 };
 
@@ -57,11 +57,11 @@ describe("물납 — 요건 판정 (§73①1~3호)", () => {
   it("PIK-02 경계 — 정확히 2천만원 부적격, 초과 충족(요건2)", () => {
     expect(
       calcPaymentInKindAssessment({ ...base, finalTax: 20_000_000 }).requirement
-        .meetsTaxOver20M,
+        .meetsMinTax,
     ).toBe(false);
     expect(
       calcPaymentInKindAssessment({ ...base, finalTax: 20_000_001 }).requirement
-        .meetsTaxOver20M,
+        .meetsMinTax,
     ).toBe(true);
   });
 
@@ -165,7 +165,7 @@ describe("물납 — 충당순서 (상증령 §74②)", () => {
 });
 
 describe("물납 — 보정·경고·희망액", () => {
-  it("PIK-09 관리·처분 부적당 제외 → 분자·요건1 차감(§73③)", () => {
+  it("PIK-09 처음부터 부적당 → 분자·요건1 차감(§71 · 조심2018서2437)", () => {
     const r = calcPaymentInKindAssessment({
       ...base,
       assets: { ...base.assets, ineligibleManagementValue: 500_000_000 },
@@ -173,6 +173,17 @@ describe("물납 — 보정·경고·희망액", () => {
     // 충당가능 = 15억 − 5억 = 10억
     expect(r.requirement.realEstateSecuritiesValue).toBe(1_000_000_000);
     expect(r.requirement.meetsOverHalf).toBe(false); // 10억 > 10억 거짓(경계)
+  });
+
+  it("PIK-09b 상속 뒤 부적당 → 한도에서만 차감, 요건1은 차감 前(§73③)", () => {
+    const r = calcPaymentInKindAssessment({
+      ...base,
+      assets: { ...base.assets, laterIneligibleValue: 500_000_000 },
+    });
+    // 요건1 15억 > 10억 · 한도① = 4억 × (15억 − 5억) ÷ 20억 = 2억
+    expect(r.requirement.realEstateSecuritiesValue).toBe(1_500_000_000);
+    expect(r.requirement.meetsOverHalf).toBe(true);
+    expect(r.limit1).toBe(200_000_000);
   });
 
   it("PIK-10 비상장 보유 → 충당순서 최후순위·관리처분 경고(§74②5호·§71)", () => {
@@ -274,7 +285,7 @@ describe("물납 — 상속인 거주주택 자동분류 (§74②6호, 갭4)", (
           // §73④ 순액 — 담보채무 없음(= 총액) · U-48
           unlistedStockNetOfSecured: 300_000_000,
           heirResidenceNetOfSecured: heirResidenceValue,
-          ineligibleManagementValue: 0,
+          ineligibleManagementValue: 0, laterIneligibleValue: 0,
         },
       }).unlistedStockCap;
     // cap = max(0, 400M − (600M − 300M − heirResidence))
@@ -307,7 +318,7 @@ describe("물납 — 비상장 조건부 충당가능 (§74①2호나목 단서,
       // §73④ 순액 — 담보채무 없음(= 총액) · U-48
       unlistedStockNetOfSecured: 1_200_000_000,
       heirResidenceNetOfSecured: 0,
-      ineligibleManagementValue: 0,
+      ineligibleManagementValue: 0, laterIneligibleValue: 0,
       ...over,
     },
   });

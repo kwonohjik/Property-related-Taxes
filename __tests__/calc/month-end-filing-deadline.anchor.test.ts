@@ -68,7 +68,7 @@ describe("§23 재해손실공제 — 신고기한 이내 재난 (casualty·⑧ 
   it("MED-4 2025-04-10 사망 · 2025-10-31 재난 → 기한(10-31) 이내라 공제", async () => {
     const { calcCasualtyLossDeduction } = await import("@/lib/tax-engine/deductions/casualty-loss-deduction");
     const r = calcCasualtyLossDeduction(
-      { lossValue: 100_000_000, disasterType: "fire", disasterDate: "2025-10-31" },
+      { items: [{ estateItemId: "m", lossValue: 100_000_000 }], disasterType: "fire", disasterDate: "2025-10-31" },
       "2025-04-10",
     );
     expect(r.deduction).toBe(100_000_000);

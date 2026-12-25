@@ -175,7 +175,7 @@ describe("N-1 · §97의2②3호 신고단위 비교 (다자산)", () => {
   it("N1-06: ②1호(수용) 배제는 ②3호보다 **앞선다** — 비교 대상에서 빠진다", () => {
     const { detail } = run([
       carryover(100_000_000, 500_000_000, 0, {
-        exclusionDeclared: { expropriationWithin2Years: true },
+        expropriation: {}, exclusionDeclared: { expropriationWithin2Years: true },
       }),
       LONG_GAIN,
     ]);

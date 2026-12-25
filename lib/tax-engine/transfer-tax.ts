@@ -69,7 +69,7 @@ import { landOnlyMergeDateAppliedNotice } from "./land-only-owner-household";
 import { nblDeferralAreaNotice } from "./transfer-tax-nbl-deferral-notice";
 import { handleMultiParcelBranch } from "./transfer-tax-multi-parcel-branch";
 import { resolveSplitAwareTax, buildCalculatedTaxStep, hasHousingLandExemptExclusion } from "./transfer-tax-split-rate";
-import { splitReductionTiers } from "./transfer-tax-split-reduction-parts";
+import { adoptedSplitReductionTiers } from "./transfer-tax-split-reduction-parts";
 import { resolveFavorableTax } from "./transfer-tax-104-5-after-reduction";
 import { singleAssetReductions } from "./transfer-tax-finalize";
 import { resolveTaxableGain, buildGainFormula } from "./transfer-tax-taxable-gain";
@@ -669,14 +669,14 @@ function calculateTransferTaxCore(
       ? { ...taxRateInputBase, suppressShortTermRate: true, suppressShortTermRateBy: incomeDeduction.eligibleId as TransferTaxInput["suppressShortTermRateBy"] }
       : taxRateInputBase;
   // 토지·건물 취득일이 다른 split 자산은 파트별 세율 + §104⑤ 비교과세 (transfer-tax-split-rate.ts)
-  const partReductionTiers = splitReductionTiers(input, splitDetail); // §103② — 감면 제외 파트에 기본공제 먼저
+  const partReductionTiers = adoptedSplitReductionTiers(input, effectiveInput, splitDetail); // §103② — 감면 제외 파트에 기본공제 먼저
   const resolveTax = (choice: Parameters<Parameters<typeof resolveFavorableTax>[2]>[0]) => resolveSplitAwareTax({
     taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput, multiHouseSurchargeResult, partReductionTiers, ...choice,
   });
   // 토지·건물의 감면이 갈리는 자산만 감면 후 비교가 답을 바꾼다 — 나머지는 두 호의 감면이 산출세액에 비례해 감면 전 순서와 같다.
   const taxResult = partReductionTiers
     ? resolveFavorableTax(input, partReductionTiers.land > 0 && partReductionTiers.building > 0 ? [{}, { reducedTiersDescending: true }] : [{}], resolveTax, (tax) =>
-        singleAssetReductions({ input, parsedRates, taxableGain, longTermHoldingDeduction, basicDeduction, taxBase, splitDetailForRate: splitDetail }, tax)).tax
+        singleAssetReductions({ input, effectiveInput, parsedRates, taxableGain, longTermHoldingDeduction, basicDeduction, taxBase, splitDetailForRate: splitDetail }, tax)).tax
     : resolveTax({});
   if (splitDetail) splitDetail.partRateBasisApplied = taxResult.partRateBasisApplied; // D1-3 「세율 기산일」 표시 게이트
   if (rateSpecialActive && taxResult.splitPartDetail?.chosen === "per_asset") warnings.push(unsoldExcessLandRateNotice(incomeDeduction.eligibleId!));

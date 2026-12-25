@@ -87,6 +87,7 @@ import type {
 } from "./types/acquisition.types";
 import type { HouseCountResult } from "./house-count/types";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
+import { judgeInheritedVehicleExempt } from "./acquisition-inherited-vehicle-exempt";
 
 // ============================================================
 // 메인 계산 함수
@@ -121,12 +122,14 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   const targetDate = input.targetDate ?? new Date().toISOString().slice(0, 10);
 
   // ── Step 1: 과세 대상 판정 ──
+  const vehicleExempt = judgeInheritedVehicleExempt(input, targetDate);
   const taxableResult = determineTaxableObject({
     propertyType: input.propertyType,
     acquisitionCause: input.acquisitionCause,
     acquiredBy: input.acquiredBy,
     isTrustReturn: false,
     isTemporaryBuilding: false,
+    isUnusableInheritedVehicle: vehicleExempt?.isExempt,
   });
 
   if (!taxableResult.isSubjectToTax) {
@@ -137,13 +140,14 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     return buildZeroResult(
       input,
       targetDate,
-      taxableResult.warnings,
+      [...taxableResult.warnings, ...(taxableResult.exemptionType === "inherited_vehicle" ? vehicleExempt?.warnings ?? [] : [])],
       undefined,
       taxableResult.exemptionType
     );
   }
 
   legalBasis.push(taxableResult.legalBasis);
+  if (vehicleExempt) warnings.push(...vehicleExempt.warnings);
 
   // ── Step 2: 간주취득 판정 ──
   let effectiveInput = { ...input };

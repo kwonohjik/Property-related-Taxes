@@ -25,6 +25,8 @@
 import type { AcquiredHouseExclusionCode } from "../acquisition-surcharge/acquired-house-exclusion";
 import type { DeemedProviso } from "../acquisition-deemed-proviso";
 import type { NonRealtyKind } from "../acquisition-non-realty-rate";
+import type { VehiclePriceException } from "../acquisition-vehicle-tax-base";
+import type { InheritedVehicleExempt } from "../acquisition-inherited-vehicle-exempt";
 import type { FirstHomeRegime } from "../acquisition-first-home-era";
 import type { PrivateRentalDetail, RentalReductionInput } from "./acquisition-rental.types";
 import type { ReplacementDetail } from "./acquisition-replacement.types";
@@ -165,7 +167,8 @@ export type TaxRateType =
 export type AcquisitionExemptionType =
   | "government_acquisition"  // 국가·지방자치단체 등 취득 (§9①)
   | "trust_return"            // 신탁의 종료로 위탁자 반환 (§9③2호)
-  | "temporary_building";     // 임시건축물 (§9⑤)
+  | "temporary_building"      // 임시건축물 (§9⑤)
+  | "inherited_vehicle";      // 사용할 수 없는 차량의 상속 (§9⑦)
 
 // ============================================================
 // 입력 타입
@@ -331,6 +334,16 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
   isNonprofitBusinessOperator?: boolean;
   /** 차량·기계장비·선박·항공기의 종류(§12①1~4호 세율 구분) — 이 물건들은 간주취득이 아니면 필수 */
   nonRealtyKind?: NonRealtyKind;
+  /** 차량·기계장비 유상취득 — 신고가액이 시가표준액보다 적어도 사실상취득가격으로 하는 사유(영 §18의3①). 미입력 = 해당 없음. 경매·공매는 취득 원인으로 판정 */
+  vehiclePriceException?: VehiclePriceException;
+  /** 자동차 상속 — 사용할 수 없는 차량의 비과세 사유(§9⑦). 미입력 = 해당 없음 */
+  inheritedVehicleExempt?: InheritedVehicleExempt;
+  /** 말소등록일(YYYY-MM-DD) — 상속 뒤 폐차(§9⑦2호)의 기한 판정 */
+  vehicleDeregistrationDate?: string;
+  /** 외국에 주소를 둔 상속인이 있음 — §9⑦2호 말소등록 기한 9개월 */
+  hasOverseasHeir?: boolean;
+  /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2, 2026.6.1. 이후). standardValue(부속토지)·wholeHouseStandardValue(전체 주택) 필수 */
+  isHouseLandOnly?: boolean;
   /** 특수관계인 여부 (지방세기본법 §2④ 기준) */
   isRelatedParty?: boolean;
 

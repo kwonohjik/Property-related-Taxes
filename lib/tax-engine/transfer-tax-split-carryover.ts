@@ -18,6 +18,9 @@
  * 정한다. 2ⁿ 전수 탐색은 조문에 없는 최적화라 쓰지 않는다. 비교 대상은 파트 세액을 쪼갠 값(`refCalculatedTax` 역안분 — 금지)이 아니라
  * **자산 전체 결정세액**(§92③2호)을 두 번 돌린 값이다.
  *
+ * ## ②1호 — 수용
+ * 고시일·증여 등기접수일은 증여 사건의 사실이라 두 파트의 판정이 같다(`judgeCarryoverEligibility`). 확인 필요 고지는 `warnings`로 한 번만 돌려준다.
+ *
  * ## ②2호 — 1세대1주택과 겹칠 때 (P5, 계획서 `transfer-split-part-carryover-p5.plan.md` Q1·Q2)
  * ②3호 비교 **앞에서** 판정한다(자산 단위 `transfer-tax-carryover.ts` Step 5.5와 같은 순서). 판정 객체는 「주택(이에 딸린 토지를 포함)」 일체다 —
  * 적격 파트를 **전부 적용(AA)** 한 세계에서 §89①3호에 해당하고 **전부 미적용(BB)** 세계에서는 해당하지 않으면(상태 변화 — 사전-2016-법령해석재산-0374 ·
@@ -156,6 +159,8 @@ function buildScenarioInput(
     splitCarryoverBasis: undefined,
     // §99의4·§98의9 「그 주택 취득 전에 보유하던」 판정은 수증자 본인 취득일이다 — 건물 A 치환이 취득순서를 앞당기지 않게 원 취득일을 고정한다.
     houseCountExclusionAcquisitionDate: raw.houseCountExclusionAcquisitionDate ?? raw.acquisitionDate,
+    // 아래에서 취득일을 증여자 취득일로 바꿔도 조특법 §77의2·§77의3의 취득 시기는 실제 취득일로 판정한다.
+    actualAcquisitionDates: { building: raw.acquisitionDate, land: raw.landAcquisitionDate ?? raw.acquisitionDate },
   };
   const land = plans.land;
   if (land && sideOf.land === "A") {
@@ -209,7 +214,7 @@ export function calcSplitCarryoverScenarios(
   rawInput: TransferTaxInput,
   rates: TaxRatesMap,
   calculate: CalculateFn,
-): { adoptedInput: TransferTaxInput; detail: SplitCarryoverDetail } | null {
+): { adoptedInput: TransferTaxInput; detail: SplitCarryoverDetail; warnings?: string[] } | null {
   const landCt = rawInput.landCarryoverTaxation;
   const buildingCt = rawInput.buildingCarryoverTaxation;
   if (!landCt && !buildingCt) return null;
@@ -219,7 +224,7 @@ export function calcSplitCarryoverScenarios(
   if (issue) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, issue.message, { field: issue.field });
   const event = rawInput.carryoverGiftEvent!; // leaf S1이 「파트 있으면 사건 필수」를 이미 보증했다
 
-  // ── 2. 적격 판정(①·③·②1호 선언) — 사건 수준 사실이 두 파트에 같아 결과가 같다. 부적격이면 그 파트는 B 고정.
+  // ── 2. 적격 판정(①·③·②1호) — 사건 수준 사실이 두 파트에 같아 결과가 같다. 부적격이면 그 파트는 B 고정.
   const plans: Plans = {};
   for (const [key, ct] of [["land", landCt], ["building", buildingCt]] as const) {
     if (!ct) continue;
@@ -373,7 +378,8 @@ export function calcSplitCarryoverScenarios(
       ...(spouseException ? { spouseOneHouseExceptionApplied: true as const } : {}),
     },
   };
-  return { adoptedInput, detail };
+  const expropriationNotice = (plans.land ?? plans.building)!.eligibility.expropriationNotice;
+  return { adoptedInput, detail, ...(expropriationNotice ? { warnings: [expropriationNotice] } : {}) };
 }
 
 /**

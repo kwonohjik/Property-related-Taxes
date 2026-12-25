@@ -19,7 +19,7 @@ import { z } from "zod";
 import { COMPANION_ASSETS_MAX } from "@/lib/calc/asset-card-count-cap";
 import { PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE } from "@/lib/calc/parental-care-age-issue";
 import { rentalHousingExceptionSchema } from "./transfer-tax-schema-rental-exception";
-import { splitCarryoverShape } from "./transfer-tax-schema-split-carryover";
+import { carryoverExclusionShape, carryoverExpropriationShape, splitCarryoverShape } from "./transfer-tax-schema-split-carryover";
 import { donorBuiltShape, refineDonorBuiltInCarryover } from "./transfer-tax-schema-donor-built";
 import { selfBuiltHousingShape } from "./transfer-tax-schema-self-built-housing";
 import { landRebuildShape } from "./transfer-tax-schema-land-rebuild";
@@ -673,15 +673,8 @@ export const propertyBaseShape = {
     donorStandardPriceAtAcquisition: z.number().int().nonnegative().optional(),
     /** 증여자가 신축·증축한 건물(§114조의2) — 엔진 shape(`carryoverTaxationEngineShape`)과 parity. 환산취득가액일 때만 */
     donorBuilt: donorBuiltShape.optional(),
-    exclusionDeclared: z.object({
-      expropriationWithin2Years: z.boolean().optional(),
-      /**
-       * D45 · Q-3 — 옛 이력의 「② 2호 선언」(레거시). 옛 클라이언트가 보내는 `oneHouseExemptionApplies`는
-       * 이 객체에 키가 없어 **strip**되고 자동 판정(D-8)으로 계산된다.
-       */
-      legacyOneHouseExemptionDeclared: z.boolean().optional(),
-      isFamilyBusinessInheritedAsset: z.boolean().optional(),
-    }).optional(),
+    expropriation: carryoverExpropriationShape.optional(),
+    exclusionDeclared: carryoverExclusionShape.optional(),
   }).superRefine(refineCarryoverHouseholdStart).superRefine(refineDonorBuiltInCarryover).optional(),
   /**
    * §163⑨ 상속·증여 취득가액 운반 4키(pre1990Land·inheritedAcquisition·inheritedHouseValuation·

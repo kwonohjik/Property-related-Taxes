@@ -93,7 +93,7 @@ describe("가산세·신고세액공제 — 2026-10-20 신고", () => {
 
 describe("재해손실공제(§23) — 신고기한 안의 재난", () => {
   const loss = (disasterDate: string, foreignAddressHeir?: boolean) =>
-    input({ foreignAddressHeir, deduction: { casualtyLoss: { lossValue: 200_000_000, compensatedValue: 0, disasterType: "fire", disasterDate } } });
+    input({ foreignAddressHeir, deduction: { casualtyLoss: { items: [{ estateItemId: "e", lossValue: 200_000_000, compensatedValue: 0 }], disasterType: "fire", disasterDate } } });
   it("7~9개월째 재난은 외국 주소 상속인이 있을 때만 공제 — ⑧과 엔진이 같은 기한", async () => {
     expect(validateInheritanceTaxInput(loss("2026-10-10"))).toContain("2026-08-31");
     expect(validateInheritanceTaxInput(loss("2026-10-10", true))).toBeNull();

@@ -18,7 +18,8 @@
  * 3. **관계 요건** — §97의2① 괄호(증여자 사망). 기간보다 **앞**이다: 관계를 못 채우면 애초에
  *    대상 자산이 아니다.
  * 4. **기간 초과** — §97의2③ (일수 기반 정밀 비교)
- * 5. **사용자 선언 적용배제** — §97의2②1호(수용 2년 내) · 2호(§89①3호 1세대1주택 비과세)
+ * 5. **수용 배제** — §97의2②1호. 고시일과 증여 등기접수일로 자동 판정한다(`carryover-expropriation-exclusion.ts`)
+ * 6. **옛 이력의 선언** — §97의2②2호(§89①3호 1세대1주택 비과세)
  *
  * ⚠️ **§97의2②3호(세액 비교)는 여기 없다** — 그것은 두 시나리오를 계산해야 판정되므로
  *    호출부(단건 `calcCarryoverScenarios` Step 6 · 다건 `resolveFilingUnitCarryoverScope` ·
@@ -26,6 +27,7 @@
  */
 import { addYears } from "./utc-date";
 import { isCarryoverRelationExcluded } from "./carryover-donor-death";
+import { judgeCarryoverExpropriation } from "./carryover-expropriation-exclusion";
 import type { TransferTaxInput } from "./types/transfer.types";
 
 type CarryoverTaxationInput = NonNullable<TransferTaxInput["carryoverTaxation"]>;
@@ -54,12 +56,16 @@ export interface CarryoverEligibility {
   applicablePeriodYears: 5 | 10;
   /** 미적용 사유 — `isEligible === false`일 때만 채워진다. */
   exclusionReason?: CarryoverExclusionReason;
+  /** `exclusionReason === "expropriation"`의 출처 — 날짜로 판정했는가, 고시일이 없어 옛 이력의 선택값을 썼는가 */
+  expropriationExclusionSource?: "auto" | "legacy_declaration";
+  /** ②1호 판정의 확인 필요 고지(고시일 없음 · 고시 전 양도) */
+  expropriationNotice?: string;
 }
 
 /**
  * 세액 비교 이전 단계의 적용 여부를 판정한다.
  *
- * @param ct           이월과세 입력 (증여 등기접수일·관계·사망·선언 배제)
+ * @param ct           이월과세 입력 (증여 등기접수일·관계·사망·수용 사실·선언 배제)
  * @param transferDate 양도일 — 기간 초과 판정 기준
  */
 export function judgeCarryoverEligibility(
@@ -79,12 +85,20 @@ export function judgeCarryoverEligibility(
   if (transferDate > addYears(ct.giftRegistryDate, applicablePeriodYears)) {
     return { isEligible: false, applicablePeriodYears, exclusionReason: "period_exceeded" };
   }
-  if (ct.exclusionDeclared?.expropriationWithin2Years) {
-    return { isEligible: false, applicablePeriodYears, exclusionReason: "expropriation" };
+  const { verdict, notice } = judgeCarryoverExpropriation(ct, transferDate);
+  const expropriationNotice = notice ? { expropriationNotice: notice } : {};
+  if (verdict === "excluded" || verdict === "legacy_declaration") {
+    return {
+      isEligible: false,
+      applicablePeriodYears,
+      exclusionReason: "expropriation",
+      expropriationExclusionSource: verdict === "excluded" ? "auto" : "legacy_declaration",
+      ...expropriationNotice,
+    };
   }
   // D45 · Q-3 — 옛 이력의 「② 2호 선언」만 이 경로를 탄다(새 폼에는 선언 UI가 없다). 판정은 D-8.
   if (ct.exclusionDeclared?.legacyOneHouseExemptionDeclared) {
     return { isEligible: false, applicablePeriodYears, exclusionReason: "one_house_exemption" };
   }
-  return { isEligible: true, applicablePeriodYears };
+  return { isEligible: true, applicablePeriodYears, ...expropriationNotice };
 }

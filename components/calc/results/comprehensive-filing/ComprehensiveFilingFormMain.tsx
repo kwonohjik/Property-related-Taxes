@@ -282,6 +282,11 @@ export function ComprehensiveFilingFormMain({ result }: Props) {
       {/* 서식 밖 설명 — 「신고서 항목 주석」(2026-12-18 · 신고서 양식은 항목명·금액만). 인쇄 쪽 나눔을 지키려 서식 페이지 끝에 둔다 */}
       <FilingNotesFrame testId="comp-main-filing-annotations">
         <p className="text-micro">※ {header.hint}</p>
+        {h.jointComparison?.applied === "separate" && (
+          <p className="text-micro" data-testid="comp-main-note-joint">
+            ※ ⑤~⑨는 공동명의 1주택 특례로 계산한 금액이고, ⑩ 결정세액은 부부 각각 계산한 합계(종합부동산세법 §10의2②1호)입니다.
+          </p>
+        )}
       </FilingNotesFrame>
     </div>
   );

@@ -56,6 +56,14 @@ export function specialCreditCitation(deathDate?: string, part = ""): string {
   return withFamilyBusiness(startupTaxCreditCitation(deathDate), deathDate, part);
 }
 
+/**
+ * 특례 재산에 일반 증여를 가산하지 않는 조항 — 신고세액공제 배제와 같은 항(§30의5, **증여일** 기준).
+ * 예: 「조특법 §30의5⑪, 가업승계는 조특법 §30의6⑤ 준용」
+ */
+export function specialNoPriorAdditionCitation(giftDate?: string): string {
+  return withFamilyBusiness(startupNoFilingCreditCitation(giftDate), giftDate, "");
+}
+
 /** 기간 무관 가산·§24 3호 제외 인용 + 가업승계 준용 항 (예: 「조특법 §30의5⑨, 가업승계는 조특법 §30의6⑤ 준용」) */
 export function specialAggregationCitation(deathDate?: string): string {
   return withFamilyBusiness(startupAggregationCitation(deathDate), deathDate, "");

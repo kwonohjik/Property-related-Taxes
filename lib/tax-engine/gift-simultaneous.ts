@@ -178,12 +178,14 @@ function warnInconsistentRemainingLimit(
   inputs: GiftTaxInput[],
   results: GiftTaxResult[],
 ): GiftTaxResult[] {
+  // 앞 증여를 가산하지 않은 건(합산배제·특례 재산만)은 공제 대상 과세가액이 없어 한도를 비교하지 않는다
+  const apportionmentOf = (r: GiftTaxResult) => (r.priorGiftsNotAggregated ? undefined : r.deductionDetail?.apportionment);
   return results.map((r, i) => {
-    const a = r.deductionDetail?.apportionment;
+    const a = apportionmentOf(r);
     if (!a) return r;
     const set = new Set(
       results.flatMap((other, j) => {
-        const b = other.deductionDetail?.apportionment;
+        const b = apportionmentOf(other);
         const sameClause = isSameDeductionClause(
           inputs[j].deductionInput.donorRelation,
           inputs[i].deductionInput.donorRelation,

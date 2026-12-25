@@ -235,13 +235,12 @@ describe("R-1: ④ payload — 지분 1/2에서 이월과세 금액 3필드가 �
 // R-2 — 음수 양도차익 부재
 // ══════════════════════════════════════════════════════════════════════
 describe("R-2: 배제경로(§97의2②1호 수용) — 음수 양도차익·허수 차손통산이 없다", () => {
-  const expropriated: Partial<CarryoverTaxationForm> = {
-    exclusionDeclared: {
-      expropriationWithin2Years: true,
-      legacyOneHouseExemptionDeclared: false,
-      isFamilyBusinessInheritedAsset: false,
-    },
-  };
+  // 증여 2021-06-01 · 고시 2024-01-01 → 고시일부터 소급하여 2년 이전 증여
+  const expropriatedShare = (): AssetForm => ({
+    ...carryoverShare("1", "2"),
+    transferCause: "public_expropriation",
+    expropriationNoticeDate: "2024-01-01",
+  });
 
   /**
    * 배제되면 취득가액이 `giftDateValuation`로 그대로 내려간다
@@ -249,7 +248,7 @@ describe("R-2: 배제경로(§97의2②1호 수용) — 음수 양도차익·허
    * **취득가액 > 안분 양도가액**이 되어 양도차익이 음수가 된다.
    */
   it("R-2a: 단건 지분 1/2 — transferGain ≥ 0", async () => {
-    const body = await buildBody(makeForm([carryoverShare("1", "2", expropriated)]));
+    const body = await buildBody(makeForm([expropriatedShare()]));
     const r = await post(body);
     expect(r.status).toBe(200);
     const res = r.json.data.result as SingleResult;
@@ -274,7 +273,7 @@ describe("R-2: 배제경로(§97의2②1호 수용) — 음수 양도차익·허
       standardPriceAtTransfer: "800000000",
     } as AssetForm;
     const body = await buildBody(
-      makeForm([carryoverShare("1", "2", expropriated), share2]),
+      makeForm([expropriatedShare(), share2]),
     );
     const r = await post(body);
     expect(r.status).toBe(200);

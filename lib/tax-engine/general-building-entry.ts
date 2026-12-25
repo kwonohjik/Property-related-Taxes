@@ -17,6 +17,7 @@
 
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { toEngineDonorBuilt } from "@/lib/api/donor-built-engine-input";
+import { toEngineCarryoverExpropriation } from "@/lib/api/carryover-expropriation-coerce";
 import type { DonorBuiltWire } from "@/lib/api/transfer-tax-schema-donor-built";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { saleSplitContractOf } from "@/lib/tax-engine/sale-split-contract-judgment";
@@ -112,6 +113,7 @@ function composeGbCarryover(gbRaw: Record<string, unknown>): {
       // §97의2① 관계요건 — 증여 **사건**의 사실이라 토지·건물 두 파트에 같은 값이 실린다.
       donorRelation: event.donorRelation,
       donorDeceased: event.donorDeceased,
+      expropriation: toEngineCarryoverExpropriation(event.expropriation as { noticeDate?: string } | undefined),
       exclusionDeclared: event.exclusionDeclared,
       // 환산 모드 분자 — 카드 조립 시 `standardPriceAtAcquisition`으로 꺼낸다(D9-8)
       donorStandardPriceAtAcquisition: part.donorStandardPriceAtAcquisition,
@@ -129,6 +131,7 @@ function composeGbCarryover(gbRaw: Record<string, unknown>): {
       ...ct,
       giftRegistryDate: toOptionalDate(ct.giftRegistryDate),
       donorAcquisitionDate: toOptionalDate(ct.donorAcquisitionDate),
+      expropriation: toEngineCarryoverExpropriation(ct.expropriation as { noticeDate?: string } | undefined),
       // ⑭ 증여자 신축·증축(§114조의2, PR-5a) — `...ct` 가 그대로 실어 오는 문자열 신축일을 Date 로 바꾼다(`Date < string` 침묵 false 방지)
       ...(donorBuilt ? { donorBuilt } : {}),
     };

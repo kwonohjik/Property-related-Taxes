@@ -30,6 +30,9 @@ import {
 import { computeLegalShares } from "./inheritance-legal-share";
 import { heirsAsIfNotRenounced } from "./inheritance-legal-share";
 import { buildPhaseDFinancialRows } from "./inheritance-tax-financial-rows";
+import { netOfFinancialRows } from "./inheritance-tax-financial-rows";
+import { financialDeductionNotices } from "./deductions/financial-deduction-notices";
+import { casualtyLossNotices } from "./deductions/casualty-loss-notices";
 import { computeFamilyBusinessGuards } from "./deductions/family-business-200pct-guard";
 import { familyBusinessNotices } from "./deductions/family-business-notices";
 import type { FamilyBusinessMediumGuard } from "./types/inheritance-family-business.types";
@@ -335,6 +338,10 @@ export function runInheritanceDeductionStep(
   // (b) financialDeductionDetail — rows[] 주입 (estateItems/debtItems 종류별 집계)
   if (deductionResult.financialDeductionDetail) {
     deductionResult.financialDeductionDetail.rows = phaseDFinancialRows;
+    // 재산·채무 카드로 구한 금액과 다르면 직접 입력한 값이다 — 별지5호 ③ ≠ ① − ②의 이유를 화면·PDF가 적는다
+    const itemized = netOfFinancialRows(phaseDFinancialRows);
+    const typed = input.deductionInput.netFinancialAssets;
+    if (typed !== undefined && typed !== itemized) deductionResult.financialDeductionDetail.itemizedNetFinancial = itemized;
   }
   // (c) §24 3호에서 뺀 조특법 특례 증여가액 echo (표시 전용)
   if (deductionResult.deductionLimitDetail && specialPriorGiftExcluded > 0) {
@@ -370,5 +377,14 @@ export function runInheritanceDeductionStep(
   }
   allWarnings.push(...cohabitNotices(cohabitDetail, input));
   allWarnings.push(...familyBusinessNotices(deductionResult.familyBusinessDetail, input));
+  allWarnings.push(
+    ...financialDeductionNotices({
+      deduction: deductionResult.financialDeduction,
+      detail: deductionResult.financialDeductionDetail,
+      input,
+      exemptionItems: estate.exemptionDetail?.itemResults,
+    }),
+    ...casualtyLossNotices(deductionResult, input, exemptAmount),
+  );
   return { deductionResult, totalDeduction, heirOnlyGifts };
 }

@@ -101,7 +101,7 @@ describe("#6 상속인 생년월일 — 인적공제(상증법 §20①2호) 만 
 });
 
 describe("#7 §23 재해손실공제 — 재난 발생일", () => {
-  const cl = (x: object) => ({ ...INH_BASE, deductionInput: { heirs: [H], casualtyLoss: { lossValue: 5e8, ...x } } });
+  const cl = (x: object) => ({ ...INH_BASE, deductionInput: { heirs: [H], casualtyLoss: { items: [{ estateItemId: "e1", lossValue: 5e8 }], ...x } } });
   it("🟢 신고기한 이내 618,860,000 · 기한 후 812,860,000(공제 없음)", async () => {
     expect(await finalTax(INH, cl({ disasterDate: "2024-08-01" }))).toBe(618_860_000);
     expect(await finalTax(INH, cl({ disasterDate: "2025-06-01" }))).toBe(812_860_000);

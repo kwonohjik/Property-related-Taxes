@@ -6,15 +6,11 @@
  * 고급 옵션 접힘 헤더 "설정됨" 배지가 동일 술어를 쓰도록 한다 (dual-truth 회피).
  */
 
+import { isSpecialActHouse } from "@/lib/tax-engine/comprehensive-special-act-house";
 import type { PropertyEntry } from "@/lib/stores/comprehensive-wizard-store";
 
 // §8④ 1세대1주택자 의제 특례 유형
-export type Section8Para4Type =
-  | "none"
-  | "appurtenant_land_only"
-  | "temporary_two_house"
-  | "inherited_house"
-  | "regional_low_price";
+export type { Section8Para4Type } from "@/lib/tax-engine/types/comprehensive-deemed-house.types";
 
 // ============================================================
 // 합산배제 유형 레이블
@@ -90,6 +86,7 @@ export function advancedOptionBadges(property: PropertyEntry): string[] {
   if (property.appurtenantSplitEnabled) badges.push("소유자 분리");
   if (property.multiFamilyEnabled) badges.push("다가구");
   if (property.exclusionType && property.exclusionType !== "none") badges.push("합산배제");
-  if ((property.section8para4Type ?? "none") !== "none") badges.push("§8④ 의제");
+  if (isSpecialActHouse(property.section8para4Type)) badges.push("조특법 의제");
+  else if ((property.section8para4Type ?? "none") !== "none") badges.push("§8④ 의제");
   return badges;
 }

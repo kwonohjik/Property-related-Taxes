@@ -136,7 +136,7 @@ export function rateCountExcludedCount(
     if ((p.rateCountExclusionType ?? "none") === "none") return false;
     if (aggregationExcludedIds.has(p.propertyId)) return false;
     const s84 = p.section8para4Type ?? "none";
-    return s84 === "none" || s84 === "appurtenant_land_only";
+    return s84 !== "temporary_two_house" && s84 !== "inherited_house" && s84 !== "regional_low_price";
   }).length;
 }
 

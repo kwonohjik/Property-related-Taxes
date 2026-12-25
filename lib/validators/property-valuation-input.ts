@@ -9,6 +9,7 @@ import { unlistedStockDataSchema } from "./property-valuation-input-unlisted-dat
 
 // 가업상속공제 스키마 — 800줄 정책으로 sibling 분리(2026-06-02)
 import { familyBusinessInheritanceInputSchema } from "./family-business-inheritance-schema";
+import { casualtyLossSchema } from "./casualty-loss-schema";
 import { refineInheritanceRequiredInputs } from "./inheritance-gift-required-refines";
 import { refineGiftTaxInput } from "./gift-tax-input-refine";
 import { prefixedRefinementCtx } from "./gift-tax-input-refine";
@@ -432,23 +433,8 @@ export const inheritanceDeductionInputSchema = z.object({
   // ⑫ 동기화 (2026-06-07, §21① 단서): 미선언 시 z.object 침묵 strip → 엔진 미도달.
   //   완전 무신고 시 일괄공제 5억 고정. 라디오 입력이라 모순 불가(별도 validate 차단 불요).
   isUnfiled: z.boolean().optional(),
-  // ⑨⑫ 동기화 (2026-06-07, §23 재해손실공제): 미선언 시 z.object 침묵 strip → 엔진 미도달.
-  //   enum은 CasualtyLossInput.disasterType과 정확히 일치 (enum-verification-before-mapping).
-  //   lossValue nonnegative — validate ⑧에서 >0 추가 차단 (API max(0,…) fallback 3중 패턴).
-  casualtyLoss: z
-    .object({
-      lossValue: z.number().nonnegative(),
-      compensatedValue: z.number().nonnegative().optional(),
-      disasterType: z
-        .enum(["fire", "collapse", "explosion", "environmental", "natural", "other"])
-        .optional(),
-      disasterDate: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식")
-        .optional(),
-      isWithinFilingDeadline: z.boolean().optional(),
-    })
-    .optional(),
+  // ⑨⑫ §23 재해손실공제 — 미선언 시 z.object 침묵 strip
+  casualtyLoss: casualtyLossSchema.optional(),
   // ⑨⑫ 동기화 (2026-06-07, G4 §23의2① 주택부수토지 면적한도 Phase 3).
   // 다섯 칸 전부 또는 전무 — ⑧·루트 refine이 일부 입력을 막는다.
   // ancillaryLandArea: 부수토지 실제 면적(㎡). 미입력=차감 없음(자동 안분 fallback 금지).

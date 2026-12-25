@@ -14,7 +14,7 @@ import { judgeAppurtenantLandExcess } from "@/lib/tax-engine/appurtenant-land-ex
 import { refineGbValuationRequired } from "./transfer-tax-schema-required-refines-gb";
 import { preDeemedPurchaseSchema } from "./transfer-tax-schema-pre-deemed-purchase";
 import { partNeedsOwnAcqStd } from "@/lib/calc/transfer-tax-split-acq-mode";
-import { carryoverExclusionShape, carryoverGiftEventShape, carryoverHouseholdStartIssues } from "./transfer-tax-schema-split-carryover";
+import { carryoverExclusionShape, carryoverExpropriationShape, carryoverGiftEventShape, carryoverHouseholdStartIssues } from "./transfer-tax-schema-split-carryover";
 import {
   donorBuiltRejectedKey,
   donorBuiltShape,
@@ -93,6 +93,7 @@ export const carryoverTaxationEngineShape = z.object({
   donorStandardPriceAtAcquisition: z.number().int().nonnegative().optional(),
   /** 증여자가 신축·증축한 건물(§114조의2) — 단건 인라인 shape과 parity. 컴패니언이 쓰고, GB 건물 파트(`buildingCarryoverTaxation`)도 받는다(PR-5a). GB 토지 파트(`landCarryoverTaxation`)는 아래에서 거부한다 */
   donorBuilt: donorBuiltShape.optional(),
+  expropriation: carryoverExpropriationShape.optional(),
   exclusionDeclared: carryoverExclusionShape.optional(),
 }).superRefine(refineCarryoverHouseholdStart).superRefine(refineDonorBuiltInCarryover);
 

@@ -102,6 +102,8 @@ export const LAW_ALIAS: Record<string, string> = {
   "접경지역 지원 특별법 시행령": "접경지역 지원 특별법 시행령",
   // 농특세령 §4⑤ 서민주택 면적(주거전용면적) 산정 — 지하실·분리된 창고·차고 제외 · 다가구 공용부분 제외(acquisition.ts HOUSING_ACT_RULE_2)
   "주택법 시행규칙": "주택법 시행규칙",
+  // 지방세령 §12의3 → 차령 기준(acquisition-non-realty.ts CAR_AGE_LIMIT)
+  "자동차등록령": "자동차등록령",
 };
 
 /** 항 번호 표현을 원문자 형태로 정규화 */

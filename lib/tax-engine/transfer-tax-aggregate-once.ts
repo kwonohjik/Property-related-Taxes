@@ -320,7 +320,7 @@ export function computeAggregateOnce(
     taxableAfterReduction,
     totalBasicDeduction,
     allocatedBasic: allocatedBasicForReduction,
-    capToTaxBase: longResidenceTotal > 0,
+    longResidenceExcess: longResidenceBasic,
     assetPartBasic,
     taxYear: input.taxYear,
     priorReductionUsage: input.priorReductionUsage ?? [],
@@ -332,7 +332,7 @@ export function computeAggregateOnce(
       calculatedTaxByGeneral,
       calculatedTax: calculatedTaxBeforeReduction,
       comparedTaxApplied: comparedBeforeReduction,
-      perClause: { clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, allocatedBasic: general.allocatedBasic, capToTaxBase: longResidenceTotal > 0 },
+      perClause: { clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, allocatedBasic: general.allocatedBasic, longResidenceExcess: longResidenceBasic },
     });
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
   const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
@@ -344,7 +344,7 @@ export function computeAggregateOnce(
     comparedTaxApplied: lb.comparedTaxApplied,
     perClause: {
       clauseTaxes: lb.clauseTaxes, assetClauseKeys: lb.assetClauseKeys, assetPartClauseKeys: lb.assetPartClauseKeys,
-      assetPartBasic: lb.assetPartBasic, assetPartIncome: lb.assetPartIncome, allocatedBasic: general.allocatedBasic, capToTaxBase: longResidenceTotal > 0,
+      assetPartBasic: lb.assetPartBasic, assetPartIncome: lb.assetPartIncome, allocatedBasic: general.allocatedBasic, longResidenceExcess: longResidenceBasic,
     },
   }).calculatedTax;
 
@@ -711,7 +711,7 @@ export function computeAggregateOnce(
     };
   });
 
-  const noticesOut = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0);
+  const noticesOut = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0, reductionBreakdown, { ...m8Base, calculatedTax, perClause, incomeAfterOffset, partIncomeAfterOffset });
   return {
     properties,
     // 축 B × 부담부증여 — 물건 전체 §159 1건 (표시 전용, M-0.5)

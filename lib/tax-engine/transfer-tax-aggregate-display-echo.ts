@@ -127,9 +127,9 @@ export function resolveDisplayAcquisitionAndExpense(r: {
   /**
    * 재개발(§166)은 이월과세 자산도 아래 신고서 역산(`redevTotals`)이 정본이다 — 채택 시나리오의 결과가 곧 `r.result`다.
    * 종전에는 시나리오 취득가액을 썼는데, 비교하지 않은 결과(증여 후 기간 경과 등)는 그 값이 청산금을 뺀 증여 평가액이라 필요경비가 청산금을 떠안았다
-   * (150,000,000 · 52,000,000 ↔ 단건 200,000,000 · 2,000,000). 비교를 거친 시나리오는 두 값이 같다. 부담부증여는 §159 갈래가 따로 정한다.
+   * (150,000,000 · 52,000,000 ↔ 단건 200,000,000 · 2,000,000). 비교를 거친 시나리오는 두 값이 같다. 부담부증여도 같다(150,000,000 · 0 ↔ 단건 120,000,000 · 1,200,000).
    */
-  const redevOwn = r.result.redevelopmentDetail !== undefined && !r.result.transferBurdenedGiftBreakdown;
+  const redevOwn = r.result.redevelopmentDetail !== undefined;
   const adoptedCarryover = ownerSplit || redevOwn ? undefined : adoptedCarryoverAcquisitionPrice(r.result.carryoverTaxationDetail);
   /**
    * 🔴 **재개발·재건축(§166) 자산은 단건 신고서와 같은 역산 leaf**(`redevFilingTotals`)를 쓴다 (2026-10-21).
@@ -303,13 +303,21 @@ export function resolveLthdPartsEcho(result: TransferTaxResult): { holding?: num
 }
 
 /** 재개발 자산이 추계 본문을 써서 차감하지 않은 자본적지출·양도비 등 — 승계조합원은 echo, 원조합원은 §97②2호 단서 비교의 나목. 없으면 `undefined`. */
-function redevNotDeductedExpense(d: NonNullable<TransferTaxResult["redevelopmentDetail"]>): number | undefined {
+function redevNotDeductedExpense({ result, singleInput }: AssetEchoSource): number | undefined {
+  const d = result.redevelopmentDetail!;
   if (d.successorMemberApplied === true) return d.successorMemberDetail?.notDeductedExpense;
   const c = d.conversionProvisoComparison ?? d.receiveOnlyProvisoComparison;
-  return c?.chosen === "estimated" && c.directSide > 0 ? c.directSide : undefined;
+  if (c?.chosen !== "estimated" || !(c.directSide > 0)) return undefined;
+  // 부담부증여의 나목은 채무비율을 곱한 값이다 — 고지는 입력값으로 적는다.
+  return result.transferBurdenedGiftBreakdown ? redevEnteredExpense(singleInput) : c.directSide;
 }
 
 type AssetEchoSource = { result: TransferTaxResult; singleInput: TransferTaxInput };
+
+/** 재개발 자산에 입력한 인가 전·후 필요경비와 양도비의 합. */
+export function redevEnteredExpense(input: Pick<TransferTaxInput, "redevelopment" | "transferExpense">): number {
+  return (input.redevelopment?.preApprovalExpenses ?? 0) + (input.redevelopment?.postApprovalExpenses ?? 0) + (input.transferExpense ?? 0);
+}
 
 /**
  * 감정가액·매매사례가액 추계인가 — `estimatedBase`는 세 추계가 같이 쓰는 칸이라 그것만으로는 환산과 구별되지 않는다.
@@ -326,8 +334,9 @@ function presumedMethodOf({ result, singleInput }: AssetEchoSource): "appraisal"
  * 단서 채택(차감됨)·토지·건물 분리(파트마다 다름)·부담부증여(§159 명세)는 싣지 않는다 — 단건 신고서도 이 고지가 없다.
  * 재개발(§166)은 엔진이 추계·단서 비교에 쓴 값을 그대로 읽는다(`redevNotDeductedExpense`).
  */
-function notDeductedExpenseOf({ result, singleInput }: AssetEchoSource): number | undefined {
-  if (result.redevelopmentDetail) return result.transferBurdenedGiftBreakdown ? undefined : redevNotDeductedExpense(result.redevelopmentDetail);
+function notDeductedExpenseOf(source: AssetEchoSource): number | undefined {
+  const { result, singleInput } = source;
+  if (result.redevelopmentDetail) return redevNotDeductedExpense(source);
   const presumed = result.estimatedBase !== undefined || result.commercialBuildingValuationDetail !== undefined;
   if (!presumed || result.swapApplied || result.splitDetail || result.transferBurdenedGiftBreakdown) return undefined;
   const entered = (singleInput.capitalExpenditure ?? 0) + (singleInput.transferExpense ?? 0);

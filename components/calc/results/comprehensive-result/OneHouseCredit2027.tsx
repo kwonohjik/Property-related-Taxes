@@ -15,7 +15,7 @@ export function periodCreditLabel(period: OneHousePeriodCredit | undefined): str
 }
 
 export function creditBadge(d: OneHouseDeductionResult): string {
-  if (d.period) return d.apportionmentRatio ? "§9⑤~⑫ (§8⑤ 안분)" : "§9⑤~⑫";
+  if (d.period) return d.apportionmentRatio ? "§9⑤~⑫ (§9⑦ 안분)" : "§9⑤~⑫";
   return d.apportionmentRatio ? "§9⑤~⑨ (§8④ 안분)" : "§9⑤~⑨";
 }
 

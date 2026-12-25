@@ -23,6 +23,7 @@ import { PriorResidenceField } from "@/components/calc/comprehensive/PriorReside
 import { ResidenceStatusField } from "@/components/calc/comprehensive/ResidenceStatusField";
 import { residenceInputApplies } from "@/lib/calc/comprehensive-residence";
 import { RateCountExclusionCard } from "@/components/calc/comprehensive/RateCountExclusionCard";
+import { CLEARED_SPECIAL_ACT, SpecialActHouseFields } from "@/components/calc/comprehensive/SpecialActHouseFields";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { COMPREHENSIVE } from "@/lib/tax-engine/legal-codes/comprehensive";
 import { PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
@@ -602,7 +603,7 @@ export function PropertyCardEditor({
               <ToggleCard
                 tone="violet"
                 title={`1세대 1주택 의제 (${s84})`}
-                description="일시적 2주택 · 상속주택 · 지방 저가주택 · 다른 주택의 부속토지"
+                description="일시적 2주택 · 상속주택 · 지방 저가주택 · 다른 주택의 부속토지 · 인구감소지역 주택 · 준공후미분양주택"
                 trailing={
                   <LawArticleModal legalBasis={`종합부동산세법 ${s84}`} label={s84} />
                 }
@@ -617,6 +618,7 @@ export function PropertyCardEditor({
                           inheritanceOpenDate: "",
                           inheritanceShareRatio: "",
                           regionalLowPriceMetroArea: "",
+                          ...CLEARED_SPECIAL_ACT,
                         },
                   )
                 }
@@ -626,7 +628,7 @@ export function PropertyCardEditor({
                   tone="violet"
                   layout="stack"
                   value={(property.section8para4Type as Section8Para4Type) || "temporary_two_house"}
-                  onChange={(v) => onUpdate({ section8para4Type: v })}
+                  onChange={(v) => onUpdate({ section8para4Type: v, ...CLEARED_SPECIAL_ACT })}
                   options={[
                     {
                       value: "temporary_two_house",
@@ -670,6 +672,20 @@ export function PropertyCardEditor({
                       description: "건물·토지 소유자가 다른 경우 — 신청 불요(당연 적용). 세율 주택 수에는 포함됩니다",
                       testId: `s84-appurtenant-${property.id}`,
                     },
+                    {
+                      value: "population_decline_71_2",
+                      label: "인구감소지역 주택 (조특법 §71의2②)",
+                      description: "2024.1.4.~2029.12.31. 취득 · 1채 · 기존 주택과 다른 시·군·구 — 2024 귀속부터",
+                      trailing: <LawArticleModal legalBasis="조세특례제한법 §71의2 ②" label="조특법 §71의2②" />,
+                      testId: `s84-population-decline-${property.id}`,
+                    },
+                    {
+                      value: "unsold_98_9",
+                      label: "준공후미분양주택 (조특법 §98의9②)",
+                      description: "2024.1.10.~2027.12.31. 취득 · 수도권 밖 · 전용 85㎡ 이하 · 취득가액 7억원(2026.2.26. 이전 취득 6억원) 이하 — 2024 귀속부터",
+                      trailing: <LawArticleModal legalBasis="조세특례제한법 §98의9 ②" label="조특법 §98의9②" />,
+                      testId: `s84-unsold-${property.id}`,
+                    },
                   ]}
                 />
 
@@ -712,6 +728,8 @@ export function PropertyCardEditor({
                     두 칸 모두 입력하세요 — 상속개시 5년 미경과 · 지분 40% 이하 · 지분 상당 공시가격 6억(수도권 밖 3억) 이하 중 하나만 맞으면 됩니다 (령 §4의2②).
                   </p>
                 )}
+
+                <SpecialActHouseFields property={property} onUpdate={onUpdate} />
 
                 {/* 4호 라목 — 서울 외 수도권 인구감소·접경 지역 (령 §4의2③2호 라목·칙 §4의6) */}
                 {property.section8para4Type === "regional_low_price" && property.location === "metro" && (

@@ -13,6 +13,7 @@ import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, surchargeReliefAns
 import { withPaidTaxKept } from "./transfer-tax-unpaid-tax";
 import { isSurchargeReliefPeriod } from "./data/multi-house-surcharge-rate-history";
 import { resolveSurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
+import { farmingLimitRemainderNotices } from "./farming-limit-remainder-notice";
 import { isActualOneHouse, meetsLongResidenceBasics, ownSalePriceOf } from "./long-residence-basic-deduction";
 import { calculateHoldingPeriod } from "./tax-utils";
 import type { MixedUseAssetInput, MixedUseGainBreakdown } from "./types/transfer-mixed-use.types";
@@ -174,7 +175,8 @@ export function withAmendment2027Notices(
   recalculate: (input: TransferTaxInput) => TransferTaxResult,
 ): TransferTaxResult {
   const judged = withDeemedOneHouse(input, r);
-  const lawChangeNotices = amendment2027NoticesForTransfer(input, judged);
+  // 다건의 자산 단위 호출은 한도를 신고 전체로 다시 적용하므로 집계가 싣는다.
+  const lawChangeNotices = [...amendment2027NoticesForTransfer(input, judged), ...(input.skipBasicDeduction === true ? [] : farmingLimitRemainderNotices(judged, input.transferDate.getUTCFullYear(), input.priorReductionUsage ?? []))];
   if (lawChangeNotices.length === 0) return judged;
   const out = { ...judged, lawChangeNotices };
   return input.skipBasicDeduction !== true && hasUnansweredSurchargeRelief(out)

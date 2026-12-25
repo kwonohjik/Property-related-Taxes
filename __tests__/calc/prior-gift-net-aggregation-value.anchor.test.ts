@@ -339,6 +339,13 @@ describe("[NAV-5] isAggregatedByLaterOtherParent 보조 일치 — 순액 OR 총
     expect(notice(mRow().map((g) => ({ ...g, giftAmount: 2 * EOK })))).toBe(true);
   });
 
+  it("뒤 회차가 합산배제증여재산만이면 앞 증여를 가산하지 않았으므로(§47② 단서) 안내 없음", () => {
+    const excluded = { ...cash("f", 1 * EOK), isAggregationExcludedGift: true, aggregationExcludedClass: "general" as const };
+    const F = rec("F", gift("2021-03-01", "father", [excluded], mRow()));
+    const c = filterInheritancePriorGiftCandidates([M, F], DEATH, [], "female").candidates.find((x) => x.calculationId === "M")!;
+    expect(c.laterParentMixNotice).toBeUndefined();
+  });
+
   it("대조: 가액이 둘 다 아니면 안내 없음", () => {
     expect(notice(mRow().map((g) => ({ ...g, giftAmount: 150_000_000 })))).toBeUndefined();
   });

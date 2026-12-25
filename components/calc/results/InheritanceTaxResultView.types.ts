@@ -88,7 +88,15 @@ export interface InheritanceTaxResultViewProps {
   /** 물납 입력 (Step4, §73) — 결정세액 미영향 투영 */
   paymentInKindEnabled?: boolean;
   paymentInKindIneligibleAmount?: string;
+  /** 상속 뒤에 부적당해진 재산(§73③) */
+  paymentInKindLaterIneligibleAmount?: string;
   paymentInKindRequestedAmount?: string;
+  /** 물납 신청일(빈칸이면 기한 후 신고일, 그것도 없으면 신고기한) */
+  paymentInKindApplicationDate?: string;
+  /** 기한 후 신고일 — 정기신고면 빈칸 */
+  lateFilingDate?: string;
+  /** 무신고 — 물납 신청일을 신고기한으로 보지 않는다 */
+  isUnfiled?: boolean;
   /** 유가증권 수납가액(상증령 §75①3호) 입력 — 폼에서 한 덩어리로 */
   paymentInKindSecurities?: PaymentInKindAcceptanceInputs;
   /** 거주자/비거주자 — 연부연납 신고기한 6/9개월 산정 (§67④) */

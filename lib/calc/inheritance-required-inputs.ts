@@ -54,11 +54,11 @@ export function heirLacksBirthDateSource(
 
 /**
  * #7 §23 재해손실공제 — 재난 발생일이 없다. 엔진은 날짜가 없으면 「신고기한 이내」로 가정해
- * 공제한다(상속세 및 증여세법 §23① — 신고기한 이내 재난). 기한 판정을 명시(`isWithinFilingDeadline`)한
- * 입력은 엔진이 그 값을 쓰므로 날짜를 요구하지 않는다(화면 ④는 이 키를 싣지 않는다).
+ * 공제한다(상속세 및 증여세법 §23① — 신고기한 이내 재난). 「기한 밖」으로 명시(`isWithinFilingDeadline: false`)한
+ * 입력은 공제가 0이라 날짜를 요구하지 않는다(화면 ④는 이 키를 싣지 않는다).
  */
 export function casualtyLossDateMissing(cl: CasualtyLossInput | undefined): boolean {
-  return cl !== undefined && !cl.disasterDate && cl.isWithinFilingDeadline === undefined;
+  return cl !== undefined && !cl.disasterDate && cl.isWithinFilingDeadline !== false;
 }
 
 const ANCILLARY_KEYS = [

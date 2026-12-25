@@ -274,6 +274,8 @@ export interface FinancialDeductionDetail {
   cap: number;
   /** 한도 적용 후 공제액 (= min(rawDeduction, cap)) */
   cappedDeduction: number;
+  /** 재산·채무 카드에서 구한 순금융재산 — 계산에 쓴 금액(netFinancial)과 다를 때만 싣는다(직접 입력한 경우) */
+  itemizedNetFinancial?: number;
 }
 
 // ============================================================
@@ -491,12 +493,14 @@ import type { CasualtyLossInput } from "./inheritance-gift.types";
  * ⚠️ DeductionLimitCeilingDetail.disasterLossDeduction(§54 §24 3호 분자값)과 별개 구조체.
  */
 export interface CasualtyLossDeductionDetail {
-  /** 재난 손실 상속재산 가액 (상증령 §20②) */
+  /** 재난 손실 상속재산 가액 합계 (상증령 §20②) */
   lossValue: number;
-  /** 보전 가능 금액 (보험금+구상권, §23① 단서) */
+  /** 보전 가능 금액 합계 (보험금+구상권, §23① 단서) */
   compensatedValue: number;
-  /** §23 공제액 = max(0, lossValue − compensatedValue) */
+  /** §23 공제액 = 재산별 (손실가액 − 보전 가능 금액, 0 미만은 0)의 합계 */
   netDeduction: number;
+  /** 재산별 명세 (별지 제6호서식 3. ①·②·③) */
+  items: { estateItemId: string; lossValue: number; compensatedValue: number; netDeduction: number }[];
   /** §67 신고기한 내 발생 여부 */
   isWithinFilingDeadline: boolean;
   /** 재난 종류 (상증령 §20①) */

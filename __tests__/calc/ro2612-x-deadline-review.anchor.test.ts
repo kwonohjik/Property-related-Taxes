@@ -30,7 +30,7 @@ import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import type { GiftTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
-const LOSS = { lossValue: 100_000_000, disasterType: "fire", disasterDate: "2008-12-20" } as const;
+const LOSS = { items: [{ estateItemId: "m", lossValue: 100_000_000 }], disasterType: "fire" as const, disasterDate: "2008-12-20" };
 
 describe("§23 재해손실공제 — 2009.1.1. 전 개시는 「상속개시일부터 6월」 신고기한", () => {
   it("[C-2008] 2008-06-10 개시 · 2008-12-20 재난 → 신고기한(2008-12-10) 밖 → 공제 0", () => {

@@ -22,7 +22,7 @@ import { isMultiParcelLand } from "@/lib/calc/multi-parcel-sec163-9";
 import { isRedevelopmentSec166Asset } from "@/lib/calc/redev-acquisition-price-source";
 import { redevPreApprovalExpensesUnused } from "@/lib/calc/redev-pre-approval-acq-mode";
 import { redevPreApprovalExpensesScenarioDependent } from "@/lib/calc/redev-pre-approval-acq-mode";
-import { REDEV_PRE_APPROVAL_SCENARIO_DEPENDENT_NOTE } from "@/lib/calc/redev-pre-approval-acq-mode";
+import { redevPreApprovalScenarioNote } from "@/lib/calc/redev-pre-approval-acq-mode";
 import { isReceiveOnlyFiling } from "@/lib/calc/redev-field-scope";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-redevelopment";
 import { NECESSARY_EXPENSE } from "@/lib/tax-engine/legal-codes/transfer-necessary-expense";
@@ -148,8 +148,8 @@ export function AssetSectionExpense({ asset, onChange, totalTransferExpense, isS
                 <>
                   재개발·재건축 조합원 자산 — 자본적지출과 양도비(총 양도비의 이 자산 몫 포함)는 관리처분계획인가 <b>후</b> 분 필요경비로 계산합니다.
                   {" 인가 전에 종전 부동산에 쓴 비용은 「③ 취득정보 › 재개발 일정·금액」의 「인가전 분 필요경비」에 넣으세요(「소득세법 시행령」 제166조 제1항)." +
-                    (redevPreApprovalExpensesScenarioDependent(asset)
-                      ? ` ${REDEV_PRE_APPROVAL_SCENARIO_DEPENDENT_NOTE} 증여자 기준 환산 계산에서는 자본적지출·양도비도 공제하지 않습니다(「소득세법」 제97조 제2항 제2호).`
+                    (redevPreApprovalExpensesScenarioDependent(asset, isFractionalSplit === true)
+                      ? ` ${redevPreApprovalScenarioNote(asset)} 증여자 기준 환산 계산에서는 자본적지출·양도비도 공제하지 않습니다(「소득세법」 제97조 제2항 제2호).`
                       : "")}
                 </>
               )}

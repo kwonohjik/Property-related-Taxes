@@ -16,7 +16,8 @@
  *   - 이 파일의 §23 = 상속세 재해손실공제 (casualtyLoss / casualtyLossDeduction)
  *   - inheritance-deductions.ts의 disasterLossDeduction = §24 3호 분자 보정용 (§54 증여세 재해손실공제)
  *
- * 정수 연산: max(0, lossValue − compensatedValue) — floor 불요 (정수 입력 보장)
+ * 재산별 상한(손실가액 ≤ 그 재산의 평가액)은 ⑧·⑫ 공용 술어 `casualtyLossIssues`가 막는다.
+ * 정수 연산: 재산별 max(0, lossValue − compensatedValue)의 합계 — floor 불요 (정수 입력 보장)
  * Date 직접 비교 금지: parseISO → format → YYYY-MM-DD string 비교 (CLAUDE.md date-coerce 정책)
  */
 
@@ -30,7 +31,7 @@ import { INH } from "../legal-codes/inheritance-gift";
 // ============================================================
 
 export interface CasualtyLossDeductionResult {
-  /** §23 공제액 = max(0, lossValue − compensatedValue). 기한 외 → 0. */
+  /** §23 공제액 = 재산별 max(0, 손실가액 − 보전 가능 금액)의 합계. 기한 외 → 0. */
   deduction: number;
   /** 상세 계산 근거 (casualtyLoss 미제공 시 undefined) */
   detail?: CasualtyLossDeductionDetail;
@@ -84,11 +85,11 @@ function isDisasterWithinFilingDeadline(
  * 알고리즘:
  *   1. casualtyLoss 미제공 → deduction: 0, detail: undefined
  *   2. 신고기한 내 발생 판정:
- *      a. isWithinFilingDeadline 명시 → 그 값 사용
- *      b. disasterDate + deathDate 제공 시 자동 (양방향 경계 검사)
+ *      a. disasterDate + deathDate 제공 시 날짜로 판정 (양방향 경계 검사)
+ *      b. isWithinFilingDeadline=false → 기한 외
  *      c. 둘 다 미제공 → true (기한 내 가정; 입력 강제는 validate ⑧ 담당)
  *   3. 기한 외 → deduction: 0
- *   4. deduction = Math.max(0, lossValue − (compensatedValue ?? 0))  [정수]
+ *   4. deduction = Σ Math.max(0, lossValue − (compensatedValue ?? 0))  [재산별, 정수]
  *
  * @param casualtyLoss  §23 재해손실공제 입력 (미제공 시 undefined)
  * @param deathDate     사망일 (YYYY-MM-DD) — 신고기한 자동 판정용
@@ -104,48 +105,32 @@ export function calcCasualtyLossDeduction(
     return { deduction: 0, detail: undefined };
   }
 
-  const { lossValue, compensatedValue, disasterType, disasterDate, isWithinFilingDeadline } =
-    casualtyLoss;
+  const { disasterType, disasterDate, isWithinFilingDeadline } = casualtyLoss;
 
   // ② 신고기한 내 발생 판정
-  let withinDeadline: boolean;
+  //    날짜가 있으면 날짜로 판정한다(양방향 — 상속개시 이후 + 신고기한 이내). 명시값은 「기한 밖」만 더할 수 있고, 기한 밖 날짜를 뒤집지 못한다.
+  //    날짜가 없으면 명시값, 둘 다 없으면 기한 내 가정(⑧·⑫가 재난 발생일을 요구한다)
+  const dateOk = !disasterDate || !deathDate || isDisasterWithinFilingDeadline(deathDate, disasterDate, filingMonths);
+  const withinDeadline = dateOk && isWithinFilingDeadline !== false;
 
-  if (isWithinFilingDeadline !== undefined) {
-    // a. 명시 override 우선
-    withinDeadline = isWithinFilingDeadline;
-  } else if (disasterDate && deathDate) {
-    // b. 자동 판정 (양방향 — 상속개시 이후 + 신고기한 이내)
-    withinDeadline = isDisasterWithinFilingDeadline(deathDate, disasterDate, filingMonths);
-  } else {
-    // c. 둘 다 미제공 → 기한 내 가정 (validate ⑧에서 disasterDate 필수 검증)
-    withinDeadline = true;
-  }
-
-  // ③ 신고기한 외 → 공제 0
-  if (!withinDeadline) {
-    return {
-      deduction: 0,
-      detail: {
-        lossValue,
-        compensatedValue: compensatedValue ?? 0,
-        netDeduction: 0,
-        isWithinFilingDeadline: false,
-        disasterType,
-        disasterDate,
-      },
-    };
-  }
-
-  // ④ §23 공제액 = max(0, lossValue − compensatedValue) — 정수 연산
-  const netDeduction = Math.max(0, lossValue - (compensatedValue ?? 0));
+  // ③ 재산별 공제액 = max(0, 손실가액 − 보전 가능 금액), 신고기한 외 → 0
+  const items = casualtyLoss.items.map(({ estateItemId, lossValue, compensatedValue = 0 }) => ({
+    estateItemId,
+    lossValue,
+    compensatedValue,
+    netDeduction: withinDeadline ? Math.max(0, lossValue - compensatedValue) : 0,
+  }));
+  const sum = (key: "lossValue" | "compensatedValue" | "netDeduction") => items.reduce((s, i) => s + i[key], 0);
+  const netDeduction = sum("netDeduction");
 
   return {
     deduction: netDeduction,
     detail: {
-      lossValue,
-      compensatedValue: compensatedValue ?? 0,
+      lossValue: sum("lossValue"),
+      compensatedValue: sum("compensatedValue"),
       netDeduction,
-      isWithinFilingDeadline: true,
+      items,
+      isWithinFilingDeadline: withinDeadline,
       disasterType,
       disasterDate,
     },
