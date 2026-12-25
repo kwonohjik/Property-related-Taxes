@@ -86,6 +86,7 @@ import { apartNtsPriceIssue, isApartSec163_9Asset } from "./apart-nts-price";
 import { HOUSE_FIRST_DISCLOSURE_RANGE_MESSAGE } from "@/lib/tax-engine/transfer-split-part-cause";
 import { bgIgnoresAssetAppraisalSalesCase } from "./bg-asset-acq-mode-scope";
 import { bgIgnoresCommercialEstimated } from "./bg-asset-acq-mode-scope";
+import { redevSettlementWindowIssueOfForm } from "./redev-settlement-window-form";
 import { validateParcelMode } from "./transfer-tax-validate-parcels";
 import {
   MIXED_USE_CARRYOVER_UNSUPPORTED_MESSAGE,
@@ -316,6 +317,9 @@ function validateAssetAcquisitionBranches(
       return fieldError("redevCompletionDate", `${label}: ${REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE}`);
     const redevError = validateRedevelopmentAsset(asset, label, isOneHousehold, typeToggleSection, isFractionalSplitAxis === true);
     if (redevError) return redevError;
+    // SR1225-33 — 청산금 양도일과 신축주택 양도일의 다주택 중과 결론이 갈리는 동시신고(⑫ 같은 술어 · 문구). 두 양도일의 필수 검사 뒤다.
+    const settlementWindow = form && redevSettlementWindowIssueOfForm(form, asset);
+    if (settlementWindow) return fieldError("redevSettlementSaleDate", `${label}: ${settlementWindow}`);
     // 재개발 × 이월과세(비부담부증여) — 이 분기는 `validateCarryoverAsset`를 타지 않으므로 증여 사건 칸(가업상속·날짜·관계·평가액 / 음수·채무·세대)을
     //   같은 leaf로 본다(⑫ `refineCarryoverTaxation`과 같은 규칙 · 계획서 `redev-carryover-validation-scope.plan.md` Q-2 a). 환산 방식·PHD·증여자 신축 칸은 재개발에 없다.
     const redevCarryover = asset.acquisitionCause === "carryover_gift" && asset.transferType !== "burdened_gift";

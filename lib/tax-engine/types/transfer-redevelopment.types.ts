@@ -394,6 +394,12 @@ export interface RedevelopmentInfo {
   oneHouseAtSettlementSale?: boolean;
 
   /**
+   * 완공APT + 청산금 수령 **동시신고**에서 청산금분을 빼고 신축주택분만 계산한다(SR1225-33 — 「따로 계산」 답).
+   * 판정: `aptSettlementExclusion` (`transfer-tax-redevelopment-settlement.ts`). 청산금분은 단독신고(`receiveOnlyMode`)로 따로 계산한다.
+   */
+  settlementSeparate?: boolean;
+
+  /**
    * 인가일 기준 종전주택 보유 월수 (C-1 안전장치 a — 자동 검증용).
    *
    * 사례 36 §89①4호 가목 1세대1입주권 비과세 카드에서 입력.
@@ -726,10 +732,13 @@ export interface RedevelopmentResult {
 
   /**
    * 완공APT + 청산금 수령 동시신고에서 청산금분 양도일(소유권이전 고시일 다음날)이 신축주택 양도일과
-   * **다른 해**라 청산금분을 이 계산에서 뺐다 — `settlement` 분기는 0이다(`isAptSettlementOtherYear`).
+   * **다른 해**이거나 「따로 계산」을 골라 청산금분을 이 계산에서 뺐다 — `settlement` 분기는 0이다(`aptSettlementExclusion`).
    * 표시 계층은 청산금 분 열을 숨긴다.
    */
   settlementOtherYearExcluded?: true;
+
+  /** 위 제외의 사유가 같은 해의 「따로 계산」 답이다(SR1225-33) */
+  settlementSeparateExcluded?: true;
 
   /**
    * 청산금 수령 단독 신고 × 환산의 「소득세법」 §97②2호 단서 비교(지분 반영 · 안분 전 금액).

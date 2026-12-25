@@ -135,6 +135,26 @@ export function settlementOneHouseAtSaleInScope(
 }
 
 /**
+ * 「청산금분을 빼고 신축주택분만 계산」 답(`redevSettlementSeparate`)이 의미를 갖는 축인가(SR1225-33) — ⑤ · ④ · ⑧ 공용.
+ * 청산금 수령 동시신고이고 두 양도일이 다르지만 같은 해일 때다. 다른 해면 엔진이 청산금분을 스스로 뺀다(`aptSettlementExclusion`).
+ */
+export function settlementSeparateInScope(
+  asset: Parameters<typeof settlementOneHouseAtSaleInScope>[0] & Pick<AssetForm, "redevSettlementSaleDate">,
+  transferDate: string | undefined,
+): boolean {
+  const settle = asset.redevSettlementSaleDate;
+  return settlementOneHouseAtSaleInScope(asset) && !!settle && !!transferDate && settle !== transferDate && settle.slice(0, 4) === transferDate.slice(0, 4);
+}
+
+/** 청산금분을 빼고 계산하는 중인가 — 범위 안 ∧ 답 「예」 */
+export function settlementSeparateApplies(
+  asset: Parameters<typeof settlementSeparateInScope>[0] & Pick<AssetForm, "redevSettlementSeparate">,
+  transferDate: string | undefined,
+): boolean {
+  return asset.redevSettlementSeparate === "yes" && settlementSeparateInScope(asset, transferDate);
+}
+
+/**
  * 승계조합원 전용 「인가후 필요경비」(`redevPostApprovalExpenses`)가 의미를 갖는 축인가 (U1-02).
  *
  * 입력칸은 `asset.redevIsSuccessorMember === "yes"` 게이트 안에만 있다
@@ -226,6 +246,10 @@ export function clearOutOfScopeRedevPatch(next: AssetForm): Partial<AssetForm> {
   }
   if (!settlementOneHouseAtSaleInScope(next) && next.redevOneHouseAtSettlementSale) {
     patch.redevOneHouseAtSettlementSale = "";
+  }
+  // SR1225-33 — 날짜 축은 자산만으로 모른다. 날짜가 바뀌어 토글이 닫히면 ④ · ⑧이 `settlementSeparateApplies`로 거른다.
+  if (!settlementOneHouseAtSaleInScope(next) && next.redevSettlementSeparate) {
+    patch.redevSettlementSeparate = "";
   }
   /**
    * 증여 승계 선언(`redevSuccessorGiftSameHousehold`). 범위를 벗어나면 선언을 비우고, 「예」였다면 그 통산용으로 입력한 종전주택 거주 칸도 함께 비운다 —

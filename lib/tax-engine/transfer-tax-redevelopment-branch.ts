@@ -11,7 +11,8 @@ import { judgeRedevAptOneHouseExemption } from "./transfer-tax-redevelopment-apt
 import { detectRedevelopmentBurdenedGiftNotice } from "./redevelopment-burdened-gift";
 import { redevSettlementSimultaneousHoldingNotice } from "./transfer-tax-redevelopment-land-apt-notices";
 import { redevRightSettlementExcludedNotice } from "./transfer-tax-redevelopment-land-apt-notices";
-import { redevAptSettlementOtherYearNotice } from "./transfer-tax-redevelopment-land-apt-notices";
+import { redevAptSettlementExcludedNotice } from "./transfer-tax-redevelopment-land-apt-notices";
+import { redevSettlementAnotherDayNotice } from "./transfer-tax-redevelopment-land-apt-notices";
 import { redevLandReceiveOnlyNotices } from "./transfer-tax-redevelopment-land-apt-notices";
 import { burdenedGiftSurchargeSuspendedNotice } from "./burdened-gift-eligibility";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
@@ -139,9 +140,9 @@ export function runRedevelopmentBranch(a: RedevelopmentBranchArgs): TransferTaxR
   // 입주권 양도 + 청산금 수령 — 청산금 상당분(종전 부동산의 분할양도)은 §166①2호 나목이 빼므로 따로 신고해야 함을 알린다.
   const settlementExcludedNotice = redevRightSettlementExcludedNotice(redevInput);
   if (settlementExcludedNotice) warnings.push(settlementExcludedNotice);
-  // 완공 아파트 양도 + 청산금 수령 — 청산금분 양도일이 다른 해면 청산금분을 뺐음을 알린다.
-  const settlementOtherYearNotice = redevAptSettlementOtherYearNotice(redevInput);
-  if (settlementOtherYearNotice) warnings.push(settlementOtherYearNotice);
+  // 완공 아파트 양도 + 청산금 수령 — 청산금분을 뺐으면 그 사유를, 넣고 계산했는데 양도일이 다르면 확인 필요를 알린다(SR1225-33).
+  const aptSettlementNotice = redevAptSettlementExcludedNotice(redevInput) ?? redevSettlementAnotherDayNotice(redevInput);
+  if (aptSettlementNotice) warnings.push(aptSettlementNotice);
   // SR1225-34 · SR1225-138 — 토지 출자 청산금 단독신고. 「주택의 양도였다면 중과인가」는 출자 종류만 주택으로 바꿔 같은 술어로 본다.
   if (redevInput.redevelopment) {
     const asHouse: TransferTaxInput = { ...redevInput, redevelopment: { ...redevInput.redevelopment, originalAssetType: "housing" } };

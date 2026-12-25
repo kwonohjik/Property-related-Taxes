@@ -36,7 +36,7 @@ import {
   resolveOneHouseAtSettlementSale,
   settlementHighValueThreshold,
   SETTLEMENT_ONE_HOUSE_UNDETERMINED_WARNING,
-  isAptSettlementOtherYear,
+  aptSettlementExclusion,
 } from "./transfer-tax-redevelopment-settlement";
 import { redevUsesTable2 } from "./redevelopment-lthd";
 import { LTHD_TABLE2_UNSUPPORTED_NOTICE, resolveLthdTable2Era } from "./data/lthd-table2-era";
@@ -299,7 +299,7 @@ export function runRedevelopmentGainSteps(
   // 판정 불가(청산금분 양도일 ≠ 양도일 + 그 날 1주택 여부 미입력) — 비과세 미적용을 알린다.
   const settlementWarning =
     settlementJudgedSeparately &&
-    !isAptSettlementOtherYear(input.redevelopment!, input.transferDate) &&
+    aptSettlementExclusion(input.redevelopment!, input.transferDate) === undefined &&
     input.redevelopment!.exemptionEligibleAtApproval === true &&
     resolveOneHouseAtSettlementSale(input, isOneHouseForTable2) === undefined
       ? SETTLEMENT_ONE_HOUSE_UNDETERMINED_WARNING

@@ -78,6 +78,7 @@ import {
   APPROVAL_LAW_OPTIONS,
 } from "./RedevelopmentBlockOptions";
 import { PreDeemedPurchaseCard } from "./PreDeemedPurchaseCard";
+import { RedevSettlementSeparateCard } from "./RedevSettlementSeparateCard";
 import {
   shouldShowRedevValuationSection,
   isHousingContribEstimatedBranch,
@@ -516,6 +517,7 @@ export function RedevelopmentBlock({ asset, onChange, isOneHouseSingle, judgment
         })() && (
           <SettlementAnnouncementDateField asset={asset} onChange={onChange} />
         )}
+        <RedevSettlementSeparateCard asset={asset} onChange={onChange} transferDate={transferDate} />
 
         {/* 사례 48 — 승계조합원 모드 전용: 추가분담금(인가후 필요경비) 입력 슬롯.
             예제 화면 "입주권필요경비" 라벨 매핑. redevPostApprovalExpenses 필드는

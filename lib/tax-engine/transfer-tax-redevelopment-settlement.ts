@@ -38,17 +38,9 @@ function settlementSaleDateOf(input: {
   return input.redevelopment?.settlementSaleDate ?? input.transferDate;
 }
 
-/**
- * 완공APT + 청산금 **수령** 동시신고에서 청산금분 양도일(소유권이전 고시일 다음날 — 집행기준 98-162-14)이
- * 신축주택 양도일과 **다른 해**인가.
- *
- * 청산금분은 종전 부동산의 분할양도(법규재산2012-358)라 그 양도일이 속한 해에 신고한다. 다른 해면
- * 신축주택 양도의 과세표준에 합산하지 않고 이 계산에서 뺀다(2026-12-23 사용자 결정 — 같은 해면 합산 유지).
- * 단독신고(`receiveOnlyMode`)는 청산금분 자체의 계산이라 대상이 아니다.
- */
-export function isAptSettlementOtherYear(
+/** 원조합원 완공APT 양도 + 청산금 **수령** 동시신고인가(수령액이 있고 청산금분 양도일을 안다). 단독신고는 청산금분 자체의 계산이라 대상이 아니다. */
+function isAptSettlementSimultaneous(
   redev: Pick<RedevelopmentInfo, "subject" | "settlementDirection" | "settlementAmount" | "settlementSaleDate" | "receiveOnlyMode" | "isSuccessorMember">,
-  transferDate: Date,
 ): boolean {
   return (
     redev.subject === "apt" &&
@@ -56,8 +48,36 @@ export function isAptSettlementOtherYear(
     redev.receiveOnlyMode !== true &&
     redev.isSuccessorMember !== true &&
     redev.settlementAmount > 0 &&
-    redev.settlementSaleDate !== undefined &&
-    redev.settlementSaleDate.getUTCFullYear() !== transferDate.getUTCFullYear()
+    redev.settlementSaleDate !== undefined
+  );
+}
+
+/**
+ * 동시신고에서 청산금분을 이 계산에서 **뺐는가**와 그 사유(빼지 않으면 undefined).
+ *
+ * - `other_year`: 청산금분 양도일(소유권이전 고시일 다음날 — 집행기준 98-162-14)이 신축주택 양도일과 **다른 해**다. 청산금분은 종전 부동산의
+ *   분할양도(법규재산2012-358)라 그 양도일이 속한 해에 신고한다(2026-12-23 사용자 결정 — 같은 해면 합산 유지).
+ * - `separate`: 같은 해지만 「청산금분을 빼고 신축주택분만 계산」을 골랐다(SR1225-33 · 사용자 결정 Q-17). 두 양도일의 다주택 중과 결론이
+ *   갈리면 한 세율로 계산할 수 없어 청산금분을 단독신고로 따로 계산한다.
+ */
+export function aptSettlementExclusion(
+  redev: Parameters<typeof isAptSettlementSimultaneous>[0] & Pick<RedevelopmentInfo, "settlementSeparate">,
+  transferDate: Date,
+): "other_year" | "separate" | undefined {
+  if (!isAptSettlementSimultaneous(redev)) return undefined;
+  if (redev.settlementSaleDate!.getUTCFullYear() !== transferDate.getUTCFullYear()) return "other_year";
+  return redev.settlementSeparate === true ? "separate" : undefined;
+}
+
+/** 청산금분을 넣고 계산하는 동시신고인데 청산금분 양도일이 신축주택 양도일과 다른가(SR1225-33 — 확인 필요 고지 축) */
+export function aptSettlementOnAnotherDay(
+  redev: Parameters<typeof aptSettlementExclusion>[0],
+  transferDate: Date,
+): boolean {
+  return (
+    isAptSettlementSimultaneous(redev) &&
+    aptSettlementExclusion(redev, transferDate) === undefined &&
+    redev.settlementSaleDate!.getTime() !== transferDate.getTime()
   );
 }
 
@@ -146,7 +166,7 @@ export function applySettlementExemption(
   if (
     redevInfo.subject !== "apt" ||
     redevInfo.settlementDirection !== "receive" ||
-    redev.settlementOtherYearExcluded === true || // 다른 해의 청산금분은 이 계산에 없다
+    redev.settlementOtherYearExcluded === true || // 다른 해이거나 따로 계산하는 청산금분은 이 계산에 없다
     redevInfo.exemptionEligibleAtApproval !== true ||
     resolveOneHouseAtSettlementSale(input, isOneHouseSingle) !== true
   ) {

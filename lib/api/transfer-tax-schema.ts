@@ -65,6 +65,8 @@ import { refineGbBurdenedGiftActualPath } from "./transfer-tax-schema-gb-bg-refi
 import { burdenedGiftBundleKind } from "@/lib/calc/burdened-gift-transfer-price-scope";
 import { FRACTIONAL_RATIO_SUM_TOLERANCE } from "@/lib/calc/fractional-ratio-sum-tolerance";
 import { receiveOnlyShareIssue } from "@/lib/calc/axis-b-receive-only";
+import { bodyHousePlusRights } from "./transfer-tax-schema-redev-settlement-window";
+import { refineRedevSettlementWindow } from "./transfer-tax-schema-redev-settlement-window";
 import { bundleReceiveOnlyIssue } from "@/lib/calc/bundle-receive-only";
 import { MIXED_BURDENED_GIFT_BUNDLE_MESSAGE } from "@/lib/calc/burdened-gift-transfer-price-scope";
 
@@ -172,6 +174,7 @@ export const propertySchema = z
   .superRefine((data, ctx) => {
     addPropertyRefines(data, ctx);
     refinePropertyRequiredInputs(data, ctx);
+    refineRedevSettlementWindow(data, ctx); // SR1225-33 — 청산금 동시신고의 두 양도일 사이 중과 결론(주 자산·컴패니언)
     // 특수관계인 등 고가양도·저가양수 가격 조정(법 §96③·영 §163⑩) — 범위·필수 입력. ⑧·route 치환과 같은 `evaluateRelatedPartyPrice`(단건 전용 — 다건은 거부 규칙)
     refineRelatedPartyPrice(data, ctx);
     refineBuyerPaidTax(data, ctx); // 매수자 부담 양도소득세 합산 — 범위·필수 입력(⑧·route와 같은 술어)
@@ -360,14 +363,17 @@ export const propertySchema = z
         const bundleReceiveOnly = bundleReceiveOnlyIssue({
           transferDate: data.transferDate,
           apportioned: data.bundledSaleMode === "apportioned",
+          housePlusRights: bodyHousePlusRights(data),
           assets: [
-            { redevelopment: data.redevelopment, salePrice: data.primaryActualSalePrice },
-            ...companions.map((c) => ({ redevelopment: c.redevelopment, salePrice: c.fixedSalePrice })),
-          ].map(({ redevelopment: rd, salePrice }) => ({
+            { redevelopment: data.redevelopment, salePrice: data.primaryActualSalePrice, isRegulatedArea: data.isRegulatedArea },
+            ...companions.map((c) => ({ redevelopment: c.redevelopment, salePrice: c.fixedSalePrice, isRegulatedArea: c.isRegulatedArea ?? data.isRegulatedArea })),
+          ].map(({ redevelopment: rd, salePrice, isRegulatedArea }) => ({
             receiveOnly: rd?.receiveOnlyMode === true,
             saleDate: rd?.settlementSaleDate,
             salePrice,
             settlementAmount: rd?.settlementAmount,
+            landContributed: rd?.originalAssetType === "land",
+            isRegulatedArea,
           })),
         });
         if (bundleReceiveOnly) {

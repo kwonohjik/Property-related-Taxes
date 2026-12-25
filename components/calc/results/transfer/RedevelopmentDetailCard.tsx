@@ -579,7 +579,7 @@ export function RedevelopmentDetailCard({ detail, subject = "apt", settlementDir
         </div>
         )}
 
-        {/* 청산금 분 — 청산금분 양도일이 다른 해면 이 계산에 없다(엔진 `settlementOtherYearExcluded` · 경고 문구가 알린다) */}
+        {/* 청산금 분 — 청산금분 양도일이 다른 해이거나 따로 계산하면 이 계산에 없다(엔진 `settlementOtherYearExcluded` · 경고 문구가 알린다) */}
         {!detail.settlementOtherYearExcluded && (
         <div className="rounded-md bg-white dark:bg-gray-900 border border-violet-200 p-3 space-y-1.5">
           <p className="text-caption font-semibold text-violet-700 dark:text-violet-300">
