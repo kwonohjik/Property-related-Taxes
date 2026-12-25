@@ -61,6 +61,8 @@ describe("Step4 상속포기 후순위 상속 — 자동으로 알 수 없을 �
     expect(shown([H("형", "sibling")])).toBe(true);
     expect(shown([sub("sibling")])).toBe(true);
     expect(shown([H("배우자", "spouse", { isHeir: false }), mother])).toBe(true);
+    // 금액을 넣고 칩을 끄면 계산에 들어가지 않는다
+    expect(shown([mother], { heirWaiverAmount: "2395000000", deductionChecklistOverrides: { heirWaiver: false } })).toBe(true);
   });
 
   it("앞 순위가 상속인이거나, 자동 계산·직접 입력 금액이 있으면 나오지 않는다", () => {
