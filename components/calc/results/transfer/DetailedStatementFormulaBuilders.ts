@@ -28,6 +28,7 @@ import { splitPartLthdExpr } from "@/lib/tax-engine/transfer-tax-split-display";
 import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display";
 import type { LossOffsetGiverPart } from "@/lib/tax-engine/transfer-tax-split-display";
 import { redevRental973Expr } from "@/lib/tax-engine/redevelopment-rental973-display";
+import { appliedRental973Echo } from "@/lib/tax-engine/redevelopment-rental973-display";
 import { lthdRemainderText } from "@/lib/tax-engine/lthd-same-piece";
 import { resolveBreakdownLthdExclusionLabel } from "./filing-form-codes";
 import { resolveLthdFilingKind } from "./filing-form-codes";
@@ -198,6 +199,9 @@ export function buildLthFormula(
   }
   // 과세대상양도차익 — 자산별 정본 leaf(`assetTaxableGain`). 종전 인라인 `차손이면 transferGain`은 배율 초과분 이익 자산의 분모를 차손으로 잡았다(R-c10-02).
   const lth = p.longTermHoldingDeduction;
+  // 조특법 §97의3 특례 — 「공제액 ÷ 과세대상양도차익」은 특례율과 일반 공제율을 섞은 율이라 두 항으로 적는다(단건 step과 같은 산식).
+  const rentalExpr = redevRental973Expr(appliedRental973Echo(p.rental97LthdDetail, lth));
+  if (rentalExpr) return `${rentalExpr} = ${fmt(lth)} (${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3}① 특례)`;
   const taxable = assetTaxableGain(p);
   if (taxable <= 0) return `장특공제 ${fmt(lth)}`;
   const ratePct = ((lth / taxable) * 100).toFixed(1).replace(/\.0$/, "");

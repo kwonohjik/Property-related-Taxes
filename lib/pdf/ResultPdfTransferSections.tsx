@@ -64,6 +64,7 @@ import {
   splitCarryoverView,
 } from "@/lib/tax-engine/transfer-tax-split-carryover-display";
 import { lthdRateShownInPdf } from "./lthd-rate-label";
+import { rental973RateLabel } from "./lthd-rate-label";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
 import { buyerPaidTaxPdfLines } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { buildRelatedPartyWarnings } from "@/lib/tax-engine/related-party-price-notices";
@@ -199,7 +200,7 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
         ))}
         <View style={s.row}><Text style={s.lbl}>전체 양도차익</Text><Text style={s.val}>{fmt(grossGain)}</Text></View>
         {taxableGain !== grossGain && (<View style={s.row}><Text style={s.lblSub}>과세대상 양도차익</Text><Text style={s.val}>{fmt(taxableGain)}</Text></View>)}
-        {num(r.longTermHoldingRate) !== undefined && (<View style={s.row}>{showLthRate ? <Text style={s.lbl}>장기보유특별공제 ({fmtRate(r.longTermHoldingRate)})</Text> : <Text style={s.lbl}>장기보유특별공제</Text>}<Text style={s.val}>{ltdAmount > 0 ? `- ${fmt(ltdAmount)}` : "해당없음"}</Text></View>)}
+        {num(r.longTermHoldingRate) !== undefined && (<View style={s.row}>{showLthRate ? <Text style={s.lbl}>장기보유특별공제 ({rental973RateLabel(r) ?? fmtRate(r.longTermHoldingRate)})</Text> : <Text style={s.lbl}>장기보유특별공제</Text>}<Text style={s.val}>{ltdAmount > 0 ? `- ${fmt(ltdAmount)}` : "해당없음"}</Text></View>)}
         {codeLines("장기보유특별공제 코드")}
         <View style={s.row}><Text style={s.lbl}>양도소득금액</Text><Text style={s.val}>{fmt(incomeAmountShown)}</Text></View>
         {showLossOffset && (<View style={s.row}><Text style={s.lbl}>통산 후 양도소득금액</Text><Text style={s.val}>{fmt((aggIncomeAfterOffset ?? 0) + nontaxableIncome)}</Text></View>)}
