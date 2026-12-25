@@ -46,7 +46,7 @@ function standaloneExclusion(input: FarmingInheritanceInput): string | undefined
  * KoreanLaw 검증 2026-06-04: §16⑭1호 = 사업소득금액+총급여 3,700만 이상
  *                             §16⑭2호 = 사업소득 총수입금액 소령§208⑤2호 기준 이상 (2026.2.27 신설)
  *
- * @param who 누구의 소득인지 — 상속인별 평가를 켠 경우의 일괄 칸은 「피상속인 」
+ * @param who 누구의 소득인지 — 상속인별 평가를 켰거나 상속인 쪽을 보지 않는 경우의 일괄 칸은 「피상속인 」
  */
 function disqualifyingReasons(
   type: FarmingInheritanceInput["type"],
@@ -69,6 +69,23 @@ function disqualifyingReasons(
     );
   }
   return reasons;
+}
+
+/**
+ * 상속인 본인의 §16⑭ 소득을 보지 않는 경우 — ⑭은 「직접 영농에 종사하지 않은 것으로 본다」는 규정이라
+ * 직접 종사 요건이 없는 상속인(후계자 — §16③ 후단 · 2년 종사 면제 — §16③1호가목 단서)에게는 판정할 것이 없다.
+ * 피상속인 요건(§16②1호가)에는 면제가 없어 피상속인의 소득은 그대로 본다.
+ *
+ * 2016.2.5. 전 시행본(구 §16⑥)은 범위를 §16①~③ 전체로 적어 그대로 둔다.
+ * 직접 다룬 해석례는 찾지 못했다(확인 필요 — 사용자 결정 2026-12-26).
+ */
+export function isHeirIncomeTestExempt(
+  input: Pick<FarmingInheritanceInput, "decedentEarlyDeath">,
+  heir: Pick<FarmingHeirAssessment, "isDesignatedSuccessor">,
+  deathDate?: string,
+): boolean {
+  if (deathDate && deathDate < "2016-02-05") return false;
+  return heir.isDesignatedSuccessor === true || input.decedentEarlyDeath === true;
 }
 
 /** 피상속인 요건 §16② */
@@ -98,8 +115,8 @@ function heirReasons(
   if (!skip2Year && !heir.heirTwoYearFarming) {
     reasons.push(
       input.type === "personal"
-        ? "§16③1호가 — 상속인 2년 직접 영농 종사 미충족 (피상속인 65세 미만 사망 시 면제)"
-        : "§16③2호가 — 상속인 2년 법인 종사 미충족",
+        ? "§16③1호가 — 상속인 2년 직접 영농 종사 미충족 (피상속인 65세 이전 사망·천재지변 등은 면제)"
+        : "§16③2호가 — 상속인 2년 법인 종사 미충족 (피상속인 65세 이전 사망·천재지변 등은 면제)",
     );
   }
   if (input.type === "personal" && !heir.heirResidenceMet) {
@@ -132,8 +149,10 @@ export function evaluateFarmingEligibility(
 ): FarmingEligibilityResult {
   const excluded = standaloneExclusion(input);
   if (excluded) return toResult([excluded]);
+  // 일괄 칸은 「피상속인 또는 상속인」 — 상속인 쪽을 보지 않는 경우에는 피상속인 것으로 읽는다
+  const who = isHeirIncomeTestExempt(input, input, deathDate) ? "피상속인 " : "";
   return toResult([
-    ...disqualifyingReasons(input.type, input, deathDate),
+    ...disqualifyingReasons(input.type, input, deathDate, who),
     ...decedentReasons(input),
     ...heirReasons(input, input),
   ]);
@@ -178,7 +197,9 @@ export function evaluateFarmingEligibilityForHeir(
   const common = commonReasonsForAssessments(input, deathDate);
   if (common.standalone) return toResult(common.reasons);
   return toResult([
-    ...disqualifyingReasons(input.type, assessment, deathDate),
+    ...(isHeirIncomeTestExempt(input, assessment, deathDate)
+      ? []
+      : disqualifyingReasons(input.type, assessment, deathDate)),
     ...common.reasons,
     ...heirReasons(input, assessment),
   ]);

@@ -15,6 +15,7 @@
  *   - farmingUseStartDate DateInput 추가 (§16⑤1호 2년 요건 자동판정)
  *   - twoYearsBefore() 사용, deathDate prop으로 자동판정 배지 노출
  *   - farmingUseStartDate 입력 시 farmingUsedTwoYears ToggleCard 대체 (하위호환 유지)
+ *   - 취득일(farmingAcquisitionDate)이 2년 이내면 사용 개시일과 관계없이 제외. 법인 주식에는 2년 요건 없음
  */
 
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -22,7 +23,8 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { DateInput } from "@/components/ui/date-input";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
-import { twoYearsBefore } from "@/lib/calc/inheritance-deduction-suggest";
+import { twoYearsBefore } from "@/lib/calc/farming-asset-eligibility";
+import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 type FarmingCategory = NonNullable<EstateItem["farmingCategory"]>;
@@ -146,69 +148,20 @@ export function FarmingCategorySection({
           <p className="text-micro text-emerald-700 dark:text-emerald-300 bg-emerald-100/60 dark:bg-emerald-900/30 rounded p-2">
             ⓘ {FARMING_CATEGORY_OPTIONS.find((o) => o.value === item.farmingCategory)?.description}
           </p>
-          {/* D-4: §16⑤1호 영농 사용 개시일 + 자동판정 배지 */}
-          <FieldCard
-            label="영농 사용 개시일 (§16⑤1호)"
-            hint="취득일이 아닌 실제 영농 사용 시작일. 입력 시 상속개시일 2년 요건 자동 판정"
-          >
-            <DateInput
-              value={item.farmingUseStartDate ?? ""}
-              onChange={(v) =>
-                onUpdate({ ...item, farmingUseStartDate: v || undefined })
-              }
-            />
-          </FieldCard>
-          {/* 자동판정 배지 — farmingUseStartDate 입력 시 표시 */}
-          {item.farmingUseStartDate ? (
-            deathDate ? (
-              item.farmingUseStartDate <= twoYearsBefore(deathDate) ? (
-                <div className="rounded-md border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 p-2">
-                  <p className="text-caption font-semibold text-emerald-800 dark:text-emerald-200">
-                    ✓ 2년 요건 충족 — 본 자산은 영농상속재산가액에 포함됩니다 (§16⑤1호)
-                  </p>
-                </div>
-              ) : (
-                <div className="rounded-md border border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-800 p-2">
-                  <p className="text-caption font-semibold text-rose-800 dark:text-rose-200">
-                    ✗ 2년 미충족 — 본 자산은 영농상속재산가액에서 제외됩니다 (§16⑤1호)
-                  </p>
-                  <p className="text-micro text-rose-700 dark:text-rose-300 mt-0.5">
-                    상속개시일 2년 전({twoYearsBefore(deathDate)}) 이후 영농 사용 시작
-                  </p>
-                </div>
-              )
-            ) : (
-              <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-2">
-                <p className="text-caption font-semibold text-amber-800 dark:text-amber-200">
-                  ⓘ 상속개시일(Step0)을 입력하면 2년 요건 자동 판정됩니다
-                </p>
-              </div>
-            )
+          {item.farmingCategory === "corporate_stock" ? (
+            <p className="text-micro text-emerald-700 dark:text-emerald-300">
+              법인 영농 주식에는 「2년 전부터 영농에 사용」 요건이 없습니다 (§16⑤2호).
+            </p>
           ) : (
-            /* farmingUseStartDate 미입력 시 수동 ToggleCard fallback (하위호환) */
-            <ToggleCard
-              lawLinks="상증법"
-              tone={item.farmingUsedTwoYears === false ? "rose" : "emerald"}
-              size="sm"
-              title="상속개시일 2년 전부터 영농 사용 (§16⑤1호) — 수동 설정"
-              description={
-                item.farmingUsedTwoYears === false
-                  ? "미충족 — 본 자산은 영농상속재산가액에서 제외됩니다. 영농 사용 개시일 입력 시 자동 판정으로 전환됩니다."
-                  : "피상속인이 상속개시일 2년 전부터 영농에 사용한 자산만 영농상속재산. 끄면 제외. 영농 사용 개시일 입력 시 자동 판정으로 전환됩니다."
-              }
-              checked={item.farmingUsedTwoYears !== false}
-              onCheckedChange={(v) =>
-                onUpdate({ ...item, farmingUsedTwoYears: v ? undefined : false })
-              }
-            />
+            <FarmingTwoYearFields item={item} onUpdate={onUpdate} deathDate={deathDate} />
           )}
           {item.farmingCategory === "fishing_right" && (
             <ToggleCard
-              lawLinks="상증법"
+              lawRefs={FISHERY_LAW_REFS}
               tone="rose"
               size="sm"
               title="마을어업·협동양식업 면허 (영농상속 제외)"
-              description="시행령 §16⑤마목 단서 — 「수산업법」 §8 마을어업 면허, 「양식산업발전법」 §10① 협동양식업 면허는 영농상속재산가액에서 제외"
+              description="시행령 §16⑤1호마목 — 「수산업법」 §7①2호 마을어업 면허, 「양식산업발전법」 §10①5호 협동양식업 면허는 영농상속재산가액에서 제외"
               checked={item.fishingLicenseExcluded === true}
               onCheckedChange={(v) =>
                 onUpdate({ ...item, fishingLicenseExcluded: v ? true : undefined })
@@ -238,6 +191,108 @@ export function FarmingCategorySection({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** 「수산업법」 등은 설명에서 자동 추출하면 상증법 조문으로 잘못 이어진다 */
+const FISHERY_LAW_REFS = [
+  { label: "상증령 §16⑤", legalBasis: "상속세및증여세법 시행령 §16⑤" },
+  { label: "수산업법 §7①", legalBasis: "수산업법 §7①" },
+  { label: "양식산업발전법 §10①", legalBasis: "양식산업발전법 §10①" },
+];
+
+/** §16⑤1호 2년 요건 — 취득일 · 영농 사용 개시일 · 자동판정 배지 (개인 영농 자산에만) */
+function FarmingTwoYearFields({
+  item,
+  onUpdate,
+  deathDate,
+}: {
+  item: EstateItem;
+  onUpdate: (next: EstateItem) => void;
+  deathDate?: string;
+}) {
+  // 유형 일치는 여기서 보지 않는다 — 카드는 요건 입력의 영농 유형을 모른다.
+  // 마을어업 면허 제외는 아래 토글이 알린다 — 이 배지는 2년 요건만 본다
+  const exclusion = farmingAssetExclusion({ ...item, fishingLicenseExcluded: undefined }, undefined, deathDate);
+  return (
+    <>
+      <FieldCard
+        label="취득일 (§16⑤1호)"
+        hint="피상속인이 이 자산을 취득한 날. 취득한 지 2년이 안 되면 영농상속재산이 아닙니다. 비우면 사용 개시일만으로 판정합니다"
+      >
+        <DateInput
+          value={item.farmingAcquisitionDate ?? ""}
+          onChange={(v) => onUpdate({ ...item, farmingAcquisitionDate: v || undefined })}
+        />
+      </FieldCard>
+      <FieldCard
+        label="영농 사용 개시일 (§16⑤1호)"
+        hint="영농에 쓰기 시작한 날. 취득일과 이 날 중 늦은 날이 상속개시일 2년 전 이전이어야 합니다"
+      >
+        <DateInput
+          value={item.farmingUseStartDate ?? ""}
+          onChange={(v) => onUpdate({ ...item, farmingUseStartDate: v || undefined })}
+        />
+      </FieldCard>
+      {exclusion === "recent_acquisition" ? (
+        <TwoYearBadge
+          tone="rose"
+          title="✗ 2년 미충족 — 본 자산은 영농상속재산가액에서 제외됩니다 (§16⑤1호)"
+          detail={`상속개시일 2년 전(${twoYearsBefore(deathDate!)}) 이후 취득. 그 전부터 경작했어도 넣지 않습니다(조심2014중4319)`}
+        />
+      ) : item.farmingUseStartDate ? (
+        !deathDate ? (
+          <TwoYearBadge tone="amber" title="ⓘ 상속개시일(Step0)을 입력하면 2년 요건 자동 판정됩니다" />
+        ) : exclusion === "recent_use" ? (
+          <TwoYearBadge
+            tone="rose"
+            title="✗ 2년 미충족 — 본 자산은 영농상속재산가액에서 제외됩니다 (§16⑤1호)"
+            detail={`상속개시일 2년 전(${twoYearsBefore(deathDate)}) 이후 영농 사용 시작`}
+          />
+        ) : (
+          <TwoYearBadge tone="emerald" title="✓ 2년 요건 충족 (§16⑤1호)" />
+        )
+      ) : (
+        /* farmingUseStartDate 미입력 시 수동 ToggleCard fallback (하위호환) */
+        <ToggleCard
+          lawLinks="상증법"
+          tone={item.farmingUsedTwoYears === false ? "rose" : "emerald"}
+          size="sm"
+          title="상속개시일 2년 전부터 영농 사용 (§16⑤1호) — 수동 설정"
+          description={
+            item.farmingUsedTwoYears === false
+              ? "미충족 — 본 자산은 영농상속재산가액에서 제외됩니다. 영농 사용 개시일 입력 시 자동 판정으로 전환됩니다."
+              : "피상속인이 상속개시일 2년 전부터 영농에 사용한 자산만 영농상속재산. 끄면 제외. 영농 사용 개시일 입력 시 자동 판정으로 전환됩니다."
+          }
+          checked={item.farmingUsedTwoYears !== false}
+          onCheckedChange={(v) => onUpdate({ ...item, farmingUsedTwoYears: v ? undefined : false })}
+        />
+      )}
+    </>
+  );
+}
+
+const TWO_YEAR_BADGE: Record<"emerald" | "rose" | "amber", { box: string; title: string }> = {
+  emerald: {
+    box: "border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800",
+    title: "text-emerald-800 dark:text-emerald-200",
+  },
+  rose: {
+    box: "border-rose-300 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-800",
+    title: "text-rose-800 dark:text-rose-200",
+  },
+  amber: {
+    box: "border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800",
+    title: "text-amber-800 dark:text-amber-200",
+  },
+};
+
+function TwoYearBadge({ tone, title, detail }: { tone: keyof typeof TWO_YEAR_BADGE; title: string; detail?: string }) {
+  return (
+    <div className={`rounded-md border p-2 ${TWO_YEAR_BADGE[tone].box}`}>
+      <p className={`text-caption font-semibold ${TWO_YEAR_BADGE[tone].title}`}>{title}</p>
+      {detail && <p className={`text-micro mt-0.5 ${TWO_YEAR_BADGE[tone].title}`}>{detail}</p>}
     </div>
   );
 }

@@ -709,12 +709,11 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
     | "corporate_stock";      // §16⑤2호 법인 영농 주식
 
   /**
-   * 어업권·양식업권 면허 제외 (PR-RE-1, 시행령 §16⑤마목 단서).
+   * 어업권·양식업권 면허 제외 (PR-RE-1, 시행령 §16⑤1호마목 단서).
    * 마을어업 면허·협동양식업 면허는 영농상속재산가액에서 제외.
    * farmingCategory==="fishing_right"일 때만 의미. true 시 suggestFarmingAssetValue에서 본 자산 제외.
-   * KoreanLaw MCP 검증 (mst=283637) — §16⑤마목 "어업권 또는 「양식산업발전법」에 따른 양식업권
-   *   (「수산업법」 제8조에 따른 마을어업 면허 및 「양식산업발전법」 제10조제1항에 따른 협동양식업
-   *   면허는 제외한다)"
+   * 현행(2023.1.12.~): 「수산업법」 제7조제1항제2호 마을어업 면허 ·
+   *   「양식산업발전법」 제10조제1항제5호 협동양식업 면허. 그 전 시행본은 「수산업법」 제8조를 인용했다.
    */
   fishingLicenseExcluded?: boolean;
 
@@ -751,14 +750,19 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   /**
    * 영농 사용 개시일 (YYYY-MM-DD, §16⑤1호 — "상속개시일 2년 전부터 영농에 사용한 자산").
    *
-   * 판정 기준: 취득일이 아닌 실제 영농 사용 시작일 (조심2014중4319: 상속개시 2년 이내 취득·사용
-   * 농지는 §16⑤1호 미충족). 자동판정: farmingUseStartDate <= twoYearsBefore(deathDate)이면 충족.
+   * 판정 기준일은 취득일(`farmingAcquisitionDate`)과 이 날 중 늦은 날이다 (`farming-asset-eligibility.ts`).
+   * 조심2014중4319: 상속받아 2년이 안 된 농지는 그 전부터 경작했어도 §16⑤1호 미충족.
    *
    * 우선순위: farmingUseStartDate(자동) > farmingUsedTwoYears(수동 boolean fallback).
    * string 비교 YYYY-MM-DD — Date 변환 금지 ([[feedback_api_date_serialize]]).
    * 2/29 edge는 드물어 무시 (주석).
    */
   farmingUseStartDate?: string;
+  /**
+   * 피상속인이 영농 자산을 취득한 날 (YYYY-MM-DD, §16⑤1호). 법인 영농 주식에는 쓰지 않는다.
+   * 비우면 사용 개시일·수동 설정만으로 판정하고 확인 안내를 낸다.
+   */
+  farmingAcquisitionDate?: string;
 
   // ===== 조특법 특례 2-스트림 분리과세 (2026-06-11, §30의5⑪·§30의6⑤) =====
   /**
