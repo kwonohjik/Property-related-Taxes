@@ -13,6 +13,7 @@ import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { isDemolishedLandSale } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import { isUsageChangedNonHouseSale } from "@/lib/tax-engine/data/usage-changed-before-balance-era";
+import { DEEMED_ACQUISITION_DATE } from "@/lib/tax-engine/types/inheritance-acquisition.types";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer-result.types";
@@ -56,7 +57,7 @@ export type SurchargeSimulation =
       /** A·B 계산에 닿는 개정 미반영 고지 — 엔진이 두 결과에 실은 것을 합친다. 없으면 키가 없다(세액 불변). */
       lawChangeNotices?: Amendment2027Notice[];
     }
-  | { status: "unsupported"; reason: "not_purchase_housing" | "non_resident" | "demolished_before_balance" | "usage_changed_before_balance" };
+  | { status: "unsupported"; reason: "not_purchase_housing" | "non_resident" | "demolished_before_balance" | "usage_changed_before_balance" | "pre_deemed_purchase" };
 
 function sideOf(r: TransferTaxResult): SurchargeSimulationSide {
   return {
@@ -84,10 +85,12 @@ export function runSurchargeSimulation(
     return { status: "unsupported", reason: "not_purchase_housing" };
   }
   // MHS2612-MS-17 — 판정 메뉴 전용 사실. 계산기 엔진은 두 사실을 읽지 않아 거주자 1세대1주택 비과세·장특 표2로 계산하므로 세액이 과소다.
-  //   사유 순서는 화면 술어(`surchargeSimulationUnsupportedReason`)와 같다: 주택 아님 → 상속·증여 → 비거주자 → 멸실 → 용도변경.
+  //   사유 순서는 화면 술어(`surchargeSimulationUnsupportedReason`)와 같다: 주택 아님 → 상속·증여 → 비거주자 → 멸실 → 용도변경 → 의제취득일 전.
   if (engineInput.transferorNonResidentAtTransfer === true) return { status: "unsupported", reason: "non_resident" };
   if (isDemolishedLandSale(engineInput)) return { status: "unsupported", reason: "demolished_before_balance" };
   if (isUsageChangedNonHouseSale(engineInput)) return { status: "unsupported", reason: "usage_changed_before_balance" };
+  // SR1225-11 — 취득가액 한 칸으로는 영 §176조의2④(의제취득일 현재 가액과 비교)를 계산하지 못한다.
+  if (engineInput.acquisitionDate.getTime() < DEEMED_ACQUISITION_DATE.getTime()) return { status: "unsupported", reason: "pre_deemed_purchase" };
   // MHS2612-MS-26 — 계산기 ④(`transfer-tax-api.ts`)와 같다: 양도가액·취득가액·필요경비 × 지분율, 12억 안분 분모는 주택 전체 가액.
   const r = sim.ownershipRatio;
   const input: TransferTaxInput =
