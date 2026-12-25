@@ -193,6 +193,9 @@ function toEngineInput(
             schema.previousYearAuto.priorSection8Para4Value,
           // ⑭ pass-through: 직전 건물·부속토지 시가표준액 안분 (사례6 — 당해와 독립)
           appurtenantSplit: schema.previousYearAuto.appurtenantSplit,
+          // ⑭ pass-through: 직전연도 거주 여부·거주기간 (2028 귀속부터)
+          priorHouseResident: schema.previousYearAuto.priorHouseResident,
+          residenceYears: schema.previousYearAuto.residenceYears,
         }
       : undefined,
     isMultiHouseInAdjustedArea: schema.isMultiHouseInAdjustedArea,

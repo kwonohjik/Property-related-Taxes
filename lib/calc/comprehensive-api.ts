@@ -7,7 +7,7 @@
 
 import { parseAmount } from "@/lib/calc/number-parse";
 import { rateCountApiFields } from "./comprehensive-rate-count";
-import { residenceStatusApiValue, residenceYearsApiValue, spouseSeparateApplies } from "./comprehensive-residence";
+import { priorResidenceApiFields, residenceStatusApiValue, residenceYearsApiValue, spouseSeparateApplies } from "./comprehensive-residence";
 import type { RegionalLowPriceMetroArea } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import type { ComprehensiveFormData } from "@/lib/stores/comprehensive-wizard-store";
@@ -476,6 +476,8 @@ export async function callComprehensiveApi(
           // 직전 공시 단일 입력원: 주택별 priorAssessedValue 합산(priorSum)을 assessedValue로
           assessedValue: priorSum,
           isOneHouseOwner: formData.previousYearAutoIsOneHouse,
+          // ⑬ 직전연도 거주 여부·거주기간 (2028 귀속부터)
+          ...priorResidenceApiFields(formData),
           // 생년월일·취득일은 기본정보에서 재사용 (중복 입력 금지)
           birthDate: formData.birthDate || undefined,
           acquisitionDate: formData.acquisitionDate || undefined,

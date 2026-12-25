@@ -140,6 +140,8 @@ export interface PropertyEntry {
   deemedNoConversionAfterCutoff: "" | "yes" | "no"; // 2020.2.11. 전부터 본인이 계속 임대(그 뒤 상속·취득·전환·폐업 없음)
   // ── 주택 세부담상한 (직전 공시가격 단일 입력원 — 모드가 표시 제어, 2단계 통합) ──
   priorAssessedValue: string;          // 직전연도 주택공시가격 (원, CurrencyInput 문자열)
+  /** 직전연도 6월 1일 현재 거주 여부 (2028 귀속부터 · 자동계산 모드, "" = 아직 답하지 않음) */
+  priorResidence: "" | "resident" | "non_resident";
   // ── 주택 세부담상한 경과조치 (2024~2028 귀속 — 영 부칙 제35352호 제6조①) ──
   previousYearHousingBaseTax: string;  // 직전 연도 고지서 주택 재산세 본세 (원). 빈 문자열=미입력(미적용+경고), "0"=직전 과세 없음(신축 등)
 }
@@ -234,6 +236,7 @@ export interface ComprehensiveFormData {
    *  직전 세액 직접입력은 §10 분모(종부세+재산세)를 재산세만으론 역산 불가하여 제거. */
   previousYearCapMode: "none" | "auto";
   previousYearAutoIsOneHouse: boolean;    // 자동 모드: 직전연도 1세대1주택 여부 (세대속성)
+  previousYearAutoResidenceYears: string; // 자동 모드: 직전연도 6월 1일까지 거주한 만 연수 (2028 귀속부터, "" = 미입력)
   previousYearAutoIsMultiAdjusted: boolean; // 자동 모드: 직전연도 조정대상지역 2주택 (중과세율 분기) — 당해 isMultiHouseInAdjustedArea와 별개
 
   // ── 연도별 세법 (과세연도 < 2023 일 때만 유효) ──
@@ -313,6 +316,7 @@ function makeProperty(): PropertyEntry {
     deemedNoConversionAfterCutoff: "",
     // ② initial: 주택 세부담상한 (직전 공시가격 단일 입력원)
     priorAssessedValue: "",
+    priorResidence: "",
     // ② initial: 직전 연도 재산세 본세 — 빈 문자열 = 미입력
     previousYearHousingBaseTax: "",
   };
@@ -349,6 +353,7 @@ export const defaultFormData: ComprehensiveFormData = {
   landSeparatePreviousYearTotalTax: "",
   previousYearCapMode: "none",
   previousYearAutoIsOneHouse: false,
+  previousYearAutoResidenceYears: "",
   previousYearAutoIsMultiAdjusted: false,
   isMultiHouseInAdjustedArea: false,
 };
@@ -473,6 +478,7 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
       deemedNoConversionAfterCutoff: p.deemedNoConversionAfterCutoff ?? "",
       // ③ normalize: 주택 세부담상한 (직전 공시가격 단일 입력원) — 구 세션 누락 시 기본값
       priorAssessedValue: p.priorAssessedValue ?? "",
+      priorResidence: p.priorResidence ?? "",
       // ③ normalize: 직전 연도 재산세 본세(경과조치) — 구 세션·옛 이력 누락 시 빈 문자열(미입력)
       previousYearHousingBaseTax: p.previousYearHousingBaseTax ?? "",
       // ③ normalize: 읍·면 지역 여부 (existing_rental §3①3호 전용) — 구 세션 누락 시 false
@@ -530,6 +536,7 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
   }
   fd.previousYearAutoIsOneHouse =
     fd.previousYearAutoIsOneHouse ?? false;
+  fd.previousYearAutoResidenceYears = fd.previousYearAutoResidenceYears ?? "";
   fd.previousYearAutoIsMultiAdjusted =
     fd.previousYearAutoIsMultiAdjusted ?? false;
   // 구 제거 필드 정리 (타입에서 사라짐 — 잔존 시 무시되나 명시 삭제)

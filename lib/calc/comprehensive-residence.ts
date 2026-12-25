@@ -64,6 +64,62 @@ export function residenceYearsIssue(v: {
   return null;
 }
 
+/** 직전연도의 거주 여부·거주기간을 묻는가 — 직전연도가 2027 이후(2028 귀속부터) · 개인 · 직전 공시가격 자동계산 */
+export function priorResidenceApplies(ctx: { assessmentYear: number; isCorporate: boolean; usesPriorYearAuto: boolean }): boolean {
+  return ctx.usesPriorYearAuto && !ctx.isCorporate && ctx.assessmentYear - 1 >= RESIDENCE_DEDUCTION_FIRST_YEAR;
+}
+
+/** 직전연도 거주 입력의 문제 (없으면 null) — 화면 ⑧과 Zod가 같이 쓴다 */
+export function priorResidenceIssue(v: {
+  assessmentYear: number;
+  isCorporate: boolean;
+  usesPriorYearAuto: boolean;
+  isPriorOneHouse: boolean;
+  /** 주택별 직전연도 거주 여부 (합산배제 신청 주택은 묻지 않고 false). undefined = 미응답 */
+  priorResident: (boolean | undefined)[];
+  priorResidenceYears?: number;
+  /** 당해 과세기준일까지의 거주 만 연수 — 있으면 직전연도 값과 1년 넘게 어긋나는지 본다 */
+  residenceYears?: number;
+  acquisitionDate?: string;
+}): ResidenceIssue | null {
+  if (!priorResidenceApplies(v)) return null;
+  const prior = v.assessmentYear - 1;
+  const missing = v.priorResident.findIndex((r) => r === undefined);
+  if (missing >= 0) {
+    return {
+      index: missing,
+      message: `직전연도(${prior}년 6월 1일) 현재 이 주택에 거주했는지 선택하세요 — 직전연도 세액을 ${prior}년 법으로 계산합니다(종합부동산세법 시행령 §5②2호).`,
+    };
+  }
+  if (v.priorResident.filter(Boolean).length > 1) {
+    return { index: v.priorResident.lastIndexOf(true), message: "직전연도에 거주한 주택은 1채만 선택할 수 있습니다." };
+  }
+  if (!v.isPriorOneHouse) return null;
+  const years = v.priorResidenceYears;
+  if (years === undefined) {
+    return {
+      index: null,
+      message: `직전연도(${prior}년 6월 1일)까지 이 주택에 거주한 기간(만 연수)을 입력하세요 — 거주한 적이 없으면 0을 넣습니다.`,
+    };
+  }
+  if (v.acquisitionDate) {
+    const holding = Math.max(fullYearsUTC(new Date(v.acquisitionDate), new Date(`${prior}-06-01`)), 0);
+    if (years > holding) {
+      return {
+        index: null,
+        message: `직전연도까지 거주한 기간(${years}년)이 최초 취득일부터 ${prior}년 6월 1일까지의 보유기간(만 ${holding}년)보다 깁니다.`,
+      };
+    }
+  }
+  if (v.residenceYears !== undefined && ![v.residenceYears, v.residenceYears - 1].includes(years)) {
+    return {
+      index: null,
+      message: `직전연도까지 거주한 기간(${years}년)은 1단계의 거주한 기간(${v.residenceYears}년)과 같거나 1년 짧아야 합니다.`,
+    };
+  }
+  return null;
+}
+
 interface ResidenceIssueInput {
   assessmentYear: number;
   isCorporate: boolean;
@@ -150,6 +206,43 @@ export function validateResidenceYears(formData: ComprehensiveFormData): string 
     acquisitionDate: formData.acquisitionDate || undefined,
     assessmentDate: `${assessmentYear}-06-01`,
   });
+}
+
+/** 화면 입력 → 직전연도 거주 판정 인자. ⑧ 검증과 ④ 전송이 함께 쓴다 */
+function priorResidenceArgs(formData: ComprehensiveFormData) {
+  const years = formData.previousYearAutoResidenceYears ?? "";
+  return {
+    assessmentYear: parseInt(formData.assessmentYear) || new Date().getFullYear(),
+    isCorporate: (formData.taxpayerType ?? "individual") !== "individual",
+    usesPriorYearAuto: (formData.previousYearCapMode ?? "none") === "auto",
+    isPriorOneHouse: formData.previousYearAutoIsOneHouse,
+    priorResident: formData.properties.map((p) =>
+      p.exclusionType !== "none" ? false : p.priorResidence ? p.priorResidence === "resident" : undefined,
+    ),
+    priorResidenceYears: years === "" ? undefined : parseInt(years),
+    residenceYears: residenceYearsApiValue(formData),
+    acquisitionDate: formData.acquisitionDate || undefined,
+  };
+}
+
+/** ⑧ 화면 검증 — 직전연도 거주 여부·거주기간 (Zod와 같은 판정) */
+export function validatePriorResidence(formData: ComprehensiveFormData): string | null {
+  const issue = priorResidenceIssue(priorResidenceArgs(formData));
+  if (!issue) return null;
+  return issue.index === null ? issue.message : `주택 ${issue.index + 1}: ${issue.message}`;
+}
+
+/** ④ API 전송값 — previousYearAuto에 펼친다. 하나라도 답하지 않았으면 보내지 않아 Zod가 막는다 */
+export function priorResidenceApiFields(formData: ComprehensiveFormData): {
+  priorHouseResident?: boolean[];
+  residenceYears?: number;
+} {
+  const a = priorResidenceArgs(formData);
+  if (!priorResidenceApplies(a)) return {};
+  return {
+    priorHouseResident: a.priorResident.every((r) => r !== undefined) ? (a.priorResident as boolean[]) : undefined,
+    residenceYears: a.isPriorOneHouse ? a.priorResidenceYears : undefined,
+  };
 }
 
 /** ④ API 전송값 — 거주기간. 묻지 않는 경우·미입력은 보내지 않는다 */
