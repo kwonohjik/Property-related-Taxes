@@ -1,5 +1,7 @@
 import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
 import { expropriationPartNames } from "@/lib/tax-engine/public-expropriation-reduction";
+import type { ReductionPartWise } from "@/lib/tax-engine/public-expropriation-reduction";
+import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer-house";
 
 /**
@@ -8,7 +10,7 @@ import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfe
  *
  * 기재요령: ⑲ = 「양도자산의 감면소득금액」. §90①은 세액을 감면(소득금액 미차감).
  * ┌ §77 공익수용(public_expropriation) · §77의3 개발제한(gb_designated_land): 자산 전액이 감면대상 → 양도소득금액 전액.
- * │   단 §77에서 한 파트만 「소급 2년 이전 취득」 요건을 채우면(5B) 그 파트 소득만 감면대상 → 엔진 echo(`partWise.eligibleIncome`).
+ * │   단 §77에서 한 파트만 「소급 2년 이전 취득」 요건을 채우거나(5B) 다필지에서 일부 필지만 취득 시기 요건을 채우면 그 소득만 감면대상 → 엔진 echo(`partWise.eligibleIncome`).
  * ├ §77의2 대토보상(replacement_land_comp): 대토보상분만 감면대상 → 엔진 echo(eligibleTransferIncome).
  * └ 그 외(자경 §69 등): reducibleIncome이 이미 감면대상 소득(감면율 미곱) → 그대로.
  *
@@ -56,7 +58,7 @@ export function reductionEligibleIncome(
    */
   eligibleIncomeAfterLoss?: number,
   /**
-   * §77 5B — 한 파트만 감면대상일 때 그 파트의 양도소득금액(`publicExpropriationDetail.partWise.eligibleIncome`).
+   * §77 5B · 다필지 §77·§77의3 — 일부만 감면대상일 때 그 양도소득금액(`reductionPartWiseOf(…).eligibleIncome`).
    * 엔진이 §90①의 B로 쓴 값이라 「양도소득금액 전액」보다 우선한다(R-c11-01).
    */
   partWiseEligibleIncome?: number,
@@ -64,8 +66,8 @@ export function reductionEligibleIncome(
   if (eligibleIncomeAfterLoss !== undefined) return eligibleIncomeAfterLoss;
   switch (reductionTypeApplied) {
     case "public_expropriation":
-      return partWiseEligibleIncome ?? fullTransferIncome;
     case "gb_designated_land":
+      return partWiseEligibleIncome ?? fullTransferIncome;
     case "public_rental_land":
     case "public_rental_land_prior":
       return fullTransferIncome;
@@ -84,7 +86,7 @@ export function sumReductionEligibleIncome(
   properties: ReadonlyArray<
     Pick<
       import("@/lib/tax-engine/types/transfer-aggregate.types").PerPropertyBreakdown,
-      "reductionType" | "income" | "reducibleIncome" | "replacementLandDetail" | "eligibleIncomeAfterLoss" | "publicExpropriationDetail"
+      "reductionType" | "income" | "reducibleIncome" | "replacementLandDetail" | "eligibleIncomeAfterLoss" | "publicExpropriationDetail" | "gbDesignatedLandDetail"
     >
   >,
 ): number {
@@ -97,7 +99,7 @@ export function sumReductionEligibleIncome(
         p.reducibleIncome ?? 0,
         p.replacementLandDetail?.eligibleTransferIncome,
         p.eligibleIncomeAfterLoss,
-        p.publicExpropriationDetail?.partWise?.eligibleIncome,
+        reductionPartWiseOf(p.reductionType, p)?.eligibleIncome,
       ),
     0,
   );
@@ -201,8 +203,8 @@ export function pickIncomeDeductionFormulaSource(
 export function eligibleIncomeBasisText(
   reductionTypeApplied: string | undefined,
   value: number,
-  /** §77 — 감면대상으로 한정된 파트(`publicExpropriationDetail.partWise` — 토지·건물 또는 필지). 있으면 그 파트분임을 밝힌다. */
-  partWise?: Parameters<typeof expropriationPartNames>[0],
+  /** 감면대상으로 한정된 파트(`reductionPartWiseOf` — 토지·건물 또는 필지). 있으면 그 파트분임을 밝힌다. */
+  partWise?: Pick<ReductionPartWise, "eligiblePart" | "parcels">,
 ): string {
   const v = value.toLocaleString("ko-KR");
   switch (reductionTypeApplied) {
@@ -213,12 +215,16 @@ export function eligibleIncomeBasisText(
       }
       return `양도소득금액 전액 ${v} (자산 전부가 감면 대상 — 조세특례제한법 §77)`;
     case "gb_designated_land":
+      if (partWise?.parcels?.tiers) {
+        const { tiers, excludedName } = partWise.parcels;
+        return `감면대상 필지 양도소득금액 ${v} (${tiers.map((t) => `${t.name} 감면율 ${Math.round(t.rate * 100)}%`).join(", ")}${excludedName ? ` — ${excludedName}은(는) 감면 제외` : ""}, ${TRANSFER.REDUCTION_GB_DESIGNATED_LAND})`;
+      }
       return `양도소득금액 전액 ${v} (자산 전부가 감면 대상 — 조세특례제한법 §77의3)`;
     case "public_rental_land":
     case "public_rental_land_prior":
       return `토지 양도소득금액 전액 ${v} (조세특례제한법 §97의10)`;
     case "replacement_land_comp":
-      return `대토보상분 감면 대상 양도소득금액 ${v} (조세특례제한법 §77의2)`;
+      return `대토보상분 감면 대상 양도소득금액 ${v} (조세특례제한법 §77의2${partWise?.parcels ? ` — ${partWise.parcels.eligibleName}만 취득 시기 요건 충족, ${partWise.parcels.excludedName}은(는) 감면 제외` : ""})`;
     case "self_farming":
     case "self_farming_incorp":
     case "self_farming_inherited":

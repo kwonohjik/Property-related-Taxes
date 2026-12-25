@@ -284,7 +284,7 @@ export function Step4({
                   label="배우자 실제 상속액 (§19 · 최소 5억·최대 30억)"
                   value={autoFillValue(form.spouseActualAmount, autos.spouse)}
                   onChange={(v) => set({ spouseActualAmount: v })}
-                  hint="협의분할 입력 시 배우자 배분액에서 자동 도출. 실제 상속액이 법정상속분보다 적을 때만 직접 입력."
+                  hint="협의분할을 입력하면 배우자 배분액으로 채웁니다. 비우면 상속재산을 법정상속분대로 나눈 금액으로 계산합니다(추정상속재산·사전증여 제외)."
                 />
                 <LawArticleModal legalBasis="상속세및증여세법 §19" label="§19 배우자 상속공제" />
                 <AutoSuggestBadge

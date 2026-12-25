@@ -167,6 +167,27 @@ export interface SpouseActualAmountTable {
   actualAmount: number;
 }
 
+/**
+ * 배우자 실제 상속액을 비웠을 때의 기본값 산출표 — 상속재산을 법정상속분대로 나눈 금액.
+ * 추정상속재산(§15)·사전증여(§13)는 실제 상속받은 금액이 아니라 넣지 않는다(집행기준 19-17-1).
+ */
+export interface SpouseDefaultActualAmountTable {
+  /** 상속재산가액 (본래 + 간주 — 추정상속재산·사전증여 제외) */
+  estateValue: number;
+  /** − 상속인 외 유증 */
+  legateeNonHeirDeducted: number;
+  /** − 공과금·채무 (장례비 제외) */
+  debtDeducted: number;
+  /** − 비과세·공익법인 출연 */
+  exemptDeducted: number;
+  /** 나누는 금액 = max(0, 위 합계) */
+  base: number;
+  /** 배우자 법정상속분 비율 (상속포기자 제외 — 실제 상속인 기준) */
+  spouseRatio: number;
+  /** base × 비율 (원 미만 절사) */
+  actualAmount: number;
+}
+
 // ============================================================
 // ③ 배우자공제 종합 detail (§19)
 // ============================================================
@@ -179,6 +200,8 @@ export interface SpouseDeductionDetail {
   legalShareTable?: SpouseLegalShareTable;
   /** ③㉯ 실제상속액 채무분리 표 (orchestrator 집계; 협의분할 입력 있을 때만) */
   actualAmountTable?: SpouseActualAmountTable;
+  /** ③㉯ 실제상속액을 비웠을 때의 기본값 산출표 — 기본값을 쓴 때만(이때 actualAmountTable은 없다) */
+  defaultActualAmountTable?: SpouseDefaultActualAmountTable;
   /** 30억 최고한도 (§19 ①2호) */
   capAmount: number;
   /** min(법정상속분, 30억) */

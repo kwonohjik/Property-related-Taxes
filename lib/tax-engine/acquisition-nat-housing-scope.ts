@@ -17,6 +17,7 @@ import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { round2 } from "./area-utils";
 import { resolveNationalHousingScaleArea } from "./acquisition-rural-vacant-reduction";
 import { resolveBurdenedGiftRelation } from "./acquisition-surcharge/corp-house";
+import { burdenedGiftWholeSpecialRate } from "./acquisition-burdened-special-rate";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import type { AcquisitionTaxInput, AcquisitionTaxResult } from "./types/acquisition.types";
@@ -101,12 +102,13 @@ type ScopeInput = Pick<
   AcquisitionTaxInput,
   | "propertyType" | "acquisitionCause" | "areaSqm" | "isRuralRegion" | "natHousingKind" | "natHousingLandOverRatio"
   | "natHousingWithinUnitsExist" | "natHousingNonScaleTaxBase" | "natHousingNonScaleOnerousTaxBase"
-  | "isRuralHousingReduction" | "ruralHousingExistingArea" | "giftRelation" | "giftorRelation"
+  | "isRuralHousingReduction" | "ruralHousingExistingArea" | "giftRelation" | "giftorRelation" | "specialRateType"
 >;
 
-/** 부담부증여를 유상분·무상분으로 나눠 계산하는가 — 배우자·직계존비속 간은 엔진이 전부 증여로 본다(R-10) */
+/** 부담부증여를 유상분·무상분으로 나눠 계산하는가 — 배우자·직계존비속 간은 엔진이 전부 증여로 본다(R-10) · 이혼 재산분할은 나누지 않는다 */
 function isBurdenedSeparated(input: ScopeInput): boolean {
-  return input.acquisitionCause === "burdened_gift" && resolveBurdenedGiftRelation(input) !== "spouse_or_lineal";
+  return input.acquisitionCause === "burdened_gift" && resolveBurdenedGiftRelation(input) !== "spouse_or_lineal"
+    && burdenedGiftWholeSpecialRate(input) === undefined;
 }
 
 type Classified = { kind: "legacy" | "none" | "all" | "partial"; flags: NatHousingQuestionFlags };

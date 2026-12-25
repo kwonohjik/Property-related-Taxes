@@ -109,7 +109,8 @@ function finalTax(rows: PriorGift[], land: number): number | string {
     decedentType: "resident", deathDate: DEATH, estateItems: [{ id: "land", category: "real_estate_land", name: "토지", marketValue: land }],
     debtItems: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, exemptions: [],
     preGiftsWithin10Years: gifts, heirs: HEIRS,
-    deductionInput: { heirs: HEIRS, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
+    // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
+    deductionInput: { heirs: HEIRS, spouseActualAmount: 3_000_000_000, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
     creditInput: { priorGifts: gifts, isFiledOnTime: true },
   })) as InheritanceTaxInput;
   const v8 = validateInheritanceTaxInput(input);

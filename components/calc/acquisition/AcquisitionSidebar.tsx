@@ -22,6 +22,7 @@ import { resolveTransitional17473 } from "@/lib/tax-engine/acquisition-surcharge
 import { isPre17473FourHouseRuleInForce } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
 import { isOnerousHousingCause } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
 import { isOnerousDivorceDivision } from "@/lib/tax-engine/acquisition-divorce-division";
+import { burdenedGiftWholeSpecialRate } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 import { resolveHousingRateEra } from "@/lib/tax-engine/acquisition-housing-rate-era";
 import { isPre16855MidBracket } from "@/lib/tax-engine/acquisition-housing-rate-era";
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
@@ -136,7 +137,8 @@ function isSection28_2Excluded(form: FormState, acqValue: number): boolean {
  */
 function specialStandardRateLabel(form: FormState): string | null {
   // 이혼 재산분할(§15①6호) — 유상 원인으로 입력해도 엔진과 같이 무상취득 표준세율
-  if (isOnerousDivorceDivision(form.propertyType, form.acquisitionCause, form.specialRateType)) {
+  const burdenedWhole = burdenedGiftWholeSpecialRate(form);
+  if (isOnerousDivorceDivision(form.propertyType, form.acquisitionCause, form.specialRateType) || burdenedWhole === "divorce_division") {
     return `${pct(getBasicRate(form.propertyType as PropertyObjectType, "gift", 0).rate)} (재산분할 — 무상취득 표준세율)`;
   }
   if (form.specialRateType !== "co_ownership_split" || form.acquisitionCause === "burdened_gift" || isDeemedAcquisitionCause(form.acquisitionCause)) return null;

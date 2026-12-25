@@ -4,7 +4,7 @@
  * SpouseDeductionDetailCard — ③ 배우자공제 펼침 (§19)
  * 소비: result.deductionDetail.spouseDeductionDetail
  * - legalShareTable 있으면 7행 표
- * - actualAmountTable 있으면 실제상속액 3행
+ * - actualAmountTable 있으면 실제상속액 3행, defaultActualAmountTable 있으면 기본값 산출 내역
  * - Max[Min] 산식
  */
 
@@ -143,6 +143,51 @@ export function SpouseDeductionDetailCard({ detail, triggerLabel, triggerValue }
             </>
           )}
 
+          {/* ㉯ 실제상속액 기본값 — 실제 상속액 칸을 비웠을 때 */}
+          {detail.defaultActualAmountTable && (
+            <div data-testid="spouse-default-actual-amount" className="divide-y divide-border">
+              <div className="px-3 py-1 text-caption font-semibold text-muted-foreground bg-muted/30">
+                ㉯ 실제상속액 (집행기준 19-17-1) — 미입력, 법정상속분대로 나눈 금액
+              </div>
+              <DetailRow
+                label="상속재산가액 (추정상속재산·사전증여 제외)"
+                value={formatKRW(detail.defaultActualAmountTable.estateValue)}
+              />
+              {detail.defaultActualAmountTable.legateeNonHeirDeducted > 0 && (
+                <DetailRow
+                  label="(−) 상속인 외 유증"
+                  value={`− ${formatKRW(detail.defaultActualAmountTable.legateeNonHeirDeducted)}`}
+                  indent
+                  muted
+                  deduction
+                />
+              )}
+              {detail.defaultActualAmountTable.debtDeducted > 0 && (
+                <DetailRow
+                  label="(−) 채무·공과금"
+                  value={`− ${formatKRW(detail.defaultActualAmountTable.debtDeducted)}`}
+                  indent
+                  muted
+                  deduction
+                />
+              )}
+              {detail.defaultActualAmountTable.exemptDeducted > 0 && (
+                <DetailRow
+                  label="(−) 비과세·공익출연"
+                  value={`− ${formatKRW(detail.defaultActualAmountTable.exemptDeducted)}`}
+                  indent
+                  muted
+                  deduction
+                />
+              )}
+              <SubTotalRow
+                label={`배우자 실제상속액 (× 법정상속분 ${(detail.defaultActualAmountTable.spouseRatio * 100).toFixed(4)}%)`}
+                value={formatKRW(detail.defaultActualAmountTable.actualAmount)}
+                tone="blue"
+              />
+            </div>
+          )}
+
           {/* 30억 한도 */}
           <DetailRow
             label="30억 최고한도 (§19 ①2호)"
@@ -151,7 +196,7 @@ export function SpouseDeductionDetailCard({ detail, triggerLabel, triggerValue }
 
           {/* 「가장 작은 금액 → 5억 최소보장」 산식 */}
           <div className="px-3 py-2 text-caption text-muted-foreground bg-muted/10">
-            {detail.actualAmountTable
+            {detail.actualAmountTable || detail.defaultActualAmountTable
               ? `법정상속분 ${formatKRW(detail.legalShareCapped)} · 실제상속액 ${formatKRW(detail.actualAmountCapped)} · 30억원 중 가장 작은 금액과 5억원 중 큰 금액`
               : `법정상속분 ${formatKRW(detail.legalShareCapped)}과 30억원 중 작은 금액, 그것과 5억원 중 큰 금액`}
             {detail.floorApplied && (

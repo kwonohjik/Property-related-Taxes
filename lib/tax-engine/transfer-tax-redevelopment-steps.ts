@@ -408,8 +408,9 @@ export function runRedevelopmentGainSteps(
   ) {
     // §97의3 — 임대분 70% 대체. 단, 일반 공제액(3분기 합계)이 더 크면 적용하지 않는다(PR-B #1 —
     //   조특법 §97의3③ 신청 선택. 신청은 주택 단위라 분기별이 아니라 **합계**로 비교한다).
+    const overrideRate = rental97Special.overrideRate;
     const withSpecial = applyRental97LthdSpecial(redevAfterLthdExclusion, {
-      overrideRate: rental97Special.overrideRate,
+      overrideRate,
       rentalGainRatio: rental97Special.rentalGainRatio,
       rentalGainFraction: rental97Special.rentalGainFraction,
     }, input.redevelopment!.subject);
@@ -428,7 +429,7 @@ export function runRedevelopmentGainSteps(
       steps.push({
         label: "장기보유특별공제 특례 — 장기일반민간임대주택 (조특법 §97의3①)",
         formula:
-          `임대기간분 양도차익 × 70% + 비임대분 × 분기별 공제율. 임대분 비율 ` +
+          `임대기간분 양도차익 × ${Math.round(overrideRate * 100)}% + 비임대분 × 분기별 공제율. 임대분 비율 ` +
           `${(rental97Special.rentalGainRatio * 100).toFixed(2)}% (조특령 §97의3⑤) · ` +
           (input.redevelopment!.subject === "right"
             ? `조합원입주권은 관리처분계획 인가 전 양도차익에만 적용 (소득세법 §95② 괄호). `
