@@ -7,6 +7,8 @@
 
 import { parseAmount } from "@/lib/calc/number-parse";
 import { rateCountApiFields } from "./comprehensive-rate-count";
+import { specialActApiFields } from "./comprehensive-special-act";
+import { creditApportionApplies } from "@/lib/tax-engine/comprehensive-special-act-house";
 import { jointRatioApiValue, priorResidenceApiFields, residenceStatusApiValue, residenceYearsApiValue, spouseSeparateApplies } from "./comprehensive-residence";
 import type { RegionalLowPriceMetroArea } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { parseDecimal } from "@/lib/calc/number-parse";
@@ -253,6 +255,8 @@ export async function callComprehensiveApi(
         s84Type === "regional_low_price" && p.location === "metro" && p.regionalLowPriceMetroArea
           ? (p.regionalLowPriceMetroArea as RegionalLowPriceMetroArea)
           : undefined,
+      // ⑬ 조특법 의제 2종 — 취득일은 엔진, 나머지는 Zod 검증 (법인은 유형을 보내지 않으므로 함께 뺀다)
+      ...(s84Type ? specialActApiFields(p) : {}),
       // ⑬ 세율 주택 수 제외 (령 §4의3③3호 다목·바목) — 유형은 엔진, 요건 칸은 Zod 검증
       ...rateCountApiFields(p),
       // ⑬ T-08: 지자체 조례 재산세 감면율 (0~1). UI 입력 %(0~100) → /100 변환. 미입력·빈 문자열은 undefined
@@ -463,7 +467,8 @@ export async function callComprehensiveApi(
       ? formData.properties.map((p) => p.priorAssessedValue)
       : [];
   const priorS84Sum = formData.properties.reduce((sum, p, i) => {
-    const isS84 = (p.section8para4Type ?? "none") !== "none";
+    // 조특법 의제는 2026까지 세액공제 안분이 없다 — 직전연도 법 기준으로 가른다
+    const isS84 = creditApportionApplies(p.section8para4Type, parseInt(formData.assessmentYear) - 1);
     const v = priorRawValues[i] ? parseAmount(priorRawValues[i]) : 0;
     return isS84 ? sum + v : sum;
   }, 0);

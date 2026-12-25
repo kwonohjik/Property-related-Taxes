@@ -100,14 +100,16 @@ function switchByTitle(title: RegExp) {
   return screen.getByRole("switch", { name: title });
 }
 
-describe("[AT-PCE] §1 §8④ 의제 유형 — 4값이 «값으로» 제공된다", () => {
-  it("[AT-PCE-01] 네 유형이 전부 있다 (라벨이 아니라 value)", () => {
+describe("[AT-PCE] §1 1세대 1주택 의제 유형 — §8④ 4값과 조특법 2값이 «값으로» 제공된다", () => {
+  it("[AT-PCE-01] 여섯 유형이 전부 있다 (라벨이 아니라 value)", () => {
     const { container } = renderCard({ section8para4Type: "temporary_two_house" });
     expect(radioValues(container, S84)).toEqual([
       "temporary_two_house",
       "inherited_house",
       "regional_low_price",
       "appurtenant_land_only",
+      "population_decline_71_2",
+      "unsold_98_9",
     ]);
   });
 
@@ -135,6 +137,11 @@ describe("[AT-PCE] §1 §8④ 의제 유형 — 4값이 «값으로» 제공된�
       inheritanceOpenDate: "",
       inheritanceShareRatio: "",
       regionalLowPriceMetroArea: "",
+      specialActAcquisitionDate: "",
+      specialActAcquisitionPrice: "",
+      specialActAcquisitionStdPrice: "",
+      specialActRegion: "",
+      specialActDeclared: false,
     });
   });
 });
@@ -154,7 +161,7 @@ describe("[AT-PCE] §2 지방 저가주택(§8④4호) — 수도권은 소재 �
     )
       .filter((el) => !el.disabled)
       .map((el) => el.value);
-    expect(enabled).toEqual(["temporary_two_house", "inherited_house", "regional_low_price", "appurtenant_land_only"]);
+    expect(enabled).toEqual(["temporary_two_house", "inherited_house", "regional_low_price", "appurtenant_land_only", "population_decline_71_2", "unsold_98_9"]);
   });
 
   it("[AT-PCE-11] 수도권 + 지방 저가주택이면 소재 군 두 값이 «값으로» 제공된다", () => {
@@ -197,7 +204,7 @@ describe("[AT-PCE] §3 §8④ 블록 자체의 노출 게이트", () => {
 
   it("[AT-PCE-22] 〔역방향〕 개인 + 합산배제 미신청이면 있다", () => {
     const { container } = renderCard({ section8para4Type: "temporary_two_house" });
-    expect(radioValues(container, S84).length).toBe(4);
+    expect(radioValues(container, S84).length).toBe(6);
   });
 });
 

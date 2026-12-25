@@ -77,6 +77,44 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     basis: "announced",
     announcedMst: "292835",
   },
+  /** 조특법 의제 2종의 세액공제 안분(§9⑦5·6호, 2027 귀속부터) — comprehensive-special-act-house.ts */
+  {
+    id: "COMPREHENSIVE.ONE_HOUSE_CREDIT_SPECIAL_ACT_APPORTION_2027",
+    citation: "종합부동산세법 §9",
+    keywords: ["인구감소지역등주택분에 해당하는 산출세액", "준공후미분양주택분에 해당하는 산출세액"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 조특법 §71의2② — 1채 취득 · 취득기간 · 1세대 1주택자 의제 문언(§7①1호 인용은 2027.1.1. 이후 취득분) */
+  {
+    id: "COMPREHENSIVE.SPECIAL_ACT_POP_DECLINE_71_2",
+    citation: "조특법 §71의2",
+    keywords: [
+      "2024년 1월 4일부터 2029년 12월 31일까지의 기간 중에 인구감소지역등주택 1채를 취득한 경우",
+      "제7조제1항제1호에 따른 1세대 1주택자로 본다",
+      "해당 연도 9월 16일부터 9월 30일까지",
+    ],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292831",
+  },
+  /** 조특법 §98의9② — 채수 제한 문구가 없다 */
+  {
+    id: "COMPREHENSIVE.SPECIAL_ACT_UNSOLD_98_9",
+    citation: "조특법 §98의9",
+    keywords: ["2024년 1월 10일부터 2027년 12월 31일까지의 기간 중에 준공후미분양주택을 취득한 경우", "제7조제1항제1호에 따른 1세대 1주택자로 본다"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292831",
+  },
+  /** 조특령 §68의2 — 종부세는 취득일과 과세기준일 두 시점의 가액을 본다 */
+  {
+    id: "COMPREHENSIVE.SPECIAL_ACT_POP_DECLINE_DECREE_68_2",
+    citation: "조특령 §68의2",
+    keywords: ["해당 주택 취득일 및 「종합부동산세법」 제3조에 따른 과세기준일", "다음 연도부터는 그 신청 내용에 변동이 없으면 신청하지 않을 수 있다"],
+    keywordMode: "ALL",
+  },
   /** 2027·2028 귀속 주택분 세율 — 표의 구간별 기초세액으로 누진공제를 역산했다 */
   {
     id: "COMPREHENSIVE.HOUSING_TAX_RATE_2027",

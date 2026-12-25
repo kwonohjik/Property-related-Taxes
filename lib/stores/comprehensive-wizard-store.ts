@@ -27,6 +27,12 @@ export interface PropertyEntry {
   inheritanceShareRatio: string;   // §8④3호 상속 지분율 % (검증용)
   /** §8④4호 수도권 지방 저가주택 지역 (령 §4의2③2호 라목) — "" | yeoncheon_ganghwa_ongjin | gapyeong (검증용) */
   regionalLowPriceMetroArea: string;
+  // ── 조특법 의제 2종 (§71의2② 인구감소지역 · §98의9② 준공후미분양) — 취득일만 엔진 전달, 나머지는 검증용 ──
+  specialActAcquisitionDate: string;     // 취득일 YYYY-MM-DD
+  specialActAcquisitionPrice: string;    // 취득가액 원 (§98의9)
+  specialActAcquisitionStdPrice: string; // 취득일 현재 주택·토지 기준시가 합계 원 (§71의2)
+  specialActRegion: string;              // "" | decline | interest — 취득 당시 지역 (§71의2)
+  specialActDeclared: boolean;           // 계산기가 확인할 수 없는 법정 요건을 모두 갖췄다는 확인
   // ── 세율 적용 주택 수 제외 (령 §4의3③3호 다목·바목) — 유형만 엔진 전달, 나머지는 검증용 ──
   rateCountExclusionType: string;       // none | unlicensed_land | small_new_build | unsold_after_completion | population_decline | population_interest
   rateCountAcquisitionDate: string;     // 취득일 YYYY-MM-DD (바목)
@@ -261,6 +267,11 @@ function makeProperty(): PropertyEntry {
     inheritanceOpenDate: "",
     inheritanceShareRatio: "",
     regionalLowPriceMetroArea: "",
+    specialActAcquisitionDate: "",
+    specialActAcquisitionPrice: "",
+    specialActAcquisitionStdPrice: "",
+    specialActRegion: "",
+    specialActDeclared: false,
     rateCountExclusionType: "none",
     rateCountAcquisitionDate: "",
     rateCountAcquisitionPrice: "",
@@ -452,6 +463,11 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
       inheritanceOpenDate: p.inheritanceOpenDate ?? "",
       inheritanceShareRatio: p.inheritanceShareRatio ?? "",
       regionalLowPriceMetroArea: p.regionalLowPriceMetroArea ?? "",
+      specialActAcquisitionDate: p.specialActAcquisitionDate ?? "",
+      specialActAcquisitionPrice: p.specialActAcquisitionPrice ?? "",
+      specialActAcquisitionStdPrice: p.specialActAcquisitionStdPrice ?? "",
+      specialActRegion: p.specialActRegion ?? "",
+      specialActDeclared: p.specialActDeclared ?? false,
       rateCountExclusionType: p.rateCountExclusionType ?? "none",
       rateCountAcquisitionDate: p.rateCountAcquisitionDate ?? "",
       rateCountAcquisitionPrice: p.rateCountAcquisitionPrice ?? "",
