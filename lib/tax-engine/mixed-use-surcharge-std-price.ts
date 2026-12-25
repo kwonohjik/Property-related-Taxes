@@ -81,7 +81,8 @@ export function mixedSellingStdWholeExceedsNotice(s: MixedSellingStdPrice, cap: 
     `겸용주택이라 주택분 기준시가(${won(s.housingOnly)})만 보면 ${won(cap)} 이하이나, 주택 연면적이 주택 외 부분보다 커 ` +
     `건물 전체(주택분 + 상가분) 기준시가 ${won(s.price)}으로 판정하므로 ` +
     (item === "local"
-      ? `지방 저가주택 중과배제를 적용하지 않았습니다 (${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) — ${LOCAL_LOW_PRICE_ANALOGY}`
+      ? // SR1225-133 — 1호는 수도권 읍·면에도 붙는다. 「지방」이라고 적지 않는다
+        `가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택 중과배제를 적용하지 않았습니다 (${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) — ${LOCAL_LOW_PRICE_ANALOGY}`
       : `소형주택 중과배제를 적용하지 않았습니다 (${MIXED_USE.SURCHARGE_STD_PRICE_WHOLE})`)
   );
 }
