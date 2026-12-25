@@ -14,6 +14,8 @@ import {
 import { DeemedMajorShareholderSection } from "./deemed/DeemedMajorShareholderSection";
 import { DeemedLandCategorySection } from "./deemed/DeemedLandCategorySection";
 import { DeemedRenovationSection } from "./deemed/DeemedRenovationSection";
+import { FamilySaleSection, PriceGapShareField } from "./FamilySaleSection";
+import { isFormFamilySale, priceGapShareVisible, saleSellerRelationVisible } from "@/lib/calc/acquisition-family-sale-fields";
 import { InstallmentPaymentsSection } from "./InstallmentPaymentsSection";
 import type { InstallmentRow } from "./InstallmentPaymentsSection";
 
@@ -135,8 +137,11 @@ export function Step1({
         </ToneCard>
       )}
 
+      {/* 매도인 관계 — 배우자·직계존비속 매매의 증여 간주 (§7⑪). 고르면 특수관계인 여부·시가는 이 카드가 받는다 */}
+      {saleSellerRelationVisible(form) && <FamilySaleSection form={form} set={set} />}
+
       {/* 특수 조건 — amber 카드 (유상거래 전용 — §10의3② 부당행위계산) */}
-      {!["gift", "donation", "burdened_gift"].includes(form.acquisitionCause) && (
+      {!["gift", "donation", "burdened_gift"].includes(form.acquisitionCause) && !isFormFamilySale(form) && (
         <ToggleCard
           tone="amber"
           title="특수관계인 간 거래"
@@ -152,6 +157,8 @@ export function Step1({
           />
         </ToggleCard>
       )}
+
+      {priceGapShareVisible(form) && <PriceGapShareField form={form} set={set} />}
 
       {/* 연부 회차 정보 — 매매 + 연부 ON 시만 표시 */}
       {!isDeemedAcquisitionCause(form.acquisitionCause) &&

@@ -611,7 +611,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     // 무상취득으로 본 「미적용」 문구는 사실과 다르다(V-3).
     exceptions.push(
       effectiveCause === "burdened_gift"
-        ? "부담부증여 — 유상분(채무 승계액)·무상분 중과는 부분별로 따로 판정합니다 (세액 명세 참고)"
+        ? "유상·무상 분리 계산 — 유상분(부담부증여는 채무 승계액)·무상분 중과는 부분별로 따로 판정합니다 (세액 명세 참고)"
         : multiResult.reason,
     );
   } else {

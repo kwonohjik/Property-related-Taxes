@@ -6,6 +6,7 @@
  * 반대 방향(⑧ 통과 ↔ Zod·엔진 400)은 `__tests__/calc/acquisition-nat-housing-inputs.anchor.test.ts` 격자가 막는다.
  */
 import { natHousingFieldFlags, natHousingNonScaleAmounts } from "@/lib/calc/acquisition-nat-housing-fields";
+import { formFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { formKnownEngineTaxBase } from "@/lib/calc/acquisition-form-price";
 import { parseAmount } from "@/lib/calc/number-parse";
 import type { FormState } from "@/components/calc/acquisition/shared";
@@ -47,9 +48,11 @@ export function validateNatHousing(form: FormState): string | null {
  * 시가인정액이 없으면 무상분 상한은 계산 단계의 422 메시지(엔진 문구)로 보인다.
  */
 function burdenedPartOver(form: FormState, a: { onerous: number; gratuitous: number }): string | null {
-  const enc = parseAmount(form.encumbrance);
+  // 배우자·직계존비속 매매는 엔진과 같은 판정이 두 부분의 과세표준을 확정한다(유상분 = 지급이 증명된 금액)
+  const split = formFamilySale(form)?.taxBase?.breakdown;
+  const enc = split ? split.onerousTaxBase ?? 0 : parseAmount(form.encumbrance);
   if (!(enc > 0)) return null;
-  const mv = parseAmount(form.marketValue);
+  const mv = split ? (split.onerousTaxBase ?? 0) + (split.gratuitousTaxBase ?? 0) : parseAmount(form.marketValue);
   const onerousBase = mv > 0 ? Math.min(enc, mv) : enc;
   if (a.onerous > onerousBase) {
     return `${HEAD} — 유상분 중 서민주택이 아닌 부분(${a.onerous.toLocaleString("ko-KR")}원)이 유상분 과세표준(${onerousBase.toLocaleString("ko-KR")}원)보다 큽니다.`;

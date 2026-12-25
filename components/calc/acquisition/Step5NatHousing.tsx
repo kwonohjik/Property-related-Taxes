@@ -1,5 +1,6 @@
 "use client";
 
+import { isFormFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { useMemo } from "react";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
@@ -126,7 +127,7 @@ export function Step5NatHousing({ form, set }: Props) {
         {f.nonScaleBase && (
           <div data-testid="nat-housing-nonscale" className="space-y-2">
             <FieldCard
-              label={f.burdenedTwo ? "유상분(채무 인수분) 중 서민주택이 아닌 부분 과세표준" : "서민주택이 아닌 부분 과세표준"}
+              label={f.burdenedTwo ? `유상분(${isFormFamilySale(form) ? "지급이 증명된 금액" : "채무 인수분"}) 중 서민주택이 아닌 부분 과세표준` : "서민주택이 아닌 부분 과세표준"}
               hint="배율을 넘는 부수토지분과 국민주택 규모를 넘는 가구분의 과세표준을 합산해 입력 · 지분 취득이면 취득 지분 기준"
               unit="원"
               stacked

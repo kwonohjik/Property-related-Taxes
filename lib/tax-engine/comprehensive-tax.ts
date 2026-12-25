@@ -41,6 +41,8 @@ import { legacyCorporateTypeNotice } from "./comprehensive-corporate-class";
 import { rateCountExcludedCount } from "./comprehensive-rate-count-requirements";
 import { jointOwnershipWarnings } from "./comprehensive-joint-ownership";
 import { housingAmendment2027Notices } from "./comprehensive-amendment-2027-notice";
+import { housingDeduction2027Of } from "./comprehensive-basic-deduction";
+import { alternativeHousingOutcomes, residenceNotices } from "./comprehensive-residence-outcomes";
 import type { CorporateHousingClass } from "./types/comprehensive-corporate.types";
 import { calculateSeparateAggregateLandTax } from "./comprehensive-separate-land";
 import {
@@ -290,15 +292,34 @@ export function calculateComprehensiveTax(
   }
 
   if (input.properties.length > 0) {
-    warnings.push(...housingAmendment2027Notices(input.assessmentYear, isCorporate));
+    warnings.push(
+      ...housingAmendment2027Notices(input.assessmentYear, {
+        isCorporate,
+        isOneHouse: oneHouseTreatment,
+        isJointSpecial: isJointApplied,
+        usesPriorYearAuto: input.previousYearAuto !== undefined,
+      }),
+    );
   }
 
   // ── Step 3: 기본공제 차감 (연도별 일반/1세대1주택 + 법인 분기) ──
   //   corporate_special: 0원 (§8①2호 — 구법 §8① 괄호 "제9조제2항 각 호의 세율이 적용되는 경우는 제외")
   //   corporate_general·corporate_public: 일반 공제 (1세대1주택 경로 차단)
   //   oneHouseTreatment: 1세대1주택 또는 §10의2 부부 특례 의제 → §8①1호 공제 (12억/11억)
+  //   2027 귀속부터: 거주 여부·공동명의·거주주택 비율로 갈리고 납세의무 기준이 공제액과 분리된다(§7①·§8①②)
+  const deduction2027 = housingDeduction2027Of(input, {
+    corporateClass,
+    oneHouseBasis: !oneHouseTreatment ? null : isJointApplied ? "joint_special" : isSection8para4Applied ? "deemed" : "actual",
+    propertyResults,
+    thresholdValue: effectiveTotalFromLoop, // Q-3: 합산배제 주택 포함
+  });
+  if (deduction2027 && !isCorporate) {
+    warnings.push(...residenceNotices(input.properties.filter((p) => !excludedIdSet.has(p.propertyId))));
+  }
   const basicDeduction =
-    corporateClass === "corporate_special"
+    deduction2027
+      ? deduction2027.amount
+      : corporateClass === "corporate_special"
       ? 0
       : isCorporate
         ? yearParams.basicDeductionGeneral
@@ -311,11 +332,19 @@ export function calculateComprehensiveTax(
   // ── Step 4: 공정시장가액비율 (연도별) + 만원 미만 절사 ──
   //   applyRate(정수 연산) — 0.7을 실수로 곱하면 700,000원 → 489,999.99…로 만원이 사라진다
   const fairMarketRatio = yearParams.fairMarketRatioHousing;
-  const taxBase = truncateToTenThousand(applyRate(afterBasicDeduction, fairMarketRatio));
+  //   납세의무 기준(2027~ §7①) 이하면 공제 후 금액이 남아도 과세하지 않는다 — 비거주 1주택 12억 초과~14억 등
+  const taxBase =
+    deduction2027 && !deduction2027.exceedsThreshold
+      ? 0
+      : truncateToTenThousand(applyRate(afterBasicDeduction, fairMarketRatio));
 
   const isSubjectToHousingTax = taxBase > 0;
   if (!isSubjectToHousingTax) {
-    warnings.push("주택분 종합부동산세 납세의무가 없습니다 (기본공제 이하).");
+    warnings.push(
+      deduction2027?.threshold && !deduction2027.exceedsThreshold
+        ? `주택분 종합부동산세 납세의무가 없습니다 (공시가격 합산액이 납세의무 기준 ${deduction2027.threshold / 100_000_000}억원 이하 — 종합부동산세법 §7①).`
+        : "주택분 종합부동산세 납세의무가 없습니다 (기본공제 이하).",
+    );
   }
 
   // ── Step 5: 세율 — 연도별 + 다주택 중과 판정 + 법인 분기 (§9①·§9②) ──
@@ -572,6 +601,19 @@ export function calculateComprehensiveTax(
   );
   const totalHousingTax = determinedHousingTax + housingRuralSpecialTax;
 
+  const alternatives = deduction2027
+    ? alternativeHousingOutcomes({
+        detail: deduction2027,
+        isDeemedOneHouse: isSection8para4Applied && !isJointApplied,
+        includedValue: effectiveIncludedAssessedValue,
+        totalHousingTax,
+        properties: input.properties,
+        excludedIds: excludedIdSet,
+        // 부득이한 사유를 거주로 바꿔 한 번 더 계산한다(바꾼 입력에는 부득이한 사유가 없어 다시 들어오지 않는다)
+        recalcTotalHousingTax: (properties) => calculateComprehensiveTax({ ...input, properties }, rates).totalHousingTax,
+      })
+    : [];
+
   // ── Step A: 종합합산 토지분 (토지 FMR 연도별 — 시행령 §2의4②: 2021=95%, 2022~=100%) ──
   //   필지 모드(landAggregateParcels) 우선 — 지자체 합산 재산세(§122 Min) + 직전연도 상당액 자동계산 후
   //   기존 calculateAggregateLandTax 시그니처 무변경 호출 + 분해 echo 부착 (어댑터).
@@ -624,6 +666,10 @@ export function calculateComprehensiveTax(
       isExcluded: exclusionMap.get(p.propertyId)?.isExcluded ?? false,
     }));
     warnings.push(...jointOwnershipWarnings(houses, input.assessmentYear));
+  } else if (deduction2027?.kind === "joint_separate") {
+    warnings.push(
+      "부부 공동명의 1주택을 각자 낼 때의 본인 세액입니다. 배우자 세액은 배우자의 지분율로 따로 계산하세요. 1단계에서 §10의2 특례를 선택하면 특례 세액을 계산할 수 있습니다.",
+    );
   } else if (!isCorporate && input.properties.length > 0) {
     warnings.push(
       "본 계산은 개인 단독명의 기준입니다. 부부 공동명의 1주택이면 1단계에서 §10의2 특례 신청 여부를 선택할 수 있습니다.",
@@ -641,6 +687,8 @@ export function calculateComprehensiveTax(
     includedAssessedValue,
     effectiveIncludedAssessedValue,  // T-04 echo: 감면후 과세 공시가격 합산 (별지 제31호서식 부표 ②칸)
     basicDeduction,
+    ...(deduction2027 && { housingDeduction2027: deduction2027 }),
+    ...(alternatives.length > 0 && { alternativeHousingOutcomes: alternatives }),
     fairMarketRatio,
     taxBase,
     isSubjectToHousingTax,

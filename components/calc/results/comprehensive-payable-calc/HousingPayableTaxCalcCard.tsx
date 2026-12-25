@@ -13,6 +13,7 @@
 
 import { useState, Fragment } from "react";
 import { Calculator } from "lucide-react";
+import { DeductionRatio, hasDeductionRatio, notSubjectReason } from "@/components/calc/results/comprehensive-result/HousingDeduction2027";
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
 import type { PropertyEntry } from "@/lib/stores/comprehensive-wizard-store";
 import { getHousingStandardRateBracket } from "@/lib/tax-engine/property-tax";
@@ -64,7 +65,7 @@ export function HousingPayableTaxCalcCard({
 
           {!result.isSubjectToHousingTax ? (
             <p className="rounded-md bg-emerald-100/60 border border-emerald-200 px-3 py-2 text-emerald-900 dark:bg-emerald-900/20 dark:text-emerald-100">
-              종합부동산세 과세표준이 기본공제 이하 — 주택분 종합부동산세 납세의무가 없습니다.
+              {result.housingDeduction2027 ? `${notSubjectReason(result)}.` : "종합부동산세 과세표준이 기본공제 이하 — 주택분 종합부동산세 납세의무가 없습니다."}
             </p>
           ) : (
             <div className="space-y-1">
@@ -156,6 +157,11 @@ function Step1({
             })
             .join(" + ")}{" "}
           = {eok(result.effectiveIncludedAssessedValue)}
+        </Bullet>
+      )}
+      {hasDeductionRatio(result.housingDeduction2027) && (
+        <Bullet testId="payable-step1-deduction">
+          기본공제 : <DeductionRatio detail={result.housingDeduction2027} /> = {won(result.basicDeduction)}
         </Bullet>
       )}
       <Bullet>

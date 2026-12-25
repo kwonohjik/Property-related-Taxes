@@ -46,6 +46,13 @@ import {
   AggregationExclusionSection,
   hasAggregationExclusionContent,
 } from "@/components/calc/results/comprehensive-result/AggregationExclusionSection";
+import {
+  AlternativeOutcomes,
+  DeductionRatio,
+  hasDeductionRatio,
+  notSubjectReason,
+  residenceLabel,
+} from "@/components/calc/results/comprehensive-result/HousingDeduction2027";
 
 /** 신고서 서식 4종 leaf id (lib/print/comprehensive-print-sections) */
 const FILING_FORM_PRINT_IDS = [
@@ -67,6 +74,9 @@ function HousingTaxBaseSection({
   const isCorporateSpecial = result.corporateHousingClass === "corporate_special";
   // 엔진 과세표준은 지분·감면 후 공시가격(effectiveIncludedAssessedValue)으로 낸다 — 화면 산식도 같은 값으로 (RO2612 view-04)
   const taxableAssessedValue = result.effectiveIncludedAssessedValue ?? result.includedAssessedValue;
+  // 2027~: 납세의무 기준 이하면 공제 후 금액이 남아도 과세하지 않는다 — 그 행을 그리지 않는다
+  const belowThreshold = result.housingDeduction2027?.exceedsThreshold === false;
+  const residence = residenceLabel(result.housingDeduction2027);
 
   return (
     <section className="space-y-2">
@@ -97,31 +107,41 @@ function HousingTaxBaseSection({
                 ? "부부 공동명의 특례 (1세대1주택 의제)"
                 : result.section8para4Detail
                 ? "§8④ 1세대1주택자 의제"
+                : result.housingDeduction2027?.kind === "joint_separate"
+                ? "부부 공동명의 각자 납부"
                 : "일반"
-            } ${formatKRW(result.basicDeduction)})`}
+            }${residence ? ` · ${residence}` : ""} ${formatKRW(result.basicDeduction)})`}
             amount={result.basicDeduction}
+            note={
+              hasDeductionRatio(result.housingDeduction2027) ? (
+                <DeductionRatio detail={result.housingDeduction2027} />
+              ) : undefined
+            }
             sub
           />
         )}
-        <TaxRow
-          label="공제 후 금액"
-          amount={Math.max(taxableAssessedValue - result.basicDeduction, 0)}
-          sub
-        />
-        <TaxRow
+        {!belowThreshold && (
+          <TaxRow
+            label="공제 후 금액"
+            amount={Math.max(taxableAssessedValue - result.basicDeduction, 0)}
+            sub
+          />
+        )}
+        {!belowThreshold && <TaxRow
           label={`공정시장가액비율 적용 (${formatRate(result.fairMarketRatio)})`}
           amount={result.taxBase}
           note="만원 미만 절사"
           highlight={result.isSubjectToHousingTax}
-        />
+        />}
       </div>
       {!result.isSubjectToHousingTax && (
         <div className="rounded-md bg-green-50 border border-green-200 p-3 dark:bg-green-950/40">
           <p className="text-sm text-green-800 font-medium dark:text-green-200">
-            ✓ 기본공제 이하 — 종합부동산세 납세의무 없음
+            ✓ {notSubjectReason(result)}
           </p>
         </div>
       )}
+      <AlternativeOutcomes outcomes={result.alternativeHousingOutcomes} />
     </section>
   );
 }

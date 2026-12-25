@@ -18,6 +18,8 @@ import { AddressSearch, type AddressValue } from "@/components/ui/address-search
 import { StandardPriceInput } from "@/components/calc/inputs/StandardPriceInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { ResidenceStatusField } from "@/components/calc/comprehensive/ResidenceStatusField";
+import { residenceInputApplies } from "@/lib/calc/comprehensive-residence";
 import { RateCountExclusionCard } from "@/components/calc/comprehensive/RateCountExclusionCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { COMPREHENSIVE } from "@/lib/tax-engine/legal-codes/comprehensive";
@@ -156,6 +158,9 @@ export function PropertyCardEditor({
     <div className="space-y-4">
       {/* ① 기본 정보 */}
       <SectionCard num={1} tone="sky" title="기본 정보">
+        {residenceInputApplies({ assessmentYear: assessmentYearNum, isCorporate, exclusionType: property.exclusionType }) && (
+          <ResidenceStatusField property={property} onUpdate={onUpdate} />
+        )}
         {/* 소재지 */}
         <div className="space-y-1.5">
           <label className="block text-sm font-medium">

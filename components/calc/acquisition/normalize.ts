@@ -187,6 +187,8 @@ export function normalizeAcquisitionForm(
     giftorIs1HHHolder: typeof legacy.giftorIs1HHHolder === "boolean"
       ? (legacy.giftorIs1HHHolder as boolean)
       : INITIAL_FORM.giftorIs1HHHolder,
+    saleSellerRelation: (legacy.saleSellerRelation as string) ?? INITIAL_FORM.saleSellerRelation,
+    saleProvenPayment: (legacy.saleProvenPayment as string) ?? INITIAL_FORM.saleProvenPayment,
 
     contractDateBeforeRegulation: typeof legacy.contractDateBeforeRegulation === "boolean"
       ? (legacy.contractDateBeforeRegulation as boolean)

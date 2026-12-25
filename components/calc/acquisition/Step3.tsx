@@ -1,5 +1,6 @@
 "use client";
 
+import { isFormFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { useState } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
@@ -48,6 +49,8 @@ export function Step3({
   const isMultiHouse = houseCount >= 2;
   // 순수 무상취득(증여·기부) — §13의2① 다주택 중과·§28의2 1억 배제 대상이 아니다(부담부증여 유상분은 대상)
   const isPureGift = isGiftLike && form.acquisitionCause !== "burdened_gift";
+  // 배우자·직계존비속 매매(§7⑪) — 증여로 보는 부분은 무상취득 중과(§13의2②)를 판정한다
+  const isFamilySale = isFormFamilySale(form);
   // 전체 주택 시가표준액 카드 펼침 — 화면 전용 상태(값이 있으면 자동으로 펼친다)
   const [wholeStdOpen, setWholeStdOpen] = useState(false);
 
@@ -175,7 +178,7 @@ export function Step3({
       )}
 
       {/* 시가표준액 1억/2억 이하 배제 · 증여 3억 중과 판정 — 전체 주택 시가표준액 (U2: 증여에도 노출, 토글로 열 수 있게) */}
-      {isHousing && (isMultiHouse || isGiftLike) && (
+      {isHousing && (isMultiHouse || isGiftLike || isFamilySale) && (
         <ToggleCard
           tone="rose"
           title={isMultiHouse && !isPureGift ? "시가표준액 1억/2억 이하 중과 배제" : "지분·부속토지 증여 — 전체 주택 시가표준액"}
@@ -383,6 +386,16 @@ export function Step3({
             />
           </div>
         </ToggleCard>
+      )}
+
+      {isHousing && isFamilySale && (
+        <ToggleCard
+          tone="rose"
+          title="매도인이 1세대 1주택자"
+          description="증여로 보는 부분의 무상취득 중과 배제 — 배우자·직계존비속인 매도인이 1세대 1주택자이면 제외 (시행령 §28의6②). 유상취득으로 인정되는 부분에는 영향이 없습니다"
+          checked={form.giftorIs1HHHolder}
+          onCheckedChange={(v) => set("giftorIs1HHHolder", v)}
+        />
       )}
 
       {/* 무상취득 단서 (증여) */}
