@@ -70,6 +70,7 @@ function addAsset(f: any, a: any, mode: "actual" | "apportioned" = "actual"): an
   return f;
 }
 const gate = (f: any) => [0, 1, 2].map((i) => validateStep(i, f)).find(Boolean) ?? null;
+const RL = { type: "replacement_land_comp", rlCashComp: "500000000", rlLandComp: "400000000" };
 const RL_MIXED = { type: "replacement_land_comp", rlCashComp: "1000000000", rlLandComp: "1000000000" };
 const allWarnings = (r: any): string[] => [...(r.warnings ?? []), ...(r.multiHouseSurchargeDetail?.warnings ?? [])];
 const single = async (f: any) => {
@@ -160,7 +161,6 @@ describe("SR1225-60 — 짝: 잇지 않는 경우", () => {
     expect(allWarnings(r).some((w) => w.includes("보상이 섞인 주택"))).toBe(false);
   });
 
-  const RL = { type: "replacement_land_comp", rlCashComp: "500000000", rlLandComp: "400000000" };
   it("C3-60j §77 5억 + 대토보상 4억 — 중과 그대로 + 혼합 보상 확인 필요", async () => {
     const r = await single(expropriated("2026-06-10", "2025-01-02", TWO_MORE, { reductions: [red77("500000000", "2025-01-02"), RL] }));
     expect(reasons(r)).toEqual([]);
@@ -222,10 +222,63 @@ describe("SR1225-60 — 겸용주택(주택 200㎡ · 상가 100㎡, 20억 환�
     expect(r.total.totalPayable).toBe(261_553_691);
   });
 
+  it("SR1225-142 겸용 — §77이 부적격인데 5호를 선언하면 단건과 같은 고지", async () => {
+    const f = mixed([red77("2000000000", "2015-06-01")]);
+    f.assets[0].expropriationNoticeDate = "2015-06-01";
+    f.sellingHouseExclusion = { isTaxSpecialExemption: true };
+    const r = await single(f);
+    expect(r.multiHouseSurcharge.surchargeType).toBe("none");
+    expect(r.warnings.filter((w: string) => w.includes("입력한 조특법 §77 감면은 요건을 충족하지 않아"))).toHaveLength(1);
+  });
+
   it("대토보상이 섞이면 겸용도 중과 그대로 + 확인 필요", async () => {
     const r = await single(mixed([red77("1000000000", "2025-01-02"), RL_MIXED]));
     expect(r.multiHouseSurcharge.surchargeType).toBe("multi_house_3plus");
     expect(r.warnings.filter((w: string) => w.includes("보상이 섞인 주택"))).toHaveLength(1);
+  });
+});
+
+describe("SR1225-142 · SR1225-128 — 「조특법 감면주택(5호)」 자기 선언 고지(세액은 그대로)", () => {
+  const DECLARED = { sellingHouseExclusion: { isTaxSpecialExemption: true } };
+  const declaredNotices = (r: any) => allWarnings(r).filter((w) => w.startsWith("양도 주택을 「조특법 감면주택」으로 선언해"));
+
+  it("C3-142 §77이 부적격(취득 2023-01-09 > 고시 2024-05-20 − 2년)인데 5호를 선언 — 177,166,000 그대로 + §77 부적격 고지", async () => {
+    const f = mk("2023-01-09", "2026-08-12", [row("b", "2011-02-14")], { ...DECLARED }, {
+      transferCause: "public_expropriation", expropriationNoticeDate: "2024-05-20", reductions: [red77("900000000", "2024-05-20")],
+    });
+    const r = await single(f);
+    expect(r.totalTax).toBe(177_166_000);
+    expect(reasons(r)).toEqual(["tax_special_exemption"]);
+    expect(declaredNotices(r)).toHaveLength(1);
+    expect(declaredNotices(r)[0]).toContain("입력한 조특법 §77 감면은 요건을 충족하지 않아 적용되지 않습니다");
+    expect(declaredNotices(r)[0]).toContain("다른 조문(조세특례제한법 §98의2·§99 등)"); // 이미 부적격인 §77은 예시에서 뺀다
+  });
+
+  it("C3-128 2021-02-10 양도 · 감면 입력 없이 5호 선언 — 164,560,000 그대로 + §77 시행 시점 고지", async () => {
+    const r = await single(mk("2014-05-10", "2021-02-10", TWO_MORE, { ...DECLARED }));
+    expect(r.totalTax).toBe(164_560_000);
+    expect(declaredNotices(r)).toHaveLength(1);
+    expect(declaredNotices(r)[0]).toContain("2021.2.17. 이후 양도분부터");
+  });
+
+  it("C3-128 짝 — 2021-02-17 양도면 같은 선언에 고지가 없다", async () => {
+    const r = await single(mk("2014-05-10", "2021-02-17", TWO_MORE, { ...DECLARED }));
+    expect(reasons(r)).toEqual(["tax_special_exemption"]);
+    expect(declaredNotices(r)).toEqual([]);
+  });
+
+  it("혼합 보상 + 선언 — 배제는 선언대로 두고 혼합 보상 고지(부적격 문장 아님)", async () => {
+    const r = await single(expropriated("2026-06-10", "2025-01-02", TWO_MORE, { reductions: [red77("500000000", "2025-01-02"), RL] }, DECLARED));
+    expect(reasons(r)).toEqual(["tax_special_exemption"]);
+    expect(declaredNotices(r)).toHaveLength(1);
+    expect(declaredNotices(r)[0]).toContain("보상이 섞인 주택");
+    expect(declaredNotices(r)[0]).not.toContain("요건을 충족하지 않아");
+  });
+
+  it("전액 §77 + 선언 — 엔진 판정과 선언이 같아 고지가 없다", async () => {
+    const r = await single(expropriated("2026-06-10", "2025-01-02", TWO_MORE, {}, DECLARED));
+    expect(r.totalTax).toBe(120_682_900);
+    expect(declaredNotices(r)).toEqual([]);
   });
 });
 

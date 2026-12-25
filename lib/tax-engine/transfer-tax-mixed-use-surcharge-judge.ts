@@ -15,6 +15,8 @@ import {
   resolveMixedReductionSurchargeExclusion,
   withReductionExcludedSellingHouse,
 } from "./transfer-tax-mixed-use-reduction-surcharge";
+import { stripAcquisitionCauseGatedReductions } from "./transfer-reductions/unsold-98-acquisition-cause";
+import { selfDeclaredReductionHouseNotices } from "./surcharge-self-declared-reduction-notice";
 import { isFallbackSurchargeCandidate } from "./transfer-tax-surcharge-predicate";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { judgeMixedUseOneHouseExemption } from "./transfer-tax-mixed-use-exemption";
@@ -181,7 +183,19 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
     judgedSurcharge && sellingStd && judgedSurcharge.surchargeApplicable && judgedSurcharge.effectiveHouseCount === 2
       ? mixedSellingStdWholeExceedsNotice(sellingStd, LOW_PRICE_SMALL_HOUSE_CAP)
       : undefined;
-  const multiHouseSurcharge =
+  // US-19 · SR1225-142 · SR1225-128 — 5호 자기 선언 고지(단건 `runMultiHouseSurchargeStep`과 같은 leaf · 감면 표지를 얹기 전 명부로 본다)
+  const declaredNotices =
+    judgedSurcharge && multiHouse
+      ? selfDeclaredReductionHouseNotices(
+          multiHouse.houses,
+          multiHouse.sellingHouseId,
+          transferDate,
+          stripAcquisitionCauseGatedReductions(asset.reductions, asset.acquisitionCause, asset.inheritedPresaleCompletedByHeir).reductions,
+          reductionExclusion ?? { excluded: false },
+          judgedSurcharge,
+        )
+      : [];
+  const withStdBasis =
     judgedSurcharge && sellingStd
       ? {
           ...judgedSurcharge,
@@ -191,6 +205,8 @@ export function judgeMixedUseMultiHouseSurcharge(args: MixedSurchargeJudgeArgs) 
           warnings: wholeExceeds ? [...judgedSurcharge.warnings, wholeExceeds] : judgedSurcharge.warnings,
         }
       : judgedSurcharge;
+  const multiHouseSurcharge =
+    withStdBasis && declaredNotices.length > 0 ? { ...withStdBasis, warnings: [...withStdBasis.warnings, ...declaredNotices] } : withStdBasis;
   const sellingStdNotices = [
     ...(multiHouseSurcharge?.exclusionReasons ?? []).filter((x) => sellingStd && isStdPriceReason(x.type)).map((x) => `다주택 중과 배제 — ${x.detail}`),
     ...(wholeExceeds ? [wholeExceeds] : []),

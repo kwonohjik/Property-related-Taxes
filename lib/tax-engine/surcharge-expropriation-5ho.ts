@@ -69,3 +69,8 @@ export const MIXED_EXPROPRIATION_SURCHARGED_NOTICE =
   `수용 감면을 입력한 양도 주택에 다주택 중과를 적용했습니다. ${MIXED_REASON} ` +
   `${MULTI_HOUSE.TAX_INCENTIVE_HOUSE_5_BASIS}는 ${TRANSFER.REDUCTION_PUBLIC_EXPROPRIATION}에 따라 양도소득세가 감면되는 주택을 중과 대상에서 제외하지만, ` +
   "보상이 섞인 주택에 어떻게 적용하는지 직접 다룬 해석은 확인하지 못했습니다 — 해당 여부를 확인하고, 해당하면 양도 주택을 「조특법 감면주택」으로 선언하세요(확인 필요).";
+
+/** 혼합 보상인데 5호 선언으로 중과를 뺀 결과의 고지(SR1225-142). */
+export const MIXED_EXPROPRIATION_DECLARED_NOTICE =
+  `양도 주택을 「조특법 감면주택」으로 선언해 다주택 중과에서 뺐습니다. ${MIXED_REASON} ` +
+  `보상이 섞인 주택에 ${MULTI_HOUSE.TAX_INCENTIVE_HOUSE_5_BASIS}를 어떻게 적용하는지 직접 다룬 해석은 확인하지 못했습니다 — 해당하지 않으면 선언을 끄세요(확인 필요).`;

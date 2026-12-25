@@ -36,7 +36,7 @@ import { waivesTempTwoHousePairOneYearGap } from "./transfer-tax-exemption-requi
 import type { SurchargeExclusionByReduction } from "./transfer-reductions/income-deduction-router";
 import { translateRedevAptForHousingJudgment } from "./one-house/redev-apt-judgment-input";
 import { redevSurchargeDates } from "./one-house/redev-apt-judgment-input";
-import { selfDeclaredReductionHouseNotice } from "./surcharge-self-declared-reduction-notice";
+import { selfDeclaredReductionHouseNotices } from "./surcharge-self-declared-reduction-notice";
 import { assembleSurchargeHouseSet } from "./transfer-tax-surcharge-house-set";
 import { closeNonResidentSellingRental3ho } from "./surcharge-non-resident";
 import { withNonResidentSurchargeNotices } from "./surcharge-non-resident";
@@ -270,9 +270,9 @@ export function runMultiHouseSurchargeStep(
       steps.push(buildNew994Para5Step(para5));
       multiHouseSurchargeResult = withNew994Para5(multiHouseSurchargeResult, para5, surchargeExclusionByReduction.excluded);
     }
-    // US-19 — 5호 자기 선언이 중과를 뺐는데 입력한 §98 계열 감면은 엔진이 부적격으로 판정했다(다른 조문 근거가 있을 때만 유효 — 고지만)
-    const declaredNotice = selfDeclaredReductionHouseNotice(houses, sellingId, workingInput.reductions, surchargeExclusionByReduction, multiHouseSurchargeResult);
-    if (declaredNotice) multiHouseSurchargeResult = { ...multiHouseSurchargeResult, warnings: [...(multiHouseSurchargeResult.warnings ?? []), declaredNotice] };
+    // US-19 · SR1225-142 · SR1225-128 — 5호 자기 선언이 중과를 뺐는데 입력한 §98 계열·§77 감면은 엔진이 부적격으로 판정했거나, §77이 5호에 들어오기 전 양도다(고지만)
+    const declaredNotices = selfDeclaredReductionHouseNotices(houses, sellingId, workingInput.transferDate, workingInput.reductions, surchargeExclusionByReduction, multiHouseSurchargeResult);
+    if (declaredNotices.length > 0) multiHouseSurchargeResult = { ...multiHouseSurchargeResult, warnings: [...(multiHouseSurchargeResult.warnings ?? []), ...declaredNotices] };
     // 근거는 세대 구성(산입 조합원입주권·분양권 유무)에 맞춘다 — NH-82
     //   MHS2612-MS-25 — 비거주자라 §98 자동 표지를 닫았으면(사용자 5호 선언이 없을 때) 그 배제는 적용하지 않았으므로 단계도 싣지 않는다.
     const closedAuto98 =
