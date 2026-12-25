@@ -117,6 +117,8 @@ describe("MU-3 1세대1주택 표2 유지", () => {
     const s = single({ ...over, reductions: [R982] }, 4_000_000_001);
     expect(s.housingPart).toEqual(single(over, 4_000_000_001).housingPart);
     expect(s.total.reductionDetails!.unsold982Detail!.lthd982Echo!.outcome).toBe("one_house_table2_kept");
+    // 공제액이 그대로라 적용 범위 고지가 없다 — 함께 양도 §155⑳ 카드의 「반영되지 않았습니다」와 부딪치지 않는다
+    expect(s.warnings.some((w) => w.includes(SCOPE))).toBe(false);
   });
 });
 
@@ -200,6 +202,7 @@ describe("MU-6 화면 경로", () => {
     const text = render(<MixedUseResultCard breakdown={b} formData={f} />).container.textContent!.replace(/\s+/g, " ");
     expect(text).toContain("토지 표2 보유기간별 40.00% · 건물 표2 보유기간별 40.00%");
     expect(text).toContain("(조특법 §98의2①1호 특례)");
+    expect(text).toContain("미적용 (전액 과세 + 주택분 조특법 §98의2 표2 보유기간별 공제)");
     expect(text).toContain("특칙 적용 — 장특 표2 보유기간별 공제율·기본세율");
     const res = mixedUseToFilingResult(b);
     const items = buildStatementItems(res, f, f.assets[0], undefined, undefined);

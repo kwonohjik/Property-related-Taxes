@@ -76,7 +76,7 @@ export function applyMixedUnsold982(args: {
     return {
       housingPart,
       detail: withUnsold982LthdEcho(detail, { outcome: "one_house_table2_kept", ...holding, appliedDeduction: housingPart.longTermDeductionAmount }),
-      notices: [HOUSING_ONLY_NOTICE],
+      notices: [], // 공제액이 바뀌지 않아 적용 범위 고지를 붙이지 않는다(§155⑳ 카드의 「미반영」 고지와 부딪친다). 유지 사유는 감면 카드가 적는다.
     };
   }
   return {
