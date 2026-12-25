@@ -54,6 +54,7 @@ export {
 export {
   evaluateFarmingEligibility,
   evaluateFarmingEligibilityForHeir,
+  evaluateFarmingForDeduction,
   deriveQualifiedHeirIds,
   resolveEffectiveQualifiedHeirIds,
   calcFarmingDeduction,
@@ -485,6 +486,7 @@ export function calcInheritanceDeductions(
     taxableEstateValue,
     priorGiftToHeirTotal,
     limitParams,
+    input.deathDate, // §24 단서(과세가액 5억원)는 2016.1.1. 이후 개시분
   );
   const { limitedDeduction, ceiling, wasCapped, ceilingDetail } = limitResult;
 

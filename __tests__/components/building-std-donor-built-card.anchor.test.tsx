@@ -99,17 +99,15 @@ describe("PR-2 증여자 취득 당시 구분 칸 · 증축 대조 (계획서 do
       notice: count('[data-testid="donor-built-building-sec164-9-1-excluded"]'),
       comp: count('[data-field="compensationPerSqm"]'),
       building: count('[data-field="buildingStandardPriceAtTransfer"]'),
-      text: container.querySelector('[data-testid="donor-built-building-sec164-9-1-excluded"]')?.textContent ?? "",
     };
   };
   it("영 §164⑨1호 공익수용 · 자산 수준 환산 꺼짐(이월과세 화면 경로) — 보상 칸 0 · 고지 0 · 구분 칸 1 · 두 칸 각 1 (수정 전 고지 1 · 구분 칸 0)", () => {
     const c = exprCard({});
     expect([c.comp, c.notice, c.acq, c.building]).toEqual([0, 0, 1, 1]);
   });
-  it("대조 — 자산 수준 환산 잔재로 1호가 실제로 닿으면 보상 칸 1 · 고지 1 · 구분 칸 0 · 두 칸은 판매 블록", () => {
+  it("자산 수준 환산 잔재로 1호가 실제로 닿아도 건물분 경로 — 보상 칸 1 · 고지 0 · 구분 칸 1 · 두 칸 각 1 (V-16 Q-2 a · 종전 고지 1 · 구분 칸 0)", () => {
     const c = exprCard({ useEstimatedAcquisition: true });
-    expect([c.comp, c.notice, c.acq, c.building]).toEqual([1, 1, 0, 1]);
-    expect(c.text).toContain("확인 필요");
+    expect([c.comp, c.notice, c.acq, c.building]).toEqual([1, 0, 1, 1]);
   });
 });
 

@@ -1,0 +1,15 @@
+import { go, base, money, dump, W } from "./_h";
+import { it } from "vitest";
+const sp = { id: "w", relation: "spouse", name: "처", birthDate: "1940-05-05" };
+const son = { id: "s", relation: "child", name: "자녀", birthDate: "1968-05-05" };
+it("L 구 §24 — 1997~1998(증여재산가액 전액) · 1999~2000(배우자 증여만 공제 차감) · 2001~(모든 공제 차감)", async () => {
+  for (const [who, rel] of [["s", "자녀"], ["w", "배우자"]] as const)
+    for (const death of ["1998-06-01", "1999-06-01", "2000-12-31", "2001-01-01"]) {
+      const gift = who === "s"
+        ? { giftDate: "1997-06-05", isHeir: true, doneeId: "s", giftAmount: 600_000_000, giftTaxPaid: 118_000_000 - 7_000_000 }
+        : { giftDate: "1997-06-05", isHeir: true, doneeId: "w", giftAmount: 600_000_000, giftTaxPaid: 10_000_000 };
+      const x = await go(base({ death, heirs: [sp, son], items: [money("c1", 805_000_000, { w: 505_000_000, s: 300_000_000 })], gifts: [gift] }));
+      dump(`L ${rel} ${death}`, x);
+      if (x.r) console.log("   한도 상세", JSON.stringify(x.r.deductionDetail?.deductionLimitDetail ?? x.r.deductionResult?.deductionLimitDetail ?? Object.keys(x.r)));
+    }
+});

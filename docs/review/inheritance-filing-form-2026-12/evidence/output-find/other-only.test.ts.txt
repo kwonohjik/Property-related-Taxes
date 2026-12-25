@@ -1,0 +1,13 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { callRoute } from "./_cases";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+it("배부표가 없는 상속인 구성", async () => {
+  const mk = (h: any[]) => ({ decedentType: "resident", deathDate: "2026-03-05", estateItems: [{ id: "e", category: "real_estate_land", name: "토지", marketValue: 3e9 }], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: [], heirs: h, deductionInput: { heirs: h, deathDate: "2026-03-05" }, creditInput: { isFiledOnTime: true } });
+  const P = (id: string, relation: string, x: any = {}) => ({ id, relation, name: id, birthDate: "1970-01-01", ...x });
+  for (const [n, h] of Object.entries<any[]>({ "기타(비상속인 기본값)만": [P("o", "other", { isHeir: false })], "기타(상속인 토글)만": [P("o", "other", { isHeir: true })], "수유자만": [P("l", "legatee", { isHeir: false })], "비영리법인만": [P("k", "corporate", { isHeir: false, isForProfit: false })], "영리법인(배분 없음)만": [P("k", "corporate", { isHeir: false, isForProfit: true, shareholders: [] })], "형제만": [P("b", "sibling", { isHeir: true })], "배우자포기+자녀포기": [P("c", "child", { isHeir: false }), P("s", "spouse", { isHeir: false })] })) {
+    const b = mk(h); const { status, json } = await callRoute(b);
+    console.log(n, "⑧", validateInheritanceTaxInput(b as any) ?? "통과", status, "배부표", !!json.result?.heirAllocationResult, "결정세액", json.result?.finalTax, "경고", JSON.stringify(json.result?.warnings ?? json.issues?.slice(0, 1)));
+  }
+});

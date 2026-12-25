@@ -10,6 +10,7 @@ import type {
   GiftDonorRelation,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { CalculationRecord } from "@/lib/storage/types";
+import { farmlandInheritanceExclusionLawRef } from "@/lib/tax-engine/gift-prior-aggregation";
 import { resolveRoundComputedTax } from "@/lib/calc/prior-gift-round-tax";
 import { isAggregatedByLaterOtherParent } from "@/lib/calc/prior-gift-round-tax";
 import { isValidDonor } from "@/lib/calc/prior-gift-lookup-record";
@@ -19,6 +20,7 @@ import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
+import { readFarmlandReduction } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyGrossPriorRound } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import type { LookupResult } from "@/lib/calc/prior-gift-lookup";
@@ -68,6 +70,31 @@ export function roundMarriageBirthDeduction(result: Record<string, unknown>): nu
   return Math.max(0, Math.min(mb, total - rel - reapplied));
 }
 
+const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+
+/**
+ * 이미 추가된 회차 문구 — 감면받은 농지가 있으면 가산할 금액을 덧붙인다(예전에 불러온 행은 전액이 들어 있을 수 있는데 행에는 농지 표시가 없다).
+ * 이때는 고칠 행을 찾을 수 있게 증여일을 앞에 적는다 — 증여세 이력 제목은 저장일이라 제목만으로는 회차를 가릴 수 없다.
+ */
+function addedRoundMessage(
+  title: string,
+  input: Record<string, unknown> | undefined,
+  result: Record<string, unknown> | undefined,
+  deathDate: string,
+): string {
+  const base = "이미 사전증여 목록에 추가된 회차";
+  const aggregationValue = result && readAggregationValue(result);
+  if (!input || !result || aggregationValue === undefined) return base;
+  const farmland = readFarmlandReduction(input, result, aggregationValue);
+  if (!farmland) return base;
+  const lawRef = farmlandInheritanceExclusionLawRef(deathDate);
+  const remaining = aggregationValue - farmland.excludedValue;
+  const head = `${title}(증여일 ${input.giftDate}): ${base}`;
+  return remaining <= 0
+    ? `${head} — 조특법 §71로 증여세를 감면받은 농지입니다(${lawRef}). 감면세액이 추징되지 않았으면 가산하지 않는 이력이니 행을 삭제하세요`
+    : `${head} — 조특법 §71로 증여세를 감면받은 농지가 들어 있습니다(${lawRef}). 가산할 금액은 ${won(remaining)}입니다. 행의 증여재산가액·과세표준·기납부 증여세를 확인하세요`;
+}
+
 // ============================================================
 // PR 1 (2026-05-22) — 상속세 모드 후보 추출 (옵션 B 전수 조회)
 // ============================================================
@@ -81,6 +108,7 @@ export function roundMarriageBirthDeduction(result: Record<string, unknown>): nu
  *   - clientId 격리 미적용 (currentClientId=null → 본인 record만 자연 노출)
  *   - cutoff 기준: 상속개시일 (deathDate) 기준 10년 (실제 cutoff는 isHeir에 따라
  *     5년/10년 결정되지만, 모달은 사용자가 선택 후 수동 매핑이므로 최대 10년 폭으로 검색)
+ *   - 조특법 §71로 감면받은 농지가 든 이력은 전액·일부·혼합 모두 제외(farmland_reduced) — 직접 입력할 금액을 문구에 적는다
  *
  * @param records IndexedDB 에서 로드한 증여세 이력
  * @param deathDate 상속개시일 ISO YYYY-MM-DD
@@ -102,21 +130,21 @@ export function filterInheritancePriorGiftCandidates(
   for (const record of records) {
     if (record.taxType !== "gift") continue;
 
-    if (excludeSet.has(record.id)) {
-      warnings.push({
-        calculationId: record.id,
-        reason: "excluded",
-        message: "이미 사전증여 목록에 추가된 회차",
-      });
-      continue;
-    }
-
     const input = record.inputData as Record<string, unknown> | undefined;
     const rawResult = record.resultData as Record<string, unknown> | undefined;
     const result =
       rawResult && typeof rawResult === "object" && "result" in rawResult
         ? (rawResult.result as Record<string, unknown>)
         : rawResult;
+
+    if (excludeSet.has(record.id)) {
+      warnings.push({
+        calculationId: record.id,
+        reason: "excluded",
+        message: addedRoundMessage(record.title, input, result, deathDate),
+      });
+      continue;
+    }
 
     if (!isValidDonor(input?.donor)) {
       warnings.push({
@@ -185,16 +213,37 @@ export function filterInheritancePriorGiftCandidates(
     // 다른 제외 사유(결과 누락·상속개시일 뒤·옛 특례·10년 초과) 뒤에 판정 — 필터 요약 건수에 어차피 대상이 아닌 이력을 넣지 않는다.
     // 상증법 §13① — 피상속인이 증여한 재산만 가산. 반대편 부모 이력은 근거(이력 관계·주민등록번호상 성별)와 탈출 경로를 적어 제외
     // 동시증여 이력은 주 건 donor로만 판정해 레코드째 빠지므로, 후보 카드의 「동시증여 추가 건은 옮기지 않습니다」 안내를 여기에 옮긴다
+    const simultaneousNote = hasSimultaneousGiftForms(input)
+      ? " 이 이력의 동시증여 추가 건은 옮기지 않습니다 — 피상속인이 증여한 추가 건이 있으면 「직접 입력하기」로 넣으세요."
+      : "";
     if (isOppositeParentOfDecedent(input.donor, decedentGender)) {
       const donorLabel = input.donor === "father" ? "부" : "모";
       const genderLabel = decedentGender === "male" ? "남성" : "여성";
-      const simultaneousNote = hasSimultaneousGiftForms(input)
-        ? " 이 이력의 동시증여 추가 건은 옮기지 않습니다 — 피상속인이 증여한 추가 건이 있으면 「직접 입력하기」로 넣으세요."
-        : "";
       warnings.push({
         calculationId: record.id,
         reason: "not_decedent_parent",
         message: `${record.title}: ${donorLabel} 증여 이력 — 이력의 증여자 관계(${donorLabel})가 피상속인 성별(주민등록번호상 ${genderLabel})과 맞지 않아 제외했습니다. 실제로 피상속인이 증여했다면 「직접 입력하기」로 넣으세요.${simultaneousNote}`,
+      });
+      continue;
+    }
+
+    // 조특법 §71⑥(구 ⑤) — 감면받은 농지는 가산하지 않는다. 아래 제외 사유들은 「직접 입력하세요」·「다시 계산하세요」라고 안내하므로 먼저 판정한다
+    const farmland = readFarmlandReduction(input, result, aggregationValue);
+    if (farmland) {
+      const lawRef = farmlandInheritanceExclusionLawRef(deathDate);
+      const remaining = aggregationValue - farmland.excludedValue;
+      const message =
+        remaining <= 0
+          ? `조특법 §71로 증여세를 감면받은 농지 이력 — 상속세 과세가액에 가산하지 않습니다(${lawRef}). 감면세액이 추징된 농지면 「직접 입력하기」로 넣으세요.`
+          : `조특법 §71로 증여세를 감면받은 농지가 들어 있는 이력 — 감면받은 농지가액 ${won(farmland.excludedValue)}은 상속세 과세가액에 가산하지 않습니다(${lawRef}). ` +
+            `「직접 입력하기」로 증여재산가액 ${won(remaining)}을 넣고, 과세표준과 기납부 증여세도 그 부분에 해당하는 금액을 넣으세요. ` +
+            `감면받은 농지가액 = 농지가액 × 감면세액 ${won(farmland.reductionAmount)} ÷ 농지분 산출세액 ${won(farmland.farmlandComputedTax)}(사전-2024-법규재산-0291). 농지가액은 인수 채무를 뺀 금액입니다. ` +
+            "과세표준·기납부 증여세를 나누는 방법은 상속세에 대해 직접 답한 회신을 찾지 못했습니다 — 확인 필요. " +
+            "감면세액이 추징된 농지면 그 농지가액도 넣으세요.";
+      warnings.push({
+        calculationId: record.id,
+        reason: "farmland_reduced",
+        message: `${record.title}(증여일 ${inputGiftDate}): ${message}${simultaneousNote}`,
       });
       continue;
     }

@@ -1,0 +1,27 @@
+import { it } from "vitest";
+import { body, child, corpCard, plot, route, show } from "./rh";
+// 시료: 자녀 갑 1명, 토지 20억 전부 영리법인 유증. 주주: 갑 30% · 갑의 배우자 25%.
+// 손계산: 과세가액 1,995,000,000(장례비 최소 500만) · §24 한도 0 → 과표 1,995,000,000 → 산출 638,000,000
+//   ⑥ 200,000,000 · (⑤−⑥) 438,000,000 · 갑 131,400,000 · 배우자 109,500,000
+const sh = [
+  { id: "s1", relation: "heir", heirRef: "k", name: "갑", shareRatio: 0.3 },
+  { id: "s2", relation: "heir_spouse", name: "갑의처", shareRatio: 0.25 },
+];
+const mk = (d: string, over = {}) => body(d, [child("k"), corpCard("z", sh)], [plot("L", 2_000_000_000, [["z", 2_000_000_000]])], [], over);
+it("01·02 시기별", async () => {
+  for (const d of ["1999-03-10", "2013-12-31", "2014-01-01", "2014-02-21", "2022-03-10", "2025-12-31", "2026-01-01", "2026-02-27"]) show(d, await route(mk(d)));
+});
+it("01·02 무신고", async () => {
+  for (const d of ["2010-03-10", "2022-03-10"]) show("무신고 " + d, await route(mk(d, { creditInput: { isFiledOnTime: false }, filingPenalty: { filingStatus: "none" } })));
+});
+it("06 후순위 형제 주주", async () => {
+  const sib = { id: "b", relation: "sibling", name: "피상속인의 형", birthDate: "1950-01-01" };
+  const sh6 = [{ id: "s1", relation: "heir", heirRef: "b", name: "피상속인의 형", shareRatio: 0.4 }];
+  show("형제(자녀 있음)", await route(body("2026-08-01", [child("k"), sib, corpCard("z", sh6)], [plot("L", 2_000_000_000, [["z", 2_000_000_000]])])));
+});
+it("08 주주 검증", async () => {
+  const a = [{ id: "s1", relation: "spouse_of_lineal_descendant", name: "", shareRatio: 0.1 }];
+  show("성명 빈칸", await route(body("2026-08-01", [child("k"), corpCard("z", a)], [plot("L", 2_000_000_000, [["z", 2_000_000_000]])])));
+  const b = [{ id: "s1", relation: "heir", heirRef: "k", name: "갑", shareRatio: 0.7 }, { id: "s2", relation: "heir_spouse", name: "처", shareRatio: 0.6 }];
+  show("합 130%", await route(body("2026-08-01", [child("k"), corpCard("z", b)], [plot("L", 2_000_000_000, [["z", 2_000_000_000]])])));
+});

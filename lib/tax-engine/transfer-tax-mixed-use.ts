@@ -709,7 +709,7 @@ function calcMixedUseCore(
   const amendmentDetail = amendment
     ? computeAmendment(amendment, total.transferTax, total.ruralSurtax, total.localBasisDelta, mayHaveFiledWithRelief([{ transferDate, propertyType: "mixed-use-house", filedFrom2027: asset.filedFrom2027 }]))
     : undefined;
-
+  if (amendmentDetail?.latePaymentNotice) warnings.push(amendmentDetail.latePaymentNotice);
   return {
     splitMode: "post-2022",
     ...(necessaryExpenseProviso ? { necessaryExpenseProviso } : {}),

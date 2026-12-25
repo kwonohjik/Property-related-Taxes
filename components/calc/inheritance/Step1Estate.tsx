@@ -63,7 +63,7 @@ export function Step1({ form, set }: { form: FormState; set: FormSet }) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        상속재산을 모두 입력하세요. 주식은 아래 별도 섹션에 입력합니다.
+        상속재산을 모두 입력하세요. 주식은 아래 별도 섹션에 입력합니다. 남은 재산이 없으면 아래 추정상속재산만 입력해도 계산합니다.
       </p>
 
       <CollapsibleEstateGroup

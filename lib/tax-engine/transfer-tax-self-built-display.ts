@@ -11,7 +11,7 @@
  * 계획서: docs/00-pm/self-built-housing-building-base-114-2.plan.md §7.9 · Q-7 · Q-8 · Q-13
  * 영 §164⑨ 특례 문구: docs/00-pm/self-built-housing-164-9-plan.md §5.4 · Q-6 · Q-7
  * 「건물(토지 제외)」 문구(echo `propertyKind: "building"`): docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-1 — 「주택공시가격」 대신 「기준시가」, 고지 머리·해석례 문장만 갈린다.
- *   그 자산은 §164⑨1호 공익수용을 이 축으로 받지 않는다(엔진 `unreachableReason`). 2호 공매·경락은 받으므로 특례 문장에 건물 분기가 있다(리뷰 후속 · 계획서 §14.7).
+ *   그 자산의 §164⑨1호 공익수용은 토지분만 낮춘다(echo `sec164_9.landPerSqm` · V-16) — 2호 공매·경락(합계를 비율로 나눔)과 문장이 갈린다.
  */
 import { TRANSFER } from "./legal-codes";
 import type { SelfBuiltEchoEntry, SelfBuiltHousingPenaltyEcho } from "./types/transfer-self-built-housing.types";
@@ -34,6 +34,9 @@ type Sec164_9Echo = NonNullable<NonNullable<SelfBuiltHousingPenaltyEcho["housing
  * `building` — 「건물(토지 제외)」은 합계 이름이 기준시가(토지분 + 건물분)다.
  */
 export function sec164_9HousingLine(transferHousing: number, sp: Sec164_9Echo, building = false): string {
+  const l = sp.landPerSqm;
+  if (l)
+    return `양도 당시 기준시가의 토지분은 ${sec164_9Law(sp.kind)}에 따라 ㎡당 개별공시지가 ${won(l.standard)}·보상가액 ${won(l.compensation)}·보상산정 기초 기준시가 ${won(l.basis)} 중 가장 작은 ${won(l.chosen)}을 적용한 금액입니다 — 건물분은 줄이지 않습니다.`;
   const std = building ? "기준시가" : "개별주택가격";
   const cand =
     sp.kind === "expropriation"
@@ -75,9 +78,17 @@ const BUILDING_NOTICE: Record<Basis, string> = {
 const noticeEstimatedSec164_9 = (k: "expropriation" | "auction"): string =>
   `${NOTICE_HEAD}환산취득가액을 가산세 기준으로 보아 건물분만 적용했습니다(토지분 제외). 건물분은 주택공시가격을 토지 기준시가와 건물 기준시가의 비율로 나누어 구했고, 양도 당시 주택공시가격은 ${sec164_9Law(k)}에 따른 금액을 같은 비율로 나누었습니다. 일체 주택의 건물분만 기준으로 하는 정면 해석례와 특례 적용 금액을 토지·건물로 나누는 정면 해석례는 확인하지 못했습니다 — 확인 필요.`;
 
-/** 「건물(토지 제외)」 × 환산 × 영 §164⑨2호 — 같은 구조, 「확인 필요」 한 번 */
+/** 건물 고지의 특례 문장 — 1호는 토지분만 낮추고(V-16), 2호는 합계의 차감값을 비율로 나눈다. 증여자 신축 고지도 이 두 조각을 쓴다 */
+export const buildingSec164_9Method = (k: "expropriation" | "auction"): string =>
+  k === "expropriation"
+    ? `양도 당시 기준시가는 ${sec164_9Law(k)}에 따라 토지분만 정하고 건물분은 줄이지 않았습니다`
+    : `양도 당시 기준시가는 ${sec164_9Law(k)}에 따른 금액을 같은 비율로 나누었습니다`;
+export const buildingSec164_9Open = (k: "expropriation" | "auction"): string =>
+  k === "expropriation" ? "토지·건물을 함께 수용한 경우 특례를 토지분에만 적용하는 것" : "특례 적용 금액을 토지·건물로 나누는 것";
+
+/** 「건물(토지 제외)」 × 환산 × 영 §164⑨ — 같은 구조, 「확인 필요」 한 번 */
 const buildingNoticeEstimatedSec164_9 = (k: "expropriation" | "auction"): string =>
-  `${BUILDING_NOTICE_HEAD}환산취득가액을 가산세 기준으로 보아 건물분만 적용했습니다(토지분 제외). 건물분은 기준시가(토지분 + 건물분)를 토지 기준시가와 건물 기준시가의 비율로 나누어 구했고, 양도 당시 기준시가는 ${sec164_9Law(k)}에 따른 금액을 같은 비율로 나누었습니다. 토지와 함께 같은 날 취득한 건물에서 부수토지를 가산세 기준에서 빼는 정면 해석례와 특례 적용 금액을 토지·건물로 나누는 정면 해석례는 확인하지 못했습니다 — 확인 필요.`;
+  `${BUILDING_NOTICE_HEAD}환산취득가액을 가산세 기준으로 보아 건물분만 적용했습니다(토지분 제외). 건물분은 기준시가(토지분 + 건물분)를 토지 기준시가와 건물 기준시가의 비율로 나누어 구했고, ${buildingSec164_9Method(k)}. 토지와 함께 같은 날 취득한 건물에서 부수토지를 가산세 기준에서 빼는 것과 ${buildingSec164_9Open(k)}에 대한 정면 해석례는 확인하지 못했습니다 — 확인 필요.`;
 
 const noticeOf = (basis: Basis, building: boolean, k: "expropriation" | "auction" | undefined): string =>
   k ? (building ? buildingNoticeEstimatedSec164_9(k) : noticeEstimatedSec164_9(k)) : building ? BUILDING_NOTICE[basis] : NOTICE[basis];
@@ -113,7 +124,7 @@ export function selfBuiltPenaltyView(e: SelfBuiltHousingPenaltyEcho | undefined)
       if (sp) lines.push(sec164_9HousingLine(h.transferHousing, sp, true));
       lines.push(`양도 당시 ${total} ${won(h.transferHousing)} = 토지분 ${won(h.transferLand)} + 건물분 ${won(h.transferBuilding)}`);
       lines.push(
-        `건물분 기준시가는 기준시가${sp ? "(특례 적용 금액)" : ""}를 토지 기준시가(소득세법 §99①1호 가목)와 건물 기준시가(같은 호 나목)의 비율로 나눈 값입니다(합계가 토지분 + 건물분과 같으면 건물 기준시가 그대로) — 토지분은 가산세 대상에서 제외합니다 (시행령 §166⑥).`,
+        `건물분 기준시가는 기준시가${sp ? (sp.landPerSqm ? "(양도 당시는 특례 적용 전 금액)" : "(특례 적용 금액)") : ""}를 토지 기준시가(소득세법 §99①1호 가목)와 건물 기준시가(같은 호 나목)의 비율로 나눈 값입니다(합계가 토지분 + 건물분과 같으면 건물 기준시가 그대로) — 토지분은 가산세 대상에서 제외합니다 (시행령 §166⑥).`,
       );
     } else if (f && h) {
       // `× (분자) ÷ (분모)` — 결과뷰는 `FormulaText`가 분수로 그린다(괄호 피연산자 규약, 평문 매체 PDF는 그대로 읽힌다)

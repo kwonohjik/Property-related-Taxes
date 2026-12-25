@@ -664,7 +664,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
 
       {/* 영리법인 전용 — 부표 5 ②③ + 주주 명세 */}
       {isCorporate && heir.isForProfit !== false && (
-        <CorporateHeirFields heir={heir} set={set} allHeirs={allHeirs} />
+        <CorporateHeirFields heir={heir} set={set} allHeirs={allHeirs} deathDate={deathDate} />
       )}
     </div>
   );

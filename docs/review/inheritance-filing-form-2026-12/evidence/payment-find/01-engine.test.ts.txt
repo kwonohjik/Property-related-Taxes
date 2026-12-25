@@ -1,0 +1,86 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { calc, base, land, fin, pay, CHILD, n } from "./lib";
+const D = "2026-03-05";
+const show = (t: string, p: ReturnType<typeof pay>) => {
+  const a = p.assess;
+  console.log(`[${t}] ㊱${n(p.v["㊱"])} ㊲${n(p.v["㊲"])} ㊶${n(p.v["㊶"])} | ㊷${p.b42.display}/${n(p.b42.amount)} ㊸${p.b43.display}/${n(p.b43.amount)} ㊹${p.b44.display}/${n(p.b44.amount)} ㊺${p.b45.display}/${n(p.b45.amount)} | splitBase ${n(p.splitBase)}`);
+  console.log(`   물납: eligible=${a.eligible} 분자 ${n(a.requirement.realEstateSecuritiesValue)} half ${n(a.requirement.halfThreshold)} (>${a.requirement.meetsOverHalf}) 금융 ${n(a.requirement.financialValue)} base ${n(a.estateBase)} L1 ${n(a.limit1)} L2 ${n(a.limit2)} allowed ${n(a.allowedLimit)} 비상장캡 ${n(a.unlistedStockCap)} warn=${a.warnings.length}`);
+};
+
+describe("probe payment", () => {
+  it("S1 기본 — 토지 30억", async () => {
+    const items = [land("t", 3e9)];
+    const r = await calc(base({ estateItems: items }));
+    show("S1 none", pay(r, items, [CHILD], D));
+    show("S1 split", pay(r, items, [CHILD], D, { split: true }));
+    show("S1 inst", pay(r, items, [CHILD], D, { inst: true }));
+    show("S1 pik", pay(r, items, [CHILD], D, { pik: true }));
+    show("S1 inst+pik", pay(r, items, [CHILD], D, { inst: true, pik: true }));
+    show("S1 split+pik 5억", pay(r, items, [CHILD], D, { split: true, pik: true, pikAmt: "500000000" }));
+  });
+
+  it("S4 §73④ 비상장 한도 — 비상장 70억 + 대여금 30억", async () => {
+    const heirs = [CHILD];
+    const items = [
+      { id: "u", category: "unlisted_stock", name: "비상장", marketValue: 7e9, heirAllocations: [{ heirId: "c", amount: 7e9 }] },
+      { id: "rcv", category: "receivable", name: "대여금", marketValue: 3e9, heirAllocations: [{ heirId: "c", amount: 3e9 }] },
+    ];
+    try {
+      const r = await calc(base({ estateItems: items, heirs }));
+      console.log("val", JSON.stringify(r.valuationResults.map((v) => [v.estateItemId, v.valuatedAmount, v.method])));
+      show("S4", pay(r, items, heirs, D, { pik: true }));
+    } catch (e) { console.log("S4 ERR", (e as Error).message); }
+  });
+
+  it("S5 사전증여 부동산", async () => {
+    const heirs = [CHILD];
+    const items = [land("t", 5e8), { id: "x", category: "receivable", name: "대여금", marketValue: 6e8, heirAllocations: [{ heirId: "c", amount: 6e8 }] }];
+    const gift = { giftDate: "2020-05-01", isHeir: true, beneficiaryType: "heir", doneeId: "c", doneeRelation: "lineal_descendant", giftAmount: 1e9, giftTaxPaid: 2.18e8, giftTaxBase: 9.5e8, propertyCategory: "real_estate_land" };
+    try {
+      const r = await calc(base({ estateItems: items, heirs, preGiftsWithin10Years: [gift] }));
+      show("S5", pay(r, items, heirs, D, { pik: true }));
+      console.log("finalTax", n(r.finalTax), "giftToHeir", n(r.priorGiftToHeirTotal));
+    } catch (e) { console.log("S5 ERR", (e as Error).message); }
+  });
+
+  it("S6 거주주택·비상장 부족 판정", async () => {
+    const heirs = [CHILD];
+    const items = (flag: boolean) => [
+      { id: "h", category: "real_estate_apartment", name: "거주주택", marketValue: 4e9, isHeirResidenceProperty: flag || undefined, heirAllocations: [{ heirId: "c", amount: 4e9 }] },
+      { id: "u", category: "unlisted_stock", name: "비상장", marketValue: 4.5e9, heirAllocations: [{ heirId: "c", amount: 4.5e9 }] },
+    ];
+    try {
+      const r = await calc(base({ estateItems: items(true), heirs }));
+      show("S6 거주주택", pay(r, items(true), heirs, D, { pik: true }));
+      const r2 = await calc(base({ estateItems: items(false), heirs }));
+      show("S6 일반주택", pay(r2, items(false), heirs, D, { pik: true }));
+    } catch (e) { console.log("S6 ERR", (e as Error).message); }
+  });
+
+  it("S7 추정상속재산 분모", async () => {
+    const heirs = [CHILD];
+    const items = [land("t", 2e9)];
+    const presumedItems = [{ id: "p", type: "disposal", category: "real_estate", assetCategory: "real_estate", amount: 3e9 }];
+    try {
+      const r = await calc(base({ estateItems: items, heirs, presumedItems }));
+      console.log("presumed", JSON.stringify(r.presumedInheritanceDetail)?.slice(0, 400));
+      show("S7", pay(r, items, heirs, D, { pik: true }));
+    } catch (e) { console.log("S7 ERR", (e as Error).message); }
+  });
+
+  it("S8 수동 금융채무", async () => {
+    const heirs = [CHILD];
+    const items = [land("t", 3e9), fin("d", 6e8)];
+    const debtItems = [{ id: "b", category: "financial", name: "은행 신용대출", amount: 5e8, isFinancialDebtForDeduction: true, heirAllocations: [{ heirId: "c", amount: 5e8 }] }];
+    try {
+      const r = await calc(base({ estateItems: items, heirs, debtItems }));
+      show("S8 수동채무", pay(r, items, heirs, D, { pik: true }));
+      console.log("collateral", JSON.stringify(r.collateralDebtDetail ?? null), "순금융", JSON.stringify(r.deductionDetail && Object.fromEntries(Object.entries(r.deductionDetail).filter(([k]) => /inan/.test(k)))).slice(0, 700));
+    } catch (e) { console.log("S8 ERR", (e as Error).message); }
+  });
+});

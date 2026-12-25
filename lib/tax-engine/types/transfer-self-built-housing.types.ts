@@ -69,8 +69,10 @@ export interface SelfBuiltHousingPenaltyEcho {
       kind: "expropriation" | "auction";
       /** 특례 전 양도 당시 주택공시가격 H_T */
       standardHousing: number;
-      /** 1호 compensation·basis / 2호 auction — 비교한 후보 */
+      /** 1호 compensation·basis / 2호 auction — 비교한 후보(총액). 「건물(토지 제외)」 1호는 비어 있고 `landPerSqm` 이 대신한다 */
       candidates: { compensation?: number; basis?: number; auction?: number };
+      /** 「건물(토지 제외)」 × 1호 — 토지분만 낮추는 ㎡당 후보와 적용값(원/㎡). 건물분은 줄이지 않는다(V-16) */
+      landPerSqm?: { standard: number; compensation: number; basis: number; chosen: number };
     };
   };
   /** 환산 — base = multiplicand × numerator ÷ denominator */

@@ -1,0 +1,36 @@
+import { it, vi, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { useState } from "react";
+vi.mock("@/lib/storage/calculation-repository", () => ({ calculationRepository: { list: async () => [] } }));
+import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
+import { A, B, EOK, inhInput, run } from "./h";
+afterEach(cleanup);
+let cur: any[] = [];
+function H({ initial, heirs = [A, B] }: any) { const [g, s] = useState<any[]>(initial); cur = g; return <PriorGiftInput gifts={g} onChange={(x) => { cur = x; s(x); }} mode="inheritance" heirs={heirs} currentDeathDate="2025-06-01" />; }
+const open = async (i = 0) => { fireEvent.click(screen.getByTestId(`prior-gift-table-row-${i}`)); return (await screen.findByTestId("prior-gift-edit-dialog")) as HTMLElement; };
+const row = (p: any): any => ({ giftDate: "2020-03-01", isHeir: true, doneeId: "a", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: 1 * EOK, giftTaxPaid: 5_000_000, priorGiftTaxSource: "auto", ...p });
+it("Z. 과세표준 0 직접 입력", async () => {
+  render(<H initial={[row({})]} />); const d = await open();
+  fireEvent.click(within(d).getByText("직접 입력 (그 회차 과세표준)"));
+  fireEvent.change(within(d).getByLabelText(/증여 과세표준/), { target: { value: "0" } });
+  console.log(JSON.stringify(cur[0]), "⑧", validateInheritanceTaxInput(inhInput(cur, { heirs: [A, B] })));
+});
+it("S. 1996 배우자 5억(결혼 20년)", () => {
+  const H70: any = { ...A, birthDate: "1970-01-01", residentNumber: "7001011234567" };
+  const SP: any = { id: "s", name: "배우자", relation: "spouse", residentNumber: "5001012234567", birthDate: "1950-01-01" };
+  const o = { heirs: [H70, SP], death: "2001-05-01" };
+  const g = row({ giftDate: "1996-06-01", doneeId: "s", doneeRelation: "spouse", giftAmount: 5 * EOK, giftTaxPaid: 0 });
+  console.log("자동 0", JSON.stringify(run([g], o).s));
+  console.log("세액만 110,500,000", JSON.stringify(run([{ ...g, giftTaxPaid: 110_500_000 }], o).s));
+  console.log("과표 3.5억 + 세액", JSON.stringify(run([{ ...g, giftTaxPaid: 110_500_000, giftTaxBase: 350_000_000, priorGiftTaxBaseInputMode: "manual" }], o).s));
+});
+it("K. 비친족 900만+10억 화면", async () => {
+  const N = (d: string, v: number) => ({ giftDate: d, giftAmount: v, giftTaxPaid: 0, isHeir: false, beneficiaryType: "legatee", doneeRelation: "none", manualDoneeName: "지인", priorGiftTaxSource: "auto" });
+  render(<H initial={[{ ...N("2021-03-01", 9_000_000), giftTaxPaid: 900_000 }, N("2022-03-01", 0)]} />); const d = await open(1);
+  fireEvent.change(within(d).getByLabelText(/증여재산가액/), { target: { value: "1,000,000,000" } });
+  const inp = inhInput(cur, { heirs: [A, B] });
+  console.log(JSON.stringify(cur.map((g) => [g.giftDate, g.giftAmount, g.giftTaxPaid])), "⑧", validateInheritanceTaxInput(inp), "⑫", inheritanceTaxInputSchema.safeParse(inp).success);
+  console.log("화면", JSON.stringify(run(cur, { heirs: [A, B] }).s.결정), "기대", run([cur[0], { ...cur[1], giftTaxPaid: 240_000_000 }], { heirs: [A, B] }).s.결정);
+});

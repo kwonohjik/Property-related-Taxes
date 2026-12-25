@@ -1,0 +1,52 @@
+import { describe, it, vi, afterEach } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { calc, base, land, pay, CHILD, n } from "./lib";
+import { InheritanceTaxResultView } from "@/components/calc/results/InheritanceTaxResultView";
+import { validateInheritanceSplitPaymentForResult } from "@/lib/calc/inheritance-validate";
+import { inheritanceForm9TotalPayable, bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
+afterEach(cleanup);
+const al = (v: number) => [{ heirId: "c", amount: v }];
+const unl = (v: number) => ({ id: "u", category: "unlisted_stock", name: "비상장", heirAllocations: al(v), unlistedStockData: { totalShares: 100_000, ownedShares: 100_000, weightedNetIncome: v * 0.1, netAssetValue: v, capitalizationRate: 0.1 } });
+const rcv = (v: number) => ({ id: "rcv", category: "receivable", name: "대여금", receivableMode: "simple", receivablePrincipal: v, heirAllocations: al(v) });
+const SH = [{ id: "c", relation: "heir", heirRef: "c", name: "자녀", shareRatio: 0.4 }, { id: "g", relation: "lineal_descendant_of_heir", name: "손자", shareRatio: 0.3 }];
+const CORP = { id: "corp", relation: "corporate", name: "법인", isHeir: false, isForProfit: true, shareholders: SH };
+async function view(t: string, D: string, items: unknown[], heirs: unknown[], over: Record<string, unknown>, props: object) {
+  try {
+    const r = await calc(base({ deathDate: D, estateItems: items, heirs, deductionInput: { heirs, deathDate: D }, ...over }));
+    const { container, unmount } = render(<InheritanceTaxResultView result={r} onReset={() => {}} onBack={() => {}} heirs={heirs as never} estateItems={items as never} deathDate={D} {...props} />);
+    const tx = (id: string) => { const e = screen.queryByTestId(id); return e ? (e.textContent ?? "").replace(/\s+/g, " ") : "(없음)"; };
+    console.log(`\n### ${t} 결정세액 ${n(r.finalTax)}`);
+    console.log("  ", ["㊶", "㊷", "㊸", "㊹", "㊺"].map((c) => tx(`ff9-${c}`)).join(" | "));
+    console.log("   주석:", tx("ff9-filing-annotations").slice(0, 220));
+    console.log("   물납 카드 허용한도:", tx("payment-in-kind-allowed-limit"));
+    const all = (container.textContent ?? "").replace(/\s+/g, " ");
+    const i = all.lastIndexOf("물납 안내 (상증법 §73)");
+    if (i >= 0) console.log("   물납 카드:", all.slice(i, i + 900));
+    console.log("   연부연납 카드:", tx("installment-schedule-card").slice(150, 420));
+    unmount();
+    return r;
+  } catch (e) { console.log(t, "ERR", (e as Error).message); }
+}
+describe("more", () => {
+  it("§73④ 화면", async () => { await view("비상장70+대여금30", "2026-03-05", [unl(7e9), rcv(3e9)], [CHILD], {}, { paymentInKindEnabled: true }); });
+  it("추정상속재산 화면", async () => { await view("토지20+추정", "2026-03-05", [land("t", 2e9)], [CHILD], { presumedItems: [{ id: "p", category: "deposit", amountWithin1Y: 3e9, amountWithin2Y: 3e9, verifiedUseAmount: 0 }] }, { paymentInKindEnabled: true }); });
+  it("휴일 신고기한", async () => { await view("2025-08-20 개시", "2025-08-20", [land("t", 3e9)], [CHILD], {}, { installmentEnabled: true, installmentYears: "5" }); });
+  it("㊱ ⑧ 차단", async () => {
+    const heirs = [CHILD, CORP];
+    const items = [land("own", 1e9), land("corpLand", 1e9, "corp")];
+    const r = await calc(base({ estateItems: items, heirs, deductionInput: { heirs, deathDate: "2026-03-05", legateeAmountNonHeir: 1e9 } }));
+    const form = { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "140000000", deathDate: "2026-03-05", paymentInKindEnabled: false, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "" };
+    console.log("㊱", n(bequestCorporateExemptedPayable(r)), "㊶", n(inheritanceForm9TotalPayable(r)), "50%", n(Math.floor(inheritanceForm9TotalPayable(r) / 2)));
+    console.log("⑧:", validateInheritanceSplitPaymentForResult(r, form as never, items as never));
+    // 결정세액 0 · ㊱만
+    const it2 = [land("corpLand", 5e8, "corp")];
+    const r2 = await calc(base({ estateItems: it2, heirs, deductionInput: { heirs, deathDate: "2026-03-05", legateeAmountNonHeir: 5e8 } }));
+    const p2 = pay(r2, it2, heirs, "2026-03-05", { split: true });
+    console.log("법인 유증 5억만: 결정세액", n(r2.finalTax), "㊱", n(p2.v["㊱"]), "㊶", n(p2.v["㊶"]), "㊹", p2.b44.display, n(p2.b44.amount));
+  });
+});

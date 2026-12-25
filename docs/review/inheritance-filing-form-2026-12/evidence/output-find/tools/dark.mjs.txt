@@ -1,0 +1,7 @@
+import { chromium } from "@playwright/test"; import path from "node:path";
+const b = await chromium.launch(); const p = await b.newPage(); await p.goto("file://" + path.resolve(process.argv[2], "B-9호만.html"));
+const col = () => p.evaluate(() => [...document.querySelectorAll("[data-print-id=filing-form-9] *")].map((x) => { const s = getComputedStyle(x); return s.color + s.backgroundColor + s.borderTopColor; }).join("|"));
+const L = await col(); await p.evaluate(() => document.documentElement.classList.add("dark")); const D = await col(); await p.emulateMedia({ media: "print" }); const DP = await col(); await p.evaluate(() => document.documentElement.classList.remove("dark")); const LP = await col();
+console.log("화면 다크≠라이트", L !== D, "인쇄 다크=라이트", DP === LP);
+const btn = await p.evaluate(() => [...document.querySelectorAll("[data-print-id=filing-form-9] button")].map((x) => [x.textContent, getComputedStyle(x).display])); console.log(JSON.stringify(btn));
+await b.close();

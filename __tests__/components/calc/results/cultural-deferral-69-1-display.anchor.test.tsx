@@ -53,7 +53,8 @@ const heritage: EstateItem = {
 } as EstateItem;
 const mk = (items: EstateItem[], deathDate = "2026-06-01") => ({
   decedentType: "resident", deathDate, estateItems: items, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
-  preGiftsWithin10Years: [], heirs: HEIRS, deductionInput: { heirs: HEIRS, deathDate }, creditInput: { isFiledOnTime: true },
+  // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 자동 계산이 아니다
+  preGiftsWithin10Years: [], heirs: HEIRS, deductionInput: { heirs: HEIRS, spouseActualAmount: 3_000_000_000, deathDate }, creditInput: { isFiledOnTime: true },
 }) as InheritanceTaxInput;
 
 describe("상속인별 집계표 — 징수유예 행·⑭ 라벨·고지", () => {

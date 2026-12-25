@@ -1,0 +1,18 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { viaRoute, invariants, SP, kid, DIL, GC, LEG, CORP, type C, type R } from "./harness";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+const H: Record<string, Heir> = { sp: SP, dil: DIL, gc: GC, leg: LEG, corp: CORP, c1: kid(1), c2: kid(2), c3: kid(3) };
+const K = ["taxableValueShare", "directTaxBaseShare", "indirectTaxBaseShare", "computedTaxShare", "generationSkipSurcharge", "priorGiftCredit", "priorGiftSpecialCredit", "priorGiftOverflowShare", "otherCreditShare", "preFilingCreditTax", "filingCredit", "finalTax"];
+export function dump(r: R, heirs: Heir[]) {
+  const c = r.creditDetail!, a = r.heirAllocationResult!;
+  console.log(`과세가액 ${r.taxableEstateValue} 공제 ${r.totalDeduction} 과표 ${r.taxBase} 산출 ${r.computedTax} 할증 ${r.generationSkipSurcharge} 법인 ${r.corporateExemption?.amount ?? 0} §28 ${c.giftTaxCredit} 특례 ${c.specialTreatmentCredit} §29 ${c.foreignTaxCredit} §30 ${c.shortTermReinheritCredit} §69 ${c.filingCredit}(base ${c.filingCreditBase}) 결정 ${r.finalTax}`);
+  console.log(`배부대상 ${a.distributableTax} 가목 ${a.indirectNumerator} 나목 ${a.indirectDistributionBase} 2호 ${a.computedTaxShareDenominator} 재배부 ${a.otherCreditRedistributed} 미배부 ${a.otherCreditUnallocated} 상한깎기 ${a.corporateBequestOverflowCapped}`);
+  for (const h of Object.values(a.perHeir)) console.log(`  ${h.heirId} payer=${h.isTaxPayer} ` + K.filter((k) => (h as never)[k]).map((k) => `${k}=${(h as never)[k]}`).join(" "));
+  console.log("  inv", invariants(r).join(" | ")); console.log("  warn", r.warnings.filter((w) => /배부|상속인별|음수/.test(w)));
+  console.log("  notices", buildAllocationNotices(buildSummaryTable(r, heirs), r.finalTax).map((n) => n.key));
+}
+const cases = JSON.parse(process.env.CASES ?? "[]") as (Omit<C, "heirs"> & { heirs: string[] })[];
+describe("detail", () => { it("dump", async () => { for (const c of cases) { const heirs = c.heirs.map((x) => H[x]); const { r, err } = await viaRoute({ ...c, heirs }); console.log("=====", JSON.stringify(c).slice(0, 900)); if (err) console.log(err); else dump(r!, heirs); } }); });

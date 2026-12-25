@@ -1,0 +1,75 @@
+import "./_m";
+import { it } from "vitest";
+import { go, base, money, W } from "./_r";
+
+const son = { id: "s", relation: "child", name: "아들", birthDate: "1968-05-05" };
+const dau = { id: "d", relation: "child", name: "딸", birthDate: "1971-05-05" };
+const gk = { id: "g", relation: "legatee", name: "손녀", birthDate: "1999-02-02", isHeir: false, isGenerationSkipBeneficiary: true };
+const corp = { id: "co", relation: "corporate", name: "㈜갑", isForProfit: true, isHeir: false };
+const dil = { id: "il", relation: "other", name: "사위", isHeir: false, birthDate: "1970-01-01" };
+
+it("F01 §30③ 한도 × 영리법인 사전증여", async () => {
+  const ST = { shortTermReinheritPriorDeathDate: "2025-02-01", shortTermReinheritTaxPaid: 3_000_000_000, shortTermReinheritAssets: [{ name: "토지", priorValue: 2_500_000_000 }], shortTermReinheritPriorEstateValue: 5_000_000_000 };
+  const items = [money("c1", 2_500_000_000, { s: 1_800_000_000, g: 700_000_000 })];
+  const gCorp = { giftDate: "2022-09-01", isHeir: false, beneficiaryType: "corporate", doneeId: "co", giftAmount: 400_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 70_000_000 };
+  for (const death of ["2025-08-20", "2019-08-20"]) {
+    const st = death < "2020" ? { ...ST, shortTermReinheritPriorDeathDate: "2019-02-01", shortTermReinheritPriorTaxEquivalent: 0 } : ST;
+    const g = death < "2020" ? { ...gCorp, giftDate: "2017-09-01" } : gCorp;
+    const a = await go(`F01 ${death} 법인증여+§30`, base({ death, heirs: [son, gk, corp], items, gifts: [g], credit: st }));
+    const b = await go(`F01 ${death} 법인증여, §30 없음`, base({ death, heirs: [son, gk, corp], items, gifts: [g] }));
+    const c = await go(`F01 ${death} 법인증여+§30, 할증 없음`, base({ death, heirs: [son, { ...gk, isGenerationSkipBeneficiary: undefined, legateeKinship: "none" }, corp], items, gifts: [g], credit: st }));
+    if (a.r) {
+      const r = a.r; const exp = r.computedTax - (r.corporateExemption?.priorGiftCreditAmount ?? 0) - r.creditDetail.giftTaxCredit - r.creditDetail.foreignTaxCredit;
+      console.log(`   기대 한도(산출−법인§28−§28−§29)=${W(exp)} 엔진 한도=${W(r.creditDetail.shortTermReinheritDetail?.limit)} 경고: ${(r.warnings ?? []).join(" / ").slice(0, 800)}`);
+      console.log("   breakdown:", JSON.stringify((r.corporateExemption?.breakdown ?? []).map((x: any) => [x.label, x.amount, x.lawRef])));
+    }
+    void b; void c;
+  }
+  // 대조: 사위에게 같은 세액의 증여
+  const gIl = { giftDate: "2022-09-01", isHeir: false, beneficiaryType: "legatee", doneeId: "il", doneeRelation: "other_relative", giftAmount: 410_000_000, giftTaxPaid: 70_000_000 };
+  await go("F01 대조 사위 증여+§30", base({ death: "2025-08-20", heirs: [son, gk, dil], items, gifts: [gIl], credit: ST }));
+});
+
+it("F02 비거주자 §29", async () => {
+  const items = [money("c1", 2_600_000_000)];
+  for (const resident of [true, false]) {
+    const x = await go(`F02 ${resident ? "거주자" : "비거주자"} 외국납부 2억·국외과표 5억`, base({ death: "2024-11-05", resident, heirs: [son, dau], items, credit: { foreignTaxPaid: 200_000_000, foreignInheritanceTaxBase: 500_000_000 } }));
+    if (x.r) console.log("   경고:", JSON.stringify(x.r.warnings), "| §29 breakdown:", JSON.stringify((x.r.breakdown ?? []).filter((b: any) => /외국|국외/.test(b.label)).map((b: any) => [b.label, b.amount, b.note])));
+  }
+  await go("F02 비거주자 §29 없음", base({ death: "2024-11-05", resident: false, heirs: [son, dau], items }));
+});
+
+it("F03 국외 과표 > 국내 과표 + 할증", async () => {
+  const items = [money("c1", 3_000_000_000, { s: 2_000_000_000, g: 1_000_000_000 })];
+  for (const fb of [2_000_000_000, 2_495_000_000, 2_600_000_000, 4_000_000_000]) {
+    await go(`F03 외국납부 15억·국외과표 ${W(fb)}`, base({ death: "2024-11-05", heirs: [son, gk], items, credit: { foreignTaxPaid: 1_500_000_000, foreignInheritanceTaxBase: fb } }));
+  }
+  await go("F03 대조 §30만(한도초과)", base({ death: "2024-11-05", heirs: [son, gk], items, credit: { shortTermReinheritPriorDeathDate: "2024-06-01", shortTermReinheritTaxPaid: 3_000_000_000, shortTermReinheritAssets: [{ name: "x", priorValue: 4_000_000_000 }], shortTermReinheritPriorEstateValue: 4_000_000_000 } }));
+  // 할증 없는 경우 국외과표 > 국내과표
+  await go("F03 할증 없음 국외과표 40억", base({ death: "2024-11-05", heirs: [son, dau], items: [money("c1", 3_000_000_000)], credit: { foreignTaxPaid: 1_500_000_000, foreignInheritanceTaxBase: 4_000_000_000 } }));
+});
+
+it("F04 특례 증여세 > 산출세액 + 할증", async () => {
+  const sp = { id: "w", relation: "spouse", name: "배우자", birthDate: "1950-01-01" };
+  const gS = { giftDate: "2021-03-02", isHeir: true, doneeId: "s", giftAmount: 800_000_000, giftTaxPaid: 30_000_000, specialTreatmentType: "startup" };
+  for (const cashAmt of [300_000_000, 250_000_000]) {
+    const x = await go(`F04 현금 ${W(cashAmt)} 손녀 전부 + 창업자금 8억(세액 3천만)`, base({ death: "2025-05-06", heirs: [sp, son, gk], items: [money("c1", cashAmt, { g: cashAmt })], gifts: [gS] }));
+    if (x.r) console.log("   비환급:", W(x.r.creditDetail.specialTreatmentNonRefundable), "경고:", (x.r.warnings ?? []).join(" / ").slice(0, 500));
+  }
+});
+
+it("F06 음수 §29", async () => {
+  const g = (date: string, paid: number, amt = 300_000_000) => ({ giftDate: date, isHeir: true, doneeId: "s", giftAmount: amt, giftTaxPaid: paid });
+  const cases: [string, any][] = [
+    ["비거주 2010 현금0.8억 증여3억(세4천만)", base({ death: "2010-04-01", resident: false, heirs: [son, dau], items: [money("c1", 80_000_000)], gifts: [g("2008-04-01", 40_000_000)] })],
+    ["거주 2010 현금0.8억 증여3억(세4천만)", base({ death: "2010-04-01", heirs: [son, dau], items: [money("c1", 80_000_000)], gifts: [g("2008-04-01", 40_000_000)] })],
+    ["비거주 2020 현금0.8억 증여3억(세4천만)", base({ death: "2020-04-01", resident: false, heirs: [son, dau], items: [money("c1", 80_000_000)], gifts: [g("2018-04-01", 40_000_000)] })],
+    ["비거주 2020 현금3억 증여6억(세1.2억)", base({ death: "2020-04-01", resident: false, heirs: [son, dau], items: [money("c1", 300_000_000)], gifts: [g("2018-04-01", 120_000_000, 600_000_000)] })],
+    ["거주 2020 현금1억 증여12억(세3억)", base({ death: "2020-04-01", heirs: [son, dau], items: [money("c1", 100_000_000)], gifts: [g("2018-04-01", 300_000_000, 1_200_000_000)] })],
+    ["거주 2020 현금1억(딸 전부) 증여12억(세3억)", base({ death: "2020-04-01", heirs: [son, dau], items: [money("c1", 100_000_000, { d: 100_000_000 })], gifts: [g("2018-04-01", 300_000_000, 1_200_000_000)] })],
+  ];
+  for (const [t, i] of cases) {
+    const x = await go(`F06 ${t}`, i);
+    if (x.r) console.log("   foreignCreditDetail:", JSON.stringify(x.r.creditDetail.foreignCreditDetail), "totalCredit", W(x.r.totalTaxCredit));
+  }
+});

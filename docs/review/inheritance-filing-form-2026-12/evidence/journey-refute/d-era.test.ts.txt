@@ -1,0 +1,28 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+const heirs = [{ id: "w", relation: "spouse", name: "정아내", birthDate: "1940-03-03" }, { id: "s", relation: "child", name: "한아들", birthDate: "1965-02-02" }];
+// 내 기대 세율표 — 1999.1.1. 시행 제26조(MCP 조회)와 현행 서식 작성방법 10
+const oldTax = (b: number) => b <= 1e8 ? b * 0.1 : b <= 5e8 ? 1e7 + (b - 1e8) * 0.2 : b <= 1e9 ? 9e7 + (b - 5e8) * 0.3 : b <= 5e9 ? 2.4e8 + (b - 1e9) * 0.4 : 18.4e8 + (b - 5e9) * 0.45;
+const newTax = (b: number) => b <= 1e8 ? b * 0.1 : b <= 5e8 ? b * 0.2 - 1e7 : b <= 1e9 ? b * 0.3 - 6e7 : b <= 3e9 ? b * 0.4 - 1.6e8 : b * 0.5 - 4.6e8;
+async function go(deathDate: string, amount: number, decedentType = "resident") {
+  const body = { decedentType, deathDate, estateItems: [{ id: "e", category: "real_estate_land", name: "대지", marketValue: amount }], preGiftsWithin10Years: [], heirs, deductionInput: { heirs }, creditInput: { isFiledOnTime: true } };
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) return { deathDate, amount, status: res.status, msg: JSON.stringify(json).slice(0, 160) };
+  const d = buildFilingForm9Data(json.result, heirs as never, deathDate);
+  const v = d.values; const b = v["㉑"];
+  const exp = Math.floor(deathDate < "2000-01-01" ? oldTax(b) : newTax(b));
+  const eq = v["㉑"] === Math.max(0, v["⑱"] - v["⑲"] - v["⑳"]) && v["㉕"] === v["㉓"] + v["㉔"] && v["㉕"] - v["㉘"] === json.result.finalTax && v["㊶"] === v["㊲"] - v["㊳"] + v["㊴"] + v["㊵"];
+  return { deathDate, type: decedentType, "⑱": v["⑱"], "⑲": v["⑲"], "㉑": b, "㉒": v["㉒"], "㉓": v["㉓"], 기대산출: exp, 세율일치: exp === v["㉓"], 등식: eq, "㉞": v["㉞"], "㊶": v["㊶"], 기한: d.filingDueDate, 분납기한: d.installmentDueDate };
+}
+describe("시기 경계", () => {
+  it("세율·기한", async () => {
+    for (const dt of ["1996-12-31", "1997-01-01", "1999-12-31", "2000-01-01", "2008-08-15", "2008-12-31", "2009-01-01", "2016-12-31", "2019-01-31", "2025-08-31", "2026-12-31", "2027-01-01", "2027-07-01", "2028-01-01", "2028-02-29"]) {
+      for (const a of [7.7e9, 14e9]) console.log(JSON.stringify(await go(dt, a)));
+    }
+    for (const dt of ["2008-12-31", "2009-01-01", "2027-06-30"]) console.log(JSON.stringify(await go(dt, 7.7e9, "non_resident")));
+  }, 120000);
+});

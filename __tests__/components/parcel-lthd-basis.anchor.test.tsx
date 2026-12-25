@@ -6,12 +6,12 @@ import { resolveParcelLthd } from "@/lib/tax-engine/multi-parcel-lthd";
 
 afterEach(cleanup);
 
-const show = (nonBusinessLandRatio?: number, rateBasis?: string, expropriationEligible?: boolean) => {
+const show = (nonBusinessLandRatio?: number, rateBasis?: string, reductionBasis?: string) => {
   const l = resolveParcelLthd({ gain: 200_000_000, acquisitionDate: new Date("2003-01-01"), transferDate: new Date("2015-06-01"), isUnregistered: false, nonBusinessLandRatio });
   const pr = {
     id: "p1", allocatedTransferPrice: 250_000_000, acquisitionPrice: 50_000_000, estimatedDeduction: 0, expenses: 0, transferGain: 200_000_000, holdingYears: l.holdingYears,
     longTermHoldingRate: l.rate, longTermHoldingDeduction: l.deduction, ...(l.basis ? { lthdBasis: l.basis } : {}), transferIncome: 200_000_000 - l.deduction,
-    didUseReplotting: false, effectiveAcquisitionDate: new Date("2003-01-01"), ...(rateBasis ? { rateBasis } : {}), ...(expropriationEligible === undefined ? {} : { expropriationEligible }),
+    didUseReplotting: false, effectiveAcquisitionDate: new Date("2003-01-01"), ...(rateBasis ? { rateBasis } : {}), ...(reductionBasis ? { reductionBasis } : {}),
   };
   render(<ParcelDisclosure pr={pr} idx={0} />);
 };
@@ -37,10 +37,10 @@ it("필지별 세율 — 엔진이 문구를 줄 때만 보인다", () => {
   show();
   expect(screen.queryByTestId("parcel-rate-basis")).toBeNull();
 });
-it.each([[true, "감면대상"], [false, "감면 제외"]])("수용 감면 요건 — 필지마다 갈린 자산에만 보인다(%s)", (eligible, text) => {
-  show(undefined, undefined, eligible);
-  expect(screen.getByTestId("parcel-expropriation-basis").textContent).toContain(text);
+it("감면 취득 시기 판정 — 엔진이 문구를 줄 때만 보인다", () => {
+  show(undefined, undefined, "수용 감면(조특법 §77): 감면 제외");
+  expect(screen.getByTestId("parcel-reduction-basis").textContent).toBe("수용 감면(조특법 §77): 감면 제외");
   cleanup();
   show();
-  expect(screen.queryByTestId("parcel-expropriation-basis")).toBeNull();
+  expect(screen.queryByTestId("parcel-reduction-basis")).toBeNull();
 });

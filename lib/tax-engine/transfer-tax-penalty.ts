@@ -10,14 +10,27 @@
  */
 
 import { differenceInCalendarDays, addDays, startOfDay } from "./utc-date";
-import { nationalTaxDeadlineEnd } from "./civil-period";
+import {
+  LATE_PAYMENT_END_RULE_LABELS,
+  resolveLatePaymentPeriod,
+  type LatePaymentEndRule,
+} from "./late-payment-period";
 import { PENALTY, PENALTY_CONST } from "./legal-codes";
 import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "./legal-codes/common";
 import { applyRate, applyRateFraction, safeMultiply, truncateToWon } from "./tax-utils";
 import {
   resolveLateFilingReduction,
+  type LateFilingReduction,
   type LateFilingReductionInput,
 } from "./late-filing-reduction";
+
+// 표시 산식 포맷터 — 외부 import 호환용 재수출
+export {
+  formatDelayedPaymentFormula,
+  formatDelayedPaymentLabel,
+  formatFilingPenaltyFormula,
+  formatFilingPenaltyLabel,
+} from "./transfer-tax-penalty-format";
 
 // ============================================================
 // 타입 정의
@@ -171,8 +184,10 @@ export interface FilingPenaltyResult {
    * 결과 화면이 「감면 전 − 감면액 = 최종」 산식을 재현할 수 있게 싣는다.
    */
   grossFilingPenalty: number;
-  /** §48②2호·3호라목 감면율 (0 · 0.2 · 0.3 · 0.5) */
+  /** §48②2호·3호라목 감면율 (0 · 0.2 · 0.3 · 0.5 · 0.75) */
   lateFilingReductionRate: number;
+  /** 감면율 판정의 확인 필요 고지(`late-filing-reduction.ts`) */
+  lateFilingNotice?: string;
   /** §48②2호·3호라목 감면액 */
   lateFilingReductionAmount: number;
   /** 적용 법령 */
@@ -184,8 +199,12 @@ export interface FilingPenaltyResult {
 export interface DelayedPaymentResult {
   /** 미납세액 */
   unpaidTax: number;
-  /** 경과일수 (납부기한 다음날 ~ 납부일) */
+  /** 산정일수 — 납부기한 다음날부터 `endRule`이 정한 끝일까지 */
   elapsedDays: number;
+  /** 끝일이 납부일인가 그 전날인가 — 납부일·법정납부기한 시기별(`late-payment-period.ts`) */
+  endRule: LatePaymentEndRule;
+  /** 끝일을 개정 부칙이 정하지 않은 건의 확인 필요 고지 */
+  notice?: string;
   /** 적용 일 이자율 */
   dailyRate: number;
   /** 지연납부가산세액 */
@@ -492,7 +511,7 @@ export function calculateFilingPenalty(
   //
   //   🔑 **무신고(§47의2)에만 붙는다.** 두 조문 모두 「제47조의2에 따른 가산세만 해당」이라
   //      과소신고·초과환급신고 경로에서는 이 게이트가 열리지 않는다.
-  const reduction =
+  const reduction: LateFilingReduction =
     input.filingType === "none" && input.lateFiling
       ? resolveLateFilingReduction(input.lateFiling)
       : { rate: 0, ruleRef: "" };
@@ -530,6 +549,7 @@ export function calculateFilingPenalty(
     grossFilingPenalty,
     lateFilingReductionRate: reduction.rate,
     lateFilingReductionAmount,
+    ...(reduction.notice ? { lateFilingNotice: reduction.notice } : {}),
     legalBasis,
     steps,
   };
@@ -544,29 +564,24 @@ export function calculateFilingPenalty(
  *
  * 가산세 = 미납세액 × 산정일수 × 일 이자율
  *
- * **산정기간은 「법정납부기한의 다음 날부터 납부일의 _전날_까지」다**
- * (국세기본법 §47의4①1호 — "법정납부기한의 다음 날부터 납부고지일(납부고지일 전에 납부한
- * 경우에는 그 납부일)의 **전날**까지의 기간"). 종전에는 종기를 납부일 당일로 잡아 전 건이
- * 하루 과다했다(1일 지연 시 법정 0원인데 하루치를 부과 — 미납 1억 기준 22,000원).
+ * 산정기간은 「법정납부기한의 다음 날부터」 시작하고 끝일은 시행본마다 다르다 — `late-payment-period.ts`가 정한다.
+ * 기한은 국세기본법 §5①을 적용한 날이다(역상 납부기한이 토·일·공휴일·근로자의 날이면 그 다음날).
  */
 export function calculateDelayedPaymentPenalty(
   input: DelayedPaymentInput,
 ): DelayedPaymentResult {
   const steps: PenaltyStep[] = [];
   const calcDate = input.actualPaymentDate ?? input.calculationDate ?? new Date();
-
-  // 산정기간 [기한+1일, 납부일−1일] 양끝 포함 ⇒ 일수 = (납부일 − 기한) − 1.
-  // 기한 당일 납부·1일 지연은 기간이 0일이라 가산세가 없다(§47의4①1호).
-  // 기한은 국세기본법 §5①을 적용한 날이다 — 역상 납부기한이 토·일·공휴일·근로자의 날이면 그 다음날.
-  const deadlineEnd = nationalTaxDeadlineEnd(startOfDay(input.paymentDeadline), "payment");
-  const periodStart = addDays(deadlineEnd.end, 1);
-  const periodEnd = addDays(startOfDay(calcDate), -1);
-  const elapsedDays = Math.max(0, differenceInCalendarDays(periodEnd, periodStart) + 1);
+  const period = resolveLatePaymentPeriod(input.paymentDeadline, calcDate);
+  const { deadline: deadlineEnd, start: periodStart, end: periodEnd, days: elapsedDays, endRule } = period;
+  const noticeEcho = input.unpaidTax > 0 && period.notice ? { notice: period.notice } : {};
 
   if (input.unpaidTax <= 0 || elapsedDays <= 0) {
     return {
       unpaidTax: input.unpaidTax,
       elapsedDays: 0,
+      endRule,
+      ...noticeEcho,
       dailyRate: PENALTY_CONST.DAILY_PENALTY_RATE,
       delayedPaymentPenalty: 0,
       paymentDeadline: input.paymentDeadline,
@@ -587,7 +602,7 @@ export function calculateDelayedPaymentPenalty(
 
   steps.push({
     label: "산정일수",
-    formula: `납부기한(${deadlineEnd.end.toLocaleDateString("ko-KR", { timeZone: "UTC" })}${deadlineEnd.extended ? ` — 역상 기한 ${deadlineEnd.calendarEnd.toLocaleDateString("ko-KR", { timeZone: "UTC" })}이 토·일·공휴일이라 다음날, ${NATIONAL_TAX_DEADLINE_SPECIAL_5}` : ""}) 다음날 ~ 납부일(${calcDate.toLocaleDateString("ko-KR", { timeZone: "UTC" })}) 전날`,
+    formula: `납부기한(${deadlineEnd.end.toLocaleDateString("ko-KR", { timeZone: "UTC" })}${deadlineEnd.extended ? ` — 역상 기한 ${deadlineEnd.calendarEnd.toLocaleDateString("ko-KR", { timeZone: "UTC" })}이 토·일·공휴일이라 다음날, ${NATIONAL_TAX_DEADLINE_SPECIAL_5}` : ""}) 다음날부터 ${LATE_PAYMENT_END_RULE_LABELS[endRule]} (납부일 ${calcDate.toLocaleDateString("ko-KR", { timeZone: "UTC" })})`,
     amount: elapsedDays,
     legalBasis: PENALTY.DELAYED_PAYMENT,
   });
@@ -614,6 +629,8 @@ export function calculateDelayedPaymentPenalty(
   return {
     unpaidTax: input.unpaidTax,
     elapsedDays,
+    endRule,
+    ...noticeEcho,
     dailyRate,
     delayedPaymentPenalty,
     paymentDeadline: input.paymentDeadline,
@@ -624,92 +641,6 @@ export function calculateDelayedPaymentPenalty(
 }
 
 // ============================================================
-// 표시 산식 포맷터 — 화면·신고서·수정신고가 **같은 문자열**을 쓰게 한다
-// ============================================================
-
-/**
- * 신고불성실가산세 표시 라벨.
- *
- * 가목(부정행위 40%)·나목(그 밖 10%)이 **혼합**되면 `penaltyRate`는 실효세율이라
- * 정수 %로 반올림해 「(20%)」처럼 적으면 국세기본법에 없는 세율로 읽힌다. 혼합이면 세율을 쓰지 않는다.
- */
-export function formatFilingPenaltyLabel(f: FilingPenaltyResult): string {
-  if (f.fraudSplit) return "신고불성실가산세 (가목·나목 혼합)";
-  // 🔴 G-05 — §48② 감면이 붙으면 「20%」만 적는 라벨이 금액을 설명하지 못한다.
-  if (f.lateFilingReductionRate > 0) {
-    return (
-      `신고불성실가산세 (${(f.penaltyRate * 100).toFixed(0)}%` +
-      ` · 기한 후 신고 감면 ${Math.round(f.lateFilingReductionRate * 100)}%)`
-    );
-  }
-  return `신고불성실가산세 (${(f.penaltyRate * 100).toFixed(0)}%)`;
-}
-
-/**
- * 신고불성실가산세 표시 산식.
- *
- * 혼합이면 §47의3①1호 가목·나목으로 분해해 적는다 — 실효세율을 곱한 문자열은
- * 표시 금액을 재현하지 못한다(실측: 기준 1억·부정행위분 3,300만 → 산식 20,000,000 vs 금액 19,900,000).
- */
-export function formatFilingPenaltyFormula(
-  f: FilingPenaltyResult,
-  baseLabel = "납부세액",
-): string {
-  const s = f.fraudSplit;
-  if (s) {
-    const fraudPart = truncateToWon(applyRate(s.fraudBase, s.fraudRate));
-    const normalPart = truncateToWon(applyRate(s.normalBase, s.normalRate));
-    return (
-      `가목 ${s.fraudBase.toLocaleString("ko-KR")} × ${(s.fraudRate * 100).toFixed(0)}% = ${fraudPart.toLocaleString("ko-KR")}` +
-      ` + 나목 ${s.normalBase.toLocaleString("ko-KR")} × ${(s.normalRate * 100).toFixed(0)}% = ${normalPart.toLocaleString("ko-KR")}`
-    );
-  }
-  const gross =
-    `${baseLabel ? baseLabel + " " : ""}${f.penaltyBase.toLocaleString("ko-KR")}` +
-    ` × ${(f.penaltyRate * 100).toFixed(0)}%`;
-  // 🔴 G-05 — 감면이 있으면 「감면 전 − 감면액」까지 적어야 산식이 금액을 재현한다.
-  if (f.lateFilingReductionRate > 0) {
-    return (
-      `${gross} = ${f.grossFilingPenalty.toLocaleString("ko-KR")}` +
-      ` − 감면 ${Math.round(f.lateFilingReductionRate * 100)}%` +
-      ` ${f.lateFilingReductionAmount.toLocaleString("ko-KR")}`
-    );
-  }
-  return gross;
-}
-
-/**
- * 납부지연가산세 표시 라벨. 이자율 구간이 둘 이상이면 대표 이자율 하나를 적지 않는다.
- */
-export function formatDelayedPaymentLabel(d: DelayedPaymentResult): string {
-  if (d.breakdown.length > 1) {
-    return `납부지연가산세 (총 ${d.elapsedDays}일 · 이자율 ${d.breakdown.length}구간)`;
-  }
-  return `납부지연가산세 (${d.elapsedDays}일 × ${(d.dailyRate * 100).toFixed(4)}%)`;
-}
-
-/**
- * 납부지연가산세 표시 산식.
- *
- * 구간이 둘 이상이면 구간별로 풀어 쓴다 — 단일 이자율 표기는 자기모순이 된다
- * (실측: 2021-12-01 기한 → 2022-06-01 납부에서 산식 4,004,000 vs 금액 4,229,000).
- */
-export function formatDelayedPaymentFormula(
-  d: DelayedPaymentResult,
-  baseLabel = "미납세액",
-): string {
-  if (d.breakdown.length > 1) {
-    return d.breakdown
-      .map(
-        (b) =>
-          `${b.effectiveFrom} 시행분 ${b.days}일 × ${(b.dailyRate * 100).toFixed(4)}% = ${b.amount.toLocaleString("ko-KR")}`,
-      )
-      .join(" + ");
-  }
-  return `${baseLabel ? baseLabel + " " : ""}${d.unpaidTax.toLocaleString("ko-KR")} × ${d.elapsedDays}일 × ${(d.dailyRate * 100).toFixed(4)}%`;
-}
-
-// ============================================================
 // 통합 가산세 계산
 // ============================================================
 
@@ -717,8 +648,20 @@ export function formatDelayedPaymentFormula(
 export function calculateTransferTaxPenalty(
   input: TransferTaxPenaltyInput,
 ): TransferTaxPenaltyResult {
-  const filingPenalty = input.filing
-    ? calculateFilingPenalty(input.filing)
+  // 2011~2014년 기한 후 신고 감면은 「신고ㆍ납부」가 요건이라 납부지연 입력의 미납세액·납부일을 함께 넘긴다.
+  const { filing, delayedPayment } = input;
+  const filingPenalty = filing
+    ? calculateFilingPenalty(
+        filing.lateFiling && delayedPayment
+          ? {
+              ...filing,
+              lateFiling: {
+                ...filing.lateFiling,
+                unpaid: { amount: delayedPayment.unpaidTax, paidOn: delayedPayment.actualPaymentDate },
+              },
+            }
+          : filing,
+      )
     : null;
 
   const delayedPaymentPenalty = input.delayedPayment

@@ -17,7 +17,8 @@
  *
  * 🔴 이 spec이 잠그는 결함: 「배우자 실제 상속액」 칸의 "0"이 `parseAmount(raw) || undefined`로 undefined가 되어
  *    요청에서 빠졌고, 엔진이 법정상속분(9.12억)을 배우자공제로 잡아 과세표준이 73,000,000으로 4.12억 과소했다.
- *    0(=없음·분할 미신고)과 빈칸(=법정상속분 자동 안분)은 다른 뜻이다.
+ *    0(=없음·분할 미신고)과 빈칸(=상속재산을 법정상속분대로 안분)은 다른 뜻이다.
+ *    (2026-12-25: 빈칸 기본값에서 추정상속재산을 뺐다 — 9.12억 → 8.04억)
  *
  * ⚠️ 입력 경로 전제: 채무는 «협의분할 입력» 모드의 금융채무 항목으로 넣어야 §22 금융채무 차감이 된다
  *    (합계 단일 금액 모드는 금융채무로 표시되지 않는다). 최대주주 주식은 §22② 토글을 직접 켠다(자동 판정 없음).
@@ -159,7 +160,7 @@ test.describe("상속세 교재 사례(허무해) — 분할 미신고 배우자
     await expect(summaryValue(page, "과세표준")).toHaveText("485,000,000");
   });
 
-  test("HM-2: 배우자 실제 상속액 빈칸 → 법정상속분(9.12억) 자동 안분 — 0과 다르다(대조)", async ({ page }) => {
+  test("HM-2: 배우자 실제 상속액 빈칸 → 상속재산의 법정상속분(8.04억) 자동 안분 — 0과 다르다(대조)", async ({ page }) => {
     test.setTimeout(180_000);
     await fillUntilDeductionStep(page);
 
@@ -167,8 +168,9 @@ test.describe("상속세 교재 사례(허무해) — 분할 미신고 배우자
     const body = JSON.parse(resp.request().postData() ?? "{}");
     expect(body.deductionInput.spouseActualAmount).toBeUndefined();
 
-    // 법정상속분 3/5 × 1,520,000,000 = 912,000,000 → 일괄 5억 + 배우자 9.12억 + 금융 3천만 = 14.42억
-    await expect(summaryValue(page, "상속공제 합계")).toHaveText("- 1,442,000,000");
-    await expect(summaryValue(page, "과세표준")).toHaveText("73,000,000");
+    // (상속재산 16.9억 − 채무 3.5억) × 3/5 = 804,000,000 — 추정상속재산 1.8억은 실제 상속액이 아니다(집행기준 19-17-1)
+    // 한도는 15.2억 × 3/5 = 9.12억 → 일괄 5억 + 배우자 8.04억 + 금융 3천만 = 13.34억
+    await expect(summaryValue(page, "상속공제 합계")).toHaveText("- 1,334,000,000");
+    await expect(summaryValue(page, "과세표준")).toHaveText("181,000,000");
   });
 });

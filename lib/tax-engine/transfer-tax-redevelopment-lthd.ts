@@ -124,11 +124,25 @@ export function applyRental97LthdSpecial(
       // §97의3 — 임대분 × 70% + 비임대분 × 그 분기의 §166⑤ 율
       const rentalGain = applyRentalGainShare(gain, special);
       const nonRentalGain = gain - rentalGain;
-      const lthd =
-        applyFairMarketRatio(rentalGain, special.overrideRate) + applyFairMarketRatio(nonRentalGain, b.lthdRate);
+      const rentalDeduction = applyFairMarketRatio(rentalGain, special.overrideRate);
+      const nonRentalDeduction = applyFairMarketRatio(nonRentalGain, b.lthdRate);
+      const lthd = rentalDeduction + nonRentalDeduction;
       const blendedRate =
         special.overrideRate * special.rentalGainRatio + b.lthdRate * (1 - special.rentalGainRatio);
-      return { ...b, lthd, lthdRate: blendedRate, lthdRateBasis: undefined, lthdHoldingOnlyTable2: undefined, ...clearLthdParts(b) };
+      const baseResidenceRate = residenceRateOf(b);
+      // 임대분 차익이 0원이면(안분 비율 0) 율은 일반 공제율 하나다 — 두 항으로 풀지 않는다.
+      const rental973Lthd: RedevelopmentBranchDetail["rental973Lthd"] = rentalGain <= 0 ? undefined : {
+        rentalGain,
+        nonRentalGain,
+        overrideRate: special.overrideRate,
+        baseRate: b.lthdRate,
+        rentalDeduction,
+        nonRentalDeduction,
+        ...(baseResidenceRate > 0 ? { baseResidenceRate } : {}),
+        ...(b.lthdRateBasis ? { baseRateBasis: b.lthdRateBasis } : {}),
+        ...(b.lthdHoldingOnlyTable2 === true || (b.lthdResidencePart ?? 0) > 0 ? { baseTable2: true as const } : {}),
+      };
+      return { ...b, lthd, lthdRate: blendedRate, ...(rental973Lthd ? { rental973Lthd } : {}), lthdRateBasis: undefined, lthdHoldingOnlyTable2: undefined, ...special973LthdParts(b, lthd, nonRentalGain, baseResidenceRate) };
     }
 
     if (special.additionalRate !== undefined) {
@@ -155,12 +169,36 @@ export function applyRental97LthdSpecial(
   };
 }
 
+/** 분기 공제율 중 거주기간별 공제율 — 공제율은 정수 %라 엔진 분해 금액의 비율에서 정수 %로 되돌린다. 분해가 없으면 0. */
+function residenceRateOf(b: RedevelopmentBranchDetail): number {
+  const residence = b.lthdResidencePart ?? 0;
+  if (residence <= 0 || b.lthd <= 0) return 0;
+  return Math.round((residence / b.lthd) * b.lthdRate * 100) / 100;
+}
+
 /**
- * 특례 적용 후에는 **보유분/거주분 분해가 성립하지 않는다**.
+ * §97의3 특례 적용 후의 보유분·거주분(표시용) — 일반 경로(`pushLongTermHoldingSteps`)·토지건물 분리(`splitLthdEchoWithRental97`)와 같은 규약이다.
  *
- * §95② 표2의 보유분·거주분은 「보유기간 × 4% + 거주기간 × 4%」라는 분해인데, 특례는 그 위에
- * 임대분 70%를 덮거나(§97의3) 임대기간별 추가율을 더한다(§97의4). 분해값을 그대로 두면
- * 「보유분 + 거주분 ≠ 공제액」이 되어 결과 화면·신고서에서 합이 안 맞는다.
+ * 특례율은 「§95②에도 불구하고」 적용하는 단일 율이라 거주기간별 공제율이 아니다 ⇒ 임대분 공제는 전부 보유분에 넣고, 거주분은
+ * 비임대분 × 표2 거주기간별 공제율만이다(가정 — 법문은 보유·거주를 나누지 않는다). 절사 잔액은 보유분이 흡수해 「공제 = 보유분 + 거주분」이다.
+ * 종전에는 분해를 지워 신고서·명세서가 전액을 보유분, 거주분을 0으로 적었다.
+ */
+function special973LthdParts(
+  b: RedevelopmentBranchDetail,
+  lthd: number,
+  nonRentalGain: number,
+  baseResidenceRate: number,
+): Partial<Pick<RedevelopmentBranchDetail, "lthdHoldingPart" | "lthdResidencePart">> {
+  if (b.lthdHoldingPart === undefined && b.lthdResidencePart === undefined) return {};
+  const residence = applyFairMarketRatio(nonRentalGain, baseResidenceRate);
+  return { lthdHoldingPart: lthd - residence, lthdResidencePart: residence };
+}
+
+/**
+ * §97의4 가산 후에는 **보유분/거주분 분해를 지운다**.
+ *
+ * 임대기간별 추가율을 더한 공제액에 종전 분해값을 그대로 두면 「보유분 + 거주분 ≠ 공제액」이 되어 결과 화면·신고서에서 합이 안 맞는다.
+ * 가산은 표2 대상이면 하지 않으므로(§97의4① 단서) 거주분이 없고, 화면은 분해가 없으면 전액을 보유분으로 적는다.
  * 분해가 **있었던** 분기만 undefined로 되돌린다(0으로 덮으면 「분해했는데 0」이 된다).
  */
 function clearLthdParts(

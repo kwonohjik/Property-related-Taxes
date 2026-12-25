@@ -1,8 +1,8 @@
 /**
  * 납부지연가산세 산출근거 카드 — 상속·증여 **공용** (🔴 G-07 B3)
  *
- * 「국세기본법」 §47의4①1호 — 「납부하지 아니한 세액 × **법정납부기한의 다음 날부터
- * 납부일의 전날까지**의 기간 × 대통령령으로 정하는 이자율」.
+ * 「국세기본법」 §47의4①1호 — 「납부하지 아니한 세액 × **법정납부기한의 다음 날부터**의 기간 ×
+ * 대통령령으로 정하는 이자율」. 끝일은 시기별로 납부일 또는 그 전날이다(`late-payment-period.ts`).
  *
  * 🔑 **이자율 구간이 둘 이상이면 대표 이자율 하나를 적지 않는다.** 시행령 §27의4 이자율은
  *    개정마다 시행일이 있고 경과조치는 시행일 이후 기간분에 신율을 적용한다 — 단일 이자율로
@@ -15,6 +15,7 @@ import {
   LATE_PAYMENT_EXCLUSION_LABELS,
   type InheritanceGiftLatePaymentResult,
 } from "@/lib/tax-engine/inheritance-gift-penalty";
+import { LATE_PAYMENT_END_RULE_LABELS } from "@/lib/tax-engine/late-payment-period";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 
 export function LatePaymentPenaltyDetailCard({
@@ -46,7 +47,10 @@ export function LatePaymentPenaltyDetailCard({
             </div>
           ))}
           <div className="flex justify-between border-t border-rose-200 pt-1 font-semibold">
-            <span className="text-rose-800 dark:text-rose-200">가산세 합계 (총 {detail.elapsedDays}일)</span>
+            <span className="text-rose-800 dark:text-rose-200">
+              가산세 합계 (총 {detail.elapsedDays}일
+              {detail.endRule && ` · 법정납부기한 다음 날부터 ${LATE_PAYMENT_END_RULE_LABELS[detail.endRule]}`})
+            </span>
             <span className="font-mono tabular-nums text-rose-900 dark:text-rose-200">
               {formatKRW(detail.penalty)}
             </span>

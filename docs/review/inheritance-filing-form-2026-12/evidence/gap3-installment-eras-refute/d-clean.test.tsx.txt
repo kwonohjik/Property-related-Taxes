@@ -1,0 +1,16 @@
+import { describe, it, vi } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { fbLand, genLand, go } from "./rig";
+describe("정상 표본", () => {
+  it("시기", async () => {
+    await go("C1 2023-01-01 가업 400억(15년)·일반 500억 균등", { deathDate: "2023-01-01", estateItems: [fbLand(4e10), genLand(5e10)], familyBusinessValue: "40000000000", familyBusinessYears: "15", installmentFamilyBusiness: true });
+    await go("C2 2021-12-31 일반 30억, 희망 10년", { deathDate: "2021-12-31", estateItems: [genLand(3e9)], installmentYears: "10" });
+    await go("C2 2021-12-31 일반 30억, 희망 5년", { deathDate: "2021-12-31", estateItems: [genLand(3e9)], installmentYears: "5" });
+    await go("C2 2022-01-01 일반 30억, 희망 10년", { deathDate: "2022-01-01", estateItems: [genLand(3e9)], installmentYears: "10" });
+  }, 300000);
+  it("문턱", async () => {
+    for (const v of [658_092_760, 658_092_770, 658_092_780, 658_092_790, 658_092_800]) await go(`C7 토지 ${v}`, { deathDate: "2026-05-10", estateItems: [genLand(v)], installmentYears: "5" });
+  }, 300000);
+});

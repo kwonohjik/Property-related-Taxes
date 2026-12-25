@@ -9,9 +9,9 @@
  * 종전에는 소득공제형에만 적용해, 세액감면형 B가 통산 전 금액 그대로 `(B − C) / D > 1`을 만들었다
  * (§77 10%가 차손 −1억에 14.3%, −3억에 산출세액 전액 — 계획서 `transfer-90-1-reducible-income-after-loss-offset.plan.md`).
  */
-import { safeMultiplyThenDivide } from "./tax-utils";
+import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { lossShareOnReducible, reducibleShiftOf } from "./reducible-loss-share-core";
-import { bucketsOf, reducedPartKindsOf } from "./transfer-tax-aggregate-reduction-step";
+import { appliedPartWiseOf, bucketsOf, reducedPartKindsOf } from "./transfer-tax-aggregate-reduction-per-clause";
 import type { AssetRecord, LossOffsetOutput } from "./transfer-tax-aggregate-helpers";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
 
@@ -43,10 +43,7 @@ export function netLossOnReducibleUnit(
   incomeAfterOffset: number,
   partIncomeAfterOffset: number[] | undefined,
 ): { loss: number; base: number } {
-  const partWise =
-    record.result.reductionTypeApplied === "public_expropriation"
-      ? record.result.publicExpropriationDetail?.partWise
-      : undefined;
+  const partWise = appliedPartWiseOf(record.result);
   if (!partWise || !record.lossParts || !partIncomeAfterOffset) return { loss: record.income - incomeAfterOffset, base: record.income };
   const kinds: readonly string[] = reducedPartKindsOf(partWise);
   const after = record.lossParts.reduce((s, p, k) => (kinds.includes(p.key ?? p.kind) ? s + partIncomeAfterOffset[k] : s), 0);
@@ -93,6 +90,17 @@ export function reducibleAfterLossOf(
     const buckets = bucketsOf(r.result);
     const total = buckets.reduce((s, b) => s + b.income, 0);
     if (total <= 0) return undefined;
+    // §77의3 다필지 — 감면율마다 필지가 정해져 있어 비율로 나누지 않고 그 필지들의 통산 뒤 소득을 그대로 쓴다.
+    const tiers = appliedPartWiseOf(r.result)?.parcels?.tiers;
+    const partAfter = offset.partIncomeAfterOffset[i];
+    if (tiers && r.lossParts && partAfter) {
+      const byTier = tiers.map((t) => ({
+        rate: t.rate,
+        income: r.lossParts!.reduce((s, p, k) => ((t.keys as readonly string[]).includes(p.key ?? p.kind) ? s + Math.max(0, partAfter[k]) : s), 0),
+      }));
+      if (byTier.every((b, k) => b.income === tiers[k].income)) return undefined;
+      return { buckets: byTier, reducibleIncome: byTier.reduce((s, b) => s + applyRate(b.income, b.rate), 0) };
+    }
     const cut = reducibleShiftOf(netLossOnReducibleUnit(r, offset.incomeAfterOffset[i], offset.partIncomeAfterOffset[i]), total);
     if (cut === 0) return undefined;
     const after = cutBuckets(buckets, cut, total);

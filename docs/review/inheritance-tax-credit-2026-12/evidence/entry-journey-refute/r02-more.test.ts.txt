@@ -1,0 +1,72 @@
+import "./_m";
+import { it } from "vitest";
+import { go, base, money, W } from "./_r";
+
+const son = { id: "s", relation: "child", name: "아들", birthDate: "1968-05-05" };
+const dau = { id: "d", relation: "child", name: "딸", birthDate: "1971-05-05" };
+const gk = { id: "g", relation: "legatee", name: "손녀", birthDate: "1999-02-02", isHeir: false, isGenerationSkipBeneficiary: true };
+const sp = { id: "w", relation: "spouse", name: "배우자", birthDate: "1950-01-01" };
+const warn = (x: any) => x.r && console.log("   경고:", (x.r.warnings ?? []).join(" / ").slice(0, 900));
+
+it("F04 특례 증여세 > 산출세액 + 할증", async () => {
+  for (const paid of [45_000_000, 52_000_000, 80_000_000]) {
+    const gS = { giftDate: "2021-03-02", isHeir: true, doneeId: "s", giftAmount: 800_000_000, giftTaxPaid: paid, specialTreatmentType: "startup" };
+    const x = await go(`F04 손녀 3억 + 창업자금 8억(세액 ${W(paid)})`, base({ death: "2025-05-06", heirs: [sp, son, gk], items: [money("c1", 300_000_000, { g: 300_000_000 })], gifts: [gS] }));
+    if (x.r) { console.log("   비환급:", W(x.r.creditDetail.specialTreatmentNonRefundable)); warn(x);
+      for (const p of Object.values(x.r.heirAllocationResult?.perHeir ?? {}) as any[]) console.log(`     ${p.heirId} ⑪=${W(p.computedTaxShare)} 할증=${W(p.generationSkipSurcharge)} ⑫=${W(p.priorGiftCredit)} ⑮=${W(p.finalTax)}`); }
+  }
+});
+
+it("F05 2016 전 §24 단서", async () => {
+  const mkc = (death: string, cashAmt: number, giftDate: string) => base({ death, heirs: [son, dau], items: [money("c1", cashAmt)],
+    gifts: ["s", "d"].map((id) => ({ giftDate, isHeir: true, doneeId: id, giftAmount: 180_000_000, giftTaxPaid: 15_000_000 })) });
+  for (const [death, gd] of [["2015-12-31", "2013-05-01"], ["2016-01-01", "2013-05-01"], ["2012-07-07", "2010-05-01"], ["2004-07-07", "2002-05-01"]] as const) {
+    for (const cashAmt of [120_000_000, 150_000_000]) {
+      const x = await go(`F05 ${death} 현금 ${W(cashAmt)} + 자녀별 증여 1.8억`, mkc(death, cashAmt, gd));
+      if (x.r) console.log("   한도:", JSON.stringify(x.r.deductionDetail?.ceilingDetail ?? x.r.deductionDetail?.limitDetail ?? Object.keys(x.r.deductionDetail ?? {})));
+    }
+  }
+});
+
+it("F06 음수 경고·post-2016 탐색", async () => {
+  const g = (date: string, paid: number, amt: number, id = "s") => ({ giftDate: date, isHeir: true, doneeId: id, giftAmount: amt, giftTaxPaid: paid });
+  const x = await go("F06 비거주 2010", base({ death: "2010-04-01", resident: false, heirs: [son, dau], items: [money("c1", 80_000_000)], gifts: [g("2008-04-01", 40_000_000, 300_000_000)] }));
+  warn(x);
+  let neg = 0, tot = 0;
+  for (const death of ["2016-01-01", "2018-06-01", "2024-06-01"]) for (const resident of [true, false]) for (const cashAmt of [1, 10_000_000, 150_000_000, 400_000_000])
+    for (const amt of [400_000_000, 501_000_000, 700_000_000, 2_000_000_000]) for (const alloc of [undefined, { d: cashAmt }]) {
+      const gd = `${Number(death.slice(0, 4)) - 2}-03-03`;
+      const i = base({ death, resident, heirs: [son, dau], items: [money("c1", cashAmt, alloc as any)], gifts: [g(gd, Math.floor(amt * 0.3), amt)] });
+      const { NextRequest } = await import("next/server"); const { POST } = await import("@/app/api/calc/inheritance/route");
+      const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(i) }));
+      if (res.status !== 200) continue; const r = (await res.json()).result; tot++;
+      const c = r.creditDetail;
+      if (c.foreignTaxCredit < 0 || c.filingCredit < 0 || c.shortTermReinheritCredit < 0) { neg++; console.log(`   NEG ${death} ${resident} cash=${cashAmt} gift=${amt} §28=${W(c.giftTaxCredit)} CT=${W(r.computedTax)} §29=${W(c.foreignTaxCredit)}`); }
+    }
+  console.log(`   2016 이후 격자 ${tot}칸 중 음수 ${neg}칸`);
+});
+
+it("F07 수유자만", async () => {
+  const l1 = { id: "l1", relation: "legatee", name: "갑", birthDate: "1980-01-01", isHeir: false, legateeKinship: "none" };
+  const l2 = { id: "l2", relation: "legatee", name: "을", birthDate: "1982-01-01", isHeir: false, legateeKinship: "none" };
+  const it1 = [money("c1", 2_000_000_000, { l1: 500_000_000, l2: 1_500_000_000 })];
+  const a = await go("F07 수유자 2명만", base({ death: "2025-05-06", heirs: [l1, l2], items: it1 })); warn(a);
+  const b = await go("F07 수유자 2명 + 자녀", base({ death: "2025-05-06", heirs: [l1, l2, son], items: it1 })); warn(b);
+  const c = await go("F07 수유자 2명 + 1원 증여", base({ death: "2025-05-06", heirs: [l1, l2], items: it1, gifts: [{ giftDate: "2023-01-01", isHeir: false, beneficiaryType: "legatee", doneeId: "l1", doneeRelation: "other", giftAmount: 1000, giftTaxPaid: 0 }] })); warn(c);
+  const d = await go("F07 자녀 포기 + 수유자", base({ death: "2025-05-06", heirs: [{ ...son, isRenounced: true, renounced: true, hasRenounced: true }, l1, l2], items: it1 })); warn(d);
+});
+
+it("F08 1차 상속개시일 빈칸", async () => {
+  const st = { shortTermReinheritTaxPaid: 500_000_000, shortTermReinheritAssets: [{ name: "건물", priorValue: 1_200_000_000 }], shortTermReinheritPriorEstateValue: 3_000_000_000 };
+  const items = [money("c1", 3_000_000_000)];
+  await go("F08 1차일 2023-09-09", base({ death: "2025-05-06", heirs: [son], items, credit: { ...st, shortTermReinheritPriorDeathDate: "2023-09-09" } }));
+  await go("F08 1차일 없음", base({ death: "2025-05-06", heirs: [son], items, credit: st }));
+  await go("F08 1차일 없음 + legacy years=2", base({ death: "2025-05-06", heirs: [son], items, credit: { ...st, shortTermReinheritYears: 2 } }));
+  await go("F08 산출세액 없음(대조 차단)", base({ death: "2025-05-06", heirs: [son], items, credit: { ...st, shortTermReinheritTaxPaid: undefined, shortTermReinheritPriorDeathDate: "2023-09-09" } }));
+});
+
+it("F11 영리법인만", async () => {
+  const corp = { id: "co", relation: "corporate", name: "㈜갑", isForProfit: true, isHeir: false };
+  const a = await go("F11 법인만 30억 전부", base({ death: "2025-05-06", heirs: [corp], items: [money("c1", 3_000_000_000, { co: 3_000_000_000 })] })); warn(a);
+  const b = await go("F11 법인만 + 장례비 1500만 실입력", { ...base({ death: "2025-05-06", heirs: [corp], items: [money("c1", 3_000_000_000, { co: 3_000_000_000 })] }), funeralExpense: 15_000_000 }); warn(b);
+});

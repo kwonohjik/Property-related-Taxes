@@ -11,6 +11,7 @@ import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
+import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton } from "../deduction-breakdown/shared";
 import { Frac } from "../shared/FormulaParts";
@@ -92,7 +93,7 @@ export function ComputedTaxDetailCard({
             return (
               <div key={h.id}>
                 <DetailRow
-                  label={`${labelOf(h.id, heirs)} ⑪ 산출세액 배부${isBequestCorp ? " (영리법인 유증분 — §3의2② 면제세액)" : ""}`}
+                  label={`${labelOf(h.id, heirs)} ⑪ 산출세액 배부${isBequestCorp ? ` (영리법인 유증분 — ${corporateExemptionArticleLabel(result.appliedLawDate)} 면제세액)` : ""}`}
                   value={formatKRW(p.computedTaxShare)}
                 />
                 <DetailRow

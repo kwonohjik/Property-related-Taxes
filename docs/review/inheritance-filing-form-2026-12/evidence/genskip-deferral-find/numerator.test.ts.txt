@@ -1,0 +1,58 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { C, G, S, cash, land, mk, run } from "./_h";
+
+const D = "2026-03-05";
+const debt = (id: string, amount: number, who?: string, category = "financial") => ({
+  id, category, name: id, amount, ...(who ? { heirAllocations: [{ heirId: who, amount }] } : {}),
+});
+describe("§27 분자", () => {
+  it("N1 손자 전부 유증 20억 · 장례비 최소 500만", async () => { await run("N1", mk(D, [C, G], [cash("e1", 2e9, [["g", 2e9]])])); });
+  it("N1b 자녀 10억 손자 10억(기준)", async () => { await run("N1b", mk(D, [C, G], [cash("e1", 2e9, [["c", 1e9], ["g", 1e9]])])); });
+  it("N2 손자 전부 유증 20억 · 손자 인수 채무 10억", async () => {
+    await run("N2", mk(D, [C, G], [cash("e1", 2e9, [["g", 2e9]])], { debtItems: [debt("d1", 1e9, "g")] }));
+  });
+  it("N2b 자녀 10억 손자 20억 · 손자 인수 채무 10억", async () => {
+    await run("N2b", mk(D, [C, G], [cash("e1", 3e9, [["c", 1e9], ["g", 2e9]])], { debtItems: [debt("d1", 1e9, "g")] }));
+  });
+  it("N2c 자녀 10억 손자 20억 · 자녀 인수 채무 9억", async () => {
+    await run("N2c", mk(D, [C, G], [cash("e1", 3e9, [["c", 1e9], ["g", 2e9]])], { debtItems: [debt("d1", 9e8, "c")] }));
+  });
+  it("N3 금양임야 1억 손자 + 손자 현금 5억 + 자녀 14억", async () => {
+    await run("N3", mk(D, [C, G], [cash("e1", 1.9e9, [["c", 1.4e9], ["g", 5e8]]), land("e2", 1e8, [["g", 1e8]])],
+      { exemptions: [{ ruleId: "inh_forest_burial", claimedAmount: 1e8, claimedAreaM2: 5000, heirAllocations: [{ heirId: "g", amount: 1e8 }] }] }));
+  });
+  it("N3b 손자는 금양임야 2억만(과세 재산 0) + 자녀 20억", async () => {
+    await run("N3b", mk(D, [C, G], [cash("e1", 2e9, [["c", 2e9]]), land("e2", 2e8, [["g", 2e8]])],
+      { exemptions: [{ ruleId: "inh_forest_burial", claimedAmount: 2e8, claimedAreaM2: 5000, heirAllocations: [{ heirId: "g", amount: 2e8 }] }] }));
+  });
+  it("N4 2022 사망 — 손자 국가지정 10억(구 §12 2호 비과세)만 + 자녀 20억", async () => {
+    await run("N4", mk("2022-06-01", [C, G], [cash("e1", 2e9, [["c", 2e9]]), { ...cash("e2", 1e9, [["g", 1e9]]), category: "other", culturalHeritageType: "designated" }]));
+  });
+  it("N5 미성년 손자 현금 19.5억 + 금양임야 1억 → 40% 경계", async () => {
+    const g = { ...G, birthDate: "2015-01-01" };
+    await run("N5 비과세 포함", mk(D, [C, g], [cash("e1", 3.95e9, [["c", 2e9], ["g", 1.95e9]]), land("e2", 1e8, [["g", 1e8]])],
+      { exemptions: [{ ruleId: "inh_forest_burial", claimedAmount: 1e8, claimedAreaM2: 5000, heirAllocations: [{ heirId: "g", amount: 1e8 }] }] }));
+    await run("N5 비과세 재산 없음", mk(D, [C, g], [cash("e1", 3.95e9, [["c", 2e9], ["g", 1.95e9]])]));
+  });
+  it("N6 추정상속재산을 손자에게 배분", async () => {
+    await run("N6", mk(D, [C, G], [cash("e1", 2e9, [["c", 1.5e9], ["g", 5e8]])],
+      { presumedItems: [{ id: "p1", category: "deposit", amountWithin1Y: 6e8, amountWithin2Y: 0, verifiedUseAmount: 0, heirAllocations: [{ heirId: "g", amount: 4.8e8 }] }] }));
+    await run("N6 미배분", mk(D, [C, G], [cash("e1", 2e9, [["c", 1.5e9], ["g", 5e8]])],
+      { presumedItems: [{ id: "p1", category: "deposit", amountWithin1Y: 6e8, amountWithin2Y: 0, verifiedUseAmount: 0 }] }));
+  });
+  it("N7 유증 없이 사전증여만 있는 세대생략 수유자 카드", async () => {
+    const gifts = [{ giftDate: "2023-03-01", giftAmount: 3e8, giftTaxPaid: 4e7, doneeId: "g", isHeir: false, beneficiaryType: "legatee", doneeRelation: "lineal_descendant" }];
+    await run("N7", mk(D, [C, G], [cash("e1", 2e9, [["c", 2e9]])], { preGiftsWithin10Years: gifts }));
+  });
+  it("N8 손자녀 3명 합계", async () => {
+    const g2 = { ...G, id: "g2", name: "손녀" }; const g3 = { ...G, id: "g3", name: "미성년", birthDate: "2015-01-01" };
+    const x = await run("N8", mk(D, [S, C, G, g2, g3], [cash("e1", 9e9, [["c", 3e9], ["s", 2e9], ["g", 7e8], ["g2", 1.1e9], ["g3", 2.2e9]])]));
+    const rows = x!.r.generationSkipDetail.rows;
+    console.log("합계", rows.reduce((a: number, b: { surcharge: number }) => a + b.surcharge, 0), x!.v["㉔"]);
+  });
+});

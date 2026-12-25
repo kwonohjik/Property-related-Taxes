@@ -13,7 +13,7 @@
 import { rateHoldingBasis } from "./rate-holding-months";
 import { isCrisisAcqExempt } from "./legal-codes/surcharge-transition";
 import { resolveShortTermRate } from "./data/short-term-rate-history";
-import { parcelExpropriationEligibility } from "./public-expropriation-reduction";
+import { splittingParcelReduction } from "./transfer-tax-parcel-reduction-parts";
 import type { ParcelResult } from "./multi-parcel-transfer";
 import type { TransferTaxInput } from "./types/transfer.types";
 
@@ -27,8 +27,11 @@ export interface ParcelRatePart {
   income: number;
   /** 이 파트에 든 필지 번호(1부터) */
   parcelNos: number[];
-  /** 조특법 §77 수용 감면의 취득 시기 요건 충족 여부 — 필지마다 갈린 자산에만 있다. 이때는 필지를 하나씩 파트로 둔다(차손 통산이 감면소득을 바꾼다). */
-  expropriationEligible?: boolean;
+  /**
+   * 조특법 §77·§77의2·§77의3 취득 시기 판정이 필지마다 갈린 자산에만 있다 — 0 = 감면 없음, 클수록 감면율이 높다(`splittingParcelReduction`).
+   * 이때는 필지를 하나씩 파트로 둔다(차손 통산이 감면소득을 바꾼다).
+   */
+  reductionTier?: number;
 }
 
 export type ParcelPartLabel = `필지 ${string}`;
@@ -71,14 +74,12 @@ export function parcelRatesDiffer(parcels: readonly ParcelResult[], input: Trans
 
 /**
  * 필지별 세율 파트. 모든 필지의 세율 판정이 자산 취득일 기준과 같으면 `undefined` — 자산 단위 계산을 유지한다.
- * 조특법 §77 수용 감면의 취득 시기 요건이 필지마다 갈리면 세율이 같아도 만든다(사용자 결정 2026-12-25).
+ * 조특법 §77·§77의2·§77의3 감면의 취득 시기 판정이 필지마다 갈리면 세율이 같아도 만든다(사용자 결정 2026-12-25).
  */
 export function buildParcelRateParts(parcels: readonly ParcelResult[], input: TransferTaxInput): ParcelRatePart[] | undefined {
-  const isEligible = parcelExpropriationEligibility(input);
-  const eligibility = isEligible && parcels.map((p) => isEligible(p.effectiveAcquisitionDate));
-  const splitsReduction = eligibility !== undefined && eligibility.includes(true) && eligibility.includes(false);
-  if (!splitsReduction && !parcelRatesDiffer(parcels, input)) return undefined;
-  const groups = new Map<string, { kind: ParcelRatePart["kind"]; suffix: string; nos: number[]; basisDate: Date; income: number; eligible?: boolean }>();
+  const tiers = splittingParcelReduction(input, parcels)?.tiers;
+  if (!tiers && !parcelRatesDiffer(parcels, input)) return undefined;
+  const groups = new Map<string, { kind: ParcelRatePart["kind"]; suffix: string; nos: number[]; basisDate: Date; income: number; tier?: number }>();
   parcels.forEach((p, i) => {
     const profile = rateProfileOf(parcelRateInput(input, p.effectiveAcquisitionDate));
     const units: { kind: ParcelRatePart["kind"]; suffix: string; income: number }[] =
@@ -89,9 +90,9 @@ export function buildParcelRateParts(parcels: readonly ParcelResult[], input: Tr
           ]
         : [{ kind: input.isNonBusinessLand ? "non_business_land" : "land", suffix: "", income: p.transferIncome }];
     for (const u of units) {
-      const key = splitsReduction ? `parcel${i}` : profileKey(u.kind, profile);
+      const key = tiers ? `parcel${i}` : profileKey(u.kind, profile);
       const g = groups.get(`${u.kind}|${key}`);
-      if (!g) groups.set(`${u.kind}|${key}`, { ...u, nos: [i + 1], basisDate: p.effectiveAcquisitionDate, ...(splitsReduction ? { eligible: eligibility[i] } : {}) });
+      if (!g) groups.set(`${u.kind}|${key}`, { ...u, nos: [i + 1], basisDate: p.effectiveAcquisitionDate, ...(tiers ? { tier: tiers[i] } : {}) });
       else {
         g.nos.push(i + 1);
         g.income += u.income;
@@ -105,7 +106,7 @@ export function buildParcelRateParts(parcels: readonly ParcelResult[], input: Tr
     basisDate: g.basisDate,
     income: g.income,
     parcelNos: g.nos,
-    ...(g.eligible === undefined ? {} : { expropriationEligible: g.eligible }),
+    ...(g.tier === undefined ? {} : { reductionTier: g.tier }),
   }));
 }
 

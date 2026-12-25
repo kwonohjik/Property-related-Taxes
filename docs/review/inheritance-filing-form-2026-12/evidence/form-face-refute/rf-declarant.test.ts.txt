@@ -1,0 +1,71 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+
+type H = Record<string, unknown> & { id: string; name?: string };
+const gm = { id: "gm", relation: "lineal_ascendant", name: "조모최", residentNumber: "350505-2000000", birthDate: "1935-05-05" };
+const sis = { id: "sis", relation: "sibling", name: "누나정", residentNumber: "520303-2000000", birthDate: "1952-03-03" };
+const gd = { id: "gd", relation: "other", name: "대습손녀", residentNumber: "040404-4000000", birthDate: "2004-04-04", substituteGroupId: "sg-9", substituteForRelation: "child", substituteRole: "descendant" };
+const sil = { id: "sil", relation: "other", name: "대습사위", isHeir: false, residentNumber: "790909-1000000", birthDate: "1979-09-09", substituteGroupId: "sg-9", substituteForRelation: "child", substituteRole: "spouse" };
+const silNon = { id: "sn", relation: "other", name: "사위비상속", isHeir: false, residentNumber: "770707-1000000", birthDate: "1977-07-07" };
+const lg = { id: "lg", relation: "legatee", name: "수유자한", legateeKinship: "none", residentNumber: "660606-1000000", birthDate: "1966-06-06" };
+const lgGs = { id: "lgg", relation: "legatee", name: "유증손녀", isGenerationSkipBeneficiary: true, residentNumber: "010101-4000000", birthDate: "2001-01-01" };
+const fp = { id: "fp", relation: "corporate", name: "주식회사갑", businessRegistrationNumber: "211-81-00001" };
+const np = { id: "np", relation: "corporate", name: "복지재단을", isForProfit: false };
+const ch = { id: "ch", relation: "child", name: "딸오", residentNumber: "850505-2000000", birthDate: "1985-05-05" };
+const chWaive = { id: "cw", relation: "child", name: "포기아들", isHeir: false, residentNumber: "830303-1000000", birthDate: "1983-03-03" };
+const cousin = { id: "cz", relation: "other", name: "사촌", isHeir: true, residentNumber: "610101-1000000", birthDate: "1961-01-01" };
+
+const g = (id: string, doneeId: string, amt: number, isHeir: boolean) => ({ id, giftDate: "2023-05-01", doneeId, isHeir, beneficiaryType: isHeir ? "heir" : "legatee", giftAmount: amt, giftTaxPaid: 0, donorRelation: "other_relative" });
+
+const cases: [string, H[], Record<string, number>, unknown[]?][] = [
+  ["X1 조모(배분0)+대습손녀 32억", [gm, gd], { gd: 3.2e9 }],
+  ["X2 누나(배분0·증여없음)+대습사위·손녀", [sis, sil, gd], { sil: 2e9, gd: 2e9 }],
+  ["X3 영리법인 12억+수유자 28억", [fp, lg], { fp: 1.2e9, lg: 2.8e9 }],
+  ["X4 비상속 사위(사전증여 2억)+수유자 40억", [silNon, lg], { lg: 4e9 }, [g("pg1", "sn", 2e8, false)]],
+  ["X5 대조: 누나+딸(직계비속 생존)", [sis, ch], { ch: 4e9 }],
+  ["X6 포기아들(먼저 입력)+딸", [chWaive, ch], { ch: 4e9 }],
+  ["X7 비상속 사위(먼저)+대습손녀", [silNon, gd], { gd: 4e9 }, [g("pg1", "sn", 2e8, false)]],
+  ["X8 대습손녀(먼저)+비상속 사위", [gd, silNon], { gd: 4e9 }, [g("pg1", "sn", 2e8, false)]],
+  ["X9 수유자 단독(세대생략 아님)", [lg], { lg: 4e9 }],
+  ["X10 수유자+비영리법인", [lg, np], { lg: 3e9, np: 1e9 }],
+  ["X11 유증손녀(세대생략) 단독", [lgGs], { lgg: 4e9 }],
+  ["X12 비영리법인+유증손녀", [np, lgGs], { np: 1e9, lgg: 3e9 }],
+  ["X13 대습사위+대습손녀", [sil, gd], { sil: 2e9, gd: 2e9 }],
+  ["X14 사촌 단독", [cousin], { cz: 4e9 }],
+  ["X15 수유자 단독 + 사전증여(수유자에게 1억)", [lg], { lg: 4e9 }, [g("pg1", "lg", 1e8, false)]],
+  ["X16 조모(배분 10억 입력)+대습손녀", [gm, gd], { gm: 1e9, gd: 2.2e9 }],
+];
+
+describe("refute 신고인", () => {
+  for (const [name, heirs, alloc, gifts] of cases) {
+    it(name, async () => {
+      const total = Object.values(alloc).reduce((a, b) => a + b, 0);
+      const estateItems = [{ id: "e1", category: "cash", name: "현금성", marketValue: total, heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) }];
+      const body = {
+        decedentType: "resident", deathDate: "2026-05-12", estateItems,
+        funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+        preGiftsWithin10Years: gifts ?? [], heirs,
+        deductionInput: { heirs }, creditInput: { isFiledOnTime: true, priorGifts: gifts ?? [] },
+      };
+      let v: unknown;
+      try { v = validateInheritanceTaxInput(body as never); } catch (e) { v = "THROW " + (e as Error).message; }
+      const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+      const json = await res.json();
+      if (res.status !== 200) { console.log(`[${name}] ⑧=${v ?? "통과"} route=${res.status} ${JSON.stringify(json).slice(0, 500)}`); return; }
+      const r = json.result;
+      const per = r.heirAllocationResult?.perHeir ?? {};
+      const d = r.heirAllocationResult ? buildFilingForm9Data(r, heirs as never, body.deathDate) : null;
+      console.log(`[${name}] ⑧=${v ?? "통과"} route=200 alloc=${!!r.heirAllocationResult} finalTax=${r.finalTax} warnings=${JSON.stringify(r.warnings ?? []).slice(0, 300)}\n    ①=${JSON.stringify(d?.declarant?.name)} ②=${JSON.stringify(d?.declarant?.residentNumber)} ⑤=${JSON.stringify(d?.declarant?.relationLabel)}\n    perHeir: ${heirs.map((h) => `${h.name}{payer=${per[h.id]?.isTaxPayer},tax=${per[h.id]?.finalTax}}`).join(" ")}`);
+    });
+  }
+});

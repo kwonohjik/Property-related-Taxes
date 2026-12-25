@@ -1,0 +1,29 @@
+/** 재판정 03 — ⑧ → Route → 엔진. 사전증여만 받은 상속인의 다목 음수. 값은 출력으로 확인. */
+import { describe, it, expect, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { viaRoute, S, SP, kid, cash, type C, type R } from "../allocation-find/harness";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+const D = "2026-05-21";
+const show = (t: string, r: R, heirs: Heir[]) => {
+  const a = r.heirAllocationResult!;
+  console.log(`\n## ${t}\n 과세가액 ${r.taxableEstateValue} 과표 ${r.taxBase} 산출 ${r.computedTax} 결정 ${r.finalTax} Σ⑮ ${S(r, "finalTax")} 가목 ${a.indirectNumerator} 나목 ${a.indirectDistributionBase} 분모 ${a.computedTaxShareDenominator}`);
+  for (const h of Object.values(a.perHeir)) { const x = h as unknown as Record<string, number>; console.log(`  ${h.heirId} ④${h.taxableValueShare} 직접${x.directTaxBaseShare} 간접${x.indirectTaxBaseShare} ⑥${h.taxBaseShare} ⑪${h.computedTaxShare} ⑫c${h.priorGiftCredit} ⑬${h.preFilingCreditTax} ⑭${h.filingCredit} ⑮${h.finalTax}`); }
+  console.log("  warnings(전체)", JSON.stringify(r.warnings), "\n  고지", buildAllocationNotices(buildSummaryTable(r, heirs), r.finalTax).map((n) => n.key));
+};
+const run = async (t: string, c: C) => { const { r, err } = await viaRoute(c); if (err) { console.log(`\n## ${t}\n 차단: ${err}`); return undefined; } show(t, r!, c.heirs); return r!; };
+const gift = (o: Partial<PriorGift>): PriorGift => ({ giftDate: "2023-03-01", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftTaxPaid: 0, priorGiftTaxSource: "manual", ...o }) as PriorGift;
+describe("T03", () => {
+  it("배우자 증여 4억 · 자녀1 예금 30억", async () => {
+    const g = [gift({ giftAmount: 4e8, doneeId: "sp", doneeRelation: "spouse" })];
+    const base = { deathDate: D, heirs: [SP, kid(1)], items: [cash("예금", 3e9, { c1: 3e9 })] };
+    const a = await run("A 합산 채무 5억 + 증여", { ...base, gifts: g, debts: 5e8 });
+    expect(a!.heirAllocationResult!.perHeir.sp.finalTax).toBeLessThan(0);
+    await run("B 장례비 최소만 + 증여", { ...base, gifts: g });
+    await run("C [대조] 증여 없음 · 채무 5억", { ...base, debts: 5e8 });
+    await run("D 채무 5억을 자녀1에게 항목 배정 + 증여", { ...base, gifts: g, debtItems: [{ id: "d", category: "financial", name: "대출", amount: 5e8, heirAllocations: [{ heirId: "c1", amount: 5e8 }] }, { id: "f", category: "funeral", name: "장례비", amount: 5e6, heirAllocations: [{ heirId: "c1", amount: 5e6 }] }] as never });
+    await run("E 배우자 증여 4억 + 채무 12억(법정분 7.2억 > 증여 4억: ④ 0 하한)", { ...base, gifts: g, debts: 1.2e9 });
+    await run("F 순서 바꿈(자녀1·배우자) A와 같은 입력", { ...base, heirs: [kid(1), SP], gifts: g, debts: 5e8 });
+  });
+});

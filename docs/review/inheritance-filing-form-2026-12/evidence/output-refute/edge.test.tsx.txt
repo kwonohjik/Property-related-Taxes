@@ -1,0 +1,65 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// 반박용: 「과세 요약 = PDF 요약 = ㊶ = 헤드라인 = 이력」 반례 찾기 — 극단 시료
+import { it, vi, afterEach } from "vitest";
+import React from "react";
+import { render, cleanup, screen } from "@testing-library/react";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+import { InheritanceTaxSummaryCard } from "@/components/calc/results/inheritance/InheritanceTaxSummaryCard";
+import { buildInheritanceSummaryRows } from "@/lib/pdf/inheritance-summary-rows";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { HistoryDetailDrawer } from "@/components/history/HistoryDetailDrawer";
+import { extractTotalTax, resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { SP, K1, K2, LG, land, mk, route } from "./_s";
+afterEach(cleanup);
+const norm = (s: string) => s.replace(/\s+/g, "");
+const CH = (id: string, v: number, to: string) => ({ ...land(id, v, [[to, v]]), category: "other", culturalHeritageType: "designated" });
+const CORP = { id: "co", relation: "corporate", name: "㈜반박", isHeir: false, isForProfit: true, shareholders: [{ id: "k1", relation: "heir", heirRef: "k1", name: "정일남", shareRatio: 0.5 }, { id: "gg", relation: "lineal_descendant_of_heir", name: "정손녀", shareRatio: 0.2 }] };
+const GS = { id: "gs", relation: "legatee", name: "정손자", birthDate: "2012-03-03", residentNumber: "120303-3000000", isHeir: false, isGenerationSkipBeneficiary: true, legateeKinship: "none" };
+const LATE = { filingStatus: "late", statutoryDeadline: "2026-11-30", actualFilingDate: "2027-02-15", unpaidTax: 200_000_000, paymentDeadline: "2026-11-30", actualPaymentDate: "2027-02-15" };
+const E: [string, any][] = [
+  ["E1-전부 문화유산(징수유예 100%)+기한후", mk("2026-05-18", [K1], [CH("국보", 3_000_000_000, "k1")], { creditInput: { isFiledOnTime: false }, filingPenalty: LATE })],
+  ["E2-영리법인 유증+문화유산+기한후", mk("2026-05-18", [K1, K2, CORP], [land("대지", 3_300_000_000, [["k1", 1_650_000_000], ["k2", 1_650_000_000]]), land("법인몫", 900_000_000, [["co", 900_000_000]]), CH("보물", 700_000_000, "k2")], { creditInput: { isFiledOnTime: false }, deductionInput: { legateeAmountNonHeir: 900_000_000 }, filingPenalty: LATE })],
+  ["E3-과세최저한", mk("2026-05-18", [K1], [land("임야", 505_200_000)])],
+  ["E4-세대생략 수유자+무신고", mk("2026-05-18", [SP, K1, GS], [land("대지", 2_900_000_000, [["w", 1_450_000_000], ["k1", 1_450_000_000]]), land("손자몫", 800_000_000, [["gs", 800_000_000]])], { creditInput: { isFiledOnTime: false }, deductionInput: { legateeAmountNonHeir: 800_000_000 }, filingPenalty: { filingStatus: "none" } })],
+  ["E5-사전증여 공제 큼+무신고", (() => { const g = [{ giftDate: "2022-04-01", isHeir: true, giftAmount: 2_000_000_000, giftTaxBase: 1_950_000_000, giftTaxPaid: 620_000_000, doneeId: "k1", beneficiaryType: "heir" }]; return mk("2026-05-18", [K1], [land("임야", 300_000_000)], { preGiftsWithin10Years: g, creditInput: { isFiledOnTime: false, priorGifts: g }, filingPenalty: { filingStatus: "none" } }); })()],
+  ["E6-수유자+문화유산 수유자 몫", mk("2026-05-18", [K1, LG], [land("대지", 2_000_000_000, [["k1", 2_000_000_000]]), CH("등록", 1_200_000_000, "lg")], { deductionInput: { legateeAmountNonHeir: 1_200_000_000 } })],
+];
+const drawer = (r: any) => { const { container } = render(<HistoryDetailDrawer record={{ id: "1", taxType: "inheritance", title: "t", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z", inputData: {}, resultData: r, taxLawVersion: "2026-05-18" } as any} taxTypeLabel="상속세" onClose={() => {}} onDelete={async () => {}} onTitleUpdate={async () => {}} />); const t = screen.getByTestId("drawer-headline-value").textContent; void container; cleanup(); return t; };
+const keep: Record<string, any> = {};
+for (const [name, body] of E) {
+  it(name, async () => {
+    const v8 = validateInheritanceTaxInput(body); const { status, json } = await route(body);
+    if (status !== 200) { console.log(name, "⑧", v8, "Route", status, JSON.stringify(json).slice(0, 500)); return; }
+    const r = json.result; keep[name] = r; const log = [`\n==== ${name} ⑧ ${v8 ?? "통과"} finalTax ${r.finalTax} 징수유예 ${r.culturalHeritageDeferredTax ?? 0} 가산세 ${(r.underreportPenalty ?? 0)}+${(r.latePaymentPenalty ?? 0)} 배부표 ${!!r.heirAllocationResult}`];
+    const { container } = render(<InheritanceTaxSummaryCard result={r} />);
+    const scr = [...container.querySelector(".divide-y")!.children].map((e) => norm(e.textContent ?? "")); cleanup();
+    const rows = buildInheritanceSummaryRows(r); const pdf = rows.map((x) => norm(`${x.label}${x.sign ? x.sign : ""}${x.amount.toLocaleString("ko-KR")}`));
+    const strip = (s: string) => s.replace(/원$/, "").replace(/-0$/, "0");
+    log.push("화면 요약 행 == PDF 요약 행: " + (JSON.stringify(scr.map(strip)) === JSON.stringify(pdf.map(strip))));
+    if (JSON.stringify(scr.map(strip)) !== JSON.stringify(pdf.map(strip))) log.push("  화면 " + JSON.stringify(scr) + "\n  PDF " + JSON.stringify(pdf));
+    const last = rows.filter((x) => x.highlight).at(-1)!; const h = resolveHeadlineTax("inheritance", r) as any;
+    let v41: any = "(서식 없음)";
+    if (r.heirAllocationResult) { const v: any = buildFilingForm9Data(r, body.heirs, body.deathDate).values; v41 = v["㊶"];
+      const eq = { "㉑": v["㉑"] === (r.belowTaxBaseMinimum ? 0 : v["⑱"] - v["⑲"] - v["⑳"]), "㉕": v["㉕"] === v["㉓"] + v["㉔"], "㉘": v["㉘"] === v["㉙"] + v["㉜"] + v["㉝"] + v["㉞"] + v["㉟"], "㉙": v["㉙"] === v["㉚"] + v["㉛"], "㊲": v["㊲"] === Math.max(0, v["㉕"] + v["㉖"] - v["㉗"] - v["㉘"]) + v["㊱"], "㊶": v["㊶"] === v["㊲"] - v["㊳"] + v["㊴"] + v["㊵"], "㉕−㉘=finalTax": v["㉕"] - v["㉘"] === r.finalTax };
+      log.push("9호 " + JSON.stringify(v) + "\n등식 " + JSON.stringify(eq)); }
+    log.push("PDF 요약 행: " + rows.map((x) => `${x.highlight ? "★" : ""}${x.label}=${x.amount}`).join(" / "));
+    log.push(`㊶ ${v41} · 요약 마지막 강조행 「${last.label}」 ${last.amount} · 헤드라인 「${h.label ?? h.kind}」 ${h.amount} · 이력카드 ${extractTotalTax(r)} · 드로어 ${drawer(r)}`);
+    console.log(log.join("\n"));
+  }, 60_000);
+}
+it("옛 이력 변형 — 드로어", () => {
+  const r0 = keep["E2-영리법인 유증+문화유산+기한후"]; if (!r0) { console.log("E2 없음"); return; }
+  const mut: Record<string, (r: any) => void> = {
+    "가산세 키만 없음": (r) => { delete r.underreportPenalty; delete r.latePaymentPenalty; delete r.totalPayableWithPenalty; },
+    "징수유예 키만 없음": (r) => { delete r.culturalHeritageDeferredTax; delete r.culturalHeritageDeferralDetail; },
+    "배부표+영리법인 면제 없음": (r) => { delete r.heirAllocationResult; delete r.corporateExemption; },
+    "배부표만 없음(면제 있음)": (r) => { delete r.heirAllocationResult; },
+    "perHeir의 유증 면제 키만 없음": (r) => { for (const p of Object.values(r.heirAllocationResult.perHeir) as any[]) delete p.corporateBequestExemption; },
+    "주주 납부 배열 없음": (r) => { for (const d of r.corporateExemption.perCorporateBreakdown) delete d.shareholderPayments; },
+    "perCorporateBreakdown 없음": (r) => { delete r.corporateExemption.perCorporateBreakdown; },
+  };
+  console.log("\n==== 옛 이력 변형 (원본 ㊶ " + (resolveHeadlineTax("inheritance", r0) as any).amount + ")");
+  for (const [k, f] of Object.entries(mut)) { const r = structuredClone(r0); f(r); try { console.log(" ", k, "→ 드로어", drawer(r), "· 이력카드", extractTotalTax(r)); } catch (e) { console.log(" ", k, "→ 예외", String(e).slice(0, 160)); cleanup(); } }
+});

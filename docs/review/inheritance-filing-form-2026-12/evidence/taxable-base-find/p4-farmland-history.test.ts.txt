@@ -1,0 +1,60 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { POST as GIFT_POST } from "@/app/api/calc/gift/route";
+import { filterInheritancePriorGiftCandidates, candidateToPriorGifts } from "@/lib/calc/prior-gift-lookup";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
+import { syncPriorGiftsToHeirs } from "@/lib/calc/prior-gift-heir-sync";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+
+const heirs = [
+  { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01" },
+  { id: "c", relation: "child", name: "영농자녀", birthDate: "1980-01-01" },
+];
+const req = (url: string, body: unknown) => new NextRequest(`http://localhost${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+async function giftRecord(id: string, giftDate: string, value: number, farmland: boolean) {
+  const giftItems = [{ id: "B", category: "real_estate_land", name: "농지", marketValue: value, ...(farmland ? { isFarmlandGiftReduction: true } : {}) }];
+  const input = {
+    giftDate, donorRelation: "lineal_ascendant_adult", donor: "father", giftItems, priorGiftsWithin10Years: [],
+    isGenerationSkip: false, isMinorDonee: false, deductionInput: { donorRelation: "lineal_ascendant_adult" }, creditInput: { isFiledOnTime: true },
+  };
+  const res = await GIFT_POST(req("/api/calc/gift", input));
+  const json = await res.json();
+  if (res.status !== 200) { console.log("gift HTTP", res.status, JSON.stringify(json).slice(0, 600)); return null; }
+  const r = json.result;
+  console.log("증여세", giftDate, value, "감면", farmland, "⑤", r.taxBase, "⑦", r.computedTax, "final", r.finalTax, "net", r.netCurrentGiftValue, "detail", JSON.stringify(r.farmlandReductionDetail));
+  return { id, taxType: "gift", title: `증여 ${giftDate}`, clientId: null, createdAt: "2026-01-01T00:00:00Z", inputData: { ...input, priorGifts: [] }, resultData: r };
+}
+
+describe("probe", () => {
+  it("§71 감면 농지 증여세 이력 → 상속세 사전증여", async () => {
+    for (const [v, farm] of [[4e8, true], [4e8, false], [10e8, true]] as const) {
+      const rec = await giftRecord("g1", "2022-05-01", v, farm);
+      if (!rec) continue;
+      const { candidates, warnings } = filterInheritancePriorGiftCandidates([rec] as never, "2026-03-05", [], "male");
+      console.log("후보", candidates.length, "warnings", JSON.stringify(warnings), "aggregationValue", candidates[0]?.aggregationValue, "keys", JSON.stringify(candidates[0]));
+      const rows = candidateToPriorGifts(candidates[0], { forInheritance: true }).map((r) => ({ ...r, doneeId: "c" }));
+      const gifts = normalizeInheritancePriorGifts(syncPriorGiftsToHeirs(rows as never, heirs as never));
+      console.log("행", JSON.stringify(gifts));
+      const body = {
+        decedentType: "resident", deathDate: "2026-03-05",
+        estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9 }],
+        funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: gifts, heirs, deductionInput: { heirs }, creditInput: { isFiledOnTime: true, priorGifts: gifts },
+      };
+      const v8 = validateInheritanceTaxInput(body as never);
+      const res = await POST(req("/api/calc/inheritance", body));
+      const json = await res.json();
+      if (res.status !== 200) { console.log("HTTP", res.status, JSON.stringify(json).slice(0, 500)); continue; }
+      const r = json.result;
+      const d = buildFilingForm9Data(r, heirs as never, body.deathDate).values as Record<string, unknown>;
+      console.log(`농지 ${v} 감면=${farm} ⑧:`, v8, "⑱", d["⑱"], "㉑", d["㉑"], "㉓", d["㉓"], "㉚", d["㉚"], "㊲", d["㊲"], "warn", JSON.stringify(r.warnings));
+    }
+  });
+});

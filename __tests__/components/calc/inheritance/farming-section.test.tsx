@@ -292,7 +292,7 @@ describe("[RD-UI] FarmingDeductionDetailRow — 5-way 분기 (F-6)", () => {
     expect(screen.queryByText(/한도 적용/)).not.toBeNull();
   });
 
-  it("RD-UI-3: evaluated=true + capped=0 + applied=0 → gray '영농 자산 미입력'", () => {
+  it("RD-UI-3: evaluated=true + capped=0 + applied=0 → gray '영농상속재산가액 0원'", () => {
     const detail: FarmingDeductionDetail = {
       evaluated: true,
       eligible: true,
@@ -301,7 +301,7 @@ describe("[RD-UI] FarmingDeductionDetailRow — 5-way 분기 (F-6)", () => {
       cappedDeduction: 0,
     };
     render(<FarmingDeductionDetailRow detail={detail} />);
-    expect(screen.queryByText(/영농 자산 미입력/)).not.toBeNull();
+    expect(screen.queryByText(/영농상속재산가액 0원/)).not.toBeNull();
   });
 
   it("RD-UI-4: 자격 미충족 + 사용자 입력(applied>0) → amber + reasons 목록", () => {
@@ -320,7 +320,7 @@ describe("[RD-UI] FarmingDeductionDetailRow — 5-way 분기 (F-6)", () => {
     expect(screen.queryByText(/결격소득/)).not.toBeNull();
   });
 
-  it("RD-UI-5: 미충족 + applied=0 → gray '자격 미충족 + 자산 미입력'", () => {
+  it("RD-UI-5: 미충족 + applied=0 → 금액 없이 미충족 사유를 보인다 (자격자 0명이면 가액이 0이 된다)", () => {
     const detail: FarmingDeductionDetail = {
       evaluated: true,
       eligible: false,
@@ -329,7 +329,8 @@ describe("[RD-UI] FarmingDeductionDetailRow — 5-way 분기 (F-6)", () => {
       cappedDeduction: 0,
     };
     render(<FarmingDeductionDetailRow detail={detail} />);
-    expect(screen.queryByText(/자격 미충족 \+ 자산 미입력/)).not.toBeNull();
+    expect(screen.queryByText("자격 미충족으로 공제 적용 불가")).not.toBeNull();
+    expect(screen.queryByText(/8년 영농 미충족/)).not.toBeNull();
   });
 
   it("RD-UI-6: evaluated=false (legacy) → violet 안내", () => {

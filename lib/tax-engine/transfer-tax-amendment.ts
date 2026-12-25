@@ -137,7 +137,7 @@ function computeRuralSurtaxCorrection(
   a: AmendmentInput,
   ruralSurtax: number,
   isRefundClaim: boolean,
-): { detail: AmendmentRuralSurtaxDetail; steps: CalculationStep[] } | undefined {
+): { detail: AmendmentRuralSurtaxDetail; steps: CalculationStep[]; latePaymentNotice?: string } | undefined {
   const original = a.originalRuralSurtax ?? 0;
   if (original <= 0 && ruralSurtax <= 0) return undefined;
   const additional = Math.max(0, ruralSurtax - original);
@@ -158,6 +158,7 @@ function computeRuralSurtaxCorrection(
     },
   ];
   let latePaymentPenalty = 0;
+  let latePaymentNotice: string | undefined;
   if (additional > 0) {
     steps.push({
       label: "농어촌특별세 추가 납부",
@@ -181,6 +182,7 @@ function computeRuralSurtaxCorrection(
         actualPaymentDate: a.amendedPaymentDate,
       });
       latePaymentPenalty = dp.delayedPaymentPenalty;
+      latePaymentNotice = dp.notice;
       if (latePaymentPenalty > 0) {
         steps.push({
           label: `농어촌특별세 ${formatDelayedPaymentLabel(dp)}`,
@@ -219,6 +221,7 @@ function computeRuralSurtaxCorrection(
       totalPayable,
     },
     steps,
+    latePaymentNotice,
   };
 }
 
@@ -231,7 +234,13 @@ function withRuralSurtax(
 ): AmendmentDetail {
   const rural = computeRuralSurtaxCorrection(a, ruralSurtax, isRefundClaim);
   if (!rural) return base;
-  return { ...base, ruralSurtax: rural.detail, steps: [...base.steps, ...rural.steps] };
+  const latePaymentNotice = base.latePaymentNotice ?? rural.latePaymentNotice;
+  return {
+    ...base,
+    ruralSurtax: rural.detail,
+    ...(latePaymentNotice ? { latePaymentNotice } : {}),
+    steps: [...base.steps, ...rural.steps],
+  };
 }
 
 /**
@@ -471,6 +480,7 @@ function computeIncomeTaxAmendment(
 
   // ── 납부지연가산세 (§47의4, §48② 감면 미적용) ──
   let latePaymentPenalty = 0;
+  let latePaymentNotice: string | undefined;
   if (amendment.applyLatePaymentPenalty && additionalTax > 0 && amendment.statutoryFilingDeadline) {
     const dp = calculateDelayedPaymentPenalty({
       unpaidTax: additionalTax,
@@ -478,6 +488,7 @@ function computeIncomeTaxAmendment(
       actualPaymentDate: amendment.amendedPaymentDate,
     });
     latePaymentPenalty = dp.delayedPaymentPenalty;
+    latePaymentNotice = dp.notice;
     if (latePaymentPenalty > 0) {
       steps.push({
         // 이자율 구간이 둘 이상이면 대표 이자율 단일 표기가 금액을 재현하지 못한다 — 포맷터 공유.
@@ -555,6 +566,7 @@ function computeIncomeTaxAmendment(
     ...(localIncomeTaxNote ? { localIncomeTaxNote } : {}),
     ...(localIncomePenalty ? { localIncomePenalty } : {}),
     totalPayable,
+    ...(latePaymentNotice ? { latePaymentNotice } : {}),
     steps,
   };
 }

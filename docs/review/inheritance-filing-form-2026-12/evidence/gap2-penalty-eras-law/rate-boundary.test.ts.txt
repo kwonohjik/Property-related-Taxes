@@ -1,0 +1,26 @@
+// probe(법령검증 gap2-penalty-eras): 이자율 경계 2019-02-12 · 2022-02-15 — 엔진 직접 호출(Route 아님)
+import { describe, it, expect } from "vitest";
+import { calcInheritanceGiftLatePayment } from "@/lib/tax-engine/inheritance-gift-penalty";
+
+describe("gap2-penalty-eras-law 이자율 경계", () => {
+  it("A 2019-02-12 경계", () => {
+    const r = calcInheritanceGiftLatePayment({
+      filingStatus: "on_time",
+      unpaidTax: 100_000_000,
+      paymentDeadline: "2018-09-30",
+      actualPaymentDate: "2020-06-30",
+    } as never);
+    console.log("A", r.penalty, r.elapsedDays, JSON.stringify(r.breakdown));
+    expect(r.penalty).toBeGreaterThan(0);
+  });
+  it("B 2022-02-15 경계", () => {
+    const r = calcInheritanceGiftLatePayment({
+      filingStatus: "on_time",
+      unpaidTax: 100_000_000,
+      paymentDeadline: "2021-11-30",
+      actualPaymentDate: "2022-06-01",
+    } as never);
+    console.log("B", r.penalty, r.elapsedDays, JSON.stringify(r.breakdown));
+    expect(r.penalty).toBeGreaterThan(0);
+  });
+});

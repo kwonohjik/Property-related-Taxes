@@ -1,0 +1,49 @@
+import { it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST as INH } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+import type { InheritanceTaxInput, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { C1, GS, CORP, SP, mkInput } from "./_gen";
+
+const f = (n: number | undefined) => (n ?? 0).toLocaleString("ko-KR");
+async function run(tag: string, input: InheritanceTaxInput) {
+  const v = validateInheritanceTaxInput(input);
+  const res = await INH(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  const j = await res.json();
+  console.log("=====", tag, "| ⑧", v, "| status", res.status);
+  if (res.status !== 200) { console.log(JSON.stringify(j).slice(0, 400)); return; }
+  const r = j.result as InheritanceTaxResult;
+  const c = r.creditDetail;
+  console.log(`과표 ${f(r.taxBase)} 산출 ${f(r.computedTax)} 할증 ${f(r.generationSkipSurcharge)} 영리법인 ${f(r.corporateExemption?.amount)}(사전 ${f(r.corporateExemption?.priorGiftCreditAmount)}) §28 ${f(c.giftTaxCredit)} 특례 ${f(c.specialTreatmentCredit)} §29 ${f(c.foreignTaxCredit)} §30 ${f(c.shortTermReinheritCredit)} (한도표시 ${f(c.shortTermReinheritDetail?.limit)}) §69 ${f(c.filingCredit)} 기준 ${f(c.filingCreditBase)} 결정 ${f(r.finalTax)}`);
+  const n = buildFilingForm9Data(r, input.heirs, input.deathDate).values;
+  console.log("별지9호", Object.entries(n).filter(([k]) => "㉓㉔㉕㉘㉙㉚㉛㉜㉝㉞㉟㊱㊲㊶".includes(k)).map(([k, x]) => `${k}${f(x)}`).join(" "));
+  const t = buildSummaryTable(r, input.heirs);
+  for (const id of ["row-14-filingCredit", "row-15-finalTax"]) { const x = t.rows.find((q) => q.rowId === id)!; console.log(x.rowNo, x.label, "합계", x.total, JSON.stringify(x.perHeir)); }
+  buildAllocationNotices(t, r.finalTax).forEach((q) => console.log("  고지", q.key, q.text.slice(0, 160)));
+  console.log("  warnings", r.warnings);
+}
+
+it("route", async () => {
+  const items = (sum1: number, sum2: number) => [
+    { id: "a", category: "cash", name: "현금1", marketValue: sum1, heirAllocations: [{ heirId: "c1", amount: sum1 }] },
+    { id: "b", category: "cash", name: "현금2", marketValue: sum2, heirAllocations: [{ heirId: "gs", amount: sum2 }] },
+  ] as never;
+  const heirs = [C1, GS, CORP];
+  const corpGift = { giftDate: "2024-02-01", isHeir: false, beneficiaryType: "corporate", doneeId: "corp", giftAmount: 1_000_000_000, giftTaxBase: 1_000_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 240_000_000 } as never;
+  const s30 = { shortTermReinheritPriorDeathDate: "2025-06-15", shortTermReinheritTaxPaid: 2_000_000_000, shortTermReinheritPriorEstateValue: 4_000_000_000, shortTermReinheritAssets: [{ name: "현금", priorValue: 4_000_000_000 }] };
+  await run("A 영리법인 사전증여+§30+손자 수유자", mkInput({ deathDate: "2026-05-01", heirs, items: items(1_500_000_000, 1_000_000_000), gifts: [corpGift], credit: s30 }));
+  await run("A0 영리법인 없음 대조", mkInput({ deathDate: "2026-05-01", heirs: [C1, GS], items: items(1_500_000_000, 1_000_000_000), gifts: [], credit: s30 }));
+  // §29 한도 > 산출세액
+  const f29 = { foreignTaxPaid: 900_000_000, foreignInheritanceTaxBase: 3_000_000_000 };
+  await run("B 국외 과세표준 > 국내 과세표준 (할증 없음)", mkInput({ deathDate: "2026-05-01", heirs: [C1], items: [{ id: "a", category: "cash", name: "국외예금", marketValue: 2_500_000_000, heirAllocations: [{ heirId: "c1", amount: 2_500_000_000 }] }] as never, credit: f29 }));
+  await run("B2 + 손자 수유자", mkInput({ deathDate: "2026-05-01", heirs: [C1, GS], items: items(1_500_000_000, 1_000_000_000), credit: f29 }));
+  await run("C 기한후 신고 · 다른 공제 없음", mkInput({ deathDate: "2026-05-01", heirs: [SP, C1], items: [{ id: "a", category: "cash", name: "현금", marketValue: 3_000_000_000, heirAllocations: [{ heirId: "c1", amount: 2_000_000_000 }, { heirId: "sp", amount: 1_000_000_000 }] }] as never, onTime: false }));
+}, 60000);

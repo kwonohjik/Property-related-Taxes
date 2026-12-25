@@ -32,30 +32,30 @@
 import { useState } from "react";
 import type {
   Heir,
-  ShareholderInfo,
   PerCorporateExemptionDetail,
   CorporateExemptionResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import {
+  SHAREHOLDER_RELATION_LABEL,
+  corporateExemptionArticleLabel,
+  corporateShareholderEra,
+} from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
-
-const SHAREHOLDER_RELATION_LABEL: Record<ShareholderInfo["relation"], string> = {
-  heir: "상속인",
-  heir_spouse: "상속인의 배우자",
-  lineal_descendant_of_heir: "상속인의 직계비속",
-  spouse_of_lineal_descendant: "직계비속의 배우자",
-};
 
 interface Props {
   /** 영리법인 차감 결과 — 산출 요약(breakdown·amount = 사전증여 §28 + 유증 §3의2②) + 부표5(perCorporateBreakdown, 유증분) */
   corporateExemption: CorporateExemptionResult;
   /** Heir[] — corporate Heir의 법인명·사업자번호·사업장·주주 매핑 조회 */
   heirs?: Heir[];
+  /** 상속개시일 — 근거 조문 표기·주주 납부의무의 시기 구분(없으면 현행) */
+  deathDate?: string;
 }
 
 export function CorporateExemptionSection({
   corporateExemption,
   heirs,
+  deathDate,
 }: Props) {
   // 인쇄 토글 — early return 이전에 hook 호출 (react-hooks/rules-of-hooks).
   const [open, setOpen] = useState(false); // 부표5 전용
@@ -69,15 +69,24 @@ export function CorporateExemptionSection({
   // 사전증여분 §28 공제 / 유증분 §3의2② 면제 구분 (amount = 둘의 합)
   const priorGiftCredit = corporateExemption.priorGiftCreditAmount ?? 0;
   const hasBequest = corporateExemption.amount - priorGiftCredit > 0;
-  const lawBadge = hasBequest ? (priorGiftCredit > 0 ? "§28·§3의2②" : "§3의2②") : "§28";
+  const era = corporateShareholderEra(deathDate);
+  const art = corporateExemptionArticleLabel(deathDate);
+  const lawBadge = hasBequest ? (priorGiftCredit > 0 ? `§28·${art}` : art) : "§28";
   const title = hasBequest
     ? priorGiftCredit > 0
-      ? "영리법인 사전증여 공제(§28) · 유증 면제(§3의2②)"
-      : "영리법인 상속세 면제 (§3의2②)"
+      ? `영리법인 사전증여 공제(§28) · 유증 면제(${art})`
+      : `영리법인 상속세 면제 (${art})`
     : "영리법인 사전증여 증여세액공제 (§28)";
   const subtitle = hasBequest
-    ? `상증령 §3①·② · 상속세 및 증여세법 시행규칙 별지 제9호서식 부표 5${priorGiftCredit > 0 ? " · 사전증여분 상속증여세과-544" : ""}`
-    : "상속증여세과-544 · 재산세과-7 — 사전증여 영리법인은 §3의2② 면제 대상이 아님(특별연고자·수유자만)";
+    ? [
+        era.ratioDecree,
+        era.formulaDecree,
+        "상속세 및 증여세법 시행규칙 별지 제9호서식 부표 5",
+        priorGiftCredit > 0 && "사전증여분 상속증여세과-544",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : `상속증여세과-544 · 재산세과-7 — 사전증여 영리법인은 ${art} 면제 대상이 아님(특별연고자·수유자만)`;
 
   // 부표5 데이터 — 유증 영리법인만(작성방법 2: ④ = 분여·유증 재산가액).
   const perCorporateBreakdown = corporateExemption.perCorporateBreakdown ?? [];
@@ -269,7 +278,7 @@ export function CorporateExemptionSection({
                 </tr>
               </thead>
               <tbody>
-                {renderShareholderRows(perCorporateBreakdown, heirById)}
+                {renderShareholderRows(perCorporateBreakdown, heirById, era.payers.length === 0)}
               </tbody>
             </table>
           </div>
@@ -288,6 +297,7 @@ export function CorporateExemptionSection({
 function renderShareholderRows(
   perCorporateBreakdown: PerCorporateExemptionDetail[],
   heirById: Map<string, Heir>,
+  noShareholderDuty: boolean,
 ) {
   const rows: React.ReactElement[] = [];
 
@@ -304,7 +314,9 @@ function renderShareholderRows(
         >
           <td className="px-3 py-2">{corporateName}</td>
           <td className="px-3 py-2 text-micro" colSpan={5}>
-            상속인·직계비속 주주 미입력 — ⑪ 환원 없음
+            {noShareholderDuty
+              ? "2013.12.31. 이전 상속개시 — 주주 납부의무 없음"
+              : "상속인·직계비속 주주 미입력 — ⑪ 환원 없음"}
           </td>
         </tr>,
       );

@@ -153,8 +153,8 @@ export interface ParcelResult {
   nblPartIncome?: { nonBusiness: number; business: number };
   /** 필지 취득일로 정한 적용 세율 문구 — 필지마다 세율 판정이 갈린 자산에만 있다(표시 전용 · `parcelRateBasisText`) */
   rateBasis?: string;
-  /** 조특법 §77 수용 감면의 취득 시기 요건 충족 여부 — 필지마다 갈린 자산에만 있다(표시 전용) */
-  expropriationEligible?: boolean;
+  /** 조특법 §77·§77의2·§77의3 감면의 취득 시기 판정 문구 — 필지마다 갈린 자산에만 있다(표시 전용 · `splittingParcelReduction`) */
+  reductionBasis?: string;
   /** 환산 방식에서의 취득기준시가 합계 (standardAtAcq, 표시용) */
   standardAtAcq?: number;
   /**

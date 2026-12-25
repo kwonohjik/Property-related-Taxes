@@ -1,0 +1,35 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { C, cash, land, mk, run } from "../genskip-deferral-find/_h";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const her = (id: string, amount: number, type: string, who: string) => ({ ...cash(id, amount, [[who, amount]]), category: "other", culturalHeritageType: type });
+const corp = { id: "k", relation: "corporate", name: "법인", isForProfit: true, businessRegistrationNumber: "1234567890" };
+describe("재판정 04·08", () => {
+  it("04 K1a/K1b", async () => {
+    for (const [l, e2] of [["K1a", her("e2", 1e9, "designated", "k")], ["K1b", { ...cash("e2", 1e9, [["k", 1e9]]), category: "other" }]] as const) {
+      const x = await run("T04 " + l, mk("2026-03-05", [C, corp], [land("e1", 3e9, [["c", 3e9]]), e2]));
+      if (!x) continue;
+      const { r, v } = x as any;
+      console.log("   ㉞", v["㉞"], "㉟", v["㉟"], "㉗", v["㉗"], "㉘", v["㉘"], "㊲", v["㊲"], "㊶", v["㊶"]);
+      console.log("   perHeir", JSON.stringify(Object.entries(r.heirAllocationResult?.perHeir ?? {}).map(([k, p]: any) => [k, p.computedTaxShare ?? p.allocatedTax, p.corporateBequestExemption, p.culturalDeferralShare, p.finalTax])));
+      console.log("   유예 notices", JSON.stringify(r.culturalHeritageDeferralDetail?.notices), "warnings(detail)", JSON.stringify(r.culturalHeritageDeferralDetail?.warnings));
+      console.log("   allocation notes", JSON.stringify(r.heirAllocationResult?.warnings ?? r.heirAllocationResult?.notices ?? null));
+    }
+  });
+  it("08 E4 2016/2017", async () => {
+    const minor = { id: "g", relation: "legatee", name: "손자", birthDate: "2005-01-01", isGenerationSkipBeneficiary: true };
+    for (const d of ["2015-12-31", "2016-06-01", "2016-12-31", "2017-01-01"]) {
+      const gifts = [{ giftDate: "2015-03-01", giftAmount: 2e8, giftTaxPaid: 2.6e7, doneeId: "g", isHeir: false, beneficiaryType: "legatee", doneeRelation: "lineal_descendant", doneeWasMinorAtGift: true }];
+      const x = await run("T08 " + d, mk(d, [C, minor], [cash("e1", 3.9e9, [["c", 2e9], ["g", 1.9e9]])], { preGiftsWithin10Years: gifts }));
+      if (!x) continue;
+      const { r, v } = x as any;
+      const den = r.generationSkipDetail.denominator;
+      const at = (num: number, t: number) => Number((BigInt(v["㉓"]) * BigInt(t) * BigInt(num)) / (BigInt(den) * 10n));
+      console.log(`   ㉓=${v["㉓"]} den=${den} | 21억×30%=${at(2.1e9, 3)} 21억×40%=${at(2.1e9, 4)} 19억×30%=${at(1.9e9, 3)} | 실제 ㉔=${v["㉔"]}`);
+    }
+  });
+});

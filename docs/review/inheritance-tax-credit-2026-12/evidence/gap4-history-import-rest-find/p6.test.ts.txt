@@ -1,0 +1,13 @@
+import { it } from "vitest";
+import { A, B, EOK, form, go, hist, importRows, pick, row, show } from "./g4h";
+it("부 1억 + 모 1.5억을 같은 날 사전증여 행으로 나눈 경우", async () => {
+  const pm = { giftDate: "2012-06-01", isHeir: true, giftAmount: 1.5 * EOK, giftTaxPaid: 0, donor: "mother", giftTaxBase: 1.2 * EOK, computedTax: 14_000_000 };
+  const h = await hist("s", form("father", "2012-06-01", 1 * EOK, { priorGifts: [pm] })); show("s", h.r); console.log("⑧", h.v8, h.err);
+  const { out, warnings } = importRows([h.rec], "2018-05-01"); console.log(JSON.stringify(warnings)); const rows = out.flatMap((x) => x.rows).map((g) => pick(g, A)); rows.forEach((g) => console.log(row(g)));
+  await go("나눠 입력", rows, { heirs: [A, B], death: "2018-05-01" });
+});
+it("현행 시기 — 부 5억 + 모 5억 2021 한 건", async () => {
+  const h = await hist("n", form("father", "2021-06-01", 10 * EOK)); const { out } = importRows([h.rec], "2026-06-01", { gender: "male" }); const rows = out.flatMap((x) => x.rows).map((g) => pick(g, A));
+  await go("그대로", rows, { heirs: [A, B] });
+  await go("부 몫(5억·112.5M·과표 475M)", [{ ...rows[0], giftAmount: 5 * EOK, giftTaxPaid: 112_500_000, giftTaxBase: 475_000_000 }], { heirs: [A, B] });
+});

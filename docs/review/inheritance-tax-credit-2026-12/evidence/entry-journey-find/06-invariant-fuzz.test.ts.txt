@@ -1,0 +1,59 @@
+import { it } from "vitest";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { mk, cash } from "./_h";
+let s = 20261225; const rnd = () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const ri = (a: number, b: number) => Math.floor(a + rnd() * (b - a + 1));
+const pickOne = <T,>(x: T[]) => x[ri(0, x.length - 1)];
+const DATES = ["1997-06-01","1999-12-31","2000-12-31","2001-01-01","2003-06-01","2010-06-01","2015-12-31","2016-01-01","2017-06-01","2018-06-01","2019-12-31","2020-01-01","2026-03-10","2028-01-01"];
+const RATE = (d: string) => (d >= "2019" ? 3n : d >= "2018" ? 5n : d >= "2017" ? 7n : 10n);
+const minus = (d: string, y: number) => `${Number(d.slice(0, 4)) - y}${d.slice(4)}`;
+const v0 = (c: any) => c.foreignTaxCredit < 0;
+it("불변식 3000건", () => {
+  const bad: Record<string, { n: number; ex: string }> = {}; let ok = 0, blocked = 0; const cnt = { both: 0, bind: 0 };
+  const hit = (k: string, ex: string) => { bad[k] ??= { n: 0, ex }; bad[k].n++; };
+  for (let i = 0; i < 3000; i++) {
+    const d = pickOne(DATES);
+    const heirs: any[] = [{ id: "a", relation: "child", name: "가", birthDate: "1950-01-01" }, { id: "b", relation: "child", name: "나", birthDate: "1952-01-01" }];
+    const gk = rnd() < 0.4, corp = rnd() < 0.4, inl = rnd() < 0.3, sp = rnd() < 0.3;
+    if (sp) heirs.push({ id: "sp", relation: "spouse", name: "배", birthDate: "1930-01-01" });
+    if (gk) heirs.push({ id: "gk", relation: "legatee", name: "손", birthDate: minus(d, rnd() < 0.5 ? 10 : 30), isHeir: false, isGenerationSkipBeneficiary: true });
+    if (corp) heirs.push({ id: "c", relation: "corporate", name: "법", isForProfit: true, isHeir: false });
+    if (inl) heirs.push({ id: "in", relation: "other", name: "며", isHeir: false, birthDate: "1955-01-01" });
+    const recv = heirs.filter((h) => h.id !== "in").map((h) => h.id);
+    const total = ri(3, 80) * 100_000_000 + ri(0, 999_999);
+    const w = recv.map(() => rnd()); const sw = w.reduce((x, y) => x + y, 0);
+    let left = total; const alloc = recv.map((id, k) => { const v = k === recv.length - 1 ? left : Math.floor(total * w[k] / sw); left -= v; return [id, v] as [string, number]; });
+    const gifts: any[] = [];
+    if (rnd() < 0.5) gifts.push({ giftDate: minus(d, 2), isHeir: true, beneficiaryType: "heir", doneeId: "a", doneeRelation: "lineal_descendant", giftAmount: ri(1, 20) * 1e8, giftTaxPaid: ri(1, 60) * 1e7 });
+    if (corp && rnd() < 0.6 && d >= "2001") gifts.push({ giftDate: minus(d, 2), isHeir: false, beneficiaryType: "corporate", doneeId: "c", giftAmount: 7e8, giftTaxPaid: 0, corporateGiftComputedTax: 1.5e8 });
+    if (inl) gifts.push({ giftDate: minus(d, 2), isHeir: false, beneficiaryType: "legatee", doneeId: "in", doneeRelation: "other_relative", giftAmount: 2e8, giftTaxPaid: 2.8e7 });
+    const credit: any = { isFiledOnTime: rnd() < 0.8 };
+    if (rnd() < 0.5) { credit.foreignTaxPaid = ri(1, 50) * 1e7; credit.foreignInheritanceTaxBase = ri(1, 30) * 1e8; }
+    if (rnd() < 0.5 && d >= "2003") Object.assign(credit, { shortTermReinheritPriorDeathDate: minus(d, ri(0, 11)), shortTermReinheritTaxPaid: ri(1, 200) * 1e7, shortTermReinheritAssets: [{ name: "x", priorValue: ri(1, 40) * 1e8 }], shortTermReinheritPriorEstateValue: 4e9, ...(d < "2020" ? { shortTermReinheritPriorTaxEquivalent: ri(0, 10) * 1e7 } : {}) });
+    const input = mk({ deathDate: d, heirs, items: [cash("e1", total, alloc)], gifts, credit, extra: { decedentType: rnd() < 0.1 ? "non_resident" : "resident" } });
+    if (validateInheritanceTaxInput(input)) { blocked++; continue; }
+    ok++;
+    const r = calcInheritanceTax(input); const c = r.creditDetail!;
+    const corpAmt = r.corporateExemption?.amount ?? 0, corp28 = r.corporateExemption?.priorGiftCreditAmount ?? 0;
+    const pre = r.computedTax + r.generationSkipSurcharge - corpAmt - c.giftTaxCredit - c.specialTreatmentCredit - c.foreignTaxCredit - c.shortTermReinheritCredit;
+    const ex = JSON.stringify({ d, i, total, CT: r.computedTax, GS: r.generationSkipSurcharge, corpAmt, corp28, g: c.giftTaxCredit, f: c.foreignTaxCredit, s: c.shortTermReinheritCredit, fl: c.filingCredit, FT: r.finalTax });
+    const base = BigInt(Math.max(0, pre));
+    const want69 = credit.isFiledOnTime ? Number((base * RATE(d) + 50n) / 100n) : 0;
+    if (c.filingCredit !== want69) hit("§69 ≠ 반올림(기준×율)", ex + ` want ${want69}`);
+    if (r.finalTax !== Math.max(0, pre) - want69) hit("결정세액 등식", ex);
+    if (pre < 0) hit("공제 합 > 세액(0 하한으로 덮임)", ex);
+    if (c.shortTermReinheritCredit > Math.max(0, r.computedTax - corp28 - c.giftTaxCredit - c.specialTreatmentCredit - c.foreignTaxCredit)) hit("§30 > 산출−§28(영리법인 포함)−§29", ex);
+    if (corp28 > 0 && c.shortTermReinheritCredit > 0) { cnt.both++; if (c.shortTermReinheritDetail && c.shortTermReinheritDetail.creditAmount > c.shortTermReinheritCredit) { cnt.bind++; if (cnt.bind <= 3) console.log("bind", ex, c.shortTermReinheritDetail.limit); } }
+    for (const v of [c.giftTaxCredit, c.foreignTaxCredit, c.shortTermReinheritCredit, c.filingCredit, r.finalTax]) if (v < 0 || !Number.isInteger(v)) hit("음수·비정수", ex);
+    const ph = Object.values(r.heirAllocationResult?.perHeir ?? {}).filter((p) => p.isTaxPayer !== false);
+    const s15 = ph.reduce((x, p) => x + p.finalTax, 0), s14 = ph.reduce((x, p) => x + p.filingCredit, 0);
+    if (r.heirAllocationResult && s15 !== r.finalTax) hit(`Σ⑮≠결정${r.warnings.some((w) => w.includes("⑮")) ? "(경고 있음)" : "(경고 없음)"}`, ex + ` Σ15 ${s15}`);
+    if (r.heirAllocationResult && s15 !== r.finalTax) console.log("Σ⑮", ex, s15, "§29>산출−§28:", c.foreignTaxCredit > r.computedTax - c.giftTaxCredit, JSON.stringify(credit)); if (v0(c)) console.log("neg", ex);
+    if (r.heirAllocationResult && s14 !== c.filingCredit) hit("Σ⑭≠§69", ex);
+    if (ph.some((p) => p.finalTax < 0)) hit("음수 ⑮", ex + JSON.stringify(ph.map((p) => p.finalTax)));
+    if (r.heirAllocationResult) { const v = buildFilingForm9Data(r, input.heirs, d).values; if (v["㉘"] > v["㉕"]) hit("별지9호 ㉘ > ㉕", ex + ` ㉘ ${v["㉘"]} ㉕ ${v["㉕"]}`); if (v["㉕"] - v["㉘"] !== r.finalTax && v["㉘"] <= v["㉕"]) hit("별지9호 ㉕−㉘≠결정", ex); }
+  }
+  console.log(cnt); console.log("통과", ok, "차단", blocked); for (const [k, v] of Object.entries(bad)) console.log(k, v.n, v.ex);
+});

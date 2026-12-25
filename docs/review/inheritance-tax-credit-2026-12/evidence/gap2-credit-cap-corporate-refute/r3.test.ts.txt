@@ -1,0 +1,8 @@
+import { it } from "vitest";
+import { run, mk, cash, A, B, C, cg } from "./_r";
+const C2 = { ...C, id: "c2", name: "㈜정" };
+it("S1' 분모 0 — 법인 2곳 모두 5년 이내", async () => {
+  const g = [cg(400_000_000, 70_000_000), cg(600_000_000, 120_000_000, "2022-03-03", "c2")];
+  await run("분모0", mk({ heirs: [A, B, C, C2], items: [cash("m", 500_000_000, { a: 300_000_000, b: 200_000_000 })], gifts: g }), true);
+  await run("분모 양수", mk({ heirs: [A, B, C, C2], items: [cash("m", 520_000_000, { a: 300_000_000, b: 220_000_000 })], gifts: g }), true);
+});

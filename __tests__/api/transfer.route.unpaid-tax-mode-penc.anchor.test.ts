@@ -137,7 +137,7 @@ describe("PEN-C route — 완납(manual 0)은 납부지연가산세 0", () => {
 });
 
 /** mock 세율 실측 — 모드 부재 + 0(종전 동작)의 납부지연가산세. 완납(manual 0)이 종전엔 이 값이 됐다. */
-const AUTO_PENALTY = 5_297_991;
+const AUTO_PENALTY = 5_322_864;
 
 describe("PEN-C multi route — 자산별 입력도 같은 규약", () => {
   const item = (d: Record<string, unknown>) => ({

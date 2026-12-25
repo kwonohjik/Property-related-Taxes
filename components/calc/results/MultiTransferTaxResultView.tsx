@@ -14,6 +14,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { cn } from "@/lib/utils";
 import { reductionTypeLabelOf } from "@/lib/tax-engine/transfer-reduction-type-labels";
 import { reductionEligibleIncome } from "./transfer/reduction-eligible-income";
+import { reductionPartWiseOf } from "@/lib/tax-engine/reduction-part-wise";
 import { RATED_REDUCIBLE_INCOME_LABEL } from "./transfer/reduction-eligible-income";
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
@@ -301,7 +302,7 @@ function ReductionRecalculationSection({
                                 p.reducibleIncome ?? 0,
                                 p.replacementLandDetail?.eligibleTransferIncome,
                                 p.eligibleIncomeAfterLoss,
-                                p.publicExpropriationDetail?.partWise?.eligibleIncome,
+                                reductionPartWiseOf(p.reductionType, p)?.eligibleIncome,
                               ).toLocaleString("ko-KR")}
                             </td>
                             <td className="text-right font-mono tabular-nums whitespace-nowrap font-medium">

@@ -1,0 +1,59 @@
+import { describe, it, vi, afterEach } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { route, bodyOf, KID, landOf, f } from "./_rf";
+import { InheritanceTaxResultView } from "@/components/calc/results/InheritanceTaxResultView";
+afterEach(cleanup);
+type P = Record<string, unknown>;
+async function show(tag: string, death: string, items: unknown[], heirs: unknown[], over: P, props: P, grep: RegExp[] = []) {
+  let r; try { r = await route(bodyOf(death, items, heirs, over)); } catch (e) { console.log(tag, "ERR", (e as Error).message); return; }
+  const { container, unmount } = render(<InheritanceTaxResultView result={r} onReset={() => {}} onBack={() => {}} heirs={heirs as never} estateItems={items as never} deathDate={death} {...(props as object)} />);
+  const tx = (id: string) => { const e = screen.queryByTestId(id); return e ? (e.textContent ?? "").replace(/\s+/g, " ") : "(없음)"; };
+  console.log(`\n### ${tag} | 결정세액 ${f(r.finalTax)}`);
+  console.log("  칸:", ["㊱", "㊲", "㊴", "㊵", "㊶", "㊷", "㊸", "㊹", "㊺"].map((c) => tx(`ff9-${c}`)).join(" | "));
+  console.log("  주석:", tx("ff9-filing-annotations").slice(0, 700));
+  console.log("  분납카드:", tx("split-payment-card").slice(0, 500));
+  console.log("  연부연납:", tx("installment-schedule-card").slice(0, 600));
+  console.log("  물납카드:", tx("payment-in-kind-card").slice(0, 200));
+  const all = (container.textContent ?? "").replace(/\s+/g, " ");
+  for (const g of grep) console.log(`  grep ${g}:`, (all.match(g) ?? []).slice(0, 6));
+  unmount();
+}
+const D = "2026-05-12";
+describe("refute view", () => {
+  it("07·09·10 연부연납/물납/분납", async () => {
+    const items = [landOf("t", 2.4e9)];
+    await show("미신청", D, items, [KID], {}, {});
+    await show("분납", D, items, [KID], {}, { splitPaymentEnabled: true });
+    await show("연부연납 4년", D, items, [KID], {}, { installmentEnabled: true, installmentYears: "4" }, [/.{0,40}즉납.{0,60}/g, /.{0,30}허가 총세액.{0,40}/g]);
+    await show("연부연납 4년 + 물납 3억", D, items, [KID], {}, { installmentEnabled: true, installmentYears: "4", paymentInKindEnabled: true, paymentInKindRequestedAmount: "300000000" }, [/.{0,30}연부연납 대상.{0,60}/g, /.{0,30}허가 총세액.{0,40}/g, /[^.※]{0,60}물납[^.※]{0,30}연부연납[^.※]{0,60}/g, /[^.※]{0,60}첫 회분[^.※]{0,60}/g]);
+  });
+  it("14 연부연납 ON·2천만원 이하", async () => {
+    await show("토지 6.4억 연부연납", D, [landOf("t", 6.4e8)], [KID], {}, { installmentEnabled: true, installmentYears: "5" }, [/[^.※]{0,60}2천만원[^.※]{0,60}/g]);
+    await show("토지 6.4억 미신청", D, [landOf("t", 6.4e8)], [KID], {}, {}, [/[^.※]{0,60}2천만원[^.※]{0,60}/g]);
+  });
+  it("13 기한 후 신고 분납", async () => {
+    const late = (d: string) => ({ creditInput: { isFiledOnTime: false }, filingPenalty: { filingStatus: "late", statutoryDeadline: "2026-11-30", actualFilingDate: d } });
+    await show("기한후 2027-03-15 분납", D, [landOf("t", 2.4e9)], [KID], late("2027-03-15"), { splitPaymentEnabled: true }, [/[^.※]{0,60}기한 ?후[^.※]{0,80}/g]);
+    await show("기한후 2026-12-20 분납", D, [landOf("t", 2.4e9)], [KID], late("2026-12-20"), { splitPaymentEnabled: true });
+  });
+  it("16·17 휴일 신고기한·물납 문구", async () => {
+    await show("개시 2026-08-31 연부연납", "2026-08-31", [landOf("t", 2.4e9)], [KID], {}, { installmentEnabled: true, installmentYears: "4" }, [/0 ?즉납 ?20\d\d-\d\d-\d\d/g, /2027-0[23]-\d\d/g]);
+    const late = { creditInput: { isFiledOnTime: false }, filingPenalty: { filingStatus: "late", statutoryDeadline: "2026-11-30", actualFilingDate: "2027-01-20" } };
+    await show("기한후 물납", D, [landOf("t", 2.4e9)], [KID], late, { paymentInKindEnabled: true, paymentInKindRequestedAmount: "200000000" }, [/※ 물납 신청은[^※]{0,80}/g]);
+  });
+  it("08 ㊱", async () => {
+    const SH = [{ id: "k", relation: "heir", heirRef: "k", name: "자녀", shareRatio: 0.5 }, { id: "gs", relation: "lineal_descendant_of_heir", name: "손자", shareRatio: 0.2 }];
+    const CORP = { id: "co", relation: "corporate", name: "법인", isHeir: false, isForProfit: true, shareholders: SH };
+    const heirs = [KID, CORP];
+    const mk = (own: number, corp: number) => ({ items: [landOf("own", own), landOf("cl", corp, "co")], over: { deductionInput: { heirs, deathDate: D, legateeAmountNonHeir: corp } } });
+    const a = mk(1.5e9, 8e8);
+    await show("㊱ 자녀 15억+법인 유증 8억, 분납", D, a.items, heirs, a.over, { splitPaymentEnabled: true }, [/[^.※]{0,60}면제분[^.※]{0,80}/g]);
+    const b = mk(0, 6e8); b.items.shift();
+    await show("㊱ 법인 유증 6억만, 분납", D, b.items, heirs, b.over, { splitPaymentEnabled: true });
+  });
+});

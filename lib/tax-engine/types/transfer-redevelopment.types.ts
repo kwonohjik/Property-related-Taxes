@@ -584,6 +584,27 @@ export interface RedevelopmentBranchDetail {
    * 결과 카드의 「적용 표」 라벨이 읽는다(거주분 유무로만 표를 가르면 단일축 표2가 표1로 보인다).
    */
   lthdHoldingOnlyTable2?: true;
+  /**
+   * 조특법 §97의3 특례를 적용한 분기의 두 항 분해(표시용) — `lthdRate`는 특례율과 일반 공제율을 섞은 값이라 산식에 쓰지 않는다.
+   * `lthd = rentalDeduction + nonRentalDeduction` · `rentalGain + nonRentalGain = lthdBaseGain ?? gain`. 특례 미적용이거나 임대분 차익이 0원이면 undefined.
+   */
+  rental973Lthd?: {
+    /** 임대기간 분 양도차익 (조특령 §97의3⑤) */
+    rentalGain: number;
+    nonRentalGain: number;
+    /** 특례율 0.7 · 0.5 */
+    overrideRate: number;
+    /** 비임대분에 적용한 그 분기의 §95② 공제율 */
+    baseRate: number;
+    rentalDeduction: number;
+    nonRentalDeduction: number;
+    /** `baseRate` 중 거주기간별 공제율(표2) — 없으면 undefined. 분기 `lthdResidencePart = nonRentalGain × 이 율` */
+    baseResidenceRate?: number;
+    /** `baseRate`의 산정 근거(특례 전 `lthdRateBasis`) */
+    baseRateBasis?: string;
+    /** `baseRate`가 표2 공제율인가 */
+    baseTable2?: true;
+  };
 
   // ── 신고서 양식 표시용 부착 필드 (재개발 3분할 표 렌더링) ──
 

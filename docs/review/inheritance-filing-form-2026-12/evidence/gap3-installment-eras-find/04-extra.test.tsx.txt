@@ -1,0 +1,44 @@
+/** 부칙 선택 토글 노출 기준(신고기한) vs 엔진 기준(허가일) · 조기 허가 기대값 · 종전 규정 기대값 · 가업분 기대값 손계산 */
+import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+import { CHILD, calc, installFetch, land, mk } from "./harness";
+import { InstallmentInputSection } from "@/components/calc/inheritance/InstallmentInputSection";
+import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
+import { parseISO } from "@/lib/tax-engine/utc-date";
+beforeEach(() => { installFetch(); sessionStorage.clear(); });
+afterEach(cleanup);
+const shown = (death: string, permit: string) => {
+  cleanup();
+  const { container } = render(<InstallmentInputSection form={mk({ deathDate: death, installmentEnabled: true, installmentPermitDate: permit } as never)} set={() => {}} />);
+  const t = container.textContent ?? "";
+  console.log(`[입력] 개시 ${death} 허가 ${permit || "(빈칸)"} → 2020 선택 ${t.includes("2020. 2. 11. 개정 가산율 적용 신청")} / 2023 배제 선택 ${t.includes("상증령 §69② 적용 안 함 선택")}`);
+};
+const n = (x: number) => x.toLocaleString();
+describe("extra", () => {
+  it("토글 노출", () => {
+    shown("2022-08-15", ""); shown("2022-08-15", "2023-02-10"); shown("2022-03-10", ""); shown("2022-03-10", "2023-05-15"); shown("2019-10-05", "2020-01-20");
+  });
+  it("엔진 직접: 2022-08-15·허가 2023-02-10 배제 선택 효과", () => {
+    const b = { finalTax: 812_860_000, eventDate: parseISO("2022-08-15"), filingDeadline: parseISO("2023-02-28"), permitDate: parseISO("2023-02-10"), requestedYears: 5, today: parseISO("2026-12-25") };
+    for (const o of [false, true]) { const s = calcInstallmentSchedule({ ...b, surchargeElections: { optOut2023Split: o } }); console.log("배제", o, s.rows.map((r) => n(r.surcharge)).join(" / "), "합", n(s.totalSurcharge), "|", s.notes.filter((x) => x.includes("69②")).join(" ‖ ")); }
+  });
+  it("엔진 직접: 2019-10-05·허가 2020-01-20을 신청일로 보면", () => {
+    // 신청일 율 2.1% 고정(영 제30391호 부칙 제12조 본문) — 손계산
+    const D = 677_383_300, P = 135_476_660, days1 = 265; // 2020-05-01~2021-01-20
+    const f = (b: number, k: number) => Math.floor(Math.floor((b * 21 * k) / 1000) / 10) * 10;
+    const r1 = Math.floor(Number((BigInt(D) * 21n * BigInt(days1)) / (1000n * 365n)) / 10) * 10;
+    const rest = [1, 2, 3, 4].map((i) => f(D - P * i, 1));
+    console.log("기대 가산금", [r1, ...rest].map(n).join(" / "), "합", n([r1, ...rest].reduce((a, x) => a + x, 0)), "일수", (Date.UTC(2021, 0, 20) - Date.UTC(2020, 3, 30)) / 864e5);
+  });
+  it("종전 §71②1호가 기대값(손계산)", () => {
+    const T40 = Math.floor((38_108_875_000 * 200) / 800), T75 = Math.floor(28_408_875_000 / 600 * 400);
+    console.log("40%: 가업분", n(T40), "10년 균등 회분", n(Math.floor(T40 / 11)), "3년 거치 7년 회분", n(Math.floor(T40 / 8)), "| 75%: 가업분", n(T75), "20년 회분", n(Math.floor(T75 / 21)), "5년 거치 15년 회분", n(Math.floor(T75 / 16)), "화면 10년 거치 회분", n(Math.floor(T75 / 11)));
+  });
+  it("결과뷰 안내 카드(미신청) 2022-06-15", async () => {
+    await calc({ deathDate: "2022-06-15", decedentName: "홍", heirs: [CHILD] as never, estateItems: [land(3e9)] } as never);
+    console.log("미신청 안내:", (document.querySelector("[data-testid='installment-schedule-guide']")?.textContent ?? "-").replace(/\s+/g, " "));
+  }, 60000);
+});

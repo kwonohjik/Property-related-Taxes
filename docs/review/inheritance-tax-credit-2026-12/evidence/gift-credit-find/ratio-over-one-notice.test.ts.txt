@@ -1,0 +1,13 @@
+import { it } from "vitest";
+import { run, dump, G, CH, CH2, cash } from "./helpers";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+it("후단 비율 > 1 — 고지와 2001 전·후 비교", () => {
+  for (const d of ["2000-06-01", "2001-01-01", "2026-01-01"]) {
+    const y = +d.slice(0, 4);
+    const h = [CH, CH2];
+    const r = run(h, [cash("a", "ch2", 2e9)], [G({ doneeId: "ch", giftDate: `${y - 4}-01-01`, giftAmount: 1e9, giftTaxBase: 9.5e8, giftTaxPaid: 225_000_000 })], { deathDate: d, extra: { debtItems: [{ id: "d", name: "대출", category: "financial", amount: 6e8, heirAllocations: [{ heirId: "ch", amount: 6e8 }] }] } });
+    const t = buildSummaryTable(r, h);
+    console.log("RO", d, JSON.stringify(dump(r)), "| 고지:", buildAllocationNotices(t, r.finalTax).map((n) => n.key).join(",") || "없음", "| ⑮행:", JSON.stringify(t.rows.filter((x) => /13-pre|15/.test(x.rowId)).map((x) => [x.label, x.perHeir, x.total])));
+  }
+});

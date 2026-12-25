@@ -44,6 +44,7 @@ import { replacementFieldFlags } from "@/lib/calc/acquisition-replacement-fields
 import { isUrbanRedevReductionVisible } from "@/components/calc/acquisition/shared";
 import { urbanRedevFieldFlags } from "@/lib/calc/acquisition-urban-redev-fields";
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
+import { burdenedGiftSpecialRateIssue } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 
 /**
  * 단계 공통 cross-field 검증.
@@ -171,6 +172,12 @@ export function validateAcquisitionCrossFields(
       newHouseRegion: form.newHouseRegion,
     });
     if (first) return TEMPORARY_TWO_HOUSE_REGION_MESSAGE[first];
+  }
+
+  // ── step 4 (법인·특수) — 부담부증여와 함께 성립하지 않는 세율특례(지방세법 §15①) ──
+  if (step === 4) {
+    const msg = burdenedGiftSpecialRateIssue(form);
+    if (msg) return msg;
   }
 
   // ── step 2 (주택 현황 — 보유주택 목록) ──

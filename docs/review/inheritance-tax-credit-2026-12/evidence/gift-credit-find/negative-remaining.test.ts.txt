@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { run, dump, G, SP, CH, CH2, INLAW, CORP, cash } from "./helpers";
+
+const p = (t: string, r: ReturnType<typeof run>) => console.log(t, JSON.stringify(dump(r), null, 0));
+const land = (id: string, heirId: string, v: number) => cash(id, heirId, v, { appraisedValue: v, valuationMethod: "appraisal", category: "real_estate_land", marketValue: undefined });
+const fee = { extra: { appraisalFee: { realEstateAppraisalFee: 5_000_000 } } };
+
+it("N1: 장남 단독 수증 10억(증여세 2.25억) · 배우자+장남 · 상속재산 6억 · 감정수수료 500만", () => {
+  const g = [G({ doneeId: "ch", giftAmount: 1e9, giftTaxPaid: 225_000_000 })];
+  p("N1 장남이 전부 상속, 수수료 없음", run([SP, CH], [land("a", "ch", 6e8)], g));
+  p("N1 장남이 전부 상속, 수수료 5백만", run([SP, CH], [land("a", "ch", 6e8)], g, fee));
+  p("N1 배우자가 전부 상속, 수수료 5백만", run([SP, CH], [land("a", "sp", 6e8)], g, fee));
+  p("N1 무신고", run([SP, CH], [land("a", "ch", 6e8)], g, { ...fee, filed: false }));
+});
+it("N2: 비상속인(며느리) 수증", () => {
+  const g = [G({ doneeId: "inlaw", isHeir: false, giftAmount: 1e9, giftTaxPaid: 237_000_000, giftTaxBase: 990_000_000 })];
+  p("N2 며느리", run([SP, CH, INLAW], [land("a", "ch", 6e8)], g, fee));
+});
+it("N3: 외국납부세액 입력도 있는 경우", () => {
+  const g = [G({ doneeId: "ch", giftAmount: 1e9, giftTaxPaid: 225_000_000 })];
+  p("N3", run([SP, CH], [land("a", "ch", 6e8)], g, { ...fee, credit: { foreignTaxPaid: 10_000_000, foreignInheritanceTaxBase: 100_000_000 } }));
+});

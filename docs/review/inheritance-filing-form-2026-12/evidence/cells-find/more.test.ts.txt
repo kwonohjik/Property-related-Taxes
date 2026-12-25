@@ -1,0 +1,38 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { run, check, fillTax } from "./lib";
+import type { Heir, PriorGift, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+const D = "2026-03-05";
+const S = { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01" } as Heir;
+const C = (i: number) => ({ id: `c${i}`, relation: "child", name: `자녀${i}`, birthDate: `198${i}-01-01` }) as Heir;
+const CO = { id: "co", relation: "corporate", name: "영리법인", shareholders: [{ id: "x", relation: "heir", name: "자녀0", shareRatio: 0.5 }] } as unknown as Heir;
+const G = { id: "g", relation: "legatee", name: "손자", birthDate: "2000-01-01", isGenerationSkipBeneficiary: true } as Heir;
+const hg = (id: string, date: string, amt: number, ex: object = {}) => ({ giftDate: date, giftAmount: amt, giftTaxPaid: -1, doneeId: id, isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", ...ex }) as PriorGift;
+const land = (id: string, v: number, al?: Record<string, number>, ex: object = {}) => ({ id, category: "real_estate_land", name: id, marketValue: v, ...(al ? { heirAllocations: Object.entries(al).map(([heirId, amount]) => ({ heirId, amount })) } : {}), ...ex }) as never;
+const base = (o: object): InheritanceTaxInput => {
+  const i = { decedentType: "resident", deathDate: D, funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: [], ...o } as InheritanceTaxInput;
+  i.preGiftsWithin10Years = fillTax(i.preGiftsWithin10Years, i.heirs);
+  i.deductionInput = { ...(i.deductionInput ?? {}), heirs: i.heirs } as never;
+  i.creditInput = { isFiledOnTime: true, ...(i.creditInput ?? {}), priorGifts: i.preGiftsWithin10Years } as never;
+  return i;
+};
+async function show(name: string, input: InheritanceTaxInput) {
+  const r = await run(input);
+  if (!r.result) { console.log(`### ${name} ⑧=${r.v} ${r.status} ${JSON.stringify(r.json).slice(0, 400)}`); return; }
+  console.log(`### ${name} ⑧=${r.v}\n` + [...r.d!.leftRows, ...r.d!.rightRows].filter((x) => x.display !== "header").map((x) => `${x.number || x.label.slice(0, 6)}:${x.display === "dash" ? "—" : x.display === "rate" ? x.formula : x.amount.toLocaleString()}`).join(" ") + `\n검사 ${JSON.stringify(check(r.result, r.d!))} finalTax ${r.result.finalTax} 배부표=${!!r.result.heirAllocationResult}\n경고 ${r.result.warnings.map((w) => w.slice(0, 80)).join(" / ")}`);
+}
+it("more", async () => {
+  await show("과세표준 0 (재산 3억)", base({ heirs: [S, C(0)], estateItems: [land("a", 3e8)] }));
+  await show("과세최저한 (과세표준 40만)", base({ heirs: [C(0)], estateItems: [land("a", 505_400_000)] }));
+  await show("종합: 특례+일반+세대생략+징수유예+과소신고", base({ heirs: [S, C(0), C(1), G], estateItems: [land("a", 4e9), land("m", 1e9, { c0: 1e9 }, { culturalHeritageType: "designated" }), land("g", 5e8, { g: 5e8 })], preGiftsWithin10Years: [hg("c0", "2020-03-01", 2e9, { specialTreatmentType: "family_business" }), hg("c1", "2021-03-01", 5e8)], filingPenalty: { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 1e8, unpaidTax: 5e7, paymentDeadline: "2026-09-30", actualPaymentDate: "2026-12-01" } }));
+  await show("징수유예 > ㉕−㉘ + ㊱", base({ heirs: [C(0), CO], estateItems: [land("m", 3e9, { c0: 3e9 }, { culturalHeritageType: "designated" }), land("a", 2e9, { co: 2e9 })], preGiftsWithin10Years: [hg("c0", "2021-03-01", 1e9)] }));
+  await show("H1 전 재산 영리법인 유증 + 자녀 증여(장례비 500만 자녀 부담)", base({ heirs: [C(0), CO], estateItems: [land("a", 2e9, { co: 2e9 })], preGiftsWithin10Years: [hg("c0", "2021-03-01", 3e8)] }));
+  await show("H2 같음 + 자녀 채무 5억", base({ heirs: [C(0), CO], estateItems: [land("a", 2e9, { co: 2e9 })], debtItems: [{ id: "d", category: "financial", name: "채무", amount: 5e8, heirAllocations: [{ heirId: "c0", amount: 5e8 }] }], preGiftsWithin10Years: [hg("c0", "2021-03-01", 6e8)] }));
+  await show("H3 H2에서 증여만 없음", base({ heirs: [C(0), CO], estateItems: [land("a", 2e9, { co: 2e9 })], debtItems: [{ id: "d", category: "financial", name: "채무", amount: 5e8, heirAllocations: [{ heirId: "c0", amount: 5e8 }] }] }));
+  await show("수유자만(배부표 없음)", base({ heirs: [{ id: "l", relation: "legatee", name: "지인", birthDate: "1970-01-01", legateeKinship: "none" } as Heir], estateItems: [land("a", 2e9, { l: 2e9 })] }));
+  await show("비거주자", base({ decedentType: "non_resident", heirs: [S, C(0)], estateItems: [land("a", 2e9)] }));
+});

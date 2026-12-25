@@ -14,7 +14,6 @@
 import { isSplitPayloadActive } from "./transfer-tax-api-split";
 import { partCarryover } from "./transfer-land-part-cause";
 import { parseAmount } from "./number-parse";
-import { exprCompensationSendGates } from "./transfer-tax-validate-expropriation";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 export interface DonorBuiltScopeCtx {
@@ -44,28 +43,21 @@ export function donorBuiltActive(asset: AssetForm | undefined, ctx: DonorBuiltSc
 
 /**
  * 건물분 안분 입력(증여자 취득 당시 토지·건물 구분 + 양도 당시 토지·건물 기준시가)이 필요한가 — ⑤ 노출 · ⑧ 요구 · ④ 전송이 이 하나를 읽는다.
- * 일체 주택(토지+건물 결합 공시), 또는 「건물(토지 제외)」 신축({@link donorBuiltBuildingBase} = `"split"`).
+ * 일체 주택(토지+건물 결합 공시), 또는 「건물(토지 제외)」 신축({@link donorBuiltBuildingBase}).
  */
-export function donorBuiltNeedsHousingSplit(asset: AssetForm | undefined, ctx: DonorBuiltScopeCtx = {}): boolean {
-  return asset?.assetKind === "housing" || donorBuiltBuildingBase(asset, ctx) === "split";
+export function donorBuiltNeedsHousingSplit(asset: AssetForm | undefined): boolean {
+  return asset?.assetKind === "housing" || donorBuiltBuildingBase(asset);
 }
 
 /**
- * 「건물(토지 제외)」 증여자 신축의 가산세 기준 경로 (계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-2 · Q-1 a · Q-4 a).
+ * 「건물(토지 제외)」 증여자 신축인가 — 일체 주택과 같은 건물분 입력을 받는다 (계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-2 · Q-1 a · Q-4 a).
  * 「건물(토지 제외)」는 §99①1호 나목의 공시 범위일 뿐 토지가 없다는 뜻이 아니다 — 기준시가 = 토지분 + 건물분(F-2)이라 건물분만 가산세 기준이다.
- *   · `"split"` — 신축 · 부담부증여 아님 · 영 §164⑨1호가 엔진에 닿지 않음: 일체 주택과 같은 건물분 입력을 받는다
- *   · `"expropriation_excluded"` — 영 §164⑨1호 공익수용이 **실제로 엔진에 닿는** 자산: 그 특례의 양도 당시 기준시가가 ㎡당 단가라 토지분·건물분으로
- *     나누는 규칙을 확인하지 않았다 — 종전 기준(자산 전체)으로 두고 ⑤가 고지만 띄운다(본인 신축 PR-1 §14.7과 같은 제외).
- *     «닿는다» = ④가 보상액을 싣는다(`exprCompensationSendGates().perSqm` — ⑤ 수용 블록의 보상 칸 · ⑧ 필수 요구와 같은 술어). 이월과세는 환산 표시가
- *     `carryover.useEstimatedAcquisition`에 있어 자산 수준 환산 플래그가 꺼진 화면 경로에서는 보상 칸이 없고 1호가 발동하지 않는다 → `"split"`
- *     (리뷰 반영 계획서 §15.7). 엔진 `assertDonorBuiltInput`은 같은 사실(1호 분모 발동)로 `housing`을 거부한다.
- *   · undefined — 건물이 아니거나 증축(증축 부분 기준 · Q-6 a)·구분 미선택(⑧의 «구분 선택» 요구가 먼저)·부담부증여(별도 블록)
+ * 영 §164⑨1호 공익수용도 같다 — 그 특례는 토지분만 낮춘다(V-16 Q-2 a · 계획서 building-164-9-no1-denominator).
+ * 증축(증축 부분 기준 · Q-6 a)·구분 미선택(⑧의 «구분 선택» 요구가 먼저)·부담부증여(별도 블록)는 아니다.
  * 함께 양도·소유자 분리·토지 취득일 다름·파트 이월과세는 호출처가 먼저 {@link donorBuiltApplicable}로 거른다(순환 묶음 R-5 — madge 수는 §15.7).
  */
-export function donorBuiltBuildingBase(asset: AssetForm | undefined, ctx: DonorBuiltScopeCtx = {}): "split" | "expropriation_excluded" | undefined {
-  if (asset?.assetKind !== "building" || asset.transferType === "burdened_gift") return undefined;
-  if (asset.carryover?.donorBuiltType !== "new") return undefined;
-  return exprCompensationSendGates(asset, ctx.transferDate, ctx.isNonPrimary).perSqm ? "expropriation_excluded" : "split";
+export function donorBuiltBuildingBase(asset: AssetForm | undefined): boolean {
+  return asset?.assetKind === "building" && asset.transferType !== "burdened_gift" && asset.carryover?.donorBuiltType === "new";
 }
 
 /**
@@ -73,7 +65,7 @@ export function donorBuiltBuildingBase(asset: AssetForm | undefined, ctx: DonorB
  * 다시 그리지 않고 읽기 전용 합계만 둔다(같은 `data-field` 이중 렌더 방지 · Q-3 a와 같은 규칙).
  */
 export function donorBuiltBuildingTransferPartsInSection(asset: AssetForm | undefined, ctx: DonorBuiltScopeCtx = {}): boolean {
-  return donorBuiltActive(asset, ctx) && donorBuiltBuildingBase(asset, ctx) === "split";
+  return donorBuiltActive(asset, ctx) && donorBuiltBuildingBase(asset);
 }
 
 /** 증여자 취득 당시 토지 기준시가 L = ㎡당 개별공시지가 × 면적 입력이 모두 양수인가 — 표시 보조 */

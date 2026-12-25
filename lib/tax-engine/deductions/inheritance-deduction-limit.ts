@@ -7,7 +7,7 @@
  *
  * §24 본문(KoreanLaw mst 276123): "제18조, 제18조의2, 제18조의3, 제19조부터 제23조까지 및
  *   제23조의2에 따라 공제할 금액은 상속세 과세가액에서 다음 각 호의 가액을 뺀 금액을 한도로 한다."
- *   3호: 사전증여 가산가액(§53·§53의2·§54 공제액 차감 후). 단서: 과세가액 5억 초과 시에만 적용.
+ *   3호: 사전증여 가산가액(§53·§53의2·§54 공제액 차감 후). 단서: 과세가액 5억 초과 시에만 적용(2016.1.1. 이후 개시분).
  */
 
 import type { DonorRelation, PriorGift } from "../types/inheritance-gift.types";
@@ -33,6 +33,7 @@ import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-pe
  * @param taxableEstateValue 상속세 과세가액
  * @param priorGiftToHeirTotal 상속인 사전증여 가산가액 (legacy fallback용)
  * @param params Phase D 보정 입력 — totalPriorGiftAmount(모든 수증자) + priorGiftDeductionTotal + legateeAmountNonHeir + disasterLossDeduction
+ * @param deathDate 상속개시일(YYYY-MM-DD) — 3호 단서 시기 판정. 미전달 = 현행 규정
  */
 export function applyDeductionLimit(
   rawTotalDeduction: number,
@@ -45,6 +46,7 @@ export function applyDeductionLimit(
     heirWaiverAmount?: number;
     disasterLossDeduction?: number;
   },
+  deathDate?: string,
 ): {
   limitedDeduction: number;
   ceiling: number;
@@ -57,6 +59,7 @@ export function applyDeductionLimit(
   let totalGift: number;
   let giftDeductions: number;
   let netPriorGiftDeducted: number;
+  const skipPriorGift = isPriorGiftSkippedBySection24Proviso(taxableEstateValue, deathDate);
 
   if (params && params.totalPriorGiftAmount !== undefined) {
     // Phase D 정확 산식
@@ -67,12 +70,9 @@ export function applyDeductionLimit(
     legateeNonHeir = params.legateeAmountNonHeir ?? 0;
     // §24 2호 — 선순위 상속포기로 후순위가 받은 재산 (단서 무관 — 항상 차감). (H-19)
     heirWaiver = params.heirWaiverAmount ?? 0;
-    // §24 단서: 제3호(사전증여 가산가액)는 상속세 과세가액 5억원 초과 시에만 차감.
+    // §24 단서: 제3호(사전증여 가산가액)는 상속세 과세가액 5억원 초과 시에만 차감 (2016.1.1. 이후 개시분).
     // (1·2호 유증·포기는 단서 무관 — 항상 차감.)
-    netPriorGiftDeducted =
-      taxableEstateValue > SECTION24_GIFT_DEDUCTION_THRESHOLD
-        ? Math.max(0, totalGift - giftDeductions)
-        : 0;
+    netPriorGiftDeducted = skipPriorGift ? 0 : Math.max(0, totalGift - giftDeductions);
     ceiling = Math.max(
       0,
       taxableEstateValue - legateeNonHeir - heirWaiver - netPriorGiftDeducted,
@@ -83,8 +83,7 @@ export function applyDeductionLimit(
     giftDeductions = 0;
     legateeNonHeir = 0;
     heirWaiver = 0;
-    netPriorGiftDeducted =
-      taxableEstateValue > SECTION24_GIFT_DEDUCTION_THRESHOLD ? priorGiftToHeirTotal : 0;
+    netPriorGiftDeducted = skipPriorGift ? 0 : priorGiftToHeirTotal;
     ceiling = Math.max(0, taxableEstateValue - netPriorGiftDeducted);
   }
 
@@ -114,6 +113,18 @@ export function applyDeductionLimit(
 
 /** §24 단서 — 제3호(사전증여 가산가액)는 상속세 과세가액이 이 금액을 초과할 때만 차감 (KoreanLaw mst 276123). */
 export const SECTION24_GIFT_DEDUCTION_THRESHOLD = 500_000_000;
+
+/**
+ * §24 단서 적용 시작 상속개시일. 단서는 2015.12.15. 개정(법률 제13557호)으로 신설됐고 부칙 제2조가
+ * 「이 법 시행 이후 상속이 개시되거나 증여받는 경우부터」로 정한다. 그 전 개시분은 과세가액과 관계없이 3호를 뺀다.
+ */
+export const SECTION24_PROVISO_FROM = "2016-01-01";
+
+/** §24 단서 — 상속세 과세가액이 5억원 이하라 제3호(사전증여 가산가액)를 빼지 않는가. */
+function isPriorGiftSkippedBySection24Proviso(taxableEstateValue: number, deathDate?: string): boolean {
+  if (deathDate && deathDate < SECTION24_PROVISO_FROM) return false;
+  return taxableEstateValue <= SECTION24_GIFT_DEDUCTION_THRESHOLD;
+}
 
 /**
  * 사전증여를 `doneeRelation`(피상속인 관점)별로 묶어 §53 공제를 도출한다 — §24 3호와 화면 제안의 공용 산식.

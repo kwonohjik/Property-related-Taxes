@@ -631,6 +631,7 @@ export default function TransferTaxCalculator({
                     <span>신고불성실가산세</span>
                     <span className="font-mono tabular-nums whitespace-nowrap text-destructive">{penaltyResult.filingPenalty.filingPenalty.toLocaleString("ko-KR")}</span>
                   </div>
+                  {penaltyResult.filingPenalty.lateFilingNotice && <p className="text-xs text-muted-foreground">{penaltyResult.filingPenalty.lateFilingNotice}</p>}
                 </div>
               )}
               {penaltyResult.delayedPaymentPenalty && (
@@ -652,6 +653,8 @@ export default function TransferTaxCalculator({
                     <span>지연납부가산세</span>
                     <span className="font-mono tabular-nums whitespace-nowrap text-destructive">{penaltyResult.delayedPaymentPenalty.delayedPaymentPenalty.toLocaleString("ko-KR")}</span>
                   </div>
+                  {/* 납부일을 적었으면 납부일 칸이 이미 알린다 */}
+                  {!formData.actualPaymentDate && penaltyResult.delayedPaymentPenalty.notice && <p className="text-xs text-muted-foreground">{penaltyResult.delayedPaymentPenalty.notice}</p>}
                 </div>
               )}
               <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
