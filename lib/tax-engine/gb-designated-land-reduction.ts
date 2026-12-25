@@ -147,8 +147,8 @@ export function gbRateByAcquisitionDate(input: Pick<GbDesignatedLandInput, "acqu
   clause?: "1호" | "2호";
   reason?: string;
 } {
-  // 1호 우선: 지정일 이전 취득 → 40%
-  if (input.acquisitionDate < input.designationDate) {
+  // 1호 우선: 지정일 이전 취득 → 40%. 「이전」은 지정일 당일을 포함한다(사용자 확인 2026-12-25 — 종전에는 당일 취득을 뺐다).
+  if (input.acquisitionDate <= input.designationDate) {
     return { rate: 0.4, clause: "1호" };
   }
   // 2호: 매수/고시일부터 20년 이전 취득 → 25%
@@ -157,7 +157,7 @@ export function gbRateByAcquisitionDate(input: Pick<GbDesignatedLandInput, "acqu
   }
   return {
     rate: 0,
-    reason: "지정일 이후 취득이면서 매수/고시일부터 20년 이내 취득 (비적격)",
+    reason: "지정일 뒤에 취득했고 매수/고시일부터 20년 이내에 취득한 토지입니다 (비적격)",
   };
 }
 
