@@ -29,7 +29,6 @@ import { isGiftCreditValueRatioEra } from "@/lib/tax-engine/inheritance-gift-cre
 import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
 import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
 import { isInheritanceTaxPayer } from "@/lib/tax-engine/inheritance-gift-common";
-import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
 import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
@@ -345,10 +344,8 @@ export const FAMILY_BUSINESS_MULTI_DONEE_MESSAGE =
  * 상속포기자·대습상속인·수유자·비영리법인은 납부의무자이고 영리법인은 면제 경로가 따로 있어 들어가지 않는다.
  */
 export function nonPayerNaturalIds(heirs: readonly Heir[]): Set<string> {
-  const list = [...heirs];
-  const legalShares = computeLegalShares(list);
   return new Set(
-    list.filter((h) => !isForProfitCorporate(h) && !isInheritanceTaxPayer(h, legalShares)).map((h) => h.id),
+    heirs.filter((h) => !isForProfitCorporate(h) && !isInheritanceTaxPayer(h, heirs)).map((h) => h.id),
   );
 }
 

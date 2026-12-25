@@ -6,29 +6,23 @@
  *
  * 계획서: docs/00-pm/inheritance-spouse-actual-split.plan.md §3-2
  */
-import { runEstateValuationSteps } from "@/lib/tax-engine/inheritance-tax-estate-steps";
-import { deriveLegateeAmountNonHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { computeBequestAmounts } from "@/lib/tax-engine/deductions/section24-bequest";
 import { SPOUSE_MIN } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import {
   computeSpouseActualBySplit,
   spouseActualAssumptionNotices,
   spouseSplitArgsFrom,
 } from "@/lib/tax-engine/deductions/spouse-actual-split";
-import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
+import { estateForSuggest } from "@/lib/calc/section24-suggest";
+import type { EstateSuggestExtra } from "@/lib/calc/section24-suggest";
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
 import type {
   DebtItem,
   EstateItem,
-  ExemptionCheckedItem,
   Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
-export interface SpouseActualSuggestExtra {
-  deathDate?: string;
-  decedentType?: "resident" | "non_resident";
-  /** 공과금·채무 합계 칸 (채무 명세가 있으면 엔진이 쓰지 않는다) */
-  aggregateDebt?: number;
-  exemptions?: ExemptionCheckedItem[];
+export interface SpouseActualSuggestExtra extends EstateSuggestExtra {
   /** 상속인 외 유증액을 직접 입력한 경우만 — 비우면 자산 배분에서 도출 */
   legateeAmountNonHeir?: number;
 }
@@ -52,32 +46,13 @@ export function suggestSpouseActualAmount(
   if (!spouse) return notApplicable("배우자 상속인 없음");
   if (extra.decedentType === "non_resident") return notApplicable("비거주자 — 배우자공제 없음");
 
-  let args: ReturnType<typeof spouseSplitArgsFrom>;
-  try {
-    const input = {
-      decedentType: "resident" as const,
-      deathDate: extra.deathDate ?? "",
-      estateItems: buildInheritanceEngineItems(estateItems, extra.deathDate),
-      funeralExpense: 0,
-      funeralIncludesBongan: false,
-      debts: extra.aggregateDebt ?? 0,
-      debtItems,
-      exemptions: extra.exemptions,
-      preGiftsWithin10Years: [],
-      heirs,
-      deductionInput: { heirs },
-      creditInput: { isFiledOnTime: true },
-    };
-    const estate = runEstateValuationSteps(input, [], new Set(), [], []);
-    args = spouseSplitArgsFrom(
-      input,
-      estate,
-      extra.legateeAmountNonHeir ?? deriveLegateeAmountNonHeir(input.estateItems, heirs),
-    );
-  } catch {
-    // 금액을 아직 넣지 않은 카드(전세보증금 등)는 평가 함수가 예외를 던진다 — 입력이 끝나면 다시 계산된다
-    return notApplicable("입력 중인 재산이 있어 아직 계산할 수 없음");
-  }
+  const steps = estateForSuggest(estateItems, heirs, debtItems, extra);
+  if (!steps) return notApplicable("입력 중인 재산이 있어 아직 계산할 수 없음");
+  const args = spouseSplitArgsFrom(
+    steps.input,
+    steps.estate,
+    extra.legateeAmountNonHeir ?? computeBequestAmounts(steps.input, steps.estate).nonHeirForSpouse,
+  );
 
   const table = computeSpouseActualBySplit(args);
   if (!table) {

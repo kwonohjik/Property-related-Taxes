@@ -16,6 +16,7 @@
  */
 
 import { differenceInYears } from "../utc-date";
+import { statutoryHeirIds } from "../inheritance-legal-share";
 import { INH } from "../legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
 import type {
@@ -391,9 +392,10 @@ function toPersonalHeir(d: CohabitantDependent): Heir {
 
 /**
  * 인적공제 4종 합산 (§20).
- * 대상 = 상속인(legatee·corporate 제외, G5) + 동거가족(시령§18①, 옵션 B).
+ * 대상 = 상속인(민법 순위상 상속인·상속포기자 — `statutoryHeirIds`) + 동거가족(시령§18①, 옵션 B).
+ * 앞 순위가 있는 직계존속·형제자매는 상속인이 아니다 — 부양하던 동거가족이면 동거가족으로 넣어야 공제한다.
  *
- * @param heirs 상속인 목록 (legatee·corporate 포함 — 내부에서 필터)
+ * @param heirs 상속인·수유자 목록 전체 (내부에서 상속인만 거른다)
  * @param baseDate 상속개시일 (YYYY-MM-DD) — 상속인·동거가족 공통 나이 기준일
  * @param cohabitantDependents 비상속인 동거가족 (P1)
  */
@@ -402,10 +404,8 @@ export function calcPersonalDeductions(
   baseDate: string,
   cohabitantDependents?: CohabitantDependent[],
 ): PersonalDeductionSummary {
-  // G5: 수유자(legatee)·영리법인(corporate)은 인적공제 대상 아님 (inheritance-deductions.ts:551 realHeirs와 동일 패턴)
-  const activeHeirs = heirs.filter(
-    (h) => h.relation !== "legatee" && h.relation !== "corporate",
-  );
+  const statutoryIds = statutoryHeirIds(heirs);
+  const activeHeirs = heirs.filter((h) => statutoryIds.has(h.id));
   // 동거가족 정규화 (시령 §18①) — 인적공제 대상에 합산
   const normalized = (cohabitantDependents ?? []).map(toPersonalHeir);
   const cohabitantIds = new Set(normalized.map((d) => d.id));

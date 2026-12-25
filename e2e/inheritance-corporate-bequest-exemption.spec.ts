@@ -90,13 +90,14 @@ test.describe("영리법인 유증 §3의2② — 화면 경로", () => {
     await expect(page.getByText("상속외자 유증 금액 (§19·§24 분자 차감)")).toBeVisible();
 
     const { body, result } = await calcCapturing(page);
-    // Network body — 영리법인 배분·주주 명세·§24 유증액이 요청에 실린다
+    // Network body — 영리법인 배분·주주 명세가 요청에 실린다. §24 유증액은 빈칸이면 보내지 않고 엔진이 배분에서 정한다
     const corp = body.heirs.find((h: { relation: string }) => h.relation === "corporate");
     expect(corp.shareholders.map((s: { shareRatio: number }) => s.shareRatio)).toEqual([0.4, 0.3]);
     expect(body.estateItems[0].heirAllocations).toEqual([
       { heirId: corp.id, amount: 500_000_000 },
     ]);
-    expect(body.deductionInput.legateeAmountNonHeir).toBe(500_000_000);
+    expect(body.deductionInput.legateeAmountNonHeir).toBeUndefined();
+    expect(result.deductionDetail.deductionLimitDetail.legateeAmountNonHeir).toBe(500_000_000);
 
     expect(result.computedTax).toBe(89_000_000);
     expect(result.corporateExemption.amount).toBe(89_000_000);

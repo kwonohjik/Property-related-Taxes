@@ -185,7 +185,7 @@ export function calcHeirAllocation(
   const valueRatioEcho = (() => {
     if (!giftCreditValueRatio) return undefined;
     const payerGiftTotal = heirs
-      .filter((h) => !isForProfitCorporate(h) && isInheritanceTaxPayer(h, legalShares))
+      .filter((h) => !isForProfitCorporate(h) && isInheritanceTaxPayer(h, heirs))
       .reduce((s, h) => s + (amountByDonee.get(h.id) ?? 0), 0);
     const allGiftTotal = priorGifts.reduce((s, g) => s + g.giftAmount, 0);
     const { taxableEstateValue } = giftCreditValueRatio;
@@ -224,7 +224,7 @@ export function calcHeirAllocation(
   const netEstateBase = grossEstateWithGifts - totalPriorGiftAmount;
   // 다목이 음수인 사람은 0으로 보고 넘는 금액은 나머지 사람에게 비율로 (사용자 결정 2026-12-25)
   const netShares = resolveNetShares({
-    ids: heirs.filter((h) => isForProfitCorporate(h) || isInheritanceTaxPayer(h, legalShares)).map((h) => h.id),
+    ids: heirs.filter((h) => isForProfitCorporate(h) || isInheritanceTaxPayer(h, heirs)).map((h) => h.id),
     received: [estateByHeir, presumedByHeir],
     deducted: [debtPrincipalByHeir, publicChargeByHeir, funeralByHeir, aggregateDebtByHeir, nonTaxableByHeir, notIncludedByHeir],
     netEstateBase,
@@ -235,7 +235,7 @@ export function calcHeirAllocation(
   //   후순위 other·인척(며느리 등 사전증여만)은 isInheritanceTaxPayer=false.
   //   영리법인과 동일하게 분모·분자·distributableTax에서 제외 + §28②본문 공제(⑩).
   const nonPayerNaturals = heirs.filter(
-    (h) => !isForProfitCorporate(h) && !isInheritanceTaxPayer(h, legalShares),
+    (h) => !isForProfitCorporate(h) && !isInheritanceTaxPayer(h, heirs),
   );
   // 이들에게 배분한 재산·채무 등은 배부에 넣지 않는다 — 고지용 echo
   const nonPayerAllocatedHeirIds = nonPayerNaturals
@@ -258,7 +258,7 @@ export function calcHeirAllocation(
   // PDF 책 1864 ② 간접배부대상 = taxBase − 상속인 직접 − 비납세의무자 사전증여 과세표준
   let totalHeirDirectTaxBase = 0;
   for (const heir of heirs) {
-    if (!isInheritanceTaxPayer(heir, legalShares)) continue; // 영리법인 + 비상속인 자연인 제외
+    if (!isInheritanceTaxPayer(heir, heirs)) continue; // 영리법인 + 비상속인 자연인 제외
     const heirGiftTaxBase = taxBaseByDonee.get(heir.id) ?? 0;
     totalHeirDirectTaxBase += heirGiftTaxBase;
   }
@@ -333,7 +333,7 @@ export function calcHeirAllocation(
 
     // 비상속인 자연인 (후순위 other·인척 — 며느리 등 사전증여만): §3의2① 납부의무 없음.
     //   ⑪ 산출세액 배부·⑫ 증여세액공제 제외. ⑩ §28② 본문 증여세액공제 echo (영리법인 §3의2②와 평행).
-    if (!isInheritanceTaxPayer(heir, legalShares)) {
+    if (!isInheritanceTaxPayer(heir, heirs)) {
       const { limit, credit: nonHeirCredit, valueRatioGiftValue } = nonHeirCreditOf(heir.id);
       const giftTax = computedTaxByDonee.get(heir.id) ?? 0;
       perHeir[heir.id] = {

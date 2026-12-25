@@ -13,6 +13,7 @@
  */
 
 import { addYears, differenceInDays, differenceInYears, format, parseISO, subYears } from "../utc-date";
+import { statutoryHeirIds } from "../inheritance-legal-share";
 import { filingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
 
 import type { FamilyBusinessInheritanceInput } from "../types/inheritance-gift.types";
@@ -189,7 +190,7 @@ export function deriveFBDecedentCEO(
  *
  * 규칙:
  *   1. explicitHeirId 있으면 그대로 반환
- *   2. naturalHeirs(relation !== "corporate") 가 정확히 1명이면 자동선택
+ *   2. 상속세법상 상속인(`statutoryHeirIds` — 수유자·법인·뒤 순위 친족 제외)이 정확히 1명이면 자동선택
  *   3. 그 외 undefined (미선택)
  *
  * 정책: feedback_useeffect_store_mirror_forbidden — store 미러링 금지. 조립 시점에 fallback 적용.
@@ -198,12 +199,12 @@ export function deriveFBDecedentCEO(
  * @param explicitHeirId FamilyBusinessInheritanceInput.heirId (store 값, undefined 가능)
  */
 export function resolveFamilyBusinessHeirId(
-  heirs: Pick<Heir, "id" | "relation">[],
+  heirs: Heir[],
   explicitHeirId: string | undefined,
 ): string | undefined {
   if (explicitHeirId) return explicitHeirId;
-  const naturalHeirs = heirs.filter((h) => h.relation !== "corporate");
-  if (naturalHeirs.length === 1) return naturalHeirs[0].id;
+  const candidates = [...statutoryHeirIds(heirs)];
+  if (candidates.length === 1) return candidates[0];
   return undefined;
 }
 

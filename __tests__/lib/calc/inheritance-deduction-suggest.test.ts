@@ -10,18 +10,18 @@ import {
   suggestCohabitHouseCandidates,
   suggestFamilyBusinessValue,
   suggestFarmingAssetValue,
-  suggestLegateeAmountNonHeir,
   suggestNetFinancialAssets,
   suggestPriorGiftDeductionTotal,
 } from "@/lib/calc/inheritance-deduction-suggest";
 import { suggestSpouseActualAmount } from "@/lib/calc/spouse-actual-suggest";
+import { suggestSection24Amounts } from "@/lib/calc/section24-suggest";
 import type {
   DebtItem,
   EstateItem,
   Heir,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 
 // ============================================================
 // 헬퍼
@@ -331,7 +331,9 @@ describe("suggestFamilyBusinessValue — §18의2", () => {
 // ADS-9: 상속외자 유증
 // ============================================================
 
-describe("suggestLegateeAmountNonHeir", () => {
+const suggestLegateeAmountNonHeir = (items: EstateItem[], heirs: Heir[]) => suggestSection24Amounts(items, heirs).legatee;
+
+describe("suggestSection24Amounts — 1호 상속인 외 유증", () => {
   it("ADS-9: legatee 분배 합 (heir 분배 제외)", () => {
     const heirs = [
       heir({ id: "h1", relation: "spouse" }),
@@ -403,7 +405,9 @@ describe("suggestLegateeAmountNonHeir", () => {
   });
 });
 
-describe("isStatutoryHeir — 대습상속인 편입 단일진실 (C-1, isRealHeir 위임)", () => {
+const isStatutoryHeir = (h: Heir) => statutoryHeirIds([h]).has(h.id);
+
+describe("statutoryHeirIds — 대습상속인 편입 단일진실 (C-1)", () => {
   it("대습 며느리(isHeir:false + substituteGroupId) → true (isHeir:false 잔재 무시)", () => {
     expect(
       isStatutoryHeir(

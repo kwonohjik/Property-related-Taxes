@@ -24,6 +24,7 @@ import {
 } from "./inheritance-gift-common";
 import { evaluatePresumedInheritance } from "./presumed-inheritance";
 import { deriveCollateralDebts, sumCollateralDebt } from "./inheritance-collateral-debt";
+import { toCollateralDebtItems } from "./inheritance-collateral-debt";
 import { computeInheritanceTaxableValue } from "./inheritance-debt-excess";
 import { isDebtExcessStatutoryEra } from "./inheritance-debt-excess";
 
@@ -35,6 +36,19 @@ import { isDebtExcessStatutoryEra } from "./inheritance-debt-excess";
  */
 export function isNonResidentExcludedDebt(di: DebtItem): boolean {
   return di.category !== "tax" && di.category !== "funeral";
+}
+
+/** 상속인별로 나눌 채무 명세 — 비거주자의 무담보 채무를 빼고 담보채무 자동공제분을 더한다(배부표·§24 1호 공용) */
+export function allocationDebtItems(
+  input: Pick<InheritanceTaxInput, "debtItems" | "decedentType">,
+  collateralDebts: ReturnType<typeof deriveCollateralDebts>,
+): DebtItem[] {
+  return [
+    ...(input.debtItems ?? []).filter(
+      (di) => !(input.decedentType === "non_resident" && isNonResidentExcludedDebt(di)),
+    ),
+    ...toCollateralDebtItems(collateralDebts),
+  ];
 }
 
 export function runEstateValuationSteps(

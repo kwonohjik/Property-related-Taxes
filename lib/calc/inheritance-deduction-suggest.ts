@@ -26,11 +26,10 @@ import { computeSecuredClaim } from "@/lib/tax-engine/valuation/resolve-estate-i
 import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import { resolveFamilyBusinessAssetValue } from "@/lib/tax-engine/deductions/family-business";
 import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-farming-deduction";
-import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
 import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import { gcd } from "@/lib/tax-engine/inheritance-legal-share";
-import { deriveLegateeAmountNonHeir } from "@/lib/tax-engine/inheritance-legal-share";
-import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { isCohabitDeductionEligibleHeir } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import type {
   DebtItem,
   DonorRelation,
@@ -283,59 +282,6 @@ export function suggestFamilyBusinessValue(
 }
 
 // ============================================================
-// A-7: 상속외자 유증 금액 §19·§24 (필드 #8) — 협의분할 한정
-// ============================================================
-
-export function suggestLegateeAmountNonHeir(
-  estateItems: EstateItem[],
-  heirs: Heir[],
-): DeductionSuggestion {
-  // 비상속인(수유자·영리법인·isHeir===false 기타) — isStatutoryHeir 단일 진실.
-  //   상속포기자는 상속인(상증법 §2 4호)이라 빼지 않는다 — 엔진 deriveLegateeAmountNonHeir와 같은 술어.
-  const nonHeirIds = new Set(
-    heirs.filter((h) => !isStatutoryHeir(h) && !isRenouncedHeir(h)).map((h) => h.id),
-  );
-  if (nonHeirIds.size === 0) {
-    return {
-      value: 0,
-      reason: "상속외자 미지정",
-      breakdown: [],
-      isApplicable: false,
-    };
-  }
-  let total = 0;
-  const breakdown: string[] = [];
-  let hasAllocations = false;
-  for (const item of estateItems) {
-    if (!item.heirAllocations) continue;
-    hasAllocations = true;
-    for (const alloc of item.heirAllocations) {
-      if (nonHeirIds.has(alloc.heirId)) {
-        total += alloc.amount;
-        breakdown.push(`${item.name} → 상속외자: ${formatKrw(alloc.amount)}원`);
-      }
-    }
-  }
-  if (!hasAllocations) {
-    return {
-      value: 0,
-      reason: "협의분할 미입력 — 자동 도출 불가",
-      breakdown: [],
-      isApplicable: false,
-    };
-  }
-  // 합계는 엔진 도출(§24①1호)과 단일 소스 — 칩 OFF 시 엔진이 같은 값을 자동 반영한다
-  total = deriveLegateeAmountNonHeir(estateItems, heirs);
-  breakdown.push(`상속외자 유증 합계: ${formatKrw(total)}원`);
-  return {
-    value: total,
-    reason: "협의분할 중 수유자·법인 분배 합",
-    breakdown,
-    isApplicable: true,
-  };
-}
-
-// ============================================================
 // A-7+: 영농상속재산가액 §18의3 (필드 #5)
 // ============================================================
 
@@ -379,8 +325,11 @@ export function suggestFarmingAssetValue(
   estateItems: EstateItem[],
   farming?: FarmingInheritanceInput,
   deathDate?: string,
-  /** 법정상속분 계산용 — 자격자가 정해졌고 나누지 않은 자산이 있을 때 쓴다(생략하면 그 자산은 0) */
-  heirs: Heir[] = [],
+  /**
+   * 상속인·수유자 전체 — 수유자 등 상속인이 아닌 사람의 몫을 빼고(§16③⑤ 「상속인」), 나누지 않은 자산에서 자격자의
+   * 법정상속분을 구한다. 생략하면 상속인 여부를 가리지 않고, 자격자가 정해진 미분할 자산은 0이다.
+   */
+  heirs?: Heir[],
 ): DeductionSuggestion {
   // D4: §16⑤1호 2년 영농사용 판정 헬퍼 — 자동판정(farmingUseStartDate) 우선, 수동 boolean fallback
   // KoreanLaw 검증 2026-06-04: "상속개시일 2년 전부터 영농에 사용한 자산" (취득일 기준 아님 — 조심2014중4319)
@@ -447,7 +396,11 @@ export function suggestFarmingAssetValue(
     : undefined;
   const useAllocation = qualifiedIds !== undefined;
   // 나누지 않은 자산에서 자격자가 받을 몫 (민법 §1009 — 상속포기자·수유자는 0)
-  const legal = computeLegalShares(heirs);
+  const legal = computeLegalShares(heirs ?? []);
+  const statutoryIds = heirs ? statutoryHeirIds(heirs) : undefined;
+  /** 이 사람이 받은 몫을 넣는가 — 상속인이면서 자격자(자격자를 정하지 않았으면 상속인 전원) */
+  const counts = (heirId: string) =>
+    (statutoryIds?.has(heirId) ?? true) && (qualifiedIds?.includes(heirId) ?? true);
   const qualifiedNumerator = legal.shares.reduce(
     (sum, s) => sum + (qualifiedIds?.includes(s.heirId) ? s.numerator : 0),
     0,
@@ -459,6 +412,7 @@ export function suggestFarmingAssetValue(
   let totalMortgage = 0;
   let undividedCount = 0;
   let leaseDeducted = false;
+  let nonHeirExcluded = false;
   const breakdown: string[] = [];
   for (const item of eligible) {
     const { raw, adjusted: fullValue } = farmingItemAmounts(item, deathDate);
@@ -468,18 +422,19 @@ export function suggestFarmingAssetValue(
     //   평가액이 이 금액 이상이라 자산마다 0 아래로 내려가지 않고, 다른 자산의 가액도 줄이지 않는다.
     const deductible = applyMortgage && item.farmingCategory !== "corporate_stock" ? computeSecuredClaim(item) : 0;
     let itemMortgage = deductible;
+    const allocations = item.heirAllocations?.length ? item.heirAllocations : undefined;
+    const givenToNonHeir = allocations?.some((a) => a.amount > 0 && statutoryIds?.has(a.heirId) === false) ?? false;
+    if (givenToNonHeir) nonHeirExcluded = true;
 
     if (useAllocation && qualifiedIds!.length === 0) {
       // 받을 자격자가 없다 — 협의분할 유무와 관계없이 0 (§16⑤ 본문)
       itemValue = 0;
       itemMortgage = 0;
-    } else if (useAllocation && item.heirAllocations && item.heirAllocations.length > 0) {
-      // 자격자 분배분만 합산 (§16⑤ 본문)
-      itemValue = item.heirAllocations
-        .filter((a) => qualifiedIds!.includes(a.heirId))
-        .reduce((sum, a) => sum + a.amount, 0);
+    } else if (allocations && (useAllocation || givenToNonHeir)) {
+      // 자격자(상속인) 분배분만 합산 (§16⑤ 본문)
+      itemValue = allocations.filter((a) => counts(a.heirId)).reduce((sum, a) => sum + a.amount, 0);
       // 담보채무도 자격자 분배 비율로 차감 — G3 시행시기 게이트(applyMortgage) 동일 적용(2026-12-14)
-      const totalAllocated = item.heirAllocations.reduce((s, a) => s + a.amount, 0);
+      const totalAllocated = allocations.reduce((s, a) => s + a.amount, 0);
       itemMortgage =
         totalAllocated > 0
           ? safeMultiplyThenDivide(deductible, itemValue, totalAllocated) // 비율 먼저 곱하면 1원 과소(2026-12-14)
@@ -495,9 +450,9 @@ export function suggestFarmingAssetValue(
     totalValue += itemValue;
     totalMortgage += itemMortgage;
     const label = FARMING_CATEGORY_LABEL[item.farmingCategory!];
-    const sourceNote = !useAllocation
+    const sourceNote = !useAllocation && !givenToNonHeir
       ? ""
-      : item.heirAllocations && item.heirAllocations.length > 0
+      : allocations
         ? ` (자격자 분배 / 전체 ${formatKrw(fullValue)}원)`
         : qualifiedNumerator > 0 && qualifiedNumerator < legal.denominator
           ? ` (자격자 법정상속분 ${qualifiedShare}, 전체 ${formatKrw(fullValue)}원)`
@@ -519,6 +474,9 @@ export function suggestFarmingAssetValue(
   }
   if (useAllocation && qualifiedIds!.length === 0) {
     notes.push("⚠️ 자격 충족 상속인 0명 — 영농상속재산가액 0 (§16⑤ 본문)");
+  }
+  if (nonHeirExcluded) {
+    notes.push("ℹ️ 상속인이 아닌 사람(수유자 등)이 받은 영농자산은 뺐습니다 (§16⑤ 「상속인이 받거나 받을 상속재산」)");
   }
   if (undividedCount > 0 && qualifiedNumerator === 0) {
     notes.push(
@@ -587,8 +545,7 @@ export interface CohabitHouseCandidate {
 export interface CohabitHouseCandidates {
   candidates: CohabitHouseCandidate[];
   /**
-   * isCohabitant=true 인 상속인이 있는지.
-   * Phase 2 (2026-06-07): 관계 필터 제거 — showCohabitant(UI)가 적격성 담당.
+   * 동거를 선언한 공제 대상 상속인(`isCohabitDeductionEligibleHeir`)이 있는지 — 엔진·편집 카드와 같은 술어.
    * 하위 호환을 위해 필드명 hasCohabitantChild 유지.
    */
   hasCohabitantChild: boolean;
@@ -596,12 +553,16 @@ export interface CohabitHouseCandidates {
   isApplicable: boolean;
 }
 
+/** 동거를 선언한 §23의2 공제 대상 상속인이 있는가 */
+const hasCohabitDeductionHeir = (heirs: Heir[], deathDate?: string) =>
+  heirs.some((h) => h.isCohabitant === true && isCohabitDeductionEligibleHeir(h, heirs, deathDate));
+
 /**
  * 동거주택 §23의2 후보 자산 도출.
  * - 주택 카테고리(real_estate_apartment·real_estate_building)
  * - 상속재산 평가액 1원 이상 — §23의2① 「상속주택가액」. deriveCohabitHouseStdPrice와 같은 기준
  *   (종전 standardPrice 고정은 시가만 입력한 주택을 후보에서 뺐다)
- * - isCohabitant=true 상속인 존재 (관계 필터 없음 — UI showCohabitant가 적격성 담당)
+ * - 동거를 선언한 공제 대상 상속인 존재 (앞 순위가 생겨 상속인이 아니게 된 손자녀는 값이 남아 있어도 세지 않는다)
  */
 export function suggestCohabitHouseCandidates(
   estateItems: EstateItem[],
@@ -609,10 +570,7 @@ export function suggestCohabitHouseCandidates(
   /** 상속개시일 — 평가기준일 (getValuatedAmount와 같은 값) */
   deathDate?: string,
 ): CohabitHouseCandidates {
-  // Phase 2: 관계 필터 제거 → isCohabitant=true 전체 (G5 손자녀·대습배우자 포함)
-  const hasCohabitantChild = heirs.some(
-    (h) => h.isCohabitant === true,
-  );
+  const hasCohabitantChild = hasCohabitDeductionHeir(heirs, deathDate);
   const candidates: CohabitHouseCandidate[] = [];
   for (const item of estateItems) {
     if (
@@ -651,7 +609,7 @@ export function suggestCohabitHouseCandidates(
  *   ★ E-1: §23의2① 담보채무 차감은 엔진 calcCohabitationDeduction(deductions.ts:294)이 단일 수행.
  *   derive가 또 빼면 이중차감(5억·저당1억 → 공제 3억, 정답 4억).
  * - 담보채무 = 저당 등 담보권 설정 채무만(KoreanLaw §23의2① mst 276123 검증). 일반 임대보증금(무담보) 제외.
- * - heirs: isCohabitant=true 상속인 존재 여부 안내 (관계 무관 — UI showCohabitant 적격성 담당).
+ * - heirs: 동거를 선언한 공제 대상 상속인 존재 여부 (`hasCohabitDeductionHeir`).
  */
 export function deriveCohabitHouseStdPrice(
   estateItems: EstateItem[],
@@ -660,10 +618,7 @@ export function deriveCohabitHouseStdPrice(
   deathDate?: string,
 ): DeductionSuggestion & { securedDebt: number } {
   const houses = estateItems.filter((i) => i.isCohabitantHouse === true);
-  // Phase 2: 관계 필터 제거 → isCohabitant=true 전체
-  const hasCohabitantChild = heirs.some(
-    (h) => h.isCohabitant === true,
-  );
+  const hasCohabitantChild = hasCohabitDeductionHeir(heirs, deathDate);
 
   if (houses.length === 0) {
     return {

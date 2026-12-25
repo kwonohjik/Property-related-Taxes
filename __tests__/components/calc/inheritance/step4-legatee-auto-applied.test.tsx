@@ -1,6 +1,6 @@
 /**
  * Step4 「상속외자 유증 §19·§24」 칩 — 꺼져 있어도 협의분할 도출액이 자동 반영됨을 표시한다.
- * (§24①1호 강행규정 — 엔진 deriveLegateeAmountNonHeir. 칩은 직접 입력 덮어쓰기 전용)
+ * (§24①1호 강행규정 — 엔진 section24-bequest. 칩은 직접 입력 덮어쓰기 전용)
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";

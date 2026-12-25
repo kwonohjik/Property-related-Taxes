@@ -5,6 +5,7 @@
  * `estate-item-vacancy-validate.ts`). 여기서는 경로만 붙인다.
  * 800줄 정책으로 `property-valuation-input.ts`·`estate-item-schema.ts`에서 분리.
  */
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { nomineeAggregationGate } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { isMarriageBirthEraDate } from "@/lib/tax-engine/deductions/gift-deductions";
@@ -161,7 +162,7 @@ interface InheritanceRequiredShape {
     | "cohabitHouseRightType"
     | "heirWaiverAmount"
   > & {
-    heirs: Pick<Heir, "relation" | "birthDate" | "residentNumber" | "name" | "isDisabled" | "lifeExpectancyOverride">[];
+    heirs: Heir[];
     cohabitantDependents?: Pick<CohabitantDependent, "name" | "isDisabled" | "lifeExpectancyOverride">[];
   };
   creditInput: Parameters<typeof shortTermReinheritIssue>[0] &
@@ -223,7 +224,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
     (h, i) => heirLacksBirthDateSource(h) && add(ctx, ["deductionInput", "heirs", i, "birthDate"], birth),
   );
   // §20①4호 장애인공제 — 상속개시일에 쓸 생명표가 없으면 기대여명 직접 입력 (⑧과 같은 leaf)
+  const statutoryIds = statutoryHeirIds(d.deductionInput.heirs);
   d.deductionInput.heirs.forEach((h, i) => {
+    if (!statutoryIds.has(h.id)) return; // 수유자·뒤 순위 친족은 공제 대상이 아니다 (⑧과 같은 술어)
     const m = disabledLifeTableMessage(h, d.deathDate || undefined, "장애인 상속인");
     if (m) add(ctx, ["deductionInput", "heirs", i, "lifeExpectancyOverride"], m);
   });

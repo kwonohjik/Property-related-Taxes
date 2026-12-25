@@ -30,6 +30,8 @@ import { cohabitShareIssue } from "./inheritance-required-inputs";
 import { nonPayerAllocationIssues } from "./inheritance-required-inputs";
 import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type {
@@ -164,6 +166,8 @@ export function validateInheritanceTaxInput(
   }
   if (input.heirs.length === 0)
     return "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)";
+  const undividedErr = undividedWithoutHeirIssue(input.estateItems, input.heirs);
+  if (undividedErr) return undividedErr;
   // 영리법인 주주의 납부의무자 범위(상속개시일별) — ⑫·단계 진행과 같은 술어
   const shareholderEraErr = corporateShareholderEraIssue(input.heirs, input.deathDate);
   if (shareholderEraErr) return shareholderEraErr.message;
@@ -186,13 +190,16 @@ export function validateInheritanceTaxInput(
   }
 
   // ⑧ 장애인공제(§20①4호)는 성별·연령별 기대여명 필요 → 장애인 heir 성별 필수 (자동추정 금지)
+  //    상속인이 아닌 카드(수유자·뒤 순위 친족)는 공제 대상이 아니라 칸도 없다 — ⑫와 같은 술어
+  const statutoryIds = statutoryHeirIds(input.heirs);
   for (const heir of input.heirs) {
-    if (heir.isDisabled === true && !heir.gender) {
+    const claimsDisabled = heir.isDisabled === true && statutoryIds.has(heir.id);
+    if (claimsDisabled && !heir.gender) {
       const who = heir.name?.trim() || "장애인 상속인";
       return `${who}의 성별을 입력하세요. (장애인공제 §20①4호 — 성별·연령별 기대여명 기준)`;
     }
     // 상속개시일에 쓸 생명표가 없으면 기대여명 직접 입력 (⑧↔⑫ 같은 leaf)
-    const lt = disabledLifeTableMessage(heir, input.deathDate, "장애인 상속인");
+    const lt = claimsDisabled ? disabledLifeTableMessage(heir, input.deathDate, "장애인 상속인") : null;
     if (lt) return lt;
 
     // ⑧ Phase 4: §23의2② 부득이사유 날짜 정합성 검증 (비차단 경고 사유는 엔진 처리)
