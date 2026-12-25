@@ -185,6 +185,11 @@ export interface SplitPartRateContext {
    * 합산하므로(§104⑤2호 단서) 단독 세율로는 유리한 순서가 정해지지 않는다 — 호출부가 후보마다 끝까지 계산해 고른다(재일46014-1685).
    */
   basicFirstPart?: number;
+  /**
+   * 감면이 있는 파트끼리는 감면율이 **높은** 쪽부터 기본공제를 준다. 기본은 낮은 쪽부터(부동산거래관리과-0893)인데, 조특법 §133 한도에 걸리면 반대가
+   * 유리할 수 있어 호출부가 두 순서를 끝까지 계산해 고른다 — 다건 집계의 2단계 순서 후보(`sameDayReducibleRateGroups`)와 같다.
+   */
+  reducedTiersDescending?: boolean;
   parsedRates: ParsedRates;
   /** STEP 7이 만든 세율 판정 입력 (특칙 플래그 반영 후) */
   taxRateInput: TransferTaxInput;
@@ -220,10 +225,10 @@ export interface SplitPartRateContext {
    */
   partIncomeWeights?: number[];
   /**
-   * §77 감면소득이 한 파트에만 생기면 그 파트(`publicExpropriationReducedPart`). 주면 파트 내부 기본공제를 **감면 제외 파트에
+   * §77·§77의2·§77의3 감면이 토지 · 건물마다 갈리는 자산의 감면 순위(`splitReductionTiers`). 주면 파트 내부 기본공제를 **순위가 낮은 파트에
    * 먼저** 준다 — 「소득세법」 §103② 「감면소득금액 외의 양도소득금액에서 먼저 공제」.
    */
-  reducedPart?: "land" | "building";
+  partReductionTiers?: { land: number; building: number };
   /**
    * 다건 — §103② 배분을 **파트 단위로** 이미 마친 결과(`splitPartBasicUnits`와 같은 순서). 주면 파트 내부 배분(세율 높은 파트부터)을
    * 건너뛰고 이 값을 쓴다. 합은 `basicDeduction`이어야 한다(Σ과세표준 불변식이 지킨다).
@@ -264,7 +269,7 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
   // §103② — 감면 파트가 있으면 감면 제외 파트부터(감면율이 갈리면 낮은 것부터), 그 안에서는 세율 높은 파트부터.
   // 다건이 파트 단위로 이미 배분했으면(`partBasicDeduction`) 그 값을 쓴다.
   const tierOf = ({ kind: k, reductionTier }: (typeof seeds)[number]) =>
-    reductionTier ?? ((ctx.reducedPart === "land" ? k === "land" || k === "non_business_land" : ctx.reducedPart === k) ? 1 : 0);
+    reductionTier ?? (k === "building" ? ctx.partReductionTiers?.building : k === "housing" ? undefined : ctx.partReductionTiers?.land) ?? 0;
   const longResidence = allocateExcessToHousing(
     seeds.map((s, i) => ({ income: incomes[i], rate: preRates[i].appliedRate, housing: s.kind !== "non_business_land" })),
     ctx.longResidenceBasic ?? 0,
@@ -272,7 +277,7 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
   const generalBasic = basicDeduction - (ctx.longResidenceBasic ?? 0) + longResidence.left;
   const allocEntries = seeds.map((s, i) => ({ idx: i, income: incomes[i] - longResidence.amounts[i], rate: i === ctx.basicFirstPart ? Infinity : preRates[i].appliedRate, tier: tierOf(s) }));
   let basicLeft = generalBasic;
-  const allocation = [...new Set(allocEntries.map((e) => e.tier))].sort((a, b) => a - b).flatMap((tier) => {
+  const allocation = [...new Set(allocEntries.map((e) => e.tier))].sort((a, b) => (ctx.reducedTiersDescending && a > 0 && b > 0 ? b - a : a - b)).flatMap((tier) => {
     const amounts = allocateBasicDeductionAcrossParts(allocEntries.filter((e) => e.tier === tier), basicLeft);
     basicLeft -= amounts.reduce((s, a) => s + a.amount, 0);
     return amounts;

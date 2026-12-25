@@ -217,7 +217,7 @@ export function eligibleIncomeBasisText(
     case "gb_designated_land":
       if (partWise?.parcels?.tiers) {
         const { tiers, excludedName } = partWise.parcels;
-        return `감면대상 필지 양도소득금액 ${v} (${tiers.map((t) => `${t.name} 감면율 ${Math.round(t.rate * 100)}%`).join(", ")}${excludedName ? ` — ${excludedName}은(는) 감면 제외` : ""}, ${TRANSFER.REDUCTION_GB_DESIGNATED_LAND})`;
+        return `감면대상 ${partWise.eligiblePart === "split" ? "" : "필지 "}양도소득금액 ${v} (${tiers.map((t) => `${t.name} 감면율 ${Math.round(t.rate * 100)}%`).join(", ")}${excludedName ? ` — ${excludedName}은(는) 감면 제외` : ""}, ${TRANSFER.REDUCTION_GB_DESIGNATED_LAND})`;
       }
       return `양도소득금액 전액 ${v} (자산 전부가 감면 대상 — 조세특례제한법 §77의3)`;
     case "public_rental_land":

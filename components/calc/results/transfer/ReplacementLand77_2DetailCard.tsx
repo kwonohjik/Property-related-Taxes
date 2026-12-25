@@ -68,7 +68,7 @@ export function ReplacementLand77_2DetailCard({
       </div>
       {d.partWise && <ParcelJudgementRow partWise={d.partWise} criterion="사업인정고시일부터 소급 2년 이전 취득" />}
       <div className="space-y-0.5">
-        <p className="text-muted-foreground">② {d.partWise ? "감면대상 필지의 " : ""}대토보상분 소득 ({aggregatedContext ? "기본공제 전" : "기본공제 배정 후"})</p>
+        <p className="text-muted-foreground">② {d.partWise ? (d.partWise.eligiblePart === "split" ? `${d.partWise.parcels?.eligibleName} 중 ` : "감면대상 필지의 ") : ""}대토보상분 소득 ({aggregatedContext ? "기본공제 전" : "기본공제 배정 후"})</p>
         <p>{formatKRW(d.replacementTaxableIncome)}</p>
       </div>
       <div className="space-y-0.5">

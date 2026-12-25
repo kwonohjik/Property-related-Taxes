@@ -29,7 +29,7 @@ import { resolveSplitAwareTax } from "./transfer-tax-split-rate";
 import { summarizeSplitGain } from "./transfer-tax-split-display";
 import { attachSplitCarryoverEcho } from "./transfer-tax-split-carryover";
 import type { SplitCarryoverDetail } from "./transfer-tax-split-carryover";
-import { buildPublicExpropriationParts } from "./public-expropriation-reduction";
+import { buildSplitReductionParts } from "./transfer-tax-split-reduction-parts";
 import { expropriationAcquisitionDate } from "./public-expropriation-reduction";
 import {
   emitPenaltySteps,
@@ -189,7 +189,7 @@ export function singleAssetReductions(
     // Phase 2 (2026-06-11): §97의2·§97의5 시한 — 매매계약일 우선
     input.assetContractDate,
     input.isUnregistered,
-    buildPublicExpropriationParts(input, args.splitDetailForRate, taxResult.splitPartDetail), // 5B — §77 「소급 2년 이전 취득」 파트별 판정 · Q-F2c 감면 파트의 호
+    buildSplitReductionParts(input, args.splitDetailForRate, taxResult.splitPartDetail), // 5B — §77·§77의2·§77의3 취득 시기 토지·건물별 판정 · Q-F2c 감면 파트의 호
     expropriationAcquisitionDate(input), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
     input.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
     undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로

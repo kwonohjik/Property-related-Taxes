@@ -323,7 +323,7 @@ function AssetReductionBlock({
           <div>
             <p className="text-xs font-medium text-primary">개발제한구역 매수 토지 감면 (조특법 §77의3)</p>
             <p className="text-xs text-muted-foreground mt-1">
-              40%(지정일 이전 취득+거주) / 25%(매수·고시일 20년 이전 취득+거주). 2028.12.31까지 양도. {involuntaryLimitNote}. 취득일은 자산 취득일 사용(상속 시 피상속인 취득일).
+              40%(지정일 이전 취득+거주) / 25%(매수·고시일 20년 이전 취득+거주). 2028.12.31까지 양도. {involuntaryLimitNote}. 취득일은 자산 취득일 사용(토지·건물이나 필지의 취득일이 다르면 각각의 취득일 · 상속 시 피상속인 취득일).
             </p>
           </div>
           <div>
