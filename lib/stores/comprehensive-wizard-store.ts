@@ -210,6 +210,7 @@ export interface ComprehensiveFormData {
   isSpouseJointSeparate: boolean;
   birthDate: string;               // 생년월일 YYYY-MM-DD (고령자·신청인 공제용)
   acquisitionDate: string;         // 최초 취득일 YYYY-MM-DD (장기보유·신청인 공제용)
+  oneHouseResidenceYears: string;  // 보유기간 중 거주한 만 연수 (2027 귀속부터, "" = 미입력)
 
   // ── Step 2: 주택 목록 ──
   properties: PropertyEntry[];
@@ -333,6 +334,7 @@ export const defaultFormData: ComprehensiveFormData = {
   isSpouseJointSeparate: false,
   birthDate: "",
   acquisitionDate: "",
+  oneHouseResidenceYears: "",
   properties: [makeProperty()],
   hasAggregateLand: false,
   landAggregate: { ...DEFAULT_LAND_AGGREGATE },
@@ -431,6 +433,7 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
   fd.isJointOwnershipSpecialCase =
     fd.isJointOwnershipSpecialCase ?? false;
   fd.isSpouseJointSeparate = fd.isSpouseJointSeparate ?? false;
+  fd.oneHouseResidenceYears = fd.oneHouseResidenceYears ?? "";
   // §8④ per-property 신규 필드: 구 세션 복원 시 undefined → 기본값 (3중 일치)
   if (Array.isArray(fd.properties)) {
     fd.properties = fd.properties.map((p) => ({

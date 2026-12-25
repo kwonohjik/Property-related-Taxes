@@ -21,6 +21,7 @@ import {
   getComprehensiveSelectableYears,
   HOUSE_COUNT_RATE_ABOLISHED_YEAR,
 } from "@/lib/tax-engine/data/comprehensive-historical";
+import { HOLDING_CREDIT_LAST_YEAR, PERIOD_CREDIT_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-period-credit";
 import { RESIDENCE_DEDUCTION_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-basic-deduction";
 import { spouseSeparateApplies } from "@/lib/calc/comprehensive-residence";
 import { housingAmendment2027Notices } from "@/lib/tax-engine/comprehensive-amendment-2027-notice";
@@ -37,7 +38,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { JointOwnershipGuide } from "@/components/calc/comprehensive/JointOwnershipGuide";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { HouseholdScopeHint } from "@/components/calc/comprehensive/HouseholdScopeHint";
-import { HoldingPeriodHint } from "@/components/calc/comprehensive/HoldingPeriodHint";
+import { PeriodCreditFields } from "@/components/calc/comprehensive/PeriodCreditFields";
 import { isHousingTransitionalCapYear } from "@/lib/calc/comprehensive-housing-transitional-cap";
 import { COMPREHENSIVE } from "@/lib/tax-engine/legal-codes/comprehensive";
 import { PROPERTY_CONST } from "@/lib/tax-engine/legal-codes";
@@ -123,6 +124,13 @@ function YearLawHintCard({ year, isCorporate }: { year: number; isCorporate: boo
               4억 + 5억 × 거주주택 공시가격 비율
             </p>
             <p>납세의무: 공시가격 합산액이 1세대 1주택자 14억, 그 밖의 개인 9억을 넘을 때 (개정 종합부동산세법 §7①)</p>
+            <p>
+              1세대 1주택 세액공제:{" "}
+              {year <= HOLDING_CREDIT_LAST_YEAR
+                ? "거주기간 20~50%와 보유기간 10~25% 중 높은 쪽 + 고령자 20~40%, 한도 800만원"
+                : "거주기간 20~50% + 고령자 20~40%, 한도 600만원"}{" "}
+              (개정 종합부동산세법 §9⑤~⑨)
+            </p>
           </>
         ) : (
           <p>
@@ -167,7 +175,7 @@ function YearLawHintCard({ year, isCorporate }: { year: number; isCorporate: boo
             <LawArticleModal legalBasis="종합부동산세법 §10" label="§10" />)
           </p>
         )}
-        {housingAmendment2027Notices(year, { isCorporate, isOneHouse: true }).map((notice) => (
+        {housingAmendment2027Notices(year, { isCorporate }).map((notice) => (
           <p key={notice}>{notice}</p>
         ))}
         {isHousingTransitionalCapYear(year) && (
@@ -220,6 +228,8 @@ export function Step1Basic() {
   const spouseSeparate =
     spouseSeparateApplies({ assessmentYear: selectedYear, isCorporate }) && (formData.isSpouseJointSeparate ?? false);
   const oneHouseDeductionText = selectedYear >= RESIDENCE_DEDUCTION_FIRST_YEAR ? "거주 14억·비거주 12억" : "12억";
+  const periodCreditText =
+    selectedYear < PERIOD_CREDIT_FIRST_YEAR ? "장기보유" : selectedYear <= HOLDING_CREDIT_LAST_YEAR ? "거주·보유기간" : "거주기간";
   const showSection8para4CreditInput =
     hasSection8para4 && !formData.isOneHouseOwner && !formData.isJointOwnershipSpecialCase;
 
@@ -381,7 +391,7 @@ export function Step1Basic() {
         <ToggleCard
           tone="sky"
           title="1세대 1주택자"
-          description={`기본공제 ${oneHouseDeductionText} 적용 + 고령자·장기보유 세액공제 적용 (§8①1호, §9②)`}
+          description={`기본공제 ${oneHouseDeductionText} 적용 + 고령자·${periodCreditText} 세액공제 적용 (§8①1호, §9②)`}
           checked={formData.isOneHouseOwner}
           onCheckedChange={(v) => updateFormData({ isOneHouseOwner: v })}
           disabled={(formData.isJointOwnershipSpecialCase ?? false) || spouseSeparate}
@@ -410,20 +420,11 @@ export function Step1Basic() {
             </p>
           </div>
 
-          {/* 최초 취득일 */}
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium">
-              최초 취득일 (장기보유 세액공제용)
-            </label>
-            <DateInput
-              value={formData.acquisitionDate}
-              onChange={(v) => updateFormData({ acquisitionDate: v })}
-            />
-            <p className="text-xs text-muted-foreground">
-              5년 이상: 20%, 10년: 40%, 15년: 50% (고령자공제 합산 최대 80%)
-            </p>
-            <HoldingPeriodHint assessmentYear={selectedYear} />
-          </div>
+          <PeriodCreditFields
+            assessmentYear={selectedYear}
+            formData={formData}
+            onChange={updateFormData}
+          />
         </ToggleCard>
       )}
 
@@ -435,7 +436,7 @@ export function Step1Basic() {
         <ToggleCard
           tone="sky"
           title="부부 공동명의 1주택자 특례 (§10의2)"
-          description={`기본공제 ${oneHouseDeductionText} + 납세의무자(신청인) 기준 고령자·장기보유 세액공제 의제 적용`}
+          description={`기본공제 ${oneHouseDeductionText} + 납세의무자(신청인) 기준 고령자·${periodCreditText} 세액공제 의제 적용`}
           checked={formData.isJointOwnershipSpecialCase ?? false}
           onCheckedChange={(v) =>
             updateFormData({ isJointOwnershipSpecialCase: v })
@@ -464,20 +465,12 @@ export function Step1Basic() {
             </p>
           </div>
 
-          {/* 납세의무자(신청인) 최초 취득일 */}
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium">
-              납세의무자(신청인) 최초 취득일 (장기보유 세액공제용)
-            </label>
-            <DateInput
-              value={formData.acquisitionDate}
-              onChange={(v) => updateFormData({ acquisitionDate: v })}
-            />
-            <p className="text-xs text-muted-foreground">
-              5년 이상: 20%, 10년: 40%, 15년: 50% (고령자공제 합산 최대 80%)
-            </p>
-            <HoldingPeriodHint assessmentYear={selectedYear} />
-          </div>
+          <PeriodCreditFields
+            assessmentYear={selectedYear}
+            labelPrefix="납세의무자(신청인) "
+            formData={formData}
+            onChange={updateFormData}
+          />
         </ToggleCard>
       )}
 
@@ -508,7 +501,7 @@ export function Step1Basic() {
             </p>
             <p className="text-xs text-violet-900 dark:text-violet-200">
               2단계에서 §8④ 특례주택을 지정하셨습니다(일반주택 1채와 함께 보유 시 의제 성립).
-              고령자·장기보유 세액공제를 위해 본인(신청인)의 생년월일·취득일을 입력하세요. 산출세액은 일반주택 공시가격으로 안분됩니다.
+              고령자·{periodCreditText} 세액공제를 위해 본인(신청인)의 생년월일·취득일{selectedYear >= PERIOD_CREDIT_FIRST_YEAR ? "·거주한 기간" : ""}을 입력하세요. 산출세액은 일반주택 공시가격으로 안분됩니다.
             </p>
           </div>
 
@@ -523,17 +516,11 @@ export function Step1Basic() {
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium">최초 취득일 (장기보유 세액공제용)</label>
-            <DateInput
-              value={formData.acquisitionDate}
-              onChange={(v) => updateFormData({ acquisitionDate: v })}
-            />
-            <p className="text-xs text-muted-foreground">
-              5년 이상: 20%, 10년: 40%, 15년: 50% (고령자공제 합산 최대 80%)
-            </p>
-            <HoldingPeriodHint assessmentYear={selectedYear} />
-          </div>
+          <PeriodCreditFields
+            assessmentYear={selectedYear}
+            formData={formData}
+            onChange={updateFormData}
+          />
         </div>
       )}
     </div>

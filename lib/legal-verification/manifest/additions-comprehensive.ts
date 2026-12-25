@@ -61,6 +61,22 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
     basis: "announced",
     announcedMst: "292835",
   },
+  /** 2027 귀속 1세대 1주택 세액공제 — comprehensive-period-credit.ts */
+  {
+    id: "COMPREHENSIVE.ONE_HOUSE_CREDIT_2027",
+    citation: "종합부동산세법 §9",
+    keywords: [
+      "600만원(2027년에 납세의무가 성립하는 경우에는 800만원)을 초과하는 경우",
+      "거주기간별 공제율",
+      "보유기간 중 거주한 기간을 합산",
+      "다음 각 호에 따른 금액 중 더 큰 금액을 공제액으로 한다",
+      "합산하여 4년 이내",
+      "해당 연도 9월 16일부터 9월 30일까지",
+    ],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
   /** 2027·2028 귀속 주택분 세율 — 표의 구간별 기초세액으로 누진공제를 역산했다 */
   {
     id: "COMPREHENSIVE.HOUSING_TAX_RATE_2027",

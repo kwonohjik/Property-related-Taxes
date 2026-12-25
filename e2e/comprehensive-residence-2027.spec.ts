@@ -62,11 +62,35 @@ test.describe("종부세 2027 거주 여부", () => {
     await start(page, 2027);
     await page.getByRole("switch", { name: /1세대 1주택자/ }).first().click();
     await next(page);
+    // 거주기간 미응답이면 1단계에서 막는다 (§9⑧)
+    await expect(page.getByText(/거주한 기간\(만 연수\)을 입력하세요/)).toBeVisible();
+    await page.getByLabel(/거주한 기간/).fill("0");
+    await next(page);
     await openHouseModal(page, 0);
     await fillHouse(page, 13 * E, "거주하지 않음");
     await closeHouseModal(page);
     await calculate(page);
     await expect(page.getByText(/납세의무 기준 1,400,000,000.* 이하/).first()).toBeVisible();
+  });
+
+  test("1주택 50억·70세·10년 거주 → 세액공제 한도 800만원, 20,702,400원", async ({ page }) => {
+    test.setTimeout(90_000);
+    await start(page, 2027);
+    await page.getByRole("switch", { name: /1세대 1주택자/ }).first().click();
+    for (const [i, date] of [{ year: "1957", month: "3", day: "1" }, { year: "2017", month: "3", day: "1" }].entries()) {
+      await page.getByLabel("연도", { exact: true }).nth(i).fill(date.year);
+      await page.getByLabel("월").nth(i).fill(date.month);
+      await page.getByLabel("일").nth(i).fill(date.day);
+    }
+    await page.getByLabel(/거주한 기간/).fill("10");
+    await next(page);
+    await openHouseModal(page, 0);
+    await fillHouse(page, 50 * E, "거주");
+    await closeHouseModal(page);
+    const body = await calculate(page);
+    expect(body.oneHouseResidenceYears).toBe(10);
+    await expect(page.getByTestId("one-house-credit-cap").first()).toContainText("20,201,600");
+    await expect(page.getByText("20,702,400").first()).toBeVisible();
   });
 
   test("부부 공동명의 각자 납부 24억·50% 비거주 → 본인 1,429,056원", async ({ page }) => {

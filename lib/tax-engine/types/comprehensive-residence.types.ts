@@ -32,3 +32,15 @@ export interface AlternativeHousingOutcome {
   id: "excluded_houses_not_counted" | "deemed_one_house_threshold" | "unavoidable_as_resident";
   totalHousingTax: number;
 }
+
+/** 2027 귀속부터의 1세대 1주택 기간 공제 (§9⑧⑨⑪) — comprehensive-period-credit.ts */
+export interface OneHousePeriodCredit {
+  /** 적용한 공제율의 근거. none = 거주·보유 모두 5년 미만이거나 미입력 */
+  basis: "residence" | "holding" | "none";
+  rate: number;
+  /** 입력한 만 거주 연수 (미입력 = undefined) */
+  residenceYears?: number;
+  residenceRate: number;
+  /** 2027 귀속만 — 2028부터 보유기간 공제가 없다 */
+  holdingRate?: number;
+}

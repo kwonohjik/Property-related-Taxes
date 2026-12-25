@@ -41,6 +41,7 @@ import { legacyCorporateTypeNotice } from "./comprehensive-corporate-class";
 import { rateCountExcludedCount } from "./comprehensive-rate-count-requirements";
 import { jointOwnershipWarnings } from "./comprehensive-joint-ownership";
 import { housingAmendment2027Notices } from "./comprehensive-amendment-2027-notice";
+import { PERIOD_CREDIT_FIRST_YEAR, periodCreditNotices } from "./comprehensive-period-credit";
 import { housingDeduction2027Of } from "./comprehensive-basic-deduction";
 import { alternativeHousingOutcomes, residenceNotices } from "./comprehensive-residence-outcomes";
 import type { CorporateHousingClass } from "./types/comprehensive-corporate.types";
@@ -54,6 +55,7 @@ import {
 } from "./comprehensive-exclusion";
 import {
   applyOneHouseDeduction,
+  applyOneHouseDeductionFrom2027,
   applyTaxCap,
   calculatePropertyTaxCreditProration,
   applyEffectiveFactor,
@@ -295,7 +297,6 @@ export function calculateComprehensiveTax(
     warnings.push(
       ...housingAmendment2027Notices(input.assessmentYear, {
         isCorporate,
-        isOneHouse: oneHouseTreatment,
         isJointSpecial: isJointApplied,
         usesPriorYearAuto: input.previousYearAuto !== undefined,
       }),
@@ -516,13 +517,13 @@ export function calculateComprehensiveTax(
   //   §8④ 의제 시 §9⑦⑨ 공시가격 안분: 공제 = floor(base × main/total × 합산공제율).
   let oneHouseDeduction: OneHouseDeductionResult | undefined = undefined;
   let section8para4Detail: ComprehensiveTaxResult["section8para4Detail"] = undefined;
+  const creditFrom2027 = input.assessmentYear >= PERIOD_CREDIT_FIRST_YEAR;
 
   if (
     // 1세대1주택 세액공제(§9⑤~⑨) — 개인 1세대1주택·§10의2 부부 특례·§8④ 의제 (신청인 기준, 령 §5의2⑧)
     oneHouseTreatment &&
     isSubjectToHousingTax &&
-    input.birthDate &&
-    input.acquisitionDate
+    (creditFrom2027 || (input.birthDate && input.acquisitionDate))
   ) {
     // §8④ 의제 성립 시만 안분 (일반 1세대1주택·부부특례는 비율 1 — 안분 생략)
     const apportionment =
@@ -532,13 +533,24 @@ export function calculateComprehensiveTax(
             totalAssessedValue: effectiveIncludedAssessedValue,
           }
         : undefined;
-    oneHouseDeduction = applyOneHouseDeduction(
-      taxAfterPropertyCredit,
-      input.birthDate,
-      input.acquisitionDate,
-      assessmentDate,
-      apportionment,
-    );
+    if (creditFrom2027) {
+      const { birthDate, acquisitionDate, oneHouseResidenceYears: residenceYears, assessmentYear } = input;
+      oneHouseDeduction = applyOneHouseDeductionFrom2027(
+        taxAfterPropertyCredit,
+        { assessmentYear, birthDate, acquisitionDate, residenceYears },
+        assessmentDate,
+        apportionment,
+      );
+      warnings.push(...periodCreditNotices(oneHouseDeduction.period, deduction2027?.isResident));
+    } else {
+      oneHouseDeduction = applyOneHouseDeduction(
+        taxAfterPropertyCredit,
+        input.birthDate!,
+        input.acquisitionDate!,
+        assessmentDate,
+        apportionment,
+      );
+    }
   }
 
   // §8④ 의제 echo (성립 시 — 결과뷰 배지·안분 산식)
