@@ -87,7 +87,7 @@ export interface SummaryTableData {
   unallocatableComputedTax: number | null;
   /** 상증법 §69①1호 — 상속인별 ⑭ 기준에서 뺀 §74 징수유예 몫 합. 없으면 0 */
   culturalDeferralTotal: number;
-  /** 과소신고 — ⑭ 「신고분 비율」 = 신고분 기준 ÷ 결정 전체 기준 (고지용). 과소신고가 아니거나 옛 이력이면 null */
+  /** 과소신고 — ⑭ 「신고분 비율」 = 신고분 기준 ÷ 결정 전체 기준 (고지용). 비율이 1이거나 과소신고가 아니거나 옛 이력이면 null */
   filingCreditReportedPortion: { base: number; total: number } | null;
   /** 징수유예 몫 중 수령 상속인 ⑬을 넘거나 비납세자가 받아 다른 납세의무자에게 다시 배부한 금액. 없으면 0 */
   culturalDeferralRedistributed: number;
@@ -656,9 +656,7 @@ export function buildSummaryTable(
     deathDate: result.appliedLawDate,
     hasOtherCreditEcho: result.heirAllocationResult?.otherCreditTotal !== undefined,
     culturalDeferralTotal: final.culturalDeferralTotal,
-    filingCreditReportedPortion: result.creditDetail?.filingCreditReported
-      ? { base: result.creditDetail.filingCreditReported.base, total: result.creditDetail.filingCreditBase ?? 0 }
-      : null,
+    filingCreditReportedPortion: final.filingCreditReportedPortion,
     culturalDeferralRedistributed: result.heirAllocationResult?.culturalDeferralRedistributed ?? 0,
     culturalDeferralUnallocated: result.heirAllocationResult?.culturalDeferralUnallocated ?? 0,
     aggregateDebtTotal: result.heirAllocationResult?.aggregateDebtTotal ?? 0,

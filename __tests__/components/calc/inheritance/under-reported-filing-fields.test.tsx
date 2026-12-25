@@ -104,9 +104,11 @@ describe("상속인별 배부표 ⑭", () => {
     expect(JSON.stringify(under.rows.map((r) => r.label))).toContain("⑬ × 신고분 비율 × 3%");
     const note = buildAllocationNotices(under, 0).find((n) => n.key === "filing-credit-reported-note")!.text;
     expect(note).toContain("502,128,256원 ÷ 결정된 세액 전체의 신고세액공제 기준 838,000,000원");
-    const exact = at();
-    expect(JSON.stringify(exact.rows.map((r) => r.label))).not.toContain("신고분 비율");
-    expect(buildAllocationNotices(exact, 0).some((n) => n.key === "filing-credit-reported-note")).toBe(false);
+    // 정확히 신고 · 세액만 적게 신고(신고한 과세표준 = 결정 과세표준 — 비율 1)는 적지 않는다
+    for (const same of [at(), at(2_495_000_000)]) {
+      expect(JSON.stringify(same.rows.map((r) => r.label))).not.toContain("신고분 비율");
+      expect(buildAllocationNotices(same, 0).some((n) => n.key === "filing-credit-reported-note")).toBe(false);
+    }
   });
 });
 
