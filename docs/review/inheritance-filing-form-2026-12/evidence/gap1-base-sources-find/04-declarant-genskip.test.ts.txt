@@ -1,0 +1,21 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { SP, C1, C2, GS, it0, giftTo, run } from "./_g";
+describe("보강", () => {
+  it("손자만·배정, ⑲을 5억으로 맞춘 대조(§24 직접 입력 0)", async () => {
+    await run("손자만 배정 + legateeAmountNonHeir 0", { estateItems: [it0("현금", "cash", 2e9, { g1: 2e9 })], ded: { legateeAmountNonHeir: 0 } }, [GS()]);
+  });
+  it("손자만·30억 성년 / 미성년 비움 대 배정", async () => {
+    await run("미성년 30억 배정", { estateItems: [it0("현금", "cash", 3e9, { g1: 3e9 })] }, [GS({ birthDate: "2012-01-01" })]);
+  });
+  it("배우자 0 — 법정상속분 배분 자산 하나라도 있으면 배우자 몫 생김", async () => {
+    await run("일부 비움", { estateItems: [it0("토지", "real_estate_land", 4e9, { c1: 4e9 }), it0("현금", "cash", 1e8)] }, [SP, C1]);
+  });
+  it("배우자 0 + 배우자 10년 이내 증여 있음(납부의무 있음)", async () => {
+    await run("배우자 증여 있음", { estateItems: [it0("토지", "real_estate_land", 4e9, { c1: 4e9 })], preGiftsWithin10Years: [giftTo("sp", "2020-01-01", 7e8, { doneeRelation: "spouse", giftTaxPaid: 1e7 })] }, [SP, C1]);
+  });
+  it("세 자녀 중 첫째 0", async () => { await run("첫째 0", { estateItems: [it0("토지", "real_estate_land", 5e9, { c2: 5e9 })] }, [C1, C2, SP]); });
+});

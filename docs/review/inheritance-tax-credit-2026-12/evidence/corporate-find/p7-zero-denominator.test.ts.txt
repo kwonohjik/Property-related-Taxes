@@ -1,0 +1,16 @@
+import { it } from "vitest";
+import { GAP, corp, land, input, run, cgift, dump } from "./h";
+import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+const SP: Heir = { id: "sp", relation: "spouse", name: "배우자", birthDate: "1950-01-01" };
+// 상속재산 5억(자녀) < 상속공제, 영리법인 2곳에 각 5억(증여세 상당 9천만)
+it("분모 0 — 법인 2곳", () => {
+  dump("Z1 상속재산 5억 + 법인2곳 5억씩", run(input("2026-06-01", [GAP, corp("c1", []), corp("c2", [])], [land("e", 5e8, [{ heirId: "gap", amount: 5e8 }])], [cgift("c1", "2023-01-01", 5e8, 9e7), cgift("c2", "2023-06-01", 5e8, 9e7)])));
+  dump("Z2 상속재산 5.1억(공제 5억 넘음)", run(input("2026-06-01", [GAP, corp("c1", []), corp("c2", [])], [land("e", 5.1e8, [{ heirId: "gap", amount: 5.1e8 }])], [cgift("c1", "2023-01-01", 5e8, 9e7), cgift("c2", "2023-06-01", 5e8, 9e7)])));
+  const n = (id: string, d: string): PriorGift => ({ giftDate: d, giftAmount: 5e8, giftTaxBase: 5e8, giftTaxPaid: 9e7, isHeir: false, beneficiaryType: "legatee", doneeId: id }) as PriorGift;
+  const o = (id: string): Heir => ({ id, relation: "other", name: id, birthDate: "1970-01-01", isHeir: false });
+  dump("Z3 비상속인 자연인 2명 같은 값(비교)", run(input("2026-06-01", [GAP, o("c1"), o("c2")], [land("e", 5e8, [{ heirId: "gap", amount: 5e8 }])], [n("c1", "2023-01-01"), n("c2", "2023-06-01")])));
+});
+it("한도 비율 1 초과 — 감정평가수수료", () => {
+  const it2 = { ...land("e", 6e8, [{ heirId: "gap", amount: 6e8 }]), valuationMethod: "appraisal" } as never;
+  dump("Z4 수수료 500만·법인 증여 10억", run({ ...input("2026-06-01", [SP, GAP, corp("c1", [])], [it2], [cgift("c1", "2023-01-01", 1e9, 2.4e8)]), appraisalFee: { realEstate: 5_000_000 } } as never));
+});

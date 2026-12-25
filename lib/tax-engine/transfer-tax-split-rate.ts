@@ -177,10 +177,15 @@ export interface SplitPartRateContext {
   /** 다필지 — 필지마다 세율 판정이 갈린 자산의 파트(`buildParcelRateParts`). 토지 전용이라 `splitDetail`과 함께 오지 않는다. */
   parcelRateParts?: readonly ParcelRatePart[];
   /**
-   * 다필지 단건 — §104⑤2호(자산별 합계)를 채택한다. 같은 항은 감면액이 있으면 1호·2호 중 「감면세액을 차감한 세액이 더 큰 경우의 산출세액」을
-   * 고르게 하는데, 감면은 산출세액 뒤에 정해지므로 호출부가 두 값을 비교한 뒤 다시 부른다(`transfer-tax-multi-parcel-branch.ts`).
+   * §104⑤ 본문 — 감면세액을 뺀 세액이 더 큰 쪽으로 호출부가 정한 산출세액(`aggregate` = 1호 합산 누진 · `per_asset` = 2호 자산별 합계).
+   * 없으면 감면 전 세액이 큰 쪽이다.
    */
-  clause2AfterReduction?: boolean;
+  clauseAfterReduction?: SplitPartRateResult["chosen"];
+  /**
+   * 다필지 단건 — 같은 감면 순위 안에서 기본공제를 먼저 받을 파트의 순번. 없으면 파트 단독 세율이 높은 것부터다. 같은 호의 필지는 과세표준을
+   * 합산하므로(§104⑤2호 단서) 단독 세율로는 유리한 순서가 정해지지 않는다 — 호출부가 후보마다 끝까지 계산해 고른다(재일46014-1685).
+   */
+  basicFirstPart?: number;
   parsedRates: ParsedRates;
   /** STEP 7이 만든 세율 판정 입력 (특칙 플래그 반영 후) */
   taxRateInput: TransferTaxInput;
@@ -257,24 +262,22 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
   const { seeds, incomes, preRates } = prep;
 
   // ── §104⑤ 비교과세 ─────────────────────────────────────
-  // §103② — 감면 파트가 있으면 감면 제외 파트부터, 그 안에서는 세율 높은 파트부터.
+  // §103② — 감면 파트가 있으면 감면 제외 파트부터(감면율이 갈리면 낮은 것부터), 그 안에서는 세율 높은 파트부터.
   // 다건이 파트 단위로 이미 배분했으면(`partBasicDeduction`) 그 값을 쓴다.
-  const isReduced = ({ kind: k, reduced }: (typeof seeds)[number]) =>
-    reduced ?? (ctx.reducedPart === "land" ? k === "land" || k === "non_business_land" : ctx.reducedPart === k);
+  const tierOf = ({ kind: k, reductionTier }: (typeof seeds)[number]) =>
+    reductionTier ?? ((ctx.reducedPart === "land" ? k === "land" || k === "non_business_land" : ctx.reducedPart === k) ? 1 : 0);
   const longResidence = allocateExcessToHousing(
     seeds.map((s, i) => ({ housing: housingIncomeOfPart({ kind: s.kind, income: incomes[i] }, ctx.splitDetail), rate: preRates[i].appliedRate })),
     ctx.longResidenceBasic ?? 0,
   );
   const generalBasic = basicDeduction - (ctx.longResidenceBasic ?? 0) + longResidence.left;
-  const allocEntries = seeds.map((s, i) => ({ idx: i, income: incomes[i] - longResidence.amounts[i], rate: preRates[i].appliedRate, reduced: isReduced(s) }));
-  const firstAlloc = allocateBasicDeductionAcrossParts(allocEntries.filter((e) => !e.reduced), generalBasic);
-  const allocation = [
-    ...firstAlloc,
-    ...allocateBasicDeductionAcrossParts(
-      allocEntries.filter((e) => e.reduced),
-      generalBasic - firstAlloc.reduce((s, a) => s + a.amount, 0),
-    ),
-  ];
+  const allocEntries = seeds.map((s, i) => ({ idx: i, income: incomes[i] - longResidence.amounts[i], rate: i === ctx.basicFirstPart ? Infinity : preRates[i].appliedRate, tier: tierOf(s) }));
+  let basicLeft = generalBasic;
+  const allocation = [...new Set(allocEntries.map((e) => e.tier))].sort((a, b) => a - b).flatMap((tier) => {
+    const amounts = allocateBasicDeductionAcrossParts(allocEntries.filter((e) => e.tier === tier), basicLeft);
+    basicLeft -= amounts.reduce((s, a) => s + a.amount, 0);
+    return amounts;
+  });
   const allocated =
     ctx.partBasicDeduction?.length === seeds.length
       ? ctx.partBasicDeduction
@@ -386,7 +389,7 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
       parts,
       perAssetTotal,
       aggregateProgressive,
-      chosen: ctx.clause2AfterReduction || perAssetTotal >= aggregateProgressive ? "per_asset" : "aggregate",
+      chosen: ctx.clauseAfterReduction ?? (perAssetTotal >= aggregateProgressive ? "per_asset" : "aggregate"),
       ...(prep.lossOffset ? { lossOffset: prep.lossOffset } : {}),
     },
     judged: true,
@@ -587,7 +590,7 @@ function resolveOnce(ctx: SplitPartRateContext): SplitAwareTax & { partShare?: P
       // 파트를 남기면 자산 breakdown의 「산출세액 (참고)」 산식 문구가 이 분기의 값(1호 합산 누진)을 설명해야 한다.
       const clause1Note =
         `${comparedParts} 세율 비교(소득세법 §104⑤): 합산 누진세액 ${chosenTax.toLocaleString("ko-KR")}이 ` +
-        `자산별 합계 ${parts.perAssetTotal.toLocaleString("ko-KR")} 이상이라 합산 누진세액을 산출세액으로 한다`;
+        `자산별 합계 ${parts.perAssetTotal.toLocaleString("ko-KR")}${parts.perAssetTotal > chosenTax ? "보다 작지만 감면세액을 차감한 세액이 더 커서" : " 이상이라"} 합산 누진세액을 산출세액으로 한다`;
       return {
         ...base,
         // 비주택은 자산 단위 문구(건물 취득일 하나로 본 단기세율 비교)가 파트 계산을 설명하지 못한다 — 파트 비교 문구로 바꾼다.
@@ -611,7 +614,7 @@ function resolveOnce(ctx: SplitPartRateContext): SplitAwareTax & { partShare?: P
       surchargeSuspended: false,
       shortTermNote:
         `${comparedParts} 세율 비교(소득세법 §104⑤): 합산 누진세액 ${chosenTax.toLocaleString("ko-KR")}이 ` +
-        `자산별 합계 ${parts.perAssetTotal.toLocaleString("ko-KR")}보다 크다${lossOffsetNote(parts)}`,
+        `자산별 합계 ${parts.perAssetTotal.toLocaleString("ko-KR")}${parts.perAssetTotal > chosenTax ? "보다 작지만 감면세액을 차감한 세액이 더 커서 채택" : "보다 크다"}${lossOffsetNote(parts)}`,
       splitPartDetail: parts,
       partRateBasisApplied: true,
     };
@@ -639,7 +642,7 @@ function resolveOnce(ctx: SplitPartRateContext): SplitAwareTax & { partShare?: P
       parts.parts
         .map((p) => `${partLabel(p)} ${pct(p.appliedRate)} ${p.calculatedTax.toLocaleString("ko-KR")}`)
         .join(" + ") +
-      (ctx.clause2AfterReduction
+      (parts.aggregateProgressive > chosenTax
         ? ` (합산 누진세액 ${parts.aggregateProgressive.toLocaleString("ko-KR")}보다 작지만 감면세액을 차감한 세액이 더 커서 채택)`
         : ` (합산 누진세액 ${parts.aggregateProgressive.toLocaleString("ko-KR")}과 비교한 큰 세액)`) +
       lossOffsetNote(parts),

@@ -81,7 +81,7 @@ export function calcBasicDeduction(): number {
  *
  * E5: 중간값(legalShareCapped·actualAmountCapped·baseBeforeFloor·floorApplied) 반환 추가.
  *
- * @param spouseActualAmount 배우자 실제 상속금액 (미입력 시 법정상속분으로 산정)
+ * @param spouseActualAmount 배우자 실제 상속금액 — 미입력 기본값은 호출부(`runInheritanceDeductionStep`)가 채운다
  * @param totalEstateValue 상속세 과세가액 (법정상속분 계산 기준)
  * @param heirs 상속인 목록 (배우자 존재 여부 및 법정상속분 산정)
  */
@@ -128,7 +128,8 @@ export function calcSpouseDeduction(
     legalShareAmount = spouseFloor + remainder;
   }
 
-  // 실제 상속금액 미입력 시 법정상속분 적용
+  // 상속세 계산은 `runInheritanceDeductionStep`이 항상 값을 채워 보낸다(추정상속재산·사전증여 제외).
+  //   아래 대체값은 이 함수를 직접 부를 때만 쓰인다.
   const actualAmount = spouseActualAmount ?? legalShareAmount;
 
   // E5: 30억 한도 각각 적용

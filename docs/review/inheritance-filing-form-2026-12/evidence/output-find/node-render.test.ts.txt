@@ -1,0 +1,20 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import React from "react";
+import { renderToBuffer } from "@react-pdf/renderer";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { InheritanceFilingForm9PdfDocument } from "@/lib/pdf/InheritanceFilingForm9PdfDocument";
+// .test.ts(node 환경)는 setup.ts가 없어 운영 registerFonts()가 CDN 실제 글꼴을 등록한다
+it("node 렌더", async () => {
+  const O = path.resolve(__dirname, "out");
+  for (const f of fs.readdirSync(O).filter((x) => x.endsWith(".json"))) {
+    const { body, view, result } = JSON.parse(fs.readFileSync(path.join(O, f), "utf8"));
+    if (!result.heirAllocationResult) continue;
+    const d = buildFilingForm9Data(result, body.heirs, body.deathDate, view.decedentName, view.decedentResidentNumber, undefined, undefined, view.decedentAddress);
+    const buf = await renderToBuffer(React.createElement(InheritanceFilingForm9PdfDocument, { data: d }) as any);
+    fs.writeFileSync(path.join(O, f.replace(".json", "-node.pdf")), buf);
+    console.log(f, buf.length, "쪽", (buf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length);
+  }
+}, 120_000);

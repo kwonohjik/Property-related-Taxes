@@ -11,7 +11,8 @@
  *
  * 범위 밖(통과): 영리법인 행(이력 asCorporate가 합산 ⑤를 넣는다 — 별건)·과세표준 빈 행·같음.
  * 조특법 특례 행은 2026-12-14 사용자 결정으로 막는다(과세표준 직접 입력 모드가 특례 행에도 열려 있음 — 아래 「특례 행」 블록).
- * 정상 입력을 막지 않는지: 수정 후 이력 불러오기 행(H2o·부담부증여 X2·§71 감면 농지 단건)은 모두 가액 이하라 통과.
+ * 정상 입력을 막지 않는지: 수정 후 이력 불러오기 행(H2o·부담부증여 X2)은 모두 가액 이하라 통과. §71 감면 농지 이력은 2026-12-25부터
+ * 상속 후보에서 빠지므로(N-04) 제외 문구대로 직접 입력한 행으로 본다.
  */
 import { describe, it, expect } from "vitest";
 
@@ -52,7 +53,8 @@ const iInput = (pre: PriorGift[], credit: PriorGift[] = pre, land = 20 * EOK) =>
     decedentType: "resident", deathDate: DEATH, estateItems: [{ id: "land", category: "real_estate_land", name: "토지", marketValue: land }], debtItems: [],
     funeralExpense: 0, funeralIncludesBongan: false, debts: 0, exemptions: [],
     preGiftsWithin10Years: pre, heirs: HEIRS,
-    deductionInput: { heirs: HEIRS, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
+    // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
+    deductionInput: { heirs: HEIRS, spouseActualAmount: 3_000_000_000, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
     creditInput: { priorGifts: credit, isFiledOnTime: true },
   }) as unknown as InheritanceTaxInput;
 /** 이력 복원(JSON 왕복) 형태로 ⑧·⑫ */
@@ -175,6 +177,7 @@ const X1 = rec("X1", gift("2016-03-01", "father", 3 * EOK));
 const X2 = rec("X2", gift("2021-03-01", "father", 3 * EOK, giftRows([X1], "2021-03-01", ["X1"]), [apt]));
 const farm = { id: "farm", category: "real_estate_land", name: "농지", marketValue: 3 * EOK, isFarmlandGiftReduction: true } as unknown as EstateItem;
 const F1 = rec("F1", gift("2020-03-01", "father", 3 * EOK, [], [farm]));
+const F2 = rec("F2", gift("2020-03-01", "father", 10 * EOK, [], [{ ...farm, marketValue: 10 * EOK }]));
 
 describe("이력 불러오기 행 — 정상 입력을 막지 않는다 · 수정 전 모양은 막는다", () => {
   it("H2o(앞 회차 10년 밖): 불러온 행 300,000,000 → 통과 · 수정 전 모양(합산 ⑤ 450,000,000) → 차단", () => {
@@ -193,11 +196,17 @@ describe("이력 불러오기 행 — 정상 입력을 막지 않는다 · 수�
     expect(layers(iInput(rows))).toEqual({ v8: null, z: [] });
   });
 
-  it("§71 감면 농지 단건 F1: 감면은 세액에서 빼므로 과세표준 250,000,000 ≤ 가액 300,000,000 → 통과", () => {
-    const r = F1.resultData as { grossGiftValue: number; taxBase: number; farmlandReductionDetail?: unknown };
-    expect(r.farmlandReductionDetail).toBeTruthy();
-    const rows = inhRows([F1], ["F1"]);
-    expect(rows.map((g) => [g.giftAmount, g.giftTaxBase])).toEqual([[300_000_000, 250_000_000]]);
-    expect(layers(iInput(rows))).toEqual({ v8: null, z: [] });
+  it("§71 감면 농지 F1: 상속 후보에서 빠진다(조특법 §71⑥) · 일부 감면 이력의 제외 문구대로 직접 입력한 행은 통과", () => {
+    // 2026-12-25(상속세액공제 리뷰 N-04) 전에는 F1 행 [300,000,000 · 250,000,000]을 그대로 불러왔다
+    expect((F1.resultData as { farmlandReductionDetail?: unknown }).farmlandReductionDetail).toBeTruthy();
+    const { candidates, warnings } = filterInheritancePriorGiftCandidates([F1, F2], DEATH, [], "male");
+    expect(candidates).toEqual([]);
+    expect(warnings.map((w) => w.reason)).toEqual(["farmland_reduced", "farmland_reduced"]);
+    // F2 농지 10억: 10억 − 10억 × 감면 1억 ÷ 산출 2.25억 = 555,555,556
+    expect(warnings[1].message).toContain("증여재산가액 555,555,556원을 넣고");
+    // 과세표준은 증여재산공제 5천만원을 이 부분에서 모두 뺀 값 505,555,556부터 가액 555,555,556까지 어느 쪽이든 막지 않는다
+    for (const giftTaxBase of [505_555_556, 555_555_556]) {
+      expect(layers(iInput([row({ giftDate: "2020-03-01", giftAmount: 555_555_556, giftTaxBase, giftTaxPaid: 125_000_000 })]))).toEqual({ v8: null, z: [] });
+    }
   });
 });

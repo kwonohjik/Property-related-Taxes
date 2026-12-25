@@ -1,0 +1,39 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const item = (id: string, category: string, amount: number, to?: Record<string, number>, extra: any = {}) => ({
+  id, category, name: id, marketValue: amount,
+  ...(to ? { heirAllocations: Object.entries(to).map(([heirId, a]) => ({ heirId, amount: a })) } : {}),
+  ...extra,
+});
+export function body(deathDate: string, heirs: any[], estateItems: any[], gifts: any[] = [], extra: any = {}) {
+  const { ded, credit, ...rest } = extra;
+  return {
+    decedentType: "resident", deathDate, estateItems, preGiftsWithin10Years: gifts, heirs,
+    deductionInput: { heirs, ...(ded ?? {}) },
+    creditInput: { isFiledOnTime: true, priorGifts: gifts, ...(credit ?? {}) },
+    ...rest,
+  };
+}
+export async function calc(label: string, b: any) {
+  let fe8: unknown;
+  try { fe8 = validateInheritanceTaxInput({ funeralExpense: 0, debts: 0, ...b } as never); } catch (e) { fe8 = "throw:" + String(e).slice(0, 100); }
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b),
+  }));
+  const json = await res.json();
+  if (res.status !== 200) { console.log(`[${label}] ⑧=${fe8} HTTP ${res.status} ${JSON.stringify(json).slice(0, 600)}`); return null; }
+  const r = json.result;
+  const v = buildFilingForm9Data(r, b.heirs as never, b.deathDate).values as Record<string, number>;
+  const g = r.generationSkipDetail;
+  const c = r.culturalHeritageDeferralDetail;
+  console.log(`[${label}] ⑧=${fe8 ?? "통과"}\n  ` +
+    ["⑱", "⑲", "㉑", "㉓", "㉔", "㉕", "㉗", "㉘", "㉞", "㉟", "㊱", "㊲", "㊴", "㊶"].map((k) => `${k}=${v[k]?.toLocaleString()}`).join(" ") +
+    `\n  finalTax=${r.finalTax.toLocaleString()} 할증비=${v["㉓"] ? (v["㉔"] / v["㉓"]).toFixed(6) : "-"}` +
+    (g ? `\n  §27 분모=${g.denominator.toLocaleString()} rows=${JSON.stringify(g.rows)}` : "") +
+    (c ? `\n  §74 분자=${c.qualifyingAssetValue.toLocaleString()} 분모=${c.denominatorTaxableValue.toLocaleString()} 기본=${c.baseDeferredTax.toLocaleString()} 할증몫=${JSON.stringify(c.surchargeShares ?? [])} 고지=${JSON.stringify(c.notices ?? [])}` : "") +
+    `\n  warnings=${JSON.stringify(r.warnings ?? [])}`);
+  return { r, v };
+}

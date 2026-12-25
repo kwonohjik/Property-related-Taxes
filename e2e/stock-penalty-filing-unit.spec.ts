@@ -130,11 +130,10 @@ test.describe("가산세 신고-단위 산정", () => {
     expect(reqBody.unpaidTax).toBe(10_000_000);
     expect(reqBody.paymentDeadline).toBe("2024-04-30");
 
-    // 🔴 G-03: 산정기간은 「법정납부기한의 다음 날부터 납부일의 **전날**까지」(국세기본법 §47의4①1호).
-    // 2024-05-01 ~ 2024-05-30 = 30일 × 10,000,000 × 0.022% = 66,000 (국기령 §27조의4① 1일 10만분의 22).
-    // 종전 기댓값 68,200(31일)은 납부일 당일까지 세던 시절의 값이다.
+    // 2026.6.30.까지 납부한 건의 산정기간은 「법정납부기한의 다음 날부터 납부일까지」다(국세기본법 §47의4①1호 — 끝일 연혁은 late-payment-period.ts).
+    // 2024-05-01 ~ 2024-05-31 = 31일 × 10,000,000 × 0.022% = 68,200 (국기령 §27조의4① 1일 10만분의 22).
     const json = await resp.json();
-    expect(json.result.latePaymentPenalty).toBe(66_000);
+    expect(json.result.latePaymentPenalty).toBe(68_200);
 
     // 결과 화면에 실제로 렌더된다 — 종전에는 placeholder 0 이라 이 행이 나온 적이 없다.
     // 🔴 G-17: 결과 카드 행과 별지84호 표 27번 행이 **둘 다** 현행 조문 제목(§47조의4
@@ -147,7 +146,7 @@ test.describe("가산세 신고-단위 산정", () => {
       page.getByRole("cell", { name: "27. 납부지연 가산세", exact: true }),
     ).toBeVisible();
     // 결과 카드 · 별지84호 표 · 총액 등 여러 곳에 나오므로 정확일치 첫 요소로 좁힌다
-    await expect(page.getByText("66,000", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("68,200", { exact: true }).first()).toBeVisible();
     // 기준금액 echo — 「산출세액 × 세율」이 아니라는 것을 화면이 말한다
     await expect(page.getByText(/기준금액/)).toBeVisible();
   });

@@ -1,0 +1,9 @@
+import { it } from "vitest";
+import { run, dump, G, CH, CH2, SP, cash } from "./helpers";
+const p = (t: string, r: ReturnType<typeof run>) => console.log(t, JSON.stringify(dump(r)));
+it("수증 상속인이 채무만 승계 — 후단 한도 비율 > 1", () => {
+  for (const tax of [225_000_000, 400_000_000]) for (const debt of [0, 3e8, 6e8]) {
+    const g = [G({ doneeId: "ch", giftDate: "2020-01-01", giftAmount: 1e9, giftTaxPaid: tax })];
+    p(`증여세 ${tax} 장남 채무 ${debt}`, run([CH, CH2], [cash("a", "ch2", 2e9)], g, { extra: { debtItems: debt ? [{ id: "d", name: "대출", category: "financial", amount: debt, heirAllocations: [{ heirId: "ch", amount: debt }] }] : undefined } }));
+  }
+});

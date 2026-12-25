@@ -430,6 +430,17 @@ export function PriorGiftHistoryModal({
     //    지난 성별로 거른 목록이 남는다.
   }, [open, mode, currentGiftDate, currentDonor, currentClientId, excludeCalculationIds, decedentGender]);
 
+  const farmlandReducedCount = warnings.filter((w) => w.reason === "farmland_reduced").length;
+
+  // 제외 목록은 20건까지만 적는다. 단 상속 모드의 감면 농지·이미 추가된 회차 문구는 가산할 금액이 여기에만 나오므로 앞에 모두 적는다
+  const alwaysListed = (w: LookupWarning) =>
+    isInheritanceMode && (w.reason === "farmland_reduced" || w.reason === "excluded");
+  const listedFirst = warnings.filter(alwaysListed);
+  const listedWarnings = [
+    ...listedFirst,
+    ...warnings.filter((w) => !alwaysListed(w)).slice(0, Math.max(0, 20 - listedFirst.length)),
+  ];
+
   // 필터 기준 문자열 (10년 전 일자)
   const tenYearsAgo = useMemo(() => {
     const d = new Date(currentGiftDate);
@@ -511,6 +522,12 @@ export function PriorGiftHistoryModal({
               </div>
             </>
           )}
+          {/* 조특법 §71⑥ 감면 농지(상속 모드 필터만 내는 사유) */}
+          {isInheritanceMode && !loading && farmlandReducedCount > 0 && (
+            <div className="text-sky-700 dark:text-sky-400" data-testid="prior-gift-filter-farmland-reduced">
+              {`조특법 §71로 증여세를 감면받은 농지가 들어 있는 이력 ${farmlandReducedCount}건은 제외 목록으로 옮겼습니다. 직접 입력할 금액은 제외된 이력에서 확인하세요.`}
+            </div>
+          )}
         </div>
 
         {/* 본문 — 상태별 분기 */}
@@ -574,11 +591,11 @@ export function PriorGiftHistoryModal({
                   </button>
                   {warningsOpen && (
                     <ul className="mt-2 space-y-1 text-caption text-amber-700 dark:text-amber-300">
-                      {warnings.slice(0, 20).map((w, i) => (
+                      {listedWarnings.map((w, i) => (
                         <li key={`${w.calculationId}-${i}`}>• {w.message}</li>
                       ))}
-                      {warnings.length > 20 && (
-                        <li className="text-amber-700 dark:text-amber-400">(외 {warnings.length - 20}건)</li>
+                      {warnings.length > listedWarnings.length && (
+                        <li className="text-amber-700 dark:text-amber-400">(외 {warnings.length - listedWarnings.length}건)</li>
                       )}
                     </ul>
                   )}

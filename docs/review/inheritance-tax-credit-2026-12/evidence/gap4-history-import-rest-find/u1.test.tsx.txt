@@ -1,0 +1,88 @@
+import { afterEach, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+const listMock = vi.fn();
+vi.mock("@/lib/storage/calculation-repository", () => ({ calculationRepository: { list: (...a: unknown[]) => listMock(...a) } }));
+import { A, B, C, EOK, form, go, hist, row, show } from "./g4h";
+import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { InheritanceFilingFormTable } from "@/components/calc/results/InheritanceFilingFormTable";
+import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
+afterEach(cleanup);
+let cur: any[] = [];
+function H({ initial = [], heirs = [A, B], death = "2026-06-01", corp = false, gender }: any) {
+  const [g, s] = useState<any[]>(initial); cur = g;
+  return <PriorGiftInput gifts={g} onChange={(x) => { cur = x; s(x); }} mode="inheritance" heirs={heirs} currentDeathDate={death} allowCorporateImport={corp} decedentGender={gender} />;
+}
+const dlg = async () => (await screen.findByTestId("prior-gift-edit-dialog")) as HTMLElement;
+const close = () => { fireEvent.click(screen.getAllByText("닫기").at(-1)!); };
+async function load(id: string, asCorp = false) {
+  fireEvent.click(screen.getByText(/이력에서 조회/));
+  const c = await screen.findByTestId(`prior-gift-candidate-${id}`);
+  const txt = c.textContent;
+  fireEvent.click(within(c).getByText(asCorp ? /🏢 영리법인/ : /이 회차 선택/));
+  return txt;
+}
+const pickD = async (id: string) => { const d = await dlg(); fireEvent.change(within(d).getByTestId("gift-donee-select"), { target: { value: id } }); return dlg(); };
+const taxVal = (d: HTMLElement, re: RegExp) => (within(d).getAllByLabelText(re)[0] as HTMLInputElement).value;
+
+it("U1. 영리법인 이력 2건 — 모달 → 법인 지정", async () => {
+  const h1 = await hist("h1", form("other", "2022-03-10", 3 * EOK)); const h2 = await hist("h2", form("other", "2024-06-10", 4 * EOK));
+  listMock.mockResolvedValue([h1.rec, h2.rec]);
+  render(<H heirs={[A, C]} corp />);
+  await load("h1", true); await pickD("co"); close();
+  await load("h2", true); const d = await pickD("co");
+  console.log("2회차 ⑩a 칸", taxVal(d, /⑩a/), "| 자동 안내", /🧮/.test(d.textContent!), "| 안내", d.textContent!.match(/영리법인 증여세는 비과세[^🧮]*?\)\./)?.[0]);
+  cur.forEach((g) => console.log("행", row(g)));
+  await go("UI 법인 이력 2건", cur, { heirs: [A, C] });
+  close();
+  // 1차를 직접 입력, 2차 이력
+});
+
+it("U2. 이력 2회차 행 — 결과 명세 표시", async () => {
+  const p = { giftDate: "2018-03-01", isHeir: true, giftAmount: 1 * EOK, giftTaxPaid: 0, donor: "father", giftTaxBase: 50_000_000, computedTax: 5_000_000 };
+  const h1 = await hist("g1", form("father", "2018-03-01", 1 * EOK)); show("g1", h1.r);
+  const h2 = await hist("g2", form("father", "2021-03-01", 2 * EOK, { priorGifts: [p] })); show("g2", h2.r); console.log(h2.v8, h2.err);
+  listMock.mockResolvedValue([h1.rec, h2.rec]);
+  render(<H />);
+  console.log("카드", await load("g2")); await pickD("a"); close();
+  await load("g1"); await pickD("a"); close();
+  cur.forEach((g) => console.log("행", row(g)));
+  const { r } = await go("이력 2회차 표시", cur, { heirs: [A, B] });
+  cleanup();
+  const t = render(<InheritanceFilingFormTable priorGifts={normalizeInheritancePriorGifts(cur)} heirs={[A, B]} priorGiftAggregated={r?.priorGiftAggregated ?? 0} deathDate="2026-06-01" />);
+  t.container.querySelectorAll("tr").forEach((x) => console.log("  표", [...x.children].map((c) => c.textContent).join(" | ")));
+});
+
+it("U3. 이력 2회차 행 가액 수정 뒤 — 낡은 ⑦", async () => {
+  const p = { giftDate: "2018-03-01", isHeir: true, giftAmount: 1 * EOK, giftTaxPaid: 0, donor: "father", giftTaxBase: 50_000_000, computedTax: 5_000_000 };
+  const h2 = await hist("g2", form("father", "2021-03-01", 2 * EOK, { priorGifts: [p] }));
+  listMock.mockResolvedValue([h2.rec]);
+  render(<H />); await load("g2"); const d = await pickD("a");
+  fireEvent.change(within(d).getByLabelText(/증여재산가액/), { target: { value: "50,000,000" } });
+  console.log("수정 행", row(cur[0]));
+  cleanup();
+  const t = render(<InheritanceFilingFormTable priorGifts={normalizeInheritancePriorGifts(cur)} heirs={[A, B]} priorGiftAggregated={0} deathDate="2026-06-01" />);
+  t.container.querySelectorAll("tr").forEach((x) => console.log("  표", [...x.children].map((c) => c.textContent).join(" | ")));
+});
+
+async function dateEdit(label: string, f: any, edit: (d: HTMLElement) => void, others: any[] = [], death = "2023-06-01") {
+  const h = await hist("x", f); listMock.mockResolvedValue([h.rec]);
+  render(<H initial={others} death={death} />); await load("x"); const d = await pickD("a");
+  console.log(`[${label}] 불러온 행`, row(cur.at(-1)));
+  edit(d); const d2 = await dlg();
+  console.log(`[${label}] 증여일 수정 뒤`, row(cur.at(-1)), "| 칸", taxVal(d2, /^기납부 증여세/), "| 안내", d2.textContent!.match(/🧮[^🧮]{0,60}/)?.[0] ?? "없음");
+  cur.slice(0, -1).forEach((g) => console.log("   다른 행", row(g)));
+  const x = await go(label, cur, { heirs: [A, B], death }); void x;
+  close(); cleanup();
+}
+const setMonth = (d: HTMLElement, m: string) => fireEvent.change(within(d).getAllByLabelText("월")[0], { target: { value: m } });
+const setYear = (d: HTMLElement, y: string) => { const el = within(d).getAllByLabelText("연도")[0]; for (let i = 1; i <= 4; i++) fireEvent.change(el, { target: { value: y.slice(0, i) } }); };
+it("U4. 이력 행 증여일 수정", async () => {
+  await dateEdit("단건 2013→2014(월 12→1·연도)", form("father", "2013-12-10", 3 * EOK), (d) => setYear(d, "2014"));
+  await dateEdit("단건 2020 월만", form("father", "2020-03-01", 3 * EOK), (d) => setMonth(d, "9"));
+  await dateEdit("배우자 2007→2008 연도", form("spouse", "2018-03-01", 7 * EOK), (d) => setYear(d, "2019"));
+  // 같은 수증자의 다른 직접 입력 행 사이로 옮기기
+  const man = { giftDate: "2020-06-15", isHeir: true, doneeId: "a", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: 2 * EOK, giftTaxPaid: 20_000_000, priorGiftTaxSource: "auto" };
+  await dateEdit("이력 3억(3월) + 직접 2억(6월) → 이력 9월로", form("father", "2020-03-11", 3 * EOK), (d) => setMonth(d, "9"), [man]);
+  await dateEdit("이력 3억(3월) + 직접 2억(6월) → 연도 다시 쳐 2021", form("father", "2020-03-11", 3 * EOK), (d) => setYear(d, "2021"), [man]);
+});

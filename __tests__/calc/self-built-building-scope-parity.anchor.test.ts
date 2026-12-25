@@ -8,7 +8,6 @@
  */
 import { describe, it, expect } from "vitest";
 import { selfBuiltHousingScope } from "@/lib/calc/self-built-housing-scope";
-import { selfBuiltBuildingExpropriationExcluded } from "@/lib/calc/self-built-housing-scope";
 import { buildingStdTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
@@ -65,20 +64,16 @@ describe("V-13 건물(토지 제외) 범위 = F-2 두 칸 술어", () => {
     expect(selfBuiltHousingScope(asset({ acquisitionCause: "purchase", assetKind: "housing" }), { transferDate: "2026-03-01" })).not.toHaveProperty("partsInAcqSection");
   });
 
-  it("환산 × 영 §164⑨1호 공익수용 건물은 범위 밖(엔진 unreachableReason과 같은 조건 — 종전 base · ⑤ 고지) · 2호 공매·경락은 범위 안 · 감정은 무관", () => {
+  it("환산 × 영 §164⑨1호 공익수용·2호 공매·경락 건물은 범위 안(V-16 Q-2 a — 종전 1호는 범위 밖) · 감정은 무관", () => {
     const base = { acquisitionCause: "purchase" } as Partial<AssetForm>;
     const expr = asset({ ...base, transferCause: "public_expropriation" } as Partial<AssetForm>);
-    expect(selfBuiltHousingScope(expr, { transferDate: "2026-03-01" })).toBeNull();
-    expect(selfBuiltBuildingExpropriationExcluded(expr, { transferDate: "2026-03-01" })).toBe(true);
+    expect(selfBuiltHousingScope(expr, { transferDate: "2026-03-01" })).toMatchObject({ method: "estimated", sec164_9: "expropriation", partsInAcqSection: true });
     // 1호가 2호보다 우선한다(두 플래그가 함께 켜진 잔재)
-    expect(selfBuiltHousingScope(asset({ ...base, transferCause: "public_expropriation", isAuctionTransfer: true } as Partial<AssetForm>), { transferDate: "2026-03-01" })).toBeNull();
+    expect(selfBuiltHousingScope(asset({ ...base, transferCause: "public_expropriation", isAuctionTransfer: true } as Partial<AssetForm>), { transferDate: "2026-03-01" })).toMatchObject({ sec164_9: "expropriation" });
     const auction = asset({ ...base, isAuctionTransfer: true } as Partial<AssetForm>);
     expect(selfBuiltHousingScope(auction, { transferDate: "2026-03-01" })).toMatchObject({ method: "estimated", sec164_9: "auction", partsInAcqSection: true });
-    expect(selfBuiltBuildingExpropriationExcluded(auction, { transferDate: "2026-03-01" })).toBe(false);
-    // 고지 술어는 범위 안 자산·주택·게이트 닫힘(5년 경과)에서 거짓
-    expect(selfBuiltBuildingExpropriationExcluded(asset(base), { transferDate: "2026-03-01" })).toBe(false);
-    expect(selfBuiltBuildingExpropriationExcluded(asset({ ...base, assetKind: "housing", transferCause: "public_expropriation" } as Partial<AssetForm>), { transferDate: "2026-03-01" })).toBe(false);
-    expect(selfBuiltBuildingExpropriationExcluded(expr, { transferDate: "2027-03-01" })).toBe(false);
+    // 게이트 닫힘(5년 경과)은 1호도 범위 밖
+    expect(selfBuiltHousingScope(expr, { transferDate: "2027-03-01" })).toBeNull();
     expect(
       selfBuiltHousingScope(asset({ ...base, transferCause: "public_expropriation", useEstimatedAcquisition: false, isAppraisalAcquisition: true } as Partial<AssetForm>), { transferDate: "2026-03-01" }),
     ).toMatchObject({ method: "appraisal" });

@@ -1,0 +1,90 @@
+import { afterEach, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+const repo = vi.fn();
+vi.mock("@/lib/storage/calculation-repository", () => ({ calculationRepository: { list: (...a: unknown[]) => repo(...a) } }));
+import { CORP, S1, S2, UK, calc, gform, mk, n, show, startup } from "./rh";
+import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { InheritanceFilingFormTable } from "@/components/calc/results/InheritanceFilingFormTable";
+import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
+afterEach(cleanup);
+let st: any[] = [];
+function Host({ initial = [], heirs = [S1, S2], death = "2026-06-01", corp = false, gender }: any) {
+  const [g, s] = useState<any[]>(initial); st = g;
+  return <PriorGiftInput gifts={g} onChange={(x) => { st = x; s(x); }} mode="inheritance" heirs={heirs} currentDeathDate={death} allowCorporateImport={corp} decedentGender={gender} />;
+}
+const dialog = async () => (await screen.findByTestId("prior-gift-edit-dialog")) as HTMLElement;
+const shut = () => fireEvent.click(screen.getAllByText("닫기").at(-1)!);
+async function open(id: string, asCorp = false) {
+  fireEvent.click(screen.getByText(/이력에서 조회/));
+  const c = await screen.findByTestId(`prior-gift-candidate-${id}`); const t = c.textContent;
+  fireEvent.click(within(c).getByText(asCorp ? /🏢 영리법인/ : /이 회차 선택/)); return t;
+}
+const donee = async (id: string) => { const d = await dialog(); fireEvent.change(within(d).getByTestId("gift-donee-select"), { target: { value: id } }); return dialog(); };
+const lines = () => st.map((g) => `${g.giftDate} ${n(g.giftAmount)} 세=${n(g.beneficiaryType === "corporate" ? g.corporateGiftComputedTax : g.giftTaxPaid)} 과표=${n(g.giftTaxBase)} 모드=${g.priorGiftTaxBaseInputMode ?? "∅"} ${g.sourceCalculationId ? "이력링크" : "링크없음"} 표지=${g.priorGiftTaxSource ?? "∅"}`).join(" || ");
+
+it("UR01 영리법인 이력 2건 화면 경로", async () => {
+  const a = await mk("c1", gform("other", "2021-05-20", 2 * UK)); const b = await mk("c2", gform("other", "2023-09-15", 6 * UK));
+  repo.mockResolvedValue([a.rec, b.rec]);
+  render(<Host heirs={[S1, CORP]} corp />);
+  await open("c1", true); await donee("corp"); shut();
+  await open("c2", true); const d = await donee("corp");
+  const inp = within(d).getAllByLabelText(/⑩a/)[0] as HTMLInputElement;
+  console.log("2회차 ⑩a 칸 =", inp.value, "| 🧮 표시:", /🧮/.test(d.textContent!), "| 합산 안내문 있음:", /합산한 세액에서 앞 회차 세액을 뺀 값으로 계산합니다\(재산상속46014-2182\)/.test(d.textContent!), "| 단건·확인 필요 고지:", d.textContent!.match(/[^.]*(단건|합산되지|합산 안)[^.]*/g));
+  shut(); console.log(lines());
+  await calc("UI 이력 2건", st, { heirs: [S1, CORP] });
+  // 순서 반대로 불러와도 같은가
+  cleanup(); render(<Host heirs={[S1, CORP]} corp />);
+  await open("c2", true); await donee("corp"); shut(); await open("c1", true); await donee("corp"); shut(); console.log("역순", lines());
+});
+
+it("UR04 특례 — 앞 회차가 모 창업자금", async () => {
+  const pm = { giftDate: "2019-02-01", isHeir: true, giftAmount: 3 * UK, giftTaxPaid: 0, donor: "mother", specialTreatmentType: "startup", priorSpecialTaxPaid: 0 };
+  const m = await mk("모창업", startup("mother", "2019-02-01", 3 * UK)); const f = await mk("부창업", startup("father", "2021-02-01", 6 * UK, { priorGifts: [pm] }));
+  repo.mockResolvedValue([m.rec, f.rec]);
+  render(<Host />);
+  console.log("부 카드:", await open("부창업")); let d = await donee("s1");
+  console.log("편집창 나눔/확인 필요:", d.textContent!.match(/[^.]*(다른 부모|모 증여|확인 필요)[^.]*/g)?.slice(0, 4)); shut();
+  const only = [...st]; console.log(lines());
+  console.log("모 카드:", await open("모창업")); await donee("s1"); shut(); console.log(lines());
+  await calc("부만", only); await calc("둘 다(안내대로)", st, { warn: 700 });
+  cleanup(); render(<Host gender="male" />); fireEvent.click(screen.getByText(/이력에서 조회/));
+  const c = await screen.findByTestId("prior-gift-candidate-부창업"); console.log("남성 피상속인 — 부 카드:", c.textContent?.slice(0, 400)); console.log("모 후보 존재:", screen.queryByTestId("prior-gift-candidate-모창업") !== null);
+});
+
+it("UR05 이력 행 증여일 수정", async () => {
+  const man = { giftDate: "2021-08-20", isHeir: true, doneeId: "s1", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: 1 * UK, giftTaxPaid: 5_000_000, priorGiftTaxSource: "auto" };
+  const h = await mk("h4", gform("father", "2021-02-05", 4 * UK));
+  for (const how of ["월 2→11", "연도 재입력 2022", "일 05→25(순서 불변)"]) {
+    repo.mockResolvedValue([h.rec]); render(<Host initial={[man]} death="2024-03-01" />); await open("h4"); let d = await donee("s1");
+    console.log(`[${how}] 불러온 직후`, lines(), "| 배지:", /이력 기반/.test(d.textContent!));
+    if (how.startsWith("월")) fireEvent.change(within(d).getAllByLabelText("월")[0], { target: { value: "11" } });
+    else if (how.startsWith("연도")) { const el = within(d).getAllByLabelText("연도")[0]; for (const v of ["2", "20", "202", "2022"]) fireEvent.change(el, { target: { value: v } }); }
+    else fireEvent.change(within(d).getAllByLabelText("일")[0], { target: { value: "25" } });
+    d = await dialog();
+    console.log(`[${how}] 수정 뒤`, lines(), "| 배지:", /이력 기반/.test(d.textContent!), "| 🧮:", d.textContent!.match(/🧮[^.]{0,50}/)?.[0] ?? "없음");
+    await calc(how, st, { death: "2024-03-01" });
+    cleanup();
+  }
+  const fresh = (date: string, tax: number) => [man, { ...man, giftDate: date, giftAmount: 4 * UK, giftTaxPaid: tax }];
+  await calc("처음부터 직접 2021-11-05 (75M)", fresh("2021-11-05", 75_000_000), { death: "2024-03-01" });
+  await calc("처음부터 직접 2022-02-05 (75M)", fresh("2022-02-05", 75_000_000), { death: "2024-03-01" });
+});
+
+it("UR06 결과 명세 표시", async () => {
+  const p = { giftDate: "2017-09-09", isHeir: true, giftAmount: 1.5 * UK, giftTaxPaid: 0, donor: "father", giftTaxBase: 1 * UK, computedTax: 10_000_000 };
+  const h1 = await mk("t1", gform("father", "2017-09-09", 1.5 * UK)); const h2 = await mk("t2", gform("father", "2022-01-15", 2.5 * UK, { priorGifts: [p] }));
+  repo.mockResolvedValue([h1.rec, h2.rec]); render(<Host />);
+  await open("t2"); await donee("s1"); shut(); await open("t1"); await donee("s1"); shut(); console.log(lines()); st.forEach((g) => console.log(" 행", show(g)));
+  const { r } = await calc("표시", st);
+  let before = [...st];
+  // 2회차 가액을 1억으로
+  fireEvent.click(screen.getAllByText(/2022-01-15/)[0]); let d: HTMLElement | null = null;
+  try { d = await dialog(); fireEvent.change(within(d).getByLabelText(/증여재산가액/), { target: { value: "100,000,000" } }); shut(); console.log("가액 수정 뒤", lines()); st.forEach((g) => console.log(" 행", show(g))); } catch (e) { console.log("편집창 못 엶", String(e).slice(0, 200)); }
+  const after = [...st];
+  cleanup();
+  for (const [tag, rows] of [["불러온 그대로", before], ["가액 수정 뒤", after]] as const) {
+    const t = render(<InheritanceFilingFormTable priorGifts={normalizeInheritancePriorGifts(rows)} heirs={[S1, S2]} priorGiftAggregated={r?.priorGiftAggregated ?? 0} deathDate="2026-06-01" />);
+    console.log(tag); t.container.querySelectorAll("tr").forEach((x) => console.log("   ", [...x.children].map((c) => c.textContent).join(" | "))); cleanup();
+  }
+});

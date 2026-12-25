@@ -45,6 +45,12 @@ import { SpouseBefore2003Field, MarriageBirthBlock } from "@/components/calc/gif
 import { priorUsedClauseHint } from "@/lib/calc/gift-deduction-era-notes";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
+import {
+  LATE_FILING_NOTIFIED_DESCRIPTION,
+  LATE_FILING_PAYMENT_REQUIRED_NOTICE,
+  LATE_FILING_REDUCTION_SUMMARY,
+  lateFilingReductionRequiresPayment,
+} from "@/lib/tax-engine/late-filing-reduction";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import { jointLiabilityExemptMixed, jointLiabilityStatutorilyExempt } from "@/lib/calc/gift-joint-liability-exempt";
 
@@ -248,7 +254,7 @@ export function GiftCreditChecklist({
               value: "late",
               label: "기한후신고 (국세기본법 §45의3)",
               description:
-                "법정기한 경과 후 신고 — 신고세액공제 미적용 · 무신고가산세 20% (국세기본법 §47의2①2호), 신고 시기에 따라 §48②2호 감면(2020.1.1. 이후 신고분 1개월 50% · 3개월 30% · 6개월 20% · 그 전 신고분은 종전 표)",
+                `법정기한 경과 후 신고 — 신고세액공제 미적용 · 무신고가산세 20% (국세기본법 §47의2①2호), ${LATE_FILING_REDUCTION_SUMMARY}`,
             },
             {
               value: "none",
@@ -265,6 +271,7 @@ export function GiftCreditChecklist({
             <FieldCard
               label="기한후신고일"
               hint="법정신고기한(증여일이 속한 달의 말일 + 3개월)이 지난 후 언제 신고했는지 — 감면율이 갈립니다"
+              warning={lateFilingReductionRequiresPayment(form.lateFilingDate) && LATE_FILING_PAYMENT_REQUIRED_NOTICE}
             >
               <DateInput
                 value={form.lateFilingDate}
@@ -275,7 +282,7 @@ export function GiftCreditChecklist({
               tone="rose"
               variant="chip"
               title="결정할 것을 미리 알고 신고"
-              description="관할 세무서가 결정할 것을 미리 알고 기한후신고서를 제출한 경우 §48②2호 감면이 배제됩니다"
+              description={LATE_FILING_NOTIFIED_DESCRIPTION}
               checked={form.priorAssessmentNotified}
               onCheckedChange={(v) => set({ priorAssessmentNotified: v })}
             />

@@ -156,4 +156,37 @@ describe("CorporateExemptionSection — 영리법인 면제 단일 섹션", () =
     );
     expect(screen.getByText(/상속인·직계비속 주주 미입력/)).toBeTruthy();
   });
+
+  it("CES-5: 2015-12-31 상속개시 — 근거 표기 「구 §3① 단서」·구 상증령 §2의2", () => {
+    render(
+      <CorporateExemptionSection
+        corporateExemption={makeExemption()}
+        heirs={[baseHeir]}
+        deathDate="2015-12-31"
+      />,
+    );
+    expect(screen.getByText("영리법인 상속세 면제 (구 §3① 단서)")).toBeTruthy();
+    expect(screen.getByText("구 §3① 단서")).toBeTruthy(); // 배지
+    expect(
+      screen.getByText(
+        "구 상증령 §2의2① · 구 상증령 §2의2② · 상속세 및 증여세법 시행규칙 별지 제9호서식 부표 5",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/§3의2②/)).toBeNull();
+  });
+
+  it("CES-6: 2013-06-01 상속개시 · 주주 0명 — 「주주 납부의무 없음」(미입력 아님) · 시행령 표기 생략", () => {
+    render(
+      <CorporateExemptionSection
+        corporateExemption={makeExemption({
+          perCorporateBreakdown: [{ ...baseDetail, shareholderPayments: [] }],
+        })}
+        heirs={[{ ...baseHeir, shareholders: [] }]}
+        deathDate="2013-06-01"
+      />,
+    );
+    expect(screen.getByText("2013.12.31. 이전 상속개시 — 주주 납부의무 없음")).toBeTruthy();
+    expect(screen.queryByText(/주주 미입력/)).toBeNull();
+    expect(screen.getByText("상속세 및 증여세법 시행규칙 별지 제9호서식 부표 5")).toBeTruthy();
+  });
 });

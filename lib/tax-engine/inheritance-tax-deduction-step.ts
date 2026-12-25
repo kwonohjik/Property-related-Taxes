@@ -10,7 +10,6 @@ import { cohabitHeirDisplayName } from "./deductions/inheritance-cohabit-helpers
 import type { InheritanceTaxInput, CalculationStep } from "./types/inheritance-gift.types";
 import type {
   SpouseLegalShareTable,
-  SpouseActualAmountTable,
   FinancialBreakdownRow,
 } from "./types/inheritance-deduction-detail.types";
 import type { TaxBracket } from "./types";
@@ -31,6 +30,11 @@ import { heirsAsIfNotRenounced } from "./inheritance-legal-share";
 import { deriveLegateeAmountNonHeir } from "./inheritance-legal-share";
 import { buildPhaseDFinancialRows } from "./inheritance-tax-financial-rows";
 import { computeTaxIfNoFamilyBusinessDeduction } from "./deductions/family-business-200pct-guard";
+import { computeDefaultSpouseActualAmount } from "./deductions/spouse-actual-default";
+import { computeSpouseActualBySplit } from "./deductions/spouse-actual-split";
+import { spouseActualAssumptionNotices } from "./deductions/spouse-actual-split";
+import { spouseDefaultDebtNotices } from "./deductions/spouse-actual-split";
+import { spouseSplitArgsFrom } from "./deductions/spouse-actual-split";
 import { deriveFamilyBusinessValue } from "./deductions/family-business";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
@@ -194,42 +198,32 @@ export function runInheritanceDeductionStep(
     }
   }
 
-  // E7(b): 배우자 실제상속액 집계 (D-2 A — estateItems/debtItems 배우자 heirAllocations 합산)
-  // §19-17-1: 배우자 실제 상속액 = 배우자 귀속 자산 − 배우자 승계 채무(장례비 제외)
-  // lib/calc import 금지 → orchestrator에서 직접 집계
-  let phaseDActualAmountTable: SpouseActualAmountTable | undefined;
-  {
-    const spouseHeir = input.heirs.find((h) => h.relation === "spouse");
-    if (spouseHeir) {
-      let spouseAssetTotal = 0;
-      let hasAnyAllocation = false;
-      for (const item of input.estateItems) {
-        if (!item.heirAllocations) continue;
-        hasAnyAllocation = true;
-        for (const alloc of item.heirAllocations) {
-          if (alloc.heirId === spouseHeir.id) spouseAssetTotal += alloc.amount;
-        }
-      }
-      if (hasAnyAllocation) {
-        // 배우자 승계 채무 (장례비 제외)
-        let spouseDebtTotal = 0;
-        for (const debt of input.debtItems ?? []) {
-          if (debt.category === "funeral") continue;
-          if (!debt.heirAllocations) continue;
-          for (const alloc of debt.heirAllocations) {
-            if (alloc.heirId === spouseHeir.id) spouseDebtTotal += alloc.amount;
-          }
-        }
-        const actualAmount = Math.max(0, spouseAssetTotal - spouseDebtTotal);
-        phaseDActualAmountTable = {
-          spouseEstateValue: spouseAssetTotal,
-          spouseDebtDeducted: spouseDebtTotal,
-          spouseExemptDeducted: 0,
-          actualAmount,
-        } satisfies SpouseActualAmountTable;
-      }
-    }
-  }
+  // E7(b): 배우자 실제 상속액 — 비워 두면 여기서 정한다(집행기준 19-17-1: 추정상속재산·사전증여 제외).
+  //   나눈 것이 있으면 나눈 대로 + 나누지 않은 몫은 법정상속분, 하나도 없으면 전부 법정상속분.
+  const typedSpouseActual = input.deductionInput.spouseActualAmount;
+  const spouseSplitArgs = spouseSplitArgsFrom(input, estate, resolvedLegateeNonHeir);
+  const splitActualAmountTable = computeSpouseActualBySplit(spouseSplitArgs);
+  const defaultActualAmountTable =
+    typedSpouseActual === undefined && !splitActualAmountTable
+      ? computeDefaultSpouseActualAmount({
+          heirs: input.heirs,
+          estateValue: grossEstateValue,
+          legateeNonHeir: resolvedLegateeNonHeir,
+          debts: nonFuneralDebts,
+          exempt: exemptAmount,
+        })
+      : undefined;
+  // 직접 입력한 금액이 자동값과 다르면 자동 산출표는 계산에 쓰지 않은 값이라 싣지 않는다.
+  const actualAmountTable =
+    typedSpouseActual === undefined || typedSpouseActual === splitActualAmountTable?.actualAmount
+      ? splitActualAmountTable
+      : undefined;
+  // 본 계산(PASS2)과 가업상속공제 200% 판정(PASS1)이 같은 값을 쓴다.
+  const deductionInput = {
+    ...input.deductionInput,
+    spouseActualAmount:
+      typedSpouseActual ?? (splitActualAmountTable ?? defaultActualAmountTable)?.actualAmount,
+  };
 
   // E7(c): §22 금융재산 분해 rows[] 집계 — inheritance-tax-financial-rows.ts로 분리 (800줄).
   // 공제 base(suggestNetFinancialAssets)와 정합: Σ적격금융 − 금융채무 − 담보 금융저당. §22② 최대주주 제외.
@@ -279,7 +273,7 @@ export function runInheritanceDeductionStep(
       (fbInput.heirOtherEstateValue ?? 0) - (fbInput.heirDebt ?? 0),
     );
     taxIfNoFBD = computeTaxIfNoFamilyBusinessDeduction({
-      deductionInput: input.deductionInput,
+      deductionInput,
       deathDate: input.deathDate,
       spouseLegalShareOverride: resolvedSpouseLegalShareOverride,
       taxableEstateValue,
@@ -295,7 +289,7 @@ export function runInheritanceDeductionStep(
   // PASS2 — 가업상속공제 적용 (taxIfNoFBD 주입)
   const deductionResult = calcInheritanceDeductions(
     {
-      ...input.deductionInput,
+      ...deductionInput,
       deathDate: input.deathDate,
       decedentType: input.decedentType, // C-12/C-13: 비거주자 공제 게이트 (§18만)
       spouseLegalShareOverride: resolvedSpouseLegalShareOverride,
@@ -313,7 +307,18 @@ export function runInheritanceDeductionStep(
   // (a) spouseDeductionDetail — legalShareTable(Phase D) + actualAmountTable(협의분할 집계) 보강
   if (deductionResult.spouseDeductionDetail) {
     deductionResult.spouseDeductionDetail.legalShareTable = phaseDLegalShareTable;
-    deductionResult.spouseDeductionDetail.actualAmountTable = phaseDActualAmountTable;
+    deductionResult.spouseDeductionDetail.actualAmountTable = actualAmountTable;
+    deductionResult.spouseDeductionDetail.defaultActualAmountTable = defaultActualAmountTable;
+    if (typedSpouseActual !== undefined) {
+      deductionResult.spouseDeductionDetail.typedActualAmount = typedSpouseActual;
+    }
+    // 자동 산출값을 쓴 때만 그 가정을 알린다 (비거주자·배우자 없음 제외)
+    if (deductionResult.spouseDeduction > 0) {
+      const notices = actualAmountTable
+        ? spouseActualAssumptionNotices(actualAmountTable, spouseSplitArgs)
+        : spouseDefaultDebtNotices(defaultActualAmountTable?.debtDeducted ?? 0);
+      allWarnings.push(...notices.map((n) => `배우자 실제 상속액: ${n}`));
+    }
   }
   // (b) financialDeductionDetail — rows[] 주입 (estateItems/debtItems 종류별 집계)
   if (deductionResult.financialDeductionDetail) {

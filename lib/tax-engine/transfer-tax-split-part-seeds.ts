@@ -36,8 +36,8 @@ export interface SplitPartSeed {
   kind: SplitRatePart["kind"];
   /** 다필지 필지별 세율 파트의 이름 — 같은 `kind`가 여러 개라 식별자를 겸한다(`splitPartKeyOf`) */
   label?: ParcelPartLabel;
-  /** 다필지 — 조특법 §77 취득 시기 요건을 채운 필지(감면소득). 기본공제를 나중에 받는다(「소득세법」 §103②) */
-  reduced?: boolean;
+  /** 다필지 — 조특법 §77 계열 감면 순위(`ParcelRatePart.reductionTier`). 낮은 것부터 기본공제를 받는다(「소득세법」 §103②) */
+  reductionTier?: number;
   /** §104② 세율 보유기간 기산일 */
   basisDate: Date;
   /** 파트 양도소득금액(과세 양도차익 − 장기보유특별공제) */
@@ -55,7 +55,7 @@ const parcelPartSeeds = (parts: readonly ParcelRatePart[], input: TransferTaxInp
       label: p.label,
       basisDate: p.basisDate,
       raw: p.income,
-      ...(p.expropriationEligible ? { reduced: true } : {}),
+      ...(p.reductionTier === undefined ? {} : { reductionTier: p.reductionTier }),
       rateInput: input.isNonBusinessLand ? partialNblRateInputs(own)[p.kind === "non_business_land" ? "nbl" : "other"] : own,
     };
   });

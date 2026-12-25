@@ -19,7 +19,8 @@
 import { format, subYears } from "./utc-date";
 import { TRANSFER } from "./legal-codes";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
-import { getInvoluntaryTransferLimits } from "./public-expropriation-reduction";
+import { clauseReductionsOf, getInvoluntaryTransferLimits, limitToEligiblePart } from "./public-expropriation-reduction";
+import type { ParcelExpropriationParts, ReductionPartWise } from "./public-expropriation-reduction";
 
 /** 조특법 §77의2① 양도기한 — 법률 제22152호(2026.12.22.)가 2026.12.31.에서 연장했다(전용 적용례 없음). */
 export const REPLACEMENT_LAND_SUNSET = new Date("2028-12-31T23:59:59.999Z");
@@ -57,6 +58,8 @@ export interface ReplacementLandInput {
   transferIncome: number;
   basicDeduction: number;
   taxBase: number;
+  /** 다필지 필지별 판정(`buildParcelReductionParts`) — 있으면 요건을 채운 필지의 소득만 감면대상이다(`acquisitionDate`보다 우선) */
+  parts?: ParcelExpropriationParts;
 }
 
 export interface ReplacementLandResult {
@@ -77,6 +80,8 @@ export interface ReplacementLandResult {
   legalBasis: string;
   warnings: string[];
   notEligibleReason?: string;
+  /** 다필지 — 요건을 채운 필지로 감면대상을 한정했을 때만. 위 소득·기본공제는 그 필지 몫이다. */
+  partWise?: ReductionPartWise;
 }
 
 function ineligible(reason: string, annualLimit: number): ReplacementLandResult {
@@ -136,7 +141,7 @@ export function calculateReplacementLandReduction(
       input.transferDate < input.businessApprovalDate
         ? input.transferDate
         : input.businessApprovalDate;
-    if (input.acquisitionDate > subYears(acqBaselineDate, 2)) {
+    if (!input.parts && input.acquisitionDate > subYears(acqBaselineDate, 2)) {
       return ineligible(
         "사업인정고시일 소급 2년 이내에 취득한 토지입니다 (§77의2① 취득시기 요건 미충족)",
         annualLimit,
@@ -156,15 +161,21 @@ export function calculateReplacementLandReduction(
 
   const warnings: string[] = [];
 
+  const limited = input.parts
+    ? limitToEligiblePart({ part: "parcels", income: input.parts.parcels.eligibleIncome, clauseBasis: input.parts.parcels.clauseBasis }, input, input.parts.parcels)
+    : undefined;
+  const partWise = limited?.partWise;
+  const transferIncome = limited?.transferIncome ?? input.transferIncome;
+
   // ① 양도소득금액을 보상 비율로 안분 — 현금분 / 대토분
   const cashIncome =
     input.cashCompensation > 0
-      ? safeMultiplyThenDivide(input.transferIncome, input.cashCompensation, total)
+      ? safeMultiplyThenDivide(transferIncome, input.cashCompensation, total)
       : 0;
-  const replacementIncome = Math.max(0, input.transferIncome - cashIncome);
+  const replacementIncome = Math.max(0, transferIncome - cashIncome);
 
   // ② 기본공제 배정 — 감면율 낮은 현금분(0%) 우선 (§103② 동형)
-  const basicDeduction = Math.max(0, input.basicDeduction);
+  const basicDeduction = Math.max(0, limited?.basicDeduction ?? input.basicDeduction);
   const basicDeductionOnCash = Math.min(basicDeduction, cashIncome);
   const basicDeductionOnReplacement = Math.min(
     basicDeduction - basicDeductionOnCash,
@@ -179,11 +190,13 @@ export function calculateReplacementLandReduction(
   const reducibleIncome = applyRate(replacementTaxableIncome, REPLACEMENT_LAND_RATE);
 
   // ④ 감면세액 = 산출세액 × 감면대상소득금액 / 과세표준
-  const rawReductionAmount = safeMultiplyThenDivide(
-    input.calculatedTax,
-    reducibleIncome,
-    input.taxBase,
-  );
+  //   감면 필지의 호가 따로 있으면 그 호의 산출세액·과세표준. 둘 이상의 호면 호마다(전액 대토일 때 — 현금이 섞이면 필지별 보상 구성을 알 수 없어 합계로 한 번).
+  const basis = partWise?.clauseBasis;
+  const clauseReductions = input.cashCompensation <= 0 ? clauseReductionsOf(basis, REPLACEMENT_LAND_RATE) : undefined;
+  if (partWise && clauseReductions) partWise.clauseReductions = clauseReductions;
+  const rawReductionAmount = clauseReductions
+    ? clauseReductions.reduce((s, c) => s + c.amount, 0)
+    : safeMultiplyThenDivide(basis?.calculatedTax ?? input.calculatedTax, reducibleIncome, basis?.taxBase ?? input.taxBase);
 
   // ⑤ §133② 연간 한도 capping
   const cappedByAnnualLimit = rawReductionAmount > annualLimit;
@@ -210,5 +223,6 @@ export function calculateReplacementLandReduction(
     appliedAnnualLimit: annualLimit,
     legalBasis: TRANSFER.REDUCTION_REPLACEMENT_LAND,
     warnings,
+    ...(partWise ? { partWise } : {}),
   };
 }

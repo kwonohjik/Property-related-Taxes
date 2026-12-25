@@ -1,0 +1,32 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { mk, cash, run, line, n } from "./_h";
+import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+const h = (o: object) => o as unknown as Heir;
+const g = (o: object) => o as unknown as PriorGift;
+const D = "2026-03-10";
+const A = h({ id: "a", relation: "child", name: "가", birthDate: "1970-01-01" });
+const GK = h({ id: "gk", relation: "legatee", name: "손", birthDate: "2000-01-01", isHeir: false, isGenerationSkipBeneficiary: true });
+const C = h({ id: "c", relation: "corporate", name: "법인", isForProfit: true, isHeir: false });
+const IN = h({ id: "in", relation: "other", name: "며느리", isHeir: false, birthDate: "1975-01-01" });
+const gC = g({ giftDate: "2023-06-01", isHeir: false, beneficiaryType: "corporate", doneeId: "c", giftAmount: 700_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 150_000_000 });
+const gIN = g({ giftDate: "2023-06-01", isHeir: false, beneficiaryType: "legatee", doneeId: "in", doneeRelation: "other_relative", giftAmount: 710_000_000, giftTaxPaid: 150_000_000 });
+const ST = { shortTermReinheritPriorDeathDate: "2025-06-01", shortTermReinheritTaxPaid: 2_000_000_000, shortTermReinheritAssets: [{ name: "x", priorValue: 2e9 }], shortTermReinheritPriorEstateValue: 4e9 };
+const items = [cash("e1", 2e9, [["a", 1e9], ["gk", 1e9]])];
+const show = async (t: string, i: any) => {
+  const x = await run(i); console.log(`[${t}]`, line(x));
+  const r = x.r!; const c = r.creditDetail!;
+  console.log("   §30 상한(엔진)", n(c.shortTermReinheritDetail?.limit), "| CT−§28(영리법인 포함)−§29 =", n(r.computedTax - (r.corporateExemption?.priorGiftCreditAmount ?? 0) - c.giftTaxCredit - c.foreignTaxCredit), "| 할증", n(r.generationSkipSurcharge));
+  for (const p of Object.values(r.heirAllocationResult?.perHeir ?? {})) console.log(`     ${p.heirId} ⑪=${n(p.computedTaxShare)} *4=${n(p.generationSkipSurcharge)} ⑫=${n(p.priorGiftCredit)} oth=${n(p.otherCreditShare)} ⑬=${n(p.preFilingCreditTax)} ⑮=${n(p.finalTax)}`);
+  if (r.warnings?.length) console.log("     W:", r.warnings.join(" | ").slice(0, 600));
+};
+it("§30③ 한도 — 영리법인 §28 공제", async () => {
+  await show("영리법인 증여 7억", mk({ deathDate: D, heirs: [A, GK, C], items, gifts: [gC], credit: ST }));
+  await show("비상속인(며느리) 증여 7.1억 — 같은 과세표준 7억", mk({ deathDate: D, heirs: [A, GK, IN], items, gifts: [gIN], credit: ST }));
+  await show("영리법인 증여 7억 · 할증 없음", mk({ deathDate: D, heirs: [A, h({ ...GK, isGenerationSkipBeneficiary: undefined, legateeKinship: "none" }), C], items, gifts: [gC], credit: ST }));
+  await show("영리법인 증여 7억 · §30 없음", mk({ deathDate: D, heirs: [A, GK, C], items, gifts: [gC] }));
+});

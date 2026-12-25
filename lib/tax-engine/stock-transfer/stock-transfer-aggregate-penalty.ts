@@ -16,6 +16,7 @@ import {
   type AggregateStockItemInput,
 } from "./foreign-stock-aggregate-adapter";
 import type { FraudPortionSplit } from "../transfer-tax-penalty";
+import { LATE_PAYMENT_PERIOD_UNCERTAIN_NOTICE } from "../late-payment-period";
 import { floorTen } from "./stock-transfer-helpers";
 import {
   FILING_PENALTY_BASE_ERA_NOTICE,
@@ -26,6 +27,7 @@ import { REVISED_FILING_NOT_COMPUTED_NOTICE } from "../data/revised-filing-notic
 import {
   computeStockFilingPenalty,
   computeStockLatePaymentPenalty,
+  stockLatePaymentPeriodNotice,
   type FilingAxisFields,
 } from "./stock-transfer-finalize";
 
@@ -93,6 +95,7 @@ export function stripItemPenalties(items: StockTransferResult[]): StockTransferR
       warnings: (r.warnings ?? []).filter(
         (w) =>
           w !== FILING_PENALTY_BASE_ERA_NOTICE &&
+          w !== LATE_PAYMENT_PERIOD_UNCERTAIN_NOTICE &&
           w !== ELECTRONIC_FILING_CREDIT_NOT_APPLIED_NOTICE &&
           w !== REVISED_FILING_NOT_COMPUTED_NOTICE,
       ),
@@ -121,15 +124,19 @@ export function computeFilingUnitPenalty(
   ruleRef: string;
   /** §47조의3①1호 가목·나목 분해 — 「부정행위로 인한 과소신고분」 입력 시에만 */
   fraudSplit?: FraudPortionSplit;
+  /** 납부지연가산세 끝일의 확인 필요 고지 */
+  lateNotice?: string;
 } {
   if (!axis) return { filing: 0, late: 0, penaltyBase: 0, ruleRef: "" };
   const filing = computeStockFilingPenalty(determinedTotal, axis);
+  const lateNotice = stockLatePaymentPeriodNotice(axis);
   return {
     filing: filing.penalty,
     late: computeStockLatePaymentPenalty(axis),
     penaltyBase: filing.penaltyBase,
     ruleRef: filing.ruleRef,
     ...(filing.fraudSplit ? { fraudSplit: filing.fraudSplit } : {}),
+    ...(lateNotice ? { lateNotice } : {}),
   };
 }
 
@@ -154,6 +161,8 @@ export function penaltyEcho(u: ReturnType<typeof computeFilingUnitPenalty>): {
 }
 
 /**
+ * 납부지연 끝일의 확인 필요 고지(`latePaymentPeriodNotice`)도 신고 단위 1회라 여기서 함께 싣는다.
+ *
  * 2015.7.1. 전 양도분 가산세 **시기 고지** echo (V-18, 계획서 `stock-penalty-base-guideline-v15.plan.md` Q-2 a) — 세액 불변.
  *
  * 가산세는 신고 단위 1회라 시기도 신고 단위로 한 번만 싣는다(종목 행에는 `stripItemPenalties`가 걷어낸다). 신고 안에 종전 양도일 종목이
@@ -162,7 +171,7 @@ export function penaltyEcho(u: ReturnType<typeof computeFilingUnitPenalty>): {
 export function penaltyEraEcho(
   u: ReturnType<typeof computeFilingUnitPenalty>,
   inputs: AggregateStockItemInput[],
-): { penaltyEraNotice?: string } {
+): { penaltyEraNotice?: string; latePaymentPeriodNotice?: string } {
   const axis = pickFilingAxisInput(inputs);
   let earliest: Date | undefined;
   for (const i of inputs) {
@@ -174,7 +183,10 @@ export function penaltyEraEcho(
     transferDate: earliest,
     penalty: u.filing,
   });
-  return notice ? { penaltyEraNotice: notice } : {};
+  return {
+    ...(notice ? { penaltyEraNotice: notice } : {}),
+    ...(u.lateNotice ? { latePaymentPeriodNotice: u.lateNotice } : {}),
+  };
 }
 
 /** 합산 계산 본체 — 이월과세 A/B가 **이미 확정된** 입력을 받는다. */

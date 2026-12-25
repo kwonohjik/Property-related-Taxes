@@ -39,13 +39,15 @@ export interface ExpropriationValuationDetail {
   chosenPerSqm: number;
   /** 양도 면적 (㎡) */
   area: number;
-  /** 환산 분모(총액) = chosenPerSqm × area (floor) */
+  /** 환산 분모(총액) = chosenPerSqm × area (floor) + 건물분(`buildingStandardTotal` — 「건물(토지 제외)」만) */
   denominator: number;
   /**
-   * [echo] `perSqmCandidates.standard`의 종류 — 카드 라벨 전용(법 §99①1호 가목 개별공시지가 · 나목 건물 기준시가 · 다목 상업용 건물 ㎡당 고시가).
-   * 일반건물은 토지 분모에만 적용하므로 가목이다. 이 필드가 생기기 전에 저장된 결과에는 없다.
+   * [echo] `perSqmCandidates.standard`의 종류 — 카드 라벨 전용(법 §99①1호 가목 개별공시지가 · 다목 상업용 건물 ㎡당 고시가).
+   * 일반건물·「건물(토지 제외)」은 토지분에만 적용하므로 가목이다. `"building"`은 종전 엔진이 저장한 결과에만 있다. 이 필드가 생기기 전에 저장된 결과에는 없다.
    */
   standardKind?: "land" | "building" | "commercial_building";
+  /** 「건물(토지 제외)」의 양도 당시 건물분(나목) 기준시가 — 특례로 줄이지 않고 분모에 그대로 더한 금액. 건물분이 없으면 키가 없다(V-16). */
+  buildingStandardTotal?: number;
 }
 
 export interface ExpropriationValuationParams {
@@ -143,7 +145,7 @@ export function applyExpropriationValuation(
       area: area2,
       denominator,
       standardKind:
-        p.propertyType === "commercial_building" ? "commercial_building" : p.propertyType === "building" ? "building" : "land",
+        p.propertyType === "commercial_building" ? "commercial_building" : "land",
     },
   };
 }
@@ -391,6 +393,26 @@ export function applyExprTotalDenominator(p: {
 // ============================================================
 
 /**
+ * 「건물(토지 제외)」 1호 — 토지분만 낮추고 **건물분을 분모에 되돌린다** (V-16 · 사용자 결정 2026-12-25 Q-1 a).
+ *
+ * 이 자산의 양도 당시 기준시가는 토지분(가목) + 건물분(나목)이고 ㎡당 3후보는 모두 토지 값이다(시행규칙 §80⑧ 「해당 토지의 개별공시지가」).
+ * 영 §164⑨은 「그 차액을 … 차감하여」이므로 줄어드는 것은 토지분 차액뿐이다 — 분모 = 합계 − 토지분 차액 = ㎡당 최솟값 × 면적 + 건물분.
+ * 분리 계산(`applySplitLandExpropriationValuation`)·일반건물과 같은 규칙이다. 합계에 건물분이 없으면(직접 API) 그대로 둔다.
+ * 계획서: docs/00-pm/building-164-9-no1-denominator.plan.md §4.1
+ */
+function withBuildingPart(
+  input: TransferTaxInput,
+  exprVal: ReturnType<typeof applyExpropriationValuation>,
+): ReturnType<typeof applyExpropriationValuation> {
+  if (!exprVal || input.propertyType !== "building") return exprVal;
+  const { detail } = exprVal;
+  const buildingStandardTotal = (input.standardPriceAtTransfer ?? 0) - multiplyByArea(detail.perSqmCandidates.standard, detail.area);
+  if (buildingStandardTotal <= 0) return exprVal;
+  const denominator = exprVal.denominator + buildingStandardTotal;
+  return { denominator, detail: { ...detail, denominator, buildingStandardTotal } };
+}
+
+/**
  * 환산취득가 분모(양도당시 기준시가)를 §164⑨ 특례로 확정한다 — 단건 경로 공용.
  *
  * **1호(수용) 우선, 없으면 2호(공매·경락), 없으면 현행 총액**(N3 배타를 여기서 보장).
@@ -403,7 +425,7 @@ export function resolveConversionDenominatorAtTransfer(input: TransferTaxInput):
   auctionValuationDetail?: AuctionValuationDetail;
 } {
   // 1호 per-sqm (토지·건물) — 주택은 perSqm/area 게이트로 자연 배제
-  const exprVal = applyExpropriationValuation({
+  const exprVal = withBuildingPart(input, applyExpropriationValuation({
     propertyType: input.propertyType,
     useEstimatedAcquisition: input.useEstimatedAcquisition,
     transferCause: input.transferCause,
@@ -412,7 +434,7 @@ export function resolveConversionDenominatorAtTransfer(input: TransferTaxInput):
     transferArea: input.transferArea,
     compensationPerSqm: input.compensationPerSqm,
     compensationBasisStdPrice: input.compensationBasisStdPrice,
-  });
+  }));
   // 1호 주택 총액(라목) — per-sqm 1호가 발동하지 않은 경우에만(자산종류 배타)
   const housingExpr = exprVal
     ? null

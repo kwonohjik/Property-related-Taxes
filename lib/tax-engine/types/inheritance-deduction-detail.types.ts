@@ -154,16 +154,49 @@ export interface SpouseLegalShareTable {
  * orchestrator가 estateItems/debtItems heirAllocations에서 배우자 귀속분 집계 후 주입.
  */
 export interface SpouseActualAmountTable {
-  /** 배우자 귀속 자산 합계 (heirAllocations에서 배우자 ID 합산) */
+  /** 배우자에게 나눈 재산 합계 (heirAllocations에서 배우자 ID 합산) */
   spouseEstateValue: number;
-  /** 배우자 승계 채무 합계 (장례비 제외, debtItems heirAllocations 배우자 ID) */
+  /** 배우자에게 나눈 공과금·채무 합계 (장례비 제외 — 담보채무 자동공제분은 그 재산을 나눈 비율) */
   spouseDebtDeducted: number;
-  /** 배우자 비과세 재산 (현재 0 — 추후 확장) */
+  /** 배우자에게 나눈 비과세·과세가액 불산입액 (한도를 넘어 과세되는 금액 제외) */
   spouseExemptDeducted: number;
+  /** 받은 사람을 고르지 않은 몫 — 순액에 배우자 법정상속분을 한 번 곱한다. 모두 나눴으면 없다 */
+  undivided?: {
+    estateValue: number;
+    /** 금액만 직접 넣은 상속인 외 유증 — 나누지 않은 재산 범위에서 뺀 만큼 */
+    legateeDeducted: number;
+    debt: number;
+    exempt: number;
+    /** 상속포기자를 뺀 실제 상속인 기준 배우자 법정상속분 */
+    spouseRatio: number;
+    /** (재산 − 유증 − 채무 − 비과세) × 비율. 채무가 더 많으면 음수 */
+    spouseShare: number;
+  };
   /**
-   * 배우자 실제 상속액 = spouseEstateValue − spouseDebtDeducted − spouseExemptDeducted
+   * 배우자 실제 상속액 = max(0, 재산 − 채무 − 비과세 + undivided.spouseShare)
    * 교재: 3,300,000,000 − 500,000,000 = 2,800,000,000
    */
+  actualAmount: number;
+}
+
+/**
+ * 배우자 실제 상속액을 비웠을 때의 기본값 산출표 — 상속재산을 법정상속분대로 나눈 금액.
+ * 추정상속재산(§15)·사전증여(§13)는 실제 상속받은 금액이 아니라 넣지 않는다(집행기준 19-17-1).
+ */
+export interface SpouseDefaultActualAmountTable {
+  /** 상속재산가액 (본래 + 간주 — 추정상속재산·사전증여 제외) */
+  estateValue: number;
+  /** − 상속인 외 유증 */
+  legateeNonHeirDeducted: number;
+  /** − 공과금·채무 (장례비 제외) */
+  debtDeducted: number;
+  /** − 비과세·공익법인 출연 */
+  exemptDeducted: number;
+  /** 나누는 금액 = max(0, 위 합계) */
+  base: number;
+  /** 배우자 법정상속분 비율 (상속포기자 제외 — 실제 상속인 기준) */
+  spouseRatio: number;
+  /** base × 비율 (원 미만 절사) */
   actualAmount: number;
 }
 
@@ -177,8 +210,12 @@ export interface SpouseActualAmountTable {
 export interface SpouseDeductionDetail {
   /** ③㉮ 법정상속분 산정 7행 표 (Phase D 발동 시만; 단순 케이스에서 undefined) */
   legalShareTable?: SpouseLegalShareTable;
-  /** ③㉯ 실제상속액 채무분리 표 (orchestrator 집계; 협의분할 입력 있을 때만) */
+  /** ③㉯ 실제상속액 산출표 — 협의분할이 있고 그 값을 계산에 쓴 때만 (직접 입력한 금액과 다르면 없다) */
   actualAmountTable?: SpouseActualAmountTable;
+  /** ③㉯ 실제상속액을 비웠을 때의 기본값 산출표 — 기본값을 쓴 때만(이때 actualAmountTable은 없다) */
+  defaultActualAmountTable?: SpouseDefaultActualAmountTable;
+  /** 배우자 실제 상속액을 직접 입력한 금액 (0 포함) — 비워 두면 없다 */
+  typedActualAmount?: number;
   /** 30억 최고한도 (§19 ①2호) */
   capAmount: number;
   /** min(법정상속분, 30억) */

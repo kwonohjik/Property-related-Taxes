@@ -1,0 +1,23 @@
+import { it } from "vitest";
+import { GAP, corp, land, input, run, dump, cgift, won, SH4 } from "./h";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+const D = "2026-06-01";
+const E = [land("e1", 2_000_000_000, [{ heirId: "gap", amount: 2_000_000_000 }]), land("e2", 1_000_000_000, [{ heirId: "c1", amount: 1_000_000_000 }])];
+it("A 같은 법인 유증+사전증여 (저세율 증여) vs 수유자 자연인", () => {
+  // 사전증여 5억 → 증여세 상당 9천만
+  dump("A1 영리법인 유증10억 + 증여5억", run(input(D, [GAP, corp("c1", [])], E, [cgift("c1", "2023-01-01", 500_000_000, 90_000_000)])));
+  const leg: Heir = { id: "c1", relation: "legatee", name: "수유자", birthDate: "1970-01-01", legateeKinship: "none" };
+  const g = { giftDate: "2023-01-01", giftAmount: 500_000_000, giftTaxBase: 500_000_000, giftTaxPaid: 90_000_000, isHeir: false, beneficiaryType: "legatee" as const, doneeId: "c1" };
+  dump("A2 자연인 수유자 같은 값", run(input(D, [GAP, leg], E, [g as never])));
+  dump("A3 비영리법인 같은 값", run(input(D, [GAP, corp("c1", [], false)], E, [g as never])));
+});
+it("B 사전증여만 받은 비영리법인 vs 영리법인 vs 기타(비상속인)", () => {
+  const items = [land("e1", 2_000_000_000, [{ heirId: "gap", amount: 2_000_000_000 }])];
+  const g = { giftDate: "2023-01-01", giftAmount: 500_000_000, giftTaxBase: 500_000_000, giftTaxPaid: 90_000_000, isHeir: false, beneficiaryType: "legatee" as const, doneeId: "np" };
+  dump("B1 비영리 사전증여만", run(input(D, [GAP, corp("np", [], false)], items, [g as never])));
+  dump("B2 영리 사전증여만", run(input(D, [GAP, corp("np", [])], items, [cgift("np", "2023-01-01", 500_000_000, 90_000_000)])));
+  const other: Heir = { id: "np", relation: "other", name: "기타", birthDate: "1970-01-01", isHeir: false };
+  dump("B3 기타 비상속인 사전증여만", run(input(D, [GAP, other], items, [g as never])));
+  const leg: Heir = { id: "np", relation: "legatee", name: "수유자", birthDate: "1970-01-01", legateeKinship: "none" };
+  dump("B4 수유자 카드 사전증여만", run(input(D, [GAP, leg], items, [g as never])));
+});

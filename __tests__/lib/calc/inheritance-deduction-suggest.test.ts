@@ -13,8 +13,8 @@ import {
   suggestLegateeAmountNonHeir,
   suggestNetFinancialAssets,
   suggestPriorGiftDeductionTotal,
-  suggestSpouseActualAmount,
 } from "@/lib/calc/inheritance-deduction-suggest";
+import { suggestSpouseActualAmount } from "@/lib/calc/spouse-actual-suggest";
 import type {
   DebtItem,
   EstateItem,

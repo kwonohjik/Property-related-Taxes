@@ -1,0 +1,100 @@
+import { describe, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { normalizeInheritancePriorGifts, autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
+import { deriveIsHeirFromHeir, deriveBeneficiaryTypeFromHeir, deriveDoneeRelationFromHeir } from "@/lib/calc/prior-gift-donee-derive";
+
+const base = [
+  { id: "s", relation: "spouse", name: "배우자", birthDate: "1950-01-01" },
+  { id: "c", relation: "child", name: "자녀", birthDate: "1970-01-01" },
+];
+async function post(body: unknown) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}
+const mk = (over: Record<string, unknown>) => ({
+  decedentType: "resident", deathDate: "2026-03-05", estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 5e9 }],
+  funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: [], heirs: base, deductionInput: { heirs: (over.heirs as unknown[]) ?? base }, creditInput: { isFiledOnTime: true, priorGifts: over.preGiftsWithin10Years ?? [] }, ...over,
+});
+let seed = 20261225;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+const ri = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
+const addY = (iso: string, n: number) => { const [y, m, d] = iso.split("-").map(Number); const last = new Date(Date.UTC(y + n, m, 0)).getUTCDate(); return `${y + n}-${String(m).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`; };
+
+describe("probe", () => {
+  it("형제 카드 — 화면 자동 기납부 증여세까지", async () => {
+    const sib = { id: "b", relation: "sibling", name: "형제", birthDate: "1955-01-01" } as never;
+    const heirs = [...base, sib];
+    const row = { giftDate: "2019-06-01", giftAmount: 5e8, giftTaxPaid: 0, doneeId: "b", isHeir: deriveIsHeirFromHeir(sib), beneficiaryType: deriveBeneficiaryTypeFromHeir(sib), doneeRelation: deriveDoneeRelationFromHeir(sib) };
+    const paid = autoComputePriorGiftTaxInList([row] as never, 0, heirs as never);
+    for (const [label, gifts, hs] of [
+      ["형제 5억 7년 전(카드)", normalizeInheritancePriorGifts([{ ...row, giftTaxPaid: paid, priorGiftTaxSource: "auto" }] as never), heirs],
+      ["같은 형제 — 수동 행·「상속인에게 증여」 끔", normalizeInheritancePriorGifts([{ ...row, giftTaxPaid: paid, doneeId: undefined, isHeir: false, beneficiaryType: "legatee", manualDoneeName: "형제" }] as never), base],
+    ] as const) {
+      const b = mk({ heirs: hs, preGiftsWithin10Years: gifts });
+      const { status, json } = await post(b);
+      if (status !== 200) { console.log(label, status, JSON.stringify(json).slice(0, 400)); continue; }
+      const v = buildFilingForm9Data(json.result, hs as never, "2026-03-05").values as Record<string, unknown>;
+      console.log(label, "자동 기납부", paid, "⑧:", validateInheritanceTaxInput(b as never), "⑱", v["⑱"], "㉑", v["㉑"], "㉓", v["㉓"], "㉘", v["㉘"], "㊲", v["㊲"], "isTaxPayer", json.result.heirAllocationResult?.perHeir?.b?.isTaxPayer);
+    }
+  });
+  it("⑱ 독립 모형 대조", async () => {
+    let n = 0, bad = 0, rejected = 0;
+    for (let i = 0; i < 500; i++) {
+      const deathDate = [`${ri(1997, 2026)}-${String(ri(1, 12)).padStart(2, "0")}-${String(ri(1, 28)).padStart(2, "0")}`, "2024-02-29", "2000-01-01", "1999-12-31", "2013-01-01", "2012-12-31"][rnd() < 0.8 ? 0 : ri(1, 5)];
+      const nonRes = rnd() < 0.25;
+      const gross = ri(0, 40) * 1e8 + ri(0, 999);
+      const meal = ri(0, 2_000_0000), bongan = deathDate >= "2002-01-01" && rnd() < 0.5 ? ri(1, 9_000_000) : undefined;
+      const useItems = rnd() < 0.5;
+      const fin = ri(0, 15) * 1e8, tax = ri(0, 5) * 1e7;
+      const secured = rnd() < 0.3 && gross > 0 ? ri(1, 5) * 1e7 : 0;
+      const exempt = rnd() < 0.3 ? ri(1, 10) * 1e8 : 0;
+      const presumedOk = deathDate >= "2001-01-01";
+      const y1 = presumedOk && rnd() < 0.4 ? ri(0, 6) * 1e8 : 0, y2 = presumedOk && y1 >= 0 && rnd() < 0.4 ? ri(0, 6) * 1e8 : 0;
+      const gifts = Array.from({ length: ri(0, 3) }, () => {
+        const isHeir = rnd() < 0.5;
+        const g = addY(deathDate, -ri(0, 12)).slice(0, 8) + String(ri(1, 28)).padStart(2, "0");
+        const giftDate = rnd() < 0.3 ? addY(deathDate, -(isHeir ? 10 : 5)) : g > deathDate ? deathDate : g;
+        return isHeir
+          ? { giftDate, giftAmount: ri(1, 30) * 1e7, giftTaxPaid: 0, doneeId: "c", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant" }
+          : { giftDate, giftAmount: ri(1, 30) * 1e7, giftTaxPaid: 0, isHeir: false, beneficiaryType: "legatee", doneeRelation: "other_relative", manualDoneeName: `지인${ri(1, 1e6)}`, doneeWasMinorAtGift: false };
+      });
+      const body = mk({
+        decedentType: nonRes ? "non_resident" : "resident", deathDate,
+        estateItems: [{ id: "e1", category: secured ? "real_estate_building" : "cash", name: "재산", marketValue: gross, ...(secured ? { mortgageAmount: Math.min(secured, gross), deductSecuredClaimAsDebt: true } : {}) }],
+        ...(useItems
+          ? { debtItems: [{ id: "a", category: "financial", name: "f", amount: fin }, { id: "b", category: "tax", name: "t", amount: tax }, { id: "m", category: "funeral", name: "m", amount: meal }, ...(bongan ? [{ id: "g", category: "funeral", name: "g", amount: bongan, isBongan: true }] : [])] }
+          : { funeralExpense: meal, funeralBonganExpense: bongan, debts: fin + tax }),
+        ...(exempt ? { exemptions: [{ ruleId: "inh_state_bequest", claimedAmount: exempt }] } : {}),
+        ...(y1 + y2 > 0 ? { presumedItems: [{ id: "p", category: "deposit", amountWithin1Y: y1, amountWithin2Y: y2, verifiedUseAmount: 0 }] } : {}),
+        preGiftsWithin10Years: gifts,
+      });
+      const { status, json } = await post(body);
+      if (status !== 200) { rejected++; if (rejected <= 4) console.log("거절", deathDate, JSON.stringify(json.issues?.slice(0, 2) ?? json).slice(0, 300)); continue; }
+      n++;
+      // 독립 모형
+      const trig2 = y1 + y2 >= 5e8, trig1 = y1 >= 2e8, scr = trig2 ? y1 + y2 : trig1 ? y1 : 0;
+      const b0 = Math.min(Math.floor(scr / 5), 2e8);
+      const pres = scr === 0 ? 0 : deathDate >= "2003-01-01" ? Math.max(0, scr - b0) : scr;
+      const fun = nonRes ? 0 : Math.min(Math.max(meal, 5e6), 1e7) + (bongan ? Math.min(bongan, 5e6) : 0);
+      const sec = secured ? Math.min(secured, gross) : 0;
+      const debt = (nonRes ? (useItems ? tax : 0) : fin + tax) + sec + fun;
+      const gsum = gifts.reduce((s, g) => { const lim = g.giftDate < "1999-01-01" ? (g.isHeir ? 5 : 3) : g.isHeir ? 10 : 5; return s + (g.giftDate >= addY(deathDate, -lim) ? g.giftAmount : 0); }, 0);
+      const net = gross + pres - Math.min(exempt, gross) - debt;
+      const exp = deathDate < "2000-01-01" ? Math.max(0, net + gsum) : Math.max(0, net) + gsum;
+      const r = json.result;
+      const v = buildFilingForm9Data(r, base as never, deathDate).values as Record<string, number>;
+      const okBase = v["㉑"] === Math.max(0, v["⑱"] - v["⑲"] - v["⑳"]) || (v["㉑"] === 0 && v["⑱"] - v["⑲"] - v["⑳"] < 500_000);
+      const okTax = v["㉑"] === 0 ? v["㉓"] === 0 : true;
+      if (r.taxableEstateValue !== exp || v["⑱"] !== exp || !okBase || !okTax) { if (bad++ < 6) console.log("불일치", deathDate, { nonRes, useItems, gross, exempt, secured, y1, y2, fin, tax, meal, bongan }, "엔진", r.taxableEstateValue, "모형", exp, "gift", r.priorGiftAggregated, gsum, "debt", r.deductedBeforeAggregation, debt, "pres", r.presumedInheritanceDetail?.total, pres, JSON.stringify(gifts.map((g) => [g.giftDate, g.isHeir, g.giftAmount]))); }
+    }
+    console.log("대조", n, "거절", rejected, "불일치", bad);
+  });
+});

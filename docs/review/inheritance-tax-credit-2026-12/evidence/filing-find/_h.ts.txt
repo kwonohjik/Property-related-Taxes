@@ -1,0 +1,49 @@
+import { NextRequest } from "next/server";
+import { POST as INH } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildFilingPenaltyInput } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import type { FilingPenaltyFormFields } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+export const FP: FilingPenaltyFormFields = {
+  lateFilingDate: "", priorAssessmentNotified: false, isUnderReported: false, originalFiledTax: "",
+  underReportExclusion: "", penaltyReason: "normal", fraudulentPortion: "", corporateAdjustmentByFraud: false,
+  applyLatePaymentPenalty: false, unpaidTax: "", paymentDeadline: "", actualPaymentDate: "", paidOnTimeThenRevalued: false,
+};
+export type St = "on_time" | "late" | "none";
+export const child = (id: string, name = id, extra: object = {}) => ({ id, relation: "child", name, birthDate: "1980-01-01", ...extra });
+
+/** 화면 buildInput의 신고 상태 부분을 같은 함수로 조립 */
+export function body(o: {
+  deathDate: string; cash?: number; heirs?: object[]; status?: St; fp?: Partial<FilingPenaltyFormFields>;
+  credit?: object; gifts?: object[]; decedentType?: "resident" | "non_resident"; items?: object[]; extra?: object; ded?: object;
+}) {
+  const heirs = o.heirs ?? [child("h1")];
+  const status = o.status ?? "on_time";
+  const decedentType = o.decedentType ?? "resident";
+  const gifts = o.gifts ?? [];
+  return {
+    decedentType, deathDate: o.deathDate,
+    estateItems: o.items ?? [{ id: "e1", category: "cash", name: "현금", marketValue: o.cash ?? 3e9 }],
+    preGiftsWithin10Years: gifts, heirs,
+    deductionInput: { heirs, ...(status === "none" ? { isUnfiled: true } : {}), ...(o.ded ?? {}) },
+    creditInput: { isFiledOnTime: status === "on_time", ...(gifts.length ? { priorGifts: gifts } : {}), ...(o.credit ?? {}) },
+    ...buildFilingPenaltyInput(status, { ...FP, ...(o.fp ?? {}) }, getInheritanceFilingDueDates(o.deathDate, decedentType).filing || undefined),
+    ...(o.extra ?? {}),
+  };
+}
+export async function run(b: object) {
+  const v = validateInheritanceTaxInput(b as unknown as InheritanceTaxInput);
+  const res = await INH(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
+  const json = await res.json();
+  return { v, status: res.status, r: json.result, json };
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function inv(r: any) {
+  const ph = Object.values(r.heirAllocationResult?.perHeir ?? {}) as { isTaxPayer?: boolean; finalTax: number; filingCredit: number }[];
+  return {
+    sum15: ph.filter((h) => h.isTaxPayer !== false).reduce((s, h) => s + h.finalTax, 0),
+    sum14: ph.reduce((s, h) => s + h.filingCredit, 0),
+  };
+}

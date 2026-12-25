@@ -1,0 +1,23 @@
+// CRD2612-gap4-history-import-rest-08 재판정 probe — 상속개시일과 같은 날 증여: 이력 경로 vs 직접 입력 경로
+import { it } from "vitest";
+import { mk, gform, imp, calc, assign, S1, UK, show } from "../gap4-history-import-rest-refute/rh";
+import { inheritancePriorGiftSameDayNotice, priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
+
+it("T08 같은 날 — 이력 제외 문구 / 직접 입력 통과 / 이력을 하루 앞 개시일로 불러온 뒤 같은 날로 고친 행", async () => {
+  const h = await mk("same", gform("father", "2026-06-01", 5 * UK));
+  for (const death of ["2026-05-31", "2026-06-01", "2026-06-02"]) {
+    const x = imp([h.rec], death);
+    console.log(`개시일 ${death} 후보=${x.candidates.length} 경고=${JSON.stringify(x.warnings)}`);
+  }
+  console.log("⑧ 날짜 술어(같은 날)", priorGiftDateIssue("2026-06-01", "2026-06-01", "inheritance"));
+  console.log("⑧ 날짜 술어(하루 뒤)", priorGiftDateIssue("2026-06-02", "2026-06-01", "inheritance"));
+  console.log("같은 날 안내", inheritancePriorGiftSameDayNotice("2026-06-01", "2026-06-01"));
+  // 이력 행: 개시일 2026-06-02로 불러온 행을 개시일 2026-06-01(같은 날) 계산에 그대로 사용
+  const x = imp([h.rec], "2026-06-02");
+  const picked = x.rows.map((g) => assign(g, S1));
+  picked.forEach((g) => console.log("  이력 행", show(g)));
+  await calc("이력 행·개시일 같은 날", picked, { death: "2026-06-01", heirs: [S1], estate: 50 * UK });
+  const man = { giftDate: "2026-06-01", isHeir: true, doneeId: "s1", beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftAmount: 5 * UK, giftTaxPaid: h.r.computedTax, priorGiftTaxSource: "auto" };
+  await calc("직접 입력·개시일 같은 날", [man], { death: "2026-06-01", heirs: [S1], estate: 50 * UK });
+  await calc("사전증여 없음", [], { death: "2026-06-01", heirs: [S1], estate: 50 * UK });
+});

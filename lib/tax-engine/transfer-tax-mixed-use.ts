@@ -709,7 +709,7 @@ function calcMixedUseCore(
   const amendmentDetail = amendment
     ? computeAmendment(amendment, total.transferTax, total.ruralSurtax, total.localBasisDelta)
     : undefined;
-
+  if (amendmentDetail?.latePaymentNotice) warnings.push(amendmentDetail.latePaymentNotice);
   return {
     splitMode: "post-2022",
     ...(necessaryExpenseProviso ? { necessaryExpenseProviso } : {}),

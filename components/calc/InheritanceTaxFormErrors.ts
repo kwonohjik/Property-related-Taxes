@@ -15,7 +15,9 @@ import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
 import { validatePeriodicItem } from "@/lib/calc/estate-item-periodic-validate";
 import { validateIntangibleItem } from "@/lib/calc/estate-item-intangible-validate";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
+import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue, presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
 import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
@@ -196,6 +198,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       errors.push(
         "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)",
       );
+    // 영리법인 주주의 납부의무자 범위(상속개시일별) — 주주 칸이 이 단계의 상속인 편집 모달에 있다. 최종 ⑧·⑫와 같은 술어
+    const shareholderEraErr = corporateShareholderEraIssue(form.heirs, form.deathDate || undefined);
+    if (shareholderEraErr) errors.push(shareholderEraErr.message);
     // 사전증여 수증자인 수유자의 피상속인과의 관계(§53) — 칸이 이 단계 수유자 카드에 있다. 최종 ⑧과 같은 술어
     const kinshipErr = inheritancePriorGiftsLegateeKinshipError(form.priorGifts, form.heirs);
     if (kinshipErr) errors.push(kinshipErr);
@@ -204,9 +209,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     if (legacyGenSkipErr) errors.push(legacyGenSkipErr);
   }
   if (step === 1) {
-    const total = form.estateItems.length + form.stockItems.length;
-    if (total === 0) {
-      errors.push("상속재산을 1개 이상 입력하세요.");
+    const emptyEstateErr = emptyEstateIssue(form.estateItems.length + form.stockItems.length, form.presumedItems);
+    if (emptyEstateErr) {
+      errors.push(emptyEstateErr);
     } else {
       // 비상장주식 V2 입력 검증 — 진행 차단
       // ctx.evaluationDateFallback = deathDate — display fallback과 동일 fallback 인식 (CLAUDE.md ⑧)

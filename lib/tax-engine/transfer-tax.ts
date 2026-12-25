@@ -50,6 +50,7 @@ import { FB_LTHD_GAIN_CAP_SENTENCE } from "./transfer-tax-lthd-fb-latter";
 import { cbMixedSignLthdNotice } from "./nbl-confirm-notices";
 import { applyCommercialBuildingAndNblPart } from "./transfer-tax-commercial-nbl-part";
 import { oneHouseJudgmentWarnings } from "./transfer-tax-one-house-warnings";
+import { transferPenaltyNotices } from "./transfer-tax-penalty-format";
 import { appurtenantLand2xNotice } from "./transfer-reductions/new-housing-appurtenant-land-2x";
 import { meetsOneHouseHoldingResidence } from "./transfer-tax-exemption";
 import { resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
@@ -68,6 +69,8 @@ import { nblDeferralAreaNotice } from "./transfer-tax-nbl-deferral-notice";
 import { handleMultiParcelBranch } from "./transfer-tax-multi-parcel-branch";
 import { resolveSplitAwareTax, buildCalculatedTaxStep, hasHousingLandExemptExclusion } from "./transfer-tax-split-rate";
 import { publicExpropriationReducedPart } from "./public-expropriation-reduction";
+import { resolveTaxAfterReduction } from "./transfer-tax-104-5-after-reduction";
+import { singleAssetReductions } from "./transfer-tax-finalize";
 import { resolveTaxableGain, buildGainFormula } from "./transfer-tax-taxable-gain";
 import { isLaterAcquiredLandExemptExcluded, houseExtensionLandNotice, laterLandExemptNotice, expropriationLaterLandNotices, expropriationZoneNoticeFor, appurtenantExcessDeemNoticesFor, housingExcessUnseparatedNotice, highValueExcessFormulaNotice, housingExcessCapexNotice, housingExcessAcqContractNotice, housingExcessInheritedNotice } from "./transfer-tax-appurtenant-land";
 import { buildingSec164ApportionNotice, houseLandSec164Notice, landBeforeBuildingAcquisitionRateNotice } from "./transfer-tax-appurtenant-land";
@@ -108,7 +111,8 @@ export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRates
       (reductions) => calculateTransferTaxCore(reductions ? { ...i, reductions } : i, rates, options, e),
       (x) => x.determinedTax + x.localIncomeTax + (x.ruralSurtax ?? 0),
     );
-  const r = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
+  const computed = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
+  const r = withNotices(computed, transferPenaltyNotices(computed));
   return echo.preDeemedPurchaseDetail ? { ...r, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : r;
 }
 
@@ -657,15 +661,20 @@ function calculateTransferTaxCore(
       ? { ...taxRateInputBase, suppressShortTermRate: true, suppressShortTermRateBy: incomeDeduction.eligibleId as TransferTaxInput["suppressShortTermRateBy"] }
       : taxRateInputBase;
   // 토지·건물 취득일이 다른 split 자산은 파트별 세율 + §104⑤ 비교과세 (transfer-tax-split-rate.ts)
-  const taxResult = resolveSplitAwareTax({
-    taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput, multiHouseSurchargeResult,
-    reducedPart: publicExpropriationReducedPart(input, splitDetail), // §103② — 감면 제외 파트에 기본공제 먼저
+  const reducedPart = publicExpropriationReducedPart(input, splitDetail); // §103② — 감면 제외 파트에 기본공제 먼저
+  const resolveTax = (clauseAfterReduction?: "aggregate" | "per_asset") => resolveSplitAwareTax({
+    taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput, multiHouseSurchargeResult, reducedPart, clauseAfterReduction,
   });
+  // 감면 파트의 호로 감면을 산정하는 자산만 감면 후 비교가 답을 바꾼다 — 나머지는 두 호의 감면이 산출세액에 비례해 감면 전 순서와 같다.
+  const taxResult = reducedPart
+    ? resolveTaxAfterReduction(input, resolveTax, (tax) =>
+        singleAssetReductions({ input, parsedRates, taxableGain, longTermHoldingDeduction, basicDeduction, taxBase, splitDetailForRate: splitDetail }, tax)).tax
+    : resolveTax();
   if (splitDetail) splitDetail.partRateBasisApplied = taxResult.partRateBasisApplied; // D1-3 「세율 기산일」 표시 게이트
   // §98①1호 — 중과 우선(Q-11 (b)) 또는 기본세율 비교(Q-10 (b)) 고지. 비교값은 같은 경로·같은 과세표준에서 20% 강제만 뺀 산출세액이다.
   warnings.push(...unsold98RateNotices({
     flatRate20Active, taxRateInput, multiHouseSurchargeResult, surchargeSpecialRules: parsedRates.surchargeSpecialRules, flatRateTax: taxResult.calculatedTax,
-    generalRateTax: () => resolveSplitAwareTax({ taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput: taxRateInputBase, multiHouseSurchargeResult, reducedPart: publicExpropriationReducedPart(input, splitDetail) }).calculatedTax,
+    generalRateTax: () => resolveSplitAwareTax({ taxBase, transferIncome, basicDeduction, longResidenceBasic, splitDetail, parsedRates, taxRateInput: taxRateInputBase, multiHouseSurchargeResult, reducedPart }).calculatedTax,
   }));
   // NH-22 — §99·§99의3 딸린 토지가 연면적의 2배를 확정적으로 넘으면 확인 필요 고지(세액 불변 — 안분 방법이 법령에 없다).
   const land2xNotice = appurtenantLand2xNotice(input.reductions, incomeDeduction.appliedId);
@@ -756,7 +765,7 @@ function calculateTransferTaxCore(
   return longResidenceDeduction ? { ...result, longResidenceDeduction } : result;
 }
 
-/** 조기 반환 결과에 고지를 덧붙인다 — 이미 실린 문구는 다시 싣지 않는다. */
+/** 결과에 고지를 덧붙인다 — 이미 실린 문구는 다시 싣지 않는다. */
 function withNotices(r: TransferTaxResult, notices: readonly string[]): TransferTaxResult {
   const fresh = notices.filter((n) => !(r.warnings ?? []).includes(n));
   return fresh.length > 0 ? { ...r, warnings: [...(r.warnings ?? []), ...fresh] } : r;

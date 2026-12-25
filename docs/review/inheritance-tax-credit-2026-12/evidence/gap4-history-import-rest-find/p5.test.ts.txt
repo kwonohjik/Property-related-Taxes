@@ -1,0 +1,36 @@
+import { it } from "vitest";
+import { A, B, EOK, cash, fbStock, form, go, hist, importRows, inh, pick, row, show, W } from "./g4h";
+import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
+import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
+const su = (donor: string, date: string, v: number, extra: object = {}) => form(donor, date, v, { specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: "35", specialTreatmentDonorAge: "65", ...extra });
+const fb = (date: string, items: any[], extra: object = {}) => ({ ...form("father", date, 0), giftItems: items, specialTreatment: "family_business", familyBusinessYears: "30", specialTreatmentDoneeAge: "35", specialTreatmentDonorAge: "65", ...extra });
+const per = (r: any) => { for (const [k, p] of Object.entries(r?.heirAllocationResult?.perHeir ?? {}) as any) console.log("    ", k, "⑥", W(p.taxBaseShare), "⑪", W(p.computedTaxShare), "⑮", W(p.finalTax)); };
+async function flow(tag: string, fs: [string, any][], who: any, o: any = {}) {
+  const recs: any[] = [];
+  for (const [id, f] of fs) { const h = await hist(id, f); show(id, h.r); if (h.v8 || h.err) console.log("  이력 ⑧", h.v8, h.err); if (h.r) recs.push(h.rec); }
+  const { out, warnings } = importRows(recs, o.death ?? "2026-06-01", o); if (warnings.length) console.log("  제외", JSON.stringify(warnings));
+  const rows = out.flatMap((x) => x.rows).map((g) => pick(g, who)); rows.forEach((g) => console.log("  행", row(g)));
+  return { rows, x: await go(tag, rows, { warn: 700, ...o }) };
+}
+it("사업무관 20%", async () => { await flow("가업 30억·사업무관 6억", [["fn", fb("2019-03-01", [fbStock("s", 30 * EOK, { corporateNonBusinessAssets: { nonOperatingFinancial: 6 * EOK } })])]], A); });
+it("부 2차 창업 세액 25M", async () => {
+  const pm = { giftDate: "2018-06-01", isHeir: true, giftAmount: 5 * EOK, giftTaxPaid: 0, donor: "mother", specialTreatmentType: "startup", priorSpecialTaxPaid: 0 };
+  const x = await flow("부2차", [["부2", su("father", "2020-06-01", 5 * EOK, { priorGifts: [pm] })]], A, { heirs: [A, B] });
+  await go("세액 25,000,000·과표 5억", x.rows.map((g) => ({ ...g, giftTaxPaid: 25_000_000, giftTaxBase: 5 * EOK, priorGiftTaxBaseInputMode: "manual", sourceCalculationId: undefined, priorGiftTaxSource: "manual" })), { heirs: [A, B] });
+});
+it("재해손실 2회차", async () => {
+  const p = { giftDate: "2018-03-01", isHeir: true, giftAmount: 3 * EOK, giftTaxPaid: 0, donor: "father", giftTaxBase: 2.5 * EOK, computedTax: 40_000_000 };
+  const loss = { giftDisasterLoss: { lossValue: 1 * EOK, disasterType: "fire", disasterDate: "2021-04-01" } };
+  await flow("재해 2회차", [["r1", form("father", "2018-03-01", 3 * EOK)], ["r2", form("father", "2021-03-01", 0, { giftItems: [cash("g", 4 * EOK, loss)], priorGifts: [p] })]], A);
+});
+it("부표 2 재산종류", async () => {
+  const items = [{ id: "L", category: "real_estate_apartment", name: "반포 아파트", marketValue: 5 * EOK }];
+  const x = await flow("apt", [["apt", form("father", "2020-03-01", 0, { giftItems: items })]], A, { heirs: [A, B] });
+  const i = inh(x.rows, { heirs: [A, B] }); const d = buildBuppyo2Data(x.x.r, i.heirs, i.estateItems, i.preGiftsWithin10Years, [], i.deathDate) as any[];
+  console.log(JSON.stringify(d[0]).slice(0, 1500));
+});
+it("⑫ 이력 행", async () => {
+  const h = await hist("h", form("father", "2021-03-01", 2 * EOK)); const { out } = importRows([h.rec], "2026-06-01");
+  const rows = [pick(out[0].rows[0], A)]; const p = inheritanceTaxInputSchema.safeParse(JSON.parse(JSON.stringify(inh(rows)))); console.log(p.success, p.success ? JSON.stringify((p.data as any).preGiftsWithin10Years[0]) : JSON.stringify(p.error.issues).slice(0, 400));
+});
+void per;

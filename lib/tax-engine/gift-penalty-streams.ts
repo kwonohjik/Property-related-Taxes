@@ -32,6 +32,7 @@ import type { InstallmentSplitResult } from "./credits/installment-split";
 import {
   calcInheritanceGiftFilingPenalty,
   calcInheritanceGiftLatePayment,
+  inheritanceGiftPenaltyNotices,
 } from "./inheritance-gift-penalty";
 import type {
   InheritanceGiftLatePaymentResult,
@@ -245,6 +246,8 @@ export interface GiftPenaltyAssessment {
   latePaymentResult?: InheritanceGiftLatePaymentResult;
   /** 병존일 때만 — 스트림별 몫 */
   shares?: GiftPenaltyStreamShare[];
+  /** 가산세 확인 필요 고지 — 두 엔진 경로가 결과 경고에 싣는다 */
+  notices: string[];
   /** 분납(합계 기준 — 병존이면 명의신탁 몫 제외) */
   installmentSplit: InstallmentSplitResult;
   /** (52) 분납 합계 = 합계 기준 분납 + 명의신탁 몫 분납 */
@@ -300,6 +303,7 @@ export function assessGiftPenaltyAndSplit(args: {
       totalPenalty: filingResult.filingPenalty + latePaymentResult.penalty,
       filingResult,
       latePaymentResult,
+      notices: inheritanceGiftPenaltyNotices(filingResult, latePaymentResult),
       installmentSplit,
       cashDeferred: installmentSplit.splitAmount,
     };
@@ -340,6 +344,8 @@ export function assessGiftPenaltyAndSplit(args: {
     filingPenalty,
     latePaymentPenalty: 0,
     totalPenalty: filingPenalty,
+    // 서식별 고지는 같은 신고일에서 나온 같은 문구다 — 한 번만
+    notices: [...new Set(shares.flatMap((x) => inheritanceGiftPenaltyNotices(x.filingPenaltyDetail, undefined)))],
     shares,
     installmentSplit: mainSplit,
     cashDeferred,

@@ -1,0 +1,55 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, refresh: () => {} }), usePathname: () => "/calc/inheritance-tax", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig() as object), PDFDownloadLink: () => null }));
+import { mkForm, calcFrom, seedForm } from "./_dom";
+const kid = (i: number, name: string, x: object = {}): any => ({ id: `heir-176000000000${i}`, relation: "child", name, birthDate: "1970-01-01", residentNumber: "700101-1234567", ...x });
+const cash = (v: number, alloc?: any[]): any => ({ id: "prop-1760000000005", category: "cash", name: "현금", marketValue: v, ...(alloc ? { heirAllocations: alloc } : {}) });
+const pick = (r: any) => r && ({ TV: r.taxableEstateValue, TB: r.taxBase, CT: r.computedTax, corp: r.corporateExemption?.amount, g28: r.creditDetail.giftTaxCredit, f29: r.creditDetail.foreignTaxCredit, s30: r.creditDetail.shortTermReinheritCredit, f69: r.creditDetail.filingCredit, FT: r.finalTax });
+const has = (t: string, keys: string[]) => keys.map((k) => `${k}:${t.includes(k)}`).join(" ");
+const around = (t: string, k: string, n = 120) => { const i = t.indexOf(k); return i < 0 ? `(없음: ${k})` : t.slice(Math.max(0, i - 40), i + n); };
+
+it("T1 비거주자 + 외국납부세액", async () => {
+  const f = mkForm({ decedentType: "non_resident", deathDate: "2026-03-10", heirs: [kid(1, "가"), kid(2, "나")], estateItems: [cash(4e9)],
+    foreignTaxPaid: "300,000,000", foreignInheritanceTaxBase: "400,000,000", deductionChecklistOverrides: { foreignTax: true } });
+  let stepText = "";
+  const c = await calcFrom(seedForm(f), () => { stepText = document.body.textContent ?? ""; });
+  console.log("T1", c.error, c.status, JSON.stringify(pick(c.json?.result)));
+  console.log("  입력화면:", around(stepText, "외국납부세액공제 (§29)", 420));
+  console.log("  경고:", JSON.stringify(c.json?.result?.warnings), "| 결과화면 거주자 문구:", around(c.text, "거주자의 사망"));
+}, 60000);
+
+it("T2 수유자만 (전원 포기 + 자연인 수유자 2)", async () => {
+  const L1 = kid(3, "수유자1", { relation: "legatee", isHeir: false, legateeKinship: "none" });
+  const L2 = kid(4, "수유자2", { relation: "legatee", isHeir: false, legateeKinship: "none" });
+  const f = mkForm({ deathDate: "2026-03-10", heirs: [L1, L2], estateItems: [cash(4e9, [{ heirId: L1.id, amount: 1e9 }, { heirId: L2.id, amount: 3e9 }])] });
+  const c = await calcFrom(seedForm(f));
+  console.log("T2", c.error, c.status, JSON.stringify(pick(c.json?.result)), "배부표:", !!c.json?.result?.heirAllocationResult);
+  console.log("  ", has(c.text, ["별지 제9호서식", "부표 2", "상속인별 상속세부담액", "배부"]), JSON.stringify(c.json?.result?.warnings));
+  const g = mkForm({ ...f, priorGifts: [{ giftDate: "2023-05-01", isHeir: false, beneficiaryType: "legatee", doneeId: L1.id, doneeRelation: "none", giftAmount: 1_000, giftTaxPaid: 100, priorGiftTaxSource: "manual" }] });
+  const c2 = await calcFrom(seedForm(g));
+  console.log("T2-증여 1,000원 추가", c2.error, JSON.stringify(pick(c2.json?.result)), "배부표:", !!c2.json?.result?.heirAllocationResult, has(c2.text, ["별지 제9호서식", "부표 2", "상속인별 상속세부담액"]));
+}, 90000);
+
+it("T3 단기재상속 — 1차 상속개시일만 비움", async () => {
+  const st = { shortTermReinheritTaxPaid: "200,000,000", shortTermReinheritPriorEstateValue: "4,000,000,000", shortTermReinheritAssets: [{ name: "토지", value: "1,000,000,000" }], deductionChecklistOverrides: { shortTermReinherit: true } };
+  for (const d of ["2022-01-01", ""]) {
+    let step = "";
+    const c = await calcFrom(seedForm(mkForm({ deathDate: "2026-03-10", heirs: [kid(1, "가")], estateItems: [cash(4e9)], ...st, shortTermReinheritPriorDeathDate: d })), () => { step = document.body.textContent ?? ""; });
+    console.log("T3 1차일=", d || "(빈칸)", c.error, JSON.stringify(pick(c.json?.result)), "| warnings", JSON.stringify(c.json?.result?.warnings), "| 요약:", around(step, "단기재상속", 200).slice(0, 260));
+    console.log("   결과화면:", around(c.text, "단기재상속", 160));
+  }
+}, 90000);
+
+it("T5 2000 전 증여 30억 초과", async () => {
+  for (const amt of [3_000_000_000, 3_000_000_001]) {
+    const f = mkForm({ deathDate: "2005-06-01", heirs: [kid(1, "가")], estateItems: [cash(4e9)],
+      priorGifts: [{ giftDate: "1999-03-01", isHeir: true, beneficiaryType: "heir", doneeId: "heir-1760000000001", doneeRelation: "lineal_descendant", giftAmount: amt, giftTaxPaid: 1_000_000_000, priorGiftTaxSource: "manual" }] });
+    const c = await calcFrom(seedForm(f));
+    console.log("T5", amt, c.error, JSON.stringify(pick(c.json?.result)));
+  }
+}, 90000);

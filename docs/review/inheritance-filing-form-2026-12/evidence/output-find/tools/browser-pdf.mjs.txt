@@ -1,0 +1,12 @@
+import { build } from "esbuild"; import { chromium } from "@playwright/test"; import fs from "node:fs"; import path from "node:path";
+const T = path.resolve(import.meta.dirname), O = path.resolve(T, "../out");
+await build({ entryPoints: [path.join(T, "browser-entry.tsx")], bundle: true, external: ["node:crypto"], outfile: path.join(O, "bundle.js"), platform: "browser", format: "iife", jsx: "automatic", tsconfig: path.join(process.cwd(), "tsconfig.json"), define: { "process.env.NODE_ENV": '"production"', "process.env": "{}", global: "window" }, logLevel: "error" });
+fs.writeFileSync(path.join(O, "b.htm"), '<!doctype html><meta charset="utf-8"><script src="bundle.js"></script>');
+const b = await chromium.launch(); const p = await b.newPage(); p.on("pageerror", (e) => console.log("ERR", e.message)); p.on("console", (m) => console.log("con", m.text()));
+await p.goto("file://" + path.join(O, "b.htm"));
+for (const [name, extra] of [["B-유증·징수유예·기한후·납부지연", { split: 100000000 }], ["C-물납·연부연납OFF", { split: 256430000, pik: 300000000 }]]) for (const k of ["single", "unified"]) {
+  const c = { ...JSON.parse(fs.readFileSync(path.join(O, name + ".json"), "utf8")), ...extra };
+  const s = await p.evaluate(([c, k]) => window.run(c, k), [c, k]);
+  const f = path.join(O, `chromium-${name[0]}-${k}.pdf`); fs.writeFileSync(f, Buffer.from(s, "base64")); console.log(f.split("/").at(-1), fs.statSync(f).size);
+}
+await b.close();

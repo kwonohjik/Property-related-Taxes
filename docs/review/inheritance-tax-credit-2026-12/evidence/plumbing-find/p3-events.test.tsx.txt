@@ -1,0 +1,99 @@
+/** 실제 입력 이벤트로 §30·§29 칸을 채운다 — 화면 도달 확인 */
+import { describe, it, vi } from "vitest";
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {} }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/lib/storage/use-auto-save-calculation", async (orig) => ({
+  ...(await orig<typeof import("@/lib/storage/use-auto-save-calculation")>()),
+  useAutoSaveCalculation: () => ({ savedId: null, status: "idle" }),
+}));
+vi.mock("@/components/calc/results/InheritanceTaxResultView", () => ({ InheritanceTaxResultView: () => <div data-testid="probe-result" /> }));
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { screen, fireEvent, within, render, cleanup } from "@testing-library/react";
+import { baseForm, runForm, show } from "./harness";
+import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
+
+const type = (el: HTMLElement, v: string) => fireEvent.change(el, { target: { value: v } });
+/** 단기재상속 카드 = 1차 상속개시일 FieldCard를 품은 ToneCard */
+const card = () => screen.getByText("1차(전의) 상속개시일").closest("div.rounded-lg, div.rounded-md, section")!.parentElement as HTMLElement;
+const group = () => screen.getByTestId("step4-group-credit");
+const dateBox = () => { const l = screen.getByText("1차(전의) 상속개시일"); let n: HTMLElement | null = l; while (n && !n.querySelector('[aria-label="연도"]')) n = n.parentElement; return within(n!); };
+const setDate = (y: string, m: string, d: string) => { const b = dateBox(); type(b.getByLabelText("연도"), y); type(b.getByLabelText("월"), m); type(b.getByLabelText("일"), d); };
+const chip = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+
+describe("P3 이벤트", () => {
+  it("§30 칩→날짜→산출세액→재산행 이름만", async () => {
+    const r = await runForm(baseForm(), { beforeCalc: () => {
+      chip(/단기재상속공제 §30/); setDate("2020", "6", "1");
+      type(within(group()).getByLabelText("전의 상속세 산출세액"), "200000000");
+      fireEvent.click(screen.getByRole("button", { name: "+ 재상속 재산 추가" }));
+      type(screen.getByPlaceholderText(/재산 명칭/), "토지");
+      console.log("카드 안내문:", group().textContent?.slice(-900));
+    } });
+    show("이벤트 — 이름만 있는 재산행·분모 빈칸", r);
+    const c = r.json.result.creditDetail;
+    cleanup(); const { container } = render(<TaxCreditBreakdownCard credit={c} taxBeforeCredit={r.json.result.computedTax} />);
+    container.querySelectorAll("button").forEach((b) => fireEvent.click(b));
+    console.log("결과 카드:", container.textContent?.slice(0, 1500));
+  }, 30_000);
+  it("§30 다 채운 뒤 1차 날짜 월을 지움", async () => {
+    const r = await runForm(baseForm(), { beforeCalc: () => {
+      chip(/단기재상속공제 §30/); setDate("2020", "6", "1");
+      type(within(group()).getByLabelText("전의 상속세 산출세액"), "200000000");
+      type(within(group()).getByLabelText("전의 상속재산가액"), "4000000000");
+      fireEvent.click(screen.getByRole("button", { name: "+ 재상속 재산 추가" }));
+      type(screen.getByPlaceholderText(/재산 명칭/), "토지"); type(within(group()).getByLabelText("재상속분 가액"), "1000000000");
+      type(dateBox().getByLabelText("일"), "");
+      console.log("날짜 지운 뒤 화면에 산출세액 칸:", within(group()).queryByLabelText("전의 상속세 산출세액") !== null, "칩 aria-pressed:", screen.getByRole("button", { name: /단기재상속공제 §30/ }).getAttribute("aria-pressed"));
+    } });
+    show("이벤트 — 날짜 지움", r);
+    const c = r.json.result.creditDetail;
+    cleanup(); const { container } = render(<TaxCreditBreakdownCard credit={c} taxBeforeCredit={r.json.result.computedTax} />);
+    console.log("결과 카드:", container.textContent?.slice(0, 600));
+  }, 30_000);
+  it("§30 월 0 입력", async () => {
+    const r = await runForm(baseForm(), { beforeCalc: () => {
+      chip(/단기재상속공제 §30/); setDate("2020", "0", "5");
+      const el = within(group()).queryByLabelText("전의 상속세 산출세액"); if (!el) { console.log("월 0: 칸 안 보임"); return; }
+      type(el, "200000000");
+      console.log("월 0 안내:", group().textContent?.match(/경과 구간.{0,60}/)?.[0]);
+    } });
+    show("이벤트 — 월 0", r);
+  }, 30_000);
+  it("§30 1차가 2차보다 뒤", async () => {
+    const r = await runForm(baseForm(), { beforeCalc: () => {
+      chip(/단기재상속공제 §30/); setDate("2026", "6", "1");
+      console.log("역전 안내:", group().textContent?.match(/경과 구간.{0,60}/)?.[0]);
+    } });
+    show("이벤트 — 역전", r);
+  }, 30_000);
+  it("§29 세액만 — 결과 카드 문구", async () => {
+    const r = await runForm(baseForm(), { beforeCalc: () => {
+      chip(/외국납부세액공제 §29/);
+      type(within(group()).getByLabelText("외국에서 납부한 상속세액"), "50000000");
+    } });
+    show("이벤트 — §29 세액만", r);
+    cleanup(); const { container } = render(<TaxCreditBreakdownCard credit={r.json.result.creditDetail} taxBeforeCredit={r.json.result.computedTax} />);
+    container.querySelectorAll("button").forEach((b) => fireEvent.click(b));
+    console.log("결과 카드:", container.textContent?.slice(0, 900));
+  }, 30_000);
+  it("옛 이력 — 연수 직접 입력·legacy 분자", async () => {
+    const r = await runForm(baseForm({ shortTermReinheritYears: "4", shortTermReinheritTaxPaid: "200,000,000", shortTermReinheritAssetValue: "1,000,000,000", shortTermReinheritPriorEstateValue: "4,000,000,000" } as any), { beforeCalc: () => {
+      console.log("옛 이력 화면:", group().textContent?.match(/단기재상속공제.*/)?.[0]?.slice(0, 500));
+    } });
+    show("옛 이력", r);
+  }, 30_000);
+  it("칩 껐다 켠 뒤 값 지우기 — 섹션이 사라지는가", async () => {
+    await runForm(baseForm({ foreignTaxPaid: "50,000,000" } as any), { beforeCalc: () => {
+      const el = within(group()).getByLabelText("외국에서 납부한 상속세액");
+      type(el, ""); console.log("값 지운 뒤 칸 존재:", within(group()).queryByLabelText("외국에서 납부한 상속세액") !== null);
+    } });
+  }, 30_000);
+});

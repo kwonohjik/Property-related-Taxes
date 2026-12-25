@@ -160,7 +160,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
   >();
   /** §90①의 자산별 C — 배분 기본공제 중 그 자산의 비감면소득이 흡수하지 못한 잔여(`perClauseRowsOf`와 같은 식). */
   const basicOnReducibleOf = (idx: number) =>
-    reducedPartBasicOf(assetRecords[idx].result, args.assetPartBasic[idx]) ??
+    reducedPartBasicOf(assetRecords[idx], args.assetPartBasic[idx]) ??
     Math.max(0, (allocatedBasic[idx] ?? 0) - Math.max(0, taxableAfterReduction[idx] - sumBucketIncome(bucketsOfRecord(assetRecords[idx]))));
 
   assetRecords.forEach((r, idx) => {

@@ -1,0 +1,30 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildFilingPenaltyInput, type FilingPenaltyFormFields } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+
+export const BLANK: FilingPenaltyFormFields = { lateFilingDate: "", priorAssessmentNotified: false, isUnderReported: false, originalFiledTax: "", underReportExclusion: "", penaltyReason: "normal", fraudulentPortion: "", corporateAdjustmentByFraud: false, applyLatePaymentPenalty: false, unpaidTax: "", paymentDeadline: "", actualPaymentDate: "", paidOnTimeThenRevalued: false };
+export const kids = [{ id: "k1", relation: "child", name: "갑", birthDate: "1965-03-03" }, { id: "k2", relation: "child", name: "을", birthDate: "1968-07-07" }];
+
+/** 폼 → ④ → Route(Zod 포함) → 별지9호 */
+export async function calc(deathDate: string, cash: number, st: "on_time" | "late" | "none", f: Partial<FilingPenaltyFormFields> = {}, extra: Record<string, unknown> = {}) {
+  const due = getInheritanceFilingDueDates(deathDate, "resident").filing;
+  const fp = buildFilingPenaltyInput(st, { ...BLANK, ...f }, due || undefined);
+  const { creditInput, ...rest } = extra as { creditInput?: Record<string, unknown> };
+  const body = {
+    decedentType: "resident", deathDate,
+    estateItems: [{ id: "a1", category: "cash", name: "예금", marketValue: cash }],
+    preGiftsWithin10Years: [], heirs: kids,
+    deductionInput: { heirs: kids, ...(st === "none" ? { isUnfiled: true } : {}) },
+    creditInput: { isFiledOnTime: st === "on_time", ...(creditInput ?? {}) },
+    ...fp, ...rest,
+  };
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) return { status: res.status, err: JSON.stringify(json).slice(0, 600), due } as never;
+  const r = json.result;
+  const v = buildFilingForm9Data(r, kids as never, deathDate).values as unknown as Record<string, number>;
+  return { status: 200, r, v, due, fpd: r.filingPenaltyDetail, lpd: r.latePaymentPenaltyDetail, warnings: (r.warnings ?? []) as string[], payload: fp };
+}
+export const cells = (x: { v: Record<string, number> }) => ["⑱", "㉑", "㉓", "㉔", "㉚", "㉝", "㉞", "㊲", "㊴", "㊵", "㊶"].map((k) => `${k}=${x.v[k]}`).join(" ");

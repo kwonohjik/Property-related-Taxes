@@ -1,0 +1,51 @@
+/** probe(재판정): CRD2612-foreign-02 — §29 잔액 제한과 세대생략 할증 (리뷰 전용) */
+import { describe, it, expect, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST as INH } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import type { InheritanceTaxInput, InheritanceTaxResult, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+const K1 = { id: "k1", relation: "child", name: "자녀", birthDate: "1975-05-05", isHeir: true } as Heir;
+const GS = { id: "gs", relation: "legatee", name: "손자", birthDate: "1995-03-03", isHeir: false, isGenerationSkipBeneficiary: true } as unknown as Heir;
+const f = (n: number | undefined) => (n ?? 0).toLocaleString("ko-KR");
+async function run(tag: string, gifts: unknown[], credit: object) {
+  const heirs = [K1, GS];
+  const body = {
+    decedentType: "resident", deathDate: "2026-03-10",
+    estateItems: [
+      { id: "L", category: "real_estate_land", name: "토지", marketValue: 3_000_000_000, heirAllocations: [{ heirId: "k1", amount: 3_000_000_000 }] },
+      { id: "C", category: "cash", name: "현금", marketValue: 1_000_000_000, heirAllocations: [{ heirId: "gs", amount: 1_000_000_000 }] },
+    ],
+    preGiftsWithin10Years: gifts, heirs,
+    deductionInput: { heirs, decedentType: "resident" },
+    creditInput: { priorGifts: gifts, isFiledOnTime: true, ...credit },
+  };
+  const v = validateInheritanceTaxInput(body as unknown as InheritanceTaxInput);
+  const res = await INH(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j = await res.json();
+  if (res.status !== 200) { console.log(tag, "⑧", v, res.status, JSON.stringify(j).slice(0, 600)); return undefined; }
+  const x = j.result as InheritanceTaxResult;
+  const c = x.creditDetail!;
+  const ph = Object.values(x.heirAllocationResult?.perHeir ?? {});
+  const s15 = ph.filter((h) => h.isTaxPayer !== false).reduce((s, h) => s + h.finalTax, 0);
+  console.log(`${tag} | ⑧=${JSON.stringify(v)} | 과표 ${f(x.taxBase)} 산출 ${f(x.computedTax)} 할증 ${f(x.generationSkipSurcharge)} | §28 ${f(c.giftTaxCredit)} §29 ${f(c.foreignTaxCredit)} (한도 ${f(c.foreignCreditDetail?.creditLimit)}) §30 ${f(c.shortTermReinheritCredit)} §69 ${f(c.filingCredit)} | 결정 ${f(x.finalTax)} Σ⑮ ${f(s15)} | §29−(산출−§28) ${f(c.foreignTaxCredit - (x.computedTax - c.giftTaxCredit))}`);
+  console.log(tag, "외국 breakdown", JSON.stringify(c.breakdown?.filter((s) => /외국|한도/.test(s.label)).map((s) => [s.label, s.amount, s.note])), "warn", JSON.stringify(x.warnings?.filter((w) => /외국|할증|§29/.test(w))));
+  return x;
+}
+describe("tie foreign-02", () => {
+  it("A·B·§30 대조", async () => {
+    await run("Z 공제 없음", [], {});
+    const a = await run("A 외국 20억·국외과표 40억", [], { foreignTaxPaid: 2_000_000_000, foreignInheritanceTaxBase: 4_000_000_000 });
+    await run("A' 비율 1(국외과표=과표)", [], { foreignTaxPaid: 2_000_000_000, foreignInheritanceTaxBase: a?.taxBase ?? 0 });
+    await run("S §30만 크게", [], { shortTermReinheritPriorDeathDate: "2026-01-01", shortTermReinheritTaxPaid: 9_000_000_000, shortTermReinheritAssets: [{ name: "x", priorValue: 4_000_000_000 }], shortTermReinheritPriorEstateValue: 4_000_000_000 });
+    const g = [{ giftDate: "2022-01-01", isHeir: true, doneeId: "k1", doneeName: "자녀", beneficiaryType: "heir", giftAmount: 500_000_000, giftTaxPaid: 80_000_000 }];
+    await run("B0 증여만", g, {});
+    await run("B 증여+외국 20억·국외과표 3,995,000,000", g, { foreignTaxPaid: 2_000_000_000, foreignInheritanceTaxBase: 3_995_000_000 });
+    expect(true).toBe(true);
+  });
+});

@@ -20,7 +20,10 @@ import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { sumCollateralFinancialDebt } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { priorGiftRelationDeductions } from "@/lib/tax-engine/deductions/inheritance-deduction-limit";
 import { calcCorporateStockAdjustedValue } from "@/lib/tax-engine/property-valuation-corporate";
+import { resolveEngineValuatedAmount } from "@/lib/tax-engine/property-valuation";
 import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import { computeSecuredClaim } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import { resolveFamilyBusinessAssetValue } from "@/lib/tax-engine/deductions/family-business";
 import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-farming-deduction";
 import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
@@ -86,22 +89,28 @@ export function getValuatedAmount(
 }
 
 /**
- * corporate_stock 자산은 사업무관자산 차감 후 가액 반환 (PR-C F-8).
- * 시행령 §15⑤2호 + §16⑤2호 공통. 미입력 시 raw value.
+ * 영농자산의 평가액(차감 전)과 영농상속재산가액 기준액.
+ *   - 평가액은 상속재산에 넣는 값과 같아야 한다 — 엔진 평가(§66 담보채권액 하한 포함)를 쓴다.
+ *   - 영농법인 주식은 사업무관자산을 뺀다(§16⑤2호 — §15⑤2호 준용). 총자산 미입력 시 차감하지 않는다.
  */
-function getCorporateAdjustedAmount(item: EstateItem, deathDate?: string): number {
-  const raw = getValuatedAmount(item, deathDate);
-  const isCorporateStock =
-    item.farmingCategory === "corporate_stock" ||
-    item.familyBusinessCategory === "corporate_stock";
-  if (!isCorporateStock) return raw;
-  if (!item.corporateTotalAssets) return raw;
-  return calcCorporateStockAdjustedValue(
+function farmingItemAmounts(item: EstateItem, deathDate?: string): { raw: number; adjusted: number } {
+  let raw: number;
+  try {
+    const [engineItem] = buildInheritanceEngineItems([item], deathDate || undefined);
+    raw = resolveEngineValuatedAmount(engineItem, deathDate || undefined);
+  } catch {
+    raw = getValuatedAmount(item, deathDate); // 입력 중인 카드 — 평가 함수가 예외를 던진다
+  }
+  if (item.farmingCategory !== "corporate_stock" || !item.corporateTotalAssets) return { raw, adjusted: raw };
+  return {
     raw,
-    item.corporateTotalAssets,
-    item.corporateNonBusinessAssets,
-    deathDate,
-  ).adjustedValue;
+    adjusted: calcCorporateStockAdjustedValue(
+      raw,
+      item.corporateTotalAssets,
+      item.corporateNonBusinessAssets,
+      deathDate,
+    ).adjustedValue,
+  };
 }
 
 function formatKrw(n: number): string {
@@ -254,7 +263,7 @@ export function suggestFamilyBusinessValue(
     };
   }
   // §15⑤ 단일 진실(엔진 deriveFamilyBusinessValue와 동일): corporate_stock 사업무관자산 차감(2호) +
-  // 개인가업 담보채무 차감(1호). getCorporateAdjustedAmount(farming 공용)은 담보차감 없어 dual-truth였음.
+  // 개인가업 담보채무 차감(1호). 종전에는 영농과 같은 함수를 써서 담보차감이 빠졌다.
   const value = eligible.reduce((sum, i) => sum + resolveFamilyBusinessAssetValue(i, deathDate), 0);
   return {
     value,
@@ -357,7 +366,7 @@ export function twoYearsBefore(deathDate: string): string {
 /**
  * 영농상속재산가액 자동 도출 (§18의3 + 시행령 §16⑤).
  * - estateItems 중 farmingCategory 지정된 자산 합
- * - §16⑤ 단서 — 담보채무(mortgageAmount) 차감
+ * - §16⑤1호 — 담보채무 차감(`computeSecuredClaim`, 2026.2.27. 이후 상속분). 평가액은 상속재산에 넣은 값과 같다(§66 하한 포함)
  * - 30억 cap은 엔진에서 적용 (본 헬퍼는 한도 적용 전 값 반환)
  * - 자격자 분배분만 합산 (§16⑤ 본문) — resolveEffectiveQualifiedHeirIds 단일진실로 자격자 도출:
  *   heirAssessments(부록A 자동도출)·명시 qualifiedHeirIds 모두 반영 (C-14 — 자동도출 모드 미필터 정정).
@@ -434,13 +443,24 @@ export function suggestFarmingAssetValue(
 
   let totalValue = 0;
   let totalMortgage = 0;
+  let undividedCount = 0;
+  let leaseDeducted = false;
   const breakdown: string[] = [];
   for (const item of eligible) {
-    const fullValue = getCorporateAdjustedAmount(item, deathDate);
+    const { raw, adjusted: fullValue } = farmingItemAmounts(item, deathDate);
     let itemValue = fullValue;
-    let itemMortgage = applyMortgage ? (item.mortgageAmount ?? 0) : 0;
+    // 담보채무는 §16⑤1호(개인 영농 자산)에서만 뺀다 — 2호(법인 주식)에는 빼는 규정이 없다.
+    //   같은 문언의 가업 §15⑤1호·§66 평가 하한과 같은 금액(저당 − 신용보증 + 임대보증금)을 쓴다.
+    //   평가액이 이 금액 이상이라 자산마다 0 아래로 내려가지 않고, 다른 자산의 가액도 줄이지 않는다.
+    const deductible = applyMortgage && item.farmingCategory !== "corporate_stock" ? computeSecuredClaim(item) : 0;
+    if (deductible > 0 && (item.leaseDeposit ?? 0) > 0) leaseDeducted = true;
+    let itemMortgage = deductible;
 
-    if (useAllocation && item.heirAllocations && item.heirAllocations.length > 0) {
+    if (useAllocation && qualifiedIds!.length === 0) {
+      // 받을 자격자가 없다 — 협의분할 유무와 관계없이 0 (§16⑤ 본문)
+      itemValue = 0;
+      itemMortgage = 0;
+    } else if (useAllocation && item.heirAllocations && item.heirAllocations.length > 0) {
       // 자격자 분배분만 합산 (§16⑤ 본문)
       itemValue = item.heirAllocations
         .filter((a) => qualifiedIds!.includes(a.heirId))
@@ -448,11 +468,14 @@ export function suggestFarmingAssetValue(
       // 담보채무도 자격자 분배 비율로 차감 — G3 시행시기 게이트(applyMortgage) 동일 적용(2026-12-14)
       const totalAllocated = item.heirAllocations.reduce((s, a) => s + a.amount, 0);
       itemMortgage =
-        applyMortgage && totalAllocated > 0
-          ? safeMultiplyThenDivide(item.mortgageAmount ?? 0, itemValue, totalAllocated) // 비율 먼저 곱하면 1원 과소(2026-12-14)
+        totalAllocated > 0
+          ? safeMultiplyThenDivide(deductible, itemValue, totalAllocated) // 비율 먼저 곱하면 1원 과소(2026-12-14)
           : 0;
+      // 배분 금액은 사업무관자산을 빼기 전 평가액 기준 — 같은 비율로 줄인다 (§16⑤2호)
+      if (fullValue !== raw && raw > 0) itemValue = safeMultiplyThenDivide(itemValue, fullValue, raw);
+    } else if (useAllocation) {
+      undividedCount += 1;
     }
-
     totalValue += itemValue;
     totalMortgage += itemMortgage;
     const label = FARMING_CATEGORY_LABEL[item.farmingCategory!];
@@ -462,7 +485,7 @@ export function suggestFarmingAssetValue(
         : "";
     breakdown.push(
       `${label} ${item.name || "(자산명 미입력)"}: ${formatKrw(itemValue)}원${sourceNote}` +
-        (itemMortgage > 0 ? ` − 저당 ${formatKrw(itemMortgage)}원` : ""),
+        (itemMortgage > 0 ? ` − 담보채무 ${formatKrw(itemMortgage)}원` : ""),
     );
   }
   const value = Math.max(0, totalValue - totalMortgage);
@@ -477,6 +500,19 @@ export function suggestFarmingAssetValue(
   }
   if (useAllocation && qualifiedIds!.length === 0) {
     notes.push("⚠️ 자격 충족 상속인 0명 — 영농상속재산가액 0 (§16⑤ 본문)");
+  }
+  // 평가한 상속인이 모두 자격자면 다른 상속인이 받을 몫이 없다
+  const everyoneQualified =
+    farming?.heirAssessments !== undefined && farming.heirAssessments.every((a) => qualifiedIds!.includes(a.heirId));
+  if (undividedCount > 0 && !everyoneQualified) {
+    notes.push(
+      `ℹ️ 협의분할을 입력하지 않은 영농자산 ${undividedCount}건은 자격 충족 상속인이 전부 받는 것으로 계산했습니다. 다른 상속인도 받으면 자산 카드에서 협의분할을 입력하세요.`,
+    );
+  }
+  if (leaseDeducted) {
+    notes.push(
+      "ℹ️ 임대보증금도 그 자산에 담보된 채무로 보아 뺐습니다(가업상속공제와 같은 기준). 영농상속공제에서 직접 다룬 해석례는 찾지 못했습니다(확인 필요).",
+    );
   }
   if (excludedFishing.length > 0) {
     notes.push(
@@ -667,87 +703,5 @@ export function deriveCohabitHouseStdPrice(
     breakdown,
     isApplicable: true,
     notes: notes.length > 0 ? notes : undefined,
-  };
-}
-
-// ============================================================
-// A-8: 배우자 실제 상속액 §19 (필드 #1) — 협의분할 한정
-// ============================================================
-
-export function suggestSpouseActualAmount(
-  estateItems: EstateItem[],
-  heirs: Heir[],
-  debtItems?: DebtItem[],
-): DeductionSuggestion {
-  const spouseIds = new Set(
-    heirs.filter((h) => h.relation === "spouse").map((h) => h.id),
-  );
-  if (spouseIds.size === 0) {
-    return {
-      value: 0,
-      reason: "배우자 상속인 없음",
-      breakdown: [],
-      isApplicable: false,
-    };
-  }
-  // ★ R-1: 일부 자산만 협의분할 입력(0<allocated<total) → 미입력 자산의 배우자 귀속 불명 →
-  //   자동값이 과소(법정상속분 fallback 대비)하여 잘못된 auto-fill 위험 → 자동도출 포기.
-  const totalCount = estateItems.length;
-  const allocatedCount = estateItems.filter(
-    (i) => i.heirAllocations && i.heirAllocations.length > 0,
-  ).length;
-  if (allocatedCount > 0 && allocatedCount < totalCount) {
-    return {
-      value: 0,
-      reason: "일부 자산만 협의분할 — 전체 협의분할 또는 §19 직접 입력 필요",
-      breakdown: [
-        `협의분할 입력 ${allocatedCount}/${totalCount}건 — 미입력 자산의 배우자 귀속을 알 수 없어 자동도출하지 않습니다.`,
-      ],
-      isApplicable: false,
-      notes: [
-        "⚠️ 일부 자산만 협의분할이 입력되어 배우자 실제 상속액을 정확히 도출할 수 없습니다. 모든 자산에 협의분할을 입력하거나 배우자 실제 상속액을 직접 입력하세요.",
-      ],
-    };
-  }
-  let assetTotal = 0;
-  let hasAllocations = false;
-  const breakdown: string[] = [];
-  for (const item of estateItems) {
-    if (!item.heirAllocations) continue;
-    hasAllocations = true;
-    for (const alloc of item.heirAllocations) {
-      if (spouseIds.has(alloc.heirId)) {
-        assetTotal += alloc.amount;
-        breakdown.push(`${item.name} → 배우자: ${formatKrw(alloc.amount)}원`);
-      }
-    }
-  }
-  if (!hasAllocations) {
-    return {
-      value: 0,
-      reason: "협의분할 미입력 — 법정상속분으로 계산",
-      breakdown: [],
-      isApplicable: false,
-    };
-  }
-  // §19-17-1: 배우자 실제 상속액 = 배우자 배분 자산 − 배우자 승계 공과금·채무 (장례비 제외)
-  let debtTotal = 0;
-  for (const debt of debtItems ?? []) {
-    if (debt.category === "funeral") continue;
-    if (!debt.heirAllocations) continue;
-    for (const alloc of debt.heirAllocations) {
-      if (spouseIds.has(alloc.heirId)) {
-        debtTotal += alloc.amount;
-        breakdown.push(`승계 채무 → 배우자: −${formatKrw(alloc.amount)}원`);
-      }
-    }
-  }
-  const total = Math.max(0, assetTotal - debtTotal);
-  breakdown.push(`배우자 실제 상속액 (자산 − 승계채무): ${formatKrw(total)}원`);
-  return {
-    value: total,
-    reason: "협의분할 배우자 자산 − 승계채무 (집행기준 19-17-1)",
-    breakdown,
-    isApplicable: true,
   };
 }

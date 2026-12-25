@@ -13,7 +13,9 @@
 import type { PerAssetValue } from "./DetailedStatementHelpers";
 import type { RedevelopmentResult } from "@/lib/tax-engine/types/transfer-redevelopment.types";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import { formatHighValueThresholdLabel } from "@/lib/tax-engine/one-house/threshold";
+import { redevRental973Expr } from "@/lib/tax-engine/redevelopment-rental973-display";
 import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { rightTransferFormula } from "./DetailedStatementRedevRightFormulas";
 import { rightAcquisitionFormula } from "./DetailedStatementRedevRightFormulas";
@@ -583,9 +585,17 @@ export function buildRedevLthdFormula(
     }
   }
 
-  const basisMemo = detail.lthdRateBasis ? ` · ${detail.lthdRateBasis}` : "";
+  const rental = detail.rental973Lthd;
+  const rateBasis = rental ? rental.baseRateBasis : detail.lthdRateBasis;
+  const basisMemo = rateBasis ? ` · ${rateBasis}` : "";
   // 상계했으면 기존건물분양도차익(인가 전 분 + 인가 후 기존주택분)에 공제했다 — `lthdBaseGain`.
-  const base = detail.lthdBaseGain !== undefined ? `기존건물분 양도차익(인가 전 분 + 인가 후 기존주택분) ${fmt(detail.lthdBaseGain)}` : fmt(detail.gain);
+  const nettedBase = detail.lthdBaseGain !== undefined ? `기존건물분 양도차익(인가 전 분 + 인가 후 기존주택분) ${fmt(detail.lthdBaseGain)}` : undefined;
+  const base = nettedBase ?? fmt(detail.gain);
+  // 조특법 §97의3 특례 — 분기 율은 두 율을 섞은 값이라 두 항으로 적는다. 표·거주 메모는 비임대분에 쓴 일반 공제율의 근거다.
+  if (rental) {
+    const memo = rental.nonRentalGain > 0 ? `${residenceMemo}${basisMemo}` : "";
+    return `${nettedBase ? `${nettedBase} 중 ` : ""}${redevRental973Expr(detail)} (보유 ${years}년 ${months}개월${memo}) = ${fmt(detail.lthd)}`;
+  }
   return `${base} × ${pct}% (보유 ${years}년 ${months}개월${residenceMemo}${basisMemo}) = ${fmt(detail.lthd)}`;
 }
 
@@ -735,8 +745,15 @@ export function buildRedevPerAssetForLthdPart(
       const rp = redevLthdPart(d, "residence");
       if (part === "holding") {
         return rp > 0
-          ? `장기보유특별공제 ${fmt(d.lthd)} − 거주기간분 ${fmt(rp)} = ${fmt(hp)}`
+          ? `장기보유특별공제 ${fmt(d.lthd)} − 거주기간분 ${fmt(rp)} = ${fmt(hp)}${d.rental973Lthd ? ` (${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3} 특례 공제 포함)` : ""}`
           : `장기보유특별공제 ${fmt(d.lthd)} 전액 (거주기간분 없음)`;
+      }
+      const rental = d.rental973Lthd;
+      if (rp > 0 && rental?.baseResidenceRate !== undefined) {
+        return (
+          `그 밖의 양도차익 ${fmt(rental.nonRentalGain)} × ${Math.round(rental.baseResidenceRate * 100)}% = ${fmt(rp)}` +
+          ` (§95② 표2 거주기간별 공제율 — 임대기간 분 양도차익은 ${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3} 특례 공제율만 적용)`
+        );
       }
       return rp > 0
         ? `거주 ${Math.floor((d.residenceMonths ?? 0) / 12)}년 — 거주기간분 ${fmt(rp)} (§95② 표2)`

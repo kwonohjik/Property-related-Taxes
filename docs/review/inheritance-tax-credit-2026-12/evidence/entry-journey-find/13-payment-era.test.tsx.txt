@@ -1,0 +1,30 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, refresh: () => {} }), usePathname: () => "/calc/inheritance-tax", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig() as object), PDFDownloadLink: () => null }));
+import { mkForm, calcFrom, seedForm } from "./_dom";
+const H = (i: number, name: string): any => ({ id: `heir-176000000000${i}`, relation: "child", name, birthDate: "1950-01-01", residentNumber: "500101-1234567" });
+const land = (v: number): any => ({ id: "prop-1760000000005", category: "real_estate_land", name: "토지", marketValue: v });
+const slice = (t: string, k: string, a = 30, n = 260) => { const i = t.indexOf(k); return i < 0 ? `(없음: ${k})` : t.slice(Math.max(0, i - a), i + n); };
+it("연부연납·물납 시기", async () => {
+  // 과세표준 ≈ 1.45억/2.0억 → 세액 1천만~2천만 / 2천만 초과
+  for (const [d, v] of [["2007-12-31", 650_000_000], ["2008-01-01", 650_000_000], ["2007-12-31", 700_000_000], ["2008-01-01", 700_000_000], ["2012-06-01", 650_000_000], ["2014-01-01", 650_000_000]] as [string, number][]) {
+    const c = await calcFrom(seedForm(mkForm({ deathDate: d, heirs: [H(1, "가"), H(2, "나")], estateItems: [land(v)], paymentInKindEnabled: true })));
+    const r = c.json?.result;
+    console.log("\n==", d, v, "err", c.error, "FT", r?.finalTax);
+    console.log("  연부연납:", slice(c.text, "연부연납 안내 (상증법", 0, 110));
+    console.log("  물납:", slice(c.text, "물납 (상", 0, 40), "|", slice(c.text, "2천만원", 60, 120));
+  }
+}, 120000);
+it("입력 화면·검증 문구 — 2007 개시 연부연납 4년", async () => {
+  let step = "";
+  const c = await calcFrom(seedForm(mkForm({ deathDate: "2007-06-01", heirs: [H(1, "가")], estateItems: [land(2e9)], installmentEnabled: true, installmentYears: "5" })), () => { step = document.body.textContent ?? ""; });
+  console.log("입력:", slice(step, "일반 상속재산 기준 1~", 10, 120), "| 오류", c.error);
+  console.log("결과:", slice(c.text, "연부연납 일정표", 0, 200));
+  const c2 = await calcFrom(seedForm(mkForm({ deathDate: "2007-06-01", heirs: [H(1, "가")], estateItems: [land(2e9)], installmentEnabled: true, installmentYears: "6" })));
+  console.log("6년 오류:", c2.error);
+}, 120000);

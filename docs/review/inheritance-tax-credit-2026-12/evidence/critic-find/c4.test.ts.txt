@@ -1,0 +1,15 @@
+import { it } from "vitest";
+import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
+import { calcInheritanceGiftLatePayment } from "@/lib/tax-engine/inheritance-gift-penalty";
+it("I 2022년 개시 가업상속 연부연납", () => {
+  for (const [d, f] of [["2021-12-31", "2022-06-30"], ["2022-06-01", "2022-12-31"], ["2023-01-01", "2023-07-31"]]) {
+    const r: any = calcInstallmentSchedule({ finalTax: 3_000_000_000, eventDate: new Date(d), filingDeadline: new Date(f), today: new Date("2026-12-25"), requestedYears: 10, familyBusiness: { familyBusinessValue: 6_000_000_000, familyBusinessDeduction: 2_000_000_000, grossEstateValue: 20_000_000_000, mode: "straight20" } } as any);
+    console.log("I", d, "rows", r.rows?.length, "마지막 납부", r.rows?.at(-1)?.dueDate?.toISOString?.().slice(0, 10), "가산금", r.totalSurcharge, "| 미지원:", (r.unsupportedReason ?? "").slice(0, 60), "| notes", JSON.stringify(r.notes).slice(0, 400));
+  }
+});
+it("J 납부지연 일수", () => {
+  for (const [dl, p] of [["2024-09-30", "2025-09-30"], ["2026-06-30", "2026-09-30"]]) {
+    const r = calcInheritanceGiftLatePayment({ filingStatus: "on_time", unpaidTax: 838_000_000, paymentDeadline: dl, actualPaymentDate: p } as any);
+    console.log("J", dl, p, r.elapsedDays, r.penalty);
+  }
+});

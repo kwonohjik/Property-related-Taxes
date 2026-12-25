@@ -1,0 +1,31 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { mk, cash, run, line, n } from "./_h";
+import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+const h = (o: object) => o as unknown as Heir;
+const g = (o: object) => o as unknown as PriorGift;
+const A = h({ id: "a", relation: "child", name: "가", birthDate: "1960-01-01" });
+const B = h({ id: "b", relation: "child", name: "나", birthDate: "1962-01-01" });
+const GK = h({ id: "gk", relation: "legatee", name: "손", birthDate: "1995-01-01", isHeir: false, isGenerationSkipBeneficiary: true });
+const show = async (t: string, i: any) => {
+  const x = await run(i); console.log(`[${t}]`, line(x));
+  for (const p of Object.values(x.r?.heirAllocationResult?.perHeir ?? {})) console.log(`     ${p.heirId} ⑥=${n(p.taxBaseShare)} ⑪=${n(p.computedTaxShare)} *4=${n(p.generationSkipSurcharge)} ⑫=${n(p.priorGiftCredit)} oth=${n(p.otherCreditShare)} ⑬=${n(p.preFilingCreditTax)} ⑮=${n(p.finalTax)}`);
+  if (x.r?.warnings?.length) console.log("     W:", x.r.warnings.join(" | ").slice(0, 500));
+};
+it("§29 한도 비율 > 1 × 할증", async () => {
+  const items = [cash("e1", 2e9, [["a", 1.2e9], ["gk", 0.8e9]])];
+  for (const [tax, base] of [[800_000_000, 2_000_000_000], [800_000_000, 1_495_000_000], [800_000_000, 1_000_000_000]])
+    await show(`외국세 ${n(tax)} 국외과표 ${n(base)}`, mk({ deathDate: "2026-03-10", heirs: [A, GK], items, credit: { foreignTaxPaid: tax, foreignInheritanceTaxBase: base } }));
+  await show("§30만 같은 구성(전의 산출 100억)", mk({ deathDate: "2026-03-10", heirs: [A, GK], items, credit: { shortTermReinheritPriorDeathDate: "2025-06-01", shortTermReinheritTaxPaid: 1e10, shortTermReinheritAssets: [{ name: "x", priorValue: 1e10 }], shortTermReinheritPriorEstateValue: 1e10 } }));
+});
+it("외국납부 음수 — 외국 입력 없이", async () => {
+  for (const d of ["2001-06-01", "2010-06-01", "2015-12-31", "2016-01-01", "2026-03-10"])
+    for (const est of [300_000_000, 200_000_000, 100_000_000, 50_000_000]) {
+      const x = await run(mk({ deathDate: d, heirs: [A, B], items: [cash("e1", est, [["b", est]])], gifts: [g({ giftDate: `${Number(d.slice(0, 4)) - 2}${d.slice(4)}`, isHeir: true, beneficiaryType: "heir", doneeId: "a", doneeRelation: "lineal_descendant", giftAmount: 500_000_000, giftTaxPaid: 90_000_000 })] }));
+      console.log(d, est, line(x));
+    }
+});

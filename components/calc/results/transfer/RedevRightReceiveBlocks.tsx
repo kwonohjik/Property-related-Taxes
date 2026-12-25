@@ -5,7 +5,7 @@
  * `RedevelopmentDetailCard`에서 분리(800줄 정책 — 2026-11-12, 내용 변경 없음).
  */
 import type { RedevelopmentResult } from "@/lib/tax-engine/types/transfer-redevelopment.types";
-import { Row, fmtPct } from "./RedevDetailRow";
+import { Rental973Rows, Row, branchRateText } from "./RedevDetailRow";
 
 // 신규 라벨 상수 (계획서 §3-4 (B) — DetailedStatement 라벨 동기화)
 export const BRANCH_LABEL_RIGHT_RECEIVE_PREAPPROVAL  = "인가전 분 (§166①2호 나목)";
@@ -21,6 +21,12 @@ interface Props {
 
 export function RedevRightReceiveBlocks({ detail, estimatedDeductionRateLabel, preApprovalGiftTax }: Props) {
   const { preApproval, settlement, valuationMeta } = detail;
+  // 표2 단일축(보유 연 8% · 거주분 0)도 표2다 — 엔진 표지 `lthdHoldingOnlyTable2` (R-c08-05). 특례 분기는 분해가 지워져 echo의 표지를 읽는다.
+  const preTable2 = preApproval.lthdHoldingOnlyTable2 || preApproval.rental973Lthd?.baseTable2 || (preApproval.lthdResidencePart ?? 0) > 0;
+  const preTable = preTable2 ? "표2" : "표1";
+  // 특례 분기의 표는 비임대분 공제율의 표다 — 전부 임대분이면 적지 않는다.
+  const rental = preApproval.rental973Lthd;
+  const preRateText = !rental ? `${preTable} ${branchRateText(preApproval)}` : `${branchRateText(preApproval)}${rental.nonRentalGain > 0 ? `(${preTable})` : ""}`;
   return (
       /* 사례 38·39 — 인가전 분(나목) / 인가후 분(가목) 2-블록 분리 표시 */
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -73,9 +79,9 @@ export function RedevRightReceiveBlocks({ detail, estimatedDeductionRateLabel, p
           )}
           <Row label="인가전 양도차익" value={preApproval.gain} highlight />
           <p className="pt-1 border-t border-violet-100 text-micro text-violet-700 dark:text-violet-400">
-            {/* 표2 단일축(보유 연 8% · 거주분 0)도 표2다 — 엔진 표지 `lthdHoldingOnlyTable2` (R-c08-05) */}
-            장기보유공제 ({preApproval.lthdHoldingOnlyTable2 || (preApproval.lthdResidencePart ?? 0) > 0 ? "표2" : "표1"} {fmtPct(preApproval.lthdRate)} · 만 {Math.floor(preApproval.holdingMonths / 12)}년 {preApproval.holdingMonths % 12}개월)
+            장기보유공제 ({preRateText} · 만 {Math.floor(preApproval.holdingMonths / 12)}년 {preApproval.holdingMonths % 12}개월)
           </p>
+          <Rental973Rows branch={preApproval} />
           <Row label="장기보유특별공제 (인가전 분)" value={preApproval.lthd} />
           <div className="pt-1 border-t border-violet-100">
             <Row label="인가전 양도소득금액" value={preApproval.gain - preApproval.lthd} highlight />

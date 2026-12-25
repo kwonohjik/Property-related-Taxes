@@ -23,6 +23,7 @@ import type { CarryoverTaxationDetail } from "./types/transfer-carryover.types";
 import type { TransferTaxAcquisitionOptions } from "./transfer-tax-acquisition-override";
 import { buildCalculatedTaxStep } from "./transfer-tax-split-rate";
 import { resolveSplitAwareTax } from "./transfer-tax-split-rate";
+import { resolveTaxAfterReduction } from "./transfer-tax-104-5-after-reduction";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
 import { hasPartialNonBusinessLand } from "./transfer-tax-split-part-seeds";
 import { buildParcelRateParts } from "./transfer-tax-parcel-rate-parts";
@@ -31,8 +32,9 @@ import { parcelRateBasisText } from "./transfer-tax-parcel-rate-parts";
 import { withNblPartNetShare } from "./transfer-tax-lthd-nbl-part";
 import { isNblLthdExclusionEra } from "./data/lthd-non-business-land-era";
 import { calcReductions } from "./transfer-tax-reductions-calc";
-import { buildParcelExpropriationParts } from "./public-expropriation-reduction";
-import { publicExpropriationPartWiseNotice } from "./public-expropriation-reduction";
+import { buildParcelReductionParts } from "./transfer-tax-parcel-reduction-parts";
+import { parcelReductionNotices } from "./transfer-tax-parcel-reduction-parts";
+import { splittingParcelReduction } from "./transfer-tax-parcel-reduction-parts";
 import { expropriationAcquisitionDate } from "./public-expropriation-reduction";
 import { calculateBuildingPenalty } from "./transfer-tax-building-penalty";
 import { applyReductionStatutoryCap } from "./transfer-tax-reduction-cap";
@@ -180,7 +182,7 @@ export function handleMultiParcelBranch(
   const mpRatesDiffer = parcelRatesDiffer(mpResult.parcelResults, effectiveInput);
   // 한 필지 중 일부만 비사업용이면 §104⑤ 후단 파트 분리 — 일반 경로 STEP 7과 같은 함수·같은 몫(장특 차감 후 `netShare`)이다.
   // 종전에는 자산 단위 `calcTax`만 불러 «전체 누진 + 비사업용분 × 10%p»로 과대했다(5억/1억 · 80%: 122,620,000 — 비다필지 107,884,000).
-  const resolveMpTax = (clause2AfterReduction: boolean) => resolveSplitAwareTax({
+  const resolveMpTax = (clauseAfterReduction?: "aggregate" | "per_asset", basicFirstPart?: number) => resolveSplitAwareTax({
     taxBase: mpTaxBase,
     transferIncome: mpTransferIncome,
     basicDeduction: mpBasicDeduction,
@@ -190,7 +192,8 @@ export function handleMultiParcelBranch(
     parsedRates,
     taxRateInput: withNblPartNetShare(effectiveInput, mpResult.nblPartLthd),
     multiHouseSurchargeResult,
-    clause2AfterReduction,
+    clauseAfterReduction,
+    basicFirstPart,
   });
   const reduceMp = (tax: ReturnType<typeof resolveMpTax>) => calcReductions(
     tax.calculatedTax,
@@ -209,23 +212,28 @@ export function handleMultiParcelBranch(
     // (마지막 positional 인자 — 순서 어긋남 없음. 다필지=토지라 numeric 영향은 사실상 없으나 일관성 확보)
     input.assetContractDate,
     input.isUnregistered,
-    buildParcelExpropriationParts(mpRateParts, tax.splitPartDetail, input.transferDate), // §77 「소급 2년 이전 취득」 필지별 판정
+    buildParcelReductionParts(effectiveInput, mpResult.parcelResults, mpRateParts, tax.splitPartDetail), // §77·§77의2·§77의3 취득 시기 필지별 판정
     expropriationAcquisitionDate(input), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
     input.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
     undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로
     input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)
   );
-  let mpTaxResult = resolveMpTax(false);
-  let mpReductions = reduceMp(mpTaxResult);
-  // §104⑤ 본문 — 감면이 있으면 1호(합산 누진)·2호(자산별 합계) 중 감면세액을 뺀 세액이 더 큰 쪽의 산출세액이다.
-  if (mpTaxResult.splitPartDetail?.chosen === "aggregate" && mpReductions.reductionAmount > 0) {
-    const tax = resolveMpTax(true);
-    const reductions = reduceMp(tax);
-    if (tax.calculatedTax - reductions.reductionAmount > mpTaxResult.calculatedTax - mpReductions.reductionAmount) {
-      mpTaxResult = tax;
-      mpReductions = reductions;
-    }
-  }
+  // 기본공제를 먼저 받을 필지를 바꿔 가며 끝까지 계산해 총 부담이 가장 작은 것을 쓴다 — 다건 집계의 동순위 후보 평가와 같은 기준(재일46014-1685).
+  const burdenOf = ({ tax, reductions }: { tax: ReturnType<typeof resolveMpTax>; reductions: ReturnType<typeof reduceMp> }) => {
+    const { reductionTypeApplied } = reductions;
+    const reductionAmount = applyReductionStatutoryCap({
+      reductionAmount: reductions.reductionAmount, reductionTypeApplied, transferYear: input.transferDate.getUTCFullYear(), priorUsage: input.priorReductionUsage ?? [],
+    }).cappedAmount;
+    const determinedTax = Math.max(0, tax.calculatedTax - reductionAmount);
+    const local = resolveLocalIncomeTax({ localBasisTax: tax.local.calculatedTax, determinedTax, reductionAmount, section114_2Penalties: [] }).localIncomeTax;
+    const rural = reductionTypeApplied && reductionAmount > 0
+      ? resolveTaxCreditRuralSurtax({ reductionTypeApplied, reductionAmount, isSelfCultivatedExpropriatedLand: input.isSelfCultivatedExpropriatedLand }).surtax
+      : 0;
+    return determinedTax + local + rural;
+  };
+  const { tax: mpTaxResult, reductions: mpReductions } = [undefined, ...(mpBasicDeduction > 0 && mpRateParts ? mpRateParts.keys() : [])]
+    .map((first) => resolveTaxAfterReduction(input, (clause) => resolveMpTax(clause, first), reduceMp))
+    .reduce((best, c) => (burdenOf(c) < burdenOf(best) ? c : best));
   steps.push(buildCalculatedTaxStep(mpTaxResult, mpTaxBase));
   const mpPartRateClauses = splitPartRateClauses(mpTaxResult.splitPartDetail);
   const {
@@ -262,7 +270,8 @@ export function handleMultiParcelBranch(
     priorUsage: input.priorReductionUsage ?? [],
   });
   const mpCappedReduction = mpCap.cappedAmount;
-  const mpExproNotice = publicExpropriationPartWiseNotice(mpExproDetail);
+  const mpParcelNotices = parcelReductionNotices(mpReductions, mpReductionTypeApplied);
+  const mpSplitReduction = splittingParcelReduction(effectiveInput, mpResult.parcelResults);
   if (mpCap.step) steps.push(mpCap.step);
 
   const mpDeterminedTax = truncateToWon(Math.max(0, mpTaxResult.calculatedTax - mpCappedReduction));
@@ -426,15 +435,14 @@ export function handleMultiParcelBranch(
     penaltyDetail: mpPenaltyDetail,
     parcelDetails: mpRateParts
       ? mpResult.parcelResults.map((p, i) => {
-          const eligible = mpReductionTypeApplied === "public_expropriation" ? mpRateParts.find((r) => r.parcelNos.includes(i + 1))?.expropriationEligible : undefined;
           return {
             ...p,
             ...(mpRatesDiffer ? { rateBasis: parcelRateBasisText(p, effectiveInput) } : {}),
-            ...(eligible === undefined ? {} : { expropriationEligible: eligible }),
+            ...(mpSplitReduction && mpSplitReduction.type === mpReductionTypeApplied ? { reductionBasis: mpSplitReduction.basisTexts[i] } : {}),
           };
         })
       : mpResult.parcelResults,
-    ...(mpExproNotice ? { warnings: [mpExproNotice] } : {}),
+    ...(mpParcelNotices.length > 0 ? { warnings: mpParcelNotices } : {}),
     ...(mpRateParts ? { parcelRateParts: mpRateParts } : {}),
     /**
      * A20(2026-09-02): 다필지 조기반환이 정상경로의 결과 조립을 건너뛰면서 상류 STEP의

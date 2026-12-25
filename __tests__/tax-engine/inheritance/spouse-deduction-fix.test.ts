@@ -13,7 +13,7 @@ import {
   calcInheritanceDeductions,
 } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { autoComputeGiftTaxBase } from "@/lib/calc/prior-gift-auto-tax";
-import { suggestSpouseActualAmount } from "@/lib/calc/inheritance-deduction-suggest";
+import { suggestSpouseActualAmount } from "@/lib/calc/spouse-actual-suggest";
 import { EXAMPLE_INPUT } from "./fixtures/comprehensive-case-pdf.fixture";
 import type {
   EstateItem,
