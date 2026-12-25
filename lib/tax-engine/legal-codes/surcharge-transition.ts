@@ -59,9 +59,10 @@ export function transitionItemCitation(clause: string, item: "가목" | "나목"
 
 /**
  * 나목4) 표 = 소재 지역별 양도 기한 (국세청 해설서 이미지45, 2026-07-24 확정).
- * 4개월 = 강남·서초·송파·용산 4구. 6개월 = 2025-10-16 추가 지정 조정대상지역.
+ * 6개월 = 표 지역(2025-10-16 추가 지정 조정대상지역). 4개월 = 그 밖 — 강남·서초·송파·용산 4구와 표 밖 조정대상지역
+ * (용인 기흥구 · 구리시 등 2026-07-01 지정 포함 — SR1225-49 · 결정 Q-28).
  * 6개월 명단은 REGULATED_REGIONS(data/regulated-areas.ts) designatedDate==="2025-10-16" 파생
- * (transitionExemptionMonths in multi-house-surcharge-exclusion.ts) — 이 상수는 4개월 지역·기준일만 보유.
+ * (transitionExemptionMonths in multi-house-surcharge-exclusion.ts) — 이 상수는 서울 전역 재지정에서 4개월로 빼낼 4구·기준일만 보유.
  */
 export const SURCHARGE_TRANSITION_FOUR_MONTH_SGG: ReadonlySet<string> = new Set([
   "11680", // 강남구
