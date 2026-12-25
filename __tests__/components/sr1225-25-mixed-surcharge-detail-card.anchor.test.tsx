@@ -64,8 +64,9 @@ describe("SR1225-25 겸용 결과 — 다주택 중과 판정 카드", () => {
     for (const x of w) expect(text.split(x).length - 1).toBe(1);
   });
 
-  it("카드는 「계산 내역」 인쇄 구역 안에 있다", async () => {
+  it("카드는 「계산 내역」 인쇄 구역 안에 있고, 그 구역은 하나다", async () => {
     await show({ n: 2 });
+    expect(document.querySelectorAll('[data-print-id="calculation"]')).toHaveLength(1);
     expect(screen.getByText(CARD, { exact: false }).closest("[data-print-id]")?.getAttribute("data-print-id")).toBe("calculation");
   });
 
