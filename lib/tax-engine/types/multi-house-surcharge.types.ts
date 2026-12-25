@@ -831,7 +831,7 @@ export interface MultiHouseSurchargeInput {
   mergeRestsOnInheritedExclusion?: boolean;
   /**
    * SR1225-45 — 의제(`deemedOneHouseBy155`)가 재고주택을 뺀 주택 수로 다시 판정해 섰는가. 판정에는 쓰지 않고 `true`이고 그 의제로 배제했을 때
-   * 중과 상세에 확인 필요(`INVENTORY_DEEMED_SURCHARGE_NOTICE`)를 싣는다. 중과 주택 수는 재고주택을 그대로 센다.
+   * 중과 상세에 확인 필요(`inventoryDeemedSurchargeNotice` — 근거 조문은 `deemedOneHouseSource`)를 싣는다. 중과 주택 수는 재고주택을 그대로 센다.
    */
   deemedRestsOnInventoryExclusion?: boolean;
   /**

@@ -14,7 +14,7 @@
  * ⚠️ 세액은 `makeMockRatesWithHouseEngine()` — 정본 세액이 아니다.
  * 매트릭스 #2(12억 초과 + 조정대상지역): 법령상 기대값을 정하지 못해(확인 필요) 값을 고정하지 않는다 — 중과 유형 불변만 단언한다.
  */
-import { INVENTORY_DEEMED_SURCHARGE_NOTICE } from "@/lib/tax-engine/one-house/overlap-notice";
+import { inventoryDeemedSurchargeNotice } from "@/lib/tax-engine/one-house/overlap-notice";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
@@ -369,8 +369,8 @@ describe("M2 겸용 경로 × 재고 × 신규주택(§155① 일시적 2주택)
     expect(on?.surchargeApplicable).toBe(false);
     expect(on?.exclusionReasons.map((e) => e.type)).toEqual(["temporary_two_house"]);
     expect(on?.effectiveHouseCount).toBe(off?.effectiveHouseCount);
-    expect(on?.warnings).toContain(INVENTORY_DEEMED_SURCHARGE_NOTICE);
-    expect(off?.warnings ?? []).not.toContain(INVENTORY_DEEMED_SURCHARGE_NOTICE);
+    expect(on?.warnings).toContain(inventoryDeemedSurchargeNotice(undefined));
+    expect(off?.warnings ?? []).not.toContain(inventoryDeemedSurchargeNotice(undefined));
     // 3년을 넘긴 신규 주택은 재고를 빼도 §155①이 서지 않는다 — 중과 그대로
     expect(mixed("2022-01-01", true).multiHouseSurcharge?.surchargeType).toBe("multi_house_3plus");
   });

@@ -60,6 +60,8 @@ export function resolveMixedUseSurchargeDeemed(ctx: {
   inventoryExcludedCount: number;
   /** SR1225-45 — 재고주택을 뺀 입력으로 비과세 축이 세운 §155①④⑤ 의제(`withInventoryExcluded` → `resolveDeemedOneHouseBy155`) */
   inventoryDeemedOneHouseBy155: DeemedOneHouseBasis | undefined;
+  /** SR1225-45 — §89② 판정을 재고주택을 뺀 15호 주택 수 · 재고 행을 더한 제외 목록으로 다시 한 값(단건 두 번째 판정과 같은 입력). 재고가 없거나 세대 사실 미전달이면 undefined */
+  inventoryClause2ForSurcharge: Article89Clause2Result | undefined;
 }): MixedUseSurchargeDeemed {
   const { isOneHousehold, surcharge15Count, inheritedExcludedCount, transferDate, deemedOneHouseBy155, deemedInput } = ctx;
   const { special155Facts, clause2ForSurcharge } = ctx;
@@ -100,34 +102,22 @@ export function resolveMixedUseSurchargeDeemed(ctx: {
       ? clause2SurchargeDeemed(clause2ForSurcharge)
       : undefined;
 
-  const firstDeemed =
-    deemedOneHouseBy155 ?? inheritedDeemed ?? specialDeemed?.basis ?? (ctx.rentalResidenceDeemed ? "long_term_rental_residence" : undefined) ?? cultural155Deemed ?? rightDeemed?.basis;
+  const firstDeemed = surchargeBlocked
+    ? undefined
+    : (deemedOneHouseBy155 ?? inheritedDeemed ?? specialDeemed?.basis ?? (ctx.rentalResidenceDeemed ? "long_term_rental_residence" : undefined) ?? cultural155Deemed ?? rightDeemed?.basis);
   /**
-   * SR1225-45 — 지금 입력으로 서지 않으면 재고주택을 뺀 주택 수(비과세 축과 같은 제외 목록)로 §155①④⑤ · §155②③ · 조특법 경로를 다시 본다(단건 `resolveSurchargeDeemedOneHouseDetail`과
-   * 같은 규칙 · 사용자 결정 Q-25 (가)). 겸용 ⑳은 재고를 비과세에도 반영하지 않아(`transfer-tax-mixed-use-rental-residence.ts`) 열지 않는다. 중과 주택 수는 그대로다.
+   * SR1225-45 — 지금 입력으로 서지 않으면(§89② 게이트에 막힌 경우 포함) 재고주택을 뺀 주택 수(비과세 축과 같은 제외 목록)로 §89② 게이트 → §155①④⑤ ·
+   * §155②③ · 조특법 · §156의2·§156의3 경로를 다시 본다(단건 `resolveSurchargeDeemedOneHouseDetail` 두 번째 판정과 같은 규칙 · 사용자 결정 Q-25 (가)).
+   * 겸용 ⑳은 재고를 비과세에도 반영하지 않아(`transfer-tax-mixed-use-rental-residence.ts`) 열지 않는다. 중과 주택 수는 그대로다.
    */
-  const inventoryCount = Math.max(surcharge15Count - ctx.inventoryExcludedCount, 0);
   const inventoryDeemed =
-    firstDeemed !== undefined || ctx.inventoryExcludedCount === 0
-      ? undefined
-      : (ctx.inventoryDeemedOneHouseBy155 ??
-        inheritedGeneralHouseSurchargeBasis({
-          isOneHousehold,
-          houseCount: inventoryCount,
-          inheritedExcludedCount,
-          specialActExcludedCount: ctx.specialActExcludedCount,
-          specialActVerified15Count: ctx.verifiedSpecial.specialActVerified15Count,
-          transferDate,
-        }) ??
-        specialActHouseExclusionBasis({ isOneHousehold, houseCount: inventoryCount, inheritedExcludedCount, ...ctx.verifiedSpecial })?.basis);
+    firstDeemed === undefined && ctx.inventoryExcludedCount > 0 ? inventorySecondDeemed(ctx, Math.max(surcharge15Count - ctx.inventoryExcludedCount, 0)) : undefined;
 
   return {
     // E-14d — §155②③(상속주택 + 일반주택)은 주택 수가 1로 줄어 §155①④⑤ 의제 분기에 걸리지 않는다
     //   ⇒ 단건(`resolveSurchargeDeemedOneHouse`)과 같은 술어로 경로를 연다.
-    surchargeDeemedOneHouseBy155: surchargeBlocked
-      ? undefined
-      : (firstDeemed ?? inventoryDeemed),
-    surchargeDeemedRestsOnInventoryExclusion: !surchargeBlocked && inventoryDeemed !== undefined, // SR1225-45
+    surchargeDeemedOneHouseBy155: firstDeemed ?? inventoryDeemed?.basis,
+    surchargeDeemedRestsOnInventoryExclusion: inventoryDeemed !== undefined, // SR1225-45
     surchargeDeemedRestsOnInheritedExclusion: !surchargeBlocked && cultural155Deemed !== undefined && inheritedExcludedCount > 0,
     surchargeMergeRestsOnInheritedExclusion: !surchargeBlocked && deemedOneHouseBy155 === "marriage_merge" && inheritedExcludedCount > 0,
     // #16 — 영 §167의10①4호 슬롯의 주택 수는 ① 요소와 같은 제외 후 값이다(route가 원시 수로 만든 boolean을 대체한다).
@@ -144,11 +134,37 @@ export function resolveMixedUseSurchargeDeemed(ctx: {
     // E-14a · E-7 — 조특법 · §156의2·§156의3 경로의 근거 조문(표시용). 다른 경로는 없다.
     //   SR1225-04 — §155①이 권리 취득 타이밍(§156의2③·④)으로 섰으면 그 조문.
     surchargeDeemedOneHouseSource:
-      surchargeBlocked
-        ? undefined
+      firstDeemed === undefined
+        ? inventoryDeemed?.source
         : deemedOneHouseBy155 !== undefined || inheritedDeemed !== undefined
           ? temporaryTwoHouseRightClause(deemedOneHouseBy155, deemedInput, ctx.oneHouseSpecialRules)
           : (specialDeemed?.source ?? rightDeemed?.source),
-    rightDeemingCitedByOldClause1: surchargeBlocked ? undefined : rightDeemed?.citedByOldClause1,
+    rightDeemingCitedByOldClause1: firstDeemed === undefined ? inventoryDeemed?.citedByOldClause1 : rightDeemed?.citedByOldClause1,
   };
+}
+
+/** SR1225-45 두 번째 판정 — 재고주택을 뺀 주택 수(`inventoryCount`)와 그 §89② 판정(`inventoryClause2ForSurcharge`)으로 고른 의제. */
+function inventorySecondDeemed(
+  ctx: Parameters<typeof resolveMixedUseSurchargeDeemed>[0],
+  inventoryCount: number,
+): { basis: DeemedOneHouseBasis; source?: string; citedByOldClause1?: boolean } | undefined {
+  const { isOneHousehold, inheritedExcludedCount, transferDate, inventoryClause2ForSurcharge: clause2 } = ctx;
+  if (clause2 !== undefined && clause2BlocksSurchargeDeeming(clause2)) return undefined;
+  const merge155 =
+    ctx.inventoryDeemedOneHouseBy155 ??
+    inheritedGeneralHouseSurchargeBasis({
+      isOneHousehold,
+      houseCount: inventoryCount,
+      inheritedExcludedCount,
+      specialActExcludedCount: ctx.specialActExcludedCount,
+      specialActVerified15Count: ctx.verifiedSpecial.specialActVerified15Count,
+      transferDate,
+    });
+  if (merge155) {
+    return { basis: merge155, source: temporaryTwoHouseRightClause(ctx.inventoryDeemedOneHouseBy155, ctx.deemedInput, ctx.oneHouseSpecialRules) };
+  }
+  const special = specialActHouseExclusionBasis({ isOneHousehold, houseCount: inventoryCount, inheritedExcludedCount, ...ctx.verifiedSpecial });
+  if (special) return special;
+  // A2-V2 — 단건 두 번째 판정처럼 §156의2·§156의3 예외 충족(`house_with_*_right`)도 잇는다.
+  return clause2 ? clause2SurchargeDeemed(clause2) : undefined;
 }

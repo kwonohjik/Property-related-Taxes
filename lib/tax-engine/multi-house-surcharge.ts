@@ -43,7 +43,7 @@ import { HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE } from "./surcharge-exclusion-ba
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { REVERSE_DOUBLE_MERGE_NOTICE } from "./one-house/merge-deeming";
 import { INHERITED_SPECIAL_OVERLAP_NOTICE } from "./one-house/overlap-notice";
-import { INVENTORY_DEEMED_SURCHARGE_NOTICE } from "./one-house/overlap-notice";
+import { inventoryDeemedSurchargeNotice } from "./one-house/overlap-notice";
 import { rightsOnlyThreePlusNotice } from "./multi-house-surcharge-unverified-notices";
 import { twelveHoSideHouseNotice } from "./multi-house-surcharge-unverified-notices";
 
@@ -489,7 +489,7 @@ function computeMultiHouseSurcharge(
   }
 
   // Step 6: 중과 배제 사유 및 유예 판단
-  const { isExcluded, exclusionReasons, isSuspended, suspensionBasis, suspensionDeadline, warnings: exclusionWarnings } = determineSurchargeExclusion(
+  const { isExcluded, exclusionReasons, excludedByDeemed, isSuspended, suspensionBasis, suspensionDeadline, warnings: exclusionWarnings } = determineSurchargeExclusion(
     input,
     effectiveHouseCount,
     suspensionRules,
@@ -633,9 +633,10 @@ function computeMultiHouseSurcharge(
     // SR1225-97 — 2주택 10호(`only_general_two_house`)인데 12호로 뺀 다른 주택이 따로 있으면 확인 필요
     const twelveHo = twelveHoSideHouseNotice({ exclusionReasons, countedRightCount, excludedHouses, sellingHouseId: input.sellingHouseId });
     if (twelveHo) warnings.push(twelveHo);
-    // SR1225-45 — 재고주택을 뺀 주택 수로 선 의제로 배제했으면 해석 미확보를 알린다(위와 같은 모양).
-    if (input.deemedRestsOnInventoryExclusion === true && exclusionReasons.some((r) => r.type === input.deemedOneHouseBy155)) {
-      warnings.push(INVENTORY_DEEMED_SURCHARGE_NOTICE);
+    // SR1225-45 — 재고주택을 뺀 주택 수로 선 의제로 배제했으면 해석 미확보를 알린다. 사유 type은 의제 basis와 다를 수 있어
+    //   (권리 의제 → `right_holding_one_house` · 합가 중첩 → `*_merge`) 「배제 1로 배제했다」는 표지로 가른다.
+    if (input.deemedRestsOnInventoryExclusion === true && excludedByDeemed === true && input.deemedOneHouseBy155) {
+      warnings.push(inventoryDeemedSurchargeNotice(input.deemedOneHouseSource));
     }
     return {
       effectiveHouseCount,

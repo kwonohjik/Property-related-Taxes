@@ -617,6 +617,10 @@ export function judgeMixedUseOneHouseExemption(
     oneHouseSpecialRules,
     inventoryExcludedCount: inventoryIds.length, // SR1225-45
     inventoryDeemedOneHouseBy155: inventoryIds.length > 0 ? exemptionDeemed155 : undefined,
+    inventoryClause2ForSurcharge:
+      clause2Facts && inventoryIds.length > 0
+        ? clause2Judge(Math.max(surcharge15Count - inventoryIds.length, 0), exemptionDeemedInput.knownHouseExclusionHouseIds)
+        : undefined,
   });
 
   /**

@@ -82,6 +82,9 @@ export function resolveSurchargeDeemedOneHouseDetail(
    * (집행기준 89-154-5) §155 의제를 세우며, 15호·13호의 「제155조 … 에 따라 … 1세대 1주택으로 보아 제154조제1항이 적용되는 주택」은 그 의제를
    * 가리킨다. 지금 입력으로 서지 않을 때만 비과세와 같은 제외 목록(`resolveInventoryHouseExclusion` 결과)으로 다시 본다. 중과 **주택 수**는
    * 그대로다(영 §167의3②3호). 정면으로 답한 해석이 없어 그 의제로 배제했으면 확인 필요를 단다(`deemedRestsOnInventoryExclusion`).
+   * 두 번째 판정은 아래 사슬 전부(§89② 게이트 · §155 · 조특법 · ⑳ · §156의2·§156의3 권리 의제)를 다시 본다 — 권리 세대의 §167의4③7호(「제155조, 제156조의2,
+   * 제156조의3 또는 「조세특례제한법」에 따라」) · §167의11①13호(「제156조의2, 제156조의3 또는 …」)도 같은 문형이라 같은 제외 목록을 쓴다(A2-V1). 겸용 경로도 같다
+   * (`transfer-tax-mixed-use-surcharge-deemed.ts` `inventorySecondDeemed` — ⑳ · §155⑥⑧은 겸용에서 열지 않는다).
    */
   if (first || ex.inventoryExclusion.excludedCount === 0) return first;
   const second = deemedOnExclusions(workingInput, parsedRates, generalHouseAcquisitionDate, ex, true);
