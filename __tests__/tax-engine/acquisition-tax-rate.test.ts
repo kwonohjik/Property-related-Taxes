@@ -229,12 +229,12 @@ describe("getBasicRate — 기타 물건 유상취득 4%", () => {
     expect(getBasicRate("land_farmland", "purchase", 200_000_000).rate).toBe(0.03);
   });
 
-  it("차량: 4%", () => {
-    expect(getBasicRate("vehicle", "purchase", 50_000_000).rate).toBe(0.04);
+  it("차량: 종류별 §12①2호 — 비영업용 승용자동차 7%", () => {
+    expect(getBasicRate("vehicle", "purchase", 50_000_000, { nonRealtyKind: "car_passenger" }).rate).toBe(0.07);
   });
 
-  it("회원권: 4%", () => {
-    expect(getBasicRate("membership", "purchase", 100_000_000).rate).toBe(0.04);
+  it("회원권: 2% (§12①7호)", () => {
+    expect(getBasicRate("membership", "purchase", 100_000_000).rate).toBe(0.02);
   });
 });
 

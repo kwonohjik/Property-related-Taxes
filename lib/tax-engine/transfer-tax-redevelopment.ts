@@ -54,6 +54,7 @@ import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax 
 import { REDEVELOPMENT, TRANSFER } from "./legal-codes";
 import { resolveLTHDStartDate } from "./transfer-tax-finalize";
 import { emitPenaltySteps } from "./transfer-tax-penalty-steps";
+import { mayHaveFiledWithRelief } from "./transfer-amendment-2027";
 import { computeAmendment } from "./transfer-tax-amendment";
 import { computeRuralSurtaxDelayedPenalty, ruralSurtaxDelayedPenaltyStep } from "./transfer-tax-rural-surtax-penalty";
 import {
@@ -450,7 +451,7 @@ export function calculateRedevelopmentTax(
   // ─ Step H.5: 수정신고(경정) — 추가납부세액 + 선택적 가산세 (끝 append) ─
   // input.amendment 없으면 undefined → 무영향(additive). finalize STEP 12.5와 동일 패턴.
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta)
+    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta, mayHaveFiledWithRelief([input]))
     : undefined;
   if (amendmentDetail) {
     for (const s of amendmentDetail.steps) steps.push({ ...s, sub: s.sub ?? true });

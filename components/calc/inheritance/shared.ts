@@ -163,6 +163,8 @@ export interface FormState extends AppraisalFeeFormFields {
   priorAssessmentNotified: boolean;
   /** 과소신고 여부 — 정기신고에서만 의미 (§47의3) */
   isUnderReported: boolean;
+  /** 신고기한 안에 신고한 과세표준 — §69 신고세액공제의 신고분(상증령 §65의2). 과소신고에서만 의미 */
+  reportedTaxBase: string;
   /** 당초 신고세액 — §47의3① 「과소신고한 납부세액」 산정 base */
   originalFiledTax: string;
   /** §47의3④1호 적용제외 사유 — 있으면 과소신고가산세 0 */
@@ -304,12 +306,11 @@ export interface FormState extends AppraisalFeeFormFields {
    * ancillaryLandArea·buildingFootprintArea와 함께 전부 또는 전무 입력.
    */
   ancillaryLandRegion: AncillaryLandRegion | "";
-  /**
-   * 주택부수토지 공시가격 (토지분, 원). §23의2① 초과분 차감의 기준가액 — CurrencyInput.
-   * 개별주택가격은 건물+토지 일체이므로 초과분은 이 토지분에서만 차감(건물분 보존).
-   * ancillaryLandArea·buildingFootprintArea·ancillaryLandRegion과 함께 전부 또는 전무 입력.
-   */
+  /** 부수토지·건물 기준시가 (원) — 주택 평가액 중 토지 몫을 정하는 비율. 위 세 칸과 함께 전부 또는 전무 입력 */
   ancillaryLandStdPrice: string;
+  ancillaryBuildingStdPrice: string;
+  /** §23의2① 담보된 피상속인의 채무액 — 빈칸 = 동거주택 카드의 담보채권액, 0 = 빼지 않음(타인 채무) */
+  cohabitSecuredDebt: string;
 }
 
 export type FormSet = (p: Partial<FormState>) => void;
@@ -361,6 +362,7 @@ export const INITIAL_FORM: FormState = {
   lateFilingDate: "",
   priorAssessmentNotified: false,
   isUnderReported: false,
+  reportedTaxBase: "",
   originalFiledTax: "",
   underReportExclusion: "",
   penaltyReason: "normal",
@@ -414,6 +416,8 @@ export const INITIAL_FORM: FormState = {
   buildingFootprintArea: "",
   ancillaryLandRegion: "",
   ancillaryLandStdPrice: "",
+  ancillaryBuildingStdPrice: "",
+  cohabitSecuredDebt: "",
   ...INITIAL_APPRAISAL_FEE_FIELDS,
 };
 

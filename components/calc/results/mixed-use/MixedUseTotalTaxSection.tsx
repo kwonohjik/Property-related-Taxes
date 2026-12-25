@@ -269,7 +269,7 @@ export function MixedUseTotalTaxSection({ breakdown, formData, open, onToggle }:
               value={fmt(t.localIncomePenalty.total)}
               formula={localIncomePenaltyFormula(t.localIncomePenalty)}
             />
-            <LocalIncomePenaltyNotice className="py-1" />
+            <LocalIncomePenaltyNotice className="py-1" details={[t.localIncomePenalty]} />
           </>
         )}
         <DivRow />

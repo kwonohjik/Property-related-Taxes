@@ -263,7 +263,7 @@ const BG_STANDARD_LABEL = "취득시 기준시가 × 채무비율";
  *  1-0. `p.parcelDetails` — 다필지 토지의 필지별 방식(단서 필지는 실가 축)
  *  1-1. 겸용 컴패니언 파트 카드의 `displayAcquisitionMode`(겸용 엔진이 정한 산정방식 — 카드는 실가 item이라 다른 echo가 없다)
  *  2. 일반건물 `assetCards[]` 중 이 자산의 카드 `acquisitionMode`(구 이력은 `usedEstimatedAcquisition`)
- *  3. `p.filingDisplay.estimatedBase` 실재 + swap 아님 — 평범한 환산 자산(`FilingFormTableAggregateHelpers`의 규칙과 같다)
+ *  3. `p.filingDisplay.estimatedBase` 실재 + swap 아님 — 평범한 추계 자산. 감정·매매사례는 `presumedMethod`, 없으면 환산(`FilingFormTableAggregateHelpers`의 규칙과 같다)
  *  4. 그 밖 → 실거래가
  * 어댑터가 상수로 내리던 `usedEstimatedAcquisition:false`로는 환산 자산을 잡지 못했다.
  */
@@ -296,7 +296,7 @@ export function aggregateAcqModes(
       continue;
     }
     const fd = p.filingDisplay;
-    modes.add(fd?.estimatedBase !== undefined && !fd.swapApplied ? "estimated" : "actual");
+    modes.add(fd?.estimatedBase !== undefined && !fd.swapApplied ? fd.presumedMethod ?? "estimated" : "actual");
   }
   return modes;
 }
@@ -355,11 +355,13 @@ const MIXED_LAW = "소득세법 §97①1호 가목·나목";
 export const AGG_ACTUAL_ACQ_HEADING = `자산별 실지거래가액 합계 (상속·증여 자산은 평가액 — ${TRANSFER.INHERITED_AFTER_DEEMED} · 자본적지출은 필요경비 — §97① 2호)`;
 export const AGG_ACTUAL_EXPENSE_HEADING = `자산별 자본적지출·양도비 합계 — ${NECESSARY_EXPENSE.CAPITAL_EXPENDITURE}·${NECESSARY_EXPENSE.TRANSFER_COST}`;
 
-/** 취득가액 집계 소제목 — 전부 실거래가/전부 환산취득가는 종전 문구, 그 밖은 산정방식을 밝힌다. 자산이 없으면 `undefined`. */
+/** 취득가액 집계 소제목 — 한 방식뿐이면 그 방식 이름, 그 밖은 산정방식을 밝힌다. 자산이 없으면 `undefined`. */
 export function aggregateAcqHeading(modes: Set<AggHeadingMode>): string | undefined {
   if (modes.size === 0) return undefined;
   if (modes.size === 1 && modes.has("actual")) return AGG_ACTUAL_ACQ_HEADING;
   if (modes.size === 1 && modes.has("estimated")) return "자산별 환산취득가 합계 — 시행령 §163·§176의2②";
+  if (modes.size === 1 && modes.has("appraisal")) return "자산별 감정가액 합계 — 시행령 §163⑫·§176의2③2호";
+  if (modes.size === 1 && modes.has("salesCase")) return "자산별 매매사례가액 합계 — 시행령 §163⑫·§176의2③1호";
   if (modes.size === 1 && modes.has("bgStandard")) return `자산별 취득가액 합계 — ${BG_STANDARD_LABEL} (시행령 §159①1호)`;
   const names = [
     ...MODE_ORDER.filter((m) => modes.has(m)).map(splitAcqModeLabel),

@@ -7,7 +7,7 @@
 
 import { parseAmount } from "@/lib/calc/number-parse";
 import { rateCountApiFields } from "./comprehensive-rate-count";
-import { residenceStatusApiValue, spouseSeparateApplies } from "./comprehensive-residence";
+import { residenceStatusApiValue, residenceYearsApiValue, spouseSeparateApplies } from "./comprehensive-residence";
 import type { RegionalLowPriceMetroArea } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import type { ComprehensiveFormData } from "@/lib/stores/comprehensive-wizard-store";
@@ -532,6 +532,7 @@ export async function callComprehensiveApi(
       spouseSeparateApplies({ ...transitionalCtx, isCorporate }) && (formData.isSpouseJointSeparate ?? false) ? true : undefined,
     birthDate: isCorporate ? undefined : formData.birthDate || undefined,
     acquisitionDate: isCorporate ? undefined : formData.acquisitionDate || undefined,
+    oneHouseResidenceYears: residenceYearsApiValue(formData),
     // 직전 세액 직접입력 제거(§10 분모는 종부세+재산세 합계라 재산세만으론 역산 불가).
     //   엔진은 previousYearAuto(직전 공시→상당액 자동 산출)만 사용. Zod·엔진 호환 위해 키 유지.
     previousYearTotalTax: undefined,

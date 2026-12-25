@@ -10,6 +10,7 @@ import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ReferenceSiteLinks, REFERENCE_SITES } from "@/components/calc/inputs/ReferenceSiteLink";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { SaleContractTransitionBlock } from "./SaleContractTransitionBlock";
+import { NonRealtyKindField } from "./NonRealtyKindField";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import {
   PROPERTY_TYPE_LABELS,
@@ -163,6 +164,7 @@ export function Step0({
             <option key={v} value={v}>{l}</option>
           ))}
         </select>
+        <NonRealtyKindField form={form} set={set} />
         {isDeemed && (
           <p className="text-xs text-muted-foreground">
             {form.acquisitionCause === "deemed_land_category" ? "지목변경 간주취득 — 토지로 자동 설정" : "간주취득 — 건물(법인자산)로 자동 설정"}

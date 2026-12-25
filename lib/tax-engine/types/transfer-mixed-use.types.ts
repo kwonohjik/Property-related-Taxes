@@ -878,7 +878,10 @@ export interface MixedUseHousingPart {
   proratedTaxableGain: number;
   /** 장기보유공제 표 (1 또는 2) */
   longTermDeductionTable: 1 | 2;
-  /** 조특법 §98의2①1호 — 표2 보유기간별 공제율로 주택분 장특을 계산했다(거주분 없음). `longTermDeductionTable`은 소득세법 판정(표1) 그대로다. */
+  /**
+   * 조특법 §98의2①1호 — 표2 보유기간별 공제율로 주택분 장특을 **전부** 계산했다(거주분 없음). `longTermDeductionTable`은 소득세법 판정(표1) 그대로다.
+   * 1세대1주택 표2 대상이라 토지에만 적용했으면 없다 — 파트별 적용은 `partLthd.*.unsold982Lthd`가 정본이다.
+   */
   lthd982Applied?: true;
   /** 장기보유공제율 */
   longTermDeductionRate: number;
@@ -961,6 +964,8 @@ export interface MixedPartLthdEcho {
    * 조특법 §97의3·§97의4를 이 파트에 적용한 내역 — 주택분만. `SplitPartResult.rental97Lthd`와 같은 정의(`longTermRate`는 일반 공제율이다).
    */
   rental97Lthd?: SplitPartResult["rental97Lthd"];
+  /** 조특법 §98의2①1호 공제율을 이 파트에 적용했다 — 주택분만. `SplitPartResult.unsold982Lthd`와 같은 정의. */
+  unsold982Lthd?: SplitPartResult["unsold982Lthd"];
 }
 export interface MixedPartLthd {
   land: MixedPartLthdEcho;

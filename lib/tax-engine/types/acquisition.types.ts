@@ -24,6 +24,7 @@
  */
 import type { AcquiredHouseExclusionCode } from "../acquisition-surcharge/acquired-house-exclusion";
 import type { DeemedProviso } from "../acquisition-deemed-proviso";
+import type { NonRealtyKind } from "../acquisition-non-realty-rate";
 import type { FirstHomeRegime } from "../acquisition-first-home-era";
 import type { PrivateRentalDetail, RentalReductionInput } from "./acquisition-rental.types";
 import type { ReplacementDetail } from "./acquisition-replacement.types";
@@ -87,12 +88,12 @@ export type PropertyObjectType =
   | "land"           // 토지 (주택 외)
   | "land_farmland"  // 농지 (전·답·과수원 — 상속세율 2.3% 특례)
   | "building"       // 건물 (비주거용)
-  | "vehicle"        // 차량 (자동차관리법상 자동차·건설기계)
-  | "machinery"      // 기계장비 (건설기계관리법 미등록)
+  | "vehicle"        // 차량 (§12①2호 — 종류는 nonRealtyKind)
+  | "machinery"      // 기계장비 (§12①3호 — 종류는 nonRealtyKind)
   | "aircraft"       // 항공기
   | "vessel"         // 선박
   | "mining_right"   // 광업권
-  | "fishing_right"  // 어업권
+  | "fishing_right"  // 어업권·양식업권
   | "membership"     // 회원권 (골프·승마·콘도·종합체육·요트)
   | "standing_tree"; // 입목 (立木)
 
@@ -328,6 +329,8 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
    * `acquiredBy === "nonprofit"`일 때만 반영한다(`isNonprofitBusinessOperatorInput`).
    */
   isNonprofitBusinessOperator?: boolean;
+  /** 차량·기계장비·선박·항공기의 종류(§12①1~4호 세율 구분) — 이 물건들은 간주취득이 아니면 필수 */
+  nonRealtyKind?: NonRealtyKind;
   /** 특수관계인 여부 (지방세기본법 §2④ 기준) */
   isRelatedParty?: boolean;
 

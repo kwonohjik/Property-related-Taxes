@@ -120,12 +120,13 @@ export function computeBurdenedGiftResult(
   const pre16855HousingRate = input.propertyType === "housing" && isPre16855HousingRateDate(acquisitionDate);
   // 무상분 표준세율 — §11①2호 단서 비영리사업자(시행령 §22)면 2.8%
   const nonprofitBusinessOperator = isNonprofitBusinessOperatorInput(input);
+  const nonRealtyKind = input.nonRealtyKind;
   if (pre17473 && input.acquiredBy !== "individual" && isCorpMetro) {
     onerousPre17473CorpRate =
-      getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate }).rate + ACQUISITION_CONST.HEAVY_TAX_BASE_RATE * 2;
+      getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate + ACQUISITION_CONST.HEAVY_TAX_BASE_RATE * 2;
     gratuitousPre17473CorpRate = Math.max(
       0,
-      getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator }).rate * ACQUISITION_CONST.METRO_CORP_MULTIPLIER -
+      getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator, nonRealtyKind }).rate * ACQUISITION_CONST.METRO_CORP_MULTIPLIER -
         ACQUISITION_CONST.METRO_CORP_DEDUCTION
     );
   } else if (pre17473) {
@@ -207,8 +208,8 @@ export function computeBurdenedGiftResult(
   //   (메인 경로 `finalRate`의 max와 같다). 별장은 2023.3.14. 이후 취득분부터 중과 폐지.
   const isHousing = input.propertyType === "housing";
   const onerousBasicRate =
-    onerousPre17473FourHouseRate ?? getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate }).rate;
-  const gratuitousBasicRate = getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator }).rate;
+    onerousPre17473FourHouseRate ?? getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate;
+  const gratuitousBasicRate = getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator, nonRealtyKind }).rate;
   const luxuryApplies =
     input.isLuxuryProperty === true &&
     !(input.luxuryType === "villa" && !isVillaLuxurySurchargeApplicable(acquisitionDate));
@@ -272,6 +273,7 @@ export function computeBurdenedGiftResult(
     gratuitousRate: gratuitousCorp?.surchargeRate ?? gratuitousOtherRate,
     pre16855HousingRate,
     nonprofitBusinessOperator,
+    nonRealtyKind,
   });
   const onerousCorpSurcharged = onerousPre17473CorpRate !== undefined && !onerousLuxuryApplied;
   const gratuitousCorpSurcharged = gratuitousPre17473CorpRate !== undefined && !gratuitousLuxuryApplied;
@@ -308,13 +310,14 @@ export function computeBurdenedGiftResult(
       isSurcharged: onerousSurchargeRate !== undefined || onerousCorpSurcharged || !!onerousLuxuryApplied || !!onerousCorp,
       surchargeType: onerousEduType,
       isRuralRegion: input.isRuralRegion,
+      nonRealtyKind,
       natHousingScope: natParts.onerous,
       basicRate: onerousLuxuryApplied || onerousCorp
         ? onerousBasicRate
         : onerousSurchargeRate !== undefined
           ? SURCHARGE_BASE_STANDARD_RATE
           : onerousCorpSurcharged
-          ? getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate }).rate
+          ? getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate
           : bg.onerousRate,
     }
   );
@@ -325,13 +328,14 @@ export function computeBurdenedGiftResult(
       isSurcharged: gratuitousSurchargeRate !== undefined || gratuitousCorpSurcharged || !!gratuitousLuxuryApplied || !!gratuitousCorp,
       surchargeType: gratuitousEduType,
       isRuralRegion: input.isRuralRegion,
+      nonRealtyKind,
       natHousingScope: natParts.gratuitous,
       basicRate: gratuitousLuxuryApplied || gratuitousCorp
         ? gratuitousBasicRate
         : gratuitousSurchargeRate !== undefined
           ? SURCHARGE_BASE_STANDARD_RATE
           : gratuitousCorpSurcharged
-          ? getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator }).rate
+          ? getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator, nonRealtyKind }).rate
           : bg.gratuitousRate,
     }
   );

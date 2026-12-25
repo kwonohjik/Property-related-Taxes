@@ -4,6 +4,12 @@
 > UI 설계: `inheritance-generation-skip-auto-derivation.ui.design.md` (별도)
 > 작성: 2026-06-01
 
+> **2026-12-25 개정(별지 제9호 리뷰 묶음 E)** — 분자·분모 규칙이 아래와 같이 바뀌었다. 현행 규칙은 `lib/tax-engine/inheritance-generation-skip.ts` 헤더, 숫자는 `__tests__/api/inheritance-genskip-bundle-e.anchor.test.ts`가 정본이다.
+> - 분자 = 받은 재산 − 비과세·불산입 + 추정상속재산 몫(민법상 상속인만) + 가산 사전증여. 20억원 판정도 같은 금액.
+> - 분자 합이 분모보다 크면 분자 합으로 나눈다(비율의 합 1). `cappedDenominator`로 알린다.
+> - 상속받은 재산이 없으면 할증 없음(`noInheritedProperty`, 재산세과-149).
+> - 고지(분자의 사전증여·추정상속재산 · 빼면 할증이 달라지는 공과금·장례비·채무 · 분모 0 · 받는 사람을 고르지 않은 비과세·불산입)는 결과 `warnings` → 「주의 사항」(화면·PDF).
+
 ## Context
 
 상속인 입력 단계에서 손녀(수유자)를 세대생략 대상(`isGenerationSkipBeneficiary`)으로 지정해도, 산출 엔진 STEP 9(`inheritance-tax.ts:520`)가 **전역 수동 입력**(`input.isGenerationSkip`·`generationSkipAssetAmount`)만 참조하여 할증세액이 0으로 누락된다(dual-truth). 배부 단계(`allocation:480`)는 손녀 플래그를 쓰지만 산출이 0이면 0을 배부한다. 또한 글로벌 합계를 세대생략 수유자 각각에 전액 배부하여 **복수 수유자 시 이중과세** 구조 결함이 잠재한다.

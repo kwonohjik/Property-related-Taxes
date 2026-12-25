@@ -56,6 +56,8 @@ export const LTHD_FILING_CODE: Record<LthdFilingKind, string> = {
 export function resolveLthdFilingKind(result: TransferTaxResult, ambiguous = false): LthdFilingKind | undefined {
   // §98의2 표2 보유기간별 공제율 — 엔진이 대체 적용했을 때(lthd982Echo.outcome)
   const echo982 = result.unsold982Detail?.lthd982Echo;
+  // 토지·건물·배율 초과분의 코드가 다르면 자산 하나의 코드로 단정하지 않는다 — 열별 코드는 `partUnsold982Codes`
+  if (hasPartUnsold982Codes(result)) return undefined;
   if (echo982?.outcome === "table2_holding") return "unsold_98_2";
   if (result.longTermHoldingDeduction <= 0) {
     // 공제 0원 — 양도차익이 있어야 「배제」다(차손·비과세는 칸이 의미 없다).
@@ -69,6 +71,32 @@ export function resolveLthdFilingKind(result: TransferTaxResult, ambiguous = fal
   if (ambiguous) return undefined;
   // 표2 여부는 화면 신고서 표가 쓰는 것과 같은 술어(엔진 sub-step 우선). 신호가 없으면 표1.
   return isTable2Applied(result.steps, false) ? "one_house_table2" : "general_table1";
+}
+
+/** 토지에만 §98의2 공제율을 썼거나(`land_table2_holding`), 전부 썼어도 배율 초과 부수토지분 표1 공제액이 섞여 있다 */
+function hasPartUnsold982Codes(result: TransferTaxResult): boolean {
+  const echo = result.unsold982Detail?.lthd982Echo;
+  return echo?.outcome === "land_table2_holding" || (echo?.outcome === "table2_holding" && (echo.excessLandDeduction ?? 0) > 0);
+}
+
+/**
+ * §98의2①1호 공제율이 파트마다 다르게 쓰인 결과의 열별 ⑯ 코드 — 그 밖의 결과는 undefined.
+ * - 토지: 06. 토지 열에 배율 초과분 표1 공제액이 합쳐져 있으면 하나로 단정하지 않고 비운다.
+ * - 건물: 전부 적용했으면 06, 1세대1주택 표2를 유지했으면 01. 공제가 0이면 03(보유기간 미충족).
+ */
+export function partUnsold982Codes(result: TransferTaxResult): { land: string | undefined; building: string | undefined } | undefined {
+  if (!hasPartUnsold982Codes(result)) return undefined;
+  const echo = result.unsold982Detail!.lthd982Echo!;
+  const b = result.mixedUseDetail?.housingPart.partLthd?.building;
+  const s = result.splitDetail?.building;
+  const deduction = b?.longTermDeduction ?? s?.longTermDeduction ?? 0;
+  const gain = b?.taxableGain ?? s?.taxableGainAfterProration ?? s?.gain ?? 0;
+  const applied = echo.outcome === "table2_holding" ? LTHD_FILING_CODE.unsold_98_2 : LTHD_FILING_CODE.one_house_table2;
+  const ownsBuilding = result.splitDetail?.selfOwns !== "land_only";
+  return {
+    land: (echo.excessLandDeduction ?? 0) > 0 ? undefined : LTHD_FILING_CODE.unsold_98_2,
+    building: !ownsBuilding ? undefined : deduction > 0 ? applied : gain > 0 ? LTHD_FILING_CODE.excluded : undefined,
+  };
 }
 
 export function resolveLthdFilingCode(result: TransferTaxResult, ambiguous = false): string | undefined {

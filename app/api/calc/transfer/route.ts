@@ -38,6 +38,7 @@ import { createBuyerPaidTaxSolver } from "./buyer-paid-tax-substitution";
 import { BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE, buyerPaidTaxNotices } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { withSameDayRightsHeld } from "@/lib/tax-engine/one-house/same-day-right";
 import { resolveUnpaidTax } from "@/lib/tax-engine/transfer-tax-unpaid-tax";
+import { withPaidTaxKept } from "@/lib/tax-engine/transfer-tax-unpaid-tax";
 import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, withSurchargeReliefReference } from "@/lib/tax-engine/transfer-surcharge-relief";
 import {
   mixedUseWithSameDayRightWarning,
@@ -501,10 +502,10 @@ export async function POST(request: NextRequest) {
       calculateTransferTax(withPenaltyBase(solveBuyerPaid ? solveBuyerPaid(vary).input : vary(singleInput)), rates);
     const finalInput = withPenaltyBase(singleInput);
     const computed = calculateTransferTax(finalInput, rates);
-    // 완화 대상인지 모르는 중과 주택의 병기 세액(§104⑧) — 가산세 기준도 «완화 대상» 결정세액으로 다시 구한다.
+    // 완화 대상인지 모르는 중과 주택의 병기 세액(§104⑧) — 가산세 기준도 «완화 대상» 결정세액으로 다시 구한다(이미 낸 세액은 그대로).
     const referenced =
       (buyerPaid || finalInput !== singleInput) && hasUnansweredSurchargeRelief(computed)
-        ? withSurchargeReliefReference(computed, recalcWith(assumeSurchargeRelief))
+        ? withSurchargeReliefReference(computed, recalcWith((i) => withPaidTaxKept(assumeSurchargeRelief(i), computed.determinedTax)))
         : computed;
     // 양도일과 같은 날 취득한 권리를 보유로 세면 비과세·세액이 달라질 때만 확인 필요를 싣는다(코드 리뷰 결정 #1).
     const result = withSameDayRightWarning(finalInput, referenced, (counterfactual) =>

@@ -11,6 +11,7 @@ import { LocalIncomePenaltyNotice } from "@/components/calc/results/shared/Local
 import { AmendmentRuralSurtaxNotice } from "@/components/calc/results/shared/AmendmentRuralSurtaxNotice";
 import { shouldShowAmendmentRuralSurtaxNotice } from "@/lib/calc/amendment-rural-surtax-notice";
 import { amendmentHeadlineOf } from "@/lib/calc/result-headline-tax";
+import { amendmentLocalTaxRow } from "@/lib/calc/result-headline-tax";
 import { RURAL_SURTAX_FILING_7_1 } from "@/lib/tax-engine/legal-codes";
 import { CLAIM_PERIOD_ORDINARY_YEARS } from "@/lib/tax-engine/legal-codes";
 import { CLAIM_PERIOD_POSTERIOR_MONTHS } from "@/lib/tax-engine/legal-codes";
@@ -39,6 +40,21 @@ function Row({
         {value}
       </span>
     </div>
+  );
+}
+
+/** 지방소득세 참고 줄 — 정정 방향이 국세와 다르거나 10%로 본 참고값이면 안내를 붙인다. */
+function LocalTaxRow({ detail }: { detail: AmendmentDetail }) {
+  const { label, amount } = amendmentLocalTaxRow(detail);
+  return (
+    <>
+      <Row label={label} value={formatKRW(amount)} muted />
+      {detail.localIncomeTaxNote && (
+        <p data-testid="amendment-local-tax-note" className="pb-1 text-caption leading-relaxed text-muted-foreground">
+          {detail.localIncomeTaxNote}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -152,11 +168,7 @@ export function AmendmentResultCard({
         )}
 
         <div className="mt-2 space-y-0.5">
-          <Row
-            label="참고 · 지방소득세 환급 (지자체 별도 경정청구)"
-            value={formatKRW(detail.refundLocalIncomeTax ?? 0)}
-            muted
-          />
+          <LocalTaxRow detail={detail} />
           <Row label={`참고 · 경정 후 전체 세액${totalScope}`} value={formatKRW(fullTotalTax)} muted />
         </div>
 
@@ -231,11 +243,7 @@ export function AmendmentResultCard({
       {shouldShowAmendmentRuralSurtaxNotice(detail) && <AmendmentRuralSurtaxNotice className="mt-2" />}
 
       <div className="mt-2 space-y-0.5">
-        <Row
-          label="참고 · 추가 지방소득세 (지자체 별도 신고)"
-          value={formatKRW(detail.additionalLocalIncomeTax)}
-          muted
-        />
+        <LocalTaxRow detail={detail} />
         {detail.localIncomePenalty && detail.localIncomePenalty.total > 0 && (
           <Row
             label="참고 · 추가 지방소득세 가산세 (지방세기본법 §54·§55·§57②)"
@@ -246,7 +254,7 @@ export function AmendmentResultCard({
         <Row label={`참고 · 수정 후 전체 세액${totalScope}`} value={formatKRW(fullTotalTax)} muted />
       </div>
       {/* US-29 — 추가 지방소득세의 가산세는 국세 합계 밖의 참고 줄이다(가정·확인 필요 고지) */}
-      {detail.localIncomePenalty && <LocalIncomePenaltyNotice variant="amendment" className="mt-2" />}
+      {detail.localIncomePenalty && <LocalIncomePenaltyNotice variant="amendment" className="mt-2" details={[detail.localIncomePenalty]} />}
 
       {detail.steps.length > 0 && (
         <div className="mt-3">

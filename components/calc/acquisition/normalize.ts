@@ -26,6 +26,7 @@ export interface LegacyFormState {
   acquisitionCause?: string;
   acquiredBy?: string;
   isNonprofitBusinessOperator?: boolean;
+  nonRealtyKind?: string;
   reportedPrice?: string;
   marketValue?: string;
   standardValue?: string;
@@ -112,6 +113,7 @@ export function normalizeAcquisitionForm(
     isNonprofitBusinessOperator: typeof legacy.isNonprofitBusinessOperator === "boolean"
       ? legacy.isNonprofitBusinessOperator
       : INITIAL_FORM.isNonprofitBusinessOperator,
+    nonRealtyKind: typeof legacy.nonRealtyKind === "string" ? legacy.nonRealtyKind : INITIAL_FORM.nonRealtyKind,
     reportedPrice: (legacy.reportedPrice as string) ?? INITIAL_FORM.reportedPrice,
     marketValue: (legacy.marketValue as string) ?? INITIAL_FORM.marketValue,
     standardValue: (legacy.standardValue as string) ?? INITIAL_FORM.standardValue,

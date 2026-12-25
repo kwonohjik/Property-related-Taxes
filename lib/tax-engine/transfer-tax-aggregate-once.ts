@@ -14,6 +14,7 @@ import {
   parseRatesFromMap,
   type CalculationStep,
 } from "./transfer-tax";
+import { mayHaveFiledWithRelief } from "./transfer-amendment-2027";
 import { computeAmendment } from "./transfer-tax-amendment";
 import { resolveUnpaidTax } from "./transfer-tax-unpaid-tax";
 import { computeRuralSurtaxDelayedPenalty, ruralSurtaxDelayedPenaltyStep } from "./transfer-tax-rural-surtax-penalty";
@@ -39,7 +40,7 @@ import {
   unitIdOf,
   type BasicDeductionUnits,
 } from "./transfer-tax-aggregate-basic-units";
-import { lthdConversionStartEcho, resolveDisplayAcquisitionAndExpense, resolveLthdPartsEcho } from "./transfer-tax-aggregate-display-echo";
+import { filingDisplayEcho, lthdConversionStartEcho, resolveDisplayAcquisitionAndExpense } from "./transfer-tax-aggregate-display-echo";
 import { computeSettlement } from "./transfer-tax-settlement";
 import { TRANSFER } from "./legal-codes";
 import { applyRate } from "./tax-utils";
@@ -556,7 +557,7 @@ export function computeAggregateOnce(
   // correctionKind ?? "amend" 내부 분기(refund면 computeRefundClaim 자동 호출).
   // NH-39 — 농특세 총액이 확정된 뒤에 부른다(농특세 정정 별도 줄).
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, determinedTaxBeforePenalty, ruralSurtaxAll, local.basisDelta)
+    ? computeAmendment(input.amendment, determinedTaxBeforePenalty, ruralSurtaxAll, local.basisDelta, mayHaveFiledWithRelief(input.properties))
     : undefined;
 
   // M-11: 예정신고 기납부세액 정산 (소득세법 §111③) — 항상 실행(P??0).
@@ -681,17 +682,7 @@ export function computeAggregateOnce(
       ...(r.item.inheritanceIncidentalCost ? { inheritanceIncidentalCost: r.item.inheritanceIncidentalCost } : {}),
       ...lthdConversionStartEcho(r.singleInput, r.result),
       // [echo] 신고서 표가 단건과 같은 분기를 하도록 파생 입력을 그대로 실어 보낸다(세액 불변).
-      filingDisplay: {
-        estimatedBase: r.result.estimatedBase,
-        estimatedDeduction: r.result.estimatedDeduction,
-        swapApplied: r.result.swapApplied,
-        commercialEstimatedAcquisition:
-          r.result.commercialBuildingValuationDetail?.estimatedAcquisitionTotal,
-        commercialEstimatedDeduction:
-          r.result.commercialBuildingValuationDetail?.estimatedDeductionTotal,
-        lthdHoldingPart: resolveLthdPartsEcho(r.result).holding,
-        lthdResidencePart: resolveLthdPartsEcho(r.result).residence,
-      },
+      filingDisplay: filingDisplayEcho(r),
       // [echo] §166 분할 열 게이트용 (표시 전용 — 세액 불변). 결과탭 코드리뷰 #080 ③.
       redevelopmentDetail: r.result.redevelopmentDetail,
       // [echo] 자산별 부담부증여 §159 명세 — 연간 합산만. 묶음(`burdenedGiftWholeInfo`)은 물건 전체 1건(`burdenedGift`)이 맡는다(타입 주석 · V-BG1).
