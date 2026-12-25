@@ -1,0 +1,16 @@
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { appendFileSync } from "node:fs";
+import { HousePriceYearLookup } from "@/components/calc/transfer/HousePriceYearLookup";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+const log = (s: string) => appendFileSync("<scratchpad>/vb3/d.out.txt", s + "\n");
+it("C1-03 연도 경고", () => {
+  for (const [y, td, fill] of [["2021", "2026-10-20", false], ["2025", "2026-10-20", false], ["2026", "2026-10-20", false], ["2026", "2023-10-20", false], ["2021", "2026-10-20", true], ["2026", "2023-10-20", true]] as [string, string, boolean][]) {
+    const h = { ...createHouseEntry("h1"), officialPrice: "280000000", officialPriceYear: y, addressLookupFilled: true, addressPnu: "4719010100100010000", regionCode: "4719010100", region: "non_capital" as const, acquisitionDate: "2017-05-10" };
+    // fill=true: 소재지 호 선택이 옛 양도일(연도 y 기준)로 채운 뒤 양도일만 바뀐 상태
+    const addressFill = fill ? { year: y, price: "280000000", notice: "", transferDate: `${y}-10-20` } : null;
+    const { container } = render(<HousePriceYearLookup house={h as never} transferDate={td} onUpdate={() => {}} addressFill={addressFill} />);
+    log(`[채운연도=${y} 양도일=${td} addressFill=${fill}] ${container.textContent}`);
+    cleanup();
+  }
+});

@@ -14,6 +14,7 @@ import type {
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { AddressValue } from "@/components/ui/address-search";
 import type { PaymentInKindAcceptanceInputs } from "@/components/calc/results/payment-in-kind/PaymentInKindAcceptanceBlock";
+import type { InstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
 import type { LegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 
 /**
@@ -75,8 +76,8 @@ export interface InheritanceTaxResultViewProps {
   /** 연부연납 입력 (Step4, §71·§72) — 결정세액 미영향 투영 */
   installmentEnabled?: boolean;
   installmentYears?: string;
-  installmentFamilyBusiness?: boolean;
-  installmentFbMode?: "straight20" | "grace10";
+  /** 가업상속재산분 선택 — 「가업상속재산 포함」을 끄면 undefined */
+  installmentFb?: InstallmentFbSelection;
   installmentFutureRate?: string;
   installmentPermitDate?: string;
   installmentElect2020?: boolean;

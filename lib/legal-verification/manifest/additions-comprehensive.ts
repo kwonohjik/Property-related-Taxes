@@ -28,14 +28,65 @@ export const COMPREHENSIVE_ADDITIONS: VerificationRule[] = [
   {
     id: "COMPREHENSIVE.LAND_TAX_BASE",
     citation: "종합부동산세법 §13",
-    keywords: ["5억원을 공제한 금액", "80억원을 공제한 금액", "100분의 60부터 100분의 100까지", "공정시장가액비율"],
+    // 법률 제22153호(2026.12.22. 공포, 2027.1.1. 시행) — 하한 60% → 70%. 토지는 시행령이 100%라 계산은 그대로다.
+    keywords: ["5억원을 공제한 금액", "80억원을 공제한 금액", "100분의 70부터 100분의 100까지", "공정시장가액비율"],
     keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 2027 귀속 주택분 공정시장가액비율 70% — 시행 전 선반영(comprehensive-historical.ts 2027·2028 행) */
+  {
+    id: "COMPREHENSIVE.HOUSING_FAIR_MARKET_RATIO_2027",
+    citation: "종합부동산세법 §8",
+    keywords: ["100분의 70부터 100분의 100까지", "공정시장가액비율"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 2027 귀속 납세의무 기준 — comprehensive-basic-deduction.ts */
+  {
+    id: "COMPREHENSIVE.HOUSING_TAXPAYER_THRESHOLD_2027",
+    citation: "종합부동산세법 §7",
+    keywords: ["다음 각 호의 구분에 따른 금액을 초과하는 자", "14억원", "0원", "9억원"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 2027 귀속 거주별 기본공제 — 4호 계산식(4억 + 5억 × 거주주택가액 ÷ 주택가액합계액)은 그림이라 키워드로 대조할 수 없다 */
+  {
+    id: "COMPREHENSIVE.HOUSING_DEDUCTION_BY_RESIDENCE_2027",
+    citation: "종합부동산세법 §8",
+    keywords: ["소유한 주택에 거주하는 자", "14억원", "12억원", "6억원", "공동명의 1주택", "총 4회를 초과할 수 없다"],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
+  },
+  /** 2027·2028 귀속 주택분 세율 — 표의 구간별 기초세액으로 누진공제를 역산했다 */
+  {
+    id: "COMPREHENSIVE.HOUSING_TAX_RATE_2027",
+    citation: "종합부동산세법 §9",
+    keywords: [
+      "2027년에 납세의무가 성립하는 경우", "2028년 이후에 납세의무가 성립하는 경우",
+      "1천140만원", "3천90만원", "8천90만원", "1억9천970만원",
+      "3천740만원", "1억1천240만원", "2억8천840만원", "1천분의 35", "1천분의 50",
+    ],
+    keywordMode: "ALL",
+    basis: "announced",
+    announcedMst: "292835",
   },
   {
     id: "COMPREHENSIVE.LAND_TAX_RATE_AND_AMOUNT",
     citation: "종합부동산세법 §14",
     keywords: ["토지분 종합합산세액", "토지분 별도합산세액", "토지분 재산세로 부과된 세액", "이를 공제한다"],
     keywordMode: "ALL",
+  },
+  /** 2028 귀속 종합합산 최고세율 4% — §14 개정규정은 2028.1.1. 시행(부칙 §1 단서) */
+  {
+    id: "COMPREHENSIVE.LAND_TAX_RATE_2028",
+    citation: "종합부동산세법 §14",
+    keywords: ["45억원을 초과하는 금액의 1천분의 40"],
+    basis: "announced",
+    announcedMst: "292835",
   },
   {
     id: "COMPREHENSIVE.LAND_TAX_BURDEN_CEILING",

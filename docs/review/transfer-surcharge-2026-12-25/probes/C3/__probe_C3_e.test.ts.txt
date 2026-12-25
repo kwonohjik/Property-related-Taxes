@@ -1,0 +1,19 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, HOUSE, LAND, mk, issues, run, mixBrief, aggBrief, brief, logger, other, type J } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void HOUSE; void brief; void other;
+const warn = (r: J) => JSON.stringify([...(r.data?.aggregated?.warnings ?? []), ...(r.r?.warnings ?? []), ...(r.r?.breakdown?.warnings ?? [])].map((w: string) => String(w).slice(0, 230)));
+const log = logger("c3_e");
+const SUWON = { addressJibun: "경기도 수원시 영통구 매탄동 1", regionCode: "4111710100" };
+const red = (o: J = {}) => ({ type: "new_99_3", contractDate993: "2003-03-01", acquisitionType993: "from_builder", firstContract993: "yes", region993: "outside_speculation", standardPriceAtAcquisition993: "100000000", standardPriceAt5Years: "200000000", standardPriceAtTransfer993: "400000000", exclusiveAreaSqm993: "84", isRecontractExcluded993: false, recontractUnavoidableCause993: false, isRedevelopedNewHouse993: false, previousHouseStdPrice993: "", isResident993: true, isHousingConstructionBusiness993: false, hasOccupancyAtContract: false, ...o });
+it("H2 §99의3 2003 계약 — 양도 당시 12억", async () => {
+  for (const [lab, x] of [["house>shop", {}], ["house<=shop", { residentialFloorArea: "100", nonResidentialFloorArea: "200" }]] as [string, J][])
+    for (const sale of ["1200000000", "1200000001", "1500000000", "2000000000"]) {
+      const a = MIX({ ...SUWON, ...x, acquisitionDate: "2003-09-01", actualSalePrice: sale, reductions: [red()] });
+      const s = mk({ asset: a }); const r = await run(s); log(`[${lab} ${sale} single] ${JSON.stringify(issues(s))} ` + mixBrief(r) + " HP=" + r.r?.apportionment?.housingTransferPrice + " ded=" + JSON.stringify(r.r?.total?.incomeDeduction ?? null)?.slice(0, 200) + " W " + warn(r));
+      const b = mk({ assets: [a, LAND(2, { actualSalePrice: "100000000" })] }); const rb = await run(b); log(`[${lab} ${sale} bundle] ${JSON.stringify(issues(b))} ` + aggBrief(rb) + "\n W " + warn(rb));
+    }
+}, 50000);

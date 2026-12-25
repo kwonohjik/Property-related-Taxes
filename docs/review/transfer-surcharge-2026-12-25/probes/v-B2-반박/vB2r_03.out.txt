@@ -1,0 +1,96 @@
+
+== 밀양(다목 자동?) 5.5억 auto=decline
+손대지 않음: M n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | S n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | D n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 | X n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=552398578
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 라목: M n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | S n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | D n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 | X n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=552398578
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 다목: M n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | S n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | D n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 | X n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=552398578
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+토글 켬만: M n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | S n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | D n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 | X n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=552398578
+    ④단건 {pop:true, type:undefined} ④메뉴 {pop:true, type:undefined} warn=[]
+켬+라목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:true, type:interest} ④메뉴 {pop:true, type:interest} warn=[]
+켬+다목: M n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | S n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | D n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 | X n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=552398578
+    ④단건 {pop:true, type:decline} ④메뉴 {pop:true, type:decline} warn=[]
+토글 끔: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:false, type:undefined} ④메뉴 {pop:false, type:undefined} warn=[]
+
+== 통영 5.5억 auto=interest
+손대지 않음: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 라목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 다목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+토글 켬만: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:true, type:undefined} ④메뉴 {pop:true, type:undefined} warn=[]
+켬+라목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:true, type:interest} ④메뉴 {pop:true, type:interest} warn=[]
+켬+다목: M n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | S n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | D n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 | X n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=552398578
+    ④단건 {pop:true, type:decline} ④메뉴 {pop:true, type:decline} warn=[]
+토글 끔: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:false, type:undefined} ④메뉴 {pop:false, type:undefined} warn=[]
+
+== 부산 서구 3.2억 auto=null
+손대지 않음: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 라목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 다목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+토글 켬만: M n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | S n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | D n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 | X n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=552398578
+    ④단건 {pop:true, type:undefined} ④메뉴 {pop:true, type:undefined} warn=[]
+켬+라목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:true, type:interest} ④메뉴 {pop:true, type:interest} warn=[]
+켬+다목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:true, type:decline} ④메뉴 {pop:true, type:decline} warn=[]
+토글 끔: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:false, type:undefined} ④메뉴 {pop:false, type:undefined} warn=[]
+
+== 대구 서구 3.2억 auto=null
+손대지 않음: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 라목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 다목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+토글 켬만: M n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | S n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | D n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 | X n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=552398578
+    ④단건 {pop:true, type:undefined} ④메뉴 {pop:true, type:undefined} warn=[]
+켬+라목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:true, type:interest} ④메뉴 {pop:true, type:interest} warn=[]
+켬+다목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:true, type:decline} ④메뉴 {pop:true, type:decline} warn=[]
+토글 끔: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:false, type:undefined} ④메뉴 {pop:false, type:undefined} warn=[]
+
+== 서울 은평 3.2억 auto=null
+손대지 않음: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 라목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 다목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+토글 켬만: M n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | S n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | D n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 | X n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=552398578
+    ④단건 {pop:true, type:undefined} ④메뉴 {pop:true, type:undefined} warn=[]
+켬+라목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:true, type:interest} ④메뉴 {pop:true, type:interest} warn=[]
+켬+다목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:true, type:decline} ④메뉴 {pop:true, type:decline} warn=[]
+토글 끔: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:false, type:undefined} ④메뉴 {pop:false, type:undefined} warn=[]
+
+== 광주 북구(지정 없음) 3.2억 auto=null
+손대지 않음: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 라목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+유형만 다목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:undefined, type:undefined} ④메뉴 {pop:undefined, type:undefined} warn=[]
+토글 켬만: M n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | S n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 ⑧0 | D n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=712178500 | X n2 multi_house_2 app1 [] exH[a:population_decline_second_home] tax=552398578
+    ④단건 {pop:true, type:undefined} ④메뉴 {pop:true, type:undefined} warn=[]
+켬+라목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:true, type:interest} ④메뉴 {pop:true, type:interest} warn=[]
+켬+다목: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:true, type:decline} ④메뉴 {pop:true, type:decline} warn=[]
+토글 끔: M n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | S n3 multi_house_3plus app1 [] exH[] tax=832903500 ⑧0 | D n3 multi_house_3plus app1 [] exH[] tax=832903500 | X n3 multi_house_3plus app1 [] exH[] tax=633386736
+    ④단건 {pop:false, type:undefined} ④메뉴 {pop:false, type:undefined} warn=[]

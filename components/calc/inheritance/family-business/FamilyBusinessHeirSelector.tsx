@@ -15,6 +15,7 @@
  *   - feedback_useeffect_store_mirror_forbidden (useMemo만)
  */
 
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { useMemo } from "react";
 import { differenceInYears, parseISO } from "@/lib/tax-engine/utc-date";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -46,13 +47,16 @@ export function FamilyBusinessHeirSelector({
   deathDate,
   onChange,
 }: Props) {
-  // corporate 제외한 자연인 상속인만
-  const naturalHeirs = useMemo(
-    () => heirs.filter((h) => h.relation !== "corporate"),
-    [heirs],
-  );
+  // 상속세법상 상속인만 (상증령 §15③2호) — 수유자·법인·뒤 순위 친족 제외. resolveFamilyBusinessHeirId와 같은 술어.
+  //   수유자로 지정해 둔 옛 이력은 고른 표시 없이 다시 고르게 한다(엔진은 요건 미충족).
+  const naturalHeirs = useMemo(() => {
+    const ids = statutoryHeirIds(heirs);
+    return heirs.filter((h) => ids.has(h.id));
+  }, [heirs]);
 
   // 1명이면 자동선택 (없을 때만) — selectedHeir보다 «먼저» 계산해야 한다.
+  // 고른 사람이 상속인이 아니면(수유자로 지정해 둔 옛 이력) 다시 고르게 한다 — 엔진도 요건 미충족으로 본다.
+  const staleHeir = heirId !== undefined && !naturalHeirs.some((h) => h.id === heirId);
   const autoSelected = naturalHeirs.length === 1 && !heirId;
   const effectiveHeirId = autoSelected ? naturalHeirs[0].id : heirId;
 
@@ -98,6 +102,11 @@ export function FamilyBusinessHeirSelector({
         </div>
       )}
 
+      {staleHeir && (
+        <p data-testid="fb-heir-stale" className="text-caption text-amber-700 dark:text-amber-300">
+          골라 둔 사람이 상속인이 아닙니다. 가업상속인을 다시 고르세요 (상증령 §15③2호).
+        </p>
+      )}
       <RadioCardGroup<string>
         name="fb-heir-id"
         layout="stack"
@@ -123,7 +132,7 @@ export function FamilyBusinessHeirSelector({
       />
 
       {/* 선택된 Heir의 birthDate 미입력 → heirBirthDate DateInput */}
-      {effectiveHeirId && !selectedHeir?.birthDate && (
+      {selectedHeir && !selectedHeir.birthDate && (
         <div className="space-y-1 rounded-md border border-sky-200 bg-sky-50/40 dark:bg-sky-950/20 p-2">
           <p className="text-caption text-sky-700 dark:text-sky-300">
             생년월일을 입력하면 18세(§15③2호 가) 자동판정을 수행합니다.

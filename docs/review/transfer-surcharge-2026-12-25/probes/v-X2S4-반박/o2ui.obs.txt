@@ -1,0 +1,6 @@
+라디오 값들=["purchase","inheritance","gift","carryover_gift","newConstruction","actual","estimated","appraisal","sales_case"]
+patch=[{"acquisitionCause":"carryover_gift","hasSeperateLandAcquisitionDate":false}]
+전환 뒤 asset.acquisitionCause=carryover_gift acquisitionDate(원시)=2022-08-01
+이월과세 카드 input 중 값이 2022-08-01(또는 2022/08/01 조각)인 것=[]
+ data-field 목록=["acquisitionCause","selfOwns","landAcquisitionCause","carryover.giftRegistryDate","carryoverDonorSplit","carryover.donorAcquisitionDate","carryover.donorAcquisitionPrice","carryover.giftTaxAmount","carryover.donorCapitalExpenditure","carryover.giftDateValuation","carryover.giftDebtAssumed","carryover.donorRelation","carryover.donorSameHousehold"]
+등기접수일 2022-08-17 입력 뒤: 원시 acquisitionDate=2022-08-01 ④ leaf primaryAcquisitionDateOf=2022-08-17 (patch 수 1)

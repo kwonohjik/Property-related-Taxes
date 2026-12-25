@@ -1,0 +1,30 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/transfer-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, other, issues, multi, multiView, singleView, asset, log, around, collect, ResultPdfDocument, aggregateToFilingResult, type J } from "./__probe_U1_lib";
+import { breakdownToFilingResult } from "@/components/calc/results/MultiTransferPropertyBreakdown";
+const KW = /중과|유예|배제|주택 수|3주택|2주택/;
+const pdf = (r: J) => collect((ResultPdfDocument as J)({ taxType: "transfer", taxTypeLabel: "양도소득세", createdAt: "2026-12-25", resultData: JSON.parse(JSON.stringify(r)) }));
+const show = (t: string[]) => t.filter((x) => KW.test(x)).forEach((x) => log("  P", x.slice(0, 260)));
+const CASES: Record<string, J> = {
+  "3주택 중과": { n: 2 },
+  "3주택 유예": { n: 2, form: { transferDate: "2026-05-09" } },
+  "2주택 배제(상속 5년)": { houses: [other("h1", { isInherited: true, acquisitionOrigin: "general", inheritedDate: "2024-03-01", acquisitionDate: "2024-03-01" })] },
+  "2주택 배제(11호)": { n: 1, asset: { }, form: { gracePeriod: undefined } },
+  "2주택 1억 이하 배제": { n: 1, asset: { standardPriceAtTransfer: "90000000", regionInRedevelopmentZone: "no" } },
+};
+it("단건 PDF", async () => {
+  for (const [k, o] of Object.entries(CASES)) {
+    const f = mk(o); const s = await run(f);
+    log("\n#### PDF 단건", k, "⑧", issues(f).join("|").slice(0, 300), s.err ?? JSON.stringify({ tax: s.r.calculatedTax, st: s.r.surchargeType, sus: s.r.isSurchargeSuspended, xr: s.r.multiHouseSurchargeDetail?.exclusionReasons, xh: s.r.multiHouseSurchargeDetail?.excludedHouses, w: s.r.multiHouseSurchargeDetail?.warnings }));
+    if (!s.err) { show(pdf(s.r)); }
+  }
+  for (const [k, o] of Object.entries(CASES)) {
+    const m = await multi([mk(o)]);
+    log("\n#### PDF 다건", k, m.err ?? JSON.stringify({ tax: m.r.calculatedTax, rg: m.r.properties[0].rateGroup, keys: Object.keys(m.r.properties[0]).filter((x) => /urcharge/.test(x)) }));
+    if (!m.err) show(collect((ResultPdfDocument as J)({ taxType: "transfer_multi", taxTypeLabel: "양도소득세", createdAt: "2026-12-25", resultData: JSON.parse(JSON.stringify(m.r)) })));
+  }
+  void breakdownToFilingResult; void singleView; void multiView; void asset; void around; void aggregateToFilingResult;
+  expect(1).toBe(1);
+}, 60000);

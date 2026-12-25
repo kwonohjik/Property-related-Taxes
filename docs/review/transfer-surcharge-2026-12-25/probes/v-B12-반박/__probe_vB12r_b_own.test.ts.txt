@@ -1,0 +1,26 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, brief, gen, rental, ltr, mkLog, menuForm, menu, menuBrief, type J } from "./__probe_vB12r_lib";
+const log = mkLog("b.out.txt"); const TD = "2026-11-16";
+const own = (o: J) => ({ sellingHouseExclusion: { longTermRental: o } });
+const go = async (label: string, td: string, top: J) => { const o = await run(form(td, [gen("x"), gen("y")], top)); log(label + " :: " + brief(o, 420)); return o; };
+const S: J = { saMokBaseArticle: "가", hasHalfDutyPeriodMet: true, isSoldWithin1YearOfCancellation: true, isApartment: true };
+it("C5-06 양도 주택 사목 날짜 모순", async () => {
+  log("== C5-06");
+  for (const c of ["2026-04-10", "2025-11-16", "2025-11-15", "2022-02-02", "2020-08-18", "2020-08-17", "2026-11-17", "2027-03-03"]) await go("말소 " + c + " 선언 on", TD, own(ltr("G", "2017-09-01", { ...S, rentalCancellationDate: c })));
+  await go("말소 2026-04-10 1년내 off", TD, own(ltr("G", "2017-09-01", { ...S, rentalCancellationDate: "2026-04-10", isSoldWithin1YearOfCancellation: false })));
+  await go("말소 2026-04-10 1/2 off", TD, own(ltr("G", "2017-09-01", { ...S, rentalCancellationDate: "2026-04-10", hasHalfDutyPeriodMet: false })));
+  const o = await go("임대 2개월(2021-01-05~2021-03-05 말소) 1/2 on · 양도 2021-07-01", "2021-07-01", own(ltr("G", "2018-02-01", { ...S, rentalStartDate: "2021-01-05", rentalCancellationDate: "2021-03-05" })));
+  log("  body.sellingHouseExclusion=" + JSON.stringify(o.body.sellingHouseExclusion ?? o.body.houses?.find((h: J) => h.isLongTermRental)).slice(0, 900));
+});
+it("C5-12/14 이름·고지", async () => {
+  log("== C5-12 자동말소(2021-09-01) 사실");
+  await go("양도 주택 사목 1년내 off", TD, own(ltr("G", "2017-09-01", { ...S, rentalCancellationDate: "2021-09-01", isSoldWithin1YearOfCancellation: false })));
+  await go("양도 주택 가목+자동말소", TD, own(ltr("A", "2017-09-01", { isApartment: true, rentalCancelledDate: "2021-09-01", rentalCancellationReason: "auto" })));
+  const oth = async (l: string, f: (id: string) => J) => log(l + " :: " + brief(await run(form(TD, [f("x"), f("y")])), 420));
+  await oth("다른 주택 사목 1년내 off", (id) => rental(id, "G", "2017-09-01", { ...S, rentalCancellationDate: "2021-09-01", isSoldWithin1YearOfCancellation: false }));
+  await oth("다른 주택 가목+자동말소", (id) => rental(id, "A", "2017-09-01", { isApartment: true, rentalCancelledDate: "2021-09-01", rentalCancellationReason: "auto" }));
+  log("== C5-14 양도 주택 가목+자진말소 2026-04-10");
+  await go("양도 주택 가목+자진말소", TD, own(ltr("A", "2017-09-01", { isApartment: true, rentalCancelledDate: "2026-04-10", rentalCancellationReason: "voluntary" })));
+  await go("양도 주택 마목(비아파트)+자진말소", TD, own(ltr("E", "2019-03-04", { isApartment: false, rentalCancelledDate: "2026-04-10", rentalCancellationReason: "voluntary" })));
+});

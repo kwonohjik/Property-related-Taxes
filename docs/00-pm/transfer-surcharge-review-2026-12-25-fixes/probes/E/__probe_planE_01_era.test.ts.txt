@@ -1,0 +1,30 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { mk, row, land, show, out, prog } from "./__probe_planE_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const F = "01_era.txt";
+const rB = () => row("B", "2013-01-01"), rC = () => row("C", "2015-01-01"), rD = () => row("D", "2016-01-01");
+const A = (td = "2021-05-20") => mk("A", "2014-01-01", td, "1000000000", "500000000", [rB(), rC(), rD()]);
+const B = (td = "2021-07-20") => mk("B", "2013-01-01", td, "900000000", "500000000", [rC(), rD()]);
+it("SR-30 차익 — 순서 2가지 · 같은 시기 대조", async () => {
+  await show(F, "차익 A(5.20)→B(7.20)", [A(), B()]);
+  await show(F, "차익 B→A", [B(), A()]);
+  await show(F, "대조 둘 다 5월", [A(), B("2021-05-31")]);
+  await show(F, "대조 둘 다 6.1. 이후", [A("2021-06-01"), B()]);
+  out(F, { 손계산: "A 497,500,000×(2021 누진+20%p) + B 400,000,000×(+30%p)", A: prog("2021", 497_500_000, 20), B: prog("2021", 400_000_000, 30), 합: prog("2021", 497_500_000, 20) + prog("2021", 400_000_000, 30) });
+}, 60000);
+it("SR-30 차손", async () => {
+  const a = () => mk("A", "2014-01-01", "2021-05-20", "500000000", "700000000", [rB(), rC(), rD()]);
+  const l = () => land("L", "2021-09-10", "800000000", "400000000");
+  await show(F, "차손 A(-2억)→B(+4억)→토지", [a(), B(), l()]);
+  await show(F, "차손 B→A→토지", [B(), a(), l()]);
+}, 60000);
+it("SR-30 단기 승자 — 5월 1년 미만 · 7월 1년 미만", async () => {
+  const a = () => mk("A", "2020-09-01", "2021-05-20", "1000000000", "700000000", [rB(), rC(), rD()]);
+  const b = () => mk("B", "2020-10-01", "2021-07-20", "900000000", "600000000", [rC(), rD()]);
+  await show(F, "단기 A→B", [a(), b()]);
+  await show(F, "단기 B→A", [b(), a()]);
+}, 60000);

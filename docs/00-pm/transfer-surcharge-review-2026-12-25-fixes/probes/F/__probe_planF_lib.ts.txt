@@ -1,0 +1,38 @@
+/** C4 probe 공용 — 폼 → ⑧ → ④ → ⑫ → route → 엔진(시드 세율 fallback). mock은 각 파일에서 선언한다. */
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+export type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+export const G = "1168010600";
+export const OUT = "<scratchpad>/F";
+export const rows = (n: number, over: J = {}) =>
+  Array.from({ length: n }, (_, i) => ({ ...createHouseEntry(`h${i + 1}`), acquisitionOrigin: "general", acquisitionDate: "2003-03-01", officialPrice: "900000000", region: "capital", regionCode: G, ...over }));
+export const form = (td: string, asset: J, n: number, top: J = {}): J => ({
+  ...createDefaultTransferFormData(), transferDate: td, contractTotalPrice: "1500000000", isOneHousehold: true, householdHousingCount: String(n + 1),
+  isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: true, wasRegulatedAtAcquisitionTouched: true,
+  houses: rows(n), householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: n === 0, bundledSaleMode: "actual",
+  assets: [{ ...makeDefaultAsset(1), assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2005-01-01", fixedAcquisitionPrice: "400000000", actualSalePrice: "1500000000",
+    addressJibun: "서울특별시 강남구 역삼동 1", regionCode: G, residenceInputMode: "direct", residencePeriodMonthsAsset: "0", standardPriceAtTransfer: "900000000", surchargeReliefHouse: "", ...asset }],
+  ...top,
+});
+/** 완공APT — 종전 2005 · 인가 2017-06-01 · 납부 1억 · 권리가액 9억 */
+export const APT: J = { assetKind: "redevelopment_apt", redevSubject: "apt", acquisitionDate: "2005-03-01", fixedAcquisitionPrice: "", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2017-06-01", redevOriginalAssetType: "housing",
+  redevSettlementDirection: "pay", redevSettlementAmount: "100000000", redevRightsValue: "900000000", redevIsSuccessorMember: "no", redevActualAcquisitionPrice: "400000000" };
+export const SUCC: J = { ...APT, redevIsSuccessorMember: "yes", fixedAcquisitionPrice: "600000000", redevActualAcquisitionPrice: "", redevRightsValue: "" };
+export const LAND: J = { ...APT, redevOriginalAssetType: "land" };
+export async function run(f: J, mutBody?: (b: J) => void) {
+  const iss = [0, 1, 2, 3, 4].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}:${String(i.message).slice(0, 110)}`); } catch (e) { return [`throw ${String(e).slice(0, 80)}`]; } });
+  let body: J; try { body = buildTransferTaxRequestBody(f); } catch (e) { return { iss, err: `④ throw ${String(e).slice(0, 120)}`, r: {}, body: {}, status: 0, j: {} } as J; }
+  mutBody?.(body);
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: J = await res.json();
+  return { iss, body, status: res.status, j, r: j.data?.result ?? j.data?.aggregated ?? {}, err: res.status !== 200 ? JSON.stringify(j.error).slice(0, 260) : undefined } as J;
+}
+export const brief = (o: J, warnLen = 80) => { const r = o.r; const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation ?? {}; const n = r.lawChangeNotices ?? [];
+  return [`st${o.status}`, `세율${r.appliedRate}`, `가산${r.surchargeRate}`, `호${r.rateClause}/${r.surchargeShortTermClause ?? "-"}`, `유형${r.surchargeType ?? "-"}`, `유예${r.isSurchargeSuspended}`, `장특${r.longTermHoldingDeduction}`, `산출${r.calculatedTax}`, `비과세${r.isExempt}`,
+    `세율배제${r.rateSurchargeStatutoryExcluded ?? "-"}`, `판정[적용${d.surchargeApplicable} 수${d.effectiveHouseCount} 권리${d.countedRightCount ?? "-"} 배제${(d.exclusionReasons ?? []).map((e: J) => e.type)} 기산${JSON.stringify(d.holdingStart ?? "-").slice(0, 160)} 위기${JSON.stringify(d.crisisAcquisition ?? "-").slice(0, 200)}]`,
+    `고지[${n.map((x: J) => x.id)}]`, `병기${r.surchargeReliefReference?.determinedTax ?? "-"}`, `경고${JSON.stringify([...(r.warnings ?? []), ...(d.warnings ?? [])].map((w: string) => w.slice(0, warnLen)))}`, `⑧${o.iss.join("|")}`, o.err ?? ""].join(" "); };

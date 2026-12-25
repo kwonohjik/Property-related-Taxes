@@ -1,0 +1,74 @@
+/** planD 02 — 부수토지 축(SR-05 · 27 · 28 · 29 · 139 · 140) 재측정. */
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { mk, run, issues, sum, line, logger, HOUSE, LAND, MIX, APT, other, type J } from "./__probe_planD_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("02_land");
+const roster = (n: number) => Array.from({ length: n }, (_, i) => other(`h${i}`));
+const go = async (nm: string, assets: J[], n: number, td = "2026-06-10", form: J = {}, wl = 170) => {
+  const f = mk({ assets, houses: roster(n), td, form }); const x = await run(f); const s = sum(x);
+  log(`## ${nm} n${n} ${td} ⑧=${JSON.stringify(issues(f))}\n   ${line(s, wl)}`); return x;
+};
+it("SR-05 정착면적 빈칸", async () => {
+  log("\n==== SR-05");
+  const L = (o: J = {}) => LAND({ landNature: "appurtenant", assetId: "asset-L", actualSalePrice: "400000000", fixedAcquisitionPrice: "100000000", acquisitionArea: "90", transferArea: "90", ...o });
+  const FP = { buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential" };
+  for (const n of [1, 2]) {
+    await go("한 장 20/5", [HOUSE()], n);
+    await go("16/4 + 4/1 정착 빈칸", [HOUSE({ actualSalePrice: "1600000000", fixedAcquisitionPrice: "400000000" }), L()], n);
+    await go("16/4 + 4/1 정착 100", [HOUSE({ actualSalePrice: "1600000000", fixedAcquisitionPrice: "400000000", ...FP }), L()], n);
+  }
+  const S = { actualSalePrice: "500000000", fixedAcquisitionPrice: "100000000" };
+  await go("한 장 16/4", [HOUSE({ actualSalePrice: "1600000000", fixedAcquisitionPrice: "400000000" })], 0);
+  await go("11/3 + 5/1 정착 빈칸", [HOUSE({ actualSalePrice: "1100000000", fixedAcquisitionPrice: "300000000" }), L(S)], 0);
+  await go("11/3 + 5/1 정착 100", [HOUSE({ actualSalePrice: "1100000000", fixedAcquisitionPrice: "300000000", ...FP }), L(S)], 0);
+  // 역방향(토지 첫 자산) 빈칸
+  await go("역방향 4/1 + 16/4 정착 빈칸", [L({ assetId: "asset-l1" }), HOUSE({ assetId: "asset-h2", actualSalePrice: "1600000000", fixedAcquisitionPrice: "400000000" })], 1);
+  await go("역방향 4/1 + 16/4 정착 100", [L({ assetId: "asset-l1" }), HOUSE({ assetId: "asset-h2", actualSalePrice: "1600000000", fixedAcquisitionPrice: "400000000", ...FP })], 1);
+}, 60000);
+it("SR-27 배율 초과분 장특", async () => {
+  log("\n==== SR-27");
+  const FIVE = { standardPriceAtAcq: "300000000", standardPricePerSqmAtAcq: "400000", buildingStandardPriceAtAcq: "150000000", standardPricePerSqmAtTransfer: "800000", buildingStandardPriceAtTransfer: "400000000", standardPriceAtTransfer: "800000000" };
+  const H = (o: J = {}) => HOUSE({ acquisitionDate: "2014-01-04", fixedAcquisitionPrice: "500000000", actualSalePrice: "1000000000", buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, areaScenario: "same", acquisitionArea: "500", transferArea: "500", surchargeReliefHouse: "no", ...FIVE, ...o });
+  const C = LAND({ acquisitionDate: "2014-01-04", landNature: "appurtenant", acquisitionArea: "200", transferArea: "200", actualSalePrice: "200000000", fixedAcquisitionPrice: "114285714", standardPriceAtTransfer: "160000000", standardPricePerSqmAtTransfer: "800000", assetId: "asset-L" });
+  for (const [td, n] of [["2026-05-09", 1], ["2026-06-10", 0], ["2026-06-10", 1], ["2026-06-10", 2], ["2022-03-01", 1], ["2027-06-10", 1]] as [string, number][]) {
+    const x = await go("한 자산", [H()], n, td, { filedFrom2027: "yes" }, 0);
+    log(`   nb=${JSON.stringify(x.r?.splitDetail?.nonBusinessLandPart)} clauses=${JSON.stringify(x.r?.splitPartRateClauses)}`);
+    await go("두 카드", [H({ acquisitionArea: "300", transferArea: "300", actualSalePrice: "800000000", fixedAcquisitionPrice: "385714286" }), C], n, td, { filedFrom2027: "yes" }, 0);
+  }
+}, 60000);
+it("SR-28 재개발 · 겸용 짝", async () => {
+  log("\n==== SR-28");
+  const FP = { buildingFootprintArea: "150", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential" };
+  const L = (o: J = {}) => LAND({ landNature: "appurtenant", assetId: "asset-L", actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000", acquisitionArea: "50", transferArea: "50", ...o });
+  for (const n of [0, 1, 2]) {
+    await go("주택 단독", [HOUSE(FP)], n); await go("주택 + 부수토지", [HOUSE(FP), L()], n);
+    await go("재개발 단독", [APT(FP)], n); await go("재개발 + 부수토지", [APT(FP), L()], n); await go("재개발 + 나대지", [APT(FP), L({ landNature: "standalone" })], n);
+  }
+  const L2 = (o: J = {}) => L({ actualSalePrice: "400000000", fixedAcquisitionPrice: "100000000", ...o });
+  for (const n of [0, 1]) { await go("겸용 + 부수토지", [MIX(), L2()], n); await go("겸용 + 나대지", [MIX(), L2({ landNature: "standalone" })], n); }
+}, 60000);
+it("SR-29 부수토지 단독 · SR-140 토지만 본인", async () => {
+  log("\n==== SR-29");
+  const L = LAND({ landNature: "appurtenant", actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000", acquisitionArea: "90", transferArea: "90", buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential" });
+  const LO = (o: J = {}): J => HOUSE({ selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "250000000", buildingAcquisitionPrice: "", saleSplitMode: "actual", landTransferPrice: "1000000000", buildingTransferPrice: "", actualSalePrice: "1000000000", fixedAcquisitionPrice: "250000000", landStandardPriceAtTransfer: "675000000", buildingStandardPriceAtTransfer: "225000000", landAcquisitionDate: "2014-03-15", acquisitionArea: "90", transferArea: "90", buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential", standardPriceAtAcquisition: "400000000", standardPriceAtTransfer: "900000000", standardPricePerSqmAtAcquisition: "1000000", standardPricePerSqmAtTransfer: "3000000", ...o });
+  for (const n of [0, 1, 2]) {
+    const x = await go("토지 자산 「부수토지」 단독", [L], n); log(`   body.landNature=${x.body?.landNature} houses=${x.body?.houses?.length}`);
+    await go("주택 자산 토지만 본인(같은 세대)", [LO()], n);
+    await go("주택 자산 토지만 본인(다른 세대)", [LO({ buildingOwnerSameHousehold: false, buildingOwnerHouseholdMerged: undefined })], n);
+  }
+  const x = await go("토지만 본인 10/4 · 건물 양도 없음", [LO({ landAcquisitionPrice: "400000000", fixedAcquisitionPrice: "400000000" })], 0);
+  log(`   exempt=${x.r?.isExempt} 사유=${x.r?.exemptReason}`);
+}, 60000);
+it("SR-139 고가 + 배율 초과 카드", async () => {
+  log("\n==== SR-139");
+  const STD = { standardPriceAtAcq: "350000000", standardPricePerSqmAtAcq: "500000", buildingStandardPriceAtAcq: "150000000", standardPricePerSqmAtTransfer: "1000000", buildingStandardPriceAtTransfer: "300000000", standardPriceAtTransfer: "700000000" };
+  const W = (o: J = {}): J => HOUSE({ acquisitionDate: "2013-07-10", fixedAcquisitionPrice: "600000000", actualSalePrice: "1400000000", buildingFootprintArea: "80", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, areaScenario: "same", acquisitionArea: "400", transferArea: "400", surchargeReliefHouse: "no", ...STD, ...o });
+  const P = (o: J = {}): J => W({ acquisitionArea: "240", transferArea: "240", actualSalePrice: "1080000000", fixedAcquisitionPrice: "462857143", standardPriceAtAcq: "270000000", standardPriceAtTransfer: "540000000", ...o });
+  const C = LAND({ assetId: "asset-L", acquisitionDate: "2013-07-10", fixedAcquisitionPrice: "137142857", actualSalePrice: "320000000", acquisitionArea: "160", transferArea: "160", landNature: "appurtenant", standardPricePerSqmAtTransfer: "1000000", standardPriceAtTransfer: "160000000" });
+  const SP: J = { hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2013-07-10", landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "205714286", buildingAcquisitionPrice: "257142857", saleSplitMode: "actual", landTransferPrice: "480000000", buildingTransferPrice: "600000000", landStandardPriceAtTransfer: "240000000", buildingStandardPriceAtTransfer: "300000000" };
+  await go("한 자산", [W()], 0, "2026-08-20", {}, 400);
+  await go("분리 카드", [P(), C], 0, "2026-08-20", {}, 400);
+  await go("분리 카드 + 주택 토지·건물 분리", [P(SP), C], 0, "2026-08-20", {}, 400);
+}, 60000);

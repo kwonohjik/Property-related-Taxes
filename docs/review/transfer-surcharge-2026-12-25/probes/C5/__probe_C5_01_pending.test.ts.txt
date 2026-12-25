@@ -1,0 +1,18 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, brief, gen, rental, log, menuForm, menu, menuBrief, type J } from "./__probe_C5_lib";
+const TD = "2026-12-01";
+const two = (f: (id: string) => J) => [f("h1"), f("h2")];
+const go = async (label: string, td: string, hs: J[], m = false) => { log(label + " :: " + brief(await run(form(td, hs)), 90)); if (m) log("   " + menuBrief(await menu(menuForm(td, hs)), 90)); };
+it("A 등록일이 양도일 뒤", async () => {
+  log("== A 등록일 > 양도일");
+  for (const d of ["2026-11-30", "2026-12-01", "2026-12-02", "2027-06-01"]) await go("A 등록 " + d, TD, two((id) => rental(id, "E", d)), d === "2027-06-01");
+  await go("A 사업자등록만 양도일 뒤(지자체 2022, 사업자 2027-06-01)", TD, two((id) => rental(id, "E", "2022-01-01", { businessRegistrationDate: "2027-06-01" })));
+  await go("A 지자체 등록일만 뒤", TD, two((id) => rental(id, "E", "2022-01-01", { rentalRegisteredDate: "2027-06-01" })));
+  await go("A 임대개시일만 뒤(등록 2022, 개시 2027-06)", TD, two((id) => rental(id, "E", "2022-01-01", { rentalStartDate: "2027-06-01" })));
+});
+it("B 임대 종료", async () => {
+  log("== B 임대 종료일 의무기간 미충족");
+  for (const e of ["", "2026-11-30", "2026-06-01", "2026-05-31", "2020-01-01"]) await go("B E 2018-01~종료 " + e, TD, two((id) => rental(id, "E", "2018-01-01", { rentalEndDate: e })), e === "2020-01-01");
+  for (const e of ["", "2016-01-01"]) await go("B A목 2015-01-01~종료 " + e, TD, two((id) => rental(id, "A", "2015-01-01", { rentalEndDate: e })));
+});

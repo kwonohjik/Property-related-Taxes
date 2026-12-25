@@ -312,7 +312,7 @@ export const REDUCTION_METADATA: Record<TransferReductionId, ReductionMetadata> 
     category: "standalone",
     effectCategory: "tax_amount",
     uiLabel: "§77의3 — 개발제한구역 매수 토지 감면",
-    effectLabel: "40%(지정일 前 취득+거주) / 25%(20년 前 취득+거주) · 연간 한도 2억",
+    effectLabel: "40%(지정일 이전 취득+거주) / 25%(20년 이전 취득+거주) · 연간 한도 2억",
     isFullyImplemented: true,
   },
   replacement_land_comp: {

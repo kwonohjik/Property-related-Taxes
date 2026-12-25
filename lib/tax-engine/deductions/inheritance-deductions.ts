@@ -11,8 +11,7 @@
  */
 
 import { INH } from "../legal-codes";
-import { isRealHeir } from "../inheritance-legal-share";
-import { isRenouncedHeir } from "../inheritance-legal-share";
+import { statutoryHeirIds } from "../inheritance-legal-share";
 import type {
   CalculationStep,
   EstateItem,
@@ -168,10 +167,10 @@ export function calcInheritanceDeductions(
   //    주 근거는 §2 4호 법문이다. 2305 회신 본문은 기준을 「민법 §1003 단독상속인」으로 두는데,
   //    대법원 2023.3.23. 2020그42 전원합의체(자녀 전원 포기 → 배우자 단독상속인) 이후의 해석례는
   //    찾지 못했다 — 확인 필요.
-  //    수유자(legatee)·영리법인 수증자(corporate)·명시 비상속인(isHeir===false, 예: 며느리 "기타")은
-  //    상속인이 아니므로 제외하고 판정. 단 대습상속인(substituteGroupId 보유)은 isHeir 잔재와 무관하게
-  //    상속인으로 취급 (isRealHeir 단일 진실 — C-1: 대습 며느리 탈락 → §21② 오판 → 일괄공제 부당 배제 방어).
-  const realHeirs = input.heirs.filter((h) => isRealHeir(h) || isRenouncedHeir(h));
+  //    수유자·법인·비상속인 "기타"·앞 순위가 있는 뒤 순위 친족(배우자가 있을 때 형제자매 등)은 상속인이 아니므로
+  //    빼고 판정한다(statutoryHeirIds 단일 진실 — 대습상속인·상속포기자 포함).
+  const statutoryIds = statutoryHeirIds(input.heirs);
+  const realHeirs = input.heirs.filter((h) => statutoryIds.has(h.id));
   const isSpouseSoleHeir =
     realHeirs.length > 0 && realHeirs.every((h) => h.relation === "spouse");
   // §21① 단서: 정기신고(§67)·기한후신고(국기법 §45의3) 모두 없는 완전 무신고 시 일괄공제 5억 고정.
@@ -245,7 +244,7 @@ export function calcInheritanceDeductions(
   const directJudgments = isDirectMode
     ? input.heirs
         .filter((h) => h.isCohabitant === true)
-        .map((h) => judgeCohabitHeir(h.id, h, 0, baseDate))
+        .map((h) => judgeCohabitHeir(h.id, h, 0, baseDate, statutoryIds))
     : [];
   const directTenYearFailed =
     !directJudgments.some((j) => j.qualified) &&
@@ -442,7 +441,11 @@ export function calcInheritanceDeductions(
         input.familyBusiness.heirBirthDate;
       const resolved = resolveFamilyBusinessRequirements(
         // C-13: 비거주자 요건(§18의2①)을 eligibility에 전달 (resolvedInput이 ...input spread)
-        { ...input.familyBusiness, decedentType: input.decedentType },
+        {
+          ...input.familyBusiness,
+          decedentType: input.decedentType,
+          heirIsStatutory: resolvedHeirId === undefined ? undefined : statutoryIds.has(resolvedHeirId),
+        },
         heirBirthDate,
         baseDate,
       );

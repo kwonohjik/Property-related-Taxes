@@ -120,6 +120,8 @@ export interface PropertyEntry {
   // ── 지자체 조례 재산세 감면 (T-08 ⑤ UI 시니어 담당, 여기는 타입만) ──
   reductionRate: string;           // 감면율 % (예: "25" → 25% → 0.25). 빈 문자열 = 감면 없음
   // ── 공유지분율 (⑤ UI 시니어 담당, 여기는 타입만) ──
+  /** 과세기준일 현재 거주 여부 (2027 귀속부터, "" = 아직 답하지 않음) — lib/calc/comprehensive-residence.ts */
+  residenceStatus: "" | "resident" | "non_resident" | "unavoidable";
   ownershipRatio: string;          // 지분율 % (예: "70" → 70% → 0.7). 디폴트 "100"(단독)
   // ── 건물·부속토지 소유자 분리 시가표준액 안분 (사례6, ⑤ UI 시니어 담당) ──
   appurtenantSplitEnabled: boolean; // 분리 토글
@@ -204,6 +206,8 @@ export interface ComprehensiveFormData {
   isOneHouseOwner: boolean;
   /** 부부 공동명의 1주택자 특례 (§10의2) — 개인에만 적용, 법인 시 엔진 무시 */
   isJointOwnershipSpecialCase: boolean;
+  /** 부부 공동명의 1주택을 특례 없이 각자 납부 (§8①2호, 2027 귀속부터) */
+  isSpouseJointSeparate: boolean;
   birthDate: string;               // 생년월일 YYYY-MM-DD (고령자·신청인 공제용)
   acquisitionDate: string;         // 최초 취득일 YYYY-MM-DD (장기보유·신청인 공제용)
 
@@ -292,6 +296,7 @@ function makeProperty(): PropertyEntry {
     section4Facts: {},
     section4Dates: {},
     reductionRate: "",  // 지자체 조례 재산세 감면율 % (빈 문자열 = 감면 없음)
+    residenceStatus: "",
     ownershipRatio: "100",  // 공유지분율 % (디폴트 100 = 단독 소유)
     // 사례6: 건물·부속토지 소유자 분리 (디폴트 OFF)
     appurtenantSplitEnabled: false,
@@ -325,6 +330,7 @@ export const defaultFormData: ComprehensiveFormData = {
   corporateHousingType: "general_corp",    // ② 법인 선택 시 기본 (D-4) — corp* 플래그는 undefined(3-state)
   isOneHouseOwner: false,
   isJointOwnershipSpecialCase: false,      // ② initial value
+  isSpouseJointSeparate: false,
   birthDate: "",
   acquisitionDate: "",
   properties: [makeProperty()],
@@ -424,6 +430,7 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
   // isJointOwnershipSpecialCase: 구 세션 복원 시 undefined → false 폴백 (3중 일치)
   fd.isJointOwnershipSpecialCase =
     fd.isJointOwnershipSpecialCase ?? false;
+  fd.isSpouseJointSeparate = fd.isSpouseJointSeparate ?? false;
   // §8④ per-property 신규 필드: 구 세션 복원 시 undefined → 기본값 (3중 일치)
   if (Array.isArray(fd.properties)) {
     fd.properties = fd.properties.map((p) => ({
@@ -443,6 +450,8 @@ export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): Comp
       landArea: p.landArea ?? "",
       // ③ normalize: 지자체 조례 재산세 감면율 — 구 세션 누락 시 빈문자열 (감면 없음)
       reductionRate: p.reductionRate ?? "",
+      // ③ normalize: 옛 이력은 「아직 답하지 않음」 — 2027 귀속이면 다시 묻는다
+      residenceStatus: p.residenceStatus ?? "",
       ownershipRatio: p.ownershipRatio ?? "100",
       // ③ normalize: 사례6 건물·부속토지 분리 — 구 세션 누락 시 기본값
       appurtenantSplitEnabled: p.appurtenantSplitEnabled ?? false,

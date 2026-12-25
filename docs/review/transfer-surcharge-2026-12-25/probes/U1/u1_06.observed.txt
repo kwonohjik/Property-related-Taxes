@@ -1,0 +1,60 @@
+npm warn Unknown project config "allow-remote". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 ~/workspace/wt-mhs-review
+
+(node:81472) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+#### A 상속5년(제외·배제) / 일반 ⑧  {"tax":272560000,"st":"multi_house_2","app":true,"n":2,"detail":true,"xr":[],"xh":[],"w":["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[true],"카드":true}
+
+#### A 상속5년(제외·배제) / 재개발 ⑧  {"tax":272560000,"st":"multi_house_2","app":true,"n":2,"detail":false,"xr":[],"xh":[],"w":[]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[],"카드":false}
+
+#### A 상속5년(제외·배제) / 겸용 ⑧  {"tax":184335115,"st":"multi_house_2","app":true,"n":2,"detail":false,"xr":[],"xh":[],"w":[]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[],"카드":false}
+
+#### B 가액 미입력 지방 / 일반 ⑧ 1:houses.1:보유 주택 2: 기준시가(공시가격)를 입력하세요. {"tax":322310000,"st":"multi_house_3plus","app":true,"n":3,"detail":true,"xr":[],"xh":[],"w":["다른 보유 주택 1채의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(3억원 이하 — 소득세법 시행령 §167의3①1호) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다"]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[true],"카드":true}
+
+#### B 가액 미입력 지방 / 재개발 ⑧ 1:houses.1:보유 주택 2: 기준시가(공시가격)를 입력하세요. {"tax":322310000,"st":"multi_house_3plus","app":true,"n":3,"detail":false,"xr":[],"xh":[],"w":["다른 보유 주택 1채의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(3억원 이하 — 소득세법 시행령 §167의3①1호) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다"]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[false],"카드":false}
+
+#### B 가액 미입력 지방 / 겸용 ⑧ 1:houses.1:보유 주택 2: 기준시가(공시가격)를 입력하세요. {"tax":211992092,"st":"multi_house_3plus","app":true,"n":3,"detail":false,"xr":[],"xh":[],"w":["다른 보유 주택 1채의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(3억원 이하 — 소득세법 시행령 §167의3①1호) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다"]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[true],"카드":false}
+
+#### C 지방저가 1 + 강남 1 / 일반 ⑧  {"tax":272560000,"st":"multi_house_2","app":true,"n":2,"detail":true,"xr":[],"xh":[{"houseId":"h2","reason":"low_price_local_300","detail":"가액기준 지역 · 양도 당시 기준시가 200,000,000 (300,000,000 이하)"}],"w":["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]}
+   화면에 — {"배제사유":[],"제외주택":[true],"경고":[true],"카드":true}
+
+#### C 지방저가 1 + 강남 1 / 재개발 ⑧  {"tax":272560000,"st":"multi_house_2","app":true,"n":2,"detail":false,"xr":[],"xh":[{"houseId":"h2","reason":"low_price_local_300","detail":"가액기준 지역 · 양도 당시 기준시가 200,000,000 (300,000,000 이하)"}],"w":[]}
+   화면에 — {"배제사유":[],"제외주택":[false],"경고":[],"카드":false}
+
+#### C 지방저가 1 + 강남 1 / 겸용 ⑧  {"tax":184335115,"st":"multi_house_2","app":true,"n":2,"detail":false,"xr":[],"xh":[{"houseId":"h2","reason":"low_price_local_300","detail":"가액기준 지역 · 양도 당시 기준시가 200,000,000 (300,000,000 이하)"}],"w":[]}
+   화면에 — {"배제사유":[],"제외주택":[false],"경고":[],"카드":false}
+
+#### D 1억 이하 판정불가 / 일반 ⑧  {"tax":272560000,"st":"multi_house_2","app":true,"n":2,"detail":true,"xr":[],"xh":[],"w":["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[true],"카드":true}
+
+#### D 1억 이하 판정불가 / 재개발 ⑧  {"tax":272560000,"st":"multi_house_2","app":true,"n":2,"detail":false,"xr":[],"xh":[],"w":["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[false],"카드":false}
+
+#### D 1억 이하 판정불가 / 겸용 ⑧  {"tax":184335115,"st":"multi_house_2","app":true,"n":2,"detail":false,"xr":[],"xh":[],"w":[]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[],"카드":false}
+
+#### E 장기임대 보유 / 일반 ⑧  {"tax":322310000,"st":"multi_house_3plus","app":true,"n":3,"detail":true,"xr":[],"xh":[],"w":[]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[],"카드":true}
+
+#### E 장기임대 보유 / 재개발 ⑧  {"tax":322310000,"st":"multi_house_3plus","app":true,"n":3,"detail":false,"xr":[],"xh":[],"w":[]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[],"카드":false}
+
+#### E 장기임대 보유 / 겸용 ⑧  {"tax":211992092,"st":"multi_house_3plus","app":true,"n":3,"detail":false,"xr":[],"xh":[],"w":[]}
+   화면에 — {"배제사유":[],"제외주택":[],"경고":[],"카드":false}
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  09:29:49
+   Duration  29.94s (transform 20.07s, setup 169ms, import 26.33s, tests 1.93s, environment 1.20s)
+

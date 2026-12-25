@@ -31,6 +31,7 @@ import {
   shareholderFormulaGapWarning,
 } from "./inheritance-corporate-shareholder-era";
 import { TAX_CREDIT } from "./legal-codes";
+import { netShareClause } from "./inheritance-allocation-net-share";
 import type {
   PriorGift,
   Heir,
@@ -232,9 +233,16 @@ export function mergeCorporateBequestExemption(
       `영리법인 주주인 상속인 등의 면제분 납부세액(지분상당액) 합계 ${paymentTotal.toLocaleString("ko-KR")}원은 결정세액과 별도로 납부하며 신고세액공제를 적용하지 않습니다 — 상증법 §69①의 공제 대상은 상속세산출세액이고, 별지 제9호서식(2026.3.20. 개정) ㊲은 세액공제 계(㉘)를 뺀 뒤 면제분 납부세액(㊱)을 더합니다.`,
     );
   }
+  // 면제세액이 달라지는 문제라 배부표 고지(heir-allocation-notices.ts)와 별도로 결과 경고에도 남긴다
+  if ((allocation.negativeNetShareTotal ?? 0) > 0) {
+    const clause = netShareClause(deathDate);
+    warnings.push(
+      `채무·공과금·장례비 등 분담이 받은 재산보다 큰 사람의 몫${clause ? `(${clause})` : ""}을 0원으로 보고, 넘는 금액 ${allocation.negativeNetShareTotal!.toLocaleString("ko-KR")}원을 영리법인을 포함한 나머지 사람에게 받은 순재산 비율로 나눴습니다 — 영리법인 유증분 면제세액이 이 방식에 따라 달라집니다. 국세청 재삼46014-434(1997.2.25., 구 상속세법 §18① 회신)는 순재산의 점유비율로 보지만 순재산이 0인 사례이고, 순재산이 음수인 경우를 정한 규정·직접 해석례는 찾지 못해 확인 필요입니다.`,
+    );
+  }
   if ((allocation.corporateBequestOverflowCapped ?? 0) > 0) {
     warnings.push(
-      `상속인의 과세가액 상당액이 음수(장례비·채무 부담이 받은 재산보다 큼)여서 영리법인 유증 몫을 ${allocation.corporateBequestOverflowCapped!.toLocaleString("ko-KR")}원 줄여 산출세액 안으로 맞췄습니다(영리법인 비율 상한 100%). 상속인 순재산이 0인 경우는 국세청 재삼46014-434(순재산 점유비율)와 같은 결과이나, 순재산이 음수인 경우를 직접 다룬 해석례는 없어 확인 필요입니다.`,
+      `상속인별로 나누지 못한 채무·공과금·장례비 등이 있어(법정상속인이 없으면 협의분할하지 않은 금액을 나눌 사람이 없습니다) 영리법인 유증 몫을 ${allocation.corporateBequestOverflowCapped!.toLocaleString("ko-KR")}원 줄여 산출세액 안으로 맞췄습니다. 이 금액을 누구의 몫에서 빼는지 정한 규정·직접 해석례는 찾지 못해 확인 필요입니다.`,
     );
   }
 

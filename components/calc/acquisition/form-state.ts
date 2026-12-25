@@ -183,8 +183,15 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   // ─── [P1] 부담부증여·무상취득 관계 ───
   /** 무상취득 단서·부담부증여 §7⑫ 단서 — 수증자 관점 증여자 신분 (단일 소스) */
   giftorRelation: string; // "spouse" | "lineal_ascendant" | "lineal_ascendant_spouse" | "lineal_descendant" | "lineal_descendant_step" | "other" | ""
+  /** 배우자·직계존비속 부담부증여 — 취득자 본인의 소득·재산으로 인수한 채무를 갚을 수 있음이 증명되는지 (지법 §7⑪4호) */
+  giftDebtRepaymentProven: boolean;
   /** 증여자가 1세대 1주택자인지 */
   giftorIs1HHHolder: boolean;
+
+  /** 매매 — 매도인이 배우자·직계존비속인지(지법 §7⑪ 증여 간주). "" = 해당 없음 */
+  saleSellerRelation: string; // "spouse" | "lineal_ascendant" | "lineal_descendant" | ""
+  /** 배우자·직계존비속 매매 — 지급이 증명되는 금액(지법 §7⑪4호). 비우면 전체 증여 */
+  saleProvenPayment: string;
 
   // ─── [P1 v3] §13의2④ 조정지역 지정 전 계약 보호 ───
   /** 계약일이 조정지역 지정고시일 이전인지 */
@@ -547,7 +554,10 @@ export const INITIAL_FORM: FormState = {
 
   // P1 부담부증여·무상취득
   giftorRelation: "",
+  giftDebtRepaymentProven: false,
   giftorIs1HHHolder: false,
+  saleSellerRelation: "",
+  saleProvenPayment: "",
 
   // P1 §13의2④
   contractDateBeforeRegulation: false,

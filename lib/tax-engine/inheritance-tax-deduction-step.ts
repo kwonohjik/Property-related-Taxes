@@ -27,7 +27,6 @@ import {
 } from "./inheritance-gift-common";
 import { computeLegalShares } from "./inheritance-legal-share";
 import { heirsAsIfNotRenounced } from "./inheritance-legal-share";
-import { deriveLegateeAmountNonHeir } from "./inheritance-legal-share";
 import { buildPhaseDFinancialRows } from "./inheritance-tax-financial-rows";
 import { computeTaxIfNoFamilyBusinessDeduction } from "./deductions/family-business-200pct-guard";
 import { computeDefaultSpouseActualAmount } from "./deductions/spouse-actual-default";
@@ -35,6 +34,9 @@ import { computeSpouseActualBySplit } from "./deductions/spouse-actual-split";
 import { spouseActualAssumptionNotices } from "./deductions/spouse-actual-split";
 import { spouseDefaultDebtNotices } from "./deductions/spouse-actual-split";
 import { spouseSplitArgsFrom } from "./deductions/spouse-actual-split";
+import { computeBequestAmounts } from "./deductions/section24-bequest";
+import { resolveSection24Amounts } from "./deductions/section24-bequest";
+import { spouseLimitBequestNotice } from "./deductions/section24-bequest";
 import { deriveFamilyBusinessValue } from "./deductions/family-business";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
@@ -79,11 +81,18 @@ export function runInheritanceDeductionStep(
   //   단순 케이스(legacy)는 기존 calcSpouseDeduction 기본 법정상속분 산정 유지.
   // I-1 정밀산식 단일화 (인터뷰 2026-05-31) — 배우자 상속인 + spouseLegalShareOverride 미입력이면
   //   항상 정밀 법정상속분 산정. (기존 legatee>0·증여공제>0·영리법인 조건부 + calcLegalShareRatios 근사식 폐기)
-  // §24①1호 상속인 외 유증액 — 명시 입력 우선, 미입력 시 협의분할 배분에서 도출(강행규정 — 토글로 막지 않음).
-  //   §19 배우자 법정상속분 분자(령 §17)와 §24 한도에 같은 값.
-  const resolvedLegateeNonHeir =
-    input.deductionInput.legateeAmountNonHeir ??
-    deriveLegateeAmountNonHeir(input.estateItems ?? [], input.heirs);
+  // §24 1호 상속인 외 유증액·2호 상속포기로 다음 순위가 받은 재산 — 명시 입력 우선, 미입력 시 협의분할 배분에서
+  //   과세가액 상당액으로 도출(강행규정 — 토글로 막지 않음). §19① B도 같은 기준(section24-bequest.ts).
+  const bequestAuto = computeBequestAmounts(input, estate);
+  const section24 = resolveSection24Amounts(bequestAuto, {
+    legatee: input.deductionInput.legateeAmountNonHeir,
+    heirWaiver: input.deductionInput.heirWaiverAmount,
+  });
+  const resolvedLegateeNonHeir = section24.legateeForSpouse;
+  if (input.deductionInput.legateeAmountNonHeir === undefined && input.heirs.some((h) => h.relation === "spouse")) {
+    const notice = spouseLimitBequestNotice(bequestAuto);
+    if (notice) allWarnings.push(notice);
+  }
   const wantsAutoSpouseLegalShare =
     input.deductionInput.spouseLegalShareOverride === undefined;
 
@@ -252,8 +261,8 @@ export function runInheritanceDeductionStep(
     priorGiftDeductionTotal:
       input.deductionInput.priorGiftDeductionTotal ??
       computePriorGiftDeductionForLimit(preGifts, input.deathDate),
-    legateeAmountNonHeir: resolvedLegateeNonHeir,
-    heirWaiverAmount: input.deductionInput.heirWaiverAmount ?? 0, // §24 2호 선순위 상속포기 (H-19)
+    legateeAmountNonHeir: section24.legateeForLimit,
+    heirWaiverAmount: section24.heirWaiver, // §24 2호 선순위 상속포기 (H-19)
     disasterLossDeduction: input.deductionInput.disasterLossDeduction ?? 0,
   };
 

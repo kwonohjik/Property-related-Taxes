@@ -27,6 +27,7 @@ import { TRANSFER } from "./legal-codes/transfer";
 import type { RateClause } from "./transfer-tax-rate-clause";
 import type { SurchargeRateClause } from "./transfer-tax-rate-clause";
 import { surchargeReliefEcho } from "./transfer-tax-rate-clause";
+import { appliedConversionStdPrice } from "./transfer-tax-expropriation-valuation";
 import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { CalculationStep, TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
 
@@ -214,7 +215,7 @@ export function buildLossTransferTaxResult({
     ...(usedEstimated ? { estimatedBase, estimatedDeduction: gainEcho.estimatedDeduction } : {}),
     // 환산 기준시가 echo — 정상 반환과 같은 게이트(분리 취득이면 파트별 echo가 대신한다)
     ...(effectiveInput.useEstimatedAcquisition && !splitDetail
-      ? { estimatedStdPriceAtAcquisition: effectiveInput.standardPriceAtAcquisition, estimatedStdPriceAtTransfer: effectiveInput.standardPriceAtTransfer }
+      ? { estimatedStdPriceAtAcquisition: effectiveInput.standardPriceAtAcquisition, estimatedStdPriceAtTransfer: appliedConversionStdPrice(effectiveInput.standardPriceAtTransfer, gainEcho) }
       : {}),
     expenses: gainEcho.appliedExpenses,
     swapApplied: gainEcho.swapApplied,

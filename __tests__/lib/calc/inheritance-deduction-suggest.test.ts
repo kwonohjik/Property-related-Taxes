@@ -10,18 +10,18 @@ import {
   suggestCohabitHouseCandidates,
   suggestFamilyBusinessValue,
   suggestFarmingAssetValue,
-  suggestLegateeAmountNonHeir,
   suggestNetFinancialAssets,
   suggestPriorGiftDeductionTotal,
 } from "@/lib/calc/inheritance-deduction-suggest";
 import { suggestSpouseActualAmount } from "@/lib/calc/spouse-actual-suggest";
+import { suggestSection24Amounts } from "@/lib/calc/section24-suggest";
 import type {
   DebtItem,
   EstateItem,
   Heir,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 
 // ============================================================
 // 헬퍼
@@ -331,7 +331,9 @@ describe("suggestFamilyBusinessValue — §18의2", () => {
 // ADS-9: 상속외자 유증
 // ============================================================
 
-describe("suggestLegateeAmountNonHeir", () => {
+const suggestLegateeAmountNonHeir = (items: EstateItem[], heirs: Heir[]) => suggestSection24Amounts(items, heirs).legatee;
+
+describe("suggestSection24Amounts — 1호 상속인 외 유증", () => {
   it("ADS-9: legatee 분배 합 (heir 분배 제외)", () => {
     const heirs = [
       heir({ id: "h1", relation: "spouse" }),
@@ -403,7 +405,9 @@ describe("suggestLegateeAmountNonHeir", () => {
   });
 });
 
-describe("isStatutoryHeir — 대습상속인 편입 단일진실 (C-1, isRealHeir 위임)", () => {
+const isStatutoryHeir = (h: Heir) => statutoryHeirIds([h]).has(h.id);
+
+describe("statutoryHeirIds — 대습상속인 편입 단일진실 (C-1)", () => {
   it("대습 며느리(isHeir:false + substituteGroupId) → true (isHeir:false 잔재 무시)", () => {
     expect(
       isStatutoryHeir(
@@ -617,7 +621,8 @@ describe("suggestFarmingAssetValue — 영농상속재산 §18의3", () => {
     expect(r.notes?.some((n) => n.includes("자격 충족 상속인 0명"))).toBe(true);
   });
 
-  it("FQ-4: heirAllocations 미입력 + qualifiedHeirIds=['h1'] → 전체 자산 합 (legacy fallback)", () => {
+  // 종전 기대값은 전액 10억 — 나누지 않은 자산은 자격자의 법정상속분만(사용자 결정 2026-12-25)
+  it("FQ-4: heirAllocations 미입력 + qualifiedHeirIds=['h1'] → h1의 법정상속분", () => {
     const items = [
       asset({
         id: "a1",
@@ -627,8 +632,11 @@ describe("suggestFarmingAssetValue — 영농상속재산 §18의3", () => {
         // heirAllocations 미입력
       }),
     ];
-    const r = suggestFarmingAssetValue(items, { type: "personal", decedentEightYearFarming: true, decedentResidenceMet: true, heirIsAdult: true, heirTwoYearFarming: true, heirResidenceMet: true, qualifiedHeirIds: ["h1"] });
-    expect(r.value).toBe(1_000_000_000);
+    const r = suggestFarmingAssetValue(items, { type: "personal", decedentEightYearFarming: true, decedentResidenceMet: true, heirIsAdult: true, heirTwoYearFarming: true, heirResidenceMet: true, qualifiedHeirIds: ["h1"] }, undefined, [
+      heir({ id: "h1" }),
+      heir({ id: "h2" }),
+    ]);
+    expect(r.value).toBe(500_000_000);
   });
 
   it("FQ-5: 다중 자산 × 자격자 ['h1','h2'] 합산", () => {

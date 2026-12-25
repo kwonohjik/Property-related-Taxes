@@ -1,0 +1,37 @@
+import fs from "node:fs";
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { house, land, row, show, settings, OUT, SEOCHO, type J } from "./__probe_vB8r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+void land; void SEOCHO; void settings;
+
+import { computeAutoPriorPaid, selectPriorFiledIndices } from "@/lib/calc/multi-prior-filed";
+import { buildMultiBody } from "./calc/_helpers/single-multi-route-parity";
+import { filedFrom2027Issue } from "@/lib/calc/surcharge-relief-scope";
+const F = "n1.txt";
+it("init", () => fs.writeFileSync(OUT + F, ""));
+it("N1-02 두 건 모두 2026 예정신고 · 신고 시기 예", async () => {
+  const hs = () => [row("x1", "2015-01-05")];
+  const a = house("a", "2014-02-03", "2026-07-20", "1100000000", "600000000", [row("b", "2013-04-05"), ...hs()], { filingDate: "2026-09-30", filedFrom2027: "yes" }, { surchargeReliefHouse: "yes" });
+  const b = house("b", "2013-04-05", "2026-10-12", "1000000000", "500000000", hs(), { filingDate: "2026-12-31", filedFrom2027: "yes" }, { surchargeReliefHouse: "yes" });
+  const props = [a, b].map((form, i) => ({ propertyId: `p${i + 1}`, propertyLabel: `p${i + 1}`, form, completionPercent: 100, priorPaidNational: [300_000_000, 250_000_000][i], priorPaidLocal: [30_000_000, 25_000_000][i] })) as J[];
+  const auto = computeAutoPriorPaid(props);
+  const one = computeAutoPriorPaid(props.slice(1));
+  const idx = selectPriorFiledIndices(["2026-09-30", "2026-12-31"]);
+  const { callMultiTransferTaxAPI } = await import("@/lib/calc/multi-transfer-tax-api");
+  let body: J;
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return { ok: true, json: async () => ({ data: {} }) } as Response; }));
+  try { await callMultiTransferTaxAPI({ taxYear: 2026, annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER" } as J, props); } catch { /* */ } finally { vi.unstubAllGlobals(); }
+  const { postMulti } = await import("./calc/_helpers/single-multi-route-parity");
+  const r = await postMulti(body!);
+  const d = (r.json.data ?? {}) as J;
+  fs.appendFileSync(OUT + F, JSON.stringify({ auto, one, idx, issue: [filedFrom2027Issue(a as J), filedFrom2027Issue(b as J)], bodyPrior: [body!.priorPaidTax, body!.priorPaidLocalTax], filed: body!.properties.map((p: J) => [p.filedFrom2027, p.surchargeReliefHouse]),
+    status: r.status, err: r.status === 200 ? undefined : JSON.stringify(r.json).slice(0, 300), calc: d.calculatedTax, determined: d.determinedTax, local: d.localIncomeTax, total: d.totalTax, priorEcho: d.priorPaidTax, addl: d.settlementAdditionalPayable, settle: Object.fromEntries(Object.entries(d).filter(([k]) => /settle|prior|refund/i.test(k))),
+    props: (r.props as J[]).map((p) => [p.propertyId, p.surchargeRate, p.appliedRate]), notices: (d.lawChangeNotices ?? []).map((n: J) => n.id), warnings: (d.warnings ?? []).map((w: string) => w.slice(0, 120)) }) + "\n");
+  void buildMultiBody;
+});

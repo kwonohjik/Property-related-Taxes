@@ -13,7 +13,7 @@ import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { isPre16855MidBracket } from "@/lib/tax-engine/acquisition-housing-rate-era";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
-import { isGiftSurcharge } from "./acquisition-result-labels";
+import { effectiveResultCause, isGiftSurcharge } from "./acquisition-result-labels";
 import { isLuxuryCorpProvisoHousing } from "@/lib/tax-engine/acquisition-surcharge/luxury";
 
 interface Props {
@@ -97,7 +97,7 @@ function buildScenarioRows(
 
   // 표의 세율은 §11①8호(유상거래 주택)·§13의2① 세율이다 — 증여·상속·원시취득 주택은 어느 행도 현재 세율이 아니다
   //   (대도시 법인 증여 §13② 6.5%에 「법인 (주택) 12%」가, 개인 증여 3.5%에 「1주택 1%」가 강조되던 문제).
-  if (!isLuxuryCorpProvisoHousing(result.propertyType, result.acquisitionCause)) {
+  if (!isLuxuryCorpProvisoHousing(result.propertyType, effectiveResultCause(result))) {
     return rows.map((r) => ({ ...r, isCurrent: false }));
   }
 

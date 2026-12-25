@@ -1,0 +1,32 @@
+import { it } from "vitest";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { mk, run, issues, sum, line, logger, HOUSE, LAND, other, type J } from "./__probe_X2S2_lib";
+const log = logger("d_excess.obs");
+// 단독주택: 정착 80 · 대지 400 · 수도권 주거 3배 → 한도 240 · 초과 160. 2013-07-10 취득 6억 → 14억 양도. 토지 4/7.
+const STD = { standardPriceAtAcq: "350000000", standardPricePerSqmAtAcq: "500000", buildingStandardPriceAtAcq: "150000000", standardPricePerSqmAtTransfer: "1000000", buildingStandardPriceAtTransfer: "300000000", standardPriceAtTransfer: "700000000" };
+const WHOLE = (o: J = {}): J => HOUSE({ acquisitionDate: "2013-07-10", fixedAcquisitionPrice: "600000000", actualSalePrice: "1400000000", buildingFootprintArea: "80", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, areaScenario: "same", acquisitionArea: "400", transferArea: "400", surchargeReliefHouse: "no", ...STD, ...o });
+const PART = (o: J = {}): J => WHOLE({ acquisitionArea: "240", transferArea: "240", actualSalePrice: "1080000000", fixedAcquisitionPrice: "462857143", standardPriceAtAcq: "270000000", standardPriceAtTransfer: "540000000", ...o });
+const CARD = (o: J = {}): J => ({ ...makeDefaultAsset(2), assetKind: "land", acquisitionCause: "purchase", acquisitionDate: "2013-07-10", fixedAcquisitionPrice: "137142857", actualSalePrice: "320000000", addressJibun: "서울특별시 강남구 역삼동 77", regionCode: "1168010600", acquisitionArea: "160", transferArea: "160", landNature: "appurtenant", standardPricePerSqmAtTransfer: "1000000", standardPriceAtTransfer: "160000000", ...o });
+// 주택 카드 토지·건물 분리 입력 — 토지 2.4억분(5.4억 기준시가 중 토지 2.4/5.4)
+const SPLIT: J = { hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2013-07-10", landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "205714286", buildingAcquisitionPrice: "257142857", saleSplitMode: "actual", landTransferPrice: "480000000", buildingTransferPrice: "600000000", landStandardPriceAtTransfer: "240000000", buildingStandardPriceAtTransfer: "300000000" };
+const roster = (n: number) => Array.from({ length: n }, (_, i) => other(`h${i}`));
+const parts = (x: J) => { const s = x.r?.splitDetail; return s ? JSON.stringify({ land: s.land && { g: s.land.gain, tg: s.land.taxableGain, d: s.land.longTermDeduction }, bld: s.building && { g: s.building.gain, tg: s.building.taxableGain, d: s.building.longTermDeduction }, nbl: s.nonBusinessLandPart }) : ""; };
+it("관찰 3·5·6", async () => {
+  const go = async (nm: string, assets: J[], n: number, td: string, form: J = {}) => {
+    const f = mk({ assets, houses: roster(n), td, form: { filedFrom2027: "yes", ...form } }); const x = await run(f); const s = sum(x);
+    log(`## ${nm} n${n} ${td} ⑧=${JSON.stringify(issues(f))}\n   ${line(s, 260)}\n   ${parts(x)}\n   lthdEx=${x.r?.lthdExclusionReason ?? "-"} 호=${JSON.stringify(x.r?.splitPartRateClauses)} notices=${JSON.stringify(s.notices)} 초과총액=${JSON.stringify((x.data?.aggregated?.properties ?? []).map((p: J) => ({ id: p.propertyId, ex: p.lthdExclusionReason, tg: p.taxableGain, inc: p.income, nbl: p.nonBusinessLandDetail?.area ?? p.isNonBusinessLand })))}`);
+  };
+  for (const [td, ns] of [["2026-08-20", [0, 1, 2]], ["2028-01-15", [0, 1]], ["2027-12-20", [0, 1]]] as [string, number[]][]) for (const n of ns) {
+    await go("한 자산", [WHOLE()], n, td);
+    await go("분리 카드", [PART(), CARD()], n, td);
+    if (n === 0 && td === "2026-08-20") await go("분리 카드 + 주택 토지·건물 분리", [PART(SPLIT), CARD()], n, td);
+  }
+}, 60000);
+it("관찰 4", async () => {
+  const log4 = logger("d4_blank.obs");
+  const go = async (nm: string, assets: J[], n = 0) => { const f = mk({ assets, houses: roster(n), td: "2026-06-10" }); const x = await run(f); log4(`## ${nm} n${n} ⑧=${JSON.stringify(issues(f))}\n   ${line(sum(x), 260)}`); };
+  const H = (o: J) => HOUSE({ actualSalePrice: "1100000000", fixedAcquisitionPrice: "300000000", ...o }), L = (o: J = {}) => LAND({ landNature: "appurtenant", actualSalePrice: "500000000", fixedAcquisitionPrice: "100000000", acquisitionArea: "90", transferArea: "90", ...o });
+  await go("11+5 정착 빈칸", [H({}), L()]); await go("11+5 정착 100", [H({ buildingFootprintArea: "100", isUrbanArea: true }), L()]); await go("한 장 16", [HOUSE({ actualSalePrice: "1600000000", fixedAcquisitionPrice: "400000000" })]);
+  // 합쳐도 12억 이하 — 빈칸이면 토지만 과세
+  await go("8+3 정착 빈칸", [H({ actualSalePrice: "800000000" }), L({ actualSalePrice: "300000000" })]); await go("8+3 정착 100", [H({ actualSalePrice: "800000000", buildingFootprintArea: "100", isUrbanArea: true }), L({ actualSalePrice: "300000000" })]);
+}, 60000);

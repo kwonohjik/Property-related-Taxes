@@ -1,0 +1,29 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { MIX, LAND, HOUSE, mk, issues, run, mixBrief, aggBrief, brief, logger, type J } from "./__probe_C3_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+const log = logger("c3_b");
+// H3 — 토지·건물 취득일이 다를 때 위기취득(2009.3.16~2012.12.31)·12의2 2년
+const DATES: [string, string, string][] = [["land in, bld out", "2010-06-01", "2014-03-15"], ["land out, bld in", "2005-06-01", "2011-03-15"], ["both in", "2010-06-01", "2011-03-15"], ["both out", "2005-06-01", "2014-03-15"], ["land later in, bld earlier out", "2010-06-01", "2005-03-15"], ["land later out, bld in", "2014-06-01", "2011-03-15"]];
+it("mixed crisis single/bundle/noRoster", async () => {
+  for (const [lab, l, b] of DATES) {
+    const a = MIX({ acquisitionDate: b, landAcquisitionDate: l, hasSeperateLandAcquisitionDate: true, landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", mixedAcqLandPricePerSqmAtBuildingAcq: "1000000", mixedLandPricePerSqmAtBuildingAcq: "1000000" });
+    const s = mk({ asset: a }); const rs = await run(s);
+    log(`[mix ${lab}] ` + JSON.stringify(issues(s)) + "\n  " + mixBrief(rs));
+    const nr = mk({ asset: a, houses: [], form: { householdHousingCount: "2", isOneHousehold: false, householdNoOtherHousesConfirmed: false } }); const rnr = await run(nr);
+    log(`  [noRoster] ` + JSON.stringify(issues(nr)) + "\n  " + mixBrief(rnr));
+    const bb = mk({ assets: [a, LAND(2)] }); const rb = await run(bb);
+    log(`  [bundle] ` + JSON.stringify(issues(bb)) + "\n  " + aggBrief(rb));
+  }
+});
+it("housing split crisis roster/noRoster", async () => {
+  for (const [lab, l, b] of DATES) {
+    const a = HOUSE(1, { acquisitionDate: b, hasSeperateLandAcquisitionDate: true, landAcquisitionDate: l, landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landDirectExpenses: "0", buildingDirectExpenses: "0", acquisitionArea: "100", transferArea: "100", standardPriceAtTransfer: "900000000", standardPricePerSqmAtTransfer: "6000000", buildingStandardPriceAtTransfer: "300000000" } as J);
+    const s = mk({ asset: a }); const rs = await run(s);
+    log(`[house ${lab}] ` + JSON.stringify(issues(s)) + "\n  " + brief(rs) + " parts=" + JSON.stringify(rs.r?.splitPartTax ?? rs.r?.splitRate ?? Object.keys(rs.r ?? {}).filter((k) => /split/i.test(k))));
+    const nr = mk({ asset: a, houses: [], form: { householdHousingCount: "2", isOneHousehold: false, householdNoOtherHousesConfirmed: false } }); const rnr = await run(nr);
+    log(`  [noRoster] ` + JSON.stringify(issues(nr)) + "\n  " + brief(rnr));
+  }
+});

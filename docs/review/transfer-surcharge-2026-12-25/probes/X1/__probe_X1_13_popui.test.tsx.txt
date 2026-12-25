@@ -1,0 +1,19 @@
+import { it, vi } from "vitest";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { writeFileSync } from "node:fs";
+import { HouseEntrySpecialExclusionSection } from "@/components/calc/transfer/HouseEntrySpecialExclusionSection";
+it("ui", () => {
+  const L: string[] = [];
+  const cases: [string, Record<string, unknown>][] = [
+    ["삼척 손대지 않음", { regionCode: "5123010100" }], ["통영 손대지 않음", { regionCode: "4822010100" }], ["서초 토글 켬", { regionCode: "1165010100", isPopulationDeclineArea: true }], ["서초 손대지 않음", { regionCode: "1165010100" }],
+  ];
+  for (const [n, h] of cases) {
+    const up = vi.fn();
+    render(<HouseEntrySpecialExclusionSection house={{ id: "a", region: "non_capital", acquisitionDate: "2026-03-01", officialPrice: "", ...h } as never} onUpdate={up} />);
+    const radios = screen.queryAllByRole("radio").filter((r) => (r as HTMLInputElement).name?.startsWith("house-pop-area") || /인구감소/.test(r.closest("label")?.textContent ?? r.textContent ?? ""));
+    L.push(`${n}: 라디오 ${radios.length}개 ` + radios.map((r) => `${r.closest("label")?.textContent ?? r.textContent}:${(r as HTMLInputElement).checked ?? r.getAttribute("aria-checked")}`).join(" / "));
+    for (const r of radios) { up.mockClear(); fireEvent.click(r); L.push(`   클릭 「${r.closest("label")?.textContent ?? r.textContent}」 → onUpdate ${JSON.stringify(up.mock.calls)}`); }
+    cleanup();
+  }
+  writeFileSync("<scratchpad>/x1_popui.txt", L.join("\n"));
+});

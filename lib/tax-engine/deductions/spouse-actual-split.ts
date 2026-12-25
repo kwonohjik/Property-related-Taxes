@@ -23,7 +23,8 @@ import type {
   InheritanceTaxInput,
 } from "../types/inheritance-gift.types";
 import type { SpouseActualAmountTable } from "../types/inheritance-deduction-detail.types";
-import { computeLegalShares, deriveLegateeAmountNonHeir } from "../inheritance-legal-share";
+import { computeLegalShares } from "../inheritance-legal-share";
+import { computeBequestAmounts } from "./section24-bequest";
 import { scaleMapToTotal } from "../inheritance-allocation-deductions";
 import { safeMultiplyThenDivide } from "../tax-utils";
 import type { runEstateValuationSteps } from "../inheritance-tax-estate-steps";
@@ -43,14 +44,15 @@ export interface SpouseActualSplitArgs {
   exemptionItems: ExemptionCheckedItem[];
   /** ruleId → 인정 비과세액 (한도를 넘어 과세되는 금액 제외) */
   recognizedExemptByRuleId: Map<string, number>;
-  /** 상속인 외 유증액 (§19①1호 B와 같은 값) */
-  legateeNonHeir: number;
+  /** 금액만 직접 넣은 유증 — §19① B에서 자산 배분으로 도출한 유증을 뺀 나머지(나누지 않은 재산에서 나간 것으로 본다) */
+  legateeFromUndivided: number;
 }
 
 /** 엔진 STEP 1~5 산출물 → 인자. 본 계산과 4단계 제안(`suggestSpouseActualAmount`)이 함께 쓴다 */
 export function spouseSplitArgsFrom(
-  input: Pick<InheritanceTaxInput, "heirs" | "estateItems" | "debtItems" | "exemptions">,
+  input: Pick<InheritanceTaxInput, "heirs" | "estateItems" | "debtItems" | "exemptions" | "decedentType" | "presumedItems">,
   estate: ReturnType<typeof runEstateValuationSteps>,
+  /** §19① B (직접 입력 우선) */
   legateeNonHeir: number,
 ): SpouseActualSplitArgs {
   return {
@@ -64,7 +66,7 @@ export function spouseSplitArgsFrom(
     recognizedExemptByRuleId: new Map(
       (estate.exemptionDetail?.itemResults ?? []).map((r) => [r.ruleId, r.exemptAmount]),
     ),
-    legateeNonHeir,
+    legateeFromUndivided: Math.max(0, legateeNonHeir - computeBequestAmounts(input, estate).nonHeirForSpouse),
   };
 }
 
@@ -98,11 +100,7 @@ export function computeSpouseActualBySplit(
     if (isDivided(it.heirAllocations)) spouseEstateValue += spousePart(it.heirAllocations);
     else undividedEstate += args.valuatedAmountById.get(it.id) ?? 0;
   }
-  // 금액만 직접 넣은 유증 — 자산 배분에서 나온 유증보다 큰 만큼을 나누지 않은 재산 범위에서 뺀다
-  const legateeDeducted = Math.min(
-    undividedEstate,
-    Math.max(0, args.legateeNonHeir - deriveLegateeAmountNonHeir(args.estateItems, args.heirs)),
-  );
+  const legateeDeducted = Math.min(undividedEstate, args.legateeFromUndivided);
 
   let spouseDebtDeducted = 0;
   let undividedDebt = args.aggregateDebt;

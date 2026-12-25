@@ -23,7 +23,8 @@ import type { CarryoverTaxationDetail } from "./types/transfer-carryover.types";
 import type { TransferTaxAcquisitionOptions } from "./transfer-tax-acquisition-override";
 import { buildCalculatedTaxStep } from "./transfer-tax-split-rate";
 import { resolveSplitAwareTax } from "./transfer-tax-split-rate";
-import { resolveTaxAfterReduction } from "./transfer-tax-104-5-after-reduction";
+import { resolveFavorableTax } from "./transfer-tax-104-5-after-reduction";
+import type { BasicOrder } from "./transfer-tax-104-5-after-reduction";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
 import { hasPartialNonBusinessLand } from "./transfer-tax-split-part-seeds";
 import { buildParcelRateParts } from "./transfer-tax-parcel-rate-parts";
@@ -182,7 +183,7 @@ export function handleMultiParcelBranch(
   const mpRatesDiffer = parcelRatesDiffer(mpResult.parcelResults, effectiveInput);
   // 한 필지 중 일부만 비사업용이면 §104⑤ 후단 파트 분리 — 일반 경로 STEP 7과 같은 함수·같은 몫(장특 차감 후 `netShare`)이다.
   // 종전에는 자산 단위 `calcTax`만 불러 «전체 누진 + 비사업용분 × 10%p»로 과대했다(5억/1억 · 80%: 122,620,000 — 비다필지 107,884,000).
-  const resolveMpTax = (clauseAfterReduction?: "aggregate" | "per_asset", basicFirstPart?: number) => resolveSplitAwareTax({
+  const resolveMpTax = (choice: Parameters<Parameters<typeof resolveFavorableTax>[2]>[0]) => resolveSplitAwareTax({
     taxBase: mpTaxBase,
     transferIncome: mpTransferIncome,
     basicDeduction: mpBasicDeduction,
@@ -192,8 +193,7 @@ export function handleMultiParcelBranch(
     parsedRates,
     taxRateInput: withNblPartNetShare(effectiveInput, mpResult.nblPartLthd),
     multiHouseSurchargeResult,
-    clauseAfterReduction,
-    basicFirstPart,
+    ...choice,
   });
   const reduceMp = (tax: ReturnType<typeof resolveMpTax>) => calcReductions(
     tax.calculatedTax,
@@ -218,22 +218,9 @@ export function handleMultiParcelBranch(
     undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로
     input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)
   );
-  // 기본공제를 먼저 받을 필지를 바꿔 가며 끝까지 계산해 총 부담이 가장 작은 것을 쓴다 — 다건 집계의 동순위 후보 평가와 같은 기준(재일46014-1685).
-  const burdenOf = ({ tax, reductions }: { tax: ReturnType<typeof resolveMpTax>; reductions: ReturnType<typeof reduceMp> }) => {
-    const { reductionTypeApplied } = reductions;
-    const reductionAmount = applyReductionStatutoryCap({
-      reductionAmount: reductions.reductionAmount, reductionTypeApplied, transferYear: input.transferDate.getUTCFullYear(), priorUsage: input.priorReductionUsage ?? [],
-    }).cappedAmount;
-    const determinedTax = Math.max(0, tax.calculatedTax - reductionAmount);
-    const local = resolveLocalIncomeTax({ localBasisTax: tax.local.calculatedTax, determinedTax, reductionAmount, section114_2Penalties: [] }).localIncomeTax;
-    const rural = reductionTypeApplied && reductionAmount > 0
-      ? resolveTaxCreditRuralSurtax({ reductionTypeApplied, reductionAmount, isSelfCultivatedExpropriatedLand: input.isSelfCultivatedExpropriatedLand }).surtax
-      : 0;
-    return determinedTax + local + rural;
-  };
-  const { tax: mpTaxResult, reductions: mpReductions } = [undefined, ...(mpBasicDeduction > 0 && mpRateParts ? mpRateParts.keys() : [])]
-    .map((first) => resolveTaxAfterReduction(input, (clause) => resolveMpTax(clause, first), reduceMp))
-    .reduce((best, c) => (burdenOf(c) < burdenOf(best) ? c : best));
+  // 기본공제를 먼저 받을 필지를 바꿔 가며 끝까지 계산해 총 부담이 가장 작은 것을 쓴다.
+  const mpOrders: BasicOrder[] = [{}, ...(mpBasicDeduction > 0 && mpRateParts ? [...mpRateParts.map((_, basicFirstPart) => ({ basicFirstPart })), { reducedTiersDescending: true }] : [])];
+  const { tax: mpTaxResult, reductions: mpReductions } = resolveFavorableTax(input, mpOrders, resolveMpTax, reduceMp);
   steps.push(buildCalculatedTaxStep(mpTaxResult, mpTaxBase));
   const mpPartRateClauses = splitPartRateClauses(mpTaxResult.splitPartDetail);
   const {

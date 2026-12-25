@@ -1,0 +1,21 @@
+import { it, vi, expect } from "vitest";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/calc/gift-tax" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { giftBody, post } from "./api/_gift-burdened-pr7-harness";
+import { BurdenedTransferTaxResultCard } from "@/components/calc/results/BurdenedTransferTaxResultCard";
+import { viewText, log, around, type J } from "./__probe_U1_lib";
+const PNU = "1168010600100120034";
+const base: J = { acquisitionDate: new Date("2014-01-01"), standardPriceAtAcquisition: 200_000_000, isRegulatedArea: undefined };
+it("증여세 마법사 부담부증여 양도세 카드", async () => {
+  for (const [nm, gd, o] of [["1주택", "2026-09-18", { householdHousingCount: 1, isOneHousehold: false }], ["2주택 중과", "2026-09-18", { householdHousingCount: 2 }], ["3주택 중과", "2026-09-18", { householdHousingCount: 3 }], ["3주택 유예", "2026-05-09", { householdHousingCount: 3 }]] as [string, string, J][]) {
+    const res = await post(giftBody(gd, { ...base, ...o }, { pnu: PNU, standardPrice: 900_000_000, debt: 400_000_000 }));
+    const j: J = await res.json(); const r = j.data?.result;
+    log("\n####", nm, res.status, r ? JSON.stringify({ tax: r.calculatedTax, rate: r.appliedRate, st: r.surchargeType, add: r.surchargeRate, sus: r.isSurchargeSuspended, ex: r.lthdExclusionReason, w: r.warnings }) : JSON.stringify(j).slice(0, 300));
+    if (!r) continue;
+    const t = viewText(<BurdenedTransferTaxResultCard transferTaxResults={[r]} transferDate={gd} />);
+    log("  중과 글자", (t.match(/중과/g) ?? []).length, "유예", (t.match(/유예/g) ?? []).length);
+    around(t, /산출세액|장기보유특별공제|중과|유예/, 60).forEach((x) => log("  -", x));
+  }
+  expect(1).toBe(1);
+}, 60000);

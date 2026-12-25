@@ -1,0 +1,43 @@
+import { writeFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, multi, type J } from "./__probe_N2_harness";
+const out: string[] = []; const bad: string[] = [];
+type K = "H2" | "H3" | "S2" | "S3" | "LAND" | "NBL" | "LS";
+const mk = (k: K, ans: string, gain: number, y: number, date: string) => {
+  const base = { fixedAcquisitionPrice: "300000000", actualSalePrice: String(300e6 + gain), surchargeReliefHouse: ans };
+  const over = { transferDate: date, contractTotalPrice: String(300e6 + gain) };
+  if (k === "H2") return form([base], over, 1);
+  if (k === "H3") return form([base], over, 2);
+  if (k === "S2") return form([{ ...base, acquisitionDate: `${y - 2}-11-01` }], over, 1);
+  if (k === "S3") return form([{ ...base, acquisitionDate: `${y - 2}-11-01` }], over, 2);
+  const land = { ...base, assetKind: "land", surchargeReliefHouse: "", acquisitionDate: k === "LS" ? `${y - 2}-11-01` : "2014-01-01", isNonBusinessLand: k === "NBL", nblVerdict: k === "NBL" ? "non_business" : "business" };
+  return form([land], { ...over, isRegulatedArea: false, isNonBusinessLand: k === "NBL" }, 1);
+};
+describe("N2-03 다건", () => {
+  it("완화 답은 지방을 바꾸지 않는다 · 원칙 세율이면 지방 = 국세 산출세액의 10%", async () => {
+    const G = [30e6, 100e6, 300e6, 900e6];
+    let n = 0;
+    for (const y of [2027, 2028]) for (const [k1, k2] of [["H2", "H2"], ["H2", "H3"], ["H3", "H3"], ["H2", "LAND"], ["H3", "LAND"], ["H2", "S2"], ["H3", "S3"], ["S2", "S3"], ["H2", "LS"], ["H3", "NBL"], ["H2", "NBL"], ["S3", "NBL"]] as [K, K][])
+      for (const [g1, g2] of [[G[0], G[3]], [G[1], G[1]], [G[2], G[1]], [G[3], G[2]], [G[2], G[3]]]) {
+        const date = `${y}-06-01`;
+        const isH = (k: K) => "HS".includes(k[0]) && k !== ("LS" as K);
+        const run = (a1: string, a2: string) => multi(y, [mk(k1, isH(k1) ? a1 : "", g1, y, date), mk(k2, isH(k2) ? a2 : "", g2, y, date)]);
+        const no = await run("no", "no");
+        const combos = [["yes", "yes"], ["yes", "no"], ["no", "yes"]];
+        if (no.localIncomeTax !== Math.floor(no.determinedTax / 10)) bad.push(`원칙 ${y} ${k1}+${k2} ${g1 / 1e6}/${g2 / 1e6}: ${no.determinedTax} ${no.localIncomeTax}`);
+        for (const [a, b] of combos) {
+          n++;
+          const r: J = await run(a, b);
+          const key = `${y} ${k1}+${k2} ${g1 / 1e6}/${g2 / 1e6} ${a}/${b}`;
+          if (r.localIncomeTax !== no.localIncomeTax) bad.push(`${key}: 지방 ${r.localIncomeTax} ≠ ${no.localIncomeTax} (국세 ${r.determinedTax} vs ${no.determinedTax}; ${r.comparedTaxApplied} vs ${no.comparedTaxApplied}; 기본공제 ${r.properties?.map((p: J) => p.allocatedBasicDeduction)} vs ${no.properties?.map((p: J) => p.allocatedBasicDeduction)})`);
+          if (r.totalTax !== r.determinedTax + r.localIncomeTax) bad.push(`${key}: total ${r.totalTax}`);
+          if (r.determinedTax > no.determinedTax) bad.push(`${key}: 완화 국세가 더 큼 ${r.determinedTax} > ${no.determinedTax}`);
+          if (g1 === G[1]) out.push(`${key}: 국세 ${r.determinedTax}(${r.comparedTaxApplied}) 지방 ${r.localIncomeTax} 원칙국세 ${no.determinedTax}(${no.comparedTaxApplied}) detail ${!!r.localIncomeTaxDetail}`);
+        }
+      }
+    writeFileSync("<scratchpad>/N2_03.txt", `N ${n}\nBAD ${bad.length}\n` + bad.join("\n") + "\n---\n" + out.join("\n"));
+    expect(1).toBe(1);
+  }, 90000);
+});

@@ -1,0 +1,359 @@
+{
+ "2026-11-30 yes/no": {
+  "mode": "bundled",
+  "calc": 351670000,
+  "det": 351670000,
+  "loc": 45851000,
+  "tot": 397521000,
+  "pen": 0,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 406420000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2026-11-30 no/yes": {
+  "mode": "bundled",
+  "calc": 381620000,
+  "det": 381620000,
+  "loc": 45851000,
+  "tot": 427471000,
+  "pen": 0,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 446370000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2026-11-30 yes/yes": {
+  "mode": "bundled",
+  "calc": 338885000,
+  "det": 338885000,
+  "loc": 45851000,
+  "tot": 384736000,
+  "pen": 0,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 378760000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2026-11-30 no/no": {
+  "mode": "bundled",
+  "calc": 458510000,
+  "det": 458510000,
+  "loc": 45851000,
+  "tot": 504361000,
+  "pen": 0,
+  "ids": [],
+  "comp": "groups",
+  "exp": 538260000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2026-11-30 -/yes": {
+  "mode": "bundled",
+  "calc": 381620000,
+  "det": 381620000,
+  "loc": 45851000,
+  "tot": 427471000,
+  "pen": 0,
+  "ref": {
+   "determinedTax": 338885000,
+   "localIncomeTax": 45851000,
+   "totalTax": 384736000
+  },
+  "ids": [
+   "surcharge_relief",
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 446370000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2026-11-30 -/no": {
+  "mode": "bundled",
+  "calc": 458510000,
+  "det": 458510000,
+  "loc": 45851000,
+  "tot": 504361000,
+  "pen": 0,
+  "ref": {
+   "determinedTax": 351670000,
+   "localIncomeTax": 45851000,
+   "totalTax": 397521000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "comp": "groups",
+  "exp": 538260000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2026-11-30 -/-": {
+  "mode": "bundled",
+  "calc": 458510000,
+  "det": 458510000,
+  "loc": 45851000,
+  "tot": 504361000,
+  "pen": 0,
+  "ref": {
+   "determinedTax": 338885000,
+   "localIncomeTax": 45851000,
+   "totalTax": 384736000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "comp": "groups",
+  "exp": 538260000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2027-06-01 yes/no": {
+  "mode": "bundled",
+  "calc": 351670000,
+  "det": 351670000,
+  "loc": 45851000,
+  "tot": 397521000,
+  "pen": 0,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 406420000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2027-06-01 no/yes": {
+  "mode": "bundled",
+  "calc": 381620000,
+  "det": 381620000,
+  "loc": 45851000,
+  "tot": 427471000,
+  "pen": 0,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 446370000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2027-06-01 yes/yes": {
+  "mode": "bundled",
+  "calc": 338885000,
+  "det": 338885000,
+  "loc": 45851000,
+  "tot": 384736000,
+  "pen": 0,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 378760000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2027-06-01 no/no": {
+  "mode": "bundled",
+  "calc": 458510000,
+  "det": 458510000,
+  "loc": 45851000,
+  "tot": 504361000,
+  "pen": 0,
+  "ids": [],
+  "comp": "groups",
+  "exp": 538260000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2027-06-01 -/yes": {
+  "mode": "bundled",
+  "calc": 381620000,
+  "det": 381620000,
+  "loc": 45851000,
+  "tot": 427471000,
+  "pen": 0,
+  "ref": {
+   "determinedTax": 338885000,
+   "localIncomeTax": 45851000,
+   "totalTax": 384736000
+  },
+  "ids": [
+   "surcharge_relief",
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 446370000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2027-06-01 -/no": {
+  "mode": "bundled",
+  "calc": 458510000,
+  "det": 458510000,
+  "loc": 45851000,
+  "tot": 504361000,
+  "pen": 0,
+  "ref": {
+   "determinedTax": 351670000,
+   "localIncomeTax": 45851000,
+   "totalTax": 397521000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "comp": "groups",
+  "exp": 538260000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2027-06-01 -/-": {
+  "mode": "bundled",
+  "calc": 458510000,
+  "det": 458510000,
+  "loc": 45851000,
+  "tot": 504361000,
+  "pen": 0,
+  "ref": {
+   "determinedTax": 338885000,
+   "localIncomeTax": 45851000,
+   "totalTax": 384736000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "comp": "groups",
+  "exp": 538260000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2028-06-01 yes/no": {
+  "mode": "bundled",
+  "calc": 376670000,
+  "det": 376670000,
+  "loc": 45851000,
+  "tot": 422521000,
+  "pen": 0,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 431420000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2028-06-01 no/yes": {
+  "mode": "bundled",
+  "calc": 396620000,
+  "det": 396620000,
+  "loc": 45851000,
+  "tot": 442471000,
+  "pen": 0,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 461370000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2028-06-01 yes/yes": {
+  "mode": "bundled",
+  "calc": 378760000,
+  "det": 378760000,
+  "loc": 45851000,
+  "tot": 424611000,
+  "pen": 0,
+  "ids": [
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 418635000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2028-06-01 no/no": {
+  "mode": "bundled",
+  "calc": 458510000,
+  "det": 458510000,
+  "loc": 45851000,
+  "tot": 504361000,
+  "pen": 0,
+  "ids": [],
+  "comp": "groups",
+  "exp": 538260000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2028-06-01 -/yes": {
+  "mode": "bundled",
+  "calc": 396620000,
+  "det": 396620000,
+  "loc": 45851000,
+  "tot": 442471000,
+  "pen": 0,
+  "ref": {
+   "determinedTax": 378760000,
+   "localIncomeTax": 45851000,
+   "totalTax": 424611000
+  },
+  "ids": [
+   "surcharge_relief",
+   "surcharge_relief_applied"
+  ],
+  "comp": "groups",
+  "exp": 461370000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2028-06-01 -/no": {
+  "mode": "bundled",
+  "calc": 458510000,
+  "det": 458510000,
+  "loc": 45851000,
+  "tot": 504361000,
+  "pen": 0,
+  "ref": {
+   "determinedTax": 376670000,
+   "localIncomeTax": 45851000,
+   "totalTax": 422521000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "comp": "groups",
+  "exp": 538260000,
+  "ok": false,
+  "locExp": 53826000
+ },
+ "2028-06-01 -/-": {
+  "mode": "bundled",
+  "calc": 458510000,
+  "det": 458510000,
+  "loc": 45851000,
+  "tot": 504361000,
+  "pen": 0,
+  "ref": {
+   "determinedTax": 378760000,
+   "localIncomeTax": 45851000,
+   "totalTax": 424611000
+  },
+  "ids": [
+   "surcharge_relief"
+  ],
+  "comp": "groups",
+  "exp": 538260000,
+  "ok": false,
+  "locExp": 53826000
+ }
+}

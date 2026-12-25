@@ -1,0 +1,57 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { type J, SP, MP, logger, row, form, run, menu, menuForm, sb, mb, det } from "./__probe_vX2S1R_lib";
+// ── 발견 01·02·03 ──
+const log = logger("a");
+const go = async (label: string, td: string, hs: J[], top: J = {}, asset: J = {}, m = true) => {
+  const o = await run(form(td, hs, top, asset)); log(`■ ${label} @${td}\n   ` + sb(o));
+  log("   body " + JSON.stringify((o.body.houses ?? []).map((h: J) => ({ id: h.id, sp: h.spouseHeldAtTransfer, mo: h.mergeOrigin, inh: h.isInherited, acq: h.acquisitionDate, origin: h.acquisitionOrigin, ra: h.rightAcquisitionDate }))) + " deemed? " + JSON.stringify(o.body.deemedOneHouseBy155 ?? null));
+  if (m) log("   " + mb(await menu(menuForm(td, hs, top, asset))));
+  return o;
+};
+const mar = (d: string): J => ({ marriageDate: d, marriageNewAcquisition: "no", isFirstTransferredInMerge: true });
+const care = (d: string): J => ({ parentalCareMergeDate: d, parentalCareParentAge: "over_60", isFirstTransferredInMerge: true });
+const TD = "2026-09-22";
+it("01 이중 합가 × 배우자 차감", async () => {
+  log("== 01");
+  const P = (o: J = {}) => row("pa", { acquisitionDate: "2006-03-09", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "no", ...o });
+  const Z = (o: J = {}) => row("sp", { acquisitionDate: "2014-11-03", spouseHeldAtTransfer: "yes", ...o });
+  const W = row("w", { isInherited: true, inheritedDate: "2016-02-12", acquisitionDate: "2016-02-12", decedentHouseholdSeparate: true, decedentHousehold: "separate", isSelectedInheritedHouse: true, mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" });
+  const Y = row("y", { acquisitionDate: "2025-06-09", mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" });
+  const dm = { ...care("2020-03-10"), ...mar("2023-06-05") };
+  for (const a of ["yes", "no", "unknown", ""]) await go(`이중 합가(동거봉양 2020-03-10 → 혼인 2023-06-05) 배우자 보유 「${a}」`, TD, [P(), Z({ mergeOrigin: "second_merge_side", spouseHeldAtTransfer: a || undefined })], dm);
+  await go("이중 합가 · §154① 미충족(2020 취득·거주 0)", TD, [P(), Z({ mergeOrigin: "second_merge_side" })], dm, { acquisitionDate: "2019-12-02", residencePeriodMonthsAsset: "0" }, false);
+  await go("혼인 단독 + 상속 W · 배우자 yes", TD, [W, Z({ mergeOrigin: "counterpart_side" })], mar("2023-06-05"));
+  await go("혼인 단독 + 상속 W · 배우자 no", TD, [W, Z({ mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "no" })], mar("2023-06-05"), {}, false);
+  await go("§155①·⑤ 중첩 · 배우자 yes", TD, [Y, Z({ mergeOrigin: "counterpart_side" })], mar("2025-09-01"));
+  await go("§155①·⑤ 중첩 · 배우자 no", TD, [Y, Z({ mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "no" })], mar("2025-09-01"), {}, false);
+  await go("순서 반대(혼인 2021-04-02 → 동거봉양 2023-06-05) 배우자 yes", TD, [P({ mergeOrigin: "second_merge_side" }), Z({ mergeOrigin: "counterpart_side" })], { ...care("2023-06-05"), ...mar("2021-04-02") }, {}, false);
+});
+it("02 차감 뒤 2주택", async () => {
+  log("== 02");
+  const z0 = { residencePeriodMonthsAsset: "0" };
+  const M = row("m", { acquisitionDate: "2017-01-25", mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" });
+  const Z = (o: J = {}) => row("sp", { acquisitionDate: "2014-11-03", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", ...o });
+  const o = await go("본인 2채 + 배우자 1채 · yes", TD, [M, Z()], mar("2023-06-05"), z0);
+  log("   notices " + JSON.stringify(o.r.lawChangeNotices ?? []).slice(0, 800));
+  log("   ⑨·준용 언급 " + JSON.stringify(JSON.stringify(o.r).match(/.{0,50}(준용|167조의3제9항|§167의3⑨).{0,80}/g) ?? []));
+  await go("본인 2채 + 배우자 1채 · no", TD, [M, Z({ spouseHeldAtTransfer: "no" })], mar("2023-06-05"), z0);
+  await go("혼인 없음 본인 2채", TD, [row("m", { acquisitionDate: "2017-01-25" })], {}, z0);
+  await go("본인 1채 + 배우자 2채 · yes", TD, [Z(), row("sp2", { acquisitionDate: "2018-07-19", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" })], mar("2023-06-05"), z0, false);
+});
+it("03 상가·토지 원조합원 신규주택", async () => {
+  log("== 03");
+  const N = (o: J = {}) => row("n", { acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: "2023-10-05", acquisitionDate: "2026-01-15", ...o });
+  await go("인가 2023-10-05 · 완공 2026-01-15 → 양도 2026-09-22", "2026-09-22", [N()]);
+  await go("인가 3년 되는 날 2026-10-05", "2026-10-05", [N()], {}, {}, false);
+  await go("2026-10-06(10-05가 대체공휴일이면 기한 연장일)", "2026-10-06", [N()], {}, {}, false);
+  const o = await go("2026-10-07", "2026-10-07", [N()]);
+  log("   body n " + JSON.stringify((o.body.houses ?? []).find((h: J) => h.id === "n")));
+  log("   viaTimingClause 응답 내 " + JSON.stringify(JSON.stringify(o.j).match(/.{0,60}viaTimingClause.{0,60}/g) ?? []));
+  await go("일반 취득 2026-01-15 · 양도 2026-10-07(대조)", "2026-10-07", [N({ acquisitionOrigin: "general", rightAcquisitionDate: "" })], {}, {}, false);
+  await go("인가일 비움", "2026-09-22", [N({ rightAcquisitionDate: "" })], {}, {}, false);
+  const late = { rightAcquisitionDate: "2022-02-14", acquisitionDate: "2025-05-20" };
+  await go("인가 2022-02-14 · 완공 2025-05-20 · 예외 미선언", "2026-09-22", [N(late)], {}, {}, false);
+  await go("같음 · §156의2④ 선언", "2026-09-22", [N(late)], { rightThreeYearExceptionKind: "new_house", rightNewHouseCompletionDate: "2025-05-20", rightMovedInWithin3Years: true, rightResidedOneYearOrMore: true });
+});

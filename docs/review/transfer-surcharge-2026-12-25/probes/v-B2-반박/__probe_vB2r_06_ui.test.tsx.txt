@@ -1,0 +1,36 @@
+import { it, vi } from "vitest";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { writeFileSync } from "node:fs";
+import { HouseEntrySpecialExclusionSection } from "@/components/calc/transfer/HouseEntrySpecialExclusionSection";
+import { HouseEntryBasicInfoSection } from "@/components/calc/transfer/HouseEntryBasicInfoSection";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type J = any;
+it("ui", () => {
+  const L: string[] = [];
+  const radios = () => screen.queryAllByRole("radio").map((r) => `${(r.closest("label")?.textContent ?? r.getAttribute("value") ?? "").slice(0, 22)}=${(r as HTMLInputElement).checked || r.getAttribute("aria-checked") === "true"}`).filter((s) => /인구감소/.test(s));
+  for (const [n, h] of [
+    ["밀양 자동(다목)·손대지 않음", { regionCode: "4827010100", acquisitionDate: "2026-04-01" }],
+    ["부산 서구·토글만 켬", { regionCode: "2614010100", acquisitionDate: "2026-04-01", isPopulationDeclineArea: true }],
+  ] as [string, J][]) {
+    const upd = vi.fn();
+    render(<HouseEntrySpecialExclusionSection {...({ house: { ...createHouseEntry("a"), ...h }, onUpdate: upd } as J)} />);
+    const txt = (document.body.textContent ?? "").replace(/\s+/g, " ");
+    L.push(`${n}: 라디오 ${JSON.stringify(radios())} | 안내 「켜도 대상이 아닙니다」=${txt.includes("켜도 대상이 아닙니다")}`);
+    for (const lab of ["인구감소관심지역(라목·4억)", "인구감소지역(다목·9억)"]) {
+      const el = screen.queryAllByRole("radio").find((r) => (r.closest("label")?.textContent ?? "").includes(lab));
+      upd.mockClear(); if (el) fireEvent.click(el);
+      L.push(`   「${lab}」 클릭 → onUpdate ${JSON.stringify(upd.mock.calls.map((c) => c[0]))}`);
+    }
+    cleanup();
+  }
+  // E1-04 — 보유 주택 행 기본정보 글자
+  const upd = vi.fn();
+  try {
+    render(<HouseEntryBasicInfoSection {...({ house: { ...createHouseEntry("a"), regionCode: "1132010500", acquisitionDate: "2025-04-10", completionDate: "2025-02-20", exclusiveArea: "49.5", acquisitionPrice: "450000000" }, onUpdate: upd, idx: 0 } as J)} />);
+    const t = (document.body.textContent ?? "").replace(/\s+/g, " ");
+    L.push(`E1-04 행 기본정보: 준공일 칸=${t.includes("준공일")} · 힌트=${/소형신축 특례 준공일 요건[^가-힣]*\)/.exec(t)?.[0]} · 「최초」=${t.includes("최초")} · 「시행규칙」=${t.includes("시행규칙")} · 「입주 사실」=${t.includes("입주 사실")} · 「사업주체」=${t.includes("사업주체")}`);
+  } catch (e) { L.push(`E1-04 렌더오류 ${String(e).slice(0, 300)}`); }
+  cleanup();
+  writeFileSync("<scratchpad>/vB2r_06.txt", L.join("\n"));
+});

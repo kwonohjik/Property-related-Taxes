@@ -11,6 +11,7 @@ import { localTaxRowsOf } from "@/components/calc/results/transfer/local-income-
 import { donorBuiltPenaltyFilingNote, resultDonorBuiltEcho } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
 import { splitPartIncidentalNote } from "./split-acq-text";
 import { resultSelfBuiltEchoes, selfBuiltPenaltyFilingNote } from "@/lib/tax-engine/transfer-tax-self-built-display";
+import { parcelNotDeductedExpense } from "./parcel-acq-text";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
 import { buyerPaidTaxBasis, buyerPaidTaxFormula, saleDisplayPrice } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
@@ -93,6 +94,7 @@ import { fillRedev4SplitBranchData, fillRedevRightPayBranchData, fillRedevRightR
 import { buildRowsFromOrder, fmtRatePct } from "./FilingFormTableRowDefs";
 import { resolveFilingRateCode } from "./filing-rate-code";
 import { fillMixedRateCodeCells } from "./FilingFormMixedRateCode";
+import { LTHD_FILING_CODE } from "./filing-form-codes";
 import { resolveLthdFilingCode } from "./filing-form-codes";
 import { resolveFilingReductionKind } from "./filing-form-codes";
 import { resolveRuralSurtaxReductionBase } from "./filing-form-codes";
@@ -118,6 +120,10 @@ export function ownershipRatioOfAsset(primary: AssetForm | undefined): number {
   const ownDen = parseFloat(primary?.ownershipDenominator || "100");
   return isFinite(ownNum) && isFinite(ownDen) && ownDen > 0 && ownNum > 0 ? Math.min(ownNum / ownDen, 1.0) : 1.0;
 }
+
+/** 환산 본문이라 차감하지 않은 자본적지출·양도비 고지(§163⑥) */
+const lumpDeductionNote = (amount: number, of = "") =>
+  `${of}자본적지출·양도비 ${amount.toLocaleString("ko-KR")}은 필요경비개산공제로 갈음되어 차감되지 않습니다 (소득세법 시행령 §163⑥)`;
 
 export function buildRows(
   result: TransferTaxResult,
@@ -473,7 +479,7 @@ export function buildRows(
       setRoseNote(
         "expenses",
         "total",
-        `자본적지출·양도비 ${notDeducted.toLocaleString("ko-KR")}은 필요경비개산공제로 갈음되어 차감되지 않습니다 (소득세법 시행령 §163⑥)`,
+        lumpDeductionNote(notDeducted),
       );
     }
   } else {
@@ -490,6 +496,9 @@ export function buildRows(
     const displayExpenses = Math.max(0, totalEngineExpenses - capExShift);
     setNum("acquisitionPrice", "total", displayAcqPrice > 0 ? displayAcqPrice : null);
     setNum("expenses", "total", displayExpenses || null);
+    // 다필지의 환산 필지 — 위 환산 분기와 같은 고지(필지 echo).
+    const parcelNotDeducted = parcelNotDeductedExpense(result.parcelDetails);
+    if (parcelNotDeducted > 0) setRoseNote("expenses", "total", lumpDeductionNote(parcelNotDeducted, "환산 필지의 "));
   }
 
   // §97③ 감가상각비 — 서식 부표3 ⑤ 계(= ①+③−④)가 부표1 ⑫ 취득가액으로 가므로 이 칸은 공제 후 값이다.
@@ -688,7 +697,8 @@ export function buildRows(
   setNum("ruralSurtax", "total", resolveRuralSurtax(result));
   // 부표1 ⑯ 장기보유특별공제 코드 · ㉑ 감면종류·감면율 · 농특세 납부계산서 ㉒ — 단일 소스 `filing-form-codes.ts`(별지 제84호서식 작성방법 원문). 단정 불가면 행을 내지 않는다.
   const lthdCode = resolveLthdFilingCode(result, !!(mu || sp || isRedevMode));
-  if (lthdCode) setStr("lthdCode", "total", lthdCode);
+  // 겸용주택은 조특법 §97의3·§97의4·§98의2 특례가 주택부분에만 붙는다 — 상가 열은 표1이라 합계 열이 아니라 주택 두 열에 적는다(배제 03은 전체라 합계 열).
+  if (lthdCode) for (const col of mu && lthdCode !== LTHD_FILING_CODE.excluded ? (["housingLand", "housingBuilding"] as const) : (["total"] as const)) setStr("lthdCode", col, lthdCode);
   const reductionKind = resolveFilingReductionKind(result);
   if (reductionKind) setStr("reductionKind", "total", reductionKind);
   const ruralReductionBase = resolveRuralSurtaxReductionBase(result);

@@ -31,6 +31,12 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
       // `ACQUISITION.BURDENED_GIFT_FAMILY`(§7⑫ 단서 → §7⑪) — 교재 대조 U7
       "배우자 또는 직계존비속으로부터의 부동산등의 부담부 증여의 경우에는 제11항을 적용한다",
       "배우자 또는 직계존비속의 부동산등을 취득하는 경우에는 증여로 취득한 것으로 본다",
+      // `ACQUISITION_BURDENED_FAMILY.PAYMENT_PROOF`(§7⑪4호)
+      "그 대가를 지급하기 위한 취득자의 소득이 증명되는 경우",
+      "소유재산을 처분 또는 담보한 금액으로 해당 부동산을 취득한 경우",
+      // `ACQUISITION_FAMILY_SALE.PAYMENT_PROOF`(§7⑪ 단서·4호 단서 — 2026.1.1. 이후 취득)
+      "그 취득한 부동산등 전체를 유상으로 취득한 것으로 본다",
+      "차액이 3억원 이상이거나 시가인정액의 100분의 30 이상인 범위에서 대통령령으로 정하는 경우는 제외한다",
     ],
     keywordMode: "ALL",
   },

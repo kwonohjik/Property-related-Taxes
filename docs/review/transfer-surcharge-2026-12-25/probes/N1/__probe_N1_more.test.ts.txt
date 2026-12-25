@@ -1,0 +1,70 @@
+import { it, vi, expect } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => { const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>(); return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { buildPropertyPayload } from "@/lib/calc/multi-transfer-tax-api";
+import { surchargeReliefAssetIndexes } from "@/lib/calc/surcharge-relief-scope";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+import { form, post, prog, ids, out, house, type Answer, type J } from "./__probe_N1_lib";
+
+const pick = (d: J) => {
+  if (d?.__status) return d;
+  const r = d.aggregated ?? d.result ?? d;
+  return { calc: r.calculatedTax ?? r.total?.transferTax, det: r.determinedTax ?? r.total?.determinedTax, loc: r.localIncomeTax ?? r.total?.localTax, tot: r.totalTax ?? r.total?.totalPayable, ref: r.surchargeReliefReference, ids: ids(r), sr: r.surchargeRate, echo: r.surchargeEcho?.reliefHouse, comp: r.comparedTaxApplied, w: (r.warnings ?? []).filter((x: string) => /완화|가산율|2027/.test(x)).map((x: string) => x.slice(0, 260)) };
+};
+const issues = (f: J) => [0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, f)).map((i) => `${i.step}:${i.field}:${i.message}`.slice(0, 200));
+const run = async (f: J) => pick(await post(SINGLE, buildTransferTaxRequestBody(f)));
+const T = 60000;
+it("이월과세", async () => {
+  const o: J = {};
+  const co = { acquisitionCause: "carryover_gift", acquisitionDate: "2020-01-01", fixedAcquisitionPrice: "700000000", carryover: { ...CARRYOVER_DEFAULTS, giftRegistryDate: "2020-01-01", donorAcquisitionDate: "2010-06-01", donorAcquisitionPrice: "300000000", giftTaxAmount: "50000000", giftDateValuation: "700000000", donorRelation: "lineal", donorSameHousehold: "no" } };
+  const co13 = { ...co, carryover: { ...co.carryover, donorAcquisitionDate: "2013-06-01" } };
+  for (const [n, a0] of [["증여자 2010(위기기간)", co], ["증여자 2013", co13]] as [string, J][]) for (const [d, fl] of [["2027-06-01", ""], ["2026-11-30", "yes"]]) for (const a of ["yes", "no", ""] as Answer[]) {
+    const f = form([a], { transferDate: d, filedFrom2027: fl }, a0);
+    o[`${n} ${d} ${a || "-"}`] = { ask: surchargeReliefAssetIndexes(f), s: await run(f), m: pick(await post(MULTI, { taxYear: +d.slice(0, 4), annualBasicDeductionUsed: 0, properties: [{ ...buildPropertyPayload(f), propertyId: "p1", propertyLabel: "p1" }] })), i: a === "yes" ? issues(f) : undefined };
+  }
+  out("more1", o);
+}, T);
+it("부수토지 카드 · 축 B 지분 · 토지건물 취득일 분리 · 차손 · 보유 2년 미만", async () => {
+  const o: J = {};
+  const H = { buildingFootprintArea: "100", appurtenantLandZone: "metropolitan_residential", isUrbanArea: true, areaScenario: "same", acquisitionArea: "", transferArea: "", standardPriceAtTransfer: "600000000" };
+  const land = (acq = "2014-01-01") => ({ assetKind: "land", landNature: "appurtenant", acquisitionDate: acq, areaScenario: "same", acquisitionArea: "200", transferArea: "200", standardPriceAtTransfer: "300000000", actualSalePrice: "400000000", fixedAcquisitionPrice: "200000000" });
+  for (const [d, fl] of [["2027-06-01", ""], ["2026-11-30", "yes"], ["2026-11-30", ""]]) for (const a of ["yes", "no", ""] as Answer[]) {
+    const f = form([a, ""], { transferDate: d, filedFrom2027: fl, householdHousingCount: "2", contractTotalPrice: "1400000000" }, (i) => (i === 0 ? H : land()));
+    o[`부수토지카드 ${d} f=${fl || "-"} ${a || "-"}`] = { ask: surchargeReliefAssetIndexes(f), s: await run(f), i: a === "yes" ? issues(f) : undefined };
+    const g = form([a], { transferDate: d, filedFrom2027: fl }, { ...H, actualSalePrice: "1400000000", fixedAcquisitionPrice: "700000000" });
+    (g as J).contractTotalPrice = "1400000000";
+    o[`  (한 자산 기준) ${d} f=${fl || "-"} ${a || "-"}`] = { s: await run(g) };
+  }
+  for (const [a, b] of [["yes", "yes"], ["yes", "no"], ["", ""], ["no", "no"]] as [Answer, Answer][]) {
+    const f = form([a, b], { householdHousingCount: "2", contractTotalPrice: "1000000000", assetSplitMode: "fractional" }, (i) => ({ actualSalePrice: "500000000", fixedAcquisitionPrice: i ? "350000000" : "250000000", acquisitionDate: i ? "2020-01-01" : "2014-01-01", addressJibun: "서울특별시 강남구 역삼동 1", ownershipNumerator: "50", ownershipDenominator: "100", standardPriceAtTransfer: "600000000" }));
+    o[`축B ${a || "-"}/${b || "-"}`] = { ask: surchargeReliefAssetIndexes(f), s: await run(f), i: issues(f) };
+  }
+  for (const a of ["yes", "no", ""] as Answer[]) {
+    o[`보유1.5년 3주택 2027 ${a || "-"}`] = await run(form([a], {}, { acquisitionDate: "2025-12-01" }, 2));
+    o[`보유1.5년 2주택 2027 ${a || "-"}`] = await run(form([a], {}, { acquisitionDate: "2025-12-01" }, 1));
+    o[`보유1.5년 3주택 2026-11-30 f=yes ${a || "-"}`] = await run(form([a], { transferDate: "2026-11-30", filedFrom2027: "yes" }, { acquisitionDate: "2025-06-01" }, 2));
+    o[`차손 ${a || "-"}`] = await run(form([a], {}, { fixedAcquisitionPrice: "1100000000" }));
+  }
+  out("more2", o);
+}, T);
+it("⑤1호 승 + 섞인 답 고지 · 신고시기 모순", async () => {
+  const o: J = {};
+  // A 주택 완화 3억 + 상가 3억(기본세율) + C 주택 비완화 소액
+  const f = form(["yes", "no", ""], { householdHousingCount: "3", contractTotalPrice: "2210000000" }, (i) =>
+    i === 0 ? { actualSalePrice: "800000000" } : i === 1 ? { actualSalePrice: "510000000", fixedAcquisitionPrice: "500000000" } : { assetKind: "land", landNature: "standalone", actualSalePrice: "900000000", fixedAcquisitionPrice: "600000000", acquisitionDate: "2026-06-01" });
+  (f.assets[2] as J).acquisitionDate = "2024-06-01";
+  (f.assets[2] as J).standardPriceAtTransfer = "500000000";
+  const r = await post(SINGLE, buildTransferTaxRequestBody(f));
+  o["1호 승?"] = { ...pick(r), g: r.aggregated?.calculatedTaxByGroups, gen: r.aggregated?.calculatedTaxByGeneral, issues: issues(f), err: r.__err };
+  for (const [fl, date] of [["no", "2027-01-20"], ["", "2027-01-20"], ["yes", "2027-01-20"], ["no", "2027-05-20"], ["unknown", "2027-05-20"]]) {
+    const g = form(["yes"], { transferDate: "2026-11-30", filedFrom2027: fl, filingDate: date });
+    const body = buildTransferTaxRequestBody(g) as J;
+    const res = await post(SINGLE, body);
+    o[`신고일 ${date} 답 ${fl || "-"}`] = { ...pick(res), texts: (res.result.lawChangeNotices ?? []).map((n: J) => n.text), issues: issues(g).filter((x) => /filed|신고/.test(x)), filingDateSent: body.filingDate, warn: res.result.warnings };
+  }
+  out("more3", o); void prog; void house; expect(1).toBe(1);
+}, T);

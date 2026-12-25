@@ -347,6 +347,8 @@ export interface TransferTaxInput {
    * (시행규칙 §80①1호가목 괄호가 개별주택가격·공동주택가격 공시를 명시적으로 포함).
    */
   sameAdjustmentPeriod?: SameAdjustmentPeriodTransferInput;
+  /** [엔진 내부 · 와이어 아님] STEP 0.47이 `standardPriceAtTransfer`를 영 §164⑧ 환산액으로 바꿨다 — 영 §164⑨1호 ㎡당 트랙이 이 총액에서 출발한다(V-18). */
+  stdPriceAtTransferBySec164_8?: true;
   // ── 공익수용 양도당시 기준시가 차감 특례 (소득세법 시행령 §164⑨ 1호) — 모두 optional, 미제공 시 현행 ──
   /** 양도원인 — "public_expropriation" 시 §164⑨1호 특례 게이트 후보. 2호(공매·경락)는 아래 isAuctionTransfer. */
   transferCause?: "general" | "public_expropriation";
@@ -2027,6 +2029,14 @@ export interface TransferTaxInput {
    * (= 건물 보유기간)을 알 수 없어 겸용 엔진이 건물 취득일을 싣는다. 미주입이면 종전 계산이다. API 입력(⑫)이 아니다 — Zod에 없다.
    */
   appurtenantHouseAcquisitionDate?: Date;
+
+  /**
+   * **겸용주택 파트 카드 전용 — 조특법 §97의3·§97의4 판정의 주택 단위 사실** (엔진 내부 값 — `mixed-use-part-cards.ts`가 주택 토지·건물 카드에만 주입).
+   *
+   * 임대기간 분 안분(조특령 §97의3⑤)과 특례 채택(같은 조 ③ 신청)은 주택 단위인데 카드는 토지·건물로 갈려 자기 취득일만 안다.
+   * 단독 양도 겸용 엔진(`transfer-tax-mixed-use-rental97.ts`)이 쓴 두 취득일과 채택 결과를 실어 같은 값을 낸다. API 입력(⑫)이 아니다 — Zod에 없다.
+   */
+  rental97HouseUnit?: { buildingAcquisitionDate: Date; landAcquisitionDate: Date; comparison?: { specialApplied: boolean; deductionWithSpecial: number; deductionWithoutSpecial: number } };
 
   /**
    * 상업용건물·오피스텔 환산취득가 계산 입력 (선택).

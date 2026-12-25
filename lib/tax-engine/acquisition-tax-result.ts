@@ -10,6 +10,7 @@ import { buildMainTaxSteps, buildDetailResults, resolveResultRateType, toHouseCo
 import { dropUnselectedWarnings, markUnselected, type AppliedReduction } from "./acquisition-reduction-unselected";
 import { describeBurdenedSurcharge, type BurdenedGiftComputation } from "./acquisition-tax-burdened";
 import { withOutrankedPre17473Exception, type resolveTransitional17473, type resolvePre17473Rate } from "./acquisition-surcharge/transitional-17473";
+import { FAMILY_SALE_SPLIT_LABEL } from "./acquisition-family-sale";
 import type { selectAcquisitionReduction } from "./acquisition-reduction-select";
 import type { determineAcquisitionTiming } from "./acquisition-timing";
 import type { resolveHousingRateEra } from "./acquisition-housing-rate-era";
@@ -45,6 +46,8 @@ export interface AcquisitionResultContext
   burdenedCorp: BurdenedGiftComputation["corp"];
   /** 농특세 서민주택 판정 echo(`resolveNatHousingScope`) — 감면 비율 적용 여부는 여기서 채운다 */
   natHousingEcho?: AcquisitionTaxResult["natHousingScope"];
+  /** 배우자·직계존비속 매매(§7⑪)의 처리 */
+  familySaleOutcome?: AcquisitionTaxResult["familySaleOutcome"];
 }
 
 export function assembleAcquisitionResult(ctx: AcquisitionResultContext): AcquisitionTaxResult {
@@ -53,7 +56,7 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
     corpSurchargeResult, surchargeDecision, specialRateResult, specialRateType, selfCultivResult, shareRateBasis,
     finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax, surchargeTypeForEdu, reduction, timingResult,
     housingRateEra, transitional17473, pre17473, resolvedHouseCount, houseCountDetail, deemedDetailResult,
-    burdenedGiftBreakdown, burdenedParts, burdenedLuxury, burdenedCorp, natHousingEcho,
+    burdenedGiftBreakdown, burdenedParts, burdenedLuxury, burdenedCorp, natHousingEcho, familySaleOutcome,
   } = ctx;
   const { reductionAmount, reductionType, bestReduction, reductionSurtax, totalTaxAfterReduction, stacked } = reduction;
   // ── 계산 과정 정리 · P2 상세 결과 구성 (결과 UI 상세 표시용 — acquisition-tax-steps.ts) ──
@@ -67,7 +70,7 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
   }));
   // V-3: 부담부증여는 유상분(§13의2①)·무상분(§13의2②)을 따로 중과 판정한다 — 분리 전 단일 판정
   // (`surchargeDecision`)은 전체를 무상취득으로 보아 「중과 아님」이 된다. 부분 중 하나라도 중과면 최상위에 싣는다.
-  const burdenedSurchargeReason = describeBurdenedSurcharge(burdenedGiftBreakdown, pre17473 !== undefined, burdenedLuxury, burdenedCorp);
+  const burdenedSurchargeReason = describeBurdenedSurcharge(burdenedGiftBreakdown, pre17473 !== undefined, burdenedLuxury, burdenedCorp, familySaleOutcome ? FAMILY_SALE_SPLIT_LABEL : undefined);
 
   const { specialRateDetail, corpSurchargeDetail: wholeCorpSurchargeDetail, selfCultivationReductionDetail } = buildDetailResults({
     input, specialRateType, specialRateResult, basicRateDecision, corpSurchargeResult, selfCultivResult,
@@ -150,6 +153,7 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
     houseCountDetail: toHouseCountDetailResult(houseCountDetail),
 
     burdenedGiftBreakdown,
+    ...(familySaleOutcome ? { familySaleOutcome } : {}),
     pre17473Regime: pre17473 ? transitional17473.regime : undefined,
     housingRateEra: housingRateEra.era,
 

@@ -1,0 +1,22 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { jform, row, calcForm, menu, single, multi, mixed, key, out, type J } from "./__probe_vB2r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+import { classifyPopulationDeclineArea } from "@/lib/tax-engine/data/population-decline-areas";
+it("X1-04 · X1-05", async () => {
+  const L: string[] = [];
+  const S: [string, J][] = [["손대지 않음", {}], ["유형만 라목", { populationAreaType: "interest" }], ["유형만 다목", { populationAreaType: "decline" }], ["토글 켬만", { isPopulationDeclineArea: true }], ["켬+라목", { isPopulationDeclineArea: true, populationAreaType: "interest" }], ["켬+다목", { isPopulationDeclineArea: true, populationAreaType: "decline" }], ["토글 끔", { isPopulationDeclineArea: false }]];
+  const P: [string, string, string, string][] = [["밀양(다목 자동?) 5.5억", "4827010100", "non_capital", "550000000"], ["통영 5.5억", "4822010100", "non_capital", "550000000"], ["부산 서구 3.2억", "2614010100", "non_capital", "320000000"], ["대구 서구 3.2억", "2717010100", "non_capital", "320000000"], ["서울 은평 3.2억", "1138010100", "capital", "320000000"], ["광주 북구(지정 없음) 3.2억", "2917010100", "non_capital", "320000000"]];
+  for (const [pn, code, region, price] of P) {
+    L.push(`\n== ${pn} auto=${classifyPopulationDeclineArea(code, "2026-04-01").kind}`);
+    for (const [sn, s] of S) {
+      const f = jform({}, {}, [row("a", { regionCode: code, region, acquisitionDate: "2026-04-01", officialPrice: "600000000", acquisitionOfficialPrice: price, ...s }), row("g")]);
+      const cf = calcForm(f); const m = await menu(f), c = await single(cf), u = await multi(cf), x = await mixed(cf);
+      const rb = (c.body?.houses ?? []).find((h: J) => h.id === "a"); const mb = ((m.body?.houses ?? m.body?.property?.houses) ?? []).find((h: J) => h.id === "a");
+      L.push(`${sn}: M ${key(m)} ⑧${m.ve.length} | S ${key(c)} ⑧${c.is.length} | D ${key(u)} | X ${key(x)}\n    ④단건 {pop:${rb?.isPopulationDeclineArea}, type:${rb?.populationAreaType}} ④메뉴 {pop:${mb?.isPopulationDeclineArea}, type:${mb?.populationAreaType}} warn=${JSON.stringify([...(c.warn ?? []), ...(m.warn ?? [])].filter((w: string) => /인구|세컨드/.test(w))).slice(0, 300)}`);
+    }
+  }
+  out("03", L.join("\n"));
+}, 240000);

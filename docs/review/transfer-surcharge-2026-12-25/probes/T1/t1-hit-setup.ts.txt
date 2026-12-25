@@ -1,0 +1,12 @@
+import fs from "fs";
+import { afterAll, expect } from "vitest";
+const g = globalThis as unknown as { __t1hit?: (s: string) => void; __t1set?: Set<string> };
+g.__t1set = new Set();
+const set = g.__t1set;
+g.__t1hit = (s) => { set.add(s); };
+const file = expect.getState().testPath ?? "";
+afterAll(() => {
+  if (!set.size) return;
+  const rel = (expect.getState().testPath ?? file).split("__tests__/")[1];
+  fs.appendFileSync(`${process.env.MUTDIR}/hits/${process.pid}.jsonl`, JSON.stringify({ f: rel, h: [...new Set([...set].flatMap((x) => x.split(",")))] }) + "\n");
+});

@@ -17,6 +17,7 @@
  *  - feedback_tailwind_static_tone_mapping: dynamic `bg-${tone}` 금지 → Record 정적 매핑
  */
 
+import { mayNeedTypedHeirWaiver } from "@/lib/calc/section24-suggest";
 import { cn } from "@/lib/utils";
 import {
   AUTO_KEYS,
@@ -276,7 +277,7 @@ function ManualChip({
         <span
           data-testid={`manual-chip-auto-${chipKey}`}
           className="text-micro text-amber-800 dark:text-amber-200"
-          title="협의분할에서 도출해 계산에 자동 반영됩니다(강행규정). 다른 금액이면 칩을 켜고 직접 입력하세요."
+          title="협의분할·상속포기에서 도출해 계산에 자동 반영됩니다(강행규정). 다른 금액이면 칩을 켜고 직접 입력하세요."
         >
           자동 반영 {autoAppliedAmount.toLocaleString("ko-KR")}원
         </span>
@@ -303,11 +304,14 @@ export function Step4DeductionChecklist({
   onAutoChipClick,
   onManualChipToggle,
   legateeAutoAmount = 0,
+  heirWaiverAutoAmount = 0,
 }: {
   form: FormState;
   set: FormSet;
-  /** §24①1호 상속인 외 유증 — 협의분할 도출값(엔진 deriveLegateeAmountNonHeir와 같은 값). 칩 OFF여도 반영 */
+  /** §24 1호 상속인 외 유증 — 협의분할 도출값(엔진 section24-bequest와 같은 값). 칩 OFF여도 반영 */
   legateeAutoAmount?: number;
+  /** §24 2호 상속포기로 다음 순위가 받은 재산 — 위와 같다 */
+  heirWaiverAutoAmount?: number;
   /** 자동 감지 여부 — autos 계산 결과를 호출측(steps.tsx)에서 전달 */
   autoDetected: Record<AutoChecklistKey, boolean>;
   /**
@@ -379,10 +383,19 @@ export function Step4DeductionChecklist({
                 form={form}
                 set={set}
                 onToggle={onManualChipToggle}
-                autoAppliedAmount={k === "legatee" ? legateeAutoAmount : 0}
+                autoAppliedAmount={k === "legatee" ? legateeAutoAmount : k === "heirWaiver" ? heirWaiverAutoAmount : 0}
               />
             ))}
         </div>
+        {/* 넣은 금액은 칩이 켜져 있을 때만 엔진에 간다(InheritanceTaxForm typedHeirWaiver) */}
+        {heirWaiverAutoAmount === 0 &&
+          !(isManualItemActive(form, "heirWaiver") && manualItemHasValue(form, "heirWaiver")) &&
+          mayNeedTypedHeirWaiver(form.heirs) && (
+          <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="heir-waiver-manual-note">
+            앞 순위였던 형제자매·대습상속인이 상속을 포기해 상속인이 된 경우에는 자동으로 계산하지 못합니다. 「상속포기 후순위 상속」을 켜고 후순위가
+            상속받은 재산가액을 넣으세요. 비워 두면 공제 한도에서 빠지지 않습니다.
+          </p>
+        )}
       </div>
 
       {/* 그룹 C — 세액공제 (violet) */}

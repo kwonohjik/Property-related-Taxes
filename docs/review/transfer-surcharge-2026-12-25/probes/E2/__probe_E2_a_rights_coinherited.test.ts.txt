@@ -1,0 +1,84 @@
+/** probe E2-a — 공동상속 조합원입주권·분양권 소수지분의 중과 주택 수 (화면 폼 → ④ → ⑫ → ⑭ → 엔진) */
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = process.env.E2_OUT ?? "/tmp/e2.txt";
+const log = (...a: unknown[]) => appendFileSync(OUT, a.map(String).join(" ") + "\n");
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { POST as TRANSFER } from "@/app/api/calc/transfer/route";
+import { POST as JUDGE } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, makeHouse, type RulingCase } from "./calc/one-house-rulings/harness";
+import { validateAllSteps } from "@/lib/calc/one-house-exemption-validate";
+
+const GANGNAM = "1168010100";
+const TD = "2026-09-18";
+type Obj = Record<string, any>;
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(async () => loadFallbackTransferRates(new Date(TD)) as any);
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+const right = (id: string, over: Obj = {}) => ({
+  id, type: "redevelopment_right", memberOrigin: "original_house", acquisitionDate: "2017-01-10",
+  region: "capital", regionCriteria: "REGION", regionCode: GANGNAM, rightValue: "900,000,000",
+  isInherited: true, inheritedDate: "2017-01-10", decedentHousehold: "separate", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true, ...over,
+});
+
+async function calc(rights: Obj[], others: string[] = []) {
+  const f: Obj = createDefaultTransferFormData();
+  f.isOneHousehold = true;
+  f.assets[0] = { ...f.assets[0], assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-11-01", fixedAcquisitionPrice: "300,000,000", regionCode: GANGNAM };
+  Object.assign(f, { transferDate: TD, contractTotalPrice: "2,000,000,000", residencePeriodMonths: "0", householdHousingCount: String(others.length + 1),
+    isRegulatedArea: true, wasRegulatedAtAcquisition: false, presaleRights: rights,
+    houses: others.map((id) => makeHouse(id, { acquisitionDate: "2018-01-01", regionCode: GANGNAM, officialPrice: "500000000" })) });
+  let body: Obj = {};
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return { ok: true, json: async () => ({ data: { mode: "single", result: {} } }) } as Response; }));
+  await callTransferTaxAPI(f as any).catch(() => undefined);
+  vi.unstubAllGlobals();
+  const res = await TRANSFER(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  const json = await res.json();
+  if (res.status !== 200) return { status: res.status, error: JSON.stringify(json.error).slice(0, 600) };
+  const r = json.data.result; const d = r.multiHouseSurchargeDetail;
+  return { sentCo: body.presaleRights?.map((x: Obj) => [x.isCoInherited, x.isLargestCoInheritedShareholder]), type: r.surchargeType, eff: d?.effectiveHouseCount, applicable: d?.surchargeApplicable, isExempt: r.isExempt, total: r.totalTax, warnings: [...new Set([...(r.warnings ?? []), ...(d?.warnings ?? [])])].map((w: string) => w.slice(0, 160)) };
+}
+async function judge(rights: Obj[], over: Obj = {}) {
+  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-25T03:00:00Z"));
+  const c = { id: "x", docNo: "", docDate: "", basis: "current", today: "2026-12-25", summary: "", bucket: "match",
+    form: { transferDate: TD, contractTotalPrice: "2000000000", isOneHousehold: true, presaleRights: rights,
+      asset: { assetKind: "housing", acquisitionDate: "2014-11-01", regionCode: GANGNAM, standardPriceAtTransfer: "900000000" }, houses: [], ...over } } as unknown as RulingCase;
+  const form = buildCaseForm(c);
+  const errs = validateAllSteps(form).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`.slice(0, 200));
+  const res = await JUDGE(new NextRequest("http://localhost/x", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(form)) }));
+  const json = await res.json(); vi.useRealTimers();
+  if (res.status !== 200) return { status: res.status, error: JSON.stringify(json.error).slice(0, 600), errs };
+  return { errs, data: json.data };
+}
+describe("E2-a", () => {
+  it("계산기 — 주택1 + 공동상속 입주권 소수지분 2", async () => {
+    const minor = { isCoInherited: true };
+    log("CALC 0rights", JSON.stringify(await calc([])));
+    log("CALC 2minor", JSON.stringify(await calc([right("r1", minor), right("r2", minor)]), null, 1));
+    log("CALC 2largest", JSON.stringify(await calc([right("r1", { isCoInherited: true, isLargestCoInheritedShareholder: true }), right("r2", { isCoInherited: true, isLargestCoInheritedShareholder: true })])));
+    log("CALC 1minor+1house", JSON.stringify(await calc([right("r1", minor)], ["b"])));
+    log("CALC 0+1house", JSON.stringify(await calc([], ["b"])));
+    expect(1).toBe(1);
+  }, 60000);
+  it("판정 메뉴", async () => {
+    const minor = { isCoInherited: true };
+    for (const [n, rs] of [["2minor", [right("r1", minor), right("r2", minor)]], ["1minor", [right("r1", minor)]], ["presale minor", [right("p1", { ...minor, type: "presale_right", memberOrigin: undefined, acquisitionDate: "2022-01-10", inheritedDate: undefined })]]] as [string, Obj[]][]) {
+      const o: Obj = await judge(rs);
+      const d = o.data;
+      log("JUDGE", n, JSON.stringify(o.errs), o.error ?? "", d ? Object.keys(d).join(",") : "");
+      if (d) log(JSON.stringify(d.surcharge ?? d.detail ?? d, null, 1).slice(0, 2500));
+    }
+    expect(1).toBe(1);
+  }, 60000);
+});

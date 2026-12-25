@@ -7,6 +7,7 @@
 
 import { ACQUISITION } from "./legal-codes";
 import { ACQUISITION_REPLACEMENT } from "./legal-codes";
+import { ACQUISITION_FAMILY_SALE } from "./legal-codes";
 import { ACQUISITION_REDUCTION_NAMES } from "./acquisition-reduction-names";
 import type { ReductionSurtaxResult } from "./acquisition-reduction-surtax";
 import type { StackedSelection } from "./acquisition-reduction-select";
@@ -104,7 +105,9 @@ export function buildMainTaxSteps(ctx: {
   steps.push(
     {
       label: "과세표준",
-      formula: taxBaseResult.method === "actual_price" || taxBaseResult.method === "recognized_market"
+      formula: taxBaseResult.formulaNote ? taxBaseResult.formulaNote : taxBaseResult.method === "recognized_market"
+        ? "시가인정액 (원 단위 — 취득세 과세표준 절사 규정 없음)"
+        : taxBaseResult.method === "actual_price"
         ? "신고가액 (원 단위 — 취득세 과세표준 절사 규정 없음)"
         : "시가표준액 (원 단위 — 취득세 과세표준 절사 규정 없음)",
       amount: taxBase,
@@ -117,7 +120,7 @@ export function buildMainTaxSteps(ctx: {
         : `과세표준 ${taxBase.toLocaleString("ko-KR")} × ${bonseRateExpr} = ${acquisitionTax.toLocaleString("ko-KR")}`,
       amount: acquisitionTax,
       legalBasis: bgParts
-        ? ACQUISITION.BURDENED_GIFT
+        ? input.acquisitionCause === "burdened_gift" ? ACQUISITION.BURDENED_GIFT : ACQUISITION_FAMILY_SALE.DEEMED_GIFT
         : corpSurchargeResult.isSurcharged
         ? corpSurchargeResult.legalBasis[0]
         : surchargeDecision.isSurcharged
@@ -126,7 +129,9 @@ export function buildMainTaxSteps(ctx: {
             ? specialRateResult.legalBasis
             : basicRateDecision.rateType === "linear_interpolation"
               ? ACQUISITION.LINEAR_RATE
-              : ACQUISITION.BASIC_RATE,
+              : basicRateDecision.legalBasis === ACQUISITION.RATE_STANDING_TREE
+                ? ACQUISITION.RATE_STANDING_TREE
+                : ACQUISITION.BASIC_RATE,
     },
   );
   if (ruralSpecialTax > 0) {

@@ -1,0 +1,41 @@
+/** v-B8-반박 probe 공용 — 화면 폼 → ⑧ → ④ → ⑫ → ⑭ route */
+import fs from "node:fs";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
+import { runMulti, runSingle } from "./calc/_helpers/single-multi-route-parity";
+import { validateMultiSettings } from "@/lib/calc/multi-transfer-tax-validate";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const OUT = "<scratchpad>/vb8/";
+export const SEOCHO = "1165010800"; // 서초구 서초동
+export const SONGPA = "1171010100"; // 송파구 잠실동
+export const row = (id: string, acq: string, o: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: acq, officialPrice: "1100000000", region: "capital", regionCode: SEOCHO, addressJibun: `서울특별시 서초구 서초동 ${id}`, ...o });
+export function house(id: string, acq: string, td: string, sale: string, cost: string, houses: J[], form: J = {}, asset: J = {}): TransferFormData {
+  const f = createDefaultTransferFormData() as J;
+  Object.assign(f, { transferDate: td, isOneHousehold: true, contractTotalPrice: sale, householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: houses.length === 0,
+    houses, householdHousingCount: String(houses.length + 1), isRegulatedArea: true, ...form });
+  Object.assign(f.assets[0], { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, actualSalePrice: sale, fixedAcquisitionPrice: cost,
+    addressJibun: `서울특별시 서초구 서초동 ${id}`, regionCode: SEOCHO, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...asset });
+  return f;
+}
+export const land = (id: string, acq: string, td: string, sale: string, cost: string, nbl = false): TransferFormData =>
+  house(id, acq, td, sale, cost, [], { isRegulatedArea: false, isOneHousehold: false }, { assetKind: "land", isNonBusinessLand: nbl, acquisitionArea: "330", transferArea: "330", regionCode: "", addressJibun: `경기도 양평군 ${id}` });
+export const settings = (forms: TransferFormData[]) => ({ taxYear: Number(forms[0].transferDate.slice(0, 4)), annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER",
+  properties: forms.map((form, i) => ({ propertyId: `p${i + 1}`, propertyLabel: `자산${i + 1}`, form, completionPercent: 100 })) }) as unknown as MultiTransferFormData;
+export async function show(file: string, label: string, forms: TransferFormData[], withSingle = false) {
+  const st = settings(forms);
+  let v: unknown; const nr = null;
+  try { v = validateMultiSettings(st); } catch (e) { v = `ERR ${e}`; }
+  const m = await runMulti(forms);
+  const d = (m.json.data ?? {}) as J;
+  const single: unknown[] = [];
+  if (withSingle) for (const f of forms) { const r = (await runSingle(f)).r as J; single.push({ calc: r.calculatedTax, base: r.taxBase, st: r.surchargeType, rate: r.appliedRate, add: r.surchargeRate, clause: r.rateClause, total: r.totalTax }); }
+  const o = { label, validate: v, notReady: nr, status: m.status, err: m.status === 200 ? undefined : JSON.stringify(m.json).slice(0, 500), calc: d.calculatedTax, determined: d.determinedTax, local: d.localIncomeTax, total: d.totalTax,
+    method: d.comparedTaxApplied, byGroups: d.calculatedTaxByGroups, byGeneral: d.calculatedTaxByGeneral, loss: d.lossOffsetTable,
+    props: (m.props as J[]).map((p) => ({ id: p.propertyId, td: p.transferDate, g: p.rateGroup, inc: p.income ?? p.transferIncome, same: p.lossOffsetFromSameGroup, oth: p.lossOffsetFromOtherGroup, after: p.incomeAfterOffset, base: p.taxBaseShare, rate: p.appliedRate, add: p.surchargeRate, st: p.surchargeType, ex: p.isExempt, keys: p.assetClauseKeys ?? p.clauseKeys })),
+    clauseTaxes: d.clauseTaxes ?? d.clauseBuckets, warnings: (d.warnings as string[] | undefined)?.map((w) => w.slice(0, 200)), notices: (d.lawChangeNotices as J[] | undefined)?.map((n) => n.id), single };
+  fs.appendFileSync(OUT + file, JSON.stringify(o) + "\n");
+  return { m, d, o };
+}

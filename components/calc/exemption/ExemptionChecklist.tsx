@@ -81,7 +81,8 @@ function ExemptionRow({
 }: ExemptionRowProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const hasDetails = rule.requirements.length > 0 || rule.exclusions.length > 0;
-  const canDistribute = isInheritance && hasDistributableHeir(heirs);
+  // 이미 배분된 저장값이 있으면 지울 수 있게 연다
+  const canDistribute = isInheritance && (hasDistributableHeir(heirs) || (heirAllocations?.length ?? 0) > 0);
   const limitAmount = rule.id === "gift_disabled_trust" ? disabledTrustLimitAt(giftDate) : rule.limitAmount;
 
   return (

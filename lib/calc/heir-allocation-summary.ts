@@ -11,7 +11,7 @@ import type {
   Heir,
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
 import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { corporateShareholderEra } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
@@ -98,6 +98,15 @@ export interface SummaryTableData {
    * 비상속인 증여) — 고지용. 과세표준이 양수이거나 그런 증여가 없으면 null
    */
   zeroTaxBaseGiftTaxBase: number | null;
+  /**
+   * 채무 등 분담이 받은 재산(사전증여 제외)을 넘어 상증령 §3①1호 다목을 0으로 본 사람과 넘는 금액(엔진 echo
+   * negativeNetShareByHeir, 표 열 순서) — 고지용. 없거나 옛 이력이면 빈 배열
+   */
+  negativeNetShares: { label: string; amount: number }[];
+  /** 위 넘는 금액을 나머지 사람에게 나눠 간접배부했는지 — 가목이 0원이면(과세표준 0원 등) 나눌 금액이 없어 false */
+  negativeNetShareDistributed: boolean;
+  /** 나눠 받은 사람 중 영리법인이 있는지 — 유증 몫(다목)이 양수인 영리법인. 넘는 쪽이거나 사전증여만 받은 영리법인은 아니다 */
+  negativeNetShareToCorporate: boolean;
 }
 
 /**
@@ -119,19 +128,6 @@ export function sortHeirs(heirs: Heir[]): Heir[] {
     (a, b) =>
       (RELATION_ORDER[a.relation] ?? 99) - (RELATION_ORDER[b.relation] ?? 99),
   );
-}
-
-/**
- * 법정상속인 여부 — 비상속인(수유자 legatee · 영리법인 corporate · isHeir===false) 제외.
- * 상증법: 부표2 「상속인별」 서식 등 상속인 한정 산출의 단일 진실.
- *
- * 엔진 isRealHeir 위임 — 대습상속인(substituteGroupId)은 isHeir:false 잔재와 무관하게 편입(C-1).
- *   며느리·사위를 "기타"로 추가 시 isHeir:false가 붙고 대습 전환 후에도 잔존하는데, 이 함수가
- *   그 false로 대습상속인을 탈락시키면 computeLegalShares(대습 편입)와 불일치 →
- *   부표2 서식에서 대습상속인 시트 누락·실제상속지분율 오류가 발생한다.
- */
-export function isStatutoryHeir(h: Heir): boolean {
-  return isRealHeir(h);
 }
 
 export function labelOf(heirId: string, heirs: Heir[]): string {
@@ -674,5 +670,16 @@ export function buildSummaryTable(
         ? result.heirAllocationResult!.distributableTax
         : null,
     zeroTaxBaseGiftTaxBase: zeroBaseGiftTaxBase > 0 ? zeroBaseGiftTaxBase : null,
+    negativeNetShares: heirOrder
+      .map((id) => ({
+        label: labelOf(id, heirs),
+        amount: result.heirAllocationResult?.negativeNetShareByHeir?.[id] ?? 0,
+      }))
+      .filter((x) => x.amount > 0),
+    negativeNetShareDistributed: (result.heirAllocationResult?.indirectNumerator ?? 0) !== 0,
+    negativeNetShareToCorporate: sorted.some((h) => {
+      const p = isForProfitCorporate(h) ? get(h.id) : undefined;
+      return p !== undefined && p.taxableValueShare > p.priorGiftAmount;
+    }),
   };
 }

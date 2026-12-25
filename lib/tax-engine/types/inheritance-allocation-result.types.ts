@@ -23,7 +23,7 @@ export interface HeirTaxBreakdown {
   presumedAmount: number;
   /** 채무·공과금·장례비 분담 */
   debtShare: number;
-  /** 과세가액상당액 */
+  /** 과세가액상당액 = 사전증여 가산가액 + max(0, 본래 + 추정 − 채무 등 분담 − 비과세·불산입) — 0으로 본 몫은 negativeNetShareByHeir(나목 ≤ 0이면 0으로 보되 echo는 없다) */
   taxableValueShare: number;
   /** 직접배부 과세표준 (사전증여 과세표준 − 증여공제) */
   directTaxBaseShare: number;
@@ -212,8 +212,19 @@ export interface HeirAllocationResult {
    * 배부대상 산출세액에서 뺀다 — 비납부 카드와 같은 산식. 그런 행이 없으면 undefined. inheritance-allocation-manual-non-heir.ts
    */
   manualNonHeirGifts?: ManualNonHeirGiftAllocation;
-  /** 간접배부 분모 = grossEstateWithGifts − Σ(상속인·수유자 외 자 사전증여 가액) */
+  /**
+   * 상증령 §3①1호 나목 = 상속세 과세가액 − 가산 증여재산가액.
+   * 간접배부에 쓴 분모 = 이 값 + (negativeNetShareTotal ?? 0).
+   */
   indirectDistributionBase: number;
+  /**
+   * 채무 등 분담이 받은 재산(사전증여 제외)을 넘어 상증령 §3①1호 다목을 0으로 본 사람들의 넘는 금액 합(양수).
+   * 나머지 사람에게 다목 비율로 나누려고 간접배부 분모에 더한다(사용자 결정 2026-12-25 — 직접 규정·해석례 없음, 확인 필요).
+   * 그런 사람이 없거나 나목이 0 이하이면(간접배부 0) 생략 — 옛 이력도 없다.
+   */
+  negativeNetShareTotal?: number;
+  /** 위 금액의 사람별 내역 — Heir.id → 넘는 금액(양수). negativeNetShareTotal과 함께만 있다 */
+  negativeNetShareByHeir?: Record<string, number>;
   /** 간접배부 분자 = taxBase − Σ직접배부 − corporateGiftTaxBase */
   indirectNumerator: number;
   /** 산출세액상당액 분모 = taxBase − corporateGiftTaxBase */
@@ -237,8 +248,9 @@ export interface HeirAllocationResult {
    */
   giftCreditValueRatio?: { computedTax: number; taxableEstateValue: number; heirsEstateValue: number };
   /**
-   * 영리법인 유증 몫 상한(D-5)으로 깎은 세액 합 — 상속인 과세가액 상당액이 음수(장례비 등 부담 > 받은 재산)여서
-   * Σ배부가 배부대상 산출세액을 넘은 만큼. 0이면 생략. 해석례 미확인(«확인 필요» 경고 근거).
+   * 영리법인 유증 몫 상한(D-5)으로 깎은 세액 합 — 누구에게도 배분되지 않은 채무·장례비 등(법정상속인이 없는데 협의분할하지
+   * 않은 경우)이 있어 Σ배부가 배부대상 산출세액을 넘은 만큼. 반올림 차이와 0이면 생략. 해석례 미확인(«확인 필요» 경고 근거).
+   * 2026-12-25 전 이력은 상속인 순재산이 음수인 경우도 여기로 깎았다(지금은 negativeNetShareTotal).
    */
   corporateBequestOverflowCapped?: number;
   /**

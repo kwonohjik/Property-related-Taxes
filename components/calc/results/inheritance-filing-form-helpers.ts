@@ -15,7 +15,6 @@ import type {
   AssetCategory,
   EstateItem,
   PropertyValuationResult,
-  Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // ============================================================
@@ -175,11 +174,3 @@ export function toEstateItemValuationMethodCode(
   }
 }
 
-/**
- * ① 재산구분코드 — 본래 상속재산 (부표 2 나 섹션).
- * 수유자(legatee)·영리법인(corporate) → A12(상속인 외), 그 외 상속인 → A11.
- */
-export function inferEstateItemKindCode(heir: Heir): "A11" | "A12" {
-  if (heir.relation === "legatee" || heir.relation === "corporate") return "A12";
-  return "A11";
-}

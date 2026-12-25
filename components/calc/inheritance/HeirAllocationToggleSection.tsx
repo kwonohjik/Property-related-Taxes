@@ -8,6 +8,7 @@
  *
  * 정책:
  *   - 영리법인 외 분배 대상 1명 이상 필요 (hasDistributableHeir) · 영리법인도 유증 대상으로 노출(includeForProfitCorporate)
+ *     (이미 배분된 저장값이 있으면 지울 수 있게 연다)
  *   - 평가액 0이면 disabled
  *   - 토글 ON 시 첫 자연인 상속인에게 전액 자동 채움
  *   - 합계 검증은 HeirAllocationInput 내부에서 rose 경고
@@ -41,7 +42,7 @@ export function HeirAllocationToggleSection({
   // [UX3-AC1] 평가액 0이어도 토글 활성 — canDistribute만 차단.
   // 사용자가 평가액 입력 전에 협의분할 패널을 펼쳐 분배 대상을 미리 선택할 수 있도록 함.
   // 합계 ≠ 평가액 검증은 HeirAllocationInput 내부 배지가 담당.
-  const canDistribute = hasDistributableHeir(heirs);
+  const canDistribute = hasDistributableHeir(heirs) || (item.heirAllocations?.length ?? 0) > 0;
   /**
    * 🔴 IG-111: `showAreaInput`을 true로 넘기는 호출부가 저장소에 하나도 없어, 분배 면적(㎡)을
    * 입력할 UI 경로 자체가 없었다. 그 결과 별지 제9호 부표2 「수량·면적」의 `alloc.areaM2`

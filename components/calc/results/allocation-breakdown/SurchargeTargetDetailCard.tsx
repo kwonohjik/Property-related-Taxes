@@ -11,6 +11,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton } from "../deduction-breakdown/shared";
+import { NegativeNetShareRow } from "./NegativeNetShareRow";
 
 export function SurchargeTargetDetailCard({
   result,
@@ -44,11 +45,13 @@ export function SurchargeTargetDetailCard({
             const p = perHeir[h.id];
             if (!p) return null;
             return (
-              <DetailRow
-                key={h.id}
-                label={`${labelOf(h.id, heirs)} 과세가액상당액`}
-                value={formatKRW(p.taxableValueShare)}
-              />
+              <div key={h.id}>
+                <DetailRow
+                  label={`${labelOf(h.id, heirs)} 과세가액상당액`}
+                  value={formatKRW(p.taxableValueShare)}
+                />
+                <NegativeNetShareRow result={result} heirId={h.id} />
+              </div>
             );
           })}
         </DetailTable>

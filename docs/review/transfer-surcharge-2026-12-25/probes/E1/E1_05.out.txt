@@ -1,0 +1,6 @@
+[BG 구리 11호 없음] iss=[] type=burdened_gift hs={} gp=undefined tot=104071000 add=0.2 sus=false/ n=2 xr= exc=[] W=[]
+[BG 구리 11호 계약 6-20] iss=[] type=burdened_gift hs={"c":"2026-06-20","d":true} gp=undefined tot=40573500 add=0 sus=false/ n=2 xr=pre_designation_contract|양도 매매계약일(2026-06-20)이 조정대상지역 공고일(2026-07-01) 이전 + 계약금 수령 증빙 확인 — 중과 배제 (소득세법 시행령 §167의10①11호) exc=[] W=[]
+[BG 구리 11호 3주택] iss=[] type=burdened_gift hs={"c":"2026-06-20","d":true} gp=undefined tot=40573500 add=0 sus=false/ n=3 xr=pre_designation_contract|양도 매매계약일(2026-06-20)이 조정대상지역 공고일(2026-07-01) 이전 + 계약금 수령 증빙 확인 — 중과 배제 (소득세법 시행령 §167의3①11호) exc=[] W=[]
+[BG 구리 11호 1+1] iss=[] type=burdened_gift hs={"c":"2026-06-20","d":true} gp=undefined tot=40573500 add=0 sus=false/ n=2 xr=pre_designation_contract|양도 매매계약일(2026-06-20)이 조정대상지역 공고일(2026-07-01) 이전 + 계약금 수령 증빙 확인 — 중과 배제 (소득세법 시행령 §167의11①10호) exc=[] W=[]
+[BG 강남 다목] iss=[] type=burdened_gift hs={} gp={"contractDate":"2026-04-20","isLandPermitTarget":false,"depositReceiptConfirmed":true} tot=40573500 add=0 sus=true/da n=2 xr= exc=[] W=[]
+[BG 강남 다목없음] iss=[] type=burdened_gift hs={} gp=undefined tot=104071000 add=0.2 sus=false/ n=2 xr= exc=[] W=[]

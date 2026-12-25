@@ -1,0 +1,32 @@
+import { describe, it, vi, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { Step2 } from "@/app/calc/one-house-exemption/steps/Step2";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { mk, SC, logger, judge, head, calc, chead, errs } from "./__probe_M1_lib";
+vi.mock("@/components/ui/address-search", () => ({ AddressSearch: () => null }));
+vi.mock("@/components/ui/law-article-modal", () => ({ LawArticleModal: ({ label }: { label?: string }) => <span>{label}</span> }));
+afterEach(cleanup);
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const log = logger("card2");
+const unit = (id: string, over: any = {}) => ({ unitId: id, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: SC, standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "88", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...over });
+const rhe = (units: any[]) => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: units } });
+const grace = { contractDate: "2026-04-01", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true };
+const SIM = { acquisitionPrice: "500000000", expenses: "0" };
+describe("card2", () => {
+  it("dead ends + 결과 화면", async () => {
+    const A: [string, any][] = [
+      ["카드1 · 다목 사실(폼에 남김)", mk("2026-07-01", rhe([unit("u1")]), [], { gracePeriod: grace })],
+      ["같은 임대주택을 명부 행으로", mk("2026-07-01", {}, [{ regionCode: SC, officialPrice: "250000000" }], { gracePeriod: grace })],
+      ["카드1 · 양도 1억 이하(9호)", mk("2026-07-01", { ...rhe([unit("u1")]), standardPriceAtTransfer: "100000000" }, [])],
+      ["카드1 · 저당권 실행(8호) 폼 값", mk("2026-07-01", { ...rhe([unit("u1")]), acquisitionDate: "2024-01-05" }, [], { sellingHouseExclusion: { isMortgageExecution: true } })],
+      ["카드1 · 공고 전 계약(11호) 폼 값", mk("2026-08-01", { ...rhe([unit("u1")]), regionCode: "4146310100" }, [], { sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2026-06-01" } })],
+      ["명부1 · 공고 전 계약(11호)", mk("2026-08-01", { regionCode: "4146310100" }, [{}], { sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2026-06-01" } })],
+    ];
+    for (const [k, f] of A) {
+      const d = await judge(f, SIM); const c = await calc(f);
+      const v1 = render(<Step2 form={f} onChange={() => {}} menu="surcharge" />); const t1 = v1.container.textContent ?? ""; cleanup();
+      const v2 = render(<MultiHouseSurchargeResultView result={d} formHouses={f.houses} formRights={[]} sellingStdPrice="900000000" />); const t2 = v2.container.textContent ?? ""; cleanup();
+      log(k, "| errs", errs(f), head(d), "checks", d.headline?.narrative?.checks, "A", d.simulation?.withSurcharge?.totalTax, "B", d.simulation?.withoutSurcharge?.totalTax, "| calc", chead(c.result), c.result?.totalTax, "| ③ 화면: 경과조치", /경과조치/.test(t1), "정비구역", /정비구역/.test(t1), "저당권", /저당권/.test(t1), "공고 전", /공고 전 매매계약/.test(t1), "| 결과 화면: 결론", v2 && t2.match(/양도 예정 주택 결론(.{0,40})/)?.[1], "경과조치 언급", t2.match(/.{0,30}(경과조치|2026\.5\.9|2026년 5월 9일).{0,60}/g));
+    }
+  });
+});

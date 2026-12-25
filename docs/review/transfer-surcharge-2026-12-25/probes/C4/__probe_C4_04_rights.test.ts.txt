@@ -1,0 +1,34 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => { const a = await o<typeof import("@/lib/db/tax-rates")>(); return { ...a, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => a.loadFallbackTransferRates(d)) }; });
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { writeFileSync } from "node:fs";
+import { APT, G, LAND, OUT, brief, form, run, type J } from "./__probe_C4_lib";
+const R = (type: string, d: string, over: J = {}): J => ({ id: `r${d}${type}${JSON.stringify(over).length}`, type, acquisitionDate: d, region: "capital", regionCode: G, rightValue: "500000000", ...(type === "redevelopment_right" ? { memberOrigin: "successor", managementDisposalApprovalDate: "2018-01-01" } : {}), ...over });
+const cases: [string, number, J[]][] = [
+  ["주1+승계입주권(2019)", 0, [R("redevelopment_right", "2019-05-01")]],
+  ["주1+분양권2020-12-31", 0, [R("presale_right", "2020-12-31")]],
+  ["주1+분양권2021-01-01", 0, [R("presale_right", "2021-01-01")]],
+  ["주1+분양권 지방3억", 0, [R("presale_right", "2022-01-01", { region: "non_capital", regionCriteria: "VALUE", regionCode: "4311110100", rightValue: "300000000" })]],
+  ["주1+분양권 지방3억1원", 0, [R("presale_right", "2022-01-01", { region: "non_capital", regionCriteria: "VALUE", regionCode: "4311110100", rightValue: "300000001" })]],
+  ["주1+분양권 지방 가액빈칸", 0, [R("presale_right", "2022-01-01", { region: "non_capital", regionCriteria: "VALUE", regionCode: "4311110100", rightValue: "" })]],
+  ["주1+권리2", 0, [R("redevelopment_right", "2019-05-01"), R("presale_right", "2022-01-01")]],
+  ["주2+권리1", 1, [R("presale_right", "2022-01-01")]],
+  ["주2+분양권2020", 1, [R("presale_right", "2020-06-01")]],
+  ["주1+분양권 양도일뒤 취득", 0, [R("presale_right", "2026-08-01")]],
+  ["주2+분양권 양도일뒤 취득", 1, [R("presale_right", "2026-08-01")]],
+  ["주1+분양권 양도일당일 취득", 0, [R("presale_right", "2026-07-01")]],
+];
+it("rights", async () => {
+  const out: string[] = [];
+  for (const [nm, n, rs] of cases) for (const [an, a] of [["일반", {}], ["완공APT", { ...APT, redevCompletionDate: "2020-06-01" }], ["토지출자APT", { ...LAND, redevCompletionDate: "2020-06-01" }]] as [string, J][]) {
+    if (an !== "일반" && !/승계|권리2|주2\+권리1|뒤/.test(nm)) continue;
+    const o = await run(form("2026-07-01", a, n, { presaleRights: rs, householdNoPresaleRightsConfirmed: false }));
+    out.push(`${an} ${nm} :: ${brief(o, 160)} hc${o.body.householdHousingCount} 권리전송${o.body.presaleRights?.length}`);
+  }
+  // 권리 자체 양도 + 세대 보유
+  for (const [an, a] of [["입주권양도(원조합원)", { ...APT, assetKind: "right_to_move_in", redevSubject: "right" }], ["분양권양도", { assetKind: "presale_right", acquisitionDate: "2022-01-01" }]] as [string, J][]) for (const td of ["2025-07-01", "2026-07-01"]) for (const n of [0, 1, 2]) {
+    const o = await run(form(td, a, n, { presaleRights: [R("presale_right", "2022-01-01")], householdNoPresaleRightsConfirmed: false }));
+    out.push(`${an} ${td} 주택명부${n}+분양권 :: ${brief(o, 160)}`);
+  }
+  writeFileSync(`${OUT}/04.txt`, out.join("\n"));
+}, 60000);

@@ -1,0 +1,36 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { mk, row, multi, multiGate, log, reset, cs, addAsset, runSingle, singleGate } from "./__probe_G3_lib";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
+const F = "par5b.txt";
+const LANDC = { assetKind: "land", landNature: "standalone", acquisitionDate: "2010-01-10", actualSalePrice: "300000000", fixedAcquisitionPrice: "299000000", addressJibun: "토지", regionCode: "4711010100" };
+const SC = "1165010100";
+const unit = (id: string, over: any = {}) => ({ unitId: id, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01", rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: SC, standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false, rentalMonths: "88", requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false, ...over });
+const rhe = (units: any[]) => ({ rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", rentalUnits: units } });
+const SPLIT = { hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "300000000", buildingAcquisitionPrice: "200000000", landSplitMode: "actual", landTransferPrice: "600000000", buildingTransferPrice: "400000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "200000000", acquisitionArea: "100", transferArea: "100" };
+const no = { surchargeReliefHouse: "no" };
+const R2 = [row("b", "2016-05-10"), row("c", "2012-01-10")];
+const cases: [string, () => any][] = [
+  ["E3-02가 토지2010건물2005", () => mk("a", "2005-01-01", "2026-06-01", "1000000000", "", R2, {}, { ...no, ...SPLIT, landAcquisitionDate: "2010-05-01" })],
+  ["E3-02나 토지2014건물2010", () => mk("a", "2010-05-01", "2026-06-01", "1000000000", "", R2, {}, { ...no, ...SPLIT, landAcquisitionDate: "2014-05-01" })],
+  ["C5-02 유형 미선택 임대 2채", () => mk("a", "2005-01-10", "2026-12-01", "1500000000", "500000000", [row("b", "2016-05-10", { isLongTermRental: true, isRegisteredRental: true, rentalRegistrationDate: "2021-01-01", rentalRegisteredDate: "2021-01-01", businessRegistrationDate: "2021-01-01", taxOfficeRegistrationDate: "2021-01-01", rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false }), row("c", "2012-01-10", { isLongTermRental: true, isRegisteredRental: true, rentalRegistrationDate: "2021-01-01", rentalRegisteredDate: "2021-01-01", businessRegistrationDate: "2021-01-01", taxOfficeRegistrationDate: "2021-01-01", rentalStartOfficialPrice: "900000000", rentIncreaseUnder5Pct: false })], {}, no)],
+  ["M1-01 카드만 상속", () => mk("a", "2023-06-01", "2026-07-01", "1500000000", "500000000", [], { householdNoOtherHousesConfirmed: true }, { ...no, ...rhe([unit("u1")]), acquisitionCause: "inheritance", decedentAcquisitionDate: "2010-01-01", publishedValueAtInheritance: "500000000" })],
+  ["M1-01 명부 상속", () => mk("a", "2023-06-01", "2026-07-01", "1500000000", "500000000", [row("u1", "2015-01-10", { regionCode: SC })], {}, { ...no, acquisitionCause: "inheritance", decedentAcquisitionDate: "2010-01-01", publishedValueAtInheritance: "500000000" })],
+];
+it("단건·다건·함께 같은 값", async () => {
+  reset(F);
+  for (const [l, f0] of cases) {
+    const s: any = await runSingle(f0()); const m = await multi([f0()]); const b = addAsset(f0(), LANDC); const g = singleGate(b); const bs: any = await runSingle(b); const a = bs.json?.data?.aggregated;
+    log(F, `=== ${l}\n 단건 ${s.status} calc=${s.r.calculatedTax} s=${s.r.surchargeRate} ex=${JSON.stringify((s.r.multiHouseSurchargeDetail?.exclusionReasons ?? []).map((e: any) => e.type))} gate=${singleGate(f0()) ?? "OK"} ${s.status !== 200 ? JSON.stringify(s.json).slice(0, 400) : ""}\n 다건 ${m.status} ${cs(m.data)}\n 함께 gate=${g ?? "OK"} ${bs.status} ${cs(a)} ${bs.status !== 200 ? JSON.stringify(bs.json).slice(0, 400) : ""}`);
+  }
+  // 이월과세 + 인수채무 × 중과 × 완화
+  for (const ans of ["no", "yes", "unknown"]) {
+    const CO = mk("c", "2021-06-01", "2026-10-10", "1000000000", "", [row("d", "2015-01-10"), row("e", "2016-01-10")], { filedFrom2027: "yes" }, { surchargeReliefHouse: ans, acquisitionCause: "carryover_gift", standardPriceAtTransfer: "800000000", carryover: { ...CARRYOVER_DEFAULTS, giftRegistryDate: "2021-06-01", donorAcquisitionDate: "2013-02-01", donorAcquisitionPrice: "300000000", useEstimatedAcquisition: false, giftTaxAmount: "60000000", donorCapitalExpenditure: "40000000", giftDateValuation: "600000000", donorRelation: "spouse", donorSameHousehold: "yes", donorHouseholdHoldingStartDate: "2013-02-01", giftDebtAssumed: true, giftAssumedDebt: "200000000" } });
+    const s: any = await runSingle(CO); const m = await multi([CO]); const sd = s.json?.data; log(F, `=== 이월채무 ${ans} gate=${singleGate(CO) ?? "OK"} ${JSON.stringify(multiGate([CO]))}\n 단건 ${s.status} mode=${sd?.mode} ${sd?.aggregated ? cs(sd.aggregated) : `calc=${s.r.calculatedTax} s=${s.r.surchargeRate} REF=${JSON.stringify(s.r.surchargeReliefReference)}`} ${s.status !== 200 ? JSON.stringify(s.json).slice(0, 300) : ""}\n 다건 ${m.status} ${cs(m.data)} ${m.err ? JSON.stringify(m.err).slice(0, 300) : ""}`);
+  }
+});

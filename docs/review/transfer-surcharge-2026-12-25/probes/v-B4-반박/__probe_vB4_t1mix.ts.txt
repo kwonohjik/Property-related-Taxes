@@ -1,0 +1,18 @@
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { withIdentityHousingBuildingStdOnForm } from "./tax-engine/_helpers/mixed-use-identity-std-form";
+type J = any;
+const GN = "1168010600";
+export const MIX = (o: J = {}): J => ({
+  ...makeDefaultAsset(1), assetKind: "housing", isMixedUseHouse: true, addressJibun: "서울특별시 강남구 대치동 5-5", regionCode: GN, acquisitionCause: "gift",
+  acquisitionDate: "2011-04-20", useEstimatedAcquisition: false, fixedAcquisitionPrice: "600000000", donorAcquisitionDate: "1998-01-01", giftDonorRelation: "lineal", giftSameHousehold: "no",
+  residentialFloorArea: "180", nonResidentialFloorArea: "90", buildingFootprintArea: "140", mixedUseTotalLandArea: "300", mixedResidentialLandAreaOverride: "200", mixedCommercialLandAreaOverride: "100",
+  mixedZoneType: "general_residential", mixedIsMetropolitanArea: true, mixedTransferHousingPrice: "700000000", mixedTransferCommercialBuildingPrice: "120000000", mixedTransferLandPricePerSqm: "2500000",
+  mixedAcqHousingPrice: "350000000", mixedAcqCommercialBuildingPrice: "70000000", mixedAcqLandPricePerSqm: "1200000", actualSalePrice: "1800000000", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...o });
+export function mk(hh: string, roster: boolean): J {
+  const houses = roster ? [{ ...createHouseEntry("h1"), acquisitionOrigin: "general", acquisitionDate: "2006-03-01", officialPrice: "900000000", region: "capital", regionCode: GN }] : [];
+  const f = { ...createDefaultTransferFormData(), transferDate: "2026-07-10", filingDate: "", contractTotalPrice: "1800000000", isOneHousehold: true, isRegulatedArea: true, isRegulatedAreaTouched: true, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: true,
+    householdHousingCount: "2", houses, presaleRights: [], householdNoOtherHousesConfirmed: false, householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual", assets: [MIX({ giftDonorHouseholdAtGift: hh })] } as J;
+  return withIdentityHousingBuildingStdOnForm(f);
+}

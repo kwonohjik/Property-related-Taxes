@@ -1,0 +1,112 @@
+
+== 2026-06-10 완화=yes 2027신고=yes 타주택=1
+겸용N       [] tax=489324474 loc=52696929 add=0.05 nbl[g401754385 l96421052 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-1","surchargeReliefRate":0.05},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=170887369 loc=17218068 add=0.05 nbl[g160701754 l38568420 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-1","surchargeReliefRate":0.05},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=198432105 loc=24362947 add=0.05 nbl[g301315790 l72315789 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-1","surchargeReliefRate":0.05},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=489324474 loc=52671929 add=0.05,0.05 nbl[g401754385 l96421052 r0.5 +0.1] 고지=["surcharge_relief_applied"] [] 방식=489324474
+토지+겸용N    [] tax=489324474 loc=52671929 add=0.05,0.05 nbl[g401754385 l96421052 r0.5 +0.1] 고지=["surcharge_relief_applied"] [] 방식=489324474
+겸용N지분     [] tax=489324475 loc=52671929 add=0.05,,0.05, nbl[g241052632 l57852631 r0.48 +0.1]nbl[g160701754 l38568420 r0.45 +0.1] 고지=["surcharge_relief_applied"] [] 방식=489324475
+
+== 2026-06-10 완화=yes 2027신고=yes 타주택=2
+겸용N       [] tax=489324474 loc=56664473 add=0.1 nbl[g401754385 l96421052 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-3","surchargeReliefRate":0.1},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=170887369 loc=18767585 add=0.1 nbl[g160701754 l38568420 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-3","surchargeReliefRate":0.1},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=213471579 loc=27323473 add=0.1 nbl[g301315790 l72315789 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-3","surchargeReliefRate":0.1},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=489324474 loc=56664473 add=0.1,0.1 nbl[g401754385 l96421052 r0.5 +0.1] 고지=["surcharge_relief_applied"] [] 방식=489324474
+토지+겸용N    [] tax=489324474 loc=56664473 add=0.1,0.1 nbl[g401754385 l96421052 r0.5 +0.1] 고지=["surcharge_relief_applied"] [] 방식=489324474
+겸용N지분     [] tax=489324475 loc=56664473 add=0.1,,0.1, nbl[g241052632 l57852631 r0.48 +0.1]nbl[g160701754 l38568420 r0.45 +0.1] 고지=["surcharge_relief_applied"] [] 방식=489324475
+
+== 2026-06-10 완화=yes 2027신고=no 타주택=1
+겸용N       [] tax=526719297 loc=52671929 add=0.2 nbl[g401754385 l96421052 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=171855683 loc=17185568 add=0.2 nbl[g160701754 l38568420 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=243353158 loc=24335315 add=0.2 nbl[g301315790 l72315789 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=526719297 loc=52671929 add=0.2,0.2 nbl[g401754385 l96421052 r0.5 +0.1] 고지=[] [] 방식=489324474
+토지+겸용N    [] tax=526719297 loc=52671929 add=0.2,0.2 nbl[g401754385 l96421052 r0.5 +0.1] 고지=[] [] 방식=489324474
+겸용N지분     [] tax=526719298 loc=52671929 add=0.2,,0.2, nbl[g241052632 l57852631 r0.48 +0.1]nbl[g160701754 l38568420 r0.45 +0.1] 고지=[] [] 방식=489324475
+
+== 2026-06-10 완화=yes 2027신고=no 타주택=2
+겸용N       [] tax=566644736 loc=56664473 add=0.3 nbl[g401754385 l96421052 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=187675858 loc=18767585 add=0.3 nbl[g160701754 l38568420 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=273234737 loc=27323473 add=0.3 nbl[g301315790 l72315789 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=566644736 loc=56664473 add=0.3,0.3 nbl[g401754385 l96421052 r0.5 +0.1] 고지=[] [] 방식=489324474
+토지+겸용N    [] tax=566644736 loc=56664473 add=0.3,0.3 nbl[g401754385 l96421052 r0.5 +0.1] 고지=[] [] 방식=489324474
+겸용N지분     [] tax=566644737 loc=56664473 add=0.3,,0.3, nbl[g241052632 l57852631 r0.48 +0.1]nbl[g160701754 l38568420 r0.45 +0.1] 고지=[] [] 방식=489324475
+
+== 2027-06-10 완화=yes 2027신고= 타주택=1
+겸용N       [] tax=479440263 loc=51720526 add=0.05 nbl[g401754385 l104456140 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-1","surchargeReliefRate":0.05},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=167372983 loc=16861703 add=0.05 nbl[g160701754 l41782456 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-1","surchargeReliefRate":0.05},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=195539473 loc=24073684 add=0.05 nbl[g301315790 l78342105 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-1","surchargeReliefRate":0.05},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=479440263 loc=51690526 add=0.05,0.05 nbl[g401754385 l104456140 r0.48 +0.1] 고지=["surcharge_relief_applied"] [] 방식=479440263
+토지+겸용N    [] tax=479440263 loc=51690526 add=0.05,0.05 nbl[g401754385 l104456140 r0.48 +0.1] 고지=["surcharge_relief_applied"] [] 방식=479440263
+겸용N지분     [] tax=479440263 loc=51690526 add=0.05,,0.05, nbl[g241052632 l62673684 r0.48 +0.1]nbl[g160701754 l41782456 r0.45 +0.1] 고지=["surcharge_relief_applied"] [] 방식=479440263
+
+== 2027-06-10 완화=yes 2027신고= 타주택=2
+겸용N       [] tax=479440263 loc=55683070 add=0.1 nbl[g401754385 l104456140 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-3","surchargeReliefRate":0.1},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=167372983 loc=18411220 add=0.1 nbl[g160701754 l41782456 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-3","surchargeReliefRate":0.1},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=210578947 loc=27034210 add=0.1 nbl[g301315790 l78342105 +0.1] 고지=["surcharge_relief_applied"] [{"kind":"housing","rateClause":"104-7-3","surchargeReliefRate":0.1},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=479440263 loc=55683070 add=0.1,0.1 nbl[g401754385 l104456140 r0.48 +0.1] 고지=["surcharge_relief_applied"] [] 방식=479440263
+토지+겸용N    [] tax=479440263 loc=55683070 add=0.1,0.1 nbl[g401754385 l104456140 r0.48 +0.1] 고지=["surcharge_relief_applied"] [] 방식=479440263
+겸용N지분     [] tax=479440263 loc=55683070 add=0.1,,0.1, nbl[g241052632 l62673684 r0.48 +0.1]nbl[g160701754 l41782456 r0.45 +0.1] 고지=["surcharge_relief_applied"] [] 방식=479440263
+
+== 2027-06-10 완화=no 2027신고= 타주택=1
+겸용N       [] tax=516905262 loc=51690526 add=0.2 nbl[g401754385 l104456140 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=168292033 loc=16829203 add=0.2 nbl[g160701754 l41782456 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=240460526 loc=24046052 add=0.2 nbl[g301315790 l78342105 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=516905262 loc=51690526 add=0.2,0.2 nbl[g401754385 l104456140 r0.48 +0.1] 고지=[] [] 방식=479440263
+토지+겸용N    [] tax=516905262 loc=51690526 add=0.2,0.2 nbl[g401754385 l104456140 r0.48 +0.1] 고지=[] [] 방식=479440263
+겸용N지분     [] tax=516905261 loc=51690526 add=0.2,,0.2, nbl[g241052632 l62673684 r0.48 +0.1]nbl[g160701754 l41782456 r0.45 +0.1] 고지=[] [] 방식=479440263
+
+== 2027-06-10 완화=no 2027신고= 타주택=2
+겸용N       [] tax=556830701 loc=55683070 add=0.3 nbl[g401754385 l104456140 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=184112208 loc=18411220 add=0.3 nbl[g160701754 l41782456 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=270342105 loc=27034210 add=0.3 nbl[g301315790 l78342105 +0.1] 고지=[] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=556830701 loc=55683070 add=0.3,0.3 nbl[g401754385 l104456140 r0.48 +0.1] 고지=[] [] 방식=479440263
+토지+겸용N    [] tax=556830701 loc=55683070 add=0.3,0.3 nbl[g401754385 l104456140 r0.48 +0.1] 고지=[] [] 방식=479440263
+겸용N지분     [] tax=556830700 loc=55683070 add=0.3,,0.3, nbl[g241052632 l62673684 r0.48 +0.1]nbl[g160701754 l41782456 r0.45 +0.1] 고지=[] [] 방식=479440263
+
+== 2028-06-10 완화=yes 2027신고= 타주택=1
+겸용N       [] tax=469556053 loc=50719789 add=0.1 nbl[g401754385 l112491227 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [{"kind":"housing","rateClause":"104-7-1","surchargeReliefRate":0.1},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=163858597 loc=16472838 add=0.1 nbl[g160701754 l44996491 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [{"kind":"housing","rateClause":"104-7-1","surchargeReliefRate":0.1},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=207686315 loc=23756789 add=0.1 nbl[g301315790 l84368421 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [{"kind":"housing","rateClause":"104-7-1","surchargeReliefRate":0.1},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=469556053 loc=50719789 add=0.1,0.1 nbl[g401754385 l112491227 r0.48 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [] 방식=469556053
+토지+겸용N    [] tax=469556053 loc=50719789 add=0.1,0.1 nbl[g401754385 l112491227 r0.48 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [] 방식=469556053
+겸용N지분     [] tax=469556054 loc=50719789 add=0.1,,0.1, nbl[g241052632 l67494736 r0.48 +0.1]nbl[g160701754 l44996491 r0.45 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [] 방식=469556054
+
+== 2028-06-10 완화=yes 2027신고= 타주택=2
+겸용N       [] tax=487235174 loc=54712333 add=0.15 nbl[g401754385 l112491227 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [{"kind":"housing","rateClause":"104-7-3","surchargeReliefRate":0.15},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=163858597 loc=18054856 add=0.15 nbl[g160701754 l44996491 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [{"kind":"housing","rateClause":"104-7-3","surchargeReliefRate":0.15},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=222627104 loc=26744947 add=0.15 nbl[g301315790 l84368421 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [{"kind":"housing","rateClause":"104-7-3","surchargeReliefRate":0.15},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=487235174 loc=54712333 add=0.15,0.15 nbl[g401754385 l112491227 r0.48 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [] 방식=469556053
+토지+겸용N    [] tax=487235174 loc=54712333 add=0.15,0.15 nbl[g401754385 l112491227 r0.48 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [] 방식=469556053
+겸용N지분     [] tax=487235175 loc=54712333 add=0.15,,0.15, nbl[g241052632 l67494736 r0.48 +0.1]nbl[g160701754 l44996491 r0.45 +0.1] 고지=["surcharge_relief_applied","non_business_land"] [] 방식=469556054
+
+== 2028-06-10 완화=no 2027신고= 타주택=1
+겸용N       [] tax=507197893 loc=50719789 add=0.2 nbl[g401754385 l112491227 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=164728385 loc=16472838 add=0.2 nbl[g160701754 l44996491 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=237567894 loc=23756789 add=0.2 nbl[g301315790 l84368421 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=507197893 loc=50719789 add=0.2,0.2 nbl[g401754385 l112491227 r0.48 +0.1] 고지=["non_business_land"] [] 방식=469556053
+토지+겸용N    [] tax=507197893 loc=50719789 add=0.2,0.2 nbl[g401754385 l112491227 r0.48 +0.1] 고지=["non_business_land"] [] 방식=469556053
+겸용N지분     [] tax=507197894 loc=50719789 add=0.2,,0.2, nbl[g241052632 l67494736 r0.48 +0.1]nbl[g160701754 l44996491 r0.45 +0.1] 고지=["non_business_land"] [] 방식=469556054
+
+== 2028-06-10 완화=no 2027신고= 타주택=2
+겸용N       [] tax=547123332 loc=54712333 add=0.3 nbl[g401754385 l112491227 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=180548560 loc=18054856 add=0.3 nbl[g160701754 l44996491 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=267449473 loc=26744947 add=0.3 nbl[g301315790 l84368421 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=547123332 loc=54712333 add=0.3,0.3 nbl[g401754385 l112491227 r0.48 +0.1] 고지=["non_business_land"] [] 방식=469556053
+토지+겸용N    [] tax=547123332 loc=54712333 add=0.3,0.3 nbl[g401754385 l112491227 r0.48 +0.1] 고지=["non_business_land"] [] 방식=469556053
+겸용N지분     [] tax=547123333 loc=54712333 add=0.3,,0.3, nbl[g241052632 l67494736 r0.48 +0.1]nbl[g160701754 l44996491 r0.45 +0.1] 고지=["non_business_land"] [] 방식=469556054
+
+== 2029-06-10 완화= 2027신고= 타주택=1
+겸용N       [] tax=497739648 loc=49773964 add=0.2 nbl[g401754385 l120526315 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=161164735 loc=16116473 add=0.2 nbl[g160701754 l48210526 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=234675263 loc=23467526 add=0.2 nbl[g301315790 l90394737 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-1"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=497739648 loc=49773964 add=0.2,0.2 nbl[g401754385 l120526315 r0.48 +0.1] 고지=["non_business_land"] [] 방식=459671843
+토지+겸용N    [] tax=497739648 loc=49773964 add=0.2,0.2 nbl[g401754385 l120526315 r0.48 +0.1] 고지=["non_business_land"] [] 방식=459671843
+겸용N지분     [] tax=497739648 loc=49773964 add=0.2,,0.2, nbl[g241052632 l72315789 r0.48 +0.1]nbl[g160701754 l48210526 r0.45 +0.1] 고지=["non_business_land"] [] 방식=459671843
+
+== 2029-06-10 완화= 2027신고= 타주택=2
+겸용N       [] tax=537665087 loc=53766508 add=0.3 nbl[g401754385 l120526315 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG    [] tax=176984910 loc=17698491 add=0.3 nbl[g160701754 l48210526 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N-BG주택귀속 [] tax=264556842 loc=26455684 add=0.3 nbl[g301315790 l90394737 +0.1] 고지=["non_business_land"] [{"kind":"housing","rateClause":"104-7-3"},{"kind":"commercial_land","rateClause":"104-1-1"},{"kind":"commercial_building","rateClause":"104-1-1"},{"kind":"non_business_land","rateClause":"104-1-8"}] 방식=
+겸용N+토지    [] tax=537665087 loc=53766508 add=0.3,0.3 nbl[g401754385 l120526315 r0.48 +0.1] 고지=["non_business_land"] [] 방식=459671843
+토지+겸용N    [] tax=537665087 loc=53766508 add=0.3,0.3 nbl[g401754385 l120526315 r0.48 +0.1] 고지=["non_business_land"] [] 방식=459671843
+겸용N지분     [] tax=537665087 loc=53766508 add=0.3,,0.3, nbl[g241052632 l72315789 r0.48 +0.1]nbl[g160701754 l48210526 r0.45 +0.1] 고지=["non_business_land"] [] 방식=459671843

@@ -35,7 +35,7 @@ const farm = (over: Partial<EstateItem> = {}): EstateItem =>
 const cash = { id: "z", category: "cash", name: "현금", marketValue: 20 * E } as EstateItem;
 
 function run(deathDate: string, estateItems: EstateItem[], farming: FarmingInheritanceInput, typed?: number) {
-  const s = suggestFarmingAssetValue(estateItems, farming, deathDate);
+  const s = suggestFarmingAssetValue(estateItems, farming, deathDate, heirs);
   const r = calcInheritanceTax({
     decedentType: "resident", deathDate, estateItems, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
     preGiftsWithin10Years: [], heirs,
@@ -50,6 +50,7 @@ describe("자격 충족 상속인 0명 (N-24)", () => {
     const r = run("2025-06-01", [farm(), cash], { ...allOk, qualifiedHeirIds: [] });
     expect(r).toMatchObject({ value: 0, deduction: 0, finalTax: 812_860_000 });
     expect(r.detail?.ineligibleReasons.join()).toContain("자격 충족 상속인 0명");
+    expect(r.notes.some((n) => n.includes("법정상속분"))).toBe(false); // 자격자가 없는 것과 몫이 없는 것은 다르다
   });
 
   it("가액을 직접 입력해도 공제하지 않는다", () => {
@@ -61,19 +62,76 @@ describe("자격 충족 상속인 0명 (N-24)", () => {
     expect(run("2025-06-01", [farm(), cash], farming)).toMatchObject({ value: 0, deduction: 0, finalTax: 812_860_000 });
   });
 
-  it("일부만 자격이고 분할이 없으면 전액 + 가정을 알린다", () => {
+});
+
+describe("일부만 자격이고 협의분할이 없는 자산 — 자격자의 법정상속분만 (Q-1 사용자 결정 2026-12-25)", () => {
+  const value = (items: EstateItem[], ids: string[], hs: Heir[], deathDate = "2025-06-01") =>
+    suggestFarmingAssetValue(items, { ...allOk, qualifiedHeirIds: ids }, deathDate, hs);
+  const spouse: Heir = { id: "s", relation: "spouse", name: "병", birthDate: "1950-01-01" };
+
+  it("자녀 2명 중 갑만 자격 — 10억의 1/2 + 가정을 알린다", () => {
     const r = run("2025-06-01", [farm(), cash], { ...allOk, qualifiedHeirIds: ["a"] });
-    expect(r.deduction).toBe(10 * E);
-    expect(r.notes.some((n) => n.includes("전부 받는 것으로 계산"))).toBe(true);
+    expect(r).toMatchObject({ value: 5 * E, deduction: 5 * E, finalTax: 618_860_000 });
+    expect(r.notes.some((n) => n.includes("법정상속분(1/2)"))).toBe(true);
+  });
+
+  it("상속인별 평가로 갑만 자격이어도 같다", () => {
+    const farming = { ...decedentOk, heirAssessments: [assess("a", true), assess("b", false)] };
+    expect(run("2025-06-01", [farm(), cash], farming)).toMatchObject({ value: 5 * E, finalTax: 618_860_000 });
+  });
+
+  it("배우자가 있으면 3 : 2 : 2 (민법 §1009②)", () => {
+    expect(value([farm()], ["a"], [spouse, ...heirs]).value).toBe(285_714_285); // 10억 × 2/7
+    expect(value([farm()], ["s", "a"], [spouse, ...heirs]).value).toBe(714_285_714); // 10억 × 5/7
+  });
+
+  it("상속을 포기한 사람과 수유자는 법정상속분이 없다 — 나누지 않은 자산은 0", () => {
+    const renounced: Heir = { id: "c", relation: "child", name: "정", birthDate: "1984-01-01", isHeir: false };
+    const r = value([farm()], ["c"], [...heirs, renounced]);
+    expect(r.value).toBe(0);
+    expect(r.notes?.some((n) => n.includes("법정상속분이 없어") && n.includes("0원으로 넣었습니다"))).toBe(true);
+    expect(r.breakdown.join()).not.toContain("0/2");
+  });
+
+  it("비율은 약분해 적는다 — 자녀 4명 중 2명이면 1/2", () => {
+    const more: Heir[] = ["c", "d"].map((id) => ({ id, relation: "child", name: id, birthDate: "1984-01-01" }));
+    const r = value([farm()], ["a", "b"], [...heirs, ...more]);
+    expect(r.value).toBe(5 * E);
+    expect(r.notes?.some((n) => n.includes("법정상속분(1/2)"))).toBe(true);
+  });
+
+  it("상속인 모두가 자격이면 전액이고 안내를 내지 않는다", () => {
+    const r = value([farm()], ["a", "b"], heirs);
+    expect(r.value).toBe(10 * E);
+    expect(r.notes?.some((n) => n.includes("법정상속분"))).toBeFalsy();
+  });
+
+  it("나눈 자산은 받은 금액, 나누지 않은 자산만 법정상속분", () => {
+    const divided = farm({ id: "f2", name: "농지2", heirAllocations: split({ a: 3 * E, b: 7 * E }) });
+    expect(value([divided, farm()], ["a"], heirs).value).toBe(8 * E); // 3억 + 10억 × 1/2
+  });
+
+  it("담보채무도 같은 비율로 뺀다 (2026.2.27. 이후)", () => {
+    const mortgaged = farm({ mortgageAmount: 4 * E });
+    expect(value([mortgaged], ["a"], heirs, "2026-06-01").value).toBe(3 * E); // (10억 − 4억) × 1/2
+    expect(value([mortgaged], ["a"], heirs).value).toBe(5 * E);
+  });
+
+  it("영농법인 주식은 사업무관자산을 뺀 가액에 곱한다", () => {
+    const stock = farm({
+      category: "unlisted_stock", farmingCategory: "corporate_stock",
+      corporateTotalAssets: 30 * E, corporateNonBusinessAssets: { nonBusinessLand: 12 * E },
+    });
+    expect(value([stock], ["a"], heirs).value).toBe(3 * E); // 10억 × 18/30 × 1/2
   });
 });
 
 describe("상속인별 평가 (N-25)", () => {
-  it("모두 자격이면 「전부 받는 것으로 계산」 안내를 내지 않는다", () => {
+  it("모두 자격이면 전액이고 법정상속분 안내를 내지 않는다", () => {
     const farming = { ...decedentOk, heirAssessments: [assess("a", true), assess("b", true)] };
     const r = run("2025-06-01", [farm(), cash], farming);
     expect(r.deduction).toBe(10 * E);
-    expect(r.notes.some((n) => n.includes("전부 받는 것으로 계산"))).toBe(false);
+    expect(r.notes.some((n) => n.includes("법정상속분"))).toBe(false);
   });
 
   it("일괄 칸이 비어 있어도 충족한 상속인이 받은 5억을 공제한다", () => {

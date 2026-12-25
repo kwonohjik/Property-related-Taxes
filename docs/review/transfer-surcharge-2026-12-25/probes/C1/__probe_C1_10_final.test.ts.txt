@@ -1,0 +1,21 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async (_t: unknown, d: Date) => actual.loadFallbackTransferRates(d)) };
+});
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { mk, run, issues, brief } from "./__probe_C1_harness";
+import { preDesignationContractInScopeOf } from "@/lib/calc/pre-designation-contract-scope";
+const log = (...a: unknown[]) => process.stdout.write(a.join(" ") + "\n");
+it("final", async () => {
+  const GH = { regionCode: "4146310100", addressJibun: "경기도 용인시 기흥구 구갈동 1" };
+  const gp = { contractDate: "2026-04-20", isLandPermitTarget: false, depositReceiptConfirmed: true };
+  const f = mk({ asset: GH, form: { transferDate: "2026-08-10", gracePeriod: gp } });
+  let scope: unknown; try { scope = (preDesignationContractInScopeOf as unknown as (f: unknown) => unknown)(f); } catch (e) { scope = String(e).slice(0, 120); }
+  const x = await run(f);
+  log("[SCOPE 기흥 11호 카드]", scope, brief(x), "W=", JSON.stringify(x.r?.warnings), JSON.stringify((x.r?.multiHouseSurchargeDetail ?? {}).warnings));
+  const t = mk({ form: { transferDate: "2026-08-10", gracePeriod: { contractDate: "", depositReceiptConfirmed: false } } });
+  log("[TOGGLE만]", JSON.stringify(issues(t)));
+  const s = await run(mk({ form: { transferDate: "2026-05-09" } }));
+  log("[창 안 9호 경고]", brief(s), JSON.stringify(s.r?.warnings), JSON.stringify((s.r?.multiHouseSurchargeDetail ?? {}).warnings));
+}, 60000);

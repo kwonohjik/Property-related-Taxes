@@ -5,9 +5,9 @@
  * 상속인별로 안분하여 납부 세액을 계산.
  *
  * 산출 순서 (Design §5 STEP 13):
- *   13-2: 상속인별 과세가액상당액 = 직접분배 (본래·간주·추정·사전증여) − 채무·공과·장례비 분담
+ *   13-2: 상속인별 과세가액상당액 = 사전증여 + max(0, 본래·간주·추정 − 채무·공과·장례비 분담 − 비과세)
  *   13-3: 직접배부 과세표준 = max(0, 상속인별 사전증여 과세표준 − 증여공제)
- *   13-4: 간접배부 분모 = grossEstateWithGifts − Σ(상속인·수유자 외 자가 받은 사전증여 가산가액)
+ *   13-4: 간접배부 분모 = grossEstateWithGifts − Σ사전증여 + 0으로 본 상속인의 넘는 금액 (inheritance-allocation-net-share.ts)
  *   13-5: 간접배부 분자 = taxBase − Σ직접배부 − corporateGiftTaxBase
  *   13-6: 상속인별 간접배부 = floor(분자 × (상속인별 과세가액상당액 − 사전증여 가액) / 분모)
  *   13-7: 상속인별 과세표준상당액 = 직접 + 간접
@@ -22,10 +22,7 @@
  */
 
 import { INH } from "./legal-codes";
-import {
-  computeLegalShares,
-  distributeByLegalShares,
-} from "./inheritance-legal-share";
+import { computeLegalShares } from "./inheritance-legal-share";
 import { emptyCategoryBreakdown } from "./inheritance-asset-category";
 import { isForProfitCorporate, isInheritanceTaxPayer } from "./inheritance-gift-common";
 import {
@@ -43,6 +40,7 @@ import { heirValueRatioLimit } from "./inheritance-gift-credit-value-ratio";
 import { valueRatioLimit } from "./inheritance-gift-credit-value-ratio";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { sumManualNonHeirGifts } from "./inheritance-allocation-manual-non-heir";
+import { resolveNetShares } from "./inheritance-allocation-net-share";
 // 800줄 정책 분리 — 기존 import 경로(inheritance-allocation) 유지용 re-export
 export {
   aggregateEstateByHeir,
@@ -52,106 +50,20 @@ export {
 } from "./inheritance-allocation-aggregate";
 import {
   resolveAllocationsByHeir,
+  computePresumedByHeir,
   computeExemptByHeir,
   computeDebtByHeirWithFuneralCap,
   aggregateCategoryBreakdownByHeir,
 } from "./inheritance-allocation-deductions";
 import type {
-  Heir,
-  PriorGift,
   HeirAllocation,
   HeirAllocationResult,
   AllocationMismatch,
   HeirTaxBreakdown,
   CalculationStep,
-  EstateItem,
-  PresumedInheritanceItem,
-  DebtItem,
-  ExemptionCheckedItem,
 } from "./types/inheritance-gift.types";
-
-// ────────────────────────────────────────────────────
-// 통합 배부 입력
-// ────────────────────────────────────────────────────
-
-export interface HeirAllocationParams {
-  heirs: Heir[];
-  estateItems: EstateItem[];
-  presumedItems: PresumedInheritanceItem[];
-  debtItems: DebtItem[];
-  /** 엔진 총 장례비 공제(§9② floor·한도·비거주자 §14② 반영). 장례비 인별 안분 단일진실(Σ==이 값). */
-  funeralDeduction: number;
-  /**
-   * 공과금·채무 합산 입력액(debtItems 없음·거주자 — STEP 3 legacy debts). 법정상속분(민법 §1009)으로 배분한다.
-   * 미전달·0이면 배분하지 않는다(debtItems 경로·비거주자).
-   */
-  aggregateDebt?: number;
-  priorGifts: PriorGift[];
-  /** 추정상속재산 항목별 가산액 — items가 PresumedInheritanceItemResult 매핑된 결과 (id→addedAmount) */
-  presumedAddedById: Map<string, number>;
-  /** estateItem id → 평가액(valuatedAmount). 협의분할 미입력 자산의 법정상속분 배분 기준 */
-  valuatedAmountById: Map<string, number>;
-  /** 상속세 과세표준 */
-  taxBase: number;
-  /** 산출세액 (할증 전) */
-  computedTax: number;
-  /** 세대생략 할증세액 (해당 수유자에게 직접 가산) */
-  generationSkipSurcharge: number;
-  /**
-   * §27 per-heir 할증세액 Map (heirId → 개별 할증액).
-   * STEP 9 per-heir 경로 시 존재 — undefined면 레거시 단일 fallback 사용.
-   */
-  perHeirSurcharge?: Record<string, number>;
-  /** 영리법인 면제세액 */
-  corporateExemption: number;
-  /** 영리법인 사전증여 과세표준 (분모 보정용) */
-  corporateGiftTaxBase: number;
-  /** grossEstateWithGifts — 간접배부 분모 산정에 사용 */
-  grossEstateWithGifts: number;
-  /** §69 신고세액공제 적용 여부 (기한 내 신고) */
-  isFiledOnTime: boolean;
-  /**
-   * §69 신고세액공제율 (상속개시일 연도별 — 2016이전 0.1·2017 0.07·2018 0.05·2019~ 0.03).
-   * resolveFilingCreditRate(deathDate) 결과. 미전달 시 배부표가 3% 고정되어 요약(연도율)을
-   * reconcile로 덮어써 2019년 이전 상속 과다과세.
-   */
-  filingCreditRate: number;
-  /** 비과세 항목 (협의분할 분배 소스). 작업4 — 미입력 시 빈 배열로 무영향 */
-  exemptionItems?: ExemptionCheckedItem[];
-  /** ruleId → 인정 비과세액(itemResults[].exemptAmount). per-heir 차감 target. 작업4 */
-  recognizedExemptByRuleId?: Map<string, number>;
-  /**
-   * §29 외국납부세액공제 실제 공제액 (요약 경로 — §29 한도·잔액 클램프 후 creditResult.foreignTaxCredit).
-   * §30과 합해 납세의무자 ⑬에서 납부비율로 안분해 뺀다. 미전달 시 안분하지 않는다(종전 동작).
-   */
-  foreignTaxCredit?: number;
-  /** §30 단기재상속세액공제 실제 공제액 (§30③ 클램프 후 creditResult.shortTermReinheritCredit) */
-  shortTermReinheritCredit?: number;
-  /** 요약 경로에서 공제하지 않은 특례 증여세(creditResult.specialTreatmentNonRefundable) — 비환급 고지 금액의 상한 */
-  specialTreatmentNonRefundable?: number;
-  /**
-   * §74 징수유예액(요약 경로)과 그 대상 자산 id — §69①1호로 신고세액공제 기준에서 뺄 상속인별 몫을 정한다
-   * (inheritance-allocation-cultural-deferral.ts). 미전달·0이면 종전 동작.
-   * surchargeShares = 세대생략 할증 중 문화유산 몫(서면4팀-1746) — 그 세대생략 상속인에게 직접 귀속.
-   */
-  culturalDeferral?: {
-    deferredTax: number;
-    itemIds: string[];
-    surchargeShares?: { heirId: string; share: number }[];
-  };
-  /**
-   * §28① 단서 후단 — 상속세 과세가액 5억원 이하(2016.1.1. 이후 개시분)라 증여세액공제를 하지 않는다
-   * (isGiftCreditExcludedByEstateThreshold — 요약 calcGiftTaxCredit과 같은 판정). true면 ⑩c·⑫c 모두 0.
-   */
-  giftCreditExcludedByThreshold: boolean;
-  /**
-   * 2001.1.1. 전 상속개시분 — 구 §28② 재산가액 비율 한도의 기준 상속세 과세가액(§13 가산 증여 포함).
-   * 주면 ⑩b = floor(산출세액 × 가산 증여재산가액 / 과세가액), ⑫b = heirValueRatioLimit(inheritance-gift-credit-value-ratio.ts).
-   * 미전달 = 현행 과세표준 비율.
-   */
-  giftCreditValueRatio?: { taxableEstateValue: number };
-}
-
+import type { HeirAllocationParams } from "./types/inheritance-allocation-params.types";
+export type { HeirAllocationParams } from "./types/inheritance-allocation-params.types";
 
 // ────────────────────────────────────────────────────
 // 통합 배부 계산
@@ -250,49 +162,7 @@ export function calcHeirAllocation(
   const { debtPrincipalByHeir, publicChargeByHeir, funeralByHeir, aggregateDebtByHeir } =
     computeDebtByHeirWithFuneralCap(debtItems, legalShares, funeralDeduction, aggregateDebt);
 
-  // 추정상속재산 분배 — heirAllocations 입력 항목은 개별 비율 안분, 미입력 항목은 법정상속분.
-  // ★ 미입력 항목이 여럿이면 added를 합산한 뒤 **1회만** distributeByLegalShares 적용.
-  //   (항목별로 floor 안분하면 매 항목 잔액 흡수자(최다분자 상속인)가 +오차를 누적해
-  //    350M → 배우자 150,000,004 / 자녀 99,999,998 같은 오차 발생. 합산 1회 안분으로 차단.)
-  const presumedByHeir = new Map<string, number>();
-  let unallocatedPresumedTotal = 0; // 미입력(법정상속분 fallback) 항목 added 합산
-  for (const pi of presumedItems) {
-    const added = presumedAddedById.get(pi.id) ?? 0;
-    if (added === 0) continue;
-    const totalAlloc =
-      pi.heirAllocations?.reduce((s, a) => s + a.amount, 0) ?? 0;
-    if (pi.heirAllocations && pi.heirAllocations.length > 0 && totalAlloc > 0) {
-      // 협의분할 입력 — 개별 비율 안분 (사용자 명시 분배. 통상 added == totalAlloc)
-      // L-2 수정: 마지막 항목에 잔액 흡수 (feedback_floor_residual_absorption)
-      //   added != totalAlloc 시 각 항목 독립 floor → Σshare < added 최대 (n-1)원.
-      //   마지막 alloc에서 앞 항목 floor 합을 뺀 잔액을 배분하여 Σ == added 보장.
-      //   통상 케이스(added == totalAlloc)에선 마지막 항목도 동일 floor 값 → 결과 불변.
-      //   곱이 2^53을 넘으면 double 곱이 반올림돼 통상 케이스에서도 1원이 옮겨 갔다 → BigInt 경로(2026-12-14).
-      let allocatedSum = 0;
-      const allocs = pi.heirAllocations;
-      for (let ai = 0; ai < allocs.length; ai++) {
-        const alloc = allocs[ai];
-        const isLast = ai === allocs.length - 1;
-        const share = isLast
-          ? added - allocatedSum  // 잔액 흡수 — Σ == added 보장
-          : safeMultiplyThenDivide(added, alloc.amount, totalAlloc);
-        allocatedSum += share;
-        presumedByHeir.set(
-          alloc.heirId,
-          (presumedByHeir.get(alloc.heirId) ?? 0) + share,
-        );
-      }
-    } else {
-      // 미입력(또는 빈 협의분할) — 합산 후 일괄 안분 대상에 누적
-      unallocatedPresumedTotal += added;
-    }
-  }
-  if (unallocatedPresumedTotal > 0) {
-    const dist = distributeByLegalShares(unallocatedPresumedTotal, legalShares);
-    for (const [heirId, amt] of dist) {
-      presumedByHeir.set(heirId, (presumedByHeir.get(heirId) ?? 0) + amt);
-    }
-  }
+  const presumedByHeir = computePresumedByHeir(presumedItems, presumedAddedById, legalShares);
 
   const {
     amountByDonee,
@@ -315,7 +185,7 @@ export function calcHeirAllocation(
   const valueRatioEcho = (() => {
     if (!giftCreditValueRatio) return undefined;
     const payerGiftTotal = heirs
-      .filter((h) => !isForProfitCorporate(h) && isInheritanceTaxPayer(h, legalShares))
+      .filter((h) => !isForProfitCorporate(h) && isInheritanceTaxPayer(h, heirs))
       .reduce((s, h) => s + (amountByDonee.get(h.id) ?? 0), 0);
     const allGiftTotal = priorGifts.reduce((s, g) => s + g.giftAmount, 0);
     const { taxableEstateValue } = giftCreditValueRatio;
@@ -351,13 +221,21 @@ export function calcHeirAllocation(
     (s, g) => s + g.giftAmount,
     0,
   );
-  const indirectDenominator = grossEstateWithGifts - totalPriorGiftAmount;
+  const netEstateBase = grossEstateWithGifts - totalPriorGiftAmount;
+  // 다목이 음수인 사람은 0으로 보고 넘는 금액은 나머지 사람에게 비율로 (사용자 결정 2026-12-25)
+  const netShares = resolveNetShares({
+    ids: heirs.filter((h) => isForProfitCorporate(h) || isInheritanceTaxPayer(h, heirs)).map((h) => h.id),
+    received: [estateByHeir, presumedByHeir],
+    deducted: [debtPrincipalByHeir, publicChargeByHeir, funeralByHeir, aggregateDebtByHeir, nonTaxableByHeir, notIncludedByHeir],
+    netEstateBase,
+  });
+  const { indirectDenominator } = netShares;
 
   // 비상속인(상속인·수유자 외) 자연인 집계 (§3의2①·§28② 본문) — 영리법인과 평행 처리.
   //   후순위 other·인척(며느리 등 사전증여만)은 isInheritanceTaxPayer=false.
   //   영리법인과 동일하게 분모·분자·distributableTax에서 제외 + §28②본문 공제(⑩).
   const nonPayerNaturals = heirs.filter(
-    (h) => !isForProfitCorporate(h) && !isInheritanceTaxPayer(h, legalShares),
+    (h) => !isForProfitCorporate(h) && !isInheritanceTaxPayer(h, heirs),
   );
   // 수증자를 고르지 않은 비상속인 행(카드 없음)도 같은 산식 — 상증령 §3①2호(inheritance-allocation-manual-non-heir.ts)
   const manualNonHeir = sumManualNonHeirGifts(priorGifts, nonHeirCreditOfAmounts);
@@ -372,7 +250,7 @@ export function calcHeirAllocation(
   // PDF 책 1864 ② 간접배부대상 = taxBase − 상속인 직접 − 비납세의무자 사전증여 과세표준
   let totalHeirDirectTaxBase = 0;
   for (const heir of heirs) {
-    if (!isInheritanceTaxPayer(heir, legalShares)) continue; // 영리법인 + 비상속인 자연인 제외
+    if (!isInheritanceTaxPayer(heir, heirs)) continue; // 영리법인 + 비상속인 자연인 제외
     const heirGiftTaxBase = taxBaseByDonee.get(heir.id) ?? 0;
     totalHeirDirectTaxBase += heirGiftTaxBase;
   }
@@ -447,7 +325,7 @@ export function calcHeirAllocation(
 
     // 비상속인 자연인 (후순위 other·인척 — 며느리 등 사전증여만): §3의2① 납부의무 없음.
     //   ⑪ 산출세액 배부·⑫ 증여세액공제 제외. ⑩ §28② 본문 증여세액공제 echo (영리법인 §3의2②와 평행).
-    if (!isInheritanceTaxPayer(heir, legalShares)) {
+    if (!isInheritanceTaxPayer(heir, heirs)) {
       const { limit, credit: nonHeirCredit, valueRatioGiftValue } = nonHeirCreditOf(heir.id);
       const giftTax = computedTaxByDonee.get(heir.id) ?? 0;
       perHeir[heir.id] = {
@@ -479,7 +357,7 @@ export function calcHeirAllocation(
       continue;
     }
 
-    // 13-2: 과세가액상당액 = 본래 + 추정 + 사전증여 − 채무 분담 − 비과세 차감(작업4)
+    // 13-2: 과세가액상당액 = 사전증여 + 다목(본래 + 추정 − 채무 분담 − 비과세 차감, 0 하한)
     const directEstateAmount = estateByHeir.get(heir.id) ?? 0;
     const presumedAmount = presumedByHeir.get(heir.id) ?? 0;
     // ㉡ 3분할 재구성 → debtShare(합) 불변
@@ -492,11 +370,7 @@ export function calcHeirAllocation(
     const nonTaxableShare = nonTaxableByHeir.get(heir.id) ?? 0;
     const notIncludedShare = notIncludedByHeir.get(heir.id) ?? 0;
     const exemptShare = nonTaxableShare + notIncludedShare;
-    // 후보②(anchor A1): 별도 항 차감 + 음수 가드. exemptShare는 인정 비과세액의 상속인별 안분.
-    const taxableValueShare = Math.max(
-      0,
-      directEstateAmount + presumedAmount + giftAmount - debtShare - exemptShare,
-    );
+    const taxableValueShare = giftAmount + netShares.shareOf(heir.id);
 
     // 13-3: 직접배부 = giftTaxBase (이미 공제 후) — 과세표준 0원이면 0
     const directTaxBaseShare = directShareOf(giftTaxBase);
@@ -632,7 +506,7 @@ export function calcHeirAllocation(
 
   // T10 (N4) 배부 총액 보존 + D-5 영리법인 유증 상한 — inheritance-allocation-corporate.ts
   //   §3의2① 납부의무자만 잔액 흡수 대상 (비상속인 사전증여자 등 isTaxPayer=false 제외 — 세액 오귀속 방지)
-  const corporateBequestOverflowCapped = balanceAllocationTotals({
+  const corporateBequestCut = balanceAllocationTotals({
     perHeir,
     payerIds: heirs
       .filter((h) => !isForProfitCorporate(h) && perHeir[h.id]?.isTaxPayer)
@@ -725,9 +599,15 @@ export function calcHeirAllocation(
     },
     {
       label: "간접배부 분모 (상속세 과세가액 − 사전증여재산가액 합계)",
-      amount: indirectDenominator,
+      amount: netEstateBase,
       lawRef: INH.TAXPAYER,
     },
+    ...(netShares.shortfallTotal > 0
+      ? [{
+          label: "간접배부 분모에 더한 금액 (분담이 받은 재산을 넘어 0원으로 본 사람의 넘는 금액)",
+          amount: netShares.shortfallTotal, // 더하도록 정한 규정이 없어 lawRef를 두지 않는다
+        }]
+      : []),
     {
       label: "산출세액상당액 분모 (과세표준 − 영리법인 사전증여 과세표준)",
       amount: computedTaxShareDenominator,
@@ -753,14 +633,18 @@ export function calcHeirAllocation(
     distributableTax,
     nonPayerNaturalGiftCredit,
     ...(manualNonHeir ? { manualNonHeirGifts: manualNonHeir } : {}),
-    indirectDistributionBase: indirectDenominator,
+    indirectDistributionBase: netEstateBase,
+    ...netShares.echo,
     indirectNumerator,
     computedTaxShareDenominator,
     usedLegalShareFallback,
     // 법정상속인이 없으면(영리법인·수유자만) 배분되지 않으므로 echo하지 않는다 — 배부표 행·고지가 사실과 맞게
     ...(aggregateDebt > 0 && legalShares.shares.length > 0 ? { aggregateDebtTotal: aggregateDebt } : {}),
     breakdown,
-    ...(corporateBequestOverflowCapped > 0 ? { corporateBequestOverflowCapped } : {}),
+    // 반올림 ±N원으로 깎인 것은 알리지 않는다 — 배분되지 않은 차감액이 있을 때만
+    ...(corporateBequestCut > 0 && netShares.undistributedDeduction > 0
+      ? { corporateBequestOverflowCapped: corporateBequestCut }
+      : {}),
     ...(otherCreditTotal !== undefined ? { otherCreditTotal } : {}),
     ...((otherCredit?.redistributed ?? 0) > 0 ? { otherCreditRedistributed: otherCredit!.redistributed } : {}),
     ...((otherCredit?.unallocated ?? 0) > 0 ? { otherCreditUnallocated: otherCredit!.unallocated } : {}),

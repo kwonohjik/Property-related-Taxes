@@ -1,0 +1,461 @@
+A04 s1 hits 639 ran 25 mk OK tests 433 fail 0 err 0 SURVIVED
+A05 s1 hits 639 ran 25 mk OK tests 433 fail 0 err 0 SURVIVED
+A06 s1 hits 639 ran 25 mk OK tests 173 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2026-retro.anchor.test.ts | S-6 2026-05-10 양도 2주택 · 2027년 이후 신고 → 197935000 | AssertionError: expected 272560000 to be 197935000 // Object.is equality
+A07 s1 hits 639 ran 25 mk OK tests 76 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2026-retro.anchor.test.ts | S-6 2026-12-31 양도 3주택 · 2027년 이후 신고 → 222810000 | AssertionError: expected 322310000 to be 222810000 // Object.is equality
+A08 s1 hits 639 ran 25 mk OK tests 433 fail 0 err 0 SURVIVED
+A09 s1 hits 639 ran 25 mk OK tests 433 fail 0 err 0 SURVIVED
+A10 s1 hits 639 ran 25 mk OK tests 433 fail 0 err 0 SURVIVED
+A11 s1 hits 629 ran 25 mk OK tests 48 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2026-retro.anchor.test.ts | 주택 yes · 신고 undefined — 원칙 가산율 + 완화 시 세액 병기 | AssertionError: expected 197935000 to be 272560000 // Object.is equality
+A12 s1 hits 629 ran 25 mk OK tests 62 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-5 아님 — 원칙 세율, 고지 없음 | AssertionError: expected { id: 'surcharge_relief', …(4) } to be undefined
+A13 s1 hits 639 ran 25 mk OK tests 404 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/surcharge-rate-history.test.ts | R7: 2021.6.1 경계 당일 양도 3주택+ → +30%p (강화 당일 포함) | AssertionError: expected 0.2 to be close to 0.3, received difference is 0.09999999999999998, but expected 0.000005
+A14 s1 hits 639 ran 25 mk OK tests 404 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/surcharge-rate-history.test.ts | R6: 2018.4.1 경계 당일 양도 3주택+ → +20%p (시행 당일 포함) | AssertionError: expected undefined to be close to 0.2, received difference is NaN, but expected 0.000005
+A15 s1 hits 271 ran 25 mk OK tests 79 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/surcharge-narrative-p3c.anchor.test.ts | [NR-4] 2주택 중과(유예 종료 뒤) → ⑥에서 끝 · 배제 「해당 없음」도 서술 · 유예 미해당 서술 · +20%p | AssertionError: expected '2주택 중과(기본세율 +5%p)' to be '2주택 중과(기본세율 +20%p)' // Object.is equality
+A20 s1 hits 250 ran 25 mk OK tests 368 fail 1 err 0 KILLED
+    calc/multi-house-surcharge-rate-facts.anchor.test.ts | [RI-11] 3주택 2021-06-01 · 6년 이상(대조군) — 단기 줄 없음 · 불변 | AssertionError: expected [ 0.7, 342560000, 160688000 ] to deeply equal [ 0.7, 347435000, 160688000 ]
+A21 s1 hits 250 ran 25 mk OK tests 368 fail 1 err 0 KILLED
+    calc/multi-house-surcharge-rate-facts.anchor.test.ts | [RI-1] 2주택 2019-06-01 · 17개월 — 단기세율 없는 연혁 → 단기 줄 없음 | AssertionError: expected [ 0.5, 245060000 ] to deeply equal [ 0.5, 240185000 ]
+A22 s1 hits 250 ran 25 mk OK tests 381 fail 1 err 0 KILLED
+    calc/multi-house-surcharge-handoff-parity.anchor.test.ts | [a-1(K1)] 총세액 절대값 | AssertionError: expected 238385000 to be 234410000 // Object.is equality
+A23 s1 hits 250 ran 25 mk OK tests 324 fail 1 err 0 KILLED
+    api/transfer.route.bundled-appurtenant-card-multi-house-surcharge.anchor.test.ts | 🔑 A4 이내분·초과분 분리: c1__appurtenant 장특 0 · 합계 662,849,000 · 초과분 c1__excess는 비사업용 표1 | AssertionError: expected 663609000 to be 662849000 // Object.is equality
+A24 s1 hits 250 ran 25 mk OK tests 45 fail 0 err 0 SURVIVED
+A25 s1 hits 250 ran 25 mk OK tests 570 fail 0 err 0 SURVIVED
+A30 s1 hits 529 ran 25 mk OK tests 65 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2026-retro.anchor.test.ts | S-6 2026-05-10 양도 2주택 · 2027년 이후 신고 → 197935000 | AssertionError: expected 19793500 to be 27256000 // Object.is equality
+A31 s1 hits 121 ran 25 mk OK tests 439 fail 1 err 0 KILLED
+    tax-engine/transfer/local-income-tax-direct.anchor.test.ts | 2028년 비사업용 +20%p: 국세 272,560,000 · 지방 22,281,000 (10%면 27,256,000 — 과대) | AssertionError: expected 27256000 to be 22281000 // Object.is equality
+A32 s1 hits 529 ran 25 mk OK tests 222 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-11 완화 · 비완화가 섞이면 가산율별로 따로 계산해 합한다 — 입력 순서와 무관 | AssertionError: expected [ 48662000, 48662000 ] to deeply equal [ 52051000, 52051000 ]
+A33 s1 hits 139 ran 25 mk OK tests 57 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | 보유 18개월 3주택 — 완화 가산세액 222,810,000보다 단기 60% 298,500,000이 크다(§104⑨) | AssertionError: expected { isExempt: false, …(95) } to match object { calculatedTax: 298500000, …(1) }
+A34 s1 hits 221 ran 25 mk OK tests 81 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-1 2027-01-01 2주택 완화 대상 → 197935000 | AssertionError: expected 272560000 to be 197935000 // Object.is equality
+A35 s1 hits 529 ran 25 mk OK tests 597 fail 0 err 0 SURVIVED
+A36 s1 hits 94 ran 25 mk OK tests 581 fail 0 err 0 SURVIVED
+A37 s1 hits 536 ran 25 mk OK tests 81 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-1 2027-01-01 2주택 완화 대상 → 197935000 | AssertionError: expected 19793500 to be 27256000 // Object.is equality
+A38 s1 hits 139 ran 25 mk OK tests 541 fail 0 err 0 SURVIVED
+A39 s1 hits 220 ran 25 mk OK tests 81 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-11 완화 · 비완화가 섞이면 가산율별로 따로 계산해 합한다 — 입력 순서와 무관 | AssertionError: expected [ 385885000, 520510000 ] to deeply equal [ 411620000, 411620000 ]
+A40 s1 hits 26 ran 25 mk OK tests 491 fail 0 err 0 SURVIVED
+A41 s1 hits 139 ran 25 mk OK tests 85 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | 단기세율이 이기면 완화가 세액을 바꾸지 않는다 — 모름은 고지도 병기도 없고, 해당은 단기세율을 적용했다고 적는다 | AssertionError: expected '보유기간 등을 고려하여 대통령령으로 정하는 주택은 2027년 양도분…' to contain '단기세율을 적용했습니다'
+A42 s1 hits 44 ran 25 mk OK tests 73 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | 보유 18개월 3주택 — 완화 가산세액 222,810,000보다 단기 60% 298,500,000이 크다(§104⑨) | AssertionError: expected { isExempt: false, …(94) } to match object { calculatedTax: 322310000, …(1) }
+A43 s1 hits 139 ran 25 mk OK tests 541 fail 0 err 0 SURVIVED
+A44 s1 hits 121 ran 25 mk OK tests 439 fail 0 err 0 SURVIVED
+A45 s1 hits 529 ran 25 mk OK tests 378 fail 1 err 0 KILLED
+    api/transfer.route.bundled-appurtenant-card-multi-house-surcharge.anchor.test.ts | 🔑 A5 옛 토지(2014)에 신축한 단기 보유 주택 — 카드 보유기간은 짝 주택 기준: 2주택 724,350,000 · 3주택 832,903, | AssertionError: expected 698016000 to be 724350000 // Object.is equality
+A46 s1 hits 529 ran 25 mk OK tests 597 fail 0 err 0 SURVIVED
+P01 s1 hits 607 ran 25 mk OK tests 60 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2026-retro.anchor.test.ts | S-6 2026-05-10 양도 2주택 · 2027년 이후 신고 → 197935000 | AssertionError: expected 272560000 to be 197935000 // Object.is equality
+P02 s1 hits 607 ran 25 mk OK tests 188 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2026-retro.anchor.test.ts | S-7 주택 yes · 신고 no — 원칙 가산율, 고지 없음 | AssertionError: expected 197935000 to be 272560000 // Object.is equality
+P03 s1 hits 607 ran 25 mk OK tests 457 fail 0 err 0 SURVIVED
+P04 s1 hits 607 ran 25 mk OK tests 48 fail 0 err 0 SURVIVED
+P05 s1 hits 607 ran 25 mk OK tests 93 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-oos-mixed-use-fallback.anchor.test.ts | A-3: 🔴 3주택 · §99의3 적격 — fallback = 명부 179,169,333 (배제 단계 · 장특 공제 · 중과 없음) | AssertionError: expected 318535333 to be 179169333 // Object.is equality
+P06 s1 hits 607 ran 25 mk OK tests 457 fail 1 err 0 KILLED
+    calc/redev-apt-surcharge-holding-start.anchor.test.ts | [R20-9a] 승계 · 승계일 2011-03-01 · 준공 2024-06-01 · 양도 2026-12-01 — 위기 취득 판정일 준공일(수정  | AssertionError: expected 0.45 to be 0.75 // Object.is equality
+P07 s1 hits 607 ran 25 mk OK tests 439 fail 1 err 0 KILLED
+    calc/redev-apt-surcharge-holding-start.anchor.test.ts | [R20-9b] 토지 출자 · 토지 2010-03-01 · 준공 2024-06-01 · 양도 2025-03-04 — 보유 기산 준공일(수정 전  | AssertionError: expected 292000000 to be +0 // Object.is equality
+P08 s1 hits 607 ran 25 mk OK tests 32 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-oos-mixed-use-fallback.anchor.test.ts | A-2: 🔴 보유 1년 6개월 · 창 안 양도 · 3000000000원 — fallback도 한시배제하지 않는다(§104⑦ 비교과세) = 명부  | AssertionError: expected 1283183922 to be 1285421105 // Object.is equality
+P09 s1 hits 607 ran 25 mk OK tests 19 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-oos-mixed-use-fallback.anchor.test.ts | A-1: 🔴 2주택 · fallback = 명부 291,164,337 — 세율 기본(+20%p 없음) · 주택분 장특 배제 유지 | AssertionError: expected 368585036 to be 291164337 // Object.is equality
+P10 s1 hits 607 ran 25 mk OK tests 457 fail 0 err 0 SURVIVED
+P11 s1 hits 607 ran 25 mk OK tests 457 fail 0 err 0 SURVIVED
+P12 s1 hits 607 ran 25 mk OK tests 457 fail 0 err 0 SURVIVED
+P13 s1 hits 607 ran 25 mk OK tests 103 fail 1 err 0 KILLED
+    tax-engine/transfer/mixed-use-104-7-surcharge.anchor.test.ts | B-B6: 한시 유예 중이면 장특 **유지** (§167의3①12의2 → §104⑦ 각 호 미해당) | AssertionError: expected 0 to be greater than 0
+P14 s1 hits 118 ran 25 mk OK tests 343 fail 0 err 0 SURVIVED
+P15 s1 hits 607 ran 25 mk OK tests 457 fail 0 err 0 SURVIVED
+P16 s1 hits 607 ran 25 mk OK tests 457 fail 0 err 0 SURVIVED
+P17 s1 hits 607 ran 25 mk OK tests 146 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [P] 동일세대 상속 | AssertionError: expected undefined to be 'same_household_inheritance' // Object.is equality
+P18 s1 hits 480 ran 25 mk OK tests 498 fail 0 err 0 SURVIVED
+T01 s1 hits 526 ran 25 mk OK tests 105 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | 짝 부수토지 카드가 물려받는 판정에 답이 실린다 — 완화 기간의 중과 주택에만 | AssertionError: expected 'unknown' to be 'yes' // Object.is equality
+T02 s1 hits 526 ran 25 mk OK tests 133 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [P-0] 대조군: 일반 취득 2010-06-01 — 두 경로 모두 특례(세율 배제 · echo 없음) | AssertionError: expected undefined to be true // Object.is equality
+T03 s1 hits 526 ran 25 mk OK tests 602 fail 0 err 0 SURVIVED
+T04 s1 hits 526 ran 25 mk OK tests 73 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [P] 동일세대 상속 | AssertionError: expected undefined to be 'same_household_inheritance' // Object.is equality
+T05 s1 hits 526 ran 25 mk OK tests 602 fail 0 err 0 SURVIVED
+T06 s1 hits 526 ran 25 mk OK tests 155 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/force-no-surcharge-counterfactual.anchor.test.ts | [FN-2] B 세액 = REF 세액 (장특 축·세율 축 모두 닫힘) | AssertionError: expected +0 to be 132000000 // Object.is equality
+T07 s1 hits 526 ran 25 mk OK tests 414 fail 1 err 0 KILLED
+    api/transfer.route.bundled-appurtenant-card-multi-house-surcharge.anchor.test.ts | A6 다른 세대 · 주택 1채 · 주택·카드 같은 날 단기(60%가 중과보다 크다)는 수정 전과 같다 | AssertionError: expected 251537000 to be 171006000 // Object.is equality
+G01 s1 hits 228 ran 25 mk OK tests 145 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-11 완화 · 비완화가 섞이면 가산율별로 따로 계산해 합한다 — 입력 순서와 무관 | AssertionError: expected [ 41162000, 41162000 ] to deeply equal [ 52051000, 52051000 ]
+G02 s1 hits 228 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+G03 s1 hits 228 ran 25 mk OK tests 74 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-11 완화 · 비완화가 섞이면 가산율별로 따로 계산해 합한다 — 입력 순서와 무관 | AssertionError: expected [ 385885000, 520510000 ] to deeply equal [ 411620000, 411620000 ]
+G04 s1 hits 228 ran 25 mk OK tests 120 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-11 완화 · 비완화가 섞이면 가산율별로 따로 계산해 합한다 — 입력 순서와 무관 | AssertionError: expected [ 385885000, 520510000 ] to deeply equal [ 411620000, 411620000 ]
+G05 s1 hits 228 ran 25 mk OK tests 132 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-clause-right-bucket.anchor.test.ts | S-1 🔴 ⑦1호(2주택) + ⑦2호(1주택+입주권 1) → 호별 486,620,000 (종전 520,510,000) | AssertionError: expected 520510000 to be 486620000 // Object.is equality
+G06 s1 hits 225 ran 25 mk OK tests 151 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-11 완화 · 비완화가 섞이면 가산율별로 따로 계산해 합한다 — 입력 순서와 무관 | AssertionError: expected [ 38588500, 52051000 ] to deeply equal [ 52051000, 52051000 ]
+G07 s1 hits 50 ran 25 mk OK tests 380 fail 0 err 0 SURVIVED
+G08 s1 hits 232 ran 25 mk OK tests 123 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | 차손 통산 — 완화 주택(+5%p)과 비완화 주택(+20%p)은 같은 세율 자산이 아니다(영 §167의2①) | AssertionError: expected 'prog:104-7-1' to be 'prog:104-7-1:0.05' // Object.is equality
+G09 s1 hits 229 ran 25 mk OK tests 74 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | 차손 통산 — 완화 주택(+5%p)과 비완화 주택(+20%p)은 같은 세율 자산이 아니다(영 §167의2①) | AssertionError: expected { A: 500000000, B: 300000000, L: +0 } to match object { A: 400000000, B: 400000000 }
+G10 s1 hits 226 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+G11 s1 hits 228 ran 25 mk OK tests 74 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | 차손 통산 — 완화 주택(+5%p)과 비완화 주택(+20%p)은 같은 세율 자산이 아니다(영 §167의2①) | AssertionError: expected { A: 444444444, B: 355555556, L: +0 } to match object { A: 400000000, B: 400000000 }
+X01 s1 hits 106 ran 25 mk OK tests 328 fail 0 err 0 SURVIVED
+X02 s1 hits 106 ran 25 mk OK tests 328 fail 0 err 0 SURVIVED
+X03 s1 hits 106 ran 25 mk OK tests 80 fail 1 err 0 KILLED
+    tax-engine/transfer/mixed-use-104-7-surcharge.anchor.test.ts | B-B7: 2008 위기취득 — **세율은 배제, 장특 배제는 존속** (술어가 다르다) | AssertionError: expected 408592815 to be +0 // Object.is equality
+X04 s1 hits 106 ran 25 mk OK tests 237 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-oos-mixed-use-fallback.anchor.test.ts | A-3: 🔴 3주택 · §99의3 적격 — fallback = 명부 179,169,333 (배제 단계 · 장특 공제 · 중과 없음) | AssertionError: expected 318535333 to be 179169333 // Object.is equality
+X05 s1 hits 106 ran 25 mk OK tests 328 fail 0 err 0 SURVIVED
+X06 s1 hits 106 ran 25 mk OK tests 328 fail 0 err 0 SURVIVED
+X07 s1 hits 106 ran 25 mk OK tests 328 fail 0 err 0 SURVIVED
+X08 s1 hits 106 ran 25 mk OK tests 328 fail 0 err 0 SURVIVED
+X09 s1 hits 106 ran 25 mk OK tests 328 fail 0 err 0 SURVIVED
+X10 s1 hits 106 ran 25 mk OK tests 328 fail 0 err 0 SURVIVED
+X11 s1 hits 106 ran 25 mk OK tests 328 fail 0 err 0 SURVIVED
+X12 s1 hits 106 ran 25 mk OK tests 328 fail 0 err 0 SURVIVED
+X13 s1 hits 61 ran 25 mk OK tests 391 fail 0 err 0 SURVIVED
+X14 s1 hits 61 ran 25 mk OK tests 391 fail 0 err 0 SURVIVED
+X15 s1 hits 110 ran 25 mk OK tests 321 fail 0 err 0 SURVIVED
+R01 s1 hits 57 ran 25 mk OK tests 471 fail 1 err 0 KILLED
+    calc/redev-apt-surcharge-holding-start.anchor.test.ts | [R20-S2] 승계 · 승계일 2008-05-01 · 준공 2011-06-01(창 안) — 위기 취득 세율 배제(수정 전 0.75 → 0.45 | AssertionError: expected 0.42 to be 0.45 // Object.is equality
+R02 s1 hits 57 ran 25 mk OK tests 60 fail 1 err 0 KILLED
+    tax-engine/transfer/lthd-multi-house-era-e14n.anchor.test.ts | G-3 재개발 경로(Step A.8)도 같은 시기 술어 — 2018-03-31 → 배제 사유 없음 | AssertionError: expected 'multi_house_surcharge' to be undefined
+R03 s1 hits 60 ran 25 mk OK tests 308 fail 1 err 0 KILLED
+    api/rental-155-20-b-surcharge-lthd.route.anchor.test.ts | C-8·C-10 주택 수 2 · 조정 · 2026-08-01 → 장특 0 · 332,976,600 (단건 = 다건 · 위기취득 세율 배제) | AssertionError: expected { Object (totalTax, lthd) } to deeply equal { totalTax: 332976600, lthd: +0 }
+R04 s1 hits 60 ran 25 mk OK tests 425 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-rental-card-rows-ms12.anchor.test.ts | U1 세대 2 · 카드 2 · 2021-06-01 → (a) 판정 보류는 종전대로 장특 적용 | AssertionError: expected { exempt: false, …(13) } to match object { totalTax: 297110000, …(1) }
+R05 s1 hits 8 ran 8 mk OK tests 126 fail 1 err 0 KILLED
+    tax-engine/transfer/local-income-tax-direct.anchor.test.ts | §155⑳ 거주주택 특례 + 배율 초과 부수토지 | AssertionError: expected 19049999 to be 15528333 // Object.is equality
+R06 s1 hits 494 ran 25 mk OK tests 78 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-1 2027-01-01 2주택 완화 대상 → 197935000 | AssertionError: expected 19793500 to be 27256000 // Object.is equality
+R07 s1 hits 14 ran 14 mk OK tests 60 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | 합산 누진(1호)이 이겨도 완화 파트의 호가 남는다 — 세액은 1호 그대로 | AssertionError: expected undefined to be 0.05 // Object.is equality
+R08 s1 hits 67 ran 25 mk OK tests 78 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | 배율 초과 토지를 주택과 합산하지 않고 파트별 세액을 더한다 | AssertionError: expected undefined to deeply equal [ [ 'land', '104-7-3' ], …(2) ]
+R09 s1 hits 10 ran 10 mk OK tests 228 fail 0 err 0 SURVIVED
+R10 s1 hits 488 ran 25 mk OK tests 36 fail 1 err 0 KILLED
+    tax-engine/transfer/lthd-multi-house-era-e14n.anchor.test.ts | G-1 일반 주택 · 2018-03-31 → 장특 표1 공제 · 배제 사유 없음 | AssertionError: expected 'multi_house_surcharge' to be undefined
+R11 s1 hits 247 ran 25 mk OK tests 36 fail 1 err 0 KILLED
+    tax-engine/transfer/lthd-multi-house-era-e14n.anchor.test.ts | G-2 긍정 짝 — 일반 주택 · 2018-04-01 → 배제(multi_house_surcharge) | AssertionError: expected 144000000 to be +0 // Object.is equality
+C01 s1 hits 470 ran 25 mk OK tests 102 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [W] 취득 2009-03-16 → 창 안 true | AssertionError: expected undefined to be 'same_household_inheritance' // Object.is equality
+C02 s1 hits 470 ran 25 mk OK tests 102 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [W] 취득 2012-12-31 → 창 안 true | AssertionError: expected undefined to be 'same_household_inheritance' // Object.is equality
+C03 s1 hits 470 ran 25 mk OK tests 89 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [S-2] 인가일 2009-03-16(경계 다음날) · 인가일 없음 → 상가 취득일 모름 → 배제 + 모름 고지 | AssertionError: expected { kind: 'original_member_shop', …(2) } to deeply equal { kind: 'original_member_shop', …(2) }
+C04 s1 hits 255 ran 25 mk OK tests 89 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [K-1] 지분 취득일이 창 안인 행 + 동일세대 상속 → 특례 유지(경위가 지분 취득일의 사실인지 알 수 없다) | AssertionError: expected undefined to be true // Object.is equality
+C05 s1 hits 255 ran 25 mk OK tests 89 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [K-2] 주택 출자 원조합원(종전주택 취득일 창 안) + 증여 same → 특례 유지 | AssertionError: expected undefined to be true // Object.is equality
+C06 s1 hits 63 ran 25 mk OK tests 230 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [I-3] 피상속인 세대 모름(명부 3상태) → 배제 + 모름 고지 | AssertionError: expected false to be true // Object.is equality
+C07 s1 hits 63 ran 25 mk OK tests 230 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [G-3] unknown → 배제 + 모름 고지 | AssertionError: expected undefined to deeply equal { kind: 'same_household_gift', …(2) }
+C08 s1 hits 63 ran 25 mk OK tests 35 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [S-2] 인가일 2009-03-16(경계 다음날) · 인가일 없음 → 상가 취득일 모름 → 배제 + 모름 고지 | AssertionError: expected false to be true // Object.is equality
+C09 s1 hits 21 ran 21 mk OK tests 38 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [P] 증여 + 계속 같은 세대 | AssertionError: expected undefined to be 'same_household_gift' // Object.is equality
+C10 s1 hits 21 ran 21 mk OK tests 38 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [U-2] 두 어댑터가 같은 사실을 같은 모양으로 옮긴다 | AssertionError: expected { inheritance: 'same' } to deeply equal undefined
+C11 s1 hits 47 ran 25 mk OK tests 78 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [S-1] 인가일 2009-03-15(경계) → 확정 배제 | AssertionError: expected false to be true // Object.is equality
+C12 s1 hits 6 ran 6 mk OK tests 64 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [I-1] 동일세대 상속 → 특례 배제 안 함 · 중과 · echo 확정 · 안내(충돌 3건 + 예규 1227) | AssertionError: expected false to be true // Object.is equality
+C13 s1 hits 290 ran 25 mk OK tests 89 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/crisis-origin-bar.anchor.test.ts | [K-1] 지분 취득일이 창 안인 행 + 동일세대 상속 → 특례 유지(경위가 지분 취득일의 사실인지 알 수 없다) | AssertionError: expected undefined to be true // Object.is equality
+S01 s1 hits 524 ran 25 mk OK tests 602 fail 0 err 0 SURVIVED
+S02 s1 hits 154 ran 25 mk OK tests 244 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2026-retro.anchor.test.ts | 주택 yes · 신고 undefined — 원칙 가산율 + 완화 시 세액 병기 | AssertionError: expected undefined to deeply equal { determinedTax: 197935000, …(2) }
+S03 s1 hits 180 ran 25 mk OK tests 186 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2026-retro.anchor.test.ts | 소득세가 전액 감면돼 결정세액이 같아도 지방소득세가 다르면 병기한다 — 셋 다 같을 때만 고지를 뺀다 | TypeError: Cannot read properties of undefined (reading '0')
+S04 s1 hits 154 ran 25 mk OK tests 581 fail 0 err 0 SURVIVED
+S05 s1 hits 106 ran 25 mk OK tests 328 fail 0 err 0 SURVIVED
+B01 s1 hits 211 ran 25 mk OK tests 89 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/surcharge-sensitivity-ms2612.anchor.test.ts | [SX-31h] O-29 — S5 꼬리(위기 행 · 기준시가 0 · 2021) | AssertionError: expected [ 'S1' ] to deeply equal [ 'S1', 'S5' ]
+B02 s1 hits 211 ran 25 mk OK tests 380 fail 0 err 0 SURVIVED
+B03 s1 hits 211 ran 25 mk OK tests 380 fail 0 err 0 SURVIVED
+B04 s1 hits 211 ran 25 mk OK tests 380 fail 0 err 0 SURVIVED
+B05 s1 hits 5 ran 5 mk OK tests 60 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-period-civil-e11.anchor.test.ts | §167의10①3호 부득이한 사유 — 해소일 2023-09-18 · 2주택 · 응당일 → 배제 | AssertionError: expected [ 'unavoidable_reason_two_house' ] to not include 'unavoidable_reason_two_house'
+B06 s1 hits 22 ran 22 mk OK tests 118 fail 1 err 0 KILLED
+    components/result-major-m8-citation.anchor.test.tsx | M8-11 가목 — 주택 2 세대는 그 세대의 호 하나만 적는다 | AssertionError: expected [ false, undefined, 2, undefined ] to deeply equal [ true, 'a', 2, …(1) ]
+B07 s1 hits 9 ran 9 mk OK tests 260 fail 0 err 0 SURVIVED
+B08 s1 hits 22 ran 22 mk OK tests 454 fail 0 err 0 SURVIVED
+B09 s1 hits 22 ran 22 mk OK tests 222 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-period-civil-e11.anchor.test.ts | 계약 2026-01-09 · 역상 말일 2026-05-09(토) → 2026-05-11(월) 양도까지 유예 / 05-12 없음 | AssertionError: expected false to be true // Object.is equality
+B10 s1 hits 4 ran 4 mk OK tests 80 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/special-exclusions.test.ts | 나목: 위와 동일하나 양도 2026-09-10 → 절대기한(9-09) 초과 → 과세 | AssertionError: expected true to be false // Object.is equality
+B11 s1 hits 260 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+B12 s1 hits 260 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+B13 s1 hits 260 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+B14 s1 hits 260 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+B15 s1 hits 260 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+B16 s1 hits 270 ran 25 mk OK tests 222 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/small-house-9ho-zone-unknown-ms05.anchor.test.ts | [Z6] 배제 확정(사원용 10년 이상)이면 「모름」 경고 없음 | AssertionError: expected true to be false // Object.is equality
+B17 s1 hits 211 ran 25 mk OK tests 380 fail 0 err 0 SURVIVED
+B18 s1 hits 270 ran 25 mk OK tests 118 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/ms39-suspension-basis-household.anchor.test.ts | D1 2+0 · 2025-06-01 · 보유 2년 미만(불성립) | AssertionError: expected 'suspended' to be 'surcharged' // Object.is equality
+B19 s1 hits 270 ran 25 mk OK tests 207 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/suspension-lower-bound-e14k.anchor.test.ts | L-4 2022.3.15. 양도 + gracePeriod(가목 게이트 경로) → 유예 아님 (수정 전 가목 유예) | AssertionError: expected { effectiveHouseCount: 3, …(11) } to match object { isSurchargeSuspended: false, …(1) }
+B20 s1 hits 270 ran 25 mk OK tests 302 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/holding-start-leaf.anchor.test.ts | [L4 래퍼] 원조합원 기존 2010-05-01 → 한시 유예 + echo(12의2) | AssertionError: expected false to be true // Object.is equality
+B21 s1 hits 34 ran 25 mk OK tests 98 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-period-civil-e11.anchor.test.ts | 짝 — 계약 2026-01-12 · 말일 2026-05-12(화) → 그 날까지만(연장 없음) | AssertionError: expected true to be false // Object.is equality
+B22 s1 hits 260 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+B23 s1 hits 260 ran 25 mk OK tests 329 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/special-exclusion-p2.test.ts | 양도주택이 사원용 주택(10년 무상제공) → employee_housing_10years 배제 | AssertionError: expected false to be true // Object.is equality
+B24 s1 hits 211 ran 25 mk OK tests 127 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/ms41-house-right-exclusion-basis.anchor.test.ts | [W4] 9호 정비구역 「모름」 경고 — 값 불변(leaf를 거쳐도 같다) | AssertionError: expected false to be true // Object.is equality
+B25 s1 hits 22 ran 22 mk OK tests 95 fail 1 err 0 KILLED
+    components/houses-list-grace-period-transition.test.tsx | T-08b: 다목 조건 미충족(계약금 증빙 미확인) 시 '미충족' 미리보기 표시 | TestingLibraryElementError: Unable to find an element with the text: /미충족 — 현재 입력 기준/. This could be because the text is broken up by multip
+B26 s1 hits 67 ran 25 mk OK tests 74 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/surcharge-sensitivity-ms2612.anchor.test.ts | [SX-31a] 2026-06-01 · 3주택 · 행 서초 2010-06-01(위기) → S1·S3 (S3 마지막 날 2026-09-09) | AssertionError: expected '2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을…' to contain '2026-09-09'
+B27 s1 hits 260 ran 25 mk OK tests 221 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/holding-start-leaf.anchor.test.ts | 구 12호 10년 보유 배제 반환부에도 echo가 붙는다 — provision 12 | AssertionError: expected [] to include 'long_holding_10y_until_2020_06_30'
+B28 s1 hits 211 ran 25 mk OK tests 210 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/predo-anchor.test.ts | inheritedDate=2022-01-01 (양도 2024-06-01, 5년 미경과) → 2주택 산입 · 10호 배제 | AssertionError: expected [] to include 'only_general_two_house'
+B29 s1 hits 9 ran 9 mk OK tests 97 fail 1 err 0 KILLED
+    components/grace-period-unmet-reasons.test.tsx | G-2 ★ 허가 수령 미확인 — 헤드라인 유지 + 「나목2)」 사유 1건 + 계산된 기한 노출 | TestingLibraryElementError: Unable to find an element with the text: 미충족 — 현재 입력 기준 경과조치 배제 미해당. This could be because the text is broken up
+B30 s1 hits 260 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+B31 s1 hits 260 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+B32 s1 hits 211 ran 25 mk OK tests 89 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/surcharge-sensitivity-ms2612.anchor.test.ts | [SX-31h] O-29 — S5 꼬리(위기 행 · 기준시가 0 · 2021) | AssertionError: expected [] to deeply equal [ 'S1', 'S5' ]
+B33 s1 hits 260 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+N01 s1 hits 290 ran 25 mk OK tests 144 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/ms41-house-right-exclusion-basis.anchor.test.ts | [V3] 다른 주택 소송 진행 중 — 새 사유 하나 · 유추 문구 없음 | AssertionError: expected [ 'litigation_housing_two_house' ] to deeply equal [ 'co_inherited_minor_share_house' ]
+N02 s1 hits 290 ran 25 mk OK tests 89 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/surcharge-sensitivity-ms2612.anchor.test.ts | [SX-31a] 2026-06-01 · 3주택 · 행 서초 2010-06-01(위기) → S1·S3 (S3 마지막 날 2026-09-09) | AssertionError: expected true to be false // Object.is equality
+N03 s1 hits 290 ran 25 mk OK tests 225 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/surcharge-narrative-self-low-basis.anchor.test.ts | [SL-1] 다른 주택 2 · 2021-06-01 → §167의10①1호 | AssertionError: expected 'surcharged' to be 'self_low_price' // Object.is equality
+N04 s1 hits 159 ran 25 mk OK tests 333 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/gaps-2b-marriage-rights.test.ts | B-단서-권: 혼인 5년내 신규 분양권 취득 → ⑤ 미적용 → count 3 유지 | AssertionError: expected 'none' to be 'multi_house_3plus' // Object.is equality
+N05 s1 hits 215 ran 25 mk OK tests 139 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/surcharge-sensitivity-ms2612.anchor.test.ts | [SX-35a] 매탄 미응답 · 2주택 → S6 (S2는 수도권 게이트로 사라진다) | AssertionError: expected [] to deeply equal [ 'S6' ]
+N06 s1 hits 290 ran 25 mk OK tests 36 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/gaps-2b-marriage-rights.test.ts | B-소멸-권: 본인1주택(양도)+배우자2분양권 → 권리2 차감 → count 1 → 중과 없음 | AssertionError: expected true to be false // Object.is equality
+N07 s1 hits 290 ran 25 mk OK tests 165 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/ms41-house-right-exclusion-basis.anchor.test.ts | [B1] 다른 주택 어린이집 → 유일한 일반주택 문장(D-9) · §167의4③4호 · houseNotes 불변 | AssertionError: expected [] to deeply equal [ 'only_one_remaining' ]
+Q01 s1 hits 82 ran 25 mk OK tests 424 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/basic-exclusion.test.ts | 2021.1.1 취득 분양권 → 주택 수 포함 | AssertionError: expected 1 to be 2 // Object.is equality
+Q02 s1 hits 82 ran 25 mk OK tests 190 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/judgment-menu-engine-exports-p3a.anchor.test.ts | [PR-2] 가액기준 지역 3억 이하 → low_value_local(불산입) · 조합원입주권은 취득일 무관 | AssertionError: expected 'counted' to be 'low_value_local' // Object.is equality
+Q03 s1 hits 374 ran 25 mk OK tests 339 fail 0 err 0 SURVIVED
+Q04 s1 hits 264 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Q05 s1 hits 264 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Q06 s1 hits 295 ran 25 mk OK tests 355 fail 0 err 0 SURVIVED
+Q07 s1 hits 299 ran 25 mk OK tests 367 fail 0 err 0 SURVIVED
+Q08 s1 hits 75 ran 25 mk OK tests 240 fail 1 err 0 KILLED
+    tax-engine/rental-article/registered-date-v3.anchor.test.ts | RI-1 ★ NTS 3280 — 신청 3.30.·등록 4.4. → 가목 불인정 | AssertionError: expected true to be false // Object.is equality
+Q09 s1 hits 295 ran 25 mk OK tests 355 fail 0 err 0 SURVIVED
+Q10 s1 hits 374 ran 25 mk OK tests 339 fail 0 err 0 SURVIVED
+Q11 s1 hits 291 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Q12 s1 hits 299 ran 25 mk OK tests 367 fail 0 err 0 SURVIVED
+Q13 s1 hits 295 ran 25 mk OK tests 355 fail 0 err 0 SURVIVED
+H01 s1 hits 297 ran 25 mk OK tests 333 fail 0 err 0 SURVIVED
+H02 s1 hits 297 ran 25 mk OK tests 333 fail 0 err 0 SURVIVED
+H03 s1 hits 297 ran 25 mk OK tests 333 fail 0 err 0 SURVIVED
+H04 s1 hits 297 ran 25 mk OK tests 333 fail 0 err 0 SURVIVED
+H05 s1 hits 326 ran 25 mk OK tests 335 fail 0 err 0 SURVIVED
+H06 s1 hits 297 ran 25 mk OK tests 213 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/small-house-9ho-zone-unknown-ms05.anchor.test.ts | [V10-1] 나목 성립(85㎡ · 6억 이하 · 미분양) → 양도 주택이 주택 수에서 빠진다(small_new_house) · detail에  | AssertionError: expected [] to include 'small_new_house'
+H07 s1 hits 297 ran 25 mk OK tests 333 fail 0 err 0 SURVIVED
+H08 s1 hits 298 ran 25 mk OK tests 355 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/second-home-acq-date-price-ms06.anchor.test.ts | [#3] 양도일 공시 3.9억 / 취득일 현재 4.1억 → 산입 (주택 수 3) | AssertionError: expected 2 to be 3 // Object.is equality
+H09 s1 hits 298 ran 25 mk OK tests 355 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/second-home-acq-date-price-ms06.anchor.test.ts | [#4] 취득일 현재 정확히 4억 → 불산입 / 4억+1원 → 산입 | AssertionError: expected 3 to be 2 // Object.is equality
+H10 s1 hits 1 ran 1 mk OK tests 11 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/same-sigungu.test.ts | C9: 인구감소 세컨드홈 + 취득 전 '동일 시군구' 분양권 보유 → 산입(특례 미적용) | AssertionError: expected 'population_decline_second_home' to be undefined
+H11 s1 hits 297 ran 25 mk OK tests 333 fail 0 err 0 SURVIVED
+H12 s1 hits 298 ran 25 mk OK tests 355 fail 0 err 0 SURVIVED
+H13 s1 hits 298 ran 25 mk OK tests 355 fail 0 err 0 SURVIVED
+H14 s1 hits 297 ran 25 mk OK tests 216 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/small-house-9ho-zone-unknown-ms05.anchor.test.ts | [G3] 도시형 생활주택인 아파트 → 아파트에서 제외되어 성립 | AssertionError: expected false to be true // Object.is equality
+H15 s1 hits 298 ran 25 mk OK tests 355 fail 0 err 0 SURVIVED
+K01 s1 hits 263 ran 25 mk OK tests 343 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/daycare-8-2-six-month.anchor.test.ts | DC-3 말일 다음 날 양도 → 배제 안 함 | AssertionError: expected true to be false // Object.is equality
+K02 s1 hits 263 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+K03 s1 hits 255 ran 25 mk OK tests 264 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/predo-anchor.test.ts | inheritedDate=2022-01-01 (양도 2024-06-01, 5년 미경과) → 2주택 산입 · 10호 배제 | AssertionError: expected [] to include 'only_general_two_house'
+K04 s1 hits 254 ran 25 mk OK tests 210 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/ms41-house-right-exclusion-basis.anchor.test.ts | [W3·W3c] 다른 주택이 의무기간 충족 전 임대주택(④ 의제) — 권리 세대는 §167의4④ 준용 · 3주택은 불변 | AssertionError: expected [] to deeply equal [ 'only_one_remaining' ]
+K05 s1 hits 254 ran 25 mk OK tests 320 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/employee-housing-duty-pending-ms23.anchor.test.ts | MS23-E2 3년 · 상태 없음(모름) → 불성립(중과 유지) | AssertionError: expected false to be true // Object.is equality
+K06 s1 hits 254 ran 25 mk OK tests 323 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/employee-housing-duty-pending-ms23.anchor.test.ts | MS23-E7 어린이집 대조 — 3년 · 사용 중 → 배제 / 종료(6개월 지남) → 중과 (같은 규약, 사원용만 바뀐 것) | AssertionError: expected false to be true // Object.is equality
+K07 s1 hits 255 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+D01 s1 hits 98 ran 25 mk OK tests 601 fail 0 err 0 SURVIVED
+D02 s1 hits 14 ran 14 mk OK tests 60 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-deemed-clauses-e14abc.anchor.test.ts | 주택 1 + 권리 1 · rural_house · 양도 2026-09-18 → undefined | AssertionError: expected { type: 'rural_house', …(1) } to be undefined
+D03 s1 hits 49 ran 25 mk OK tests 126 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-deemed-clauses-e14abc.anchor.test.ts | 3주택 · §156의2 의제(권리 미산입)는 13호가 인용하지 않는다 | AssertionError: expected { …(2) } to be undefined
+D04 s1 hits 49 ran 25 mk OK tests 126 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-deemed-clauses-e14abc.anchor.test.ts | 3주택 temporary_two_house · 양도 2021-02-17 → 소득세법 시행령 §167의3①13호 | AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an obj
+D05 s1 hits 269 ran 25 mk OK tests 360 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/gaps-154-marriage-gate.test.ts | C-154-notmet: §154① 미충족(보유<2년 등) → 배제 부적용 → 2주택 중과 | AssertionError: expected false to be true // Object.is equality
+D06 s1 hits 8 ran 8 mk OK tests 90 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-deemed-clauses-e14abc.anchor.test.ts | 주택 2 + 권리 1 · temporary_two_house · 양도 2021-01-01 → 소득세법 시행령 §167의4③7호 | AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an obj
+D07 s1 hits 98 ran 25 mk OK tests 601 fail 0 err 0 SURVIVED
+D08 s1 hits 269 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+W01 s1 hits 30 ran 25 mk OK tests 292 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/marriage-subtraction-gate-mhs2612.anchor.test.ts | [G-1] 혼인이 먼저인 이중 합가 — 혼인일 현재 2 → 차감 없음 · count 3 · multi_house_3plus | AssertionError: expected 2 to be 3 // Object.is equality
+W02 s1 hits 30 ran 25 mk OK tests 204 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/marriage-new-acquisition-ms15.anchor.test.ts | [SD-1] 응답 「아니오」여도 혼인 뒤 취득일이면 new_acquisition_in_roster(출처 same_day_prior_transfe | AssertionError: expected 'multi_house_2' to be 'multi_house_3plus' // Object.is equality
+W03 s1 hits 30 ran 25 mk OK tests 101 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/marriage-subtraction-gate-mhs2612.anchor.test.ts | [G-14] 5년 경과 → five_years_elapsed · 문구 없음 | AssertionError: expected 2 to be 3 // Object.is equality
+W04 s1 hits 3 ran 3 mk OK tests 38 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/marriage-subtraction-gate-mhs2612.anchor.test.ts | [G-18] 산입 권리 경로 + 혼인 뒤 2021 전 분양권(presale_before_start) → ⑤ 단서에서 빠져 창 열림 · count | AssertionError: expected 4 to be 2 // Object.is equality
+W05 s1 hits 1 ran 1 mk OK tests 12 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/marriage-new-acquisition-ms15.anchor.test.ts | [SD-1] 응답 「아니오」여도 혼인 뒤 취득일이면 new_acquisition_in_roster(출처 same_day_prior_transfe | AssertionError: expected 'multi_house_2' to be 'multi_house_3plus' // Object.is equality
+W06 s1 hits 290 ran 25 mk OK tests 94 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/marriage-subtraction-gate-mhs2612.anchor.test.ts | [G-17] 양도일 수 < 3 → status 없음(3주택 전용 — 현행 유지) | AssertionError: expected { state: 'closed', …(3) } to be undefined
+V01 s1 hits 198 ran 25 mk OK tests 410 fail 1 err 0 KILLED
+    calc/inventory-house-client-mirror.anchor.test.ts | IV-L1 표지한 행만 비과세 제외 집합에 든다 · 제외 후 주택 수가 준다 | AssertionError: expected [] to deeply equal [ 'a' ]
+V02 s1 hits 198 ran 25 mk OK tests 433 fail 1 err 0 KILLED
+    calc/inventory-house-builder-surcharge.anchor.test.ts | B-1a 표지 + 신축판매업자일 때만 true | AssertionError: expected false to be true // Object.is equality
+V03 s1 hits 198 ran 25 mk OK tests 433 fail 1 err 0 KILLED
+    calc/inventory-house-builder-surcharge.anchor.test.ts | B-1a 표지 + 신축판매업자일 때만 true | AssertionError: expected true to be false // Object.is equality
+V04 s1 hits 286 ran 25 mk OK tests 118 fail 1 err 0 KILLED
+    calc/inventory-house-client-mirror.anchor.test.ts | IV-L3 게이트 밖은 비어 있다 — 입주권 양도 · 1세대 아님 · 양도일 당일/이후 취득 · 취득일 없음 | AssertionError: expected 1 to be +0 // Object.is equality
+V05 s1 hits 286 ran 25 mk OK tests 109 fail 1 err 0 KILLED
+    calc/inventory-house-builder-surcharge.anchor.test.ts | B-1c 게이트 — 조합원입주권 양도에는 거르지 않는다(재고 표지가 닿지 않는 양도 대상) | AssertionError: expected [] to deeply equal [ 'a' ]
+V06 s1 hits 236 ran 25 mk OK tests 104 fail 1 err 0 KILLED
+    calc/inventory-house-client-mirror.anchor.test.ts | IV-L3 게이트 밖은 비어 있다 — 입주권 양도 · 1세대 아님 · 양도일 당일/이후 취득 · 취득일 없음 | AssertionError: expected 1 to be +0 // Object.is equality
+V07 s1 hits 564 ran 25 mk OK tests 499 fail 0 err 0 SURVIVED
+V08 s1 hits 582 ran 25 mk OK tests 524 fail 0 err 0 SURVIVED
+V09 s1 hits 582 ran 25 mk OK tests 524 fail 0 err 0 SURVIVED
+V10 s1 hits 544 ran 25 mk OK tests 539 fail 0 err 0 SURVIVED
+V11 s1 hits 551 ran 25 mk OK tests 539 fail 0 err 0 SURVIVED
+V12 s1 hits 551 ran 25 mk OK tests 539 fail 0 err 0 SURVIVED
+V13 s1 hits 544 ran 25 mk OK tests 539 fail 0 err 0 SURVIVED
+V14 s1 hits 544 ran 25 mk OK tests 539 fail 0 err 0 SURVIVED
+V15 s1 hits 544 ran 25 mk OK tests 220 fail 1 err 0 KILLED
+    tax-engine/transfer/redev-apt-surcharge-judgment-translation-g8-4.anchor.test.ts | R2n 대조 — housing은 §89②로 의제가 꺼져 3주택+ 중과(배제 사유 없음) | AssertionError: expected { isExempt: false, …(2) } to match object { isExempt: false, …(2) }
+V16 s1 hits 413 ran 25 mk OK tests 538 fail 0 err 0 SURVIVED
+V17 s1 hits 75 ran 25 mk OK tests 417 fail 0 err 0 SURVIVED
+V18 s1 hits 551 ran 25 mk OK tests 539 fail 0 err 0 SURVIVED
+V19 s1 hits 202 ran 25 mk OK tests 103 fail 1 err 0 KILLED
+    calc/inventory-house-client-mirror.anchor.test.ts | IV-L6 엔진 직접 대조 — 같은 행 id를 낸다 | AssertionError: expected [] to deeply equal [ 'a', 'b' ]
+E01 s1 hits 231 ran 25 mk OK tests 508 fail 0 err 0 SURVIVED
+E02 s1 hits 211 ran 25 mk OK tests 508 fail 0 err 0 SURVIVED
+E03 s1 hits 211 ran 25 mk OK tests 508 fail 0 err 0 SURVIVED
+E04 s1 hits 2 ran 2 mk OK tests 30 fail 1 err 0 KILLED
+    api/surcharge-relief-2027.wiring.anchor.test.tsx | ⑧ «예»인데 신고일이 기한후신고일 때만 막는다 | AssertionError: expected [ undefined, 'filedFrom2027', …(1) ] to deeply equal [ undefined, undefined, …(1) ]
+E05 s1 hits 2 ran 2 mk OK tests 30 fail 1 err 0 KILLED
+    api/surcharge-relief-2027.wiring.anchor.test.tsx | ⑧ «예»인데 신고일이 기한후신고일 때만 막는다 | AssertionError: expected 'filedFrom2027' to be undefined
+E06 s1 hits 2 ran 2 mk OK tests 30 fail 1 err 0 KILLED
+    api/surcharge-relief-2027.wiring.anchor.test.tsx | ⑧ «예»인데 신고일이 기한후신고일 때만 막는다 | AssertionError: expected [ 'filedFrom2027', 'filedFrom2027' ] to deeply equal [ 'filedFrom2027', undefined ]
+E07 s1 hits 211 ran 25 mk OK tests 508 fail 0 err 0 SURVIVED
+F01 s1 hits 266 ran 25 mk OK tests 513 fail 0 err 0 SURVIVED
+F02 s1 hits 266 ran 25 mk OK tests 69 fail 1 err 0 KILLED
+    calc/crisis-origin-bar-wiring.anchor.test.ts | [B-5] ④ — 양도 행에 증여 당시 증여자 세대를 싣고, 상가 원조합원 명부 행은 기존 표지만 싣는다(인가일·증여 칸 없음) | AssertionError: expected undefined to be 'same' // Object.is equality
+F03 s1 hits 266 ran 25 mk OK tests 513 fail 0 err 0 SURVIVED
+F04 s1 hits 266 ran 25 mk OK tests 284 fail 1 err 0 KILLED
+    calc/multi-house-surcharge-holding-start.anchor.test.ts | [M16-6] 블록 모델 — 양도 주택 취득일 2024-01-15(완공일) + 블록 원조합원 2010-05-01 → headline 한시 유예  | AssertionError: expected undefined to be '2010-05-01' // Object.is equality
+F05 s1 hits 266 ran 25 mk OK tests 513 fail 0 err 0 SURVIVED
+F06 s1 hits 266 ran 25 mk OK tests 238 fail 1 err 0 KILLED
+    calc/multi-house-surcharge-judgment-route.anchor.test.ts | [MH-5 정비구역 · MS-05] 양도 강남 1억 + 해운대 — 「예」면 9호 불성립(중과) · 「아니오」면 배제 · 「모름」이면 중과 + 확 | AssertionError: expected 'excluded' to be 'surcharged' // Object.is equality
+F07 s1 hits 266 ran 25 mk OK tests 513 fail 0 err 0 SURVIVED
+F08 s1 hits 202 ran 25 mk OK tests 424 fail 0 err 0 SURVIVED
+F09 s1 hits 202 ran 25 mk OK tests 151 fail 1 err 0 KILLED
+    calc/multi-house-surcharge-judgment-route.anchor.test.ts | [MH-M1] 주택 3(배우자 보유 h2) — count 2 · 행 h2 spouse_marriage_subtraction · count 단계  | AssertionError: expected 3 to be 2 // Object.is equality
+F10 s1 hits 202 ran 25 mk OK tests 424 fail 0 err 0 SURVIVED
+F11 s1 hits 202 ran 25 mk OK tests 424 fail 0 err 0 SURVIVED
+F12 s1 hits 266 ran 25 mk OK tests 513 fail 0 err 0 SURVIVED
+F13 s1 hits 266 ran 25 mk OK tests 40 fail 1 err 0 KILLED
+    lib/calc/selling-house-inherited-surcharge.anchor.test.ts | IH-17 상속개시일이 비면 취득일로 기산한다 (영 §162①5호) | AssertionError: expected undefined to be '2015-01-01' // Object.is equality
+F14 s1 hits 266 ran 25 mk OK tests 252 fail 1 err 0 KILLED
+    calc/multi-house-surcharge-p01.anchor.test.ts | [14] 양도 주택 3호 · 거주자(대조) — 3호 배제 유지 · warnings 변화 없음 | AssertionError: expected 'multi_house_3plus' to be 'none' // Object.is equality
+F15 s1 hits 266 ran 25 mk OK tests 513 fail 0 err 0 SURVIVED
+F16 s1 hits 202 ran 25 mk OK tests 43 fail 1 err 0 KILLED
+    calc/crisis-origin-bar-wiring.anchor.test.ts | [B-5] ④ — 양도 행에 증여 당시 증여자 세대를 싣고, 상가 원조합원 명부 행은 기존 표지만 싣는다(인가일·증여 칸 없음) | AssertionError: expected undefined to be true // Object.is equality
+F17 s1 hits 85 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+F18 s1 hits 202 ran 25 mk OK tests 424 fail 0 err 0 SURVIVED
+F19 s1 hits 202 ran 25 mk OK tests 424 fail 0 err 0 SURVIVED
+F20 s1 hits 202 ran 25 mk OK tests 361 fail 1 err 0 KILLED
+    calc/multi-house-surcharge-judgment-route-p10b.anchor.test.ts | [MH-D2] 지구 밖 선언 → 비지정 + high · not_regulated · S6 없음 | AssertionError: expected { isRegulated: true, …(3) } to match object { isRegulated: false, …(1) }
+F21 s1 hits 170 ran 25 mk OK tests 324 fail 0 err 0 SURVIVED
+F22 s1 hits 36 ran 25 mk OK tests 367 fail 0 err 0 SURVIVED
+F23 s1 hits 62 ran 25 mk OK tests 268 fail 0 err 0 SURVIVED
+F24 s1 hits 39 ran 25 mk OK tests 495 fail 0 err 0 SURVIVED
+F25 s1 hits 3 ran 3 mk OK tests 37 fail 1 err 0 KILLED
+    api/surcharge-relief-2027.wiring.anchor.test.tsx | 증여 마법사 부담부증여 | AssertionError: expected undefined to be 'yes' // Object.is equality
+F26 s1 hits 3 ran 3 mk OK tests 37 fail 1 err 0 KILLED
+    api/surcharge-relief-2027.wiring.anchor.test.tsx | 단건 · 함께 양도 · 다건 · 겸용 · 부담부증여까지 닿는다 | AssertionError: expected [ 0.2, 0.2 ] to deeply equal [ 0.05, 0.2 ]
+J01 s1 hits 262 ran 25 mk OK tests 443 fail 0 err 0 SURVIVED
+J02 s1 hits 262 ran 25 mk OK tests 443 fail 0 err 0 SURVIVED
+J03 s1 hits 262 ran 25 mk OK tests 319 fail 1 err 0 KILLED
+    calc/crisis-origin-bar-route.anchor.test.ts | [R-2] same → ④ 본문 최상위 키 · ⑭ 매핑 · 엔진 배제 · 응답 echo + 안내(1건) | AssertionError: expected true to be undefined
+J04 s1 hits 57 ran 25 mk OK tests 274 fail 0 err 0 SURVIVED
+J05 s1 hits 57 ran 25 mk OK tests 274 fail 0 err 0 SURVIVED
+J06 s1 hits 57 ran 25 mk OK tests 274 fail 0 err 0 SURVIVED
+J07 s1 hits 31 ran 25 mk OK tests 61 fail 1 err 0 KILLED
+    api/surcharge-relief-2027.wiring.anchor.test.tsx | 겸용 — 주택분에만 닿는다 | AssertionError: expected 796432560 to be 659274600 // Object.is equality
+J08 s1 hits 31 ran 25 mk OK tests 61 fail 1 err 0 KILLED
+    api/surcharge-relief-2027.wiring.anchor.test.tsx | 단건 · 함께 양도 · 다건 · 겸용 · 부담부증여까지 닿는다 | AssertionError: expected 796432560 to be less than 796432560
+J09 s1 hits 31 ran 25 mk OK tests 258 fail 0 err 0 SURVIVED
+J10 s1 hits 56 ran 25 mk OK tests 260 fail 0 err 0 SURVIVED
+J11 s1 hits 56 ran 25 mk OK tests 260 fail 0 err 0 SURVIVED
+J12 s1 hits 11 ran 11 mk OK tests 130 fail 0 err 0 SURVIVED
+J13 s1 hits 11 ran 11 mk OK tests 130 fail 0 err 0 SURVIVED
+J14 s1 hits 275 ran 25 mk OK tests 377 fail 1 err 0 KILLED
+    calc/multi-house-surcharge-judgment-route-p10b.anchor.test.ts | [MH-D2] 지구 밖 선언 → 비지정 + high · not_regulated · S6 없음 | AssertionError: expected { isRegulated: true, …(3) } to match object { isRegulated: false, …(1) }
+J15 s1 hits 275 ran 25 mk OK tests 12 fail 1 err 0 KILLED
+    calc/crisis-origin-bar-wiring.anchor.test.ts | [B-7b] 직접 API 계약 — 양도 행에 상가 원조합원 표지 + 인가일(문자열)을 보내면 Date로 닿아 확정 배제로 읽힌다 | AssertionError: expected undefined to deeply equal { kind: 'original_member_shop', …(1) }
+J16 s1 hits 275 ran 25 mk OK tests 12 fail 1 err 0 KILLED
+    calc/crisis-origin-bar-wiring.anchor.test.ts | [B-7b] 직접 API 계약 — 양도 행에 상가 원조합원 표지 + 인가일(문자열)을 보내면 Date로 닿아 확정 배제로 읽힌다 | AssertionError: expected undefined to be an instance of Date
+J17 s1 hits 275 ran 25 mk OK tests 12 fail 1 err 0 KILLED
+    calc/crisis-origin-bar-wiring.anchor.test.ts | [B-7] ⑫⑭ — 양도 행의 증여 사실이 Zod를 통과해 HouseInfo에 닿고 술어가 읽는다 | AssertionError: expected undefined to be 'same' // Object.is equality
+J18 s1 hits 25 ran 25 mk OK tests 311 fail 0 err 0 SURVIVED
+J19 s1 hits 25 ran 25 mk OK tests 139 fail 1 err 0 KILLED
+    api/surcharge-relief-2027.wiring.anchor.test.tsx | 겸용 — 주택분에만 닿는다 | AssertionError: expected 796432560 to be 659274600 // Object.is equality
+J20 s1 hits 41 ran 25 mk OK tests 461 fail 0 err 0 SURVIVED
+Y01 s1 hits 531 ran 25 mk OK tests 235 fail 1 err 0 KILLED
+    api/transfer.route.bundled-appurtenant-card-multi-house-surcharge.anchor.test.ts | 🔑 A5 옛 토지(2014)에 신축한 단기 보유 주택 — 카드 보유기간은 짝 주택 기준: 2주택 724,350,000 · 3주택 832,903, | AssertionError: expected 698016000 to be 724350000 // Object.is equality
+Y02 s1 hits 26 ran 25 mk OK tests 28 fail 1 err 0 KILLED
+    tax-engine/transfer/appurtenant-card-surcharge.anchor.test.ts | surchargeEcho → houseSurcharge (같은 객체) | AssertionError: expected undefined to be { isSurchargeCase: true, …(6) } // Object.is equality
+Y03 s1 hits 527 ran 25 mk OK tests 597 fail 0 err 0 SURVIVED
+U01 s1 hits 289 ran 25 mk OK tests 352 fail 1 err 0 KILLED
+    tax-engine/multi-house-surcharge/suspension-lower-bound-e14k.anchor.test.ts | L-1 2022.5.9. 양도 + 유예 행 → false (수정 전 true) | AssertionError: expected true to be false // Object.is equality
+U02 s1 hits 289 ran 25 mk OK tests 185 fail 1 err 0 KILLED
+    tax-engine/transfer-tax/redevelopment/multi-house-surcharge.anchor.test.ts | RS-08: 유예 창 경계 — 영 §167의3①12의2 가목 「2026년 5월 9일까지 양도하는 주택」 | AssertionError: expected 0.68 to be 0.38 // Object.is equality
+L01 s1 hits 229 ran 25 mk OK tests 108 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-11 완화 · 비완화가 섞이면 가산율별로 따로 계산해 합한다 — 입력 순서와 무관 | AssertionError: expected [ 41162000, 41162000 ] to deeply equal [ 52051000, 52051000 ]
+L02 s1 hits 589 ran 25 mk OK tests 469 fail 0 err 0 SURVIVED
+L03 s1 hits 9 ran 9 mk OK tests 67 fail 1 err 0 KILLED
+    api/surcharge-relief-2027.wiring.anchor.test.tsx | 알면 지방세액끼리 뺀다 — 27,256,000 − 10,000,000 = 17,256,000 | AssertionError: expected 9793500 to be 17256000 // Object.is equality
+L04 s1 hits 9 ran 9 mk OK tests 182 fail 0 err 0 SURVIVED
+L05 s1 hits 57 ran 25 mk OK tests 471 fail 0 err 0 SURVIVED
+L06 s1 hits 60 ran 25 mk OK tests 474 fail 1 err 0 KILLED
+    tax-engine/transfer/local-income-tax-direct.anchor.test.ts | §155⑳ 거주주택 특례 + 배율 초과 부수토지 | AssertionError: expected 19049999 to be 15528333 // Object.is equality
+L07 s1 hits 492 ran 25 mk OK tests 495 fail 0 err 0 SURVIVED
+L08 s1 hits 487 ran 25 mk OK tests 74 fail 1 err 0 KILLED
+    tax-engine/transfer/surcharge-relief-2027.anchor.test.ts | S-1 2027-01-01 2주택 완화 대상 → 197935000 | AssertionError: expected 19793500 to be 27256000 // Object.is equality
+Z01 s1 hits 290 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Z02 s1 hits 290 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Z03 s1 hits 290 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Z04 s1 hits 290 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Z05 s1 hits 290 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Z06 s1 hits 290 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Z07 s1 hits 290 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Z08 s1 hits 290 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Z09 s1 hits 290 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Z10 s1 hits 290 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Z11 s1 hits 290 ran 25 mk OK tests 370 fail 0 err 0 SURVIVED
+Z12 s1 hits 275 ran 25 mk OK tests 415 fail 0 err 0 SURVIVED
+Z13 s1 hits 266 ran 25 mk OK tests 148 fail 1 err 0 KILLED
+    calc/multi-house-surcharge-judgment-route.anchor.test.ts | [MH-G1] 다목 — ④ 실림 · suspended · 기한 2026-08-03 | AssertionError: expected undefined to be truthy
+Z14 s1 hits 266 ran 25 mk OK tests 513 fail 0 err 0 SURVIVED
+Z15 s1 hits 41 ran 25 mk OK tests 461 fail 0 err 0 SURVIVED

@@ -146,12 +146,12 @@ export interface InheritanceDeductionInput {
    */
   spouseLegalShareOverride?: number;
   // ===== Phase D §24 분자 보정 (orchestrator → calcInheritanceDeductions 전달) =====
-  /** 상속인 외 자에게 유증한 금액 (§24 분자 차감 — 1호) */
+  /** 상속인 외 자가 유증받은 재산의 과세가액 상당액 (§24 1호·§19① B). 미입력 = 협의분할에서 자동 계산(section24-bequest.ts) */
   legateeAmountNonHeir?: number;
   /**
    * §24 2호 — 선순위 상속인의 상속포기로 다음 순위 상속인이 상속받은 재산 가액 (§24 분자 차감).
-   * 대습상속(§27 단서 — 선순위 사망·결격으로 그 직계비속이 대신 상속)은 상속포기가 아니므로 대상 아님 →
-   * 자동도출 금지, 명시 입력. 미입력=0(현행 보존). (H-19)
+   * 대습상속(§27 단서 — 선순위 사망·결격으로 그 직계비속이 대신 상속)은 상속포기가 아니므로 대상 아님.
+   * 미입력 = 상속포기로 표시한 카드가 있을 때만 자동 계산(`nextRankHeirIds`), 없으면 0. (H-19)
    */
   heirWaiverAmount?: number;
   /** 증여재산공제 합계 (§24 분자 보정용) */

@@ -18,6 +18,7 @@ import { HeirAssessmentCard } from "./HeirAssessmentCard";
 
 export interface FarmingHeirQualificationSectionProps {
   farming: FarmingInheritanceInput;
+  /** 상속인만 (수유자·뒤 순위 친족 제외) */
   heirs: Heir[];
   /** 상속개시일 — §16⑭2호(2026.2.27 신설) 게이팅용 */
   deathDate?: string;
@@ -30,6 +31,8 @@ export function FarmingHeirQualificationSection({
   deathDate,
   onUpdate: update,
 }: FarmingHeirQualificationSectionProps) {
+  /** 화면에 토글이 있는 자격자만 — 옛 이력에 남은 수유자 id는 계산에서 빠지므로(§16③ 상속인) 0명 안내도 이 목록으로 정한다 */
+  const visibleQualifiedIds = farming.qualifiedHeirIds?.filter((id) => heirs.some((h) => h.id === id));
   // 상속인을 지워 1명만 남아도 지정이 남아 있으면 보인다 — 숨기면 「자격자 0명」을 되돌릴 길이 없다
   const showAssessments = heirs.length > 1 || (heirs.length > 0 && farming.heirAssessments !== undefined);
   const showQualified = heirs.length > 1 || (heirs.length > 0 && farming.qualifiedHeirIds !== undefined);
@@ -126,12 +129,13 @@ export function FarmingHeirQualificationSection({
               <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
                 자격자 직접 조정 — §16⑤ 본문
               </p>
-              {farming.qualifiedHeirIds?.length === 0 ? (
+              {visibleQualifiedIds?.length === 0 ? (
                 <ZeroQualifiedNotice restore="자동 도출 결과로" />
               ) : (
                 <p className="text-micro text-violet-700 dark:text-violet-300">
                   미선택 시 위 자동 도출 결과를 적용합니다. 직접 선택하면 자동 판정을 무시하고
-                  명시 지정한 자격자 기준으로 영농상속재산가액이 산정됩니다.
+                  명시 지정한 자격자 기준으로 영농상속재산가액이 산정됩니다. 협의분할을 입력하지 않은 자산은
+                  자격자의 법정상속분만 합산합니다.
                 </p>
               )}
             </>
@@ -145,12 +149,13 @@ export function FarmingHeirQualificationSection({
                   0명이라 영농상속재산가액이 0이 된다(`resolveEffectiveQualifiedHeirIds`가
                   빈 배열을 그대로 돌려준다). 고정 문구로 전자만 설명하면 후자 상태에서
                   화면이 계산과 반대되는 규칙을 안내하게 된다. */}
-              {farming.qualifiedHeirIds?.length === 0 ? (
+              {visibleQualifiedIds?.length === 0 ? (
                 <ZeroQualifiedNotice restore="전체 합산으로" />
               ) : (
                 <p className="text-micro text-violet-700 dark:text-violet-300">
                   미체크 시 전체 상속인이 자격 충족된 것으로 간주 (전체 영농자산 합산). 1명 이상 체크하면
-                  해당 상속인 분배분만 영농상속재산가액에 합산됩니다.
+                  해당 상속인 분배분만 영농상속재산가액에 합산되고, 협의분할을 입력하지 않은 자산은 그
+                  상속인의 법정상속분만 합산됩니다.
                 </p>
               )}
             </>
@@ -168,7 +173,7 @@ export function FarmingHeirQualificationSection({
                 description={`관계: ${h.relation}`}
                 checked={checked}
                 onCheckedChange={(v) => {
-                  const current = farming.qualifiedHeirIds ?? [];
+                  const current = visibleQualifiedIds ?? [];
                   const next = v
                     ? [...current, h.id]
                     : current.filter((id) => id !== h.id);

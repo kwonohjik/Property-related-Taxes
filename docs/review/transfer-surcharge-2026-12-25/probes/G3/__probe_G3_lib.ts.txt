@@ -1,0 +1,67 @@
+import fs from "node:fs";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { vi } from "vitest";
+import { runMulti, runSingle, postMulti } from "./calc/_helpers/single-multi-route-parity";
+import { callMultiTransferTaxAPI } from "@/lib/calc/multi-transfer-tax-api";
+import { validateMultiSettings, notReadyPropertiesMessage } from "@/lib/calc/multi-transfer-tax-validate";
+import { multiRosterNotices } from "@/lib/calc/multi-roster-parity";
+import { validateStep } from "@/lib/calc/transfer-tax-validate";
+export const GANGNAM = "1168010100";
+export const JIBANG = "4711010100";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const OUT = "<scratchpad>/g3/";
+export const row = (id: string, acq: string, over: any = {}) => ({ id, region: "capital", regionCode: GANGNAM, acquisitionDate: acq, officialPrice: "900000000", isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, acquisitionOrigin: "general", addressJibun: `주소 ${id}`, ...over });
+export const right = (id: string, acq: string, over: any = {}) => ({ id, type: "presale_right", acquisitionDate: acq, region: "capital", regionCode: GANGNAM, ...over });
+export function mk(id: string, acq: string, td: string, sale: string, cost: string, houses: any[], over: any = {}, asset: any = {}): any {
+  const f: any = createDefaultTransferFormData();
+  Object.assign(f, { transferDate: td, isOneHousehold: true, contractTotalPrice: sale, householdNoPresaleRightsConfirmed: true, householdNoOtherHousesConfirmed: houses.length === 0, residencePeriodMonths: "0", houses, householdHousingCount: String(houses.length + 1), isRegulatedArea: true, wasRegulatedAtAcquisition: false, ...over });
+  Object.assign(f.assets[0], { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, actualSalePrice: sale, fixedAcquisitionPrice: cost, addressJibun: `주소 ${id}`, regionCode: GANGNAM, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...asset });
+  return f;
+}
+export function land(id: string, acq: string, td: string, sale: string, cost: string, over: any = {}, asset: any = {}): any {
+  return mk(id, acq, td, sale, cost, [], over, { assetKind: "land", ...asset });
+}
+export function addAsset(f: any, a: any) {
+  const d = makeDefaultAsset(f.assets.length + 1);
+  f.assets.push({ ...d, assetKind: "housing", acquisitionCause: "purchase", regionCode: GANGNAM, residenceInputMode: "direct", residencePeriods: [], ...a });
+  f.contractTotalPrice = String(f.assets.reduce((s: number, x: any) => s + Number(x.actualSalePrice), 0));
+  f.bundledSaleMode = "actual";
+  return f;
+}
+export const settings = (forms: any[], over: any = {}): any => ({ taxYear: Number(forms[0].transferDate.slice(0, 4)), annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER", properties: forms.map((form, i) => ({ propertyId: `p${i + 1}`, propertyLabel: `건${i + 1}`, form, completionPercent: 100 })), ...over });
+export function multiGate(forms: any[], over: any = {}) {
+  const s = settings(forms, over);
+  return { notReady: notReadyPropertiesMessage(s.properties), block: validateMultiSettings(s), notices: multiRosterNotices(s.properties).map((n: any) => n.message) };
+}
+export function singleGate(f: any) { for (let i = 0; i <= 2; i++) { const m = validateStep(i, f); if (m) return m; } return null; }
+export function log(file: string, s: any) { fs.appendFileSync(OUT + file, (typeof s === "string" ? s : JSON.stringify(s, null, 1)) + "\n"); }
+export function reset(file: string) { fs.writeFileSync(OUT + file, ""); }
+const g = (x: any) => ({ clause: x.rateClause ?? x.group ?? x.key, label: x.label ?? x.groupLabel, base: x.groupTaxBase ?? x.taxBase, rate: x.groupRate ?? x.appliedRate, tax: x.groupCalculatedTax ?? x.tax });
+export function sum(d: any) {
+  if (!d) return d;
+  return {
+    calculatedTax: d.calculatedTax, byGroups: d.calculatedTaxByGroups, byGeneral: d.calculatedTaxByGeneral, compared: d.comparedTaxApplied, reduction: d.reductionAmount, determined: d.determinedTax, local: d.localIncomeTax, rural: d.ruralSurtax, total: d.totalTax, taxBase: d.taxBase, basic: d.basicDeduction,
+    groups: (d.groupTaxes ?? []).map((x: any) => g(x)),
+    props: (d.properties ?? []).map((p: any) => ({ id: p.propertyId, group: p.rateGroup, inc: p.income, base: p.taxBaseShare, rate: p.appliedRate, sur: p.surchargeRate, relief: p.surchargeReliefRate, loss: p.lossOffsetFromSameGroup || p.lossOffsetFromOtherGroup ? [p.lossOffsetFromSameGroup, p.lossOffsetFromOtherGroup] : undefined, basic: p.allocatedBasicDeduction, red: p.reductionAmount, exempt: p.isExempt || undefined, mh: p.multiHouseSurchargeDetail ? { n: p.multiHouseSurchargeDetail.effectiveHouseCount, t: p.multiHouseSurchargeDetail.surchargeType, app: p.multiHouseSurchargeDetail.surchargeApplicable, ex: (p.multiHouseSurchargeDetail.exclusionReasons ?? []).map((e: any) => e.type ?? e) } : undefined })),
+    ref: d.surchargeReliefReference,
+    warnings: d.warnings,
+  };
+}
+export async function multiBody(forms: any[], over: any = {}): Promise<any> {
+  const s = settings(forms, over);
+  let body: any;
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return { ok: true, json: async () => ({ data: {} }) } as Response; }));
+  try { await callMultiTransferTaxAPI(s, s.properties); } catch { /* 본문만 */ } finally { vi.unstubAllGlobals(); }
+  return body;
+}
+export async function multi(forms: any[], over: any = {}) {
+  const m: any = await postMulti(await multiBody(forms, over));
+  return { status: m.status, err: m.status !== 200 ? m.json : undefined, data: m.json?.data };
+}
+export { runSingle, runMulti };
+export function cs(d: any, w = false): string {
+  if (!d) return "no data";
+  const p = (d.properties ?? []).map((x: any) => `${x.propertyId}[${x.rateGroup} inc=${x.income} base=${x.taxBaseShare} r=${x.appliedRate} s=${x.surchargeRate ?? "-"}${x.surchargeReliefRate !== undefined ? ` rel=${x.surchargeReliefRate}` : ""} bd=${x.allocatedBasicDeduction}${x.isExempt ? " EXEMPT" : ""}${x.reductionAmount ? ` red=${x.reductionAmount}` : ""}${x.lossOffsetFromSameGroup || x.lossOffsetFromOtherGroup ? ` loss=${x.lossOffsetFromSameGroup}/${x.lossOffsetFromOtherGroup}` : ""}${x.multiHouseSurchargeDetail ? ` mh=${x.multiHouseSurchargeDetail.effectiveHouseCount}/${x.multiHouseSurchargeDetail.surchargeType}/${x.multiHouseSurchargeDetail.surchargeApplicable}/${(x.multiHouseSurchargeDetail.exclusionReasons ?? []).map((e: any) => e.type ?? e).join("+")}` : ""}]`).join("\n    ");
+  return `calc=${d.calculatedTax} (2호=${d.calculatedTaxByGroups} 1호=${d.calculatedTaxByGeneral} ${d.comparedTaxApplied}) red=${d.reductionAmount} det=${d.determinedTax} loc=${d.localIncomeTax} rur=${d.ruralSurtax} total=${d.totalTax}${d.surchargeReliefReference ? ` REF=${JSON.stringify(d.surchargeReliefReference)}` : ""}\n    ${p}${w ? "\n    W: " + (d.warnings ?? []).map((x: string) => x.slice(0, 260)).join("\n    W: ") : ""}`;
+}

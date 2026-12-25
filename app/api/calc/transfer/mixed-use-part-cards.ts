@@ -68,6 +68,7 @@ import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { toAreaMicro } from "@/lib/tax-engine/area-limit";
 import { mixedUsageConversionOf } from "@/lib/tax-engine/transfer-amendment-2027";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import { RENTAL_97_LTHD_IDS } from "@/lib/tax-engine/transfer-reductions/rental-97-router";
 
 /** 상가분이 주택에서 갈라진 카드(land·building)에서 그 종류에 허용되지 않는 감면을 뺀다. 주택 카드·모르는 종류는 그대로. */
 function reductionsForCommercialCard(
@@ -115,6 +116,7 @@ export function buildMixedUsePartCards(
   const r = calcMixedUseTransferTax(partTransferPrice, transferDate, mixedAsset, rates);
   if (r.burdenedGift) onBgDetail?.(r.burdenedGift);
   if (r.nonBusinessLandPart) onNblDeemNotices?.(mixedNblDeemNotices(mixedAsset, transferDate));
+  if (r.lthdSpecialNotices) onNblDeemNotices?.(r.lthdSpecialNotices); // 조특법 §97의3·§97의4·§98의2 주택분 장특 특례 고지 — 같은 sink(자산명 접두)
   if (r.rentalResidenceNotices) onRentalNotices?.(r.rentalResidenceNotices);
   /**
    * 2022.1.1. 전 양도는 엔진이 전부 0인 거부 결과를 낸다. 단건은 그 결과를 그대로 보여 주지만 여기서는 0인 파트 카드가 합산에 섞여
@@ -512,6 +514,24 @@ export function buildMixedUsePartCards(
     giftHouseholdHoldingStart(c.giftHouseholdBasis) !== undefined
       ? { exemptionHoldingStartDate: c.acquisitionDate }
       : {};
+  /**
+   * 조특법 §97의3·§97의4 — 특례는 주택부분(주택 토지·건물 카드)에만 붙는다. 판정은 겸용 엔진이 주택 단위로 이미 했으므로(`rental97LthdDetail`)
+   * 카드에는 그 두 취득일과 채택 결과를 싣는다. 겸용 엔진이 판정하지 않았으면(§155⑳ 거주주택 등) 카드에서도 뺀다. §154③ 본문으로 주택 카드가 된 상가 카드는 대상이 아니다.
+   */
+  const rental97 = r.total.reductionDetails?.rental97LthdDetail;
+  const rental97Card = (c: TransferTaxItemInput, isHousePart: boolean): Partial<TransferTaxItemInput> => {
+    if (isHousePart && rental97) {
+      const c97 = rental97 as { specialApplied?: boolean; deductionWithSpecial?: number; deductionWithoutSpecial?: number };
+      const comparison =
+        c97.specialApplied !== undefined && c97.deductionWithSpecial !== undefined && c97.deductionWithoutSpecial !== undefined
+          ? { specialApplied: c97.specialApplied, deductionWithSpecial: c97.deductionWithSpecial, deductionWithoutSpecial: c97.deductionWithoutSpecial }
+          : undefined;
+      return { rental97HouseUnit: { buildingAcquisitionDate: bldAcqDate, landAcquisitionDate: landAcqDate, ...(comparison ? { comparison } : {}) } };
+    }
+    // §98의2도 주택부분에만 붙는다 — 주택 카드가 된 상가 카드에서 뺀다. 주택 카드는 일반 엔진이 스스로 판정한다(파트별 공제라 주택 단위 값이 필요 없다).
+    const drop = (type: string) => RENTAL_97_LTHD_IDS.has(type) || (!isHousePart && type === "unsold_98_2");
+    return c.reductions?.some((x) => drop(x.type)) ? { reductions: c.reductions.filter((x) => !drop(x.type)) } : {};
+  };
   return cards.map((c) => {
     if (c.propertyType !== "housing") return c;
     /**
@@ -519,11 +539,11 @@ export function buildMixedUsePartCards(
      * 비과세 판정 때문에 주택 카드로 싣지만 세율은 상가 토지·건물 그대로(단건 겸용 `rateParts`의 `commercial_land`·`commercial_building`).
      * 종전엔 나중에 취득한 상가 토지(보유 2년 미만 — 비과세 제외)가 주택 단기세율(1년 미만 70%)을 받았다(정답 50%).
      */
-    if (isCommercialCard(c)) return { ...c, nonHousingForRate: true, ...laterLandOwnStart(c) };
+    if (isCommercialCard(c)) return { ...c, nonHousingForRate: true, ...rental97Card(c, false), ...laterLandOwnStart(c) };
     const laterStart =
       c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingLand}#`) && buildingStart > resolveBaseHoldingStartDate(c);
     const exemptionStart = laterStart ? { exemptionHoldingStartDate: buildingStart } : {};
-    return { ...c, ...rateBasis, ...exemptionStart, ...laterLandOwnStart(c) };
+    return { ...c, ...rateBasis, ...rental97Card(c, true), ...exemptionStart, ...laterLandOwnStart(c) };
   });
 }
 

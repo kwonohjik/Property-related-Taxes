@@ -25,6 +25,7 @@ import { NECESSARY_EXPENSE } from "@/lib/tax-engine/legal-codes/transfer-necessa
 import { capExInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
 import { incidentalCostInAcquisitionColumnOfProperty } from "./exempt-gross-gain";
 import { splitAcqFormulaText } from "./split-acq-text";
+import { parcelAcqFormulaText } from "./parcel-acq-text";
 import { splitAcqModeLabel } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildBgAcquisitionFormula, bgOwnerSplitPerAssetFormulas } from "./DetailedStatementBgFormulas";
 import { bgAssetRowFormulas } from "./DetailedStatementBgFormulas";
@@ -355,6 +356,9 @@ function buildGbAcquisitionFormulaCore(
   if (ownerSplitFormulas) return ownerSplitFormulas.acquisition;
   const splitText = splitAcqFormulaText(p.splitDetail);
   if (splitText) return splitText;
+  // 다필지 토지 — 필지별 산정방식(필지 echo). 전 필지가 실거래가면 아래 종전 문구.
+  const parcelText = parcelAcqFormulaText(p.parcelDetails, p.acquisitionPrice);
+  if (parcelText) return parcelText;
 
   // 취득가액 칸으로 옮겨 얹는 자본적지출 — 실가 모드는 0(필요경비 칸에 머문다), swap·이월과세 A만 양수.
   const capExShift = capExInAcquisitionColumnOfProperty(p);

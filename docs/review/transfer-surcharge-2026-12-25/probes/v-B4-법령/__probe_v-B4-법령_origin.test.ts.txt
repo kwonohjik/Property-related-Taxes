@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { judgeCrisisAcquisitionOfHouse, crisisOriginNotice } from "@/lib/tax-engine/multi-house-surcharge-crisis-origin";
+import type { HouseInfo } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+const d = (s: string) => new Date(s);
+const base = { id: "s", region: "capital", acquisitionDate: d("2005-01-01") } as unknown as HouseInfo;
+it("probe", () => {
+  const cases: Record<string, Partial<HouseInfo>> = {
+    // N3-04 (가): 토지 2005 동일세대 상속, 준공 2011
+    "N3-04 토지출자 상속2005 준공2011": { acquisitionDate: d("2005-01-01"), isInherited: true, inheritedDate: d("2005-01-01"), decedentSameHouseholdAtInheritance: true, crisisAcquisitionDate: d("2011-06-01"), holdingPeriodStartKind: "redev_land_completion" } as Partial<HouseInfo>,
+    "N3-04 승계 상속2008 준공2011": { acquisitionDate: d("2008-08-01"), isInherited: true, inheritedDate: d("2008-08-01"), decedentSameHouseholdAtInheritance: true, crisisAcquisitionDate: d("2011-06-01"), holdingPeriodStartKind: "redev_successor_completion" } as Partial<HouseInfo>,
+    // N3-02: 주택 출자 원조합원, 종전주택 2010 동일세대 증여
+    "N3-02 원조합원주택 증여same 2010": { acquisitionDate: d("2014-06-01"), originalMemberHouseAcquisitionDate: d("2010-02-01"), giftDonorHouseholdAtGift: "same" } as Partial<HouseInfo>,
+    "대조 일반 증여same 2010": { acquisitionDate: d("2010-02-01"), giftDonorHouseholdAtGift: "same" } as Partial<HouseInfo>,
+    // N3-07: 상가 표지 + 인가일 없음 / 2008
+    "N3-07 shop 인가일없음 준공2011": { acquisitionDate: d("2011-06-01"), originalMemberNonHouse: true } as Partial<HouseInfo>,
+    "N3-07 shop 인가2008 준공2011": { acquisitionDate: d("2011-06-01"), originalMemberNonHouse: true, originalMemberApprovalDate: d("2008-05-01") } as Partial<HouseInfo>,
+  };
+  for (const [k, v] of Object.entries(cases)) {
+    const r = judgeCrisisAcquisitionOfHouse({ ...base, ...v } as HouseInfo);
+    console.log(k, JSON.stringify(r), r.bar ? "\n   notice: " + crisisOriginNotice(r.bar).slice(0, 120) : "");
+  }
+});

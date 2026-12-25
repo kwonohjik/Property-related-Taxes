@@ -180,6 +180,15 @@ export interface ParcelResult {
   sec163_9Proviso1?: ParcelSec163_9Detail;
   /** 자산 몫 공통 양도비(함께 양도의 총 양도비 등) 중 이 필지 몫 — 필지 양도비에 더해졌다(「소득세법」 §100② 후단). 0이면 없음 */
   commonTransferExpenseShare?: number;
+  /** [echo · 표시 전용] 자산 취득원인이 상속·증여면 그 원인 — 실가 필지의 취득가액은 평가액이다(영 §163⑨) */
+  acquisitionCause?: "inheritance" | "gift";
+  /**
+   * [echo · 표시 전용] `expenses` 중 자본적지출(0 포함) — 나머지가 양도비다. 자본적지출·양도비를 나누지 않은 legacy `expenses` 입력이면 없다
+   * (둘을 가를 수 없다 — 0으로 싣지 않는다).
+   */
+  capitalExpenditure?: number;
+  /** [echo · 표시 전용] §97②2호 본문이라 차감하지 않은 필지 입력 자본적지출 + 양도비(공통 양도비 몫 제외). 0이면 없다 */
+  notDeductedExpense?: number;
 }
 
 export interface MultiParcelInput {
@@ -522,6 +531,8 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
           : undefined,
       ...(sec163_9Proviso1 && { sec163_9Proviso1 }),
       ...(commonShares[i] > 0 && { commonTransferExpenseShare: commonShares[i] }),
+      ...(input.sec163_9Cause && { acquisitionCause: input.sec163_9Cause }),
+      ...parcelExpenseEcho(parcels[i], estimatedMode && !swapApplied),
     });
   }
 
@@ -565,6 +576,18 @@ function estimatedExpenses(
   // 단서 적용: 자본+양도비를 필요경비로 (개산공제 대체) · 본문: 개산공제만 인정
   if (swapEligible && directSide > acquisitionPrice + estimatedDeduction) return { expenses: directSide, swapApplied: true };
   return { expenses: estimatedDeduction, swapApplied: false };
+}
+
+/**
+ * 필요경비 구성 echo — **공통 양도비를 더하기 전 입력**에서 읽는다. `withCommonTransferExpense`는 legacy `expenses`를 자본적지출 자리로 옮기므로
+ * 더한 뒤의 필지를 읽으면 나누지 않은 금액이 「자본적지출」로 적힌다.
+ */
+function parcelExpenseEcho(parcel: ParcelInput, lumpDeduction: boolean): Pick<ParcelResult, "capitalExpenditure" | "notDeductedExpense"> {
+  const capExp = parcel.capitalExpenditure ?? 0;
+  const entered = capExp + (parcel.transferExpense ?? 0);
+  if (lumpDeduction) return entered > 0 ? { notDeductedExpense: entered } : {};
+  const hasSplit = parcel.capitalExpenditure !== undefined || parcel.transferExpense !== undefined;
+  return hasSplit || !((parcel.expenses ?? 0) > 0) ? { capitalExpenditure: capExp } : {};
 }
 
 /** 공통 양도비를 필지 안분 양도가액 비율로 나눈다 — 마지막 필지가 잔액을 흡수한다(Σ = 총액). 총액·양도가액이 0이면 모두 0. */

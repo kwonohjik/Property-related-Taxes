@@ -1,0 +1,9 @@
+probe: __probe_planF_03_usage.test.ts.txt를 그대로 다시 돌린 값(sim 전체 출력)
+off 2h | scope={"supported": true} | type=multi_house_2 applicable=True | 중과 포함 산출 582510000 총 640761000 | 중과 없음 산출 290610000 총 319671000
+off 3h | scope={"supported": true} | type=multi_house_3plus applicable=True | 중과 포함 산출 682260000 총 750486000 | 중과 없음 산출 290610000 총 319671000
+2022-10-20 2h | scope={"supported": true} | type=multi_house_2 applicable=True | 중과 포함 산출 582510000 총 640761000 | 중과 없음 산출 290610000 총 319671000
+2022-10-21 2h | scope={"supported": false, "reason": "usage_changed_before_balance"} | type=None applicable=None | 중과 포함 산출 None 총 None | 중과 없음 산출 None 총 None
+2025-02-27 2h | scope={"supported": false, "reason": "usage_changed_before_balance"} | type=None applicable=None | 중과 포함 산출 None 총 None | 중과 없음 산출 None 총 None
+2025-02-28 2h | scope={"supported": true} | type=multi_house_2 applicable=True | 중과 포함 산출 582510000 총 640761000 | 중과 없음 산출 290610000 총 319671000
+2026-06-01 2h | scope={"supported": true} | type=multi_house_2 applicable=True | 중과 포함 산출 582510000 총 640761000 | 중과 없음 산출 290610000 총 319671000
+2026-06-01 3h | scope={"supported": true} | type=multi_house_3plus applicable=True | 중과 포함 산출 682260000 총 750486000 | 중과 없음 산출 290610000 총 319671000

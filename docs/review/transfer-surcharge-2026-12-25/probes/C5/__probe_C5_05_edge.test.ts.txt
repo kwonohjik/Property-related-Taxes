@@ -1,0 +1,62 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<object>()), checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { form, run, brief, gen, ltr, log, type J } from "./__probe_C5_lib";
+const TD = "2026-12-01";
+const own = async (label: string, td: string, type: string, start: string, over: J = {}, asset: J = {}) =>
+  log(label + " :: " + brief(await run(form(td, [gen("h1"), gen("h2")], { sellingHouseExclusion: { longTermRental: ltr(type, start, over) } }, asset)), 110));
+it("가목 경계", async () => {
+  log("== 05 가목 경계 (양도 주택 자신)");
+  for (const d of ["2018-03-31", "2018-04-02", "2018-04-03"]) await own("가 등록일 " + d, TD, "A", d);
+  await own("가 신청 2018-03-30 · 등록 2018-04-03", TD, "A", "2018-03-30", { rentalRegisteredDate: "2018-04-03" });
+  await own("가 세무서 2018-04-03 · 지자체 2018-03-01", TD, "A", "2018-03-01", { businessRegistrationDate: "2018-04-03" });
+  await own("가 개시 2018-03-01 종료 2023-03-01(5년)", TD, "A", "2018-03-01", { rentalEndDate: "2023-03-01" });
+  await own("가 개시 2018-03-01 종료 2023-02-28(하루 전)", TD, "A", "2018-03-01", { rentalEndDate: "2023-02-28" });
+  await own("가 6억", TD, "A", "2017-01-01", { rentalStartOfficialPrice: "600000000" });
+  await own("가 6억+1", TD, "A", "2017-01-01", { rentalStartOfficialPrice: "600000001" });
+  await own("가 가액 0", TD, "A", "2017-01-01", { rentalStartOfficialPrice: "0" });
+  await own("가 가액 빈칸", TD, "A", "2017-01-01", { rentalStartOfficialPrice: "" });
+});
+it("마목·5%", async () => {
+  log("== 05 마목 경계");
+  await own("마 신청 2020-08-17 양도 2028-08-17 비아파트", "2028-08-17", "E", "2020-08-17");
+  await own("마 신청 2020-08-17 양도 2028-08-16 비아파트", "2028-08-16", "E", "2020-08-17");
+  await own("마 신청 2020-08-18 양도 2028-08-18 비아파트", "2028-08-18", "E", "2020-08-18");
+  await own("마 아파트 신청 2020-07-10 등록 2020-07-15 종료없음", "2028-07-20", "E", "2020-07-10", { rentalRegisteredDate: "2020-07-15", isApartment: true });
+  await own("마 아파트 신청 2020-07-11", "2028-07-20", "E", "2020-07-11", { isApartment: true });
+  await own("마 5% 미충족 · 초과계약 2019-02-11 · 등록 2018-01-01", TD, "E", "2018-01-01", { rentIncreaseUnder5Pct: false, rentIncreaseContractDate: "2019-02-11" });
+  await own("마 5% 미충족 · 초과계약 2019-02-12 · 등록 2018-01-01", TD, "E", "2018-01-01", { rentIncreaseUnder5Pct: false, rentIncreaseContractDate: "2019-02-12" });
+  await own("마 918 결격 · 증빙 없음", TD, "E", "2018-10-01", { isExcluded918Rule: true });
+  await own("마 918 결격 · 증빙 있음", TD, "E", "2018-10-01", { isExcluded918Rule: true, hasContractDepositProof: true });
+});
+it("말소", async () => {
+  log("== 05 자동말소·의무기간 후 말소");
+  await own("가 자동말소 2021-06-01(4년) 아파트", TD, "A", "2017-06-01", { isApartment: true, rentalCancelledDate: "2021-06-01", rentalCancellationReason: "auto" });
+  await own("마 자동말소 2024-06-01(8년) 아파트", TD, "E", "2016-06-01", { isApartment: true, rentalCancelledDate: "2024-06-01", rentalCancellationReason: "auto" });
+  await own("(E) 마 자동말소 2021-06-01(3년) 비아파트", TD, "E", "2018-06-01", { isApartment: false, rentalCancelledDate: "2021-06-01", rentalCancellationReason: "auto" });
+  await own("(E') 마 자동말소 등록 1년 뒤 아파트", TD, "E", "2018-06-01", { isApartment: true, rentalCancelledDate: "2019-06-01", rentalCancellationReason: "auto" });
+  await own("(E'') 가 자동말소 2020-09-01 개시 2020-08-01(1개월) 등록 2018-03-01", TD, "A", "2018-03-01", { rentalStartDate: "2020-08-01", rentalCancelledDate: "2020-09-01", rentalCancellationReason: "auto" });
+  await own("나 자동말소 2020-09-01 등록 2003-01-01 5년 이상", TD, "B", "2003-01-01", { acquisitionOfficialPrice: "200000000", isNationalSizeHousing: true, hasMinimum2Units: true, rentalCancelledDate: "2020-09-01", rentalCancellationReason: "auto" });
+  await own("가 의무기간후 말소 2024-06-01(7년)", TD, "A", "2017-06-01", { rentalCancelledDate: "2024-06-01", rentalCancellationReason: "after_duty" });
+  await own("가 의무기간후 말소 2021-12-01(4년6월 — 5년 미만)", TD, "A", "2017-06-01", { rentalCancelledDate: "2021-12-01", rentalCancellationReason: "after_duty" });
+  await own("가 말소사유 미선택", TD, "A", "2017-06-01", { rentalCancelledDate: "2024-06-01" });
+});
+it("아자목·도시형", async () => {
+  log("== 05 (I) 아·자목");
+  const H = { rentalStartOfficialPrice: "400000000" };
+  await own("아 등록 2025-06-04 양도 2031-06-04 비아파트", "2031-06-04", "H", "2025-06-04", H);
+  await own("아 등록 2025-06-03", "2031-06-04", "H", "2025-06-03", H);
+  await own("아 양도 2031-06-03(하루 전)", "2031-06-03", "H", "2025-06-04", H);
+  await own("아 4억+1", "2031-06-04", "H", "2025-06-04", { rentalStartOfficialPrice: "400000001" });
+  await own("아 아파트", "2031-06-04", "H", "2025-06-04", { ...H, isApartment: true });
+  await own("(I) 아 도시형 생활주택 아파트", "2031-06-04", "H", "2025-06-04", { ...H, isApartment: true, isUrbanLifeHousingApartment: true });
+  await own("마 도시형 아파트 2021-11-01 등록(0514 사실)", "2031-11-01", "E", "2021-11-01", { isApartment: true, isUrbanLifeHousingApartment: true });
+});
+it("라목 6) 아파트", async () => {
+  log("== 05 (F2) 라목 6) 2020.7.11. 이후 등록 아파트 — 날짜·아파트를 알지만 결격 칩은 꺼짐");
+  const D = { acquisitionOfficialPrice: "200000000", firstSaleContractDate: "2009-01-10", rentalLandArea: "100", rentalTotalFloorArea: "80", hasMinimum5UnitsInCity: true };
+  const a = { regionCode: "4711110100", addressJibun: "경상북도 포항시 남구 해도동 1" };
+  await own("라 비아파트 등록 2020-08-01", TD, "D", "2020-08-01", D, a);
+  await own("라 아파트 등록 2020-08-01 칩 off", TD, "D", "2020-08-01", { ...D, isApartment: true }, a);
+  await own("라 아파트 등록 2020-08-01 칩 on", TD, "D", "2020-08-01", { ...D, isApartment: true, isExcludedAfter20200711Apt: true }, a);
+  await own("라 강남(대조)", TD, "D", "2020-08-01", D);
+});

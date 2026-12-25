@@ -344,7 +344,8 @@ describe("함께양도가 특수 계산 경로를 삼킨다 (라우트 if-체인
     // 18종 — 2026-11-26 §95④ 후단 부분별 장특 echo(`fbLthdDetail`, transfer-fb-share E-3) — 번들 가업상속 카드에 부분별 표.
     // 19종 — 2026-12-07 12의2·구 12호 기산일 근거 echo(`multiHouseSurchargeEvaluation`, MHS2612-MS-16·MS-24 P-03-b) — 다건·일괄 카드에 기산일 줄.
     // 20종 — 같은 날 `lthdExclusionReason`(MHS2612-MS-20 P-03-c) — 재개발 토지 출자 기산일 줄의 둘째 문장이 「따로 센다」와 「장특 배제」를 가르는 사유.
-    ["평가·판정 20종", "TransferValuationDetailSource", "pickValuationDetails", 20],
+    // 21종 — 2026-12-25 다필지 필지별 내역(`parcelDetails`) — 카드가 아니라 상세명세서 취득가액·필요경비 줄이 읽는다(필지마다 산정방식을 적는다).
+    ["평가·판정 21종", "TransferValuationDetailSource", "pickValuationDetails", 21],
   ])("%s — 계약 ↔ 주입 헬퍼 동기화", async (_label, typeName, fnName, minCount) => {
     const { readFileSync } = await import("node:fs");
     const typeSrc = readFileSync("lib/tax-engine/types/transfer-result.types.ts", "utf8");

@@ -89,6 +89,20 @@ export function absorbBasicDeduction(buckets: ReducibleIncomeBucket[], basicDedu
 }
 
 /**
+ * 자산 하나의 §90① `(B − C) × E`(전체 누진 경로). 파트마다 감면율이 정해진 자산(§77의3 — 필지 · 토지·건물)은 세액 계산이 **그 감면율의 파트에 준**
+ * 기본공제를 뺀다 — 합쳐서 낮은 율부터 빼면, 높은 율에 먼저 준 순서 후보에서 과세표준과 감면이 서로 다른 순서를 쓴다.
+ */
+export function ratedReducibleOf(record: AggregateAssetRecord, basic: number, basicByKind: Partial<Record<PartKind, number>> | undefined): number {
+  const buckets = bucketsOfRecord(record);
+  const tiers = appliedPartWiseOf(record.result)?.parcels?.tiers;
+  if (!tiers || !basicByKind || Object.keys(basicByKind).length === 0) return absorbBasicDeduction(buckets, basic);
+  return buckets.reduce((s, b) => {
+    const keys = tiers.find((t) => t.rate === b.rate)?.keys ?? [];
+    return s + absorbBasicDeduction([b], keys.reduce((t, k) => t + (basicByKind[k] ?? 0), 0));
+  }, 0);
+}
+
+/**
  * F-9 — 호별 산정 입력. `aggregateByGroup`의 호 버킷 echo + 자산별 기본공제 배분.
  * §104⑤에서 「전체 누진」이 채택되면 호출측이 넘기지 않는다(Q-2 — 합산 유지).
  */

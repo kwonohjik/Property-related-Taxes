@@ -1,0 +1,14 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { jform, row, calcForm, single, out, key } from "./__probe_X1_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+it("right", async () => {
+  const o: Record<string, unknown> = {};
+  for (const [n, a, h] of [["입주권 원조합원 2채", { redevIsSuccessorMember: "no" }, [row("a")]], ["입주권 승계 2채", { redevIsSuccessorMember: "yes" }, [row("a")]], ["입주권 3채", { redevIsSuccessorMember: "no" }, [row("a"), row("b")]]] as [string, object, object[]][]) {
+    const f = jform({}, { assetKind: "right_to_move_in", redevApprovalDate: "2020-01-01", ...a }, h); const cf = calcForm(f); const s = await single(cf); const r = s.raw?.result ?? s.raw;
+    o[n] = { k: key(s), add: s.add, tax: s.tax, is: s.is, err: s.err, ltd: s.ltd, detail: r?.multiHouseSurchargeDetail && Object.keys(r.multiHouseSurchargeDetail), detailType: r?.multiHouseSurchargeDetail?.surchargeType, appl: s.ev?.surchargeApplicable, warn: s.warn, reg: s.ev?.isRegulatedAtTransfer, ltdEx: r?.lthdExclusionReason, houses: s.body?.houses?.map((q: { id: string }) => q.id) };
+  }
+  out("right", o);
+}, 60000);

@@ -1,0 +1,29 @@
+import { it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", async (o) => ({ ...(await o<typeof import("@/lib/api/rate-limit")>()), shouldBypassRateLimit: () => true }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { jform, row, calcForm, menu, single, multi, mixed, mixedForm, key, out, type J } from "./__probe_vB2r_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+import { sellingSmallNewHouseSectionVisible, collectSellingSmallHouseFactsIssues, sellingSmallNewHousePayload } from "@/lib/calc/selling-house-12ho-9ho";
+it("X1-02", async () => {
+  const L: string[] = [];
+  const DECL = { smallNewHouseDeclared: true, acquisitionPrice: "550000000", exclusiveArea: "58", completionDate: "2024-05-01", isApartment: false };
+  for (const [n, se, a] of [
+    ["선언(58㎡·5.5억·준공 2024-05-01)", DECL, {}],
+    ["미선언(대조)", {}, {}],
+    ["선언 60.5㎡(요건 밖 대조)", { ...DECL, exclusiveArea: "60.5" }, {}],
+    ["선언·칸 비움", { smallNewHouseDeclared: true }, {}],
+  ] as [string, J, J][]) {
+    const f = jform({ sellingHouseExclusion: se }, { acquisitionDate: "2024-06-10", ...a }, [row("g")]);
+    const cf = calcForm(f, {}, { fixedAcquisitionPrice: "550000000" });
+    const m = await menu(f), s = await single(cf), d = await multi(cf), x = await mixed(cf);
+    const xs = (x.body?.houses ?? [])[0];
+    const xi = await mixed(cf, {}, (b: J) => { if (se.smallNewHouseDeclared && se.exclusiveArea) Object.assign(b.houses[0], { acquisitionPrice: 550000000, exclusiveArea: parseFloat(se.exclusiveArea), completionDate: se.completionDate, isUnsoldNewHouse: undefined, isApartment: false }); });
+    const mf = mixedForm(cf); const o = { judgmentMenu: false };
+    L.push(`${n}\n  M ${key(m)} ⑧${JSON.stringify(m.ve)}\n  S ${key(s)} ⑧${JSON.stringify(s.is)}\n  D ${key(d)}\n  X ${key(x)} ⑧${JSON.stringify(x.is)} warn12=${JSON.stringify((x.warn ?? []).filter((w: string) => /12호|소형|신축/.test(w)))}\n  X(본문에 4칸 직접) ${key(xi)}\n  ④ 일반 양도행: ${JSON.stringify((s.body?.houses ?? [])[0])}\n  ④ 겸용 양도행: ${JSON.stringify(xs)}\n  겸용 폼: 섹션보임=${sellingSmallNewHouseSectionVisible(mf, o)} ⑧12=${collectSellingSmallHouseFactsIssues(mf, o).map((i) => i.field).join(",") || "없음"} ④=${JSON.stringify(sellingSmallNewHousePayload(mf.assets[0], mf.sellingHouseExclusion, mf.transferDate))} | 일반 폼: 섹션보임=${sellingSmallNewHouseSectionVisible(cf, o)} ⑧12=${collectSellingSmallHouseFactsIssues(cf, o).map((i) => i.field).join(",") || "없음"}`);
+  }
+  // 처음부터 겸용(미선언) — 칸이 열리는가
+  const f0 = jform({}, { acquisitionDate: "2024-06-10" }, [row("g")]); const mf0 = mixedForm(calcForm(f0));
+  L.push(`처음부터 겸용·미선언: 섹션보임=${sellingSmallNewHouseSectionVisible(mf0, { judgmentMenu: false })}`);
+  out("04", L.join("\n"));
+}, 240000);

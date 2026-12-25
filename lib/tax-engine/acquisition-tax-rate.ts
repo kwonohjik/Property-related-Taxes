@@ -148,6 +148,11 @@ export function getBasicRate(
   isLinearInterpolation: boolean;
   legalBasis: string;
 } {
+  // ── 입목 (§12①5호) — 매매·상속·증여·원시취득을 가르지 않는 1천분의 20. 간주취득은 아래 §15② ──
+  if (propertyType === "standing_tree" && !acquisitionCause.startsWith("deemed_")) {
+    return { rate: ACQUISITION_CONST.STANDING_TREE_RATE, isLinearInterpolation: false, legalBasis: ACQUISITION.RATE_STANDING_TREE };
+  }
+
   // ── 상속 ──
   if (acquisitionCause === "inheritance") {
     // 지방세법 §11①1: 상속으로 인한 부동산 취득 — 가. 농지 2.3% / 나. 농지 외의 것 2.8%
@@ -242,7 +247,6 @@ export function getBasicRate(
     case "mining_right":
     case "fishing_right":
     case "membership":
-    case "standing_tree":
       return { rate: 0.04, isLinearInterpolation: false, legalBasis: ACQUISITION.BASIC_RATE }; // 4%
 
     default:

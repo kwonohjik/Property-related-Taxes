@@ -240,6 +240,8 @@ export function GiftCreditChecklist({
                     // 🔴 B2 — 과소신고 전용 두 칸도 함께 비운다(화면에서 사라진 값 = 대상 밖)
                     fraudulentPortion: "",
                     corporateAdjustmentByFraud: false,
+                    // §47의4③6호는 정기신고에서만 성립한다 — 토글이 함께 사라진다
+                    paidOnTimeThenRevalued: false,
                   }
                 : {}),
             });

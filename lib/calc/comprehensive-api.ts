@@ -7,6 +7,7 @@
 
 import { parseAmount } from "@/lib/calc/number-parse";
 import { rateCountApiFields } from "./comprehensive-rate-count";
+import { residenceStatusApiValue, spouseSeparateApplies } from "./comprehensive-residence";
 import type { RegionalLowPriceMetroArea } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import type { ComprehensiveFormData } from "@/lib/stores/comprehensive-wizard-store";
@@ -256,6 +257,8 @@ export async function callComprehensiveApi(
       ...rateCountApiFields(p),
       // ⑬ T-08: 지자체 조례 재산세 감면율 (0~1). UI 입력 %(0~100) → /100 변환. 미입력·빈 문자열은 undefined
       reductionRate: p.reductionRate ? parseFloat(p.reductionRate) / 100 : undefined,
+      // ⑬ 거주 여부 (2027 귀속부터 · 개인 · 합산배제 미신청 주택만)
+      residenceStatus: residenceStatusApiValue(p, { ...transitionalCtx, isCorporate }),
       // ⑬ 공유지분율 (0~1). UI 입력 %(0~100) → /100. 미입력·빈 문자열·"100"은 undefined/1 (엔진 ??1=단독)
       ownershipRatio:
         p.ownershipRatio && parseFloat(p.ownershipRatio) !== 100
@@ -525,6 +528,8 @@ export async function callComprehensiveApi(
     isJointOwnershipSpecialCase: isCorporate
       ? false
       : (formData.isJointOwnershipSpecialCase ?? false),  // ③ normalize fallback (3중 일치)
+    isSpouseJointSeparate:
+      spouseSeparateApplies({ ...transitionalCtx, isCorporate }) && (formData.isSpouseJointSeparate ?? false) ? true : undefined,
     birthDate: isCorporate ? undefined : formData.birthDate || undefined,
     acquisitionDate: isCorporate ? undefined : formData.acquisitionDate || undefined,
     // 직전 세액 직접입력 제거(§10 분모는 종부세+재산세 합계라 재산세만으론 역산 불가).
