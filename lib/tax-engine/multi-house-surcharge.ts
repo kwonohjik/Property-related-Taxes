@@ -44,6 +44,8 @@ import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { REVERSE_DOUBLE_MERGE_NOTICE } from "./one-house/merge-deeming";
 import { INHERITED_SPECIAL_OVERLAP_NOTICE } from "./one-house/overlap-notice";
 import { INVENTORY_DEEMED_SURCHARGE_NOTICE } from "./one-house/overlap-notice";
+import { rightsOnlyThreePlusNotice } from "./multi-house-surcharge-unverified-notices";
+import { twelveHoSideHouseNotice } from "./multi-house-surcharge-unverified-notices";
 
 // ============================================================
 // 타입 정의 — 공개 타입은 ./types/multi-house-surcharge.types 로 분리
@@ -460,6 +462,9 @@ function computeMultiHouseSurcharge(
           detail: soleGeneralDetail(otherEffectiveHouses.length, countedRightCount), // MHS2612-MS-41 D-9
         },
       ];
+      // SR1225-97 — 12호로 뺀 다른 주택이 따로 있으면 확인 필요
+      const twelveHo = twelveHoSideHouseNotice({ exclusionReasons, countedRightCount, excludedHouses, sellingHouseId: input.sellingHouseId });
+      if (twelveHo) warnings.push(twelveHo);
       return {
         effectiveHouseCount,
         rawHouseCount,
@@ -625,6 +630,9 @@ function computeMultiHouseSurcharge(
     ) {
       warnings.push(INHERITED_SPECIAL_OVERLAP_NOTICE);
     }
+    // SR1225-97 — 2주택 10호(`only_general_two_house`)인데 12호로 뺀 다른 주택이 따로 있으면 확인 필요
+    const twelveHo = twelveHoSideHouseNotice({ exclusionReasons, countedRightCount, excludedHouses, sellingHouseId: input.sellingHouseId });
+    if (twelveHo) warnings.push(twelveHo);
     // SR1225-45 — 재고주택을 뺀 주택 수로 선 의제로 배제했으면 해석 미확보를 알린다(위와 같은 모양).
     if (input.deemedRestsOnInventoryExclusion === true && exclusionReasons.some((r) => r.type === input.deemedOneHouseBy155)) {
       warnings.push(INVENTORY_DEEMED_SURCHARGE_NOTICE);
@@ -656,6 +664,13 @@ function computeMultiHouseSurcharge(
   //   취득 경위(같은 세대원 증여·상속 · 2009.3.15. 이전 소유 상가 원조합원)가 막으면 세율 배제를 하지 않고 `crisisOriginBar`로 알린다(집행기준 104-0-9·10 — `multi-house-surcharge-crisis-origin.ts`).
   const crisisJudgment = sellingHouse && isRegulatedAtTransfer ? judgeCrisisAcquisitionOfHouse(sellingHouse) : undefined;
   const statutoryRateExcluded = crisisJudgment?.excluded === true;
+  // SR1225-40 — 중과가 남고 양도 주택 말고 산입한 주택 없이 권리만 있는 합 3 이상 세대(영 §167의4③4호 — 직접 해석 없음)
+  if (!statutoryRateExcluded && !isSuspended) {
+    const excludedIds = new Set(excludedHouses.map((e) => e.houseId));
+    const otherCountedHouseCount = input.houses.filter((h) => h.id !== input.sellingHouseId && !excludedIds.has(h.id)).length;
+    const rightsOnly = rightsOnlyThreePlusNotice({ countedRightCount, effectiveHouseCount, otherCountedHouseCount });
+    if (rightsOnly) warnings.push(rightsOnly);
+  }
 
   return {
     effectiveHouseCount,

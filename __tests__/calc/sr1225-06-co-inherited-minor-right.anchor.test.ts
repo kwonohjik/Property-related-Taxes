@@ -62,6 +62,11 @@ describe("SR1225-06 공동상속 소수지분 권리 — 주택 수", () => {
     expect(calc.totalTax).toBe(total);
   });
 
+  it("CI-3 SR1225-40 — 양도 주택 말고 산입한 주택 없이 권리만 2개(합 3) → §167의4③4호 확인 필요 고지", async () => {
+    const { calc } = await both({ rights: [right("a", inh(OWNER)), right("b", inh(OWNER))] });
+    expect(calc.warnings.filter((w) => w.includes("조합원입주권·분양권만 2개입니다. 소득세법 시행령 §167의4③4호"))).toHaveLength(1);
+  });
+
   it("CI-2 판정 메뉴 표 ③ — 두 권리 모두 「공동상속 소수지분」 사유로 불산입", async () => {
     const { menu } = await both({ rights: [right("a", inh(MINOR)), right("b", inh(MINOR))] });
     expect(menu.surchargeType).toBe("none");
