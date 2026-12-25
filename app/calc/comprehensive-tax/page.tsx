@@ -46,6 +46,7 @@ import { useRecordCount } from "@/components/calc/shared/save-handler-builders";
 import { SaveButton } from "@/components/calc/shared/SaveButton";
 import { SaveToast, type SaveToastMessage } from "@/components/calc/shared/SaveToast";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
+import { validateResidence } from "@/lib/calc/comprehensive-residence";
 import { getComprehensiveParams } from "@/lib/tax-engine/data/comprehensive-historical";
 import { Step1Basic } from "./Step1Basic";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
@@ -522,6 +523,12 @@ export default function ComprehensiveTaxPage() {
         setError(oneHouseError);
         return;
       }
+      // 거주 여부·부부 각자 납부 (⑧ — 2027 귀속부터. Zod superRefine과 같은 판정)
+      const residenceError = validateResidence(formData);
+      if (residenceError) {
+        setError(residenceError);
+        return;
+      }
       // §8④2~4호 의제 요건 (⑧ — 령 §4의2: 기간·지분·공시가격·소재지. Zod superRefine과 같은 판정)
       const s84Error = validateSection8para4Requirements(formData);
       if (s84Error) {
@@ -573,6 +580,13 @@ export default function ComprehensiveTaxPage() {
     const oneHouseConsistencyError = validateOneHouseConsistency(formData);
     if (oneHouseConsistencyError) {
       setError(oneHouseConsistencyError);
+      return;
+    }
+
+    // 거주 여부 재검증 (⑧ — 1단계 과세연도·각자 납부, 3단계 합산배제를 나중에 바꾼 경로 방어)
+    const residenceRecheck = validateResidence(formData);
+    if (residenceRecheck) {
+      setError(residenceRecheck);
       return;
     }
 

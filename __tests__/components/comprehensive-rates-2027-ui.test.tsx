@@ -80,7 +80,7 @@ describe("결과 — 3주택 배지의 조문", () => {
     cleanup();
     const y27 = view(2027);
     expect(y27).toContain("3주택 이상 중과세율 적용 (§9①1호나목");
-    expect(y27).toContain("아직 계산에 반영되지 않았습니다");
+    expect(y27).toContain("하한 70%로 계산했습니다");
     cleanup();
     expect(view(2028)).not.toContain("3주택 이상 중과세율 적용");
   });
