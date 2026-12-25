@@ -33,6 +33,8 @@ import { deriveLegacyPartAcqMode, isSeparateAcquisition } from "./transfer-tax-s
 import { effectivePartAcqMode } from "./transfer-tax-split-acq-mode";
 import { effectiveLandAcquisitionCause } from "./transfer-land-part-cause";
 import { effectiveLandCarryover } from "./transfer-land-part-cause";
+import { effectiveBuildingCarryoverMix } from "./transfer-land-part-cause";
+import { effectiveCarryoverDonorSplit } from "./transfer-land-part-cause";
 import { effectiveSelfOwns } from "./self-owns-scope";
 import { usesPhdGate } from "./transfer-lump-sum-base-gate";
 import { hasPre1990LandEstimation } from "./transfer-pre1990-land-gate";
@@ -120,6 +122,26 @@ function factsOf(asset: AssetForm, excessAreaM2: number, isNonPrimary: boolean, 
  */
 export function housingExcessNeedsLandSplit(asset: AssetForm, transferDate: string | undefined, isNonPrimary = false): boolean {
   return housingExcessNeedsStdInputs(factsOf(asset, housingExcessAreaOfAsset(asset, transferDate), isNonPrimary, transferDate));
+}
+
+/**
+ * 자산 전체 이월과세(§97의2)라서 배율 초과분을 나누지 못하는데, **파트별 입력(C)으로 바꾸면 나눌 수 있는** 자산인가 — ⑧이 그 토글로 보낸다.
+ * 자산 전체 이월과세는 증여자 취득가액이 한 칸이고 엔진 비교 계산(A·B)이 초과분을 분리하지 않는다. C는 파트별 취득가액을 받아 분리한다(증여자 같은 날 취득 포함).
+ * C를 쓸 수 없는 조합은 요구하지 않는다(막다른 길 금지 — 엔진이 «초과분 미분리» 고지): 함께 양도 자산이 있음(첫 자산 포함 — S2′) · 부담부증여 · 소유자 분리 · 겸용 ·
+ * 2005-04-30 전 증여(C 차단) · 증여자 취득가액 환산(증여자가 같은 날 취득했으면 C의 환산 파트가 막힌다).
+ */
+export function housingExcessNeedsCarryoverParts(asset: AssetForm, transferDate: string | undefined, bundled: boolean): boolean {
+  if (bundled || asset.acquisitionCause !== "carryover_gift") return false;
+  if (effectiveCarryoverDonorSplit(asset) || effectiveBuildingCarryoverMix(asset)) return false;
+  if (asset.carryover?.useEstimatedAcquisition === true) return false;
+  if (isBeforeHousePriceFirstDisclosure(asset.carryover?.giftRegistryDate)) return false;
+  const excess = housingExcessAreaOfAsset(asset, transferDate);
+  return housingExcessSplitApplies({
+    ...factsOf(asset, excess, false, transferDate),
+    isPurchase: true,
+    usesPhd: false,
+    acquiredBeforeLandFirstDisclosure: false,
+  });
 }
 
 /**

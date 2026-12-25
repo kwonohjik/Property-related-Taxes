@@ -65,6 +65,8 @@ export const SPLIT_CARRYOVER_FIELD_JUMP_CASES: FieldJumpCase[] = [
   { name: "c: landDirectExpenses (자산 전체 자본적지출만 입력)", field: "landDirectExpenses", step: 0, assetIndex: A, message: /^자산: 토지·건물을 나눠 계산하는 자산은 자본적지출도/, form: c({ capitalExpenditure: "5000000" }) },
   { name: "c: landTransferPrice (구분양도인데 근거 없음)", field: "landTransferPrice", step: 0, assetIndex: A, message: /^자산: 구분양도를 선택했으면/, form: c({ landTransferPrice: "", buildingTransferPrice: "", landStandardPriceAtTransfer: "", buildingStandardPriceAtTransfer: "" }) },
   { name: "c: directExpenses (보이는 이전 입력 형식 필요경비)", field: "directExpenses", step: 0, assetIndex: A, message: /^자산: 이전 입력 형식의 «직접 귀속 필요경비»/, form: c({ directExpenses: "5000000" }) },
+  // ── 자산 전체 이월과세 × 배율 초과 토지 — 파트별 입력 토글로 ──
+  { name: "c: carryoverDonorSplit (자산 전체 이월과세 + 배율 초과 토지)", field: "carryoverDonorSplit", step: 0, assetIndex: A, message: /^자산: 토지 면적이 건물 정착면적의 지역별 배율 한도를 넘습니다/, form: c({ carryoverDonorSplit: false, acquisitionArea: "1000", transferArea: "1000", buildingFootprintArea: "55", appurtenantLandZone: "non_urban" }) },
   // ── 함께 양도 자산 ──
   {
     name: "c: carryoverDonorSplit (함께 양도 자산이 있음)",
