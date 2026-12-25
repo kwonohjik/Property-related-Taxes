@@ -82,8 +82,8 @@ export {
  * 고지하고(`transfer-tax-redevelopment.ts`), `rental_97_3`·`rental_97_4`는 Step A.8b
  * (`transfer-tax-redevelopment-steps.ts`·`transfer-tax-redevelopment-lthd.ts`)가 계산한다.
  *
- * ⚠️ **겸용주택·§155⑳ 두 경로는 세액 반영을 아직 하지 않는다.** 이 집합을 보고 미반영 경고만 남긴다
- *   (`transfer-tax-mixed-use-totals.ts`·`transfer-tax-rental-housing-reductions.ts`).
+ * 겸용주택은 주택분 장특에 반영한다(`transfer-tax-mixed-use-housing-assembly.ts`).
+ * ⚠️ **§155⑳ 경로는 세액 반영을 아직 하지 않는다.** 이 집합을 보고 미반영 경고만 남긴다(`transfer-tax-rental-housing-reductions.ts`).
  *   그때까지는 **침묵을 없애는 것**이 최소 조치다.
  */
 export const LTHD_SPECIAL_REDUCTION_IDS: ReadonlyArray<string> = [

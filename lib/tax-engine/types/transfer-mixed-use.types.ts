@@ -878,6 +878,8 @@ export interface MixedUseHousingPart {
   proratedTaxableGain: number;
   /** 장기보유공제 표 (1 또는 2) */
   longTermDeductionTable: 1 | 2;
+  /** 조특법 §98의2①1호 — 표2 보유기간별 공제율로 주택분 장특을 계산했다(거주분 없음). `longTermDeductionTable`은 소득세법 판정(표1) 그대로다. */
+  lthd982Applied?: true;
   /** 장기보유공제율 */
   longTermDeductionRate: number;
   /** 장기보유공제액 */
@@ -1419,8 +1421,8 @@ export interface MixedUseGainBreakdown {
    * 서브엔진 `warnings`를 버리므로 이 값을 결과 경고로 옮긴다. 0061 문형은 판정 뒤 실제 근거로 고른다(D-72). 선언이 없으면 키가 없다.
    */
   rentalResidenceNotices?: string[];
-  /** [echo] 선택한 조특법 §97의3·§97의4 특례를 반영하지 않은 사유 — `warnings`에도 같은 문장이 있다. 함께 양도 파트 카드가 결과 경고로 옮긴다. */
-  rental97Notice?: string;
+  /** [echo] 주택분 장특 특례(조특법 §97의3·§97의4 미반영 사유 · §98의2 적용 범위) 고지 — `warnings`에도 같은 문장이 있다. 함께 양도 파트 카드가 결과 경고로 옮긴다. */
+  lthdSpecialNotices?: string[];
   /**
    * 법 §104⑦ 다주택 중과 판정 결과 — `asset.multiHouse` 미주입 시 undefined.
    * 세율(§104⑦)·장특 배제(§95②)의 단일 근거이며 결과 카드 표시에도 그대로 쓴다

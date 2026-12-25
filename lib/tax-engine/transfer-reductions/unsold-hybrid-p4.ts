@@ -45,6 +45,8 @@ export interface Unsold982LthdEcho {
   outcome: "table2_holding" | "one_house_table2_kept" | "rental97_kept";
   /** 표2 보유기간별 공제율(정수 %) — 양도일 시행본 */
   holdingRatePct: number;
+  /** 겸용주택 — 토지 공제율이 건물(`holdingRatePct`)과 다를 때만 토지 공제율(정수 %) */
+  landHoldingRatePct?: number;
   /** 표2 보유기간별 공제율로 계산한 장특 */
   holdingDeduction: number;
   /** 엔진이 실제 공제한 장특 */
@@ -66,7 +68,8 @@ export function unsold982OutcomeLabel(outcome: Unsold982LthdEcho["outcome"] | un
 
 /** STEP 4.05 결과를 반영한 §98의2 formulaSteps — 엔진이 적용한 공제율·공제액과 같은 값을 쓴다. */
 export function unsold982FormulaStepsOf(echo: Unsold982LthdEcho): UnsoldHybridResult["formulaSteps"] {
-  const rate = `표2 보유기간별 공제율 ${echo.holdingRatePct}% (양도일 시행 소득세법 §95② 표2)`;
+  const pctText = echo.landHoldingRatePct !== undefined ? `토지 ${echo.landHoldingRatePct}%·건물 ${echo.holdingRatePct}%` : `${echo.holdingRatePct}%`;
+  const rate = `표2 보유기간별 공제율 ${pctText} (양도일 시행 소득세법 §95② 표2)`;
   const tail = "+ §104①1호 기본세율 (단기세율 배제) — 감면세액은 없습니다";
   if (echo.outcome === "one_house_table2_kept") {
     return [{

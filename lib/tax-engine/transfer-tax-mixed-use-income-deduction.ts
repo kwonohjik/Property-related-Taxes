@@ -34,7 +34,7 @@
  *
  * ## 이 파일이 다루지 않는 것
  *
- * §98(세율 특칙)·§98의2(장특 특칙)·§99의2·§98의4는 «계산하지 않고 고지»한다(`computeMixedUsePostTax`).
+ * §98(세율 특칙)·§99의2·§98의4는 «계산하지 않고 고지»한다(`computeMixedUsePostTax`). §98의2(장특·세율 특칙)는 `transfer-tax-mixed-use-unsold982.ts`가 계산한다.
  */
 
 /**

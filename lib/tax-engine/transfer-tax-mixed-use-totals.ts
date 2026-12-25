@@ -577,6 +577,7 @@ export type MixedUseReductionDetails = Pick<
   | "selfFarmingReductionDetail"
   | "rental97TaxDetail"
   | "rental97LthdDetail"
+  | "unsold982Detail"
   | "newHousingReductionDetail"
   /** NH-33 — §99·§99의3 주택분 차감 상세 */
   | "new99Detail"
@@ -627,17 +628,7 @@ function computeMixedUsePostTax(
   );
   const flatRate98 = all.some((r) => r.type === "unsold_98");
   const taxCredit = all.filter((r) => !incomeDeductionIds.has(r.type));
-  /**
-   * **LTHD 계열 특례** (CB-02·D5-05) — §97의3①·§97의4①·§98의2①1호는 감면세액이 아니라 장기보유특별공제율을 바꾸는 조문이라
-   * `calcReductions`에서 계산되지 않는다. §97의3·§97의4는 주택분 장특에 이미 반영했다(`transfer-tax-mixed-use-rental97.ts`).
-   * §98의2는 겸용에서 계산하지 않으므로 고지한다.
-   */
-  if (all.some((r) => r.type === "unsold_98_2") && input.warnings) {
-    input.warnings.push(
-      "선택하신 감면 1건(장기보유특별공제 특례 — 조특법 §98의2①1호)은 이 계산에 반영되지 않았습니다 — 겸용주택은 주택부분(부수토지 포함)에만 " +
-        "특례를 적용하는데(재산세과-1174), 이 조문의 주택분 계산은 아직 하지 않습니다(확인 필요).",
-    );
-  }
+  // LTHD 계열(§97의3·§97의4·§98의2)은 주택분 장특에 이미 반영했다(`transfer-tax-mixed-use-housing-assembly.ts`) — 감면세액이 없어 여기서 할 일이 없다.
   if (flatRate98 && input.warnings) {
     input.warnings.push(
       "선택하신 조특법 §98(미분양 국민주택 — 세율 100분의 20 특례)은 겸용주택 계산에 반영되지 않았습니다. " +
