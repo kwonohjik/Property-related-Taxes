@@ -132,7 +132,7 @@ export function redevSec166LumpRateLabel(v: { lumpDeduction: number; lumpDeducti
 export function redevPreApprovalExpensesUnused(asset: RedevPreApprovalAcqModeFields, isFractionalSplit?: boolean): boolean {
   if (asset.redevIsSuccessorMember === "yes" || asset.isSuccessorRightToMoveIn === true) return false;
   // 이월과세 ② 환산 ON — 실비를 쓰는지는 A·B 채택이 정한다(아래 술어). 칸을 숨기면 B에서 숨은 값이 공제되고 넣을 칸이 없다.
-  if (redevPreApprovalExpensesScenarioDependent(asset)) return false;
+  if (redevPreApprovalExpensesScenarioDependent(asset, isFractionalSplit)) return false;
   if (asset.transferType !== "burdened_gift") {
     return (asset.assetKind === "redevelopment_apt" || asset.assetKind === "right_to_move_in") && redevPreApprovalAcqMode(asset, isFractionalSplit) === "estimated";
   }
@@ -153,7 +153,19 @@ export function redevPreApprovalExpensesUnused(asset: RedevPreApprovalAcqModeFie
  * 채택은 두 시나리오 세액을 비교한 뒤에야 정해지므로(「소득세법」 §97의2②3호) 칸을 보이고 두 경우를 안내한다(③ 칸 · ④ 보라 안내 · 사이드바 계산 전 「계산 후 표시」).
  * 계획서 `docs/02-design/features/redev-carryover-est-pre-approval-expense.plan.md` Q-1 a · Q-2 a.
  */
-export function redevPreApprovalExpensesScenarioDependent(asset: RedevPreApprovalAcqModeFields): boolean {
+export function redevPreApprovalExpensesScenarioDependent(asset: RedevPreApprovalAcqModeFields, isFractionalSplit?: boolean): boolean {
+  // 부담부증여 × 원조합원 완공 아파트 × 시가 평가 환산(K-5) — B는 양도인 증여일 평가액(영 §163⑨)이라 실비를 공제한다. 담보 승이면 기준시가로 강제되어 개산공제뿐이다.
+  //   계획서 `docs/00-pm/bg-redev-statement-label.plan.md` §5.1 (Q-1 a).
+  if (asset.transferType === "burdened_gift")
+    return (
+      asset.acquisitionCause === "carryover_gift" &&
+      asset.assetKind === "redevelopment_apt" &&
+      asset.redevSubject !== "right" &&
+      asset.redevIsSuccessorMember !== "yes" &&
+      asset.bgValuationMode === "sangjeungbeop_market" &&
+      asset.bgAcquisitionMethod === "converted" &&
+      !bgCollateralForcesStdAcq(asset as AssetForm, isFractionalSplit)
+    );
   return isRedevCarryoverDonorBasis(asset as AssetForm) && asset.carryover?.useEstimatedAcquisition === true;
 }
 
@@ -161,3 +173,9 @@ export function redevPreApprovalExpensesScenarioDependent(asset: RedevPreApprova
 export const REDEV_PRE_APPROVAL_SCENARIO_DEPENDENT_NOTE =
   "「인가전 분 필요경비」는 이월과세를 적용하지 않는 계산(수증자 기준 — 증여 당시 평가액)이 채택될 때만 공제되고, " +
   `증여자 기준 환산이 채택되면 개산공제(${TRANSFER.CARRYOVER_ESTIMATED_LUMP_DED})를 적용해 쓰이지 않습니다(${TRANSFER.CARRYOVER_COMPARISON} · ${REDEVELOPMENT.GAIN_BASE}).`;
+
+/** 부담부증여는 B의 취득가액이 「증여일 평가액 × 채무비율」이고 실비도 채무비율만큼 공제한다. */
+export function redevPreApprovalScenarioNote(asset: RedevPreApprovalAcqModeFields): string {
+  if (asset.transferType !== "burdened_gift") return REDEV_PRE_APPROVAL_SCENARIO_DEPENDENT_NOTE;
+  return REDEV_PRE_APPROVAL_SCENARIO_DEPENDENT_NOTE.replace("증여 당시 평가액)이 채택될 때만 공제되고", "증여 당시 평가액 × 채무비율)이 채택될 때만 채무비율만큼 공제되고");
+}
