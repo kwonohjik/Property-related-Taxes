@@ -472,6 +472,8 @@ export interface RentalLthdEffect {
    * 결과 카드가 「확인 필요」를 적는다(정면 해석례 없음).
    */
   splitProrationAssumed?: boolean;
+  /** [echo] 겸용주택의 주택부분(부수토지 포함)에만 적용했다 — 겸용주택을 직접 다룬 해석례가 없어 결과 카드가 「확인 필요」를 적는다. */
+  mixedUseHousingOnly?: true;
 }
 
 export interface Rental97SplitPartEcho {

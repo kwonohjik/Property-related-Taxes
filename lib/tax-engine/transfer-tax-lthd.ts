@@ -657,15 +657,21 @@ export function calcLongTermHoldingDeduction(
   // L-2': 장기임대 §97의3 (장특 70% 대체 — 일반 공제액과 비교해 큰 쪽) / §97의4 (추가율 가산)
   // reductions[]의 rental_97_3/rental_97_4 본 필드 항목을 평가. 임대분 안분은 조특령 §97의3⑤.
   // 적용 leaf: `transfer-tax-lthd-rental97.ts` (PR-B #1 — 조특법 §97의3③ 신청 선택)
+  // 겸용주택 파트 카드는 취득일이 파트 하나뿐이라 주택(토지·건물) 단위 취득일을 받아 단독 양도 겸용 엔진과 같은 비율·채택 여부를 쓴다.
+  const houseUnit = input.rental97HouseUnit;
   const rental97Eval = evaluateRental97Lthd(input.reductions, {
     transferDate: input.transferDate,
-    acquisitionDate: input.acquisitionDate,
+    acquisitionDate: houseUnit?.buildingAcquisitionDate ?? input.acquisitionDate,
+    landAcquisitionDate: houseUnit?.landAcquisitionDate,
     // PR-B — 대통령령 제29241호 부칙 §2②2호(2018.9.13. 이전 매매계약·계약금) 판정 축. 세액감면 경로(`calcReductions`)와 같은 자산 매매계약일.
     contractDate: input.assetContractDate,
     stdPriceAtAcquisition: input.standardPriceAtAcquisition,
     stdPriceAtTransfer: input.standardPriceAtTransfer,
   });
-  const rental97 = applyRental97Lthd({ rental97Eval, taxableGain, rate, useTable2 });
+  const rental97 = applyRental97Lthd({
+    rental97Eval: houseUnit && rental97Eval?.isEligible && rental97Eval.effectCategory !== "tax_amount" ? { ...rental97Eval, mixedUseHousingOnly: true } : rental97Eval,
+    taxableGain, rate, useTable2, specialAppliedByHouse: houseUnit?.specialApplied,
+  });
   if (rental97.kind === "applied") {
     return {
       deduction: rental97.deduction,

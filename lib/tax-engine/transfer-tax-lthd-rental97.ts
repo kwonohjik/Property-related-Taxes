@@ -57,6 +57,8 @@ export function applyRental97Lthd(args: {
   rate: number;
   /** §95② 단서(표2) 적용 여부 — §97의4① 단서 판정용 */
   useTable2: boolean;
+  /** §97의3 채택 여부를 주택 단위로 이미 정했으면 그 결과(겸용주택 토지·건물 파트 — 신청은 주택 단위다). 없으면 이 금액으로 비교한다. */
+  specialAppliedByHouse?: boolean;
 }): Rental97LthdOutcome {
   const { rental97Eval, taxableGain, rate, useTable2 } = args;
 
@@ -76,7 +78,7 @@ export function applyRental97Lthd(args: {
       applyLthdRate(rentalGain, rental97Eval.overrideRate) + applyLthdRate(nonRentalGain, rate);
     // 미적용 공제액 — 호출자 폴스루(`calcLongTermHoldingDeduction` 끝)와 같은 식
     const deductionWithoutSpecial = rate > 0 ? applyLthdRate(positiveGain, rate) : 0;
-    const specialApplied = shouldApplyRental973Special(deductionWithSpecial, deductionWithoutSpecial);
+    const specialApplied = args.specialAppliedByHouse ?? shouldApplyRental973Special(deductionWithSpecial, deductionWithoutSpecial);
 
     // [echo] 결과 카드 산식·비교 표시용 — 계산에는 관여하지 않는다(위 값 그대로 실어 보낸다)
     const echo = {

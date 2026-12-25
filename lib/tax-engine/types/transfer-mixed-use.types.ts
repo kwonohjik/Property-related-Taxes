@@ -955,6 +955,10 @@ export interface MixedPartLthdEcho {
    * 상세명세서·신고서가 이 값을 읽는다(자산 단위 연수를 두 파트에 찍지 않는다). 이 필드 추가 전 결과에는 없다 — 자산 단위 연수로 되돌아간다.
    */
   residenceYears?: number;
+  /**
+   * 조특법 §97의3·§97의4를 이 파트에 적용한 내역 — 주택분만. `SplitPartResult.rental97Lthd`와 같은 정의(`longTermRate`는 일반 공제율이다).
+   */
+  rental97Lthd?: SplitPartResult["rental97Lthd"];
 }
 export interface MixedPartLthd {
   land: MixedPartLthdEcho;

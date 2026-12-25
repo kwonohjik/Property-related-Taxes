@@ -294,6 +294,12 @@ export function Rental97DetailCard({ detail, effectLabel, calculatedTax, aggrega
             )}
           </div>
         )}
+        {lthdEffect.mixedUseHousingOnly && (
+          <p className="text-micro text-violet-700 dark:text-violet-400" data-testid="rental97-mixed-housing-only">
+            ※ 겸용주택은 주택부분과 그 부수토지에만 특례를 적용하고 상가부분과 배율 초과 토지에는 적용하지 않았습니다 — 다른 주택 특례의 회신(재산세과-1174 ·
+            법령해석과-103)과 같은 방식입니다. 겸용주택에 이 조문을 적용한 해석례는 찾지 못해 확인이 필요합니다.
+          </p>
+        )}
         {lthdEffect.splitProrationAssumed && (
           <p className="text-micro text-violet-700 dark:text-violet-400" data-testid="rental97-split-proration-assumed">
             ※ 토지와 건물의 취득일이 달라, 안분의 취득일 기준시가를 각 취득일 기준시가의 합계로 보고 하나의 비율을 두 파트에 적용했습니다 — 이 방법을 정한

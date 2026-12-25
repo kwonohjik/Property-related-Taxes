@@ -20,6 +20,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-helpers";
 import { mixedPartLthdRates } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import type { MixedPartLthdEcho } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildLthdFallbackFormulas } from "./DetailedStatementLthdFormulas";
@@ -349,13 +350,23 @@ export function setLongTermDeductionItems(
       const ground = app
         ? ` (토지분: ${app.basis.source === "circular" ? "소득세법 기본통칙 95-0…1" : "과세관청 해석 재산세과-4375(2008.12.24.)"} — 표1 ${pct(app.table1Rate)}와 표2 ${pct(app.table2Rate)} 중 큰 공제율)`
         : "";
-      const partBasis = landT2 === hT2 ? hBasis : "소득세법 §95② 표1·표2";
+      const r97 = hp.land.rental97Lthd ?? hp.building.rental97Lthd;
+      const partBasis =
+        (landT2 === hT2 ? hBasis : "소득세법 §95② 표1·표2") +
+        (r97 ? ` · ${r97.kind === "special" ? TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3 : TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4}①` : "");
+      // 조특법 §97의3·§97의4를 적용한 파트는 율이 둘(임대분·그 밖)이거나 가산율이라 한 율로 적지 않는다.
+      const partFormula = (e: MixedPartLthdEcho, br: string) =>
+        e.rental97Lthd ? `${mixedPartLthdExpr(e)} [일반 공제율 ${br}]` : `${amt(e.taxableGain)} × ${br} = ${amt(e.longTermDeduction)}`;
+      const holdText = (e: MixedPartLthdEcho) =>
+        e.rental97Lthd ? `${amt(e.holdingDeductionAmount)}(특례 공제 포함)` : `보유 ${pct(e.holdingDeductionRate)} ${amt(e.holdingDeductionAmount)}`;
+      const resText = (e: MixedPartLthdEcho) =>
+        `${e.rental97Lthd?.kind === "special" ? "그 밖의 양도차익 × " : ""}거주 ${pct(e.residenceDeductionRate)} ${amt(e.residenceDeductionAmount)}`;
       items.set("ltHousingPart", {
         label: " 주택분 장특",
         value: h.longTermDeductionAmount,
         formula:
-          `토지분 ${amt(hp.land.taxableGain)} × ${landBracket} = ${amt(hp.land.longTermDeduction)}` +
-          ` + 건물분 ${amt(hp.building.taxableGain)} × ${bldBracket} = ${amt(hp.building.longTermDeduction)}` +
+          `토지분 ${partFormula(hp.land, landBracket)}` +
+          ` + 건물분 ${partFormula(hp.building, bldBracket)}` +
           ` → ${amt(h.longTermDeductionAmount)}${ground}`,
         legalBasis: partBasis,
       });
@@ -363,8 +374,8 @@ export function setLongTermDeductionItems(
         label: " · 주택 보유 기간분",
         value: hSplit.holdingAmount,
         formula:
-          `토지분 보유 ${pct(hp.land.holdingDeductionRate)} ${amt(hp.land.holdingDeductionAmount)}` +
-          ` + 건물분 보유 ${pct(hp.building.holdingDeductionRate)} ${amt(hp.building.holdingDeductionAmount)}` +
+          `토지분 ${holdText(hp.land)}` +
+          ` + 건물분 ${holdText(hp.building)}` +
           ` = ${amt(hSplit.holdingAmount)}`,
         legalBasis: partBasis,
       });
@@ -372,8 +383,8 @@ export function setLongTermDeductionItems(
         label: " · 주택 거주 기간분",
         value: hSplit.residenceAmount,
         formula: hT2
-          ? `토지분 ${landT2 ? `거주 ${pct(hp.land.residenceDeductionRate)} ${amt(hp.land.residenceDeductionAmount)}` : "0 (표1 — 거주기간 공제 없음)"}` +
-            ` + 건물분 거주 ${pct(hp.building.residenceDeductionRate)} ${amt(hp.building.residenceDeductionAmount)}` +
+          ? `토지분 ${landT2 ? resText(hp.land) : "0 (표1 — 거주기간 공제 없음)"}` +
+            ` + 건물분 ${resText(hp.building)}` +
             ` = ${amt(hSplit.residenceAmount)}`
           : "0 (표1 — 거주기간 공제 대상 아님)",
         legalBasis: partBasis,
