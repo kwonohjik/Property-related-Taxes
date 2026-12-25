@@ -11,6 +11,7 @@ import { applyFairMarketRatio } from "./tax-utils"; // 장특 공제율 × 차�
 import { calculateProration } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { houseExtensionLandGain } from "./house-extension-land";
+import { toAreaMicro } from "./area-limit";
 import type { HouseExtensionLandArea } from "./house-extension-land";
 import { getHousingMultiplier } from "./non-business-land/urban-area";
 import { resolveAppurtenantLandLthdRate, resolveAppurtenantLthdNoticeBasis } from "./appurtenant-land-lthd-rate";
@@ -259,6 +260,11 @@ export function buildHousingPart(
    * (1단계 `applyHousingLandExclusions` ①′와 같은 처리 · Q-6 a). 장특 공제율은 토지분 종전 공제율 그대로다(Q-7 a).
    */
   extensionLand?: HouseExtensionLandArea,
+  /**
+   * SR1225-136 — 일부가 이미 주택이던 겸용에서 상가를 주택으로 바꾼 부분이 바꾼 날부터 보유요건에 못 미친다(부동산거래관리과-1405).
+   * 그 몫(양도 때 주택 연면적 중 바꾼 면적의 비율)을 안분 전에 떼어 전액 과세하고, 공제는 취득일부터 표1이다. 12억원 판정 가액은 그대로 주택 전체다(추가 결정 5).
+   */
+  usageChangeCarve?: { changedArea: number; residentialFloorArea: number },
 ): MixedUseHousingPart {
   // 주택분에 걸리는 §95② 배제 사유 합집합 — 아래 4개 calcLongTermRate 호출의 단일 소스.
   const housingLthdExcluded = isUnregistered || surchargeLthdExcluded;
@@ -351,13 +357,20 @@ export function buildHousingPart(
     nonBusinessTransferredGain !== 0 && isOneHouseExempt && !isExempt && !laterLandExemptExcluded;
   // 증축 증가분 — 한도 내 토지분 중 늘어난 면적의 몫을 떼어 전액 과세하고, «전체 부수토지»(회신 산식)에서도 뺀다. 없으면 0이라 종전과 같다.
   const extGain = extensionLand ? houseExtensionLandGain(housingLandGainAfterNB, extensionLand) : 0;
-  const wholeLandGain = housingLandGainAfterNB - extGain + nonBusinessTransferredGain;
-  const proratedLandGain =
+  // SR1225-136 — 바꾼 부분 몫(면적 비율 · 마이크로㎡ 정수). 없으면 0이라 종전과 같다.
+  const changedShare = (gain: number) =>
+    usageChangeCarve ? safeMultiplyThenDivide(gain, toAreaMicro(usageChangeCarve.changedArea), toAreaMicro(usageChangeCarve.residentialFloorArea)) : 0;
+  const changedLandGain = changedShare(housingLandGainAfterNB - extGain);
+  const changedBuildingGain = changedShare(gainSplit.buildingGain);
+  const wholeLandGain = housingLandGainAfterNB - extGain - changedLandGain + nonBusinessTransferredGain;
+  const originalLandTaxable =
     extGain +
     (rulingApplies
       ? highValueExcessLandTaxableGain({ landGain: wholeLandGain, excessGain: nonBusinessTransferredGain, prorate: proratePart })
-      : prorateTaxable(housingLandGainAfterNB - extGain, landProratio));
-  const proratedBuildingGain = prorateTaxable(gainSplit.buildingGain, proratio);
+      : prorateTaxable(housingLandGainAfterNB - extGain - changedLandGain, landProratio));
+  const originalBuildingTaxable = prorateTaxable(gainSplit.buildingGain - changedBuildingGain, proratio);
+  const proratedLandGain = originalLandTaxable + changedLandGain;
+  const proratedBuildingGain = originalBuildingTaxable + changedBuildingGain;
   const proratedTaxableGain = proratedLandGain + proratedBuildingGain;
 
   // ── ③ 장기보유특별공제 (안분 후 과세대상 양도차익에 표율 적용) ──
@@ -411,8 +424,13 @@ export function buildHousingPart(
     housingLthdExcluded,
   );
 
-  const landDeductionAmount = applyFairMarketRatio(Math.max(proratedLandGain, 0), landDedRate);
-  const buildingDeductionAmount = applyFairMarketRatio(Math.max(proratedBuildingGain, 0), buildingDedRate);
+  // SR1225-136 — 바꾼 부분은 1세대1주택 비과세 대상이 아니라 표1(취득일부터 · Q-54 (4))
+  const changedDeduction = (gain: number, years: number) =>
+    gain > 0 ? applyFairMarketRatio(gain, calcLongTermRate(years, residenceYears, false, housingLthdExcluded)) : 0;
+  const landDeductionAmount =
+    applyFairMarketRatio(Math.max(originalLandTaxable, 0), landDedRate) + changedDeduction(changedLandGain, gainSplit.landHoldingYears);
+  const buildingDeductionAmount =
+    applyFairMarketRatio(Math.max(originalBuildingTaxable, 0), buildingDedRate) + changedDeduction(changedBuildingGain, gainSplit.buildingHoldingYears);
   const longTermDeductionAmount = landDeductionAmount + buildingDeductionAmount;
 
   // 단일 공제율은 "혼합" — 대표값을 건물 기준으로 표시 (UI용)
@@ -464,6 +482,7 @@ export function buildHousingPart(
     isExempt,
     ...(laterLandExemptExcluded ? { laterLandExemptExcluded: true as const } : {}),
     ...(extensionLand ? { extensionLandPart: { addedArea: extensionLand.addedArea, withinLimitArea: extensionLand.withinLimitArea, gain: extGain } } : {}),
+    ...(usageChangeCarve ? { usageChangePart: { ...usageChangeCarve, landGain: changedLandGain, buildingGain: changedBuildingGain } } : {}),
     // 재산세제과-915 회신 방식 echo — 결과 화면·신고서가 산식을 다시 만들지 않고 이 값을 읽는다(세액 불변).
     ...(rulingApplies
       ? {

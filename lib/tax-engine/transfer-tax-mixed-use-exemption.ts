@@ -70,7 +70,8 @@ import { mixedUseExemptBasis } from "./transfer-tax-mixed-use-exempt-basis";
 import { isOldSurchargeClauseEra } from "./data/surcharge-old-clauses-era";
 import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { resolveMixedUseSurchargeDeemed, type MixedUseSurchargeDeemed } from "./transfer-tax-mixed-use-surcharge-deemed";
-import { mixedConversionReqInput, mixedConversionTemporaryTwoHouse, mixedUsageChangeNotices, resolveMixedUsageChange } from "./transfer-tax-mixed-use-usage-change";
+import { changedPartMeetsOneHouse, mixedConversionReqInput, mixedConversionTemporaryTwoHouse } from "./transfer-tax-mixed-use-usage-change";
+import { mixedUsageChangeNotices, resolveMixedUsageChange } from "./transfer-tax-mixed-use-usage-change";
 import type {
   New994Result,
   Unsold989Result,
@@ -127,6 +128,8 @@ export function judgeMixedUseOneHouseExemption(
    * 면적은 배율·본문 여부가 정해진 뒤 오케스트레이터가 잰다(`mixedUseExtensionAddedLandArea`). G-3이 토지 전체를 이미 뺐으면 false.
    */
   extensionLandHeldTooShort: boolean;
+  /** SR1225-136 — 일부가 이미 주택이던 겸용의 바꾼 부분을 비과세에서 뗀다(`buildHousingPart`). 떼지 않으면 undefined. */
+  usageChangeCarve: { changedArea: number; residentialFloorArea: number } | undefined;
   /** §89② 판정(E-7) — `article89Clause2Facts` 미전달이면 undefined(판정하지 않음). */
   article89Clause2: Article89Clause2Result | undefined;
   new994Detail: New994Result | undefined;
@@ -609,11 +612,19 @@ export function judgeMixedUseOneHouseExemption(
     );
   }
 
-  // SR1225-136 — 보유 기산일과 기간(전부 상가였던 건물) 고지
+  // SR1225-136 — 일부가 이미 주택이던 건물은 바꾼 부분만 용도변경일부터 다시 판정한다(양도일과 무관 · 추가 결정 6). 못 미치면 그 부분을 뗀다(1405).
+  //   취득 때도 주택이 더 컸던 건물은 떼지 않고 확인 필요만 알린다(추가 결정 4).
+  const changedPartUnmet =
+    !!usageChange && usageChange.shape !== "all_commercial" && usageChange.changedArea > 0 && isOneHouseExempt &&
+    !changedPartMeetsOneHouse(exemptionReqInput, usageChange, oneHouseSpecialRules.one_house_exemption);
+  const usageChangeCarve =
+    changedPartUnmet && usageChange?.shape === "partial"
+      ? { changedArea: usageChange.changedArea, residentialFloorArea: asset.residentialFloorArea }
+      : undefined;
   if (usageChange && isOneHouseholdForHouseCount) {
     warnings.push(
       ...mixedUsageChangeNotices({
-        change: usageChange, transferDate, residentialFloorArea: asset.residentialFloorArea, carved: false, changedPartUnmet: false, isOneHouseExempt,
+        change: usageChange, transferDate, residentialFloorArea: asset.residentialFloorArea, carved: usageChangeCarve !== undefined, changedPartUnmet, isOneHouseExempt,
       }),
     );
   }
@@ -682,6 +693,7 @@ export function judgeMixedUseOneHouseExemption(
         : undefined,
     laterLandExemptExcluded,
     extensionLandHeldTooShort,
+    usageChangeCarve,
     ...surchargeDeemed,
     article89Clause2,
     new994Detail: mixedNew994Detail,

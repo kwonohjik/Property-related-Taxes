@@ -108,3 +108,69 @@ describe("SR1225-136 커밋 2 — 전부 상가였던 건물은 용도변경일�
     expect(count(before.warnings, HOLDING_NOTICE)).toBe(0);
   });
 });
+
+/** 취득 때 주거 100㎡ · 상가 200㎡ — 상가 100㎡를 주택으로 바꿨다(양도 때 주거 200㎡ · 상가 100㎡) */
+const PART = { partialChangeAcqResidentialArea: "100", partialChangeAcqCommercialArea: "200", mixedAcqHousingPrice: "200000000" };
+const CARVE_NOTICE = "그 부분과 남은 상가를 과세했습니다(부동산거래관리과-1405)";
+const DOMINANT_NOTICE = "비과세에서 떼지 않았습니다 — 부동산거래관리과-1405는 취득 때 주택이 더 작았던 사안이어서";
+const HIGH_VALUE_NOTICE = "12억원 초과분 안분은 당초 주택분에만 했습니다";
+
+describe("SR1225-136 커밋 3 — 일부가 이미 주택이던 건물은 바꾼 부분만 용도변경일부터 판정해 떼어 과세한다", () => {
+  it("부산 1주택 · 용도변경 2026-01-10 — 바꾼 부분(100/200)과 남은 상가를 과세 68,867,097(손계산과 같다)", async () => {
+    const r = await run(busan("2026-01-10", PART));
+    // 바꾼 부분: 주택 토지 246,416,832 · 건물 201,613,771의 1/2 = 123,208,416 + 100,806,885, 공제 24%(표1 · 취득일부터 12년) 뒤 170,251,630
+    // 상가분 소득 65,951,258 · 합 236,202,888 − 2,500,000 = 233,702,888 × 38% − 19,940,000
+    expect(r.tax).toBe(68_867_097);
+    expect(r.result.housingPart.usageChangePart).toEqual({ changedArea: 100, residentialFloorArea: 200, landGain: 123_208_416, buildingGain: 100_806_885 });
+    expect(r.result.housingPart.longTermDeductionAmount).toBe(29_570_019 + 24_193_652);
+    expect(r.result.commercialPart.incomeAmount).toBe(65_951_258);
+    expect(count(r.warnings, CARVE_NOTICE)).toBe(1);
+    expect(count(r.warnings, "건물 전부를 주택으로 봅니다")).toBe(0);
+  });
+
+  it.each<[string, () => ReturnType<typeof mkForm>, number]>([
+    ["부산 · 용도변경 2023-01-10 — 바꾼 부분도 2년을 채워 종전대로 건물 전부 비과세(회귀)", () => busan("2023-01-10", PART), 0],
+    // 추가 결정 6 — 일부가 이미 주택이던 건물은 2024.2.29. 전 양도도 바꾼 부분을 과세한다(1405는 2010.11.23. 회신)
+    ["부산 · 2024-02-28 양도 · 용도변경 2023-01-10 — 정본 게이트 전이어도 바꾼 부분 과세", () => mkForm({ assets: [C2H("2023-01-10", { ...BUSAN, ...PART })], n: 0, form: NOT_REGULATED, transferDate: "2024-02-28" }), 75_953_183],
+    // 용도변경일(2023-01-10) 강남은 조정대상지역 — 바꾼 부분만 거주 2년 요건을 못 채운다(당초 주택분은 2014 취득 · 거주요건 없음)
+    ["강남 1주택 · 용도변경 2023-01-10 · 거주 12개월 — 바꾼 부분만 거주요건 미달로 과세", () => mkForm({ assets: [C2H("2023-01-10", { ...PART, residencePeriodMonthsAsset: "12" })], n: 0 }), 68_867_097],
+  ])("%s", async (_l, f, tax) => {
+    expect((await run(f())).tax).toBe(tax);
+  });
+
+  it.each<[string, string, number, boolean]>([
+    // 양도 때 주택분 1,180,327,868(건물 전체 18억) — 건물 전부를 주택으로 보지 않으므로 주택분으로 판정해 당초 주택분은 비과세
+    ["18억 — 주택분 12억원 이하", "1800000000", 130_335_178, true],
+    // 양도 때 주택분 1,311,475,409 — 당초 주택분(그 절반)만 보면 12억원 이하지만 주택 전체로 판정해 고가주택, 안분은 당초 주택분에만
+    ["20억 — 주택분 12억원 초과", "2000000000", 158_893_998, false],
+  ])("%s — 12억원 판정은 양도 때 주택으로 쓰는 부분 전체, 안분은 당초 주택분에만(추가 결정 5)", async (_l, price, _t, exempt) => {
+    const r = await run(busan("2026-01-10", { ...PART, actualSalePrice: price }));
+    expect(r.result.housingPart.isExempt).toBe(exempt);
+    expect(count(r.warnings, HIGH_VALUE_NOTICE)).toBe(exempt ? 0 : 1);
+    expect(r.tax).toBe(_t);
+  });
+
+  it("취득 때도 주택이 더 컸던 건물(주거 200 · 상가 100 → 양도 때 250 · 50) — 바꾼 부분을 떼지 않고 확인 필요(추가 결정 4)", async () => {
+    const r = await run(
+      busan("2026-01-10", {
+        residentialFloorArea: "250", nonResidentialFloorArea: "50", partialChangeAcqResidentialArea: "200", partialChangeAcqCommercialArea: "100", mixedAcqHousingPrice: "350000000",
+      }),
+    );
+    expect(r.tax).toBe(0);
+    expect(r.result.housingPart.usageChangePart).toBeUndefined();
+    expect(count(r.warnings, DOMINANT_NOTICE)).toBe(1);
+  });
+});
+
+describe("SR1225-136 — 장기보유특별공제는 취득일부터(Q-54 (4)) · 법 §95⑤ 혼합 공제율 미적용 고지", () => {
+  const LTHD_NOTICE = "제95조 제5항의 혼합 공제율";
+  it.each<[string, J]>([
+    ["전부 상가였던 건물", {}],
+    ["일부가 이미 주택이던 건물(바꾼 부분도 2년을 채움)", PART],
+  ])("%s · 20억 · 거주 36개월 — 표2를 취득일부터 적용하고 확인 필요를 단다", async (_l, o) => {
+    const r = await run(busan("2022-01-10", { ...o, actualSalePrice: "2000000000", residencePeriodMonthsAsset: "36" }));
+    expect(r.result.housingPart.isExempt).toBe(false);
+    expect(r.result.housingPart.longTermDeductionTable).toBe(2);
+    expect(count(r.warnings, LTHD_NOTICE)).toBe(1);
+  });
+});

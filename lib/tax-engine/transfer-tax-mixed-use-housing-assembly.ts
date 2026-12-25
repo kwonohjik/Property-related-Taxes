@@ -14,6 +14,7 @@ import { buildHousingPart } from "./transfer-tax-mixed-use-helpers";
 import { applyMixedRental97 } from "./transfer-tax-mixed-use-rental97";
 import { applyMixedUnsold982 } from "./transfer-tax-mixed-use-unsold982";
 import type { MixedUseAssetInput, MixedUseHousingPart } from "./types/transfer-mixed-use.types";
+import { MIXED_USAGE_CHANGE_HIGH_VALUE_NOTICE, mixedConversionLthdNotice, resolveMixedUsageChange } from "./transfer-tax-mixed-use-usage-change";
 
 type BuildArgs = Parameters<typeof buildHousingPart>;
 
@@ -31,6 +32,8 @@ export function assembleMixedHousingPart(args: {
   surchargeLthdExcluded: boolean;
   laterLandExemptExcluded: boolean;
   extensionLand: BuildArgs[15];
+  /** SR1225-136 — 바꾼 부분을 비과세에서 뗀다(`judgeMixedUseOneHouseExemption`의 `usageChangeCarve`) */
+  usageChangeCarve: BuildArgs[16];
   /** L-10 — §154③ 본문이면 고가 판정은 건물 전체(§156②). 단서면 undefined → 주택분으로 판정. */
   highValueJudgmentBase: number | undefined;
   /** 영 §155⑳ 거주주택으로 비과세를 판정했는가 */
@@ -67,6 +70,8 @@ export function assembleMixedHousingPart(args: {
   //       **0건**이다. 근거 없이 공제를 줄이는 방향으로 확장할 수 없다.
   //    ⇒ 주택분이 §104⑦ 각 호에 해당하면 **기산일이 아니라 배제**이고, 그건 위
   //       `surchargeLthdExcluded`가 이미 담당한다. anchor UC-4·UC-5.
+  //    ⚠️ 이 단락은 **장특 기산일**만이다. 상가 → 주택의 1세대1주택 비과세 보유기간 · §155① 순서는 영 §154⑤ 단서로 용도변경일부터 본다
+  //       (SR1225-136 · 결정 Q-54 — `transfer-tax-mixed-use-usage-change.ts`).
   const general = buildHousingPart(
     args.apportionment,
     args.housingAcqResult,
@@ -88,6 +93,7 @@ export function assembleMixedHousingPart(args: {
     // 토지를 건물보다 나중에 취득했으면 주택분 토지 거주분은 토지 보유기간 중 거주(분리취득과 같은 leaf · 검증 위반이면 throw)
     resolveMixedLandHoldingResidence(asset, transferDate),
     args.extensionLand,
+    args.usageChangeCarve,
   );
   const rental97 = applyMixedRental97({
     asset, transferDate, housingPart: general,
@@ -107,6 +113,12 @@ export function assembleMixedHousingPart(args: {
   if (housingPart.nonBusinessTransferredGain !== 0 && isOneHouseExempt && !housingPart.isExempt) {
     warnings.push(highValueExcessRulingNoticeText(transferDate, laterLandExemptExcluded));
   }
+  // SR1225-136 — 12억원 판정 가액 · 안분 범위(추가 결정 5) · §95⑤ 혼합 공제율 미적용(Q-54 (4)) 확인 필요
+  if (args.usageChangeCarve && isOneHouseExempt && !housingPart.isExempt) warnings.push(MIXED_USAGE_CHANGE_HIGH_VALUE_NOTICE);
+  const conversionLthdNotice = args.usageChangeCarve
+    ? undefined
+    : mixedConversionLthdNotice(resolveMixedUsageChange(asset), transferDate, isOneHouseExempt && !housingPart.isExempt && housingPart.longTermDeductionTable === 2);
+  if (conversionLthdNotice) warnings.push(conversionLthdNotice);
   // 기본통칙 95-0…1 — 토지분 공제율이 토지 자신의 보유연수 값과 달라졌을 때만 고지한다(일반 분리취득 경로와 같은 문구·조건). 비과세면 장특이 없다.
   const landAppurtenant = housingPart.appurtenantLthd;
   if (landAppurtenant?.changedFromOwnYears && !housingPart.isExempt) {

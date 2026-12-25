@@ -436,7 +436,7 @@ export function buildMixedUsePayload(primary: AssetForm, form: TransferFormData)
             direction: primary.partialChangeDirection,
             acqResidentialArea: parseFloat(primary.partialChangeAcqResidentialArea) || undefined,
             acqCommercialArea: parseFloat(primary.partialChangeAcqCommercialArea) || undefined,
-            // 용도변경일 — §164⑦ 3-시점 환산 Case A/B 판정용(LTHD 시간 비례 분할은 2026-08-10 폐지)
+            // 용도변경일 — §164⑦ 3-시점 환산 Case A/B 판정 · 상가 → 주택 비과세 보유기간(SR1225-136 · 영 §154⑤ 단서). LTHD 시간 비례 분할은 2026-08-10 폐지
             // 문자열 그대로 전송 → route handler가 date-coerce로 Date 변환 (정책: API 변환에서 new Date() 금지)
             usageChangeDate: primary.partialChangeDate || undefined,
           }
