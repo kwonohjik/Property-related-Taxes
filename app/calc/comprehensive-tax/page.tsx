@@ -46,7 +46,7 @@ import { useRecordCount } from "@/components/calc/shared/save-handler-builders";
 import { SaveButton } from "@/components/calc/shared/SaveButton";
 import { SaveToast, type SaveToastMessage } from "@/components/calc/shared/SaveToast";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
-import { validateResidence } from "@/lib/calc/comprehensive-residence";
+import { validateResidence, validateResidenceYears } from "@/lib/calc/comprehensive-residence";
 import { getComprehensiveParams } from "@/lib/tax-engine/data/comprehensive-historical";
 import { Step1Basic } from "./Step1Basic";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
@@ -508,6 +508,13 @@ export default function ComprehensiveTaxPage() {
   // 다음 단계 / 계산 실행
   async function handleNext() {
     setError(null);
+
+    // 1단계 → 다음: 거주기간 (⑧ — 2027 귀속부터 1세대 1주택자·부부 특례)
+    const yearsError = validateResidenceYears(formData);
+    if (yearsError) {
+      setError(yearsError);
+      return;
+    }
 
     // 2단계(주택 목록) → 다음: 세부담상한 auto 모드 직전공시 전 주택 필수 (⑧ — 혼재 침묵누락 차단)
     if (currentStep === 1) {

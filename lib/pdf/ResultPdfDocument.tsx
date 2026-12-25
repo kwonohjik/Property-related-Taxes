@@ -28,6 +28,7 @@ import { BuildingStdReportPdfPages } from "@/lib/pdf/BuildingStdReportPdfPages";
 import { buildBuildingStdReportsFromInput } from "@/lib/calc/building-std-pdf-data";
 import { resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
 import { DEFAULT_HEADLINE_LABEL } from "@/lib/calc/result-headline-tax";
+import { amendmentLocalTaxRow } from "@/lib/calc/result-headline-tax";
 import type { HeadlineTax } from "@/lib/calc/result-headline-tax";
 import { multiTransferSettlementBreakdown } from "@/lib/calc/result-headline-tax";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
@@ -99,6 +100,8 @@ function headlineSubLines(taxType: string, r: R, headline: HeadlineTax | undefin
     return [
       `당초 결정세액 ${fmt(d.originalDeterminedTax)}`,
       `${word} 결정세액 ${fmt(d.amendedDeterminedTax)}`,
+      // 지방소득세가 참고값이거나 국세와 방향이 다를 때 — 안내 문장은 「계산 상세 주석」이 싣는다.
+      ...(d.localIncomeTaxNote ? [`${amendmentLocalTaxRow(d).label} ${fmt(amendmentLocalTaxRow(d).amount)}`] : []),
       `참고 · ${word} 후 전체 세액${scope} ${fmt(r.totalTax)}`,
     ];
   }
@@ -379,6 +382,13 @@ function PropertyCalcPdf({ r }: { r: R }) {
   );
 }
 
+/** 2027 귀속부터의 세액공제 금액 한도(종합부동산세법 §9⑤ 단서)가 걸렸으면 덧붙인다 */
+function oneHouseCreditCapNote(r: R): string {
+  const d = isRecord(r.oneHouseDeduction) ? r.oneHouseDeduction : undefined;
+  const cap = num(d?.amountCap);
+  return cap !== undefined && (num(d?.amountBeforeCap) ?? 0) > cap ? ` (한도 ${fmt(cap)} 적용)` : "";
+}
+
 function oneHouseDeductionAmount(r: R): number {
   return isRecord(r.oneHouseDeduction) ? num(r.oneHouseDeduction.deductionAmount) ?? 0 : 0;
 }
@@ -430,7 +440,7 @@ function ComprehensiveSection({ r, selectedSectionIds }: { r: R; selectedSection
           <View style={s.row}><Text style={s.lbl}>재산세 비율 안분 공제</Text><Text style={s.val}>{(num(r.propertyTaxCredit.creditAmount) ?? 0) > 0 ? `- ${fmt(r.propertyTaxCredit.creditAmount)}` : "0"}</Text></View>
         )}
         {oneHouseDeductionAmount(r) > 0 && (
-          <View style={s.row}><Text style={s.lbl}>1세대1주택 세액공제</Text><Text style={s.val}>- {fmt(oneHouseDeductionAmount(r))}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>1세대1주택 세액공제{oneHouseCreditCapNote(r)}</Text><Text style={s.val}>- {fmt(oneHouseDeductionAmount(r))}</Text></View>
         )}
         {isRecord(r.taxCap) && (
           <View style={s.row}>

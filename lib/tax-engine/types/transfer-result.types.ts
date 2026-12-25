@@ -781,4 +781,5 @@ export type TransferValuationDetailSource = Pick<
   | "preDeemedPurchaseDetail"
   | "pre1990LandValuationDetail"
   | "selfBuiltHousingPenalty"
+  | "parcelDetails"
 >;

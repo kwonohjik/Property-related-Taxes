@@ -1,0 +1,53 @@
+import { appendFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
+import { runMulti } from "./calc/_helpers/single-multi-route-parity";
+import { validateMultiSettings, notReadyPropertiesMessage } from "@/lib/calc/multi-transfer-tax-validate";
+import { collectMultiRosterIssues } from "@/lib/calc/multi-roster-parity";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type J = any;
+export const DIR = process.env.PLAN_E_OUT ?? join(tmpdir(), "planE");
+mkdirSync(DIR, { recursive: true });
+export const out = (f: string, v: unknown) => appendFileSync(join(DIR, f), (typeof v === "string" ? v : JSON.stringify(v)) + "\n");
+export const GANGNAM = "1168010100";
+export const row = (id: string, acq: string, over: Partial<HouseEntry> = {}): HouseEntry => ({
+  id, region: "capital", regionCode: GANGNAM, acquisitionDate: acq, officialPrice: "900000000", isInherited: false, isLongTermRental: false,
+  isApartment: true, isOfficetel: false, isUnsoldHousing: false, addressJibun: `주소 ${id}`, ...over }) as HouseEntry;
+export function mk(id: string, acq: string, td: string, sale: string, cost: string, houses: HouseEntry[], over: J = {}, asset: J = {}): TransferFormData {
+  const f = createDefaultTransferFormData();
+  Object.assign(f, { transferDate: td, isOneHousehold: true, contractTotalPrice: sale, householdNoPresaleRightsConfirmed: true,
+    householdNoOtherHousesConfirmed: houses.length === 0, residencePeriodMonths: "0", houses, householdHousingCount: String(houses.length + 1),
+    isRegulatedArea: true, wasRegulatedAtAcquisition: false, ...over });
+  Object.assign(f.assets[0], { assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, actualSalePrice: sale,
+    fixedAcquisitionPrice: cost, addressJibun: `주소 ${id}`, regionCode: GANGNAM, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", ...asset });
+  return f;
+}
+export const land = (id: string, td: string, sale: string, cost: string, nbl = false) =>
+  mk(id, "2015-01-01", td, sale, cost, [], { isRegulatedArea: false }, { assetKind: "land", isNonBusinessLand: nbl, acquisitionArea: "100", transferArea: "100" });
+export const settings = (forms: TransferFormData[]) => ({ taxYear: Number(forms[0].transferDate.slice(0, 4)), annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER",
+  properties: forms.map((form, i) => ({ propertyId: `p${i + 1}`, propertyLabel: `자산${i + 1}`, form, completionPercent: 100 })) }) as unknown as MultiTransferFormData;
+export async function show(file: string, label: string, forms: TransferFormData[]) {
+  const s = settings(forms);
+  const m = await runMulti(forms);
+  const d = (m.json.data ?? {}) as J;
+  out(file, { label, validate: validateMultiSettings(s), notReady: notReadyPropertiesMessage(s.properties)?.slice(0, 200) ?? null,
+    issues: collectMultiRosterIssues(s.properties).map((i: J) => [i.kind, i.propertyId, i.blocking]), status: m.status, err: m.status === 200 ? undefined : m.json,
+    calc: d.calculatedTax, g: d.calculatedTaxByGroups, gen: d.calculatedTaxByGeneral, method: d.comparedTaxApplied, det: d.determinedTax, local: d.localIncomeTax, total: d.totalTax,
+    loss: d.lossOffsetTable, ref: d.surchargeReliefReference,
+    props: m.props.map((p: J) => [p.propertyId, p.isExempt, p.rateGroup, p.income ?? p.transferIncome, p.incomeAfterOffset, p.taxBaseShare, p.appliedRate, p.surchargeRate, p.surchargeType]),
+    warnings: (d.warnings as string[] | undefined)?.map((w) => w.slice(0, 160)), notices: (d.lawChangeNotices ?? []).map((n: J) => [n.id, n.text]) });
+  return d;
+}
+type Tier = [number, number, number];
+const T2021: Tier[] = [[12e6, 6, 0], [46e6, 15, 1.08e6], [88e6, 24, 5.22e6], [150e6, 35, 14.9e6], [300e6, 38, 19.4e6], [500e6, 40, 25.4e6], [1e9, 42, 35.4e6], [Infinity, 45, 65.4e6]];
+const T2023: Tier[] = [[14e6, 6, 0], [50e6, 15, 1.26e6], [88e6, 24, 5.76e6], [150e6, 35, 15.44e6], [300e6, 38, 19.94e6], [500e6, 40, 25.94e6], [1e9, 42, 35.94e6], [Infinity, 45, 65.94e6]];
+const T2018: Tier[] = [[12e6, 6, 0], [46e6, 15, 1.08e6], [88e6, 24, 5.22e6], [150e6, 35, 14.9e6], [300e6, 38, 19.4e6], [500e6, 40, 25.4e6], [Infinity, 42, 35.4e6]];
+/** 독립 산식 — 누진세율(가산 %p) · 정수 연산 */
+export function prog(table: "2018" | "2021" | "2023", base: number, addPct = 0) {
+  const [, r, ded] = { "2018": T2018, "2021": T2021, "2023": T2023 }[table].find(([u]) => base <= u)!;
+  return Math.floor((base * (r + addPct)) / 100) - ded;
+}

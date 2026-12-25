@@ -1,0 +1,20 @@
+import { it, vi, beforeEach, afterEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true) }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { runMulti } from "./calc/_helpers/single-multi-route-parity";
+import { mk, out, type J } from "./__probe_planE_lib";
+beforeEach(() => { vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never); });
+afterEach(() => vi.unstubAllGlobals());
+const F = "r02.txt";
+it("SR-86 비사업용 토지 단기 2건 (다주택 아님)", async () => {
+  const L = (id: string, td: string, sale: string) => mk(id, "2018-03-01", td, sale, "300000000", [], { isRegulatedArea: false }, { assetKind: "land", isNonBusinessLand: true, acquisitionArea: "100", transferArea: "100" });
+  for (const td of ["2019-06-15", "2020-01-10"]) {
+    const acqFix = td < "2020" ? {} : {};
+    void acqFix;
+    const fs = [L("A", td, "600000000"), L("B", td, "400000000")];
+    if (td >= "2020") fs.forEach((f: J) => (f.assets[0].acquisitionDate = "2018-09-01"));
+    const r = await runMulti(fs); const d = (r.json.data ?? {}) as J;
+    out(F, { label: `86 NBL 단기 2건 ${td}`, st: r.status, err: r.status === 200 ? undefined : JSON.stringify(r.json).slice(0, 300), calc: d.calculatedTax, method: d.comparedTaxApplied, local: d.localIncomeTax, props: r.props.map((p: J) => [p.rateGroup, p.taxBaseShare, p.appliedRate, p.surchargeRate]) });
+  }
+}, 60000);

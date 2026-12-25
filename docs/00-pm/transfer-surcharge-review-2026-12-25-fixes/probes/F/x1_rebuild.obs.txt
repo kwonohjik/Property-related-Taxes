@@ -1,0 +1,13 @@
+
+{"n":"SR gift row2011-09-01 exist2010-02-01","status":200,"tax":367961000,"rate":0.62,"sr":0.2,"app":true,"bar":"same_household_gift","iss":[]}
+{"n":"SR gift row2014-03-10 exist2010-05-01","status":200,"tax":367961000,"rate":0.62,"sr":0.2,"app":true,"iss":[]}
+{"n":"SR gift row2011-09-01 exist2004-02-01","status":200,"tax":367961000,"rate":0.62,"sr":0.2,"app":true,"bar":"same_household_gift","iss":["보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]}
+{"n":"SR inh  row2011-09-01 exist2010-02-01","status":200,"tax":367961000,"rate":0.62,"sr":0.2,"app":true,"bar":"same_household_inheritance","iss":[]}
+{"n":"SR inh  row=exist 2010-02-01","status":200,"tax":367961000,"rate":0.62,"sr":0.2,"app":true,"bar":"same_household_inheritance","iss":[]}
+{"n":"SR purchase row2011-09-01 exist2010-02-01","status":200,"tax":236511000,"rate":0.42,"app":false,"stat":true,"iss":[]}
+{"n":"OM gift row2019-06-01 exist2010-02-01","status":200,"tax":236511000,"rate":0.42,"app":false,"stat":true,"crisis":{"kind":"original_member_house","date":"2010-02-01","rowAcquisitionDate":"2019-06-01","rowAcquisitionInWindow":false,"excluded":true},"iss":[]}
+{"n":"OM inh  row2019-06-01(inhDate same) exist2010-02-01","status":200,"tax":236511000,"rate":0.42,"app":false,"stat":true,"crisis":{"kind":"original_member_house","date":"2010-02-01","rowAcquisitionDate":"2019-06-01","rowAcquisitionInWindow":false,"excluded":true},"iss":[]}
+{"n":"SR gift NO-unanswered row2014-03-10 exist2010-05-01","status":200,"tax":367961000,"rate":0.62,"sr":0.2,"app":true,"iss":[]}
+{"n":"SR gift NO-unanswered row2011-09-01 exist2010-02-01","status":200,"tax":236511000,"rate":0.42,"app":false,"stat":true,"iss":["자산: 증여받을 당시 증여자와 같은 세대였는지 선택하세요. 알 수 없으면 「모름」을 선택하세요. (위기 취득 특례 — 집행기준 104-0-10)"]}
+{"n":"OM gift NO-unanswered row=exist 2010-02-01","status":200,"tax":236511000,"rate":0.42,"app":false,"stat":true,"iss":["자산: 증여받을 당시 증여자와 같은 세대였는지 선택하세요. 알 수 없으면 「모름」을 선택하세요. (위기 취득 특례 — 집행기준 104-0-10)"]}
+{"n":"OM gift NO-unanswered row2019-06-01 exist2010-02-01","status":200,"tax":236511000,"rate":0.42,"app":false,"stat":true,"crisis":{"kind":"original_member_house","date":"2010-02-01","rowAcquisitionDate":"2019-06-01","rowAcquisitionInWindow":false,"excluded":true},"iss":[]}

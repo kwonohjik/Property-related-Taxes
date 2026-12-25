@@ -38,6 +38,8 @@ import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "@/lib/calc/pre-2000-gift-rate-t
 import { familyBusinessMultiDoneeAutoTaxBase } from "@/lib/calc/inheritance-required-inputs";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
+import { cohabitMedicalUnanswered } from "@/lib/calc/inheritance-required-inputs";
+import { ANCILLARY_LAND_PARTIAL_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs";
 import { reportedTaxBaseIssue } from "@/lib/calc/inheritance-reported-filing";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
@@ -158,6 +160,7 @@ interface InheritanceRequiredShape {
     | "buildingFootprintArea"
     | "ancillaryLandRegion"
     | "ancillaryLandStdPrice"
+    | "ancillaryBuildingStdPrice"
     | "cohabitHouseStdPrice"
     | "cohabitDirectAmount"
     | "cohabitHouseRightType"
@@ -240,7 +243,11 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
     add(ctx, ["deductionInput", "casualtyLoss", "disasterDate"], "재난 발생일이 필요합니다 (상속세 및 증여세법 §23① 신고기한 이내 재난)");
   // #11 §23의2① 주택부수토지 면적한도 — 전부 또는 전무
   for (const k of ancillaryLandMissingKeys(d.deductionInput))
-    add(ctx, ["deductionInput", k], "주택부수토지 면적한도(§23의2①)는 부수토지 면적·건물 정착 면적·지역 구분·부수토지 공시가격을 모두 입력하거나 모두 비워야 합니다");
+    add(ctx, ["deductionInput", k], ANCILLARY_LAND_PARTIAL_MESSAGE);
+  // 동거하지 못한 사유 「요양」의 질병 요건 — ⑧·단계 진행과 같은 술어
+  const med = cohabitMedicalUnanswered(d.deductionInput.heirs as Heir[], d.deathDate);
+  if (med)
+    add(ctx, ["deductionInput", "heirs", med.heirIndex, "cohabitReasons", med.reasonIndex, "needsOverOneYearTreatment"], med.message);
   // §23의2 동거주택 상속인별 지분(협의분할) 미입력 — 엔진 share_missing·⑧과 같은 술어
   const csi = cohabitShareIssue(d.estateItems as EstateItem[], d.deductionInput, d.decedentType);
   if (csi) add(ctx, csi.path, csi.message);

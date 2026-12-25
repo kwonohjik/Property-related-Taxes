@@ -44,10 +44,7 @@ import type {
 // «특화» 포매터는 어디서도 호출되지 않았다(eslint는 warning이라 게이트를 통과했다).
 // 형제인 증여세는 `gift-api-error-format`을 실제로 호출한다 — 상속세만 관례에서 이탈해 있었다.
 import { callInheritanceTaxAPI } from "@/lib/calc/inheritance-api";
-import {
-  validateInheritanceTaxInput,
-  warnCohabitHouseRightType,
-} from "@/lib/calc/inheritance-validate";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { validateInheritanceSplitPaymentForResult } from "@/lib/calc/inheritance-validate";
 import { buildLegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
@@ -69,6 +66,8 @@ import {
   deriveCohabitHouseStdPrice,
 } from "@/lib/calc/inheritance-deduction-suggest";
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business";
+import { withoutHiddenCohabitPeriods } from "@/lib/calc/inheritance-required-inputs";
+import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { buildInstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
 import { isShortTermReinheritPre2020Regime } from "@/lib/tax-engine/credits/short-term-reinheritance";
@@ -100,7 +99,6 @@ export function InheritanceTaxForm() {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [error, setError] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<InheritanceTaxResult | null>(null);
   // 지금 화면의 입력 — 계산 응답이 왔을 때 요청한 입력과 같은지 본다(handleCalculate)
@@ -288,8 +286,9 @@ export function InheritanceTaxForm() {
     const autoOrManual = (raw: string, auto: number): number | undefined =>
       raw === "" ? (auto > 0 ? auto : undefined) : parseAmount(raw);
     const netFinAuto = autos.netFin.value;
+    const heirs = withoutHiddenCohabitPeriods(form.heirs, form.deathDate || undefined);
     const deductionInput: InheritanceDeductionInput = {
-      heirs: form.heirs,
+      heirs,
       // §20 P1 동거가족 — 별도 배열(옵션 B). inheritance-api.ts:82 deductionInput spread 자동.
       cohabitantDependents: form.cohabitantDependents,
       // 빈칸은 보내지 않는다 — 엔진이 협의분할에서 정한다(자동값 0도 0으로 계산). 명시 "0"은 0 → §19④ 5억.
@@ -297,10 +296,9 @@ export function InheritanceTaxForm() {
         form.spouseActualAmount === "" ? undefined : parseAmount(form.spouseActualAmount),
       netFinancialAssets: autoOrManual(form.netFinancialAssets, netFinAuto),
       cohabitHouseStdPrice: autoOrManual(form.cohabitHouseStdPrice, autos.cohabit.value),
-      cohabitSecuredDebt: autos.cohabit.securedDebt || undefined,
+      cohabitSecuredDebt: autoOrManual(form.cohabitSecuredDebt, autos.cohabit.securedDebt),
       // §23의2 자산유형(입주권·분양권) — 미적용 게이트(엔진). 동거주택 단일 자산에서 도출.
-      cohabitHouseRightType: form.estateItems.find((i) => i.isCohabitantHouse === true)
-        ?.cohabitHouseRightType,
+      cohabitHouseRightType: form.estateItems.find(isCohabitHouseItem)?.cohabitHouseRightType,
       farmingAssetValue: autoOrManual(form.farmingAssetValue, autos.farming.value),
       // ④ 체크리스트 게이팅 — isManualItemActive(form, key) false이면 undefined (값 보존, 계산 제외)
       // 자동 항목(spouse/financial/cohabit/farming)은 게이트 없음(법정 강행 공제)
@@ -354,7 +352,7 @@ export function InheritanceTaxForm() {
           : undefined,
       // §21① 단서 — 완전 무신고 시 일괄공제 5억 고정 (2026-06-07)
       isUnfiled: form.isUnfiled || undefined,
-      // G4 §23의2① 주택부수토지 면적한도 차감 (Phase 3 — 4필드 전부 또는 전무, 토지분 가액 포함)
+      // G4 §23의2① 주택부수토지 면적한도 차감 (다섯 칸 전부 또는 전무)
       ancillaryLandArea:
         parseDecimal(form.ancillaryLandArea) > 0
           ? parseDecimal(form.ancillaryLandArea)
@@ -367,6 +365,7 @@ export function InheritanceTaxForm() {
         ? (form.ancillaryLandRegion as AncillaryLandRegion)
         : undefined,
       ancillaryLandStdPrice: parseAmount(form.ancillaryLandStdPrice) || undefined,
+      ancillaryBuildingStdPrice: parseAmount(form.ancillaryBuildingStdPrice) || undefined,
     };
     // 영리법인 §3의2② 산출세액 상당액 진입 fallback (phase2-후속): cgct 미설정 + 가액 → autoCompute.
     // 표시 fallback(GiftRowEditor)과 동일 산식 — mirror 3중 single-source. store는 불변(엔진 전달용 정제).
@@ -443,7 +442,7 @@ export function InheritanceTaxForm() {
       presumedItems: form.presumedItems.length > 0 ? form.presumedItems : undefined,
       exemptions: form.exemptionItems.length > 0 ? form.exemptionItems : undefined,
       preGiftsWithin10Years: normalizedPriorGifts,
-      heirs: form.heirs,
+      heirs,
       deductionInput,
       creditInput,
       isGenerationSkip: form.isGenerationSkip || undefined,
@@ -474,7 +473,6 @@ export function InheritanceTaxForm() {
     const requestedForm = form;
     setLoading(true);
     setError(null);
-    setWarnings([]);
     try {
       const input = buildInput();
       // 클라이언트 전체 검증 — API 왕복 전 1차 차단 (지점 ⑧)
@@ -491,13 +489,6 @@ export function InheritanceTaxForm() {
         setLoading(false);
         return;
       }
-      // CV-1·CV-3 동거주택 자산 유형 경고 (비차단 — 계산 계속)
-      const cohabitWarns = warnCohabitHouseRightType(
-        form.estateItems,
-        form.cohabitHouseStdPrice,
-        form.cohabitDirectAmount,
-      );
-      if (cohabitWarns.length > 0) setWarnings(cohabitWarns);
       // lib/calc/inheritance-api 단일 진입점 — body spread 신규 필드 누락 차단 (지점 ④⑬)
       const res = await callInheritanceTaxAPI(input);
       // 응답을 기다리는 동안 입력이 바뀌었으면 버린다 — 결과 화면·신고서·이력은 지금 폼으로 그려서 옛 세액과 섞인다.
@@ -535,7 +526,6 @@ export function InheritanceTaxForm() {
     setResult(null);
     setStep(0);
     setError(null);
-    setWarnings([]);
   };
 
   // 결과 화면
@@ -666,18 +656,6 @@ export function InheritanceTaxForm() {
           className="rounded-md bg-destructive/10 border border-destructive/30 px-4 py-2.5 text-sm text-destructive whitespace-pre-line"
         >
           {error}
-        </div>
-      )}
-
-      {/* CV-1·CV-3 비차단 경고 — 계산은 계속 진행 */}
-      {warnings.length > 0 && (
-        <div
-          className="rounded-md border border-amber-200 bg-amber-50/70 dark:border-amber-700 dark:bg-amber-900/20 px-4 py-2.5 text-sm text-amber-800 dark:text-amber-200 space-y-1"
-          data-testid="cohabit-right-type-warnings"
-        >
-          {warnings.map((w, i) => (
-            <p key={i}>⚠ {w}</p>
-          ))}
         </div>
       )}
 

@@ -157,6 +157,7 @@ function toEngineInput(
     isJointOwnershipSpecialCase: schema.isJointOwnershipSpecialCase,
     isSpouseJointSeparate: schema.isSpouseJointSeparate,
     isOneHouseOwner: schema.isOneHouseOwner,
+    oneHouseResidenceYears: schema.oneHouseResidenceYears,
     birthDate: schema.birthDate ? parseDate(schema.birthDate) : undefined,
     acquisitionDate: schema.acquisitionDate
       ? parseDate(schema.acquisitionDate)

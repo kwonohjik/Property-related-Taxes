@@ -33,6 +33,7 @@ const FIELD_LABEL: Record<string, string> = {
   assessmentYear: "과세연도",
   birthDate: "생년월일",
   acquisitionDate: "취득일",
+  oneHouseResidenceYears: "거주한 기간",
   taxpayerType: "납세의무자 유형",
   corporateHousingType: "법인 세부 유형",
   previousYearTotalTax: "전년도 총세액(직접입력)",

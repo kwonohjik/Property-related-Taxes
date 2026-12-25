@@ -29,7 +29,9 @@ import { companionRegulatedFlags } from "./effective-regulated-at-acquisition";
 import { highValueThresholdForDisplay } from "./high-value-threshold-display";
 import { oneRightHighValueThresholdForDisplay } from "./high-value-threshold-display";
 import { housingPlusRightsOfForm } from "./house-count-inputs-scope";
+import { householdFactsKindOfForm } from "./household-facts-asset";
 import { householdFactsFormView } from "./household-facts-view";
+import { resolveHouseholdHousingCount } from "./household-house-count";
 import { rightsOwnedAtTransfer } from "./household-house-count";
 import { parseAmount } from "./number-parse";
 import { isOneHouseExemptionAsset } from "./housing-like-asset";
@@ -97,6 +99,21 @@ function companionHousePlusRights(form: TransferFormData, head: AssetForm): numb
   return sold === 0 ? 0 : (parseInt(form.householdHousingCount, 10) || 0) + sold + soldRights + heldRights;
 }
 
+/**
+ * ④가 보내는 세대 주택 수(명부가 정본)를 칸에 실은 읽기 전용 폼. 자산 종류 변경 · 첫 자산 삭제는 칸을 명부에 맞춰 다시 쓰지 않아,
+ * 칸을 그대로 읽으면 중과가 걸리는 주택에 질문과 고지가 뜨지 않는다.
+ */
+function withSentHouseCount(form: TransferFormData): TransferFormData {
+  const count = resolveHouseholdHousingCount({
+    primaryKind: householdFactsKindOfForm(form),
+    declared: parseInt(form.householdHousingCount || "1", 10) || 0,
+    houses: form.houses,
+    transferDate: form.transferDate,
+    legacyPrecedence: form.legacyHouseCountPrecedence ?? false,
+  });
+  return { ...form, householdHousingCount: String(count) };
+}
+
 /** 자산 카드 하나의 고지 사실 — `form.assets`와 같은 순서다. */
 interface AssetNoticeFacts {
   facts: Amendment2027Facts;
@@ -129,8 +146,10 @@ export function amendment2027FormFacts(form: TransferFormData): AssetNoticeFacts
   const view = householdFactsFormView(form);
   const head = view.assets[0];
   const oneHouseContext = mayBeOneHouse(view, transferDate);
-  const surchargeCount = !oneHouseContext && housingPlusRightsOfForm(form) >= 2;
-  const twoOrMore = surchargeCount || housingPlusRightsOfForm(form) >= 2 || companionHousePlusRights(form, head) >= 2;
+  const sent = withSentHouseCount(form);
+  const housePlusRights = housingPlusRightsOfForm(sent) >= 2;
+  const surchargeCount = !oneHouseContext && housePlusRights;
+  const twoOrMore = housePlusRights || companionHousePlusRights(sent, head) >= 2;
   const primaryRegulated = calcEffectiveIsRegulatedAtTransfer(form);
   const residenceMonths = clampResidenceToHousingPeriod(
     head,

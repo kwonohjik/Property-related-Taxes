@@ -1,0 +1,14 @@
+{"kind":"house","acq":"2010-06-01","roster":true,"base":997500000,"det":383010000,"local":68226000,"rate":0.42,"echo":null,"evalEcho":true,"lthd":0,"warn":[]}
+{"kind":"house","acq":"2010-06-01","roster":false,"base":997500000,"det":383010000,"local":68226000,"rate":0.42,"echo":null,"evalEcho":null,"lthd":0,"warn":[]}
+{"kind":"house","acq":"2013-06-01","roster":true,"base":997500000,"det":682260000,"local":68226000,"rate":0.72,"sur":0.3,"echo":null,"evalEcho":null,"lthd":0,"warn":[]}
+{"kind":"house","acq":"2013-06-01","roster":false,"base":997500000,"det":682260000,"local":68226000,"rate":0.72,"sur":0.3,"echo":null,"evalEcho":null,"lthd":0,"warn":[]}
+{"kind":"land","acq":"2010-06-01","roster":true,"base":997500000,"det":383010000,"local":68226000,"rate":0.42,"echo":null,"evalEcho":true,"lthd":0,"warn":[]}
+{"kind":"land","acq":"2010-06-01","roster":false,"base":997500000,"det":383010000,"local":68226000,"rate":0.42,"echo":null,"evalEcho":null,"lthd":0,"warn":[]}
+{"kind":"land","acq":"2013-06-01","roster":true,"base":997500000,"det":682260000,"local":68226000,"rate":0.72,"sur":0.3,"echo":null,"evalEcho":null,"lthd":0,"warn":[]}
+{"kind":"land","acq":"2013-06-01","roster":false,"base":997500000,"det":682260000,"local":68226000,"rate":0.72,"sur":0.3,"echo":null,"evalEcho":null,"lthd":0,"warn":[]}
+{"kind":"succ","acq":"2010-06-01","roster":true,"base":1097500000,"det":427935000,"local":75718500,"rate":0.45,"echo":null,"evalEcho":true,"lthd":0,"warn":[]}
+{"kind":"succ","acq":"2010-06-01","roster":false,"base":1097500000,"det":427935000,"local":75718500,"rate":0.45,"echo":null,"evalEcho":null,"lthd":0,"warn":[]}
+{"kind":"succ","acq":"2013-06-01","roster":true,"base":1097500000,"det":757185000,"local":75718500,"rate":0.75,"sur":0.3,"echo":null,"evalEcho":null,"lthd":0,"warn":[]}
+{"kind":"succ","acq":"2013-06-01","roster":false,"base":1097500000,"det":757185000,"local":75718500,"rate":0.75,"sur":0.3,"echo":null,"evalEcho":null,"lthd":0,"warn":[]}
+{"mixed":"2010-06-01","det":822114825,"local":82211482,"base":1973455168,"excl":null,"lthdExcl":{"houseCount":2,"fromFallback":true},"keys":["multiHouseSurcharge","surchargeLthdExclusion"],"warn":["상가 부수토지(131.94㎡)가 건축물 바닥면적 기준(상가 몫 78395.79㎡ × 배율 = 235187.37㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 시행령」 제168조의11 제6항 제1호) — 이 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요). 양도일 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산했습니다."]}
+{"mixed":"2013-06-01","det":1040219269,"local":104021926,"base":1974808995,"excl":null,"lthdExcl":{"houseCount":2,"fromFallback":true},"keys":["multiHouseSurcharge","surchargeLthdExclusion","surchargeReliefReference"],"warn":["상가 부수토지(131.94㎡)가 건축물 바닥면적 기준(상가 몫 78395.79㎡ × 배율 = 235187.37㎡) 이내라 사업용으로 보았습니다(「지방세법 시행령」 제101조 제1항 제2호·제2항). 겸용 건물의 상가 몫 바닥면적은 입력하신 건물 전체 바닥면적을 연면적 비율로 나눈 값입니다(「소득세법 시행령」 제168조의11 제6항 제1호) — 이 방식을 직접 다룬 해석례는 확인하지 못했습니다(확인 필요). 양도일 현재의 건축물·용도지역 상태가 소유기간 내내 같았다고 보고 계산했습니다."]}

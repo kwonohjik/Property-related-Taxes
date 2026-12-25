@@ -1,0 +1,91 @@
+/** 교차 검토 — B1 수정 뒤 값 모의(데이터 행을 런타임에 더한다 · 소스 불변). SR-07 · 11호 부수 효과 · SR-47 · SR-110 게이트 */
+import fs from "node:fs";
+import { it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { POST } from "@/app/api/calc/transfer/route";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { REGULATED_REGIONS, governingDesignationStart, isRegulatedByBjdCode, designatedDistrictsForCode } from "@/lib/tax-engine/data/regulated-areas";
+import SUBAREA_STATUS from "./tax-engine/transfer/fixtures/regulated-subarea-code-status.json";
+
+vi.mock("@/lib/tax-engine/data/population-decline-areas", async (orig) => {
+  const m = (await orig()) as Record<string, unknown> & { populationDeclineLocationExcluded: (c: string | undefined, k: "decline" | "interest", a: Date | string) => string | null };
+  const G = new Set(["12210", "12240", "12270", "12300", "12330"]);
+  return { ...m, populationDeclineLocationExcluded: (c: string | undefined, k: "decline" | "interest", a: Date | string) => (process.env.SIM47 === "1" && c && G.has(c.slice(0, 5)) ? "metro_district" : m.populationDeclineLocationExcluded(c, k, a)) };
+});
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type J = any;
+const P = `${process.env.PLANB_OUT}/x1_sim.obs.txt`; fs.writeFileSync(P, "");
+const log = (s: string) => fs.appendFileSync(P, s + "\n");
+const other = (id: string, o: J = {}): J => ({ ...createHouseEntry(id), acquisitionOrigin: "general", acquisitionDate: "2016-03-01", officialPrice: "900000000", region: "capital", regionCode: "1165010100", ...o });
+const HOUSE = (o: J = {}): J => ({ ...makeDefaultAsset(1), acquisitionCause: "purchase", acquisitionDate: "2014-03-15", residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", surchargeReliefHouse: "", assetKind: "housing", fixedAcquisitionPrice: "300000000", actualSalePrice: "800000000", addressJibun: "", standardPriceAtTransfer: "500000000", ...o });
+function mk(o: { asset: J; houses?: J[]; td: string; form?: J }): TransferFormData {
+  const houses = o.houses ?? [];
+  return { ...createDefaultTransferFormData(), transferDate: o.td, filingDate: "", contractTotalPrice: String(o.asset.actualSalePrice), isOneHousehold: true, isRegulatedArea: false, isRegulatedAreaTouched: false, wasRegulatedAtAcquisition: false, wasRegulatedAtAcquisitionTouched: false,
+    householdHousingCount: String(houses.length + 1), houses, presaleRights: [], householdNoOtherHousesConfirmed: houses.length === 0, householdNoPresaleRightsConfirmed: true, bundledSaleMode: "actual", ...(o.form ?? {}), assets: [o.asset] } as unknown as TransferFormData;
+}
+const issues = (f: TransferFormData): string[] => [0, 1, 2, 3].flatMap((s) => { try { return collectStepIssues(s, f).map((i: J) => `${s}:${i.field}`); } catch (e) { return [`${s}:ERR:${String(e).slice(0, 80)}`]; } });
+async function run(f: TransferFormData): Promise<J> {
+  let body: J; try { body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))) as J; } catch (e) { return { err: "④ " + String(e).slice(0, 200) }; }
+  const res = await POST(new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  const json = (await res.json()) as J;
+  if (res.status !== 200) return { err: `${res.status} ${JSON.stringify(json).slice(0, 300)}` };
+  const r = json.data.result ?? json.data; const d = r.multiHouseSurchargeDetail ?? r.multiHouseSurchargeEvaluation;
+  return { r, d, notices: [...new Set([...(r.warnings ?? []), ...(d?.warnings ?? [])])] as string[] };
+}
+const line = (x: J, re?: RegExp): string => x.err ? "ERR " + x.err : `reg=${x.d?.isRegulatedAtTransfer} n=${x.d?.effectiveHouseCount} xr=[${(x.d?.exclusionReasons ?? []).map((e: J) => e.type)}] rateX=${x.d?.rateSurchargeStatutoryExcluded} +${x.r.surchargeRate} rate=${x.r.appliedRate} ltd=${x.r.longTermHoldingDeduction} exempt=${x.r.isExempt} 과표=${x.r.taxBase} 산출=${x.r.calculatedTax} 합계=${x.r.totalTax}${re ? ` W=${JSON.stringify(x.notices.filter((w: string) => re.test(w)).map((w: string) => w.slice(0, 150)))}` : ""}`;
+
+const G = "경기도 고양시 덕양구";
+const NEW5: [string, string, string][] = [["신원동", "41281103", "삼송택지개발지구"], ["오금동", "41281110", "삼송택지개발지구"], ["대자동", "41281117", "삼송택지개발지구"], ["용두동", "41281113", "삼송택지개발지구·원흥 공공주택지구"], ["도내동", "41281105", "원흥 공공주택지구"]];
+const exc = (f: J, o: J) => ({ ...(f as J).sellingHouseExclusion, ...o });
+const eleven = async (tag: string, code: string, n: string, inD: boolean | undefined) => {
+  const base = mk({ asset: HOUSE({ regionCode: code, addressJibun: `${G} ${n} 1`, regionInDesignatedDistrict: inD }), houses: [other("h1")], td: "2020-09-01" });
+  const f = { ...base, sellingHouseExclusion: exc(base, { saleDepositReceived: true, saleContractDate: "2020-06-10" }) } as TransferFormData;
+  log(`[11호 ${tag}] ${n} 지구=${inD} 양도 2020-09-01 계약 2020-06-10: 구간시작=${governingDesignationStart(code, "2020-09-01", inD)} ${line(await run(f), /공고|지구/)} iss=${JSON.stringify(issues(f))}`);
+};
+
+it("수정 전 — 11호 대조(신원동·삼송동)", async () => {
+  await eleven("전", "4128110300", "신원동", undefined);
+  await eleven("전", "4128111100", "삼송동", undefined);
+  await eleven("전", "4128111100", "삼송동", false);
+}, 60000);
+
+it("SR-110 게이트 — 새 접두가 행안부 스냅숏 픽스처에 있는가", () => {
+  const ST = (SUBAREA_STATUS as { status: Record<string, string> }).status;
+  for (const c of [...NEW5.map((x) => x[1]), "41590129", "41590130", "41590131", "41590132", "41590133", "41590134", "41590135", "41590136", "41590137", "41590138", "41590139", "41597104", "41597115", "41590127"]) log(`픽스처 ${c} = ${ST[c] ?? "없음"}`);
+});
+
+it("수정 뒤 모의 — SR-07 다섯 동", async () => {
+  const r = REGULATED_REGIONS.find((x) => x.code === "41281")!;
+  for (const [n, p, d] of NEW5) r.includedSubCodes!.push({ codePrefix: p, name: n, district: d, appliesFrom: "2019-11-08", appliesTo: "2020-06-18" });
+  for (const [n, p] of NEW5) {
+    const code = `${p}00`;
+    const j = isRegulatedByBjdCode(code, "2020-03-15");
+    log(`${n} ${code} 2020-03-15 ${j.isRegulated}/${j.confidence} 질문=${designatedDistrictsForCode(code).map((x) => x.district).join("|")}`);
+    for (const inD of [undefined, true, false]) {
+      const f = mk({ asset: HOUSE({ regionCode: code, addressJibun: `${G} ${n} 1`, regionInDesignatedDistrict: inD }), houses: [other("h1")], td: "2020-03-15" });
+      log(`   SR07-1/2 2주택 지구=${inD}: ${line(await run(f), /지구/)}`);
+    }
+    if (n === "신원동" || n === "도내동") for (const inD of [undefined, false]) {
+      const f2 = mk({ asset: HOUSE({ regionCode: code, addressJibun: `${G} ${n} 1`, acquisitionDate: "2020-01-10", regionInDesignatedDistrict: inD }), td: "2026-06-10" });
+      const y = await run(f2); log(`   SR07-3 1주택 2020-01-10 취득·거주 0 지구=${inD}: ${line(y, /지구|거주/)}`);
+    }
+  }
+  const f = mk({ asset: HOUSE({ regionCode: "4128112300", addressJibun: `${G} 화정동 1` }), houses: [other("h1")], td: "2020-03-15" });
+  log(`SR07-4 화정동(대조): ${line(await run(f), /지구/)}`);
+  for (const inD of [undefined, true, false]) await eleven("뒤", "4128110300", "신원동", inD);
+}, 110000);
+
+it("수정 뒤 모의 — SR-47", async () => {
+  for (const sim of ["0", "1"]) for (const [n, code] of [["광주 동구(현행)", "1221010100"], ["광주 광산구(현행)", "1233010100"], ["해남군(대조)", "1279025000"]] as [string, string][]) {
+    process.env.SIM47 = sim;
+    const f = mk({ asset: HOUSE({ regionCode: "1168010600", acquisitionDate: "2015-01-01", fixedAcquisitionPrice: "500000000", actualSalePrice: "1200000000", addressJibun: "서울특별시 강남구 역삼동 1" }), td: "2026-12-10",
+      houses: [other("h1"), other("h2", { regionCode: code, region: code.startsWith("1279") ? "non_capital" : "capital", acquisitionDate: "2026-08-01", officialPrice: "320000000", acquisitionOfficialPrice: "300000000", isPopulationDeclineArea: true, populationAreaType: "interest" })] });
+    const x = await run(f); log(`SR47 sim=${sim} ${n}: ${line(x)} 제외=${JSON.stringify(x.d?.excludedHouses?.map((e: J) => e.reason))}`);
+  }
+}, 60000);

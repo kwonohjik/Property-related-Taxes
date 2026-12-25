@@ -47,6 +47,11 @@ import {
   hasAggregationExclusionContent,
 } from "@/components/calc/results/comprehensive-result/AggregationExclusionSection";
 import {
+  CreditAmountCapRow,
+  creditBadge,
+  periodCreditLabel,
+} from "@/components/calc/results/comprehensive-result/OneHouseCredit2027";
+import {
   AlternativeOutcomes,
   DeductionRatio,
   hasDeductionRatio,
@@ -271,7 +276,7 @@ function HousingTaxSection({
                 <span>{formatRate(oneHouseDeduction.seniorRate)}</span>
               </div>
               <div className="flex justify-between mt-0.5">
-                <span>장기보유 공제율</span>
+                <span>{periodCreditLabel(oneHouseDeduction.period)}</span>
                 <span>{formatRate(oneHouseDeduction.longTermRate)}</span>
               </div>
               <div className="flex justify-between mt-0.5 font-medium text-foreground">
@@ -293,15 +298,16 @@ function HousingTaxSection({
                       bottom={formatKRW(oneHouseDeduction.apportionmentRatio.totalAssessedValue)}
                     />
                   </span>
-                  <span>§9⑦⑨</span>
+                  <span>{oneHouseDeduction.period ? "§9⑦⑪" : "§9⑦⑨"}</span>
                 </div>
               )}
+              <CreditAmountCapRow deduction={oneHouseDeduction} />
             </div>
             <TaxRow
               label="1세대1주택 세액공제"
               amount={-oneHouseDeduction.deductionAmount}
               sub
-              badge={oneHouseDeduction.apportionmentRatio ? "§9⑤~⑨ (§8④ 안분)" : "§9⑤~⑨"}
+              badge={creditBadge(oneHouseDeduction)}
               legalBasis="종합부동산세법 §9"
             />
           </>

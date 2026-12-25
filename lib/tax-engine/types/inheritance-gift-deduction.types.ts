@@ -200,10 +200,10 @@ export interface InheritanceDeductionInput {
   /**
    * §23의2①(소득세법 §89①3호 준용) 주택부수토지 실제 면적 (㎡).
    * - 아파트·공동주택가격은 부수토지 포함이므로 입력 불필요.
-   * - 단독주택 대형토지를 별도 EstateItem으로 분리 입력할 때만 면적 초과분 차감이 필요.
+   * - 단독주택은 건물·토지를 합친 한 주택 카드에 넣고, 토지가 배율 한도를 넘을 때 채운다(토지를 다른 카드로 나누면
+   *   그 가액이 상속주택가액에 들어가지 않는다).
    * - 미입력 시 차감 없음 (자동 안분 fallback 금지 정책 부합).
-   * - ancillaryLandArea·buildingFootprintArea·ancillaryLandRegion 세 필드 전부 또는 전무 입력.
-   *   일부만 입력 시 validation ⑧에서 차단.
+   * - 면적 2칸·지역·토지 기준시가·건물 기준시가 다섯 칸 전부 또는 전무 입력. 일부만 입력하면 ⑧·⑫가 막는다.
    */
   ancillaryLandArea?: number;
 
@@ -225,12 +225,13 @@ export interface InheritanceDeductionInput {
   ancillaryLandRegion?: AncillaryLandRegion;
 
   /**
-   * 주택부수토지 공시가격 (토지분만, 원) — §23의2① 초과분 차감의 기준가액.
-   * 개별주택가격(cohabitHouseStdPrice)은 건물+토지 일체이므로, 한도 초과분은 이 토지분 가액에서만
-   * 비례 차감하고 건물분은 보존한다(§23의2① 주택가액 전액 포함).
-   * ancillaryLandArea·buildingFootprintArea·ancillaryLandRegion과 함께 전부 입력 또는 전부 미입력.
+   * 부수토지 전체의 기준시가 (개별공시지가 × 면적, 원). 주택 평가액 중 토지 몫을 정하는 비율에 쓴다(`cohabitLandValue`).
+   * 초과분은 토지 몫에서만 빼고 건물분은 보존한다. 토지·건물을 나눠 감정했으면 토지 감정가액.
    */
   ancillaryLandStdPrice?: number;
+
+  /** 건물 기준시가 (국세청 건물 기준시가, 원) — 위 비율의 나머지. 토지·건물을 나눠 감정했으면 건물 감정가액. */
+  ancillaryBuildingStdPrice?: number;
 }
 
 /** 상속공제 계산 결과 */
