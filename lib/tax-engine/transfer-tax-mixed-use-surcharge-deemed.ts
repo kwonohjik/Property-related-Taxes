@@ -1,0 +1,126 @@
+/**
+ * 겸용주택 **중과 배제 ① 요소**(영 §167의10①15호 · §167의3①13호) 판정 — `transfer-tax-mixed-use-exemption.ts`에서 800줄 정책으로 분리.
+ *
+ * 비과세 판정(`judgeMixedUseOneHouseExemption`)이 만든 주택 수·의제 판정 입력을 받아, 단건 `resolveSurchargeDeemedOneHouseDetail`과
+ * 같은 순서·같은 술어(E-7)로 의제를 고른다: §89② 게이트(15호 주택 수로 다시 판정 — 단건과 같은 값) → §155①④⑤ → §155②③ →
+ * 조특법 감면주택 → §155⑳ → §155⑥·⑧(#16) → §156의2·§156의3.
+ */
+import type { OneHouseSpecialRulesData } from "./schemas/rate-table.schema";
+import type { DeemedOneHouseBasis } from "./types/multi-house-surcharge.types";
+import type { MixedUseAssetInput } from "./types/transfer-mixed-use.types";
+import { qualifiesUnavoidableOutsideCapital } from "./transfer-tax-exemption";
+import {
+  inheritedGeneralHouseSurchargeBasis,
+  specialActHouseExclusionBasis,
+  culturalOrUnavoidableDeemingBasis,
+  type verifiedSpecialAct15Exclusions,
+} from "./transfer-tax-house-exclusion-step";
+import type { Article89Clause2Result } from "./transfer-tax-89-2-exclusion";
+import { clause2BlocksSurchargeDeeming, clause2SurchargeDeemed } from "./transfer-tax-89-2-consequences";
+import { temporaryTwoHouseRightClause } from "./one-house/merge-deeming";
+import type { DeemedOneHouseReqInput } from "./one-house/merge-deeming";
+
+export interface MixedUseSurchargeDeemed {
+  /** 영 §167의10①15호 ① 요소 — §155①④⑤ 의제 또는 §155②③ 상속주택 경로. */
+  surchargeDeemedOneHouseBy155: DeemedOneHouseBasis | undefined;
+  /** `surchargeDeemedOneHouseBy155`의 표시용 근거 조문 — 조특법 감면주택 · §156의2·§156의3 경로(E-14a · E-7) */
+  surchargeDeemedOneHouseSource: string | undefined;
+  /** `surchargeDeemedOneHouseBy155`가 상속 제외에 기댄 ⑥·⑧ 2중첩인가 — 중과 상세 고지(#16) */
+  surchargeDeemedRestsOnInheritedExclusion: boolean;
+  /** SR1225-61 — 혼인 의제가 상속주택 제외 위에 섰는가(단건 `resolveSurchargeDeemedOneHouseDetail`과 같은 값) */
+  surchargeMergeRestsOnInheritedExclusion: boolean;
+  /** 4호 슬롯 재판정 값 — `article155SpecialHouses` 미전달이면 undefined(route 값 유지) */
+  surchargeUnavoidableOutsideCapitalSlot: boolean | undefined;
+  /** 구 영 §167의11①1호 인용 범위 — §156의2③④·§156의3②③ 직접 경로(E-14f · 단건 `resolveSurchargeDeemedOneHouseDetail`과 같은 값) */
+  rightDeemingCitedByOldClause1: boolean | undefined;
+}
+
+export function resolveMixedUseSurchargeDeemed(ctx: {
+  isOneHousehold: boolean;
+  /** 15호 ① 요소 주택 수(`surcharge15HouseCount`) */
+  surcharge15Count: number;
+  /** 제외 전 세대 주택 수(`householdHousingCountForExclusion`) */
+  rawHouseCount: number;
+  inheritedExcludedCount: number;
+  /** 조특법(§99의4·§98의9·보유 감면주택·인구감소지역)으로 뺀 수 */
+  specialActExcludedCount: number;
+  verifiedSpecial: ReturnType<typeof verifiedSpecialAct15Exclusions>;
+  transferDate: Date;
+  /** §155①④⑤ 의제 — 비과세 축과 공유하는 판정(`resolveDeemedOneHouseBy155(deemedInput)`) */
+  deemedOneHouseBy155: DeemedOneHouseBasis | undefined;
+  deemedInput: DeemedOneHouseReqInput;
+  rentalResidenceDeemed: boolean;
+  special155Facts: MixedUseAssetInput["article155SpecialHouses"];
+  /** §89② 판정을 15호 주택 수로 다시 한 값 — `article89Clause2Facts` 미전달이면 undefined */
+  clause2ForSurcharge: Article89Clause2Result | undefined;
+  oneHouseSpecialRules: OneHouseSpecialRulesData;
+}): MixedUseSurchargeDeemed {
+  const { isOneHousehold, surcharge15Count, inheritedExcludedCount, transferDate, deemedOneHouseBy155, deemedInput } = ctx;
+  const { special155Facts, clause2ForSurcharge } = ctx;
+  // E-14a — 확인된 조특법 감면주택 제외만으로 1주택(단건과 같은 술어). 상속 경로가 서면 쓰지 않는다.
+  const specialDeemed = specialActHouseExclusionBasis({
+    isOneHousehold,
+    houseCount: surcharge15Count,
+    inheritedExcludedCount,
+    ...ctx.verifiedSpecial,
+  });
+  const surchargeBlocked = clause2ForSurcharge !== undefined && clause2BlocksSurchargeDeeming(clause2ForSurcharge);
+  const inheritedDeemed = inheritedGeneralHouseSurchargeBasis({
+    isOneHousehold,
+    houseCount: surcharge15Count,
+    inheritedExcludedCount,
+    specialActExcludedCount: ctx.specialActExcludedCount,
+    specialActVerified15Count: ctx.verifiedSpecial.specialActVerified15Count,
+    transferDate,
+  });
+  // #16(G8-3) — 상속·조특법 제외로 2주택이 된 세대의 §155⑥·⑧ 의제. 단건과 같은 술어 · 비과세 축(`special155Basis`)과 같은 선언이다.
+  const cultural155Deemed =
+    deemedOneHouseBy155 === undefined && inheritedDeemed === undefined && specialDeemed === undefined && !ctx.rentalResidenceDeemed
+      ? culturalOrUnavoidableDeemingBasis({
+          isOneHousehold,
+          houseCount: surcharge15Count,
+          rawHouseCount: ctx.rawHouseCount,
+          inheritedExcludedCount,
+          specialActExcludedCount: ctx.specialActExcludedCount,
+          transferDate,
+          culturalHeritageHouse: special155Facts?.culturalHeritageHouse,
+          culturalHeritageHouseId: special155Facts?.culturalHeritageHouseId,
+          unavoidableOutsideCapitalHouse: special155Facts?.unavoidableOutsideCapitalHouse,
+          knownHouseExclusionHouseIds: deemedInput.knownHouseExclusionHouseIds,
+        })
+      : undefined;
+  const rightDeemed =
+    deemedOneHouseBy155 === undefined && inheritedDeemed === undefined && specialDeemed === undefined && !ctx.rentalResidenceDeemed && cultural155Deemed === undefined && clause2ForSurcharge
+      ? clause2SurchargeDeemed(clause2ForSurcharge)
+      : undefined;
+
+  return {
+    // E-14d — §155②③(상속주택 + 일반주택)은 주택 수가 1로 줄어 §155①④⑤ 의제 분기에 걸리지 않는다
+    //   ⇒ 단건(`resolveSurchargeDeemedOneHouse`)과 같은 술어로 경로를 연다.
+    surchargeDeemedOneHouseBy155: surchargeBlocked
+      ? undefined
+      : (deemedOneHouseBy155 ?? inheritedDeemed ?? specialDeemed?.basis ?? (ctx.rentalResidenceDeemed ? "long_term_rental_residence" : undefined) ?? cultural155Deemed ?? rightDeemed?.basis),
+    surchargeDeemedRestsOnInheritedExclusion: !surchargeBlocked && cultural155Deemed !== undefined && inheritedExcludedCount > 0,
+    surchargeMergeRestsOnInheritedExclusion: !surchargeBlocked && deemedOneHouseBy155 === "marriage_merge" && inheritedExcludedCount > 0,
+    // #16 — 영 §167의10①4호 슬롯의 주택 수는 ① 요소와 같은 제외 후 값이다(route가 원시 수로 만든 boolean을 대체한다).
+    surchargeUnavoidableOutsideCapitalSlot:
+      special155Facts?.unavoidableOutsideCapitalHouse && isOneHousehold
+        ? qualifiesUnavoidableOutsideCapital({
+            householdHousingCount: surcharge15Count,
+            inheritedHouseExclusionCount: inheritedExcludedCount,
+            transferDate,
+            unavoidableOutsideCapitalHouse: special155Facts.unavoidableOutsideCapitalHouse,
+            knownHouseExclusionHouseIds: deemedInput.knownHouseExclusionHouseIds,
+          })
+        : undefined,
+    // E-14a · E-7 — 조특법 · §156의2·§156의3 경로의 근거 조문(표시용). 다른 경로는 없다.
+    //   SR1225-04 — §155①이 권리 취득 타이밍(§156의2③·④)으로 섰으면 그 조문.
+    surchargeDeemedOneHouseSource:
+      surchargeBlocked
+        ? undefined
+        : deemedOneHouseBy155 !== undefined || inheritedDeemed !== undefined
+          ? temporaryTwoHouseRightClause(deemedOneHouseBy155, deemedInput, ctx.oneHouseSpecialRules)
+          : (specialDeemed?.source ?? rightDeemed?.source),
+    rightDeemingCitedByOldClause1: surchargeBlocked ? undefined : rightDeemed?.citedByOldClause1,
+  };
+}
