@@ -123,6 +123,8 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   isNonprofitBusinessOperator: boolean;
   /** 차량·기계장비·선박·항공기 종류(지방세법 §12①) — 물건 유형과 맞는 값만 표시·전송 */
   nonRealtyKind: string;
+  /** 차량·기계장비 — 시가표준액보다 적은 신고가액을 인정하는 사유(영 §18의3①). "" = 해당 없음 */
+  vehiclePriceException: string;
   reportedPrice: string;
   marketValue: string;
   standardValue: string;
@@ -194,6 +196,8 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   saleSellerRelation: string; // "spouse" | "lineal_ascendant" | "lineal_descendant" | ""
   /** 배우자·직계존비속 매매 — 지급이 증명되는 금액(지법 §7⑪4호). 비우면 전체 증여 */
   saleProvenPayment: string;
+  /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2) */
+  isHouseLandOnly: boolean;
 
   // ─── [P1 v3] §13의2④ 조정지역 지정 전 계약 보호 ───
   /** 계약일이 조정지역 지정고시일 이전인지 */
@@ -514,6 +518,7 @@ export const INITIAL_FORM: FormState = {
   acquiredBy: "individual",
   isNonprofitBusinessOperator: false,
   nonRealtyKind: "",
+  vehiclePriceException: "",
   reportedPrice: "",
   marketValue: "",
   standardValue: "",
@@ -561,6 +566,7 @@ export const INITIAL_FORM: FormState = {
   giftorIs1HHHolder: false,
   saleSellerRelation: "",
   saleProvenPayment: "",
+  isHouseLandOnly: false,
 
   // P1 §13의2④
   contractDateBeforeRegulation: false,

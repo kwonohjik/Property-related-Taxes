@@ -32,6 +32,7 @@ import { isInheritanceCause } from "@/lib/calc/acquisition-cause-group";
 import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { validateFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
+import { validateTaxBaseFields } from "@/lib/calc/acquisition-tax-base-fields";
 import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
 import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
@@ -68,6 +69,12 @@ export function validateAcquisitionCrossFields(
     if (villaChosen && !hasAcquisitionDateInput(form)) {
       return "별장은 취득일이 2023년 3월 14일 전인지에 따라 중과 여부가 갈립니다 — 취득일을 정할 날짜(잔금일·등기접수일·증여계약일·상속개시일·사용승인일 등)를 입력하세요.";
     }
+  }
+
+  // ── step 1 (물건 상세)·step 3 (전체 주택 시가표준액을 다시 보여 주는 단계) — 차량·기계장비 시가표준액 · 부속토지만 취득. ⑫와 같은 술어 ──
+  if (step === 1 || step === 3) {
+    const msg = validateTaxBaseFields(form);
+    if (msg) return msg;
   }
 
   // ── step 1 (물건 상세) — 과세표준을 정할 값이 하나도 없으면 막는다 (V-4 · Q-2) ──

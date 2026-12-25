@@ -12,6 +12,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { SaleContractTransitionBlock } from "./SaleContractTransitionBlock";
 import { NonRealtyKindField } from "./NonRealtyKindField";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
+import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
 import {
   PROPERTY_TYPE_LABELS,
   INITIAL_FORM,
@@ -373,12 +374,14 @@ export function Step0({
 
       {!isDeemed && isBurdened && (
         <>
-          <CurrencyInput
-            label="취득가액 (시가)"
-            value={form.marketValue}
-            onChange={(v) => set("marketValue", v)}
-            placeholder="부담부증여 전체 시가"
-          />
+          {usesMarketValueInput(form) && (
+            <CurrencyInput
+              label="취득가액 (시가)"
+              value={form.marketValue}
+              onChange={(v) => set("marketValue", v)}
+              placeholder="부담부증여 전체 시가"
+            />
+          )}
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <label className={labelCls}>승계 채무액</label>

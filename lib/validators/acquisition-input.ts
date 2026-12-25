@@ -14,6 +14,9 @@
 import { natHousingInputIssue } from "@/lib/tax-engine/acquisition-nat-housing-scope";
 import { familySaleInputIssue } from "@/lib/tax-engine/acquisition-family-sale";
 import { NON_REALTY_KINDS, nonRealtyKindIssue } from "@/lib/tax-engine/acquisition-non-realty-rate";
+import { houseLandOnlyIssue } from "@/lib/tax-engine/acquisition-low-price";
+import { VEHICLE_PRICE_EXCEPTIONS } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
+import { vehicleTaxBaseIssue } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
 import { burdenedGiftSpecialRateIssue } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 import { ACQUIRED_HOUSE_EXCLUSION_CODES } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import { z } from "zod";
@@ -401,6 +404,8 @@ export const acquisitionTaxInputSchema = z.object({
   acquiredBy: acquirerTypeSchema,
   isNonprofitBusinessOperator: z.boolean().optional(),
   nonRealtyKind: z.enum(NON_REALTY_KINDS).optional(),
+  vehiclePriceException: z.enum(VEHICLE_PRICE_EXCEPTIONS).optional(), // 차량·기계장비 사실상취득가격 인정 사유(영 §18의3①)
+  isHouseLandOnly: z.boolean().optional(), // 주택의 부속토지만 취득(영 §11의3·§18의2)
   isRelatedParty: z.boolean().optional(),
 
   // ─── 주택 관련 ───
@@ -643,6 +648,11 @@ export const acquisitionTaxInputSchema = z.object({
   // 차량·기계장비·선박·항공기 종류(§12①) — ⑧·엔진과 같은 술어
   const kindIssue = nonRealtyKindIssue(d);
   if (kindIssue) issue(["nonRealtyKind"], kindIssue);
+  // 차량·기계장비 무상취득의 시가표준액 · 부속토지만 취득의 두 시가표준액 — ⑧과 같은 술어
+  const vehicleBase = vehicleTaxBaseIssue(d);
+  if (vehicleBase) issue(["standardValue"], vehicleBase);
+  const houseLand = houseLandOnlyIssue(d);
+  if (houseLand) issue(["wholeHouseStandardValue"], houseLand);
   // 부담부증여와 함께 성립하지 않는 §15① 세율특례 — ⑧과 같은 술어
   const burdenedSpecialIssue = burdenedGiftSpecialRateIssue(d);
   if (burdenedSpecialIssue) issue(["specialRateType"], burdenedSpecialIssue);
@@ -650,6 +660,7 @@ export const acquisitionTaxInputSchema = z.object({
   const familySale = familySaleInputIssue({
     ...d, hasInstallments: (d.installments?.length ?? 0) > 0,
     hasMarketBasis: (d.marketValue ?? 0) > 0 || (d.standardValue ?? 0) > 0 || !!d.standardPriceInput,
+    hasStandardBasis: (d.standardValue ?? 0) > 0,
   });
   if (familySale) issue([familySale.path], familySale.message);
   // 간주취득 — 원인에 맞는 서브객체가 없으면 「과세 요건 미충족」으로 세액 0이었다.

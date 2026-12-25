@@ -7,6 +7,7 @@
  * computeAcquisitionSummary(form) 순수 함수로 합계 계산.
  */
 
+import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
 import { formFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { useMemo } from "react";
 import { WizardSidebar } from "@/components/calc/shared/WizardSidebar";
@@ -400,7 +401,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
 
   let rawValue = 0;
   if (isBurdened) {
-    rawValue = parseAmount(form.marketValue) ?? 0;
+    rawValue = usesMarketValueInput(form) ? parseAmount(form.marketValue) : parseAmount(form.standardValue);
   } else if (isOriginal) {
     rawValue = parseAmount(form.constructionCost) ?? 0;
   } else {

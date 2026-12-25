@@ -8,6 +8,7 @@ import type { FormState } from "@/components/calc/acquisition/shared";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { formFamilySale, isFormFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
+import { isVehicleOrMachinery } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
 
 /** 연부취득 회차 중 지급일·금액이 있는 것 (연부 모드가 아니면 빈 배열) */
 export function formInstallmentPayments(form: FormState): { paymentDate: string; amount: number; label?: string }[] {
@@ -43,6 +44,7 @@ export function formKnownEngineTaxBase(form: FormState): number | undefined {
     if (payments.length > 0) return payments.reduce((s, p) => s + p.amount, 0);
     // 배우자·직계존비속 매매 — 엔진이 확정한 과세표준(전체 유상으로 부당행위계산을 보는 경우는 모른다)
     if (isFormFamilySale(form)) return formFamilySale(form)?.taxBase?.taxBase;
+    if (isVehicleOrMachinery(form.propertyType)) return undefined; // 시가표준액으로 갈릴 수 있다(§10의5①)
     const price = parseAmount(form.reportedPrice);
     return !form.isRelatedParty && price > 0 ? price : undefined;
   }
