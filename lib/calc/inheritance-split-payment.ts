@@ -30,6 +30,8 @@ import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { getInheritanceFilingDueDates } from "./inheritance-gift-filing-deadline";
+import { extendedFilingDeadline } from "./filing-deadline";
+import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 
 type PayableBaseResult = Pick<InheritanceTaxResult, "finalTax" | "culturalHeritageDeferredTax">;
 
@@ -106,6 +108,8 @@ export interface InheritanceSplitPaymentSlice {
   deathDate?: string;
   /** §67④ 비거주자 9개월 */
   decedentType?: "resident" | "non_resident";
+  /** §67④ 외국에 주소를 둔 상속인 9개월 — 빠뜨리면 6개월로 계산되므로 키를 생략할 수 없다 */
+  foreignAddressHeir: boolean | undefined;
 }
 
 /**
@@ -118,7 +122,7 @@ export function inheritanceSplitPaymentResult(payableTax: number, slice: Inherit
     payableTax,
     applyInstallmentSplit: true,
     requestedSplitAmount: slice.splitPaymentAmount ? parseAmount(slice.splitPaymentAmount) : undefined,
-    filingDeadline: getInheritanceFilingDueDates(slice.deathDate, slice.decedentType).filing,
+    filingDeadline: getInheritanceFilingDueDates(slice.deathDate, { decedentType: slice.decedentType, foreignAddressHeir: slice.foreignAddressHeir }).filing,
   });
 }
 
@@ -131,10 +135,29 @@ export function inheritanceSplitPaymentFilingAmount(
   return split?.applied ? split.secondPayment : undefined;
 }
 
-export interface InheritancePaymentInKindSlice {
+export interface PaymentInKindApplicationSlice {
+  /** 유가증권 수납가액 계산(§75①)을 켰는가 — 물납 신청일 칸은 이때만 보인다 */
+  paymentInKindSecEnabled: boolean;
+  paymentInKindApplicationDate: string;
+  deathDate: string | undefined;
+  decedentType: "resident" | "non_resident" | undefined;
+  foreignAddressHeir: boolean | undefined;
+}
+
+export interface InheritancePaymentInKindSlice extends PaymentInKindApplicationSlice {
   paymentInKindEnabled: boolean;
   paymentInKindIneligibleAmount: string;
   paymentInKindRequestedAmount: string;
+}
+
+/** 물납 신청일 — 화면에서 넣은 날, 없으면 신고기한(국세기본법 §5①로 늘어난 날 — 신고서 ㊺ 주석과 같은 날). §73④ 적용 시기 판정용 */
+export function inheritancePaymentInKindApplicationDate(slice: PaymentInKindApplicationSlice): string | undefined {
+  if (slice.paymentInKindSecEnabled && isRealIsoDate(slice.paymentInKindApplicationDate)) return slice.paymentInKindApplicationDate;
+  const { filing } = getInheritanceFilingDueDates(slice.deathDate, {
+    decedentType: slice.decedentType,
+    foreignAddressHeir: slice.foreignAddressHeir,
+  });
+  return filing ? extendedFilingDeadline(filing) : undefined;
 }
 
 /**
@@ -145,7 +168,9 @@ export function inheritancePaymentInKindAssessment(
   result: InheritanceTaxResult,
   estateItems: EstateItem[],
   ineligibleAmount: number,
-  requestedAmount?: number,
+  requestedAmount: number | undefined,
+  /** `inheritancePaymentInKindApplicationDate` */
+  applicationDate: string | undefined,
 ) {
   return calcPaymentInKindAssessment({
     finalTax: inheritancePayableBaseTax(result),
@@ -154,7 +179,9 @@ export function inheritancePaymentInKindAssessment(
     priorGiftToHeirTotal: result.priorGiftToHeirTotal ?? 0,
     taxableEstateValue: result.taxableEstateValue,
     assets: derivePaymentInKindAssets(estateItems, result, ineligibleAmount),
+    gifts: result.paymentInKindGifts,
     requestedAmount,
+    applicationDate,
   });
 }
 
@@ -168,15 +195,27 @@ export function inheritancePaymentInKindFilingAmount(
   estateItems: EstateItem[],
   slice: InheritancePaymentInKindSlice,
 ): number | undefined {
+  return inheritancePaymentInKindFiling(result, estateItems, slice)?.amount;
+}
+
+/** 별지9호 ㊸ 금액과 신고서 항목 주석(비상장주식 한도가 이 금액을 정했을 때만) */
+export function inheritancePaymentInKindFiling(
+  result: InheritanceTaxResult,
+  estateItems: EstateItem[],
+  slice: InheritancePaymentInKindSlice,
+): { amount: number; note?: string } | undefined {
   if (!slice.paymentInKindEnabled) return undefined;
   const d = inheritancePaymentInKindAssessment(
     result,
     estateItems,
     parseAmount(slice.paymentInKindIneligibleAmount),
     slice.paymentInKindRequestedAmount ? parseAmount(slice.paymentInKindRequestedAmount) : undefined,
+    inheritancePaymentInKindApplicationDate(slice),
   );
   if (!d.eligible) return undefined;
-  return d.acceptedRequest ?? d.allowedLimit;
+  const amount = d.acceptedRequest ?? d.allowedLimit;
+  const note = amount === d.allowedLimit ? d.unlistedLimit?.notices.join(" ") : undefined;
+  return { amount, ...(note ? { note } : {}) };
 }
 
 /**

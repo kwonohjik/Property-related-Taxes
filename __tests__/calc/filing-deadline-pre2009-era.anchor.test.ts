@@ -43,14 +43,14 @@ describe("증여 §68① — 2009.1.1. 전 증여는 「증여받은 날부터 3
 
 describe("상속 §67① — 2009.1.1. 전 개시는 「상속개시일부터 6월」(§67④ 9월)·분납 45일", () => {
   it("[I-2008] 2008-06-10 개시·거주자 → 신고 2008-12-10 · 분납 2009-01-24", () => {
-    expect(getInheritanceFilingDueDates("2008-06-10", "resident")).toEqual({
+    expect(getInheritanceFilingDueDates("2008-06-10", { decedentType: "resident", foreignAddressHeir: undefined })).toEqual({
       filing: "2008-12-10",
       installment: "2009-01-24",
     });
   });
 
   it("[I-2008-NR] 2008-06-10 개시·비거주자 → 9월 2009-03-10 · 분납 2009-04-24", () => {
-    expect(getInheritanceFilingDueDates("2008-06-10", "non_resident")).toEqual({
+    expect(getInheritanceFilingDueDates("2008-06-10", { decedentType: "non_resident", foreignAddressHeir: undefined })).toEqual({
       filing: "2009-03-10",
       installment: "2009-04-24",
     });

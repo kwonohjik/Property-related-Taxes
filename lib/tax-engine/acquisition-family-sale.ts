@@ -12,7 +12,8 @@
  * 연부취득·세율특례(§15①)와는 함께 계산하지 않는다 — 화면·API는 같은 술어로 막고, 엔진은 일반 매매로 계산하고 알린다.
  */
 import { ACQUISITION, ACQUISITION_FAMILY_SALE as L, ACQUISITION_FAMILY_SALE_CONST as C } from "./legal-codes";
-import { isRelatedPartyLowPrice, priceGap, priceGapText } from "./acquisition-low-price";
+import { HOUSE_LAND_CONVERSION_NOTICE, houseLandBasis, isRelatedPartyLowPrice, priceGap, priceGapText } from "./acquisition-low-price";
+import { isVehicleOrMachinery, vehicleGratuitousTaxBase, vehicleOnerousTaxBase } from "./acquisition-vehicle-tax-base";
 import { calcStandardPrice } from "./acquisition-standard-price";
 import { determineAcquisitionTiming } from "./acquisition-timing";
 import { assessPreRegulationContract } from "./acquisition-surcharge/exclusion";
@@ -55,13 +56,16 @@ export function familySaleIssue(p: ApplyInput & { specialRateType?: string; hasI
 
 /** 매도인 관계를 고른 매매의 입력 누락·모순 — ⑧⑫가 같이 쓴다. 시가 기준이 없으면 저가 거래 여부를 판정할 수 없다 */
 export function familySaleInputIssue(
-  p: ApplyInput & { specialRateType?: string; hasInstallments: boolean; reportedPrice: number; saleProvenPayment?: number; hasMarketBasis: boolean },
+  p: ApplyInput & { specialRateType?: string; hasInstallments: boolean; reportedPrice: number; saleProvenPayment?: number; hasMarketBasis: boolean; propertyType?: string; hasStandardBasis?: boolean },
 ): { path: "saleSellerRelation" | "saleProvenPayment" | "standardValue"; message: string } | null {
   if (!isFamilySale(p)) return null;
   const issue = familySaleIssue(p);
   if (issue) return { path: "saleSellerRelation", message: issue };
   if ((p.saleProvenPayment ?? 0) > p.reportedPrice) {
     return { path: "saleProvenPayment", message: `지급이 증명되는 금액(${won(p.saleProvenPayment ?? 0)})이 취득가액(${won(p.reportedPrice)})보다 큽니다 — 두 금액을 확인하세요.` };
+  }
+  if (p.propertyType !== undefined && isVehicleOrMachinery(p.propertyType) && !p.hasStandardBasis) {
+    return { path: "standardValue", message: `차량·기계장비를 배우자·직계존비속에게서 매매로 취득하면 증여로 보는 부분을 시가표준액으로 과세합니다(${L.DEEMED_GIFT}) — 시가표준액을 입력하세요.` };
   }
   if (!p.hasMarketBasis) {
     return { path: "standardValue", message: `배우자·직계존비속에게서 매매로 취득하면 시가와 대가의 차액을 판정해야 합니다(${L.DEEMED_GIFT}) — 시가인정액 또는 시가표준액을 입력하세요.` };
@@ -75,6 +79,7 @@ type ResolveInput = Pick<AcquisitionTaxInput, "acquisitionCause" | "acquiredBy" 
       AcquisitionTaxInput,
       | "saleSellerRelation" | "saleProvenPayment" | "marketValue" | "standardValue" | "standardPriceInput" | "specialRateType"
       | "installments" | "acquisitionOwnershipShare" | "balancePaymentDate" | "registrationDate"
+      | "vehiclePriceException" | "isHouseLandOnly" | "wholeHouseStandardValue"
     >
   >;
 
@@ -111,15 +116,19 @@ export function resolveFamilySale(input: ResolveInput, acquisitionDate: string =
   // 시가 — 시가인정액, 없으면 거래금액(영 §14①1호)과 시가표준액 중 큰 금액. 2022년까지는 시가인정액 제도가 없다
   const isPre2023 = date < C.MARKET_VALUE_REGIME_FROM;
   const value = isPre2023 ? priceOrStandard : market ?? priceOrStandard;
+  // 차량·기계장비는 증여로 보면 시가표준액(§10의5①1호) — 시가인정액은 저가 거래 판정에만 쓴다
+  const vehicleStandard = !isPre2023 && isVehicleOrMachinery(input.propertyType) ? standard : undefined;
   const r: FamilySaleResolution =
     proven === 0
-      ? giftOutcome(value, isPre2023, market, `대가를 지급한 사실이 증명되는 금액이 입력되지 않아 전체를 증여로 계산했습니다`)
+      ? giftOutcome(value, isPre2023, market, `대가를 지급한 사실이 증명되는 금액이 입력되지 않아 전체를 증여로 계산했습니다`, vehicleStandard)
       : date >= C.WHOLE_RECOGNITION_FROM
-        ? from2026(input, date, price, proven, value, market)
-        : until2025(input, isPre2023, price, proven, value);
+        ? from2026(input, date, price, proven, value, market, vehicleStandard)
+        : isVehicleOrMachinery(input.propertyType)
+          ? vehicleUntil2025(input, date, price, proven, standard)
+          : until2025(input, isPre2023, price, proven, value);
 
   if (r.outcome !== "onerous" || date >= C.WHOLE_RECOGNITION_FROM) {
-    if (!isPre2023 && market === undefined) {
+    if (!isPre2023 && market === undefined && (vehicleStandard === undefined || (date >= C.WHOLE_RECOGNITION_FROM && proven > 0))) {
       r.warnings.push(
         `시가인정액이 입력되지 않아 거래금액(${L.MARKET_VALUE_SALE})과 시가표준액 중 큰 금액 ${won(value)}을 시가로 보았습니다 — 매매사례가액·감정가액이 있으면 결과가 달라질 수 있어 확인 필요입니다.`,
       );
@@ -138,10 +147,10 @@ export function resolveFamilySale(input: ResolveInput, acquisitionDate: string =
   return { ...r, warnings: r.warnings, legalBasis: [L.DEEMED_GIFT, ...r.legalBasis] };
 }
 
-function giftOutcome(value: number, isPre2023: boolean, market: number | undefined, why: string): FamilySaleResolution {
+function giftOutcome(value: number, isPre2023: boolean, market: number | undefined, why: string, vehicleStandard?: number): FamilySaleResolution {
   return {
     outcome: "gift",
-    taxBase: base(
+    taxBase: vehicleStandard !== undefined ? vehicleGratuitousTaxBase(vehicleStandard) : base(
       !isPre2023 && market !== undefined ? "recognized_market" : "standard_value",
       value,
       ACQUISITION.GRATUITOUS_TAX_BASE,
@@ -186,21 +195,52 @@ function until2025(input: ResolveInput, isPre2023: boolean, price: number, prove
   };
 }
 
-function from2026(input: ResolveInput, date: string, price: number, proven: number, value: number, market: number | undefined): FamilySaleResolution {
-  const g = priceGap(value, proven, input.acquisitionOwnershipShare, date);
+/** 2025년까지의 차량·기계장비 — 전체 과세표준은 유상취득 규칙(신고가액이 시가표준액보다 적으면 시가표준액)이고, 대금 전액이 증명되면 전체 유상 */
+function vehicleUntil2025(input: ResolveInput, date: string, price: number, proven: number, standard: number): FamilySaleResolution {
+  const whole = vehicleOnerousTaxBase(input, standard, date);
+  if (proven >= price) {
+    return {
+      outcome: "onerous",
+      taxBase: whole,
+      warnings: [
+        `배우자·직계존비속에게서 매매로 취득했지만 거래금액 ${won(price)} 전액의 지급이 증명된다고 입력하여 전체를 유상취득으로 계산했습니다(${L.PAYMENT_PROOF}). 인정 여부는 과세권이 있는 지방자치단체가 판단하므로 확인 필요입니다.`,
+      ],
+      legalBasis: [L.PAYMENT_PROOF],
+    };
+  }
+  const gratuitous = whole.taxBase - proven;
+  return {
+    outcome: "split",
+    taxBase: {
+      ...whole,
+      method: "split_onerous",
+      legalBasis: L.DEEMED_GIFT,
+      formulaNote: `전체 과세표준 ${won(whole.taxBase)} = 지급이 증명된 금액 ${won(proven)} + 증여로 보는 금액 ${won(gratuitous)}`,
+      breakdown: { onerousTaxBase: proven, gratuitousTaxBase: gratuitous },
+    },
+    warnings: [
+      `배우자·직계존비속 매매 — 2025.12.31. 이전 취득은 지급이 증명된 ${won(proven)}만 유상취득으로, 나머지 ${won(gratuitous)}은 증여로 나누어 계산했습니다(${L.DEEMED_GIFT} 본문·4호, 조세심판원 2024지1090·2022지0753). 인정 여부는 과세권이 있는 지방자치단체가 판단하므로 확인 필요입니다.`,
+    ],
+    legalBasis: [L.PAYMENT_PROOF, whole.legalBasis],
+  };
+}
+
+function from2026(
+  input: ResolveInput, date: string, price: number, proven: number, value: number, market: number | undefined, vehicleStandard?: number,
+): FamilySaleResolution {
+  const g = priceGap(value, proven, input.acquisitionOwnershipShare, date, houseLandBasis(input));
   const low = g.gap > 0 && (g.comparedGap >= C.LOW_PRICE_GAP || g.gap * C.LOW_PRICE_RATIO_DENOMINATOR >= value * C.LOW_PRICE_RATIO_NUMERATOR);
   const partial = proven < price
     ? [
         `거래금액 ${won(price)} 중 일부(${won(proven)})만 증명되는 경우 — 증명된 금액을 대가로 보고 저가 여부를 판정했습니다(${L.PAYMENT_PROOF} 단서의 문언). 이 계산에 직접 답한 해석례를 찾지 못해 확인 필요입니다.`,
       ]
     : [];
-  const appurtenant = date >= C.SHARE_CONVERSION_FROM && !low && (input.propertyType === "housing" || input.propertyType === "land")
-    ? [`주택의 부속토지만 취득했다면 전체 주택을 취득한 것으로 보아 계산한 차액으로 판정합니다(${L.LOW_PRICE_TYPE}) — 이 계산에는 반영하지 않았으므로 확인 필요입니다.`]
-    : [];
+  if (g.houseLandConverted) partial.push(HOUSE_LAND_CONVERSION_NOTICE);
   if (low) {
     const gift = giftOutcome(
       value, false, market,
       `증명된 대가 ${won(proven)}과 시가 ${won(value)}의 ${priceGapText(g)}이 3억원 이상이거나 시가의 30% 이상이라 유상취득으로 인정되지 않아(${L.PAYMENT_PROOF} 단서 · ${L.LOW_PRICE_TYPE}) 전체를 증여로 계산했습니다`,
+      vehicleStandard,
     );
     return { ...gift, warnings: [...gift.warnings, ...partial], legalBasis: [L.PAYMENT_PROOF, L.LOW_PRICE_TYPE] };
   }
@@ -211,7 +251,6 @@ function from2026(input: ResolveInput, date: string, price: number, proven: numb
         g.gap > 0 ? ` — 시가 ${won(value)}과의 ${priceGapText(g)}이 3억원 미만이고 시가의 30% 미만` : ""
       }). 인정 여부는 과세권이 있는 지방자치단체가 판단하므로 확인 필요입니다.`,
       ...partial,
-      ...appurtenant,
     ],
     legalBasis: [L.PAYMENT_PROOF, L.LOW_PRICE_TYPE],
   };

@@ -77,7 +77,7 @@ describe("재산만 빠뜨린 과소신고 — 결정 10억 · 신고 6억 (부�
     const exact = run({});
     expect(exact.creditDetail.filingCredit).toBe(6_750_000);
     expect(exact.creditDetail.filingCreditReported).toBeUndefined();
-    expect(exact.filingFormRows.find((x) => x.number === "⑪")!.formula).toBe("⑦ − ⑩ × 3%");
+    expect(exact.filingFormRows.find((x) => x.number === "⑪")!.formula).toBe("(⑦ − ⑩) × 3%");
     expect(run({ value: 6 * EOK }).finalTax).toBe(101_850_000);
   });
 
@@ -255,14 +255,50 @@ describe("다른 스트림", () => {
     expect(r.creditDetail.filingCreditReported).toBeUndefined();
   });
 
-  it("GB-20 합산배제분만 있는 과소신고는 종전 공제 + 확인 필요 안내", () => {
-    const items = [cash(10 * EOK, { isAggregationExcludedGift: true })];
-    const r = run({ items, reported: 5 * EOK });
-    expect(r.aggregationExcludedDetail!.totalCredit).toBe(6_930_000);
-    expect(has(r, "합산배제증여재산의 신고세액공제는 과소신고여도")).toBe(true);
-    expect(has(run({ items }), "합산배제증여재산의 신고세액공제는")).toBe(false);
-    // 3천만원 공제 이하 — 공제가 0이라 줄어들 것이 없다
-    expect(has(run({ items: [cash(20_000_000, { isAggregationExcludedGift: true })], reported: 0 }), "합산배제증여재산의 신고세액공제는")).toBe(false);
+  const EXCL = { isAggregationExcludedGift: true } as const;
+  it("GB-20 합산배제분(§55①3호)만 — 결정 9.7억 · 신고 4.7억 → 111,927,835 · 공제 3,357,835 · 가산세 14,616,216", () => {
+    const items = [cash(10 * EOK, EXCL)];
+    expect(run({ items }).aggregationExcludedDetail!.totalCredit).toBe(6_930_000); // 정확히 신고
+    // 당초 신고세액: 과세표준 4.7억 → 84,000,000 − 2,520,000
+    const r = run({ items, reported: 470_000_000, filedTax: 81_480_000 });
+    const d = r.aggregationExcludedDetail!;
+    expect([d.taxBase, d.computedTax]).toEqual([970_000_000, 231_000_000]);
+    expect(d.filingCreditReported).toMatchObject({ reportedTaxBase: 470_000_000, taxBase: 970_000_000, reportedComputedTax: 111_927_835, base: 111_927_835 });
+    expect([d.totalCredit, d.finalTax, r.finalTax, r.underreportPenalty]).toEqual([3_357_835, 227_642_165, 227_642_165, 14_616_216]);
+    expect(has(r, "조심 2025서3928")).toBe(true);
+    expect(d.breakdown.find((s) => s.label === "신고한 과세표준에 대한 산출세액")?.note).toBe("231,000,000 × 470,000,000 / 970,000,000");
+    expect(r.creditDetail.filingCredit).toBe(0);
+  });
+
+  it("GB-20b 2019년 이후 명의신탁(1호)·증여의제이익(2호 + 할증)도 같다", () => {
+    const nominee = run({ items: [cash(10 * EOK, { ...EXCL, aggregationExcludedClass: "nominee_trust" })], reported: 4 * EOK });
+    expect(nominee.aggregationExcludedDetail!.totalCredit).toBe(2_880_000); // 240,000,000 × 4/10 × 3%
+    const deemed = run({ donor: "grandparent", items: [cash(10 * EOK, { ...EXCL, aggregationExcludedClass: "deemed_profit" })], reported: 4 * EOK });
+    expect(deemed.aggregationExcludedDetail!.totalCredit).toBe(3_744_000); // (240,000,000 + 72,000,000) × 4/10 × 3%
+    expect(has(deemed, "세대생략 할증(상증법 §57)도")).toBe(true);
+  });
+
+  it("GB-20c 앞 증여는 합산하지 않으므로 그 기납부세액을 빼지 않고, 신고 > 결정이면 막는다", () => {
+    const c = { items: [cash(10 * EOK, EXCL)], priors: [PRIOR_4] };
+    expect(run({ ...c, reported: 470_000_000 }).aggregationExcludedDetail!.totalCredit).toBe(3_357_835);
+    expect(() => calcGiftTaxWithDonorPaidTax(input({ ...c, reported: 970_000_000 }))).not.toThrow();
+    expect(() => calcGiftTaxWithDonorPaidTax(input({ ...c, reported: 970_000_001 }))).toThrow(/970,000,001원이 계산된 증여세 과세표준 970,000,000원보다 큽니다/);
+  });
+
+  it("GB-20d §55① 호가 둘 이상이면 과세표준이 따로라 과소신고만 막는다", () => {
+    const items = [cash(5 * EOK, EXCL), cash(5 * EOK, { ...EXCL, id: "p", aggregationExcludedClass: "deemed_profit" })];
+    expect(() => run({ items, reported: 4 * EOK })).toThrow(/합산배제\(§55①3호\)·증여의제이익\(§55①2호\)은 과세표준이 따로라 .*서식\(신고\)별로 나눠/);
+    expect(() => run({ items })).not.toThrow();
+  });
+
+  it("GB-20e 대납한 세액은 일반분으로 따로 과세된다 — 그 몫의 공제는 전부 신고한 것으로 주고 알린다", () => {
+    const c = { items: [cash(10 * EOK, EXCL)], over: { donorPaysGiftTax: true } };
+    const r = calcGiftTaxWithDonorPaidTax(input({ ...c, reported: 470_000_000 }));
+    expect(r.aggregationExcludedDetail!.totalCredit).toBe(3_357_835);
+    expect(r.creditDetail.filingCredit).toBeGreaterThan(0);
+    expect(r.creditDetail.filingCreditReported).toBeUndefined();
+    expect(has(r, "합산배제증여재산과 따로 과세한 금액")).toBe(true);
+    expect(has(calcGiftTaxWithDonorPaidTax(input(c)), "합산배제증여재산과 따로 과세한 금액")).toBe(false);
   });
 });
 

@@ -42,7 +42,7 @@ export interface CasualtyLossDeductionResult {
 
 /**
  * §67 상속세 신고기한 산정.
- * 거주자: 6개월 · 비거주자: 9개월(§67④).
+ * 6개월 · 피상속인이 비거주자이거나 외국에 주소를 둔 상속인이 있으면 9개월(§67④ — `inheritanceFilingMonths`).
  *
  * 2009.1.1. 이후 상속개시 = 「상속개시일이 속하는 달의 말일부터」(만료 월의 말일), 그 전 = 구 §67①
  * 「상속개시일부터」(법률 제9269호 부칙 제2조) — 시기 구분은 `filingDeadlineIsoFrom` 단일 소스.
@@ -62,15 +62,14 @@ function calcFilingDeadline(deathDate: string, monthsToAdd: number): string {
  *
  * @param deathDate    사망일 (YYYY-MM-DD)
  * @param disasterDate 재난 발생일 (YYYY-MM-DD)
- * @param isResident   거주자 여부 (true=6개월 / false=9개월), 기본 true
+ * @param filingMonths 신고기한 개월 수(`inheritanceFilingMonths`)
  */
 function isDisasterWithinFilingDeadline(
   deathDate: string,
   disasterDate: string,
-  isResident = true,
+  filingMonths: 6 | 9,
 ): boolean {
-  const months = isResident ? 6 : 9;
-  const filingDeadline = calcFilingDeadline(deathDate, months);
+  const filingDeadline = calcFilingDeadline(deathDate, filingMonths);
   // YYYY-MM-DD string 사전식 비교 (Date 변환 금지)
   return disasterDate >= deathDate && disasterDate <= filingDeadline;
 }
@@ -93,12 +92,12 @@ function isDisasterWithinFilingDeadline(
  *
  * @param casualtyLoss  §23 재해손실공제 입력 (미제공 시 undefined)
  * @param deathDate     사망일 (YYYY-MM-DD) — 신고기한 자동 판정용
- * @param isResident    거주자 여부 (true=6개월 / false=9개월, 기본 true)
+ * @param filingMonths  신고기한 개월 수(`inheritanceFilingMonths`, 기본 6)
  */
 export function calcCasualtyLossDeduction(
   casualtyLoss: CasualtyLossInput | undefined,
   deathDate: string | undefined,
-  isResident = true,
+  filingMonths: 6 | 9 = 6,
 ): CasualtyLossDeductionResult {
   // ① casualtyLoss 미제공 → 공제 없음
   if (!casualtyLoss) {
@@ -116,7 +115,7 @@ export function calcCasualtyLossDeduction(
     withinDeadline = isWithinFilingDeadline;
   } else if (disasterDate && deathDate) {
     // b. 자동 판정 (양방향 — 상속개시 이후 + 신고기한 이내)
-    withinDeadline = isDisasterWithinFilingDeadline(deathDate, disasterDate, isResident);
+    withinDeadline = isDisasterWithinFilingDeadline(deathDate, disasterDate, filingMonths);
   } else {
     // c. 둘 다 미제공 → 기한 내 가정 (validate ⑧에서 disasterDate 필수 검증)
     withinDeadline = true;

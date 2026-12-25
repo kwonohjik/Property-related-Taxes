@@ -252,26 +252,26 @@ describe("pdf-besshi-inheritance-12 — 재산종류코드", () => {
 describe("view-inheritance-02 — 별지9호 ㊹ 분납액 = 분납 카드 값, 한도 초과 입력은 ⑧에서 막는다", () => {
   const FINAL = 812_860_000; // 최대 분납액 406,430,000
   it("희망액이 비면 최대 분납액", () => {
-    expect(inheritanceSplitPaymentFilingAmount(FINAL, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "" })).toBe(406_430_000);
+    expect(inheritanceSplitPaymentFilingAmount(FINAL, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "", foreignAddressHeir: undefined })).toBe(406_430_000);
   });
   it("한도 안 희망액은 그대로", () => {
-    expect(inheritanceSplitPaymentFilingAmount(FINAL, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "100000000" })).toBe(100_000_000);
+    expect(inheritanceSplitPaymentFilingAmount(FINAL, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "100000000", foreignAddressHeir: undefined })).toBe(100_000_000);
   });
   it("연부연납 ON·분납 OFF·결정세액 1천만 이하면 ㊹ 없음", () => {
-    expect(inheritanceSplitPaymentFilingAmount(FINAL, { installmentEnabled: true, splitPaymentEnabled: true, splitPaymentAmount: "" })).toBeUndefined();
-    expect(inheritanceSplitPaymentFilingAmount(FINAL, { installmentEnabled: false, splitPaymentEnabled: false, splitPaymentAmount: "1" })).toBeUndefined();
-    expect(inheritanceSplitPaymentFilingAmount(9_000_000, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "" })).toBeUndefined();
+    expect(inheritanceSplitPaymentFilingAmount(FINAL, { installmentEnabled: true, splitPaymentEnabled: true, splitPaymentAmount: "", foreignAddressHeir: undefined })).toBeUndefined();
+    expect(inheritanceSplitPaymentFilingAmount(FINAL, { installmentEnabled: false, splitPaymentEnabled: false, splitPaymentAmount: "1", foreignAddressHeir: undefined })).toBeUndefined();
+    expect(inheritanceSplitPaymentFilingAmount(9_000_000, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "", foreignAddressHeir: undefined })).toBeUndefined();
   });
   it("⑧ 희망액이 최대 분납액을 넘으면 오류, 한도 안·빈칸은 통과", () => {
-    const over = validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "900000000" });
+    const over = validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "900000000", foreignAddressHeir: undefined });
     expect(over).toContain("406,430,000");
-    expect(validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "406430000" })).toBeNull();
-    expect(validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "" })).toBeNull();
-    expect(validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: true, splitPaymentEnabled: true, splitPaymentAmount: "900000000" })).toBeNull();
+    expect(validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "406430000", foreignAddressHeir: undefined })).toBeNull();
+    expect(validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "", foreignAddressHeir: undefined })).toBeNull();
+    expect(validateInheritanceSplitPaymentLimit({ finalTax: FINAL }, { installmentEnabled: true, splitPaymentEnabled: true, splitPaymentAmount: "900000000", foreignAddressHeir: undefined })).toBeNull();
   });
   it("별지9호 ㊹ 행에 그 값이 찍힌다", () => {
     const r = run();
-    const amt = inheritanceSplitPaymentFilingAmount(r.finalTax, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "" });
+    const amt = inheritanceSplitPaymentFilingAmount(r.finalTax, { installmentEnabled: false, splitPaymentEnabled: true, splitPaymentAmount: "", foreignAddressHeir: undefined });
     const row = buildFilingForm9Data(r, HEIRS, DEATH, undefined, undefined, amt).rightRows.find((x) => x.number === "㊹")!;
     expect(row.amount).toBeGreaterThan(0);
     expect(row.display).toBe("amount");

@@ -46,6 +46,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { DateInput } from "@/components/ui/date-input";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import {
   evaluateFamilyBusinessEligibility,
   familyBusinessCap,
@@ -136,6 +137,8 @@ export interface FamilyBusinessEligibilitySectionProps {
   onChange: (fb: FamilyBusinessInheritanceInput | undefined) => void;
   /** 상속개시일 — 영위연수 제안·신고기한·18세 useMemo 계산용 */
   deathDate?: string;
+  /** 외국에 주소를 둔 상속인이 있음 — 임원 취임 기한인 신고기한 9개월(§67④) */
+  foreignAddressHeir?: boolean;
   /** 상속인 목록 — 가업상속인 선택 RadioCardGroup용 */
   heirs?: Heir[];
   /** 재산·주식 카드 전체 — 가업상속인이 받은 몫 미리보기와 추가 가업의 재산 고르기에 쓴다 */
@@ -152,12 +155,14 @@ export function FamilyBusinessEligibilitySection({
   familyBusiness,
   onChange,
   deathDate,
+  foreignAddressHeir,
   heirs,
   estateItems,
   manualBusinessValue,
   decedentType,
   usesDirectAmount = false,
 }: FamilyBusinessEligibilitySectionProps) {
+  const filingMonths = inheritanceFilingMonths({ decedentType, foreignAddressHeir });
   const isActive = familyBusiness !== undefined;
   const [discardOpen, setDiscardOpen] = useState(false);
 
@@ -194,6 +199,7 @@ export function FamilyBusinessEligibilitySection({
       { ...familyBusiness, decedentType, heirIsStatutory: heirId === undefined ? undefined : statutoryHeirIds(heirs!).has(heirId) },
       selectedHeirBirthDate,
       deathDate,
+      filingMonths,
     );
     const result = evaluateFamilyBusinessEligibility(resolvedInput);
     // 가업상속인을 고르지 않으면 계산도 막힌다 — 「충족」으로 보이지 않게 한다
@@ -201,7 +207,7 @@ export function FamilyBusinessEligibilitySection({
     return undesignated
       ? { eligible: false, reasons: [...result.reasons, "heir_not_designated" as const] }
       : result;
-  }, [familyBusiness, heirs, selectedHeirBirthDate, deathDate, decedentType]);
+  }, [familyBusiness, heirs, selectedHeirBirthDate, deathDate, decedentType, filingMonths]);
 
   // 가업상속재산가액 — 엔진과 같은 함수(가업상속인이 받은 몫, 추가 가업에 연결한 자산 제외)
   const values = useMemo(
@@ -458,6 +464,7 @@ export function FamilyBusinessEligibilitySection({
               familyBusiness={familyBusiness}
               heirBirthDate={selectedHeirBirthDate}
               deathDate={deathDate}
+              filingMonths={filingMonths}
               onChange={update}
             />
           ) : (

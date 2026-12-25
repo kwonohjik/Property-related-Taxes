@@ -32,14 +32,14 @@ describe("M-15 증여 신고기한 §68① 말일 기산", () => {
 
 describe("M-17 상속 신고기한 §67 말일 기산 + 비거주자 9개월", () => {
   it("[M17-RESIDENT] 2024-03-15 상속·거주자 → 3월 말일 + 6개월 = 2024-09-30", () => {
-    expect(getInheritanceFilingDueDates("2024-03-15", "resident")).toEqual({
+    expect(getInheritanceFilingDueDates("2024-03-15", { decedentType: "resident", foreignAddressHeir: undefined })).toEqual({
       filing: "2024-09-30",
       installment: "2024-11-30",
     });
   });
 
   it("[M17-NONRESIDENT] 2024-03-15 상속·비거주자 → 3월 말일 + 9개월 = 2024-12-31 (§67④)", () => {
-    expect(getInheritanceFilingDueDates("2024-03-15", "non_resident").filing).toBe(
+    expect(getInheritanceFilingDueDates("2024-03-15", { decedentType: "non_resident", foreignAddressHeir: undefined }).filing).toBe(
       "2024-12-31",
     );
   });

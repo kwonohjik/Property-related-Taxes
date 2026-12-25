@@ -35,6 +35,9 @@ import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-re
 import { TRANSFER_WITHIN_DEADLINE_CHOICE } from "@/lib/tax-engine/late-filing-reduction";
 import { effectiveBundledSaleMode } from "./bundled-sale-mode";
 import { isReceiveOnlyFiling } from "./redev-field-scope";
+import { isLandContributedReceiveOnlyFiling } from "./redev-field-scope";
+import { cardIsRegulatedAtTransfer } from "./redev-settlement-window-form";
+import { housingPlusRightsAtTransfer } from "./household-house-count";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { validateAssetEntry, todayLocalISO } from "./transfer-tax-validate-asset";
 import { fractionalModeShareIssue } from "./transfer-tax-validate-asset";
@@ -554,10 +557,18 @@ function collectStepIssuesRaw(step: number, form: TransferFormData): ValidationI
       const bundleReceiveOnly = bundleReceiveOnlyIssue({
         transferDate: form.transferDate,
         apportioned: effectiveBundledSaleMode(form) === "apportioned",
+        housePlusRights: housingPlusRightsAtTransfer(form, "redevelopment_apt"),
         assets: form.assets.map((a) => {
           const r = getOwnershipRatio(a);
           const v = parseAmount(a.actualSalePrice);
-          return { receiveOnly: isReceiveOnlyFiling(a), saleDate: a.redevSettlementSaleDate, salePrice: r < 1 ? applyRatio(v, r) : v, settlementAmount: parseAmount(a.redevSettlementAmount) };
+          return {
+            receiveOnly: isReceiveOnlyFiling(a),
+            saleDate: a.redevSettlementSaleDate,
+            salePrice: r < 1 ? applyRatio(v, r) : v,
+            settlementAmount: parseAmount(a.redevSettlementAmount),
+            landContributed: isLandContributedReceiveOnlyFiling(a),
+            isRegulatedArea: cardIsRegulatedAtTransfer(form, a),
+          };
         }),
       });
       if (bundleReceiveOnly) issues.push({ step, message: bundleReceiveOnly });

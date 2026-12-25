@@ -561,6 +561,7 @@ export const inheritanceGiftFilingPenaltySchema = z.object({
 
 export const inheritanceTaxInputSchema = z.object({
   decedentType: z.enum(["resident", "non_resident"]),
+  foreignAddressHeir: z.boolean().optional(), // §67④ 신고기한 9개월
   deathDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식"),
   estateItems: z.array(estateItemSchema).superRefine((items, ctx) => {
     // v4.1.1 Phase 5 D11 — cross-item 룰: forestManageableArea=true 사용 시 forest_land 자산 1건+ 필수

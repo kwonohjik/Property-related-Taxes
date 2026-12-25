@@ -283,6 +283,9 @@ export function buildRows(
     } else {
       fillRedev4SplitBranchData(result.redevelopmentDetail, setNum, setStr, setRoseNote);
     }
+    // 승계조합원 추계 — 원조합원은 재개발 상세 카드가 같은 사실을 알린다(사용자 결정 2026-12-25 Q-3 a).
+    const succNotDeducted = result.redevelopmentDetail.successorMemberDetail?.notDeductedExpense ?? 0;
+    if (succNotDeducted > 0) setRoseNote("expenses", "total", lumpDeductionNote(succNotDeducted));
     // 합계 열은 아래 공용 매핑에서 result.* 필드로 채워짐
   } else if ((mode === "fourpart" || mode === "mixed-4col") && mu) {
     const hp = mu.housingPart;

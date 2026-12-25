@@ -40,6 +40,8 @@ import { inheritancePayableBaseLabel } from "@/lib/calc/inheritance-split-paymen
 import { resolveInheritanceInstallmentFb } from "@/lib/calc/inheritance-installment-family-business";
 import type { InstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
 import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceNineMonthReason } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { extendedFilingDeadline } from "@/lib/calc/filing-deadline";
 
 interface CommonProps {
@@ -59,7 +61,7 @@ interface InheritanceProps extends CommonProps {
   result: InheritanceTaxResult;
   /** 상속개시일(ISO) — 신고기한 산정 (§67① 말일+6개월) */
   deathDate?: string;
-  /** 거주자/비거주자 — 비거주자(외국 주소)는 신고기한 9개월 (§67④) */
+  /** 거주자/비거주자 — 비거주자는 신고기한 9개월 (§67④). 외국 주소 상속인은 result.foreignAddressHeir */
   decedentType?: "resident" | "non_resident";
   /** 가업상속재산분 선택 — 「가업상속재산 포함」을 끄면 undefined */
   familyBusiness?: InstallmentFbSelection;
@@ -86,6 +88,11 @@ export type InstallmentScheduleCardProps = InheritanceProps | GiftProps;
 const cardWrap =
   "border border-amber-200 dark:border-amber-700 rounded-xl overflow-hidden";
 const amountCell = "text-right font-mono tabular-nums whitespace-nowrap";
+
+const filingAddressOf = (p: InheritanceProps) => ({
+  decedentType: p.decedentType,
+  foreignAddressHeir: p.result.foreignAddressHeir,
+});
 
 const permitDateOf = (iso: string | undefined) => (iso && isRealIsoDate(iso) ? parseISO(iso) : undefined);
 
@@ -136,8 +143,8 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
   // 상속개시일 — §71② 기간 상한 시기 구분(2022.1.1.). 미입력이면 오늘(신고기한 산정과 같은 기준)
   const eventDate = props.deathDate ? parseISO(props.deathDate) : localTodayAsUtc();
   const generalMaxYears = inheritanceGeneralMaxYears(eventDate);
-  // 신고기한 = 상속개시일이 속하는 달의 말일부터 6개월(거주자) / 9개월(비거주자, §67④) — 2009.1.1. 전 개시는 상속개시일부터(`filingDeadlineFrom`)
-  const filingMonths = props.decedentType === "non_resident" ? 9 : 6;
+  // 신고기한 = 상속개시일이 속하는 달의 말일부터 6개월 / 9개월(비거주자·외국 주소 상속인, §67④) — 2009.1.1. 전 개시는 상속개시일부터(`filingDeadlineFrom`)
+  const filingMonths = inheritanceFilingMonths(filingAddressOf(props));
   const fb = resolveInheritanceInstallmentFb(props.familyBusiness, result, eventDate);
   const useFb = fb.kind === "applied";
   // 연부연납 대상 = 결정세액 − §74 징수유예(상증법 §70①1호 — 분납·물납과 같은 헬퍼). §71① 「납부세액」 정의는 확인 필요(고지)
@@ -171,7 +178,8 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
 
 export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
   const { enabled, years, futureRate, surchargeElections, permitDate } = props;
-  const decedentType = props.taxKind === "gift" ? "resident" : (props.decedentType ?? "resident");
+  const nineMonthReason =
+    props.taxKind === "gift" ? undefined : inheritanceNineMonthReason(props.deathDate, filingAddressOf(props));
   // 기본 접힘 — 다른 섹션(상장주식 평가조서 등)과 통일. 인쇄 시 CSS 자동 펼침.
   const [open, setOpen] = useState(false);
 
@@ -378,9 +386,7 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
       {/* 주석 */}
       <div className="space-y-1 border-t border-border p-3 text-caption text-muted-foreground">
         {base.deferralNotice && <p data-testid="installment-deferral-notice">※ {base.deferralNotice}</p>}
-        {decedentType === "non_resident" && (
-          <p>※ 비거주자 — 신고기한을 6개월 대신 9개월로 산정했습니다(§67④).</p>
-        )}
+        {nineMonthReason && <p>※ 신고기한은 {nineMonthReason}로 산정했습니다.</p>}
         {base.notices.map((n) => (
           <p key={n}>※ {n}</p>
         ))}

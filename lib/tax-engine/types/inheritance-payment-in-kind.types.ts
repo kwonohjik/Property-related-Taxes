@@ -79,6 +79,46 @@ export interface PaymentInKindInput {
   assets: PaymentInKindAssets;
   /** 사용자 희망 물납액 (미입력 시 허용한도로 안내) */
   requestedAmount?: number;
+  /** 상속인·수유자 사전증여 종류별 금액 (result.paymentInKindGifts) — 옛 이력은 undefined */
+  gifts?: PaymentInKindGiftTotals;
+  /** 물납 신청일 "YYYY-MM-DD" — §73④는 2018.4.1. 이후 신청분부터. 없으면 현행(적용) */
+  applicationDate?: string;
+}
+
+/**
+ * 상속인·수유자가 받아 과세가액에 가산한 사전증여(§13)를 물납 한도에서 쓰는 종류로 나눈 금액(증여 당시 가액).
+ * 엔진이 결과에 echo한다 — 화면·별지9호·⑧이 같은 값을 쓴다.
+ */
+export interface PaymentInKindGiftTotals {
+  /** 비상장주식 — §73④ 과세가액에서 뺀다(사전-2019-법령해석재산-0284) */
+  unlistedStock: number;
+  /** 국내 부동산(토지·주택·건물 — 취득할 수 있는 권리 제외) — 물납할 수 있는 상속재산(기획재정부 재산세제과-772 · 상증령 §75②) */
+  realEstate: number;
+  /** 재산종류를 넣지 않은 것 — 어느 쪽인지 알 수 없어 반영하지 않고 알린다 */
+  unknownType: number;
+}
+
+/** §73④ 비상장주식 한도를 허용한도에 반영한 값 — 비상장주식이 있고 2018.4.1. 이후 신청일 때만 */
+export interface UnlistedStockLimit {
+  /** 비상장주식이 아닌 충당 재산(국채·부동산·그 밖의 유가증권 — 거주주택·사전증여 부동산 포함) 가액 */
+  otherValue: number;
+  /** §73④ 비상장주식으로 물납할 수 있는 납부세액 */
+  unlistedCap: number;
+  /** otherValue + unlistedCap */
+  total: number;
+  /** unlistedCap 산식의 항 — 납부세액 − (과세가액 − 비상장주식 − 사전증여 비상장주식 − 거주주택) − 제외액. 화면이 이 값으로 산식을 적는다 */
+  capParts: {
+    finalTax: number;
+    taxableEstateValue: number;
+    unlistedStock: number;
+    giftUnlistedStock: number;
+    heirResidence: number;
+    excludedUnlisted: number;
+  };
+  /** total이 한도①·②보다 작아 허용한도를 정했는지 */
+  binding: boolean;
+  /** binding일 때 고지 문장 — 물납 카드(줄마다)와 별지9호 ㊸ 주석(이어서)이 함께 쓴다 */
+  notices: string[];
 }
 
 export interface PaymentInKindRequirement {
@@ -117,10 +157,12 @@ export interface PaymentInKindResult {
   limit1: number;
   /** 2호: max(0, finalTax − 순금융 − 처분제한제외상장) */
   limit2: number;
-  /** min(limit1, limit2) ≥ 0 */
+  /** min(limit1, limit2, unlistedLimit.total) ≥ 0 */
   allowedLimit: number;
-  /** §73④ 비상장 별도 캡 (기준=taxableEstateValue) */
+  /** §73④ 비상장 별도 캡 (기준=taxableEstateValue, 사전증여 비상장주식도 뺀다) */
   unlistedStockCap: number;
+  /** §73④를 허용한도에 반영한 값 — 비상장주식이 없거나 2018.4.1. 전 신청이면 undefined */
+  unlistedLimit?: UnlistedStockLimit;
   /** §74② 충당순서 6단계 */
   fillOrder: FillOrderStep[];
   requestedAmount?: number;
@@ -167,6 +209,8 @@ export interface SecuritiesAcceptanceInput {
   applicationDate: string;
   /** 물납신청세액 */
   requestedTax: number;
+  /** 이 종목으로 낼 수 있는 상한 — 비상장주식이면 §73④ 한도. 미달 판정(3호 후단)은 물납신청세액 전체로 한다 */
+  payableByStock?: number;
   /** 물납 신청 종목(동일 종목) 상속 주식 수 */
   shares: number;
   /** 평가기준일 현재 그 종목 전체의 상속재산 가액 (엔진 평가액) */

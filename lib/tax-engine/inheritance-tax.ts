@@ -47,6 +47,7 @@ import {
   findApplicableBracket,
 } from "./inheritance-gift-common";
 import { calcInheritanceTaxCredits } from "./inheritance-gift-tax-credit";
+import { derivePaymentInKindGifts } from "./credits/payment-in-kind";
 import { buildFamilyBusinessPostMgmtMeta } from "./credits/family-business-postmgmt-orchestrator";
 import { computeCorporateExemptionStep } from "./inheritance-corporate-exemption-step";
 import { corporateExemptionArticleLabel } from "./inheritance-corporate-shareholder-era";
@@ -525,6 +526,7 @@ export function calcInheritanceTax(
     familyBusinessDetail: deductionResult.familyBusinessDetail,
     estateItems: input.estateItems,
     deathDate: input.deathDate,
+    foreignAddressHeir: input.foreignAddressHeir,
     // §18의2⑤ 추징 재계산 base (가업공제 적용 후 과세표준). 산입액을 더할 과세표준이라 §25② 과세최저한 적용 전 값(raw)을
     //   넘기고, 재계산 쪽(calcFamilyBusinessPostMgmt)이 전·후 세액 모두에 최저한을 적용한다(raw 미만이면 당초 세액 0).
     baseTaxableAmount: rawTaxBase,
@@ -591,14 +593,18 @@ export function calcInheritanceTax(
   allWarnings.push(...inheritanceGiftPenaltyNotices(filingPenaltyResult, latePaymentResult));
   const totalPenalty = filingPenaltyResult.filingPenalty + latePaymentResult.penalty;
 
+  const paymentInKindGifts = derivePaymentInKindGifts(cutoffFilteredGifts ?? [], input.heirs);
+
   return {
     decedentType: input.decedentType, // M-17: 신고기한 §67④ 비거주자 9개월 표시용 echo
+    ...(input.foreignAddressHeir ? { foreignAddressHeir: true } : {}), // §67④ 외국 주소 상속인 9개월·별지9호 ⑦
     grossEstateValue,
     exemptAmount,
     exemptionDetail,
     deductedBeforeAggregation,
     priorGiftAggregated,
     priorGiftToHeirTotal: heirOnlyGifts, // 물납 §73①1호 분모 echo (계산 불변)
+    ...(paymentInKindGifts ? { paymentInKindGifts } : {}), // 비상장주식 물납 한도 §73④ echo (계산 불변)
     taxableEstateValue,
     // §13① — 2000.1.1. 이후 개시분 공과금·채무 등이 상속재산을 넘어 없는 것으로 본 금액 (echo · 표시 자기일관용)
     ...(estate.debtExcessDisregarded > 0 ? { debtExcessDisregarded: estate.debtExcessDisregarded } : {}),

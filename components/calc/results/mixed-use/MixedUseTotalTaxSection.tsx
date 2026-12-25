@@ -99,9 +99,13 @@ export function MixedUseTotalTaxSection({ breakdown, formData, open, onToggle }:
         ))}
         {di && (
           <Row
-            label="양도소득금액 차감 (주택부분)"
+            label={di.excessLandReducible ? "양도소득금액 차감 (주택부분·배율 초과 부수토지)" : "양도소득금액 차감 (주택부분)"}
             value={`△ ${fmt(di.reducibleIncome)}`}
-            formula={`${diLabel} — 주택부분 양도소득금액에서 감면 양도소득금액을 차감 (상가부분·비사업용토지 부분은 차감하지 않음)`}
+            formula={
+              di.excessLandReducible
+                ? `${diLabel} — 주택부분 ${fmtPlain(di.reducibleIncome - di.excessLandReducible)} + 배율 초과 주택 부수토지 ${fmtPlain(di.excessLandReducible)} (상가부분은 차감하지 않음)`
+                : `${diLabel} — 주택부분 양도소득금액에서 감면 양도소득금액을 차감 (상가부분·비사업용토지 부분은 차감하지 않음)`
+            }
           />
         )}
         <Row

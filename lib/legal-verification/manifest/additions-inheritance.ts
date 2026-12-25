@@ -748,4 +748,11 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywords: ["18세 이상인 거주자가 60세 이상의 부모로부터"],
     keywordMode: "ALL",
   },
+  {
+    // inheritance-gift.ts INH.FILING_FOREIGN_ADDRESS — 신고기한 9개월(inheritance-gift-filing-era.ts). KoreanLaw MCP 현행(시행 2026.1.2.) 실독 2026-12-25
+    id: "INH.FILING_FOREIGN_ADDRESS",
+    citation: "상증법 §67④",
+    keywords: ["피상속인이나 상속인이 외국에 주소를 둔 경우에는 제1항의 기간을 9개월로 한다"],
+    keywordMode: "ALL",
+  },
 ];

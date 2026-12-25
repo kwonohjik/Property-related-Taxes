@@ -64,6 +64,8 @@ import type { Step4Autos } from "./steps";
 // ────────────────────────────────────────────────────
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
 import {
   LATE_FILING_NOTIFIED_DESCRIPTION,
   LATE_FILING_PAYMENT_REQUIRED_NOTICE,
@@ -364,6 +366,7 @@ export function Step4({
                   familyBusiness={form.familyBusiness}
                   onChange={(v) => set({ familyBusiness: v })}
                   deathDate={form.deathDate}
+                  foreignAddressHeir={inheritanceFilingAddressOf(form).foreignAddressHeir}
                   heirs={form.heirs}
                   estateItems={farmingAllItems}
                   decedentType={form.decedentType}
@@ -567,7 +570,7 @@ export function Step4({
                 value: "on_time",
                 label: "법정기한 내 신고 (정기신고)",
                 description:
-                  "상속개시일이 속하는 달의 말일부터 6개월 이내 신고 (§67① — 비거주자 9개월 §67④) — 신고세액공제 3% 적용 · 일괄공제는 「기초공제 + 인적공제」와 5억원 중 큰 금액",
+                  `상속개시일이 속하는 달의 말일부터 6개월 이내 신고 (§67① — 피상속인이 비거주자이거나 ${foreignAddressHeirCondition(form.deathDate)} 9개월 §67④) — 신고세액공제 3% 적용 · 일괄공제는 「기초공제 + 인적공제」와 5억원 중 큰 금액`,
               },
               {
                 value: "late",
@@ -589,7 +592,7 @@ export function Step4({
             <div className="space-y-2">
               <FieldCard
                 label="기한후신고일"
-                hint="법정신고기한(상속개시일이 속한 달의 말일 + 6개월, 비거주자 9개월)이 지난 후 언제 신고했는지 — 감면율이 갈립니다"
+                hint={`법정신고기한(상속개시일이 속한 달의 말일 + 6개월, 피상속인이 비거주자이거나 ${foreignAddressHeirCondition(form.deathDate)} 9개월)이 지난 후 언제 신고했는지 — 감면율이 갈립니다`}
                 warning={lateFilingReductionRequiresPayment(form.lateFilingDate) && LATE_FILING_PAYMENT_REQUIRED_NOTICE}
               >
                 <DateInput

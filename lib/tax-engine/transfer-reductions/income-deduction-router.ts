@@ -10,6 +10,7 @@
  *   (§99의3 기구현은 수동 토글만 있었음 — D-11 정정으로 자동화)
  */
 
+import { excluded992LandStep, isExistingHouse992 } from "./excess-land-scope";
 import { coerceOptionalDate } from "../tax-utils";
 import { surchargeExclusionBasis, SURCHARGE_EXCLUSION_STEP_LABEL, type SurchargeHousehold } from "../surcharge-exclusion-basis";
 import { resolveHighValuePriceCheck } from "../one-house/threshold";
@@ -239,6 +240,8 @@ export interface IncomeDeductionContext {
   standardPriceAtTransfer?: number;
   /** 양도소득금액 (양도차익 − 장특공제). 중과 배제 선판정 시 0 전달 가능 (적격 판정에 무관) */
   transferIncome: number;
+  /** §99의2 감면대상기존주택이면 뺄 배율 초과 토지 소득(`excluded992LandIncome` — 조특령 §99의2③·④). 다른 조문은 읽지 않는다. */
+  excluded992LandIncome?: number;
 }
 
 export interface IncomeDeductionResolution {
@@ -522,14 +525,19 @@ function evalHybrid(
     | ReductionLike
     | undefined;
   if (rHybrid) {
+    const excludedLand = isExistingHouse992(rHybrid) ? Math.min(ctx.excluded992LandIncome ?? 0, ctx.transferIncome) : 0;
     const detail = evaluateAnyHybridFromReduction(rHybrid, {
       transferDate: ctx.transferDate,
       acquisitionDate: ctx.acquisitionDate,
       assetContractDate: ctx.assetContractDate,
       standardPriceAtTransfer: ctx.standardPriceAtTransfer,
-      transferIncome: ctx.transferIncome,
+      transferIncome: ctx.transferIncome - excludedLand,
     });
     if (detail) {
+      if (excludedLand > 0 && detail.isEligible) {
+        detail.excludedLandIncome = excludedLand;
+        detail.formulaSteps.unshift(excluded992LandStep(excludedLand));
+      }
       const id = detail.id;
       const detailField = { [HYBRID_DETAIL_FIELDS[id]]: detail };
       const isIncomeDeduction = detail.isEligible && detail.effectCategory === "income_deduction";

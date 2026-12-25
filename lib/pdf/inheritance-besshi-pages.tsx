@@ -87,7 +87,7 @@ export function InheritanceSelectedBesshiPages({
 
   // 별지 제9호 (PR-3a)
   const ff9 = want("filing-form-9") && hasAlloc
-    ? buildFilingForm9Data(inhResult, heirsArr, deathDateStr, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress)
+    ? buildFilingForm9Data(inhResult, heirsArr, deathDateStr, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, str(inputData?.paymentInKindNote) || undefined)
     : null;
 
   // 부표2 — 상속인별 N장

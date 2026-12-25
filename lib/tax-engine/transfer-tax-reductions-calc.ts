@@ -52,6 +52,8 @@ import { candidatesByChoice } from "./transfer-reduction-choice";
 import { isWithin5YearsCheck } from "./transfer-reductions/new-99-3";
 import { type UnsoldHybridResult } from "./transfer-reductions/unsold-hybrid";
 import { evaluateAnyHybridTaxAmount } from "./transfer-reductions/unsold-hybrid-p3";
+import { limitHybridTaxReduction } from "./public-expropriation-reduction";
+import { excluded992LandStep } from "./transfer-reductions/excess-land-scope";
 import type { Rental97Result } from "./transfer-reductions/types";
 import type { NewHousingMatrixData } from "./schemas/rate-table.schema";
 import type { TransferReduction } from "./types/transfer.types";
@@ -315,6 +317,18 @@ export function calcReductions(
       calculatedTax,
     });
     if (hybridResult) {
+      // §99의2 감면대상기존주택 — 배율 초과 토지를 뺀 감면소득으로 「소득세법」 §90① 산식을 쓴다(조특령 §99의2③·④)
+      const only992 = hybridResult.id === "unsold_99_2" ? reductionParts?.byType.unsold_99_2 : undefined;
+      let eligible992: number | undefined;
+      if (only992 && hybridResult.reductionAmount > 0 && transferIncome !== undefined && basicDeduction !== undefined && taxBase !== undefined) {
+        const limited = limitHybridTaxReduction(hybridResult.taxReductionRate, only992, { calculatedTax, transferIncome, basicDeduction, taxBase });
+        hybridResult.reductionAmount = limited.amount;
+        eligible992 = limited.eligibleIncome;
+        hybridResult.excludedLandIncome = transferIncome - limited.eligibleIncome;
+        hybridResult.reductionFormula = limited.formula;
+        hybridResult.formulaSteps.unshift(excluded992LandStep(hybridResult.excludedLandIncome));
+        if (limited.partWise) hybridResult.partWise = limited.partWise;
+      }
       hybridTaxDetail = hybridResult;
       if (
         hybridResult.isEligible &&
@@ -326,7 +340,7 @@ export function calcReductions(
         candidates.push({
           amount: hybridResult.reductionAmount,
           type: hybridResult.id,
-          reducibleIncome: transferIncome,
+          reducibleIncome: eligible992 ?? transferIncome,
           aggregateReductionRate: hybridResult.taxReductionRate,
         });
       }

@@ -25,6 +25,8 @@ import { belowTaxBaseMinimumNote } from "@/lib/tax-engine/tax-base-minimum";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceNineMonthReason } from "@/lib/calc/inheritance-gift-filing-deadline";
+import type { InheritanceFilingAddress } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import type {
   FilingFormRow,
   Heir,
@@ -54,6 +56,8 @@ export interface FilingForm9Data {
   rightRows: FilingFormRow[];
   /** 신고인 도출 (대표상속인 = sortHeirs[0]) */
   declarant: { name: string; relationLabel: string; residentNumber: string } | null;
+  /** ⑦ 외국에 주소를 둔 상속인 「있음」 — false는 「없음」이 아니라 표시하지 않음(1단계 토글을 켜지 않았다) */
+  foreignAddressHeir: boolean;
   /** ⑧ 피상속인 성명 (Step1 입력, 미입력 "") */
   decedentName: string;
   /** ⑨ 피상속인 주민등록번호 (Step1 입력, 미입력 "") */
@@ -64,7 +68,7 @@ export interface FilingForm9Data {
   deathDate: string;
   /** ⑫ 상속원인 기본 사망 */
   inheritanceCause: "death";
-  /** ㊺ 신고기한 (말일+6개월, 상증법 §67①) — deathDate 없으면 "" */
+  /** ㊺ 신고기한 (말일+6개월, 상증법 §67① · 9개월 §67④) — deathDate 없으면 "" */
   filingDueDate: string;
   /** ㊹ 분납기한 (신고기한+2개월, 상증법 §70②) */
   installmentDueDate: string;
@@ -154,6 +158,8 @@ export function buildFilingForm9Data(
   paymentInKindAmount?: number,
   /** ⑪ 피상속인 주소 (Vworld AddressValue) — 선택 입력 */
   decedentAddress?: AddressValue,
+  /** ㊸ 신고서 항목 주석 — 비상장주식 한도(상증령 §73④)가 금액을 정했을 때 (`inheritancePaymentInKindFiling`) */
+  paymentInKindNote?: string,
 ): FilingForm9Data {
   const summary = buildSummaryTable(result, heirs);
   const rowTotal = (rowId: string): number =>
@@ -259,7 +265,12 @@ export function buildFilingForm9Data(
   ];
 
   // ── 우측 행 ──
-  const dueDates = deriveDueDates(deathDateInput, result.decedentType);
+  const filingAddress: InheritanceFilingAddress = {
+    decedentType: result.decedentType,
+    foreignAddressHeir: result.foreignAddressHeir,
+  };
+  const dueDates = deriveDueDates(deathDateInput, filingAddress);
+  const nineMonthReason = inheritanceNineMonthReason(deathDateInput, filingAddress);
   const rightRows: FilingFormRow[] = [
     headerRow(FF9_CALC_LABELS.corporateExemptionTitle, "right"),
     {
@@ -284,7 +295,7 @@ export function buildFilingForm9Data(
     amtRow("㊶", b41, "right", { forceAmount: true }),
     headerRow(FF9_CALC_LABELS.paymentMethodTitle, "right"),
     amtRow("㊷", 0, "right"),
-    amtRow("㊸", paymentInKindAmount ?? 0, "right"),
+    { ...amtRow("㊸", paymentInKindAmount ?? 0, "right"), ...(paymentInKindNote ? { note: paymentInKindNote } : {}) },
     {
       number: "㊹",
       label: FF9_CALC_LABELS["㊹"],
@@ -299,7 +310,9 @@ export function buildFilingForm9Data(
       label: FF9_CALC_LABELS["㊺"],
       amount: 0,
       display: "dash",
-      note: dueDates.filingDueDate ? `신고기한 ${displayDueDate(dueDates.filingDueDate)}` : undefined,
+      note: dueDates.filingDueDate
+        ? `신고기한 ${displayDueDate(dueDates.filingDueDate)}${nineMonthReason ? ` — ${nineMonthReason}` : ""}`
+        : undefined,
       column: "right",
     },
   ];
@@ -320,6 +333,7 @@ export function buildFilingForm9Data(
     leftRows,
     rightRows,
     declarant,
+    foreignAddressHeir: result.foreignAddressHeir === true,
     decedentName: decedentName?.trim() ?? "",
     decedentResidentNumber: decedentResidentNumber?.trim() ?? "",
     decedentAddressText: buildDecedentAddressText(decedentAddress),
@@ -338,19 +352,19 @@ export function buildFilingForm9Data(
  * §67①: "상속개시일이 속하는 달의 말일부터 6개월 이내"
  * 국세기본법 §4 → 민법 준용.
  *
- * 산식: 상속개시월 말일 다음날(다음 달 1일)부터 6개월(비거주자 9개월) = 만료 월의 말일
+ * 산식: 상속개시월 말일 다음날(다음 달 1일)부터 6개월(§67④ 9개월) = 만료 월의 말일
  * (민법 §157·§160① — `monthEndPeriodEnd`). 예: 3/15 사망 → 9/30, 4/10 사망 → 10/31, 2/29 사망 → 8/31.
  * 2026-12-07 정정: 종전 `addMonths(말일, 6)`은 30·28일 달에서 1~3일 짧았다(종전 「실무 표준」 주석은 근거 없음).
- * §67④ 피상속인·상속인 외국주소 시 9개월 — 공용 헬퍼가 decedentType으로 분기 (M-17).
+ * §67④ 피상속인·상속인 외국주소 시 9개월 — 공용 헬퍼가 두 값으로 분기 (M-17 · N-06).
  */
 function deriveDueDates(
-  deathDate?: string,
-  decedentType?: "resident" | "non_resident",
+  deathDate: string | undefined,
+  address: InheritanceFilingAddress,
 ): {
   filingDueDate: string;
   installmentDueDate: string;
 } {
-  const d = getInheritanceFilingDueDates(deathDate, decedentType);
+  const d = getInheritanceFilingDueDates(deathDate, address);
   return { filingDueDate: d.filing, installmentDueDate: d.installment };
 }
 

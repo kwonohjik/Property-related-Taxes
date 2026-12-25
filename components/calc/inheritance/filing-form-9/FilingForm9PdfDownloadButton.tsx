@@ -55,6 +55,8 @@ interface Props {
    */
   splitPaymentAmount?: number;
   paymentInKindAmount?: number;
+  /** ㊸ 신고서 항목 주석 (비상장주식 한도) */
+  paymentInKindNote?: string;
   /** ⑪ 피상속인 주소 — PDF도 화면과 같은 식별정보 전체를 싣는다(RO2612 pdf-besshi-inheritance-10) */
   decedentAddress?: AddressValue;
 }
@@ -67,6 +69,7 @@ export function FilingForm9PdfDownloadButton({
   decedentResidentNumber,
   splitPaymentAmount,
   paymentInKindAmount,
+  paymentInKindNote,
   decedentAddress,
 }: Props) {
   const data = useMemo(
@@ -80,6 +83,7 @@ export function FilingForm9PdfDownloadButton({
         splitPaymentAmount,
         paymentInKindAmount,
         decedentAddress,
+        paymentInKindNote,
       ),
     [
       result,
@@ -90,6 +94,7 @@ export function FilingForm9PdfDownloadButton({
       splitPaymentAmount,
       paymentInKindAmount,
       decedentAddress,
+      paymentInKindNote,
     ],
   );
   const document = useMemo(
