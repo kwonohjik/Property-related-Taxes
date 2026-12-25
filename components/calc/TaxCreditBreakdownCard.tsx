@@ -15,6 +15,7 @@ import { INH } from "@/lib/tax-engine/legal-codes";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { useState } from "react";
+import { FilingCreditReportedFormula } from "./FilingCreditReportedFormula";
 import { FILING_CREDIT_NOT_ON_TIME_LABEL } from "@/lib/tax-engine/credits/filing-credit";
 import { FILING_CREDIT_NO_BASE_LABEL } from "@/lib/tax-engine/credits/filing-credit";
 import type {
@@ -404,6 +405,9 @@ function buildSection69Formula(
       </div>
     );
   }
+
+  // 과소신고 — 신고분에만 적용한 산식(상속세)
+  if (credit.filingCreditReported) return <FilingCreditReportedFormula credit={credit} detail={credit.filingCreditReported} />;
 
   return (
     <>

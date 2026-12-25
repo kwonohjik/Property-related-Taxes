@@ -41,6 +41,7 @@ import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitMedicalUnanswered } from "@/lib/calc/inheritance-required-inputs";
 import { ANCILLARY_LAND_PARTIAL_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs";
+import { reportedTaxBaseIssue } from "@/lib/calc/inheritance-reported-filing";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
 import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
 import { giftPriorTimeBarredIssue } from "@/lib/calc/gift-required-inputs";
@@ -256,6 +257,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // #10 §30 단기재상속 — 분모·전의 산출세액
   const st = shortTermReinheritIssue(d.creditInput, d.deathDate);
   if (st) add(ctx, ["creditInput", ...st.path], st.message);
+  // §69 과소신고 — 신고한 과세표준 (⑧과 같은 술어)
+  const reported = reportedTaxBaseIssue(d as unknown as Parameters<typeof reportedTaxBaseIssue>[0]);
+  if (reported) add(ctx, ["creditInput", "reportedTaxBase"], reported);
   // §29 외국납부세액공제 — 거주자의 사망 요건
   const fr = foreignTaxResidencyIssue(d.creditInput, d.decedentType);
   if (fr) add(ctx, ["creditInput", ...fr.path], fr.message);

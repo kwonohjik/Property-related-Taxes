@@ -59,6 +59,10 @@ import { bequestExemptedPayableTotal } from "./inheritance-corporate-exemption";
 import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemption-step";
 import { calcHeirAllocation } from "./inheritance-allocation";
 import { reconcileSummaryWithAllocation } from "./inheritance-summary-reconcile";
+import { allocateFilingCreditByLargestRemainder } from "./inheritance-allocation-filing-credit";
+import { assertReportedFiling } from "./credits/inheritance-filing-credit";
+import { filedPortionOfGifts } from "./credits/inheritance-filing-credit";
+import { reportedFilingWarnings } from "./credits/inheritance-filing-credit";
 import { heirGiftCreditBasisFrom } from "./inheritance-gift-credit-heir-limit";
 import { isGiftCreditValueRatioEra } from "./inheritance-gift-credit-value-ratio";
 import { computeGenerationSkipSurcharge } from "./inheritance-generation-skip";
@@ -66,6 +70,7 @@ import { derivePriorGiftTaxBase } from "./inheritance-prior-gift-taxbase";
 import { buildSummaryCategory } from "./inheritance-asset-category";
 import { computeLegalShares } from "./inheritance-legal-share";
 import { isForProfitCorporate } from "./inheritance-gift-common";
+import { ratePercent } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { taxBaseMinimumAt } from "./tax-base-minimum";
 import { belowTaxBaseMinimumNote } from "./tax-base-minimum";
@@ -258,6 +263,20 @@ export function calcInheritanceTax(
   allBreakdown.push(...corpStep.breakdown);
   for (const law of corpStep.appliedLaws) allLaws.add(law);
 
+  // 과소신고 — §69는 신고기한 내 신고한 과세표준분에만 (상증령 §65의2, credits/inheritance-filing-credit.ts). 영리법인 사전증여
+  //   공제(§28) 중 신고 때 빠뜨린 증여의 몫은 신고분 기준에서 빼지 않는다.
+  const reportedTaxBase =
+    input.filingPenalty?.filingStatus === "on_time" && input.filingPenalty.isUnderReported === true
+      ? input.creditInput.reportedTaxBase
+      : undefined;
+  if (reportedTaxBase !== undefined) assertReportedFiling(reportedTaxBase, taxBase, input.deathDate, preGifts);
+  const corporateCreditNotFiled =
+    reportedTaxBase === undefined
+      ? 0
+      : (corpStep.corporateExemption?.amount ?? 0) -
+        (computeCorporateExemptionStep(filedPortionOfGifts(preGifts), input.deathDate, computedTax, taxBase, taxableEstateValue)
+          .corporateExemption?.amount ?? 0);
+
   // STEP 10.5: §74 지정문화유산 등 징수유예 (상증령 §76① 비례 방식) — §69①1호 신고세액공제 기준에서 빼야 하므로
   //   세액공제 전에 계산한다. 결정세액(finalTax)에서는 빼지 않는다(별지9호 ㉗ 표시 + ㊲에서만 차감).
   //   분모 = 상속세 과세가액(서일46014-10683) · 세대생략 할증 중 문화유산 몫 포함(서면4팀-1746) — STEP 8.5 genSkip 이후.
@@ -301,6 +320,9 @@ export function calcInheritanceTax(
       culturalHeritageDeferredTax: culturalHeritageDeferral.deferredTax,
       heirGiftCreditBasis,
       decedentType: input.decedentType, // §29 거주자 요건
+      ...(reportedTaxBase !== undefined
+        ? { reportedFiling: { taxBase: reportedTaxBase, corporateExemptionAmount: corporateExemptionAmount - corporateCreditNotFiled } }
+        : {}),
     });
   let creditResult = runCredits(corporateExemption?.amount ?? 0);
 
@@ -465,7 +487,20 @@ export function calcInheritanceTax(
 
   // STEP 13.5: §69 신고세액공제를 배부표 Σ⑭와 일치 (가드 충족 시 — 같은 총액 반올림이라 보정 0).
   //   상세 근거·가드: inheritance-summary-reconcile.ts
+  const filedDetail = creditResult.filingCreditReported;
   if (heirAllocationResult) {
+    // 과소신고 — 신고분 기준은 세액공제 재계산(13.1·13.2) 뒤에 정해진다. ⑭만 신고분 비율로 다시 나눈다(그 사이 ⑭를 읽는 곳은 없다).
+    // 신고분 기준이 결정 전체 기준과 같으면 이미 나눈 ⑭가 맞다(기준 0원에 음수 ⑬ 상속인이 있는 경우 포함).
+    if (filedDetail && filedDetail.base !== creditResult.filingCreditBase) {
+      const { perHeir } = heirAllocationResult;
+      allocateFilingCreditByLargestRemainder({
+        perHeir,
+        payerIds: input.heirs.map((h) => h.id).filter((id) => perHeir[id]?.isTaxPayer),
+        isFiledOnTime: input.creditInput.isFiledOnTime,
+        filingRatePct: ratePercent(creditResult.filingCreditRate!),
+        filedPortion: { base: filedDetail.base, total: creditResult.filingCreditBase ?? 0 },
+      });
+    }
     const r = reconcileSummaryWithAllocation(heirAllocationResult, creditResult, finalTax);
     creditResult.filingCredit = r.filingCredit;
     creditResult.filingCreditBase = r.filingCreditBase;
@@ -473,6 +508,19 @@ export function calcInheritanceTax(
     totalTaxCredit = r.totalCredit;
     finalTax = r.finalTax;
     if (r.warning) allWarnings.push(r.warning);
+  }
+
+  if (filedDetail) {
+    allWarnings.push(
+      ...reportedFilingWarnings(filedDetail, {
+        deathDate: input.deathDate,
+        foreignTaxCredit: creditResult.foreignTaxCredit,
+        shortTermReinheritCredit: creditResult.shortTermReinheritCredit,
+        culturalDeferral: creditResult.filingCreditCulturalDeferral ?? 0,
+        bequestExemption: (corporateExemption?.amount ?? 0) - (corpStep.corporateExemption?.amount ?? 0),
+        generationSkipSurcharge,
+      }),
+    );
   }
 
   allBreakdown.push({

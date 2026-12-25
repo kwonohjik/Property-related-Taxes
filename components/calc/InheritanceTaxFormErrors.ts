@@ -118,6 +118,7 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   actualFilingDate: "실제 신고일",
   priorAssessmentNotified: "과세표준 결정 통지",
   isUnderReported: "과소신고 여부",
+  reportedTaxBase: "신고한 과세표준",
   isUnfiled: "무신고 여부",
 
   // ── heirSchema

@@ -7,6 +7,7 @@
 import { INH, TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { EXEMPTION } from "@/lib/tax-engine/legal-codes";
 import { netShareClause } from "@/lib/tax-engine/inheritance-allocation-net-share";
+import { reportedFilingLawRef } from "@/lib/tax-engine/credits/inheritance-filing-credit";
 import { fmt, type SummaryTableData } from "@/lib/calc/heir-allocation-summary";
 import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 
@@ -60,6 +61,14 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     out.push({
       key: "cultural-deferral-note",
       text: `문화유산 등 징수유예(${INH.CULTURAL_HERITAGE_DEFERRAL})는 ${TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL}에 따라 신고세액공제 기준에서 뺍니다 — 상속인별로는 그 재산을 받은 상속인에게 귀속했습니다.${moved}${left} 징수유예를 상속인별로 나누는 방식을 정한 명문 규정·해석례를 찾지 못했습니다(확인 필요). ⑮는 징수유예를 빼기 전 금액이고, 실제 납부할 세액은 별지 제9호서식 ㊲에서 징수유예를 뺀 금액입니다.`,
+    });
+  }
+
+  if (data.filingCreditReportedPortion) {
+    const { base, total } = data.filingCreditReportedPortion;
+    out.push({
+      key: "filing-credit-reported-note",
+      text: `과소신고라 신고세액공제는 신고한 과세표준에 대한 세액에만 적용했습니다(${reportedFilingLawRef(data.deathDate)}). ⑭의 신고분 비율은 신고한 과세표준에 대한 세액 ${base.toLocaleString("ko-KR")}원 ÷ 결정된 세액 전체의 신고세액공제 기준 ${total.toLocaleString("ko-KR")}원이고, 모든 상속인에게 같은 비율을 썼습니다 — 신고분을 상속인별로 나누는 방법을 정한 규정·해석례는 찾지 못했습니다(확인 필요).`,
     });
   }
 
