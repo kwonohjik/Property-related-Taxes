@@ -179,7 +179,7 @@ describe("[N-07] Route — 선순위의 상속포기로 상속인이 된 후순�
       giftDate: "2022-06-01",
       isHeir: false,
       beneficiaryType: "legatee",
-      doneeRelation: "lineal_ascendant",
+      doneeRelation: "lineal_descendant",
       doneeId: "모",
       giftAmount: 135_000_000,
       giftTaxPaid: 12_500_000,
