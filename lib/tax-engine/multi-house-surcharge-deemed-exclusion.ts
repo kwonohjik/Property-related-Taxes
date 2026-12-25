@@ -343,8 +343,9 @@ function resolveDeemedAfterOldClause(
   const oldRule = clause.kind === "two_house" && clause.oldRule;
   if (!oldRule && !(input.sellingHouseMeetsOneHouseRequirements ?? true)) return { reason: undefined, notices: [] };
 
+  // 권리를 아직 가진 세대의 호(`house_right_*`)는 §156의2·§156의3을 인용하므로 고지하지 않는다.
   const rightTimingNotices =
-    deemed === "temporary_two_house" && input.deemedOneHouseSource
+    deemed === "temporary_two_house" && input.deemedOneHouseSource && (clause.kind === "two_house" || clause.kind === "three_plus")
       ? [rightTimingClauseNotCitedNotice(input.deemedOneHouseSource, clause.kind === "two_house" ? MULTI_HOUSE.RIGHT_TIMING_2HOUSE_BASIS : MULTI_HOUSE.MERGE_3HOUSE_OVERLAP_BASIS)]
       : [];
   if (clause.kind === "two_house") return { reason: twoHouseReason(input, oldRule), notices: rightTimingNotices };
