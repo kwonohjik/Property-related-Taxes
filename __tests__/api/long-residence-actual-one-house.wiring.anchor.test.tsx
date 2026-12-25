@@ -363,13 +363,14 @@ describe("이월과세 주택 — 증여 전 같은 세대 거주를 더해야 1
         donorRelation: "spouse", donorSameHousehold: "yes", donorHouseholdHoldingStartDate: "2011-05-01", donorPriorHouseholdResidenceMonths: prior,
       },
     });
-  it("증여 뒤 30개월 + 증여 전 150개월 — 세액 63,810,972 그대로, 사유를 싣는다(단건 · 다건)", async () => {
+  it("증여 뒤 30개월 + 증여 전 150개월 — 표2 공제율(180개월 · 80%)에는 더하지만 이 공제의 10년에는 더하지 않고 사유를 싣는다(단건 · 다건)", async () => {
     const f = gifted("150", OK);
     const [r, m] = [await single(f), await multi(f)];
-    expect(taxOf(r)).toEqual([G, 63_810_972]);
+    // 배우자 증여 — 428,648,648 × 20% = 85,729,730 − 2,500,000 = 83,229,730 × 24% − 5,760,000
+    expect([taxOf(r), r.basicDeduction]).toEqual([[G, 14_215_135], 2_500_000]);
     expect(r.longResidenceDeduction).toEqual({ applied: false, reasons: ["residence_period"] });
     for (const x of [r, m]) expect(notice(x)).toContain("같은 세대로 거주한 기간을 더하는지");
-    expect(m.calculatedTax).toBe(63_810_972);
+    expect(m.calculatedTax).toBe(14_215_135);
   });
   it("대조 — 더해도 10년이 안 되면 대상이 아니라 고지도 없다", async () => {
     const r = await single(gifted("60", OK));

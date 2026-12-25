@@ -35,6 +35,8 @@ interface Props {
   donorHouseholdHoldingStartDate: string;
   /** 증여 전 동일세대 거주 개월(결정 #38-7) — 「예」일 때만 묻는다. `""` = 미답 */
   donorPriorHouseholdResidenceMonths: string;
+  /** 배우자 증여의 증여 전 거주를 거주기간별 공제율에도 더하는 자산인가(`spousePriorResidenceCountsInRate`) — 칸 도움말이 갈린다 */
+  spouseResidenceInRate?: boolean;
   /** 증여자 취득일 — 세대 보유 시작일 안내용 (YYYY-MM-DD) */
   donorAcquisitionDate: string;
   /** 위 질문을 보일지 — 주택이고 증여자가 사망하지 않았을 때, 관계 무관(`carryoverHouseholdFactVisible`, 결정 #38-2) */
@@ -62,6 +64,7 @@ export function CarryoverGiftExclusionSection({
   donorSameHousehold,
   donorHouseholdHoldingStartDate,
   donorPriorHouseholdResidenceMonths,
+  spouseResidenceInRate,
   donorAcquisitionDate,
   showHouseholdFact,
   showSpouseOneHouseFact,
@@ -229,6 +232,7 @@ export function CarryoverGiftExclusionSection({
               field="carryover.donorPriorHouseholdResidenceMonths"
               testId="carryover-prior-residence"
               householdStart={donorHouseholdHoldingStartDate}
+              spouseCarryover={spouseResidenceInRate}
               value={donorPriorHouseholdResidenceMonths}
               onChange={(v) => onRelationChange({ donorPriorHouseholdResidenceMonths: v })}
             />

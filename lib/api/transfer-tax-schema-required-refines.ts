@@ -50,8 +50,7 @@ import { employeeHousingUsageStatusIssue } from "@/lib/calc/employee-housing-usa
 import { duplicateUnavoidableOutsideCapitalRows } from "@/lib/calc/house-row-required-issues";
 import { duplicateUnavoidableOutsideCapitalMessage } from "@/lib/calc/house-row-required-issues";
 import { priorGiftDateAfterIssue } from "@/lib/calc/prior-gift-date-rule";
-import { CARRYOVER_RESIDENCE_UNSETTLED } from "@/lib/calc/residence-interval-validate";
-import { isCarryoverResidenceUnsettled } from "@/lib/calc/residence-interval-validate";
+import { carryoverResidenceBasisText } from "@/lib/calc/residence-interval-validate";
 
 type Issue = (path: (string | number)[], message: string) => void;
 const issuer = (ctx: z.RefinementCtx): Issue => (path, message) =>
@@ -544,11 +543,10 @@ export function refinePrimaryAcquisitionInputs(data: PrimaryLike, ctx: z.Refinem
     })
   ) {
     const gift = data.carryoverTaxation;
-    const unsettled = isCarryoverResidenceUnsettled({ donorRelation: gift?.donorRelation, sameHousehold: gift?.donorSameHouseholdContinuous === true });
     issue(
       ["redevelopment", "priorResidenceStartDate"],
       data.acquisitionCause === "carryover_gift"
-        ? `이월과세로 증여받은 종전주택의 거주는 증여 등기접수일 이후만 종전주택 거주로 셉니다${unsettled ? "" : "(사전-2025-법규재산-1126)"} — 증여 전 동일세대 거주는 carryoverTaxation.donorPriorHouseholdResidenceMonths로 보내세요${unsettled ? `. ${CARRYOVER_RESIDENCE_UNSETTLED}` : ""}`
+        ? `이월과세로 증여받은 종전주택의 거주는 증여 등기접수일 이후만 종전주택 거주로 보냅니다 — 증여 전 동일세대 거주는 carryoverTaxation.donorPriorHouseholdResidenceMonths로 보내세요. ${carryoverResidenceBasisText({ donorRelation: gift?.donorRelation, sameHousehold: gift?.donorSameHouseholdContinuous === true })}`
         : "증여받은 종전주택의 거주는 증여일 이후만 종전주택 거주로 셉니다 — 증여 전 동일세대 거주는 giftPriorHouseholdResidenceMonths로 보내세요 (소득세법 시행령 §154① · §162①5호)",
     );
   }

@@ -42,9 +42,10 @@ import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-
 import { resolveLTHDStartDate } from "./transfer-tax-lthd-start";
 import { calcFbLatterLongTermHolding } from "./transfer-tax-lthd-fb-latter";
 import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption";
-import { appurtenantCardHouseHoldingMonths } from "./land-only-owner-household";
+import { appurtenantCardTable2HoldingMonths } from "./land-only-owner-household";
 import { landOnlyAppurtenantHouseYears } from "./land-only-owner-household";
 import { resolveExemptionRequirementResidenceMonths, resolveTable2SubjectResidenceMonths } from "./one-house/residence-months";
+import { resolveRateResidenceMonths } from "./one-house/spouse-carryover-residence";
 import { landPartPriorResidenceMonths } from "./transfer-split-land-residence";
 import { resolveLandHoldingResidence } from "./transfer-land-holding-residence";
 import { landResidenceCountsInRate } from "./transfer-land-holding-residence";
@@ -190,8 +191,8 @@ export function calcLongTermHoldingDeduction(
     input.primaryContextForCompanionRate
   ) {
     const ctx = input.primaryContextForCompanionRate;
-    // 「주택부수토지로서」의 보유 — `max(카드 취득일, 짝 주택 취득일, 합가일)`부터(`appurtenantCardHouseHoldingMonths`). 카드가 짝 주택보다 늦게 취득됐으면 카드 취득일부터다.
-    const primaryHoldingMonths = appurtenantCardHouseHoldingMonths(input.appurtenantHouseVerdict, input.transferDate, ctx.holdingMonths, input.acquisitionDate);
+    // 「주택부수토지로서」의 보유 — `max(카드 취득일, 짝 주택 취득일, 합가일)`부터(`appurtenantCardTable2HoldingMonths`). 카드가 짝 주택보다 늦게 취득됐으면 카드 취득일부터다.
+    const primaryHoldingMonths = appurtenantCardTable2HoldingMonths(input.appurtenantHouseVerdict, input.transferDate, ctx.holdingMonths, input.acquisitionDate);
     const primaryHoldingYears = Math.floor(primaryHoldingMonths / 12);
     /**
      * 2026-08-13 정정 (F11 — **세액 변경**): 표1 공제율과 3년 진입요건이 primary **주택**의
@@ -239,8 +240,9 @@ export function calcLongTermHoldingDeduction(
     // 짝 주택의 의제·주택 수 제외는 합산 엔진이 `appurtenantHouseVerdict`로 넘겨 `checkExemption`(F-13)이
     // `deemedOneHouseBy155`로 싣는다(S08-5).
     const isOneHouseSingleForCompanion = resolveLthdTable2OneHouseAxis(input, deemedOneHouseBy155);
-    const residenceYears = Math.floor(input.residencePeriodMonths / 12); // 실거주(거주분 공제율)
-    const table2ResidenceYears = Math.floor(resolveExemptionRequirementResidenceMonths(input) / 12); // 통산(대상 판정 — 상속·증여 전 동일세대 거주)
+    const carriedMonths = input.carryoverRateResidence?.land ?? 0; // 배우자 이월과세를 적용한 토지 — 증여 전 거주(그 배우자의 토지 보유기간으로 상한, 0523)
+    const residenceYears = Math.floor(resolveRateResidenceMonths(input) / 12); // 실거주(거주분 공제율) — 위 개월 포함
+    const table2ResidenceYears = Math.floor(resolveTable2SubjectResidenceMonths(input) / 12); // 통산(대상 판정 — 상속·증여 전 동일세대 거주)
     // 자산 축 — 배율 이내로 확인된 부수토지 카드만 표2 대상이다(판정 불가 카드는 표1 — S08-6).
     const useTable2ForCompanion =
       isOneHouseSingleForCompanion &&
@@ -253,7 +255,7 @@ export function calcLongTermHoldingDeduction(
     const cardHoldingMonths = landHolding.years * 12 + landHolding.months;
     //   구간 입력이면 ④가 주 자산 거주 구간과 카드 보유기간의 겹침 개월을 싣는다(`landHoldingResidenceMonths` — 역방향 G1은 API가 첫 자산 토지에도 싣는다) — 그 값을 쓰고 상한 고지는 내지 않는다.
     const cardResidenceMonths = input.landHoldingResidenceMonths ?? Math.min(input.residencePeriodMonths, cardHoldingMonths);
-    const cardResidenceYears = Math.floor(cardResidenceMonths / 12);
+    const cardResidenceYears = Math.floor((cardResidenceMonths + carriedMonths) / 12);
     const companionAt = (resYears: number) =>
       resolveAppurtenantLandLthdRate({
         landHoldingYears: landHolding.years,
@@ -298,7 +300,7 @@ export function calcLongTermHoldingDeduction(
   const isOneHouseSingle =
     input.isOneHousehold && input.householdHousingCount === 1;
   const isOneHouseForTable2 = resolveLthdTable2OneHouseAxis(input, deemedOneHouseBy155);
-  const residenceYears = Math.floor(input.residencePeriodMonths / 12); // 실거주(표2 거주분 공제율)
+  const residenceYears = Math.floor(resolveRateResidenceMonths(input) / 12); // 실거주(표2 거주분 공제율) — 배우자 이월과세를 적용하면 증여 전 거주 포함(0523)
   // §154⑧3호·결정 #38-9: 표2 "대상 판정"은 동일세대 상속 통산 거주 + 증여 전 동일세대 거주 (공제율은 실거주 residenceYears 유지 — 사전-2025-법규재산-0506).
   // 4289: 건물 증여 전 동일세대 거주 개월이 있으면 표2 대상 판정에만 더한다(비과세 거주요건과 다른 소비처는 `resolveExemptionRequirementResidenceMonths` 그대로).
   const table2ResidenceYears = Math.floor(resolveTable2SubjectResidenceMonths(input) / 12);
@@ -407,7 +409,9 @@ export function calcLongTermHoldingDeduction(
     //     4289는 토지가 먼저 취득된 경우의 입력이라 둘은 겹치지 않는다(상한 leaf가 막는다).
     //   게이트·상한은 `calcSplitGain` 진입 leaf가 막았다 — 입력이 없거나 토글이 꺼져 있으면 0이라 종전 값과 같다.
     const landHoldingRes = resolveLandHoldingResidence(input, selfOwns);
-    const landResidenceYears = Math.floor((landHoldingRes.months + landPartPriorResidenceMonths(input)) / 12);
+    //   배우자 이월과세를 적용한 토지는 증여 전 거주(그 배우자의 토지 보유기간으로 상한)를 더한다 — 0523.
+    const landCarriedMonths = input.carryoverRateResidence?.land ?? 0;
+    const landResidenceYears = Math.floor((landHoldingRes.months + landPartPriorResidenceMonths(input) + landCarriedMonths) / 12);
 
     // 파트별 과세 양도차익 — **STEP 3(`resolveTaxableGain`)이 확정한 값**을 그대로 쓴다(OH-04).
     //   12억 안분 여부·분모는 비과세 판정(`isPartialExempt` — §155 의제 포함)과 STEP 3 분모
@@ -511,7 +515,7 @@ export function calcLongTermHoldingDeduction(
       };
     }
     // 역방향 — 직접 입력 거주를 토지 보유 개월로 상한했고 그 상한이 토지 공제율을 실제로 바꿨을 때만 echo(고지 게이트). 연수가 같으면 결과가 같아 알리지 않는다.
-    if (ownsLand && landHoldingRes.capped && landRate !== resolveLandRate(Math.floor(input.residencePeriodMonths / 12)).rate) {
+    if (ownsLand && landHoldingRes.capped && landRate !== resolveLandRate(Math.floor((input.residencePeriodMonths + landCarriedMonths) / 12)).rate) {
       splitDetail.land.holdingResidenceCap = {
         directMonths: input.residencePeriodMonths,
         cappedMonths: landHoldingRes.months,
@@ -519,7 +523,8 @@ export function calcLongTermHoldingDeduction(
       };
     }
     // 역방향 표시 게이트 — 토지 거주 연수가 거주기간별 공제율에 실제로 쓰였는가(표2 · 거주분 열이 있는 연혁 · 통칙으로 표1이 이긴 부수토지 아님). 걸리지 않으면 echo하지 않는다.
-    if (ownsLand && landHoldingRes.applies) {
+    //   배우자가 토지를 건물보다 나중에 취득해 토지에 더한 증여 전 거주가 건물보다 짧은 경우도 같은 표시다(파트 이월과세는 파트 echo로 알린다).
+    if (ownsLand && (landHoldingRes.applies || (!input.landHoldingResidenceSkip && landCarriedMonths < (input.carryoverRateResidence?.building ?? 0)))) {
       splitDetail.land.holdingResidenceRateUsed = landResidenceCountsInRate({
         useTable2,
         transferDate: input.transferDate,

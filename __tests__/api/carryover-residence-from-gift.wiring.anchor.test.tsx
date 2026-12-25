@@ -3,6 +3,7 @@
  * anchor(배선): 이월과세(「소득세법」 §97의2①) 주택의 거주기간 칸 — 증여 등기접수일부터 센다(표2 거주분은 증여받은 날부터 기산: 사전-2025-법규재산-1126). 폼 → ⑧ → ④ → ⑫ → 엔진.
  *
  * 증여 등기접수일 전 거주는 일반 증여처럼 ⑧이 막고, 증여자와 계속 같은 세대였으면 「증여 전 동일세대 거주기간」 칸으로 안내한다. ⑫도 같은 상한이라 ⑧을 통과한 폼은 400이 나지 않는다.
+ * 배우자 증여는 그 칸의 개월을 공제율에도 더한다(사전-2022-법규재산-0523 — `carryover-spouse-residence-0523.wiring.anchor.test.tsx`).
  * 2011-05-01 증여자 취득(6억) · 2024-03-02 증여 · 2027-09-15 18.5억 양도 — 증여 뒤 만 42개월. 세액은 §55① 누진 손계산이다(각 줄 주석).
  */
 import { describe, expect, it, vi } from "vitest";
@@ -80,15 +81,22 @@ describe("⑧ — 증여 등기접수일 전 거주", () => {
       expect(m[0]).toContain("「증여 전 동일세대 거주기간」 칸에 개월 수로 입력하세요");
     }
   });
-  it("배우자이거나 계속 같은 세대면 회신이 엇갈린다는 사실과 「확인 필요」를 적는다 — 1126은 별도세대 직계존속 사안이다", async () => {
+  it("증여자 관계마다 기산일과 근거를 적는다 — 배우자는 0523, 별도세대 직계는 1126, 회신을 찾지 못한 두 경우는 「확인 필요」", async () => {
     const LINEAL_SAME = { ...YES, donorRelation: "lineal" };
-    for (const [c, split] of [[YES, true], [LINEAL_SAME, true], [{ ...NO, donorRelation: "spouse" }, true], [NO, false]] as const) {
+    // [확인 필요, 0523, 1126, 공제율에도 더함]
+    for (const [c, expected] of [
+      [YES, [false, true, false, true]],
+      [{ ...NO, donorRelation: "spouse" }, [true, true, false, false]],
+      [LINEAL_SAME, [true, false, false, false]],
+      [NO, [false, false, true, false]],
+    ] as const) {
       const forms = [form([carried(c, lived(["2011-06-01", "2026-09-01"]))]), form([carried(c, months(100))])];
       const texts = [...forms.flatMap(messages), JSON.stringify((await single(forms[1])).json)];
       expect(texts).toHaveLength(3);
       for (const t of texts) {
-        expect(t).toContain("사전-2025-법규재산-1126");
-        expect([t.includes("확인 필요"), t.includes("사전-2022-법규재산-0523"), t.includes("이월과세 주택도 거주기간은 증여받은 날부터 셉니다")], JSON.stringify(c)).toEqual([split, split, !split]);
+        expect(t).toContain("증여 등기접수일 이후 거주만 입력하세요");
+        expect(t).not.toContain("엇갈");
+        expect([t.includes("확인 필요"), t.includes("사전-2022-법규재산-0523"), t.includes("사전-2025-법규재산-1126"), t.includes("표2 거주기간별 공제율에도 더합니다")], JSON.stringify(c)).toEqual(expected);
       }
     }
   });
@@ -114,7 +122,9 @@ describe("안내대로 고친 세액(단건 · 다건)", () => {
     ["증여 뒤 거주 0개월", NO, months(0), 93_130_540],
     // 표2 보유 40% + 거주 2년 8% = 48% → 222,897,297 − 2,500,000 = 220,397,297 × 38% − 19,940,000
     ["증여 뒤 30개월", NO, lived([GIFT, "2026-09-01"]), 63_810_972],
-    ["증여 뒤 30개월 + 증여 전 같은 세대 150개월은 별도 칸 — 거주분은 늘지 않는다", { ...YES, donorPriorHouseholdResidenceMonths: "150" }, lived([GIFT, "2026-09-01"]), 63_810_972],
+    ["직계 — 증여 전 같은 세대 150개월은 거주분에 더하지 않는다", { ...YES, donorRelation: "lineal", donorPriorHouseholdResidenceMonths: "150" }, lived([GIFT, "2026-09-01"]), 63_810_972],
+    // 배우자 — 30 + 150 = 180개월(15년) → 표2 80% → 85,729,730 − 2,500,000 = 83,229,730 × 24% − 5,760,000
+    ["배우자 — 증여 전 같은 세대 150개월을 거주분에 더한다", { ...YES, donorPriorHouseholdResidenceMonths: "150" }, lived([GIFT, "2026-09-01"]), 14_215_135],
   ] as [string, J, J, number][])("%s", async (_n, c, r, tax) => {
     const f = form([carried(c, r)]);
     expect(messages(f)).toEqual([]);
@@ -203,13 +213,13 @@ describe("재개발 완공주택 — 거주를 종전주택 · 신축주택으�
     expect(messages(apt(POST))).toEqual([]);
     expect(taxOf((await single(apt(POST))).json.data)).toBe(138_500_000);
   });
-  it("배우자이거나 계속 같은 세대면 종전주택 거주 칸도 회신이 엇갈린다고 적는다(⑧ · ⑫)", async () => {
+  it("종전주택 거주 칸도 증여자 관계마다 같은 문장을 쓴다(⑧ · ⑫)", async () => {
     const SAME = { ...YES, donorHouseholdHoldingStartDate: "2008-01-01" };
-    for (const [c, split] of [[SAME, true], [NO, false]] as const) {
+    for (const [c, expected] of [[SAME, [false, true, false]], [{ ...SAME, donorRelation: "lineal" }, [true, false, false]], [NO, [false, false, true]]] as const) {
       const f = apt(PRE, c);
       const texts = [...issuesOf(f).map((i) => i.message), JSON.stringify((await single(f)).json)];
       expect(texts).toHaveLength(2);
-      for (const t of texts) expect([t.includes("확인 필요"), t.includes("사전-2022-법규재산-0523")]).toEqual([split, split]);
+      for (const t of texts) expect([t.includes("확인 필요"), t.includes("사전-2022-법규재산-0523"), t.includes("사전-2025-법규재산-1126")]).toEqual(expected);
     }
   });
   it("지분 분할 — 첫 카드는 막고, 둘째 이후 증여 지분 카드는 종전 기준(증여자 취득일)을 유지한다", () => {
@@ -242,12 +252,16 @@ describe("같은 주택의 지분 분할", () => {
     expect(same).toHaveLength(1);
     expect(same[0]).not.toContain("첫 번째 카드로");
   });
-  it("대조 — 먼저 산 지분이 첫 카드면 막지 않고, 증여 지분의 거주는 종전 기준(증여자 취득일 — 법규과-1660)으로 싣는다", async () => {
+  it("대조 — 먼저 산 지분이 첫 카드면 막지 않고, 배우자 증여 지분의 거주는 증여 전 · 후로 나눠 싣는다(합은 배우자 취득일부터)", async () => {
     const f = shares({ ...bought("2010-01-01"), ...lived(["2012-01-01", "2027-09-01"]) }, carried({ ...YES, donorAcquisitionDate: "2015-01-01", donorHouseholdHoldingStartDate: "2015-01-01" }, half));
     expect(messages(f)).toEqual([]);
     const body = buildTransferTaxRequestBody(f) as J;
-    // 2015-01-01 ~ 2027-09-01 = 만 152개월 — 증여 뒤 42개월을 넘지만 사용자가 넣은 값이 아니라 ④가 센 값이다
-    expect(body.companionAssets[0].residencePeriodMonths).toBe(152);
+    // 2015-01-01 ~ 2027-09-01 = 만 152개월 = 증여 전 110개월(2024-03-01까지) + 증여 뒤 42개월
+    expect([body.companionAssets[0].residencePeriodMonths, body.companionAssets[0].carryoverTaxation.donorPriorHouseholdResidenceMonths]).toEqual([42, 110]);
+    // 직계는 종전 기준(증여자 취득일부터 센 합계)을 유지한다
+    const lineal = { ...f, assets: [f.assets[0], { ...f.assets[1], carryover: { ...f.assets[1].carryover, donorRelation: "lineal" } }] } as TransferFormData;
+    const lb = buildTransferTaxRequestBody(lineal) as J;
+    expect([lb.companionAssets[0].residencePeriodMonths, lb.companionAssets[0].carryoverTaxation.donorPriorHouseholdResidenceMonths]).toEqual([152, undefined]);
     expect((await post(SINGLE, body)).status).toBe(200);
   });
 });

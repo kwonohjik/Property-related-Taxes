@@ -12,6 +12,7 @@ import { estimatedDeductionRate } from "./legal-codes";
 import { isBurdenedGiftCarryover } from "./transfer-tax-carryover-burdened-gift";
 import { buildInputB, ownerSplitPartEcho } from "./transfer-tax-carryover-inputs";
 import { giftHouseholdNotice } from "./one-house/gift-household-notice";
+import { spouseResidenceEchoOf } from "./one-house/spouse-carryover-residence";
 import { CARRYOVER_B_GIFT_HOUSEHOLD_REASON } from "./one-house/gift-household-notice";
 import { burdenedGiftPerAssetTotals, bgRedevFilingAcquisition } from "./burdened-gift-totals";
 import { redevFilingTotals } from "./redev-acquisition-inverse";
@@ -90,6 +91,7 @@ export function finishScenarios(args: {
   const redevGiftApplied =
     !isBurdenedGiftCarryover(rawInput) && detailA?.carryoverGiftTaxApplied !== undefined ? detailA.carryoverGiftTaxApplied : undefined;
   const redevGiftCap = redevGiftApplied !== undefined ? detailA?.carryoverGiftTaxCap : undefined;
+  const spouseResidence = spouseResidenceEchoOf(inputAFinal, rawInput.selfOwns === "land_only" ? "land" : "building");
   const scenarioA: CarryoverScenarioADetail = {
     acquisitionPrice: redevFilingAcqA ?? donorAcqPrice,
     ...(args.acquisitionIsRedevelopmentFiling || redevFilingAcqA !== undefined
@@ -98,6 +100,7 @@ export function finishScenarios(args: {
       ? { acquisitionIsBurdenedGiftShare: true }
       : {}),
     holdingPeriodYears: holdingA.years,
+    ...(spouseResidence ? { spouseResidence } : {}),
     giftTaxAddedToExpense: redevGiftApplied ?? args.giftTaxAddedToExpense,
     giftTaxLimitApplied: redevGiftCap !== undefined ? args.giftTaxAddedToExpense > redevGiftCap : args.giftTaxLimitApplied,
     giftTaxLimitCap: redevGiftCap ?? args.giftTaxLimitCap,

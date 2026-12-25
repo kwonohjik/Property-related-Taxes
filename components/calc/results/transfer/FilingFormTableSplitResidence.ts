@@ -7,10 +7,13 @@
  *  · 토지 연수 > 건물 연수 — 4289(건물 증여 전 같은 세대 거주를 토지분에 더함, 서면-2025-법규재산-4289). 엔진 `priorHouseholdResidenceEffect.rate`가 있을 때만
  *    (통칙 95-0…1로 표1이 이기거나 표2 대상이 아니면 거주기간별 공제율을 쓰지 않았다).
  *  · 토지 연수 < 건물 연수 — 역방향(토지를 건물보다 나중에 취득 — 토지분 거주는 토지 보유기간 중 거주만, 대법원 2025두34935). 4289 표지와 무관하고, 엔진 echo `holdingResidenceRateUsed`(표2 거주분이 공제율에 쓰임)가 게이트다. 직접 입력 상한(`holdingResidenceCap`)이 걸렸으면 그 사실을 병기한다.
+ *  · 배우자 이월과세(파트별) — 증여 전 거주를 이월과세를 적용한 파트에만, 그 파트의 보유기간으로 상한해 더한다(사전-2022-법규재산-0523). 두 방향이 모두 난다.
+ *    거주기간별 공제율이 0인 파트(표1을 적용했다)는 거주를 쓰지 않았으므로 칸을 비운다.
  * 연수가 같거나 echo가 없는 옛 이력은 칸을 비워 둔다(종전 그대로). 값은 엔진 파트 echo(`SplitPartResult.residenceYears`)다.
  */
 import type { SplitGainResult } from "@/lib/tax-engine/types/transfer-split-gain.types";
 import type { MixedUseHousingPart } from "@/lib/tax-engine/types/transfer-mixed-use.types";
+import { SPOUSE_CARRYOVER_RESIDENCE_RULING } from "@/lib/tax-engine/one-house/spouse-carryover-residence";
 import { fmtPeriod } from "./FilingFormTableDateHelpers";
 
 type SetStr = (rowKey: string, col: string, s: string) => void;
@@ -26,6 +29,22 @@ export function fillSplitResidenceCells(
   const land = sp.land.residenceYears;
   const building = sp.building.residenceYears;
   if (land === undefined || building === undefined || land === building) return;
+  if (sp.land.carryover?.spouseResidence || sp.building.carryover?.spouseResidence) {
+    const counted = (p: SplitGainResult["land"]) => !!p.carryover?.spouseResidence && !!p.residenceDeductionRate;
+    if (!counted(sp.land) && !counted(sp.building)) return;
+    if (sp.building.residenceDeductionRate) setStr("residencePeriod", "building", fmtPeriod(ownResidenceMonths));
+    if (!sp.land.residenceDeductionRate) return;
+    setStr("residencePeriod", "land", fmtPeriod(sp.land.carryover?.spouseResidence?.months ?? land * 12));
+    const only = !sp.land.carryover?.spouseResidence ? "건물" : !sp.building.carryover?.spouseResidence ? "토지" : undefined;
+    setRoseNote(
+      "residencePeriod",
+      "land",
+      only
+        ? `토지분 거주 ${land}년 · 건물분 ${building}년 — 배우자 이월과세를 적용한 ${only}에만 증여 전 거주를 더함 (${SPOUSE_CARRYOVER_RESIDENCE_RULING})`
+        : `토지분 거주 ${land}년 — 배우자가 토지를 나중에 취득해 증여 전 거주를 그 토지 보유기간까지만 더함 (${SPOUSE_CARRYOVER_RESIDENCE_RULING})`,
+    );
+    return;
+  }
   if (land > building) {
     // 4289 개월이 토지 공제율을 실제로 바꾼 경우만.
     if (!sp.land.priorHouseholdResidenceEffect?.rate) return;

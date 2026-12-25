@@ -110,6 +110,7 @@ import { redevInverseTransferPrice } from "@/lib/tax-engine/burdened-gift-totals
 import { surchargeHouseholdHasCountedRight } from "@/lib/tax-engine/transfer-tax-rate-clause";
 import { appliedFormTotalTransferExpense } from "@/lib/calc/transfer-expense-in-scope";
 import { preDeemedAcqDateNote, preDeemedAcqPriceNote } from "./pre-deemed-purchase-filing-note";
+import { spouseResidenceNote, spouseResidenceOf } from "./spouse-residence-display";
 export { fmtCell } from "./FilingFormTableRowDefs";
 
 /** 자산의 소유 지분(1.0 = 단독) — 신고서 표·명세서가 양도가액을 지분분으로 표시할 때 같은 값을 쓴다 */
@@ -218,7 +219,8 @@ export function buildRows(
   setStr("acquisitionDate", "total", fmtDate(acquisitionDate));
   setStr("holdingPeriod", "total", holdingPeriodFromDates(acquisitionDate, transferDate));
 
-  const residenceMonthsTotal = (() => {
+  const spouseResidence = spouseResidenceOf(result);
+  const residenceMonthsTotal = spouseResidence?.months ?? (() => {
     // interval 모드는 구간이 0개여도 0개월이다 — 숨은 개월 칸은 읽지 않는다(`deriveResidencePeriodMonths`와 같은 규칙, S12-2).
     if (primary?.residenceInputMode === "interval") {
       // 의제취득일 전 취득 주택 — 1985.1.1. 전 거주는 빼고 센다(④ `clampResidenceToHousingPeriod`와 같은 기준일 · 입주일 행은 실제 날짜 그대로)
@@ -234,6 +236,7 @@ export function buildRows(
   setStr("moveOut", "total", lastMoveOut ? fmtDate(lastMoveOut) : "-");
   setStr("moveIn", "total", firstMoveIn ? fmtDate(firstMoveIn) : "-");
   setStr("residencePeriod", "total", fmtPeriod(residenceMonthsTotal));
+  if (spouseResidence) setRoseNote("residencePeriod", "total", spouseResidenceNote(spouseResidence));
 
   // ── 재개발/재건축 분할 모드 (시행령 §166) — FilingFormTableRedevRows.ts 위임 ──
   const isRedevMode = mode === "redev-4split" || mode === "redev-right-pay" || mode === "redev-right-receive" || mode === "redev-right-land-pay";

@@ -75,6 +75,8 @@ export const carryoverTaxationEngineShape = z.object({
   donorHouseholdHoldingStartDate: z.string().date().optional(),
   /** 결정 #38-7 — 증여 전 동일세대 거주 개월(단건 인라인 shape과 parity) */
   donorPriorHouseholdResidenceMonths: z.number().int().nonnegative().optional(),
+  /** 지분 분할 — 위 개월은 첫 카드의 거주 구간에서 센 일부이고 칸은 비어 있다(④ `sharePriorResidenceMonths`). 미답으로 고지한다(단건 인라인 shape과 parity) */
+  donorPriorHouseholdResidencePartial: z.boolean().optional(),
   /** 결정 #38-6 — 증여 뒤 이혼했다가 같은 배우자와 재결합(단건 인라인 shape과 parity) */
   donorRejoinedAfterDivorce: z.boolean().optional(),
   /**

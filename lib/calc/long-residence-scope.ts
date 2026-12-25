@@ -6,6 +6,7 @@
  */
 import { amendment2027FormFacts } from "./amendment-2027-form-facts";
 import { heldRightsForEngine, soleHouseFactsOfCard } from "./house-count-inputs-scope";
+import { earlierSharePriorResidence } from "./axis-b-share-residence";
 import { isFullFractionalBundle } from "./transfer-tax-api-asset-basics";
 import { getOwnershipRatio } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { effectiveBundledSaleMode } from "./bundled-sale-mode";
@@ -70,11 +71,12 @@ export function longResidenceScope(form: TransferFormData): LongResidenceScope |
   const { facts } = rows[assetIndex];
   const asset = form.assets[assetIndex];
   const propertyType = primaryEnginePropertyType(asset);
+  // 지분 분할의 첫 카드가 배우자에게 증여받은 지분이면 그 전부터 보유한 지분의 거주는 더 길다 — 어느 지분이든 10년이 되면 묻는다.
   const residenceMonths = longResidenceMonthsOf({
     propertyType,
     residencePeriodMonths: facts.residenceMonths ?? 0,
     redevelopment: propertyType === "redevelopment_apt" ? (buildRedevelopmentPayload(asset) as unknown as TransferTaxInput["redevelopment"]) : undefined,
-  });
+  }) + (isFullFractionalBundle(form.assets, form.assetSplitMode) ? earlierSharePriorResidence(form) : 0);
   const price = housePriceOf(form, assetIndex);
   if (
     facts.transferDate < LONG_RESIDENCE_DEDUCTION_FROM ||

@@ -10,6 +10,7 @@
 import type { ArticleFailCode } from "../../rental-article/check";
 import type { AptTransferDeadlineExtension } from "../../rental-article/rules";
 import type { AddendumTransitionBasis } from "../../data/rental-155-20-era";
+import type { SpouseResidenceEcho } from "../../one-house/spouse-carryover-residence";
 import type { Gain95PartEcho } from "./ltc-table-split";
 
 // ============================================================
@@ -449,4 +450,8 @@ export type RentalHousingExceptionResult = {
    * 요건 판정은 짝 주택의 것이다 — 결과 카드가 토지를 「직전거주주택보유주택」·「요건 충족」으로 적지 않게 한다.
    */
   followsHouseVerdict?: true;
+  /** [표시 전용] 배우자 이월과세 — 거주기간별 공제율에 증여 전 거주를 더했을 때만(`CarryoverScenarioADetail.spouseResidence`와 같은 뜻 · 이 경로의 결과에는 이월과세 상세가 없다) */
+  spouseResidence?: SpouseResidenceEcho;
+  /** 배우자 이월과세를 적용한 계산인가 — 함께 양도한 부수토지 카드의 표2 보유·거주기간이 읽는다(`houseSpouseCarryover`). 세액 무영향 */
+  spouseCarryoverApplied?: true;
 };

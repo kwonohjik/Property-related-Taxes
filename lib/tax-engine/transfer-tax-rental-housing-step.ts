@@ -59,6 +59,7 @@ import { buildRentalLthdParts } from "./transfer-tax-rental-housing-lthd-parts";
 import { rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
 import { pushRentalLthdDisplaySteps } from "./transfer-tax-rental-housing-lthd-parts";
 import { resolveExemptionRequirementResidenceMonths } from "./one-house/residence-months";
+import { resolveRateResidenceMonths, spouseResidenceBlankText, spouseResidenceEchoOf, withSpouseResidenceIfLived } from "./one-house/spouse-carryover-residence";
 import {
   rentalResidenceProvisoLabel,
   rentalResidenceProvisoNotice,
@@ -248,8 +249,8 @@ export function runRentalHousingExceptionStep(
   const holdYears = holdPeriod.years;
   // §155⑳ 요건 판정의 거주주택 보유 연수 — §154① 단서 1호·2호가목·3호가 보유 2년을 풀면 2년(판정 함수와 같은 leaf).
   const requirementHoldYears = rentalResidenceRequirementHoldYears(effectiveInput);
-  // 표2 공제율의 거주분 — 본인 거주(상속개시일·증여일부터). 아래 요건 판정 개월과 섞지 않는다.
-  const liveYears = Math.floor(effectiveInput.residencePeriodMonths / 12);
+  // 표2 공제율의 거주분 — 본인 거주(상속개시일·증여일부터 · 배우자 이월과세를 적용하면 증여 전 거주 포함). 아래 요건 판정 개월과 섞지 않는다.
+  const liveYears = Math.floor(resolveRateResidenceMonths(effectiveInput) / 12);
   // §155⑳1호 「거주기간 2년」 요건 — 증여·상속 전 동일세대로 거주한 기간을 통산한다(별건 ⑥ · `judgeRentalHousingEligibility`와 같은 leaf).
   const requirementResidenceMonths = resolveExemptionRequirementResidenceMonths(effectiveInput);
   // 배율 초과 부수토지는 §154①(→§154⑦)의 「이에 딸린 토지」가 아니므로 §155⑳ 의제 대상 밖이다.
@@ -581,6 +582,17 @@ export function runRentalHousingExceptionStep(
   const fullyExempt = totalTaxableIncomeBeforeDeduction === 0 && !(unitShare !== undefined && rhe.scenarioId === "RH-A2");
   // 해석 (5) 구주택 멸실·신축 통산 — 이 경로는 파트별 세율 판정을 거치지 않으므로(`partRateBasisApplied !== true`) 통산이 세율에 반영되지 않았다는 확인 필요를 낸다(세액 불변).
   const rebuildNotice = landRebuildNoticeOf(effectiveInput, splitDetail) ?? undefined;
+  // 배우자 이월과세 — 「증여 전 동일세대 거주기간」이 미답이고 전부 거주했다고 가정하면 과세표준이 준다(일반 경로와 같은 고지 — B의 보고 공제액은 표1 몫이라 과세표준으로 비교한다). 짝 주택이 이미 고지한 부수토지 카드에는 싣지 않는다.
+  const lived = card || fullyExempt ? undefined : withSpouseResidenceIfLived(effectiveInput);
+  const livedResult = lived && runRentalHousingExceptionStep({
+    ...args, effectiveInput: lived, steps: [], unmetOut: undefined,
+    splitDetail: splitDetail && { ...splitDetail, land: { ...splitDetail.land }, building: { ...splitDetail.building } },
+  });
+  const spouseBlankNotice =
+    livedResult && livedResult.taxBase < rheTaxBase
+      ? spouseResidenceBlankText(effectiveInput.giftHouseholdBasis, lived.carryoverRateResidence?.building === 0)
+      : undefined;
+  const spouseResidence = spouseResidenceEchoOf(effectiveInput, "building");
   return {
     amendmentDetail,
     // A19: §163⑨ 근거 2장 — 정상 경로 `transfer-tax-finalize.ts:604-605`와 동형.
@@ -595,7 +607,7 @@ export function runRentalHousingExceptionStep(
     ...(unsold989Detail ? { unsold989Detail } : {}),
     ...(houseCountExclusionDetails ? { houseCountExclusionDetails } : {}),
     // 결과 화면 상단 경고 — steps를 펼치지 않아도 보이게 한다(F08).
-    ...(card || phrp154_10Notice || provisoNotice || reductionNotice || deductionOrderNotice || lthdNotice || rebuildNotice || appurtenantLthdNotice || periodPendingNotice || table2ReadingNotice || prhpSurchargeNotice || surchargeLthdNotice || highValueExcessNotice || laterLandNotice || laterLandPhrpNotice || rhe.eligibility.notices?.length
+    ...(card || phrp154_10Notice || provisoNotice || reductionNotice || deductionOrderNotice || lthdNotice || rebuildNotice || appurtenantLthdNotice || periodPendingNotice || table2ReadingNotice || prhpSurchargeNotice || surchargeLthdNotice || highValueExcessNotice || laterLandNotice || laterLandPhrpNotice || spouseBlankNotice || rhe.eligibility.notices?.length
       ? {
           warnings: card
             // 부수토지 카드 — 카드 고지만(짝 주택이 이미 낸 판정·중과 장특 배제·B 중과 문장은 주택 문구라 싣지 않는다 · `appurtenant-card-phrp.ts`).
@@ -616,6 +628,7 @@ export function runRentalHousingExceptionStep(
             laterLandNotice,
             laterLandPhrpNotice,
             rebuildNotice,
+            spouseBlankNotice,
             // OH-40·§7-5 판정 보류·확인 필요 고지 — 결론은 바꾸지 않는다.
             ...(rhe.eligibility.notices ?? []),
           ].filter((x): x is string => x !== undefined),
@@ -733,7 +746,11 @@ export function runRentalHousingExceptionStep(
     totalTax:
       rheDeterminedTax + rheLocalIncomeTax + filingDelayedPenalty + ruralSurtaxTotal + (ruralSurtaxDelayedPenalty?.penalty ?? 0) + (localIncomePenalty?.total ?? 0),
     steps,
-    rentalHousingExceptionDetail: card ? { ...rhe, followsHouseVerdict: true } : rhe,
+    rentalHousingExceptionDetail: card
+      ? { ...rhe, followsHouseVerdict: true }
+      : effectiveInput.giftHouseholdBasis?.residenceFromSpouseAcquisition
+        ? { ...rhe, spouseCarryoverApplied: true, ...(spouseResidence ? { spouseResidence } : {}) }
+        : rhe,
     penaltyDetail,
   };
 }

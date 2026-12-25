@@ -88,6 +88,18 @@ export function appurtenantCardHouseHoldingMonths(
   return h.years * 12 + h.months;
 }
 
+/**
+ * 부수토지 카드 표2의 「주택부수토지로서」 보유개월 — 짝 주택이 배우자 이월과세를 적용했으면 주택 보유를 그 배우자의 취득일부터 센다(법 §95④ 단서 · 사전-2022-법규재산-0523).
+ * 그 밖에는 위 함수와 같다. 세율 기산은 위 함수를 그대로 쓴다.
+ */
+export function appurtenantCardTable2HoldingMonths(...args: Parameters<typeof appurtenantCardHouseHoldingMonths>): number {
+  const [v, transferDate, , cardAcquisitionDate] = args;
+  const donorDate = v?.houseSpouseCarryover?.donorAcquisitionDate;
+  if (!v || !donorDate) return appurtenantCardHouseHoldingMonths(...args);
+  const h = calculateHoldingPeriod(donorDate, transferDate);
+  return appurtenantCardHouseHoldingMonths({ ...v, houseAcquisitionDate: donorDate }, transferDate, h.years * 12 + h.months, cardAcquisitionDate);
+}
+
 export function landOnlyBuildingOwnerOtherHousehold(
   input: Pick<TransferTaxInput, "selfOwns" | "buildingOwnerSameHousehold">,
 ): boolean {

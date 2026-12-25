@@ -124,8 +124,9 @@ export function resolveExemptionRequirementResidenceMonths(input: ResidenceReqIn
  *
  * 🔴 **비과세 거주요건(§154①)·§155⑳ 요건에는 쓰지 않는다**(4289는 공제율만 다룬다 — 계획서 Q-3·V-5). 그쪽 소비처는 `resolveExemptionRequirementResidenceMonths`를 그대로 읽는다.
  * 표2 **공제율**의 토지 파트 거주 연수는 이 값이 아니라 `본인 거주 + 새 개월`(`transfer-tax-lthd.ts`의 토지 전용 클로저)이다.
+ * 함께 양도한 부수토지 카드는 짝 주택이 배우자 이월과세를 적용했으면 그 주택의 증여 전 거주도 더한다 — 대상 판정은 주택과 딸린 토지가 한 결론이다(한 자산의 토지 파트와 같다).
  * 새 입력이 없으면 `resolveExemptionRequirementResidenceMonths`와 값이 같다.
  */
-export function resolveTable2SubjectResidenceMonths(input: ResidenceReqInput): number {
-  return resolveExemptionRequirementResidenceMonths(input) + landPartPriorResidenceMonths(input);
+export function resolveTable2SubjectResidenceMonths(input: ResidenceReqInput & Pick<TransferTaxInput, "appurtenantHouseVerdict">): number {
+  return resolveExemptionRequirementResidenceMonths(input) + landPartPriorResidenceMonths(input) + (input.appurtenantHouseVerdict?.houseSpouseCarryover?.priorResidenceMonths ?? 0);
 }
