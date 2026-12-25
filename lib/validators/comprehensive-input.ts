@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { requiredCorporateReqKey } from "@/lib/tax-engine/comprehensive-corporate-class";
 import { rentalExclusionInfoSchema } from "./comprehensive-rental-info";
-import { RESIDENCE_STATUSES, residenceInputIssue } from "@/lib/calc/comprehensive-residence";
+import { RESIDENCE_STATUSES, residenceInputIssue, residenceYearsIssue } from "@/lib/calc/comprehensive-residence";
 import { section8para4RequirementIssue } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { countsAsNormalHouse } from "@/lib/tax-engine/comprehensive-s84-requirements";
 import { rateCountExclusionIssue } from "@/lib/tax-engine/comprehensive-rate-count-requirements";
@@ -411,6 +411,9 @@ export const comprehensiveTaxInputSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "YYYY-MM-DD 형식이어야 합니다." })
     .optional(),
 
+  /** 해당 주택의 보유기간 중 거주한 만 연수 (§9⑧, 2027 귀속부터 — 1세대1주택자·부부 특례는 필수: 하단 superRefine) */
+  oneHouseResidenceYears: z.number().int().min(0).max(120).optional(),
+
   /**
    * 과세연도 (과세기준일 = 해당연도 6월 1일)
    * 예: 2024 → 과세기준일 2024-06-01
@@ -610,6 +613,15 @@ export const comprehensiveTaxInputSchema = z.object({
       path: residenceIssue.index === null ? ["isSpouseJointSeparate"] : ["properties", residenceIssue.index, "residenceStatus"],
     });
   }
+  const yearsIssue = residenceYearsIssue({
+    assessmentYear: v.assessmentYear,
+    isCorporate: !isIndividual,
+    isOneHouseSelected: v.isOneHouseOwner || (v.isJointOwnershipSpecialCase ?? false),
+    residenceYears: v.oneHouseResidenceYears,
+    acquisitionDate: v.acquisitionDate,
+    assessmentDate: baseDate,
+  });
+  if (yearsIssue) ctx.addIssue({ code: "custom", message: yearsIssue, path: ["oneHouseResidenceYears"] });
   v.properties.forEach((p, i) => {
     if ((p.exclusionType ?? "none") !== "none") return; // 화면 ⑤·⑧과 같이 — 합산배제 신청 주택에는 두 카드가 없다
     const issue = isIndividual ? section8para4RequirementIssue(p, v.assessmentYear, baseDate) : null;

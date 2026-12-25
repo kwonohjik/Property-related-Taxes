@@ -13,6 +13,7 @@
 
 import { useState, Fragment } from "react";
 import { Calculator } from "lucide-react";
+import { isAmountCapped, periodCreditName } from "@/components/calc/results/comprehensive-result/OneHouseCredit2027";
 import { DeductionRatio, hasDeductionRatio, notSubjectReason } from "@/components/calc/results/comprehensive-result/HousingDeduction2027";
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
 import type { PropertyEntry } from "@/lib/stores/comprehensive-wizard-store";
@@ -479,19 +480,24 @@ function Step3({
       <StepLine
         badge="3"
         label="세액공제액"
-        formula={`[(① − ②) × ${pct(d.combinedRate)}(장기보유 ${pct(d.longTermRate)} + 고령자 ${pct(d.seniorRate)})${d.isMaxCapApplied ? " · 80% 상한" : ""}]`}
+        formula={`[(① − ②) × ${pct(d.combinedRate)}(${periodCreditName(d.period)} ${pct(d.longTermRate)} + 고령자 ${pct(d.seniorRate)})${d.isMaxCapApplied ? " · 80% 상한" : ""}${isAmountCapped(d) ? ` · 한도 ${eok(d.amountCap ?? 0)}` : ""}]`}
         amount={d.deductionAmount}
         strong
         testId="payable-step3"
       />
       <Bullet>
-        {won(d.deductionAmount)}[= ({won(result.calculatedTax)} − {won(result.propertyTaxCredit.creditAmount)})
+        {won(d.amountBeforeCap ?? d.deductionAmount)}[= ({won(result.calculatedTax)} − {won(result.propertyTaxCredit.creditAmount)})
         × {pct(d.combinedRate)}]
       </Bullet>
       {ap && (
         <Bullet>
-          1세대1주택자 안분 (§9⑦⑨) :{" "}
+          1세대1주택자 안분 ({d.period ? "§9⑦⑪" : "§9⑦⑨"}) :{" "}
           <Frac top={won(ap.mainHouseAssessedValue)} bottom={won(ap.totalAssessedValue)} />
+        </Bullet>
+      )}
+      {isAmountCapped(d) && (
+        <Bullet testId="payable-step3-amount-cap">
+          공제액 한도 (§9⑤ 단서) : {won(d.amountBeforeCap ?? 0)} → {won(d.deductionAmount)}
         </Bullet>
       )}
     </div>

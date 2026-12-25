@@ -157,14 +157,13 @@ describe("주택 직전연도 상당액 — 직전연도 표를 쓴다", () => {
 });
 
 describe("아직 반영되지 않은 개정의 고지", () => {
-  const notice = (i: ComprehensiveTaxInput) => calculateComprehensiveTax(i).warnings.filter((w) => /공정시장가액비율은 시행령|§8⑦|§9⑤⑧⑨|§10의2②|직전연도 상당액에는/.test(w));
-  it("2026은 없음, 2027 개인은 비율·거주 판정, 1세대 1주택이면 세액공제까지", () => {
+  const notice = (i: ComprehensiveTaxInput) => calculateComprehensiveTax(i).warnings.filter((w) => /공정시장가액비율은 시행령|§8⑦|§10의2②|직전연도 상당액에는/.test(w));
+  it("2026은 없음, 2027 개인은 비율·거주 판정", () => {
     expect(notice(houses(2026, [10 * EOK]))).toEqual([]);
     const n = notice(houses(2027, [10 * EOK]));
     expect(n).toHaveLength(2);
     expect(n[0]).toContain("70%");
     expect(n[1]).toContain("거주 판정");
-    expect(notice(houses(2027, [30 * EOK], { isOneHouseOwner: true }))[2]).toContain("§9⑤⑧⑨");
   });
   it("직전연도 자동 계산은 2028부터 고지", () => {
     const prior = { previousYearAuto: { assessedValue: 20 * EOK, isOneHouseOwner: false } };
