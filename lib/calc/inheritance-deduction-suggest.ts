@@ -27,6 +27,8 @@ import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items
 import { resolveFamilyBusinessAssetValue } from "@/lib/tax-engine/deductions/family-business";
 import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-farming-deduction";
 import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
+import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
+import { gcd } from "@/lib/tax-engine/inheritance-legal-share";
 import { deriveLegateeAmountNonHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import type {
@@ -370,11 +372,15 @@ export function twoYearsBefore(deathDate: string): string {
  * - 30억 cap은 엔진에서 적용 (본 헬퍼는 한도 적용 전 값 반환)
  * - 자격자 분배분만 합산 (§16⑤ 본문) — resolveEffectiveQualifiedHeirIds 단일진실로 자격자 도출:
  *   heirAssessments(부록A 자동도출)·명시 qualifiedHeirIds 모두 반영 (C-14 — 자동도출 모드 미필터 정정).
+ * - 협의분할을 입력하지 않은 자산은 자격자의 법정상속분만 (사용자 결정 2026-12-25 — 배우자 실제 상속액·상속인별 배부표와 같은 기준).
+ *   자격자를 정하지 않았으면(undefined) 모두 자격자로 보아 전액.
  */
 export function suggestFarmingAssetValue(
   estateItems: EstateItem[],
   farming?: FarmingInheritanceInput,
   deathDate?: string,
+  /** 법정상속분 계산용 — 자격자가 정해졌고 나누지 않은 자산이 있을 때 쓴다(생략하면 그 자산은 0) */
+  heirs: Heir[] = [],
 ): DeductionSuggestion {
   // D4: §16⑤1호 2년 영농사용 판정 헬퍼 — 자동판정(farmingUseStartDate) 우선, 수동 boolean fallback
   // KoreanLaw 검증 2026-06-04: "상속개시일 2년 전부터 영농에 사용한 자산" (취득일 기준 아님 — 조심2014중4319)
@@ -440,6 +446,14 @@ export function suggestFarmingAssetValue(
     ? resolveEffectiveQualifiedHeirIds(farming, deathDate)
     : undefined;
   const useAllocation = qualifiedIds !== undefined;
+  // 나누지 않은 자산에서 자격자가 받을 몫 (민법 §1009 — 상속포기자·수유자는 0)
+  const legal = computeLegalShares(heirs);
+  const qualifiedNumerator = legal.shares.reduce(
+    (sum, s) => sum + (qualifiedIds?.includes(s.heirId) ? s.numerator : 0),
+    0,
+  );
+  const shareGcd = gcd(qualifiedNumerator, legal.denominator);
+  const qualifiedShare = `${qualifiedNumerator / shareGcd}/${legal.denominator / shareGcd}`; // 표시용 약분
 
   let totalValue = 0;
   let totalMortgage = 0;
@@ -453,7 +467,6 @@ export function suggestFarmingAssetValue(
     //   같은 문언의 가업 §15⑤1호·§66 평가 하한과 같은 금액(저당 − 신용보증 + 임대보증금)을 쓴다.
     //   평가액이 이 금액 이상이라 자산마다 0 아래로 내려가지 않고, 다른 자산의 가액도 줄이지 않는다.
     const deductible = applyMortgage && item.farmingCategory !== "corporate_stock" ? computeSecuredClaim(item) : 0;
-    if (deductible > 0 && (item.leaseDeposit ?? 0) > 0) leaseDeducted = true;
     let itemMortgage = deductible;
 
     if (useAllocation && qualifiedIds!.length === 0) {
@@ -474,15 +487,21 @@ export function suggestFarmingAssetValue(
       // 배분 금액은 사업무관자산을 빼기 전 평가액 기준 — 같은 비율로 줄인다 (§16⑤2호)
       if (fullValue !== raw && raw > 0) itemValue = safeMultiplyThenDivide(itemValue, fullValue, raw);
     } else if (useAllocation) {
+      itemValue = safeMultiplyThenDivide(fullValue, qualifiedNumerator, legal.denominator);
+      itemMortgage = safeMultiplyThenDivide(deductible, qualifiedNumerator, legal.denominator);
       undividedCount += 1;
     }
+    if (itemMortgage > 0 && (item.leaseDeposit ?? 0) > 0) leaseDeducted = true;
     totalValue += itemValue;
     totalMortgage += itemMortgage;
     const label = FARMING_CATEGORY_LABEL[item.farmingCategory!];
-    const sourceNote =
-      useAllocation && item.heirAllocations && item.heirAllocations.length > 0
+    const sourceNote = !useAllocation
+      ? ""
+      : item.heirAllocations && item.heirAllocations.length > 0
         ? ` (자격자 분배 / 전체 ${formatKrw(fullValue)}원)`
-        : "";
+        : qualifiedNumerator > 0 && qualifiedNumerator < legal.denominator
+          ? ` (자격자 법정상속분 ${qualifiedShare}, 전체 ${formatKrw(fullValue)}원)`
+          : "";
     breakdown.push(
       `${label} ${item.name || "(자산명 미입력)"}: ${formatKrw(itemValue)}원${sourceNote}` +
         (itemMortgage > 0 ? ` − 담보채무 ${formatKrw(itemMortgage)}원` : ""),
@@ -501,12 +520,13 @@ export function suggestFarmingAssetValue(
   if (useAllocation && qualifiedIds!.length === 0) {
     notes.push("⚠️ 자격 충족 상속인 0명 — 영농상속재산가액 0 (§16⑤ 본문)");
   }
-  // 평가한 상속인이 모두 자격자면 다른 상속인이 받을 몫이 없다
-  const everyoneQualified =
-    farming?.heirAssessments !== undefined && farming.heirAssessments.every((a) => qualifiedIds!.includes(a.heirId));
-  if (undividedCount > 0 && !everyoneQualified) {
+  if (undividedCount > 0 && qualifiedNumerator === 0) {
     notes.push(
-      `ℹ️ 협의분할을 입력하지 않은 영농자산 ${undividedCount}건은 자격 충족 상속인이 전부 받는 것으로 계산했습니다. 다른 상속인도 받으면 자산 카드에서 협의분할을 입력하세요.`,
+      `ℹ️ 자격 충족으로 정한 사람에게 법정상속분이 없어(상속포기·수유자·후순위 상속인) 협의분할을 입력하지 않은 영농자산 ${undividedCount}건은 0원으로 넣었습니다. 실제로 받으면 자산 카드에서 협의분할을 입력하세요.`,
+    );
+  } else if (undividedCount > 0 && qualifiedNumerator < legal.denominator) {
+    notes.push(
+      `ℹ️ 협의분할을 입력하지 않은 영농자산 ${undividedCount}건은 자격 충족 상속인의 법정상속분(${qualifiedShare})만 넣었습니다. 실제로 받는 금액이 다르면 자산 카드에서 협의분할을 입력하세요.`,
     );
   }
   if (leaseDeducted) {

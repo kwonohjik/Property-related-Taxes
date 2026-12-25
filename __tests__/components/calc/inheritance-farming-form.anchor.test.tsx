@@ -71,6 +71,12 @@ describe("영농상속공제 화면 경로", () => {
     expect(r.step4).not.toContain("모든 요건 충족");
   });
 
+  it("갑만 자격이고 농지를 나누지 않았으면 갑의 법정상속분 5억만 공제하고 그 사실을 알린다", async () => {
+    const r = await run({ estateItems: [farm(), cash], farming: { ...allOk, qualifiedHeirIds: ["a"] } });
+    expect(r).toMatchObject({ deduction: 5 * E, finalTax: 618_860_000 });
+    expect(r.step4).toContain("자격 충족 상속인의 법정상속분(1/2)만 넣었습니다");
+  });
+
   it("N-25 상속인별 평가 — 일괄 칸이 비어도 충족한 갑의 5억을 공제하고 화면도 충족으로 보인다", async () => {
     const r = await run({ estateItems: [farm({ heirAllocations: split({ a: 5 * E, b: 5 * E }) }), cash], farming: perHeir });
     expect(r).toMatchObject({ deduction: 5 * E, finalTax: 618_860_000 });
