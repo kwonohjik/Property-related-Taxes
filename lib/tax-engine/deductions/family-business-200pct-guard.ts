@@ -1,129 +1,114 @@
 /**
- * §18의2② 중견기업 200% 가드 — taxIfNoFBD 2-pass 산정 (E5)
+ * §18의2② 중견기업 200% 판정 — 가업상속인마다 비교할 두 금액을 구한다.
  *
- * 법령 (KoreanLaw MCP 검증 2026-06-04):
- *   - 상증령 §15⑦ (mst=283637): taxIfNoFBD = "가업상속공제를 받지 아니하였을 경우
- *     법 §3의2①② 따라 계산한 가업상속인이 납부할 의무가 있는 상속세액"
- *   - 상증법 §18의2② + PDF 380p: ①가업외 상속재산 > ②(taxIfNoFBD × 200%) → 공제 배제
+ *   비교 세액(상증령 §15⑦) = 가업상속공제를 받지 않았을 때 그 가업상속인이 낼 상속세 × 200%.
+ *     법 §3의2① 배부(영 §3① — 과세표준 비율)를 그대로 돌린다: 가업상속공제만 뺀 공제 → 과세표준 → 산출세액 → 상속인별 배부표.
+ *     증여세액공제를 빼기 전 금액 — 별지 제1호서식 부표 1 라.㉯ 「산출세액 중 가업상속인의 부담분」 (사용자 결정 2026-12-25).
+ *   가업외 상속재산(상증령 §15⑥) = 받은 상속재산 + 가산하는 본인 증여재산 − 맡은 채무(§10①) − 가업상속 재산가액.
+ *     담보채무는 채무로 한 번, 가업상속 재산가액에서 한 번 빠져 서로 지워진다. 사업무관자산 몫은 가업외에 남는다(문언 — 확인 필요).
  *
- * PASS1: 가업상속공제를 제외한 공제 합 → 과세표준 → 산출세액(computedTaxNoFBD).
- *        가업상속인 부담분 = computedTaxNoFBD × (가업상속인 순상속분 / 과세가액)  [§3의2 받은 재산 비율]
- *        가업상속인 순상속분 = (heirOtherEstateValue − heirDebt) + 가업상속재산 gross
- *
- * 본 함수는 중견기업(enterpriseSize="medium") 경로에서만 orchestrator가 호출 (그 외 0 → 회귀 0).
+ * 중견기업(enterpriseSize="medium") 경로에서만 부른다.
  */
-
-import type {
-  InheritanceDeductionInput,
-  EstateItem,
-} from "../types/inheritance-gift.types";
-import type { TaxBracket } from "../types";
-import { calcInheritanceDeductions } from "./inheritance-deductions";
+import { calcHeirAllocation } from "../inheritance-allocation";
+import { resolveAllocationsByHeir } from "../inheritance-allocation-deductions";
+import { allocationSourceParams } from "../inheritance-allocation-source";
+import { computeCorporateExemptionStep } from "../inheritance-corporate-exemption-step";
 import { calcInheritanceGiftTax } from "../inheritance-gift-common";
-import { safeMultiplyThenDivide } from "../tax-utils";
+import { computeLegalShares } from "../inheritance-legal-share";
+import { computeInheritanceTaxBase } from "../inheritance-tax-base-step";
+import type { runEstateValuationSteps } from "../inheritance-tax-estate-steps";
+import type { TaxBracket } from "../types";
+import type { FamilyBusinessMediumGuard } from "../types/inheritance-family-business.types";
+import type { InheritanceTaxInput, PriorGift } from "../types/inheritance-gift.types";
+import { appliesMediumOtherEstateLimit, check200PercentGuard } from "./family-business";
+import {
+  familyBusinessAssetShares,
+  familyBusinessTotal,
+  familyBusinessValuesFor,
+  resolveFamilyBusinessHeirIds,
+} from "./family-business-value";
 
-export interface TaxIfNoFBDArgs {
-  /** orchestrator의 deductionInput (familyBusiness 포함 — 본 함수가 제거 후 PASS1 계산) */
-  deductionInput: InheritanceDeductionInput;
-  /** 상속개시일 */
-  deathDate?: string;
-  /** PASS2와 동일한 배우자 법정상속분 override */
-  spouseLegalShareOverride?: number;
-  /** 과세가액 (= taxableEstateValue) */
-  taxableEstateValue: number;
-  /** 상속인 사전증여 합 (calcInheritanceDeductions priorGiftToHeirTotal) */
-  priorGiftToHeirTotal: number;
-  /** §24 한도 보정 정보 (PASS2와 동일 객체) */
-  limitParams: {
-    totalPriorGiftAmount?: number;
-    priorGiftDeductionTotal?: number;
-    legateeAmountNonHeir?: number;
-    disasterLossDeduction?: number;
-  };
-  /** EstateItem 목록 */
-  estateItems?: EstateItem[];
-  /** 누진세율 brackets */
+export interface FamilyBusinessGuardArgs {
+  input: InheritanceTaxInput;
+  estate: ReturnType<typeof runEstateValuationSteps>;
+  /** §53 관계공제를 도출한 사전증여 (본 계산 STEP 0.5와 같은 배열) */
+  preGifts: PriorGift[];
   brackets: TaxBracket[];
-  /** 가업상속재산 gross (사업무관자산 차감 후, 공제한도 적용 전) */
-  familyBusinessGross: number;
-  /** 가업상속인 가업외 순상속재산 = heirOtherEstateValue − heirDebt */
-  otherEstateNet: number;
+  /** 가업상속공제를 뺀 상속공제 합계 */
+  totalDeductionWithoutFamilyBusiness: number;
 }
 
-export interface TaxIfNoFBDResult {
-  /** §15⑦ — 가업상속공제 미적용 시 가업상속인 부담 상속세액 (200% 가드 입력) */
-  taxIfNoFBD: number;
-  /** 가업상속공제 제외 산출세액 (안분 전 전체) */
-  computedTaxNoFBD: number;
-  /** 가업상속공제 제외 과세표준 */
-  taxBaseNoFBD: number;
-  /** 가업상속인 안분 비율 (순상속분 / 과세가액) */
-  heirShareRatio: number;
-  /** 가업상속인 순상속분 (가업 + 가업외) */
-  heirEstateShare: number;
-}
+export function computeFamilyBusinessGuards(args: FamilyBusinessGuardArgs): FamilyBusinessMediumGuard[] {
+  const { input, estate, preGifts, brackets, totalDeductionWithoutFamilyBusiness } = args;
+  const fb = input.deductionInput.familyBusiness;
+  if (fb?.enterpriseSize !== "medium" || !appliesMediumOtherEstateLimit(input.deathDate)) return [];
+  const heirIds = resolveFamilyBusinessHeirIds(input.heirs, fb, input.deathDate);
+  if (heirIds.length === 0) return [];
 
-/**
- * 가업상속공제 미적용 시 가업상속인이 납부할 상속세액(taxIfNoFBD)을 2-pass PASS1로 산정.
- */
-export function computeTaxIfNoFamilyBusinessDeduction(
-  args: TaxIfNoFBDArgs,
-): TaxIfNoFBDResult {
-  const {
-    deductionInput,
-    deathDate,
-    spouseLegalShareOverride,
-    taxableEstateValue,
-    priorGiftToHeirTotal,
-    limitParams,
-    estateItems,
-    brackets,
-    familyBusinessGross,
-    otherEstateNet,
-  } = args;
+  const { taxableEstateValue } = estate;
+  const { taxBase } = computeInheritanceTaxBase(input, taxableEstateValue, totalDeductionWithoutFamilyBusiness);
+  const computedTax = calcInheritanceGiftTax(taxBase, brackets);
+  const corporate = computeCorporateExemptionStep(preGifts, input.deathDate, computedTax, taxBase, taxableEstateValue);
+  const source = allocationSourceParams(input, estate);
+  const { perHeir } = calcHeirAllocation({
+    ...source,
+    taxBase,
+    computedTax,
+    generationSkipSurcharge: 0, // 산출세액 부담분(⑪)에 영향 없음
+    corporateExemption: corporate.corporateExemption?.amount ?? 0,
+    corporateGiftTaxBase: corporate.corporateGiftTaxBase,
+    isFiledOnTime: false,
+    filingCreditRate: 0,
+  });
 
-  // PASS1 — 가업상속공제 4경로(객체·legacy·directAmount)를 모두 제거한 공제 합
-  const deductionNoFBD = calcInheritanceDeductions(
-    {
-      ...deductionInput,
-      deathDate,
-      spouseLegalShareOverride,
-      familyBusiness: undefined,
-      familyBusinessValue: undefined,
-      familyBusinessYears: undefined,
-      familyBusinessDirectAmount: undefined,
-    },
-    taxableEstateValue,
-    priorGiftToHeirTotal,
-    limitParams,
-    { estateItems, taxIfNoFBD: 0 },
-  );
+  const manualMain = input.deductionInput.familyBusinessValue;
+  const shares = familyBusinessAssetShares(input.estateItems, input.heirs, input.deathDate);
+  const legal = computeLegalShares(input.heirs);
+  const corporateStocks = input.estateItems.filter((i) => i.familyBusinessCategory === "corporate_stock");
+  const stockReceived = resolveAllocationsByHeir(corporateStocks, (i) => source.valuatedAmountById.get(i.id) ?? 0, legal);
+  const stockIds = new Set(corporateStocks.map((i) => i.id));
 
-  const taxBaseNoFBD = Math.max(0, taxableEstateValue - deductionNoFBD.totalDeduction);
-  const computedTaxNoFBD = calcInheritanceGiftTax(taxBaseNoFBD, brackets);
-
-  // §3의2 — 가업상속인 받은 재산 비율 안분
-  //   순상속분 = 가업상속재산 gross + 가업외 순상속재산(otherEstateNet)
-  const heirEstateShare = Math.max(0, familyBusinessGross + otherEstateNet);
-  const heirShareRatio =
-    taxableEstateValue > 0
-      ? Math.min(1, heirEstateShare / taxableEstateValue)
-      : 0;
-
-  // 비율(double)을 먼저 만들어 곱하면 나누어떨어지는 입력에서 1원 과소 → 곱셈 먼저·BigInt 경로(2026-12-14).
-  //   heirShareRatio는 표시용 echo로만 남긴다.
-  const taxIfNoFBD =
-    taxableEstateValue <= 0
-      ? 0
-      : heirEstateShare >= taxableEstateValue
-        ? computedTaxNoFBD
-        : safeMultiplyThenDivide(computedTaxNoFBD, heirEstateShare, taxableEstateValue);
-
-  return {
-    taxIfNoFBD,
-    computedTaxNoFBD,
-    taxBaseNoFBD,
-    heirShareRatio,
-    heirEstateShare,
-  };
+  return heirIds.flatMap((heirId) => {
+    const row = perHeir[heirId];
+    const typed = heirId === heirIds[0] ? fb.heirOtherEstateValue : undefined;
+    const familyBusinessValue = familyBusinessTotal(
+      familyBusinessValuesFor({
+        fb,
+        shares,
+        heirIds,
+        ids: [heirId],
+        manualMain,
+      }),
+    );
+    // 받은 가업재산이 없는 공동 가업상속인은 뺄 몫도 없다
+    if (heirId !== heirIds[0] && familyBusinessValue === 0) return [];
+    const other =
+      typed !== undefined
+        ? typed - (fb.heirDebt ?? 0)
+        : row
+          ? row.directEstateAmount +
+            row.priorGiftAmount -
+            (row.debtPrincipalShare ?? 0) -
+            (row.aggregateDebtShare ?? 0) -
+            familyBusinessValue
+          : 0;
+    const guard = check200PercentGuard(fb, row?.computedTaxShare, other)!;
+    // 갈림 고지 — 다른 읽기로 비교하면 판정이 바뀌는가
+    const taxAfterCredit = (row?.computedTaxShare ?? 0) - (row?.priorGiftCredit ?? 0);
+    const nonBusiness =
+      (stockReceived.get(heirId) ?? 0) -
+      shares.filter((s) => stockIds.has(s.estateItemId)).reduce((sum, s) => sum + (s.byHeir[heirId] ?? 0), 0);
+    return [{
+      ...guard,
+      heirId,
+      familyBusinessValue,
+      ...(typed !== undefined ? { typedOtherEstate: true } : {}),
+      ...(guard.active && !guard.exceeded && check200PercentGuard(fb, taxAfterCredit, other)!.exceeded
+        ? { differsAfterGiftCredit: true }
+        : {}),
+      ...(guard.exceeded && typed === undefined && manualMain === undefined && nonBusiness > 0 && !check200PercentGuard(fb, row?.computedTaxShare, other - nonBusiness)!.exceeded
+        ? { differsWithoutNonBusiness: true }
+        : {}),
+    }];
+  });
 }

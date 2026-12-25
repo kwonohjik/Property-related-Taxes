@@ -45,11 +45,11 @@ const FB_CATEGORY_OPTIONS: Array<{
   label: string;
   description: string;
 }> = [
-  { value: "business_real_estate", label: "가업용 부동산", description: "사업장·공장·창고·부속토지 (§15⑤1호)" },
+  { value: "business_real_estate", label: "가업용 부동산", description: "사업장·공장·창고·부속토지. 비사업용 토지는 제외 (§15⑤1호 · 2025.2.28. 이후 상속)" },
   { value: "business_equipment", label: "가업용 기계·설비", description: "기계장치·설비 (§15⑤1호)" },
   { value: "intangible_asset", label: "가업 무형자산", description: "영업권·특허·의장권 등 (§15⑤1호)" },
   { value: "inventory", label: "재고자산", description: "상품·제품·원재료 (§15⑤1호)" },
-  { value: "corporate_stock", label: "가업 법인 주식", description: "§15⑤2호 — 가업 유형이 「법인」일 때만 선택 가능. 사업무관자산 차감 후 가액 입력 권장" },
+  { value: "corporate_stock", label: "가업 법인 주식", description: "§15⑤2호 — 가업 유형이 「법인」일 때만 선택 가능. 평가액은 빼기 전 금액으로 넣고 총자산·사업무관자산을 입력하면 차감합니다" },
   { value: "other", label: "기타 가업용 자산", description: "임차보증금 등 §15⑤1호 기타" },
 ];
 

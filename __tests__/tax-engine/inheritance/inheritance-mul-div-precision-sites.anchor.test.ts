@@ -14,19 +14,16 @@ import { calcInheritanceGiftTax } from "@/lib/tax-engine/inheritance-gift-common
 import { scaleAllocations } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { scaleMapToTotal } from "@/lib/tax-engine/inheritance-allocation-deductions";
 import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
-import { computeTaxIfNoFamilyBusinessDeduction } from "@/lib/tax-engine/deductions/family-business-200pct-guard";
 import { calcVacantPortionStandardPrice } from "@/lib/tax-engine/property-valuation";
 import { suggestFarmingAssetValue } from "@/lib/calc/inheritance-deduction-suggest";
 import { evaluateExemptions } from "@/lib/tax-engine/exemption-evaluator";
 import type {
   EstateItem,
-  FamilyBusinessInheritanceInput,
   Heir,
   InheritanceTaxInput,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
-const exactFloor = (a: number, b: number, c: number) => Number((BigInt(a) * BigInt(b)) / BigInt(c));
 
 function allocParams(over: Partial<HeirAllocationParams>): HeirAllocationParams {
   return {
@@ -213,38 +210,6 @@ describe("연부연납 가업상속재산분 세액 안분 §68②", () => {
     const sum = (seg: string) => r.rows.filter((x) => x.segment === seg).reduce((s, x) => s + x.principal, 0);
     expect(sum("family_business")).toBe(6_965_951_000);
     expect(sum("general") + sum("family_business")).toBe(finalTax);
-  });
-});
-
-describe("가업상속 200% 가드 — 공제 미적용 시 가업상속인 세액 §15⑦", () => {
-  it("taxIfNoFBD = 산출세액 × 순상속분 ÷ 과세가액 (곱셈 먼저 정확 floor)", () => {
-    const fb: FamilyBusinessInheritanceInput = {
-      businessType: "corporate", operatingYears: 20, enterpriseSize: "medium", averageRevenue3Y: 400_000_000_000,
-      isEligibleIndustry: true, decedentMajorShareholdingMet: true, isListedOnExchange: false, decedentCEORequirementMet: true,
-      heirIsAdult: true, heirTwoYearEngagement: true, heirOfficerByFilingDeadline: true, heirCEOWithinTwoYears: true,
-      unrelatedAssetsAcknowledged: true, postManagementAcknowledged: true, heirOtherEstateValue: 0,
-    } as FamilyBusinessInheritanceInput;
-    const heirs = [{ id: "c1", relation: "child", name: "자녀1", isHeir: true }] as Heir[];
-    let checked = 0;
-    for (let V = 50 * 1e8; V <= 300 * 1e8; V += 7_770_000) {
-      for (const ratio of [0.7, 0.5, 0.35, 0.8, 0.6, 0.25]) {
-        const fbGross = Math.floor((V * ratio) / 10_000) * 10_000;
-        const r = computeTaxIfNoFamilyBusinessDeduction({
-          deductionInput: { heirs, familyBusiness: fb } as never,
-          deathDate: "2024-06-01",
-          taxableEstateValue: V,
-          priorGiftToHeirTotal: 0,
-          limitParams: {},
-          estateItems: [],
-          brackets: undefined as never,
-          familyBusinessGross: fbGross,
-          otherEstateNet: 0,
-        });
-        expect(r.taxIfNoFBD).toBe(exactFloor(r.computedTaxNoFBD, r.heirEstateShare, V));
-        checked++;
-      }
-    }
-    expect(checked).toBeGreaterThan(1000);
   });
 });
 

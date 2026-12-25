@@ -39,7 +39,7 @@ const FARMING_CATEGORY_OPTIONS: Array<{
   { value: "fishing_right", label: "어업권·양식업권", description: "마을어업·협동양식업 면허 제외" },
   { value: "agricultural_building", label: "농업용 건축물", description: "농·임·축·어업용 — 건폐율 환산 면적 한정" },
   { value: "salt_field", label: "염전", description: "소금산업진흥법 §2③" },
-  { value: "corporate_stock", label: "법인 영농 주식", description: "§16⑤2호 — §15⑤2호 사업무관자산 차감 후 가액 입력 권장" },
+  { value: "corporate_stock", label: "법인 영농 주식", description: "§16⑤2호 — 평가액은 빼기 전 금액으로 넣고 총자산·사업무관자산을 입력하면 차감합니다" },
 ];
 
 /** 토글 OFF 시 farmingCategory를 undefined로 reset. 자산 유형별 default 카테고리 도출. */

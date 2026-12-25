@@ -365,15 +365,22 @@ export function Step4({
                   onChange={(v) => set({ familyBusiness: v })}
                   deathDate={form.deathDate}
                   heirs={form.heirs}
-                  mainBusinessValue={parseAmount(form.familyBusinessValue)}
+                  estateItems={farmingAllItems}
+                  decedentType={form.decedentType}
+                  usesDirectAmount={parseAmount(form.familyBusinessDirectAmount) > 0}
+                  manualBusinessValue={parseAmount(form.familyBusinessValue) || undefined}
                 />
 
                 <div className="space-y-2">
                   <CurrencyInput
-                    label="가업상속재산가액 (요건 미입력 시 직접 입력)"
+                    label="가업상속재산가액 (직접 입력)"
                     value={form.familyBusinessValue}
                     onChange={(v) => set({ familyBusinessValue: v })}
-                    hint="요건 판정 모드 미사용 시 가업재산가액 직접 입력 — 중소·중견기업 가업 (최대 600억)"
+                    hint={
+                      form.familyBusiness
+                        ? "비우면 「가업상속 재산」으로 분류한 자산에서 가업상속인이 받은 몫을 더합니다. 넣으면 이 금액을 씁니다 — 담보채무·사업무관자산을 뺀, 가업상속인이 받은 몫을 넣으세요."
+                        : "담보채무·사업무관자산을 뺀, 가업상속인이 받은 가업재산가액 (최대 600억). 다른 상속인이 받은 몫은 넣지 않습니다."
+                    }
                   />
                   {parseAmount(form.familyBusinessValue) > 0 && !form.familyBusiness && (
                     <div className="space-y-1">
@@ -405,7 +412,7 @@ export function Step4({
                     label="가업상속공제 직접 입력액 (원)"
                     value={form.familyBusinessDirectAmount}
                     onChange={(v) => set({ familyBusinessDirectAmount: v })}
-                    hint="법정 요건 생략 — 직접 확인하고 입력하는 경우만 사용"
+                    hint="법정 요건 생략 — 직접 확인하고 입력하는 경우만 사용. 가업상속인이 받은 재산에 대한 공제액입니다."
                   />
                 </div>
               </div>

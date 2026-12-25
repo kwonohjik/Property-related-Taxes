@@ -107,6 +107,7 @@ export function InheritanceSelectedBesshiPages({
           heirsArr,
           decedentName,
           decedentResidentNumber,
+          deathDateStr,
         ),
       }
     : null;

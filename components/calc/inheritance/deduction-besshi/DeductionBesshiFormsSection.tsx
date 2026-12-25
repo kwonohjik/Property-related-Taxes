@@ -47,6 +47,19 @@ interface Props {
   decedentResidentNumber?: string;
 }
 
+/** 「신고서 항목 주석」 — 서식에는 항목명과 금액만 두고 설명은 밖에 적는다 */
+function FormNotes({ title, notes, testId }: { title: string; notes?: string[]; testId: string }) {
+  if (!notes || notes.length === 0) return null;
+  return (
+    <div data-testid={testId} className="text-xs text-slate-700 dark:text-slate-300">
+      <p className="mb-1 font-semibold">신고서 항목 주석 ({title})</p>
+      {notes.map((n) => (
+        <p key={n}>{n}</p>
+      ))}
+    </div>
+  );
+}
+
 export function DeductionBesshiFormsSection({
   result,
   heirs,
@@ -77,8 +90,9 @@ export function DeductionBesshiFormsSection({
         heirs,
         decedentName,
         decedentResidentNumber,
+        deathDate,
       ),
-    [result, estateItems, familyBusinessInput, heirs, decedentName, decedentResidentNumber],
+    [result, estateItems, familyBusinessInput, heirs, decedentName, decedentResidentNumber, deathDate],
   );
   const b6_2 = useMemo(
     () => buildBesshi6_2Data(result, heirs, decedentName, decedentResidentNumber, deathDate),
@@ -106,15 +120,9 @@ export function DeductionBesshiFormsSection({
         <Buppyo3FormTable data={bp3} />
         {b5 ? <Besshi5FormTable data={b5} /> : null}
         {b1 ? <Besshi1FormTable data={b1} /> : null}
+        <FormNotes title="별지1호" notes={b1?.notes} testId="b1-notes" />
         {b6_2 ? <Besshi6_2FormTable data={b6_2} /> : null}
-        {b6_2 && b6_2.notes.length > 0 ? (
-          <div data-testid="b6-2-notes" className="text-xs text-slate-700 dark:text-slate-300">
-            <p className="mb-1 font-semibold">신고서 항목 주석 (별지6호의2)</p>
-            {b6_2.notes.map((n) => (
-              <p key={n}>{n}</p>
-            ))}
-          </div>
-        ) : null}
+        <FormNotes title="별지6호의2" notes={b6_2?.notes} testId="b6-2-notes" />
       </div>
     </section>
   );

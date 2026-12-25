@@ -11,6 +11,7 @@
  *   G4: 주택부수토지 면적한도 차감 (소득세 시행령 §154⑦ 배율)
  */
 
+import { mergeIntervals, type DateInterval } from "../date-intervals";
 import { addYears, differenceInCalendarDays, differenceInMonths, differenceInYears, subDays, subYears } from "../utc-date";
 import { birthdayAtAge } from "../civil-adult-age";
 import { civilAdultDate } from "../civil-adult-age";
@@ -337,22 +338,6 @@ export function formatCohabitPeriod(years: number, months: number | undefined): 
 }
 
 const daysBetween = (start: string, end: string) => differenceInCalendarDays(new Date(end), new Date(start));
-
-interface DateInterval {
-  start: string;
-  end: string;
-}
-
-/** 겹치거나 맞닿은 구간을 합쳐 날짜순으로 */
-function mergeIntervals(intervals: readonly DateInterval[]): DateInterval[] {
-  const merged: DateInterval[] = [];
-  for (const iv of [...intervals].sort((a, b) => a.start.localeCompare(b.start))) {
-    const last = merged.at(-1);
-    if (last && iv.start <= last.end) last.end = iv.end > last.end ? iv.end : last.end;
-    else merged.push({ ...iv });
-  }
-  return merged;
-}
 
 /**
  * 떨어져 산 구간을 잘라 내고, 그 앞에서 함께 산 기간을 마지막 구간 앞에 이어 붙인 시작일.
