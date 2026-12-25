@@ -46,6 +46,7 @@ import {
   AggregationExclusionSection,
   hasAggregationExclusionContent,
 } from "@/components/calc/results/comprehensive-result/AggregationExclusionSection";
+import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
 import {
   CreditAmountCapRow,
   creditBadge,
@@ -66,6 +67,9 @@ const FILING_FORM_PRINT_IDS = [
   "filing-form-buppyo5",
   "filing-form-buppyo5sub",
 ] as const satisfies readonly ComprehensivePrintSectionId[];
+
+/** 귀속연도 — 조항 번호가 연도에 따라 다르다(comprehensive-section8-number.ts) */
+const yearOf = (result: ComprehensiveTaxResult) => parseInt(result.assessmentDate.slice(0, 4));
 
 // ============================================================
 // 주택분 과세표준 섹션
@@ -100,7 +104,7 @@ function HousingTaxBaseSection({
             label="기본공제"
             valueLabel="적용 없음"
             sub
-            badge="§8①2호"
+            badge={yearOf(result) >= 2027 ? "§8①3호나목" : "§8①2호"}
             legalBasis="종합부동산세법 §8"
           />
         ) : (
@@ -111,7 +115,7 @@ function HousingTaxBaseSection({
                 : result.isJointOwnershipApplied
                 ? "부부 공동명의 특례 (1세대1주택 의제)"
                 : result.section8para4Detail
-                ? "§8④ 1세대1주택자 의제"
+                ? `${section8Ref(yearOf(result), "④")} 1세대1주택자 의제`
                 : result.housingDeduction2027?.kind === "joint_separate"
                 ? "부부 공동명의 각자 납부"
                 : "일반"
@@ -190,11 +194,12 @@ function HousingTaxSection({
         : `§9②2호 ${corpType ?? "공익법인등"} — §9①각호 세율`;
     if (result.isJointOwnershipApplied) return "§10의2 부부 공동명의 특례";
     if (result.section8para4Detail) {
+      const s84 = section8Ref(yearOf(result), "④");
       const TYPE_LABEL: Record<string, string> = {
-        appurtenant_land_only: "§8④1호 부속토지",
-        temporary_two_house: "§8④2호 일시적 2주택",
-        inherited_house: "§8④3호 상속주택",
-        regional_low_price: "§8④4호 지방 저가주택",
+        appurtenant_land_only: `${s84}1호 부속토지`,
+        temporary_two_house: `${s84}2호 일시적 2주택`,
+        inherited_house: `${s84}3호 상속주택`,
+        regional_low_price: `${s84}4호 지방 저가주택`,
       };
       return result.section8para4Detail.appliedTypes
         .map((t) => TYPE_LABEL[t] ?? t)

@@ -17,7 +17,7 @@
  * 법령이 정하지만 계산기가 확인할 수 없는 사실(아파트 여부·칙 §4의8 요건·인구감소지역 소재·같은 시·군·구 여부·
  * 무허가·무권원)은 유형별 확인 칸 하나(`declared`)로 받는다 — 체크하지 않으면 불성립(혜택을 주지 않음).
  */
-
+import { section8Ref } from "./comprehensive-section8-number";
 import type { RateCountExclusionType } from "./types/comprehensive.types";
 
 export interface RateCountRequirementInput {
@@ -81,7 +81,7 @@ export function rateCountExclusionIssue(
 
   const s84 = p.section8para4Type ?? "none";
   if (s84 === "temporary_two_house" || s84 === "inherited_house" || s84 === "regional_low_price") {
-    return `${label}은 1세대 1주택 의제(§8④2~4호)로 지정한 주택과 함께 고를 수 없습니다 — 의제 주택은 그 규정으로 주택 수를 따집니다.`;
+    return `${label}은 1세대 1주택 의제(${section8Ref(assessmentYear, "④")}2~4호)로 지정한 주택과 함께 고를 수 없습니다 — 의제 주택은 그 규정으로 주택 수를 따집니다.`;
   }
   const firstYear = RATE_COUNT_FIRST_YEAR[kind];
   if (assessmentYear < firstYear) return `${label}은 ${firstYear} 귀속부터 적용됩니다.`;
