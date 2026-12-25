@@ -1,0 +1,52 @@
+import "fake-indexeddb/auto";
+import { vi } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup, act } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { INITIAL_FORM, type FormState } from "@/components/calc/inheritance/shared";
+import { calculationRepository } from "@/lib/storage/calculation-repository";
+import { resumeCalculationRecord } from "@/lib/calc/history-resume-entry";
+
+export const mkForm = (x: Partial<FormState> & Record<string, unknown> = {}): any => ({ ...INITIAL_FORM, ...x });
+export interface Cap { body: any; status: number | null; json: any; error: string | null; text: string }
+export async function clearHistory() { await calculationRepository.clearAll(); }
+
+/** 이력 「수정」 경로로 폼을 넣고 마지막 단계에서 계산하기 → 결과 화면까지 */
+export async function calcFrom(seed: () => void | Promise<void>, before?: () => void | Promise<void>): Promise<Cap> {
+  cleanup();
+  const cap: Cap = { body: null, status: null, json: null, error: null, text: "" };
+  vi.stubGlobal("fetch", vi.fn(async (u: string, init: any) => {
+    if (!String(u).includes("/api/calc/inheritance")) return { ok: false, status: 404, json: async () => ({}) } as any;
+    cap.body = JSON.parse(init.body);
+    const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: init.body }));
+    cap.status = res.status; cap.json = await res.json();
+    return { ok: res.ok, status: res.status, json: async () => cap.json } as any;
+  }));
+  Element.prototype.scrollIntoView = (() => {}) as any;
+  (window as any).scrollTo = () => {};
+  await seed();
+  render(<InheritanceTaxForm />);
+  fireEvent.click(screen.getByRole("button", { name: /^공제·세액공제 단계로 이동/ }));
+  await waitFor(() => screen.getByTestId("inheritance-review-summary"));
+  if (before) await before();
+  fireEvent.click(screen.getByRole("button", { name: "계산하기" }));
+  await waitFor(() => {
+    if (!screen.queryByTestId("inheritance-step-error") && screen.queryByTestId("inheritance-review-summary")) throw new Error("wait");
+  }, { timeout: 15000 });
+  cap.error = screen.queryByTestId("inheritance-step-error")?.textContent ?? null;
+  cap.text = document.body.textContent ?? "";
+  return cap;
+}
+export const seedForm = (form: any) => () => sessionStorage.setItem("inheritanceTaxResumeInput", JSON.stringify(form));
+/** 자동 저장된 최신 이력 → 「수정」 진입점 그대로 */
+export async function latestRecord() {
+  for (let i = 0; i < 100; i++) {
+    const l = await calculationRepository.list({ taxType: "inheritance" });
+    if (l.length > 0) return l[0];
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+  }
+  throw new Error("no record");
+}
+export const seedFromRecord = (rec: any) => async () => { await resumeCalculationRecord(rec, { push: () => {} } as any); };
+export { screen, fireEvent, waitFor, act };

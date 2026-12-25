@@ -1,0 +1,30 @@
+import { describe, it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { viaRoute, invariants, SP, kid, GC, LEG, cash, type C } from "./harness";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+const gift = (o: Partial<PriorGift>): PriorGift => ({ giftDate: "2023-03-01", isHeir: true, beneficiaryType: "heir", doneeRelation: "lineal_descendant", giftTaxPaid: 0, priorGiftTaxSource: "manual", ...o }) as PriorGift;
+const row = (r: never, h: never, id: string) => (buildSummaryTable(r, h).rows.find((x) => x.rowId === id));
+describe("form9", () => {
+  it("05 외국납부 음수 — 별지9호", async () => {
+    const c: C = { deathDate: "2015-06-01", heirs: [GC, kid(1), SP], items: [cash("예금", 1e8, { gc: 1e7, sp: 9e7 })], gifts: [gift({ giftDate: "2014-01-01", giftAmount: 3.25e8, giftTaxPaid: 4.5e7, doneeId: "gc", isHeir: false, beneficiaryType: "legatee" })] };
+    const { r } = await viaRoute(c); const v = buildFilingForm9Data(r!, c.heirs, c.deathDate).values!;
+    console.log("05", ["㉓", "㉔", "㉕", "㉘", "㉙", "㉚", "㉜", "㉝", "㉞", "㊲"].map((k) => `${k} ${v[k]}`).join(" · "));
+  });
+  it("05b 2005 개시 · 기간 확인 / 2016 개시", async () => {
+    for (const [d, gd] of [["2005-06-01", "2004-01-01"], ["2015-12-31", "2014-01-01"], ["2016-01-01", "2014-06-01"], ["2026-05-21", "2024-01-01"]]) {
+      const { r, err } = await viaRoute({ deathDate: d, heirs: [GC, kid(1), SP], items: [cash("예금", 1e8, { gc: 1e7, sp: 9e7 })], gifts: [gift({ giftDate: gd, giftAmount: 3.25e8, giftTaxPaid: 4.5e7, doneeId: "gc", isHeir: false, beneficiaryType: "legatee" })] });
+      console.log("05b", d, err ?? `§28 ${r!.creditDetail!.giftTaxCredit} §29 ${r!.creditDetail!.foreignTaxCredit} 결정 ${r!.finalTax} ${invariants(r!).join("|")}`);
+    }
+  });
+  it("01·03 집계표 ④·*1·⑥㉡ 합계 불일치", async () => {
+    const h = [kid(1), kid(2), kid(3)];
+    const { r } = await viaRoute({ deathDate: "2026-05-21", heirs: h, items: [cash("예금", 2e9, { c1: 1e9, c2: 1e9 })], debts: 3e8 });
+    for (const id of ["row-4-taxableValue", "row-s1-distributableBase", "row-6b-indirect", "row-11-allocation", "row-s5-burdenRatio", "row-15-finalTax"]) { const x = row(r as never, h as never, id); console.log("01", id, x?.total, JSON.stringify(x?.perHeir)); }
+  });
+  it("07 ⑮ −1원", async () => {
+    const c: C = { deathDate: "2026-05-21", heirs: [LEG, kid(2), kid(1)], items: [cash("예금", 1200000000)], gifts: [gift({ giftDate: "2025-04-01", giftAmount: 1599823952, giftTaxPaid: 479929580, doneeId: "leg", isHeir: false, beneficiaryType: "legatee", doneeRelation: "other_relative" })], debtItems: [{ id: "d1", category: "personal", name: "채무", amount: 694848537 }] as never };
+    const { r, err } = await viaRoute(c); console.log("07", err ?? JSON.stringify(r!.heirAllocationResult!.perHeir.leg, ["taxBaseShare", "computedTaxShare", "priorGiftCreditLimit", "priorGiftCredit", "preFilingCreditTax", "filingCredit", "finalTax"]), r?.finalTax);
+  });
+});

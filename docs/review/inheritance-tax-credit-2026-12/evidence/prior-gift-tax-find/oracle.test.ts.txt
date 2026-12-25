@@ -1,0 +1,54 @@
+import { it } from "vitest";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { autoComputePriorGiftTaxInList as auto } from "@/lib/calc/prior-gift-auto-tax";
+import { derivePriorGiftTaxBase } from "@/lib/tax-engine/inheritance-prior-gift-taxbase";
+const MAN = 10_000;
+let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+const relOf: any = { spouse: ["spouse", "spouse"], child: ["lineal_descendant", "lineal_ascendant_adult"], parent: ["lineal_ascendant_adult", "lineal_descendant"], rel: ["other_relative", "other_relative"], none: ["none", "none"] };
+const donorOf: any = { spouse: "spouse", child: "father", parent: "lineal_descendant", rel: "other_relative", none: "other" };
+const D: any = { id: "a", name: "A", relation: "child", birthDate: "1960-01-01" };
+
+// 단건 기대값 — 법령에서 직접 (2000.1.1. 이후)
+const limit = (k: string, d: string) => k === "none" ? 0 : k === "spouse" ? (d >= "2008-01-01" ? 6e8 : d >= "2003-01-01" ? 3e8 : 5e8) : k === "child" ? (d >= "2014-01-01" ? 5e7 : 3e7) : k === "parent" ? (d >= "2016-01-01" ? 5e7 : 3e7) : (d >= "2016-01-01" ? 1e7 : 5e6);
+const tax = (b: number, d: string) => { if (b < (d >= "2004-01-01" ? 5e5 : 2e5)) return 0; const T: any = [[1e8, .1, 0], [5e8, .2, 1e7], [1e9, .3, 6e7], [3e9, .4, 16e7], [Infinity, .5, 46e7]]; const t = T.find((x: any) => b <= x[0]); return Math.floor(b * t[1] + 1e-6 - 0) - t[2]; };
+
+it("단건: 법령식 vs 자동값", () => {
+  let bad = 0, n = 0;
+  const dates = ["2000-01-01", "2002-12-31", "2003-01-01", "2003-12-31", "2004-01-01", "2007-12-31", "2008-01-01", "2013-12-31", "2014-01-01", "2015-12-31", "2016-01-01", "2023-12-31", "2024-06-01", "2025-06-01"];
+  for (const k of Object.keys(relOf)) for (const d of dates) for (const o of [0, 1, 199_999, 200_000, 499_999, 500_000, 1e8, 1e8 + 1, 5e8, 5e8 + 1, 1e9, 1e9 + 1, 3e9, 3e9 + 1, 123_456_789]) {
+    const amt = limit(k, d) + o; if (amt <= 0) continue;
+    const g: any = { giftDate: d, giftAmount: amt, giftTaxPaid: 0, isHeir: true, beneficiaryType: "heir", doneeId: "a", doneeRelation: relOf[k][0] };
+    const v = auto([g], 0, [D]); const e = tax(o, d); n++;
+    const base = derivePriorGiftTaxBase([g], [D])[0].giftTaxBase;
+    if (v !== e || base !== o) { if (bad++ < 10) console.log("불일치", k, d, o, "auto", v, "기대", e, "base", base); }
+  }
+  console.log("단건", n, "불일치", bad);
+});
+
+it("2~3회차: 증여세 엔진 ⑦−§58 vs 자동값", () => {
+  let n = 0, bad = 0; const cat: Record<string, number> = {};
+  for (let t = 0; t < 4000; t++) {
+    const k = pick(Object.keys(relOf)); const m = 2 + Math.floor(rnd() * 2);
+    const ds = Array.from({ length: m }, () => `${2000 + Math.floor(rnd() * 25)}-0${1 + Math.floor(rnd() * 9)}-1${Math.floor(rnd() * 9)}`).sort();
+    if (new Set(ds).size < m) continue;
+    const gs: any[] = ds.map((d) => ({ giftDate: d, giftAmount: pick([5e6, 9e6, 3e7, 5e7, 1e8, 3e8, 7e8, 1.2e9, 4e9]) + Math.floor(rnd() * 100) * MAN, giftTaxPaid: 0, isHeir: true, beneficiaryType: "heir", doneeId: "a", doneeRelation: relOf[k][0] }));
+    const priors: any[] = [];
+    let ok = true, small = false; const eng: number[] = [];
+    for (let i = 0; i < m; i++) {
+      const g = gs[i];
+      const inWin = priors.filter((p) => new Date(p.giftDate) >= new Date(new Date(g.giftDate).setUTCFullYear(+g.giftDate.slice(0, 4) - 10)));
+      if (inWin.length && inWin.reduce((s, p) => s + p.giftAmount, 0) < 1e7) small = true;
+      if (inWin.length !== priors.length) ok = false; // drop-out은 별도 결정(289 vs 2208)
+      const r = calcGiftTax({ giftDate: g.giftDate, donorRelation: relOf[k][1], donor: donorOf[k], giftItems: [{ id: "x", category: "cash", name: "x", marketValue: g.giftAmount }], priorGiftsWithin10Years: priors, isGenerationSkip: false, isMinorDonee: false, deductionInput: { donorRelation: relOf[k][1] }, creditInput: { isFiledOnTime: true } } as any);
+      eng.push(r.computedTax - r.creditDetail.giftTaxCredit);
+      priors.push({ giftDate: g.giftDate, giftAmount: g.giftAmount, donor: donorOf[k], sameDonorAsCurrent: true, giftTaxPaid: 0, giftTaxBase: r.taxBase, computedTax: r.computedTax, isHeir: false });
+    }
+    if (!ok || small) continue;
+    for (let i = 0; i < m; i++) gs[i] = { ...gs[i], giftTaxPaid: auto(gs, i, [D]) };
+    n++;
+    const a = gs.map((g) => g.giftTaxPaid);
+    if (a.some((v, i) => Math.abs(v - eng[i]) > 0)) { bad++; const key = `${k}`; cat[key] = (cat[key] ?? 0) + 1; if (bad <= 12) console.log("차이", k, JSON.stringify(gs.map((g) => [g.giftDate, g.giftAmount])), "auto", a, "engine", eng); }
+  }
+  console.log("다회차", n, "차이", bad, cat);
+});

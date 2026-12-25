@@ -1,0 +1,20 @@
+import { it } from "vitest";
+import { scenario, calcInheritanceTax, mkInput } from "./_gen";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+it("dump", () => {
+  let k = 0;
+  for (let seed = 1; seed <= 1500 && k < 4; seed++) {
+    const s = scenario(seed);
+    if (s.input.deathDate >= "2023" || s.gifts.length > 1 || s.heirs.length > 3 || s.input.creditInput.foreignTaxPaid || s.input.creditInput.shortTermReinheritTaxPaid) continue;
+    const items = s.items.map((it, i) => (i === 0 ? { ...it, culturalHeritageType: "designated" } as never : it));
+    const input = mkInput({ deathDate: s.input.deathDate, heirs: s.heirs, items, gifts: s.gifts });
+    const r = calcInheritanceTax(input);
+    if (!r.heirAllocationResult || r.finalTax === 0) continue;
+    const t = buildSummaryTable(r, s.heirs);
+    const f = t.rows.find((x) => x.rowId === "row-15-finalTax")!;
+    if (f.total === r.finalTax) continue;
+    k++;
+    console.log("=====", s.tag, "과가", r.taxableEstateValue, "과표", r.taxBase, "산출", r.computedTax, "§28", r.creditDetail.giftTaxCredit, "§69", r.creditDetail.filingCredit, "결정", r.finalTax, r.warnings);
+    for (const x of t.rows) if (["row-1-gross", "row-a-nontaxable", "row-b-debt-funeral", "row-2-priorGift", "row-4-taxableEstate", "row-s1-distributableBase", "row-6a-direct", "row-6b-indirect", "row-6c-total", "row-11-allocation", "row-12c-credit", "row-13-preFiling", "row-15-finalTax"].includes(x.rowId)) console.log("  ", x.rowNo, x.label.slice(0, 30), x.total, JSON.stringify(x.perHeir));
+  }
+});

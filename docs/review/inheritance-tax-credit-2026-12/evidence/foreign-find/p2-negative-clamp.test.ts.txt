@@ -1,0 +1,49 @@
+/** probe: §28 > 산출세액이면 §29 클램프 Math.min(…, remainingTax)이 음수를 내는지 (리뷰 전용) */
+import { describe, it, expect, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST as INH } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import type { InheritanceTaxInput, InheritanceTaxResult, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+async function post(body: unknown) {
+  const res = await INH(new NextRequest("http://localhost/api/calc/inheritance", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}
+const C1 = { id: "c", relation: "child", name: "자녀", birthDate: "1980-01-01", isHeir: true } as Heir;
+const C2 = { id: "d", relation: "child", name: "자녀2", birthDate: "1982-01-01", isHeir: true } as Heir;
+const f = (n: number | undefined) => (n ?? 0).toLocaleString("ko-KR");
+const gift = (doneeId: string, amount: number, base: number, tax: number) => ({ giftDate: "2022-01-01", isHeir: true, doneeId, doneeName: doneeId, beneficiaryType: "heir", giftAmount: amount, giftTaxBase: base, giftTaxPaid: tax });
+async function show(tag: string, o: { heirs?: Heir[]; estate: number; fee?: number; gifts: unknown[]; credit?: object }) {
+  const heirs = o.heirs ?? [C1];
+  const body = {
+    decedentType: "resident", deathDate: "2026-03-10",
+    estateItems: [{ id: "a", category: "real_estate_land", name: "토지", appraisedValue: o.estate, valuationMethod: "appraisal" }],
+    preGiftsWithin10Years: o.gifts, heirs, deductionInput: { heirs },
+    creditInput: { priorGifts: o.gifts, isFiledOnTime: true, ...(o.credit ?? {}) },
+    ...(o.fee ? { appraisalFee: { realEstateAppraisalFee: o.fee } } : {}),
+  };
+  const v = validateInheritanceTaxInput(body as unknown as InheritanceTaxInput);
+  const r = await post(body);
+  if (r.status !== 200) { console.log(tag, "⑧", v, r.status, JSON.stringify(r.json).slice(0, 500)); return; }
+  const x = r.json.result as InheritanceTaxResult;
+  const n = buildFilingForm9Data(x, heirs, body.deathDate).values!;
+  const ph = Object.values(x.heirAllocationResult?.perHeir ?? {});
+  const sum = ph.filter((h) => h.isTaxPayer !== false).reduce((s, h) => s + h.finalTax, 0);
+  console.log(`${tag} | ⑧=${v} | 과가 ${f(x.taxableEstateValue)} 공제 ${f(x.totalDeduction)} 수수료 ${f(x.appraisalFeeDeduction)} 과표 ${f(x.taxBase)} 산출 ${f(x.computedTax)} | §28 ${f(x.creditDetail.giftTaxCredit)} §29 ${f(x.creditDetail.foreignTaxCredit)} §30 ${f(x.creditDetail.shortTermReinheritCredit)} §69 ${f(x.creditDetail.filingCredit)} 합계 ${f(x.totalTaxCredit)} | 결정 ${f(x.finalTax)} Σ⑮ ${f(sum)} | ㉚ ${f(n["㉚"])} ㉜ ${f(n["㉜"])} ㉘ ${f(n["㉘"])} | laws ${JSON.stringify(x.creditDetail.appliedLaws)} | ${JSON.stringify(x.warnings)}`);
+}
+describe("probe §29 negative clamp", () => {
+  it("run", async () => {
+    await show("N1 외국 입력 없음·수수료 500만", { estate: 450_000_000, fee: 5_000_000, gifts: [gift("c", 1_000_000_000, 950_000_000, 225_000_000)] });
+    await show("N2 수수료 없음", { estate: 450_000_000, gifts: [gift("c", 1_000_000_000, 950_000_000, 225_000_000)] });
+    await show("N3 외국 입력 있음", { estate: 450_000_000, fee: 5_000_000, gifts: [gift("c", 1_000_000_000, 950_000_000, 225_000_000)], credit: { foreignTaxPaid: 50_000_000, foreignInheritanceTaxBase: 100_000_000 } });
+    await show("N4 자녀 2·증여 2", { heirs: [C1, C2], estate: 450_000_000, fee: 5_000_000, gifts: [gift("c", 1_000_000_000, 950_000_000, 225_000_000), gift("d", 1_000_000_000, 950_000_000, 225_000_000)] });
+    await show("N5 giftTaxBase 미지정(화면 경로)", { estate: 450_000_000, fee: 5_000_000, gifts: [{ ...gift("c", 1_000_000_000, 950_000_000, 225_000_000), giftTaxBase: undefined }] });
+    expect(1).toBe(1);
+  });
+});

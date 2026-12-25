@@ -1,0 +1,38 @@
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import type { EstateItem, Heir, InheritanceTaxInput, InheritanceTaxResult, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+export const SP: Heir = { id: "sp", relation: "spouse", name: "배우자" };
+export const CH: Heir = { id: "ch", relation: "child", name: "장남", birthDate: "1975-01-01" };
+export const CH2: Heir = { id: "ch2", relation: "child", name: "차남", birthDate: "1977-01-01" };
+export const INLAW: Heir = { id: "inlaw", relation: "other", name: "며느리", isHeir: false };
+export const GS: Heir = { id: "gs", relation: "legatee", name: "손자", birthDate: "1995-01-01", isHeir: false, isGenerationSkipBeneficiary: true } as Heir;
+export const LG: Heir = { id: "lg", relation: "legatee", name: "사위", birthDate: "1980-01-01", isHeir: false } as Heir;
+export const CORP: Heir = { id: "corp", relation: "corporate", name: "법인", isHeir: false, isForProfit: true } as Heir;
+
+export const cash = (id: string, heirId: string, v: number, extra: Record<string, unknown> = {}): EstateItem =>
+  ({ id, category: "cash", name: id, marketValue: v, heirAllocations: [{ heirId, amount: v }], ...extra }) as EstateItem;
+
+export function mk(heirs: Heir[], items: EstateItem[], gifts: PriorGift[], o: { deathDate?: string; filed?: boolean; credit?: Record<string, unknown>; extra?: Record<string, unknown>; ded?: Record<string, unknown> } = {}): InheritanceTaxInput {
+  return {
+    decedentType: "resident", deathDate: o.deathDate ?? "2026-01-01", estateItems: items, funeralExpense: 0,
+    funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: gifts, heirs,
+    deductionInput: { heirs, ...(o.ded ?? {}) }, creditInput: { priorGifts: gifts, isFiledOnTime: o.filed ?? true, ...(o.credit ?? {}) },
+    ...(o.extra ?? {}),
+  } as InheritanceTaxInput;
+}
+export const run = (...a: Parameters<typeof mk>) => calcInheritanceTax(mk(...a));
+
+export function dump(r: InheritanceTaxResult) {
+  const c = r.creditDetail!;
+  const ph = r.heirAllocationResult?.perHeir ?? {};
+  return {
+    taxable: r.taxableEstateValue, ded: r.totalDeduction, taxBase: r.taxBase, computed: r.computedTax, sur: r.generationSkipSurcharge,
+    gift: c.giftTaxCredit, special: c.specialTreatmentCredit, nonRef: c.specialTreatmentNonRefundable, foreign: c.foreignTaxCredit, short: c.shortTermReinheritCredit,
+    fbase: c.filingCreditBase, filing: c.filingCredit, corp: r.corporateExemption?.amount, final: r.finalTax,
+    s15: Object.values(ph).filter((h) => h.isTaxPayer !== false).reduce((s, h) => s + h.finalTax, 0),
+    s14: Object.values(ph).reduce((s, h) => s + h.filingCredit, 0),
+    heirs: Object.fromEntries(Object.entries(ph).map(([k, h]) => [k, [h.taxBaseShare, h.computedTaxShare, h.generationSkipSurcharge, h.priorGiftCreditLimit, h.priorGiftCredit, h.preFilingCreditTax, h.finalTax, h.nonHeirGiftCredit].join("|")])),
+    warns: r.warnings,
+  };
+}
+export const G = (o: Partial<PriorGift>): PriorGift => ({ giftDate: "2022-01-01", isHeir: true, giftAmount: 0, giftTaxPaid: 0, ...o }) as PriorGift;

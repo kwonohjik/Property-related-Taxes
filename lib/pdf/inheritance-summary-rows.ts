@@ -9,6 +9,7 @@
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceTaxBaseMinimumNote } from "@/lib/calc/filing-form-9-data";
+import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -65,7 +66,13 @@ export function buildInheritanceSummaryRows(result: InheritanceTaxResult): Inher
   if (corpPriorCredit > 0) {
     push({ label: "영리법인 사전증여 증여세액공제 (§28)", amount: corpPriorCredit, sign: "-" });
   }
-  if (corpBequestExempt > 0) push({ label: "영리법인 면제 (§3의2②)", amount: corpBequestExempt, sign: "-" });
+  if (corpBequestExempt > 0) {
+    push({
+      label: `영리법인 면제 (${corporateExemptionArticleLabel(result.appliedLawDate)})`,
+      amount: corpBequestExempt,
+      sign: "-",
+    });
+  }
   if (result.totalTaxCredit > 0) push({ label: "세액공제", amount: result.totalTaxCredit, sign: "-" });
   push({ label: "결정세액", amount: result.finalTax, highlight: true });
   const exemptedPayable = bequestCorporateExemptedPayable(result);

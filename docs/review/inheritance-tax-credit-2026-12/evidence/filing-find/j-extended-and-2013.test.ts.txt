@@ -1,0 +1,23 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { body, run } from "./_h";
+it("연장된 기한", async () => {
+  for (const filed of ["2024-08-31", "2024-09-02", "2024-09-03", "2024-10-02", "2024-10-04", "2024-12-02", "2024-12-03", "2025-03-04", "2025-03-05"]) {
+    const x = await run(body({ deathDate: "2024-02-10", status: "late", fp: { lateFilingDate: filed } }));
+    console.log(filed, x.status, x.v, "감면", x.r?.filingPenaltyDetail?.reductionRate, "가산세", x.r?.underreportPenalty);
+  }
+  const none = await run(body({ deathDate: "2024-02-10", status: "late" }));
+  console.log("신고일 미입력", none.status, none.v);
+  const noOrig = await run(body({ deathDate: "2024-02-10", fp: { isUnderReported: true } }));
+  console.log("당초 미입력", noOrig.status, noOrig.v);
+});
+it("2013 과소신고", async () => {
+  const filed = await run(body({ deathDate: "2013-05-10", cash: 2e9 }));
+  const x = await run(body({ deathDate: "2013-05-10", cash: 3e9, fp: { isUnderReported: true, originalFiledTax: String(filed.r.finalTax) } }));
+  const under = x.r.taxBase - filed.r.taxBase;
+  const lawBase = Number((BigInt(x.r.computedTax) * BigInt(under)) / BigInt(x.r.taxBase));
+  console.log("신고 과표", filed.r.taxBase, "결정 과표", x.r.taxBase, "산출", x.r.computedTax, "앱 base", x.r.filingPenaltyDetail.penaltyBase, "앱 가산세", x.r.underreportPenalty, "구법 base", lawBase, "구법 가산세", Math.floor(lawBase * 0.1));
+});

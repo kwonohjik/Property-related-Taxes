@@ -1,0 +1,66 @@
+import { vi } from "vitest";
+import { NextRequest } from "next/server";
+import { POST as INH } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import type { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import type { Heir, PriorGift, EstateItem, DebtItem, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+void vi;
+export type R = ReturnType<typeof calcInheritanceTax>;
+export interface C {
+  deathDate: string; heirs: Heir[]; items: EstateItem[]; gifts?: PriorGift[]; debtItems?: DebtItem[]; debts?: number; funeral?: number;
+  filed?: boolean; credit?: Record<string, unknown>; deduction?: Record<string, unknown>; extra?: Record<string, unknown>;
+}
+export function input(c: C): InheritanceTaxInput {
+  const gifts = c.gifts ?? [];
+  return {
+    decedentType: "resident", deathDate: c.deathDate, estateItems: c.items, funeralExpense: c.funeral ?? 0,
+    debts: c.debtItems ? 0 : (c.debts ?? 0), ...(c.debtItems ? { debtItems: c.debtItems } : {}),
+    preGiftsWithin10Years: gifts, heirs: c.heirs, deductionInput: { heirs: c.heirs, ...(c.deduction ?? {}) },
+    creditInput: { isFiledOnTime: c.filed ?? true, priorGifts: gifts, ...(c.credit ?? {}) }, ...(c.extra ?? {}),
+  } as InheritanceTaxInput;
+}
+/** ⑧ 검증 → Route(⑫·⑭) → 엔진. 막히면 err 문자열 */
+export async function viaRoute(c: C): Promise<{ r?: R; err?: string }> {
+  const i = input(c);
+  const v = validateInheritanceTaxInput(i);
+  if (v) return { err: "⑧ " + v };
+  const res = await INH(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(i) }));
+  const j = await res.json();
+  if (res.status !== 200) return { err: `⑫/⑭ ${res.status} ` + JSON.stringify(j).slice(0, 300) };
+  return { r: j.result as R };
+}
+export const SP: Heir = { id: "sp", name: "배우자", relation: "spouse", birthDate: "1950-01-01", gender: "female" };
+export const kid = (n: number, o: Partial<Heir> = {}): Heir => ({ id: `c${n}`, name: `자녀${n}`, relation: "child", birthDate: `197${n}-01-01`, gender: "male", ...o });
+export const DIL: Heir = { id: "dil", name: "며느리", relation: "other", birthDate: "1977-01-01", gender: "female", isHeir: false };
+export const GC: Heir = { id: "gc", name: "손녀", relation: "legatee", birthDate: "1995-01-01", gender: "female", isHeir: false, isGenerationSkipBeneficiary: true };
+export const LEG: Heir = { id: "leg", name: "친구", relation: "legatee", birthDate: "1960-01-01", gender: "male", isHeir: false, legateeKinship: "none" };
+export const CORP: Heir = { id: "corp", name: "법인", relation: "corporate", isHeir: false, isForProfit: true } as Heir;
+export const cash = (id: string, v: number, alloc?: Record<string, number>): EstateItem =>
+  ({ id, category: "cash", name: id, marketValue: v, ...(alloc ? { heirAllocations: Object.entries(alloc).filter(([, a]) => a > 0).map(([heirId, amount]) => ({ heirId, amount })) } : {}) }) as EstateItem;
+export const payers = (r: R) => Object.values(r.heirAllocationResult?.perHeir ?? {}).filter((h) => h.isTaxPayer !== false);
+export const S = (r: R, k: string) => payers(r).reduce((s, h) => s + ((h as unknown as Record<string, number>)[k] ?? 0), 0);
+export function invariants(r: R): string[] {
+  const out: string[] = [];
+  const c = r.creditDetail!;
+  for (const k of ["giftTaxCredit", "foreignTaxCredit", "shortTermReinheritCredit", "filingCredit", "specialTreatmentCredit", "totalCredit"] as const)
+    if (!(c[k] >= 0)) out.push(`NEG_${k}=${c[k]}`);
+  if (!(r.finalTax >= 0)) out.push(`NEG_final=${r.finalTax}`);
+  if (!r.heirAllocationResult) return out;
+  const a = r.heirAllocationResult;
+  const d15 = S(r, "finalTax") - r.finalTax; if (d15 !== 0) out.push(`I15 ${d15}`);
+  const d14 = S(r, "filingCredit") - c.filingCredit; if (d14 !== 0) out.push(`I14 ${d14}`);
+  const corps = Object.values(a.perHeir).filter((h) => (h.corporateBequestExemption ?? 0) > 0);
+  const d11 = S(r, "computedTaxShare") + corps.reduce((s, h) => s + h.computedTaxShare, 0) - a.distributableTax; if (d11 !== 0 && a.computedTaxShareDenominator > 0) out.push(`I11 ${d11}`);
+  const d6 = S(r, "taxBaseShare") + corps.reduce((s, h) => s + h.indirectTaxBaseShare, 0) - a.computedTaxShareDenominator; if (d6 !== 0) out.push(`I6 ${d6}`);
+  for (const h of payers(r)) {
+    if (h.finalTax < 0) out.push(`NEG15 ${h.heirId}=${h.finalTax}`);
+    if (h.filingCredit < 0) out.push(`NEG14 ${h.heirId}=${h.filingCredit}`);
+    if (h.priorGiftCredit < 0) out.push(`NEG12 ${h.heirId}`);
+    if (h.priorGiftCredit > h.computedTaxShare + h.generationSkipSurcharge) out.push(`C12>11 ${h.heirId} ${h.priorGiftCredit - h.computedTaxShare - h.generationSkipSurcharge}`);
+    if (!Number.isInteger(h.finalTax)) out.push(`NONINT ${h.heirId}`);
+  }
+  const sumTV = S(r, "taxableValueShare") + corps.reduce((s, h) => s + h.taxableValueShare, 0);
+  void sumTV;
+  if (r.warnings.some((w) => w.includes("원인 확인 필요"))) out.push("GAPWARN");
+  return out;
+}

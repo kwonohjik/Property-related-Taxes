@@ -1,0 +1,25 @@
+import { go, base, money, dump, W } from "./_h";
+import { it } from "vitest";
+const sp = { id: "w", relation: "spouse", name: "처", birthDate: "1940-05-05" };
+const son = { id: "s", relation: "child", name: "자녀", birthDate: "1968-05-05" };
+const run = async (tag: string, death: string, who: "s" | "w", ded?: number, opt?: { amt?: number; tax?: number; items?: any[] }) => {
+  const amt = opt?.amt ?? 600_000_000;
+  const gift = { giftDate: "1997-06-05", isHeir: true, doneeId: who, giftAmount: amt, giftTaxPaid: opt?.tax ?? (who === "s" ? 111_000_000 : 10_000_000) };
+  const b: any = base({ death, heirs: [sp, son], items: opt?.items ?? [money("c1", 805_000_000, { w: 505_000_000, s: 300_000_000 })], gifts: [gift] });
+  if (ded !== undefined) b.deductionInput.priorGiftDeductionTotal = ded;
+  const x = await go(b);
+  dump(tag, x);
+  if (x.r) console.log("   §24 차감=", W(x.r.deductionDetail?.deductionLimitDetail?.netPriorGiftDeducted), "한도=", W(x.r.deductionDetail?.deductionLimitDetail?.ceiling));
+};
+it("§24 3호 차감액 — 자동(현행 산식) vs 당시 문언(공제 차감 없음 = priorGiftDeductionTotal 0)", async () => {
+  await run("배우자 증여 1998-06-01 자동", "1998-06-01", "w");
+  await run("배우자 증여 1998-06-01 문언", "1998-06-01", "w", 0);
+  await run("배우자 증여 1999-06-01 자동(문언과 같음)", "1999-06-01", "w");
+  await run("자녀 증여 1999-06-01 자동", "1999-06-01", "s");
+  await run("자녀 증여 1999-06-01 문언", "1999-06-01", "s", 0);
+});
+it("재재산46014-247 계산사례 — 문언 §24 적용", async () => {
+  const items = [money("c1", 262_906_000, { w: 262_906_000 })];
+  await run("사례 2000-06-01 자동", "2000-06-01", "s", undefined, { amt: 319_006_000, tax: 47_801_200, items });
+  await run("사례 2000-06-01 문언", "2000-06-01", "s", 0, { amt: 319_006_000, tax: 47_801_200, items });
+});

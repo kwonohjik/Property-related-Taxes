@@ -250,6 +250,7 @@ export function InheritanceTaxResultView({
           <CorporateExemptionSection
             corporateExemption={result.corporateExemption}
             heirs={heirs}
+            deathDate={result.appliedLawDate}
           />
         </PrintSection>
       )}

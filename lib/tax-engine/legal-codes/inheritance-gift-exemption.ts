@@ -99,4 +99,29 @@ export const EXEMPTION = {
     mutual_investment_restricted: 0.05,
     art48_11_unmet: 0.05,
   },
+  /**
+   * 조특법 §71 — 증여세를 감면받은 농지등은 상증법 §13① 상속세 과세가액에 가산하지 않는다(법률 제8146호 부칙 §2④ — 2007.1.1. 이후 증여분).
+   * 항 번호는 상속개시일 시행본마다 다르다 — `farmlandInheritanceExclusionLawRef(deathDate)`로 고른다(KoreanLaw 시행본 대조):
+   * ~2022.12.31. ⑤ (MST 237393) · 2023.1.1.~ ⑥ (MST 247473, 신고·납부 ③ 신설). 증여세 합산 배제 항은 `GIFT.FARMLAND_AGGREGATION_EXCLUSION*`.
+   */
+  FARMLAND_INHERITANCE_EXCLUSION_PRE_2023: "조특법 §71 ⑤",
+  /** 현행(2023.1.1.~) */
+  FARMLAND_INHERITANCE_EXCLUSION: "조특법 §71 ⑥",
+  // ── 영리법인 유증 면제·주주 지분상당액의 시기 구분 — 납부의무 조문(INH.TAXPAYER_*와 짝)이지만 inheritance-gift.ts 줄 수(800줄 한도) 때문에 여기 둔다
+  /** 구 상증법 §3① 단서 — 2015.12.31. 이전 상속개시분의 영리법인 상속세 면제(주주의 지분상당액 납부의무는 2014.1.1. 이후분부터). 2016.1.1.부터 §3의2② */
+  CORPORATE_BEQUEST_LEGACY: "구 상증법 §3① 단서",
+  /** 상증령 §3② — 지분상당액 계산식 (2016.2.5. 이후 상속개시분) */
+  CORPORATE_SHARE_FORMULA: "상증령 §3②",
+  /** 구 상증령 §2의2① — 상속인별 납부비율 (2016.2.4. 이전 상속개시분 — 2016.2.5.부터 상증령 §3①) */
+  CORPORATE_RATIO_LEGACY: "구 상증령 §2의2①",
+  /** 구 상증령 §2의2② — 지분상당액 계산식 (2014.2.21. 신설 ~ 2016.2.4.) */
+  CORPORATE_SHARE_FORMULA_LEGACY: "구 상증령 §2의2②",
+  /** 「이 법 시행 후 상속이 개시되거나 증여받는 분부터」 — 지분상당액 납부의무 2014.1.1. 시행 */
+  CORPORATE_SHAREHOLDER_ADDENDA_2014: "상증법 법률 제12168호 부칙 §2",
+  /** 「제3조의2제2항의 개정규정은 이 법 시행 이후 상속이 개시되는 경우부터」 — 배우자 2종 추가 2026.1.1. 시행 */
+  CORPORATE_SHAREHOLDER_ADDENDA_2026: "상증법 법률 제21219호 부칙 §2",
+  /** 「이 영 시행 후 상속이 개시되거나 증여받는 분부터」 — 지분상당액 계산식 2014.2.21. 시행 */
+  CORPORATE_SHARE_FORMULA_ADDENDA_2014: "상증령 대통령령 제25195호 부칙 §2",
+  /** 「제3조제2항의 개정규정은 이 영 시행 이후 상속이 개시되는 경우부터」 — 계산식에 배우자 2종 비율 추가 2026.2.27. 시행 */
+  CORPORATE_SHARE_FORMULA_ADDENDA_2026: "상증령 대통령령 제36131호 부칙 §3",
 } as const;

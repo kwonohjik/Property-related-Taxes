@@ -1,0 +1,19 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { mk, cash, run, line, n } from "./_h";
+const h = (o: object) => o as any;
+const A = h({ id: "a", relation: "child", name: "가", birthDate: "1970-01-01" });
+const SP = h({ id: "sp", relation: "spouse", name: "배", birthDate: "1945-01-01" });
+const GK = h({ id: "gk", relation: "legatee", name: "손", birthDate: "1998-01-01", isHeir: false, isGenerationSkipBeneficiary: true });
+it("특례 증여세 > 산출세액 × 할증", async () => {
+  for (const est of [200_000_000, 300_000_000, 400_000_000]) {
+    const x = await run(mk({ deathDate: "2026-03-10", heirs: [SP, A, GK], items: [cash("e1", est, [["gk", est]])],
+      gifts: [h({ giftDate: "2020-06-01", isHeir: true, beneficiaryType: "heir", doneeId: "a", doneeRelation: "lineal_descendant", giftAmount: 1_000_000_000, giftTaxPaid: 50_000_000, specialTreatmentType: "startup" })] }));
+    console.log(n(est), line(x), "비환급", n(x.r?.creditDetail?.specialTreatmentNonRefundable));
+    for (const p of Object.values(x.r?.heirAllocationResult?.perHeir ?? {})) console.log(`     ${p.heirId} ⑥=${n(p.taxBaseShare)} ⑪=${n(p.computedTaxShare)} *4=${n(p.generationSkipSurcharge)} ⑫=${n(p.priorGiftCredit)} 초과=${n(p.priorGiftOverflowShare)} ⑬=${n(p.preFilingCreditTax)} ⑮=${n(p.finalTax)}`);
+  }
+});

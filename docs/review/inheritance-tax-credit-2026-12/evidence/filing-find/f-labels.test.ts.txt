@@ -1,0 +1,14 @@
+import { it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { InheritanceReviewSummary } from "@/components/calc/inheritance/InheritanceReviewSummary";
+import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
+import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
+it("입력 요약 율 문구", () => {
+  const autos = { spouse: { value: 0 }, netFin: { value: 0 }, legatee: { value: 0 }, cohabit: { value: 0 }, farming: { value: 0 } };
+  for (const d of ["2016-12-31", "2017-06-01", "2018-06-01", "2019-01-01"]) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const html = renderToStaticMarkup(createElement(InheritanceReviewSummary as any, { form: { ...INITIAL_FORM, deathDate: d }, autos }));
+    console.log(d, "화면:", html.match(/신고세액공제[^<]*/g), "엔진 율", filingCreditPercent(d) + "%");
+  }
+});

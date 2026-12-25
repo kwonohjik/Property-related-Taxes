@@ -25,6 +25,7 @@ import {
   manualItemHasValue,
   autoItemHasValue,
   isAppraisalFeeChipVisible,
+  isForeignTaxChipVisible,
 } from "@/lib/calc/inheritance-deduction-checklist";
 import type {
   AutoChecklistKey,
@@ -388,9 +389,12 @@ export function Step4DeductionChecklist({
       <div className={cn("space-y-1.5", GROUP_DIVIDER.violet)}>
         <p className={GROUP_HEADER.violet}>세액공제 (C그룹)</p>
         <div className="flex flex-wrap gap-1.5">
-          {(["foreignTax", "shortTermReinherit"] as ManualChecklistKey[]).map((k) => (
-            <ManualChip key={k} chipKey={k} form={form} set={set} onToggle={onManualChipToggle} />
-          ))}
+          {/* 외국납부세액공제는 피상속인이 비거주자면 값이 있을 때만(isForeignTaxChipVisible) */}
+          {(["foreignTax", "shortTermReinherit"] as ManualChecklistKey[])
+            .filter((k) => k !== "foreignTax" || isForeignTaxChipVisible(form, form.decedentType))
+            .map((k) => (
+              <ManualChip key={k} chipKey={k} form={form} set={set} onToggle={onManualChipToggle} />
+            ))}
         </div>
       </div>
 

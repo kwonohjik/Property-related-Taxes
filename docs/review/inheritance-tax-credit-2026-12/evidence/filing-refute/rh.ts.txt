@@ -1,0 +1,35 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { buildFilingPenaltyInput, type FilingPenaltyFormFields } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+
+export const BLANK: FilingPenaltyFormFields = {
+  lateFilingDate: "", priorAssessmentNotified: false, isUnderReported: false, originalFiledTax: "",
+  underReportExclusion: "", penaltyReason: "normal", fraudulentPortion: "", corporateAdjustmentByFraud: false,
+  applyLatePaymentPenalty: false, unpaidTax: "", paymentDeadline: "", actualPaymentDate: "", paidOnTimeThenRevalued: false,
+};
+export const kid = (id: string, extra: object = {}) => ({ id, relation: "child", name: id, birthDate: "1975-05-05", ...extra });
+export type S = "on_time" | "late" | "none";
+export function mk(o: { death: string; items: object[]; heirs: object[]; st?: S; fp?: Partial<FilingPenaltyFormFields>; gifts?: object[]; credit?: object; dec?: "resident" | "non_resident" }) {
+  const st = o.st ?? "on_time", dec = o.dec ?? "resident", gifts = o.gifts ?? [];
+  return {
+    decedentType: dec, deathDate: o.death, estateItems: o.items, preGiftsWithin10Years: gifts, heirs: o.heirs,
+    deductionInput: { heirs: o.heirs, ...(st === "none" ? { isUnfiled: true } : {}) },
+    creditInput: { isFiledOnTime: st === "on_time", ...(gifts.length ? { priorGifts: gifts } : {}), ...(o.credit ?? {}) },
+    ...buildFilingPenaltyInput(st, { ...BLANK, ...(o.fp ?? {}) }, getInheritanceFilingDueDates(o.death, dec).filing || undefined),
+  };
+}
+export async function go(b: object) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const v = validateInheritanceTaxInput(b as any);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
+  const j = await res.json();
+  return { v, code: res.status, r: j.result, j };
+}
+export const money = (id: string, v: number, heir?: string, extra: object = {}) => ({ id, category: "cash", name: id, marketValue: v, ...(heir ? { heirAllocations: [{ heirId: heir, amount: v }] } : {}), ...extra });
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function sums(r: any) {
+  const ph = Object.values(r.heirAllocationResult?.perHeir ?? {}) as { isTaxPayer?: boolean; finalTax: number; filingCredit: number }[];
+  return { s15: ph.filter((h) => h.isTaxPayer !== false).reduce((s, h) => s + h.finalTax, 0), s14: ph.reduce((s, h) => s + h.filingCredit, 0), n: ph.length };
+}

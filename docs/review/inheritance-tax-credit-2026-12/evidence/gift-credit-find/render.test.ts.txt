@@ -1,0 +1,14 @@
+import { it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { run, G, SP, CH, cash } from "./helpers";
+it("음수 외국납부세액공제 표시", () => {
+  const land = cash("a", "ch", 6e8, { appraisedValue: 6e8, valuationMethod: "appraisal", category: "real_estate_land", marketValue: undefined });
+  const r = run([SP, CH], [land], [G({ doneeId: "ch", giftAmount: 1e9, giftTaxPaid: 225_000_000 })], { extra: { appraisalFee: { realEstateAppraisalFee: 5_000_000 } } });
+  const html = renderToStaticMarkup(createElement(TaxCreditBreakdownCard as never, { credit: r.creditDetail, isInheritance: true } as never));
+  console.log(html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
+  const f = buildFilingForm9Data(r, [SP, CH], "2026-01-01");
+  console.log(JSON.stringify(f.leftRows.filter((x) => ["㉘", "㉙", "㉚", "㉜", "㉞"].includes(x.number))));
+});

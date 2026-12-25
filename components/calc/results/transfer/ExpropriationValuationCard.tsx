@@ -28,12 +28,16 @@ export function ExpropriationValuationCard({
     { label: "보상산정 기초 기준시가", value: detail.perSqmCandidates.basis },
   ];
   // 두 후보가 같은 금액이면 두 행 모두 「적용」으로 표시되므로 동일 금액임을 함께 적는다.
+  // 「건물(토지 제외)」 — 특례는 토지분만 낮추고 건물분은 그대로 더한다(엔진 echo). 종전 엔진이 저장한 결과에는 없다.
+  const buildingPart = detail.buildingStandardTotal;
   const tie = rows.filter((x) => x.value === detail.chosenPerSqm).length > 1;
   return (
     // R-c03-04 — 톤은 `ToneCard`(tones.ts 단일 소스), 조문은 법령 상수(verify:legal 추적 대상)에서 가져온다.
     <ToneCard tone="amber" title={`공익수용 양도당시 기준시가 특례 (${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})`} bodyClassName="space-y-0">
       <p className="mt-1 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
-        수용(2009.02.04 이후) 자산의 환산취득가액 계산 시 양도당시 기준시가는 아래 셋 중 가장 작은 금액을 적용합니다.
+        {buildingPart !== undefined
+          ? "수용(2009.02.04 이후) 건물의 환산취득가액 계산 시 양도당시 기준시가의 토지분은 아래 셋 중 가장 작은 금액을 적용하고, 건물분은 줄이지 않고 그대로 더합니다."
+          : "수용(2009.02.04 이후) 자산의 환산취득가액 계산 시 양도당시 기준시가는 아래 셋 중 가장 작은 금액을 적용합니다."}
       </p>
       <table className="mt-3 w-full text-sm">
         <tbody>
@@ -54,9 +58,15 @@ export function ExpropriationValuationCard({
         </tbody>
       </table>
       <p className="mt-3 border-t border-amber-200 pt-2 text-sm dark:border-amber-900/50">
-        적용 기준시가{" "}
+        {buildingPart !== undefined ? "토지분" : "적용 기준시가"}{" "}
         <b className="font-mono tabular-nums">{formatKRW(detail.chosenPerSqm)}</b> / ㎡ ×{" "}
-        면적 {detail.area}㎡ ={" "}
+        면적 {detail.area}㎡{" "}
+        {buildingPart !== undefined && (
+          <>
+            + 건물분 <b className="font-mono tabular-nums">{formatKRW(buildingPart)}</b>{" "}
+          </>
+        )}
+        ={" "}
         <b className="font-mono tabular-nums">{formatKRW(detail.denominator)}</b>{" "}
         <span className="text-xs text-muted-foreground">(환산취득가액 분모)</span>
       </p>

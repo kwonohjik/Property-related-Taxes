@@ -1,0 +1,57 @@
+// 반박 담당 공용 시료 (corporate-refute) — 발견 담당 h.ts를 쓰지 않고 따로 세운다.
+import { vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { bequestCorporateExemptedPayable, inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
+
+export type Any = Record<string, any>;
+export const child = (id: string, birth = "1968-05-05"): Any => ({ id, relation: "child", name: `자녀${id}`, birthDate: birth });
+export const corpCard = (id: string, shareholders: Any[] = [], isForProfit = true): Any => ({ id, relation: "corporate", name: `법인${id}`, isForProfit, shareholders });
+export const plot = (id: string, value: number, to: [string, number][]): Any => ({
+  id, category: "real_estate_land", name: `필지${id}`, marketValue: value, heirAllocations: to.map(([heirId, amount]) => ({ heirId, amount })),
+});
+export const corpGift = (doneeId: string, date: string, amt: number, tax: number, over: Any = {}): Any => ({
+  giftDate: date, giftAmount: amt, giftTaxBase: amt, giftTaxPaid: 0, isHeir: false, beneficiaryType: "corporate", corporateGiftComputedTax: tax, doneeId, ...over,
+});
+export function body(death: string, heirs: Any[], items: Any[], gifts: Any[] = [], over: Any = {}): Any {
+  return {
+    decedentType: "resident", deathDate: death, estateItems: items, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    preGiftsWithin10Years: gifts, heirs, deductionInput: { heirs, deathDate: death }, creditInput: { isFiledOnTime: true, priorGifts: gifts }, ...over,
+  };
+}
+export async function route(b: Any) {
+  const v = validateInheritanceTaxInput(b as never);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }));
+  const json = await res.json();
+  return { v, status: res.status, json, r: json.result as Any };
+}
+export const w = (n?: number | null) => (n == null ? "∅" : n.toLocaleString("ko-KR"));
+export const p36 = (r: Any) => bequestCorporateExemptedPayable(r as never);
+export const p41 = (r: Any) => inheritanceForm9TotalPayable(r as never);
+export function show(tag: string, x: { v: unknown; status: number; json: Any; r: Any }) {
+  const r = x.r;
+  if (x.status !== 200) { console.log(`[${tag}] ⑧=${JSON.stringify(x.v)} status=${x.status} ${JSON.stringify(x.json).slice(0, 500)}`); return; }
+  const a = r.heirAllocationResult;
+  console.log(`\n[${tag}] ⑧=${JSON.stringify(x.v)} status=200 과세가액 ${w(r.taxableEstateValue)} 공제 ${w(r.totalDeduction)} 과표 ${w(r.taxBase)} 산출 ${w(r.computedTax)} 할증 ${w(r.generationSkipSurcharge)} 결정 ${w(r.finalTax)} 가산세 ${w(r.underreportPenalty)} ㊱ ${w(p36(r))} ㊶ ${w(p41(r))}`);
+  const ce = r.corporateExemption;
+  console.log(`  corpEx amount ${w(ce?.amount)} §28분 ${w(ce?.priorGiftCreditAmount)} limit ${w(ce?.limit)}`);
+  for (const d of ce?.perCorporateBreakdown ?? []) console.log(`  부표5 ${d.corporateId} ④ ${w(d.inheritedAmount)} ⑤ ${w(d.exemptionAmount)} ⑥ ${w(d.tenPercentBaseline)} ⑪ ${d.shareholderPayments.map((s: Any) => `${s.shareholderId}=${w(s.paymentAmount)}`).join(" ")}`);
+  const c = r.creditDetail;
+  console.log(`  §28 ${w(c.giftTaxCredit)} §29 ${w(c.foreignTaxCredit)} §30 ${w(c.shortTermReinheritCredit)} §69 ${w(c.filingCredit)} (기준 ${w(c.filingCreditBase)}) 계 ${w(c.totalCredit)}`);
+  if (a) {
+    console.log(`  배부대상 ${w(a.distributableTax)} ⑪분모 ${w(a.computedTaxShareDenominator)} 간접분자 ${w(a.indirectNumerator)} 간접분모 ${w(a.indirectDistributionBase)}`);
+    let s15 = 0, s14 = 0;
+    for (const [id, p] of Object.entries<Any>(a.perHeir)) {
+      console.log(`    ${id} payer=${p.isTaxPayer} ⑥ ${w(p.taxBaseShare)} ⑪ ${w(p.computedTaxShare)} 할증 ${w(p.generationSkipSurcharge)} ⑫c ${w(p.priorGiftCredit)} 기타 ${w(p.otherCreditShare)} ⑭ ${w(p.filingCredit)} ⑮ ${w(p.finalTax)} 유증면제 ${w(p.corporateBequestExemption)}`);
+      if (p.isTaxPayer !== false) { s15 += p.finalTax; s14 += p.filingCredit; }
+    }
+    console.log(`  Σ⑮ ${w(s15)} (결정과 차 ${w(s15 - r.finalTax)}) Σ⑭ ${w(s14)} (요약과 차 ${w(s14 - c.filingCredit)})`);
+  }
+  for (const m of r.warnings ?? []) console.log(`  ⚠ ${m}`);
+}

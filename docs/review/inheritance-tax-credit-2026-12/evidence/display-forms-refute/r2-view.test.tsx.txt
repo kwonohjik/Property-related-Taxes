@@ -1,0 +1,82 @@
+import { it, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { InheritanceTaxResultView } from "@/components/calc/results/InheritanceTaxResultView";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { autoComputePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
+import { buildInheritanceSummaryRows } from "@/lib/pdf/inheritance-summary-rows";
+import type { InheritanceTaxInput, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { SON, DAU, WIFE, GKID, cash, inp, f } from "./rh";
+afterEach(cleanup);
+
+function view(tag: string, input: InheritanceTaxInput, keys: string[], span = 90) {
+  const r = calcInheritanceTax(input);
+  const { container, unmount } = render(<InheritanceTaxResultView result={r} onReset={() => {}} onBack={() => {}} heirs={input.heirs} estateItems={input.estateItems} priorGifts={input.preGiftsWithin10Years} deathDate={input.deathDate} />);
+  const t = (container.textContent ?? "").replace(/\s+/g, " ");
+  const c = r.creditDetail;
+  console.log(`\n===== ${tag} ⑧=${validateInheritanceTaxInput(input)} 산출 ${f(r.computedTax)} 할증 ${f(r.generationSkipSurcharge)} §28 ${f(c.giftTaxCredit)} 특례 ${f(c.specialTreatmentCredit)} §29 ${f(c.foreignTaxCredit)} §30 ${f(c.shortTermReinheritCredit)} §69 ${f(c.filingCredit)} 결정 ${f(r.finalTax)} laws=${JSON.stringify(c.appliedLaws)}`);
+  for (const k of keys) {
+    let i = -1; const hits: string[] = [];
+    while ((i = t.indexOf(k, i + 1)) >= 0) hits.push(t.slice(Math.max(0, i - span), i + k.length + span));
+    console.log(`  「${k}」 ${hits.length}건`); hits.slice(0, 6).forEach((h) => console.log("      …", h));
+  }
+  const badges = [...container.querySelectorAll("span.rounded-full")].map((e) => e.textContent);
+  console.log("  배지(rounded-full):", JSON.stringify(badges));
+  const res = { r, container, t };
+  return { ...res, unmount };
+}
+
+it("F03 선행 공제 문구 — §28 0원", () => {
+  const v = view("F03 아들 30억, 외국세액 15억/국외과표 40억, 사전증여 없음", inp({ death: "2025-08-20", heirs: [SON], items: cash({ son: 3_000_000_000 }), credit: { foreignTaxPaid: 1_500_000_000, foreignInheritanceTaxBase: 4_000_000_000 } }), ["선행 공제", "중 작은 금액"]);
+  v.unmount();
+  // 대조: 한도 ≤ 산출세액 & §28 있음 → 문구가 맞는 경우
+  const g = { giftDate: "2021-03-01", isHeir: true, beneficiaryType: "heir", doneeId: "son", doneeRelation: "lineal_descendant", giftAmount: 1_000_000_000, giftTaxBase: 950_000_000, giftTaxPaid: 225_000_000, priorGiftTaxBaseInputMode: "manual" } as unknown as PriorGift;
+  view("F03-대조 §28 있음", inp({ death: "2025-08-20", heirs: [SON], items: cash({ son: 3_000_000_000 }), gifts: [g], credit: { foreignTaxPaid: 1_500_000_000, foreignInheritanceTaxBase: 3_900_000_000 } }), ["선행 공제", "중 작은 금액"]).unmount();
+});
+
+it("F04 기한 후·무신고 — 0원 사유", () => {
+  view("F04 처·아들·딸 무신고", inp({ death: "2025-08-20", heirs: [WIFE, SON, DAU], items: cash({ wife: 800_000_000, son: 1_600_000_000, dau: 1_600_000_000 }), onTime: false, extra: { filingPenalty: { filingStatus: "none" } } }), ["신고세액공제", "미신고", "기한 후", "기한 내", "무신고", "법정신고기한"], 60).unmount();
+  // 대조: 기한 후 + §30 있음 → 카드가 뜨고 사유가 보이는지
+  view("F04-대조 무신고 + §30", inp({ death: "2025-08-20", heirs: [SON], items: cash({ son: 3_000_000_000 }), onTime: false, extra: { filingPenalty: { filingStatus: "none" } }, credit: { shortTermReinheritPriorDeathDate: "2024-01-05", shortTermReinheritTaxPaid: 100_000_000, shortTermReinheritPriorEstateValue: 2_000_000_000, shortTermReinheritAssets: [{ name: "예금", priorValue: 1_000_000_000 }] } }), ["미신고", "기한 후", "법정신고기한"], 60).unmount();
+});
+
+it("F05 사전증여 명세 산출세액 칸", () => {
+  const tax = autoComputePriorGiftTax(800_000_000, "lineal_descendant", "2020-11-11");
+  const g1 = { giftDate: "2020-11-11", isHeir: true, beneficiaryType: "heir", doneeId: "son", doneeRelation: "lineal_descendant", giftAmount: 800_000_000, giftTaxPaid: tax, priorGiftTaxSource: "auto" } as unknown as PriorGift;
+  const g2 = { ...g1, doneeId: "dau", giftTaxTimeBarred: true } as PriorGift;
+  const input = inp({ death: "2025-08-20", heirs: [SON, DAU], items: cash({ son: 2_000_000_000, dau: 2_000_000_000 }), gifts: [g1, g2] });
+  const r = calcInheritanceTax(input);
+  const { container } = render(<InheritanceTaxResultView result={r} onReset={() => {}} onBack={() => {}} heirs={input.heirs} estateItems={input.estateItems} priorGifts={input.preGiftsWithin10Years} deathDate={input.deathDate} />);
+  console.log(`\n===== F05 ⑧=${validateInheritanceTaxInput(input)} auto세액 ${f(tax)} §28 ${f(r.creditDetail.giftTaxCredit)} 결정 ${f(r.finalTax)}`);
+  for (const tr of container.querySelectorAll("tr")) {
+    const s = [...tr.children].map((c) => (c.textContent ?? "").trim()).join(" | ");
+    if (/2020-11-11|증여세 산출세액|기납부|소계|제척|만료/.test(s)) console.log("  행:", s.slice(0, 260));
+  }
+  const t = (container.textContent ?? "").replace(/\s+/g, " ");
+  for (const k of ["제척", "만료"]) { let i = -1; while ((i = t.indexOf(k, i + 1)) >= 0) console.log(`  「${k}」…`, t.slice(Math.max(0, i - 70), i + 70)); }
+});
+
+it("F06 §28 배지 — 사전증여 없음", () => {
+  view("F06 아들·딸 40억 기한 내", inp({ death: "2025-08-20", heirs: [SON, DAU], items: cash({ son: 2_000_000_000, dau: 2_000_000_000 }) }), ["증여세액공제"], 40).unmount();
+});
+
+it("F07 2003~2019 단기재상속 문구", () => {
+  view("F07 2012-10-10 개시, 1차 2009-02-02", inp({ death: "2012-10-10", heirs: [SON], items: cash({ son: 6_000_000_000 }), credit: { shortTermReinheritPriorDeathDate: "2009-02-02", shortTermReinheritTaxPaid: 800_000_000, shortTermReinheritPriorEstateValue: 5_000_000_000, shortTermReinheritPriorTaxEquivalent: 200_000_000, shortTermReinheritAssets: [{ name: "아파트", priorValue: 1_200_000_000 }, { name: "예금", priorValue: 800_000_000 }, { name: "상가", priorValue: 500_000_000 }] } }), ["재산별 구분", "재상속분(1차가)", "합계에서 한 번", "아파트", "상가"], 160).unmount();
+  view("F07-대조 2022 개시 같은 재산 3건", inp({ death: "2022-10-10", heirs: [SON], items: cash({ son: 6_000_000_000 }), credit: { shortTermReinheritPriorDeathDate: "2019-02-02", shortTermReinheritTaxPaid: 800_000_000, shortTermReinheritPriorEstateValue: 5_000_000_000, shortTermReinheritAssets: [{ name: "아파트", priorValue: 1_200_000_000 }, { name: "예금", priorValue: 800_000_000 }, { name: "상가", priorValue: 500_000_000 }] } }), ["재산별 구분", "아파트"], 160).unmount();
+});
+
+it("F08 같은 날 개시", () => {
+  view("F08 2025-08-20 = 1차 2025-08-20", inp({ death: "2025-08-20", heirs: [SON], items: cash({ son: 6_000_000_000 }), credit: { shortTermReinheritPriorDeathDate: "2025-08-20", shortTermReinheritTaxPaid: 800_000_000, shortTermReinheritPriorEstateValue: 5_000_000_000, shortTermReinheritAssets: [{ name: "아파트", priorValue: 2_500_000_000 }] } }), ["경과 구간"], 60).unmount();
+  view("F08-대조 하루 뒤", inp({ death: "2025-08-21", heirs: [SON], items: cash({ son: 6_000_000_000 }), credit: { shortTermReinheritPriorDeathDate: "2025-08-20", shortTermReinheritTaxPaid: 800_000_000, shortTermReinheritPriorEstateValue: 5_000_000_000, shortTermReinheritAssets: [{ name: "아파트", priorValue: 2_500_000_000 }] } }), ["경과 구간"], 60).unmount();
+});
+
+it("F09 2016 전 할증율 문구", () => {
+  const minor = { ...GKID, birthDate: "2003-03-03" };
+  for (const death of ["2014-09-09", "2015-12-31", "2016-01-01"]) {
+    const input = inp({ death, heirs: [SON, minor], items: cash({ son: 2_500_000_000, gk: 2_500_000_000 }) });
+    const v = view(`F09 ${death} 미성년 손녀 25억`, input, ["40%", "30%"], 50);
+    const rows = buildInheritanceSummaryRows(v.r as never) as unknown as { label: string }[];
+    console.log("  PDF 요약행:", rows.filter((x) => /할증/.test(x.label)).map((x) => x.label), "rows", JSON.stringify(v.r.generationSkipDetail?.rows?.map((q: Record<string, unknown>) => ({ rate: q.rate ?? q.surchargeRate, s: q.surcharge }))));
+    v.unmount();
+  }
+});

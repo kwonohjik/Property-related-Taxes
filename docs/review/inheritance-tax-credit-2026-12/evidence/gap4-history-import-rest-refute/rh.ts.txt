@@ -1,0 +1,62 @@
+import { vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+  RATE_LIMIT_BYPASS_HEADER: "x-bypass",
+}));
+import { NextRequest } from "next/server";
+import { POST as GIFT } from "@/app/api/calc/gift/route";
+import { POST as INH } from "@/app/api/calc/inheritance/route";
+import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
+import { validateStep } from "@/components/calc/gift-tax-form-validate";
+import { buildSimultaneousGiftInputs } from "@/lib/calc/gift-api";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
+import { candidateToPriorGifts, filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
+import { deriveBeneficiaryTypeFromHeir, deriveDoneeRelationFromHeir, deriveIsHeirFromHeir } from "@/lib/calc/prior-gift-donee-derive";
+
+export const UK = 100_000_000;
+export const n = (v: any) => (typeof v === "number" ? v.toLocaleString("en-US") : v === undefined ? "∅" : String(v));
+export const money = (id: string, v: number, extra: object = {}): any => ({ id, category: "cash", name: id, marketValue: v, ...extra });
+export const S1: any = { id: "s1", name: "장남", relation: "child", residentNumber: "7803151234567", birthDate: "1978-03-15" };
+export const S2: any = { id: "s2", name: "차녀", relation: "child", residentNumber: "8105202234567", birthDate: "1981-05-20" };
+export const CORP: any = { id: "corp", name: "㈜을", relation: "corporate", isForProfit: true, isHeir: false, shareholders: [] };
+export const GS: any = { id: "gs", name: "손녀", relation: "legatee", isHeir: false, birthDate: "1999-02-02", residentNumber: "9902022234567", isGenerationSkipBeneficiary: true };
+export const gform = (donor: string, date: string, v: number, extra: object = {}): any => ({ ...INITIAL_FORM, giftDate: date, donor, giftItems: v > 0 ? [money("m" + date, v)] : [], ...extra });
+export const startup = (donor: string, date: string, v: number, extra: object = {}) => gform(donor, date, v, { specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: "40", specialTreatmentDonorAge: "70", ...extra });
+export function gv8(f: any): string | null { for (let s = 0; s <= 5; s++) { const e = validateStep(s, f); if (e) return `step${s}: ${e}`; } return null; }
+export async function mk(id: string, f: any) {
+  const v8 = gv8(f);
+  const inputs = buildSimultaneousGiftInputs(f) as any[];
+  const body = inputs.length > 1 ? { ...inputs[0], simultaneousGiftForms: inputs.slice(1) } : inputs[0];
+  const res = await GIFT(new NextRequest("http://localhost/api/calc/gift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const j: any = await res.json(); const r = j.result;
+  console.log(`[증여 ${id}] ⑧=${v8 ?? "통과"} status=${res.status} 총액=${n(r?.grossGiftValue)} 순액=${n(r?.netCurrentGiftValue)} 합산=${n(r?.aggregatedGiftValue)} ⑤=${n(r?.taxBase)} ⑦=${n(r?.computedTax)} 특례=${r?.specialTreatmentType ?? "-"}/${r?.specialTreatmentEligible} 한도안=${n(r?.specialStreamEligibleValue)} 특례세=${n(r?.specialStreamTax)} 재해=${n(r?.disasterLossDeduction)}/${n(r?.specialStreamDisasterLoss)} ${res.status === 200 ? "" : JSON.stringify(j).slice(0, 400)}`);
+  return { v8, status: res.status, r, rec: { id, taxType: "gift", clientId: null, inputData: JSON.parse(JSON.stringify(f)), resultData: r ? JSON.parse(JSON.stringify(r)) : {}, createdAt: "2026-02-02T00:00:00Z", title: id } };
+}
+export const assign = (g: any, h: any) => ({ ...g, doneeId: h.id, manualDoneeName: undefined, isHeir: deriveIsHeirFromHeir(h), beneficiaryType: deriveBeneficiaryTypeFromHeir(h), doneeRelation: deriveDoneeRelationFromHeir(h) });
+export function imp(recs: any[], death: string, o: { corp?: string[]; gender?: any } = {}) {
+  const { candidates, warnings } = filterInheritancePriorGiftCandidates(recs, death, [], o.gender);
+  const rows = candidates.flatMap((c) => candidateToPriorGifts(c, o.corp?.includes(c.calculationId) ? { asCorporate: true } : { forInheritance: true }) as any[]);
+  return { rows, candidates, warnings };
+}
+export function inhInput(rows: any[], o: any = {}): any {
+  const priors = normalizeInheritancePriorGifts(rows);
+  const heirs = o.heirs ?? [S1, S2]; const death = o.death ?? "2026-06-01";
+  return { decedentType: "resident", deathDate: death, estateItems: [money("estate", o.estate ?? 40 * UK)], heirs, preGiftsWithin10Years: priors, funeralExpense: 0, funeralIncludesBongan: false, debts: 0, deductionInput: { heirs, deathDate: death }, creditInput: { priorGifts: priors, isFiledOnTime: true } };
+}
+export async function calc(tag: string, rows: any[], o: any = {}) {
+  const input = inhInput(rows, o);
+  const v8 = validateInheritanceTaxInput(input);
+  const res = await INH(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  const j: any = await res.json();
+  if (res.status !== 200) { console.log(`[상속 ${tag}] ⑧=${v8} status=${res.status} ${JSON.stringify(j).slice(0, 600)}`); return { v8, status: res.status, r: undefined as any, input }; }
+  const r = j.result; const c = r.creditDetail ?? {};
+  const per = Object.entries(r.heirAllocationResult?.perHeir ?? {}) as any[];
+  const sum = per.filter(([, p]) => p.isTaxPayer !== false).reduce((s, [, p]) => s + p.finalTax, 0);
+  console.log(`[상속 ${tag}] ⑧=${v8 ?? "통과"} 가산=${n(r.priorGiftAggregated)} 과세가액=${n(r.taxableEstateValue)} 과표=${n(r.taxBase)} 산출=${n(r.computedTax)} 법인면제=${n(r.corporateExemption?.amount)} §28=${n(c.giftTaxCredit)} 특례=${n(c.specialTreatmentCredit)} §69=${n(c.filingCredit)} 결정=${n(r.finalTax)} Σ⑮=${n(sum)} | ${per.map(([k, p]) => `${k}:⑮${n(p.finalTax)}`).join(" ")}`);
+  if (o.warn) console.log("   경고", JSON.stringify(r.warnings ?? []).slice(0, o.warn));
+  return { v8, status: 200, r, input };
+}
+export const show = (g: any) => JSON.stringify(Object.fromEntries(Object.entries(g).filter(([, v]) => v !== undefined)));

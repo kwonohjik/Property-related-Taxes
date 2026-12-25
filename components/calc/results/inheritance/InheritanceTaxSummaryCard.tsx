@@ -10,6 +10,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { FilingPenaltyDetailCard } from "@/components/calc/results/shared/FilingPenaltyDetailCard";
 import { LatePaymentPenaltyDetailCard } from "@/components/calc/results/shared/LatePaymentPenaltyDetailCard";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
+import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceTaxBaseMinimumNote } from "@/lib/calc/filing-form-9-data";
@@ -126,7 +127,7 @@ export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxRe
           <SummaryRow label="영리법인 사전증여 증여세액공제 (§28)" value={`- ${formatKRW(corpPriorCredit)}`} deduction />
         )}
         {corpBequestExempt > 0 && (
-          <SummaryRow label="영리법인 면제 (§3의2②)" value={`- ${formatKRW(corpBequestExempt)}`} deduction />
+          <SummaryRow label={`영리법인 면제 (${corporateExemptionArticleLabel(result.appliedLawDate)})`} value={`- ${formatKRW(corpBequestExempt)}`} deduction />
         )}
         {result.totalTaxCredit > 0 && (
           <SummaryRow

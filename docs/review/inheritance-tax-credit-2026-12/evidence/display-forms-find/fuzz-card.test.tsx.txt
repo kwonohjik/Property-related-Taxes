@@ -1,0 +1,80 @@
+import { it, expect, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { scenario, calcInheritanceTax } from "./_gen";
+import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
+import { HeirGiftCreditDetailCard } from "@/components/calc/results/allocation-breakdown/HeirGiftCreditDetailCard";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+
+afterEach(cleanup);
+const N = (s: string) => Number(s.replace(/,/g, ""));
+
+it("fuzz — 세액공제 카드 산식 자기일관", () => {
+  const bad: Record<string, string[]> = {};
+  const push = (k: string, m: string) => { (bad[k] ??= []).push(m); };
+  let shown = 0, hidden = 0;
+  for (let seed = 1; seed <= 700; seed++) {
+    const s = scenario(seed);
+    const r = calcInheritanceTax(s.input);
+    const c = r.creditDetail;
+    if (!(r.totalTaxCredit > 0)) {
+      hidden++;
+      const why: string[] = [];
+      if (s.input.creditInput.foreignTaxPaid) why.push("외국납부입력");
+      if (s.input.creditInput.shortTermReinheritTaxPaid) why.push("단기재상속입력");
+      if (s.gifts.some((g) => g.giftTaxPaid > 0)) why.push("증여세입력");
+      if (!s.input.creditInput.isFiledOnTime) why.push("기한후");
+      if (why.length && r.computedTax > 0) push("카드 숨김(산출세액>0)", `${s.tag} ${why}`);
+      continue;
+    }
+    shown++;
+    const { container, unmount } = render(
+      <TaxCreditBreakdownCard credit={c} taxBeforeCredit={c.totalComputedTaxWithSurcharge ?? r.computedTax} computedTax={r.computedTax}
+        corporateExemption={r.corporateExemption?.amount ?? 0} culturalDeferral={c.filingCreditCulturalDeferral ?? 0} isInheritance />,
+    );
+    const text = (container.textContent ?? "").replace(/\s+/g, " ");
+    // §69
+    let m = text.match(/신고분 세액 = .*?= ([\d,−\- ]+?) = (-?[\d,]+)/);
+    if (m) {
+      const parts = m[1].split("−").map((x) => N(x.trim()));
+      const v = parts.slice(1).reduce((a, b) => a - b, parts[0]);
+      if (v !== N(m[2])) push("§69 기준 등식", `${s.tag} ${m[1]} → ${v} ≠ ${m[2]}`);
+    }
+    // §30 한도 등식
+    m = text.match(/한도 = 산출세액\(세대생략 할증 제외\) − 증여세액공제 − 외국납부세액공제 = ([\d,]+) − ([\d,]+) − ([\d,]+) = ([\d,]+)/);
+    if (m) {
+      const v = Math.max(0, N(m[1]) - N(m[2]) - N(m[3]));
+      if (v !== N(m[4])) push("§30 한도 등식", `${s.tag} ${m[0]}`);
+      const corpP = r.corporateExemption?.priorGiftCreditAmount ?? 0;
+      if (corpP > 0 && c.shortTermReinheritCredit > Math.max(0, N(m[1]) - N(m[2]) - corpP - N(m[3]))) push("§30 공제 > 산출−§28(영리법인 포함)−§29", `${s.tag} st=${c.shortTermReinheritCredit} 법정한도=${N(m[1]) - N(m[2]) - corpP - N(m[3])}`);
+    }
+    // §29
+    if (c.foreignCreditDetail) {
+      const d = c.foreignCreditDetail;
+      if (d.creditAmount < Math.min(d.creditLimit, d.foreignTaxPaid) && c.giftTaxCredit === 0) push("§29 「증여세액공제 차감 후」 문구인데 §28=0", `${s.tag} limit=${d.creditLimit} paid=${d.foreignTaxPaid} credit=${d.creditAmount} C=${r.computedTax} S=${r.generationSkipSurcharge} sp=${c.specialTreatmentCredit}`);
+      if (d.creditAmount > r.computedTax - c.giftTaxCredit) push("§29 공제 > 산출−§28 (할증까지 소진)", `${s.tag} credit=${d.creditAmount} C=${r.computedTax} S=${r.generationSkipSurcharge} g=${c.giftTaxCredit}`);
+    }
+    // §28 배지
+    if (c.giftTaxCredit === 0 && c.appliedLaws.includes("상증법 §28")) push("§28 배지인데 §28 공제 0", s.tag);
+    unmount();
+    // ⑫ ⓑ 산식
+    const ph = r.heirAllocationResult!.perHeir;
+    const { container: c2, unmount: u2 } = render(<HeirGiftCreditDetailCard result={r} heirs={s.heirs} />);
+    const t2 = (c2.textContent ?? "").replace(/\s+/g, " ");
+    for (const h of s.heirs) {
+      const p = ph[h.id];
+      if (!p || p.isTaxPayer === false || !(p.priorGiftComputedTax ?? 0)) continue;
+      const base = p.directTaxBaseShare - (p.priorGiftSpecialTaxBase ?? 0);
+      const lim = p.taxBaseShare > 0 ? Math.floor(((p.computedTaxShare + p.generationSkipSurcharge) * base) / p.taxBaseShare) : 0;
+      if (r.taxBase > 0 && Math.abs(lim - (p.priorGiftCreditLimit ?? 0)) > 2) push("⑫ⓑ 산식≠값", `${s.tag} ${h.id} ${lim} vs ${p.priorGiftCreditLimit} base=${base} share=${p.taxBaseShare} ct=${p.computedTaxShare} S=${p.generationSkipSurcharge}`);
+      const gc = Math.max(0, Math.min((p.priorGiftComputedTax ?? 0) - (p.priorGiftSpecialCredit ?? 0) - (p.priorGiftSpecialCut ?? 0) - (p.priorGiftTimeBarredTax ?? 0), p.priorGiftCreditLimit ?? 0));
+      const exp = r.heirAllocationResult!.giftCreditExcludedByThreshold ? 0 : gc + (p.priorGiftSpecialCredit ?? 0);
+      if (exp !== (p.priorGiftCredit ?? 0)) push("⑫ⓒ 산식≠값", `${s.tag} ${h.id} ${exp} vs ${p.priorGiftCredit} ${JSON.stringify({ a: p.priorGiftComputedTax, sp: p.priorGiftSpecialCredit, cut: p.priorGiftSpecialCut, b: p.priorGiftTimeBarredTax, lim: p.priorGiftCreditLimit })}`);
+    }
+    if (t2.includes("NaN") || text.includes("NaN") || t2.includes("undefined") || text.includes("undefined")) push("NaN/undefined", s.tag);
+    u2();
+    void buildSummaryTable;
+  }
+  console.log({ shown, hidden });
+  for (const [k, a] of Object.entries(bad)) { console.log(`## ${k}: ${a.length}`); a.slice(0, 4).forEach((x) => console.log("   ", x)); }
+  expect(true).toBe(true);
+}, 300000);

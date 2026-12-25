@@ -1,0 +1,58 @@
+import { describe, it, expect, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({ checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }), getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false) }));
+import { go, H, dep, G, dump, type Case } from "./rh";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+const run = async (t: string, c: Case) => { const { r, err } = await go(c); if (err) { console.log(`\n## ${t}\n 차단 ${err}`); return undefined; } dump(t, r!);
+  if (r!.heirAllocationResult) console.log("  notices:", buildAllocationNotices(buildSummaryTable(r!, c.heirs), r!.finalTax).map((n) => n.key + " :: " + n.text.slice(0, 90)));
+  return r!; };
+const A = H("a", "child"), B = H("b", "child"), Cc = H("c", "child");
+describe("R01", () => {
+  it("같은 금액 두 자녀 + 받은 것 없는 자녀", async () => {
+    // 2024-08-10 개시, 예금 16억: a 8억, b 8억, c 0. 합산 채무 4.5억(각 1.5억)
+    const base = { death: "2024-08-10", items: [dep("예금", 16e8, { a: 8e8, b: 8e8 })], debts: 4.5e8 };
+    const r1 = await run("순서 a,b,c", { ...base, heirs: [A, Cc, B] });
+    const r2 = await run("순서 b,a,c", { ...base, heirs: [B, A, Cc] });
+    await run("대조: c 없음(채무 3억으로 a·b 부담 동일)", { death: "2024-08-10", items: [dep("예금", 16e8, { a: 8e8, b: 8e8 })], debts: 3e8, heirs: [A, B] });
+    await run("대조: c가 2억 받음(순재산 양수)", { death: "2024-08-10", items: [dep("예금", 18e8, { a: 8e8, b: 8e8, c: 2e8 })], debts: 4.5e8, heirs: [A, B, Cc] });
+    const p1 = r1!.heirAllocationResult!.perHeir, p2 = r2!.heirAllocationResult!.perHeir;
+    console.log("R01 결과", p1.a.finalTax, p1.b.finalTax, "/ 순서변경", p2.a.finalTax, p2.b.finalTax);
+    expect(true).toBe(true);
+  });
+});
+describe("R02", () => {
+  it("사위(기타) 카드에 협의분할", async () => {
+    const SIL = H("sil", "other", { isHeir: false });
+    const items = [dep("예금", 24e8, { a: 12e8, b: 6e8, sil: 6e8 })];
+    await run("사위=기타", { death: "2025-03-04", heirs: [A, B, SIL], items });
+    await run("사위=수유자(대조)", { death: "2025-03-04", heirs: [A, B, H("sil", "legatee", { isHeir: false, legateeKinship: "none" })], items });
+    await run("손자(기타 아님 grandchild?) 형제", { death: "2025-03-04", heirs: [A, B, H("sil", "sibling")], items });
+  });
+});
+describe("R03", () => {
+  it("증여만 받은 자녀(과세표준 0) + 채무", async () => {
+    const g = [G({ giftAmount: 5e7, doneeId: "a" })];
+    await run("자녀 a 증여 5천만, b 예금 25억, 합산채무 6억", { death: "2025-09-09", heirs: [A, B], items: [dep("예금", 25e8, { b: 25e8 })], gifts: g, debts: 6e8 });
+    await run("채무 없음", { death: "2025-09-09", heirs: [A, B], items: [dep("예금", 25e8, { b: 25e8 })], gifts: g });
+    await run("대조 증여 없음", { death: "2025-09-09", heirs: [A, B], items: [dep("예금", 25e8, { b: 25e8 })], debts: 6e8 });
+  });
+});
+describe("R04", () => {
+  it("과세표준상당액 0 + 할증 수유자 + §29 초과", async () => {
+    const GS = H("gs", "legatee", { isHeir: false, isGenerationSkipBeneficiary: true, birthDate: "1998-01-01" });
+    const base = { death: "2025-09-09", heirs: [A, GS], items: [dep("예금", 30e8, { a: 30e8 }), dep("예금2", 3e8, { gs: 3e8 })],
+      debtItems: [{ id: "d", category: "financial", name: "대출", amount: 3e8, heirAllocations: [{ heirId: "gs", amount: 3e8 }] }, { id: "f", category: "funeral", name: "장례비", amount: 5e6, heirAllocations: [{ heirId: "a", amount: 5e6 }] }] };
+    await run("§29 20억/국외과표 25억", { ...base, credit: { foreignTaxPaid: 20e8, foreignInheritanceTaxBase: 25e8 } });
+    await run("대조 §29 없음", base);
+  });
+});
+describe("R05", () => {
+  it("2015 이전 · 증여세액공제 > 산출세액", async () => {
+    const GS = H("gs", "legatee", { isHeir: false, isGenerationSkipBeneficiary: true, birthDate: "1990-01-01" });
+    const SPO = H("sp", "spouse", { gender: "female", birthDate: "1950-01-01" });
+    const mkc = (death: string, gd: string): Case => ({ death, heirs: [GS, A, SPO], items: [dep("예금", 2e8, { gs: 3e7, sp: 17e7 })], gifts: [G({ giftDate: gd, giftAmount: 4e8, giftTaxPaid: 6e7, doneeId: "gs", isHeir: false, beneficiaryType: "legatee" })] });
+    await run("2014-10-10 개시", mkc("2014-10-10", "2012-02-02"));
+    await run("2016-10-10 개시(대조)", mkc("2016-10-10", "2014-02-02"));
+    await run("2014 할증 없는 수유자", { ...mkc("2014-10-10", "2012-02-02"), heirs: [H("gs", "legatee", { isHeir: false, legateeKinship: "none" }), A, SPO] });
+  });
+});

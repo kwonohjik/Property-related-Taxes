@@ -1,0 +1,43 @@
+import { it } from "vitest";
+import { CORP, GS, S1, S2, UK, assign, calc, gform, imp, mk, money, show, startup } from "./rh";
+
+async function run(tag: string, fs: [string, any][], who: any, o: any = {}) {
+  const recs: any[] = []; for (const [id, f] of fs) { const h = await mk(id, f); if (h.r) recs.push(h.rec); }
+  const { rows, warnings } = imp(recs, o.death ?? "2026-06-01", o); if (warnings.length) console.log("  제외", JSON.stringify(warnings));
+  const picked = rows.map((g) => assign(g, typeof who === "function" ? who(g) : who)); picked.forEach((g) => console.log("  행", show(g)));
+  return { picked, x: await calc(tag, picked, { warn: 500, ...o }) };
+}
+it("C1 창업자금 45억(한도 30억) 2019-05-05", async () => {
+  // 손계산: 특례 30억 (30-5)×10%=250,000,000 / 일반 15억 과표 14.5억 ×40%−1.6억 = 420,000,000
+  // 상속: 과세가액 40억+45억−5백만=84.95억, 과표 79.95억, 산출 3,537,500,000, 공제 670,000,000, §69 86,025,000 → 2,781,475,000
+  await run("C1", [["su45", startup("father", "2019-05-05", 45 * UK)]], S1);
+});
+it("C2 상속인 외 자 5년 경계", async () => {
+  for (const d of ["2021-05-31", "2021-06-01", "2021-06-02"]) await run(`손녀 ${d}`, [["g" + d, gform("grandparent", d, 3 * UK, { isGenerationSkip: true })]], GS, { heirs: [S1, GS] });
+  for (const d of ["2016-05-31", "2016-06-01", "2016-06-02"]) await run(`상속인 ${d}`, [["h" + d, gform("father", d, 3 * UK)]], S1, { heirs: [S1, GS] });
+});
+it("C3 부담부증여 6억·채무 2.5억 2020-10-10", async () => {
+  // 가산 3.5억, 과표 3억, 세액 3억×20%−1천만=50,000,000
+  await run("C3", [["bd", gform("father", "2020-10-10", 0, { giftItems: [{ id: "b", category: "real_estate_building", name: "상가", marketValue: 6 * UK, assumedDebtForGift: 2.5 * UK }] })]], S1);
+});
+it("C4 동시증여 부 4억 + 조부 3억 2022-08-08", async () => {
+  const { simultaneousGiftForms: _x, ...sub } = gform("grandparent", "2022-08-08", 3 * UK) as any;
+  // §53 5천만 안분: 부 5천만×4/7=28,571,428 → 과표 371,428,572 → ×20%−1천만 = 64,285,714
+  await run("C4 부 주 건", [["sim", { ...gform("father", "2022-08-08", 4 * UK), simultaneousGiftForms: [sub] }]], S1);
+});
+it("C5 영리법인 1차 이력 + 2차 직접(④ fallback)", async () => {
+  const a = await mk("k1", gform("other", "2021-05-20", 2 * UK));
+  const { rows } = imp([a.rec], "2026-06-01", { corp: ["k1"] }); const first = assign(rows[0], CORP);
+  const second = { giftDate: "2023-09-15", giftAmount: 6 * UK, giftTaxPaid: 0, isHeir: false, beneficiaryType: "corporate", doneeId: "corp" };
+  const x = await calc("C5", [first, second], { heirs: [S1, CORP] }); console.log("  엔진 입력 ⑩a", x.input.preGiftsWithin10Years.map((g: any) => g.corporateGiftComputedTax));
+});
+it("C6 일반 재해손실 2회차", async () => {
+  // 1차 2018-07-07 2억(과표 1.5억, 20,000,000) → 2차 2021-07-07 5억·손실 2억: 합산 7억−0.5억−2억=4.5억 → 80,000,000; 그 회차 과표 3억·세액 60,000,000
+  const p = { giftDate: "2018-07-07", isHeir: true, giftAmount: 2 * UK, giftTaxPaid: 0, donor: "father", giftTaxBase: 1.5 * UK, computedTax: 20_000_000 };
+  const loss = { giftDisasterLoss: { lossValue: 2 * UK, disasterType: "fire", disasterDate: "2021-08-01" } };
+  await run("C6", [["d1", gform("father", "2018-07-07", 2 * UK)], ["d2", gform("father", "2021-07-07", 0, { giftItems: [money("g", 5 * UK, loss)], priorGifts: [p] })]], S1);
+});
+it("C7 비과세 섞인 이력 — 공익신탁 2억/6억 2021-01-01", async () => {
+  await run("C7", [["ex", gform("father", "2021-01-01", 6 * UK, { exemptionItems: [{ ruleId: "gift_public_trust", claimedAmount: 2 * UK }] })]], S1);
+});
+void S2;

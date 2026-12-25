@@ -1,0 +1,20 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { body, run } from "./_h";
+it("과소신고 — 카드·별지9호 표시", async () => {
+  const b = body({ deathDate: "2024-03-15", cash: 3e9, fp: { isUnderReported: true, originalFiledTax: "0" } });
+  const x = await run(b);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const html = renderToStaticMarkup(createElement(TaxCreditBreakdownCard as any, { credit: x.r.creditDetail, isInheritance: true, mode: "inheritance" }));
+  console.log(html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 900));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = buildFilingForm9Data(x.r, b.heirs as any, "2024-03-15");
+  for (const n of ["㉕", "㉞", "㊲", "㊴", "㊶"]) console.log(n, [...d.leftRows, ...d.rightRows].find((r) => r.number === n)?.amount);
+});

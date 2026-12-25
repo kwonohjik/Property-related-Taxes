@@ -1,0 +1,116 @@
+import { describe, it, vi } from "vitest";
+import "./mocks";
+vi.mock("@/components/calc/results/InheritanceTaxResultView", () => ({ InheritanceTaxResultView: (p: any) => <div data-testid="probe-result">{JSON.stringify(Object.keys(p))}</div> }));
+import { seed, drive, brief, typeIn, creditGroup, chip, setPriorDate, priorDateBox, screen, fireEvent, within, post, render, cleanup } from "./rig";
+import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const T = 40_000;
+describe("R1 발견 재현", () => {
+  it("01 비거주자 §29", async () => {
+    const base = await drive(seed({ decedentType: "non_resident" }));
+    brief("01-기준(비거주자·§29 없음) 기대 computed 560,000,000 final 543,200,000", base);
+    const o = await drive(seed({ decedentType: "non_resident" }), () => {
+      chip(/외국납부세액공제 §29/);
+      typeIn(within(creditGroup()).getByLabelText("외국에서 납부한 상속세액"), "70000000");
+      typeIn(within(creditGroup()).getByLabelText(/국외 상속재산 과세표준/), "600000000");
+      const t = creditGroup().textContent ?? "";
+      console.log("01 §29 카드 문구에 거주자 언급:", /거주자/.test(t), "|", t.match(/외국납부.{0,400}/)?.[0]);
+    });
+    brief("01-비거주자+§29(7천만·과표 6억) 법령 기대 §29=0 final 543,200,000", o);
+    console.log("01 body.decedentType=", o.body?.decedentType, "result.decedentType=", o.json?.result?.decedentType);
+    const res = await drive(seed({ decedentType: "resident" }), () => {
+      chip(/외국납부세액공제 §29/);
+      typeIn(within(creditGroup()).getByLabelText("외국에서 납부한 상속세액"), "70000000");
+      typeIn(within(creditGroup()).getByLabelText(/국외 상속재산 과세표준/), "600000000");
+    });
+    brief("01-대조 거주자+§29", res);
+  }, T);
+
+  it("02 재상속 행 이름만", async () => {
+    const fill = (rowVal: string | null, estate: string | null, extraNameOnly = false) => () => {
+      chip(/단기재상속공제 §30/); setPriorDate("2022", "9", "1");
+      typeIn(within(creditGroup()).getByLabelText("전의 상속세 산출세액"), "100000000");
+      if (estate) typeIn(within(creditGroup()).getByLabelText("전의 상속재산가액"), estate);
+      fireEvent.click(screen.getByRole("button", { name: "+ 재상속 재산 추가" }));
+      typeIn(screen.getAllByPlaceholderText(/재산 명칭/)[0], "임야");
+      if (rowVal) typeIn(within(creditGroup()).getAllByLabelText("재상속분 가액")[0], rowVal);
+      if (extraNameOnly) { fireEvent.click(screen.getByRole("button", { name: "+ 재상속 재산 추가" })); typeIn(screen.getAllByPlaceholderText(/재산 명칭/)[1], "상가"); }
+      console.log("02 카드문구:", creditGroup().textContent?.match(/재상속분 재산.{0,500}/)?.[0]);
+    };
+    brief("02-a 이름만·분모 빈칸 (발견 주장: 통과·전부재상속 100,000,000×80%=80,000,000)", await drive(seed(), fill(null, null)));
+    brief("02-b 임야 5억·분모 20억 (기대 100,000,000×25%×80%=20,000,000)", await drive(seed(), fill("500000000", "2000000000")));
+    brief("02-c 이름만·분모 20억 (발견 주장: ⑧ 차단)", await drive(seed(), fill(null, "2000000000")));
+    brief("02-d 임야 5억·분모 20억 + 이름만 상가 행 (발견 주장: 말없이 빠짐 → 20,000,000)", await drive(seed(), fill("500000000", "2000000000", true)));
+    brief("02-e 행 없음·분모 빈칸 (anchor #10 전부재상속)", await drive(seed(), () => { chip(/단기재상속공제 §30/); setPriorDate("2022", "9", "1"); typeIn(within(creditGroup()).getByLabelText("전의 상속세 산출세액"), "100000000"); }));
+  }, 90_000);
+
+  it("03 1차 상속개시일만 지움", async () => {
+    const o = await drive(seed(), () => {
+      chip(/단기재상속공제 §30/); setPriorDate("2022", "9", "1");
+      typeIn(within(creditGroup()).getByLabelText("전의 상속세 산출세액"), "100000000");
+      typeIn(within(creditGroup()).getByLabelText("전의 상속재산가액"), "2000000000");
+      fireEvent.click(screen.getByRole("button", { name: "+ 재상속 재산 추가" }));
+      typeIn(screen.getAllByPlaceholderText(/재산 명칭/)[0], "임야");
+      typeIn(within(creditGroup()).getAllByLabelText("재상속분 가액")[0], "500000000");
+      typeIn(priorDateBox().getByLabelText("연도"), "");
+      console.log("03 연도 지운 뒤: 산출세액 칸 보임=", within(creditGroup()).queryByLabelText("전의 상속세 산출세액") !== null, "칩 pressed=", screen.getByRole("button", { name: /단기재상속공제 §30/ }).getAttribute("aria-pressed"));
+    });
+    brief("03 날짜 지움 (입력 유지면 20,000,000)", o);
+    const c = o.json?.result?.creditDetail;
+    if (c) { cleanup(); const { container } = render(<TaxCreditBreakdownCard credit={c} taxBeforeCredit={o.json.result.computedTax} />); console.log("03 결과카드:", container.textContent?.slice(0, 500)); }
+    // API 직접: 날짜 없이 나머지 전부
+    const direct = await post({ ...o.body, creditInput: { ...o.body.creditInput, shortTermReinheritPriorDeathDate: undefined } });
+    console.log("03 direct status", direct.status, direct.json?.result?.creditDetail?.shortTermReinheritCredit);
+  }, T);
+
+  it("04 달력에 없는 날짜", async () => {
+    const o = await drive(seed(), () => {
+      chip(/단기재상속공제 §30/); setPriorDate("2021", "0", "7");
+      const el = within(creditGroup()).queryByLabelText("전의 상속세 산출세액");
+      console.log("04B 월0: 산출세액 칸 보임=", !!el, "안내=", creditGroup().textContent?.match(/경과 구간.{0,60}/)?.[0]);
+      if (el) typeIn(el, "100000000");
+    });
+    brief("04B §30 1차일 2021-00-07 (정상 날짜면 4년 이내 70% → 70,000,000)", o);
+    const o2 = await drive(seed(), () => {
+      chip(/단기재상속공제 §30/); setPriorDate("2021", "6", "0");
+      const el = within(creditGroup()).queryByLabelText("전의 상속세 산출세액");
+      console.log("04B' 일0: 칸 보임=", !!el, "안내=", creditGroup().textContent?.match(/경과 구간.{0,60}/)?.[0]);
+      if (el) typeIn(el, "100000000");
+    });
+    brief("04B' §30 1차일 2021-06-00", o2);
+    const g = (giftDate: string) => ({ id: "g1", giftDate, isHeir: true, doneeId: "k1", giftAmount: 400_000_000, giftTaxPaid: 60_000_000, doneeRelation: "lineal_descendant" });
+    brief("04A 사전증여 2013-00-07 (10년 밖 연도)", await drive(seed({ priorGifts: [g("2013-00-07")] })));
+    brief("04A 대조 사전증여 2013-01-07", await drive(seed({ priorGifts: [g("2013-01-07")] })));
+    brief("04A 대조 사전증여 2013-02-30", await drive(seed({ priorGifts: [g("2013-02-30")] })));
+    brief("04C 상속개시일 2025-00-10", await drive(seed({ deathDate: "2025-00-10" })).catch((e) => ({ error: "THROW " + String(e).slice(0, 300), body: null, status: null, json: null, summary: "", screenText: "" })));
+  }, 120_000);
+
+  it("05 옛 경과연수", async () => {
+    const o = await drive(seed({ shortTermReinheritYears: "2", shortTermReinheritTaxPaid: "100,000,000" }), () => {
+      console.log("05 칩 pressed=", screen.getByRole("button", { name: /단기재상속공제 §30/ }).getAttribute("aria-pressed"), "산출세액 칸 보임=", within(creditGroup()).queryByLabelText("전의 상속세 산출세액") !== null, "화면에 100,000,000 보임=", /100,000,000/.test(document.body.textContent ?? ""), "경과연수 문구=", /경과 ?연수/.test(document.body.textContent ?? ""));
+    });
+    brief("05 legacy years=2·taxPaid=1억·날짜 없음 (엔진 band 2 → 90% = 90,000,000?)", o);
+    const o2 = await drive(seed({ shortTermReinheritYears: "2", shortTermReinheritTaxPaid: "100000000" }));
+    brief("05' 콤마 없는 저장형", o2);
+  }, T);
+
+  it("06 요약 문구", async () => {
+    for (const d of ["2016-03-10", "2017-03-10", "2018-03-10"]) {
+      const o = await drive(seed({ deathDate: d }));
+      console.log(`06 ${d} 요약=${o.summary.match(/신고세액공제[^·,]*/)?.[0]} 라디오 3% 문구=${/신고세액공제 3% 적용/.test(o.screenText)} computed=${o.json?.result?.computedTax} 69=${o.json?.result?.creditDetail?.filingCredit} err=${o.error}`);
+    }
+    const o = await drive(seed(), () => { chip(/외국납부세액공제 §29/); typeIn(within(creditGroup()).getByLabelText("외국에서 납부한 상속세액"), "70000000"); });
+    brief("06(나) 외국세액만", o);
+    const o3 = await drive(seed(), () => { chip(/단기재상속공제 §30/); setPriorDate("2022", "9", "1"); });
+    brief("06(다) 1차일만", o3);
+  }, 120_000);
+
+  it("07 결과 카드 전부재상속", async () => {
+    const o = await drive(seed(), () => { chip(/단기재상속공제 §30/); setPriorDate("2022", "9", "1"); typeIn(within(creditGroup()).getByLabelText("전의 상속세 산출세액"), "100000000"); });
+    const c = o.json?.result?.creditDetail;
+    console.log("07 detail=", JSON.stringify(c?.shortTermReinheritDetail ?? Object.keys(c ?? {})));
+    cleanup(); const { container } = render(<TaxCreditBreakdownCard credit={c} taxBeforeCredit={o.json.result.computedTax} />);
+    container.querySelectorAll("button").forEach((b) => fireEvent.click(b));
+    console.log("07 카드:", container.textContent?.slice(0, 2500));
+  }, T);
+});

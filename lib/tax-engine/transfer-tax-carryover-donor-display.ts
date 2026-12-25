@@ -11,6 +11,7 @@ import { TRANSFER } from "./legal-codes";
 import type { DonorBuiltPenaltyEcho } from "./types/transfer-carryover.types";
 import type { DonorBuiltEchoEntry } from "./gb-result-donor-built-echoes";
 import { sec164_9HousingLine, sec164_9Law } from "./transfer-tax-self-built-display";
+import { buildingSec164_9Method, buildingSec164_9Open } from "./transfer-tax-self-built-display";
 
 const won = (n: number): string => n.toLocaleString("ko-KR");
 const typeLabel = (e: DonorBuiltPenaltyEcho): string => (e.buildingType === "extension" ? "증축" : "신축");
@@ -45,7 +46,7 @@ const donorBuiltAppliedNoticeSec164_9 = (k: "expropriation" | "auction"): string
  * 계획서 docs/00-pm/donor-built-114-2-penalty-land-base.plan.md PR-2.
  */
 const donorBuiltAppliedBuildingNotice = (k: "expropriation" | "auction" | undefined): string =>
-  `증여자가 신축한 건물(토지와 함께 양도 · 기준시가 = 토지분 + 건물분)에 ${TRANSFER.BUILDING_PENALTY} 환산취득가액 가산세를 적용했습니다(증여자 신축일 기산, 증여자 기준 환산취득가액의 건물분 5% — 토지분 제외). 건물분은 기준시가를 토지 기준시가와 건물 기준시가의 비율로 나누어 구했${k ? `고, 양도 당시 기준시가는 ${sec164_9Law(k)}에 따른 금액을 같은 비율로 나누었` : ""}습니다. 증여자 신축분${k ? "·" : "과 "}토지와 함께 같은 날 취득한 건물에서 부수토지를 가산세 기준에서 빼는 것${k ? "·특례 적용 금액을 토지·건물로 나누는 것" : ""}에 대한 정면 해석례는 확인하지 못했습니다 — 확인 필요.`;
+  `증여자가 신축한 건물(토지와 함께 양도 · 기준시가 = 토지분 + 건물분)에 ${TRANSFER.BUILDING_PENALTY} 환산취득가액 가산세를 적용했습니다(증여자 신축일 기산, 증여자 기준 환산취득가액의 건물분 5% — 토지분 제외). 건물분은 기준시가를 토지 기준시가와 건물 기준시가의 비율로 나누어 구했${k ? `고, ${buildingSec164_9Method(k)}` : "습니다"}. 증여자 신축분${k ? "·" : "과 "}토지와 함께 같은 날 취득한 건물에서 부수토지를 가산세 기준에서 빼는 것${k ? `·${buildingSec164_9Open(k)}` : ""}에 대한 정면 해석례는 확인하지 못했습니다 — 확인 필요.`;
 
 /** 부담부증여 K-7(감정가액) 적용 고지 — 「적용했다 + 정면 해석례 미확보」(Q-5)의 감정가액판. */
 export const DONOR_BUILT_APPLIED_APPRAISAL_NOTICE =
@@ -112,7 +113,7 @@ export function donorBuiltPenaltyView(e: DonorBuiltPenaltyEcho | undefined): Don
     if (sp) lines.push(sec164_9HousingLine(e.housingSplit.transferHousing!, sp, building));
     lines.push(
       building
-        ? `건물분 기준시가는 증여자 취득 당시·양도 당시 기준시가${sp ? "(특례 적용 금액)" : ""}를 토지 기준시가(소득세법 §99①1호 가목)와 건물 기준시가(같은 호 나목)의 비율로 나눈 값입니다(합계가 토지분 + 건물분과 같으면 건물 기준시가 그대로) — 토지분은 가산세 대상에서 제외합니다 (시행령 §166⑥).`
+        ? `건물분 기준시가는 증여자 취득 당시·양도 당시 기준시가${sp ? (sp.landPerSqm ? "(양도 당시는 특례 적용 전 금액)" : "(특례 적용 금액)") : ""}를 토지 기준시가(소득세법 §99①1호 가목)와 건물 기준시가(같은 호 나목)의 비율로 나눈 값입니다(합계가 토지분 + 건물분과 같으면 건물 기준시가 그대로) — 토지분은 가산세 대상에서 제외합니다 (시행령 §166⑥).`
         : `건물분 기준시가는 주택공시가격${sp ? "(특례 적용 금액)" : ""}을 토지 기준시가와 건물 기준시가의 비율로 나눈 값입니다 — 토지분은 가산세 대상에서 제외합니다 (소득세법 §99①1호, 시행령 §166⑥).`,
     );
   } else if (f) {

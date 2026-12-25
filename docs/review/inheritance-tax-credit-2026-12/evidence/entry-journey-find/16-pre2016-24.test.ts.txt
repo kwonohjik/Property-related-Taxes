@@ -1,0 +1,15 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { mk, cash, run, line } from "./_h";
+const A: any = { id: "a", relation: "child", name: "가", birthDate: "1960-01-01" }, B: any = { id: "b", relation: "child", name: "나", birthDate: "1962-01-01" };
+it("§24 3호 단서(5억) — 2015.12.31./2016.1.1.", async () => {
+  for (const d of ["2015-12-31", "2016-01-01"]) for (const est of [100_000_000, 110_000_000]) {
+    const gift = (id: string): any => ({ giftDate: "2014-03-01", isHeir: true, beneficiaryType: "heir", doneeId: id, doneeRelation: "lineal_descendant", giftAmount: 200_000_000, giftTaxPaid: 20_000_000 });
+    const x = await run(mk({ deathDate: d, heirs: [A, B], items: [cash("e1", est)], gifts: [gift("a"), gift("b")] }));
+    console.log(d, est, line(x));
+  }
+});

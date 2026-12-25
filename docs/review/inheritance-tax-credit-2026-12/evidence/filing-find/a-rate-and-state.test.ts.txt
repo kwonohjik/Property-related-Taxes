@@ -1,0 +1,19 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { body, run, inv, child } from "./_h";
+it("율 경계 × 신고 상태", async () => {
+  for (const d of ["1997-01-01","2000-06-01","2016-12-31","2017-01-01","2017-12-31","2018-01-01","2018-12-31","2019-01-01","2026-12-25","2028-01-01"]) {
+    for (const s of ["on_time","late","none"] as const) {
+      const late = (() => { const y = Number(d.slice(0,4)); return `${y + 1}-10-10`; })();
+      const x = await run(body({ deathDate: d, status: s, heirs: [child("h1"), child("h2"), child("h3")], fp: s === "late" ? { lateFilingDate: late } : {} }));
+      if (x.status !== 200) { console.log(d, s, "BLOCK", x.v, JSON.stringify(x.json).slice(0,200)); continue; }
+      const c = x.r.creditDetail; const i = inv(x.r);
+      const base = x.r.computedTax + x.r.generationSkipSurcharge - c.giftTaxCredit;
+      console.log(d, s, "v=", x.v, "산출", x.r.computedTax, "율", c.filingCreditRate, "공제", c.filingCredit, "기대", s === "on_time" ? Math.floor(base * Math.round(c.filingCreditRate*100) / 100 + 0.5) : 0,
+        "결정", x.r.finalTax, "Σ15", i.sum15, "Σ14", i.sum14, "가산세", x.r.underreportPenalty);
+    }
+  }
+});
