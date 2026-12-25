@@ -41,7 +41,7 @@ export function buildMixedRateParts(args: {
   /** 미등기(§104①10호 70% 단일세율)는 보유기간으로 세율이 갈리지 않는다 — 주택분을 가르지 않는다 */
   isUnregistered: boolean;
 }): MixedUseRatePart[] | undefined {
-  const { housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart } = args;
+  const { housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart } = args;
   const { landRateYears, buildingRateYears } = args;
   const commercialLandIncome = commercialPart.landIncomeAmount;
   const commercialBuildingIncome = commercialPart.buildingIncomeAmount;
