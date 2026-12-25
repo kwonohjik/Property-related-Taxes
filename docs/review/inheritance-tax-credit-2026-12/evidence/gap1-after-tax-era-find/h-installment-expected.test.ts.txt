@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-schedule";
+const W = (n: number) => (n ?? 0).toLocaleString("en-US");
+const d = (s: string) => new Date(s);
+/** 2022-06-01 개시 · 결정세액 16,768,875,000 · 가업 260억(공제 200억) · 총상속 560억(46.4%) — 화면 probe d와 같은 값 */
+it("2022년 개시 가업분 — 앱 20년 대 당시 10년", () => {
+  const base = { finalTax: 16_768_875_000, eventDate: d("2022-06-01"), filingDeadline: d("2022-12-31"), requestedYears: 10, today: d("2026-12-25") };
+  for (const mode of ["straight20", "grace10"] as const) {
+    const a = calcInstallmentSchedule({ ...base, familyBusiness: { familyBusinessValue: 26e9, familyBusinessDeduction: 20e9, grossEstateValue: 56e9, mode } });
+    const fb = a.rows.filter((r) => r.segment === "family_business");
+    console.log("앱", mode, "가업 회차", fb.filter((r) => r.principal > 0).length, "첫 원금", W(fb.find((r) => r.principal > 0)!.principal), fb.find((r) => r.principal > 0)!.dueDate.toISOString().slice(0, 10), "마지막", fb.at(-1)!.dueDate.toISOString().slice(0, 10), "가업 원금", W(fb.reduce((s, r) => s + r.principal, 0)), "가업 가산금", W(fb.reduce((s, r) => s + r.surcharge, 0)), "총", W(a.grandTotal), "경고", a.notes.some((n) => n.includes("2023")));
+  }
+  const fbTax = Math.floor((16_768_875_000 * 6) / 36);
+  const e = calcInstallmentSchedule({ ...base, finalTax: fbTax });
+  console.log("당시 10년 균등(가업분", W(fbTax), ") 회차", e.rows.length, "회분", W(e.rows[1].principal), "마지막", e.rows.at(-1)!.dueDate.toISOString().slice(0, 10), "가산금", W(e.totalSurcharge));
+});
+it("2018.1.1. 전 개시 — 미지원 안내 문구", () => {
+  for (const [e, f] of [["2012-06-01", "2012-12-31"], ["2017-12-31", "2018-06-30"], ["2018-01-01", "2018-07-31"]]) {
+    const r = calcInstallmentSchedule({ finalTax: 1e9, eventDate: d(e), filingDeadline: d(f), requestedYears: 5, today: d("2026-12-25"), familyBusiness: { familyBusinessValue: 3e9, familyBusinessDeduction: 1e9, grossEstateValue: 8e9, mode: "straight20" } });
+    console.log(e, r.rows.length, r.unsupportedReason);
+  }
+});

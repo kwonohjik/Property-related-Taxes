@@ -1,0 +1,52 @@
+/** plumbing probe 공용 — 실제 InheritanceTaxForm을 렌더해 ④ body를 잡고 실제 Route(⑫⑭)로 넘긴다 */
+import { vi } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { INITIAL_FORM, type FormState } from "@/components/calc/inheritance/shared";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const CHILD: any = { id: "h1", relation: "child", name: "자녀", birthDate: "1980-01-01", residentNumber: "800101-1234567" };
+export const baseForm = (x: Partial<FormState> = {}): any => ({
+  ...INITIAL_FORM,
+  deathDate: "2024-06-01",
+  heirs: [CHILD],
+  estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 3_000_000_000 }],
+  ...x,
+});
+
+export interface Run { error: string | null; body: any; status: number | null; json: any; summary: string }
+
+/** 이력 「수정」 복원 경로로 폼을 채우고 5단계로 건너뛰어 「계산하기」 */
+export async function runForm(form: any, opts: { beforeCalc?: () => void | Promise<void> } = {}): Promise<Run> {
+  cleanup();
+  let body: any = null; let status: number | null = null; let json: any = null;
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: any) => {
+    body = JSON.parse(init.body);
+    const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: init.body }));
+    status = res.status; json = await res.json();
+    return { ok: res.ok, status: res.status, json: async () => json } as any;
+  }));
+  Element.prototype.scrollIntoView = (() => {}) as any;
+  sessionStorage.setItem("inheritanceTaxResumeInput", JSON.stringify(form));
+  render(<InheritanceTaxForm />);
+  fireEvent.click(screen.getByRole("button", { name: /^공제·세액공제 단계로 이동/ }));
+  await waitFor(() => screen.getByTestId("inheritance-review-summary"));
+  if (opts.beforeCalc) await opts.beforeCalc();
+  const summary = screen.getByTestId("inheritance-review-summary").textContent ?? "";
+  fireEvent.click(screen.getByRole("button", { name: "계산하기" }));
+  await waitFor(() => {
+    if (!screen.queryByTestId("inheritance-step-error") && !screen.queryByTestId("probe-result")) throw new Error("wait");
+  }, { timeout: 5000 });
+  const error = screen.queryByTestId("inheritance-step-error")?.textContent ?? null;
+  return { error, body, status, json, summary };
+}
+
+export const show = (label: string, r: Run) => {
+  const c = r.json?.result?.creditDetail;
+  console.log(`\n### ${label}\n  error=${r.error}\n  status=${r.status} final=${r.json?.result?.finalTax} computed=${r.json?.result?.computedTax}` +
+    ` 28=${c?.giftTaxCredit} sp=${c?.specialTreatmentCredit} 29=${c?.foreignTaxCredit} 30=${c?.shortTermReinheritCredit} 69=${c?.filingCredit}` +
+    `\n  creditInput=${JSON.stringify(r.body?.creditInput && { ...r.body.creditInput, priorGifts: r.body.creditInput.priorGifts?.length })}` +
+    `\n  warnings=${JSON.stringify(r.json?.result?.warnings)}\n  issues=${JSON.stringify(r.json?.issues)}\n  요약=${r.summary}`);
+};

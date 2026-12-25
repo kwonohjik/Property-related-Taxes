@@ -1,0 +1,96 @@
+/** 세 가지 이상 겹친 조합 — 독립 산식(유리수 BigInt) 대조. 세율·배부·§28 전단/후단·유증 면제·§29·§30·특례·§74·§69 */
+import { it } from "vitest";
+import { route, base, money, land, son, dau, gk, corp, dil, W } from "./_h";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+let seed = 20261225;
+const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+const tax = (b: number) => b <= 1e8 ? Math.floor(b * 0.1) : b <= 5e8 ? 1e7 + Math.floor((b - 1e8) / 5) : b <= 1e9 ? 9e7 + Math.floor((b - 5e8) * 3 / 10) : b <= 3e9 ? 2.4e8 + Math.floor((b - 1e9) * 2 / 5) : 1.04e9 + Math.floor((b - 3e9) / 2);
+const md = (a: number, b: number, c: number) => Number((BigInt(a) * BigInt(b)) / BigInt(c)); // floor(양수)
+const f = (a: number, b: number, c: number) => (a * b) / c;
+const corp2 = { ...corp, id: "co2", name: "㈜을" };
+
+it("격자 무작위 2,500건", async () => {
+  let n = 0, skipped = 0; const uniq = new Set<string>(); const cls: Record<string, { n: number; ex: string }> = {};
+  const hit = (k: string, ex: string) => { (cls[k] ??= { n: 0, ex }).n++; };
+  let maxGap = 0;
+  for (let i = 0; i < 2500; i++) {
+    const useG = rnd() < 0.6, useBeq = rnd() < 0.5, useC = rnd() < 0.55, useC2 = rnd() < 0.2, useDil = rnd() < 0.3, useSon = rnd() < 0.5, useSp = rnd() < 0.35, useF = rnd() < 0.55, useR = rnd() < 0.55, useH = rnd() < 0.25, filed = rnd() < 0.85;
+    const heirs: any[] = [son, dau]; if (useG) heirs.push(gk); if (useBeq || useC) heirs.push(corp); if (useC2) heirs.push(corp2); if (useDil) heirs.push(dil);
+    const M = 1e8;
+    const al: Record<string, number> = { s: pick([3, 8, 15, 30]) * M, d: pick([2, 6, 12]) * M }; if (useG) al.g = pick([1, 4, 10, 20]) * M; if (useBeq) al.co = pick([3, 10, 25]) * M;
+    const hv = useH ? pick([2, 5, 10]) * M : 0;
+    const items: any[] = [money("c", Object.values(al).reduce((a, b) => a + b, 0), al)];
+    if (useH) items.push(land("L", hv, { d: hv }, { culturalHeritageType: "designated" }));
+    const gifts: any[] = [];
+    const cg = pick([2, 5, 10]) * M, cg2 = pick([1, 4]) * M, dg = pick([2, 6]) * M, sg = pick([2, 5, 10]) * M, sp = pick([10, 20, 30]) * M;
+    const spTax = pick([1, 1.5, 5, 14]) * M; const sgTax = tax(sg - 5e7) ; const dgTax = tax(dg - 1e7);
+    if (useC) gifts.push({ giftDate: "2023-09-01", isHeir: false, beneficiaryType: "corporate", doneeId: "co", giftAmount: cg, giftTaxPaid: 0, corporateGiftComputedTax: tax(cg) });
+    if (useC2) gifts.push({ giftDate: "2022-09-01", isHeir: false, beneficiaryType: "corporate", doneeId: "co2", giftAmount: cg2, giftTaxPaid: 0, corporateGiftComputedTax: tax(cg2) });
+    if (useDil) gifts.push({ giftDate: "2023-09-01", isHeir: false, beneficiaryType: "legatee", doneeId: "il", doneeRelation: "other_relative", giftAmount: dg, giftTaxPaid: dgTax });
+    if (useSon) gifts.push({ giftDate: "2020-09-01", isHeir: true, doneeId: "s", giftAmount: sg, giftTaxPaid: sgTax });
+    if (useSp) gifts.push({ giftDate: "2015-03-02", isHeir: true, doneeId: "s", giftAmount: sp, giftTaxPaid: spTax, specialTreatmentType: "startup" });
+    const credit: any = {};
+    const fPaid = pick([1, 5, 30]) * M, fBase = pick([5, 15, 30]) * M, rPaid = pick([1, 4, 12, 40]) * M;
+    if (useF) { credit.foreignTaxPaid = fPaid; credit.foreignInheritanceTaxBase = fBase; }
+    if (useR) Object.assign(credit, { shortTermReinheritPriorDeathDate: "2025-10-01", shortTermReinheritTaxPaid: rPaid, shortTermReinheritAssets: [{ name: "x", priorValue: 1e9 }], shortTermReinheritPriorEstateValue: 1e9 });
+    const input = base({ death: "2026-05-01", heirs, items, gifts, credit, filed });
+    uniq.add(JSON.stringify(input));
+    const { v8, status, r } = await route(input);
+    if (v8 || !r) { skipped++; hit(`skip ${v8 ?? status}`, ""); continue; }
+    n++;
+    const c = r.creditDetail, ph = r.heirAllocationResult?.perHeir ?? {};
+    const TB = r.taxBase, TV = r.taxableEstateValue, T = tax(TB), S = r.generationSkipSurcharge;
+    const id = `#${i} g=${useG} 유증=${useBeq ? al.co : 0} C=${useC ? cg : 0}/${useC2 ? cg2 : 0} 사위=${useDil ? dg : 0} 아들증여=${useSon ? sg : 0} 특례=${useSp ? `${sp}/${spTax}` : 0} F=${useF ? `${fPaid}/${fBase}` : 0} R=${useR ? rPaid : 0} H=${hv} 신고=${filed} al=${JSON.stringify(al)}`;
+    if (T !== r.computedTax) { hit("산출세액 불일치", id); continue; }
+    if (TB <= 0) { hit("과표0", id); continue; }
+    if (TV <= 5e8) { hit("5억이하", id); continue; }
+    const gb = { co: useC ? cg : 0, co2: useC2 ? cg2 : 0, il: useDil ? dg - 1e7 : 0, sG: useSon ? sg - 5e7 : 0, sS: useSp ? sp - 5e8 : 0 };
+    const C = (useC ? Math.min(tax(cg), md(T, cg, TB)) : 0) + (useC2 ? Math.min(tax(cg2), md(T, cg2, TB)) : 0);
+    const Gn = useDil ? Math.min(dgTax, md(T, gb.il, TB)) : 0;
+    const dist = T - C - Gn, den = TB - gb.co - gb.co2 - gb.il;
+    const iN = TB - gb.co - gb.co2 - gb.il - gb.sG - gb.sS; const allG = gifts.reduce((s, g) => s + g.giftAmount, 0); const iD = TV - allG;
+    if (den <= 0 || iN <= 0 || iD <= 0) { hit("분모·분자 비양수", id); continue; }
+    const est: any = { s: al.s - 2.5e6, d: al.d + hv - 2.5e6, g: al.g ?? 0, co: al.co ?? 0 };
+    const sh = (h: string) => (h === "s" ? gb.sG + gb.sS : 0) + f(iN, est[h], iD);
+    const t11 = (h: string) => f(dist, sh(h), den);
+    const Mx = useBeq ? f(dist, f(iN, est.co, iD), den) : 0;
+    const lim = f(t11("s"), gb.sG, sh("s"));
+    const G = Gn + (useSon ? Math.min(sgTax, lim) : 0);
+    const spPaid = useSp ? spTax : 0;
+    // 엔진 규칙(현행 상한)
+    const eSp = Math.min(spPaid, Math.max(0, T + S - G));
+    const eF = useF ? Math.min(fPaid, md(T, fBase, TB), T + S - G - eSp) : 0;
+    const eR = useR ? Math.min(rPaid, Math.max(0, T - G - eSp - eF), T + S - G - eSp - eF) : 0;
+    const fin = (sp: number, F: number, R: number, H: number) => { const b = T + S - C - Mx - G - sp - F - R; const p = Math.max(0, b); const fc = filed ? Math.max(0, p - H) * 0.03 : 0; return Math.max(0, p - fc); };
+    const Hd = f(T, hv, TV);
+    const eFin = fin(eSp, eF, eR, Hd);
+    const cmp = (k: string, a: number, b: number) => { const g = Math.abs(a - b); if (g > 8) hit(`불일치 ${k}`, `${id} 엔진=${W(a)} 독립=${W(Math.round(b))}`); else maxGap = Math.max(maxGap, g); };
+    cmp("C", r.corporateExemption?.priorGiftCreditAmount ?? 0, C); cmp("M", (r.corporateExemption?.amount ?? 0) - (r.corporateExemption?.priorGiftCreditAmount ?? 0), Mx);
+    cmp("§28", c.giftTaxCredit, G); cmp("특례", c.specialTreatmentCredit, eSp); cmp("§29", c.foreignTaxCredit, eF); cmp("§30", c.shortTermReinheritCredit, eR); cmp("§74", r.culturalHeritageDeferredTax ?? 0, Hd); cmp("결정", r.finalTax, eFin);
+    // 등식
+    const pay = Object.values(ph).filter((p: any) => p.isTaxPayer !== false) as any[];
+    const s15 = pay.reduce((s, p) => s + p.finalTax, 0), s14 = pay.reduce((s, p) => s + p.filingCredit, 0);
+    if (s15 !== r.finalTax) hit("Σ⑮≠결정", `${id} Σ⑮=${W(s15)} 결정=${W(r.finalTax)}`);
+    if (s14 !== c.filingCredit) hit("Σ⑭≠§69", id);
+    const v = buildFilingForm9Data(r, heirs, "2026-05-01").values;
+    const notes = buildAllocationNotices(buildSummaryTable(r, heirs), r.finalTax).map((x) => x.key);
+    if (v["㉕"] - v["㉘"] !== r.finalTax) {
+      const who = [C > 0 ? "법인§28" : "", Mx > 0 ? "유증" : "", eSp > 0 ? "특례" : "", eF > 0 ? "§29" : "", eR > 0 ? "§30" : ""].filter(Boolean).join("+");
+      hit(`㉕−㉘≠결정 [${who}] 고지=${notes.includes("unallocated-remainder-note")}`, `${id} ㉕=${W(v["㉕"])} ㉘=${W(v["㉘"])} 결정=${W(r.finalTax)}`);
+    }
+    // 서일46014-10996 — 법 §28~§30 합계(특례 포함) ≤ 산출세액
+    if (C + G + eSp + eF + eR > T + 8) hit(`§28~§30 합 > 산출세액 [S=${S > 0} C=${C > 0}] 결정0=${r.finalTax === 0}`, `${id} 합=${W(Math.round(C + G + eSp + eF + eR))} T=${W(T)}`);
+    // 기대: 합계를 산출세액 안으로(할증 제외, 영리법인 §28 포함). 유증 면제는 (가) 빼지 않음 (나) 뺌
+    for (const [nm, mm] of [["면제 안 뺌", 0], ["면제 뺌", Mx]] as const) {
+      const cap = Math.max(0, T - C - mm);
+      const xSp = Math.min(spPaid, Math.max(0, cap - G)); const xF = useF ? Math.min(fPaid, md(T, fBase, TB), Math.max(0, cap - G - xSp)) : 0; const xR = useR ? Math.min(rPaid, Math.max(0, cap - G - xSp - xF)) : 0;
+      const x = fin(xSp, xF, xR, Hd);
+      if (Math.abs(x - r.finalTax) > 8) hit(`결정세액 차이 (${nm}) [C=${C > 0} M=${Mx > 0} 특례=${eSp > 0} §29=${eF > 0} §30=${eR > 0}]`, `${id} 엔진=${W(r.finalTax)} 기대=${W(Math.round(x))} 할증=${W(S)}`);
+    }
+  }
+  console.log(`서로 다른 입력 ${uniq.size} · 실행 ${n} · 건너뜀 ${skipped} · 일치 항목 최대 차 ${maxGap.toFixed(2)}원`);
+  for (const [k, x] of Object.entries(cls).sort()) console.log(`  ${k}: ${x.n}건\n      예: ${x.ex}`);
+}, 300000);

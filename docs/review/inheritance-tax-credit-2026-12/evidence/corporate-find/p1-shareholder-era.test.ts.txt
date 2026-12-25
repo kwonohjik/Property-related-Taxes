@@ -1,0 +1,17 @@
+import { it } from "vitest";
+import { GAP, corp, land, input, run, won, SH4 } from "./h";
+import { bequestCorporateExemptedPayable, inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
+// 토지 10억 전부 영리법인 유증 · 주주 갑/갑처/을/을처 각 20%
+it("P1 시기별 ⑪", () => {
+  for (const d of ["1999-06-01", "2005-06-01", "2013-12-31", "2014-01-01", "2014-02-20", "2014-02-21", "2015-12-31", "2020-06-01", "2025-12-31", "2026-01-01", "2026-02-26", "2026-02-27", "2026-06-01"]) {
+    const r = run(input(d, [GAP, corp("c1")], [land("e", 1_000_000_000, [{ heirId: "c1", amount: 1_000_000_000 }])]));
+    const b = r.corporateExemption?.perCorporateBreakdown?.[0];
+    console.log(d, "산출", won(r.computedTax), "면제", won(r.corporateExemption?.amount), "⑪", b?.shareholderPayments.map((p) => `${p.shareholderId}:${won(p.paymentAmount)}`).join(" "), "㊱", won(bequestCorporateExemptedPayable(r)), "㊶", won(inheritanceForm9TotalPayable(r)), "결정", won(r.finalTax), "warn", r.warnings?.filter((w) => /배우자|2014|2026|주주 범위/.test(w)).length);
+  }
+});
+it("P1b 가산세 기준 — 무신고 2020 · 2013", () => {
+  for (const d of ["2013-06-01", "2020-06-01", "2026-06-01"]) {
+    const r = run({ ...input(d, [GAP, corp("c1", SH4)], [land("e", 1_000_000_000, [{ heirId: "c1", amount: 1_000_000_000 }])]), creditInput: { isFiledOnTime: false }, filingPenalty: { filingStatus: "none" } } as never);
+    console.log(d, "결정", won(r.finalTax), "㊱", won(bequestCorporateExemptedPayable(r)), "가산세", won(r.underreportPenalty), "㊶", won(inheritanceForm9TotalPayable(r)));
+  }
+});

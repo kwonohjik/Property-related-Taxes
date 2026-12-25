@@ -1,0 +1,111 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { autoComputePriorGiftTaxInList as auto, autoComputeGiftTaxBase } from "@/lib/calc/prior-gift-auto-tax";
+import { candidateToPriorGifts, filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { C1, C2, UK, engine, giftRecord, inhBody, item, rate, route } from "./rh";
+
+const SP: any = { id: "sp", name: "박배", relation: "spouse", residentNumber: "5503032234567", birthDate: "1955-03-03" };
+const MIN: any = { id: "m1", name: "김막", relation: "child", residentNumber: "1005053234567", birthDate: "2010-05-05" };
+const row = (id: string, rel: string, d: string, v: number, extra: object = {}): any => ({ giftDate: d, isHeir: true, doneeId: id, beneficiaryType: "heir", doneeRelation: rel, giftAmount: v, giftTaxPaid: 0, priorGiftTaxSource: "auto", ...extra });
+const one = (id: string, rel: string, d: string, v: number, heirs: any[]) => auto([row(id, rel, d, v)], 0, heirs);
+
+it("C1 — 단건 자동값: 공제 연혁 경계 독립 대조", () => {
+  const H = [C1, SP, MIN];
+  const cases: [string, string, string, number, number, string][] = [
+    ["sp", "spouse", "2007-12-31", 7 * UK, rate(7 * UK - 3 * UK), "배우자 2007 3억"],
+    ["sp", "spouse", "2008-01-01", 7 * UK, rate(7 * UK - 6 * UK), "배우자 2008 6억"],
+    ["sp", "spouse", "2002-12-31", 7 * UK, rate(7 * UK - 5 * UK), "배우자 2002 5억"],
+    ["sp", "spouse", "2003-01-01", 7 * UK, rate(7 * UK - 3 * UK), "배우자 2003 3억"],
+    ["k1", "lineal_descendant", "2013-12-31", 2 * UK, rate(2 * UK - 30_000_000), "성년 자녀 2013 3천만"],
+    ["k1", "lineal_descendant", "2014-01-01", 2 * UK, rate(2 * UK - 50_000_000), "성년 자녀 2014 5천만"],
+    ["m1", "lineal_descendant", "2013-12-31", 1 * UK, rate(1 * UK - 15_000_000), "미성년 2013 1,500만"],
+    ["m1", "lineal_descendant", "2014-01-01", 1 * UK, rate(1 * UK - 20_000_000), "미성년 2014 2천만"],
+    ["m1", "lineal_descendant", "2028-05-04", 1 * UK, rate(1 * UK - 20_000_000), "만 18세 364일(2028-05-04) 미성년"],
+    ["m1", "lineal_descendant", "2029-05-05", 1 * UK, rate(1 * UK - 50_000_000), "만 19세 성년"],
+    ["k1", "lineal_descendant", "2020-01-01", 50_400_000, 0, "과세표준 40만 < 50만 최저한"],
+    ["k1", "lineal_descendant", "2020-01-01", 50_500_000, 50_000, "과세표준 50만"],
+  ];
+  for (const [id, rel, d, v, exp, label] of cases) { const got = one(id, rel, d, v, H); console.log(`[C1] ${got === exp ? "일치" : "불일치"} ${label} got ${got} exp ${exp}`); }
+});
+
+it("C2 — 3회차 합산 자동값 손계산 대조", () => {
+  // 성년 자녀: 2015-03-01 1억, 2018-03-01 2억, 2023-03-01 3억
+  const rows = [row("k1", "lineal_descendant", "2015-03-01", UK), row("k1", "lineal_descendant", "2018-03-01", 2 * UK), row("k1", "lineal_descendant", "2023-03-01", 3 * UK)];
+  rows.forEach((_, i) => { rows[i].giftTaxPaid = auto(rows, i, [C1]); });
+  const t1 = rate(0.5 * UK), t2 = rate(2.5 * UK) - t1, t3 = rate(5.5 * UK) - (t1 + t2);
+  console.log(`[C2a] got ${rows.map((r) => r.giftTaxPaid)} exp ${[t1, t2, t3]}`);
+  // 합산기간 이탈: 2010-01-10 2억, 2021-06-01 2억(2010분 10년 밖) → 2회차는 단독이나 §53 공제는? 2010 공제 3천만(당시) 사용 뒤 10년 경과 → 2021 5천만 전액
+  const r2 = [row("k1", "lineal_descendant", "2010-01-10", 2 * UK), row("k1", "lineal_descendant", "2021-06-01", 2 * UK)];
+  r2.forEach((_, i) => { r2[i].giftTaxPaid = auto(r2, i, [C1]); });
+  console.log(`[C2b] got ${r2.map((r) => r.giftTaxPaid)} exp ${[rate(2 * UK - 30_000_000), rate(2 * UK - 50_000_000)]}`);
+  // 앞 회차를 직접 고친 값(신고서 5,500,000)이면 뒤 회차 = 합산 − Min(입력, 한도)
+  const r3 = [row("k1", "lineal_descendant", "2019-01-10", UK, { giftTaxPaid: 5_500_000, priorGiftTaxSource: "manual" }), row("k1", "lineal_descendant", "2021-06-01", 2 * UK)];
+  const agg = rate(2.5 * UK); const lim = Math.floor((agg * 0.5) / 2.5);
+  console.log(`[C2c] got ${auto(r3, 1, [C1])} exp ${agg - Math.min(5_500_000, lim)} (한도 ${lim})`);
+});
+
+it("C3 — Σ상속인별 납부 = 결정세액, 음수 없음 (무작위 400건)", () => {
+  let seed = 20261225; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  let bad = 0, n = 0, blocked = 0; const samples: string[] = [];
+  for (let k = 0; k < 400; k++) {
+    const heirs = pick([[C1, C2], [SP, C1], [SP, C1, C2], [C1]]);
+    const death = pick(["2026-03-01", "2019-08-15", "2016-01-01", "2015-12-31", "2008-05-05"]);
+    const rows: any[] = [];
+    const cnt = 1 + Math.floor(rnd() * 3);
+    for (let j = 0; j < cnt; j++) {
+      const h = pick(heirs); const yrs = Math.floor(rnd() * 9) + 1;
+      const d = `${Number(death.slice(0, 4)) - yrs}-0${1 + Math.floor(rnd() * 9)}-1${Math.floor(rnd() * 9)}`;
+      const v = pick([0.3, 0.8, 1.5, 4, 9, 20]) * UK;
+      const g = row(h.id, h.relation === "spouse" ? "spouse" : "lineal_descendant", d, v);
+      if (rnd() < 0.3) { g.priorGiftTaxBaseInputMode = "manual"; g.giftTaxBase = Math.floor(v * pick([0, 0.4, 1])); }
+      if (rnd() < 0.15) g.giftTaxTimeBarred = true;
+      rows.push(g);
+    }
+    rows.map((_, i) => i).sort((a, b) => rows[a].giftDate.localeCompare(rows[b].giftDate) || a - b).forEach((i) => { rows[i].giftTaxPaid = rnd() < 0.2 ? Math.floor(rows[i].giftAmount * 0.3) : auto(rows, i, heirs); });
+    const body = inhBody(rows, { death, heirs, estate: pick([8, 25, 60]) * UK, filed: rnd() < 0.7 });
+    if (validateInheritanceTaxInput(body) !== null) { blocked++; continue; }
+    const r: any = calcInheritanceTax(body); n++;
+    const per = Object.values(r.heirAllocationResult?.perHeir ?? {}) as any[];
+    const sum = per.filter((p) => p.isTaxPayer).reduce((s, p) => s + p.finalTax, 0);
+    const neg = r.finalTax < 0 || r.creditDetail.giftTaxCredit < 0 || r.creditDetail.filingCredit < 0;
+    const reconcileWarn = (r.warnings ?? []).some((w: string) => /배부|합계/.test(w));
+    if ((per.length > 0 && sum !== r.finalTax) || neg) { bad++; if (samples.length < 4) samples.push(JSON.stringify({ death, heirs: heirs.map((h: any) => h.id), rows: rows.map((g) => [g.doneeId, g.giftDate, g.giftAmount, g.giftTaxBase, g.giftTaxPaid, g.giftTaxTimeBarred]), sum, final: r.finalTax, credit: r.creditDetail.giftTaxCredit, reconcileWarn, warn: (r.warnings ?? []).slice(0, 2) })); }
+  }
+  console.log(`[C3] 계산 ${n}건 차단 ${blocked}건 위반 ${bad}건`); samples.forEach((s) => console.log(`[C3] 위반 ${s}`));
+});
+
+it("C6 — 세대생략 증여 이력을 불러오면 할증 전 산출세액이 온다", () => {
+  const G: any = { id: "g1", name: "김손", relation: "legatee", residentNumber: "9505051234567", birthDate: "1995-05-05", isGenerationSkip: true };
+  const { record, result } = giftRecord("skip", { giftDate: "2022-02-02", donor: "grandparent", giftItems: [item(6 * UK)], isGenerationSkip: true }, calcGiftTax);
+  const c = filterInheritancePriorGiftCandidates([record], "2026-03-01", []);
+  const rows = c.candidates.flatMap((x) => candidateToPriorGifts(x, { forInheritance: true }));
+  console.log(`[C6] 이력 산출 ${result.computedTax} 할증 ${result.generationSkipSurcharge ?? result.additionalGenerationSkipSurcharge} 결정 ${result.finalTax} | 행 기납부 ${rows[0]?.giftTaxPaid} 과표 ${rows[0]?.giftTaxBase} | 독립(할증 전) ${rate(6 * UK - 0.5 * UK)} 경고 ${JSON.stringify(c.warnings)}`);
+  console.log(`[C6] 직접 입력 자동(관계 lineal_descendant) ${auto([row("g1", "lineal_descendant", "2022-02-02", 6 * UK)], 0, [G])}`);
+});
+
+it("C8 — 2000 전 증여 30억 초과: ⑧과 route(Zod)", async () => {
+  const H = { ...C1, birthDate: "1960-02-02", residentNumber: "6002021234567" };
+  for (const v of [30 * UK, 30 * UK + 1]) {
+    const rows = [row("k1", "lineal_descendant", "1999-06-01", v, { giftTaxPaid: 1 })];
+    const body = inhBody(rows, { death: "2003-03-01", estate: 80 * UK, heirs: [H] });
+    const p = await route(POST, body);
+    console.log(`[C8] 1999 증여 ${v} 사망 2003 → ⑧ ${String(validateInheritanceTaxInput(body)).slice(0, 40)} route ${p.status} ${String(p.err ?? p.final).slice(0, 160)}`);
+  }
+});
+
+it("C7 — 도출 과세표준(자동)과 자동 세액의 공제가 같은 값", () => {
+  for (const [d, v] of [["2012-06-01", 3 * UK], ["2016-06-01", 3 * UK]] as const) {
+    const base = autoComputeGiftTaxBase(v, "lineal_descendant", d);
+    const r: any = calcInheritanceTax(inhBody([row("k1", "lineal_descendant", d, v, { giftTaxPaid: one("k1", "lineal_descendant", d, v, [C1]) })], { death: "2021-01-05" }));
+    const eng = r.creditDetail?.giftTaxCreditBreakdown ?? r.priorGiftTaxBaseDerived ?? null;
+    console.log(`[C7] ${d} 화면 도출 과표 ${base} 세액 ${one("k1", "lineal_descendant", d, v, [C1])} = rate(base) ${rate(base)} | 엔진 공제 ${r.creditDetail.giftTaxCredit}`);
+  }
+});

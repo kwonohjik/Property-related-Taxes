@@ -1,0 +1,99 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { mk, go, kid, money, sums, BLANK } from "./rh";
+import { buildFilingPenaltyInput } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
+const L = (...a: unknown[]) => console.log(...a);
+const H = [kid("a"), kid("b")];
+
+it("F01 과소신고 공제 기준", async () => {
+  for (const [death, pct] of [["2023-06-20", 3], ["2016-06-20", 10], ["2017-08-08", 7]] as const) {
+    const filed = await go(mk({ death, items: [money("m", 1.8e9)], heirs: H }));
+    const dec = await go(mk({ death, items: [money("m", 2.5e9)], heirs: H, fp: { isUnderReported: true, originalFiledTax: String(filed.r.finalTax) } }));
+    const off = await go(mk({ death, items: [money("m", 2.5e9)], heirs: H }));
+    const expCredit = Math.floor(filed.r.computedTax * pct / 100 + 0.5);
+    const expFinal = dec.r.computedTax - expCredit;
+    const expPen = Math.floor((expFinal - filed.r.finalTax) / 10);
+    L("F01", death, "신고 산출", filed.r.computedTax, "신고세액", filed.r.finalTax, "| 결정 산출", dec.r.computedTax, "앱 공제", dec.r.creditDetail.filingCredit, "기대 공제", expCredit,
+      "앱 결정", dec.r.finalTax, "기대", expFinal, "앱 가산세", dec.r.underreportPenalty, "기대", expPen, "앱 총", dec.r.totalPayableWithPenalty, "기대 총", expFinal + expPen,
+      "| 토글 끔 결정", off.r.finalTax, "⑧", dec.v, "code", dec.code, "warn", JSON.stringify(dec.r.warnings), "Σ", JSON.stringify(sums(dec.r)));
+  }
+});
+
+it("F02 외국 주소 상속인", async () => {
+  const death = "2024-10-08";
+  L("F02 기한 resident", JSON.stringify(getInheritanceFilingDueDates(death, "resident")), "non_res", JSON.stringify(getInheritanceFilingDueDates(death, "non_resident")));
+  for (const d of ["2025-06-10", "2025-08-15", "2025-09-20", "2025-12-15", "2026-02-10"]) {
+    const a = await go(mk({ death, items: [money("m", 2.2e9)], heirs: H, st: "late", fp: { lateFilingDate: d } }));
+    const b = await go(mk({ death, items: [money("m", 2.2e9)], heirs: H, st: "late", fp: { lateFilingDate: d }, dec: "non_resident" }));
+    L("F02", d, "거주자경로 ⑧", a.v, a.code, "감면", a.r?.filingPenaltyDetail?.reductionRate, "가산세", a.r?.underreportPenalty, "결정", a.r?.finalTax,
+      "| 9개월(비거주 경로 참고) ⑧", b.v, b.code, "감면", b.r?.filingPenaltyDetail?.reductionRate);
+  }
+});
+
+it("F03 2015.7.1. 전 가산세 기준", async () => {
+  const g = (date: string) => [{ giftDate: date, giftAmount: 800_000_000, giftTaxPaid: 165_000_000, giftTaxBase: 750_000_000, isHeir: true, doneeId: "a", beneficiaryType: "heir", doneeName: "a" }];
+  for (const [death, gd] of [["2014-09-01", "2010-05-01"], ["2015-06-30", "2010-05-01"], ["2015-07-01", "2010-05-01"], ["2009-04-04", "2006-02-02"]] as const) {
+    const x = await go(mk({ death, items: [money("m", 1.8e9)], heirs: H, st: "none", gifts: g(gd) }));
+    if (x.code !== 200) { L("F03", death, x.code, x.v, JSON.stringify(x.j).slice(0, 300)); continue; }
+    const r = x.r;
+    L("F03", death, "⑧", x.v, "산출", r.computedTax, "할증", r.generationSkipSurcharge, "§28", r.creditDetail.giftTaxCredit, "결정", r.finalTax, "앱 base", r.filingPenaltyDetail?.penaltyBase, "앱 가산세", r.underreportPenalty,
+      "산출세액 기준 20%", Math.floor((r.computedTax + r.generationSkipSurcharge) * 0.2), "warn", JSON.stringify(r.warnings).slice(0, 400));
+  }
+});
+
+it("F04 stale paidOnTimeThenRevalued", async () => {
+  const fp = { applyLatePaymentPenalty: true, unpaidTax: "300000000", paymentDeadline: "2023-12-31", actualPaymentDate: "2024-07-01", paidOnTimeThenRevalued: true };
+  for (const st of ["none", "late", "on_time"] as const) {
+    const f = { ...fp, ...(st === "late" ? { lateFilingDate: "2024-07-01" } : {}) };
+    L("F04 payload", st, JSON.stringify(buildFilingPenaltyInput(st, { ...BLANK, ...f }, "2023-12-31")));
+    const t = await go(mk({ death: "2023-06-20", items: [money("m", 2.5e9)], heirs: H, st, fp: f }));
+    const fl = await go(mk({ death: "2023-06-20", items: [money("m", 2.5e9)], heirs: H, st, fp: { ...f, paidOnTimeThenRevalued: false } }));
+    L("F04", st, "⑧", t.v, t.code, "stale=true 납부지연", t.r.latePaymentPenalty, t.r.latePaymentPenaltyDetail?.exclusionApplied, "총", t.r.totalPayableWithPenalty, "| false 납부지연", fl.r.latePaymentPenalty, "일수", fl.r.latePaymentPenaltyDetail?.elapsedDays, "총", fl.r.totalPayableWithPenalty);
+  }
+});
+
+it("CLEAN", async () => {
+  // (a) 율 경계
+  for (const d of ["2016-12-31", "2017-01-01", "2017-12-31", "2018-01-01", "2018-12-31", "2019-01-01", "2026-12-31"]) {
+    const x = await go(mk({ death: d, items: [money("m", 2.7e9)], heirs: H }));
+    const c = x.r.creditDetail; const base = x.r.computedTax;
+    L("CA", d, "산출", base, "공제", c.filingCredit, "율", (c.filingCredit / base).toFixed(4), "Σ", JSON.stringify(sums(x.r)), "결정", x.r.finalTax);
+  }
+  // (b) late/none + 문화유산 유예 + §28 + 세대생략
+  const gift = [{ giftDate: "2021-02-02", giftAmount: 700_000_000, giftTaxPaid: 135_000_000, giftTaxBase: 650_000_000, isHeir: true, doneeId: "a", beneficiaryType: "heir", doneeName: "a" }];
+  const cases: [string, object][] = [
+    ["유예큼", { items: [money("x", 2e8, "a"), money("c", 6e9, "b", { culturalHeritageType: "designated" })] }],
+    ["유예+§28", { items: [money("x", 2e8, "a"), money("c", 6e9, "b", { culturalHeritageType: "designated" })], gifts: gift }],
+    ["유예만(전 재산 문화유산)+§28", { items: [money("c", 6e9, "b", { culturalHeritageType: "designated" })], gifts: gift }],
+    ["세대생략", { heirs: [kid("a"), kid("g", { isGenerationSkipBeneficiary: true })], items: [money("x", 1.5e9, "a"), money("y", 2.5e9, "g")] }],
+  ];
+  for (const [nm, o] of cases) for (const st of ["on_time", "late", "none"] as const) {
+    const x = await go(mk({ death: "2023-06-20", items: [], heirs: H, st, fp: st === "late" ? { lateFilingDate: "2024-03-03" } : {}, ...(o as object) } as never));
+    if (x.code !== 200) { L("CB", nm, st, x.code, x.v, JSON.stringify(x.j).slice(0, 200)); continue; }
+    const r = x.r, c = r.creditDetail, def = r.culturalHeritageDeferredTax ?? 0, s = sums(r);
+    const base = Math.max(0, r.computedTax + r.generationSkipSurcharge - c.giftTaxCredit - c.foreignTaxCredit - c.shortTermReinheritCredit - (st === "on_time" ? def : 0));
+    const raw = r.computedTax + r.generationSkipSurcharge - c.giftTaxCredit - (st === "on_time" ? def : 0);
+    const exp = st === "on_time" ? Math.floor(base * 3 / 100 + 0.5) : 0;
+    const expPen = st === "on_time" ? 0 : Math.floor(Math.max(0, r.finalTax - def) * 0.2);
+    L("CB", nm, st, "산출", r.computedTax, "할증", r.generationSkipSurcharge, "§28", c.giftTaxCredit, "유예", def, "raw기준", raw, "공제", c.filingCredit, "기대", exp, "결정", r.finalTax, "Σ15", s.s15, "Σ14", s.s14,
+      "gross", r.filingPenaltyDetail?.grossPenalty ?? 0, "기대", expPen, "감면", r.filingPenaltyDetail?.reductionRate, "분납기준", inheritancePayableBaseTax(r), "물납2억", inheritancePayableBaseTax(r, { paymentInKindRequested: 2e8 }),
+      c.filingCredit === exp && s.s15 === r.finalTax && s.s14 === c.filingCredit && (r.filingPenaltyDetail?.grossPenalty ?? 0) === expPen ? "OK" : "NG");
+  }
+  // (e) 일요일 기한: 2023-12-10 → 2024-06-30(일) → 07-01
+  L("CE 기한", JSON.stringify(getInheritanceFilingDueDates("2023-12-10", "resident")));
+  for (const d of ["2024-06-30", "2024-07-01", "2024-07-02", "2024-08-01", "2024-08-02", "2024-10-01", "2024-10-02", "2025-01-01", "2025-01-02"]) {
+    const x = await go(mk({ death: "2023-12-10", items: [money("m", 2.7e9)], heirs: H, st: "late", fp: { lateFilingDate: d } }));
+    L("CE", d, "⑧", x.v ? String(x.v).slice(0, 40) : null, x.code, "감면", x.r?.filingPenaltyDetail?.reductionRate);
+  }
+  // (f) 비거주자 9개월
+  L("CF 기한", JSON.stringify(getInheritanceFilingDueDates("2024-10-08", "non_resident")));
+  // (g) 빈칸 차단
+  const e1 = await go(mk({ death: "2023-06-20", items: [money("m", 2.7e9)], heirs: H, st: "late" }));
+  const e2 = await go(mk({ death: "2023-06-20", items: [money("m", 2.7e9)], heirs: H, fp: { isUnderReported: true } }));
+  L("CG late 빈 신고일", e1.v, e1.code, "| 과소 빈 당초세액", e2.v, e2.code);
+});

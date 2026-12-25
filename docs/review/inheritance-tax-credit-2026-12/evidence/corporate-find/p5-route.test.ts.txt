@@ -1,0 +1,59 @@
+import { it, vi } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { bequestCorporateExemptedPayable, inheritanceForm9TotalPayable, buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { GAP, corp, land, input, SH4, won, dump } from "./h";
+import type { InheritanceTaxInput, ShareholderInfo } from "@/lib/tax-engine/types/inheritance-gift.types";
+async function post(body: unknown) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: await res.json() };
+}
+async function both(tag: string, i: InheritanceTaxInput) {
+  const v = validateInheritanceTaxInput(i);
+  const r = await post(i);
+  const res = r.json.result;
+  console.log(tag, "⑧", v, "status", r.status, r.status === 200 ? `결정 ${won(res.finalTax)} ㊱ ${won(bequestCorporateExemptedPayable(res))} ㊶ ${won(inheritanceForm9TotalPayable(res))} 가산세 ${won(res.underreportPenalty)}` : JSON.stringify(r.json.issues ?? r.json).slice(0, 400));
+  return res;
+}
+const items = [land("e", 1_000_000_000, [{ heirId: "c1", amount: 1_000_000_000 }])];
+it("시기별 Route 경로", async () => {
+  for (const d of ["2005-06-01", "2013-06-01", "2020-06-01", "2025-12-31", "2026-06-01"]) await both(d, input(d, [GAP, corp("c1")], items));
+});
+it("무신고 가산세 Route 2013·2020", async () => {
+  for (const d of ["2013-06-01", "2020-06-01"]) await both("무신고 " + d, { ...input(d, [GAP, corp("c1")], items), creditInput: { isFiledOnTime: false }, filingPenalty: { filingStatus: "none" } } as never);
+});
+it("주주 검증 ⑧↔⑫", async () => {
+  const over: ShareholderInfo[] = SH4.map((s) => ({ ...s, shareRatio: 0.4 }));
+  await both("지분 합 160%", input("2026-06-01", [GAP, corp("c1", over)], items));
+  const noname: ShareholderInfo[] = [{ id: "x", relation: "heir_spouse", name: "", shareRatio: 0.4 }];
+  await both("성명 빈칸", input("2026-06-01", [GAP, corp("c1", noname)], items));
+  const sib = { id: "sib", relation: "sibling" as const, name: "동생", birthDate: "1965-01-01" };
+  const shSib: ShareholderInfo[] = [{ id: "x", relation: "heir", heirRef: "sib", name: "동생", shareRatio: 0.5 }];
+  const r = await both("후순위 형제 주주", input("2026-06-01", [GAP, sib, corp("c1", shSib)], items));
+  console.log("sib payer:", r?.heirAllocationResult?.perHeir?.sib?.isTaxPayer);
+  const dangling: ShareholderInfo[] = [{ id: "x", relation: "heir", heirRef: "deleted", name: "삭제된상속인", shareRatio: 0.5 }];
+  await both("삭제된 상속인 연결", input("2026-06-01", [GAP, corp("c1", dangling)], items));
+});
+it("비영리법인 사전증여만 Route", async () => {
+  const its = [land("e1", 2_000_000_000, [{ heirId: "gap", amount: 2_000_000_000 }])];
+  const g = { giftDate: "2023-01-01", giftAmount: 500_000_000, giftTaxPaid: 90_000_000, isHeir: false, beneficiaryType: "legatee" as const, doneeId: "np" };
+  const r = await both("비영리 사전증여만", input("2026-06-01", [GAP, corp("np", [], false)], its, [g as never]));
+  for (const id of ["gap", "np"]) console.log(id, won(r.heirAllocationResult.perHeir[id].finalTax), r.heirAllocationResult.perHeir[id].isTaxPayer);
+  // 세대생략 수유자 손자와 함께 — §27 분모
+  const gs = { id: "gs", relation: "legatee" as const, name: "손자", birthDate: "1995-01-01", isGenerationSkipBeneficiary: true };
+  const its2 = [land("e1", 1_000_000_000, [{ heirId: "gap", amount: 1_000_000_000 }]), land("e2", 1_000_000_000, [{ heirId: "gs", amount: 1_000_000_000 }])];
+  const r2 = await both("비영리 사전증여만+할증", input("2026-06-01", [GAP, gs, corp("np", [], false)], its2, [g as never]));
+  dump("비영리+할증", r2);
+  const other = { id: "np", relation: "other" as const, name: "△△재단", birthDate: "1970-01-01", isHeir: false };
+  const r3 = await both("비상속인 카드+할증(비교)", input("2026-06-01", [GAP, gs, other], its2, [{ ...g, giftTaxBase: 500_000_000 } as never]));
+  dump("비상속인 카드+할증", r3);
+  // 수동 행
+  const man = { giftDate: "2023-01-01", giftAmount: 500_000_000, giftTaxBase: 500_000_000, giftTaxPaid: 90_000_000, isHeir: false, beneficiaryType: "legatee" as const, manualDoneeName: "△△재단" };
+  const r4 = await both("수동 행+할증(비교)", input("2026-06-01", [GAP, gs], its2, [man as never]));
+  if (r4) dump("수동 행+할증", r4);
+});

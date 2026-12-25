@@ -1,0 +1,24 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { mk, cash, run, line, n } from "./_h";
+const minus = (d: string, y: number) => `${Number(d.slice(0, 4)) - y}${d.slice(4)}`;
+it("§28 후단 합 > 산출 → §29 음수 탐색 (외국 입력 없음)", async () => {
+  let found = 0;
+  for (const d of ["2001-01-01", "2005-06-01", "2015-12-31", "2016-01-01", "2026-03-10"])
+    for (const est of [1e8, 2e8, 3e8, 4e8, 6e8, 1e9])
+      for (const gift of [1e8, 2e8, 3e8, 5e8, 8e8])
+        for (const sp of [false, true])
+          for (const res of ["resident", "non_resident"]) {
+            const heirs: any[] = [{ id: "a", relation: "child", name: "가", birthDate: "1950-01-01" }, { id: "b", relation: "child", name: "나", birthDate: "1952-01-01" }];
+            if (sp) heirs.push({ id: "sp", relation: "spouse", name: "배", birthDate: "1930-01-01" });
+            const x = await run(mk({ deathDate: d, heirs, items: [cash("e1", est)], extra: { decedentType: res },
+              gifts: [{ giftDate: minus(d, 2), isHeir: true, beneficiaryType: "heir", doneeId: "a", doneeRelation: "lineal_descendant", giftAmount: gift, giftTaxPaid: Math.floor(gift * 0.2) } as any] }));
+            const c = x.r?.creditDetail;
+            if (c && c.foreignTaxCredit < 0) { found++; if (found <= 6) { console.log(d, "재산", n(est), "증여", n(gift), "배우자", sp, res, line(x)); for (const p of Object.values(x.r!.heirAllocationResult!.perHeir)) console.log(`    ${p.heirId} ⑥=${n(p.taxBaseShare)} ⑪=${n(p.computedTaxShare)} ⑫=${n(p.priorGiftCredit)} ⑮=${n(p.finalTax)}`); console.log("   W:", JSON.stringify(x.r!.warnings)); } }
+          }
+  console.log("음수 §29 건수", found);
+});

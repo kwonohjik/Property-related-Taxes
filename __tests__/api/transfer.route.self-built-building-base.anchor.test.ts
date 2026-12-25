@@ -146,12 +146,33 @@ describe("B 단건 — 폼 → ⑧ → ④ → route", () => {
     expect(text.split("확인 필요").length - 1).toBe(1);
   });
 
-  it("B16 환산 × 영 §164⑨1호 공익수용 건물 — 범위 밖 그대로(㎡당 단가 트랙 분모 · 확인 필요): 본문 selfBuiltHousing 없음 · echo 없음 · 200", async () => {
-    const r = await calc(sbForm({ ...BUILDING, transferCause: "public_expropriation", compensationPerSqm: "2000000", compensationBasisStdPrice: "2200000" } as Partial<AssetForm>));
-    expect(r.issues).toEqual([]);
-    expect(r.body).not.toHaveProperty("selfBuiltHousing");
-    expect(r.status, JSON.stringify(r.json)).toBe(200);
-    expect(r.result).not.toHaveProperty("selfBuiltHousingPenalty");
+  // V-16 Q-2 a(계획서 building-164-9-no1-denominator §4.2): 1호는 토지분만 낮춘다 → 양도 당시 건물분 1.6억 그대로, 기준액은 일반 양도(B1)와 같다.
+  //   종전: 범위 밖 — 자산 전체 800,000,000 / 40,000,000(차액 있음) · 비례 안분이면 166,666,666.
+  it("B16 환산 × 영 §164⑨1호 공익수용(차액 있음 · 없음): 건물분 150,000,000 / 7,500,000 · totalTax 201,654,141 · 220,544,808(= B1)", async () => {
+    const run = (comp: string, basis: string) =>
+      calc(sbForm({ ...BUILDING, transferCause: "public_expropriation", compensationPerSqm: comp, compensationBasisStdPrice: basis } as Partial<AssetForm>));
+    const [a, b] = [await run("2000000", "2200000"), await run("9000000", "2400000")];
+    for (const r of [a, b]) {
+      expect(r.issues).toEqual([]);
+      expect(r.body.selfBuiltHousing).toMatchObject({ landStdPriceAtTransfer: 240_000_000, buildingStdPriceAtTransfer: 160_000_000 });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+    }
+    expect(pick(a)).toEqual([150_000_000, 7_500_000, 175_821_947, 201_654_141]);
+    expect(pick(b)).toEqual([150_000_000, 7_500_000, 192_995_280, 220_544_808]);
+    const echo = a.result?.selfBuiltHousingPenalty as unknown as SelfBuiltHousingPenaltyEcho;
+    expect(echo.housingSplit).toMatchObject({
+      transferHousing: 360_000_000, transferLand: 200_000_000, transferBuilding: 160_000_000,
+      sec164_9: { kind: "expropriation", standardHousing: 400_000_000, landPerSqm: { standard: 2_400_000, compensation: 2_000_000, basis: 2_200_000, chosen: 2_000_000 } },
+    });
+    const view = selfBuiltPenaltyView(echo)!;
+    const text = [view.title, ...view.formulaLines, view.notice].join("\n");
+    expect(view.formulaLines).toContain(
+      "양도 당시 기준시가의 토지분은 소득세법 시행령 §164⑨ 1호 공익수용 특례에 따라 ㎡당 개별공시지가 2,400,000·보상가액 2,000,000·보상산정 기초 기준시가 2,200,000 중 가장 작은 2,000,000을 적용한 금액입니다 — 건물분은 줄이지 않습니다.",
+    );
+    expect(view.formulaLines).toContain("양도 당시 기준시가 360,000,000 = 토지분 200,000,000 + 건물분 160,000,000");
+    expect(view.notice).toContain("토지분만 정하고 건물분은 줄이지 않았습니다");
+    expect(text).not.toContain("주택");
+    expect(text.split("확인 필요").length - 1).toBe(1);
   });
 });
 
@@ -196,12 +217,12 @@ describe("B5b 함께 양도 두 번째 자산 × 영 §164⑨ (리뷰 후속 §1
     expect(p[1]).toMatchObject({ penaltyBase: 42_857_142, penaltyTax: 2_142_857 });
     expect(p[1]).toHaveProperty("selfBuiltHousingPenalty");
   });
-  it("1호 공익수용: 컴패니언 본문 selfBuiltHousing 없음 · 200 · echo 없음(범위 밖 그대로)", async () => {
+  it("1호 공익수용: 컴패니언 본문 selfBuiltHousing 있음 · 그 자산 30,000,000 / 1,500,000 = 일반 양도(B5)와 같음 (V-16 Q-2 a · 종전 자산 전체 기준)", async () => {
     const r = await calc(bundledForm({ ...over, transferCause: "public_expropriation", compensationPerSqm: "5000000", compensationBasisStdPrice: "5500000" } as Partial<AssetForm>));
     expect(r.issues).toEqual([]);
-    expect((r.body.companionAssets as Array<Record<string, unknown>>)[0]).not.toHaveProperty("selfBuiltHousing");
+    expect((r.body.companionAssets as Array<Record<string, unknown>>)[0]).toHaveProperty("selfBuiltHousing");
     expect(r.status, JSON.stringify(r.json)).toBe(200);
-    expect(bundledProps(r.json)[1]).not.toHaveProperty("selfBuiltHousingPenalty");
+    expect(bundledProps(r.json)[1]).toMatchObject({ penaltyBase: 30_000_000, penaltyTax: 1_500_000 });
   });
 });
 
@@ -268,10 +289,10 @@ describe("B9·B10 직접 API — 건물", () => {
     expect(off.status, JSON.stringify(off.error)).toBe(200);
     expect(off.data?.result).not.toHaveProperty("selfBuiltHousingPenalty");
   });
-  it("B14b 환산 × 영 §164⑨1호 공익수용 건물 + selfBuiltHousing → 400(엔진 「§164⑨ 1호」 사유 — 범위 밖 그대로)", async () => {
-    const on = await post({ ...SINGLE, transferCause: "public_expropriation", compensationPerSqm: 2_000_000, compensationBasisStdPrice: 2_200_000, selfBuiltHousing: SB });
-    expect(on.status).toBe(400);
-    expect(JSON.stringify(on.error)).toContain("§164⑨ 1호");
+  it("B14b 환산 × 영 §164⑨1호 공익수용 건물 + selfBuiltHousing → 200 · 150,000,000 / 7,500,000 (V-16 Q-2 a · 종전 400)", async () => {
+    const on = await post({ ...SINGLE, transferCause: "public_expropriation", standardPricePerSqmAtTransfer: 2_400_000, transferArea: 100, compensationPerSqm: 2_000_000, compensationBasisStdPrice: 2_200_000, selfBuiltHousing: SB });
+    expect(on.status, JSON.stringify(on.error)).toBe(200);
+    expect(on.data?.result).toMatchObject({ penaltyBase: 150_000_000, penaltyTax: 7_500_000 });
   });
   it("B11 다건(연간 합산) 같은 자산 → 150,000,000 / 7,500,000 (종전 400)", async () => {
     const r = await post({ taxYear: 2026, annualBasicDeductionUsed: 0, properties: [{ propertyId: "a1", propertyLabel: "a1", ...SINGLE, selfBuiltHousing: SB }] }, MULTI, "http://localhost/api/calc/transfer/multi");

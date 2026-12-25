@@ -1,0 +1,94 @@
+import { it } from "vitest";
+import { body, child, corpCard, plot, corpGift, route, show, w, p36, type Any } from "./rh";
+// 결정적 난수
+let seed = 20261225;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+const pick = (lo: number, hi: number, step = 10_000_000) => lo + Math.floor(rnd() * ((hi - lo) / step + 1)) * step;
+const brackets = (b: number) => (b <= 1e8 ? b * 0.1 : b <= 5e8 ? b * 0.2 - 1e7 : b <= 1e9 ? b * 0.3 - 6e7 : b <= 3e9 ? b * 0.4 - 1.6e8 : b * 0.5 - 4.6e8);
+const fl = (n: bigint, d: bigint) => Number(n / d);
+
+it("C1 유증만 받은 영리법인 ↔ 자연인 수유자(친족 아님): 상속인 ⑪·⑮ 동일 (배우자+자녀 2·채무·장례비)", async () => {
+  let diff = 0, n = 0, bad: string[] = [];
+  for (let i = 0; i < 120; i++) {
+    const sp = { id: "s", relation: "spouse", name: "배우자", birthDate: "1955-01-01" };
+    const a = pick(200_000_000, 2_500_000_000), b = pick(100_000_000, 1_500_000_000), c = pick(0, 1_000_000_000), z = pick(100_000_000, 1_800_000_000);
+    const items = [plot("A", a, [["s", a]]), plot("B", b, [["k1", b]]), ...(c ? [plot("C", c, [["k2", c]])] : []), plot("Z", z, [["z", z]])];
+    const over = { debts: pick(0, 300_000_000), funeralExpense: pick(0, 15_000_000, 1_000_000) };
+    const death = ["2018-05-05", "2021-07-07", "2026-08-01"][i % 3];
+    const x = await route(body(death, [sp, child("k1"), child("k2"), corpCard("z")], items, [], over));
+    const y = await route(body(death, [sp, child("k1"), child("k2"), { id: "z", relation: "legatee", name: "지인", birthDate: "1975-01-01", legateeKinship: "none" }], items, [], over));
+    if (x.status !== 200 || y.status !== 200) { bad.push(`${i}: ${x.status}/${y.status} ${JSON.stringify(x.status !== 200 ? x.json : y.json).slice(0, 200)}`); continue; }
+    n++;
+    const ax = x.r.heirAllocationResult?.perHeir, ay = y.r.heirAllocationResult?.perHeir;
+    let d = x.r.computedTax !== y.r.computedTax;
+    for (const id of ["s", "k1", "k2"]) if (ax?.[id]?.computedTaxShare !== ay?.[id]?.computedTaxShare || ax?.[id]?.finalTax !== ay?.[id]?.finalTax) d = true;
+    // 면제 = 자연인 수유자 ⑪, 결정세액 차 = 수유자 ⑮
+    if ((ax?.z?.corporateBequestExemption ?? 0) !== (ay?.z?.computedTaxShare ?? 0)) d = true;
+    if (x.r.finalTax !== y.r.finalTax - (ay?.z?.finalTax ?? 0)) d = true;
+    if (x.r.finalTax < 0) d = true;
+    if (d) { diff++; if (diff <= 3) { show(`C1 차이 #${i} 법인`, x); show(`C1 차이 #${i} 수유자`, y); } }
+  }
+  console.log(`C1: 유효 ${n} · 차이 ${diff} · 차단 ${bad.length} ${bad.slice(0, 2).join(" | ")}`);
+});
+
+it("C2 증여만 받은 영리법인 §28: 법인별 Min 합 · 만료 · 손계산 + 무작위", async () => {
+  // 손계산: 갑 토지 30억. 법인 y1 증여 1억(산출세액 상당 8천만 — 한도에 걸리도록), y2 증여 4억(1천만), y2 만료 증여 2억(3천만).
+  // 과세가액 = 30억 + 7억 − 500만 = 3,695,000,000 · 일괄 5억(한도 29.95억) → 과표 3,195,000,000 · 산출 = 3,195,000,000×50% − 4.6억 = 1,137,500,000
+  // y1 한도 = floor(1,137,500,000×1억/3,195,000,000) = 35,602,503 → Min(8천만) = 35,602,503
+  // y2 한도 = floor(1,137,500,000×6억/3,195,000,000) = 213,615,023 → Min(1천만) = 10,000,000 (만료 3천만 제외, 분자에는 2억 포함)
+  const g = [corpGift("y1", "2023-03-03", 100_000_000, 80_000_000), corpGift("y2", "2023-03-03", 400_000_000, 10_000_000), corpGift("y2", "2022-09-09", 200_000_000, 30_000_000, { giftTaxTimeBarred: true })];
+  const x = await route(body("2026-08-01", [child("k"), corpCard("y1"), corpCard("y2")], [plot("A", 3_000_000_000, [["k", 3_000_000_000]])], g));
+  show("C2 손계산", x);
+  console.log(`C2 기대: 산출 1,137,500,000 · y1 ${w(fl(1_137_500_000n * 100_000_000n, 3_195_000_000n))} · y2 10,000,000 · 합 ${w(fl(1_137_500_000n * 100_000_000n, 3_195_000_000n) + 10_000_000)} · by=${JSON.stringify(x.r?.corporateExemption?.priorGiftCreditByCorporate)}`);
+  let n = 0, mis = 0;
+  for (let i = 0; i < 150; i++) {
+    const death = ["2016-03-03", "2019-10-10", "2026-08-01"][i % 3];
+    const yr = Number(death.slice(0, 4));
+    const a = pick(300_000_000, 4_000_000_000);
+    const gs: Any[] = []; const per: Record<string, { base: bigint; tax: number }> = { y1: { base: 0n, tax: 0 }, y2: { base: 0n, tax: 0 } };
+    for (const id of ["y1", "y2"]) for (let j = 0; j < 2; j++) if (rnd() < 0.7) {
+      const amt = pick(50_000_000, 900_000_000), tax = pick(0, 300_000_000, 1_000_000), barred = rnd() < 0.2;
+      gs.push(corpGift(id, `${yr - 1 - j}-06-15`, amt, tax, barred ? { giftTaxTimeBarred: true } : {}));
+      per[id].base += BigInt(amt); if (!barred) per[id].tax += tax;
+    }
+    const x2 = await route(body(death, [child("k"), corpCard("y1"), corpCard("y2")], [plot("A", a, [["k", a]])], gs));
+    if (x2.status !== 200) continue;
+    n++;
+    const r = x2.r;
+    const excluded = r.taxableEstateValue <= 500_000_000; // 2016~ 만 표본
+    let exp = 0;
+    if (!excluded && r.taxBase > 0) for (const id of ["y1", "y2"]) if (per[id].tax > 0) exp += Math.min(per[id].tax, fl(BigInt(r.computedTax) * per[id].base, BigInt(r.taxBase)));
+    const act = r.corporateExemption?.priorGiftCreditAmount ?? 0;
+    const tot = r.corporateExemption?.amount ?? 0;
+    const c = r.creditDetail;
+    const idOk = r.finalTax === Math.max(0, r.computedTax + (r.generationSkipSurcharge ?? 0) - tot - c.totalCredit) && r.finalTax >= 0;
+    const baseOk = !c.filingCreditBase || c.filingCreditBase === r.computedTax - tot - (c.giftTaxCredit ?? 0);
+    if (act !== exp || tot !== act || !idOk || !baseOk) { mis++; if (mis <= 3) { show(`C2 불일치 #${i} 기대 ${w(exp)}`, x2); } }
+  }
+  console.log(`C2 무작위: 유효 ${n} · 불일치 ${mis}`);
+});
+
+it("C3 5년 경계(윤일 포함) · 5억 경계", async () => {
+  const one = async (death: string, gd: string) => {
+    const x = await route(body(death, [child("k")].concat([corpCard("y")] as never), [plot("A", 2_000_000_000, [["k", 2_000_000_000]])], [corpGift("y", gd, 300_000_000, 40_000_000)]));
+    console.log(`개시 ${death} 증여 ${gd}: 과세가액 ${w(x.r?.taxableEstateValue)} 공제 ${w(x.r?.corporateExemption?.priorGiftCreditAmount)}`);
+  };
+  await one("2026-08-01", "2021-07-31"); await one("2026-08-01", "2021-08-01"); await one("2026-08-01", "2021-08-02");
+  await one("2024-02-29", "2019-02-28"); await one("2024-02-29", "2019-03-01"); await one("2029-02-28", "2024-02-28"); await one("2029-02-28", "2024-02-29"); await one("2029-03-01", "2024-02-29");
+  // 5억 경계: 수유자(친족 아님) 유증 X + 영리법인 증여 2억 → 과세가액 = X + 2억 − 500만
+  const leg = { id: "f", relation: "legatee", name: "지인", birthDate: "1975-01-01", legateeKinship: "none" };
+  for (const [death, v] of [["2015-12-31", 305_000_000], ["2016-01-01", 305_000_000], ["2016-01-01", 305_000_001], ["2026-08-01", 305_000_000], ["2026-08-01", 305_000_001]] as const) {
+    const x = await route(body(death, [child("k"), leg, corpCard("y")], [plot("B", v, [["f", v]])], [corpGift("y", `${Number(death.slice(0, 4)) - 2}-05-05`, 200_000_000, 30_000_000)]));
+    console.log(`5억 경계 개시 ${death} 과세가액 ${w(x.r?.taxableEstateValue)} 과표 ${w(x.r?.taxBase)} 산출 ${w(x.r?.computedTax)} 영리법인 공제 ${w(x.r?.corporateExemption?.priorGiftCreditAmount)} 결정 ${w(x.r?.finalTax)}`);
+  }
+});
+
+it("C4 자연인 카드 0명 · 법인 2곳 유증 · 음수 가드", async () => {
+  const sh = (ref: string) => [{ id: "s" + ref, relation: "lineal_descendant_of_heir", name: "손", shareRatio: 0.5 }];
+  const x = await route(body("2026-08-01", [corpCard("z1", sh("1")), corpCard("z2", sh("2"))], [plot("A", 700_000_000, [["z1", 700_000_000]]), plot("B", 1_300_000_000, [["z2", 1_300_000_000]])]));
+  show("C4 법인만", x);
+  // 음수 가드: 자녀 40억 + 법인 유증 1억 … ⑤ vs ④×10% 비교는 출력으로
+  const y = await route(body("2026-08-01", [child("k"), corpCard("z", [{ id: "s", relation: "heir", heirRef: "k", name: "갑", shareRatio: 1 }])], [plot("A", 300_000_000, [["k", 300_000_000]]), plot("B", 100_000_000, [["z", 100_000_000]])]));
+  show("C4 음수 가드", y);
+  console.log("㊱", w(p36(y.r)));
+});

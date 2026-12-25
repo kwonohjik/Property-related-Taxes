@@ -1,0 +1,36 @@
+import { it, vi, expect } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, refresh: () => {} }), usePathname: () => "/calc/inheritance-tax", useSearchParams: () => new URLSearchParams() }));
+import { mkForm, calcFrom, seedForm, latestRecord, seedFromRecord, clearHistory } from "./_dom";
+const A: any = { id: "heir-1760000000001", relation: "child", name: "가", birthDate: "1970-01-01", residentNumber: "700101-1234567" };
+const B: any = { id: "heir-1760000000002", relation: "child", name: "나", birthDate: "1972-01-01", residentNumber: "720101-1234567" };
+const IN: any = { id: "heir-1760000000003", relation: "other", name: "며느리", isHeir: false, birthDate: "1975-01-01", residentNumber: "750101-2234567" };
+const C: any = { id: "heir-1760000000004", relation: "corporate", name: "법인", isHeir: false, isForProfit: true, businessNumber: "123-45-67890" };
+const gifts: any[] = [
+  { giftDate: "2021-05-01", isHeir: true, beneficiaryType: "heir", doneeId: A.id, doneeRelation: "lineal_descendant", giftAmount: 800_000_000, giftTaxPaid: 165_000_000, priorGiftTaxSource: "auto" },
+  { giftDate: "2023-05-01", isHeir: false, beneficiaryType: "legatee", doneeId: IN.id, doneeRelation: "other_relative", giftAmount: 200_000_000, giftTaxPaid: 28_000_000, priorGiftTaxSource: "auto" },
+  { giftDate: "2023-06-01", isHeir: false, beneficiaryType: "corporate", doneeId: C.id, doneeRelation: "none", giftAmount: 700_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 150_000_000, priorGiftTaxSource: "auto" },
+];
+const base = (deathDate: string) => mkForm({
+  deathDate, decedentName: "문", decedentResidentNumber: "400101-1234567", heirs: [A, B, IN, C],
+  estateItems: [{ id: "prop-1760000000005", category: "cash", name: "현금", marketValue: 5_000_000_000 }],
+  priorGifts: gifts, foreignTaxPaid: "300,000,000", foreignInheritanceTaxBase: "400,000,000",
+  shortTermReinheritPriorDeathDate: "2022-01-01", shortTermReinheritTaxPaid: "200,000,000", shortTermReinheritPriorEstateValue: "4,000,000,000",
+  shortTermReinheritAssets: [{ name: "토지", value: "1,000,000,000" }],
+  deductionChecklistOverrides: { foreignTax: true, shortTermReinherit: true },
+});
+const pick = (r: any) => r && ({ CT: r.computedTax, corp: r.corporateExemption?.amount, g28: r.creditDetail.giftTaxCredit, f29: r.creditDetail.foreignTaxCredit, s30: r.creditDetail.shortTermReinheritCredit, f69: r.creditDetail.filingCredit, FT: r.finalTax });
+it("계산 → 자동 저장 → 수정 → 재계산", async () => {
+  await clearHistory();
+  const c1 = await calcFrom(seedForm(base("2026-03-10")));
+  console.log("1차", c1.error, c1.status, JSON.stringify(c1.json?.issues), JSON.stringify(pick(c1.json?.result)));
+  const rec = await latestRecord();
+  console.log("이력", rec.title, JSON.stringify(pick((rec.resultData as any))));
+  const c2 = await calcFrom(seedFromRecord(rec));
+  console.log("2차", c2.error, c2.status, JSON.stringify(pick(c2.json?.result)));
+  console.log("body 동일:", JSON.stringify(c1.body) === JSON.stringify(c2.body), "result 동일:", JSON.stringify(c1.json) === JSON.stringify(c2.json));
+}, 60000);

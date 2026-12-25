@@ -1,0 +1,26 @@
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/inheritance/route";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+
+export const W = (v: number | undefined) => (v === undefined ? "∅" : v.toLocaleString("en-US"));
+export async function go(tag: string, input: any) {
+  const v8 = validateInheritanceTaxInput(input);
+  const res = await POST(new NextRequest("http://localhost/api/calc/inheritance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  const j = await res.json();
+  if (res.status !== 200) { console.log(`[${tag}] ⑧=${v8} status=${res.status} ${JSON.stringify(j).slice(0, 500)}`); return { v8, status: res.status, r: undefined as any }; }
+  const r = j.result; const c = r.creditDetail ?? {};
+  const per = Object.values(r.heirAllocationResult?.perHeir ?? {}) as any[];
+  const payers = per.filter((p) => p.isTaxPayer !== false);
+  console.log(`[${tag}] ⑧=${v8 ?? "통과"} 과세가액=${W(r.taxableEstateValue)} 공제=${W(r.totalDeduction)} 과표=${W(r.taxBase)} 산출=${W(r.computedTax)} 할증=${W(r.generationSkipSurcharge)} 법인=${W(r.corporateExemption?.amount)}(사전 ${W(r.corporateExemption?.priorGiftCreditAmount)}) §28=${W(c.giftTaxCredit)} 특례=${W(c.specialTreatmentCredit)} §29=${W(c.foreignTaxCredit)} §30=${W(c.shortTermReinheritCredit)}(한도 ${W(c.shortTermReinheritDetail?.limit)}) §69=${W(c.filingCredit)} 결정=${W(r.finalTax)} 배부표=${r.heirAllocationResult ? `있음 Σ⑮=${W(payers.reduce((s, p) => s + p.finalTax, 0))} Σ⑭=${W(payers.reduce((s, p) => s + p.filingCredit, 0))}` : "없음"} 경고${(r.warnings ?? []).length}건`);
+  return { v8, status: 200, r };
+}
+export function base(o: { death: string; heirs: any[]; items: any[]; gifts?: any[]; credit?: any; resident?: boolean; ded?: any; extra?: any }) {
+  const gifts = o.gifts ?? [];
+  return {
+    decedentType: o.resident === false ? "non_resident" : "resident", deathDate: o.death, estateItems: o.items,
+    funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: gifts, heirs: o.heirs,
+    deductionInput: { heirs: o.heirs, deathDate: o.death, ...(o.ded ?? {}) },
+    creditInput: { priorGifts: gifts, isFiledOnTime: true, ...(o.credit ?? {}) }, ...(o.extra ?? {}),
+  };
+}
+export const money = (id: string, v: number, alloc?: Record<string, number>) => ({ id, category: "cash", name: id, marketValue: v, ...(alloc ? { heirAllocations: Object.entries(alloc).map(([heirId, amount]) => ({ heirId, amount })) } : {}) });

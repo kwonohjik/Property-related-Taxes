@@ -1,0 +1,90 @@
+import { it } from "vitest";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { derivePriorGiftTaxBase } from "@/lib/tax-engine/inheritance-prior-gift-taxbase";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { autoComputePriorGiftTaxInList as auto } from "@/lib/calc/prior-gift-auto-tax";
+import { candidateToPriorGifts, filterInheritancePriorGiftCandidates, filterPriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
+import { A, B, EOK, gifted, inhInput, rec, run } from "./h";
+const donee = (g: any) => ({ ...g, doneeId: "a", beneficiaryType: "heir", isHeir: true });
+const child = (giftDate: string, giftAmount: number, e: any = {}): any => ({ giftDate, giftAmount, giftTaxPaid: 0, isHeir: true, beneficiaryType: "heir", doneeId: "a", doneeRelation: "lineal_descendant", ...e });
+const S = (x: any) => JSON.stringify(x.s);
+
+it("F. 부·모 증여 — 이력 불러오기 vs 직접 입력", () => {
+  const M = rec("모", gifted("mother", "2018-03-01", 1 * EOK), calcGiftTax);
+  const pri = filterPriorGiftCandidates([M.rec], "2021-03-01", null, []).candidates.flatMap((c) => candidateToPriorGifts(c));
+  const F = rec("부", gifted("father", "2021-03-01", 2 * EOK, { priorGifts: pri }), calcGiftTax);
+  console.log("모 ⑦", M.result.computedTax, "부 ⑦", F.result.computedTax, "§58", F.result.creditDetail.giftTaxCredit, "과표", F.result.taxBase);
+  const h = filterInheritancePriorGiftCandidates([M.rec, F.rec], "2025-06-01", [], "male");
+  const rows = h.candidates.flatMap((c) => candidateToPriorGifts(c, { forInheritance: true })).map(donee);
+  console.log("이력 행", JSON.stringify(rows.map((r) => [r.giftAmount, r.giftTaxBase, r.giftTaxPaid])), S(run(rows)));
+  const d = child("2021-03-01", 2 * EOK); d.giftTaxPaid = auto([d], 0, [A]);
+  console.log("직접 입력", d.giftTaxPaid, S(run([d])));
+});
+
+it("L. 납부세액을 넣었을 때", () => {
+  // 2016.7.1. 자녀 10억: 산출 225,000,000, 신고세액공제 10% → 납부 202,500,000
+  const g = child("2016-07-01", 10 * EOK); const t = auto([g], 0, [A]);
+  const r = calcGiftTax({ giftDate: "2016-07-01", donorRelation: "lineal_ascendant_adult", donor: "father", giftItems: [{ id: "x", category: "cash", name: "x", marketValue: 10 * EOK }], priorGiftsWithin10Years: [], isGenerationSkip: false, isMinorDonee: false, deductionInput: { donorRelation: "lineal_ascendant_adult" }, creditInput: { isFiledOnTime: true } } as any);
+  console.log("산출", t, "증여세 엔진 ⑦", r.computedTax, "납부", r.finalTax);
+  console.log("산출세액 입력", S(run([{ ...g, giftTaxPaid: t }])));
+  console.log("납부세액 입력", S(run([{ ...g, giftTaxPaid: r.finalTax }])));
+  // 세대생략 손자(수유자) 5억 — 할증 포함 납부세액
+  const G: any = { id: "a", name: "손자", relation: "legatee", isGenerationSkipBeneficiary: true, residentNumber: "9001011234567", birthDate: "1990-01-01" };
+  const g2 = { ...child("2021-07-01", 5 * EOK), beneficiaryType: "legatee", isHeir: false };
+  const r2 = calcGiftTax({ giftDate: "2021-07-01", donorRelation: "lineal_ascendant_adult", donor: "grandparent", giftItems: [{ id: "x", category: "cash", name: "x", marketValue: 5 * EOK }], priorGiftsWithin10Years: [], isGenerationSkip: true, isMinorDonee: false, deductionInput: { donorRelation: "lineal_ascendant_adult" }, creditInput: { isFiledOnTime: true } } as any);
+  console.log("손자 자동", auto([g2], 0, [G]), "⑦", r2.computedTax, "할증", r2.generationSkipSurcharge, "납부", r2.finalTax);
+  console.log("손자 산출", S(run([{ ...g2, giftTaxPaid: r2.computedTax }], { heirs: [B, G] })));
+  console.log("손자 납부(할증 포함)", S(run([{ ...g2, giftTaxPaid: r2.finalTax }], { heirs: [B, G] })));
+});
+
+it("P. 2000 전 — 성년 자녀", () => {
+  const H: any = { ...A, birthDate: "1970-01-01", residentNumber: "7001011234567" };
+  const g = child("1996-06-01", 2 * EOK); const t = auto([g], 0, [H]);
+  console.log("1996 2억 자동", t, S(run([{ ...g, giftTaxPaid: t }], { heirs: [H], death: "2001-05-01" })));
+  console.log("구법 42,500,000", S(run([{ ...g, giftTaxPaid: 42_500_000 }], { heirs: [H], death: "2001-05-01" })));
+  const g2 = child("1998-06-01", 40 * EOK); const t2 = auto([g2], 0, [H]);
+  console.log("1998 40억 자동", t2, S(run([{ ...g2, giftTaxPaid: t2 }], { heirs: [H], death: "1999-06-01", estate: 100 * EOK })));
+  console.log("종전 세율 1,428,000,000", S(run([{ ...g2, giftTaxPaid: 1_428_000_000 }], { heirs: [H], death: "1999-06-01", estate: 100 * EOK })));
+  // 1996 → 2001 합산(5년 안) → 2010 상속
+  const c = [child("1996-06-01", 2 * EOK), child("2001-05-01", 1 * EOK)]; c[0].giftTaxPaid = auto(c, 0, [H]); c[1].giftTaxPaid = auto(c, 1, [H]);
+  const c2 = [{ ...c[0], giftTaxPaid: 42_500_000 }, c[1]]; console.log("체인", c.map((x) => x.giftTaxPaid), "1차 실제값이면", auto(c2, 1, [H]));
+});
+
+it("Z. 직접 입력 0원", () => {
+  const g = child("2020-03-01", 1 * EOK, { priorGiftTaxBaseInputMode: "manual", giftTaxBase: undefined, giftTaxPaid: 0 });
+  console.log("⑧", validateInheritanceTaxInput(inhInput([g])));
+  console.log("⑧ (0 보존 시)", validateInheritanceTaxInput(inhInput([{ ...g, giftTaxBase: 0 }])));
+});
+
+it("I. 불변식 퍼즈", () => {
+  let s = 12345; const rnd = () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  const SP: any = { id: "s", name: "배우자", relation: "spouse", birthDate: "1950-01-01", residentNumber: "5001012234567" };
+  const DL: any = { id: "d", name: "사위", relation: "other", isHeir: false, birthDate: "1979-01-01", residentNumber: "7901011234567" };
+  let n = 0; const bad: Record<string, number> = {}; let blocked = 0; const ex: string[] = [];
+  for (let i = 0; i < 3000; i++) {
+    const heirs = [A, B, ...(rnd() < .5 ? [SP] : []), ...(rnd() < .4 ? [DL] : [])];
+    const death = pick(["2005-06-01", "2012-06-01", "2017-03-01", "2018-03-01", "2020-06-01", "2025-06-01"]);
+    const y = +death.slice(0, 4);
+    const m = 1 + Math.floor(rnd() * 4); const gs: any[] = [];
+    for (let k = 0; k < m; k++) {
+      const h = pick(heirs); const rel = h.id === "s" ? "spouse" : h.id === "d" ? "other_relative" : "lineal_descendant";
+      const g: any = { giftDate: `${y - 1 - Math.floor(rnd() * 11)}-0${1 + Math.floor(rnd() * 9)}-11`, giftAmount: Math.floor(rnd() * 200) * 5_000_000 + 1_000_003, giftTaxPaid: 0, isHeir: h.id !== "d", beneficiaryType: h.id === "d" ? "legatee" : "heir", doneeId: h.id, doneeRelation: rel };
+      if (rnd() < .2) { g.giftTaxBase = Math.floor(g.giftAmount * rnd()); g.priorGiftTaxBaseInputMode = "manual"; }
+      if (rnd() < .1) g.giftTaxTimeBarred = true;
+      gs.push(g);
+    }
+    gs.map((_, k) => k).sort((a, b) => gs[a].giftDate.localeCompare(gs[b].giftDate) || a - b).forEach((k) => { gs[k] = { ...gs[k], giftTaxPaid: auto(gs, k, heirs) }; });
+    const inp = inhInput(gs, { heirs, death, estate: Math.floor(rnd() * 60) * EOK + 1 * EOK, filed: rnd() < .8 });
+    const v = validateInheritanceTaxInput(inp); if (v) { blocked++; if (ex.length < 3) ex.push(v); continue; }
+    const r = calcInheritanceTax(inp); n++;
+    const ps = Object.values(r.heirAllocationResult?.perHeir ?? {}) as any[];
+    const sum = ps.filter((p) => p.isTaxPayer).reduce((a, p) => a + p.finalTax, 0);
+    const flag = (k: string) => { bad[k] = (bad[k] ?? 0) + 1; if (bad[k] === 1) console.log("위반", k, "Σ", sum, "결정", r.finalTax, JSON.stringify(gs.map((g) => [g.giftDate, g.doneeId, g.giftAmount, g.giftTaxBase, g.giftTaxPaid, g.giftTaxTimeBarred])), death, r.warnings); };
+    if (r.finalTax < 0) flag("음수"); if (sum !== r.finalTax) flag("합≠결정");
+    if (r.creditDetail.giftTaxCredit < 0) flag("공제<0");
+    const base = derivePriorGiftTaxBase(inp.preGiftsWithin10Years, heirs); if (base.some((g) => (g.giftTaxBase ?? 0) < 0 || (g.giftTaxBase ?? 0) > g.giftAmount)) flag("과표범위");
+  }
+  console.log("퍼즈", n, "차단", blocked, ex, "위반", bad);
+});

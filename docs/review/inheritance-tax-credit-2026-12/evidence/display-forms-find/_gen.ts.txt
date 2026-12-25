@@ -1,0 +1,84 @@
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import type { EstateItem, Heir, InheritanceTaxInput, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+export const SP: Heir = { id: "sp", relation: "spouse", name: "배우자" };
+export const C1: Heir = { id: "c1", relation: "child", name: "장남", birthDate: "1965-01-01" };
+export const C2: Heir = { id: "c2", relation: "child", name: "차녀", birthDate: "1968-01-01" };
+export const GS: Heir = { id: "gs", relation: "legatee", name: "손자", isHeir: false, isGenerationSkipBeneficiary: true, birthDate: "1990-01-01" };
+export const DIL: Heir = { id: "dil", relation: "other", name: "며느리", isHeir: false, birthDate: "1967-01-01" };
+export const CORP: Heir = { id: "corp", relation: "corporate", name: "법인", isHeir: false, isForProfit: true };
+
+export function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export interface Scn { input: InheritanceTaxInput; heirs: Heir[]; tag: string; gifts: PriorGift[]; items: EstateItem[] }
+
+export function mkInput(o: { deathDate: string; heirs: Heir[]; items: EstateItem[]; gifts?: PriorGift[]; credit?: Record<string, unknown>; onTime?: boolean; extra?: Record<string, unknown> }): InheritanceTaxInput {
+  return {
+    decedentType: "resident", deathDate: o.deathDate, estateItems: o.items, funeralExpense: 5_000_000, funeralIncludesBongan: false, debts: 0,
+    preGiftsWithin10Years: o.gifts ?? [], heirs: o.heirs, deductionInput: { heirs: o.heirs },
+    creditInput: { priorGifts: o.gifts ?? [], isFiledOnTime: o.onTime ?? true, ...(o.credit ?? {}) },
+    ...(o.extra ?? {}),
+  } as InheritanceTaxInput;
+}
+
+export function scenario(seed: number): Scn {
+  const r = rng(seed);
+  const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
+  const amt = (lo: number, hi: number) => Math.floor(lo + r() * (hi - lo));
+  const deathDate = pick(["2005-05-01", "2010-03-10", "2016-07-01", "2017-07-01", "2018-07-01", "2019-07-01", "2020-07-01", "2022-07-01", "2023-07-01", "2026-05-01"]);
+  const heirs: Heir[] = [];
+  if (r() < 0.6) heirs.push(SP);
+  heirs.push(C1);
+  if (r() < 0.6) heirs.push(C2);
+  const gs = r() < 0.35; if (gs) heirs.push(GS);
+  const dil = r() < 0.35; if (dil) heirs.push(DIL);
+  const corp = r() < 0.3 && deathDate >= "2005"; if (corp) heirs.push(CORP);
+  const items: EstateItem[] = [];
+  const n = 1 + Math.floor(r() * 3);
+  const alloc = heirs.filter((h) => h.id !== "dil" && (h.id !== "corp" || r() < 0.4));
+  for (let i = 0; i < n; i++) {
+    const total = amt(3e8, 5e9);
+    const hs = alloc.filter(() => r() < 0.7);
+    const use = hs.length ? hs : [C1];
+    let rem = total;
+    const ha = use.map((h, k) => { const a = k === use.length - 1 ? rem : Math.floor(rem * r()); rem -= a; return { heirId: h.id, amount: a }; });
+    items.push({ id: `a${i}`, category: "cash", name: `재산${i}`, marketValue: total, heirAllocations: ha } as EstateItem);
+  }
+  const gifts: PriorGift[] = [];
+  const y = Number(deathDate.slice(0, 4));
+  const addGift = (h: Heir, extra: Partial<PriorGift> = {}) => {
+    const g = amt(3e7, 1.5e9);
+    const base = Math.max(0, g - (h.id === "sp" ? 6e8 : h.id === "dil" ? 1e7 : 5e7));
+    const tax = base <= 1e8 ? base * 0.1 : base <= 5e8 ? base * 0.2 - 1e7 : base <= 1e9 ? base * 0.3 - 6e7 : base * 0.4 - 1.6e8;
+    gifts.push({ giftDate: `${y - 1 - Math.floor(r() * 3)}-02-01`, isHeir: ["sp", "c1", "c2"].includes(h.id), beneficiaryType: h.id === "corp" ? "corporate" : h.id === "gs" ? "legatee" : ["dil"].includes(h.id) ? "legatee" : "heir",
+      doneeId: h.id, giftAmount: g, giftTaxBase: h.id === "corp" ? g : base, giftTaxPaid: h.id === "corp" ? 0 : Math.floor(tax), ...(h.id === "corp" ? { corporateGiftComputedTax: Math.floor(tax) } : {}),
+      ...(r() < 0.12 ? { giftTaxTimeBarred: true } : {}), priorGiftTaxBaseInputMode: "manual", ...extra } as unknown as PriorGift);
+  };
+  for (const h of heirs) if (r() < 0.4) addGift(h);
+  if (y >= 2010 && r() < 0.25) {
+    const g = amt(6e8, 3e9);
+    gifts.push({ giftDate: `${y - 2}-03-01`, isHeir: true, doneeId: "c1", beneficiaryType: "heir", giftAmount: g, giftTaxBase: g - 5e8, giftTaxPaid: Math.floor((g - 5e8) * 0.1), specialTreatmentType: r() < 0.5 ? "startup" : "family_business", priorGiftTaxBaseInputMode: "manual" } as unknown as PriorGift);
+  }
+  const credit: Record<string, unknown> = {};
+  if (r() < 0.4) { credit.foreignTaxPaid = amt(1e7, 1e9); credit.foreignInheritanceTaxBase = amt(1e8, 5e9); }
+  if (r() < 0.4) {
+    const pe = amt(1e9, 8e9);
+    credit.shortTermReinheritPriorDeathDate = `${y - 1 - Math.floor(r() * 9)}-06-15`;
+    credit.shortTermReinheritTaxPaid = amt(1e8, 2e9);
+    credit.shortTermReinheritPriorEstateValue = pe;
+    credit.shortTermReinheritAssets = [{ name: "토지", priorValue: Math.floor(pe * r()) }, { name: "주식", priorValue: Math.floor(pe * 0.1) }];
+    if (deathDate < "2020-01-01") credit.shortTermReinheritPriorTaxEquivalent = amt(0, 3e8);
+  }
+  const onTime = r() < 0.8;
+  const input = mkInput({ deathDate, heirs, items, gifts, credit, onTime });
+  return { input, heirs, gifts, items, tag: `${seed} ${deathDate} heirs=${heirs.map((h) => h.id)} gifts=${gifts.map((g) => `${g.doneeId}${g.specialTreatmentType ? "*" : ""}${g.giftTaxTimeBarred ? "!" : ""}`)} f=${!!credit.foreignTaxPaid} s=${!!credit.shortTermReinheritTaxPaid} on=${onTime}` };
+}
+export { calcInheritanceTax };

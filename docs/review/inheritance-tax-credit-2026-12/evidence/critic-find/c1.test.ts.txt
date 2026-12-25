@@ -1,0 +1,49 @@
+import "../entry-journey-refute/_m";
+import { it } from "vitest";
+import { go, base, money, W } from "../entry-journey-refute/_r";
+
+const son = { id: "s", relation: "child", name: "아들", birthDate: "1968-05-05" };
+const gk = { id: "g", relation: "legatee", name: "손녀", birthDate: "1999-02-02", isHeir: false, isGenerationSkipBeneficiary: true };
+const corp = { id: "co", relation: "corporate", name: "㈜갑", isForProfit: true, isHeir: false };
+const dil = { id: "il", relation: "other", name: "사위", isHeir: false, birthDate: "1970-01-01" };
+const items = [money("c1", 2_500_000_000, { s: 1_500_000_000, g: 1_000_000_000 })];
+const gCorp = { giftDate: "2023-09-01", isHeir: false, beneficiaryType: "corporate", doneeId: "co", giftAmount: 1_000_000_000, giftTaxPaid: 0, corporateGiftComputedTax: 240_000_000 };
+const gNat = { giftDate: "2023-09-01", isHeir: false, beneficiaryType: "legatee", doneeId: "il", doneeRelation: "other_relative", giftAmount: 1_010_000_000, giftTaxPaid: 240_000_000 };
+const D = "2026-05-01";
+const F = { foreignTaxPaid: 2_000_000_000, foreignInheritanceTaxBase: 2_400_000_000 };
+const F2 = { foreignTaxPaid: 2_000_000_000, foreignInheritanceTaxBase: 1_500_000_000 };
+
+it("A 영리법인 사전증여 + §29 (국외 과표 ≤ 과표)", async () => {
+  for (const [t, f] of [["24억", F], ["15억", F2]] as const) {
+    await go(`A 법인 ${t}`, base({ death: D, heirs: [son, gk, corp], items, gifts: [gCorp], credit: f }));
+    await go(`A 자연인 비상속인 ${t}`, base({ death: D, heirs: [son, gk, dil], items, gifts: [gNat], credit: f }));
+  }
+});
+it("B 영리법인 사전증여 + 창업자금 특례", async () => {
+  const gS = (tax: number) => ({ giftDate: "2015-03-02", isHeir: true, doneeId: "s", giftAmount: 3_000_000_000, giftTaxPaid: tax, specialTreatmentType: "startup" });
+  const small = [money("c1", 500_000_000, { s: 200_000_000, g: 300_000_000 })];
+  for (const [t, g, h] of [["법인", gCorp, corp], ["자연인", gNat, dil], ["없음", null, null]] as const) {
+    const x = await go(`B ${t}`, base({ death: D, heirs: h ? [son, gk, h] : [son, gk], items: small, gifts: g ? [gS(1_200_000_000), g] : [gS(1_200_000_000)] }));
+    if (x.r) console.log("   비환급:", W(x.r.creditDetail.specialTreatmentNonRefundable), "경고:", (x.r.warnings ?? []).join(" / ").slice(0, 300));
+  }
+});
+it("C 영리법인 유증 + §29/§30 + 할증", async () => {
+  const it2 = [money("c1", 3_000_000_000, { s: 1_000_000_000, g: 500_000_000, co: 1_500_000_000 })];
+  const ST = { shortTermReinheritPriorDeathDate: "2025-10-01", shortTermReinheritTaxPaid: 3_000_000_000, shortTermReinheritAssets: [{ name: "토지", priorValue: 3_000_000_000 }], shortTermReinheritPriorEstateValue: 3_000_000_000 };
+  await go("C 공제 없음", base({ death: D, heirs: [son, gk, corp], items: it2 }));
+  for (const [t, c] of [["§30", ST], ["§29", { foreignTaxPaid: 3_000_000_000, foreignInheritanceTaxBase: 2_400_000_000 }], ["§30 6억", { ...ST, shortTermReinheritTaxPaid: 600_000_000 }]] as const) {
+    const x = await go(`C ${t}`, base({ death: D, heirs: [son, gk, corp], items: it2, credit: c }));
+    if (x.r) console.log("   경고:", (x.r.warnings ?? []).join(" / ").slice(0, 500));
+  }
+});
+it("D 비상속인 증여가 있는 2002·2004·2005 개시 배부", async () => {
+  const dau = { id: "d", relation: "child", name: "딸", birthDate: "1971-05-05" };
+  const two = [money("c1", 2_000_000_000, { s: 1_500_000_000, d: 500_000_000 })];
+  for (const death of ["2002-06-01", "2004-06-01", "2005-06-01"]) {
+    const y = Number(death.slice(0, 4));
+    const x = await go(`D ${death}`, base({ death, heirs: [son, dau, dil], items: two, gifts: [
+      { ...gNat, giftDate: `${y - 2}-01-05`, giftAmount: 600_000_000, giftTaxPaid: 118_500_000 },
+      { giftDate: `${y - 3}-01-05`, isHeir: true, doneeId: "s", giftAmount: 500_000_000, giftTaxPaid: 84_000_000 }] }));
+    if (x.r) for (const [k, p] of Object.entries(x.r.heirAllocationResult.perHeir) as any) console.log("  ", k, "⑥", W(p.taxBaseShare ?? p.heirTaxBaseShare), "⑪", W(p.computedTaxShare), "⑮", W(p.finalTax), "분모", W(x.r.heirAllocationResult.computedTaxShareDenominator));
+  }
+});

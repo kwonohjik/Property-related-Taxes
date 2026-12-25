@@ -1,0 +1,19 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { body, run, child } from "./_h";
+const gift = (date: string) => ({ giftDate: date, giftAmount: 550_000_000, giftTaxPaid: 90_000_000, giftTaxBase: 500_000_000, isHeir: true, doneeId: "h1", beneficiaryType: "heir", doneeName: "자녀1" });
+it("2015.7.1. 전 상속개시 무신고 가산세 기준 — 증여세액공제가 있을 때", async () => {
+  for (const d of ["2006-05-10", "2008-05-10", "2013-05-10", "2015-06-30", "2015-07-01", "2024-05-10"]) {
+    const g = { ...gift(`${Number(d.slice(0, 4)) - 2}-03-01`) };
+    for (const s of ["none", "late"] as const) {
+      const lateDate = `${Number(d.slice(0, 4)) + 2}-06-01`;
+      const x = await run(body({ deathDate: d, cash: 2e9, heirs: [child("h1", "자녀1"), child("h2", "자녀2")], gifts: [g], status: s, fp: s === "late" ? { lateFilingDate: lateDate } : {} }));
+      if (x.status !== 200) { console.log(d, s, x.status, x.v, JSON.stringify(x.json).slice(0, 300)); continue; }
+      const r = x.r; const gross = r.computedTax + r.generationSkipSurcharge;
+      console.log(d, s, "⑧", x.v, "산출", gross, "§28", r.creditDetail.giftTaxCredit, "결정", r.finalTax, "앱 base", r.filingPenaltyDetail.penaltyBase, "율", r.filingPenaltyDetail.penaltyRate, "감면", r.filingPenaltyDetail.reductionRate, "앱 가산세", r.underreportPenalty, "산출세액 기준", Math.floor(gross * 0.2), "warn", JSON.stringify(r.warnings).slice(0, 300));
+    }
+  }
+});

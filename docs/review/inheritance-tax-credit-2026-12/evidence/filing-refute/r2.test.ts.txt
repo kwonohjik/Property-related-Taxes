@@ -1,0 +1,31 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"), shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { mk, go, kid, money } from "./rh";
+const L = (...a: unknown[]) => console.log(...a);
+const H = [kid("a"), kid("b")];
+it("F03b 구법 기준: §29 외국납부 · 과소신고 비례식", async () => {
+  for (const death of ["2014-09-01", "2015-07-01"]) {
+    const x = await go(mk({ death, items: [money("m", 2.4e9)], heirs: H, st: "none", credit: { foreignTaxPaid: 120_000_000, foreignInheritanceTaxBase: 600_000_000 } }));
+    const r = x.r;
+    L("F03b 외국납부", death, x.code, x.v, "산출", r?.computedTax, "§29", r?.creditDetail?.foreignTaxCredit, "결정", r?.finalTax, "앱 base", r?.filingPenaltyDetail?.penaltyBase, "앱 가산세", r?.underreportPenalty, "구법(산출−§28) 20%", r ? Math.floor(r.computedTax * 0.2) : "-", JSON.stringify(x.j).slice(0, x.code === 200 ? 0 : 300));
+    const filed = await go(mk({ death, items: [money("m", 1.8e9)], heirs: H }));
+    const dec = await go(mk({ death, items: [money("m", 2.5e9)], heirs: H, fp: { isUnderReported: true, originalFiledTax: String(filed.r.finalTax) } }));
+    const under = dec.r.taxBase - filed.r.taxBase;
+    const old = Math.floor(Math.floor(dec.r.computedTax * under / dec.r.taxBase) * 0.1);
+    L("F03b 과소", death, "신고 과표", filed.r.taxBase, "결정 과표", dec.r.taxBase, "결정 산출", dec.r.computedTax, "앱 base", dec.r.filingPenaltyDetail?.penaltyBase, "앱 가산세", dec.r.underreportPenalty, "구법 비례식", old);
+  }
+});
+it("CE2 감면 구간 끝 공휴일", async () => {
+  for (const d of ["2024-10-03", "2024-10-04", "2025-01-03"]) {
+    const x = await go(mk({ death: "2023-12-10", items: [money("m", 2.7e9)], heirs: H, st: "late", fp: { lateFilingDate: d } }));
+    L("CE2", d, x.code, "감면", x.r?.filingPenaltyDetail?.reductionRate);
+  }
+  // 평일 기한 대조: 2024-01-20 → 2024-07-31(수)
+  for (const d of ["2024-07-31", "2024-08-01", "2024-09-02", "2024-09-03", "2024-10-31", "2024-11-01", "2025-01-31", "2025-02-01", "2025-02-03", "2025-02-04"]) {
+    const x = await go(mk({ death: "2024-01-20", items: [money("m", 2.7e9)], heirs: H, st: "late", fp: { lateFilingDate: d } }));
+    L("CE3", d, x.code, "감면", x.r?.filingPenaltyDetail?.reductionRate, x.v ? "차단" : "");
+  }
+});

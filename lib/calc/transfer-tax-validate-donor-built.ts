@@ -45,7 +45,7 @@ export function validateDonorBuilt(
       );
   }
 
-  if (donorBuiltNeedsHousingSplit(asset, { transferDate: formTransferDate, isNonPrimary: ctx.isNonPrimaryAsset })) {
+  if (donorBuiltNeedsHousingSplit(asset)) {
     // 「건물(토지 제외)」 — 기준시가 = 토지분 + 건물분(F-2)이라 건물분만 가산세 기준이다(계획서 donor-built-114-2-penalty-land-base PR-2 · Q-4 a)
     const building = asset.assetKind === "building";
     if (!(parseAmount(c.donorBuiltLandPricePerSqm) > 0))

@@ -30,8 +30,8 @@
  * 「건물(토지 제외)」는 §99①1호 나목의 공시 범위일 뿐 토지가 없다는 뜻이 아니다 — 양쪽 소유·같은 날 취득이면 기준시가 = 토지분(가목) + 건물분(나목)(F-2).
  * 그래서 이 축이 그 자산도 받는다(Q-1 a). 산식은 같다(Q-2 a): H = L + N 이라 `apportionByStdPrice(H, L, N).building` = N 그대로다.
  * 다른 점 두 가지 — ① 입력이 없으면 던지지 않는다(Q-7 a — 엔진은 건물 기준시가가 나목만인지 토지분이 합쳐진 것인지 구별할 수 없다. 화면 경로는 ④가 싣고 ⑧이 요구한다).
- * ② 환산 × 영 §164⑨1호 공익수용 특례는 받지 않는다 — 건물의 1호 특례 분모는 ㎡당 단가 트랙이라 이 축의 «합계 × 비율» 규칙을 확인하지 않았다(종전 base 유지 · 계획서 §14.6 한계 1).
- *   2호 공매·경락은 받는다 — 분모 H_T′ = min(기준시가 합계, 경락가)를 주택과 같은 비례 규칙으로 나눈다(리뷰 후속 · 계획서 §14.7).
+ * ② 환산 × 영 §164⑨1호 공익수용 특례는 토지분만 낮춘다 — 양도 당시 건물분은 줄이지 않은 값을 그대로 쓴다({@link apportionTransferStd} · 계획서 docs/00-pm/building-164-9-no1-denominator.plan.md Q-2 a).
+ *   2호 공매·경락은 분모 H_T′ = min(기준시가 합계, 경락가)를 주택과 같은 비례 규칙으로 나눈다(리뷰 후속 · 계획서 §14.7).
  *
  * 순환 의존을 피하려고 `transfer-tax-carryover-donor-penalty.ts` 를 import 하지 않는다(헬퍼를 직접 쓴다).
  */
@@ -91,10 +91,6 @@ function unreachableReason(input: TransferTaxInput): string | undefined {
     return `증축은 증축한 부분 한정 base 가 따로 있어 ${FIELD} 로 받지 않습니다 — 기준시가 비례 안분이면 수학적으로 같은 값입니다(${law}).`;
   if (input.preHousingDisclosure)
     return `개별주택가격·공동주택가격 최초공시 전 환산은 토지·건물 파트가 이미 나뉘어 건물 파트가 base 입니다 — ${FIELD} 와 함께 쓸 수 없습니다(${law}).`;
-  // 1호만 — 건물의 1호 특례 분모는 ㎡당 단가 × 면적 트랙(`applyExpropriationValuation`)이라 «합계 × 토지:건물 비율» 규칙이 맞는지 확인하지 않았다.
-  //   2호 공매·경락은 분모가 기준시가 합계의 차감값 min(합계, 경락가)이라 일체 주택과 같은 규칙으로 나눈다(리뷰 후속 · 계획서 §14.7). ⑤가 1호 고지를 띄운다(`selfBuiltBuildingExpropriationExcluded`).
-  if (isBuilding(input) && input.acquisitionMethod === "estimated" && input.transferCause === "public_expropriation")
-    return `건물(토지 제외)의 환산 × 공익수용 특례(${TRANSFER.EXPROPRIATION_VALUATION_CLAUSE_1})는 ${FIELD} 로 받지 않습니다 — 그 특례의 양도 당시 기준시가는 ㎡당 단가로 정해져 토지분·건물분으로 나누는 규칙을 확인하지 않았습니다(${law}).`;
   return undefined;
 }
 
@@ -251,9 +247,9 @@ export function resolveSelfBuiltHousingPenaltyAxis(input: TransferTaxInput, spli
   // ① 취득 당시 건물분 B_acq = 주택공시가격 H 를 토지:건물 기준시가 비율로 안분한 건물 몫
   const landAtAcq = calcLandStdPriceAtAcq(sb.landPricePerSqmAtAcquisition!, sb.landArea!)!;
   const acq = apportionByStdPrice(input.standardPriceAtAcquisition!, landAtAcq, sb.buildingStdPriceAtAcquisition!);
-  // ② 양도 당시 건물분 B_tr — 영 §164⑨ 특례가 걸리면 차감 후 주택 가액 H_T′ 를 같은 비례 규칙으로 나눈다(양도차익의 환산 분모와 같은 값 — 단일 소스)
+  // ② 양도 당시 건물분 B_tr — 영 §164⑨ 특례가 걸리면 차감 후 주택 가액 H_T′ 를 같은 비례 규칙으로 나눈다(양도차익의 환산 분모와 같은 값 — 단일 소스). 건물 1호만 토지분에서 뺀다
   const conv = resolveConversionDenominatorAtTransfer(input);
-  const tr = apportionByStdPrice(conv.denominator, sb.landStdPriceAtTransfer!, sb.buildingStdPriceAtTransfer!);
+  const tr = apportionTransferStd(conv, input.standardPriceAtTransfer!, sb.landStdPriceAtTransfer!, sb.buildingStdPriceAtTransfer!);
   // ③ 양도가액 건물분 S_b — 법정 서열(구분 기재 → §100③ 30% → 감정 → 기준시가 비례) 그대로
   const sale = sb.sale ?? {};
   const saleBuilding = resolveTransferPriceSplit({
@@ -289,7 +285,7 @@ export function resolveSelfBuiltHousingPenaltyAxis(input: TransferTaxInput, spli
         transferLand: tr.land,
         transferBuilding: tr.building,
         saleBuilding,
-        ...sec164_9Echo(conv),
+        ...sec164_9Echo(conv, input.standardPriceAtTransfer!),
       },
       formula: { multiplicand: saleBuilding, numerator: acq.building, denominator: tr.building },
     },
@@ -297,12 +293,31 @@ export function resolveSelfBuiltHousingPenaltyAxis(input: TransferTaxInput, spli
 }
 
 /**
+ * 양도 당시 기준시가를 토지분·건물분으로 나눈다 — 본인 신축·증여자 신축 leaf 공용.
+ *
+ * 원칙은 양도차익의 환산 분모(특례 후)를 토지·건물 기준시가 비율로 나누는 것이다. 「건물(토지 제외)」 × 영 §164⑨1호(㎡당 단가 트랙)만 다르다 —
+ * 낮아진 것은 토지분뿐이라 건물분은 특례 전 합계로 나눈 값 그대로이고, 줄어든 금액은 전부 토지분에서 뺀다(V-16 · Q-2 a).
+ */
+export function apportionTransferStd(
+  conv: ReturnType<typeof resolveConversionDenominatorAtTransfer>,
+  standardTotal: number,
+  landStd: number,
+  buildingStd: number,
+): { land: number; building: number } {
+  if (!conv.expropriationValuationDetail) return apportionByStdPrice(conv.denominator, landStd, buildingStd);
+  const { building } = apportionByStdPrice(standardTotal, landStd, buildingStd);
+  return { land: conv.denominator - building, building };
+}
+
+/**
  * 영 §164⑨ 특례 echo — 특례 detail 이 있을 때만(불발이어도 detail 은 존재 — 결과 화면의 특례 카드와 같은 시점에 뜬다). detail 값을 **복사**한다(재계산 금지 — 표시 단일 소스).
  * `transferHousing` 은 차감 후(H_T′), `standardHousing` 은 특례 전(H_T).
  */
-export function sec164_9Echo(conv: ReturnType<typeof resolveConversionDenominatorAtTransfer>): { sec164_9?: NonNullable<SelfBuiltHousingPenaltyEcho["housingSplit"]>["sec164_9"] } {
+export function sec164_9Echo(conv: ReturnType<typeof resolveConversionDenominatorAtTransfer>, standardTotal: number): { sec164_9?: NonNullable<SelfBuiltHousingPenaltyEcho["housingSplit"]>["sec164_9"] } {
   const h = conv.housingExpropriationValuationDetail;
   if (h) return { sec164_9: { kind: "expropriation", standardHousing: h.standardTotal, candidates: { compensation: h.compensationTotal, basis: h.compensationBasisTotal } } };
+  const e = conv.expropriationValuationDetail;
+  if (e) return { sec164_9: { kind: "expropriation", standardHousing: standardTotal, candidates: {}, landPerSqm: { ...e.perSqmCandidates, chosen: e.chosenPerSqm } } };
   const a = conv.auctionValuationDetail;
   if (a) return { sec164_9: { kind: "auction", standardHousing: a.standardTotal, candidates: { auction: a.auctionPrice } } };
   return {};

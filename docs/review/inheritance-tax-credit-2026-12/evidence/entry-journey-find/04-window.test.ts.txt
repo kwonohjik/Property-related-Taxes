@@ -1,0 +1,33 @@
+import { it, vi } from "vitest";
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+import { mk, cash, run, line } from "./_h";
+import type { Heir, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+const h = (o: object) => o as unknown as Heir;
+const g = (o: object) => o as unknown as PriorGift;
+const A = h({ id: "a", relation: "child", name: "가", birthDate: "1950-01-01" });
+const B = h({ id: "b", relation: "child", name: "나", birthDate: "1952-01-01" });
+const IN = h({ id: "in", relation: "other", name: "며느리", isHeir: false, birthDate: "1955-01-01" });
+const heirGift = (giftDate: string) => g({ giftDate, isHeir: true, beneficiaryType: "heir", doneeId: "a", doneeRelation: "lineal_descendant", giftAmount: 500_000_000, giftTaxPaid: 80_000_000 });
+const inGift = (giftDate: string) => g({ giftDate, isHeir: false, beneficiaryType: "legatee", doneeId: "in", doneeRelation: "other_relative", giftAmount: 200_000_000, giftTaxPaid: 29_000_000 });
+const show = async (t: string, d: string, gift: PriorGift) => {
+  const x = await run(mk({ deathDate: d, heirs: [A, B, IN], items: [cash("e1", 4_000_000_000)], gifts: [gift] }));
+  const inWin = x.r ? x.r.priorGiftAggregated : -1;
+  console.log(t, "사망", d, "증여", gift.giftDate, "가산", inWin, "§28", x.r?.creditDetail?.giftTaxCredit, x.r ? "" : line(x));
+};
+it("§13 창 = §28 창", async () => {
+  await show("상속인 5년(1998 증여)", "2003-12-31", heirGift("1998-12-31"));
+  await show("상속인 5년(1998 증여)", "2004-01-01", heirGift("1998-12-31"));
+  await show("상속인 10년(1999 증여)", "2009-01-01", heirGift("1999-01-01"));
+  await show("상속인 10년(1999 증여)", "2009-01-02", heirGift("1999-01-01"));
+  await show("비상속인 3년(1998 증여)", "2001-12-31", inGift("1998-12-31"));
+  await show("비상속인 3년(1998 증여)", "2002-01-01", inGift("1998-12-31"));
+  await show("비상속인 5년(1999 증여)", "2004-01-01", inGift("1999-01-01"));
+  await show("비상속인 5년(1999 증여)", "2004-01-02", inGift("1999-01-01"));
+  await show("윤일", "2010-02-28", heirGift("2000-02-29"));
+  await show("윤일", "2010-03-01", heirGift("2000-02-29"));
+  await show("같은 날", "2010-03-01", heirGift("2010-03-01"));
+});

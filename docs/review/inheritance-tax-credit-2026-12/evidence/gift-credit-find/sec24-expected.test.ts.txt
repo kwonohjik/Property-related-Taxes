@@ -1,0 +1,11 @@
+import { it } from "vitest";
+import { applyDeductionLimit } from "@/lib/tax-engine/deductions/inheritance-deduction-limit";
+import { calcInheritanceTaxCredits } from "@/lib/tax-engine/inheritance-gift-tax-credit";
+import { G } from "./helpers";
+// CRD2612-gift-credit-01 기대값: 2015 시행본 §24(단서 없음) 한도 = 495,000,000 − (400,000,000 − 60,000,000) = 155,000,000
+it("기대값 산식", () => {
+  const eng = applyDeductionLimit(1_000_000_000, 495_000_000, 0, { totalPriorGiftAmount: 400_000_000, priorGiftDeductionTotal: 60_000_000 });
+  const tb = 495_000_000 - 155_000_000; const tax = tb * 0.2 - 10_000_000;
+  const c = calcInheritanceTaxCredits({ creditInput: { isFiledOnTime: true, priorGifts: [G({ giftDate: "2012-01-01", doneeId: "a", giftAmount: 2e8, giftTaxBase: 1.7e8, giftTaxPaid: 24_000_000 }), G({ giftDate: "2012-01-01", doneeId: "b", giftAmount: 2e8, giftTaxBase: 1.7e8, giftTaxPaid: 24_000_000 })] } as never, computedTax: tax, generationSkipSurcharge: 0, taxableEstateValue: 495_000_000, taxBase: tb, deathDate: "2015-06-01" });
+  console.log("EX", "엔진 한도", eng.ceiling, "법문 한도 155000000 과표", tb, "산출", tax, "§28", c.giftTaxCredit, "§69", c.filingCredit, "결정", tax - c.totalCredit);
+});
