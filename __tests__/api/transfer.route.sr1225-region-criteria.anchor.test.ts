@@ -78,20 +78,24 @@ describe("SR1225-48 양도 뒤 읍에서 동으로 바뀐 곳 — 옛 오포읍 
     expect(opo(await gangnamSale("2021-06-10", { regionCode: "4161011000" }))).toHaveLength(0);
   });
 
-  it("SR48-4 신현동 주택 자신의 양도 — 세액은 그대로, 중과 대상 문구 1건", async () => {
+  // 중과 대상에서 빠지는 근거 조문은 세대 주택 수로 갈린다 — 3주택 이상 §167의3①1호 · 2주택 §167의10①1호
+  it.each([
+    ["3주택", [otherHouse("h1"), otherHouse("h2", { regionCode: "1168010600" })], 3, 126_390_000, "소득세법 시행령 §167의3①1호"],
+    ["2주택", [otherHouse("h1")], 2, 104_665_000, "소득세법 시행령 §167의10①1호"],
+  ] as const)("SR48-4 신현동 주택 자신의 양도 · %s — 세액은 그대로, 중과 대상 문구 1건", async (_n, houses, count, total, basis) => {
     const r = await runRegion(
       regionForm({
         asset: {
           regionCode: SINHYEON, addressJibun: "경기도 광주시 1", acquisitionDate: "2014-01-01", fixedAcquisitionPrice: "200000000",
           actualSalePrice: "400000000", standardPriceAtTransfer: "250000000",
         },
-        houses: [otherHouse("h1"), otherHouse("h2", { regionCode: "1168010600" })],
+        houses: [...houses],
         transferDate: "2021-06-10",
       }),
     );
-    expect(r.totalTax).toBe(126_390_000);
+    expect([r.totalTax, r.effectiveHouseCount]).toEqual([total, count]);
     expect(opo(r)).toHaveLength(1);
     expect(opo(r)[0]).toContain("양도 주택(경기도 광주시 신현동)");
-    expect(opo(r)[0]).toContain("중과 대상에서도 빠집니다");
+    expect(opo(r)[0]).toContain(`중과 대상에서도 빠집니다(${basis})`);
   });
 });

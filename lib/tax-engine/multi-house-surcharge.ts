@@ -514,14 +514,17 @@ function computeMultiHouseSurcharge(
       );
     }
     // SR1225-48 — 양도 뒤 읍에서 동으로 바뀐 곳(옛 오포읍). 읍이었다면 1호로 빠지는 행(3억원 이하·미입력)만 알린다 — 판정은 그대로(Q-27).
+    const transferYmd = format(input.transferDate, "yyyy-MM-dd");
     for (const h of isSuspended ? [] : input.houses) {
-      const formerArea = formerEupMyeonOf(h.regionCode, format(input.transferDate, "yyyy-MM-dd"));
+      const formerArea = formerEupMyeonOf(h.regionCode, transferYmd);
       const threshold = houseCountRules.lowPriceThreshold.local ?? houseCountRules.lowPriceThreshold.non_capital;
       if (!formerArea || excludedIds.has(h.id) || (h.transferOfficialPrice ?? h.officialPrice) > threshold) continue;
       const isSelling = h.id === input.sellingHouseId;
+      // 양도 주택이 중과 대상에서 빠지는 조문은 세대 구성(2주택 · 3주택 이상 · 권리)으로 갈린다.
+      const basis = isSelling ? lowPriceSelfBasis({ countedRightCount, effectiveHouseCount }, transferYmd) : MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS;
       warnings.push(
         `${isSelling ? "양도 주택" : "보유 주택"}(${formerArea.name})은 ${formerArea.until.split("-").map(Number).join(".")}. 전에는 ${formerArea.former}이었습니다. ` +
-          `양도 당시 읍·면이었다면 기준시가 3억원 이하 주택은 주택 수에서 빠${isSelling ? "지고 중과 대상에서도 빠" : ""}집니다(${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) — 확인 필요`,
+          `양도 당시 읍·면이었다면 기준시가 3억원 이하 주택은 주택 수에서 빠${isSelling ? "지고 중과 대상에서도 빠" : ""}집니다(${basis}) — 확인 필요`,
       );
     }
   }
