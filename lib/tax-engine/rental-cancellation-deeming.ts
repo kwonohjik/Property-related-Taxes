@@ -127,7 +127,9 @@ export function isSeparateHouseholdGiftOfCancelledRental(house: HouseInfo): bool
 export const differs = (a: MultiHouseSurchargeResult, b: MultiHouseSurchargeResult): boolean =>
   a.surchargeApplicable !== b.surchargeApplicable || a.surchargeType !== b.surchargeType;
 
-export const houseLabel = (id: string): string => (id.startsWith("임대주택") ? id : `주택 ${id}`);
+/** SR1225-65 — 양도 주택이면 「양도 주택」(id가 내부 키라 그대로 쓰면 「주택 selling」이 된다). */
+export const houseLabel = (id: string, sellingHouseId?: string): string =>
+  id === sellingHouseId ? "양도 주택" : id.startsWith("임대주택") ? id : `주택 ${id}`;
 
 /**
  * 말소 사유를 「자동말소」로 바꾸면 중과 여부·유형이 달라질 때만 확인 필요 고지를 낸다
@@ -159,9 +161,12 @@ export function rentalCancellationNotices(
   if (!differs(result, alt)) return [];
   return targets.map((h) =>
     h.rentalCancellationReason === "voluntary"
-      ? `${houseLabel(h.id)}: 자진말소(${RENTAL_REGISTRATION_4HO.VOLUNTARY_CANCELLATION})된 임대주택이라 장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})으로 보지 않았습니다 — ` +
-        `${MULTI_HOUSE.LONG_TERM_RENTAL_VOLUNTARY_CANCEL_BASIS}는 말소 후 1년 이내에 그 주택을 양도하는 경우만 정하고, 다른 주택을 양도할 때 장기임대주택으로 보는지는 해석을 확인하지 못했습니다(확인 필요).`
-      : `${houseLabel(h.id)}: 임대사업자 등록이 말소됐는데 말소 사유를 고르지 않아 장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})으로 보지 않았습니다 — ` +
+      ? `${houseLabel(h.id, input.sellingHouseId)}: 자진말소(${RENTAL_REGISTRATION_4HO.VOLUNTARY_CANCELLATION})된 임대주택이라 장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})으로 보지 않았습니다 — ` +
+        // SR1225-65 — 「사목은」 · 양도 주택이면 사목 입력 안내(말소 뒤 임대요건을 지켜야 한다고 쓰지 않는다 — 서면-2021-법규재산-5655)
+        (h.id === input.sellingHouseId
+          ? `${MULTI_HOUSE.LONG_TERM_RENTAL_VOLUNTARY_CANCEL_BASIS}은 말소 후 1년 이내에 그 주택을 양도하는 경우를 정합니다. 말소 후 1년 이내이고 의무기간의 1/2 이상 임대했으면 유형에서 사목을 고르세요.`
+          : `${MULTI_HOUSE.LONG_TERM_RENTAL_VOLUNTARY_CANCEL_BASIS}은 말소 후 1년 이내에 그 주택을 양도하는 경우만 정하고, 다른 주택을 양도할 때 장기임대주택으로 보는지는 해석을 확인하지 못했습니다(확인 필요).`)
+      : `${houseLabel(h.id, input.sellingHouseId)}: 임대사업자 등록이 말소됐는데 말소 사유를 고르지 않아 장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})으로 보지 않았습니다 — ` +
         `${typeCond(h)}임대의무기간이 끝난 날 자동말소(${RENTAL_REGISTRATION_4HO.AUTO_CANCELLATION})됐다면 「자동말소」를 고르세요. ${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}에 따라 임대기간요건을 갖춘 것으로 봅니다(확인 필요).`,
   );
 }
@@ -177,17 +182,28 @@ export function addenda7DeemedCancellationNotices(input: MultiHouseSurchargeInpu
     .filter((h) => h.isLongTermRental && isAddenda7DeemedCancellation(h))
     .map((h) => {
       const head =
-        `${houseLabel(h.id)}: 임대의무기간이 2020.8.18. 전(${h.rentalCancelledDate!.toISOString().slice(0, 10)})에 끝나 ` +
+        `${houseLabel(h.id, input.sellingHouseId)}: 임대의무기간이 2020.8.18. 전(${h.rentalCancelledDate!.toISOString().slice(0, 10)})에 끝나 ` +
         `법률 제17482호 민간임대주택에 관한 특별법 부칙 제7조에 따라 2020.8.18.에 등록이 말소된 것으로 봅니다`;
       if (rentalCancellationStatus(h, input.transferDate) === "none") {
         return `${head} — 양도일(${input.transferDate.toISOString().slice(0, 10)})에는 아직 등록 중인 주택으로 판정했습니다.`;
       }
       if (isPreAddendaDemolishedCancellation(h)) {
         return (
-          `${houseLabel(h.id)}: 2020.8.18. 전에 재건축·재개발 등으로 멸실된 임대주택이라 법률 제17482호 민간임대주택에 관한 특별법 부칙 제7조에 따라 ` +
+          `${houseLabel(h.id, input.sellingHouseId)}: 2020.8.18. 전에 재건축·재개발 등으로 멸실된 임대주택이라 법률 제17482호 민간임대주택에 관한 특별법 부칙 제7조에 따라 ` +
           `자동말소된 것으로 보지 않아 장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})으로 보지 않았습니다 — ` +
           `${PRE_ADDENDA_DEMOLITION_RULING}은 거주주택 비과세(§155㉓) 질의이고, ${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}에 같은 결론을 적용한 해석은 확인하지 못했습니다(확인 필요).`
         );
+      }
+      // SR1225-141 — 단서를 실제로 적용한 행(auto_deemed)만 「적용했습니다」. 대상 목 · 부칙 제5조① 대상이 아니면 그 이유를 쓴다.
+      if (rentalCancellationStatus(h, input.transferDate) !== "auto_deemed") {
+        const target = provisoAddenda5Target(h, RA_CUT.Y2020_08_18, "auto");
+        const why =
+          h.rentalType == null || !PROVISO_TYPES.has(h.rentalType)
+            ? "단서 대상(가·다·라·마목)이 아니어서"
+            : target === undefined
+              ? "말소 전 민간임대주택 등록 유형을 몰라 단서 대상(법률 제17482호 민간임대주택에 관한 특별법 부칙 제5조① 적용 주택)인지 정할 수 없어(확인 필요)"
+              : "단서 대상(법률 제17482호 민간임대주택에 관한 특별법 부칙 제5조① 적용 주택 — 종전 단기민간임대주택 또는 장기일반민간임대주택 중 아파트 매입임대)이 아니어서";
+        return `${head}. 이 주택은 ${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}(임대기간요건을 갖춘 것으로 봄)의 ${why} 적용하지 않았습니다.`;
       }
       const applied = `${head}. 이 간주 말소에도 ${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}(임대기간요건을 갖춘 것으로 봄)를 적용했습니다(서면-2021-법규재산-6391 → 기획재정부 재산세제과-861).`;
       // 명부 행은 멸실 여부를 묻지 않는다(⑳ 카드 행은 「아니오」 = false가 온다).
@@ -214,7 +230,7 @@ export function separateHouseholdGiftNotices(
   if (!differs(result, alt)) return [];
   return targets.map(
     (h) =>
-      `${houseLabel(h.id)}: 별도세대에서 증여받기 전에 증여자의 임대사업자 등록이 말소된 주택이라 장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})으로 보지 않았습니다 — ` +
+      `${houseLabel(h.id, input.sellingHouseId)}: 별도세대에서 증여받기 전에 증여자의 임대사업자 등록이 말소된 주택이라 장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})으로 보지 않았습니다 — ` +
       `이 규정은 「사업자등록등을 한 거주자가 … 등록하여 임대하는」 주택이고, 수증자 세대에는 등록한 사람이 없습니다. ` +
       `동일세대원에게 증여받은 경우는 중과배제를 인정한 해석이 있으나(기획재정부 재산세제과-1591), 별도세대 증여를 직접 다룬 해석은 확인하지 못했습니다(확인 필요).`,
   );

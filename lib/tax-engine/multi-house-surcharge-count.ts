@@ -96,6 +96,13 @@ export const ARTICLE_BY_RENTAL_TYPE: Record<RentalHousingType, SharedRentalArtic
   A: "가", B: "나", C: "다", D: "라", E: "마", F: "바", G: "사", H: "아", I: "자",
 };
 
+/** 2018.9.13. — 마목 1)·아목 4) 조정대상지역 신규 취득 결격의 종전 규정 · 기존 공고 지역 기준일(SR1225-68) */
+const Y2018_09_13 = Date.UTC(2018, 8, 13);
+export function isAcquiredOnOrBefore918(house: Pick<HouseInfo, "acquisitionDate">): boolean {
+  const a = house.acquisitionDate;
+  return !!a && !Number.isNaN(a.getTime()) && a.getTime() <= Y2018_09_13;
+}
+
 /** HouseInfo → 공용 정규화 입력 (Phase 2 C3 — checkRentalArticle 위임). */
 function toNormalizedFromHouse(house: HouseInfo, transferDate: Date): NormalizedRentalUnit {
   return {
@@ -117,7 +124,9 @@ function toNormalizedFromHouse(house: HouseInfo, transferDate: Date): Normalized
     rentIncreaseUnder5Pct: house.rentIncreaseUnder5Pct ?? false,
     rentIncreaseContractDate: house.rentIncreaseContractDate, // 부칙<제29523호> 제6조
     transferDate,
-    isExcluded918Rule: house.isExcluded918Rule,
+    // SR1225-68 — 2018.9.13. 이전 취득은 마목 1) 종전 규정(대통령령 제29242호 부칙 제4조②1호) · 아목 4) 단서(이미 공고된 지역은
+    //   2018.9.13. 이전 취득을 조정대상지역 주택으로 보지 않음) — 칩을 켜도 결격으로 보지 않는다(⑳ 카드 행은 취득일 = 양도일이라 닿지 않는다).
+    isExcluded918Rule: house.isExcluded918Rule && !isAcquiredOnOrBefore918(house),
     hasContractDepositProof: house.hasContractDepositProof,
     firstSaleContractDate: house.firstSaleContractDate,
     isConvertedToSale: house.isConvertedToSale,
