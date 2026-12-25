@@ -4,7 +4,6 @@
  * 폼(이력 복원) → 「계산하기」(⑧) → Route POST → 결과 화면 일정표 카드의 글자로 잰다.
  * 기대 금액은 리뷰 보고서가 손계산으로 확정한 값이다(docs/review/inheritance-filing-form-2026-12).
  */
-import "fake-indexeddb/auto";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,7 +18,16 @@ vi.mock("@/lib/api/rate-limit", () => ({
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
   shouldBypassRateLimit: vi.fn().mockReturnValue(false),
 }));
-vi.mock("@react-pdf/renderer", async (orig) => ({ ...(await orig<object>()), PDFDownloadLink: () => null }));
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+// 이력 저장(IndexedDB)은 화면이 사라진 뒤에 끝나 상태를 바꾼다 — 느린 CI에서 「window is not defined」로 잡힌다
+vi.mock("@/lib/storage/use-auto-save-calculation", async (orig) => ({
+  ...(await orig<object>()),
+  useAutoSaveCalculation: () => ({ savedId: null, status: "idle" }),
+}));
+vi.mock("@/components/calc/inheritance-tax-save-handler", async (orig) => ({
+  ...(await orig<object>()),
+  useRecordCount: () => 0,
+}));
 
 import { POST } from "@/app/api/calc/inheritance/route";
 import { InheritanceTaxForm } from "@/components/calc/InheritanceTaxForm";
