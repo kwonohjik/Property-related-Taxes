@@ -70,6 +70,7 @@ import { mixedUseExemptBasis } from "./transfer-tax-mixed-use-exempt-basis";
 import { isOldSurchargeClauseEra } from "./data/surcharge-old-clauses-era";
 import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { resolveMixedUseSurchargeDeemed, type MixedUseSurchargeDeemed } from "./transfer-tax-mixed-use-surcharge-deemed";
+import { mixedConversionReqInput, mixedConversionTemporaryTwoHouse, mixedUsageChangeNotices, resolveMixedUsageChange } from "./transfer-tax-mixed-use-usage-change";
 import type {
   New994Result,
   Unsold989Result,
@@ -155,6 +156,8 @@ export function judgeMixedUseOneHouseExemption(
   //    면제한다는 점을 놓쳐, 수용·해외이주 등에 해당하는데도 보유 2년 미만이면 비과세를
   //    배제했다(**과다과세**). 단서 면제는 정본의 `meetsHolding` **내부**에 있으므로
   //    거주 축을 AND로 덧붙이는 방식으로는 고칠 수 없다 — 정본 함수 하나를 부른다.
+  // SR1225-136 — 상가 → 주택 용도변경(영 §154⑤ 단서). 전부 상가였던 건물은 정본 입력(`nonHousingToHousingConversion`)으로 싣는다.
+  const usageChange = resolveMixedUsageChange(asset);
   const exemptionReqInput = {
     // 주택 부분의 취득일 = 건물 취득일. §154①의 보유기간은 「해당 **주택**」의 보유기간이고
     // 겸용 건물의 주택 부분 취득일이 곧 건물 취득일이다.
@@ -202,6 +205,7 @@ export function judgeMixedUseOneHouseExemption(
      * 장기보유특별공제·세율 보유기간은 건물 취득일(증여일) 그대로다(아래 주택분 계산은 이 입력을 읽지 않는다).
      */
     giftHouseholdBasis: asset.giftHouseholdBasis,
+    ...mixedConversionReqInput(usageChange), // SR1225-136
   };
   // 경고 문구용 §154① 보유기간 — 정본과 같은 기산일(세대 통산이 성립하면 세대 보유 시작일, 아니면 건물 취득일).
   const exemptionHoldingStart = resolveExemptionHoldingStartDate(exemptionReqInput);
@@ -356,7 +360,9 @@ export function judgeMixedUseOneHouseExemption(
     houseCountExclusionApplied + mergeRentalExcluded,
     verifiedSpecial.specialActVerified15Count,
   );
-  const deemedInput = buildMixedDeemedInput(asset, exemptionReqInput, {
+  // SR1225-136 — §155① 종전·신규 순서도 용도변경일로 본다(서면-2024-법규재산-0823 질의3 · 전부 상가였던 건물)
+  const deemedAsset = { ...asset, temporaryTwoHouse: mixedConversionTemporaryTwoHouse(asset.temporaryTwoHouse, usageChange, transferDate) };
+  const deemedInput = buildMixedDeemedInput(deemedAsset, exemptionReqInput, {
     householdHousingCount: surcharge15Count,
     knownHouseExclusionCount: houseCountExclusionApplied + inheritedExcludedCount + mergeRentalExcluded,
     inheritedHouseExclusionCount: inheritedExcludedCount,
@@ -585,8 +591,14 @@ export function judgeMixedUseOneHouseExemption(
   if (houseCountOk && !meetsOneHouseRequirements) {
     // 어느 요건이 걸렸는지 사용자가 판별할 수 있도록 세 축을 모두 싣는다(침묵 과세 방지).
     const r = oneHouseSpecialRules.one_house_exemption;
+    const holdingLabel =
+      exemptionHoldingStart.getTime() === asset.buildingAcquisitionDate.getTime()
+        ? "건물 보유기간"
+        : usageChange && exemptionHoldingStart.getTime() === usageChange.date.getTime()
+          ? "상가를 주택으로 바꾼 날부터 보유기간" // SR1225-136
+          : "세대 통산 보유기간";
     warnings.push(
-      `${exemptionHoldingStart.getTime() === asset.buildingAcquisitionDate.getTime() ? "건물 보유기간" : "세대 통산 보유기간"} ` +
+      `${holdingLabel} ` +
         `${exemptionHolding.years}년 ${exemptionHolding.months}개월 · ` +
         `거주기간 ${mixedUseResidenceYearsLabel(exemptionReqInput.residencePeriodMonths)} · ` +
         // 판정(`meetsOneHouseResidenceRequirement`)과 같은 술어 — 법정동 코드 · 통산 기산일(§154⑧3호 · 증여 세대 통산) 기준.
@@ -594,6 +606,15 @@ export function judgeMixedUseOneHouseExemption(
         `취득 당시 조정대상지역 ${resolveWasRegulatedAtAcquisition(exemptionReqInput) ? "해당" : "미해당"} — ` +
         `1세대1주택 비과세 요건(보유 ${resolveOneHouseMinHoldingYears(transferDate, r.minHoldingYears)}년, 조정대상지역 취득 시 거주 ` +
         `${r.regulatedAreaMinResidenceYears}년, 소득세법 시행령 §154①) 미충족으로 주택분도 과세됩니다.`,
+    );
+  }
+
+  // SR1225-136 — 보유 기산일과 기간(전부 상가였던 건물) 고지
+  if (usageChange && isOneHouseholdForHouseCount) {
+    warnings.push(
+      ...mixedUsageChangeNotices({
+        change: usageChange, transferDate, residentialFloorArea: asset.residentialFloorArea, carved: false, changedPartUnmet: false, isOneHouseExempt,
+      }),
     );
   }
 

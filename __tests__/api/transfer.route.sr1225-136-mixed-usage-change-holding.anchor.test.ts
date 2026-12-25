@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
 
 import { loadFallbackTransferRates, preloadTaxRates } from "@/lib/db/tax-rates";
-import { LAND, MIX, blockedFields, mkForm, run, type J } from "./_helpers/sr1225-mixed-forms";
+import { LAND, MIX, blockedFields, count, mkForm, other, run, type J } from "./_helpers/sr1225-mixed-forms";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never);
@@ -68,5 +68,43 @@ describe("SR1225-136 커밋 1 — 상가 → 주택 용도변경일 필수(⑧ �
     // 양도일 뒤 날짜도 400
     expect(await status(busan("2023-01-10"), (b) => (b.mixedUse.partialUsageChange.usageChangeDate = "2026-06-11"))).toBe("400");
     expect(await status(busan("2023-01-10"), () => {})).toBe("200");
+  });
+});
+
+const DAEGU = { regionCode: "2726010100", addressJibun: "대구광역시 수성구 범어동 1", acquisitionDate: "2015-09-01", actualSalePrice: "950000000" };
+const gangnam = (date: string, newHouse: string, o: J = {}, transferDate?: string) =>
+  mkForm({ assets: [C2H(date, o)], houses: [other("n1", { acquisitionDate: newHouse })], transferDate });
+const HOLDING_NOTICE = "1세대1주택 비과세 보유기간을 상가를 주택으로 바꾼 날부터 셌습니다";
+const PRE_CUTOFF_NOTICE = "용도변경일을 보유기간에 반영하지 않았습니다 — 확인 필요";
+
+describe("SR1225-136 커밋 2 — 전부 상가였던 건물은 용도변경일부터 보유 · 거주 · §155① 순서를 본다", () => {
+  it.each<[string, () => ReturnType<typeof mkForm>, number]>([
+    // 「1세대 아님」 대조값과 같다(주택분 차익 448,030,603 · 공제 107,527,344 · 과세표준 298,546,736)
+    ["부산 1주택 · 용도변경 2026-01-10 — 보유 0년 5개월이라 과세", () => busan("2026-01-10"), 93_507_759],
+    ["부산 1주택 · 용도변경 2023-01-10 — 2년이 지나 비과세(회귀)", () => busan("2023-01-10"), 0],
+    ["대구 수성 1주택 · 용도변경 2026-03-02 · 2026-09-15 양도 9.5억 — 과세", () => mkForm({ assets: [C2H("2026-03-02", DAEGU)], n: 0, form: NOT_REGULATED, transferDate: "2026-09-15" }), 80_054_521],
+    ["대구 수성 1주택 · 용도변경 2023-03-02 — 비과세(회귀)", () => mkForm({ assets: [C2H("2023-03-02", DAEGU)], n: 0, form: NOT_REGULATED, transferDate: "2026-09-15" }), 0],
+    // 「의제 아님」(신규주택 2012-02-01) 대조값과 같다 — 2주택 +20%p
+    ["강남 신규주택 2025-02-01 · 용도변경 2026-01-10 — §155① 불성립 → 중과", () => gangnam("2026-01-10", "2025-02-01"), 217_704_448],
+    ["강남 신규주택 2023-06-20 · 용도변경 2023-07-10 — 신규주택이 먼저라 §155① 불성립(보유 2년은 채움)", () => gangnam("2023-07-10", "2023-06-20"), 217_704_448],
+    ["강남 용도변경 2023-07-10 · 신규주택 2024-03-01 — 종전주택 취득 1년 안의 신규 취득이라 §155① 불성립", () => gangnam("2023-07-10", "2024-03-01", { residencePeriodMonthsAsset: "30" }), 217_704_448],
+    ["강남 용도변경 2022-01-10 · 거주 30개월 · 신규주택 2024-06-01 — §155①이 계속 선다(회귀)", () => gangnam("2022-01-10", "2024-06-01", { residencePeriodMonthsAsset: "30" }), 0],
+    // 영 §167의10①12의2호는 법 §95④의 보유기간(취득일부터)을 본다 — 유예 안 양도는 기본세율(검증자 정정 1)
+    ["강남 2026-05-09 양도(유예 안) — 비과세 불성립 + 기본세율", () => gangnam("2026-01-10", "2025-02-01", {}, "2026-05-09"), 93_507_759],
+    // 용도변경일(2023-01-10)에 강남은 조정대상지역이다 — 취득(2014) 당시가 아니라 이 날로 거주요건을 본다
+    ["강남 1주택 · 용도변경 2023-01-10 · 거주 12개월 — 거주 2년 미달로 과세", () => mkForm({ assets: [C2H("2023-01-10", { residencePeriodMonthsAsset: "12" })], n: 0 }), 93_507_759],
+  ])("%s", async (_l, f, tax) => {
+    expect((await run(f())).tax).toBe(tax);
+  });
+
+  it("고지 — 보유 기산일과 기간, 2024.2.29. 전 양도는 취득일부터 센 사실", async () => {
+    const after = await run(busan("2026-01-10"));
+    expect(count(after.warnings, `${HOLDING_NOTICE}(2026.1.10.부터 0년 5개월`)).toBe(1);
+    expect(count(after.warnings, "상가를 주택으로 바꾼 날부터 보유기간 0년 5개월")).toBe(1);
+    // 정본 게이트(2024.2.29. 이후 양도분) 전 — 지금 값(취득일부터)을 두고 확인 필요
+    const before = await run(mkForm({ assets: [C2H("2023-01-10", BUSAN)], n: 0, form: NOT_REGULATED, transferDate: "2024-02-28" }));
+    expect(before.tax).toBe(0);
+    expect(count(before.warnings, PRE_CUTOFF_NOTICE)).toBe(1);
+    expect(count(before.warnings, HOLDING_NOTICE)).toBe(0);
   });
 });

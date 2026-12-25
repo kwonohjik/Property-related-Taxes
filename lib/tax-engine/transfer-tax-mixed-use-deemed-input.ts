@@ -15,7 +15,6 @@ export type MixedDeemedOmittedKey =
   | "residenceIntervals"
   | "residenceTransitionAcquisitionDate"
   | "residenceRightConversionDate"
-  | "nonHousingToHousingConversion"
   | "finalOneHouseRestart"
   | "nonResidentHoldingPeriod"
   | "nonHousingUsePeriod"
