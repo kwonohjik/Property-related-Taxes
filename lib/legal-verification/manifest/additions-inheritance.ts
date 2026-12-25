@@ -538,6 +538,18 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // 배분할 수 없는 사람을 수유자로 바꾸라는 안내(lib/calc/inheritance-required-inputs.ts)의 근거 · KoreanLaw 현행 본문 실독 2026-12-25
+    id: "INH.LEGATEE_DEFINITION",
+    citation: "상증법 §2 5호",
+    keywords: [
+      "\"수유자\"(受遺者)란 다음 각 목에 해당하는 자를 말한다",
+      "유증을 받은 자",
+      "사인증여에 의하여 재산을 취득한 자",
+      "신탁의 수익권을 취득한 자",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // ④는 종전에 감시망 밖이었다 — 키워드 3개가 ①②⑥만 봤다. 「해당 법인의 주주등」
     // 납세의무 게이트가 이 항에 통째로 달려 있으므로 **요건·수범자·단서 셋을 각각** 고정한다.
     // 특히 단서의 조문 열거가 바뀌면 게이트가 발동하면 안 되는 유형에서 발동한다.

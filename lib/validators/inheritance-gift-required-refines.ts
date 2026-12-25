@@ -37,6 +37,7 @@ import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "@/lib/calc/pre-2000-gift-rate-t
 import { familyBusinessMultiDoneeAutoTaxBase } from "@/lib/calc/inheritance-required-inputs";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
+import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
 import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
 import { giftPriorTimeBarredIssue } from "@/lib/calc/gift-required-inputs";
@@ -126,6 +127,9 @@ function refineTrustFirstIncome(items: readonly unknown[], date: string, key: "e
 
 interface InheritanceRequiredShape {
   estateItems: readonly unknown[];
+  debtItems?: readonly unknown[];
+  presumedItems?: readonly unknown[];
+  exemptions?: readonly unknown[];
   deathDate: string;
   decedentType?: string;
   preGiftsWithin10Years?: readonly unknown[];
@@ -142,6 +146,8 @@ interface InheritanceRequiredShape {
     | "legateeKinship"
     | "isForProfit"
     | "shareholders"
+    | "isHeir"
+    | "substituteGroupId"
   >[];
   deductionInput: Pick<
     InheritanceDeductionInput,
@@ -153,6 +159,7 @@ interface InheritanceRequiredShape {
     | "cohabitHouseStdPrice"
     | "cohabitDirectAmount"
     | "cohabitHouseRightType"
+    | "heirWaiverAmount"
   > & {
     heirs: Pick<Heir, "relation" | "birthDate" | "residentNumber" | "name" | "isDisabled" | "lifeExpectancyOverride">[];
     cohabitantDependents?: Pick<CohabitantDependent, "name" | "isDisabled" | "lifeExpectancyOverride">[];
@@ -233,6 +240,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // §23의2 동거주택 상속인별 지분(협의분할) 미입력 — 엔진 share_missing·⑧과 같은 술어
   const csi = cohabitShareIssue(d.estateItems as EstateItem[], d.deductionInput, d.decedentType);
   if (csi) add(ctx, csi.path, csi.message);
+  // 상속인·수유자가 아닌 사람에게 배분(자산·채무·추정·비과세) — ⑧ validateInheritanceTaxInput·단계 진행과 같은 술어
+  const allocated = d as unknown as Parameters<typeof nonPayerAllocationIssues>[0];
+  for (const iss of nonPayerAllocationIssues(allocated)) add(ctx, iss.path, iss.message);
   // #10 §30 단기재상속 — 분모·전의 산출세액
   const st = shortTermReinheritIssue(d.creditInput, d.deathDate);
   if (st) add(ctx, ["creditInput", ...st.path], st.message);

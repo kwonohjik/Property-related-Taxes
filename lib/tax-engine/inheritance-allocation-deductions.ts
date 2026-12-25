@@ -3,6 +3,7 @@
  *
  * inheritance-allocation.ts에서 추출. 순수 함수 모음:
  *  - resolveAllocationsByHeir: 협의분할 입력/법정상속분 fallback 집계
+ *  - computePresumedByHeir: 추정상속재산 분배(협의분할 비율 / 미입력분 합산 1회 법정상속분)
  *  - scaleMapToTotal: 목표 총액으로 비율 환산(잔액 흡수)
  *  - computeExemptByHeir: ㉠ 비과세/과세가액 불산입 2맵 분리 안분
  *  - computeDebtByHeirWithFuneralCap: ㉡ 채무/공과금/장례비 3맵 분리 안분(장례비 §14 한도)
@@ -29,6 +30,7 @@ import type {
   HeirAllocation,
   DebtItem,
   ExemptionCheckedItem,
+  PresumedInheritanceItem,
 } from "./types/inheritance-gift.types";
 import { safeMultiplyThenDivide } from "./tax-utils";
 
@@ -84,6 +86,59 @@ export function scaleMapToTotal(
     out.set(heirId, amt);
   });
   return out;
+}
+
+/**
+ * 추정상속재산 분배 — heirAllocations 입력 항목은 개별 비율 안분, 미입력 항목은 법정상속분.
+ * ★ 미입력 항목이 여럿이면 added를 합산한 뒤 **1회만** distributeByLegalShares 적용.
+ *   (항목별로 floor 안분하면 매 항목 잔액 흡수자(최다분자 상속인)가 +오차를 누적해
+ *    350M → 배우자 150,000,004 / 자녀 99,999,998 같은 오차 발생. 합산 1회 안분으로 차단.)
+ */
+export function computePresumedByHeir(
+  presumedItems: PresumedInheritanceItem[],
+  presumedAddedById: Map<string, number>,
+  legalShares: LegalShareResult,
+): Map<string, number> {
+  const presumedByHeir = new Map<string, number>();
+  let unallocatedPresumedTotal = 0; // 미입력(법정상속분 fallback) 항목 added 합산
+  for (const pi of presumedItems) {
+    const added = presumedAddedById.get(pi.id) ?? 0;
+    if (added === 0) continue;
+    const totalAlloc =
+      pi.heirAllocations?.reduce((s, a) => s + a.amount, 0) ?? 0;
+    if (pi.heirAllocations && pi.heirAllocations.length > 0 && totalAlloc > 0) {
+      // 협의분할 입력 — 개별 비율 안분 (사용자 명시 분배. 통상 added == totalAlloc)
+      // L-2 수정: 마지막 항목에 잔액 흡수 (feedback_floor_residual_absorption)
+      //   added != totalAlloc 시 각 항목 독립 floor → Σshare < added 최대 (n-1)원.
+      //   마지막 alloc에서 앞 항목 floor 합을 뺀 잔액을 배분하여 Σ == added 보장.
+      //   통상 케이스(added == totalAlloc)에선 마지막 항목도 동일 floor 값 → 결과 불변.
+      //   곱이 2^53을 넘으면 double 곱이 반올림돼 통상 케이스에서도 1원이 옮겨 갔다 → BigInt 경로(2026-12-14).
+      let allocatedSum = 0;
+      const allocs = pi.heirAllocations;
+      for (let ai = 0; ai < allocs.length; ai++) {
+        const alloc = allocs[ai];
+        const isLast = ai === allocs.length - 1;
+        const share = isLast
+          ? added - allocatedSum  // 잔액 흡수 — Σ == added 보장
+          : safeMultiplyThenDivide(added, alloc.amount, totalAlloc);
+        allocatedSum += share;
+        presumedByHeir.set(
+          alloc.heirId,
+          (presumedByHeir.get(alloc.heirId) ?? 0) + share,
+        );
+      }
+    } else {
+      // 미입력(또는 빈 협의분할) — 합산 후 일괄 안분 대상에 누적
+      unallocatedPresumedTotal += added;
+    }
+  }
+  if (unallocatedPresumedTotal > 0) {
+    const dist = distributeByLegalShares(unallocatedPresumedTotal, legalShares);
+    for (const [heirId, amt] of dist) {
+      presumedByHeir.set(heirId, (presumedByHeir.get(heirId) ?? 0) + amt);
+    }
+  }
+  return presumedByHeir;
 }
 
 /**
