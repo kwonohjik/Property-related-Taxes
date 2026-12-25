@@ -163,7 +163,7 @@ describe("완화 가정의 토지 감면 — 신고 시기를 «예»로 놓은 
    *   건물 전체 (3억 − 300만) × (1 − 14%) = 255,420,000 → 77,119,600, 토지 절반의 15% = 5,783,970 · 주택(10억/5억) 완화 222,810,000 · 원칙 322,310,000
    *   결정 294,145,630 · 지방 39,364,563 · 농특 1,156,794 → 334,666,987
    */
-  it("다건 — 일반건물 부담부증여의 이월과세 적용 카드도 개정규정으로 다시 구한다: 가산세가 없으면 334,666,987, 있으면 416,401,972", async () => {
+  it("다건 — 일반건물 부담부증여의 이월과세 적용 카드도 개정규정으로 다시 구한다: 가산세가 없으면 334,666,987, 있으면 416,466,938", async () => {
     const BG = {
       ...GB, ...prl("amended"), acquisitionCause: "carryover_gift", gbBuildingAcquisitionCause: "carryover_gift", acquisitionDate: "2023-06-01", fixedAcquisitionPrice: "", actualSalePrice: "",
       transferType: "burdened_gift", bgValuationMode: "sangjeungbeop_market", bgDonorRelation: "lineal_descendant", bgMarketValueAtTransfer: "1,000,000,000", bgMortgageDebtAmount: "300,000,000",
@@ -178,9 +178,9 @@ describe("완화 가정의 토지 감면 — 신고 시기를 «예»로 놓은 
       return { ...f, assets: f.assets.map(sameDayBuildingDonorDate) };
     };
     const home = (filed: string, over: object = {}) => form({ transferDate: "2026-09-16", ...HH3, filedFrom2027: filed, ...over }, [{ ...house(1000 * M, 500 * M, "yes"), acquisitionDate: "2014-01-01" }]);
-    // 무신고 20% + 납부지연(국세 211일 · 지방 153일) — 주택 예정신고 세액 222,810,000, 일반건물 77,119,600 − 5,783,970
+    // 무신고 20% + 납부지연(국세 212일 · 지방 153일) — 주택 예정신고 세액 222,810,000, 일반건물 77,119,600 − 5,783,970
     const PEN = { enablePenalty: true, filingType: "none", penaltyReason: "normal", paymentDeadline: "2027-02-28", actualPaymentDate: "2027-09-30" };
-    for (const [onHouse, onBuilding, total] of [[{}, {}, 334_666_987], [PEN, PEN, 416_401_972], [PEN, {}, 397_102_922], [{}, PEN, 353_966_037]] as const) {
+    for (const [onHouse, onBuilding, total] of [[{}, {}, 334_666_987], [PEN, PEN, 416_466_938], [PEN, {}, 397_151_940], [{}, PEN, 353_981_985]] as const) {
       const yes = await multi([home("yes", onHouse), gift("yes", onBuilding)]);
       const blank = await multi([home("", onHouse), gift("", onBuilding)]);
       expect([yes.determinedTax, yes.reductionAmount, yes.totalTax]).toEqual([294_145_630, 5_783_970, total]);

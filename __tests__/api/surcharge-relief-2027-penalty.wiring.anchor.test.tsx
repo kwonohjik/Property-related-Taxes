@@ -6,7 +6,7 @@
  *  ② 병기 계산은 «낸 세액»을 고정한다 — 직접 입력한 미납세액은 원칙 결정세액에서 낸 세액을 뺀 값이다.
  *  ③ 다건은 완화 여부가 예정신고 가산세만 바꿔도 병기와 고지가 나온다.
  *
- * 기대값은 손계산이다(국세 납부지연 = 납부일 전날까지, 지방 = 국세 기한 + 2개월 다음 날부터 납부일까지, 1일 10만분의 22).
+ * 기대값은 손계산이다(국세 납부지연 = 법정납부기한이 2027.1.1. 이후면 납부일까지 · 2026년이면 전날까지, 지방 = 국세 기한 + 2개월 다음 날부터 납부일까지, 1일 10만분의 22).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -132,7 +132,7 @@ describe("화면이 채운 미납세액 — 기납부가 없으면 «자동»", 
     return store().formData;
   }
 
-  it("버튼을 눌러도 지방소득세 납부지연가산세 1,622,315 · 총 492,226,955 그대로다", async () => {
+  it("버튼을 눌러도 지방소득세 납부지연가산세 1,622,315 · 총 492,319,055 그대로다", async () => {
     const before = await single(f("yes"));
     const saved = await pressPenaltyButton(f("yes"));
     expect(saved.unpaidTaxMode).toBe("auto");
@@ -143,7 +143,7 @@ describe("화면이 채운 미납세액 — 기납부가 없으면 «자동»", 
     expect(collectStepIssues(3, saved)).toEqual([]);
     const after = await single(saved);
     for (const r of [before, after])
-      expect([r.localIncomePenalty.delayed.unpaidLocalTax, r.localIncomePenalty.total, r.totalTax]).toEqual([53_826_000, 1_622_315, 492_226_955]);
+      expect([r.localIncomePenalty.delayed.unpaidLocalTax, r.localIncomePenalty.total, r.totalTax]).toEqual([53_826_000, 1_622_315, 492_319_055]);
     // «자동»을 «직접 입력»으로 바꾸면 채워 둔 금액이 보인다
     fireEvent.click(screen.getByRole("radio", { name: /^직접 입력/ }));
     expect(screen.getAllByDisplayValue("418,635,000").length).toBeGreaterThan(0);
@@ -187,7 +187,7 @@ describe("화면이 채운 미납세액 — 기납부가 없으면 «자동»", 
 });
 
 describe("병기 세액 — 직접 입력한 미납세액은 «낸 세액»을 고정해 다시 구한다", () => {
-  const D = { A: { principal: 334_510_000, relief: 345_923_539 }, B: { principal: 538_260_000, relief: 463_661_915 } };
+  const D = { A: { principal: 334_510_000, relief: 345_977_414 }, B: { principal: 538_260_000, relief: 463_661_915 } };
   it("단건 — 전액 미납을 직접 입력해도 «자동»과 같은 병기, 본 세액은 그대로", async () => {
     for (const [f, d] of [[CASE_A, D.A], [CASE_B, D.B]] as const) {
       const [auto, typed, yes] = [await single(f("")), await single(f("", manual(d.principal))), await single(f("yes"))];
@@ -200,10 +200,10 @@ describe("병기 세액 — 직접 입력한 미납세액은 «낸 세액»을 �
   });
   it("단건 — 4천만원을 냈으면 완화 결정세액에서도 4천만원을 낸 것이다", async () => {
     const paid = { priorPaidTax: "40000000" };
-    // A: 244,885,000 − 40,000,000 = 204,885,000 미납 — 무신고 40,977,000 · 지연 9,105,089 · 지방 가산세 4,097,700 + 635,553
+    // A: 244,885,000 − 40,000,000 = 204,885,000 미납 — 무신고 40,977,000 · 지연 9,150,164 · 지방 가산세 4,097,700 + 635,553
     const a = await single(CASE_A("", { ...paid, ...manual(294_510_000) }));
-    expect(a.surchargeReliefReference.totalTax).toBe(333_151_342);
-    expect((await single(CASE_A("yes", { ...paid, ...manual(204_885_000) }))).totalTax).toBe(333_151_342);
+    expect(a.surchargeReliefReference.totalTax).toBe(333_196_417);
+    expect((await single(CASE_A("yes", { ...paid, ...manual(204_885_000) }))).totalTax).toBe(333_196_417);
     // 본 세액은 입력한 미납세액 그대로다
     expect(a.penaltyDetail.delayedPaymentPenalty.unpaidTax).toBe(294_510_000);
     const b = await single(CASE_B("", { ...paid, ...manual(498_260_000) }));
@@ -225,8 +225,8 @@ describe("병기 세액 — 직접 입력한 미납세액은 «낸 세액»을 �
     // 먼저 양도한 토지가 기본공제를 쓴다 — 주택 예정신고 세액은 원칙 6억 × 62% − 35,940,000 = 336,060,000
     const first = form({ transferDate: "2027-04-20" }, [land(400 * M, 250 * M, "2015-02-02")]);
     const typed = await multi(2027, [first, CASE_A("", manual(336_060_000))]);
-    expect(typed.surchargeReliefReference.totalTax).toBe(373_520_064);
-    expect((await multi(2027, [first, CASE_A("yes")])).totalTax).toBe(373_520_064);
+    expect(typed.surchargeReliefReference.totalTax).toBe(373_574_197);
+    expect((await multi(2027, [first, CASE_A("yes")])).totalTax).toBe(373_574_197);
     // 4천만원을 냈다 — 완화 예정신고 세액 246,060,000 − 40,000,000
     const paid = await multi(2027, [first, CASE_A("", { priorPaidTax: "40000000", ...manual(296_060_000) })]);
     const paidYes = await multi(2027, [first, CASE_A("yes", { priorPaidTax: "40000000", ...manual(206_060_000) })]);
@@ -247,11 +247,11 @@ describe("병기 세액 — 직접 입력한 미납세액은 «낸 세액»을 �
       );
     const full = await bundled(f("", manual(582_510_000)));
     expect(full.determinedTax).toBe(582_510_000);
-    // 국세 432,885,000 × 152일 = 14,475,674 · 지방 58,251,000 × 91일 = 1,166,185
-    expect(full.surchargeReliefReference.totalTax).toBe(432_885_000 + 58_251_000 + 14_475_674 + 1_166_185);
-    // 1억원을 냈다 — 국세 332,885,000 × 152일 = 11,131,674 · 지방 33,288,500 × 91일 = 666,435
+    // 국세 432,885,000 × 153일 = 14,570,909 · 지방 58,251,000 × 91일 = 1,166,185
+    expect(full.surchargeReliefReference.totalTax).toBe(432_885_000 + 58_251_000 + 14_570_909 + 1_166_185);
+    // 1억원을 냈다 — 국세 332,885,000 × 153일 = 11,204,909 · 지방 33,288,500 × 91일 = 666,435
     const paid = await bundled(f("", manual(482_510_000)));
-    expect(paid.surchargeReliefReference.totalTax).toBe(432_885_000 + 58_251_000 + 11_131_674 + 666_435);
+    expect(paid.surchargeReliefReference.totalTax).toBe(432_885_000 + 58_251_000 + 11_204_909 + 666_435);
     expect(paid.filingUnitPenaltyDetail.delayedPaymentPenalty.unpaidTax).toBe(482_510_000);
   });
   it("겸용 — 합산 미납세액", async () => {
@@ -334,7 +334,7 @@ describe("다건 — 완화 여부가 가산세만 바꾸는 신고", () => {
   });
   it("완화해도 세액이 같은 신고는 미납세액을 결정세액보다 많이 적어도 고지와 병기가 없다", async () => {
     const LATE = { enablePenalty: true, filingType: "correct", paymentDeadline: "2027-08-31", actualPaymentDate: "2028-03-31" };
-    // 보유 1년 미만 단기세율 70%가 중과보다 크다 — 주택 348,250,000 + 토지 4,290,000 · 지방 35,254,000 · 미납 3억6천만원 × 212일 · 지방 3,600만원 × 151일
+    // 보유 1년 미만 단기세율 70%가 중과보다 크다 — 주택 348,250,000 + 토지 4,290,000 · 지방 35,254,000 · 미납 3억6천만원 × 213일 · 지방 3,600만원 × 151일
     const shortTerm = (relief: string) => [
       form({ transferDate: "2027-06-16", ...household(2), ...LATE, ...manual(360 * M) }, [house(1000 * M, 500 * M, relief, "2026-12-01")]),
       form({ transferDate: "2027-12-05" }, [land(250 * M, 200 * M, "2014-05-01")]),
@@ -344,14 +344,14 @@ describe("다건 — 완화 여부가 가산세만 바꾸는 신고", () => {
       form({ transferDate: "2027-06-16", ...household(2), ...LATE, ...manual(50 * M) }, [house(400 * M, 500 * M, relief)]),
       form({ transferDate: "2027-12-05" }, [land(250 * M, 600 * M, "2014-05-01")]),
     ];
-    for (const [forms, total] of [[shortTerm, 352_540_000 + 35_254_000 + 16_790_400 + 1_195_920], [loss, 2_332_000 + 166_100]] as const) {
+    for (const [forms, total] of [[shortTerm, 352_540_000 + 35_254_000 + 16_869_600 + 1_195_920], [loss, 2_343_000 + 166_100]] as const) {
       for (const relief of ["", "yes", "no"]) expect((await multi(2027, forms(relief))).totalTax, relief).toBe(total);
       const blank = await multi(2027, forms(""));
       expect([blank.surchargeReliefReference, reliefNotice(blank)]).toEqual([undefined, undefined]);
     }
     // 함께 양도 — 주택 차익 5억 + 토지 차손 8억
     const sold = await bundled(form({ transferDate: "2027-06-16", ...household(2), ...LATE, ...manual(50 * M) }, [house(1000 * M, 500 * M, ""), land(100 * M, 900 * M, "2014-05-01")]));
-    expect([sold.totalTax, sold.surchargeReliefReference, reliefNotice(sold)]).toEqual([2_332_000 + 166_100, undefined, undefined]);
+    expect([sold.totalTax, sold.surchargeReliefReference, reliefNotice(sold)]).toEqual([2_343_000 + 166_100, undefined, undefined]);
   });
   it("가산세까지 같으면 고지와 병기가 없다", async () => {
     // 정상신고 · 완납 — 가산세 입력은 있으나 어느 쪽이든 0원이다
