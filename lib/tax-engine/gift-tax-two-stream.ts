@@ -54,9 +54,9 @@ import {
 } from "./gift-prior-aggregation";
 import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
-import { aggregationExcludedUnderReportNotice } from "./credits/gift-filing-credit";
 import { giftReportedFilingWarnings } from "./credits/gift-filing-credit";
 import { isUnderReportedOnTime } from "./credits/gift-filing-credit";
+import { ordinaryRemainderReportNotice } from "./credits/gift-filing-credit";
 import { resolveGiftReportedFiling } from "./credits/gift-filing-credit";
 import { GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE } from "./credits/foreign-tax-credit";
 import { buildFilingFormRows } from "./gift-filing-form-rows";
@@ -423,8 +423,6 @@ export function calcGiftTaxTwoStream(
   if (aggExcl) {
     allBreakdown.push(...aggExcl.breakdown);
     for (const w of aggExcl.warnings) allWarnings.push(w);
-    // 이 스트림의 세액공제는 신고세액공제뿐이다 — 0원이면 줄어들 것이 없다
-    if (aggExcl.totalCredit > 0 && isUnderReportedOnTime(input)) allWarnings.push(aggregationExcludedUnderReportNotice(input.giftDate));
   }
   // 외국납부세액공제는 아래 일반 스트림(STEP 7)에서만 뺀다 — 특례분이 따로 계산되면 외국 재산이 그쪽일 수 있어
   //   확인 필요 안내(사용자 결정 2026-12-19). 합산배제 스트림이 이미 같은 안내를 냈으면 한 번만.
@@ -542,6 +540,9 @@ export function calcGiftTaxTwoStream(
   for (const law of creditResult.appliedLaws) allLaws.add(law);
   if (creditResult.excessDividendWarning) allWarnings.push(creditResult.excessDividendWarning);
   allWarnings.push(...giftReportedFilingWarnings(creditResult, { giftDate: input.giftDate, farmlandReduction: 0 }));
+  if (effectiveOrdinaryGrossValue === 0 && creditResult.filingCredit > 0 && isUnderReportedOnTime(input)) {
+    allWarnings.push(ordinaryRemainderReportNotice());
+  }
 
   // ─────────────────────────────────────────────
   // STEP 8: 최종 납부세액 합산
@@ -708,6 +709,7 @@ export function calcGiftTaxTwoStream(
           finalTax: aggExcl.finalTax,
           breakdown: aggExcl.breakdown,
           classes: aggExcl.classes,
+          filingCreditReported: aggExcl.filingCreditReported,
         }
       : undefined,
     // 2-스트림 전용 결과 필드 (T-03)

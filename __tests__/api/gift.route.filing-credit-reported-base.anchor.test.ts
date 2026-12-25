@@ -103,7 +103,7 @@ describe("언제 요구하나 — ⑧ = ⑩", () => {
     ["일반분", {}, true],
     ["특례 요건 미충족(투자 미완료) — 일반분이 된다", { ...STARTUP, startupInvestmentCompleted: false }, true],
     ["특례분만", { ...STARTUP, startupInvestmentCompleted: true }, false],
-    ["합산배제분만", EXCLUDED, false],
+    ["합산배제분만", EXCLUDED, true],
     ["과소신고 아님", { isUnderReported: false }, false],
     ["무신고로 바꿈", { filingStatus: "none" }, false],
   ])("GR-6 %s", async (_n, over, needed) => {
@@ -113,6 +113,25 @@ describe("언제 요구하나 — ⑧ = ⑩", () => {
     const { status, json } = await post(buildGiftTaxInput(f));
     expect(status, JSON.stringify(json)).toBe(needed ? 400 : 200);
     if (needed) expect(json.issues!.map((i) => i.message)).toContain(fe8(f));
+  });
+
+  it("GR-6b 합산배제분만 — 신고한 과세표준이 닿아 공제 3,357,835 (키가 빠지면 6,930,000) · 앞 증여 표시가 남아도 기납부세액을 묻지 않는다", async () => {
+    const f = form({ ...EXCLUDED, reportedTaxBase: "470000000", priorGifts: [prior({ filedGiftTaxBase: 0 }), prior({ giftDate: "2022-05-01" })] });
+    expect(fe8(f)).toBeNull();
+    const { status, json } = await post(buildGiftTaxInput(f));
+    expect(status, JSON.stringify(json)).toBe(200);
+    expect(json.result!.aggregationExcludedDetail!.totalCredit).toBe(3_357_835);
+    expect((await post(buildGiftTaxInput({ ...f, reportedTaxBase: "970000001" }))).status).toBe(422);
+  });
+
+  it("GR-6c 합산배제 호가 둘 이상이면 과소신고만 ⑧·⑩이 같은 문구로 막는다", async () => {
+    const two = { giftItems: [...EXCLUDED.giftItems, cash(500_000_000, { isAggregationExcludedGift: true, aggregationExcludedClass: "deemed_profit" })] as FormState["giftItems"] };
+    const f = form({ ...two, reportedTaxBase: "1" });
+    expect(fe8(f)).toContain("서식(신고)별로 나눠 계산하세요");
+    const { status, json } = await post(buildGiftTaxInput(f));
+    expect(status).toBe(400);
+    expect(json.issues!.map((i) => i.message)).toContain(fe8(f));
+    expect(fe8(form({ ...two, isUnderReported: false }))).toBeNull();
   });
 
   it("GR-7 0원 신고는 유효하다 — 빈칸과 다르다", async () => {

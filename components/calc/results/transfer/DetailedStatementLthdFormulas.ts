@@ -11,7 +11,7 @@
  *    특칙 문구를 쓴다(`lthd982Echo`).
  */
 
-import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer";
+import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import { isLthdTable2HoldingOnlyEra, table2ResidencePct } from "@/lib/tax-engine/data/lthd-table2-era";
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -73,7 +73,7 @@ export function buildLthdFallbackFormulas(args: LthdFallbackArgs): LthdFallbackF
   // 배제 케이스(§95② 본문 괄호 — 미등기·분양권·승계입주권·§104⑦ 중과): 산식 대신 사유 표시
   const exclusionLabel =
     !isAggregate && result.lthdExclusionReason
-      ? LTHD_EXCLUSION_LABEL[result.lthdExclusionReason]
+      ? lthdExclusionLabel(result.lthdExclusionReason, transferDate)
       : undefined;
 
   // 2020.12.31. 이전 양도분 표2 — 보유기간별 연 8%(80% 한도) 한 열뿐: 보유분 전액·거주분 0 (엔진 sub-step이 없는 옛 이력).
