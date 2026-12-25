@@ -133,6 +133,8 @@ export function ExpropriationBlock({
   const buildingStd = isBuildingOnly ? parseAmount(asset.buildingStandardPriceAtTransfer || "") : 0;
   const allThreePresent = stdPerSqm > 0 && compPerSqm > 0 && basisPerSqm > 0;
   const minPerSqm = allThreePresent ? Math.min(stdPerSqm, compPerSqm, basisPerSqm) : 0;
+  // 토지 × §164⑧ 환산 — ①(환산 전 공시지가) 대신 환산한 총액과 비교한다(엔진 `withSec164_8Base` · V-18). 환산액은 계산 단계에서 정해져 여기서는 비교 대상만 알린다.
+  const sec164_8On = asset.assetKind === "land" && asset.sapEnabled === true;
 
   function updateExpr(patch: Partial<ExprReduction>) {
     onChange({
@@ -334,7 +336,12 @@ export function ExpropriationBlock({
             />
           </div>
 
-          {allThreePresent && (
+          {allThreePresent && sec164_8On && (
+            <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+              → 「동일조정기간 양도당시 기준시가 환산」을 켰습니다. 환산이 적용되면 ① 대신 시행령 §164⑧로 환산한 총액을 ②·③ × 면적과 비교해 가장 작은 금액을 적용합니다.
+            </p>
+          )}
+          {allThreePresent && !sec164_8On && (
             <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
               → 적용 양도시 기준시가 ={" "}
               {isBuildingOnly && "토지분 "}

@@ -347,6 +347,8 @@ export interface TransferTaxInput {
    * (시행규칙 §80①1호가목 괄호가 개별주택가격·공동주택가격 공시를 명시적으로 포함).
    */
   sameAdjustmentPeriod?: SameAdjustmentPeriodTransferInput;
+  /** [엔진 내부 · 와이어 아님] STEP 0.47이 `standardPriceAtTransfer`를 영 §164⑧ 환산액으로 바꿨다 — 영 §164⑨1호 ㎡당 트랙이 이 총액에서 출발한다(V-18). */
+  stdPriceAtTransferBySec164_8?: true;
   // ── 공익수용 양도당시 기준시가 차감 특례 (소득세법 시행령 §164⑨ 1호) — 모두 optional, 미제공 시 현행 ──
   /** 양도원인 — "public_expropriation" 시 §164⑨1호 특례 게이트 후보. 2호(공매·경락)는 아래 isAuctionTransfer. */
   transferCause?: "general" | "public_expropriation";

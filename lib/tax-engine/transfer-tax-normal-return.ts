@@ -16,6 +16,7 @@ import { UNSOLD_98_FLAT_RATE } from "./transfer-reductions/unsold-98-constants";
 import { surchargeClauseBeatenByShortTerm, surchargeReliefEcho } from "./transfer-tax-rate-clause";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
 import { isLaterAcquiredLandExemptExcluded } from "./transfer-tax-appurtenant-land";
+import { appliedConversionStdPrice } from "./transfer-tax-expropriation-valuation";
 import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { CalculationStep, TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
 
@@ -198,7 +199,7 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
     estimatedBase: usedEstimated ? estimatedBase : undefined,
     estimatedDeduction: usedEstimated ? estimatedDeduction : undefined,
     estimatedStdPriceAtAcquisition: effectiveInput.useEstimatedAcquisition && !splitDetailForRate ? effectiveInput.standardPriceAtAcquisition : undefined,
-    estimatedStdPriceAtTransfer: effectiveInput.useEstimatedAcquisition && !splitDetailForRate ? effectiveInput.standardPriceAtTransfer : undefined,
+    estimatedStdPriceAtTransfer: effectiveInput.useEstimatedAcquisition && !splitDetailForRate ? appliedConversionStdPrice(effectiveInput.standardPriceAtTransfer, args) : undefined,
     expenses: appliedExpenses,
     swapApplied,
     swapComparison,

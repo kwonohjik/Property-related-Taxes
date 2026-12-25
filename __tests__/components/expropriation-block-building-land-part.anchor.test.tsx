@@ -50,4 +50,13 @@ describe("② 보상가액 자동 채움", () => {
     expect(l).toContain("→ 적용 양도시 기준시가 = 2,000,000 원/㎡ (셋 중 최소)");
     expect(l).not.toContain("건물분");
   });
+
+  it("§164⑧ 환산을 켠 토지 — ㎡당 최솟값 대신 비교 대상을 알린다(V-18) · 건물은 종전 문구", () => {
+    const filled = { compensationPerSqm: "9000000", compensationBasisStdPrice: "9000000", sapEnabled: true };
+    const l = render(<Harness init={{ assetKind: "land", ...filled }} />).container.textContent!.replace(/\s+/g, " ");
+    expect(l).toContain("① 대신 시행령 §164⑧로 환산한 총액을 ②·③ × 면적과 비교해");
+    expect(l).not.toContain("셋 중 최소");
+    cleanup();
+    expect(render(<Harness init={{ assetKind: "building", ...filled }} />).container.textContent).toContain("셋 중 최소");
+  });
 });
