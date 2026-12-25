@@ -16,6 +16,7 @@ import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer";
 import { CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import { CrisisOriginBarLine } from "@/components/calc/results/surcharge/CrisisOriginBarLine";
+import { countExclusionHouseRef, type HouseRefRow } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 
 interface MultiHouseSurchargeDetail {
   effectiveHouseCount: number;
@@ -41,6 +42,16 @@ interface Props {
   detail: MultiHouseSurchargeDetail;
   /** MHS2612-C37 (D-11) — 엔진이 실제로 장기보유특별공제를 배제했을 때(`lthdExclusionReason === "multi_house_surcharge"`)만 true. 없으면 장특 배제 문장을 그리지 않는다. */
   lthdExcludedBySurcharge?: boolean;
+  /** SR1225-113 — 결과 화면이 가진 명부(폼의 다른 보유 주택). 「산정 제외 주택」을 「보유 주택 N」으로 적는 데만 쓴다. */
+  houses?: readonly HouseRefRow[];
+}
+
+/** SR1225-113 — 산정 제외 주택 이름. 내부 행 id는 화면에 내보내지 않는다. */
+function excludedHouseName(houseId: string, houses: readonly HouseRefRow[] | undefined, cardRentalHouseIds: readonly string[] | undefined): string {
+  if (houseId === "selling") return "양도 주택";
+  // 장기임대주택 카드 호는 명부에 없고 id 자체가 「임대주택 N호」다(rental-card-surcharge-rows.ts)
+  if (cardRentalHouseIds?.includes(houseId)) return `장기임대주택 카드 ${houseId}`;
+  return countExclusionHouseRef(houses, houseId) ?? "보유 주택";
 }
 
 // 제외 사유 레이블 매핑
@@ -96,7 +107,7 @@ export const EXCLUSION_REASON_LABEL = {
   long_holding_10y_until_2020_06_30: "보유 10년 이상 주택 2020.6.30.까지 양도",
 } satisfies Record<ExclusionReason["type"], string>;
 
-export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge }: Props) {
+export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge, houses }: Props) {
   const surchargeTypeLabel =
     detail.effectiveHouseCount >= 3
       ? "3주택+"
@@ -169,7 +180,7 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge 
               <div key={h.houseId} className="flex items-start gap-2">
                 <span className="mt-0.5 shrink-0 text-muted-foreground">–</span>
                 <div>
-                  <span className="text-xs text-muted-foreground">주택 {h.houseId.replace("selling", "양도 주택")} </span>
+                  <span data-testid="surcharge-excluded-house-name" className="text-xs text-muted-foreground">{excludedHouseName(h.houseId, houses, detail.cardRentalHouseIds)} </span>
                   <span className="inline-block text-caption bg-muted/60 rounded px-1.5 py-0.5 font-medium">
                     {EXCLUDED_REASON_LABEL[h.reason] ?? h.reason}
                   </span>

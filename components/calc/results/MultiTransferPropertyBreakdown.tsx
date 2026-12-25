@@ -626,6 +626,7 @@ export function PropertyBreakdownAccordion({
             phdApartment={isPhdApartment(property?.form?.assets?.[0])}
             nblCarryoverDeemed={nblCarryoverDeemedBeforeGift(property?.form?.assets?.[0])}
             {...(bgOwnedPartOfResult(breakdown) ? { bgOwnerSplit: true } : {})}
+            houses={property?.form?.houses}
           />
           {/* 부담부증여 §159·증여세 명세 — 단건(`SingleDetailCards`)과 같은 카드. 연간 합산은 자산마다 다른 증여라 자산 행에 그린다(트랙 BG · Q-3 a).
               경고 배너는 합산 결과 화면이 한 번 그리므로 넘기지 않는다. */}

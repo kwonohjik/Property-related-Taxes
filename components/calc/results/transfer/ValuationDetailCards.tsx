@@ -23,6 +23,7 @@
 
 import type { TransferValuationDetailSource } from "@/lib/tax-engine/types/transfer-result.types";
 import { MultiHouseSurchargeDetailCard } from "@/components/calc/MultiHouseSurchargeDetailCard";
+import type { HouseRefRow } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 import { SurchargeHoldingStartLine } from "@/components/calc/results/surcharge/SurchargeHoldingStartLine";
 import { holdingStartLineApplies } from "@/components/calc/results/surcharge/SurchargeHoldingStartLine";
 import { NonBusinessLandResultCard } from "@/components/calc/NonBusinessLandResultCard";
@@ -80,6 +81,8 @@ interface Props {
   nblCarryoverDeemed?: NblCarryoverDeemedBeforeGift;
   /** 번들 자산 카드 — 가업상속 카드에 자산 라벨·«단독으로 본 공제액» 고지(transfer-fb-share Q-8) */
   bundledItemLabel?: string;
+  /** SR1225-113 — 다주택 중과 카드의 「산정 제외 주택」 이름용 명부(건마다 따로다) */
+  houses?: readonly HouseRefRow[];
 }
 
 export function ValuationDetailCards({
@@ -96,6 +99,7 @@ export function ValuationDetailCards({
   nblCarryoverDeemed,
   bgOwnerSplit,
   bundledItemLabel,
+  houses,
 }: Props) {
   // 전액 비과세 자산은 세율이 쓰이지 않으므로 다주택 중과 카드·기산일 줄을 그리지 않는다(단건 결과뷰와 같은 규칙).
   const surchargeShown = !isExempt;
@@ -126,6 +130,7 @@ export function ValuationDetailCards({
         <MultiHouseSurchargeDetailCard
           detail={result.multiHouseSurchargeDetail}
           lthdExcludedBySurcharge={result.lthdExclusionReason === "multi_house_surcharge"}
+          houses={houses}
         />
       )}
       {/* MHS2612-MS-16·MS-24 — 기산일 근거 줄(다건·일괄 breakdown은 pickValuationDetails가 echo를 싣는다) */}

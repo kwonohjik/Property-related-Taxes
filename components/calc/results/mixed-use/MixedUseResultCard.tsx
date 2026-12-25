@@ -149,6 +149,7 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
               <MultiHouseSurchargeDetailCard
                 detail={{ ...surcharge, warnings: surcharge.warnings.filter((w) => !breakdown.warnings.includes(w)) }}
                 lthdExcludedBySurcharge={breakdown.surchargeLthdExclusion !== undefined}
+                houses={formData?.houses}
               />
             </>
           )

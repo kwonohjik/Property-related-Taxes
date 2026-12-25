@@ -191,6 +191,7 @@ export function PropertyCard({
         {...(saleSplitActual ? { saleSplitActual } : {})}
         phdApartment={phdApartment}
         bundledItemLabel={breakdown.propertyLabel}
+        houses={houses}
       />
     </div>
   );
