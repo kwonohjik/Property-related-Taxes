@@ -19,7 +19,9 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import {
   getComprehensiveParams,
   getComprehensiveSelectableYears,
+  HOUSE_COUNT_RATE_ABOLISHED_YEAR,
 } from "@/lib/tax-engine/data/comprehensive-historical";
+import { housingAmendment2027Notices } from "@/lib/tax-engine/comprehensive-amendment-2027-notice";
 import {
   resolveCorporateHousingClass,
   requiredCorporateReqKey,
@@ -124,6 +126,17 @@ function YearLawHintCard({ year, isCorporate }: { year: number; isCorporate: boo
             세율: 일반(2주택 이하) 0.6%~3.0% / 다주택(조정2주택·3주택+) 1.2%~6.0%
             (종합부동산세법 §9① 구법)
           </p>
+        ) : year >= HOUSE_COUNT_RATE_ABOLISHED_YEAR ? (
+          <p>
+            세율: 주택 수와 관계없이 0.5%~5.0% (
+            <LawArticleModal legalBasis="종합부동산세법 §9" label="§9①2호" />)
+          </p>
+        ) : year >= 2027 ? (
+          <p>
+            세율: 2주택 이하 0.5%~3.5% / 3주택 이상 12억 초과 중과 2.0%~5.0% (
+            <LawArticleModal legalBasis="종합부동산세법 §9" label="§9①1호" /> — 주택 수
+            자동 적용)
+          </p>
         ) : (
           <p>
             세율: 2주택 이하 0.5%~2.7% / 3주택 이상 12억 초과 중과 2.0%~5.0% (
@@ -142,6 +155,9 @@ function YearLawHintCard({ year, isCorporate }: { year: number; isCorporate: boo
             <LawArticleModal legalBasis="종합부동산세법 §10" label="§10" />)
           </p>
         )}
+        {housingAmendment2027Notices(year, isCorporate).map((notice) => (
+          <p key={notice}>{notice}</p>
+        ))}
         {isHousingTransitionalCapYear(year) && (
           <p>
             재산세: 2024.1.1. 전 과세 주택은 2028.12.31.까지 재산세에 종전 지방세법 §122 세부담상한 적용
@@ -316,12 +332,22 @@ export function Step1Basic() {
               <p className="font-semibold">
                 적용: {corpBadge.ho} 법인 주택분 특례
               </p>
-              <p>{corpBadge.desc}</p>
+              <p>
+                {corporateClass !== "corporate_special" && selectedYear >= HOUSE_COUNT_RATE_ABOLISHED_YEAR
+                  ? "§9①2호 누진세율(주택 수 무관) · 기본공제 9억 · 세부담상한 적용"
+                  : corpBadge.desc}
+              </p>
               {corporateClass === "corporate_special" && (
                 <p>
-                  세율: 2주택 이하 {(params.corporateRate2HouseOrLess * 100).toFixed(1)}% / 3주택 이상{" "}
-                  {(params.corporateRate3HouseOrMore * 100).toFixed(1)}%
-                  {selectedYear <= 2022 ? " (≤2022 조정 2주택 포함)" : ""}
+                  {selectedYear >= HOUSE_COUNT_RATE_ABOLISHED_YEAR ? (
+                    <>세율: 주택 수와 관계없이 {(params.corporateRate3HouseOrMore * 100).toFixed(1)}%</>
+                  ) : (
+                    <>
+                      세율: 2주택 이하 {(params.corporateRate2HouseOrLess * 100).toFixed(1)}% / 3주택 이상{" "}
+                      {(params.corporateRate3HouseOrMore * 100).toFixed(1)}%
+                      {selectedYear <= 2022 ? " (≤2022 조정 2주택 포함)" : ""}
+                    </>
+                  )}
                 </p>
               )}
               {(corporateClass === "corporate_general" ||

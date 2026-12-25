@@ -17,7 +17,7 @@
  * 범위: 직전연도 일반/1세대1주택 + 다주택 중과(isMultiHouseRate 자동 판정 — taxableHouseCount·isMultiHouseInAdjustedArea 입력 시 housingBracketsMulti 분기).
  */
 
-import { truncateToTenThousand, safeMulDivRound, safeMultiplyThenDivide } from "./tax-utils";
+import { applyRate, truncateToTenThousand, safeMulDivRound, safeMultiplyThenDivide } from "./tax-utils";
 import { PROPERTY_CONST } from "./legal-codes";
 import { getComprehensiveParams } from "./data/comprehensive-historical";
 import { getPropertyFmrForProration } from "./data/comprehensive-historical";
@@ -93,10 +93,10 @@ export function calcPreviousYearEquivalent(
     : p.basicDeductionGeneral;
   // ③ 공정시장가액비율 (2021 = 0.95)
   const fairMarketRatio = p.fairMarketRatioHousing;
-  // ④ 종부세 과세표준 = trunc10k(floor((감면후 ① − ②) × ③))
+  // ④ 종부세 과세표준 = trunc10k(floor((감면후 ① − ②) × ③)) — applyRate: 0.7 실수 곱은 만원을 잃는다
   // D 지점: effectiveAssessedValue 기준으로 taxBase 산정
   const afterDeduction = Math.max(effectiveAssessedValue - basicDeduction, 0);
-  const taxBase = truncateToTenThousand(Math.floor(afterDeduction * fairMarketRatio));
+  const taxBase = truncateToTenThousand(applyRate(afterDeduction, fairMarketRatio));
   // ⑤⑥ 누진세율 — 직전연도 다주택 중과 분기 (시행령 §5② 직전연도 세법 적용)
   //   조정 2주택(≤2022) 또는 3주택 이상 → housingBracketsMulti. 미입력 = 일반(하위호환).
   const houseCount =

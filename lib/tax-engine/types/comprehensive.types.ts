@@ -54,6 +54,12 @@ export interface ComprehensiveBracket {
   deduction: number;   // 누진공제액 (원)
 }
 
+/** 종합합산 토지 최고구간(45억 초과, §14①) — 귀속연도에 따라 3% 또는 4% */
+export interface AggregateLandTopBracket {
+  rate: number;
+  deduction: number;
+}
+
 // ============================================================
 // 1. 합산배제 관련 타입 — 별도 파일(800줄 정책). 로컬 사용 + 하위호환 re-export
 // ============================================================

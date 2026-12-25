@@ -176,9 +176,10 @@ function HousingTaxSection({
         .join(" · ");
     }
     if (result.isMultiHouseRateApplied) {
-      return parseInt(result.assessmentDate.slice(0, 4)) <= 2022
+      const year = parseInt(result.assessmentDate.slice(0, 4));
+      return year <= 2022
         ? "다주택 중과세율 적용 (조정대상지역 2주택 또는 3주택 이상 — 구 §9①3호)"
-        : "3주택 이상 중과세율 적용 (§9①2호 — 12억 초과 구간)";
+        : `3주택 이상 중과세율 적용 (${year >= 2027 ? "§9①1호나목" : "§9①2호"} — 12억 초과 구간)`;
     }
     return undefined;
   }
