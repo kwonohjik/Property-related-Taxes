@@ -233,6 +233,7 @@ export function runInheritanceDeductionStep(
   // 본 계산(PASS2)과 가업상속공제 200% 판정(PASS1)이 같은 값을 쓴다.
   const deductionInput = {
     ...input.deductionInput,
+    foreignAddressHeir: input.foreignAddressHeir, // §67④ — §23·가업 임원 취임의 신고기한(200% 판정 PASS1도 같은 기한)
     spouseActualAmount:
       typedSpouseActual ?? (splitActualAmountTable ?? defaultActualAmountTable)?.actualAmount,
   };

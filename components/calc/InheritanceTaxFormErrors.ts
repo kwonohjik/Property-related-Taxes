@@ -35,6 +35,7 @@ import { capitalChangeIssues } from "@/lib/calc/payment-in-kind-capital-change";
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import { isSplitPaymentBeforeEnactment } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritancePriorGiftsLegateeKinshipError } from "@/lib/calc/prior-gift-legatee-kinship-rule";
 import { inheritanceManualPriorGiftIssuesAt } from "@/lib/calc/prior-gift-manual-row-rule";
 import { legacyGlobalGenerationSkipError } from "@/lib/calc/inheritance-legacy-generation-skip";
@@ -61,6 +62,7 @@ import { legacyGlobalGenerationSkipError } from "@/lib/calc/inheritance-legacy-g
 const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   // ── inheritanceTaxInputSchema (최상위)
   decedentType: "거주자 구분",
+  foreignAddressHeir: "외국에 주소를 둔 상속인",
   deathDate: "상속개시일",
   estateItems: "상속재산",
   funeralExpense: "장례비",
@@ -366,7 +368,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     // 분납 신설(2001.1.1.) 전 신고기한분 — 분납 카드·별지9호 ㊹·calcInstallmentSplit과 같은 술어
     if (
       form.splitPaymentEnabled &&
-      isSplitPaymentBeforeEnactment(getInheritanceFilingDueDates(form.deathDate, form.decedentType).filing)
+      isSplitPaymentBeforeEnactment(getInheritanceFilingDueDates(form.deathDate, inheritanceFilingAddressOf(form)).filing)
     ) {
       errors.push(
         "분납(§70②)은 2001. 1. 1. 전 신고기한분에는 제도가 없어 신청할 수 없습니다 — 분납 신청을 끄세요.",

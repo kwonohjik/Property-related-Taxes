@@ -47,7 +47,7 @@ describe("상속·증여 신고·분납기한", () => {
 
   it("MED-2 상속 2025-04-10 → 10-31 · 비거주자 2026-01-31 / 2025-06-10 → 12-31", () => {
     expect(getInheritanceFilingDueDates("2025-04-10").filing).toBe("2025-10-31");
-    expect(getInheritanceFilingDueDates("2025-04-10", "non_resident").filing).toBe("2026-01-31");
+    expect(getInheritanceFilingDueDates("2025-04-10", { decedentType: "non_resident", foreignAddressHeir: undefined }).filing).toBe("2026-01-31");
     expect(getInheritanceFilingDueDates("2025-06-10").filing).toBe("2025-12-31");
   });
 

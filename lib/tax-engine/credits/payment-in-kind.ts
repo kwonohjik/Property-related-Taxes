@@ -18,14 +18,21 @@ import type {
   PaymentInKindInput,
   PaymentInKindResult,
   FillOrderStep,
+  PaymentInKindGiftTotals,
+  UnlistedStockLimit,
 } from "../types/inheritance-payment-in-kind.types";
+import type { GiftPriorPropertyCategory, PriorGift } from "../types/inheritance-prior-gift.types";
 import type {
   EstateItem,
+  Heir,
   InheritanceTaxResult,
 } from "../types/inheritance-gift.types";
 
 /** §73①2호 — 물납 신청 최소 납부세액(초과 요건) */
 export const PAYMENT_IN_KIND_MIN_TAX = 20_000_000;
+
+/** §73④ 신설(대통령령 제28638호 부칙 §11) — 이날 이후 물납을 신청하는 경우부터 */
+export const UNLISTED_CAP_START = "2018-04-01";
 
 /** §74② 충당순서 라벨 (6단계) */
 const FILL_ORDER_LABELS = [
@@ -69,6 +76,96 @@ function computeEligibleRealSec(input: PaymentInKindInput): number {
     0,
     baseEligible + unlistedEligible - ineligibleManagementValue,
   );
+}
+
+const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+
+/** §73④ 고지 — 허용한도를 이 한도로 낮췄을 때. 넣고 뺀 가정을 모두 적는다 */
+function unlistedLimitNotices(
+  limit: { otherValue: number; unlistedCap: number; total: number },
+  input: PaymentInKindInput,
+): string[] {
+  const { otherValue, unlistedCap, total } = limit;
+  const head = `비상장주식 한도(${TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_CAP})를 반영해 물납 허용한도를 ${won(total)}으로 낮췄습니다 — `;
+  const unlisted = unlistedCap > 0 ? `비상장주식으로는 ${won(unlistedCap)}까지만 물납할 수 있` : "비상장주식으로는 물납할 수 없";
+  const gifts = input.gifts;
+  return [
+    // 물납할 다른 재산이 없으면 §73④ 한도가 그대로 답이다 — 해석이 필요한 것은 다른 재산을 함께 볼 때다
+    otherValue === 0
+      ? `${head}${unlisted}습니다.`
+      : `${head}${unlisted}어, 비상장주식이 아닌 물납 재산 ${won(otherValue)}${unlistedCap > 0 ? "과 더한 금액" : ""}을 한도로 보았습니다. ` +
+        "다른 물납 재산의 가액을 이렇게 한도에 넣는 방법을 직접 다룬 해석례는 찾지 못해 확인 필요합니다.",
+    ...(gifts && gifts.unlistedStock > 0
+      ? [
+          `상속인·수유자가 미리 증여받은 비상장주식 ${won(gifts.unlistedStock)}도 비상장주식 한도의 과세가액에서 뺐습니다(사전-2019-법령해석재산-0284).`,
+        ]
+      : []),
+    ...(gifts && gifts.realEstate > 0
+      ? [
+          `비상장주식 한도에 견준 물납 재산에는 상속인·수유자가 미리 증여받은 부동산 ${won(gifts.realEstate)}을 증여 당시 가액으로 넣었습니다. 실제 수납가액은 상속개시일 현재 평가액입니다(${TAX_CREDIT.PAYMENT_IN_KIND_GIFT_ACCEPTANCE}).`,
+        ]
+      : []),
+    ...(gifts && gifts.unknownType > 0
+      ? [
+          `자산 종류를 고르지 않은 사전증여 ${won(gifts.unknownType)}은 비상장주식 한도에 반영하지 못했습니다. 비상장주식이나 부동산이면 한도가 더 커질 수 있으니 사전증여 입력에서 「부표 1 표시」를 펼쳐 「자산 종류」를 고르세요.`,
+        ]
+      : []),
+    ...(input.assets.ineligibleManagementValue > 0
+      ? [
+          otherValue > 0
+            ? "비상장주식 한도를 계산할 때 관리·처분 부적당 제외액이 어느 재산인지 입력에 없어 비상장주식부터 뺀 것으로 보았습니다. 부동산 등 다른 재산이면 물납할 수 있는 금액이 더 적을 수 있습니다."
+            : "관리·처분 부적당 제외액은 비상장주식 한도에서도 뺐습니다.",
+        ]
+      : []),
+    ...(input.exemptAmount > 0 && total > 0
+      ? [
+          "비과세·공익법인 출연 재산이 어느 재산인지 입력에 없어 비상장주식 한도에서 빼지 않았습니다. 그 재산이 부동산이나 비상장주식이면 물납할 수 있는 금액이 더 적을 수 있습니다.",
+        ]
+      : []),
+  ];
+}
+
+/** §73④가 적용되는 신청분인가 — 신청일을 모르면 현행(적용) */
+function appliesUnlistedCap(applicationDate: string | undefined): boolean {
+  return !applicationDate || applicationDate >= UNLISTED_CAP_START;
+}
+
+/**
+ * §73④를 허용한도에 반영 — 비상장주식으로는 한도까지만 낼 수 있으므로, 물납할 수 있는 최대액은
+ * 「비상장주식이 아닌 충당 재산 가액 + §73④ 금액」이다(충당순서 §74②도 비상장주식이 뒤다).
+ * 관리·처분 부적당 제외액은 어느 재산인지 입력에 없다 — 비상장주식부터 뺀 것으로 보고(한도가 가장 큰 쪽) 넘는 만큼만 다른 재산에서 뺀다.
+ * 물납할 수 없는 비상장주식은 §73④ 금액에서도 뺀다(조심2020서0749 「물납가능한 비상장주식을 기준으로 한도를 산정」).
+ */
+function resolveUnlistedLimit(
+  input: PaymentInKindInput,
+  /** 납부세액 − (과세가액 − 비상장주식 − 거주주택) — 0 하한 전 */
+  rawCap: number,
+  statutoryLimit: number,
+): UnlistedStockLimit | undefined {
+  const { assets } = input;
+  if (assets.unlistedStockValue <= 0 || !appliesUnlistedCap(input.applicationDate)) return undefined;
+  const excludedUnlisted = Math.min(assets.ineligibleManagementValue, assets.unlistedStockValue);
+  const otherValue = Math.max(
+    0,
+    assets.realEstateValue +
+      assets.eligibleSecuritiesValue +
+      assets.governmentBondValue +
+      assets.restrictedListedValue +
+      (input.gifts?.realEstate ?? 0) -
+      (assets.ineligibleManagementValue - excludedUnlisted),
+  );
+  const unlistedCap = Math.max(0, rawCap - excludedUnlisted);
+  const total = otherValue + unlistedCap;
+  const binding = total < statutoryLimit;
+  const capParts = {
+    finalTax: input.finalTax,
+    taxableEstateValue: input.taxableEstateValue,
+    unlistedStock: assets.unlistedStockNetOfSecured,
+    giftUnlistedStock: input.gifts?.unlistedStock ?? 0,
+    heirResidence: assets.heirResidenceNetOfSecured,
+    excludedUnlisted,
+  };
+  return { otherValue, unlistedCap, total, capParts, binding, notices: binding ? unlistedLimitNotices({ otherValue, unlistedCap, total }, input) : [] };
 }
 
 /** 물납 적격 판정 (§73① 3요건) — 인쇄 게이트용 경량 술어 */
@@ -127,14 +224,21 @@ export function calcPaymentInKindAssessment(
     0,
     finalTax - netFinancialForLimit - tradableListedValue,
   );
-  const allowedLimit = Math.max(0, Math.min(limit1, limit2));
+  const statutoryLimit = Math.max(0, Math.min(limit1, limit2));
 
   // 비상장 캡 (§73④, 기준=상속세 과세가액 taxableEstateValue)
   //   U-48: 과세가액은 이미 §14 채무를 뺀 값 — 빼는 비상장·거주주택 가액도 「해당 자산에 담보된 채무액을 차감한 가액」(순액)
-  const unlistedStockCap = Math.max(
-    0,
-    finalTax - (taxableEstateValue - unlistedStockNetOfSecured - heirResidenceNetOfSecured),
-  );
+  //   사전증여로 가산한 비상장주식도 뺀다(사전-2019-법령해석재산-0284)
+  const rawUnlistedCap =
+    finalTax -
+    (taxableEstateValue - unlistedStockNetOfSecured - heirResidenceNetOfSecured - (input.gifts?.unlistedStock ?? 0));
+  const unlistedStockCap = Math.max(0, rawUnlistedCap);
+
+  const unlistedLimit = resolveUnlistedLimit(input, rawUnlistedCap, statutoryLimit);
+  const allowedLimit = Math.min(statutoryLimit, unlistedLimit?.total ?? statutoryLimit);
+
+  // ③에 넣은 사전증여 부동산은 충당순서 표에도 같은 금액으로 싣는다
+  const giftRealEstate = unlistedLimit ? (input.gifts?.realEstate ?? 0) : 0;
 
   // 충당순서 (상증령 §74②)
   const availableByOrder = [
@@ -143,7 +247,7 @@ export function calcPaymentInKindAssessment(
     //   🔴 2026-08-10 정정: 종전에는 여기에 eligibleSecuritiesValue(= §74②**4호**)가 들어가고
     //   4순위가 `0`으로 하드코딩돼 **법령 매핑이 한 칸씩 밀려** 있었다.
     restrictedListedValue,
-    Math.max(0, realEstateValue - heirResidenceValue), // 3 국내 부동산 (§74②3호 — 제6호 거주주택 제외)
+    Math.max(0, realEstateValue - heirResidenceValue) + giftRealEstate, // 3 국내 부동산 (§74②3호 — 제6호 거주주택 제외)
     eligibleSecuritiesValue, // 4 §74②4호 — ①2호 유가증권 중 1·2·5호를 제외한 나머지
     unlistedStockValue, // 5 비상장주식
     heirResidenceValue, // 6 상속인 거주 주택·부수토지 (§74②6호)
@@ -154,10 +258,12 @@ export function calcPaymentInKindAssessment(
     availableValue: availableByOrder[i],
     note:
       i === 4
-        ? "최후순위·§73④ 한도·관리처분 부적당 주의(§71②)"
+        ? `최후순위·${appliesUnlistedCap(input.applicationDate) ? "§73④ 한도·" : ""}관리처분 부적당 주의(§71②)`
         : i === 5
           ? "최후순위"
-          : undefined,
+          : i === 2 && giftRealEstate > 0
+            ? `사전증여 ${won(giftRealEstate)} 포함(증여 당시 가액)`
+            : undefined,
   }));
 
   // 경고
@@ -172,8 +278,15 @@ export function calcPaymentInKindAssessment(
       "관리·처분 부적당 재산은 물납 청구액에서 제외됩니다(상증령 §73③·§71①).",
     );
   }
-  // 비상장주식이 없으면 §73④ 한도가 걸리지 않으므로 안내하지 않는다
-  if (assets.section73_4LeaseDepositDeducted && unlistedStockValue > 0) {
+  // 요건을 못 채우면 허용한도를 보이지 않으므로 한도 고지도 내지 않는다
+  if (eligible) warnings.push(...(unlistedLimit?.notices ?? []));
+  if (eligible && unlistedStockValue > 0 && !unlistedLimit) {
+    warnings.push(
+      `물납 신청일(입력이 없으면 신고기한)이 2018. 4. 1. 전이라 비상장주식 한도(${TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_CAP})를 적용하지 않았습니다. 2018. 4. 1. 이후 물납을 신청하면 적용됩니다(${TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_CAP_ADDENDA}).`,
+    );
+  }
+  // 비상장주식이 없거나 적용 시기 전이면 §73④ 한도가 걸리지 않으므로 안내하지 않는다
+  if (assets.section73_4LeaseDepositDeducted && unlistedLimit) {
     warnings.push(
       `비상장주식 물납 한도(${TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_CAP})는 비상장주식·상속인 거주주택 가액에서 그 자산에 연결해 공제한 채무(저당 채무 + 임대보증금)를 뺀 가액으로 계산했습니다. 임대보증금이 「해당 자산에 담보된 채무액」에 들어가는지는 확인 필요합니다.`,
     );
@@ -203,11 +316,41 @@ export function calcPaymentInKindAssessment(
     limit2,
     allowedLimit,
     unlistedStockCap,
+    ...(unlistedLimit ? { unlistedLimit } : {}),
     fillOrder,
     requestedAmount,
     acceptedRequest,
     warnings,
   };
+}
+
+/** 물납할 수 있는 부동산인 사전증여 자산 종류 — 부동산을 취득할 수 있는 권리는 상증령 §74①1호 「부동산」이 아니다 */
+const GIFT_REAL_ESTATE: ReadonlySet<GiftPriorPropertyCategory> = new Set<GiftPriorPropertyCategory>([
+  "real_estate_land",
+  "real_estate_individual_house",
+  "real_estate_apartment",
+  "real_estate_officetel",
+  "real_estate_building",
+]);
+
+/**
+ * 과세가액에 가산한 사전증여를 물납 한도에서 쓰는 종류로 나눈다 — 상속인·수유자가 받은 것만(상증법 §73①1호 괄호).
+ * `beneficiaryType: "legatee"`는 상속인이 아닌 사람 전부(사위·후순위 형제 등)라 쓰지 않는다 — 수유자는 수증자로 고른 카드의 관계로 가린다.
+ * `aggregatedGifts` = §13 합산 기간 안의 증여(엔진 STEP 4.5 `cutoffFilteredGifts`). 하나도 없으면 undefined.
+ */
+export function derivePaymentInKindGifts(
+  aggregatedGifts: readonly PriorGift[],
+  heirs: readonly Pick<Heir, "id" | "relation">[],
+): PaymentInKindGiftTotals | undefined {
+  const legateeIds = new Set(heirs.filter((h) => h.relation === "legatee").map((h) => h.id));
+  const totals: PaymentInKindGiftTotals = { unlistedStock: 0, realEstate: 0, unknownType: 0 };
+  for (const g of aggregatedGifts) {
+    if (!g.isHeir && !(g.doneeId !== undefined && legateeIds.has(g.doneeId))) continue;
+    if (g.propertyCategory === undefined) totals.unknownType += g.giftAmount;
+    else if (g.propertyCategory === "unlisted_stock") totals.unlistedStock += g.giftAmount;
+    else if (GIFT_REAL_ESTATE.has(g.propertyCategory)) totals.realEstate += g.giftAmount;
+  }
+  return totals.unlistedStock + totals.realEstate + totals.unknownType > 0 ? totals : undefined;
 }
 
 /**

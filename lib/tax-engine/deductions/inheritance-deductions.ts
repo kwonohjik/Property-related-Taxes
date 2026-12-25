@@ -13,6 +13,7 @@
 import type { FamilyBusinessMediumGuard } from "../types/inheritance-family-business.types";
 import { INH } from "../legal-codes";
 import { statutoryHeirIds } from "../inheritance-legal-share";
+import { inheritanceFilingMonths } from "../inheritance-gift-filing-era";
 import type {
   CalculationStep,
   EstateItem,
@@ -429,6 +430,7 @@ export function calcInheritanceDeductions(
 
   // ⑧ 가업상속공제 (§18의2 + 상증령 §15, 2026-05-21 정밀화)
   //    분기 우선순위: Phase E directAmount > Phase B familyBusiness 객체 > legacy familyBusinessValue+Years
+  const filingMonths = inheritanceFilingMonths({ decedentType: input.decedentType, foreignAddressHeir: input.foreignAddressHeir });
   const bizPhaseResult = (() => {
     if (input.familyBusinessDirectAmount !== undefined && input.familyBusinessDirectAmount > 0) {
       return calcFamilyBusinessDeductionDirect(
@@ -457,6 +459,7 @@ export function calcInheritanceDeductions(
         },
         heirBirthDate,
         baseDate,
+        filingMonths,
       );
       return calcFamilyBusinessDeductionPhase2({
         input: resolved.resolvedInput,
@@ -485,7 +488,7 @@ export function calcInheritanceDeductions(
   const bizResult = { deduction: familyBusinessDeduction, breakdown: bizPhaseResult.detail.breakdown };
 
   // §23 재해손실공제 (상속공제 7종 중 하나 — §23의2 동거주택 앞, 조문 순서)
-  const casualtyResult = calcCasualtyLossDeduction(input.casualtyLoss, baseDate);
+  const casualtyResult = calcCasualtyLossDeduction(input.casualtyLoss, baseDate, filingMonths);
   const casualtyLossDeduction = isNonResident ? 0 : casualtyResult.deduction; // §23 거주자 전용
 
   // 배우자 + 기초/일괄 + 나머지 합계

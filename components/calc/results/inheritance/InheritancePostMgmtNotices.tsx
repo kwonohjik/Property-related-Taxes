@@ -6,7 +6,6 @@
  * InheritanceTaxResultView에서 분리(800줄 정책).
  */
 
-import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business-autoderive";
 import { SPOUSE_MIN } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import { getSpouseDivisionDeadline } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -20,7 +19,7 @@ export function InheritancePostMgmtNotices({
 }: {
   result: InheritanceTaxResult;
   deathDate?: string;
-  /** 상속세 신고기한 "YYYY-MM-DD" (§67 — 비거주자 9개월 반영값) */
+  /** 상속세 신고기한 "YYYY-MM-DD" (§67 — 비거주자·외국 주소 상속인 9개월 반영값) */
   filingDeadline?: string;
 }) {
   // §19② 배우자상속재산분할기한 — 5억원(§19④ 최소 공제)은 분할과 무관하므로 그 초과분이 있을 때만 안내
@@ -64,7 +63,7 @@ export function InheritancePostMgmtNotices({
           </p>
           {/* baseTaxable = §25② 과세최저한 적용 전 과세표준(산입액을 더할 base) — 최저한은 calcFarmingPostMgmt가 전·후 세액에 적용한다 */}
           <a
-            href={`/calc/inheritance-postmgmt?originalDeduction=${result.deductionDetail.farmingDeduction}&baseTaxable=${result.belowTaxBaseMinimum?.rawTaxBase ?? result.taxBase}${deathDate ? `&deathDate=${deathDate}&filingDeadline=${calcInheritanceFilingDeadline(deathDate)}` : ""}`}
+            href={`/calc/inheritance-postmgmt?originalDeduction=${result.deductionDetail.farmingDeduction}&baseTaxable=${result.belowTaxBaseMinimum?.rawTaxBase ?? result.taxBase}${deathDate ? `&deathDate=${deathDate}&filingDeadline=${filingDeadline ?? ""}` : ""}`}
             className="inline-block text-xs font-medium text-blue-700 dark:text-blue-300 underline hover:text-blue-900 dark:hover:text-blue-100"
           >
             → 사후관리 추징 시뮬레이터 진입

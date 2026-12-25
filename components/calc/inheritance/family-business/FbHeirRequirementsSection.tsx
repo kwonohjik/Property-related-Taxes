@@ -37,6 +37,8 @@ interface Props {
   /** 해당 Heir의 생년월일 (HeirSelector에서 resolve된 값) */
   heirBirthDate: string | undefined;
   deathDate: string;
+  /** 신고기한 개월 수(§67①·④) */
+  filingMonths: 6 | 9;
   onChange: (patch: Partial<FamilyBusinessInheritanceInput>) => void;
 }
 
@@ -44,6 +46,7 @@ export function FbHeirRequirementsSection({
   familyBusiness: fb,
   heirBirthDate,
   deathDate,
+  filingMonths,
   onChange,
 }: Props) {
   // 수동보정 펼침 상태
@@ -60,8 +63,8 @@ export function FbHeirRequirementsSection({
   // ── 신고기한 (useMemo)
   const filingDeadline = useMemo(() => {
     if (!deathDate) return "";
-    return calcInheritanceFilingDeadline(deathDate);
-  }, [deathDate]);
+    return calcInheritanceFilingDeadline(deathDate, filingMonths);
+  }, [deathDate, filingMonths]);
 
   // ── 18세 자동판정 (useMemo — store 미러링 없음)
   const effectiveBirthDate = heirBirthDate ?? fb.heirBirthDate;

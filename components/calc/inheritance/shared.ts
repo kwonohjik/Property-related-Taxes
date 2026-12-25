@@ -2,6 +2,7 @@
  * InheritanceTaxForm shared types — 800줄 정책 분리용.
  */
 
+import type { ForeignAddressHeirAnswer } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { pruneFamilyBusinessHeirs } from "@/lib/calc/family-business-heir-fields";
 import type {
   AncillaryLandRegion,
@@ -59,6 +60,12 @@ export interface FormState extends AppraisalFeeFormFields {
   decedentName: string;
   decedentResidentNumber: string;
   decedentType: "resident" | "non_resident";
+  /**
+   * 외국에 주소를 둔 상속인 답 — "some" 한 명이라도 있음 · "all" 상속인 전원 · "" 없음(신고기한 9개월 §67④·별지9호 ⑦).
+   * 상속개시일이 2024.3.15. 전이면 「전원」을 묻는다. 물은 뜻을 함께 저장해, 날짜를 바꿔 질문이 달라지면 「한 명이라도」 답을 「전원」으로 쓰지 않는다.
+   * 계산에는 `inheritanceFilingAddressOf(form)`로 읽는다.
+   */
+  foreignAddressHeir: ForeignAddressHeirAnswer;
   deathDate: string;
   /** 피상속인 주소 (Vworld 검색). 선택 입력 — 미입력 시 undefined. 별지9호 ⑪칸에 표시. */
   decedentAddress?: AddressValue;
@@ -320,6 +327,7 @@ export const INITIAL_FORM: FormState = {
   decedentName: "",
   decedentResidentNumber: "",
   decedentType: "resident",
+  foreignAddressHeir: "",
   deathDate: "",
   decedentAddress: undefined,
   estateItems: [],
