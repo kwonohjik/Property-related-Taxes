@@ -188,15 +188,25 @@ export const REGULATED_REGIONS: RegulatedRegion[] = [
   { code: "41310", name: "경기도 구리시", designations: [{ designatedDate: "2018-08-28", releasedDate: "2022-11-13" }, { designatedDate: "2026-07-01", releasedDate: null }] },
 
   // ── 고양시 (2017.8.3 전역 → 2019.11.8~2020.6.18 택지지구만 → 2020.6.19 전역 → 2022.11.14 해제) ──
+  //   덕양구의 지구 구역(2019.11.8. 해제에서 뺀 지구 — 국토교통부공고 제2019-1540호). 두 지구에 걸친 동은 `district`에 이름을 함께 적는다(SR1225-07 · SR1225-106).
+  //   · 삼송택지개발지구 — 국토교통부고시 제2014-401호 「대자동, 동산동, 삼송동, 신원동, 오금동, 용두동, 원흥동, 지축동 일원」
+  //   · 원흥 공공주택지구 — 국토해양부 고시 제2009-935호 「원흥동, 도내동, 용두동 일원」
+  //   · 향동 공공주택지구 — 고양향동 지구계획 변경승인 고시(2014.4.24.) 「향동동, 덕은동 일원」
+  //   각 동의 어느 필지가 지구 안인지는 지형도면으로 확인하지 못했다 — 그래서 동 전체를 지정으로 두지 않고 묻는다.
   { code: "41281", name: "경기도 고양시 덕양구",
     designations: [{ designatedDate: "2017-08-03", releasedDate: "2022-11-13" }],
     includedSubCodes: [
       { codePrefix: "41281111", name: "삼송동", district: "삼송택지개발지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
-      { codePrefix: "41281104", name: "원흥동", district: "원흥 공공주택지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
-      { codePrefix: "41281109", name: "지축동", district: "지축 공공주택지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
+      { codePrefix: "41281104", name: "원흥동", district: "삼송택지개발지구·원흥 공공주택지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
+      { codePrefix: "41281109", name: "지축동", district: "삼송택지개발지구·지축 공공주택지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
       { codePrefix: "41281132", name: "향동동", district: "향동 공공주택지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
-      { codePrefix: "41281131", name: "덕은동", district: "덕은 도시개발지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
+      { codePrefix: "41281131", name: "덕은동", district: "덕은 도시개발지구·향동 공공주택지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
       { codePrefix: "41281112", name: "동산동", district: "삼송택지개발지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
+      { codePrefix: "41281103", name: "신원동", district: "삼송택지개발지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
+      { codePrefix: "41281110", name: "오금동", district: "삼송택지개발지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
+      { codePrefix: "41281117", name: "대자동", district: "삼송택지개발지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
+      { codePrefix: "41281113", name: "용두동", district: "삼송택지개발지구·원흥 공공주택지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
+      { codePrefix: "41281105", name: "도내동", district: "원흥 공공주택지구", appliesFrom: "2019-11-08", appliesTo: "2020-06-18" },
     ] },
   { code: "41285", name: "경기도 고양시 일산동구",
     designations: [{ designatedDate: "2017-08-03", releasedDate: "2022-11-13" }],
@@ -277,6 +287,18 @@ export const REGULATED_REGIONS: RegulatedRegion[] = [
       { codePrefix: "41590127", name: "동탄2 반송동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
       { codePrefix: "41590128", name: "동탄2 석우동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
       { codePrefix: "41590420", name: "동탄2 동탄면", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
+      // 동탄면 리 → 동 전환 뒤, 일반구 설치 전의 코드 — 저장한 이력에서만 닿는다(SR1225-110). 능동(118)·새솔동(140)은 지구가 아니다.
+      { codePrefix: "41590129", name: "동탄2 오산동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
+      { codePrefix: "41590130", name: "동탄2 청계동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
+      { codePrefix: "41590131", name: "동탄2 영천동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
+      { codePrefix: "41590132", name: "동탄2 중동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
+      { codePrefix: "41590133", name: "동탄2 신동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
+      { codePrefix: "41590134", name: "동탄2 목동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
+      { codePrefix: "41590135", name: "동탄2 산척동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
+      { codePrefix: "41590136", name: "동탄2 장지동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
+      { codePrefix: "41590137", name: "동탄2 송동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
+      { codePrefix: "41590138", name: "동탄2 방교동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
+      { codePrefix: "41590139", name: "동탄2 금곡동", district: "동탄2택지개발지구", appliesTo: "2020-06-18" },
     ],
     excludedSubCodes: [{ codePrefix: "41590350", name: "서신면", appliesFrom: "2022-07-05" }] },
 
@@ -303,11 +325,10 @@ export const REGULATED_REGIONS: RegulatedRegion[] = [
   //
   //   ⚠️ **능동(41597101)은 동탄면이 아니다** — 구 화성시 본토 동 계열(진안·병점·기산과
   //   같은 묶음, `41590118`). 종전 데이터에 없던 것과 일치한다.
-  //   `41597104 오산동`은 이미 **폐지**됐다(현행 결번의 정체).
+  //   `41597104 오산동`은 이미 **폐지**됐다(현행 결번의 정체) — 2026.3.1. 여울동(`41597115`)으로 이름이 바뀌었다.
   //
-  //   여울동(`41597115`)은 13개 리 목록에 없는 **신설** 동이나, Vworld `LT_C_LHBLPN`
-  //   「화성동탄2 택지개발사업」 폴리곤과의 교차 실측에서 **99.2%**가 지구 안이라
-  //   동탄면 리에서 분할된 것으로 보아 포함한다.
+  //   여울동은 13개 리 목록에 이름이 없지만 옛 오산동이고, Vworld `LT_C_LHBLPN`
+  //   「화성동탄2 택지개발사업」 폴리곤과의 교차 실측에서도 **99.2%**가 지구 안이다.
   //
   //   ⚠️ 지리 실측은 **종전 데이터 라벨의 오류도 드러냈다**: 종전 `41590127`·`41590128`은
   //   「동탄2 반송동/석우동」이라 적혔으나 두 동은 **동탄1 지구가 99.8%**다. 행정 연혁상
@@ -333,7 +354,9 @@ export const REGULATED_REGIONS: RegulatedRegion[] = [
       // 구 41590127·41590128 (동탄면 반송리·석우리 → 동)
       { codePrefix: "41597102", name: "반송동", district: "동탄2택지개발지구", appliesFrom: "2017-08-03", appliesTo: "2020-06-18" },
       { codePrefix: "41597103", name: "석우동", district: "동탄2택지개발지구", appliesFrom: "2017-08-03", appliesTo: "2020-06-18" },
-      // 구 41590420 동탄면 나머지 리 → 동 (오산동 41597104는 폐지되어 제외)
+      // 구 41590420 동탄면 나머지 리 → 동
+      //   오산동(41597104)은 2026.3.1. 여울동(41597115)으로 이름이 바뀌어 폐지된 코드다(화성시 조례 제2558호) — 저장한 이력에서만 닿는다(SR1225-110).
+      { codePrefix: "41597104", name: "오산동", district: "동탄2택지개발지구", appliesFrom: "2017-08-03", appliesTo: "2020-06-18" },
       { codePrefix: "41597105", name: "청계동", district: "동탄2택지개발지구", appliesFrom: "2017-08-03", appliesTo: "2020-06-18" },
       { codePrefix: "41597106", name: "영천동", district: "동탄2택지개발지구", appliesFrom: "2017-08-03", appliesTo: "2020-06-18" },
       { codePrefix: "41597107", name: "중동", district: "동탄2택지개발지구", appliesFrom: "2017-08-03", appliesTo: "2020-06-18" },
@@ -344,7 +367,7 @@ export const REGULATED_REGIONS: RegulatedRegion[] = [
       { codePrefix: "41597112", name: "송동", district: "동탄2택지개발지구", appliesFrom: "2017-08-03", appliesTo: "2020-06-18" },
       { codePrefix: "41597113", name: "방교동", district: "동탄2택지개발지구", appliesFrom: "2017-08-03", appliesTo: "2020-06-18" },
       { codePrefix: "41597114", name: "금곡동", district: "동탄2택지개발지구", appliesFrom: "2017-08-03", appliesTo: "2020-06-18" },
-      // 신설 동 — 리 목록엔 없으나 동탄2 지구 99.2%라 동탄면 리에서 분할된 것으로 본다
+      // 옛 오산동(41597104) — 2026.3.1. 이름 변경
       { codePrefix: "41597115", name: "여울동", district: "동탄2택지개발지구", appliesFrom: "2017-08-03", appliesTo: "2020-06-18" },
     ] },
 

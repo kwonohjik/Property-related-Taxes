@@ -74,17 +74,19 @@ describe("판정 — 지구 한정 동", () => {
     expect(governingDesignationStart(DAEHWA, "2020-01-15", true)).not.toBeNull();
   });
 
-  it("지구 이름은 광교·고양·남양주(지금·도농 — 다산동)·동탄2 묶음 34개 항목에 모두 있다 (별내동은 결정 #4로 제외)", () => {
+  it("지구 이름은 광교·고양·남양주(지금·도농 — 다산동)·동탄2 묶음 51개 항목에 모두 있다 (별내동은 결정 #4로 제외 · SR1225-07 5개 · SR1225-110 12개 추가)", () => {
     const tagged = REGULATED_REGIONS.flatMap((r) => r.includedSubCodes ?? []).filter((s) => s.district);
-    expect(tagged).toHaveLength(34);
+    expect(tagged).toHaveLength(51);
     expect(new Set(tagged.map((s) => s.district))).toEqual(
       new Set([
         "광교택지개발지구",
         "삼송택지개발지구",
+        // 두 지구에 걸친 동은 이름을 함께 적는다(SR1225-106)
+        "삼송택지개발지구·원흥 공공주택지구",
         "원흥 공공주택지구",
-        "지축 공공주택지구",
+        "삼송택지개발지구·지축 공공주택지구",
         "향동 공공주택지구",
-        "덕은 도시개발지구",
+        "덕은 도시개발지구·향동 공공주택지구",
         "고양관광문화단지(한류월드)",
         "킨텍스1단계 도시개발지구",
         "다산동",
