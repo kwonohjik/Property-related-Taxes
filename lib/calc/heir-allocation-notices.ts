@@ -73,7 +73,11 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
   if (data.nonPayerAllocatedLabels.length > 0) {
     out.push({
       key: "non-payer-allocated-note",
-      text: `${data.nonPayerAllocatedLabels.join(" · ")}에게 배분한 재산·채무는 상속인별 배부에 넣지 못했습니다 — 선순위 상속인의 상속포기를 적는 칸이 없어, 그 몫의 세액이 다른 상속인의 ⑥~⑮에 들어 있습니다. 상속인별 금액은 확인 필요입니다.`,
+      text:
+        `${data.nonPayerAllocatedLabels.join(" · ")}에게 배분한 재산·채무는 상속인별 배부에 넣지 못했습니다 — 선순위 상속인의 상속포기를 적는 칸이 없어 다른 상속인의 ⑥~⑮가 실제와 다릅니다. 상속인별 금액은 확인 필요입니다.` +
+        (data.nonPayerAllocatedMayBeGrandchild
+          ? ` 손자녀가 상속인이 됐으면 세대생략 할증(${INH.GENERATION_SKIP})이 빠져 있어 결정세액도 확인 필요입니다.`
+          : ""),
     });
   }
 

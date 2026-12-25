@@ -32,13 +32,21 @@ describe("[N-07] HeirAllocationInput 후보", () => {
     expect(reason).toContain("기타 (사위): 상속인·수유자가 아니어서 배분 대상에서 뺐습니다.");
     expect(reason).toContain("1단계 「상속인 편집」의 「관계 변경」에서 수유자로 바꾸세요.");
     // 선순위가 상속을 포기하면 상속인이 되는 형에게는 그 방법도 적는다(사위에게는 없다)
-    const RENOUNCED = "선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 그대로 두고 5단계에서 「상속포기 후순위 상속」 금액을 넣으세요.";
+    const RENOUNCED = "선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 5단계에서 「상속포기 후순위 상속」 금액을 배분한 재산 이상으로 넣으세요.";
     const junior = screen.getByTestId("heir-allocation-junior-h-bro").textContent;
     expect(junior).toContain("형제자매 (형): 선순위 상속인이 있어 상속인이 아닙니다.");
     expect(junior).toContain(RENOUNCED);
     expect(reason).not.toContain(RENOUNCED);
     expect(screen.queryByTestId("heir-allocation-excluded-h-bro")).toBeNull();
     expect(screen.queryByTestId("heir-allocation-excluded-h-leg")).toBeNull();
+  });
+
+  it("배우자가 있으면 후순위 형도 후보에서 빠진다 — 자녀가 모두 포기해도 배우자가 단독상속인", () => {
+    const WIFE: Heir = { id: "h-wife", relation: "spouse", name: "처" };
+    render(<HeirAllocationInput allocations={[]} expectedTotal={100} heirs={[WIFE, SON, BROTHER]} onChange={vi.fn()} />);
+    expect(chips()).toEqual(["+ 배우자 (처)", "+ 자녀 (아들)"]);
+    expect(screen.queryByTestId("heir-allocation-junior-h-bro")).toBeNull();
+    expect(screen.getByTestId("heir-allocation-excluded-h-bro").textContent).toContain("배우자가 단독상속인입니다(대법원 2020그42)");
   });
 
   it("자녀가 없으면 형은 상속인이라 후보에 남고 이유 문구도 없다", () => {

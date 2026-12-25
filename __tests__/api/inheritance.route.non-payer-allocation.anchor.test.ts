@@ -9,7 +9,8 @@
  *  - b 598,000,000 × 597,500,000 ÷ 2,395,000,000 = 149,187,891 → 신고세액공제 4,475,637 → 144,712,254
  *  - 사위 598,000,000 × 600,000,000 ÷ 2,395,000,000 = 149,812,109 → 신고세액공제 4,494,363 → 145,317,746
  *
- * 선순위 상속인의 상속포기로 상속인이 된 후순위 — 화면에 상속포기 칸이 없어 「상속포기 후순위 상속」 금액(§24 2호)이 있으면 받아들인다.
+ * 선순위 상속인의 상속포기로 상속인이 된 후순위 — 화면에 상속포기 칸이 없어 「상속포기 후순위 상속」 금액(§24 2호)이 배분한 재산
+ * 이상이면 받아들인다(배우자·영리법인 유증이 있으면 받아들이지 않는다).
  * 결정세액이 `isHeir: false` 자녀(API 전용 상속포기 표지)로 계산한 값과 같은지 고정한다. 상속인별 금액은 다르다(고지).
  */
 import { describe, it, expect, vi } from "vitest";
@@ -125,9 +126,14 @@ describe("[N-07] Route — 선순위의 상속포기로 상속인이 된 후순�
     },
   ];
 
-  it("「상속포기 후순위 상속」 금액이 없으면 400, 있으면 200 — 결정세액은 상속포기 표지로 계산한 값과 같다", async () => {
+  it("「상속포기 후순위 상속」 금액이 배분한 재산보다 적으면 400, 이상이면 200 — 결정세액은 상속포기 표지로 계산한 값과 같다", async () => {
     const estate = cash({ 모: 2_400_000_000 });
-    expect((await post(inputOf([A, B, MOTHER], estate))).status).toBe(400);
+    for (const amount of [undefined, 1, 2_399_999_999]) {
+      const short = inputOf([A, B, MOTHER], estate, amount);
+      const blocked = await post(short);
+      expect(blocked.status).toBe(400);
+      expect(blocked.json.issues.map((i: { message: string }) => i.message)).toEqual([validateInheritanceTaxInput(short)]);
+    }
     const input = inputOf([A, B, MOTHER], estate, 2_400_000_000);
     expect(validateInheritanceTaxInput(input)).toBeNull();
     const { status, json } = await post(input);
@@ -143,32 +149,48 @@ describe("[N-07] Route — 선순위의 상속포기로 상속인이 된 후순�
     const noticesOf = (result: ReturnType<typeof calcInheritanceTax>, heirs: Heir[]) =>
       buildAllocationNotices(buildSummaryTable(result, heirs), result.finalTax).filter((n) => n.key === "non-payer-allocated-note");
     expect(noticesOf(json.result, [A, B, MOTHER]).map((n) => n.text)).toEqual([
-      "모에게 배분한 재산·채무는 상속인별 배부에 넣지 못했습니다 — 선순위 상속인의 상속포기를 적는 칸이 없어, 그 몫의 세액이 다른 상속인의 ⑥~⑮에 들어 있습니다. 상속인별 금액은 확인 필요입니다.",
+      "모에게 배분한 재산·채무는 상속인별 배부에 넣지 못했습니다 — 선순위 상속인의 상속포기를 적는 칸이 없어 다른 상속인의 ⑥~⑮가 실제와 다릅니다. 상속인별 금액은 확인 필요입니다.",
     ]);
     expect(noticesOf(flagged.json.result, [...RENOUNCED, MOTHER])).toEqual([]);
     expect(flagged.json.result.heirAllocationResult.nonPayerAllocatedHeirIds).toBeUndefined();
   });
 
-  it("배우자가 있어도 결정세액이 같다 — 포기한 자녀 카드를 지우면 배우자 법정상속분이 바뀌어 틀린다", async () => {
-    const estate = cash({ 처: 2_000_000_000, 모: 400_000_000 });
-    // 배우자공제 한도 = 24억 × 1.5 ÷ 3.5(포기 전 상속분 §19①1호) = 1,028,571,428 · + 일괄 5억
-    //   (2,395,000,000 − 1,528,571,428) × 30% − 60,000,000 = 199,928,571 → 신고세액공제 5,997,857 → 193,930,714
-    for (const heirs of [[SPOUSE, A, B, MOTHER], [SPOUSE, ...RENOUNCED, MOTHER]]) {
-      expect((await post(inputOf(heirs, estate, 400_000_000))).json.result.finalTax).toBe(193_930_714);
-    }
-    expect((await post(inputOf([SPOUSE, MOTHER], estate, 400_000_000))).json.result.finalTax).toBe(78_570_000);
+  it("배우자가 있으면 금액을 넣어도 400 — 자녀가 모두 포기해도 배우자가 단독상속인이다(대법원 2020그42)", async () => {
+    const input = inputOf([SPOUSE, A, B, MOTHER], cash({ 처: 2_000_000_000, 모: 400_000_000 }), 400_000_000);
+    const { status, json } = await post(input);
+    expect(status).toBe(400);
+    expect(json.issues[0].message).toContain("배우자가 단독상속인입니다(대법원 2020그42)");
+    expect(json.issues[0].message).toBe(validateInheritanceTaxInput(input));
+  });
+
+  it("영리법인 유증이 있으면 면제세액이 배부 비율을 따라 달라지므로 금액을 넣어도 400", async () => {
+    const CORP: Heir = { id: "법인", name: "법인", relation: "corporate" };
+    const input = inputOf([A, B, MOTHER, CORP], cash({ 모: 1_800_000_000, 법인: 600_000_000 }), 1_800_000_000);
+    const { status, json } = await post(input);
+    expect(status).toBe(400);
+    expect(json.issues[0].message).toContain("영리법인이 유증받은 재산이 있으면 아직 계산할 수 없습니다");
+    expect(json.issues[0].message).toBe(validateInheritanceTaxInput(input));
+    // 유증이 없는 영리법인 카드는 상관없다
+    expect((await post(inputOf([A, B, MOTHER, CORP], cash({ 모: 2_400_000_000 }), 2_400_000_000))).json.result.finalTax).toBe(774_060_000);
+  });
+
+  it("손자녀일 수 있는 「기타」 카드면 세대생략 할증이 빠졌다고 적는다", async () => {
+    const GRANDSON = heir("손", "other", { birthDate: "2000-03-03", isHeir: true });
+    const { status, json } = await post(inputOf([A, B, GRANDSON], cash({ 손: 2_000_000_000 }), 2_000_000_000));
+    expect(status).toBe(200);
+    const [note] = buildAllocationNotices(buildSummaryTable(json.result, [A, B, GRANDSON]), json.result.finalTax).filter(
+      (n) => n.key === "non-payer-allocated-note",
+    );
+    expect(note.text).toContain("손자녀가 상속인이 됐으면 세대생략 할증(상증법 §27)이 빠져 있어 결정세액도 확인 필요입니다.");
   });
 
   it("형제자매 · 자산 규모를 바꿔도 결정세액이 상속포기 표지와 같다(격자)", async () => {
     for (const total of [600_000_000, 1_000_000_000, 3_700_000_001]) {
-      for (const [spouse, junior] of [[0, SIBLING], [0, MOTHER], [0.3, MOTHER], [0.9, MOTHER]] as const) {
-        const s = Math.floor(total * spouse);
-        const split = { ...(s > 0 ? { 처: s } : {}), [junior.id]: total - s };
-        const front = s > 0 ? [SPOUSE] : [];
-        const plain = await post(inputOf([...front, A, B, junior], cash(split), total - s));
-        const flagged = await post(inputOf([...front, ...RENOUNCED, junior], cash(split), total - s));
+      for (const junior of [SIBLING, MOTHER]) {
+        const plain = await post(inputOf([A, B, junior], cash({ [junior.id]: total }), total));
+        const flagged = await post(inputOf([...RENOUNCED, junior], cash({ [junior.id]: total }), total));
         expect(plain.status).toBe(200);
-        expect([total, spouse, junior.id, plain.json.result.finalTax]).toEqual([total, spouse, junior.id, flagged.json.result.finalTax]);
+        expect([total, junior.id, plain.json.result.finalTax]).toEqual([total, junior.id, flagged.json.result.finalTax]);
       }
     }
   });

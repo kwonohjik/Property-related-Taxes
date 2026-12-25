@@ -126,7 +126,7 @@ export function HeirAllocationInput({
 
   // 영리법인은 기본 제외 — 상속재산 유증(includeForProfitCorporate)에서만 포함. 비영리법인은 수유자로 포함
   // 상속인·수유자가 아닌 사람(며느리·사위)은 새로 고를 수 없다 — ⑧·⑫와 같은 판정.
-  // 후순위 혈족은 선순위의 상속포기로 상속인이 될 수 있어 고를 수 있게 두고 조건을 적는다(5단계 금액이 없으면 ⑧·⑫가 막는다).
+  // 배우자가 없으면 후순위 혈족은 선순위의 상속포기로 상속인이 될 수 있어 고를 수 있게 두고 조건을 적는다(5단계 금액이 없으면 ⑧·⑫가 막는다).
   const nonPayers = neverPayerIds(heirs);
   const currentNonPayers = nonPayerNaturalIds(heirs);
   const juniorHeirs = heirs.filter((h) => currentNonPayers.has(h.id) && !nonPayers.has(h.id));
@@ -179,7 +179,7 @@ export function HeirAllocationInput({
       data-testid={`heir-allocation-excluded-${h.id}`}
       className="text-caption text-muted-foreground leading-relaxed"
     >
-      {heirShortLabel(h)}: 상속인·수유자가 아니어서 배분 대상에서 뺐습니다. {nonPayerFixGuide(h)}
+      {heirShortLabel(h)}: 상속인·수유자가 아니어서 배분 대상에서 뺐습니다. {nonPayerFixGuide(h, heirs)}
     </p>
   ));
 
@@ -315,7 +315,7 @@ export function HeirAllocationInput({
               </button>
               <p>
                 상속인·수유자가 아니어서 배분할 수 없습니다. 해제한 뒤 상속인·수유자에게 배분하세요.{" "}
-                {nonPayerFixGuide(h)}
+                {nonPayerFixGuide(h, heirs)}
               </p>
             </div>
           </ToneCard>
@@ -327,7 +327,7 @@ export function HeirAllocationInput({
           data-testid={`heir-allocation-junior-${h.id}`}
           className="text-caption text-muted-foreground leading-relaxed"
         >
-          {heirShortLabel(h)}: 선순위 상속인이 있어 상속인이 아닙니다. {nonPayerFixGuide(h)}
+          {heirShortLabel(h)}: 선순위 상속인이 있어 상속인이 아닙니다. {nonPayerFixGuide(h, heirs)}
         </p>
       ))}
       {excludedNotice}

@@ -4,8 +4,9 @@
  * 배부 엔진은 비납부 자연인(며느리·사위·후순위 혈족)에게 배분한 재산·채무·추정상속재산·비과세를 0으로 두고, 그 몫의
  * 세액이 다른 상속인에게 간다. ⑧·단계 진행·⑫가 같은 술어(`nonPayerAllocationIssues`)로 막는다.
  * 기대 표(blocked)는 상증법 §2 4호·5호, 민법 §1000·§1001·§1003으로 손으로 적은 것이다 — 술어를 불러 만들지 않는다.
- * 후순위 혈족(junior)은 선순위가 모두 상속을 포기하면 상속인이 된다. 화면에 상속포기 칸이 없어 5단계 「상속포기 후순위 상속」 금액
- * (§24 2호)이 있으면 막지 않고, 그 칸보다 앞인 1~4단계 진행 검사에서도 막지 않는다.
+ * 후순위 혈족(junior)은 배우자가 없고 선순위가 모두 상속을 포기하면 상속인이 된다. 화면에 상속포기 칸이 없어 5단계 「상속포기 후순위
+ * 상속」 금액(§24 2호)이 배분한 재산 이상이면 막지 않고, 그 칸보다 앞인 1~4단계 진행 검사에서도 막지 않는다.
+ * 배우자가 있으면 자녀가 모두 포기해도 배우자가 단독상속인이라(대법원 2020그42) 후순위도 며느리·사위와 같이 막는다.
  */
 import { describe, it, expect } from "vitest";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
@@ -167,6 +168,15 @@ describe("[N-07] 관계 × 배분 4종 — ⑧·단계 진행·⑫가 같이 막
         const waived = { ...input, deductionInput: { ...input.deductionInput, heirWaiverAmount: 800_000_000 } };
         expect(validateInheritanceTaxInput(waived)).toBe(card.junior ? null : fe);
         expect(zodAllocationIssues(waived)).toEqual(card.junior ? [] : [{ path: kind.path, message: fe }]);
+
+        // 배우자가 있으면 후순위도 단계 진행부터 막고, 금액이 있어도 막는다
+        const withSpouse = [...heirs, H("배우자", "spouse")];
+        const spouseInput = { ...waived, heirs: withSpouse, deductionInput: { ...waived.deductionInput, heirs: withSpouse } };
+        const spouseFe = validateInheritanceTaxInput(spouseInput);
+        expect(spouseFe).toContain(NOT_PAYER);
+        expect(spouseFe!.includes("배우자가 단독상속인입니다(대법원 2020그42)")).toBe(card.junior === true);
+        expect(collectStepErrors(kind.step, formOf(withSpouse, alloc))).toEqual([spouseFe]);
+        expect(zodAllocationIssues(spouseInput)).toEqual([{ path: kind.path, message: spouseFe }]);
       });
     }
   }
@@ -278,7 +288,7 @@ describe("[N-07] 단계·문구", () => {
     expect(validateInheritanceTaxInput(inputOf([...CHILDREN, H("모", "lineal_ascendant")], alloc))).toBe(
       "자산 「예금」: 배분받은 「모」(직계존속)은(는) 이 상속의 상속인·수유자가 아닙니다. " +
         "유증·사인증여 등을 받은 사람이면 1단계 「상속인 편집」의 「관계 변경」에서 수유자로 바꾸세요. " +
-        "선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 그대로 두고 5단계에서 「상속포기 후순위 상속」 금액을 넣으세요. " +
+        "선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 5단계에서 「상속포기 후순위 상속」 금액을 배분한 재산 이상으로 넣으세요. " +
         "상속인이 받은 재산을 넘겨준 것이면 그 상속인에게 배분하세요. (상증법 §2 5호 · 상증법 §3의2①)",
     );
   });

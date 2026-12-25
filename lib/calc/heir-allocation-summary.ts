@@ -110,6 +110,8 @@ export interface SummaryTableData {
   negativeNetShareToCorporate: boolean;
   /** 재산·채무를 배분했지만 배부에 들어가지 않은 사람(엔진 echo nonPayerAllocatedHeirIds) — 고지용. 없거나 옛 이력이면 빈 배열 */
   nonPayerAllocatedLabels: string[];
+  /** 그중 「기타」 카드가 있는지 — 손자녀면 세대생략 할증 칸이 없어 할증이 빠진다(대습상속인은 할증 대상이 아니다) */
+  nonPayerAllocatedMayBeGrandchild: boolean;
 }
 
 /**
@@ -698,5 +700,11 @@ export function buildSummaryTable(
       return p !== undefined && p.taxableValueShare > p.priorGiftAmount;
     }),
     nonPayerAllocatedLabels: (result.heirAllocationResult?.nonPayerAllocatedHeirIds ?? []).map((id) => labelOf(id, heirs)),
+    nonPayerAllocatedMayBeGrandchild: heirs.some(
+      (h) =>
+        h.relation === "other" &&
+        h.substituteGroupId == null &&
+        (result.heirAllocationResult?.nonPayerAllocatedHeirIds ?? []).includes(h.id),
+    ),
   };
 }
