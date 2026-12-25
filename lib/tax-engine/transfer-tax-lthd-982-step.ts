@@ -7,7 +7,7 @@
 import { clearSplitRental97 } from "./transfer-tax-lthd-rental97-split";
 import { applyRate, calculateHoldingPeriod } from "./tax-utils";
 import { resolveLTHDStartDate } from "./transfer-tax-lthd-start";
-import { applySplitUnsold982, planSplitUnsold982 } from "./transfer-tax-lthd-982-split";
+import { applySplitUnsold982, exceedsRate, planSplitUnsold982 } from "./transfer-tax-lthd-982-split";
 import type { SplitUnsold982Plan } from "./transfer-tax-lthd-982-split";
 import { UNSOLD982_EXCESS_LAND_NOTICE, landUnsold982NoticeText } from "./transfer-reductions/unsold-hybrid-p4";
 import { resolveTable2SubjectResidenceMonths } from "./one-house/residence-months";
@@ -120,6 +120,10 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
     const cardLand = a.appurtenantLthdNotice;
     const ownHoldingPeriod = cardLand ? calculateHoldingPeriod(resolveLTHDStartDate(exemptionJudgeInput), transferDate) : holdingPeriod;
     const split = a.splitDetail && taxableGain > 0 ? planSplitUnsold982(a.splitDetail, transferDate, isOneHouseSpecial982) : undefined;
+    // 배율 초과분은 어느 결과(1세대1주택 표2 유지 포함)에서도 표1이다 — §98의2 공제율이 더 클 때만 확인을 안내한다.
+    const excessLand = a.splitDetail?.nonBusinessLandPart;
+    if (excessLand && taxableGain > 0 && (excessLand.taxableGainAfterProration ?? excessLand.gain) > 0 && exceedsRate(table2HoldingRateAt(transferDate, excessLand.holdingYears), excessLand.longTermRate))
+      a.warnings.push(UNSOLD982_EXCESS_LAND_NOTICE);
     // 표2 보유기간별 공제율 — 양도일 시행본 기준(US-02: ~2020.12.31. 연 8%·80%, 2021.1.1.~ 보유 열 연 4%·40%).
     const wholeRate = table2HoldingRateAt(transferDate, ownHoldingPeriod.years);
     const deduction982 = split ? split.total : applyRate(taxableGain, wholeRate);
@@ -149,7 +153,6 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
           // 파트 공제율이 하나일 때만 단일 율이다(혼합이면 0 — STEP 4 분리취득과 같은 규약).
           const rates = new Set(split.parts.map((p) => p.rate));
           longTermHoldingRate = rates.size === 1 && split.excessLandDeduction === undefined ? split.parts[0].rate : 0;
-          if (split.excessLandDeduction !== undefined) a.warnings.push(UNSOLD982_EXCESS_LAND_NOTICE);
         } else {
           longTermHoldingRate = wholeRate;
           displayHoldingPeriod = ownHoldingPeriod;
