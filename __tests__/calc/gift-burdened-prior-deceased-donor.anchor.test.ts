@@ -165,3 +165,22 @@ describe("부담부증여 사전증여 행 — 증여자 사망일 운반 (재�
     expect(onlyMother.priorGiftCredit).toBe(20_000_000);
   });
 });
+
+describe("인수채무 = 증여재산가액(전액 양도) — 앞 증여를 싣지 않는다 (사용자 결정 2026-12-25)", () => {
+  const full = { ...apt, mortgageAmount: 500_000_000, assumedDebtForGift: 500_000_000 } as unknown as EstateItem;
+  // 같은 날 행끼리 만료 표시가 달라 §58① 단서 게이트에 걸리는 조합
+  const mixed = [fatherRow({ donor: "mother", giftTaxTimeBarred: true }), fatherRow({ donor: "mother" })];
+  const bodyOf = (item: EstateItem) => buildGiftBurdenedTransferBody(item, { ...makeForm(mixed), giftItems: [item] } as FormState);
+  const status = async (item: EstateItem) =>
+    (await POST(new NextRequest("http://x/api/calc/transfer", { method: "POST", body: JSON.stringify(bodyOf(item)), headers: { "content-type": "application/json" } }))).status;
+
+  it("FD-1 양도 route가 앞 증여 때문에 막히지 않는다", async () => {
+    expect(rows(bodyOf(full))).toBeUndefined();
+    expect(await status(full)).toBe(200);
+  });
+
+  it("FD-2 대조 — 증여분이 있으면(채무 2억) 싣고, 같은 앞 증여로 막힌다", async () => {
+    expect(rows(bodyOf(apt))).toHaveLength(2);
+    expect(await status(apt)).toBe(400);
+  });
+});
