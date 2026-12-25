@@ -48,6 +48,11 @@ export interface ExpropriationValuationDetail {
   standardKind?: "land" | "building" | "commercial_building";
   /** 「건물(토지 제외)」의 양도 당시 건물분(나목) 기준시가 — 특례로 줄이지 않고 분모에 그대로 더한 금액. 건물분이 없으면 키가 없다(V-16). */
   buildingStandardTotal?: number;
+  /**
+   * 영 §164⑧(동일조정기간)으로 환산한 양도 당시 기준시가 총액 — 토지·「건물(토지 제외)」에 §164⑧이 함께 걸렸을 때만 있다(V-18).
+   * 이때 `perSqmCandidates.standard`는 환산 **전** 공시지가라 최솟값 비교의 대상이 아니다(토지). 분모는 이 총액에서 출발한다.
+   */
+  sec164_8StandardTotal?: number;
 }
 
 export interface ExpropriationValuationParams {
@@ -413,6 +418,55 @@ function withBuildingPart(
 }
 
 /**
+ * 토지·「건물(토지 제외)」 1호 × 영 §164⑧ — 분모를 §164⑧로 정한 양도 당시 기준시가에서 출발시킨다 (V-18 · 사용자 결정 2026-12-25 Q-4 b).
+ *
+ * §164⑧은 그 환산액을 「양도당시의 기준시가로 한다」이고 §164⑨은 거기서 「차액을 … 차감」할 뿐이라, 줄일 차액이 없으면 §164⑧ 값이 남아야 한다.
+ * ㎡당 트랙은 환산 전 공시지가 × 면적으로 분모를 새로 만들어 §164⑧을 지웠다(시료 결정세액 20,003,639 → 0).
+ * 토지는 주택 총액 트랙·2호와 같은 규칙 min(§164⑧ 총액, 보상액, 보상기초)이다. 건물은 `withBuildingPart`가 총액에서 토지분 차액을 빼 이미 맞고 echo만 싣는다.
+ * §164⑧이 값을 바꾼 표지(`stdPriceAtTransferBySec164_8`)로만 켠다 — 입력 총액이 ㎡당 × 면적과 다른 다른 사유에는 반응하지 않는다.
+ * 계획서: docs/00-pm/estimated-acq-formula-164-9-denominator.plan.md §7
+ */
+function withSec164_8Base(
+  input: TransferTaxInput,
+  exprVal: ReturnType<typeof applyExpropriationValuation>,
+): ReturnType<typeof applyExpropriationValuation> {
+  const total = input.standardPriceAtTransfer ?? 0;
+  if (!exprVal || !input.stdPriceAtTransferBySec164_8 || total <= 0) return exprVal;
+  const { detail } = exprVal;
+  if (input.propertyType === "building") return { ...exprVal, detail: { ...detail, sec164_8StandardTotal: total } };
+  if (input.propertyType !== "land") return exprVal;
+  const { compensation, basis } = detail.perSqmCandidates;
+  const candidatePerSqm = Math.min(compensation, basis);
+  const candidateTotal = multiplyByArea(candidatePerSqm, detail.area);
+  const lowered = candidateTotal < total;
+  const denominator = lowered ? candidateTotal : total;
+  return {
+    denominator,
+    detail: { ...detail, chosenPerSqm: lowered ? candidatePerSqm : detail.perSqmCandidates.standard, denominator, sec164_8StandardTotal: total },
+  };
+}
+
+/**
+ * 표시용 echo — 환산에 **실제로 쓴** 양도 당시 기준시가. §164⑨ 상세가 있으면 그 분모, 없으면 입력값이다 (V-17 · Q-1 a).
+ * 정상·양도차손·전액 비과세 결과 빌더 공용. 계산이 남긴 상세를 읽고 leaf를 다시 부르지 않는다(결과 단계의 입력이 계산 때와 달라도 어긋나지 않게).
+ */
+export function appliedConversionStdPrice(
+  standardPriceAtTransfer: number | undefined,
+  details: {
+    expropriationValuationDetail?: ExpropriationValuationDetail;
+    housingExpropriationValuationDetail?: HousingExpropriationValuationDetail;
+    auctionValuationDetail?: AuctionValuationDetail;
+  },
+): number | undefined {
+  return (
+    details.expropriationValuationDetail?.denominator ??
+    details.housingExpropriationValuationDetail?.denominator ??
+    details.auctionValuationDetail?.denominator ??
+    standardPriceAtTransfer
+  );
+}
+
+/**
  * 환산취득가 분모(양도당시 기준시가)를 §164⑨ 특례로 확정한다 — 단건 경로 공용.
  *
  * **1호(수용) 우선, 없으면 2호(공매·경락), 없으면 현행 총액**(N3 배타를 여기서 보장).
@@ -425,7 +479,7 @@ export function resolveConversionDenominatorAtTransfer(input: TransferTaxInput):
   auctionValuationDetail?: AuctionValuationDetail;
 } {
   // 1호 per-sqm (토지·건물) — 주택은 perSqm/area 게이트로 자연 배제
-  const exprVal = withBuildingPart(input, applyExpropriationValuation({
+  const exprVal = withSec164_8Base(input, withBuildingPart(input, applyExpropriationValuation({
     propertyType: input.propertyType,
     useEstimatedAcquisition: input.useEstimatedAcquisition,
     transferCause: input.transferCause,
@@ -434,7 +488,7 @@ export function resolveConversionDenominatorAtTransfer(input: TransferTaxInput):
     transferArea: input.transferArea,
     compensationPerSqm: input.compensationPerSqm,
     compensationBasisStdPrice: input.compensationBasisStdPrice,
-  }));
+  })));
   // 1호 주택 총액(라목) — per-sqm 1호가 발동하지 않은 경우에만(자산종류 배타)
   const housingExpr = exprVal
     ? null

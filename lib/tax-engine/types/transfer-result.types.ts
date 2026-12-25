@@ -200,7 +200,7 @@ export interface TransferTaxResult {
    * 감정가액·매매사례가액 모드는 비율 산식이 아니므로 미부착.
    */
   estimatedStdPriceAtAcquisition?: number;
-  /** [echo] 환산취득가 산정에 쓰인 양도시 기준시가. 결과 산식 표시 전용. */
+  /** [echo] 환산취득가 산정에 **실제로** 쓰인 양도시 기준시가(영 §164⑨ 특례면 낮춘 분모 — `appliedConversionStdPrice`). 결과 산식 표시 전용. */
   estimatedStdPriceAtTransfer?: number;
   /** 엔진이 실제 차감한 필요경비 합계 (자본적지출+양도비, swap 적용 후). 신고서 양식 분리 표시용 */
   expenses?: number;
