@@ -45,7 +45,7 @@ const FIELD_LABEL: Record<string, string> = {
   area: "전용면적",
   location: "수도권 여부",
   exclusionType: "합산배제 유형",
-  section8para4Type: "§8④ 1세대1주택자 의제 특례 유형",
+  section8para4Type: "1세대1주택자 의제 특례 유형",
   reductionRate: "재산세 감면율",
   ownershipRatio: "공유지분율",
   residenceStatus: "거주 여부",

@@ -58,7 +58,7 @@ tax_0      = baseline = finalTax(A)
 > **유일한 변경**: 가산분에 `− P` 후 `max(0, …)`. 나머지 파이프라인·주입 지점·게이트 전부 불변.
 
 ### 3.3 수렴 보장
-`max(0, ·)`는 비확장(non-expansive), `finalTax`는 한계세율 ≤0.679<1 축약 → 합성도 축약 → **수렴 유지**.
+`max(0, ·)`는 비확장(non-expansive), `finalTax`는 한계세율 ≤0.679<1 축약 → 합성도 축약 → **수렴 유지**. (2026-12-25 정정: 원 미만 절사 때문에 두 금액을 1원 차이로 오가며 모이지 않는 입력이 있다 — 처리 규칙은 `lib/tax-engine/gift-tax-grossup.ts` 머리말)
 `P ≥ finalTax(V)` 구간에서는 `D=0` → `V=A` → baseline에서 즉시 수렴.
 
 ### 3.4 닫힌형 검산 (Pre-Do anchor 확정 전제)

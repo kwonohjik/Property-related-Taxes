@@ -47,6 +47,9 @@ const BASE = {
   deductionInput: { donorRelation: "lineal_descendant" as const },
 };
 
+// 신고한 과세표준 = 결정 과세표준(세액만 적게 신고) — 신고세액공제가 전액이라 이 파일은 가산세 축만 본다(상증령 §65의2)
+const FILED_WHOLE_BASE = { isFiledOnTime: true, reportedTaxBase: 950_000_000 };
+
 interface Res {
   finalTax: number;
   underreportPenalty?: number;
@@ -102,7 +105,7 @@ describe("G-07 B1 ⑫ — filingPenalty 가 Zod strip 되지 않고 엔진에 �
   it("R-3: 🔴 과소신고 base 가 route 를 통과한다 — 당초 신고세액이 실제로 빠진다", async () => {
     const r = await post({
       ...BASE,
-      creditInput: { isFiledOnTime: true },
+      creditInput: FILED_WHOLE_BASE,
       filingPenalty: {
         filingStatus: "on_time",
         isUnderReported: true,
@@ -116,7 +119,7 @@ describe("G-07 B1 ⑫ — filingPenalty 가 Zod strip 되지 않고 엔진에 �
   it("R-4: 🔴 §47의3④1호 적용제외가 route 를 통과한다 — 다목", async () => {
     const r = await post({
       ...BASE,
-      creditInput: { isFiledOnTime: true },
+      creditInput: FILED_WHOLE_BASE,
       filingPenalty: {
         filingStatus: "on_time",
         isUnderReported: true,

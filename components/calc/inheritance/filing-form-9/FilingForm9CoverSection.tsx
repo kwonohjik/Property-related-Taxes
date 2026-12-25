@@ -66,6 +66,8 @@ interface Props {
   splitPaymentAmount?: number;
   /** ㊸ 물납액 (§73) — min(희망액, 허용한도). 미입력 시 0 */
   paymentInKindAmount?: number;
+  /** ㊸ 신고서 항목 주석 (비상장주식 한도) */
+  paymentInKindNote?: string;
 }
 
 const HEAD = "border border-black p-1.5 bg-gray-100 dark:bg-gray-800 text-caption font-medium align-middle";
@@ -80,12 +82,13 @@ export function FilingForm9CoverSection({
   decedentAddress,
   splitPaymentAmount,
   paymentInKindAmount,
+  paymentInKindNote,
 }: Props) {
   const [open, setOpen] = useState(false);
 
   if (!result.heirAllocationResult || !heirs || heirs.length === 0) return null;
 
-  const data = buildFilingForm9Data(result, heirs, deathDate, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress);
+  const data = buildFilingForm9Data(result, heirs, deathDate, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, paymentInKindNote);
 
   return (
     <>
@@ -108,6 +111,7 @@ export function FilingForm9CoverSection({
             decedentAddress={decedentAddress}
             splitPaymentAmount={splitPaymentAmount}
             paymentInKindAmount={paymentInKindAmount}
+            paymentInKindNote={paymentInKindNote}
           />
           <ExpandToggleButton open={open} onClick={() => setOpen((v) => !v)} tone="slate" />
         </div>
@@ -156,7 +160,7 @@ export function FilingForm9CoverSection({
               <tr>
                 <th className={HEAD}>⑦ {L["⑦"]}</th>
                 <td className={VAL} colSpan={3} data-testid="ff9-⑦">
-                  {FF9_FOREIGN_HEIR_OPTIONS.map((o) => chk(o, false)).join(" ")}
+                  {FF9_FOREIGN_HEIR_OPTIONS.map((o) => chk(o, o === "있음" && data.foreignAddressHeir)).join(" ")}
                 </td>
               </tr>
 

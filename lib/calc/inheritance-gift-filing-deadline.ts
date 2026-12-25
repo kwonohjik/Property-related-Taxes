@@ -21,7 +21,11 @@ import { format, parseISO } from "@/lib/tax-engine/utc-date";
 import { addDays } from "@/lib/tax-engine/utc-date";
 import { monthEndPeriodEnd, periodEndFromMonths } from "@/lib/tax-engine/civil-period";
 import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "@/lib/tax-engine/legal-codes/common";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import { filingDeadlineFrom } from "@/lib/tax-engine/inheritance-gift-filing-era";
+import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
+import { requiresAllHeirsAbroad } from "@/lib/tax-engine/inheritance-gift-filing-era";
+import type { InheritanceFilingAddress } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { isPre2009InheritanceGiftEvent } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { isSplitPaymentBeforeEnactment } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { extendedFilingDeadline } from "./filing-deadline";
@@ -127,19 +131,75 @@ export function getSec68ProvisoGiftFilingDueDates(
 }
 
 /**
- * 상속세 신고·분납기한 (§67① 말일 + 6개월, §67④ 비거주자 9개월 · 2009.1.1. 전 개시는 상속개시일부터).
+ * 상속세 신고·분납기한 (§67① 말일 + 6개월, §67④ 비거주자·외국 주소 상속인 9개월 · 2009.1.1. 전 개시는 상속개시일부터).
  * deathDate 미입력·오류 시 빈 문자열.
- * decedentType="non_resident"이면 9개월(§67④). (상속인 외국주소 요건은 현재 미모델링 —
- * 피상속인 거주구분만 반영.)
  */
 export function getInheritanceFilingDueDates(
   deathDate?: string,
-  decedentType?: "resident" | "non_resident",
+  address?: InheritanceFilingAddress,
 ): FilingDueDates {
   if (!deathDate) return { filing: "", installment: "" };
   const base = parseISO(deathDate);
   if (isNaN(base.getTime())) return { filing: "", installment: "" };
-  return buildDueDates(base, decedentType === "non_resident" ? 9 : 6);
+  return buildDueDates(base, inheritanceFilingMonths(address));
+}
+
+/** 1단계 「외국에 주소를 둔 상속인」 답 — 물은 뜻(한 명이라도 / 전원)을 함께 담는다. "" = 켜지 않음 */
+export type ForeignAddressHeirAnswer = "" | "some" | "all";
+
+/**
+ * 1단계 토글이 「상속인 전원」을 묻는가 — 2024.3.15. 전 상속개시분의 신고기한 요건이다.
+ * 피상속인이 비거주자면 기한은 이미 9개월이고 답은 별지9호 ⑦(「외국에 주소를 둔 상속인이 있는지」)에만 쓰므로 「한 명이라도」를 묻는다.
+ */
+export function asksAllHeirsAbroad(form: { deathDate: string; decedentType: "resident" | "non_resident" }): boolean {
+  return form.decedentType !== "non_resident" && requiresAllHeirsAbroad(form.deathDate);
+}
+
+/** 폼 답 → 신고기한 판정 값. 「전원」을 물어야 할 때 「한 명이라도」 답은 쓰지 않는다 */
+export function inheritanceFilingAddressOf(form: {
+  deathDate: string;
+  decedentType: "resident" | "non_resident";
+  foreignAddressHeir: ForeignAddressHeirAnswer;
+}): InheritanceFilingAddress {
+  const answer = form.foreignAddressHeir;
+  return {
+    decedentType: form.decedentType,
+    foreignAddressHeir: answer === "all" || (answer === "some" && !asksAllHeirsAbroad(form)),
+  };
+}
+
+/** 9개월이 되는 상속인 요건 — 상속개시일이 2024.3.15. 전이면 전원 */
+export function foreignAddressHeirCondition(deathDate: string | undefined): string {
+  return requiresAllHeirsAbroad(deathDate) ? "상속인 전원이 외국에 주소를 두면" : "외국에 주소를 둔 상속인이 있으면";
+}
+
+/** 9개월로 센 이유 (§67④) — 6개월이면 undefined. 신고서 항목 주석·연부연납 카드가 같은 문구를 쓴다 */
+export function inheritanceNineMonthReason(
+  deathDate: string | undefined,
+  address: InheritanceFilingAddress,
+): string | undefined {
+  if (inheritanceFilingMonths(address) !== 9) return undefined;
+  const who =
+    address.decedentType === "non_resident"
+      ? "피상속인이 비거주자라"
+      : requiresAllHeirsAbroad(deathDate)
+        ? "상속인 전원이 외국에 주소를 두어"
+        : "외국에 주소를 둔 상속인이 있어";
+  return `${who} 9개월(${INH.FILING_FOREIGN_ADDRESS})`;
+}
+
+/** 「외국에 주소를 둔 상속인」 토글 설명 — 기본통칙 67-0…1 개정(2024.3.15.) 전후로 요건이 다르다 */
+export function foreignAddressHeirDescription(
+  deathDate: string | undefined,
+  decedentType: "resident" | "non_resident",
+): string {
+  if (decedentType === "non_resident") {
+    return "피상속인이 비거주자라 신고기한은 이미 9개월입니다. 켜면 별지 제9호서식 ⑦칸에 「있음」으로 표시합니다.";
+  }
+  const who = requiresAllHeirsAbroad(deathDate)
+    ? "2024. 3. 15. 전 상속개시분은 상속개시일 당시 상속인 전원이 외국에 주소를 둔 경우에만 켜세요."
+    : "상속개시일 당시 한 명이라도 외국에 주소를 두었으면 켜세요.";
+  return `${who} 신고기한이 9개월이 됩니다(${INH.FILING_FOREIGN_ADDRESS}). 상속포기자도 상속인에 들고 수유자는 빠집니다. 주소는 주민등록만이 아니라 가족·재산 등 생활관계로 판단합니다.`;
 }
 
 /**

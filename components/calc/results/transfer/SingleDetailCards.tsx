@@ -157,6 +157,7 @@ export function SingleDetailCards({
       {result.redevelopmentDetail && (
         <RedevelopmentDetailCard
           detail={result.redevelopmentDetail}
+          successorRate={result}
           subject={
             formData?.assets?.[0]?.assetKind === "right_to_move_in"
               ? "right"

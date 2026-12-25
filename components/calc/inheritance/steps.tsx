@@ -23,6 +23,9 @@ import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCar
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { foreignAddressHeirDescription } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { asksAllHeirsAbroad } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { DebtAllocationInput } from "./DebtAllocationInput";
 import { CollateralDebtNoticeCard } from "./CollateralDebtNoticeCard";
 import {
@@ -152,6 +155,17 @@ export function Step0({
       <ToneCard tone="violet" bodyClassName="space-y-3">
         {/* B-2 (2026-06-01): deathDate 전달 — legatee 미성년 자동 판정용 */}
         <HeirComposition heirs={form.heirs} onChange={setHeirs} deathDate={form.deathDate} />
+        {/* 신고기한 9개월(§67④) — 가산세·신고세액공제·재해손실공제·분납·연부연납 기한과 별지9호 ⑦이 함께 읽는다 */}
+        <ToggleCard
+          lawLinks="상증법"
+          tone="violet"
+          size="sm"
+          title={asksAllHeirsAbroad(form) ? "상속인 전원이 외국에 주소를 둠" : "외국에 주소를 둔 상속인이 있음"}
+          description={foreignAddressHeirDescription(form.deathDate, form.decedentType)}
+          checked={inheritanceFilingAddressOf(form).foreignAddressHeir === true}
+          onCheckedChange={(v) => set({ foreignAddressHeir: v ? (asksAllHeirsAbroad(form) ? "all" : "some") : "" })}
+          data-testid="foreign-address-heir-toggle"
+        />
         <CollapsibleHintCard tone="sky" summary="협의분할·법정상속분 배분 안내">
           <p className="text-sky-800 dark:text-sky-200 leading-relaxed">
             협의분할은 각 <strong>자산 카드</strong>에서 상속인별로 분배합니다. 분배를 입력하지 않은 자산은

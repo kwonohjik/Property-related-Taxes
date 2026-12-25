@@ -61,6 +61,8 @@ export const redevelopmentSchema = z
     // ⑫ L-12 — 청산금분 양도일(소유권이전 고시일 다음날) 현재 1세대1주택 자기선언.
     // ★★★ 침묵 stripping 차단: Zod 객체 정의에 없으면 route handler에서 자동 제거된다.
     oneHouseAtSettlementSale: z.boolean().optional(),
+    // SR1225-33 — 청산금분을 빼고 신축주택분만 계산. ★★★ 침묵 stripping 차단: 여기 없으면 답이 엔진에 닿지 않아 청산금분이 신축주택 세율로 합산된다.
+    settlementSeparate: z.boolean().optional(),
     // 사례 48 — 승계조합원 신축APT 양도 (관리처분 후 입주권 승계 → 신축APT 양도).
     // 사전-2019-법령해석재산-0649 + 시행령 §162①4호.
     isSuccessorMember: z.boolean().optional(),

@@ -119,7 +119,6 @@ describe("J-1 가업상속공제 raw 평가액 통일 (deriveFamilyBusinessValue
     const r = calcFamilyBusinessDeductionPhase2({
       input: eligibleInput(),
       estateItems: [fbItem({ appraisedValue: V })],
-      taxIfNoFBD: 1_000_000_000,
       lawRef: "상증법 §18의2",
     });
     expect(r.detail.eligible).toBe(true);

@@ -270,6 +270,7 @@ export function buildLossTransferTaxResult({
     // 명부 없는 fallback 감면주택 배제(US-38) — 같은 이유로 echo
     ...(effectiveInput.surchargeExcludedByReduction ? { surchargeExcludedByReduction: true } : {}),
     ...buildTransferResultDetails({
+      asset: effectiveInput,
       multiHouseSurchargeResult,
       nonBusinessLandJudgment,
       pre1990LandResult,

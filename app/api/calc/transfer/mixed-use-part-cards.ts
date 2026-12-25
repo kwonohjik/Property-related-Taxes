@@ -46,6 +46,7 @@
  *
  * 설계문서: `docs/02-design/features/transfer-bundled-subengine-hosting.design.md` §10
  */
+import { EXCESS_LAND_INCLUDED_IDS } from "@/lib/tax-engine/transfer-reductions/excess-land-scope";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxItemInput } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-use.types";
@@ -387,6 +388,20 @@ export function buildMixedUsePartCards(
     ...extra,
   });
 
+  /**
+   * 조특법 §98의3·5·6·7·8 — 배율 초과 부수토지도 차감 대상이다(단건 겸용 `mixedHousingExcessLandIncome`과 같은 규칙). 이 카드는 토지라 주택 감면이
+   * 빠지므로 되돌려 싣고, 상가 토지에서 온 몫은 대상이 아니라 비율로 한정한다. 겸용 엔진이 초과분을 넣지 않았으면(요건 불충족·§99·§99의3) 싣지 않는다.
+   */
+  const excessLandReduction = (cardGain: number): Partial<TransferTaxItemInput> => {
+    const id = r.total.incomeDeduction?.appliedId;
+    if (!id || !EXCESS_LAND_INCLUDED_IDS.has(id) || hp.nonBusinessTransferredGain <= 0 || cardGain <= 0) return {};
+    return {
+      reductions: companionEngine.reductions?.filter((x) => EXCESS_LAND_INCLUDED_IDS.has(x.type)),
+      reductionHouseAcquisitionDate: bldAcqDate,
+      incomeDeductionShare: { numerator: Math.min(hp.nonBusinessTransferredGain, cardGain), denominator: cardGain },
+    };
+  };
+
   const cards = [
     card(
       MIXED_USE_PART_IDS.housingLand,
@@ -410,6 +425,7 @@ export function buildMixedUsePartCards(
         // 기본통칙 95-0…1 — 카드는 취득일이 토지 취득일뿐이라 «주택 부수토지로서의 보유기간»(건물 보유기간)을 모른다.
         //   겸용 엔진(`buildHousingPart`)과 같은 표1·표2 비교를 단건 엔진이 하도록 건물 취득일을 싣는다.
         appurtenantHouseAcquisitionDate: bldAcqDate,
+        reductionHouseAcquisitionDate: bldAcqDate,
         // 주택분 상속·증여 부대비용 각주(3차 C-2 · 표시 전용) — 주택분 취득가액(토지·건물 합계)에 들어 있다. 토지 카드에 한 번만.
         ...(hp.inheritedAcquisitionDetail?.incidentalCost ? { inheritanceIncidentalCost: hp.inheritedAcquisitionDetail.incidentalCost } : {}),
         // 토지를 건물보다 나중에 취득한 겸용 × 구간 입력 — 겸용 엔진이 받은 토지 보유기간 중 거주 연수를 카드에도 싣는다(없으면 카드 엔진이 직접 입력 상한을 건다 — 같은 규칙).
@@ -475,7 +491,7 @@ export function buildMixedUsePartCards(
               : { transferPrice: nblT + cnblT, acquisitionPrice: nblA + cnblA, expenses: nblE + cnblE },
             landAcqDate,
             // NBL2611-C5 — 수용 의제·유예로 비사업용이 아닌 초과분은 같은 토지 카드이되 중과(+10%p)가 없다(단일 주택 `buildNblPartRateInput`과 같은 규칙).
-            { ...nonHousing, isNonBusinessLand: !nb.deemedBusiness },
+            { ...nonHousing, isNonBusinessLand: !nb.deemedBusiness, ...excessLandReduction(limitExcessCard ? nblT + snT - nblA - snA - nblE - snE : nblT + cnblT - nblA - cnblA - nblE - cnblE) },
           ),
         ]
       : []),

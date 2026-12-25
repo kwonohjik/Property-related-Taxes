@@ -1236,8 +1236,10 @@ export interface MixedUseTotalTax {
    */
   incomeDeduction?: {
     appliedId: string;
-    /** 주택분 양도소득금액에서 실제로 뺀 금액(통산 안분 후) */
+    /** 실제로 뺀 금액(통산 안분 후) — 주택분 + `excessLandReducible` */
     reducibleIncome: number;
+    /** 그중 주택 부수토지 배율 초과분(비사업용 토지 부분)에서 뺀 금액 — §98의3·5·6·7·8만. 없으면 0 */
+    excessLandReducible?: number;
     /** 차감하지 않았을 때의 산출세액 */
     taxBeforeDeduction: number;
     /** 차감으로 줄어든 산출세액 = 농특세 기초(감면세액) */

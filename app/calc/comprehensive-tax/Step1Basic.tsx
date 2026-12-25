@@ -22,6 +22,7 @@ import {
   HOUSE_COUNT_RATE_ABOLISHED_YEAR,
 } from "@/lib/tax-engine/data/comprehensive-historical";
 import { HOLDING_CREDIT_LAST_YEAR, PERIOD_CREDIT_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-period-credit";
+import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
 import { RESIDENCE_DEDUCTION_FIRST_YEAR } from "@/lib/tax-engine/comprehensive-basic-deduction";
 import { spouseSeparateApplies } from "@/lib/calc/comprehensive-residence";
 import { housingAmendment2027Notices } from "@/lib/tax-engine/comprehensive-amendment-2027-notice";
@@ -378,7 +379,7 @@ export function Step1Basic() {
               {(corporateClass === "corporate_general" ||
                 corporateClass === "corporate_public") && (
                 <p className="text-violet-700 dark:text-violet-300">
-                  ⓘ 시행령 §4의4② — 보유현황 신고기간(§8③)에 관할세무서장에게 서류 제출이 필요합니다.
+                  ⓘ 시행령 §4의4② — 보유현황 신고기간({section8Ref(selectedYear, "③")})에 관할세무서장에게 서류 제출이 필요합니다.
                 </p>
               )}
             </div>
@@ -391,7 +392,7 @@ export function Step1Basic() {
         <ToggleCard
           tone="sky"
           title="1세대 1주택자"
-          description={`기본공제 ${oneHouseDeductionText} 적용 + 고령자·${periodCreditText} 세액공제 적용 (§8①1호, §9②)`}
+          description={`기본공제 ${oneHouseDeductionText} 적용 + 고령자·${periodCreditText} 세액공제 적용 (§8①1호, §9⑤)`}
           checked={formData.isOneHouseOwner}
           onCheckedChange={(v) => updateFormData({ isOneHouseOwner: v })}
           disabled={(formData.isJointOwnershipSpecialCase ?? false) || spouseSeparate}
@@ -497,10 +498,10 @@ export function Step1Basic() {
         <div className="rounded-md border border-violet-200 bg-violet-50/60 p-4 space-y-3 dark:bg-violet-950/40">
           <div className="space-y-1">
             <p className="text-sm font-semibold text-violet-800 dark:text-violet-200">
-              §8④ 1세대1주택자 의제 적용 — 자동으로 1세대1주택자로 계산
+              {section8Ref(selectedYear, "④")} 1세대1주택자 의제 적용 — 자동으로 1세대1주택자로 계산
             </p>
             <p className="text-xs text-violet-900 dark:text-violet-200">
-              2단계에서 §8④ 특례주택을 지정하셨습니다(일반주택 1채와 함께 보유 시 의제 성립).
+              2단계에서 {section8Ref(selectedYear, "④")} 특례주택을 지정하셨습니다(일반주택 1채와 함께 보유 시 의제 성립).
               고령자·{periodCreditText} 세액공제를 위해 본인(신청인)의 생년월일·취득일{selectedYear >= PERIOD_CREDIT_FIRST_YEAR ? "·거주한 기간" : ""}을 입력하세요. 산출세액은 일반주택 공시가격으로 안분됩니다.
             </p>
           </div>

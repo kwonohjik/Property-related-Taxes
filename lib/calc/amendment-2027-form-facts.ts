@@ -34,6 +34,7 @@ import { rightsOwnedAtTransfer } from "./household-house-count";
 import { parseAmount } from "./number-parse";
 import { isOneHouseExemptionAsset } from "./housing-like-asset";
 import { isReceiveOnlyFiling } from "./redev-field-scope";
+import { isLandContributedReceiveOnlyFiling } from "./redev-field-scope";
 import { isFullFractionalBundle } from "./transfer-tax-api-asset-basics";
 import { deriveCalcTemporaryTwoHouse } from "./transfer-tax-api-body-blocks";
 import { primaryEnginePropertyType } from "./transfer-tax-api-helpers";
@@ -153,6 +154,7 @@ export function amendment2027FormFacts(form: TransferFormData): AssetNoticeFacts
     const asset = axisBEffectiveAsset(form, i);
     const assetClass = amendment2027AssetClassOf(primaryEnginePropertyType(asset));
     const isHousing = assetClass === "housing";
+    const isSurchargeAsset = isHousing && !isLandContributedReceiveOnlyFiling(asset); // 토지 출자 청산금은 주택의 양도가 아니다(SR1225-34)
     const isMixed = asset.assetKind === "housing" && asset.isMixedUseHouse;
     const isHeadHouse = isHousing && oneHouseContext && (raw === head || fullFractional);
     const price = wholeSalePrice(form, asset, sameProperty);
@@ -174,7 +176,7 @@ export function amendment2027FormFacts(form: TransferFormData): AssetNoticeFacts
           asset.redevExemptionEligibleAtApproval === "yes" &&
           withinExemption(oneRightHighValueThresholdForDisplay(saleDate).amount)),
       isOneHouse: isHeadHouse && !isMixed && isSoleHouse,
-      isMultiHouseSurchargeApplied: isHousing && surchargeCount && regulated,
+      isMultiHouseSurchargeApplied: isSurchargeAsset && surchargeCount && regulated,
       surchargeRelief: resolveSurchargeReliefAnswer(transferDate, raw.surchargeReliefHouse || undefined, form.filedFrom2027 || undefined),
       isNonBusinessLand: asset.assetKind === "land" && asset.isNonBusinessLand === true && !asset.nblUseDetailedJudgment,
       isUnregistered,
@@ -185,6 +187,6 @@ export function amendment2027FormFacts(form: TransferFormData): AssetNoticeFacts
       longTermRentalRelief: longTermRentalReliefOf(types),
       hasTaxCreditReduction: types.some(isTaxCreditReduction),
     };
-    return { facts, isMixedHead: isHeadHouse && isMixed, surchargePossible: isHousing && twoOrMore && regulated };
+    return { facts, isMixedHead: isHeadHouse && isMixed, surchargePossible: isSurchargeAsset && twoOrMore && regulated };
   });
 }

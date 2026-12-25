@@ -235,8 +235,8 @@ describe("[PR-K-4] EvaluationCommitteeResultCard", () => {
   });
 
   it("K-4-nonresident: §67④ 비거주자 9개월이 신청기한에도 반영된다", () => {
-    const r = evaluationCommitteeApplicationDeadline(new Date(Date.UTC(2024, 0, 15)), "inheritance", "resident");
-    const n = evaluationCommitteeApplicationDeadline(new Date(Date.UTC(2024, 0, 15)), "inheritance", "non_resident");
+    const r = evaluationCommitteeApplicationDeadline(new Date(Date.UTC(2024, 0, 15)), "inheritance", { decedentType: "resident", foreignAddressHeir: undefined });
+    const n = evaluationCommitteeApplicationDeadline(new Date(Date.UTC(2024, 0, 15)), "inheritance", { decedentType: "non_resident", foreignAddressHeir: undefined });
     expect([r.getUTCFullYear(), r.getUTCMonth(), r.getUTCDate()]).toEqual([2024, 2, 31]);  // 2024-03-31
     expect([n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()]).toEqual([2024, 5, 30]);  // 2024-06-30
   });

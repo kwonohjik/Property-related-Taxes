@@ -54,6 +54,10 @@ import {
 } from "./gift-prior-aggregation";
 import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
+import { giftReportedFilingWarnings } from "./credits/gift-filing-credit";
+import { isUnderReportedOnTime } from "./credits/gift-filing-credit";
+import { ordinaryRemainderReportNotice } from "./credits/gift-filing-credit";
+import { resolveGiftReportedFiling } from "./credits/gift-filing-credit";
 import { GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE } from "./credits/foreign-tax-credit";
 import { buildFilingFormRows } from "./gift-filing-form-rows";
 import { buildBesshi10Rows } from "./gift-tax-filing-form-besshi10";
@@ -523,10 +527,22 @@ export function calcGiftTaxTwoStream(
     // 2001.1.1. 전 증여분 구 §58② 재산가액 비율 — 일반 스트림 가산 증여재산가액·합산 증여가액
     priorGiftAddedValue: priorAggregation.totalAmount,
     aggregatedGiftValue: aggregatedOrdinaryValue,
+    // 과소신고 — 특례가 요건 미충족으로 일반분 하나가 된 신고(둘 이상이면 과소신고가 막힌다)
+    reportedFiling: resolveGiftReportedFiling({
+      input,
+      hasCurrentGift: effectiveOrdinaryGrossValue > 0,
+      taxBase: ordinaryTaxBase,
+      matchedPriorGifts: priorAggregation.matchedPriorGifts,
+      surchargeDetail: surchargeResult.detail,
+    }),
   });
   allBreakdown.push(...creditResult.breakdown);
   for (const law of creditResult.appliedLaws) allLaws.add(law);
   if (creditResult.excessDividendWarning) allWarnings.push(creditResult.excessDividendWarning);
+  allWarnings.push(...giftReportedFilingWarnings(creditResult, { giftDate: input.giftDate, farmlandReduction: 0 }));
+  if (effectiveOrdinaryGrossValue === 0 && creditResult.filingCredit > 0 && isUnderReportedOnTime(input)) {
+    allWarnings.push(ordinaryRemainderReportNotice());
+  }
 
   // ─────────────────────────────────────────────
   // STEP 8: 최종 납부세액 합산
@@ -607,6 +623,7 @@ export function calcGiftTaxTwoStream(
     // §69 신고세액공제율 — 미전달 시 별지 서식 라벨이 3% 고정(gift-filing-form-rows `?? 0.03`)이 되어
     //   계산이 적용한 증여연도별 율(2017 7%·2018 5%)과 어긋난다 (메인 경로 gift-tax.ts:403과 동일 전달).
     filingCreditRate: creditResult.filingCreditRate,
+    filingCreditReported: creditResult.filingCreditReported !== undefined,
     foreignTaxCredit: creditResult.foreignTaxCredit,
     excessDividendCredit: creditResult.excessDividendIncomeTaxCredit,
     exemptTotal: exemptAmount,
@@ -692,6 +709,7 @@ export function calcGiftTaxTwoStream(
           finalTax: aggExcl.finalTax,
           breakdown: aggExcl.breakdown,
           classes: aggExcl.classes,
+          filingCreditReported: aggExcl.filingCreditReported,
         }
       : undefined,
     // 2-스트림 전용 결과 필드 (T-03)

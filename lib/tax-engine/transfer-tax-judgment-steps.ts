@@ -43,6 +43,7 @@ import { withNonResidentSurchargeNotices } from "./surcharge-non-resident";
 import { nonResidentExcludesOneHouse } from "./one-house/non-resident";
 import { resolveSurchargeDeemedOneHouseDetail } from "./transfer-tax-surcharge-house-set";
 import { surchargeSlotInput } from "./transfer-tax-surcharge-house-set";
+import { showsSurchargeJudgment } from "./transfer-tax-surcharge-predicate";
 export {
   assembleSurchargeHouseSet,
   resolveSurchargeDeemedOneHouse,
@@ -283,6 +284,10 @@ export function runMultiHouseSurchargeStep(
     if (surchargeExclusionByReduction.excluded && !closedAuto98) {
       const household = surchargeHousehold(mhInput.presaleRights, parsedRates.houseCountExclusionRules, multiHouseSurchargeResult);
       steps.push(buildSurchargeExclusionStep(withSurchargeExclusionRegime(surchargeExclusionByReduction, household)));
+    }
+    // SR1225-37 — 권리 양도 결과에는 화면이 글로 옮기는 기산일 · 위기 취득 근거 echo를 싣지 않는다(판정 값은 그대로 — 다건 재계산이 읽는다).
+    if (!showsSurchargeJudgment(workingInput)) {
+      multiHouseSurchargeResult = { ...multiHouseSurchargeResult, holdingStart: undefined, crisisAcquisition: undefined, crisisOriginBar: undefined };
     }
   }
   return multiHouseSurchargeResult;

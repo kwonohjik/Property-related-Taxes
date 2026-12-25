@@ -1,0 +1,79 @@
+/**
+ * 가업상속공제 입력 검사 — ⑧(validateInheritanceTaxInput)과 ⑫(route Zod)가 같은 술어·문구를 쓴다.
+ */
+import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business-autoderive";
+import { appliesMediumOtherEstateLimit } from "@/lib/tax-engine/deductions/family-business";
+import { familyBusinessAssetShares, familyBusinessValuesFor, linkedAssetIds, resolveFamilyBusinessHeirIds } from "@/lib/tax-engine/deductions/family-business-value";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import type { EstateItem, Heir, InheritanceDeductionInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+export interface FamilyBusinessInputIssue {
+  /** deductionInput.familyBusiness 아래 경로 */
+  path: (string | number)[];
+  message: string;
+}
+
+const businessName = (b: { label?: string }, i: number) => b.label?.trim() || `추가 가업 ${i + 1}`;
+
+/** 공제액을 직접 입력하면 요건을 판정하지 않으므로 묻지 않는다. 연수 형식은 스키마가 항상 보므로 예외가 없다 */
+export function familyBusinessInputIssues(
+  di: Pick<InheritanceDeductionInput, "familyBusiness" | "familyBusinessDirectAmount" | "familyBusinessValue"> | undefined,
+  heirs: Heir[],
+  estateItems: EstateItem[],
+  deathDate: string | undefined,
+): FamilyBusinessInputIssue[] {
+  const fb = di?.familyBusiness;
+  if (!fb) return [];
+  const out: FamilyBusinessInputIssue[] = [];
+  const additional = fb.additionalFamilyBusinesses ?? [];
+
+  if (!Number.isInteger(fb.operatingYears))
+    out.push({ path: ["operatingYears"], message: "가업 영위 연수는 만 연수(정수)로 입력하세요." });
+  additional.forEach((b, i) => {
+    if (!Number.isInteger(b.operatingYears))
+      out.push({ path: ["additionalFamilyBusinesses", i, "operatingYears"], message: `${businessName(b, i)} — 영위 연수는 만 연수(정수)로 입력하세요.` });
+  });
+  if ((di?.familyBusinessDirectAmount ?? 0) > 0) return out;
+
+  if (statutoryHeirIds(heirs).size > 1 && resolveFamilyBusinessHeirId(heirs, fb.heirId) === undefined)
+    out.push({ path: ["heirId"], message: "가업상속인을 고르세요 — 공제는 가업상속인이 받은 가업재산에만 적용합니다 (상증령 §15③2호·⑤)." });
+
+  // 중견기업은 사람마다 몫이 있어야 200%를 판정한다 — 공동 가업상속인 몫(자산 카드) + 나머지(가업상속인) = 직접 입력한 가액
+  const manualMain = di?.familyBusinessValue;
+  const heirIds = resolveFamilyBusinessHeirIds(heirs, fb, deathDate);
+  if (fb.enterpriseSize === "medium" && appliesMediumOtherEstateLimit(deathDate) && manualMain !== undefined && heirIds.length > 1) {
+    const coShare = familyBusinessValuesFor({ fb, shares: familyBusinessAssetShares(estateItems, heirs, deathDate), heirIds, ids: heirIds.slice(1) }).mainAuto;
+    if (manualMain < coShare)
+      out.push({
+        path: ["coHeirIds"],
+        message: `직접 입력한 가업상속재산가액 ${manualMain.toLocaleString("ko-KR")}원이 공동 가업상속인이 받은 몫 ${coShare.toLocaleString("ko-KR")}원보다 작습니다. 가액 칸을 비우거나, 공동 가업상속인 선택 또는 협의분할을 고치세요.`,
+      });
+  }
+
+  // 법인 화면에만 있는 칸이다 — 개인사업이면 엔진도 읽지 않는다
+  if (fb.businessType === "corporate" && fb.decedentCEORequirementMetOverride === undefined) {
+    const i = (fb.decedentCEOPeriods ?? []).findIndex((p) => !p.startDate !== !p.endDate);
+    if (i >= 0)
+      out.push({ path: ["decedentCEOPeriods", i], message: `피상속인 대표이사 재직기간 ${i + 1}번째 줄에 취임일과 퇴임일을 모두 입력하세요 (재직 중이면 상속개시일).` });
+  }
+
+  const assets = estateItems.filter((e) => e.familyBusinessCategory !== undefined).map((e) => ({ estateItemId: e.id }));
+  const used = new Set<string>();
+  additional.forEach((b, i) => {
+    const links = linkedAssetIds(b, assets);
+    if (links.some((id) => used.has(id)))
+      out.push({ path: ["additionalFamilyBusinesses", i, "estateItemIds"], message: `${businessName(b, i)} — 같은 자산을 두 가업에 넣었습니다. 한 가업에서만 고르세요.` });
+    links.forEach((id) => used.add(id));
+    if (links.length > 0 && b.operatingYears < 10)
+      out.push({ path: ["additionalFamilyBusinesses", i, "operatingYears"], message: `${businessName(b, i)} — 영위 10년 미만은 가업이 아닙니다 (상증법 §18의2① 가업 정의). 영위연수를 확인하세요.` });
+    if (links.length === 0 && b.businessValue <= 0 && b.operatingYears >= 10)
+      out.push({ path: ["additionalFamilyBusinesses", i, "estateItemIds"], message: `${businessName(b, i)} — 이 가업의 재산을 고르세요. (쓰지 않으면 추가 가업 항목을 삭제)` });
+    // 주 가업은 분류한 자산을 모두 더한다 — 어느 카드가 이 가업의 것인지 모르면 같은 재산을 두 번 셀 수 있다
+    if (links.length === 0 && b.businessValue > 0 && di?.familyBusinessValue === undefined)
+      out.push({
+        path: ["additionalFamilyBusinesses", i, "estateItemIds"],
+        message: `${businessName(b, i)} — 이 가업의 재산을 자산 카드에서 「가업상속 재산」으로 분류한 뒤 여기서 고르세요. 금액만 넣으면 주 가업과 겹치는지 알 수 없습니다.`,
+      });
+  });
+  return out;
+}

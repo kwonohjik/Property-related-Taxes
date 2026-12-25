@@ -57,6 +57,10 @@ import {
 } from "./gift-prior-aggregation";
 import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
+import { giftReportedFilingWarnings } from "./credits/gift-filing-credit";
+import { isUnderReportedOnTime } from "./credits/gift-filing-credit";
+import { ordinaryRemainderReportNotice } from "./credits/gift-filing-credit";
+import { resolveGiftReportedFiling } from "./credits/gift-filing-credit";
 import { buildFilingFormRows } from "./gift-filing-form-rows";
 import { buildBesshi10Rows } from "./gift-tax-filing-form-besshi10";
 import { deriveFarmlandReduction, toFarmlandReductionDetail } from "./gift-farmland-reduction";
@@ -449,11 +453,24 @@ export function calcGiftTax(
     priorGiftAddedValue: priorAggregation.totalAmount,
     aggregatedGiftValue,
     farmlandReductionAmount: farmlandReduction,
+    // 과소신고 — 신고한 과세표준분에만 (상증령 §65의2)
+    reportedFiling: resolveGiftReportedFiling({
+      input,
+      hasCurrentGift: ordinaryGiftItems.length > 0,
+      taxBase,
+      matchedPriorGifts: priorAggregation.matchedPriorGifts,
+      surchargeDetail: surchargeResult.detail,
+      cappedSurcharge: capBinds ? cappedSurcharge : undefined,
+    }),
   });
   const totalTaxCredit = creditResult.totalCredit;
   allBreakdown.push(...creditResult.breakdown);
   for (const law of creditResult.appliedLaws) allLaws.add(law);
   if (creditResult.excessDividendWarning) allWarnings.push(creditResult.excessDividendWarning);
+  allWarnings.push(...giftReportedFilingWarnings(creditResult, { giftDate: input.giftDate, farmlandReduction }));
+  if (ordinaryGiftItems.length === 0 && creditResult.filingCredit > 0 && isUnderReportedOnTime(input)) {
+    allWarnings.push(ordinaryRemainderReportNotice());
+  }
 
   // ─────────────────────────────────────────────
   // STEP 9: 결정세액
@@ -549,8 +566,10 @@ export function calcGiftTax(
     // §69 formula 표시 정합 — 외국납부(§59) 차감 후 기준액 echo
     filingCreditBase: creditResult.filingCreditBase,
     filingCreditRate: creditResult.filingCreditRate,
+    filingCreditReported: creditResult.filingCreditReported !== undefined,
     foreignTaxCredit: creditResult.foreignTaxCredit,
     excessDividendCredit: creditResult.excessDividendIncomeTaxCredit,
+    farmlandReduction,
     // ⑤ formula 표시 정합 — 비과세·감정평가수수료 차감 표기 (0이면 생략)
     exemptTotal: exemptAmount,
     disasterLossTotal: disasterLossApplied,
@@ -641,6 +660,7 @@ export function calcGiftTax(
           finalTax: aggExcl.finalTax,
           breakdown: aggExcl.breakdown,
           classes: aggExcl.classes,
+          filingCreditReported: aggExcl.filingCreditReported,
         }
       : undefined,
     ...(options._echoGrossUp !== undefined ? { donorPaidTaxGrossUp: options._echoGrossUp } : {}), // gross-up echo 주입 → derivePriorGiftAddition 참조

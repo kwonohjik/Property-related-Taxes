@@ -355,7 +355,7 @@ export function runSurchargeAndLandSteps(
   // 증여자 취득일(carryover.ts donorAcquisitionDate)로 감면을 판정하면 선판정·본판정이 어긋난다 (리뷰 M-2).
   const surchargeExclusionByReduction = resolveSurchargeExclusionByReduction(input.reductions, {
     transferDate: input.transferDate,
-    acquisitionDate: input.acquisitionDate,
+    acquisitionDate: input.reductionHouseAcquisitionDate ?? input.acquisitionDate,
     assetContractDate: input.assetContractDate,
     transferPrice: input.transferPrice,
     // 고가주택·소유자 분리 판정은 STEP 4.6 본판정(`runIncomeAndBaseSteps`)과 같은 값을 넘긴다 — 감면은 불성립인데 중과만 배제되는 어긋남 방지 (NH-10 · NH-08).
@@ -398,13 +398,12 @@ export function runSurchargeAndLandSteps(
     surchargeExclusionByReduction,
     hceGeneralHouseAcquisitionDate,
   );
-  // MHS2612-MS-20 — 재개발 W1·W2·W3·W3′은 재개발 결과에 중과 카드가 없어 호출부 `warnings`(결과 `warnings`)로 싣는다(일반 경로는 닿지 않는다).
+  // MHS2612-MS-20 · SR1225-38 — 재개발 중과 판정의 확인 필요 경고는 재개발 결과에 중과 카드가 없어 호출부 `warnings`(결과 `warnings`)로 싣는다(일반 경로는 닿지 않는다).
   if (warnings && workingInput.propertyType === "redevelopment_apt") {
-    warnings.push(
-      ...redevCalcSurchargeNotices(workingInput, multiHouseSurchargeResult, (alt) =>
-        runMultiHouseSurchargeStep(alt, parsedRates, [], surchargeExclusionByReduction, hceGeneralHouseAcquisitionDate),
-      ),
+    const notices = redevCalcSurchargeNotices(workingInput, multiHouseSurchargeResult, (alt) =>
+      runMultiHouseSurchargeStep(alt, parsedRates, [], surchargeExclusionByReduction, hceGeneralHouseAcquisitionDate),
     );
+    for (const n of notices) if (!warnings.includes(n)) warnings.push(n);
   }
 
   /**

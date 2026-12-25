@@ -53,6 +53,9 @@ export const giftTaxCreditInputSchema = z.object({
   foreignTaxPaid: z.number().nonnegative().optional(),
   foreignGiftTaxBase: z.number().nonnegative().optional(), // §21① 점유비 한도 분자 (H-32)
   isFiledOnTime: z.boolean(),
+  // §69② 신고분 — 신고한 과세표준(상증령 §65의2)·신고서에서 뺀 기납부세액. 과소신고면 필수 여부는 gift-tax-input-refine.ts
+  reportedTaxBase: z.number().int().nonnegative().optional(),
+  reportedPriorTaxCredit: z.number().int().nonnegative().optional(),
   specialTreatment: z.enum(["startup", "family_business"]).optional(),
   startupInvestmentCompleted: z.boolean().optional(),
   /** §30의5① 창업자금 과세가액 한도 기준: 10인 이상 신규 고용 여부 (true → 100억, false/undefined → 50억) */

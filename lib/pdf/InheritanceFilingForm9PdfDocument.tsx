@@ -111,7 +111,7 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
         <MetaPair a={`③ ${L["③"]}`} av="" b={`⑤ ${L["⑤"]}`} bv={data.declarant?.relationLabel ?? ""} />
         <MetaFull a={`④ ${L["④"]}`} av="" />
         <MetaPair a={`⑥ ${L["⑥"]}`} av="" b={L.postManagement} bv="" />
-        <MetaFull a={`⑦ ${L["⑦"]}`} av={FF9_FOREIGN_HEIR_OPTIONS.map((o) => chk(o, false)).join(" ")} />
+        <MetaFull a={`⑦ ${L["⑦"]}`} av={FF9_FOREIGN_HEIR_OPTIONS.map((o) => chk(o, o === "있음" && data.foreignAddressHeir)).join(" ")} />
 
         <Text style={ff9Block}>{L.decedentTitle}</Text>
         <MetaPair a={`⑧ ${L["⑧"]}`} av={data.decedentName} b={`⑨ ${L["⑨"]}`} bv={data.decedentResidentNumber} />

@@ -18,8 +18,9 @@
  * 법령: 상증령 §15③1호가(지분) · §15③1호나(대표이사 1·3호) · §15③1호나2호(승계 override)
  */
 
-import { getShareThresholdByDate } from "@/lib/tax-engine/deductions/family-business-autoderive";
+import { getShareThresholdByDate, usesStoredCeoFlag } from "@/lib/tax-engine/deductions/family-business-autoderive";
 import { ratePercent } from "@/lib/tax-engine/tax-utils";
+import { familyBusinessShareThresholds } from "@/lib/calc/family-business-reason-label";
 import { useMemo, useState } from "react";
 import { differenceInYears, parseISO } from "@/lib/tax-engine/utc-date";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
@@ -58,6 +59,7 @@ export function FbDecedentRequirementsSection({
   // 내는데 표시용만 현행(40/20)으로 고정돼 있어, 과거 상속에서 라벨·placeholder·산식 문구가
   // 실제 판정 기준과 어긋났다. 단일 소스로 파생한다.
   // (ratePercent — 0.35 같은 임계가 추가돼도 40.00000000000001류 표기가 새지 않게 한다)
+  const share = familyBusinessShareThresholds(deathDate);
   const threshold = useMemo(
     () => ratePercent(getShareThresholdByDate(deathDate, isListed)),
     [deathDate, isListed],
@@ -100,7 +102,7 @@ export function FbDecedentRequirementsSection({
    */
   // ── 나목 대표이사 자동판정 (useMemo)
   const ceoResult = useMemo(() => {
-    const periods = fb.decedentCEOPeriods;
+    const periods = fb.decedentCEOPeriods?.filter((p) => p.startDate || p.endDate); // 아직 비어 있는 줄은 없는 것과 같다
     if (!periods?.length || !fb.openingDate) return null;
     if (periods.some((p) => !p.startDate || !p.endDate)) return null;
     return deriveFBDecedentCEO(periods, fb.openingDate, deathDate);
@@ -109,7 +111,7 @@ export function FbDecedentRequirementsSection({
   const autoCEO = ceoResult !== null ? ceoResult.met : null;
 
   const ceoFormula = useMemo(() => {
-    const periods = fb.decedentCEOPeriods;
+    const periods = fb.decedentCEOPeriods?.filter((p) => p.startDate || p.endDate);
     if (!periods?.length) return "재직 구간(시작/종료)을 입력하면 자동판정";
     if (!fb.openingDate) return "개업연월일을 섹션① 표시 정보에 입력하세요";
     if (periods.some((p) => !p.startDate || !p.endDate))
@@ -117,28 +119,18 @@ export function FbDecedentRequirementsSection({
     if (ceoResult === null) return "계산 중 오류";
     const altLabel =
       ceoResult.satisfiedAlternative === 1
-        ? "1호 충족(영위기간 50% 이상)"
+        ? "1) 충족(영위기간 50% 이상)"
         : ceoResult.satisfiedAlternative === 3
-          ? "3호 충족(소급 10년 중 5년)"
-          : "미충족";
-    return `재직 비율 ${ceoResult.ratioPercent.toFixed(1)}% — ${altLabel}`;
+          ? "3) 충족(상속개시일 전 10년 중 5년)"
+          : "50%·10년 중 5년에 모두 못 미침";
+    const unit = ceoResult.halfDependsOnUnit ? " · 달력(연·월) 기준이며 날수로 세면 반대입니다(확인 필요)" : ceoResult.fiveYearsDependsOnMethod ? " · 나누어 재직한 합계가 5년과 며칠 차이입니다(확인 필요)" : "";
+    return `재직 비율 ${ceoResult.ratioPercent.toFixed(1)}% — ${altLabel}${unit}`;
   }, [fb.decedentCEOPeriods, fb.openingDate, ceoResult]);
 
-  // 재직 구간 1건 (현재 단일 구간 입력)
-  const period = fb.decedentCEOPeriods?.[0];
-  const periodStart = period?.startDate ?? "";
-  const periodEnd = period?.endDate ?? "";
-
-  const handlePeriodChange = (field: "startDate" | "endDate", value: string) => {
-    const current = fb.decedentCEOPeriods?.[0] ?? { startDate: "", endDate: "" };
-    const updated = { ...current, [field]: value };
-    // 둘 다 비어있으면 undefined로 정리
-    if (!updated.startDate && !updated.endDate) {
-      onChange({ decedentCEOPeriods: undefined });
-    } else {
-      onChange({ decedentCEOPeriods: [updated] });
-    }
-  };
+  // 재직 구간 — 여러 번 재직했으면 줄을 더한다. 비어 있으면 한 줄을 보인다
+  const periods = fb.decedentCEOPeriods?.length ? fb.decedentCEOPeriods : [{ startDate: "", endDate: "" }];
+  const setPeriods = (next: typeof periods) =>
+    onChange({ decedentCEOPeriods: next.length > 1 || next[0]?.startDate || next[0]?.endDate ? next : undefined });
 
   return (
     <div className="rounded-md border border-amber-200 bg-amber-50/60 dark:bg-amber-950/20 p-3 space-y-3">
@@ -158,7 +150,7 @@ export function FbDecedentRequirementsSection({
         tone="amber"
         size="sm"
         title="거래소 상장 법인"
-        description="체크 시 지분 요건 40% → 20%로 완화 (§15③1호 가)"
+        description={`체크하면 지분 요건이 ${share.unlisted}% → ${share.listed}%로 바뀝니다 (§15③1호 가)`}
         checked={fb.isListedOnExchange ?? false}
         onCheckedChange={(v) => onChange({ isListedOnExchange: v ? true : undefined })}
       />
@@ -257,40 +249,70 @@ export function FbDecedentRequirementsSection({
       {/* ── 나. 대표이사 종사 요건 ── */}
       <div className="space-y-1.5">
         <p className="text-caption font-semibold text-amber-700 dark:text-amber-300">
-          나. 대표이사 50% 이상 재임 또는 소급 10년 중 5년 이상 (상증령 §15③1호 나)
+          나. 대표이사 재직 — 50% 이상, 10년 이상(상속인 승계), 최근 10년 중 5년 이상 중 하나 (상증령 §15③1호 나)
         </p>
 
         {/* 2호(승계) 안내 */}
         <div className="rounded bg-amber-100/70 dark:bg-amber-900/30 border border-amber-200 px-2 py-1.5 text-micro text-amber-800 dark:text-amber-200">
-          ⚠️ <strong>2호(10년 승계 계속재직)</strong>는 &quot;승계일&quot; 자동 확인 불가 — 자동은 1호(50%)·3호(소급 10년 중 5년)만. 2호 해당 시 아래 수동 보정을 사용하세요.
+          ⚠️ <strong>2)</strong>(피상속인이 10년 이상 재직하고 상속인이 승계해 상속개시일까지 계속 재직)는 자동으로 판정하지 않습니다. 해당하면 아래 수동 보정에서 「충족」을 고르세요.
         </div>
 
-        {/* 재직 구간 입력 (1건) */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label className="block text-micro font-medium text-amber-700 dark:text-amber-300">
-              대표이사 취임일 (재직 시작)
-            </label>
-            <DateInput
-              value={periodStart}
-              onChange={(v) => handlePeriodChange("startDate", v)}
-            />
+        {/* 재직구간·수동 보정 없이 저장된 옛 값 — 엔진이 이 값으로 충족 처리하므로 보이고 끌 수 있게 한다 */}
+        {fb.decedentCEORequirementMet && usesStoredCeoFlag(fb) && (
+          <ToggleCard
+            tone="amber"
+            size="sm"
+            title="대표이사 재직 요건 충족 — 이전에 저장한 값"
+            description="재직 구간이나 개업연월일이 없어 이 값으로 충족 처리합니다. 끄거나, 재직 구간과 개업연월일을 모두 입력하면 이 값은 쓰지 않습니다."
+            checked
+            onCheckedChange={() => onChange({ decedentCEORequirementMet: false })}
+          />
+        )}
+
+        {/* 재직 구간 입력 */}
+        {periods.map((p, i) => (
+          <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto]" data-testid={`fb-ceo-period-${i}`}>
+            <div className="space-y-1">
+              <label className="block text-micro font-medium text-amber-700 dark:text-amber-300">
+                대표이사 취임일 (재직 시작)
+              </label>
+              <DateInput
+                value={p.startDate}
+                onChange={(v) => setPeriods(periods.map((x, j) => (j === i ? { ...x, startDate: v } : x)))}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-micro font-medium text-amber-700 dark:text-amber-300">
+                대표이사 퇴임일 (재직 종료, 미퇴임 시 상속개시일)
+              </label>
+              <DateInput
+                value={p.endDate}
+                onChange={(v) => setPeriods(periods.map((x, j) => (j === i ? { ...x, endDate: v } : x)))}
+              />
+            </div>
+            {periods.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setPeriods(periods.filter((_, j) => j !== i))}
+                className="self-end rounded-md px-2 py-1.5 text-caption font-medium text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+              >
+                삭제
+              </button>
+            )}
           </div>
-          <div className="space-y-1">
-            <label className="block text-micro font-medium text-amber-700 dark:text-amber-300">
-              대표이사 퇴임일 (재직 종료, 미퇴임 시 상속개시일)
-            </label>
-            <DateInput
-              value={periodEnd}
-              onChange={(v) => handlePeriodChange("endDate", v)}
-            />
-          </div>
-        </div>
+        ))}
+        <button
+          type="button"
+          onClick={() => setPeriods([...periods, { startDate: "", endDate: "" }])}
+          className="rounded-md border border-dashed border-amber-300 px-3 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-100/50 dark:text-amber-300 dark:hover:bg-amber-900/20"
+        >
+          + 재직 구간 추가
+        </button>
 
         {/* 개업연월일 미입력 안내 */}
         {!fb.openingDate && (
           <div className="rounded bg-amber-100/60 dark:bg-amber-900/30 border border-amber-200 px-2 py-1 text-micro text-amber-800 dark:text-amber-200">
-            ℹ️ 섹션① 표시 정보의 <strong>개업연월일</strong>을 입력하면 영위기간 대비 재직 비율(1호)이 자동 계산됩니다.
+            ℹ️ 섹션① 표시 정보의 <strong>개업연월일</strong>을 입력하면 영위기간 대비 재직 비율이 자동 계산됩니다.
           </div>
         )}
 
@@ -309,12 +331,12 @@ export function FbDecedentRequirementsSection({
             onClick={() => setOpenCEO((v) => !v)}
             className={expandToggleClass("amber")}
           >
-            {expandToggleLabel(openCEO)} · 수동 보정 (2호 승계 등)
+            {expandToggleLabel(openCEO)} · 수동 보정 (2) 승계 등)
           </button>
           {openCEO && (
             <div className="mt-1.5 space-y-1" data-testid="fb-override-decedent-ceo">
               <p className="text-micro text-muted-foreground">
-                2호(10년 승계 계속재직) 해당 또는 자동과 다른 경우. 「자동 복귀」를 누르면 자동판정으로 돌아갑니다.
+                2)(피상속인 10년 이상 재직 + 상속인 승계 후 계속 재직)에 해당하거나 자동과 다른 경우. 「자동 복귀」를 누르면 자동판정으로 돌아갑니다.
               </p>
               <div className="flex gap-2">
                 <button
