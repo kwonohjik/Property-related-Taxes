@@ -185,14 +185,13 @@ describe("E 필요경비 신고서 주석 — 단건과 같은 문장이 자산 
     const single = expenseNotes({ result, formData: f }).map((x) => x.text);
     expect(view((m.json as B).data, f).notes.map((x: string[]) => x[1])).toEqual(single);
   });
-  it("V-3 전액 비과세 주택 — 환산은 단건과 같은 주석, 감정가액도 합산에서는 같은 문장·감정가액 소제목", async () => {
+  it("V-3 전액 비과세 주택 — 환산·감정가액 모두 단건과 같은 주석, 감정가액 소제목", async () => {
     const HOME = { isOneHousehold: true, householdHousingCount: "1" };
     const HOUSE = { assetKind: "housing", landNature: "", residenceInputMode: "direct", residencePeriodMonthsAsset: "120", ...CAP };
     const est = await multi(E(HOUSE), HOME);
     expect([est.properties[0].isExempt, est.notes.map((x: string[]) => x[1])]).toEqual([true, await singleNotes(E(HOUSE), HOME)]);
-    // 단건 비과세 × 감정가액은 이 주석이 없다(단건 비과세 경로의 별건 — 계획서 §11.3). 합산 문장만 고정한다.
     const ap = await multi(AP(HOUSE), HOME);
-    expect([ap.properties[0].isExempt, ap.acq, ap.notes.map((x: string[]) => x[1])]).toEqual([true, ALL_AP, [NOTE("1,000,000")]]);
+    expect([ap.properties[0].isExempt, ap.acq, ap.notes.map((x: string[]) => x[1])]).toEqual([true, ALL_AP, await singleNotes(AP(HOUSE), HOME)]);
   });
 });
 

@@ -697,7 +697,9 @@ export function buildExemptEarlyResult(p: {
      *   (계획서 `bg-exempt-early-return-statement.plan.md` §1·§2). 재개발 경로가 같은 이유로 고친 선례: `transfer-tax-redevelopment.ts` D-4.
      */
     transferBurdenedGiftBreakdown: p.transferBurdenedGiftBreakdown,
-    usedEstimatedAcquisition: p.effectiveInput.useEstimatedAcquisition,
+    // 정상·양도차손 경로와 같은 축 — 감정가액·매매사례가액도 추계다(개산공제 §163⑥). 환산 플래그만 실으면 명세서가 「실제 거래가액」으로,
+    // 집계가 취득가액 0 · 필요경비 = 감정가액 + 개산공제로 표시했다(계획서 `exempt-presumed-acq-flag.plan.md`). 표시 전용 — 세액 0 불변.
+    usedEstimatedAcquisition: grossForEcho.usedEstimated,
     ...(grossForEcho.usedEstimated
       ? { estimatedBase: grossForEcho.estimatedBase, estimatedDeduction: grossForEcho.estimatedDeduction }
       : {}),
