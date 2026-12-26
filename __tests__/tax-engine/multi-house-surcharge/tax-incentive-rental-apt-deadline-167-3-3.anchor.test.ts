@@ -187,7 +187,9 @@ describe("Q-3 leaf — §167조의3①3호 후단 아파트 양도기한", () =>
   it("③ 기본 요건(5년·국민주택) 미충족이면 애초에 false — 아파트·바닥 여부와 무관", () => {
     const h = baseHouse({ rentalPeriodYears: 3 });
     expect(isTaxIncentiveRentalHousingExempt(h, AFTER_FLOOR)).toBe(false);
-    expect(isTaxIncentiveRentalAptDeadlinePending(h, AFTER_FLOOR)).toBe(false);
+    // SR1225-17 — 5년만 모자란 3호는 ④ 의제 갈래라 후단 기한을 같이 본다: 연장 사실이 없으면 기한 확인 필요가 선다.
+    expect(isTaxIncentiveRentalAptDeadlinePending(h, AFTER_FLOOR)).toBe(true);
+    expect(isTaxIncentiveRentalAptDeadlinePending({ ...h, isNationalSizeHousing: false }, AFTER_FLOOR)).toBe(false);
   });
 });
 

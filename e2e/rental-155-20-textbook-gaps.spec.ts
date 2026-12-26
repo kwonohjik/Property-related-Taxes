@@ -113,10 +113,12 @@ test.describe("Q3 명부 가목 행 — 2020.8.18. 전 의무기간 종료 자�
     const dialog = await openRosterRow(page);
     await expect(dialog.getByText(/2020\.8\.18\. 전에\s*끝났다면 그 종료일을 넣어도 2020\.8\.18\.에 말소된 것으로 계산합니다/)).toBeVisible();
     await dialog.getByTestId("house-rental-cancel-reason-h2-auto").click();
+    // SR1225-18 — 가목 비아파트 자동말소는 말소 전 등록 유형을 묻는다(단서 대상 = 법률 제17482호 부칙 제5조① 적용 주택)
+    await dialog.getByTestId("rental-terminated-type-short-h2").click();
     await page.keyboard.press("Escape");
 
     const { row, result } = await calculate(page);
-    expect(row).toMatchObject({ rentalCancelledDate: "2018-03-01", rentalCancellationReason: "auto" });
+    expect(row).toMatchObject({ rentalCancelledDate: "2018-03-01", rentalCancellationReason: "auto", terminatedRegistrationType: "short_term" });
     expect(result.multiHouseSurchargeEvaluation.surchargeType).toBe("none");
     expect(result.totalTax).toBe(633_682_500);
     expect(result.multiHouseSurchargeEvaluation.warnings.some((w) => w.includes(DEEMED))).toBe(true);
@@ -140,6 +142,7 @@ test.describe("Q3 명부 가목 행 — 2020.8.18. 전 의무기간 종료 자�
     test.setTimeout(90_000);
     const dialog = await openRosterRow(page, "2020-05-01");
     await dialog.getByTestId("house-rental-cancel-reason-h2-auto").click();
+    await dialog.getByTestId("rental-terminated-type-short-h2").click(); // SR1225-18
     await page.keyboard.press("Escape");
 
     const { result } = await calculate(page);

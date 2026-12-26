@@ -33,12 +33,18 @@ const house = (over: Partial<HouseInfo> = {}): HouseInfo => ({
   rentalStartOfficialPrice: 250_000_000,
   rentalCancelledDate: new Date("2022-03-01"),
   rentalCancellationReason: "auto",
+  terminatedRegistrationType: "short_term", // SR1225-18 — 가목 비아파트는 말소 전 등록 유형으로 부칙 제5조① 대상을 가른다
   ...over,
 });
 
 describe("rentalCancellationStatus", () => {
   it("D-1 가·다·라·마목 자동말소 → 간주 · 그 밖의 목은 간주하지 않는다", () => {
-    for (const t of ["A", "C", "D", "E"] as const) expect(rentalCancellationStatus(house({ rentalType: t }), T)).toBe("auto_deemed");
+    for (const t of ["A", "C", "D"] as const) expect(rentalCancellationStatus(house({ rentalType: t }), T)).toBe("auto_deemed");
+    // SR1225-18 — 마목(장기일반 매입)은 아파트만 부칙 제5조① 폐지 유형 · 가목 비아파트 장기일반 · 미답은 대상 아님
+    expect(rentalCancellationStatus(house({ rentalType: "E", isApartment: true }), T)).toBe("auto_deemed");
+    expect(rentalCancellationStatus(house({ rentalType: "E" }), T)).toBe("not_deemed");
+    expect(rentalCancellationStatus(house({ terminatedRegistrationType: "long_term_general" }), T)).toBe("not_deemed");
+    expect(rentalCancellationStatus(house({ terminatedRegistrationType: undefined }), T)).toBe("not_deemed");
     for (const t of ["B", "F", "G", "H", "I"] as const) expect(rentalCancellationStatus(house({ rentalType: t }), T)).toBe("not_deemed");
     expect(rentalCancellationStatus(house({ rentalType: undefined }), T)).toBe("not_deemed");
   });

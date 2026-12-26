@@ -116,7 +116,11 @@ export function rentalUnitToRosterRow(u: RentalUnitForm, ctx: RentalMoveContext)
     isExcludedShortToLongChange: u.isExcludedShortToLongChange,
     rentalAptDeadlineExtension: rentalUnitAptDeadlineInScope(u) ? u.aptDeadlineExtension : undefined,
     ...(rentalUnitTerminationInScope(u)
-      ? { rentalCancelledDate: u.registrationCancellationDate || undefined, rentalCancellationReason: u.terminationReason || undefined }
+      ? {
+          rentalCancelledDate: u.registrationCancellationDate || undefined,
+          rentalCancellationReason: u.terminationReason || undefined,
+          terminatedRegistrationType: u.terminatedRegistrationType || undefined, // SR1225-18
+        }
       : {}),
     ...(inheritedRental
       ? {

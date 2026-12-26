@@ -76,7 +76,7 @@ describe("E-14m leaf — 부칙 제6조 술어", () => {
       saMokBaseArticle: "가" as const,
       rentalCancellationDate: D("2020-09-01"),
       hasHalfDutyPeriodMet: true,
-      isSoldWithin1YearOfCancellation: true,
+      transferDate: D("2021-06-01"), // SR1225-02 — 말소 2020-09-01부터 1년 이내 양도는 날짜로
     };
     expect(fivePctFail("사", { ...sa, rentIncreaseContractDate: D("2018-06-01") })).toBe(false);
     expect(fivePctFail("사", { ...sa, rentIncreaseContractDate: D("2019-06-01") })).toBe(true);
