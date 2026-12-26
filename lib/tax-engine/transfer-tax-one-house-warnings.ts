@@ -17,7 +17,8 @@ import type { TransferTaxInput } from "./types/transfer.types";
 import type { OneHouseJudgment, OneHouseUnmetException } from "./one-house/types";
 import { ERA_UNDETERMINED_IDS } from "./one-house/era-undetermined";
 import { returnToFarmPostManagementNotice } from "./one-house/rural-return-to-farm-facts";
-import { INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID, INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID, REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "./one-house/pending";
+import { INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID, INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID, MERGE_PREDECESSOR_UNVERIFIED_ID,
+  REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "./one-house/pending";
 import {
   DESIGNATED_DISTRICT_UNDECLARED_ID_PREFIX,
   surchargeRegulatedAreaNotices,
@@ -97,6 +98,7 @@ export function oneHouseJudgmentWarnings(
       u.id === INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID ||
       // D4 역순 이중 합가(동거봉양 합가 → 혼인) — 해석 미확보 확인 필요
       u.id === REVERSE_DOUBLE_MERGE_UNVERIFIED_ID ||
+      u.id === MERGE_PREDECESSOR_UNVERIFIED_ID ||
       u.id === INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID // §155②③ 상속 제외 뒤 ⑥·⑦·⑧ 2중첩(#16)
     ) {
       warnings.push(u.reason);

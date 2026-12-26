@@ -75,6 +75,22 @@ import type { HouseInfo, MergeOrigin } from "../types/multi-house-surcharge.type
 export type MergeHouseSide = MergeOrigin | "after_merge";
 
 /**
+ * 합가 선후를 가리는 날짜 — 기존주택의 연장인 행(자가 재건축·원조합원 기존주택)은 완공일이 아니라 기존주택 취득일이다
+ * (서면-2017-법령해석재산-647 · N-04). `classifyMergeHouse`에는 행의 `acquisitionDate`가 아니라 이 값을 넘긴다.
+ */
+export const acquiredOnForMerge = (h: { acquisitionDate: Date; predecessorHouseAcquisitionDate?: Date }): Date =>
+  h.predecessorHouseAcquisitionDate ?? h.acquisitionDate;
+
+/** 양도 주택의 합가 선후 날짜 — ④가 양도 행에 실은 헐기 전 취득일이 있으면 그 날이다. */
+export const sellingAcquiredOnForMerge = (input: {
+  acquisitionDate: Date;
+  houses?: ReadonlyArray<{ id: string; predecessorHouseAcquisitionDate?: Date }>;
+  sellingHouseId?: string;
+}): Date =>
+  input.houses?.find((h) => h.id === (input.sellingHouseId ?? input.houses![0]?.id))?.predecessorHouseAcquisitionDate ??
+  input.acquisitionDate;
+
+/**
  * 명부 행 분류 — **날짜가 먼저**다. 합가일보다 나중에 취득했으면 입력값과 무관하게 합가 후 취득이다
  * (저장된 선택이 날짜와 어긋나는 dual truth를 막는다). 같은 날 취득은 순서를 납세자가 고른다
  * (부동산거래관리과-410 취지) ⇒ 입력값을 따른다.
@@ -244,10 +260,10 @@ export function resolveMergeComposition(input: MergeCompositionInput): MergeComp
   const roster = mergeRosterOthers(input);
   if ("status" in roster) return roster;
   const { others } = roster;
-  const sides = others.map((h) => classifyMergeHouse(h.acquisitionDate, input.mergeDate, h.mergeOrigin));
+  const sides = others.map((h) => classifyMergeHouse(acquiredOnForMerge(h), input.mergeDate, h.mergeOrigin));
   const afterMergeDates = others
     .filter((_, i) => sides[i] === "after_merge")
-    .map((h) => h.acquisitionDate);
+    .map((h) => acquiredOnForMerge(h));
   const p = afterMergeDates.length;
   const s = 1 + sides.filter((x) => x === "seller_side").length;
   const c = sides.filter((x) => x === "counterpart_side").length;
@@ -288,7 +304,7 @@ function judgeMarriageRentals(
     rosterRentals.length > 0
       ? rosterRentals
           .filter((h) => excludedIds.has(h.id))
-          .map((h) => classifyMergeHouse(h.acquisitionDate, input.mergeDate, h.mergeOrigin))
+          .map((h) => classifyMergeHouse(acquiredOnForMerge(h), input.mergeDate, h.mergeOrigin))
       : input.marriageRentals!.rentalUnitSides;
   const s = rosterSeller + sides.filter((x) => x === "seller_side").length;
   const c = rosterCounterpart + sides.filter((x) => x === "counterpart_side").length;
@@ -325,10 +341,10 @@ export function resolveDoubleMergeComposition(
   if ("status" in roster) return roster;
   const { others } = roster;
   const afterMergeDates = others
-    .filter((h) => h.acquisitionDate.getTime() > input.secondMergeDate.getTime())
-    .map((h) => h.acquisitionDate);
+    .filter((h) => acquiredOnForMerge(h).getTime() > input.secondMergeDate.getTime())
+    .map((h) => acquiredOnForMerge(h));
   const firstSide = others.filter(
-    (h) => h.mergeOrigin === "counterpart_side" && h.acquisitionDate.getTime() <= input.firstMergeDate.getTime(),
+    (h) => h.mergeOrigin === "counterpart_side" && acquiredOnForMerge(h).getTime() <= input.firstMergeDate.getTime(),
   ).length;
   const secondSide = others.filter((h) => h.mergeOrigin === "second_merge_side").length;
   const fail = (reason: MergeCompositionFailure): MergeComposition => ({

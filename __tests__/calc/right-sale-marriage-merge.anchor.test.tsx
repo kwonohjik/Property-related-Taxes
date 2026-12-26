@@ -86,6 +86,11 @@ describe("M-2 판정", () => {
     const v = buildOneRightVerdict(input(), true)!;
     expect(v.clause).toBe("na");
     expect(v.marriageMergeNotice).toMatch(/혼인한 날부터 10년 이내/);
+    expect(v.marriageMergeNotice).not.toContain("확인 필요");
+    // N-04 — 배우자 쪽 주택이 혼인 뒤 완공된 재건축이어도 헐기 전 취득일로 혼인 전 보유 + 확인 필요
+    const rebuilt = { ...house("A", "2020-01-10", "counterpart_side"), predecessorHouseAcquisitionDate: D("2010-04-15") };
+    const r = buildOneRightVerdict(input({ houses: [rebuilt, house("C", "2024-09-15")] }), true)!;
+    expect(r.marriageMergeNotice).toContain("확인 필요");
     const none = buildOneRightVerdict(input({ marriageMerge: undefined }), true)!;
     expect(none.clause).toBeNull();
     expect(none.marriageMergeNotice).toBeUndefined();

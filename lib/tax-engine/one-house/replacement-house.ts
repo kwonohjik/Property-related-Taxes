@@ -32,6 +32,7 @@ import { isWithinDeadline } from "../civil-period";
 import { resolve1562DeadlineYears } from "../data/article-156-2-completion-era";
 import { isHeirInheritedHouse, isHeirInheritedRight } from "../transfer-inheritance-exclusion";
 import { TRANSFER } from "../legal-codes";
+import { acquiredOnForMerge } from "./merge-composition";
 import type { TransferTaxInput } from "../types/transfer.types";
 
 export type ReplacementHouseInput = Pick<
@@ -47,7 +48,7 @@ type RosterHouse = NonNullable<ReplacementHouseInput["houses"]>[number];
  * 취득 선후를 가리는 날짜 — 기존주택의 연장인 행(원조합원 기존주택·자가 재건축)은 완공일이 아니라 기존주택 취득일이다(결정 #43).
  * 그 신축주택은 대체주택 취득 당시 이미 보유한 재개발·재건축 대상이고, 대체주택 「뒤」에 취득한 주택이 아니다.
  */
-const acquiredOn = (h: RosterHouse): Date => h.predecessorHouseAcquisitionDate ?? h.acquisitionDate;
+const acquiredOn: (h: RosterHouse) => Date = acquiredOnForMerge;
 
 /** 대체주택 취득 당시 세대가 보유한 재개발·재건축 대상(명부 주택 + 조합원입주권) 수 — 상속주택 제외 */
 export function replacementHouseHeldUnits(input: ReplacementHouseInput): number {

@@ -31,6 +31,7 @@ import { effectiveBuildingCauseMix } from "./transfer-land-part-cause";
 import { sellingCoInheritedPayload } from "./selling-co-inherited";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { sellingOriginalMemberHouseDate } from "./selling-house-origin-scope";
+import { sellingHousePreviousDateOverride } from "./selling-house-origin-scope";
 import { sellingOriginalMemberNonHouseFacts } from "./selling-house-origin-scope";
 import { giftDonorHouseholdAtGiftOf } from "./gift-household-payload";
 import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
@@ -200,6 +201,11 @@ export function buildHousesPayload(
     // ④ 지정 지구 안인가 — 코드와 함께만 의미가 있다(소재 동이 지구 한정일 때)
     inDesignatedDistrict: primary.regionCode ? primary.regionInDesignatedDistrict : undefined,
     acquisitionDate: primaryAcquisitionDateOf(primary),
+    // ④⑬ N-04 — 기존주택의 연장이면 헐기 전 취득일(§155④⑤ 합가 선후). 취득일보다 이른 값만 싣는다(승계조합원 준공일 대체는 제외).
+    ...(() => {
+      const prev = sellingHousePreviousDateOverride(primary, originHouseRows);
+      return prev && prev < (primaryAcquisitionDateOf(primary) ?? "") ? { predecessorHouseAcquisitionDate: prev } : {};
+    })(),
     // 양도 당시 기준시가 — 같은 사실을 모드마다 다른 칸이 받는다(§164⑦ 3시점·상속 주택 3시점). ⑤·⑧과 같은 leaf.
     officialPrice: sellingHouseStdPriceAtTransfer(primary),
     /**

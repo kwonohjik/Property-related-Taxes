@@ -1,6 +1,6 @@
 import { FINAL_ONE_HOUSE_RESTART_UNVERIFIED_ID } from "./era-undetermined";
 import { deriveLegalBasis } from "./legal-basis";
-import { REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "./pending";
+import { MERGE_PREDECESSOR_UNVERIFIED_ID, REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "./pending";
 import { INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID } from "./overlap-notice";
 import type { OneHouseJudgment } from "./types";
 import { NEW_HOUSE_ORIGIN_UNCOLLECTED_ID, NEW_HOUSE_PRESALE_HOLDING_ID } from "./new-house-origin";
@@ -15,6 +15,7 @@ import { TRANSITION_2002_UNVERIFIED_ID } from "./era-undetermined-temp-two-house
 const SETTLED_PREMISE_UNDETERMINED_IDS: ReadonlySet<string> = new Set([
   FINAL_ONE_HOUSE_RESTART_UNVERIFIED_ID,
   REVERSE_DOUBLE_MERGE_UNVERIFIED_ID,
+  MERGE_PREDECESSOR_UNVERIFIED_ID,
   INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID,
   // 2026-11 리뷰 D-37 — 결정 #43·#44 고지도 `settled`로 게이트한다(`era-undetermined.ts`). 빠져 있어 비거주자·멸실 회수 뒤에도 남았다.
   NEW_HOUSE_PRESALE_HOLDING_ID,

@@ -21,6 +21,7 @@
  *   E-3: 일시적 2주택(부칙 양도일 분기 포함) · E-3.5: §155④⑤ 합가 · F-1: ①+④⑤ 3주택 중첩
  */
 
+import { sellingAcquiredOnForMerge } from "./merge-composition";
 import { isWithinDeadline } from "../civil-period";
 import { TEMP_TWO_HOUSE_PROVISO_REASONS } from "../legal-codes";
 import { resolveMergeExemptionYears } from "../data/merge-exemption-era";
@@ -292,7 +293,7 @@ function matchMergeGateAndComposition(
   const { kind, mergeDate } = axis;
   // 합가(혼인) 전 양도는 「합침으로써 2주택」이 아직 성립하지 않았다.
   if (input.transferDate < mergeDate) return undefined;
-  if (input.acquisitionDate > mergeDate) return undefined;
+  if (sellingAcquiredOnForMerge(input) > mergeDate) return undefined;
   // 동거봉양은 「60세 이상의 직계존속을 동거봉양하기 위하여」 — 연령 요건(결정 #9). 미선택(모름)·미해당은 불성립이다.
   if (kind === "parental_care" && !skipParentAgeGate && parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate) !== "met") {
     return undefined;
@@ -513,7 +514,7 @@ export function matchDoubleMergeApartFromWindow(
   if (!order) return undefined;
   if (!doubleMergeHouseCountHolds(input)) return undefined;
   if (input.isFirstTransferredInMerge !== true) return undefined;
-  if (input.transferDate < order.secondDate || input.acquisitionDate > order.firstDate) return undefined;
+  if (input.transferDate < order.secondDate || sellingAcquiredOnForMerge(input) > order.firstDate) return undefined;
   // 이중 합가에는 동거봉양 합가가 반드시 들어 있다 — 직계존속 연령 요건(결정 #9).
   if (parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate) !== "met") return undefined;
   const composition = resolveDoubleMergeComposition({

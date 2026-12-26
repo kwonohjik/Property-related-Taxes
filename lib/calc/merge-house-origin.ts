@@ -8,7 +8,7 @@
  */
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { classifyMergeHouse, type MergeHouseSide } from "@/lib/tax-engine/one-house/merge-composition";
-import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import { effectiveNewHouseAcquisitionDate, type HouseRowForCount } from "./household-house-count";
 
 /**
  * `secondMergeDate` — D4 **혼인·동거봉양 이중 합가**일 때 나중에 합친 날. `kind`·`mergeDate`는 먼저 합친 쪽이다.
@@ -43,12 +43,13 @@ export function mergeContextOf(form: {
  * `undefined` = 합가 전 취득인데 아직 소유 쪽을 고르지 않았다.
  */
 export function mergeHouseSideOf(
-  house: Pick<HouseEntry, "acquisitionDate" | "mergeOrigin">,
+  house: Pick<HouseRowForCount, "acquisitionDate" | "mergeOrigin" | "acquisitionOrigin" | "rightAcquisitionDate">,
   ctx: MergeContext,
 ): MergeHouseSide | undefined {
   // 「동거봉양으로 합친 가족 쪽」은 이중 합가에서만 뜻이 있다 — 단일 합가면 고르지 않은 것으로 본다(다시 고르게 한다).
   const origin = house.mergeOrigin === "second_merge_side" && !ctx.secondMergeDate ? undefined : house.mergeOrigin;
-  const acq = toOptionalDate(house.acquisitionDate);
+  // 기존주택의 연장인 행은 헐기 전 취득일로 가린다 — ④가 엔진에 싣는 값과 같은 leaf(N-04).
+  const acq = toOptionalDate(effectiveNewHouseAcquisitionDate(house as HouseRowForCount));
   const merge = toOptionalDate(ctx.secondMergeDate ?? ctx.mergeDate);
   if (!acq || !merge) return origin;
   return classifyMergeHouse(acq, merge, origin);

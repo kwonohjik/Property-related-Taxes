@@ -10,7 +10,7 @@ import type { PresaleRight } from "./types/multi-house-surcharge.types";
 import { isWithinDeadline } from "./civil-period";
 import { TRANSFER } from "./legal-codes";
 import { resolveMergeExemptionYears } from "./data/merge-exemption-era";
-import { classifyMergeHouse } from "./one-house/merge-composition";
+import { acquiredOnForMerge, classifyMergeHouse, sellingAcquiredOnForMerge } from "./one-house/merge-composition";
 import {
   PARENTAL_CARE_AGE_CARE_BENEFIT_NOT_IN_RIGHTS_REASON,
   PARENTAL_CARE_AGE_CONFIRM_NOTICE,
@@ -50,7 +50,7 @@ export function resolveMarriageThenPresaleRight(
   const others = houses.filter((h) => h.id !== sellingId);
   if (others.length !== 1) return undefined;
   const other = others[0];
-  if (input.acquisitionDate > marriageDate || classifyMergeHouse(other.acquisitionDate, marriageDate, other.mergeOrigin) !== "counterpart_side") {
+  if (sellingAcquiredOnForMerge(input) > marriageDate || classifyMergeHouse(acquiredOnForMerge(other), marriageDate, other.mergeOrigin) !== "counterpart_side") {
     return undefined;
   }
   const later = input.acquisitionDate >= other.acquisitionDate ? input.acquisitionDate : other.acquisitionDate;

@@ -569,6 +569,26 @@ export function inheritedPresaleRightSeparateHouseholdUndetermined(
 }
 
 /** D4 역순 이중 합가 확인 필요 — 계산기 경고와 같은 id(`transfer-tax.ts`). */
+export const MERGE_PREDECESSOR_UNVERIFIED_ID = "merge-predecessor-date-unverified";
+export const MERGE_PREDECESSOR_NOTICE =
+  "§155④⑤ 합가 특례 — 확인 필요: 합가 뒤에 완공된 다른 주택을 헐기 전(기존) 주택 취득일 기준으로 「합가 전 보유」로 보았습니다. " +
+  "양도하는 주택이 재건축된 사안의 해석(서면-2017-법령해석재산-647)은 있으나, 상대 쪽 주택이 재건축된 경우를 정면으로 다룬 해석은 확인되지 않았습니다.";
+
+/** N-04 (결정 2026-12-26) — 합가 특례가 선 근거에 「양도 주택 아닌 재건축 행의 헐기 전 취득일」이 쓰였으면 확인 필요. */
+export function mergePredecessorUndetermined(
+  input: OneHouseJudgeInput,
+  appliedExceptions: readonly OneHouseAppliedException[],
+  settled: boolean,
+): OneHouseUndetermined[] {
+  if (!settled || !appliedExceptions.some((e) => e.id === "155-5-marriage-merge" || e.id === "155-4-parental-care-merge")) return [];
+  const dates = [input.marriageMerge?.marriageDate, input.parentalCareMerge?.mergeDate].filter((d): d is Date => !!d);
+  const sellingId = input.sellingHouseId ?? input.houses?.[0]?.id;
+  const relies = (input.houses ?? []).some(
+    (h) => h.id !== sellingId && dates.some((d) => h.predecessorHouseAcquisitionDate !== undefined && h.predecessorHouseAcquisitionDate <= d && h.acquisitionDate > d),
+  );
+  return relies ? [{ id: MERGE_PREDECESSOR_UNVERIFIED_ID, reason: MERGE_PREDECESSOR_NOTICE }] : [];
+}
+
 export const REVERSE_DOUBLE_MERGE_UNVERIFIED_ID = "155-4-5-double-merge-reverse-unverified";
 
 /**
