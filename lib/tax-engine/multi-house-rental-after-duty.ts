@@ -75,7 +75,7 @@ export function afterDutyCancellationNotices(
     if (differs(result, alt)) {
       for (const h of others) {
         notices.push(
-          `${houseLabel(h.id)}: 임대의무기간이 지난 후 등록 말소를 신청(${RENTAL_REGISTRATION_4HO.AFTER_DUTY_CANCELLATION})한 임대주택은 그 주택을 양도할 때 ` +
+          `${houseLabel(h.id, input.sellingHouseId)}: 임대의무기간이 지난 후 등록 말소를 신청(${RENTAL_REGISTRATION_4HO.AFTER_DUTY_CANCELLATION})한 임대주택은 그 주택을 양도할 때 ` +
             `장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})으로 보는 해석(${RULINGS})만 있어, 다른 주택을 양도하는 이번 판정에서는 ` +
             "장기임대주택으로 보지 않았습니다 — 이 경우를 다룬 해석은 확인하지 못했습니다(확인 필요).",
         );
@@ -94,7 +94,7 @@ export function afterDutyCancellationNotices(
     const alt = recompute({ ...input, houses: input.houses.map((h) => (h === selling ? altSelling : h)) });
     if (differs(result, alt)) {
       notices.push(
-        `${houseLabel(selling.id)}: 임대의무기간이 지난 뒤 등록 말소를 신청했다면(${RENTAL_REGISTRATION_4HO.AFTER_DUTY_CANCELLATION}) 말소 사유에서 ` +
+        `${houseLabel(selling.id, input.sellingHouseId)}: 임대의무기간이 지난 뒤 등록 말소를 신청했다면(${RENTAL_REGISTRATION_4HO.AFTER_DUTY_CANCELLATION}) 말소 사유에서 ` +
           `「의무기간 후 말소 신청」을 고르세요 — 해당 목의 요건을 말소일까지 갖춘 장기임대주택을 양도하면 중과세율을 적용하지 않습니다(${RULINGS}).`,
       );
     }

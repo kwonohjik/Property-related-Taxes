@@ -305,6 +305,8 @@ export interface HouseEntry {
   rentalCancelledDate?: string;
   /** 말소 사유 — 자동말소면 가·다~마목은 §167의3①2호 단서로 임대기간요건 간주 충족 · after_duty = 의무기간 후 말소 신청(§6①3호). ""·undefined = 미선택 */
   rentalCancellationReason?: "" | "auto" | "voluntary" | "after_duty";
+  /** SR1225-18 — 말소 전 민간임대주택 등록 유형(자동말소 · 사목 행 중 `rentalTerminatedTypeInScope` 범위만 묻는다). undefined = 미답 */
+  terminatedRegistrationType?: "short_term" | "long_term_general";
   /** 증여로 받은 주택이면 증여자의 세대(S-4) — 말소된 등록이 있을 때만 묻는다(`rental-gift-donor-scope.ts`). ""·undefined = 미답 */
   rentalGiftDonorHousehold?: "" | "none" | "same" | "separate";
 
@@ -343,9 +345,7 @@ export interface HouseEntry {
   rentalStartOfficialPrice?: string;
   /** 임대의무기간 1/2 이상 충족 여부 — G */
   hasHalfDutyPeriodMet?: boolean;
-  /** 말소일 이후 1년 이내 양도 여부 — G */
-  isSoldWithin1YearOfCancellation?: boolean;
-  /** 자진·자동 말소일 (YYYY-MM-DD) — G (rentalCancelledDate와 별개) */
+  /** 자진말소일 (YYYY-MM-DD) — G (rentalCancelledDate와 별개) · 1년 이내 양도는 이 날짜와 양도일로 판정(SR1225-02) */
   rentalCancellationDate?: string;
   /** 사목(G) base 목 (가·다·라·마) — §167조의3①2호 사목 "해당 목의 다른 요건" 검증 대상 */
   saMokBaseArticle?: "가" | "다" | "라" | "마";

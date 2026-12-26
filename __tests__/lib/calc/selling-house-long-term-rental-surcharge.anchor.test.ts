@@ -134,13 +134,12 @@ describe("LR ④⑬ — 양도 주택의 장기임대 선언이 페이로드에 
       saMokBaseArticle: "가",
       rentalCancellationDate: "2025-09-01",
       hasHalfDutyPeriodMet: true,
-      isSoldWithin1YearOfCancellation: true,
     });
     expect(s.rentalType).toBe("G");
     expect(s.saMokBaseArticle).toBe("가");
     expect(s.rentalCancellationDate).toBe("2025-09-01");
     expect(s.hasHalfDutyPeriodMet).toBe(true);
-    expect(s.isSoldWithin1YearOfCancellation).toBe(true);
+    expect("isSoldWithin1YearOfCancellation" in s).toBe(false); // SR1225-02 — 1년 이내 양도는 말소일 · 양도일로 판정(칸 삭제)
   });
 
   it("LR-6 아파트 선언이 실린다 — 종전 `isApartment: false` 하드코딩이 아·자목을 무력화했다", () => {
@@ -250,14 +249,14 @@ const ENG_REG = {
   businessRegistrationDate: new Date("2017-01-01"),
   rentalPeriodYears: 6,
 };
-/** 사목(G) — 자진·자동 말소 후 1년 내 양도, base 가목 */
+/** 사목(G) — 자진말소 후 1년 내 양도(말소 2025-10-01 · 양도 2026-09-18 — SR1225-02 날짜 판정), base 가목 */
 const ENG_SAMOK = {
   ...ENG_REG,
   rentalType: "G",
   saMokBaseArticle: "가",
-  rentalCancellationDate: new Date("2025-09-01"),
+  terminatedRegistrationType: "short_term", // SR1225-18 — 비아파트 가목은 종전 단기였어야 사목(부칙 제5조① 적용 주택)
+  rentalCancellationDate: new Date("2025-10-01"),
   hasHalfDutyPeriodMet: true,
-  isSoldWithin1YearOfCancellation: true,
   rentalStartOfficialPrice: 500_000_000,
   rentIncreaseUnder5Pct: true,
   isApartment: false,

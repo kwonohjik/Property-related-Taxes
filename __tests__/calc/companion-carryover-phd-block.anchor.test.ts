@@ -53,15 +53,17 @@ function form(carryover: object, host: "companion" | "primary"): TransferFormDat
 const step0 = (f: TransferFormData) => collectStepIssues(0, f);
 
 describe("PR-0c 술어 — carryoverEstimationModeSupported(kind, mode, { isNonPrimary })", () => {
-  it("컴패니언은 general 만 · 주 자산은 종전대로 셋 다 · 미선택은 따지지 않는다", () => {
+  it("컴패니언은 general 만 · 주 자산은 주택만 셋 다 · 미선택은 따지지 않는다", () => {
     for (const kind of ["housing", "building", "land"] as const) {
       expect(carryoverEstimationModeSupported(kind, "general", { isNonPrimary: true })).toBe(true);
       expect(carryoverEstimationModeSupported(kind, "phd", { isNonPrimary: true })).toBe(false);
       expect(carryoverEstimationModeSupported(kind, "apd", { isNonPrimary: true })).toBe(false);
       expect(carryoverEstimationModeSupported(kind, null, { isNonPrimary: true })).toBe(true);
+      // 주 자산의 phd·apd 는 주택만 — 토지·「건물(토지 제외)」은 general만(계획서 carryover-land-fields-g1-g2 Q-1 b)
       for (const m of ["general", "phd", "apd"] as const) {
-        expect(carryoverEstimationModeSupported(kind, m)).toBe(true);
-        expect(carryoverEstimationModeSupported(kind, m, { isNonPrimary: false })).toBe(true);
+        const expected = m === "general" || kind === "housing";
+        expect(carryoverEstimationModeSupported(kind, m)).toBe(expected);
+        expect(carryoverEstimationModeSupported(kind, m, { isNonPrimary: false })).toBe(expected);
       }
     }
   });

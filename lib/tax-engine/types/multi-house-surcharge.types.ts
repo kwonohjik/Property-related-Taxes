@@ -21,9 +21,9 @@ import type { MergedHouseholdFirstHouse, ParentalCareParentAge, TemporaryTwoHous
  * B: 기존사업자 매입임대 — 2003.10.29 이전 등록 (나목)
  * C: 민간건설임대 5년 (다목)
  * D: 미분양 매입임대 (라목)
- * E: 장기일반 매입임대 10년 (마목)
- * F: 장기일반 건설임대 10년 (바목)
- * G: 자진·자동 말소 후 양도 (사목)
+ * E: 장기일반 매입임대 (마목) — SR1225-70 임대기간은 등록일에 따라 8년 또는 10년
+ * F: 장기일반 건설임대 (바목) — SR1225-70 같음
+ * G: 자진말소 후 1년 이내 양도 (사목) — SR1225-19 자동말소는 말소 전 유형 + 말소 사유 「자동말소」
  * H: 단기 매입임대 6년 — 2025.6.4 이후 신설 (아목)
  * I: 단기 건설임대 6년 — 2025.6.4 이후 신설 (자목)
  */
@@ -233,7 +233,7 @@ export interface HouseInfo {
    * true면 법률 제17482호 부칙 제7조 간주 자동말소로 보지 않는다(`isPreAddendaDemolishedCancellation`). 명부 행은 묻지 않는다(미제공).
    */
   preAddendaDemolished?: boolean;
-  /** 임대사업자 자진·자동 말소일 (사목 G형 판정용) */
+  /** 임대사업자 자진말소일 (사목 G형 판정용 · SR1225-19) */
   rentalCancellationDate?: Date;
   /**
    * 이 장기임대주택을 증여로 받았을 때 증여자의 세대 — 말소일(`rentalCancelledDate`·사목 `rentalCancellationDate`)이 있을 때만
@@ -300,7 +300,7 @@ export interface HouseInfo {
   landArea?: number;
   /** 연면적(㎡) — 건설임대 규모 요건 판정용 (149㎡ 이하) */
   totalFloorArea?: number;
-  /** 같은 시·군 내 2호 이상 보유 여부 (나목·다목·바목 등) */
+  /** 2호 이상 임대 — 지역 요건 없음 (나목·다목·바목 등 · SR1225-15) */
   hasMinimum2Units?: boolean;
   /** 같은 시·군 내 5호 이상 보유 여부 (라목) */
   hasMinimum5UnitsInCity?: boolean;
@@ -310,13 +310,16 @@ export interface HouseInfo {
   isConvertedToSale?: boolean;
   /** 임대의무기간 1/2 이상 충족 여부 (사목 G형) */
   hasHalfDutyPeriodMet?: boolean;
-  /** 말소일 이후 1년 이내 양도 여부 (사목 G형) */
-  isSoldWithin1YearOfCancellation?: boolean;
   /**
    * 사목(G형) base 목 (가·다·라·마) — §167조의3①2호 사목 "해당 목의 다른 요건" 검증 대상.
    * 사목은 base 목의 기준시가·면적·호수·5%룰 등을 모두 갖춰야 하며 임대기간요건만 면제된다.
    */
   saMokBaseArticle?: "가" | "다" | "라" | "마";
+  /**
+   * SR1225-18 — 말소 전 민간임대주택 등록 유형(⑳ 카드와 같은 값). 단서 · 사목은 법률 제17482호 부칙 제5조① 적용 주택(종전 단기 ·
+   * 장기일반 중 아파트 매입)만이라 목 · 아파트 여부로 정해지지 않는 행(가 · 라목 비아파트 · 도시형 아파트, 다목)에서 읽는다.
+   */
+  terminatedRegistrationType?: "short_term" | "long_term_general";
   /** 2018.9.14 이후 조정지역 취득·다주택 제외 해당 여부 (마목·아목) */
   isExcluded918Rule?: boolean;
   /** 2020.7.11 이후 등록 아파트 제외 해당 여부 (마목·라목) */

@@ -8,6 +8,8 @@
  * `refinePropertyRequiredInputs`(단건·다건 자산 공용 진입점)에서 부른다.
  */
 import { z } from "zod";
+import { rentalTerminatedTypeInScope } from "@/lib/calc/rental-terminated-type-scope";
+import { TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE } from "@/lib/calc/rental-terminated-type-scope";
 import { directResidenceMonthsOverflowError } from "@/lib/calc/residence-interval-validate";
 import { primaryPriorResidenceForShare } from "@/lib/calc/axis-b-share-residence";
 import { residenceStartWithMerge } from "@/lib/calc/self-owns-scope";
@@ -33,6 +35,14 @@ type RentalRow = {
   firstSaleContractDate?: string;
   rentalCancellationDate?: string;
   saMokBaseArticle?: string;
+  // SR1225-18 — 말소 전 등록 유형을 묻는 범위(`rentalTerminatedTypeInScope` — 본문 필드 이름이 같다)
+  isApartment?: boolean;
+  isUrbanLifeHousingApartment?: boolean;
+  rentalCancellationReason?: string;
+  rentalCancelledDate?: string;
+  rentalRegistrationDate?: string;
+  rentalRegisteredDate?: string;
+  terminatedRegistrationType?: string;
 };
 
 type CoInheritedRightRow = { isInherited?: boolean; nonHeirBequest?: boolean; isCoInherited?: boolean; isLargestCoInheritedShareholder?: boolean };
@@ -87,6 +97,9 @@ export type HouseholdRefineInput = {
 function refineRentalRows(data: HouseholdRefineInput, issue: Issue) {
   (data.houses ?? []).forEach((h, i) => {
     if (!h.isLongTermRental || !h.rentalType) return;
+    // SR1225-18 — ⑧ `houseRentalTypeIssue`와 같은 범위 · 같은 문구
+    if (rentalTerminatedTypeInScope(h) && !h.terminatedRegistrationType)
+      issue(["houses", i, "terminatedRegistrationType"], TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE);
     const need = (key: keyof RentalRow, label: string) => {
       if (h[key] === undefined || h[key] === "")
         issue(["houses", i, key], `장기임대 ${h.rentalType}유형: ${label}이(가) 필요합니다 (소득세법 시행령 §167의3①2호)`);
@@ -100,7 +113,7 @@ function refineRentalRows(data: HouseholdRefineInput, issue: Issue) {
     }
     if (t === "D") need("firstSaleContractDate", "최초 분양계약일");
     if (t === "G") {
-      need("rentalCancellationDate", "자진·자동 말소일");
+      need("rentalCancellationDate", "자진말소일"); // SR1225-19
       const base = h.saMokBaseArticle;
       if (!base) {
         need("saMokBaseArticle", "말소 전 base 목(가·다·라·마)");

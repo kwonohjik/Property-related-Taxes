@@ -231,6 +231,50 @@ const YEAR_PARAMS: readonly ComprehensiveYearParams[] = [
   },
 ];
 
+/** 2020 §9①1호 (조정대상지역 2주택을 뺀 2주택 이하) — 법률 제16109호. 직전연도 상당액 전용 */
+const BRACKETS_2020_GENERAL: ComprehensiveBracket[] = [
+  { limit: 300_000_000,   rate: 0.005, deduction: 0 },
+  { limit: 600_000_000,   rate: 0.007, deduction: 600_000 },
+  { limit: 1_200_000_000, rate: 0.010, deduction: 2_400_000 },
+  { limit: 5_000_000_000, rate: 0.014, deduction: 7_200_000 },
+  { limit: 9_400_000_000, rate: 0.020, deduction: 37_200_000 },
+  { limit: Infinity,      rate: 0.027, deduction: 103_000_000 },
+];
+
+/** 2020 §9①2호 (3주택 이상 또는 조정대상지역 2주택) — 법률 제16109호 */
+const BRACKETS_2020_MULTI: ComprehensiveBracket[] = [
+  { limit: 300_000_000,   rate: 0.006, deduction: 0 },
+  { limit: 600_000_000,   rate: 0.009, deduction: 900_000 },
+  { limit: 1_200_000_000, rate: 0.013, deduction: 3_300_000 },
+  { limit: 5_000_000_000, rate: 0.018, deduction: 9_300_000 },
+  { limit: 9_400_000_000, rate: 0.025, deduction: 44_300_000 },
+  { limit: Infinity,      rate: 0.032, deduction: 110_100_000 },
+];
+
+/** 직전연도 상당액 계산이 쓰는 값 */
+export type ComprehensivePriorYearParams = Pick<
+  ComprehensiveYearParams,
+  "basicDeductionGeneral" | "basicDeductionOneHouse" | "fairMarketRatioHousing" | "housingBracketsGeneral" | "housingBracketsMulti"
+>;
+
+/**
+ * 2021 귀속의 직전연도(2020) — 시행령 §5②2호는 직전 연도의 법을 적용한다.
+ * 당해연도 지원 대상이 아니라서 YEAR_PARAMS에 넣지 않는다. 주택분만(토지분 자동계산은 2022 귀속부터).
+ * 1세대1주택 기본공제 9억 = §8① 3억 + 6억 · 비율 90% = 영 §2의4①2호(제30404호).
+ */
+const PRIOR_PARAMS_2020: ComprehensivePriorYearParams = {
+  basicDeductionGeneral: 600_000_000,
+  basicDeductionOneHouse: 900_000_000,
+  fairMarketRatioHousing: 0.90,
+  housingBracketsGeneral: BRACKETS_2020_GENERAL,
+  housingBracketsMulti: BRACKETS_2020_MULTI,
+};
+
+/** 직전연도 상당액 계산용 파라미터 — 2020만 전용 값, 나머지는 당해연도 표 */
+export function getPriorYearParams(priorYear: number): ComprehensivePriorYearParams {
+  return priorYear === 2020 ? PRIOR_PARAMS_2020 : getComprehensiveParams(priorYear);
+}
+
 /** 지원 연도 하한 (이 미만은 미지원 — 조용한 잘못된 계산 방지) */
 export const COMPREHENSIVE_MIN_SUPPORTED_YEAR = 2021;
 

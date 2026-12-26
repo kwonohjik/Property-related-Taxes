@@ -32,9 +32,11 @@ import {
   RA_CUT,
   passesExistingBusinessRegGate,
   judgeAptTransferDeadline,
+  saMokTransferDeadline,
   type AptDeadlinePendingReason,
   type AptTransferDeadlineExtension,
 } from "./rules";
+import { isOnOrBeforeDeadline } from "../civil-period";
 import type { SharedRentalArticle } from "./types";
 import { registeredDateOf } from "./registered-date";
 
@@ -105,17 +107,15 @@ export type NormalizedRentalUnit = {
   firstSaleContractDate?: Date;
   /** 다·바목 분양전환 (의무기간 bypass) */
   isConvertedToSale?: boolean;
-  /** 사목 자진·자동 말소일 */
+  /** 사목 자진말소일 */
   rentalCancellationDate?: Date;
   /** 사목 의무기간 1/2+ 충족 */
   hasHalfDutyPeriodMet?: boolean;
-  /** 사목 말소 후 1년 내 양도 */
-  isSoldWithin1YearOfCancellation?: boolean;
   /** 사목 base 목(가·다·라·마) — "해당 목의 다른 요건" 검증 대상 */
   saMokBaseArticle?: SaMokBaseArticle;
   /** 마·라목 2020.7.11 이후 등록 아파트 배제(다주택 자기선언 flag) */
   isExcludedAfter20200711Apt?: boolean;
-  /** 마·바목 단기→장기 변경신고 배제 */
+  /** 마·바·라목 단기→장기 변경신고 배제 */
   isExcludedShortToLongChange?: boolean;
   /**
    * 가목2)·나목2)·라목8)·마목4) 양도기한(§167조의3⑪) 판정용 — 이 주택 자신의 양도일.
@@ -165,7 +165,7 @@ type ArticleGate = {
   saleWindow?: readonly [number, number]; // 라
   nonCapitalOnly?: boolean; // 라
   carveout918?: boolean; // 마·아
-  shortToLong?: boolean; // 마·바
+  shortToLong?: boolean; // 마·바·라
   cancellationOnly?: boolean; // 사 — period/price/size 등 skip
   aptDeadlineGate?: boolean; // 가·나·라·마·구법 (§167조의3⑪, 대통령령 제36737호 · 구법 = 가목 매입 — V-6 ⓑ)
 };
@@ -188,6 +188,7 @@ const GATES: Record<SharedRentalArticle, ArticleGate> = {
     min5City: true,
     saleWindow: [RA_CUT.Y2008_06_11, RA_CUT.Y2009_06_30],
     nonCapitalOnly: true,
+    shortToLong: true, // 라목 7) — 마목 3)과 같은 문언(SR1225-64)
     aptDeadlineGate: true,
   },
   마: { priceAt: "rentalStart", fivePct: true, carveout918: true, shortToLong: true, aptDeadlineGate: true },
@@ -279,8 +280,15 @@ function regBasis(u: NormalizedRentalUnit): { effRegDate: Date | null; appTs: nu
 
 /**
  * 아파트 등록 제한 (§167조의3①2호 목별 — 다주택 checkRentalType_* 정합).
- * - 단기(아/자): blanket 제외.
+ * - 단기(아/자): 아파트 제외 — 다만 도시형 생활주택인 아파트는 아니다(SR1225-01 · 민간임대주택법 §2 6호의2 괄호
+ *   「아파트(「주택법」 제2조제20호의 도시형 생활주택이 아닌 것을 말한다)는 제외한다」 — 아·자목은 이 호를 인용한다).
  * - 매입 장기(가/마): 지자체 등록 신청일 ≥ 2020.7.11 & 아파트 → 제한(마목 2) 「2020년 7월 11일 이후 … 임대사업자등록 신청」).
+ *   마목 2)의 「종전의 … 제2조제5호에 따른 장기일반민간임대주택 중 아파트를 임대하는 민간매입임대주택」은 2021.3.16. 시행
+ *   민간임대주택법 §2 5호 괄호(도시형 생활주택이 아닌 아파트)를 따르므로 그날 이후 신청한 도시형 아파트는 제한하지 않는다
+ *   (SR1225-01 · 서면-2023-부동산-2061 · 사전-2022-법규재산-0514 — 중과 쪽 정면 해석은 없어 확인 필요 고지).
+ * - 라목 6)(SR1225-64): 마목 2)와 같은 문언 — 같은 규칙.
+ * - 마목 2)·라목 6)과 ⑳ 본문의 2020.7.10. 한정은 대통령령 제31083호(2020.10.7. 시행)가 만들었다 — 부칙 제2조로 그 전 양도에는
+ *   적용하지 않는다(SR1225-21 · 양도일을 모르면 종전대로 본다).
  * - 건설 장기(다/바)·구법·나: 일반 아파트 허용(다주택 checkRentalType_C/F에 isApartment 검사 없음).
  *   ※ 마·라 단기→장기/2020.7.11 이후 등록 아파트 배제는 isExcludedAfter20200711Apt 별도 flag(checkRentalArticle에서 결합).
  */
@@ -289,13 +297,39 @@ export function isApartmentRestrictedForArticle(
   /** 지자체 임대사업자등록 신청일(두 등록 완비 시) — 세무서 사업자등록일과의 max가 아니다. */
   regApplicationDate: Date | null,
   isApartment: boolean,
+  /** 도시형 생활주택인 아파트(SR1225-01). 미제공 = 아님. */
+  isUrbanLifeHousingApartment = false,
+  /** 양도일(SR1225-21). 미제공이면 2020.10.7. 게이트를 보지 않는다. */
+  transferDate?: Date,
 ): boolean {
   if (!isApartment) return false;
-  if (article === "아" || article === "자") return true;
-  if (article === "가" || article === "마") {
-    return (regApplicationDate?.getTime() ?? 0) >= RA_CUT.Y2020_07_11;
+  if (article === "아" || article === "자") return !isUrbanLifeHousingApartment;
+  if (article === "가" || article === "마" || article === "라") {
+    if (transferDate && transferDate.getTime() < RA_CUT.Y2020_10_07) return false;
+    const appTs = regApplicationDate?.getTime() ?? 0;
+    if (appTs < RA_CUT.Y2020_07_11) return false;
+    return !isUrbanAptOutsideArticle2Ma(article, appTs, isUrbanLifeHousingApartment);
   }
   return false;
+}
+
+/** SR1225-01 — 마·라목: 2021.3.16. 이후 신청한 도시형 생활주택인 아파트는 마목 2)·라목 6)의 아파트가 아니다. */
+function isUrbanAptOutsideArticle2Ma(article: SharedRentalArticle, appTs: number, urban: boolean): boolean {
+  return urban && (article === "마" || article === "라") && appTs >= RA_CUT.Y2021_03_16;
+}
+
+/**
+ * SR1225-02 — 사목 「등록 말소 이후 1년 이내 양도하는 주택」을 날짜로 본다(종전 자기 선언 칸 삭제): 말소일 ≤ 양도일 ≤ 말소일부터
+ * 1년이 되는 날(`saMokTransferDeadline` · 민법 §161 `isOnOrBeforeDeadline`). 양도된 뒤 말소된 주택은 사목이 아니다
+ * (서면-2021-법규재산-6894). 양도일을 모르면 불성립.
+ */
+function isSoldWithinSaMokDeadline(u: NormalizedRentalUnit): boolean {
+  const t = u.transferDate ?? u.aptTransferDate;
+  const c = u.rentalCancellationDate;
+  if (!t || !c || Number.isNaN(t.getTime()) || Number.isNaN(c.getTime())) return false;
+  if (c.getTime() > t.getTime()) return false;
+  const deadline = saMokTransferDeadline(c);
+  return deadline !== null && isOnOrBeforeDeadline(t, deadline);
 }
 
 /** 사목 base 목 (가·다·라·마) — "해당 목의 다른 요건" 검증 대상. */
@@ -357,10 +391,16 @@ function checkArticleGates(
   // (h) 국민주택규모 (나)
   if (gate.national && !u.isNationalSizeHousing) fails.push("NATIONAL_SIZE_REQUIRED");
 
-  // (i) 아파트 — 아·자 blanket / 가·마 date / 마·라 flag 결합
+  // (i) 아파트 — 아·자 blanket / 가·마·라 date / 마·라 flag 결합
+  const transferTs = (u.transferDate ?? u.aptTransferDate)?.getTime();
+  const beforeOct7 = transferTs != null && transferTs < RA_CUT.Y2020_10_07; // SR1225-21
+  const urban = u.isUrbanLifeHousingApartment === true;
   const aptRestricted =
-    isApartmentRestrictedForArticle(article, appTs ? new Date(appTs) : null, u.isApartment) ||
-    (!!u.isExcludedAfter20200711Apt && (article === "마" || article === "라"));
+    isApartmentRestrictedForArticle(article, appTs ? new Date(appTs) : null, u.isApartment, urban, u.transferDate ?? u.aptTransferDate) ||
+    (!!u.isExcludedAfter20200711Apt &&
+      (article === "마" || article === "라") &&
+      !beforeOct7 &&
+      !isUrbanAptOutsideArticle2Ma(article, appTs, urban));
   if (aptRestricted) fails.push("APARTMENT_RESTRICTED");
 
   // (j) 918 조정취득 배제 — 마목 1)·아목 4): 공고 전 취득·계약금 지급 증빙이 없으면 배제.
@@ -370,8 +410,8 @@ function checkArticleGates(
     fails.push("SHORT_TERM_REGULATED");
   }
 
-  // (k) 단기→장기 변경 배제 (마·바)
-  if (gate.shortToLong && u.isExcludedShortToLongChange) fails.push("SHORT_TO_LONG_CHANGE");
+  // (k) 단기→장기 변경 배제 (마목 3)·바목 단서·라목 7) — SR1225-64) — 2020.10.7. 이후 양도분부터(SR1225-21)
+  if (gate.shortToLong && u.isExcludedShortToLongChange && !beforeOct7) fails.push("SHORT_TO_LONG_CHANGE");
 
   // (l) 5%룰·기타 요건 (나·라·사 제외) — 가·다·마·바는 부칙<제29523호> 제6조 적용 시기
   if (gate.fivePct && isRentCapBreached(article, u)) fails.push("REQUIREMENTS_NOT_CONFIRMED");
@@ -430,7 +470,7 @@ export function checkRentalArticle(
     const cancelTs = u.rentalCancellationDate?.getTime();
     if (cancelTs == null || cancelTs < RA_CUT.Y2020_08_18) fails.push("RENTAL_TERMINATION_RESTRICTED");
     if (!u.hasHalfDutyPeriodMet) fails.push("RENTAL_TERMINATION_RESTRICTED");
-    if (!u.isSoldWithin1YearOfCancellation) fails.push("RENTAL_TERMINATION_RESTRICTED");
+    if (!isSoldWithinSaMokDeadline(u)) fails.push("RENTAL_TERMINATION_RESTRICTED");
     const base = u.saMokBaseArticle;
     if (base == null || !SA_MOK_BASE.includes(base)) {
       fails.push("SAMOK_BASE_REQUIRED");

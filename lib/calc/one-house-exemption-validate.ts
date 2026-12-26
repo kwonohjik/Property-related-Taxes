@@ -279,7 +279,7 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
     }
     // S09-1 — 장기임대 9유형 유형별 칸·부득이 사유 칸. 명부 편집기가 조건 없이 렌더하는데(`HouseEntryEditor`) ⑫ refine이 비면 400을
     //   낸다(`refineRentalRows`·`refineHouseExclusionInputs`). 계산기 ⑧과 **같은 leaf**로 ⑧이 먼저 잡는다(VD-1 규약).
-    const rentalTypeIssue = houseRentalTypeIssue(h);
+    const rentalTypeIssue = houseRentalTypeIssue(h, { taxIncentiveSent: false }); // 1주택 본문은 3호 칸을 싣지 않는다(`omitSurchargeOnlyRowFacts`)
     if (rentalTypeIssue) {
       errors.push(err(`houses.${i}.${rentalTypeIssue.field}`, `보유 주택 ${i + 1}: ${rentalTypeIssue.message}`));
     }

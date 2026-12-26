@@ -67,7 +67,7 @@ describe("⑤ 양도 주택 장기임대 — 선언 칸이 화면에 있다", ()
     expect(sw("임대사업자 정식 등록")).not.toBeNull();
     expect(screen.queryAllByText(/장기임대주택 유형/).length).toBeGreaterThan(0);
     // 사목(G)은 양도 주택 전용 목이다 — 선택지에 반드시 있어야 한다.
-    expect(screen.queryAllByText(/사\. 자진·자동 말소 후 양도/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/사\. 자진말소 후 1년 이내 양도/).length).toBeGreaterThan(0);
   });
 
   it("SR-5 등록 미완비 경고의 testid가 명부 행과 **다르다** (형제 셀렉터 유일성)", () => {
