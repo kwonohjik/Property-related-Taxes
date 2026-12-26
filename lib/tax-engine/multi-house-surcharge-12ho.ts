@@ -142,16 +142,18 @@ export function resolvePopulationDeclineSecondHome(
   transferDate: Date,
 ): { qualifies: boolean; popCap: number; warnings: string[]; acqPriceUndecided?: true } | null {
   // 「취득하는 주택」의 소재 — 취득일 현재 지정으로 판정한다(고시 제2026-61호 · D-43).
+  // SR1225-105 — 법정동 코드가 있으면 고시(취득일 현재 인구감소지역·관심지역 목록)가 소재와 유형을 정한다(결정 Q-45 (가) · 추가 결정 2 (나)).
+  //   목록에 없으면 대상이 아니다 — ④ 토글 · 유형 라디오는 코드가 없을 때만 입력대로 읽는다. 끈 답(false)은 지금처럼 따른다.
   const autoKind = house.regionCode ? classifyPopulationDeclineArea(house.regionCode, house.acquisitionDate).kind : null;
-  const isPopDecline = house.isPopulationDeclineArea ?? (autoKind !== null);
+  const isPopDecline = house.regionCode ? house.isPopulationDeclineArea !== false && autoKind !== null : house.isPopulationDeclineArea === true;
   // 12호 다·라목은 2026.2.27 시행본에서 신설됐고, 호 본문이 「2026년 1월 1일 이후 취득하는 주택」이다(F-11).
   const secondHomeInForce =
     transferDate >= SECOND_HOME_TRANSFER_FROM && house.acquisitionDate >= SECOND_HOME_ACQ_FROM;
   if (!isPopDecline || !secondHomeInForce) return null;
 
   // 가액 한도: 다목(수도권 밖 인구감소지역) 9억 / 라목(관심지역)·수도권 접경·그 외 4억.
-  // populationAreaType 미입력 시 regionCode 자동판정(autoKind)으로 다·라목 구분 도출 (N-6).
-  const effectiveAreaType = house.populationAreaType ?? autoKind ?? undefined;
+  // SR1225-105 — 유형도 코드가 있으면 고시 판정(autoKind)이다. 라디오(`populationAreaType`)는 코드가 없을 때만 읽는다.
+  const effectiveAreaType = (house.regionCode ? autoKind : house.populationAreaType) ?? undefined;
   // 다목 1) 단서·라목(수도권 밖) — 수도권 비접경·광역시 자치구는 소재지 사실이라 ④ 토글로 덮어도 대상이 아니다(D-50 (b)).
   if (effectiveAreaType && populationDeclineLocationExcluded(house.regionCode, effectiveAreaType, house.acquisitionDate)) return null;
   const popCap =

@@ -202,7 +202,8 @@ function evaluate(h: PopDeclineHouse, p: PopDeclineInput): SpecialHouseExclusion
   if (borderFrom && borderPending && day(p.transferDate) < day(borderFrom)) return null;
   // 지정은 고시마다 바뀐다 — 「취득 당시」 지정으로 판정한다(고시 제2026-61호 · D-43). 편입 대기 행은 편입일 지정으로 후보를 정한다.
   const auto = code ? classifyPopulationDeclineArea(code, borderFrom && borderPending ? borderFrom : acq).kind : null;
-  // 소재지는 중과 ④와 같은 인자로 읽는다 — `isPopulationDeclineArea ?? 자동판정`, `populationAreaType ?? 자동판정`(진실이 둘이 되지 않게).
+  // 소재지는 중과 ④와 같은 인자로 읽는다 — `isPopulationDeclineArea ?? 자동판정`, 유형은 `자동판정 ?? populationAreaType`(진실이 둘이 되지 않게 · SR1225-105).
+  //   (중과 12호 다·라목은 코드가 있으면 켠 답도 고시로 덮는다(추가 결정 2). 이 특례의 켠 답은 지금 동작 그대로다.)
   // ④에서 끈 답(false)은 자동판정을 덮는다(결정 #42 · Q-19 (b) 현행 유지). 다만 주소로는 인구감소지역(관심지역)이면 그 답이
   //   특례를 막은 것이라 불성립 + 확인 필요로 남긴다 — 고지는 그 사실이 결론을 가를 때만 나간다(`popDeclineDecides`).
   const toggledOff = h.isPopulationDeclineArea === false && auto !== null;
@@ -210,7 +211,7 @@ function evaluate(h: PopDeclineHouse, p: PopDeclineInput): SpecialHouseExclusion
   // ①3호 — 시행령 미공포라 결론은 언제나 불성립 + 확인 필요다. 법률에 적힌 선후·1채 요건에서 이미 탈락하면 침묵한다.
   const otherRegion = !isPop && popDeclineOtherRegion(code, acq);
   if (!isPop && !otherRegion) return null;
-  const kind = toggledOff ? auto : (h.populationAreaType ?? auto);
+  const kind = auto ?? h.populationAreaType; // SR1225-105 — 고시 판정(주소 자동 판정)이 유형 라디오보다 먼저다(결정 Q-45 (가)). 끈 답이면 auto가 있다
   // 세법이 소재지로 빼는 곳(수도권 비접경·광역시 자치구) — ④ 토글로 덮어도 대상이 아니다(D-50 (b)).
   if (code && kind && populationDeclineLocationExcluded(code, kind, borderFrom && borderPending ? borderFrom : acq)) return null;
   const unconfirmed: string[] = [];

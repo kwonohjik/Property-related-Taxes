@@ -260,26 +260,28 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate, popDeclineB
           <div className="space-y-1">
             <label className="block text-caption text-muted-foreground font-medium">지역 유형 (가액 한도)</label>
             {/*
-              🔴 **표시 fallback을 엔진과 맞춘다** (2026-09-07 UI 리뷰).
-                 ④(`transfer-tax-api-houses.ts:117`)는 `populationAreaType`을 **fallback 없이**
-                 그대로 보내고, 엔진(`multi-house-surcharge-count.ts:478`)은
-                 `house.populationAreaType ?? autoKind ?? undefined`로 `regionCode` 자동판정을
-                 끼워 넣는다. 그런데 화면만 `?? "interest"`(4억)라, 소재지가 실제
-                 **인구감소지역(다목·9억)** 인데 사용자가 라디오를 건드리지 않은 경우
-                 **화면은 4억 한도라 말하고 엔진은 9억으로 계산**했다.
-                 자동판정 결과를 표시 fallback으로 쓴다(3중 패턴 — store에 쓰지 않는다).
+              SR1225-105 — 주소 자동 판정(고시 · 취득일 현재 목록)이 있으면 엔진은 그 유형을 쓴다(결정 Q-45 (가)) — 라디오는 읽기 전용으로
+                 고시 판정을 보인다. 자동 판정이 없으면 고른 값만 보인다 — 고르지 않으면 아무것도 고른 것처럼 보이지 않는다(종전 표시 fallback
+                 `?? "interest"`는 store에 없는 값이었다). 표시 전용 — store에 쓰지 않는다.
             */}
             <RadioCardGroup
               name={`house-pop-area-${house.id}`}
               layout="inline"
               tone="rose"
-              value={house.populationAreaType ?? autoPopulationAreaKind ?? "interest"}
+              value={autoPopulationAreaKind ?? house.populationAreaType ?? ""}
               onChange={(v) => onUpdate({ populationAreaType: v as "decline" | "interest" })}
               options={[
-                { value: "decline", label: "인구감소지역(다목·9억)" },
-                { value: "interest", label: "인구감소관심지역(라목·4억)" },
+                { value: "decline", label: "인구감소지역(다목·9억)", disabled: !!autoPopulationAreaKind },
+                { value: "interest", label: "인구감소관심지역(라목·4억)", disabled: !!autoPopulationAreaKind },
               ]}
             />
+            {house.regionCode && (
+              <p className="text-caption text-muted-foreground" data-testid={`house-pop-area-by-address-${house.id}`}>
+                {autoPopulationAreaKind
+                  ? "주소로 정한 고시상 유형입니다 — 바꿀 수 없습니다."
+                  : "주소로는 취득일 현재 인구감소지역·관심지역이 아니어서 다주택 중과 주택 수 제외는 적용되지 않습니다."}
+              </p>
+            )}
           </div>
           {/* MHS2612-MS-06 — 다·라목 가액 한도는 「해당 주택 취득일 현재」 기준시가다(양도일 공시가격이 아니다). 2026.1.1. 전 취득은 다·라목 밖이라 묻지 않는다. */}
           {(!house.acquisitionDate || house.acquisitionDate >= SECOND_HOME_ACQ_FROM_YMD) &&

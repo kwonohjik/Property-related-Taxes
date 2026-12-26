@@ -35,7 +35,7 @@ export function popDeclineRowCandidate(row: Row): boolean {
   const auto = row.regionCode ? classifyPopulationDeclineArea(row.regionCode, acq).kind : null;
   const isPop = row.isPopulationDeclineArea ?? auto !== null;
   if (!isPop) return popDeclineOtherRegion(row.regionCode, new Date(acq));
-  const kind = row.populationAreaType ?? auto;
+  const kind = auto ?? row.populationAreaType; // SR1225-105 — 엔진(`population-decline-71-2.ts`)과 같은 우선순위
   if (kind === "interest" && acq < iso(POP_DECLINE_INTEREST_ACQ_FROM)) return false;
   return true;
 }
