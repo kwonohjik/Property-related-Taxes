@@ -885,6 +885,8 @@ export interface MixedUseHousingPart {
     buildingRate?: number;
     landDeduction?: number;
     buildingDeduction?: number;
+    /** SR1225-136(사용자 결정 14) — 바꾼 부분에 다주택 중과가 걸려 장특을 배제했다(「소득세법」 §95② 괄호 · 위 공제율 · 공제액 0) */
+    surchargeLthdExcluded?: true;
   };
   /**
    * 고가주택(12억 초과 부분과세) + 배율 초과 부수토지 — 기획재정부 재산세제과-915(2011.10.27.) 회신 방식을 적용했을 때만 존재하는 echo(세액 불변 · 표시 전용).
@@ -1163,7 +1165,15 @@ export interface MixedUseNonBusinessLandPart {
  * 겸용 세율 파트 — 주택분은 보통 `housing` 하나다. 토지를 건물보다 나중에 취득해 토지에만 단기세율이 걸리고 두 파트의 확정 세율이 다르면
  * `housing_land` · `housing_building` 둘로 갈린다(SR1225-23 · `transfer-tax-mixed-use-rate-parts.ts`). 두 형태가 함께 나오지는 않는다.
  */
-export type MixedUseRatePartKind = "housing" | "housing_land" | "housing_building" | "commercial_land" | "commercial_building" | "non_business_land";
+export type MixedUseRatePartKind =
+  | "housing"
+  | "housing_land"
+  | "housing_building"
+  /** SR1225-136(사용자 결정 14) — 비과세에서 뗀 «바꾼 부분»에만 다주택 중과가 걸릴 때 당초 주택분과 가른 세율 파트 */
+  | "housing_usage_change"
+  | "commercial_land"
+  | "commercial_building"
+  | "non_business_land";
 
 /** 합산 세액 */
 /** 겸용 파트별 적용 호 — 신고서 ③ 세율구분 코드 표시 전용 echo(`mixedPartRateClauses`). 세액 무영향. */
@@ -1497,6 +1507,22 @@ export interface MixedUseGainBreakdown {
     houseCount: number;
     /** 원시 플래그 근사로 판정했는가 — 화면이 한계를 함께 말해야 한다. */
     fromFallback: boolean;
+  };
+  /**
+   * SR1225-136(사용자 결정 14) — 비과세에서 뗀 «바꾼 부분»(`housingPart.usageChangePart`)의 다주택 중과 판정. 바꾼 부분은 영 §167의10①15호 등의
+   * 「같은 항의 요건을 모두 충족하는 주택」이 아니라고 보아 §154① 요건 미충족으로 다시 판정했다(`transfer-tax-mixed-use-usage-change-surcharge.ts`).
+   * 바꾼 부분을 떼지 않았으면 없다. 함께 양도 «바꾼 부분» 카드가 이 판정을 따른다(`usageChangeCardSurcharge`).
+   */
+  usageChangeSurcharge?: {
+    /** 세율 가산 또는 장특 배제가 걸렸는가 */
+    applied: boolean;
+    /** 장특 배제(§95② 괄호) — 한시 유예 중이면 false */
+    lthdExcluded: boolean;
+    /** §104⑦ 가산율 — 세율 가산이 걸렸을 때만 */
+    surchargeAddon?: number;
+    houseCount: number;
+    /** 정밀 판정(명부가 있을 때) — 결과 화면 판정 카드 */
+    judgment?: MultiHouseSurchargeResult;
   };
   /**
    * 보유 중 일부 용도변경 메타 — 결과 카드 "취득시점 자산 구성" 섹션 표시용.

@@ -403,6 +403,7 @@ const MIXED_PART_LABEL = {
   housing: "주택분",
   housing_land: "주택 토지",
   housing_building: "주택 건물",
+  housing_usage_change: "주택(상가에서 바꾼 부분)", // SR1225-136(결정 14)
   commercial_land: "상가 부수토지",
   commercial_building: "상가 건물",
   non_business_land: "배율 초과 토지(비사업용)",

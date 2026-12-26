@@ -5,8 +5,8 @@
  *   §155① 종전주택 취득일)을 싣는다. 장특은 취득일부터라 §95⑤ 혼합 공제율은 끈다(`mixedPartUsageConversion`).
  * · 일부가 이미 주택이던 건물 — 겸용 엔진이 바꾼 부분을 비과세에서 뗐으면(`housingPart.usageChangePart`) 그 몫을 주택 카드에서 떼어
  *   «바꾼 부분» 카드 두 장으로 보낸다. 판정은 다시 하지 않는다 — 엔진이 뗀 몫을 그대로 과세한다(세대 축을 지워 비과세 · 표2가 걸리지 않는다).
- *   다주택 중과도 단건 주택분의 판정을 따른다(`usageChangeCardSurcharge`) — 세대 축을 지워도 카드 명부는 남아, 명부로 다시 판정하면 §155① 일시적 2주택
- *   중과 배제가 빠져 단건(기본세율)과 갈렸다(D2-V1).
+ *   다주택 중과는 단건이 바꾼 부분에 한 판정(`usageChangeSurcharge` — 사용자 결정 14)을 따른다(`usageChangeCardSurcharge`). 세대 축을 지운 카드는
+ *   명부로 판정하므로 1세대1주택 의제의 중과 배제(영 §167의10①15호 등)가 빠진다 — 결정 14가 바로 그 결론이다(바꾼 부분은 §154① 요건 미충족).
  *   취득가액 · 경비는 같은 면적 비율(마이크로㎡ 정수)로 나누고 양도가액이 잔액을 흡수한다 — 카드 양도차익이 엔진 echo와 정확히 같다(증축 증가분 카드와 같은 규약).
  */
 import { toAreaMicro } from "@/lib/tax-engine/area-limit";
@@ -39,11 +39,12 @@ export function usageConversionHousingCardFacts(
 }
 
 /**
- * 바꾼 부분 카드의 다주택 중과 — 단건 겸용이 주택분에 중과를 걸지 않았으면(`surchargeLthdExclusion` 없음 — 세율 · 장특 두 축의 판정 객체가 같다)
- * 카드도 닫는다. 바꾼 부분은 같은 주택의 일부라 주택분과 같은 판정을 받는다. 단건이 중과했으면 카드도 명부로 판정한다(같은 명부 · 같은 결론).
+ * SR1225-136(사용자 결정 14) — 바꾼 부분 카드의 다주택 중과. 단건 겸용이 바꾼 부분을 §154① 요건 미충족으로 다시 판정해(`usageChangeSurcharge`)
+ * 중과를 걸었으면 카드도 명부로 판정한다(같은 명부 · 15호 등 의제 배제 없음 · 같은 결론). 걸지 않았으면(한시 유예 · 15호 밖 배제 등) 카드도 닫는다 —
+ * 카드 명부 판정이 단건이 본 사실(지역 · 감면 등) 일부를 갖지 않아도 단건 결론과 갈리지 않게 한다.
  */
-export const usageChangeCardSurcharge = (r: Pick<MixedUseGainBreakdown, "surchargeLthdExclusion">): Partial<TransferTaxItemInput> =>
-  r.surchargeLthdExclusion ? {} : { forceNoMultiHouseSurcharge: true };
+export const usageChangeCardSurcharge = (r: Pick<MixedUseGainBreakdown, "usageChangeSurcharge">): Partial<TransferTaxItemInput> =>
+  r.usageChangeSurcharge?.applied ? {} : { forceNoMultiHouseSurcharge: true };
 
 /** 바꾼 부분 카드 금액 — 엔진이 떼지 않았으면 undefined. `landBase`는 주택 토지 카드의 (배율 초과분 뺀) 취득가액 · 경비다. */
 export function usageChangePartAmounts(
@@ -84,7 +85,7 @@ export function usageChangeCards(
   changed: ReturnType<typeof usageChangePartAmounts>,
   acquisitionDates: { land: Date; building: Date },
   nonHousing: Partial<TransferTaxItemInput>,
-  r: Pick<MixedUseGainBreakdown, "surchargeLthdExclusion">,
+  r: Pick<MixedUseGainBreakdown, "usageChangeSurcharge">,
 ): TransferTaxItemInput[] {
   if (!changed) return [];
   const extra = { ...nonHousing, ...usageChangeCardSurcharge(r) };

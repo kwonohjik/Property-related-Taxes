@@ -147,7 +147,7 @@ export function buildTotalTax(
     rateParts = offset.parts;
     const sumOf = (kinds: MixedUseRatePart["kind"][]) =>
       rateParts!.filter((p) => kinds.includes(p.kind)).reduce((a, p) => a + p.income, 0);
-    housingIncome = sumOf(["housing", "housing_land", "housing_building"]);
+    housingIncome = sumOf(["housing", "housing_land", "housing_building", "housing_usage_change"]); // SR1225-136
     commercialIncome = sumOf(["commercial_land", "commercial_building"]);
     nonBizIncome = sumOf(["non_business_land"]);
   }
@@ -165,7 +165,7 @@ export function buildTotalTax(
   if (longResidenceBasic > 0) {
     // SR1225-23 — 주택분이 토지·건물로 갈렸으면 건물부터 뺀다. 갈리는 것은 보유 2년 미만인 나중 취득 토지라 비과세 보유요건 밖이다(`mixedExcludedLandIncome`).
     let left = longResidenceBasic;
-    for (const kind of ["housing", "housing_building", "housing_land"] as const) {
+    for (const kind of ["housing", "housing_building", "housing_land", "housing_usage_change"] as const) { // SR1225-136 — 바꾼 부분은 마지막
       rateParts = rateParts?.map((p) => {
         const take = p.kind === kind ? Math.min(left, Math.max(0, p.income)) : 0;
         left -= take;

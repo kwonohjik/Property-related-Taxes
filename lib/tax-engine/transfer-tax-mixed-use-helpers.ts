@@ -263,8 +263,9 @@ export function buildHousingPart(
   /**
    * SR1225-136 — 일부가 이미 주택이던 겸용에서 상가를 주택으로 바꾼 부분이 바꾼 날부터 보유요건에 못 미친다(부동산거래관리과-1405).
    * 그 몫(양도 때 주택 연면적 중 바꾼 면적의 비율)을 안분 전에 떼어 전액 과세하고, 공제는 취득일부터 표1이다. 12억원 판정 가액은 그대로 주택 전체다(추가 결정 5).
+   * `surchargeLthdExcluded` — 바꾼 부분에만 다주택 중과가 걸렸다(사용자 결정 14 — 장특 배제 · `transfer-tax-mixed-use-usage-change-surcharge.ts`).
    */
-  usageChangeCarve?: { changedArea: number; residentialFloorArea: number },
+  usageChangeCarve?: { changedArea: number; residentialFloorArea: number; surchargeLthdExcluded?: boolean },
 ): MixedUseHousingPart {
   // 주택분에 걸리는 §95② 배제 사유 합집합 — 아래 4개 calcLongTermRate 호출의 단일 소스.
   const housingLthdExcluded = isUnregistered || surchargeLthdExcluded;
@@ -424,9 +425,10 @@ export function buildHousingPart(
     housingLthdExcluded,
   );
 
-  // SR1225-136 — 바꾼 부분은 1세대1주택 비과세 대상이 아니라 표1(취득일부터 · Q-54 (4))
-  const changedLandRate = calcLongTermRate(gainSplit.landHoldingYears, residenceYears, false, housingLthdExcluded);
-  const changedBuildingRate = calcLongTermRate(gainSplit.buildingHoldingYears, residenceYears, false, housingLthdExcluded);
+  // SR1225-136 — 바꾼 부분은 1세대1주택 비과세 대상이 아니라 표1(취득일부터 · Q-54 (4)) · 바꾼 부분에만 중과가 걸리면 배제(사용자 결정 14)
+  const changedLthdExcluded = housingLthdExcluded || usageChangeCarve?.surchargeLthdExcluded === true;
+  const changedLandRate = calcLongTermRate(gainSplit.landHoldingYears, residenceYears, false, changedLthdExcluded);
+  const changedBuildingRate = calcLongTermRate(gainSplit.buildingHoldingYears, residenceYears, false, changedLthdExcluded);
   const changedLandDeduction = changedLandGain > 0 ? applyFairMarketRatio(changedLandGain, changedLandRate) : 0;
   const changedBuildingDeduction = changedBuildingGain > 0 ? applyFairMarketRatio(changedBuildingGain, changedBuildingRate) : 0;
   const originalLandDeduction = applyFairMarketRatio(Math.max(originalLandTaxable, 0), landDedRate);
@@ -490,13 +492,15 @@ export function buildHousingPart(
     ...(usageChangeCarve
       ? {
           usageChangePart: {
-            ...usageChangeCarve,
+            changedArea: usageChangeCarve.changedArea,
+            residentialFloorArea: usageChangeCarve.residentialFloorArea,
             landGain: changedLandGain,
             buildingGain: changedBuildingGain,
             landRate: changedLandRate,
             buildingRate: changedBuildingRate,
             landDeduction: changedLandDeduction,
             buildingDeduction: changedBuildingDeduction,
+            ...(usageChangeCarve.surchargeLthdExcluded ? { surchargeLthdExcluded: true as const } : {}),
           },
         }
       : {}),
