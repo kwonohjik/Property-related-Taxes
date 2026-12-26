@@ -1,0 +1,122 @@
+/**
+ * SR1225-136 — 상가를 주택으로 바꾼 겸용주택의 거주 입력 · 소재지 코드 재검증 후속.
+ *
+ * [1] 취득 때 전부 상가였던 겸용(주거 0㎡)은 주택이던 기간이 용도변경일~양도일뿐이다(「소득세법 시행령」 §154⑤ 단서 · §154① 「그 보유기간 중 거주기간」).
+ *     그보다 긴 거주기간이 ⑧ · ⑫를 지나면 단건(표1)과 함께 양도(표2)가 갈렸다(60개월: 단건 97,337,063 · 함께 양도 32,839,360).
+ *     값을 자르지 않고 ⑧ · ⑫가 입력 오류로 막는다. 일부만 바꾼 겸용(당초 주택분 있음)은 막지 않는다.
+ * [2] 법정동 코드 없이 주소 문자열만 있는 겸용은 용도변경일의 조정대상지역을 판정하지 못해 취득일 기준 답(불리언)으로 판정한다.
+ *     판정 · 세액은 그대로 두고, 그 날의 판정이 결론을 가를 수 있을 때만 「확인 필요」 고지를 한 건 낸다.
+ *
+ * 시료: 마포 겸용(주거 200㎡ · 상가 100㎡) · 건물 2015-03-15 환산취득 · 2026-06-10 양도 · 11억 · 1주택.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+
+import { loadFallbackTransferRates, preloadTaxRates } from "@/lib/db/tax-rates";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { LAND, MIX, blockedFields, count, mkForm, run, shares, type J } from "./_helpers/sr1225-mixed-forms";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never);
+});
+
+const MAPO = { regionCode: "1144010100", addressJibun: "서울특별시 마포구 아현동 1", acquisitionDate: "2015-03-15" };
+/** 취득 때 주거 100㎡ · 상가 200㎡ */
+const PART = { partialChangeAcqResidentialArea: "100", partialChangeAcqCommercialArea: "200", mixedAcqHousingPrice: "200000000" };
+/** 취득 때 전부 상가 */
+const ALL_COMMERCIAL = { partialChangeAcqResidentialArea: "0", partialChangeAcqCommercialArea: "300", mixedAcqHousingPrice: "" };
+const C2H = (date: string, o: J = {}): J =>
+  MIX({
+    ...MAPO, useEstimatedAcquisition: true, fixedAcquisitionPrice: "", hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house",
+    partialChangeDate: date, actualSalePrice: "1100000000", ...o,
+  });
+type F = ReturnType<typeof mkForm>;
+const withLand = (f: F) => ({ ...f, assets: [...f.assets, LAND()], contractTotalPrice: String(Number(f.contractTotalPrice) + 100_000_000) }) as F;
+/** 토지 먼저 — 겸용이 둘째 자산(컴패니언) */
+const landFirst = (f: F) => {
+  const b = withLand(f);
+  return { ...b, assets: [{ ...b.assets[1], assetId: "asset-land1" }, { ...b.assets[0], assetId: "asset-mix2" }] } as F;
+};
+const NOT_REGULATED = { isRegulatedArea: false };
+const form = (shape: J, o: J = {}, change = "2024-12-01") => mkForm({ assets: [C2H(change, { ...shape, ...o })], houses: [], form: NOT_REGULATED });
+const messages = (f: F) => [0, 1, 2, 3].flatMap((s) => collectStepIssues(s, f).map((i) => i.message));
+const status = async (f: F): Promise<string> => {
+  try {
+    await run(f);
+    return "200";
+  } catch (e) {
+    return String(e).slice(7, 10);
+  }
+};
+
+describe("SR1225-136 [1] — 전부 상가였던 겸용의 거주기간은 용도변경일~양도일(2024-12-01~2026-06-10 = 18개월)을 넘을 수 없다", () => {
+  it("60개월 — ⑧이 막고(무엇을 고칠지 안내) ⑫도 단건 · 함께 양도(첫째 · 둘째) · 지분 모두 400", async () => {
+    const f = form(ALL_COMMERCIAL, { residencePeriodMonthsAsset: "60" });
+    for (const g of [f, withLand(f), landFirst(f), { ...f, assets: shares(f.assets[0]) } as F]) {
+      expect(blockedFields(g)).toContain("residencePeriodMonthsAsset");
+      expect(messages(g).some((m) => m.includes("용도변경일(2024-12-01)부터 양도일까지의 18개월을 넘습니다"))).toBe(true);
+      expect(await status(g)).toBe("400");
+    }
+  });
+
+  it("19개월 — ⑧은 막고 ⑫(연수 × 12 = 12개월)는 통과(⑧ 통과 ⇒ ⑫ 통과)", async () => {
+    const f = form(ALL_COMMERCIAL, { residencePeriodMonthsAsset: "19" });
+    expect(blockedFields(f)).toContain("residencePeriodMonthsAsset");
+    expect(await status(f)).toBe("200");
+  });
+
+  it("구간 입력 — 용도변경 전 입주로 합계가 18개월을 넘으면 ⑧이 막는다", () => {
+    const f = form(ALL_COMMERCIAL, { residenceInputMode: "interval", residencePeriods: [{ moveInDate: "2021-06-10", moveOutDate: "2026-06-09" }] });
+    expect(messages(f).some((m) => m.includes("용도변경일(2024-12-01)부터 양도일까지의 18개월을 넘습니다"))).toBe(true);
+  });
+
+  it("18개월(경계) — 막지 않고 단건 = 함께 양도(첫째 · 둘째)", async () => {
+    const f = form(ALL_COMMERCIAL, { residencePeriodMonthsAsset: "18" });
+    expect(blockedFields(f)).not.toContain("residencePeriodMonthsAsset");
+    const tax = (await run(f)).tax;
+    expect(tax).toBe(97_337_063);
+    expect((await run(withLand(f))).tax).toBe(tax);
+    expect((await run(landFirst(f))).tax).toBe(tax);
+  });
+
+  it("일부만 바꾼 겸용(당초 주택분 있음) — 60개월을 막지 않는다(당초 주택분은 취득일부터)", async () => {
+    const f = form(PART, { residencePeriodMonthsAsset: "60" });
+    expect(blockedFields(f)).not.toContain("residencePeriodMonthsAsset");
+    expect((await run(f)).tax).toBe(71_229_126);
+    expect((await run(landFirst(f))).tax).toBe(71_229_126);
+  });
+});
+
+describe("SR1225-136 [2] — 법정동 코드 없는 겸용: 용도변경일 지역 판정이 결론을 가를 때만 확인 필요 고지", () => {
+  const NOTICE = "법정동 코드가 없어 상가를 주택으로 바꾼 날";
+  const NO_CODE = { regionCode: "" };
+
+  it.each<[string, J, number, number]>([
+    // [모양, 코드 없음 세액(판정 그대로), 코드 있음 세액]
+    ["일부 주택", PART, 0, 71_229_126],
+    ["전부 상가", ALL_COMMERCIAL, 0, 97_337_063],
+  ])("%s · 용도변경 2020-01-10(마포 조정) · 거주 0 — 세액은 그대로, 단건 · 둘째 자산에 고지 1건", async (_l, shape, noCodeTax, codeTax) => {
+    const coded = form(shape, {}, "2020-01-10");
+    const c = await run(coded);
+    expect(c.tax).toBe(codeTax);
+    expect(count(c.warnings, NOTICE)).toBe(0);
+
+    const f = form(shape, NO_CODE, "2020-01-10");
+    const single = await run(f);
+    expect(single.tax).toBe(noCodeTax);
+    expect(count(single.warnings, NOTICE)).toBe(1);
+    const second = await run(landFirst(f));
+    expect(second.tax).toBe(noCodeTax);
+    expect(count(second.warnings, NOTICE)).toBe(1);
+    // 지분 카드는 카드마다 자산명을 붙여 싣는다(보유 기산 고지와 같은 sink) — 카드당 1건
+    const share = await run({ ...f, assets: shares(f.assets[0]) } as F);
+    expect(share.tax).toBe(noCodeTax);
+    expect(count(share.warnings, NOTICE)).toBe(2);
+  });
+
+  it("거주 24개월 — 조정 여부와 무관하게 요건 충족이라 고지하지 않는다", async () => {
+    const r = await run(form(PART, { ...NO_CODE, residencePeriodMonthsAsset: "24" }, "2020-01-10"));
+    expect(count(r.warnings, NOTICE)).toBe(0);
+  });
+});

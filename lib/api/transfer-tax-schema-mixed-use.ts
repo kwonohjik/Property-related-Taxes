@@ -7,6 +7,7 @@ import type { MixedUseSaleSplitFields } from "@/lib/tax-engine/types/transfer-mi
 import { hasMixedBuildingExtras, hasMixedSaleSplitInput, mixedSaleSplitBlockedReason } from "@/lib/tax-engine/mixed-use-sale-split";
 import { z } from "zod";
 import { commercialToHouseChangeDateIssue } from "@/lib/calc/mixed-usage-change-date";
+import { commercialToHouseResidenceOverflowIssue } from "@/lib/calc/mixed-usage-change-date";
 import { mixedUseHouseExtensionSchema } from "./transfer-tax-schema-house-extension";
 import { mixedLandHoldingResidenceIssue } from "@/lib/tax-engine/transfer-land-holding-residence";
 import { isBuildingDayLandPriceRequired } from "@/lib/tax-engine/mixed-use-acq-date";
@@ -334,10 +335,19 @@ export function refineMixedUsePresence(
  * 양도일이 최상위 필드라 서브객체 refine이 아니라 주 자산 · 컴패니언 루프에서 부른다(`transfer-tax-schema.ts`).
  */
 export function refineMixedUsageChangeDate(
-  mu: { buildingAcquisitionDate?: string; partialUsageChange?: { direction: string; usageChangeDate?: string } } | null | undefined,
+  mu:
+    | {
+        buildingAcquisitionDate?: string;
+        residencePeriodYears?: number;
+        partialUsageChange?: { direction: string; usageChangeDate?: string; acqResidentialArea?: number };
+      }
+    | null
+    | undefined,
   transferDate: string,
   ctx: z.RefinementCtx,
   path: (string | number)[],
+  /** 1세대1주택 판정 입력인가 — 거주 상한은 ⑧과 같이 이때만 건다(그 밖에는 거주가 계산에 쓰이지 않고 화면도 거주 칸을 숨긴다). */
+  isOneHousehold?: boolean,
 ): void {
   const change = mu?.partialUsageChange;
   if (!change) return;
@@ -347,7 +357,22 @@ export function refineMixedUsageChangeDate(
     acquisitionDate: mu.buildingAcquisitionDate,
     transferDate,
   });
-  if (message) ctx.addIssue({ code: "custom", message, path: [...path, "partialUsageChange", "usageChangeDate"] });
+  if (message) {
+    ctx.addIssue({ code: "custom", message, path: [...path, "partialUsageChange", "usageChangeDate"] });
+    return;
+  }
+  // 취득 때 전부 상가였던 겸용의 거주 상한(용도변경일~양도일) — ⑧ `transfer-tax-validate-step1.ts`와 같은 leaf. 연수 × 12(실제 개월의 하한)로 비교한다.
+  const residence =
+    isOneHousehold === true && mu.residencePeriodYears !== undefined
+      ? commercialToHouseResidenceOverflowIssue({
+          direction: change.direction,
+          usageChangeDate: change.usageChangeDate,
+          acqResidentialArea: change.acqResidentialArea,
+          transferDate,
+          months: mu.residencePeriodYears * 12,
+        })
+      : null;
+  if (residence) ctx.addIssue({ code: "custom", message: residence, path: [...path, "residencePeriodYears"] });
 }
 
 /**

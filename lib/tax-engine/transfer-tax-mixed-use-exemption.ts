@@ -79,7 +79,7 @@ import { isOldSurchargeClauseEra } from "./data/surcharge-old-clauses-era";
 import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { resolveMixedUseSurchargeDeemed, type MixedUseSurchargeDeemed } from "./transfer-tax-mixed-use-surcharge-deemed";
 import { changedPartMeetsOneHouse, mixedConversionReqInput, mixedConversionTemporaryTwoHouse } from "./transfer-tax-mixed-use-usage-change";
-import { mixedUsageChangeNotices, resolveMixedUsageChange } from "./transfer-tax-mixed-use-usage-change";
+import { mixedUsageChangeNotices, mixedUsageChangeRegionUnknownNotice, resolveMixedUsageChange } from "./transfer-tax-mixed-use-usage-change";
 import type {
   New994Result,
   Unsold989Result,
@@ -663,6 +663,13 @@ export function judgeMixedUseOneHouseExemption(
           change: usageChange, transferDate, residentialFloorArea: asset.residentialFloorArea, carved: usageChangeCarve !== undefined, changedPartUnmet, isOneHouseExempt,
         })
       : [];
+  const regionUnknown = usageChange && isOneHouseholdForHouseCount // SR1225-136 — 코드 없는 소재지의 용도변경일 지역 판정
+    ? mixedUsageChangeRegionUnknownNotice({
+        exemptionReqInput, change: usageChange, rule: oneHouseSpecialRules.one_house_exemption, isOneHouseExempt,
+        exemptionEligible: houseCountOk && !isUnregistered && !clause2Excluded,
+      })
+    : undefined;
+  if (regionUnknown) usageChangeNotices.push(regionUnknown);
   warnings.push(...usageChangeNotices);
 
   /**

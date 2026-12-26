@@ -23,6 +23,7 @@ import { collectResidenceIntervalErrors } from "./residence-interval-validate";
 import { calcGiftPriorResidenceAsked } from "./gift-household-payload";
 import { landPartResidenceAsked } from "./transfer-split-land-residence-scope";
 import { directResidenceMonthsOverflowError } from "./residence-interval-validate";
+import { commercialToHouseResidenceOverflowIssue } from "./mixed-usage-change-date";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import { isOneHouseExemptionAsset, usesHouseCountRoster, requiresPresaleRightsConfirmation } from "./housing-like-asset";
 import { householdFactsFormView } from "./household-facts-view";
@@ -406,6 +407,7 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   const preDeemedActualAcq = primary && residenceStart?.kind === "acquisition" && residenceStart.start === preDeemedResidenceStart(primary)
     ? primary.preDeemedOriginalAcquisitionDate
     : undefined;
+  const issuesBeforeResidence = issues.length;
   if (form.isOneHousehold && primary && residenceStart && isOneHouseExemptionAsset(primary.assetKind)
       && !redevSplitResidenceSupersedesStep4(primary)
       && primary.residenceInputMode === "interval") {
@@ -449,6 +451,19 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
       });
       if (overflow) issues.push({ step, message: overflow });
     }
+  }
+  // SR1225-136 — 취득 때 전부 상가였던 겸용은 용도변경일~양도일이 상한이다(⑫ `refineMixedUsageChangeDate`와 같은 leaf · 두 입력 모드 모두 ④와 같은 개월).
+  //   위 일반 상한(취득일 기준)이 이미 막았으면 겹쳐 알리지 않는다.
+  if (form.isOneHousehold && primary?.isMixedUseHouse === true && primary.hasPartialUsageChange && issues.length === issuesBeforeResidence) {
+    const c2hResidence = commercialToHouseResidenceOverflowIssue({
+      direction: primary.partialChangeDirection,
+      usageChangeDate: primary.partialChangeDate,
+      acqResidentialArea: parseFloat(primary.partialChangeAcqResidentialArea) || 0,
+      transferDate: form.transferDate,
+      months: deriveResidencePeriodMonths(primary, form.transferDate, form.residencePeriodMonths),
+    });
+    if (c2hResidence)
+      issues.push({ step, message: fieldError(primary.residenceInputMode === "interval" ? "residencePeriods.0.moveInDate" : "residencePeriodMonthsAsset", c2hResidence) });
   }
   if (shareResidenceNeedsIntervals(form))
     issues.push({
