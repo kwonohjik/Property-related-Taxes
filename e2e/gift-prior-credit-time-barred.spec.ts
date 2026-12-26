@@ -161,3 +161,41 @@ test("[E2E-TB-6] 특정법인 한도(§45의5②)가 걸린 조부모 증여 —
   await expect(page.locator('[data-testid="besshi10-0-㊳"]')).toContainText("450,000,000");
   await expect(page.locator('[data-testid="besshi10-0-㊿"]')).toContainText("436,500,000");
 });
+
+const CORP_ITEM = { id: "x", category: "other", name: "특정법인 거래이익", marketValue: 1_449_000_000, deemedGiftTaxCap: { limitAmount: 189_000_000, basis: { deemedGiftValue: 1_449_000_000, giftDeduction: 50_000_000 } } };
+const STARTUP_FORM = { giftDate: "2026-03-02", donor: "father", specialTreatment: "startup", startupInvestmentCompleted: true, specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "65" };
+
+test("[E2E-TB-7] 특정법인 이익 1건에 창업자금 특례를 고르면 까닭을 보이고 계산을 막는다", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript((f) => sessionStorage.setItem("giftTaxResumeInput", JSON.stringify(f)), { ...STARTUP_FORM, giftItems: [CORP_ITEM] });
+  await page.goto("/calc/gift-tax");
+  await expect(page.getByTestId("gift-donor-select")).toHaveValue("father");
+  await nextSteps(page, 3);
+  await expect(page.getByText(/창업에 직접 쓰는 자금이 아니어서 창업자금 과세특례 대상으로 보지 않습니다/).first()).toBeVisible();
+  let called = false;
+  page.on("request", (r) => { if (r.url().endsWith("/api/calc/gift")) called = true; });
+  await page.getByRole("button", { name: /계산하기/ }).first().click();
+  await expect(page.getByText(/특례 귀속 불가 재산 1개/).first()).toBeVisible();
+  expect(called).toBe(false);
+});
+
+test("[E2E-TB-8] 현금만 창업자금 특례 + 특정법인 이익은 일반 — 일반분에 한도를 적용한다", async ({ page }) => {
+  test.setTimeout(120_000);
+  // 특례분 50,000,000 + 일반분 183,330,000(수정 전 합계 437,612,000)
+  await page.addInitScript((f) => sessionStorage.setItem("giftTaxResumeInput", JSON.stringify(f)), {
+    ...STARTUP_FORM,
+    giftItems: [
+      { id: "f", category: "cash", name: "창업자금", marketValue: 1_000_000_000, isSpecialTreatmentAsset: true },
+      { ...CORP_ITEM, isSpecialTreatmentAsset: false },
+    ],
+  });
+  await page.goto("/calc/gift-tax");
+  await expect(page.getByTestId("gift-donor-select")).toHaveValue("father");
+  await nextSteps(page, 3);
+  await expect(page.getByText("특례 대상 아님")).toHaveCount(1);
+  const respP = page.waitForResponse((r) => r.url().endsWith("/api/calc/gift") && r.request().method() === "POST");
+  await calcAndWaitResult(page, { taxType: "gift", timeout: 60_000 });
+  const { result } = (await (await respP).json()) as { result: { finalTax: number; ordinaryStreamTax: number } };
+  expect([result.finalTax, result.ordinaryStreamTax]).toEqual([233_330_000, 183_330_000]);
+  await expect(page.locator('[data-testid="besshi10-0-㊳"]')).toContainText("189,000,000");
+});

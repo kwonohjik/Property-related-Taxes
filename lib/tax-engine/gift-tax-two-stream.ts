@@ -71,6 +71,8 @@ import {
   calcSpecialTreatmentStream,
 } from "./gift-special-stream";
 import { calcAggregationExcludedStream } from "./gift-aggregation-excluded-stream";
+import { aggregationExcludedDetailOf } from "./gift-aggregation-excluded-stream";
+import { applyDeemedGiftTaxCap } from "./deemed-gift-tax-cap";
 import { applyFamilyBusinessAssetEquivalent } from "./gift-family-business-asset-equivalent";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_WARNING } from "./gift-family-business-asset-equivalent";
 import { formatBracketRate, giftTaxBaseMinimum, type GiftTaxEngineOptions } from "./gift-tax-helpers";
@@ -524,8 +526,20 @@ export function calcGiftTaxTwoStream(
       allLaws.add(GIFT_LAW.SURCHARGE_MINOR_OVER_2B);
     }
   }
-  const ordinaryTotalWithSurcharge =
-    ordinaryComputedTax + surchargeResult.additionalSurcharge;
+  // §45의5② 특정법인 증여세 한도 — 창업자금·가업승계분은 일반 증여와 따로 과세하므로(조특법 §30의5⑪) 일반분만 본다.
+  //   특례 자산의 값이 일반분으로 넘어왔거나(specialSpill) 요건 미충족이면 특례 자산도 일반분의 재산으로 센다
+  const cap = applyDeemedGiftTaxCap({
+    items: specialStream.isEligible && !specialSpill ? [...partition.ordinaryItems, ...aggExclItems] : input.giftItems,
+    aggregatedPriorGiftCount: priorAggregation.matchedPriorGifts.length,
+    aggregatedGiftValue: aggregatedOrdinaryValue,
+    totalDeduction,
+    computedTax: ordinaryComputedTax,
+    surcharge: surchargeResult.additionalSurcharge,
+  });
+  if (cap.binds) allLaws.add(GIFT_LAW.SPECIFIC_CORP_LIMIT);
+  allBreakdown.push(...cap.breakdown);
+  allWarnings.push(...cap.warnings);
+  const ordinaryTotalWithSurcharge = cap.computedTax + cap.surcharge;
 
   // ─────────────────────────────────────────────
   // STEP 7 (일반 스트림): §58 + §69 세액공제
@@ -540,8 +554,8 @@ export function calcGiftTaxTwoStream(
   const creditResult = calcGiftTaxCredits({
     excessDividend: { items: input.giftItems, giftDate: input.giftDate },
     creditInput: ordinaryCreditInput,
-    computedTax: ordinaryComputedTax,
-    generationSkipSurcharge: surchargeResult.additionalSurcharge,
+    computedTax: cap.computedTax,
+    generationSkipSurcharge: cap.surcharge,
     giftDate: input.giftDate, // §69 신고세액공제율 증여연도 기준 (H-21 — 미전달 시 3% 고정 버그)
     foreignPropertyRatio: options.foreignPropertyRatio,
     giftAmount: ordinaryNetValue,
@@ -558,6 +572,7 @@ export function calcGiftTaxTwoStream(
       taxBase: ordinaryTaxBase,
       matchedPriorGifts: priorAggregation.matchedPriorGifts,
       surchargeDetail: surchargeResult.detail,
+      cappedSurcharge: cap.binds ? cap.surcharge : undefined,
     }),
   });
   allBreakdown.push(...creditResult.breakdown);
@@ -635,8 +650,9 @@ export function calcGiftTaxTwoStream(
     totalDeduction,
     taxBase: ordinaryTaxBase,
     bracketRateLabel: bracketLabel,
-    computedTax: ordinaryComputedTax,
+    computedTax: cap.computedTax,
     generationSkipDetail: surchargeResult.detail,
+    ...(cap.binds ? { cappedSurcharge: cap.surcharge } : {}),
     priorGiftCreditDetail,
     reportingCredit: creditResult.filingCredit,
     // 별지 최하단(⑫/⑱)은 일반분 산식 "⑦−⑩−⑪"이므로 일반 스트림 결정세액만 전달.
@@ -686,8 +702,8 @@ export function calcGiftTaxTwoStream(
     ...(priorGiftsNotAggregated ? { priorGiftsNotAggregated } : {}),
     totalDeduction,
     taxBase: ordinaryTaxBase,
-    computedTax: ordinaryComputedTax,
-    generationSkipSurcharge: surchargeResult.additionalSurcharge,
+    computedTax: cap.computedTax,
+    generationSkipSurcharge: cap.surcharge,
     totalTaxCredit: creditResult.totalCredit,
     finalTax,
     deductionDetail: deductionResult,
@@ -698,7 +714,7 @@ export function calcGiftTaxTwoStream(
     warnings: allWarnings,
     appliedLawDate,
     donorGroup,
-    additionalGenerationSkipSurcharge: surchargeResult.additionalSurcharge,
+    additionalGenerationSkipSurcharge: cap.surcharge,
     generationSkipSurchargeDetail: surchargeResult.detail,
     generationSkipProvisoApplied: input.isSubstituteGift === true ? true : undefined,
     priorGiftCreditDetail,
@@ -724,19 +740,7 @@ export function calcGiftTaxTwoStream(
     publicInterestPenalty: 0,
     installmentPayment: 0,
     // 합산배제증여재산 별도 스트림 echo (H-30·G-4) — 결과뷰 별도 카드. 빈 배열이면 undefined(현행 보존).
-    aggregationExcludedDetail: aggExcl
-      ? {
-          grossValue: aggExcl.grossValue,
-          taxBase: aggExcl.taxBase,
-          computedTax: aggExcl.computedTax,
-          generationSkipSurcharge: aggExcl.generationSkipSurcharge,
-          totalCredit: aggExcl.totalCredit,
-          finalTax: aggExcl.finalTax,
-          breakdown: aggExcl.breakdown,
-          classes: aggExcl.classes,
-          filingCreditReported: aggExcl.filingCreditReported,
-        }
-      : undefined,
+    aggregationExcludedDetail: aggregationExcludedDetailOf(aggExcl),
     // 2-스트림 전용 결과 필드 (T-03)
     specialStreamTax: specialStream.finalTax,
     ordinaryStreamTax: ordinaryFinalTax,

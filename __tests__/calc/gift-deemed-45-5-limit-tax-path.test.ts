@@ -299,3 +299,54 @@ describe("한도가 걸린 세대생략 증여의 신고서 — 할증도 한도
     expect(b10("㊳").amount - b10("㊶").amount).toBe(b10("㊿").amount);
   });
 });
+
+describe("다른 재산이 조특법 특례인 신고 — 특정법인 이익이 있는 일반분에 한도를 적용한다 (사용자 결정 2026-12-26)", () => {
+  const corp = (over: Partial<EstateItem> = {}) =>
+    ({ ...buildGiftWizardPrefill(FORM, calcSpecificCorpGiftMulti(ROSTER)).giftItems![0], isSpecialTreatmentAsset: false, ...over }) as EstateItem;
+  const fund = (v: number) => ({ id: "fund", category: "cash", name: "창업자금", marketValue: v, isSpecialTreatmentAsset: true }) as EstateItem;
+  const special = (items: EstateItem[], over: Partial<GiftTaxInput> = {}, donorAge = 65) =>
+    calcGiftTax({
+      ...wizard(items), donor: "father", ...over,
+      creditInput: { isFiledOnTime: true, specialTreatment: "startup", specialTreatmentDoneeAge: 30, specialTreatmentDonorAge: donorAge },
+    } as GiftTaxInput);
+  const warnings = (r: { warnings: string[] }) => r.warnings.filter((w) => w.includes("§45의5②(특정법인) 한도"));
+
+  it("[L-19] 현금 10억 창업자금 + 특정법인 이익 — 233,330,000 (수정 전 437,612,000)", () => {
+    const r = special([fund(1_000_000_000), corp()]);
+    expect([r.finalTax, r.specialStreamTax, r.ordinaryStreamTax]).toEqual([233_330_000, 50_000_000, 183_330_000]);
+    expect(r.computedTax).toBe(189_000_000);
+    expect(r.appliedLaws).toContain("상증법 §45의5②");
+    expect(warnings(r)).toHaveLength(0);
+    // 일반분은 특정법인 이익만 따로 신고한 세액과 같고, 별지 제10호도 맞는다
+    expect(r.ordinaryStreamTax).toBe(calcGiftTax(wizard([corp()])).finalTax);
+    const b10 = (n: string) => r.besshi10Rows!.find((x) => x.number === n)!.amount;
+    expect([b10("㊱"), b10("㊳"), b10("㊳") - b10("㊶")]).toEqual([189_000_000, 189_000_000, b10("㊿")]);
+  });
+
+  it("[L-20] 일반분에 다른 재산이 있으면 적용하지 않고 까닭을 알린다", () => {
+    const other = { id: "o", category: "cash", name: "현금", marketValue: 100_000_000, isSpecialTreatmentAsset: false } as EstateItem;
+    const r = special([fund(1_000_000_000), corp(), other]);
+    expect(r.computedTax).toBe(439_600_000);
+    expect(warnings(r)).toHaveLength(1);
+  });
+
+  it("[L-21] 특례 한도를 넘은 금액이 일반분으로 넘어오면 적용하지 않는다", () => {
+    const r = special([fund(6_000_000_000), corp()]);
+    expect(r.computedTax).toBeGreaterThan(399_600_000);
+    expect(warnings(r)).toHaveLength(1);
+  });
+
+  it("[L-22] 특례 요건을 못 갖추면 창업자금도 일반 증여라 적용하지 않는다", () => {
+    const r = special([fund(1_000_000_000), corp()], {}, 50);
+    expect(r.specialTreatmentEligible).toBe(false);
+    expect(warnings(r)).toHaveLength(1);
+  });
+
+  it("[L-23] 일반분에 합산하는 앞 증여가 있으면 적용하지 않고, 합산하지 않는 행만 있으면 적용한다", () => {
+    const prior = (donor: string) => [{ giftDate: "2020-01-01", donor, isHeir: true, giftAmount: 100_000_000, giftTaxBase: 50_000_000, computedTax: 5_000_000, giftTaxPaid: 0 }];
+    const merged = special([fund(1_000_000_000), corp()], { priorGiftsWithin10Years: prior("father") } as Partial<GiftTaxInput>);
+    expect(warnings(merged)).toHaveLength(1);
+    const separate = special([fund(1_000_000_000), corp()], { priorGiftsWithin10Years: prior("spouse") } as Partial<GiftTaxInput>);
+    expect(separate.finalTax).toBe(233_330_000);
+  });
+});

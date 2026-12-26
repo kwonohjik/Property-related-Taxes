@@ -21,6 +21,8 @@
  * ㉯ = ㉠ − ㉡ 의 ㉠는 증여재산공제에 의존한다. 마법사에서 공제가 달라지면 이관된 ㉯는 낡은 값이다.
  * ⇒ 산출 근거(`basis`)를 함께 실어 **사본과 원본이 어긋나면 적용하지 않는다**.
  */
+import { GIFT } from "./legal-codes";
+import type { CalculationStep } from "./types/inheritance-gift.types";
 import type { EstateItem } from "./types/inheritance-gift.types";
 
 /** 증여의제 화면이 이관하는 §45의5② 한도 + 그 산출 근거 스냅샷 */
@@ -91,4 +93,51 @@ export function resolveDeemedGiftTaxCap(args: {
   if (args.aggregatedGiftValue !== cap.basis.deemedGiftValue) return skip("value_changed");
   if (args.totalDeduction !== cap.basis.giftDeduction) return skip("deduction_changed");
   return { status: "applies", limitAmount };
+}
+
+export interface DeemedGiftTaxCapApplied {
+  /** 한도 후 산출세액·세대생략 할증 (걸리지 않으면 들어온 값 그대로) */
+  computedTax: number;
+  surcharge: number;
+  binds: boolean;
+  breakdown: CalculationStep[];
+  warnings: string[];
+}
+
+/**
+ * 한도를 판정해 산출세액(§56) + 세대생략 할증(§57) 합계를 자른다 — 메인(`gift-tax.ts`)·특례 2-스트림의 일반분(`gift-tax-two-stream.ts`) 공용.
+ *
+ * 상한이 걸리면 할증분부터 줄인다 — §45의5②은 「증여세액」 총액의 상한이고 내부 구성비는 정하지 않는다.
+ * 이 조건에서는 합산한 사전증여가 없어 §58 안분(⑮)이 돌지 않으므로 분해 방식이 결정세액을 바꾸지 않는다
+ * (§69 공제 base는 합계 기준 — anchor가 고정한다).
+ */
+export function applyDeemedGiftTaxCap(
+  args: Parameters<typeof resolveDeemedGiftTaxCap>[0] & { computedTax: number; surcharge: number },
+): DeemedGiftTaxCapApplied {
+  const decision = resolveDeemedGiftTaxCap(args);
+  const raw = args.computedTax + args.surcharge;
+  if (decision.status !== "applies" || raw <= decision.limitAmount) {
+    return {
+      computedTax: args.computedTax,
+      surcharge: args.surcharge,
+      binds: false,
+      breakdown: [],
+      warnings: decision.status === "skipped" ? [deemedGiftTaxCapWarning(decision.reason)] : [],
+    };
+  }
+  const computedTax = Math.min(args.computedTax, decision.limitAmount);
+  return {
+    computedTax,
+    surcharge: decision.limitAmount - computedTax,
+    binds: true,
+    breakdown: [
+      {
+        label: "§45의5② 특정법인 증여세 한도 — 초과액 제외",
+        amount: -(raw - decision.limitAmount),
+        lawRef: GIFT.SPECIFIC_CORP_LIMIT,
+        note: `직접증여 가정 증여세 − 법인세 상당액 = ${decision.limitAmount.toLocaleString("ko-KR")}`,
+      },
+    ],
+    warnings: [],
+  };
 }
