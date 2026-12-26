@@ -20,6 +20,11 @@ import {
 import type { FormState, FormSet } from "./shared";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { presumedForProfitAllocationIssues } from "@/lib/calc/inheritance-validate-items";
+import { releaseForProfitPresumedAllocations } from "@/lib/calc/inheritance-validate-items";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { Button } from "@/components/ui/button";
+import { INH } from "@/lib/tax-engine/legal-codes";
 
 /** 섹션 헤더 우측 "+ 추가" 버튼 — 상속인 추가 버튼(HeirComposition)과 동형 스타일 */
 function SectionAddButton({
@@ -61,10 +66,22 @@ export function Step1({ form, set }: { form: FormState; set: FormSet }) {
     [form.presumedItems, form.deathDate],
   );
 
+  // 옛 이력의 영리법인 배분 — 배분 칸 후보에 영리법인이 없어 여기서 지운다 (⑧·⑫와 같은 술어, N-20)
+  const hasCorporateAllocation =
+    presumedForProfitAllocationIssues({
+      presumedItems: form.presumedItems,
+      heirs: form.heirs,
+      deathDate: form.deathDate || undefined,
+    }).length > 0;
+
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        상속재산을 모두 입력하세요. 주식은 아래 별도 섹션에 입력합니다. 남은 재산이 없으면 아래 추정상속재산만 입력해도 계산합니다.
+        {/* 비거주자의 상속세 과세대상은 국내에 있는 상속재산(상증법 §3 2호) */}
+        {form.decedentType === "non_resident"
+          ? `국내에 있는 상속재산만 입력하세요(${INH.TAXABLE_OBJECT} 2호).`
+          : "상속재산을 모두 입력하세요."}{" "}
+        주식은 아래 별도 섹션에 입력합니다. 남은 재산이 없으면 아래 추정상속재산만 입력해도 계산합니다.
       </p>
 
       <CollapsibleEstateGroup
@@ -134,6 +151,25 @@ export function Step1({ form, set }: { form: FormState; set: FormSet }) {
           onAddPanelOpenChange={setStockAddOpen}
         />
       </CollapsibleEstateGroup>
+
+      {hasCorporateAllocation && (
+        <div data-testid="presumed-corporate-allocation-notice">
+          <ToneCard tone="rose">
+            <p className="text-xs">
+              추정상속재산에 영리법인 배분이 남아 있습니다. 영리법인에는 배분할 수 없습니다. 해제하면 그 항목의 배분을 모두 지우고
+              상속인의 법정상속분으로 나눕니다.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => set({ presumedItems: releaseForProfitPresumedAllocations(form.presumedItems, form.heirs) })}
+            >
+              영리법인 배분 해제
+            </Button>
+          </ToneCard>
+        </div>
+      )}
 
       <CollapsibleEstateGroup
         groupKey="presumed"

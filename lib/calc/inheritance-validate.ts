@@ -103,6 +103,7 @@ import {
   validateHeirReferences,
   validateCollateralDebtOptIn,
 } from "./inheritance-validate-items";
+import { presumedForProfitAllocationIssues } from "./inheritance-validate-items";
 export {
   validateFamilyBusinessEstateItem,
   validateFamilyBusinessDates,
@@ -232,7 +233,7 @@ export function validateInheritanceTaxInput(
   }
 
   // 비과세·불산입 입력 검증 (면적 §8③ + 특수관계법인 주식 §16② + 협의분할) — 단일 집계
-  const exemptionErr = validateAllExemptionInputs(input.exemptions);
+  const exemptionErr = validateAllExemptionInputs(input.exemptions, input);
   if (exemptionErr) return exemptionErr;
 
   // §63④ 예금 auto 모드 pre-inject (H-1 패턴): 협의분할 합계 검증에 정확한 평가액 반영
@@ -362,6 +363,9 @@ export function validateInheritanceTaxInput(
   // 상속인·수유자가 아닌 사람에게 배분 — ⑫·단계 진행과 같은 술어. 상속인 id·대습 입력 검사 뒤에 본다
   const nonPayerErr = nonPayerAllocationIssues(input)[0];
   if (nonPayerErr) return nonPayerErr.message;
+  // 추정상속재산의 영리법인 배분 — ⑫와 같은 술어 (N-20)
+  const corpPresumedErr = presumedForProfitAllocationIssues(input)[0];
+  if (corpPresumedErr) return corpPresumedErr.message;
 
   // §30 단기재상속 교차검증 — 자동 안분 fallback 금지 (feedback_no_silent_apportion_fallback)
   // ⑫와 같은 leaf(`shortTermReinheritIssue`). ⑧ 체크리스트 "shortTermReinherit" 비활성 시

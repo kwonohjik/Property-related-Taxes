@@ -76,6 +76,8 @@ export interface HeirAllocationParams {
     deferredTax: number;
     itemIds: string[];
     surchargeShares?: { heirId: string; share: number }[];
+    /** 출연 재산과 겹쳐 유예 대상에서 뺀 상속인별 금액 */
+    deductedByHeir?: Map<string, number>;
   };
   /**
    * §28① 단서 후단 — 상속세 과세가액 5억원 이하(2016.1.1. 이후 개시분)라 증여세액공제를 하지 않는다
