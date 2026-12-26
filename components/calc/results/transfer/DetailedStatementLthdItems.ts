@@ -389,13 +389,16 @@ export function setLongTermDeductionItems(
         formula: `${origExempt ? "" : `${origSpecial ? `당초 주택분 보유분 ${amt(ol.holding + ob.holding)}` : origTerm((t) => `보유 ${pct(t.holdingRate)}`, (t) => t.holding)} + `}${changedHold} → ${amt(hSplit.holdingAmount)}`,
         legalBasis: chgBasis,
       });
+      const origResidence = origSpecial
+        ? `당초 주택분 거주분 ${amt(ol.residence + ob.residence)}` // SR1225-136(결정 15)
+        : origTerm((t) => `거주 ${pct(t.residenceRate)}`, (t) => t.residence);
       items.set("ltHousingResidence", {
         label: " · 주택 거주 기간분",
         value: hSplit.residenceAmount,
         formula: origExempt
           ? `0 (당초 주택분 비과세 · 바꾼 부분은 ${changedNoResidence} — 거주기간 공제 없음)`
           : hT2
-            ? `${origSpecial ? `당초 주택분 거주분 ${amt(ol.residence + ob.residence)}` : origTerm((t) => `거주 ${pct(t.residenceRate)}`, (t) => t.residence)}(거주 ${hResYears}년 · 바꾼 부분은 ${changedNoResidence} — 거주기간 공제 없음)`
+            ? `${origResidence}(거주 ${hResYears}년 · 바꾼 부분은 ${changedNoResidence} — 거주기간 공제 없음)`
             : "0 (표1 — 거주기간 공제 대상 아님)",
         legalBasis: chgBasis,
       });
