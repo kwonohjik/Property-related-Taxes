@@ -29,6 +29,9 @@ import {
 import { buildInheritedAcquisitionPayload } from "./transfer-tax-api-inheritance";
 import { sendsFamilyBusinessInheritance } from "./transfer-fb-gate";
 import { resolveAcqAreaForStdPrice } from "./transfer-tax-api-helpers";
+import { bgHouseSplitTransferStd } from "./bg-house-split";
+import { calcLandStdPriceAtAcq } from "./transfer-tax-split-acq-mode";
+import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { deriveLegacyPartAcqMode, isSeparateAcquisition } from "./transfer-tax-split-acq-mode";
 import { effectivePartAcqMode } from "./transfer-tax-split-acq-mode";
 import { effectiveLandAcquisitionCause } from "./transfer-land-part-cause";
@@ -122,6 +125,48 @@ function factsOf(asset: AssetForm, excessAreaM2: number, isNonPrimary: boolean, 
  */
 export function housingExcessNeedsLandSplit(asset: AssetForm, transferDate: string | undefined, isNonPrimary = false): boolean {
   return housingExcessNeedsStdInputs(factsOf(asset, housingExcessAreaOfAsset(asset, transferDate), isNonPrimary, transferDate));
+}
+
+/**
+ * 부담부증여 × 토지·건물 **같은 날** 매매 취득 주택의 배율 초과분 분리 입력이 필요한가 — ⑤ 카드 · ⑧ 필수 · ④ 기준시가 나눔이 함께 읽는다.
+ * 매매 양도 술어(`housingExcessNeedsLandSplit`)와 따로 둔 이유: 부담부증여는 분리 축 페이로드를 받지 않고(⑫) `burdenedGiftInfo`의 토지·건물 기준시가 칸으로 나눈다.
+ * 범위는 엔진 `bgSameDayExcessSplitApplies`와 같다 — 취득일이 다르면 파트 입력 경로(`bgHouseSplitMode`)가 맡는다.
+ */
+export function housingExcessNeedsBgStdSplit(asset: AssetForm, transferDate: string | undefined, isNonPrimary = false): boolean {
+  if (asset.transferType !== "burdened_gift" || asset.acquisitionCause !== "purchase") return false;
+  if (!asset.acquisitionDate || isBeforeHousePriceFirstDisclosure(asset.acquisitionDate)) return false;
+  return housingExcessSplitApplies({
+    ...factsOf(asset, housingExcessAreaOfAsset(asset, transferDate), isNonPrimary, transferDate),
+    isBurdenedGift: false,
+    usesPhd: false,
+    isSec164_9Conversion: false,
+    extensionAddedAreaM2: 0,
+  });
+}
+
+/** ④ — 개별주택가격(부수토지 포함)을 가목 : 나목 비율로 나눈 토지분·건물분 기준시가(취득시·양도시). 입력이 모자라면 빈 객체(⑧이 막는다). */
+export function bgExcessSameDayStdPatch(
+  asset: AssetForm,
+  transferDate: string | undefined,
+): {
+  landStdPriceAtTransfer?: number;
+  buildingStdPriceAtTransfer?: number;
+  landStdPriceAtAcquisition?: number;
+  buildingStdPriceAtAcquisition?: number;
+} {
+  if (!housingExcessNeedsBgStdSplit(asset, transferDate)) return {};
+  const transfer = bgHouseSplitTransferStd(asset);
+  const total = parseAmount(asset.standardPriceAtAcq) || 0;
+  const ga = calcLandStdPriceAtAcq(parseAmount(asset.standardPricePerSqmAtAcq) || 0, resolveAcqAreaForStdPrice(asset) ?? 0) ?? 0;
+  const na = parseAmount(asset.buildingStandardPriceAtAcq ?? "") || 0;
+  if (!transfer || total <= 0 || ga <= 0 || na <= 0) return {};
+  const land = safeMultiplyThenDivide(total, ga, ga + na);
+  return {
+    landStdPriceAtTransfer: transfer.land,
+    buildingStdPriceAtTransfer: transfer.building,
+    landStdPriceAtAcquisition: land,
+    buildingStdPriceAtAcquisition: total - land,
+  };
 }
 
 /**

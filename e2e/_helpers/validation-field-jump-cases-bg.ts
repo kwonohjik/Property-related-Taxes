@@ -82,6 +82,12 @@ export const BG_FIELD_JUMP_CASES: FieldJumpCase[] = [
     message: /^자산: 부담부증여 시가 모드 — 증여한 건물분의 양도시 시가 평가액을 입력하세요/,
     form: ownerBldg({ bgValuationMode: "sangjeungbeop_market", bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "100000000", bgMarketValueOwnedPart: "" }),
   },
+  // 부담부증여 × 같은 날 취득 × 배율 초과 — 토지·건물로 나눌 기준시가를 배율 초과 분리 카드에서 받는다.
+  {
+    name: "bg: 배율 초과 분리 취득시 공시지가", field: "standardPricePerSqmAtAcq", step: 0, assetIndex: A,
+    message: /^자산: 토지 면적이 건물 정착면적의 지역별 배율 한도를 .*취득 당시 ㎡당 개별공시지가/,
+    form: bg({ acquisitionArea: "1000", transferArea: "1000", buildingFootprintArea: "55", appurtenantLandZone: "non_urban" }),
+  },
   { name: "bg: 평가 유형", field: "bgValuationMode", step: 0, assetIndex: A, message: /^자산: 부담부증여 평가 유형/, form: bg({ bgValuationMode: "" }) },
   { name: "bg: 인수 채무액", field: "bgLendingDepositTotal", step: 0, assetIndex: A, message: /^자산: 부담부증여 인수 채무액\(임대보증금 \+ 담보차입금\)을 입력하세요\.$/, form: bg({ bgLendingDepositTotal: "" }) },
   {

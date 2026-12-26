@@ -101,6 +101,21 @@ export function assertBgSplitInputs(info: NonNullable<TransferTaxInput["burdened
   );
 }
 
+/** 같은 날 취득 주택의 배율 초과분 분리 — 취득시·양도시의 토지분·건물분 기준시가 4칸이 모두 있어야 한다(자동 안분 근거 없음). */
+export function assertBgExcessStdInputs(info: NonNullable<TransferTaxInput["burdenedGiftInfo"]>): void {
+  if (
+    info.landStdPriceAtTransfer > 0 && info.buildingStdPriceAtTransfer > 0 &&
+    info.landStdPriceAtAcquisition > 0 && info.buildingStdPriceAtAcquisition > 0
+  )
+    return;
+  throw new TaxCalculationError(
+    TaxErrorCode.INVALID_INPUT,
+    "[burdened_gift] 토지 면적이 건물 정착면적의 지역별 배율 한도를 넘는데 토지·건물 가액을 구분할 기준시가가 없습니다 — 취득 당시와 양도 당시의 개별주택가격을 토지분(개별공시지가 × 면적)과 " +
+      "건물분(국세청 기준시가) 비율로 나눈 4개 값이 필요합니다 (「소득세법」 §89①3호·§104의3①5호, 시행령 §166⑥).",
+    { field: "burdenedGiftInfo.landStdPriceAtTransfer" },
+  );
+}
+
 /** 분리 계산 결과 — 파트 값은 그대로, 보유연수는 파트 취득일(토지 = `landAcquisitionDate` · 건물 = `acquisitionDate`)부터. 소유자 분리면 `selfOwns`를 그대로 돌려준다(계획서 `bg-owner-split-159.plan.md` §5). */
 export function bgSplitGainResult(input: TransferTaxInput): SplitGainResult {
   const parts = input.burdenedGiftSplitParts!;

@@ -281,6 +281,22 @@ export function housingExcessSplitAppliesToInput(input: EngineFacts): boolean {
   });
 }
 
+/**
+ * 부담부증여 × 토지·건물 같은 날 매매 취득 주택의 배율 초과분을 나누는 입력인가(취득일 다름은 §159 파트 입력이 따로 맡는다).
+ * 호출부는 `burdenedGiftInfo`의 토지·건물 기준시가 4칸으로 파트를 만든다 — 클라이언트 술어는 `housingExcessNeedsBgStdSplit`.
+ */
+export function bgSameDayExcessSplitApplies(input: EngineFacts): boolean {
+  if (input.transferType !== "burdened_gift" || (input.acquisitionCause ?? "purchase") !== "purchase") return false;
+  if (isBeforeHousePriceFirstDisclosure(input.acquisitionDate)) return false;
+  return housingExcessSplitAppliesToInput({
+    ...input,
+    transferType: undefined,
+    useEstimatedAcquisition: false,
+    preHousingDisclosure: undefined,
+    houseFootprintExtension: undefined,
+  });
+}
+
 /** 분리 경로 중 취득시 기준시가 5칸을 받는 경로인가 — 엔진 어댑터(`housingExcessNeedsStdInputs`의 입력 어댑터). */
 export function housingExcessNeedsStdInputsOfInput(input: EngineFacts): boolean {
   return housingExcessSplitAppliesToInput(input) && !phdSplitPathTaken(input);
