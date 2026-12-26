@@ -201,12 +201,34 @@ describe("한도를 적용하지 않는 경우 — 조용히 버리지 않고 �
     expect(warned(r)).toBe(true);
   });
 
+  const prior = (over: Record<string, unknown> = {}) => ({
+    giftDate: "2020-01-01", donor: "father", isHeir: true, giftAmount: 100_000_000, giftTaxBase: 50_000_000, computedTax: 5_000_000, giftTaxPaid: 0, ...over,
+  });
+  const father = (priors: unknown[]) => calcGiftTax({ ...wizard([capItem()], priors), donor: "father" } as GiftTaxInput);
+
   it("[L-12] 사전증여 합산이 있으면 적용하지 않는다", () => {
-    const r = calcGiftTax(
-      wizard([capItem()], [{ giftDate: "2020-01-01", amount: 100_000_000, donorRelation: "lineal_ascendant_adult" }]),
-    );
+    const r = father([prior()]);
+    expect(r.aggregatedGiftValue).toBe(1_549_000_000);
     expect(warned(r)).toBe(true);
-    expect(r.computedTax).toBeGreaterThan(189_000_000);
+    expect(r.computedTax).toBe(439_600_000);
+  });
+
+  // 종전에는 합산 여부와 무관하게 입력한 행이 있기만 하면 한도를 빼 결정세액이 387,612,000원이 됐다
+  it.each([
+    ["다른 증여자", { donor: "spouse" }],
+    ["10년 경과", { giftDate: "2015-01-01" }],
+    ["합계 1천만원 미만", { giftAmount: 9_000_000, giftTaxBase: 0, computedTax: 0 }],
+    ["증여일 전에 사망한 증여자", { donorDeceasedDate: "2024-01-01" }],
+    ["창업자금 특례", { specialTreatmentType: "startup", priorSpecialTaxPaid: 0 }],
+  ])("[L-12b] 합산하지 않는 앞 증여(%s)만 있으면 산출세액 전부가 §45의5① 이익분이라 한도를 적용한다", (_, over) => {
+    const r = father([prior(over)]);
+    expect(r.aggregatedGiftValue).toBe(1_449_000_000);
+    expect([r.computedTax, r.finalTax]).toEqual([189_000_000, 183_330_000]);
+    expect(warned(r)).toBe(false);
+  });
+
+  it("[L-12c] 합산하는 행과 합산하지 않는 행이 섞이면 적용하지 않는다", () => {
+    expect(warned(father([prior({ donor: "spouse" }), prior()]))).toBe(true);
   });
 
   it("[L-13] 마법사에서 공제가 달라지면 적용하지 않는다 — ㉠가 공제에 의존한다", () => {

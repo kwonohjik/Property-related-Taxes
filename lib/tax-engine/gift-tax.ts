@@ -375,7 +375,7 @@ export function calcGiftTax(
   // ─────────────────────────────────────────────
   const capDecision = resolveDeemedGiftTaxCap({
     items: input.giftItems,
-    priorGiftCount: input.priorGiftsWithin10Years?.length ?? 0,
+    aggregatedPriorGiftCount: priorAggregation.matchedPriorGifts.length,
     aggregatedGiftValue,
     totalDeduction,
   });
@@ -383,7 +383,7 @@ export function calcGiftTax(
   const capBinds =
     capDecision.status === "applies" && rawComputedTaxWithSurcharge > capDecision.limitAmount;
   // 상한이 걸리면 할증분부터 줄인다 — §45의5②은 「증여세액」 총액의 상한이고 내부 구성비는
-  // 정하지 않는다. 이 조건에서는 사전증여가 없어 §58 안분(⑮)이 돌지 않으므로 분해 방식이
+  // 정하지 않는다. 이 조건에서는 합산한 사전증여가 없어 §58 안분(⑮)이 돌지 않으므로 분해 방식이
   // 결정세액을 바꾸지 않는다(§69 공제 base는 합계 기준 — anchor가 고정한다).
   const cappedComputedTax = capBinds
     ? Math.min(computedTax, capDecision.limitAmount)
