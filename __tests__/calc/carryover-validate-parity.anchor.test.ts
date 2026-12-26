@@ -242,8 +242,12 @@ describe("H-6 일반건물 이월과세 환산 방식 — 술어", () => {
     expect(carryoverEstimationModeSupported("general_building", "phd")).toBe(false);
     expect(carryoverEstimationModeSupported("general_building", "apd")).toBe(false);
     expect(carryoverEstimationModeSupported("general_building", null)).toBe(true);
-    for (const kind of ["housing", "building", "land"] as const)
-      for (const m of ["general", "phd", "apd"] as const) expect(carryoverEstimationModeSupported(kind, m)).toBe(true);
+    for (const m of ["general", "phd", "apd"] as const) expect(carryoverEstimationModeSupported("housing", m)).toBe(true);
+    // 토지·상업용 건물·「건물(토지 제외)」은 general만 — 계획서 carryover-land-fields-g1-g2 Q-1 b
+    for (const kind of ["land", "commercial_building", "building"] as const) {
+      expect(carryoverEstimationModeSupported(kind, "general")).toBe(true);
+      for (const m of ["phd", "apd"] as const) expect(carryoverEstimationModeSupported(kind, m)).toBe(false);
+    }
   });
 
   it("④ carryoverPhdMode: 일반건물의 phd 잔재는 PHD 전송을 켜지 않는다 · 주택은 종전대로", () => {
