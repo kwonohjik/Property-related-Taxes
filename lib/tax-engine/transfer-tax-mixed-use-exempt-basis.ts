@@ -20,6 +20,8 @@ export function mixedUseExemptBasis(args: {
   mergeFacts: Parameters<typeof mergeDeemingLabel>[1];
   /** §155⑳ 장기임대주택 보유자 거주주택 의제. */
   rentalResidenceDeemed: boolean;
+  /** D3 — §155① 의제가 §155⑦ 농어촌주택을 뺀 3주택으로 섰다(단건 E-3 근거 「§155⑦ … 농어촌주택 제외」와 같은 뜻). */
+  ruralOverlap?: boolean;
   /** §155⑥1호·⑦·⑧ 의제가 주택 수 축을 연 경우의 근거 조문(그 밖에는 undefined). */
   special155Basis: string | undefined;
   /** 결론을 가른 §154① 단서(`decisiveProvisoException`). */
@@ -28,7 +30,7 @@ export function mixedUseExemptBasis(args: {
   const { deemedOneHouseBy155: d } = args;
   const base =
     d === "temporary_two_house"
-      ? `일시적 2주택 (${shortArticle(TRANSFER.TEMPORARY_TWO_HOUSE)}①)`
+      ? `일시적 2주택 (${shortArticle(TRANSFER.TEMPORARY_TWO_HOUSE)}①)${args.ruralOverlap ? ` · 농어촌주택 제외 (${shortArticle(TRANSFER.TEMPORARY_TWO_HOUSE)}⑦)` : ""}`
       : d === "marriage_merge" || d === "parental_care_merge" || d === "marriage_merge_overlap" || d === "parental_care_merge_overlap" || d === "double_merge"
         ? mergeDeemingLabel(d, args.mergeFacts)
         : args.rentalResidenceDeemed
