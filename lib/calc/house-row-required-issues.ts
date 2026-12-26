@@ -9,6 +9,7 @@
  * 메시지에는 **행 라벨을 붙이지 않는다**. 호출부가 「보유 주택 N: 」을 붙인다.
  * `field`는 비어 있는 칸의 이름이다(판정 ⑧의 오류 `field`로 쓴다).
  */
+import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { unavoidableOutsideCapitalStatusIssue } from "./two-house-exclusion-status";
 import { dayCareUsageStatusIssue } from "./daycare-usage-status";
@@ -185,11 +186,22 @@ export function houseUnavoidableOutsideCapitalIssue(
     | "unavoidableOutsideCapitalResolvedDate"
     | "unavoidableOutsideCapitalUnresolved"
     | "acquisitionDate"
+    | "regionCode"
   >,
   transferDate: string | undefined,
 ): HouseRowIssue | null {
   if (!h.oneHouseUnavoidableOutsideCapital) return null;
   if (uocRowAcquiredAfterTransfer(h, transferDate)) return null;
+  const inCapital = isCapitalAreaByRegionCode(h.regionCode || undefined);
+  if (inCapital !== false) {
+    return {
+      field: "addressRoad",
+      message:
+        inCapital === true
+          ? "§155⑧은 수도권 밖 주택에만 적용됩니다 — 주소를 확인하거나 이 표시를 해제하세요."
+          : "§155⑧ 「수도권 밖」 요건을 확인하려면 이 주택의 주소를 검색해 입력하세요.",
+    };
+  }
   const issue = unavoidableOutsideCapitalStatusIssue({
     resolvedDate: h.unavoidableOutsideCapitalResolvedDate,
     unresolved: h.unavoidableOutsideCapitalUnresolved,

@@ -1027,6 +1027,8 @@ export interface TransferTaxInput {
      * 다시 쓰지 않는다(조특법 §99의4 등과 한 주택 한 번만 반영 · NH-12). 직접 API·레거시 기록은 비어 있고, 그때는 대조하지 않는다.
      */
     houseId?: string;
+    /** 선언 행의 법정동코드 — 「수도권 밖」 요건(영 §155⑧). 없거나 수도권이면 특례 불성립(「모름」은 혜택 불성립) */
+    regionCode?: string;
     /** 부득이한 사유가 해소된 날 — `unresolvedAtTransfer`와 택일. 해소일이 있으면 3년 기한(2012.2.2. 전 해소분은 기한 없음) */
     resolvedDate?: Date;
     /**

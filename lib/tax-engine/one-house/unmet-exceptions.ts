@@ -4,6 +4,7 @@
  * `pending.ts`(800줄 hard cap)에서 순수 이동했다(2026-09-29 — 판정 기준일·요건 검토 작업의 선행 분리).
  * 동작 변경 없음. 기존 import 경로(`./one-house/pending`)는 `pending.ts`의 재수출로 보존한다.
  */
+import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import {
   MARRIAGE_BOTH_SIDES_MULTI_HOUSE_BASIS,
   marriageRentalSidesOf,
@@ -533,6 +534,14 @@ function collectUnavoidableUnmet(
   }
   pushInheritedBothPoolsCapReason(reasons, input, "수도권 밖 부득이한 사유 주택 특례(§155⑧)");
   pushBaseRequirementReason(reasons, input, oneHouseRules.one_house_exemption);
+  const inCapital = isCapitalAreaByRegionCode(u.regionCode);
+  if (inCapital !== false) {
+    reasons.push(
+      inCapital === true
+        ? "표시한 주택이 수도권(서울·인천·경기)에 있어 「수도권 밖」 요건을 충족하지 않습니다."
+        : "표시한 주택의 소재지가 없어 「수도권 밖」 요건을 확인할 수 없어 적용하지 않았습니다 — 그 주택의 주소를 검색해 입력하세요.",
+    );
+  }
   // 해소일도 「양도일 현재 미해소」도 고르지 않은 빈 값은 「모름」이다 — 혜택 불성립 + 확인 필요(#31 · 직접 호출 방어, ⑧·⑫가 먼저 막는다).
   if (!u.resolvedDate && u.unresolvedAtTransfer !== true) {
     reasons.push(

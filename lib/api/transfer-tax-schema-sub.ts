@@ -46,6 +46,8 @@ export const unavoidableOutsideCapitalHouseSchema = z.object({
   unresolvedAtTransfer: z.literal(true).optional(),
   /** 선언한 명부 행 id — 그 행이 이미 주택 수에서 빠졌으면 특례 상대방으로 쓰지 않는다(NH-12). 누락하면 침묵 strip. */
   houseId: z.string().optional(),
+  /** 선언 행의 법정동코드 — 「수도권 밖」 판정. 없으면 특례 불성립(누락하면 침묵 strip) */
+  regionCode: z.string().optional(),
 }).superRefine((u, ctx) => {
   // 해소일 ↔ 「양도일 현재 미해소」 택일 — 둘 다 없으면 「모름」이 엔진에서 불성립으로 조용히 바뀐다. ⑧ `unavoidableOutsideCapitalStatusIssue`의 거울.
   const issue = unavoidableOutsideCapitalStatusIssue({ resolvedDate: u.resolvedDate, unresolved: u.unresolvedAtTransfer === true })
