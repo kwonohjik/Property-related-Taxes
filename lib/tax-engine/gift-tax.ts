@@ -602,6 +602,13 @@ export function calcGiftTax(
     taxes: Object.keys(penaltyTaxes).length > 0 ? penaltyTaxes : { ordinary: finalTax },
     combinedFinalTax,
     input,
+    ordinaryEraTaxes: {
+      computedTax: cappedComputedTax,
+      surcharge: cappedSurcharge,
+      priorGiftTaxCredit: creditResult.giftTaxCredit,
+      taxBase,
+      reportedTaxBase: input.creditInput.reportedTaxBase,
+    },
   });
   allWarnings.push(...penalty.notices);
 
