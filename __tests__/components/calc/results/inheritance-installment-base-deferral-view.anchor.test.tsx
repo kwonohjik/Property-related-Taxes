@@ -238,7 +238,7 @@ describe("연부연납 ON — 일정표 대상 = 납부세액(결정세액 − �
     expect(screen.getByTestId("installment-deferral-ineligible").textContent).toContain("2천만원 이하라 연부연납 대상이 아닙니다");
   });
 
-  it("짝: 징수유예 없는 2천만원 이하는 종전처럼 아무 것도 그리지 않는다", () => {
+  it("짝: 징수유예 없는 2천만원 이하도 신청 ON이면 사유를 적는다(N-72) — 징수유예 고지는 없음", () => {
     const small = [land("g", 600_000_000)];
     const r = run(small);
     expect(r.finalTax).toBeLessThanOrEqual(20_000_000);
@@ -248,7 +248,8 @@ describe("연부연납 ON — 일정표 대상 = 납부세액(결정세액 − �
         installmentEnabled installmentYears="10"
       />,
     );
-    expect(screen.queryByTestId("installment-deferral-ineligible")).toBeNull();
+    expect(screen.getByTestId("installment-deferral-ineligible").textContent).toContain("2천만원 이하라 연부연납 대상이 아닙니다");
+    expect(screen.queryByTestId("installment-deferral-notice")).toBeNull();
   });
 });
 
@@ -274,7 +275,7 @@ describe("신고불성실가산세 기준 징수유예 차감 — 확인 필요 
 });
 
 // ── RO2612 별건 4(2026-12-09): 연부연납 부적격 사유 카드도 인쇄 선택 목록에 등록 ─────────────────────────
-// 등록 술어 = InstallmentScheduleCard 렌더 술어(inheritanceInstallmentCardShown) — 적격이거나, 신청 ON이고 징수유예가 있음.
+// 등록 술어 = InstallmentScheduleCard 렌더 술어(inheritanceInstallmentCardShown) — 적격이거나 신청 ON(N-72).
 const derivedOn = (r: InheritanceTaxResult, items: EstateItem[]) => ({ ...derivedArgs(r, items), installmentEnabled: true });
 
 describe("연부연납 ON — installment-guide 등록 = 카드가 그려질 때", () => {
@@ -290,13 +291,13 @@ describe("연부연납 ON — installment-guide 등록 = 카드가 그려질 때
     expect(result.current.availablePrintIds.has("installment-guide")).toBe(true);
   });
 
-  it("짝: 징수유예 없는 2천만원 이하 + ON은 카드가 없으므로 미등록", () => {
+  it("짝: 징수유예 없는 2천만원 이하 + ON도 사유 카드가 있으므로 등록(N-72)", () => {
     const small = [land("g", 600_000_000)];
     const r = run(small);
     expect(r.finalTax).toBeLessThanOrEqual(20_000_000);
     expect(r.culturalHeritageDeferredTax ?? 0).toBe(0);
     const { result } = renderHook(() => useInheritanceResultDerived(derivedOn(r, small)));
-    expect(result.current.availablePrintIds.has("installment-guide")).toBe(false);
+    expect(result.current.availablePrintIds.has("installment-guide")).toBe(true);
   });
 
   it("결과뷰 배선: A + ON이면 패널에 「연부연납 안내」가 있고 「전체 선택」 뒤 부적격 사유 카드가 인쇄된다", () => {

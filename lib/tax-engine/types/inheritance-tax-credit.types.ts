@@ -165,6 +165,11 @@ export interface TaxCreditResult {
   giftTaxCredit: number;        // §28
   foreignTaxCredit: number;     // §29 or §59
   shortTermReinheritCredit: number; // §30 (상속만)
+  /**
+   * 상속인별 배부에 쓰는 §30 금액 — 영리법인 사전증여분 §28 공제를 상한에서 빼기 전 값. shortTermReinheritCredit과
+   * 다를 때만 있다(납부의무자 ⑬에는 영리법인 몫이 없어, 줄인 금액으로 나누면 ⑮ 합계가 결정세액과 어긋난다).
+   */
+  shortTermReinheritAllocationCredit?: number;
   filingCredit: number;         // §69
   specialTreatmentCredit: number;   // 조특법 §30의5·§30의6
   /**
@@ -253,13 +258,16 @@ export interface TaxCreditResult {
     /** Σ per-asset.credit (§30③ 한도 적용 전) */
     creditAmount: number;
     /**
+     * 상한이 영리법인 사전증여분 증여세액공제(§28)만큼 줄어든 경우 그 금액 — 상한 = 산출세액(할증 제외) − 증여세액공제
+     * − 이 금액 − 외국납부세액공제. 그 밖에는 없다(아래 limit의 산식).
+     */
+    corporatePriorGiftCredit?: number;
+    /**
      * 실제로 쓴 상한 = 상속세 산출세액(§26, 세대생략 할증 제외) − 증여세액공제(§28·조특 특례) − 외국납부세액공제(§29), 0 하한.
      * 이 기준 전에 저장된 이력은 할증 포함 잔액이다(그때는 computedTax 없음).
      */
     limit: number;
     /** 상한 계산에 쓴 상속세 산출세액(§26) — 있으면 할증 제외 기준으로 계산한 결과다(옛 이력 구분용 echo). */
     computedTax?: number;
-    /** 상한에서 뺀 영리법인 사전증여의 §28 공제 — 있을 때만 (옛 이력은 빼지 않고 계산했다) */
-    corporateGiftCredit?: number;
   };
 }

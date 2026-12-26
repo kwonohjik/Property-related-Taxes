@@ -104,7 +104,8 @@ test("BP4-1: 부동산·채무 명세가 부표 4에 실리고 (갑)·(을)이 �
     const { width, height } = pg.getViewport({ scale: 1 });
     const items = (await pg.getTextContent()).items.flatMap((it) => ("str" in it && it.str.trim() ? [it] : []));
     const text = items.map((it) => it.str).join("");
-    if (!/사용처소명명세서|신고인 제출서류/.test(text) || !/부표 4\(|신고인 제출서류/.test(text)) continue;
+    // 부표 4(갑)(을) 쪽만 — 「신고인 제출서류」는 별지 제9호서식 앞면에도 있어 쪽을 고르는 글자로 쓰지 않는다
+    if (!/부표 4\(/.test(text)) continue;
     expect(width, `${i}쪽이 가로가 아니다`).toBeGreaterThan(height);
     expect(items.filter((it) => it.transform[4] + it.width > width + 1).map((it) => it.str)).toEqual([]);
     sheets.push(text);

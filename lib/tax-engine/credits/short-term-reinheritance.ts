@@ -351,16 +351,18 @@ export interface LimitedShortTermReinheritInput {
   computedTax: number;
   /** 먼저 공제한 증여세액공제(§28) + 조특 §30의5⑩·§30의6 특례 증여세액 */
   giftTaxCredit: number;
-  /** 영리법인 사전증여의 §28 증여세액공제 — 결정세액에서 따로 빼지만 §30③의 「제28조에 따라 공제되는 증여세액」이다 */
-  corporateGiftCredit?: number;
   /** 먼저 공제한 외국납부세액공제(§29) */
   foreignTaxCredit: number;
   /** 할증 포함 잔액(산출세액 + 할증 − 선행 공제) — 결정세액 음수 방지 클램프 */
   remainingTax: number;
+  /** 영리법인 사전증여분 증여세액공제(§28) — 요약 잔액(remainingTax)에는 아직 빠지지 않은 금액 */
+  corporatePriorGiftCredit?: number;
 }
 
 export interface LimitedShortTermReinheritResult {
   credit: number;
+  /** 영리법인분을 빼기 전 상한으로 정한 금액 — 상속인별 배부용. credit과 다를 때만 */
+  allocationCredit?: number;
   detail: TaxCreditResult["shortTermReinheritDetail"];
   breakdown: CalculationStep[];
   appliedLaws: string[];
@@ -371,12 +373,15 @@ export interface LimitedShortTermReinheritResult {
  *   상한 = max(0, 상속세 산출세액(§26) − 증여세액공제 − 외국납부세액공제) — §30③은 §69①과 달리 「(제27조에 따라
  *   산출세액에 가산하는 금액을 포함한다)」 괄호가 없어 세대생략 할증을 넣지 않는다(사용자 결정 A 2026-12-09).
  *   2003~2019 개시분은 §30③ 한도 조항이 없지만 §30① 정의어와 서일46014-10996으로 같은 상한(배지는 붙이지 않는다).
+ * 영리법인 사전증여분 증여세액공제도 「제28조에 따라 공제되는 증여세액」(상속증여세과-544 · 재산세제과-470)이라 상한에서
+ *   뺀다 — 안 빼면 공제 합계가 산출세액을 넘고(별지9호 ㉘ > ㉕), 세대생략 할증까지 §30으로 지워진다(세액공제 리뷰 N-10).
  * 상한 때문에 0원이 되어도 사유 표시용 detail을 남긴다.
  */
 export function calcLimitedShortTermReinheritCredit(
   input: LimitedShortTermReinheritInput,
 ): LimitedShortTermReinheritResult {
-  const { creditInput: ci, deathDate, computedTax, giftTaxCredit, corporateGiftCredit = 0, foreignTaxCredit, remainingTax } = input;
+  const { creditInput: ci, deathDate, computedTax, giftTaxCredit, foreignTaxCredit, remainingTax } = input;
+  const corporateCredit = input.corporatePriorGiftCredit ?? 0;
   const band =
     ci.shortTermReinheritPriorDeathDate && deathDate
       ? deriveShortTermReinheritBand(ci.shortTermReinheritPriorDeathDate, deathDate)
@@ -395,15 +400,26 @@ export function calcLimitedShortTermReinheritCredit(
     currentDeathDate: deathDate,
     priorTaxEquivalent: ci.shortTermReinheritPriorTaxEquivalent,
   });
-  // 한도·공제는 0 아래로 가지 않는다
-  const limit = Math.max(0, Math.min(remainingTax, computedTax - giftTaxCredit - corporateGiftCredit - foreignTaxCredit));
+  // remainingTax가 음수(§28② 상속인별 한도 합 > 산출세액)여도 한도·공제는 0 아래로 가지 않는다
+  const beforeCorporate = Math.min(remainingTax, computedTax - giftTaxCredit - foreignTaxCredit);
+  const limit = Math.max(0, beforeCorporate - corporateCredit);
+  const corporateBound = limit < Math.max(0, beforeCorporate);
   const credit = Math.min(r.creditAmount, limit);
+  // 배부표 납부의무자 ⑬에는 영리법인 몫이 없어 영리법인분이 이미 빠져 있다 — 줄인 금액을 넘기면 ⑮가 그만큼 남는다.
+  //   다만 세대생략 할증이 있어 줄인 금액이 결정세액에 남을 때(결정세액 0 구성에서 필요한 만큼보다 더 줄 때)는 실제 공제액을 넘긴다.
+  const zeroTaxLimit = Math.max(0, Math.min(remainingTax - corporateCredit, beforeCorporate));
+  const allocationCredit =
+    credit < Math.min(r.creditAmount, zeroTaxLimit) ? credit : Math.min(r.creditAmount, Math.max(0, beforeCorporate));
   const pre2020 = isShortTermReinheritPre2020Regime(deathDate);
   const breakdown = [...r.breakdown];
   const appliedLaws: string[] = [];
   if (credit < r.creditAmount) {
     breakdown.push({
-      label: `${pre2020 ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} 적용 — 산출세액(세대생략 할증 제외) − 증여세액공제 − 외국납부세액공제`,
+      label: `${pre2020 ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} 적용 — ${
+        corporateBound
+          ? "산출세액(세대생략 할증 제외) − 증여세액공제(영리법인 사전증여분 포함) − 외국납부세액공제"
+          : "산출세액(세대생략 할증 제외) − 증여세액공제 − 외국납부세액공제"
+      }`,
       amount: credit,
       ...(pre2020 ? {} : { lawRef: TAX_CREDIT.SHORT_TERM_REINH_LIMIT }),
       note: `한도 ${limit.toLocaleString("ko-KR")}${pre2020 ? " (2019.12.31. 이전 상속개시분 — §30① 「상속세산출세액에서 공제」·서일46014-10996)" : ""}`,
@@ -422,10 +438,10 @@ export function calcLimitedShortTermReinheritCredit(
           perAsset: r.perAsset,
           pre2020Deduction: r.pre2020Deduction,
           creditAmount: perAssetTotal,
+          ...(corporateBound ? { corporatePriorGiftCredit: corporateCredit } : {}),
           limit,
           computedTax,
-          ...(corporateGiftCredit > 0 ? { corporateGiftCredit } : {}),
         }
       : undefined;
-  return { credit, detail, breakdown, appliedLaws };
+  return { credit, ...(allocationCredit !== credit ? { allocationCredit } : {}), detail, breakdown, appliedLaws };
 }

@@ -233,7 +233,7 @@ function buildSection30Formula(
     } = detail;
     const priorSum = perAsset.reduce((s, p) => s + p.priorValue, 0);
     // 상한에서 뺀 §28 공제 — 영리법인 사전증여분은 결정세액에서 따로 빼는 값이라 echo로 받는다(옛 이력은 없음)
-    const corporateGiftCredit = detail.corporateGiftCredit ?? 0;
+    const corporateGiftCredit = detail.corporatePriorGiftCredit ?? 0;
     const priorGiftCredits = credit.giftTaxCredit + credit.specialTreatmentCredit + corporateGiftCredit;
     return (
       <>

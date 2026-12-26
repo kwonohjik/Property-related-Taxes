@@ -35,6 +35,7 @@ import { DisabledLifeExpectancyField } from "@/components/calc/inheritance/Disab
 import { BirthDateIssueNotice } from "@/components/calc/inheritance/HeirFetusField";
 import { HeirFetusField } from "@/components/calc/inheritance/HeirFetusField";
 import { parseResidentNumber } from "@/lib/calc/resident-number";
+import { isPassportNumber } from "@/lib/calc/resident-number";
 import { withResidentNumberBirthDate } from "@/lib/calc/heir-birth-date";
 import { residentNumberEditPatch } from "@/lib/calc/heir-birth-date";
 
@@ -361,12 +362,14 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           </label>
           <input
             type="text"
-            inputMode="numeric"
             value={heir.residentNumber ?? ""}
             onChange={(e) => setResidentNumber(e.target.value)}
             placeholder="앞 6자리-뒤 7자리"
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+          <p className="text-caption text-muted-foreground">
+            외국인은 외국인등록번호를, 외국인등록번호가 없는 외국인은 여권번호를 적으세요.
+          </p>
           {hasDerivedBirthDate ? (
             <p className="text-caption text-emerald-700 dark:text-emerald-400">
               생년월일 <strong>{parsedRrn!.birthDate}</strong> ·{" "}
@@ -376,8 +379,9 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           ) : (
             heir.residentNumber && (
               <p className="text-caption text-amber-700 dark:text-amber-400">
-                생년월일을 도출할 수 없습니다. 앞 7자리를 확인하거나, 아래에서 생년월일을 직접
-                입력하세요.
+                {isPassportNumber(heir.residentNumber)
+                  ? "여권번호에서는 생년월일·성별을 알 수 없습니다. 아래에서 생년월일을 직접 입력하세요."
+                  : "생년월일을 도출할 수 없습니다. 앞 7자리를 확인하거나, 아래에서 생년월일을 직접 입력하세요."}
               </p>
             )
           )}

@@ -34,7 +34,7 @@ import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { scaleMapToTotal } from "@/lib/tax-engine/inheritance-allocation-deductions";
 import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
 import { sortHeirs } from "@/lib/calc/heir-allocation-summary";
-import { HEIR_RELATION_TO_DECLARANT_LABEL } from "@/lib/calc/filing-form-9-data";
+import { heirRelationToDecedentLabel } from "@/lib/calc/filing-form-9-data";
 import {
   toEstateItemTypeCode,
   toEstateItemValuationMethodCode,
@@ -80,6 +80,8 @@ const EXEMPT_RULE_TO_FIELD: Record<string, ExemptField> = {
   inh_state_bequest: "nonTaxablePublic", // 국가·지자체·공공단체 유증 §12 1호
   inh_disaster_relief: "nonTaxableOther", // 이재구호금품 §12 6호
   inh_political_party: "nonTaxableOther", // 정당 유증 §12 4호
+  inh_welfare_fund_bequest: "nonTaxableOther", // 근로복지기금 등 유증 §12 5호
+  inh_state_donation: "nonTaxableOther", // 상속인 증여 §12 7호 — ⑳은 「유증」 칸이라 기타
   inh_public_interest: "exclusionPublicCorp", // 공익법인 출연 §16
   inh_public_trust: "exclusionPublicTrust", // 공익신탁 §17
 };
@@ -317,7 +319,7 @@ export function buildBuppyo2Data(
 
     const sectionA: Buppyo2SectionA = {
       // 수유자 카드가 시트를 갖는 것은 자녀 전원의 포기로 상속인이 된 손자녀뿐이다
-      relation: heir.relation === "legatee" ? "손자녀" : (HEIR_RELATION_TO_DECLARANT_LABEL[heir.relation] ?? ""),
+      relation: heir.relation === "legatee" ? "손자녀" : heirRelationToDecedentLabel(heir),
       name: heir.name?.trim() ?? "",
       residentId: heir.residentNumber?.trim() || undefined,
       legalShareLabel,

@@ -314,8 +314,8 @@ function computeInheritanceTax(
       deathDate: input.deathDate,
       // §69①2호 — 영리법인 면제(§3의2②)를 신고세액공제 기준에서 차감 (Path B fallback)
       corporateExemptionAmount,
-      // §30③ — 영리법인 사전증여의 §28 공제(유증분 면제는 넣지 않는다 — 순서는 세액공제 리뷰 C-2 확인 필요)
-      corporateGiftCredit: corpStep.corporateExemption?.amount ?? 0,
+      // §30③ 「제28조에 따라 공제되는 증여세액」 — 영리법인 사전증여분도 §28 공제다(STEP 13.2 합산 뒤에도 사전증여분만)
+      corporatePriorGiftCredit: corporateExemption?.priorGiftCreditAmount ?? 0,
       // §69①1호 — §74 징수유예액도 신고세액공제 기준에서 차감 (STEP 13.1·13.2 재계산도 같은 클로저)
       culturalHeritageDeferredTax: culturalHeritageDeferral.deferredTax,
       heirGiftCreditBasis,
@@ -387,7 +387,7 @@ function computeInheritanceTax(
       filingCreditRate: creditResult.filingCreditRate!, // §69 연도율 — 요약 단일진실(항상 설정·3% 고정 회귀 방지)
       // §29·§30 실제 공제액(한도·§30③ 클램프 후) — 납세의무자 ⑬에서 납부비율로 안분 (영리법인 면제 재계산과 무관한 값)
       foreignTaxCredit: creditResult.foreignTaxCredit,
-      shortTermReinheritCredit: creditResult.shortTermReinheritCredit,
+      shortTermReinheritCredit: creditResult.shortTermReinheritAllocationCredit ?? creditResult.shortTermReinheritCredit,
       // 조특법 특례 증여세 중 요약 경로가 공제하지 않은 금액 — 배부표 비환급 고지의 상한(영리법인 몫 부족분과 구별)
       specialTreatmentNonRefundable: creditResult.specialTreatmentNonRefundable ?? 0,
       // §69①1호 — 징수유예 상속인별 몫(⑭ 기준 차감)
@@ -418,6 +418,7 @@ function computeInheritanceTax(
       if (
         prev.foreignTaxCredit !== creditResult.foreignTaxCredit ||
         prev.shortTermReinheritCredit !== creditResult.shortTermReinheritCredit ||
+        prev.shortTermReinheritAllocationCredit !== creditResult.shortTermReinheritAllocationCredit ||
         // 일반 §28이 후단 한도로 바뀌면 특례 비환급액도 바뀐다 — 배부 비환급 상한(specialTreatmentNonRefundable)을 최신 값으로
         prev.specialTreatmentNonRefundable !== creditResult.specialTreatmentNonRefundable
       ) {

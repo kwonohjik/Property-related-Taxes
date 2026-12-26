@@ -334,8 +334,7 @@ describe("§28② 후단 한도 ≤ 각자가 납부할 상속세액 — 채무�
     expect(p.finalTax).toBe(0);
     // 며느리 ⑩b(전단) = floor(358,000,000 × 10억 ÷ 12.95억) = 276,447,876 — 비율 1 미만이라 그대로
     expect(a.perHeir.dl.nonHeirGiftCreditLimit).toBe(276_447_876);
-    // 각자의 공제 합(263,685,201 + 276,447,876)이 산출세액을 넘는 부분은 없는 것으로 한다(서일46014-10996 — 세액공제 리뷰 N-11).
-    //   종전에는 540,133,077을 공제하고 외국납부세액공제가 −182,133,077로 나왔다.
+    // 요약 §28은 산출세액까지만(§28① 「상속세산출세액에서 공제」 — 별지9호 리뷰 N-18). 상속인별 합 540,133,077은 배부표의 값
     expect(r.creditDetail!.giftTaxCredit).toBe(358_000_000);
     expect(r.creditDetail!.foreignTaxCredit).toBe(0);
     expect(r.finalTax).toBe(0);

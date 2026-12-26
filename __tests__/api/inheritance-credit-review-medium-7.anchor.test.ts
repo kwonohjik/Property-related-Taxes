@@ -85,7 +85,7 @@ describe("N-10 — 영리법인 사전증여의 §28 공제와 §30③ 상한", 
     expect(r.computedTax).toBe(1_038_000_000);
     expect(r.generationSkipSurcharge).toBe(89_130_590);
     expect(r.creditDetail.shortTermReinheritCredit).toBe(888_000_000);
-    expect(r.creditDetail.shortTermReinheritDetail).toMatchObject({ limit: 888_000_000, corporateGiftCredit: 150_000_000 });
+    expect(r.creditDetail.shortTermReinheritDetail).toMatchObject({ limit: 888_000_000, corporatePriorGiftCredit: 150_000_000 });
     // 남는 세액 = 세대생략 할증 89,130,590 − 신고세액공제 3% 2,673,918
     expect(r.finalTax).toBe(86_456_672);
     expect(sum15(r)).toBe(r.finalTax);
@@ -97,10 +97,36 @@ describe("N-10 — 영리법인 사전증여의 §28 공제와 §30③ 상한", 
     expect(r.finalTax).toBe(850_816_672);
   });
 
+  it("할증만 남는 구성에서 배부표 합계도 결정세액과 같다 — 상한 627,200,000 − 237,600,000 − 137,800,000", async () => {
+    // 남는 세액 = 할증 18,631,011 − 신고세액공제 3% 558,930. 배부표에 줄이기 전 §30 금액을 넘기면 ⑮ 합계가 0으로 어긋난다
+    const { r } = await run(
+      body({
+        death: "2020-07-07",
+        heirs: [SON, DAU, GK, CO],
+        items: cash({ dau: 1e8, gk: 1.41e8 }),
+        gifts: [
+          { giftDate: "2015-03-01", isHeir: true, beneficiaryType: "heir", doneeId: "dau", doneeRelation: "lineal_descendant", giftAmount: 1.188e9, giftTaxPaid: 2.376e8 },
+          { ...corpGift, giftDate: "2018-05-05", giftAmount: 6.89e8, corporateGiftComputedTax: 1.378e8 },
+        ],
+        credit: {
+          shortTermReinheritPriorDeathDate: "2018-06-01",
+          shortTermReinheritTaxPaid: 5.85e8,
+          shortTermReinheritPriorEstateValue: 9e8,
+          shortTermReinheritAssets: [{ name: "예금", priorValue: 7.9e8 }],
+        },
+        extra: { deductionInput: { heirs: [SON, DAU, GK, CO], legateeAmountNonHeir: 1.41e8 } },
+      }),
+    );
+    expect([r.computedTax, r.generationSkipSurcharge]).toEqual([627_200_000, 18_631_011]);
+    expect(r.creditDetail.shortTermReinheritCredit).toBe(251_800_000);
+    expect(r.finalTax).toBe(18_072_081);
+    expect(sum15(r)).toBe(r.finalTax);
+  });
+
   it("영리법인 증여가 없으면 상한은 종전대로 산출세액이고 echo도 없다", async () => {
     const { r } = await run(body({ ...base, heirs: [SON, GK], gifts: [], credit: s30(3e9, "2023-09-01") }));
     expect(r.creditDetail.shortTermReinheritCredit).toBe(r.computedTax);
-    expect(r.creditDetail.shortTermReinheritDetail).not.toHaveProperty("corporateGiftCredit");
+    expect(r.creditDetail.shortTermReinheritDetail).not.toHaveProperty("corporatePriorGiftCredit");
   });
 });
 

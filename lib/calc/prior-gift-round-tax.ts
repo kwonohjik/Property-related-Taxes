@@ -79,7 +79,7 @@ import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 /** 사용자 결정 1-2 */
 export const AGGREGATION_EXCLUDED_HISTORY_MESSAGE =
-  "합산배제 증여재산이 포함된 이력 — 상속세 과세가액·증여세 합산에서 제외되는 부분을 나눠 직접 입력하세요";
+  "합산배제 증여재산이 포함된 이력 — 합산배제 증여재산 부분은 넣지 말고, 그 부분을 뺀 나머지만 직접 입력하세요";
 /** 메인 판단 — 부·모 혼합 다층 */
 export const MIXED_PARENT_ROUNDS_HISTORY_MESSAGE =
   "여러 회차·다른 부모 증여가 함께 합산된 이력 — 피상속인 증여분 산출세액을 직접 입력하세요";

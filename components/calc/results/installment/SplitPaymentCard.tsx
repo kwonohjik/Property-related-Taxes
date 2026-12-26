@@ -20,6 +20,7 @@
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { lateFilingSplitBlockReason } from "@/lib/calc/inheritance-gift-filing-deadline";
 import {
   calcInstallmentSplit,
   isInstallmentSplitEligible,
@@ -43,10 +44,12 @@ export interface SplitPaymentCardProps {
   installmentDueDate?: string;
   /** 분납 신청 여부 */
   splitPaymentEnabled: boolean;
-  /** 분납 희망액 (원, 미입력 undefined → 최대 분납액) */
+  /** 분납 희망액 (원, 미입력 undefined → 최대 분납액, 0은 0) */
   splitPaymentAmount?: number;
   /** 연부연납(§71) 신청 여부 — true면 분납 비표시 (상속 전용, 증여는 생략) */
   applyLongTermInstallment?: boolean;
+  /** 기한 후 신고일 — 분납기한보다 뒤면 일정 대신 분납할 수 없는 이유를 적는다 */
+  lateFilingDate?: string;
   /** 상속 별지9호 ㊱ 면제분 납부세액(합계액) — 분납 기준 밖. 0·미전달이면 줄이 없다 */
   exemptedPayable?: number;
   /** 같은 카드를 몫별로 여러 번 그릴 때의 몫 이름 — 제목 뒤에 붙고 testid 접미사가 된다 */
@@ -68,6 +71,7 @@ export function SplitPaymentCard({
   splitPaymentEnabled,
   splitPaymentAmount,
   applyLongTermInstallment,
+  lateFilingDate,
   exemptedPayable,
   heading,
   testIdSuffix = "",
@@ -76,6 +80,27 @@ export function SplitPaymentCard({
   if (!isInstallmentSplitEligible(finalTax, filingDeadline) || applyLongTermInstallment) {
     return null;
   }
+
+  const blockedReason = lateFilingSplitBlockReason(installmentDueDate, lateFilingDate);
+  if (blockedReason) {
+    return (
+      <div className={cardWrap} data-testid={`split-payment-card${testIdSuffix}`}>
+        <div className="bg-sky-50 dark:bg-sky-900/20 px-4 py-3">
+          <h4 className="text-sm font-medium text-sky-800 dark:text-sky-200">
+            분납 안내 (상증법 §70②){heading ? ` — ${heading}` : ""}
+          </h4>
+        </div>
+        <p className="p-3 text-xs text-gray-600 dark:text-gray-300" data-testid={`split-payment-late-blocked${testIdSuffix}`}>
+          {blockedReason}
+        </p>
+      </div>
+    );
+  }
+  const lateNotice = lateFilingDate && (
+    <p className="text-caption text-amber-700 dark:text-amber-300" data-testid={`split-payment-late-notice${testIdSuffix}`}>
+      ※ 기한 후 신고분도 분납할 수 있는지는 확인이 필요합니다.
+    </p>
+  );
 
   const split = calcInstallmentSplit({
     payableTax: finalTax,
@@ -124,6 +149,7 @@ export function SplitPaymentCard({
             </div>
           )}
           {exemptedLine}
+          {lateNotice}
           {notice && (
             <p className="text-caption text-gray-600 dark:text-gray-400" data-testid={`split-payment-base-notice${testIdSuffix}`}>
               ※ {notice}
@@ -199,6 +225,10 @@ export function SplitPaymentCard({
 
         {exemptedLine && (
           <div className="border-t border-sky-100 dark:border-sky-800 pt-2">{exemptedLine}</div>
+        )}
+
+        {lateNotice && (
+          <div className="border-t border-sky-100 dark:border-sky-800 pt-2">{lateNotice}</div>
         )}
 
         {split.warnings.length > 0 && (

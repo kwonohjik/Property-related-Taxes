@@ -134,7 +134,7 @@ describe("§30 상한 — 영리법인 사전증여의 증여세액공제", () =
   };
 
   it("K6 상한 1,000,000,000 − 150,000,000 = 850,000,000 · 문구에 영리법인분을 밝힌다", () => {
-    const credit = calcInheritanceTaxCredits({ ...params, corporateGiftCredit: 150_000_000 });
+    const credit = calcInheritanceTaxCredits({ ...params, corporatePriorGiftCredit: 150_000_000 });
     expect(credit.shortTermReinheritCredit).toBe(850_000_000);
     const { container } = render(<TaxCreditBreakdownCard credit={credit} taxBeforeCredit={1_300_000_000} corporateExemption={150_000_000} />);
     expandAll();
