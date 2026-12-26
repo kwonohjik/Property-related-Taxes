@@ -17,6 +17,7 @@ import { EvaluationCommitteeToggle } from "@/components/calc/inheritance/unliste
 import { EstimatedProfitToggle } from "@/components/calc/inheritance/unlisted-stock-v2/EstimatedProfitToggle";
 import { SimilarListedComparisonFields } from "@/components/calc/inheritance/unlisted-stock-v2/SimilarListedComparisonFields";
 import { parseLawRef, parseLawRefsForModal } from "@/lib/utils/law-url";
+import { section8BadgeLabel } from "@/lib/tax-engine/comprehensive-section8-number";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes/acquisition";
 import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -166,6 +167,15 @@ describe("상속 화면", () => {
 });
 
 describe("상수·약칭", () => {
+  it("§8 배지의 항은 귀속연도와 조회일의 번호 체계가 같을 때만 강조한다", () => {
+    const before = new Date(Date.UTC(2026, 11, 31));
+    const after = new Date(Date.UTC(2027, 0, 1));
+    expect(section8BadgeLabel("§8④", 2026, before)).toBe("§8④");
+    expect(section8BadgeLabel("§8⑤", 2027, before)).toBe("§8");
+    expect(section8BadgeLabel("§8⑤", 2027, after)).toBe("§8⑤");
+    expect(section8BadgeLabel("§8④", 2026, after)).toBe("§8");
+  });
+
   it("띄어쓰기 없는 «지방세법시행령»과 «자시령»이 법령명으로 풀린다", () => {
     expect(parseLawRef("지방세법시행령 §28의5")?.lawName).toBe("지방세법 시행령");
     expect(parseLawRef("자시령 §11③")?.lawName).toBe("자본시장과 금융투자업에 관한 법률 시행령");

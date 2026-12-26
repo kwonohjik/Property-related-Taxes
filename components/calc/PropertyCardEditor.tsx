@@ -19,6 +19,8 @@ import { StandardPriceInput } from "@/components/calc/inputs/StandardPriceInput"
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { section8Ref } from "@/lib/tax-engine/comprehensive-section8-number";
+import { section8BadgeLabel } from "@/lib/tax-engine/comprehensive-section8-number";
+import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
 import { PriorResidenceField } from "@/components/calc/comprehensive/PriorResidenceFields";
 import { ResidenceStatusField } from "@/components/calc/comprehensive/ResidenceStatusField";
 import { residenceInputApplies } from "@/lib/calc/comprehensive-residence";
@@ -605,8 +607,10 @@ export function PropertyCardEditor({
                 title={`1세대 1주택 의제 (${s84})`}
                 description="일시적 2주택 · 상속주택 · 지방 저가주택 · 다른 주택의 부속토지 · 인구감소지역 주택 · 준공후미분양주택"
                 trailing={
-                  // 2027 귀속 «§8⑤»는 2027.1.1. 시행본의 항 번호 — 팝업(현행본)의 ⑤항은 다른 규정이라 강조를 끈다
-                  <LawArticleModal legalBasis={`종합부동산세법 ${s84}`} label={s84 === "§8⑤" ? "§8" : s84} />
+                  <LawArticleModal
+                    legalBasis={`종합부동산세법 ${s84}`}
+                    label={section8BadgeLabel(s84, assessmentYearNum, localTodayAsUtc())}
+                  />
                 }
                 checked={(property.section8para4Type ?? "none") !== "none"}
                 onCheckedChange={(v) =>
