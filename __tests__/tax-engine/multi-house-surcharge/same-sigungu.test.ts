@@ -89,7 +89,7 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
     expect(r.effectiveHouseCount).toBe(1);
   });
 
-  it("C4: boolean override(regionCode 無) → 특례 유지(배제) + 미검증 경고", () => {
+  it("C4: boolean override(regionCode 無) · 유형 미선택 → 불성립(산입) + 확인 필요 (SR1225-46 · 결정 Q-26 (나))", () => {
     const second = makeHouse("h2", {
       isPopulationDeclineArea: true, // regionCode 없이 boolean 직접 지정
       acquisitionDate: new Date("2026-03-01"),
@@ -100,8 +100,9 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
       transferDate: new Date("2026-06-01"),
     });
     const r = determineMultiHouseSurcharge(input, defaultRules, mockRegulatedHistory, suspensionNone, true);
-    expect(r.excludedHouses.find((e) => e.houseId === "h2")?.reason).toBe("population_decline_second_home");
-    expect(r.warnings.some((w) => w.includes("h2") && w.includes("검증하지 못"))).toBe(true);
+    expect(r.excludedHouses.find((e) => e.houseId === "h2")).toBeUndefined();
+    expect(r.effectiveHouseCount).toBe(2);
+    expect(r.warnings.some((w) => w.includes("h2") && w.includes("인구감소지역인지 인구감소관심지역인지 확인되지 않아"))).toBe(true);
   });
 
   it("C5: 후보 regionCode 有 + 비교주택 regionCode 無 → 배제(다른 시군구 간주)", () => {

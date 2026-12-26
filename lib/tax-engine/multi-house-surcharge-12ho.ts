@@ -122,6 +122,11 @@ export function smallNewHouseAreaMissingWarning(house: Pick<HouseInfo, "id">): s
   return `주택 ${house.id}: 전용면적이 없어 소형 신축·준공 후 미분양 특례(소득세법 시행령 §167의3①12호 가·나목)를 적용하지 않고 주택 수에 산입했습니다 — 전용면적을 입력하면 특례 여부를 판정합니다`;
 }
 
+/** SR1225-46 — 주소가 없고 지역 유형도 고르지 않아 다·라목 가액 한도를 정하지 못한 행의 확인 필요 경고 */
+export function secondHomeAreaTypeUnknownWarning(house: Pick<HouseInfo, "id">): string {
+  return `주택 ${house.id}: 인구감소지역인지 인구감소관심지역인지 확인되지 않아 세컨드홈 특례를 적용하지 않았습니다. 소재지 주소를 넣거나 지역 유형을 고르세요 (${MULTI_HOUSE.SECOND_HOME_DEPOPULATION}).`;
+}
+
 /**
  * 영 §167의3①12호 다·라목(인구감소지역·관심지역 세컨드홈) 판정 — 주택 수 산정(`countEffectiveHouses`)과
  * 양도 주택 자체의 중과 배제(`determineSurchargeExclusion`)가 같은 술어를 쓴다.
@@ -154,8 +159,14 @@ export function resolvePopulationDeclineSecondHome(
   // 가액 한도: 다목(수도권 밖 인구감소지역) 9억 / 라목(관심지역)·수도권 접경·그 외 4억.
   // SR1225-105 — 유형도 코드가 있으면 고시 판정(autoKind)이다. 라디오(`populationAreaType`)는 코드가 없을 때만 읽는다.
   const effectiveAreaType = (house.regionCode ? autoKind : house.populationAreaType) ?? undefined;
+  // SR1225-46 — 코드가 없고 유형도 고르지 않았으면 다목(9억)인지 라목(4억)인지 모른다 → 불성립 + 확인 필요(결정 Q-26 (나)).
+  //   취득일 현재 기준시가가 9억을 넘으면 어느 목이든 대상이 아니라 알리지 않는다.
+  if (!effectiveAreaType) {
+    if ((house.acquisitionOfficialPrice ?? 0) > MULTI_HOUSE.POP_DECLINE_PRICE_CAP_NONCAPITAL) return null;
+    return { qualifies: false, popCap: MULTI_HOUSE.POP_DECLINE_PRICE_CAP_DEFAULT, warnings: [secondHomeAreaTypeUnknownWarning(house)] };
+  }
   // 다목 1) 단서·라목(수도권 밖) — 수도권 비접경·광역시 자치구는 소재지 사실이라 ④ 토글로 덮어도 대상이 아니다(D-50 (b)).
-  if (effectiveAreaType && populationDeclineLocationExcluded(house.regionCode, effectiveAreaType, house.acquisitionDate)) return null;
+  if (populationDeclineLocationExcluded(house.regionCode, effectiveAreaType, house.acquisitionDate)) return null;
   const popCap =
     !isCapitalAreaHouse(house) && effectiveAreaType === "decline"
       ? MULTI_HOUSE.POP_DECLINE_PRICE_CAP_NONCAPITAL

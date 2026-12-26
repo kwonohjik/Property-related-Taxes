@@ -71,3 +71,22 @@ describe("SR1225-105 코드가 있으면 고시 판정이 토글 · 유형 라�
     expect([r.effectiveHouseCount, r.totalTax, counted(r)]).toEqual([2, 640_761_000, false]);
   });
 });
+
+describe("SR1225-46 코드 없이 유형을 모르면 불성립 + 확인 필요", () => {
+  const codeless = (o: Obj = {}) => secondHome("c", "", { ...P3, isPopulationDeclineArea: true, ...o });
+
+  it("TY-6 주소 없음 · 토글만 — 산입 + 확인 필요(436,161,000 → 512,886,000)", async () => {
+    const r = await calc(T12, codeless());
+    expect([r.effectiveHouseCount, r.totalTax, counted(r)]).toEqual([3, 512_886_000, true]);
+    expect(r.notices.filter((n) => TYPE_UNKNOWN.test(n))).toHaveLength(1);
+    const m = await menu(T12, codeless());
+    expect([m.effectiveHouseCount, counted(m)]).toEqual([3, true]);
+    expect(m.notices.join("\n")).toMatch(TYPE_UNKNOWN);
+  });
+
+  it("TY-7 (대조) 주소 없음 · 토글 + 다목 선택 — 입력대로 빠진다", async () => {
+    const r = await calc(T12, codeless({ populationAreaType: "decline" }));
+    expect([r.effectiveHouseCount, r.totalTax, counted(r)]).toEqual([2, 436_161_000, false]);
+    expect(r.notices.join("\n")).not.toMatch(TYPE_UNKNOWN);
+  });
+});
