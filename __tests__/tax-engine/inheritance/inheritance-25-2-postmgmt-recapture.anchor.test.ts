@@ -18,10 +18,13 @@ import type { FarmingPostMgmtInput } from "@/lib/tax-engine/types/inheritance-fa
 
 const DEDUCTION = 100_000_000;
 
+/** §24 한도에 걸리지 않는 당초 신고 — 산입액이 과세표준에 그대로 더해진다(`base` = 당초 과세표준) */
+const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeduction: 0, deductionLimit: base, appraisalFee: 0 });
+
 function fb(base: number, deathDate = "2026-05-21", appliedDeduction = DEDUCTION): FamilyBusinessPostMgmtInput {
   return {
     appliedDeduction,
-    baseTaxableAmount: base,
+    originalReturn: uncapped(base),
     deathDate,
     filingDeadline: deathDate < "2004-01-01" ? "2004-06-30" : "2026-11-30",
     ofzExemptionActive: false,
@@ -37,7 +40,7 @@ function farm(base: number): FarmingPostMgmtInput {
     violationDate: "2027-06-01",
     inheritanceStartDate: "2026-05-21",
     filingDeadline: "2026-11-30",
-    baseTaxableAmount: base,
+    originalReturn: uncapped(base),
     interestRate: 0.029,
   };
 }
@@ -56,15 +59,19 @@ describe("[TBM-PM] 가업상속 사후관리 추징 — §25② 과세최저한"
   });
 
   it("TBM-PM-4 재계산 과세표준도 최저한 미만(0 + 산입 400,000) → 추징 0", () => {
-    expect(calcFamilyBusinessPostMgmt(fb(0, "2026-05-21", 400_000)).totalRecapture).toBe(0);
+    // 당초 과세표준 0 = 공제 1억이 과세가액 1억을 다 덮은 신고(한도액 0이면 공제받은 금액 없음이라 다른 경로)
+    const originalReturn = { taxableEstateValue: DEDUCTION, rawTotalDeduction: DEDUCTION, deductionLimit: DEDUCTION, appraisalFee: 0 };
+    const r = calcFamilyBusinessPostMgmt({ ...fb(0, "2026-05-21", 400_000), originalReturn });
+    expect(r.recalculation?.taxBaseAfter).toBe(400_000);
+    expect(r.totalRecapture).toBe(0);
   });
 });
 
 describe("[TBM-PM] 영농상속 사후관리 추징 — §25② 과세최저한", () => {
-  it("TBM-PM-5 당초 과세표준 499,999 · 산입 1억 → 추징 10,099,999 · 원래 과세표준 줄에 최저한 주석", () => {
+  it("TBM-PM-5 당초 과세표준 499,999 · 산입 1억 → 추징 10,099,999 · 당초 과세표준 줄에 최저한 주석", () => {
     const r = calcFarmingPostMgmt(DEDUCTION, farm(499_999));
     expect(r.recaptureAmount).toBe(10_099_999);
-    const step = r.breakdown.find((s) => s.label === "원래 상속세 과세표준");
+    const step = r.breakdown.find((s) => s.label === "당초 과세표준");
     expect(step?.amount).toBe(499_999);
     expect(step?.note).toBe("50만원 미만(499,999) — 과세 없음 — 당초 상속세 0원");
   });
@@ -72,7 +79,7 @@ describe("[TBM-PM] 영농상속 사후관리 추징 — §25② 과세최저한"
   it("TBM-PM-6 당초 과세표준 500,000 → 추징 10,050,000 · 주석 없음", () => {
     const r = calcFarmingPostMgmt(DEDUCTION, farm(500_000));
     expect(r.recaptureAmount).toBe(10_050_000);
-    expect(r.breakdown.find((s) => s.label === "원래 상속세 과세표준")?.note).toBeUndefined();
+    expect(r.breakdown.find((s) => s.label === "당초 과세표준")?.note).toBeUndefined();
   });
 });
 

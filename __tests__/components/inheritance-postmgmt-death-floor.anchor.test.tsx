@@ -36,13 +36,13 @@ const PAGES: [string, React.ComponentType, () => HTMLElement, string][] = [
     "가업 사후관리",
     FamilyBusinessPostMgmtPage,
     () => screen.getByTestId("violation-0"),
-    "originalDeduction=10000000000&baseTaxable=20000000000",
+    "originalDeduction=10000000000&estateValue=30000000000&rawDeduction=10000000000&deductionLimit=30000000000",
   ],
   [
     "영농 사후관리",
     FarmingPostMgmtPage,
     () => screen.getByText("위반 발생일").parentElement as HTMLElement,
-    "originalDeduction=1000000000&baseTaxable=800000000",
+    "originalDeduction=1000000000&estateValue=1800000000&rawDeduction=1000000000&deductionLimit=1800000000",
   ],
 ];
 

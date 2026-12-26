@@ -19,6 +19,8 @@
  * 모순 안내 (met vs autoMet):
  *   - met=true + autoMet=false → 노란 경고
  *   - met=false + autoMet=true → 파란 안내
+ *
+ * 30km를 벗어난 필지 — 당사자별 노란 행(이름·거리·확인 필요). 모순 경고가 뜨는 당사자는 그 행에 합친다.
  */
 
 import type { SigunguMatchKind } from "@/lib/tax-engine/types/inheritance-asset-location.types";
@@ -41,6 +43,7 @@ function labelMatchKind(kind: SigunguMatchKind | null): string {
 }
 
 import type { FarmingResidenceCheckResult } from "@/lib/calc/farming-residence-check";
+import { formatOutOfRange } from "@/lib/calc/farming-residence-check";
 
 export interface ResidenceCheckPreviewCardProps {
   result: FarmingResidenceCheckResult;
@@ -62,6 +65,8 @@ export function ResidenceCheckPreviewCard({
     heirMatchKind,
     decedentMinDistanceKm,
     heirMinDistanceKm,
+    decedentOutOfRange,
+    heirOutOfRange,
   } = result;
 
   // autoMet 양쪽 null — 좌표/자산 미입력
@@ -107,38 +112,42 @@ export function ResidenceCheckPreviewCard({
         </p>
       </div>
 
-      {/* 모순 안내 — 피상속인 */}
-      {decedentMet === true && decedentAutoMet === false && (
-        <ConflictRow
-          tone="warn"
-          label="피상속인"
-          text="사용자 명시 통과 / 자동 30km 초과 — 시·군·구·연접 거주 또는 면제 사유 명확화 권장"
-        />
-      )}
-      {decedentMet === false && decedentAutoMet === true && (
-        <ConflictRow
-          tone="info"
-          label="피상속인"
-          text="자동 30km 이내 통과 가능성 — 거주지 충족 검토 권장"
-        />
-      )}
-
-      {/* 모순 안내 — 상속인 */}
-      {heirMet === true && heirAutoMet === false && (
-        <ConflictRow
-          tone="warn"
-          label="상속인"
-          text="사용자 명시 통과 / 자동 30km 초과 — 시·군·구·연접 거주 또는 면제 사유 명확화 권장"
-        />
-      )}
-      {heirMet === false && heirAutoMet === true && (
-        <ConflictRow
-          tone="info"
-          label="상속인"
-          text="자동 30km 이내 통과 가능성 — 거주지 충족 검토 권장"
-        />
-      )}
+      {/* 당사자별 — 모순 안내와 벗어난 필지 */}
+      <PartyRows label="피상속인" met={decedentMet} autoMet={decedentAutoMet} outOfRange={decedentOutOfRange} />
+      <PartyRows label="상속인" met={heirMet} autoMet={heirAutoMet} outOfRange={heirOutOfRange} />
     </div>
+  );
+}
+
+function PartyRows({
+  label,
+  met,
+  autoMet,
+  outOfRange,
+}: {
+  label: string;
+  met: boolean | undefined;
+  autoMet: boolean | null;
+  outOfRange: FarmingResidenceCheckResult["decedentOutOfRange"];
+}) {
+  const conflict = met === true && autoMet === false;
+  const far = outOfRange ? formatOutOfRange(outOfRange) : "";
+  return (
+    <>
+      {conflict && (
+        <ConflictRow
+          tone="warn"
+          label={label}
+          text={`사용자 명시 통과 / 자동 30km 초과${far && ` · ${far}`} — 시·군·구·연접 거주 또는 면제 사유 명확화 권장${far && " (확인 필요)"}`}
+        />
+      )}
+      {!conflict && far && (
+        <ConflictRow tone="warn" label={label} text={`직선거리 30km를 넘는 재산 ${far} — 확인 필요`} />
+      )}
+      {met === false && autoMet === true && (
+        <ConflictRow tone="info" label={label} text="자동 30km 이내 통과 가능성 — 거주지 충족 검토 권장" />
+      )}
+    </>
   );
 }
 

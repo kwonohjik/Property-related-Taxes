@@ -10,6 +10,10 @@
  */
 
 import type { CalculationStep } from "./inheritance-gift.types";
+import type {
+  OriginalReturnForRecapture,
+  RecaptureRecalculation,
+} from "./inheritance-deduction-detail.types";
 import type { SigunguMatchKind } from "./inheritance-asset-location.types";
 
 /**
@@ -148,7 +152,16 @@ export interface FarmingDeductionDetail {
     heirAutoMet: boolean | null;
     decedentMinDistanceKm: number | null;
     heirMinDistanceKm: number | null;
+    /** 직선거리 30km를 넘고 다른 거주 조건으로도 확인되지 않은 농지등 (1건 이상일 때만 — 알림 전용, 세액 불변) */
+    decedentOutOfRange?: FarmingOutOfRangeAsset[];
+    heirOutOfRange?: FarmingOutOfRangeAsset[];
   };
+}
+
+/** 거주 자동 확인에서 조건을 벗어난 농지·초지·산림지 */
+export interface FarmingOutOfRangeAsset {
+  name: string;
+  distanceKm: number;
 }
 
 /** 영농상속공제 자격 평가 결과 (evaluateFarmingEligibility 반환) */
@@ -196,7 +209,7 @@ export const FARMING_MAX = 3_000_000_000;
 /**
  * 사후관리 위반 사유.
  * - asset_disposed / farming_ceased: §18의3④ (5년 내 위반, §16⑥ 정당사유 적용 가능)
- * - tax_fraud_conviction / accounting_fraud: §18의3⑥2호 (5년 무관, 정당사유 미적용)
+ * - tax_fraud_conviction / accounting_fraud: §18의3⑥2호 (행위일 요건 — `actDate`, 정당사유 미적용)
  */
 export type FarmingPostMgmtViolation =
   | "asset_disposed"
@@ -222,16 +235,21 @@ export interface FarmingPostMgmtInput {
   /**
    * 상속개시일 (ISO date YYYY-MM-DD). §18의3④ 5년 사후관리기간 기산.
    * violationDate > addYears(inheritanceStartDate, 5)이면 ④ 트랙(처분·종사중단) 무추징.
-   * §18의3⑥ 트랙(조세포탈·회계부정 형 확정)은 5년 제한 없음(무시).
+   * §18의3⑥ 트랙(조세포탈·회계부정 형 확정)은 행위일(`actDate`)의 대상 기간을 이 날짜로 잡는다.
    */
   inheritanceStartDate: string;
+  /**
+   * 조세포탈·회계부정 **행위일** (ISO date) — §18의3⑥ 트랙에서 필수. `violationDate`는 형 확정일 그대로다.
+   * 대상: 상속개시일 전 10년 ~ 후 5년(§18의2⑧ 괄호 — 제18조의3에서도 같다) · 2023.1.1. 이후(법률 제19195호 부칙 §8②).
+   */
+  actDate?: string;
   /** 상속세 신고기한 (= 상속개시일 + 6개월, §67) — 이자상당액 기산일 */
   filingDeadline: string;
   /**
-   * 원래 상속세 과세표준 (영농공제 반영 후). §18의3④ 전단 추징세액 marginal 재계산 기준.
-   * 추징세액 = 상속세(과세표준 + 산입액) − 상속세(과세표준). 이자상당액도 이 marginal 기준(§16⑧1호).
+   * 당초 상속세 신고 내용. 산입액을 과세가액에 더하고 §24 한도를 다시 계산한다(`recalcAfterAddback`).
+   * 추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준). 이자상당액도 이 marginal 기준(§16⑧1호).
    */
-  baseTaxableAmount: number;
+  originalReturn: OriginalReturnForRecapture;
   /**
    * 국세기본법 시행령 §43의3② 본문 이자율 (소수). 실제 율은 같은 법 시행규칙 §19의3 —
    * 현행 0.031(연 1천분의 31). 상증령 §16⑧3호는 **부과 당시**의 율을 적용한다.
@@ -254,10 +272,16 @@ export interface FarmingPostMgmtResult {
   exemptedBy?: FarmingPostMgmtJustifiedReason;
   /** §18의3④ 5년 사후관리기간 경과로 추징 대상 아님 (④ 트랙 한정, 정당사유와 별개) */
   outsideManagementPeriod?: boolean;
+  /** §18의3⑥ 트랙에서 행위가 대상이 아닌 사유 (상속개시일·행위일이 부칙 시작일 전, 또는 기간 밖) */
+  fraudActExcluded?: "inheritance_before_2023" | "act_before_2023" | "outside_window";
+  /** 당초 공제적용한도액 0원 — 「공제받은 금액 없음」으로 보아 추징 대상 아님 */
+  noDeductionBenefit?: true;
   /** 상속세 과세가액 산입액 = originalDeduction × 100% (§16⑦) */
   taxableAmountAddback: number;
-  /** 추징세액 = 상속세(과세표준 + 산입액) − 상속세(과세표준) (§18의3④ 전단 marginal) */
+  /** 추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준) (§18의3④ 전단 marginal) */
   recaptureAmount: number;
+  /** §24 한도를 다시 계산한 값 — 추징 대상일 때만 */
+  recalculation?: RecaptureRecalculation;
   /** 이자상당액 (§16⑧) */
   interestAmount: number;
   /** 합계 */

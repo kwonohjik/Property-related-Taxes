@@ -9,6 +9,10 @@
  */
 
 import type { FamilyBusinessViolationType } from "../credits/family-business-postmanagement";
+import type {
+  OriginalReturnForRecapture,
+  RecaptureRecalculation,
+} from "./inheritance-deduction-detail.types";
 
 /** 사후관리 자산 타입 (EstateItem.category → 매핑) */
 export type PostMgmtAssetType = "land" | "building" | "stock" | "other";
@@ -115,11 +119,11 @@ export interface FamilyBusinessPostMgmtInput {
   /** 가업상속공제 적용액 (추징 원금 = 과세가액 산입액의 상한) */
   appliedDeduction: number;
   /**
-   * 상속개시 당시 상속세 과세표준 (가업상속공제 적용 후, §18의2⑤ 재계산 base).
-   * 추징세액 = calcInheritanceGiftTax(base+산입액) − calcInheritanceGiftTax(base). C-2.
-   * 양쪽 세액 모두 §25② 과세최저한(상속개시일 기준) 미만 과세표준이면 0.
+   * 당초 상속세 신고 내용 (§18의2⑤ 재계산). 산입액을 과세가액에 더하고 §24 한도를 다시 계산한다
+   * (`recalcAfterAddback`). 추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준) —
+   * 양쪽 모두 §25② 과세최저한(상속개시일 기준) 미만 과세표준이면 0.
    */
-  baseTaxableAmount: number;
+  originalReturn: OriginalReturnForRecapture;
   /** 상속개시일(사망일) — §⑤ "상속개시일부터 5년 이내" 가드 기준 (ISO date) */
   deathDate: string;
   /** 상속세 신고기한 (§67, ISO date) — 이자상당액 기산 */
@@ -169,7 +173,7 @@ export interface PostMgmtEmploymentResult {
 
 /** 사후관리 추징 시뮬레이터 결과 */
 export interface FamilyBusinessPostMgmtResult {
-  /** 추징세액 합계 = calcInheritanceGiftTax(base+Σ산입액) − calcInheritanceGiftTax(base) (§18의2⑤ 재계산 증가분) */
+  /** 추징세액 합계 = 상속세(Σ산입액으로 다시 계산한 과세표준) − 상속세(당초 과세표준) (§18의2⑤ 재계산 증가분) */
   totalRecapture: number;
   /** 과세가액 산입액 합계 (echo, 공제액 상한 cap 적용) */
   totalAddback: number;
@@ -181,6 +185,10 @@ export interface FamilyBusinessPostMgmtResult {
   netRecapture: number;
   /** 위반별 상세 */
   perViolationDetail: PostMgmtViolationDetail[];
+  /** 당초 공제적용한도액 0원이라 면제 아닌 위반도 추징 0원 — 「공제받은 금액 없음」 */
+  noDeductionBenefit?: true;
+  /** 누적 산입액으로 §24 한도를 다시 계산한 값 — 산입한 금액이 있을 때만 */
+  recalculation?: RecaptureRecalculation;
   /** 정규직·총급여 판정 (employmentTracking 제공 시) */
   employmentResult?: PostMgmtEmploymentResult;
 }

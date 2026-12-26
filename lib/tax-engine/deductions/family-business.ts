@@ -427,28 +427,49 @@ export function calcFamilyBusinessDeductionPhase2(args: {
 }
 
 /**
- * Phase E 직접입력 모드 — 요건 판정 우회, 600억 fallback 한도만 적용.
+ * 금액을 직접 입력한 방식의 경영 연수 — 요건 객체가 있으면 가장 오래 경영한 가업(상증령 §15④·상증칙 §5), 0이면 미입력.
+ * 객체가 있으면 `familyBusinessYears`로 되돌아가지 않는다(화면에 보이지 않는 값이다).
+ */
+export function familyBusinessDirectYears(di: {
+  familyBusiness?: Pick<FamilyBusinessInheritanceInput, "operatingYears" | "additionalFamilyBusinesses">;
+  familyBusinessYears?: number;
+}): number | undefined {
+  const fb = di.familyBusiness;
+  if (!fb) return di.familyBusinessYears;
+  const longest = Math.max(fb.operatingYears, ...(fb.additionalFamilyBusinesses ?? []).map((b) => b.operatingYears));
+  return longest > 0 ? longest : undefined;
+}
+
+/**
+ * Phase E 직접입력 모드 — 요건 판정은 우회하고 경영 연수별 한도만 적용한다. 연수 없이 부르면 600억(화면·API는 ⑧·⑫가 연수를 요구한다).
  */
 export function calcFamilyBusinessDeductionDirect(
   directAmount: number,
   lawRef: string,
+  operatingYears?: number,
+  deathDate?: string,
 ): Phase2FamilyBusinessResult {
-  const cap = FAMILY_BUSINESS_CAP_30Y;
+  const cap = familyBusinessCap(operatingYears, deathDate);
   const capped = Math.min(directAmount, cap);
   // 직접입력 모드 — finalValue = capped이므로 capped > 0이면 1.0 (전액 공제), 0이면 0
   const appliedRate = capped > 0 ? 1 : 0;
   return {
     deduction: capped,
     detail: {
-      eligible: true,
+      eligible: cap > 0,
+      ineligibleReasons: cap === 0 ? ["operating_years_below_10"] : undefined,
       appliedCap: cap,
-      operatingYears: 0,
+      operatingYears: operatingYears ?? 0,
       finalValue: capped,
       deduction: capped,
       appliedRate,
       usedDirectInput: true,
       breakdown: [
-        { label: "가업상속공제 (직접 입력, 한도 600억)", amount: capped, lawRef },
+        {
+          label: `가업상속공제 (직접 입력${operatingYears === undefined ? "," : ` ${operatingYears}년 /`} 한도 ${formatBillion(cap)})`,
+          amount: capped,
+          lawRef,
+        },
       ],
     },
   };

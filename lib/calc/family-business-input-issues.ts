@@ -3,6 +3,8 @@
  */
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business-autoderive";
 import { appliesMediumOtherEstateLimit } from "@/lib/tax-engine/deductions/family-business";
+import { familyBusinessDirectYears } from "@/lib/tax-engine/deductions/family-business";
+import { INH } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import { familyBusinessAssetShares, familyBusinessValuesFor, linkedAssetIds, resolveFamilyBusinessHeirIds } from "@/lib/tax-engine/deductions/family-business-value";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import type { EstateItem, Heir, InheritanceDeductionInput } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -14,6 +16,28 @@ export interface FamilyBusinessInputIssue {
 }
 
 const businessName = (b: { label?: string }, i: number) => b.label?.trim() || `추가 가업 ${i + 1}`;
+
+export const FAMILY_BUSINESS_YEARS_REQUIRED_MESSAGE =
+  `가업 경영 연수를 입력하세요 — 직접 입력한 금액에도 경영기간별 공제한도를 적용합니다 (${INH.FAMILY_BUSINESS_DEDUCTION}①).`;
+
+/**
+ * 금액(공제액 또는 요건 객체 없이 가업상속재산가액)을 직접 입력했는데 경영 연수가 없다 — ⑧·⑫·4단계 진행이 함께 쓴다.
+ * `familyBusinessInputIssues`는 요건 객체가 없으면 끝나므로 따로 둔다. path는 InheritanceTaxInput 기준.
+ */
+export function familyBusinessYearsIssue(
+  di:
+    | Pick<InheritanceDeductionInput, "familyBusiness" | "familyBusinessValue" | "familyBusinessYears" | "familyBusinessDirectAmount">
+    | undefined,
+  decedentType: string | undefined,
+): FamilyBusinessInputIssue | null {
+  if (!di || decedentType === "non_resident") return null;
+  const typed = (di.familyBusinessDirectAmount ?? 0) > 0 || (!di.familyBusiness && (di.familyBusinessValue ?? 0) > 0);
+  if (!typed || familyBusinessDirectYears(di) !== undefined) return null;
+  return {
+    path: di.familyBusiness ? ["deductionInput", "familyBusiness", "operatingYears"] : ["deductionInput", "familyBusinessYears"],
+    message: FAMILY_BUSINESS_YEARS_REQUIRED_MESSAGE,
+  };
+}
 
 /** 공제액을 직접 입력하면 요건을 판정하지 않으므로 묻지 않는다. 연수 형식은 스키마가 항상 보므로 예외가 없다 */
 export function familyBusinessInputIssues(

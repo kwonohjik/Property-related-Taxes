@@ -11,7 +11,11 @@
  */
 
 import type { DonorRelation, PriorGift } from "../types/inheritance-gift.types";
-import type { DeductionLimitCeilingDetail } from "../types/inheritance-deduction-detail.types";
+import type {
+  DeductionLimitCeilingDetail,
+  OriginalReturnForRecapture,
+  RecaptureRecalculation,
+} from "../types/inheritance-deduction-detail.types";
 import { sequentialRelationDeductions } from "./gift-deductions";
 import { isWithin13Cutoff } from "../inheritance-gift-common";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
@@ -106,6 +110,35 @@ export function applyDeductionLimit(
   };
 
   return { limitedDeduction, ceiling, wasCapped, ceilingDetail };
+}
+
+/**
+ * 가업·영농 사후관리 추징 — 산입액을 과세가액에 더한 뒤 §24 한도를 다시 계산한 과세표준.
+ *
+ * 한도에서 빼는 금액(§24 각 호 합계)은 **당초 판정을 유지**하므로
+ * 산입 후 한도 = 당초 한도 + 산입액 (= max(0, 과세가액 + 산입액 − 차감액)).
+ * 당초 한도가 0이면 이 식이 성립하지 않는다 — 호출부가 산입액 0으로만 부른다(「공제받은 금액 없음」).
+ * 3호의 5억원 단서를 다시 판정하지 않는다 — §28① 단서(증여세액공제)가 같은 금액의 짝이라 한쪽만 바꾸면 세액이 과대해진다.
+ */
+export function recalcAfterAddback(
+  original: OriginalReturnForRecapture,
+  addback: number,
+): RecaptureRecalculation {
+  const { taxableEstateValue, rawTotalDeduction, deductionLimit, appraisalFee } = original;
+  const estateValueAfter = taxableEstateValue + addback;
+  const deductionLimitAfter = deductionLimit + addback;
+  const deductionAfter = Math.min(rawTotalDeduction, deductionLimitAfter);
+  const crossed =
+    taxableEstateValue <= SECTION24_GIFT_DEDUCTION_THRESHOLD &&
+    estateValueAfter > SECTION24_GIFT_DEDUCTION_THRESHOLD;
+  return {
+    originalTaxBase: Math.max(0, taxableEstateValue - Math.min(rawTotalDeduction, deductionLimit) - appraisalFee),
+    estateValueAfter,
+    deductionLimitAfter,
+    deductionAfter,
+    taxBaseAfter: Math.max(0, estateValueAfter - deductionAfter - appraisalFee),
+    ...(crossed ? { section24ThresholdCrossed: true as const } : {}),
+  };
 }
 
 // ============================================================

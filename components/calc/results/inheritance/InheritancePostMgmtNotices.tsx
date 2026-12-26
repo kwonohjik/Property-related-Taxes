@@ -10,6 +10,7 @@ import { SPOUSE_MIN } from "@/lib/tax-engine/deductions/inheritance-deduction-it
 import { INH } from "@/lib/tax-engine/legal-codes";
 import { getSpouseDivisionDeadline } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { originalReturnQuery } from "@/lib/calc/postmgmt-original-return";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export function InheritancePostMgmtNotices({
@@ -26,6 +27,8 @@ export function InheritancePostMgmtNotices({
   const spouseDeduction = result.deductionDetail.spouseDeduction;
   const spouseDivisionDeadline =
     spouseDeduction > SPOUSE_MIN ? getSpouseDivisionDeadline(filingDeadline) : undefined;
+  // 가업·영농 추징 계산기에 넘기는 당초 신고 내용 — 산입 후 §24 한도를 다시 계산하려면 과세표준 한 값으로는 부족하다
+  const originalReturnParams = originalReturnQuery(result);
   return (
     <>
       {spouseDivisionDeadline && (
@@ -59,11 +62,10 @@ export function InheritancePostMgmtNotices({
           </p>
           <p className="text-caption text-blue-700 dark:text-blue-300">
             상속개시일부터 5년 이내 영농상속재산을 처분하거나 영농 종사를 중단하면
-            공제받은 금액 100%가 추징되고 이자상당액이 가산됩니다. 조세포탈·회계부정 형 확정 시 5년 무관 추징.
+            공제받은 금액 전부를 과세가액에 산입해 상속세를 다시 계산하고 이자상당액이 가산됩니다. 2023.1.1. 이후 상속개시분은 2023.1.1. 이후의 조세포탈·회계부정 행위(상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내)로 형이 확정되어도 추징됩니다.
           </p>
-          {/* baseTaxable = §25② 과세최저한 적용 전 과세표준(산입액을 더할 base) — 최저한은 calcFarmingPostMgmt가 전·후 세액에 적용한다 */}
           <a
-            href={`/calc/inheritance-postmgmt?originalDeduction=${result.deductionDetail.farmingDeduction}&baseTaxable=${result.belowTaxBaseMinimum?.rawTaxBase ?? result.taxBase}${deathDate ? `&deathDate=${deathDate}&filingDeadline=${filingDeadline ?? ""}` : ""}`}
+            href={`/calc/inheritance-postmgmt?originalDeduction=${result.deductionDetail.farmingDeduction}${originalReturnParams}${deathDate ? `&deathDate=${deathDate}&filingDeadline=${filingDeadline ?? ""}` : ""}`}
             className="inline-block text-xs font-medium text-blue-700 dark:text-blue-300 underline hover:text-blue-900 dark:hover:text-blue-100"
           >
             → 사후관리 추징 시뮬레이터 진입
@@ -110,7 +112,7 @@ export function InheritancePostMgmtNotices({
             공제받은 금액이 추징되고 이자상당액이 가산됩니다. 위반일 말일부터 6개월 이내 신고·납부 의무.
           </p>
           <a
-            href={`/calc/family-business-postmgmt?originalDeduction=${result.familyBusinessPostMgmtMeta.appliedDeduction}&baseTaxable=${result.familyBusinessPostMgmtMeta.baseTaxableAmount}&deathDate=${result.familyBusinessPostMgmtMeta.deathDate}&filingDeadline=${result.familyBusinessPostMgmtMeta.filingDeadline}${result.familyBusinessPostMgmtMeta.ofzExemptionActive ? "&ofz=1" : ""}${result.familyBusinessPostMgmtMeta.usedDirectInput ? "&direct=1" : ""}`}
+            href={`/calc/family-business-postmgmt?originalDeduction=${result.familyBusinessPostMgmtMeta.appliedDeduction}${originalReturnParams}&deathDate=${result.familyBusinessPostMgmtMeta.deathDate}&filingDeadline=${result.familyBusinessPostMgmtMeta.filingDeadline}${result.familyBusinessPostMgmtMeta.ofzExemptionActive ? "&ofz=1" : ""}${result.familyBusinessPostMgmtMeta.usedDirectInput ? "&direct=1" : ""}`}
             className="inline-block text-xs font-medium text-blue-700 dark:text-blue-300 underline hover:text-blue-900 dark:hover:text-blue-100"
           >
             → 가업 사후관리 추징 시뮬레이터 진입
