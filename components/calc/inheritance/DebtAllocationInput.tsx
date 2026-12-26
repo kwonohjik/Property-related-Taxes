@@ -33,6 +33,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { isFuneralBonganSeparateEra } from "@/lib/tax-engine/inheritance-gift-common";
 import { CollateralDebtNoticeCard } from "./CollateralDebtNoticeCard";
 import { DebtItemTableView } from "./DebtItemTableView";
 import { DebtItemEditor } from "./DebtItemEditor";
@@ -51,6 +52,10 @@ interface DebtAllocationInputProps {
    * derive only — 이 prop은 표시만. onChange(debtItems)로 store에 쓰지 않음 (mirror-pattern).
    */
   derivedCollateralDebts?: DerivedCollateralDebt[];
+  /** 상속개시일 — 2001.12.31. 이전이면 봉안시설 비용을 따로 더하지 않는다 */
+  deathDate?: string;
+  /** 피상속인이 비거주자 — §14② 안내와 국내사업장 장부채무 칸 */
+  nonResident?: boolean;
 }
 
 export function DebtAllocationInput({
@@ -58,6 +63,8 @@ export function DebtAllocationInput({
   heirs,
   onChange,
   derivedCollateralDebts = [],
+  deathDate,
+  nonResident = false,
 }: DebtAllocationInputProps) {
   // 편집 모달 대상 (UI ephemeral — zustand store 금지)
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -108,7 +115,7 @@ export function DebtAllocationInput({
   // 상증령 §9②는 1호 식대를 clamp[500만, 1천만]으로 «하한까지» 두는데 종전 로컬 재구현은
   // 상한만 적용해 3백만 지출 시 엔진(500만)과 200만이 갈렸다. 엔진 단일 진실에 위임한다
   // — 사이드바(lib/stores/inheritance-summary.ts:167)가 이미 같은 헬퍼를 쓴다.
-  const funeralCalc = calcFuneralExpenseDeduction(funeralMeal, funeralBongan);
+  const funeralCalc = calcFuneralExpenseDeduction(funeralMeal, funeralBongan, deathDate);
   const funeralAppliedMeal = funeralCalc.mealApplied;
   const funeralAppliedBongan = funeralCalc.bonganApplied;
   const funeralApplied = funeralCalc.deduction;
@@ -122,8 +129,14 @@ export function DebtAllocationInput({
       <div className="rounded-md border border-sky-200 bg-sky-50/40 dark:bg-sky-950/20 p-3">
         <p className="text-xs text-sky-800 dark:text-sky-300">
           협의분할 모드에서는 <strong>모든 채무·공과·장례비</strong>를 항목으로 입력해야 합니다.
-          단일 합계 금액만 있으면 위 토글을 끄세요.
+          {!nonResident && "단일 합계 금액만 있으면 위 토글을 끄세요."}
         </p>
+        {nonResident && (
+          <p className="mt-1 text-xs text-sky-800 dark:text-sky-300" data-testid="nonresident-debt-items-guide">
+            비거주자는 해당 상속재산에 관한 <strong>공과금</strong>, 편집 창에서 <strong>국내사업장 장부의 사업상 채무</strong>로
+            켠 채무, 자산 카드의 담보채무만 뺍니다(상증법 §14②). 사업상 공과금은 「공과금」 항목에 넣으세요. 장례비는 빼지 않습니다.
+          </p>
+        )}
       </div>
 
       {/* 요약 테이블 (행 클릭 → 편집 모달) */}
@@ -138,6 +151,7 @@ export function DebtAllocationInput({
           selectedItemId={selectedItemId}
           onSelect={(id) => setSelectedItemId(id)}
           heirs={heirs}
+          nonResident={nonResident}
         />
       )}
 
@@ -165,6 +179,7 @@ export function DebtAllocationInput({
                 item={selectedItem}
                 heirs={heirs}
                 onUpdate={(patch) => update(selectedIndex, patch)}
+                nonResident={nonResident}
               />
             )}
           </div>
@@ -213,8 +228,14 @@ export function DebtAllocationInput({
           </div>
           {(funeralMeal > 0 || funeralBongan > 0) && (
             <div>
-              장례비 식대 {formatKRW(funeralMeal)} → 한도 {formatKRW(funeralAppliedMeal)} ·
-              봉안 {formatKRW(funeralBongan)} → 한도 {formatKRW(funeralAppliedBongan)}
+              {isFuneralBonganSeparateEra(deathDate) ? (
+                <>
+                  장례비 식대 {formatKRW(funeralMeal)} → 한도 {formatKRW(funeralAppliedMeal)} ·
+                  봉안 {formatKRW(funeralBongan)} → 한도 {formatKRW(funeralAppliedBongan)}
+                </>
+              ) : (
+                <>장례비 식대 {formatKRW(funeralMeal)} + 봉안 {formatKRW(funeralBongan)} → 합산 한도 500만~1,000만</>
+              )}
               {" "}
               <span className="font-semibold">합계 {formatKRW(funeralApplied)}</span>
             </div>

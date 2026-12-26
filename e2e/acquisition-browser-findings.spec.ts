@@ -662,8 +662,7 @@ test("[RENTAL-c] 증여 선택 — 민간임대사업자 카드 미노출", asyn
   await fillFirstDate(page, "2025", "06", "10");
   await next(page); // 0 → 1
   await fillAndVerify(page.getByPlaceholder("없으면 신고가액으로 과세"), "300000000");
-  await next(page); // 1 → 3
-  await next(page); // 3 → 4
+  await next(page); // 1 → 4 (건축물 증여는 3단계에 물을 것이 없다)
   await next(page); // 4 → 5
   await expect(page.getByRole("button", { name: /취득세 계산/ })).toBeVisible(); // 마지막 단계(감면 확인)까지 도달했다
   await expect(page.getByText("민간임대사업자 취득세 감면 신청")).toHaveCount(0);

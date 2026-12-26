@@ -41,6 +41,8 @@ function scTaxCap(gain: number, limitCalc: SpecificCorpLimitCalc | undefined) {
     deemedGiftTaxCap: {
       limitAmount: limitCalc.limitAmount,
       basis: { deemedGiftValue: gain, giftDeduction: limitCalc.giftDeductionApplied },
+      // 앞 증여를 합산한 신고는 ㉠를 마법사가 다시 계산한다
+      directGift: { value: limitCalc.directGiftValue, corpTaxShare: limitCalc.corpTaxShare },
     },
   } as const;
 }

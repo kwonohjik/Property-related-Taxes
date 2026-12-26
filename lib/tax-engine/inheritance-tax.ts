@@ -59,6 +59,8 @@ import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemptio
 import { allocationSourceParams } from "./inheritance-allocation-source";
 import { computeInheritanceTaxBase } from "./inheritance-tax-base-step";
 import { calcHeirAllocation } from "./inheritance-allocation";
+import { keepLiteralWhenTaxIncreases } from "./inheritance-allocation-net-share";
+import { inheritanceFilingForm9Echo } from "./inheritance-filing-form9-echo";
 import { reconcileSummaryWithAllocation } from "./inheritance-summary-reconcile";
 import { allocateFilingCreditByLargestRemainder } from "./inheritance-allocation-filing-credit";
 import { assertReportedFiling } from "./credits/inheritance-filing-credit";
@@ -113,6 +115,14 @@ export interface InheritanceTaxEngineOptions {
 export function calcInheritanceTax(
   input: InheritanceTaxInput,
   options: InheritanceTaxEngineOptions = {},
+): InheritanceTaxResult {
+  return keepLiteralWhenTaxIncreases((keepNegativeShares) => computeInheritanceTax(input, options, keepNegativeShares));
+}
+
+function computeInheritanceTax(
+  input: InheritanceTaxInput,
+  options: InheritanceTaxEngineOptions,
+  keepNegativeShares: boolean,
 ): InheritanceTaxResult {
   const brackets = resolveInheritanceBrackets(input.deathDate, options.brackets ?? DEFAULT_INHERITANCE_GIFT_BRACKETS);
   const appliedLawDate = input.deathDate;
@@ -304,6 +314,8 @@ export function calcInheritanceTax(
       deathDate: input.deathDate,
       // §69①2호 — 영리법인 면제(§3의2②)를 신고세액공제 기준에서 차감 (Path B fallback)
       corporateExemptionAmount,
+      // §30③ 「제28조에 따라 공제되는 증여세액」 — 영리법인 사전증여분도 §28 공제다(STEP 13.2 합산 뒤에도 사전증여분만)
+      corporatePriorGiftCredit: corporateExemption?.priorGiftCreditAmount ?? 0,
       // §69①1호 — §74 징수유예액도 신고세액공제 기준에서 차감 (STEP 13.1·13.2 재계산도 같은 클로저)
       culturalHeritageDeferredTax: culturalHeritageDeferral.deferredTax,
       heirGiftCreditBasis,
@@ -370,11 +382,12 @@ export function calcInheritanceTax(
       perHeirSurcharge,
       corporateExemption: corporateExemption?.amount ?? 0,
       corporateGiftTaxBase,
+      keepNegativeShares,
       isFiledOnTime: input.creditInput.isFiledOnTime,
       filingCreditRate: creditResult.filingCreditRate!, // §69 연도율 — 요약 단일진실(항상 설정·3% 고정 회귀 방지)
       // §29·§30 실제 공제액(한도·§30③ 클램프 후) — 납세의무자 ⑬에서 납부비율로 안분 (영리법인 면제 재계산과 무관한 값)
       foreignTaxCredit: creditResult.foreignTaxCredit,
-      shortTermReinheritCredit: creditResult.shortTermReinheritCredit,
+      shortTermReinheritCredit: creditResult.shortTermReinheritAllocationCredit ?? creditResult.shortTermReinheritCredit,
       // 조특법 특례 증여세 중 요약 경로가 공제하지 않은 금액 — 배부표 비환급 고지의 상한(영리법인 몫 부족분과 구별)
       specialTreatmentNonRefundable: creditResult.specialTreatmentNonRefundable ?? 0,
       // §69①1호 — 징수유예 상속인별 몫(⑭ 기준 차감)
@@ -405,6 +418,7 @@ export function calcInheritanceTax(
       if (
         prev.foreignTaxCredit !== creditResult.foreignTaxCredit ||
         prev.shortTermReinheritCredit !== creditResult.shortTermReinheritCredit ||
+        prev.shortTermReinheritAllocationCredit !== creditResult.shortTermReinheritAllocationCredit ||
         // 일반 §28이 후단 한도로 바뀌면 특례 비환급액도 바뀐다 — 배부 비환급 상한(specialTreatmentNonRefundable)을 최신 값으로
         prev.specialTreatmentNonRefundable !== creditResult.specialTreatmentNonRefundable
       ) {
@@ -625,6 +639,7 @@ export function calcInheritanceTax(
   return {
     decedentType: input.decedentType, // M-17: 신고기한 §67④ 비거주자 9개월 표시용 echo
     ...(input.foreignAddressHeir ? { foreignAddressHeir: true } : {}), // §67④ 외국 주소 상속인 9개월·별지9호 ⑦
+    ...inheritanceFilingForm9Echo(input, heirAllocationResult, presumedDetail, cutoffFilteredGifts), // 계산 불변
     grossEstateValue,
     exemptAmount,
     exemptionDetail,

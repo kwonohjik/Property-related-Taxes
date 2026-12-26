@@ -27,11 +27,14 @@ import type {
   FamilyBusinessPostMgmtInput,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
+/** §24 한도에 걸리지 않는 당초 신고 — 산입액이 과세표준에 그대로 더해진다(`base` = 당초 과세표준) */
+const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeduction: 0, deductionLimit: base, appraisalFee: 0 });
+
 function baseInput(over: Partial<FamilyBusinessPostMgmtInput> = {}): FamilyBusinessPostMgmtInput {
   return {
     appliedDeduction: 10_000_000_000, // 100억
     // 재계산 base 50억 (>30억 → 최고구간 50%). 공제액 전액 추징 시 marginal = 공제액 × 0.5. C-2.
-    baseTaxableAmount: 5_000_000_000,
+    originalReturn: uncapped(5_000_000_000),
     deathDate: "2025-07-01",
     filingDeadline: "2026-01-31",
     ofzExemptionActive: false,
@@ -216,7 +219,7 @@ describe("FB-C2 — 과세가액 산입 재계산 (§18의2⑤)", () => {
   it("FB-C2-REPRO: 공제 300억·base 300억 + 지분감소 → 추징 150억(재계산 증가분) (버그 300억 아님)", () => {
     const r = calcFamilyBusinessPostMgmt({
       appliedDeduction: 30_000_000_000,
-      baseTaxableAmount: 30_000_000_000,
+      originalReturn: uncapped(30_000_000_000),
       deathDate: "2025-01-01",
       filingDeadline: "2025-07-31",
       ofzExemptionActive: false,
@@ -235,7 +238,8 @@ describe("FB-C2 — 과세가액 산입 재계산 (§18의2⑤)", () => {
   it("FB-C2-MARGINAL-LOW: base 0 + 공제 5억 → 추징 9천만(≠산입액 5억, 누진 마진 의존)", () => {
     const r = calcFamilyBusinessPostMgmt({
       appliedDeduction: 500_000_000,
-      baseTaxableAmount: 0,
+      // 당초 과세표준 0 = 공제가 과세가액을 다 덮은 신고(한도액 5억 > 0)
+      originalReturn: { taxableEstateValue: 500_000_000, rawTotalDeduction: 500_000_000, deductionLimit: 500_000_000, appraisalFee: 0 },
       deathDate: "2025-01-01",
       filingDeadline: "2025-07-31",
       ofzExemptionActive: false,

@@ -88,6 +88,8 @@ describe("⑧ validateRelatedStockInput", () => {
 });
 
 describe("⑧ 최종 검증 · ⑫ Zod · 단계 진행", () => {
+  /** 비과세·불산입 합이 상속재산가액을 넘으면 따로 막힌다(부표 1 Q4) — 폼에도 출연 재산이 든 상속재산을 넣는다 */
+  const ESTATE: FormState["estateItems"] = [{ id: "e1", category: "cash", name: "예금", marketValue: 6_000_000_000 }];
   it.each([{}, { relatedStockBusinessYear: "before_2021" } as const])("%o: 셋 다 같은 문구로 막는다", (over) => {
     const message = validateInheritanceTaxInput(input(over));
     expect(message).toContain("§16②");
@@ -96,7 +98,7 @@ describe("⑧ 최종 검증 · ⑫ Zod · 단계 진행", () => {
     expect(parsed.error!.issues).toHaveLength(1);
     expect(parsed.error!.issues[0].path.join(".")).toBe("exemptions.0.relatedStockBusinessYear");
     expect(parsed.error!.issues[0].message).toBe(message);
-    const form: FormState = { ...INITIAL_FORM, ...TRANSITION, exemptionItems: [item(over)] };
+    const form: FormState = { ...INITIAL_FORM, ...TRANSITION, estateItems: ESTATE, exemptionItems: [item(over)] };
     expect(collectStepErrors(2, form)).toEqual([message]);
   });
 
@@ -105,7 +107,7 @@ describe("⑧ 최종 검증 · ⑫ Zod · 단계 진행", () => {
     const parsed = inheritanceTaxInputSchema.safeParse(input(BEFORE));
     expect(parsed.success).toBe(true);
     expect(parsed.data!.exemptions![0].relatedStockBusinessYear).toBe("before_2021");
-    expect(collectStepErrors(2, { ...INITIAL_FORM, ...TRANSITION, exemptionItems: [item(BEFORE)] })).toEqual([]);
+    expect(collectStepErrors(2, { ...INITIAL_FORM, ...TRANSITION, estateItems: ESTATE, exemptionItems: [item(BEFORE)] })).toEqual([]);
   });
 
   it("상속개시일을 현행으로 바꾸면 남은 답은 계산에 쓰지 않는다", () => {

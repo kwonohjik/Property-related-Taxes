@@ -191,7 +191,7 @@ describe("감정평가수수료 — 1·2호 한정 요건", () => {
     for (const has of [true, false]) {
       const { container } = render(
         <AppraisalFeeSection taxType={taxType} hasAppraisalAsset={has} onChange={() => {}}
-          value={{ appraisalRealEstateFee: "", appraisalUnlistedFee: "", appraisalUnlistedTargetCount: "", appraisalUnlistedAgencyCount: "", appraisalTangibleFee: "" }} />,
+          value={{ appraisalRealEstateFee: "", appraisalUnlistedFee: "", appraisalUnlistedTargetCount: "", appraisalUnlistedAgencyCount: "", appraisalTangibleFee: "", appraisalUnlistedApplyDate: "", appraisalTangibleDate: "" }} />,
       );
       expect(container.textContent).toContain(text);
       expect(container.textContent).toContain("평가심의위원회가 평가를 의뢰해");

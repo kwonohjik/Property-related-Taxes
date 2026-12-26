@@ -22,6 +22,8 @@ const POSSIBLY_FINANCIAL_EXEMPTIONS: ReadonlySet<string> = new Set([
   "inh_public_trust",
   "inh_disaster_relief",
   "inh_political_party",
+  "inh_welfare_fund_bequest",
+  "inh_state_donation",
 ]);
 
 /** N-55 — 과세가액에 들어가지 않는 금융재산. 확인된 해석은 공익법인 출연(§16) 사안이라 나머지는 단정하지 않는다 */

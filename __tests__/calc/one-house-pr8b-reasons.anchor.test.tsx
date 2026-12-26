@@ -101,7 +101,7 @@ const U1 = (today: string) =>
   mkCase(today, {
     isOneHousehold: true, transferDate: "2025-06-02", contractTotalPrice: "800000000",
     asset: { assetKind: "housing", acquisitionDate: "2015-01-10" },
-    houses: [{ id: "u", region: "non_capital", acquisitionOrigin: "general", acquisitionDate: "2018-03-01", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalResolvedDate: "2020-01-15" }],
+    houses: [{ id: "u", region: "non_capital", acquisitionOrigin: "general", acquisitionDate: "2018-03-01", oneHouseUnavoidableOutsideCapital: true, regionCode: "4311110100", unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalResolvedDate: "2020-01-15" }],
   });
 const RURAL_3HO = { id: "rural", region: "non_capital", acquisitionOrigin: "general", acquisitionDate: "2020-01-10", oneHouseRuralHouse: true, ruralHouseKind: "return_to_farm", ...RETURN_TO_FARM_ROW_OK, ruralOutsideCapitalEupMyeon: true, ruralLandAreaSqm: "300", ruralWholeHouseholdMoved: true, ruralHighPriceAtAcquisition: false, ruralReturnedToFarmExitHouse: false };
 const R2 = (today: string) =>
@@ -177,7 +177,7 @@ const U = (transfer: string, gen: string) =>
   mkCase("2024-01-02", {
     isOneHousehold: true, transferDate: transfer, contractTotalPrice: "800000000",
     asset: { assetKind: "housing", acquisitionDate: gen },
-    houses: [{ id: "u", region: "non_capital", acquisitionOrigin: "general", acquisitionDate: "2018-03-02", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalResolvedDate: "2022-01-03" }],
+    houses: [{ id: "u", region: "non_capital", acquisitionOrigin: "general", acquisitionDate: "2018-03-02", oneHouseUnavoidableOutsideCapital: true, regionCode: "4311110100", unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalResolvedDate: "2022-01-03" }],
   });
 const R = (transfer: string, gen: string) =>
   mkCase("2024-01-02", {

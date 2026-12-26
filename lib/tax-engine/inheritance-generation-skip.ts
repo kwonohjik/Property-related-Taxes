@@ -3,12 +3,15 @@
  *
  * inheritance-tax.ts 800줄 정책 준수를 위해 분리. 순수 함수.
  *
- * 분자 = 유증·상속분(비과세·불산입 제외) + 상속인이면 추정상속재산 + §13 cutoff 내 사전증여.
+ * 분자 = 유증·상속분(비과세·불산입 제외) + 상속인이면 추정상속재산 − 맡은 공과금·장례비·채무 + §13 cutoff 내 사전증여.
  *   - 비과세·불산입 제외: 「상속재산은 상속세 과세가액 상당액」(서일46014-10683, 2003.5.28.)
  *   - 추정상속재산: 자녀가 모두 포기해 상속인이 된 손자녀의 몫만. 재삼46014-1069(1999.6.4.)는 「할증 상속세액은 추정상속재산을 포함하여 계산」한다고
  *     답했고, 「상속인이 법정상속분으로 상속받은 것으로 본다」는 §3 납부세액·연대납부의무 계산에 대한 답이다. 분자에 누구 몫으로 넣는지는 직접 답이 없어
  *     상속인별 배부표·§24 2호와 같은 몫을 넣고 「확인 필요」로 알린다.
- *   - 맡은 공과금·장례비·채무는 빼지 않는다 — 직접 답한 해석례가 없어, 빼면 할증이 달라질 때 「확인 필요」로 알린다(사용자 결정 대기 — 별지9호 리뷰 Q-5)
+ *   - 맡은 공과금·장례비·채무를 뺀다(사용자 결정 2026-12-26 — 별지9호 리뷰 Q-5). 직접 답한 해석례가 없어, 빼서 할증이 달라지면
+ *     「확인 필요」로 알린다. 2000.1.1. 이후 개시분은 받은 재산을 넘는 금액을 사전증여에서 빼지 않는다(§13① 후단과 같은 순서 —
+ *     빼면 할증이 달라질 때 이것도 알린다).
+ *     20억원(40%) 판정도 뺀 금액으로 한다.
  *   - 상속받은 재산이 없으면 할증 없음(재산세과-149, 2010.3.10.)
  * 분모 = adjustedDenominator = taxableEstateValue − 영리법인 등 사전증여(nonHeirNonLegateeGifts).
  *   분자 합이 분모보다 크면 분자 합으로 나눈다 — 「차지하는 비율」의 합은 1을 넘지 않는다(분모는 채무·장례비를 뺀 금액이라 넘을 수 있다).
@@ -25,6 +28,7 @@ import type {
   InheritanceGenerationSkipHeirRow,
 } from "./types/inheritance-gift.types";
 import { statutoryHeirIds } from "./inheritance-legal-share";
+import { isDebtExcessDisregardedEra } from "./inheritance-debt-excess";
 import { aggregatePriorGiftByDonee } from "./inheritance-allocation";
 import { aggregatePerHeirAmounts } from "./inheritance-per-heir-amounts";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
@@ -90,8 +94,20 @@ function numeratorPartsOf(input: InheritanceTaxInput, estate: GenerationSkipPara
     const presumedShare = of(presumed, heir.id);
     const presumedPart = statutory.has(heir.id) ? presumedShare : 0;
     const priorGiftPart = of(giftByDonee, heir.id);
+    const burden =
+      of(debts.debtPrincipalByHeir, heir.id) +
+      of(debts.publicChargeByHeir, heir.id) +
+      of(debts.funeralByHeir, heir.id) +
+      of(debts.aggregateDebtByHeir, heir.id);
+    const inherited = receivedAmount - exemptPart + presumedPart;
+    const burdenBase = isDebtExcessDisregardedEra(input.deathDate) ? inherited : inherited + priorGiftPart;
+    /** 분자에서 실제로 뺀 금액 */
+    const burdenPart = Math.min(burden, Math.max(0, burdenBase));
     return {
-      numerator: receivedAmount - exemptPart + presumedPart + priorGiftPart,
+      numerator: inherited + priorGiftPart - burdenPart,
+      burdenPart,
+      /** 분자에서 다 빼지 못한 금액 — 2000.1.1. 이후 개시분은 사전증여에서 빼지 않는다 */
+      burdenExcess: burden - burdenPart,
       priorGiftPart,
       exemptPart,
       presumedPart,
@@ -100,12 +116,6 @@ function numeratorPartsOf(input: InheritanceTaxInput, estate: GenerationSkipPara
       noInheritedProperty: receivedAmount + presumedShare <= 0,
       /** 상속인이 아닌 수유자가 재산을 받았는가 — 받는 사람을 고르지 않은 비과세·불산입 재산이 이 사람 몫일 수 있다 */
       receivedAsLegatee: receivedAmount > 0 && !statutory.has(heir.id),
-      /** 맡은 공과금·장례비·채무 — 분자에서 빼지 않는다 */
-      burden:
-        of(debts.debtPrincipalByHeir, heir.id) +
-        of(debts.publicChargeByHeir, heir.id) +
-        of(debts.funeralByHeir, heir.id) +
-        of(debts.aggregateDebtByHeir, heir.id),
     };
   };
 }
@@ -184,7 +194,7 @@ export function computeGenerationSkipSurcharge(
     const surchargeById = new Map(surcharged.map((c, i) => [c.heir.id, surcharges[i]]));
 
     for (const { heir, parts, isMinor } of candidates) {
-      const { numerator, priorGiftPart, exemptPart, presumedPart, noInheritedProperty } = parts;
+      const { numerator, priorGiftPart, exemptPart, presumedPart, burdenPart, noInheritedProperty } = parts;
       const base = {
         heirId: heir.id,
         heirName: heir.name,
@@ -192,6 +202,7 @@ export function computeGenerationSkipSurcharge(
         priorGiftPart,
         ...(exemptPart > 0 ? { exemptPart } : {}),
         ...(presumedPart > 0 ? { presumedPart } : {}),
+        ...(burdenPart > 0 ? { burdenPart } : {}),
         isMinor,
       };
 
@@ -213,14 +224,17 @@ export function computeGenerationSkipSurcharge(
     }
 
     if (computedTax > 0) {
-      const netOfBurden = surchargesOf(surcharged.map((c) => Math.max(0, c.parts.numerator - c.parts.burden)));
+      const beforeBurden = surchargesOf(surcharged.map((c) => c.parts.numerator + c.parts.burdenPart));
+      const excessDeducted = surchargesOf(surcharged.map((c) => Math.max(0, c.parts.numerator - c.parts.burdenExcess)));
+      const differs = (other: typeof surcharges) => surcharges.some((x, i) => Math.abs(x.surcharge - other[i].surcharge) > 1);
       const recognized = new Map((estate.exemptionDetail?.itemResults ?? []).map((r) => [r.ruleId, r.exemptAmount]));
       notices.push(
         ...generationSkipNotices(
           surcharged.map(({ heir, parts }) => ({ name: heir.name?.trim() || "세대생략 상속인·수유자", ...parts })),
           {
             noDenominator: adjustedDenominator <= 0,
-            burdenMatters: surcharges.some((x, i) => Math.abs(x.surcharge - netOfBurden[i].surcharge) > 1),
+            burdenMatters: differs(beforeBurden),
+            excessMatters: differs(excessDeducted),
             unassignedExempt: (input.exemptions ?? [])
               .filter((e) => (e.heirAllocations?.length ?? 0) === 0)
               .reduce((sum, e) => sum + (recognized.get(e.ruleId) ?? 0), 0),
@@ -333,7 +347,7 @@ export function computeGenerationSkipSurcharge(
 /** §27 고지 — 결과 「주의 사항」. 계산에 따라 할증이 달라질 수 있는 것만 알린다(비율 상한 자체는 산식 카드가 적는다). */
 function generationSkipNotices(
   people: Array<{ name: string } & ReturnType<ReturnType<typeof numeratorPartsOf>>>,
-  ctx: { noDenominator: boolean; burdenMatters: boolean; unassignedExempt: number },
+  ctx: { noDenominator: boolean; burdenMatters: boolean; excessMatters: boolean; unassignedExempt: number },
 ): string[] {
   const head = `세대생략 할증(${INH.GENERATION_SKIP}): `;
   const total = (of: (p: (typeof people)[number]) => number) => people.reduce((sum, p) => sum + of(p), 0);
@@ -346,7 +360,11 @@ function generationSkipNotices(
   }
   if (ctx.burdenMatters)
     out.push(
-      `${head}할증 대상자가 맡은 공과금·장례비·채무 ${won(total((p) => p.burden))}을 받은 재산에서 빼지 않고 계산했습니다. 빼면 할증이 달라지는데, 빼는지를 직접 답한 해석례를 찾지 못했습니다(확인 필요).`,
+      `${head}할증 대상자가 맡은 공과금·장례비·채무 ${won(total((p) => p.burdenPart))}을 받은 재산에서 빼고 계산했습니다. 빼지 않으면 할증이 달라지는데, 빼는지를 직접 답한 해석례를 찾지 못했습니다(확인 필요).`,
+    );
+  if (ctx.excessMatters)
+    out.push(
+      `${head}할증 대상자가 맡은 공과금·장례비·채무 중 받은 재산(비과세·불산입 제외)을 넘는 ${won(total((p) => (p.priorGiftPart > 0 ? p.burdenExcess : 0)))}은 사전증여에서 빼지 않았습니다. 빼면 할증이 달라지는데, 빼는지를 직접 답한 해석례를 찾지 못했습니다(확인 필요).`,
     );
   if (total((p) => p.priorGiftPart) > 0)
     out.push(

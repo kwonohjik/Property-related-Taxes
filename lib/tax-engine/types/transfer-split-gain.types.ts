@@ -11,6 +11,7 @@ import type { CarryoverExclusionReason } from "../transfer-tax-carryover-eligibi
 import type { FilingUnitCarryoverComparison } from "../transfer-tax-aggregate-carryover-scope";
 import type { DonorBuiltPenaltyEcho } from "./transfer-carryover.types";
 import type { SpouseResidenceEcho } from "../one-house/spouse-carryover-residence";
+import type { TransferTaxInput } from "./transfer.types";
 
 /**
  * §164⑨ 1호 건물 split 토지분 산출근거 (총액 3후보) — Record(Map 금지, JSON 소실).
@@ -140,6 +141,13 @@ export interface SplitPartCarryoverEstimatedEcho {
   /** 개산공제(분자 × 3%, 지분 반영) 산출액 — 적용(A) 파트만. swap이면 파트 `appraisalDeduction`은 0이지만 이 값은 비교에 쓰인 산출액이다 */
   lumpDeduction?: number;
 }
+
+/** 파트 이월과세 채택 시나리오의 취득 사실 — 원 입력과 달라지는 필드만 */
+export type SplitCarryoverRateBasis = Pick<
+  TransferTaxInput,
+  | "acquisitionCause" | "acquisitionDate" | "landAcquisitionDate" | "landAcquisitionCause"
+  | "landDecedentAcquisitionDate" | "landDonorAcquisitionDate" | "isSeparateAcquisition" | "actualAcquisitionDates"
+>;
 
 /** 파트 이월과세의 증여 사건 echo (`SplitGainResult.carryoverEvent`) */
 export interface SplitCarryoverEventEcho {
@@ -478,8 +486,10 @@ export interface SplitGainResult {
   nonBusinessLandPart?: SplitNonBusinessLandPart;
   /** G-3 나중 취득 부수토지분 — §155⑳ 특례 경로가 비과세에서 뗄 때만 (`SplitLaterLandPart`) */
   laterLandPart?: SplitLaterLandPart;
-  /** [echo] 주택보다 나중에 취득한 토지분(`land`)이 보유요건 미달로 1세대1주택 비과세에서 빠졌다 — `applyHousingLandExclusions` */
+  /** [echo] 주택보다 나중에 취득한 토지분(`land`)이 보유·거주요건 미달로 1세대1주택 비과세에서 빠졌다 — `applyHousingLandExclusions` */
   laterLandExemptExcluded?: true;
+  /** [echo] 위 제외의 원인 — 둘 다면 `holding` */
+  laterLandExemptCause?: "holding" | "residence";
   /**
    * [echo] 증축으로 늘어난 한도 내 부수토지분 — 증축 후 보유요건 미달로 비과세에서 빠져 전액 과세된 몫(`applyHousingLandExclusions`).
    * `land.taxableGainAfterProration`에 이미 들어 있다(따로 더하지 않는다). 함께 양도 단위의 재산세제과-915 조각이 이 몫을 뺀다.
@@ -522,6 +532,8 @@ export interface SplitGainResult {
   acqSplitJudgment?: AcqSplitJudgmentDetail;
   /** 파트 이월과세의 증여 사건 echo — 파트 이월과세 입력이 있을 때만 */
   carryoverEvent?: SplitCarryoverEventEcho;
+  /** 파트 이월과세가 채택한 취득 사실 — 다건 세율 재계산 전용(자산 단위 `CarryoverTaxationDetail.adoptedRateBasis`의 파트 판) */
+  carryoverRateBasis?: SplitCarryoverRateBasis;
   note: string;
   /** 본인 신고 부분 — UI 결과 뷰 표시용 */
   selfOwns: "both" | "building_only" | "land_only";

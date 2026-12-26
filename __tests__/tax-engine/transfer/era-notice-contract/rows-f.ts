@@ -107,7 +107,7 @@ const OVERLAP: PipelineCell = {
     asset: { assetKind: "housing", acquisitionDate: "2010-08-15" },
     houses: [
       { id: "inh", region: "non_capital", acquisitionDate: "1995-01-01", isInherited: true, inheritedDate: "2016-05-01", isCoInherited: false, decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true, acquisitionOrigin: "general" },
-      { id: "b", region: "non_capital", acquisitionDate: "2017-02-03", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalUnresolved: true, acquisitionOrigin: "general" },
+      { id: "b", region: "non_capital", regionCode: "4311110100", acquisitionDate: "2017-02-03", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalUnresolved: true, acquisitionOrigin: "general" },
     ],
   } as Form,
 };

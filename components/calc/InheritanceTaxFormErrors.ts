@@ -7,16 +7,21 @@
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
+import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { unrealDeathDateMessage } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
+import { familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
 import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitMedicalUnanswered } from "@/lib/calc/inheritance-required-inputs";
 import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs";
-import { presumedForProfitAllocationIssues } from "@/lib/calc/inheritance-validate-items";
+import { presumedNonHeirAllocationIssues } from "@/lib/calc/inheritance-validate-items";
 import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { exemptionOverEstateIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
 import { validateCryptoFields } from "@/lib/calc/inheritance-validate";
 import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
@@ -131,6 +136,8 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   actualFilingDate: "실제 신고일",
   priorAssessmentNotified: "과세표준 결정 통지",
   isUnderReported: "과소신고 여부",
+  underReportExclusionAmount: "적용제외 사유 해당 세액",
+  amendedFilingDate: "수정신고일",
   reportedTaxBase: "신고한 과세표준",
   isUnfiled: "무신고 여부",
 
@@ -211,12 +218,22 @@ export function formatInheritanceApiError(data: { error?: string; issues?: ApiIs
 export function collectStepErrors(step: number, form: FormState): string[] {
   const errors: string[] = [];
   if (step === 0) {
+    const unrealDeathDate = unrealDeathDateMessage(form.deathDate);
     if (!form.deathDate) errors.push("상속개시일(사망일)을 입력하세요.");
+    else if (unrealDeathDate) errors.push(unrealDeathDate);
     else if (deathDateBelowTaxFloor(form.deathDate)) errors.push(PRE_2016_INHERITANCE_TAX_MESSAGE);
     if (form.heirs.length === 0)
       errors.push(
         "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)",
       );
+    // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — 칸이 이 단계 상속인·동거가족 카드에 있다. 최종 ⑧·⑫와 같은 술어
+    const [fetusIssue] = fetusAndBirthDateIssues({
+      heirs: form.heirs,
+      cohabitantDependents: form.cohabitantDependents,
+      priorGifts: form.priorGifts,
+      deathDate: form.deathDate || undefined,
+    });
+    if (fetusIssue) errors.push(fetusIssue.message);
     // 영리법인 주주의 납부의무자 범위(상속개시일별) — 주주 칸이 이 단계의 상속인 편집 모달에 있다. 최종 ⑧·⑫와 같은 술어
     const shareholderEraErr = corporateShareholderEraIssue(form.heirs, form.deathDate || undefined);
     if (shareholderEraErr) errors.push(shareholderEraErr.message);
@@ -293,9 +310,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         deathDate: form.deathDate || undefined,
       }).map((iss) => iss.message),
     );
-    // 영리법인에 배분한 추정상속재산(옛 이력) — 해제 버튼이 이 단계에 있다. 최종 ⑧·⑫와 같은 술어
+    // 상속인이 아닌 사람에게 배분한 추정상속재산 — 해제 버튼이 이 단계에 있다. 최종 ⑧·⑫와 같은 술어
     errors.push(
-      ...presumedForProfitAllocationIssues({
+      ...presumedNonHeirAllocationIssues({
         presumedItems: form.presumedItems,
         heirs: form.heirs,
         deathDate: form.deathDate || undefined,
@@ -308,6 +325,17 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     for (const ex of form.exemptionItems) {
       const yearIssue = relatedStockBusinessYearIssue(ex, opening);
       if (yearIssue) errors.push(yearIssue);
+    }
+    // 비과세·불산입 인정액 합 > 상속재산가액 — 칸이 이 단계에 있다. 최종 ⑧·⑫와 같은 헬퍼 (부표 1 Q4)
+    if (form.exemptionItems.length > 0) {
+      const overErr = exemptionOverEstateIssue({
+        ...opening,
+        deathDate: form.deathDate,
+        decedentType: form.decedentType,
+        estateItems: buildInheritanceEngineItems([...form.estateItems, ...form.stockItems], form.deathDate || undefined),
+        exemptions: form.exemptionItems,
+      });
+      if (overErr) errors.push(overErr);
     }
     // 상속인·수유자가 아닌 사람에게 배분한 비과세·채무 — 최종 ⑧·⑫와 같은 술어
     errors.push(
@@ -365,11 +393,17 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       ? {
           familyBusinessDirectAmount: parseAmount(form.familyBusinessDirectAmount),
           familyBusinessValue: parseAmount(form.familyBusinessValue),
+          familyBusinessYears: form.familyBusinessYears ? parseInt(form.familyBusinessYears, 10) : undefined,
           familyBusiness: form.familyBusiness,
         }
       : undefined;
     if (familyBusinessAmendedClaim(form.deathDate, form.decedentType, familyBusinessSent))
       errors.push(FAMILY_BUSINESS_AMENDED_MESSAGE);
+    else {
+      // 직접 입력한 금액의 경영 연수 — ⑧·⑫와 같은 술어
+      const fbYears = familyBusinessYearsIssue(familyBusinessSent, form.decedentType);
+      if (fbYears) errors.push(fbYears.message);
+    }
     // 연부연납 (§71·§72) — 활성 시 희망기간·미래율 검증
     if (form.installmentEnabled) {
       const years = parseInt(form.installmentYears, 10);

@@ -15,6 +15,7 @@ import { CarryoverDonorBuiltSection } from "./CarryoverDonorBuiltSection";
 import { bgCarryoverForm, bgCarryoverFormKey, bgCarryoverParts, bgCoDonorStdParts, bgStrayLandBuildingStd } from "@/lib/calc/bg-carryover-parts";
 import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
 import { bgHouseSplitActive } from "@/lib/calc/bg-house-split";
+import { buildingStdBgTwoPartsApplies } from "@/lib/calc/building-std-two-parts";
 
 interface Props {
   asset: AssetForm;
@@ -45,6 +46,8 @@ export function BurdenedGiftCarryoverBlock({ asset, onChange, coDonorNeedsStdPri
    * (④ 양도인 쪽도 한 값을 건물 자리에 싣는다). 그래서 0은 오입력이 아니라 「합계를 한 칸에」의 정상 입력이다. 토글 C(houseSplit)면 토지·건물을 따로 계산한다.
    */
   const singleStd = houseSplit ? undefined : asset.assetKind === "housing" ? "housing" : asset.assetKind === "commercial_building" ? "commercial" : undefined;
+  /** 건물(토지 제외) · 토지·건물 모두 본인 — 양도인 쪽 기준시가가 가목 + 나목이므로(④와 같은 술어) 당초 증여자도 두 칸에 나눠 받는다. */
+  const buildingTwoParts = buildingStdBgTwoPartsApplies(asset);
   /**
    * 재개발·재건축 완공 아파트 원조합원 × 기준시가 평가 — 취득가액은 종전 부동산(기존건물과 그 부수토지)의 것이다(「소득세법 시행령」 제166조 제2항·제7항 제1호,
    * 「소득세법」 제97조의2 제1항 제1호 「해당 자산을 취득할 당시」). 엔진은 두 칸 합계만 쓴다(2026-11-04 실측). 환산(K-5)은 이 칸 대신 §166③ 칸을 쓰므로 종전 안내를 둔다.
@@ -113,7 +116,9 @@ export function BurdenedGiftCarryoverBlock({ asset, onChange, coDonorNeedsStdPri
                     ? "국세청이 토지와 건물을 일괄 고시하는 상업용 건물·오피스텔(「소득세법」 제99조 제1항 제1호 다목)이면 그 기준시가를 이 칸에 넣고 건물 칸은 0을 입력하세요. 그 밖에는 개별공시지가 × 면적입니다 — 두 칸 합계로 계산합니다."
                     : asset.assetKind === "land"
                       ? "개별공시지가 × 면적."
-                      : "개별공시지가 × 면적. 토지가 없으면 0을 입력하세요."
+                      : buildingTwoParts
+                        ? "당초 증여자 취득 당시 부수토지의 개별공시지가 × 면적(「소득세법」 제99조 제1항 제1호 가목)입니다. 건물 칸과 합계로 계산합니다."
+                        : "개별공시지가 × 면적. 토지가 없으면 0을 입력하세요."
               }
             >
               <CurrencyInput
@@ -141,7 +146,9 @@ export function BurdenedGiftCarryoverBlock({ asset, onChange, coDonorNeedsStdPri
                     ? "토지 칸에 개별주택가격·공동주택가격을 넣었으면 0을 입력하세요 — 빈칸은 「미입력」으로 처리되어 계산이 차단됩니다."
                     : singleStd === "commercial"
                       ? "토지 칸에 일괄 고시 기준시가를 넣었으면 0을 입력하세요. 그 밖에는 국세청 건물 기준시가(「소득세법」 제99조 제1항 제1호 나목)입니다."
-                      : asset.assetKind === "building"
+                      : buildingTwoParts
+                        ? "당초 증여자가 건물을 취득할 당시의 국세청 건물 기준시가(「소득세법」 제99조 제1항 제1호 나목) — 직접 신축했으면 사용승인일 당시(「소득세법 시행령」 제162조 제1항 제4호). 부수토지 금액은 토지 칸에 입력하세요."
+                        : asset.assetKind === "building"
                         ? "당초 증여자가 건물을 취득할 당시의 국세청 건물 기준시가(「소득세법」 제99조 제1항 제1호 나목) — 직접 신축했으면 사용승인일 당시(「소득세법 시행령」 제162조 제1항 제4호). 토지는 양도 자산이 아니므로 토지 칸은 0입니다."
                         : "건물이 없으면 0을 입력하세요 — 빈칸은 「미입력」으로 처리되어 계산이 차단됩니다."
               }

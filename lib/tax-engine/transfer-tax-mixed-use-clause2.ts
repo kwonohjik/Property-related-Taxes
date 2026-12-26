@@ -23,9 +23,9 @@ function shortTermRate(holdingYears: number, isHousing: boolean): number | null 
   return null;
 }
 
-/** 주택분 파트인가 — 가르기 전(`housing`)과 가른 뒤(`housing_land` · `housing_building`)를 함께 본다. */
+/** 주택분 파트인가 — 가르기 전(`housing`)과 가른 뒤(`housing_land` · `housing_building`) · 바꾼 부분(`housing_usage_change`(_land · _building) — SR1225-136)을 함께 본다. */
 export const isHousingRatePart = (kind: MixedUseRatePartKind): boolean =>
-  kind === "housing" || kind === "housing_land" || kind === "housing_building";
+  kind === "housing" || kind === "housing_land" || kind === "housing_building" || kind.startsWith("housing_usage_change");
 
 /**
  * §104⑤ 비교과세용 파트 — 겸용주택의 주택분(SR1225-23 — 토지·건물로 갈릴 수 있다)·상가토지분·상가건물분.
@@ -82,19 +82,12 @@ function mixedPartRateKey(p: MixedUseRatePart, brackets: TaxBracket[]): string {
 
 /**
  * SR1225-23 — 주택 토지 · 건물을 세율 파트 둘로 가를 것인가. 일반 주택의 토지·건물 분리 취득(`prepareSplitParts` 게이트 7)과 같은 규칙이다:
- * 확정 세율(단기세율 · 누진 구간 + 가산율)이 같으면 가르지 않는다. 단기세율 구간이 같으면 해당 호 집합이 같아 §104⑤2호에서 다시 합산되므로
- * 역시 가르지 않는다. 주택분 소득 합이 0 이하여도 가른다 — 토지 차손과 건물 이익이 통산되는 세율군이 다르고(영 §167의2①), 합이 0원을 지나는
- * 순간 건물의 세율이 단기세율로 바뀌면 세액이 끊긴다.
+ * 해당 호 집합이 다르면(= 단기세율 구간이 다르면 — 가산율은 두 파트가 같다) 중과로 확정 세율이 우연히 같아져도 가른다(§104⑤2호).
+ * 구간이 같으면 §104⑤2호에서 다시 합산되므로 가르지 않는다. 주택분 소득 합이 0 이하여도 가른다 — 토지 차손과 건물 이익이 통산되는
+ * 세율군이 다르고(영 §167의2①), 합이 0원을 지나는 순간 건물의 세율이 단기세율로 바뀌면 세액이 끊긴다.
  */
-export function shouldSplitHousingRateParts(land: MixedUseRatePart, building: MixedUseRatePart, brackets: TaxBracket[]): boolean {
-  if (shortTermRate(land.holdingYears, true) === shortTermRate(building.holdingYears, true)) return false;
-  const fixedRate = (p: MixedUseRatePart) => {
-    const key = mixedPartRateKey(p, brackets);
-    if (key.startsWith("rate:")) return key;
-    const base = Math.max(0, p.income);
-    return `${key}:${(brackets.find((b) => base <= (b.max ?? Infinity)) ?? brackets[brackets.length - 1]).rate}`;
-  };
-  return fixedRate(land) !== fixedRate(building);
+export function shouldSplitHousingRateParts(land: MixedUseRatePart, building: MixedUseRatePart): boolean {
+  return shortTermRate(land.holdingYears, true) !== shortTermRate(building.holdingYears, true);
 }
 
 /**
@@ -218,7 +211,7 @@ export function evaluateMixedClause2(
   return best;
 }
 
-/** 0..n-1의 모든 순열(n ≤ 5 — 겸용 파트는 주택(토지·건물로 갈리면 둘)·상가 토지·상가 건물·배율 초과분뿐이다). */
+/** 0..n-1의 모든 순열(n ≤ 6 — 겸용 파트는 주택(토지·건물로 갈리면 둘)·바꾼 부분(SR1225-136)·상가 토지·상가 건물·배율 초과분뿐이다). */
 function permutationsOf(n: number): number[][] {
   if (n <= 1) return [Array.from({ length: n }, (_, i) => i)];
   const out: number[][] = [];

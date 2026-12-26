@@ -21,6 +21,7 @@ import { landPartPriorResidenceNotice } from "./transfer-split-land-residence-no
 import { landHoldingResidenceCapNotice } from "./transfer-land-holding-residence-notice";
 import { appurtenantLandLthdNoticeText } from "./appurtenant-land-lthd-rate";
 import { pushLongTermHoldingSteps } from "./transfer-tax-lthd-steps";
+import { cardRateResidenceYears } from "./lthd-card-residence";
 import type { LthdExclusionReason } from "./legal-codes/transfer";
 import type { CalculationStep, TransferTaxInput } from "./types/transfer.types";
 import type { NblPartLthdDetail, UsageConversionDetail } from "./types/transfer-result.types";
@@ -204,7 +205,8 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
     holdingPeriod: displayHoldingPeriod,
     longTermHoldingRate,
     longTermHoldingDeduction,
-    residenceYearsForStep: Math.floor(resolveRateResidenceMonths(a.effectiveInput) / 12),
+    // 부수토지 카드는 그 카드 보유기간 중 거주 — 공제율이 쓴 값(`lthd-card-residence.ts`). 산식·하위 단계·거주 기간분이 이 값을 읽는다.
+    residenceYearsForStep: cardRateResidenceYears(exemptionJudgeInput) ?? Math.floor(resolveRateResidenceMonths(a.effectiveInput) / 12),
     table2ResidenceYearsForStep,
     meetsTable2Residence,
     isOneHousehold: exemptionJudgeInput.isOneHousehold,

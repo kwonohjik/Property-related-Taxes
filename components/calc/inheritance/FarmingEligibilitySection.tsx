@@ -182,7 +182,7 @@ export function FarmingEligibilitySection({
   /** 자격 후보는 상속인만 (상증령 §16③) — 수유자·법인·뒤 순위 친족 제외 */
   const statutoryHeirs = useMemo(() => {
     const ids = statutoryHeirIds(heirs ?? []);
-    return (heirs ?? []).filter((h) => ids.has(h.id));
+    return (heirs ?? []).filter((h) => ids.has(h.id) && !h.isFetus); // 태아는 영농 종사 요건 불가
   }, [heirs]);
   /** 상속인별 평가를 켜면 상속인 요건은 상속인별 카드에서만 받는다 — 일괄 칸은 피상속인 것만 남긴다 */
   const perHeir = farming?.heirAssessments !== undefined;
@@ -481,7 +481,7 @@ export function FarmingEligibilitySection({
               tone="rose"
               size="sm"
               title="조세포탈·회계부정 형 확정 (§18의3⑥)"
-              description="상증령 §15⑲ 1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39① (자산 5% 이상) — 단독 사유로 공제 배제"
+              description="상증령 §15⑲1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39①(자산 5% 이상). 상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내의 행위만. 2023.1.1. 이후 상속개시분의 2023.1.1. 이후 행위부터. 단독 배제 사유."
               checked={farming.hasTaxFraudConviction ?? false}
               onCheckedChange={(v) =>
                 update({ hasTaxFraudConviction: v ? true : undefined })

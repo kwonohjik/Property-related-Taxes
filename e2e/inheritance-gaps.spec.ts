@@ -11,7 +11,7 @@
  */
 
 import { test, expect, type Page } from "@playwright/test";
-import { addHeir, addLandAsset } from "./_helpers/tax-flow";
+import { addHeir, addLandAsset, fillDateAndVerify } from "./_helpers/tax-flow";
 
 /** Step0(상속인·상속개시일) → Step1(재산) → Step2(비과세·불산입) */
 async function gotoExemptionStep(page: Page) {
@@ -108,5 +108,45 @@ test.describe("갭3 — 영농 사후관리 prefill 강화 (deathDate·filingDea
     // (종전에는 페이지가 inheritanceStartDate만 읽어 동작하지 않았다 — page.tsx:94 정정).
     const startBlock = page.locator("div").filter({ hasText: /^상속개시일/ }).last();
     await expect(startBlock.getByLabel("연도")).toHaveValue("2025");
+  });
+});
+
+test.describe("영농 사후관리 — 당초 공제적용한도액 0원", () => {
+  test("추징 0원 + 입력·결과 안내, 산입 행·신고기한 없음", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto(
+      "/calc/inheritance-postmgmt?originalDeduction=1000000000&estateValue=500000000&rawDeduction=1500000000&deductionLimit=0&deathDate=2024-01-10&filingDeadline=2024-07-31",
+    );
+    await expect(page.getByTestId("postmgmt-zero-limit-notice")).toHaveCount(1); // 입력 화면
+    await expect(page.getByTestId("postmgmt-recapture-basis")).toHaveCount(0);
+    const block = page.locator("label", { hasText: "위반 발생일" }).locator("..");
+    await fillDateAndVerify(page, { year: "2026", month: "3", day: "15" }, { scope: block });
+    await page.getByRole("button", { name: "추징세액 계산" }).click();
+    const result = page.locator("section", { has: page.getByRole("heading", { name: "사후관리 추징 결과" }) });
+    await expect(result.getByText("추징세액·이자상당액 0원 (공제받은 금액 없음)")).toBeVisible();
+    await expect(result.getByTestId("postmgmt-zero-limit-notice")).toContainText("(확인 필요)");
+    await expect(result).not.toContainText("산입");
+    await expect(result).not.toContainText("신고기한");
+  });
+});
+
+test.describe("영농 사후관리 — 조세포탈 행위일 (§18의2⑧ 괄호 · §18의3⑥2호)", () => {
+  test("행위일 칸 — 비우면 계산 불가, 대상 기간 안이면 추징·밖이면 대상 아님", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto(
+      "/calc/inheritance-postmgmt?originalDeduction=1000000000&estateValue=1800000000&rawDeduction=1000000000&deductionLimit=1800000000&deathDate=2024-01-10&filingDeadline=2024-07-31",
+    );
+    await page.getByText("조세포탈 형 확정", { exact: true }).click();
+    const block = (label: string) => page.locator("label", { hasText: label }).locator("..");
+    await fillDateAndVerify(page, { year: "2026", month: "3", day: "15" }, { scope: block("위반 발생일") });
+    const button = page.getByRole("button", { name: "추징세액 계산" });
+    await expect(button).toBeDisabled();
+    await fillDateAndVerify(page, { year: "2024", month: "5", day: "1" }, { scope: block("조세포탈·회계부정 행위일") });
+    await button.click();
+    await expect(page.getByText("399,106,191", { exact: true }).first()).toBeVisible(); // 총액(산식 상세에도 같은 값)
+
+    await fillDateAndVerify(page, { year: "2022", month: "12", day: "31" }, { scope: block("조세포탈·회계부정 행위일") });
+    await button.click();
+    await expect(page.getByText("✓ 추징 대상 아님 (2023.1.1. 전 행위)")).toBeVisible();
   });
 });

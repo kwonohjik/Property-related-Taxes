@@ -26,6 +26,8 @@ import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/g
 import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
 import { giftNomineeBlockMessage } from "@/lib/calc/gift-required-inputs";
 import { giftDeductionEraError } from "@/lib/calc/gift-required-inputs";
+import { giftAppraisalFeeDateIssue } from "@/lib/calc/gift-required-inputs";
+import { buildGiftAppraisalFee } from "@/lib/calc/appraisal-fee-form";
 import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
 import { giftPriorTimeBarredIssue } from "@/lib/calc/gift-required-inputs";
 import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
@@ -208,6 +210,9 @@ export function validateStep(step: number, form: FormState): string | null {
     // 증여일 연혁 게이트 — 하한(2000.1.1.) · 부칙 §10 필수 입력 · §53의2 시행 전 공제액 (⑫와 같은 술어)
     const eraErr = giftDeductionEraError(form);
     if (eraErr) return eraErr;
+    // 감정평가수수료 옛 한도의 신청일·감정일 — ⑫와 같은 술어, ④가 보내는 값 그대로
+    const feeDateIssue = giftAppraisalFeeDateIssue(form.giftDate, buildGiftAppraisalFee(form));
+    if (feeDateIssue) return feeDateIssue.message;
     // 단계 표시줄로 Step 0(증여일·증여자)을 고친 뒤 Step 2를 건너뛰었거나, 이 단계에서 대납을 켠 계산을 다시 막는다
     const finalPriorCreditIssue = priorCreditUnresolvedIssue(form);
     if (finalPriorCreditIssue) return finalPriorCreditIssue;
@@ -399,6 +404,8 @@ export function validateStep(step: number, form: FormState): string | null {
         if (subPriorCreditIssue) return `동시증여 건 ${i + 1}: ${subPriorCreditIssue}`;
         const subEraErr = giftDeductionEraError(sub);
         if (subEraErr) return `동시증여 건 ${i + 1}: ${subEraErr}`;
+        const subFeeDateIssue = giftAppraisalFeeDateIssue(sub.giftDate, buildGiftAppraisalFee(sub));
+        if (subFeeDateIssue) return `동시증여 건 ${i + 1}: ${subFeeDateIssue.message}`;
         const subPriorUsedError = priorUsedDeductionError(sub);
         if (subPriorUsedError) return `동시증여 건 ${i + 1}: ${subPriorUsedError}`;
         const subUnassignedMessage = unassignedSpecialItemsMessage(sub);

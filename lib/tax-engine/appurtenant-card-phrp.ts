@@ -13,8 +13,7 @@
  */
 import { calculateHoldingPeriod } from "./tax-utils";
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
-import { appurtenantCardHeldTooShort } from "./transfer-tax-appurtenant-land";
-import { appurtenantCardCoveredByExpropriationProviso } from "./transfer-tax-appurtenant-land";
+import { appurtenantCardExemptExcluded } from "./transfer-tax-appurtenant-land";
 import { appurtenantCardTable2HoldingMonths } from "./land-only-owner-household";
 import { resolveHighValuePriceCheck } from "./one-house/threshold";
 import { withSpouseResidenceIfLived } from "./one-house/spouse-carryover-residence";
@@ -56,7 +55,7 @@ export function appurtenantCardPhrpOf(
   const v = input.appurtenantHouseVerdict;
   const phrp = v?.housePhrp;
   if (input.oneHouseUnitRole !== "appurtenant_land" || !v || !phrp) return undefined;
-  if (appurtenantCardHeldTooShort(input) && !appurtenantCardCoveredByExpropriationProviso(input)) return undefined;
+  if (appurtenantCardExemptExcluded(input)) return undefined;
 
   const td = input.transferDate;
   const land = calculateHoldingPeriod(input.acquisitionDate, td);

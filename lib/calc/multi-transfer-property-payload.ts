@@ -44,6 +44,8 @@ import { buildLandStdAtAcquisitionPayload } from "@/lib/calc/transfer-tax-api-sp
 import { legacyExpenseMovesToParts } from "@/lib/calc/split-legacy-expense";
 import { buildLandPartCausePayload } from "@/lib/calc/transfer-tax-api-split";
 import { buildLandHoldingResidencePayload } from "@/lib/calc/transfer-land-holding-residence-scope";
+import { landRegulatedAtAcquisitionPayload } from "@/lib/calc/transfer-later-land-regulated";
+import { landHouseholdPayload } from "@/lib/calc/transfer-later-land-household";
 import { buildLandRebuildPayload } from "@/lib/calc/transfer-land-rebuild";
 import { buildExpropriationInput } from "@/lib/calc/transfer-tax-api-helpers";
 import { buildNewConstructionPayload } from "@/lib/calc/transfer-tax-api-body-blocks";
@@ -410,6 +412,11 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
           buildingAcquisitionDate: primaryAcquisitionDateOf(primary),
         })
       : {}),
+    // ④ 나중에 취득한 부수토지의 거주요건 — 단건 ④와 같은 leaf
+    ...(primary && splitPayload
+      ? landRegulatedAtAcquisitionPayload(primary, { landDate: splitPayload.landAcquisitionDate, houseDate: primaryAcquisitionDateOf(primary) }, form.regionCode)
+      : {}),
+    ...(primary ? landHouseholdPayload(primary, form, primary) : {}), // ④ 나중 부수토지의 동일세대 사실 — 단건과 같은 leaf
     // 구주택 멸실·신축 통산(해석 (5)) — 단건 ④와 같은 leaf.
     ...(primary ? buildLandRebuildPayload(primary) : {}),
     // 주택별 개별주택가격 최초공시일 — 영 §163⑨ 단서 2호 구간의 끝(자산 단위·D2-4·D1-H 공용). 바꾸지 않았으면 싣지 않는다

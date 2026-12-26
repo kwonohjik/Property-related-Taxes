@@ -20,6 +20,7 @@ import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { RentalHousingExceptionResult } from "./transfer-tax/rental-housing-exception/types";
 import { highValueExcessRulingNoticeText } from "./transfer-tax-appurtenant-land";
 import { laterLandExemptNotice } from "./transfer-tax-appurtenant-land";
+import { laterLandExclusionCause } from "./transfer-tax-appurtenant-land";
 import { splitAppurtenantExcess } from "./transfer-tax-rental-housing-nbl-split";
 import { splitLaterAcquiredLand } from "./transfer-tax-rental-housing-nbl-split";
 import { toNonBusinessLandPart } from "./transfer-tax-rental-housing-nbl-split";
@@ -97,11 +98,13 @@ export function buildRentalSpecialNotices(a: RentalSpecialNoticeArgs): RentalSpe
   const laterLandNotice = laterLandExemptNotice(effectiveInput, splitDetail, true) ?? undefined;
   // B — 그 토지분을 떼고 나머지에만 §161 안분을 적용한 결합은 정면 해석이 없다(별건 ⑦ 해석례 검색 2026-10-19) — 확인 필요.
   const laterLandPhrpNotice =
-    isPhrpScenarioId(rhe.scenarioId) && laterLand
+    isPhrpScenarioId(rhe.scenarioId) && laterLand && splitDetail
       ? (() => {
           const held = calculateHoldingPeriod(effectiveInput.landAcquisitionDate!, effectiveInput.transferDate);
           return (
-            `직전거주주택보유주택(§155⑳ 시나리오 B) 계산도 일반 경로와 같이, 주택보다 나중에 취득해 「소득세법 시행령」 제154조 제1항 보유요건에 못 미치는 ` +
+            `직전거주주택보유주택(§155⑳ 시나리오 B) 계산도 일반 경로와 같이, 주택보다 나중에 취득해 「소득세법 시행령」 제154조 제1항 ${
+              laterLandExclusionCause(effectiveInput) === "residence" ? "거주요건" : "보유요건"
+            }에 못 미치는 ` +
             `부수토지분(보유 ${held.years}년 ${held.months}개월)을 비과세에서 제외해 전액 과세하고 나머지 주택분에만 §161 기준시가 안분을 적용했습니다 — ` +
             `이 토지분과 §161 안분의 결합을 정면으로 다룬 해석은 확인하지 못했습니다` +
             (splitDetail!.building.gain < 0

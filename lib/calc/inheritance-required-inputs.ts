@@ -6,6 +6,7 @@
  *
  * 2026-09-30 Zod↔엔진 필수 점검 2차(#6·#7·#10·#11).
  */
+import { isUnrealIsoDate } from "./prior-gift-date-rule";
 import {
   isShortTermReinheritPre2020Regime,
   SHORT_TERM_REINH_PRE2020_START,
@@ -14,8 +15,10 @@ import {
   parseResidentNumber,
   isCompleteResidentNumber,
 } from "@/lib/calc/resident-number";
+import { withResidentNumberIdentity } from "@/lib/calc/heir-birth-date";
 import type {
   CasualtyLossInput,
+  CohabitantDependent,
   Heir,
   HeirAllocation,
   InheritanceDeductionInput,
@@ -32,6 +35,7 @@ import { isInheritanceTaxPayer } from "@/lib/tax-engine/inheritance-gift-common"
 import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
 import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
 import { INH } from "@/lib/tax-engine/legal-codes";
@@ -41,14 +45,77 @@ import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gif
 /**
  * #6 자연인 상속인의 생년월일 원천이 없다 — 생년월일도, 생년월일을 도출할 수 있는 주민등록번호도 없다.
  * 엔진은 `birthDate`로만 미성년자·연로자·장애인 공제(상속세 및 증여세법 §20①2호·3호·4호)의 만 나이를 세며,
- * 없으면 해당 공제를 조용히 건너뛴다. 법인은 대상 아님.
+ * 없으면 해당 공제를 조용히 건너뛴다. 법인·태아는 대상 아님(태아는 출생 전이다).
  */
 export function heirLacksBirthDateSource(
-  heir: Pick<Heir, "relation" | "birthDate" | "residentNumber">,
+  heir: Pick<Heir, "relation" | "birthDate" | "residentNumber" | "isFetus">,
 ): boolean {
-  if (heir.relation === "corporate" || heir.birthDate) return false;
+  if (heir.relation === "corporate" || heir.birthDate || heir.isFetus) return false;
   const rrn = heir.residentNumber;
   return !(rrn && isCompleteResidentNumber(rrn) && parseResidentNumber(rrn));
+}
+
+export interface FetusBirthDateIssue {
+  scope: "heirs" | "cohabitantDependents" | "priorGifts";
+  index: number;
+  message: string;
+}
+
+/** 태아로 표시할 수 없는 관계 — 배우자·직계존속은 태아일 수 없고 법인은 자연인이 아니다. 대습상속 배우자(substituteRole)도 같다 */
+const FETUS_BARRED_RELATIONS: readonly string[] = ["spouse", "lineal_ascendant", "corporate"];
+
+/**
+ * 태아(§20①1호·2호 「태아를 포함한다」)와 생년월일의 모순 — ⑧·⑫·1단계 진행·화면 경고 공용.
+ * 태아가 아닌 사람의 생년월일이 상속개시일보다 뒤이면 미성년자공제 연수가 19년을 넘는다(사용자 결정 14번).
+ * 생년월일은 해석되는 주민등록번호 값이 우선이다(④·⑭와 같은 `withResidentNumberIdentity`).
+ */
+export function fetusAndBirthDateIssues({
+  heirs,
+  cohabitantDependents,
+  priorGifts,
+  deathDate,
+}: {
+  heirs: readonly Heir[];
+  cohabitantDependents?: readonly CohabitantDependent[];
+  priorGifts?: readonly Pick<PriorGift, "doneeId">[];
+  deathDate: string | undefined;
+}): FetusBirthDateIssue[] {
+  const issues: FetusBirthDateIssue[] = [];
+  const check = (
+    scope: FetusBirthDateIssue["scope"],
+    index: number,
+    who: string,
+    p: { relation: string; substituteRole?: string; isFetus?: boolean; birthDate?: string },
+  ) => {
+    let message: string | undefined;
+    if (p.isFetus && (FETUS_BARRED_RELATIONS.includes(p.relation) || p.substituteRole === "spouse"))
+      message = `${who}: 배우자·직계존속·법인은 태아로 표시할 수 없습니다. 관계 또는 태아 표시를 확인하세요.`;
+    else if (p.relation === "corporate" || !deathDate || !p.birthDate) return;
+    else if (p.isFetus && p.birthDate < deathDate)
+      message = `${who}: 태아로 표시했는데 생년월일이 상속개시일보다 앞섭니다. 태아 표시 또는 생년월일을 확인하세요.`;
+    else if (!p.isFetus && p.birthDate > deathDate)
+      message = `${who}의 생년월일(${p.birthDate})이 상속개시일보다 뒤입니다. 생년월일·주민등록번호를 확인하세요. 상속개시일 현재 태아라면 「태아」를 선택하세요.`;
+    if (message) issues.push({ scope, index, message });
+  };
+  heirs.forEach((h, i) => check("heirs", i, h.name?.trim() || "상속인", withResidentNumberIdentity(h)));
+  (cohabitantDependents ?? []).forEach((d, i) => check("cohabitantDependents", i, d.name?.trim() || "동거가족", d));
+  const fetusIds = new Set(heirs.filter((h) => h.isFetus).map((h) => h.id));
+  (priorGifts ?? []).forEach((g, i) => {
+    if (g.doneeId && fetusIds.has(g.doneeId))
+      issues.push({
+        scope: "priorGifts",
+        index: i,
+        message: `사전증여 ${i + 1}: 태아는 사전증여 수증자가 될 수 없습니다. 수증자 또는 태아 표시를 확인하세요.`,
+      });
+  });
+  return issues;
+}
+
+/** 2022.12.31. 이전 상속의 태아 공제 — 법문에 「태아를 포함한다」가 없던 시기(사용자 결정 14번: 공제 + 확인 필요). 해당 없으면 null */
+export function fetusPre2023Notice(deathDate: string | undefined): string | null {
+  return deathDate && deathDate < "2023-01-01"
+    ? "2022.12.31. 이전 상속의 태아 공제는 해석이 갈립니다(조심 2020부8164 인정 · 재삼01254-2470 불인정). 공제해 계산합니다 — 확인 필요"
+    : null;
 }
 
 /**
@@ -207,6 +274,7 @@ export function shortTermReinheritIssue(
         | "shortTermReinheritAssetValue"
         | "shortTermReinheritTaxPaid"
         | "shortTermReinheritPriorTaxEquivalent"
+        | "shortTermReinheritYears"
       >
     | undefined,
   deathDate: string | undefined,
@@ -220,6 +288,27 @@ export function shortTermReinheritIssue(
     credit.shortTermReinheritAssetValue != null && credit.shortTermReinheritAssetValue > 0;
   const hasPrior = priorEstate != null && priorEstate > 0;
   const issue = (path: (string | number)[], message: string) => ({ path, message });
+
+  // 달력에 없는 날짜(2021-00-07) — 경과 구간이 NaN이 돼 공제가 말없이 0원이 됐다(세액공제 리뷰 N-29)
+  if (isUnrealIsoDate(priorDeath)) {
+    return issue(
+      ["shortTermReinheritPriorDeathDate"],
+      `단기재상속 §30: 1차(전의) 상속개시일(${priorDeath})이 달력에 없는 날짜입니다 — 월·일을 확인하세요.`,
+    );
+  }
+  // 1차 상속개시일 없이 다른 값만 — 공제율(§30②2호)을 정할 수 없어 공제가 말없이 0원이 됐다(세액공제 리뷰 N-22).
+  // 날짜 칸이 없던 때의 이력은 「경과 연수」로 계산하므로 막지 않는다(리뷰 N-23 별건).
+  const hasOtherValue =
+    (credit.shortTermReinheritTaxPaid ?? 0) > 0 ||
+    hasPrior ||
+    hasLegacyAsset ||
+    (assets ?? []).some((a) => a.priorValue > 0);
+  if (!priorDeath && credit.shortTermReinheritYears === undefined && hasOtherValue) {
+    return issue(
+      ["shortTermReinheritPriorDeathDate"],
+      "단기재상속 §30: 1차(전의) 상속개시일을 입력하세요 — 경과 기간으로 공제율(상증법 §30②2호)을 정합니다. 이 공제를 받지 않으면 공제 항목에서 「단기재상속공제」 선택을 해제하세요.",
+    );
+  }
 
   // 1차(전의) 상속개시일 ≤ 2차 상속개시일
   if (priorDeath && deathDate && priorDeath > deathDate) {
@@ -328,6 +417,11 @@ export const PRE_2016_INHERITANCE_TAX_MESSAGE =
 
 /** 가업·영농 사후관리 계산기의 같은 하한 문구 */
 export const PRE_2016_POSTMGMT_MESSAGE = "상속개시일이 2016.1.1. 전인 상속의 사후관리는 계산하지 않습니다.";
+
+/** 상속개시일이 달력에 없는 날짜일 때의 문구 — ⑧(1단계·최종)·⑫·화면 고지 공통. 해당 없으면 null */
+export function unrealDeathDateMessage(deathDate: string | undefined): string | null {
+  return isUnrealIsoDate(deathDate) ? `상속개시일(${deathDate})이 달력에 없는 날짜입니다 — 월·일을 확인하세요.` : null;
+}
 
 /** 상속개시일이 세액 계산 하한 전인가 */
 export function deathDateBelowTaxFloor(deathDate: string | undefined): boolean {
@@ -457,8 +551,28 @@ function renouncedSeniorGuide(h: Heir, heirs: readonly Heir[]): string {
   return ` 선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 ${steps.filter(Boolean).join(" ")}`;
 }
 
-/** 배분할 수 없는 사람을 고치는 방법 — 차단 문구와 배분 화면이 같이 쓴다 */
-export function nonPayerFixGuide(h: Heir, heirs: readonly Heir[]): string {
+/**
+ * 손자녀(수유자 + 세대생략)로 바꾸면 상속인이 되는 카드에만 — 자녀가 모두 포기했고 배우자 등 앞 순위가 상속하지 않는 경우.
+ * 배우자가 상속하면 켜도 상속인이 되지 않는다(대법원 2020그42).
+ */
+export function presumedGrandchildHint(h: Heir, heirs: readonly Heir[]): string {
+  const isOther = h.relation === "other";
+  if (!isOther && (h.relation !== "legatee" || h.isGenerationSkipBeneficiary)) return "";
+  const asGrandchild = heirs.map((x): Heir =>
+    x.id === h.id ? { ...x, relation: "legatee", isGenerationSkipBeneficiary: true } : x,
+  );
+  if (!statutoryHeirIds(asGrandchild).has(h.id)) return "";
+  const how = isOther
+    ? "1단계 「상속인 편집」의 「관계 변경」에서 수유자로 바꾼 뒤 「세대생략 할증 대상」을 켜세요."
+    : "그 손자녀(수유자) 카드에서 「세대생략 할증 대상」을 켜세요.";
+  return ` 자녀가 모두 상속을 포기해 손자녀가 상속인이면 ${how}`;
+}
+
+/**
+ * 배분할 수 없는 사람을 고치는 방법 — 차단 문구와 배분 화면이 같이 쓴다.
+ * `heirsOnly`(추정상속재산)는 수유자에게도 배분할 수 없어 「수유자로 바꾸세요」를 말하지 않고, 상속인이 되는 길만 알린다.
+ */
+export function nonPayerFixGuide(h: Heir, heirs: readonly Heir[], heirsOnly = false): string {
   if (isSubstituteRankMissing(h)) {
     return "대습상속인의 원래 상속순위를 고르지 않아 상속인으로 볼 수 없습니다. 1단계 「상속인 편집」에서 사망한 자녀·형제자매 중 하나를 고르세요.";
   }
@@ -468,6 +582,7 @@ export function nonPayerFixGuide(h: Heir, heirs: readonly Heir[]): string {
       : h.isHeir === false
         ? " 상속인이면 같은 창에서 「상속인 여부」나 「대습상속인」을 켜세요."
         : " 대습상속인이면 같은 창에서 「대습상속인」을 켜세요.";
+  if (heirsOnly) return `${presumedGrandchildHint(h, heirs)}${heirToggle}${renouncedSeniorGuide(h, heirs)}`.trim();
   // 「기타」로 넣은 손자녀는 상속인이 돼도 세대생략 할증(§27)이 붙지 않는다
   const grandchild = heirToggle && " 손자녀이면 수유자로 바꾼 뒤 「세대생략 할증 대상」도 켜세요.";
   return `유증·사인증여 등을 받은 사람이면 1단계 「상속인 편집」의 「관계 변경」에서 수유자로 바꾸세요.${grandchild}${heirToggle}${renouncedSeniorGuide(h, heirs)}`;
@@ -504,6 +619,7 @@ export function nonPayerAllocationIssues(
     allocations: readonly HeirAllocation[] | undefined,
     label: string,
     otherwise: string,
+    heirsOnly = false,
   ) => {
     for (const a of allocations ?? []) {
       const h = a.amount > 0 && ids.has(a.heirId) ? input.heirs.find((x) => x.id === a.heirId) : undefined;
@@ -514,7 +630,7 @@ export function nonPayerAllocationIssues(
         path: [key, index, "heirAllocations"],
         message: isSubstituteRankMissing(h)
           ? `${label}: 배분받은 ${who}은(는) ${nonPayerFixGuide(h, input.heirs)}`
-          : `${label}: 배분받은 ${who}은(는) 이 상속의 상속인·수유자가 아닙니다. ${nonPayerFixGuide(h, input.heirs)} ${otherwise} (${INH.LEGATEE_DEFINITION} · ${INH.TAXPAYER_SHARE})`,
+          : `${[`${label}: 배분받은 ${who}은(는) 이 상속의 상속인·수유자가 아닙니다.`, nonPayerFixGuide(h, input.heirs, heirsOnly), otherwise].filter(Boolean).join(" ")} (${INH.LEGATEE_DEFINITION} · ${INH.TAXPAYER_SHARE})`,
       });
     }
   };
@@ -530,7 +646,15 @@ export function nonPayerAllocationIssues(
   );
   input.presumedItems?.forEach((it, i) => {
     if (evaluatePresumedItem(it, input.deathDate).addedAmount <= 0) return;
-    check("presumedItems", i, it.heirAllocations, `추정상속재산 「${PRESUMED_CATEGORY_META[it.category].label}」`, TO_PAYER);
+    check(
+      "presumedItems",
+      i,
+      it.heirAllocations,
+      `추정상속재산 「${PRESUMED_CATEGORY_META[it.category].label}」`,
+      // 추정상속재산은 수유자도 받을 수 없다(`presumedNonHeirAllocationIssues`)
+      "추정상속재산은 수유자에게도 배분할 수 없으니 상속인에게 배분하세요.",
+      true,
+    );
   });
   input.exemptions?.forEach((it, i) =>
     check(

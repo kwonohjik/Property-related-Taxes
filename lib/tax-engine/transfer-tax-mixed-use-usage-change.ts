@@ -81,7 +81,47 @@ export function changedPartMeetsOneHouse(
   );
 }
 
+/**
+ * SR1225-136 — 법정동 코드 없이 주소 문자열만 있는 겸용은 용도변경일의 조정대상지역을 판정하지 못해(`resolveWasRegulatedAtAcquisition` 불리언 대체)
+ * 바꾼 부분의 거주요건을 취득일 기준 답으로 판정한다. 판정 · 세액은 그대로 두고, 그 답을 뒤집으면 결론(비과세 · 바꾼 부분 떼기)이 바뀔 때만 고지한다.
+ *   · 전부 상가 — 주택분 전체의 보유 · 거주 판정(`exemptionEligible` = 주택 수 · 미등기 · §89② 축을 통과)
+ *   · 일부 주택 — 비과세인 겸용의 바꾼 부분 판정(당초 주택분은 취득일 기준이라 그 답이 맞다). 떼지 않는 `housing_dominant`는 세액이 갈리지 않아 제외.
+ */
+export function mixedUsageChangeRegionUnknownNotice(p: {
+  exemptionReqInput: ExemptionReqInput;
+  change: MixedUsageChange;
+  rule: OneHouseSpecialRulesData["one_house_exemption"];
+  exemptionEligible: boolean;
+  isOneHouseExempt: boolean;
+}): string | undefined {
+  const { exemptionReqInput: input, change, rule } = p;
+  if (input.regionCode) return undefined;
+  const meets = (regulated: boolean) => {
+    const flipped = { ...input, wasRegulatedAtAcquisition: regulated };
+    return change.shape === "all_commercial" ? meetsOneHouseHoldingResidence(flipped, rule) : changedPartMeetsOneHouse(flipped, change, rule);
+  };
+  const applies =
+    change.shape === "all_commercial"
+      ? p.exemptionEligible
+      : change.shape === "partial" && change.changedArea > 0 && p.isOneHouseExempt;
+  if (!applies || meets(true) === meets(false)) return undefined;
+  return (
+    `소재지의 법정동 코드가 없어 상가를 주택으로 바꾼 날(${fmt(change.date)})의 조정대상지역 여부를 판정하지 못해, 바꾼 부분의 거주요건(「소득세법 시행령」 제154조 제1항)을 ` +
+    `「취득일 기준 조정대상지역」 답(${input.wasRegulatedAtAcquisition === true ? "해당" : "미해당"})으로 판정했습니다 — 주소 검색으로 소재지를 고르면 용도변경일 기준으로 다시 판정합니다 — 확인 필요`
+  );
+}
+
 const fmt = (d: Date) => `${d.getUTCFullYear()}.${d.getUTCMonth() + 1}.${d.getUTCDate()}.`;
+
+const CHANGED_PART_TABLE1 = "장기보유특별공제는 취득일부터 표1을 적용했습니다";
+
+/**
+ * D2-S1 후속 — 바꾼 부분 고지(`carved`)는 중과 판정 전에 만든다. 바꾼 부분이 다주택 중과로 장특 배제(결정 14)면 그 구절을 고친다 —
+ * 장특 0인데 「표1을 적용했습니다」가 남아 결정 14 고지(「표1 대신 배제」)와 어긋났다. `notices`를 그 자리에서 바꾼다.
+ */
+export function rewriteChangedPartLthdExcluded(notices: string[]): void {
+  notices.forEach((n, i) => (notices[i] = n.replace(CHANGED_PART_TABLE1, "장기보유특별공제는 다주택 중과로 배제했습니다")));
+}
 
 /** 결과 고지 — 보유 기산일과 기간(전부 상가), 바꾼 부분을 과세했으면 그 면적 비율과 근거. */
 export function mixedUsageChangeNotices(p: {
@@ -113,7 +153,7 @@ export function mixedUsageChangeNotices(p: {
       `취득 때 상가였다가 주택으로 바꾼 부분(${change.changedArea}㎡ / 양도 때 주택 ${p.residentialFloorArea}㎡)은 바꾼 날부터 ${h.years}년 ${h.months}개월이라 ` +
         "1세대1주택 비과세 요건(「소득세법 시행령」 제154조 제1항 · 제5항 단서)을 채우지 못해 그 부분과 남은 상가를 과세했습니다(부동산거래관리과-1405) — " +
         "건물 전부를 주택으로 보지 않았습니다(같은 영 제154조 제3항). 바꾼 부분의 양도차익은 주택 양도차익을 양도 때 주택 연면적 중 바꾼 면적의 비율로 나눴고, " +
-        "장기보유특별공제는 취득일부터 표1을 적용했습니다 — 면적 비율로 나눈 산식은 정면 해석이 없어 확인 필요",
+        `${CHANGED_PART_TABLE1} — 면적 비율로 나눈 산식은 정면 해석이 없어 확인 필요`,
     ];
   }
   if (change.shape === "housing_dominant" && p.changedPartUnmet && p.isOneHouseExempt) {
@@ -143,13 +183,15 @@ export function mixedConversionLthdNotice(change: MixedUsageChange | undefined, 
 }
 
 /**
- * D2-V13 — 조특법 §97의3 · §97의4 · §98의2 장특 특례가 주택분 파트 공제를 「파트 과세 양도차익 전체 × 특례율」로 다시 쓰면, 비과세에서 뗀 바꾼 부분
- * (취득 때 상가였던 면적)에도 그 특례율이 붙는다. 바꾼 부분에 이 특례를 적용할 수 있는지 정한 해석례를 찾지 못했다(사용자 결정 전) → 확인 필요.
- * `articles`는 실제로 공제를 다시 쓴 조문(「조특법 §97의3」 등)이다.
+ * SR1225-136(사용자 결정 15) — 조특법 §97의3 · §97의4 · §98의2 장특 특례는 당초 주택분에만 적용하고, 비과세에서 뗀 바꾼 부분(취득 때 상가였던 면적)은
+ * 취득일부터 표1을 적용했다(`assembleMixedHousingPart`). 바꾼 부분에 이 특례를 적용할 수 있는지 정한 해석례가 없다 → 확인 필요.
+ * `articles`는 실제로 당초 주택분 공제를 다시 쓴 조문(「조특법 §97의3」 등)이다. 단건과 함께 양도가 같은 문장을 쓴다.
+ * 바꾼 부분이 다주택 중과로 장특 배제면(결정 14 · `surchargeExcluded`) 표1 대신 배제라고 적는다(D2-R5).
  */
-export function mixedUsageChangeLthdSpecialNotice(articles: string[]): string {
+export function mixedUsageChangeLthdSpecialNotice(articles: string[], surchargeExcluded = false): string {
+  const changedPart = surchargeExcluded ? "다주택 중과로 장기보유특별공제를 배제했습니다" : "취득일부터 표1을 적용했습니다";
   return (
-    `상가에서 주택으로 바꾼 부분(취득 때 상가였던 면적)의 장기보유특별공제도 ${articles.map((a) => `${a}①`).join(" · ")} 특례로 주택부분 과세 양도차익과 함께 계산했습니다 ` +
-    "(바꾼 부분의 표1 공제를 따로 적지 않습니다) — 바꾼 부분에 이 특례를 적용할 수 있는지 정한 해석례를 찾지 못해 확인 필요"
+    `${articles.map((a) => `${a}①`).join(" · ")} 장기보유특별공제 특례는 상가에서 주택으로 바꾼 부분(취득 때 상가였던 면적)에 적용하지 않고 ` +
+    `그 부분은 ${changedPart}(특례는 당초 주택분에만) — 바꾼 부분에 이 특례를 적용할 수 있는지 정한 해석례를 찾지 못해 확인 필요`
   );
 }

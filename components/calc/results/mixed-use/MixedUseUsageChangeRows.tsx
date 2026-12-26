@@ -7,8 +7,12 @@ import type { MixedUseHousingPart } from "@/lib/tax-engine/types/transfer-mixed-
 import { fmt, fmtPlain, Row, Frac, FLine } from "@/components/calc/results/mixed-use/MixedUseResultCardParts";
 import { mixedUsageChangeLthdRateText } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedUsageChangeLthdSplit } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 
 type Chg = NonNullable<MixedUseHousingPart["usageChangePart"]>;
+
+/** SR1225-136(결정 14) — 바꾼 부분 장특 배제 문구(결과 화면 · 상세명세서 공용). 호 번호는 적지 않는다 — 2주택은 영 §167의10①15호, 3주택 이상은 §167의3①13호 등 세대마다 다르다(D2-R3). */
+export const USAGE_CHANGE_SURCHARGE_LTHD_TEXT = "다주택 중과 대상이라 장기보유특별공제 배제(소득세법 §95② 본문 괄호·§104⑦ — 당초 주택분과 달리 1세대1주택 의제 주택의 중과 배제 없음 · 확인 필요)";
 
 function UsageChangeShareFormula({ h, u }: { h: MixedUseHousingPart; u: Chg }) {
   // 엔진은 부수토지(비사업용 이전분 · 증축 증가분을 뺀 몫)와 건물을 각각 면적 비율로 나눈다
@@ -74,7 +78,7 @@ export function MixedUseUsageChangeProratedFormula({ h, base, baseLabel }: { h: 
 /**
  * 장기보유공제 행(D2-V9) — 당초 주택분(표1 또는 표2)과 바꾼 부분(표1 · 취득일부터)을 따로 적는다. 대표 율 하나(「표2, 60%」)로는
  * 바꾼 부분의 표1 공제를 설명하지 못한다. 값은 엔진 echo를 나눈 `mixedUsageChangeLthdSplit`(상세명세서 · 계산 단계와 같은 판정)을 그대로 읽는다.
- * 바꾼 부분 공제 echo가 없는 옛 결과 · 조특법 §97의3 · §97의4 · §98의2 특례가 파트 공제를 다시 쓴 결과는 undefined(종전 행).
+ * 바꾼 부분 공제 echo가 없는 옛 결과는 undefined(종전 행). 조특법 §97의3 · §97의4 · §98의2 특례는 당초 주택분 항에만 적는다(결정 15).
  */
 export function usageChangeLthdDisplay(h: MixedUseHousingPart, pct: (rate: number) => string): { label: string; formula: string } | undefined {
   const s = mixedUsageChangeLthdSplit(h);
@@ -82,15 +86,19 @@ export function usageChangeLthdDisplay(h: MixedUseHousingPart, pct: (rate: numbe
   const label = `장기보유공제 (${mixedUsageChangeLthdRateText(h, s, pct)})`;
   const term = (gain: number, rate: string, ded: number) => `${fmtPlain(gain)} × ${rate} = ${fmtPlain(ded)}`;
   const { land: cl, building: cb } = s.changed;
-  const changedText =
-    cl.rate === cb.rate
+  // SR1225-136(결정 14) — 바꾼 부분에만 다주택 중과가 걸리면 그 부분 장특은 배제다
+  const changedText = h.usageChangePart?.surchargeLthdExcluded
+    ? `바꾼 부분 ${fmtPlain(cl.gain + cb.gain)} — ${USAGE_CHANGE_SURCHARGE_LTHD_TEXT}`
+    : cl.rate === cb.rate
       ? `바꾼 부분 ${term(cl.gain + cb.gain, `표1 ${pct(cl.rate)}`, cl.deduction + cb.deduction)}`
       : `바꾼 부분 토지 ${term(cl.gain, `표1 ${pct(cl.rate)}`, cl.deduction)} + 건물 ${term(cb.gain, `표1 ${pct(cb.rate)}`, cb.deduction)}`;
   const { land: ol, building: ob } = s.original;
   // 12억 이하(당초 주택분 비과세) — 공제는 바꾼 부분에만 있다
   if (ol.gain <= 0 && ob.gain <= 0) return { label, formula: changedText };
-  const origText =
-    ol.rate === ob.rate
+  const oe = s.originalEcho;
+  const origText = s.special
+    ? `당초 주택분 토지 ${mixedPartLthdExpr(oe.land)} + 건물 ${mixedPartLthdExpr(oe.building)} (${s.special} 특례)`
+    : ol.rate === ob.rate
       ? `당초 주택분 ${term(ol.gain + ob.gain, `표${h.longTermDeductionTable} ${pct(ol.rate)}`, ol.deduction + ob.deduction)}`
       : `당초 주택분 토지 ${term(ol.gain, pct(ol.rate), ol.deduction)} + 건물 ${term(ob.gain, pct(ob.rate), ob.deduction)}`;
   return { label, formula: `${origText} + ${changedText}` };

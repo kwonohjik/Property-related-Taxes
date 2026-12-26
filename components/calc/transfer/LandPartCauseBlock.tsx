@@ -43,6 +43,7 @@ import { RebuiltHouseLandBlock } from "./RebuiltHouseLandBlock";
 import { LAND_CAUSE_META, type LandCause } from "./land-cause-meta";
 import { LandCarryoverCard } from "./LandCarryoverCard";
 import { LandCarryoverDateNote } from "./LandCarryoverDateNote";
+import { LandHouseholdField } from "./LandHouseholdField";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 const CAUSE_OPTIONS: RadioCardOption<LandCause>[] = [
@@ -295,6 +296,9 @@ export function LandPartCauseBlock(props: {
             </FieldCard>
             {cause === "inheritance" && <DecedentDateField asset={asset} onChange={onChange} />}
           </div>
+
+          {/* 매매 호스트는 `CompanionAcqDateSection`이 연다. */}
+          <LandHouseholdField asset={asset} onChange={onChange} host="split" />
 
           {/* D1-4b — 1990.8.30. 전 상속·증여 토지: 평가액(①) 바로 아래에서 영 §164④ 가액(②)을 구한다(단서 구간일 때만 렌더). */}
           <LandSec164Card asset={asset} onChange={onChange} transferDate={props.transferDate} />

@@ -123,7 +123,8 @@ const MODULES: ReadonlyArray<{
     // UNLISTED_STATUTORY_CAPITALIZATION_RATE — 상증칙 §17 환원율 수치 상수(간편평가 법정 10% 고정 · U-51)
     // GIFT_RULING — §45의3 일감몰아주기 해석례 근거 문구(재산세제과-4·-24·-228 등, 2026-12-11)
     // FILING_CREDIT_RULING — 과소신고 신고세액공제의 신고분 해석례·재결례(재산세제과-118 등, 2026-12-25)
-    symbols: ["INH", "GIFT", "VALUATION", "TAX_CREDIT", "EXEMPTION", "UNLISTED_STATUTORY_CAPITALIZATION_RATE", "GIFT_RULING", "FILING_CREDIT_RULING"],
+    // APPRAISAL_FEE_ERA_DATES · APPRAISAL_FEE_PRE_2006_COMBINED_LIMIT — 감정평가수수료 옛 한도의 신청일·감정일 경계와 금액(2026-12-26)
+    symbols: ["INH", "GIFT", "VALUATION", "TAX_CREDIT", "EXEMPTION", "UNLISTED_STATUTORY_CAPITALIZATION_RATE", "GIFT_RULING", "FILING_CREDIT_RULING", "APPRAISAL_FEE_ERA_DATES", "APPRAISAL_FEE_PRE_2006_COMBINED_LIMIT"],
   },
   {
     name: "acquisition",
@@ -191,6 +192,8 @@ const MODULES: ReadonlyArray<{
       // US-29 — 양도소득분 지방소득세 가산세(지방세기본법 §53~§55·§57②)
       "LOCAL_PENALTY",
       "PENALTY", "PENALTY_CONST", "AMENDMENT_45", "AMENDMENT_48_1_2", "AMENDMENT_48_2",
+      // 상속 수정신고 감면 — 「미리 알고」의 뜻(국기령 §29)
+      "AMENDMENT_NOTIFIED_DECREE_29",
       "AMENDMENT_REDUCTION_48_2", "CORRECTION_CLAIM_45_2", "REFUND_GAIN_52",
       // B-1·B-2 — §48② 감면표 연혁(신고일 시기별 종전 표)
       "AMENDMENT_REDUCTION_48_2_2009", "AMENDMENT_REDUCTION_48_2_2007",

@@ -93,3 +93,32 @@ describe("별지 9호 — ㊱ 면제분 납부세액이 신고불성실가산세
     expect(late.finalTax).toBe(0);
   });
 });
+
+describe("별지 9호 — 재산을 받은 사람이 없으면 면제분을 내는 주주 상속인이 신고인", () => {
+  type Holder = NonNullable<Heir["shareholders"]>[number];
+  const declarantOf = (holders: Holder[]) => {
+    const hs = heirs.map((h) => (h.id === "daehan" ? { ...h, shareholders: holders } : h));
+    const r = calcInheritanceTax({ ...input, heirs: hs, deductionInput: { ...input.deductionInput, heirs: hs } });
+    return buildFilingForm9Data(r, hs, DEATH);
+  };
+  const linked: Holder = { id: "sh1", relation: "heir", heirRef: "gap", name: "갑", shareRatio: 0.4 };
+
+  it("상속인과 연결한 주주 → ①⑤에 그 상속인, 빈칸 안내 없음", () => {
+    const f = declarantOf([linked]);
+    expect(f.declarant).toMatchObject({ name: "갑", relationLabel: "자" });
+    expect(f.declarantNote).toBeUndefined();
+  });
+  it("연결 칸이 없는 옛 이력은 성명이 같은 상속인 — 주주 칸 화면과 같은 규칙", () => {
+    const f = declarantOf([{ ...linked, heirRef: undefined }]);
+    expect(f.declarant?.name).toBe("갑");
+  });
+  it.each<[string, Holder[]]>([
+    ["상속인의 배우자(§67① 상속인·수유자가 아니다)", [{ id: "sh2", relation: "heir_spouse", name: "갑", shareRatio: 0.4 }]],
+    ["지분율 0 — 낼 면제분이 없다", [{ ...linked, shareRatio: 0 }]],
+    ["주주 명세 없음", []],
+  ])("빈칸 유지: %s", (_label, holders) => {
+    const f = declarantOf(holders);
+    expect(f.declarant).toBeNull();
+    expect(f.declarantNote).toBeDefined();
+  });
+});

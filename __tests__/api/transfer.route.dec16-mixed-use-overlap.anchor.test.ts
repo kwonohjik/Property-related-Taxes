@@ -51,7 +51,7 @@ const base = {
 };
 /** §155⑧ 수도권 밖 부득이 주택(근무상 형편 · 해소일 입력) */
 const UNAV: HouseEntry = {
-  ...base, id: "hu", region: "non_capital", oneHouseUnavoidableOutsideCapital: true,
+  ...base, id: "hu", region: "non_capital", oneHouseUnavoidableOutsideCapital: true, regionCode: "4311110100",
   unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalResolvedDate: "2025-06-01",
 } as HouseEntry;
 /** §155② 상속주택 — 2019 상속(5년 경과 → 중과 주택 수에 산입) */

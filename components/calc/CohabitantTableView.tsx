@@ -67,10 +67,12 @@ function CohabitantTableRow({ dep, isSelected, onSelect, deathDate }: RowProps) 
   const nameDisplay = dep.name?.trim() || "(동거가족)";
 
   // 생년월일·성별 표시
-  const birthMissing = !dep.birthDate;
+  const birthMissing = !dep.birthDate && !dep.isFetus;
   let birthGenderDisplay: React.ReactNode;
 
-  if (birthMissing) {
+  if (dep.isFetus) {
+    birthGenderDisplay = "태아";
+  } else if (birthMissing) {
     birthGenderDisplay = (
       <span
         className={`${BADGE_TONE_CLASSES.amber} inline-flex items-center text-micro px-1.5 py-0.5 rounded-full`}
@@ -104,11 +106,12 @@ function CohabitantTableRow({ dep, isSelected, onSelect, deathDate }: RowProps) 
   // ⚠️ §57 세대생략 할증의 「미성년」은 민법 §4 성년(19세) 고정이라 다른 축이다
   //    (resolveMinorBeneficiary) — 여기 인적공제 배지와 혼용하지 말 것.
   const s20 = resolveS20Params(deathDate);
-  const isMinor = age !== null && age < s20.minorAgeLimit;
+  const isMinor = dep.isFetus === true || (age !== null && age < s20.minorAgeLimit);
   const isElderly = age !== null && age >= s20.elderAgeThreshold;
 
   // 특이사항 배지
   const badges: React.ReactNode[] = [];
+  if (dep.isFetus) badges.push(<Badge key="fetus" text="태아" tone="violet" />);
   if (dep.isDisabled) badges.push(<Badge key="disabled" text="장애인" tone="violet" />);
   if (isMinor) badges.push(<Badge key="minor" text="미성년" tone="amber" />);
   if (isElderly) badges.push(<Badge key="elderly" text="연로자" tone="sky" />);

@@ -17,7 +17,7 @@ import {
 } from "./transfer-tax-house-exclusion-step";
 import type { Article89Clause2Result } from "./transfer-tax-89-2-exclusion";
 import { clause2BlocksSurchargeDeeming, clause2SurchargeDeemed } from "./transfer-tax-89-2-consequences";
-import { temporaryTwoHouseRightClause } from "./one-house/merge-deeming";
+import { resolveDeemedOneHouseBy155, temporaryTwoHouseRightClause } from "./one-house/merge-deeming";
 import type { DeemedOneHouseReqInput } from "./one-house/merge-deeming";
 
 export interface MixedUseSurchargeDeemed {
@@ -63,8 +63,27 @@ export function resolveMixedUseSurchargeDeemed(ctx: {
   /** SR1225-45 — §89② 판정을 재고주택을 뺀 15호 주택 수 · 재고 행을 더한 제외 목록으로 다시 한 값(단건 두 번째 판정과 같은 입력). 재고가 없거나 세대 사실 미전달이면 undefined */
   inventoryClause2ForSurcharge: Article89Clause2Result | undefined;
 }): MixedUseSurchargeDeemed {
-  const { isOneHousehold, surcharge15Count, inheritedExcludedCount, transferDate, deemedOneHouseBy155, deemedInput } = ctx;
+  const { isOneHousehold, surcharge15Count, inheritedExcludedCount, transferDate, deemedInput } = ctx;
   const { special155Facts, clause2ForSurcharge } = ctx;
+  /**
+   * D2-S1 · D2-U1 — §155⑦ 농어촌주택 · §155⑥1호 문화유산 주택도 15호 「제155조 … 에 따라 … 1개의 주택을 소유하고 있는 것으로 보거나」의
+   * 의제다(영 §167의3①13호도 같은 문언). 비과세 축 입력(`deemedInput`)은 ⑥·⑦을 싣지 않으므로(그 비과세는 `special155Basis`가 따로 판정)
+   * 중과 ① 요소만 같은 선언을 실어 다시 판정한다 — 단건 `resolveSurchargeDeemedOneHouseDetail`의 `resolveDeemedOneHouseBy155`
+   * (⑦을 ①보다 먼저 · ⑥·⑦+① 3주택 겹침 D3)와 같은 술어. D3는 비과세 축도 같은 선언으로 다시 판정한다
+   * (D2-T1 · `judgeMixedUseOneHouseExemption`) — 두 축의 결론이 같다. ⑥ 단독(2주택)은 아래 `cultural155Deemed`가 맡는다.
+   */
+  const deemedOneHouseBy155 =
+    special155Facts?.ruralHouse || special155Facts?.culturalHeritageHouse
+      ? resolveDeemedOneHouseBy155(
+          {
+            ...deemedInput,
+            ruralHouse: special155Facts.ruralHouse,
+            culturalHeritageHouse: special155Facts.culturalHeritageHouse,
+            culturalHeritageHouseId: special155Facts.culturalHeritageHouseId,
+          },
+          ctx.oneHouseSpecialRules,
+        )
+      : ctx.deemedOneHouseBy155;
   // E-14a — 확인된 조특법 감면주택 제외만으로 1주택(단건과 같은 술어). 상속 경로가 서면 쓰지 않는다.
   const specialDeemed = specialActHouseExclusionBasis({
     isOneHousehold,
@@ -118,7 +137,9 @@ export function resolveMixedUseSurchargeDeemed(ctx: {
     //   ⇒ 단건(`resolveSurchargeDeemedOneHouse`)과 같은 술어로 경로를 연다.
     surchargeDeemedOneHouseBy155: firstDeemed ?? inventoryDeemed?.basis,
     surchargeDeemedRestsOnInventoryExclusion: inventoryDeemed !== undefined, // SR1225-45
-    surchargeDeemedRestsOnInheritedExclusion: !surchargeBlocked && cultural155Deemed !== undefined && inheritedExcludedCount > 0,
+    // ⑦도 상속 제외 위에 서면 같은 2중첩 고지(단건 `restsOnInherited && deemed === "rural_house"`)
+    surchargeDeemedRestsOnInheritedExclusion:
+      !surchargeBlocked && (cultural155Deemed !== undefined || deemedOneHouseBy155 === "rural_house") && inheritedExcludedCount > 0,
     surchargeMergeRestsOnInheritedExclusion: !surchargeBlocked && deemedOneHouseBy155 === "marriage_merge" && inheritedExcludedCount > 0,
     // #16 — 영 §167의10①4호 슬롯의 주택 수는 ① 요소와 같은 제외 후 값이다(route가 원시 수로 만든 boolean을 대체한다).
     surchargeUnavoidableOutsideCapitalSlot:

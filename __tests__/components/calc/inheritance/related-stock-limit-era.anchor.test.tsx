@@ -82,7 +82,8 @@ describe("상속개시일 배선", () => {
     expect(taxable({ deathDate: "2005-06-01" }) - taxable({})).toBe(500_000_000);
     expect(taxable({ deathDate: "2020-05-01" }) - taxable({})).toBe(500_000_000);
     const d = "2020-05-01";
-    expect(taxable({ deathDate: d, decedentType: "non_resident", exemptionItems: fromNewYear })).toBe(taxable({}));
+    // 비거주자는 장례비(최소 500만원)를 빼지 않아(§14②) 그만큼 크다 — 한도 비율은 거주자 현행과 같다
+    expect(taxable({ deathDate: d, decedentType: "non_resident", exemptionItems: fromNewYear })).toBe(taxable({}) + 5_000_000);
     expect(taxable({ deathDate: d, foreignAddressHeir: "all", exemptionItems: fromNewYear })).toBe(taxable({}));
   });
 });

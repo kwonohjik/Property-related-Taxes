@@ -36,7 +36,15 @@ import {
   type PenaltyReason,
   type PenaltyStep,
 } from "./transfer-tax-penalty";
-import { resolveLateFilingReduction } from "./late-filing-reduction";
+import { isLateFilingWithinDeadline, resolveLateFilingReduction } from "./late-filing-reduction";
+import { resolveAmendmentReductionRate } from "./amended-filing-reduction";
+import { nationalTaxDeadlineEnd } from "./civil-period";
+import { applyRateFraction } from "./tax-utils";
+import {
+  AMENDMENT_48_2,
+  NATIONAL_TAX_DEADLINE_SPECIAL_5,
+  PENALTY,
+} from "./legal-codes/common";
 import {
   eraExclusionNotice,
   resolveEraPenaltyReason,
@@ -89,14 +97,24 @@ export interface InheritanceGiftPenaltyInput {
   statutoryDeadline?: string;
   /** 기한후신고일 `YYYY-MM-DD` — §48②2호 감면 구간 판정 (`filingStatus === "late"`에서만 의미) */
   actualFilingDate?: string;
-  /** 「결정할 것을 미리 알고」 기한후신고서를 제출했는가 — §48②2호 괄호 배제사유 */
+  /**
+   * 「결정(수정신고는 경정)할 것을 미리 알고」 냈는가 — §48②2호(기한후)·§48②1호(수정신고) 괄호 배제사유.
+   * 뜻은 국세기본법 시행령 §29(조사 착수를 알았거나 과세자료 해명 통지를 받은 뒤).
+   */
   priorAssessmentNotified?: boolean;
+  /** 수정신고일 `YYYY-MM-DD` — §48②1호 감면 구간 판정(과소신고에서만). 없으면 감면 없음 */
+  amendedFilingDate?: string;
   /** 과소신고 여부 — `filingStatus === "on_time"`에서만 의미 */
   isUnderReported?: boolean;
   /** 당초 신고세액 — §47의3① 「과소신고한 납부세액」 산정에 쓴다 */
   originalFiledTax?: number;
   /** §47의3④1호 적용제외 사유 — 있으면 과소신고가산세 0 (단, 아래 두 단서에 걸리면 불성립) */
   underReportExclusion?: UnderReportExclusion;
+  /**
+   * 적용제외 사유에 해당하는 과소신고 납부세액 — §47의3④ 「이와 관련하여 과소신고하거나 초과신고한
+   * 부분」. 없으면 과소신고 전부가 해당하는 것으로 본다. 나누는 방법은 법령에 정해져 있지 않아 금액을 받는다.
+   */
+  underReportExclusionAmount?: number;
   /**
    * 부정행위 유형 — 「국세기본법」 §47의2①1호(무신고 **40%**·역외거래 **60%**) ·
    * §47의3①1호 가목(과소신고 부정분 40%·역외 60%). 🔴 G-07 B2.
@@ -195,10 +213,14 @@ export interface InheritanceGiftPenaltyResult {
   penaltyRate: number;
   /** 감면 전 가산세 */
   grossPenalty: number;
-  /** §48②2호 감면율 (0 · 0.2 · 0.3 · 0.5 · 0.75) */
+  /** §48② 감면율 — 기한후신고(2호) 0·0.2·0.3·0.5·0.75, 수정신고(1호) 0.1~0.9 */
   reductionRate: number;
   /** 감면액 */
   reductionAmount: number;
+  /** 감면이 §48②1호(수정신고)면 "amended" — 없으면 2호(기한후신고) */
+  reductionKind?: "amended";
+  /** 과소신고 일부만 §47의3④ 적용제외 — 제외한 금액과 제외 전 과소신고 납부세액 */
+  partialExclusion?: { exclusion: UnderReportExclusion; amount: number; underReported: number };
   /** 감면율 판정의 확인 필요 고지(2011~2014년 신고분 납부 요건) — 엔진이 결과 경고에도 싣는다 */
   notice?: string;
   /** 시기 구분(상속개시일·증여일)의 고지 — 엔진이 결과 경고에도 싣는다 */
@@ -271,6 +293,34 @@ export function resolveLateFilingReductionRate(
 }
 
 /**
+ * 수정신고일·적용제외 금액의 입력 모순 — ⑧(`inheritance-validate.ts`)·⑫(`property-valuation-input.ts`) 공통.
+ * 과소신고(정기신고)에서만 본다.
+ */
+export function underReportAmendmentIssue(
+  fp: Partial<InheritanceGiftPenaltyInput> | undefined,
+): { path: "statutoryDeadline" | "amendedFilingDate" | "underReportExclusionAmount"; message: string } | null {
+  if (!fp || fp.filingStatus !== "on_time" || !fp.isUnderReported) return null;
+  if (fp.amendedFilingDate) {
+    if (!fp.statutoryDeadline)
+      return { path: "statutoryDeadline", message: `법정신고기한이 필요합니다 (${AMENDMENT_48_2} 감면 구간 판정)` };
+    if (isLateFilingWithinDeadline(fp.statutoryDeadline, fp.amendedFilingDate)) {
+      const { end, extended } = nationalTaxDeadlineEnd(parseISO(fp.statutoryDeadline));
+      const why = extended ? ` — 기한이 토요일·일요일·공휴일이라 그 다음날까지 늘어납니다(${NATIONAL_TAX_DEADLINE_SPECIAL_5})` : "";
+      return {
+        path: "amendedFilingDate",
+        message: `수정신고일은 법정신고기한(${end.toISOString().slice(0, 10)}) 다음 날부터입니다${why}. ${AMENDMENT_48_2}는 법정신고기한이 지난 후 수정신고한 경우만 감면합니다 — 수정신고를 하지 않았으면 비워 두세요.`,
+      };
+    }
+  }
+  if (fp.underReportExclusionAmount !== undefined && fp.underReportExclusionAmount <= 0)
+    return {
+      path: "underReportExclusionAmount",
+      message: "적용제외 사유에 해당하는 과소신고 납부세액은 1원 이상이어야 합니다. 전부 해당하면 비워 두세요.",
+    };
+  return null;
+}
+
+/**
  * 상속·증여 신고불성실가산세 — **신고 단위 1회** 산정.
  *
  * @param determinedTax 결정세액(세액공제·감면 반영 후). 국세기본법 §47의2①·§47의3①의
@@ -315,22 +365,25 @@ export function calcInheritanceGiftFilingPenalty(
       ((exclusion === "supplementary_valuation" && isFraud && supplementaryProvisoApplies(era?.baseDate)) ||
         (exclusion === "corporate_adjustment" && !!input.corporateAdjustmentByFraud));
 
-    if (exclusion && !exclusionOverridden) {
-      const notice = eraExclusionNotice(exclusion, era);
+    const fullExclusion = (excluded: UnderReportExclusion, more: string[] = []) => {
+      const notice = eraExclusionNotice(excluded, era);
       return {
         ...ZERO,
-        exclusionApplied: exclusion,
-        ...eraNoticeList(notice ? [notice] : []),
+        exclusionApplied: excluded,
+        ...eraNoticeList([...(notice ? [notice] : []), ...more]),
         steps: [
           {
             label: "과소신고가산세 적용제외",
-            formula: UNDER_REPORT_EXCLUSION_LABELS[exclusion],
+            formula: UNDER_REPORT_EXCLUSION_LABELS[excluded],
             amount: 0,
             legalBasis: "국세기본법 §47의3④1호",
           },
         ],
       };
-    }
+    };
+    // 금액을 적지 않았으면 과소신고 전부가 그 사유다
+    const partialAmount = input.underReportExclusionAmount;
+    if (exclusion && !exclusionOverridden && partialAmount === undefined) return fullExclusion(exclusion);
 
     const originalFiledTax = Math.max(0, input.originalFiledTax ?? 0);
     // 추가로 낼 세액이 있을 때만 당시 기준으로 바꾼다
@@ -345,19 +398,53 @@ export function calcInheritanceGiftFilingPenalty(
             filedBefore2011: false,
           })
         : undefined;
-    const r = calculateFilingPenalty({
-      determinedTax: pre?.override ? pre.override.base : base,
-      // 감면은 `determinedTax`에 이미 1회 반영돼 있다 — 재차감하면 이중차감이다.
-      reductionAmount: 0,
-      priorPaidTax: 0,
-      originalFiledTax: pre?.override ? 0 : originalFiledTax,
-      excessRefundAmount: 0,
-      interestSurcharge: 0,
-      filingType: "under",
-      penaltyReason,
-      // §47의3①1호 가목·나목 분해 — 미입력이면 전액 부정(정본과 같은 하위 호환)
-      fraudulentPortion: pre?.override ? pre.override.fraudulentPortion : input.fraudulentPortion,
-    });
+    const underReportPenalty = (excludedUnderReport: number) =>
+      calculateFilingPenalty({
+        determinedTax: pre?.override ? pre.override.base : base,
+        // 감면은 `determinedTax`에 이미 1회 반영돼 있다 — 재차감하면 이중차감이다.
+        reductionAmount: 0,
+        priorPaidTax: 0,
+        originalFiledTax: pre?.override ? 0 : originalFiledTax,
+        excessRefundAmount: 0,
+        interestSurcharge: 0,
+        ...(excludedUnderReport > 0 ? { excludedUnderReport } : {}),
+        filingType: "under",
+        penaltyReason,
+        // §47의3①1호 가목·나목 분해 — 미입력이면 전액 부정(정본과 같은 하위 호환)
+        fraudulentPortion: pre?.override ? pre.override.fraudulentPortion : input.fraudulentPortion,
+      });
+    let r = underReportPenalty(0);
+
+    // §47의3④ — 사유에 해당하는 「부분」만 뺀다
+    let partialExclusion: InheritanceGiftPenaltyResult["partialExclusion"];
+    if (exclusion && !exclusionOverridden && partialAmount !== undefined) {
+      const underReported = r.penaltyBase;
+      const amount = Math.min(Math.max(0, partialAmount), underReported);
+      if (underReported > 0 && amount >= underReported) {
+        return fullExclusion(
+          exclusion,
+          partialAmount > underReported
+            ? [
+                `적용제외 사유에 해당한다고 적은 ${partialAmount.toLocaleString("ko-KR")}원이 과소신고한 납부세액 ${underReported.toLocaleString("ko-KR")}원보다 큽니다. 전부 적용제외했습니다(${PENALTY.UNDER_FILING}④).`,
+              ]
+            : [],
+        );
+      }
+      if (amount > 0) {
+        r = underReportPenalty(amount);
+        partialExclusion = { exclusion, amount, underReported };
+      }
+    }
+
+    // §48②1호 — 수정신고 감면. §47의3 가산세에만 붙는다(납부지연 제외)
+    const amendRate = resolveAmendmentReductionRate(
+      input.statutoryDeadline ? parseISO(input.statutoryDeadline) : undefined,
+      input.amendedFilingDate ? parseISO(input.amendedFilingDate) : undefined,
+      input.priorAssessmentNotified,
+    );
+    // 「해당 가산세액의 100분의 N에 상당하는 금액」을 감면 — gross × (1 − 율)로 쓰면 1원이 어긋난다
+    const amendReduction = applyRateFraction(r.filingPenalty, Math.round(amendRate * 100), 100);
+    const reduced = amendRate > 0 && amendReduction > 0;
 
     const applied = applyEraBasis(r, pre?.override);
     const steps: PenaltyStep[] = [...applied.steps];
@@ -374,13 +461,24 @@ export function calcInheritanceGiftFilingPenalty(
       });
     }
 
+    if (reduced) {
+      steps.push({
+        label: `수정신고 감면 (${Math.round(amendRate * 100)}%)`,
+        formula: `${r.filingPenalty.toLocaleString("ko-KR")} × ${Math.round(amendRate * 100)}%`,
+        amount: -amendReduction,
+        legalBasis: AMENDMENT_48_2,
+      });
+    }
+
     return {
-      filingPenalty: r.filingPenalty,
+      filingPenalty: r.filingPenalty - amendReduction,
       penaltyBase: r.penaltyBase,
       penaltyRate: r.penaltyRate,
       grossPenalty: r.filingPenalty,
-      reductionRate: 0,
-      reductionAmount: 0,
+      reductionRate: reduced ? amendRate : 0,
+      reductionAmount: amendReduction,
+      ...(reduced ? { reductionKind: "amended" as const } : {}),
+      ...(partialExclusion ? { partialExclusion } : {}),
       ruleRef: applied.ruleRef,
       ...(applied.eraBasis ? { eraBasis: applied.eraBasis } : {}),
       ...(exclusionOverridden && exclusion
@@ -542,8 +640,15 @@ export function calcInheritanceGiftLatePayment(
 
 /** 가산세 두 결과의 확인 필요 고지 — 상속·증여 엔진이 결과 경고(「주의 사항」·PDF)에 싣는다 */
 export function inheritanceGiftPenaltyNotices(
-  filing: Pick<InheritanceGiftPenaltyResult, "notice" | "eraNotices"> | undefined,
-  latePayment: Pick<InheritanceGiftLatePaymentResult, "notice"> | undefined,
+  filing: Pick<InheritanceGiftPenaltyResult, "notice" | "eraNotices" | "partialExclusion"> | undefined,
+  latePayment: Pick<InheritanceGiftLatePaymentResult, "notice" | "exclusionApplied"> | undefined,
 ): string[] {
-  return [...(filing?.eraNotices ?? []), filing?.notice, latePayment?.notice].filter((n): n is string => !!n);
+  // §47의4③4호에는 §47의3④의 「부분」 문언이 없다 — 일부만 적었어도 전부 제외로 계산하고 알린다
+  const partialLate =
+    filing?.partialExclusion && latePayment?.exclusionApplied === "corporate_adjustment"
+      ? `납부지연가산세는 적용제외 사유에 해당하는 금액을 나누지 않고 전부 적용제외로 계산했습니다. 일부만 해당하면 확인 필요합니다(${PENALTY.DELAYED_PAYMENT}③4호).`
+      : undefined;
+  return [...(filing?.eraNotices ?? []), filing?.notice, latePayment?.notice, partialLate].filter(
+    (n): n is string => !!n,
+  );
 }

@@ -13,6 +13,7 @@ import {
 } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
 import { toEngineLandRebuild } from "@/lib/api/transfer-tax-schema-land-rebuild";
+import { toEngineLandSameHousehold } from "@/lib/api/transfer-tax-schema-land-household";
 import { composeSplitCarryover } from "@/lib/tax-engine/transfer-split-carryover-compose";
 import { mapTemporaryTwoHouseEraFacts } from "@/lib/api/temp-two-house-era-route-map";
 import { mapGiftHouseholdBasis } from "@/lib/api/gift-household-basis-route-map";
@@ -125,6 +126,8 @@ export function toMultiEngineItem(
     landPartPriorHouseholdResidenceMonths: p.landPartPriorHouseholdResidenceMonths,
     // ⑭ 역방향 — 토지를 건물보다 나중에 취득한 주택의 토지 보유기간 중 거주 개월(구간 입력 · ④가 계산). 직접 입력은 없고 엔진이 보유 개월로 상한한다.
     landHoldingResidenceMonths: p.landHoldingResidenceMonths,
+    landWasRegulatedAtAcquisition: p.landWasRegulatedAtAcquisition,
+    landSameHousehold: toEngineLandSameHousehold(p.landSameHousehold),
     landRebuildPriorHouse: toEngineLandRebuild(p.landRebuildPriorHouse),
     // ⑭ 주택·건물 split 파트 이월과세(§97의2①) — 와이어(사건 1벌 + 파트 N벌) → 엔진 input. 단건 `engine-input.ts`와 같은 합성기(Date 변환·증여세 안분).
     //   파트 A/B는 엔진(STEP 0.476)이 **그 자산의 결정세액**으로 정한다 — 연간 합산의 다른 이월과세(그 해 전체 비교)와 비교 단위가 다르다(Q-4 b · route 고지).
@@ -262,6 +265,7 @@ export function toMultiEngineItem(
           resolvedDate: toOptionalDate(p.unavoidableOutsideCapitalHouse.resolvedDate),
           unresolvedAtTransfer: p.unavoidableOutsideCapitalHouse.unresolvedAtTransfer,
           houseId: p.unavoidableOutsideCapitalHouse.houseId,
+          regionCode: p.unavoidableOutsideCapitalHouse.regionCode,
         }
       : undefined,
     // ⑭ §155⑦ 농어촌주택 — acquisitionDate만 Date 변환 대상. 나머지는 boolean·number라 그대로 통과.

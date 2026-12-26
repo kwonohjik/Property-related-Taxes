@@ -21,21 +21,24 @@ import {
   aggregatePriorGiftsForInheritance,
   isWithin13Cutoff,
   calcFuneralExpenseDeduction,
+  isFuneralBonganSeparateEra,
 } from "./inheritance-gift-common";
 import { evaluatePresumedInheritance } from "./presumed-inheritance";
-import { deriveCollateralDebts, sumCollateralDebt } from "./inheritance-collateral-debt";
+import { deriveCollateralDebts, sumCollateralDebt, excludedLeaseCollateralTotal } from "./inheritance-collateral-debt";
 import { toCollateralDebtItems } from "./inheritance-collateral-debt";
 import { computeInheritanceTaxableValue } from "./inheritance-debt-excess";
 import { isDebtExcessStatutoryEra } from "./inheritance-debt-excess";
+import { debtExcessBasisNotice } from "./inheritance-debt-excess";
 
 /**
- * 비거주자 §14② 차감 대상이 아닌 입력 채무인지 — 무담보 일반채무(financial·personal).
+ * 비거주자 §14② 차감 대상이 아닌 입력 채무인지 — 무담보 일반채무(financial·personal). 국내사업장 장부채무(§14②3호)로
+ * 표시한 것은 뺀다(`isDomesticBusinessDebt`).
  * 공과금(tax, §14②1호)은 차감, 장례비(funeral)는 금액 단계에서 0으로 처리(§14②에 장례비 호 없음).
  * 담보채무(§14②2호)는 이 입력이 아니라 담보채무 자동공제(collateral)로 따로 들어온다.
  * STEP 3 과세가액 차감과 상속인별 배부(calcHeirAllocation)가 같은 기준을 쓰도록 단일 판정.
  */
 export function isNonResidentExcludedDebt(di: DebtItem): boolean {
-  return di.category !== "tax" && di.category !== "funeral";
+  return di.category !== "tax" && di.category !== "funeral" && !di.isDomesticBusinessDebt;
 }
 
 /** 상속인별로 나눌 채무 명세 — 비거주자의 무담보 채무를 빼고 담보채무 자동공제분을 더한다(배부표·§24 1호 공용) */
@@ -118,7 +121,7 @@ export function runEstateValuationSteps(
   const isNonResident = input.decedentType === "non_resident";
 
   // 담보채무 §14 자동공제 (collateral-debt-auto-deduction) — opt-in ON 자산의 담보채권액을 derive
-  const collateralDebts = deriveCollateralDebts(input.estateItems);
+  const collateralDebts = deriveCollateralDebts(input.estateItems, input);
   const collateralTotal = sumCollateralDebt(collateralDebts);
 
   if (input.debtItems && input.debtItems.length > 0) {
@@ -140,17 +143,31 @@ export function runEstateValuationSteps(
     //   비거주자는 §14②에 장례비 호 부재 → 차감 배제(0).
     funeralDeduction = isNonResident
       ? 0
-      : calcFuneralExpenseDeduction(funeralMeal, funeralBongan).deduction;
+      : calcFuneralExpenseDeduction(funeralMeal, funeralBongan, input.deathDate).deduction;
+    const separate = isFuneralBonganSeparateEra(input.deathDate);
     allBreakdown.push({
-      label: isNonResident ? "장례비 — 비거주자 §14② 배제" : "장례비 (식대 한도 500만~1천만 + 봉안 한도 5백만)",
+      label: isNonResident
+        ? "장례비 — 비거주자 §14② 배제"
+        : separate
+          ? "장례비 (식대 한도 500만~1천만 + 봉안 한도 5백만)"
+          : "장례비 (봉안시설 비용 포함 500만~1천만 — 2001.12.31. 이전 상속개시)",
       amount: -funeralDeduction,
       lawRef: INH.DEBT_DEDUCTION,
       note: isNonResident
         ? "비거주자는 §14②에 장례비 호 부재 → 차감 불가"
-        : `식대 ${funeralMeal.toLocaleString("ko-KR")} → ${Math.min(Math.max(funeralMeal, 5_000_000), 10_000_000).toLocaleString("ko-KR")}, 봉안 ${funeralBongan.toLocaleString("ko-KR")} → ${Math.min(funeralBongan, 5_000_000).toLocaleString("ko-KR")}`,
+        : !separate
+          ? `식대 ${funeralMeal.toLocaleString("ko-KR")} + 봉안 ${funeralBongan.toLocaleString("ko-KR")} → ${funeralDeduction.toLocaleString("ko-KR")}`
+          : `식대 ${funeralMeal.toLocaleString("ko-KR")} → ${Math.min(Math.max(funeralMeal, 5_000_000), 10_000_000).toLocaleString("ko-KR")}, 봉안 ${funeralBongan.toLocaleString("ko-KR")} → ${Math.min(funeralBongan, 5_000_000).toLocaleString("ko-KR")}`,
     });
+    const hasBusinessDebt =
+      isNonResident && input.debtItems.some((d) => d.isDomesticBusinessDebt && d.category !== "tax" && d.category !== "funeral");
+    if (hasBusinessDebt) allLaws.add(INH.NONRESIDENT_BUSINESS_DEBT);
     allBreakdown.push({
-      label: isNonResident ? "공과금 차감 (비거주자 §14②1호 — 무담보 일반채무 배제)" : "공과금·채무 차감",
+      label: hasBusinessDebt
+        ? "공과금·국내사업장 장부채무 차감 (비거주자 §14②1호·3호 — 그 밖의 무담보 채무 배제)"
+        : isNonResident
+          ? "공과금 차감 (비거주자 §14②1호 — 무담보 일반채무 배제)"
+          : "공과금·채무 차감",
       amount: -nonFuneralDebts,
       lawRef: INH.DEBT_DEDUCTION,
     });
@@ -159,13 +176,19 @@ export function runEstateValuationSteps(
     // funeralBonganExpense 가 제공되면 §9②분리 적용, 없으면 legacy boolean 호환
     const fd =
       input.funeralBonganExpense !== undefined
-        ? calcFuneralExpenseDeduction(input.funeralExpense, input.funeralBonganExpense)
-        : calcFuneralExpenseDeduction(input.funeralExpense, input.funeralIncludesBongan);
+        ? calcFuneralExpenseDeduction(input.funeralExpense, input.funeralBonganExpense, input.deathDate)
+        : calcFuneralExpenseDeduction(input.funeralExpense, input.funeralIncludesBongan, input.deathDate);
     // 비거주자 — 장례비·무담보 일반채무(legacy debts는 미분류 → §14② 배제) 차감 불가
     funeralDeduction = isNonResident ? 0 : fd.deduction;
     if (!isNonResident) allBreakdown.push(...fd.breakdown);
     nonFuneralDebts = isNonResident ? 0 : input.debts;
     legacyAggregateDebts = nonFuneralDebts;
+    if (isNonResident && input.debts > 0) {
+      // 합계 금액은 §14② 각 호로 나눌 수 없다 — 빼지 않고 항목 입력을 안내한다 (N-21)
+      allWarnings.push(
+        `비거주자는 합계 칸의 공과금·채무 ${input.debts.toLocaleString("ko-KR")}원을 빼지 않습니다(${INH.DEBT_DEDUCTION}②). 「채무·공과·장례비 협의분할 입력」을 켜 해당 상속재산에 관한 공과금과 국내사업장 장부의 사업상 채무를 항목으로 입력하세요.`,
+      );
+    }
     allBreakdown.push({
       label: isNonResident ? "공과금·채무 — 비거주자 §14② 배제 (종전 입력의 미분류 채무)" : "공과금·채무 차감",
       amount: -nonFuneralDebts,
@@ -250,6 +273,20 @@ export function runEstateValuationSteps(
         : "2013.1.1. 전 개시분 — 상속재산에서 뺀 후 사전증여재산을 더하는 계산 순서(국심2001전2251·국심2004구1464)라 넘는 금액은 사전증여재산에서 빼지 않습니다",
     });
     if (statutory) allLaws.add(INH.TAXABLE_VALUE_DEBT_EXCESS);
+  }
+  const basisNotice = debtExcessBasisNotice(
+    grossEstateValue + presumedTotal - exemptAmount - deductedBeforeAggregation,
+    exemptAmount,
+    priorGiftAggregated,
+    input.deathDate,
+  );
+  if (basisNotice) allWarnings.push(basisNotice);
+  const excludedLease = excludedLeaseCollateralTotal(input.estateItems, input);
+  if (excludedLease > 0) {
+    allWarnings.push(
+      `비거주자 · 2003.12.31. 이전 상속개시: 임대보증금 ${excludedLease.toLocaleString("ko-KR")}원은 담보채무로 빼지 않았습니다 — ` +
+        `당시 ${INH.DEBT_DEDUCTION}②2호는 유치권·질권·저당권으로 담보된 채무만 뺍니다(임차권은 2004.1.1. 이후 상속개시분부터).`,
+    );
   }
 
   allBreakdown.push({
