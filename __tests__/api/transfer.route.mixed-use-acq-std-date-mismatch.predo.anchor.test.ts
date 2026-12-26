@@ -347,7 +347,8 @@ describe("B0 ⑫ refine 격자", () => {
   it("R-3 용도변경 상가→주택은 필수 아님 — 미입력 200", async () => {
     const { status } = await post(
       mutated("estimated", {}, (b) => {
-        b.mixedUse.partialUsageChange = { direction: "commercial_to_house" };
+        // SR1225-136 — 상가 → 주택은 용도변경일이 필수다(양도 2년 전보다 앞선 날)
+        b.mixedUse.partialUsageChange = { direction: "commercial_to_house", usageChangeDate: "2015-01-10" };
       }),
     );
     expect(status).toBe(200);

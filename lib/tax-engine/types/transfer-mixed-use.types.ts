@@ -551,8 +551,9 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
     /** 취득시 상가연면적 — 미주입 시 양도시 합계로 자동 도출 */
     acqCommercialArea?: number;
     /**
-     * 용도변경일 — §164⑦ 3-시점 환산(PHD)에서 최초고시일과의 선후로 Case A/B를 가른다
-     * (`transfer-tax-mixed-use-housing-acq.ts`). LTHD 시간 비례 분할은 2026-08-10 폐지 — 보유기간은 취득일~양도일.
+     * 용도변경일 — 주택 → 상가는 §164⑦ 3-시점 환산(PHD)에서 최초고시일과의 선후로 Case A/B를 가른다(`transfer-tax-mixed-use-housing-acq.ts`).
+     * 상가 → 주택은 1세대1주택 비과세 보유기간 · §155① 순서를 이 날로 판정한다(SR1225-136 · 영 §154⑤ 단서 — `transfer-tax-mixed-use-usage-change.ts`).
+     * 장기보유특별공제는 두 방향 모두 취득일~양도일이다(LTHD 시간 비례 분할은 2026-08-10 폐지 · Q-54 (4)).
      */
     usageChangeDate?: Date;
   };
@@ -867,6 +868,24 @@ export interface MixedUseHousingPart {
    * (재일46014-2028 · 재일46014-1298 — 계획서 §11). 면적은 ㎡, `gain` = 한도 내 주택 토지분 양도차익 × 늘어난 면적 ÷ 한도 내 면적(원 미만 절사).
    */
   extensionLandPart?: { addedArea: number; withinLimitArea: number; gain: number };
+  /**
+   * SR1225-136 — 일부가 이미 주택이던 겸용에서 상가를 주택으로 바꾼 부분이 바꾼 날부터 1세대1주택 비과세 요건(보유 · 거주)에 못 미쳐 비과세에서 뗀 몫
+   * (부동산거래관리과-1405). 면적은 ㎡, 양도차익은 주택 토지분(배율 초과분 · 증축 증가분 뺀 뒤)과 건물분에 `changedArea / residentialFloorArea`를 곱한 값(원 미만 절사).
+   * 전액 과세 · 표1 — `landRate`·`buildingRate`·`landDeduction`·`buildingDeduction`은 그 표1 공제율과 공제액이다(`longTermDeductionAmount`에 들어 있다 ·
+   * 보유 기간분 echo에 더하고 거주 기간분에는 넣지 않는다 — D2-V9). 이 네 값을 싣기 전 결과에는 없다.
+   * 조특법 §97의3 · §97의4 · §98의2 특례가 파트 공제를 「파트 과세 양도차익 전체 × 특례율」로 다시 쓴 결과에도 없다 — 그때 바꾼 부분 공제는 특례 공제
+   * (`partLthd`)에 섞여 표1 값이 공제액의 일부가 아니다(D2-V13 · `assembleMixedHousingPart`가 지우고 확인 필요를 알린다).
+   */
+  usageChangePart?: {
+    changedArea: number;
+    residentialFloorArea: number;
+    landGain: number;
+    buildingGain: number;
+    landRate?: number;
+    buildingRate?: number;
+    landDeduction?: number;
+    buildingDeduction?: number;
+  };
   /**
    * 고가주택(12억 초과 부분과세) + 배율 초과 부수토지 — 기획재정부 재산세제과-915(2011.10.27.) 회신 방식을 적용했을 때만 존재하는 echo(세액 불변 · 표시 전용).
    * 기준면적 이내 토지분 과세 양도차익 = 전체 부수토지 양도차익(`wholeLandGain` — 이내분 + 초과분)의 안분값(`wholeLandProrated`) − 초과분 양도차익

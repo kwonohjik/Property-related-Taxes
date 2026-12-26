@@ -811,6 +811,12 @@ export interface TransferTaxInput {
    */
   nonHousingForRate?: boolean;
   /**
+   * [엔진 내부] SR1225-136 — 겸용주택 파트 카드(취득 때 전부 상가였던 건물)의 `nonHousingToHousingConversion`은 1세대1주택 비과세 판정
+   * (보유 기산 · 거주 「취득 당시」 · §155① 순서)에만 쓰고, 「소득세법」 §95⑤ 혼합 공제율은 걸지 않는다 — 단건 겸용과 같다(결정 Q-54 (4) — 장특은 취득일부터).
+   * 사용자 입력 필드가 아니다(`mixed-use-usage-change-cards.ts`가 주입).
+   */
+  mixedPartUsageConversion?: boolean;
+  /**
    * [엔진 내부] 「소득세법」 §95④ **후단** — 가업상속공제가 적용된 **비율에 해당하는 자산**의
    * LTHD 보유기간을 피상속인 취득일부터 기산한다.
    *
@@ -1418,6 +1424,7 @@ export interface TransferTaxInput {
   /**
    * 반사실 — §104⑦ 다주택 중과를 **세율·장특 두 축 모두** 적용하지 않은 세액(다주택 중과 판정 메뉴 시뮬레이션 B).
    * 서버 route만 주입한다(Zod 스키마에 없다 — 클라이언트가 보낼 수 없다). 술어 `resolveSurchargeApplication` 최상단에서 닫는다.
+   * 겸용 «바꾼 부분» 카드도 싣는다 — 단건 겸용이 주택분에 중과를 걸지 않았을 때(SR1225-136 · `mixed-use-usage-change-cards.ts`).
    */
   forceNoMultiHouseSurcharge?: boolean;
   /**

@@ -6,6 +6,7 @@
 import type { MixedUseSaleSplitFields } from "@/lib/tax-engine/types/transfer-mixed-use-sale-split.types";
 import { hasMixedBuildingExtras, hasMixedSaleSplitInput, mixedSaleSplitBlockedReason } from "@/lib/tax-engine/mixed-use-sale-split";
 import { z } from "zod";
+import { commercialToHouseChangeDateIssue } from "@/lib/calc/mixed-usage-change-date";
 import { mixedUseHouseExtensionSchema } from "./transfer-tax-schema-house-extension";
 import { mixedLandHoldingResidenceIssue } from "@/lib/tax-engine/transfer-land-holding-residence";
 import { isBuildingDayLandPriceRequired } from "@/lib/tax-engine/mixed-use-acq-date";
@@ -326,6 +327,27 @@ export function refineMixedUsePresence(
       message: "겸용주택(propertyType=mixed-use-house)은 주택·상가 면적과 기준시가 정보(mixedUse)가 필요합니다",
     });
   }
+}
+
+/**
+ * SR1225-136 — 상가 → 주택 용도변경일 필수 · 건물 취득일 뒤 · 양도일 이전(⑧ `transfer-tax-validate-mixed-use-asset.ts`와 같은 leaf).
+ * 양도일이 최상위 필드라 서브객체 refine이 아니라 주 자산 · 컴패니언 루프에서 부른다(`transfer-tax-schema.ts`).
+ */
+export function refineMixedUsageChangeDate(
+  mu: { buildingAcquisitionDate?: string; partialUsageChange?: { direction: string; usageChangeDate?: string } } | null | undefined,
+  transferDate: string,
+  ctx: z.RefinementCtx,
+  path: (string | number)[],
+): void {
+  const change = mu?.partialUsageChange;
+  if (!change) return;
+  const message = commercialToHouseChangeDateIssue({
+    direction: change.direction,
+    usageChangeDate: change.usageChangeDate,
+    acquisitionDate: mu.buildingAcquisitionDate,
+    transferDate,
+  });
+  if (message) ctx.addIssue({ code: "custom", message, path: [...path, "partialUsageChange", "usageChangeDate"] });
 }
 
 /**

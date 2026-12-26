@@ -184,6 +184,8 @@ function calcMixedUseCore(
     mergeRentalNotice,
     laterLandExemptExcluded,
     extensionLandHeldTooShort,
+    usageChangeCarve,
+    usageChangeNotices,
     surchargeDeemedOneHouseBy155,
     surchargeDeemedOneHouseSource,
     surchargeDeemedRestsOnInheritedExclusion, surchargeMergeRestsOnInheritedExclusion, surchargeDeemedRestsOnInventoryExclusion,
@@ -388,6 +390,7 @@ function calcMixedUseCore(
   const wholeBuildingPrice = asset.totalPropertyTransferPrice ?? transferPrice;
   const wholeBuildingDeemedHouse =
     isOneHouseExempt &&
+    !usageChangeCarve && // SR1225-136 — 바꾼 부분을 뗐으면 건물 전부를 주택으로 보지 않는다(1405 — 남은 상가도 과세)
     mainTextWholeHouse &&
     wholeBuildingPrice <= resolveHighValueHouseThreshold(transferDate);
   // 비과세 축(영 §154③ — OH-17은 건물 전체 한도)과 비사업용 축(「지방세법」 §106② — 1동 안분 · 1구 ≥ 50% 전체)을 가른다 — `resolveMixedNblBasis`(계획서 §12).
@@ -437,11 +440,12 @@ function calcMixedUseCore(
   // 주택부분 조립(12억 안분 · 장특 · 조특법 §97의3·§97의4 임대 특례)과 그 고지 — `transfer-tax-mixed-use-housing-assembly.ts`
   const { housingPart, rental97Detail, unsold982Detail, lthdSpecialNotices } = assembleMixedHousingPart({
     asset, transferDate, transferPrice, apportionment, housingAcqResult, housingGainSplit, excessResult, table2ResidenceYears,
-    isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExemptExcluded, extensionLand,
-    highValueJudgmentBase: mainTextWholeHouse ? wholeBuildingPrice : undefined,
+    isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExemptExcluded, extensionLand, usageChangeCarve,
+    highValueJudgmentBase: mainTextWholeHouse && !usageChangeCarve ? wholeBuildingPrice : undefined, // SR1225-136 — 뗐으면 양도 때 주택 부분 전체(추가 결정 5)
     isRentalResidence: rentalResidence?.deemed === true,
     warnings,
   });
+  lthdSpecialNotices.unshift(...usageChangeNotices); // SR1225-136 — 함께 양도 카드도 보유 기산 · 바꾼 부분 고지를 받는다
   // ⚠️ 상가분에는 `surchargeLthdExcluded`를 넘기지 않는다 — §104⑦의 대상은
   //    「주택(이에 딸린 토지 포함)」이라 상가건물·상가부수토지는 그 자산이 아니다.
   const splitCommercialPart = buildCommercialPart(commercialGainSplit, isUnregistered);
