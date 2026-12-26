@@ -53,6 +53,7 @@ const sa = (patch: Record<string, unknown>) =>
     rentalTotalFloorArea: "80",
     firstSaleContractDate: "2015-01-01",
     saMokBaseArticle: "가",
+    terminatedRegistrationType: "short_term", // SR1225-18 — 비아파트 가목 사목은 말소 전 등록 유형을 묻는다
     ...patch,
   });
 
