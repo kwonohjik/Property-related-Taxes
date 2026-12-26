@@ -28,9 +28,9 @@ import {
 } from "@/lib/calc/gift-required-inputs";
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
-import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
-import { inheritancePre2001CorporateDoneeGift } from "@/lib/calc/inheritance-required-inputs";
-import { PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { inheritancePre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
 import { giftPre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
@@ -172,6 +172,9 @@ interface InheritanceRequiredShape {
     | "cohabitDirectAmount"
     | "cohabitHouseRightType"
     | "heirWaiverAmount"
+    | "familyBusiness"
+    | "familyBusinessValue"
+    | "familyBusinessDirectAmount"
   > & {
     heirs: Heir[];
     cohabitantDependents?: Pick<CohabitantDependent, "name" | "isDisabled" | "lifeExpectancyOverride">[];
@@ -182,12 +185,12 @@ interface InheritanceRequiredShape {
 
 /** 상속세 본체(`inheritanceTaxInputSchema`) superRefine 에서 호출 */
 export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx: Ctx): void {
-  if (deathDateBelowTaxFloor(d.deathDate)) add(ctx, ["deathDate"], PRE_1997_INHERITANCE_TAX_MESSAGE);
+  if (deathDateBelowTaxFloor(d.deathDate)) add(ctx, ["deathDate"], PRE_2016_INHERITANCE_TAX_MESSAGE);
+  // 2027.7.1. 이후 상속의 가업상속공제 — ⑧ validateInheritanceTaxInput과 같은 술어
+  if (familyBusinessAmendedClaim(d.deathDate, d.decedentType, d.deductionInput))
+    add(ctx, ["deductionInput", "familyBusiness"], FAMILY_BUSINESS_AMENDED_MESSAGE);
   if (inheritancePre2000GiftsOver30B(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
     add(ctx, ["preGiftsWithin10Years"], PRE_2000_GIFTS_OVER_30B_MESSAGE);
-  // 구 상증법 §28② 시기 × 영리법인 수증 — ⑧ validateInheritanceTaxInput과 같은 술어
-  if (inheritancePre2001CorporateDoneeGift(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
-    add(ctx, ["preGiftsWithin10Years"], PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE);
   // 사전증여 행 증여일 공란·상속개시일보다 뒤(상증법 §13① 「상속개시일 전」 — 같은 날은 허용) — ⑧ validateInheritanceTaxInput과 같은 술어
   refinePriorGiftDates(d.preGiftsWithin10Years as PriorGift[] | undefined, d.deathDate, ["preGiftsWithin10Years"], ctx);
   refinePriorGiftDates(d.creditInput?.priorGifts as PriorGift[] | undefined, d.deathDate, ["creditInput", "priorGifts"], ctx);

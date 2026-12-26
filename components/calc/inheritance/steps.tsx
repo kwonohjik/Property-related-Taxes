@@ -22,7 +22,7 @@ import { LegacyGenerationSkipCard } from "./LegacyGenerationSkipCard";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
-import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { foreignAddressHeirDescription } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { asksAllHeirsAbroad } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -115,7 +115,7 @@ export function Step0({
             {deathDateBelowTaxFloor(form.deathDate) && (
               <div data-testid="inheritance-death-date-floor-notice">
                 <ToneCard tone="rose">
-                  <p className="text-xs">{PRE_1997_INHERITANCE_TAX_MESSAGE}</p>
+                  <p className="text-xs">{PRE_2016_INHERITANCE_TAX_MESSAGE}</p>
                 </ToneCard>
               </div>
             )}

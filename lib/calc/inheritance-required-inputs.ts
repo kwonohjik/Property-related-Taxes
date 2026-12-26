@@ -26,8 +26,7 @@ import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isCohabitDeductionEligibleHeir } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { resolveCohabitShareSource } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
-import { isGiftCreditValueRatioEra } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
-import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
+import { STOCK_FAMILY_BUSINESS } from "@/lib/tax-engine/legal-codes/stock-family-business";
 import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
 import { isInheritanceTaxPayer } from "@/lib/tax-engine/inheritance-gift-common";
 import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
@@ -314,40 +313,70 @@ export function shortTermReinheritIssue(
 }
 
 // ============================================================
-// 상속개시일 하한 (⑧·⑫·1단계 게이트·화면 고지 단일 소스) — 증여 `GIFT_TAX_MIN_DATE`와 같은 하한 (IB-4, 2026-12-07)
+// 상속개시일 하한 (⑧·⑫·1단계 게이트·화면 고지·사후관리 계산기 단일 소스)
 // ============================================================
 
 /**
- * 상속세 세액 계산이 지원하는 가장 이른 상속개시일 — 상속세및증여세법 시행일(1996.12.30. 전부개정 부칙 §1·§2:
- * 시행 후 최초로 상속이 개시되는 것부터). 그 전 상속개시분은 구 상속세법(§13 등 체계·세율이 다르다)이라 계산하지 않는다.
- * 1997.1.1.~1999.12.31. 상속개시분의 §26 세율은 엔진이 상속개시일로 고른다(`resolveInheritanceBrackets`).
+ * 상속세 계산을 지원하는 가장 이른 상속개시일 — 지원 범위(사용자 결정 2026-12-26)이며 법문이 정하는 하한이 아니다.
+ * 그래서 문구에 법적 근거를 적지 않는다. 증여세 하한(`GIFT_TAX_MIN_DATE`)과는 별개다.
+ * 엔진의 옛 시기 분기는 남아 있다(직접 호출 테스트가 고정).
  */
-export const INHERITANCE_TAX_MIN_DATE = "1997-01-01";
+export const INHERITANCE_TAX_MIN_DATE = "2016-01-01";
 
-export const PRE_1997_INHERITANCE_TAX_MESSAGE =
-  "상속개시일이 1997.1.1. 전인 상속세 계산은 지원하지 않습니다. 그 전 상속개시분은 상속세 및 증여세법이 아니라 구 상속세법이 적용됩니다.";
+export const PRE_2016_INHERITANCE_TAX_MESSAGE =
+  "상속개시일이 2016.1.1. 전인 상속세 계산은 지원하지 않습니다. 이 계산기는 2016.1.1. 이후 상속개시분만 계산합니다.";
+
+/** 가업·영농 사후관리 계산기의 같은 하한 문구 */
+export const PRE_2016_POSTMGMT_MESSAGE = "상속개시일이 2016.1.1. 전인 상속의 사후관리는 계산하지 않습니다.";
 
 /** 상속개시일이 세액 계산 하한 전인가 */
 export function deathDateBelowTaxFloor(deathDate: string | undefined): boolean {
   return !!deathDate && /^\d{4}-\d{2}-\d{2}$/.test(deathDate) && deathDate < INHERITANCE_TAX_MIN_DATE;
 }
 
-/**
- * 1997.1.1.~2000.12.31. 상속개시분 증여세액공제 한도는 구 상증법 §28② 재산가액 비율이다(엔진
- * inheritance-gift-credit-value-ratio.ts). 영리법인이 받은 사전증여의 공제·면제(현행 §3의2② 산식)를 그 시기 체계와
- * 어떻게 맞출지 확인하지 못해 계산하지 않는다(사용자 결정 2026-12-09 — ⑧·⑫ 같은 술어). 엔진과 같이 §13 합산 회차만 센다.
- */
-export function inheritancePre2001CorporateDoneeGift(
-  deathDate: string | undefined,
-  preGifts: readonly PriorGift[] | undefined,
-): boolean {
-  if (!deathDate || !/^\d{4}-\d{2}-\d{2}$/.test(deathDate) || deathDateBelowTaxFloor(deathDate)) return false;
-  if (!isGiftCreditValueRatioEra(deathDate)) return false;
-  return (preGifts ?? []).some((g) => g.beneficiaryType === "corporate" && isWithin13Cutoff(g, deathDate));
+// ============================================================
+// 2027.7.1. 이후 상속의 가업상속공제 — 개정 §18의2 미반영이라 차단 (⑧·⑫·4단계 게이트·화면 고지·사후관리 단일 소스)
+// ============================================================
+
+/** 법률 제22150호 부칙 §1 1호·§2② — 이 날 전에 상속이 개시되면 종전 규정 */
+export const FAMILY_BUSINESS_AMENDED_FROM = "2027-07-01";
+
+export const FAMILY_BUSINESS_AMENDED_MESSAGE =
+  `상속개시일이 2027.7.1. 이후인 상속의 가업상속공제는 계산하지 않습니다. 2027.7.1.부터 개정 ${INH.FAMILY_BUSINESS_AMENDMENT_2027}(법률 제22150호)가 적용되어 가업 요건·공제한도·사후관리 기간이 바뀌며, 이 계산기는 개정 규정을 반영하지 않았습니다. 공제 항목 「가업상속공제」의 선택을 끄면 가업상속공제를 뺀 세액을 계산합니다.`;
+
+/** 4단계 화면 — 금액·요건 입력이 없으면 막지 않는다(공제 0원으로 계산). 「선택을 끄면」 안내는 막을 때만 맞다 */
+export const FAMILY_BUSINESS_AMENDED_UNFILLED_MESSAGE =
+  `상속개시일이 2027.7.1. 이후인 상속의 가업상속공제는 입력할 수 없습니다. 2027.7.1.부터 개정 ${INH.FAMILY_BUSINESS_AMENDMENT_2027}(법률 제22150호)가 적용되며, 이 계산기는 개정 규정을 반영하지 않았습니다. 세액은 가업상속공제를 뺀 금액으로 계산합니다.`;
+
+export const FAMILY_BUSINESS_AMENDED_POSTMGMT_MESSAGE =
+  `상속개시일이 2027.7.1. 이후인 상속의 가업상속 사후관리는 계산하지 않습니다. 개정 ${INH.FAMILY_BUSINESS_AMENDMENT_2027}(법률 제22150호)는 사후관리 기간 등이 바뀌었고, 이 계산기는 종전 5년 규정만 계산합니다.`;
+
+/** 가업 사후관리의 양도소득세 상당액 공제 — 2027.1.1. 이후 부과분의 개정은 막지 않고 한계만 알린다 */
+export const FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_NOTICE =
+  `확인 필요 — 개정 ${INH.FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_2027}(법률 제22150호)는 2027.1.1. 이후 상속세를 부과하는 경우부터(상속개시일과 관계없음) ${INH.FAMILY_BUSINESS_CGT_INCOME_TAX_17_5_2}의 소득세도 소득세 상당액 공제에 넣습니다. 이 계산기의 공제 칸은 종전 문언(${STOCK_FAMILY_BUSINESS.IMPUTED_ACQUISITION_PRICE}의 양도소득세) 기준입니다.`;
+
+export function familyBusinessAmendedEra(deathDate: string | undefined): boolean {
+  return !!deathDate && /^\d{4}-\d{2}-\d{2}$/.test(deathDate) && deathDate >= FAMILY_BUSINESS_AMENDED_FROM;
 }
 
-export const PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE =
-  `상속개시일이 2001.1.1. 전이면서 영리법인이 받은 사전증여가 있는 계산은 지원하지 않습니다. 그 시기 증여세액공제 한도는 과세표준 비율이 아니라 재산가액 비율(${TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001})이고, 영리법인 수증분의 공제·면제를 그 비율과 어떻게 맞출지 확인되지 않았습니다.`;
+/**
+ * 개정 시기의 상속에 가업상속공제를 신청하는 입력인가 — 비거주자는 §18의2 대상이 아니다(엔진도 0).
+ * 영위 연수만 있거나 재산의 가업 분류만 있으면 공제가 0원이라 막지 않는다.
+ */
+export function familyBusinessAmendedClaim(
+  deathDate: string | undefined,
+  decedentType: string | undefined,
+  deduction:
+    | Pick<InheritanceDeductionInput, "familyBusiness" | "familyBusinessValue" | "familyBusinessDirectAmount">
+    | undefined,
+): boolean {
+  if (!familyBusinessAmendedEra(deathDate) || decedentType === "non_resident") return false;
+  return (
+    (deduction?.familyBusinessDirectAmount ?? 0) > 0 ||
+    (deduction?.familyBusinessValue ?? 0) > 0 ||
+    deduction?.familyBusiness !== undefined
+  );
+}
 
 /**
  * 조특법 §30의6②(2019.12.31. 신설): 「주식등을 증여받고 가업을 승계한 거주자가 2인 이상인 경우에는 각 거주자가 증여받은

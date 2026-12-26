@@ -66,6 +66,10 @@ import type { Step4Autos } from "./steps";
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
 import { isTypedNetFinancialOther } from "@/lib/calc/financial-deduction-form";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { familyBusinessAmendedEra } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_AMENDED_UNFILLED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
 import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
 import {
@@ -106,6 +110,15 @@ export function Step4({
   autos: Step4Autos;
 }) {
   const hasSpouse = form.heirs.some((h) => h.relation === "spouse");
+  /** 2027.7.1. 이후 상속의 거주자 — 가업상속공제 칸 대신 차단 고지 */
+  const familyBusinessAmended =
+    familyBusinessAmendedEra(form.deathDate) && form.decedentType !== "non_resident";
+  /** 고지 문구는 실제 차단 술어(⑧·⑫·진행 게이트)를 따른다 — 금액·요건 입력이 없으면 막히지 않는다 */
+  const familyBusinessBlocked = familyBusinessAmendedClaim(form.deathDate, form.decedentType, {
+    familyBusinessDirectAmount: parseAmount(form.familyBusinessDirectAmount),
+    familyBusinessValue: parseAmount(form.familyBusinessValue),
+    familyBusiness: form.familyBusiness,
+  });
   /** 자동값과 다른 금액을 직접 넣었으면 자동값의 가정 안내는 계산과 상관없다 */
   const spouseTypedOther =
     form.spouseActualAmount !== "" && parseAmount(form.spouseActualAmount) !== autos.spouse.value;
@@ -376,62 +389,75 @@ export function Step4({
                   <LawArticleModal legalBasis="상속세및증여세법 §18의2" label="§18의2" />
                 </div>
 
-                <FamilyBusinessEligibilitySection
-                  familyBusiness={form.familyBusiness}
-                  onChange={(v) => set({ familyBusiness: v })}
-                  deathDate={form.deathDate}
-                  foreignAddressHeir={inheritanceFilingAddressOf(form).foreignAddressHeir}
-                  heirs={form.heirs}
-                  estateItems={farmingAllItems}
-                  decedentType={form.decedentType}
-                  usesDirectAmount={parseAmount(form.familyBusinessDirectAmount) > 0}
-                  manualBusinessValue={parseAmount(form.familyBusinessValue) || undefined}
-                />
+                {familyBusinessAmended ? (
+                  // 개정 §18의2 미반영 — 종전 한도의 미리보기·금액 칸을 내지 않는다. 입력값은 지우지 않는다(항목을 끄면 보내지 않는다)
+                  <div data-testid="family-business-amended-block">
+                    <ToneCard tone="rose">
+                      <p className="text-xs">
+                        {familyBusinessBlocked ? FAMILY_BUSINESS_AMENDED_MESSAGE : FAMILY_BUSINESS_AMENDED_UNFILLED_MESSAGE}
+                      </p>
+                    </ToneCard>
+                  </div>
+                ) : (
+                  <>
+                    <FamilyBusinessEligibilitySection
+                      familyBusiness={form.familyBusiness}
+                      onChange={(v) => set({ familyBusiness: v })}
+                      deathDate={form.deathDate}
+                      foreignAddressHeir={inheritanceFilingAddressOf(form).foreignAddressHeir}
+                      heirs={form.heirs}
+                      estateItems={farmingAllItems}
+                      decedentType={form.decedentType}
+                      usesDirectAmount={parseAmount(form.familyBusinessDirectAmount) > 0}
+                      manualBusinessValue={parseAmount(form.familyBusinessValue) || undefined}
+                    />
 
-                <div className="space-y-2">
-                  <CurrencyInput
-                    label="가업상속재산가액 (직접 입력)"
-                    value={form.familyBusinessValue}
-                    onChange={(v) => set({ familyBusinessValue: v })}
-                    hint={
-                      form.familyBusiness
-                        ? "비우면 「가업상속 재산」으로 분류한 자산에서 가업상속인이 받은 몫을 더합니다. 넣으면 이 금액을 씁니다 — 담보채무·사업무관자산을 뺀, 가업상속인이 받은 몫을 넣으세요."
-                        : "담보채무·사업무관자산을 뺀, 가업상속인이 받은 가업재산가액 (최대 600억). 다른 상속인이 받은 몫은 넣지 않습니다."
-                    }
-                  />
-                  {parseAmount(form.familyBusinessValue) > 0 && !form.familyBusiness && (
-                    <div className="space-y-1">
-                      <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-                        가업 영위 기간 (년) — 요건 미입력 방식
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={form.familyBusinessYears}
-                        onChange={(e) =>
-                          set({ familyBusinessYears: e.target.value.replace(/\D/g, "") })
+                    <div className="space-y-2">
+                      <CurrencyInput
+                        label="가업상속재산가액 (직접 입력)"
+                        value={form.familyBusinessValue}
+                        onChange={(v) => set({ familyBusinessValue: v })}
+                        hint={
+                          form.familyBusiness
+                            ? "비우면 「가업상속 재산」으로 분류한 자산에서 가업상속인이 받은 몫을 더합니다. 넣으면 이 금액을 씁니다 — 담보채무·사업무관자산을 뺀, 가업상속인이 받은 몫을 넣으세요."
+                            : "담보채무·사업무관자산을 뺀, 가업상속인이 받은 가업재산가액 (최대 600억). 다른 상속인이 받은 몫은 넣지 않습니다."
                         }
-                        placeholder="영위 기간 입력 (년)"
-                        className="w-32 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      />
+                      {parseAmount(form.familyBusinessValue) > 0 && !form.familyBusiness && (
+                        <div className="space-y-1">
+                          <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
+                            가업 영위 기간 (년) — 요건 미입력 방식
+                          </label>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={form.familyBusinessYears}
+                            onChange={(e) =>
+                              set({ familyBusinessYears: e.target.value.replace(/\D/g, "") })
+                            }
+                            placeholder="영위 기간 입력 (년)"
+                            className="w-32 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="rounded-md border border-violet-200 bg-violet-50/60 dark:bg-violet-950/20 dark:border-violet-800 p-3 space-y-2">
+                      <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
+                        직접 입력 모드
+                      </p>
+                      <p className="text-micro text-violet-700 dark:text-violet-300">
+                        요건 판정 생략 — 입력값 그대로 적용 (한도 600억 유지). 위 가업재산가액 입력보다 우선.
+                      </p>
+                      <CurrencyInput
+                        label="가업상속공제 직접 입력액 (원)"
+                        value={form.familyBusinessDirectAmount}
+                        onChange={(v) => set({ familyBusinessDirectAmount: v })}
+                        hint="법정 요건 생략 — 직접 확인하고 입력하는 경우만 사용. 가업상속인이 받은 재산에 대한 공제액입니다."
                       />
                     </div>
-                  )}
-                </div>
-
-                <div className="rounded-md border border-violet-200 bg-violet-50/60 dark:bg-violet-950/20 dark:border-violet-800 p-3 space-y-2">
-                  <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
-                    직접 입력 모드
-                  </p>
-                  <p className="text-micro text-violet-700 dark:text-violet-300">
-                    요건 판정 생략 — 입력값 그대로 적용 (한도 600억 유지). 위 가업재산가액 입력보다 우선.
-                  </p>
-                  <CurrencyInput
-                    label="가업상속공제 직접 입력액 (원)"
-                    value={form.familyBusinessDirectAmount}
-                    onChange={(v) => set({ familyBusinessDirectAmount: v })}
-                    hint="법정 요건 생략 — 직접 확인하고 입력하는 경우만 사용. 가업상속인이 받은 재산에 대한 공제액입니다."
-                  />
-                </div>
+                  </>
+                )}
               </div>
             )}
           </>

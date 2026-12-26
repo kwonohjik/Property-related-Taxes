@@ -26,6 +26,7 @@ import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
 import { inheritanceAssetDisplayName } from "@/lib/calc/inheritance-result-warnings";
 import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
+import { buildBuppyo5Data } from "@/lib/calc/besshi-buppyo-5-data";
 
 interface DerivedArgs {
   result: InheritanceTaxResult;
@@ -117,6 +118,7 @@ export function useInheritanceResultDerived({
       s.add("besshi-buppyo-2");
     if (result.deductionDetail) s.add("deduction-besshi");
     if (buildBuppyo4Data(result)) s.add("besshi-buppyo-4");
+    if (buildBuppyo5Data(result, heirs ?? [])) s.add("besshi-buppyo-5");
     if (result.valuationResults.length > 0) s.add("valuation-detail");
     if (hasBuildingStdReport({ estateItems: items })) s.add("building-std-report");
     if (items.some((it) => it.unlistedStockValuationV2)) s.add("unlisted-stock-besshi");
