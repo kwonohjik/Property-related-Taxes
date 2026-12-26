@@ -39,7 +39,7 @@ vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never);
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const HH = { transferDate: "2023-02-16", filingDate: "2023-04-30", totalTransferExpense: "0", householdHousingCount: "0", isOneHousehold: false, householdNoOtherHousesConfirmed: true, householdNoPresaleRightsConfirmed: true };
 const INH: Loose = {
-  addressJibun: "서울 강남구 테스트동 1-1", assetKind: "housing", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, acquisitionCause: "inheritance", acquisitionDate: "2015-01-01",
+  addressJibun: "서울 강남구 테스트동 1-1", assetKind: "housing", buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false, acquisitionCause: "inheritance", acquisitionDate: "2015-01-01",
   decedentAcquisitionDate: "2005-01-01", actualSalePrice: "1,200,000,000", publishedValueAtInheritance: "300,000,000",
   inheritanceValuationMethod: "supplementary", fixedAcquisitionPrice: "", acquisitionArea: "100", transferArea: "100",
   standardPricePerSqmAtTransfer: "5600000", buildingStandardPriceAtTransfer: "840000000", standardPricePerSqmAtAcq: "2400000",

@@ -175,7 +175,7 @@ describe("⑧ 통과 ⇔ ⑫ 통과 — 같은 기준일", () => {
   });
   it("토지만 본인 — 증여받은 날과 세대 합가일 중 늦은 날부터다", async () => {
     const own = (merge: string) => carried(NO, {
-      ...months(30), selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: true, buildingOwnerHouseholdMergeDate: merge, saleSplitMode: "actual",
+      ...months(30), selfOwns: "land_only", buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: true, buildingOwnerHouseholdMergeDate: merge, saleSplitMode: "actual",
       landTransferPrice: "1000000000", buildingTransferPrice: "850000000", landStandardPriceAtTransfer: "1000000000", buildingStandardPriceAtTransfer: "850000000",
       acquisitionArea: "100", transferArea: "100", standardPricePerSqmAtAcq: "2400000", standardPricePerSqmAtTransfer: "10000000", standardPriceAtAcq: "480000000", buildingStandardPriceAtAcq: "240000000", standardPriceAtTransfer: "1850000000",
     });
