@@ -11,6 +11,9 @@
  *
  * 기납부세액은 상증법 §28·§58로 공제하는 증여세액이다(국기령 §27①4호).
  *
+ * **영리법인 면제세액(§3의2)이 있으면 당시 기준으로 바꾸지 않는다** — 면제분이 당시 「산출세액」 기준에 드는지
+ * 직접 근거를 확인하지 못했다. 넣으면 상속인이 낼 세액보다 큰 기준이 되므로 현행 기준 금액 + 확인 필요로 둔다.
+ *
  * **2006.12.31. 이전 가운데 당시 세율이 현행과 다른 조건은 기준 금액을 바꾸지 않고 안내만 한다**(사용자 결정) —
  * 기준만 당시 방식으로 옮기고 세율을 현행으로 두면 두 규정 어느 쪽에도 없는 금액이 된다.
  *  · 부정행위: 당시 20%(가공 채무 등 포함, 현행 40%)
@@ -68,6 +71,8 @@ export interface FilingPenaltyEra {
     computedTax: number;
     /** §27·§57 할증세액 */
     surcharge: number;
+    /** 상증법 §3의2 영리법인 면제세액 — 있으면 당시 기준을 계산하지 않는다 */
+    corporateExemption?: number;
     /** 기납부세액 — §28·§58 증여세액공제 */
     priorGiftTaxCredit: number;
     /** 결정 과세표준 */
@@ -103,6 +108,9 @@ const NOT_COMPUTED =
 
 const PARTIAL_FRAUD_NOT_COMPUTED =
   "2015.6.30. 이전분에서 부정행위분을 따로 넣은 경우 당시 규정으로 계산하지 못합니다. 금액을 나눠 추정하지 않고 현행 기준 금액을 썼으므로 확인 필요입니다.";
+
+const CORPORATE_EXEMPTION_NOT_COMPUTED =
+  "2015.6.30. 이전분의 영리법인 면제세액이 당시 가산세 기준(산출세액)에 드는지 확인하지 못했습니다. 현행 기준 금액을 썼으므로 확인 필요입니다.";
 
 const OLD_RATE_DIFFERS = `2006.12.31. 이전 상속·증여분의 이 가산세는 세율이 지금과 다릅니다(${PENALTY.PRE_2007_INH_GIFT}). 현행 방식으로 계산했으므로 확인 필요입니다.`;
 
@@ -156,6 +164,7 @@ export function resolvePreAmendmentBase(args: {
   if (!t || (filingType === "under" && (t.reportedTaxBase === undefined || t.taxBase <= 0))) {
     return { notices: [NOT_COMPUTED] };
   }
+  if ((t.corporateExemption ?? 0) > 0) return { notices: [CORPORATE_EXEMPTION_NOT_COMPUTED] };
   const gross = Math.max(0, t.computedTax + t.surcharge - (t.culturalDeferredTax ?? 0));
   const credit = pre2007 || (date < "2012-01-01" && args.filedBefore2011) ? 0 : t.priorGiftTaxCredit;
   // 2012년 상속·증여분부터 부정행위분에서는 기납부세액을 빼지 않는다(§47의2⑤ 「제1항을 적용할 때」·§47의3⑤)
@@ -213,7 +222,7 @@ export function resolvePreAmendmentBase(args: {
         amount: base,
         legalBasis: pre2007
           ? PENALTY.PRE_2007_INH_GIFT
-          : `구 ${filingType === "none" ? PENALTY.NON_FILING : PENALTY.UNDER_FILING} (${PENALTY.ADDENDUM_2015_INH_GIFT})`,
+          : `구 ${filingType === "none" ? PENALTY.NON_FILING : PENALTY.UNDER_FILING} · ${PENALTY.ADDENDUM_2015_INH_GIFT}`,
       },
     },
     notices,

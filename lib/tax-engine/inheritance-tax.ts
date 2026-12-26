@@ -577,6 +577,7 @@ export function calcInheritanceTax(
       taxes: {
         computedTax,
         surcharge: generationSkipSurcharge,
+        corporateExemption: corporateExemption?.amount,
         priorGiftTaxCredit: creditResult.giftTaxCredit,
         taxBase,
         reportedTaxBase,

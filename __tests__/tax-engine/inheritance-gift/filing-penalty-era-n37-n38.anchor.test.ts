@@ -342,7 +342,7 @@ describe("당시 규정 기준이면 근거·산식을 결과에 싣는다", () 
   it("2014년 무신고 — 구 국세기본법 §47의2", () => {
     const r = calcInheritanceTax(inh({ deathDate: "2014-05-10", penalty: NONE, shortTerm: true }));
     const d = r.filingPenaltyDetail!;
-    expect(d.ruleRef).toBe("구 국세기본법 §47의2 (부칙 §12848호 제10조④)");
+    expect(d.ruleRef).toBe("구 국세기본법 §47의2 · 2014.12.23. 개정 부칙 §10④");
     expect(d.eraBasis).toEqual({ ruleRef: d.ruleRef, formula: "산출세액(할증 포함) 438,000,000" });
   });
 
@@ -350,5 +350,56 @@ describe("당시 규정 기준이면 근거·산식을 결과에 싣는다", () 
     const r = calcInheritanceTax(inh({ deathDate: "2015-07-01", penalty: NONE }));
     expect(r.filingPenaltyDetail!.ruleRef).toBe("국세기본법 §47의2");
     expect(r.filingPenaltyDetail!.eraBasis).toBeUndefined();
+  });
+});
+
+/** 자녀 1 + 영리법인 — 현금 30억 가운데 27억을 법인이 받는다 (§3의2① 단서 면제) */
+function withCorporate(deathDate: string, penalty: InheritanceGiftPenaltyInput, reportedTaxBase?: number): InheritanceTaxInput {
+  const corp = { id: "corp", relation: "corporate", name: "법인", isHeir: false, isForProfit: true } as const;
+  const heirs = [CHILD, corp];
+  const base = inh({ deathDate, penalty, reportedTaxBase });
+  return {
+    ...base,
+    heirs,
+    estateItems: [
+      {
+        id: "e1",
+        category: "cash",
+        name: "현금",
+        marketValue: 3_000_000_000,
+        heirAllocations: [
+          { heirId: "c1", amount: 300_000_000 },
+          { heirId: "corp", amount: 2_700_000_000 },
+        ],
+      },
+    ],
+    deductionInput: { heirs, deathDate, preferredMethod: "lump_sum", legateeAmountNonHeir: 2_700_000_000 },
+  } as unknown as InheritanceTaxInput;
+}
+
+describe("2015.6.30. 이전 + 영리법인 유증 — 면제세액을 당시 기준에 넣지 않는다(근거 미확인)", () => {
+  const notice = (r: ReturnType<typeof calcInheritanceTax>) => r.warnings.find((w) => w.includes("영리법인 면제세액"));
+
+  it("2014년 개시 · 무신고 — 현행 기준 금액 + 확인 필요", () => {
+    const r = calcInheritanceTax(withCorporate("2014-05-01", NONE));
+    expect(r.corporateExemption!.amount).toBeGreaterThan(0);
+    expect(r.computedTax).toBe(920_000_000);
+    expect(r.filingPenaltyDetail!.penaltyBase).toBe(r.finalTax);
+    expect(r.filingPenaltyDetail!.eraBasis).toBeUndefined();
+    expect(notice(r)).toContain("확인 필요");
+    expect(notice(r)!.length).toBeLessThanOrEqual(150);
+  });
+
+  it("2014년 개시 · 과소신고 — 같은 처리", () => {
+    const r = calcInheritanceTax(withCorporate("2014-05-01", under(10_000_000), 100_000_000));
+    expect(r.filingPenaltyDetail!.penaltyBase).toBe(r.finalTax - 10_000_000);
+    expect(r.filingPenaltyDetail!.eraBasis).toBeUndefined();
+    expect(notice(r)).toContain("확인 필요");
+  });
+
+  it("2016년 개시 — 현행 규정이라 그 고지가 없다", () => {
+    const r = calcInheritanceTax(withCorporate("2016-05-01", NONE));
+    expect(r.filingPenaltyDetail!.penaltyBase).toBe(r.finalTax);
+    expect(notice(r)).toBeUndefined();
   });
 });
