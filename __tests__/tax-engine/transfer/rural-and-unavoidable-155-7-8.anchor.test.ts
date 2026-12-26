@@ -76,7 +76,7 @@ describe("E-3 — §155⑧ 수도권 밖 부득이 주택 보유 + 일반주택 
 
   it("🔴 사유 해소일부터 3년 이내 양도 → 1주택 의제 · 고가주택 부분과세 + 중과 배제", () => {
     const r = calc({
-      unavoidableOutsideCapitalHouse: { reason: "work", resolvedDate: D("2025-01-01") },
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", resolvedDate: D("2025-01-01") },
     });
     expect(r.exemptReason).toBe("수도권 밖 부득이한 사유 주택 고가주택 (§155⑧ 근무상 형편)");
     // 중과는 15호가 아니라 §167의10①4호로 직접 배제된다.
@@ -91,7 +91,7 @@ describe("E-3 — §155⑧ 수도권 밖 부득이 주택 보유 + 일반주택 
    */
   it("사유 해소 후 3년 초과 → 미적용 (기한 경계 — 말일 평일)", () => {
     const r = calc({
-      unavoidableOutsideCapitalHouse: { reason: "work", resolvedDate: D("2023-05-29") },
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", resolvedDate: D("2023-05-29") },
     });
     expect(r.exemptReason).toBeUndefined();
     expect(r.surchargeType).toBe("multi_house_2");
@@ -99,7 +99,7 @@ describe("E-3 — §155⑧ 수도권 밖 부득이 주택 보유 + 일반주택 
 
   it("L-1 역상 말일 일요일(해소 2023-05-31 → 말일 2026-05-31) → 06-01 양도까지 적용", () => {
     const r = calc({
-      unavoidableOutsideCapitalHouse: { reason: "work", resolvedDate: D("2023-05-31") },
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", resolvedDate: D("2023-05-31") },
     });
     expect(r.exemptReason).toBe("수도권 밖 부득이한 사유 주택 고가주택 (§155⑧ 근무상 형편)");
     expect(r.multiHouseSurchargeDetail!.exclusionReasons[0].type).toBe("unavoidable_outside_capital");
@@ -107,25 +107,25 @@ describe("E-3 — §155⑧ 수도권 밖 부득이 주택 보유 + 일반주택 
 
   it("해소일 당일 + 3년 = 경계 포함 (해소 2023-06-01 · 양도 2026-06-01)", () => {
     const r = calc({
-      unavoidableOutsideCapitalHouse: { reason: "study", resolvedDate: D("2023-06-01") },
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "study", resolvedDate: D("2023-06-01") },
     });
     expect(r.exemptReason).toBe("수도권 밖 부득이한 사유 주택 고가주택 (§155⑧ 취학)");
   });
 
   it("W-1: 「양도일 현재 미해소」 명시 선택 → 기한이 기산되지 않아 적용 — 명문 부재를 불리하게 보지 않는다", () => {
-    const r = calc({ unavoidableOutsideCapitalHouse: { reason: "illness", unresolvedAtTransfer: true } });
+    const r = calc({ unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "illness", unresolvedAtTransfer: true } });
     expect(r.exemptReason).toBe("수도권 밖 부득이한 사유 주택 고가주택 (§155⑧ 질병 요양)");
   });
 
   it("W-1b ★ 해소일도 「미해소」 선택도 없는 빈 값은 「모름」 — 적용하지 않는다 (#31 · 종전: 빈 값을 미해소로 읽어 적용)", () => {
-    const r = calc({ unavoidableOutsideCapitalHouse: { reason: "illness" } });
+    const r = calc({ unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "illness" } });
     expect(r.exemptReason).toBeUndefined();
   });
 
   it("W-3 ★ 부칙 제23588호 제10조 — 2012.2.2. 전 해소분은 3년 기한 없이 적용 / 당일(2012-02-02) 해소분은 3년 적용", () => {
-    const early = calc({ unavoidableOutsideCapitalHouse: { reason: "work", resolvedDate: D("2012-01-31") } });
+    const early = calc({ unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", resolvedDate: D("2012-01-31") } });
     expect(early.exemptReason).toBe("수도권 밖 부득이한 사유 주택 고가주택 (§155⑧ 근무상 형편)");
-    const onDay = calc({ unavoidableOutsideCapitalHouse: { reason: "work", resolvedDate: D("2012-02-02") } });
+    const onDay = calc({ unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", resolvedDate: D("2012-02-02") } });
     expect(onDay.exemptReason).toBeUndefined(); // 양도 2026-06-01 — 3년(2015-02-02) 경과
   });
 
@@ -137,7 +137,7 @@ describe("E-3 — §155⑧ 수도권 밖 부득이 주택 보유 + 일반주택 
         makeHouseInfo("h2", { regionCode: "11680", acquisitionDate: D("2019-01-01") }),
         makeHouseInfo("h3", { regionCode: "11680", acquisitionDate: D("2019-06-01") }),
       ],
-      unavoidableOutsideCapitalHouse: { reason: "work", resolvedDate: D("2025-01-01") },
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", resolvedDate: D("2025-01-01") },
     });
     expect(r.exemptReason).toBeUndefined();
   });
@@ -146,7 +146,7 @@ describe("E-3 — §155⑧ 수도권 밖 부득이 주택 보유 + 일반주택 
     const r = calc({
       residencePeriodMonths: 0,
       wasRegulatedAtAcquisition: true,
-      unavoidableOutsideCapitalHouse: { reason: "work", resolvedDate: D("2025-01-01") },
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", resolvedDate: D("2025-01-01") },
     });
     expect(r.exemptReason).toBeUndefined();
   });

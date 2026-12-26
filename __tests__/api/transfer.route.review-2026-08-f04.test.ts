@@ -144,7 +144,8 @@ describe("[F04] §155⑦ 농어촌주택 · §155⑧ 수도권 밖 부득이", (
     expect(r.json.data.totalTax).toBe(0);
   });
 
-  it("F04-5: 수도권 밖 부득이(근무상 형편·해소일)가 ⑬⑭를 통과해 비과세", async () => {
+  // 옛 이력의 폼-수준 선언에는 주소가 없다 — 「수도권 밖」을 확인할 수 없어 과세한다(2026-12-26). 명부 행에 주소를 넣어 선언하면 적용된다.
+  it("F04-5: 수도권 밖 부득이(폼-수준 옛 선언)는 ⑬⑭를 통과하지만 소재지가 없어 과세", async () => {
     const form = houseForm();
     form.unavoidableOutsideCapitalSpecial = true;
     form.unavoidableOutsideCapitalReason = "work";
@@ -158,7 +159,7 @@ describe("[F04] §155⑦ 농어촌주택 · §155⑧ 수도권 밖 부득이", (
 
     const r = await calc(payload);
     expect(r.status).toBe(200);
-    expect(r.json.data.totalTax).toBe(0);
+    expect(r.json.data.totalTax).toBe(TAX_WITHOUT_EXEMPTION);
   });
 
   it("F04-6: 두 토글 OFF면 종전대로 과세 — 신규 키가 새지 않는다", async () => {

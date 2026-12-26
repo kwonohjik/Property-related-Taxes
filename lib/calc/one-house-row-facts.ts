@@ -96,6 +96,8 @@ export interface RuralHousePayload {
 export interface UnavoidableOutsideCapitalPayload {
   /** 선언한 명부 행 id — 엔진 대조용(NH-12). 레거시 폴백에는 없다. */
   houseId?: string;
+  /** 선언 행의 법정동코드 — 엔진 「수도권 밖」 판정 */
+  regionCode?: string;
   reason: "study" | "work" | "illness" | "other";
   /** 해소일 — `unresolvedAtTransfer`와 택일(둘 다 없으면 ⑧·⑫ 차단, 엔진은 불성립) */
   resolvedDate?: string;
@@ -379,6 +381,7 @@ export function deriveOneHouseFactsFromHouses(
   const rowUoc: UnavoidableOutsideCapitalPayload | undefined = uocRow
     ? {
         ...(uocRow.id ? { houseId: uocRow.id } : {}),
+        ...(uocRow.regionCode ? { regionCode: uocRow.regionCode } : {}),
         reason: uocRow.unavoidableOutsideCapitalReason ?? "work",
         // 해소일 ↔ 「양도일 현재 미해소」 택일(#31) — 빈 값은 「모름」이라 어느 쪽도 싣지 않고 ⑧·⑫가 막는다.
         ...unavoidableOutsideCapitalStatusPayload({
