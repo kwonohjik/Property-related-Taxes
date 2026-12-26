@@ -15,6 +15,8 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { PreHousingDisclosureSection } from "./PreHousingDisclosureSection";
 import { CarryoverLandStdPriceFields } from "./CarryoverLandStdPriceFields";
 import { isFractionalOwnership } from "@/lib/calc/transfer-tax-api-helpers";
+import { estimatedDeductionRate } from "@/lib/tax-engine/legal-codes/transfer-nbl";
+import { applyRate } from "@/lib/tax-engine/tax-utils";
 import { carryoverEstimationModeSupported } from "@/lib/calc/phd-toggle-scope";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { CarryoverTaxationForm, CarryoverEstimationMode } from "@/lib/stores/calc-wizard-asset-carryover";
@@ -56,6 +58,10 @@ const ESTIMATION_MODE_OPTIONS: {
 
 const LAND_GENERAL_DESCRIPTION = "취득시·양도시 토지 기준시가(개별공시지가 × 면적)를 입력 (§97①1호 나목, 시행령 §176의2②)";
 
+/** 분양권·입주권 기준시가 = 납입액 + 프리미엄(「소득세법 시행령」 제165조 제1항). */
+const RIGHT_STD_DESCRIPTION = "취득일·양도일까지 납입한 금액 + 프리미엄(시행령 §165①)을 합계로 입력 (§97①1호 나목, 시행령 §176의2②)";
+const RIGHT_STD_HINT = "까지 납입한 금액 + 프리미엄 상당액의 합계(「소득세법 시행령」 제165조 제1항)";
+
 const BUILDING_TOTAL_HINT = "토지분(㎡당 개별공시지가 × 토지 면적 — 소득세법 §99①1호 가목) + 건물분(국세청 건물 기준시가 — 같은 호 나목) 합계";
 
 interface Props {
@@ -93,8 +99,16 @@ export function CarryoverEstimationSection({
    */
   const supportOpts = { isNonPrimary: isNonPrimaryAsset, separateLand: asset.hasSeperateLandAcquisitionDate };
   const isLand = asset.assetKind === "land";
+  const isRight = asset.assetKind === "presale_right" || asset.assetKind === "right_to_move_in";
   const modeOptions = ESTIMATION_MODE_OPTIONS.filter((o) => carryoverEstimationModeSupported(asset.assetKind, o.value, supportOpts))
-    .map((o) => (isLand && o.value === "general" ? { ...o, description: LAND_GENERAL_DESCRIPTION } : o));
+    .map((o) => {
+      if (o.value !== "general") return o;
+      if (isLand) return { ...o, description: LAND_GENERAL_DESCRIPTION };
+      return isRight ? { ...o, description: RIGHT_STD_DESCRIPTION } : o;
+    });
+  // 개산공제율 — 엔진과 같은 판정(분양권·입주권은 §163⑥4호 1%).
+  const deductionRate = estimatedDeductionRate(false, asset.assetKind);
+  const deductionPct = `${deductionRate * 100}%`;
   const phdPanelsOpen = carryoverEstimationModeSupported(asset.assetKind, "phd", supportOpts);
   /** 컴패니언에 phd·apd 가 남은 옛 입력 — 라디오는 비선택이 되고 ⑧이 막으므로, 왜 다시 고르는지 알린다(선택을 바꿀 입력 경로는 위 라디오가 유지한다). */
   const staleUnsupportedMode =
@@ -131,7 +145,7 @@ export function CarryoverEstimationSection({
           <p className="text-xs text-muted-foreground">
             환산취득가 = 양도가액 × <Frac top="취득시 기준시가" bottom="양도시 기준시가" />
             <br />
-            개산공제 = 취득시 기준시가 × 3% (소득세법 시행령 §163⑥)
+            개산공제 = 취득시 기준시가 × {deductionPct} (소득세법 시행령 §163⑥)
           </p>
 
           {/*
@@ -144,7 +158,7 @@ export function CarryoverEstimationSection({
           {isFractionalOwnership(asset) && (
             <p className="text-xs text-amber-800 dark:text-amber-200">
               지분 모드 — 취득시·양도시 기준시가는 공시된 가격(물건 전체 기준)을 두 칸 모두 그대로
-              입력합니다. 지분율로 나누지 않습니다.
+              입력합니다. 지분율로 나누지 않습니다.{isLand && " 면적도 물건 전체 면적을 입력합니다."}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -165,7 +179,7 @@ export function CarryoverEstimationSection({
               <FieldCard
                 field={isBuildingPart ? "buildingCarryover.donorStandardPriceAtAcquisition" : "carryover.donorStandardPriceAtAcquisition"}
                 label="취득시 기준시가"
-                hint={(buildingOnlyLand ? "증여자 취득일 기준 " + BUILDING_TOTAL_HINT : "증여자 취득일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)") + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
+                hint={(isRight ? "증여자 취득일" + RIGHT_STD_HINT : buildingOnlyLand ? "증여자 취득일 기준 " + BUILDING_TOTAL_HINT : "증여자 취득일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)") + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
                 trailing={<LegalBadge text="시행령 §176의2②" />}
               >
                 <CurrencyInput
@@ -178,7 +192,7 @@ export function CarryoverEstimationSection({
               <FieldCard
                 field="carryover.donorStandardPriceAtTransfer"
                 label="양도시 기준시가"
-                hint={(buildingOnlyLand ? "양도일 기준 " + BUILDING_TOTAL_HINT : "양도일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)") + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
+                hint={(isRight ? "양도일" + RIGHT_STD_HINT : buildingOnlyLand ? "양도일 기준 " + BUILDING_TOTAL_HINT : "양도일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)") + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
               >
                 <CurrencyInput
                   label=""
@@ -193,15 +207,15 @@ export function CarryoverEstimationSection({
           {parseAmount(c.donorStandardPriceAtAcquisition) > 0 &&
             parseAmount(c.donorStandardPriceAtTransfer) > 0 && (
               <div className="rounded bg-amber-100/60 border border-amber-200 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 dark:bg-amber-900/40">
-                <span className="font-medium">개산공제 (참고)</span>
+                <span className="font-medium">개산공제 (참고{isFractionalOwnership(asset) && " · 지분율 적용 전"})</span>
                 <br />
                 개산공제 = 취득시 기준시가{" "}
                 <span className="font-mono tabular-nums whitespace-nowrap">
                   {parseAmount(c.donorStandardPriceAtAcquisition).toLocaleString("ko-KR")}
                 </span>{" "}
-                × 3% ={" "}
+                × {deductionPct} ={" "}
                 <span className="font-mono tabular-nums whitespace-nowrap">
-                  {Math.floor(parseAmount(c.donorStandardPriceAtAcquisition) * 0.03).toLocaleString("ko-KR")}
+                  {applyRate(parseAmount(c.donorStandardPriceAtAcquisition), deductionRate).toLocaleString("ko-KR")}
                 </span>
               </div>
             )}
