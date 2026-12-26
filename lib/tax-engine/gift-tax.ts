@@ -570,6 +570,7 @@ export function calcGiftTax(
     //   잘린 크기는 allBreakdown의 「§45의5② 특정법인 증여세 한도 — 초과액 제외」 행이 보여준다.
     computedTax: cappedComputedTax,
     generationSkipDetail: surchargeResult.detail,
+    ...(capBinds ? { cappedSurcharge } : {}),
     priorGiftCreditDetail,
     reportingCredit: creditResult.filingCredit,
     finalTax,
@@ -690,7 +691,7 @@ export function calcGiftTax(
   //   그대로 쓰면 ㉓ 사전증여가산 0붕괴(netCurrent 팽창)·㉞㊱㊶㊿가 서식 산식(㉔−공제)과 어긋난다.
   //   → 일반 스트림(pre-combine) 로컬로 교체해 서식 자기정합 유지.
   const besshi10Source = aggExcl
-    ? { ...partialResult, grossGiftValue, taxBase, computedTax, totalTaxCredit, finalTax }
+    ? { ...partialResult, grossGiftValue, taxBase, computedTax, generationSkipSurcharge: cappedSurcharge, totalTaxCredit, finalTax }
     : partialResult;
   const besshi10Rows = buildBesshi10Rows(input, besshi10Source, brackets);
 
