@@ -79,23 +79,27 @@ export function BesshiColumn({
   testIdPrefix?: string;
 }) {
   return (
-    <table className="w-full text-sm border-r border-gray-300 dark:border-gray-700 last:border-r-0">
-      <thead className="border-b-2 border-gray-400 dark:border-gray-600">
-        <tr className="text-xs text-gray-600 dark:text-gray-400">
-          <th className="py-1.5 px-2 text-center font-semibold w-10">번호</th>
-          <th className="py-1.5 px-2 text-left font-semibold">구분</th>
-          <th className="py-1.5 px-2 text-right font-semibold">금액</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, i) => (
-          <BesshiRow
-            key={`${row.number}-${row.label}-${i}`}
-            row={row}
-            testIdPrefix={testIdPrefix}
-          />
-        ))}
-      </tbody>
-    </table>
+    // 인쇄에서는 표를 감싼 div가 grid 항목이 된다 — 표가 grid의 직접 자식이면 쪽이 갈릴 때 되풀이되는 머리글 높이가
+    // 격자 높이에 안 들어가 끝줄이 테두리 밖으로 나온다. 화면(contents)에서는 표가 그대로 grid 항목이다.
+    <div className="contents print:block">
+      <table className="w-full text-sm border-r border-gray-300 dark:border-gray-700 [:last-child>&]:border-r-0">
+        <thead className="border-b-2 border-gray-400 dark:border-gray-600">
+          <tr className="text-xs text-gray-600 dark:text-gray-400">
+            <th className="py-1.5 px-2 text-center font-semibold w-10">번호</th>
+            <th className="py-1.5 px-2 text-left font-semibold">구분</th>
+            <th className="py-1.5 px-2 text-right font-semibold">금액</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <BesshiRow
+              key={`${row.number}-${row.label}-${i}`}
+              row={row}
+              testIdPrefix={testIdPrefix}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
