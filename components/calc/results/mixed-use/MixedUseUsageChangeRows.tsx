@@ -5,6 +5,8 @@
  */
 import type { MixedUseHousingPart } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { fmt, fmtPlain, Row, Frac, FLine } from "@/components/calc/results/mixed-use/MixedUseResultCardParts";
+import { mixedUsageChangeLthdRateText } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { mixedUsageChangeLthdSplit } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 
 type Chg = NonNullable<MixedUseHousingPart["usageChangePart"]>;
 
@@ -71,30 +73,25 @@ export function MixedUseUsageChangeProratedFormula({ h, base, baseLabel }: { h: 
 
 /**
  * 장기보유공제 행(D2-V9) — 당초 주택분(표1 또는 표2)과 바꾼 부분(표1 · 취득일부터)을 따로 적는다. 대표 율 하나(「표2, 60%」)로는
- * 바꾼 부분의 표1 공제를 설명하지 못한다. 값은 엔진 echo(`usageChangePart.*Deduction` · `partLthd`)를 그대로 읽는다.
+ * 바꾼 부분의 표1 공제를 설명하지 못한다. 값은 엔진 echo를 나눈 `mixedUsageChangeLthdSplit`(상세명세서 · 계산 단계와 같은 판정)을 그대로 읽는다.
  * 바꾼 부분 공제 echo가 없는 옛 결과 · 조특법 §97의3 · §97의4 · §98의2 특례가 파트 공제를 다시 쓴 결과는 undefined(종전 행).
  */
 export function usageChangeLthdDisplay(h: MixedUseHousingPart, pct: (rate: number) => string): { label: string; formula: string } | undefined {
-  const u = h.usageChangePart;
-  const p = h.partLthd;
-  if (!u || !p || u.landDeduction === undefined || u.buildingDeduction === undefined || u.landRate === undefined || u.buildingRate === undefined) return undefined;
-  if (h.lthd982Applied || p.land.rental97Lthd || p.building.rental97Lthd || p.land.unsold982Lthd || p.building.unsold982Lthd) return undefined;
+  const s = mixedUsageChangeLthdSplit(h);
+  if (!s) return undefined;
+  const label = `장기보유공제 (${mixedUsageChangeLthdRateText(h, s, pct)})`;
   const term = (gain: number, rate: string, ded: number) => `${fmtPlain(gain)} × ${rate} = ${fmtPlain(ded)}`;
-  const changedRate = u.landRate === u.buildingRate ? `표1 ${pct(u.landRate)}` : `표1 토지 ${pct(u.landRate)} · 건물 ${pct(u.buildingRate)}`;
+  const { land: cl, building: cb } = s.changed;
   const changedText =
-    u.landRate === u.buildingRate
-      ? `바꾼 부분 ${term(u.landGain + u.buildingGain, changedRate, u.landDeduction + u.buildingDeduction)}`
-      : `바꾼 부분 토지 ${term(u.landGain, `표1 ${pct(u.landRate)}`, u.landDeduction)} + 건물 ${term(u.buildingGain, `표1 ${pct(u.buildingRate)}`, u.buildingDeduction)}`;
-  const orig = {
-    land: { gain: p.land.taxableGain - u.landGain, ded: p.land.longTermDeduction - u.landDeduction, rate: p.land.longTermRate },
-    building: { gain: p.building.taxableGain - u.buildingGain, ded: p.building.longTermDeduction - u.buildingDeduction, rate: p.building.longTermRate },
-  };
+    cl.rate === cb.rate
+      ? `바꾼 부분 ${term(cl.gain + cb.gain, `표1 ${pct(cl.rate)}`, cl.deduction + cb.deduction)}`
+      : `바꾼 부분 토지 ${term(cl.gain, `표1 ${pct(cl.rate)}`, cl.deduction)} + 건물 ${term(cb.gain, `표1 ${pct(cb.rate)}`, cb.deduction)}`;
+  const { land: ol, building: ob } = s.original;
   // 12억 이하(당초 주택분 비과세) — 공제는 바꾼 부분에만 있다
-  if (orig.land.gain <= 0 && orig.building.gain <= 0) return { label: `장기보유공제 (바꾼 부분 ${changedRate})`, formula: changedText };
-  const sameOrig = orig.land.rate === orig.building.rate;
-  const origRate = sameOrig ? `표${h.longTermDeductionTable} ${pct(orig.land.rate)}` : `토지 ${pct(orig.land.rate)} · 건물 ${pct(orig.building.rate)}`;
-  const origText = sameOrig
-    ? `당초 주택분 ${term(orig.land.gain + orig.building.gain, origRate, orig.land.ded + orig.building.ded)}`
-    : `당초 주택분 토지 ${term(orig.land.gain, pct(orig.land.rate), orig.land.ded)} + 건물 ${term(orig.building.gain, pct(orig.building.rate), orig.building.ded)}`;
-  return { label: `장기보유공제 (당초 주택분 ${origRate} · 바꾼 부분 ${changedRate})`, formula: `${origText} + ${changedText}` };
+  if (ol.gain <= 0 && ob.gain <= 0) return { label, formula: changedText };
+  const origText =
+    ol.rate === ob.rate
+      ? `당초 주택분 ${term(ol.gain + ob.gain, `표${h.longTermDeductionTable} ${pct(ol.rate)}`, ol.deduction + ob.deduction)}`
+      : `당초 주택분 토지 ${term(ol.gain, pct(ol.rate), ol.deduction)} + 건물 ${term(ob.gain, pct(ob.rate), ob.deduction)}`;
+  return { label, formula: `${origText} + ${changedText}` };
 }

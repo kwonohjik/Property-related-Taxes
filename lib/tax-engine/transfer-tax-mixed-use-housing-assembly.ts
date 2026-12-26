@@ -15,6 +15,8 @@ import { applyMixedRental97 } from "./transfer-tax-mixed-use-rental97";
 import { applyMixedUnsold982 } from "./transfer-tax-mixed-use-unsold982";
 import type { MixedUseAssetInput, MixedUseHousingPart } from "./types/transfer-mixed-use.types";
 import { MIXED_USAGE_CHANGE_HIGH_VALUE_NOTICE, mixedConversionLthdNotice, resolveMixedUsageChange } from "./transfer-tax-mixed-use-usage-change";
+import { mixedUsageChangeLthdSpecialNotice } from "./transfer-tax-mixed-use-usage-change";
+import { TRANSFER_REDUCTION_ARTICLE } from "./legal-codes/transfer-house";
 
 type BuildArgs = Parameters<typeof buildHousingPart>;
 
@@ -101,8 +103,20 @@ export function assembleMixedHousingPart(args: {
     isRentalResidence: args.isRentalResidence,
   });
   const unsold982 = applyMixedUnsold982({ asset, transferDate, transferPrice: args.transferPrice, housingPart: rental97.housingPart, isUnregistered });
-  const housingPart = unsold982.housingPart;
-  const lthdSpecialNotices = [...(rental97.notice ? [rental97.notice] : []), ...unsold982.notices];
+  // D2-V13 — 특례가 파트 공제를 다시 썼으면(새 객체) 바꾼 부분 표1 공제 echo는 공제액의 일부가 아니다 → 싣지 않고 확인 필요를 알린다
+  const specialArticles = [
+    ...(rental97.housingPart !== general ? [rental97.detail?.effectCategory === "long_term_holding_additional" ? TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4 : TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3] : []),
+    ...(unsold982.housingPart !== rental97.housingPart ? [TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2] : []),
+  ];
+  const rewritten = unsold982.housingPart.usageChangePart && specialArticles.length > 0 ? unsold982.housingPart.usageChangePart : undefined;
+  const housingPart = rewritten
+    ? { ...unsold982.housingPart, usageChangePart: { changedArea: rewritten.changedArea, residentialFloorArea: rewritten.residentialFloorArea, landGain: rewritten.landGain, buildingGain: rewritten.buildingGain } }
+    : unsold982.housingPart;
+  const lthdSpecialNotices = [
+    ...(rental97.notice ? [rental97.notice] : []),
+    ...unsold982.notices,
+    ...(rewritten ? [mixedUsageChangeLthdSpecialNotice(specialArticles)] : []),
+  ];
   warnings.push(...lthdSpecialNotices);
 
   const landCapNotice = landHoldingResidenceCapNotice(housingPart.landHoldingResidenceCap, "years"); // 겸용은 정수 연수 입력 — 연 단위로 적는다

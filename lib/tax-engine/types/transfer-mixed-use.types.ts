@@ -873,6 +873,8 @@ export interface MixedUseHousingPart {
    * (부동산거래관리과-1405). 면적은 ㎡, 양도차익은 주택 토지분(배율 초과분 · 증축 증가분 뺀 뒤)과 건물분에 `changedArea / residentialFloorArea`를 곱한 값(원 미만 절사).
    * 전액 과세 · 표1 — `landRate`·`buildingRate`·`landDeduction`·`buildingDeduction`은 그 표1 공제율과 공제액이다(`longTermDeductionAmount`에 들어 있다 ·
    * 보유 기간분 echo에 더하고 거주 기간분에는 넣지 않는다 — D2-V9). 이 네 값을 싣기 전 결과에는 없다.
+   * 조특법 §97의3 · §97의4 · §98의2 특례가 파트 공제를 「파트 과세 양도차익 전체 × 특례율」로 다시 쓴 결과에도 없다 — 그때 바꾼 부분 공제는 특례 공제
+   * (`partLthd`)에 섞여 표1 값이 공제액의 일부가 아니다(D2-V13 · `assembleMixedHousingPart`가 지우고 확인 필요를 알린다).
    */
   usageChangePart?: {
     changedArea: number;

@@ -10,6 +10,8 @@ import {
   inheritedCapexUsesReportedRatio,
   mixedPartLthdRateText,
   mixedPartLthdRates,
+  mixedUsageChangeLthdRateText,
+  mixedUsageChangeLthdSplit,
 } from "./transfer-tax-mixed-use-inheritance";
 import { MIXED_USE, TRANSFER } from "./legal-codes/transfer";
 // §159의4 표2 거주 하한 — 사유 문구가 게이트와 **같은 상수**를 본다(2를 손으로 적으면 갈린다).
@@ -274,6 +276,8 @@ export function buildHousingStep(
 ): MixedUseStep {
   // 토지·건물 공제율이 다르면 대표 율(건물 기준) 하나 대신 파트별 표·율을 적는다(상세명세서·결과 카드와 같은 판정).
   const rates = mixedPartLthdRates(h);
+  // SR1225-136(D2-V12) — 바꾼 부분(표1)이 있으면 당초 주택분과 따로 적는다(결과 화면 · 상세명세서와 같은 판정)
+  const usageChange = mixedUsageChangeLthdSplit(h);
   return {
     id: "step-5-housing",
     title: "주택부분",
@@ -283,7 +287,9 @@ export function buildHousingStep(
       { label: "주택 양도차익", value: h.transferGain },
       { label: "12억 초과 비과세 적용 후 과세대상 양도차익", value: h.proratedTaxableGain },
       {
-        label: rates
+        label: usageChange
+          ? `장기보유공제 (${mixedUsageChangeLthdRateText(h, usageChange, stepPct)})`
+          : rates
           ? `장기보유공제 (${mixedPartLthdRateText(rates, stepPct)})`
           : `장기보유공제 (표${h.longTermDeductionTable}, ${stepPct(h.longTermDeductionRate)})`,
         value: h.longTermDeductionAmount,
