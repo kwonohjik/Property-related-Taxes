@@ -262,6 +262,7 @@ export function toMultiEngineItem(
           resolvedDate: toOptionalDate(p.unavoidableOutsideCapitalHouse.resolvedDate),
           unresolvedAtTransfer: p.unavoidableOutsideCapitalHouse.unresolvedAtTransfer,
           houseId: p.unavoidableOutsideCapitalHouse.houseId,
+          regionCode: p.unavoidableOutsideCapitalHouse.regionCode,
         }
       : undefined,
     // ⑭ §155⑦ 농어촌주택 — acquisitionDate만 Date 변환 대상. 나머지는 boolean·number라 그대로 통과.

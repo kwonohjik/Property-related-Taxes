@@ -11,7 +11,7 @@ import { observeCase, type RulingCase } from "./one-house-rulings/harness";
 
 function menu(o: { heritageAcq?: string; newAcq: string; extra?: Record<string, unknown>[]; uoc?: boolean }): RulingCase {
   const special = o.uoc
-    ? { id: "u", region: "non_capital", acquisitionDate: o.heritageAcq ?? "2000-03-01", acquisitionOrigin: "general", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalUnresolved: true }
+    ? { id: "u", region: "non_capital", acquisitionDate: o.heritageAcq ?? "2000-03-01", acquisitionOrigin: "general", oneHouseUnavoidableOutsideCapital: true, regionCode: "4311110100", unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalUnresolved: true }
     : { id: "a", region: "non_capital", acquisitionDate: o.heritageAcq ?? "2000-03-01", acquisitionOrigin: "general", oneHouseCulturalHeritage: true };
   return {
     id: "d02", docNo: "-", docDate: "-", basis: "current", today: "2026-06-16", summary: "d02", bucket: "match",

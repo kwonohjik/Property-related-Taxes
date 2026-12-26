@@ -65,7 +65,7 @@ describe("D-19 ⑧ — 이미 주택 수에서 빠진 부득이 행에는 기한
     acquisitionDate: D("2015-01-01"),
     transferDate: D("2027-12-01"),
     residencePeriodMonths: 0,
-    unavoidableOutsideCapitalHouse: { houseId: "u", reason: "work", resolvedDate: D("2024-06-01") } as TransferTaxInput["unavoidableOutsideCapitalHouse"],
+    unavoidableOutsideCapitalHouse: { regionCode: "4311110100", houseId: "u", reason: "work", resolvedDate: D("2024-06-01") } as TransferTaxInput["unavoidableOutsideCapitalHouse"],
     ...(excluded ? { knownHouseExclusionHouseIds: ["u"] } : {}),
   });
   it("대조 — 빠지지 않은 행은 해소일 + 3년 기한을 약속하고 그 날 양도하면 비과세", () => {
@@ -144,7 +144,7 @@ describe("I-03 1단계 격자 — ⑦3호·⑧ 기한 축", () => {
       name: `⑧ 해소 ${s} · 양도 ${t} · ${n}주택 · 제외 ${ex}`,
       input: {
         householdHousingCount: n, acquisitionDate: D("2015-01-01"), transferDate: D(t), residencePeriodMonths: 0,
-        unavoidableOutsideCapitalHouse: { houseId: "u", reason: "work", resolvedDate: D(s) } as TransferTaxInput["unavoidableOutsideCapitalHouse"],
+        unavoidableOutsideCapitalHouse: { regionCode: "4311110100", houseId: "u", reason: "work", resolvedDate: D(s) } as TransferTaxInput["unavoidableOutsideCapitalHouse"],
         ...(ex ? { knownHouseExclusionHouseIds: ["u"] } : {}),
       },
     });

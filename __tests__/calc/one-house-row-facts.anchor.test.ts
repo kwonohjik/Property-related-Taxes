@@ -317,6 +317,7 @@ describe("UO-1·2 행 도출 · 해소일 규약", () => {
   it("[UO-1] 행 표시 → unavoidableOutsideCapitalHouse 도출", () => {
     const r = deriveOneHouseFactsFromHouses([UOC_ROW], {});
     expect(r.unavoidableOutsideCapitalHouse).toEqual({
+      regionCode: "4882025000",
       reason: "work",
       resolvedDate: "2024-03-02",
     });
@@ -328,7 +329,7 @@ describe("UO-1·2 행 도출 · 해소일 규약", () => {
       [{ ...UOC_ROW, unavoidableOutsideCapitalResolvedDate: "" }],
       {},
     );
-    expect(r.unavoidableOutsideCapitalHouse).toEqual({ reason: "work" });
+    expect(r.unavoidableOutsideCapitalHouse).toEqual({ regionCode: "4882025000", reason: "work" });
     expect(r.unavoidableOutsideCapitalHouse).not.toHaveProperty("resolvedDate");
   });
 });
