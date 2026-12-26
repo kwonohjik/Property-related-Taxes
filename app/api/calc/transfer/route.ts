@@ -294,6 +294,7 @@ export async function POST(request: NextRequest) {
         wasRegulatedAtAcquisition: data.wasRegulatedAtAcquisition,
         regionCode: data.regionCode,
         regionInDesignatedDistrict: data.regionInDesignatedDistrict,
+        landWasRegulatedAtAcquisition: data.landWasRegulatedAtAcquisition,
         oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
         temporaryTwoHouse: engineInput.temporaryTwoHouse,
         rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04

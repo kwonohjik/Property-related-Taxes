@@ -326,7 +326,7 @@ export function buildHousingPart(
   }
 
   // 분리취득 G-3과 같다 — 보유요건 미만인 나중 토지분은 비과세 대상이 아니므로 안분하지 않고 전액 과세하고, 12억 초과면 건물분만
-  // 안분한다(분모는 그대로 주택분 전체 — `split-part-rate.anchor` A-12c). 보유 2·3년 미만이라 장특(3년)도 0이다.
+  // 안분한다(분모는 그대로 주택분 전체 — `split-part-rate.anchor` A-12c). 장특은 토지 자신의 보유연수로 아래에서 그대로 계산한다(보유요건 미달이면 3년 미만이라 0).
   const landProratio = laterLandExemptExcluded ? 1 : proratio;
   /**
    * 고가주택(일부 비과세) + 배율 초과 — 기획재정부 재산세제과-915(2011.10.27.) 회신 방식(단일 주택 `applyHousingLandExclusions`와 **같은 함수**).
@@ -594,8 +594,8 @@ export function exemptCommercialPartAsHouse(
   part: MixedUseCommercialPart,
   nonBizRatio: number,
   /**
-   * 나중에 취득한 부수토지가 보유요건 미만(`laterLandExemptExcluded`) — 주택으로 본 상가 부분의 **토지분**도 비과세 대상이 아니다.
-   * 배율 초과 몫을 뺀 토지 양도차익을 그대로 과세한다(보유 2·3년 미만이라 장특 0). 세율은 상가 토지 파트 그대로다 —
+   * 나중에 취득한 부수토지가 보유·거주요건 미만(`laterLandExemptExcluded`) — 주택으로 본 상가 부분의 **토지분**도 비과세 대상이 아니다.
+   * 배율 초과 몫을 뺀 토지 양도차익을 과세하고, 장특은 상가 토지 파트의 종전 공제율이다(보유요건 미달이면 3년 미만이라 0). 세율은 상가 토지 파트 그대로다 —
    * §154③은 「법 제89조제1항제3호를 적용할 때」 주택으로 보는 규정이다.
    */
   laterLandExemptExcluded = false,
@@ -626,21 +626,26 @@ export function exemptCommercialPartAsHouse(
   // 1동 — 한도 초과 몫은 상가 토지분으로 과세(장특 = 상가 토지 종전 공제율). 비사업용으로 옮기는 경로는 0.
   const ordinaryExcess = excessAsOrdinary ? excessGain - siteNblGain : 0;
   const landRate = part.partLthd?.land.longTermRate ?? 0;
-  const extRate = extGain > 0 || ordinaryExcess > 0 ? landRate : 0;
+  // 나중 취득 토지 제외분 — 한도 내 토지분 전액 과세 · 장특은 상가 토지 종전 공제율.
+  const excludedLandGain = laterLandExemptExcluded ? part.landTransferGain - excessGain : 0;
+  const extRate = extGain > 0 || ordinaryExcess > 0 || excludedLandGain > 0 ? landRate : 0;
+  const excludedDeduction = applyFairMarketRatio(Math.max(excludedLandGain, 0), extRate);
   const extDeduction = applyFairMarketRatio(Math.max(extGain, 0), extRate);
   const ordinaryDeduction = applyFairMarketRatio(Math.max(ordinaryExcess, 0), extRate);
   const landIncomeAmount =
-    (laterLandExemptExcluded ? part.landTransferGain - excessGain : extGain - extDeduction) + (ordinaryExcess - ordinaryDeduction);
+    (laterLandExemptExcluded ? excludedLandGain - excludedDeduction : extGain - extDeduction) + (ordinaryExcess - ordinaryDeduction);
   return {
     part: {
       ...part,
       landIncomeAmount,
       buildingIncomeAmount: 0,
       longTermDeductionRate: extRate,
-      longTermDeductionAmount: extDeduction + ordinaryDeduction,
+      longTermDeductionAmount: extDeduction + ordinaryDeduction + excludedDeduction,
       ...(extensionLand && !laterLandExemptExcluded ? { extensionLandGain: extGain } : {}),
       ...(excessAsOrdinary && ordinaryExcess !== 0 ? { limitExcessTaxableLandGain: ordinaryExcess } : {}),
-      // 위 스프레드가 실어 온 상가 파트 장특 echo는 더 이상 사실이 아니다(장특 0) — 남기지 않는다. 신고서는 이 경우 자체 분기를 쓴다.
+      // 과세분이 토지분뿐이면 보유 3년 미만(0%)이어도 토지 보유연수를 싣는다 — 명세서가 비과세인 건물 보유연수를 말하지 않게.
+      ...((laterLandExemptExcluded || extGain > 0 || ordinaryExcess > 0) && part.partLthd ? { taxedLandHoldingYears: part.partLthd.land.holdingYears } : {}),
+      // 위 스프레드가 실어 온 상가 파트 장특 echo(파트 안분 전 값)는 더 이상 사실이 아니다 — 남기지 않는다. 신고서는 이 경우 자체 분기를 쓴다.
       partLthd: undefined,
       incomeAmount: landIncomeAmount,
       deemedHouseBy154_3Main: true,

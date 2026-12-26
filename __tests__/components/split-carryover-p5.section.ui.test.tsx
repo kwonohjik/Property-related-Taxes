@@ -56,7 +56,7 @@ describe("P5 ⑤ — 세대 사실(Q3)", () => {
     const { container } = mount(aAsset("purchase"));
     expect(count(container, "carryover.donorSameHousehold")).toBe(0);
     expect(count(container, "landCarryover.donorSameHousehold")).toBe(0);
-    expect(screen.getByTestId("split-carryover-household-note").textContent).toContain("토지만 증여받은 경우에는 증여자와의 세대 사실과 배우자 예외");
+    expect(screen.getByTestId("split-carryover-household-note").textContent).toContain("토지만 증여받은 경우에는 배우자 예외");
   });
 });
 

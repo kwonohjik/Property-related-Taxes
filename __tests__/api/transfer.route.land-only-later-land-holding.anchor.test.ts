@@ -101,8 +101,16 @@ describe("D-1 화면 경로 — 토지만 본인 × 같은 세대 × 나중 취�
   });
 
   it("토지 보유 2년 이상(2020-06-01)이면 비과세 그대로 — 합가 여부를 답했으니 합가일 확인 고지는 없다(`land-only-household-merge-date` Q-1 b — 그 고지는 엔진 직접 호출 미응답에만)", async () => {
-    const r = await run({ ...PUR, ...LAND_ONLY_SAME, landAcquisitionDate: "2020-06-01" });
+    // 강남 토지를 2017.8.3 이후에 샀으므로 토지 보유기간 중 2년 거주도 있어야 비과세다(2020-07-01~2023-02-16 = 31개월).
+    const residence = { residenceInputMode: "interval", residencePeriods: [{ moveInDate: "2020-07-01", moveOutDate: "2023-02-16" }] };
+    const r = await run({ ...PUR, ...LAND_ONLY_SAME, landAcquisitionDate: "2020-06-01", ...residence });
     expect([r.fields, r.status, r.isExempt, r.tax]).toEqual([[], 200, true, 0]);
+  });
+
+  it("같은 시료에서 거주 0이면 토지분은 거주요건 미달로 과세 — later-land-residence-requirement.plan.md §2", async () => {
+    const r = await run({ ...PUR, ...LAND_ONLY_SAME, landAcquisitionDate: "2020-06-01" });
+    expect([r.fields, r.status, r.isExempt, r.tax]).toEqual([[], 200, false, 117_060_000]);
+    expect(r.steps).toContain("부수토지 비과세 제외");
   });
 
   it("소유자 같음 대조 — 같은 250,250,000 · 합가일 고지 없음", async () => {

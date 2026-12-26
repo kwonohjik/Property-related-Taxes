@@ -155,8 +155,10 @@ function buildScenarioInput(
     landCarryoverTaxation: undefined,
     buildingCarryoverTaxation: undefined,
     carryoverGiftEvent: undefined,
-    // 토지 보유기간 중 거주 규칙은 이월과세 시나리오에 걸지 않는다 — 치환 날짜로 「토지가 나중 취득」 비교가 달라진다(종전 계산 유지).
+    // 토지 보유기간 중 거주 규칙(장특 공제율)은 이월과세 시나리오에 걸지 않는다 — 치환 날짜로 「토지가 나중 취득」 비교가 달라진다(종전 계산 유지).
+    //   ④가 실은 겹침 개월은 나중 취득 부수토지의 **거주요건**만 읽는다(`later-land-residence.ts`).
     landHoldingResidenceMonths: undefined,
+    landRequirementResidenceMonths: raw.landHoldingResidenceMonths,
     landHoldingResidenceSkip: true,
     // P6 — 해결자 전용 내부 입력도 비운다(외부에서 들어온 값이 B 시나리오로 새지 않게). A 환산 파트일 때만 아래에서 다시 세운다.
     splitCarryoverBasis: undefined,
