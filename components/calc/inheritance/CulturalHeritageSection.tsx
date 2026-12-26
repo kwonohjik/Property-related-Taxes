@@ -20,28 +20,52 @@ import { EXEMPTION } from "@/lib/tax-engine/legal-codes";
 
 type HeritageType = NonNullable<EstateItem["culturalHeritageType"]>;
 
-const HERITAGE_OPTIONS: { value: HeritageType; label: string; description: string }[] = [
-  {
-    value: "heritage_data",
-    label: "1호 — 문화유산자료등",
-    description: "문화유산자료·국가등록문화유산·보호구역 토지",
-  },
-  {
-    value: "museum",
-    label: "2호 — 박물관자료등",
-    description: "박물관·미술관에 전시·보존 중인 재산 (사립은 공익법인등만)",
-  },
-  {
-    value: "designated",
-    label: "3호 — 국가지정문화유산등",
-    description: "국가·시도지정문화유산·보호구역 토지 (담보 면제 가능)",
-  },
-  {
-    value: "natural_monument",
-    label: "4호 — 천연기념물등",
-    description: "자연유산법 지정 천연기념물·보호구역 토지 (담보 면제 가능)",
-  },
-];
+/** 상속개시일 당시의 법 이름·용어 — 개시일이 없으면 현행 */
+function heritageNaming(deathDate: string | undefined) {
+  const old = !!deathDate && deathDate < EXEMPTION.HERITAGE_ACT_SPLIT_FROM;
+  const hasModernAct = !deathDate || deathDate >= EXEMPTION.HERITAGE_ACT_MODERN_FROM;
+  const acts = old
+    ? [EXEMPTION.HERITAGE_ACT_OLD]
+    : [
+        EXEMPTION.HERITAGE_ACT_CULTURAL,
+        EXEMPTION.HERITAGE_ACT_NATURAL,
+        ...(hasModernAct ? [EXEMPTION.HERITAGE_ACT_MODERN] : []),
+      ];
+  return {
+    term: old ? "문화재" : "문화유산",
+    acts: acts.join("·"),
+    naturalAct: old ? EXEMPTION.HERITAGE_ACT_OLD : EXEMPTION.HERITAGE_ACT_NATURAL,
+  };
+}
+
+function heritageOptions({ term, naturalAct }: ReturnType<typeof heritageNaming>): {
+  value: HeritageType;
+  label: string;
+  description: string;
+}[] {
+  return [
+    {
+      value: "heritage_data",
+      label: `1호 — ${term}자료등`,
+      description: `${term}자료·국가등록${term}·보호구역 토지`,
+    },
+    {
+      value: "museum",
+      label: "2호 — 박물관자료등",
+      description: "박물관·미술관에 전시·보존 중인 재산 (사립은 공익법인등만)",
+    },
+    {
+      value: "designated",
+      label: `3호 — 국가지정${term}등`,
+      description: `국가·시도지정${term}·보호구역 토지 (담보 면제 가능)`,
+    },
+    {
+      value: "natural_monument",
+      label: "4호 — 천연기념물등",
+      description: `${naturalAct}에 따라 지정된 천연기념물·보호구역 토지 (담보 면제 가능)`,
+    },
+  ];
+}
 
 export interface CulturalHeritageSectionProps {
   item: EstateItem;
@@ -53,14 +77,15 @@ export interface CulturalHeritageSectionProps {
 export function CulturalHeritageSection({ item, onUpdate, deathDate }: CulturalHeritageSectionProps) {
   const type = item.culturalHeritageType;
   const isLegacyNonTaxable = isLegacyNonTaxableCulturalHeritage(item, deathDate);
+  const naming = heritageNaming(deathDate);
   const isCollateralExemptible = !isLegacyNonTaxable && (type === "designated" || type === "natural_monument");
 
   return (
     <ToggleCard
       lawLinks="상증법"
       tone="emerald"
-      title="지정문화유산 등 (§74 징수유예 대상)"
-      description="문화재보호법·자연유산법에 지정된 재산 — 상속세 징수가 유예됩니다 (상증법 §74)."
+      title={`지정${naming.term} 등 (§74 징수유예 대상)`}
+      description={`${naming.acts}에 따라 지정·등록된 ${naming.term} 등(1·3·4호)이 대상입니다. 2호는 ${EXEMPTION.HERITAGE_ACT_MUSEUM}에 따라 등록한 박물관자료·미술관자료입니다. 상속세 징수가 유예됩니다 (상증법 §74).`}
       checked={type !== undefined}
       onCheckedChange={(v) =>
         onUpdate({ ...item, culturalHeritageType: v ? "designated" : undefined })
@@ -75,7 +100,7 @@ export function CulturalHeritageSection({ item, onUpdate, deathDate }: CulturalH
         tone="emerald"
         value={type ?? ""}
         onChange={(v) => onUpdate({ ...item, culturalHeritageType: v })}
-        options={HERITAGE_OPTIONS}
+        options={heritageOptions(naming)}
       />
       {isLegacyNonTaxable && (
         <ToneCard tone="amber" className="mt-2">

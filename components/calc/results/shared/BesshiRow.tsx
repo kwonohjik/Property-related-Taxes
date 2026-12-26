@@ -20,8 +20,11 @@ function formatAmount(n: number): string {
 export function BesshiRow({
   row,
   testIdPrefix,
+  dateColumn = false,
 }: {
   row: FilingFormRow;
+  /** 같은 표에 일자 열이 있다 — 일자 칸이 없는 행은 구분 칸이 그 열까지 덮는다 */
+  dateColumn?: boolean;
   /** 설정 시 금액 행 <tr>에 `${testIdPrefix}${row.number}` data-testid 부여 (별지9호 칸 동결) */
   testIdPrefix?: string;
 }) {
@@ -29,11 +32,19 @@ export function BesshiRow({
     return (
       <tr className="bg-gray-100 dark:bg-gray-800 border-t border-b border-gray-400 dark:border-gray-600">
         <td
-          colSpan={3}
+          colSpan={row.dateCell !== undefined ? 2 : dateColumn ? 4 : 3}
           className="py-1.5 px-2 text-center font-bold text-sm text-gray-800 dark:text-gray-100"
         >
           {row.label}
         </td>
+        {row.dateCell !== undefined && (
+          <>
+            <td className="py-1.5 px-2 text-center text-xs font-semibold text-gray-800 dark:text-gray-100">
+              {row.dateCell}
+            </td>
+            <td />
+          </>
+        )}
       </tr>
     );
   }
@@ -45,7 +56,10 @@ export function BesshiRow({
       <td className="py-1.5 px-2 text-center w-10 font-semibold tabular-nums text-violet-700 dark:text-violet-300">
         {row.number}
       </td>
-      <td className="py-1.5 px-2 text-sm text-gray-900 dark:text-gray-100">
+      <td
+        colSpan={dateColumn && row.dateCell === undefined ? 2 : undefined}
+        className="py-1.5 px-2 text-sm text-gray-900 dark:text-gray-100"
+      >
         <span>{row.label}</span>
         {row.formula && row.display !== "rate" && (
           <span className="ml-1 text-micro text-gray-600 dark:text-gray-400">
@@ -53,6 +67,7 @@ export function BesshiRow({
           </span>
         )}
       </td>
+      {row.dateCell !== undefined && <td className="py-1.5 px-2 text-center text-xs">{row.dateCell}</td>}
       {/* 금액 칸: 고정폭(font-mono) + tabular-nums + 우측정렬 → 천·백만·십억 콤마 세로 정렬 */}
       <td className="py-1.5 px-2 text-right font-mono tabular-nums whitespace-nowrap">
         {row.display === "rate" ? (
@@ -78,6 +93,7 @@ export function BesshiColumn({
   rows: FilingFormRow[];
   testIdPrefix?: string;
 }) {
+  const dateColumn = rows.some((r) => r.dateCell !== undefined);
   return (
     // 인쇄에서는 표를 감싼 div가 grid 항목이 된다 — 표가 grid의 직접 자식이면 쪽이 갈릴 때 되풀이되는 머리글 높이가
     // 격자 높이에 안 들어가 끝줄이 테두리 밖으로 나온다. 화면(contents)에서는 표가 그대로 grid 항목이다.
@@ -86,7 +102,7 @@ export function BesshiColumn({
         <thead className="border-b-2 border-gray-400 dark:border-gray-600">
           <tr className="text-xs text-gray-600 dark:text-gray-400">
             <th className="py-1.5 px-2 text-center font-semibold w-10">번호</th>
-            <th className="py-1.5 px-2 text-left font-semibold">구분</th>
+            <th colSpan={dateColumn ? 2 : undefined} className="py-1.5 px-2 text-left font-semibold">구분</th>
             <th className="py-1.5 px-2 text-right font-semibold">금액</th>
           </tr>
         </thead>
@@ -96,6 +112,7 @@ export function BesshiColumn({
               key={`${row.number}-${row.label}-${i}`}
               row={row}
               testIdPrefix={testIdPrefix}
+              dateColumn={dateColumn}
             />
           ))}
         </tbody>

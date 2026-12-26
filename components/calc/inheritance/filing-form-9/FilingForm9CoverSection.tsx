@@ -32,6 +32,12 @@ import {
   FF9_SUBMISSION_DOCS,
   FF9_OFFICER_CHECK_DOCS,
   FF9_FEE_TEXT,
+  FF9_CONTROL_NO,
+  FF9_PHONE_FRAME,
+  FF9_AGENT_PHONE_FRAME,
+  FF9_SUBMISSION_TITLE,
+  FF9_CONSENT_SIGNATURE_LINE,
+  ff9RelationLine,
   FF9_CONFIRM_TEXT,
   FF9_AGENT_CONFIRM_TEXT,
   FF9_CONSENT_TITLE,
@@ -65,6 +71,8 @@ interface Props {
   decedentAddress?: AddressValue;
   /** ㊹ 분납액 (§70②) — 미입력 시 0 */
   splitPaymentAmount?: number;
+  /** ㊹ 신고서 항목 주석 (분납할 수 없어 비운 이유) */
+  splitPaymentNote?: string;
   /** ㊸ 물납액 (§73) — min(희망액, 허용한도). 미입력 시 0 */
   paymentInKindAmount?: number;
   /** ㊸ 신고서 항목 주석 (비상장주식 한도) */
@@ -84,6 +92,7 @@ export function FilingForm9CoverSection({
   decedentResidentNumber,
   decedentAddress,
   splitPaymentAmount,
+  splitPaymentNote,
   paymentInKindAmount,
   paymentInKindNote,
   installmentFilingAmount,
@@ -92,7 +101,7 @@ export function FilingForm9CoverSection({
 
   if (!heirs || heirs.length === 0) return null;
 
-  const data = buildFilingForm9Data(result, heirs, deathDate, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, paymentInKindNote, installmentFilingAmount);
+  const data = buildFilingForm9Data(result, heirs, deathDate, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, paymentInKindNote, installmentFilingAmount, splitPaymentNote);
 
   return (
     <>
@@ -114,6 +123,7 @@ export function FilingForm9CoverSection({
             decedentResidentNumber={decedentResidentNumber}
             decedentAddress={decedentAddress}
             splitPaymentAmount={splitPaymentAmount}
+            splitPaymentNote={splitPaymentNote}
             paymentInKindAmount={paymentInKindAmount}
             paymentInKindNote={paymentInKindNote}
             installmentFilingAmount={installmentFilingAmount}
@@ -124,6 +134,16 @@ export function FilingForm9CoverSection({
 
       <div className={open ? "block px-4 pb-4" : "hidden px-4 pb-4 print:block"}>
         <div className="print:bg-white print:text-black">
+          {/* 관리번호 */}
+          <table className="mb-1 border-collapse text-left">
+            <tbody>
+              <tr data-testid="ff9-control-no">
+                <th className={HEAD}>{FF9_CONTROL_NO.label}</th>
+                <td className={`${VAL} w-32 text-center`}>{FF9_CONTROL_NO.value}</td>
+              </tr>
+            </tbody>
+          </table>
+
           {/* 제목 */}
           <header className="mb-2 text-center">
             <p className="text-micro text-slate-600 dark:text-slate-400">{FF9_FORM_SUBTITLE}</p>
@@ -150,7 +170,7 @@ export function FilingForm9CoverSection({
                 <th className={HEAD}>③ {L["③"]}</th>
                 <td className={VAL} data-testid="ff9-③"></td>
                 <th className={HEAD}>⑤ {L["⑤"]}</th>
-                <td className={VAL} data-testid="ff9-⑤">{data.declarant?.relationLabel || ""}</td>
+                <td className={VAL} data-testid="ff9-⑤">{ff9RelationLine(data.declarant?.relationLabel)}</td>
               </tr>
               <tr>
                 <th className={HEAD}>④ {L["④"]}</th>
@@ -158,7 +178,11 @@ export function FilingForm9CoverSection({
               </tr>
               <tr>
                 <th className={HEAD}>⑥ {L["⑥"]}</th>
-                <td className={VAL} data-testid="ff9-⑥"></td>
+                <td className={VAL} data-testid="ff9-⑥">
+                  {FF9_PHONE_FRAME.map((f) => (
+                    <div key={f}>{f}</div>
+                  ))}
+                </td>
                 <th className={HEAD}>{L.postManagement}</th>
                 <td className={VAL}></td>
               </tr>
@@ -208,7 +232,11 @@ export function FilingForm9CoverSection({
                 <th className={HEAD}>⑯ {L["⑯"]}</th>
                 <td className={VAL} data-testid="ff9-⑯"></td>
                 <th className={HEAD}>⑰ {L["⑰"]}</th>
-                <td className={VAL} data-testid="ff9-⑰"></td>
+                <td className={VAL} data-testid="ff9-⑰">
+                  {FF9_AGENT_PHONE_FRAME.map((f) => (
+                    <div key={f}>{f}</div>
+                  ))}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -231,7 +259,7 @@ export function FilingForm9CoverSection({
           {/* 하단 제출서류 / 담당공무원 / 수수료 */}
           <div className="mt-3 border border-black text-micro">
             <div className="flex border-b border-black">
-              <div className={`${HEAD} w-32 shrink-0`}>신청(신고)인 제출서류</div>
+              <div className={`${HEAD} w-32 shrink-0`}>{FF9_SUBMISSION_TITLE}</div>
               <div className="p-1.5">
                 <ul className="space-y-0.5">
                   {FF9_SUBMISSION_DOCS.map((d, i) => (
@@ -257,7 +285,7 @@ export function FilingForm9CoverSection({
           <div className="mt-2 border border-black p-2 text-micro">
             <p className="text-center font-semibold">{FF9_CONSENT_TITLE}</p>
             <p className="mt-1 text-slate-700 dark:text-slate-300">{FF9_CONSENT_TEXT}</p>
-            <p className="mt-1 text-right">신청인 (서명 또는 인)</p>
+            <p className="mt-1 text-right">{FF9_CONSENT_SIGNATURE_LINE}</p>
           </div>
 
         </div>

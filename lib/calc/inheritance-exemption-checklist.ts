@@ -41,6 +41,8 @@ export const EXEMPTION_CHIP_LABELS: Record<string, string> = {
   inh_political_bequest: "정당 유증",
   inh_public_interest: "공익법인 출연",
   inh_public_trust: "공익신탁 출연",
+  inh_welfare_fund_bequest: "근로복지기금 유증",
+  inh_state_donation: "국가 등에 증여",
 };
 
 /** 칩 라벨 — override 있으면 사용, 없으면 rule.name fallback */

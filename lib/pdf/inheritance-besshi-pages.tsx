@@ -92,7 +92,7 @@ export function InheritanceSelectedBesshiPages({
 
   // 별지 제9호 (PR-3a) — 상속인별 배부표가 없는 구성도 낸다
   const ff9 = want("filing-form-9") && heirsArr.length > 0
-    ? buildFilingForm9Data(inhResult, heirsArr, deathDateStr, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, str(inputData?.paymentInKindNote) || undefined, installmentFilingAmount)
+    ? buildFilingForm9Data(inhResult, heirsArr, deathDateStr, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, str(inputData?.paymentInKindNote) || undefined, installmentFilingAmount, str(inputData?.splitPaymentNote))
     : null;
 
   // 부표1 — 과세가액 계산명세(화면 BesshiBuppyo1Section과 같은 인자)

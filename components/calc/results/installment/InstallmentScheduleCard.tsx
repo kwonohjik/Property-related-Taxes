@@ -18,6 +18,7 @@ import {
   parseISO,
 } from "@/lib/tax-engine/utc-date";
 import { filingDeadlineFrom } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment-split";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import {
@@ -174,17 +175,20 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
   // 상속: 그릴지 여부는 결과뷰 인쇄 선택 등록(installment-guide)과 같은 술어로 정한다(RO2612 별건 4 — drift 방지)
   if (props.taxKind !== "gift" && !inheritanceInstallmentCardShown(props.result, enabled)) return null;
 
-  // 부적격(2천만원 이하)이면 표시 안 함 — 단 상속 연부연납을 켰는데 §74 징수유예를 뺀 납부세액 때문에 대상이 아니면
-  // 사유를 알린다(분납 카드도 연부연납 ON이면 숨겨져 아무 카드도 안 보이는 것을 막는다). 증여는 deferralNotice가 없다
+  // 부적격(2천만원 이하)이면 표시 안 함 — 단 연부연납을 켰으면 대상이 아닌 이유를 적는다(상속·증여 공용.
+  // 상속은 분납 카드도 연부연납 ON이면 숨겨져 아무 카드도 안 보이는 것을 막는다)
   if (!isInstallmentEligible(finalTax)) {
-    if (!base.deferralNotice) return null;
+    if (!enabled) return null;
+    // 상속만 — 연부연납을 끄면 분납 카드가 나오는 금액(1천만원 초과). 증여는 분납 카드가 따로 늘 보인다
+    const splitAvailable =
+      props.taxKind !== "gift" && isInstallmentSplitEligible(finalTax - (props.paymentInKindAmount ?? 0));
     return (
       <ToneCard tone="amber" title="연부연납 (상증법 §71)">
         <p className="text-xs" data-testid="installment-deferral-ineligible">
-          {base.baseLabel} {formatKRW(finalTax)}이 2천만원 이하라 연부연납 대상이 아닙니다. 연부연납 신청을 끄면 분납
-          (상증법 §70②) 안내를 볼 수 있습니다.
+          {base.baseLabel} {formatKRW(finalTax)}이 2천만원 이하라 연부연납 대상이 아닙니다(상증법 §71①).
+          {splitAvailable && " 연부연납 신청을 끄면 분납(상증법 §70②) 안내를 볼 수 있습니다."}
         </p>
-        <p className="mt-1 text-caption">※ {base.deferralNotice}</p>
+        {base.deferralNotice && <p className="mt-1 text-caption">※ {base.deferralNotice}</p>}
       </ToneCard>
     );
   }

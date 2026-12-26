@@ -9,6 +9,7 @@
  * V-2 해소(엔진 inheritance-tax.ts STEP 12):
  *   finalTax = computedTax + 세대생략가산 − corporateExemption − totalTaxCredit = ㉕ − ㉘
  *   → ㉘ = totalTaxCredit + corporateExemption. 영리법인 **사전증여분**(§28 증여세액공제)은 배부표 ⑩c → ㉚ §28.
+ *   ㉚은 배부표가 아니라 결정세액에서 실제로 뺀 값(요약 §28 + 영리법인 사전증여 §28)이다 — ㊲과 같은 기준(N-17).
  *   영리법인 **유증분** 면제(⑩d)는 증여세액공제가 아니므로 ㉟ 그 밖의 공제에 둔다 — ㊲ 산식(㉕ + ㉖ − ㉗ − ㉘ + ㊱)에서
  *   면제세액이 빠질 수 있는 칸은 ㉘ 안의 ㉟뿐이다(V-4, 계획서 inheritance-corporate-bequest-exemption.plan.md §14).
  * 영리법인 면제 블록: 「유증 등 재산가액」·「면제세액」은 번호 없는 줄, ㊱ = 면제분 납부세액(합계액) = Σ 부표 5 ⑪.
@@ -27,6 +28,7 @@ import { culturalContributionDeductionNote } from "@/lib/tax-engine/inheritance-
 import { culturalCorporateExclusionNote } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { belowTaxBaseMinimumNote } from "@/lib/tax-engine/tax-base-minimum";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceNineMonthReason } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -53,13 +55,26 @@ export const HEIR_RELATION_TO_DECLARANT_LABEL: Record<HeirRelation, string> = {
   corporate: "영리법인",
 };
 
+/**
+ * ⑤·부표 2 ① 「피상속인과의 관계」. 서식에 정해진 말이 없는 비영리법인·대습상속인은 입력한 사실만 적는다(확인 필요).
+ */
+export function heirRelationToDecedentLabel(heir: Heir): string {
+  if (heir.substituteGroupId !== undefined) {
+    const of = { child: "자녀", sibling: "형제자매" }[heir.substituteForRelation ?? "child"];
+    const role = heir.substituteRole && { spouse: "배우자", descendant: "직계비속" }[heir.substituteRole];
+    return heir.substituteForRelation && role ? `대습상속인(${of}의 ${role})` : "대습상속인";
+  }
+  if (heir.relation === "corporate" && heir.isForProfit === false) return "비영리법인";
+  return HEIR_RELATION_TO_DECLARANT_LABEL[heir.relation] ?? "";
+}
+
 export interface FilingForm9Data {
   /** 박스번호("⑱")→금액. anchor bNN = values["box"]. rows는 이로부터 빌드 */
   values: Record<string, number>;
   /** 계산 표 좌측(⑱~㉟) · 우측(영리법인 면제~㊺) — 공용 BesshiColumn 소비 */
   leftRows: FilingFormRow[];
   rightRows: FilingFormRow[];
-  /** 신고인 = 상속세 납부의무가 있고 받은 몫이 있는 첫 사람(sortHeirs 순). 없으면 null */
+  /** 신고인 = 상속세 납부의무가 있고 받은 몫이 있는 첫 사람(sortHeirs 순). 없으면 영리법인 면제분을 내는 주주 상속인. 그도 없으면 null */
   declarant: { name: string; relationLabel: string; residentNumber: string } | null;
   /** ①②⑤를 비운 이유 — 서식 밖 「신고서 항목 주석」. 신고인이 있으면 undefined */
   declarantNote?: string;
@@ -149,6 +164,32 @@ export function inheritanceForm9TotalPayable(result: InheritanceTaxResult): numb
 }
 
 /**
+ * ㉚ 「신고서 항목 주석」 — 상속인별 배부표의 증여세액공제 합계(⑩c + ⑫c − 특례)가 ㉚과 다를 때.
+ * 배부표는 상속인별 산식의 값이라 신고서 금액과 맞추지 않고 차이를 알린다.
+ */
+function giftCreditBoxNote(box25: number, box30: number, deducted: number, allocated: number | undefined): string | undefined {
+  const tableText =
+    allocated !== undefined && allocated !== box30
+      ? `상속인별 배부표의 증여세액공제 합계 ${allocated.toLocaleString("ko-KR")}원과 다릅니다.`
+      : "";
+  if (deducted > box30 || (box30 === box25 && allocated !== undefined && allocated > box25)) {
+    return [`증여세액공제는 산출세액 계(㉕)까지만 적었습니다(${TAX_CREDIT.GIFT_TAX_CREDIT}①).`, tableText]
+      .filter(Boolean)
+      .join(" ");
+  }
+  return tableText
+    ? `결정세액을 계산할 때 뺀 증여세액공제를 적었습니다. ${tableText} 어느 금액이 맞는지 정한 규정을 찾지 못해 확인 필요입니다.`
+    : undefined;
+}
+
+/** ㉘ 「신고서 항목 주석」 — 공제·면제 계가 ㉕보다 큰 경우(줄일 칸을 정할 수 없어 칸 금액은 그대로 둔다) */
+function creditTotalBoxNote(box25: number, box28: number): string | undefined {
+  return box28 > box25
+    ? `공제·면제 계가 산출세액 계(㉕)보다 ${(box28 - box25).toLocaleString("ko-KR")}원 많습니다. 겹치는 공제·면제 중 어느 금액을 줄여 산출세액에 맞추는지 정한 규정을 찾지 못해 칸별 금액을 그대로 적었습니다(확인 필요). ㊲은 0원 아래로 내려가지 않게 계산합니다.`
+    : undefined;
+}
+
+/**
  * §25② 과세최저한 안내 — 과세표준이 최저한 미만이라 0으로 둔 경우만(엔진 echo `belowTaxBaseMinimum`).
  * 별지9호 ㉑ 「신고서 항목 주석」·화면 과세 요약·PDF 계산 내역이 같은 문구를 쓰도록 단일 소스로 둔다.
  */
@@ -173,6 +214,8 @@ export function buildFilingForm9Data(
   paymentInKindNote?: string,
   /** ㊷ 연부연납 신청세액 = 신고기한 납부분을 뺀 허가 총세액 (`inheritanceInstallmentFilingAmount`) */
   installmentFilingAmount?: number,
+  /** ㊹ 신고서 항목 주석 — 분납할 수 없어 비운 이유(`lateFilingSplitBlockReason`) */
+  splitPaymentNote?: string,
 ): FilingForm9Data {
   const summary = buildSummaryTable(result, heirs);
   const rowTotal = (rowId: string): number =>
@@ -187,16 +230,19 @@ export function buildFilingForm9Data(
   const b23 = result.computedTax;
   const b24 = result.generationSkipSurcharge;
   const b25 = b23 + b24;
-  // ㉚ §28 = ⑩c(영리법인 사전증여분 §28) + ⑫c(상속인분) − ⑫c 중 조특법 특례분(㉛에 따로 적는다 — 이중 계상 방지)
+  // 배부표의 증여세액공제 = ⑩c(영리법인 사전증여분 §28) + ⑫c(상속인분) − ⑫c 중 조특법 특례분(㉛에 따로 적는다)
   //   ⑫c는 일반 §28 공제 + 특례 증여세(§28② 후단 한도 없음)를 합한 값이다.
   const specialInTwelveC = Object.values(result.heirAllocationResult?.perHeir ?? {}).reduce(
     (sum, p) => (p.isTaxPayer === false ? sum : sum + (p.priorGiftSpecialCredit ?? 0)),
     0,
   );
-  //   상속인별 배부표가 없는 구성(수유자·비영리법인만 등)은 합계열이 비므로 엔진이 공제한 값을 직접 읽는다.
-  const b30 = result.heirAllocationResult
+  //   ㉚은 결정세액에서 실제로 뺀 값을 읽는다 — 배부표 합(상속인별 산식)은 다를 수 있어 ㊲과 기준이 갈렸다(N-17).
+  //   §28① 「상속세산출세액에서 공제」 — ㉕를 넘지 않는다(N-18).
+  const deducted28 = result.creditDetail.giftTaxCredit + (result.corporateExemption?.priorGiftCreditAmount ?? 0);
+  const b30 = Math.min(deducted28, b25);
+  const allocated28 = result.heirAllocationResult
     ? rowTotal("row-10c-corpCredit") + rowTotal("row-12c-credit") - specialInTwelveC
-    : result.creditDetail.giftTaxCredit + (result.corporateExemption?.priorGiftCreditAmount ?? 0);
+    : undefined;
   // ㉛ 조특법 §30의5·§30의6 특례 증여세액공제 — 엔진이 상속세 산출세액에서 직접 공제한 값(작성방법 13: 구분하여 각각)
   const b31 = result.creditDetail.specialTreatmentCredit ?? 0;
   const b29 = b30 + b31; // ㉙ 소계 = ㉚ + ㉛
@@ -260,6 +306,9 @@ export function buildFilingForm9Data(
     "㊷": b42, "㊸": b43, "㊹": b44, "㊺": b45,
   };
 
+  const note28 = creditTotalBoxNote(b25, b28);
+  const note30 = giftCreditBoxNote(b25, b30, deducted28, allocated28);
+
   // ── 좌측 행 ──
   const rateLabel = `${Math.round(b22Rate * 1000) / 10}%`; // 0.5 → "50%"
   const leftRows: FilingFormRow[] = [
@@ -287,9 +336,9 @@ export function buildFilingForm9Data(
       ...amtRow("㉗", b27, "left"),
       ...(culturalNote ? { note: culturalNote } : {}),
     },
-    amtRow("㉘", b28, "left", { forceAmount: true }),
+    { ...amtRow("㉘", b28, "left", { forceAmount: true }), ...(note28 ? { note: note28 } : {}) },
     amtRow("㉙", b29, "left"),
-    amtRow("㉚", b30, "left"),
+    { ...amtRow("㉚", b30, "left"), ...(note30 ? { note: note30 } : {}) },
     amtRow("㉛", b31, "left"),
     amtRow("㉜", b32, "left"),
     amtRow("㉝", b33, "left"),
@@ -331,19 +380,22 @@ export function buildFilingForm9Data(
     },
     amtRow("㊵", b40, "right"),
     amtRow("㊶", b41, "right", { forceAmount: true }),
-    headerRow(FF9_CALC_LABELS.paymentMethodTitle, "right"),
-    amtRow("㊷", b42, "right"),
-    { ...amtRow("㊸", b43, "right"), ...(paymentInKindNote ? { note: paymentInKindNote } : {}) },
+    { ...headerRow(FF9_CALC_LABELS.paymentMethodTitle, "right"), dateCell: FF9_CALC_LABELS.paymentDateTitle },
+    { ...amtRow("㊷", b42, "right"), dateCell: "" },
+    { ...amtRow("㊸", b43, "right"), dateCell: "", ...(paymentInKindNote ? { note: paymentInKindNote } : {}) },
     {
       ...amtRow("㊹", b44, "right"),
+      dateCell: "",
       // 기한은 서식 칸이 아니다 — 신고서 양식 밖 「신고서 항목 주석」(`note`)으로(2026-12-18 · 신고서 양식은 항목명·금액만).
-      // 연부연납을 신청한 신고서는 분납할 수 없으므로(§70② 단서) 분납기한을 적지 않는다
+      // 연부연납을 신청한 신고서는 분납할 수 없으므로(§70② 단서) 분납기한을 적지 않는다.
+      // 기한 후 신고일이 분납기한 뒤면 지난 기한 대신 분납할 수 없는 이유를 적는다
       ...(dueDates.installmentDueDate && b42 === 0
-        ? { note: `분납기한 ${displayDueDate(dueDates.installmentDueDate)}` }
+        ? { note: splitPaymentNote ?? `분납기한 ${displayDueDate(dueDates.installmentDueDate)}` }
         : {}),
     },
     {
       ...amtRow("㊺", b45, "right", { forceAmount: true }),
+      dateCell: "",
       ...(dueDates.filingDueDate
         ? { note: `신고기한 ${displayDueDate(dueDates.filingDueDate)}${nineMonthReason ? ` — ${nineMonthReason}` : ""}` }
         : {}),
@@ -351,11 +403,14 @@ export function buildFilingForm9Data(
   ];
 
   // ── 신고인 도출 ──
-  const head = sortHeirs(heirs).find((h) => isInheritanceTaxPayer(h, heirs) && receivedShare(result, h.id));
+  const payers = sortHeirs(heirs).filter((h) => isInheritanceTaxPayer(h, heirs));
+  // 재산을 받은 사람이 없어도 영리법인 면제분 지분상당액(§3의2②)을 내는 상속인은 신고의무가 있다(§67① · 사용자 결정 2026-12-26)
+  const shareholderPayerIds = shareholderHeirPayerIds(result, heirs);
+  const head = payers.find((h) => receivedShare(result, h.id)) ?? payers.find((h) => shareholderPayerIds.has(h.id));
   const declarant = head
     ? {
         name: head.name?.trim() ?? "",
-        relationLabel: HEIR_RELATION_TO_DECLARANT_LABEL[head.relation] ?? "",
+        relationLabel: heirRelationToDecedentLabel(head),
         residentNumber: head.residentNumber?.trim() ?? "",
       }
     : null;
@@ -379,6 +434,25 @@ export function buildFilingForm9Data(
     hasCorporateExemption: (result.corporateExemption?.amount ?? 0) > 0,
     corporateBequestValue: bequestValue,
   };
+}
+
+/**
+ * 면제분 납부세액(부표 5 ⑪)이 있는 주주 중 상속인 본인의 id.
+ * 연결 칸(heirRef)이 없는 옛 이력은 성명이 같은 상속인으로 본다 — 주주 칸 화면(CorporateHeirFields)과 같은 규칙.
+ */
+function shareholderHeirPayerIds(result: InheritanceTaxResult, heirs: Heir[]): Set<string> {
+  const paidByCorp = new Map(
+    (result.corporateExemption?.perCorporateBreakdown ?? []).map((d) => [
+      d.corporateId,
+      new Set(d.shareholderPayments.filter((p) => p.paymentAmount > 0).map((p) => p.shareholderId)),
+    ]),
+  );
+  const ids = heirs.flatMap((corp) =>
+    (corp.shareholders ?? [])
+      .filter((sh) => sh.relation === "heir" && paidByCorp.get(corp.id)?.has(sh.id))
+      .map((sh) => sh.heirRef ?? heirs.find((h) => !!sh.name && h.name?.trim() === sh.name.trim())?.id),
+  );
+  return new Set(ids.filter((id): id is string => !!id));
 }
 
 /** 재산(상속·추정·사전증여)을 받았는가 — 배부표가 있으면 그 금액, 없으면 엔진 echo의 받은 사람 목록 */

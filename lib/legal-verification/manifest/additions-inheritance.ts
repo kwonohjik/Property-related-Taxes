@@ -56,7 +56,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.NONTAX_ESTATE",
     citation: "상증법 §12",
-    keywords: ["국가, 지방자치단체", "유증", "사내근로복지기금", "상속세를 부과하지 아니한다"],
+    keywords: ["국가, 지방자치단체", "유증", "「정당법」에 따른 정당", "사내근로복지기금", "이재구호금품, 치료비", "국가, 지방자치단체 또는 공공단체에 증여한 재산", "상속세를 부과하지 아니한다"],
     keywordMode: "ALL",
   },
   {

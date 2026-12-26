@@ -201,6 +201,8 @@ export interface FilingFormRow {
    */
   note?: string;
   lawRef?: string;
+  /** 별지 제9호서식 납부방법의 「납부ㆍ신청 일자」 열 — 머리글 행은 열 이름, ㊷~㊺ 행은 빈 문자열(손으로 적는 칸) */
+  dateCell?: string;
   /** 별지 제10호서식 2-column grid 배치 (구 buildFilingFormRows는 undefined → UI 단일 컬럼 fallback) */
   column?: "left" | "right";
 }
