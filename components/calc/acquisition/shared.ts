@@ -207,6 +207,28 @@ export const STEPS = [
   "감면 확인",
 ];
 
+/** 3단계 「수도권 소재」를 묻는가 — 주택(중과·감면), 그 밖은 민간임대사업자 분양 경로의 취득가액 한도(§31의3②) */
+export function isMetroRegionAsked(form: Pick<FormState, "propertyType" | "acquisitionCause">): boolean {
+  return form.propertyType === "housing" || rentalReductionPath(form) === "presale";
+}
+
+/**
+ * 거치는 단계(0-based) — 화면 표시·이동·검증의 단일 소스.
+ * 주택이 아니면 「주택 현황」은 없고, 3단계는 물을 것(수도권 · 배우자·직계 부담부증여 관계)이 있을 때만 있다.
+ */
+export function visibleStepIndices(form: Pick<FormState, "propertyType" | "acquisitionCause">): number[] {
+  if (isDeemedAcquisitionCause(form.acquisitionCause)) return [0, 1];
+  const all = STEPS.map((_, i) => i);
+  if (form.propertyType === "housing") return all;
+  const asksStep3 = isMetroRegionAsked(form) || form.acquisitionCause === "burdened_gift";
+  return all.filter((i) => i !== 2 && (i !== 3 || asksStep3));
+}
+
+export function stepLabel(form: Pick<FormState, "propertyType" | "acquisitionCause">, step: number): string {
+  if (isDeemedAcquisitionCause(form.acquisitionCause)) return ["취득 정보", "간주취득 상세"][step];
+  return step === 3 && form.propertyType !== "housing" ? "지역·관계" : STEPS[step];
+}
+
 // ============================================================
 // 유효성 검사
 // ============================================================

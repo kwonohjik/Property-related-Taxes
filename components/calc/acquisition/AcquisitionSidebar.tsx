@@ -40,7 +40,7 @@ import { assessAcquiredHouseExclusion } from "@/lib/tax-engine/acquisition-surch
 import { isAcquiredHouseExclusionCause } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 import type { PropertyObjectType, AcquisitionCause } from "@/lib/tax-engine/types/acquisition.types";
 import type { FormState } from "./shared";
-import { STEPS, isDeemedAcquisitionCause, validateStep } from "./shared";
+import { visibleStepIndices, stepLabel, isDeemedAcquisitionCause, validateStep } from "./shared";
 import {
   deemedProvisoRate,
   provisoFromLuxuryFlag,
@@ -469,22 +469,14 @@ export function AcquisitionSidebar({
   onStepClick,
 }: Props) {
   const visitedUpTo = Math.max(maxVisitedStep ?? currentStep, currentStep);
-  const isDeemed = isDeemedAcquisitionCause(form.acquisitionCause);
-
   const summary = useMemo(() => computeAcquisitionSummary(form), [form]);
-
-  const activeSteps = isDeemed
-    ? ["취득 정보", "간주취득 상세"]
-    : STEPS;
 
   /*
     🔑 표식 규약은 F-5에서 정한 것을 따른다 — rose `!` = **차단 오류**(`WizardSidebar.tsx`).
        종전에는 위치 기반(`done/active/todo`)만 써서 **오류 표식이 아예 없었다**. 그래서
        ⑥으로 점프하면 필수가 빈 ①까지 «✓ 완료»로 떴다(실측 `"✓취득 정보"`).
 
-    🔑 **건너뛰는 단계는 저절로 빠진다** — `validateStep`의 검사가 그 단계의 활성 조건과 같은
-       술어를 쓰기 때문이다(예: ③ 주택 현황 검사는 `propertyType === "housing"` 게이트 안에
-       있어 비주택이면 null). 여기서 스킵 규칙을 다시 적지 않는다.
+    🔑 **건너뛰는 단계는 목록에 없다** — `visibleStepIndices`(이동·검증과 같은 단일 소스).
 
     🔴 **가 본 적 있는 단계까지만** 붙인다(`i <= visitedUpTo`). 주식 마법사와 같은 규약이다.
        종전에는 무효한 단계를 전부 붙였는데, 빈 폼 무효 단계가 ① 하나뿐이고 그게 `active`라
@@ -492,8 +484,8 @@ export function AcquisitionSidebar({
        연부취득 토글을 켜거나 간주취득(과점주주)을 고르면 ②「물건 상세」가 **즉시 rose**가
        된다(실측 「최소 2회차 이상」·「장부상 총가액을 입력하세요」). 사용자는 ②를 본 적도 없다.
   */
-  const steps: WizardSidebarStep[] = activeSteps.map((label, i) => ({
-    label,
+  const steps: WizardSidebarStep[] = visibleStepIndices(form).map((i) => ({
+    label: stepLabel(form, i),
     status:
       i === currentStep
         ? "active"
