@@ -147,3 +147,21 @@ describe("SR1225-55 승계조합원 — 같은 세대원에게서 입주권을 �
     expect(o.has(SUCCESSOR_NOTICE)).toBe(0);
   });
 });
+
+describe("SR1225-53 주택 출자 원조합원 완공 APT 증여 — 증여 당시 세대를 묻는다", () => {
+  const house = (o: Obj = {}) => redevForm({ ...redevGift("2010-02-01", { giftSameHousehold: "no", ...o }), redevApprovalDate: "2016-06-01", redevCompletionDate: "2019-06-01" });
+  const CRISIS_QUESTION = "증여받을 당시 증여자와 같은 세대였는지 선택하세요";
+  it("F2-53: 세대 미답이면 ⑧ 1건(수정 전 0건 · 총 146,366,000)", () => {
+    expect(allIssues(house()).filter((i) => i.message.includes(CRISIS_QUESTION))).toHaveLength(1);
+  });
+  it("F2-53: 「같은 세대」로 답하면 배제(총 277,541,000) · 「다른 세대」는 특례(총 146,366,000)", async () => {
+    const same = house({ giftDonorHouseholdAtGift: "same" });
+    expect(allIssues(same).map((i) => i.message)).toEqual([]);
+    expect((await run(same)).totalTax).toBe(277_541_000);
+    expect((await run(house({ giftDonorHouseholdAtGift: "separate" }))).totalTax).toBe(146_366_000);
+  });
+  it("F2-53: 토지 출자 · 승계조합원은 묻지 않는다(경위가 결론을 바꾸지 않는다)", () => {
+    expect(allIssues(redevForm({ ...land, ...redevGift("2010-02-01", { giftSameHousehold: "no" }) })).filter((i) => i.message.includes(CRISIS_QUESTION))).toHaveLength(0);
+    expect(allIssues(redevForm({ ...succ, ...redevGift("2010-02-27", { giftSameHousehold: "no" }) })).filter((i) => i.message.includes(CRISIS_QUESTION))).toHaveLength(0);
+  });
+});

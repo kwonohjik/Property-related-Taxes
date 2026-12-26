@@ -38,7 +38,8 @@ type GiftFields = Pick<
   | "giftDonorDeceased"
 > &
   // 위기 취득 취득 경위 질문(`giftCrisisOriginAsked`)이 읽는 키 — 판정 메뉴·계산기 호출부는 자산 전체를 넘긴다
-  Partial<Pick<AssetForm, "assetKind" | "acquisitionDate" | "giftDonorHouseholdAtGift">>;
+  Partial<Pick<AssetForm, "assetKind" | "acquisitionDate" | "giftDonorHouseholdAtGift">> &
+  Partial<Pick<AssetForm, "redevSubject" | "redevIsSuccessorMember" | "redevOriginalAssetType" | "redevReceiveOnlyMode">>; // SR1225-53
 
 type Props = {
   asset: GiftFields;
@@ -216,7 +217,7 @@ export function GiftHouseholdFactInputs({
         <FieldCard
           label="증여받을 당시 증여자와 같은 세대였습니까"
           field="giftDonorHouseholdAtGift"
-          hint={`취득일이 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}~${CRISIS_ACQ_EXCLUSION_WINDOW.end}인 주택은 ${CRISIS_ACQ_SOURCES.ADDENDUM}의 기본세율 특례 대상이지만, ${CRISIS_ACQ_SOURCES.EXEC_SAME_HOUSEHOLD}은 같은 세대원으로부터 증여받은 주택에는 적용하지 않는다고 봅니다. 증여를 받은 날 현재의 세대 관계로 답하세요 — 이후에 세대를 분리했어도 그날 같은 세대였으면 「예」입니다.`}
+          hint={`취득일(증여받은 날 — 재개발 · 재건축 완공 주택은 종전주택을 증여받은 날)이 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}~${CRISIS_ACQ_EXCLUSION_WINDOW.end}인 주택은 ${CRISIS_ACQ_SOURCES.ADDENDUM}의 기본세율 특례 대상이지만, ${CRISIS_ACQ_SOURCES.EXEC_SAME_HOUSEHOLD}은 같은 세대원으로부터 증여받은 주택에는 적용하지 않는다고 봅니다. 증여를 받은 날 현재의 세대 관계로 답하세요 — 이후에 세대를 분리했어도 그날 같은 세대였으면 「예」입니다.`}
         >
           <RadioCardGroup
             tone="amber"

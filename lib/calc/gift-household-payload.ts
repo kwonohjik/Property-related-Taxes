@@ -124,16 +124,20 @@ export function giftDonorHouseholdAtGiftOf(
 
 /** 위기 취득 취득 경위 질문의 노출·검증 술어가 읽는 키 — ⑤ 위젯과 ⑧ 두 곳(판정 메뉴·계산기)이 같은 leaf를 쓴다. */
 type GiftCrisisOriginFields = Pick<AssetForm, "acquisitionCause" | "giftSameHousehold" | "giftDonorDeceased"> &
-  Partial<Pick<AssetForm, "assetKind" | "acquisitionDate" | "giftDonorHouseholdAtGift">>;
+  Partial<Pick<AssetForm, "assetKind" | "acquisitionDate" | "giftDonorHouseholdAtGift">> &
+  // SR1225-53 — 주택 출자 원조합원 완공 APT를 가르는 재개발 키(`giftHouseholdFactVisible`)
+  Partial<Pick<AssetForm, "redevSubject" | "redevIsSuccessorMember" | "redevOriginalAssetType" | "redevReceiveOnlyMode">>;
 
 /**
  * 「증여받을 당시 증여자와 같은 세대였는가」(위기 취득 특례 취득 경위 배제 · 집행기준 104-0-10) 3택을 **묻는가** — ⑤(위젯 노출)·⑧(필수 검증)이 같은 술어를 쓴다.
- *  · 증여받은 주택(`assetKind === "housing"`)이고 취득일(증여일)이 위기 취득 창(2009.3.16.~2012.12.31.) 안일 때만. 엔진은 주택 출자 원조합원 행의 판정일을 종전주택 취득일로 읽어 이 사실을 보지 않으므로 그 갈래는 묻지 않는다.
+ *  · 세대 사실을 묻는 자산(`giftHouseholdFactVisible` — 증여받은 주택 · 주택 출자 원조합원 완공 APT)이고 취득일(증여일 — 완공 APT는 종전주택을 증여받은 날)이
+ *    위기 취득 창(2009.3.16.~2012.12.31.) 안일 때만(SR1225-53). 완공 APT의 위기 취득 판정일은 본문 취득일(종전주택 취득일)이라 이 사실이 결론을 가른다.
+ *    토지 출자 · 승계조합원은 준공일로 판정하고 증여 경위가 결론을 바꾸지 않아(결정 Q-31 · Q-32) 묻지 않는다.
  *  · 「계속 같은 세대 = 예」이면 증여 당시도 같은 세대라 묻지 않는다(④가 `same`으로 읽는다). 증여자 사망이면 「계속 같은 세대」를 묻지 않으므로 이 칸이 유일한 답이다.
  * 계산기 호출부는 `calcGiftHouseholdFactAsked`(첫 자산·D2 제외)를 함께 건다. 판정 메뉴 호출부는 다주택 중과 메뉴일 때만 건다(1주택 판정은 이 특례를 읽지 않는다).
  */
 export function giftCrisisOriginAsked(asset: GiftCrisisOriginFields | undefined): boolean {
-  if (!asset || asset.acquisitionCause !== "gift" || asset.assetKind !== "housing") return false;
+  if (!asset?.assetKind || !giftHouseholdFactVisible({ ...asset, assetKind: asset.assetKind })) return false; // SR1225-53
   const date = asset.acquisitionDate;
   if (!date || date < CRISIS_ACQ_EXCLUSION_WINDOW.start || date > CRISIS_ACQ_EXCLUSION_WINDOW.end) return false;
   return asset.giftSameHousehold !== "yes" || asset.giftDonorDeceased;
