@@ -79,6 +79,7 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     originalMemberHouseAcquisitionDate: toOptionalDate(h.originalMemberHouseAcquisitionDate),
     selfRebuildHouseAcquisitionDate: toOptionalDate(h.selfRebuildHouseAcquisitionDate), // ⑭ SR1225-144
     originalMemberNonHouse: h.originalMemberNonHouse === true ? true : undefined,
+    originalMemberContributionUnspecified: h.originalMemberContributionUnspecified === true ? true : undefined, // ⑭ SR1225-56
     // ⑭ 위기 취득 특례 취득 경위 배제 — 상가 원조합원 인가일(Date 변환, 집행기준 104-0-9) · 증여 당시 증여자 세대(집행기준 104-0-10)
     originalMemberApprovalDate: toOptionalDate(h.originalMemberApprovalDate),
     giftDonorHouseholdAtGift: h.giftDonorHouseholdAtGift,

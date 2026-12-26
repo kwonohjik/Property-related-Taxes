@@ -361,7 +361,12 @@ export function buildHousesPayload(
  * ④⑬ MHS2612-MS-16 — 원조합원 경위 행의 12의2·12호 기산 사실. 기존주택 취득일은 행 취득일(완공일) 이전일 때만 싣는다(엔진 leaf와 같은 술어).
  * 자가 재건축은 괄호 밖이라 싣지 않는다. 상가·토지 출자는 날짜 칸이 인가일이라 표지만 싣는다(건물 취득일 칸 없음 — P-03-V4).
  */
-function originalMemberRowFacts(h: HouseEntry): { originalMemberHouseAcquisitionDate?: string; selfRebuildHouseAcquisitionDate?: string; originalMemberNonHouse?: true } {
+function originalMemberRowFacts(h: HouseEntry): {
+  originalMemberHouseAcquisitionDate?: string;
+  selfRebuildHouseAcquisitionDate?: string;
+  originalMemberNonHouse?: true;
+  originalMemberContributionUnspecified?: true;
+} {
   if (h.acquisitionOrigin === "original_member_house" && h.rightAcquisitionDate && h.rightAcquisitionDate <= h.acquisitionDate) {
     return { originalMemberHouseAcquisitionDate: h.rightAcquisitionDate };
   }
@@ -369,7 +374,8 @@ function originalMemberRowFacts(h: HouseEntry): { originalMemberHouseAcquisition
   if (h.acquisitionOrigin === "self_rebuild" && h.rightAcquisitionDate && h.rightAcquisitionDate <= h.acquisitionDate) {
     return { selfRebuildHouseAcquisitionDate: h.rightAcquisitionDate };
   }
-  if (h.acquisitionOrigin === "original_member_non_house") return { originalMemberNonHouse: true };
+  // SR1225-56 (결정 Q-33) — 보유 행 선택지는 「상가·토지 등 출자」다 — 토지일 수도 있어 상가로 확정하지 않는다는 표지를 함께 싣는다
+  if (h.acquisitionOrigin === "original_member_non_house") return { originalMemberNonHouse: true, originalMemberContributionUnspecified: true };
   return {};
 }
 

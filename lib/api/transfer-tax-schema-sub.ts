@@ -258,6 +258,8 @@ export const houseSchema = z.object({
   // ⑫ SR1225-144 — 자가 재건축 행의 헐기 전 종전주택 취득일(위기 취득 특례 판정일 전용 · 기산은 바꾸지 않는다)
   selfRebuildHouseAcquisitionDate: z.string().date().optional(),
   originalMemberNonHouse: z.boolean().optional(),
+  // ⑫ SR1225-56 — 보유 행 「상가·토지 등 출자」(상가로 확정되지 않음) 표지
+  originalMemberContributionUnspecified: z.boolean().optional(),
   // ⑫ 위기 취득 특례 취득 경위 배제(집행기준 104-0-9) — 상가·토지 출자 원조합원 행의 관리처분계획 인가일. 인가일 ≤ 2009-03-15이면 상가 소유가 그 이전임이 확정된다
   originalMemberApprovalDate: z.string().date().optional(),
   // ⑫ 위기 취득 특례 취득 경위 배제(집행기준 104-0-10) — 증여를 받은 당시 증여자와 같은 세대였는가(3상태). 키 없음 = 종전 판정 유지

@@ -20,6 +20,7 @@
  */
 import { CRISIS_ACQ_EXCLUSION_WINDOW, CRISIS_ACQ_PRE_WINDOW_LAST_DAY, CRISIS_ACQ_SOURCES, isCrisisAcqExempt } from "./legal-codes";
 import { resolveSurchargeCrisisAcquisition, type SurchargeCrisisKind } from "./multi-house-surcharge-holding-start";
+import { CRISIS_HOUSE_CONTRIBUTED_NOTICE, CRISIS_SELF_REBUILD_NOTICE, HOLDING_START_NOTICES } from "./multi-house-surcharge-holding-start";
 import { isHouseholdUnconfirmed } from "./transfer-inheritance-exclusion";
 import type { HouseInfo, MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -61,7 +62,8 @@ export function crisisOriginFactsOfHouse(h: HouseInfo): CrisisOriginFacts | unde
     else if (isHouseholdUnconfirmed(h)) facts.inheritance = "unknown";
   }
   if (h.giftDonorHouseholdAtGift) facts.gift = h.giftDonorHouseholdAtGift;
-  if (h.originalMemberNonHouse === true) facts.shop = { approvalDate: h.originalMemberApprovalDate };
+  // SR1225-56 — 「상가·토지 등 출자」 보유 행은 상가로 확정되지 않아 104-0-9 사실을 만들지 않는다(결정 Q-33 — 특례 유지 + 확인 필요 `CRISIS_CONTRIBUTION_UNSPECIFIED_NOTICE`)
+  if (h.originalMemberNonHouse === true && h.originalMemberContributionUnspecified !== true) facts.shop = { approvalDate: h.originalMemberApprovalDate };
   return Object.keys(facts).length > 0 ? facts : undefined;
 }
 
@@ -86,6 +88,8 @@ export interface CrisisAcquisitionJudgment {
   bar?: CrisisOriginBarEcho;
   /** SR1225-55 — 승계조합원이 같은 세대원에게서 입주권을 받았다(또는 모름) — 배제하지 않고 확인 필요(`CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE`) */
   successorRightOrigin?: true;
+  /** SR1225-56 — 「상가·토지 등 출자」 행이라 상가 출자 배제를 확정하지 않고 특례를 적용했다(`CRISIS_CONTRIBUTION_UNSPECIFIED_NOTICE`) */
+  contributionUnspecified?: true;
   /** SR1225-52 · 추가 결정 10 — 원조합원 행이 판정일 ≠ 증여일·상속개시일이라 같은 세대 경위를 보지 않았다(K-2) — 자가 재건축 행과 결론이 갈린다(`CRISIS_MEMBER_ORIGIN_DATE_SPLIT_NOTICE`) */
   memberOriginDateSplit?: true;
 }
@@ -140,7 +144,9 @@ export function judgeCrisisAcquisitionOfHouse(h: HouseInfo): CrisisAcquisitionJu
   const sameDay = { gift: sameYmd(h.acquisitionDate, date), inheritance: sameYmd(h.inheritedDate ?? h.acquisitionDate, date) };
   const facts = crisisOriginFactsOfHouse(h);
   const bar = resolveCrisisOriginBar(crisisOriginFactsForKind(facts, kind, sameDay));
-  return bar ? { excluded: false, bar: { ...bar, date: ymdOf(date) } } : { excluded: true, ...successorRightOriginOf(kind, facts), ...memberOriginDateSplitOf(kind, facts) };
+  if (bar) return { excluded: false, bar: { ...bar, date: ymdOf(date) } };
+  const unspecified = h.originalMemberNonHouse === true && h.originalMemberContributionUnspecified === true && (kind === "acquisition" || kind === "redev_land_completion");
+  return { excluded: true, ...successorRightOriginOf(kind, facts), ...memberOriginDateSplitOf(kind, facts), ...(unspecified ? { contributionUnspecified: true as const } : {}) };
 }
 
 /** fallback 판정 — 판정일(`date`)과 그 종류(`kind` — 재개발 준공일만 · 없으면 입력 취득일)는 호출부가 정한다. */
@@ -150,6 +156,11 @@ export function judgeCrisisAcquisitionOfInput(input: InputFactsSource, date: Dat
   const bar = resolveCrisisOriginBar(crisisOriginFactsForKind(facts, kind));
   return bar ? { excluded: false, bar: { ...bar, date: ymdOf(date) } } : { excluded: true, ...successorRightOriginOf(kind, facts) };
 }
+
+/** SR1225-56 (결정 Q-33) — 「상가·토지 등 출자」 보유 행. 상가를 출자했다면 집행기준 104-0-9로 특례가 적용되지 않는다 — 양도 행(상가만 고르는 칸)으로 바꿔 판정하게 한다. */
+export const CRISIS_CONTRIBUTION_UNSPECIFIED_NOTICE =
+  "상가 · 토지 등을 출자한 원조합원 주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 적용했습니다. 상가를 출자한 재건축이면 특례가 적용되지 않습니다(소득세 집행기준 104-0-9) — " +
+  "양도 예정 주택으로 바꿔 판정하세요(확인 필요).";
 
 /**
  * SR1225-52 · 추가 결정 10 — 이전 결정 K-2(원조합원 행은 판정일이 증여일·상속개시일과 다르면 특례 적용)를 유지하되, 자가 재건축 행(SR1225-144 — 날짜가 달라도
@@ -209,4 +220,21 @@ export function crisisOriginNotice(bar: CrisisOriginBarEcho): string {
         CRISIS_ORIGIN_SHOP_CONFLICT_NOTICE
       );
   }
+}
+
+/**
+ * SR1225-56 — 판정 메뉴 표 ⑤ 줄(`SurchargeHouseTable`)이 행 결과 `warnings`에서 골라 그리는 문장. 보유기간 기산 문장(`HOLDING_START_NOTICES`)만 그리던 것을
+ * 위기 취득 판정일 · 취득 경위 문장까지 넓혔다(같은 세대 상속 행도 사유가 표에 나오지 않았다). 경위 문장은 그 행의 `crisisOriginBar`로 만든 문장과 글자까지 같을 때만 고른다.
+ */
+export function surchargeRowTableNotices(result: Pick<MultiHouseSurchargeResult, "warnings" | "crisisOriginBar">): string[] {
+  const fixed: readonly string[] = [
+    ...HOLDING_START_NOTICES,
+    CRISIS_HOUSE_CONTRIBUTED_NOTICE,
+    CRISIS_SELF_REBUILD_NOTICE,
+    CRISIS_MEMBER_ORIGIN_DATE_SPLIT_NOTICE,
+    CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE,
+    CRISIS_CONTRIBUTION_UNSPECIFIED_NOTICE,
+  ];
+  const origin = result.crisisOriginBar ? crisisOriginNotice(result.crisisOriginBar) : undefined;
+  return (result.warnings ?? []).filter((w) => fixed.includes(w) || w === origin);
 }
