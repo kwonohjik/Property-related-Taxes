@@ -338,6 +338,7 @@ export interface CapitalDecreaseVerification {
 export interface SpecificCorpLimitCalc {
   computedTax: number; // ㉮ 일반 산출세액
   directGiftTax: number; // ㉠ 직접증여 가정 산출세액(법인세 차감 前)
+  directGiftValue: number; // ㉠의 증여가액(공제 전) — 앞 증여를 합산한 신고가 ㉠를 다시 계산한다
   corpTaxShare: number; // ㉡ 법인세 상당액 × 지분율
   limitAmount: number; // ㉯ = max(0, ㉠ − ㉡)
   finalTax: number; // min(㉮, ㉯)

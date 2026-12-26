@@ -8,6 +8,7 @@
 import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { priorFamilyBusinessYearsApplies } from "@/lib/calc/special-treatment-era-rule";
@@ -226,4 +227,20 @@ export function hasLegacyGrossPriorRound(
 
 export function hasSimultaneousGiftForms(input: Record<string, unknown>): boolean {
   return Array.isArray(input.simultaneousGiftForms) && input.simultaneousGiftForms.length > 0;
+}
+
+/**
+ * 산출세액 ⑦ — 상증법 §45의5② 특정법인 한도가 걸린 이력은 **한도 적용 전** 금액으로 되돌린다.
+ * 그 증여를 뒤의 증여에 합산할 때 공제하는 증여세액은 「당해 한도가 적용되기 전의 증여 당시의 해당 증여이익에 대한 증여세
+ * 산출세액」이다(서면-2021-자본거래-4522, 자본거래관리과-441, 2021.9.8.). 이력의 computedTax는 한도 후 값이다.
+ * 한도 초과액 행(산출세액 + 할증 합계에서 뺀 금액)을 되더하고 한도 전 할증을 뺀다 — 저장된 옛 이력에도 있는 값이다.
+ */
+export function computedTaxBeforeSpecificCorpLimit(result: Record<string, unknown>): number {
+  const computedTax = result.computedTax as number;
+  const rows = Array.isArray(result.breakdown) ? (result.breakdown as { amount?: unknown; lawRef?: unknown }[]) : [];
+  const row = rows.find((r) => r?.lawRef === GIFT.SPECIFIC_CORP_LIMIT && typeof r.amount === "number" && r.amount < 0);
+  if (!row) return computedTax;
+  const surcharge = typeof result.additionalGenerationSkipSurcharge === "number" ? result.additionalGenerationSkipSurcharge : 0;
+  const detail = result.generationSkipSurchargeDetail as { additionalSurcharge?: number } | null | undefined;
+  return computedTax + surcharge - (row.amount as number) - (detail?.additionalSurcharge ?? 0);
 }
