@@ -9,6 +9,7 @@ import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance"
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { unrealDeathDateMessage } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
 import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
@@ -217,7 +218,9 @@ export function formatInheritanceApiError(data: { error?: string; issues?: ApiIs
 export function collectStepErrors(step: number, form: FormState): string[] {
   const errors: string[] = [];
   if (step === 0) {
+    const unrealDeathDate = unrealDeathDateMessage(form.deathDate);
     if (!form.deathDate) errors.push("상속개시일(사망일)을 입력하세요.");
+    else if (unrealDeathDate) errors.push(unrealDeathDate);
     else if (deathDateBelowTaxFloor(form.deathDate)) errors.push(PRE_2016_INHERITANCE_TAX_MESSAGE);
     if (form.heirs.length === 0)
       errors.push(

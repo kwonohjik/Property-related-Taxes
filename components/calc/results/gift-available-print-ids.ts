@@ -29,6 +29,7 @@ export function buildGiftAvailablePrintIds({
   simpleGiftResult,
   simultaneousResults,
   filingDeadline,
+  installmentEnabled,
 }: {
   result: GiftTaxResult;
   estateItems: EstateItem[];
@@ -40,6 +41,8 @@ export function buildGiftAvailablePrintIds({
   simultaneousResults?: GiftTaxResult[];
   /** 신고기한(연장 전) — 분납 신설(2001.1.1.) 전이면 분납 카드가 렌더되지 않는다(SplitPaymentCard와 같은 술어) */
   filingDeadline?: string;
+  /** 연부연납 신청 — 2천만원 이하여도 대상이 아닌 이유 카드가 그려진다 */
+  installmentEnabled?: boolean;
 }): Set<GiftPrintSectionId> {
   const s = new Set<GiftPrintSectionId>();
   const items = estateItems ?? [];
@@ -71,7 +74,7 @@ export function buildGiftAvailablePrintIds({
     )
   )
     s.add("listed-stock-besshi");
-  if (isInstallmentEligible(result.finalTax)) s.add("installment");
+  if (installmentEnabled || isInstallmentEligible(result.finalTax)) s.add("installment");
   if (isInstallmentSplitEligible(result.finalTax, filingDeadline)) s.add("split-payment");
   // 연대납세의무로 gross-up이 적용되지 않은 안내도 같은 섹션에 그린다(RO2612 print-wiring-04)
   if (result.donorPaidTaxGrossUp?.applied || result.donorPaidTaxGrossUp?.reasonNotApplied === "joint_liability")

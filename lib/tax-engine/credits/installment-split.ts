@@ -45,7 +45,7 @@ export interface InstallmentSplitInput {
   payableTax: number;
   /** 분납 신청 의사 */
   applyInstallmentSplit: boolean;
-  /** 분납 희망액 (미입력 시 최대 분납액). "이하" 범위 내 납세자 선택. */
+  /** 분납 희망액 (미입력 시 최대 분납액, 0은 0). "이하" 범위 내 납세자 선택. */
   requestedSplitAmount?: number;
   /** 연부연납(§71) 허가 여부 — true면 분납 불가 (§70② 단서) */
   applyLongTermInstallment?: boolean;
@@ -170,7 +170,7 @@ export function calcInstallmentSplit(
     );
     desired = maxSplitAmount;
   }
-  if (desired <= 0) {
+  if (desired < 0) {
     desired = maxSplitAmount;
   }
 
