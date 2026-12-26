@@ -32,7 +32,7 @@ const land = (over: Record<string, unknown> = {}, co: Record<string, unknown> = 
   ...over,
 });
 
-async function open(page: Page, asset: Record<string, unknown>, section = 3) {
+async function open(page: Page, asset: Record<string, unknown>, section: 2 | 3 = 3) {
   await page.route("**/api/address/**", (r) => {
     const url = new URL(r.request().url());
     if (!url.pathname.endsWith("/standard-price")) return r.fulfill({ status: 404, contentType: "application/json", body: "{}" });
