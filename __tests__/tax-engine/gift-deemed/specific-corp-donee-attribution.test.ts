@@ -137,20 +137,20 @@ describe("SC-J §57 세대생략 할증 — §45의5② 한도 패널", () => {
       SH({ id: "a", name: "손자", shares: 50_000, isGenerationSkip: true }),
       SH({ id: "x", name: "타인", relation: "other", shares: 50_000, isRelated: false }),
     ]).specificCorpMulti!.donees[0].limitCalc!;
-    expect(gs.computedTax).toBe(312_000_000); // 240,000,000 + 30% 할증 72,000,000
+    expect([gs.computedTax, gs.finalTax, gs.generationSkipSurcharge]).toEqual([240_000_000, 240_000_000, 72_000_000]); // 할증은 산출세액에 따로 더한다
     expect(gs.filingCredit).toBe(9_360_000); // §69 3%
     expect(gs.selfPayTax).toBe(302_640_000);
   });
 
-  it("[D-7] 할증은 ㉠(직접증여 가정)에도 붙는다 — 영 §34의5⑨이 ㉠를 「증여세」로 정의한다", () => {
-    const gs = engine([
-      SH({ id: "a", name: "손자", shares: 50_000, isGenerationSkip: true }),
-      SH({ id: "x", name: "타인", relation: "other", shares: 50_000, isRelated: false }),
-    ]).specificCorpMulti!.donees[0].limitCalc!;
-    // ㉮와 ㉠의 base가 같으므로(법인세 0) 둘 다 같은 할증 후 값이어야 한다.
-    // ㉠에만 할증을 빠뜨리면 limitAmount가 작아져 finalTax가 240,000,000으로 되돌아간다.
-    expect(gs.directGiftTax).toBe(312_000_000);
-    expect(gs.finalTax).toBe(312_000_000);
+  it("[D-7] 할증은 한도를 적용한 산출세액에 더한다 — 별지 제10호의6 ㊱(≤ ㊲ 한도) → ㊳ 할증 (사용자 결정 2026-12-26)", () => {
+    // 교재 사례2를 손자 수증으로: ㉮ 399,600,000 · 한도 540,000,000 − 351,000,000 = 189,000,000 → 할증 56,700,000
+    const gs = calcSpecificCorpGiftMulti({
+      counterparty: "ruling_shareholder", transactionBenefit: 3_000_000_000, annualIncome: 4_000_000_000, corporateTaxComputed: 780_000_000, giftDeduction: 50_000_000,
+      shareholders: [SH({ id: "a", name: "손자", shares: 60_000, isGenerationSkip: true }), SH({ id: "x", name: "타인", relation: "other", shares: 40_000, isRelated: false })],
+    } as unknown as SpecificCorpInput).specificCorpMulti!.donees[0].limitCalc!;
+    expect([gs.computedTax, gs.directGiftTax, gs.limitAmount, gs.finalTax]).toEqual([399_600_000, 540_000_000, 189_000_000, 189_000_000]);
+    // 종전: 할증까지 합쳐 한도 351,000,000 → 자진납부 340,470,000
+    expect([gs.generationSkipSurcharge, gs.filingCredit, gs.selfPayTax]).toEqual([56_700_000, 7_371_000, 238_329_000]);
   });
 
   it("[D-9] §57② — 미성년 수증자 + 세대생략 재산 20억 초과면 40%다", () => {
@@ -164,12 +164,13 @@ describe("SC-J §57 세대생략 할증 — §45의5② 한도 패널", () => {
         ],
       } as unknown as SpecificCorpInput).specificCorpMulti!.donees[0].limitCalc!;
 
+    const withSurcharge = (donorRelation: string) => at(donorRelation).finalTax + at(donorRelation).generationSkipSurcharge;
     // 성년: 공제 50,000,000 → 과세표준 4,950,000,000 → 산출 2,015,000,000 × **1.3**
-    expect(at("lineal_ascendant_adult").computedTax).toBe(2_619_500_000);
+    expect(withSurcharge("lineal_ascendant_adult")).toBe(2_619_500_000);
     // 미성년: 공제 20,000,000 → 과세표준 4,980,000,000 → 산출 2,030,000,000 × **1.4**
-    expect(at("lineal_ascendant_minor").computedTax).toBe(2_842_000_000);
+    expect(withSurcharge("lineal_ascendant_minor")).toBe(2_842_000_000);
     // 미성년 판정이 죽으면 30%가 적용돼 2,639,000,000이 된다 — 공제 차이만으로는 갈리지 않는다
-    expect(at("lineal_ascendant_minor").computedTax).not.toBe(2_639_000_000);
+    expect(withSurcharge("lineal_ascendant_minor")).not.toBe(2_639_000_000);
   });
 
   it("[D-8] 세대생략이 아니면 할증이 붙지 않는다 (긍정 짝)", () => {
@@ -177,6 +178,6 @@ describe("SC-J §57 세대생략 할증 — §45의5② 한도 패널", () => {
       SH({ id: "a", name: "자녀", shares: 50_000, isGenerationSkip: false }),
       SH({ id: "x", name: "타인", relation: "other", shares: 50_000, isRelated: false }),
     ]).specificCorpMulti!.donees[0].limitCalc!;
-    expect(r.computedTax).toBe(240_000_000);
+    expect([r.computedTax, r.generationSkipSurcharge]).toEqual([240_000_000, 0]);
   });
 });

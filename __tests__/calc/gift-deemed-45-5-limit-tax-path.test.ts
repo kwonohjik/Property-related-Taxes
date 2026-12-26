@@ -262,13 +262,17 @@ describe("한도를 적용하지 않는 경우 — 조용히 버리지 않고 �
   });
 });
 
-describe("한도가 걸린 세대생략 증여의 신고서 — 할증도 한도 후 금액이라 합계가 결정세액과 맞는다", () => {
-  const prefill = () => buildGiftWizardPrefill(FORM, calcSpecificCorpGiftMulti(ROSTER)).giftItems![0] as EstateItem;
-  const grandparent = (limitAmount: number, extra: EstateItem[] = []) =>
+describe("한도가 걸린 세대생략 증여 — 한도를 먼저 적용하고 그 산출세액에 할증을 더한다 (사용자 결정 2026-12-26 · 별지 제10호의6 ㊱ → ㊳)", () => {
+  const prefill = (over: Record<string, unknown> = {}) => {
+    const it = buildGiftWizardPrefill(FORM, calcSpecificCorpGiftMulti(ROSTER)).giftItems![0] as EstateItem;
+    return { ...it, deemedGiftTaxCap: { ...it.deemedGiftTaxCap!, ...over } } as EstateItem;
+  };
+  const grandparent = (corpTaxShare: number, extra: EstateItem[] = [], over: Partial<GiftTaxInput> = {}) =>
     calcGiftTax({
-      ...wizard([{ ...prefill(), deemedGiftTaxCap: { ...prefill().deemedGiftTaxCap!, limitAmount } }, ...extra]),
+      ...wizard([prefill({ directGift: { value: 1_800_000_000, corpTaxShare } }), ...extra]),
       donor: "grandparent",
       isGenerationSkip: true,
+      ...over,
     } as GiftTaxInput);
   const rowsOf = (r: ReturnType<typeof calcGiftTax>) => {
     const b10 = (n: string) => r.besshi10Rows!.find((x) => x.number === n)!;
@@ -276,31 +280,49 @@ describe("한도가 걸린 세대생략 증여의 신고서 — 할증도 한도
     return { b10, form };
   };
 
-  // 한도 전: 산출세액 399,600,000 + 할증 119,880,000 = 519,480,000
-  it.each([
-    [189_000_000, 189_000_000, 0], // 종전 ㊲ 119,880,000 · ㊳ 308,880,000
-    [450_000_000, 399_600_000, 50_400_000], // 종전 ㊲ 119,880,000 · ㊳ 519,480,000
-  ])("[L-16] 한도 %i — ㊱ %i + ㊲ %i = ㊳ · ㊳ − ㊶ = ㊿", (limit, tax, surcharge) => {
-    const r = grandparent(limit);
+  it("[L-16] 교재 사례2 — ㊱ 189,000,000 + ㊲ 56,700,000 = ㊳ 245,700,000 · ㊳ − ㊶ = ㊿", () => {
+    const r = grandparent(351_000_000);
     const { b10, form } = rowsOf(r);
-    expect([b10("㊱").amount, b10("㊲").amount, b10("㊳").amount]).toEqual([tax, surcharge, limit]);
+    expect([b10("㊱").amount, b10("㊲").amount, b10("㊳").amount]).toEqual([189_000_000, 56_700_000, 245_700_000]);
     expect([b10("㊱").amount, b10("㊲").amount]).toEqual([r.computedTax, r.generationSkipSurcharge]);
     expect(b10("㊳").amount - b10("㊶").amount).toBe(b10("㊿").amount);
-    expect(b10("㊳").note).toBe("상증법 §45의5② 한도 초과액을 뺀 금액");
-    expect([form("⑦").amount, form("⑫").amount, form("⑬").amount]).toEqual([tax, surcharge, limit]);
+    expect(b10("㊱").note).toBe("상증법 §45의5② 한도 초과액을 뺀 금액");
+    expect([form("⑦").amount, form("⑧").amount, form("⑫").amount, form("⑬").amount]).toEqual([189_000_000, 56_700_000, 56_700_000, 245_700_000]);
     expect(form("⑬").amount - form("⑯").amount - form("⑰").amount).toBe(form("⑱").amount);
+    expect(r.finalTax).toBe(238_329_000);
+  });
+
+  it("[L-16b] 증여의제 화면의 한도 표와 마법사의 세액이 같다", () => {
+    const roster = { ...ROSTER, shareholders: (ROSTER as unknown as { shareholders: { id: string }[] }).shareholders.map((s) => (s.id === "gap" ? { ...s, isGenerationSkip: true } : s)) } as unknown as SpecificCorpInput;
+    const shown = calcSpecificCorpGiftMulti(roster).specificCorpMulti!.donees[0]!.limitCalc!;
+    const r = grandparent(351_000_000);
+    expect([shown.finalTax, shown.generationSkipSurcharge, shown.selfPayTax]).toEqual([r.computedTax, r.generationSkipSurcharge, r.finalTax]);
   });
 
   it("[L-17] 한도가 걸리지 않으면 종전 그대로다", () => {
-    const { b10, form } = rowsOf(grandparent(900_000_000));
+    const { b10, form } = rowsOf(grandparent(0));
     expect([b10("㊱").amount, b10("㊲").amount, b10("㊳").amount]).toEqual([399_600_000, 119_880_000, 519_480_000]);
-    expect(b10("㊳").note).toBeUndefined();
+    expect(b10("㊱").note).toBeUndefined();
     expect([form("⑧").formula, form("⑫").amount, form("⑬").amount]).toEqual(["⑦ × 100% × 30%", 119_880_000, 519_480_000]);
+  });
+
+  it("[L-17b] 할증이 섞였을 수 있는 옛 한도액만 있으면 적용하지 않고, 할증 배제(§57① 단서)면 적용한다", () => {
+    const legacy = (over: Partial<GiftTaxInput> = {}) =>
+      calcGiftTax({ ...wizard([prefill({ directGift: undefined })]), donor: "grandparent", isGenerationSkip: true, ...over } as GiftTaxInput);
+    expect(legacy().computedTax).toBe(399_600_000);
+    expect(legacy().warnings.some((w) => w.includes("세대생략 증여는 이 금액이 있어야"))).toBe(true);
+    expect(legacy({ isSubstituteGift: true }).computedTax).toBe(189_000_000);
+  });
+
+  it("[L-17c] 미성년 손자녀는 공제 2천만원으로 한도를 다시 계산한다 — 이관 당시 공제와 달라도 적용한다", () => {
+    const r = grandparent(351_000_000, [], { isMinorDonee: true, deductionInput: { donorRelation: "lineal_ascendant_minor" } } as unknown as Partial<GiftTaxInput>);
+    // ㉠ (18억 − 2천만) × 40% − 1.6억 = 552,000,000 − 351,000,000
+    expect([r.computedTax, r.generationSkipSurcharge]).toEqual([201_000_000, 60_300_000]);
   });
 
   it("[L-18] 합산배제증여재산이 함께 있어도 ㊲에는 일반분 할증만 싣는다", () => {
     const excluded = { id: "ex", category: "cash", name: "합산배제 이익", marketValue: 500_000_000, isAggregationExcludedGift: true, aggregationExcludedClass: "deemed_profit" } as EstateItem;
-    const r = grandparent(189_000_000, [excluded]);
+    const r = grandparent(351_000_000, [excluded]);
     const { b10 } = rowsOf(r);
     expect(r.aggregationExcludedDetail!.generationSkipSurcharge).toBeGreaterThan(0);
     expect(b10("㊲").amount).toBe(119_880_000); // 재산이 둘이라 한도는 걸리지 않는다(L-11)
@@ -422,12 +444,10 @@ describe("앞 증여를 합산한 신고의 한도 — 교재 산식의 ㉮·㉠
     expect(two.warnings.some((w) => w.includes("다른 증여재산이 함께 있어"))).toBe(true);
   });
 
-  it("[L-30] 조부모 증여는 ㉠에도 앞 증여를 반영한 할증을 더한다", () => {
-    const gp = { donor: "grandparent", isGenerationSkip: true } as Partial<GiftTaxInput>;
-    const r = file([prior({ donor: "grandparent", additionalGenerationSkipSurcharge: 1_500_000 })], gp);
-    // 할증 전 ㉮ 439,600,000 · ㉠ 580,000,000 → 30% 할증에서 앞 할증 1,500,000을 뺀다
-    // ㉠ 580,000,000 + 172,500,000 = 752,500,000 − 351,000,000 = 401,500,000 < ㉮ 439,600,000 + 130,380,000
-    expect([r.computedTax, r.generationSkipSurcharge]).toEqual([401_500_000, 0]);
+  it("[L-30] 조부모 증여는 앞 증여를 더한 한도를 먼저 적용하고, 그 산출세액의 할증에서 앞 할증을 뺀다", () => {
+    const r = file([prior({ donor: "grandparent", additionalGenerationSkipSurcharge: 1_500_000 })], { donor: "grandparent", isGenerationSkip: true } as Partial<GiftTaxInput>);
+    // 229,000,000 × 30% = 68,700,000 − 1,500,000
+    expect([r.computedTax, r.generationSkipSurcharge]).toEqual([229_000_000, 67_200_000]);
     const b10 = (n: string) => r.besshi10Rows!.find((x) => x.number === n)!.amount;
     expect(b10("㊳") - b10("㊶")).toBe(b10("㊿"));
   });
@@ -459,7 +479,7 @@ describe("앞 증여를 합산한 신고의 한도 — 교재 산식의 ㉮·㉠
     expect(reported(full.taxBase / 2).creditDetail.filingCredit).toBeLessThan(full.creditDetail.filingCredit);
   });
 
-  it("[L-36] 인수 채무가 있어도 실제 과세가액을 넣은 한도는 실제 산출세액과 같다 — 40% 할증 기준은 채무를 빼기 전 가액", () => {
+  it("[L-36] 인수 채무가 있어도 실제 과세가액을 넣은 한도는 실제 산출세액과 같아 걸리지 않는다", () => {
     const it0 = { ...item({ basis: { deemedGiftValue: 1_600_000_000, giftDeduction: 20_000_000 }, directGift: { value: 1_600_000_000, corpTaxShare: 0 } }), marketValue: 2_300_000_000, assumedDebtForGift: 700_000_000 } as EstateItem;
     const r = file([prior({ donor: "grandparent" })], {
       donor: "grandparent", isGenerationSkip: true, isMinorDonee: true, donorRelation: "lineal_ascendant_minor", deductionInput: { donorRelation: "lineal_ascendant_minor" },

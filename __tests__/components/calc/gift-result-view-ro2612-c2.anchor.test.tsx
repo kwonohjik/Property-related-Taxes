@@ -143,15 +143,21 @@ describe("리뷰 반영 — 할증 카드 안내문", () => {
   };
   const CAP_NOTICE = "할증 산출근거는 상증법 §45의5② 한도 적용 전 금액입니다";
 
-  it("§45의5② 한도가 걸리면 할증 카드(한도 전)와 핵심 카드(한도 후)가 어긋나므로 안내한다", () => {
+  it("§45의5② 한도가 걸리면 할증 카드의 산출세액이 한도 후 금액임을 알린다", () => {
     const r = calcGiftTax(capInput(true));
-    // 실측: 핵심 카드 = 한도 후(산출 189,000,000 · 할증 0), 할증 카드 = 한도 전(⑦ 399,600,000 · ⑫ 119,880,000)
-    expect(r.computedTax).toBe(189_000_000);
-    expect(r.generationSkipSurcharge).toBe(0);
+    expect([r.computedTax, r.generationSkipSurcharge]).toEqual([189_000_000, 56_700_000]);
     const d = r.generationSkipSurchargeDetail!;
-    expect(d.totalComputedTaxWithSurcharge - d.additionalSurcharge).toBe(399_600_000);
-    expect(d.additionalSurcharge).toBe(119_880_000);
+    expect([d.totalComputedTaxWithSurcharge - d.additionalSurcharge, d.additionalSurcharge]).toEqual([189_000_000, 56_700_000]);
     renderView(r);
+    const card = screen.getByText("세대생략 할증과세 산출근거").closest('[data-print-id="gen-skip-surcharge"]')!;
+    expect(flat(card.textContent)).toContain("아래 산출세액은 상증법 §45의5② 한도 적용 후 금액입니다");
+    expect(flat(card.textContent)).not.toContain(CAP_NOTICE);
+  });
+
+  it("할증까지 합쳐 한도를 걸던 때 저장한 이력은 할증 카드(한도 전)와 핵심 카드가 어긋난다고 알린다", () => {
+    const now = calcGiftTax(capInput(true));
+    const old = { ...now, generationSkipSurcharge: 0, additionalGenerationSkipSurcharge: 0, generationSkipSurchargeDetail: calcGiftTax(capInput(false)).generationSkipSurchargeDetail };
+    renderView(old);
     const card = screen.getByText("세대생략 할증과세 산출근거").closest('[data-print-id="gen-skip-surcharge"]')!;
     expect(flat(card.textContent)).toContain(CAP_NOTICE);
   });

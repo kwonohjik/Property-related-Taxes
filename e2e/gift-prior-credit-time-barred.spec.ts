@@ -143,23 +143,23 @@ test("[E2E-TB-5] 특정법인 증여의제 한도(§45의5②) — 합산하지 
   await expect(page.getByTestId("gift-result-prior-excluded-0")).toHaveText("다른 증여자 · 합산 제외");
 });
 
-test("[E2E-TB-6] 특정법인 한도(§45의5②)가 걸린 조부모 증여 — 별지 제10호의 할증·산출세액 계가 한도 후 금액이다", async ({ page }) => {
+test("[E2E-TB-6] 특정법인 한도(§45의5②)가 걸린 조부모 증여 — 한도를 먼저 적용하고 그 산출세액에 할증을 더한다", async ({ page }) => {
   test.setTimeout(120_000);
-  // 한도 450,000,000 = 산출세액 399,600,000 + 할증 50,400,000(수정 전 ㊲ 119,880,000 · ㊳ 519,480,000)
+  // 한도 540,000,000 − 351,000,000 = 189,000,000 → 할증 30% 56,700,000(수정 전 ㊱ 351,000,000 · ㊲ 0)
   await page.addInitScript(() => {
     sessionStorage.setItem("giftTaxResumeInput", JSON.stringify({
       giftDate: "2026-03-02", donor: "grandparent",
-      giftItems: [{ id: "x", category: "other", name: "특정법인 거래이익", marketValue: 1_449_000_000, deemedGiftTaxCap: { limitAmount: 450_000_000, basis: { deemedGiftValue: 1_449_000_000, giftDeduction: 50_000_000 } } }],
+      giftItems: [{ id: "x", category: "other", name: "특정법인 거래이익", marketValue: 1_449_000_000, deemedGiftTaxCap: { limitAmount: 189_000_000, basis: { deemedGiftValue: 1_449_000_000, giftDeduction: 50_000_000 }, directGift: { value: 1_800_000_000, corpTaxShare: 351_000_000 } } }],
     }));
   });
   await page.goto("/calc/gift-tax");
   await expect(page.getByTestId("gift-donor-select")).toHaveValue("grandparent");
   await nextSteps(page, 3);
   await calcAndWaitResult(page, { taxType: "gift", timeout: 60_000 });
-  await expect(page.locator('[data-testid="besshi10-0-㊱"]')).toContainText("399,600,000");
-  await expect(page.locator('[data-testid="besshi10-0-㊲"]')).toContainText("50,400,000");
-  await expect(page.locator('[data-testid="besshi10-0-㊳"]')).toContainText("450,000,000");
-  await expect(page.locator('[data-testid="besshi10-0-㊿"]')).toContainText("436,500,000");
+  await expect(page.locator('[data-testid="besshi10-0-㊱"]')).toContainText("189,000,000");
+  await expect(page.locator('[data-testid="besshi10-0-㊲"]')).toContainText("56,700,000");
+  await expect(page.locator('[data-testid="besshi10-0-㊳"]')).toContainText("245,700,000");
+  await expect(page.locator('[data-testid="besshi10-0-㊿"]')).toContainText("238,329,000");
 });
 
 const CORP_ITEM = { id: "x", category: "other", name: "특정법인 거래이익", marketValue: 1_449_000_000, deemedGiftTaxCap: { limitAmount: 189_000_000, basis: { deemedGiftValue: 1_449_000_000, giftDeduction: 50_000_000 } } };
