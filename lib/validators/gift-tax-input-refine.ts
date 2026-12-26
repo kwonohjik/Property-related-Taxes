@@ -9,15 +9,11 @@ import { z } from "zod";
 import { refineGiftRequiredInputs } from "./inheritance-gift-required-refines";
 import type { giftTaxInputObjectSchema } from "./property-valuation-input";
 // 특례 귀속 가능 재산 종류 — 엔진 단일 진실 (UI ⑤·validateStep ⑧과 동일 헬퍼)
-import {
-  isSpecialTreatmentEligibleCategory,
-  SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON,
-} from "@/lib/tax-engine/gift-special-stream";
+import { ineligibleSpecialItemsMessage } from "@/lib/tax-engine/gift-special-stream";
 import { giftDisasterLossIssue } from "@/lib/calc/gift-required-inputs";
 import { evaluateAllEstateItems } from "@/lib/tax-engine/property-valuation";
 import { findFamilyBusinessItemsMissingTotalAssets } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
-import type { AssetCategory } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 // 대납(代納) gross-up 차단 판정 — donorGroup=B 시 세대생략 할증 ↔ 대납 fold-back 미지원
 import { getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
@@ -107,32 +103,14 @@ export function refineGiftTaxInput(
   }
 
   // 특례 귀속 자산 재산 종류 제약 (동기화 지점 ⑩ — R3 잔여 해소):
-  //   startup — 소득세법 §94① 재산(부동산·주식) 제외 (조특령 §27의5①)
+  //   startup — 소득세법 §94① 재산(부동산·주식) 제외 (조특령 §27의5①) · 특정법인 이익 제외 (조특령 §27의5②)
   //   family_business — 주식·출자지분만 (§30의6①)
   // 명시 태깅(true) + 단일 자산 자동 귀속(엔진 partition이 1개면 자동 특례) 모두 검사.
   // (주식 부담부증여 채무 입력이 생긴 뒤로 「특례 자산 + assumedDebtForGift」 조합은 가능하다 — 엔진이
   //  특례 자산 채무를 특례 과세가액에서 차감한다. 이 검사는 재산 종류만 막는다.)
   if (specialTreatment) {
-    const effectiveSpecialItems =
-      data.giftItems.length === 1
-        ? data.giftItems
-        : data.giftItems.filter(
-            (item) => item.isSpecialTreatmentAsset === true,
-          );
-    const ineligible = effectiveSpecialItems.filter(
-      (item) =>
-        !isSpecialTreatmentEligibleCategory(
-          item.category as AssetCategory,
-          specialTreatment,
-        ),
-    );
-    if (ineligible.length > 0) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["giftItems"],
-        message: `특례 귀속 불가 재산 ${ineligible.length}개 — ${SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON[specialTreatment]}`,
-      });
-    }
+    const ineligible = ineligibleSpecialItemsMessage(data.giftItems as EstateItem[], specialTreatment);
+    if (ineligible) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["giftItems"], message: ineligible });
   }
 
   // U-17 (⑩): 가업자산상당액(조특령 §27의6⑩) — 특례 주식의 법인 총자산 미입력 차단(자동 fallback 금지).

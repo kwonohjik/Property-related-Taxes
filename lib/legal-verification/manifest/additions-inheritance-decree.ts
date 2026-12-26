@@ -732,6 +732,14 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── 조특령 §27의5② 창업자금의 뜻 — KoreanLaw MCP 현행(시행 2026.12.3.) 실독 2026-12-26 ──
+  {
+    // inheritance-gift-tax-credit.ts TAX_CREDIT.STARTUP_FUND_USE — 특정법인 이익의 창업자금 특례 귀속 차단(gift-special-stream.ts)
+    id: "TAX_CREDIT.STARTUP_FUND_USE",
+    citation: "조특령 §27의5②",
+    keywords: ["창업에 직접 사용되는 다음 각 호의 어느 하나에 해당하는 자금", "사업장의 임차보증금"],
+    keywordMode: "ALL",
+  },
   // ── 조특령 §27의6② 가업승계 특례 수증자 2인 이상 각자 세액 — KoreanLaw MCP 현행(시행 2026.12.3.) 실독 2026-12-10 ──
   {
     // inheritance-gift.ts TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE_TAX_METHOD — 증여세 ⑤ 안내(GiftSpecialTreatmentSection)
