@@ -64,6 +64,8 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     region: h.region,
     // ⑭ 법정동코드 — sellingHouse에 제공 시 엔진 isRegulatedByBjdCode() 정밀 판정 (string, Date 변환 불필요)
     regionCode: h.regionCode,
+    // ⑭ SR1225-137 — 주소 없이 채운 지역 구분 표지
+    regionAssumed: h.regionAssumed === true ? true : undefined,
     inDesignatedDistrict: h.inDesignatedDistrict,
     acquisitionDate: new Date(h.acquisitionDate),
     // ⑭ 결정 #43 — 기존주택의 연장인 행의 기존주택 취득일(Date 변환)

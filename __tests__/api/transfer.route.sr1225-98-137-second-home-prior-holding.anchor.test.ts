@@ -33,6 +33,8 @@ const OLD_UNVERIFIED = /주소\(시·군·구\) 미입력으로/;
 
 const calc = (houses: Obj[], rights: Obj[] = []) => runCalc(calcForm({ ...T, houses, rights }));
 const cExcluded = (r: { excluded: string[] }) => r.excluded.includes("c:population_decline_second_home");
+/** 판정 메뉴 본문(`property.houses`)의 양도 주택 행 */
+const menuSelling = (m: { body: unknown }) => ((m.body as { property: { houses?: Obj[] } }).property.houses ?? []).find((h) => h.id === "selling");
 const noticeCount = (r: { notices: string[] }, re: RegExp) => r.notices.filter((n) => re.test(n)).length;
 /** 2019-07-01 취득한 비교 주택(후보 취득 전 보유) — 공시 4억이라 1호(3억 이하)로 빠지지 않는다 */
 const old = (o: Obj = {}) => secondHome("p", GOSEONG, { acquisitionDate: "2019-07-01", acquisitionOfficialPrice: "", ...o });
@@ -116,5 +118,23 @@ describe("SR1225-137 비교할 주소가 없으면 불성립 + 확인 필요", (
     const r = await calc([secondHome("c", GOSEONG)], [presaleRight("a")]);
     expect([r.effectiveHouseCount, r.totalTax, cExcluded(r)]).toEqual([3, THREE, false]);
     expect(noticeCount(r, NO_ADDRESS)).toBe(1);
+  });
+
+  it("AD-9 양도 주택 주소 없음(판정 메뉴) — 기본값 지역 구분으로 다름을 확정하지 않는다 · 산입 + 확인 필요", async () => {
+    // 양도 주택의 지역 구분은 주소가 없으면 기본값(지역기준)이다 — 입력된 사실이 아니라 첫째 규칙(지역 구분 불일치)에 쓰지 않는다.
+    const noAddr = { asset: { ...T.asset, regionCode: "", addressJibun: "" } };
+    const m = await runMenu(menuForm({ ...T, ...noAddr, houses: [secondHome("c", SAMCHEOK)] }));
+    expect([m.effectiveHouseCount, cExcluded(m)]).toEqual([2, false]);
+    expect(noticeCount(m, NO_ADDRESS)).toBe(1);
+    expect(menuSelling(m)).toMatchObject({ regionAssumed: true });
+    // 계산기도 ⑧을 지나는 「입력한 주소 그대로 사용」(소재지 글자만 · 법정동 코드 없음)이면 같은 판정이다
+    const typed = await runCalc(calcForm({ ...T, asset: { ...T.asset, regionCode: "" }, houses: [secondHome("c", SAMCHEOK)] }));
+    expect([typed.effectiveHouseCount, cExcluded(typed)]).toEqual([2, false]);
+    expect(noticeCount(typed, NO_ADDRESS)).toBe(1);
+    // 대조: 양도 주택 주소(강남)가 있으면 코드로 다른 시·군·구가 확정된다
+    const withAddr = await runMenu(menuForm({ ...T, houses: [secondHome("c", SAMCHEOK)] }));
+    expect([withAddr.effectiveHouseCount, cExcluded(withAddr)]).toEqual([1, true]);
+    expect(noticeCount(withAddr, NO_ADDRESS)).toBe(0);
+    expect(menuSelling(withAddr)).not.toHaveProperty("regionAssumed");
   });
 });

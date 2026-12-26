@@ -198,6 +198,9 @@ export function buildHousesPayload(
     region: deriveHouseRegionFromCode(primary.regionCode),
     // ④⑬ 법정동코드 — 제공 시 엔진 isRegulatedByBjdCode() 정밀 판정, 미제공 시 boolean fallback
     regionCode: primary.regionCode || undefined,
+    // ④⑬ SR1225-137 — 주소가 없으면 위 `region`은 사용자가 고른 값이 아니라 기본값이다. 12호 다·라목 2)의 「다른 시·군·구」를
+    //   지역 구분 불일치로 확정하는 데 쓰지 않도록 표지를 싣는다(결정 Q-53 (가)). 중과 전용 사실이라 1주택 본문에는 싣지 않는다.
+    ...(!primary.regionCode && !options?.omitSurchargeOnlyRowFacts ? { regionAssumed: true } : {}),
     // ④ 지정 지구 안인가 — 코드와 함께만 의미가 있다(소재 동이 지구 한정일 때)
     inDesignatedDistrict: primary.regionCode ? primary.regionInDesignatedDistrict : undefined,
     acquisitionDate: primaryAcquisitionDateOf(primary),

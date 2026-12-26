@@ -206,12 +206,14 @@ interface SigunguRow {
   regionCode?: string;
   region?: string;
   regionCriteria?: "REGION" | "VALUE";
+  regionAssumed?: boolean;
 }
 
 /**
  * SR1225-137 — 비교 주택(권리)이 후보와 같은 시·군·구인가. 코드가 둘 다 있으면 시·군·구 코드로 가른다. 하나라도 없으면
  * 다름이 확정되는 두 경우만 `different`다(결정 Q-53의 예외).
- * 1. 두 집의 지역 구분(지역기준 · 가액기준 — 영 §167의3①1호)이 겹치지 않는다.
+ * 1. 두 집의 지역 구분(지역기준 · 가액기준 — 영 §167의3①1호)이 겹치지 않는다. 주소 없이 채운 기본값(`regionAssumed` — 주소 없는
+ *    양도 주택 행)은 입력된 사실이 아니라 이 확정에 쓰지 않는다.
  * 2. 후보 주소가 없고, 비교 주택의 시·군·구가 후보 취득일 현재 인구감소지역·관심지역 목록 밖이다 — 후보가 목록 안에 있어야
  *    이 특례를 받으므로 두 곳이 같을 수 없다. 목록 판정은 후보 자신의 판정(SR1225-105 · 추가 결정 2)과 같은 함수다.
  */
@@ -219,7 +221,7 @@ function sameSigunguRelation(candidate: HouseInfo, other: SigunguRow): "same" | 
   const a = toSigunguCode(candidate.regionCode);
   const b = toSigunguCode(other.regionCode);
   if (a && b) return a === b ? "same" : "different";
-  if (regionCriteriaOf(candidate) !== regionCriteriaOf(other)) return "different";
+  if (!candidate.regionAssumed && !other.regionAssumed && regionCriteriaOf(candidate) !== regionCriteriaOf(other)) return "different";
   if (!a && b && !designatedSecondHomeArea(other.regionCode!, candidate.acquisitionDate)) return "different";
   return "unknown";
 }

@@ -224,6 +224,8 @@ export const houseSchema = z.object({
   region: z.enum(["capital", "non_capital"]),
   /** ⑫ 법정동코드 10자리 — sellingHouse에 제공 시 엔진 isRegulatedByBjdCode() 정밀 판정 */
   regionCode: z.string().length(10).optional(),
+  /** ⑫ SR1225-137 — `region`이 주소 없이 채운 기본값이다(양도 주택 행). 12호 다·라목 2)의 지역 구분 불일치 확정에 쓰지 않는다 */
+  regionAssumed: z.boolean().optional(),
   /** ⑫ 지정 지구 안인가(사용자 선언) — 소재 법정동이 「동 안 일부 지구만 조정대상지역」일 때만 의미 */
   inDesignatedDistrict: z.boolean().optional(),
   acquisitionDate: z.string().date(),

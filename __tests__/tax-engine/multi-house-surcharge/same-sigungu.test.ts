@@ -180,6 +180,20 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
     expect(r.warnings.some((w) => w.includes("h2") && w.includes("주소가 없어 확인하지 못했습니다"))).toBe(true);
   });
 
+  it("C5c: C5에서 비교 주택의 지역기준이 주소 없이 채운 기본값(regionAssumed) → 다름을 확정하지 않는다 · 불성립(산입) + 확인 필요 (SR1225-137)", () => {
+    const second = makeHouse("h2", {
+      regionCode: DECLINE_SGG,
+      region: "non_capital",
+      populationAreaType: "decline",
+      acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000,
+    });
+    const prior = makeHouse("h1", { regionCode: undefined, region: "capital", regionAssumed: true, acquisitionDate: new Date("2024-01-01") });
+    const r = determineMultiHouseSurcharge(makeInput([prior, second], { sellingHouseId: "h1", transferDate: new Date("2026-06-01") }), defaultRules, mockRegulatedHistory, suspensionNone, true);
+    expect(r.excludedHouses.find((e) => e.houseId === "h2")).toBeUndefined();
+    expect(r.warnings.filter((w) => w.includes("h2") && w.includes("주소가 없어 확인하지 못했습니다"))).toHaveLength(1);
+  });
+
   it("C12: 양도 주택이 세컨드홈 후보 · 같은 날 취득한 같은 군 주택 → 불성립 · 확인 필요 고지는 한 번 (SR1225-98)", () => {
     const selling = makeHouse("h2", { regionCode: DECLINE_SGG, region: "non_capital", acquisitionDate: new Date("2026-03-01"), acquisitionOfficialPrice: 300_000_000, officialPrice: 400_000_000 });
     const sameDay = makeHouse("h3", { regionCode: DECLINE_SGG_OTHER, region: "non_capital", acquisitionDate: new Date("2026-03-01"), acquisitionOfficialPrice: 300_000_000, officialPrice: 400_000_000 });
