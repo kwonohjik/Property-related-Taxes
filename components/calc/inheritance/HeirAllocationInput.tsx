@@ -30,6 +30,8 @@ import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/
 import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
 import { nonPayerFixGuide } from "@/lib/calc/inheritance-required-inputs";
 import { nonPayerNaturalIds } from "@/lib/calc/inheritance-required-inputs";
+import { presumedNonHeirIds } from "@/lib/calc/inheritance-validate-items";
+import { presumedGrandchildHint } from "@/lib/calc/inheritance-required-inputs";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 /**
@@ -92,6 +94,8 @@ interface HeirAllocationInputProps {
    * 기본값(제외)을 유지한다 — 영리법인 채무 인수(부담부 유증)는 범위 밖(Q-4).
    */
   includeForProfitCorporate?: boolean;
+  /** 상속인만 고른다 — **추정상속재산 전용**(수유자·비영리법인·영리법인 제외, ⑧·⑫와 같은 `presumedNonHeirIds`) */
+  heirsOnly?: boolean;
 }
 
 export function heirShortLabel(h: Heir): string {
@@ -117,6 +121,7 @@ export function HeirAllocationInput({
   heading = "협의분할 (상속인별 분배)",
   flush = false,
   includeForProfitCorporate = false,
+  heirsOnly = false,
 }: HeirAllocationInputProps) {
   const allocs = allocations ?? [];
   const sum = allocs.reduce((s, a) => s + a.amount, 0);
@@ -126,12 +131,14 @@ export function HeirAllocationInput({
   // 영리법인은 기본 제외 — 상속재산 유증(includeForProfitCorporate)에서만 포함. 비영리법인은 수유자로 포함
   // 상속인·수유자가 아닌 사람(며느리·사위 · 선순위 상속인이 있는 후순위)은 새로 고를 수 없다 — ⑧·⑫와 같은 판정
   const nonPayers = nonPayerNaturalIds(heirs);
+  const nonHeirs = heirsOnly ? presumedNonHeirIds(heirs) : new Set<string>();
+  const blocked = (h: Heir) => nonPayers.has(h.id) || nonHeirs.has(h.id);
   const distributableHeirs = heirs.filter((h) =>
-    isForProfitCorporate(h) ? includeForProfitCorporate : !nonPayers.has(h.id),
+    isForProfitCorporate(h) ? includeForProfitCorporate : !blocked(h),
   );
   // 저장값에 이미 배분된 사람은 지울 수 있게 금액과 함께 보여 준다
-  const strayHeirs = heirs.filter((h) => nonPayers.has(h.id) && allocs.some((a) => a.heirId === h.id));
-  const excludedHeirs = heirs.filter((h) => nonPayers.has(h.id) && !strayHeirs.includes(h));
+  const strayHeirs = heirs.filter((h) => blocked(h) && allocs.some((a) => a.heirId === h.id));
+  const excludedHeirs = heirs.filter((h) => blocked(h) && !isForProfitCorporate(h) && !strayHeirs.includes(h));
 
   const toggleHeir = (heir: Heir) => {
     if (allocs.find((a) => a.heirId === heir.id)) {
@@ -168,13 +175,23 @@ export function HeirAllocationInput({
     }
   };
 
+  /** 추정상속재산 — 수유자·비영리법인과 상속인·수유자가 아닌 사람 모두 「상속인이 되는 길」만 알린다 */
+  const heirsOnlyGuide = (h: Heir) => {
+    if (nonHeirs.has(h.id)) return presumedGrandchildHint(h, heirs);
+    const guide = nonPayerFixGuide(h, heirs, true);
+    return guide ? ` ${guide}` : "";
+  };
+
   const excludedNotice = excludedHeirs.map((h) => (
     <p
       key={h.id}
       data-testid={`heir-allocation-excluded-${h.id}`}
       className="text-caption text-muted-foreground leading-relaxed"
     >
-      {heirShortLabel(h)}: 상속인·수유자가 아니어서 배분 대상에서 뺐습니다. {nonPayerFixGuide(h, heirs)}
+      {heirShortLabel(h)}:{" "}
+      {heirsOnly
+        ? `상속인이 아니어서 배분 대상에서 뺐습니다. 추정상속재산은 상속인이 받은 것으로 봅니다.${heirsOnlyGuide(h)}`
+        : `상속인·수유자가 아니어서 배분 대상에서 뺐습니다. ${nonPayerFixGuide(h, heirs)}`}
     </p>
   ));
 
@@ -182,7 +199,7 @@ export function HeirAllocationInput({
     return (
       <div className="space-y-1">
         <p className="text-xs text-amber-700 dark:text-amber-400 italic">
-          상속인·수유자가 1명 이상 입력되어야 협의분할이 가능합니다.
+          {heirsOnly ? "상속인" : "상속인·수유자"}가 1명 이상 입력되어야 협의분할이 가능합니다.
         </p>
         {excludedNotice}
       </div>
@@ -295,7 +312,7 @@ export function HeirAllocationInput({
         })}
       </div>
 
-      {/* 상속인·수유자가 아닌 사람에게 남아 있는 배분 — 칩을 눌러 지운다 */}
+      {/* 배분할 수 없는 사람에게 남아 있는 배분 — 칩을 눌러 지운다 */}
       {strayHeirs.map((h) => (
         <div key={h.id} data-testid={`heir-allocation-stray-${h.id}`}>
           <ToneCard tone="rose">
@@ -309,8 +326,9 @@ export function HeirAllocationInput({
                 ✓ {heirShortLabel(h)} · {formatKRW(allocs.find((a) => a.heirId === h.id)?.amount ?? 0)} — 눌러서 해제
               </button>
               <p>
-                상속인·수유자가 아니어서 배분할 수 없습니다. 해제한 뒤 상속인·수유자에게 배분하세요.{" "}
-                {nonPayerFixGuide(h, heirs)}
+                {heirsOnly
+                  ? `상속인이 아니어서 배분할 수 없습니다. 해제한 뒤 상속인에게 배분하세요.${heirsOnlyGuide(h)}`
+                  : `상속인·수유자가 아니어서 배분할 수 없습니다. 해제한 뒤 상속인·수유자에게 배분하세요. ${nonPayerFixGuide(h, heirs)}`}
               </p>
             </div>
           </ToneCard>

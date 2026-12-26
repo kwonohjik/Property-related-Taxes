@@ -163,13 +163,13 @@ export function runInheritanceDeductionStep(
             else meal += di.amount;
           }
         }
-        funeralAmount = calcFuneralExpenseDeduction(meal, bongan).deduction;
+        funeralAmount = calcFuneralExpenseDeduction(meal, bongan, input.deathDate).deduction;
       } else {
         // legacy/simple fallback — funeralBonganExpense 우선, 없으면 boolean 호환
         const fd =
           input.funeralBonganExpense !== undefined
-            ? calcFuneralExpenseDeduction(input.funeralExpense, input.funeralBonganExpense)
-            : calcFuneralExpenseDeduction(input.funeralExpense, input.funeralIncludesBongan);
+            ? calcFuneralExpenseDeduction(input.funeralExpense, input.funeralBonganExpense, input.deathDate)
+            : calcFuneralExpenseDeduction(input.funeralExpense, input.funeralIncludesBongan, input.deathDate);
         funeralAmount = fd.deduction;
       }
       // 정확 분자: + 장례비 (deductedBeforeAggregation에서 장례비 분 환산)

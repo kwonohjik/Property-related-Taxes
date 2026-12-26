@@ -24,6 +24,7 @@ import { bequestExemptedPayableTotal } from "@/lib/tax-engine/inheritance-corpor
 import { isInheritanceTaxPayer } from "@/lib/tax-engine/inheritance-gift-common";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { culturalContributionDeductionNote } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
+import { culturalCorporateExclusionNote } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { belowTaxBaseMinimumNote } from "@/lib/tax-engine/tax-base-minimum";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -226,6 +227,13 @@ export function buildFilingForm9Data(
   // ㉗ §74 징수유예세액 — 납부세액에서 차감(결정세액 finalTax는 불변, 재결례 940708)
   const b27 = result.culturalHeritageDeferredTax ?? 0;
   const contributionDeducted = result.culturalHeritageDeferralDetail?.contributionDeductedValue;
+  const corporateExcluded = result.culturalHeritageDeferralDetail?.corporateExcludedValue;
+  const culturalNote = [
+    contributionDeducted ? culturalContributionDeductionNote(contributionDeducted) : "",
+    corporateExcluded ? culturalCorporateExclusionNote(corporateExcluded) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   // ㊲ 공제·면제 후 납부할 세액 = ㉕ + ㉖ − ㉗ − ㉘ + ㊱ (finalTax = ㉕ − ㉘).
   //    🔑 0 하한은 ㊱·가산세 가산 **전**에 건다 — 징수유예(산출세액 기준) > 결정세액이어도
   //       면제분 납부세액·가산세는 그대로 납부해야 하므로 하한이 그것을 삼키면 안 된다.
@@ -277,7 +285,7 @@ export function buildFilingForm9Data(
     amtRow("㉖", 0, "left"),
     {
       ...amtRow("㉗", b27, "left"),
-      ...(contributionDeducted ? { note: culturalContributionDeductionNote(contributionDeducted) } : {}),
+      ...(culturalNote ? { note: culturalNote } : {}),
     },
     amtRow("㉘", b28, "left", { forceAmount: true }),
     amtRow("㉙", b29, "left"),

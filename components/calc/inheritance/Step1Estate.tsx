@@ -20,8 +20,8 @@ import {
 import type { FormState, FormSet } from "./shared";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
-import { presumedForProfitAllocationIssues } from "@/lib/calc/inheritance-validate-items";
-import { releaseForProfitPresumedAllocations } from "@/lib/calc/inheritance-validate-items";
+import { presumedNonHeirAllocationIssues } from "@/lib/calc/inheritance-validate-items";
+import { releaseNonHeirPresumedAllocations } from "@/lib/calc/inheritance-validate-items";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { Button } from "@/components/ui/button";
 import { INH } from "@/lib/tax-engine/legal-codes";
@@ -66,9 +66,9 @@ export function Step1({ form, set }: { form: FormState; set: FormSet }) {
     [form.presumedItems, form.deathDate],
   );
 
-  // 옛 이력의 영리법인 배분 — 배분 칸 후보에 영리법인이 없어 여기서 지운다 (⑧·⑫와 같은 술어, N-20)
-  const hasCorporateAllocation =
-    presumedForProfitAllocationIssues({
+  // 상속인 아닌 사람의 배분(옛 이력 등) — 여기서 한 번에 지운다 (⑧·⑫와 같은 술어, N-20 · Q-19)
+  const hasNonHeirAllocation =
+    presumedNonHeirAllocationIssues({
       presumedItems: form.presumedItems,
       heirs: form.heirs,
       deathDate: form.deathDate || undefined,
@@ -152,20 +152,20 @@ export function Step1({ form, set }: { form: FormState; set: FormSet }) {
         />
       </CollapsibleEstateGroup>
 
-      {hasCorporateAllocation && (
-        <div data-testid="presumed-corporate-allocation-notice">
+      {hasNonHeirAllocation && (
+        <div data-testid="presumed-non-heir-allocation-notice">
           <ToneCard tone="rose">
             <p className="text-xs">
-              추정상속재산에 영리법인 배분이 남아 있습니다. 영리법인에는 배분할 수 없습니다. 해제하면 그 항목의 배분을 모두 지우고
-              상속인의 법정상속분으로 나눕니다.
+              추정상속재산에 상속인이 아닌 사람(영리법인·수유자·비영리법인)의 배분이 남아 있습니다. 추정상속재산은 상속인에게만
+              배분할 수 있습니다. 해제하면 그 항목의 배분을 모두 지우고 상속인의 법정상속분으로 나눕니다.
             </p>
             <Button
               type="button"
               variant="outline"
               size="xs"
-              onClick={() => set({ presumedItems: releaseForProfitPresumedAllocations(form.presumedItems, form.heirs) })}
+              onClick={() => set({ presumedItems: releaseNonHeirPresumedAllocations(form.presumedItems, form.heirs) })}
             >
-              영리법인 배분 해제
+              상속인 아닌 배분 해제
             </Button>
           </ToneCard>
         </div>

@@ -16,6 +16,8 @@ import { safeMultiplyThenDivide } from "./tax-utils";
 import {
   disabledTrustLimitAt,
   findExemptionRuleById,
+  isGraveGroupCapEra,
+  isRitualLimitEra,
   type ExemptionRule,
   type ExemptionCategory,
 } from "./exemption-rules";
@@ -88,6 +90,11 @@ function evaluateSingleExemption(
 
   // === 족보·제구: 1천만원 한도 (상증령 §8③3호) — social_norm 일반 분기보다 앞 (R1-3 fallthrough 방지) ===
   if (rule.id === "inh_ritual_items") {
+    if (!isRitualLimitEra(opening?.deathDate)) {
+      exemptAmount = item.claimedAmount;
+      breakdown.push({ label: "족보·제구 비과세 (금액 한도 없음 — 2013.2.14. 이전 상속개시)", amount: exemptAmount, lawRef: EXEMPTION.GRAVE_RITUAL });
+      return { ...base, exemptAmount, taxableOverflow, breakdown, warnings };
+    }
     const limit = rule.limitAmount ?? EXEMPTION.RITUAL_AMOUNT_LIMIT;
     exemptAmount = Math.min(item.claimedAmount, limit);
     taxableOverflow = item.claimedAmount - exemptAmount;
@@ -312,7 +319,8 @@ export function evaluateExemptions(
   // (§53의2는 비과세가 아닌 공제 항목 — GIFT_EXEMPTION_RULES에 없음)
 
   // 금양임야+묘토 합산 2억원 한도 (상증령 §8③ 단서) — cross-item 클램프
-  applyGraveGroupCap(itemResults);
+  //   2001.12.31. 이전 상속개시분에는 이 한도가 없다.
+  if (isGraveGroupCapEra(opening?.deathDate)) applyGraveGroupCap(itemResults);
 
   const totalExemptAmount = itemResults.reduce((s, r) => s + r.exemptAmount, 0);
 

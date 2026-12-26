@@ -7,6 +7,10 @@
  *   - §66·시행령 §63 — 담보재산 평가(평가 상향)와 §14 공제는 별개 (물상보증은 §14 미공제)
  *   - §22·시행령 §19④ — §22 순금융재산 차감 금융채무는 §10①1호 금융회사 채무 한정 (저당만, 임대보증금 제외)
  *
+ *   - §14②2호(비거주자) — 2003.12.31. 이전 시행본은 「유치권ㆍ질권 또는 저당권으로 담보된 채무」뿐이다. 임차권(임대보증금)은
+ *     법률 제7010호로 들어왔고 부칙 제2조 「이 법 시행후 상속이 개시되거나 증여하는 분부터」(2004.1.1.) —
+ *     KoreanLaw MCP 시행본(1997·2003·2004.1.1.) 2026-12-26 실독.
+ *
  * SSOT: 담보채권액 입력은 EstateItem.mortgageAmount/leaseDeposit (재산평가 1곳).
  * 본 헬퍼는 §14 부채로 derive 합산만 — debtItems store에 쓰지 않음 (mirror-pattern).
  */
@@ -46,14 +50,37 @@ export function scaleAllocations(
   return result;
 }
 
+/** 담보채무 파생의 시기·거주 구분 — 엔진·사이드바·화면 미리보기가 같은 값을 넘긴다 */
+export interface CollateralDebtContext {
+  decedentType?: "resident" | "non_resident";
+  deathDate?: string;
+}
+
+/** 임대보증금을 §14 담보채무로 빼지 않는 경우 — 비거주자 · 상속개시일 2003.12.31. 이전 */
+export function isLeaseExcludedFromCollateral(context: CollateralDebtContext | undefined): boolean {
+  return context?.decedentType === "non_resident" && !!context.deathDate && context.deathDate < "2004-01-01";
+}
+
+/** 위 사유로 빼지 않은 임대보증금 합계 (고지용) */
+export function excludedLeaseCollateralTotal(
+  items: EstateItem[] | undefined,
+  context: CollateralDebtContext,
+): number {
+  if (!isLeaseExcludedFromCollateral(context)) return 0;
+  return (items ?? [])
+    .filter((i) => i.deductSecuredClaimAsDebt === true && i.category !== "deposit")
+    .reduce((s, i) => s + (i.leaseDeposit ?? 0), 0);
+}
+
 /**
  * EstateItem[] 중 `deductSecuredClaimAsDebt===true`인 항목의 담보채권액을 §14 부채로 파생.
- * - amount(§14) = mortgageAmount + leaseDeposit (피상속인 채무 전부)
+ * - amount(§14) = mortgageAmount + leaseDeposit (피상속인 채무 전부 — 비거주자 2003.12.31. 이전은 mortgageAmount만)
  * - financialDebtAmount(§22) = securedClaimIsFinancialDebt ? mortgageAmount : 0 (저당만)
  * - heirAllocations = 연결 자산 분배를 amount 비율로 환산 (E-1)
  */
 export function deriveCollateralDebts(
   items: EstateItem[] | undefined,
+  context?: CollateralDebtContext,
 ): DerivedCollateralDebt[] {
   if (!items || items.length === 0) return [];
   const result: DerivedCollateralDebt[] = [];
@@ -64,7 +91,7 @@ export function deriveCollateralDebts(
     // 동일 leaseDeposit이 자산+채무 이중계상되어 과세표준이 소멸하는 유령채무 방어(stale store).
     if (item.category === "deposit") continue;
     const mortgage = item.mortgageAmount ?? 0;
-    const lease = item.leaseDeposit ?? 0;
+    const lease = isLeaseExcludedFromCollateral(context) ? 0 : (item.leaseDeposit ?? 0);
     const amount = mortgage + lease;
     if (amount <= 0) continue; // 0 가드
     result.push({

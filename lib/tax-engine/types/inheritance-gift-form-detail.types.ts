@@ -135,6 +135,8 @@ export interface InheritanceGenerationSkipHeirRow {
   exemptPart?: number;
   /** 분자에 넣은 추정상속재산(상속인만) — 0이면 생략 */
   presumedPart?: number;
+  /** 분자에서 뺀, 그 사람이 맡은 공과금·장례비·채무 (numerator는 뺀 뒤 금액) */
+  burdenPart?: number;
   /** 할증율 0.30 / 0.40 */
   rate: number;
   /** 미성년 여부 (resolveMinorBeneficiary 도출) */
