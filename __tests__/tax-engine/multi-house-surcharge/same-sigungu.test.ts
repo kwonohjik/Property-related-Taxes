@@ -209,7 +209,10 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
     const r = determineMultiHouseSurcharge(makeInput([makeHouse("h1", { regionCode: CAPITAL_OTHER }), selling, prior], { sellingHouseId: "h2", transferDate: new Date("2026-06-01") }), defaultRules, mockRegulatedHistory, suspensionNone, true);
     expect(r.effectiveHouseCount).toBe(3);
     expect(r.exclusionReasons.map((e) => e.type)).not.toContain("population_decline_second_home");
-    expect(r.warnings.filter((w) => w.includes("주택 h2:") && w.includes("주소가 없어 확인하지 못했습니다"))).toHaveLength(1);
+    // SR1225-44 (A3-V8) — 후보가 양도 주택이면 「주택 h2」가 아니라 「양도 주택」으로, 코드가 없는 비교 주택(h3)을 밝힌다
+    const noAddr = r.warnings.filter((w) => w.startsWith("양도 주택:") && w.includes("주소가 없어 확인하지 못했습니다"));
+    expect(noAddr).toHaveLength(1);
+    expect(noAddr[0]).toContain("소재지 법정동 코드가 없는 주택: 주택 h3)");
   });
 
   it("C6: 가액 한도 초과 → 산입 (시군구 무관, 기존 동작)", () => {

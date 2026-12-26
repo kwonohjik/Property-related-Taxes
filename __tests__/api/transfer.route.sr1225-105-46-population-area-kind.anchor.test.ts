@@ -79,6 +79,8 @@ describe("SR1225-46 코드 없이 유형을 모르면 불성립 + 확인 필요"
     const r = await calc(T12, codeless());
     expect([r.effectiveHouseCount, r.totalTax, counted(r)]).toEqual([3, 512_886_000, true]);
     expect(r.notices.filter((n) => TYPE_UNKNOWN.test(n))).toHaveLength(1);
+    // SR1225-44 (A3-V8) — 법정동 코드가 필요함이 드러나게: 주소 글자가 아니라 주소 검색으로 고른다
+    expect(r.notices.find((n) => TYPE_UNKNOWN.test(n))).toContain("주소 검색으로 소재지를 고르거나 지역 유형을 고르세요");
     const m = await menu(T12, codeless());
     expect([m.effectiveHouseCount, counted(m)]).toEqual([3, true]);
     expect(m.notices.join("\n")).toMatch(TYPE_UNKNOWN);

@@ -69,6 +69,8 @@ describe("SR1225-137 비교할 주소가 없으면 불성립 + 확인 필요", (
     const r = await calc([codeless(), old({ regionCode: SAMCHEOK })]);
     expect([r.effectiveHouseCount, r.totalTax, cExcluded(r)]).toEqual([3, THREE, false]);
     expect(noticeCount(r, NO_ADDRESS)).toBe(1);
+    // SR1225-44 (A3-V8) — 코드가 없는 쪽은 후보 자신이다
+    expect(r.notices.find((n) => NO_ADDRESS.test(n))).toContain("소재지 법정동 코드가 없는 주택: 주택 c)");
     expect(r.notices.join("\n")).not.toMatch(OLD_UNVERIFIED);
   });
 
@@ -118,6 +120,8 @@ describe("SR1225-137 비교할 주소가 없으면 불성립 + 확인 필요", (
     const r = await calc([secondHome("c", GOSEONG)], [presaleRight("a")]);
     expect([r.effectiveHouseCount, r.totalTax, cExcluded(r)]).toEqual([3, THREE, false]);
     expect(noticeCount(r, NO_ADDRESS)).toBe(1);
+    // SR1225-44 (A3-V8) — 코드가 없는 쪽은 분양권 a다
+    expect(r.notices.find((n) => NO_ADDRESS.test(n))).toContain("소재지 법정동 코드가 없는 주택: 분양권 a)");
   });
 
   it("AD-9 양도 주택 주소 없음(판정 메뉴) — 기본값 지역 구분으로 다름을 확정하지 않는다 · 산입 + 확인 필요", async () => {
@@ -129,8 +133,17 @@ describe("SR1225-137 비교할 주소가 없으면 불성립 + 확인 필요", (
     expect(menuSelling(m)).toMatchObject({ regionAssumed: true });
     // 계산기도 ⑧을 지나는 「입력한 주소 그대로 사용」(소재지 글자만 · 법정동 코드 없음)이면 같은 판정이다
     const typed = await runCalc(calcForm({ ...T, asset: { ...T.asset, regionCode: "" }, houses: [secondHome("c", SAMCHEOK)] }));
-    expect([typed.effectiveHouseCount, cExcluded(typed)]).toEqual([2, false]);
+    // SR1225-44 (A3-V8) — 세액까지 고정한다. c가 산입돼 2주택이지만 일시적 2주택(§167의10①15호 — c가 2026-03-01 신규 취득)으로
+    //   중과가 배제돼 1주택일 때(AD-7)와 같은 204,355,800이다(관측: 중과 배제 사유 temporary_two_house).
+    expect([typed.effectiveHouseCount, cExcluded(typed), typed.totalTax]).toEqual([2, false, 204_355_800]);
     expect(noticeCount(typed, NO_ADDRESS)).toBe(1);
+    // SR1225-44 (A3-V8) — 고지는 법정동 코드가 없는 주택(양도 주택)을 밝히고, 주소 검색으로 소재지를 골라야 다시 판정됨을 알린다
+    for (const r of [m, typed]) {
+      const n = r.notices.find((x) => NO_ADDRESS.test(x))!;
+      expect(n).toContain("소재지 법정동 코드가 없는 주택: 양도 주택");
+      expect(n).toContain("주소 검색으로 소재지를 고르면 다시 판정합니다");
+      expect(n).not.toContain("selling");
+    }
     // 대조: 양도 주택 주소(강남)가 있으면 코드로 다른 시·군·구가 확정된다
     const withAddr = await runMenu(menuForm({ ...T, houses: [secondHome("c", SAMCHEOK)] }));
     expect([withAddr.effectiveHouseCount, cExcluded(withAddr)]).toEqual([1, true]);

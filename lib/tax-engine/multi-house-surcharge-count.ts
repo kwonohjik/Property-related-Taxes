@@ -571,6 +571,8 @@ export function countEffectiveHouses(
   transferDate: Date,
   presaleRights: PresaleRight[],
   rules: HouseCountExclusionRules,
+  /** SR1225-44 (A3-V8) — 세컨드홈 경고에서 양도 주택을 「양도 주택」으로 적는다. 판정에는 쓰지 않는다. */
+  sellingHouseId?: string,
 ): { count: number; excluded: ExcludedHouse[]; warnings: string[] } {
   const excluded: ExcludedHouse[] = [];
   const warnings: string[] = [];
@@ -652,7 +654,7 @@ export function countEffectiveHouses(
     }
 
     // 배제 7: ⑭ 인구감소지역/관심지역 세컨드홈 특례 (소령 §167의3①12 다·라목)
-    const secondHome = resolvePopulationDeclineSecondHome(house, houses, presaleRights, transferDate);
+    const secondHome = resolvePopulationDeclineSecondHome(house, houses, presaleRights, transferDate, sellingHouseId);
     if (secondHome) {
       warnings.push(...secondHome.warnings);
       if (secondHome.qualifies) {

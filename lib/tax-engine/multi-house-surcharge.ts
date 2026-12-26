@@ -274,6 +274,7 @@ function computeMultiHouseSurcharge(
     input.transferDate,
     input.presaleRights,
     houseCountRules,
+    input.sellingHouseId, // SR1225-44 (A3-V8) — 경고 문구의 「양도 주택」 표기
   );
   let effectiveHouseCount = step1Count.count;
   const step1Excluded = step1Count.excluded;
