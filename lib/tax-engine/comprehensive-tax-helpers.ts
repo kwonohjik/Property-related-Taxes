@@ -116,11 +116,16 @@ export function fullYearsUTC(from: Date, to: Date): number {
 export function getSeniorRate(
   birthDate: Date,
   assessmentDate: Date,
+  rates: { at60: number; at65: number; at70: number } = {
+    at60: COMPREHENSIVE_CONST.SENIOR_RATE_60,
+    at65: COMPREHENSIVE_CONST.SENIOR_RATE_65,
+    at70: COMPREHENSIVE_CONST.SENIOR_RATE_70,
+  },
 ): number {
   const age = fullYearsUTC(birthDate, assessmentDate);
-  if (age >= COMPREHENSIVE_CONST.SENIOR_AGE_70) return COMPREHENSIVE_CONST.SENIOR_RATE_70;
-  if (age >= COMPREHENSIVE_CONST.SENIOR_AGE_65) return COMPREHENSIVE_CONST.SENIOR_RATE_65;
-  if (age >= COMPREHENSIVE_CONST.SENIOR_AGE_MIN) return COMPREHENSIVE_CONST.SENIOR_RATE_60;
+  if (age >= COMPREHENSIVE_CONST.SENIOR_AGE_70) return rates.at70;
+  if (age >= COMPREHENSIVE_CONST.SENIOR_AGE_65) return rates.at65;
+  if (age >= COMPREHENSIVE_CONST.SENIOR_AGE_MIN) return rates.at60;
   return 0;
 }
 
