@@ -192,8 +192,9 @@ export function resolvePopulationDeclineSecondHome(
  * - `prior`: 취득 전부터 보유한 같은 시·군·구 주택(권리)이 있다 → 불성립
  * - `same_day`: 같은 날 취득한 같은 시·군·구 주택이 있다 → 불성립 + 확인 필요(SR1225-98 · 결정 Q-44 (가) — 「취득 전」에 같은 날이 드는지 정한 해석 미확인)
  * - `no_address`: 취득 전 보유 주택(권리)과 같은 시·군·구인지 주소가 없어 모른다 → 불성립 + 확인 필요(SR1225-137 · 결정 Q-53 (가))
+ * - `right_date_unknown`: 후보보다 늦게 취득한 같은(또는 모르는) 시·군·구 주택이 권리로 취득했는지 · 권리 취득일을 모른다 → 특례 유지 + 확인 필요(SR1225-44 · 결정 Q-24 (가))
  */
-type PriorHolding = "prior" | "same_day" | "no_address" | "none";
+type PriorHolding = "prior" | "same_day" | "no_address" | "right_date_unknown" | "none";
 
 interface SigunguRow {
   regionCode?: string;
@@ -226,16 +227,26 @@ function designatedSecondHomeArea(regionCode: string, asOf: Date): boolean {
 function priorHoldingInSameSigungu(house: HouseInfo, houses: readonly HouseInfo[], presaleRights: readonly PresaleRight[]): PriorHolding {
   const candidateAcq = house.acquisitionDate.getTime();
   const found = new Set<PriorHolding>();
-  const compare = (start: number, other: SigunguRow) => {
-    if (start > candidateAcq) return;
+  const compare = (start: number, other: SigunguRow, rightDateUnknown = false) => {
     const relation = sameSigunguRelation(house, other);
+    if (relation === "different") return;
+    if (start > candidateAcq) {
+      if (rightDateUnknown) found.add("right_date_unknown");
+      return;
+    }
     if (relation === "unknown") found.add("no_address");
-    else if (relation === "same") found.add(start < candidateAcq ? "prior" : "same_day");
+    else found.add(start < candidateAcq ? "prior" : "same_day");
   };
-  for (const other of houses) if (other.id !== house.id) compare(other.acquisitionDate.getTime(), other);
+  // SR1225-44 — 괄호 「…조합원 입주권 또는 분양권을 보유한 경우에는 해당 … 통해 공급하는 주택」: 권리로 취득한 주택은 권리 취득일부터,
+  // 기존주택의 연장인 행(원조합원 기존주택·자가 재건축)은 종전 주택 취득일부터 보유한 것으로 본다. 가장 이른 날이 비교 기준이다.
+  for (const other of houses) {
+    if (other.id === house.id) continue;
+    const starts = [other.acquisitionDate, other.predecessorHouseAcquisitionDate, other.supplyingRightAcquisitionDate].filter((d): d is Date => d instanceof Date);
+    compare(Math.min(...starts.map((d) => d.getTime())), other, other.acquiredViaRightUnconfirmed === true);
+  }
   // 괄호: 취득 전에 보유한 입주권·분양권을 통해 공급하는 주택도 비교 대상 — 권리 소재지(공급주택 시·군·구)로 본다. 주택 수 산입 여부와 무관(보유 사실 기준).
   for (const right of presaleRights) compare(right.acquisitionDate.getTime(), right);
-  return (["prior", "same_day", "no_address"] as const).find((k) => found.has(k)) ?? "none";
+  return (["prior", "same_day", "no_address", "right_date_unknown"] as const).find((k) => found.has(k)) ?? "none";
 }
 
 function priorHoldingWarning(house: Pick<HouseInfo, "id">, prior: Exclude<PriorHolding, "none">): string {
@@ -243,6 +254,10 @@ function priorHoldingWarning(house: Pick<HouseInfo, "id">, prior: Exclude<PriorH
   if (prior === "same_day") {
     // SR1225-98 — 「취득 전」 문언에 같은 날이 드는지 정한 해석을 찾지 못했다(결정 Q-44 (가): 불성립 유지 · 문구만 확인 필요로)
     return `주택 ${house.id}: 같은 날 취득한 같은 시·군·구 주택이 있습니다. 취득 전부터 보유했는지 확인이 필요합니다 — 특례를 적용하지 않고 주택 수에 넣었습니다(같은 날 취득이 「취득 전」 보유에 드는지 정한 해석은 찾지 못했습니다 · ${basis}).`;
+  }
+  if (prior === "right_date_unknown") {
+    // SR1225-44 — 결정 Q-24 (가): 특례는 유지하고 확인 필요만
+    return `주택 ${house.id}: 다른 보유 주택을 조합원입주권·분양권으로 취득했다면 권리 취득일이 비교 기준입니다. 권리 취득일을 확인하세요 — 같은 시·군·구 주택을 이 주택 취득 전부터 권리로 보유했다면 특례가 적용되지 않습니다(${basis}).`;
   }
   if (prior === "no_address") {
     // SR1225-137

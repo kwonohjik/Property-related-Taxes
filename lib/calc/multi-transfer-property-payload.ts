@@ -52,6 +52,7 @@ import { marriageMergeFact } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { buildHouseholdSpecialPayload, buildLateFilingPayload, buildParentalCareMergeFact } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { buildNonBusinessLandRaw } from "@/lib/calc/non-business-land-request";
 import { buildHousesPayload } from "@/lib/calc/transfer-tax-api-houses";
+import { rosterOriginQuestionOpen } from "@/lib/calc/roster-origin-question";
 import { cardRentalSurchargeHouseCount } from "@/lib/calc/card-rental-house-count";
 import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
 import { buildReplacementHousePayload } from "@/lib/calc/transfer-tax-api-helpers";
@@ -174,6 +175,8 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
   const housesPayload = primary
     ? buildHousesPayload(primary, form.houses ?? [], form.presaleRights?.length ?? 0, form.sellingHouseExclusion, form.transferDate, {
         cardRentalHouses: cardRentalSurchargeHouseCount(form), // SR1225-10 — 단건 ④와 같은 leaf
+        // SR1225-44 — ⑤ 경위 질문이 열린 행의 원조합원 · 권리 취득 사실. 단건 ④(`transfer-tax-api-household.ts`)와 같은 술어 — 넘기지 않으면 다건에만 빠진다
+        originQuestionOpen: (h) => rosterOriginQuestionOpen(form, h, false),
       })
     : undefined;
 

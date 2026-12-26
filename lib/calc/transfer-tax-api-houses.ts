@@ -358,6 +358,32 @@ function originalMemberRowFacts(h: HouseEntry): { originalMemberHouseAcquisition
 }
 
 /**
+ * ④⑬ SR1225-44 (결정 Q-24 (가)) — 12호 다목 2) · 라목 2) 괄호(권리를 통해 공급하는 주택)의 비교 기준. ⑤ 경위 질문이 열린 행만 싣는다.
+ * - 분양권 · 승계 입주권: 권리 취득일이 행 취득일 이전이면 그 날, 아니면(없거나 늦으면) 「모름」
+ * - 상가·토지 출자 원조합원: 관리처분계획 인가일을 권리 취득일로 싣되 「모름」도 함께 — 인가일을 권리 보유 시작으로 본 직접 해석을
+ *   확인하지 못해, 인가일이 후보 취득일보다 늦으면 특례 유지 + 확인 필요로 둔다. 인가일이 없으면 「모름」
+ * - 주택 출자 원조합원 · 자가 재건축: 종전 주택 취득일(`predecessorHouseAcquisitionDate`)을 이미 싣는다 — 비어 있을 때만 「모름」
+ * - 경위 「모름」 · 미답: 「모름」 / 일반 취득: 없음
+ */
+function supplyingRightRowFacts(h: HouseEntry): { supplyingRightAcquisitionDate?: string; acquiredViaRightUnconfirmed?: true } {
+  const date = h.rightAcquisitionDate;
+  switch (h.acquisitionOrigin) {
+    case "general":
+      return {};
+    case "presale":
+    case "successor_right":
+      return date && date <= h.acquisitionDate ? { supplyingRightAcquisitionDate: date } : { acquiredViaRightUnconfirmed: true };
+    case "original_member_non_house":
+      return date ? { supplyingRightAcquisitionDate: date, acquiredViaRightUnconfirmed: true } : { acquiredViaRightUnconfirmed: true };
+    case "original_member_house":
+    case "self_rebuild":
+      return date ? {} : { acquiredViaRightUnconfirmed: true };
+    default:
+      return { acquiredViaRightUnconfirmed: true };
+  }
+}
+
+/**
  * ④⑬ 명부(「다른 보유 주택」) 행 → Zod `houseSchema` 배열. 취득일 입력분만 싣는다.
  *
  * 🔑 단건(`buildHousesPayload`)과 다건(`multi-transfer-tax-api.ts` `buildPropertyPayload`)이
@@ -396,7 +422,8 @@ export function buildOtherHousesPayload(
         effectiveNewHouseAcquisitionDate(h) !== h.acquisitionDate ? effectiveNewHouseAcquisitionDate(h) : undefined,
       // ④⑬ MHS2612-MS-16 — 12의2·12호 괄호(원조합원은 기존건물 취득일부터 기산). ⑤ 경위 질문이 열린 행만 싣는다(3중) — 위 `predecessor…`와 달리
       //   표 ⑤의 중과 결론을 바꾸므로 질문이 닫힌 뒤 남은 값은 싣지 않는다. 중과 전용 사실이라 1주택 본문(`omitSurchargeOnlyRowFacts`)에도 싣지 않는다.
-      ...(!options?.omitSurchargeOnlyRowFacts && options?.originQuestionOpen?.(h) ? originalMemberRowFacts(h) : {}),
+      //   SR1225-44 — 같은 게이트로 12호 다·라목 2) 괄호의 권리 취득일 · 「모름」 표지를 함께 싣는다.
+      ...(!options?.omitSurchargeOnlyRowFacts && options?.originQuestionOpen?.(h) ? { ...originalMemberRowFacts(h), ...supplyingRightRowFacts(h) } : {}),
       officialPrice: parseInt(h.officialPrice) || 0,
       isInherited: h.isInherited,
       isLongTermRental: h.isLongTermRental,
