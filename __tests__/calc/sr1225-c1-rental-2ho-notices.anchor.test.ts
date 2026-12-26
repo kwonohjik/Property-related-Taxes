@@ -19,7 +19,7 @@ vi.mock("@/lib/api/rate-limit", () => ({
   shouldBypassRateLimit: vi.fn().mockReturnValue(true),
 }));
 import {
-  EX, M2, M3, TD, cardForm, form, g2, gen, hasWarning, own, reg, rental, ltr, run, tax, two, warnings, type J,
+  EX, M2, M3, TD, cardForm, detail, form, g2, gen, hasWarning, own, reg, rental, ltr, run, tax, two, warnings, type J,
 } from "./_helpers/sr1225-c1-rental-forms";
 
 const go = async (houses: J[], td = TD, top: J = {}, asset: J = {}) => {
@@ -179,6 +179,22 @@ describe("⑳ 카드 행 — SR1225-01 · SR1225-14 · SR1225-18 · SR1225-21", 
   });
   it("C1-14c ⑳ 카드 등록 2027-01-01 · 거주 0 → 3주택 중과", async () => {
     expect(tax(await cardRun(TD, { ...reg("2027-01-01"), rentalMonths: "0" }, "0"))).toBe(M3);
+  });
+  // 같은 세대 증여 승계 호는 행에 증여자 등록일이 실린다 — 본인 등록일은 rowFor가 카드 원본에서 따로 본다.
+  const gift: J = {
+    rentalSuccession: "household_gift", decedentRentalMonths: "100",
+    donorBusinessRegistrationDate: "2015-01-01", donorRentalRegistrationDate: "2015-01-01", donorRentalRegisteredDate: "2015-01-01",
+  };
+  it("C1-14d ⑳ 카드 증여 승계 · 본인 등록 2027-01-01 · 거주 0 → 3주택 중과", async () => {
+    const o = await cardRun(TD, { ...reg("2027-01-01"), rentalMonths: "0", ...gift }, "0");
+    expect(o.issues).toEqual([]);
+    expect(tax(o)).toBe(M3);
+  });
+  it("C1-14d 짝: 증여 승계 · 본인 등록 양도일 당일 2026-12-01 → 배제(10호)", async () => {
+    const o = await cardRun(TD, { ...reg("2026-12-01"), rentalMonths: "0", ...gift }, "0");
+    expect(o.issues).toEqual([]);
+    expect(tax(o)).toBe(369_570_000);
+    expect(detail(o).exclusionReasons?.map((r: J) => r.type)).toEqual(["only_one_remaining"]);
   });
   it("C1-18c ⑳ 카드 장기일반 비아파트 자동말소 · 거주 0 · 2026-05-20 → 3주택 중과", async () => {
     const o = await cardRun("2026-05-20", {
