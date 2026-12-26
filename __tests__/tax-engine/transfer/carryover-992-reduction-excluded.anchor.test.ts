@@ -2,7 +2,7 @@
  * anchor — 이월과세 증여로 받은 주택에는 §99의2를 적용하지 않는다(사용자 결정 2026-12-26 — 「최초로 매매계약」 요건, 서울고법 2018누71351).
  *
  * 종전에는 감면이 적용돼 이 파일이 「5년 이내」 판정의 날짜와 초과 토지 제외를 고정했다.
- * 배율 초과 토지 분리는 여기서 단언하지 않는다 — 두 파트 모두 이월과세가 배제되면 분리되지 않는 별건(`transfer-tax-split-carryover.ts` `isSeparateAcquisition` 재파생)이 있다.
+ * 감면이 걷혀도 배율 초과 토지는 계속 분리한다.
  */
 import { describe, it, expect } from "vitest";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
@@ -39,6 +39,7 @@ const run = (transferDate: string): Any =>
 describe("이월과세 × §99의2 — 감면 배제", () => {
   it.each(["2016-06-01", "2018-02-01"])("%s 양도: 감면 0 + 고지", (transferDate) => {
     const r = run(transferDate);
+    expect(r.splitDetail.nonBusinessLandPart.gain).toBe(315_000_000);
     expect(r.unsold992Detail).toBeUndefined();
     expect(r.reductionAmount).toBe(0);
     expect(r.warnings?.some((w: string) => w.includes("§99의2") && w.includes("이월과세"))).toBe(true);

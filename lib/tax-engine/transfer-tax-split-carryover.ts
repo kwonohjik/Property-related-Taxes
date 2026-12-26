@@ -157,6 +157,7 @@ function buildScenarioInput(
     landHoldingResidenceSkip: true,
     // P6 — 해결자 전용 내부 입력도 비운다(외부에서 들어온 값이 B 시나리오로 새지 않게). A 환산 파트일 때만 아래에서 다시 세운다.
     splitCarryoverBasis: undefined,
+    splitPartValuesGiven: true,
     // §99의4·§98의9 「그 주택 취득 전에 보유하던」 판정은 수증자 본인 취득일이다 — 건물 A 치환이 취득순서를 앞당기지 않게 원 취득일을 고정한다.
     houseCountExclusionAcquisitionDate: raw.houseCountExclusionAcquisitionDate ?? raw.acquisitionDate,
     // 아래에서 취득일을 증여자 취득일로 바꿔도 조특법 §77의2·§77의3의 취득 시기는 실제 취득일로 판정한다.
