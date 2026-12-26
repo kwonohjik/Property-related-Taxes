@@ -419,6 +419,11 @@ interface PartShare {
 
 const pct = (r: number) => `${Math.round(r * 100)}%`;
 
+const isHouseSurchargeRate = (t: ReturnType<typeof calcTax>): boolean =>
+  t.rateClause
+    ? t.rateClause === "104-7-1" || t.rateClause === "104-7-3"
+    : t.surchargeType === "multi_house_2" || t.surchargeType === "multi_house_3plus";
+
 /**
  * STEP 7 「산출세액」 계산 단계 조립 — 파트별 세율 경로에서는 `shortTermNote`가 파트별 내역을 싣는다.
  * (transfer-tax.ts 800줄 정책 — 산식 조립만 이관, 문자열·법령근거는 종전 그대로)
@@ -429,9 +434,12 @@ export function buildCalculatedTaxStep(
 ): CalculationStep {
   return {
     label: "산출세액",
-    formula: `과세표준 ${taxBase.toLocaleString("ko-KR")} × 세율 ${pct(taxResult.appliedRate)}${taxResult.surchargeRate ? ` (+중과 ${pct(taxResult.surchargeRate)})` : ""}${taxResult.progressiveDeduction ? ` - 누진공제 ${taxResult.progressiveDeduction.toLocaleString("ko-KR")}` : ""}${taxResult.shortTermNote ? ` (${taxResult.shortTermNote})` : ""}`,
+    // SR1225-135 — 가산율은 기본세율에 더하는 값이라 「%p」로 적는다(다건 화면과 같은 표기)
+    formula: `과세표준 ${taxBase.toLocaleString("ko-KR")} × 세율 ${pct(taxResult.appliedRate)}${taxResult.surchargeRate ? ` (중과 ${pct(taxResult.surchargeRate)}p 포함)` : ""}${taxResult.progressiveDeduction ? ` - 누진공제 ${taxResult.progressiveDeduction.toLocaleString("ko-KR")}` : ""}${taxResult.shortTermNote ? ` (${taxResult.shortTermNote})` : ""}`,
     amount: taxResult.calculatedTax,
-    legalBasis: taxResult.surchargeRate ? TRANSFER.SURCHARGE : TRANSFER.TAX_RATE,
+    // SR1225-132 — 가산율 유무가 아니라 세율 호로 고른다: 비사업용 토지(104-1-8)는 §104①, 다주택 중과(104-7-x)만 §104⑦.
+    //   파트별 세율 경로는 rateClause가 없어 중과가 붙은 파트의 종류(surchargeType)로 고른다.
+    legalBasis: isHouseSurchargeRate(taxResult) ? TRANSFER.SURCHARGE : TRANSFER.TAX_RATE,
   };
 }
 

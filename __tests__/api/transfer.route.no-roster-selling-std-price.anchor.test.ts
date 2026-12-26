@@ -160,7 +160,7 @@ describe("SP-6 카드만 적은 세대 — 양도 주택의 양도 당시 기준
     const s = await single(form(""));
     expect("sellingHouseStdPriceAtTransfer" in s.body).toBe(false);
     expect(s.totalTax).toBe(SURCHARGED);
-    expect(s.surchargeWarnings.join("\n")).toMatch(/양도 주택의 양도 당시 기준시가가 입력되지 않아 지방 저가주택/);
+    expect(s.surchargeWarnings.join("\n")).toMatch(/양도 주택의 양도 당시 기준시가가 입력되지 않아 가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택/ /* SR1225-133 */);
   });
   it("[N-4] 행 없이 보낸 본문 — 전용 키로 판정한다(4억 중과 · 2억 1호) · 단건 = 다건 (SR1225-10)", async () => {
     for (const [std, total] of [["400000000", SURCHARGED], ["200000000", LOW_PRICE]] as const) {

@@ -13,8 +13,10 @@ import type { ExcludedHouse, ExclusionReason } from "@/lib/tax-engine/multi-hous
 import { marriageSubtractionStatusSentences } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
 import type { MarriageSubtractionStatus, MultiHouseSurchargeResult } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer";
 import { CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import { CrisisOriginBarLine } from "@/components/calc/results/surcharge/CrisisOriginBarLine";
+import { countExclusionHouseRef, type HouseRefRow } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 
 interface MultiHouseSurchargeDetail {
   effectiveHouseCount: number;
@@ -40,6 +42,16 @@ interface Props {
   detail: MultiHouseSurchargeDetail;
   /** MHS2612-C37 (D-11) — 엔진이 실제로 장기보유특별공제를 배제했을 때(`lthdExclusionReason === "multi_house_surcharge"`)만 true. 없으면 장특 배제 문장을 그리지 않는다. */
   lthdExcludedBySurcharge?: boolean;
+  /** SR1225-113 — 결과 화면이 가진 명부(폼의 다른 보유 주택). 「산정 제외 주택」을 「보유 주택 N」으로 적는 데만 쓴다. */
+  houses?: readonly HouseRefRow[];
+}
+
+/** SR1225-113 — 산정 제외 주택 이름. 내부 행 id는 화면에 내보내지 않는다. */
+function excludedHouseName(houseId: string, houses: readonly HouseRefRow[] | undefined, cardRentalHouseIds: readonly string[] | undefined): string {
+  if (houseId === "selling") return "양도 주택";
+  // 장기임대주택 카드 호는 명부에 없고 id 자체가 「임대주택 N호」다(rental-card-surcharge-rows.ts)
+  if (cardRentalHouseIds?.includes(houseId)) return `장기임대주택 카드 ${houseId}`;
+  return countExclusionHouseRef(houses, houseId) ?? "보유 주택";
 }
 
 // 제외 사유 레이블 매핑
@@ -77,7 +89,7 @@ export const EXCLUSION_REASON_LABEL = {
   tax_incentive_rental: "조특법 감면 임대주택",
   small_new_house: "소형 신축·미분양 중과배제",
   population_decline_second_home: "인구감소지역 세컨드홈 양도 — 중과배제",
-  low_price_local_house: "지방 3억 이하 주택 양도 — 중과배제",
+  low_price_local_house: "가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택 양도 — 중과배제", // SR1225-133 — 수도권 읍·면도 1호다
   unavoidable_reason_two_house: "2주택 부득이한 사유 (취학·근무·질병)",
   unavoidable_outside_capital: "수도권 밖 부득이한 사유 주택 (§155⑧)",
   low_price_two_house: "2주택 기준시가 1억 이하 소형",
@@ -95,7 +107,7 @@ export const EXCLUSION_REASON_LABEL = {
   long_holding_10y_until_2020_06_30: "보유 10년 이상 주택 2020.6.30.까지 양도",
 } satisfies Record<ExclusionReason["type"], string>;
 
-export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge }: Props) {
+export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge, houses }: Props) {
   const surchargeTypeLabel =
     detail.effectiveHouseCount >= 3
       ? "3주택+"
@@ -168,7 +180,7 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge 
               <div key={h.houseId} className="flex items-start gap-2">
                 <span className="mt-0.5 shrink-0 text-muted-foreground">–</span>
                 <div>
-                  <span className="text-xs text-muted-foreground">주택 {h.houseId.replace("selling", "양도 주택")} </span>
+                  <span data-testid="surcharge-excluded-house-name" className="text-xs text-muted-foreground">{excludedHouseName(h.houseId, houses, detail.cardRentalHouseIds)} </span>
                   <span className="inline-block text-caption bg-muted/60 rounded px-1.5 py-0.5 font-medium">
                     {EXCLUDED_REASON_LABEL[h.reason] ?? h.reason}
                   </span>
@@ -242,7 +254,7 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge 
       {/* 조정대상지역 표시 */}
       <div className="px-4 py-2 bg-muted/20 text-xs text-muted-foreground">
         양도일 기준 조정대상지역: {detail.isRegulatedAtTransfer ? "해당" : "미해당"}
-        {" — "}소득세법 §104 ②
+        {" — "}{MULTI_HOUSE.SURCHARGE_RATE}{/* SR1225-114 — §104 ②는 보유기간 규정. 조정대상지역 소재는 §104 ⑦ 각 호의 요건 */}
       </div>
     </div>
   );

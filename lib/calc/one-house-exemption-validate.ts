@@ -81,7 +81,7 @@ import { validateStep3 } from "./one-house-exemption-validate-step3";
 
 /** MHS2612-MS-45 — 중과 메뉴 ② 이중 계상 경고에 덧붙이는 문장(시나리오 A, 또는 1세대 OFF의 시나리오 B). 문구 anchor: `surcharge-validate-card-duplicate.anchor.test.ts` */
 const SURCHARGE_CARD_RENTAL_COUNT_NOTE =
-  " 다주택 중과 판정은 카드의 임대주택도 판정 대상 주택에 넣습니다(수도권 밖 저가 주택처럼 주택 수에서 빠지는 호는 제외) — 명부에 「장기임대 등록주택」으로 표시한 행이 하나라도 있으면 " +
+  " 다주택 중과 판정은 카드의 임대주택도 판정 대상 주택에 넣습니다(가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택처럼 주택 수에서 빠지는 호는 제외) — 명부에 「장기임대 등록주택」으로 표시한 행이 하나라도 있으면 " +
   "카드 대신 표시한 행만 셉니다(카드의 나머지 임대주택은 더하지 않습니다).";
 
 export type { OneHouseJudgmentValidationError } from "./one-house-exemption-validate-shared";

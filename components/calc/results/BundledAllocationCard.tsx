@@ -206,6 +206,7 @@ import { sumAssetGains } from "./transfer/exempt-gross-gain";
 import { sumFilingStageGains } from "./transfer/DetailedStatementRhPartialFormulas";
 import { aggregateNontaxableIncomeLabel } from "./transfer/DetailedStatementRhPartialFormulas";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { surchargeDecisionPdfLines } from "@/lib/pdf/surcharge-decision-pdf-lines";
 
 
 // ─── 메인 컴포넌트 ────────────────────────────────────────────
@@ -289,11 +290,15 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
             aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },
           }),
           // 신고서 칸 주석 — PDF 「계산 상세 주석」 섹션(신고서 양식에는 항목명·금액만 · 2026-12-18)
-          filingNoteLines: buildFilingNotePdfLines({
-            result: aggregateToFilingResult(aggregated),
-            formData,
-            aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },
-          }),
+          filingNoteLines: [
+            ...buildFilingNotePdfLines({
+              result: aggregateToFilingResult(aggregated),
+              formData,
+              aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },
+            }),
+            // SR1225-130 — 자산별 다주택 중과 판정 근거(자산 라벨을 붙인다)
+            ...aggregated.properties.flatMap((p) => surchargeDecisionPdfLines(p, formData.transferDate).map((l) => `[${p.propertyLabel}] ${l}`)),
+          ],
           // ③ 세율구분 코드 등 — 화면 신고서 표(집계 열)와 같은 행(Q-27)
           filingCodeRows: buildFilingCodePdfRows({
             result: aggregateToFilingResult(aggregated),

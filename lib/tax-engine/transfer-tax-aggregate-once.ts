@@ -283,6 +283,7 @@ export function computeAggregateOnce(
     calculatedTax: calculatedTaxBeforeReduction,
     comparedTaxApplied: comparedBeforeReduction,
     assetPartTax,
+    assetRecomputedNote,
     clause8TaxBase,
     clause8Tax,
     clause1BucketTaxBase,
@@ -675,6 +676,7 @@ export function computeAggregateOnce(
       nblSurchargeExcludedBy: r.result.nblSurchargeExcludedBy,
       progressiveDeduction: r.result.progressiveDeduction,
       surchargeRate: r.result.surchargeRate,
+      ...(assetRecomputedNote[idx] ? { recomputedSurchargeRate: assetRecomputedNote[idx].surchargeRate } : {}),
       refCalculatedTax,
       refCalculatedTaxNote: partAssetTax?.note,
       displayAcquisitionMode: r.item.displayAcquisitionMode,
@@ -706,8 +708,8 @@ export function computeAggregateOnce(
         : {}),
       ...(!r.result.isExempt && r.result.localIncomePenalty ? { localIncomePenalty: r.result.localIncomePenalty } : {}),
       steps: r.result.steps,
-      // 파트가 있는 자산의 문구는 1패스 단건 값이 아니라 통산·기본공제를 반영한 재계산 값이다.
-      shortTermNote: partAssetTax ? partAssetTax.note : r.result.shortTermNote,
+      // 파트가 있는 자산의 문구는 1패스 단건 값이 아니라 통산·기본공제를 반영한 재계산 값이다. 재계산 승자 호가 단건과 갈린 자산도 그렇다(SR1225-131).
+      shortTermNote: partAssetTax ? partAssetTax.note : assetRecomputedNote[idx] ? assetRecomputedNote[idx].note : r.result.shortTermNote,
     };
   });
 

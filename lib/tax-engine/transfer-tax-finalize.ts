@@ -580,10 +580,12 @@ export function buildTransferResultDetails(ctx: {
   | "surchargeSuspensionBasis"
   | "surchargeSuspensionDeadline"
   | "surchargeSuspensionClause"
+  | "surchargeJudgmentShown"
 > {
   const surcharge = showsSurchargeJudgment(ctx.asset) ? ctx.multiHouseSurchargeResult : undefined;
   return {
     multiHouseSurchargeDetail: surcharge ? buildMultiHouseSurchargeDetail(surcharge) : undefined,
+    surchargeJudgmentShown: surcharge ? true : undefined, // SR1225-130 — 결과 PDF 판정 근거 줄의 게이트
     // ⑦ echo — 중과 유예 근거 목(가/나/다)·양도기한 (§167의3①12의2 나·다목 UI 표시용)
     surchargeSuspensionBasis: surcharge?.surchargeSuspensionBasis,
     surchargeSuspensionDeadline: surcharge?.surchargeSuspensionDeadline,

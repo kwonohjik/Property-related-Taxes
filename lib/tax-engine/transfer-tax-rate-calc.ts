@@ -61,6 +61,7 @@ import { REDEVELOPMENT } from "./legal-codes";
 import { UNSOLD_98_FLAT_RATE, UNSOLD_98_FLAT_RATE_LABEL } from "./transfer-reductions/unsold-98-constants";
 import { judgeNblRateDeferral } from "./data/nbl-rate-deferral-era";
 import type { NblSurchargeExclusionReason } from "./types/transfer-result.types";
+import { shortTermWinsOverSurchargeNote, surchargeWinsShortTermNote } from "./transfer-tax-surcharge-short-term-note";
 // re-export — §114조의2 가산세 축은 별 파일로 옮겼으나 기존 import 경로를 유지한다.
 export { calculateBuildingPenalty, resolveExtensionPenaltyBase } from "./transfer-tax-building-penalty";
 
@@ -655,6 +656,7 @@ export function calcTax(
       stClause,
       stSurchargeActive ? surchargeClause(effectiveSurchargeType) : undefined,
     );
+    let shortTermCompareNote = ""; // SR1225-134 — 단기세율이 중과세율과의 비교에서 이겼다는 설명
     if (stSurchargeInfo && stHistoricalRate !== null) {
       const additionalRateST = stHistoricalRate;
       const { progressiveTax: progressiveTaxST, baseRate: baseRateST, deduction: deductionST } = computeBracketBreakdown(taxBase, brackets);
@@ -668,12 +670,14 @@ export function calcTax(
           progressiveDeduction: deductionST,
           surchargeSuspended: false,
           // MHS2612-MS-20 — 중과가 이기면 준공일 기산 단기세율이 선 것이 아니다. 재개발 기산 고지(「셌습니다」·「따로 … 셉니다」)를 싣지 않는다.
-          shortTermNote: redevBasisUsed ? undefined : shortTermNote,
+          // SR1225-131 — 단기 문구 대신 비교 결과를 적는다(재개발 기산에서도 이 문구는 싣는다).
+          shortTermNote: surchargeWinsShortTermNote(shortTermFlatRate, input.transferDate),
           rateClause: surchargeClause(effectiveSurchargeType),
           candidateClauses: stCandidates,
           ...reliefEcho,
         };
       }
+      shortTermCompareNote = shortTermWinsOverSurchargeNote(additionalRateST, surchargeTaxST === shortTermTax, input.transferDate);
     }
     // §104① 후단 — 단기 자산도 §94①1호·2호 자산이라 **1호에 함께 해당**한다(2·3호는 독립 세율).
     // 종전에는 이 비교가 없어 40% 단기세율이 그대로 나갔다(과소 33,935,000 @ 과세표준 19.975억).
@@ -697,7 +701,7 @@ export function calcTax(
       appliedRate: shortTermFlatRate,
       progressiveDeduction: 0,
       surchargeSuspended: false,
-      shortTermNote,
+      shortTermNote: shortTermNote + shortTermCompareNote,
       rateClause: stClause,
       // ⑦ 중과가 후보에 있으면 1호는 이길 수 없고(위 ⚠️) 키는 누진 호 조인이라 세율을 싣지 않는다.
       ...(stClause !== "104-1-1" && !stSurchargeActive

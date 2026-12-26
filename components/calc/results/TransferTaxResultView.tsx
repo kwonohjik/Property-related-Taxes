@@ -81,6 +81,7 @@ import { FalseContractPriceNotice } from "@/components/calc/results/shared/False
 import { LocalIncomePenaltyNotice } from "@/components/calc/results/shared/LocalIncomePenaltyNotice";
 import { shouldShowLocalIncomePenaltyNotice } from "@/lib/calc/local-income-penalty-notice";
 import { bgOwnedPartOfResult } from "@/lib/calc/bg-owner-split-result";
+import { surchargeDecisionPdfLines } from "@/lib/pdf/surcharge-decision-pdf-lines";
 
 // ── 중과 유예 근거(basis) 표시용 기한 포맷 — API JSON 왕복 후 string 도달 가능(Date 직렬화) ──
 /** 이월과세 서식 부제의 취득가액 — 소유자 분리면 본인 파트 값(엔진 echo `ownerSplitPart` · 계획서 V-4). 자산 전체 값은 본문 서식과 어긋난다. */
@@ -193,7 +194,11 @@ export function TransferTaxResultView({
           // ③ 세율구분 코드 · ⑯ 장특 코드 · ㉑ 감면종류·감면율 · ㉒ 소득세 감면세액 — 화면 신고서 표와 같은 행(Q-27)
           filingCodeRows: buildSingleFilingHeadPdfRows({ result, formData, asset: resolvedAsset, transferPriceOverride }, "code"),
           // 신고서 칸 주석 — PDF 「계산 상세 주석」 섹션(신고서 양식에는 항목명·금액만 · 2026-12-18)
-          filingNoteLines: buildSingleFilingNotePdfLines({ result, formData, asset: resolvedAsset, transferPriceOverride }),
+          // SR1225-130 — 다주택 중과 판정 근거 한 줄을 같은 주석 칸에 잇는다(양도일은 가목 표기만 가른다)
+          filingNoteLines: [
+            ...buildSingleFilingNotePdfLines({ result, formData, asset: resolvedAsset, transferPriceOverride }),
+            ...surchargeDecisionPdfLines(result, formData?.transferDate),
+          ],
           // 화면의 「조정대상지역 판정 — 확인 필요」 줄과 같은 leaf — PDF에도 항상 싣는다.
           regulatedAreaAssumptions: regulatedAssumptionPdfGroups([{ form: formData }]),
         },
@@ -499,7 +504,7 @@ export function TransferTaxResultView({
             <p className="font-medium text-amber-800 dark:text-amber-400">
               ⚠️ 중과세 적용 —{" "}
               {result.surchargeType === "multi_house_2" ? "2주택" : result.surchargeType === "multi_house_3plus" ? "3주택+" : "비사업용토지"}{" "}
-              (+{formatRate(result.surchargeRate ?? 0)})
+              (+{formatRate(result.surchargeRate ?? 0)}p){/* SR1225-135 */}
             </p>
           </div>
         )}
@@ -510,6 +515,7 @@ export function TransferTaxResultView({
           <MultiHouseSurchargeDetailCard
             detail={result.multiHouseSurchargeDetail}
             lthdExcludedBySurcharge={result.lthdExclusionReason === "multi_house_surcharge"}
+            houses={formData?.houses}
           />
         )}
         {/* MHS2612-MS-16·MS-24·MHS2612-MS-20 — 12의2·구 12호 보유기간 기산일 근거(카드 조건 밖 형제 — 재개발 결과에는 카드가 없어 MS-20 재개발 kind 줄도 여기서 그린다) */}
