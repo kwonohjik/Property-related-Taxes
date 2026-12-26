@@ -240,6 +240,9 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
     );
   }
   if (a.appurtenantLthdNotice && !lthd982Applied) a.warnings.push(appurtenantLandLthdNoticeText(a.appurtenantLthdNotice));
+  // SR1225-27(Q-13 (a)) — 중과 배제(주택분)와 함께 배율 초과 토지분에는 표1을 적용한 사실 + 정면 해석 없음.
+  const excessUnderSurcharge = a.lthdExclusionReason === "multi_house_surcharge" ? a.splitDetail?.nonBusinessLandPart : undefined;
+  if (excessUnderSurcharge && (excessUnderSurcharge.longTermDeduction ?? 0) > 0) a.warnings.push(surchargeExcessLandLthdNotice(excessUnderSurcharge.longTermDeduction!));
   // 4289 — 건물 증여 전 동일세대 거주 개월을 토지 파트 표2 거주기간 공제율에 더했다(§98의2 특칙이 공제액을 덮어쓴 경우는 제외 — 토지 파트 공제율이 쓰이지 않는다).
   //   토지에만 특칙을 적용한 1세대1주택은 그 개월이 표2 대상 판정(건물분)에 여전히 쓰일 수 있다 — echo `eligibility`가 가른다.
   const landPriorNotice = lthd982Applied && lthd982Echo?.outcome !== "land_table2_holding" ? undefined : landPartPriorResidenceNotice(exemptionJudgeInput, a.splitDetail);
@@ -265,4 +268,13 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
     a.warnings.push(spouseResidenceBlankTextOf(exemptionJudgeInput));
 
   return { longTermHoldingDeduction, longTermHoldingRate, lthd982Echo, rental97LthdDetail };
+}
+
+/** SR1225-27 — 다주택 중과 주택의 배율 초과 토지분 공제 고지(Q-13 (a)). */
+export function surchargeExcessLandLthdNotice(deduction: number): string {
+  return (
+    "다주택 중과 대상 주택이라 주택과 배율 이내 부수토지에는 장기보유특별공제를 적용하지 않았습니다(소득세법 §95② 괄호 — §104⑦ 각 호 자산). " +
+    `배율 초과 토지분은 비사업용 토지(§104의3①5호)로 보아 비사업용 토지 세율(§104①8호)과 장기보유특별공제 표1을 적용했습니다(공제 ${deduction.toLocaleString("ko-KR")}원). ` +
+    "중과 주택의 배율 초과 토지분을 정면으로 다룬 해석은 확인하지 못해 확인 필요합니다."
+  );
 }
