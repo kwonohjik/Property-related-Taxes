@@ -101,3 +101,23 @@ test("주택의 부속토지만 특수관계인에게서 취득 — 전체 주�
   expect(data).toMatchObject({ taxBase: 4_000_000_000 });
   await page.screenshot({ path: "e2e/_artifacts/house-land-only-result.png", fullPage: true });
 });
+
+test("건물에서 특수관계인을 켠 뒤 선박으로 바꾸면 칸이 없고 거래금액으로 과세 — 부당행위계산은 부동산만(영 §18의2)", async ({ page }) => {
+  await start(page, "building", "600000000");
+  await page.getByRole("button", { name: /다음/ }).click();
+  await page.getByText("특수관계인 간 거래").click();
+  await fillAndVerify(page.getByPlaceholder("시가 기준 금액"), "1000000000");
+  await page.getByRole("button", { name: "이전", exact: true }).click();
+  await page.locator("select").filter({ has: page.locator("option", { hasText: "건물 (비주거용)" }) }).selectOption("vessel");
+  await page.getByTestId("acq-non-realty-kind").getByText("그 밖의 선박 — 2%").click();
+  await page.getByRole("button", { name: /다음/ }).click();
+  await expect(page.getByText("특수관계인 간 거래")).toHaveCount(0);
+  await page.screenshot({ path: "e2e/_artifacts/vessel-no-related-party.png", fullPage: true });
+  const { sent, data } = await calculate(page);
+  expect(sent.isRelatedParty).toBeUndefined();
+  expect(data).toMatchObject({ taxBase: 600_000_000, acquisitionTax: 12_000_000 });
+  // 시가표준액을 비운 선박에는 부동산 공시가격을 말하지 않는다
+  await expect(page.getByText("시가표준액 미입력 — 0으로 처리됩니다. 시가표준액을 입력하세요.")).toBeVisible();
+  await expect(page.getByText(/주택공시가격 또는 개별공시지가/)).toHaveCount(0);
+  await page.screenshot({ path: "e2e/_artifacts/vessel-no-related-party-result.png", fullPage: true });
+});

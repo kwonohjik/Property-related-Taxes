@@ -80,7 +80,7 @@ export function ListingConversionHint() {
         직전사업연도 종료일에 비상장이었던 법인이 양도시점 코스닥 상장이면{" "}
         <strong>코스닥 임계 적용</strong> (양도일 임계 — 회신문 기획재정부재산-1483은
         2009.9.21. 시점 100분의 5)
-        <LawArticleModal legalBasis="기획재정부재산-1483" label="재산-1483" className="ml-1" />
+        <span className="ml-1">재산-1483</span>
       </span>
     </p>
   );
@@ -103,7 +103,7 @@ export function MarketCapAndSharesHintsCard() {
           <span className="font-medium text-sky-700 dark:text-sky-300">무상증자:</span>
           <span className="flex-1">
             당해 법인 증자로 취득한 신주(직전사업연도 종료일 현재 미상장)는 시총 산정에 <strong>포함</strong>
-            <LawArticleModal legalBasis="서면4팀-716" label="서면4팀-716" className="ml-1" />
+            <span className="ml-1">서면4팀-716</span>
           </span>
         </li>
         <li className="flex items-start gap-2">
@@ -111,21 +111,21 @@ export function MarketCapAndSharesHintsCard() {
           <span className="flex-1">
             시총 산정 시 신주인수권 <strong>포함</strong>
             <LawArticleModal legalBasis="소득세법 시행령 §157" label="§157④" className="ml-1" />
-            <LawArticleModal legalBasis="부동산거래-526" label="부동산거래-526" className="ml-1" />
+            <span className="ml-1">부동산거래-526</span>
           </span>
         </li>
         <li className="flex items-start gap-2">
           <span className="font-medium text-sky-700 dark:text-sky-300">콜옵션·주식매수선택권:</span>
           <span className="flex-1">
             시총 산정에서 <strong>제외</strong>
-            <LawArticleModal legalBasis="서면법령해석 재산 2014-22136" label="재산 2014-22136" className="ml-1" />
+            <span className="ml-1">재산 2014-22136</span>
           </span>
         </li>
         <li className="flex items-start gap-2">
           <span className="font-medium text-sky-700 dark:text-sky-300">전환사채:</span>
           <span className="flex-1">
             전환사채 가액은 시총 산정 시 <strong>제외</strong>
-            <LawArticleModal legalBasis="법령해석 재산 2015-0434" label="재산 2015-0434" className="ml-1" />
+            <span className="ml-1">재산 2015-0434</span>
           </span>
         </li>
       </ul>
@@ -136,14 +136,14 @@ export function MarketCapAndSharesHintsCard() {
           <span className="font-medium text-sky-700 dark:text-sky-300">자기주식:</span>
           <span className="flex-1">
             의결권 없는 자기주식도 발행주식총수에 <strong>포함</strong>
-            <LawArticleModal legalBasis="법령해석 재산 2015-2137" label="재산 2015-2137" className="ml-1" />
+            <span className="ml-1">재산 2015-2137</span>
           </span>
         </li>
         <li className="flex items-start gap-2">
           <span className="font-medium text-sky-700 dark:text-sky-300">우선주:</span>
           <span className="flex-1">
             무의결권 우선주 <strong>포함</strong>
-            <LawArticleModal legalBasis="서면부동산 2015-2562" label="서면부동산 2015-2562" className="ml-1" />
+            <span className="ml-1">서면부동산 2015-2562</span>
           </span>
         </li>
       </ul>
@@ -184,21 +184,21 @@ export function CombinedShareHintsCard() {
           <span className="font-medium text-amber-700 dark:text-amber-300">비거주자:</span>
           <span className="flex-1">
             특수관계 기타주주에 비거주자 <strong>포함</strong>
-            <LawArticleModal legalBasis="부동산거래관리-866" label="부동산거래관리-866" className="ml-1" />
+            <span className="ml-1">부동산거래관리-866</span>
           </span>
         </li>
         <li className="flex items-start gap-2">
           <span className="font-medium text-amber-700 dark:text-amber-300">§178 투자기구:</span>
           <span className="flex-1">
             자본시장법 §178 투자기구를 통한 간접투자 주식은 시총·지분율에 <strong>합산하지 않음</strong>
-            <LawArticleModal legalBasis="재산-1237" label="재산-1237" className="ml-1" />
+            <span className="ml-1">재산-1237</span>
           </span>
         </li>
         <li className="flex items-start gap-2">
           <span className="font-medium text-amber-700 dark:text-amber-300">창업투자조합:</span>
           <span className="flex-1">
             중소기업창업투자조합의 주식양도차익은 <strong>조합원 기준</strong>으로 대주주 판정 (조합 합산 ❌)
-            <LawArticleModal legalBasis="재재산-466" label="재재산-466" className="ml-1" />
+            <span className="ml-1">재재산-466</span>
           </span>
         </li>
       </ul>

@@ -100,6 +100,11 @@ test.describe("상속세 별지 제9호서식 — 인쇄·PDF 쪽 배치", () =>
     expect(overlapped).toEqual([]);
     // 표가 쪽에 걸리는 배치를 실제로 지났는지 — 아니면 위 단언은 아무것도 재지 않은 것이다
     expect(split).toBeGreaterThan(0);
+
+    // 인쇄 폭이 md(768px)보다 좁아져도(배율 110% · 여백 있는 A4) 서식처럼 좌우 2단이다
+    const narrow = await readPdf(new Uint8Array(await page.pdf({ format: "A4", scale: 1.1, preferCSSPageSize: true })));
+    const right = narrow.find((p) => find(p, "납부지연"))!;
+    expect(find(right, "납부지연")!.x).toBeGreaterThan(right.width / 2);
   });
 
   test("N-77: PDF는 좌우 2단 서식이 1쪽에 다 들어가고, 넘어간 쪽에는 서식 이름이 있다", async ({ page }) => {

@@ -262,6 +262,7 @@ export function Step2({
         value={form.exemptionItems}
         onChange={(items) => set({ exemptionItems: items })}
         heirs={form.heirs}
+        opening={{ deathDate: form.deathDate || undefined, ...inheritanceFilingAddressOf(form) }}
       />
 
       {/* 협의분할 모드 토글 (amber tone) */}
@@ -376,6 +377,7 @@ export function Step3({ form, set }: { form: FormState; set: FormSet }) {
       onChange={(gifts) => set({ priorGifts: gifts })}
       mode="inheritance"
       heirs={form.heirs}
+      nonResidentDecedent={form.decedentType === "non_resident"}
       // PR 1 (2026-05-22): 상속세 모드 모달 활성화
       currentDeathDate={form.deathDate}
       // 영리법인 Heir 1건 이상 시 1-클릭 영리법인 import 자동 활성화

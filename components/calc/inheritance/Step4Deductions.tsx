@@ -589,12 +589,14 @@ export function Step4({
               {
                 value: "late",
                 label: "기한후신고 (국세기본법 §45의3)",
+                lawRefs: [{ label: "§45의3", legalBasis: "국세기본법 §45의3" }, { label: "§47의2①", legalBasis: "국세기본법 §47의2①" }, { label: "§48②", legalBasis: "국세기본법 §48②" }],
                 description:
                   `법정기한 경과 후 신고 — 신고세액공제 미적용 · 일괄공제 max 적용 (단서 미해당) · 무신고가산세 20% (국세기본법 §47의2①2호), ${LATE_FILING_REDUCTION_SUMMARY}`,
               },
               {
                 value: "none",
                 label: "무신고",
+                lawRefs: [{ label: "§21①", legalBasis: "상속세및증여세법 §21①" }, { label: "§47의2①", legalBasis: "국세기본법 §47의2①" }, { label: "§48②", legalBasis: "국세기본법 §48②" }],
                 description:
                   "정기·기한후신고 모두 없음 — 신고세액공제 미적용 · 일괄공제 5억 고정 (§21① 단서) · 무신고가산세 20% (국세기본법 §47의2①2호). 기한후신고가 아니므로 §48②2호 감면 대상이 아닙니다.",
               },

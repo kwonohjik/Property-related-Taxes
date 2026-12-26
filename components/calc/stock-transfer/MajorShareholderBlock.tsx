@@ -316,7 +316,7 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
               대주주 판정 기준 (
               {form.marketType === "unlisted"
                 ? <LawArticleModal legalBasis="소득세법 시행령 §167의8 ①" label="§167의8①2호" />
-                : <LawArticleModal legalBasis="소득세법 시행령 §157" label="§157④" />}
+                : <LawArticleModal legalBasis="소득세법 시행령 §157" label="§157" />}
               )
             </p>
             <p className="text-violet-800 dark:text-violet-200">
@@ -380,7 +380,7 @@ export function MajorShareholderBlock({ form, onChange }: MajorShareholderBlockP
           <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
             <p className="font-semibold">
               ⚠️ {form.priorYearEndDate}은 {priorYearEndTradingStatus.reason}입니다
-              (<LawArticleModal legalBasis="소득세법 시행령 §157 ①" label="§157①" />)
+              (<LawArticleModal legalBasis="소득세법 시행령 §157 ④ 1호" label="§157④1호" />)
             </p>
             <p className="mt-1 text-amber-800 dark:text-amber-200">
               해당 일자 종가가 없으므로 <strong>직전거래일 최종시세가액</strong>으로

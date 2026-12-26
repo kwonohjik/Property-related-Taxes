@@ -34,7 +34,7 @@ test.describe("양도세 §98의9 준공후미분양 — 명부 행 ⑥", () => 
     await expect(dialog.getByTestId("unsold989-row-price")).toContainText("500,000,000");
     await expect(dialog.getByTestId("unsold989-row-area")).toContainText("84");
     await expect(dialog.getByTestId("unsold989-row-region")).toContainText("수도권 밖");
-    await expect(dialog.getByText(/7억 이하/).first()).toBeVisible();
+    await expect(dialog.getByText(/6억 이하, 2026\.2\.27\. 이후 취득분은 7억 이하/).first()).toBeVisible();
     await expect(dialog.getByText("취득 당시 1세대 1주택", { exact: false }).first()).toBeVisible();
   });
 });

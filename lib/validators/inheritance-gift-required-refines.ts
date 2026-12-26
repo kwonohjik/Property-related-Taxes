@@ -41,6 +41,8 @@ import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitMedicalUnanswered } from "@/lib/calc/inheritance-required-inputs";
 import { ANCILLARY_LAND_PARTIAL_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs";
+import { presumedForProfitAllocationIssues } from "@/lib/calc/inheritance-validate-items";
+import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { reportedTaxBaseIssue } from "@/lib/calc/inheritance-reported-filing";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
 import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
@@ -269,6 +271,14 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 상속인·수유자가 아닌 사람에게 배분(자산·채무·추정·비과세) — ⑧ validateInheritanceTaxInput·단계 진행과 같은 술어
   const allocated = d as unknown as Parameters<typeof nonPayerAllocationIssues>[0];
   for (const iss of nonPayerAllocationIssues(allocated)) add(ctx, iss.path, iss.message);
+  // 추정상속재산의 영리법인 배분 — ⑧과 같은 술어 (N-20)
+  for (const iss of presumedForProfitAllocationIssues(allocated)) add(ctx, iss.path, iss.message);
+  // §16② 확정 불가 구간의 출연받은 사업연도 — ⑧·단계 진행과 같은 술어
+  const opened = d as unknown as Pick<InheritanceTaxInput, "deathDate" | "decedentType" | "foreignAddressHeir" | "exemptions">;
+  opened.exemptions?.forEach((ex, i) => {
+    const message = relatedStockBusinessYearIssue(ex, opened);
+    if (message) add(ctx, ["exemptions", i, "relatedStockBusinessYear"], message);
+  });
   // #10 §30 단기재상속 — 분모·전의 산출세액
   const st = shortTermReinheritIssue(d.creditInput, d.deathDate);
   if (st) add(ctx, ["creditInput", ...st.path], st.message);
@@ -311,6 +321,7 @@ interface GiftRequiredShape {
   >;
   donorPaysGiftTax?: boolean;
   donorHasJointLiability?: boolean;
+  exemptions?: Parameters<typeof priorGiftsNotUsed>[3];
 }
 
 /**
@@ -355,8 +366,10 @@ export function refineGiftRequiredInputs(
   });
   if (nomineeBlock) add(ctx, nomineeBlock.path, nomineeBlock.message);
   // §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 · §58① ⑭ 뺄셈 전제 깨짐 — ⑧ `gift-tax-form-validate.ts`(2·3단계)와 같은 술어
-  //   엔진이 앞 증여를 쓰지 않는 신고(합산배제분만 · 대납 없음)는 막지 않는다
-  const usedPriors = priorGiftsNotUsed(data.giftItems, data.giftDate, data.donorPaysGiftTax) ? [] : (data.priorGiftsWithin10Years as PriorGift[]);
+  //   엔진이 앞 증여를 쓰지 않는 신고(`priorGiftsNotUsed`)는 막지 않는다
+  //   route처럼 §63④ 예금 미수이자를 채운 재산으로 본다(API 직접 호출)
+  const engineItems = injectSavingsAccrualForItems(data.giftItems, data.giftDate, "giftDate");
+  const usedPriors = priorGiftsNotUsed(engineItems, data.giftDate, data.donorPaysGiftTax, data.exemptions) ? [] : (data.priorGiftsWithin10Years as PriorGift[]);
   const dropoutIssue = giftDropoutPriorDeductionIssue(data.giftDate, data.donor, usedPriors);
   if (dropoutIssue) add(ctx, ["priorGiftsWithin10Years"], dropoutIssue);
   // §58① 단서(부과제척기간 만료 회차) 계산 불가 조합 — ⑧ `gift-tax-form-validate.ts`(2·3단계·동시증여 추가 건)와 같은 술어

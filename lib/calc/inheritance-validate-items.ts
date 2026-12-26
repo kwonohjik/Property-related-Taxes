@@ -26,6 +26,10 @@ import { validateSubstituteHeirs } from "@/lib/calc/inheritance-validate-substit
 import { resolveEngineValuatedAmount } from "@/lib/tax-engine/property-valuation";
 import { checkCorporateGiftRule } from "@/lib/calc/prior-gift-corporate-rule";
 import { presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
+import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
+import { INH } from "@/lib/tax-engine/legal-codes";
+import { PRESUMED_CATEGORY_META } from "@/components/calc/inheritance/presumed/presumed-category-meta";
 import { checkMarriageBirthGiftRule } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { checkDeceasedDonorRule } from "@/lib/calc/prior-gift-deceased-rule";
 import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
@@ -270,6 +274,55 @@ export function validatePresumedItem(
   deathDate: string | undefined,
 ): string | null {
   return presumedItemIssue(item, deathDate);
+}
+
+// ────────────────────────────────────────────────────
+// PresumedInheritanceItem — 영리법인 배분 차단 (⑧·⑫·해제 버튼 단일 소스, N-20)
+// ────────────────────────────────────────────────────
+
+/**
+ * 영리법인에 금액을 배분한 추정상속재산 — 옛 이력·API 입력에만 남는다(배분 화면 후보에는 영리법인이 없다).
+ * 영리법인은 상속세 납부의무자가 아니고(§3의2①) 추정상속재산은 상속인이 받은 것으로 보는데(§15, 재삼46014-1069),
+ * 그대로 계산하면 영리법인 몫의 산출세액이 면제돼 세액이 줄었다. 가산액이 0원인 항목은 엔진이 배분을 읽지 않아 보지 않는다.
+ * 수유자·비영리법인 배분은 여기서 다루지 않는다(결정 대기).
+ */
+export function presumedForProfitAllocationIssues(input: {
+  presumedItems?: readonly PresumedInheritanceItem[];
+  heirs: readonly Heir[];
+  deathDate?: string;
+}): { index: number; path: (string | number)[]; message: string }[] {
+  const corps = new Map(input.heirs.filter(isForProfitCorporate).map((h) => [h.id, h]));
+  if (corps.size === 0) return [];
+  return (input.presumedItems ?? []).flatMap((item, index) => {
+    if (evaluatePresumedItem(item, input.deathDate).addedAmount <= 0) return [];
+    const corp = item.heirAllocations?.find((a) => a.amount > 0 && corps.has(a.heirId));
+    if (!corp) return [];
+    const name = corps.get(corp.heirId)?.name?.trim();
+    const who = name ? `「${name}」(영리법인)` : "「영리법인」(이름 없음)";
+    return [
+      {
+        index,
+        path: ["presumedItems", index, "heirAllocations"],
+        message: `추정상속재산 「${PRESUMED_CATEGORY_META[item.category].label}」: 배분받은 ${who}에게는 배분할 수 없습니다. 추정상속재산은 상속인이 받은 것으로 봅니다(${INH.PRESUMPTION} · ${INH.TAXPAYER_SHARE}). 2단계의 「영리법인 배분 해제」를 누르세요.`,
+      },
+    ];
+  });
+}
+
+/**
+ * 영리법인 배분이 있던 항목은 배분을 통째로 비운다(미입력 = 상속인의 법정상속분).
+ * 영리법인 몫만 지우면 남은 일부 배분자가 가산액 전부를 받는다 — 배분 합계는 비율로만 쓰인다.
+ */
+export function releaseForProfitPresumedAllocations(
+  presumedItems: readonly PresumedInheritanceItem[],
+  heirs: readonly Heir[],
+): PresumedInheritanceItem[] {
+  const corpIds = new Set(heirs.filter(isForProfitCorporate).map((h) => h.id));
+  return presumedItems.map((item) =>
+    item.heirAllocations?.some((a) => a.amount > 0 && corpIds.has(a.heirId))
+      ? { ...item, heirAllocations: undefined }
+      : item,
+  );
 }
 
 // ────────────────────────────────────────────────────

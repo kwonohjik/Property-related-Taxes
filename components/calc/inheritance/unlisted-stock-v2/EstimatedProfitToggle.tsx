@@ -192,7 +192,7 @@ export function EstimatedProfitToggle({
           <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">추정이익 갈음 (선택)</p>
         </div>
         <ToggleCard
-          lawLinks="상증법"
+          lawRefs={[{ label: "§56②", legalBasis: "상속세및증여세법 시행령 §56②" }, { label: "§17의3①", legalBasis: "상속세및증여세법 시행규칙 §17의3①" }]}
           tone="violet"
           checked={isOn}
           onCheckedChange={handleToggle}

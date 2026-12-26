@@ -83,7 +83,7 @@ export function FilingPenaltyFraudFields({
           },
           {
             value: "offshore_fraud",
-            label: "역외거래 부정행위",
+            label: "역외거래 부정행위 (60%는 2015.7.1. 이후 상속·증여분)",
             description: "국외 거래에서 발생한 부정행위 — 60% (§47의2①1호 괄호 · §47의3①1호 가목 괄호)",
           },
         ]}

@@ -86,8 +86,9 @@ export function buildSplitPartSeeds(
   //    단기세율 배제 특칙(§98의2·§98의3·§98의5·§98의6 기본세율)은 주택과 배율 이내 부수토지의 세율이라 토지·건물 파트가 같은 기본세율이다 — 배율 초과분이 없으면 나눌 이유가 없다.
   //    배율 초과분이 있으면 그 파트만 자기 세율(§104①8호 등)로 계산한다. 특칙이 배제하는 호(현행 3호 · 2012년 2~7호 · 2009년 2호의2~2호의6)에는 비사업용 토지 호가 없다.
   if (input.suppressShortTermRate && !splitDetail.nonBusinessLandPart) return null;
-  // 4. 부담부증여는 §159 안분이 총액을 override한다(`transfer-tax-api-split.ts`와 동일 사유).
-  if (input.transferType === "burdened_gift" || input.acquisitionCause === "burdened_gift") return null;
+  // 4. 부담부증여는 파트별 세율을 걸지 않는다 — 배율 초과분이 있으면 그 파트만의 세율(§104①8호)과 §104⑤ 후단 때문에 나눈다
+  //    (파트 값은 §159 안분액으로 만든 `splitDetail`이다 — 계획서 `burdened-gift-excess-land.plan.md` §3.1).
+  if (!splitDetail.nonBusinessLandPart && (input.transferType === "burdened_gift" || input.acquisitionCause === "burdened_gift")) return null;
 
   // ── 파트 구성 ───────────────────────────────────────────
   // 파트 양도소득금액은 자산 단위와 같은 소스(splitDetail)에서 만든다.

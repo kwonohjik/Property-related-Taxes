@@ -38,6 +38,7 @@ import { InstallmentScheduleCard } from "./installment/InstallmentScheduleCard";
 import { PaymentInKindCard } from "./payment-in-kind/PaymentInKindCard";
 import { SplitPaymentCard } from "./installment/SplitPaymentCard";
 import { CulturalHeritageDeferralCard } from "./inheritance/CulturalHeritageDeferralCard";
+import { hasCulturalDeferralContent } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { InheritanceTaxSummaryCard } from "./inheritance/InheritanceTaxSummaryCard";
 import { InheritancePostMgmtNotices } from "./inheritance/InheritancePostMgmtNotices";
 import { InheritanceWarningsCard } from "./inheritance/InheritanceWarningsCard";
@@ -203,7 +204,7 @@ export function InheritanceTaxResultView({
       </PrintSection>
 
       {/* §74 지정문화유산 등 징수유예 */}
-      {(result.culturalHeritageDeferredTax ?? 0) > 0 && (
+      {hasCulturalDeferralContent(result) && (
         <PrintSection id="cultural-heritage-deferral" selectedIds={selectedPrintIds}>
           <CulturalHeritageDeferralCard result={result} />
         </PrintSection>

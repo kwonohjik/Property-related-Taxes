@@ -111,7 +111,11 @@ export function GiftUnderReportedFields({ form, set }: { form: FormState; set: (
           label="당초 신고세액"
           value={form.originalFiledTax}
           onChange={(v) => set({ originalFiledTax: v })}
-          hint="최초 신고한 납부세액 — 「과소신고한 납부세액」은 결정세액에서 이 금액을 뺀 값입니다 (국세기본법 §47의3①)"
+          hint={
+            form.giftDate && form.giftDate < "2015-07-01"
+              ? "최초 신고한 납부세액. 2015.6.30. 이전 증여의 가산세 기준은 과소신고 과세표준의 비율로 구하고, 계산하지 못하는 조건은 결과에 확인 필요로 알립니다"
+              : "최초 신고한 납부세액 — 「과소신고한 납부세액」은 결정세액에서 이 금액을 뺀 값입니다 (국세기본법 §47의3①)"
+          }
         />
         <FieldCard
           label="적용제외 사유 (국세기본법 §47의3④1호)"

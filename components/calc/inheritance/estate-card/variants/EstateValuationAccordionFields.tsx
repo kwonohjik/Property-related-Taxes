@@ -168,7 +168,7 @@ export function ValuationAccordionFields({
 
       {/* 매매사례가액 — 시행령 §49④. 아파트일 때 RTMS 자동조회 버튼 추가 */}
       <ToggleCard
-        lawLinks="상증법"
+        lawLinks="상증령"
         tone="emerald"
         size="sm"
         title="매매사례가액 (유사매매사례)"

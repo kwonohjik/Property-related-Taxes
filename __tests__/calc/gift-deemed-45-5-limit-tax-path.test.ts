@@ -201,12 +201,34 @@ describe("한도를 적용하지 않는 경우 — 조용히 버리지 않고 �
     expect(warned(r)).toBe(true);
   });
 
+  const prior = (over: Record<string, unknown> = {}) => ({
+    giftDate: "2020-01-01", donor: "father", isHeir: true, giftAmount: 100_000_000, giftTaxBase: 50_000_000, computedTax: 5_000_000, giftTaxPaid: 0, ...over,
+  });
+  const father = (priors: unknown[]) => calcGiftTax({ ...wizard([capItem()], priors), donor: "father" } as GiftTaxInput);
+
   it("[L-12] 사전증여 합산이 있으면 적용하지 않는다", () => {
-    const r = calcGiftTax(
-      wizard([capItem()], [{ giftDate: "2020-01-01", amount: 100_000_000, donorRelation: "lineal_ascendant_adult" }]),
-    );
+    const r = father([prior()]);
+    expect(r.aggregatedGiftValue).toBe(1_549_000_000);
     expect(warned(r)).toBe(true);
-    expect(r.computedTax).toBeGreaterThan(189_000_000);
+    expect(r.computedTax).toBe(439_600_000);
+  });
+
+  // 종전에는 합산 여부와 무관하게 입력한 행이 있기만 하면 한도를 빼 결정세액이 387,612,000원이 됐다
+  it.each([
+    ["다른 증여자", { donor: "spouse" }],
+    ["10년 경과", { giftDate: "2015-01-01" }],
+    ["합계 1천만원 미만", { giftAmount: 9_000_000, giftTaxBase: 0, computedTax: 0 }],
+    ["증여일 전에 사망한 증여자", { donorDeceasedDate: "2024-01-01" }],
+    ["창업자금 특례", { specialTreatmentType: "startup", priorSpecialTaxPaid: 0 }],
+  ])("[L-12b] 합산하지 않는 앞 증여(%s)만 있으면 산출세액 전부가 §45의5① 이익분이라 한도를 적용한다", (_, over) => {
+    const r = father([prior(over)]);
+    expect(r.aggregatedGiftValue).toBe(1_449_000_000);
+    expect([r.computedTax, r.finalTax]).toEqual([189_000_000, 183_330_000]);
+    expect(warned(r)).toBe(false);
+  });
+
+  it("[L-12c] 합산하는 행과 합산하지 않는 행이 섞이면 적용하지 않는다", () => {
+    expect(warned(father([prior({ donor: "spouse" }), prior()]))).toBe(true);
   });
 
   it("[L-13] 마법사에서 공제가 달라지면 적용하지 않는다 — ㉠가 공제에 의존한다", () => {
@@ -229,5 +251,51 @@ describe("한도를 적용하지 않는 경우 — 조용히 버리지 않고 �
     const r = calcGiftTax(wizard([item as EstateItem]));
     expect(r.computedTax).toBe(399_600_000);
     expect(warned(r)).toBe(false);
+  });
+});
+
+describe("한도가 걸린 세대생략 증여의 신고서 — 할증도 한도 후 금액이라 합계가 결정세액과 맞는다", () => {
+  const prefill = () => buildGiftWizardPrefill(FORM, calcSpecificCorpGiftMulti(ROSTER)).giftItems![0] as EstateItem;
+  const grandparent = (limitAmount: number, extra: EstateItem[] = []) =>
+    calcGiftTax({
+      ...wizard([{ ...prefill(), deemedGiftTaxCap: { ...prefill().deemedGiftTaxCap!, limitAmount } }, ...extra]),
+      donor: "grandparent",
+      isGenerationSkip: true,
+    } as GiftTaxInput);
+  const rowsOf = (r: ReturnType<typeof calcGiftTax>) => {
+    const b10 = (n: string) => r.besshi10Rows!.find((x) => x.number === n)!;
+    const form = (n: string) => r.filingFormRows!.find((x) => x.number === n)!;
+    return { b10, form };
+  };
+
+  // 한도 전: 산출세액 399,600,000 + 할증 119,880,000 = 519,480,000
+  it.each([
+    [189_000_000, 189_000_000, 0], // 종전 ㊲ 119,880,000 · ㊳ 308,880,000
+    [450_000_000, 399_600_000, 50_400_000], // 종전 ㊲ 119,880,000 · ㊳ 519,480,000
+  ])("[L-16] 한도 %i — ㊱ %i + ㊲ %i = ㊳ · ㊳ − ㊶ = ㊿", (limit, tax, surcharge) => {
+    const r = grandparent(limit);
+    const { b10, form } = rowsOf(r);
+    expect([b10("㊱").amount, b10("㊲").amount, b10("㊳").amount]).toEqual([tax, surcharge, limit]);
+    expect([b10("㊱").amount, b10("㊲").amount]).toEqual([r.computedTax, r.generationSkipSurcharge]);
+    expect(b10("㊳").amount - b10("㊶").amount).toBe(b10("㊿").amount);
+    expect(b10("㊳").note).toBe("상증법 §45의5② 한도 초과액을 뺀 금액");
+    expect([form("⑦").amount, form("⑫").amount, form("⑬").amount]).toEqual([tax, surcharge, limit]);
+    expect(form("⑬").amount - form("⑯").amount - form("⑰").amount).toBe(form("⑱").amount);
+  });
+
+  it("[L-17] 한도가 걸리지 않으면 종전 그대로다", () => {
+    const { b10, form } = rowsOf(grandparent(900_000_000));
+    expect([b10("㊱").amount, b10("㊲").amount, b10("㊳").amount]).toEqual([399_600_000, 119_880_000, 519_480_000]);
+    expect(b10("㊳").note).toBeUndefined();
+    expect([form("⑧").formula, form("⑫").amount, form("⑬").amount]).toEqual(["⑦ × 100% × 30%", 119_880_000, 519_480_000]);
+  });
+
+  it("[L-18] 합산배제증여재산이 함께 있어도 ㊲에는 일반분 할증만 싣는다", () => {
+    const excluded = { id: "ex", category: "cash", name: "합산배제 이익", marketValue: 500_000_000, isAggregationExcludedGift: true, aggregationExcludedClass: "deemed_profit" } as EstateItem;
+    const r = grandparent(189_000_000, [excluded]);
+    const { b10 } = rowsOf(r);
+    expect(r.aggregationExcludedDetail!.generationSkipSurcharge).toBeGreaterThan(0);
+    expect(b10("㊲").amount).toBe(119_880_000); // 재산이 둘이라 한도는 걸리지 않는다(L-11)
+    expect(b10("㊳").amount - b10("㊶").amount).toBe(b10("㊿").amount);
   });
 });

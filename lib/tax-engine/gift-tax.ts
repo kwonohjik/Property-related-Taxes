@@ -25,8 +25,9 @@ import type {
 
 import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
+import { exemptionLawsOf } from "./exemption-evaluator";
 import { aggregatePriorGiftsForOrdinaryStream } from "./gift-prior-current-stream";
-import { everyItemFullyIndebted } from "./gift-prior-current-stream";
+import { nothingTaxableReason } from "./gift-prior-current-stream";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
 import { appliedPriorMarriageBirth } from "./deductions/gift-deductions";
 import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
@@ -144,10 +145,12 @@ export function calcGiftTax(
   // STEP 2: 비과세 차감
   // ─────────────────────────────────────────────
   let exemptAmount = 0;
+  let exemptLaws: string[] = [];
   if (!nomineeStream && input.exemptions && input.exemptions.length > 0) {
     const { totalExemptAmount, breakdown: exemptBreakdown, itemResults: exemptItemResults } =
       evaluateExemptions(input.exemptions, grossGiftValue, "gift", input.giftDate);
     exemptAmount = totalExemptAmount;
+    exemptLaws = exemptionLawsOf(exemptItemResults);
     allBreakdown.push(...exemptBreakdown);
     // 항목 경고(장애인 신탁 한도 초과·§52의2④ 해지 시 과세·사회통념 riskNote) — 증여 결과에는 비과세 카드가 없어
     //   「주의 사항」으로만 보인다. 2026-12-18 전에는 버려져 화면·PDF 어디에도 없었다.
@@ -187,7 +190,10 @@ export function calcGiftTax(
     donor: input.donor,
     hasCurrentGift: aggExclItems.length === 0 || ordinaryGiftItems.length > 0,
     donorPaidTaxAddition,
-    debtCoversGift: !nomineeStream && everyItemFullyIndebted(ordinaryGiftItems, (_, i) => valuationResults[i].valuatedAmount),
+    nothingTaxable: nomineeStream
+      ? undefined
+      : nothingTaxableReason(ordinaryGiftItems, (_, i) => valuationResults[i].valuatedAmount, exemptAmount),
+    exemptLaws,
     lawRef: GIFT_LAW.AGGREGATION_EXCLUDED_PROVISO,
   });
   allBreakdown.push(...priorAggregation.breakdown);
@@ -369,7 +375,7 @@ export function calcGiftTax(
   // ─────────────────────────────────────────────
   const capDecision = resolveDeemedGiftTaxCap({
     items: input.giftItems,
-    priorGiftCount: input.priorGiftsWithin10Years?.length ?? 0,
+    aggregatedPriorGiftCount: priorAggregation.matchedPriorGifts.length,
     aggregatedGiftValue,
     totalDeduction,
   });
@@ -377,7 +383,7 @@ export function calcGiftTax(
   const capBinds =
     capDecision.status === "applies" && rawComputedTaxWithSurcharge > capDecision.limitAmount;
   // 상한이 걸리면 할증분부터 줄인다 — §45의5②은 「증여세액」 총액의 상한이고 내부 구성비는
-  // 정하지 않는다. 이 조건에서는 사전증여가 없어 §58 안분(⑮)이 돌지 않으므로 분해 방식이
+  // 정하지 않는다. 이 조건에서는 합산한 사전증여가 없어 §58 안분(⑮)이 돌지 않으므로 분해 방식이
   // 결정세액을 바꾸지 않는다(§69 공제 base는 합계 기준 — anchor가 고정한다).
   const cappedComputedTax = capBinds
     ? Math.min(computedTax, capDecision.limitAmount)
@@ -564,6 +570,7 @@ export function calcGiftTax(
     //   잘린 크기는 allBreakdown의 「§45의5② 특정법인 증여세 한도 — 초과액 제외」 행이 보여준다.
     computedTax: cappedComputedTax,
     generationSkipDetail: surchargeResult.detail,
+    ...(capBinds ? { cappedSurcharge } : {}),
     priorGiftCreditDetail,
     reportingCredit: creditResult.filingCredit,
     finalTax,
@@ -596,6 +603,13 @@ export function calcGiftTax(
     taxes: Object.keys(penaltyTaxes).length > 0 ? penaltyTaxes : { ordinary: finalTax },
     combinedFinalTax,
     input,
+    ordinaryEraTaxes: {
+      computedTax: cappedComputedTax,
+      surcharge: cappedSurcharge,
+      priorGiftTaxCredit: creditResult.giftTaxCredit,
+      taxBase,
+      reportedTaxBase: input.creditInput.reportedTaxBase,
+    },
   });
   allWarnings.push(...penalty.notices);
 
@@ -677,7 +691,7 @@ export function calcGiftTax(
   //   그대로 쓰면 ㉓ 사전증여가산 0붕괴(netCurrent 팽창)·㉞㊱㊶㊿가 서식 산식(㉔−공제)과 어긋난다.
   //   → 일반 스트림(pre-combine) 로컬로 교체해 서식 자기정합 유지.
   const besshi10Source = aggExcl
-    ? { ...partialResult, grossGiftValue, taxBase, computedTax, totalTaxCredit, finalTax }
+    ? { ...partialResult, grossGiftValue, taxBase, computedTax, generationSkipSurcharge: cappedSurcharge, totalTaxCredit, finalTax }
     : partialResult;
   const besshi10Rows = buildBesshi10Rows(input, besshi10Source, brackets);
 

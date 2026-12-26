@@ -12,6 +12,7 @@
  * 디자인 문서: docs/02-design/features/gift-tax-filing-form-besshi-10.engine.design.md
  */
 
+import { eraBasisNote } from "@/lib/tax-engine/inheritance-gift-penalty-era";
 import type {
   FilingFormRow,
   GiftDeductionResult,
@@ -200,7 +201,9 @@ export function buildBesshi10Rows(
   // §36 대납 gross-up 재차증여분(D). ㉓ 증여재산가산액은 순수 §47② 합산만 유지(대납 오귀속 방지, C-10),
   // ㉔ 증여세과세가액은 D 포함(aggregatedGiftValue)이므로 D>0이면 ㉔ 산식 라벨에 대납분을 명시해 자기정합 유지.
   const donorPaidTaxAddition = r.donorPaidTaxGrossUp?.donorPaidTax ?? 0;
-  const surcharge = r.generationSkipSurchargeDetail?.additionalSurcharge ?? 0;
+  // §45의5② 한도가 걸리면 할증도 한도 후 값이다(detail은 한도 전) — ㊱과 같은 기준이어야 ㊳ − ㊶ = ㊿이 맞는다
+  const surcharge = r.generationSkipSurcharge;
+  const capped = r.appliedLaws.includes(GIFT.SPECIFIC_CORP_LIMIT);
   const computedTaxTotal = r.computedTax + surcharge;
   const rateLabel = resolveBracketLabel(r.taxBase, brackets);
 
@@ -254,7 +257,7 @@ export function buildBesshi10Rows(
     { number: "㉟", column: "left", label: "세율",                            amount: 0,                                         display: "rate",   formula: rateLabel, lawRef: "§56" },
     { number: "㊱", column: "left", label: "산출세액",                        amount: r.computedTax,                             display: "amount", lawRef: "§56" },
     { number: "㊲", column: "left", label: "세대생략가산액",                  amount: surcharge,                                 display: "amount", lawRef: "§57" },
-    { number: "㊳", column: "left", label: "산출세액 계",                     amount: computedTaxTotal,                          display: "amount", formula: "㊱+㊲" },
+    { number: "㊳", column: "left", label: "산출세액 계",                     amount: computedTaxTotal,                          display: "amount", formula: "㊱+㊲", ...(capped ? { note: `${GIFT.SPECIFIC_CORP_LIMIT} 한도 초과액을 뺀 금액` } : {}) },
     { number: "㊴", column: "left", label: "이자상당액",                      amount: r.interestEquivalent ?? 0,                 display: "amount" },
 
     // ===== RIGHT 15행 (㊵~㊿ 11 + 납부방법 헤더 1 + (51)(52)(53) 3) =====
@@ -271,7 +274,12 @@ export function buildBesshi10Rows(
     //   별지9호는 같은 상태를 dash로 인쇄한다(`filing-form-9-data.ts:79` `amtRow`) — 그쪽이 옳다.
     //   ⇒ 같은 규칙으로 통일한다. 값이 실리면(B안) 자동으로 금액 표시로 돌아간다.
     //   ㊾는 §78③~⑮ 공익법인 축이라 별개지만, 「산출하지 않는 칸」이라는 점은 같다.
-    penaltyRow("㊼", "신고불성실가산세", underreport, "국기법 §47의2·§47의3"),
+    {
+      ...penaltyRow("㊼", "신고불성실가산세", underreport, "국기법 §47의2·§47의3"),
+      ...(r.filingPenaltyDetail?.eraBasis
+        ? { note: eraBasisNote(r.filingPenaltyDetail.eraBasis, r.filingPenaltyDetail.penaltyBase) }
+        : {}),
+    },
     penaltyRow("㊽", "납부지연가산세", latePayment, "국기법 §47의4"),
     penaltyRow("㊾", "공익법인 등 관련 가산세", r.publicInterestPenalty ?? 0, "상증법 §78"),
     /**

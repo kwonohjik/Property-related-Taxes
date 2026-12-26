@@ -125,7 +125,7 @@ describe("매매·증여 — 매매계약일 예외 유지 (회귀 · 결정 (a)
 /**
  * 칸을 숨긴 뒤의 막다른 길 방어 — 같은 자산-수준 값을 fallback으로 읽던 §99·§99의3·§98의8 (⑧·⑫).
  * §99·§99의3은 상속 취득이면 엔진이 취득 원인으로 불적용한다(`evaluateNew99AcquisitionGate`) — 매매계약일을 요구하지 않는다.
- * §98의8은 상속에도 열려 있어 조문 칸 「최초 매매계약일」을 가리킨다.
+ * §98의8은 분양권 상속 후 잔금 취득(「예」)이면 열려 있어 조문 칸 「최초 매매계약일」을 가리킨다.
  */
 describe("상속 — 같은 칸을 fallback으로 읽던 조문", () => {
   const withReduction = (cause: Cause, type: "new_99_3" | "new_99" | "unsold_98_8", contract = "") => {
@@ -149,7 +149,9 @@ describe("상속 — 같은 칸을 fallback으로 읽던 조문", () => {
   });
 
   it("🔴 unsold_98_8: 상속 + 남은 자산 계약일 → ⑧은 조문 칸 「최초 매매계약일」을 가리킨다(숨은 칸 아님)", () => {
-    expect(issue(withReduction("inheritance", "unsold_98_8", "2015-03-01"))?.field).toBe("reduction.unsold_98_8.contractDate988");
+    const inherited = withReduction("inheritance", "unsold_98_8", "2015-03-01");
+    inherited.assets[0].inheritedPresaleCompletedByHeir = "yes";
+    expect(issue(inherited)?.field).toBe("reduction.unsold_98_8.contractDate988");
     expect(issue(withReduction("purchase", "unsold_98_8"))?.field).toBe("assetContractDate");
   });
 });
