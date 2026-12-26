@@ -111,6 +111,13 @@ describe("SR1225-52 주택 출자 원조합원 행 — 판정일이 증여일 ·
     expect((await run(housingForm({ ...giftSame("2019-06-01"), ...OM("2010-02-01") }))).totalTax).toBe(236_511_000);
     expect((await run(housingForm({ acquisitionDate: "2019-06-01", landAcquisitionDate: "2019-06-01", ...OM("2010-02-01") }))).totalTax).toBe(236_511_000);
   });
+  it("F2-52-4 (추가 결정 10): 두 날이 달라 경위를 보지 않은 원조합원 행은 자가 재건축 행과 결론이 갈린다고 알린다 · 매매 · 같은 날은 알리지 않는다", async () => {
+    const SPLIT = "헐고 다시 지은 주택(자가 재건축)은 날짜가 달라도 취득 경위를 보아";
+    expect((await run(housingForm({ ...giftSame("2019-06-01"), ...OM("2010-02-01") }))).has(SPLIT)).toBe(1);
+    expect((await run(housingForm({ ...inhSame("2019-06-01"), ...OM("2010-02-01") }))).has(SPLIT)).toBe(1);
+    expect((await run(housingForm({ acquisitionDate: "2019-06-01", landAcquisitionDate: "2019-06-01", ...OM("2010-02-01") }))).has(SPLIT)).toBe(0);
+    expect((await run(housingForm({ ...giftSame("2010-02-01"), ...OM("2010-02-01") }))).has(SPLIT)).toBe(0);
+  });
 });
 
 describe("SR1225-54 토지 출자 원조합원 — 준공일 판정은 증여 · 상속 경위를 보지 않는다(Q-31)", () => {

@@ -86,6 +86,8 @@ export interface CrisisAcquisitionJudgment {
   bar?: CrisisOriginBarEcho;
   /** SR1225-55 — 승계조합원이 같은 세대원에게서 입주권을 받았다(또는 모름) — 배제하지 않고 확인 필요(`CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE`) */
   successorRightOrigin?: true;
+  /** SR1225-52 · 추가 결정 10 — 원조합원 행이 판정일 ≠ 증여일·상속개시일이라 같은 세대 경위를 보지 않았다(K-2) — 자가 재건축 행과 결론이 갈린다(`CRISIS_MEMBER_ORIGIN_DATE_SPLIT_NOTICE`) */
+  memberOriginDateSplit?: true;
 }
 
 /**
@@ -126,6 +128,10 @@ const successorRightOriginOf = (kind: SurchargeCrisisKind | undefined, facts: Cr
 
 const sameYmd = (a: Date | undefined, b: Date): boolean => !!a && ymdOf(a) === ymdOf(b);
 
+/** 원조합원 행이 날짜가 달라 보지 않은 같은 세대 경위가 있는가 — 자가 재건축 규칙(날짜 무관)이면 막았을 것 */
+const memberOriginDateSplitOf = (kind: SurchargeCrisisKind, facts: CrisisOriginFacts | undefined): { memberOriginDateSplit?: true } =>
+  kind === "original_member_house" && resolveCrisisOriginBar(crisisOriginFactsForKind(facts, "self_rebuild_house")) ? { memberOriginDateSplit: true } : {};
+
 /** 정밀 경로 판정 — 양도 주택 행의 위기 취득 판정일(재개발 준공일 · 주택 출자 종전주택 · 지분 · 행 취득일)이 창 안이면 경위를 본다. 조정대상지역 여부는 호출부가 가른다. */
 export function judgeCrisisAcquisitionOfHouse(h: HouseInfo): CrisisAcquisitionJudgment {
   const { date, kind } = resolveSurchargeCrisisAcquisition(h);
@@ -134,7 +140,7 @@ export function judgeCrisisAcquisitionOfHouse(h: HouseInfo): CrisisAcquisitionJu
   const sameDay = { gift: sameYmd(h.acquisitionDate, date), inheritance: sameYmd(h.inheritedDate ?? h.acquisitionDate, date) };
   const facts = crisisOriginFactsOfHouse(h);
   const bar = resolveCrisisOriginBar(crisisOriginFactsForKind(facts, kind, sameDay));
-  return bar ? { excluded: false, bar: { ...bar, date: ymdOf(date) } } : { excluded: true, ...successorRightOriginOf(kind, facts) };
+  return bar ? { excluded: false, bar: { ...bar, date: ymdOf(date) } } : { excluded: true, ...successorRightOriginOf(kind, facts), ...memberOriginDateSplitOf(kind, facts) };
 }
 
 /** fallback 판정 — 판정일(`date`)과 그 종류(`kind` — 재개발 준공일만 · 없으면 입력 취득일)는 호출부가 정한다. */
@@ -144,6 +150,14 @@ export function judgeCrisisAcquisitionOfInput(input: InputFactsSource, date: Dat
   const bar = resolveCrisisOriginBar(crisisOriginFactsForKind(facts, kind));
   return bar ? { excluded: false, bar: { ...bar, date: ymdOf(date) } } : { excluded: true, ...successorRightOriginOf(kind, facts) };
 }
+
+/**
+ * SR1225-52 · 추가 결정 10 — 이전 결정 K-2(원조합원 행은 판정일이 증여일·상속개시일과 다르면 특례 적용)를 유지하되, 자가 재건축 행(SR1225-144 — 날짜가 달라도
+ * 취득 경위를 본다)과 결론이 갈린다는 사실을 알린다.
+ */
+export const CRISIS_MEMBER_ORIGIN_DATE_SPLIT_NOTICE =
+  "증여 · 상속으로 취득한 원조합원 신축주택입니다. 위기 취득 특례 판정일(종전주택 취득일)이 증여일 · 상속개시일과 달라 같은 세대원 취득 경위(소득세 집행기준 104-0-10)를 보지 않고 특례를 적용했습니다. " +
+  "헐고 다시 지은 주택(자가 재건축)은 날짜가 달라도 취득 경위를 보아 같은 사실에서 결론이 갈립니다 — 확인이 필요합니다.";
 
 /**
  * SR1225-55 — 승계조합원이 같은 세대원에게서 조합원입주권을 받아 완공된 주택(결정 Q-32). 「주택」을 받은 경우의 배제(집행기준 104-0-10)는 그대로다.
