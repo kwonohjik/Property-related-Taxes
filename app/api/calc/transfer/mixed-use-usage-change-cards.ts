@@ -4,14 +4,16 @@
  * · 취득 때 전부 상가였던 건물 — 주택 카드가 카드마다 비과세를 다시 판정하므로, 겸용 엔진과 같은 입력(`nonHousingToHousingConversion` ·
  *   §155① 종전주택 취득일)을 싣는다. 장특은 취득일부터라 §95⑤ 혼합 공제율은 끈다(`mixedPartUsageConversion`).
  * · 일부가 이미 주택이던 건물 — 겸용 엔진이 바꾼 부분을 비과세에서 뗐으면(`housingPart.usageChangePart`) 그 몫을 주택 카드에서 떼어
- *   «바꾼 부분» 카드 두 장으로 보낸다. 판정은 다시 하지 않는다 — 엔진이 뗀 몫을 그대로 과세한다(세대 축을 지워 비과세 · 표2 · 중과가 걸리지 않는다).
+ *   «바꾼 부분» 카드 두 장으로 보낸다. 판정은 다시 하지 않는다 — 엔진이 뗀 몫을 그대로 과세한다(세대 축을 지워 비과세 · 표2가 걸리지 않는다).
+ *   다주택 중과도 단건 주택분의 판정을 따른다(`usageChangeCardSurcharge`) — 세대 축을 지워도 카드 명부는 남아, 명부로 다시 판정하면 §155① 일시적 2주택
+ *   중과 배제가 빠져 단건(기본세율)과 갈렸다(D2-V1).
  *   취득가액 · 경비는 같은 면적 비율(마이크로㎡ 정수)로 나누고 양도가액이 잔액을 흡수한다 — 카드 양도차익이 엔진 echo와 정확히 같다(증축 증가분 카드와 같은 규약).
  */
 import { toAreaMicro } from "@/lib/tax-engine/area-limit";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { mixedConversionReqInput, mixedConversionTemporaryTwoHouse, resolveMixedUsageChange } from "@/lib/tax-engine/transfer-tax-mixed-use-usage-change";
 import type { TransferTaxItemInput } from "@/lib/tax-engine/types/transfer-aggregate.types";
-import type { MixedUseAssetInput, MixedUseHousingPart } from "@/lib/tax-engine/types/transfer-mixed-use.types";
+import type { MixedUseAssetInput, MixedUseGainBreakdown, MixedUseHousingPart } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 
 type Amounts = { transferPrice: number; acquisitionPrice: number; expenses: number };
 
@@ -29,6 +31,13 @@ export function usageConversionHousingCardFacts(
     temporaryTwoHouse: mixedConversionTemporaryTwoHouse(companionEngine.temporaryTwoHouse, change, transferDate),
   };
 }
+
+/**
+ * 바꾼 부분 카드의 다주택 중과 — 단건 겸용이 주택분에 중과를 걸지 않았으면(`surchargeLthdExclusion` 없음 — 세율 · 장특 두 축의 판정 객체가 같다)
+ * 카드도 닫는다. 바꾼 부분은 같은 주택의 일부라 주택분과 같은 판정을 받는다. 단건이 중과했으면 카드도 명부로 판정한다(같은 명부 · 같은 결론).
+ */
+export const usageChangeCardSurcharge = (r: Pick<MixedUseGainBreakdown, "surchargeLthdExclusion">): Partial<TransferTaxItemInput> =>
+  r.surchargeLthdExclusion ? {} : { forceNoMultiHouseSurcharge: true };
 
 /** 바꾼 부분 카드 금액 — 엔진이 떼지 않았으면 undefined. `landBase`는 주택 토지 카드의 (배율 초과분 뺀) 취득가액 · 경비다. */
 export function usageChangePartAmounts(

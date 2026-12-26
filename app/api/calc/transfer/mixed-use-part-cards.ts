@@ -71,7 +71,7 @@ import { toAreaMicro } from "@/lib/tax-engine/area-limit";
 import { mixedUsageConversionOf } from "@/lib/tax-engine/transfer-amendment-2027";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { RENTAL_97_LTHD_IDS } from "@/lib/tax-engine/transfer-reductions/rental-97-router";
-import { minusAmounts, usageChangePartAmounts, usageConversionHousingCardFacts } from "./mixed-use-usage-change-cards";
+import { minusAmounts, usageChangeCardSurcharge, usageChangePartAmounts, usageConversionHousingCardFacts } from "./mixed-use-usage-change-cards";
 
 /** 상가분이 주택에서 갈라진 카드(land·building)에서 그 종류에 허용되지 않는 감면을 뺀다. 주택 카드·모르는 종류는 그대로. */
 function reductionsForCommercialCard(
@@ -502,9 +502,9 @@ export function buildMixedUsePartCards(
     ...(cExtT !== 0
       ? [card(MIXED_USE_PART_IDS.commercialLandExtension, "상가 부수토지(증축 증가분)", "land", false, { transferPrice: cExtT, acquisitionPrice: cExtA, expenses: cExtE }, landAcqDate, nonHousing)]
       : []),
-    // SR1225-136 — 주택 세율 · 취득일부터 표1(세대 축을 지워 비과세 · 표2 · 중과가 걸리지 않는다 — 단건 겸용 `buildHousingPart`의 `usageChangeCarve`와 같다)
-    ...(changed ? [card(MIXED_USE_PART_IDS.housingLandUsageChange, "주택 부수토지(상가에서 바꾼 부분)", "housing", false, changed.land, landAcqDate, nonHousing),
-      card(MIXED_USE_PART_IDS.housingBuildingUsageChange, "주택 건물(상가에서 바꾼 부분)", "housing", true, changed.building, bldAcqDate, nonHousing)] : []),
+    // SR1225-136 — 주택 세율 · 취득일부터 표1(세대 축을 지워 비과세 · 표2가 걸리지 않는다 — 단건 겸용 `usageChangeCarve`와 같다) · 중과는 단건 주택분 판정을 따른다
+    ...(changed ? [card(MIXED_USE_PART_IDS.housingLandUsageChange, "주택 부수토지(상가에서 바꾼 부분)", "housing", false, changed.land, landAcqDate, { ...nonHousing, ...usageChangeCardSurcharge(r) }),
+      card(MIXED_USE_PART_IDS.housingBuildingUsageChange, "주택 건물(상가에서 바꾼 부분)", "housing", true, changed.building, bldAcqDate, { ...nonHousing, ...usageChangeCardSurcharge(r) })] : []),
   ];
 
   /**

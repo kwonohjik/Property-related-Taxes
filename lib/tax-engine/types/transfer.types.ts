@@ -1419,6 +1419,7 @@ export interface TransferTaxInput {
   /**
    * 반사실 — §104⑦ 다주택 중과를 **세율·장특 두 축 모두** 적용하지 않은 세액(다주택 중과 판정 메뉴 시뮬레이션 B).
    * 서버 route만 주입한다(Zod 스키마에 없다 — 클라이언트가 보낼 수 없다). 술어 `resolveSurchargeApplication` 최상단에서 닫는다.
+   * 겸용 «바꾼 부분» 카드도 싣는다 — 단건 겸용이 주택분에 중과를 걸지 않았을 때(SR1225-136 · `mixed-use-usage-change-cards.ts`).
    */
   forceNoMultiHouseSurcharge?: boolean;
   /**
