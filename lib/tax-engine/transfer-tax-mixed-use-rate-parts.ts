@@ -121,7 +121,7 @@ function housingRateParts(args: Parameters<typeof buildMixedRateParts>[0]): Mixe
   if (!p || args.isUnregistered) return withChanged([whole]);
   const land: MixedUseRatePart = { kind: "housing_land", income: p.land.taxableGain - p.land.longTermDeduction - changedLand, holdingYears: landYears, ...surcharge };
   const building: MixedUseRatePart = { kind: "housing_building", income: p.building.taxableGain - p.building.longTermDeduction - changedBuilding, holdingYears: buildingYears, ...surcharge };
-  return withChanged(land.income + building.income === whole.income && shouldSplitHousingRateParts(land, building, args.brackets) ? [land, building] : [whole]);
+  return withChanged(land.income + building.income === whole.income && shouldSplitHousingRateParts(land, building) ? [land, building] : [whole]);
 }
 
 /** 파트별 세율 판정 연수 — 장특 보유연수를 받아 §104② 기산으로 바꾼다. `landInherited`는 토지가 상속개시일에 취득한 파트인가 */
