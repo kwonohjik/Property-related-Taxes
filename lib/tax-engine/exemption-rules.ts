@@ -166,14 +166,14 @@ export const INHERITANCE_EXEMPTION_RULES: ExemptionRule[] = [
     taxTreatment: "not_included",
     limitType: "unlimited",
     riskLevel: "high",
-    riskNote: "특수관계법인 주식 5% 초과 보유 시 초과분 과세; 3년 내 공익 외 사용 시 추징 (§48)",
+    riskNote: "특수관계법인 주식이 §16②2호의 유형별 한도를 넘으면 초과분 과세; 3년 내 공익 외 사용 시 추징 (§48)",
     requirements: [
       "공익법인(§16 ①에 열거)에 출연",
       "출연 재산이 공익 목적에 사용",
-      "특수관계법인 주식 보유 비율 5%(성실공익법인 10%) 이내",
+      "특수관계법인 주식 보유 비율이 §16②2호의 유형별 한도 이내",
     ],
     exclusions: [
-      "특수관계법인 주식 5% 초과 보유 부분",
+      "§16②2호의 유형별 한도를 넘는 특수관계법인 주식",
       "공익 외 목적 사용 시",
       "3년 이내 공익 사용 의무 미이행 시",
     ],

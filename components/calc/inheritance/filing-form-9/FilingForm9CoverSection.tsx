@@ -209,9 +209,8 @@ export function FilingForm9CoverSection({
           </table>
 
           {/* 계산 표 좌/우 (공용 BesshiColumn — ff9- testid 동결).
-              인쇄는 grid가 아니라 flex — Chromium은 grid 안의 표가 쪽을 넘을 때 되풀이되는 머리글 높이를 격자 높이에
-              넣지 않아 끝줄이 테두리 밖으로 나와 확인 문구와 겹쳤다(N-16). */}
-          <div className="grid grid-cols-1 border border-black md:grid-cols-2 print:flex print:[&>table]:w-1/2">
+              인쇄 폭은 md(768px)보다 좁을 수 있어 600px부터 2단 — 그보다 좁은 A5는 2단이면 글자가 세로로 꺾여 1단이다 */}
+          <div className="grid grid-cols-1 border border-black md:grid-cols-2 print:min-[600px]:grid-cols-2">
             <BesshiColumn rows={data.leftRows} testIdPrefix="ff9-" />
             <BesshiColumn rows={data.rightRows} testIdPrefix="ff9-" />
           </div>

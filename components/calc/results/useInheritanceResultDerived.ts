@@ -3,6 +3,7 @@
  * 800줄 정책에 따라 InheritanceTaxResultView.tsx에서 분리 (2026-06-09).
  * 컴포넌트 로컬 state에 의존하지 않으므로 훅으로 추출 가능.
  */
+import { hasCulturalDeferralContent } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { useMemo } from "react";
 import type { PrintSectionId } from "@/lib/print/inheritance-print-sections";
 import type {
@@ -25,6 +26,7 @@ import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
 import { inheritanceAssetDisplayName } from "@/lib/calc/inheritance-result-warnings";
 import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
+import { buildBuppyo5Data } from "@/lib/calc/besshi-buppyo-5-data";
 
 interface DerivedArgs {
   result: InheritanceTaxResult;
@@ -116,6 +118,7 @@ export function useInheritanceResultDerived({
       s.add("besshi-buppyo-2");
     if (result.deductionDetail) s.add("deduction-besshi");
     if (buildBuppyo4Data(result)) s.add("besshi-buppyo-4");
+    if (buildBuppyo5Data(result, heirs ?? [])) s.add("besshi-buppyo-5");
     if (result.valuationResults.length > 0) s.add("valuation-detail");
     if (hasBuildingStdReport({ estateItems: items })) s.add("building-std-report");
     if (items.some((it) => it.unlistedStockValuationV2)) s.add("unlisted-stock-besshi");
@@ -144,7 +147,7 @@ export function useInheritanceResultDerived({
     if (paymentInKindEnabled) s.add("payment-in-kind");
     // §74 문화유산 징수유예 카드(PrintSection id="cultural-heritage-deferral")는 결과뷰에 렌더되나
     // availablePrintIds 미등록으로 인쇄 선택이 불가했다 — 렌더 가드와 동일 조건으로 등록 (M-14)
-    if ((result.culturalHeritageDeferredTax ?? 0) > 0) s.add("cultural-heritage-deferral");
+    if (hasCulturalDeferralContent(result)) s.add("cultural-heritage-deferral");
     // 주의 사항 — 카드 렌더 술어와 같다(다른 카드에 없는 경고가 1건 이상)
     if (inheritanceResidualWarnings(result).length > 0) s.add("warnings");
     return s;

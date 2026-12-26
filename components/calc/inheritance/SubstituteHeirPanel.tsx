@@ -37,7 +37,7 @@ export function SubstituteHeirPanel({
 
   return (
     <ToggleCard
-      lawLinks="상증법"
+      lawLinks="민법"
       tone="rose"
       title="대습상속인 (민법 §1001·§1003②)"
       description="사망·결격된 자녀·형제를 갈음하여 상속하는 손자녀·며느리·사위. ON 시 실제 상속인으로 법정상속분(§1010) 배분."
@@ -139,7 +139,7 @@ export function SubstituteHeirPanel({
               대습 그룹 내 역할 (§1010②)
             </p>
             <RadioCardGroup
-              lawLinks="상증법"
+              lawLinks="민법"
               name={`subst-role-${heir.id}`}
               tone="rose"
               layout="inline"

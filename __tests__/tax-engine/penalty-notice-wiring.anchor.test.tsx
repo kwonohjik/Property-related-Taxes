@@ -195,7 +195,9 @@ describe("PNW-3 증여 — 창업자금 특례(2-스트림)·서식별 병존", 
       input: { giftDate: "2013-06-10", giftItems: [], filingPenalty: { filingStatus: "late", statutoryDeadline: "2013-09-30", actualFilingDate: "2013-10-20" } } as never,
     });
     expect(a.coexisting).toBe(true);
-    expect(a.notices).toHaveLength(1);
-    expect(a.notices[0]).toContain(LATE_FILING_PAYMENT_REQUIRED_NOTICE);
+    // 2013년 증여분이라 산출세액 기준 확인 필요 고지가 함께 실린다 — 그 고지도 서식 수와 무관하게 1번
+    expect(a.notices).toHaveLength(2);
+    expect(a.notices.filter((n) => n.includes(LATE_FILING_PAYMENT_REQUIRED_NOTICE))).toHaveLength(1);
+    expect(a.notices.filter((n) => n.includes("산출세액"))).toHaveLength(1);
   });
 });

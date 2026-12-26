@@ -6,6 +6,9 @@
 
 import type { ExemptionCheckedItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
+import { relatedStockEra } from "@/lib/tax-engine/public-interest-stock-limit";
+import { relatedStockTypeOptions } from "@/lib/tax-engine/public-interest-stock-limit";
+import type { RelatedStockOpening } from "@/lib/tax-engine/public-interest-stock-limit";
 
 /**
  * 금양임야·묘토 비과세 면적 입력 검증 (상증령 §8③1·2호).
@@ -28,6 +31,24 @@ export function validateExemptionAreaInput(
 }
 
 /**
+ * §16② 비율이 상속개시일·신고기한으로 확정되지 않는 구간 — 주식을 출연받은 사업연도의 답이 있고
+ * 고른 유형이 그 답의 시기여야 한다(법률 제17654호 부칙 §3·§5). 다른 시기는 남은 답을 읽지 않는다.
+ * ⑧·⑫·단계 진행·화면 미리보기·사이드바가 같은 술어를 쓴다.
+ */
+export function relatedStockBusinessYearIssue(
+  item: ExemptionCheckedItem,
+  opening: RelatedStockOpening,
+): string | null {
+  if (item.ruleId !== "inh_public_interest" || item.publicInterestType == null) return null;
+  if (relatedStockEra(opening) !== "transition") return null;
+  if (item.relatedStockBusinessYear == null)
+    return "공익법인 주식 한도(§16②): 주식을 출연받은 공익법인의 사업연도가 2021.1.1. 전에 시작했는지 선택하세요.";
+  if (!relatedStockTypeOptions(opening, item.relatedStockBusinessYear).includes(item.publicInterestType))
+    return "공익법인 주식 한도(§16②): 선택한 사업연도에 맞는 공익법인 유형을 고르세요.";
+  return null;
+}
+
+/**
  * 갭5a — 공익법인 특수관계법인 주식 한도 자동계산 입력 검증 (§16②).
  * publicInterestType(유형 토글) 선택 시 발행총수·출연주식수·주당평가액 미입력 차단.
  * 부분 입력을 허용하면 전액 불산입으로 fallback되어 과소과세 → 차단(자동 fallback 금지, ⑧).
@@ -35,9 +56,12 @@ export function validateExemptionAreaInput(
  */
 export function validateRelatedStockInput(
   exemptions: ExemptionCheckedItem[] | undefined,
+  opening: RelatedStockOpening,
 ): string | null {
   for (const it of exemptions ?? []) {
     if (it.ruleId !== "inh_public_interest" || it.publicInterestType == null) continue;
+    const yearIssue = relatedStockBusinessYearIssue(it, opening);
+    if (yearIssue) return yearIssue;
     if ((it.relatedStockTotalShares ?? 0) <= 0)
       return "공익법인 특수관계법인 주식 한도(§16②)를 적용하려면 발행주식총수등을 입력해야 합니다.";
     if ((it.relatedStockDonatedShares ?? 0) <= 0)
@@ -72,10 +96,11 @@ export function validateExemptionItemAllocations(
  */
 export function validateAllExemptionInputs(
   exemptions: ExemptionCheckedItem[] | undefined,
+  opening: RelatedStockOpening,
 ): string | null {
   const areaErr = validateExemptionAreaInput(exemptions);
   if (areaErr) return areaErr;
-  const stockErr = validateRelatedStockInput(exemptions);
+  const stockErr = validateRelatedStockInput(exemptions, opening);
   if (stockErr) return stockErr;
   for (const ex of exemptions ?? []) {
     const allocErr = validateExemptionItemAllocations(ex);

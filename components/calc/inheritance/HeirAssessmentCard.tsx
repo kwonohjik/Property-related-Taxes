@@ -123,7 +123,7 @@ export function HeirAssessmentCard({
 
       {farming.type === "personal" && (
         <ToggleCard
-          lawLinks="상증법"
+          lawLinks="상증령"
           tone="violet"
           size="sm"
           title="거주지 충족 (§16③1호나)"
@@ -136,7 +136,7 @@ export function HeirAssessmentCard({
 
       {farming.type === "corporate" && (
         <ToggleCard
-          lawLinks="상증법"
+          lawLinks="상증령"
           tone="violet"
           size="sm"
           title="신고기한 임원 + 2년 내 대표이사 (§16③2호나)"
@@ -150,7 +150,7 @@ export function HeirAssessmentCard({
       {farming.type === "personal" && (
         <>
           <ToggleCard
-            lawLinks="상증법"
+            lawLinks="상증령"
             tone="rose"
             size="sm"
             title="§16⑭1호 — 사업소득금액+총급여 3,700만원 이상 과세기간"
@@ -163,7 +163,7 @@ export function HeirAssessmentCard({
             disabledReason={INCOME_EXEMPT_REASON}
           />
           <ToggleCard
-            lawLinks="상증법"
+            lawLinks="상증령"
             tone="rose"
             size="sm"
             title="§16⑭2호 — 총수입금액 기준 이상 과세기간"

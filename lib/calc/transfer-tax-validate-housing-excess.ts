@@ -16,6 +16,7 @@ import { appurtenantCardsZoneMessage } from "./appurtenant-card-zone-pending";
 import { appurtenantCardsZoneShortfall } from "./appurtenant-card-zone-pending";
 import { housingExcessPartModeMismatch } from "./housing-excess-split";
 import { housingExcessNeedsCarryoverParts } from "./housing-excess-split";
+import { housingExcessNeedsBgStdSplit } from "./housing-excess-split";
 import { housingExcessAcqContractParts, housingExcessNeedsAcqContract } from "./housing-excess-acq-contract";
 import { resolveLandStdAtTransfer } from "./transfer-tax-split-acq-mode";
 import { fieldError } from "./transfer-tax-validate-field";
@@ -75,6 +76,7 @@ export function validateHousingExcessSplitInputs(
         "증여자가 같은 날 함께 취득해 구분 금액이 없으면 취득 당시 기준시가 비율로 나눈 금액을 입력합니다 (소득세법 §104의3①5호·시행령 §166⑥).",
     );
   }
+  if (housingExcessNeedsBgStdSplit(a, transferDate, isNonPrimary)) return validateBgExcessStd(a, label, transferDate);
   if (!housingExcessNeedsLandSplit(a, transferDate, isNonPrimary)) return null;
   const excess = housingExcessAreaOfAsset(a, transferDate);
   const extensionReason = footprintExtensionSplitReason(a, transferDate, excess, isNonPrimary);
@@ -133,6 +135,21 @@ export function validateHousingExcessSplitInputs(
     if (land === null) return fieldError("housingExcessLandCapex", `${capexHead} 그중 토지분 자본적지출을 입력하세요 (전부 건물분이면 0).`);
     if (building === null) return fieldError("housingExcessLandCapex", `${capexHead} 토지분은 0 이상 ${total.toLocaleString("ko-KR")} 이하여야 합니다.`);
   }
+  return null;
+}
+
+/** 부담부증여 × 같은 날 취득 — 초과분 분리의 기준시가 6칸(⑤ 카드와 ② 양도정보·§159 블록이 나눠 받는다). 순서는 취득시 → 양도시. */
+function validateBgExcessStd(a: AssetForm, label: string, transferDate: string | undefined): string | null {
+  const head =
+    `${label}: 토지 면적이 건물 정착면적의 지역별 배율 한도를 ${housingExcessAreaOfAsset(a, transferDate).toFixed(2)}㎡ 넘습니다 — 초과분은 비사업용 토지로 분리해 과세하므로 ` +
+    "토지·건물 가액을 나눌 기준시가가 필요합니다 (소득세법 §104의3①5호·시행령 §159·§166⑥).";
+  const name = housingDisclosedPriceName(resolveHousingKind(a));
+  if (!positive(a.standardPriceAtAcq)) return fieldError("standardPriceAtAcq", `${head} 취득 당시 ${name}(부수토지 포함 총액)을 입력하세요.`);
+  if (!positive(a.standardPricePerSqmAtAcq)) return fieldError("standardPricePerSqmAtAcq", `${head} 취득 당시 ㎡당 개별공시지가를 입력하세요.`);
+  if (!positive(a.buildingStandardPriceAtAcq)) return fieldError("buildingStandardPriceAtAcq", `${head} 취득 당시 건물 기준시가를 입력하세요.`);
+  if (!positive(a.standardPriceAtTransfer)) return fieldError("standardPriceAtTransfer", `${head} 양도 당시 ${name}(부수토지 포함 총액)을 입력하세요.`);
+  if (!((resolveLandStdAtTransfer(a) ?? 0) > 0)) return fieldError("standardPricePerSqmAtTransfer", `${head} 양도 당시 ㎡당 개별공시지가를 입력하세요.`);
+  if (!positive(a.buildingStandardPriceAtTransfer)) return fieldError("buildingStandardPriceAtTransfer", `${head} 양도 당시 건물 기준시가를 입력하세요.`);
   return null;
 }
 

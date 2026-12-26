@@ -43,7 +43,7 @@ export function FarmingHeirQualificationSection({
       {showAssessments && (
         <div className="space-y-2">
           <ToggleCard
-            lawLinks="상증법"
+            lawLinks="상증령"
             tone="violet"
             size="sm"
             title="상속인별 자격 분리 평가 (부록 A)"

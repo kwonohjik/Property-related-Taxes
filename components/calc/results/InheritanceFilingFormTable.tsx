@@ -94,7 +94,7 @@ export function InheritanceFilingFormTable({
             사전증여재산 명세 (상증법 §13)
           </p>
           <p className="text-caption text-gray-600 dark:text-gray-400 mt-0.5">
-            상속세 및 증여세법 시행규칙 별지 제9호서식 부표 1 (가산하는 증여재산가액) 보조 명세 · 영리법인은 부표 5 별도 양식
+            상속세 및 증여세법 시행규칙 별지 제9호서식 부표 1 (가산하는 증여재산가액) 보조 명세
           </p>
         </div>
         <ExpandToggleButton open={open} onClick={() => setOpen((p) => !p)} tone="slate" />

@@ -30,6 +30,9 @@ import type {
   FarmingPostMgmtResult,
 } from "@/lib/tax-engine/types/inheritance-farming.types";
 import { useInputBoundResult } from "@/lib/hooks/use-input-bound-result";
+import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_2016_POSTMGMT_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 const VIOLATION_OPTIONS: Array<{
   value: FarmingPostMgmtViolation;
@@ -137,6 +140,7 @@ function FarmingPostMgmtPageInner() {
     return (
       violationDate.length === 10 &&
       inheritanceStartDate.length === 10 &&
+      !deathDateBelowTaxFloor(inheritanceStartDate) &&
       filingDeadline.length === 10 &&
       parseAmount(originalDeduction) > 0 &&
       // 재계산 base 명시 입력 필수(빈칸=silent 0 방지) — 0도 유효값이라 비어있지 않음으로 판정
@@ -213,6 +217,13 @@ function FarmingPostMgmtPageInner() {
             상속개시일
           </label>
           <DateInput value={inheritanceStartDate} onChange={setInheritanceStartDate} />
+          {deathDateBelowTaxFloor(inheritanceStartDate) && (
+            <div data-testid="postmgmt-death-date-block">
+              <ToneCard tone="rose">
+                <p className="text-xs">{PRE_2016_POSTMGMT_MESSAGE}</p>
+              </ToneCard>
+            </div>
+          )}
           <p className="text-micro text-muted-foreground">
             §18의3④ 5년 사후관리기간 기산 (경과 후 처분·종사중단은 무추징)
           </p>

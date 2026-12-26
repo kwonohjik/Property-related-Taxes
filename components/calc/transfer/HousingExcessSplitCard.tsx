@@ -53,6 +53,9 @@ import {
   resolveHousingKind,
 } from "@/lib/calc/phd-housing-term";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import { housingExcessNeedsBgStdSplit } from "@/lib/calc/housing-excess-split";
+import { needsBgAcqStdPriceInput } from "@/lib/calc/burdened-gift-acq-std-price";
+import { stdPriceAtTransferComesFromElsewhere } from "@/lib/calc/burdened-gift-transfer-price-scope";
 
 interface Props {
   asset: AssetForm;
@@ -88,7 +91,11 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
       </ToneCard>
     );
   }
-  if (!housingExcessNeedsLandSplit(asset, transferDate, isNonPrimary)) return null;
+  // 부담부증여 × 같은 날 취득 — 같은 칸으로 §159 토지분·건물분을 나눈다. 자본적지출·계약서 구분 칸은 열리지 않는다.
+  const bg = housingExcessNeedsBgStdSplit(asset, transferDate, isNonPrimary);
+  if (!bg && !housingExcessNeedsLandSplit(asset, transferDate, isNonPrimary)) return null;
+  // 부담부증여 화면이 이미 그리는 총액 칸은 다시 그리지 않는다 — 시가 평가는 양도시 총액 칸이 화면에 없어 여기서 받는다.
+  const bgAskTransferTotal = bg && stdPriceAtTransferComesFromElsewhere(asset);
   // 5칸 경로의 이름 — 주택 종류 신호(`resolveHousingKind`)를 따른다. ⑧ 메시지(`validateHousingExcessSplitInputs`)와 같은 함수·같은 이름.
   // 신호가 없으면(PHD 라디오 기본값만 있는 공동주택일 수 있음) 두 이름을 함께 적는다.
   const kind = resolveHousingKind(asset);
@@ -104,7 +111,7 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
   // 공동주택은 날짜로 단정하지 않는다 — 공시가격 유무가 단지마다 달라 «있었으면 그 값, 없었으면 §164⑥·⑦ 산식 결과»를 조건 문장으로 안내한다(⑧ 메시지와 같은 문장).
   const apartment = kind === "apartment";
   const preDisclosure = !apartment && isBeforeHousePriceFirstDisclosure(asset.acquisitionDate);
-  const acqTotalElsewhere = inheritedTotal || deriveLegacyPartAcqMode(asset) !== "actual";
+  const acqTotalElsewhere = bg ? needsBgAcqStdPriceInput(asset) : inheritedTotal || deriveLegacyPartAcqMode(asset) !== "actual";
   const capex = housingExcessNeedsCapexSplit(asset, transferDate, isNonPrimary) ? housingExcessCapexParts(asset) : null;
   const contractOpen = housingExcessNeedsAcqContract(asset, transferDate);
   const contract = housingExcessAcqContractParts(asset);
@@ -124,7 +131,7 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
           {inheritedTotal
             ? " (상속·증여 평가액을 건물 기준시가와 토지 개별공시지가로 안분 — 상속세및증여세법 §61①4호, 서면인터넷방문상담4팀-688)."
             : " (소득세법 시행령 §166⑥ · 부가가치세법 시행령 §64①1호)."}{" "}
-          아래 {COUNT_WORD[(acqTotalElsewhere ? 4 : 5) + (capex ? 1 : 0)]} 칸을 모두 입력하세요.
+          아래 {COUNT_WORD[(acqTotalElsewhere ? 4 : 5) + (capex ? 1 : 0) + (bgAskTransferTotal ? 1 : 0)]} 칸을 모두 입력하세요.
         </p>
 
         <div className="space-y-2">
@@ -133,7 +140,9 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
             <p className="text-caption text-amber-900 dark:text-amber-200" data-testid="housing-excess-acq-total-elsewhere">
               {inheritedTotal
                 ? "취득시 개별주택가격(부수토지 포함)은 위에서 입력한 상속·증여 평가액(개별주택가격)을 그대로 씁니다."
-                : `취득시 ${disclosedName}(부수토지 포함)은 취득가액 산정 방식에서 입력한 「취득시 기준시가」를 그대로 씁니다.`}
+                : bg
+                  ? `취득시 ${disclosedName}(부수토지 포함)은 부담부증여 「취득시 기준시가」 칸의 값을 그대로 씁니다.`
+                  : `취득시 ${disclosedName}(부수토지 포함)은 취득가액 산정 방식에서 입력한 「취득시 기준시가」를 그대로 씁니다.`}
             </p>
           ) : (
             <FieldCard
@@ -231,6 +240,23 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
 
         <div className="space-y-2">
           <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">양도 당시</p>
+          {bgAskTransferTotal && (
+            <FieldCard
+              field="standardPriceAtTransfer"
+              label={`양도시 ${disclosedName} (부수토지 포함)`}
+              required
+              unit="원"
+              hint="증여일 직전 고시 가격입니다. 토지분 : 건물분은 아래 ㎡당 공시지가 : 건물 기준시가 비율로 나눕니다."
+            >
+              <CurrencyInput
+                label=""
+                hideUnit
+                value={asset.standardPriceAtTransfer ?? ""}
+                onChange={(v) => onChange({ standardPriceAtTransfer: v })}
+                data-testid="housing-excess-transfer-total"
+              />
+            </FieldCard>
+          )}
           <LandPriceLookupField
             label="양도시 토지 공시지가"
             data-field="standardPricePerSqmAtTransfer"

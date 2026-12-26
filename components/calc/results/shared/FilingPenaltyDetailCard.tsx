@@ -14,6 +14,7 @@ import {
   type InheritanceGiftPenaltyResult,
 } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 
 export function FilingPenaltyDetailCard({ detail }: { detail: InheritanceGiftPenaltyResult }) {
   return (
@@ -36,6 +37,11 @@ export function FilingPenaltyDetailCard({ detail }: { detail: InheritanceGiftPen
               해당해 적용제외가 성립하지 않습니다 (국세기본법 §47의3④1호 단서)
             </p>
           )}
+          {detail.eraBasis && (
+            <p className="text-caption text-rose-700 dark:text-rose-300" data-testid="filing-penalty-era-basis">
+              <FormulaText value={`기준금액 = ${detail.eraBasis.formula}`} />
+            </p>
+          )}
           {detail.fraudSplit ? (
             <>
               {/*
@@ -48,7 +54,7 @@ export function FilingPenaltyDetailCard({ detail }: { detail: InheritanceGiftPen
                   가목 — 부정행위분 {formatKRW(detail.fraudSplit.fraudBase)} ×{" "}
                   {Math.round(detail.fraudSplit.fraudRate * 100)}%
                   <span className="block text-caption text-rose-700 dark:text-rose-400">
-                    국세기본법 §47의3①1호 가목
+                    {detail.eraBasis?.ruleRef ?? "국세기본법 §47의3①1호 가목"}
                   </span>
                 </span>
                 <span className="font-mono tabular-nums text-rose-900 dark:text-rose-200">
@@ -60,7 +66,7 @@ export function FilingPenaltyDetailCard({ detail }: { detail: InheritanceGiftPen
                   나목 — 그 밖의 과소신고분 {formatKRW(detail.fraudSplit.normalBase)} ×{" "}
                   {Math.round(detail.fraudSplit.normalRate * 100)}%
                   <span className="block text-caption text-rose-700 dark:text-rose-400">
-                    국세기본법 §47의3①1호 나목
+                    {detail.eraBasis?.ruleRef ?? "국세기본법 §47의3①1호 나목"}
                   </span>
                 </span>
                 <span className="font-mono tabular-nums text-rose-900 dark:text-rose-200">

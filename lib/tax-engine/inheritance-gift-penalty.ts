@@ -37,6 +37,15 @@ import {
   type PenaltyStep,
 } from "./transfer-tax-penalty";
 import { resolveLateFilingReduction } from "./late-filing-reduction";
+import {
+  eraExclusionNotice,
+  resolveEraPenaltyReason,
+  resolvePreAmendmentBase,
+  supplementaryProvisoApplies,
+  type FilingPenaltyEra,
+  type FilingPenaltyEraBasis,
+  type PreAmendmentBase,
+} from "./inheritance-gift-penalty-era";
 import type { LatePaymentEndRule } from "./late-payment-period";
 import { parseISO } from "./utc-date";
 
@@ -192,6 +201,10 @@ export interface InheritanceGiftPenaltyResult {
   reductionAmount: number;
   /** 감면율 판정의 확인 필요 고지(2011~2014년 신고분 납부 요건) — 엔진이 결과 경고에도 싣는다 */
   notice?: string;
+  /** 시기 구분(상속개시일·증여일)의 고지 — 엔진이 결과 경고에도 싣는다 */
+  eraNotices?: string[];
+  /** 당시 규정(2015.6.30. 이전분)으로 기준 금액을 냈을 때의 산식·조문 */
+  eraBasis?: FilingPenaltyEraBasis;
   /** 적용 조문 — 가산세가 0이면 빈 문자열 */
   ruleRef: string;
   /** §47의3④1호로 0이 된 경우 그 사유 */
@@ -217,6 +230,23 @@ const ZERO: InheritanceGiftPenaltyResult = {
   ruleRef: "",
   steps: [],
 };
+
+/** 당시 규정으로 기준 금액을 냈으면 산출 단계·근거를 그 조문으로 바꾼다 */
+function applyEraBasis(
+  r: { legalBasis: string; filingPenalty: number; steps: PenaltyStep[] },
+  override: PreAmendmentBase["override"],
+): { ruleRef: string; steps: PenaltyStep[]; eraBasis?: FilingPenaltyEraBasis } {
+  if (!override) return { ruleRef: r.filingPenalty > 0 ? r.legalBasis : "", steps: r.steps };
+  const ruleRef = override.step.legalBasis as string;
+  return {
+    ruleRef: r.filingPenalty > 0 ? ruleRef : "",
+    eraBasis: { formula: override.step.formula, ruleRef },
+    steps: [
+      override.step,
+      ...r.steps.slice(1).map((s) => (s.legalBasis === r.legalBasis ? { ...s, legalBasis: ruleRef } : s)),
+    ],
+  };
+}
 
 /**
  * §48②2호 감면율 — 「법정신고기한이 지난 후 N개월 이내」.
@@ -246,16 +276,24 @@ export function resolveLateFilingReductionRate(
  * @param determinedTax 결정세액(세액공제·감면 반영 후). 국세기본법 §47의2①·§47의3①의
  *   「납부하여야 할 세액」은 세액공제를 반영한 뒤의 금액이다 — 주식 정본과 같은 근거.
  *   🔑 무신고면 §69 신고세액공제가 애초에 0이라 이중차감 우려가 없다.
+ *   2015.6.30. 이전 상속·증여분은 산출세액이 기준이다(`inheritance-gift-penalty-era.ts`).
+ * @param era 상속개시일·증여일과 그 시기의 산정 재료 — 없으면 현행 규정
  */
 export function calcInheritanceGiftFilingPenalty(
   determinedTax: number,
   input: InheritanceGiftPenaltyInput,
+  era?: FilingPenaltyEra,
 ): InheritanceGiftPenaltyResult {
   const base = Math.max(0, determinedTax);
   if (base <= 0) return ZERO;
 
-  const penaltyReason: PenaltyReason = input.penaltyReason ?? "normal";
+  const eraReason = resolveEraPenaltyReason(input.penaltyReason ?? "normal", era?.baseDate);
+  const penaltyReason = eraReason.reason;
   const isFraud = penaltyReason !== "normal";
+  const eraNoticeList = (more: string[] = []) => {
+    const all = [...(eraReason.notice ? [eraReason.notice] : []), ...more];
+    return all.length > 0 ? { eraNotices: all } : {};
+  };
 
   // ── 정기신고 ────────────────────────────────────────────────────────
   if (input.filingStatus === "on_time") {
@@ -265,7 +303,7 @@ export function calcInheritanceGiftFilingPenalty(
     //
     // ⚠️ **네 목이 같지 않다.** 다목·라목에는 각각 「부정행위인 경우는 제외한다」 단서가
     //    붙어 있고, 그 두 단서가 **가리키는 부정행위조차 서로 다르다**:
-    //      · 다목 — 「부정행위로 **상속세 및 증여세**의 과세표준을 과소신고한 경우」
+    //      · 다목 — 「부정행위로 **상속세 및 증여세**의 과세표준을 과소신고한 경우」 (2023.1.1. 이후분부터)
     //               ⇒ 이 신고의 `penaltyReason` 축 그대로다.
     //      · 라목 — 「부정행위로 인하여 **법인세**의 과세표준 및 세액을 결정·경정하는 경우」
     //               ⇒ **법인세 쪽 사실**이라 별도 입력(`corporateAdjustmentByFraud`)이다.
@@ -274,13 +312,15 @@ export function calcInheritanceGiftFilingPenalty(
     const exclusion = input.underReportExclusion;
     const exclusionOverridden =
       !!exclusion &&
-      ((exclusion === "supplementary_valuation" && isFraud) ||
+      ((exclusion === "supplementary_valuation" && isFraud && supplementaryProvisoApplies(era?.baseDate)) ||
         (exclusion === "corporate_adjustment" && !!input.corporateAdjustmentByFraud));
 
     if (exclusion && !exclusionOverridden) {
+      const notice = eraExclusionNotice(exclusion, era);
       return {
         ...ZERO,
         exclusionApplied: exclusion,
+        ...eraNoticeList(notice ? [notice] : []),
         steps: [
           {
             label: "과소신고가산세 적용제외",
@@ -292,21 +332,35 @@ export function calcInheritanceGiftFilingPenalty(
       };
     }
 
+    const originalFiledTax = Math.max(0, input.originalFiledTax ?? 0);
+    // 추가로 낼 세액이 있을 때만 당시 기준으로 바꾼다
+    const pre =
+      era && base > originalFiledTax
+        ? resolvePreAmendmentBase({
+            era,
+            filingType: "under",
+            penaltyReason,
+            fraudulentPortion: input.fraudulentPortion,
+            currentBase: base - originalFiledTax,
+            filedBefore2011: false,
+          })
+        : undefined;
     const r = calculateFilingPenalty({
-      determinedTax: base,
+      determinedTax: pre?.override ? pre.override.base : base,
       // 감면은 `determinedTax`에 이미 1회 반영돼 있다 — 재차감하면 이중차감이다.
       reductionAmount: 0,
       priorPaidTax: 0,
-      originalFiledTax: Math.max(0, input.originalFiledTax ?? 0),
+      originalFiledTax: pre?.override ? 0 : originalFiledTax,
       excessRefundAmount: 0,
       interestSurcharge: 0,
       filingType: "under",
       penaltyReason,
       // §47의3①1호 가목·나목 분해 — 미입력이면 전액 부정(정본과 같은 하위 호환)
-      fraudulentPortion: input.fraudulentPortion,
+      fraudulentPortion: pre?.override ? pre.override.fraudulentPortion : input.fraudulentPortion,
     });
 
-    const steps: PenaltyStep[] = [...r.steps];
+    const applied = applyEraBasis(r, pre?.override);
+    const steps: PenaltyStep[] = [...applied.steps];
     if (exclusionOverridden && exclusion) {
       steps.unshift({
         label: "적용제외 불성립",
@@ -327,11 +381,13 @@ export function calcInheritanceGiftFilingPenalty(
       grossPenalty: r.filingPenalty,
       reductionRate: 0,
       reductionAmount: 0,
-      ruleRef: r.filingPenalty > 0 ? r.legalBasis : "",
+      ruleRef: applied.ruleRef,
+      ...(applied.eraBasis ? { eraBasis: applied.eraBasis } : {}),
       ...(exclusionOverridden && exclusion
         ? { exclusionOverriddenByFraud: exclusion }
         : {}),
       ...(r.fraudSplit ? { fraudSplit: r.fraudSplit } : {}),
+      ...eraNoticeList(pre?.notices),
       steps,
     };
   }
@@ -340,8 +396,18 @@ export function calcInheritanceGiftFilingPenalty(
   //
   // 🔑 기한후신고가 **과소**였는지는 base 를 바꾸지 않는다 — §47의2①의 base 는 「그 신고로
   //    납부하여야 할 세액」 **전액**이다. 두 조문은 「기한까지 신고했는가」로 배타다.
+  const pre = era
+    ? resolvePreAmendmentBase({
+        era,
+        filingType: "none",
+        penaltyReason,
+        currentBase: base,
+        filedBefore2011:
+          input.filingStatus === "late" && !!input.actualFilingDate && input.actualFilingDate < "2011-01-01",
+      })
+    : undefined;
   const r = calculateFilingPenalty({
-    determinedTax: base,
+    determinedTax: pre?.override ? pre.override.base : base,
     reductionAmount: 0,
     priorPaidTax: 0,
     originalFiledTax: 0,
@@ -368,6 +434,7 @@ export function calcInheritanceGiftFilingPenalty(
         : undefined,
   });
 
+  const applied = applyEraBasis(r, pre?.override);
   return {
     filingPenalty: r.filingPenalty,
     penaltyBase: r.penaltyBase,
@@ -376,8 +443,10 @@ export function calcInheritanceGiftFilingPenalty(
     reductionRate: r.lateFilingReductionRate,
     reductionAmount: r.lateFilingReductionAmount,
     ...(r.lateFilingNotice ? { notice: r.lateFilingNotice } : {}),
-    ruleRef: r.filingPenalty > 0 ? r.legalBasis : "",
-    steps: r.steps,
+    ruleRef: applied.ruleRef,
+    ...(applied.eraBasis ? { eraBasis: applied.eraBasis } : {}),
+    ...eraNoticeList(pre?.notices),
+    steps: applied.steps,
   };
 }
 
@@ -473,8 +542,8 @@ export function calcInheritanceGiftLatePayment(
 
 /** 가산세 두 결과의 확인 필요 고지 — 상속·증여 엔진이 결과 경고(「주의 사항」·PDF)에 싣는다 */
 export function inheritanceGiftPenaltyNotices(
-  filing: Pick<InheritanceGiftPenaltyResult, "notice"> | undefined,
+  filing: Pick<InheritanceGiftPenaltyResult, "notice" | "eraNotices"> | undefined,
   latePayment: Pick<InheritanceGiftLatePaymentResult, "notice"> | undefined,
 ): string[] {
-  return [filing?.notice, latePayment?.notice].filter((n): n is string => !!n);
+  return [...(filing?.eraNotices ?? []), filing?.notice, latePayment?.notice].filter((n): n is string => !!n);
 }

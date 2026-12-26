@@ -70,7 +70,7 @@ describe("폼 → API → 결과", () => {
 
   it("공제액을 직접 입력하면 요건·순차공제 미리보기를 내지 않는다", async () => {
     const r = await runInheritanceForm(
-      form({ additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, estateItemIds: ["공장"] }] }, [factory("공장", 100 * E, { heirAllocations: split({ 갑: 50 * E, 을: 50 * E }) }), cash], { deathDate: "2015-06-01", familyBusinessDirectAmount: String(10 * E) }),
+      form({ additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, estateItemIds: ["공장"] }] }, [factory("공장", 100 * E, { heirAllocations: split({ 갑: 50 * E, 을: 50 * E }) }), cash], { deathDate: "2016-06-01", familyBusinessDirectAmount: String(10 * E) }),
     );
     expect(r.result.deductionDetail.familyBusinessDeduction).toBe(10 * E);
     expect(r.step4).toContain("요건 판정과 순차공제는 계산에 쓰지 않습니다");

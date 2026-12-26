@@ -35,12 +35,17 @@ describe("§98의9 evaluateUnsold989", () => {
     }
   });
 
+  // 7억 경계는 2026.2.27. 이후 취득분(부칙 §21) — 그 전 6억 경계는 unsold-98-9-price-limit.anchor.test.ts
   it("A-2: 취득가 7.5억 → 불적용 / 정확히 7억 → 적용 (경계 포함)", () => {
     const over = evaluateUnsold989(base({ unsoldHouseAcquisitionPrice: 750_000_000 }));
     expect(over.isEligible).toBe(false);
     expect(codesOf(over)).toContain("PRICE_EXCEEDED");
 
-    const exact = evaluateUnsold989(base({ unsoldHouseAcquisitionPrice: 700_000_000 }));
+    const exact = evaluateUnsold989(base({
+      unsoldHouseAcquisitionDate: new Date("2026-02-27"),
+      transferDate: new Date("2026-06-01"),
+      unsoldHouseAcquisitionPrice: 700_000_000,
+    }));
     expect(exact.isEligible).toBe(true);
   });
 

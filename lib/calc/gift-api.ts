@@ -41,6 +41,34 @@ export type { GiftSubFormState as GiftSubForm };
 
 export type { FormState as GiftTaxFormState };
 
+/** 폼 재산 → 엔진이 받는 재산(표시 전용 값 제거·증여일 기준 값 주입). 앞 증여를 쓰는지 보는 ⑧도 같은 재산으로 평가한다 */
+export function giftEngineItems(form: Pick<FormState, "giftItems" | "stockItems" | "giftDate">): EstateItem[] {
+  // 비상장주식 모드 strip — simple 모드인데 V2가 잔존하는 경우 엔진 전달 전 제거
+  // 지상권 잔존연수 합성 — 평가기준일(증여일) 기준 (§61③, override 우선)
+  // §63④ 예금 자동 계산 주입 — auto 모드 시 미수이자·원천징수세액 pre-inject
+  const giftDateObj = form.giftDate ? new Date(form.giftDate) : undefined;
+  return [...form.giftItems, ...form.stockItems]
+    // 별지 제10호의4 인적사항(주민등록번호 등)은 표시 전용 — 서버로 보내지 않는다
+    .map(withoutBoIdentity)
+    // 별지 제10호의3 서식 echo(§45의3 이관)도 표시 전용 — 관계별 배열이 커서 요청 본문에서 뗀다
+    .map(withoutRcForm)
+    // 별지 제10호의3 인적사항(주민등록번호 등) — 표시 전용이라 서버로 보내지 않는다
+    .map(withoutRcIdentity)
+    .map(resolveActiveUnlistedValuation)
+    // U-06 — V2 평가기준일 칸을 비우면 화면·⑧과 같은 fallback(단일 헬퍼)으로 채운다 — ⑫ 필수값
+    .map((i) => injectUnlistedV2EvaluationDate(i, form.giftDate || undefined))
+    .map((i) => injectSuperficiesRemainingYears(i, form.giftDate || undefined))
+    .map((i) => injectIntangibleRemainingYears(i, form.giftDate || undefined))
+    .map((i) => (giftDateObj ? injectSavingsAccrualIfAuto(i, giftDateObj) : i))
+    .map((i) => injectReceivableValuationDate(i, form.giftDate || undefined))
+    .map((i) => injectCbValuationDate(i, form.giftDate || undefined))
+    .map((i) => injectTrustBenefitRemainingYears(i, form.giftDate || undefined))
+    .map((i) => injectPeriodicRemainingYears(i, form.giftDate || undefined))
+    .map(injectCryptoUnitPriceIfTimeseries)
+    // §54 재해손실공제 — 적용 대상이 아닌 재산·빈 입력은 싣지 않는다(3중 패턴: UI는 칸을 숨기고 ⑧은 대상만 검사)
+    .map(normalizeGiftDisasterLoss);
+}
+
 /**
  * §54 재해손실공제 입력 정리 (④) — 합산배제증여재산·이관 법정산식 자산(`giftDisasterLossApplicable` 아님)과 손실가액이 없는 입력은
  * 키째 뗀다. 남기는 입력은 빈 보전 가능액(0)·미선택 재난 종류("")·빈 재난일을 싣지 않는다(Zod enum·정규식이 빈 문자열을 거부).
@@ -81,30 +109,7 @@ export function normalizeGiftDisasterLoss<T extends Pick<EstateItem, "giftDisast
  *   - exemptions: 빈 배열 → undefined
  */
 export function buildGiftTaxInput(form: FormState): GiftTaxInput {
-  // 비상장주식 모드 strip — simple 모드인데 V2가 잔존하는 경우 엔진 전달 전 제거
-  // 지상권 잔존연수 합성 — 평가기준일(증여일) 기준 (§61③, override 우선)
-  // §63④ 예금 자동 계산 주입 — auto 모드 시 미수이자·원천징수세액 pre-inject
-  const giftDateObj = form.giftDate ? new Date(form.giftDate) : undefined;
-  const allItems = [...form.giftItems, ...form.stockItems]
-    // 별지 제10호의4 인적사항(주민등록번호 등)은 표시 전용 — 서버로 보내지 않는다
-    .map(withoutBoIdentity)
-    // 별지 제10호의3 서식 echo(§45의3 이관)도 표시 전용 — 관계별 배열이 커서 요청 본문에서 뗀다
-    .map(withoutRcForm)
-    // 별지 제10호의3 인적사항(주민등록번호 등) — 표시 전용이라 서버로 보내지 않는다
-    .map(withoutRcIdentity)
-    .map(resolveActiveUnlistedValuation)
-    // U-06 — V2 평가기준일 칸을 비우면 화면·⑧과 같은 fallback(단일 헬퍼)으로 채운다 — ⑫ 필수값
-    .map((i) => injectUnlistedV2EvaluationDate(i, form.giftDate || undefined))
-    .map((i) => injectSuperficiesRemainingYears(i, form.giftDate || undefined))
-    .map((i) => injectIntangibleRemainingYears(i, form.giftDate || undefined))
-    .map((i) => (giftDateObj ? injectSavingsAccrualIfAuto(i, giftDateObj) : i))
-    .map((i) => injectReceivableValuationDate(i, form.giftDate || undefined))
-    .map((i) => injectCbValuationDate(i, form.giftDate || undefined))
-    .map((i) => injectTrustBenefitRemainingYears(i, form.giftDate || undefined))
-    .map((i) => injectPeriodicRemainingYears(i, form.giftDate || undefined))
-    .map(injectCryptoUnitPriceIfTimeseries)
-    // §54 재해손실공제 — 적용 대상이 아닌 재산·빈 입력은 싣지 않는다(3중 패턴: UI는 칸을 숨기고 ⑧은 대상만 검사)
-    .map(normalizeGiftDisasterLoss);
+  const allItems = giftEngineItems(form);
 
   // ⑧(`gift-tax-form-validate.ts` 「증여자를 선택하세요.」)이 미선택("")을 차단하므로
   //   ④ 도달 시 항상 선택돼 있다(anchor PF-S39-DONOR-BLOCK-SINGLE·ALLOC).

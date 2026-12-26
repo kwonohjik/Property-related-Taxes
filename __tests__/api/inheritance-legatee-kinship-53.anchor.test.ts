@@ -187,11 +187,11 @@ describe("⑧ validateInheritanceTaxInput ↔ ⑫ inheritanceTaxInputSchema", ()
   });
 
   // §53 2호·3호 괄호는 2010.1.1. 이후 증여분부터(2010.1.1. 시행 개정 부칙 제2조) — 그 전 증여의 계부모·의붓자녀는 인척(기타 친족)
-  it.each(["stepchild", "stepparent"])("차단: %s의 2010.1.1. 전 증여(상속개시 2012-06-01 · 증여 2009-12-31)", (key) => {
+  it.each(["stepchild", "stepparent"])("차단: %s의 2010.1.1. 전 증여(상속개시 2016-06-01 · 증여 2009-12-31)", (key) => {
     const MSG2010 = legateeStepKinshipBefore2010Message(X[key].name);
     const base = inhInput(X[key]);
     const gifts = [{ ...giftTo(X[key], 100_000_000, "2009-12-31") }];
-    const i = { ...base, deathDate: "2012-06-01", preGiftsWithin10Years: gifts, creditInput: { isFiledOnTime: true, priorGifts: gifts } };
+    const i = { ...base, deathDate: "2016-06-01", preGiftsWithin10Years: gifts, creditInput: { isFiledOnTime: true, priorGifts: gifts } };
     expect(validateInheritanceTaxInput(i as InheritanceTaxInput)).toBe(`사전증여 1: ${MSG2010}`);
     expect(zodIssues(i)).toContainEqual({ path: "preGiftsWithin10Years.0.doneeId", message: MSG2010 });
     // 2010-01-01 증여는 통과(경계)

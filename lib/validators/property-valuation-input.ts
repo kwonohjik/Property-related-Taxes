@@ -109,8 +109,12 @@ export const exemptionCheckedItemSchema = z.object({
   excessStockAmount: z.number().nonnegative().optional(),
   // 갭5a: §16② 특수관계법인 주식 한도 자동계산 입력 (누락 시 침묵 strip — ⑫)
   publicInterestType: z
-    .enum(["general", "charity_no_voting", "mutual_investment_restricted", "art48_11_unmet"])
+    .enum([
+      "general", "charity_no_voting", "mutual_investment_restricted", "art48_11_unmet",
+      "legacy_general", "legacy_sincere", "legacy_sincere_charity",
+    ])
     .optional(),
+  relatedStockBusinessYear: z.enum(["before_2021", "from_2021"]).optional(),
   relatedStockDonatedShares: z.number().nonnegative().optional(),
   relatedStockTotalShares: z.number().nonnegative().optional(),
   relatedStockPriorHeld: z.number().nonnegative().optional(),

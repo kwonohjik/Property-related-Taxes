@@ -265,7 +265,7 @@ export function MixedUseTotalTaxSection({ breakdown, formData, open, onToggle }:
           <Row
             label="농어촌특별세 납부지연가산세"
             value={fmt(t.ruralSurtaxDelayedPenalty.penalty)}
-            formula={`${formatDelayedPaymentFormula(t.ruralSurtaxDelayedPenalty.delayed, "미납 농어촌특별세")} (국세기본법 §2 1호 차목 · §47의4①)`}
+            formula={`${formatDelayedPaymentFormula(t.ruralSurtaxDelayedPenalty.delayed, "미납 농어촌특별세")} (국세기본법 §2 1호 타목 · §47의4①)`}
           />
         )}
         {t.localIncomePenalty && t.localIncomePenalty.total > 0 && (

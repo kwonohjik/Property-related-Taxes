@@ -22,7 +22,7 @@ import { LegacyGenerationSkipCard } from "./LegacyGenerationSkipCard";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
-import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { foreignAddressHeirDescription } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { asksAllHeirsAbroad } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -115,7 +115,7 @@ export function Step0({
             {deathDateBelowTaxFloor(form.deathDate) && (
               <div data-testid="inheritance-death-date-floor-notice">
                 <ToneCard tone="rose">
-                  <p className="text-xs">{PRE_1997_INHERITANCE_TAX_MESSAGE}</p>
+                  <p className="text-xs">{PRE_2016_INHERITANCE_TAX_MESSAGE}</p>
                 </ToneCard>
               </div>
             )}
@@ -262,6 +262,7 @@ export function Step2({
         value={form.exemptionItems}
         onChange={(items) => set({ exemptionItems: items })}
         heirs={form.heirs}
+        opening={{ deathDate: form.deathDate || undefined, ...inheritanceFilingAddressOf(form) }}
       />
 
       {/* 협의분할 모드 토글 (amber tone) */}
@@ -376,6 +377,7 @@ export function Step3({ form, set }: { form: FormState; set: FormSet }) {
       onChange={(gifts) => set({ priorGifts: gifts })}
       mode="inheritance"
       heirs={form.heirs}
+      nonResidentDecedent={form.decedentType === "non_resident"}
       // PR 1 (2026-05-22): 상속세 모드 모달 활성화
       currentDeathDate={form.deathDate}
       // 영리법인 Heir 1건 이상 시 1-클릭 영리법인 import 자동 활성화

@@ -567,6 +567,7 @@ export function calcHeirAllocation(
     legalShares,
     deferredTax: culturalDeferral?.deferredTax ?? 0,
     surchargeShares: culturalDeferral?.surchargeShares,
+    deductedByHeir: culturalDeferral?.deductedByHeir,
     isFiledOnTime,
     filingRatePct,
   });

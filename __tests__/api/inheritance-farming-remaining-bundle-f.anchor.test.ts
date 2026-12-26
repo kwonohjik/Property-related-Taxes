@@ -13,6 +13,7 @@ vi.mock("@/lib/api/rate-limit", () => ({
 import { POST } from "@/app/api/calc/inheritance/route";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { suggestFarmingAssetValue } from "@/lib/calc/inheritance-deduction-suggest";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { FARMING_FOREST_BURIAL_NOTICE } from "@/lib/tax-engine/deductions/farming-notices";
 import { FARMING_GRAVE_LAND_NOTICE } from "@/lib/tax-engine/deductions/farming-notices";
 import { FARMING_UNCLASSIFIED_BURIAL_NOTICE } from "@/lib/tax-engine/deductions/farming-notices";
@@ -196,10 +197,18 @@ describe("N-96 비과세 금양임야·묘토와 겹치는지 알린다 (계산�
 });
 
 describe("N-138 상속개시일의 한도를 적는다", () => {
-  it("2015년 상속은 5억", async () => {
-    const r = await run({ items: [farm({ marketValue: 40 * E }), cash], deathDate: "2015-06-01" });
-    expect(r.deduction).toBe(5 * E);
-    expect(r.notes).toContain("5억 한도 적용 시 공제액 = 5억");
+  // ⑧·⑫는 2016.1.1. 전 상속을 막는다 — 옛 한도는 ④ 자동값과 엔진 직접 호출로 고정한다
+  it("2015년 상속은 5억", () => {
+    const items = [farm({ marketValue: 40 * E }), cash];
+    const suggested = suggestFarmingAssetValue(items, personal, "2015-06-01", HEIRS);
+    const r = calcInheritanceTax({
+      decedentType: "resident", deathDate: "2015-06-01", heirs: HEIRS, estateItems: items, preGiftsWithin10Years: [],
+      funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+      deductionInput: { heirs: HEIRS, farming: personal, farmingAssetValue: suggested.value },
+      creditInput: { isFiledOnTime: true },
+    } as InheritanceTaxInput);
+    expect(r.deductionDetail.farmingDeduction).toBe(5 * E);
+    expect((suggested.notes ?? []).join("\n")).toContain("5억 한도 적용 시 공제액 = 5억");
   });
 });
 

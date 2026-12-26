@@ -78,6 +78,8 @@ export interface PriorGiftInputProps {
    * 옮기고, 표는 이미 들어간 반대편 부모 행에 안내를 띄운다. 없으면 둘 다 하지 않는다.
    */
   decedentGender?: DecedentGender;
+  /** 상속세 모드 — 피상속인이 비거주자. 국내에 있는 재산을 증여한 경우에만 가산한다(상증법 §13②) */
+  nonResidentDecedent?: boolean;
 }
 
 export function PriorGiftInput({
@@ -92,6 +94,7 @@ export function PriorGiftInput({
   allowCorporateImport,
   nomineeAggregation = false,
   decedentGender,
+  nonResidentDecedent = false,
 }: PriorGiftInputProps) {
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   // 편집 모달 대상 — PriorGift에 행 id가 없어 index 기반 (UI ephemeral, zustand 금지)
@@ -175,7 +178,9 @@ export function PriorGiftInput({
               : "동일인 사전증여 합산 (§47)"}
           </h3>
           <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-            최근 {windowYears} 이내 증여 내역을 입력하세요
+            {mode === "inheritance" && nonResidentDecedent
+              ? `최근 ${windowYears} 이내에 국내에 있는 재산을 증여한 내역만 입력하세요 (상증법 §13②)`
+              : `최근 ${windowYears} 이내 증여 내역을 입력하세요`}
           </p>
         </div>
         <div className="flex items-center gap-2">

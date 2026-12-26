@@ -1,6 +1,7 @@
 /**
  * 과세표준 입력의 노출 술어·④ 변환·⑧ 검증 (⑤ 카드와 같은 술어)
  * - 차량·기계장비(「지방세법」 §10의5①·영 §18의3): 시가인정액·특수관계인 칸을 쓰지 않고, 시가표준액보다 적은 신고가액의 예외 사유를 묻는다
+ * - 특수관계인 칸은 부동산(토지·건축물)에만 — 부당행위계산(영 §18의2) 대상
  * - 주택의 부속토지만 취득(영 §11의3·§18의2 괄호): 저가 거래 차액을 전체 주택으로 환산한다(2026.6.1. 이후)
  * 화면에서 숨긴 칸에 남은 값은 보내지 않는다.
  */
@@ -10,6 +11,7 @@ import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { isFamilySale } from "@/lib/tax-engine/acquisition-family-sale";
 import { convertsToWhole } from "@/lib/tax-engine/acquisition-low-price";
+import { isRealtyProperty } from "@/lib/tax-engine/acquisition-non-realty-rate";
 import { houseLandOnlyIssue } from "@/lib/tax-engine/acquisition-low-price";
 import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
 import { isVehicleOrMachinery } from "@/lib/tax-engine/acquisition-vehicle-tax-base";
@@ -28,7 +30,7 @@ export function usesMarketValueInput(form: FormState): boolean {
 
 /** 특수관계인 부당행위계산(영 §18의2 — 「부동산을 취득한 경우」)을 물을 수 있는가 */
 export function relatedPartyVisible(form: FormState): boolean {
-  return !isGiftLikeCause(form.acquisitionCause) && !isFamilySale(form) && !isVehicleOrMachinery(form.propertyType);
+  return !isGiftLikeCause(form.acquisitionCause) && !isFamilySale(form) && isRealtyProperty(form.propertyType);
 }
 
 /** 시가표준액보다 적은 신고가액의 예외 사유 — 결과가 달라지는 경우(신고가액 < 시가표준액)에만 묻는다. 경매·공매는 취득 원인으로 판정 */

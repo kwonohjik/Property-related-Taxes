@@ -95,7 +95,17 @@ export function buildInheritanceSummaryRows(result: InheritanceTaxResult): Inher
   const underreport = result.underreportPenalty ?? 0;
   const latePayment = result.latePaymentPenalty ?? 0;
   if (underreport > 0) {
-    push({ label: "신고불성실가산세 (국세기본법 §47의2·§47의3)", amount: underreport, sign: "+", sub: true });
+    const detail = result.filingPenaltyDetail;
+    const era = detail?.eraBasis;
+    if (detail && era) {
+      push({ label: `가산세 기준 금액 = ${era.formula}`, amount: detail.penaltyBase, sub: true });
+    }
+    push({
+      label: `신고불성실가산세 (${era?.ruleRef ?? "국세기본법 §47의2·§47의3"})`,
+      amount: underreport,
+      sign: "+",
+      sub: true,
+    });
   }
   if (latePayment > 0) {
     push({ label: "납부지연가산세 (국세기본법 §47의4)", amount: latePayment, sign: "+", sub: true });

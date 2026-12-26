@@ -87,7 +87,8 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.PUBLIC_CORP_EXCLUSION",
     citation: "상증법 §16",
-    keywords: ["공익법인등", "출연한 재산의 가액", "상속세 과세가액에 산입하지 아니한다", "발행주식총수"],
+    // ②2호 비율·다목 — 시기 구분(public-interest-stock-limit.ts)의 현행 쪽
+    keywords: ["공익법인등", "출연한 재산의 가액", "상속세 과세가액에 산입하지 아니한다", "발행주식총수", "출연받은 주식등의 의결권을 행사하지 아니할 것", "제48조제11항 각 호의 요건을 충족하지 못하는 공익법인등"],
     keywordMode: "ALL",
   },
   {

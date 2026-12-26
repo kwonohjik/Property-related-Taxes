@@ -4,7 +4,7 @@
  *
  *   G4-E1 부채 행 「현재가치 할인」 → 장기 현가할인 3억 2031-12-20 → 평가액 칸 150,074,690 읽기 전용
  *   G4-E2 시설물이용권 5년 간주 1억(장부 1억) → 68,058,320 · 부채 차액 △31,941,680 · 산출근거 카드
- *   G4-E3 상속개시일 2009-12-31 → 두 현가 옵션 비활성 + 시행 전 안내
+ *   G4-E3 증여일 2009-12-31 → 두 현가 옵션 비활성 + 시행 전 안내 (상속세 계산은 2016.1.1. 이후만이라 증여 마법사)
  *   G4-E4 상속 마법사 계산 — `/api/calc/inheritance` 요청 본문에 신규 키(valuationMethod·payablePrincipal)가 실리고
  *         응답 200 · 서버 평가액 690,670,000(신규 키가 엔진까지 도달) · 결과 별지 제4쪽 부채 행 평가액 68,058,320
  *         입력은 교재 영업권 사례(inheritance-unlisted-goodwill-textbook.spec.ts)와 같은 최소 정식평가.
@@ -12,10 +12,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import { addHeir, calcAndWaitResult, closeStockModal, fillDateAndVerify, nextSteps } from "./_helpers/tax-flow";
 
-async function openLiabilityRow(page: Page, date: { year: string; month: string; day: string }) {
-  await page.goto("/calc/inheritance-tax");
+async function openLiabilityRow(
+  page: Page,
+  date: { year: string; month: string; day: string },
+  wizard: "inheritance" | "gift" = "inheritance",
+) {
+  await page.goto(`/calc/${wizard}-tax`);
   await fillDateAndVerify(page, date);
-  await addHeir(page, "heir", "child");
+  if (wizard === "inheritance") await addHeir(page, "heir", "child");
   await nextSteps(page, 1);
   await page.getByRole("button", { name: /주식·지분 추가/ }).click();
   await page.getByRole("button", { name: /비상장주식/ }).click();
@@ -67,9 +71,9 @@ test.describe("채무 현가할인 §58②", () => {
     await expect(page.getByTestId("valuation-delta-liability-total")).toHaveText("△31,941,680");
   });
 
-  test("G4-E3 2009-12-31 상속 → 현가 옵션 비활성", async ({ page }) => {
+  test("G4-E3 2009-12-31 증여 → 현가 옵션 비활성", async ({ page }) => {
     test.setTimeout(120_000);
-    const { dialog, rowId } = await openLiabilityRow(page, { year: "2009", month: "12", day: "31" });
+    const { dialog, rowId } = await openLiabilityRow(page, { year: "2009", month: "12", day: "31" }, "gift");
     await expect(dialog.getByTestId(`payable-method-${rowId}-pv_schedule`)).toBeDisabled();
     await expect(dialog.getByTestId(`payable-method-${rowId}-deemed_5y`)).toBeDisabled();
     await expect(dialog.getByText(/2010\.2\.17\. 이전 상속·증여분/).first()).toBeVisible();

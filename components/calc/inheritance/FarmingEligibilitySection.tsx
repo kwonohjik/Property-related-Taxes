@@ -316,7 +316,7 @@ export function FarmingEligibilitySection({
             {farming.type === "personal" ? (
               <>
                 <ToggleCard
-                  lawLinks="상증법"
+                  lawLinks="상증령"
                   tone="violet"
                   size="sm"
                   title="8년 이상 직접 영농 종사 (§16②1호가)"
@@ -325,7 +325,7 @@ export function FarmingEligibilitySection({
                   onCheckedChange={(v) => update({ decedentEightYearFarming: v })}
                 />
                 <ToggleCard
-                  lawLinks="상증법"
+                  lawLinks="상증령"
                   tone="violet"
                   size="sm"
                   title="거주지 충족 (§16②1호나)"
@@ -344,7 +344,7 @@ export function FarmingEligibilitySection({
               </>
             ) : (
               <ToggleCard
-                lawLinks="상증법"
+                lawLinks="상증령"
                 tone="violet"
                 size="sm"
                 title="법인 8년 경영 + 최대주주 50%+ 유지 (§16②2호)"
@@ -405,7 +405,7 @@ export function FarmingEligibilitySection({
                 />
                 {farming.type === "personal" && (
                   <ToggleCard
-                    lawLinks="상증법"
+                    lawLinks="상증령"
                     tone="violet"
                     size="sm"
                     title="상속인 거주지 충족 (§16③1호나)"
@@ -431,7 +431,7 @@ export function FarmingEligibilitySection({
             />
             {farming.type === "corporate" && !perHeir && (
               <ToggleCard
-                lawLinks="상증법"
+                lawLinks="상증령"
                 tone="violet"
                 size="sm"
                 title="신고기한 내 임원 + 2년 내 대표이사 취임 예정 (§16③2호나)"
@@ -453,7 +453,7 @@ export function FarmingEligibilitySection({
             {farming.type === "personal" && (
               <>
                 <ToggleCard
-                  lawLinks="상증법"
+                  lawLinks="상증령"
                   tone="rose"
                   size="sm"
                   title={`${decedentIncomeOnly ? "피상속인 — " : ""}사업소득금액+총급여 3,700만원 이상 과세기간 (§16⑭1호)`}
@@ -464,7 +464,7 @@ export function FarmingEligibilitySection({
                   }
                 />
                 <ToggleCard
-                  lawLinks="상증법"
+                  lawLinks="상증령"
                   tone="rose"
                   size="sm"
                   title={`${decedentIncomeOnly ? "피상속인 — " : ""}총수입금액 기준 이상 과세기간 (§16⑭2호)`}
@@ -481,7 +481,7 @@ export function FarmingEligibilitySection({
               tone="rose"
               size="sm"
               title="조세포탈·회계부정 형 확정 (§18의3⑥)"
-              description="§15⑲ 1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39① (자산 5% 이상) — 단독 사유로 공제 배제"
+              description="상증령 §15⑲ 1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39① (자산 5% 이상) — 단독 사유로 공제 배제"
               checked={farming.hasTaxFraudConviction ?? false}
               onCheckedChange={(v) =>
                 update({ hasTaxFraudConviction: v ? true : undefined })
@@ -490,7 +490,7 @@ export function FarmingEligibilitySection({
             {/* PR-D F-9: §16② 단서 — corporate 전용 (rare) */}
             {farming.type === "corporate" && (
               <ToggleCard
-                lawLinks="상증법"
+                lawLinks="상증령"
                 tone="rose"
                 size="sm"
                 title="§16② 단서 — 영농상속 후 최대주주 사망 상속"
@@ -550,7 +550,7 @@ export function FarmingEligibilitySection({
               {estateItems.some((i) => i.farmingCategory === "forest_land") && (
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <ToggleCard
-                    lawLinks="상증법"
+                    lawLinks="상증령"
                     tone="emerald"
                     variant="card"
                     title="피상속인 — 산림지 통상 직접 경영 가능 지역 (§16②1호나 단서)"
@@ -561,7 +561,7 @@ export function FarmingEligibilitySection({
                     }
                   />
                   <ToggleCard
-                    lawLinks="상증법"
+                    lawLinks="상증령"
                     tone="emerald"
                     variant="card"
                     title="상속인 — 산림지 통상 직접 경영 가능 지역 (§16②1호나 단서)"

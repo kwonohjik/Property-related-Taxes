@@ -196,6 +196,33 @@ const BASE_MANIFEST: VerificationRule[] = [
     keywords: ["가업", "600억"],
     forbiddenKeywords: ["영농"],
   },
+  // 법률 제22150호(2026.12.22.) 공포본 — 시행(2027.1.1.·2027.7.1.) 전이라 announced. 키워드는 MST 292827 본문(2026-12-26 확인).
+  // 시행되면 basis·announcedMst를 지운다(2027.7.1.부터는 위 「600억」 규칙도 함께 고친다).
+  {
+    id: "INH.FAMILY_BUSINESS_AMENDMENT_2027",
+    citation: "상증법 §18의2",
+    basis: "announced",
+    announcedMst: "292827",
+    keywords: ["피상속인이 20년 이상 계속하여 경영하였을 것", "1,000억원", "상속개시일부터 10년"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH.FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_2027",
+    citation: "상증법 §18의2⑩",
+    basis: "announced",
+    announcedMst: "292827",
+    keywords: ["「소득세법」 제17조제5항제2호 및 제97조의2제4항에 따라 납부하였거나 납부할 소득세"],
+    keywordMode: "ALL",
+  },
+  // 위 ⑩이 가리키는 조문 — 법률 제22151호 공포본(2027.1.1. 시행). 키워드는 MST 292829 본문(2026-12-26 확인). 시행되면 basis·announcedMst를 지운다.
+  {
+    id: "INH.FAMILY_BUSINESS_CGT_INCOME_TAX_17_5_2",
+    citation: "소득세법 §17 ⑤ 2호",
+    basis: "announced",
+    announcedMst: "292829",
+    keywords: ["적용된 주식 또는 출자지분의 경우: 제97조의2제4항에 따라 계산한 금액"],
+    keywordMode: "ALL",
+  },
   {
     id: "INH.SPOUSE_DEDUCTION",
     citation: "상증법 §19",

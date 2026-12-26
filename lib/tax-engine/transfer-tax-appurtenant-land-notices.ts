@@ -15,10 +15,11 @@ import type { TransferTaxInput } from "./types/transfer.types";
 /**
  * 고지(#17, 세액 불변) — 토지 면적이 정착면적 × 배율 한도를 넘는데 초과분(비사업용 토지 — 소득세법 §104의3①5호)을 **분리하지 못한**
  * 주택 양도에 «초과분 미분리 — 과소 가능, 확인 필요»를 알린다. 분리 경로(별개취득 · 같은 날 취득 + 기준시가 안분 입력 · §164⑦ 환산 · 개별주택가격 보충적 평가 상속·증여)에 든 입력은
- * `splitDetail.nonBusinessLandPart`가 있으므로 말하지 않는다. 입력 경로가 없는 조합(부담부증여 · 지분 · 보충적 평가가 아닌 상속·증여 평가 ·
+ * `splitDetail.nonBusinessLandPart`가 있으므로 말하지 않는다. 입력 경로가 없는 조합(매매가 아니거나 2005-04-30 전 취득의 같은 날 부담부증여 · 지분 · 보충적 평가가 아닌 상속·증여 평가 ·
  * 재개발 · 소유자 분리 · 1990-08-30 전 취득[취득 당시 ㎡당 개별공시지가 부존재 — §164⑦ 환산(PHD)을 쓰면 분리 경로다, #17-5])은 막지 않고 비과세·종전 계산을 유지하며 이 고지로 남긴다.
  * 함께 양도 주택 카드(컴패니언)도 같다 — 면적·정착면적·소재지 구분은 `appurtenantLandFactsOfInput`이 주 자산과 같은 판정으로 읽는다(#17-1).
- * 비과세·부분비과세로 계산됐을 때만이다(과세 계산에서 말할 «놓친 비과세»가 없다).
+ * 비과세·부분비과세로 계산됐을 때만이다(과세 계산에서 말할 «놓친 비과세»가 없다). 자산 전체 이월과세·부담부증여는 과세 계산에서도 말한다
+ * (초과분의 비사업용 중과가 빠진다).
  */
 export function housingExcessUnseparatedNotice(
   input: TransferTaxInput,
@@ -27,7 +28,8 @@ export function housingExcessUnseparatedNotice(
   /** 자산 전체 이월과세 — 비과세가 아니어도 초과분의 비사업용 중과가 빠지므로 알린다 */
   wholeCarryover = false,
 ): string | null {
-  if (!(exemptApplies || wholeCarryover) || splitDetail?.nonBusinessLandPart) return null;
+  const burdenedGift = input.transferType === "burdened_gift" || input.acquisitionCause === "burdened_gift";
+  if (!(exemptApplies || wholeCarryover || burdenedGift) || splitDetail?.nonBusinessLandPart) return null;
   const facts = appurtenantLandFactsOfInput(input);
   // 소재지 구분이 비어 배율을 정하지 못했지만 가장 작은 배율(3배)로도 한도를 넘을 수 있다 — 초과 여부를 판정하지 않았다는 사실을 알린다(모름 = 확인 필요).
   if (
@@ -55,7 +57,7 @@ export function housingExcessUnseparatedNotice(
     `토지 면적이 건물 정착면적의 지역별 배율 한도를 ${excess.toFixed(2)}㎡ 넘지만, ` +
     (newCons
       ? "신축 취득은 건물 신축비용만 입력받아 토지 취득가액·취득일이 없으므로 초과분을 분리하지 못했습니다 — 초과분 미분리(과소 가능). 토지를 매매로 취득한 뒤 건물을 신축했다면 취득원인 「매매」에서 「토지·건물 취득일 다름」을 켜고 토지·건물의 취득일·취득가액을 각각 입력하면 초과분을 분리합니다. "
-      : "이 입력 조합(부담부증여·지분·개별주택가격 보충적 평가가 아닌 상속·증여 평가·소유자 분리·재개발·개별공시지가 최초 고시(1990-08-30) 전 취득[개별주택가격 미공시 환산 제외]·수용·공매·경락 환산 등)은 토지·건물 가액 구분 입력 경로가 없어 초과분을 분리하지 못했습니다 — 초과분 미분리(과소 가능). ") +
+      : "이 입력 조합(매매 취득이 아니거나 2005-04-30 전에 취득한 같은 날 부담부증여·지분·개별주택가격 보충적 평가가 아닌 상속·증여 평가·소유자 분리·재개발·개별공시지가 최초 고시(1990-08-30) 전 취득[개별주택가격 미공시 환산 제외]·수용·공매·경락 환산 등)은 토지·건물 가액 구분 입력 경로가 없어 초과분을 분리하지 못했습니다 — 초과분 미분리(과소 가능). ") +
     "초과분은 1세대1주택 비과세 대상이 아닌 비사업용 토지입니다(소득세법 §89①3호·§104의3①5호) — 확인이 필요합니다."
   );
 }

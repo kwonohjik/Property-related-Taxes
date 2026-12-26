@@ -173,6 +173,40 @@ describe("⑧·⑫ 공용 giftPriorTimeBarredIssue — 계산할 수 없는 조�
     expect(at(3 * EOK)).toEqual([null, null]);
     expect(at(3 * EOK - 1)).toEqual([m, m, m]);
   });
+
+  it("⑧·⑫ 전액 비과세면 앞 증여로 막지 않는다 — 1원이라도 모자라거나 대납을 켜면 막는다", () => {
+    const priors = [prior("2019-06-01", EOK, 150_000_000, 20_000_000, true), prior("2019-06-01", EOK, 150_000_000, 20_000_000)];
+    const m = giftPriorTimeBarredIssue("2024-06-01", "father", priors)!;
+    const at = (exempt: number, over: Partial<FormState> = {}) => {
+      const form: FormState = {
+        ...INITIAL_FORM,
+        giftDate: "2024-06-01",
+        donor: "father",
+        donorRelation: "lineal_ascendant_adult",
+        giftItems: [{ id: "m", category: "cash", name: "현금", marketValue: 3 * EOK }],
+        exemptionItems: [{ ruleId: "gift_living_cost", claimedAmount: exempt }],
+        priorGifts: priors,
+        ...over,
+      };
+      const parsed = giftTaxInputSchema.safeParse(JSON.parse(JSON.stringify(buildGiftTaxInput(form))));
+      return [validateStep(2, form), validateStep(3, form), ...(parsed.success ? [] : parsed.error.issues.map((i) => i.message))];
+    };
+    expect(at(3 * EOK)).toEqual([null, null]);
+    expect(at(3 * EOK - 1)).toEqual([m, m, m]);
+    expect(at(3 * EOK, { donorPaysGiftTax: true })).toEqual([m, m, m]);
+    // §63④ 자동 계산 예금 — ⑧도 ⑫처럼 미수이자를 더한 평가액으로 본다. 원금만큼만 비과세면 이자가 남아 막고, 이자까지 덮으면 통과
+    const deposit = [{
+      id: "d", category: "financial", name: "예금", savingsValuationMode: "auto", savingsPrincipal: 3 * EOK, savingsAnnualRate: 5, savingsStartDate: "2023-06-01",
+    }] as unknown as EstateItem[];
+    expect(at(3 * EOK, { giftItems: deposit })).toEqual([m, m, m]);
+    expect(at(4 * EOK, { giftItems: deposit })).toEqual([null, null]);
+    // 특례 재산만 비과세액이 덮고 일반 재산은 0원 — 특례 요건을 갖추면 엔진은 비과세액을 일반 재산에만 쓰고 앞 증여를 합산한다
+    const special = [
+      { id: "s", category: "cash", name: "창업자금", marketValue: 3 * EOK, isSpecialTreatmentAsset: true },
+      { id: "z", category: "cash", name: "현금", marketValue: 0, isSpecialTreatmentAsset: false },
+    ] as EstateItem[];
+    expect(at(3 * EOK, { giftItems: special })).toContain(m);
+  });
 });
 
 describe("§58① 단서 — 특례 스트림(조특법 §30의5⑬ — 상증법 §58)", () => {

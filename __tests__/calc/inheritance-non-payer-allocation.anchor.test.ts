@@ -145,13 +145,21 @@ const NOT_PAYER = "이 상속의 상속인·수유자가 아닙니다";
 describe("[N-07] 관계 × 배분 4종 — ⑧·단계 진행·⑫가 같이 막는다", () => {
   for (const card of CARDS) {
     for (const kind of KINDS) {
-      it(`${card.title} × ${kind.title} → ${card.blocked ? "차단" : "통과"}`, () => {
+      // 영리법인 × 추정상속재산은 다른 술어(N-20)가 ⑧·단계 진행·⑫에서 막는다 — 2단계에 해제 버튼이 있다
+      const corpPresumed = card.title === "영리법인" && kind.title === "추정상속재산";
+      it(`${card.title} × ${kind.title} → ${card.blocked || corpPresumed ? "차단" : "통과"}`, () => {
         const heirs = [...CHILDREN, card.heir];
         const alloc = kind.make(card.heir.id, 800_000_000);
         const input = inputOf(heirs, alloc);
         const fe = validateInheritanceTaxInput(input);
         const zod = zodAllocationIssues(input);
         const step = collectStepErrors(kind.step, formOf(heirs, alloc));
+        if (corpPresumed) {
+          expect(fe).toContain("「엑스」(영리법인)에게는 배분할 수 없습니다");
+          expect(zod).toEqual([{ path: kind.path, message: fe }]);
+          expect(step).toEqual([fe]);
+          return;
+        }
         if (!card.blocked) {
           expect(fe).toBeNull();
           expect(zod).toEqual([]);

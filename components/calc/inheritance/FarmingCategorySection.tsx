@@ -256,7 +256,7 @@ function FarmingTwoYearFields({
       ) : (
         /* farmingUseStartDate 미입력 시 수동 ToggleCard fallback (하위호환) */
         <ToggleCard
-          lawLinks="상증법"
+          lawLinks="상증령"
           tone={item.farmingUsedTwoYears === false ? "rose" : "emerald"}
           size="sm"
           title="상속개시일 2년 전부터 영농 사용 (§16⑤1호) — 수동 설정"

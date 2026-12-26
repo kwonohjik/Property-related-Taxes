@@ -68,7 +68,8 @@ export function deemedGiftTaxCapWarning(reason: DeemedGiftTaxCapSkipReason): str
  */
 export function resolveDeemedGiftTaxCap(args: {
   items: EstateItem[];
-  priorGiftCount: number;
+  /** §47②로 실제 합산한 앞 증여 건수 — 합산하지 않은 행(다른 증여자·10년 경과·특례 등)은 산출세액에 들지 않아 세지 않는다 */
+  aggregatedPriorGiftCount: number;
   /** §47 합산 후 증여세과세가액 */
   aggregatedGiftValue: number;
   /** §53·§53의2 공제 합계 */
@@ -86,7 +87,7 @@ export function resolveDeemedGiftTaxCap(args: {
   });
 
   if (capped.length > 1 || args.items.length > 1) return skip("other_gift_property");
-  if (args.priorGiftCount > 0) return skip("prior_gifts");
+  if (args.aggregatedPriorGiftCount > 0) return skip("prior_gifts");
   if (args.aggregatedGiftValue !== cap.basis.deemedGiftValue) return skip("value_changed");
   if (args.totalDeduction !== cap.basis.giftDeduction) return skip("deduction_changed");
   return { status: "applies", limitAmount };

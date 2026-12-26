@@ -22,7 +22,7 @@ import {
 
 export type { PrintChannel, GroupCheckState };
 
-/** 선택 가능 leaf 15종 (오타 방지·exact 매칭) — core-result(핵심 결과 카드) 제거 2026-06-13 */
+/** 선택 가능 leaf (오타 방지·exact 매칭) — core-result(핵심 결과 카드) 제거 2026-06-13 */
 export type PrintSectionId =
   | "tax-summary"
   | "exemption-detail"
@@ -39,6 +39,7 @@ export type PrintSectionId =
   | "besshi-buppyo-2"
   | "deduction-besshi"
   | "besshi-buppyo-4"
+  | "besshi-buppyo-5"
   | "valuation-detail"
   | "building-std-report"
   | "unlisted-stock-besshi"
@@ -75,6 +76,7 @@ export const INHERITANCE_PRINT_SECTIONS: PrintSectionGroup[] = [
         channel: SCREEN_PDF,
       },
       { id: "besshi-buppyo-4", label: "별지 제9호서식 부표4 (처분재산·채무 사용처 소명)", channel: SCREEN_PDF },
+      { id: "besshi-buppyo-5", label: "별지 제9호서식 부표5 (영리법인 면제·납부)", channel: SCREEN_PDF },
     ],
   },
   {
@@ -136,7 +138,7 @@ export function flattenPrintSectionIds(
   return flattenGeneric(groups);
 }
 
-/** channel에 "pdf" 포함 leaf만 (별지 7종) */
+/** channel에 "pdf" 포함 leaf만 */
 export function pdfEligibleIds(
   groups: PrintSectionGroup[] = INHERITANCE_PRINT_SECTIONS
 ): PrintSectionId[] {
