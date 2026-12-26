@@ -103,6 +103,7 @@ export function calcHeirAllocation(
     culturalDeferral,
     giftCreditExcludedByThreshold,
     giftCreditValueRatio,
+    keepNegativeShares,
   } = params;
 
   // §69 율 → 정수 퍼센트 (이산값 0.1·0.07·0.05·0.03 — 부동소수 반올림·절사 회피 위해 임계 비교).
@@ -281,7 +282,7 @@ export function calcHeirAllocation(
   // 가목 음수 — 조특법 특례 증여가 있으면 문언 계산, 없으면 음수인 사람을 0으로 하고 넘는 금액을 비율로(사용자 결정 2026-12-26)
   const hasSpecialGift = priorGifts.some((g) => g.specialTreatmentType !== undefined);
   const redistributed =
-    indirectNumerator < 0 && !hasSpecialGift
+    indirectNumerator < 0 && !hasSpecialGift && !keepNegativeShares
       ? redistributeNegativeTaxBaseShares({
           rows: heirs
             .filter((h) => isForProfitCorporate(h) || isInheritanceTaxPayer(h, heirs))

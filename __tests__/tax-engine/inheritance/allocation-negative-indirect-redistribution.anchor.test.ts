@@ -5,6 +5,7 @@
  *   없고 직접 해석례도 찾지 못했다(확인 필요 — 결과 고지).
  * 결정: 특례 증여가 있으면 문언대로. 그 밖에는 과세표준 상당액이 음수인 사람을 0으로 보고 넘는 금액을 나머지 사람에게
  *   비율로 나눈다. 0 처리가 일어난 계산에만 §28② 후단 한도의 비율을 100%로 묶는다(부분 ÷ 전체).
+ *   다만 0 처리로 결정세액이 늘어나는 입력은 문언대로 계산한다.
  *
  * 기대 금액은 엔진을 부르지 않는 손계산이다(각 it 주석의 산식).
  */
@@ -233,30 +234,73 @@ const dropNonResident = () =>
   });
 
 /**
- * 현행 고정 — 사용자 확인 대기. 0 처리를 하면 증여세를 가장 많이 낸 사람의 ⑪(= 공제 상한)이 줄어 다 공제하지 못하고,
- * 상속인별 ⑫ 합이 총 공제라 결정세액도 늘어난다. 음수를 그대로 둔 계산의 결정세액은 970,000 · 263,798이다.
+ * 0 처리를 하면 증여세를 낸 사람의 ⑪(= 공제 상한)이 줄어 다 공제하지 못하고, 상속인별 ⑫ 합이 총 공제라 결정세액도
+ * 늘어난다. 그런 입력은 0 처리 없이 문언대로 계산한다(사용자 결정 2026-12-26).
  */
-describe("18번 — 0 처리로 증여세액공제 합계·결정세액이 달라지는 입력", () => {
-  it("거주자: a ⑫ 62,268,293 (증여세 6,400만) · 증여세액공제 66,268,293 · 결정 2,649,756", () => {
-    // 직접 a 3.7억 + b 4천만 = 4.1억 · 가목 −1,500만 · a ⑥ = 3.7억 × 395/410 · ⑪ = 6,900만 × 370/410
+describe("18번 — 0 처리로 결정세액이 늘어나는 입력은 문언대로", () => {
+  it("거주자: 증여세액공제 68,000,000(증여세 전액) · 결정 970,000 · 0 처리·상한 없음", () => {
+    // 산출 6,900만 − 증여세 6,400만 − 400만 = 100만 · 신고세액공제 3만 → 970,000 (0 처리하면 2,649,756)
     const r = dropResident();
     expect([r.taxBase, r.computedTax]).toEqual([395_000_000, 69_000_000]);
-    expect(per(r, "a").taxBaseShare).toBe(356_463_415);
-    expect(per(r, "a").priorGiftCredit).toBe(62_268_293);
-    expect(per(r, "b").priorGiftCredit).toBe(4_000_000);
-    expect(r.creditDetail!.giftTaxCredit).toBe(66_268_293);
-    expect(r.finalTax).toBe(2_649_756);
-    expectInvariants(r);
-    expect(textOf(r, [SP, A, B])).toContain(
-      "증여세액공제 합계와 결정세액이 음수를 그대로 둔 계산과 다를 수 있습니다.",
-    );
+    expect(r.creditDetail!.giftTaxCredit).toBe(68_000_000);
+    expect(r.finalTax).toBe(970_000);
+    expect(sum15(r)).toBe(970_000);
+    expect(r.heirAllocationResult!.clampedTaxBaseShareByHeir).toBeUndefined();
+    expect(r.heirAllocationResult!.negativeShareKeptLiteral).toBe(true);
+    expect(keys(r, [SP, A, B])).toContain("negative-indirect-note");
+    expect(keys(r, [SP, A, B])).not.toContain("negative-indirect-redistributed-note");
+    const t = notices(r, [SP, A, B]).find((n) => n.key === "negative-indirect-note")!.text;
+    expect(t).toContain("0원으로 보고 나누면 결정세액이 커지므로");
+    expect(t).toContain("확인 필요");
   });
 
-  it("비거주자: 결정 2,816,856", () => {
+  it("비거주자: 결정 263,798", () => {
     const r = dropNonResident();
-    expect(r.creditDetail!.giftTaxCredit).toBe(179_753_960);
-    expect(r.finalTax).toBe(2_816_856);
-    expectInvariants(r);
+    expect(r.finalTax).toBe(263_798);
+    expect(sum15(r)).toBe(263_798);
+    expect(r.heirAllocationResult!.negativeShareKeptLiteral).toBe(true);
+  });
+
+  it("0 처리를 유지하는 입력에는 표시가 없다", () => {
+    expect(a1().heirAllocationResult!.negativeShareKeptLiteral).toBeUndefined();
+  });
+});
+
+/**
+ * 문언 계산은 상속인별 ⑫ 합이 산출세액을 넘을 수 있다(음수 ⑪이 있으면). 남은 세액이 음수여도 §29·§30 공제는 0이다.
+ * 배우자 증여 10억(증여세 7,000만) · c 9,000만(520만) · 현금 3억 → b · 감정평가수수료 3종
+ */
+describe("18번 — 문언 계산에서 증여세액공제가 산출세액을 넘어도 §29·§30은 음수가 아니다", () => {
+  const over = (creditInput: Record<string, unknown> = {}) => {
+    const gifts = [
+      gift("s", 1_000_000_000, 70_000_000, { doneeRelation: "spouse" }),
+      gift("c", 90_000_000, 5_200_000),
+    ];
+    return calc({
+      heirs: [SP, A, B, kid("c", "자녀c")], items: [cash({ b: 300_000_000 })], gifts,
+      extra: {
+        appraisalFee: FEES_ALL,
+        creditInput: { priorGifts: gifts, isFiledOnTime: true, ...creditInput },
+      },
+    });
+  };
+
+  it("§29: 외국납부세액 입력이 없으면 0 (음수 아님) · 결정 0", () => {
+    const r = over();
+    expect(r.heirAllocationResult!.negativeShareKeptLiteral).toBe(true);
+    expect([r.computedTax, r.creditDetail!.giftTaxCredit]).toEqual([75_000_000, 75_200_000]);
+    expect(r.creditDetail!.foreignTaxCredit).toBe(0);
+    expect(r.creditDetail!.totalCredit).toBe(75_200_000);
+    expect(r.finalTax).toBe(0);
+  });
+
+  it("§30: 단기재상속 입력이 있어도 공제·한도가 음수가 아니다", () => {
+    const r = over({ shortTermReinheritPriorDeathDate: "2025-01-01", shortTermReinheritTaxPaid: 100_000 });
+    expect(r.heirAllocationResult!.negativeShareKeptLiteral).toBe(true);
+    expect(r.creditDetail!.shortTermReinheritCredit).toBe(0);
+    expect(r.creditDetail!.shortTermReinheritDetail?.limit ?? 0).toBeGreaterThanOrEqual(0);
+    expect(r.creditDetail!.totalCredit).toBe(75_200_000);
+    expect(r.finalTax).toBe(0);
   });
 });
 

@@ -235,6 +235,8 @@ export interface HeirAllocationResult {
   clampedTaxBaseShareByHeir?: Record<string, number>;
   /** 가목 음수 · 특례 증여와 일반 증여가 섞임 — 문언 계산을 그대로 했다(고지용) */
   negativeIndirectMixedSpecial?: true;
+  /** 가목 음수 · 0 처리를 하면 결정세액이 늘어나 문언 계산을 그대로 했다(고지용) */
+  negativeShareKeptLiteral?: true;
   /** 산출세액상당액 분모 = taxBase − corporateGiftTaxBase */
   computedTaxShareDenominator: number;
   /** 협의분할 미입력 자산이 법정상속분으로 자동 배분되었는지 (결과 카드 안내용 echo) */

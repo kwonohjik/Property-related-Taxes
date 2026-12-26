@@ -118,3 +118,21 @@ export function redistributeNegativeTaxBaseShares(
   );
   return { indirectOf, clamped: Object.fromEntries(negatives.map((v) => [v.id, -v.value])) };
 }
+
+/**
+ * 위 0 처리로 결정세액이 늘어나는 입력은 문언 계산을 쓴다(사용자 결정 2026-12-26). §28②의 상속인별 한도 때문에
+ * 음수를 옮기면 증여세를 낸 사람의 ⑪이 줄어 공제하지 못하는 금액이 생긴다. 상속인별 값만으로는 알 수 없어
+ * 계산 전체를 두 번 돌려 결정세액을 비교한다(0 처리가 일어난 입력만).
+ */
+export function keepLiteralWhenTaxIncreases<
+  R extends { finalTax: number; heirAllocationResult?: HeirAllocationResult },
+>(run: (keepNegativeShares: boolean) => R): R {
+  const redistributed = run(false);
+  if (!redistributed.heirAllocationResult?.clampedTaxBaseShareByHeir) return redistributed;
+  const literal = run(true);
+  if (redistributed.finalTax <= literal.finalTax || !literal.heirAllocationResult) return redistributed;
+  return {
+    ...literal,
+    heirAllocationResult: { ...literal.heirAllocationResult, negativeShareKeptLiteral: true },
+  };
+}

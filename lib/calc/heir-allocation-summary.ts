@@ -82,6 +82,8 @@ export interface SummaryTableData {
   clampedTaxBaseShares: { label: string; amount: number }[];
   /** 특례 증여와 일반 증여가 섞여 가목 음수를 문언대로 계산했는지 */
   negativeIndirectMixedSpecial: boolean;
+  /** 0 처리를 하면 결정세액이 늘어나 문언 계산을 그대로 했는지(echo negativeShareKeptLiteral) */
+  negativeShareKeptLiteral: boolean;
   /** 상증령 §3①1호 나목 ≤ 0 · 가목 ≠ 0일 때 나목 값(간접배부 분모 없음 — 고지만, 2026-12-09 결정 · 나목 > 0 고지와 분리). 아니면 null */
   nonPositiveIndirectBase: number | null;
   /**
@@ -673,6 +675,7 @@ export function buildSummaryTable(
       return amount ? [{ label: labelOf(id, heirs), amount }] : [];
     }),
     negativeIndirectMixedSpecial: result.heirAllocationResult?.negativeIndirectMixedSpecial === true,
+    negativeShareKeptLiteral: result.heirAllocationResult?.negativeShareKeptLiteral === true,
     nonPositiveIndirectBase: nonPositiveIndirect
       ? result.heirAllocationResult!.indirectDistributionBase
       : null,
