@@ -4,7 +4,6 @@ import {
   presumedEraIssue,
 } from "@/lib/tax-engine/presumed-inheritance";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
-import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import { collectStepErrors } from "@/components/calc/InheritanceTaxFormErrors";
 import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
@@ -118,10 +117,10 @@ describe("§15 2001.1.1. 지원 하한 — ⑧·⑫·단계 진행이 같은 술
       presumedItems: presumed,
     } as unknown as typeof INITIAL_FORM);
 
-  it("2000.12.31. 상속개시 + 상속추정 항목 → 세 곳 모두 같은 문구로 차단", () => {
+  // ⑧은 2016.1.1. 전 상속을 하한 문구로 먼저 막는다 — 여기서는 술어와 ⑫ presumedItems 경로·단계 진행만 본다
+  it("2000.12.31. 상속개시 + 상속추정 항목 → 술어·⑫·단계 진행이 같은 문구", () => {
     const msg = presumedEraIssue("2000-12-31", 1);
     expect(msg).toContain("2000.12.31. 이전");
-    expect(validateInheritanceTaxInput(input("2000-12-31", [item(900, 700)]))).toBe(msg);
     expect(zodIssue(input("2000-12-31", [item(900, 700)]))).toEqual([msg]);
     expect(step1("2000-12-31", [item(900, 700)])).toContain(msg);
   });
@@ -129,10 +128,7 @@ describe("§15 2001.1.1. 지원 하한 — ⑧·⑫·단계 진행이 같은 술
   it("구별력 — 2001.1.1. 상속개시이거나 상속추정 항목이 없으면 막지 않는다", () => {
     expect(presumedEraIssue("2001-01-01", 1)).toBeNull();
     expect(presumedEraIssue("2000-12-31", 0)).toBeNull();
-    expect(validateInheritanceTaxInput(input("2001-01-01", [item(900, 700)]))).toBeNull();
-    expect(validateInheritanceTaxInput(input("2000-12-31", []))).toBeNull();
     expect(zodIssue(input("2001-01-01", [item(900, 700)]))).toEqual([]);
-    expect(inheritanceTaxInputSchema.safeParse(JSON.parse(JSON.stringify(input("2001-01-01", [item(900, 700)])))).success).toBe(true);
     expect(step1("2001-01-01", [item(900, 700)])).toEqual([]);
   });
 });

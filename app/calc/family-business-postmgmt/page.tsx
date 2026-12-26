@@ -35,6 +35,12 @@ import type {
   ViolationEvent,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { useInputBoundResult } from "@/lib/hooks/use-input-bound-result";
+import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_2016_POSTMGMT_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { familyBusinessAmendedEra } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_AMENDED_POSTMGMT_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_NOTICE } from "@/lib/calc/inheritance-required-inputs";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 const FB_CAP_30Y = 60_000_000_000; // §18의2① 최대 600억
 
@@ -223,6 +229,8 @@ function FamilyBusinessPostMgmtPageInner() {
       baseTaxableAmount.trim().length > 0 &&
       parseAmount(baseTaxableAmount) >= 0 &&
       deathDate.length === 10 &&
+      !deathDateBelowTaxFloor(deathDate) &&
+      !familyBusinessAmendedEra(deathDate) &&
       effectiveFilingDeadline.length === 10 &&
       // 🔴 IG-092: `Number("")`는 0이라 **빈칸이 게이트를 통과**하고, 엔진에 0이 들어가
       // §15⑯ 이자상당액이 조용히 0으로 계산됐다. 게다가 빈칸일 때 placeholder가 현행 율을
@@ -325,17 +333,38 @@ function FamilyBusinessPostMgmtPageInner() {
             onChange={setBaseTaxableAmount}
             hint="추징세액 재계산 기준액 — 신고서상 과세표준(§18의2⑤). 산입액을 더해 상속세를 재계산"
           />
-          <CurrencyInput
-            label="양도소득세 환원 공제 (§18의2⑩, 선택)"
-            value={cgtCreditAmount}
-            onChange={setCgtCreditAmount}
-            hint="가업상속 자산 양도 시 양도세 상당액 (없으면 비워두세요)"
-          />
+          <div className="space-y-1">
+            <CurrencyInput
+              label="양도소득세 환원 공제 (§18의2⑩, 선택)"
+              value={cgtCreditAmount}
+              onChange={setCgtCreditAmount}
+              hint="가업상속 자산 양도 시 양도세 상당액 (없으면 비워두세요)"
+            />
+            <div data-testid="postmgmt-cgt-credit-2027-notice">
+              <ToneCard tone="amber">
+                <p className="text-xs">{FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_NOTICE}</p>
+              </ToneCard>
+            </div>
+          </div>
           <div className="space-y-1">
             <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
               상속개시일 (사망일) — 5년 기간 기준
             </label>
             <DateInput value={deathDate} onChange={setDeathDate} />
+            {deathDateBelowTaxFloor(deathDate) && (
+              <div data-testid="postmgmt-death-date-block">
+                <ToneCard tone="rose">
+                  <p className="text-xs">{PRE_2016_POSTMGMT_MESSAGE}</p>
+                </ToneCard>
+              </div>
+            )}
+            {familyBusinessAmendedEra(deathDate) && (
+              <div data-testid="postmgmt-family-business-amended-block">
+                <ToneCard tone="rose">
+                  <p className="text-xs">{FAMILY_BUSINESS_AMENDED_POSTMGMT_MESSAGE}</p>
+                </ToneCard>
+              </div>
+            )}
           </div>
           <div className="space-y-1">
             <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">

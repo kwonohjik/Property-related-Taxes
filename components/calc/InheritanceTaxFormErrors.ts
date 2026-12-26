@@ -7,7 +7,10 @@
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
-import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitMedicalUnanswered } from "@/lib/calc/inheritance-required-inputs";
 import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
@@ -209,7 +212,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
   const errors: string[] = [];
   if (step === 0) {
     if (!form.deathDate) errors.push("상속개시일(사망일)을 입력하세요.");
-    else if (deathDateBelowTaxFloor(form.deathDate)) errors.push(PRE_1997_INHERITANCE_TAX_MESSAGE);
+    else if (deathDateBelowTaxFloor(form.deathDate)) errors.push(PRE_2016_INHERITANCE_TAX_MESSAGE);
     if (form.heirs.length === 0)
       errors.push(
         "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)",
@@ -357,6 +360,16 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     });
   }
   if (step === 4) {
+    // 2027.7.1. 이후 상속의 가업상속공제 — ④와 같은 게이트(항목을 끄면 값이 남아도 보내지 않는다) · ⑧·⑫와 같은 술어
+    const familyBusinessSent = isManualItemActive(form, "familyBusiness")
+      ? {
+          familyBusinessDirectAmount: parseAmount(form.familyBusinessDirectAmount),
+          familyBusinessValue: parseAmount(form.familyBusinessValue),
+          familyBusiness: form.familyBusiness,
+        }
+      : undefined;
+    if (familyBusinessAmendedClaim(form.deathDate, form.decedentType, familyBusinessSent))
+      errors.push(FAMILY_BUSINESS_AMENDED_MESSAGE);
     // 연부연납 (§71·§72) — 활성 시 희망기간·미래율 검증
     if (form.installmentEnabled) {
       const years = parseInt(form.installmentYears, 10);

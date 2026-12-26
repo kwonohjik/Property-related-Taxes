@@ -7,11 +7,12 @@
  * 검증 (비거래소 전환사채, 교재 사례 A):
  *   CB-1 전환금지(Ⅰ 2009.11.1) → 512,493,150
  *   CB-2 전환가능(Ⅱ 2010.4.1) → 1,993,835,617
+ *   CB-1·2·9는 증여 마법사로 연다 — 상속세 계산은 2016.1.1. 이후 상속만 지원한다(§58의2 평가는 상속·증여 공통).
  *
  * 정책: [[feedback_browser_verify_with_playwright]] · ToggleCard=role=switch [[feedback_e2e_gift_modal_chip_switch_selectors]]
  */
 
-import { test, expect, type Locator } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { addHeir, fillDateAndVerify, calcAndWaitResult, nextSteps } from "./_helpers/tax-flow";
 import { expectNoPageHScroll } from "./_helpers/no-page-hscroll";
 
@@ -24,19 +25,30 @@ async function fillDateField(
   await scope.getByLabel("일").first().fill(date.day);
 }
 
+/** 증여 마법사 → 증여재산 「전환사채등」 편집 모달 */
+async function openGiftCb(page: Page, date: { year: string; month: string; day: string }) {
+  await page.goto("/calc/gift-tax");
+  // hydration 대기 — 클릭·fill 유실 방지(e2e/CLAUDE.md §6)
+  await page.waitForFunction(() => {
+    const el = document.querySelector("input");
+    return !!el && Object.keys(el).some((k) => k.startsWith("__react"));
+  });
+  await fillDateAndVerify(page, date);
+  await nextSteps(page, 1);
+  await page.getByRole("button", { name: /증여재산 추가/ }).click();
+  await page.getByRole("button", { name: /전환사채등/ }).first().click();
+  const dialog = page.getByTestId("estate-edit-dialog");
+  await expect(dialog).toBeVisible();
+  // 증여 마법사 1단계는 자산명이 필수다
+  await dialog.getByPlaceholder(/○○사 전환사채/).fill("갑사 전환사채");
+  return dialog;
+}
+
 test.describe("전환사채 등의 평가 §58의2", () => {
   test("CB-1 비거래소 전환사채 전환금지 → 512,493,150", async ({ page }) => {
     test.setTimeout(120_000);
 
-    await page.goto("/calc/inheritance-tax");
-    await fillDateAndVerify(page, { year: "2009", month: "11", day: "1" });
-    await addHeir(page, "heir", "child");
-    await page.getByRole("button", { name: /^다음/ }).click();
-
-    await page.getByRole("button", { name: /상속재산 추가/ }).click();
-    await page.getByRole("button", { name: /전환사채등/ }).first().click();
-    const dialog = page.getByTestId("estate-edit-dialog");
-    await expect(dialog).toBeVisible();
+    const dialog = await openGiftCb(page, { year: "2009", month: "11", day: "1" });
     await expect(dialog.getByText(/전환사채등 평가/).first()).toBeVisible();
 
     // 증권 종류: 전환사채 (기본값이나 명시)
@@ -55,23 +67,15 @@ test.describe("전환사채 등의 평가 §58의2", () => {
     await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
     await expect(dialog).toBeHidden();
 
-    await nextSteps(page, 3);
-    await calcAndWaitResult(page);
+    await nextSteps(page, 2);
+    await calcAndWaitResult(page, { taxType: "gift" });
     await expect(page.getByText("512,493,150").first()).toBeVisible({ timeout: 30_000 });
   });
 
   test("CB-2 비거래소 전환사채 전환가능 → 1,993,835,617", async ({ page }) => {
     test.setTimeout(120_000);
 
-    await page.goto("/calc/inheritance-tax");
-    await fillDateAndVerify(page, { year: "2010", month: "4", day: "1" });
-    await addHeir(page, "heir", "child");
-    await page.getByRole("button", { name: /^다음/ }).click();
-
-    await page.getByRole("button", { name: /상속재산 추가/ }).click();
-    await page.getByRole("button", { name: /전환사채등/ }).first().click();
-    const dialog = page.getByTestId("estate-edit-dialog");
-    await expect(dialog).toBeVisible();
+    const dialog = await openGiftCb(page, { year: "2010", month: "4", day: "1" });
 
     await dialog.getByText("전환사채", { exact: true }).first().click();
 
@@ -100,8 +104,8 @@ test.describe("전환사채 등의 평가 §58의2", () => {
     await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
     await expect(dialog).toBeHidden();
 
-    await nextSteps(page, 3);
-    await calcAndWaitResult(page);
+    await nextSteps(page, 2);
+    await calcAndWaitResult(page, { taxType: "gift" });
     await expect(page.getByText("1,993,835,617").first()).toBeVisible({ timeout: 30_000 });
   });
 
@@ -287,15 +291,7 @@ test.describe("전환사채 등의 평가 §58의2", () => {
   test("CB-9 평가기준일 2001.1.1. 전 — 카드에 구 §58의2 안내", async ({ page }) => {
     test.setTimeout(120_000);
 
-    await page.goto("/calc/inheritance-tax");
-    await fillDateAndVerify(page, { year: "2000", month: "6", day: "30" });
-    await addHeir(page, "heir", "child");
-    await page.getByRole("button", { name: /^다음/ }).click();
-
-    await page.getByRole("button", { name: /상속재산 추가/ }).click();
-    await page.getByRole("button", { name: /전환사채등/ }).first().click();
-    const dialog = page.getByTestId("estate-edit-dialog");
-    await expect(dialog).toBeVisible();
+    const dialog = await openGiftCb(page, { year: "2000", month: "6", day: "30" });
 
     const notice = dialog.getByTestId(/cb-pre-regime-notice/);
     await expect(notice).toContainText("평가기준일이 2001.1.1. 전입니다");

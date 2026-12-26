@@ -22,9 +22,11 @@ import {
  *    엔진 직접 호출로만 재현한다.
  * ⚠️ 사례 Ⅲ은 교재에 평가기준일이 없다 — 2026.6.15.로 넣어 A 최종액에 §54① 단서 80% 하한이 걸린다
  *    (교재는 상호출자주식 가액 «다» 단계에서 끝나므로 A 최종액은 교재 대조 대상이 아니다).
+ * ⚠️ 사례 Ⅱ(평가기준일 2010.4.16.)는 증여 마법사로 연다 — 상속세 계산은 2016.1.1. 이후 상속만 지원한다.
  */
 
 type Case = {
+  wizard?: "gift";
   date: { year: string; month: string; day: string };
   startYear: string;
   issued: string;
@@ -64,12 +66,14 @@ async function fillFy(page: Page, col: number, value: string) {
 }
 
 async function fillCase(page: Page, c: Case) {
-  await page.goto("/calc/inheritance-tax");
+  await page.goto(c.wizard === "gift" ? "/calc/gift-tax" : "/calc/inheritance-tax");
   await fillDateAndVerify(page, c.date);
-  await addHeir(page, "heir", "child");
+  if (c.wizard !== "gift") await addHeir(page, "heir", "child");
   await nextSteps(page, 1);
   await page.getByRole("button", { name: /주식·지분 추가/ }).click();
   await page.getByRole("button", { name: /비상장주식/ }).click();
+  // 증여 마법사 1단계는 자산명이 필수인데 정식평가 화면에는 그 칸이 없다 — 간편평가의 「회사명」에 먼저 적는다
+  if (c.wizard === "gift") await page.locator("#simple-corp-name").fill("A법인");
   await page.getByText("정식평가", { exact: true }).click();
 
   // 법인 정보 — A법인
@@ -102,10 +106,10 @@ async function fillCase(page: Page, c: Case) {
   await fillCurrency(page, "상대가 보유한 평가대상 주식수 a", c.holding.a);
 }
 
-async function calcAndOpenSchedule(page: Page) {
+async function calcAndOpenSchedule(page: Page, wizard?: "gift") {
   await closeStockModal(page);
-  await nextSteps(page, 3);
-  await calcAndWaitResult(page);
+  await nextSteps(page, wizard === "gift" ? 2 : 3);
+  await calcAndWaitResult(page, { taxType: wizard ?? "inheritance" });
   await page.getByRole("button", { name: /별지 제4호 부표3 비상장주식 평가서/ }).click();
 }
 
@@ -137,6 +141,7 @@ test("교재 상호출자 사례Ⅲ — B 1주당 111,912 · 보충적 11,191,20
 test("교재 상호출자 사례Ⅱ — B 1주당 13,135(교재 13,133) · B주식 78,810,000 → 평가차액 18,810,000 · A 1주당 22,030", async ({ page }) => {
   test.setTimeout(120_000);
   await fillCase(page, {
+    wizard: "gift",
     date: { year: "2010", month: "4", day: "16" },
     startYear: "2001",
     issued: "50000",
@@ -151,7 +156,7 @@ test("교재 상호출자 사례Ⅱ — B 1주당 13,135(교재 13,133) · B주�
   await expect(dialog.getByRole("row", { name: "B법인 13,135 60,000,000 78,810,000 78,810,000", exact: true })).toBeVisible();
   await expect(dialog.getByText(/②평가차액 자동 주입액 = 18,810,000 원/)).toBeVisible();
 
-  await calcAndOpenSchedule(page);
+  await calcAndOpenSchedule(page, "gift");
   await expect(page.getByRole("row", { name: "B법인 주식 78,810,000 60,000,000 18,810,000", exact: true })).toBeVisible();
   await expect(page.getByRole("row", { name: /^④ 1주당 순자산가액 \(③ ÷ ①\) 17,576$/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /^⑥ 1주당 평가액 \(㉮·㉯ 중 많은 금액\) 22,030$/ })).toBeVisible();
