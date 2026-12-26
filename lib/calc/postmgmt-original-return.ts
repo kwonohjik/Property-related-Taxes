@@ -3,7 +3,6 @@
  *
  * 추징세액은 산입액을 과세가액에 더하고 §24 한도를 다시 계산해 구하므로(`recalcAfterAddback`)
  * 과세표준 한 값이 아니라 과세가액·공제 합계(한도 적용 전)·공제적용한도액·감정평가수수료 공제액이 필요하다.
- * 한도액이 0원이면 §24에서 빼는 금액(각 호 합계)도 필요하다 — 0으로 잘린 값이라 과세가액만으로는 알 수 없다.
  */
 import { parseAmount } from "@/lib/calc/number-parse";
 import type { OriginalReturnForRecapture } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
@@ -13,8 +12,6 @@ export interface OriginalReturnForm {
   taxableEstateValue: string;
   rawTotalDeduction: string;
   deductionLimit: string;
-  /** §24 각 호 합계 — 공제적용한도액이 0일 때만 읽는다 */
-  limitSubtraction: string;
   appraisalFee: string;
 }
 
@@ -23,7 +20,6 @@ const PARAM_KEYS: Record<keyof OriginalReturnForm, string> = {
   taxableEstateValue: "estateValue",
   rawTotalDeduction: "rawDeduction",
   deductionLimit: "deductionLimit",
-  limitSubtraction: "limitSubtraction",
   appraisalFee: "appraisalFee",
 };
 
@@ -32,8 +28,11 @@ export const RECAPTURE_LIMIT_RECALC_NOTICE = "산입한 과세가액으로 §24 
 export const RECAPTURE_SECTION24_THRESHOLD_NOTICE =
   "확인 필요 — 당초 상속세 과세가액이 5억원 이하였는데 산입 후 5억원을 넘습니다. §24 3호(사전증여 가산가액 차감)는 당초 판정대로 두고 계산했습니다. 가산한 사전증여가 있으면 확인하세요.";
 
-/** 직접 입력 칸을 띄우는 조건 — 한도액을 0으로 입력했을 때만 */
-export function needsLimitSubtraction(form: OriginalReturnForm): boolean {
+export const RECAPTURE_ZERO_LIMIT_NOTICE =
+  "당초 신고의 공제적용한도액이 0원이어서 이 공제로 줄어든 세액이 없습니다. 공제받은 금액이 없는 것으로 보아 추징세액을 0원으로 했습니다. 이 경우를 직접 다룬 해석례는 확인하지 못했습니다(확인 필요).";
+
+/** 입력 화면에 0원 안내를 띄우는 조건 — 한도액을 0으로 입력했을 때(빈칸 제외) */
+export function isZeroLimitForm(form: OriginalReturnForm): boolean {
   return form.deductionLimit.trim() !== "" && parseAmount(form.deductionLimit) === 0;
 }
 
@@ -41,19 +40,13 @@ export function needsLimitSubtraction(form: OriginalReturnForm): boolean {
 export function originalReturnQuery(result: InheritanceTaxResult): string {
   const limit = result.deductionDetail.deductionLimitDetail;
   if (!limit) return "";
-  const values: Record<keyof OriginalReturnForm, number | undefined> = {
+  const values: Record<keyof OriginalReturnForm, number> = {
     taxableEstateValue: limit.taxableEstateValue,
     rawTotalDeduction: limit.rawTotalDeduction,
     deductionLimit: limit.ceiling,
-    // 한도액이 0일 때만 — §24 각 호의 잘리기 전 합계
-    limitSubtraction:
-      limit.ceiling === 0
-        ? limit.legateeAmountNonHeir + limit.heirWaiverAmount + limit.netPriorGiftDeducted
-        : undefined,
     appraisalFee: result.appraisalFeeDeduction ?? 0,
   };
   return (Object.keys(PARAM_KEYS) as (keyof OriginalReturnForm)[])
-    .filter((key) => values[key] !== undefined)
     .map((key) => `&${PARAM_KEYS[key]}=${values[key]}`)
     .join("");
 }
@@ -68,7 +61,6 @@ export function originalReturnFormFromParams(params: { get(name: string): string
     taxableEstateValue: read("taxableEstateValue"),
     rawTotalDeduction: read("rawTotalDeduction"),
     deductionLimit: read("deductionLimit"),
-    limitSubtraction: read("limitSubtraction"),
     appraisalFee: read("appraisalFee"),
   };
 }
@@ -96,24 +88,11 @@ export function buildOriginalReturn(
       error: "공제받은 금액이 상속공제 항목 금액 합계보다 큽니다. 합계는 이 공제를 포함한 각 공제 항목 금액을 더한 값입니다.",
     };
   }
-  // 한도액 > 0이면 차감액 = 과세가액 − 한도액. 0이면 따로 받는다(추정하지 않는다)
-  let limitSubtraction = taxableEstateValue - deductionLimit;
-  if (needsLimitSubtraction(form)) {
-    if (form.limitSubtraction.trim() === "") {
-      return { error: "공제적용한도액이 0원이면 §24 한도에서 빼는 금액을 입력하세요." };
-    }
-    limitSubtraction = parseAmount(form.limitSubtraction);
-    if (limitSubtraction < taxableEstateValue) {
-      return {
-        error: "§24 한도에서 빼는 금액이 상속세 과세가액보다 작으면 공제적용한도액이 0원일 수 없습니다. 두 값을 확인하세요.",
-      };
-    }
-  }
   return {
     value: {
       taxableEstateValue,
       rawTotalDeduction,
-      limitSubtraction,
+      deductionLimit,
       appraisalFee: parseAmount(form.appraisalFee),
     },
   };

@@ -111,6 +111,25 @@ test.describe("갭3 — 영농 사후관리 prefill 강화 (deathDate·filingDea
   });
 });
 
+test.describe("영농 사후관리 — 당초 공제적용한도액 0원", () => {
+  test("추징 0원 + 입력·결과 안내, 산입 행·신고기한 없음", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto(
+      "/calc/inheritance-postmgmt?originalDeduction=1000000000&estateValue=500000000&rawDeduction=1500000000&deductionLimit=0&deathDate=2024-01-10&filingDeadline=2024-07-31",
+    );
+    await expect(page.getByTestId("postmgmt-zero-limit-notice")).toHaveCount(1); // 입력 화면
+    await expect(page.getByTestId("postmgmt-recapture-basis")).toHaveCount(0);
+    const block = page.locator("label", { hasText: "위반 발생일" }).locator("..");
+    await fillDateAndVerify(page, { year: "2026", month: "3", day: "15" }, { scope: block });
+    await page.getByRole("button", { name: "추징세액 계산" }).click();
+    const result = page.locator("section", { has: page.getByRole("heading", { name: "사후관리 추징 결과" }) });
+    await expect(result.getByText("추징세액·이자상당액 0원 (공제받은 금액 없음)")).toBeVisible();
+    await expect(result.getByTestId("postmgmt-zero-limit-notice")).toContainText("(확인 필요)");
+    await expect(result).not.toContainText("산입");
+    await expect(result).not.toContainText("신고기한");
+  });
+});
+
 test.describe("영농 사후관리 — 조세포탈 행위일 (§18의2⑧ 괄호 · §18의3⑥2호)", () => {
   test("행위일 칸 — 비우면 계산 불가, 대상 기간 안이면 추징·밖이면 대상 아님", async ({ page }) => {
     test.setTimeout(60_000);

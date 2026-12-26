@@ -60,6 +60,22 @@ test.describe("가업상속공제 사후관리 시뮬레이터", () => {
     await expect(result).not.toContainText("outside_five_year_period");
   });
 
+  test("당초 공제적용한도액 0원 → 추징 0원 + 입력·결과 안내 (공제받은 금액 없음)", async ({ page }) => {
+    await page.goto(PREFILL.replace("deductionLimit=30500000000", "deductionLimit=0"));
+    const notice = page.getByTestId("postmgmt-zero-limit-notice");
+    await expect(notice).toHaveCount(1); // 입력 화면
+    await page.getByText("가업 미종사", { exact: false }).first().click();
+    await setViolationDate(page.getByTestId("violation-0"), "2026", "06", "01");
+    await page.getByRole("button", { name: "추징세액 계산" }).click();
+
+    const result = page.getByTestId("fb-postmgmt-result");
+    await expect(result.getByTestId("postmgmt-zero-limit-notice")).toContainText("공제받은 금액이 없는 것으로 보아");
+    await expect(page.getByTestId("fb-postmgmt-net")).toHaveText("0");
+    await expect(page.getByTestId("fb-postmgmt-deadline-0")).toHaveText("—");
+    await expect(page.getByTestId("postmgmt-recalc-rows")).toHaveCount(0);
+    await expect(result).not.toContainText("산입");
+  });
+
   test("PR-5: cgt querystring → 양도소득세 환원 공제(§18의2⑩) prefill", async ({ page }) => {
     // 양도세 결과뷰 링크에서 넘어온 §18의2⑩ creditAmount 5억
     await page.goto(`${PREFILL}&cgt=500000000`);

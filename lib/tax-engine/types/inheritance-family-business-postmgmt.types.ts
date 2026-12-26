@@ -185,6 +185,8 @@ export interface FamilyBusinessPostMgmtResult {
   netRecapture: number;
   /** 위반별 상세 */
   perViolationDetail: PostMgmtViolationDetail[];
+  /** 당초 공제적용한도액 0원이라 면제 아닌 위반도 추징 0원 — 「공제받은 금액 없음」 */
+  noDeductionBenefit?: true;
   /** 누적 산입액으로 §24 한도를 다시 계산한 값 — 산입한 금액이 있을 때만 */
   recalculation?: RecaptureRecalculation;
   /** 정규직·총급여 판정 (employmentTracking 제공 시) */

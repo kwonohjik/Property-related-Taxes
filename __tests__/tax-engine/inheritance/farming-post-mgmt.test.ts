@@ -14,7 +14,7 @@ import { calcFarmingPostMgmt } from "@/lib/tax-engine/deductions/farming-post-mg
 import type { FarmingPostMgmtInput } from "@/lib/tax-engine/types/inheritance-farming.types";
 
 /** §24 한도에 걸리지 않는 당초 신고 — 산입액이 과세표준에 그대로 더해진다(`base` = 당초 과세표준) */
-const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeduction: 0, limitSubtraction: 0, appraisalFee: 0 });
+const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeduction: 0, deductionLimit: base, appraisalFee: 0 });
 
 const BASE: FarmingPostMgmtInput = {
   violation: "asset_disposed",

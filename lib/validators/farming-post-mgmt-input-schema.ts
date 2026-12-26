@@ -23,7 +23,7 @@ export const farmingPostMgmtInputSchema = z.object({
   originalReturn: z.object({
     taxableEstateValue: z.number().nonnegative(),
     rawTotalDeduction: z.number().nonnegative(),
-    limitSubtraction: z.number().nonnegative(),
+    deductionLimit: z.number().nonnegative(),
     appraisalFee: z.number().nonnegative(),
   }),
   interestRate: z.number().min(0).max(1, "이자율은 소수(0~1) 형식 — 예: 0.029"),

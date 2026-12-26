@@ -274,6 +274,8 @@ export interface FarmingPostMgmtResult {
   outsideManagementPeriod?: boolean;
   /** §18의3⑥ 트랙에서 행위가 대상이 아닌 사유 (상속개시일·행위일이 부칙 시작일 전, 또는 기간 밖) */
   fraudActExcluded?: "inheritance_before_2023" | "act_before_2023" | "outside_window";
+  /** 당초 공제적용한도액 0원 — 「공제받은 금액 없음」으로 보아 추징 대상 아님 */
+  noDeductionBenefit?: true;
   /** 상속세 과세가액 산입액 = originalDeduction × 100% (§16⑦) */
   taxableAmountAddback: number;
   /** 추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준) (§18의3④ 전단 marginal) */

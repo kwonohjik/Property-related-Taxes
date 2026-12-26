@@ -115,10 +115,10 @@ describe("가업 사후관리 링크 — 당초 신고 내용", () => {
     expect(screen.getByTestId("postmgmt-original-tax-base").textContent).toBe("250,000,000");
   });
 
-  it("TBM-LINK-4 과세가액 0원 결과 — 0은 값으로 받고 차감액 0이 링크로 채워져 계산할 수 있다", () => {
+  it("TBM-LINK-4 과세가액 0원 결과 — 0은 값으로 받아 계산할 수 있다", () => {
     const result = mainResult(1_000_000_000, { debts: 1_200_000_000 });
     const href = openFromResult(result);
-    expect(href).toContain("estateValue=0&rawDeduction=1500000000&deductionLimit=0&limitSubtraction=0");
+    expect(href).toContain("estateValue=0&rawDeduction=1500000000&deductionLimit=0&appraisalFee=0");
     expect(screen.queryByTestId("postmgmt-original-error")).toBeNull();
     const violation = screen.getByTestId("violation-0");
     for (const [label, value] of [["연도", "2026"], ["월", "06"], ["일", "01"]]) {
@@ -130,7 +130,7 @@ describe("가업 사후관리 링크 — 당초 신고 내용", () => {
     expect(screen.getByTestId("fb-postmgmt-net").textContent).toBe("0");
   });
 
-  it("TBM-LINK-5 유증이 과세가액보다 큰 사건 — 잘리기 전 차감액 10억을 싣고 당초 과세표준 = 본 계산 과세표준", () => {
+  it("TBM-LINK-5 유증이 과세가액보다 큰 사건(한도 0) — 링크는 네 값만 싣고 당초 과세표준 = 본 계산 과세표준", () => {
     const result = mainResult(1_000_000_000, {
       estateItems: [
         { id: "biz", category: "cash", name: "가업 자산", marketValue: 1_000_000_000 },
@@ -146,7 +146,7 @@ describe("가업 사후관리 링크 — 당초 신고 내용", () => {
     });
     expect(result.taxBase).toBe(500_000_000);
     const href = openFromResult(result);
-    expect(href).toContain("estateValue=500000000&rawDeduction=1500000000&deductionLimit=0&limitSubtraction=1000000000");
+    expect(href).toContain("estateValue=500000000&rawDeduction=1500000000&deductionLimit=0&appraisalFee=0");
     expect(screen.getByTestId("postmgmt-original-tax-base").textContent).toBe("500,000,000");
   });
 });

@@ -44,6 +44,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { OriginalReturnFields } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { RecaptureRecalculationNotices } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { RecaptureRecalculationRows } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
+import { ZeroLimitNotice } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { buildOriginalReturn } from "@/lib/calc/postmgmt-original-return";
 import { originalReturnFormFromParams } from "@/lib/calc/postmgmt-original-return";
 
@@ -538,9 +539,11 @@ function FamilyBusinessPostMgmtPageInner() {
             <p className="text-3xl font-bold tracking-tight" data-testid="fb-postmgmt-net">{formatKRW(result.netRecapture)}</p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm pt-1">
               <div>
-                <p className="text-xs text-muted-foreground">추징세액 합계 (재계산 증가분)</p>
+                <p className="text-xs text-muted-foreground">추징세액 합계{result.noDeductionBenefit ? "" : " (재계산 증가분)"}</p>
                 <p className="font-semibold font-mono tabular-nums">{formatKRW(result.totalRecapture)}</p>
-                <p className="text-micro text-muted-foreground">과세가액 산입액 {formatKRW(result.totalAddback)} 재계산 (§18의2⑤)</p>
+                {!result.noDeductionBenefit && (
+                  <p className="text-micro text-muted-foreground">과세가액 산입액 {formatKRW(result.totalAddback)} 재계산 (§18의2⑤)</p>
+                )}
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">이자상당액 (§15⑯)</p>
@@ -556,6 +559,8 @@ function FamilyBusinessPostMgmtPageInner() {
               </div>
             </div>
           </div>
+
+          {result.noDeductionBenefit && <ZeroLimitNotice />}
 
           {result.recalculation && (
             <div className="border-t border-border pt-3 space-y-2">
@@ -586,9 +591,15 @@ function FamilyBusinessPostMgmtPageInner() {
                     <td className="text-right font-mono tabular-nums">{formatKRW(d.recapture)}</td>
                     <td className="text-right font-mono tabular-nums">{formatKRW(d.interest)}</td>
                     <td className="font-mono tabular-nums" data-testid={`fb-postmgmt-deadline-${i}`}>
-                      {d.exempted || !d.event.date ? "—" : familyBusinessAmendmentDeadline(d.event.date)}
+                      {d.exempted || result.noDeductionBenefit || !d.event.date ? "—" : familyBusinessAmendmentDeadline(d.event.date)}
                     </td>
-                    <td>{d.exempted ? `면제 (${exemptionReasonLabel(d.exemptionReason)})` : "—"}</td>
+                    <td>
+                      {d.exempted
+                        ? `면제 (${exemptionReasonLabel(d.exemptionReason)})`
+                        : result.noDeductionBenefit
+                          ? "추징 없음 (공제받은 금액 없음)"
+                          : "—"}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -607,7 +618,7 @@ function FamilyBusinessPostMgmtPageInner() {
               {/* 🔴 IG-012: ③ 판정과 ② 선택이 어긋날 수 있다. 엔진의 위반 루프는 employmentResult를
                   보지 않으므로, ②에서 「고용 미달」을 고르면 판정이 「아니오」여도 공제액 전액이
                   추징된다. 한 화면이 반대되는 두 결론을 내지 않도록 그 사실을 명시한다. */}
-              {!result.employmentResult.bothViolated && hasEmploymentDropRecapture && (
+              {!result.employmentResult.bothViolated && hasEmploymentDropRecapture && !result.noDeductionBenefit && (
                 <p className="rounded-md border border-amber-300 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-800 p-2 text-amber-800 dark:text-amber-300" data-testid="fb-postmgmt-employment-conflict">
                   ⚠️ ③ 판정은 <strong>4호 위반 아님</strong>인데 ②에 「고용 미달」 위반 사건이 입력되어 있습니다.
                   추징세액은 ②의 입력만으로 산정되므로(③ 판정은 계산에 반영되지 않습니다), 위 추징액은

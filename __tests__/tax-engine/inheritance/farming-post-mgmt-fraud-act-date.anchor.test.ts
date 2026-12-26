@@ -22,7 +22,7 @@ const BASE: FarmingPostMgmtInput = {
   originalReturn: {
     taxableEstateValue: 800_000_000,
     rawTotalDeduction: 0,
-    limitSubtraction: 0,
+    deductionLimit: 800_000_000,
     appraisalFee: 0,
   },
   interestRate: 0.031,

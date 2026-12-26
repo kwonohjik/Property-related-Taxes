@@ -446,10 +446,10 @@ export interface OriginalReturnForRecapture {
   /** §24 한도 적용 전 공제 합계 (가업·영농공제 포함) */
   rawTotalDeduction: number;
   /**
-   * §24 각 호의 합계 — 과세가액에서 빼는 금액(잘리기 전). 당초 한도 = max(0, 과세가액 − 이 금액).
-   * 한도액이 0이면 과세가액보다 클 수 있어 한도액만으로는 되살릴 수 없다.
+   * §24 공제적용한도액 (부표 3 ㉚). 0이면 가업·영농 공제로 줄어든 세액이 없으므로 「공제받은 금액 없음」으로 보아
+   * 추징세액·이자상당액을 0원으로 한다 (사용자 결정 2026-12-26 — 직접 다룬 해석례 미확인).
    */
-  limitSubtraction: number;
+  deductionLimit: number;
   /** 감정평가수수료 공제액 (별지 제9호서식 ⑳) */
   appraisalFee: number;
 }

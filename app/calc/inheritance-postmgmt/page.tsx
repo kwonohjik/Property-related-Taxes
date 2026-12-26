@@ -35,7 +35,9 @@ import { PRE_2016_POSTMGMT_MESSAGE } from "@/lib/calc/inheritance-required-input
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { OriginalReturnFields } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { RecaptureRecalculationNotices } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
+import { ZeroLimitNotice } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { buildOriginalReturn } from "@/lib/calc/postmgmt-original-return";
+import { isZeroLimitForm } from "@/lib/calc/postmgmt-original-return";
 import { originalReturnFormFromParams } from "@/lib/calc/postmgmt-original-return";
 
 const VIOLATION_OPTIONS: Array<{
@@ -303,9 +305,11 @@ function FarmingPostMgmtPageInner() {
           originalDeduction={originalDeduction}
         />
         {/* 산입 근거는 트랙마다 다르다 — ④ 처분·종사중단은 법 §18의3④ 전단, ⑥2호 조세포탈·회계부정은 법 §18의3⑥2호 전단 (RO2612 E2 리뷰) */}
-        <p className="text-xs text-muted-foreground" data-testid="postmgmt-recapture-basis">
-          추징세액은 산입액을 과세가액에 더해 §24 공제 한도를 다시 계산한 상속세 증가분({isFourthParaViolation ? INH.FARMING_POSTMGMT_RECAPTURE : INH.FARMING_FRAUD_RECAPTURE} 전단·{INH.TAX_RATE} 누진)
-        </p>
+        {!isZeroLimitForm(originalReturnForm) && (
+          <p className="text-xs text-muted-foreground" data-testid="postmgmt-recapture-basis">
+            추징세액은 산입액을 과세가액에 더해 §24 공제 한도를 다시 계산한 상속세 증가분({isFourthParaViolation ? INH.FARMING_POSTMGMT_RECAPTURE : INH.FARMING_FRAUD_RECAPTURE} 전단·{INH.TAX_RATE} 누진)
+          </p>
+        )}
       </section>
 
       {/* 정당사유 — §18의3④ 트랙만 */}
@@ -358,7 +362,12 @@ function FarmingPostMgmtPageInner() {
       {result && (
         <section className="rounded-xl border-2 border-primary bg-primary/5 p-5 space-y-3">
           <h2 className="text-sm font-semibold">사후관리 추징 결과</h2>
-          {!result.recaptureRequired ? (
+          {result.noDeductionBenefit ? (
+            <div className="space-y-1.5">
+              <p className="text-lg font-bold">추징세액·이자상당액 0원 (공제받은 금액 없음)</p>
+              <ZeroLimitNotice />
+            </div>
+          ) : !result.recaptureRequired ? (
             <div className="space-y-1.5">
               <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">
                 {result.fraudActExcluded

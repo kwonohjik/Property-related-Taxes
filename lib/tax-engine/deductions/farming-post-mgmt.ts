@@ -11,6 +11,7 @@
  *   - 상증령 §16⑦ ("100분의 100" — 과세가액 산입율, 추징세액률 아님)
  *   - 상증령 §16⑧1호 (이자상당액 기준 = "④ 전단에 따라 결정한 상속세액" = marginal 추징세액)
  *
+ * 당초 공제적용한도액이 0원이면 「공제받은 금액 없음」 — 추징세액·이자상당액 0원 (사용자 결정 2026-12-26).
  * ⚠️ 추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준) = §26 누진 marginal 재계산.
  *    산입액(공제 전액)을 곧 세액으로 보는 것은 오류(과세가액↔세액 차원 혼동, 최고 50%인데 100% 징수).
  *    산입액은 과세가액에 더하므로 §24 한도도 다시 계산한다(`recalcAfterAddback`).
@@ -254,6 +255,25 @@ export function calcFarmingPostMgmt(
     };
   }
 
+  if (input.originalReturn.deductionLimit === 0) {
+    return {
+      recaptureRequired: false,
+      noDeductionBenefit: true,
+      taxableAmountAddback: 0,
+      recaptureAmount: 0,
+      interestAmount: 0,
+      totalRecapture: 0,
+      reportDeadline,
+      interestDays,
+      breakdown: [
+        { label: `위반 사유: ${VIOLATION_LABEL[input.violation]}`, amount: 0 },
+        { label: "당초 공제적용한도액 0원 — 공제받은 금액 없음", amount: 0 },
+        { label: "추징세액", amount: 0 },
+        { label: "이자상당액", amount: 0 },
+      ],
+    };
+  }
+
   // 추징 적용 — 과세가액 산입 후 상속세 재계산 증가분 (§18의3④ 전단, C-2 동형)
   //   ① 산입액 = 공제액 × 100%(§16⑦). 영농은 자산처분비율 없이 전액.
   //   ② 산입액을 과세가액에 더하고 §24 한도를 다시 계산한 과세표준으로 상속세를 구한다.
@@ -335,7 +355,7 @@ export function calcFarmingPostMgmt(
       label: "다시 계산한 §24 공제 한도 = 산입 후 과세가액 − §24 각 호 차감액(당초 판정)",
       amount: recalculation.deductionLimitAfter,
       lawRef: INH.DEDUCTION_LIMIT,
-      note: `${recalculation.deductionLimitAfter === 0 ? "0원 — " : ""}§24 각 호 차감액 ${input.originalReturn.limitSubtraction.toLocaleString("ko-KR")}원`,
+      note: `§24 각 호 차감액 ${(input.originalReturn.taxableEstateValue - input.originalReturn.deductionLimit).toLocaleString("ko-KR")}원`,
     },
     {
       label: "다시 계산한 과세표준 = 산입 후 과세가액 − 공제액(다시 계산한 한도 적용) − 감정평가수수료 공제액",

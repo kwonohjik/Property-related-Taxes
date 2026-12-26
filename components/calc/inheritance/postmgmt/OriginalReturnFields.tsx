@@ -8,9 +8,10 @@ import { CurrencyInput, formatKRW, parseAmount } from "@/components/calc/inputs/
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import {
   buildOriginalReturn,
-  needsLimitSubtraction,
+  isZeroLimitForm,
   RECAPTURE_LIMIT_RECALC_NOTICE,
   RECAPTURE_SECTION24_THRESHOLD_NOTICE,
+  RECAPTURE_ZERO_LIMIT_NOTICE,
   type OriginalReturnForm,
 } from "@/lib/calc/postmgmt-original-return";
 import { recalcAfterAddback } from "@/lib/tax-engine/deductions/inheritance-deduction-limit";
@@ -53,20 +54,6 @@ export function OriginalReturnFields({
             onChange={set("deductionLimit")}
             hint="부표 3 ㉚"
           />
-          {needsLimitSubtraction(value) && (
-            <div className="md:col-span-2">
-              <CurrencyInput
-                label="§24 한도에서 빼는 금액"
-                value={value.limitSubtraction}
-                onChange={set("limitSubtraction")}
-                hint="§24 1호~3호를 더한 값 — 1호: 선순위인 상속인이 아닌 자에게 유증등을 한 재산가액 / 2호: 선순위인 상속인의 상속 포기로 그 다음 순위 상속인이 상속받은 재산가액 / 3호: 상속세 과세가액에 가산한 증여재산가액에서 §53·§53의2·§54 공제액을 뺀 가액(당초 상속세 과세가액이 5억원을 초과한 경우에만 더합니다)"
-              />
-              <p className="mt-1 text-xs text-muted-foreground">
-                공제적용한도액이 0원이면 이 금액이 과세가액 이상이라는 것만 알 수 있어, 산입 후 한도(과세가액 + 산입액 −
-                이 금액)를 구하려면 금액을 알아야 합니다.
-              </p>
-            </div>
-          )}
           <CurrencyInput
             label="감정평가수수료 공제액"
             value={value.appraisalFee}
@@ -75,6 +62,7 @@ export function OriginalReturnFields({
           />
         </div>
 
+        {isZeroLimitForm(value) && <ZeroLimitNotice />}
         {filled && built.error && (
           <div data-testid="postmgmt-original-error">
             <ToneCard tone="rose">
@@ -97,6 +85,17 @@ export function OriginalReturnFields({
         )}
       </div>
     </ToneCard>
+  );
+}
+
+/** 당초 공제적용한도액 0원 안내 — 입력 카드와 결과 카드 공용 */
+export function ZeroLimitNotice() {
+  return (
+    <div data-testid="postmgmt-zero-limit-notice">
+      <ToneCard tone="amber">
+        <p className="text-xs">{RECAPTURE_ZERO_LIMIT_NOTICE}</p>
+      </ToneCard>
+    </div>
   );
 }
 

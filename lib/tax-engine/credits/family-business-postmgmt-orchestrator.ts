@@ -98,6 +98,9 @@ export function calcFamilyBusinessPostMgmt(
   const taxAt = (base: number) => (base < taxBaseMinimum ? 0 : calcInheritanceGiftTax(base, brackets));
   const taxAfter = (addbackTotal: number) =>
     taxAt(recalcAfterAddback(input.originalReturn, addbackTotal).taxBaseAfter);
+  // 당초 공제적용한도액 0원 = 공제받은 금액 없음 → 산입할 금액이 없다
+  const zeroLimit = input.originalReturn.deductionLimit === 0;
+  const recapturable = zeroLimit ? 0 : input.appliedDeduction;
   let cumulativeAddback = 0;
 
   const perViolationDetail: PostMgmtViolationDetail[] = [];
@@ -142,7 +145,7 @@ export function calcFamilyBusinessPostMgmt(
     // 다중 위반 이중산입 방지 — 누적 산입액이 공제액(추징 원금)을 넘지 않도록 cap.
     const addback = Math.max(
       0,
-      Math.min(recapture.taxableAmountAddback, input.appliedDeduction - cumulativeAddback),
+      Math.min(recapture.taxableAmountAddback, recapturable - cumulativeAddback),
     );
 
     // 추징세액 = 재계산 증가분 (산입 누적 marginal). Σ증가분 = 세액(Σ산입 후) − 세액(당초).
@@ -200,6 +203,7 @@ export function calcFamilyBusinessPostMgmt(
     cgtCreditApplied,
     netRecapture,
     perViolationDetail,
+    ...(zeroLimit && perViolationDetail.some((d) => !d.exempted) ? { noDeductionBenefit: true as const } : {}),
     ...(cumulativeAddback > 0
       ? { recalculation: recalcAfterAddback(input.originalReturn, cumulativeAddback) }
       : {}),

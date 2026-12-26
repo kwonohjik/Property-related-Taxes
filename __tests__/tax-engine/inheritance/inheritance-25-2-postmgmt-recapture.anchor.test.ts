@@ -19,7 +19,7 @@ import type { FarmingPostMgmtInput } from "@/lib/tax-engine/types/inheritance-fa
 const DEDUCTION = 100_000_000;
 
 /** §24 한도에 걸리지 않는 당초 신고 — 산입액이 과세표준에 그대로 더해진다(`base` = 당초 과세표준) */
-const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeduction: 0, limitSubtraction: 0, appraisalFee: 0 });
+const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeduction: 0, deductionLimit: base, appraisalFee: 0 });
 
 function fb(base: number, deathDate = "2026-05-21", appliedDeduction = DEDUCTION): FamilyBusinessPostMgmtInput {
   return {
@@ -59,7 +59,11 @@ describe("[TBM-PM] 가업상속 사후관리 추징 — §25② 과세최저한"
   });
 
   it("TBM-PM-4 재계산 과세표준도 최저한 미만(0 + 산입 400,000) → 추징 0", () => {
-    expect(calcFamilyBusinessPostMgmt(fb(0, "2026-05-21", 400_000)).totalRecapture).toBe(0);
+    // 당초 과세표준 0 = 공제 1억이 과세가액 1억을 다 덮은 신고(한도액 0이면 공제받은 금액 없음이라 다른 경로)
+    const originalReturn = { taxableEstateValue: DEDUCTION, rawTotalDeduction: DEDUCTION, deductionLimit: DEDUCTION, appraisalFee: 0 };
+    const r = calcFamilyBusinessPostMgmt({ ...fb(0, "2026-05-21", 400_000), originalReturn });
+    expect(r.recalculation?.taxBaseAfter).toBe(400_000);
+    expect(r.totalRecapture).toBe(0);
   });
 });
 
