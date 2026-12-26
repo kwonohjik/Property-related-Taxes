@@ -30,8 +30,8 @@ const C2H = (price: string): J =>
 const EXCLUDED = "다주택 중과 대상이라 장기보유특별공제 배제(소득세법 §95② 본문 괄호·§104⑦ — 당초 주택분과 달리 1세대1주택 의제 주택의 중과 배제 없음 · 확인 필요)";
 
 const TEMP2 = [other("n1", { acquisitionDate: "2025-02-01" })];
-async function show(price: string, houses: J[] = TEMP2) {
-  const form = mkForm({ assets: [C2H(price)], houses });
+async function show(price: string, houses: J[] = TEMP2, o: J = {}, form0: J = {}) {
+  const form = mkForm({ assets: [{ ...C2H(price), ...o }], houses, form: form0 });
   const r = await run(form);
   const text = render(<MixedUseResultCard breakdown={r.result} formData={form} />).container.textContent ?? "";
   const items = buildStatementItems(mixedUseToFilingResult(r.result), form, form.assets[0], undefined, undefined);
@@ -82,5 +82,21 @@ describe("SR1225-136 결정 14 — 바꾼 부분 중과 표시", () => {
     expect(text).toContain(EXCLUDED);
     expect(text).not.toContain("15호 배제 없음");
     expect(item("ltHousingPart").formula).toContain(EXCLUDED);
+  });
+
+  // 지적 3 — 나중에 취득한 토지(보유 2년 미만)의 단기세율을 바꾼 부분 건물에 옮기지 않는다: 바꾼 부분도 토지 · 건물 세율 파트로 갈린다(SR1225-23)
+  it("마포 · 토지 2025-01-10 따로 취득 · 11억 — 바꾼 부분 토지 · 건물 파트 이름과 신고서 세율구분", async () => {
+    const later = {
+      regionCode: "1144010100", addressJibun: "서울특별시 마포구 아현동 1", acquisitionDate: "2015-03-15",
+      hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2025-01-10", mixedAcqPerPartMode: false,
+      mixedAcqLandPricePerSqmAtBuildingAcq: "1000000", mixedLandPricePerSqmAtBuildingAcq: "1000000",
+    };
+    const { r, text } = await show("1100000000", TEMP2, later, { isRegulatedArea: false });
+    expect(r.tax).toBe(210_107_914);
+    expect(text).toContain("주택 토지(상가에서 바꾼 부분)");
+    expect(text).toContain("주택 건물(상가에서 바꾼 부분)");
+    // 신고서 ③ — 주택 건물 열은 바꾼 부분 건물의 2주택 중과(1-47). 주택 토지 열은 당초 토지(단기) · 바꾼 부분 토지(단기 vs 중과) 두 호가 섞여 비운다.
+    //   종전엔 바꾼 부분이 한 파트(토지 연수)라 건물 열에도 토지의 단기세율 호가 적혔다.
+    expect(text).toContain("세율구분 코드--1-471-151-10");
   });
 });

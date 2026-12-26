@@ -1181,6 +1181,9 @@ export type MixedUseRatePartKind =
   | "housing_building"
   /** SR1225-136(사용자 결정 14) — 비과세에서 뗀 «바꾼 부분»에만 다주택 중과가 걸릴 때 당초 주택분과 가른 세율 파트 */
   | "housing_usage_change"
+  /** 위 바꾼 부분이 토지·건물 세율로 갈린 경우(SR1225-23 — 주택분이 `housing_land` · `housing_building`으로 갈릴 때 함께 가른다) */
+  | "housing_usage_change_land"
+  | "housing_usage_change_building"
   | "commercial_land"
   | "commercial_building"
   | "non_business_land";

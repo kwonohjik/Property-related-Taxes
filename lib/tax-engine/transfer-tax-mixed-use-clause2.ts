@@ -23,9 +23,9 @@ function shortTermRate(holdingYears: number, isHousing: boolean): number | null 
   return null;
 }
 
-/** 주택분 파트인가 — 가르기 전(`housing`)과 가른 뒤(`housing_land` · `housing_building`) · 바꾼 부분(`housing_usage_change` — SR1225-136)을 함께 본다. */
+/** 주택분 파트인가 — 가르기 전(`housing`)과 가른 뒤(`housing_land` · `housing_building`) · 바꾼 부분(`housing_usage_change`(_land · _building) — SR1225-136)을 함께 본다. */
 export const isHousingRatePart = (kind: MixedUseRatePartKind): boolean =>
-  kind === "housing" || kind === "housing_land" || kind === "housing_building" || kind === "housing_usage_change";
+  kind === "housing" || kind === "housing_land" || kind === "housing_building" || kind.startsWith("housing_usage_change");
 
 /**
  * §104⑤ 비교과세용 파트 — 겸용주택의 주택분(SR1225-23 — 토지·건물로 갈릴 수 있다)·상가토지분·상가건물분.

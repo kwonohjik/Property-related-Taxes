@@ -405,6 +405,11 @@ export function buildCompanionEngineInputs(
     ...(c.redevelopment?.subject === "right" && ctx.primaryEngineInput.oneRightHouseholdFacts
       ? ctx.primaryEngineInput.oneRightHouseholdFacts
       : {}),
+    // ⑭ 겸용 컴패니언 자기 법정동코드(SR1225-136) — 서브엔진·파트 카드가 단건 겸용처럼 당초 주택분(취득일)·바꾼 부분(용도변경일)을 날짜마다 판정한다.
+    //   다른 종류에는 싣지 않는다(불리언 두 값만 — `regulated-companion-house-address.plan.md` §9). 축 B 지분은 바로 아래 `shareHouseFacts`(주 자산 코드)가 이긴다.
+    ...(c.assetKind === "mixed_use_house" && c.regionCode
+      ? { regionCode: c.regionCode, regionInDesignatedDistrict: c.regionInDesignatedDistrict }
+      : {}),
     // ⑭ 축 B 주택 지분 — 위 타입 주석. 토지·입주권 지분에는 싣지 않는다.
     ...(isShareHouse
       ? withShareSellingAcquisitionDate(ctx.primaryEngineInput.shareHouseFacts, acqDate)
