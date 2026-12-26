@@ -254,7 +254,7 @@ function ListedStockEditor({
 
       {/* §63②3호 — 상장법인 증자 신주(평가기준일 현재 미상장) (PR-L3) */}
       <ToggleCard
-        lawLinks="상증법"
+        lawRefs={[{ label: "§63②", legalBasis: "상속세및증여세법 §63②" }, { label: "§18②", legalBasis: "상속세및증여세법 시행규칙 §18②" }]}
         tone="violet"
         checked={isCapInc}
         onCheckedChange={(v) =>

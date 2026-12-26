@@ -318,7 +318,9 @@ export function buildStatementItems(
       ? "소득세법 시행령 §159·§166"
       : !isAggregate && !ownerSplitTransfer && saleBasis?.law
         ? saleBasis.law
-        : "소득세법 시행령 §166",
+        : isAggregate || ownerSplitTransfer
+          ? "소득세법 시행령 §166"
+          : TRANSFER.TRANSFER_PRICE,
     perAsset: isAggregate
       ? buildPerAssetWithFormula(
           properties,

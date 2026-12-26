@@ -513,7 +513,7 @@ function CollateralLeaseFields({
         >
           {/* 금융회사 채무 여부 (§22 순금융 차감) */}
           <ToggleCard
-            lawLinks="상증법"
+            lawRefs={[{ label: "§22", legalBasis: "상속세및증여세법 §22" }, { label: "§10①", legalBasis: "상속세및증여세법 시행령 §10①" }]}
             tone="rose"
             size="sm"
             title="저당채무가 금융회사 채무 (§22 순금융 차감)"

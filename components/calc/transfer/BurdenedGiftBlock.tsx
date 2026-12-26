@@ -269,7 +269,7 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
         badge={
           <span className="grid grid-cols-3 gap-1.5">
             <LawArticleModal legalBasis="상속세및증여세법 §60" label="상증법 §60" />
-            <LawArticleModal legalBasis="상속세및증여세법 §62" label="상증법 §62" />
+            <LawArticleModal legalBasis="상속세및증여세법 §61" label="상증법 §61" />
             <LawArticleModal legalBasis="상속세및증여세법 §66" label="상증법 §66" />
           </span>
         }
