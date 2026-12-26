@@ -57,6 +57,15 @@ export interface HouseEntry {
   rightAcquisitionDate?: string;
   /** 승계취득한 조합원입주권의 관리처분계획 인가일 — 2006.1.1. 전 인가·승계분은 §89② 대상이 아니다(법률 제7837호 부칙 §12). 선택 입력. */
   rightApprovalDate?: string;
+  /**
+   * SR1225-44 (결정 17) — **세컨드홈 비교 전용**: 이 주택을 분양권·조합원입주권으로 취득했는가(`right` — 기존주택을 출자한 원조합원·자가 재건축 포함) ·
+   * 상가·토지를 출자한 원조합원으로 받았는가(`member_non_house` — 날짜는 관리처분계획 인가일 · 확인 필요를 함께 낸다, A3F-2) · 일반 취득(`general`) · 모름(`unknown`).
+   * §155① 경위 질문(`acquisitionOrigin`)이 닫힌 행 중 세컨드홈 후보보다 나중에 취득한 행에만 묻는다(`secondHomeCompareQuestionOpen`) —
+   * 영 §167의3①12호 다목 2)·라목 2) 괄호의 비교에만 쓰고 §155① 경위 칸과 값을 나누지 않는다. 미답은 「모름」과 같다(특례 유지 + 확인 필요 — 결정 Q-24 (가)).
+   */
+  secondHomeCompareRightOrigin?: "general" | "right" | "member_non_house" | "unknown";
+  /** SR1225-44 (결정 17) — 위 답이 `right`이면 권리 취득일(기존주택 출자·자가 재건축은 기존주택 취득일), `member_non_house`이면 관리처분계획 인가일 `YYYY-MM-DD`. 비우면 「모름」과 같다. */
+  secondHomeCompareRightDate?: string;
   /** 취득가액(원, 문자열) — 소형신축·준공후미분양 특례 가액 기준 (§167의3①12가·나목) */
   acquisitionPrice?: string;
   /** 전용면적(㎡, 문자열) — 소형신축 60㎡·미분양 85㎡ 판정 */

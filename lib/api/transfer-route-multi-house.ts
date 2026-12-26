@@ -64,10 +64,17 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     region: h.region,
     // ⑭ 법정동코드 — sellingHouse에 제공 시 엔진 isRegulatedByBjdCode() 정밀 판정 (string, Date 변환 불필요)
     regionCode: h.regionCode,
+    // ⑭ SR1225-137 — 주소 없이 채운 지역 구분 표지
+    regionAssumed: h.regionAssumed === true ? true : undefined,
     inDesignatedDistrict: h.inDesignatedDistrict,
     acquisitionDate: new Date(h.acquisitionDate),
     // ⑭ 결정 #43 — 기존주택의 연장인 행의 기존주택 취득일(Date 변환)
     predecessorHouseAcquisitionDate: toOptionalDate(h.predecessorHouseAcquisitionDate),
+    // ⑭ SR1225-44 — 권리 취득일(Date 변환) · 권리 취득 모름 표지
+    supplyingRightAcquisitionDate: toOptionalDate(h.supplyingRightAcquisitionDate),
+    acquiredViaRightUnconfirmed: h.acquiredViaRightUnconfirmed === true ? true : undefined,
+    // ⑭ SR1225-44 (A3F-1) — 12호 비교는 세컨드홈 비교 전용 칸의 답만 읽는다
+    secondHomeCompareAnswerOnly: h.secondHomeCompareAnswerOnly === true ? true : undefined,
     // ⑭ MHS2612-MS-16 — 원조합원 기존건물 취득일(Date 변환) · 상가·토지 출자 원조합원 표지
     originalMemberHouseAcquisitionDate: toOptionalDate(h.originalMemberHouseAcquisitionDate),
     originalMemberNonHouse: h.originalMemberNonHouse === true ? true : undefined,

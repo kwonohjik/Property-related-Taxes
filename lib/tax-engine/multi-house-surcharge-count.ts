@@ -25,11 +25,13 @@ import { isSmallNewHouseSpecial, resolvePopulationDeclineSecondHome } from "./mu
 import { isCapitalAreaHouse } from "./multi-house-surcharge-12ho";
 import { isEupMyeonByRegionCode } from "./multi-house-surcharge-region-criteria";
 import { classifyRegionCriteriaByCode } from "./multi-house-surcharge-region-criteria";
+import { regionCriteriaOf } from "./multi-house-surcharge-region-criteria";
 import { classifyRegionCriteriaDetail } from "./multi-house-surcharge-region-criteria";
 import type { RegionCriteriaReason } from "./multi-house-surcharge-region-criteria";
 import type { RegionCriteriaDetail } from "./multi-house-surcharge-region-criteria";
 import { isSmallNewHouseAreaMissing } from "./multi-house-surcharge-12ho";
 import { smallNewHouseAreaMissingWarning } from "./multi-house-surcharge-12ho";
+import { SMALL_NEW_HOUSE_RULE_NOTICE } from "./multi-house-surcharge-12ho";
 import { formatSmallNewHouseDetail } from "./multi-house-surcharge-12ho";
 import { checkRentalArticle, type NormalizedRentalUnit } from "./rental-article/check";
 import { registeredDateOf } from "./rental-article/registered-date";
@@ -563,19 +565,14 @@ export function isLowPriceLocalHouseUndecidable(house: HouseInfo): boolean {
   return regionCriteriaOf(house) === "VALUE" && (house.transferOfficialPrice ?? house.officialPrice) <= 0;
 }
 
-/** 지역기준·가액기준 — 명시 값 → 법정동코드 분류 → 수동 지역 구분(`capital` 외는 가액기준) 순 */
-function regionCriteriaOf(house: HouseInfo): "REGION" | "VALUE" {
-  return (
-    house.regionCriteria ??
-    (house.regionCode ? classifyRegionCriteriaByCode(house.regionCode) : house.region === "capital" ? "REGION" : "VALUE")
-  );
-}
 
 export function countEffectiveHouses(
   houses: HouseInfo[],
   transferDate: Date,
   presaleRights: PresaleRight[],
   rules: HouseCountExclusionRules,
+  /** SR1225-44 (A3-V8) — 세컨드홈 경고에서 양도 주택을 「양도 주택」으로 적는다. 판정에는 쓰지 않는다. */
+  sellingHouseId?: string,
 ): { count: number; excluded: ExcludedHouse[]; warnings: string[] } {
   const excluded: ExcludedHouse[] = [];
   const warnings: string[] = [];
@@ -652,11 +649,12 @@ export function countEffectiveHouses(
         reason: "small_new_house",
         detail: formatSmallNewHouseDetail(house), // MHS2612-MS-53
       });
+      if (!warnings.includes(SMALL_NEW_HOUSE_RULE_NOTICE)) warnings.push(SMALL_NEW_HOUSE_RULE_NOTICE); // SR1225-41
       continue;
     }
 
     // 배제 7: ⑭ 인구감소지역/관심지역 세컨드홈 특례 (소령 §167의3①12 다·라목)
-    const secondHome = resolvePopulationDeclineSecondHome(house, houses, presaleRights, transferDate);
+    const secondHome = resolvePopulationDeclineSecondHome(house, houses, presaleRights, transferDate, sellingHouseId);
     if (secondHome) {
       warnings.push(...secondHome.warnings);
       if (secondHome.qualifies) {

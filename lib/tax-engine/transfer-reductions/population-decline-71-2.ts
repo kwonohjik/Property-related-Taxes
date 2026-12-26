@@ -25,7 +25,7 @@
  * |---|---|
  * | 취득기간 2024.1.4.~2029.12.31.(법률 제22152호가 2026.12.31.에서 연장) | 밖이면 후보가 아니다(침묵). 1·2호 지역의 2027.1.1. 이후 취득분은 현행 시행령의 소재지·가액 요건으로 보고, 시행령 개정 여부를 확인하라고 안내한다 |
  * | ①3호 — 수도권 밖이면서 1·2호가 아닌 지역(법률 제22152호 신설, 부칙 제16조 — 2027.1.1. 이후 취득분) | 대상 주택의 소재지·가액을 정하는 시행령이 공포되지 않았다 ⇒ 법률에 적힌 요건(선후·1채)만 보고 **불성립 + 확인 필요**. 고시된 인구감소(관심)지역을 시행령이 소재지로 빼는 곳(광역시 자치구)은 1·2호 지역이라 3호가 아니다 |
- * | 취득 당시 인구감소지역 소재(수도권 접경 제외 수도권·광역시 군 제외 광역시 불가) | `population-decline-areas.ts` 판정 재사용 — 중과 ④와 같은 인자(`isPopulationDeclineArea ?? 자동판정`) |
+ * | 취득 당시 인구감소지역 소재(수도권 접경 제외 수도권·광역시 군 제외 광역시 불가) | `population-decline-areas.ts` 판정 재사용 — 중과 12호 다·라목과 같은 술어(`populationDeclineLocationOf` — 코드가 있으면 고시 목록, 끈 답은 따른다 · SR1225-105 결정 16) |
  * | 관심지역(2호): 수도권 밖 · 광역시 제외 | 법률 부칙 제21223호 제14조 — 2025.11.28. 이후 취득분만. 시행령 2호 신설(제36127호 2026.2.27.)은 부칙 제1조 본문(공포한 날 시행)이고 §68의2에 대한 적용례·경과조치가 **없다**(부칙 제2~35조 전수 확인) ⇒ **양도일 현재 시행 중인 시행령**을 따른다. **양도일 ≥ 2026.2.27.이면 2025.11.28.~2026.2.26. 취득분도 적용**, 양도일 ≤ 2026.2.26.이면 그날 시행령(MST 282999)에 관심지역 호가 없어 **미적용 + 확인 필요** |
  * | 가액(취득일 현재 기준시가): 수도권 밖 인구감소 9억 / 수도권 접경 4억 / 관심 4억 | 2025.8.14. 전 취득분은 4억 단일(시행령 제35877호 부칙 제3조) — 가액은 `acquisitionOfficialPrice` 재사용, 미입력이면 불성립 + 확인 필요 |
  * | 취득 전 보유 주택(권리는 공급 주택)과 동일 시·군·구 제외 | `normalizeSigunguCode`로 비교(전남·광주·전북 코드 개편 별칭). 비교할 수 없으면 불성립 + 확인 필요 |
@@ -42,6 +42,7 @@ import {
   capitalBorderFromOf,
   classifyPopulationDeclineArea,
   populationDeclineLocationExcluded,
+  populationDeclineLocationOf,
   taxFilteredPopulationDeclineDesignation,
   toSigunguCode,
 } from "../data/population-decline-areas";
@@ -138,6 +139,10 @@ export function popDeclineOtherRegion(regionCode: string | undefined, acquisitio
 export const POP_DECLINE_OTHER_REGION_PENDING =
   `이 주택은 수도권 밖이지만 인구감소지역·인구감소관심지역이 아닌 곳에 있습니다 — 2027.1.1. 이후 취득분부터 이런 지역도 대상에 들어갔으나(${TRANSFER.POP_DECLINE_HOUSE_71_2}3호), 대상 주택의 소재지·가액을 정하는 시행령이 아직 공포되지 않아 적용 여부를 판정할 수 없습니다.`;
 
+/** SR1225-105 (결정 16) — 법정동 코드가 목록 밖인데 ④ 「인구감소지역 소재 주택」을 켠 행의 사유 */
+export const POP_DECLINE_TOGGLE_OUT_OF_LIST =
+  "주소(법정동코드)로는 취득 당시 인구감소지역·인구감소관심지역 목록에 없어 보유 주택 목록 ④에서 켠 「인구감소지역 소재 주택」 답을 쓰지 않았습니다 — 소재지는 고시 목록으로 판정합니다.";
+
 const day = (d: Date) => Math.floor(d.getTime() / 86_400_000);
 const fmt = (d: Date) => `${d.getUTCFullYear()}.${d.getUTCMonth() + 1}.${d.getUTCDate()}.`;
 
@@ -201,16 +206,25 @@ function evaluate(h: PopDeclineHouse, p: PopDeclineInput): SpecialHouseExclusion
   const borderPending = !!borderFrom && day(acq) < day(borderFrom);
   if (borderFrom && borderPending && day(p.transferDate) < day(borderFrom)) return null;
   // 지정은 고시마다 바뀐다 — 「취득 당시」 지정으로 판정한다(고시 제2026-61호 · D-43). 편입 대기 행은 편입일 지정으로 후보를 정한다.
-  const auto = code ? classifyPopulationDeclineArea(code, borderFrom && borderPending ? borderFrom : acq).kind : null;
-  // 소재지는 중과 ④와 같은 인자로 읽는다 — `isPopulationDeclineArea ?? 자동판정`, `populationAreaType ?? 자동판정`(진실이 둘이 되지 않게).
+  // SR1225-105 (결정 16) — 소재와 유형은 중과 12호 다·라목과 같은 술어(`populationDeclineLocationOf`)로 읽는다. 법정동 코드가 있으면 고시(취득일 현재 목록)가
+  //   정하고, 목록에 없으면 대상이 아니다 — ④ 켠 토글 · 유형 라디오는 코드가 없을 때만 입력대로 읽는다.
+  const location = populationDeclineLocationOf(h, borderFrom && borderPending ? borderFrom : acq);
   // ④에서 끈 답(false)은 자동판정을 덮는다(결정 #42 · Q-19 (b) 현행 유지). 다만 주소로는 인구감소지역(관심지역)이면 그 답이
   //   특례를 막은 것이라 불성립 + 확인 필요로 남긴다 — 고지는 그 사실이 결론을 가를 때만 나간다(`popDeclineDecides`).
-  const toggledOff = h.isPopulationDeclineArea === false && auto !== null;
-  const isPop = toggledOff || (h.isPopulationDeclineArea ?? auto !== null);
+  const toggledOff = h.isPopulationDeclineArea === false && location.listedKind !== null;
+  const isPop = toggledOff || location.inArea;
   // ①3호 — 시행령 미공포라 결론은 언제나 불성립 + 확인 필요다. 법률에 적힌 선후·1채 요건에서 이미 탈락하면 침묵한다.
   const otherRegion = !isPop && popDeclineOtherRegion(code, acq);
-  if (!isPop && !otherRegion) return null;
-  const kind = toggledOff ? auto : (h.populationAreaType ?? auto);
+  if (!isPop && !otherRegion) {
+    // SR1225-105 (결정 16) — 코드가 목록 밖인데 ④를 켠 행: 켠 답을 쓰지 않은 사유를 결과(명세 「제외 불가」 · 판정 메뉴 「주택 수에서 빼지 않음」)에 남긴다.
+    //   고시 판정이라 확인 필요가 아니다(`unconfirmed` 없음). 고른 유형으로도 세법이 소재지로 빼는 곳(수도권 비접경·광역시 자치구 — D-50 (b))은 종전처럼 침묵한다.
+    const toggledOn = !!code && h.isPopulationDeclineArea === true;
+    if (toggledOn && !(h.populationAreaType && populationDeclineLocationExcluded(code, h.populationAreaType, acq))) {
+      return entry(h, false, { reason: POP_DECLINE_TOGGLE_OUT_OF_LIST });
+    }
+    return null;
+  }
+  const kind = location.kind; // SR1225-105 — 고시 판정(주소 자동 판정)이 유형 라디오보다 먼저다(결정 Q-45 (가)). 끈 답이면 고시 유형이다
   // 세법이 소재지로 빼는 곳(수도권 비접경·광역시 자치구) — ④ 토글로 덮어도 대상이 아니다(D-50 (b)).
   if (code && kind && populationDeclineLocationExcluded(code, kind, borderFrom && borderPending ? borderFrom : acq)) return null;
   const unconfirmed: string[] = [];
