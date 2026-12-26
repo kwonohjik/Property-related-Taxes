@@ -7,6 +7,7 @@ import type { MixedUseHousingPart } from "@/lib/tax-engine/types/transfer-mixed-
 import { fmt, fmtPlain, Row, Frac, FLine } from "@/components/calc/results/mixed-use/MixedUseResultCardParts";
 import { mixedUsageChangeLthdRateText } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedUsageChangeLthdSplit } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 
 type Chg = NonNullable<MixedUseHousingPart["usageChangePart"]>;
 
@@ -77,7 +78,7 @@ export function MixedUseUsageChangeProratedFormula({ h, base, baseLabel }: { h: 
 /**
  * 장기보유공제 행(D2-V9) — 당초 주택분(표1 또는 표2)과 바꾼 부분(표1 · 취득일부터)을 따로 적는다. 대표 율 하나(「표2, 60%」)로는
  * 바꾼 부분의 표1 공제를 설명하지 못한다. 값은 엔진 echo를 나눈 `mixedUsageChangeLthdSplit`(상세명세서 · 계산 단계와 같은 판정)을 그대로 읽는다.
- * 바꾼 부분 공제 echo가 없는 옛 결과 · 조특법 §97의3 · §97의4 · §98의2 특례가 파트 공제를 다시 쓴 결과는 undefined(종전 행).
+ * 바꾼 부분 공제 echo가 없는 옛 결과는 undefined(종전 행). 조특법 §97의3 · §97의4 · §98의2 특례는 당초 주택분 항에만 적는다(결정 15).
  */
 export function usageChangeLthdDisplay(h: MixedUseHousingPart, pct: (rate: number) => string): { label: string; formula: string } | undefined {
   const s = mixedUsageChangeLthdSplit(h);
@@ -94,8 +95,10 @@ export function usageChangeLthdDisplay(h: MixedUseHousingPart, pct: (rate: numbe
   const { land: ol, building: ob } = s.original;
   // 12억 이하(당초 주택분 비과세) — 공제는 바꾼 부분에만 있다
   if (ol.gain <= 0 && ob.gain <= 0) return { label, formula: changedText };
-  const origText =
-    ol.rate === ob.rate
+  const oe = s.originalEcho;
+  const origText = s.special
+    ? `당초 주택분 토지 ${mixedPartLthdExpr(oe.land)} + 건물 ${mixedPartLthdExpr(oe.building)} (${s.special} 특례)`
+    : ol.rate === ob.rate
       ? `당초 주택분 ${term(ol.gain + ob.gain, `표${h.longTermDeductionTable} ${pct(ol.rate)}`, ol.deduction + ob.deduction)}`
       : `당초 주택분 토지 ${term(ol.gain, pct(ol.rate), ol.deduction)} + 건물 ${term(ob.gain, pct(ob.rate), ob.deduction)}`;
   return { label, formula: `${origText} + ${changedText}` };

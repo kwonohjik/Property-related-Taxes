@@ -585,7 +585,7 @@ export function buildMixedUsePartCards(
   return cards.map((c) => {
     if (c.propertyType !== "housing") return c;
     const changedRateBasis = usageChangeCardRateBasis(c, r.housingRatePartsSplit === true, rateBasis); // SR1225-136
-    if (changedRateBasis) return { ...c, ...changedRateBasis };
+    if (changedRateBasis) return { ...c, ...changedRateBasis, ...rental97Card(c, false) }; // SR1225-136(결정 15) — 바꾼 부분에는 §97의3 · §97의4 · §98의2 특례를 싣지 않는다
     /**
      * 「소득세법 시행령」 §154③ 본문은 「법 제89조제1항제3호를 적용할 때」 전부를 주택으로 본다 — 비과세 축 규정이다. 상가 카드는
      * 비과세 판정 때문에 주택 카드로 싣지만 세율은 상가 토지·건물 그대로(단건 겸용 `rateParts`의 `commercial_land`·`commercial_building`).

@@ -364,18 +364,22 @@ export function setLongTermDeductionItems(
       // 통칙 95-0…1로 표1이 이긴 토지는 표1이다(위 파트별 행과 같은 판정)
       const origBracket = (t: typeof ol) =>
         hT2 && !(t === ol && h.appurtenantLthd?.table1Applied) ? `표2 [보유 ${hHoldYears}년 ${pct(t.holdingRate)} + 거주 ${hResYears}년 ${pct(t.residenceRate)}]` : `표1 [보유 ${hHoldYears}년 ${pct(t.rate)}]`;
+      // SR1225-136(결정 15) — 특례는 당초 주택분에만(산식은 파트 echo에서 바꾼 부분을 뺀 값으로 적는다)
+      const origSpecial = chg.special
+        ? `당초 주택분 토지 ${mixedPartLthdExpr(chg.originalEcho.land)} + 건물 ${mixedPartLthdExpr(chg.originalEcho.building)} (${chg.special} 특례)`
+        : undefined;
       const chgBasis = hT2 ? "소득세법 §95② 표1·표2" : "소득세법 §95② 표1";
       const changedNoResidence = h.usageChangePart?.surchargeLthdExcluded ? "장기보유특별공제 배제" : "표1"; // SR1225-136(결정 14)
       items.set("ltHousingPart", {
         label: " 주택분 장특",
         value: h.longTermDeductionAmount,
-        formula: `${origExempt ? "" : `${origTerm(origBracket, (t) => t.deduction)} + `}${changedHold} → ${amt(h.longTermDeductionAmount)}`,
+        formula: `${origExempt ? "" : `${origSpecial ?? origTerm(origBracket, (t) => t.deduction)} + `}${changedHold} → ${amt(h.longTermDeductionAmount)}`,
         legalBasis: chgBasis,
       });
       items.set("ltHousingHolding", {
         label: " · 주택 보유 기간분",
         value: hSplit.holdingAmount,
-        formula: `${origExempt ? "" : `${origTerm((t) => `보유 ${pct(t.holdingRate)}`, (t) => t.holding)} + `}${changedHold} → ${amt(hSplit.holdingAmount)}`,
+        formula: `${origExempt ? "" : `${origSpecial ? `당초 주택분 보유분 ${amt(ol.holding + ob.holding)}` : origTerm((t) => `보유 ${pct(t.holdingRate)}`, (t) => t.holding)} + `}${changedHold} → ${amt(hSplit.holdingAmount)}`,
         legalBasis: chgBasis,
       });
       items.set("ltHousingResidence", {
@@ -384,7 +388,7 @@ export function setLongTermDeductionItems(
         formula: origExempt
           ? `0 (당초 주택분 비과세 · 바꾼 부분은 ${changedNoResidence} — 거주기간 공제 없음)`
           : hT2
-            ? `${origTerm((t) => `거주 ${pct(t.residenceRate)}`, (t) => t.residence)}(거주 ${hResYears}년 · 바꾼 부분은 ${changedNoResidence} — 거주기간 공제 없음)`
+            ? `${origSpecial ? `당초 주택분 거주분 ${amt(ol.residence + ob.residence)}` : origTerm((t) => `거주 ${pct(t.residenceRate)}`, (t) => t.residence)}(거주 ${hResYears}년 · 바꾼 부분은 ${changedNoResidence} — 거주기간 공제 없음)`
             : "0 (표1 — 거주기간 공제 대상 아님)",
         legalBasis: chgBasis,
       });

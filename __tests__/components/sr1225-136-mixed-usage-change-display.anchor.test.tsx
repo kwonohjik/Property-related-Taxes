@@ -10,8 +10,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import { MixedUseResultCard } from "@/components/calc/results/mixed-use/MixedUseResultCard";
 import { fourPartLthdSplitRows } from "@/components/calc/results/transfer/FilingFormTableFinancials";
-import { calcMixedUseTransferTaxIdN as calc } from "../tax-engine/_helpers/mixed-use-identity-std";
-import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+import { calcMixedUseTransferTaxIdN as calc, withIdentityHousingBuildingStd } from "../tax-engine/_helpers/mixed-use-identity-std";
+import { baseTransferInput, makeMockRates } from "../tax-engine/_helpers/mock-rates";
+import { buildMixedUsePartCards } from "@/app/api/calc/transfer/mixed-use-part-cards";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import type { TransferTaxItemInput } from "@/lib/tax-engine/types/transfer-aggregate.types";
 import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { usageChangeLthdDisplay } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
@@ -194,44 +197,80 @@ describe("SR1225-136 D2-V12 — 상세명세서 · 계산 단계 장특 산식(�
 });
 
 /**
- * D2-V13 — 조특법 §97의3 · §97의4 · §98의2 특례가 파트 공제를 「파트 과세 양도차익 전체 × 특례율」로 다시 쓰면 바꾼 부분의 표1 공제는 공제액의 일부가 아니다.
- * 종전: 특례 뒤에도 `usageChangePart`에 표1 공제 echo(0.24 · 51,993,600 …)가 남았고 고지가 없었다. 이제 echo를 싣지 않고 「확인 필요」를 알린다.
- * 공제액 · 세액은 이 정정 전과 같다(특례율이 바꾼 부분에 붙는 동작은 사용자 결정 전 — 그대로 둔다).
+ * SR1225-136(사용자 결정 15 · 종전 D2-V13) — 조특법 §97의3 · §97의4 · §98의2 장특 특례는 당초 주택분에만 붙이고, 바꾼 부분(취득 때 상가였던 면적)은
+ * 취득일부터 표1이다(「확인 필요」 고지). 단건 = 함께 양도 파트 카드(원 단위 — 바꾼 부분 카드에는 특례를 싣지 않는다).
+ * 종전(D2-V13): 특례가 「파트 과세 양도차익 전체 × 특례율」로 바꾼 부분까지 다시 써 공제 188,428,536 · 95,754,880 · 112,652,800(납부 3,746,070 ·
+ * 30,670,191 · 24,164,492)이었고, 함께 양도 «바꾼 부분» 카드도 특례를 받았다.
  */
-describe("SR1225-136 D2-V13 — 장특 특례가 파트 공제를 다시 쓰면 바꾼 부분 공제 echo를 싣지 않고 확인 필요를 알린다", () => {
+describe("SR1225-136 결정 15 — 장특 특례는 당초 주택분에만 · 바꾼 부분은 표1", () => {
   const R973 = {
     type: "rental_97_3", registrationDate: D("2014-04-01"), rentalStartDate: D("2014-04-01"), isTaxRegistered: true, taxRegistrationDate: D("2014-04-01"), isNationalHousingScale: true,
     region: "capital", officialPriceAtStart: 500_000_000, isPrivateConstructionRental: true, rentalContinuesToTransfer: true, stdPriceAtAcquisition: 333_333_333, stdPriceAtTransfer: 872_000_000,
   };
   const R974 = { type: "rental_97_4", registrationDate: D("2014-04-01"), rentalStartDate: D("2014-04-01"), isTaxRegistered: true, taxRegistrationDate: D("2014-04-01"), rental974Category: "purchase_a", officialPriceAtStart: 500_000_000, region: "capital" };
   const R982 = { type: "unsold_98_2", contractDate982: D("2009-06-01"), isResident982: true, isNonCapitalUnsold982: true, isFirstOrFcfsContract982: true, occupiedAtContract982: "no" };
-  const NOTICE = "상가에서 주택으로 바꾼 부분(취득 때 상가였던 면적)의 장기보유특별공제도";
+  const NOTICE = "장기보유특별공제 특례는 상가에서 주택으로 바꾼 부분(취득 때 상가였던 면적)에 적용하지 않고";
+  const A2010 = { landAcquisitionDate: D("2010-01-01"), buildingAcquisitionDate: D("2010-01-01") };
+  /** 함께 양도 파트 카드를 단건 엔진으로 각각 계산한 장특 */
+  const cardLthd = (a: MixedUseAssetInput, price: number): Record<string, number> => {
+    const b = {
+      ...baseTransferInput({
+        propertyType: "housing", transferPrice: price, transferDate: D("2026-06-10"), acquisitionPrice: 0, expenses: 0, acquisitionDate: a.buildingAcquisitionDate, reductions: a.reductions,
+        isOneHousehold: true, householdHousingCount: 1, residencePeriodMonths: a.residencePeriodYears * 12, isRegulatedArea: false, wasRegulatedAtAcquisition: false,
+      } as never),
+      propertyId: "x", propertyLabel: "겸용",
+    } as unknown as TransferTaxItemInput;
+    const list = buildMixedUsePartCards(b, a, price, D("2026-06-10"), makeMockRates(), "x", "겸용");
+    return Object.fromEntries(list.map((c) => [c.propertyId.split("#")[0], (calculateTransferTax(c as never, makeMockRates()) as { longTermHoldingDeduction: number }).longTermHoldingDeduction]));
+  };
 
   it.each([
-    ["§97의3", { residencePeriodYears: 5, reductions: [R973] }, "조특법 §97의3①", 188_428_536, 3_746_070],
-    ["§97의4(거주 0년 · 표1)", { residencePeriodYears: 0, reductions: [R974] }, "조특법 §97의4①", 95_754_880, 30_670_191], // 281,632,000 × (24% + 10%)
-    ["§98의2(거주 0년 · 표1)", { residencePeriodYears: 0, landAcquisitionDate: D("2010-01-01"), buildingAcquisitionDate: D("2010-01-01"), reductions: [R982] }, "조특법 §98의2①", 112_652_800, 24_164_492], // × 40%
-  ] as [string, Partial<MixedUseAssetInput>, string, number, number][])("%s", (_n, over, article, lthd, payable) => {
-    const b = calc(2_000_000_000, D("2026-06-10"), { ...asset, ...over } as MixedUseAssetInput, makeMockRates());
+    // [조문, 자산, 표시 조문, 당초 주택분 토지 · 건물(특례), 바꾼 부분 토지 · 건물(표1), 납부세액]
+    ["§97의3", { residencePeriodYears: 5, reductions: [R973] }, "조특법 §97의3", [5_797_800, 1_449_449], [51_993_600, 12_998_400], 39_723_708],
+    ["§97의4(거주 0년 · 표1)", { residencePeriodYears: 0, reductions: [R974] }, "조특법 §97의4", [2_946_304, 736_576], [51_993_600, 12_998_400], 41_124_275], // 8,665,600 × (24% + 10%)
+    ["§98의2(거주 0년 · 표1)", { residencePeriodYears: 0, ...A2010, reductions: [R982] }, "조특법 §98의2", [3_466_240, 866_560], [64_992_000, 16_248_000], 34_590_292], // 당초 × 40% · 바꾼 부분 표1 30%
+  ] as [string, Partial<MixedUseAssetInput>, string, number[], number[], number][])("%s — 20억", (_n, over, article, orig, changed, payable) => {
+    const a = { ...asset, ...over } as MixedUseAssetInput;
+    const b = calc(2_000_000_000, D("2026-06-10"), a, makeMockRates());
     const h = b.housingPart;
-    expect(h.usageChangePart).toEqual({ changedArea: 100, residentialFloorArea: 200, landGain: 216_640_000, buildingGain: 54_160_000 });
-    expect(h.longTermDeductionAmount).toBe(lthd);
-    expect(h.partLthd!.land.longTermDeduction + h.partLthd!.building.longTermDeduction).toBe(lthd);
+    expect(h.usageChangePart).toMatchObject({ landGain: 216_640_000, buildingGain: 54_160_000, landDeduction: changed[0], buildingDeduction: changed[1] });
+    expect([h.partLthd!.land.longTermDeduction, h.partLthd!.building.longTermDeduction]).toEqual([orig[0] + changed[0], orig[1] + changed[1]]);
+    expect(h.longTermDeductionAmount).toBe(orig[0] + orig[1] + changed[0] + changed[1]);
     expect(b.total.totalPayable).toBe(payable);
-    const notice = b.warnings.filter((w) => w.startsWith(NOTICE));
+    // 함께 양도 파트 카드 — 당초 주택분 카드만 특례, 바꾼 부분 카드는 표1
+    const c = cardLthd(withIdentityHousingBuildingStd(a), 2_000_000_000);
+    expect([c["mu-house-land"], c["mu-house-bld"], c["mu-house-land-chg"], c["mu-house-bld-chg"]]).toEqual([...orig, ...changed]);
+    const notice = b.warnings.filter((w) => w.includes(NOTICE));
     expect(notice).toHaveLength(1);
-    expect(notice[0]).toContain(article);
+    expect(notice[0]).toContain(`${article}①`);
     expect(notice[0]).toContain("확인 필요");
-    // 결과 화면 · 계산 단계는 「당초 주택분 + 바꾼 부분 표1」로 나눠 적지 않는다
-    expect(usageChangeLthdDisplay(h, (r) => `${r}`)).toBeUndefined();
-    expect(b.steps.find((s) => s.id === "step-5-housing")!.values.some((v) => v.label.includes("바꾼 부분"))).toBe(false);
+    // 결과 화면 · 계산 단계 · 상세명세서는 「당초 주택분 특례 + 바꾼 부분 표1」로 나눠 적는다
+    const d = usageChangeLthdDisplay(h, (r) => `${r}`)!;
+    expect(d.label).toBe(`장기보유공제 (당초 주택분 ${article} 특례 · 바꾼 부분 표1 ${changed[0] === 64_992_000 ? 0.3 : 0.24})`);
+    expect(d.formula).toContain(`(${article} 특례) + 바꾼 부분 270,800,000 × 표1`);
+    expect(b.steps.find((s) => s.id === "step-5-housing")!.values.some((v) => v.label.includes(`당초 주택분 ${article} 특례`))).toBe(true);
+    const fd = createDefaultTransferFormData();
+    const a0 = { ...fd.assets[0], acquisitionDate: "2014-03-15" };
+    const items = buildStatementItems(mixedUseToFilingResult(b), { ...fd, transferDate: "2026-06-10", assets: [a0] }, a0, undefined, undefined);
+    expect(items.get("ltHousingPart")!.formula).toContain(`(${article} 특례) + 바꾼 부분 270,800,000 × 표1`);
+    expect(items.get("ltHousingPart")!.formula).toContain(`→ ${(orig[0] + orig[1] + changed[0] + changed[1]).toLocaleString()}`);
+  });
+
+  it("11억(당초 주택분 비과세) · §97의3 — 바꾼 부분만 표1, 카드도 같고 고지한다", () => {
+    const a = { ...asset, residencePeriodYears: 5, reductions: [R973] } as MixedUseAssetInput;
+    const b = calc(1_100_000_000, D("2026-06-10"), a, makeMockRates());
+    expect(b.housingPart.longTermDeductionAmount).toBe(28_233_600 + 7_058_400); // 종전 98,385,184(특례)
+    expect(b.total.totalPayable).toBe(12_713_712);
+    const c = cardLthd(withIdentityHousingBuildingStd(a), 1_100_000_000);
+    expect([c["mu-house-land-chg"], c["mu-house-bld-chg"]]).toEqual([28_233_600, 7_058_400]);
+    expect(b.warnings.filter((w) => w.includes(NOTICE))).toHaveLength(1);
   });
 
   it("특례를 고르지 않았거나 1세대1주택 표2를 유지한 §98의2(파트 공제 그대로)는 echo를 남기고 고지하지 않는다", () => {
     for (const over of [{}, { landAcquisitionDate: D("2010-01-01"), buildingAcquisitionDate: D("2010-01-01"), reductions: [R982] }] as Partial<MixedUseAssetInput>[]) {
       const b = calc(2_000_000_000, D("2026-06-10"), { ...asset, residencePeriodYears: 5, ...over } as MixedUseAssetInput, makeMockRates());
       expect(b.housingPart.usageChangePart?.landDeduction).toBeGreaterThan(0);
-      expect(b.warnings.some((w) => w.startsWith(NOTICE))).toBe(false);
+      expect(b.warnings.some((w) => w.includes(NOTICE))).toBe(false);
     }
   });
 });

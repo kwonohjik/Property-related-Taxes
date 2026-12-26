@@ -11,14 +11,21 @@ import type { Rental97Result } from "./transfer-reductions/types";
 import type { UnsoldHybridResult } from "./transfer-reductions/unsold-hybrid";
 import { highValueExcessRulingNoticeText } from "./transfer-tax-appurtenant-land";
 import { buildHousingPart } from "./transfer-tax-mixed-use-helpers";
-import { applyMixedRental97 } from "./transfer-tax-mixed-use-rental97";
+import { applyMixedRental97, withPartLthd } from "./transfer-tax-mixed-use-rental97";
 import { applyMixedUnsold982 } from "./transfer-tax-mixed-use-unsold982";
-import type { MixedUseAssetInput, MixedUseHousingPart } from "./types/transfer-mixed-use.types";
+import type { MixedPartLthdEcho, MixedUseAssetInput, MixedUseHousingPart } from "./types/transfer-mixed-use.types";
 import { MIXED_USAGE_CHANGE_HIGH_VALUE_NOTICE, mixedConversionLthdNotice, resolveMixedUsageChange } from "./transfer-tax-mixed-use-usage-change";
 import { mixedUsageChangeLthdSpecialNotice } from "./transfer-tax-mixed-use-usage-change";
 import { TRANSFER_REDUCTION_ARTICLE } from "./legal-codes/transfer-house";
 
 type BuildArgs = Parameters<typeof buildHousingPart>;
+
+/** 장특 특례 감면 id → 조문(고지용) — SR1225-136(결정 15) */
+const LTHD_SPECIAL_ARTICLES = [
+  ["rental_97_3", TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3],
+  ["rental_97_4", TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4],
+  ["unsold_98_2", TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2],
+] as const;
 
 export function assembleMixedHousingPart(args: {
   asset: MixedUseAssetInput;
@@ -97,25 +104,33 @@ export function assembleMixedHousingPart(args: {
     args.extensionLand,
     args.usageChangeCarve,
   );
+  // SR1225-136(사용자 결정 15) — 조특법 §97의3 · §97의4 · §98의2 특례는 당초 주택분에만 붙인다. 바꾼 부분(취득일부터 표1 — `usageChangePart`)을
+  //   뗀 주택분을 특례에 넘기고, 특례가 파트 공제를 다시 썼으면 바꾼 부분 몫을 그대로 더한다. 함께 양도 «바꾼 부분» 카드도 특례를 싣지 않는다.
+  const original = withoutUsageChangePart(general);
   const rental97 = applyMixedRental97({
-    asset, transferDate, housingPart: general,
+    asset, transferDate, housingPart: original,
     lthdExcluded: isUnregistered || surchargeLthdExcluded,
     isRentalResidence: args.isRentalResidence,
   });
   const unsold982 = applyMixedUnsold982({ asset, transferDate, transferPrice: args.transferPrice, housingPart: rental97.housingPart, isUnregistered });
-  // D2-V13 — 특례가 파트 공제를 다시 썼으면(새 객체) 바꾼 부분 표1 공제 echo는 공제액의 일부가 아니다 → 싣지 않고 확인 필요를 알린다
   const specialArticles = [
-    ...(rental97.housingPart !== general ? [rental97.detail?.effectCategory === "long_term_holding_additional" ? TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4 : TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3] : []),
+    ...(rental97.housingPart !== original ? [rental97.detail?.effectCategory === "long_term_holding_additional" ? TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4 : TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3] : []),
     ...(unsold982.housingPart !== rental97.housingPart ? [TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2] : []),
   ];
-  const rewritten = unsold982.housingPart.usageChangePart && specialArticles.length > 0 ? unsold982.housingPart.usageChangePart : undefined;
-  const housingPart = rewritten
-    ? { ...unsold982.housingPart, usageChangePart: { changedArea: rewritten.changedArea, residentialFloorArea: rewritten.residentialFloorArea, landGain: rewritten.landGain, buildingGain: rewritten.buildingGain } }
-    : unsold982.housingPart;
+  const housingPart = specialArticles.length === 0 ? general : original === general ? unsold982.housingPart : withUsageChangePartBack(unsold982.housingPart, general);
+  // 고지 — 특례가 당초 주택분을 다시 썼을 때, 또는 당초 주택분 과세분이 없어(12억 이하 비과세) 고른 특례가 바꾼 부분에만 닿았을 때(장특 배제 중과는 제외)
+  const noticeArticles =
+    original === general || general.usageChangePart?.surchargeLthdExcluded
+      ? []
+      : specialArticles.length > 0
+        ? specialArticles
+        : original.proratedTaxableGain <= 0
+          ? LTHD_SPECIAL_ARTICLES.filter(([type]) => asset.reductions?.some((r) => r.type === type)).map(([, article]) => article)
+          : [];
   const lthdSpecialNotices = [
     ...(rental97.notice ? [rental97.notice] : []),
     ...unsold982.notices,
-    ...(rewritten ? [mixedUsageChangeLthdSpecialNotice(specialArticles)] : []),
+    ...(noticeArticles.length > 0 ? [mixedUsageChangeLthdSpecialNotice(noticeArticles)] : []),
   ];
   warnings.push(...lthdSpecialNotices);
 
@@ -143,4 +158,29 @@ export function assembleMixedHousingPart(args: {
     warnings.push(appurtenantLandLthdNoticeText({ landHoldingYears: housingGainSplit.landHoldingYears, ...landAppurtenant }));
   }
   return { housingPart, rental97Detail: rental97.detail, unsold982Detail: unsold982.detail, lthdSpecialNotices };
+}
+
+/** SR1225-136(결정 15) — 바꾼 부분의 표1 공제 echo가 있으면 주택분 · 파트 echo에서 그 몫(양도차익 · 보유분 공제)을 뺀 당초 주택분. 없으면 그대로. */
+function withoutUsageChangePart(h: MixedUseHousingPart): MixedUseHousingPart {
+  const u = h.usageChangePart;
+  const p = h.partLthd;
+  if (!u || !p || u.landDeduction === undefined || u.buildingDeduction === undefined) return h;
+  const minus = (e: MixedPartLthdEcho, gain: number, ded: number): MixedPartLthdEcho => ({
+    ...e, taxableGain: e.taxableGain - gain, longTermDeduction: e.longTermDeduction - ded, holdingDeductionAmount: e.holdingDeductionAmount - ded,
+  });
+  const land = minus(p.land, u.landGain, u.landDeduction);
+  const building = minus(p.building, u.buildingGain, u.buildingDeduction);
+  return withPartLthd({ ...h, proratedTaxableGain: h.proratedTaxableGain - u.landGain - u.buildingGain }, land, building);
+}
+
+/** 특례가 다시 쓴 당초 주택분에 바꾼 부분(표1 · 보유분)을 그대로 더한다 — 과세 양도차익 · 소득금액은 주택분 전체(`general`)로 돌린다. */
+function withUsageChangePartBack(special: MixedUseHousingPart, general: MixedUseHousingPart): MixedUseHousingPart {
+  const u = general.usageChangePart!;
+  const p = special.partLthd!;
+  const plus = (e: MixedPartLthdEcho, gain: number, ded: number): MixedPartLthdEcho => ({
+    ...e, taxableGain: e.taxableGain + gain, longTermDeduction: e.longTermDeduction + ded, holdingDeductionAmount: e.holdingDeductionAmount + ded,
+  });
+  const land = plus(p.land, u.landGain, u.landDeduction!);
+  const building = plus(p.building, u.buildingGain, u.buildingDeduction!);
+  return withPartLthd({ ...special, proratedTaxableGain: general.proratedTaxableGain, usageChangePart: u }, land, building);
 }
