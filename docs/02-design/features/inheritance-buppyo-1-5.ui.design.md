@@ -193,7 +193,7 @@ export function buildBuppyo5Data(
 - 부표 1: `InheritanceTaxResultView.tsx`의 `filing-form-9` PrintSection(`:323`) 바로 뒤, 부표 2 앞.
 - 부표 5: `besshi-buppyo-4` PrintSection(`:371`) 바로 뒤.
 - 두 섹션은 부표 4 구조를 따른다: 제목 줄 + PDF 버튼 + 펼침 토글, 접혀 있어도 인쇄(`hidden print:block`), 버튼은 `print:hidden`. testid는 `bp1-`, `bp5-`(`buppyo1-`은 증여세가 사용 중).
-- 부표 1: 가. 표는 열 10개(①②③④⑤⑥⑦⑧ 중 ③이 국외자산 여부·국가명·소재지 3칸, 부표 2 「나」와 같은 열 수)라 `PRINT_LANDSCAPE_SHEET`. 원본 용지 표기는 210mm×297mm(세로)지만 같은 열 구성의 부표 2가 가로다(`InheritanceBuppyo2PdfDocument.tsx:305`). 나. 표는 번호·항목·금액 3열로 `BesshiColumn` 재사용.
+- 부표 1: 가. 표는 열 10개(①②③④⑤⑥⑦⑧ 중 ③이 국외자산 여부·국가명·소재지 3칸, 부표 2 「나」와 같은 열 수)라 `PRINT_LANDSCAPE_SHEET`. 원본 용지 표기는 210mm×297mm(세로)지만 같은 열 구성의 부표 2가 가로다(`InheritanceBuppyo2PdfDocument.tsx:305`). 나. 표는 서식 원문대로 묶음·번호·항목·금액 4열(묶음 칸 rowSpan, ㉙ 줄은 앞 3칸 병합)로 직접 그린다 — `BesshiColumn`은 묶음 칸을 표현하지 못해 쓰지 않는다(구현 시 정정).
 - 부표 1 긴 목록: 표 하나 + thead 반복, `tr print:break-inside-avoid`. 부표 2의 「2쪽 분리」 방식은 쓰지 않는다(7절).
 - 부표 5: A4 세로, 법인마다 `print:break-before-page`. 가. 2단 블록, 나. 5열 + 「계」 행.
 - `CorporateExemptionSection.tsx`: `:164-358`의 부표 5 표를 제거하고 §28·§3의2② 산출 요약만 남긴다(헤더 부제의 서식 언급은 유지).
@@ -311,7 +311,17 @@ export function buildBuppyo5Data(
 
 ---
 
-## 6. 사용자 결정 필요
+## 6. 사용자 결정 (2026-12-26 — Q1~Q5 모두 권장안)
+
+| 질문 | 결정 |
+|---|---|
+| Q1 | 앱이 받지 않는 칸은 빈칸. 새 입력 없음 |
+| Q2 | 비과세는 재산 목록에 표시하지 않고 계산표(⑬~⑳)에만 |
+| Q3 | 빚·장례비는 실제 금액, ㉙는 올바른 과세가액. 차이는 서식 밖 「신고서 항목 주석」 |
+| Q4 | 비과세·불산입 인정액 합(구 문화재 포함) > ⑩이면 계산 전에 오류. ⑧·⑫·단계 진행이 `exemptionOverEstateIssue`(`lib/calc/inheritance-validate-exemption.ts`)를 같이 쓴다. 엔진 계산은 바꾸지 않는다 — §4.1의 「비과세 초과」·「구 문화재 + 국가 유증」 고정값은 화면·API에서는 차단되는 입력이다 |
+| Q5 | 주택·상업용 건물 행의 재산종류 번호는 빈칸(주석 1줄). 부표 2는 바꾸지 않는다 |
+
+아래는 결정 전 질문 원문이다.
 
 **Q1. 지금 앱이 받지 않는 칸(해외 재산 여부·나라 이름, 부동산에서 돌아가신 분의 지분, 계좌번호, 상장회사 사업자번호, 일부 재산종류·평가근거)**
 - (권장) 비워 두고 출력 후 손으로 적는다. 화면 작업만.

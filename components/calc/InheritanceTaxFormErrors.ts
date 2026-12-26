@@ -17,6 +17,8 @@ import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-coha
 import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs";
 import { presumedForProfitAllocationIssues } from "@/lib/calc/inheritance-validate-items";
 import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { exemptionOverEstateIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
 import { validateCryptoFields } from "@/lib/calc/inheritance-validate";
 import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
@@ -308,6 +310,17 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     for (const ex of form.exemptionItems) {
       const yearIssue = relatedStockBusinessYearIssue(ex, opening);
       if (yearIssue) errors.push(yearIssue);
+    }
+    // 비과세·불산입 인정액 합 > 상속재산가액 — 칸이 이 단계에 있다. 최종 ⑧·⑫와 같은 헬퍼 (부표 1 Q4)
+    if (form.exemptionItems.length > 0) {
+      const overErr = exemptionOverEstateIssue({
+        ...opening,
+        deathDate: form.deathDate,
+        decedentType: form.decedentType,
+        estateItems: buildInheritanceEngineItems([...form.estateItems, ...form.stockItems], form.deathDate || undefined),
+        exemptions: form.exemptionItems,
+      });
+      if (overErr) errors.push(overErr);
     }
     // 상속인·수유자가 아닌 사람에게 배분한 비과세·채무 — 최종 ⑧·⑫와 같은 술어
     errors.push(
