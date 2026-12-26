@@ -36,6 +36,7 @@ export type PrintSectionId =
   | "corporate-exemption"
   | "debt-allocation"
   | "filing-form-9"
+  | "besshi-buppyo-1"
   | "besshi-buppyo-2"
   | "deduction-besshi"
   | "besshi-buppyo-4"
@@ -69,6 +70,7 @@ export const INHERITANCE_PRINT_SECTIONS: PrintSectionGroup[] = [
     children: [
       // PR-3a/3b: 별지 react-pdf를 ResultPdfDocument에 통합 완료 → pdf 승격
       { id: "filing-form-9", label: "별지 제9호서식 (앞쪽)", channel: SCREEN_PDF },
+      { id: "besshi-buppyo-1", label: "별지 제9호서식 부표1 (상속세과세가액)", channel: SCREEN_PDF },
       { id: "besshi-buppyo-2", label: "별지 제9호서식 부표2 (상속인별)", channel: SCREEN_PDF },
       {
         id: "deduction-besshi",

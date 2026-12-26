@@ -22,9 +22,10 @@ const buttons = walk(ROOT)
   .filter(({ src }) => /<PDFDownloadLink[\s>]/.test(src));
 
 describe("PDFDownloadLink 버튼 — 준비 문구는 url 이후", () => {
-  it("G-1 버튼 9개(별지9호·공제 별지·상장·비상장·부표2·부표4·부표5·정산 §45의4·§45의3 별지 제10호의3)를 모두 찾는다(스캔이 비어 통과하는 것을 막는다)", () => {
+  it("G-1 버튼 10개(별지9호·공제 별지·상장·비상장·부표1·부표2·부표4·부표5·정산 §45의4·§45의3 별지 제10호의3)를 모두 찾는다(스캔이 비어 통과하는 것을 막는다)", () => {
     expect(buttons.map(({ f }) => path.basename(f)).sort()).toEqual([
       "BoSettlementPdfButton.tsx",
+      "Buppyo1PdfDownloadButton.tsx",
       "Buppyo2PdfDownloadButton.tsx",
       "Buppyo4PdfDownloadButton.tsx",
       "Buppyo5PdfDownloadButton.tsx",

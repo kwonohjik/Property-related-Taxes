@@ -64,6 +64,7 @@ import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
+import { exemptionOverEstateIssue } from "./inheritance-validate-exemption";
 import { inheritanceSplitPaymentResult } from "./inheritance-split-payment";
 import { inheritancePayableBaseTax } from "./inheritance-split-payment";
 import { inheritancePayableBaseLabel } from "./inheritance-split-payment";
@@ -351,6 +352,9 @@ export function validateInheritanceTaxInput(
     const lsErr = validateListedStockBesshi(item, input.deathDate);
     if (lsErr) return lsErr;
   }
+  // 비과세·불산입 인정액 합 > 상속재산가액 — 재산 입력 검증을 지난 뒤에 평가한다. ⑫·단계 진행과 같은 헬퍼
+  const overEstateErr = exemptionOverEstateIssue(input);
+  if (overEstateErr) return overEstateErr;
   const refErrs = validateHeirReferences(
     input.heirs,
     input.preGiftsWithin10Years,
