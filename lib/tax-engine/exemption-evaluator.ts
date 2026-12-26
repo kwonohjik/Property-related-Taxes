@@ -10,6 +10,7 @@ import {
   computeRelatedStockExcess,
   hasAutoRelatedStockInput,
 } from "./public-interest-stock-limit";
+import type { RelatedStockOpening } from "./public-interest-stock-limit";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import {
@@ -38,6 +39,7 @@ function evaluateSingleExemption(
   item: ExemptionCheckedItem,
   rule: ExemptionRule,
   giftDate: string | undefined,
+  opening?: RelatedStockOpening,
 ): ExemptionItemResult {
   const base: Omit<ExemptionItemResult, "exemptAmount" | "taxableOverflow" | "breakdown" | "warnings"> = {
     ruleId: rule.id,
@@ -108,7 +110,10 @@ function evaluateSingleExemption(
         priorHeld: item.relatedStockPriorHeld ?? 0,
         type: item.publicInterestType!,
         valuePerShare: item.relatedStockValuePerShare ?? 0,
+        opening,
+        businessYear: item.relatedStockBusinessYear,
       });
+      if (ex.notice) warnings.push(ex.notice);
       taxableOverflow = Math.min(item.claimedAmount, ex.excessStockAmount);
       exemptAmount = Math.max(0, item.claimedAmount - taxableOverflow);
       breakdown.push({ label: "공익법인 출연재산 불산입 (한도 이내)", amount: exemptAmount, lawRef: EXEMPTION.INH_PUBLIC_CONTRIBUTION });
@@ -273,6 +278,8 @@ export function evaluateExemptions(
   expectedCategory?: ExemptionCategory,
   /** 증여일 — 시기별 한도(§52의2③)를 고른다. 증여세 호출부는 반드시 넘긴다. */
   giftDate?: string,
+  /** 상속개시일·거주 구분 — §16② 주식 한도 비율의 시기. 상속세 호출부가 넘긴다 */
+  opening?: RelatedStockOpening,
 ): ExemptionResult & { itemResults: ExemptionItemResult[] } {
   const itemResults: ExemptionItemResult[] = [];
   const allWarnings: string[] = [];
@@ -295,7 +302,7 @@ export function evaluateExemptions(
       continue;
     }
 
-    const result = evaluateSingleExemption(item, rule, giftDate);
+    const result = evaluateSingleExemption(item, rule, giftDate, opening);
     itemResults.push(result);
     allWarnings.push(...result.warnings);
     allLaws.add(rule.lawRef);

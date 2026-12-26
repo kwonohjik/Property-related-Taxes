@@ -21,6 +21,9 @@ import type {
   ExemptionCheckedItem,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { evaluateExemptions } from "@/lib/tax-engine/exemption-evaluator";
+import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
+import type { ForeignAddressHeirAnswer } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { isLegacyNonTaxableCulturalHeritage } from "@/lib/tax-engine/inheritance-legacy-cultural-nontaxable";
 import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
 import { computeInheritanceTaxableValue } from "@/lib/tax-engine/inheritance-debt-excess";
@@ -72,6 +75,9 @@ export interface InheritanceSummaryFormInput {
    * 비어 있으면 기간을 가릴 수 없어 입력된 사전증여를 모두 합산한다(엔진은 계산 시 상속개시일을 필수로 받는다).
    */
   deathDate?: string;
+  /** 거주 구분·외국 주소 상속인 — 신고기한(§67④)이 §16② 주식 한도 비율의 시기를 가른다. 미전달은 거주자 */
+  decedentType?: "resident" | "non_resident";
+  foreignAddressHeir?: ForeignAddressHeirAnswer;
 }
 
 export interface InheritanceSummary {
@@ -96,6 +102,8 @@ export interface InheritanceSummary {
    * 사이드바 "− 비과세·불산입" 행 표시용 (> 0일 때만 노출)
    */
   exemptEstimate: number;
+  /** 공익법인 출연 주식의 사업연도 답·유형이 확정 전이라 불산입을 합계에서 뺀 항목이 있는지 (§16②) */
+  exemptNeedsInput: boolean;
   /**
    * §13① 채무 등 중 상속재산을 넘어 없는 것으로 본 금액(2000.1.1. 이후 개시분) — 사이드바 「+ 넘는 금액」 행.
    * result 도착 후: result.debtExcessDisregarded / 미도착: 과세가액 추정과 같은 헬퍼 값
@@ -230,10 +238,21 @@ export function computeInheritanceSummary(
     form.estateItems.filter((it) => isLegacyNonTaxableCulturalHeritage(it, deathDate || undefined)),
     form.valuationDate,
   );
+  const opening = {
+    deathDate,
+    ...inheritanceFilingAddressOf({
+      deathDate: deathDate ?? "",
+      decedentType: form.decedentType ?? "resident",
+      foreignAddressHeir: form.foreignAddressHeir ?? "",
+    }),
+  };
+  // §16② 사업연도 답이 없어 한도를 계산할 수 없는 항목은 빼지 않는다(계산 가능한 항목만)
+  const computable = items.filter((it) => !relatedStockBusinessYearIssue(it, opening));
+  const exemptNeedsInput = result?.exemptAmount == null && computable.length < items.length;
   const exemptEstimate =
     result?.exemptAmount ??
-    ((items.length > 0
-      ? evaluateExemptions(items, totalEstate, "inheritance").totalExemptAmount
+    ((computable.length > 0
+      ? evaluateExemptions(computable, totalEstate, "inheritance", undefined, opening).totalExemptAmount
       : 0) + legacyCulturalEstimate);
 
   // ── 상속세 과세가액 ──
@@ -275,6 +294,7 @@ export function computeInheritanceSummary(
     funeralApplied,
     priorGiftTotal,
     exemptEstimate,
+    exemptNeedsInput,
     debtExcessDisregarded,
   };
 }

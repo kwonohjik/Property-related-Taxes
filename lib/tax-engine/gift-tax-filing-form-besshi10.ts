@@ -12,6 +12,7 @@
  * 디자인 문서: docs/02-design/features/gift-tax-filing-form-besshi-10.engine.design.md
  */
 
+import { eraBasisNote } from "@/lib/tax-engine/inheritance-gift-penalty-era";
 import type {
   FilingFormRow,
   GiftDeductionResult,
@@ -271,7 +272,12 @@ export function buildBesshi10Rows(
     //   별지9호는 같은 상태를 dash로 인쇄한다(`filing-form-9-data.ts:79` `amtRow`) — 그쪽이 옳다.
     //   ⇒ 같은 규칙으로 통일한다. 값이 실리면(B안) 자동으로 금액 표시로 돌아간다.
     //   ㊾는 §78③~⑮ 공익법인 축이라 별개지만, 「산출하지 않는 칸」이라는 점은 같다.
-    penaltyRow("㊼", "신고불성실가산세", underreport, "국기법 §47의2·§47의3"),
+    {
+      ...penaltyRow("㊼", "신고불성실가산세", underreport, "국기법 §47의2·§47의3"),
+      ...(r.filingPenaltyDetail?.eraBasis
+        ? { note: eraBasisNote(r.filingPenaltyDetail.eraBasis, r.filingPenaltyDetail.penaltyBase) }
+        : {}),
+    },
     penaltyRow("㊽", "납부지연가산세", latePayment, "국기법 §47의4"),
     penaltyRow("㊾", "공익법인 등 관련 가산세", r.publicInterestPenalty ?? 0, "상증법 §78"),
     /**

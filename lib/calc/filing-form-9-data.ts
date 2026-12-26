@@ -18,9 +18,11 @@
  * Design: docs/02-design/features/inheritance-filing-form-9-replica.ui.design.md §3
  */
 
+import { eraBasisNote } from "@/lib/tax-engine/inheritance-gift-penalty-era";
 import { format, parseISO } from "@/lib/tax-engine/utc-date";
 import { bequestExemptedPayableTotal } from "@/lib/tax-engine/inheritance-corporate-exemption";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
+import { culturalContributionDeductionNote } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { belowTaxBaseMinimumNote } from "@/lib/tax-engine/tax-base-minimum";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -210,6 +212,7 @@ export function buildFilingForm9Data(
   const b36 = bequestCorporateExemptedPayable(result);
   // ㉗ §74 징수유예세액 — 납부세액에서 차감(결정세액 finalTax는 불변, 재결례 940708)
   const b27 = result.culturalHeritageDeferredTax ?? 0;
+  const contributionDeducted = result.culturalHeritageDeferralDetail?.contributionDeductedValue;
   // ㊲ 공제·면제 후 납부할 세액 = ㉕ + ㉖ − ㉗ − ㉘ + ㊱ (finalTax = ㉕ − ㉘).
   //    🔑 0 하한은 ㊱·가산세 가산 **전**에 건다 — 징수유예(산출세액 기준) > 결정세액이어도
   //       면제분 납부세액·가산세는 그대로 납부해야 하므로 하한이 그것을 삼키면 안 된다.
@@ -253,7 +256,10 @@ export function buildFilingForm9Data(
     amtRow("㉔", b24, "left"),
     amtRow("㉕", b25, "left", { forceAmount: true }),
     amtRow("㉖", 0, "left"),
-    amtRow("㉗", b27, "left"),
+    {
+      ...amtRow("㉗", b27, "left"),
+      ...(contributionDeducted ? { note: culturalContributionDeductionNote(contributionDeducted) } : {}),
+    },
     amtRow("㉘", b28, "left", { forceAmount: true }),
     amtRow("㉙", b29, "left"),
     amtRow("㉚", b30, "left"),
@@ -290,7 +296,12 @@ export function buildFilingForm9Data(
     amtRow("㊱", b36, "right"),
     amtRow("㊲", b37, "right", { forceAmount: true }),
     amtRow("㊳", b38, "right"),
-    amtRow("㊴", b39, "right"),
+    {
+      ...amtRow("㊴", b39, "right"),
+      ...(result.filingPenaltyDetail?.eraBasis
+        ? { note: eraBasisNote(result.filingPenaltyDetail.eraBasis, result.filingPenaltyDetail.penaltyBase) }
+        : {}),
+    },
     amtRow("㊵", b40, "right"),
     amtRow("㊶", b41, "right", { forceAmount: true }),
     headerRow(FF9_CALC_LABELS.paymentMethodTitle, "right"),

@@ -15,6 +15,8 @@ import type { PresumedInheritanceItem } from "@/lib/tax-engine/types/inheritance
 export interface EstateSuggestExtra {
   deathDate?: string;
   decedentType?: "resident" | "non_resident";
+  /** §67④ 9개월 — §16② 주식 한도 비율의 시기가 갈린다 */
+  foreignAddressHeir?: boolean;
   /** 공과금·채무 합계 칸 (채무 명세가 있으면 엔진이 쓰지 않는다) */
   aggregateDebt?: number;
   exemptions?: ExemptionCheckedItem[];
@@ -35,6 +37,7 @@ export function estateForSuggest(
   try {
     const input = {
       decedentType: extra.decedentType ?? ("resident" as const),
+      foreignAddressHeir: extra.foreignAddressHeir,
       deathDate: extra.deathDate ?? "",
       estateItems: buildInheritanceEngineItems(estateItems, extra.deathDate),
       funeralExpense: extra.funeralExpense ?? 0,

@@ -13,6 +13,8 @@ import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gi
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { EXEMPTION } from "@/lib/tax-engine/legal-codes";
+import { hasCulturalDeferralContent } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 const HERITAGE_LABEL: Record<string, string> = {
@@ -46,7 +48,8 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
 export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTaxResult }) {
   const detail = result.culturalHeritageDeferralDetail;
   const deferred = result.culturalHeritageDeferredTax ?? 0;
-  if (!detail || deferred <= 0) return null;
+  if (!detail || !hasCulturalDeferralContent(result)) return null;
+  const contributionDeducted = detail.contributionDeductedValue ?? 0;
   // 별지9호 ㊶과 «같은 산식»을 쓴다 (IG-082) — `filing-form-9-data.ts`의 b41(2026.3.20. 개정 번호):
   //   ㊶ = ㊲(max(0, 결정세액 − 징수유예) + ㊱ 면제분 납부세액) − ㊳(0) + ㊴ 신고불성실 + ㊵ 납부지연
   // 종전에는 가산세를 빼고 계산해, 같은 결과 페이지가 납부할 세액 칸에 대해 서로 다른 두 금액을
@@ -71,7 +74,19 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
         {detail.denominatorTaxableValue !== undefined && detail.baseDeferredTax !== undefined ? (
           <>
             <Row label="상속세 산출세액 (세대생략 할증 전)" value={formatKRW(detail.computedTaxBase)} />
-            <Row label="문화유산 등 재산가액" value={formatKRW(detail.qualifyingAssetValue)} />
+            <Row
+              label="문화유산 등 재산가액"
+              value={formatKRW(detail.qualifyingAssetValue + contributionDeducted)}
+            />
+            {contributionDeducted > 0 && (
+              <>
+                <Row
+                  label={`− 과세가액에서 뺀 출연 재산과 겹치는 금액 (${EXEMPTION.INH_PUBLIC_CONTRIBUTION}·${EXEMPTION.PUBLIC_TRUST})`}
+                  value={formatKRW(contributionDeducted)}
+                />
+                <Row label="= 징수유예 대상 재산가액" value={formatKRW(detail.qualifyingAssetValue)} />
+              </>
+            )}
             <Row label="상속세 과세가액" value={formatKRW(detail.denominatorTaxableValue)} />
             <Row
               label="기본 몫 = 산출세액 × (문화유산 등 재산가액을 상속세 과세가액으로 나눈 비율)"
@@ -130,9 +145,11 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
                   <td className="py-1 text-right font-mono tabular-nums whitespace-nowrap">
                     {formatKRW(it.valuatedAmount)}
                   </td>
-                  <td className="py-1 text-right text-emerald-700 dark:text-emerald-400">
-                    {it.collateralExemptible ? "담보면제" : "담보필요"}
-                  </td>
+                  {deferred > 0 && (
+                    <td className="py-1 text-right text-emerald-700 dark:text-emerald-400">
+                      {it.collateralExemptible ? "담보면제" : "담보필요"}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -158,9 +175,11 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
         </ToneCard>
       )}
 
-      <div className="mt-3 rounded-md border border-amber-200 bg-amber-50/70 p-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-        징수유예 재산을 유상양도하거나 인출하는 경우 즉시 징수됩니다 (상증법 §74②).
-      </div>
+      {deferred > 0 && (
+        <div className="mt-3 rounded-md border border-amber-200 bg-amber-50/70 p-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          징수유예 재산을 유상양도하거나 인출하는 경우 즉시 징수됩니다 (상증법 §74②).
+        </div>
+      )}
     </div>
   );
 }
