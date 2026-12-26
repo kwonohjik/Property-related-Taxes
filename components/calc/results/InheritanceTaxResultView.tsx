@@ -21,6 +21,7 @@ import { FilingForm9CoverSection } from "@/components/calc/inheritance/filing-fo
 import { BesshiBuppyo2Section } from "@/components/calc/inheritance/besshi-buppyo-2";
 import { DeductionBesshiFormsSection } from "@/components/calc/inheritance/deduction-besshi";
 import { BesshiBuppyo4Section } from "@/components/calc/inheritance/besshi-buppyo-4";
+import { BesshiBuppyo5Section } from "@/components/calc/inheritance/besshi-buppyo-5";
 import { InheritanceFilingFormTable } from "@/components/calc/results/InheritanceFilingFormTable";
 import { CorporateExemptionSection } from "@/components/calc/results/CorporateExemptionSection";
 import { ExemptionSummaryCard } from "@/components/calc/exemption/ExemptionSummaryCard";
@@ -256,12 +257,11 @@ export function InheritanceTaxResultView({
         </PrintSection>
       )}
 
-      {/* 영리법인 사전증여 §28 공제 · 유증 §3의2② 면제 — 산출 요약 + 부표 5(유증분) 단일 섹션 */}
+      {/* 영리법인 사전증여 §28 공제 · 유증 §3의2② 면제 — 산출 요약 (부표 5 서식은 아래 별지 영역) */}
       {result.corporateExemption && result.corporateExemption.amount > 0 && (
         <PrintSection id="corporate-exemption" selectedIds={selectedPrintIds}>
           <CorporateExemptionSection
             corporateExemption={result.corporateExemption}
-            heirs={heirs}
             deathDate={result.appliedLawDate}
           />
         </PrintSection>
@@ -371,6 +371,13 @@ export function InheritanceTaxResultView({
       {result.presumedInheritanceDetail && (
         <PrintSection id="besshi-buppyo-4" selectedIds={selectedPrintIds}>
           <BesshiBuppyo4Section result={result} deathDate={deathDate} />
+        </PrintSection>
+      )}
+
+      {/* 별지 제9호서식 부표 5 — 영리법인 상속세 면제 및 납부 명세서 (A4 세로, 법인별 1장) */}
+      {heirs && availablePrintIds.has("besshi-buppyo-5") && (
+        <PrintSection id="besshi-buppyo-5" selectedIds={selectedPrintIds}>
+          <BesshiBuppyo5Section result={result} heirs={heirs} deathDate={deathDate} />
         </PrintSection>
       )}
 

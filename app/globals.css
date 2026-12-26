@@ -237,6 +237,12 @@
     display: none !important;
   }
 
+  /* 서식 첫 장의 새 쪽 — 앞에 인쇄하는 선택 출력 항목이 있을 때만. 무조건 나누면 그 서식만 고른 출력의
+     1쪽에 화면 제목만 찍힌다. PrintSection들이 형제라는 전제(components/calc/results/shared/PrintSection.tsx). */
+  [data-print-id]:not(.print\:hidden) ~ [data-print-id] .print-new-page-after-selection {
+    break-before: page;
+  }
+
   .print-landscape-sheet {
     page: landscape-sheet;
   }
