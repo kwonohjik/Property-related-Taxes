@@ -23,7 +23,7 @@ import {
   type TransferTaxItemInput,
 } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { calculateHoldingPeriod } from "@/lib/tax-engine/tax-utils";
-import { buildMixedUseCompanionItems } from "./mixed-use-part-cards";
+import { buildMixedUseCompanionItems } from "./mixed-use-companion-items";
 import type { MixedUseCompanionContext } from "./bundled-companion-types";
 import { SHARE_HOUSE_FACT_KEYS, type ShareHouseFacts } from "./bundled-companion-types";
 import { ROW_COUNT_EXCLUSION_TYPES } from "@/lib/calc/house-count-exclusion-rows";

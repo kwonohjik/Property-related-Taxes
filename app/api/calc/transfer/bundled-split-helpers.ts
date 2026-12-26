@@ -35,7 +35,7 @@ import { withAllocatedCommonExpense } from "./engine-input";
 import { toEngineParcels } from "./route-parcels";
 import { withMixedUseCommonExpense } from "./engine-input";
 import { buildGbCompanionItems } from "./general-building-part-cards";
-import { buildMixedUseCompanionItems } from "./mixed-use-part-cards";
+import { buildMixedUseCompanionItems } from "./mixed-use-companion-items";
 import { mapReductionsToEngine } from "./route-reductions-mapper";
 import { resolveCompanionSplit, splitCompanionIntoTwo } from "./bundled-companion-split";
 import type {
@@ -516,7 +516,7 @@ export function buildCompanionEngineInputs(
   /**
    * ⑭ **겸용주택 컴패니언 — 1건이 파트 카드 4~5장으로 펼쳐진다.**
    *
-   * 조립과 확장은 `mixed-use-part-cards.ts`가 한다(응집도 · 800줄 정책). 여기서는 진입만 판정한다.
+   * 조립과 확장은 `mixed-use-companion-items.ts` · `mixed-use-part-cards.ts`가 한다(응집도 · 800줄 정책). 여기서는 진입만 판정한다.
    *
    * ⚠️ `mixedUse`가 없으면 이 분기가 안 타고 평범한 주택으로 계산된다 — ⑩ refine이 막는다.
    */

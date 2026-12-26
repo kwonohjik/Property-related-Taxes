@@ -17,6 +17,12 @@ import type { MixedUseAssetInput, MixedUseGainBreakdown, MixedUseHousingPart } f
 
 type Amounts = { transferPrice: number; acquisitionPrice: number; expenses: number };
 
+/** «바꾼 부분» 카드 id 접미사 — `MIXED_USE_PART_IDS`에 합친다. */
+export const USAGE_CHANGE_PART_IDS = {
+  housingLandUsageChange: "mu-house-land-chg",
+  housingBuildingUsageChange: "mu-house-bld-chg",
+} as const;
+
 /** 전부 상가였던 건물의 주택 카드(§154③ 본문으로 주택 카드가 된 상가 카드 포함)에 싣는 사실. 그 밖에는 빈 객체. */
 export function usageConversionHousingCardFacts(
   mixedAsset: MixedUseAssetInput,
@@ -56,6 +62,49 @@ export function usageChangePartAmounts(
     land: part(u.landGain, landBase.acquisitionPrice, landBase.expenses),
     building: part(u.buildingGain, hp.buildingAcqPrice, hp.buildingAppraisalDed),
   };
+}
+
+/** `buildMixedUsePartCards`의 카드 조립 함수 모양 */
+type CardFn = (
+  idBase: string,
+  label: string,
+  propertyType: TransferTaxItemInput["propertyType"],
+  isBuilding: boolean,
+  amounts: Amounts,
+  acquisitionDate: Date,
+  extra?: Partial<TransferTaxItemInput>,
+) => TransferTaxItemInput;
+
+/**
+ * «바꾼 부분» 카드 두 장 — 주택 세율 · 취득일부터 표1(세대 축을 지워 비과세 · 표2가 걸리지 않는다 — 단건 겸용 `usageChangeCarve`와 같다) ·
+ * 중과는 단건 주택분 판정을 따른다(`usageChangeCardSurcharge`). 엔진이 떼지 않았으면 빈 배열.
+ */
+export function usageChangeCards(
+  card: CardFn,
+  changed: ReturnType<typeof usageChangePartAmounts>,
+  acquisitionDates: { land: Date; building: Date },
+  nonHousing: Partial<TransferTaxItemInput>,
+  r: Pick<MixedUseGainBreakdown, "surchargeLthdExclusion">,
+): TransferTaxItemInput[] {
+  if (!changed) return [];
+  const extra = { ...nonHousing, ...usageChangeCardSurcharge(r) };
+  return [
+    card(USAGE_CHANGE_PART_IDS.housingLandUsageChange, "주택 부수토지(상가에서 바꾼 부분)", "housing", false, changed.land, acquisitionDates.land, extra),
+    card(USAGE_CHANGE_PART_IDS.housingBuildingUsageChange, "주택 건물(상가에서 바꾼 부분)", "housing", true, changed.building, acquisitionDates.building, extra),
+  ];
+}
+
+/**
+ * «바꾼 부분» 카드의 세율 기산 — 주택 카드와 같게 한다(SR1225-23 — 서브엔진이 주택 토지 · 건물 세율을 갈랐으면 건물 카드는 건물 취득일부터 센다).
+ * 바꾼 부분 카드가 아니면 undefined.
+ */
+export function usageChangeCardRateBasis(
+  c: Pick<TransferTaxItemInput, "propertyId">,
+  housingRatePartsSplit: boolean,
+  rateBasis: Partial<TransferTaxItemInput>,
+): Partial<TransferTaxItemInput> | undefined {
+  if (c.propertyId.startsWith(`${USAGE_CHANGE_PART_IDS.housingBuildingUsageChange}#`)) return housingRatePartsSplit ? {} : rateBasis;
+  return c.propertyId.startsWith(`${USAGE_CHANGE_PART_IDS.housingLandUsageChange}#`) ? rateBasis : undefined;
 }
 
 export const minusAmounts = (a: Amounts, b: Amounts | undefined): Amounts =>

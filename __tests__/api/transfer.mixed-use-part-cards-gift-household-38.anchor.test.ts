@@ -9,7 +9,8 @@
 import { describe, it, expect } from "vitest";
 import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
 import { withIdentityHousingBuildingStd } from "../tax-engine/_helpers/mixed-use-identity-std";
-import { buildMixedUseCompanionItems, MIXED_USE_PART_IDS } from "@/app/api/calc/transfer/mixed-use-part-cards";
+import { MIXED_USE_PART_IDS } from "@/app/api/calc/transfer/mixed-use-part-cards";
+import { buildMixedUseCompanionItems } from "@/app/api/calc/transfer/mixed-use-companion-items";
 import type { GiftHouseholdBasis } from "@/lib/tax-engine/one-house/gift-household-basis";
 
 const D = (s: string) => new Date(s);
