@@ -19,6 +19,7 @@ import { housingExcessAcqContractPayload } from "./housing-excess-acq-contract";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { effectiveSelfOwns } from "./self-owns-scope";
 import { asksBuildingOwnerHousehold } from "./self-owns-scope";
+import { withUnsoldBuildingSaleSplitCleared } from "./self-owns-scope";
 import { effectiveLandAcquisitionCause } from "./transfer-land-part-cause";
 import { engineLandOverlay } from "./transfer-land-part-cause";
 import { normalizeBuildingCauseInputs } from "./transfer-land-part-cause";
@@ -145,7 +146,8 @@ export function buildSplitPayload(
 ): Record<string, unknown> {
   const { isBurdenedGift, usesPhd, ratioed, primaryCtx } = opts;
   // D2 — 건물 상속·증여 + 토지 매매면 건물 방식은 실가(평가액) 고정. ⑧·⑥과 같은 사본(`withBuildingActualWhenMix`).
-  const primary = normalizeBuildingCauseInputs(rawPrimary);
+  // SR1225-140 — 건물을 함께 양도하지 않으면 숨은 양도가액 구분 칸의 잔재를 싣지 않는다(⑧과 같은 사본).
+  const primary = withUnsoldBuildingSaleSplitCleared(normalizeBuildingCauseInputs(rawPrimary));
   const isSplitActive = isSplitPayloadActive(primary, isBurdenedGift, primaryCtx);
   // #17 — 같은 날 취득 주택의 배율 초과분 분리 경로(소유자 분리·별개취득이 아니다). 엔진 `housingExcessSplitAppliesToInput`과 같은 술어.
   const excessSplit = primaryCtx !== undefined && housingExcessNeedsLandSplit(primary, primaryCtx.transferDate, primaryCtx.isNonPrimary);
@@ -237,6 +239,8 @@ export function buildSplitPayload(
     selfOwns: selfOwnsEff !== "both" ? selfOwnsEff : undefined,
     // V-3′ 토지만 본인 주택의 건물(주택) 소유자 세대 — ⑤ 노출·⑧ 필수와 같은 술어. 범위 밖 잔재(건물만·소유자 같음)는 싣지 않는다.
     ...(asksBuildingOwnerHousehold(primary) ? { buildingOwnerSameHousehold: primary.buildingOwnerSameHousehold } : {}),
+    // SR1225-140 — 건물도 이번 계약으로 함께 양도되는가(같은 술어 · 범위 밖 잔재는 싣지 않는다).
+    ...(asksBuildingOwnerHousehold(primary) ? { landOnlyBuildingSoldTogether: primary.landOnlyBuildingSoldTogether } : {}),
     // 토지만 본인 × 같은 세대 — 합가 여부·합가일(합가함일 때만 날짜). 다른 세대·범위 밖 잔재는 싣지 않는다.
     ...(asksBuildingOwnerHousehold(primary) && primary.buildingOwnerSameHousehold === true
       ? {

@@ -33,6 +33,7 @@ import {
 import { saleSplitModePatch, type SaleSplitMode } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { saleSplitProvisoApplies } from "@/lib/calc/sale-split-100-3-era";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import { landOnlyBuildingNotSoldForm } from "@/lib/calc/self-owns-scope";
 
 interface Props {
   /** 부담부증여(§159 자동 산정) — 양도가액을 직접 입력하지 않는다(안내만 표시) */
@@ -82,9 +83,19 @@ export function LandBuildingSaleSplitSection(props: Props) {
     );
   }
 
+  // SR1225-140 — 건물을 이번 계약으로 함께 양도하지 않으면 계약 총액이 모두 토지분이다(§100③ 미적용) — 양도가액 구분 칸을 숨긴다(④·⑧ 같은 술어).
+  //   양도시 기준시가 카드는 그대로 둔다(환산 파트의 분모로 쓰일 수 있다).
+  const notSold = props.asset !== undefined && landOnlyBuildingNotSoldForm(props.asset);
+  const mode: SaleSplitMode = notSold ? "apportioned" : props.saleSplitMode;
+
   return (
     <div className="space-y-3 rounded-md border border-dashed border-border bg-muted/20 p-3">
-      <div className="space-y-1.5">
+      {notSold && (
+        <p className="text-caption text-muted-foreground" data-testid="sale-split-building-not-sold-note">
+          건물을 이번 계약으로 함께 양도하지 않으므로 양도가액 전액을 토지 양도가액으로 봅니다 — 토지·건물 양도가액을 나누지 않습니다(「소득세법」 제100조 제3항은 토지와 건물을 함께 양도한 경우의 규정입니다).
+        </p>
+      )}
+      {!notSold && <div className="space-y-1.5">
         {/* 제목은 일반건물 경로와 **같은 상수**를 쓴다 — 각자 두면 또 갈라진다(#1139 누락 경위는 상수 JSDoc). */}
         <p className="text-sm font-medium leading-tight">{SALE_SPLIT_SECTION_TITLE}</p>
         <div data-testid="sale-split-mode">
@@ -97,7 +108,7 @@ export function LandBuildingSaleSplitSection(props: Props) {
             onChange={(v) => props.onSaleSplitModeChange(saleSplitModePatch(v) as Partial<AssetForm>)}
           />
         </div>
-        {props.saleSplitMode === "actual" && (
+        {mode === "actual" && (
           <div className="grid grid-cols-2 gap-2">
             <FieldCard field="landTransferPrice" label="토지 양도가액">
               <CurrencyInput label="" value={props.landTransferPrice} onChange={props.onLandTransferPriceChange} placeholder="미입력 시 나머지에서 자동 계산" data-testid="split-land-transfer-price" />
@@ -107,7 +118,7 @@ export function LandBuildingSaleSplitSection(props: Props) {
             </FieldCard>
           </div>
         )}
-      </div>
+      </div>}
 
       {/*
         ── 감정평가가액은 이제 **라디오의 한 선택지**다 (2026-08-08 · 일반건물과 통합) ──
@@ -120,7 +131,7 @@ export function LandBuildingSaleSplitSection(props: Props) {
         구분양도에서는 감정평가액이 basis가 아니라 §100③ **30% 판정의 비교 대상**이므로,
         그쪽 입력 경로는 아래 전용 카드로 남는다.
       */}
-      {props.saleSplitMode === "appraisal" && props.asset && props.onAssetChange && (
+      {mode === "appraisal" && props.asset && props.onAssetChange && (
         <div data-testid="sale-appraisal-basis">
           <SaleAppraisalFields asset={props.asset} onChange={props.onAssetChange} />
         </div>
@@ -140,7 +151,7 @@ export function LandBuildingSaleSplitSection(props: Props) {
         />
       )}
 
-      {props.saleSplitMode === "actual" && props.asset && props.onAssetChange && (
+      {mode === "actual" && props.asset && props.onAssetChange && (
         <>
           {/* 단서(영 §166⑧)는 양도일 2025.1.1. 이후만 효력이 있다 — 그 전에는 칸을 열지 않는다(엔진·validate·전송이 같은 술어). */}
           {saleSplitProvisoApplies(props.transferDate) && (

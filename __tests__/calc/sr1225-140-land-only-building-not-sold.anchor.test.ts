@@ -1,0 +1,100 @@
+/**
+ * SR1225-140(Q-15) — 「토지만 양도」 주택에서 건물을 이번 계약으로 함께 양도하지 않으면(「아니오») 그 토지는 1세대1주택에 부수되는 토지로 보지 않는다
+ * (「소득세법 시행규칙」 §72② 본문 · 서면-2016-부동산-5151). 1세대1주택 비과세와 장기보유특별공제 표2를 닫고, 계약 총액을 모두 토지분으로 본다
+ * (법 §100③은 「토지와 건물 등을 함께 … 양도한 경우」가 전제라 팔지 않은 건물의 기준시가로 안분하지 않는다). 다주택 중과는 그대로다.
+ * 수용 예외(§72② 후단 — 협의매수 · 수용되는 그 토지 · 수용일부터 5년(2013.2.23. 전 양도는 3년) 이내 양도하는 잔존토지)는 닫지 않는다.
+ *
+ * 시료(계획서 D §4.4): 서울 강남 · 토지만 본인 · 같은 세대 · 양도 10억 · 취득 2.5억(2014-03-15) · 2026-06-10 양도 · 건물 양도가액 빈칸.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { HOUSE, mk, issues, run, taxOf, type J } from "./_helpers/sr1225-d3-pipeline";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never);
+});
+
+const LO = (o: J = {}): J =>
+  HOUSE({
+    selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual",
+    landAcquisitionPrice: "250000000", buildingAcquisitionPrice: "", saleSplitMode: "actual", landTransferPrice: "1000000000", buildingTransferPrice: "", actualSalePrice: "1000000000",
+    fixedAcquisitionPrice: "250000000", landStandardPriceAtTransfer: "675000000", buildingStandardPriceAtTransfer: "225000000", landAcquisitionDate: "2014-03-15", acquisitionArea: "90",
+    transferArea: "90", buildingFootprintArea: "100", isUrbanArea: true, appurtenantLandZone: "metropolitan_residential", standardPriceAtAcquisition: "400000000", standardPriceAtTransfer: "900000000",
+    standardPricePerSqmAtAcquisition: "1000000", standardPricePerSqmAtTransfer: "3000000", ...o,
+  });
+const NO = { landOnlyBuildingSoldTogether: false };
+const YES = { landOnlyBuildingSoldTogether: true };
+const OTHER_HH = { buildingOwnerSameHousehold: false, buildingOwnerHouseholdMerged: undefined };
+/** §154① 단서 「수용」 선언(폼 공통 칸 — 새 입력 없음) */
+const EXPROP = (expropriationDate: string, businessApprovalDate = "2015-01-01"): J => ({
+  provisoReason: "expropriation", provisoExpropriationDate: expropriationDate, provisoBusinessApprovalDate: businessApprovalDate,
+});
+
+async function taxFor(asset: J, n: number, td?: string, form: J = {}): Promise<{ tax: number | undefined; x: J }> {
+  const f = mk({ assets: [asset], n, td, form });
+  expect(issues(f)).toEqual([]);
+  const x = await run(f);
+  expect(x.status, x.err).toBe(200);
+  return { tax: taxOf(x), x };
+}
+
+describe("SR1225-140 건물을 함께 양도하지 않는 토지만 양도", () => {
+  it.each([
+    // [이름, 자산 덧붙임, 다른 주택, 종전(답 없음 · 건물 기준시가 안분), 「아니오」 기대]
+    ["0채", {}, 0, 0, 202_410_000],
+    ["1채", {}, 1, 149_973_636, 427_510_000],
+    ["2채", {}, 2, 179_269_090, 502_260_000],
+    ["다른 세대", OTHER_HH, 0, 64_437_272, 202_410_000],
+  ] as [string, J, number, number, number][])("%s — 「아니오」는 계약 총액이 토지분 · 비과세 · 표2 닫음(종전 %#)", async (_n, o, n, _before, expected) => {
+    expect((await taxFor(LO({ ...o, ...NO }), n)).tax).toBe(expected);
+  }, 30_000);
+
+  it.each([
+    ["0채", {}, 0, 0],
+    ["1채", {}, 1, 149_973_636],
+    ["2채", {}, 2, 179_269_090],
+    ["다른 세대", OTHER_HH, 0, 64_437_272],
+  ] as [string, J, number, number][])("%s — 「예」는 종전과 같다", async (_n, o, n, before) => {
+    expect((await taxFor(LO({ ...o, ...YES }), n)).tax).toBe(before);
+  }, 30_000);
+
+  it("「아니오」 고지 — 시행규칙 §72② · 서면-2016-부동산-5151 · 같은 세대 다른 사람 소유면 확인 필요 · 요청 본문에 답이 실린다", async () => {
+    const { x } = await taxFor(LO(NO), 0);
+    expect(x.body.landOnlyBuildingSoldTogether).toBe(false);
+    // 숨은 양도가액 구분 칸(구분양도 · 토지 양도가액)의 잔재는 싣지 않는다. 양도시 기준시가는 환산 분모로 쓰일 수 있어 그대로 싣는다.
+    expect(x.body.saleSplitMode).toBe("apportioned");
+    expect(x.body.landTransferPrice).toBeUndefined();
+    expect(x.body.buildingTransferPrice).toBeUndefined();
+    const w = (x.r.warnings ?? []).find((s: string) => s.includes("소득세법 시행규칙 §72 ②") && !s.includes("후단"));
+    expect(w).toContain("서면-2016-부동산-5151");
+    expect(w).toContain("확인");
+    expect(x.r.isExempt).toBe(false);
+  }, 30_000);
+
+  it("수용 예외 — 수용일부터 5년 안 잔존토지 · 이번 양도가 수용(수용일 = 양도일)이면 비과세 유지 · 5년 + 1일은 과세", async () => {
+    expect((await taxFor(LO(NO), 0, undefined, EXPROP("2022-06-10"))).tax).toBe(0);
+    expect((await taxFor(LO(NO), 0, undefined, EXPROP("2026-06-10"))).tax).toBe(0);
+    expect((await taxFor(LO(NO), 0, undefined, EXPROP("2021-06-09"))).tax).toBe(202_410_000);
+  }, 60_000);
+
+  it("수용 예외 연혁 — 2013.2.23. 전 양도는 3년: 3년 안이면 「예」와 같은 1세대1주택 계산(당시 고가 기준 9억 부분과세) · 3년 + 1일이면 일반 토지", async () => {
+    const early = (o: J) => LO({ ...o, acquisitionDate: "2008-03-15", landAcquisitionDate: "2008-03-15" });
+    const sold = await taxFor(early(YES), 0, "2013-02-20");
+    const inside = await taxFor(early(NO), 0, "2013-02-20", EXPROP("2010-02-21", "2009-01-01"));
+    expect(inside.tax).toBe(sold.tax);
+    expect(inside.tax).toBe(6_420_000);
+    expect((inside.x.r.warnings ?? []).some((w: string) => w.includes("§72 ② 후단"))).toBe(true);
+    const outside = await taxFor(early(NO), 0, "2013-02-20", EXPROP("2010-02-19", "2009-01-01"));
+    expect(outside.tax).toBeGreaterThan(inside.tax!);
+    expect(outside.x.r.isExempt).toBe(false);
+  }, 60_000);
+
+  it("미응답 — ⑧ landOnlyBuildingSoldTogether 오류 · API 400", async () => {
+    const f = mk({ assets: [LO()], n: 0 });
+    expect(issues(f).some((s) => s.includes(":landOnlyBuildingSoldTogether:"))).toBe(true);
+    const x = await run(f);
+    expect(x.status).toBe(400);
+    expect(x.err).toContain("landOnlyBuildingSoldTogether");
+  }, 30_000);
+});

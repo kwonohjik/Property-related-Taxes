@@ -54,6 +54,9 @@ async function landOnly(page: Page) {
   await expect.poll(async () => (await storedAsset(page))?.selfOwns).toBe("land_only");
 }
 async function sameHousehold(page: Page) {
+  // SR1225-140 — 건물도 이번 계약으로 함께 양도(종전 계산)를 세대 질문 앞에서 답한다.
+  await card(page).getByTestId("land-only-building-sold-together-yes").first().check();
+  await expect.poll(async () => (await storedAsset(page))?.landOnlyBuildingSoldTogether).toBe(true);
   await card(page).getByTestId("building-owner-same-household-yes").first().check();
   await expect.poll(async () => (await storedAsset(page))?.buildingOwnerSameHousehold).toBe(true);
 }

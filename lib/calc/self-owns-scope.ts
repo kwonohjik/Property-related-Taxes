@@ -17,6 +17,7 @@
  */
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { fieldError } from "./transfer-tax-validate-field";
+import { LAND_SPLIT_SALE_RULE } from "@/lib/tax-engine/legal-codes/transfer-one-house";
 
 /** 토지·건물 분리 계산이 가능한 자산 종류 — 엔진 `calcSplitGain`의 propertyType 게이트와 동일. */
 export function isLandBuildingSplitable(assetKind: string | undefined): boolean {
@@ -59,6 +60,37 @@ export function buildingOwnerHouseholdError(
   return asksBuildingOwnerHousehold(asset) && asset.buildingOwnerSameHousehold === undefined
     ? fieldError("buildingOwnerSameHousehold", `${label}: 건물(주택) 소유자가 양도일 현재 본인과 같은 세대인지 선택하세요 (소득세법 시행령 §154①).`)
     : null;
+}
+
+/**
+ * SR1225-140 ⑧ — 「건물도 이번 계약으로 함께 양도됩니까」 미응답 오류(⑫ `landOnlyBuildingSoldIssue`와 같은 술어 · 세대 질문과 같은 범위).
+ * 분리 검증과 매매사례가액 분기가 함께 부른다(세대 질문과 같은 두 자리).
+ */
+export function buildingSoldTogetherError(
+  asset: Pick<AssetForm, "assetKind" | "isMixedUseHouse" | "selfOwns" | "landOnlyBuildingSoldTogether">,
+  label: string,
+): string | null {
+  return asksBuildingOwnerHousehold(asset) && asset.landOnlyBuildingSoldTogether === undefined
+    ? fieldError("landOnlyBuildingSoldTogether", `${label}: 건물도 이번 계약으로 함께 양도되는지 선택하세요 — 건물 소유자가 다른 사람이어도 함께 팔면 「예」입니다 (${LAND_SPLIT_SALE_RULE.MAIN}).`)
+    : null;
+}
+
+/** SR1225-140 — 「아니오」로 답했는가(⑤ 칸 숨김 · ④ 미전송 · ⑧ 면제가 같은 술어). */
+export function landOnlyBuildingNotSoldForm(asset: Pick<AssetForm, "assetKind" | "isMixedUseHouse" | "selfOwns" | "landOnlyBuildingSoldTogether">): boolean {
+  return asksBuildingOwnerHousehold(asset) && asset.landOnlyBuildingSoldTogether === false;
+}
+
+/**
+ * SR1225-140 — 「아니오」면 양도가액 구분(§100③ — 구분양도 · 토지·건물 양도가액 · 양도시 감정평가가액 · §166⑧ 예외) 칸이 화면에 없다.
+ * ④·⑧이 같은 사본을 읽어 숨은 칸의 잔재를 싣지도 요구하지도 않는다(값은 지우지 않는다 — 「예」로 되돌리면 복원).
+ * 양도시 토지·건물 기준시가 칸은 그대로다 — 환산 파트의 분모로 쓰일 수 있다(계획서 D §4.2와 다름 · deviations).
+ */
+export function withUnsoldBuildingSaleSplitCleared<T extends AssetForm>(asset: T): T {
+  if (!landOnlyBuildingNotSoldForm(asset)) return asset;
+  return {
+    ...asset, saleSplitMode: "apportioned", landTransferPrice: "", buildingTransferPrice: "", landAppraisalAtTransfer: "", buildingAppraisalAtTransfer: "",
+    saleSplitExemption: "", saleSplitExemptionNote: "",
+  };
 }
 
 /**

@@ -56,7 +56,7 @@ import { appurtenantLand2xNotice } from "./transfer-reductions/new-housing-appur
 import { meetsOneHouseHoldingResidence } from "./transfer-tax-exemption";
 import { resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
 import { landOnlyRateInput } from "./land-only-owner-household";
-import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
+import { landOnlyBuildingOwnerOtherHousehold, landOnlyNotOneHouseLand } from "./land-only-owner-household";
 import {
   landOnlyMergeDateAppurtenantCardNotice,
   landOnlyOtherHouseholdAppurtenantCardNotice,
@@ -473,7 +473,7 @@ function calculateTransferTaxCore(
   const phrpCard = appurtenantCardPhrpOf(effectiveInput, transferGain);
   const phrpCardResult = phrpCard && runRentalHousingExceptionStep({ ...rheCommon, effectiveInput: phrpCard.stepInput, appurtenantCardPhrp: phrpCard.card });
   if (phrpCardResult) return withUnregisteredNotice(phrpCardResult, nblNoticeInputOf(effectiveInput, phrpCardResult.splitDetail));
-  if (effectiveInput.rentalHousingException?.applyException && !landOnlyBuildingOwnerOtherHousehold(effectiveInput)) {
+  if (effectiveInput.rentalHousingException?.applyException && !landOnlyNotOneHouseLand(effectiveInput)) { // SR1225-140 — 건물을 함께 양도하지 않은 부수토지도 ⑳을 건너뛴다
     // N-01 — ⑳도 §89②를 넘지 못한다. 명부 「장기임대」 행이 있으면 그 행을 뺀 입력으로 다시 판정한다(판정 메뉴 단계 6.55와 같은 입력).
     const article89Clause2Gate = resolveRentalArticle89Clause2Gate({ judgeInput: exemptionJudgeInput, exemptionResult, parsedRates });
     const rheResult = runRentalHousingExceptionStep({

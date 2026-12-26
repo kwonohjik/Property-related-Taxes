@@ -244,6 +244,7 @@ export function buildCompanionEngineInputs(
     landHoldingResidenceMonths: c.landHoldingResidenceMonths,
     selfOwns: c.selfOwns,
     buildingOwnerSameHousehold: c.buildingOwnerSameHousehold,
+    landOnlyBuildingSoldTogether: c.landOnlyBuildingSoldTogether, // SR1225-140
     buildingOwnerHouseholdMerged: c.buildingOwnerHouseholdMerged,
     buildingOwnerHouseholdMergeDate: toOptionalDate(c.buildingOwnerHouseholdMergeDate),
     landAcqMode: c.landAcqMode,

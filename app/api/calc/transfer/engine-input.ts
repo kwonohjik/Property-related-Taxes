@@ -446,6 +446,7 @@ export function buildTransferEngineInput(
     acquisitionArea: data.acquisitionArea,
     selfOwns: data.selfOwns,
     buildingOwnerSameHousehold: data.buildingOwnerSameHousehold,
+    landOnlyBuildingSoldTogether: data.landOnlyBuildingSoldTogether, // SR1225-140
     buildingOwnerHouseholdMerged: data.buildingOwnerHouseholdMerged,
     buildingOwnerHouseholdMergeDate: toOptionalDate(data.buildingOwnerHouseholdMergeDate),
     // 1990.8.30. 이전 취득 토지 기준시가 환산 · 상속 취득가액 의제 · 상속 주택 환산 보조 · 상속 상가 §164⑥ —

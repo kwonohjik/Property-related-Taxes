@@ -20,6 +20,7 @@ import { revokeOneHouseExemption } from "./one-house/revoke-exemption";
 import type { OneHouseJudgment } from "./one-house/types";
 import { calculateHoldingPeriod } from "./tax-utils";
 import type { TransferTaxInput } from "./types/transfer.types";
+import { landOnlyBuildingNotSold, landOnlyNotSoldExcluded, LAND_ONLY_BUILDING_NOT_SOLD_EXPROPRIATION_NOTICE, LAND_ONLY_BUILDING_NOT_SOLD_NOTICE } from "./land-only-building-not-sold";
 
 export const LAND_ONLY_OTHER_HOUSEHOLD_NOTICE =
   "토지만 본인 소유이고 건물(주택) 소유자가 양도일 현재 본인과 다른 세대라, 이 토지에는 1세대1주택 비과세와 " +
@@ -116,7 +117,7 @@ export function landOnlyBuildingOwnerOtherHousehold(
  */
 export function applyLandOnlyHouseholdRule(
   judgment: OneHouseJudgment,
-  input: Pick<TransferTaxInput, "selfOwns" | "buildingOwnerSameHousehold" | "rentalHousingException">,
+  input: Pick<TransferTaxInput, "selfOwns" | "buildingOwnerSameHousehold" | "rentalHousingException"> & Parameters<typeof landOnlyNotSoldExcluded>[0],
 ): { judgment: OneHouseJudgment; notice?: string } {
   if (input.selfOwns !== "land_only") return { judgment };
   const settled = judgment.isExempt || judgment.isPartialExempt;
@@ -124,7 +125,18 @@ export function applyLandOnlyHouseholdRule(
   if (landOnlyBuildingOwnerOtherHousehold(input)) {
     return { judgment: settled ? revokeOneHouseExemption(judgment) : judgment, notice: LAND_ONLY_OTHER_HOUSEHOLD_NOTICE };
   }
+  // SR1225-140 — 건물을 함께 양도하지 않은 부수토지(시행규칙 §72② 본문). 거두는 자리는 다른 세대와 같다 · 수용 예외(후단)는 거두지 않고 그 사실만 알린다.
+  if (landOnlyNotSoldExcluded(input)) return { judgment: settled ? revokeOneHouseExemption(judgment) : judgment, notice: LAND_ONLY_BUILDING_NOT_SOLD_NOTICE };
+  if (settled && landOnlyBuildingNotSold(input)) return { judgment, notice: LAND_ONLY_BUILDING_NOT_SOLD_EXPROPRIATION_NOTICE };
   return { judgment };
+}
+
+/**
+ * 이 세대의 1세대1주택에 부수되는 토지로 보지 않는 토지만 양도인가 — 건물 소유자가 다른 세대(V-3′)이거나 건물을 함께 양도하지 않았다(SR1225-140 · 수용 예외 제외).
+ * 표2 자산 축(`isLthdTable2SubjectAsset`)과 §155⑳ 특례 건너뛰기(`transfer-tax.ts`)가 쓴다. 다주택 중과 · 세율 기산 · 장기거주 축은 다른 세대만 본다(`landOnlyBuildingOwnerOtherHousehold`).
+ */
+export function landOnlyNotOneHouseLand(input: Pick<TransferTaxInput, "buildingOwnerSameHousehold"> & Parameters<typeof landOnlyNotSoldExcluded>[0]): boolean {
+  return landOnlyBuildingOwnerOtherHousehold(input) || landOnlyNotSoldExcluded(input);
 }
 
 /**
