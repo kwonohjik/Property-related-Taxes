@@ -41,7 +41,9 @@ export function usageConversionHousingCardFacts(
 /**
  * SR1225-136(사용자 결정 14) — 바꾼 부분 카드의 다주택 중과. 단건 겸용이 바꾼 부분을 §154① 요건 미충족으로 다시 판정해(`usageChangeSurcharge`)
  * 중과를 걸었으면 카드도 명부로 판정한다(같은 명부 · 15호 등 의제 배제 없음 · 같은 결론). 걸지 않았으면(한시 유예 · 15호 밖 배제 등) 카드도 닫는다 —
- * 카드 명부 판정이 단건이 본 사실(지역 · 감면 등) 일부를 갖지 않아도 단건 결론과 갈리지 않게 한다.
+ * 카드 명부 판정이 단건이 본 사실 일부를 갖지 않아도 단건 결론과 갈리지 않게 한다. 실제로 갈리는 시료: 조특법 §98의2 미분양주택 — 단건은 감면 주택이라
+ * 중과에서 빼는데(`reductionExclusion`), «바꾼 부분» 카드는 결정 15로 §98의2를 싣지 않아 다시 판정하면 중과가 걸린다(D2-R4 anchor).
+ * §155⑧ 수도권 밖 부득이 주택을 가진 세대도 이 분기 없이는 갈린다(D2-R1 anchor). 반대 방향(단건이 중과)은 2주택 · 3주택(§155① + §155②) 시료로 잰다.
  */
 export const usageChangeCardSurcharge = (r: Pick<MixedUseGainBreakdown, "usageChangeSurcharge">): Partial<TransferTaxItemInput> =>
   r.usageChangeSurcharge?.applied ? {} : { forceNoMultiHouseSurcharge: true };

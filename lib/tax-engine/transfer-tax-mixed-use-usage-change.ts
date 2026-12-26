@@ -146,10 +146,12 @@ export function mixedConversionLthdNotice(change: MixedUsageChange | undefined, 
  * SR1225-136(사용자 결정 15) — 조특법 §97의3 · §97의4 · §98의2 장특 특례는 당초 주택분에만 적용하고, 비과세에서 뗀 바꾼 부분(취득 때 상가였던 면적)은
  * 취득일부터 표1을 적용했다(`assembleMixedHousingPart`). 바꾼 부분에 이 특례를 적용할 수 있는지 정한 해석례가 없다 → 확인 필요.
  * `articles`는 실제로 당초 주택분 공제를 다시 쓴 조문(「조특법 §97의3」 등)이다. 단건과 함께 양도가 같은 문장을 쓴다.
+ * 바꾼 부분이 다주택 중과로 장특 배제면(결정 14 · `surchargeExcluded`) 표1 대신 배제라고 적는다(D2-R5).
  */
-export function mixedUsageChangeLthdSpecialNotice(articles: string[]): string {
+export function mixedUsageChangeLthdSpecialNotice(articles: string[], surchargeExcluded = false): string {
+  const changedPart = surchargeExcluded ? "다주택 중과로 장기보유특별공제를 배제했습니다" : "취득일부터 표1을 적용했습니다";
   return (
     `${articles.map((a) => `${a}①`).join(" · ")} 장기보유특별공제 특례는 상가에서 주택으로 바꾼 부분(취득 때 상가였던 면적)에 적용하지 않고 ` +
-    "그 부분은 취득일부터 표1을 적용했습니다(특례는 당초 주택분에만) — 바꾼 부분에 이 특례를 적용할 수 있는지 정한 해석례를 찾지 못해 확인 필요"
+    `그 부분은 ${changedPart}(특례는 당초 주택분에만) — 바꾼 부분에 이 특례를 적용할 수 있는지 정한 해석례를 찾지 못해 확인 필요`
   );
 }

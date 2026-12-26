@@ -9,7 +9,7 @@ import { pickArticle89Clause2Facts } from "@/lib/tax-engine/transfer-tax-89-2-co
 import { buildMixedUseAssetInput } from "./mixed-use-asset-input";
 import { sameHouseholdInheritanceOf } from "./mixed-use-asset-input";
 import type { MixedUseZodPayload } from "./mixed-use-asset-input";
-import type { MixedUseCompanionContext } from "./bundled-companion-types";
+import type { MixedHouseholdFacts, MixedUseCompanionContext } from "./bundled-companion-types";
 import { buildMixedUsePartCards } from "./mixed-use-part-cards";
 
 /**
@@ -52,6 +52,8 @@ export function buildMixedUseCompanionItems(
      * 상가 카드의 주택 취급(§154③ 본문)이 이 판정을 본다. 근거 문장은 서브엔진 `warnings`가 버려지므로 `onNotices`로 돌려준다.
      */
     rentalResidence?: { input: TransferTaxInput; onNotices: (notices: string[]) => void };
+    /** 빌드 뒤 route가 카드에 덮어쓸 세대 사실(`CompanionBuildContext.mixedHouseholdFacts`) — 주 자산 · 덮어쓰지 않는 컴패니언은 undefined. */
+    householdFacts?: MixedHouseholdFacts;
   },
 ): TransferTaxItemInput[] {
   /**
@@ -63,6 +65,14 @@ export function buildMixedUseCompanionItems(
     throw new Error("겸용주택 컴패니언에 서브엔진 컨텍스트가 없습니다");
   }
   const g = ctx.mixedUseCtx.globals;
+  /**
+   * SR1225-136(D2-R1) — 파트 카드가 비과세를 판정할 세대 사실. route는 빌드 뒤 값이 있는 키만 카드에 덮으므로(`asHouseholdFactsCompanionHouse` ·
+   * `asReverseUnitHouse`) 같은 규칙으로 고른다. 카드가 명부를 가지면 카드는 §155② · §155⑥1호·⑦·⑧을 판정한다 — 서브엔진도 같은 사실로 판정해야
+   * 바꾼 부분을 비과세에서 떼는 판정(`usageChangeCarve`)과 §154③ 본문(상가 카드의 주택 취급)이 카드 판정과 갈리지 않는다.
+   * 명부가 없는 카드는 두 판정을 하지 않는다 → 서브엔진도 하지 않는다(종전 동작).
+   */
+  const fact = <K extends keyof MixedHouseholdFacts>(k: K): MixedHouseholdFacts[K] => asset.householdFacts?.[k] ?? companionEngine[k];
+  const cardHasRoster = fact("houses") !== undefined;
   const mixedAsset = buildMixedUseAssetInput({
     mixedUse,
     transferDate: ctx.transferDate,
@@ -103,24 +113,29 @@ export function buildMixedUseCompanionItems(
     // §154⑧3호 동일세대 상속 보유 통산 — 위 증여 세대 사실과 같은 이유로 이 item에서 고른다(파트 카드 단건 판정이 같은 item의 `decedent*`를 읽는다).
     sameHouseholdInheritance: sameHouseholdInheritanceOf(companionEngine),
     householdHousingCount: ctx.primaryEngineInput.householdHousingCount,
-    /**
-     * §155②③ 상속주택 제외(E-14d)는 **싣지 않는다** — 파트 카드의 비과세는 aggregate item이 재판정하는데
-     * 컴패니언 item은 명부(`houses`)를 싣지 않아 §155②를 볼 수 없다. 서브엔진만 제외하면 §154③ 본문
-     * (상가 카드의 주택 취급)이 카드 판정과 갈린다 ⇒ 종전 동작 유지(확인 필요 — 컴패니언 × §155② 별건).
-     */
-    inheritedHouseExclusion: undefined,
+    // §155②③ 상속주택 제외(E-14d) — 카드가 명부를 가질 때만 카드와 같은 사실로 싣는다(위 `cardHasRoster`).
+    inheritedHouseExclusion: cardHasRoster
+      ? {
+          generalHouseGiftedFromDecedentWithin2yr: fact("generalHouseGiftedFromDecedentWithin2yr"),
+          generalHouseGiftDate: fact("generalHouseGiftDate"),
+          generalHouseRightAtInheritance: fact("generalHouseRightAtInheritance"),
+        }
+      : undefined,
     /**
      * §89② 세대 사실(E-7) — **이 컴패니언 item에서** 고른다. 파트 카드의 비과세는 카드마다 도는 단건 엔진이 같은 item으로
      * §89②를 판정하므로, 서브엔진(§154③ 본문 — 상가 카드의 주택 취급)도 같은 입력으로 판정해야 둘이 갈리지 않는다.
      */
     article89Clause2Facts: pickArticle89Clause2Facts(companionEngine),
     specialHouseExclusions: g.specialHouseExclusions,
-    /**
-     * §155⑥1호·⑦·⑧ 특례 주택 선언(S08-3)은 **싣지 않는다** — 파트 카드의 비과세는 카드마다 도는 단건 엔진이 재판정하는데
-     * 컴패니언 item은 이 선언을 싣지 않으므로, 서브엔진만 의제하면 §154③ 본문(상가 카드의 주택 취급)이 카드 판정과 갈린다
-     * ⇒ 종전 동작 유지(`inheritedHouseExclusion`과 같은 이유 · 확인 필요 — 컴패니언 겸용 × §155⑥⑦⑧ 별건).
-     */
-    article155SpecialHouses: undefined,
+    // §155⑥1호·⑦·⑧ 특례 주택 선언(S08-3) — 위 상속주택 제외와 같은 규칙(카드가 명부를 가질 때만 · 카드와 같은 사실).
+    article155SpecialHouses: cardHasRoster
+      ? {
+          ruralHouse: fact("ruralHouse"),
+          culturalHeritageHouse: fact("culturalHeritageHouse"),
+          culturalHeritageHouseId: fact("culturalHeritageHouseId"),
+          unavoidableOutsideCapitalHouse: fact("unavoidableOutsideCapitalHouse"),
+        }
+      : undefined,
     rentalResidenceInput: asset.rentalResidence?.input,
     isOneHousehold: companionEngine.isOneHousehold ?? false,
     isRegulatedArea: ctx.primaryEngineInput.isRegulatedArea,

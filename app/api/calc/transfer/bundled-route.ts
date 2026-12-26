@@ -418,6 +418,9 @@ export function calculateBundledTransfer(
       onMixedBgDetail,
       onMixedNblNotices: (n) => mixedRentalNotices.push(...n), // NBL2611-C5
       onMixedSellingStd,
+      // D2-R1 — 아래 두 덮어쓰기가 카드에 실을 세대 사실을 겸용 서브엔진도 본다(§155② · §155⑥⑦⑧)
+      mixedHouseholdFacts:
+        (reverseUnit && c.assetId === reverseUnit.houseAssetId) || (!reverseUnit && data.householdFactsCompanionAssetId === c.assetId) ? engineInput : undefined,
     });
     if (reverseUnit && c.assetId === reverseUnit.houseAssetId) return built.map((it) => asReverseUnitHouse(it, reverseUnit, engineInput));
     // NH-14 후속 — 첫 자산이 주택이 아닌데 이 주택이 세대·주택 현황의 기준 자산이면(④가 id를 싣는다) 본문 최상위 세대 사실은 이 주택의 것이다.

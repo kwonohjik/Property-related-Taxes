@@ -118,9 +118,10 @@ export function assembleMixedHousingPart(args: {
     ...(unsold982.housingPart !== rental97.housingPart ? [TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2] : []),
   ];
   const housingPart = specialArticles.length === 0 ? general : original === general ? unsold982.housingPart : withUsageChangePartBack(unsold982.housingPart, general);
-  // 고지 — 특례가 당초 주택분을 다시 썼을 때, 또는 당초 주택분 과세분이 없어(12억 이하 비과세) 고른 특례가 바꾼 부분에만 닿았을 때(장특 배제 중과는 제외)
+  // 고지 — 특례가 당초 주택분을 다시 썼을 때, 또는 당초 주택분 과세분이 없어(12억 이하 비과세) 고른 특례가 바꾼 부분에만 닿았을 때.
+  //   바꾼 부분이 다주택 중과로 장특 배제여도 고른 특례가 그 부분에 붙지 않았다는 사실은 알린다(D2-R5 — 문구만 «배제»로).
   const noticeArticles =
-    original === general || general.usageChangePart?.surchargeLthdExcluded
+    original === general
       ? []
       : specialArticles.length > 0
         ? specialArticles
@@ -130,7 +131,7 @@ export function assembleMixedHousingPart(args: {
   const lthdSpecialNotices = [
     ...(rental97.notice ? [rental97.notice] : []),
     ...unsold982.notices,
-    ...(noticeArticles.length > 0 ? [mixedUsageChangeLthdSpecialNotice(noticeArticles)] : []),
+    ...(noticeArticles.length > 0 ? [mixedUsageChangeLthdSpecialNotice(noticeArticles, general.usageChangePart?.surchargeLthdExcluded === true)] : []),
   ];
   warnings.push(...lthdSpecialNotices);
 

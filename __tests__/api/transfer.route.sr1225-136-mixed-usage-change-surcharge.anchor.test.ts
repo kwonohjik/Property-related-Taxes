@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
 
 import { loadFallbackTransferRates, preloadTaxRates } from "@/lib/db/tax-rates";
+import { getReductionDefault } from "@/components/calc/transfer/UnifiedReductionPanel-defaults";
 import { LAND, MIX, count, mkForm, other, run, type J } from "./_helpers/sr1225-mixed-forms";
 
 beforeEach(() => {
@@ -81,6 +82,79 @@ describe("SR1225-136 결정 14 — 바꾼 부분은 15호에서 빼지 않는다
     const r = await run(inherited());
     expect(r.tax).toBe(118_607_175);
     expect(r.warnings.find((w) => w.includes(NOTICE))).toContain("§155②");
+  });
+
+  /**
+   * D2-R1 — 묶음 경로의 겸용 서브엔진이 카드와 같은 세대 사실(§155② · §155⑥1호·⑦·⑧)로 판정해야 바꾼 부분을 비과세에서 뗀다.
+   * 종전(83284eb97 이후 D2 커밋까지)에는 서브엔진에 그 사실이 없어 바꾼 부분이 카드에서 통째로 비과세됐다(함께 양도 · 토지 주 자산 · 지분 모두 9,468,301~2).
+   */
+  const landFirst = (f: ReturnType<typeof mkForm>) => {
+    const b = withLand(f);
+    return { ...b, assets: [b.assets[1], b.assets[0]] } as ReturnType<typeof mkForm>;
+  };
+  const inh = (d: string) =>
+    other("n1", { isInherited: true, inheritedDate: d, acquisitionDate: d, decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true });
+  const nonCapital = { region: "non_capital", regionCode: "2614010100", acquisitionDate: "2018-01-01" };
+  it.each<[string, J[], number, number | undefined]>([
+    ["§155② 상속주택(2020 상속)", [inh("2020-05-01")], 118_607_175, 118_607_176],
+    ["§155② + §155① 3주택(+30%p)", [inh("2020-05-01"), other("n2", { acquisitionDate: "2025-02-01" })], 140_758_705, 140_758_706],
+    ["§155② 상속 5년 이내 — 중과 주택 수에서 빠져 중과 없음", [inh("2023-05-01")], 68_867_097, 68_867_098],
+    ["§155⑦ 이농주택", [other("hr", { ...nonCapital, officialPrice: "100000000", isApartment: false, oneHouseRuralHouse: true, ruralHouseKind: "farm_exit", ruralOwnerResidenceYears: "6", ruralOutsideCapitalEupMyeon: true, ruralReturnedToFarmExitHouse: false })], 118_607_175, undefined],
+    ["§155⑥1호 국가유산주택", [other("hh", { ...nonCapital, officialPrice: "400000000", isApartment: false, oneHouseCulturalHeritage: true })], 68_867_097, undefined],
+    ["§155⑧ 수도권 밖 부득이 주택", [other("hu", { ...nonCapital, officialPrice: "400000000", isApartment: true, oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalResolvedDate: "2025-06-01" })], 68_867_097, 68_867_098],
+  ])("D2-R1 %s — 단건 = 함께 양도 = 토지 주 자산 묶음 = 지분", async (_l, houses, tax, shareTax) => {
+    const form = mkForm({ assets: [C2H("2026-01-10")], houses });
+    expect((await run(form)).tax).toBe(tax);
+    expect((await run(withLand(form))).tax).toBe(tax);
+    expect((await run(landFirst(form))).tax).toBe(tax);
+    // §155⑥1호 · ⑦은 축 B 둘째 지분 카드가 그 선언을 받지 않아(`SHARE_HOUSE_FACT_KEYS`) 용도변경과 무관하게 갈린다 — 별건(확인 필요)
+    if (shareTax !== undefined) expect((await run(split6040(form))).tax).toBe(shareTax);
+  });
+
+  /**
+   * D2-R5 — 바꾼 부분이 다주택 중과로 장특 배제여도, 고른 조특법 §97의3 특례가 그 부분에 붙지 않았다는 결정 15 고지를 낸다(문구는 «배제»).
+   * 종전: 장특 배제 중과면 고지 0건. 당초 주택분 특례 공제(20억 21,770,878)는 그대로다.
+   */
+  const F973 = {
+    ...getReductionDefault("rental_97_3"), registrationDate: "2014-04-01", rentalStartDate: "2014-04-01", isTaxRegistered: true, taxRegistrationDate: "2014-04-01",
+    rentIncreaseViolationMode: "none", hasVacancyOverGrace: false, isNationalHousingScale: true, region: "capital", officialPriceAtStart: "350000000",
+    isPrivateConstructionRental: true, rentalContinuesToTransfer: true, stdPriceAtAcquisition: "300000000", stdPriceAtTransfer: "600000000",
+  };
+  const SPECIAL = "조특법 §97의3① 장기보유특별공제 특례는 상가에서 주택으로 바꾼 부분(취득 때 상가였던 면적)에 적용하지 않고 그 부분은 다주택 중과로 장기보유특별공제를 배제했습니다";
+  it.each<[string, number, number]>([
+    ["2000000000", 252_279_552, 21_770_878],
+    ["1100000000", 118_607_175, 0],
+  ])("D2-R5 §155① + §97의3 %s — 특례 미적용 고지(배제 문구) · 단건 = 함께 양도", async (price, tax, lthd) => {
+    const form = temp2("2026-01-10", undefined, { actualSalePrice: price, reductions: [F973] });
+    const single = await run(form);
+    expect(single.tax).toBe(tax);
+    expect(single.result.housingPart.longTermDeductionAmount).toBe(lthd);
+    expect(single.result.housingPart.usageChangePart).toMatchObject({ landDeduction: 0, buildingDeduction: 0, surchargeLthdExcluded: true });
+    expect(count(single.warnings, SPECIAL)).toBe(1);
+    expect(count(single.warnings, "취득일부터 표1을 적용했습니다(특례는 당초 주택분에만)")).toBe(0);
+    const bundled = await run(withLand(form));
+    expect(bundled.tax).toBe(tax);
+    expect(count(bundled.warnings, SPECIAL)).toBe(1);
+  });
+
+  /**
+   * D2-R4 — 단건이 바꾼 부분에 중과를 걸지 않았는데 카드 명부 판정만으로는 걸리는 시료: 조특법 §98의2 미분양주택(2009 계약 · 2010 취득).
+   * 단건은 감면 주택이라 중과에서 뺀다(`reductionExclusion`). «바꾼 부분» 카드는 결정 15로 §98의2를 싣지 않아 카드가 다시 판정하면 중과가 걸린다 —
+   * `usageChangeCardSurcharge`의 `forceNoMultiHouseSurcharge`가 닫는다. 그 분기를 `{}`로 바꾸면 함께 양도 193,037,591 · 87,318,754(실측).
+   */
+  const R982 = { type: "unsold_98_2", isResident982: true, contractDate982: "2009-06-01", isNonCapitalUnsold982: true, isFirstOrFcfsContract982: true, occupiedAtContract982: "no" };
+  it.each<[string, number]>([
+    ["2000000000", 142_825_831],
+    ["1100000000", 61_781_010],
+  ])("D2-R4 §155① + §98의2 %s — 단건이 바꾼 부분 중과 없음 → 카드도 닫는다(단건 = 함께 양도)", async (price, tax) => {
+    const form = temp2("2026-01-10", undefined, { actualSalePrice: price, acquisitionDate: "2010-01-01", reductions: [R982] });
+    const single = await run(form);
+    expect(single.tax).toBe(tax);
+    expect(single.result.usageChangeSurcharge?.applied).toBe(false);
+    expect(single.result.housingPart.usageChangePart).toMatchObject({ landRate: 0.3, buildingRate: 0.3 });
+    const bundled = await run(withLand(form));
+    expect(bundled.tax).toBe(tax);
+    expect(bundled.cards.filter((c: J) => c.propertyId.includes("-chg#"))).toHaveLength(2);
   });
 
   it.each<[string, () => ReturnType<typeof mkForm>, number, number]>([

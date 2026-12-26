@@ -223,7 +223,25 @@ export interface CompanionBuildContext {
   onMixedNblNotices?: (notices: string[]) => void;
   /** SR1225-22 — 겸용 컴패니언이 중과 판정에 쓴 양도 주택 기준시가(자산 id 키). route가 카드 명부 양도 행에 싣는다. */
   onMixedSellingStd?: (assetId: string, price: number) => void;
+  /**
+   * SR1225-136(D2-R1) — 빌드 뒤 route가 이 자산 카드에 덮어쓸 세대 단위 1주택 사실(G1 짝 주택 · NH-14 세대 기준 함께 양도 주택 — 주 자산 `engineInput`).
+   * 겸용 서브엔진이 카드와 같은 사실로 §155② · §155⑥1호·⑦·⑧을 판정하게 넘긴다(`buildMixedUseCompanionItems`). 덮어쓰지 않는 자산은 undefined.
+   */
+  mixedHouseholdFacts?: MixedHouseholdFacts;
 }
+
+/** 겸용 서브엔진이 §155② · §155⑥1호·⑦·⑧ 판정에 읽는 세대 사실 — 카드(`TransferTaxItemInput`)와 같은 키(D2-R1). */
+export type MixedHouseholdFacts = Pick<
+  TransferTaxItemInput,
+  | "houses"
+  | "generalHouseGiftedFromDecedentWithin2yr"
+  | "generalHouseGiftDate"
+  | "generalHouseRightAtInheritance"
+  | "ruralHouse"
+  | "culturalHeritageHouse"
+  | "culturalHeritageHouseId"
+  | "unavoidableOutsideCapitalHouse"
+>;
 
 /**
  * 겸용 컴패니언이 서브엔진을 돌리는 데 필요한 것.
