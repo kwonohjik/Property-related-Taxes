@@ -31,8 +31,10 @@ const go = async (houses: J[], td = TD, top: J = {}, asset: J = {}) => {
 
 describe("SR1225-01 도시형 생활주택인 아파트", () => {
   const urban: J = { isApartment: true, isUrbanLifeHousingApartment: true };
-  it.each([["2021-11-01"], ["2021-03-16"]])("C1-01a·b 다른 2채 마목 도시형 · 신청 %s → 배제", async (d) => {
-    expect(tax(await go(two((id) => rental(id, "E", d, urban))))).toBe(EX);
+  it.each([["2021-11-01"], ["2021-03-16"]])("C1-01a·b 다른 2채 마목 도시형 · 신청 %s → 배제 + 확인 필요", async (d) => {
+    const o = await go(two((id) => rental(id, "E", d, urban)));
+    expect(tax(o)).toBe(EX);
+    expect(hasWarning(o, /주택 h1: 도시형 생활주택인 아파트라 아파트 제외 규정을 적용하지 않았습니다/)).toBe(true);
   });
   it.each([["2021-03-15"], ["2020-07-20"]])("C1-01c 짝: 신청 %s → 3주택 중과", async (d) => {
     expect(tax(await go(two((id) => rental(id, "E", d, urban))))).toBe(M3);
@@ -140,5 +142,15 @@ describe("SR1225-21 2020.10.7. 전 양도 · SR1225-64 라목", () => {
   });
   it("C1-64 짝: 라목 아파트 신청 2020-07-10 → 배제", async () => {
     expect(tax(await go(two((id) => rental(id, "D", "2020-07-10", D))))).toBe(EX);
+  });
+  it("C1-64 라목 도시형 아파트 신청 2021-06-01 → 배제 + 도시형 확인 필요(SR1225-01)", async () => {
+    const o = await go(two((id) => rental(id, "D", "2021-06-01", { ...D, isUrbanLifeHousingApartment: true })));
+    expect(tax(o)).toBe(EX);
+    expect(hasWarning(o, /주택 h1: 도시형 생활주택인 아파트라 아파트 제외 규정을 적용하지 않았습니다/)).toBe(true);
+  });
+  it("C1-64 짝: 라목 도시형 아닌 아파트 신청 2021-06-01 → 3주택 중과 · 도시형 고지 없음", async () => {
+    const o = await go(two((id) => rental(id, "D", "2021-06-01", D)));
+    expect(tax(o)).toBe(M3);
+    expect(hasWarning(o, /도시형 생활주택인 아파트라/)).toBe(false);
   });
 });

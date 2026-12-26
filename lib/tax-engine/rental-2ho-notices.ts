@@ -39,7 +39,7 @@ function noticeIfDecides(
 }
 
 /**
- * SR1225-01 — 도시형 생활주택인 아파트를 아파트 제외 규정(아·자목 아파트 제외 · 마목 2) 2020.7.11. 이후 신청 아파트)에서 뺀 것이
+ * SR1225-01 — 도시형 생활주택인 아파트를 아파트 제외 규정(아·자목 아파트 제외 · 마목 2) · 라목 6) 2020.7.11. 이후 신청 아파트)에서 뺀 것이
  * 결론을 가를 때. 민간임대주택에 관한 특별법 §2 5호·6호의2 괄호(2021.3.16. 시행)를 따랐고, 다주택 중과에 직접 적용한 해석은 확인하지 못했다.
  */
 function urbanLifeApartmentNotices(input: MultiHouseSurchargeInput, result: MultiHouseSurchargeResult, recompute: Recompute): string[] {
@@ -47,7 +47,7 @@ function urbanLifeApartmentNotices(input: MultiHouseSurchargeInput, result: Mult
     if (!h.isLongTermRental || !h.isApartment || h.isUrbanLifeHousingApartment !== true) return false;
     if (h.rentalType === "H" || h.rentalType === "I") return true;
     const app = h.rentalRegistrationDate?.getTime();
-    return (h.rentalType === "E" || h.rentalType === "C") && app != null && app >= RA_CUT.Y2021_03_16;
+    return (h.rentalType === "E" || h.rentalType === "D") && app != null && app >= RA_CUT.Y2021_03_16;
   };
   return noticeIfDecides(
     input, result, recompute, input.houses.filter(applied),
