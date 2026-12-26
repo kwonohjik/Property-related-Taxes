@@ -90,6 +90,7 @@ const FIELD_LABEL: Record<string, string> = {
   houseFirstDisclosureDate: "개별주택가격 최초 공시일",
   selfOwns: "본인 소유 부분",
   buildingOwnerSameHousehold: "건물(주택) 소유자와 같은 세대 여부",
+  landOnlyBuildingSoldTogether: "건물도 함께 양도하는지 여부",
   buildingOwnerHouseholdMerged: "건물(주택) 소유자와 세대 합가 여부",
   buildingOwnerHouseholdMergeDate: "세대 합가일",
   landSplitMode: "토지/건물 분리 방식", // @deprecated — saleSplitMode로 대체, 하위호환 라벨만 유지

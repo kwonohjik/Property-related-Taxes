@@ -23,6 +23,8 @@ import { appurtenantLandLthdNoticeText } from "./appurtenant-land-lthd-rate";
 import { pushLongTermHoldingSteps } from "./transfer-tax-lthd-steps";
 import { cardRateResidenceYears } from "./lthd-card-residence";
 import type { LthdExclusionReason } from "./legal-codes/transfer";
+import { isLthdExclusionClause4Era } from "./legal-codes/transfer-lthd-exclusion";
+import { TRANSFER_AMENDMENT_2027 } from "./legal-codes/transfer-amendment-2027";
 import type { CalculationStep, TransferTaxInput } from "./types/transfer.types";
 import type { NblPartLthdDetail, UsageConversionDetail } from "./types/transfer-result.types";
 import type { FbLthdSliceDetail } from "./types/fb-lthd.types";
@@ -242,6 +244,9 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
     );
   }
   if (a.appurtenantLthdNotice && !lthd982Applied) a.warnings.push(appurtenantLandLthdNoticeText(a.appurtenantLthdNotice));
+  // SR1225-27(Q-13 (a)) — 중과 배제(주택분)와 함께 배율 초과 토지분에는 표1을 적용한 사실 + 정면 해석 없음.
+  const excessUnderSurcharge = a.lthdExclusionReason === "multi_house_surcharge" ? a.splitDetail?.nonBusinessLandPart : undefined;
+  if (excessUnderSurcharge && (excessUnderSurcharge.longTermDeduction ?? 0) > 0) a.warnings.push(surchargeExcessLandLthdNotice(excessUnderSurcharge.longTermDeduction!, exemptionJudgeInput.transferDate));
   // 4289 — 건물 증여 전 동일세대 거주 개월을 토지 파트 표2 거주기간 공제율에 더했다(§98의2 특칙이 공제액을 덮어쓴 경우는 제외 — 토지 파트 공제율이 쓰이지 않는다).
   //   토지에만 특칙을 적용한 1세대1주택은 그 개월이 표2 대상 판정(건물분)에 여전히 쓰일 수 있다 — echo `eligibility`가 가른다.
   const landPriorNotice = lthd982Applied && lthd982Echo?.outcome !== "land_table2_holding" ? undefined : landPartPriorResidenceNotice(exemptionJudgeInput, a.splitDetail);
@@ -267,4 +272,22 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
     a.warnings.push(spouseResidenceBlankTextOf(exemptionJudgeInput));
 
   return { longTermHoldingDeduction, longTermHoldingRate, lthd982Echo, rental97LthdDetail };
+}
+
+/**
+ * SR1225-27 — 다주택 중과 주택의 배율 초과 토지분 공제 고지(Q-13 (a)). 배제 근거는 장특 step 산식(`lthdExclusionLabel`)과 같은 양도일 분기다 —
+ * 2028.1.1. 이후 양도는 근거가 개정 §95④2호로 옮겨 가고, 같은 항이 비사업용 토지의 공제도 배제한다(계산 미반영 — 종전 표1로 계산).
+ */
+export function surchargeExcessLandLthdNotice(deduction: number, transferDate?: Date | string): string {
+  const clause4 = isLthdExclusionClause4Era(transferDate);
+  return (
+    (clause4
+      ? `다주택 중과 대상 주택이라 주택과 배율 이내 부수토지에는 장기거주 소득공제를 적용하지 않았습니다(${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE} — §104⑦ 각 호 자산). `
+      : "다주택 중과 대상 주택이라 주택과 배율 이내 부수토지에는 장기보유특별공제를 적용하지 않았습니다(소득세법 §95② 괄호 — §104⑦ 각 호 자산). ") +
+    `배율 초과 토지분은 비사업용 토지(§104의3①5호)로 보아 비사업용 토지 세율(§104①8호)과 장기보유특별공제 표1을 적용했습니다(공제 ${deduction.toLocaleString("ko-KR")}원). ` +
+    (clause4
+      ? `2028.1.1. 이후 양도하는 비사업용 토지는 개정 규정(${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION} — 비사업용 토지)이 공제를 배제하지만 이 계산에는 반영하지 않아 종전 표1로 계산했으므로 확인 필요합니다. `
+      : "") +
+    "중과 주택의 배율 초과 토지분을 정면으로 다룬 해석은 확인하지 못해 확인 필요합니다."
+  );
 }

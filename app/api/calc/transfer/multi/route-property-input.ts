@@ -106,6 +106,7 @@ export function toMultiEngineItem(
     // 토지·건물 분리(소령 §166⑥) — 날짜 4개는 JSON 경유 string이라 Date 변환 필수
     selfOwns: p.selfOwns,
     buildingOwnerSameHousehold: p.buildingOwnerSameHousehold,
+    landOnlyBuildingSoldTogether: p.landOnlyBuildingSoldTogether, // SR1225-140
     buildingOwnerHouseholdMerged: p.buildingOwnerHouseholdMerged,
     buildingOwnerHouseholdMergeDate: toOptionalDate(p.buildingOwnerHouseholdMergeDate),
     landAcquisitionDate: toOptionalDate(p.landAcquisitionDate),

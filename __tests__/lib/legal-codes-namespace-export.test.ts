@@ -69,6 +69,8 @@ const MODULES: ReadonlyArray<{
       "SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW", "isWithinSurchargeSuspensionWindow",
       // MHS2612-MS-11 — §155④3호(요양급여 갈래) 2019.2.12. 이후 양도분 적용 시작일(transfer-one-house.ts)
       "PARENTAL_CARE_BENEFIT_155_4_3_TRANSFER_START",
+      // SR1225-140 — 시행규칙 §72② 본문 · 후단 기한 개정 부칙(transfer-one-house.ts)
+      "LAND_SPLIT_SALE_RULE",
       // P0(2026-09-20) — 라벨이 조문 번호를 리터럴로 다시 적지 않게 상수에서 파생시킨다.
       "shortArticle",
       // transfer-nbl.ts (재수출)

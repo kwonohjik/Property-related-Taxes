@@ -240,7 +240,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
   steps.push({
     label: "장기보유특별공제",
     formula: lthdExcluded
-      ? `0 — ${lthdExclusionLabel(lthdExclusionReason!, transferDate)}`
+      ? `0 — ${lthdExclusionLabel(lthdExclusionReason!, transferDate)}` + excessLandUnderExclusionText(splitDetail)
       : nblPartLthd
       ? nblPartLthd.formula
       : splitFormula
@@ -399,4 +399,12 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
       });
     }
   }
+}
+
+/** SR1225-27 — 중과 배제 아래에서도 배율 초과 토지분(비사업용 토지)에 적용한 표1 공제를 산식에 함께 적는다(합계 공제액과 문구가 맞게). */
+function excessLandUnderExclusionText(splitDetail: SplitGainResult | undefined): string {
+  const nb = splitDetail?.nonBusinessLandPart;
+  if (!nb || !(nb.longTermDeduction && nb.longTermDeduction > 0)) return "";
+  const gain = nb.taxableGainAfterProration ?? nb.gain;
+  return ` (주택분) + 배율 초과 토지분 ${gain.toLocaleString("ko-KR")} × ${pctOf(nb.longTermRate ?? 0)}% = ${nb.longTermDeduction.toLocaleString("ko-KR")} (표1 — 비사업용 토지)`;
 }

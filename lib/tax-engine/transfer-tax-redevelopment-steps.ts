@@ -581,7 +581,7 @@ export function runRedevelopmentGainSteps(
     resolveLthdTable2Era(input.transferDate) === "unsupported"
       ? LTHD_TABLE2_UNSUPPORTED_NOTICE
       : undefined;
-  return { allocated, isHighValue, lthdExclusionReason, redevAfterRight, rental97Special, settlementWarning, oneRightThresholdNotice, oneRightRequirementNotices, oneRightSharedNotice, surchargeFallbackNotice, surchargeCrisisOriginNotice, rateSurchargeStatutoryExcluded: surchargeApplication.rateSurchargeStatutoryExcluded, lthdTable2UnsupportedNotice };
+  return { allocated, isHighValue, lthdExclusionReason, redevAfterRight, rental97Special, settlementWarning, oneRightThresholdNotice, oneRightRequirementNotices, oneRightSharedNotice, surchargeFallbackNotice, surchargeCrisisOriginNotice, rateSurchargeStatutoryExcluded: surchargeApplication.rateSurchargeStatutoryExcluded, lthdTable2UnsupportedNotice, surchargeApplication };
 }
 
 /**

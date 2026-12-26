@@ -234,7 +234,7 @@ export function calculateRedevelopmentTax(
    * `transfer-tax-redevelopment-steps.ts`로 분리했다(800줄 정책 — 이 함수가 828줄이었다).
    * 입력 3개·출력 5개로 이음매가 좁아 **구조분해로 받으면 하류 참조가 바뀌지 않는다**.
    */
-  const { allocated, isHighValue, lthdExclusionReason, redevAfterRight, rental97Special, settlementWarning, oneRightThresholdNotice, oneRightRequirementNotices, oneRightSharedNotice, surchargeFallbackNotice, surchargeCrisisOriginNotice, rateSurchargeStatutoryExcluded, lthdTable2UnsupportedNotice } =
+  const { allocated, isHighValue, lthdExclusionReason, redevAfterRight, rental97Special, settlementWarning, oneRightThresholdNotice, oneRightRequirementNotices, oneRightSharedNotice, surchargeFallbackNotice, surchargeCrisisOriginNotice, rateSurchargeStatutoryExcluded, lthdTable2UnsupportedNotice, surchargeApplication } =
     runRedevelopmentGainSteps(input, parsedRates, steps, isOneHouseSingle, isOneHouseForTable2, lthdSpecialNotice, multiHouseSurchargeResult, opts?.exemptionResult, opts?.burdenedGift);
 
   // ─ Step B: 양도차익·LTHD steps emit (인가전 / 인가후 기존 / 청산금 3분할) ─
@@ -579,6 +579,8 @@ export function calculateRedevelopmentTax(
      * 그 위험을 새로 활성화**한다(memory `feedback_ui_gate_expansion_activates_latent_defect`).
      */
     multiHouseSurchargeEvaluation: multiHouseSurchargeResult,
+    // SR1225-28 — 짝 부수토지 카드가 따를 중과 판정(일반 경로 `transfer-tax.ts`의 `surchargeEcho`와 같은 규약). 판정은 Step A.8의 그 값이다.
+    surchargeEcho: surchargeApplication,
     // SR1225-130 — 이 결과에는 표시용 `multiHouseSurchargeDetail`이 없다. 결과 PDF 판정 근거 줄은 이 게이트를 읽는다(권리 양도 · 토지 출자 청산금 단독신고는 싣지 않는다).
     surchargeJudgmentShown: multiHouseSurchargeResult && showsSurchargeJudgment(input) ? true : undefined,
     // 명부 없는 fallback 감면주택 배제(US-38) — 다건 재계산이 원 입력으로 중과를 되살리지 않게 echo

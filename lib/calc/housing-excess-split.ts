@@ -302,8 +302,10 @@ export function appurtenantLimitShareOfAssets(
   primary: AssetForm,
   companions: readonly AssetForm[],
 ): { houseLandAreaM2?: number; appurtenantCardsAreaM2: number } {
+  // SR1225-28 — 재개발 완공 아파트도 주택 카드 토지로 센다(route `appurtenantLimitShareOf`와 같은 범위)
   const houseCounts =
-    primary.assetKind === "housing" && !primary.isMixedUseHouse && effectiveSelfOwns(primary) !== "building_only";
+    (primary.assetKind === "housing" && !primary.isMixedUseHouse && effectiveSelfOwns(primary) !== "building_only") ||
+    primary.assetKind === "redevelopment_apt";
   return {
     houseLandAreaM2: houseCounts ? resolveAcqAreaForStdPrice(primary) : undefined,
     appurtenantCardsAreaM2: companions.reduce(

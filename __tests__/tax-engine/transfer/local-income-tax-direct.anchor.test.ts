@@ -228,15 +228,17 @@ describe("국세가 파트를 합치거나 버려도 지방은 지방 가산율�
   const excess = (o: Partial<TransferTaxInput>) =>
     split({ acquisitionDate: D("2014-04-01"), landAcquisitionDate: D("2014-04-01"), buildingFootprintArea: 60, acquisitionArea: 1200, appurtenantLandZone: "non_urban", ...o } as Partial<TransferTaxInput>, 480_000_000, 320_000_000, 70_000_000, 30_000_000);
 
-  it("2028년 비사업용 +20%p = 2주택 +20%p로 국세 세율이 같아져도 지방은 34,802,000", () => {
+  // SR1225-27(Q-13) — 중과 주택의 배율 초과 토지분에 장기보유특별공제 표1(14년 28% · 205,000,000 × 28% = 57,400,000)을 준다.
+  //   종전(초과분 공제 0) 34,802,000 · 39,727,000 → 32,054,000 · 37,168,600. 두 계산이 같은 값이라는 이 묶음의 단언은 그대로다.
+  it("2028년 비사업용 +20%p = 2주택 +20%p로 국세 세율이 같아져도 지방은 32,054,000", () => {
     const i = excess({ transferDate: D("2028-06-01") });
-    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(34_802_000);
-    expect(calculateTransferTax(i, nbl28).localIncomeTax).toBe(34_802_000);
+    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(32_054_000);
+    expect(calculateTransferTax(i, nbl28).localIncomeTax).toBe(32_054_000);
   });
-  it("2027년 3주택 완화 +10%p = 비사업용 +10%p로 국세 세율이 같아져도 지방은 39,727,000", () => {
+  it("2027년 3주택 완화 +10%p = 비사업용 +10%p로 국세 세율이 같아져도 지방은 37,168,600", () => {
     const i = excess({ householdHousingCount: 3 });
-    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(39_727_000);
-    expect(withRelief(() => calculateTransferTax(i, rates)).localIncomeTax).toBe(39_727_000);
+    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(37_168_600);
+    expect(withRelief(() => calculateTransferTax(i, rates)).localIncomeTax).toBe(37_168_600);
   });
   // 지방(+30%p)은 토지 · 건물 세율이 68%로 같지만 해당 호가 달라 따로 계산한다(Q-6) — 토지 184,060,000 + 건물 116,060,000의 10%
   it("지방 가산율에서 파트 세율이 같아져도 따로 계산해 30,012,000", () => {

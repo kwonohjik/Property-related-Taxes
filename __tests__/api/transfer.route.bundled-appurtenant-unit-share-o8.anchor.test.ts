@@ -50,7 +50,7 @@ const REVERSE_LAND_ONLY = {
 };
 
 
-const MERGE = (d?: string) => ({ selfOwns: "land_only", buildingOwnerSameHousehold: true, ...(d ? { buildingOwnerHouseholdMerged: true, buildingOwnerHouseholdMergeDate: d } : { buildingOwnerHouseholdMerged: false }) });
+const MERGE = (d?: string) => ({ selfOwns: "land_only", buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, ...(d ? { buildingOwnerHouseholdMerged: true, buildingOwnerHouseholdMergeDate: d } : { buildingOwnerHouseholdMerged: false }) });
 const SAM_REV = (d?: string) => ({ ...MERGE(d), ...REVERSE_LAND_ONLY });
 
 type Card = { propertyId: string; transferGain: number; income: number; longTermHoldingDeduction: number; isPartialExempt?: boolean };

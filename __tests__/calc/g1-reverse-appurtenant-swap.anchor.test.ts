@@ -267,11 +267,12 @@ describe("pre1990 토지등급 환산 가드 근거 실측 (리뷰 M2) — 컴�
   const H18 = { ...HOUSE(0), acquisitionDate: "2018-01-02", residencePeriodMonthsAsset: "0" };
   const withTax = (f: F) => ({ ...(f as object), ...TAXED }) as unknown as F;
 
-  it("환산 + 취득시 기준시가 없음 — 토지가 첫 자산이면 환산되지만, 컴패니언(주택 먼저)이면 ⑧ 0건인데 API가 400으로 거절한다", async () => {
+  // SR1225-05 추가 결정 7 — 주택 + 부수토지 묶음에서 토지가 첫 자산이면 ⑧ · ⑫가 막는다(종전 첫 자산 200 → 400). 컴패니언 쪽 관측과 가드는 그대로다.
+  it("환산 + 취득시 기준시가 없음 — 토지가 첫 자산이면 결정 7로 400, 컴패니언(주택 먼저)이면 ⑧ 0건인데 API가 400으로 거절한다", async () => {
     const land = { ...L("l1"), ...PRE1990_PURCHASE };
     const lf = await runCalc(withTax(form(land, H18) as F));
     const hf = await runCalc(withTax(form(H18, land) as F));
-    expect(lf.status).toBe(200);
+    expect(lf.status).toBe(400);
     expect(hf.issues.filter((i) => !i.message.includes("취득시 기준시가"))).toEqual([]);
     expect(hf.status).toBe(400);
     expect(JSON.stringify(hf.json)).toContain("companionAssets.0.standardPriceAtAcquisition");
@@ -281,14 +282,15 @@ describe("pre1990 토지등급 환산 가드 근거 실측 (리뷰 M2) — 컴�
 
   // 2026-12-23 갱신(계획서 pre1990-latch-residue Q-1 a): 종전 「첫 자산이면 환산액, 컴패니언이면 확정 취득가 → 총세액이 달라진다 · 가드가 교환을 막는다」는
   //   실가 모드에 남은 래치가 첫 자산에서 실가를 덮던 결함 동작이었다. 술어가 매매 + 비환산을 배제하므로 두 위치 모두 확정 취득가로 계산하고 가드 대상도 아니다.
-  it("확정 취득가 + pre1990Enabled(실가 모드에 남은 래치) — 어느 위치든 래치 없는 계산과 같은 총세액 · 가드 대상 아님", async () => {
+  //   SR1225-05 추가 결정 7 — 토지 첫 자산 위치는 이제 400이라(종전 200 · 래치 유무 같은 총세액) 컴패니언 위치만 세액을 대조한다.
+  it("확정 취득가 + pre1990Enabled(실가 모드에 남은 래치) — 컴패니언 위치는 래치 없는 계산과 같은 총세액 · 토지 첫 자산은 결정 7로 400 · 가드 대상 아님", async () => {
     const on = { ...L("l1"), ...PRE1990_CONFIRMED_PRICE };
     const off = { ...on, pre1990Enabled: false };
     const [lOn, lOff, hOn, hOff] = await Promise.all([
       runCalc(withTax(form(on, H18) as F)), runCalc(withTax(form(off, H18) as F)), runCalc(withTax(form(H18, on) as F)), runCalc(withTax(form(H18, off) as F)),
     ]);
-    expect([lOn.status, hOn.status]).toEqual([200, 200]);
-    expect([aggOf(lOn).totalTax, aggOf(hOn).totalTax]).toEqual([aggOf(lOff).totalTax, aggOf(hOff).totalTax]);
+    expect([lOn.status, lOff.status, hOn.status, hOff.status]).toEqual([400, 400, 200, 200]);
+    expect(aggOf(hOn).totalTax).toBe(aggOf(hOff).totalTax);
     expect(reverseAppurtenantSwapPatch(withTax(form(on, H18) as F))).not.toBeNull();
   });
 

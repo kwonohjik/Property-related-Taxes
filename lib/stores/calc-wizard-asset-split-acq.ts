@@ -19,6 +19,11 @@ export interface SplitAcquisitionFormSlice {
    */
   buildingOwnerSameHousehold?: boolean;
   /**
+   * SR1225-140 — 토지만 양도(`land_only`) 주택에서 건물도 이번 계약으로 함께 양도되는가(건물 소유자가 다른 사람이어도 예 · 미응답은 ⑧ 차단 · initial 없음).
+   * 「아니오」면 양도가액 구분(§100③) 칸을 숨기고 ④가 싣지 않는다. 노출·전송·검증 술어는 `asksBuildingOwnerHousehold`(`lib/calc/self-owns-scope.ts`).
+   */
+  landOnlyBuildingSoldTogether?: boolean;
+  /**
    * 토지만 본인 × **같은 세대**일 때 — 건물(주택) 소유자와 중간에 세대를 합쳤는가(`true` 합가함 · `false` 처음부터 같은 세대 · 미응답은 ⑧ 차단).
    * 합가일 이후만 그 토지를 주택부수토지로서 보유한 기간으로 본다(재산46014-610). 노출·전송·검증 술어는 `asksBuildingOwnerHousehold` + 같은 세대 「예」.
    */

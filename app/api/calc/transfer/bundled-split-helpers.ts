@@ -248,6 +248,7 @@ export function buildCompanionEngineInputs(
     landSameHousehold: toEngineLandSameHousehold(c.landSameHousehold), // 그 토지의 사실 — 주 자산 값으로 대신하지 않는다
     selfOwns: c.selfOwns,
     buildingOwnerSameHousehold: c.buildingOwnerSameHousehold,
+    landOnlyBuildingSoldTogether: c.landOnlyBuildingSoldTogether, // SR1225-140
     buildingOwnerHouseholdMerged: c.buildingOwnerHouseholdMerged,
     buildingOwnerHouseholdMergeDate: toOptionalDate(c.buildingOwnerHouseholdMergeDate),
     landAcqMode: c.landAcqMode,

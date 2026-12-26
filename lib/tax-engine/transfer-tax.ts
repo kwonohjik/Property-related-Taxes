@@ -56,7 +56,7 @@ import { appurtenantLand2xNotice } from "./transfer-reductions/new-housing-appur
 import { meetsOneHouseHoldingResidence } from "./transfer-tax-exemption";
 import { resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
 import { landOnlyRateInput } from "./land-only-owner-household";
-import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
+import { landOnlyBuildingOwnerOtherHousehold, landOnlyNotOneHouseLand } from "./land-only-owner-household";
 import {
   landOnlyMergeDateAppurtenantCardNotice,
   landOnlyOtherHouseholdAppurtenantCardNotice,
@@ -361,7 +361,7 @@ function calculateTransferTaxCore(
     const selfLabel = selfOwns === "building_only" ? "건물" : "토지";
     steps.push({
       label: `본인 신고분: ${selfLabel}`,
-      formula: `일괄양도가액 ${input.transferPrice.toLocaleString("ko-KR")} 중 ${selfLabel} 분만 신고 — 나머지는 타인 소유`,
+      formula: splitDetail.landOnlyBuildingNotSold ? `계약 총액 ${input.transferPrice.toLocaleString("ko-KR")} 전부를 토지 양도가액으로 봄 — 건물은 이번 양도 아님` : `일괄양도가액 ${input.transferPrice.toLocaleString("ko-KR")} 중 ${selfLabel} 분만 신고 — 나머지는 타인 소유`, // 「아니오」(SR1225-140)
       amount: transferGain,
       legalBasis: TRANSFER.TRANSFER_GAIN,
     });
@@ -473,7 +473,7 @@ function calculateTransferTaxCore(
   const phrpCard = appurtenantCardPhrpOf(effectiveInput, transferGain);
   const phrpCardResult = phrpCard && runRentalHousingExceptionStep({ ...rheCommon, effectiveInput: phrpCard.stepInput, appurtenantCardPhrp: phrpCard.card });
   if (phrpCardResult) return withUnregisteredNotice(phrpCardResult, nblNoticeInputOf(effectiveInput, phrpCardResult.splitDetail));
-  if (effectiveInput.rentalHousingException?.applyException && !landOnlyBuildingOwnerOtherHousehold(effectiveInput)) {
+  if (effectiveInput.rentalHousingException?.applyException && !landOnlyNotOneHouseLand(effectiveInput)) { // SR1225-140 — 건물을 함께 양도하지 않은 부수토지도 ⑳을 건너뛴다
     // N-01 — ⑳도 §89②를 넘지 못한다. 명부 「장기임대」 행이 있으면 그 행을 뺀 입력으로 다시 판정한다(판정 메뉴 단계 6.55와 같은 입력).
     const article89Clause2Gate = resolveRentalArticle89Clause2Gate({ judgeInput: exemptionJudgeInput, exemptionResult, parsedRates });
     const rheResult = runRentalHousingExceptionStep({

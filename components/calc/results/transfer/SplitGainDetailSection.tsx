@@ -83,6 +83,7 @@ import {
   summarizeSplitGain,
 } from "@/lib/tax-engine/transfer-tax-split-display";
 import { splitPartLthdRateText } from "@/lib/tax-engine/transfer-tax-split-display";
+import { splitNotOwnedHeaderNote } from "@/lib/tax-engine/transfer-tax-split-display";
 import { formatLumpRate } from "./split-acq-text";
 import { cn } from "@/lib/utils";
 import { BG_NOT_OWNED_NOTE } from "@/lib/calc/bg-owner-split-result";
@@ -165,8 +166,8 @@ export function SplitGainDetailSection({
           </div>
           <div className="text-xs grid grid-cols-3 gap-x-2 gap-y-1">
             <span />
-            <span className={headerCls(landIsOwned)}>토지{!landIsOwned && " (타인 소유)"}</span>
-            <span className={headerCls(buildingIsOwned)}>건물{!buildingIsOwned && " (타인 소유)"}</span>
+            <span className={headerCls(landIsOwned)}>토지{!landIsOwned && splitNotOwnedHeaderNote(splitDetail, "land")}</span>
+            <span className={headerCls(buildingIsOwned)}>건물{!buildingIsOwned && splitNotOwnedHeaderNote(splitDetail, "building")}</span>
             {bgOwnerSplit && ownerLabel && (
               <span className="col-span-3 text-caption text-muted-foreground leading-snug" data-testid="split-card-bg-not-owned-note">
                 {landIsOwned ? "건물" : "토지"}: {BG_NOT_OWNED_NOTE} (증여한 부분: {ownerLabel})

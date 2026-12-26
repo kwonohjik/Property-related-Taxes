@@ -14,6 +14,8 @@ import { housingExcessCapexParts, housingExcessNeedsCapexSplit } from "./housing
 import { appurtenantLimitShareOfAssets } from "./housing-excess-split";
 import { appurtenantCardsZoneMessage } from "./appurtenant-card-zone-pending";
 import { appurtenantCardsZoneShortfall } from "./appurtenant-card-zone-pending";
+import { appurtenantCardsFootprintMissing } from "./appurtenant-card-zone-pending";
+import { appurtenantCardsFootprintMessage } from "./appurtenant-card-zone-pending";
 import { housingExcessPartModeMismatch } from "./housing-excess-split";
 import { housingExcessNeedsCarryoverParts } from "./housing-excess-split";
 import { housingExcessNeedsBgStdSplit } from "./housing-excess-split";
@@ -186,7 +188,7 @@ export function appurtenantZoneRequiredError(
  * 주택 카드 자기 토지만으로 3배를 넘는 경우는 `appurtenantZoneRequiredError` · `housingExcessZonePending`이 받는다(둘 다 부수토지 카드를 세지 않는다).
  */
 export function appurtenantCardsZoneError(asset: AssetForm, companions: readonly AssetForm[], label: string): string | null {
-  if (asset.assetKind !== "housing" || asset.isMixedUseHouse || asset.appurtenantLandZone !== undefined) return null;
+  if (!isAppurtenantCardHousePrimary(asset) || asset.appurtenantLandZone !== undefined) return null;
   const share = appurtenantLimitShareOfAssets(asset, companions);
   const shortfall = appurtenantCardsZoneShortfall({
     footprintM2: parseDecimal(asset.buildingFootprintArea),
@@ -194,4 +196,22 @@ export function appurtenantCardsZoneError(asset: AssetForm, companions: readonly
     cardsAreaM2: share.appurtenantCardsAreaM2,
   });
   return shortfall ? fieldError("appurtenantLandZone", appurtenantCardsZoneMessage(label, shortfall)) : null;
+}
+
+/**
+ * SR1225-05(Q-4 (가)) — 주 자산 주택 카드 + 함께 양도 부수토지 카드: 주택 카드의 건물 정착면적 필수(⑫ `refineAppurtenantCardsFootprint`와 같은 술어).
+ * 소재지 구분 검사(`appurtenantCardsZoneError`)보다 앞이다 — 그 검사는 정착면적이 있어야 한도를 잰다.
+ */
+export function appurtenantCardsFootprintError(asset: AssetForm, companions: readonly AssetForm[], label: string): string | null {
+  if (!isAppurtenantCardHousePrimary(asset)) return null;
+  const missing = appurtenantCardsFootprintMissing({
+    footprintM2: parseDecimal(asset.buildingFootprintArea),
+    appurtenantCardCount: companions.filter((c) => c.assetKind === "land" && c.landNature === "appurtenant").length,
+  });
+  return missing ? fieldError("buildingFootprintArea", appurtenantCardsFootprintMessage(label)) : null;
+}
+
+/** SR1225-28 — 부수토지 카드의 짝이 되는 주 자산(일반 주택 · 재개발 완공 아파트). 겸용은 ⑧이 묶음 자체를 막는다(`mixedUseAppurtenantCardBundle`). */
+function isAppurtenantCardHousePrimary(asset: Pick<AssetForm, "assetKind" | "isMixedUseHouse">): boolean {
+  return (asset.assetKind === "housing" && !asset.isMixedUseHouse) || asset.assetKind === "redevelopment_apt";
 }

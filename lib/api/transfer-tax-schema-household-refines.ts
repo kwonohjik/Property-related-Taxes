@@ -15,6 +15,7 @@ import { primaryPriorResidenceForShare } from "@/lib/calc/axis-b-share-residence
 import { residenceStartWithMerge } from "@/lib/calc/self-owns-scope";
 import { preDeemedResidenceCapStart, residenceIntervalMonths } from "@/lib/stores/calc-wizard-asset-residence";
 import { collectAppurtenantCardHoldingResidenceIssues } from "@/lib/tax-engine/transfer-land-holding-residence";
+import { LAND_SPLIT_SALE_RULE } from "@/lib/tax-engine/legal-codes/transfer-one-house";
 import { reverseAppurtenantWireHouse } from "./reverse-appurtenant-wire";
 import { refineBgOwnerSplit } from "./transfer-tax-schema-bg-owner-split";
 import { refineBgGiftBuildingStd } from "./transfer-tax-schema-bg-gift-std";
@@ -58,6 +59,7 @@ export type HouseholdRefineInput = {
   companionAssets?: ReadonlyArray<unknown>;
   selfOwns?: string;
   buildingOwnerSameHousehold?: boolean;
+  landOnlyBuildingSoldTogether?: boolean;
   buildingOwnerHouseholdMerged?: boolean;
   buildingOwnerHouseholdMergeDate?: string;
   transferDate?: string;
@@ -216,6 +218,8 @@ export function refineHouseholdRequiredInputs(data: HouseholdRefineInput, ctx: z
 
   const lohMsg = landOnlyHouseholdIssue(data);
   if (lohMsg) issue(["buildingOwnerSameHousehold"], lohMsg);
+  const soldMsg = landOnlyBuildingSoldIssue(data); // SR1225-140
+  if (soldMsg) issue(["landOnlyBuildingSoldTogether"], soldMsg);
   const mergeIssue = landOnlyHouseholdMergeIssue(data);
   if (mergeIssue) issue([mergeIssue.field], mergeIssue.message);
   const residenceMsg = residenceMonthsOverflowIssue(data);
@@ -234,6 +238,16 @@ export function landOnlyHouseholdIssue(d: {
 }): string | null {
   return d.propertyType === "housing" && d.selfOwns === "land_only" && d.buildingOwnerSameHousehold === undefined
     ? "토지만 본인 소유인 주택은 건물(주택) 소유자가 양도일 현재 본인과 같은 세대인지 선택해야 합니다 (소득세법 시행령 §154①)"
+    : null;
+}
+
+/**
+ * SR1225-140(Q-15) — 토지만 양도 주택은 건물도 이번 계약으로 함께 양도되는지(예·아니오)가 필수다. 「아니오」면 그 토지는 1세대1주택에 부수되는 토지로 보지 않는다
+ * (시행규칙 §72② — 엔진 `land-only-building-not-sold.ts`). 주 자산 · 함께 양도 자산이 같은 규칙을 쓴다 — ⑧ `buildingSoldTogetherError`와 같은 술어.
+ */
+export function landOnlyBuildingSoldIssue(d: { propertyType?: string; selfOwns?: string; landOnlyBuildingSoldTogether?: boolean }): string | null {
+  return d.propertyType === "housing" && d.selfOwns === "land_only" && d.landOnlyBuildingSoldTogether === undefined
+    ? `토지만 양도하는 주택은 건물도 이번 계약으로 함께 양도되는지 선택해야 합니다 (${LAND_SPLIT_SALE_RULE.MAIN})`
     : null;
 }
 

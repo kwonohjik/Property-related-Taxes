@@ -1858,6 +1858,12 @@ export interface TransferTaxInput {
    */
   buildingOwnerSameHousehold?: boolean;
   /**
+   * SR1225-140 — 토지만 본인(`selfOwns === "land_only"`)인 주택에서 **건물도 이번 계약으로 함께 양도되는가**(건물 소유자가 다른 사람이어도 `true`).
+   * `false`면 부수토지만 분할 양도한 것이라 1세대1주택에 부수되는 토지로 보지 않는다(시행규칙 §72② 본문 — 수용 예외 후단은 `land-only-owner-household.ts`)
+   * · 계약 총액을 모두 토지분으로 본다(법 §100③ 미적용 — `resolveTransferPriceSplit`). 미응답은 ⑧·⑫가 막는다. 엔진은 undefined를 종전 동작(함께 양도)으로 읽는다.
+   */
+  landOnlyBuildingSoldTogether?: boolean;
+  /**
    * 토지만 본인 × 같은 세대 — 건물(주택) 소유자와 **중간에 세대를 합쳤는가**(`true` 합가함 · `false` 처음부터 같은 세대 · 미응답).
    * 합가일 이후만 토지를 「주택부수토지로서 보유」한 기간으로 본다(재산46014-610 · 부동산거래관리과-515·764·622) — 비과세 보유요건·장특 표2 보유연수·
    * 세율 기산에 반영한다(`land-only-owner-household.ts` `landOnlyHouseholdMergeDate`). 입력 경로는 미응답을 ⑧·⑫가 막고, 엔진은 undefined를 처음부터 같은 세대(종전)로 읽는다.
