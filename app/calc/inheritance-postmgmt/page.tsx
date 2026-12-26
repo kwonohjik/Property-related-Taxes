@@ -21,6 +21,9 @@ import { DateInput } from "@/components/ui/date-input";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { Button } from "@/components/ui/button";
 import { calcFarmingPostMgmt } from "@/lib/tax-engine/deductions/farming-post-mgmt";
+import { needsFarmingDisposalValues } from "@/lib/tax-engine/deductions/farming-post-mgmt";
+import { farmingDisposalValuesError } from "@/lib/tax-engine/deductions/farming-disposal-ratio";
+import { FarmingDisposalValueFields } from "@/components/calc/inheritance/postmgmt/FarmingDisposalValueFields";
 import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import type {
@@ -45,7 +48,7 @@ const VIOLATION_OPTIONS: Array<{
   label: string;
   description: string;
 }> = [
-  { value: "asset_disposed", label: "영농상속재산 처분", description: "§18의3④1호 (5년 내)" },
+  { value: "asset_disposed", label: "영농상속재산 처분", description: "§18의3④1호 (5년 내) — 처분한 비율만큼 산입" },
   { value: "farming_ceased", label: "영농 종사 중단", description: "§18의3④2호 (5년 내)" },
   { value: "tax_fraud_conviction", label: "조세포탈 형 확정", description: "§18의3⑥2호 + §15⑲1호 (행위일 요건 있음)" },
   { value: "accounting_fraud", label: "회계부정 형 확정", description: "§18의3⑥2호 + §15⑲2호 (자산총액 5% 이상 · 행위일 요건 있음)" },
@@ -142,14 +145,31 @@ function FarmingPostMgmtPageInner() {
   const [interestRate, setInterestRate] = useState(String(CURRENT_SURCHARGE_RATE));
   const [justifiedReason, setJustifiedReason] = useState<FarmingPostMgmtJustifiedReason | "">("");
   const [maintainsMajorShareholder, setMaintainsMajorShareholder] = useState(false);
+  // 일부 처분 비율 — 상속개시일 현재 평가액 두 칸 (처분일 때만)
+  const [disposedValue, setDisposedValue] = useState("");
+  const [totalValue, setTotalValue] = useState("");
   // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
-  const [result, setResult] = useInputBoundResult<FarmingPostMgmtResult>([violation, violationDate, actDate, inheritanceStartDate, filingDeadline, originalDeduction, originalReturnForm, interestRate, justifiedReason, maintainsMajorShareholder]);
+  const [result, setResult] = useInputBoundResult<FarmingPostMgmtResult>([violation, violationDate, actDate, inheritanceStartDate, filingDeadline, originalDeduction, originalReturnForm, interestRate, justifiedReason, maintainsMajorShareholder, disposedValue, totalValue]);
 
   const isFourthParaViolation =
     violation === "asset_disposed" || violation === "farming_ceased";
   const showCorporateMajorToggle = justifiedReason === "corporate_stock_disposal";
 
   const originalReturn = buildOriginalReturn(originalReturnForm, parseAmount(originalDeduction)).value;
+  // 처분 비율이 결과를 바꿀 때만 두 가액을 묻는다 (5년 경과·정당사유·한도액 0원이면 추징이 0)
+  const needsDisposalValues = needsFarmingDisposalValues(
+    {
+      violation,
+      violationDate,
+      inheritanceStartDate,
+      justifiedReason: justifiedReason || undefined,
+      maintainsMajorShareholder,
+    },
+    isZeroLimitForm(originalReturnForm),
+  );
+  const disposalError = needsDisposalValues
+    ? farmingDisposalValuesError(parseAmount(disposedValue), parseAmount(totalValue), parseAmount(originalDeduction))
+    : undefined;
 
   const canCalculate = useMemo(() => {
     return (
@@ -161,10 +181,11 @@ function FarmingPostMgmtPageInner() {
       parseAmount(originalDeduction) > 0 &&
       // 당초 신고 내용은 명시 입력 필수(빈칸=silent 0 방지) — 판정은 buildOriginalReturn
       originalReturn !== undefined &&
+      !disposalError &&
       Number(interestRate) >= 0 &&
       Number(interestRate) <= 1
     );
-  }, [isFourthParaViolation, actDate, violationDate, inheritanceStartDate, filingDeadline, originalDeduction, originalReturn, interestRate]);
+  }, [isFourthParaViolation, actDate, violationDate, inheritanceStartDate, filingDeadline, originalDeduction, originalReturn, disposalError, interestRate]);
 
   const handleCalculate = () => {
     if (!originalReturn) return;
@@ -180,6 +201,8 @@ function FarmingPostMgmtPageInner() {
       maintainsMajorShareholder: showCorporateMajorToggle
         ? maintainsMajorShareholder
         : undefined,
+      disposedFarmingAssetValue: needsDisposalValues ? parseAmount(disposedValue) : undefined,
+      totalFarmingAssetValue: needsDisposalValues ? parseAmount(totalValue) : undefined,
     };
     setResult(calcFarmingPostMgmt(parseAmount(originalDeduction), input));
   };
@@ -276,6 +299,15 @@ function FarmingPostMgmtPageInner() {
           onChange={setOriginalDeduction}
           hint={`원 상속 시 적용된 §18의3 공제액 (최대 ${formatFarmingLimit(inheritanceStartDate || undefined)})`}
         />
+        {needsDisposalValues && (
+          <FarmingDisposalValueFields
+            originalDeduction={originalDeduction}
+            disposed={disposedValue}
+            total={totalValue}
+            onDisposedChange={setDisposedValue}
+            onTotalChange={setTotalValue}
+          />
+        )}
         <div className="space-y-1 md:col-span-2">
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
             {/* 🔴 G-19: 근거는 국세기본법 **시행령** §43의3② 본문 → 시행규칙 §19의3다.

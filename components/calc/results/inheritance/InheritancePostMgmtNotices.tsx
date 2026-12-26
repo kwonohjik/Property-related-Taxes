@@ -61,8 +61,8 @@ export function InheritancePostMgmtNotices({
             영농상속공제 사후관리 안내 (§18의3④ + §16⑦⑧)
           </p>
           <p className="text-caption text-blue-700 dark:text-blue-300">
-            상속개시일부터 5년 이내 영농상속재산을 처분하거나 영농 종사를 중단하면
-            공제받은 금액 전부를 과세가액에 산입해 상속세를 다시 계산하고 이자상당액이 가산됩니다. 2023.1.1. 이후 상속개시분은 2023.1.1. 이후의 조세포탈·회계부정 행위(상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내)로 형이 확정되어도 추징됩니다.
+            상속개시일부터 5년 이내에 영농 종사를 중단하면 공제받은 금액 전부를, 영농상속재산을 처분하면
+            처분한 재산가액의 비율만큼을 과세가액에 산입해 상속세를 다시 계산하고 이자상당액이 가산됩니다. 2023.1.1. 이후 상속개시분은 2023.1.1. 이후의 조세포탈·회계부정 행위(상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내)로 형이 확정되어도 추징됩니다.
           </p>
           <a
             href={`/calc/inheritance-postmgmt?originalDeduction=${result.deductionDetail.farmingDeduction}${originalReturnParams}${deathDate ? `&deathDate=${deathDate}&filingDeadline=${filingDeadline ?? ""}` : ""}`}

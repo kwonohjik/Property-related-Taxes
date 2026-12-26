@@ -36,6 +36,14 @@ function fillDate(root: HTMLElement, ymd: string) {
   typeInto(within(root).getByLabelText("일"), d);
 }
 
+/** 영농 「처분」의 처분·전체 가액 — 같은 값이면 전부 처분. 다른 위반 사유에는 칸이 없다 */
+function fillFullDisposal() {
+  for (const label of ["처분한 영농상속재산 가액", "영농상속받은 재산 전체 가액"]) {
+    const input = screen.queryByLabelText(label);
+    if (input) typeInto(input, "3000000000");
+  }
+}
+
 function renderFarming(violationDate: string, violationLabel?: string) {
   // ⑥2호(violationLabel)는 2023.1.1. 이후 상속개시·행위일이 있어야 추징된다
   const [deathDate, deadline] = violationLabel ? ["2024-01-10", "2024-07-31"] : ["2020-01-10", "2020-07-31"];
@@ -48,6 +56,7 @@ function renderFarming(violationDate: string, violationLabel?: string) {
     fillDate(screen.getByText("조세포탈·회계부정 행위일").parentElement as HTMLElement, "2024-05-01");
   }
   fillDate(screen.getByText("위반 발생일").parentElement as HTMLElement, violationDate);
+  fillFullDisposal();
   fireEvent.click(screen.getByRole("button", { name: "추징세액 계산" }));
   return screen.getByText("사후관리 추징 결과").closest("section") as HTMLElement;
 }
@@ -66,6 +75,7 @@ describe("영농 사후관리 결과 — r2-aux-results-03 트랙별 이자상�
     );
     render(<FarmingPostMgmtPage />);
     fillDate(screen.getByText("위반 발생일").parentElement as HTMLElement, "2026-03-15");
+    fillFullDisposal();
     fireEvent.click(screen.getByRole("button", { name: "추징세액 계산" }));
     const section = screen.getByText("사후관리 추징 결과").closest("section") as HTMLElement;
     expect(section.textContent).toContain("이자상당액 (상증령 §16⑧)");

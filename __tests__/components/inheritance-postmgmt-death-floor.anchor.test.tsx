@@ -46,11 +46,20 @@ const PAGES: [string, React.ComponentType, () => HTMLElement, string][] = [
   ],
 ];
 
+/** 영농 「처분」의 처분·전체 가액 — 같은 값이면 전부 처분(산입액 = 공제액). 가업 화면에는 칸이 없다 */
+function fillFullDisposal() {
+  for (const label of ["처분한 영농상속재산 가액", "영농상속받은 재산 전체 가액"]) {
+    const input = screen.queryByLabelText(label);
+    if (input) fireEvent.change(input, { target: { value: "3000000000" } });
+  }
+}
+
 describe.each(PAGES)("%s — 상속개시일 하한", (_name, Page, violationRoot, amounts) => {
   const open = (deathDate: string) => {
     mockParams = new URLSearchParams(`${amounts}&deathDate=${deathDate}&filingDeadline=2016-07-31`);
     render(<Page />);
     fillDate(violationRoot(), "2017-03-15");
+    fillFullDisposal();
   };
 
   it("2015-12-31 — 계산 버튼 비활성 + 고지", () => {

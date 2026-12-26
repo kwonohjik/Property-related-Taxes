@@ -21,6 +21,7 @@ const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeductio
 
 const BASE: FarmingPostMgmtInput = {
   violation: "asset_disposed",
+  disposedFarmingAssetValue: 3_000_000_000, totalFarmingAssetValue: 3_000_000_000, // 전부 처분 — 산입액 = 공제액
   violationDate: "2026-03-15",
   inheritanceStartDate: "2024-01-10",
   filingDeadline: "2024-07-31",
@@ -51,7 +52,7 @@ describe("영농 사후관리 — 트랙별 근거 조문", () => {
 
   it("④(asset_disposed): 종전 근거(§18의3④ 전단·§16⑦ 100% · 상증령 §16⑧) 그대로", () => {
     const r = calcFarmingPostMgmt(1_000_000_000, BASE);
-    expect(labels(r)).toContain("상속세 과세가액 산입액 (§18의3④ 전단·§16⑦ 100%)");
+    expect(labels(r)).toContain("상속세 과세가액 산입액 (§18의3④ 전단·§16⑦ 100% × 처분 비율)");
     expect(lawRefs(r)).toContain("상증령 §16⑧");
     expect(lawRefs(r)).toContain("상증법 §18의3④");
     expect(lawRefs(r)).not.toContain("§16⑩");
