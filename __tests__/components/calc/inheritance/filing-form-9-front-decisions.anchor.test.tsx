@@ -241,7 +241,8 @@ describe("N-10 — 신고인 = 납부의무가 있고 받은 몫이 있는 첫 �
     const i = input([CORP], [land(5_000_000_000, "cp")]);
     expect(form9(i).d.declarant).toBeNull();
     renderView(i);
-    for (const n of ["①", "②", "⑤"]) expect(screen.getByTestId(`ff9-${n}`).textContent).toBe("");
+    for (const n of ["①", "②"]) expect(screen.getByTestId(`ff9-${n}`).textContent).toBe("");
+    expect(screen.getByTestId("ff9-⑤").textContent).toBe("피상속인의 (   )"); // 서식의 틀만 남는다(N-64)
     expect(notes()).toContain("①②⑤");
     expect(pdfText(i)).toContain("①②⑤");
   });
@@ -403,7 +404,7 @@ describe("N-14 — 수기 작성 안내는 실제로 비는 칸", () => {
     const i = input([unnamed], [land(3_000_000_000)]);
     renderView(i);
     expect(screen.getByTestId("ff9-①").textContent).toBe("");
-    expect(screen.getByTestId("ff9-⑤").textContent).toBe("자");
+    expect(screen.getByTestId("ff9-⑤").textContent).toBe("피상속인의 (자)");
     expect(notes()).toContain("비어 있는 칸(①②⑧⑨⑪");
     expect(pdfText(i)).toContain("비어 있는 칸(①②⑧⑨⑪");
   });

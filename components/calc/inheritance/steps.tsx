@@ -100,7 +100,6 @@ export function Step0({
             <label className="block text-sm font-medium">주민등록번호</label>
             <input
               type="text"
-              inputMode="numeric"
               value={form.decedentResidentNumber}
               onChange={(e) => set({ decedentResidentNumber: e.target.value })}
               placeholder="앞 6자리-뒤 7자리"

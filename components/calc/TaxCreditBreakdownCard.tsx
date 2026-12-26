@@ -277,7 +277,20 @@ function buildSection30Formula(
             </tr>
           </tbody>
         </table>
-        {detail.computedTax !== undefined ? (
+        {detail.corporatePriorGiftCredit !== undefined ? (
+          // 영리법인 사전증여분 §28 공제까지 뺀 잔액이 상한 — 산출세액 계(할증 포함) 기준
+          <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
+            공제 한도 = 산출세액 계 <Amt val={credit.totalComputedTaxWithSurcharge ?? 0} /> − 증여세액공제{" "}
+            <Amt val={credit.giftTaxCredit + credit.specialTreatmentCredit} /> − 영리법인 사전증여 증여세액공제{" "}
+            <Amt val={detail.corporatePriorGiftCredit} /> − 외국납부세액공제 <Amt val={credit.foreignTaxCredit} /> ={" "}
+            <Amt val={limit} />
+            {limit === 0
+              ? "(0원보다 작으면 0원) → 공제할 한도가 없어 공제하지 않음"
+              : creditAmount <= limit
+                ? " ≥ 공제액 → 전액 공제"
+                : " → 한도까지 공제"}
+          </div>
+        ) : detail.computedTax !== undefined ? (
           // 상한 = §26 산출세액(할증 제외) − 증여세액공제(§28·조특 특례) − 외국납부세액공제(§29), 0 하한 — 0원이어도 사유를 보인다
           <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
             {/* 2019.12.31. 이전 상속개시분의 구 §30③은 차감 규정이라 한도 조문 번호를 붙이지 않는다 */}

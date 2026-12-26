@@ -18,6 +18,8 @@ export * from "./inheritance-gift-tax-credit";
 
 /** 상속세 관련 주요 법령 상수 */
 export const INH = {
+  /** 상속재산으로 보는 보험금 = 받은 보험금 × 피상속인 부담 보험료 ÷ 총 납입 보험료 */
+  INSURANCE_PROCEEDS_RATIO: "상증령 §4①",
   /** 상증법 §2 5호 — 「수유자」 정의(유증·사인증여를 받은 자, 유언대용신탁·수익자연속신탁의 수익권을 취득한 자) */
   LEGATEE_DEFINITION:  "상증법 §2 5호",
   /** 상증법 §3 — 상속세 과세대상 (거주자: 전 재산, 비거주자: 국내 재산) */

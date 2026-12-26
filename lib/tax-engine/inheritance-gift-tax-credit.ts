@@ -271,6 +271,8 @@ export interface InheritanceTaxCreditParams {
    * 기본 0 (영리법인 사전증여 없음).
    */
   corporateExemptionAmount?: number;
+  /** corporateExemptionAmount 중 영리법인 사전증여분 §28 증여세액공제 — §30③ 상한에서 먼저 뺀다. 기본 0. */
+  corporatePriorGiftCredit?: number;
   /**
    * §74 징수유예액 — §69①1호 「제74조에 따라 징수를 유예받은 금액」을 신고세액공제 기준에서 차감.
    * 결정세액(finalTax)에서는 빼지 않는다(별지9호 ㊲에서만 뺀다). 기본 0.
@@ -307,6 +309,7 @@ export function calcInheritanceTaxCredits(
     taxBase,
     deathDate,
     corporateExemptionAmount = 0,
+    corporatePriorGiftCredit = 0,
     culturalHeritageDeferredTax = 0,
     heirGiftCreditBasis,
     decedentType,
@@ -347,7 +350,7 @@ export function calcInheritanceTaxCredits(
     (g) => g.specialTreatmentType !== undefined,
   );
 
-  const { creditAmount: giftTaxCredit, breakdown: giftBreakdown } =
+  const { creditAmount: giftCreditBeforeTaxCap, breakdown: giftBreakdown } =
     calcGiftTaxCredit(
       normalPriorGifts,
       // §28② 전단 「상속세산출세액」= §26 정의어(§27 할증 제외 — §69①은 할증을 괄호로 따로 넣는다, 교재 1866). 대법원
@@ -360,6 +363,16 @@ export function calcInheritanceTaxCredits(
     );
   allBreakdown.push(...giftBreakdown);
   appliedLaws.add(TAX_CREDIT.GIFT_TAX_CREDIT);
+  // §28① 「상속세산출세액에서 공제한다」 — 산출세액(할증 포함)을 넘는 금액은 공제하지 않는다. 감정평가수수료 등으로
+  //   증여 과세표준이 상속세 과세표준보다 크면 비율 한도가 산출세액을 넘고, 넘친 만큼이 뒤 공제를 음수로 만들었다.
+  const giftTaxCredit = Math.min(giftCreditBeforeTaxCap, totalComputedTax);
+  if (giftTaxCredit < giftCreditBeforeTaxCap) {
+    allBreakdown.push({
+      label: `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 증여세액공제는 산출세액까지만`,
+      amount: giftTaxCredit,
+      lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
+    });
+  }
 
   // 조특법 §30의5⑩ 직접 공제: specialTreatmentType prior의 giftTaxPaid 합계
   // 한도: max(0, 산출세액 − 일반 §28 공제분) — 초과환급 불가
@@ -426,6 +439,7 @@ export function calcInheritanceTaxCredits(
     giftTaxCredit: giftTaxCredit + specialTreatmentCredit,
     foreignTaxCredit,
     remainingTax,
+    corporatePriorGiftCredit,
   });
   const shortTermReinheritCredit = shortTerm.credit;
   const shortTermReinheritDetail = shortTerm.detail;
@@ -497,6 +511,9 @@ export function calcInheritanceTaxCredits(
     foreignCreditDetail,
     // §30 재산별 표 echo (결과뷰 TaxCreditBreakdownCard)
     shortTermReinheritDetail,
+    ...(shortTerm.allocationCredit !== undefined
+      ? { shortTermReinheritAllocationCredit: shortTerm.allocationCredit }
+      : {}),
   };
 }
 

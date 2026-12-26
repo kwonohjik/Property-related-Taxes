@@ -15,6 +15,7 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import type { RadioOptionVisibility } from "@/lib/calc/asset-toggle-visibility";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { INH } from "@/lib/tax-engine/legal-codes";
 
 export interface DeemedCategorySectionProps {
   item: EstateItem;
@@ -64,6 +65,7 @@ export function DeemedCategorySection({
         <LawArticleModal legalBasis="상증법 §8" label="§8 보험금" />
         <LawArticleModal legalBasis="상증법 §9" label="§9 신탁재산" />
         <LawArticleModal legalBasis="상증법 §10" label="§10 퇴직금" />
+        {current === "insurance" && <LawArticleModal legalBasis="상증령 §4" label="상증령 §4 보험금" />}
         <LawArticleModal legalBasis="상증령 §19" label="상증령 §19① 금융재산" />
       </div>
       <RadioCardGroup<"none" | "insurance" | "trust" | "retirement">
@@ -90,6 +92,9 @@ export function DeemedCategorySection({
       {item.deemedCategory === "insurance" && (
         <p className="text-caption text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/30 rounded p-2">
           ⓘ §8① 피상속인이 보험계약자인 생명·손해보험. §8② 실질 납부자가 피상속인이면 포함.
+          <br />
+          이 재산의 가액에는 <strong>지급받은 보험금에, 피상속인의 사망 시까지 납입된 보험료 총합계액 중 피상속인이 부담한 보험료의 비율을 곱한 금액</strong>
+          을 넣으세요 ({INH.INSURANCE_PROCEEDS_RATIO}).
         </p>
       )}
       {item.deemedCategory === "trust" && (

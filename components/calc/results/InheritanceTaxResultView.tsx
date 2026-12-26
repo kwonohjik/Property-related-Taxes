@@ -38,6 +38,7 @@ import { inheritanceSplitPaymentFilingAmount } from "@/lib/calc/inheritance-spli
 import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
 import { inheritancePayableBaseLabel } from "@/lib/calc/inheritance-split-payment";
 import { inheritanceSplitBaseNotice } from "@/lib/calc/inheritance-split-payment";
+import { lateFilingSplitBlockReason } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { InstallmentScheduleCard } from "./installment/InstallmentScheduleCard";
 import { PaymentInKindCard } from "./payment-in-kind/PaymentInKindCard";
 import { SplitPaymentCard } from "./installment/SplitPaymentCard";
@@ -126,6 +127,7 @@ export function InheritanceTaxResultView({
           heirs, estateItems, debtItems, priorGifts, exemptions, deathDate, familyBusinessInput,
           decedentName, decedentResidentNumber, decedentAddress, legacyFuneralDebt,
           splitPaymentFilingAmount: ff9SplitPaymentAmount,
+          splitPaymentNote: ff9SplitPaymentNote,
           installmentFilingAmount: ff9InstallmentAmount,
           paymentInKindFilingAmount,
           paymentInKindNote,
@@ -185,7 +187,10 @@ export function InheritanceTaxResultView({
     deathDate,
     decedentType,
     foreignAddressHeir: result.foreignAddressHeir,
+    lateFilingDate,
   });
+  // ㊹을 비운 이유(기한 후 신고일이 분납기한 뒤) — 별지9호 「신고서 항목 주석」
+  const ff9SplitPaymentNote = lateFilingSplitBlockReason(splitDueDates?.installment, lateFilingDate);
   // 별지9호 ㊷ 연부연납 — 연부연납 일정표 카드와 같은 조립·같은 입력(신고기한 납부분을 뺀 허가 총세액)
   const installmentSurchargeElections = {
     elect2020Amendment: installmentElect2020,
@@ -351,6 +356,7 @@ export function InheritanceTaxResultView({
             decedentResidentNumber={decedentResidentNumber}
             decedentAddress={decedentAddress}
             splitPaymentAmount={ff9SplitPaymentAmount}
+            splitPaymentNote={ff9SplitPaymentNote}
             paymentInKindAmount={paymentInKindFilingAmount}
             paymentInKindNote={paymentInKindNote}
             installmentFilingAmount={ff9InstallmentAmount}
@@ -550,6 +556,7 @@ export function InheritanceTaxResultView({
             splitPaymentAmount={
               splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined
             }
+            lateFilingDate={lateFilingDate}
             exemptedPayable={bequestCorporateExemptedPayable(result)}
           />
         </PrintSection>
