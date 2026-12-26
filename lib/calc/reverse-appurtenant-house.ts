@@ -65,3 +65,29 @@ export function landFirstHouseAppurtenantMessage(label: string): string {
     "1세대1주택·다주택 중과로 판정하지 못해 같은 사실이 입력 순서에 따라 다르게 계산됩니다. 주택을 첫 자산으로, 토지는 함께 양도하는 자산으로 입력하세요 (소득세법 §89①3호·§104⑦)."
   );
 }
+
+/**
+ * SR1225-28(Q-14 (가)) — 겸용주택과 그 주택부수토지 카드를 따로 넣은 묶음인가(폼 기준): 첫 자산이 겸용이고 부수토지 카드가 있거나,
+ * 첫 자산이 부수토지이고 함께 양도하는 겸용주택이 있다. 겸용은 주택 부수토지를 전체 토지면적 × 주택 연면적 비율로 나누므로(영 §154④)
+ * 따로 넣은 토지는 그 계산에 들지 못한다 — ⑧이 막고 전체 토지면적에 합쳐 넣게 한다. ⑫는 `mixedUseAppurtenantCardWire`.
+ */
+export function mixedUseAppurtenantCardBundle(
+  assets: readonly ReverseAppurtenantAsset[],
+  declaredMode?: TransferFormData["assetSplitMode"],
+): boolean {
+  if (declaredMode === "fractional" || isFractionalSplitEntryBundle(assets)) return false;
+  const [primary, ...companions] = assets;
+  if (!primary) return false;
+  const isMixed = (a: ReverseAppurtenantAsset) => a.assetKind === "housing" && !!a.isMixedUseHouse;
+  const isCard = (a: ReverseAppurtenantAsset) => a.assetKind === "land" && a.landNature === "appurtenant";
+  return (isMixed(primary) && companions.some(isCard)) || (isCard(primary) && companions.some(isMixed));
+}
+
+/** ⑧·⑫ 공용 문구(SR1225-28) — `label`은 ⑧이 「자산 N」, ⑫는 빈 문자열. */
+export function mixedUseAppurtenantCardMessage(label: string): string {
+  const head = label ? `${label}: ` : "";
+  return (
+    `${head}겸용주택의 부수토지는 따로 토지 자산으로 나누어 계산하지 않습니다 — 이 토지를 겸용주택의 전체 토지면적에 합쳐 한 자산으로 입력하세요. ` +
+    "겸용주택은 전체 토지면적에 주택 연면적 비율을 곱해 주택 부수토지를 정하고 배율 한도를 판정합니다 (소득세법 시행령 §154③·④·⑦)."
+  );
+}

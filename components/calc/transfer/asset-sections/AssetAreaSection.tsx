@@ -236,9 +236,11 @@ interface Props {
   transferDate?: string;
   /** 첫 자산이 아님(함께 양도 카드) — 배율 초과분 분리 카드가 §164⑦ PHD 경로 해당 여부를 첫 자산에만 건다(#17-5) */
   isNonPrimary?: boolean;
+  /** SR1225-28 — 함께 양도 주택부수토지 카드가 있다(재개발 완공 아파트도 정착면적·소재지 구분을 받는다) */
+  hasAppurtenantCard?: boolean;
 }
 
-export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsset, transferDate, isNonPrimary }: Props) {
+export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsset, transferDate, isNonPrimary, hasAppurtenantCard }: Props) {
   return (
     <>
       {/* 면적 정보 — AREA_SCENARIOS_BY_ASSET_KIND 등재 자산유형 + 전용 위젯 보유 자산유형.
@@ -246,7 +248,7 @@ export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsse
              (`acquisitionArea`/`transferArea`)으로 흡수하지 않는다(F2 폐기 §11 준수). */}
       {(areaScenarioOptions(asset).length > 0 ||
         showFloorArea(asset) ||
-        showFootprintArea(asset) ||
+        showFootprintArea(asset, hasAppurtenantCard) ||
         isCommercialAreaAsset(asset) ||
         isGeneralBuildingAreaAsset(asset) ||
         (isRedevAreaAsset(asset) && shouldShowRedevValuationSection(asset)) ||
@@ -468,7 +470,7 @@ export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsse
           <div
             className={cn(
               showFloorArea(asset) &&
-                showFootprintArea(asset) &&
+                showFootprintArea(asset, hasAppurtenantCard) &&
                 "grid grid-cols-1 sm:grid-cols-2 gap-3 items-start",
             )}
           >
@@ -497,7 +499,7 @@ export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsse
               ⚠️ 상가·오피스텔은 여기서 렌더하지 않는다 — `AssetAreaCommercial`
                  카드 안(연면적 자동계산 박스 옆)이 그 자산유형의 입력 자리다.
                  같은 `AssetFootprintField`를 쓰므로 필드·testid는 동일하다. */}
-          {showFootprintArea(asset) && !isCommercialAreaAsset(asset) && (
+          {showFootprintArea(asset, hasAppurtenantCard) && !isCommercialAreaAsset(asset) && (
             <AssetFootprintField asset={asset} onChange={onChange} />
           )}
           </div>
@@ -505,7 +507,7 @@ export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsse
           {/* ── 부수토지 배율 판정용 소재지 구분 (영 §168의12 · §167의5 · §154⑦ — 배율 동일) ──
               「소득세법 시행령」 제154조 제7항은 **주택** 부수토지 한도라 상가·건물에는
               대응 개념이 없다 → `isFootprintConsumed`로 주택 전용 유지. */}
-          {showFootprintArea(asset) && isFootprintConsumed(asset) && parseDecimal(asset.buildingFootprintArea) > 0 && (
+          {showFootprintArea(asset, hasAppurtenantCard) && isFootprintConsumed(asset) && parseDecimal(asset.buildingFootprintArea) > 0 && (
             <div className="space-y-1 sm:col-span-2">
               <label className="text-xs text-muted-foreground">
                 부수토지 소재지 구분

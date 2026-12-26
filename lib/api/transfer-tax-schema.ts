@@ -38,6 +38,7 @@ import { addCompanionAcquisitionCauseRefines } from "./transfer-tax-schema-compa
 import { refineAppurtenantCardsZone } from "./transfer-tax-schema-companion-refines";
 import { refineAppurtenantCardsFootprint } from "./transfer-tax-schema-companion-refines";
 import { refineLandFirstHouseAppurtenant } from "./transfer-tax-schema-companion-refines";
+import { refineMixedUseAppurtenantCard } from "./transfer-tax-schema-companion-refines";
 import { refineSelfBuiltHousing, isSeparatedLike } from "./transfer-tax-schema-self-built-housing";
 import { refineUnregisteredSelfFarming } from "./transfer-tax-schema-refines";
 import { refineCompanionGbUnregisteredAxis } from "./transfer-tax-schema-refines";
@@ -308,6 +309,7 @@ export const propertySchema = z
     });
     // NBL2611-V4-HS02 — 부수토지 카드 합계가 정착면적 × 3을 넘는데 소재지 구분이 없으면 거부(⑧ `appurtenantCardsZoneError`와 같은 술어)
     refineAppurtenantCardsFootprint(data, companions, ctx); // SR1225-05 — 정착면적 필수(⑧ `appurtenantCardsFootprintError`)
+    refineMixedUseAppurtenantCard(data, companions, ctx); // SR1225-28 — 겸용 + 따로 넣은 부수토지(⑧ `mixedUseAppurtenantCardBundle`)
     refineLandFirstHouseAppurtenant(data, companions, ctx); // SR1225-05 결정 7 — 토지 첫 자산 + 주택 + 부수토지(⑧ `landFirstHouseAppurtenantBundle`)
     refineAppurtenantCardsZone(data, companions, ctx);
     if (companions.length > 0) {

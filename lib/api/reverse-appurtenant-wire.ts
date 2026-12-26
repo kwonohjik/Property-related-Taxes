@@ -44,3 +44,15 @@ export function landFirstHouseAppurtenantWire<C extends { assetKind?: string; la
   if (!hasHouse || !hasAppurtenant) return false;
   return reverseAppurtenantWireHouse(primary, companions, primary.buildingFootprintArea) === undefined;
 }
+
+/** SR1225-28 ⑫ — 겸용주택 + 따로 넣은 주택부수토지(주 자산 겸용 + 카드, 또는 주 자산 부수토지 + 겸용 컴패니언). ⑧ `mixedUseAppurtenantCardBundle`과 같은 구성. */
+export function mixedUseAppurtenantCardWire(
+  primary: { propertyType?: string; landNature?: string },
+  companions: ReadonlyArray<{ assetKind?: string; landNature?: string }>,
+): boolean {
+  const primaryCard = primary.propertyType === "land" && primary.landNature === "appurtenant_to_housing";
+  return (
+    (primary.propertyType === "mixed-use-house" && companions.some((c) => c.assetKind === "land" && c.landNature === "appurtenant_to_housing")) ||
+    (primaryCard && companions.some((c) => c.assetKind === "mixed_use_house"))
+  );
+}
