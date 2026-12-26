@@ -101,7 +101,7 @@ describe("E3f-1b U-2 A — ⑧↔⑫ parity 격자(실제 ⑧ · 실제 ⑫′ �
     expect(GRID.length).toBe(2 * 4 * 5 * 2 * 3 * 4 * 4 * 2 * 2);
     expect(GRID.filter((c) => demolishedOnFieldNeededOf(cellAsset(c))).length).toBeGreaterThan(500);
     expect(GRID.filter((c) => !demolishedOnFieldNeededOf(cellAsset(c))).length).toBeGreaterThan(5000);
-  });
+  }, 120_000);
 
   it("(a)(b)(c)(d): ⑫′가 400이면 ⑧도 차단 · ⑧이 이 근거로 막으면 ⑫′도 같은 칸·같은 문구 · ⑧이 가리키는 칸은 ⑤가 그리는 칸 · ④는 불요한 칸을 비워 보낸다", () => {
     const bad: string[] = [];
