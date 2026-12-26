@@ -106,7 +106,7 @@ export function mixedUsageChangeRegionUnknownNotice(p: {
       : change.shape === "partial" && change.changedArea > 0 && p.isOneHouseExempt;
   if (!applies || meets(true) === meets(false)) return undefined;
   return (
-    `소재지의 법정동 코드가 없어 상가를 주택으로 바꾼 날(${fmt(change.date)})의 조정대상지역 여부를 판정하지 못해, 바꾼 부분의 거주요건(「소득세법 시행령」 제154조 제1항 · 제5항 단서)을 ` +
+    `소재지의 법정동 코드가 없어 상가를 주택으로 바꾼 날(${fmt(change.date)})의 조정대상지역 여부를 판정하지 못해, 바꾼 부분의 거주요건(「소득세법 시행령」 제154조 제1항)을 ` +
     `「취득일 기준 조정대상지역」 답(${input.wasRegulatedAtAcquisition === true ? "해당" : "미해당"})으로 판정했습니다 — 주소 검색으로 소재지를 고르면 용도변경일 기준으로 다시 판정합니다 — 확인 필요`
   );
 }

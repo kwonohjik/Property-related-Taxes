@@ -9,6 +9,9 @@ import { residenceIntervalMonths } from "@/lib/stores/calc-wizard-asset-residenc
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
+/** 거주 차단 문구의 이유 — 「소득세법 시행령」 §154⑤ 단서(2024.2.29. 개정) 전 양도분에도 걸리므로 그 단서를 근거로 들지 않는다. */
+const NOT_HOUSE_BEFORE = "용도변경일 전에는 주택이 아니었고, 거주기간은 주택에 거주한 기간만 셉니다(「소득세법 시행령」 제154조 제1항).";
+
 export function commercialToHouseChangeDateIssue(p: {
   direction: string | undefined;
   usageChangeDate: string | undefined;
@@ -55,8 +58,8 @@ export function commercialToHouseIntervalIssues(p: {
       ? [{
           index,
           message:
-            `거주 구간 #${index + 1}: 입주일이 용도변경일(${from})보다 빠릅니다. 취득 때 전부 상가였던 건물은 상가를 주택으로 바꾼 날부터 보유기간을 세고` +
-            "(「소득세법 시행령」 제154조 제5항 단서) 거주기간은 그 보유기간 중 거주만 셉니다(같은 조 제1항). 용도변경일 전 거주는 빼고 입력하세요.",
+            `거주 구간 #${index + 1}: 입주일이 용도변경일(${from})보다 빠릅니다. 취득 때 전부 상가였던 건물은 ${NOT_HOUSE_BEFORE} ` +
+            "용도변경일 전 거주는 빼고 입력하거나 용도변경일을 확인하세요.",
         }]
       : [],
   );
@@ -76,8 +79,7 @@ export function commercialToHouseResidenceOverflowIssue(p: {
   const max = residenceIntervalMonths(from, to);
   if (p.months <= max) return null;
   return (
-    `거주기간: ${p.months}개월이 용도변경일(${from})부터 양도일까지의 ${max}개월을 넘습니다. 취득 때 전부 상가였던 건물은 상가를 주택으로 바꾼 날부터 ` +
-    "보유기간을 세고(「소득세법 시행령」 제154조 제5항 단서) 거주기간은 그 보유기간 중 거주만 셉니다(같은 조 제1항). " +
+    `거주기간: ${p.months}개월이 용도변경일(${from})부터 양도일까지의 ${max}개월을 넘습니다. 취득 때 전부 상가였던 건물은 ${NOT_HOUSE_BEFORE} ` +
     `용도변경일 전 거주를 빼고 ${max}개월 이하로 입력하거나 용도변경일을 확인하세요.`
   );
 }

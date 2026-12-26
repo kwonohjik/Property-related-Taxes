@@ -145,3 +145,23 @@ describe("SR1225-136 [2] — 법정동 코드 없는 겸용: 용도변경일 지
     expect(count(r.warnings, NOTICE)).toBe(0);
   });
 });
+
+describe("SR1225-136 — 2024.2.29. 전 양도분의 문구는 시행 전인 §154⑤ 단서를 근거로 들지 않는다", () => {
+  const OLD = { transferDate: "2023-06-10" };
+  const oldForm = (shape: J, o: J, change: string) => mkForm({ assets: [C2H(change, { ...shape, ...o })], houses: [], form: { ...NOT_REGULATED, ...OLD } });
+
+  it("거주 상한 · 구간 차단 문구 — 차단은 그대로", () => {
+    const over = messages(oldForm(ALL_COMMERCIAL, { residencePeriodMonthsAsset: "60" }, "2021-12-01")).filter((m) => m.includes("18개월을 넘습니다"));
+    const pre = messages(oldForm(ALL_COMMERCIAL, { residenceInputMode: "interval", residencePeriods: [{ moveInDate: "2019-01-01", moveOutDate: "2020-12-31" }] }, "2021-12-01"))
+      .filter((m) => m.includes("입주일이 용도변경일(2021-12-01)보다 빠릅니다"));
+    expect([over.length, pre.length]).toEqual([1, 1]);
+    for (const m of [...over, ...pre]) expect(m).not.toContain("제5항");
+  });
+
+  it("코드 없는 소재지의 확인 필요 고지", async () => {
+    const r = await run(oldForm(ALL_COMMERCIAL, { regionCode: "" }, "2020-01-10"));
+    const notice = r.warnings.filter((w) => String(w).includes("법정동 코드가 없어 상가를 주택으로 바꾼 날"));
+    expect(notice).toHaveLength(1);
+    expect(String(notice[0])).not.toContain("제5항");
+  });
+});
