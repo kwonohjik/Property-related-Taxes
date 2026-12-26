@@ -228,20 +228,21 @@ describe("국세가 파트를 합치거나 버려도 지방은 지방 가산율�
   const excess = (o: Partial<TransferTaxInput>) =>
     split({ acquisitionDate: D("2014-04-01"), landAcquisitionDate: D("2014-04-01"), buildingFootprintArea: 60, acquisitionArea: 1200, appurtenantLandZone: "non_urban", ...o } as Partial<TransferTaxInput>, 480_000_000, 320_000_000, 70_000_000, 30_000_000);
 
-  it("2028년 비사업용 +20%p = 2주택 +20%p라 국세 파트가 합쳐져도 지방은 34,802,000", () => {
+  it("2028년 비사업용 +20%p = 2주택 +20%p로 국세 세율이 같아져도 지방은 34,802,000", () => {
     const i = excess({ transferDate: D("2028-06-01") });
     expect(calculateTransferTax(i, rates).localIncomeTax).toBe(34_802_000);
     expect(calculateTransferTax(i, nbl28).localIncomeTax).toBe(34_802_000);
   });
-  it("2027년 3주택 완화 +10%p = 비사업용 +10%p라 합쳐져도 지방은 39,727,000", () => {
+  it("2027년 3주택 완화 +10%p = 비사업용 +10%p로 국세 세율이 같아져도 지방은 39,727,000", () => {
     const i = excess({ householdHousingCount: 3 });
     expect(calculateTransferTax(i, rates).localIncomeTax).toBe(39_727_000);
     expect(withRelief(() => calculateTransferTax(i, rates)).localIncomeTax).toBe(39_727_000);
   });
-  it("반대로 국세만 파트로 갈려도 지방은 32,406,000", () => {
+  // 지방(+30%p)은 토지 · 건물 세율이 68%로 같지만 해당 호가 달라 따로 계산한다(Q-6) — 토지 184,060,000 + 건물 116,060,000의 10%
+  it("지방 가산율에서 파트 세율이 같아져도 따로 계산해 30,012,000", () => {
     const i = split({ householdHousingCount: 3, landAcquisitionDate: D("2025-09-01"), acquisitionDate: D("2015-01-01"), annualBasicDeductionUsed: 2_500_000 }, 400_000_000, 300_000_000, 100_000_000, 100_000_000);
-    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(32_406_000);
-    expect(withRelief(() => calculateTransferTax(i, rates)).localIncomeTax).toBe(32_406_000);
+    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(30_012_000);
+    expect(withRelief(() => calculateTransferTax(i, rates)).localIncomeTax).toBe(30_012_000);
   });
   it("다건 — 국세 1호가 이겨 주택 파트가 버려져도 지방 합산 단위는 남는다: 28,812,000", () => {
     const items = [
