@@ -27,6 +27,7 @@ import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-form.types";
 import { houseRow, redevAptForm, allIssues } from "./_helpers/redev-one-house-route";
 import { runSingle } from "./_helpers/single-multi-route-parity";
+import { crisisOriginSources } from "@/lib/tax-engine/multi-house-surcharge-crisis-origin";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
@@ -189,5 +190,14 @@ describe("SR1225-144 자가 재건축 행 — 판정일이 종전주택 취득�
   it("F2-144-6: 행 취득일 2014-03-10 / 종전 2010-05-01 · 증여 당시 세대 미답 → ⑧ 1건(수정 전 0건 — 질문이 열리지 않았다)", () => {
     const f = housingForm({ ...giftSame("2014-03-10"), giftSameHousehold: "no", ...SR("2010-05-01") });
     expect(allIssues(f).filter((i) => i.message.includes("증여받을 당시 증여자와 같은 세대였는지 선택하세요"))).toHaveLength(1);
+  });
+});
+
+describe("SR1225-119 위기 취득 취득 경위 근거", () => {
+  it("F2-119: 같은 세대 증여 · 상속 근거 목록에 부동산거래관리과-236(2010.2.11.)을 싣고, 상가 원조합원 목록에는 싣지 않는다", () => {
+    for (const kind of ["same_household_gift", "same_household_inheritance"] as const) {
+      expect(crisisOriginSources(kind)).toContain("부동산거래관리과-236 (2010.2.11.)");
+    }
+    expect(crisisOriginSources("original_member_shop").join(" ")).not.toContain("부동산거래관리과-236");
   });
 });

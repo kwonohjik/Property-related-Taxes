@@ -13,7 +13,8 @@
  *  · 판정일 종류마다 보는 경위가 다르다(SR1225-52 · 54 · 55 — `crisisOriginFactsForKind`). 지분(`share`) 판정일 행은 보지 않는다(판정일이 지분 취득일이다).
  *    주택 출자 원조합원(`original_member_house`) 행은 판정일(종전주택 취득일)이 증여일·상속개시일과 같은 날일 때만 증여·상속 경위를 본다(결정 Q-30).
  *    토지 출자 준공일은 증여·상속 경위를 보지 않고(결정 Q-31) 승계조합원 준공일은 배제하지 않고 확인 필요를 알린다(결정 Q-32).
- *  · 이월과세(§97의2): `giftHouseholdBasis`가 A·B 양쪽 입력에 같이 실려 같은 사실로 읽는다. 시나리오 A의 판정일이 증여자 취득일인 기존 동작은 바꾸지 않는다.
+ *  · 이월과세(§97의2): `giftHouseholdBasis`가 A·B 양쪽 입력에 같이 실려 같은 사실로 읽는다.
+ *    이월과세(§97의2) 시나리오 A의 위기 취득 판정일 — 명부 있는 경로(`HouseInfo` 양도 행)는 행 취득일(증여받은 날), 명부 없는 경로(`judgeCrisisAcquisitionOfInput`)는 STEP 0.5가 바꾼 본문 취득일(증여자 취득일)로 판정한다. 명부 없는 경로는 화면에서 닿지 않는다(SR1225-92 — 값은 바꾸지 않는다).
  *  · 부담부증여 자체(증여자의 양도)·비사업용 토지·겸용주택 NBL은 대상이 아니다.
  *  · 도달 범위: 엔진은 양도 행만 판정한다. 증여·상속·이월과세(yes) 경위와 상가 원조합원 갈래(`original_member_shop`)는 계산기 UI·route까지 닿는다 — 상가 갈래는 양도 주택 취득 경위의
  *    「원조합원 — 상가를 출자해 재건축된 주택」(`sellingHouseRebuildKind`)이 양도 행 `originalMemberNonHouse`·`originalMemberApprovalDate`로 싣는다. 재개발/재건축 APT 자산 종류는 토지만 출자한 원조합원 완공APT에서만 같은 갈래를 토글로 받고 인가일은 재개발 카드(`redevApprovalDate`)를 읽는다.
@@ -192,7 +193,14 @@ export const CRISIS_ORIGIN_SHOP_CONFLICT_NOTICE = "관할 세무서 또는 세�
 export function crisisOriginSources(kind: CrisisOriginKind): string[] {
   return kind === "original_member_shop"
     ? [CRISIS_ACQ_SOURCES.ADDENDUM, CRISIS_ACQ_SOURCES.EXEC_SHOP]
-    : [CRISIS_ACQ_SOURCES.ADDENDUM, CRISIS_ACQ_SOURCES.EXEC_SAME_HOUSEHOLD, CRISIS_ACQ_SOURCES.EXEC_RULING, CRISIS_ACQ_SOURCES.TRIBUNAL_GIFT, CRISIS_ACQ_SOURCES.TRIBUNAL_INHERITANCE];
+    : [
+        CRISIS_ACQ_SOURCES.ADDENDUM,
+        CRISIS_ACQ_SOURCES.EXEC_SAME_HOUSEHOLD,
+        CRISIS_ACQ_SOURCES.EXEC_RULING,
+        CRISIS_ACQ_SOURCES.RULING_SAME_HOUSEHOLD_2010, // SR1225-119
+        CRISIS_ACQ_SOURCES.TRIBUNAL_GIFT,
+        CRISIS_ACQ_SOURCES.TRIBUNAL_INHERITANCE,
+      ];
 }
 
 /** 확인 필요 안내 — `date`는 판정일(YYYY-MM-DD). 모름(`confirmed === false`)이면 모른 사실과 그렇게 읽은 방향을 한 문장 더한다. */

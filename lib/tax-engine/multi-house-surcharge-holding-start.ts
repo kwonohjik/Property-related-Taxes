@@ -53,7 +53,8 @@ export type SurchargeCrisisKind = "redev_successor_completion" | "redev_land_com
  *  2. `originalMemberHouseAcquisitionDate`(≤ 행 취득일) — 주택을 출자한 원조합원의 종전주택 취득일(O-50 기본안 — 재건축주택은 기존주택의 연장)
  *  3. `selfRebuildHouseAcquisitionDate`(≤ 행 취득일) — SR1225-144 자가 재건축 주택의 헐기 전 종전주택 취득일(결정 Q-52 — 원조합원 갈래와 같은 기준)
  *  4. `shareAcquisitionDate`  5. 행 취득일
- * 상속·이월과세 행은 바꾸지 않는다 — 이월과세는 STEP 0.5가 `crisisAcquisitionDate`를 싣지 않아 지금처럼 바뀐 본문 취득일이다(O-37 범위 밖).
+ * 상속·이월과세 행은 바꾸지 않는다(O-37 범위 밖 — STEP 0.5가 `crisisAcquisitionDate`를 싣지 않는다).
+ * 이월과세(§97의2) 시나리오 A의 위기 취득 판정일 — 명부 있는 경로(`HouseInfo` 양도 행)는 행 취득일(증여받은 날), 명부 없는 경로(`judgeCrisisAcquisitionOfInput`)는 STEP 0.5가 바꾼 본문 취득일(증여자 취득일)로 판정한다. 명부 없는 경로는 화면에서 닿지 않는다(SR1225-92 — 값은 바꾸지 않는다).
  */
 export function resolveSurchargeCrisisAcquisition(h: HouseInfo): { date: Date; kind: SurchargeCrisisKind } {
   if (h.crisisAcquisitionDate) {
