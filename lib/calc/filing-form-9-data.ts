@@ -194,15 +194,17 @@ export function buildFilingForm9Data(
     0,
   );
   //   상속인별 배부표가 없는 구성(수유자·비영리법인만 등)은 합계열이 비므로 엔진이 공제한 값을 직접 읽는다.
-  const b30 = result.heirAllocationResult
+  //   상속인별 한도의 합이 산출세액을 넘으면 넘는 부분은 공제하지 않는다(서일46014-10996 — 엔진 giftTaxCredit과 같은 상한).
+  const b30 = Math.min(b25, result.heirAllocationResult
     ? rowTotal("row-10c-corpCredit") + rowTotal("row-12c-credit") - specialInTwelveC
-    : result.creditDetail.giftTaxCredit + (result.corporateExemption?.priorGiftCreditAmount ?? 0);
+    : result.creditDetail.giftTaxCredit + (result.corporateExemption?.priorGiftCreditAmount ?? 0));
   // ㉛ 조특법 §30의5·§30의6 특례 증여세액공제 — 엔진이 상속세 산출세액에서 직접 공제한 값(작성방법 13: 구분하여 각각)
   const b31 = result.creditDetail.specialTreatmentCredit ?? 0;
   const b29 = b30 + b31; // ㉙ 소계 = ㉚ + ㉛
   // ㉜ §29 외국납부·㉝ §30 단기재상속은 별지 제9호서식에 상속인별 칸이 없어(전체 1건) creditDetail 직접 참조 (M-49).
   //    상속인별 배부표에는 납부비율 안분 행(row-other-credit-alloc)이 있지만 이 칸의 값은 안분 전 합계다.
-  const b32 = result.creditDetail.foreignTaxCredit;
+  //    0 하한 — 2026-12-26 전에 저장된 결과에는 위 초과분이 음수 외국납부세액공제로 들어 있을 수 있다.
+  const b32 = Math.max(0, result.creditDetail.foreignTaxCredit);
   const b33 = result.creditDetail.shortTermReinheritCredit;
   // ㉞ §69 신고세액공제 — 엔진이 결정세액에서 뺀 값(creditDetail) = 총액 × 율 원 미만 반올림(교재 책 1867).
   //    배부표 ⑭는 같은 총액을 상속인별로 1원 단위 배분한 값이라, 두 기준(Σ⑬ = 요약 §69 기준)이 같으면 Σ⑭ = ㉞이다

@@ -25,8 +25,9 @@ import { priorGiftDateIssue } from "@/lib/calc/prior-gift-date-rule";
 import { autoComputeEditedPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
 import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
 import { deriveShortTermReinheritBand } from "@/lib/tax-engine/credits/short-term-reinheritance";
-import type { InheritanceTaxInput, InheritanceTaxResult, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { Heir, InheritanceTaxInput, InheritanceTaxResult, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const SON = { id: "son", relation: "child", name: "아들", birthDate: "1970-04-04" };
 const DAU = { id: "dau", relation: "child", name: "딸", birthDate: "1973-07-07" };
@@ -128,6 +129,13 @@ describe("N-11 — 외국납부세액공제 0 하한", () => {
     expect(r.creditDetail.giftTaxCredit).toBe(163_500_000);
     expect(r.creditDetail.foreignTaxCredit).toBe(0);
     expect(r.finalTax).toBe(0);
+    // 별지 제9호 — ㉚·㉘은 ㉕를 넘지 않고 ㉕ − ㉘ = ㊲
+    const v = buildFilingForm9Data(r, [DAU] as unknown as Heir[]).values;
+    expect([v["㉕"], v["㉚"], v["㉜"], v["㉘"], v["㊲"]]).toEqual([163_500_000, 163_500_000, 0, 163_500_000, 0]);
+    // 그 전에 저장된 결과(음수 외국납부세액공제)도 같은 칸 값이다
+    const old = { ...r, creditDetail: { ...r.creditDetail, giftTaxCredit: 164_597_315, foreignTaxCredit: -1_097_315 } };
+    const o = buildFilingForm9Data(old, [DAU] as unknown as Heir[]).values;
+    expect([o["㉚"], o["㉜"], o["㉘"]]).toEqual([163_500_000, 0, 163_500_000]);
   });
 
   it("수수료가 없으면 종전과 같다 (§28 165,000,000 · 결정 0)", async () => {
@@ -270,6 +278,30 @@ describe("N-33 — §47② 1천만원 미만", () => {
     const corp = { doneeId: "co", isHeir: false, beneficiaryType: "corporate" as const, doneeRelation: undefined };
     expect(second(8e6, corp).corporateGiftComputedTax).toBe(150_000_000);
     expect(second(1e7, corp).corporateGiftComputedTax).toBe(152_000_000);
+  });
+});
+
+describe("N-33 — 같은 날 증여는 1천만원 판정과 관계없이 함께 과세한다 (상증법 §47①)", () => {
+  const friend = { doneeId: "f1", isHeir: false, doneeRelation: "none" as const };
+  const corp = { doneeId: "co", isHeir: false, beneficiaryType: "corporate" as const, doneeRelation: undefined };
+  const D = "2023-04-01";
+  const taxOf = (g: PriorGift) => g.corporateGiftComputedTax ?? g.giftTaxPaid;
+  const total = (rows: PriorGift[]) => fresh(rows).reduce((s, g) => s + taxOf(g), 0);
+
+  it.each([["지인", friend], ["영리법인", corp]])("🔴 %s 같은 날 800만 + 7억 = 708,000,000 × 30%% − 6천만 = 152,400,000 (입력 순서 무관)", (_n, extra) => {
+    expect(total([row(D, 8e6, extra), row(D, 7e8, extra)])).toBe(152_400_000);
+    expect(total([row(D, 7e8, extra), row(D, 8e6, extra)])).toBe(152_400_000);
+  });
+
+  it.each([["지인", friend], ["영리법인", corp]])("%s 앞선 날 500만(미합산) + 같은 날 800만 + 7억 — 그 날 증여끼리만 합친다", (_n, extra) => {
+    const g = fresh([row("2022-04-01", 5e6, extra), row(D, 8e6, extra), row(D, 7e8, extra)]);
+    expect(g.map(taxOf)).toEqual([500_000, 800_000, 151_600_000]);
+  });
+
+  it("자녀 — 앞선 날 500만이 쓴 공제는 같은 날 증여에서 되살아나지 않는다", () => {
+    const g = fresh([row("2022-04-01", 5e6), row(D, 8e6), row(D, 7e8)]);
+    // (708,000,000 − 남은 공제 45,000,000) × 30% − 60,000,000 = 138,900,000
+    expect(g.map(taxOf)).toEqual([0, 0, 138_900_000]);
   });
 });
 

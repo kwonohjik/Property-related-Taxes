@@ -21,7 +21,7 @@ const row = (giftDate: string, giftAmount: number, giftTaxPaid: number): PriorGi
 });
 
 let cur: PriorGift[] = [];
-function Rig({ initial }: { initial: PriorGift[] }) {
+function Rig({ initial, death = "2026-03-01" }: { initial: PriorGift[]; death?: string }) {
   const [gifts, setGifts] = useState(initial);
   return (
     <PriorGiftInput
@@ -32,7 +32,8 @@ function Rig({ initial }: { initial: PriorGift[] }) {
       }}
       mode="inheritance"
       heirs={[C1]}
-      currentDeathDate="2026-03-01"
+      currentDeathDate={death}
+      currentGiftDate={death}
     />
   );
 }
@@ -80,5 +81,10 @@ describe("증여일 월 수정 — 회차 순서가 뒤집힘", () => {
     const dialog = await open(0);
     type(dialog, "월", "0");
     expect(within(dialog).getByTestId("gift-prior-date-after-notice").textContent).toContain("달력에 없는 날짜");
+  });
+
+  it.each(["2025-00-06", "2025-13-06", "2025-02-30"])("상속개시일이 달력에 없는 날짜(%s)여도 화면이 죽지 않는다", (death) => {
+    render(<Rig initial={initial()} death={death} />);
+    expect(screen.getByTestId("prior-gift-table-row-0")).toBeTruthy();
   });
 });

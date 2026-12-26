@@ -372,7 +372,7 @@ export function calcInheritanceTaxCredits(
       label: "증여세액공제 — 산출세액(할증 포함)을 넘는 부분은 공제하지 않음",
       amount: giftTaxCredit,
       lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
-      note: `공제 전 ${giftTaxCreditBeforeCap.toLocaleString("ko-KR")} (서일46014-10996)`,
+      note: `공제 전 ${giftTaxCreditBeforeCap.toLocaleString("ko-KR")} (서일46014-10996 — 세대생략 할증까지 공제하는지는 확인 필요)`,
     });
   }
 

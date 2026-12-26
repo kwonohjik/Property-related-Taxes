@@ -109,10 +109,12 @@ function isAggregatable(g: PriorGift): boolean {
 
 /**
  * §47② 「해당 증여일 전 10년 이내에 동일인으로부터 받은 증여재산가액을 합친 금액이 1천만원 이상인 경우에는 그 가액을 … 가산한다」 —
- * 앞 증여만 합친 금액으로 판정한다(엔진 `aggregatePriorGiftsForGift`와 같은 해석). 미만이면 이 회차는 단독으로 과세됐다.
+ * 앞선 날의 증여가 있고 그 합계가 1천만원 미만이면 가산하지 않는다(엔진 `aggregatePriorGiftsForGift`와 같은 해석).
+ * 같은 날 증여는 이 판정에 넣지 않는다 — §47① 「증여일 현재 … 증여재산가액을 합친 금액」이라 금액과 관계없이 함께 과세한다.
  */
-function meetsAggregationThreshold(gifts: PriorGift[], priorIdx: number[]): boolean {
-  return priorIdx.reduce((s, i) => s + gifts[i].giftAmount, 0) >= GIFT.AGGREGATION_THRESHOLD;
+function isBelowAggregationThreshold(gifts: PriorGift[], priorIdx: number[], giftDate: string): boolean {
+  const earlier = priorIdx.filter((i) => gifts[i].giftDate < giftDate);
+  return earlier.length > 0 && earlier.reduce((s, i) => s + gifts[i].giftAmount, 0) < GIFT.AGGREGATION_THRESHOLD;
 }
 
 /** 영리법인 합산 자동계산 대상 행 — 영리법인(수증자 지정)·가액·증여일이 있고 조특법 특례가 아닌 행 */
@@ -137,6 +139,7 @@ function isCorporateAggregatable(g: PriorGift): boolean {
  *   이 회차 세액 = 합산 산출세액 − Σ앞 회차 세액(그 행에 입력된 ⑩a, 비었으면 같은 식으로 구한 자동값)
  *
  * 같은 영리법인 = 같은 `doneeId`(수증자 미지정 행은 같은 법인인지 알 수 없어 합산하지 않는다 — 단건 값). 같은 날은 입력 순서.
+ * 앞선 날의 증여 합계가 1천만원 미만이면 합산하지 않는다 — §47② 문언을 그대로 쓴 것이고, 위 회신은 1천만원을 다루지 않는다(확인 필요).
  * 앞 회차에 §58② 한도(합산 산출세액 × 앞 회차 과세표준 ÷ 합산 과세표준)는 두지 않는다 — 회신에 없고, 공제 없는 누진세율에서는
  * 앞 회차 단건 세액이 그 한도를 넘지 않는다(평균세율은 가액이 클수록 같거나 커진다). 직접 고쳐 쓴 앞 회차 값이 크면 이 회차가 그만큼 준다.
  */
@@ -149,7 +152,7 @@ export function autoComputeCorporateGiftTaxInList(gifts: PriorGift[], index: num
   const ref = parseISO(target.giftDate);
   const isEarlier = (i: number) =>
     gifts[i].giftDate < target.giftDate || (gifts[i].giftDate === target.giftDate && i < index);
-  const priorIdx = gifts
+  const windowPriorIdx = gifts
     .map((_, i) => i)
     .filter(
       (i) =>
@@ -159,7 +162,10 @@ export function autoComputeCorporateGiftTaxInList(gifts: PriorGift[], index: num
         isEarlier(i) &&
         isWithinSec47Window(gifts[i].giftDate, ref),
     );
-  if (priorIdx.length === 0 || !meetsAggregationThreshold(gifts, priorIdx)) return single;
+  const priorIdx = isBelowAggregationThreshold(gifts, windowPriorIdx, target.giftDate)
+    ? windowPriorIdx.filter((i) => gifts[i].giftDate === target.giftDate)
+    : windowPriorIdx;
+  if (priorIdx.length === 0) return single;
 
   const windowAmount = priorIdx.reduce((s, i) => s + gifts[i].giftAmount, target.giftAmount);
   const aggregatedTax = estimateTax(windowAmount, target.giftDate);
@@ -178,7 +184,7 @@ export function autoComputeCorporateGiftTaxInList(gifts: PriorGift[], index: num
  * 증여세산출세액」)는 합산 산출세액에서 앞 회차 세액(§58)을 뺀 값이다
  * (서면인터넷방문상담4팀-1833, 2005.10.6. · 교재 인용 서사-916, 2004.6.22.).
  *
- *   앞 증여 합계가 1천만원 미만이면 가산하지 않는다(§47②) — 이 회차 가액 − 남은 §53 공제에 세율.
+ *   앞선 날의 증여 합계가 1천만원 미만이면 가산하지 않는다(§47②) — 이 날 증여 가액 − 남은 §53 공제에 세율.
  *   합산 과세표준 = Σ(합산기간 안 증여재산가액 − §53 순차 공제)   [기간: 10년, 1999.1.1. 전 증여분 5년]
  *   합산 산출세액 = §56 세율 (§55② 과세최저한 포함)
  *   앞 회차 공제 = Min(앞 회차 기납부 증여세 합, 합산 산출세액 × 앞 회차 과세표준 ÷ 합산 과세표준)  [§58]
@@ -261,10 +267,15 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number,
   const originalDeductions = resolved ? sequentialRelationDeductions(resolved.rows) : donorIdx.map(() => 0);
   const posOf = (i: number) => donorIdx.indexOf(i);
   const originalDeductionOf = (i: number) => originalDeductions[posOf(i)] ?? 0;
-  // §47② 1천만원 미달 — 앞 증여를 가산하지 않고 이 회차만 과세한다. 앞 증여가 쓴 증여재산공제는 §53 후단 10년 한도에 들어가므로
-  // 남은 공제만 뺀다(엔진 `aggregatePriorGiftsForGift`의 미달 안내와 같은 규칙 — 세액공제 리뷰 N-33).
-  if (!meetsAggregationThreshold(gifts, priorIdx))
-    return estimateTax(Math.max(0, target.giftAmount - originalDeductionOf(index) - mbs[index]), target.giftDate);
+  // §47② 1천만원 미달 — 앞선 날의 증여를 가산하지 않고 이 날 증여만 과세한다. 앞 증여가 쓴 증여재산공제는 §53 후단 10년 한도에
+  // 들어가므로 남은 공제만 뺀다(엔진 `aggregatePriorGiftsForGift`의 미달 안내와 같은 규칙 — 세액공제 리뷰 N-33).
+  // 같은 날 앞 순번 행이 있으면 함께 과세한 세액에서 그 행의 세액을 뺀다(§47①).
+  if (isBelowAggregationThreshold(gifts, priorIdx, target.giftDate)) {
+    const sameDay = priorIdx.filter((i) => gifts[i].giftDate === target.giftDate);
+    const dayBase = [...sameDay, index].reduce((s, i) => s + gifts[i].giftAmount - originalDeductionOf(i) - mbs[i], 0);
+    const sameDayPaid = sameDay.reduce((s, i) => s + (gifts[i].giftTaxPaid ?? 0), 0);
+    return Math.max(0, estimateTax(Math.max(0, dayBase), target.giftDate) - sameDayPaid);
+  }
   // 이번 합산의 과세표준 — 합산기간 안 증여에 §53 공제를 날짜순으로 + 그 증여들에 적용된 §53의2 공제
   // (§53의2①② 「§53 공제와 별개로 과세가액에서 공제」 · ③ 「공제받았거나 받을 금액」 합계 1억 — §53과 같은 문형).
   // 설명되는 명시 행은 입력된 창 밖 앞 증여가 쓰던 몫을 자동 행과 같이 받는다(엔진 「풀린 공제」와 같은 판정).
