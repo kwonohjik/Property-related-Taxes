@@ -27,6 +27,14 @@ export type SplitAcqMode = NonNullable<SplitPartResult["acqMode"]>;
 
 const PART_LABEL: Record<SplitPartKey, string> = { land: "토지", building: "건물" };
 
+/**
+ * 본인 신고분이 아닌 파트 열의 머리글 표지 — 결과 화면·PDF가 같은 값을 쓴다. 「토지만 양도」에서 건물을 이번 계약으로 함께 양도하지 않았으면
+ * (「아니오」 · SR1225-140) 건물 소유자와 무관하게 「이번 양도 아님」이다(본인 건물일 수도 있다). 그 밖에는 「타인 소유」.
+ */
+export function splitNotOwnedHeaderNote(sd: Pick<SplitGainResult, "landOnlyBuildingNotSold">, key: SplitPartKey): string {
+  return key === "building" && sd.landOnlyBuildingNotSold === true ? " (이번 양도 아님)" : " (타인 소유)";
+}
+
 /** 다건 통산 표에서 차손을 준 파트의 이름(`LossOffsetRow.fromPart`) — 4뷰가 같은 어휘를 쓴다. */
 export const LOSS_OFFSET_PART_LABEL = { land: "토지", building: "건물", non_business_land: "배율 초과 토지" } as const;
 

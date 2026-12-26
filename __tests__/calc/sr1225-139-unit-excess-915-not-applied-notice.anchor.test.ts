@@ -29,7 +29,7 @@ const SP: J = {
   hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2013-07-10", landAcqMode: "actual", buildingAcqMode: "actual", landAcquisitionPrice: "205714286", buildingAcquisitionPrice: "257142857",
   saleSplitMode: "actual", landTransferPrice: "480000000", buildingTransferPrice: "600000000", landStandardPriceAtTransfer: "240000000", buildingStandardPriceAtTransfer: "300000000",
 };
-const NOTICE = "재산세제과-915 방식을 적용하지 못했습니다";
+const NOTICE = "기획재정부 재산세제과-915(2011.10.27.) 회신 방식을 적용하지 못했습니다";
 
 async function calc(assets: J[]): Promise<{ tax: number | undefined; warnings: string[] }> {
   const f = mk({ assets, n: 0, td: "2026-08-20" });

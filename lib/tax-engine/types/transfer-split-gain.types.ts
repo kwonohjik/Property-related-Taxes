@@ -526,6 +526,11 @@ export interface SplitGainResult {
   /** 본인 신고 부분 — UI 결과 뷰 표시용 */
   selfOwns: "both" | "building_only" | "land_only";
   /**
+   * SR1225-140 — 토지만 본인 주택에서 건물을 이번 계약으로 함께 양도하지 않았다(「아니오」 · `landOnlyBuildingNotSold`) — 표시 전용 echo.
+   * 결과 화면·PDF의 건물 열 머리글이 「타인 소유」 대신 「이번 양도 아님」을 쓴다(`splitNotOwnedHeaderNote` · 세액 불변).
+   */
+  landOnlyBuildingNotSold?: true;
+  /**
    * 산출세액이 파트별 §104② 기산일로 **세율을 판정한 결과인가**(D1-3, 표시 전용) — `resolveSplitAwareTax`가 낸 값을
    * 실제 세액을 쓰는 호출부(단건 STEP 7 · 다건 `assetTaxOf`)가 싣는다. `false`면 게이트(결손·소유자 분리·세율 특칙 등)로
    * 자산 단위 `calcTax`가 건물 기산일 하나로 계산했으므로 결과뷰는 파트 「세율 기산일」(`appliedRateBasisDate`)을 내지 않는다.

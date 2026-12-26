@@ -9,9 +9,23 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
 import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
-import { HOUSE, mk, issues, run, taxOf, type J } from "./_helpers/sr1225-d3-pipeline";
+import { HOUSE, mk, issues, other, run, taxOf, type J } from "./_helpers/sr1225-d3-pipeline";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { SplitGainDetailSection } from "@/components/calc/results/transfer/SplitGainDetailSection";
+import { TransferSplitSection } from "@/lib/pdf/ResultPdfTransferSections";
+
+/** react-pdf 요소 트리의 텍스트 토큰(`split-owner-nonowned-pdf-legacy.ui.anchor.test.tsx`와 같은 방식). */
+function pdfTokens(node: unknown, out: string[] = []): string[] {
+  if (node === null || node === undefined || typeof node === "boolean") return out;
+  if (typeof node === "string" || typeof node === "number") return (out.push(String(node)), out);
+  if (Array.isArray(node)) return (node.forEach((c) => pdfTokens(c, out)), out);
+  const el = node as ReactElement<{ children?: unknown }>;
+  if (typeof el.type === "function") return pdfTokens((el.type as (p: unknown) => unknown)(el.props), out);
+  return pdfTokens((el.props as { children?: unknown } | undefined)?.children, out);
+}
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never);
@@ -134,6 +148,17 @@ describe("SR1225-140 건물을 함께 양도하지 않는 토지만 양도", () 
     expect(x.r.isExempt).toBe(false);
   }, 30_000);
 
+  it("「아니오」면 결과 화면·PDF 분리 표의 건물 머리글이 「건물 (이번 양도 아님)」 — 「예」(건물 타인 소유 · 함께 양도)는 「건물 (타인 소유)」 그대로", async () => {
+    const headerOf = (x: J) => {
+      const sd = x.r.splitDetail;
+      const html = renderToStaticMarkup(createElement(SplitGainDetailSection, { splitDetail: sd }));
+      const pdf = pdfTokens(TransferSplitSection({ r: x.r }));
+      return { screen: /건물 \((이번 양도 아님|타인 소유)\)/.exec(html)?.[0], pdf: pdf[pdf.indexOf("건물") + 1] };
+    };
+    expect(headerOf((await taxFor(LO(NO), 0)).x)).toEqual({ screen: "건물 (이번 양도 아님)", pdf: " (이번 양도 아님)" });
+    expect(headerOf((await taxFor(LO(YES), 0)).x)).toEqual({ screen: "건물 (타인 소유)", pdf: " (타인 소유)" });
+  }, 30_000);
+
   it.each([
     // [이름, 자산 덧붙임, 다른 주택, 폼] — 계약 총액을 토지분으로 본 사실은 판정 · 세대 · 수용 예외와 무관하게 세액을 바꾼다(브라우저 확인에서 1채 · 2채 고지 0건 ·
     // 검증 D3-W2: 다른 세대 0채는 「다른 세대」 고지만, 수용 예외 1채는 고지 0건이던 것)
@@ -171,6 +196,26 @@ describe("SR1225-140 건물을 함께 양도하지 않는 토지만 양도", () 
     // 「예」는 표2(80%)로 공제하고 사유 고지가 없다.
     const yes = (await taxFor(LO({ ...YES, residencePeriodMonthsAsset: "120" }), 0, "2025-06-10", form)).x;
     expect(taxOf(yes)).toBe(7_821_818);
+    expect(yes.r.longTermHoldingDeduction).toBe(236_363_636);
+    expect(reasonHits(yes)).toEqual([]);
+  }, 30_000);
+
+  it("D3-Y1 — 비과세 판정 주택 수에서 빠지는 다른 주택(재고주택)이 있어도 표2 계산과 같은 주택 수로 1주택 축을 재어 사유 고지가 한 번 실린다", async () => {
+    // 위 D3-X1 시료 + 부동산매매업자 재고주택 1채(집행기준 89-154-5 — 비과세 판정 주택 수에서 뺀다 · 제외 전 2채 · 제외 뒤 1채).
+    const form = { presaleRights: [{ id: "p1", type: "presale_right", acquisitionDate: "2022-03-01", region: "capital" }], householdNoPresaleRightsConfirmed: false };
+    const houses = [other("h1", { isInventoryHouse: true, inventoryBusinessKind: "real_estate_dealer" })];
+    const runOf = async (o: J) => {
+      const f = mk({ assets: [LO({ ...o, residencePeriodMonthsAsset: "120" })], houses, td: "2025-06-10", form });
+      expect(issues(f)).toEqual([]);
+      const x = await run(f);
+      expect(x.status, x.err).toBe(200);
+      return x;
+    };
+    const no = await runOf(NO);
+    expect(no.r.isExempt).toBe(false);
+    expect(reasonHits(no)).toHaveLength(1);
+    // 「예」는 같은 주택 수로 표2를 적용한다 — 1주택 축이 선다는 실측.
+    const yes = await runOf(YES);
     expect(yes.r.longTermHoldingDeduction).toBe(236_363_636);
     expect(reasonHits(yes)).toEqual([]);
   }, 30_000);

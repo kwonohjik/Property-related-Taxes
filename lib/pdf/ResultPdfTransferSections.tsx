@@ -44,6 +44,7 @@ import {
   type SplitGainPartSummary,
 } from "@/lib/tax-engine/transfer-tax-split-display";
 import { lossOffsetGiverText } from "@/lib/tax-engine/transfer-tax-split-display";
+import { splitNotOwnedHeaderNote } from "@/lib/tax-engine/transfer-tax-split-display";
 import { multiTransferFinalDue } from "@/lib/calc/result-headline-tax";
 import type { SplitGainResult } from "@/lib/tax-engine/types/transfer-split-gain.types";
 import { phdConvertedPriceName } from "@/components/calc/results/transfer/phd-housing-term";
@@ -292,7 +293,7 @@ export function TransferSplitSection({ r, phdApartment }: { r: R; phdApartment?:
     const p = partOf(key);
     return p ? pick(p) : "-"; // 소유자 분리의 비소유 파트(타인 소유)는 값을 싣지 않는다
   };
-  const ownerNote = (key: "land" | "building") => (partOf(key) ? "" : " (타인 소유)");
+  const ownerNote = (key: "land" | "building") => (partOf(key) ? "" : splitNotOwnedHeaderNote(sd as unknown as SplitGainResult, key));
   const swapParts = summary.parts.filter((p) => p.swapApplied);
   const carryover = splitCarryoverView(sd as unknown as SplitGainResult);
   return (
