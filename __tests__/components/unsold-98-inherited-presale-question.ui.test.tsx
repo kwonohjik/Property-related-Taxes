@@ -53,7 +53,7 @@ describe("행 ⑥ 분양권 상속 질문", () => {
     render(<HouseEntryCountExclusionSection house={row("unsold_98_3", true)} onUpdate={() => {}} />);
     expect(screen.queryByTestId("house-row-count-exclusion-acquired-by-gift")).toBeNull();
     cleanup();
-    render(<HouseEntryCountExclusionSection house={row("unsold_98_8", false)} onUpdate={() => {}} />);
+    render(<HouseEntryCountExclusionSection house={row("unsold_98_4", false)} onUpdate={() => {}} />);
     expect(screen.queryByTestId("house-row-count-exclusion-acquired-by-gift")).toBeNull();
   });
 
