@@ -87,7 +87,7 @@ describe("NBL2611-C8 — 신축 주택 배율 초과분 «미분리» 고지", (
     const r = (await runCalc(form({ acquisitionCause: "purchase", acquisitionDate: "2010-03-01", fixedAcquisitionPrice: "500,000,000", ownershipNumerator: "50", ownershipDenominator: "100" }))) as Loose;
     const w = warningsOf(r).filter((x) => UNSEPARATED.test(x));
     expect(w).toHaveLength(1);
-    expect(w[0]).toMatch(/이 입력 조합\(토지·건물 취득일이 같은 부담부증여·지분·/);
+    expect(w[0]).toMatch(/이 입력 조합\(매매 취득이 아니거나 2005-04-30 전에 취득한 같은 날 부담부증여·지분·/);
     expect(w[0]).not.toMatch(NEW_CONS_TEXT);
   });
 });

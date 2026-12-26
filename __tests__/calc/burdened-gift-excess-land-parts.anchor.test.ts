@@ -83,8 +83,52 @@ describe("부담부증여 × 취득일 다름 × 배율 초과 토지", () => {
     expect(r.calculatedTax).toBe(59_240_800);
   });
 
-  it("취득일이 같으면 아직 분리하지 않고, 비과세가 아니어도 미분리를 알린다", async () => {
-    const r = await run({ ...EXCESS, ...SAME_DAY }, TWO_HOUSES);
+  // 같은 날 취득: 개별주택가격 취득 5억 · 양도 20억을 가목 : 나목(토지 ㎡당 × 1,000㎡ : 건물)으로 나눈다.
+  // 취득 6:4 → 토지 3억 · 건물 2억 / 양도 7:3 → 토지 14억 · 건물 6억. 채무 8억 → 토지 양도 5.6억 · 취득 10억×60%×0.4 = 2.4억 → 토지 차익 3.2억 · 초과분 1.44억.
+  const SAME_STD = {
+    ...SAME_DAY, standardPricePerSqmAtAcq: "300000", buildingStandardPriceAtAcq: "200000000",
+    standardPricePerSqmAtTransfer: "1400000", buildingStandardPriceAtTransfer: "600000000",
+  } as unknown as Partial<AssetForm>;
+
+  it("취득일이 같은 매매 취득 — 기준시가 비율로 나눠 초과분 1.44억을 분리", async () => {
+    const r = await runCalc(form([house({ ...residence, ...EXCESS, ...SAME_STD })]));
+    expect(r.issues).toEqual([]);
+    expect(r.status, JSON.stringify(r.json?.error ?? {})).toBe(200);
+    expect(r.result.splitDetail.nonBusinessLandPart).toMatchObject({ excessArea: 450, gain: 144_000_000 });
+    expect(unseparated(r.result)).toEqual([]);
+  });
+
+  // 기준시가 평가: 취득 토지 3억 × 0.4 = 1.2억 · 개산공제 360만 → 토지 차익 5.6억 − 1.2억 − 360만 = 4.364억 → 초과분 196,380,000.
+  it("기준시가 평가도 같은 비율로 나눈다", async () => {
+    const std = { bgValuationMode: "sangjeungbeop_standard", standardPriceAtTransfer: "2000000000" } as Partial<AssetForm>;
+    const r = await run({ ...EXCESS, ...SAME_STD, ...std });
+    expect(r.splitDetail!.nonBusinessLandPart!.gain).toBe(196_380_000);
+  });
+
+  it("함께 양도 둘째 주택도 분리한다", async () => {
+    const second = house({ ...residence, ...EXCESS, ...SAME_STD, assetId: makeDefaultAsset(2).assetId, assetLabel: makeDefaultAsset(2).assetLabel });
+    const first = house({ ...residence, ...SAME_DAY, actualSalePrice: "1,000,000,000" });
+    const r = await runCalc(form([first, second], TWO_HOUSES));
+    expect(r.status, JSON.stringify(r.json?.error ?? {})).toBe(200);
+    expect(r.json.data.aggregated.properties[1].splitDetail.nonBusinessLandPart.gain).toBe(144_000_000);
+  });
+
+  it("같은 날 + 초과인데 구분 기준시가가 없으면 ⑧이 막고, 직접 API도 400", async () => {
+    const r = await runCalc(form([house({ ...residence, ...EXCESS, ...SAME_DAY })]));
+    expect(r.issues.map((i) => i.field)).toContain("standardPricePerSqmAtAcq");
+    expect(r.status).toBe(400);
+  });
+
+  it("같은 날 + 배율 이내면 요구하지 않고, 기준시가를 넣어도 결과가 같다", async () => {
+    const a = await runCalc(form([house({ ...residence, ...SAME_DAY })]));
+    const b = await runCalc(form([house({ ...residence, ...SAME_STD })]));
+    expect(a.issues).toEqual([]);
+    expect(b.result.totalTax).toBe(a.result.totalTax);
+    expect(b.result.splitDetail).toBeUndefined();
+  });
+
+  it("2005-04-30 전 취득(같은 날)은 분리하지 않고 미분리를 알린다", async () => {
+    const r = await run({ ...EXCESS, ...SAME_DAY, acquisitionDate: "2004-03-01" }, TWO_HOUSES);
     expect(r.splitDetail?.nonBusinessLandPart).toBeUndefined();
     expect(unseparated(r)).toHaveLength(1);
   });
