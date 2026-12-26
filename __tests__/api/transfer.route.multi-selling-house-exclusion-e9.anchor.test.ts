@@ -157,6 +157,7 @@ const THREE_PLUS: [string, Exclusion, string?][] = [
     {
       longTermRental: {
         isLongTermRental: true,
+        rentalType: "A", rentalStartOfficialPrice: "300000000", rentIncreaseUnder5Pct: true, // SR1225-12 — 유형 필수(결과 불변 유형)
         isRegisteredRental: true,
         rentalRegistrationDate: "2017-01-01",
         businessRegistrationDate: "2017-01-01",

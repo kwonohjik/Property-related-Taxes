@@ -25,7 +25,7 @@ const row = (id: string, acquisitionDate: string, over: Record<string, unknown>)
 
 test("[MTE-1] 혼인 2022 → 임대주택 2023 취득(일시적 2주택 신규 주택) — ⑳ 세대 구성 성립 · 비과세 · 불성립 안내 없음", async ({ page }) => {
   await gotoTransferHoldingsStep(page, {
-    houses: [row("r1", "2023-01-01", { isLongTermRental: true }), row("h3", "2015-01-01", { mergeOrigin: "counterpart_side" })],
+    houses: [row("r1", "2023-01-01", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" }), row("h3", "2015-01-01", { mergeOrigin: "counterpart_side" })],
     assetOver: {
       acquisitionDate: "2008-01-01",
       actualSalePrice: "1000000000",

@@ -73,7 +73,7 @@ const B = (price = OK) => ({
   standardPriceAtPriorTransfer: "200,000,000",
   standardPriceAtTransferForPhrp: "300,000,000",
 });
-const rental = (flag = true, acq = "2023-01-01") => houseRow("r1", acq, { ...NC, isLongTermRental: flag } as never);
+const rental = (flag = true, acq = "2023-01-01") => houseRow("r1", acq, { ...NC, isLongTermRental: flag, rentalType: "A", rentalStartOfficialPrice: "100000000" } as never);
 const SP98 = houseRow("h3", "1996-06-01", {
   ...NC,
   countExclusion: {

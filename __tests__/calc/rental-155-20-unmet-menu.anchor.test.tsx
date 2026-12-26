@@ -46,6 +46,7 @@ const row = (isLongTermRental = true) => ({
   acquisitionDate: "2023-01-01",
   officialPrice: "700000000",
   isLongTermRental,
+  rentalType: "A", rentalStartOfficialPrice: "700000000", // SR1225-12 — 유형 필수(결과 불변 유형)
   isApartment: false,
   acquisitionOrigin: "general",
 });

@@ -41,8 +41,8 @@ const PARENTAL = { parentalCareMergeDate: "2023-06-28", parentalCareParentAge: "
 const LATE = { ...PARENTAL, parentalCareMergeDate: "2025-06-28" };
 const MARRIAGE = { marriageDate: "2023-06-28", isFirstTransferredInMerge: true };
 const A = other("a", "2018-09-27", { mergeOrigin: "counterpart_side" });
-const B = other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true });
-const R = other("r", "2018-09-27", { isLongTermRental: true });
+const B = other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
+const R = other("r", "2018-09-27", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
 const R0 = { residenceInputMode: "direct", residencePeriods: [] };
 const R30 = { residencePeriods: [{ moveInDate: "2019-08-08", moveOutDate: "2022-02-08" }] };
 const MIXED = {
@@ -269,7 +269,7 @@ describe("MHS2612-MS-12 · MS-19 겸용 — 카드 임대 호를 중과 주택 �
 
 describe("합가 상대 쪽 임대 — 중과 고지", () => {
   const notice = (r: { result: { warnings?: string[] } }) => (r.result.warnings ?? []).filter((m) => m.includes("중과 판정의 주택 수는")).join("\n");
-  const rows = [other("a", "2018-09-27", { mergeOrigin: "counterpart_side", ...PRICEY }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, ...PRICEY })];
+  const rows = [other("a", "2018-09-27", { mergeOrigin: "counterpart_side", ...PRICEY }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", ...PRICEY })];
   const base = { region: GANGNAM, rhe: CARVE, merge: PARENTAL, houses: rows, transfer: "2026-06-18", extra: BIG };
   it("MX-21 ★ 강남 거주 0 · 3주택 중과 → 겸용도 같은 문장", async () => {
     const r = await runCalc(form(base));

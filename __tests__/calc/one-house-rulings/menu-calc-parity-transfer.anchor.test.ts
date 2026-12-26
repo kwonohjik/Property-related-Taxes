@@ -88,7 +88,11 @@ function neutralFill(t: TransferFormData): TransferFormData {
   );
   // SR1225-43 — 가액기준 지역 권리는 계산기가 가액을 요구한다. 3억 초과(5억)는 종전 미입력과 같이 주택 수에 넣는 값이라 결론을 바꾸지 않는다.
   const presaleRights = (t.presaleRights ?? []).map((r) => ({ ...r, rightValue: r.rightValue || "500000000" }));
-  return { ...t, assets, presaleRights } as TransferFormData;
+  // SR1225-12 — 계산기는 장기임대 선언 행에 유형을 요구한다(1주택 판정 메뉴는 묻지 않는 칸). 가목·기준시가 1억으로 채운다(E197·G066 결론 불변 실측).
+  const houses = (t.houses ?? []).map((h) =>
+    h.isLongTermRental && !h.rentalType ? { ...h, rentalType: "A" as const, rentalStartOfficialPrice: h.rentalStartOfficialPrice || "100000000" } : h,
+  );
+  return { ...t, assets, presaleRights, houses } as TransferFormData;
 }
 
 /** 중과 메뉴 「양도 주택이 장기임대주택(§167의3①2호)」 선언 — 같은 store라 핸드오프로 계산기에 실린다. */
@@ -99,6 +103,7 @@ function withSellingRental2ho(form: OneHouseJudgmentFormData): OneHouseJudgmentF
       ...(form.sellingHouseExclusion ?? {}),
       longTermRental: {
         isLongTermRental: true,
+        rentalType: "A", rentalStartOfficialPrice: "300000000", rentIncreaseUnder5Pct: true, // SR1225-12 — 유형 필수(결과 불변 유형)
         isRegisteredRental: true,
         rentalRegistrationDate: "2012-01-02",
         businessRegistrationDate: "2012-01-02",

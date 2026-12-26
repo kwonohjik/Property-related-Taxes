@@ -387,6 +387,7 @@ describe("MH-L ⑳ A 장특 배제 — 세율 영향 카드 ↔ 시뮬레이션 
   const rentalRow = (id: string) => ({
     id, region: "capital", regionCode: C.GANGNAM, acquisitionDate: "2016-01-01", officialPrice: "300000000",
     isLongTermRental: true, isApartment: false, acquisitionOrigin: "general",
+    rentalType: "A", rentalStartOfficialPrice: "300000000", // SR1225-12 — 유형 필수(결과 불변 유형)
   });
   const cardForm = (transferDate: string, acquisitionDate = "2015-01-01") =>
     buildCaseForm({
@@ -598,7 +599,7 @@ describe("MH-P2 0061 — 합가 × ⑳ 상대 쪽 카드만 (MHS2612-MS-03)", ()
     c.form.asset.residencePeriodMonthsAsset = residenceMonths;
     c.form.houses = [{ id: "a", acquisitionDate: "2018-09-27", mergeOrigin: "counterpart_side", ...P4 }];
     if (mode === "roster") {
-      c.form.houses.push({ id: "b", acquisitionDate: "2018-09-27", mergeOrigin: "counterpart_side", isLongTermRental: true, ...P4 });
+      c.form.houses.push({ id: "b", acquisitionDate: "2018-09-27", mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", ...P4 });
       c.form.asset.rentalHousingException.rentalUnits = [];
     }
     if (mode === "undeclared") c.form.asset.rentalHousingException = { applyException: false };
