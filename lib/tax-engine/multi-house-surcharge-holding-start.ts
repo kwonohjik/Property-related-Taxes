@@ -42,7 +42,7 @@ export function resolveSurchargeHoldingStart(h: HouseInfo): { date: Date; kind: 
   return { date: h.acquisitionDate, kind: "acquisition" };
 }
 
-export type SurchargeCrisisKind = "redev_successor_completion" | "redev_land_completion" | "original_member_house" | "share" | "acquisition";
+export type SurchargeCrisisKind = "redev_successor_completion" | "redev_land_completion" | "original_member_house" | "self_rebuild_house" | "share" | "acquisition";
 
 /**
  * MHS2612-MS-20 (O-37) — 위기 취득 특례(「소득세법」 부칙(2008.12.26.) 제14조① 「2009년 3월 16일부터 2012년 12월 31일까지 취득한 자산」) 판정일.
@@ -51,7 +51,8 @@ export type SurchargeCrisisKind = "redev_successor_completion" | "redev_land_com
  * 우선순위(처음 맞는 것):
  *  1. `crisisAcquisitionDate` — 재개발 승계·토지 출자 신축주택의 준공일(영 §162①4호). kind는 함께 실린 `holdingPeriodStartKind`로 가른다(승계 → 승계, 그 밖 → 토지 출자)
  *  2. `originalMemberHouseAcquisitionDate`(≤ 행 취득일) — 주택을 출자한 원조합원의 종전주택 취득일(O-50 기본안 — 재건축주택은 기존주택의 연장)
- *  3. `shareAcquisitionDate`  4. 행 취득일
+ *  3. `selfRebuildHouseAcquisitionDate`(≤ 행 취득일) — SR1225-144 자가 재건축 주택의 헐기 전 종전주택 취득일(결정 Q-52 — 원조합원 갈래와 같은 기준)
+ *  4. `shareAcquisitionDate`  5. 행 취득일
  * 상속·이월과세 행은 바꾸지 않는다 — 이월과세는 STEP 0.5가 `crisisAcquisitionDate`를 싣지 않아 지금처럼 바뀐 본문 취득일이다(O-37 범위 밖).
  */
 export function resolveSurchargeCrisisAcquisition(h: HouseInfo): { date: Date; kind: SurchargeCrisisKind } {
@@ -60,6 +61,9 @@ export function resolveSurchargeCrisisAcquisition(h: HouseInfo): { date: Date; k
   }
   if (h.originalMemberHouseAcquisitionDate && h.originalMemberHouseAcquisitionDate.getTime() <= h.acquisitionDate.getTime()) {
     return { date: h.originalMemberHouseAcquisitionDate, kind: "original_member_house" };
+  }
+  if (h.selfRebuildHouseAcquisitionDate && h.selfRebuildHouseAcquisitionDate.getTime() <= h.acquisitionDate.getTime()) {
+    return { date: h.selfRebuildHouseAcquisitionDate, kind: "self_rebuild_house" }; // SR1225-144
   }
   if (h.shareAcquisitionDate) return { date: h.shareAcquisitionDate, kind: "share" };
   return { date: h.acquisitionDate, kind: "acquisition" };
@@ -150,7 +154,8 @@ export function crisisAcquisitionEcho(input: MultiHouseSurchargeInput, result: M
   if (!selling) return undefined;
   const { date, kind } = resolveSurchargeCrisisAcquisition(selling);
   const redev = kind === "redev_successor_completion" || kind === "redev_land_completion";
-  if (!redev && !(kind === "original_member_house" && date.getTime() !== selling.acquisitionDate.getTime())) return undefined;
+  const memberOrRebuild = kind === "original_member_house" || kind === "self_rebuild_house"; // SR1225-144
+  if (!redev && !(memberOrRebuild && date.getTime() !== selling.acquisitionDate.getTime())) return undefined;
   return {
     kind,
     date: ymdOf(date),
@@ -168,9 +173,21 @@ export const HOLDING_START_HOUSEHOLD_BUILDING_NOTICE =
 export const HOLDING_START_LAND_ONLY_NOTICE =
   "토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다.";
 
-/** W3 — 주택을 출자한 원조합원 신축주택의 위기 취득 판정일은 종전주택 취득일로 했다(재건축주택은 기존주택의 연장). 직접 해석이 없어 준공일로 보면 결론이 달라진다(O-50). */
+/**
+ * W3 — 주택을 출자한 원조합원 신축주택의 위기 취득 판정일은 종전주택 취득일로 했다(재건축주택은 기존주택의 연장 · O-50). 준공일로 보면 결론이 달라질 때만 낸다.
+ * SR1225-144 — 근거 문장을 고쳤다: 판결은 판결문 일부만 확인했고 확정 여부를 확인하지 못했다(계획서 F §3.2). 결론(종전주택 취득일)은 그대로다.
+ */
 export const CRISIS_HOUSE_CONTRIBUTED_NOTICE =
-  "주택을 출자한 원조합원 신축주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다(재건축주택은 기존주택의 연장). 이 특례에 대한 직접 해석은 없어 준공일로 보면 결론이 달라집니다 — 확인이 필요합니다.";
+  "주택을 출자한 원조합원 신축주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다(재건축주택은 기존주택의 연장). " +
+  "참고: 서울행정법원 2023구단73451 · 서면-2026-부동산-1543(판결의 확정 여부는 확인하지 못했습니다). 준공일로 보면 결론이 달라집니다 — 확인이 필요합니다.";
+
+/**
+ * SR1225-144 (결정 Q-52) — 자가 재건축 주택을 헐기 전 종전주택 취득일로 판정했다. 완공일(행 취득일)로 보면 결론이 달라질 때만 낸다(W3와 같은 방식).
+ * 판결의 종전 건물은 일부만 주택이라 「주택을 헐고 지은 사안」이라고 적지 않는다(계획서 F §3.2).
+ */
+export const CRISIS_SELF_REBUILD_NOTICE =
+  "헐기 전 종전주택 취득일로 위기 취득 특례를 판정했습니다(재산세제과-910 · 부동산거래관리과-0561 · 부동산거래관리과-366). " +
+  "서울행정법원 2025구단52314와 서울고등법원 2025누8680은 신축주택 취득일로 판단했고, 확정 여부는 확인하지 못했습니다 — 확인이 필요합니다.";
 
 /** W3′ — 주택 출자 원조합원의 준공일이 비어 W3 반사실을 만들 수 없을 때(준공일은 이 갈래에서 필수 칸이 아니다). */
 export const CRISIS_HOUSE_CONTRIBUTED_NO_COMPLETION_NOTICE =
@@ -219,6 +236,17 @@ export function redevHoldingNotices(
     rateApplicable(result) !== rateApplicable(recompute(withRow({ crisisAcquisitionDate: selling.acquisitionDate })))
   ) {
     notices.push(CRISIS_HOUSE_CONTRIBUTED_NOTICE);
+  }
+  // SR1225-144 — 자가 재건축: 판정일만 행 취득일(완공일)로 되돌린 반사실(경위 사실은 행 취득일 규칙으로 본다)과 세율 가산 여부가 갈릴 때. 기산은 원래 완공일이라 바뀌지 않는다.
+  const rebuildDate = selling.selfRebuildHouseAcquisitionDate;
+  if (
+    rebuildDate &&
+    resolveSurchargeCrisisAcquisition(selling).kind === "self_rebuild_house" &&
+    rebuildDate.getTime() < selling.acquisitionDate.getTime() &&
+    result.surchargeType !== "none" &&
+    rateApplicable(result) !== rateApplicable(recompute(withRow({ selfRebuildHouseAcquisitionDate: undefined })))
+  ) {
+    notices.push(CRISIS_SELF_REBUILD_NOTICE);
   }
   return notices;
 }

@@ -9,9 +9,20 @@
 import { CRISIS_ACQ_EXCLUSION_WINDOW, CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
-export function crisisOriginInheritanceHint(asset: Pick<AssetForm, "acquisitionCause" | "acquisitionDate">): string | undefined {
-  const date = asset.acquisitionDate;
-  if (asset.acquisitionCause !== "inheritance" || !date) return undefined;
-  if (date < CRISIS_ACQ_EXCLUSION_WINDOW.start || date > CRISIS_ACQ_EXCLUSION_WINDOW.end) return undefined;
+/** 자가 재건축 블록의 키 — 판정 메뉴(모델 1: 취득일 = 종전주택 취득일)는 넘기지 않는다 */
+type SelfRebuildKeys = Partial<Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate">>;
+
+/**
+ * SR1225-144 — 위기 취득 판정일이 창(2009.3.16.~2012.12.31.) 안일 수 있는가. 행 취득일과, 자가 재건축 블록이면 헐기 전 종전주택 취득일(엔진 판정일 · 결정 Q-52)을 함께 본다.
+ * 둘 중 하나라도 창 안이면 묻는다 — 블록 질문이 닫힌 뒤 남은 값(명부 없는 경로는 행 취득일로 판정)에서도 묻지 않은 채 특례가 남지 않게 둘을 합친다.
+ */
+export function crisisJudgmentDateInWindow(asset: { acquisitionDate?: string } & SelfRebuildKeys): boolean {
+  const inWindow = (d: string | undefined) => !!d && d >= CRISIS_ACQ_EXCLUSION_WINDOW.start && d <= CRISIS_ACQ_EXCLUSION_WINDOW.end;
+  const existing = asset.sellingHouseRebuildKind === "self_rebuild" ? asset.sellingHouseExistingAcquisitionDate : undefined;
+  return inWindow(asset.acquisitionDate) || (!!asset.acquisitionDate && !!existing && existing <= asset.acquisitionDate && inWindow(existing));
+}
+
+export function crisisOriginInheritanceHint(asset: Pick<AssetForm, "acquisitionCause" | "acquisitionDate"> & SelfRebuildKeys): string | undefined {
+  if (asset.acquisitionCause !== "inheritance" || !crisisJudgmentDateInWindow(asset)) return undefined;
   return `상속개시일이 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}~${CRISIS_ACQ_EXCLUSION_WINDOW.end}이면 동일세대 상속은 위기 취득 특례(기본세율)가 배제되어 다주택 중과세율을 적용합니다(${CRISIS_ACQ_SOURCES.EXEC_SAME_HOUSEHOLD}). 이 칸을 끄면 별도세대로 계산합니다.`;
 }

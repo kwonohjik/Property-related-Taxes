@@ -11,7 +11,8 @@
  * 같은 leaf로 읽는다(계획서 `redev-apt-gift-household-fact.plan.md` Q-1 a).
  */
 import { toOptionalDate } from "@/lib/api/date-coerce";
-import { CRISIS_ACQ_EXCLUSION_WINDOW, TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { crisisJudgmentDateInWindow } from "./crisis-origin-inheritance-hint";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { maxPriorResidenceMonthsBetween } from "@/lib/tax-engine/one-house/gift-household-basis";
 import { priorResidenceCapLabel } from "@/lib/tax-engine/one-house/gift-household-basis";
@@ -23,7 +24,9 @@ import { successorGiftHouseholdStartIssue } from "@/lib/tax-engine/one-house/red
 
 /** 세대 사실을 묻는 자산인가를 가르는 키 — 재개발 축 키는 판정 메뉴 자산에 없을 수 있어 선택이다. */
 type GiftFactAssetKind = Pick<AssetForm, "acquisitionCause" | "assetKind"> &
-  Partial<Pick<AssetForm, "redevSubject" | "redevIsSuccessorMember" | "redevOriginalAssetType" | "redevReceiveOnlyMode">>;
+  Partial<Pick<AssetForm, "redevSubject" | "redevIsSuccessorMember" | "redevOriginalAssetType" | "redevReceiveOnlyMode">> &
+  // SR1225-144 — 자가 재건축 블록의 헐기 전 종전주택 취득일(위기 취득 판정일)
+  Partial<Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate">>;
 
 type GiftFactFields = GiftFactAssetKind &
   Pick<
@@ -133,13 +136,13 @@ type GiftCrisisOriginFields = Pick<AssetForm, "acquisitionCause" | "giftSameHous
  *  · 세대 사실을 묻는 자산(`giftHouseholdFactVisible` — 증여받은 주택 · 주택 출자 원조합원 완공 APT)이고 취득일(증여일 — 완공 APT는 종전주택을 증여받은 날)이
  *    위기 취득 창(2009.3.16.~2012.12.31.) 안일 때만(SR1225-53). 완공 APT의 위기 취득 판정일은 본문 취득일(종전주택 취득일)이라 이 사실이 결론을 가른다.
  *    토지 출자 · 승계조합원은 준공일로 판정하고 증여 경위가 결론을 바꾸지 않아(결정 Q-31 · Q-32) 묻지 않는다.
+ *    자가 재건축 블록은 헐기 전 종전주택 취득일이 판정일이라(SR1225-144) 그 날짜가 창 안이어도 묻는다(`crisisJudgmentDateInWindow`).
  *  · 「계속 같은 세대 = 예」이면 증여 당시도 같은 세대라 묻지 않는다(④가 `same`으로 읽는다). 증여자 사망이면 「계속 같은 세대」를 묻지 않으므로 이 칸이 유일한 답이다.
  * 계산기 호출부는 `calcGiftHouseholdFactAsked`(첫 자산·D2 제외)를 함께 건다. 판정 메뉴 호출부는 다주택 중과 메뉴일 때만 건다(1주택 판정은 이 특례를 읽지 않는다).
  */
 export function giftCrisisOriginAsked(asset: GiftCrisisOriginFields | undefined): boolean {
   if (!asset?.assetKind || !giftHouseholdFactVisible({ ...asset, assetKind: asset.assetKind })) return false; // SR1225-53
-  const date = asset.acquisitionDate;
-  if (!date || date < CRISIS_ACQ_EXCLUSION_WINDOW.start || date > CRISIS_ACQ_EXCLUSION_WINDOW.end) return false;
+  if (!crisisJudgmentDateInWindow(asset)) return false; // SR1225-144 — 자가 재건축은 종전주택 취득일도 본다
   return asset.giftSameHousehold !== "yes" || asset.giftDonorDeceased;
 }
 

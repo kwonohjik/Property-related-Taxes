@@ -165,3 +165,22 @@ describe("SR1225-53 주택 출자 원조합원 완공 APT 증여 — 증여 당�
     expect(allIssues(redevForm({ ...succ, ...redevGift("2010-02-27", { giftSameHousehold: "no" }) })).filter((i) => i.message.includes(CRISIS_QUESTION))).toHaveLength(0);
   });
 });
+
+describe("SR1225-144 자가 재건축 행 — 판정일이 종전주택 취득일이어도 증여 · 상속 경위는 날짜와 무관하게 본다", () => {
+  const SR = (existing: string) => ({ sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: existing });
+  const ORIGIN_NOTICE = "같은 세대원(증여자)으로부터 증여받은 주택이라";
+  it("F2-144-4: 행 취득일 = 종전주택 취득일 2010-02-01 → 배제(총 367,961,000)", async () => {
+    expect((await run(housingForm({ ...giftSame("2010-02-01"), ...SR("2010-02-01") }))).totalTax).toBe(367_961_000);
+  });
+  it("F2-144-5: 행 취득일 2011-09-01 · 2014-03-10 / 종전 2010-02-01 · 2010-05-01 → 둘 다 배제(총 367,961,000) + 경위 고지", async () => {
+    for (const [row, existing] of [["2011-09-01", "2010-02-01"], ["2014-03-10", "2010-05-01"]]) {
+      const o = await run(housingForm({ ...giftSame(row), ...SR(existing) }));
+      expect(o.totalTax, row).toBe(367_961_000);
+      expect(o.has(ORIGIN_NOTICE), row).toBe(1);
+    }
+  });
+  it("F2-144-6: 행 취득일 2014-03-10 / 종전 2010-05-01 · 증여 당시 세대 미답 → ⑧ 1건(수정 전 0건 — 질문이 열리지 않았다)", () => {
+    const f = housingForm({ ...giftSame("2014-03-10"), giftSameHousehold: "no", ...SR("2010-05-01") });
+    expect(allIssues(f).filter((i) => i.message.includes("증여받을 당시 증여자와 같은 세대였는지 선택하세요"))).toHaveLength(1);
+  });
+});

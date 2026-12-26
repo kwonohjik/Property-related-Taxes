@@ -32,7 +32,7 @@ interface MultiHouseSurchargeDetail {
   cardRentalHouseIds?: string[];
   /** 소득세법 부칙(2008.12.26.) 제14조① — 취득기간(2009.3.16~2012.12.31) 세율 중과배제(장특 배제는 유지). MHS2612-C37 */
   rateSurchargeStatutoryExcluded?: boolean;
-  /** MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo. 이 카드는 `original_member_house` 갈래(블록 모델)만 읽는다 */
+  /** MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo. 이 카드는 `original_member_house` · `self_rebuild_house`(SR1225-144) 갈래(블록 모델)만 읽는다 */
   crisisAcquisition?: { kind: string; date: string };
   /** 위기 취득 특례의 취득 경위 배제 echo(집행기준 104-0-9·10) — 있으면 `rateSurchargeStatutoryExcluded`는 없고 일반 중과로 흐른다. 안내문은 `warnings`에 있다 */
   crisisOriginBar?: NonNullable<MultiHouseSurchargeResult["crisisOriginBar"]>;
@@ -137,6 +137,8 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge,
         <div className="px-4 py-2 bg-blue-50 dark:bg-blue-900/20 border-b border-border text-xs text-blue-800 dark:text-blue-300 leading-snug">
           {detail.crisisAcquisition?.kind === "original_member_house"
             ? `판정일 ${detail.crisisAcquisition.date}(헐기 전 종전주택 취득일)이 2009.3.16~2012.12.31`
+            : detail.crisisAcquisition?.kind === "self_rebuild_house" // SR1225-144 — 자가 재건축도 같은 판정일
+            ? `판정일 ${detail.crisisAcquisition.date}(헐고 다시 짓기 전 종전주택 취득일)이 2009.3.16~2012.12.31`
             : "양도주택 취득일이 2009.3.16~2012.12.31"}{" "}
           — 다주택 <strong>중과세율 배제(기본세율)</strong> 적용({CRISIS_ACQ_SOURCES.ADDENDUM}·{CRISIS_ACQ_SOURCES.RULING}).
           {lthdExcludedBySurcharge && (

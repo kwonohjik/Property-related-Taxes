@@ -93,6 +93,7 @@ export interface CrisisAcquisitionJudgment {
  *  · 행 취득일(`acquisition`·종류 없음): 증여·상속·상가 출자 모두 본다.
  *  · 지분 취득일(`share`): 보지 않는다.
  *  · 주택 출자 원조합원 종전주택 취득일(`original_member_house`): 판정일이 증여일·상속개시일과 같은 날일 때만 그 경위를 본다(결정 Q-30). 상가 출자는 보지 않는다.
+ *  · 자가 재건축 종전주택 취득일(`self_rebuild_house` · SR1225-144): 증여·상속 경위는 날짜가 달라도 본다. 상가 출자는 보지 않는다.
  *  · 토지 출자 준공일(`redev_land_completion`): 증여·상속은 보지 않는다(결정 Q-31 — 집행기준은 「주택」을 받은 경우다). 상가 출자는 본다.
  *  · 승계조합원 준공일(`redev_successor_completion`): 여기서는 아무것도 보지 않는다 — 증여·상속은 `successorRightOrigin`으로 따로 알린다(결정 Q-32).
  */
@@ -109,6 +110,9 @@ export function crisisOriginFactsForKind(
       return undefined;
     case "original_member_house":
       return pick({ gift: sameDay.gift ? facts.gift : undefined, inheritance: sameDay.inheritance ? facts.inheritance : undefined });
+    case "self_rebuild_house":
+      // SR1225-144 — 헐고 다시 지은 사람이 종전주택을 같은 세대원에게서 받았다면 그 증여·상속이 곧 종전주택의 취득이다 — 날짜가 달라도 본다(계획서 F §3.2 교차 검토 정정).
+      return pick({ gift: facts.gift, inheritance: facts.inheritance });
     case "redev_land_completion":
       return pick({ shop: facts.shop });
     default:

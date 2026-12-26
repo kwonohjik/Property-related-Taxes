@@ -39,7 +39,8 @@ type GiftFields = Pick<
 > &
   // 위기 취득 취득 경위 질문(`giftCrisisOriginAsked`)이 읽는 키 — 판정 메뉴·계산기 호출부는 자산 전체를 넘긴다
   Partial<Pick<AssetForm, "assetKind" | "acquisitionDate" | "giftDonorHouseholdAtGift">> &
-  Partial<Pick<AssetForm, "redevSubject" | "redevIsSuccessorMember" | "redevOriginalAssetType" | "redevReceiveOnlyMode">>; // SR1225-53
+  Partial<Pick<AssetForm, "redevSubject" | "redevIsSuccessorMember" | "redevOriginalAssetType" | "redevReceiveOnlyMode">> & // SR1225-53
+  Partial<Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate">>; // SR1225-144
 
 type Props = {
   asset: GiftFields;

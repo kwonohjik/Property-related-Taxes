@@ -100,6 +100,11 @@ export interface HouseInfo {
    */
   originalMemberHouseAcquisitionDate?: Date;
   /**
+   * SR1225-144 (결정 Q-52) — 자가 재건축(보유 주택을 헐고 다시 지은 주택) 행의 **헐기 전 종전주택 취득일**. 위기 취득 특례 판정일로만 쓴다(행 취득일 = 완공일보다 늦은 값은 쓰지 않는다).
+   * 12의2·12호 보유기간 기산은 바꾸지 않는다(괄호는 정비사업조합 조합원만). `predecessorHouseAcquisitionDate`(§155① 선후 판정용)와 따로 둔다 — 그 칸은 경위 질문이 닫혀도 실린다.
+   */
+  selfRebuildHouseAcquisitionDate?: Date;
+  /**
    * MHS2612-MS-16 — 상가·토지 등을 출자한 원조합원(`original_member_non_house`) 경위 행의 표지. 기산일은 바꾸지 않는다(건물 취득일 칸이 없다 · P-03-V4).
    * 결론이 갈릴 때만 확인 필요를 낸다(`holdingStartNotices`).
    */
@@ -1103,11 +1108,11 @@ export interface MultiHouseSurchargeResult {
   };
   /**
    * [echo] MHS2612-MS-20 (O-37) — 위기 취득 특례 판정일이 행 취득일과 다른 행의 근거. 재개발 kind(`redev_*`)는 창 안팎과 무관하게 늘,
-   * `original_member_house`는 판정일 ≠ 행 취득일일 때(블록·명부 모델)만 싣는다. 세액 불변.
+   * `original_member_house`·`self_rebuild_house`(SR1225-144)는 판정일 ≠ 행 취득일일 때(블록·명부 모델)만 싣는다. 세액 불변.
    * 날짜는 `YYYY-MM-DD`이고 창 판정은 엔진이 `rowAcquisitionInWindow`·`excluded`로 미리 낸다 — 화면이 JSON 왕복 뒤 날짜를 비교하지 않는다.
    */
   crisisAcquisition?: {
-    kind: "redev_successor_completion" | "redev_land_completion" | "original_member_house";
+    kind: "redev_successor_completion" | "redev_land_completion" | "original_member_house" | "self_rebuild_house";
     date: string;
     rowAcquisitionDate: string;
     rowAcquisitionInWindow: boolean;

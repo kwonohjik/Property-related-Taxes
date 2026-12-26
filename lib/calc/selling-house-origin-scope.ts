@@ -91,6 +91,18 @@ export function sellingOriginalMemberHouseDate(primary: SellingAsset | undefined
 }
 
 /**
+ * SR1225-144 (결정 Q-52) — 위기 취득 특례 판정일로 쓸 자가 재건축 주택의 헐기 전 종전주택 취득일(양도 행). 원조합원 날짜(`sellingOriginalMemberHouseDate`)와 같은 게이트
+ * (질문이 열려 있고 날짜가 양도 행 취득일 이전)다. 12의2·구 12호 기산은 바꾸지 않는다 — 엔진이 판정일에만 쓴다.
+ */
+export function sellingSelfRebuildHouseDate(primary: SellingAsset | undefined, houseCount: number | undefined): string | undefined {
+  if (!primary || !sellingHouseOriginQuestionVisible(primary, houseCount)) return undefined;
+  if (primary.sellingHouseRebuildKind !== "self_rebuild" || !primary.sellingHouseExistingAcquisitionDate) return undefined;
+  const acquisition = primaryAcquisitionDateOf(primary as AssetForm);
+  if (!acquisition || primary.sellingHouseExistingAcquisitionDate > acquisition) return undefined;
+  return primary.sellingHouseExistingAcquisitionDate;
+}
+
+/**
  * ④⑬ 집행기준 104-0-9 — 양도 주택이 (재건축에) 상가를 출자한 원조합원의 완공 주택이면 엔진 양도 행에 싣는 사실(`originalMemberNonHouse` · `originalMemberApprovalDate`).
  * 위기 취득 특례(2009.3.16.~2012.12.31. 취득)의 취득 경위 배제만 읽는다 — 기산일(12의2·구 12호)은 바꾸지 않는다(건물 취득일 칸이 없다).
  * 인가일은 선택이다 — 비면 상가를 그 이전에 소유했는지 알 수 없어(모름) 배제 + 확인 필요로 읽힌다(엔진 `resolveCrisisOriginBar`). 질문이 닫혀 있으면 옛 값(stale)은 읽지 않는다.

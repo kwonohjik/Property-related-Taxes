@@ -32,6 +32,7 @@ import { sellingCoInheritedPayload } from "./selling-co-inherited";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { sellingOriginalMemberHouseDate } from "./selling-house-origin-scope";
 import { sellingOriginalMemberNonHouseFacts } from "./selling-house-origin-scope";
+import { sellingSelfRebuildHouseDate } from "./selling-house-origin-scope";
 import { giftDonorHouseholdAtGiftOf } from "./gift-household-payload";
 import { buildSuccessorGiftHouseholdPayload } from "./gift-household-payload";
 import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
@@ -245,6 +246,10 @@ export function buildHousesPayload(
     ...(options?.omitSurchargeOnlyRowFacts || !sellingOriginalMemberHouseDate(primary, originHouseRows)
       ? {}
       : { originalMemberHouseAcquisitionDate: sellingOriginalMemberHouseDate(primary, originHouseRows) }),
+    // ④⑬ SR1225-144 — 자가 재건축 블록의 헐기 전 종전주택 취득일(위기 취득 판정일 전용 · 같은 게이트). 1주택 본문은 싣지 않는다.
+    ...(options?.omitSurchargeOnlyRowFacts || !sellingSelfRebuildHouseDate(primary, originHouseRows)
+      ? {}
+      : { selfRebuildHouseAcquisitionDate: sellingSelfRebuildHouseDate(primary, originHouseRows) }),
     // ④⑬ 집행기준 104-0-9 — 상가·토지 출자 원조합원의 완공 주택(위기 취득 특례 취득 경위 배제). 기산일은 바꾸지 않는다. 1주택 본문은 중과 전용 사실이라 싣지 않는다.
     ...(options?.omitSurchargeOnlyRowFacts ? {} : sellingOriginalMemberNonHouseFacts(primary, originHouseRows)),
     // §155② 단서·순위 게이트 — 명부 행과 **같은 술어**(`passesHouseholdGate`·`passesRankingGate`).
@@ -356,9 +361,13 @@ export function buildHousesPayload(
  * ④⑬ MHS2612-MS-16 — 원조합원 경위 행의 12의2·12호 기산 사실. 기존주택 취득일은 행 취득일(완공일) 이전일 때만 싣는다(엔진 leaf와 같은 술어).
  * 자가 재건축은 괄호 밖이라 싣지 않는다. 상가·토지 출자는 날짜 칸이 인가일이라 표지만 싣는다(건물 취득일 칸 없음 — P-03-V4).
  */
-function originalMemberRowFacts(h: HouseEntry): { originalMemberHouseAcquisitionDate?: string; originalMemberNonHouse?: true } {
+function originalMemberRowFacts(h: HouseEntry): { originalMemberHouseAcquisitionDate?: string; selfRebuildHouseAcquisitionDate?: string; originalMemberNonHouse?: true } {
   if (h.acquisitionOrigin === "original_member_house" && h.rightAcquisitionDate && h.rightAcquisitionDate <= h.acquisitionDate) {
     return { originalMemberHouseAcquisitionDate: h.rightAcquisitionDate };
+  }
+  // SR1225-144 — 자가 재건축 행의 헐기 전 종전주택 취득일(위기 취득 판정일 전용 · 결정 Q-52)
+  if (h.acquisitionOrigin === "self_rebuild" && h.rightAcquisitionDate && h.rightAcquisitionDate <= h.acquisitionDate) {
+    return { selfRebuildHouseAcquisitionDate: h.rightAcquisitionDate };
   }
   if (h.acquisitionOrigin === "original_member_non_house") return { originalMemberNonHouse: true };
   return {};
