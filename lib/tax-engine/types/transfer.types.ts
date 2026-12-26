@@ -916,6 +916,11 @@ export interface TransferTaxInput {
    */
   giftDonorHouseholdAtGift?: "same" | "separate" | "unknown";
   /**
+   * 엔진 내부 전용 — 토지·건물 파트별 이월과세 시나리오 입력(`buildScenarioInput`). 파트별 취득가액을 입력받았으므로 취득일이 같고
+   * 취득원인이 증여여도 배율 초과 부수토지를 나눌 수 있다. 외부 입력(⑫)에는 없다.
+   */
+  splitPartValuesGiven?: true;
+  /**
    * 주택 split 파트 이월과세 **환산 파트**(P6)의 해결자 전용 내부 입력 — 와이어(Zod·④)가 아니다. 해결자(`calcSplitCarryoverScenarios`)의 시나리오 입력에서만 세운다.
    * 와이어에 실리면 `buildScenarioInput`이 비우고 재구성하므로 외부에서 보낸 값은 쓰이지 않는다(R-4 재귀 방지 규약과 같은 층위).
    *  · `stdAtAcq` — 증여자 취득 당시 그 파트 기준시가 총액(환산취득가액·개산공제(영 §163⑥)의 분자). 있으면 `calcAcqStdPair`가 이 값을 쓰고

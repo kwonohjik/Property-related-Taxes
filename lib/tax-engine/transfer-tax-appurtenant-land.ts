@@ -414,7 +414,8 @@ function resolveAppurtenantZoneInputs(
   if (selfOwns === "building_only") return null;
   // 별개취득이 아니면 «같은 날 취득 주택의 초과분 분리 경로»(`housing-excess-split.ts` — 기준시가 안분 입력이 있는 매매 주택)만 연다(#17).
   // 부담부증여는 `isSeparateAcquisition`을 받지 않는다(⑫) — §159가 토지·건물 파트를 만든 입력(`burdenedGiftSplitParts`: 취득일 다름)이면 연다.
-  if (selfOwns === "both" && input.isSeparateAcquisition !== true && !input.burdenedGiftSplitParts && !housingExcessSplitAppliesToInput(input)) return null;
+  if (selfOwns === "both" && input.isSeparateAcquisition !== true && !input.burdenedGiftSplitParts && !input.splitPartValuesGiven && !housingExcessSplitAppliesToInput(input)) return null;
+  // 파트별 이월과세(`splitPartValuesGiven`)는 두 파트 취득일이 같아도(둘 다 미적용 = 같은 날 증여) 파트 취득가액이 있어 연다.
   // 주 자산은 입력 키를, 함께 양도 주택 카드는 `companionHousingLand` 사실을 같은 지점에서 읽는다(#17-1).
   const facts = appurtenantLandFactsOfInput(input);
   if (facts.zone === undefined) return null;
