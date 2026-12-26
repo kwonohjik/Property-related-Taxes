@@ -9,6 +9,7 @@ import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance"
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
+import { familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
 import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
@@ -378,11 +379,17 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       ? {
           familyBusinessDirectAmount: parseAmount(form.familyBusinessDirectAmount),
           familyBusinessValue: parseAmount(form.familyBusinessValue),
+          familyBusinessYears: form.familyBusinessYears ? parseInt(form.familyBusinessYears, 10) : undefined,
           familyBusiness: form.familyBusiness,
         }
       : undefined;
     if (familyBusinessAmendedClaim(form.deathDate, form.decedentType, familyBusinessSent))
       errors.push(FAMILY_BUSINESS_AMENDED_MESSAGE);
+    else {
+      // 직접 입력한 금액의 경영 연수 — ⑧·⑫와 같은 술어
+      const fbYears = familyBusinessYearsIssue(familyBusinessSent, form.decedentType);
+      if (fbYears) errors.push(fbYears.message);
+    }
     // 연부연납 (§71·§72) — 활성 시 희망기간·미래율 검증
     if (form.installmentEnabled) {
       const years = parseInt(form.installmentYears, 10);

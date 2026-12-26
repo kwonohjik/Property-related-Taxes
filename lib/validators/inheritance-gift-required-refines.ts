@@ -6,6 +6,7 @@
  * 800줄 정책으로 `property-valuation-input.ts`·`estate-item-schema.ts`에서 분리.
  */
 import { familyBusinessInputIssues } from "@/lib/calc/family-business-input-issues";
+import { familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { nomineeAggregationGate } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
@@ -190,6 +191,11 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 2027.7.1. 이후 상속의 가업상속공제 — ⑧ validateInheritanceTaxInput과 같은 술어
   if (familyBusinessAmendedClaim(d.deathDate, d.decedentType, d.deductionInput))
     add(ctx, ["deductionInput", "familyBusiness"], FAMILY_BUSINESS_AMENDED_MESSAGE);
+  else {
+    // 금액을 직접 입력한 가업상속공제의 경영 연수 — ⑧·4단계 진행과 같은 술어. 개정 차단 건은 화면에 칸이 없어 묻지 않는다
+    const fbYears = familyBusinessYearsIssue(d.deductionInput as InheritanceDeductionInput, d.decedentType);
+    if (fbYears) add(ctx, fbYears.path, fbYears.message);
+  }
   if (inheritancePre2000GiftsOver30B(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
     add(ctx, ["preGiftsWithin10Years"], PRE_2000_GIFTS_OVER_30B_MESSAGE);
   // 사전증여 행 증여일 공란·상속개시일보다 뒤(상증법 §13① 「상속개시일 전」 — 같은 날은 허용) — ⑧ validateInheritanceTaxInput과 같은 술어

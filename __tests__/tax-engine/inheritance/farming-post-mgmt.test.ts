@@ -13,12 +13,15 @@ import { describe, expect, it } from "vitest";
 import { calcFarmingPostMgmt } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import type { FarmingPostMgmtInput } from "@/lib/tax-engine/types/inheritance-farming.types";
 
+/** §24 한도에 걸리지 않는 당초 신고 — 산입액이 과세표준에 그대로 더해진다(`base` = 당초 과세표준) */
+const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeduction: 0, limitSubtraction: 0, appraisalFee: 0 });
+
 const BASE: FarmingPostMgmtInput = {
   violation: "asset_disposed",
   violationDate: "2027-03-15",
   inheritanceStartDate: "2025-03-31",  // 5년 만료 2030-03-31 — violationDate 2027-03-15은 기간 내
   filingDeadline: "2025-09-30",  // 상속개시 2025-03-31 + 6개월
-  baseTaxableAmount: 5_000_000_000,  // 50억 — §26 최고구간(50%)
+  originalReturn: uncapped(5_000_000_000),  // 50억 — §26 최고구간(50%)
   interestRate: 0.029,  // 연 2.9%
 };
 
@@ -107,6 +110,7 @@ describe("calcFarmingPostMgmt — 영농상속공제 사후관리 §18의3④⑥
     const r = calcFarmingPostMgmt(2_000_000_000, {
       ...BASE,
       violation: "tax_fraud_conviction",
+      actDate: "2025-06-01",
       justifiedReason: "heir_death",  // 정당사유 입력했지만 §18의3⑥ 트랙이라 무시
     });
     expect(r.recaptureRequired).toBe(true);
@@ -159,7 +163,7 @@ describe("calcFarmingPostMgmt — 경계 케이스", () => {
     // f(40억)−f(20억) = 15.4억 − 6.4억 = 9억. 산입액 20억×50%=10억보다 작다(10억이 40% 구간).
     const r = calcFarmingPostMgmt(2_000_000_000, {
       ...BASE,
-      baseTaxableAmount: 2_000_000_000,
+      originalReturn: uncapped(2_000_000_000),
     });
     expect(r.taxableAmountAddback).toBe(2_000_000_000);
     expect(r.recaptureAmount).toBe(900_000_000);
@@ -229,11 +233,12 @@ describe("calcFarmingPostMgmt — 경계 케이스", () => {
       expect(r.recaptureAmount).toBe(1_000_000_000);
     });
 
-    it("FP-H44d: §18의3⑥ 조세포탈 형 확정은 5년 제한 없음 → 5년 경과 후에도 추징", () => {
+    it("FP-H44d: §18의3⑥ 조세포탈은 형 확정일이 5년 후여도 행위일이 대상 기간 안이면 추징", () => {
       const r = calcFarmingPostMgmt(2_000_000_000, {
         ...BASE,
         violation: "tax_fraud_conviction",
-        violationDate: "2032-06-01", // 5년 경과했으나 ⑥ 트랙 → 게이트 미적용
+        violationDate: "2032-06-01", // 형 확정일 — ④의 5년 게이트는 ⑥ 트랙에 걸지 않는다
+        actDate: "2029-06-01",
       });
       expect(r.recaptureRequired).toBe(true);
       expect(r.outsideManagementPeriod).toBeUndefined();

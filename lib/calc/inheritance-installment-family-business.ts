@@ -14,9 +14,10 @@ import {
   unmetInstallmentFbRequirements,
   type InstallmentFbBusinessType,
 } from "@/lib/tax-engine/credits/installment-family-business";
+import { familyBusinessCap } from "@/lib/tax-engine/deductions/family-business";
+import { familyBusinessDirectYears } from "@/lib/tax-engine/deductions/family-business";
 import { familyBusinessTotal } from "@/lib/tax-engine/deductions/family-business-value";
 import { familyBusinessFormValues } from "./family-business-form-values";
-import { FAMILY_BUSINESS_CAP_30Y } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { isRealIsoDate, parseISO } from "@/lib/tax-engine/utc-date";
@@ -87,10 +88,14 @@ export function installmentFbEraBlock(deathDate: string): string | undefined {
   return isRealIsoDate(deathDate) ? familyBusinessInstallmentEraBlock(parseISO(deathDate)) : undefined;
 }
 
-/** 직접 입력한 가업상속공제액 (공제 항목이 꺼져 있거나 비거주자면 0 — 엔진과 같은 게이트·600억 한도) */
+/** 직접 입력한 가업상속공제액 (공제 항목이 꺼져 있거나 비거주자면 0 — 엔진과 같은 게이트·경영 연수별 한도) */
 function directDeduction(form: InstallmentFbSlice): number {
   if (form.decedentType === "non_resident" || !isManualItemActive(form, "familyBusiness")) return 0;
-  return Math.min(parseAmount(form.familyBusinessDirectAmount), FAMILY_BUSINESS_CAP_30Y);
+  const years = familyBusinessDirectYears({
+    familyBusiness: form.familyBusiness as FamilyBusinessInheritanceInput | undefined,
+    familyBusinessYears: form.familyBusinessYears ? parseInt(form.familyBusinessYears, 10) : undefined,
+  });
+  return Math.min(parseAmount(form.familyBusinessDirectAmount), familyBusinessCap(years, form.deathDate || undefined));
 }
 
 /**

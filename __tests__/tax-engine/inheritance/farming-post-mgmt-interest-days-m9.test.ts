@@ -9,13 +9,16 @@ import { describe, it, expect } from "vitest";
 import { calcFarmingPostMgmt } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import type { FarmingPostMgmtInput } from "@/lib/tax-engine/types/inheritance-farming.types";
 
+/** §24 한도에 걸리지 않는 당초 신고 — 산입액이 과세표준에 그대로 더해진다(`base` = 당초 과세표준) */
+const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeduction: 0, limitSubtraction: 0, appraisalFee: 0 });
+
 function input(filingDeadline: string, violationDate: string): FarmingPostMgmtInput {
   return {
     violation: "asset_disposed",
     violationDate,
     inheritanceStartDate: "2025-01-01", // 5년 내 (만료 2030-01-01)
     filingDeadline,
-    baseTaxableAmount: 5_000_000_000,
+    originalReturn: uncapped(5_000_000_000),
     interestRate: 0.029,
   };
 }

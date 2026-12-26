@@ -16,14 +16,20 @@ import { describe, expect, it } from "vitest";
 import { calcFarmingPostMgmt } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import type { FarmingPostMgmtInput } from "@/lib/tax-engine/types/inheritance-farming.types";
 
+/** §24 한도에 걸리지 않는 당초 신고 — 산입액이 과세표준에 그대로 더해진다(`base` = 당초 과세표준) */
+const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeduction: 0, limitSubtraction: 0, appraisalFee: 0 });
+
 const BASE: FarmingPostMgmtInput = {
   violation: "asset_disposed",
   violationDate: "2026-03-15",
   inheritanceStartDate: "2024-01-10",
   filingDeadline: "2024-07-31",
-  baseTaxableAmount: 800_000_000,
+  originalReturn: uncapped(800_000_000),
   interestRate: 0.031,
 };
+
+/** ⑥2호 트랙 — 행위일 필수 */
+const FRAUD_ACT = "2024-05-01";
 
 const labels = (r: ReturnType<typeof calcFarmingPostMgmt>) => r.breakdown.map((s) => s.label).join("\n");
 const lawRefs = (r: ReturnType<typeof calcFarmingPostMgmt>) => r.breakdown.map((s) => s.lawRef ?? "").join("\n");
@@ -32,7 +38,7 @@ describe("영농 사후관리 — 트랙별 근거 조문", () => {
   it.each(["tax_fraud_conviction", "accounting_fraud"] as const)(
     "⑥2호(%s): 산입 근거는 §18의3⑥2호, 이자상당액 근거는 상증령 §16⑩ — ④ 트랙 조문을 쓰지 않는다",
     (violation) => {
-      const r = calcFarmingPostMgmt(1_000_000_000, { ...BASE, violation });
+      const r = calcFarmingPostMgmt(1_000_000_000, { ...BASE, violation, actDate: FRAUD_ACT });
       expect(r.recaptureRequired).toBe(true);
       expect(labels(r)).toContain("상속세 과세가액 산입액 (상증법 §18의3⑥2호 — 공제금액 전액)");
       expect(labels(r)).not.toContain("§18의3④ 전단·§16⑦ 100%");
@@ -53,7 +59,7 @@ describe("영농 사후관리 — 트랙별 근거 조문", () => {
 
   it("금액은 두 트랙이 같다 — 인용만 다르다", () => {
     const a = calcFarmingPostMgmt(1_000_000_000, BASE);
-    const b = calcFarmingPostMgmt(1_000_000_000, { ...BASE, violation: "tax_fraud_conviction" });
+    const b = calcFarmingPostMgmt(1_000_000_000, { ...BASE, violation: "tax_fraud_conviction", actDate: FRAUD_ACT });
     expect(b.recaptureAmount).toBe(a.recaptureAmount);
     expect(b.interestAmount).toBe(a.interestAmount);
     expect(b.totalRecapture).toBe(a.totalRecapture);

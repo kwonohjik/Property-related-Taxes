@@ -5,6 +5,7 @@ import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
 import { farmingExclusionNotes } from "@/lib/calc/farming-asset-eligibility";
 import { farmingMissingAcquisitionNote } from "@/lib/calc/farming-asset-eligibility";
 import { farmingStockTwoYearNote } from "@/lib/calc/farming-asset-eligibility";
+import { formatOutOfRange } from "@/lib/calc/farming-residence-check";
 import { isHeirIncomeTestExempt } from "./inheritance-farming-deduction";
 import { resolveEffectiveQualifiedHeirIds } from "./inheritance-farming-deduction";
 import type { FarmingInheritanceInput } from "../types/inheritance-farming.types";
@@ -18,6 +19,17 @@ const SEC16_14_FROM = "2026-02-27";
 export function farmingHeirIncomeExemptNotice(deathDate: string): string {
   const [what, basis] = deathDate >= SEC16_14_FROM ? ["3,700만원 소득·총수입금액은", "§16③·⑭"] : ["3,700만원 소득은", "§16③·④"];
   return `직접 영농 종사 요건이 없는 상속인(영농후계자 · 피상속인 65세 이전 사망 등)의 ${what} 배제 사유로 보지 않습니다 (상증령 ${basis}). 이 조합을 직접 다룬 해석례는 찾지 못했습니다(확인 필요).`;
+}
+
+/** 30km를 벗어난 필지 — 필지별로 거주 요건을 따지는지는 확인 필요라 알리기만 한다 */
+function outOfRangeNotice(residence: NonNullable<InheritanceDeductionResult["farmingDetail"]>["residence"]): string | null {
+  const parties = [
+    ["피상속인", residence?.decedentOutOfRange],
+    ["상속인", residence?.heirOutOfRange],
+  ] as const;
+  const list = parties.flatMap(([who, assets]) => (assets ? [`${who}: ${formatOutOfRange(assets)}`] : []));
+  if (list.length === 0) return null;
+  return `영농 거주 요건 확인 필요 — 거주지에서 직선거리 30km를 넘고 같은·연접 시·군·구로도 확인되지 않는 재산이 있습니다. ${list.join(" · ")}. 거주 요건(상증령 §16②1호나·③1호나)은 입력하신 답으로 계산했으며 세액은 바꾸지 않았습니다.`;
 }
 
 /** 임야 — 재산세과-323 */
@@ -72,6 +84,8 @@ export function farmingNotices(
     out.push(`영농 분류 자산 가운데 자동 합산에서 빠지는 것이 있습니다 — ${body}${tail}`);
   }
   if (result.farmingDeduction <= 0) return out;
+  const outOfRange = outOfRangeNotice(result.farmingDetail?.residence);
+  if (outOfRange) out.push(outOfRange);
   const missing = farmingMissingAcquisitionNote(classified, farming?.type, input.deathDate);
   if (missing) out.push(missing);
   const stockNote = farmingStockTwoYearNote(classified, farming?.type, input.deathDate);

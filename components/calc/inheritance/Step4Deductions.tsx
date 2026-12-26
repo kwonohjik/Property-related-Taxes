@@ -36,6 +36,7 @@ import { LatePaymentPenaltyFields } from "@/components/calc/shared/LatePaymentPe
 import { INHERITANCE_UNPAID_TAX_HINT } from "@/components/calc/shared/LatePaymentPenaltyFields";
 import { AutoSuggestBadge } from "./AutoSuggestBadge";
 import { FamilyBusinessEligibilitySection } from "./FamilyBusinessEligibilitySection";
+import { FamilyBusinessDirectInputs } from "./FamilyBusinessDirectInputs";
 import { InstallmentInputSection } from "./InstallmentInputSection";
 import { PaymentInKindInputSection } from "./PaymentInKindInputSection";
 import { ShortTermReinheritSection } from "./ShortTermReinheritSection";
@@ -412,50 +413,7 @@ export function Step4({
                       manualBusinessValue={parseAmount(form.familyBusinessValue) || undefined}
                     />
 
-                    <div className="space-y-2">
-                      <CurrencyInput
-                        label="가업상속재산가액 (직접 입력)"
-                        value={form.familyBusinessValue}
-                        onChange={(v) => set({ familyBusinessValue: v })}
-                        hint={
-                          form.familyBusiness
-                            ? "비우면 「가업상속 재산」으로 분류한 자산에서 가업상속인이 받은 몫을 더합니다. 넣으면 이 금액을 씁니다 — 담보채무·사업무관자산을 뺀, 가업상속인이 받은 몫을 넣으세요."
-                            : "담보채무·사업무관자산을 뺀, 가업상속인이 받은 가업재산가액 (최대 600억). 다른 상속인이 받은 몫은 넣지 않습니다."
-                        }
-                      />
-                      {parseAmount(form.familyBusinessValue) > 0 && !form.familyBusiness && (
-                        <div className="space-y-1">
-                          <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-                            가업 영위 기간 (년) — 요건 미입력 방식
-                          </label>
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            value={form.familyBusinessYears}
-                            onChange={(e) =>
-                              set({ familyBusinessYears: e.target.value.replace(/\D/g, "") })
-                            }
-                            placeholder="영위 기간 입력 (년)"
-                            className="w-32 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="rounded-md border border-violet-200 bg-violet-50/60 dark:bg-violet-950/20 dark:border-violet-800 p-3 space-y-2">
-                      <p className="text-xs font-semibold text-violet-800 dark:text-violet-200">
-                        직접 입력 모드
-                      </p>
-                      <p className="text-micro text-violet-700 dark:text-violet-300">
-                        요건 판정 생략 — 입력값 그대로 적용 (한도 600억 유지). 위 가업재산가액 입력보다 우선.
-                      </p>
-                      <CurrencyInput
-                        label="가업상속공제 직접 입력액 (원)"
-                        value={form.familyBusinessDirectAmount}
-                        onChange={(v) => set({ familyBusinessDirectAmount: v })}
-                        hint="법정 요건 생략 — 직접 확인하고 입력하는 경우만 사용. 가업상속인이 받은 재산에 대한 공제액입니다."
-                      />
-                    </div>
+                    <FamilyBusinessDirectInputs form={form} set={set} />
                   </>
                 )}
               </div>

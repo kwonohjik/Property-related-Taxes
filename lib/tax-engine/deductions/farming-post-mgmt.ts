@@ -4,22 +4,26 @@
  * 법령 (KoreanLaw MCP 검증 2026-05-21):
  *   - 상증법 §18의3④ (5년 내 처분·종사 중단 추징) — 산입액을 "과세가액에 산입하여 상속세를 부과"
  *   - 상증법 §18의3⑥ (조세포탈·회계부정 — 시행령 §16⑨ → §15⑲)
+ *   - 상증법 §18의2⑧ 괄호 (행위 기간: 상속개시일 전 10년 ~ 후 5년, 「이하 제18조의3에서 같다」)
+ *   - 법률 제19195호 부칙 §8② (2023.1.1. 이후 상속개시분의 2023.1.1. 이후 행위)
  *   - 상증법 §18의3⑦ (사유 발생일 속하는 달 말일 + 6개월 이내 신고)
  *   - 상증령 §16⑥ (정당한 사유 7종)
  *   - 상증령 §16⑦ ("100분의 100" — 과세가액 산입율, 추징세액률 아님)
  *   - 상증령 §16⑧1호 (이자상당액 기준 = "④ 전단에 따라 결정한 상속세액" = marginal 추징세액)
  *
- * ⚠️ 추징세액 = 상속세(과세표준 + 산입액) − 상속세(과세표준) = §26 누진 marginal 재계산(2026-07-17 재검증).
+ * ⚠️ 추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준) = §26 누진 marginal 재계산.
  *    산입액(공제 전액)을 곧 세액으로 보는 것은 오류(과세가액↔세액 차원 혼동, 최고 50%인데 100% 징수).
+ *    산입액은 과세가액에 더하므로 §24 한도도 다시 계산한다(`recalcAfterAddback`).
  *    가업 §18의2⑤(PR#635)와 동형 — 영농은 자산처분비율 없이 산입액=공제 전액.
  * 정수 연산: 이자상당액 BigInt 단일 floor (applyRate 다중 호출 정밀도 손실 회피)
  */
 
-import { addYears, differenceInDays, isAfter, parseISO } from "../utc-date";
+import { addYears, differenceInDays, isAfter, isBefore, parseISO, subYears } from "../utc-date";
 import { monthEndPeriodEnd } from "../civil-period";
 
 import { calcInheritanceGiftTax } from "../inheritance-gift-common";
 import { belowTaxBaseMinimumNote, taxBaseMinimumAt } from "../tax-base-minimum";
+import { recalcAfterAddback } from "./inheritance-deduction-limit";
 import { INH } from "../legal-codes";
 import type {
   CalculationStep,
@@ -78,6 +82,33 @@ const VIOLATION_LABEL: Record<FarmingPostMgmtViolation, string> = {
 };
 
 // ============================================================
+// 조세포탈·회계부정 — 행위일 대상 판정 (§18의3⑥ 트랙)
+// ============================================================
+
+/** 법률 제19195호 부칙 §8② — 상속개시일·행위일 모두 이 날 이후 */
+const FRAUD_TRACK_FROM = "2023-01-01";
+
+const FRAUD_EXCLUDED_NOTE: Record<NonNullable<FarmingPostMgmtResult["fraudActExcluded"]>, string> = {
+  inheritance_before_2023: `2023.1.1. 전 상속개시분 (${INH.FARMING_FRAUD_START_ADDENDA})`,
+  act_before_2023: `2023.1.1. 전 행위 (${INH.FARMING_FRAUD_START_ADDENDA})`,
+  outside_window: `행위일이 상속개시일 전 10년 ~ 상속개시일부터 5년 밖 (${INH.FARMING_FRAUD_ACT_WINDOW} 괄호 — 제18조의3에서도 같다)`,
+};
+
+/** 기간의 경계일은 기간 안이다 (④ 5년 게이트와 같은 규칙) */
+function evaluateFraudAct(
+  inheritanceStartDate: string,
+  actDate: string,
+): FarmingPostMgmtResult["fraudActExcluded"] {
+  const from = parseISO(FRAUD_TRACK_FROM);
+  const start = parseISO(inheritanceStartDate);
+  const act = parseISO(actDate);
+  if (isBefore(start, from)) return "inheritance_before_2023";
+  if (isBefore(act, from)) return "act_before_2023";
+  if (isBefore(act, subYears(start, 10)) || isAfter(act, addYears(start, 5))) return "outside_window";
+  return undefined;
+}
+
+// ============================================================
 // 이자상당액 — BigInt 단일 floor
 // ============================================================
 
@@ -134,7 +165,7 @@ export function calcFarmingPostMgmt(
 
   // §18의3④ 5년 사후관리기간 — ④ 트랙(처분·종사중단)만. 5년 경과 후 위반 → 무추징.
   //   민법 §157·§160② 계산: 상속개시일 기산 5년 만료일 = addYears(start, 5). 그 후 위반은 기간 외.
-  //   §18의3⑥ 트랙(조세포탈·회계부정 형 확정)은 5년 제한 없음 → 게이트 미적용.
+  //   §18의3⑥ 트랙(조세포탈·회계부정 형 확정)은 형 확정일이 아니라 행위일로 판정한다 (아래).
   if (
     isJustifiedReasonApplicable(input.violation) &&
     isAfter(
@@ -167,6 +198,34 @@ export function calcFarmingPostMgmt(
     };
   }
 
+  // §18의3⑥ 트랙 — 행위일이 없으면 추징도 「대상 아님」도 낼 수 없다
+  if (!isJustifiedReasonApplicable(input.violation)) {
+    if (!input.actDate) throw new Error("조세포탈·회계부정 추징에는 행위일(actDate)이 필요합니다.");
+    const fraudActExcluded = evaluateFraudAct(input.inheritanceStartDate, input.actDate);
+    if (fraudActExcluded) {
+      return {
+        recaptureRequired: false,
+        fraudActExcluded,
+        taxableAmountAddback: 0,
+        recaptureAmount: 0,
+        interestAmount: 0,
+        totalRecapture: 0,
+        reportDeadline,
+        interestDays,
+        breakdown: [
+          { label: `위반 사유: ${VIOLATION_LABEL[input.violation]}`, amount: 0 },
+          {
+            label: "추징 대상 행위 아님",
+            amount: 0,
+            note: `상속개시일 ${input.inheritanceStartDate} · 행위일 ${input.actDate} — ${FRAUD_EXCLUDED_NOTE[fraudActExcluded]}`,
+          },
+          { label: "추징세액", amount: 0 },
+          { label: "이자상당액", amount: 0 },
+        ],
+      };
+    }
+  }
+
   // 정당사유 매칭 — §18의3④ 트랙만
   const exemptedBy = evaluateJustifiedReason(input);
   if (exemptedBy) {
@@ -197,13 +256,15 @@ export function calcFarmingPostMgmt(
 
   // 추징 적용 — 과세가액 산입 후 상속세 재계산 증가분 (§18의3④ 전단, C-2 동형)
   //   ① 산입액 = 공제액 × 100%(§16⑦). 영농은 자산처분비율 없이 전액.
-  //   ② 추징세액 = 상속세(과세표준 + 산입액) − 상속세(과세표준) = §26 누진 marginal.
+  //   ② 산입액을 과세가액에 더하고 §24 한도를 다시 계산한 과세표준으로 상속세를 구한다.
+  //   ③ 추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준) = §26 누진 marginal.
   const taxableAmountAddback = safeOriginal;
-  const safeBase = Math.max(0, input.baseTaxableAmount);
-  //   §25② 과세최저한 — 과세표준이 최저한 미만이면 상속세 0. 당초 과세표준이 미만이면 증가분 = 상속세(과세표준 + 산입액) − 0.
+  const recalculation = recalcAfterAddback(input.originalReturn, taxableAmountAddback);
+  const safeBase = recalculation.originalTaxBase;
+  //   §25② 과세최저한 — 과세표준이 최저한 미만이면 상속세 0. 당초 과세표준이 미만이면 증가분 = 상속세(다시 계산한 과세표준) − 0.
   const taxBaseMinimum = taxBaseMinimumAt(input.inheritanceStartDate);
   const taxAt = (base: number) => (base < taxBaseMinimum ? 0 : calcInheritanceGiftTax(base));
-  const recaptureAmount = Math.max(0, taxAt(safeBase + taxableAmountAddback) - taxAt(safeBase));
+  const recaptureAmount = Math.max(0, taxAt(recalculation.taxBaseAfter) - taxAt(safeBase));
   // 이자상당액 기준세액 = 재계산 증가분(§16⑧1호 "④ 전단에 따라 결정한 상속세액")
   const interestAmount = calcInterestAmount(
     recaptureAmount,
@@ -242,6 +303,10 @@ export function calcFarmingPostMgmt(
   //   금액은 같다(공제액 전액 산입 · 같은 이자 산식). RO2612 r2-aux-results-03.
   const fraudTrack = !isJustifiedReasonApplicable(input.violation);
 
+  if (fraudTrack) {
+    breakdown.push({ label: "조세포탈·회계부정 행위일", amount: 0, note: input.actDate });
+  }
+
   breakdown.push(
     {
       label: "공제받은 영농상속공제액",
@@ -254,14 +319,31 @@ export function calcFarmingPostMgmt(
       amount: taxableAmountAddback,
     },
     {
-      label: "원래 상속세 과세표준",
+      label: "당초 과세표준",
       amount: safeBase,
+      // 화면 산식 상세는 0원 금액을 비워 두므로 note로 적는다 (한도에 걸린 사건은 당초 과세표준이 0인 경우가 흔하다)
+      ...(safeBase === 0 ? { note: "0원" } : {}),
       ...(safeBase > 0 && safeBase < taxBaseMinimum
         ? { lawRef: INH.TAX_BASE_MINIMUM, note: `${belowTaxBaseMinimumNote(safeBase, taxBaseMinimum)} — 당초 상속세 0원` }
         : {}),
     },
     {
-      label: "추징세액 = 상속세(과세표준+산입액) − 상속세(과세표준)",
+      label: "산입 후 상속세 과세가액 = 당초 과세가액 + 산입액",
+      amount: recalculation.estateValueAfter,
+    },
+    {
+      label: "다시 계산한 §24 공제 한도 = 산입 후 과세가액 − §24 각 호 차감액(당초 판정)",
+      amount: recalculation.deductionLimitAfter,
+      lawRef: INH.DEDUCTION_LIMIT,
+      note: `${recalculation.deductionLimitAfter === 0 ? "0원 — " : ""}§24 각 호 차감액 ${input.originalReturn.limitSubtraction.toLocaleString("ko-KR")}원`,
+    },
+    {
+      label: "다시 계산한 과세표준 = 산입 후 과세가액 − 공제액(다시 계산한 한도 적용) − 감정평가수수료 공제액",
+      amount: recalculation.taxBaseAfter,
+      ...(recalculation.taxBaseAfter === 0 ? { note: "0원" } : {}),
+    },
+    {
+      label: "추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준)",
       amount: recaptureAmount,
       lawRef: fraudTrack ? INH.FARMING_FRAUD_RECAPTURE : INH.FARMING_POSTMGMT_RECAPTURE,
     },
@@ -296,6 +378,7 @@ export function calcFarmingPostMgmt(
     recaptureRequired: true,
     taxableAmountAddback,
     recaptureAmount,
+    recalculation,
     interestAmount,
     totalRecapture,
     reportDeadline,

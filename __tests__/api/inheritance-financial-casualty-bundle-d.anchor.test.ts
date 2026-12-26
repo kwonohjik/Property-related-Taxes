@@ -95,7 +95,7 @@ describe("N-15 최대주주로 답한 주식이 금융재산공제에 남아 있
     expect(await blocked(withStock(fb, { familyBusiness: { ...req, decedentMajorShareholdingMetOverride: true } }), PATH)).toContain("가업상속공제");
     await calc(withStock(fb, { familyBusiness: { ...req, decedentMajorShareholdingMetOverride: false } }));
     // 요건 없이 공제액·가액만 넣어도 공제를 신청한 것이다
-    await blocked(withStock(fb, { familyBusinessDirectAmount: 1 * E }), PATH);
+    await blocked(withStock(fb, { familyBusinessDirectAmount: 1 * E, familyBusinessYears: 12 }), PATH);
     await blocked(withStock(fb, { familyBusinessValue: 1 * E, familyBusinessYears: 12 }), PATH);
     await calc(withStock(fb));
   });

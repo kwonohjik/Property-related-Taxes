@@ -436,6 +436,40 @@ export interface DeductionLimitCeilingDetail {
   limitedDeduction: number;
 }
 
+/**
+ * 가업·영농 사후관리 추징이 §24 한도를 다시 계산할 때 쓰는 당초 상속세 신고 내용.
+ * 추징세액은 산입액을 **과세가액**에 더해 구한다(§18의2⑤·§18의3④·⑥2호) — 과세표준 한 값으로는 한도를 다시 계산할 수 없다.
+ */
+export interface OriginalReturnForRecapture {
+  /** 상속세 과세가액 (별지 제9호서식 ⑱) */
+  taxableEstateValue: number;
+  /** §24 한도 적용 전 공제 합계 (가업·영농공제 포함) */
+  rawTotalDeduction: number;
+  /**
+   * §24 각 호의 합계 — 과세가액에서 빼는 금액(잘리기 전). 당초 한도 = max(0, 과세가액 − 이 금액).
+   * 한도액이 0이면 과세가액보다 클 수 있어 한도액만으로는 되살릴 수 없다.
+   */
+  limitSubtraction: number;
+  /** 감정평가수수료 공제액 (별지 제9호서식 ⑳) */
+  appraisalFee: number;
+}
+
+/** 산입 후 다시 계산한 값 (`recalcAfterAddback`) */
+export interface RecaptureRecalculation {
+  /** 당초 과세표준 (과세최저한 적용 전) */
+  originalTaxBase: number;
+  estateValueAfter: number;
+  deductionLimitAfter: number;
+  deductionAfter: number;
+  /** 다시 계산한 과세표준 (과세최저한 적용 전) */
+  taxBaseAfter: number;
+  /**
+   * 당초 과세가액은 §24 단서 금액(5억원) 이하였는데 산입 후 넘는다 — 3호는 당초 판정을 유지하므로
+   * 「확인 필요」를 알린다. 해당 없으면 undefined
+   */
+  section24ThresholdCrossed?: true;
+}
+
 // ============================================================
 // ② §20 그 밖의 인적공제 4종 (자녀·미성년·연로자·장애인)
 // ============================================================

@@ -18,6 +18,7 @@ import {
   DEFAULT_INHERITANCE_GIFT_BRACKETS,
 } from "../inheritance-gift-common";
 import { taxBaseMinimumAt } from "../tax-base-minimum";
+import { recalcAfterAddback } from "../deductions/inheritance-deduction-limit";
 import { resolveEstateItemValue } from "../valuation/resolve-estate-item-value";
 import type { AssetCategory } from "../types/inheritance-gift.types";
 import type { EstateItem, FamilyBusinessDeductionDetail } from "../types/inheritance-gift.types";
@@ -88,14 +89,15 @@ export function calcFamilyBusinessPostMgmt(
     .reduce((s, v) => s + (v.priorDisposedExcluded ?? 0), 0);
 
   // §18의2⑤ 추징세액 = 과세가액 산입 후 상속세 재계산 증가분 (공제액 자체가 세액이 아님 — C-2).
-  //   base(상속개시 당시 과세표준, 공제 적용 후)에 산입액을 누적해 marginal-in-order로 증가분을 산정.
+  //   산입액을 과세가액에 누적하고 그때마다 §24 한도를 다시 계산해 marginal-in-order로 증가분을 산정.
   //   율은 DB 미접근(standalone)이라 DEFAULT 상속세율 — 요약 경로(calcInheritanceGiftTax(taxBase))와 동일.
   const brackets = DEFAULT_INHERITANCE_GIFT_BRACKETS;
   // §25② 과세최저한 — 과세표준이 최저한 미만이면 상속세를 부과하지 않는다. 재계산 전·후 양쪽 세액에 같은 규칙을 적용한다.
-  //   당초 과세표준(base)이 최저한 미만이면 당초 상속세는 0이므로 증가분 = 세액(base + 산입액) − 0.
+  //   당초 과세표준이 최저한 미만이면 당초 상속세는 0이므로 증가분 = 세액(다시 계산한 과세표준) − 0.
   const taxBaseMinimum = taxBaseMinimumAt(input.deathDate);
   const taxAt = (base: number) => (base < taxBaseMinimum ? 0 : calcInheritanceGiftTax(base, brackets));
-  let runningBase = input.baseTaxableAmount;
+  const taxAfter = (addbackTotal: number) =>
+    taxAt(recalcAfterAddback(input.originalReturn, addbackTotal).taxBaseAfter);
   let cumulativeAddback = 0;
 
   const perViolationDetail: PostMgmtViolationDetail[] = [];
@@ -143,9 +145,8 @@ export function calcFamilyBusinessPostMgmt(
       Math.min(recapture.taxableAmountAddback, input.appliedDeduction - cumulativeAddback),
     );
 
-    // 추징세액 = 재계산 증가분 (base 누적 marginal). Σ증가분 = tax(base+Σ산입액) − tax(base).
-    const marginalTax = taxAt(runningBase + addback) - taxAt(runningBase);
-    runningBase += addback;
+    // 추징세액 = 재계산 증가분 (산입 누적 marginal). Σ증가분 = 세액(Σ산입 후) − 세액(당초).
+    const marginalTax = taxAfter(cumulativeAddback + addback) - taxAfter(cumulativeAddback);
     cumulativeAddback += addback;
 
     // 이자상당액 (§15⑯) — 기준세액 = 재계산 증가분(marginalTax, CGT 차감 전). 신고기한 다음날 ~ 위반일.
@@ -192,7 +193,18 @@ export function calcFamilyBusinessPostMgmt(
   const cgtCreditApplied = Math.min(totalRecapture, Math.max(0, input.cgtCreditAmount ?? 0));
   const netRecapture = Math.max(0, totalRecapture - cgtCreditApplied);
 
-  return { totalRecapture, totalAddback, totalInterest, cgtCreditApplied, netRecapture, perViolationDetail, employmentResult };
+  return {
+    totalRecapture,
+    totalAddback,
+    totalInterest,
+    cgtCreditApplied,
+    netRecapture,
+    perViolationDetail,
+    ...(cumulativeAddback > 0
+      ? { recalculation: recalcAfterAddback(input.originalReturn, cumulativeAddback) }
+      : {}),
+    employmentResult,
+  };
 }
 
 /**

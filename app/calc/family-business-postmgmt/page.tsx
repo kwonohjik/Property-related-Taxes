@@ -41,6 +41,11 @@ import { familyBusinessAmendedEra } from "@/lib/calc/inheritance-required-inputs
 import { FAMILY_BUSINESS_AMENDED_POSTMGMT_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_NOTICE } from "@/lib/calc/inheritance-required-inputs";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { OriginalReturnFields } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
+import { RecaptureRecalculationNotices } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
+import { RecaptureRecalculationRows } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
+import { buildOriginalReturn } from "@/lib/calc/postmgmt-original-return";
+import { originalReturnFormFromParams } from "@/lib/calc/postmgmt-original-return";
 
 const FB_CAP_30Y = 60_000_000_000; // §18의2① 최대 600억
 
@@ -153,10 +158,8 @@ function FamilyBusinessPostMgmtPageInner() {
   const [appliedDeduction, setAppliedDeduction] = useState(
     sanitizeAmountParam(searchParams.get("originalDeduction"), FB_CAP_30Y),
   );
-  // 추징 재계산 base — 상속개시 당시 상속세 과세표준(가업공제 적용 후). 메인 진입 시 baseTaxable prefill.
-  const [baseTaxableAmount, setBaseTaxableAmount] = useState(
-    sanitizeAmountParam(searchParams.get("baseTaxable"), 100_000_000_000_000),
-  );
+  // 추징 재계산에 쓰는 당초 상속세 신고 내용. 메인 진입 시 querystring prefill.
+  const [originalReturnForm, setOriginalReturnForm] = useState(() => originalReturnFormFromParams(searchParams));
   const [deathDate, setDeathDate] = useState(searchParams.get("deathDate") ?? "");
   const [amendOpen, setAmendOpen] = useState(false);
   const [filingDeadline, setFilingDeadline] = useState(searchParams.get("filingDeadline") ?? "");
@@ -196,7 +199,7 @@ function FamilyBusinessPostMgmtPageInner() {
   const [priorTwoYearSalary, setPriorTwoYearSalary] = useState("");
 
   // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
-  const [result, setResult] = useInputBoundResult<FamilyBusinessPostMgmtResult>([appliedDeduction, baseTaxableAmount, deathDate, filingDeadline, ofzExemptionActive, cgtCreditAmount, interestRate, violations, employmentEnabled, fiveYearAvg, priorTwoYearAvg, fiveYearSalary, priorTwoYearSalary]);
+  const [result, setResult] = useInputBoundResult<FamilyBusinessPostMgmtResult>([appliedDeduction, originalReturnForm, deathDate, filingDeadline, ofzExemptionActive, cgtCreditAmount, interestRate, violations, employmentEnabled, fiveYearAvg, priorTwoYearAvg, fiveYearSalary, priorTwoYearSalary]);
   const fromMain = !!searchParams.get("originalDeduction");
 
   // 신고기한 자동 채움 (deathDate 입력 시 §67 단일소스)
@@ -222,29 +225,31 @@ function FamilyBusinessPostMgmtPageInner() {
     );
   };
 
+  const originalReturn = buildOriginalReturn(originalReturnForm, parseAmount(appliedDeduction)).value;
+
   const canCalculate = useMemo(() => {
     return (
       parseAmount(appliedDeduction) > 0 &&
-      // 재계산 base는 명시 입력 필수(빈칸=silent 0 방지) — 0도 유효값이므로 문자열 비어있지 않음으로 판정
-      baseTaxableAmount.trim().length > 0 &&
-      parseAmount(baseTaxableAmount) >= 0 &&
+      // 당초 신고 내용은 명시 입력 필수(빈칸=silent 0 방지) — 판정은 buildOriginalReturn
+      originalReturn !== undefined &&
       deathDate.length === 10 &&
       !deathDateBelowTaxFloor(deathDate) &&
       !familyBusinessAmendedEra(deathDate) &&
       effectiveFilingDeadline.length === 10 &&
       // 🔴 IG-092: `Number("")`는 0이라 **빈칸이 게이트를 통과**하고, 엔진에 0이 들어가
       // §15⑯ 이자상당액이 조용히 0으로 계산됐다. 게다가 빈칸일 때 placeholder가 현행 율을
-      // 보여줘 「기본값이 적용된다」로 읽힌다. 바로 위 baseTaxableAmount가 같은 이유로
-      // `.trim().length > 0` 가드를 두고 「빈칸=silent 0 방지」라고 적어 둔 것과 같은 층위다.
+      // 보여줘 「기본값이 적용된다」로 읽힌다. 당초 신고 내용 칸(buildOriginalReturn)이 빈칸을
+      // 0으로 읽지 않는 것과 같은 층위다(「빈칸=silent 0 방지」).
       interestRate.trim().length > 0 &&
       Number(interestRate) >= 0 &&
       Number(interestRate) <= 1 &&
       violations.length > 0 &&
       violations.every((v) => v.date.length === 10)
     );
-  }, [appliedDeduction, baseTaxableAmount, deathDate, effectiveFilingDeadline, interestRate, violations]);
+  }, [appliedDeduction, originalReturn, deathDate, effectiveFilingDeadline, interestRate, violations]);
 
   const handleCalculate = () => {
+    if (!originalReturn) return;
     const events: ViolationEvent[] = violations.map((v) => ({
       date: v.date,
       type: v.type,
@@ -262,7 +267,7 @@ function FamilyBusinessPostMgmtPageInner() {
 
     const input: FamilyBusinessPostMgmtInput = {
       appliedDeduction: parseAmount(appliedDeduction),
-      baseTaxableAmount: parseAmount(baseTaxableAmount),
+      originalReturn,
       deathDate,
       filingDeadline: effectiveFilingDeadline,
       ofzExemptionActive,
@@ -326,12 +331,6 @@ function FamilyBusinessPostMgmtPageInner() {
             value={appliedDeduction}
             onChange={setAppliedDeduction}
             hint="원 상속 시 적용된 §18의2 공제액"
-          />
-          <CurrencyInput
-            label="상속개시 당시 상속세 과세표준 (공제 적용 후)"
-            value={baseTaxableAmount}
-            onChange={setBaseTaxableAmount}
-            hint="추징세액 재계산 기준액 — 신고서상 과세표준(§18의2⑤). 산입액을 더해 상속세를 재계산"
           />
           <div className="space-y-1">
             <CurrencyInput
@@ -398,6 +397,11 @@ function FamilyBusinessPostMgmtPageInner() {
             </p>
           </div>
         </div>
+        <OriginalReturnFields
+          value={originalReturnForm}
+          onChange={setOriginalReturnForm}
+          originalDeduction={appliedDeduction}
+        />
         <ToggleCard
           tone="emerald"
           checked={ofzExemptionActive}
@@ -552,6 +556,13 @@ function FamilyBusinessPostMgmtPageInner() {
               </div>
             </div>
           </div>
+
+          {result.recalculation && (
+            <div className="border-t border-border pt-3 space-y-2">
+              <RecaptureRecalculationRows recalculation={result.recalculation} />
+              <RecaptureRecalculationNotices recalculation={result.recalculation} />
+            </div>
+          )}
 
           {/* 위반별 표 */}
           <div className="border-t border-border pt-3">

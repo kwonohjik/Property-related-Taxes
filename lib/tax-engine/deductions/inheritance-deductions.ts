@@ -27,6 +27,7 @@ import type {
 } from "../types/inheritance-deduction-detail.types";
 import {
   calcFamilyBusinessDeductionDirect,
+  familyBusinessDirectYears,
   calcFamilyBusinessDeductionLegacy,
   calcFamilyBusinessDeductionPhase2,
   resolveFamilyBusinessRequirements,
@@ -437,6 +438,8 @@ export function calcInheritanceDeductions(
       return calcFamilyBusinessDeductionDirect(
         input.familyBusinessDirectAmount,
         INH.FAMILY_BUSINESS_DEDUCTION,
+        familyBusinessDirectYears(input),
+        input.deathDate,
       );
     }
     if (input.familyBusiness) {

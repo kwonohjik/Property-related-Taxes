@@ -78,8 +78,8 @@ describe("[G3-U] IG-092 — 이자율 빈칸이 계산 게이트를 통과하지
     expect(src).toContain("interestRate.trim().length > 0");
   });
 
-  it("U-2: 대조 — 같은 게이트의 baseTaxableAmount도 같은 가드를 쓴다 (동일 층위)", () => {
-    expect(src).toMatch(/baseTaxableAmount\.trim\(\)\.length > 0/);
+  it("U-2: 대조 — 같은 게이트의 당초 신고 내용도 빈칸을 0으로 읽지 않는다 (동일 층위)", () => {
+    expect(src).toContain("originalReturn !== undefined");
   });
 
   it("U-3: `Number(\"\")`가 0이라는 전제를 고정한다 (이 결함의 뿌리)", () => {

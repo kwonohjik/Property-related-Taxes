@@ -314,6 +314,8 @@ export function calcFarmingDeduction(
             heirAutoMet: r.heirAutoMet,
             decedentMinDistanceKm: r.decedentMinDistanceKm,
             heirMinDistanceKm: r.heirMinDistanceKm,
+            ...(r.decedentOutOfRange && { decedentOutOfRange: r.decedentOutOfRange }),
+            ...(r.heirOutOfRange && { heirOutOfRange: r.heirOutOfRange }),
           };
         })()
       : undefined;

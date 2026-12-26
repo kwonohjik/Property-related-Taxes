@@ -481,7 +481,7 @@ export function FarmingEligibilitySection({
               tone="rose"
               size="sm"
               title="조세포탈·회계부정 형 확정 (§18의3⑥)"
-              description="상증령 §15⑲ 1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39① (자산 5% 이상) — 단독 사유로 공제 배제"
+              description="상증령 §15⑲ 1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39① (자산 5% 이상) — 상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내의 행위만 해당하며, 2023.1.1. 이후 상속개시분의 2023.1.1. 이후 행위부터 적용합니다(법률 제19195호 부칙). 단독 사유로 공제 배제"
               checked={farming.hasTaxFraudConviction ?? false}
               onCheckedChange={(v) =>
                 update({ hasTaxFraudConviction: v ? true : undefined })
