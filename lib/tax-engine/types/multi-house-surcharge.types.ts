@@ -63,7 +63,7 @@ export interface HouseInfo {
    * 후보와 비교할 때 이 날부터 보유한 것으로 본다. ⑤ 경위 질문이 열린 행만 싣는다(④ `supplyingRightRowFacts`).
    */
   supplyingRightAcquisitionDate?: Date;
-  /** SR1225-44 — 권리로 취득했는지 · 권리 취득일을 모른다(경위 「모름」·미답 · 날짜 없음). 세컨드홈 특례는 유지하고 결론을 가를 때 확인 필요(결정 Q-24 (가)). */
+  /** SR1225-44 — 권리로 취득했는지 · 권리 취득일을 모른다(경위 「모름」·미답 · 날짜 없음 · 경위 질문이 닫힌 2026.1.2. 이후 취득 행). 세컨드홈 특례는 유지하고 결론을 가를 때 확인 필요(결정 Q-24 (가)). */
   acquiredViaRightUnconfirmed?: boolean;
   /**
    * 축 B 지분 카드의 양도 행 — **그 지분의 취득일**(첫 지분과 다를 때만). `acquisitionDate`는 주택(첫 지분) 취득일 그대로다.

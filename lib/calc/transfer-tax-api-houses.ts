@@ -35,6 +35,7 @@ import { sellingOriginalMemberNonHouseFacts } from "./selling-house-origin-scope
 import { giftDonorHouseholdAtGiftOf } from "./gift-household-payload";
 import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
 import { sellingSmallNewHousePayload } from "./selling-house-12ho-9ho";
+import { SECOND_HOME_ACQ_FROM_YMD } from "@/lib/tax-engine/multi-house-surcharge-12ho";
 import { rentalTerminatedTypeInScope } from "./rental-terminated-type-scope";
 import { rosterRentalTerminatedTypeInScope } from "./rental-terminated-type-scope";
 
@@ -384,6 +385,15 @@ function supplyingRightRowFacts(h: HouseEntry): { supplyingRightAcquisitionDate?
 }
 
 /**
+ * ④⑬ SR1225-44 (결정 Q-24 (가)) — ⑤ 경위 질문이 닫힌 행(양도 주택보다 먼저 취득한 행)은 권리로 취득했는지 답할 칸이 없다.
+ * 세컨드홈 후보(2026.1.1. 이후 취득)보다 늦게 취득했을 수 있는 행에만 「모름」 표지를 싣는다 — 엔진은 같은(또는 모르는) 시·군·구이고
+ * 후보보다 늦게 취득한 행에서만 이 표지를 읽어 특례 유지 + 확인 필요를 낸다. 닫힌 질문에 남은 경위·날짜는 싣지 않는다(3중 패턴).
+ */
+function closedOriginRowRightFacts(h: HouseEntry): { acquiredViaRightUnconfirmed?: true } {
+  return h.acquisitionDate > SECOND_HOME_ACQ_FROM_YMD ? { acquiredViaRightUnconfirmed: true } : {};
+}
+
+/**
  * ④⑬ 명부(「다른 보유 주택」) 행 → Zod `houseSchema` 배열. 취득일 입력분만 싣는다.
  *
  * 🔑 단건(`buildHousesPayload`)과 다건(`multi-transfer-tax-api.ts` `buildPropertyPayload`)이
@@ -423,7 +433,12 @@ export function buildOtherHousesPayload(
       // ④⑬ MHS2612-MS-16 — 12의2·12호 괄호(원조합원은 기존건물 취득일부터 기산). ⑤ 경위 질문이 열린 행만 싣는다(3중) — 위 `predecessor…`와 달리
       //   표 ⑤의 중과 결론을 바꾸므로 질문이 닫힌 뒤 남은 값은 싣지 않는다. 중과 전용 사실이라 1주택 본문(`omitSurchargeOnlyRowFacts`)에도 싣지 않는다.
       //   SR1225-44 — 같은 게이트로 12호 다·라목 2) 괄호의 권리 취득일 · 「모름」 표지를 함께 싣는다.
-      ...(!options?.omitSurchargeOnlyRowFacts && options?.originQuestionOpen?.(h) ? { ...originalMemberRowFacts(h), ...supplyingRightRowFacts(h) } : {}),
+      //   경위 질문이 닫힌 행은 경위를 모르므로 「모름」 표지만 싣는다(`closedOriginRowRightFacts`).
+      ...(!options?.omitSurchargeOnlyRowFacts && options?.originQuestionOpen
+        ? options.originQuestionOpen(h)
+          ? { ...originalMemberRowFacts(h), ...supplyingRightRowFacts(h) }
+          : closedOriginRowRightFacts(h)
+        : {}),
       officialPrice: parseInt(h.officialPrice) || 0,
       isInherited: h.isInherited,
       isLongTermRental: h.isLongTermRental,

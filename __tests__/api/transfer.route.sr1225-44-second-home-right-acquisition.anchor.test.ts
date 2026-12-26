@@ -114,3 +114,43 @@ describe("SR1225-44 권리로 취득한 비교 주택은 권리 취득일부터 
     expect(d.effectiveHouseCount).toBe(single.effectiveHouseCount);
   });
 });
+
+describe("SR1225-44 경위 질문이 닫힌 행(양도 주택보다 먼저 취득) — 경위를 모르니 특례 유지 + 확인 필요(결정 Q-24 (가))", () => {
+  /** 양도 주택(강남)을 2026-08-01에 취득 — c(2026-03-01) · p(2026-06-01)가 모두 먼저 취득돼 ⑤ 경위 질문이 닫힌다. 2028-09-18 양도 */
+  const LATE = { transferDate: "2028-09-18", price: "2000000000", asset: { acquisitionDate: "2026-08-01", fixedAcquisitionPrice: "300000000" } };
+  const lateForm = (o: Obj) => calcForm({ ...LATE, houses: [cand(), p(o)] });
+  const LATE_ONE = 767_728_500;
+  const LATE_TWO = 1_141_178_500;
+
+  it("VR-11 분양권 2024-01-01로 적어 두어도 질문이 닫혀 싣지 않는다 — 특례 유지 + 확인 필요 1건 · 판정 메뉴도 같다", async () => {
+    const o = { acquisitionOrigin: "presale", rightAcquisitionDate: "2024-01-01" };
+    const r = await runCalc(lateForm(o));
+    expect([r.effectiveHouseCount, r.totalTax, cExcluded(r)]).toEqual([1, LATE_ONE, true]);
+    expect(r.notices.filter((n) => RIGHT_DATE_UNKNOWN.test(n))).toHaveLength(1);
+    expect(rowOf(r.body)).toMatchObject({ acquiredViaRightUnconfirmed: true });
+    expect(rowOf(r.body)).not.toHaveProperty("supplyingRightAcquisitionDate");
+    const m = await runMenu(menuForm({ ...LATE, houses: [cand(), p(o)] }));
+    expect([m.effectiveHouseCount, cExcluded(m)]).toEqual([1, true]);
+    expect(m.notices.filter((n) => RIGHT_DATE_UNKNOWN.test(n))).toHaveLength(1);
+  });
+
+  it("VR-12 경위 미답 — 같다", async () => {
+    const r = await runCalc(lateForm({ acquisitionOrigin: undefined }));
+    expect([r.effectiveHouseCount, r.totalTax, cExcluded(r)]).toEqual([1, LATE_ONE, true]);
+    expect(r.notices.filter((n) => RIGHT_DATE_UNKNOWN.test(n))).toHaveLength(1);
+  });
+
+  it("VR-13 (대조) 일반 취득 2024-01-01 — 후보 불성립", async () => {
+    const r = await runCalc(lateForm({ acquisitionDate: "2024-01-01" }));
+    expect([r.effectiveHouseCount, r.totalTax, cExcluded(r)]).toEqual([2, LATE_TWO, false]);
+    // 2026.1.2. 전에 취득한 닫힌 행에는 표지를 싣지 않는다
+    expect(rowOf(r.body)).not.toHaveProperty("acquiredViaRightUnconfirmed");
+  });
+
+  it("VR-14 VR-11을 다건(합산 계산)으로 — 명부 행이 단건과 같다", async () => {
+    const f = lateForm({ acquisitionOrigin: "presale", rightAcquisitionDate: "2024-01-01" });
+    const single = await runCalc(f);
+    const body = JSON.parse(JSON.stringify(buildPropertyPayload(f))) as { houses: Obj[] };
+    expect(rowOf(body)).toEqual(rowOf(single.body));
+  });
+});
