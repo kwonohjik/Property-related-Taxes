@@ -66,9 +66,34 @@ describe("SR1225-136 [1] — 전부 상가였던 겸용의 거주기간은 용�
     expect(await status(f)).toBe("200");
   });
 
-  it("구간 입력 — 용도변경 전 입주로 합계가 18개월을 넘으면 ⑧이 막는다", () => {
+  it("구간 입력 — 용도변경 전 입주로 합계가 18개월을 넘으면 ⑧이 그 구간의 입주일을 막는다", () => {
     const f = form(ALL_COMMERCIAL, { residenceInputMode: "interval", residencePeriods: [{ moveInDate: "2021-06-10", moveOutDate: "2026-06-09" }] });
-    expect(messages(f).some((m) => m.includes("용도변경일(2024-12-01)부터 양도일까지의 18개월을 넘습니다"))).toBe(true);
+    expect(blockedFields(f)).toContain("residencePeriods.0.moveInDate");
+    expect(messages(f).some((m) => m.includes("입주일이 용도변경일(2024-12-01)보다 빠릅니다"))).toBe(true);
+  });
+
+  // 재검증 — 합계만 보면 용도변경일 전 거주(합계가 상한 이내)가 ⑧ · ⑫를 지나 비과세가 됐다(종전 세액 0원 · 거주 0이면 97,337,063).
+  //   ⑫는 연수만 받아 날짜가 없다 — 구간 날짜를 보는 ⑧이 막는다.
+  it("구간 입력 — 합계가 상한 이내여도 용도변경일 전 구간은 ⑧이 막는다(단건 · 함께 양도 첫째 · 둘째 · 지분)", async () => {
+    const pre = { residenceInputMode: "interval", residencePeriods: [{ moveInDate: "2019-01-01", moveOutDate: "2020-12-31" }] };
+    const f = form(ALL_COMMERCIAL, pre, "2022-01-10");
+    for (const g of [f, withLand(f), landFirst(f), { ...f, assets: shares(f.assets[0]) } as F]) {
+      expect(blockedFields(g)).toContain("residencePeriods.0.moveInDate");
+      expect(messages(g).some((m) => m.includes("거주 구간 #1: 입주일이 용도변경일(2022-01-10)보다 빠릅니다"))).toBe(true);
+    }
+    // ⑫는 연수(2년)만 받아 지나간다 — ⑧이 유일한 문이다. 거주 0이면 과세.
+    expect((await run(f)).tax).toBe(0);
+    expect((await run(form(ALL_COMMERCIAL, {}, "2022-01-10"))).tax).toBe(97_337_063);
+    // 용도변경일에 걸친 구간도 막는다(자르지 않는다)
+    const straddle = form(ALL_COMMERCIAL, { residenceInputMode: "interval", residencePeriods: [{ moveInDate: "2021-12-01", moveOutDate: "2022-06-30" }] }, "2022-01-10");
+    expect(blockedFields(straddle)).toContain("residencePeriods.0.moveInDate");
+    // 용도변경일부터의 구간은 막지 않는다 — 24개월 거주로 비과세
+    const after = form(ALL_COMMERCIAL, { residenceInputMode: "interval", residencePeriods: [{ moveInDate: "2022-01-10", moveOutDate: "2024-01-09" }] }, "2022-01-10");
+    expect(blockedFields(after).filter((x) => x.startsWith("residencePeriods"))).toEqual([]);
+    expect((await run(after)).tax).toBe(0);
+    expect((await run(landFirst(after))).tax).toBe(0);
+    // 일부만 바꾼 겸용은 당초 주택분이 취득일부터라 막지 않는다
+    expect(blockedFields(form(PART, pre, "2022-01-10")).filter((x) => x.startsWith("residencePeriods"))).toEqual([]);
   });
 
   it("18개월(경계) — 막지 않고 단건 = 함께 양도(첫째 · 둘째)", async () => {

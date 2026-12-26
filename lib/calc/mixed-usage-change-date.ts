@@ -36,6 +36,32 @@ export function commercialToHouseChangeDateIssue(p: {
  * 값을 자르지 않는다. 일부가 이미 주택이던 겸용은 당초 주택분이 취득일부터라 걸지 않는다.
  * 개월은 구간과 같은 §154⑥ 초일 산입 leaf(`residenceIntervalMonths`)로 센다. ⑧은 폼 개월, ⑫는 연수 × 12(실제 개월의 하한)를 넘겨 ⑧ 통과 ⇒ ⑫ 통과를 지킨다.
  */
+/**
+ * SR1225-136 — 같은 겸용(취득 때 전부 상가)의 구간 입력: 용도변경일 전에 입주한 구간을 구간마다 막는다(⑧ 전용 — ⑫는 연수만 받아 날짜가 없다).
+ * 합계 상한(`commercialToHouseResidenceOverflowIssue`)만으로는 용도변경일 전 거주가 합계 안에 들어가면 지나간다. 걸친 구간도 자르지 않고 막는다
+ * (취득일 전 입주를 막는 `collectResidenceIntervalErrors`와 같은 방식).
+ * @returns 막을 구간 번호(0부터)와 문구
+ */
+export function commercialToHouseIntervalIssues(p: {
+  direction: string | undefined;
+  usageChangeDate: string | undefined;
+  acqResidentialArea: number | undefined;
+  periods: ReadonlyArray<{ moveInDate: string }>;
+}): { index: number; message: string }[] {
+  const from = p.usageChangeDate;
+  if (p.direction !== "commercial_to_house" || (p.acqResidentialArea ?? 0) > 0 || !from || !ISO_DAY.test(from)) return [];
+  return p.periods.flatMap((period, index) =>
+    period.moveInDate && period.moveInDate < from
+      ? [{
+          index,
+          message:
+            `거주 구간 #${index + 1}: 입주일이 용도변경일(${from})보다 빠릅니다. 취득 때 전부 상가였던 건물은 상가를 주택으로 바꾼 날부터 보유기간을 세고` +
+            "(「소득세법 시행령」 제154조 제5항 단서) 거주기간은 그 보유기간 중 거주만 셉니다(같은 조 제1항). 용도변경일 전 거주는 빼고 입력하세요.",
+        }]
+      : [],
+  );
+}
+
 export function commercialToHouseResidenceOverflowIssue(p: {
   direction: string | undefined;
   usageChangeDate: string | undefined;

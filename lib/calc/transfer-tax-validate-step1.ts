@@ -24,6 +24,7 @@ import { calcGiftPriorResidenceAsked } from "./gift-household-payload";
 import { landPartResidenceAsked } from "./transfer-split-land-residence-scope";
 import { directResidenceMonthsOverflowError } from "./residence-interval-validate";
 import { commercialToHouseResidenceOverflowIssue } from "./mixed-usage-change-date";
+import { commercialToHouseIntervalIssues } from "./mixed-usage-change-date";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import { isOneHouseExemptionAsset, usesHouseCountRoster, requiresPresaleRightsConfirmation } from "./housing-like-asset";
 import { householdFactsFormView } from "./household-facts-view";
@@ -454,11 +455,19 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   }
   // SR1225-136 — 취득 때 전부 상가였던 겸용은 용도변경일~양도일이 상한이다(⑫ `refineMixedUsageChangeDate`와 같은 leaf · 두 입력 모드 모두 ④와 같은 개월).
   //   위 일반 상한(취득일 기준)이 이미 막았으면 겹쳐 알리지 않는다.
+  //   구간 입력은 합계보다 먼저 구간마다 입주일을 본다 — 합계가 상한 이내여도 용도변경일 전 거주가 들어갈 수 있다(⑫는 날짜가 없어 ⑧만 막는다).
   if (form.isOneHousehold && primary?.isMixedUseHouse === true && primary.hasPartialUsageChange && issues.length === issuesBeforeResidence) {
-    const c2hResidence = commercialToHouseResidenceOverflowIssue({
+    const c2h = {
       direction: primary.partialChangeDirection,
       usageChangeDate: primary.partialChangeDate,
       acqResidentialArea: parseFloat(primary.partialChangeAcqResidentialArea) || 0,
+    };
+    const intervalIssues = primary.residenceInputMode === "interval"
+      ? commercialToHouseIntervalIssues({ ...c2h, periods: primary.residencePeriods ?? [] })
+      : [];
+    for (const { index, message } of intervalIssues) issues.push({ step, message: fieldError(`residencePeriods.${index}.moveInDate`, message) });
+    const c2hResidence = intervalIssues.length > 0 ? null : commercialToHouseResidenceOverflowIssue({
+      ...c2h,
       transferDate: form.transferDate,
       months: deriveResidencePeriodMonths(primary, form.transferDate, form.residencePeriodMonths),
     });
