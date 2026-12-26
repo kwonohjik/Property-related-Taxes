@@ -154,3 +154,36 @@ describe("SR1225-44 경위 질문이 닫힌 행(양도 주택보다 먼저 취�
     expect(rowOf(body)).toEqual(rowOf(single.body));
   });
 });
+
+describe("SR1225-44 양도 주택이 비교 주택일 때도 이미 양도 행에 실리는 권리 취득 사실로 비교한다(A3-V4 · 명부 행 VR-3과 같은 규칙)", () => {
+  /** 삼척 양도 주택 — 2026-06-01 완공(후보 c보다 늦다). 2028-09-18 양도 */
+  const SELL = { transferDate: "2028-09-18", price: "500000000" };
+  const sellAsset = (o: Obj) => ({ acquisitionDate: "2026-06-01", fixedAcquisitionPrice: "300000000", regionCode: SAMCHEOK, addressJibun: "강원특별자치도 삼척시 남양동 1", ...o });
+  const menuOf = (o: Obj) => runMenu(menuForm({ ...SELL, asset: sellAsset(o), houses: [cand()] }));
+
+  it("VR-15 원조합원(기존주택 2010-01-01 · 주택 출자) — 후보 불성립(주택 수 1 → 2)", async () => {
+    const m = await menuOf({ sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-01-01" });
+    expect([m.effectiveHouseCount, cExcluded(m)]).toEqual([2, false]);
+    expect(((m.body as unknown as { property: { houses: Obj[] } }).property.houses).find((h) => h.id === "selling")).toMatchObject({ originalMemberHouseAcquisitionDate: "2010-01-01" });
+    // 계산기도 같은 주택 수 — 이 시료는 1세대1주택 판정으로 세액 0이라 주택 수만 바뀐다(0 → 0)
+    const r = await runCalc(calcForm({ ...SELL, asset: sellAsset({ sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-01-01" }), houses: [cand()] }));
+    expect([r.effectiveHouseCount, cExcluded(r), r.totalTax]).toEqual([2, false, 0]);
+  });
+
+  it("VR-16 상가·토지 출자 원조합원 · 관리처분계획 인가일 2024-01-01 — 후보 불성립", async () => {
+    const m = await menuOf({ sellingHouseRebuildKind: "original_member_non_house", sellingHouseApprovalDate: "2024-01-01" });
+    expect([m.effectiveHouseCount, cExcluded(m)]).toEqual([2, false]);
+  });
+
+  it("VR-17 상가·토지 출자 원조합원 · 인가일 없음 — 특례 유지 + 확인 필요(명부 행 VR-10과 같다)", async () => {
+    const m = await menuOf({ sellingHouseRebuildKind: "original_member_non_house" });
+    expect([m.effectiveHouseCount, cExcluded(m)]).toEqual([1, true]);
+    expect(m.notices.filter((n) => RIGHT_DATE_UNKNOWN.test(n))).toHaveLength(1);
+  });
+
+  it("VR-18 (대조) 일반 취득 2026-06-01 — 후보 특례 유지 · 고지 없음", async () => {
+    const m = await menuOf({});
+    expect([m.effectiveHouseCount, cExcluded(m)]).toEqual([1, true]);
+    expect(m.notices.join("\n")).not.toMatch(RIGHT_DATE_UNKNOWN);
+  });
+});

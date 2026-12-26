@@ -248,10 +248,20 @@ function priorHoldingInSameSigungu(house: HouseInfo, houses: readonly HouseInfo[
   };
   // SR1225-44 — 괄호 「…조합원 입주권 또는 분양권을 보유한 경우에는 해당 … 통해 공급하는 주택」: 권리로 취득한 주택은 권리 취득일부터,
   // 기존주택의 연장인 행(원조합원 기존주택·자가 재건축)은 종전 주택 취득일부터 보유한 것으로 본다. 가장 이른 날이 비교 기준이다.
+  // SR1225-44 (A3-V4) — 양도 행은 ④가 경위를 원조합원 사실로 싣는다(`originalMemberHouseAcquisitionDate` · `originalMemberNonHouse` + 인가일). 명부 행
+  //   (`supplyingRightRowFacts`)과 같은 규칙으로 읽는다: 주택 출자는 기존주택 취득일(행 취득일 이전일 때만 — 12의2 기산과 같은 술어), 상가·토지 출자는
+  //   인가일을 권리 취득일로 보되 인가일을 권리 보유 시작으로 본 해석을 확인하지 못해 「모름」도 함께(인가일이 없어도 「모름」).
   for (const other of houses) {
     if (other.id === house.id) continue;
-    const starts = [other.acquisitionDate, other.predecessorHouseAcquisitionDate, other.supplyingRightAcquisitionDate].filter((d): d is Date => d instanceof Date);
-    compare(Math.min(...starts.map((d) => d.getTime())), other, other.acquiredViaRightUnconfirmed === true);
+    const memberHouse =
+      other.originalMemberHouseAcquisitionDate && other.originalMemberHouseAcquisitionDate.getTime() <= other.acquisitionDate.getTime()
+        ? other.originalMemberHouseAcquisitionDate
+        : undefined;
+    const memberApproval = other.originalMemberNonHouse === true ? other.originalMemberApprovalDate : undefined;
+    const starts = [other.acquisitionDate, other.predecessorHouseAcquisitionDate, other.supplyingRightAcquisitionDate, memberHouse, memberApproval].filter(
+      (d): d is Date => d instanceof Date,
+    );
+    compare(Math.min(...starts.map((d) => d.getTime())), other, other.acquiredViaRightUnconfirmed === true || other.originalMemberNonHouse === true);
   }
   // 괄호: 취득 전에 보유한 입주권·분양권을 통해 공급하는 주택도 비교 대상 — 권리 소재지(공급주택 시·군·구)로 본다. 주택 수 산입 여부와 무관(보유 사실 기준).
   for (const right of presaleRights) compare(right.acquisitionDate.getTime(), right);
