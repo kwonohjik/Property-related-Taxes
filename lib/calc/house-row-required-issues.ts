@@ -87,9 +87,10 @@ export function houseRentalTypeIssue(h: RentalFields, roster?: { taxIncentiveSen
   if (!(h.isLongTermRental && h.rentalType)) return null;
   const t = h.rentalType;
   // exact 비교(.includes(t)=정확매칭).
-  if (["A", "C", "E", "F", "H", "I"].includes(t) && !h.rentalStartOfficialPrice)
+  // SR1225-66 — 공시가격 「0」도 빈 값으로 본다(엔진이 0원을 한도 안으로 읽는다 · ⑫ 같은 판정)
+  if (["A", "C", "E", "F", "H", "I"].includes(t) && acquisitionOfficialPriceMissing(h.rentalStartOfficialPrice))
     return { field: "rentalStartOfficialPrice", message: "임대개시 당시 공시가격을 입력하세요." };
-  if (["B", "D"].includes(t) && !h.acquisitionOfficialPrice)
+  if (["B", "D"].includes(t) && acquisitionOfficialPriceMissing(h.acquisitionOfficialPrice))
     return { field: "acquisitionOfficialPrice", message: "취득 당시 공시가격을 입력하세요." };
   if (["C", "D", "F", "I"].includes(t) && (!h.rentalLandArea || !h.rentalTotalFloorArea))
     return {
@@ -108,9 +109,9 @@ export function houseRentalTypeIssue(h: RentalFields, roster?: { taxIncentiveSen
     // 사목 base 목(가·다·라·마) + 그 목의 "해당 목의 다른 요건"(임대기간요건 외) — 엔진 SAMOK_BASE_REQUIRED·base 게이트와 동기화
     const base = h.saMokBaseArticle;
     if (!base) return { field: "saMokBaseArticle", message: "사목 — 말소 전에 해당하던 목(가·다·라·마)을 선택하세요." };
-    if ((base === "가" || base === "다" || base === "마") && !h.rentalStartOfficialPrice)
+    if ((base === "가" || base === "다" || base === "마") && acquisitionOfficialPriceMissing(h.rentalStartOfficialPrice)) // SR1225-66
       return { field: "rentalStartOfficialPrice", message: "사목에서 말소 전에 해당하던 목의 임대개시 당시 공시가격을 입력하세요." };
-    if (base === "라" && !h.acquisitionOfficialPrice)
+    if (base === "라" && acquisitionOfficialPriceMissing(h.acquisitionOfficialPrice)) // SR1225-66
       return { field: "acquisitionOfficialPrice", message: "사목에서 말소 전에 해당하던 라목의 취득 당시 공시가격을 입력하세요." };
     if ((base === "다" || base === "라") && (!h.rentalLandArea || !h.rentalTotalFloorArea))
       return {
@@ -126,6 +127,7 @@ export function houseRentalTypeIssue(h: RentalFields, roster?: { taxIncentiveSen
 /**
  * MHS2612-MS-57 — 부득이 사유(§167의10①3호) 취득 당시 기준시가가 미입력·0원인가.
  * ⑫ `refineHouseExclusionInputs`의 `positive()`(> 0)와 같은 판정 — 문자열 「0」을 `!v`로 통과시키지 않는다. ⑧ 두 곳(명부 행·양도 주택)이 함께 쓴다.
+ * SR1225-66 — 장기임대 유형별 공시가격 칸(임대개시 당시 · 취득 당시)도 같은 판정이다(⑫ `refineRentalRows`의 거울).
  */
 export function acquisitionOfficialPriceMissing(v: string | undefined): boolean {
   return parseAmount(v ?? "") <= 0;
