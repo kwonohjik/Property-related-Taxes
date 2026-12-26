@@ -66,7 +66,7 @@ type SetFn = (patch: Partial<DeemedFormState>) => void;
 // ============================================================
 
 const TYPE_OPTIONS: RadioCardOption<DeemedGiftType>[] = [
-  { value: "trust_benefit", label: "신탁이익의 증여", description: "상증법 §33 — 원본·수익 권리 현재가치 (령§61·연 3%)", testId: "deemed-type-trust_benefit" },
+  { value: "trust_benefit", label: "신탁이익의 증여", description: "상증법 §33 — 원본·수익 권리 현재가치 (령§61·연 3%)", testId: "deemed-type-trust_benefit", lawRefs: [{ label: "§33", legalBasis: "상속세및증여세법 §33" }, { label: "§61", legalBasis: "상속세및증여세법 시행령 §61" }] },
   { value: "insurance", label: "보험금의 증여", description: "상증법 §34 — 수령인 ≠ 보험료 납부자 등", testId: "deemed-type-insurance" },
   { value: "bargain_transfer", label: "저가양수·고가양도", description: "상증법 §35 — 특수/비특수 30%·3억 공제", testId: "deemed-type-bargain_transfer" },
   { value: "debt_forgiveness", label: "채무면제 등", description: "상증법 §36 — 면제·인수·변제 이익", testId: "deemed-type-debt_forgiveness" },
@@ -172,7 +172,7 @@ function TrustBenefitFields({ form, set }: { form: DeemedFormState; set: SetFn }
   return (
     <ToneCard tone="rose" bodyClassName="space-y-3">
       <RadioCardGroup
-        lawLinks="상증법"
+        lawLinks="상증령"
         name="tb-beneficiary"
         tone="rose"
         value={form.tbBeneficiaryType}
@@ -185,7 +185,7 @@ function TrustBenefitFields({ form, set }: { form: DeemedFormState; set: SetFn }
       />
       <CurrencyInput label="신탁재산(원본) 가액" value={form.tbPropertyValue} onChange={(v) => set({ tbPropertyValue: v })} placeholder="신탁재산 가액 (원)" />
       <ToggleCard
-        lawLinks="상증법"
+        lawLinks="상증칙"
         tone="emerald"
         checked={form.tbYieldDetermined}
         onCheckedChange={(v) => set({ tbYieldDetermined: v })}
@@ -234,7 +234,7 @@ function TrustBenefitFields({ form, set }: { form: DeemedFormState; set: SetFn }
 
       {/* 정기금 유형 (§61②→§62) */}
       <RadioCardGroup
-        lawLinks="상증법"
+        lawLinks="상증령"
         name="tb-annuity"
         tone="sky"
         layout="inline"

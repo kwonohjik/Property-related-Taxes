@@ -358,7 +358,7 @@ export function BuildingStdTransferSections({
           title="동일조정기간 환산 적용 (§164⑧)"
           description="보유기간 중 새 기준시가가 고시되지 않아 취득·양도 기준시가가 같은 경우 — 취득일이 속하는 연도의 다음 연도 말일 이전 양도"
           tone="rose"
-          lawLinks="소득세법"
+          lawLinks="소득세법 시행령"
           disabled={composite && !f.crossYearSameAdjust}
           disabledReason="복합구조가 켜져 있어 동일조정기간 환산(§164⑧)을 함께 쓸 수 없습니다 — 위 복합구조를 먼저 끄세요."
         />
