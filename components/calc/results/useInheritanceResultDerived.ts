@@ -107,7 +107,7 @@ export function useInheritanceResultDerived({
     if (result.corporateExemption && result.corporateExemption.amount > 0)
       s.add("corporate-exemption");
     if (hasAlloc && hasDebtOrCollateral) s.add("debt-allocation");
-    if (hasAlloc) s.add("filing-form-9");
+    if (hasHeirs) s.add("filing-form-9"); // 상속인별 배부표가 없는 구성도 별지9호는 낸다
     if (hasAlloc) s.add("besshi-buppyo-1"); // buildBuppyo1Data가 null이 아닌 조건
     // 부표2 시트는 법정상속인·상속포기자만 둔다(buildBuppyo2Data) — 0장이면 섹션이 null이라
     //   선택해도 출력되지 않는다. 렌더 술어와 맞춘다 (RO2612 pdf-besshi-inheritance-11)

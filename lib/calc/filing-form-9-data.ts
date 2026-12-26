@@ -1,5 +1,5 @@
 /**
- * filing-form-9-data — 별지 제9호서식(앞쪽) 데이터 어댑터 (Option A · 엔진 변경 0)
+ * filing-form-9-data — 별지 제9호서식(앞쪽) 데이터 어댑터
  *
  * 단일 진실 게이트웨이: `InheritanceTaxResult` + `buildSummaryTable`(이미지2 조립) 만 읽어
  * 양식 칸별 값(values)·계산 표 행(FilingFormRow[])·식별정보 도출(신고인·신고기한)을 산출.
@@ -21,6 +21,7 @@
 import { eraBasisNote } from "@/lib/tax-engine/inheritance-gift-penalty-era";
 import { format, parseISO } from "@/lib/tax-engine/utc-date";
 import { bequestExemptedPayableTotal } from "@/lib/tax-engine/inheritance-corporate-exemption";
+import { isInheritanceTaxPayer } from "@/lib/tax-engine/inheritance-gift-common";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { culturalContributionDeductionNote } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { belowTaxBaseMinimumNote } from "@/lib/tax-engine/tax-base-minimum";
@@ -37,6 +38,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { buildSummaryTable, sortHeirs } from "@/lib/calc/heir-allocation-summary";
 import { FF9_CALC_LABELS } from "@/components/calc/inheritance/filing-form-9/filing-form-9-constants";
+import { FF9_NO_DECLARANT_NOTE } from "@/components/calc/inheritance/filing-form-9/filing-form-9-constants";
 import type { AddressValue } from "@/components/ui/address-search";
 
 /** ⑤ 피상속인과의 관계 라벨 (이미지1 child="자" 표기 우선). labelOf(name 우선)는 부적합. */
@@ -56,8 +58,14 @@ export interface FilingForm9Data {
   /** 계산 표 좌측(⑱~㉟) · 우측(영리법인 면제~㊺) — 공용 BesshiColumn 소비 */
   leftRows: FilingFormRow[];
   rightRows: FilingFormRow[];
-  /** 신고인 도출 (대표상속인 = sortHeirs[0]) */
+  /** 신고인 = 상속세 납부의무가 있고 받은 몫이 있는 첫 사람(sortHeirs 순). 없으면 null */
   declarant: { name: string; relationLabel: string; residentNumber: string } | null;
+  /** ①②⑤를 비운 이유 — 서식 밖 「신고서 항목 주석」. 신고인이 있으면 undefined */
+  declarantNote?: string;
+  /** 머리의 신고 구분 — 정기신고·기한후신고만(엔진 echo). 그 밖은 undefined */
+  filingReportKind?: InheritanceTaxResult["filingReportKind"];
+  /** ⑩ 거주구분(엔진 echo). 옛 이력은 undefined */
+  decedentType?: InheritanceTaxResult["decedentType"];
   /** ⑦ 외국에 주소를 둔 상속인 「있음」 — false는 「없음」이 아니라 표시하지 않음(1단계 토글을 켜지 않았다) */
   foreignAddressHeir: boolean;
   /** ⑧ 피상속인 성명 (Step1 입력, 미입력 "") */
@@ -70,7 +78,7 @@ export interface FilingForm9Data {
   deathDate: string;
   /** ⑫ 상속원인 기본 사망 */
   inheritanceCause: "death";
-  /** ㊺ 신고기한 (말일+6개월, 상증법 §67① · 9개월 §67④) — deathDate 없으면 "" */
+  /** ㊺ 신고기한 (말일+6개월, 상증법 §67① · 9개월 §67④) — deathDate 없으면 "". 서명란에는 찍지 않는다 */
   filingDueDate: string;
   /** ㊹ 분납기한 (신고기한+2개월, 상증법 §70②) */
   installmentDueDate: string;
@@ -162,6 +170,8 @@ export function buildFilingForm9Data(
   decedentAddress?: AddressValue,
   /** ㊸ 신고서 항목 주석 — 비상장주식 한도(상증령 §73④)가 금액을 정했을 때 (`inheritancePaymentInKindFiling`) */
   paymentInKindNote?: string,
+  /** ㊷ 연부연납 신청세액 = 신고기한 납부분을 뺀 허가 총세액 (`inheritanceInstallmentFilingAmount`) */
+  installmentFilingAmount?: number,
 ): FilingForm9Data {
   const summary = buildSummaryTable(result, heirs);
   const rowTotal = (rowId: string): number =>
@@ -182,7 +192,10 @@ export function buildFilingForm9Data(
     (sum, p) => (p.isTaxPayer === false ? sum : sum + (p.priorGiftSpecialCredit ?? 0)),
     0,
   );
-  const b30 = rowTotal("row-10c-corpCredit") + rowTotal("row-12c-credit") - specialInTwelveC;
+  //   상속인별 배부표가 없는 구성(수유자·비영리법인만 등)은 합계열이 비므로 엔진이 공제한 값을 직접 읽는다.
+  const b30 = result.heirAllocationResult
+    ? rowTotal("row-10c-corpCredit") + rowTotal("row-12c-credit") - specialInTwelveC
+    : result.creditDetail.giftTaxCredit + (result.corporateExemption?.priorGiftCreditAmount ?? 0);
   // ㉛ 조특법 §30의5·§30의6 특례 증여세액공제 — 엔진이 상속세 산출세액에서 직접 공제한 값(작성방법 13: 구분하여 각각)
   const b31 = result.creditDetail.specialTreatmentCredit ?? 0;
   const b29 = b30 + b31; // ㉙ 소계 = ㉚ + ㉛
@@ -225,12 +238,18 @@ export function buildFilingForm9Data(
   const b40 = result.latePaymentPenalty ?? 0;
   // ㊶ 납부할 세액(합계액) = ㊲ − ㊳ + ㊴ + ㊵
   const b41 = b37 - b38 + b39 + b40;
+  // 납부방법 — ㊷ 연부연납 · ㊸ 물납 · ㊹ 분납, ㊺ 신고납부 = ㊶ − ㊷ − ㊸ − ㊹ (작성방법 20 「신고를 할 때 납부할 세액」)
+  const b42 = installmentFilingAmount ?? 0;
+  const b43 = paymentInKindAmount ?? 0;
+  const b44 = splitPaymentAmount ?? 0;
+  const b45 = Math.max(0, b41 - b42 - b43 - b44);
 
   const values: Record<string, number> = {
     "⑱": b18, "⑲": b19, "⑳": b20, "㉑": b21, "㉒": b22Rate,
     "㉓": b23, "㉔": b24, "㉕": b25, "㉖": 0, "㉗": b27,
     "㉘": b28, "㉙": b29, "㉚": b30, "㉛": b31, "㉜": b32, "㉝": b33, "㉞": b34, "㉟": b35,
     "㊱": b36, "㊲": b37, "㊳": b38, "㊴": b39, "㊵": b40, "㊶": b41,
+    "㊷": b42, "㊸": b43, "㊹": b44, "㊺": b45,
   };
 
   // ── 좌측 행 ──
@@ -305,32 +324,26 @@ export function buildFilingForm9Data(
     amtRow("㊵", b40, "right"),
     amtRow("㊶", b41, "right", { forceAmount: true }),
     headerRow(FF9_CALC_LABELS.paymentMethodTitle, "right"),
-    amtRow("㊷", 0, "right"),
-    { ...amtRow("㊸", paymentInKindAmount ?? 0, "right"), ...(paymentInKindNote ? { note: paymentInKindNote } : {}) },
+    amtRow("㊷", b42, "right"),
+    { ...amtRow("㊸", b43, "right"), ...(paymentInKindNote ? { note: paymentInKindNote } : {}) },
     {
-      number: "㊹",
-      label: FF9_CALC_LABELS["㊹"],
-      amount: splitPaymentAmount ?? 0,
-      display: splitPaymentAmount && splitPaymentAmount > 0 ? "amount" : "dash",
-      // 기한은 서식 칸이 아니다 — 신고서 양식 밖 「신고서 항목 주석」(`note`)으로(2026-12-18 · 신고서 양식은 항목명·금액만)
-      note: dueDates.installmentDueDate ? `분납기한 ${displayDueDate(dueDates.installmentDueDate)}` : undefined,
-      column: "right",
+      ...amtRow("㊹", b44, "right"),
+      // 기한은 서식 칸이 아니다 — 신고서 양식 밖 「신고서 항목 주석」(`note`)으로(2026-12-18 · 신고서 양식은 항목명·금액만).
+      // 연부연납을 신청한 신고서는 분납할 수 없으므로(§70② 단서) 분납기한을 적지 않는다
+      ...(dueDates.installmentDueDate && b42 === 0
+        ? { note: `분납기한 ${displayDueDate(dueDates.installmentDueDate)}` }
+        : {}),
     },
     {
-      number: "㊺",
-      label: FF9_CALC_LABELS["㊺"],
-      amount: 0,
-      display: "dash",
-      note: dueDates.filingDueDate
-        ? `신고기한 ${displayDueDate(dueDates.filingDueDate)}${nineMonthReason ? ` — ${nineMonthReason}` : ""}`
-        : undefined,
-      column: "right",
+      ...amtRow("㊺", b45, "right", { forceAmount: true }),
+      ...(dueDates.filingDueDate
+        ? { note: `신고기한 ${displayDueDate(dueDates.filingDueDate)}${nineMonthReason ? ` — ${nineMonthReason}` : ""}` }
+        : {}),
     },
   ];
 
   // ── 신고인 도출 ──
-  const sorted = sortHeirs(heirs);
-  const head = sorted[0];
+  const head = sortHeirs(heirs).find((h) => isInheritanceTaxPayer(h, heirs) && receivedShare(result, h.id));
   const declarant = head
     ? {
         name: head.name?.trim() ?? "",
@@ -344,6 +357,9 @@ export function buildFilingForm9Data(
     leftRows,
     rightRows,
     declarant,
+    ...(declarant ? {} : { declarantNote: FF9_NO_DECLARANT_NOTE }),
+    filingReportKind: result.filingReportKind,
+    decedentType: result.decedentType,
     foreignAddressHeir: result.foreignAddressHeir === true,
     decedentName: decedentName?.trim() ?? "",
     decedentResidentNumber: decedentResidentNumber?.trim() ?? "",
@@ -355,6 +371,14 @@ export function buildFilingForm9Data(
     hasCorporateExemption: (result.corporateExemption?.amount ?? 0) > 0,
     corporateBequestValue: bequestValue,
   };
+}
+
+/** 재산(상속·추정·사전증여)을 받았는가 — 배부표가 있으면 그 금액, 없으면 엔진 echo의 받은 사람 목록 */
+function receivedShare(result: InheritanceTaxResult, heirId: string): boolean {
+  const allocation = result.heirAllocationResult;
+  if (!allocation) return result.unallocatedReceiverIds?.includes(heirId) ?? false;
+  const p = allocation.perHeir[heirId];
+  return !!p && p.directEstateAmount + p.presumedAmount + p.priorGiftAmount > 0;
 }
 
 /**

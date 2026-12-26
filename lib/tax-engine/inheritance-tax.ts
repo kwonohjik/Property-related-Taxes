@@ -59,6 +59,7 @@ import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemptio
 import { allocationSourceParams } from "./inheritance-allocation-source";
 import { computeInheritanceTaxBase } from "./inheritance-tax-base-step";
 import { calcHeirAllocation } from "./inheritance-allocation";
+import { inheritanceFilingForm9Echo } from "./inheritance-filing-form9-echo";
 import { reconcileSummaryWithAllocation } from "./inheritance-summary-reconcile";
 import { allocateFilingCreditByLargestRemainder } from "./inheritance-allocation-filing-credit";
 import { assertReportedFiling } from "./credits/inheritance-filing-credit";
@@ -625,6 +626,7 @@ export function calcInheritanceTax(
   return {
     decedentType: input.decedentType, // M-17: 신고기한 §67④ 비거주자 9개월 표시용 echo
     ...(input.foreignAddressHeir ? { foreignAddressHeir: true } : {}), // §67④ 외국 주소 상속인 9개월·별지9호 ⑦
+    ...inheritanceFilingForm9Echo(input, heirAllocationResult, presumedDetail, cutoffFilteredGifts), // 계산 불변
     grossEstateValue,
     exemptAmount,
     exemptionDetail,

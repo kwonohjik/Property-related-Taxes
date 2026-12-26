@@ -38,6 +38,22 @@ export const FF9_IDENTITY_LABELS = {
   "⑰": "전화번호",
 } as const;
 
+/** 머리의 신고 구분 — 수정신고 여부는 받지 않아 정기신고·기한후신고만 표시한다 */
+export function ff9FilingKindLine(kind: "on_time" | "late" | undefined): string {
+  const checked = kind === "on_time" ? FF9_FILING_KINDS[0] : kind === "late" ? FF9_FILING_KINDS[2] : undefined;
+  return FF9_FILING_KINDS.map((k) => ff9CheckLabel(k, k === checked)).join("   ");
+}
+
+/** ⑩ 거주구분 체크 줄 — 화면·PDF 공용 */
+export function ff9ResidencyLine(decedentType: "resident" | "non_resident" | undefined): string {
+  const checked =
+    decedentType === "resident" ? FF9_RESIDENCY_OPTIONS[0] : decedentType === "non_resident" ? FF9_RESIDENCY_OPTIONS[1] : undefined;
+  return FF9_RESIDENCY_OPTIONS.map((o) => ff9CheckLabel(o, o === checked)).join(" ");
+}
+
+/** 신고인 서명란 — 날짜는 신고하는 날 손으로 적는다(신고기한을 찍지 않는다) */
+export const FF9_SIGNATURE_LINE = "년      월      일      신고인 (서명 또는 인)";
+
 /** ⑦ 외국 주소 상속인 / ⑩ 거주구분 / ⑫ 상속원인 옵션 */
 export const FF9_FOREIGN_HEIR_OPTIONS = ["있음", "없음"] as const;
 export const FF9_RESIDENCY_OPTIONS = ["거주자", "비거주자"] as const;
@@ -112,13 +128,19 @@ export const FF9_CONFIRM_TEXT =
 export const FF9_AGENT_CONFIRM_TEXT =
   "세무대리인은 조세전문자격자로서 위 신고서를 성실하고 공정하게 작성하였음을 확인합니다.";
 
+/** 신고인 해당자가 없을 때 — 신고서 양식 밖 「신고서 항목 주석」 */
+export const FF9_NO_DECLARANT_NOTE =
+  "①②⑤를 비웠습니다 — 상속세 납부의무가 있으면서 재산을 받은 사람이 없습니다.";
+
 /**
  * 인쇄 후 수기 작성 안내 — 실제로 비는 칸만 가리킨다(RO2612 pdf-besshi-inheritance-13).
- * ①②⑤⑧⑨⑪⑫⑬·계산 표·㊸ 물납·㊹ 분납 금액은 입력·계산값으로 채워진다.
+ * 신고서 양식 밖 「신고서 항목 주석」의 줄(머리 「※」는 목록이 붙인다).
  */
-/** 신고서 양식 밖 「신고서 항목 주석」 한 줄(머리 「※」는 목록이 붙인다) */
-export const FF9_HANDWRITE_NOTE =
-  "이 계산기가 받지 않는 칸(③ 전자우편 주소·④ 주소·⑥ 전화번호·⑩ 표시·세무대리인 ⑭~⑰·㊷ 연부연납·납부·신청 일자)과 입력하지 않아 비어 있는 칸(⑦은 외국에 주소를 둔 상속인이 있다고 넣었을 때만 표시)은 인쇄 후 수기 작성.";
+export const FF9_HANDWRITE_NOTES = [
+  "이 계산기가 받지 않는 칸(③ 전자우편 주소·④ 주소·⑥ 전화번호·사후관리위반신고·세무대리인 ⑭~⑰·서명란의 날짜·납부·신청 일자)과 입력하지 않아 비어 있는 칸(①②⑧⑨⑪, ⑦은 외국에 주소를 둔 상속인이 있다고 넣었을 때만 표시)은 인쇄 후 수기 작성.",
+  "신고 구분은 정기신고·기한후신고만 표시합니다(수정신고·과소신고·무신고는 비움). ⑫ 상속원인은 묻지 않고 「사망」으로 표시합니다 — 실종·인정사망이면 고쳐 적고, 실종은 ⑬에 실종선고일을 적으세요.",
+  "㉖ 이자상당액과 ㊳ 가업상속 납부유예 세액은 계산하지 않습니다 — 직접 적으면 ㊲·㊶·㊺도 함께 고쳐 적으세요.",
+];
 
 /** 행정정보 공동이용 동의서 */
 export const FF9_CONSENT_TITLE = "행정정보 공동이용 동의서";

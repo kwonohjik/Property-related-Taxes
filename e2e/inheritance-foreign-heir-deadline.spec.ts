@@ -2,6 +2,7 @@
  * E2E: 외국에 주소를 둔 상속인 토글(상증법 §67④) → 신고기한 9개월·별지 제9호 ⑦ (리뷰 N-06)
  *
  * 상속개시 2024-06-10: 6개월이면 2024-12-31, 9개월이면 2025-03-31.
+ * 신고기한은 서식 밖 「신고서 항목 주석」(㊺)에만 적는다 — 서명란 「년 월 일」은 빈칸(사용자 결정 2026-12-26).
  */
 import { test, expect, type Page } from "@playwright/test";
 import { fillDateAndVerify, addLandAsset, nextSteps, calcAndWaitResult, addHeir } from "./_helpers/tax-flow";
@@ -30,14 +31,15 @@ test.describe("외국에 주소를 둔 상속인 — 신고기한 9개월", () =
     test.setTimeout(90_000);
     expect((await calcWithToggle(page, true)).foreignAddressHeir).toBe(true);
     await expect(page.getByTestId("ff9-⑦")).toContainText("[V] 있음");
-    await expect(page.getByTestId("ff9-cover-section")).toContainText("2025-03-31");
-    await expect(page.getByTestId("ff9-cover-section")).not.toContainText("2024-12-31");
+    await expect(page.getByTestId("ff9-filing-annotations")).toContainText("2025-03-31");
+    await expect(page.getByTestId("ff9-filing-annotations")).not.toContainText("2024-12-31");
+    await expect(page.getByTestId("ff9-cover-section")).not.toContainText("2025-03-31");
   });
 
   test("FAH-2: 끄면 종전대로 6개월·⑦ 빈칸", async ({ page }) => {
     test.setTimeout(90_000);
     expect((await calcWithToggle(page, false)).foreignAddressHeir).toBeUndefined();
     await expect(page.getByTestId("ff9-⑦")).toHaveText("[ ] 있음 [ ] 없음");
-    await expect(page.getByTestId("ff9-cover-section")).toContainText("2024-12-31");
+    await expect(page.getByTestId("ff9-filing-annotations")).toContainText("2024-12-31");
   });
 });

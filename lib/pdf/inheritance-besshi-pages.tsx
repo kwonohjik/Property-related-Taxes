@@ -76,12 +76,13 @@ export function InheritanceSelectedBesshiPages({
     (inputData?.exemptions as unknown as ExemptionCheckedItem[]) ?? [];
   const debtItemsArr = (inputData?.debtItems as unknown as DebtItem[]) ?? [];
   const deathDateStr = str(inputData?.deathDate);
-  // 피상속인 인적사항·㊸㊹ — 화면 서식(FilingForm9CoverSection·DeductionBesshiFormsSection)과 같은 인자
+  // 피상속인 인적사항·㊷㊸㊹ — 화면 서식(FilingForm9CoverSection·DeductionBesshiFormsSection)과 같은 인자
   const decedentName = str(inputData?.decedentName);
   const decedentResidentNumber = str(inputData?.decedentResidentNumber);
   const decedentAddress = inputData?.decedentAddress as AddressValue | undefined;
   const splitPaymentAmount = num(inputData?.splitPaymentFilingAmount);
   const paymentInKindAmount = num(inputData?.paymentInKindFilingAmount);
+  const installmentFilingAmount = num(inputData?.installmentFilingAmount);
   // 부표3 기본 입력 모드(협의분할 OFF) 장례비·「공과금+채무」 — 화면(DeductionBesshiFormsSection)과 같은 인자
   const legacyFuneralDebt =
     inputData?.legacyFuneralDebt && typeof inputData.legacyFuneralDebt === "object"
@@ -89,9 +90,9 @@ export function InheritanceSelectedBesshiPages({
       : undefined;
   const hasAlloc = !!inhResult.heirAllocationResult && heirsArr.length > 0;
 
-  // 별지 제9호 (PR-3a)
-  const ff9 = want("filing-form-9") && hasAlloc
-    ? buildFilingForm9Data(inhResult, heirsArr, deathDateStr, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, str(inputData?.paymentInKindNote) || undefined)
+  // 별지 제9호 (PR-3a) — 상속인별 배부표가 없는 구성도 낸다
+  const ff9 = want("filing-form-9") && heirsArr.length > 0
+    ? buildFilingForm9Data(inhResult, heirsArr, deathDateStr, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, str(inputData?.paymentInKindNote) || undefined, installmentFilingAmount)
     : null;
 
   // 부표1 — 과세가액 계산명세(화면 BesshiBuppyo1Section과 같은 인자)

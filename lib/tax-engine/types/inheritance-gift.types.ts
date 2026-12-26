@@ -306,6 +306,10 @@ export interface InheritanceTaxResult extends TaxResultMeta {
   decedentType?: "resident" | "non_resident";
   /** 외국에 주소를 둔 상속인이 있음 echo — 신고기한 9개월(§67④)·별지9호 ⑦. 옛 이력은 undefined(6개월) */
   foreignAddressHeir?: boolean;
+  /** 신고 구분 echo — 정기신고(과소신고 아님)·기한후신고만. 무신고·과소신고·옛 이력은 undefined(별지9호 머리 빈칸) */
+  filingReportKind?: "on_time" | "late";
+  /** 상속인별 배부표가 없을 때만 — 재산(상속·추정·사전증여)을 받은 사람 id(별지9호 신고인 판정, 계산 불변) */
+  unallocatedReceiverIds?: string[];
   /** 상속재산가액 (평가 후) */
   grossEstateValue: number;
   /** 비과세 차감액 */
