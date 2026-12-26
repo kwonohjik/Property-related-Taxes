@@ -20,6 +20,7 @@ import { runOneHouseJudgmentPipeline } from "@/app/api/calc/one-house-exemption/
 import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
 import { baseTransferInput, makeMockRates } from "../tax-engine/_helpers/mock-rates";
 import { LAND_ONLY_OTHER_HOUSEHOLD_UNMET_ID } from "@/lib/tax-engine/one-house/land-only-verdict";
+import { LAND_ONLY_BUILDING_NOT_SOLD_UNMET_ID } from "@/lib/tax-engine/one-house/land-only-verdict";
 
 async function post(route: typeof judgePOST, url: string, body: Record<string, unknown>) {
   const res = await route(
@@ -80,6 +81,19 @@ describe("D-39 · I-02 격자 — 같은 TransferTaxInput을 계산기 엔진과
     expect(same.isExempt).toBe(true);
     expect(same.undetermined.filter((u) => u.id.startsWith("154-1-land-only"))).toEqual([]);
     expect(same.unmetExceptions.filter((u) => u.id.startsWith("154-1-land-only"))).toEqual([]);
+  });
+  it("D3-W1 — 같은 세대 · 건물 미양도(「아니오」)는 「다른 세대」 카드를 싣지 않는다: 과세(2채)면 사유 카드 0건 · 비과세를 거두면(1채) 시행규칙 §72② 카드", () => {
+    const sameNotSold = (n: number) =>
+      pipeline(input({ selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, landOnlyBuildingSoldTogether: false, householdHousingCount: n } as Partial<TransferTaxInput>));
+    const two = sameNotSold(2);
+    expect(two.isExempt).toBe(false);
+    expect(two.unmetExceptions.filter((u) => u.label.includes("다른 세대"))).toEqual([]);
+    expect(two.unmetExceptions.filter((u) => u.id === LAND_ONLY_BUILDING_NOT_SOLD_UNMET_ID)).toEqual([]);
+    const one = sameNotSold(1);
+    expect(one.isExempt).toBe(false);
+    expect(one.unmetExceptions.filter((u) => u.label.includes("다른 세대"))).toEqual([]);
+    expect(one.unmetExceptions.filter((u) => u.id === LAND_ONLY_BUILDING_NOT_SOLD_UNMET_ID).map((u) => u.legalBasis)).toEqual(["소득세법 시행규칙 §72 ②"]);
+    expect(one.unmetExceptions.flatMap((u) => u.reasons).filter((r) => r.includes("계약 총액"))).toEqual([]);
   });
 });
 

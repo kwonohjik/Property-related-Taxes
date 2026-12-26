@@ -21,6 +21,7 @@ import type { OneHouseJudgment } from "./one-house/types";
 import { calculateHoldingPeriod } from "./tax-utils";
 import type { TransferTaxInput } from "./types/transfer.types";
 import { landOnlyBuildingNotSold, landOnlyNotSoldExcluded, LAND_ONLY_BUILDING_NOT_SOLD_EXPROPRIATION_NOTICE, LAND_ONLY_BUILDING_NOT_SOLD_NOTICE } from "./land-only-building-not-sold";
+import { LAND_ONLY_BUILDING_NOT_SOLD_PRICE_NOTICE } from "./land-only-building-not-sold";
 
 export const LAND_ONLY_OTHER_HOUSEHOLD_NOTICE =
   "토지만 본인 소유이고 건물(주택) 소유자가 양도일 현재 본인과 다른 세대라, 이 토지에는 1세대1주택 비과세와 " +
@@ -112,27 +113,29 @@ export function landOnlyBuildingOwnerOtherHousehold(
  *
  * - 다른 세대: 판정이 비과세·부분 비과세를 냈으면 거두고 고지를 단다 — 과세 판정은 그대로(표2는 `isLthdTable2SubjectAsset`이 따로 끈다).
  *   §155⑳ 특례를 선언했으면 판정이 과세여도 고지한다 — 그 특례 단계를 건너뛰는 이유를 말한다(리뷰 게이트 F-1).
- * - 건물을 함께 양도하지 않음(SR1225-140): 다른 세대와 같이 거두고, 판정이 과세여도 고지한다(다른 주택이 있어도 계약 총액을 토지분으로 본다).
+ * - 건물을 함께 양도하지 않음(SR1225-140): 다른 세대와 같은 자리에서 거두고 사유를 고지한다(`noticeKind: "not_sold"`) · 수용 예외는 거두지 않고 그 사실만 알린다.
+ *   계약 총액을 모두 토지 양도가액으로 본 사실(`priceNotice`)은 판정 · 세대 · 수용 예외와 무관하게 세액을 바꾸므로 「아니오」마다 따로 한 번 싣는다(D3-W2).
  * - 같은 세대: 판정은 그대로 둔다. 합가 여부(처음부터 같은 세대 · 합가함 + 합가일)는 Zod(⑫ `landOnlyHouseholdMergeIssue`)가 필수로 받아
  *   보유·거주 기산에 이미 반영된다 — 종전 「합가일 확인 필요」 고지는 그 답이 없을 때만 떴는데 route로는 닿지 않아 지웠다(2026-11-23 I-26 표 확장 실측 · 사용자 지시).
+ *
+ * `noticeKind`는 판정 메뉴가 「적용되지 않은 특례」 카드의 라벨 · 근거를 고르는 데 쓴다(`one-house/land-only-verdict.ts` — D3-W1).
  */
+export type LandOnlyHouseholdNoticeKind = "other_household" | "not_sold" | "not_sold_expropriation";
+
 export function applyLandOnlyHouseholdRule(
   judgment: OneHouseJudgment,
   input: Pick<TransferTaxInput, "selfOwns" | "buildingOwnerSameHousehold" | "rentalHousingException"> & Parameters<typeof landOnlyNotSoldExcluded>[0],
-): { judgment: OneHouseJudgment; notice?: string } {
+): { judgment: OneHouseJudgment; notice?: string; noticeKind?: LandOnlyHouseholdNoticeKind; priceNotice?: string } {
   if (input.selfOwns !== "land_only") return { judgment };
+  const priceNotice = landOnlyBuildingNotSold(input) ? LAND_ONLY_BUILDING_NOT_SOLD_PRICE_NOTICE : undefined;
   const settled = judgment.isExempt || judgment.isPartialExempt;
-  // SR1225-140 — 건물을 함께 양도하지 않은 부수토지는 판정이 과세여도 고지한다. 계약 총액을 모두 토지 양도가액으로 본 사실(§100③ 안분 없음)이 판정과 무관하게 세액을 바꾼다.
-  if (!settled && input.rentalHousingException?.applyException !== true) {
-    return landOnlyNotSoldExcluded(input) ? { judgment, notice: LAND_ONLY_BUILDING_NOT_SOLD_NOTICE } : { judgment };
-  }
-  if (landOnlyBuildingOwnerOtherHousehold(input)) {
-    return { judgment: settled ? revokeOneHouseExemption(judgment) : judgment, notice: LAND_ONLY_OTHER_HOUSEHOLD_NOTICE };
-  }
+  if (!settled && input.rentalHousingException?.applyException !== true) return { judgment, priceNotice };
+  const revoked = settled ? revokeOneHouseExemption(judgment) : judgment;
+  if (landOnlyBuildingOwnerOtherHousehold(input)) return { judgment: revoked, notice: LAND_ONLY_OTHER_HOUSEHOLD_NOTICE, noticeKind: "other_household", priceNotice };
   // SR1225-140 — 건물을 함께 양도하지 않은 부수토지(시행규칙 §72② 본문). 거두는 자리는 다른 세대와 같다 · 수용 예외(후단)는 거두지 않고 그 사실만 알린다.
-  if (landOnlyNotSoldExcluded(input)) return { judgment: settled ? revokeOneHouseExemption(judgment) : judgment, notice: LAND_ONLY_BUILDING_NOT_SOLD_NOTICE };
-  if (settled && landOnlyBuildingNotSold(input)) return { judgment, notice: LAND_ONLY_BUILDING_NOT_SOLD_EXPROPRIATION_NOTICE };
-  return { judgment };
+  if (landOnlyNotSoldExcluded(input)) return { judgment: revoked, notice: LAND_ONLY_BUILDING_NOT_SOLD_NOTICE, noticeKind: "not_sold", priceNotice };
+  if (settled && priceNotice) return { judgment, notice: LAND_ONLY_BUILDING_NOT_SOLD_EXPROPRIATION_NOTICE, noticeKind: "not_sold_expropriation", priceNotice };
+  return { judgment, priceNotice };
 }
 
 /**

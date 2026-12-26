@@ -55,6 +55,6 @@ export function runOneHouseJudgmentStep(args: {
   else if (rentalPremise.notice) warnings.push(rentalPremise.notice);
   if (rentalComposition.notice) warnings.push(rentalComposition.notice);
   // 거주기간 합가일 이후 통산 고지 — 비과세로 끝나는 경로에서도 실려야 하므로 합가 판정 고지와 같은 자리에서 단다.
-  for (const n of [landOnlyHousehold.notice, landOnlyMergeResidenceNotice(effectiveInput)]) if (n) warnings.push(n);
+  for (const n of [landOnlyHousehold.notice, landOnlyHousehold.priceNotice, landOnlyMergeResidenceNotice(effectiveInput)]) if (n) warnings.push(n);
   return { exemptionJudgeInput, exemptionResult, prhpUnmet };
 }

@@ -19,6 +19,7 @@ import { expropriationNoticeDateRequirementApplies } from "./data/one-house-154-
 import { resolveLandSplitSaleRemnantYears } from "./data/land-split-sale-remnant-era";
 import type { TransferTaxInput } from "./types/transfer.types";
 import { LAND_SPLIT_SALE_RULE } from "./legal-codes/transfer-one-house";
+import { TRANSFER } from "./legal-codes";
 
 const dayIndex = (d: Date) => Math.floor(d.getTime() / 86_400_000);
 
@@ -50,9 +51,17 @@ export function landOnlyNotSoldExcluded(input: NotSoldInput): boolean {
 
 export const LAND_ONLY_BUILDING_NOT_SOLD_NOTICE =
   "건물을 이번 계약으로 함께 양도하지 않고 주택의 부수토지만 양도해, 이 토지에는 1세대1주택 비과세와 장기보유특별공제 표2(장기임대주택 거주주택 특례 포함)를 적용하지 않았습니다" +
-  `(${LAND_SPLIT_SALE_RULE.MAIN} · 서면-2016-부동산-5151). 계약 총액은 모두 토지 양도가액으로 보았습니다. ` +
+  `(${LAND_SPLIT_SALE_RULE.MAIN} · 서면-2016-부동산-5151). ` +
   "그 회신은 한 사람이 주택과 토지를 모두 가진 사안이라, 건물 소유자가 같은 세대의 다른 사람이면 확인이 필요합니다.";
 
 export const LAND_ONLY_BUILDING_NOT_SOLD_EXPROPRIATION_NOTICE =
   "건물을 함께 양도하지 않은 주택의 부수토지이지만, 협의매수 · 수용되는 토지이거나 수용일부터 기한 안에 양도하는 잔존토지라 1세대1주택에 부수되는 토지로 보아 " +
   `판정했습니다(${LAND_SPLIT_SALE_RULE.MAIN} 후단 — 2013.2.23. 전 양도는 3년, 그 뒤는 5년 · ${LAND_SPLIT_SALE_RULE.REMNANT_5Y_ADDENDA}).`;
+
+/**
+ * 계약 총액을 모두 토지 양도가액으로 본 사실 — 「아니오」면 판정 · 세대 · 수용 예외와 무관하게 세액에 닿는다(`transfer-tax-split-sale-price.ts`).
+ * 비과세 · 표2를 닫은 사유(위 두 고지)와 나눠 「아니오」마다 한 번 싣는다(D3-W2).
+ */
+export const LAND_ONLY_BUILDING_NOT_SOLD_PRICE_NOTICE =
+  "건물을 이번 계약으로 함께 양도하지 않아 계약 총액은 모두 토지 양도가액으로 보았습니다 — 토지와 건물의 양도가액 구분 · 안분은 " +
+  `토지와 건물 등을 함께 양도한 경우에 하는 것이라(${TRANSFER.SPLIT_DECLARED_VALUE}) 건물 기준시가로 나누지 않았습니다.`;
