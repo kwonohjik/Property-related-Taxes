@@ -339,6 +339,11 @@ export function evaluateExemptions(
   };
 }
 
+/** 실제로 빠진 금액이 있는 항목의 조문 — `appliedLaws`는 인정액 0원 항목도 담는다 */
+export function exemptionLawsOf(itemResults: readonly ExemptionItemResult[]): string[] {
+  return [...new Set(itemResults.filter((r) => r.exemptAmount > 0).flatMap((r) => findExemptionRuleById(r.ruleId)?.lawRef ?? []))];
+}
+
 // ============================================================
 // 간편 변환: ExemptionInput → ExemptionCheckedItem[]
 // ============================================================
