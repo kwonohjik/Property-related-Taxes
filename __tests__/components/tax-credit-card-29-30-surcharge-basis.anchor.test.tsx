@@ -9,6 +9,7 @@
  * | K3 | §30이 상한 0으로 잘려도 행과 사유(§30③ 한도 = 산출세액 − 증여세액공제 − 외국납부세액공제 = 0)를 보인다 |
  * | K4 | 옛 이력 §30 echo(computedTax 없음)는 종전 문구를 쓴다 |
  * | K5 | 2019.12.31. 이전 개시분(구 §30③ 차감 구간)은 같은 상한식이되 「상증법 §30③ 한도」 배지 없이 「공제 한도」로 보인다 |
+ * | K6 | 영리법인 사전증여의 §28 공제가 상한에서 빠지면 산식의 증여세액공제에 그 금액이 들어가고 따로 밝힌다 (세액공제 리뷰 N-10) |
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
@@ -116,5 +117,37 @@ describe("§30 상한 — 2019.12.31. 이전 개시분 문구", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("공제 한도 = 산출세액(세대생략 할증 제외) − 증여세액공제");
     expect(text).not.toContain("상증법 §30③ 한도");
+  });
+});
+
+describe("§30 상한 — 영리법인 사전증여의 증여세액공제", () => {
+  const params = {
+    ...BASE,
+    creditInput: {
+      isFiledOnTime: true,
+      shortTermReinheritPriorDeathDate: "2025-06-01",
+      shortTermReinheritTaxPaid: 2_000_000_000,
+      shortTermReinheritPriorEstateValue: 4_000_000_000,
+      shortTermReinheritAssets: [{ name: "재산", priorValue: 4_000_000_000 }],
+    },
+    corporateExemptionAmount: 150_000_000,
+  };
+
+  it("K6 상한 1,000,000,000 − 150,000,000 = 850,000,000 · 문구에 영리법인분을 밝힌다", () => {
+    const credit = calcInheritanceTaxCredits({ ...params, corporatePriorGiftCredit: 150_000_000 });
+    expect(credit.shortTermReinheritCredit).toBe(850_000_000);
+    const { container } = render(<TaxCreditBreakdownCard credit={credit} taxBeforeCredit={1_300_000_000} corporateExemption={150_000_000} />);
+    expandAll();
+    const text = (container.textContent ?? "").replace(/\s+/g, " ");
+    expect(text).toContain("1,000,000,000 − 150,000,000 − 0 = 850,000,000");
+    expect(text).toContain("영리법인 사전증여의 공제 150,000,000이 들어 있습니다");
+  });
+
+  it("영리법인 사전증여가 없으면 그 문구가 없다", () => {
+    const credit = calcInheritanceTaxCredits(params);
+    expect(credit.shortTermReinheritCredit).toBe(1_000_000_000);
+    const { container } = render(<TaxCreditBreakdownCard credit={credit} taxBeforeCredit={1_300_000_000} />);
+    expandAll();
+    expect(container.textContent).not.toContain("영리법인 사전증여의 공제");
   });
 });

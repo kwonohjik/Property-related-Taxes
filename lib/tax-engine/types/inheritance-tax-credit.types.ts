@@ -258,8 +258,8 @@ export interface TaxCreditResult {
     /** Σ per-asset.credit (§30③ 한도 적용 전) */
     creditAmount: number;
     /**
-     * 상한이 영리법인 사전증여분 증여세액공제(§28)까지 뺀 금액으로 정해진 경우 그 금액 — 상한 = 산출세액 계(할증 포함)
-     * − 증여세액공제 − 이 금액 − 외국납부세액공제. 그 밖에는 없다(아래 limit의 산식).
+     * 상한이 영리법인 사전증여분 증여세액공제(§28)만큼 줄어든 경우 그 금액 — 상한 = 산출세액(할증 제외) − 증여세액공제
+     * − 이 금액 − 외국납부세액공제. 그 밖에는 없다(아래 limit의 산식).
      */
     corporatePriorGiftCredit?: number;
     /**

@@ -6,6 +6,7 @@
  *
  * 2026-09-30 Zod↔엔진 필수 점검 2차(#6·#7·#10·#11).
  */
+import { isUnrealIsoDate } from "./prior-gift-date-rule";
 import {
   isShortTermReinheritPre2020Regime,
   SHORT_TERM_REINH_PRE2020_START,
@@ -273,6 +274,7 @@ export function shortTermReinheritIssue(
         | "shortTermReinheritAssetValue"
         | "shortTermReinheritTaxPaid"
         | "shortTermReinheritPriorTaxEquivalent"
+        | "shortTermReinheritYears"
       >
     | undefined,
   deathDate: string | undefined,
@@ -286,6 +288,27 @@ export function shortTermReinheritIssue(
     credit.shortTermReinheritAssetValue != null && credit.shortTermReinheritAssetValue > 0;
   const hasPrior = priorEstate != null && priorEstate > 0;
   const issue = (path: (string | number)[], message: string) => ({ path, message });
+
+  // 달력에 없는 날짜(2021-00-07) — 경과 구간이 NaN이 돼 공제가 말없이 0원이 됐다(세액공제 리뷰 N-29)
+  if (isUnrealIsoDate(priorDeath)) {
+    return issue(
+      ["shortTermReinheritPriorDeathDate"],
+      `단기재상속 §30: 1차(전의) 상속개시일(${priorDeath})이 달력에 없는 날짜입니다 — 월·일을 확인하세요.`,
+    );
+  }
+  // 1차 상속개시일 없이 다른 값만 — 공제율(§30②2호)을 정할 수 없어 공제가 말없이 0원이 됐다(세액공제 리뷰 N-22).
+  // 날짜 칸이 없던 때의 이력은 「경과 연수」로 계산하므로 막지 않는다(리뷰 N-23 별건).
+  const hasOtherValue =
+    (credit.shortTermReinheritTaxPaid ?? 0) > 0 ||
+    hasPrior ||
+    hasLegacyAsset ||
+    (assets ?? []).some((a) => a.priorValue > 0);
+  if (!priorDeath && credit.shortTermReinheritYears === undefined && hasOtherValue) {
+    return issue(
+      ["shortTermReinheritPriorDeathDate"],
+      "단기재상속 §30: 1차(전의) 상속개시일을 입력하세요 — 경과 기간으로 공제율(상증법 §30②2호)을 정합니다. 이 공제를 받지 않으면 공제 항목에서 「단기재상속공제」 선택을 해제하세요.",
+    );
+  }
 
   // 1차(전의) 상속개시일 ≤ 2차 상속개시일
   if (priorDeath && deathDate && priorDeath > deathDate) {
@@ -394,6 +417,11 @@ export const PRE_2016_INHERITANCE_TAX_MESSAGE =
 
 /** 가업·영농 사후관리 계산기의 같은 하한 문구 */
 export const PRE_2016_POSTMGMT_MESSAGE = "상속개시일이 2016.1.1. 전인 상속의 사후관리는 계산하지 않습니다.";
+
+/** 상속개시일이 달력에 없는 날짜일 때의 문구 — ⑧(1단계·최종)·⑫·화면 고지 공통. 해당 없으면 null */
+export function unrealDeathDateMessage(deathDate: string | undefined): string | null {
+  return isUnrealIsoDate(deathDate) ? `상속개시일(${deathDate})이 달력에 없는 날짜입니다 — 월·일을 확인하세요.` : null;
+}
 
 /** 상속개시일이 세액 계산 하한 전인가 */
 export function deathDateBelowTaxFloor(deathDate: string | undefined): boolean {

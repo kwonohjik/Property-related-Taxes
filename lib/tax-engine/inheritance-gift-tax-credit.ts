@@ -431,7 +431,7 @@ export function calcInheritanceTaxCredits(
   remainingTax -= foreignTaxCredit;
 
   // 3. 단기재상속세액공제 (§30) — 상한 = max(0, §26 산출세액 − §28·특례 − §29)(§30③, 할증 제외 · 2003~2019 개시분도 같음).
-  //   remainingTax(할증 포함 잔액)도 넘지 않는다. band·재산별 계산·사유 echo는 calcLimitedShortTermReinheritCredit.
+  //   영리법인 사전증여분도 §28 공제라 상한에서 뺀다. remainingTax(할증 포함 잔액)도 넘지 않는다. band·재산별 계산·사유 echo는 calcLimitedShortTermReinheritCredit.
   const shortTerm = calcLimitedShortTermReinheritCredit({
     creditInput,
     deathDate,

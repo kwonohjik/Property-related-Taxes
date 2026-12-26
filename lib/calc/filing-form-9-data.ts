@@ -248,7 +248,8 @@ export function buildFilingForm9Data(
   const b29 = b30 + b31; // ㉙ 소계 = ㉚ + ㉛
   // ㉜ §29 외국납부·㉝ §30 단기재상속은 별지 제9호서식에 상속인별 칸이 없어(전체 1건) creditDetail 직접 참조 (M-49).
   //    상속인별 배부표에는 납부비율 안분 행(row-other-credit-alloc)이 있지만 이 칸의 값은 안분 전 합계다.
-  const b32 = result.creditDetail.foreignTaxCredit;
+  //    0 하한 — 2026-12-26 전에 저장된 결과에는 산출세액 초과분이 음수 외국납부세액공제로 들어 있을 수 있다.
+  const b32 = Math.max(0, result.creditDetail.foreignTaxCredit);
   const b33 = result.creditDetail.shortTermReinheritCredit;
   // ㉞ §69 신고세액공제 — 엔진이 결정세액에서 뺀 값(creditDetail) = 총액 × 율 원 미만 반올림(교재 책 1867).
   //    배부표 ⑭는 같은 총액을 상속인별로 1원 단위 배분한 값이라, 두 기준(Σ⑬ = 요약 §69 기준)이 같으면 Σ⑭ = ㉞이다
