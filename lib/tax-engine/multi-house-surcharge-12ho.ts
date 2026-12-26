@@ -54,6 +54,12 @@ const SECOND_HOME_ACQ_FROM = new Date(SECOND_HOME_ACQ_FROM_YMD);
  */
 const UNSOLD_NEW_HOUSE_7EOK_ACQ_FROM = new Date("2026-02-27");
 
+/**
+ * SR1225-41 (결정 Q-21 (다)) — 가·나목으로 주택 수에서 뺀 행이 있을 때 결과 확인 필요 1건. 시행규칙 §82①·②의 요건(최초 매매계약 ·
+ * 그 전 입주 사실 없음 · 미분양 확인)은 화면이 묻지 않는다. 판정은 바꾸지 않는다.
+ */
+export const SMALL_NEW_HOUSE_RULE_NOTICE = `소형 신축 또는 준공 후 미분양으로 주택 수에서 뺀 주택이 있습니다. 사업주체와 맺은 최초 매매계약인지 등 ${MULTI_HOUSE.SMALL_NEW_HOUSE_RULE_REQUIREMENTS} 요건을 확인하세요.`;
+
 export function isSmallNewHouseSpecial(house: HouseInfo, transferDate: Date): boolean {
   if (!house.acquisitionDate || !house.acquisitionPrice) return false;
   // MHS2612-P11D — 전용면적 미입력(없음·0)은 0㎡가 아니라 「모름」이다. 혜택 불성립 + 확인 필요(`isSmallNewHouseAreaMissing`).

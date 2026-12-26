@@ -31,6 +31,7 @@ import type { RegionCriteriaReason } from "./multi-house-surcharge-region-criter
 import type { RegionCriteriaDetail } from "./multi-house-surcharge-region-criteria";
 import { isSmallNewHouseAreaMissing } from "./multi-house-surcharge-12ho";
 import { smallNewHouseAreaMissingWarning } from "./multi-house-surcharge-12ho";
+import { SMALL_NEW_HOUSE_RULE_NOTICE } from "./multi-house-surcharge-12ho";
 import { formatSmallNewHouseDetail } from "./multi-house-surcharge-12ho";
 import { checkRentalArticle, type NormalizedRentalUnit } from "./rental-article/check";
 import { registeredDateOf } from "./rental-article/registered-date";
@@ -646,6 +647,7 @@ export function countEffectiveHouses(
         reason: "small_new_house",
         detail: formatSmallNewHouseDetail(house), // MHS2612-MS-53
       });
+      if (!warnings.includes(SMALL_NEW_HOUSE_RULE_NOTICE)) warnings.push(SMALL_NEW_HOUSE_RULE_NOTICE); // SR1225-41
       continue;
     }
 
