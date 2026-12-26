@@ -95,20 +95,23 @@ describe("SR1225-136 결정 14 — 바꾼 부분은 15호에서 빼지 않는다
   const inh = (d: string) =>
     other("n1", { isInherited: true, inheritedDate: d, acquisitionDate: d, decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true });
   const nonCapital = { region: "non_capital", regionCode: "2614010100", acquisitionDate: "2018-01-01" };
-  it.each<[string, J[], number, number | undefined]>([
+  const RURAL = other("hr", { ...nonCapital, officialPrice: "100000000", isApartment: false, oneHouseRuralHouse: true, ruralHouseKind: "farm_exit", ruralOwnerResidenceYears: "6", ruralOutsideCapitalEupMyeon: true, ruralReturnedToFarmExitHouse: false });
+  const HERITAGE = other("hh", { ...nonCapital, officialPrice: "400000000", isApartment: false, oneHouseCulturalHeritage: true });
+  const UNAVOIDABLE = other("hu", { ...nonCapital, officialPrice: "400000000", isApartment: true, oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalResolvedDate: "2025-06-01" });
+  it.each<[string, J[], number, number]>([
     ["§155② 상속주택(2020 상속)", [inh("2020-05-01")], 118_607_175, 118_607_176],
     ["§155② + §155① 3주택(+30%p)", [inh("2020-05-01"), other("n2", { acquisitionDate: "2025-02-01" })], 140_758_705, 140_758_706],
     ["§155② 상속 5년 이내 — 중과 주택 수에서 빠져 중과 없음", [inh("2023-05-01")], 68_867_097, 68_867_098],
-    ["§155⑦ 이농주택", [other("hr", { ...nonCapital, officialPrice: "100000000", isApartment: false, oneHouseRuralHouse: true, ruralHouseKind: "farm_exit", ruralOwnerResidenceYears: "6", ruralOutsideCapitalEupMyeon: true, ruralReturnedToFarmExitHouse: false })], 118_607_175, undefined],
-    ["§155⑥1호 국가유산주택", [other("hh", { ...nonCapital, officialPrice: "400000000", isApartment: false, oneHouseCulturalHeritage: true })], 68_867_097, undefined],
-    ["§155⑧ 수도권 밖 부득이 주택", [other("hu", { ...nonCapital, officialPrice: "400000000", isApartment: true, oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalResolvedDate: "2025-06-01" })], 68_867_097, 68_867_098],
+    // D2-S3 — 축 B 둘째 지분 카드가 §155⑥1호 · ⑦ 선언을 받지 않아 갈렸다(`SHARE_HOUSE_FACT_KEYS` — 지분 170,801,154 · 94,781,416)
+    ["§155⑦ 이농주택", [RURAL], 118_607_175, 118_607_176],
+    ["§155⑥1호 국가유산주택(10호 배제)", [HERITAGE], 68_867_097, 68_867_098],
+    ["§155⑧ 수도권 밖 부득이 주택(4호 배제)", [UNAVOIDABLE], 68_867_097, 68_867_098],
   ])("D2-R1 %s — 단건 = 함께 양도 = 토지 주 자산 묶음 = 지분", async (_l, houses, tax, shareTax) => {
     const form = mkForm({ assets: [C2H("2026-01-10")], houses });
     expect((await run(form)).tax).toBe(tax);
     expect((await run(withLand(form))).tax).toBe(tax);
     expect((await run(landFirst(form))).tax).toBe(tax);
-    // §155⑥1호 · ⑦은 축 B 둘째 지분 카드가 그 선언을 받지 않아(`SHARE_HOUSE_FACT_KEYS`) 용도변경과 무관하게 갈린다 — 별건(확인 필요)
-    if (shareTax !== undefined) expect((await run(split6040(form))).tax).toBe(shareTax);
+    expect((await run(split6040(form))).tax).toBe(shareTax);
   });
 
   /**

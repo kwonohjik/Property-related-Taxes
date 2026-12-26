@@ -265,6 +265,14 @@ export const SHARE_HOUSE_FACT_KEYS = [
   "oneHouseExemptionProviso",
   "gracePeriod",
   "unavoidableOutsideCapitalHouse",
+  // D2-S3 — §155⑥1호 · ⑦ 선언도 세대 사실이다(⑧과 같은 층위). 빠지면 둘째 지분 카드만 그 의제를 받지 못해 단건과 갈렸다.
+  "ruralHouse",
+  "culturalHeritageHouse",
+  "culturalHeritageHouseId",
+  // D2-S3 — §155② 단서(상속개시 전 2년 이내 피상속인 증여 · 상속 때 권리) 일반주택 사실. 겸용 둘째 지분 서브엔진이 §155②를 따로 판정한다.
+  "generalHouseGiftedFromDecedentWithin2yr",
+  "generalHouseGiftDate",
+  "generalHouseRightAtInheritance",
   "regionCode",
   "regionInDesignatedDistrict",
 ] as const satisfies readonly (keyof TransferTaxItemInput)[];
