@@ -33,6 +33,7 @@ import { giftPriorTimeBarredIssue } from "@/lib/calc/gift-required-inputs";
 import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import { priorGiftsNotUsed } from "@/lib/calc/gift-prior-not-used";
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
+import { unrealGiftDateMessage } from "@/lib/calc/gift-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
@@ -110,6 +111,9 @@ function priorCreditUnresolvedIssue(form: GiftSubFormState): string | undefined 
  * 기존 하드코딩 (A=부/모, B=조부모) → 전 그룹 자동 적용.
  */
 export function validateStep(step: number, form: FormState): string | null {
+  // 달력에 없는 증여일 — 단계 표시줄로 건너뛴 단계의 시기 판정·평가도 이 날짜를 읽으므로 모든 단계에서 먼저 막는다(⑫와 같은 술어)
+  const unrealGiftDate = unrealGiftDateMessage(form.giftDate);
+  if (unrealGiftDate) return unrealGiftDate;
   if (step === 0) {
     if (!form.giftDate) return "증여일을 입력하세요.";
     if (giftDateBelowTaxFloor(form.giftDate)) return PRE_2000_GIFT_TAX_MESSAGE;
