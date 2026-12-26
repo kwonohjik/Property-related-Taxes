@@ -24,6 +24,26 @@ import {
 
 const heirDialog = (page: Page) => page.getByRole("dialog", { name: "상속인 편집" });
 
+/** 토지 20억 · 자녀 증여 2020-05-01 5억 · 2024-03-15 개시 — 5단계 「신고 상태」를 펼친 곳까지 */
+async function openUnderReportStep(page: Page): Promise<void> {
+  await page.goto("/calc/inheritance-tax");
+  await fillDateAndVerify(page, { year: "2024", month: "3", day: "15" });
+  await addHeir(page, "heir", "child");
+  await page.getByRole("button", { name: /^다음/ }).click();
+  await addLandAsset(page, { area: "1000", unitPrice: "2000000" });
+  await nextSteps(page, 2);
+  await page.getByRole("button", { name: /사전증여 추가/ }).click();
+  const gift = page.getByTestId("prior-gift-edit-dialog");
+  await fillDateAndVerify(page, { year: "2020", month: "5", day: "1" }, { scope: gift });
+  await gift.getByTestId("gift-donee-select").selectOption({ index: 1 });
+  await gift.getByRole("textbox", { name: "증여재산가액" }).first().fill("500000000");
+  await expect(gift.getByRole("textbox", { name: /기납부 증여세/ })).toHaveValue("80,000,000"); // 자동 계산값
+  await closePriorGiftModal(page);
+  await nextSteps(page, 1);
+
+  await page.getByRole("button", { name: /신고 상태·외국납부.*펼치기/ }).click();
+}
+
 test.describe("상속세 세액공제 리뷰 수정분", () => {
   test("CR-1: 배우자 주주는 2025.12.31. 이전 개시분에서 막히고, 지우면 상속인 지분만 계산한다", async ({ page }) => {
     test.setTimeout(150_000);
@@ -98,22 +118,7 @@ test.describe("상속세 세액공제 리뷰 수정분", () => {
 
   test("CR-3: 과소신고는 신고한 과세표준에만 신고세액공제를 주고, 빠뜨린 사전증여의 공제는 빼지 않는다", async ({ page }) => {
     test.setTimeout(150_000);
-    await page.goto("/calc/inheritance-tax");
-    await fillDateAndVerify(page, { year: "2024", month: "3", day: "15" });
-    await addHeir(page, "heir", "child");
-    await page.getByRole("button", { name: /^다음/ }).click();
-    await addLandAsset(page, { area: "1000", unitPrice: "2000000" });
-    await nextSteps(page, 2);
-    await page.getByRole("button", { name: /사전증여 추가/ }).click();
-    const gift = page.getByTestId("prior-gift-edit-dialog");
-    await fillDateAndVerify(page, { year: "2020", month: "5", day: "1" }, { scope: gift });
-    await gift.getByTestId("gift-donee-select").selectOption({ index: 1 });
-    await gift.getByRole("textbox", { name: "증여재산가액" }).first().fill("500000000");
-    await expect(gift.getByRole("textbox", { name: /기납부 증여세/ })).toHaveValue("80,000,000"); // 자동 계산값
-    await closePriorGiftModal(page);
-    await nextSteps(page, 1);
-
-    await page.getByRole("button", { name: /신고 상태·외국납부.*펼치기/ }).click();
+    await openUnderReportStep(page);
     await page.getByRole("switch", { name: /과소신고/ }).click();
     await page.getByRole("button", { name: /계산하기/ }).click();
     await expect(page.getByText(/신고한 과세표준을 입력하세요/).first()).toBeVisible();
@@ -134,5 +139,35 @@ test.describe("상속세 세액공제 리뷰 수정분", () => {
     expect(result.underreportPenalty).toBe(11_879_699);
     // 배부표 ⑭ 고지
     await expect(page.getByText(/신고분을 상속인별로 나누는 방법을 정한 규정·해석례는 찾지 못했습니다/).first()).toBeAttached();
+  });
+
+  test("CR-4: 적용제외는 적은 금액에만, 수정신고 감면은 남은 과소신고가산세에만 붙는다", async ({ page }) => {
+    test.setTimeout(150_000);
+    await openUnderReportStep(page);
+    await page.getByRole("switch", { name: /과소신고/ }).click();
+    await page.getByTestId("reported-tax-base").fill("1495000000");
+    await page.getByRole("textbox", { name: "당초 신고세액" }).fill("424860000");
+    await page.getByTestId("unfiled-gift-0").getByRole("switch").click();
+    await page.locator("select").filter({ hasText: "보충적 평가액" }).selectOption("supplementary_valuation");
+    await page.getByTestId("under-report-exclusion-amount").fill("100000000");
+    // 신고기한(2024-09-30) 뒤 1개월 이내 — 90% 감면
+    await fillDateAndVerify(page, { year: "2024", month: "10", day: "20" }, { scope: page.locator('[data-field="amendedFilingDate"]') });
+
+    const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/inheritance") && r.method() === "POST");
+    const respP = page.waitForResponse((r) => r.url().includes("/api/calc/inheritance") && r.request().method() === "POST");
+    await calcAndWaitResult(page, { timeout: 60_000 });
+    const body = (await reqP).postDataJSON() as { filingPenalty: Record<string, unknown> };
+    expect(body.filingPenalty).toMatchObject({
+      underReportExclusion: "supplementary_valuation",
+      underReportExclusionAmount: 100_000_000,
+      amendedFilingDate: "2024-10-20",
+      statutoryDeadline: "2024-09-30",
+    });
+    const { result } = (await (await respP).json()) as { result: { finalTax: number; underreportPenalty: number } };
+    // (543,656,992 − 424,860,000 − 100,000,000) × 10% = 1,879,699 → 90% 감면 1,691,729
+    expect(result.finalTax).toBe(543_656_992);
+    expect(result.underreportPenalty).toBe(187_970);
+    await expect(page.getByTestId("filing-penalty-partial-exclusion").first()).toContainText("100,000,000");
+    await expect(page.getByText(/수정신고 감면 \(\s*90%\)/).first()).toBeAttached();
   });
 });

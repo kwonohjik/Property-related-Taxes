@@ -7,10 +7,14 @@
  * 입력 순서 = 엔진 순서: 신고한 과세표준 → 신고 때 빠뜨린 사전증여(세액공제) → 당초 신고세액 → 적용제외 사유(가산세).
  */
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { DateInput } from "@/components/ui/date-input";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
 import { FILING_CREDIT_RULING } from "@/lib/tax-engine/legal-codes";
+import { AMENDMENT_48_2 } from "@/lib/tax-engine/legal-codes/common";
+import { AMENDMENT_NOTIFIED_DECREE_29 } from "@/lib/tax-engine/legal-codes/common";
+import { PENALTY } from "@/lib/tax-engine/legal-codes/common";
 import { reportedFilingLawRef } from "@/lib/tax-engine/credits/inheritance-filing-credit";
 import { donorSummaryLabel } from "@/components/calc/prior-gift/meta";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -46,6 +50,9 @@ export function UnderReportedFilingFields({ form, set }: { form: FormState; set:
                 reportedTaxBase: "",
                 originalFiledTax: "",
                 underReportExclusion: "" as const,
+                underReportExclusionAmount: "",
+                amendedFilingDate: "",
+                amendmentNotified: false,
                 fraudulentPortion: "",
                 corporateAdjustmentByFraud: false,
               }
@@ -101,7 +108,7 @@ export function UnderReportedFilingFields({ form, set }: { form: FormState; set:
         />
         <FieldCard
           label="적용제외 사유 (국세기본법 §47의3④1호)"
-          hint="상속·증여에만 있는 제외 사유입니다. 해당하면 과소신고가산세를 적용하지 않습니다."
+          hint="상속·증여에만 있는 제외 사유입니다. 그 사유로 과소신고한 부분에는 과소신고가산세를 적용하지 않습니다."
         >
           <select
             value={form.underReportExclusion}
@@ -109,6 +116,7 @@ export function UnderReportedFilingFields({ form, set }: { form: FormState; set:
               set({
                 underReportExclusion: e.target
                   .value as FormState["underReportExclusion"],
+                ...(e.target.value ? {} : { underReportExclusionAmount: "" }),
               })
             }
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -128,6 +136,30 @@ export function UnderReportedFilingFields({ form, set }: { form: FormState; set:
             </option>
           </select>
         </FieldCard>
+        {form.underReportExclusion && (
+          <CurrencyInput
+            label="적용제외 사유에 해당하는 과소신고 납부세액"
+            value={form.underReportExclusionAmount}
+            onChange={(v) => set({ underReportExclusionAmount: v })}
+            data-testid="under-report-exclusion-amount"
+            hint={`과소신고한 납부세액 가운데 위 사유로 생긴 세액. 비워 두면 전부로 봅니다. 나누는 계산 방법은 법령에 없어 확인 필요입니다 (${PENALTY.UNDER_FILING}④)`}
+          />
+        )}
+        <FieldCard
+          label="수정신고일"
+          field="amendedFilingDate"
+          hint={`수정신고서를 낸 날. 법정신고기한이 지난 후 2년 안이면 과소신고가산세를 90~10% 감면합니다(2019.12.31. 이전 수정신고는 50·20·10%). 납부지연가산세는 감면하지 않습니다 (${AMENDMENT_48_2})`}
+        >
+          <DateInput value={form.amendedFilingDate} onChange={(v) => set({ amendedFilingDate: v })} />
+        </FieldCard>
+        <ToggleCard
+          tone="rose"
+          variant="chip"
+          title="경정할 것을 미리 알고 수정신고"
+          description={`세무조사에 착수한 것을 알았거나 과세자료 해명 통지를 받은 뒤 냈으면 감면하지 않습니다 (${AMENDMENT_48_2} · ${AMENDMENT_NOTIFIED_DECREE_29})`}
+          checked={form.amendmentNotified}
+          onCheckedChange={(v) => set({ amendmentNotified: v })}
+        />
       </div>
     </ToggleCard>
   );

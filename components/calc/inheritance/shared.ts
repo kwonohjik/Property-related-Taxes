@@ -180,6 +180,12 @@ export interface FormState extends AppraisalFeeFormFields {
   originalFiledTax: string;
   /** §47의3④1호 적용제외 사유 — 있으면 과소신고가산세 0 */
   underReportExclusion: UnderReportExclusion | "";
+  /** §47의3④ 적용제외 사유에 해당하는 과소신고 납부세액 — 빈 칸이면 전부 */
+  underReportExclusionAmount: string;
+  /** 수정신고일 — §48②1호 과소신고가산세 감면. 빈 칸이면 감면 없음 */
+  amendedFilingDate: string;
+  /** 「경정할 것을 미리 알고」 수정신고 — §48②1호 괄호 배제 */
+  amendmentNotified: boolean;
   /**
    * 부정행위 유형 — 「국세기본법」 §47의2①1호(무신고 **40%**·역외거래 **60%**) ·
    * §47의3①1호 가목(과소신고 부정분). 🔴 G-07 B2.
@@ -380,6 +386,9 @@ export const INITIAL_FORM: FormState = {
   reportedTaxBase: "",
   originalFiledTax: "",
   underReportExclusion: "",
+  underReportExclusionAmount: "",
+  amendedFilingDate: "",
+  amendmentNotified: false,
   penaltyReason: "normal",
   fraudulentPortion: "",
   corporateAdjustmentByFraud: false,
