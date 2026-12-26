@@ -449,6 +449,8 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
   regionCode?: string;
   /** 지정 지구 안인가 — `TransferTaxInput.regionInDesignatedDistrict`와 같은 규약. */
   regionInDesignatedDistrict?: boolean;
+  /** **토지** 취득일 기준 조정대상지역 여부 — `TransferTaxInput.landWasRegulatedAtAcquisition`과 같은 규약(법정동코드가 없을 때만). */
+  landWasRegulatedAtAcquisition?: boolean;
 
   /**
    * 영 §154① **단서** 각호 면제 사유.
@@ -858,8 +860,10 @@ export interface MixedUseHousingPart {
   exemptBasis?: string;
   /** [echo] §89② 예외(영 §156의2·§156의3)로 받은 비과세의 표시 줄 — 「근거:」 줄 아래에 그린다(단건 `TransferTaxResult`와 같은 모양 · 세액 불변). */
   article89ExceptionApplied?: { label: string; legalBasis: string[] };
+  /** 아래 `laterLandExemptExcluded`의 원인 — 보유요건 미달(`holding`) · 거주요건 미달(`residence`). 둘 다면 `holding`. */
+  laterLandExclusionCause?: "holding" | "residence";
   /**
-   * 주택보다 나중에 취득한 부수토지가 보유요건(「소득세법 시행령」 §154①) 미만이라 **토지분은 비과세에서 뺐다**(#2141).
+   * 주택보다 나중에 취득한 부수토지가 보유·거주요건(「소득세법 시행령」 §154①) 미만이라 **토지분은 비과세에서 뺐다**(#2141).
    * 그 토지분은 12억 비과세·안분 없이 전액 과세되고 건물분만 비과세·안분된다. §154③ 본문으로 주택이 된 상가 부분도
    * 토지분은 과세(`commercialPart.incomeAmount`). 결과 화면·신고서가 「전액 비과세」로 그리지 않도록 싣는다.
    */
@@ -1089,6 +1093,11 @@ export interface MixedUseCommercialPart {
    * 배율 초과 토지분은 `nonBusinessLandPart`로 옮겨 과세한다. 표시 전용 echo(세액은 위 금액이 이미 반영).
    */
   deemedHouseBy154_3Main?: true;
+  /**
+   * echo — 주택으로 본 상가 부분에 남은 장특(`longTermDeductionRate`)이 토지 파트의 것일 때 그 토지 보유연수.
+   * `holdingYears`(상가 대표값 — 긴 보유연수)와 다를 수 있어 상세명세서가 이 값을 적는다.
+   */
+  taxedLandHoldingYears?: number;
 }
 
 /** 비사업용토지 부분 계산 결과 (배율초과 면적이 있을 때만 생성) */
@@ -1172,6 +1181,9 @@ export type MixedUseRatePartKind =
   | "housing_building"
   /** SR1225-136(사용자 결정 14) — 비과세에서 뗀 «바꾼 부분»에만 다주택 중과가 걸릴 때 당초 주택분과 가른 세율 파트 */
   | "housing_usage_change"
+  /** 위 바꾼 부분이 토지·건물 세율로 갈린 경우(SR1225-23 — 주택분이 `housing_land` · `housing_building`으로 갈릴 때 함께 가른다) */
+  | "housing_usage_change_land"
+  | "housing_usage_change_building"
   | "commercial_land"
   | "commercial_building"
   | "non_business_land";

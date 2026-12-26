@@ -95,6 +95,7 @@ export function todayLocalISO(): string {
 export { validateAssetAcquisition } from "./transfer-tax-validate-acquisition";
 import { validateAssetAcquisition } from "./transfer-tax-validate-acquisition";
 import { sameHouseholdInheritanceOrderError } from "./same-household-inheritance-order";
+import { landHouseholdIssue } from "./transfer-later-land-household";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { decedentOrderBasisDate } from "./decedent-order-basis";
 import { effectiveBundledSaleMode } from "@/lib/calc/bundled-sale-mode";
@@ -587,6 +588,10 @@ export function validateAssetEntry(
   // 날짜 순서 (취득-양도·상속·증여) — 실시간 인라인 경고와 단일 진실 공유
   const dateOrder = getAssetDateOrderIssue(a, form.transferDate);
   if (dateOrder) return fieldError(dateOrder.field, `${label}: ${dateOrder.message}`);
+
+  // ⑧ 증여·상속으로 받은 나중 부수토지의 동일세대 질문 — ⑤·④와 같은 술어.
+  const land = landHouseholdIssue(a, form);
+  if (land) return fieldError(land.field, `${label}: ${land.message}`);
 
   return null;
 }

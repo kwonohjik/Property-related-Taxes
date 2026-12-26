@@ -58,9 +58,13 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
  * 파싱 불가(7자리 미만·잘못된 세기코드·유효하지 않은 날짜)면 null.
  *
  * 하이픈·공백은 제거 후 처리. 7자리 이상이면 앞 7자리만 사용(뒷자리 무시).
+ * 영문은 뒷자리 가림 표시(X)만 받는다 — 앞 7자리에 영문이 있거나 X가 아닌 영문이 있는 값(여권번호)은 읽지 않는다.
+ * 숫자만 모으면 다른 사람의 생년월일이 만들어진다.
  */
 export function parseResidentNumber(raw: string): ParsedResidentNumber | null {
   if (!raw) return null;
+  const compact = raw.replace(/[-\s]/g, "");
+  if (/[A-Za-z]/.test(compact.slice(0, 7)) || /[A-WYZ]/i.test(compact)) return null;
   const digits = raw.replace(/\D/g, "");
   if (digits.length < 7) return null;
 
@@ -91,4 +95,13 @@ export function parseResidentNumber(raw: string): ParsedResidentNumber | null {
 export function isCompleteResidentNumber(raw: string): boolean {
   if (!raw) return false;
   return raw.replace(/\D/g, "").length === 13;
+}
+
+/**
+ * 여권번호 — 별지 제9호서식 작성방법 1 「외국인은 외국인등록번호(외국인등록번호가 없는 경우 여권번호)를 적습니다」.
+ * 영문이 하나 이상 있는 영문·숫자 6~12자. 하이픈이 있거나 13자인 값은 주민등록번호 오타로 본다.
+ * 숫자만 있는 여권번호는 주민등록번호 오타와 가릴 수 없어 받지 않는다.
+ */
+export function isPassportNumber(raw: string): boolean {
+  return /^(?=.*[A-Za-z])[A-Za-z0-9]{6,12}$/.test(raw.trim());
 }

@@ -182,7 +182,7 @@ export function FarmingEligibilitySection({
   /** 자격 후보는 상속인만 (상증령 §16③) — 수유자·법인·뒤 순위 친족 제외 */
   const statutoryHeirs = useMemo(() => {
     const ids = statutoryHeirIds(heirs ?? []);
-    return (heirs ?? []).filter((h) => ids.has(h.id));
+    return (heirs ?? []).filter((h) => ids.has(h.id) && !h.isFetus); // 태아는 영농 종사 요건 불가
   }, [heirs]);
   /** 상속인별 평가를 켜면 상속인 요건은 상속인별 카드에서만 받는다 — 일괄 칸은 피상속인 것만 남긴다 */
   const perHeir = farming?.heirAssessments !== undefined;

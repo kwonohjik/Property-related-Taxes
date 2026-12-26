@@ -63,6 +63,8 @@ export interface MixedUseAssetInputSources {
   wasRegulatedAtAcquisition: boolean | undefined;
   regionCode: TransferTaxInput["regionCode"];
   regionInDesignatedDistrict: TransferTaxInput["regionInDesignatedDistrict"];
+  /** 토지 취득일 기준 조정대상지역 여부 — 나중 취득 부수토지 거주요건. */
+  landWasRegulatedAtAcquisition: boolean | undefined;
   /** ⚠️ Date 변환본 — §154① 단서의 `addYears` 비교. */
   oneHouseExemptionProviso: TransferTaxInput["oneHouseExemptionProviso"];
   /** §155① 일시적 2주택 (Date 변환본). */
@@ -257,6 +259,7 @@ export function buildMixedUseAssetInput(s: MixedUseAssetInputSources): MixedUseA
     wasRegulatedAtAcquisition: s.wasRegulatedAtAcquisition,
     regionCode: s.regionCode,
     regionInDesignatedDistrict: s.regionInDesignatedDistrict,
+    landWasRegulatedAtAcquisition: s.landWasRegulatedAtAcquisition,
     oneHouseExemptionProviso: s.oneHouseExemptionProviso,
     // ⑭ §155① 일시적 2주택 — 겸용 서브엔진이 §155① 의제 성립을 선판정해 중과 배제(§167의10①15호)로 넘긴다.
     temporaryTwoHouse: s.temporaryTwoHouse,

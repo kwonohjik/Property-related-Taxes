@@ -35,6 +35,7 @@ import { computePriorMarriageBirthReapply } from "./deductions/gift-prior-marria
 import { appraisalFee23GoesToMainStream } from "./deductions/appraisal-fee-deduction";
 import { mainStreamAppraisalFee } from "./deductions/appraisal-fee-deduction";
 import { giftAppraisalFeeNotices } from "./deductions/appraisal-fee-deduction";
+import { giftAppraisalFeeEraAdjust } from "./deductions/appraisal-fee-deduction";
 import { calcGiftDisasterLoss } from "./deductions/gift-disaster-loss-deduction";
 import { capGiftDisasterLossToBalance } from "./deductions/gift-disaster-loss-deduction";
 import { giftDisasterLossIgnoredWarnings } from "./deductions/gift-disaster-loss-deduction";
@@ -95,6 +96,13 @@ export function calcGiftTax(
   options: GiftTaxEngineOptions = {},
 ): GiftTaxResult {
   const brackets = options.brackets ?? DEFAULT_INHERITANCE_GIFT_BRACKETS;
+
+  // 감정평가수수료 옛 한도(신청일·감정일) — 스트림을 나누기 전에 한 번 적용한다
+  const feeEra = giftAppraisalFeeEraAdjust(input);
+  if (feeEra) {
+    const adjusted = calcGiftTax(feeEra.input, options);
+    return { ...adjusted, warnings: [...adjusted.warnings, ...feeEra.notices] };
+  }
 
   // ─────────────────────────────────────────────
   // STEP 0: 조특법 특례 2-스트림 분기

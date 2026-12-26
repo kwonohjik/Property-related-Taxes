@@ -233,7 +233,8 @@ export function buildAssetRecords(
      *
      * ⚠️ 사실을 그대로 덮어쓸 뿐 「어느 세율군인가」를 넘기지 않는다(엔진 헬퍼는 사실만 받는다).
      */
-    const rateBasisOverride = result.carryoverTaxationDetail?.adoptedRateBasis;
+    // 토지·건물 파트 이월과세는 파트별 취득일·원인을 `splitDetail`에 싣는다(자산 단위와 상호배제) — 안 덮으면 증여일로 단기세율이 붙는다.
+    const rateBasisOverride = result.carryoverTaxationDetail?.adoptedRateBasis ?? result.splitDetail?.carryoverRateBasis;
     /**
      * 토지만 본인 — 단건 STEP 7과 같은 세율 판정 입력(`landOnlyRateInput`)을 따른다: 같은 세대는 `max(토지, 주택)`(토지가 나중일 때만 토지 취득일 —
      * 계획서 `land-only-lthd-rate-basis.plan.md` Q-2 a), 다른 세대는 토지 취득일 + 비주택 세율(Q-3 a · 서면법규과-944).

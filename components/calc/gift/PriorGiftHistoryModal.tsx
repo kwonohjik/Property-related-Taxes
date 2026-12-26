@@ -462,6 +462,7 @@ export function PriorGiftHistoryModal({
   // 필터 기준 문자열 (10년 전 일자)
   const tenYearsAgo = useMemo(() => {
     const d = new Date(currentGiftDate);
+    if (Number.isNaN(d.getTime())) return "—"; // 달력에 없는 날짜(2025-00-06) — 단계 표시로 바로 들어오면 toISOString이 예외를 던졌다
     d.setUTCFullYear(d.getUTCFullYear() - 10);
     d.setUTCDate(d.getUTCDate() + 1); // "10년 이내" = differenceInYears <= 10
     return d.toISOString().split("T")[0];

@@ -66,6 +66,8 @@ export function holdingPeriodFromDates(acq?: string, transfer?: string): string 
 
 /** 겸용 파트 카드 중 토지 파트 — `app/api/calc/transfer/mixed-use-part-cards.ts` `MIXED_USE_PART_IDS` */
 const MIXED_USE_LAND_CARD_IDS = new Set(["mu-house-land", "mu-comm-land", "mu-nbl", "mu-comm-land-excess", "mu-comm-land-ext", "mu-house-land-chg"]); // SR1225-136 바꾼 부분 토지
+/** 함께 양도 토지 카드 거주 칸 보정(`FilingFormTableSplitResidence.ts`) 대상 — SR1225-136 바꾼 부분 토지 카드는 그 보정이 생기기 전 표시 그대로 둔다(병합 시 동작 유지). */
+export const isMixedUseLandCardId = (id: string): boolean => id !== "mu-house-land-chg" && MIXED_USE_LAND_CARD_IDS.has(id);
 
 // ── 장특공제 보유/거주 분할 ────────────────────────────────────
 

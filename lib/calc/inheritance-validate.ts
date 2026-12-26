@@ -13,6 +13,7 @@ import { familyBusinessInputIssues } from "./family-business-input-issues";
 import { familyBusinessYearsIssue } from "./family-business-input-issues";
 import { deathDateBelowTaxFloor } from "./inheritance-required-inputs";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "./inheritance-required-inputs";
+import { unrealDeathDateMessage } from "./inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "./inheritance-required-inputs";
 import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "./inheritance-required-inputs";
 import { inheritancePre2000GiftsOver30B } from "./pre-2000-gift-rate-transition";
@@ -58,10 +59,12 @@ import { validateUnlistedStockV2 } from "./inheritance-validate-unlisted";
 import { listedStockPremiumError } from "./inheritance-validate-unlisted";
 export { validateUnlistedStockV2 };
 import { isCompleteResidentNumber } from "@/lib/calc/resident-number";
+import { isPassportNumber } from "@/lib/calc/resident-number";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { underReportAmendmentIssue } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
+import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
@@ -135,6 +138,8 @@ export function validateInheritanceTaxInput(
   input: InheritanceTaxInput,
 ): string | null {
   if (!input.deathDate) return "상속개시일을 입력하세요.";
+  const unrealDeathDate = unrealDeathDateMessage(input.deathDate);
+  if (unrealDeathDate) return unrealDeathDate;
   if (deathDateBelowTaxFloor(input.deathDate)) return PRE_2016_INHERITANCE_TAX_MESSAGE;
   // 2027.7.1. 이후 상속의 가업상속공제(개정 §18의2 미반영) — ⑫·4단계 진행과 같은 술어. 화면이 가업 칸을 숨기므로 아래 가업 요건 검사보다 먼저 본다
   if (familyBusinessAmendedClaim(input.deathDate, input.decedentType, input.deductionInput))
@@ -188,16 +193,29 @@ export function validateInheritanceTaxInput(
   for (const heir of input.heirs) {
     if (heir.relation === "corporate") continue;
     const who = heir.name?.trim() || "상속인";
-    if (heir.residentNumber && !isCompleteResidentNumber(heir.residentNumber)) {
+    const passport = isPassportNumber(heir.residentNumber ?? "");
+    if (heir.residentNumber && !passport && !isCompleteResidentNumber(heir.residentNumber)) {
       return `${who}의 주민등록번호 형식이 올바르지 않습니다. (13자리 숫자)`;
     }
     if (heirLacksBirthDateSource(heir)) {
+      if (passport) return `${who}의 생년월일을 직접 입력하세요. (여권번호에서는 생년월일을 알 수 없습니다)`;
       // 외국인 등록번호 등으로 주민번호가 없으면 생년월일 직접입력을 허용 (fallback)
       return heir.residentNumber
         ? `${who}의 주민등록번호 앞자리에서 생년월일을 도출할 수 없습니다. 앞 7자리를 확인하거나 생년월일을 직접 입력하세요.`
         : `${who}의 주민등록번호를 입력하세요. (생년월일·성별 자동 도출 — 미입력 시 생년월일 직접 입력)`;
     }
   }
+
+  // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — ⑫·1단계 진행과 같은 술어
+  const [fetusIssue] = [input.preGiftsWithin10Years, input.creditInput?.priorGifts].flatMap((priorGifts) =>
+    fetusAndBirthDateIssues({
+      heirs: input.heirs,
+      cohabitantDependents: input.deductionInput?.cohabitantDependents,
+      priorGifts,
+      deathDate: input.deathDate,
+    }),
+  );
+  if (fetusIssue) return fetusIssue.message;
 
   // ⑧ 장애인공제(§20①4호)는 성별·연령별 기대여명 필요 → 장애인 heir 성별 필수 (자동추정 금지)
   //    상속인이 아닌 카드(수유자·뒤 순위 친족)는 공제 대상이 아니라 칸도 없다 — ⑫와 같은 술어

@@ -9,6 +9,7 @@
  * 법령 근거: 소득세법 시행령 §155⑳ + §161
  */
 
+import { houseJudgmentView } from "./house-judgment-view";
 import { calculateHoldingPeriod, truncateToWon } from "./tax-utils";
 import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
@@ -28,19 +29,13 @@ import {
 } from "./transfer-tax-rental-housing-judge";
 import type {
   TransferTaxInput,
-  CalculationStep,
   TransferTaxResult,
 } from "./types/transfer.types";
-import type { SplitGainResult } from "./types/transfer-split-gain.types";
-import type { RentalHousingExceptionResult } from "./transfer-tax/rental-housing-exception/types";
 import { buildGateUnmetDetail, withGateUnmet } from "./transfer-tax/rental-housing-exception/gate-unmet";
 import {
   RENTAL_ARTICLE_89_2_GATE_REASON,
-  type RentalArticle89Clause2Gate,
 } from "./transfer-tax/rental-housing-exception/article-89-2-gate";
-import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import { calcTaxWithLocal } from "./transfer-tax-rate-calc";
-import type { ParsedRates } from "./transfer-tax-helpers";
 import { emitPenaltySteps } from "./transfer-tax-helpers";
 import { buildMultiHouseSurchargeDetail } from "./transfer-tax-helpers";
 import { resolveLTHDStartDate } from "./transfer-tax-finalize";
@@ -52,7 +47,7 @@ import {
   localIncomePenaltySteps,
 } from "./transfer-tax-local-income-penalty";
 import { resolveRentalResidenceComposition } from "./transfer-tax-rental-residence-composition";
-import { splitAppurtenantExcess, splitLaterAcquiredLand, buildRentalPartRateDetail, toNonBusinessLandPart, resolveClause5Tax, buildRentalHighValueExcessRuling } from "./transfer-tax-rental-housing-nbl-split";
+import { splitAppurtenantExcess, splitLaterAcquiredLand, splitLaterAcquiredLandCard, buildRentalPartRateDetail, toNonBusinessLandPart, resolveClause5Tax, buildRentalHighValueExcessRuling } from "./transfer-tax-rental-housing-nbl-split";
 import { resolveSplitAwareTax } from "./transfer-tax-split-rate";
 import { applyRentalHousingReductions } from "./transfer-tax-rental-housing-reductions";
 import { RENTAL_HOUSING_INCOME_DEDUCTION_ORDER_NOTICE, finalizeRentalHousingIncomeDeduction, resolveRentalHousingIncomeDeduction } from "./transfer-tax-rental-housing-income-deduction";
@@ -78,7 +73,7 @@ import { pushRentalTaxStageSteps } from "./transfer-tax-rental-housing-step-noti
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
 import { surchargeClauseBeatenByShortTerm, surchargeReliefEcho } from "./transfer-tax-rate-clause";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
-import type { AppurtenantCardPhrp } from "./appurtenant-card-phrp";
+import type { RentalHousingStepArgs } from "./transfer-tax-rental-housing-step.types";
 
 // 요건 판정·조기반환 게이트는 800줄 정책으로 분리 — 기존 import 경로 호환 재export.
 export {
@@ -89,72 +84,7 @@ export {
   canEarlyReturnPrhp,
 } from "./transfer-tax-rental-housing-judge";
 
-export interface RentalHousingStepArgs {
-  /** carryover 등 보정 완료된 유효 입력 */
-  effectiveInput: TransferTaxInput;
-  /** 원본 입력 (가산세 입력 filingPenaltyDetails/delayedPaymentDetails 참조용) */
-  input: TransferTaxInput;
-  /** 양도차익 (STEP 2 결과) */
-  transferGain: number;
-  /** 환산취득가 사용 여부 */
-  usedEstimated: boolean;
-  /** [echo] §97③ 엔진이 취득가액에서 실제로 공제한 감가상각비 — 표시 전용(세액 불변). */
-  depreciationAmount?: number;
-  /** [echo] 엔진이 실제 적용한 필요경비(자본적지출+양도비 / 환산이면 개산공제) — 표시 전용(세액 불변). */
-  appliedExpenses: number;
-  /** 환산취득가 (분리 표기용) */
-  estimatedBase: number;
-  /** 개산공제 (분리 표기용) */
-  estimatedDeduction: number;
-  parsedRates: ParsedRates;
-  multiHouseSurchargeResult?: MultiHouseSurchargeResult;
-  /**
-   * 토지·건물 분리 계산 결과 (STEP 2). 주택 부수토지 **배율 초과분**을 비사업용 토지로
-   * 분리(§104의3①5호)하려면 토지분 양도차익이 필요하다 — 없으면 분리하지 않는다.
-   */
-  splitDetail?: SplitGainResult;
-  /** 계산 단계 배열 (push 부수효과) */
-  steps: CalculationStep[];
-  /**
-   * §163⑨ 상속·증여 취득가액 의제 판정 결과 (STEP 0.45) — A19(2026-09-02).
-   * 이 step은 조기반환이라 `finalizeTransferTax:604-605`를 타지 않는다. 넘겨받지 않으면
-   * `inheritedAcquisitionDetail`·`inheritedHouseValuationDetail` 두 필드가 함께 사라져
-   * `ReductionDetailCards`가 통째로 렌더되지 않는다. 세액 불변(표시 전용).
-   */
-  inheritedAcquisitionStep?: {
-    result?: TransferTaxResult["inheritedAcquisitionDetail"];
-    houseValuationResult?: TransferTaxResult["inheritedHouseValuationDetail"];
-  };
-  /** §99의4·§98의9 「취득 전 보유 주택」 판정 기준일 — STEP 0.9와 같은 값(세대 구성 판정의 조특법 제외용) */
-  generalHouseAcquisitionDate?: Date;
-  /** 판정 엔진이 다른 특례로 비과세·부분 비과세를 냈는가 — 그러면 세대 구성 「확인 필요」를 싣지 않는다(결론을 가르지 않는다 · composition-revoke Q-3) */
-  otherExemptionStands?: boolean;
-  /** 그 다른 특례의 비과세 사유 — ⑳ 불성립 B를 영 §154⑩으로 안분할 때 고지·전액 비과세 사유에 쓴다 */
-  otherExemptReason?: string;
-  /** N-01 — ⑳ 경로의 §89② 판정(`resolveRentalArticle89Clause2Gate`). `excluded`면 특례를 적용하지 않고 일반 경로로 넘긴다. */
-  article89Clause2Gate?: RentalArticle89Clause2Gate;
-  /**
-   * [echo] STEP 0.9 보유 감면주택 주택수 제외(§89①3호 의제) 판정 — `SpecialHouseExclusionDetailCard`가 읽는다.
-   * 이 step은 조기반환이라 넘겨받지 않으면 단건·다건 결과 화면에서 카드가 사라진다(`inheritedAcquisitionStep`과
-   * 같은 이유). 세액 불변(표시 전용).
-   */
-  specialHouseExclusionDetail?: TransferTaxResult["specialHouseExclusionDetail"];
-  /** [echo] STEP 0.9 §99의4·§98의9 주택수 제외 판정 — `New994DetailCard`·`Unsold989DetailCard`가 읽는다(위와 같은 이유 · 세액 불변). */
-  new994Detail?: TransferTaxResult["new994Detail"];
-  unsold989Detail?: TransferTaxResult["unsold989Detail"];
-  houseCountExclusionDetails?: TransferTaxResult["houseCountExclusionDetails"];
-  /**
-   * 호별·거주 요건 불성립으로 이 step이 `null`(일반 경로 계속)을 돌려줄 때 그 판정(`applied: false`)을 담는 출구.
-   * `null`은 「적용 안 함」만 알려서, 불성립 사유가 접힌 계산 과정(`steps`)에만 남고 결과 카드가 없었다(V-7) —
-   * 호출부가 이 값을 최종 결과의 `rentalHousingExceptionDetail`로 싣는다. 세액 불변(표시 전용).
-   */
-  unmetOut?: { detail?: RentalHousingExceptionResult };
-  /**
-   * 함께 양도 부수토지 카드가 짝 주택의 ⑳ B(§161 안분)를 따를 때(`appurtenant-card-phrp.ts` · 사용자 결정 2026-12-23 A) — 짝 주택이 이미 지난
-   * 세대 구성·§89② 게이트를 다시 보지 않고 요건 판정은 짝 주택의 것을 쓴다. 장특 파트는 카드 자신의 보유·거주다.
-   */
-  appurtenantCardPhrp?: AppurtenantCardPhrp;
-}
+export type { RentalHousingStepArgs };
 
 /**
  * §155⑳ 특례가 쓰는 **12억 고가주택 판정·안분 분모**(`calculateRentalHousingException`의 `S`).
@@ -244,17 +174,19 @@ export function runRentalHousingExceptionStep(
    * §99의4 외 조특법 제외) 불성립으로 계산한다(사용자 결정 2026-10-04 — 「확인 필요」는 아래 `rhe`가 나머지
    * 요건을 모두 충족해 그것이 결론을 가를 때만).
    */
-  const composition = resolveRentalResidenceComposition(effectiveInput, parsedRates, generalHouseAcquisitionDate);
+  // 요건 판정 사실은 주택의 취득일로 본다(겸용 토지 파트 카드 · `house-judgment-view.ts`). 공제율·세율은 `effectiveInput`(카드 취득일) 그대로다.
+  const judged = houseJudgmentView(effectiveInput);
+  const composition = resolveRentalResidenceComposition(judged, parsedRates, generalHouseAcquisitionDate);
 
   const holdPeriod = calculateHoldingPeriod(effectiveInput.acquisitionDate, effectiveInput.transferDate);
   // 장기보유특별공제 보유 연수 — 본인 보유(취득일부터). 아래 요건 보유 연수(단서 반영)와 섞지 않는다.
   const holdYears = holdPeriod.years;
   // §155⑳ 요건 판정의 거주주택 보유 연수 — §154① 단서 1호·2호가목·3호가 보유 2년을 풀면 2년(판정 함수와 같은 leaf).
-  const requirementHoldYears = rentalResidenceRequirementHoldYears(effectiveInput);
+  const requirementHoldYears = rentalResidenceRequirementHoldYears(judged);
   // 표2 공제율의 거주분 — 본인 거주(상속개시일·증여일부터 · 배우자 이월과세를 적용하면 증여 전 거주 포함). 아래 요건 판정 개월과 섞지 않는다.
   const liveYears = Math.floor(resolveRateResidenceMonths(effectiveInput) / 12);
   // §155⑳1호 「거주기간 2년」 요건 — 증여·상속 전 동일세대로 거주한 기간을 통산한다(별건 ⑥ · `judgeRentalHousingEligibility`와 같은 leaf).
-  const requirementResidenceMonths = resolveExemptionRequirementResidenceMonths(effectiveInput);
+  const requirementResidenceMonths = resolveExemptionRequirementResidenceMonths(judged);
   // 배율 초과 부수토지는 §154①(→§154⑦)의 「이에 딸린 토지」가 아니므로 §155⑳ 의제 대상 밖이다.
   // 특례 계산에 넣기 **전에** 떼어내야 12억 안분·표2 장특이 그 부분에 잘못 미치지 않는다
   // (일반 경로 `applyHousingLandExclusions`의 ①→② 순서와 같다). 단 고가주택(A2)이면 «나머지»를 다시 안분하지 않고 재산세제과-915 회신 방식
@@ -264,7 +196,8 @@ export function runRentalHousingExceptionStep(
   // (`applyHousingLandExclusions`)와 같은 술어(`isLaterAcquiredLandExemptExcluded`)로 그 토지분을 특례 대상 주택분에서 떼어 전액 과세한다.
   // B(직전거주주택보유주택)도 같다 — 그 토지분을 떼고 나머지에만 §161 기준시가 안분을 적용한다(1주택 코드 리뷰 별건 ⑦ · 사용자 결정 2026-10-19
   // 「일반 경로와 맞춰 토지분 제외」 · 근거 집행기준 89-154-20 「주택 및 그에 딸린 토지를 각각 2년 이상 보유」). §161과 결합한 정면 해석은 없어 아래에서 확인 필요를 고지한다.
-  const laterLand = splitLaterAcquiredLand(effectiveInput, splitDetail, nbl?.gain ?? 0);
+  // 겸용 토지 파트 카드는 분리 계산이 없고 카드 전체가 그 토지분이다.
+  const laterLand = splitLaterAcquiredLand(effectiveInput, splitDetail, nbl?.gain ?? 0) ?? splitLaterAcquiredLandCard(effectiveInput, transferGain);
   const housingGain = laterLand ? laterLand.housingGain : transferGain - (nbl?.gain ?? 0);
   // 고가주택(A2) + 배율 초과 — 단일 주택과 같은 재산세제과-915 회신 방식(초과분을 안분 전에 떼어낸 «나머지»를 다시 안분하면 초과분이 이중으로 빠진다).
   // A 시나리오만이다 — B(§161 안분)와의 결합은 근거가 없어 종전 계산을 유지하고 아래에서 고지한다.
@@ -298,7 +231,7 @@ export function runRentalHousingExceptionStep(
   const lthdSurchargeGateOpen =
     effectiveInput.rentalHousingException!.scenario === "B" || composition.status !== "undetermined" ||
     // MHS2612-MS-12 R4 ① 열기(명부 없음 · 세대 1 · 카드) — 중과 주택 집합이 의제를 성립으로 읽으므로 장특 배제도 같은 술어를 쓴다(입력 모양이 세액을 가르지 않게).
-    qualifiesRentalResidenceDeeming(effectiveInput, parsedRates, generalHouseAcquisitionDate);
+    qualifiesRentalResidenceDeeming(judged, parsedRates, generalHouseAcquisitionDate);
   const lthdExcludedBySurcharge =
     lthdSurchargeGateOpen &&
     surchargeForLthd.isSurchargeCase && !surchargeForLthd.isSuspended && isMultiHouseLthdExclusionEra(effectiveInput.transferDate);
@@ -327,8 +260,8 @@ export function runRentalHousingExceptionStep(
     // OH-13 — 고가주택 기준은 양도일 기준(2021-12-07 이전 9억). 12억 고정 금지.
     resolveHighValueHouseThreshold(effectiveInput.transferDate),
     // §155의3① — 상생임대주택이면 §155⑳1호 거주요건 면제(법문이 이 호를 명시 열거한다).
-    qualifiesWinWinRental(effectiveInput),
-    buildEligibilityContext(effectiveInput),
+    qualifiesWinWinRental(judged),
+    buildEligibilityContext(judged),
     effectiveInput.transferDate,
     rulingFacts,
     lthdParts,
@@ -379,7 +312,7 @@ export function runRentalHousingExceptionStep(
 
   // 별건 ⑥ — 통산한 거주 개월을 결과에 남긴다(정면 회신이 있어 확인 필요 고지는 내지 않는다 — 사용자 결정 2026-10-19 Q-1).
   // 전액 비과세 조기반환(`rentalNoticesForEarlyReturn`)과 같은 문장이다.
-  const consolidationText = rentalResidenceConsolidationText(effectiveInput);
+  const consolidationText = rentalResidenceConsolidationText(judged);
   if (consolidationText) {
     steps.push({ label: "거주주택 거주기간 — 동일세대 거주 통산", formula: consolidationText, amount: 0, legalBasis: rheBasis });
   }
@@ -442,8 +375,8 @@ export function runRentalHousingExceptionStep(
 
   // §154① 단서가 보유 2년을 풀어 ⑳이 선 경우 — 근거 표기 + 확인 필요 고지(Q-R2 (a)). ⑳ 불성립 → §154⑩ 안분 경로는 ⑳을 적용하지 않았다.
   // §154⑩ 단독 경로(V-R3 (a))는 판정이 근거 표기를 돌려주고 고지는 `eligibility.notices`로 싣는다.
-  const provisoLabel = phrpUnmetReason || card ? undefined : rentalResidenceProvisoLabel(effectiveInput) ?? rhe.eligibility.provisoLabel;
-  const provisoNotice = phrpUnmetReason || card ? undefined : rentalResidenceProvisoNotice(effectiveInput);
+  const provisoLabel = phrpUnmetReason || card ? undefined : rentalResidenceProvisoLabel(judged) ?? rhe.eligibility.provisoLabel;
+  const provisoNotice = phrpUnmetReason || card ? undefined : rentalResidenceProvisoNotice(judged);
 
   // ── 특례 적용: taxableGain을 특례 결과로 대체하고 최종 결과 반환 ──
   // 고지 6종과 그에 딸린 steps는 `transfer-tax-rental-housing-step-notices.ts`(분리 — 기능 변경 0).
@@ -477,12 +410,12 @@ export function runRentalHousingExceptionStep(
     const taxBase = truncateToWon(Math.max(0, totalIncome - rheBasicDeduction));
     // G-3 토지분이 빠졌으면 일반 경로와 같은 파트별 세율 + §104⑤ 비교과세(`resolveSplitAwareTax`) — 나중 취득 토지분(2년 미만 단기)과 건물분의 §104② 기산일이 다르다.
     // 배율 초과분만 분리됐으면 §104⑤ 비교과세(`resolveClause5Tax`), 아니면 종전 자산 단위 단일 세율(회귀 0).
-    const laterLandTaxAt = laterLand
+    const laterLandTaxAt = laterLand && splitDetail
       ? resolveSplitAwareTax({
           taxBase,
           transferIncome: totalIncome,
           basicDeduction: rheBasicDeduction,
-          splitDetail: buildRentalPartRateDetail(splitDetail!, { housingIncome, laterLand, nonBusinessLandPart: nbl ? toNonBusinessLandPart(nbl) : undefined }),
+          splitDetail: buildRentalPartRateDetail(splitDetail, { housingIncome, laterLand, nonBusinessLandPart: nbl ? toNonBusinessLandPart(nbl) : undefined }),
           parsedRates,
           // 토지만 본인은 일반 경로 STEP 7처럼 토지 취득일로 세율을 판정한다 — 파트 시드는 토지만 본인 + 초과분 없음에서 닫혀 자산 단위로 떨어진다.
           taxRateInput: landOnlyRateInput(effectiveInput),

@@ -32,7 +32,10 @@ import { collectSubstituteGroups, substituteGroupLabel, toSubstituteHeir } from 
 import { HeirCohabitFields } from "@/components/calc/inheritance/HeirCohabitFields";
 import { SubstituteHeirPanel } from "@/components/calc/inheritance/SubstituteHeirPanel";
 import { DisabledLifeExpectancyField } from "@/components/calc/inheritance/DisabledLifeExpectancyField";
+import { BirthDateIssueNotice } from "@/components/calc/inheritance/HeirFetusField";
+import { HeirFetusField } from "@/components/calc/inheritance/HeirFetusField";
 import { parseResidentNumber } from "@/lib/calc/resident-number";
+import { isPassportNumber } from "@/lib/calc/resident-number";
 import { withResidentNumberBirthDate } from "@/lib/calc/heir-birth-date";
 import { residentNumberEditPatch } from "@/lib/calc/heir-birth-date";
 
@@ -108,6 +111,9 @@ export function changeHeirRelation(heir: Heir, newRelation: HeirRelation): Heir 
     if (!showBirthDate) next.birthDate = undefined;
     next.birthDate = withResidentNumberBirthDate(next).birthDate;
   }
+
+  // 태아는 배우자·직계존속·법인일 수 없다
+  if (newRelation === "spouse" || newRelation === "lineal_ascendant" || newRelation === "corporate") next.isFetus = undefined;
 
   // 수유자의 피상속인과의 관계(§53)는 legatee 전용 — 법인 분기까지 포함해 legatee 밖이면 정리
   if (newRelation !== "legatee") next.legateeKinship = undefined;
@@ -340,20 +346,30 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         />
       </div>
 
-      {/* 주민등록번호 (필수, 법인 제외) — 앞 6자리에서 생년월일·성별 자동 도출 */}
+      {/* 태아 (§20①1호·2호) — 켜면 아래 생년월일·장애인·동거 칸이 달라지므로 앞에 둔다 */}
+      <HeirFetusField heir={heir} deathDate={deathDate} set={set} />
+
+      {/* 주민등록번호 (필수, 법인·태아 제외) — 앞 6자리에서 생년월일·성별 자동 도출 */}
       {!isCorporate && (
         <div className="space-y-1">
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
-            주민등록번호 <span className="text-rose-700 dark:text-rose-400">(필수)</span>
+            주민등록번호{" "}
+            {heir.isFetus ? (
+              <span className="text-muted-foreground">(출생신고를 한 경우 입력)</span>
+            ) : (
+              <span className="text-rose-700 dark:text-rose-400">(필수)</span>
+            )}
           </label>
           <input
             type="text"
-            inputMode="numeric"
             value={heir.residentNumber ?? ""}
             onChange={(e) => setResidentNumber(e.target.value)}
             placeholder="앞 6자리-뒤 7자리"
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+          <p className="text-caption text-muted-foreground">
+            외국인은 외국인등록번호를, 외국인등록번호가 없는 외국인은 여권번호를 적으세요.
+          </p>
           {hasDerivedBirthDate ? (
             <p className="text-caption text-emerald-700 dark:text-emerald-400">
               생년월일 <strong>{parsedRrn!.birthDate}</strong> ·{" "}
@@ -363,8 +379,9 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           ) : (
             heir.residentNumber && (
               <p className="text-caption text-amber-700 dark:text-amber-400">
-                생년월일을 도출할 수 없습니다. 앞 7자리를 확인하거나, 아래에서 생년월일을 직접
-                입력하세요.
+                {isPassportNumber(heir.residentNumber)
+                  ? "여권번호에서는 생년월일·성별을 알 수 없습니다. 아래에서 생년월일을 직접 입력하세요."
+                  : "생년월일을 도출할 수 없습니다. 앞 7자리를 확인하거나, 아래에서 생년월일을 직접 입력하세요."}
               </p>
             )
           )}
@@ -373,7 +390,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
 
       {/* 생년월일 — 주민번호로 도출되지 않은 경우의 보조입력. 배우자·기타도 — ⑧·⑫가 생년월일 원천을 요구하는데(장애인공제 기대여명,
        * 기타는 미성년자·연로자 공제도) 칸이 없어 막히던 경로(사용자 결정 2026-12-16) */}
-      {!isCorporate && !hasDerivedBirthDate && (
+      {!isCorporate && !hasDerivedBirthDate && !heir.isFetus && (
         <div className="space-y-1">
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
             생년월일{" "}
@@ -399,6 +416,8 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           />
         </div>
       )}
+
+      <BirthDateIssueNotice heir={heir} deathDate={deathDate} />
 
       {/* B-1/B-3 — legatee 전용: 세대생략 할증 토글 + 미성년 3-state override */}
       {isLegatee && (
@@ -513,8 +532,8 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
             </ToggleCard>
           )}
 
-          {/* 미성년 3-state override — 세대생략 ON + birthDate 입력 시만 표시 */}
-          {heir.isGenerationSkipBeneficiary && heir.birthDate && autoIsMinor !== null && (
+          {/* 미성년 3-state override — 세대생략 ON + birthDate 입력 시만 표시. 태아는 엔진이 항상 미성년으로 본다 */}
+          {heir.isGenerationSkipBeneficiary && heir.birthDate && !heir.isFetus && autoIsMinor !== null && (
             <div className="ml-4 rounded-lg border border-rose-200 bg-rose-50/40 dark:border-rose-700 dark:bg-rose-900/20 p-3 space-y-2">
               <p className="text-caption text-rose-700 dark:text-rose-300">
                 상속개시일 기준 미성년자 (자동 판정:{" "}
@@ -550,7 +569,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           )}
 
           {/* birthDate 미입력 시 수동 미성년 toggle (단독 제공) */}
-          {heir.isGenerationSkipBeneficiary && !heir.birthDate && (
+          {heir.isGenerationSkipBeneficiary && !heir.birthDate && !heir.isFetus && (
             <div className="ml-4 rounded-lg border border-rose-200 bg-rose-50/40 dark:border-rose-700 dark:bg-rose-900/20 p-3">
               <ToggleCard
                 tone="rose"
@@ -618,7 +637,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
       )}
 
       {/* 장애인 여부 — 상속인만(§20①4호). 수유자·비상속인은 공제 대상이 아니라 칸을 두지 않는다 */}
-      {isStatutory && (
+      {isStatutory && !heir.isFetus && (
         <ToggleCard
           tone="violet"
           title="장애인"
@@ -629,7 +648,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
       )}
 
       {/* 장애인 성별 — 장애인 ON 시에만 노출 */}
-      {isStatutory && heir.isDisabled === true && (
+      {isStatutory && !heir.isFetus && heir.isDisabled === true && (
         <div className="ml-4 mt-1 rounded-lg border border-violet-200 bg-violet-50/40 dark:border-violet-700 dark:bg-violet-900/20 p-3 space-y-1.5">
           <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">
             장애인 성별 (§20①4호 — 성별·연령별 기대여명 기준)

@@ -53,7 +53,7 @@ export function FamilyBusinessHeirSelector({
   //   수유자로 지정해 둔 옛 이력은 고른 표시 없이 다시 고르게 한다(엔진은 요건 미충족).
   const naturalHeirs = useMemo(() => {
     const ids = statutoryHeirIds(heirs);
-    return heirs.filter((h) => ids.has(h.id));
+    return heirs.filter((h) => ids.has(h.id) && !h.isFetus); // 태아는 18세 요건을 갖출 수 없다
   }, [heirs]);
 
   // 1명이면 자동선택 (없을 때만) — selectedHeir보다 «먼저» 계산해야 한다.

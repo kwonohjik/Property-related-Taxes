@@ -38,6 +38,18 @@ export const FF9_IDENTITY_LABELS = {
   "⑰": "전화번호",
 } as const;
 
+/** 머리의 관리번호 칸 — 세무서가 적는다 */
+export const FF9_CONTROL_NO = { label: "관리번호", value: "-" } as const;
+
+/** ⑤ 서식의 틀 「피상속인의 (   )」 */
+export function ff9RelationLine(relationLabel: string | undefined): string {
+  return `피상속인의 (${relationLabel || "   "})`;
+}
+
+/** ⑥·⑰ 전화번호 칸의 구분 틀 */
+export const FF9_PHONE_FRAME = ["(자택)", "(휴대전화)"] as const;
+export const FF9_AGENT_PHONE_FRAME = ["(사무실)", "(휴대전화)"] as const;
+
 /** 머리의 신고 구분 — 수정신고 여부는 받지 않아 정기신고·기한후신고만 표시한다 */
 export function ff9FilingKindLine(kind: "on_time" | "late" | undefined): string {
   const checked = kind === "on_time" ? FF9_FILING_KINDS[0] : kind === "late" ? FF9_FILING_KINDS[2] : undefined;
@@ -98,13 +110,15 @@ export const FF9_CALC_LABELS: Record<string, string> = {
   "㊵": "납부지연가산세",
   "㊶": "납부할 세액(합계액) (㊲ − ㊳ + ㊴ + ㊵)",
   paymentMethodTitle: "납부방법",
+  paymentDateTitle: "납부ㆍ신청 일자",
   "㊷": "연부연납",
   "㊸": "물납",
   "㊹": "분납",
   "㊺": "신고납부",
 };
 
-/** 하단 신청(신고)인 제출서류 5종 (부표 1~5) */
+/** 하단 신고인 제출서류 5종 (부표 1~5) */
+export const FF9_SUBMISSION_TITLE = "신고인 제출서류";
 export const FF9_SUBMISSION_DOCS = [
   "1. 상속세과세가액계산명세서(부표 1) 1부",
   "2. 상속인별 상속재산 및 평가명세서(부표 2) 1부",
@@ -120,6 +134,9 @@ export const FF9_OFFICER_CHECK_DOCS = [
 ] as const;
 
 export const FF9_FEE_TEXT = "수수료 없음";
+
+/** 행정정보 공동이용 동의서의 서명란 */
+export const FF9_CONSENT_SIGNATURE_LINE = "신고인 (서명 또는 인)";
 
 /** 확인 문구 (신고인 서명란 위) */
 export const FF9_CONFIRM_TEXT =

@@ -60,9 +60,10 @@ export function fillMixedRateCodeCells(
   const merge = (own: string | undefined) => (!nblPart || own === nbl ? own : undefined);
   // SR1225-136(결정 14) — 바꾼 부분에만 중과가 걸려 세율 파트가 갈렸으면 주택 열에 당초 주택분 · 바꾼 부분 두 호가 섞일 수 있다.
   //   당초 주택분 과세분이 0이면(12억 이하 비과세) 바꾼 부분 호, 둘 다 있으면 두 호가 같을 때만 적는다(위 배율 초과 몫과 같은 규칙).
-  const changedPart = find("housing_usage_change");
   const u = mu.housingPart.usageChangePart;
   const withChanged = (code: string | undefined, col: "housingLand" | "housingBuilding") => {
+    // 나중에 취득한 토지로 주택분이 갈렸으면 바꾼 부분도 토지 · 건물 파트다(SR1225-23)
+    const changedPart = find(col === "housingLand" ? "housing_usage_change_land" : "housing_usage_change_building") ?? find("housing_usage_change");
     const changedGain = col === "housingLand" ? (u?.landGain ?? 0) : (u?.buildingGain ?? 0);
     if (!changedPart || changedGain === 0) return code;
     const changed = codeOf(changedPart, "housing");

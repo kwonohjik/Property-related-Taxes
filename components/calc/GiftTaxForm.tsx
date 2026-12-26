@@ -389,6 +389,7 @@ export function GiftTaxForm() {
         }))}
         splitPaymentEnabled={form.splitPaymentEnabled}
         splitPaymentAmount={form.splitPaymentAmount}
+        lateFilingDate={form.filingStatus === "late" ? form.lateFilingDate : undefined}
         installment={{
           enabled: form.installmentEnabled,
           years: form.installmentYears,

@@ -13,17 +13,14 @@ import { longResidenceFactsSchema } from "./long-residence-schema";
 import { houseFootprintExtensionSchema } from "./transfer-tax-schema-house-extension";
 import { appurtenantExcessFactsSchema } from "./transfer-tax-schema-appurtenant-excess";
 import { preDeemedPurchaseSchema } from "./transfer-tax-schema-pre-deemed-purchase";
-import { relatedPartyPriceShape } from "./transfer-tax-schema-related-party-price";
-import { buyerPaidTaxShape } from "./transfer-tax-schema-buyer-paid-tax";
 import { z } from "zod";
+import { baseSplitAcquisitionShape } from "./transfer-tax-schema-base-split-shape";
 import { COMPANION_ASSETS_MAX } from "@/lib/calc/asset-card-count-cap";
 import { PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE } from "@/lib/calc/parental-care-age-issue";
 import { rentalHousingExceptionSchema } from "./transfer-tax-schema-rental-exception";
-import { carryoverExclusionShape, carryoverExpropriationShape, splitCarryoverShape } from "./transfer-tax-schema-split-carryover";
+import { carryoverExclusionShape, carryoverExpropriationShape } from "./transfer-tax-schema-split-carryover";
 import { donorBuiltShape, refineDonorBuiltInCarryover } from "./transfer-tax-schema-donor-built";
 import { selfBuiltHousingShape } from "./transfer-tax-schema-self-built-housing";
-import { landRebuildShape } from "./transfer-tax-schema-land-rebuild";
-import { splitPriceBaseShape } from "./transfer-tax-schema-split-price-shape";
 import { oneRightExemptionFactsSchema } from "./transfer-tax-schema-sub";
 import { familyBusinessInheritanceSchema } from "./transfer-tax-schema-family-business";
 import {
@@ -385,59 +382,8 @@ export const propertyBaseShape = {
   // pre1990Land는 아래 `sec163_9AcquisitionShape` spread에 있다(컴패니언과 단일 소스 · CP-3)
   parcels: z.array(parcelSchema).max(10).optional(),
 
-  // ─── 토지/건물 취득일 분리 (소득령 §166⑥) ────────────────
-  /** 토지 취득일 (건물 acquisitionDate와 다를 때) */
-  landAcquisitionDate: z.string().date().optional(),
-  /** 토지 파트 취득원인 — 「소득세법」 제104조 제2항 단서를 토지 파트에 적용(G-4) */
-  landAcquisitionCause: z.enum(["purchase", "inheritance", "gift", "carryover_gift"]).optional(),
-  /** 토지 파트 피상속인 취득일 (§104②1호) */
-  landDecedentAcquisitionDate: z.string().date().optional(),
-  /** 토지 파트 영 §164④ 가액(②, 총액·지분 스케일 후) — 1990.8.30. 전 상속·증여 토지(영 §163⑨ 단서 1호)에서 필수, 엔진이 평가액과 max */
-  landSec164Value: z.number().int().positive().optional(),
-  /** ②의 지분 반영 전 총액 — 1985.1.1. 전 상속·증여 토지 파트에서 필수(③ 환산취득가액 분자 · 계획서 inheritance-pre-deemed-clause-b-revisit.plan.md §13) */
-  landSec164ValueWhole: z.number().int().positive().optional(),
-  /** 면적 입력 방식 「일부 양도」 — 단서 구간 차단 사실(D1-4). 그 밖은 무영향 */
-  isPartialAreaTransfer: z.boolean().optional(),
-  /** 건물 파트 영 §164⑦ 가액(②, 건물 몫 총액·지분 스케일 후) — 2005.4.30. 전 상속·증여 건물(영 §163⑨ 단서 2호, 단독·다가구주택)에서 필수, 엔진이 평가액과 max */
-  buildingSec164Value: z.number().int().positive().optional(),
-  /** 주택 구분 — 단독·다가구(house_individual)만 단서 2호 ②가 열린다(D2-4). 생략 = 단독이 아님 */
-  buildingHouseKind: z.enum(["house_individual", "house_apart"]).optional(),
-  /** 비주택 건물 2001.1.1.~2005.4.29. 상속·증여(D2) — 국세청 일괄 고시 오피스텔·상업용 건물인가. "no"만 단서 2호 구간 밖으로 계산한다 */
-  buildingBundledStdPrice: z.enum(["yes", "no"]).optional(),
-  /** D1-H — 토지를 받을 당시 지금의 주택이 그 위에 있었는가(토지 상속·증여 + 건물 매매). "yes"만 주택 부수토지 단서 2호 비교를 연다 */
-  landHouseExisted: z.enum(["yes", "no", "unknown"]).optional(),
-  /** D1-H — 토지 몫 영 §164⑦ 가액(②, 총액·지분 스케일 후) — 1990.8.30.~2005.4.29. 상속·증여 주택 부수토지(영 §163⑨ 단서 2호, 받을 당시 주택 있음·단독·다가구)에서 필수 */
-  landHouseSec164Value: z.number().int().positive().optional(),
-  /** 이 주택의 개별주택가격 최초공시일 — 단독·다가구에서 2005-04-30보다 뒤면 영 §163⑨ 단서 2호 구간의 끝(자산 단위·D2-4·D1-H 공용). 범위는 refine */
-  houseFirstDisclosureDate: z.string().date().optional(),
-  /** 토지 파트 증여자 취득일 (§104②2호) */
-  landDonorAcquisitionDate: z.string().date().optional(),
-  /**
-   * 4289 — 건물만 증여받고 토지는 매수한 주택(D2 증여)에서 건물 증여자와 증여일부터 양도일까지 계속 같은 세대인가 + 건물 증여 전 같은 세대 거주 개월 수.
-   * 게이트·상한·필수 짝은 refine이 `transfer-split-land-residence.ts` leaf로 막는다(엔진·⑧과 같은 규칙). 컴패니언은 키를 받아서 명시 거부한다(strip하면 조용히 버려진다).
-   */
-  landPartDonorSameHousehold: z.boolean().optional(),
-  landPartPriorHouseholdResidenceMonths: z.number().int().nonnegative().optional(),
-  /**
-   * 역방향 — 토지를 건물보다 나중에 취득한 분리취득 주택(본인이 둘 다 소유)에서 구간 입력의 **토지 보유기간 중 거주 개월**(④가 [토지 취득일, 양도일]과의 겹침을 합해 싣는다).
-   * 게이트(토지가 나중 취득)·정수·거주 합계 이하는 refine이 `transfer-land-holding-residence.ts` leaf로 막는다(엔진·⑧과 같은 규칙) — 컴패니언도 받는다(strip하면 직접 입력 상한이 대신 걸려 값이 갈린다).
-   */
-  landHoldingResidenceMonths: z.number().int().nonnegative().optional(),
-  /**
-   * 주택 split 파트 이월과세(소득세법 §97의2①) — 증여 사건 1벌 + 파트 N벌. 단건·컴패니언·다건이 같은 shape를 spread한다
-   * (이 파일은 `splitAcquisitionShape`를 spread하지 않고 인라인 복사본을 가진다 — 키를 여기에도 둬야 단건이 strip하지 않는다).
-   * 설계: transfer-split-part-carryover.engine.design.md §1
-   */
-  ...splitCarryoverShape,
-  /** ⑫ 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③·영 §163⑩) — 10키. 누락 시 침묵 strip. 다건은 거부 규칙 */
-  ...relatedPartyPriceShape,
-  ...buyerPaidTaxShape, // ⑫ 매수자 부담 양도소득세 합산 — 다건은 거부 규칙
-  /** 부동산 전용 — 면적 「일부 양도」 사실(④가 §35 경로 취득 상대방일 때만 싣는다). 취득측 가격 조정 구조 차단(`acq_partial_area`) — 키가 없으면 ⑫가 strip해 ⑧만 막는다 */
-  rpAcqPartialArea: z.literal(true).optional(),
-  /** 구주택 멸실·신축 통산(해석 (5)) — 주택 split + 건물 신축 호스트 전용. 컴패니언은 `splitAcquisitionShape`가 받아서 명시 거부한다 */
-  ...landRebuildShape,
-  /** 토지·건물 가액 분리(§166⑥ — 파트별 취득 방식 · 양도가액 안분 · 감정가액 · 구분 기재) — 800줄 분리 */
-  ...splitPriceBaseShape,
+  // ─── 토지/건물 취득일 분리 축 — `transfer-tax-schema-base-split-shape.ts`(키 순서 유지를 위해 이 자리에서 편다)
+  ...baseSplitAcquisitionShape,
 
   // ─── 사례 28 — 신축주택 취득일 3-시점 + 부수토지 한도 산정 (영 §162①4호, 영 §154⑦) ────────────────
   /**

@@ -188,13 +188,16 @@ describe("컴패니언 겸용주택 1세대1주택 — 주택 토지 카드 비�
     expect(a.totalTax).toBe(183_076_140);
   }, 60_000);
 
-  it("토지 먼저(2015)·건물 2021-09(주택 보유 2년 이상) → 주택 토지 카드 비과세 · 건물 카드는 취득 당시 조정대상지역 거주요건(자기 소재지로 판정)", async () => {
+  it("토지 먼저(2015)·건물 2021-09(주택 보유 2년 이상) → 건물·주택 토지 카드 모두 취득 당시 조정대상지역 거주요건(자기 소재지·건물 취득일)으로 과세", async () => {
     const { a, card } = await calc(SEP("2021-09-01", "2015-03-01"));
-    expect(card("mu-house-land").isExempt).toBe(true);
+    // 토지 카드는 주택 판정을 따른다 — 종전에는 토지 취득일(2015, 2017.8.3 전)로 거주요건을 판정해 토지만 비과세였다(136,356,000).
+    // 주택이 거주요건 미달이면 딸린 토지도 과세(설계 `later-land-residence-requirement.plan.md` R15·R16). 카드 순서를 바꿔도 같은 총액이고,
+    // 토지·건물 카드의 양도차익·장특은 같은 겸용의 단건 `housingPart`와 원 단위로 같다(장특 4,821,428 · 주택분 소득 86,250,000).
+    expect(card("mu-house-land").isExempt).toBe(false);
     // 종전: 컴패니언이 주 자산(토지 · 판정 없음)의 「취득 당시 비조정」을 복사받아 둘 다 비과세(126,927,428)였다.
     // 지금: 컴패니언 겸용주택 자기 소재지(강남)·자기 취득일(2021-09-01 지정 중)로 판정 → 거주 0이라 건물 카드 과세 — 같은 사실의 단건 겸용주택(housingPart.isExempt false)과 같다.
     // 계획서 `docs/00-pm/regulated-companion-house-address.plan.md` §9.
     expect(card("mu-house-bld").isExempt).toBe(false);
-    expect(a.totalTax).toBe(136_356_000);
+    expect(a.totalTax).toBe(152_463_143);
   }, 60_000);
 });

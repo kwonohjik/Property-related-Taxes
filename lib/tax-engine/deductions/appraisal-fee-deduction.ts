@@ -15,8 +15,11 @@ import type {
   AppraisalFeeInput,
   AppraisalFeeResult,
   AppraisalFeeBreakdownItem,
+  GiftTaxInput,
 } from "../types/inheritance-gift.types";
 import { INH, GIFT, TAX_CREDIT } from "../legal-codes";
+import { APPRAISAL_FEE_ERA_DATES, APPRAISAL_FEE_PRE_2006_COMBINED_LIMIT } from "../legal-codes/inheritance-gift";
+import { resolveValuationMethod } from "../property-valuation";
 import { TAX_BASE_MIN_500K_FROM } from "../gift-tax-helpers";
 
 /**
@@ -82,6 +85,48 @@ export const APPRAISAL_FEE_LIMITS = {
   UNLISTED_PER_UNIT: 10_000_000,
   TANGIBLE: 5_000_000,
 } as const;
+
+/**
+ * 증여 — 2006.2.9. 전 평가 신청분(2호)·2014.2.21. 전 감정분(3호)의 옛 규정을 수수료 입력에 먼저 반영한다.
+ *
+ * 스트림별 계산(`calcAppraisalFeeDeduction`)이 아니라 엔진 진입에서 한 번 자른다 — 일반·합산배제·특례 스트림이 1호·2호를
+ * 나눠 맡으면 스트림별 한도로는 합산 1천만원을 넘는다. 1호가 차지하는 몫은 감정가액으로 신고한 재산이 있을 때만이다(§20의3②).
+ * 반환 입력에는 두 날짜가 없다(다시 조정하지 않는다). 적용할 것이 없으면 null — 날짜가 없으면 현행 규칙이다(필수 입력은 ⑧·⑫).
+ */
+export function giftAppraisalFeeEraAdjust(input: GiftTaxInput): { input: GiftTaxInput; notices: string[] } | null {
+  const fee = input.appraisalFee;
+  if (!fee || isBeforeAppraisalFeeDeductionEra(input.giftDate)) return null;
+  const { unlistedStockAppraisalApplicationDate: applied, tangibleAppraisalDate: appraised, ...rest } = fee;
+  const oldUnlisted =
+    !!applied && applied < APPRAISAL_FEE_ERA_DATES.UNLISTED_PER_UNIT_LIMIT_FROM && (fee.unlistedStockAppraisalFee ?? 0) > 0;
+  const oldTangible =
+    !!appraised && appraised < APPRAISAL_FEE_ERA_DATES.TANGIBLE_FROM && (fee.tangibleAppraisalFee ?? 0) > 0;
+  if (!oldUnlisted && !oldTangible) return null;
+
+  const adjusted: AppraisalFeeInput = { ...rest };
+  const notices: string[] = [];
+  if (oldUnlisted) {
+    const hasAppraisal = input.giftItems.some((i) => (i.valuationMethod ?? resolveValuationMethod(i)) === "appraisal");
+    const share1 = hasAppraisal ? Math.min(fee.realEstateAppraisalFee ?? 0, APPRAISAL_FEE_LIMITS.REAL_ESTATE) : 0;
+    adjusted.unlistedStockAppraisalFee = Math.min(
+      fee.unlistedStockAppraisalFee ?? 0,
+      APPRAISAL_FEE_PRE_2006_COMBINED_LIMIT - share1,
+    );
+    notices.push(
+      `2006.2.9. 전에 평가를 신청한 분은 1호·2호 감정평가수수료를 합해 1천만원(1호는 500만원)까지 공제합니다. ` +
+        `2호는 평가심의위원회가 제시한 평가가액으로 신고·납부한 경우에만 공제하는데, 이 요건은 입력을 받지 않아 판정하지 않았으므로 ` +
+        `확인 필요 (${INH.APPRAISAL_FEE_UNLISTED_ADDENDA_19333}).`,
+    );
+  }
+  if (oldTangible) {
+    adjusted.tangibleAppraisalFee = undefined;
+    notices.push(
+      `2014.2.21. 전에 감정평가를 한 유형재산(3호) 수수료는 공제 규정이 없어 공제하지 않았습니다 ` +
+        `(${INH.APPRAISAL_FEE_TANGIBLE_ADDENDA_25195}).`,
+    );
+  }
+  return { input: { ...input, appraisalFee: adjusted }, notices };
+}
 
 /**
  * 증여 2-스트림(일반 + 합산배제)에서 2·3호 수수료를 한 번만 공제하기 위한 배분.

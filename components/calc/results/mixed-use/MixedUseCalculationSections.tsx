@@ -32,10 +32,10 @@ import { MixedUseNblSection } from "@/components/calc/results/mixed-use/MixedUse
 import { MixedUseTotalTaxSection } from "@/components/calc/results/mixed-use/MixedUseTotalTaxSection";
 import { MixedUseHousingStdSplit } from "@/components/calc/results/mixed-use/MixedUseHousingStdSplit";
 import { MixedUseOneHouseExemptRow } from "@/components/calc/results/mixed-use/MixedUseOneHouseExemptRow";
-import { MixedUseHighValueRows } from "@/components/calc/results/mixed-use/MixedUseHighValueRows";
 import { usageChangeLthdDisplay } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
 import { MixedUseLimitExcessRow, MixedUseUnitCarveRow } from "@/components/calc/results/mixed-use/MixedUseUnitCarveRow";
 import { MixedUseExtensionCommercialRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
+import { MixedUseHousingTaxableRow } from "@/components/calc/results/mixed-use/MixedUseHousingTaxableRow";
 import { acqApportionFormula } from "@/components/calc/results/mixed-use/MixedUseAcqApportionFormula";
 import {
   MixedUseApportionSection,
@@ -400,7 +400,13 @@ export function MixedUseCalculationSections({
           }
         />
         <DivRow />
-        <MixedUseHighValueRows breakdown={breakdown} bgHousingOn={bgHousingOn} />
+        {/*
+          OH-61 — 이 행은 엔진이 **실제로 쓴** 규칙·분모를 읽는다(재도출 금지):
+            · 비과세 미적용(`non_one_house_full_taxation`) — 안분 없이 전액이 과세대상이다.
+            · 12억 초과 안분 — 분모는 엔진 echo `highValueBase`(공유지분이면 물건 전체 주택분, 영 §156①).
+            · L-10 — 판정 분모가 다르면 엔진 echo `highValueJudgmentBase`(건물 전체, 영 §156②)를 따로 그린다.
+        */}
+        <MixedUseHousingTaxableRow breakdown={breakdown} bgHousingOn={bgHousingOn} />
         {!bgHousingOn ? null : (() => {
           /**
            * §95② 본문 괄호 — §104⑦ 각 호(다주택 중과) 해당 주택은 장기보유특별공제 배제.
@@ -591,16 +597,20 @@ export function MixedUseCalculationSections({
         {!bgCommercialOn ? (
           bg && <MixedBgNotTransferred side="commercial" />
         ) : c.deemedHouseBy154_3Main && c.limitExcessTaxableLandGain !== undefined ? (
-          <MixedUseLimitExcessRow c={c} laterLandExcluded={h.laterLandExemptExcluded} site={nb?.commercialSite} />
+          <MixedUseLimitExcessRow c={c} laterLandExcluded={h.laterLandExemptExcluded} laterLandCause={h.laterLandExclusionCause} site={nb?.commercialSite} />
         ) : c.deemedHouseBy154_3Main && h.laterLandExemptExcluded ? (
-          // #2141 — 주택으로 본 상가 부분도 나중에 취득한 토지분은 보유요건 미달로 과세(건물분은 비과세). 장특은 보유 미달로 0.
+          // #2141 — 주택으로 본 상가 부분도 나중에 취득한 토지분은 보유·거주요건 미달로 과세(건물분은 비과세). 장특은 보유요건 미달이면 0, 거주요건 미달이면 상가 토지 공제액.
           <Row
             label="주택으로 봄 → 건물분 비과세 · 나중에 취득한 토지분 과세"
             value={fmt(c.incomeAmount)}
             highlight
-            formula={`주택 연면적이 주택 외 연면적보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문). 토지는 주택보다 나중에 취득해 보유요건(같은 영 §154①)에 못 미치므로 상가 토지분 양도차익 ${fmtPlain(c.landTransferGain)}${
+            formula={`주택 연면적이 주택 외 연면적보다 커 건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문). 토지는 ${
+              h.laterLandExclusionCause === "residence" ? "주택보다 나중에 조정대상지역에서 취득해 거주요건" : "주택보다 나중에 취득해 보유요건"
+            }(같은 영 §154①)에 못 미치므로 상가 토지분 양도차익 ${fmtPlain(c.landTransferGain)}${
               nb ? "(배율 초과분은 ④ 비사업용토지로 이전)" : ""
-            }을 과세합니다 — 세율은 상가 토지 그대로`}
+            }을 과세합니다${
+              c.longTermDeductionAmount > 0 ? ` · 장기보유특별공제 ${fmtPlain(c.longTermDeductionAmount)} 차감` : ""
+            } — 세율은 상가 토지 그대로`}
           />
         ) : c.deemedHouseBy154_3Main && c.extensionLandGain !== undefined ? (
           <MixedUseExtensionCommercialRow c={c} ext={h.extensionLandPart} commercialNbGain={nb?.commercialLandTransferredGain} />

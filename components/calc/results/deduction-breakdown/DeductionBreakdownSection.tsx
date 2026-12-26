@@ -26,6 +26,9 @@ import { FamilyBusinessDetailCard } from "./FamilyBusinessDetailCard";
 import { FarmingDeductionDetailCard } from "./FarmingDeductionDetailCard";
 import { DeductionLimitDetailCard } from "./DeductionLimitDetailCard";
 import { PersonalDeductionDetailCard } from "./PersonalDeductionDetailCard";
+import { truncatesS20Fraction } from "@/lib/tax-engine/deductions/personal-deduction-calc";
+import { fetusPre2023Notice } from "@/lib/calc/inheritance-required-inputs";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import {
   isSection22MajorShareholderExcluded,
 } from "@/lib/calc/financial-deduction-resolver";
@@ -53,6 +56,19 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
   // 비거주자 — 엔진은 §18 기초공제 외 거주자 전용 공제를 0으로 만들지만 detail은 계산값 그대로 echo한다.
   //   detail을 그리면 「인적공제 0」 아래 공제된 것 같은 산식이 나온다 (RO2612 view-inheritance-14).
   const isNonResident = result.decedentType === "non_resident";
+
+  // 2023.1.1. 전 상속의 태아 공제는 확인 필요 — 일괄공제를 고른 때도 보이게 접힘 영역 밖에 둔다
+  const fetusNotice =
+    !isNonResident && dd.personalDeductionDetail?.minorPerHeir.some((r) => r.isFetus)
+      ? fetusPre2023Notice(deathDate)
+      : null;
+
+  // 2016년 상속의 연수 끝수 버림도 확인 필요 — 버림 때문에 일괄공제가 선택될 수 있어 접힘 영역 밖에 둔다
+  const s20FractionNotice =
+    !isNonResident &&
+    truncatesS20Fraction(deathDate) &&
+    ((dd.personalDeductionDetail?.minorPerHeir.length ?? 0) > 0 ||
+      (dd.personalDeductionDetail?.disabledPerHeir.length ?? 0) > 0);
 
   // 가업·영농·동거주택 detail은 입력이 없어도 엔진이 늘 채운다 — 입력·미적용 사유가 있을 때만 카드를 그린다
   //   (RO2612 view-inheritance-13). 가업: legacy 0원 경로만 breakdown이 비어 있다 / 영농: evaluated /
@@ -254,6 +270,25 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
           )}
         </div>
       </div>
+
+      {fetusNotice && (
+        <div className="px-4 py-2" data-testid="result-fetus-pre2023-notice">
+          <ToneCard tone="amber">
+            <p className="text-xs">{fetusNotice}</p>
+          </ToneCard>
+        </div>
+      )}
+
+      {s20FractionNotice && (
+        <div className="px-4 py-2" data-testid="result-s20-fraction-2016-notice">
+          <ToneCard tone="amber">
+            <p className="text-xs">
+              2016년 상속의 연수 끝수는 법문(괄호)에 따라 버렸습니다. 국세청 회신(서면-2016-상속증여-3828)은 1년으로
+              올려 답해 확인 필요
+            </p>
+          </ToneCard>
+        </div>
+      )}
 
       {/* §24 종합한도 발동 시 안내 (detail 없는 legacy 케이스 — breakdown 파싱) */}
       {!dd.deductionLimitDetail && (

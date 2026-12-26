@@ -49,6 +49,7 @@ import {
   calculateHoldingPeriod,
 } from "@/lib/tax-engine/tax-utils";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
+import { toEngineLandSameHousehold } from "@/lib/api/transfer-tax-schema-land-household";
 import { toEngineCarryoverTaxation } from "@/lib/api/carryover-engine-input";
 import { toEngineSec163_9Inputs } from "./route-inherited-acquisition";
 import { buildNblEngineInput } from "@/lib/calc/non-business-land-request";
@@ -242,6 +243,9 @@ export function buildCompanionEngineInputs(
     landDonorAcquisitionDate: toOptionalDate(c.landDonorAcquisitionDate),
     // ⑭ 역방향 — 토지를 건물보다 나중에 취득한 주택의 토지 보유기간 중 거주 개월(구간 입력). 게이트·상한은 엔진 진입 leaf(`transfer-land-holding-residence.ts`)가 막는다.
     landHoldingResidenceMonths: c.landHoldingResidenceMonths,
+    // ⑭ 토지 취득일 기준 조정대상지역 여부 — 그 자산의 소재지 사실이라 주 자산 값으로 대신하지 않는다
+    landWasRegulatedAtAcquisition: c.landWasRegulatedAtAcquisition,
+    landSameHousehold: toEngineLandSameHousehold(c.landSameHousehold), // 그 토지의 사실 — 주 자산 값으로 대신하지 않는다
     selfOwns: c.selfOwns,
     buildingOwnerSameHousehold: c.buildingOwnerSameHousehold,
     landOnlyBuildingSoldTogether: c.landOnlyBuildingSoldTogether, // SR1225-140
@@ -401,6 +405,11 @@ export function buildCompanionEngineInputs(
     // ⑭ 축 B 입주권 카드 — §89①4호 판정 사실(위 타입 주석). 입주권이 아니면 싣지 않는다.
     ...(c.redevelopment?.subject === "right" && ctx.primaryEngineInput.oneRightHouseholdFacts
       ? ctx.primaryEngineInput.oneRightHouseholdFacts
+      : {}),
+    // ⑭ 겸용 컴패니언 자기 법정동코드(SR1225-136) — 서브엔진·파트 카드가 단건 겸용처럼 당초 주택분(취득일)·바꾼 부분(용도변경일)을 날짜마다 판정한다.
+    //   다른 종류에는 싣지 않는다(불리언 두 값만 — `regulated-companion-house-address.plan.md` §9). 축 B 지분은 바로 아래 `shareHouseFacts`(주 자산 코드)가 이긴다.
+    ...(c.assetKind === "mixed_use_house" && c.regionCode
+      ? { regionCode: c.regionCode, regionInDesignatedDistrict: c.regionInDesignatedDistrict }
       : {}),
     // ⑭ 축 B 주택 지분 — 위 타입 주석. 토지·입주권 지분에는 싣지 않는다.
     ...(isShareHouse

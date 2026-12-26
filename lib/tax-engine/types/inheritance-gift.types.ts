@@ -486,6 +486,10 @@ export interface AppraisalFeeInput {
   unlistedAgencyCount?: number;
   /** §20의3①3호 — 서화·골동품 등 유형재산 감정수수료 (500만 한도) */
   tangibleAppraisalFee?: number;
+  /** 2호 평가심의위원회 평가 신청일(YYYY-MM-DD) — 2004.1.1.~2006.2.8. 증여만 받는다(옛 합산 한도 판정) */
+  unlistedStockAppraisalApplicationDate?: string;
+  /** 3호 감정평가를 한 날(YYYY-MM-DD) — 2004.1.1.~2014.2.20. 증여만 받는다(3호 신설 전 판정) */
+  tangibleAppraisalDate?: string;
 }
 
 /** 감정평가수수료 호별 한도 적용 내역 (결과 ▼펼침용) */

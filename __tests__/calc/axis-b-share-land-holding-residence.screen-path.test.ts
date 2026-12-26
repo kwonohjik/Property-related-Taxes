@@ -65,7 +65,9 @@ describe("축 B 지분 카드 — ④ 구간 입력 겹침", () => {
     expect(second(r).splitDetail!.building.longTermRate).toBeCloseTo(0.6, 10); // 건물은 그대로 — 보유 14년 40% + 거주 5년 20%
     expect(second(r).longTermHoldingDeduction).toBe(first(r).longTermHoldingDeduction);
     expect(capNotes(r)).toHaveLength(0);
-    expect(r.json.data.aggregated.totalTax).toBe(95_733_000);
+    // 강남 토지(2020-03-01)의 보유 중 거주가 0이라 토지분은 거주요건 미달로 과세(later-land-residence-requirement.plan.md §2).
+    // 지분마다 토지 차익 125,000,000이 12억 초과 안분(40%) 없이 전부 과세 → 과세표준 281,500,000 → 407,500,000(종전 총세액 95,733,000).
+    expect(r.json.data.aggregated.totalTax).toBe(150_766_000);
   });
 
   it("늦게 취득한 지분(건물 2012-03-01 · 토지 2021-03-01): 거주 합계는 그 지분 보유 중(종전 규칙) · 겹침은 그 지분의 토지 취득일부터", async () => {

@@ -6,6 +6,7 @@
 import { appurtenantLandLthdNoticeText } from "./appurtenant-land-lthd-rate";
 import { mixedUseGiftTable2Notices } from "./one-house/gift-table2-notice";
 import { resolveMixedLandHoldingResidence } from "./transfer-land-holding-residence";
+import type { LaterLandExclusionCause } from "./later-land-residence";
 import { landHoldingResidenceCapNotice } from "./transfer-land-holding-residence-notice";
 import type { Rental97Result } from "./transfer-reductions/types";
 import type { UnsoldHybridResult } from "./transfer-reductions/unsold-hybrid";
@@ -39,7 +40,7 @@ export function assembleMixedHousingPart(args: {
   isOneHouseExempt: boolean;
   isUnregistered: boolean;
   surchargeLthdExcluded: boolean;
-  laterLandExemptExcluded: boolean;
+  laterLandExclusionCause: LaterLandExclusionCause | null;
   extensionLand: BuildArgs[15];
   /** SR1225-136 — 바꾼 부분을 비과세에서 뗀다(`judgeMixedUseOneHouseExemption`의 `usageChangeCarve`) */
   usageChangeCarve: BuildArgs[16];
@@ -49,7 +50,8 @@ export function assembleMixedHousingPart(args: {
   isRentalResidence: boolean;
   warnings: string[];
 }): { housingPart: MixedUseHousingPart; rental97Detail?: Rental97Result; unsold982Detail?: UnsoldHybridResult; lthdSpecialNotices: string[] } {
-  const { asset, transferDate, housingGainSplit, isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExemptExcluded, warnings } = args;
+  const { asset, transferDate, housingGainSplit, isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExclusionCause, warnings } = args;
+  const laterLandExemptExcluded = laterLandExclusionCause !== null;
 
   // ─── 🔴 2026-08-10 — 용도변경일 기반 LTHD **시간 비례 분할을 폐지**했다 ───
   //
@@ -117,7 +119,8 @@ export function assembleMixedHousingPart(args: {
     ...(rental97.housingPart !== original ? [rental97.detail?.effectCategory === "long_term_holding_additional" ? TRANSFER_REDUCTION_ARTICLE.RENTAL_97_4 : TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3] : []),
     ...(unsold982.housingPart !== rental97.housingPart ? [TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2] : []),
   ];
-  const housingPart = specialArticles.length === 0 ? general : original === general ? unsold982.housingPart : withUsageChangePartBack(unsold982.housingPart, general);
+  const assembled = specialArticles.length === 0 ? general : original === general ? unsold982.housingPart : withUsageChangePartBack(unsold982.housingPart, general);
+  const housingPart = laterLandExclusionCause ? { ...assembled, laterLandExclusionCause } : assembled;
   // 고지 — 특례가 당초 주택분을 다시 썼을 때, 또는 당초 주택분 과세분이 없어(12억 이하 비과세) 고른 특례가 바꾼 부분에만 닿았을 때.
   //   바꾼 부분이 다주택 중과로 장특 배제여도 고른 특례가 그 부분에 붙지 않았다는 사실은 알린다(D2-R5 — 문구만 «배제»로).
   const noticeArticles =
@@ -141,7 +144,7 @@ export function assembleMixedHousingPart(args: {
   // 고가주택(일부 비과세) + 배율 초과 — 어떤 산식으로 안분했는지 결과에 남긴다(단일 주택 `highValueExcessFormulaNotice`와 같은 문구).
   //   G-3(나중 취득 토지)이 겹치면 회신 방식을 쓰지 않았다고 밝힌다. 12억 이하·비과세 아님은 이 산식이 닿지 않아 고지가 없다.
   if (housingPart.nonBusinessTransferredGain !== 0 && isOneHouseExempt && !housingPart.isExempt) {
-    warnings.push(highValueExcessRulingNoticeText(transferDate, laterLandExemptExcluded));
+    warnings.push(highValueExcessRulingNoticeText(transferDate, laterLandExclusionCause ?? false));
   }
   // SR1225-136 — 12억원 판정 가액 · 안분 범위(추가 결정 5) · §95⑤ 혼합 공제율 미적용(Q-54 (4)) 확인 필요
   //   함께 양도 카드도 같은 배열(`lthdSpecialNotices`)로 받는다.

@@ -98,6 +98,8 @@ export const MIXED_LATER_LAND_RATE_NOTICE =
  * SR1225-136(사용자 결정 14) — 비과세에서 뗀 바꾼 부분에만 중과가 걸리면(당초 주택분은 1세대1주택 의제로 영 §167의10①15호 등에서 빠졌다) 바꾼 부분을
  * 따로 세율 파트(`housing_usage_change`)로 두고, 당초 주택분 파트는 바꾼 부분 소득(장특까지 뺀 echo — 토지 · 건물 각각)을 뺀 값으로 가른다.
  * 바꾼 부분의 세율 보유연수는 주택분 토지 연수(토지 · 건물 중 늦은 취득일)다. 가산율이 주택분과 같으면 가르지 않는다.
+ * 주택분이 토지 · 건물로 갈리면(위 SR1225-23) 바꾼 부분도 토지(`housing_usage_change_land` — 토지 연수) · 건물(`housing_usage_change_building` — 건물 연수)로
+ * 가른다 — 나중에 취득한 토지의 단기세율을 바꾼 부분 건물에 옮기지 않는다(함께 양도의 바꾼 부분 카드 두 장과 같은 결론).
  */
 function housingRateParts(args: Parameters<typeof buildMixedRateParts>[0]): MixedUseRatePart[] {
   const { housingPart, surchargeAddon, localSurchargeAddon, surchargeClause, surchargeRelief } = args;
@@ -121,7 +123,14 @@ function housingRateParts(args: Parameters<typeof buildMixedRateParts>[0]): Mixe
   if (!p || args.isUnregistered) return withChanged([whole]);
   const land: MixedUseRatePart = { kind: "housing_land", income: p.land.taxableGain - p.land.longTermDeduction - changedLand, holdingYears: landYears, ...surcharge };
   const building: MixedUseRatePart = { kind: "housing_building", income: p.building.taxableGain - p.building.longTermDeduction - changedBuilding, holdingYears: buildingYears, ...surcharge };
-  return withChanged(land.income + building.income === whole.income && shouldSplitHousingRateParts(land, building, args.brackets) ? [land, building] : [whole]);
+  if (land.income + building.income !== whole.income || !shouldSplitHousingRateParts(land, building)) return withChanged([whole]);
+  if (!changed) return [land, building];
+  return [
+    land,
+    building,
+    { ...changed, kind: "housing_usage_change_land", income: changedLand, holdingYears: landYears },
+    { ...changed, kind: "housing_usage_change_building", income: changedBuilding, holdingYears: buildingYears },
+  ];
 }
 
 /** 파트별 세율 판정 연수 — 장특 보유연수를 받아 §104② 기산으로 바꾼다. `landInherited`는 토지가 상속개시일에 취득한 파트인가 */

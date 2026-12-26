@@ -94,10 +94,15 @@ export function buildMixedUseCompanionItems(
     decedentAcquisitionDate:
       companionEngine.acquisitionCause === "inheritance" ? companionEngine.decedentAcquisitionDate : undefined,
     nonHeirBequest: companionEngine.acquisitionCause === "inheritance" ? companionEngine.nonHeirBequest : undefined,
+    // ── 물건 단위(지역) — **이 item의 값**. 주 자산 item은 `engineInput`, 컴패니언은 ④가 그 소재지·취득일로 판정한 값(없으면 주 자산 값)이다. ──
+    //   종전엔 첫 자산의 법정동코드·「취득 당시 조정」을 받아 둘째 겸용이 첫 자산 소재지로 거주요건을 판정했다.
+    //   법정동코드는 컴패니언 자기 코드다(⑭ `bundled-split-helpers.ts` — 겸용만). 없으면 불리언이 취득일 판정이라 상가를 주택으로 바꾼 부분의
+    //   용도변경일 거주요건을 보지 못한다(SR1225-136 — anchor `transfer.route.sr1225-136-mixed-usage-change-companion-region`).
+    wasRegulatedAtAcquisition: companionEngine.wasRegulatedAtAcquisition,
+    regionCode: companionEngine.regionCode,
+    regionInDesignatedDistrict: companionEngine.regionInDesignatedDistrict,
+    landWasRegulatedAtAcquisition: companionEngine.landWasRegulatedAtAcquisition,
     // ── 폼-전역(세대 단위) — primary와 같은 값을 상속한다 ──
-    wasRegulatedAtAcquisition: ctx.primaryEngineInput.wasRegulatedAtAcquisition,
-    regionCode: g.regionCode,
-    regionInDesignatedDistrict: g.regionInDesignatedDistrict,
     oneHouseExemptionProviso: g.oneHouseExemptionProviso,
     temporaryTwoHouse: g.temporaryTwoHouse,
     rightThreeYearException: g.rightThreeYearException, // SR1225-04
@@ -138,7 +143,7 @@ export function buildMixedUseCompanionItems(
       : undefined,
     rentalResidenceInput: asset.rentalResidence?.input,
     isOneHousehold: companionEngine.isOneHousehold ?? false,
-    isRegulatedArea: ctx.primaryEngineInput.isRegulatedArea,
+    isRegulatedArea: companionEngine.isRegulatedArea ?? ctx.primaryEngineInput.isRegulatedArea,
     isSelfCultivatedExpropriatedLand: g.isSelfCultivatedExpropriatedLand,
     priorReductionUsage: [],
     annualBasicDeductionUsed: undefined, // 집계 엔진이 묶음 전체에서 한 번 뺀다

@@ -25,6 +25,14 @@ import {
 import { houseExtensionLandHeldTooShort } from "./house-extension-land";
 import { meetsOneHouseHoldingResidence, resolveDeemedOneHouseBy155 } from "./transfer-tax-exemption";
 import { resolveExemptionHoldingStartDate } from "./transfer-tax-exemption-holding";
+import { resolveResidenceJudgmentDate } from "./transfer-tax-exemption-holding";
+import {
+  LATER_LAND_DIRECT_MONTHS_NOTICE,
+  LATER_LAND_RESIDENCE_ANALOGY_NOTICE,
+  houseWaivesLandResidence,
+  laterLandResidenceStatus,
+  type LaterLandExclusionCause,
+} from "./later-land-residence";
 import { resolveWasRegulatedAtAcquisition } from "./transfer-tax-exemption-holding";
 import { resolveMixedHouseCountExclusionDate } from "./one-house/gift-household-basis";
 import {
@@ -71,7 +79,7 @@ import { isOldSurchargeClauseEra } from "./data/surcharge-old-clauses-era";
 import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { resolveMixedUseSurchargeDeemed, type MixedUseSurchargeDeemed } from "./transfer-tax-mixed-use-surcharge-deemed";
 import { changedPartMeetsOneHouse, mixedConversionReqInput, mixedConversionTemporaryTwoHouse } from "./transfer-tax-mixed-use-usage-change";
-import { mixedUsageChangeNotices, resolveMixedUsageChange } from "./transfer-tax-mixed-use-usage-change";
+import { mixedUsageChangeNotices, mixedUsageChangeRegionUnknownNotice, resolveMixedUsageChange } from "./transfer-tax-mixed-use-usage-change";
 import type {
   New994Result,
   Unsold989Result,
@@ -121,8 +129,10 @@ export function judgeMixedUseOneHouseExemption(
   article89ExceptionApplied: { label: string; legalBasis: string[] } | undefined;
   /** 0061 합가 상대 쪽 임대 적용 고지 — 판정 뒤 실제 근거로 고른 문형(D-72). 비과세(`isOneHouseExempt`)일 때만(단건과 같다). */
   mergeRentalNotice: string | undefined;
-  /** 주택보다 나중에 취득한 부수토지가 보유요건(영 §154①) 미만 — 그 토지분은 비과세에서 뺀다(분리취득 G-3과 같은 술어). */
-  laterLandExemptExcluded: boolean;
+  /** 주택보다 나중에 취득한 부수토지가 보유·거주요건(영 §154①)에 못 미친 원인 — 그 토지분은 비과세에서 뺀다(분리취득 G-3과 같은 규칙). `null` = 제외 없음. */
+  laterLandExclusionCause: LaterLandExclusionCause | null;
+  /** 위 판정의 고지 — `warnings`에도 같은 문장이 있다. 함께 양도 파트 카드가 결과 경고로 옮기도록 오케스트레이터가 `lthdSpecialNotices`에 싣는다. */
+  laterLandNotices: string[];
   /**
    * 주택 부분 증축(`asset.houseExtension`)으로 늘어난 주택부수토지가 증축일(토지가 더 늦으면 토지 취득일)부터 보유요건 미만이고 수용 단서가 덮지 않는다 —
    * 면적은 배율·본문 여부가 정해진 뒤 오케스트레이터가 잰다(`mixedUseExtensionAddedLandArea`). G-3이 토지 전체를 이미 뺐으면 false.
@@ -653,6 +663,13 @@ export function judgeMixedUseOneHouseExemption(
           change: usageChange, transferDate, residentialFloorArea: asset.residentialFloorArea, carved: usageChangeCarve !== undefined, changedPartUnmet, isOneHouseExempt,
         })
       : [];
+  const regionUnknown = usageChange && isOneHouseholdForHouseCount // SR1225-136 — 코드 없는 소재지의 용도변경일 지역 판정
+    ? mixedUsageChangeRegionUnknownNotice({
+        exemptionReqInput, change: usageChange, rule: oneHouseSpecialRules.one_house_exemption, isOneHouseExempt,
+        exemptionEligible: houseCountOk && !isUnregistered && !clause2Excluded,
+      })
+    : undefined;
+  if (regionUnknown) usageChangeNotices.push(regionUnknown);
   warnings.push(...usageChangeNotices);
 
   /**
@@ -687,22 +704,45 @@ export function judgeMixedUseOneHouseExemption(
    * 1세대1주택 비과세 대상이 아니다. 같은 항 단서 2호 가목(수용)이 덮는 토지(사업인정 고시일 전 취득 — 5A)는 그대로 비과세다.
    * 종전 겸용 엔진은 보유요건을 건물 취득일 하나로만 판정해 나중 토지도 통째로 비과세했다.
    */
-  const laterLandExemptExcluded =
+  const laterLandHoldingUnmet =
     isOneHouseExempt &&
     isLaterAcquiredLandHeldTooShort(asset.landAcquisitionDate, asset.buildingAcquisitionDate, transferDate) &&
     !landCoveredByExpropriationProviso(asset.landAcquisitionDate, expropriationProvisoLandCutoff(exemptionReqInput));
-  if (laterLandExemptExcluded) {
-    warnings.push(
-      "주택보다 나중에 취득한 부수토지는 그 토지를 취득한 날부터 보유기간을 계산해 보유요건(「소득세법 시행령」 제154조 제1항) " +
-        "미만이므로 그 토지분은 1세대1주택 비과세에서 제외했습니다.",
-    );
-  }
+  // 거주요건 — 조정대상지역에서 나중에 산 토지는 그 토지 보유기간 중 2년 거주(`later-land-residence.ts`). 부담부증여는 G-3과 같이 대상 밖.
+  const laterLandResidence =
+    isOneHouseExempt && !asset.burdenedGift
+      ? laterLandResidenceStatus({
+          landAcquisitionDate: asset.landAcquisitionDate,
+          houseAcquisitionDate: asset.buildingAcquisitionDate,
+          houseJudgmentDate: resolveResidenceJudgmentDate(exemptionReqInput),
+          transferDate,
+          regionCode: asset.regionCode,
+          regionInDesignatedDistrict: asset.regionInDesignatedDistrict,
+          landWasRegulatedAtAcquisition: asset.landWasRegulatedAtAcquisition,
+          residencePeriodMonths: asset.residencePeriodYears * 12,
+          landHoldingResidenceMonths: asset.landHoldingResidencePeriodYears === undefined ? undefined : asset.landHoldingResidencePeriodYears * 12,
+          waived: houseWaivesLandResidence(exemptionReqInput, asset.landAcquisitionDate),
+        })
+      : "not_applicable";
+  const laterLandExclusionCause = laterLandHoldingUnmet ? "holding" : laterLandResidence === "unmet" ? "residence" : null;
+  const laterLandNotices =
+    laterLandExclusionCause === "holding"
+      ? [
+          "주택보다 나중에 취득한 부수토지는 그 토지를 취득한 날부터 보유기간을 계산해 보유요건(「소득세법 시행령」 제154조 제1항) " +
+            "미만이므로 그 토지분은 1세대1주택 비과세에서 제외했습니다.",
+        ]
+      : laterLandExclusionCause === "residence"
+        ? [LATER_LAND_RESIDENCE_ANALOGY_NOTICE]
+        : laterLandResidence === "met_by_direct_months"
+          ? [LATER_LAND_DIRECT_MONTHS_NOTICE]
+          : [];
+  warnings.push(...laterLandNotices);
 
   // 증축 증가분(2단계) — 1단계 단독주택(`resolveHouseExtensionLandExclusion`)과 같은 기산·같은 단서.
   const ext = asset.houseExtension;
   const extStart = ext && (ext.extensionDate.getTime() >= asset.landAcquisitionDate.getTime() ? ext.extensionDate : asset.landAcquisitionDate);
   const extensionLandHeldTooShort =
-    !!extStart && isOneHouseExempt && !laterLandExemptExcluded && houseExtensionLandHeldTooShort(extStart, transferDate) &&
+    !!extStart && isOneHouseExempt && !laterLandExclusionCause && houseExtensionLandHeldTooShort(extStart, transferDate) &&
     !landCoveredByExpropriationProviso(extStart, expropriationProvisoLandCutoff(exemptionReqInput));
 
   return {
@@ -717,7 +757,8 @@ export function judgeMixedUseOneHouseExemption(
       rentalResidence?.mergeCarved && isOneHouseExempt && asset.rentalResidenceInput
         ? mergeRentalCarveoutNotice(asset.rentalResidenceInput, deemedAppliedIds(exemptionDeemed155))
         : undefined,
-    laterLandExemptExcluded,
+    laterLandExclusionCause,
+    laterLandNotices,
     extensionLandHeldTooShort,
     usageChangeCarve,
     usageChangeNotices,

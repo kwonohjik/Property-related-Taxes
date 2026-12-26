@@ -81,6 +81,36 @@ export function changedPartMeetsOneHouse(
   );
 }
 
+/**
+ * SR1225-136 — 법정동 코드 없이 주소 문자열만 있는 겸용은 용도변경일의 조정대상지역을 판정하지 못해(`resolveWasRegulatedAtAcquisition` 불리언 대체)
+ * 바꾼 부분의 거주요건을 취득일 기준 답으로 판정한다. 판정 · 세액은 그대로 두고, 그 답을 뒤집으면 결론(비과세 · 바꾼 부분 떼기)이 바뀔 때만 고지한다.
+ *   · 전부 상가 — 주택분 전체의 보유 · 거주 판정(`exemptionEligible` = 주택 수 · 미등기 · §89② 축을 통과)
+ *   · 일부 주택 — 비과세인 겸용의 바꾼 부분 판정(당초 주택분은 취득일 기준이라 그 답이 맞다). 떼지 않는 `housing_dominant`는 세액이 갈리지 않아 제외.
+ */
+export function mixedUsageChangeRegionUnknownNotice(p: {
+  exemptionReqInput: ExemptionReqInput;
+  change: MixedUsageChange;
+  rule: OneHouseSpecialRulesData["one_house_exemption"];
+  exemptionEligible: boolean;
+  isOneHouseExempt: boolean;
+}): string | undefined {
+  const { exemptionReqInput: input, change, rule } = p;
+  if (input.regionCode) return undefined;
+  const meets = (regulated: boolean) => {
+    const flipped = { ...input, wasRegulatedAtAcquisition: regulated };
+    return change.shape === "all_commercial" ? meetsOneHouseHoldingResidence(flipped, rule) : changedPartMeetsOneHouse(flipped, change, rule);
+  };
+  const applies =
+    change.shape === "all_commercial"
+      ? p.exemptionEligible
+      : change.shape === "partial" && change.changedArea > 0 && p.isOneHouseExempt;
+  if (!applies || meets(true) === meets(false)) return undefined;
+  return (
+    `소재지의 법정동 코드가 없어 상가를 주택으로 바꾼 날(${fmt(change.date)})의 조정대상지역 여부를 판정하지 못해, 바꾼 부분의 거주요건(「소득세법 시행령」 제154조 제1항)을 ` +
+    `「취득일 기준 조정대상지역」 답(${input.wasRegulatedAtAcquisition === true ? "해당" : "미해당"})으로 판정했습니다 — 주소 검색으로 소재지를 고르면 용도변경일 기준으로 다시 판정합니다 — 확인 필요`
+  );
+}
+
 const fmt = (d: Date) => `${d.getUTCFullYear()}.${d.getUTCMonth() + 1}.${d.getUTCDate()}.`;
 
 const CHANGED_PART_TABLE1 = "장기보유특별공제는 취득일부터 표1을 적용했습니다";

@@ -94,6 +94,13 @@ export interface SplitAcquisitionFormSlice {
    */
   landDonorAcquisitionDate: string;
   /**
+   * 주택보다 나중에 조정대상지역에서 증여받은 부수토지(분리취득 토지 · 부수토지 카드) — 증여자와 **증여일부터 양도일까지** 계속 같은 세대였는가.
+   * `""` = 미응답(⑧ 차단). 노출·전송·검증 술어는 `landHouseholdQuestion`(lib/calc/transfer-later-land-household.ts) 하나다.
+   */
+  landGiftSameHousehold: "" | "yes" | "no";
+  /** 같은 자리의 상속 — **상속개시 당시** 피상속인과 동일세대였는가. 증여 답과 섞이지 않게 따로 둔다(기준 시점이 다르다). */
+  landDecedentSameHousehold: "" | "yes" | "no";
+  /**
    * D2 증여(건물 증여 + 토지 매수) — 건물 증여자와 **증여일부터 양도일까지 계속 같은 세대**인가(서면-2025-법규재산-4289).
    * ON일 때만 아래 개월 수를 토지 파트 표2 거주기간 공제율에 더한다. 읽는 쪽은 저장값이 아니라
    * `landPartResidenceFacts`(lib/calc/transfer-split-land-residence-scope.ts) — 호스트가 닫힌 자산의 잔재는 「없음」.

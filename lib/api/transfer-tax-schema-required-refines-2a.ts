@@ -43,6 +43,7 @@ import {
 } from "@/lib/tax-engine/apart-nts-price";
 import { refineSplitCarryoverValues } from "./transfer-tax-schema-split-carryover";
 import { refineLandRebuild } from "./transfer-tax-schema-land-rebuild";
+import { refineLandSameHousehold } from "./transfer-tax-schema-land-household";
 import { refinePreDeemedAcquisitionSource } from "./transfer-tax-schema-pre-deemed-source";
 import { isAppurtenantLandPrimary } from "./transfer-tax-schema-household-refines";
 import { refineAppurtenantCardLandHolding } from "./transfer-tax-schema-household-refines";
@@ -683,6 +684,7 @@ export function refineRequiredInputs2a(d: Required2aLike, ctx: z.RefinementCtx) 
   refineHouseFirstDisclosureDate(d.houseFirstDisclosureDate, d.transferDate, ctx);
   refineApartNtsPrice(d.inheritedAcquisition as ApartNtsLike | undefined, !!d.inheritedHouseValuation, d.transferDate, ctx);
   refineSplitAcquisitionInputs(d, ctx);
+  refineLandSameHousehold(d, ctx);
   // 주 자산이 주택 부수토지면(역방향 G1) 토지 보유기간 중 거주 개월은 카드 규칙(짝 주택 = 함께 양도 주택)으로 받는다 — 분리취득 leaf에는 넘기지 않는다
   //   (분리 대상이 아니라 게이트가 stray로 막는다). 컴패니언 부수토지 카드와 같은 leaf(`refineAppurtenantCardLandHolding`).
   const appurtenantPrimary = isAppurtenantLandPrimary(d);

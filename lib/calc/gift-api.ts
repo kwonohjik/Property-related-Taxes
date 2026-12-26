@@ -13,11 +13,13 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { injectSuperficiesRemainingYears, injectIntangibleRemainingYears, injectSavingsAccrualIfAuto, injectReceivableValuationDate, injectCbValuationDate, injectTrustBenefitRemainingYears, injectPeriodicRemainingYears, injectCryptoUnitPriceIfTimeseries } from "@/lib/calc/estate-item-valuation";
-import { buildAppraisalFee } from "@/lib/calc/appraisal-fee-form";
+import { buildGiftAppraisalFee } from "@/lib/calc/appraisal-fee-form";
 import { deriveDonorRelation } from "@/components/calc/gift-tax-form-shared";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { resolveGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { lateFilingSplitBlockReason } from "@/lib/calc/inheritance-gift-filing-deadline";
 import type { InheritanceGiftPenaltyInput } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { buildFilingPenaltyInput } from "@/lib/calc/inheritance-gift-filing-penalty-input";
 import { giftReportedFilingInput } from "@/lib/calc/gift-reported-filing";
@@ -187,9 +189,15 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
      */
     ...buildFilingPenalty(form),
     // 감정평가수수료 공제 (§55①·시행령 §46의2 → §20의3 준용)
-    appraisalFee: buildAppraisalFee(form),
+    appraisalFee: buildGiftAppraisalFee(form),
     // 분납 (§70②) — 별지10호 (52). 엔진이 finalTax로 calcInstallmentSplit 후 cashDeferred echo
-    applyInstallmentSplit: form.splitPaymentEnabled,
+    // 기한 후 신고일이 분납기한 뒤면 분납 없음 — (52)를 비운다(분납 카드와 같은 술어)
+    applyInstallmentSplit:
+      form.splitPaymentEnabled &&
+      !lateFilingSplitBlockReason(
+        resolveGiftFilingDueDates(form.giftDate, form.statutoryDeadline)?.installment,
+        form.filingStatus === "late" ? form.lateFilingDate : undefined,
+      ),
     requestedSplitAmount: form.splitPaymentAmount
       ? parseAmount(form.splitPaymentAmount)
       : undefined,

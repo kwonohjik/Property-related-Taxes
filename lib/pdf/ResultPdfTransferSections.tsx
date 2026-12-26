@@ -72,7 +72,7 @@ import { buildRelatedPartyWarnings } from "@/lib/tax-engine/related-party-price-
 
 // ─── 세금 유형별 상세 섹션 ────────────────────────────────────────
 
-export function TransferSection({ r, selectedSectionIds, phdApartment, headRows, codeRows, filingNotes = [] }: { r: R; selectedSectionIds?: string[]; phdApartment?: boolean; headRows?: { label: string; value: string }[]; codeRows?: { label: string; value: string }[]; filingNotes?: string[] }) {
+export function TransferSection({ r, selectedSectionIds, phdApartment, headRows, codeRows, filingNotes = [], confirmLines = [] }: { r: R; selectedSectionIds?: string[]; phdApartment?: boolean; headRows?: { label: string; value: string }[]; codeRows?: { label: string; value: string }[]; filingNotes?: string[]; confirmLines?: readonly string[] }) {
   if (bool(r.isExempt)) return null;
   // calculation 대표 노드 — 선택 필터(POST) 적용 시 미포함이면 null (계산 내역, 검토 U1)
   if (selectedSectionIds !== undefined && !selectedSectionIds.includes("calculation")) return null;
@@ -165,7 +165,7 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
   });
   const relatedPartyEcho = r.relatedPartyPriceAdjustment as Parameters<typeof relatedPartyPriceViews>[0];
   const relatedPartyViews = relatedPartyPriceViews(relatedPartyEcho);
-  // PDF 는 warnings 를 싣지 않는다 — 화면 「확인이 필요한 사항」의 가격 조정 고지(증여세 확인·§101① 반대 방향)를 여기서 밝힌다.
+  // 화면 「확인이 필요한 사항」의 가격 조정 고지(증여세 확인·§101① 반대 방향). 문서의 「확인이 필요한 사항」(`confirmLines`)에 있으면 주석에서는 빠진다.
   // 「[양도측]/[취득측]」 확인 필요 고지는 위 미적용 줄(statusLine)이 같은 사유를 이미 담는다 — 조정을 적용한 쪽(나목 처분 모름 등)은 그 줄이 없어 여기서 밝힌다.
   const relatedPartyNotices = relatedPartyEcho
     ? buildRelatedPartyWarnings(relatedPartyEcho).filter(
@@ -183,7 +183,12 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
     ...buyerPaidTaxPdfLines(r.buyerPaidTaxAddition as Parameters<typeof buyerPaidTaxPdfLines>[0], filingNotes),
     ...relatedPartyViews
       .filter((v) => !(v.applied && v.formula && filingNotes.some((n) => n.includes(v.formula!))))
-      .map((v) => (v.applied && v.formula ? `${v.formula} — ${v.law}` : `${v.title}: ${v.statusLine}`)),
+      .map((v) => {
+        if (v.applied && v.formula) return `${v.formula} — ${v.law}`;
+        // 확인 필요 사유는 「확인이 필요한 사항」의 「[양도측]/[취득측]」 줄이 싣는다 — 여기에는 거래대가를 그대로 썼다는 사실만 남긴다.
+        const shown = confirmLines.some((l) => v.statusLine?.endsWith(l.replace(/^\[[^\]]+\] /, "")));
+        return `${v.title}: ${shown ? `${v.priceLabel}은 거래대가 ${fmt(v.contractPrice)} 그대로입니다.` : v.statusLine}`;
+      }),
     ...relatedPartyNotices,
     ...donorViews.flatMap(({ label: l, view }) => [...view.formulaLines, view.notice].map((line) => label(l, line))),
     ...purchasedPartLines.map(({ label: l, line }) => label(l, line, purchasedPartLines.length > 1)),
@@ -229,7 +234,7 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
       </View>
       {showLossOffset && <LossOffsetTable lossTable={aggLossTable} />}
       <TransferSplitSection r={r} phdApartment={phdApartment} />
-      <PdfNoteSection lines={noteLines} localTaxOf={[r, r.amendmentDetail]} />
+      <PdfNoteSection lines={noteLines} localTaxOf={[r, r.amendmentDetail]} confirmLines={confirmLines} />
     </>
   );
 }
@@ -492,7 +497,7 @@ export function TransferSplitSection({ r, phdApartment }: { r: R; phdApartment?:
   );
 }
 
-export function TransferMultiSection({ r, selectedSectionIds, codeRows, filingNotes = [] }: { r: R; selectedSectionIds?: string[]; codeRows?: { label: string; value: string; note?: string }[]; filingNotes?: string[] }) {
+export function TransferMultiSection({ r, selectedSectionIds, codeRows, filingNotes = [], confirmLines }: { r: R; selectedSectionIds?: string[]; codeRows?: { label: string; value: string; note?: string }[]; filingNotes?: string[]; confirmLines?: readonly string[] }) {
   // form-table(1차 소유)·summary(회귀호환 별칭) 대표 노드 — 둘 다 미포함일 때만 null (단일 렌더, 중복 없음)
   if (
     selectedSectionIds !== undefined &&
@@ -700,7 +705,7 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows, filingNo
           })}
         </>
       )}
-      <PdfNoteSection lines={multiNoteLines} localTaxOf={[...props, r.amendmentDetail]} />
+      <PdfNoteSection lines={multiNoteLines} localTaxOf={[...props, r.amendmentDetail]} confirmLines={confirmLines} />
     </>
   );
 }

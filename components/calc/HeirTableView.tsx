@@ -166,6 +166,8 @@ function HeirTableRow({ heir, statusBadge, isStatutory, isSelected, onSelect, de
 
   if (isCorporate) {
     birthGenderDisplay = <span className="text-gray-600 dark:text-gray-400">—</span>;
+  } else if (heir.isFetus) {
+    birthGenderDisplay = "태아";
   } else if (parsedRrn) {
     const genderLabel = parsedRrn.gender === "male" ? "남" : "여";
     birthGenderDisplay = `${parsedRrn.birthDate} · ${genderLabel}`;
@@ -205,6 +207,7 @@ function HeirTableRow({ heir, statusBadge, isStatutory, isSelected, onSelect, de
   // 특이사항 배지 목록
   const badges: React.ReactNode[] = [];
   if (statusBadge) badges.push(<Badge key="status" text={statusBadge} tone="amber" />);
+  if (heir.isFetus) badges.push(<Badge key="fetus" text="태아" tone="violet" />);
   if (heir.isDisabled && isStatutory) badges.push(<Badge key="disabled" text="장애인" tone="violet" />);
   if (heir.isCohabitant && isStatutory) badges.push(<Badge key="cohabit" text="동거주택" tone="violet" />);
   if (heir.isGenerationSkipBeneficiary) badges.push(<Badge key="genSkip" text="세대생략" tone="rose" />);

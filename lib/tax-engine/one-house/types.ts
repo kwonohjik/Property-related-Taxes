@@ -48,6 +48,13 @@ export type OneHouseJudgeInput = Pick<
   | "nonHousingToHousingConversion"
   | "oneHouseUnitRole"
   | "appurtenantHouseVerdict"
+  // ── 부수토지 카드의 거주요건 사실(`appurtenantCardExclusionCause`) — 왕복에서 빠지면 카드 비과세 판정만 다른 날짜·개월을 읽는다 ──
+  | "actualAcquisitionDates"
+  | "landWasRegulatedAtAcquisition"
+  | "landHoldingResidenceMonths"
+  | "landRequirementResidenceMonths"
+  | "landSameHousehold"
+  | "transferType"
   // ── 세대 ──
   | "isOneHousehold"
   | "householdHousingCount"
@@ -163,6 +170,12 @@ export type OneHouseFacts = {
   /** 일괄양도에서 주택과 따로 입력된 부수토지 카드(F-13) — 짝 주택의 판정을 따른다. */
   oneHouseUnitRole?: TransferTaxInput["oneHouseUnitRole"];
   appurtenantHouseVerdict?: TransferTaxInput["appurtenantHouseVerdict"];
+  actualAcquisitionDates?: TransferTaxInput["actualAcquisitionDates"];
+  landWasRegulatedAtAcquisition?: boolean;
+  landHoldingResidenceMonths?: number;
+  landRequirementResidenceMonths?: number;
+  landSameHousehold?: TransferTaxInput["landSameHousehold"];
+  transferType?: TransferTaxInput["transferType"];
 
   // ── 거주·지역 ── (엔진이 필수로 읽는 축 — 묵시 폴백 금지)
   isRegulatedArea: boolean;

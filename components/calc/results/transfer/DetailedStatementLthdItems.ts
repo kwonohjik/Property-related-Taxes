@@ -500,7 +500,7 @@ export function setLongTermDeductionItems(
         ? `토지분 ${amt(cRates.land.echo.taxableGain)} × 표1 [보유${years(cRates.land.echo.holdingYears)} ${pct(cRates.land.echo.longTermRate)}] = ${amt(cRates.land.echo.longTermDeduction)}` +
           ` + 건물분 ${amt(cRates.building.echo.taxableGain)} × 표1 [보유${years(cRates.building.echo.holdingYears)} ${pct(cRates.building.echo.longTermRate)}] = ${amt(cRates.building.echo.longTermDeduction)}` +
           ` → ${amt(c.longTermDeductionAmount)} (거주기간 공제 없음)`
-        : `상가분 과세대상 양도차익 × 표1 [보유 ${cYears}년 ${pct(c.longTermDeductionRate)}] = ${c.longTermDeductionAmount.toLocaleString("ko-KR")} (거주기간 공제 없음)`,
+        : `${c.taxedLandHoldingYears === undefined ? "상가분" : "상가 토지분"} 과세대상 양도차익 × 표1 [보유 ${c.taxedLandHoldingYears ?? cYears}년 ${pct(c.longTermDeductionRate)}] = ${c.longTermDeductionAmount.toLocaleString("ko-KR")} (거주기간 공제 없음)`,
       legalBasis: "소득세법 §95② 표1",
     });
     // 배율초과 부수토지(비사업용) — 1세대1주택 비과세 안분 대상이 아니라 전액 과세되므로

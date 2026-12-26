@@ -54,6 +54,8 @@ interface Props {
    * 막는다」는 이 모듈의 전제가 깨진 지점이다.
    */
   splitPaymentAmount?: number;
+  /** ㊹ 신고서 항목 주석 */
+  splitPaymentNote?: string;
   paymentInKindAmount?: number;
   /** ㊸ 신고서 항목 주석 (비상장주식 한도) */
   paymentInKindNote?: string;
@@ -70,6 +72,7 @@ export function FilingForm9PdfDownloadButton({
   decedentName,
   decedentResidentNumber,
   splitPaymentAmount,
+  splitPaymentNote,
   paymentInKindAmount,
   paymentInKindNote,
   decedentAddress,
@@ -88,6 +91,7 @@ export function FilingForm9PdfDownloadButton({
         decedentAddress,
         paymentInKindNote,
         installmentFilingAmount,
+        splitPaymentNote,
       ),
     [
       result,
@@ -100,6 +104,7 @@ export function FilingForm9PdfDownloadButton({
       decedentAddress,
       paymentInKindNote,
       installmentFilingAmount,
+      splitPaymentNote,
     ],
   );
   const document = useMemo(

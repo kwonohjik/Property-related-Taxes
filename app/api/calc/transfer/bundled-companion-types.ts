@@ -282,8 +282,6 @@ export interface MixedUseCompanionContext {
   rates: TaxRatesMap;
   globals: Pick<
     MixedUseAssetInputSources,
-    | "regionCode"
-    | "regionInDesignatedDistrict"
     | "oneHouseExemptionProviso"
     | "temporaryTwoHouse"
     | "rightThreeYearException" // SR1225-04
