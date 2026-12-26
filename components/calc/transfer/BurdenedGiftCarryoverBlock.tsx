@@ -12,7 +12,7 @@ import { isBgPresumedMethod } from "@/lib/calc/burdened-gift-presumed-acquisitio
 import { bgCollateralForcesStdAcq } from "@/lib/calc/burdened-gift-collateral-win";
 import { BurdenedGiftPresumedAcquisitionSection } from "./BurdenedGiftPresumedAcquisitionSection";
 import { CarryoverDonorBuiltSection } from "./CarryoverDonorBuiltSection";
-import { bgCarryoverForm, bgCarryoverFormKey, bgCarryoverParts } from "@/lib/calc/bg-carryover-parts";
+import { bgCarryoverForm, bgCarryoverFormKey, bgCarryoverParts, bgCoDonorStdParts, bgStrayLandBuildingStd } from "@/lib/calc/bg-carryover-parts";
 import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
 import { bgHouseSplitActive } from "@/lib/calc/bg-house-split";
 
@@ -31,6 +31,8 @@ export function BurdenedGiftCarryoverBlock({ asset, onChange, coDonorNeedsStdPri
   // 증여받은 파트의 칸만 보인다(④ 전송·⑧ 필수와 같은 술어 · `gb-bg-part-carryover-calc.plan.md` §4.6). 일반건물 분리 ON에서만 갈린다.
   const parts = bgCarryoverParts(asset);
   const partial = parts.land !== parts.building;
+  const stdParts = bgCoDonorStdParts(asset);
+  const strayBuildingStd = bgStrayLandBuildingStd(asset);
   // 시가 모드 · 담보 승 — 취득가액이 두 시나리오 모두 취득시 기준시가라 방식별 당초 증여자 입력(매매·감정가액)과 환산 안내는 쓰이지 않는다.
   const collateralForced = bgCollateralForcesStdAcq(asset);
   // 당초 증여자 신축·증축 값은 증여 사건 서브폼에 있다 — 건물만 이월과세면 건물 블록(`buildingCarryover`).
@@ -109,7 +111,9 @@ export function BurdenedGiftCarryoverBlock({ asset, onChange, coDonorNeedsStdPri
                   ? "주택의 기준시가는 토지를 포함한 한 값(개별주택가격·공동주택가격 — 「소득세법」 제99조 제1항 제1호 라목)입니다. 그 값을 이 칸에 넣고 건물 칸은 0을 입력하세요 — 두 칸 합계로 계산합니다."
                   : singleStd === "commercial"
                     ? "국세청이 토지와 건물을 일괄 고시하는 상업용 건물·오피스텔(「소득세법」 제99조 제1항 제1호 다목)이면 그 기준시가를 이 칸에 넣고 건물 칸은 0을 입력하세요. 그 밖에는 개별공시지가 × 면적입니다 — 두 칸 합계로 계산합니다."
-                    : "개별공시지가 × 면적. 토지가 없으면 0을 입력하세요."
+                    : asset.assetKind === "land"
+                      ? "개별공시지가 × 면적."
+                      : "개별공시지가 × 면적. 토지가 없으면 0을 입력하세요."
               }
             >
               <CurrencyInput
@@ -121,11 +125,13 @@ export function BurdenedGiftCarryoverBlock({ asset, onChange, coDonorNeedsStdPri
               />
             </FieldCard>
           )}
-          {parts.building && (
+          {(stdParts.building || strayBuildingStd) && (
             <FieldCard
               label="당초 증여자 취득 당시 건물 기준시가"
               hint={
-                asset.assetKind === "general_building" || houseSplit
+                strayBuildingStd
+                  ? "토지에는 건물이 없습니다 — 이 금액이 토지의 기준시가이면 위 토지 칸에 옮기고, 이 칸은 지우세요."
+                  : asset.assetKind === "general_building" || houseSplit
                   ? "당초 증여자가 건물을 취득할 당시의 건물 기준시가 — 직접 신축했으면 사용승인일 당시(「소득세법 시행령」 제162조 제1항 제4호). 0일 수 없습니다."
                   : redevOriginal === "housing"
                     ? "토지 칸에 종전 주택의 개별주택가격·공동주택가격을 넣었으면 0을 입력하세요 — 빈칸은 「미입력」으로 처리되어 계산이 차단됩니다."

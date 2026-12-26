@@ -13,6 +13,7 @@ import { DEBT_GIFT_PART_ONLY_HINT } from "./CarryoverGiftDebtSection";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { PreHousingDisclosureSection } from "./PreHousingDisclosureSection";
+import { CarryoverLandStdPriceFields } from "./CarryoverLandStdPriceFields";
 import { isFractionalOwnership } from "@/lib/calc/transfer-tax-api-helpers";
 import { carryoverEstimationModeSupported } from "@/lib/calc/phd-toggle-scope";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
@@ -39,7 +40,7 @@ const ESTIMATION_MODE_OPTIONS: {
   {
     value: "general",
     label: "일반 기준시가 환산",
-    description: "취득시·양도시 공동주택가격(또는 개별주택가격)을 직접 입력 (§97①1호 나목, 시행령 §163⑨)",
+    description: "취득시·양도시 공동주택가격(또는 개별주택가격)을 직접 입력 (§97①1호 나목, 시행령 §176의2②)",
   },
   {
     value: "phd",
@@ -52,6 +53,8 @@ const ESTIMATION_MODE_OPTIONS: {
     description: "공동주택(아파트 등) 최초 공시일 이전에 증여자가 취득한 경우",
   },
 ];
+
+const LAND_GENERAL_DESCRIPTION = "취득시·양도시 토지 기준시가(개별공시지가 × 면적)를 입력 (§97①1호 나목, 시행령 §176의2②)";
 
 const BUILDING_TOTAL_HINT = "토지분(㎡당 개별공시지가 × 토지 면적 — 소득세법 §99①1호 가목) + 건물분(국세청 건물 기준시가 — 같은 호 나목) 합계";
 
@@ -88,8 +91,10 @@ export function CarryoverEstimationSection({
    * 일반건물은 `general`만 — 엔진이 PHD·APD를 읽지 않아 고르면 칸이 없는 막다른 길이거나 고른 방식이 반영되지 않는다.
    * 세션에 PHD·APD가 남은 경우(구형 입력)엔 라디오가 비선택 상태가 되고 ⑧이 다시 고르게 한다.
    */
-  const supportOpts = { isNonPrimary: isNonPrimaryAsset };
-  const modeOptions = ESTIMATION_MODE_OPTIONS.filter((o) => carryoverEstimationModeSupported(asset.assetKind, o.value, supportOpts));
+  const supportOpts = { isNonPrimary: isNonPrimaryAsset, separateLand: asset.hasSeperateLandAcquisitionDate };
+  const isLand = asset.assetKind === "land";
+  const modeOptions = ESTIMATION_MODE_OPTIONS.filter((o) => carryoverEstimationModeSupported(asset.assetKind, o.value, supportOpts))
+    .map((o) => (isLand && o.value === "general" ? { ...o, description: LAND_GENERAL_DESCRIPTION } : o));
   const phdPanelsOpen = carryoverEstimationModeSupported(asset.assetKind, "phd", supportOpts);
   /** 컴패니언에 phd·apd 가 남은 옛 입력 — 라디오는 비선택이 되고 ⑧이 막으므로, 왜 다시 고르는지 알린다(선택을 바꿀 입력 경로는 위 라디오가 유지한다). */
   const staleUnsupportedMode =
@@ -146,30 +151,43 @@ export function CarryoverEstimationSection({
             <LawArticleModal legalBasis="소득세법 시행령 §163 ⑥" label="시행령 §163⑥" />
           </div>
 
-          <FieldCard
-            field={isBuildingPart ? "buildingCarryover.donorStandardPriceAtAcquisition" : "carryover.donorStandardPriceAtAcquisition"}
-            label="취득시 기준시가"
-            hint={(buildingOnlyLand ? "증여자 취득일 기준 " + BUILDING_TOTAL_HINT : "증여자 취득일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)") + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
-            trailing={<LegalBadge text="시행령 §163⑨" />}
-          >
-            <CurrencyInput
-              label=""
-              value={c.donorStandardPriceAtAcquisition}
-              onChange={(v) => onCarryoverChange({ donorStandardPriceAtAcquisition: v })}
+          {isLand ? (
+            <CarryoverLandStdPriceFields
+              asset={asset}
+              carryover={c}
+              transferDate={transferDate}
+              onCarryoverChange={onCarryoverChange}
+              onAssetChange={onAssetChange}
+              debtPiecesOn={debtPiecesOn}
             />
-          </FieldCard>
+          ) : (
+            <>
+              <FieldCard
+                field={isBuildingPart ? "buildingCarryover.donorStandardPriceAtAcquisition" : "carryover.donorStandardPriceAtAcquisition"}
+                label="취득시 기준시가"
+                hint={(buildingOnlyLand ? "증여자 취득일 기준 " + BUILDING_TOTAL_HINT : "증여자 취득일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)") + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
+                trailing={<LegalBadge text="시행령 §176의2②" />}
+              >
+                <CurrencyInput
+                  label=""
+                  value={c.donorStandardPriceAtAcquisition}
+                  onChange={(v) => onCarryoverChange({ donorStandardPriceAtAcquisition: v })}
+                />
+              </FieldCard>
 
-          <FieldCard
-            field="carryover.donorStandardPriceAtTransfer"
-            label="양도시 기준시가"
-            hint={(buildingOnlyLand ? "양도일 기준 " + BUILDING_TOTAL_HINT : "양도일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)") + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
-          >
-            <CurrencyInput
-              label=""
-              value={c.donorStandardPriceAtTransfer}
-              onChange={(v) => onCarryoverChange({ donorStandardPriceAtTransfer: v })}
-            />
-          </FieldCard>
+              <FieldCard
+                field="carryover.donorStandardPriceAtTransfer"
+                label="양도시 기준시가"
+                hint={(buildingOnlyLand ? "양도일 기준 " + BUILDING_TOTAL_HINT : "양도일 기준 공동주택가격 또는 개별주택가격 (부동산공시가격알리미 조회)") + (debtPiecesOn ? DEBT_GIFT_PART_ONLY_HINT : "")}
+              >
+                <CurrencyInput
+                  label=""
+                  value={c.donorStandardPriceAtTransfer}
+                  onChange={(v) => onCarryoverChange({ donorStandardPriceAtTransfer: v })}
+                />
+              </FieldCard>
+            </>
+          )}
 
           {/* 환산취득가 미리보기 */}
           {parseAmount(c.donorStandardPriceAtAcquisition) > 0 &&

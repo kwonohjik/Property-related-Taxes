@@ -67,9 +67,11 @@ describe("⑤ 당초 증여자 기준시가 안내", () => {
     }
   });
 
-  it("토지 — 종전 안내 그대로(건물이 없다)", () => {
-    const t = textOf({ assetKind: "land" });
-    expect(t).toContain(OLD_BUILDING);
+  it("토지 — 건물 칸이 없다", () => {
+    // 픽스처 기본 건물 칸 값(1.5억)이 남으면 토지는 「옮겨 적기」 칸이 뜬다 — 빈칸으로 본다
+    const t = textOf({ assetKind: "land", bgCoDonorBuildingStdPriceAtAcq: "" });
+    expect(t).not.toContain(OLD_BUILDING);
+    expect(t).not.toContain("당초 증여자 취득 당시 건물 기준시가");
     expect(t).not.toContain("두 칸 합계로 계산합니다");
   });
 
