@@ -10,6 +10,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
 import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { HOUSE, mk, issues, run, taxOf, type J } from "./_helpers/sr1225-d3-pipeline";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never);
@@ -29,6 +31,17 @@ const OTHER_HH = { buildingOwnerSameHousehold: false, buildingOwnerHouseholdMerg
 /** §154① 단서 「수용」 선언(폼 공통 칸 — 새 입력 없음) */
 const EXPROP = (expropriationDate: string, businessApprovalDate = "2015-01-01"): J => ({
   provisoReason: "expropriation", provisoExpropriationDate: expropriationDate, provisoBusinessApprovalDate: businessApprovalDate,
+});
+
+/** §155⑳ 카드(시나리오 A) — 강남 · 2021-11-01 등록 · 임대개시 당시 5억 · 61개월 호 2개 */
+const RHE = (): J => ({
+  rentalHousingException: {
+    ...makeDefaultAsset(1).rentalHousingException, applyException: true, scenario: "A", priorRentalExemptionHistory: "none",
+    rentalUnits: ["u0", "u1"].map((unitId) => ({
+      ...makeDefaultRentalUnit(), unitId, regionCode: "1168010600", businessRegistrationDate: "2021-11-01", rentalRegistrationDate: "2021-11-01",
+      rentalRegisteredDate: "2021-11-01", standardPriceAtRentalStart: "500000000", rentalInputMode: "direct", rentalMonths: "61", requirementsConfirmed: true,
+    })),
+  },
 });
 
 async function taxFor(asset: J, n: number, td?: string, form: J = {}): Promise<{ tax: number | undefined; x: J }> {
@@ -57,6 +70,28 @@ describe("SR1225-140 건물을 함께 양도하지 않는 토지만 양도", () 
     ["다른 세대", OTHER_HH, 0, 64_437_272],
   ] as [string, J, number, number][])("%s — 「예」는 종전과 같다", async (_n, o, n, before) => {
     expect((await taxFor(LO({ ...o, ...YES }), n)).tax).toBe(before);
+  }, 30_000);
+
+  it.each([
+    // [이름, 자산 덧붙임, 「아니오」 기대(표1 12년 24%), 「예」]
+    ["10억", {}, 202_410_000, 0],
+    ["20억", { actualSalePrice: "2000000000", landTransferPrice: "2000000000" }, 531_435_000, 9_785_454],
+  ] as [string, J, number, number][])("%s · 거주 120개월 · 다른 주택 0채 — 「아니오」는 표2를 닫아 표1 공제(「예」와 다르다)", async (_n, o, expected, sold) => {
+    const no = await taxFor(LO({ ...o, ...NO, residencePeriodMonthsAsset: "120" }), 0);
+    expect(no.tax).toBe(expected);
+    expect(no.x.r.longTermHoldingDeduction).toBe(expected === 202_410_000 ? 180_000_000 : 420_000_000);
+    expect((await taxFor(LO({ ...o, ...YES, residencePeriodMonthsAsset: "120" }), 0)).tax).toBe(sold);
+  }, 30_000);
+
+  it("§155⑳ 선언이 있어도 「아니오」는 특례를 건너뛴다 — 거주주택 비과세가 아니라 일반 토지 계산(「예」는 특례 비과세)", async () => {
+    const form = { householdHousingCount: "1", householdNoOtherHousesConfirmed: true };
+    const no = await taxFor(LO({ ...NO, residencePeriodMonthsAsset: "120", ...RHE() }), 0, undefined, form);
+    expect(no.tax).toBe(202_410_000);
+    expect(no.x.r.isExempt).toBe(false);
+    expect(no.x.r.rentalHousingExceptionDetail?.applied).not.toBe(true);
+    const yes = await taxFor(LO({ ...YES, residencePeriodMonthsAsset: "120", ...RHE() }), 0, undefined, form);
+    expect(yes.tax).toBe(0);
+    expect(yes.x.r.isExempt).toBe(true);
   }, 30_000);
 
   it("「아니오」 고지 — 시행규칙 §72② · 서면-2016-부동산-5151 · 같은 세대 다른 사람 소유면 확인 필요 · 요청 본문에 답이 실린다", async () => {
