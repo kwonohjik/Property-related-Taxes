@@ -42,7 +42,7 @@ describe("N-30 — 일부 처분은 비율 산입", () => {
     expect(r.totalRecapture).toBe(98_607_084);
   });
 
-  it("산식 줄에 두 가액과 「공제액 × 처분한 재산가액 ÷ 영농상속받은 재산가액」을 적는다", () => {
+  it("산식 줄에 두 가액과 처분 비율 산입임을 적는다", () => {
     const r = calcFarmingPostMgmt(DEDUCTION, BASE);
     const row = (head: string) => r.breakdown.find((s) => s.label.startsWith(head));
     expect(row("영농상속받은 재산가액")?.amount).toBe(TOTAL);
@@ -50,7 +50,7 @@ describe("N-30 — 일부 처분은 비율 산입", () => {
     const addback = row("상속세 과세가액 산입액");
     expect(addback?.amount).toBe(234_394_081);
     expect(addback?.label).toContain("× 처분 비율");
-    expect(addback?.note).toContain("공제액 × 처분한 재산가액 ÷ 영농상속받은 재산가액");
+    expect(addback?.note).toContain("처분한 재산가액이 차지하는 비율만큼");
     expect(addback?.note).toContain("부표 6");
   });
 

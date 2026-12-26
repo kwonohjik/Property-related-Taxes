@@ -2,6 +2,7 @@
 
 /** 영농 사후관리 — 「영농상속재산 처분」의 처분 비율 입력 (상속개시일 현재 평가액 두 칸) */
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { farmingDisposalValuesError } from "@/lib/tax-engine/deductions/farming-disposal-ratio";
 
@@ -53,7 +54,7 @@ export function FarmingDisposalValueFields({
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        산입액 = 공제액 × 처분한 재산가액 ÷ 영농상속받은 재산가액. 법률·시행령에는 비율 문구가 없고 별지 제9호서식 부표 6과
+        산입액 = 공제액 × <Frac top="처분한 재산가액" bottom="영농상속받은 재산가액" />. 법률·시행령에는 비율 문구가 없고 별지 제9호서식 부표 6과
         기본통칙 18-0…3이 근거입니다. 나눠 처분해 이미 추징받은 뒤의 계산과 법인 주식 일부 처분은 직접 다룬 해석례를 찾지
         못했습니다(확인 필요).
       </p>
