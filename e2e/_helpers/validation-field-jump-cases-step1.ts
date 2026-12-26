@@ -53,6 +53,7 @@ const sa = (patch: Record<string, unknown>) =>
     rentalTotalFloorArea: "80",
     firstSaleContractDate: "2015-01-01",
     saMokBaseArticle: "가",
+    terminatedRegistrationType: "short_term", // SR1225-18 — 비아파트 가목 사목은 말소 전 등록 유형을 묻는다
     ...patch,
   });
 
@@ -81,7 +82,7 @@ const HOUSE_ROW_CASES: FieldJumpCase[] = [
     name: "step1: 보유 주택 최초 분양계약일", field: R, step: 1, message: /^보유 주택 1: 최초 분양계약일을 입력하세요/,
     form: holding([rental({ rentalType: "D", acquisitionOfficialPrice: "300000000", rentalLandArea: "100", rentalTotalFloorArea: "80", firstSaleContractDate: "" })]),
   },
-  { name: "step1: 보유 주택 말소일", field: R, step: 1, message: /^보유 주택 1: 자진·자동 말소일을 입력하세요/, form: holding([sa({ rentalCancellationDate: "" })]) },
+  { name: "step1: 보유 주택 말소일", field: R, step: 1, message: /^보유 주택 1: 자진말소일을 입력하세요/, form: holding([sa({ rentalCancellationDate: "" })]) },
   { name: "step1: 보유 주택 사목 base 목", field: R, step: 1, message: /^보유 주택 1: 사목 — 말소 전에 해당하던 목/, form: holding([sa({ saMokBaseArticle: "" })]) },
   { name: "step1: 보유 주택 사목 임대개시 공시가격", field: R, step: 1, message: /^보유 주택 1: 사목에서 말소 전에 해당하던 목의 임대개시 당시 공시가격/, form: holding([sa({ saMokBaseArticle: "가", rentalStartOfficialPrice: "" })]) },
   { name: "step1: 보유 주택 사목 라목 취득 당시 공시가격", field: R, step: 1, message: /^보유 주택 1: 사목에서 말소 전에 해당하던 라목의 취득 당시 공시가격/, form: holding([sa({ saMokBaseArticle: "라", acquisitionOfficialPrice: "" })]) },
@@ -94,7 +95,7 @@ const HOUSE_ROW_CASES: FieldJumpCase[] = [
   { name: "step1: 보유 주택 부득이 사유 해소 상태", field: R, step: 1, message: /^보유 주택 1: 부득이한 사유 주택: 사유 해소일을 입력하거나/, form: holding([row({ isUnavoidableReason: true, unavoidableResidenceYears: "2", acquisitionOfficialPrice: "250000000" })]) },
   { name: "step1: 보유 주택 소송 상태", field: R, step: 1, message: /^보유 주택 1: 소송 주택: 소송 확정판결일을 입력하거나/, form: holding([row({ isLitigationHousing: true })]) },
   // §155⑧ 수도권 밖 부득이 주택 — 해소일 또는 「사유가 양도일 현재 해소되지 않음」 택일(#31 · 빈 값 = 「모름」 차단)
-  { name: "step1: 보유 주택 §155⑧ 해소 상태", field: R, step: 1, message: /^보유 주택 1: 수도권 밖 부득이한 사유 주택: 사유 해소일을 입력하거나/, form: holding([row({ oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work" })]) },
+  { name: "step1: 보유 주택 §155⑧ 해소 상태", field: R, step: 1, message: /^보유 주택 1: 수도권 밖 부득이한 사유 주택: 사유 해소일을 입력하거나/, form: holding([row({ regionCode: "4311110100", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work" })]) },
 ];
 
 const SE = "sellingHouseExclusion";

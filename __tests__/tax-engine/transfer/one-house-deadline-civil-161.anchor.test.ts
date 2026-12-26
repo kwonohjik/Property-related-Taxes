@@ -370,7 +370,7 @@ describe("§155④⑤·⑦3호·⑧ · §154① 단서 · §156의2⑤ · §89�
     expect([r(MON), r(TUE)]).toEqual([true, false]);
   });
   it("🔴 §155⑧ 해소 3년 — 월 ✓ · 화 ✗ · pending 월요일", () => {
-    const U = { reason: "work", resolvedDate: D("2021-06-01") } as TransferTaxInput["unavoidableOutsideCapitalHouse"];
+    const U = { reason: "work", regionCode: "4311110100", resolvedDate: D("2021-06-01") } as TransferTaxInput["unavoidableOutsideCapitalHouse"];
     const u = (t: string) =>
       qualifiesUnavoidableOutsideCapital(input({ householdHousingCount: 2, transferDate: D(t), unavoidableOutsideCapitalHouse: U }));
     expect([u(MON), u(TUE)]).toEqual([true, false]);

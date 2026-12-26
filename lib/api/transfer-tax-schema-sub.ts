@@ -3,6 +3,7 @@ import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reducti
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { TRANSFER_WITHIN_DEADLINE_CHOICE } from "@/lib/tax-engine/late-filing-reduction";
 import { aptDeadlineExtensionSchema } from "./transfer-tax-schema-apt-deadline";
+import { TerminatedRegistrationTypeEnum } from "./transfer-tax-schema-rental-exception";
 import {
   unavoidableOutsideCapitalStatusConflict,
   unavoidableOutsideCapitalStatusIssue,
@@ -45,6 +46,8 @@ export const unavoidableOutsideCapitalHouseSchema = z.object({
   unresolvedAtTransfer: z.literal(true).optional(),
   /** 선언한 명부 행 id — 그 행이 이미 주택 수에서 빠졌으면 특례 상대방으로 쓰지 않는다(NH-12). 누락하면 침묵 strip. */
   houseId: z.string().optional(),
+  /** 선언 행의 법정동코드 — 「수도권 밖」 판정. 없으면 특례 불성립(누락하면 침묵 strip) */
+  regionCode: z.string().optional(),
 }).superRefine((u, ctx) => {
   // 해소일 ↔ 「양도일 현재 미해소」 택일 — 둘 다 없으면 「모름」이 엔진에서 불성립으로 조용히 바뀐다. ⑧ `unavoidableOutsideCapitalStatusIssue`의 거울.
   const issue = unavoidableOutsideCapitalStatusIssue({ resolvedDate: u.resolvedDate, unresolved: u.unresolvedAtTransfer === true })
@@ -293,6 +296,8 @@ export const houseSchema = z.object({
   rentalCancelledDate: z.string().date().optional(),
   /** 말소 사유 — 자동말소면 §167의3①2호 단서(임대기간요건 간주 충족) */
   rentalCancellationReason: z.enum(["auto", "voluntary", "after_duty"]).optional(),
+  /** SR1225-18 — 말소 전 민간임대주택 등록 유형(단서 · 사목의 법률 제17482호 부칙 제5조① 대상) · ⑳ 카드와 같은 enum */
+  terminatedRegistrationType: TerminatedRegistrationTypeEnum.optional(),
   /** S-4 증여자 세대 — 별도세대이고 말소일 ≤ 취득일이면 장기임대주택 아님 */
   rentalGiftDonorHousehold: z.enum(["same", "separate"]).optional(),
   // ── ⑨⑫ 장기임대 9유형 매트릭스 (가~자목) 18필드 ──
@@ -310,7 +315,6 @@ export const houseSchema = z.object({
   acquisitionOfficialPrice: z.number().int().nonnegative().optional(),
   rentalStartOfficialPrice: z.number().int().nonnegative().optional(),
   hasHalfDutyPeriodMet: z.boolean().optional(),
-  isSoldWithin1YearOfCancellation: z.boolean().optional(),
   rentalCancellationDate: z.string().date().optional(),
   saMokBaseArticle: z.enum(["가", "다", "라", "마"]).optional(),
   isExcluded918Rule: z.boolean().optional(),

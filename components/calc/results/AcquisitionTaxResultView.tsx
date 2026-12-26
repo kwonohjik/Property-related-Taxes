@@ -30,6 +30,7 @@ import { DeemedAcquisitionResultCard } from "./acquisition/DeemedAcquisitionResu
 import { InstallmentResultCard } from "./acquisition/InstallmentResultCard";
 import { ReductionAmountRows } from "./acquisition/AcquisitionReductionCards";
 import { ReductionDetailCards } from "./acquisition/AcquisitionReductionCards";
+import { hasReductionDetail } from "./acquisition/AcquisitionReductionCards";
 import { TaxRow } from "./acquisition/AcquisitionTaxRow";
 import { formatKRW } from "./acquisition/AcquisitionTaxRow";
 import { EXEMPTION_TYPE_LABELS } from "./acquisition/acquisition-result-labels";
@@ -317,6 +318,8 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
   // 2020.8.12. 전 취득·2020.7.10. 이전 매매계약은 §13의2 대신 종전 규정으로 계산된다 — 현행 §13의2
   // 체계(법인 12%·2주택 8%·3주택 12%)를 그리는 흐름도·주택 수별 세율표는 이 결과에 맞지 않는다.
   const isPre17473Regime = result.pre17473Regime !== undefined;
+  // 중과세율 결정 흐름·주택 수 검산은 주택 취득의 것이다(§13의2 · 영 §28의2~§28의6). 사치성·법인 중과는 따로 그린다.
+  const isHousing = result.propertyType === "housing";
 
   // 선택 항목 PDF 다운로드 — 클라이언트 react-pdf 생성 (로컬 result 기준).
   async function handlePrintPdf(pdfSections: string[]) {
@@ -349,18 +352,18 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
       s.add("installment");
     if (!isDeemedAcquisition) s.add("reduction-panel");
     if (
-      !isDeemedAcquisition ||
+      (!isDeemedAcquisition && (isHousing || result.isSurcharged || !!result.surchargeDetail?.surchargeExceptions?.length)) ||
       result.specialRateDetail ||
       result.corpSurchargeDetail ||
-      result.selfCultivationReductionDetail
+      hasReductionDetail(result)
     )
       s.add("surcharge-detail");
-    if (!isDeemedAcquisition) s.add("house-count");
+    if (!isDeemedAcquisition && isHousing) s.add("house-count");
     if (result.steps.length > 0) s.add("steps");
     if (result.warnings.length > 0) s.add("warnings");
     if (result.legalBasis.length > 0) s.add("legal-basis");
     return s;
-  }, [result, isDeemedAcquisition]);
+  }, [result, isDeemedAcquisition, isHousing]);
 
   if (result.isExempt) {
     return (
@@ -573,7 +576,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
       )}
 
       {/* 중과 흐름도 — 간주취득 시 숨김 */}
-      {!isDeemedAcquisition && !isBurdenedSplit && !isPre17473Regime && <SurchargeFlowDiagram result={result} />}
+      {isHousing && !isDeemedAcquisition && !isBurdenedSplit && !isPre17473Regime && <SurchargeFlowDiagram result={result} />}
 
       {/* ① 일시적 2주택 처분기한 카드 — 간주취득 시 숨김 */}
       {!isDeemedAcquisition && result.surchargeDetail?.temporaryTwoHouseDeadlineDate && (
@@ -593,8 +596,8 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
       <ReductionDetailCards result={result} />
       </PrintSection>
 
-      {/* 실효 주택 수·검산·시뮬레이션 — 간주취득 시 숨김 */}
-      {!isDeemedAcquisition && (
+      {/* 실효 주택 수·검산·시뮬레이션 — 주택 취득만, 간주취득 시 숨김 */}
+      {!isDeemedAcquisition && isHousing && (
         <PrintSection id="house-count" selectedIds={selectedPrintIds} className="space-y-4">
           {result.surchargeDetail?.effectiveHouseCount !== undefined && (
             <div className="rounded-lg border border-border bg-muted/20 px-4 py-2 flex items-center justify-between">

@@ -679,6 +679,7 @@ function calcSpecificCorpLimit(p: {
   return {
     computedTax,
     directGiftTax,
+    directGiftValue: directGiftBase,
     corpTaxShare,
     limitAmount,
     finalTax,

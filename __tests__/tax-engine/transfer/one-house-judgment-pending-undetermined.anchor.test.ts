@@ -226,7 +226,7 @@ describe("P4-1 pending — §155⑦3호 귀농 · §155⑧ 부득이", () => {
     const r = judge({
       householdHousingCount: 2,
       acquisitionDate: D("2017-01-01"),
-      unavoidableOutsideCapitalHouse: {
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100",
         reason: "work",
         resolvedDate: D("2018-01-01"),
       } as TransferTaxInput["unavoidableOutsideCapitalHouse"],
@@ -241,7 +241,7 @@ describe("P4-1 pending — §155⑦3호 귀농 · §155⑧ 부득이", () => {
     const r = judge({
       householdHousingCount: 2,
       acquisitionDate: D("2019-06-01"),
-      unavoidableOutsideCapitalHouse: {
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100",
         reason: "work",
         resolvedDate: D("2018-01-01"),
       } as TransferTaxInput["unavoidableOutsideCapitalHouse"],
@@ -257,7 +257,7 @@ describe("P4-1 pending — §155⑦3호 귀농 · §155⑧ 부득이", () => {
   it("[PD-11c] 경계 ±1일 — 기한일(2021-01-04)에 보유 2년을 정확히 채우는 일반주택(2019-01-05 취득)은 pending, 하루 모자란 2019-01-06 취득은 pending 없음", () => {
     const base = {
       householdHousingCount: 2,
-      unavoidableOutsideCapitalHouse: {
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100",
         reason: "work",
         resolvedDate: D("2018-01-01"),
       } as TransferTaxInput["unavoidableOutsideCapitalHouse"],
@@ -271,7 +271,7 @@ describe("P4-1 pending — §155⑦3호 귀농 · §155⑧ 부득이", () => {
   it("[PD-12] 🔴 §155⑧ 「양도일 현재 미해소」 선택 — 기한을 지어내지 않는다 · 판정 보류도 없다 (#31 — 택일 입력으로 대체)", () => {
     const over: Partial<TransferTaxInput> = {
       householdHousingCount: 2,
-      unavoidableOutsideCapitalHouse: {
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100",
         reason: "work",
         unresolvedAtTransfer: true,
       } as TransferTaxInput["unavoidableOutsideCapitalHouse"],
@@ -284,7 +284,7 @@ describe("P4-1 pending — §155⑦3호 귀농 · §155⑧ 부득이", () => {
   it("[PD-12b] 해소일도 「미해소」 선택도 없는 빈 값(모름) — 불성립이라 기한을 약속하지 않는다", () => {
     const over: Partial<TransferTaxInput> = {
       householdHousingCount: 2,
-      unavoidableOutsideCapitalHouse: { reason: "work" } as TransferTaxInput["unavoidableOutsideCapitalHouse"],
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work" } as TransferTaxInput["unavoidableOutsideCapitalHouse"],
       ...RESIDENCE_FREE,
     };
     expect(pendingIds(over)).toEqual([]);
@@ -295,7 +295,7 @@ describe("P4-1 pending — §155⑦3호 귀농 · §155⑧ 부득이", () => {
     const over: Partial<TransferTaxInput> = {
       householdHousingCount: 2,
       acquisitionDate: D("2008-01-01"),
-      unavoidableOutsideCapitalHouse: {
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100",
         reason: "work",
         resolvedDate: D("2011-06-01"),
       } as TransferTaxInput["unavoidableOutsideCapitalHouse"],

@@ -45,6 +45,7 @@ import { isValidDonor } from "@/lib/calc/prior-gift-lookup-record";
 import { readSpecialHistory } from "@/lib/calc/prior-gift-lookup-record";
 import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
 import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
+import { computedTaxBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
@@ -103,8 +104,10 @@ export interface PriorGiftCandidate {
    * 상속 모드 후보·특례 행·그 밖의 회차는 비운다.
    */
   roundMarriageBirthDeduction?: number;
-  /** result.computedTax = ⑦ */
+  /** result.computedTax = ⑦ — 증여 모드에서 특정법인 한도(상증법 §45의5②)가 걸린 이력은 한도 적용 전 금액 */
   computedTax: number;
+  /** 증여 모드 — computedTax가 한도 적용 전 금액이라 그 이력의 산출세액과 다르다(카드 안내). 할증 ⑫는 한도 후(낸) 금액 그대로다 */
+  beforeSpecificCorpLimit?: boolean;
   /**
    * 기납부 증여세로 옮길 「그 회차 증여세산출세액」(상증법 §28①·§58① 괄호) = ⑦ − 그 회차 §58 기납부세액공제(0 하한).
    * 상속 모드 부·모 혼합 이력은 합산 ⑦을 과세가액(순액 — 사용자 결정 K2-2)으로 안분한 피상속인 증여분(재산세과-1658·재산세과-81).
@@ -370,9 +373,10 @@ export function filterPriorGiftCandidates(
       continue;
     }
 
+    const computedTax = computedTaxBeforeSpecificCorpLimit(result);
     const roundTax = resolveRoundComputedTax(
       input,
-      result,
+      { ...result, computedTax },
       "gift",
       makesGeneralRow(result, specialHistory, ordinaryOutsideWindow),
       aggregationValue,
@@ -432,7 +436,8 @@ export function filterPriorGiftCandidates(
       aggregationValue,
       finalTax: typeof result.finalTax === "number" ? result.finalTax : 0,
       taxBase: result.taxBase as number,
-      computedTax: result.computedTax as number,
+      computedTax,
+      ...(computedTax !== result.computedTax ? { beforeSpecificCorpLimit: true } : {}),
       roundComputedTax: roundTax.roundComputedTax,
       ...(roundTax.roundPriorTaxCredit !== undefined ? { roundPriorTaxCredit: roundTax.roundPriorTaxCredit } : {}),
       // 행 가액(순액 — 대납 가산 제외)과 같은 기준: 합산 과세가액에서 §36 대납 재차증여 가산분을 뺀다

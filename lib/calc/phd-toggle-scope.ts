@@ -105,7 +105,7 @@ export function carryoverPhdMode(
   if (!c?.useEstimatedAcquisition) return false;
   // 일반건물은 PHD·APD 환산을 계산에 쓰지 않는다 — 아래 `carryoverEstimationModeSupported`. ⑤가 옵션을 숨기고 ⑧이 막으므로
   // 여기(④)도 같은 술어로 닫는다(세션에 남은 phd/apd 잔재가 `preHousingDisclosure`를 싣는 일이 없게).
-  if (!carryoverEstimationModeSupported(asset.assetKind, c.estimationMode)) return false;
+  if (!carryoverEstimationModeSupported(asset.assetKind, c.estimationMode, { separateLand: asset.hasSeperateLandAcquisitionDate })) return false;
   return c.estimationMode === "phd" || c.estimationMode === "apd";
 }
 
@@ -124,7 +124,7 @@ export function carryoverPhdMode(
 export function carryoverEstimationModeSupported(
   assetKind: AssetForm["assetKind"] | undefined,
   mode: CarryoverEstimationMode | null | undefined,
-  opts: { isNonPrimary?: boolean } = {},
+  opts: { isNonPrimary?: boolean; separateLand?: boolean } = {},
 ): boolean {
   if (mode == null) return true;
   /**
@@ -135,7 +135,12 @@ export function carryoverEstimationModeSupported(
   if (opts.isNonPrimary) return mode === "general";
   // 조합원입주권 — 원조합원은 환산 방식 칸이 없고(§166③ · `isRedevCarryoverDonorBasis`), 승계 입주권은 §164⑦ 「공시되기 전에 취득한 주택」 환산의
   //   대상인지 확인하지 않았다 — general만 연다(계획서 `successor-right-carryover-validation.plan.md` Q-3 a · 종전 phd·apd는 ⑫ 기준시가 2칸 400).
-  return assetKind === "general_building" || assetKind === "right_to_move_in" ? mode === "general" : true;
+  if (assetKind === "general_building" || assetKind === "right_to_move_in") return mode === "general";
+  // phd·apd 는 주택가격 고시 전 취득의 환산이다 — 토지·상업용 건물은 general만. 「건물(토지 제외)」은 자산 토글(`phdToggleReachable`)과
+  //   같이 토지 취득일이 다를 때만 연다(계획서 `carryover-land-fields-g1-g2.plan.md` Q-1 b).
+  if (assetKind === "land" || assetKind === "commercial_building" || (assetKind === "building" && !opts.separateLand))
+    return mode === "general";
+  return true;
 }
 
 /**

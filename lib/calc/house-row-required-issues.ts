@@ -9,6 +9,7 @@
  * 메시지에는 **행 라벨을 붙이지 않는다**. 호출부가 「보유 주택 N: 」을 붙인다.
  * `field`는 비어 있는 칸의 이름이다(판정 ⑧의 오류 `field`로 쓴다).
  */
+import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { unavoidableOutsideCapitalStatusIssue } from "./two-house-exclusion-status";
 import { dayCareUsageStatusIssue } from "./daycare-usage-status";
@@ -17,6 +18,9 @@ import { employeeHousingUsageStatusIssue } from "./employee-housing-usage-status
 import { housesOwnedAtTransfer, isOwnedAtTransfer } from "./household-house-count";
 import { parseAmount } from "./number-parse";
 import { isGiftRentalCardRowId } from "./rental-card-row-id";
+import { rentalTerminatedTypeInScope } from "./rental-terminated-type-scope";
+import { rosterRentalTerminatedTypeInScope } from "./rental-terminated-type-scope";
+import { TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE } from "./rental-terminated-type-scope";
 
 export interface HouseRowIssue {
   field: string;
@@ -35,6 +39,14 @@ type RentalFields = Partial<Pick<
   | "firstSaleContractDate"
   | "rentalCancellationDate"
   | "saMokBaseArticle"
+  | "isApartment"
+  | "isUrbanLifeHousingApartment"
+  | "rentalCancellationReason"
+  | "rentalCancelledDate"
+  | "rentalRegistrationDate"
+  | "rentalRegisteredDate"
+  | "terminatedRegistrationType"
+  | "isTaxIncentiveRental"
 >>;
 
 type RentalRegistrationFields = Partial<
@@ -58,8 +70,12 @@ export function rentalRegistrationChainIssue(d: RentalRegistrationFields): strin
   return null;
 }
 
-/** 장기임대 9유형(§167의3①2호 가~자목) 유형별 필수 입력 — 미입력이면 엔진이 현재 공시가격·규모 미확인으로 오판정한다(H-3). */
-export function houseRentalTypeIssue(h: RentalFields): HouseRowIssue | null {
+/**
+ * 장기임대 9유형(§167의3①2호 가~자목) 유형별 필수 입력 — 미입력이면 엔진이 현재 공시가격·규모 미확인으로 오판정한다(H-3).
+ * @param roster 명부 행이면 그 화면에서 3호 칸이 본문에 실리는지(④ `omitSurchargeOnlyRowFacts`의 반대) — 말소 전 등록 유형 범위를
+ *   ④가 싣는 도시형 사실로 본다(V-C1-03 `rosterRentalTerminatedTypeInScope`). 양도 주택(3호 칸과 합친 보기)은 생략한다.
+ */
+export function houseRentalTypeIssue(h: RentalFields, roster?: { taxIncentiveSent: boolean }): HouseRowIssue | null {
   // MHS2612-MS-71 (P-08-g · 사용자 결정): D6 전환으로 옮긴 **증여 승계** 카드 임대 호 행은 유형이 비면 막는다 — 엔진은 증여자 등록일로 목을 고르는데 명부 행에는
   // 그 칸이 없어 이동 때 유형을 싣지 못한다. 행의 「편집」 ③ 장기임대 정보에 유형 선택 칸이 있다. 이동하지 않은 행과 멸실 「예」 말소 호(유형을 고르면 명부가
   // 2호로 읽어 엔진 판정과 갈린다 — 명부에 멸실 답 칸이 없다)는 기존대로 비워 둘 수 있다.
@@ -82,9 +98,13 @@ export function houseRentalTypeIssue(h: RentalFields): HouseRowIssue | null {
     };
   if (t === "D" && !h.firstSaleContractDate)
     return { field: "firstSaleContractDate", message: "최초 분양계약일을 입력하세요." };
+  // SR1225-18 — 단서 · 사목 대상(법률 제17482호 부칙 제5조①)을 목 · 아파트 여부로 정할 수 없는 행은 말소 전 등록 유형을 묻는다(⑫ 같은 술어)
+  const terminatedTypeAsked = roster ? rosterRentalTerminatedTypeInScope(h, roster.taxIncentiveSent) : rentalTerminatedTypeInScope(h);
+  if (terminatedTypeAsked && !h.terminatedRegistrationType)
+    return { field: "terminatedRegistrationType", message: TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE };
   if (t === "G") {
     if (!h.rentalCancellationDate)
-      return { field: "rentalCancellationDate", message: "자진·자동 말소일을 입력하세요." };
+      return { field: "rentalCancellationDate", message: "자진말소일을 입력하세요." }; // SR1225-19
     // 사목 base 목(가·다·라·마) + 그 목의 "해당 목의 다른 요건"(임대기간요건 외) — 엔진 SAMOK_BASE_REQUIRED·base 게이트와 동기화
     const base = h.saMokBaseArticle;
     if (!base) return { field: "saMokBaseArticle", message: "사목 — 말소 전에 해당하던 목(가·다·라·마)을 선택하세요." };
@@ -166,11 +186,22 @@ export function houseUnavoidableOutsideCapitalIssue(
     | "unavoidableOutsideCapitalResolvedDate"
     | "unavoidableOutsideCapitalUnresolved"
     | "acquisitionDate"
+    | "regionCode"
   >,
   transferDate: string | undefined,
 ): HouseRowIssue | null {
   if (!h.oneHouseUnavoidableOutsideCapital) return null;
   if (uocRowAcquiredAfterTransfer(h, transferDate)) return null;
+  const inCapital = isCapitalAreaByRegionCode(h.regionCode || undefined);
+  if (inCapital !== false) {
+    return {
+      field: "addressRoad",
+      message:
+        inCapital === true
+          ? "§155⑧은 수도권 밖 주택에만 적용됩니다 — 주소를 확인하거나 이 표시를 해제하세요."
+          : "§155⑧ 「수도권 밖」 요건을 확인하려면 이 주택의 주소를 검색해 입력하세요.",
+    };
+  }
   const issue = unavoidableOutsideCapitalStatusIssue({
     resolvedDate: h.unavoidableOutsideCapitalResolvedDate,
     unresolved: h.unavoidableOutsideCapitalUnresolved,

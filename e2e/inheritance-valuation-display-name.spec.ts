@@ -42,8 +42,8 @@ test("재산 평가 내역 — 이름 미입력 자산은 카테고리 라벨, �
   await expect(page.getByText(/prop-\d/)).toHaveCount(0);
   await expect(page.getByText(/stock-\d/)).toHaveCount(0);
 
-  // ② 카테고리 한글 라벨 표시
-  await expect(page.getByText("토지", { exact: true }).first()).toBeVisible({
+  // ② 카테고리 한글 라벨 표시 — 접힌 서식(부표 1, 화면에서는 숨김)의 같은 글자는 제외
+  await expect(page.getByText("토지", { exact: true }).filter({ visible: true }).first()).toBeVisible({
     timeout: 5_000,
   });
 });

@@ -66,7 +66,7 @@ const B = {
   isUnsoldHousing: false, acquisitionOrigin: "general",
 } as HouseEntry;
 const B_DUP = {
-  ...B, oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalResolvedDate: "2025-06-01",
+  ...B, oneHouseUnavoidableOutsideCapital: true, regionCode: "4311110100", unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalResolvedDate: "2025-06-01",
 } as HouseEntry;
 
 function form(houses: HouseEntry[]): Form {

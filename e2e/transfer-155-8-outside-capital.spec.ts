@@ -40,6 +40,7 @@ function seedForm(over: Record<string, unknown>) {
           {
             id: "h2",
             region: "non_capital",
+            regionCode: "4311110100",
             acquisitionOrigin: "general",
             acquisitionDate: "2019-01-01",
             officialPrice: "800000000",
@@ -144,10 +145,17 @@ test.describe("§155⑧ 수도권 밖 부득이 주택", () => {
       }
     });
 
+    // 선언은 주택 행에서 한다 — 「수도권 밖」은 행의 법정동코드로 판정한다.
+    const base = seedForm({}).state.formData.houses[0];
     await seedAndCalc(page, {
-      unavoidableOutsideCapitalSpecial: true,
-      unavoidableOutsideCapitalReason: "work",
-      unavoidableOutsideCapitalResolvedDate: "2025-01-01",
+      houses: [
+        {
+          ...base,
+          oneHouseUnavoidableOutsideCapital: true,
+          unavoidableOutsideCapitalReason: "work",
+          unavoidableOutsideCapitalResolvedDate: "2025-01-01",
+        },
+      ],
     });
 
     // ⑬⑭ 배관

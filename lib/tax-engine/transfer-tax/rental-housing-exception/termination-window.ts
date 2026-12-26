@@ -154,7 +154,7 @@ export type AutoCancellationFacts = {
  * 법률 제17482호 부칙 제5조① 폐지 유형 — 종전 단기민간임대주택 또는 장기일반민간임대주택 중 아파트 민간매입임대주택.
  * 말소 전 등록 유형(`terminatedRegistrationType`)으로 가른다. 미입력이면 판정하지 않는다(간주 없음).
  */
-function isAbolishedTypeTermination(f: AutoCancellationFacts): boolean {
+export function isAbolishedTypeTermination(f: AutoCancellationFacts): boolean { // SR1225-18 — 다주택 중과 단서 · 사목도 같은 술어
   if (f.terminatedRegistrationType === "short_term") return true;
   return f.terminatedRegistrationType === "long_term_general" && f.isApartment === true && f.rentalAcquisitionType === "purchase";
 }

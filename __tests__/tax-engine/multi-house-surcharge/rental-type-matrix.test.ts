@@ -70,49 +70,64 @@ describe("RT-G 사목: 말소 게이트 + base 목 '해당 목의 다른 요건'
     businessRegistrationDate: new Date("2019-01-01"),
     rentalCancellationDate: new Date("2021-01-01"), // ≥2020.8.18
     hasHalfDutyPeriodMet: true,
-    isSoldWithin1YearOfCancellation: true,
     // base 목(마) 다른 요건 — 임대기간요건만 면제
     saMokBaseArticle: "마" as const,
-    isApartment: false,
+    isApartment: true, // SR1225-18 — 사목은 부칙 제5조① 적용 주택만: 마목(장기일반 매입)은 아파트여야 폐지 유형
     rentalStartOfficialPrice: 500_000_000, // 마목 6억 이하(수도권)
     isCapitalArea: true,
     rentIncreaseUnder5Pct: true,
   };
 
+  // SR1225-02 — 사목은 「등록 말소 이후 1년 이내 양도하는」 그 주택만이다: 양도 주택(h1)을 사목으로 두고 1년은 말소일 · 양도일로 본다.
+  const SA_TD = new Date("2021-06-01");
+  const sellingSaMok = (o: Parameters<typeof makeHouse>[1], transferDate = SA_TD) =>
+    makeInput([makeHouse("h1", { regionCode: SELLING, isLongTermRental: true, ...o }), makeHouse("h2", {})], { sellingHouseId: "h1", transferDate });
+  const saExcluded = (r: ReturnType<typeof run>) => !r.surchargeApplicable;
+
+  it("SR1225-02 다른 주택(h2)의 사목은 2호로 보지 않는다 → 미배제", () => {
+    expect(rentalExcluded(run(inputWith(qualifying, SA_TD)))).toBe(false);
+  });
+
+  it("SR1225-02 말소일부터 1년이 지난 양도(2022-01-04 — 2022-01-01 토요일이라 민법 §161로 01-03까지) → 미배제", () => {
+    expect(saExcluded(run(sellingSaMok(qualifying, new Date("2022-01-04"))))).toBe(false);
+  });
+
   it("말소 게이트 + base 마목 요건 충족 → 배제", () => {
-    const r = run(inputWith(qualifying));
-    expect(rentalExcluded(r)).toBe(true);
+    const r = run(sellingSaMok(qualifying));
+    expect(saExcluded(r)).toBe(true);
   });
 
   it("의무기간 1/2 미충족 → 미배제", () => {
-    const r = run(inputWith({ ...qualifying, hasHalfDutyPeriodMet: false }));
-    expect(rentalExcluded(r)).toBe(false);
+    const r = run(sellingSaMok({ ...qualifying, hasHalfDutyPeriodMet: false }));
+    expect(saExcluded(r)).toBe(false);
   });
 
   it("base 마목 기준시가 초과(7억) → 미배제 (해당 목의 다른 요건 미충족)", () => {
-    const r = run(inputWith({ ...qualifying, rentalStartOfficialPrice: 700_000_000 }));
-    expect(rentalExcluded(r)).toBe(false);
+    const r = run(sellingSaMok({ ...qualifying, rentalStartOfficialPrice: 700_000_000 }));
+    expect(saExcluded(r)).toBe(false);
   });
 
   it("base 목 미선택 → 미배제 (SAMOK_BASE_REQUIRED)", () => {
-    const r = run(inputWith({ ...qualifying, saMokBaseArticle: undefined }));
-    expect(rentalExcluded(r)).toBe(false);
+    const r = run(sellingSaMok({ ...qualifying, saMokBaseArticle: undefined }));
+    expect(saExcluded(r)).toBe(false);
   });
 
   it("F-S6: base=가 reg 2017 요건충족 → 배제 / reg 2019(2018.4.2 등록상한 초과) → 미배제", () => {
     const baseGa = {
       ...qualifying,
       saMokBaseArticle: "가" as const,
+      isApartment: false,
+      terminatedRegistrationType: "short_term" as const, // SR1225-18 — 비아파트 가목은 종전 단기였어야 부칙 제5조① 적용 주택
       businessRegistrationDate: new Date("2017-01-01"),
       rentalRegistrationDate: new Date("2017-01-01"),
     };
-    expect(rentalExcluded(run(inputWith(baseGa)))).toBe(true);
-    const late = run(inputWith({
+    expect(saExcluded(run(sellingSaMok(baseGa)))).toBe(true);
+    const late = run(sellingSaMok({
       ...baseGa,
       businessRegistrationDate: new Date("2019-01-01"),
       rentalRegistrationDate: new Date("2019-01-01"),
     }));
-    expect(rentalExcluded(late)).toBe(false);
+    expect(saExcluded(late)).toBe(false);
   });
 });
 

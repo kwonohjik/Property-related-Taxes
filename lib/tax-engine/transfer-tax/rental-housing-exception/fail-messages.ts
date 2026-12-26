@@ -58,7 +58,7 @@ export function buildFailMessage(
     case "RENTAL_PERIOD_SHORT":
       return `${n}호 의무임대기간 ${requiredYears}년 미충족 (현재: ${Math.floor(unit.rentalMonths / 12)}년 ${unit.rentalMonths % 12}개월)`;
     case "STANDARD_PRICE_EXCEEDED":
-      return `${n}호 임대개시일 기준시가 ${(stdPriceCap / 100_000_000).toFixed(0)}억원 초과 (입력값: ${(unit.standardPriceAtRentalStart / 100_000_000).toFixed(2)}억원)`;
+      return `${n}호 임대개시일 기준시가 ${(stdPriceCap / 100_000_000).toFixed(0)}억원 초과 (입력값: ${unit.standardPriceAtRentalStart.toLocaleString("ko-KR")}원)`; // SR1225-67 — 6.00억원으로 반올림돼 초과가 안 보였다
     case "APARTMENT_RESTRICTED":
       return `${n}호: 해당 유형(${article}목)에서 아파트는 §155⑳ 특례 대상이 아닙니다.`;
     case "SHORT_TERM_REGULATED":

@@ -68,11 +68,8 @@ interface Props {
 export function HouseEntryUnavoidableOutsideCapitalBlock({ house, onUpdate, otherUocRowNumber, transferDate }: Props) {
   const on = house.oneHouseUnavoidableOutsideCapital === true;
   /**
-   * 「수도권 밖」 요건 — 행 주소로 **판정만** 한다.
-   *
-   * ⚠️ 게이트로 쓰지 않는다. 엔진(`qualifiesUnavoidableOutsideCapital`)은 소재를 보지 않고
-   *    사용자 선언을 믿는데, 이 PR은 **순수 이관**이라 그 계약을 바꾸지 않는다.
-   *    모순은 화면이 말로 밝힌다(침묵 금지).
+   * 「수도권 밖」 요건 — 행 법정동코드로 판정한다. 수도권이거나 주소가 없으면 엔진이 적용하지 않고
+   * ⑧도 주소 칸에서 막는다(2026-12-26). 여기서는 수도권일 때 이유를 미리 밝힌다.
    */
   const inCapital = isCapitalAreaByRegionCode(house.regionCode || undefined);
 
