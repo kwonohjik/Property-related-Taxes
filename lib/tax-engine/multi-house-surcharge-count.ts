@@ -25,6 +25,7 @@ import { isSmallNewHouseSpecial, resolvePopulationDeclineSecondHome } from "./mu
 import { isCapitalAreaHouse } from "./multi-house-surcharge-12ho";
 import { isEupMyeonByRegionCode } from "./multi-house-surcharge-region-criteria";
 import { classifyRegionCriteriaByCode } from "./multi-house-surcharge-region-criteria";
+import { regionCriteriaOf } from "./multi-house-surcharge-region-criteria";
 import { classifyRegionCriteriaDetail } from "./multi-house-surcharge-region-criteria";
 import type { RegionCriteriaReason } from "./multi-house-surcharge-region-criteria";
 import type { RegionCriteriaDetail } from "./multi-house-surcharge-region-criteria";
@@ -563,13 +564,6 @@ export function isLowPriceLocalHouseUndecidable(house: HouseInfo): boolean {
   return regionCriteriaOf(house) === "VALUE" && (house.transferOfficialPrice ?? house.officialPrice) <= 0;
 }
 
-/** 지역기준·가액기준 — 명시 값 → 법정동코드 분류 → 수동 지역 구분(`capital` 외는 가액기준) 순 */
-function regionCriteriaOf(house: HouseInfo): "REGION" | "VALUE" {
-  return (
-    house.regionCriteria ??
-    (house.regionCode ? classifyRegionCriteriaByCode(house.regionCode) : house.region === "capital" ? "REGION" : "VALUE")
-  );
-}
 
 export function countEffectiveHouses(
   houses: HouseInfo[],

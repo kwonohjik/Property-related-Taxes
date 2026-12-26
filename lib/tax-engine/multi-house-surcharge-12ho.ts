@@ -13,6 +13,7 @@
 import { MULTI_HOUSE } from "./legal-codes";
 import { classifyPopulationDeclineArea, populationDeclineLocationExcluded, toSigunguCode } from "./data/population-decline-areas";
 import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
+import { regionCriteriaOf } from "./multi-house-surcharge-region-criteria";
 import type { HouseInfo, PresaleRight } from "./types/multi-house-surcharge.types";
 
 /**
@@ -136,7 +137,7 @@ export function secondHomeAreaTypeUnknownWarning(house: Pick<HouseInfo, "id">): 
  * 읽고(`acqPriceUndecided`) 주택 수에 산입한다(「모름 = 혜택 불성립」). 확인 필요 경고는 중과가 남는 경로(Step 6)가 낸다.
  *
  * null = 다·라목 대상 아님(소재·시행 시기·취득일·가액 중 하나라도 불충족 — 한도 초과는 일반 산입).
- * `qualifies: false` = 가액까지 맞지만 취득 전 보유주택·권리와 같은 시·군·구(다·라목 2호).
+ * `qualifies: false` = 가액까지 맞지만 취득 전 보유주택·권리와 같은 시·군·구(다·라목 2) — 같은 날 취득 · 주소가 없어 모름 포함 · SR1225-98·137).
  * 등록·신청 요건은 없다 — 다·라목 문언은 취득시기·소재·동일 시·군·구·가액만 요구하고, ⑩이 위임한
  * 시행규칙 §82(현행·2027.1.1. 시행예정본)에도 다·라목 확인 절차가 없다. 요건을 갖추면 당연 적용.
  */
@@ -177,49 +178,75 @@ export function resolvePopulationDeclineSecondHome(
   const acqPriceKnown = acqPrice > 0;
   if (acqPriceKnown && acqPrice > popCap) return null; // 한도 초과 → 배제 미적용, 일반 산입
 
-  // 다목 2호·라목 2호: 해당 주택 취득 전에 보유한 주택과 동일한 시·군·구에
-  // 소재하는 주택이 아닐 것. 동일 시·군·구 보유주택이 있으면 특례 미적용(산입).
-  // regionCode 미제공(boolean override 경로)이면 비교 불가 → 제한 미적용(특례 유지).
-  const warnings: string[] = [];
-  const candidateSgg = toSigunguCode(house.regionCode);
-  let hasSameSigunguPriorHouse = false;
-  if (candidateSgg) {
-    for (const other of houses) {
-      if (other.id === house.id) continue;
-      // "취득 전에 보유한 주택" — 후보 취득일 이전(또는 동일)에 취득한 주택만 비교
-      if (other.acquisitionDate > house.acquisitionDate) continue;
-      const otherSgg = toSigunguCode(other.regionCode);
-      if (otherSgg && otherSgg === candidateSgg) {
-        hasSameSigunguPriorHouse = true;
-        break;
-      }
-    }
-    // 다·라목 2호 괄호: 취득 전에 보유한 입주권/분양권을 통해 공급하는 주택도 비교 대상.
-    // 권리 소재지(공급주택 시·군·구)를 후보와 비교. 주택 수 산입 여부와 무관(보유 사실 기준).
-    if (!hasSameSigunguPriorHouse) {
-      for (const right of presaleRights) {
-        if (right.acquisitionDate > house.acquisitionDate) continue;
-        const rightSgg = toSigunguCode(right.regionCode);
-        if (rightSgg && rightSgg === candidateSgg) {
-          hasSameSigunguPriorHouse = true;
-          break;
-        }
-      }
-    }
-  } else {
-    // regionCode 미제공(boolean override 경로) → 동일 시·군·구 요건 검증 불가.
-    // 제한규정 미적용(특례 유지)하되 미검증 사실을 경고로 노출.
-    warnings.push(
-      `주택 ${house.id}: 인구감소지역 세컨드홈 특례 — 주소(시·군·구) 미입력으로 '취득 전 보유주택과 동일 시·군·구' 요건(소령 §167의3①12 다·라목 2호)을 검증하지 못했습니다.`,
-    );
+  // 다목 2)·라목 2): 해당 주택 취득 전에 보유한 주택(권리 포함)과 동일한 시·군·구에 소재하는 주택이 아닐 것(SR1225-98 · SR1225-137).
+  const prior = priorHoldingInSameSigungu(house, houses, presaleRights);
+  const warnings = prior === "none" ? [] : [priorHoldingWarning(house, prior)];
+  const notQualified = prior === "prior" || prior === "same_day" || prior === "no_address";
+  // MHS2612-MS-06 — 2)로 불충족이 확정된 행은 가액을 몰라도 결론이 같다 → 미입력 표지 없음(2) 사유 문구만).
+  if (!notQualified && !acqPriceKnown) return { qualifies: false, popCap, warnings: [], acqPriceUndecided: true };
+  return { qualifies: !notQualified, popCap, warnings };
+}
+
+/**
+ * 다목 2)·라목 2) 비교 결과 — 앞의 것이 이긴다.
+ * - `prior`: 취득 전부터 보유한 같은 시·군·구 주택(권리)이 있다 → 불성립
+ * - `same_day`: 같은 날 취득한 같은 시·군·구 주택이 있다 → 불성립 + 확인 필요(SR1225-98 · 결정 Q-44 (가) — 「취득 전」에 같은 날이 드는지 정한 해석 미확인)
+ * - `no_address`: 취득 전 보유 주택(권리)과 같은 시·군·구인지 주소가 없어 모른다 → 불성립 + 확인 필요(SR1225-137 · 결정 Q-53 (가))
+ */
+type PriorHolding = "prior" | "same_day" | "no_address" | "none";
+
+interface SigunguRow {
+  regionCode?: string;
+  region?: string;
+  regionCriteria?: "REGION" | "VALUE";
+}
+
+/**
+ * SR1225-137 — 비교 주택(권리)이 후보와 같은 시·군·구인가. 코드가 둘 다 있으면 시·군·구 코드로 가른다. 하나라도 없으면
+ * 다름이 확정되는 두 경우만 `different`다(결정 Q-53의 예외).
+ * 1. 두 집의 지역 구분(지역기준 · 가액기준 — 영 §167의3①1호)이 겹치지 않는다.
+ * 2. 후보 주소가 없고, 비교 주택의 시·군·구가 후보 취득일 현재 인구감소지역·관심지역 목록 밖이다 — 후보가 목록 안에 있어야
+ *    이 특례를 받으므로 두 곳이 같을 수 없다. 목록 판정은 후보 자신의 판정(SR1225-105 · 추가 결정 2)과 같은 함수다.
+ */
+function sameSigunguRelation(candidate: HouseInfo, other: SigunguRow): "same" | "different" | "unknown" {
+  const a = toSigunguCode(candidate.regionCode);
+  const b = toSigunguCode(other.regionCode);
+  if (a && b) return a === b ? "same" : "different";
+  if (regionCriteriaOf(candidate) !== regionCriteriaOf(other)) return "different";
+  if (!a && b && !designatedSecondHomeArea(other.regionCode!, candidate.acquisitionDate)) return "different";
+  return "unknown";
+}
+
+/** 그 법정동 코드가 기준일 현재 세법 대상 인구감소지역·관심지역인가 — 목록에 있고 소재지 단서(수도권 비접경·광역시 자치구)로 빠지지 않는다 */
+function designatedSecondHomeArea(regionCode: string, asOf: Date): boolean {
+  const kind = classifyPopulationDeclineArea(regionCode, asOf).kind;
+  return kind !== null && populationDeclineLocationExcluded(regionCode, kind, asOf) === null;
+}
+
+function priorHoldingInSameSigungu(house: HouseInfo, houses: readonly HouseInfo[], presaleRights: readonly PresaleRight[]): PriorHolding {
+  const candidateAcq = house.acquisitionDate.getTime();
+  const found = new Set<PriorHolding>();
+  const compare = (start: number, other: SigunguRow) => {
+    if (start > candidateAcq) return;
+    const relation = sameSigunguRelation(house, other);
+    if (relation === "unknown") found.add("no_address");
+    else if (relation === "same") found.add(start < candidateAcq ? "prior" : "same_day");
+  };
+  for (const other of houses) if (other.id !== house.id) compare(other.acquisitionDate.getTime(), other);
+  // 괄호: 취득 전에 보유한 입주권·분양권을 통해 공급하는 주택도 비교 대상 — 권리 소재지(공급주택 시·군·구)로 본다. 주택 수 산입 여부와 무관(보유 사실 기준).
+  for (const right of presaleRights) compare(right.acquisitionDate.getTime(), right);
+  return (["prior", "same_day", "no_address"] as const).find((k) => found.has(k)) ?? "none";
+}
+
+function priorHoldingWarning(house: Pick<HouseInfo, "id">, prior: Exclude<PriorHolding, "none">): string {
+  const basis = MULTI_HOUSE.SECOND_HOME_PRIOR_HOLDING_BASIS;
+  if (prior === "same_day") {
+    // SR1225-98 — 「취득 전」 문언에 같은 날이 드는지 정한 해석을 찾지 못했다(결정 Q-44 (가): 불성립 유지 · 문구만 확인 필요로)
+    return `주택 ${house.id}: 같은 날 취득한 같은 시·군·구 주택이 있습니다. 취득 전부터 보유했는지 확인이 필요합니다 — 특례를 적용하지 않고 주택 수에 넣었습니다(같은 날 취득이 「취득 전」 보유에 드는지 정한 해석은 찾지 못했습니다 · ${basis}).`;
   }
-  if (hasSameSigunguPriorHouse) {
-    // 동일 시·군·구 보유주택 존재 → 다목·라목 2호 미충족 → 특례 미적용, 일반 산입
-    warnings.push(
-      `주택 ${house.id}: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).`,
-    );
+  if (prior === "no_address") {
+    // SR1225-137
+    return `주택 ${house.id}: 취득 전부터 보유한 주택(조합원입주권·분양권 포함)이 같은 시·군·구에 있는지 주소가 없어 확인하지 못했습니다. 특례를 적용하지 않고 주택 수에 넣었습니다 — 주소를 넣으면 다시 판정합니다(${basis}).`;
   }
-  // MHS2612-MS-06 — 2호로 불충족이 확정된 행은 가액을 몰라도 결론이 같다 → 미입력 표지 없음(2호 사유 문구만).
-  if (!hasSameSigunguPriorHouse && !acqPriceKnown) return { qualifies: false, popCap, warnings: [], acqPriceUndecided: true };
-  return { qualifies: !hasSameSigunguPriorHouse, popCap, warnings };
+  return `주택 ${house.id}: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).`;
 }
