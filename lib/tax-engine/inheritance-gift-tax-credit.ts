@@ -287,6 +287,8 @@ export interface InheritanceTaxCreditParams {
    * 정기신고 + 과소신고일 때만 호출부(inheritance-tax.ts)가 넘긴다.
    */
   reportedFiling?: { taxBase: number; corporateExemptionAmount: number };
+  /** 영리법인 사전증여의 §28 공제(유증분 면제 제외) — 여기서 공제하지 않고 §30③ 상한에서만 뺀다 */
+  corporateGiftCredit?: number;
   /** 피상속인 거주 구분 — §29는 「거주자의 사망으로 상속세를 부과하는 경우」만. 미전달 = 거주자 */
   decedentType?: "resident" | "non_resident";
 }
@@ -311,6 +313,7 @@ export function calcInheritanceTaxCredits(
     heirGiftCreditBasis,
     decedentType,
     reportedFiling,
+    corporateGiftCredit = 0,
   } = params;
 
   const totalComputedTax = computedTax + generationSkipSurcharge;
@@ -347,7 +350,7 @@ export function calcInheritanceTaxCredits(
     (g) => g.specialTreatmentType !== undefined,
   );
 
-  const { creditAmount: giftTaxCredit, breakdown: giftBreakdown } =
+  const { creditAmount: giftTaxCreditBeforeCap, breakdown: giftBreakdown } =
     calcGiftTaxCredit(
       normalPriorGifts,
       // §28② 전단 「상속세산출세액」= §26 정의어(§27 할증 제외 — §69①은 할증을 괄호로 따로 넣는다, 교재 1866). 대법원
@@ -360,6 +363,18 @@ export function calcInheritanceTaxCredits(
     );
   allBreakdown.push(...giftBreakdown);
   appliedLaws.add(TAX_CREDIT.GIFT_TAX_CREDIT);
+  // §28~§30 공제 합계가 산출세액을 넘는 부분은 없는 것으로 한다(서일46014-10996, 2002.7.31.). 감정평가수수료 등으로 상속세 과세표준이
+  //   증여 과세표준보다 작으면 상속인별 한도의 합이 산출세액을 넘는다 — 넘는 만큼 §29가 음수로 나오던 결함(세액공제 리뷰 N-11).
+  //   세대생략 할증까지는 종전대로 공제한다(「산출세액」에 할증이 드는지는 확인 필요 — 리뷰 C-1).
+  const giftTaxCredit = Math.min(giftTaxCreditBeforeCap, totalComputedTax);
+  if (giftTaxCredit < giftTaxCreditBeforeCap) {
+    allBreakdown.push({
+      label: "증여세액공제 — 산출세액(할증 포함)을 넘는 부분은 공제하지 않음",
+      amount: giftTaxCredit,
+      lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
+      note: `공제 전 ${giftTaxCreditBeforeCap.toLocaleString("ko-KR")} (서일46014-10996)`,
+    });
+  }
 
   // 조특법 §30의5⑩ 직접 공제: specialTreatmentType prior의 giftTaxPaid 합계
   // 한도: max(0, 산출세액 − 일반 §28 공제분) — 초과환급 불가
@@ -405,7 +420,7 @@ export function calcInheritanceTaxCredits(
     overallTaxBase: taxBase ?? 0,
     mode: "inheritance",
   });
-  const foreignTaxCredit = Math.min(foreignResult.creditAmount, remainingTax);
+  const foreignTaxCredit = Math.max(0, Math.min(foreignResult.creditAmount, remainingTax));
   allBreakdown.push(...foreignResult.breakdown);
   if (foreignTaxCredit > 0) appliedLaws.add(TAX_CREDIT.INH_FOREIGN);
 
@@ -417,12 +432,14 @@ export function calcInheritanceTaxCredits(
   remainingTax -= foreignTaxCredit;
 
   // 3. 단기재상속세액공제 (§30) — 상한 = max(0, §26 산출세액 − §28·특례 − §29)(§30③, 할증 제외 · 2003~2019 개시분도 같음).
+  //   영리법인 사전증여의 공제도 「제28조에 따라 공제되는 증여세액」(상속증여세과-544 · 재산세제과-470)이라 상한에서 뺀다.
   //   remainingTax(할증 포함 잔액)도 넘지 않는다. band·재산별 계산·사유 echo는 calcLimitedShortTermReinheritCredit.
   const shortTerm = calcLimitedShortTermReinheritCredit({
     creditInput,
     deathDate,
     computedTax,
     giftTaxCredit: giftTaxCredit + specialTreatmentCredit,
+    corporateGiftCredit,
     foreignTaxCredit,
     remainingTax,
   });

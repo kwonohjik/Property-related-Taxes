@@ -13,6 +13,7 @@ import { familyBusinessInputIssues } from "./family-business-input-issues";
 import { familyBusinessYearsIssue } from "./family-business-input-issues";
 import { deathDateBelowTaxFloor } from "./inheritance-required-inputs";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "./inheritance-required-inputs";
+import { unrealDeathDateMessage } from "./inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "./inheritance-required-inputs";
 import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "./inheritance-required-inputs";
 import { inheritancePre2000GiftsOver30B } from "./pre-2000-gift-rate-transition";
@@ -135,6 +136,8 @@ export function validateInheritanceTaxInput(
   input: InheritanceTaxInput,
 ): string | null {
   if (!input.deathDate) return "상속개시일을 입력하세요.";
+  const unrealDeathDate = unrealDeathDateMessage(input.deathDate);
+  if (unrealDeathDate) return unrealDeathDate;
   if (deathDateBelowTaxFloor(input.deathDate)) return PRE_2016_INHERITANCE_TAX_MESSAGE;
   // 2027.7.1. 이후 상속의 가업상속공제(개정 §18의2 미반영) — ⑫·4단계 진행과 같은 술어. 화면이 가업 칸을 숨기므로 아래 가업 요건 검사보다 먼저 본다
   if (familyBusinessAmendedClaim(input.deathDate, input.decedentType, input.deductionInput))

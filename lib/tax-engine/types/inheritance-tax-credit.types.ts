@@ -259,5 +259,7 @@ export interface TaxCreditResult {
     limit: number;
     /** 상한 계산에 쓴 상속세 산출세액(§26) — 있으면 할증 제외 기준으로 계산한 결과다(옛 이력 구분용 echo). */
     computedTax?: number;
+    /** 상한에서 뺀 영리법인 사전증여의 §28 공제 — 있을 때만 (옛 이력은 빼지 않고 계산했다) */
+    corporateGiftCredit?: number;
   };
 }

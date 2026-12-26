@@ -30,6 +30,7 @@ import {
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { unrealDeathDateMessage } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
 import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
@@ -187,6 +188,8 @@ interface InheritanceRequiredShape {
 
 /** 상속세 본체(`inheritanceTaxInputSchema`) superRefine 에서 호출 */
 export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx: Ctx): void {
+  const unrealDeathDate = unrealDeathDateMessage(d.deathDate);
+  if (unrealDeathDate) add(ctx, ["deathDate"], unrealDeathDate);
   if (deathDateBelowTaxFloor(d.deathDate)) add(ctx, ["deathDate"], PRE_2016_INHERITANCE_TAX_MESSAGE);
   // 2027.7.1. 이후 상속의 가업상속공제 — ⑧ validateInheritanceTaxInput과 같은 술어
   if (familyBusinessAmendedClaim(d.deathDate, d.decedentType, d.deductionInput))

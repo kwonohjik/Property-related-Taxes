@@ -232,6 +232,9 @@ function buildSection30Formula(
       limit,
     } = detail;
     const priorSum = perAsset.reduce((s, p) => s + p.priorValue, 0);
+    // 상한에서 뺀 §28 공제 — 영리법인 사전증여분은 결정세액에서 따로 빼는 값이라 echo로 받는다(옛 이력은 없음)
+    const corporateGiftCredit = detail.corporateGiftCredit ?? 0;
+    const priorGiftCredits = credit.giftTaxCredit + credit.specialTreatmentCredit + corporateGiftCredit;
     return (
       <>
         <div>
@@ -283,15 +286,19 @@ function buildSection30Formula(
             {/* 2019.12.31. 이전 상속개시분의 구 §30③은 차감 규정이라 한도 조문 번호를 붙이지 않는다 */}
             {pre2020Deduction ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} = 산출세액(세대생략 할증 제외) − 증여세액공제
             − 외국납부세액공제 = <Amt val={detail.computedTax} /> −{" "}
-            <Amt val={credit.giftTaxCredit + credit.specialTreatmentCredit} /> − <Amt val={credit.foreignTaxCredit} /> ={" "}
+            <Amt val={priorGiftCredits} /> − <Amt val={credit.foreignTaxCredit} /> ={" "}
             <Amt val={limit} />
-            {detail.computedTax - credit.giftTaxCredit - credit.specialTreatmentCredit - credit.foreignTaxCredit < 0 &&
-              "(0원보다 작으면 0원)"}{" "}
+            {detail.computedTax - priorGiftCredits - credit.foreignTaxCredit < 0 && "(0원보다 작으면 0원)"}{" "}
             {creditAmount <= limit
               ? "≥ 공제액 → 전액 공제"
               : limit === 0
                 ? "→ 공제할 한도가 없어 공제하지 않음"
                 : "→ 한도까지 공제"}
+            {corporateGiftCredit > 0 && (
+              <div>
+                ※ 증여세액공제에는 영리법인 사전증여의 공제 <Amt val={corporateGiftCredit} />이 들어 있습니다.
+              </div>
+            )}
           </div>
         ) : (
           <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">

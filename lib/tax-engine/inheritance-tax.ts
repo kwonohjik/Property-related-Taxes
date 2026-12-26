@@ -305,6 +305,8 @@ export function calcInheritanceTax(
       deathDate: input.deathDate,
       // §69①2호 — 영리법인 면제(§3의2②)를 신고세액공제 기준에서 차감 (Path B fallback)
       corporateExemptionAmount,
+      // §30③ — 영리법인 사전증여의 §28 공제(유증분 면제는 넣지 않는다 — 순서는 세액공제 리뷰 C-2 확인 필요)
+      corporateGiftCredit: corpStep.corporateExemption?.amount ?? 0,
       // §69①1호 — §74 징수유예액도 신고세액공제 기준에서 차감 (STEP 13.1·13.2 재계산도 같은 클로저)
       culturalHeritageDeferredTax: culturalHeritageDeferral.deferredTax,
       heirGiftCreditBasis,

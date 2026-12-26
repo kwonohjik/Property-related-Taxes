@@ -18,7 +18,8 @@
  *   2002.12.31. 이전 — 계산 범위 밖(validate 차단).
  */
 
-import { differenceInYears, addYears, parseISO } from "../utc-date";
+import { parseISO } from "../utc-date";
+import { periodEndFrom } from "../civil-period";
 import { TAX_CREDIT } from "../legal-codes";
 import { applyRate, safeMultiplyThenDivide } from "../tax-utils";
 import type { CalculationStep } from "../types/inheritance-gift.types";
@@ -90,11 +91,13 @@ export function getShortTermReinheritRate(band: number): number {
 /**
  * 1차·2차 상속개시일로 §30②2호 공제율 구간(band)을 도출.
  *
- * 법령 "N년 이내" = 1차 상속개시일 + N년이 되는 날까지(경계 포함). 따라서 올림 banding:
- *   - 기간이 (N-1, N]년이면 band N. 정확히 N년이면 band N(경계 포함).
+ * 법령 "N년 이내" = 1차 상속개시일부터 N년의 만료일까지(당일 포함). 만료일은 국세기본법 §4 → 민법 §157·§160
+ *   (초일불산입 — `civil-period`의 `periodEndFrom`)이라 2.28. 개시의 만료 연도가 윤년이면 2.29.까지다. 올림 banding:
+ *   - (N-1년 만료일, N년 만료일]이면 band N.
  *
  * 예: 2020-07-05 → 2022-10-10 = 2년 3개월 → band 3 ("3년 이내") → 80%.
  *     2020-07-05 → 2022-07-05 = 정확히 2년 → band 2 ("2년 이내") → 90%.
+ *     2019-02-28 → 2020-02-29 = 1년 만료일 당일 → band 1 ("1년 이내") → 100%.
  *     동일일 → band 0 → 100%.
  *
  * @param priorDeathDate 1차 상속개시일 (YYYY-MM-DD)
@@ -106,9 +109,9 @@ export function deriveShortTermReinheritBand(
 ): number {
   const prior = parseISO(priorDeathDate);
   const current = parseISO(currentDeathDate);
-  const fullYears = differenceInYears(current, prior); // 버림(완성 연수)
-  const anniversary = addYears(prior, fullYears);
-  return current > anniversary ? fullYears + 1 : fullYears;
+  if (current <= prior) return 0;
+  const years = current.getUTCFullYear() - prior.getUTCFullYear(); // 만료일이 이 연도 안에 있는 연수
+  return current > periodEndFrom(prior, years) ? years + 1 : years;
 }
 
 // ============================================================
@@ -348,6 +351,8 @@ export interface LimitedShortTermReinheritInput {
   computedTax: number;
   /** 먼저 공제한 증여세액공제(§28) + 조특 §30의5⑩·§30의6 특례 증여세액 */
   giftTaxCredit: number;
+  /** 영리법인 사전증여의 §28 증여세액공제 — 결정세액에서 따로 빼지만 §30③의 「제28조에 따라 공제되는 증여세액」이다 */
+  corporateGiftCredit?: number;
   /** 먼저 공제한 외국납부세액공제(§29) */
   foreignTaxCredit: number;
   /** 할증 포함 잔액(산출세액 + 할증 − 선행 공제) — 결정세액 음수 방지 클램프 */
@@ -371,7 +376,7 @@ export interface LimitedShortTermReinheritResult {
 export function calcLimitedShortTermReinheritCredit(
   input: LimitedShortTermReinheritInput,
 ): LimitedShortTermReinheritResult {
-  const { creditInput: ci, deathDate, computedTax, giftTaxCredit, foreignTaxCredit, remainingTax } = input;
+  const { creditInput: ci, deathDate, computedTax, giftTaxCredit, corporateGiftCredit = 0, foreignTaxCredit, remainingTax } = input;
   const band =
     ci.shortTermReinheritPriorDeathDate && deathDate
       ? deriveShortTermReinheritBand(ci.shortTermReinheritPriorDeathDate, deathDate)
@@ -390,7 +395,7 @@ export function calcLimitedShortTermReinheritCredit(
     currentDeathDate: deathDate,
     priorTaxEquivalent: ci.shortTermReinheritPriorTaxEquivalent,
   });
-  const limit = Math.min(remainingTax, Math.max(0, computedTax - giftTaxCredit - foreignTaxCredit));
+  const limit = Math.min(remainingTax, Math.max(0, computedTax - giftTaxCredit - corporateGiftCredit - foreignTaxCredit));
   const credit = Math.min(r.creditAmount, limit);
   const pre2020 = isShortTermReinheritPre2020Regime(deathDate);
   const breakdown = [...r.breakdown];
@@ -418,6 +423,7 @@ export function calcLimitedShortTermReinheritCredit(
           creditAmount: perAssetTotal,
           limit,
           computedTax,
+          ...(corporateGiftCredit > 0 ? { corporateGiftCredit } : {}),
         }
       : undefined;
   return { credit, detail, breakdown, appliedLaws };

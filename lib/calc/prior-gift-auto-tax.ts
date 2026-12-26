@@ -26,6 +26,7 @@ import { resolveExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-wind
 import { explicitRowsInMixedSameDateGroups } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
 import type { ExplicitAwareRow, ResolvedExplicitRows } from "@/lib/tax-engine/deductions/prior-gift-window-caps";
 import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { giftPriorTaxCreditLimit } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
 import { parseISO } from "@/lib/tax-engine/utc-date";
@@ -106,6 +107,14 @@ function isAggregatable(g: PriorGift): boolean {
   );
 }
 
+/**
+ * §47② 「해당 증여일 전 10년 이내에 동일인으로부터 받은 증여재산가액을 합친 금액이 1천만원 이상인 경우에는 그 가액을 … 가산한다」 —
+ * 앞 증여만 합친 금액으로 판정한다(엔진 `aggregatePriorGiftsForGift`와 같은 해석). 미만이면 이 회차는 단독으로 과세됐다.
+ */
+function meetsAggregationThreshold(gifts: PriorGift[], priorIdx: number[]): boolean {
+  return priorIdx.reduce((s, i) => s + gifts[i].giftAmount, 0) >= GIFT.AGGREGATION_THRESHOLD;
+}
+
 /** 영리법인 합산 자동계산 대상 행 — 영리법인(수증자 지정)·가액·증여일이 있고 조특법 특례가 아닌 행 */
 function isCorporateAggregatable(g: PriorGift): boolean {
   return (
@@ -150,7 +159,7 @@ export function autoComputeCorporateGiftTaxInList(gifts: PriorGift[], index: num
         isEarlier(i) &&
         isWithinSec47Window(gifts[i].giftDate, ref),
     );
-  if (priorIdx.length === 0) return single;
+  if (priorIdx.length === 0 || !meetsAggregationThreshold(gifts, priorIdx)) return single;
 
   const windowAmount = priorIdx.reduce((s, i) => s + gifts[i].giftAmount, target.giftAmount);
   const aggregatedTax = estimateTax(windowAmount, target.giftDate);
@@ -169,6 +178,7 @@ export function autoComputeCorporateGiftTaxInList(gifts: PriorGift[], index: num
  * 증여세산출세액」)는 합산 산출세액에서 앞 회차 세액(§58)을 뺀 값이다
  * (서면인터넷방문상담4팀-1833, 2005.10.6. · 교재 인용 서사-916, 2004.6.22.).
  *
+ *   앞 증여 합계가 1천만원 미만이면 가산하지 않는다(§47②) — 이 회차 가액 − 남은 §53 공제에 세율.
  *   합산 과세표준 = Σ(합산기간 안 증여재산가액 − §53 순차 공제)   [기간: 10년, 1999.1.1. 전 증여분 5년]
  *   합산 산출세액 = §56 세율 (§55② 과세최저한 포함)
  *   앞 회차 공제 = Min(앞 회차 기납부 증여세 합, 합산 산출세액 × 앞 회차 과세표준 ÷ 합산 과세표준)  [§58]
@@ -251,6 +261,10 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number,
   const originalDeductions = resolved ? sequentialRelationDeductions(resolved.rows) : donorIdx.map(() => 0);
   const posOf = (i: number) => donorIdx.indexOf(i);
   const originalDeductionOf = (i: number) => originalDeductions[posOf(i)] ?? 0;
+  // §47② 1천만원 미달 — 앞 증여를 가산하지 않고 이 회차만 과세한다. 앞 증여가 쓴 증여재산공제는 §53 후단 10년 한도에 들어가므로
+  // 남은 공제만 뺀다(엔진 `aggregatePriorGiftsForGift`의 미달 안내와 같은 규칙 — 세액공제 리뷰 N-33).
+  if (!meetsAggregationThreshold(gifts, priorIdx))
+    return estimateTax(Math.max(0, target.giftAmount - originalDeductionOf(index) - mbs[index]), target.giftDate);
   // 이번 합산의 과세표준 — 합산기간 안 증여에 §53 공제를 날짜순으로 + 그 증여들에 적용된 §53의2 공제
   // (§53의2①② 「§53 공제와 별개로 과세가액에서 공제」 · ③ 「공제받았거나 받을 금액」 합계 1억 — §53과 같은 문형).
   // 설명되는 명시 행은 입력된 창 밖 앞 증여가 쓰던 몫을 자동 행과 같이 받는다(엔진 「풀린 공제」와 같은 판정).
@@ -395,6 +409,16 @@ export function refreshAggregatedPriorGiftTaxes(
     if (tax !== out[i].giftTaxPaid) out[i] = { ...out[i], giftTaxPaid: tax, priorGiftTaxSource: "auto" };
   }
   return out;
+}
+
+/**
+ * 편집 중인 행의 자동 세액 (상속세 모드) — 증여일·가액·수증자 수정으로 회차 순서가 바뀌면 새로 앞 회차가 된 행의 자동값부터 고친 뒤
+ * 이 행을 계산한다. 옛 값(이 행을 앞 회차로 합산한 세액)을 그대로 빼면 이 행 세액이 적게 남고, 목록 갱신은 고친 행을 다시 계산하지
+ * 않는다(세액공제 리뷰 N-31 — 월만 고쳐 순서가 뒤집히면 71,111,112, 처음부터 입력하면 75,000,000).
+ */
+export function autoComputeEditedPriorGiftTax(prev: PriorGift[], index: number, edited: PriorGift, heirs?: readonly Heir[]): number {
+  const next = prev.map((g, i) => (i === index ? edited : g));
+  return autoComputePriorGiftTaxInList(refreshAggregatedPriorGiftTaxes(prev, next, heirs), index, heirs);
 }
 
 /**
