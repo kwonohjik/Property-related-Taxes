@@ -67,6 +67,15 @@ export function ReductionAmountRows({ result }: { result: AcquisitionTaxResult }
   );
 }
 
+/** 아래 묶음이 그리는 상세 키 — 출력 선택 항목의 노출 판정과 함께 쓴다 */
+const REDUCTION_DETAIL_KEYS = [
+  "selfCultivationReductionDetail", "privateRentalDetail", "replacementDetail", "urbanRedevDetail", "agriFacilityDetail",
+  "returnFarmerDetail", "seominHouseDetail", "calamityDetail", "veteranLoanDetail", "popDeclineDetail", "unsoldAptDetail",
+  "ruralHousingDetail", "vacantHouseDetail", "knowledgeCenterDetail", "startupDetail", "factoryRelocDetail",
+] as const satisfies readonly (keyof AcquisitionTaxResult)[];
+
+export const hasReductionDetail = (result: AcquisitionTaxResult) => REDUCTION_DETAIL_KEYS.some((k) => result[k] !== undefined);
+
 /**
  * 감면 상세 카드 묶음 — 자경농지·민간임대사업자·토지수용 대체취득·주거환경개선·재개발·농업용 시설·귀농인·서민주택·천재지변 피해·국가유공자 대부금·인구감소지역 주택·지방 미분양 아파트·농어촌 주택개량·빈집 정비·지식산업센터·창업중소기업·공장 지방 이전
  * 순차 적용(§180 종전 단서)의 「다른 감면 1건」(`stackedReduction`)은 1차 감면 카드(`reductionType`)에만 보인다.
