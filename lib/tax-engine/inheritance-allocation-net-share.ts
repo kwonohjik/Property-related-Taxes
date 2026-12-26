@@ -13,6 +13,7 @@
  */
 
 import { EXEMPTION, INH } from "./legal-codes";
+import { bigIntRoundDiv } from "./inheritance-allocation-corporate";
 import type { HeirAllocationResult } from "./types/inheritance-allocation-result.types";
 
 /**
@@ -74,4 +75,46 @@ export function resolveNetShares(i: NetSharesInput): NetShares {
         : {},
     undistributedDeduction: Math.max(0, i.ids.reduce((s, id) => s + shareOf(id), 0) - indirectDenominator),
   };
+}
+
+export interface NegativeShareInput {
+  /** 다목을 가진 사람 — 직접배부 과세표준(영리법인은 0 — 사전증여분은 배부 분모 밖) */
+  rows: { id: string; direct: number }[];
+  /** 가목 */
+  indirectNumerator: number;
+  netShares: NetShares;
+  /** 상증령 §3①2호 분모. 0 이하면 음수를 0으로만 하고 나누지 않는다 */
+  computedTaxShareDenominator: number;
+}
+
+/**
+ * 가목이 음수이고 조특법 특례 증여가 없을 때(호출부 판정) — 과세표준 상당액(직접 + 간접)이 음수인 사람을 0으로 보고
+ * 넘는 금액을 나머지 사람에게 과세표준 상당액 비율로 나눠 뺀다(사용자 결정 2026-12-26). 특례 증여가 있으면 부르지 않는다
+ * (문언 계산). 음수 처리 규정·직접 해석례는 찾지 못했다(확인 필요 — 결과 고지).
+ *
+ * @returns 음수인 사람이 없거나 간접배부 분모가 없으면 null(종전 계산). 있으면 바꿔 쓸 간접배부와 0으로 본 사람별 넘는 금액.
+ */
+export function redistributeNegativeTaxBaseShares(
+  i: NegativeShareInput,
+): { indirectOf: Map<string, number>; clamped: Record<string, number> } | null {
+  const denom = i.netShares.indirectDenominator;
+  if (denom <= 0) return null;
+  const values = i.rows.map(({ id, direct }) => ({
+    id,
+    direct,
+    value: direct + bigIntRoundDiv(BigInt(i.indirectNumerator) * BigInt(i.netShares.shareOf(id)), BigInt(denom)),
+  }));
+  const negatives = values.filter((v) => v.value < 0);
+  if (negatives.length === 0) return null;
+
+  const d = i.computedTaxShareDenominator;
+  const positiveSum = values.reduce((s, v) => s + Math.max(0, v.value), 0);
+  const indirectOf = new Map(
+    values.map(({ id, direct, value }) => {
+      const next =
+        value <= 0 ? 0 : d > 0 ? bigIntRoundDiv(BigInt(value) * BigInt(d), BigInt(positiveSum)) : value;
+      return [id, next - direct];
+    }),
+  );
+  return { indirectOf, clamped: Object.fromEntries(negatives.map((v) => [v.id, -v.value])) };
 }

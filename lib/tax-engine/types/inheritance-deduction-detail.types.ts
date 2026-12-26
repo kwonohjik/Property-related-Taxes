@@ -489,9 +489,10 @@ export interface PersonalDeductionDetail {
     heirId: string;
     name?: string; // 표시용 (id 직접 노출 금지)
     age: number; // 만 나이 (floor)
-    remainingYears: number; // 19 − age (§20③ 올림 반영)
+    remainingYears: number; // 19 − age (§20③ 올림 반영). 2016년 상속은 끝수 버림 — 생일 당일이 아니면 1 적다(최소 1)
     deduction: number; // remainingYears × 1,000만원
     isCohabitant?: boolean; // 동거가족(시령§18①) 여부 — 결과 화면 [동거가족] 구분 (P1)
+    isFetus?: boolean; // 태아 — 19년 (§20①2호 「태아를 포함한다」)
   }>;
   minorDeduction: number; // minorPerHeir 합계
 

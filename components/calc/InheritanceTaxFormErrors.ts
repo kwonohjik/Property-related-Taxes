@@ -7,6 +7,7 @@
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
+import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
@@ -222,6 +223,14 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       errors.push(
         "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)",
       );
+    // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — 칸이 이 단계 상속인·동거가족 카드에 있다. 최종 ⑧·⑫와 같은 술어
+    const [fetusIssue] = fetusAndBirthDateIssues({
+      heirs: form.heirs,
+      cohabitantDependents: form.cohabitantDependents,
+      priorGifts: form.priorGifts,
+      deathDate: form.deathDate || undefined,
+    });
+    if (fetusIssue) errors.push(fetusIssue.message);
     // 영리법인 주주의 납부의무자 범위(상속개시일별) — 주주 칸이 이 단계의 상속인 편집 모달에 있다. 최종 ⑧·⑫와 같은 술어
     const shareholderEraErr = corporateShareholderEraIssue(form.heirs, form.deathDate || undefined);
     if (shareholderEraErr) errors.push(shareholderEraErr.message);

@@ -62,6 +62,7 @@ import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reducti
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { underReportAmendmentIssue } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
+import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
@@ -198,6 +199,17 @@ export function validateInheritanceTaxInput(
         : `${who}의 주민등록번호를 입력하세요. (생년월일·성별 자동 도출 — 미입력 시 생년월일 직접 입력)`;
     }
   }
+
+  // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — ⑫·1단계 진행과 같은 술어
+  const [fetusIssue] = [input.preGiftsWithin10Years, input.creditInput?.priorGifts].flatMap((priorGifts) =>
+    fetusAndBirthDateIssues({
+      heirs: input.heirs,
+      cohabitantDependents: input.deductionInput?.cohabitantDependents,
+      priorGifts,
+      deathDate: input.deathDate,
+    }),
+  );
+  if (fetusIssue) return fetusIssue.message;
 
   // ⑧ 장애인공제(§20①4호)는 성별·연령별 기대여명 필요 → 장애인 heir 성별 필수 (자동추정 금지)
   //    상속인이 아닌 카드(수유자·뒤 순위 친족)는 공제 대상이 아니라 칸도 없다 — ⑫와 같은 술어

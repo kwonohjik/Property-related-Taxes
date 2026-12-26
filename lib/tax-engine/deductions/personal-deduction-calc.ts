@@ -11,6 +11,7 @@
  *   1호(자녀) + 2호(미성년) 합산 가능 / 4호(장애인) + 1·2·3호·§19 합산 가능.
  *   그 외 불가 → 연로자(3호)는 배우자공제·자녀공제와 합산 불가(대상 제외).
  * §20③: 2호·4호 적용 시 1년 미만의 기간은 1년으로 한다.
+ * 2016년 상속은 2호·4호 연수의 끝수를 버린다(`truncatesS20Fraction`).
  *
  * 법령 근거: 상증법 §20 (mst 276123, 시행 2026-01-02) — KoreanLaw 본문 축자 확인.
  */
@@ -84,6 +85,14 @@ export function resolveS20Params(deathDate?: string): S20Params {
     : { childAmount: 50_000_000, perYearAmount: 10_000_000, minorAgeLimit: 19, elderAgeThreshold: 65, elderAmount: 50_000_000 };
 }
 
+/**
+ * 2016년 상속 — §20①2호·4호 연수의 소수점 이하를 버리는 구간(2016.1.1. 시행본 2호 괄호 「이하 이 항에서 같다」).
+ * 2015년 이전은 이 함수의 대상이 아니다. ⑦ 결과 화면의 각주·확인 필요 안내도 같은 판정을 쓴다.
+ */
+export function truncatesS20Fraction(deathDate?: string): boolean {
+  return deathDate != null && deathDate >= S20_REVISION_2016 && deathDate < S20_LIFE_EXPECTANCY_CEIL_START;
+}
+
 /** 금액(원) → "N,NNN만원" 라벨 (5천만→"5,000만원", 500만→"500만원"). */
 function manLabel(won: number): string {
   return `${(won / 10_000).toLocaleString("ko-KR")}만원`;
@@ -102,7 +111,8 @@ export interface ChildDeductionResult {
 
 /**
  * 자녀공제: 1인당 금액(§20①1호, tier별 5천만/3천만) × 자녀 수
- * 자녀 = 직계비속(child) 관계 상속인 + 태아(isFetus, 2023.1.1.~ §20①1호).
+ * 자녀 = 직계비속(child) 관계 상속인. 태아인 자녀도 child로 들어온다(§20①1호 「자녀(태아를 포함한다)」) —
+ * 대습(other)·동거가족 태아는 자녀가 아니라 §20①2호 미성년자공제만 받는다.
  * (계모자·적모서자 관계자는 자녀공제 대상 아님 — PDF 해석사례 재삼46014-100. 현재 relation 구분
  *  없이 child 카운트 유지: 입력 UI에 계모자/적모서자 관계가 없어 오인 위험 낮음.)
  */
@@ -111,9 +121,7 @@ export function calcChildrenDeduction(
   baseDate?: string,
 ): ChildDeductionResult {
   const p = resolveS20Params(baseDate);
-  const children = heirs.filter(
-    (h) => h.relation === "child" || h.isFetus === true,
-  );
+  const children = heirs.filter((h) => h.relation === "child");
   const count = children.length;
   const totalDeduction = count * p.childAmount;
 
@@ -142,6 +150,7 @@ export interface MinorDeductionResult {
     age: number;
     remainingYears: number;
     deduction: number;
+    isFetus?: boolean;
   }[];
   totalDeduction: number;
   breakdown: CalculationStep[];
@@ -152,6 +161,7 @@ export interface MinorDeductionResult {
  * 미성년자공제: (상한연령 − 연령) × 단가 (§20①2호, tier별 19세·1천만 / 20세·500만)
  * 대상: 상속인(배우자 제외) 및 동거가족 중 상한연령 미만 + 태아(만 0세 간주).
  * §20③ "1년 미만 1년" → differenceInYears(만 나이 floor) 기준 산식이 자동 충족.
+ * 2016년 상속(`truncatesS20Fraction`)은 상한연령까지 남은 연수의 끝수를 버린다 — 생일 당일이 아니면 한 해 적고, 최소 1년.
  *
  * @param heirs 상속인 목록
  * @param baseDate 상속개시일 (YYYY-MM-DD)
@@ -178,7 +188,12 @@ export function calcMinorDeduction(
       // §20③ "1년 미만 1년" → differenceInYears(만 나이 floor) 기준 (상한−age) 산식이 자동 충족.
       age = differenceInYears(new Date(baseDate), new Date(heir.birthDate));
       if (age >= p.minorAgeLimit) continue;
-      deduction = (p.minorAgeLimit - age) * p.perYearAmount;
+      let years = p.minorAgeLimit - age;
+      // 상속개시일이 생일(월·일)이 아니면 남은 기간에 끝수가 있다
+      if (truncatesS20Fraction(baseDate) && heir.birthDate.slice(5, 10) !== baseDate.slice(5, 10)) {
+        years = Math.max(1, years - 1);
+      }
+      deduction = years * p.perYearAmount;
     } else {
       continue;
     }
@@ -189,6 +204,7 @@ export function calcMinorDeduction(
       age,
       remainingYears: deduction / p.perYearAmount,
       deduction,
+      isFetus: heir.isFetus === true ? true : undefined,
     });
   }
 
@@ -198,7 +214,7 @@ export function calcMinorDeduction(
     perHeir,
     totalDeduction,
     breakdown: perHeir.map((r) => ({
-      label: `미성년자공제 (만${r.age}세): (${p.minorAgeLimit}-${r.age})년 × ${manLabel(p.perYearAmount)}`,
+      label: `미성년자공제 (${r.isFetus ? "태아" : `만${r.age}세`}): ${r.isFetus ? `${r.remainingYears}년` : r.remainingYears === p.minorAgeLimit - r.age ? `(${p.minorAgeLimit}-${r.age})년` : `${r.remainingYears}년 (${p.minorAgeLimit}세까지, 1년 미만 버림)`} × ${manLabel(p.perYearAmount)}`,
       amount: r.deduction,
       lawRef: INH.PERSONAL_DEDUCTION,
     })),
@@ -297,7 +313,7 @@ export function calcDisabledDeduction(
   const perHeir: DisabledDeductionResult["perHeir"] = [];
 
   for (const heir of heirs) {
-    if (!heir.isDisabled) continue;
+    if (!heir.isDisabled || heir.isFetus) continue; // 태아는 장애인공제 대상으로 세지 않는다
 
     let age = 0;
     let lifeExpectancy = 0;
@@ -387,6 +403,7 @@ function toPersonalHeir(d: CohabitantDependent): Heir {
     gender: d.gender,
     lifeExpectancyOverride: d.lifeExpectancyOverride,
     relation: d.relation === "lineal_descendant" ? "other" : d.relation,
+    isFetus: d.isFetus,
   };
 }
 
@@ -432,6 +449,7 @@ export function calcPersonalDeductions(
       remainingYears: r.remainingYears,
       deduction: r.deduction,
       isCohabitant: cohabitantIds.has(r.heirId),
+      isFetus: r.isFetus,
     })),
     minorDeduction: minor.totalDeduction,
     elderCount: elder.count,
