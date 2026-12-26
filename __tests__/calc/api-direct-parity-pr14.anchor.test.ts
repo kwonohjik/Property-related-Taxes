@@ -95,6 +95,17 @@ describe("D-39 · I-02 격자 — 같은 TransferTaxInput을 계산기 엔진과
     expect(one.unmetExceptions.filter((u) => u.id === LAND_ONLY_BUILDING_NOT_SOLD_UNMET_ID).map((u) => u.legalBasis)).toEqual(["소득세법 시행규칙 §72 ②"]);
     expect(one.unmetExceptions.flatMap((u) => u.reasons).filter((r) => r.includes("계약 총액"))).toEqual([]);
   });
+  it("D3-X1 — 같은 세대 · 「아니오」 · 1채인데 판정이 과세(보유 2년 미만)면 계산기에만 표2 닫음 사유가 실리고 판정 메뉴 사유 카드는 0건(거둔 비과세가 없다)", () => {
+    const i = input({
+      selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false, landOnlyBuildingSoldTogether: false,
+      acquisitionDate: D("2023-03-01"), landAcquisitionDate: D("2023-03-01"),
+    } as Partial<TransferTaxInput>);
+    expect(pipeline({ ...i, landOnlyBuildingSoldTogether: true }).isExempt).toBe(false);
+    const j = pipeline(i);
+    expect(j.isExempt).toBe(false);
+    expect(j.unmetExceptions.filter((u) => u.id === LAND_ONLY_BUILDING_NOT_SOLD_UNMET_ID || u.label.includes("다른 세대"))).toEqual([]);
+    expect((calculateTransferTax(i, rates).warnings ?? []).filter((w) => w.includes("서면-2016-부동산-5151"))).toHaveLength(1);
+  });
 });
 
 describe("D-25 계산기 route — 판정 메뉴 전용 키 400", () => {

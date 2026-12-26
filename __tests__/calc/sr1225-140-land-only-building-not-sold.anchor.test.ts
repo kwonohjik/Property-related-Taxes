@@ -151,9 +151,28 @@ describe("SR1225-140 건물을 함께 양도하지 않는 토지만 양도", () 
     expect(hits((await taxFor(LO({ ...o, ...YES }), n, undefined, form)).x)).toHaveLength(0);
   }, 30_000);
 
-  it("판정이 과세(다른 주택 있음)면 비과세 · 표2를 닫은 사유 고지(§72② · 5151)는 싣지 않는다 — 닫을 것이 없다", async () => {
+  const reasonHits = (x: J) => ((x.r.warnings ?? []) as string[]).filter((s) => s.includes("서면-2016-부동산-5151"));
+
+  it("2채(표2 1주택 축이 서지 않는 과세)면 비과세 · 표2를 닫은 사유 고지(§72② · 5151)는 싣지 않는다 — 닫을 것이 없다", async () => {
     const { x } = await taxFor(LO(NO), 2);
-    expect(((x.r.warnings ?? []) as string[]).filter((s) => s.includes("서면-2016-부동산-5151"))).toEqual([]);
+    expect(reasonHits(x)).toEqual([]);
+  }, 30_000);
+
+  it("D3-X1 — 1채 + 분양권(§89② 배제로 과세)이어도 표2 1주택 축이 서면 「아니오」가 표2를 닫으므로 사유 고지가 한 번 실린다", async () => {
+    // 양도 2025-06-10 · 거주 120개월 · 분양권 2022-03-01 취득(수도권) — 3년 경과 예외 미선언이라 §89② 배제.
+    const form = { presaleRights: [{ id: "p1", type: "presale_right", acquisitionDate: "2022-03-01", region: "capital" }], householdNoPresaleRightsConfirmed: false };
+    const no = (await taxFor(LO({ ...NO, residencePeriodMonthsAsset: "120" }), 0, "2025-06-10", form)).x;
+    expect(no.r.isExempt).toBe(false);
+    expect(taxOf(no)).toBe(208_710_000);
+    expect(no.r.transferGain).toBe(750_000_000);
+    expect(no.r.longTermHoldingDeduction).toBe(165_000_000); // 표1 22%
+    expect(reasonHits(no)).toHaveLength(1);
+    expect(reasonHits(no)[0]).toContain("소득세법 시행규칙 §72 ②");
+    // 「예」는 표2(80%)로 공제하고 사유 고지가 없다.
+    const yes = (await taxFor(LO({ ...YES, residencePeriodMonthsAsset: "120" }), 0, "2025-06-10", form)).x;
+    expect(taxOf(yes)).toBe(7_821_818);
+    expect(yes.r.longTermHoldingDeduction).toBe(236_363_636);
+    expect(reasonHits(yes)).toEqual([]);
   }, 30_000);
 
   it("수용 예외 — 수용일부터 5년 안 잔존토지 · 이번 양도가 수용(수용일 = 양도일)이면 비과세 유지 · 5년 + 1일은 과세", async () => {

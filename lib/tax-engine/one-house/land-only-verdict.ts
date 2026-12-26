@@ -8,6 +8,7 @@
  *
  * D3-W1 — 건물을 함께 양도하지 않은 부수토지(SR1225-140)는 사유 고지 종류로 라벨 · 근거를 가른다(시행규칙 §72②).
  * 계약 총액을 토지분으로 본 고지(`priceNotice`)와 수용 예외 고지는 불성립 사유가 아니라 이 채널에 싣지 않는다.
+ * 과세 판정에서 표2만 닫은 사유 고지(`not_sold_table2` — D3-X1)도 거둔 비과세가 없어 싣지 않는다(계산기 경고에만 실린다).
  */
 import { TRANSFER } from "../legal-codes";
 import { LAND_SPLIT_SALE_RULE } from "../legal-codes/transfer-one-house";
