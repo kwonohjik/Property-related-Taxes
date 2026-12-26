@@ -24,11 +24,11 @@ export interface FarmingInheritanceInput {
   type: "personal" | "corporate";
 
   // ─ 피상속인 요건 (§16②) ─
-  /** 8년 이상 직접 영농 종사 (질병 요양 기간 전부 · 수용등 1년 이내는 종사 기간) — §16②1호가 (personal 전용) */
+  /** 상속개시일 8년 전(2023.2.28. 전 상속은 2년 전)부터 계속 직접 영농 종사 — §16②1호가 (personal 전용). 필드명은 저장 이력 때문에 유지 */
   decedentEightYearFarming: boolean;
   /** 거주지 충족 (자산 유형별 분기) — §16②1호나 (personal 전용) */
   decedentResidenceMet: boolean;
-  /** [법인] 8년 경영 + 최대주주 50%+ 유지 — §16②2호 */
+  /** [법인] 8년(2023.2.28. 전 상속은 2년) 경영 + 최대주주 50%+ 유지 — §16②2호 */
   decedentCorporateMet?: boolean;
 
   // ─ 상속인 요건 (§16③) ─
@@ -263,6 +263,13 @@ export interface FarmingPostMgmtInput {
   justifiedReason?: FarmingPostMgmtJustifiedReason;
   /** [justifiedReason="corporate_stock_disposal"] 최대주주 유지 여부 */
   maintainsMajorShareholder?: boolean;
+  /**
+   * [violation="asset_disposed"] 필수. 처분한 영농상속재산의 가액 — **상속개시일 현재** 평가액(처분가액 아님).
+   * 부표 6 ㉔ · 기본통칙 18-0…3 ②2호.
+   */
+  disposedFarmingAssetValue?: number;
+  /** [violation="asset_disposed"] 필수. 영농상속받은 재산 전체의 상속개시일 현재 평가액(한도 적용 전) — 부표 6 ㉕ */
+  totalFarmingAssetValue?: number;
 }
 
 export interface FarmingPostMgmtResult {
@@ -276,7 +283,7 @@ export interface FarmingPostMgmtResult {
   fraudActExcluded?: "inheritance_before_2023" | "act_before_2023" | "outside_window";
   /** 당초 공제적용한도액 0원 — 「공제받은 금액 없음」으로 보아 추징 대상 아님 */
   noDeductionBenefit?: true;
-  /** 상속세 과세가액 산입액 = originalDeduction × 100% (§16⑦) */
+  /** 상속세 과세가액 산입액 = originalDeduction × 100% (§16⑦). 일부 처분은 × 처분 재산가액 ÷ 영농상속받은 재산가액 */
   taxableAmountAddback: number;
   /** 추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준) (§18의3④ 전단 marginal) */
   recaptureAmount: number;

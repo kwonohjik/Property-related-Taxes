@@ -15,7 +15,7 @@
  * ⚠️ 추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준) = §26 누진 marginal 재계산.
  *    산입액(공제 전액)을 곧 세액으로 보는 것은 오류(과세가액↔세액 차원 혼동, 최고 50%인데 100% 징수).
  *    산입액은 과세가액에 더하므로 §24 한도도 다시 계산한다(`recalcAfterAddback`).
- *    가업 §18의2⑤(PR#635)와 동형 — 영농은 자산처분비율 없이 산입액=공제 전액.
+ *    종사 중단·조세포탈·회계부정은 공제 전액, 일부 처분만 처분 비율(`farming-disposal-ratio.ts`).
  * 정수 연산: 이자상당액 BigInt 단일 floor (applyRate 다중 호출 정밀도 손실 회피)
  */
 
@@ -26,6 +26,7 @@ import { calcInheritanceGiftTax } from "../inheritance-gift-common";
 import { belowTaxBaseMinimumNote, taxBaseMinimumAt } from "../tax-base-minimum";
 import { recalcAfterAddback } from "./inheritance-deduction-limit";
 import { INH } from "../legal-codes";
+import { farmingDisposalAddback } from "./farming-disposal-ratio";
 import type {
   CalculationStep,
   FarmingPostMgmtInput,
@@ -50,7 +51,7 @@ function isJustifiedReasonApplicable(
 }
 
 function evaluateJustifiedReason(
-  input: FarmingPostMgmtInput,
+  input: Pick<FarmingPostMgmtInput, "violation" | "justifiedReason" | "maintainsMajorShareholder">,
 ): FarmingPostMgmtJustifiedReason | undefined {
   if (!isJustifiedReasonApplicable(input.violation)) return undefined;
   if (!input.justifiedReason) return undefined;
@@ -63,6 +64,25 @@ function evaluateJustifiedReason(
   }
   // 1~5호·7호 — 단순 면제
   return input.justifiedReason;
+}
+
+/** §18의3④ 5년 사후관리기간 경과 — 만료일(상속개시일 + 5년) 다음날부터. 민법 §157·§160② */
+function isAfterManagementPeriod(inheritanceStartDate: string, violationDate: string): boolean {
+  return isAfter(parseISO(violationDate), addYears(parseISO(inheritanceStartDate), 5));
+}
+
+/**
+ * 처분 비율이 결과를 바꾸는가 — 아니면 두 가액을 묻지 않는다(화면·스키마 공용).
+ * 아래 `calcFarmingPostMgmt`가 가액을 쓰기 전에 0원으로 돌려주는 경우(5년 경과 · 정당사유 · 당초 한도액 0원)와 같다.
+ */
+export function needsFarmingDisposalValues(
+  input: Pick<FarmingPostMgmtInput, "violation" | "violationDate" | "inheritanceStartDate" | "justifiedReason" | "maintainsMajorShareholder">,
+  zeroDeductionLimit: boolean,
+): boolean {
+  if (input.violation !== "asset_disposed" || zeroDeductionLimit) return false;
+  if (evaluateJustifiedReason(input)) return false;
+  const datesFilled = input.inheritanceStartDate.length === 10 && input.violationDate.length === 10;
+  return !(datesFilled && isAfterManagementPeriod(input.inheritanceStartDate, input.violationDate));
 }
 
 const JUSTIFIED_REASON_LABEL: Record<FarmingPostMgmtJustifiedReason, string> = {
@@ -165,14 +185,10 @@ export function calcFarmingPostMgmt(
   );
 
   // §18의3④ 5년 사후관리기간 — ④ 트랙(처분·종사중단)만. 5년 경과 후 위반 → 무추징.
-  //   민법 §157·§160② 계산: 상속개시일 기산 5년 만료일 = addYears(start, 5). 그 후 위반은 기간 외.
   //   §18의3⑥ 트랙(조세포탈·회계부정 형 확정)은 형 확정일이 아니라 행위일로 판정한다 (아래).
   if (
     isJustifiedReasonApplicable(input.violation) &&
-    isAfter(
-      parseISO(input.violationDate),
-      addYears(parseISO(input.inheritanceStartDate), 5),
-    )
+    isAfterManagementPeriod(input.inheritanceStartDate, input.violationDate)
   ) {
     return {
       recaptureRequired: false,
@@ -275,10 +291,13 @@ export function calcFarmingPostMgmt(
   }
 
   // 추징 적용 — 과세가액 산입 후 상속세 재계산 증가분 (§18의3④ 전단, C-2 동형)
-  //   ① 산입액 = 공제액 × 100%(§16⑦). 영농은 자산처분비율 없이 전액.
+  //   ① 산입액 = 공제액 × 100%(§16⑦). 일부 처분(④1호)은 처분한 재산가액의 비율만큼(부표 6 ㉖).
   //   ② 산입액을 과세가액에 더하고 §24 한도를 다시 계산한 과세표준으로 상속세를 구한다.
   //   ③ 추징세액 = 상속세(다시 계산한 과세표준) − 상속세(당초 과세표준) = §26 누진 marginal.
-  const taxableAmountAddback = safeOriginal;
+  const isDisposal = input.violation === "asset_disposed";
+  const taxableAmountAddback = isDisposal
+    ? farmingDisposalAddback(safeOriginal, input.disposedFarmingAssetValue, input.totalFarmingAssetValue)
+    : safeOriginal;
   const recalculation = recalcAfterAddback(input.originalReturn, taxableAmountAddback);
   const safeBase = recalculation.originalTaxBase;
   //   §25② 과세최저한 — 과세표준이 최저한 미만이면 상속세 0. 당초 과세표준이 미만이면 증가분 = 상속세(다시 계산한 과세표준) − 0.
@@ -327,16 +346,24 @@ export function calcFarmingPostMgmt(
     breakdown.push({ label: "조세포탈·회계부정 행위일", amount: 0, note: input.actDate });
   }
 
+  breakdown.push({ label: "공제받은 영농상속공제액", amount: safeOriginal });
+  if (isDisposal) {
+    breakdown.push(
+      { label: "영농상속받은 재산가액 (상속개시일 현재 평가액)", amount: input.totalFarmingAssetValue! },
+      { label: "처분한 재산가액 (상속개시일 현재 평가액)", amount: input.disposedFarmingAssetValue! },
+    );
+  }
   breakdown.push(
-    {
-      label: "공제받은 영농상속공제액",
-      amount: safeOriginal,
-    },
     {
       label: fraudTrack
         ? `상속세 과세가액 산입액 (${INH.FARMING_FRAUD_RECAPTURE} — 공제금액 전액)`
-        : "상속세 과세가액 산입액 (§18의3④ 전단·§16⑦ 100%)",
+        : isDisposal
+          ? "상속세 과세가액 산입액 (§18의3④ 전단·§16⑦ 100% × 처분 비율)"
+          : "상속세 과세가액 산입액 (§18의3④ 전단·§16⑦ 100%)",
       amount: taxableAmountAddback,
+      ...(isDisposal
+        ? { note: "공제액 중 영농상속받은 재산가액에서 처분한 재산가액이 차지하는 비율만큼, 원 미만 절사 (상증칙 별지 제9호서식 부표 6 ㉖ · 기본통칙 18-0…3 ②2호)" }
+        : {}),
     },
     {
       label: "당초 과세표준",

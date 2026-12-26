@@ -6,6 +6,9 @@
  */
 import { z } from "zod";
 
+import { farmingDisposalValuesError } from "@/lib/tax-engine/deductions/farming-disposal-ratio";
+import { needsFarmingDisposalValues } from "@/lib/tax-engine/deductions/farming-post-mgmt";
+
 export const farmingPostMgmtInputSchema = z.object({
   violation: z.enum([
     "asset_disposed",
@@ -40,7 +43,14 @@ export const farmingPostMgmtInputSchema = z.object({
     ])
     .optional(),
   maintainsMajorShareholder: z.boolean().optional(),
+  /** 처분한 영농상속재산 가액·영농상속받은 재산가액(상속개시일 현재) — `needsFarmingDisposalValues`이면 필수 (superRefine) */
+  disposedFarmingAssetValue: z.number().int().positive().optional(),
+  totalFarmingAssetValue: z.number().int().positive().optional(),
 }).superRefine((v, ctx) => {
+  if (needsFarmingDisposalValues(v, v.originalReturn.deductionLimit === 0)) {
+    const error = farmingDisposalValuesError(v.disposedFarmingAssetValue, v.totalFarmingAssetValue);
+    if (error) ctx.addIssue({ code: "custom", path: ["disposedFarmingAssetValue"], message: error });
+  }
   if ((v.violation === "tax_fraud_conviction" || v.violation === "accounting_fraud") && !v.actDate) {
     ctx.addIssue({ code: "custom", path: ["actDate"], message: "조세포탈·회계부정 행위일을 입력하세요." });
   }

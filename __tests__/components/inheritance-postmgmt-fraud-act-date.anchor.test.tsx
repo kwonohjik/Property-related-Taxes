@@ -50,6 +50,14 @@ function renderPage(deathDate = "2024-01-10") {
 
 const resultText = () => (screen.getByText("사후관리 추징 결과").closest("section") as HTMLElement).textContent ?? "";
 
+/** 영농 「처분」의 처분·전체 가액 — 같은 값이면 전부 처분(산입액 = 공제액). 가업 화면에는 칸이 없다 */
+function fillFullDisposal() {
+  for (const label of ["처분한 영농상속재산 가액", "영농상속받은 재산 전체 가액"]) {
+    const input = screen.queryByLabelText(label);
+    if (input) fireEvent.change(input, { target: { value: "3000000000" } });
+  }
+}
+
 describe("[FA13] 영농 사후관리 계산기 — 행위일 칸", () => {
   it.each(["조세포탈 형 확정", "회계부정 형 확정"])("%s → 칸이 나오고 비우면 계산 버튼 비활성", (label) => {
     renderPage();
@@ -67,6 +75,7 @@ describe("[FA13] 영농 사후관리 계산기 — 행위일 칸", () => {
     renderPage();
     fillDate("위반 발생일", "2026-03-15");
     expect(screen.queryByText(ACT_LABEL)).toBeNull();
+    fillFullDisposal();
     expect(calcButton().disabled).toBe(false);
   });
 

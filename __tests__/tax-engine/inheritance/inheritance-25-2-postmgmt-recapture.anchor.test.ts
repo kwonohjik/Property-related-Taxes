@@ -37,6 +37,7 @@ function fb(base: number, deathDate = "2026-05-21", appliedDeduction = DEDUCTION
 function farm(base: number): FarmingPostMgmtInput {
   return {
     violation: "asset_disposed",
+    disposedFarmingAssetValue: 3_000_000_000, totalFarmingAssetValue: 3_000_000_000, // 전부 처분 — 산입액 = 공제액
     violationDate: "2027-06-01",
     inheritanceStartDate: "2026-05-21",
     filingDeadline: "2026-11-30",

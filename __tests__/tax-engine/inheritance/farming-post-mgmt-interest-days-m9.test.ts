@@ -15,6 +15,7 @@ const uncapped = (base: number) => ({ taxableEstateValue: base, rawTotalDeductio
 function input(filingDeadline: string, violationDate: string): FarmingPostMgmtInput {
   return {
     violation: "asset_disposed",
+    disposedFarmingAssetValue: 3_000_000_000, totalFarmingAssetValue: 3_000_000_000, // 전부 처분 — 산입액 = 공제액
     violationDate,
     inheritanceStartDate: "2025-01-01", // 5년 내 (만료 2030-01-01)
     filingDeadline,
