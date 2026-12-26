@@ -9,6 +9,8 @@
  */
 import { FilingForm9PdfPage } from "./InheritanceFilingForm9PdfDocument";
 import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { Buppyo1Pages } from "./InheritanceBuppyo1PdfDocument";
+import { buildBuppyo1Data } from "@/lib/calc/besshi-buppyo-1-data";
 import { Buppyo2Pages } from "./InheritanceBuppyo2PdfDocument";
 import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
 import { Buppyo4Pages } from "./InheritanceBuppyo4PdfDocument";
@@ -92,6 +94,19 @@ export function InheritanceSelectedBesshiPages({
     ? buildFilingForm9Data(inhResult, heirsArr, deathDateStr, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, str(inputData?.paymentInKindNote) || undefined)
     : null;
 
+  // 부표1 — 과세가액 계산명세(화면 BesshiBuppyo1Section과 같은 인자)
+  const bp1 = want("besshi-buppyo-1") && hasAlloc
+    ? buildBuppyo1Data({
+        result: inhResult,
+        heirs: heirsArr,
+        estateItems: estateItemsArr,
+        priorGifts: priorGiftsArr,
+        debtItems: debtItemsArr,
+        legacyFuneralDebt,
+        deathDate: deathDateStr,
+      })
+    : null;
+
   // 부표2 — 상속인별 N장
   const bp2 = want("besshi-buppyo-2") && hasAlloc
     ? buildBuppyo2Data(inhResult, heirsArr, estateItemsArr, priorGiftsArr, exemptionsArr, deathDateStr)
@@ -150,6 +165,7 @@ export function InheritanceSelectedBesshiPages({
   return (
     <>
       {ff9 && <FilingForm9PdfPage data={ff9} />}
+      {bp1 && <Buppyo1Pages data={bp1} />}
       {bp2 && <Buppyo2Pages data={bp2} />}
       {dedu && <DeductionBesshiPages bp3={dedu.bp3} b5={dedu.b5} b1={dedu.b1} />}
       {bp4 && <Buppyo4Pages data={bp4} />}

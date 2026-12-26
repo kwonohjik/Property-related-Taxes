@@ -85,7 +85,7 @@ const EXEMPT_RULE_TO_FIELD: Record<string, ExemptField> = {
 };
 
 /** 룰 id → 부표2 필드. 미등록 룰은 taxTreatment(§12 vs §16·§17)로 기타행 fallback. */
-function resolveExemptField(ruleId: string): ExemptField {
+export function resolveExemptField(ruleId: string): ExemptField {
   const mapped = EXEMPT_RULE_TO_FIELD[ruleId];
   if (mapped) return mapped;
   const rule = findExemptionRuleById(ruleId);
@@ -163,8 +163,13 @@ export interface Buppyo2HeirData {
 }
 
 /** 자산명 표시 — 내부 id 노출 금지 (feedback_no_internal_id_in_result) */
-function estateLocationOrName(item: EstateItem): string {
+export function estateLocationOrName(item: EstateItem): string {
   return item.name?.trim() || CATEGORY_LABEL_KO[item.category] || "재산";
+}
+
+/** 사전증여 행의 「소재지·법인명 등」 — 부표 1·2 공용 */
+export function priorGiftLocationOrName(gift: PriorGift): string {
+  return gift.propertyLocation?.trim() || gift.propertyName?.trim() || `사전증여 (${gift.giftDate})`;
 }
 
 /** 부동산 지분 라벨 — 작성방법 #6 (해당 상속인의 실제 상속지분). 부동산만, itemTotal 0 시 undefined */
@@ -368,10 +373,7 @@ export function buildBuppyo2Data(
       itemRows.push({
         kindCode: inferPropertyKindCode(gift, gift.specialTreatmentType),
         typeCode: toPriorGiftPropertyTypeCode(gift),
-        locationOrName:
-          gift.propertyLocation?.trim() ||
-          gift.propertyName?.trim() ||
-          `사전증여 (${gift.giftDate})`,
+        locationOrName: priorGiftLocationOrName(gift),
         isOverseasAsset: false,
         quantityOrArea: null,
         unitPrice: null,
