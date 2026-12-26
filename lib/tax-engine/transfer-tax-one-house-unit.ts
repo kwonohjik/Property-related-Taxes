@@ -235,9 +235,15 @@ export function resolveUnitExcessShares(
 /**
  * SR1225-139 — 고가주택(부분과세) 단위에 차익이 있는 배율 초과 카드가 있는데 주택 카드에 토지 · 건물 구분이 없어(분리 파트 없음) 재산세제과-915 방식의
  * «기준면적 이내 토지분»을 정할 토지 차익이 없다 — 몫을 주지 못했다. 세액은 바꾸지 않는다(자동 안분 금지) · 고지만(`transfer-tax-aggregate-asset-records.ts`).
+ * 주택 카드가 자기 토지(면적)를 들고 있을 때만 — 토지가 없으면 나눠 입력해도 적용할 토지 차익이 없다(형제 고지 «자기 토지를 포함»과 같은 조건).
  */
-export function unitExcess915NotApplied(unit: OneHouseUnit, results: readonly TransferTaxResult[], shares: ReadonlyMap<number, number>): boolean {
-  if (shares.size > 0) return false;
+export function unitExcess915NotApplied(
+  items: readonly TransferTaxItemInput[],
+  unit: OneHouseUnit,
+  results: readonly TransferTaxResult[],
+  shares: ReadonlyMap<number, number>,
+): boolean {
+  if (shares.size > 0 || !((items[unit.houseIdx]?.acquisitionArea ?? 0) > 0)) return false;
   const house = results[unit.houseIdx];
   if (!house || !isHousePartialExempt(house) || house.isExempt === true || house.splitDetail) return false;
   return unit.excessIdxs.some((i) => (results[i]?.transferGain ?? 0) > 0);

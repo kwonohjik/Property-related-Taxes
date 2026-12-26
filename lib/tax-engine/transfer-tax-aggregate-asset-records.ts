@@ -333,7 +333,7 @@ export function buildAssetRecords(
       }
     }
     // SR1225-139 — 반대 경우: 몫을 주지 못한 것이 주택 카드에 토지 · 건물 구분이 없어서다(세액 그대로 · 고지만).
-    if (unitExcess915NotApplied(unit, perAsset.map((pa) => pa.result), shares) && !warnings.includes(UNIT_EXCESS_915_NOT_APPLIED_NOTICE))
+    if (unitExcess915NotApplied(unitItems, unit, perAsset.map((pa) => pa.result), shares) && !warnings.includes(UNIT_EXCESS_915_NOT_APPLIED_NOTICE))
       warnings.push(UNIT_EXCESS_915_NOT_APPLIED_NOTICE);
     if (isUnitExcessSignMixed(unitItems, unit, perAsset.map((pa) => pa.result))) {
       const mixed =
