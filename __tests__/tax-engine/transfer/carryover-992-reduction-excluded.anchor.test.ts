@@ -1,8 +1,8 @@
 /**
- * anchor — 이월과세 주택의 §99의2 「취득 후 5년 이내」 판정(배율 초과 토지 제외)은 **실제 취득일**(증여 등기접수일)로 한다.
+ * anchor — 이월과세 증여로 받은 주택에는 §99의2를 적용하지 않는다(사용자 결정 2026-12-26 — 「최초로 매매계약」 요건, 서울고법 2018누71351).
  *
- * §77 감면의 취득 시기를 위해 분리 감면 입력에 증여자 취득일을 얹는데(`withAdoptedAcquisitionDates`), §99의2 판정까지 그 날짜를 읽으면
- * 「5년 경과」로 보여 초과 토지가 감면에 남는다(총세액 51,402,000 — 본 감면 판정은 증여일 기준이라 감면은 그대로 적용된다).
+ * 종전에는 감면이 적용돼 이 파일이 「5년 이내」 판정의 날짜와 초과 토지 제외를 고정했다.
+ * 배율 초과 토지 분리는 여기서 단언하지 않는다 — 두 파트 모두 이월과세가 배제되면 분리되지 않는 별건(`transfer-tax-split-carryover.ts` `isSeparateAcquisition` 재파생)이 있다.
  */
 import { describe, it, expect } from "vitest";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
@@ -36,15 +36,11 @@ const run = (transferDate: string): Any =>
     rates,
   );
 
-describe("이월과세 × §99의2 5년 이내 — 배율 초과 토지 제외", () => {
-  it.each([
-    ["2016-06-01", 153_469_053, 144_588_851],
-    ["2018-02-01", 150_200_356, 141_062_679],
-  ] as const)("%s 양도: 증여일부터 5년 이내라 초과 토지를 감면에서 뺀다", (transferDate, reduction, total) => {
+describe("이월과세 × §99의2 — 감면 배제", () => {
+  it.each(["2016-06-01", "2018-02-01"])("%s 양도: 감면 0 + 고지", (transferDate) => {
     const r = run(transferDate);
-    expect(r.splitDetail.nonBusinessLandPart.gain).toBe(315_000_000);
-    expect(r.unsold992Detail.partWise.excludedIncome).toBeGreaterThan(0);
-    expect(r.reductionAmount).toBe(reduction);
-    expect(r.totalTax).toBe(total);
+    expect(r.unsold992Detail).toBeUndefined();
+    expect(r.reductionAmount).toBe(0);
+    expect(r.warnings?.some((w: string) => w.includes("§99의2") && w.includes("이월과세"))).toBe(true);
   });
 });
