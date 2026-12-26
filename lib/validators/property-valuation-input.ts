@@ -262,6 +262,8 @@ export const debtItemSchema = z.object({
   heirAllocations: z.array(heirAllocationSchema).optional(),
   // §22 순금융재산 차감 채무 여부 (2026-05-21)
   isFinancialDebtForDeduction: z.boolean().optional(),
+  // 비거주자 §14②3호 국내사업장 장부채무 — 빠지면 Zod가 벗겨 공제되지 않는다
+  isDomesticBusinessDebt: z.boolean().optional(),
   // 상속개시자료 요약 4표 (2026-05-28) — Table C 채권자/비고 열
   creditorAddress: z.string().optional(),
   incurredDate: z.string().optional(),

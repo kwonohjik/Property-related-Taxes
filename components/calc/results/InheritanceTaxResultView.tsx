@@ -309,6 +309,7 @@ export function InheritanceTaxResultView({
               heirs={heirs}
               collateralDebtDetail={result.collateralDebtDetail}
               decedentType={result.decedentType ?? decedentType}
+              deathDate={result.appliedLawDate}
             />
           </PrintSection>
         )}

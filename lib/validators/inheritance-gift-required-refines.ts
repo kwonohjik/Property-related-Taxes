@@ -42,7 +42,7 @@ import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitMedicalUnanswered } from "@/lib/calc/inheritance-required-inputs";
 import { ANCILLARY_LAND_PARTIAL_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs";
-import { presumedForProfitAllocationIssues } from "@/lib/calc/inheritance-validate-items";
+import { presumedNonHeirAllocationIssues } from "@/lib/calc/inheritance-validate-items";
 import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptionOverEstateIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { reportedTaxBaseIssue } from "@/lib/calc/inheritance-reported-filing";
@@ -281,8 +281,8 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 상속인·수유자가 아닌 사람에게 배분(자산·채무·추정·비과세) — ⑧ validateInheritanceTaxInput·단계 진행과 같은 술어
   const allocated = d as unknown as Parameters<typeof nonPayerAllocationIssues>[0];
   for (const iss of nonPayerAllocationIssues(allocated)) add(ctx, iss.path, iss.message);
-  // 추정상속재산의 영리법인 배분 — ⑧과 같은 술어 (N-20)
-  for (const iss of presumedForProfitAllocationIssues(allocated)) add(ctx, iss.path, iss.message);
+  // 추정상속재산의 상속인 아닌 배분 — ⑧과 같은 술어 (N-20 · Q-19)
+  for (const iss of presumedNonHeirAllocationIssues(allocated)) add(ctx, iss.path, iss.message);
   // §16② 확정 불가 구간의 출연받은 사업연도 — ⑧·단계 진행과 같은 술어
   const opened = d as unknown as Pick<InheritanceTaxInput, "deathDate" | "decedentType" | "foreignAddressHeir" | "exemptions">;
   opened.exemptions?.forEach((ex, i) => {

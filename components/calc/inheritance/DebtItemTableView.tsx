@@ -49,7 +49,7 @@ const BADGE_TONE_CLASSES: Record<BadgeTone, string> = {
  * 행 배지 도출 — 실제 적용된 비기본 옵션만 표시 (자산 탭 isActiveData 정책 동형).
  * §22는 financial 기본 true가 노이즈이므로 명시 false("제외")일 때만 배지.
  */
-export function resolveDebtBadges(item: DebtItem, heirs: Heir[]): DebtBadge[] {
+export function resolveDebtBadges(item: DebtItem, heirs: Heir[], nonResident = false): DebtBadge[] {
   const badges: DebtBadge[] = [];
 
   // 협의분할 분배 + 합계 상태
@@ -74,6 +74,11 @@ export function resolveDebtBadges(item: DebtItem, heirs: Heir[]): DebtBadge[] {
   // 봉안시설 (장례비)
   if (item.category === "funeral" && item.isBongan === true) {
     badges.push({ key: "bongan", label: "봉안", tone: "emerald" });
+  }
+
+  // 비거주자 §14②3호 — 빼는 채무로 표시한 항목
+  if (nonResident && item.isDomesticBusinessDebt && (item.category === "financial" || item.category === "personal")) {
+    badges.push({ key: "businessDebt", label: "§14②3호 장부채무", tone: "slate" });
   }
 
   // §22 차감 제외 (financial인데 명시 false)
@@ -111,6 +116,7 @@ interface DebtItemTableRowProps {
   isSelected: boolean;
   onSelect: () => void;
   heirs: Heir[];
+  nonResident?: boolean;
 }
 
 function DebtItemTableRow({
@@ -118,10 +124,11 @@ function DebtItemTableRow({
   isSelected,
   onSelect,
   heirs,
+  nonResident,
 }: DebtItemTableRowProps) {
   const style = CATEGORY_STYLES[item.category];
   const nameDisplay = item.name?.trim() || style.label;
-  const badges = resolveDebtBadges(item, heirs);
+  const badges = resolveDebtBadges(item, heirs, nonResident);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTableRowElement>) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -194,6 +201,7 @@ export interface DebtItemTableViewProps {
   selectedItemId: string | null;
   onSelect: (id: string) => void;
   heirs: Heir[];
+  nonResident?: boolean;
 }
 
 export function DebtItemTableView({
@@ -201,6 +209,7 @@ export function DebtItemTableView({
   selectedItemId,
   onSelect,
   heirs,
+  nonResident,
 }: DebtItemTableViewProps) {
   if (items.length === 0) return null;
 
@@ -234,6 +243,7 @@ export function DebtItemTableView({
               isSelected={item.id === selectedItemId}
               onSelect={() => onSelect(item.id)}
               heirs={heirs}
+              nonResident={nonResident}
             />
           ))}
         </tbody>

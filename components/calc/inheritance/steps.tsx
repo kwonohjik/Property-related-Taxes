@@ -37,6 +37,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-debt";
+import { isFuneralBonganSeparateEra } from "@/lib/tax-engine/inheritance-gift-common";
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { isTypedNetFinancialOther } from "@/lib/calc/financial-deduction-form";
@@ -221,9 +222,15 @@ export function Step2({
 
   // 재산평가에서 파생된 담보채무 목록 (B5 §3-2, U-2) — derive only, store 쓰기 금지
   const derivedCollateralDebts = useMemo(
-    () => deriveCollateralDebts(form.estateItems),
-    [form.estateItems],
+    () =>
+      deriveCollateralDebts(form.estateItems, {
+        decedentType: form.decedentType,
+        deathDate: form.deathDate || undefined,
+      }),
+    [form.estateItems, form.decedentType, form.deathDate],
   );
+
+  const nonResident = form.decedentType === "non_resident";
 
   const enterAllocationMode = () => {
     set({
@@ -270,7 +277,11 @@ export function Step2({
         lawLinks="상증법"
         tone="amber"
         title="채무·공과·장례비 협의분할 입력"
-        description="ON: 항목별 채권자명·상속인별 변제 분담 입력 / OFF: 합계 단일 금액 입력"
+        description={
+          nonResident
+            ? "비거주자는 켜서 항목으로 입력해야 공과금·국내사업장 장부채무를 뺍니다"
+            : "ON: 항목별 채권자명·상속인별 변제 분담 입력 / OFF: 합계 단일 금액 입력"
+        }
         checked={isAllocationMode}
         onCheckedChange={handleToggle}
       />
@@ -281,7 +292,30 @@ export function Step2({
           heirs={form.heirs}
           derivedCollateralDebts={derivedCollateralDebts}
           onChange={(items) => set({ debtItems: items })}
+          deathDate={form.deathDate || undefined}
+          nonResident={nonResident}
         />
+      ) : nonResident ? (
+        // 비거주자 — 합계 금액은 §14② 각 호로 나눌 수 없어 빼지 않는다. 합계 칸 대신 항목 입력을 안내한다(N-21·N-22)
+        <div className="space-y-3">
+          <CollateralDebtNoticeCard debts={derivedCollateralDebts} heirs={form.heirs} />
+          <div data-testid="nonresident-debt-guide">
+            <ToneCard tone="amber">
+              <div className="space-y-1 text-xs text-amber-800 dark:text-amber-200">
+                <p>
+                  비거주자는 해당 상속재산에 관한 공과금, 그 재산을 담보로 한 채무, 국내사업장 장부의 사업상 공과금·채무만
+                  뺍니다(상증법 §14②). 위 「채무·공과·장례비 협의분할 입력」을 켜 항목으로 입력하세요. 담보채무는 자산 카드에서
+                  켭니다. 장례비는 빼지 않습니다.
+                </p>
+                {aggregateDebt > 0 && (
+                  <p className="font-semibold">
+                    앞서 입력한 공과금 + 채무 합계 {aggregateDebt.toLocaleString("ko-KR")}원은 빼지 않습니다.
+                  </p>
+                )}
+              </div>
+            </ToneCard>
+          </div>
+        </div>
       ) : (
         <>
           {/* 장례비 — 식대 + 봉안·자연장지를 하나의 범주 카드로 묶어 합산 공제임을 명확히 */}
@@ -291,7 +325,9 @@ export function Step2({
                 장례비 (§14①2호)
               </h3>
               <span className="text-caption text-violet-700 dark:text-violet-400">
-                — 아래 두 항목을 합산해 공제합니다 (각 한도 별도)
+                {isFuneralBonganSeparateEra(form.deathDate)
+                  ? "— 아래 두 항목을 합산해 공제합니다 (각 한도 별도)"
+                  : "— 2001.12.31. 이전 상속개시분은 두 금액을 합해 500만~1,000만원입니다 (구 상증령 §9②)"}
               </span>
             </div>
             {/* 상증령 §9②1호: 일반 장례비(봉안 제외) — clamp [500만, 1천만] */}
@@ -306,7 +342,11 @@ export function Step2({
               label="② 봉안시설·자연장지 비용"
               value={form.funeralBonganExpense}
               onChange={(v) => set({ funeralBonganExpense: v })}
-              hint="한도: 500만원 초과분은 공제 불가. 이용하지 않으면 빈칸 (상증령 §9②2호)"
+              hint={
+                isFuneralBonganSeparateEra(form.deathDate)
+                  ? "한도: 500만원 초과분은 공제 불가. 이용하지 않으면 빈칸 (상증령 §9②2호)"
+                  : "일반 장례비와 합쳐 1,000만원까지입니다. 따로 더해지지 않습니다. 이용하지 않으면 빈칸"
+              }
             />
           </div>
           <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">

@@ -185,6 +185,7 @@ export function PresumedItemEditor({
           allocations={item.heirAllocations}
           expectedTotal={result.addedAmount}
           heirs={heirs}
+          heirsOnly
           onChange={(allocs) => onUpdate({ heirAllocations: allocs })}
         />
       )}

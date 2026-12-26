@@ -1189,6 +1189,11 @@ export interface DebtItem {
    * 본 플래그는 §22 순금융 계산과 물납 한도②(상증령 §73①2호)에만 영향. 채무 본래의 과세가액 차감(§14)은 그대로 작동.
    */
   isFinancialDebtForDeduction?: boolean;
+  /**
+   * 비거주자 §14②3호 — 사망 당시 국내에 있던 사업장의 장부에 의하여 확인되는 사업상 채무(금융·사적 채무 항목).
+   * 켠 것만 비거주자의 과세가액에서 뺀다(`isNonResidentExcludedDebt`). 거주자에게는 영향이 없다.
+   */
+  isDomesticBusinessDebt?: boolean;
 }
 
 // ============================================================

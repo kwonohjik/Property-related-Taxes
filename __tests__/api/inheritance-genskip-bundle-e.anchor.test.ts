@@ -18,7 +18,7 @@ vi.mock("@/lib/api/rate-limit", () => ({
 }));
 
 import { POST } from "@/app/api/calc/inheritance/route";
-import type { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { calcGenerationSkipSurcharge } from "@/lib/tax-engine/inheritance-gift-common";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
@@ -69,6 +69,13 @@ async function calc(b: unknown): Promise<Result> {
   const { status, json } = await post(b);
   expect(status, JSON.stringify(json).slice(0, 400)).toBe(200);
   return json.result;
+}
+/** ⑧·⑫가 막는 입력의 엔진 동작 — 상속인이 아닌 수유자의 추정상속재산 배분(Q-19 차단) */
+async function calcBlocked(b: object): Promise<Result> {
+  const { status, json } = await post(b);
+  expect(status).toBe(400);
+  expect(JSON.stringify(json)).toContain("(수유자)에게는 배분할 수 없습니다");
+  return calcInheritanceTax({ funeralExpense: 0, funeralIncludesBongan: false, debts: 0, ...b } as never);
 }
 const fe8 = (b: object) => validateInheritanceTaxInput({ funeralExpense: 0, debts: 0, ...b } as never);
 const D = "2025-09-10";
@@ -139,12 +146,12 @@ describe("N-03 — 옛 전역 입력(API 전용)도 같은 상한", () => {
   });
 });
 
-describe("Q-5(결정 전) — 손자녀가 맡은 공과금·장례비·채무는 빼지 않되, 빼면 할증이 달라질 때 알린다", () => {
+describe("Q-5 — 손자녀가 맡은 공과금·장례비·채무를 분자에서 빼고, 빼서 할증이 달라지면 알린다(사용자 결정 2026-12-26)", () => {
   const burden = (r: Result) => inheritanceResidualWarnings(r).filter((x) => x.includes("맡은 공과금·장례비·채무"));
   const items = [item("현금", "cash", 3_000_000_000, { k: 2_000_000_000, g: 1_000_000_000 })];
-  it("손녀가 채무 2억을 맡으면 분자는 10억 그대로 · 「확인 필요」 1건", async () => {
+  it("손녀가 채무 2억을 맡으면 분자는 8억 · 「확인 필요」 1건", async () => {
     const r = await calc(body(D, [KID, GRAND], items, { debtItems: [debt(200_000_000, { g: 200_000_000 })] }));
-    expect(r.generationSkipDetail!.rows[0].numerator).toBe(1_000_000_000);
+    expect(r.generationSkipDetail!.rows[0]).toMatchObject({ numerator: 800_000_000, burdenPart: 200_000_000 });
     expect(burden(r)).toEqual([expect.stringMatching(/채무 200,000,000원을.*확인 필요/)]);
   });
   it("장례비만 맡아도 알린다", async () => {
@@ -153,7 +160,9 @@ describe("Q-5(결정 전) — 손자녀가 맡은 공과금·장례비·채무�
   });
   it("상한에 걸려도 채무를 빼면 비율이 1보다 작아지면 알린다(딸 3억 · 손녀 9억 · 손녀 채무 5억)", async () => {
     const r = await calc(body(D, [KID, GRAND], [item("현금", "cash", 1_200_000_000, { k: 300_000_000, g: 900_000_000 })], { debtItems: [debt(500_000_000, { g: 500_000_000 })] }));
-    expect(r.generationSkipDetail!.cappedDenominator).toBe(900_000_000);
+    // 뺀 분자 4억은 과세가액보다 작아 상한에 걸리지 않는다
+    expect(r.generationSkipDetail!.rows[0].numerator).toBe(400_000_000);
+    expect(r.generationSkipDetail!.cappedDenominator).toBeUndefined();
     expect(burden(r)).toHaveLength(1);
   });
   it("손녀가 전부 받고 채무도 모두 맡으면 빼도 비율 1 — 알리지 않는다", async () => {
@@ -161,9 +170,9 @@ describe("Q-5(결정 전) — 손자녀가 맡은 공과금·장례비·채무�
     expect(r.generationSkipSurcharge).toBe(Math.floor(r.computedTax * 0.3));
     expect(burden(r)).toHaveLength(0);
   });
-  it("미성년 손자 21억 · 채무 3억 — 빼면 20억 이하라 40%가 30%로 바뀐다 → 알린다", async () => {
+  it("미성년 손자 21억 · 채무 3억 — 뺀 18억은 20억 이하라 30% → 알린다", async () => {
     const r = await calc(body(D, [KID, MINOR], [item("현금", "cash", 2_100_000_000, { m: 2_100_000_000 })], { debtItems: [debt(300_000_000, { m: 300_000_000 })] }));
-    expect(r.generationSkipDetail!.rows[0].rate).toBe(0.4);
+    expect(r.generationSkipDetail!.rows[0].rate).toBe(0.3);
     expect(burden(r)).toHaveLength(1);
   });
   it("딸이 맡으면 고지 없음", async () => {
@@ -255,17 +264,18 @@ describe("N-33 — 자녀가 모두 포기해 상속인이 된 손자녀의 추�
     const r = await calc(body("2025-10-01", [KID_GAVE_UP, GRAND], [item("예금", "cash", 1_000_000_000)], { presumedItems: [presumed(800_000_000)] }));
     const added = r.presumedInheritanceDetail!.total;
     expect(added).toBeGreaterThan(0);
-    expect(r.generationSkipDetail!.rows[0]).toMatchObject({ numerator: 1_000_000_000 + added, presumedPart: added });
+    // 상속인이 된 손녀가 장례비 500만원을 맡는다(법정상속분) — 분자에서 뺀다(Q-5)
+    expect(r.generationSkipDetail!.rows[0]).toMatchObject({ numerator: 995_000_000 + added, presumedPart: added, burdenPart: 5_000_000 });
     expect(r.generationSkipSurcharge).toBe(Math.floor(r.computedTax * 0.3));
     expect(inheritanceResidualWarnings(r).filter((x) => x.includes("재삼46014-1069") && x.includes("확인 필요"))).toHaveLength(1);
   });
-  it("상속인이 아닌 수유자에게 배분한 추정상속재산 — 분자에 넣지 않고 알린다", async () => {
-    const r = await calc(body("2026-03-05", [KID, GRAND], [item("현금", "cash", 2_000_000_000, { k: 1_500_000_000, g: 500_000_000 })], { presumedItems: [presumed(600_000_000, { g: 480_000_000 })] }));
+  it("상속인이 아닌 수유자에게 배분한 추정상속재산 — 막고, 엔진도 분자에 넣지 않고 알린다", async () => {
+    const r = await calcBlocked(body("2026-03-05", [KID, GRAND], [item("현금", "cash", 2_000_000_000, { k: 1_500_000_000, g: 500_000_000 })], { presumedItems: [presumed(600_000_000, { g: 480_000_000 })] }));
     expect(r.generationSkipDetail!.rows[0].numerator).toBe(500_000_000);
     expect(inheritanceResidualWarnings(r).filter((x) => x.includes("재삼46014-1069"))).toHaveLength(1);
   });
   it("추정상속재산만 배분받고 증여가 있는 수유자는 「상속받은 재산 없음」이 아니다", async () => {
-    const r = await calc(body("2026-03-05", [KID, GRAND], [item("현금", "cash", 2_000_000_000, { k: 2_000_000_000 })], {
+    const r = await calcBlocked(body("2026-03-05", [KID, GRAND], [item("현금", "cash", 2_000_000_000, { k: 2_000_000_000 })], {
       presumedItems: [presumed(600_000_000, { g: 480_000_000 })], gifts: [giftTo("g", 200_000_000, 20_000_000, "2022-08-01")],
     }));
     expect(r.generationSkipDetail!.rows[0].noInheritedProperty).toBeUndefined();

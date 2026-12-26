@@ -27,6 +27,9 @@
  * 과세가액에서 뺀 출연(§16①·§17①)과 겹치는 금액 중 입력만으로 확정되는 하한은 분자(할증 몫 포함)에서 빼고, 나머지
  * 가능성은 알리기만 한다(사용자 결정 — inheritance-cultural-deferral-contribution.ts).
  *
+ * 영리법인이 받은 문화유산은 분자에서 뺀다(사용자 결정 2026-12-26 — 별지9호 리뷰 Q-10). 영리법인은 상속세 납부의무가 없고
+ * (§3의2①) 그 몫의 상속세는 면제되므로 유예할 그 법인의 상속세가 없다. 배부표의 징수유예 몫에서도 뺀다.
+ *
  * 사후관리(§74② 유상양도 즉시징수)·담보 입력(§74④⑤)은 본 PR 범위 외(안내 warning만).
  */
 
@@ -34,6 +37,7 @@ import { calculateProration } from "./tax-utils";
 import { EXEMPTION, INH } from "./legal-codes";
 import { isLegacyNonTaxableCulturalHeritage } from "./inheritance-legacy-cultural-nontaxable";
 import { calcCulturalContributionOverlap } from "./inheritance-cultural-deferral-contribution";
+import { isForProfitCorporate } from "./inheritance-gift-common";
 import type { ExemptionCheckedItem, ExemptionItemResult } from "./types/inheritance-exemption.types";
 import type {
   CalculationStep,
@@ -68,13 +72,19 @@ export function culturalContributionDeductionNote(amount: number): string {
   return `과세가액에서 뺀 출연 재산과 겹치는 문화유산 등 ${amount.toLocaleString("ko-KR")}원은 징수유예 대상에서 뺐습니다(${EXEMPTION.INH_PUBLIC_CONTRIBUTION}·${EXEMPTION.PUBLIC_TRUST}·${INH.CULTURAL_HERITAGE_DEFERRAL}①).`;
 }
 
-/** 징수유예 카드·PDF 고지를 그릴 결과인가 — 유예세액이 있거나 출연 겹침 금액을 뺐다(유예 0 포함) */
+/** 영리법인이 받은 문화유산을 뺐다는 설명 — 징수유예 카드·PDF·별지9호 ㉗ 「신고서 항목 주석」 */
+export function culturalCorporateExclusionNote(amount: number): string {
+  return `영리법인이 받은 문화유산 등 ${amount.toLocaleString("ko-KR")}원은 징수유예 대상에서 뺐습니다 — 영리법인은 상속세 납부의무가 없습니다(${INH.TAXPAYER_SHARE}·${INH.CULTURAL_HERITAGE_DEFERRAL}①).`;
+}
+
+/** 징수유예 카드·PDF 고지를 그릴 결과인가 — 유예세액이 있거나 출연 겹침·영리법인 몫을 뺐다(유예 0 포함) */
 export function hasCulturalDeferralContent(
   result: Pick<InheritanceTaxResult, "culturalHeritageDeferredTax" | "culturalHeritageDeferralDetail">,
 ): boolean {
   return (
     (result.culturalHeritageDeferredTax ?? 0) > 0 ||
-    (result.culturalHeritageDeferralDetail?.contributionDeductedValue ?? 0) > 0
+    (result.culturalHeritageDeferralDetail?.contributionDeductedValue ?? 0) > 0 ||
+    (result.culturalHeritageDeferralDetail?.corporateExcludedValue ?? 0) > 0
   );
 }
 
@@ -120,7 +130,7 @@ export interface CulturalHeritageDeferralResult {
   detail: CulturalHeritageDeferralDetail | null;
   breakdown: CalculationStep[];
   lawApplied: boolean;
-  /** 출연자별 확정 겹침 금액 — 배부표의 징수유예 몫에서도 뺀다 */
+  /** 상속인별로 분자에서 뺀 금액(출연 겹침 · 영리법인 몫) — 배부표의 징수유예 몫에서도 뺀다 */
   deductedByHeir?: Map<string, number>;
 }
 
@@ -176,7 +186,21 @@ export function calcCulturalHeritageDeferral(
     presumedAddedById,
   });
   const grossValue = items.reduce((sum, it) => sum + it.valuatedAmount, 0);
-  const qualifyingAssetValue = grossValue - overlap.deducted;
+  // 영리법인이 받은 몫(출연 겹침을 뺀 뒤)
+  const deductedByHeir = new Map(overlap.deductedByHeir);
+  let corporateExcluded = 0;
+  for (const h of heirs ?? []) {
+    if (!isForProfitCorporate(h)) continue;
+    const already = deductedByHeir.get(h.id) ?? 0;
+    const value = Math.min(
+      Math.max(0, (overlap.culturalByHeir.get(h.id) ?? 0) - already),
+      grossValue - overlap.deducted - corporateExcluded,
+    );
+    if (value <= 0) continue;
+    corporateExcluded += value;
+    deductedByHeir.set(h.id, already + value);
+  }
+  const qualifyingAssetValue = grossValue - overlap.deducted - corporateExcluded;
 
   // 기본 몫 = 산출세액 × (분자 / 과세가액). calculateProration = div0 방어 + 비율 1.0 상한 + floor + BigInt.
   const baseDeferredTax = calculateProration(computedTax, qualifyingAssetValue, taxableEstateValue);
@@ -234,6 +258,7 @@ export function calcCulturalHeritageDeferral(
   const detail: CulturalHeritageDeferralDetail = {
     qualifyingAssetValue,
     ...(overlap.deducted > 0 ? { contributionDeductedValue: overlap.deducted } : {}),
+    ...(corporateExcluded > 0 ? { corporateExcludedValue: corporateExcluded } : {}),
     denominatorTaxableValue: taxableEstateValue,
     baseDeferredTax,
     ...(surchargeShares.length > 0 ? { surchargeShares } : {}),
@@ -247,12 +272,20 @@ export function calcCulturalHeritageDeferral(
 
   const fmt = (n: number) => n.toLocaleString("ko-KR");
   const surchargeNote = surchargeShares
-    .map((r) => `${r.heirName ?? r.heirId} 할증 ${fmt(r.surcharge)} × (문화유산 ${fmt(r.culturalValue)}을 받은 재산 ${fmt(r.numerator)}으로 나눈 비율) = ${fmt(r.share)}`)
+    .map(
+      (r) =>
+        `${r.heirName ?? r.heirId} 할증 ${fmt(r.surcharge)} × (문화유산 ${fmt(r.culturalValue)}을 할증 대상 재산(맡은 공과금·장례비·채무를 뺀 금액) ${fmt(r.numerator)}으로 나눈 비율` +
+        `${r.culturalValue > r.numerator ? " — 비율은 1로 봅니다" : ""}) = ${fmt(r.share)}`,
+    )
     .join("; ");
-  const applied = deferredTax > 0 || overlap.deducted > 0;
+  const applied = deferredTax > 0 || overlap.deducted > 0 || corporateExcluded > 0;
+  const excludedParts = [
+    overlap.deducted > 0 ? `과세가액에서 뺀 출연 재산과 겹치는 ${fmt(overlap.deducted)}` : "",
+    corporateExcluded > 0 ? `영리법인이 받은 ${fmt(corporateExcluded)}` : "",
+  ].filter(Boolean);
   const numeratorNote =
-    overlap.deducted > 0
-      ? `(문화유산 ${fmt(grossValue)} − 과세가액에서 뺀 출연 재산과 겹치는 ${fmt(overlap.deducted)})`
+    excludedParts.length > 0
+      ? `(문화유산 ${fmt(grossValue)} − ${excludedParts.join(" − ")})`
       : `문화유산 ${fmt(qualifyingAssetValue)}`;
   const breakdown: CalculationStep[] =
     applied
@@ -268,5 +301,5 @@ export function calcCulturalHeritageDeferral(
         ]
       : [];
 
-  return { deferredTax, detail, breakdown, lawApplied: applied, deductedByHeir: overlap.deductedByHeir };
+  return { deferredTax, detail, breakdown, lawApplied: applied, deductedByHeir };
 }

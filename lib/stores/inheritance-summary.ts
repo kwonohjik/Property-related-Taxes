@@ -20,6 +20,7 @@ import type {
   PriorGift,
   ExemptionCheckedItem,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { isNonResidentExcludedDebt } from "@/lib/tax-engine/inheritance-tax-estate-steps";
 import { evaluateExemptions } from "@/lib/tax-engine/exemption-evaluator";
 import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -34,7 +35,6 @@ import {
   sumCollateralDebt,
 } from "@/lib/tax-engine/inheritance-collateral-debt";
 import {
-  FUNERAL_MIN,
   calcFuneralExpenseDeduction,
   isWithin13Cutoff,
 } from "@/lib/tax-engine/inheritance-gift-common";
@@ -181,6 +181,8 @@ export function computeInheritanceSummary(
   // ── 채무·공과·장례 ──
   let totalDebts = 0;
   let funeralApplied = 0;
+  // §14② 비거주자 — 엔진 STEP 3과 같이 장례비·합계 칸 금액·장부채무가 아닌 무담보 채무는 빼지 않는다
+  const nonResident = form.decedentType === "non_resident";
   if (form.debtItems && form.debtItems.length > 0) {
     // 신규 debtItems 경로 — 카테고리별 합산 + 장례 한도
     let funeralMeal = 0;
@@ -189,33 +191,35 @@ export function computeInheritanceSummary(
       if (di.category === "funeral") {
         if (di.isBongan) funeralBongan += di.amount;
         else funeralMeal += di.amount;
-      } else {
+      } else if (!(nonResident && isNonResidentExcludedDebt(di))) {
         totalDebts += di.amount;
       }
     }
     // 상증령 §9②: 식대 clamp[500만,1천만] + 봉안 min(실제,500만). 엔진과 동일 단일진실 헬퍼.
-    funeralApplied = calcFuneralExpenseDeduction(funeralMeal, funeralBongan).deduction;
+    funeralApplied = calcFuneralExpenseDeduction(funeralMeal, funeralBongan, form.deathDate || undefined).deduction;
   } else {
     // legacy/simple 경로 — funeralBonganExpense 있으면 §9②분리, 없으면 boolean compat
     totalDebts = parseAmountRaw(form.debts);
     const funeralRaw = parseAmountRaw(form.funeralExpense);
-    if (form.funeralBonganExpense !== undefined && form.funeralBonganExpense !== "") {
-      // 신규 분리 경로: §9②1호 clamp[500만,1천만] + §9②2호 min(실제,500만)
-      const mealApplied = Math.min(Math.max(funeralRaw, FUNERAL_MIN), 10_000_000);
-      const bonganRaw = parseAmountRaw(form.funeralBonganExpense);
-      const bonganApplied = Math.min(Math.max(bonganRaw, 0), 5_000_000);
-      funeralApplied = mealApplied + bonganApplied;
-    } else {
-      // legacy boolean 경로
-      const funeralMaxLimit = form.funeralIncludesBongan ? 15_000_000 : 10_000_000;
-      funeralApplied = Math.max(Math.min(funeralRaw, funeralMaxLimit), FUNERAL_MIN);
-    }
+    // 엔진 STEP 3과 같은 헬퍼 — 봉안비를 적었으면 §9② 분리 경로, 아니면 legacy boolean 경로
+    funeralApplied = calcFuneralExpenseDeduction(
+      funeralRaw,
+      form.funeralBonganExpense !== undefined && form.funeralBonganExpense !== ""
+        ? parseAmountRaw(form.funeralBonganExpense)
+        : form.funeralIncludesBongan,
+      form.deathDate || undefined,
+    ).deduction;
+    if (nonResident) totalDebts = 0;
   }
+  if (nonResident) funeralApplied = 0;
 
   // ── B6: 파생 담보채무 합산 (§14 자동공제) — 사이드바 totalDebts 포함 (설계 §3-4) ──
   // estateItems에서 deductSecuredClaimAsDebt===true 항목을 파생. store 쓰기 없음(derive only).
   const collateralDebtTotal = sumCollateralDebt(
-    deriveCollateralDebts(form.estateItems),
+    deriveCollateralDebts(form.estateItems, {
+      decedentType: form.decedentType,
+      deathDate: form.deathDate || undefined,
+    }),
   );
   totalDebts += collateralDebtTotal;
 
