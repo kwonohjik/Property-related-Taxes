@@ -33,12 +33,14 @@ interface Props {
 
 /**
  * 「인구감소지역 소재 주택」 토글 안내 — 이 답은 중과 주택 수(소령 §167의3①12호 다·라목)와 조특법 §71의2 인구감소지역주택 판정에 **함께** 쓰인다
- * (엔진 `isPopulationDeclineArea ?? 자동판정`). 종전 문구 「중과 주택 수 전용 — §71의2는 자동 판정」은 반대로 안내해 끄도록 유도했다(D-50 (a)).
+ * (두 엔진이 같은 술어 `populationDeclineLocationOf`). 종전 문구 「중과 주택 수 전용 — §71의2는 자동 판정」은 반대로 안내해 끄도록 유도했다(D-50 (a)).
+ * SR1225-105 (추가 결정 2 · 결정 16) — 법정동 코드가 있으면 고시(취득일 현재 목록)가 정한다: 목록 밖 주소이면 켠 답은 어느 판정에도 쓰이지 않고,
+ * 끈 답은 두 판정 모두 따른다. 코드가 없으면 켠 답과 지역 유형 라디오대로 판정한다(유형을 고르지 않으면 중과 쪽은 불성립 + 확인 필요 — SR1225-46).
  */
 const POP_DECLINE_TOGGLE_DESCRIPTION =
-  `주소를 입력하면 자동으로 정해집니다 — 사실과 다를 때만 바꾸세요. 이 답은 다주택 중과 주택 수(${MULTI_HOUSE.SECOND_HOME_DEPOPULATION})와 ` +
-  `1세대1주택 비과세의 인구감소지역주택 특례(${TRANSFER.POP_DECLINE_HOUSE_71_2})에 함께 쓰이며, 끄면 두 판정 모두 인구감소지역이 아닌 것으로 봅니다. ` +
-  "수도권(접경지역 제외)·광역시 자치구는 켜도 대상이 아닙니다. 중과 주택 수 제외는 2026.1.1. 이후 취득·가액 한도 이하·취득 전 보유주택과 다른 시·군·구일 때입니다(등록 요건 없음).";
+  `이 답은 다주택 중과 주택 수(${MULTI_HOUSE.SECOND_HOME_DEPOPULATION})와 1세대1주택 비과세의 인구감소지역주택 특례(${TRANSFER.POP_DECLINE_HOUSE_71_2})에 함께 쓰이며, ` +
+  "끄면 두 판정 모두 인구감소지역이 아닌 것으로 봅니다. 주소 검색으로 소재지를 고르면 취득일 현재 고시 목록으로 정해지고, 목록에 없는 주소이면 켠 답은 두 판정 어디에도 쓰이지 않습니다. " +
+  "주소가 없으면 이 답과 아래 지역 유형대로 판정합니다. 수도권(접경지역 제외)·광역시 자치구는 켜도 대상이 아닙니다. 중과 주택 수 제외는 2026.1.1. 이후 취득·가액 한도 이하·취득 전 보유주택과 다른 시·군·구일 때입니다(등록 요건 없음).";
 
 export function HouseEntrySpecialExclusionSection({ house, onUpdate, popDeclineBlockShown = false }: Props) {
   /**
@@ -245,7 +247,7 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate, popDeclineB
       <ToggleCard
         variant="card"
         tone="rose"
-        // 표시 fallback = 엔진(`house.isPopulationDeclineArea ?? autoKind !== null`)과 같은 술어 — store에 쓰지 않는다.
+        // 표시 fallback(답이 없으면 주소 자동 판정) — store에 쓰지 않는다. 판정은 코드가 있으면 고시 목록이 정한다(SR1225-105 · 결정 16 — 위 안내).
         checked={house.isPopulationDeclineArea ?? autoPopulationAreaKind != null}
         onCheckedChange={(v) =>
           onUpdate({
@@ -279,7 +281,7 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate, popDeclineB
               <p className="text-caption text-muted-foreground" data-testid={`house-pop-area-by-address-${house.id}`}>
                 {autoPopulationAreaKind
                   ? "주소로 정한 고시상 유형입니다 — 바꿀 수 없습니다."
-                  : "주소로는 취득일 현재 인구감소지역·관심지역이 아니어서 다주택 중과 주택 수 제외는 적용되지 않습니다."}
+                  : `주소로는 취득일 현재 인구감소지역·관심지역 목록에 없어 켠 답을 다주택 중과 주택 수 제외와 인구감소지역주택 특례(${TRANSFER.POP_DECLINE_HOUSE_71_2}) 판정에 쓰지 않습니다.`}
               </p>
             )}
           </div>
