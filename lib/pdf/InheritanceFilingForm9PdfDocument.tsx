@@ -19,10 +19,8 @@ import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10"
 import {
   FF9_FORM_TITLE,
   FF9_FORM_SUBTITLE,
-  FF9_FILING_KINDS,
   FF9_IDENTITY_LABELS as L,
   FF9_FOREIGN_HEIR_OPTIONS,
-  FF9_RESIDENCY_OPTIONS,
   FF9_CAUSE_OPTIONS,
   FF9_SUBMISSION_DOCS,
   FF9_OFFICER_CHECK_DOCS,
@@ -30,7 +28,10 @@ import {
   FF9_AGENT_CONFIRM_TEXT,
   FF9_CONSENT_TITLE,
   FF9_CONSENT_TEXT,
-  FF9_HANDWRITE_NOTE,
+  FF9_HANDWRITE_NOTES,
+  FF9_SIGNATURE_LINE,
+  ff9FilingKindLine,
+  ff9ResidencyLine,
   ff9CheckLabel as chk,
 } from "@/components/calc/inheritance/filing-form-9/filing-form-9-constants";
 
@@ -139,7 +140,7 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
         <Text style={s.title}>{FF9_FORM_TITLE}</Text>
 
         <Text style={{ fontSize: 8, textAlign: "center", marginBottom: 4 }}>
-          {FF9_FILING_KINDS.map((k) => `[ ] ${k}`).join("   ")}
+          {ff9FilingKindLine(data.filingReportKind)}
         </Text>
 
         {/* 식별정보 3블록 — 화면(FilingForm9CoverSection)과 같은 칸 (RO2612 pdf-besshi-inheritance-10) */}
@@ -156,7 +157,7 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
           a={`⑪ ${L["⑪"]}`}
           av={data.decedentAddressText}
           b={`⑩ ${L["⑩"]}`}
-          bv={FF9_RESIDENCY_OPTIONS.map((o) => chk(o, false)).join(" ")}
+          bv={ff9ResidencyLine(data.decedentType)}
         />
         <MetaPair
           a={`⑫ ${L["⑫"]}`}
@@ -180,7 +181,7 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
         <View style={{ marginTop: 6 }} wrap={false}>
           <Text style={{ fontSize: 7, lineHeight: 1.4 }}>{FF9_CONFIRM_TEXT}</Text>
           <Text style={{ fontSize: 7, textAlign: "right", marginTop: 2 }}>
-            {data.filingDueDate ? `${data.filingDueDate}    ` : ""}신고인 (서명 또는 인)
+            {FF9_SIGNATURE_LINE}
           </Text>
           <Text style={{ fontSize: 7, lineHeight: 1.4, marginTop: 4 }}>{FF9_AGENT_CONFIRM_TEXT}</Text>
           <Text style={{ fontSize: 7, textAlign: "right", marginTop: 2 }}>세무대리인 (서명 또는 인)    ___ 세무서장 귀하</Text>
@@ -220,7 +221,11 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
         {/* 서식 밖 설명(행 note·수기 작성 안내) — 「계산 상세 주석」(2026-12-18 · 신고서 양식은 항목명·금액만) */}
         {/* 제목만 앞쪽에 남지 않게 첫 주석까지 들어갈 자리가 없으면 함께 넘긴다 */}
         <Text style={s.footer} minPresenceAhead={30}>계산 상세 주석</Text>
-        {[...besshiNoteLines([...data.leftRows, ...data.rightRows]), FF9_HANDWRITE_NOTE].map((line) => (
+        {[
+          ...(data.declarantNote ? [data.declarantNote] : []),
+          ...besshiNoteLines([...data.leftRows, ...data.rightRows]),
+          ...FF9_HANDWRITE_NOTES,
+        ].map((line) => (
           <Text key={line} style={[s.footer, f.note]}>{`※ ${line}`}</Text>
         ))}
       </Page>

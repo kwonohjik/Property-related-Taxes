@@ -143,7 +143,7 @@ describe("pdf-besshi-inheritance-10·13 — 별지9호 PDF 식별정보·안내"
     expect(text).toContain("⑪ 주소");
     expect(text).toContain("[V] 사망");
     expect(text).toContain("⑦ 외국에 주소를 둔 상속인이 있는지 여부");
-    expect(text).toContain("[ ] 거주자 [ ] 비거주자");
+    expect(text).toContain("[V] 거주자 [ ] 비거주자"); // ⑩ = 받은 거주 구분(2026-12-26)
     expect(text).toContain("⑭ 성명");
     expect(text).toContain("⑰ 전화번호");
     expect(text).toContain("신고인이 알고 있는 사실을 그대로 적었음을 확인합니다");

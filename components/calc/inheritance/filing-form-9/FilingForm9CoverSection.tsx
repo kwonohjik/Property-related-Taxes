@@ -3,9 +3,9 @@
 /**
  * FilingForm9CoverSection — 별지 제9호서식 「상속세과세표준신고 및 자진납부계산서」(앞쪽) 화면 재현.
  *
- * 출력 전용(엔진/타입/API/validate 변경 0). `buildFilingForm9Data` 단일 어댑터만 소비.
+ * 출력 전용. `buildFilingForm9Data` 단일 어댑터만 소비.
  * 계산 표는 공용 `BesshiColumn`(별지10호와 공유), 식별정보·하단은 besshi 격자 신규.
- * 렌더 가드: heirAllocationResult && heirs.length>0 (= HeirAllocationSummaryTable).
+ * 렌더 가드: heirs.length>0 — 상속인별 배부표가 없는 구성(수유자·비영리법인만 등)도 낸다.
  *
  * Plan: docs/00-pm/inheritance-filing-form-9-replica.plan.md
  * Design: docs/02-design/features/inheritance-filing-form-9-replica.ui.design.md §2
@@ -26,10 +26,8 @@ import { besshiNoteLines } from "@/lib/tax-engine/gift-tax-filing-form-besshi10"
 import {
   FF9_FORM_TITLE,
   FF9_FORM_SUBTITLE,
-  FF9_FILING_KINDS,
   FF9_IDENTITY_LABELS as L,
   FF9_FOREIGN_HEIR_OPTIONS,
-  FF9_RESIDENCY_OPTIONS,
   FF9_CAUSE_OPTIONS,
   FF9_SUBMISSION_DOCS,
   FF9_OFFICER_CHECK_DOCS,
@@ -38,7 +36,10 @@ import {
   FF9_AGENT_CONFIRM_TEXT,
   FF9_CONSENT_TITLE,
   FF9_CONSENT_TEXT,
-  FF9_HANDWRITE_NOTE,
+  FF9_HANDWRITE_NOTES,
+  FF9_SIGNATURE_LINE,
+  ff9FilingKindLine,
+  ff9ResidencyLine,
   ff9CheckLabel as chk,
 } from "@/components/calc/inheritance/filing-form-9/filing-form-9-constants";
 
@@ -68,6 +69,8 @@ interface Props {
   paymentInKindAmount?: number;
   /** ㊸ 신고서 항목 주석 (비상장주식 한도) */
   paymentInKindNote?: string;
+  /** ㊷ 연부연납 신청세액 — 신청하지 않았거나 대상이 아니면 undefined */
+  installmentFilingAmount?: number;
 }
 
 const HEAD = "border border-black p-1.5 bg-gray-100 dark:bg-gray-800 text-caption font-medium align-middle";
@@ -83,12 +86,13 @@ export function FilingForm9CoverSection({
   splitPaymentAmount,
   paymentInKindAmount,
   paymentInKindNote,
+  installmentFilingAmount,
 }: Props) {
   const [open, setOpen] = useState(false);
 
-  if (!result.heirAllocationResult || !heirs || heirs.length === 0) return null;
+  if (!heirs || heirs.length === 0) return null;
 
-  const data = buildFilingForm9Data(result, heirs, deathDate, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, paymentInKindNote);
+  const data = buildFilingForm9Data(result, heirs, deathDate, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, paymentInKindNote, installmentFilingAmount);
 
   return (
     <>
@@ -112,6 +116,7 @@ export function FilingForm9CoverSection({
             splitPaymentAmount={splitPaymentAmount}
             paymentInKindAmount={paymentInKindAmount}
             paymentInKindNote={paymentInKindNote}
+            installmentFilingAmount={installmentFilingAmount}
           />
           <ExpandToggleButton open={open} onClick={() => setOpen((v) => !v)} tone="slate" />
         </div>
@@ -125,8 +130,8 @@ export function FilingForm9CoverSection({
             <p className="text-lg font-bold tracking-wide text-slate-900 dark:text-slate-50">
               {FF9_FORM_TITLE}
             </p>
-            <p className="text-caption text-slate-600 dark:text-slate-300">
-              {FF9_FILING_KINDS.map((k) => `[ ] ${k}`).join("   ")}
+            <p className="whitespace-pre-wrap text-caption text-slate-600 dark:text-slate-300" data-testid="ff9-filing-kind">
+              {ff9FilingKindLine(data.filingReportKind)}
             </p>
           </header>
 
@@ -177,7 +182,7 @@ export function FilingForm9CoverSection({
                 <td className={VAL} data-testid="ff9-⑪">{data.decedentAddressText}</td>
                 <th className={HEAD}>⑩ {L["⑩"]}</th>
                 <td className={VAL} data-testid="ff9-⑩">
-                  {FF9_RESIDENCY_OPTIONS.map((o) => chk(o, false)).join(" ")}
+                  {ff9ResidencyLine(data.decedentType)}
                 </td>
               </tr>
               <tr>
@@ -218,9 +223,7 @@ export function FilingForm9CoverSection({
           {/* 확인 문구 + 서명란 */}
           <div className="mt-3 space-y-2 text-caption text-slate-700 dark:text-slate-200">
             <p>{FF9_CONFIRM_TEXT}</p>
-            <p className="text-right">
-              {data.filingDueDate ? `${data.filingDueDate}    ` : ""}신고인 (서명 또는 인)
-            </p>
+            <p className="whitespace-pre-wrap text-right">{FF9_SIGNATURE_LINE}</p>
             <p>{FF9_AGENT_CONFIRM_TEXT}</p>
             <p className="text-right">세무대리인 (서명 또는 인) &nbsp;&nbsp; ___ 세무서장 귀하</p>
           </div>
@@ -261,7 +264,14 @@ export function FilingForm9CoverSection({
       </div>
     </section>
     {/* 서식 밖 설명 — 기한·수기 작성 안내(2026-12-18 · 신고서 양식은 항목명·금액만) */}
-    <FilingAnnotationList lines={[...besshiNoteLines([...data.leftRows, ...data.rightRows]), FF9_HANDWRITE_NOTE]} testId="ff9-filing-annotations" />
+    <FilingAnnotationList
+      lines={[
+        ...(data.declarantNote ? [data.declarantNote] : []),
+        ...besshiNoteLines([...data.leftRows, ...data.rightRows]),
+        ...FF9_HANDWRITE_NOTES,
+      ]}
+      testId="ff9-filing-annotations"
+    />
     </>
   );
 }
