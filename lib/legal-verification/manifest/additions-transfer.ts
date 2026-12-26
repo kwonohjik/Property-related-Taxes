@@ -128,7 +128,7 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     /** 비거주자 1세대1주택·1입주권 비과세 배제(판정 메뉴 `one-house/non-resident.ts`) — KoreanLaw 현행 본문 실측(2026-10-08). */
     id: "TRANSFER.NON_RESIDENT_EXEMPTION_EXCLUSION",
     citation: "소득세법 §121",
-    keywords: ["비거주자에 대한 과세방법", "대통령령으로 정하는 비거주자", "제95조제2항 표 외의 부분 단서는 적용하지 아니한다"],
+    keywords: ["비거주자에 대한 과세방법", "대통령령으로 정하는 비거주자", "제95조제2항 표 외의 부분 단서 및 제103조제1항 단서는 적용하지 아니한다"],
     keywordMode: "ALL",
   },
   {
@@ -271,9 +271,10 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     /** 판정 메뉴 세율 영향 카드·설명문·⑤ 고지의 §104⑦ 후단(단기 보유 비교) 인용(`MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE`) · KoreanLaw 현행 MST 280405 실독(2026-12-06) · MHS2612-MS-28. */
     id: "MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE",
     citation: "소득세법 §104 ⑦",
+    // 종전 ⑦ 후단은 2027.1.1. 시행본에서 ⑨로 옮겼다(법률 제22151호). 상수는 2026년까지의 양도에 인용하므로 ⑦로 두고, 조 단위 대조는 ⑨의 문언으로 한다.
     keywords: [
       "해당 주택 보유기간이 2년 미만인 경우에는",
-      "100분의 30)을 더한 세율을 적용하여 계산한 양도소득 산출세액과 제1항제2호 또는 제3호의 세율을 적용하여 계산한 양도소득 산출세액 중 큰 세액",
+      "제7항 및 제8항에 따른 세율을 적용하여 계산한 양도소득 산출세액과 제1항제2호 또는 제3호의 세율을 적용하여 계산한 양도소득 산출세액 중 큰 세액",
     ],
     keywordMode: "ALL",
   },
@@ -454,9 +455,6 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "SPECIAL.PUBLIC_PROJECT_LAND",
     citation: "조특법 §77",
-    // 공포본 대조 — 엔진 상수가 2027.1.1. 시행 문언(법률 제22152호)을 앞서 반영했다. 시행 후 `basis`·`announcedMst`를 지운다(계획서 PR-8).
-    basis: "announced",
-    announcedMst: "292831",
     // 양도기한 — 엔진 상수 `PUBLIC_EXPROPRIATION_SUNSET`
     keywords: ["공익사업", "사업인정고시일", "양도소득세의 100분의 15", "취득한 토지등을 2028년 12월 31일 이전에 양도함으로써"],
     keywordMode: "ALL",
@@ -473,7 +471,8 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     id: "SPECIAL.NEW_BUILD_RENTAL_EXEMPT",
     citation: "조특법 §97의2",
     // ② 「제97조제2항부터 제4항까지의 규정을 준용한다」 — 비과세 주택 수 제외(`RENTAL_HOUSE_COUNT_EXCLUSION`)
-    keywords: ["신축임대주택", "5년 이상 임대한 후 양도", "양도소득세를 면제", "제97조제2항부터 제4항까지의 규정을 준용한다", "대통령령으로 정하는 거주자가"],
+    // 2027.1.1. 시행본은 양도기한(2031.12.31. · 수도권 아파트 2029.12.31.)을 신설했다 — 엔진 기한 게이트는 계획서 PR-16.
+    keywords: ["신축임대주택", "5년 이상 임대한 주택", "양도소득세를 면제", "제97조제2항부터 제4항까지의 규정을 준용한다", "대통령령으로 정하는 거주자가"],
     keywordMode: "ALL",
   },
   {
@@ -545,9 +544,6 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "SPECIAL.LOCAL_COMPLETED_UNSOLD_2024",
     citation: "조특법 §98의9",
-    // 공포본 대조 — 엔진 상수가 2027.1.1. 시행 문언(법률 제22152호)을 앞서 반영했다. 시행 후 `basis`·`announcedMst`를 지운다(계획서 PR-8).
-    basis: "announced",
-    announcedMst: "292831",
     // ③ 종부세 특례 신청 기간(`UNSOLD_98_9_CPT_APPLICATION.PERIOD`) — 원문 MST 284389 실독 2026-11-22
     keywords: ["1주택을 보유한 1세대", "2024년 1월 10일부터 2027년 12월 31일", "수도권 밖의 지역에 소재할 것", "해당 연도 9월 16일부터 9월 30일까지"],
     keywordMode: "ALL",
@@ -556,9 +552,6 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     // 결정 #42 — 인구감소지역주택을 소유주택이 아닌 것으로 보는 양도세 특례(①). 원문 MST 284389 실독 2026-10-11.
     id: "SPECIAL.POP_DECLINE_HOUSE_71_2",
     citation: "조특법 §71의2",
-    // 공포본 대조 — 엔진 상수가 2027.1.1. 시행 문언(법률 제22152호)을 앞서 반영했다. 시행 후 `basis`·`announcedMst`를 지운다(계획서 PR-8).
-    basis: "announced",
-    announcedMst: "292831",
     // I-23 — ① 고유 문맥의 취득기간(②도 같은 기간이라 「2024년 1월 4일부터」만으로는 ①만 연장된 개정을 놓친다)·①2호 관심지역.
     //   엔진 상수 POP_DECLINE_WINDOW_START·END(population-decline-71-2.ts)가 이 문언에 걸려 있다. 원문 MST 284389 실독 2026-11-20.
     keywords: [
@@ -692,7 +685,7 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     // stock.ts SECTION_118_17_REENTRY — 국외전출세 재전입 환급·납부유예 취소
     id: "TRANSFER.REENTRY_REFUND",
     citation: "소득세법 §118의17",
-    keywords: ["재전입 등에 따른 환급 등", "국외전출자가 출국일부터 5년 이내에", "납부유예 중인 세액의 취소"],
+    keywords: ["재전입 등에 따른 환급 및 취득가액의 조정 등", "국외전출자가 출국일부터 5년 이내에", "납부유예 중인 세액의 취소"],
     keywordMode: "ALL",
   },
   // ── 🆕 2026-08-03 커버리지 갭 해소 (E2E `legal-coverage-button`이 드러낸 미등록분) ──
@@ -700,9 +693,6 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     // transfer.ts REDUCTION_REPLACEMENT_LAND — 대토보상 과세특례
     id: "TRANSFER.REDUCTION_REPLACEMENT_LAND",
     citation: "조특법 §77의2",
-    // 공포본 대조 — 엔진 상수가 2027.1.1. 시행 문언(법률 제22152호)을 앞서 반영했다. 시행 후 `basis`·`announcedMst`를 지운다(계획서 PR-8).
-    basis: "announced",
-    announcedMst: "292831",
     keywords: [
       // 양도기한 — 엔진 상수 `REPLACEMENT_LAND_SUNSET`
       "취득한 토지등을 2028년 12월 31일 이전에",

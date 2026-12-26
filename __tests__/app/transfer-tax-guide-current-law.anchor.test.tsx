@@ -21,7 +21,7 @@ const doc = new DOMParser().parseFromString(renderToStaticMarkup(<TransferTaxGui
 const text = (id: string) => (doc.getElementById(id)?.textContent ?? "").replace(/\s+/g, " ");
 const rows = (id: string, table = 0) =>
   [...doc.querySelectorAll(`#${id} table`)[table].querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent));
-const RATES = parseRatesFromMap(loadFallbackTransferRates(new Date("2026-12-23")));
+const RATES = parseRatesFromMap(loadFallbackTransferRates(new Date("2027-01-01")));
 
 describe("세율·중과", () => {
   it("기본세율 표 = 엔진 누진세율", () => {
@@ -48,9 +48,10 @@ describe("세율·중과", () => {
   });
   it("2주택 20%p·3주택 30%p·비사업용 토지 10%p이고 비사업용 토지는 일반 공제율을 적용한다", () => {
     expect(rows("surcharge").slice(0, 3)).toEqual([
-      ["조정대상지역 2주택 (개인)", "기본세율 + 20%p", "배제"],
-      ["조정대상지역 3주택 이상 (개인)", "기본세율 + 30%p", "배제"],
-      ["비사업용 토지", "기본세율 + 10%p", "적용 (일반 공제율)"],
+      // 2027년 완화 대상(대통령령) — 소득세법 §104⑧1호: 5%p · 3주택 이상 10%p
+      ["조정대상지역 2주택 (개인)", "기본세율 + 20%p", "기본세율 + 20%p (완화 대상 주택 +5%p)", "배제"],
+      ["조정대상지역 3주택 이상 (개인)", "기본세율 + 30%p", "기본세율 + 30%p (완화 대상 주택 +10%p)", "배제"],
+      ["비사업용 토지", "기본세율 + 10%p", "기본세율 + 10%p", "적용 (일반 공제율)"],
     ]);
     expect(RATES.surchargeRates.non_business_land?.additionalRate).toBe(0.1);
   });
@@ -89,10 +90,10 @@ describe("기간·표현", () => {
   it("증여 이월과세는 10년 (2022.12.31. 이전 증여분 5년)", () => {
     expect(text("tax-tips")).toContain("10년 이내(2022.12.31. 이전 증여분은 5년)에 양도하면");
   });
-  it("기준 시점은 2026년 12월이고 2027년 이후 양도는 따로 안내한다 · 절세 표현이 없다", () => {
+  it("기준 시점은 2027년 1월이고 2026년 양도와 다른 점을 따로 안내한다 · 절세 표현이 없다", () => {
     const all = doc.body.textContent ?? "";
-    expect(metadata.description).toContain("2026년 12월 현행 세법 기준");
-    expect(all).toContain("2027.1.1. 이후 양도한다면");
+    expect(metadata.description).toContain("2027년 1월 현행 세법 기준");
+    expect(all).toContain("2026년 양도와 2027년 양도가 다른 점");
     expect(all + metadata.description).not.toMatch(/절세|2024~2025|유리/);
   });
 });

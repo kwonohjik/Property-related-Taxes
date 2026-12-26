@@ -3,11 +3,8 @@
  *
  * 상수: `STOCK_EXIT_TAX_2027.*` (`legal-codes/stock-exit-tax-2027.ts`).
  *
- * ── 왜 전 규칙이 `basis: "announced"`인가 ──────────────────────────────────
- * 아래 문언은 모두 **2027.1.1. 시행예정 개정문**이다(소득세법 부칙 제21221호 제1조 2호 · 시행령 제36129호 ·
- * 지방세법 제21308호). 현행 시행본에는 없어 enforced 기준으로 대조하면 반드시 실패하므로 공포본(MST 경로)으로
- * 대조한다(`verifier.ts` — announced만 MST 경로). 선례: `additions-transfer-decree.ts`의
- * `TRANSFER_DECREE.EXPATRIATE_MAJOR_SHAREHOLDER`. ⇒ **2027.1.1. 시행 후 enforced로 되돌릴 것(계획서 PR-8).**
+ * 2027.1.1. 시행 문언이다(소득세법 부칙 제21221호 제1조 2호 · 시행령 제36129호 · 지방세법 제21308호). 시행 전에는 공포본과 대조했고,
+ * 시행 후 시행본(enforced) 대조로 되돌렸다(계획서 PR-8).
  *
  * 키워드는 KoreanLaw MCP로 **2027.1.1. 시행본**을 조회한 본문(2026-11-27)에서 verbatim으로 뽑았다.
  *   · 소득세법: `get_law_text(lawId=001565, efYd=20270101)` — 본문에 `<개정 2025.12.23>` 표시 확인
@@ -25,7 +22,6 @@ export const TRANSFER_EXIT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER.EXIT_TAX_2027_SCOPE",
     citation: "소득세법 §118의9",
-    basis: "announced",
     keywords: [
       "제94조제1항제3호가목부터 다목까지",
       "국외전출자 주식등",
@@ -36,7 +32,6 @@ export const TRANSFER_EXIT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER.EXIT_TAX_2027_RATE",
     citation: "소득세법 §118의11",
-    basis: "announced",
     keywords: [
       "다음 각 호의 세율을 적용",
       "제94조제1항제3호다목에 따른 주식등",
@@ -48,7 +43,6 @@ export const TRANSFER_EXIT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_DECREE.EXIT_2027_FOREIGN_EXCLUSION",
     citation: "소득세법 시행령 §178의8 ②",
-    basis: "announced",
     keywords: [
       "양도가액의 합계가 5억원 이하인 것",
       "100분의 80 이상의 기간 동안 국내에서 근로를 제공한 사람",
@@ -60,7 +54,6 @@ export const TRANSFER_EXIT_2027_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_DECREE.EXIT_2027_FOREIGN_VALUE",
     citation: "소득세법 시행령 §178의9 ②",
-    basis: "announced",
     keywords: ["국외주식등: 제178조의3에 따라 산정한 시가"],
     keywordMode: "ALL",
   },
@@ -79,7 +72,6 @@ export const TRANSFER_EXIT_2027_ADDITIONS: VerificationRule[] = [
     // 종전 문언은 「국내주식 등」이라 아래 키워드(「주식 등」 앞에 「국내」 없음)가 개정본만 구분한다.
     id: "LOCAL.EXIT_TAX_2027_VALUATION_GAIN_RATE",
     citation: "지방세법 §103의3 ⑧",
-    basis: "announced",
     keywords: ["양도소득으로 보는 주식 등의 평가이익"],
     keywordMode: "ALL",
   },
