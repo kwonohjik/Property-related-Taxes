@@ -180,6 +180,9 @@ const LEGACY_RENTAL_YEARS = 5;
 /**
  * ② 장기임대주택 중과배제 여부 (가~자목 유형별 검증 — 공용 checkRentalArticle 위임, Phase 2 C3).
  * rentalType 미제공 시 legacy 판정(등록 완비 + 5년)으로 폴백.
+ * SR1225-12 — 중과를 계산하는 세 route(`/api/calc/transfer` · `/multi` · `/multi-house-surcharge-judgment`)는 유형 없는 선언을 400으로 막는다
+ *   (`rental-type-required-guard.ts`). 이 폴백에 닿는 것은 엔진을 직접 부르는 호출과 카드에서 옮긴 2020.8.18. 이전 자동말소 행뿐이고,
+ *   그 행은 폴백보다 앞의 말소 판정(`not_deemed`)에서 먼저 빠진다.
  */
 export function isLongTermRentalHousingExempt(house: HouseInfo, transferDate: Date): boolean {
   if (!house.isLongTermRental) return false;

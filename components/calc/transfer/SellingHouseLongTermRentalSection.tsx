@@ -65,7 +65,7 @@ export function SellingHouseLongTermRentalSection({ value, onChange }: Props) {
           onChange({ ...v, longTermRental: b ? { ...ltr, isLongTermRental: true } : undefined })
         }
         title="양도 주택이 등록 장기임대주택"
-        description="유형을 고르면 목별 요건(기간·기준시가·호수·아파트 제한 등)으로 정밀 판정합니다. 유형을 고르지 않으면 등록 완비 + 임대 5년 이상으로 판정합니다."
+        description="목별 요건(기간·기준시가·호수·아파트 제한 등)으로 판정합니다. 유형을 골라야 계산할 수 있습니다." // SR1225-12
       >
         <div className="space-y-3 pt-1">
           {/* 아파트 여부 — 아·자목 일괄 제외 / 가·마목 2020.7.11 이후 등록 제외의 판정 입력 · SR1225-01 도시형은 아래 질문 */}
@@ -194,6 +194,7 @@ export function SellingHouseLongTermRentalSection({ value, onChange }: Props) {
             idPrefix="selling"
             onUpdate={patch}
             aptDeadlineExtensionEnabled
+            rentalTypeRequired
             urbanLifeHousingQuestionEnabled={!sellingTaxIncentiveAsksUrbanLife(v)}
             urbanLifeSharedHint="도시형 생활주택인 아파트인지는 아래 「양도 주택이 조특법 감면 임대주택인 경우」 칸의 답을 함께 씁니다 (같은 주택의 같은 사실)."
           />

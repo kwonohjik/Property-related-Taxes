@@ -473,6 +473,7 @@ function LongTermRentalSection({
             aptDeadlineExtensionEnabled={aptDeadlineExtensionEnabled}
             urbanLifeHousingQuestionEnabled
             rosterTaxIncentiveSent={aptDeadlineExtensionEnabled === true /* 호출부가 3호 칸 노출 여부(taxIncentiveRentalEnabled)를 넘긴다 */}
+            rentalTypeRequired={aptDeadlineExtensionEnabled === true /* SR1225-12 — 같은 깃발이 중과를 계산하는 화면을 가른다 */}
           />
         </div>
       </ToggleCard>
