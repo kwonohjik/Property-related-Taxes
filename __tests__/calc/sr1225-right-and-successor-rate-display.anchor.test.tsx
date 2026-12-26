@@ -21,7 +21,7 @@ import { TransferTaxResultView } from "@/components/calc/results/TransferTaxResu
 import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { mk, rates } from "./_helpers/redev-surcharge-engine";
-import { APT, LAND, SUCC, redevForm, runRedevForm, type J } from "./_helpers/sr1225-redev-route";
+import { APT, SUCC, redevForm, runRedevForm, type J } from "./_helpers/sr1225-redev-route";
 
 afterEach(cleanup);
 
@@ -131,7 +131,8 @@ describe("SR1225-39 — 승계조합원 카드의 적용 세율은 결과의 세
 
 describe("SR1225-38 — 재개발 결과가 옮겨 실은 확인 필요 문장을 화면이 두 번 그리지 않는다", () => {
   it("[F1-38-4] 취득 경위 배제 — 경위 줄 1개, 안내문은 경고 카드에 한 번만", () => {
-    const base = mk("land", { acq: "2005-03-01", approval: "2008-06-01", completion: "2011-06-01", transfer: "2026-12-01" });
+    // SR1225-54 — 토지 출자는 준공일 판정이라 상속 경위를 보지 않는다(결정 Q-31). 주택 출자(종전주택 취득일 = 상속개시일)로 옮겼다.
+    const base = mk("house", { acq: "2010-06-01", approval: "2016-06-01", completion: "2019-06-01", transfer: "2026-12-01" });
     const result = calculateTransferTax(
       {
         ...base,
@@ -141,7 +142,7 @@ describe("SR1225-38 — 재개발 결과가 옮겨 실은 확인 필요 문장�
       },
       rates,
     );
-    const text = screenText(redevForm("2026-12-01", { ...LAND, redevCompletionDate: "2011-06-01" }, 1), result);
+    const text = screenText(redevForm("2026-12-01", { ...APT, acquisitionDate: "2010-06-01", redevApprovalDate: "2016-06-01", redevCompletionDate: "2019-06-01" }, 1), result);
     expect(text.split("집행기준 104-0-10에 따라 이 특례의 기본세율을 적용하지 않고").length - 1).toBe(1);
     expect(text).toContain("같은 세대원(피상속인)으로부터 상속받은 주택이라 이 특례의 기본세율을 적용하지 않았습니다");
   });

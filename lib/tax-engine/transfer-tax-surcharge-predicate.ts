@@ -208,6 +208,8 @@ export interface SurchargeApplication {
   rateSurchargeStatutoryExcluded?: boolean;
   /** 취득 경위가 위기취득 세율 배제를 막았다 — 정밀 판정의 같은 이름 필드와 같은 뜻(집행기준 104-0-9·10 · 세액 불변 echo, 판정은 `isRateSurchargeApplied`가 한다). */
   crisisOriginBar?: MultiHouseSurchargeResult["crisisOriginBar"];
+  /** SR1225-55 — fallback 전용: 승계조합원이 같은 세대원에게서 입주권을 받은 주택에 특례를 적용했다(확인 필요 · 정밀 경로는 판정 `warnings`가 싣는다) */
+  crisisSuccessorRightOrigin?: boolean;
   /** 세율 가산에 쓸 중과 유형. 양도 대상 자산이 아니면 `"none"`. */
   effectiveSurchargeType: "none" | "multi_house_2" | "multi_house_3plus";
   effectiveHouseCount: number;
@@ -316,7 +318,7 @@ export function resolveSurchargeApplication(
   // 취득 경위(같은 세대원 증여·상속)가 막으면 세율 배제를 하지 않고 `crisisOriginBar`로 알린다(집행기준 104-0-10 — 정밀 경로와 같은 leaf `judgeCrisisAcquisitionOfInput`).
   const fallbackCrisis =
     !multiHouseSurchargeResult && isSurchargeCase && input.isRegulatedArea === true
-      ? judgeCrisisAcquisitionOfInput(input, redevDates?.crisis.date ?? input.acquisitionDate)
+      ? judgeCrisisAcquisitionOfInput(input, redevDates?.crisis.date ?? input.acquisitionDate, redevDates?.crisis.kind) // SR1225-54 · 55 — 판정일 종류
       : undefined;
   const fallbackRateStatutoryExcluded = fallbackCrisis?.excluded === true;
 
@@ -364,6 +366,7 @@ export function resolveSurchargeApplication(
       : fallbackCrisis?.bar
         ? { crisisOriginBar: fallbackCrisis.bar }
         : {}),
+    ...(fallbackCrisis?.successorRightOrigin && !isSuspended ? { crisisSuccessorRightOrigin: true } : {}),
     // fallback은 **원시 주택수 + 산입 권리 수**(`fallbackHouseCount`)를 쓴다 — 각 호 제외는 모른다(종전 `calcTax` 동작 + 권리).
     effectiveSurchargeType: !isSubjectAsset
       ? "none"

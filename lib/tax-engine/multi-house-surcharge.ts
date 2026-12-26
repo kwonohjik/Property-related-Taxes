@@ -28,7 +28,7 @@ import { crisisAcquisitionEcho } from "./multi-house-surcharge-holding-start";
 import { holdingStartEcho } from "./multi-house-surcharge-holding-start";
 import { holdingStartNotices } from "./multi-house-surcharge-holding-start";
 import { redevHoldingNotices } from "./multi-house-surcharge-holding-start";
-import { crisisOriginNotice, judgeCrisisAcquisitionOfHouse } from "./multi-house-surcharge-crisis-origin";
+import { CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE, crisisOriginNotice, judgeCrisisAcquisitionOfHouse } from "./multi-house-surcharge-crisis-origin";
 import type { SurchargeSpecialRulesData } from "./schemas/rate-table.schema";
 import { MULTI_HOUSE } from "./legal-codes";
 import { CO_INHERITED_SELF_RULING } from "./legal-codes";
@@ -668,6 +668,7 @@ function computeMultiHouseSurcharge(
   //   취득 경위(같은 세대원 증여·상속 · 2009.3.15. 이전 소유 상가 원조합원)가 막으면 세율 배제를 하지 않고 `crisisOriginBar`로 알린다(집행기준 104-0-9·10 — `multi-house-surcharge-crisis-origin.ts`).
   const crisisJudgment = sellingHouse && isRegulatedAtTransfer ? judgeCrisisAcquisitionOfHouse(sellingHouse) : undefined;
   const statutoryRateExcluded = crisisJudgment?.excluded === true;
+  if (crisisJudgment?.successorRightOrigin && !isSuspended) warnings.push(CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE); // SR1225-55 — 결정 Q-32
   // SR1225-40 — 중과가 남고 양도 주택 말고 산입한 주택 없이 권리만 있는 합 3 이상 세대(영 §167의4③4호 — 직접 해석 없음)
   if (!statutoryRateExcluded && !isSuspended) {
     const excludedIds = new Set(excludedHouses.map((e) => e.houseId));

@@ -51,19 +51,36 @@ describe("SR1225-38 — 재개발 결과가 중과 판정의 확인 필요 경�
     expect(count(r.warnings, "준공일로 보면 결론이 달라집니다")).toBe(1);
   });
 
+  // SR1225-54 — 시료를 토지 출자(준공일 판정 · 결정 Q-31로 증여 · 상속 경위를 보지 않는다)에서 주택 출자(종전주택 취득일 2010-06-01 = 상속개시일)로 옮겼다.
+  //   토지 출자 시료는 아래 [F1-38-3 대조]에 남겨 배제하지 않음을 단언한다.
   it("[F1-38-3] 취득 경위 배제(집행기준 104-0-10) — 명부 있음 · 없음 모두 1줄(수정 전 0줄 · 0줄)", () => {
     const facts = { acquisitionCause: "inheritance", decedentSameHouseholdBeforeInheritance: true } as const;
-    const cell = { acq: "2005-03-01", approval: "2008-06-01", completion: "2011-06-01", transfer: "2026-12-01" };
-    const noRoster = calculateTransferTax({ ...mk("land", { ...cell, roster: false }), ...facts }, rates);
+    const cell = { acq: "2010-06-01", approval: "2016-06-01", completion: "2019-06-01", transfer: "2026-12-01" };
+    const noRoster = calculateTransferTax({ ...mk("house", { ...cell, roster: false }), ...facts }, rates);
     expect(noRoster.appliedRate).toBe(0.72);
     expect(count(noRoster.warnings ?? [], "집행기준 104-0-10에 따라 이 특례의 기본세율을 적용하지 않고")).toBe(1);
-    const base = mk("land", cell);
+    const base = mk("house", cell);
     const roster = calculateTransferTax(
       { ...base, ...facts, houses: base.houses!.map((h) => (h.id === "sell" ? { ...h, isInherited: true, decedentSameHouseholdAtInheritance: true } : h)) },
       rates,
     );
     expect(roster.appliedRate).toBe(0.72);
     expect(count(roster.warnings ?? [], "집행기준 104-0-10에 따라 이 특례의 기본세율을 적용하지 않고")).toBe(1);
+  });
+
+  it("[F1-38-3 대조] SR1225-54 토지 출자 · 같은 세대 상속(준공 2011-06-01) — 배제하지 않는다, 명부 있음 · 없음 0줄", () => {
+    const facts = { acquisitionCause: "inheritance", decedentSameHouseholdBeforeInheritance: true } as const;
+    const cell = { acq: "2005-03-01", approval: "2008-06-01", completion: "2011-06-01", transfer: "2026-12-01" };
+    const noRoster = calculateTransferTax({ ...mk("land", { ...cell, roster: false }), ...facts }, rates);
+    expect(noRoster.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(count(noRoster.warnings ?? [], "집행기준 104-0-10에 따라")).toBe(0);
+    const base = mk("land", cell);
+    const roster = calculateTransferTax(
+      { ...base, ...facts, houses: base.houses!.map((h) => (h.id === "sell" ? { ...h, isInherited: true, decedentSameHouseholdAtInheritance: true } : h)) },
+      rates,
+    );
+    expect(roster.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(count(roster.warnings ?? [], "집행기준 104-0-10에 따라")).toBe(0);
   });
 });
 

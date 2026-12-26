@@ -33,6 +33,7 @@ import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { sellingOriginalMemberHouseDate } from "./selling-house-origin-scope";
 import { sellingOriginalMemberNonHouseFacts } from "./selling-house-origin-scope";
 import { giftDonorHouseholdAtGiftOf } from "./gift-household-payload";
+import { buildSuccessorGiftHouseholdPayload } from "./gift-household-payload";
 import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
 import { sellingSmallNewHousePayload } from "./selling-house-12ho-9ho";
 import { SECOND_HOME_ACQ_FROM_YMD } from "@/lib/tax-engine/multi-house-surcharge-12ho";
@@ -223,7 +224,8 @@ export function buildHousesPayload(
      */
     isInherited: primary.acquisitionCause === "inheritance" && !d2,
     // 위기 취득 특례 취득 경위 배제(집행기준 104-0-10) — 증여 당시 증여자 세대. 단건 본문(`buildGiftHouseholdPayload`)과 같은 술어. D2(건물만 증여·토지 매매)는 칸이 없다.
-    giftDonorHouseholdAtGift: d2 ? undefined : giftDonorHouseholdAtGiftOf(primary),
+    //   SR1225-55 — 승계조합원의 입주권 증여는 재개발 카드의 「계속 같은 세대」 답(단건 본문 `buildSuccessorGiftHouseholdPayload`와 같은 술어)을 싣는다. 엔진은 배제하지 않고 확인 필요만 알린다.
+    giftDonorHouseholdAtGift: d2 ? undefined : (giftDonorHouseholdAtGiftOf(primary) ?? (buildSuccessorGiftHouseholdPayload(primary).giftSameHouseholdContinuous ? "same" : undefined)),
     // 수유자 — §167의3①7호의 「제155조제2항에 해당하는 상속받은 주택」이 아니다(부동산거래관리과-307 · 조심2013중2654)
     nonHeirBequest: primary.acquisitionCause === "inheritance" && !d2 && primary.nonHeirBequest ? true : undefined,
     // ④⑬ MHS2612-COINH — 양도 주택 자신이 공동상속주택 소수지분(영 §167의3②2호)이면 중과 비적용. 3지선다 → 엔진 사실(⑤·⑧과 같은 leaf)
