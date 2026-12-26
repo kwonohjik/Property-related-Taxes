@@ -59,7 +59,7 @@ export interface FilingForm9Data {
   /** 계산 표 좌측(⑱~㉟) · 우측(영리법인 면제~㊺) — 공용 BesshiColumn 소비 */
   leftRows: FilingFormRow[];
   rightRows: FilingFormRow[];
-  /** 신고인 = 상속세 납부의무가 있고 받은 몫이 있는 첫 사람(sortHeirs 순). 없으면 null */
+  /** 신고인 = 상속세 납부의무가 있고 받은 몫이 있는 첫 사람(sortHeirs 순). 없으면 영리법인 면제분을 내는 주주 상속인. 그도 없으면 null */
   declarant: { name: string; relationLabel: string; residentNumber: string } | null;
   /** ①②⑤를 비운 이유 — 서식 밖 「신고서 항목 주석」. 신고인이 있으면 undefined */
   declarantNote?: string;
@@ -351,7 +351,10 @@ export function buildFilingForm9Data(
   ];
 
   // ── 신고인 도출 ──
-  const head = sortHeirs(heirs).find((h) => isInheritanceTaxPayer(h, heirs) && receivedShare(result, h.id));
+  const payers = sortHeirs(heirs).filter((h) => isInheritanceTaxPayer(h, heirs));
+  // 재산을 받은 사람이 없어도 영리법인 면제분 지분상당액(§3의2②)을 내는 상속인은 신고의무가 있다(§67① · 사용자 결정 2026-12-26)
+  const shareholderPayerIds = shareholderHeirPayerIds(result, heirs);
+  const head = payers.find((h) => receivedShare(result, h.id)) ?? payers.find((h) => shareholderPayerIds.has(h.id));
   const declarant = head
     ? {
         name: head.name?.trim() ?? "",
@@ -379,6 +382,25 @@ export function buildFilingForm9Data(
     hasCorporateExemption: (result.corporateExemption?.amount ?? 0) > 0,
     corporateBequestValue: bequestValue,
   };
+}
+
+/**
+ * 면제분 납부세액(부표 5 ⑪)이 있는 주주 중 상속인 본인의 id.
+ * 연결 칸(heirRef)이 없는 옛 이력은 성명이 같은 상속인으로 본다 — 주주 칸 화면(CorporateHeirFields)과 같은 규칙.
+ */
+function shareholderHeirPayerIds(result: InheritanceTaxResult, heirs: Heir[]): Set<string> {
+  const paidByCorp = new Map(
+    (result.corporateExemption?.perCorporateBreakdown ?? []).map((d) => [
+      d.corporateId,
+      new Set(d.shareholderPayments.filter((p) => p.paymentAmount > 0).map((p) => p.shareholderId)),
+    ]),
+  );
+  const ids = heirs.flatMap((corp) =>
+    (corp.shareholders ?? [])
+      .filter((sh) => sh.relation === "heir" && paidByCorp.get(corp.id)?.has(sh.id))
+      .map((sh) => sh.heirRef ?? heirs.find((h) => !!sh.name && h.name?.trim() === sh.name.trim())?.id),
+  );
+  return new Set(ids.filter((id): id is string => !!id));
 }
 
 /** 재산(상속·추정·사전증여)을 받았는가 — 배부표가 있으면 그 금액, 없으면 엔진 echo의 받은 사람 목록 */
