@@ -38,11 +38,20 @@ describe("⑤ 당초 증여자 기준시가 안내", () => {
     expect(t).not.toContain(OLD_BUILDING);
   });
 
-  it("건물(토지 제외) — 건물 칸은 국세청 건물 기준시가(나목), 토지 칸은 0 (종전 「건물이 없으면 0」은 틀린 안내)", () => {
+  it("건물(토지 제외) · 토지·건물 모두 본인 — 양도인 쪽처럼 토지분(가목)은 토지 칸, 건물분(나목)은 건물 칸", () => {
     const t = textOf({ assetKind: "building" });
+    expect(t).toContain("부수토지의 개별공시지가 × 면적(「소득세법」 제99조 제1항 제1호 가목)");
     expect(t).toContain("국세청 건물 기준시가(「소득세법」 제99조 제1항 제1호 나목)");
-    expect(t).toContain("토지 칸은 0입니다");
+    expect(t).toContain("부수토지 금액은 토지 칸에");
+    expect(t).not.toContain("토지 칸은 0입니다");
+    expect(t).not.toContain("토지가 없으면 0");
     expect(t).not.toContain(OLD_BUILDING);
+  });
+
+  it("건물(토지 제외) · 건물만 본인 — 토지 칸은 0 그대로", () => {
+    const t = textOf({ assetKind: "building", selfOwns: "building_only" });
+    expect(t).toContain("토지 칸은 0입니다");
+    expect(t).not.toContain("부수토지 금액은 토지 칸에");
   });
 
   const REDEV = { assetKind: "redevelopment_apt", redevSubject: "apt", redevIsSuccessorMember: "no", bgValuationMode: "sangjeungbeop_standard", bgAcquisitionMethod: "" } as Partial<AssetForm>;
