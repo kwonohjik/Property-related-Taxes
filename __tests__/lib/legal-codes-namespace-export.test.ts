@@ -191,6 +191,8 @@ const MODULES: ReadonlyArray<{
       // US-29 — 양도소득분 지방소득세 가산세(지방세기본법 §53~§55·§57②)
       "LOCAL_PENALTY",
       "PENALTY", "PENALTY_CONST", "AMENDMENT_45", "AMENDMENT_48_1_2", "AMENDMENT_48_2",
+      // 상속 수정신고 감면 — 「미리 알고」의 뜻(국기령 §29)
+      "AMENDMENT_NOTIFIED_DECREE_29",
       "AMENDMENT_REDUCTION_48_2", "CORRECTION_CLAIM_45_2", "REFUND_GAIN_52",
       // B-1·B-2 — §48② 감면표 연혁(신고일 시기별 종전 표)
       "AMENDMENT_REDUCTION_48_2_2009", "AMENDMENT_REDUCTION_48_2_2007",

@@ -42,6 +42,12 @@ export interface FilingPenaltyFormFields {
   originalFiledTax: string;
   /** §47의3④1호 적용제외 사유 — 있으면 과소신고가산세 0 */
   underReportExclusion: UnderReportExclusion | "";
+  /** 적용제외 사유에 해당하는 과소신고 납부세액(§47의3④) — 빈 칸이면 전부. 상속 폼에만 있다 */
+  underReportExclusionAmount?: string;
+  /** 수정신고일 — §48②1호 감면 (과소신고에서만). 상속 폼에만 있다 */
+  amendedFilingDate?: string;
+  /** 「경정할 것을 미리 알고」 수정신고 — §48②1호 괄호 배제. 상속 폼에만 있다 */
+  amendmentNotified?: boolean;
   /** 부정행위 유형 — §47의2①1호 40%(역외 60%) · §47의3①1호 가목 (🔴 B2) */
   penaltyReason: PenaltyReason;
   /** 부정행위로 인한 과소신고분 — §47의3①1호 가목 base. 빈 칸이면 전액 부정 (🔴 B2) */
@@ -128,7 +134,7 @@ export function validateLatePaymentFields(
  * @param status 폼 3-state (상속은 `isFiledOnTime`+`isUnfiled` 조합에서 호출부가 파생)
  * @param fields 하위 입력 4칸
  * @param statutoryDeadline 법정신고기한 `YYYY-MM-DD` — 상속 §67①·§67④ / 증여 §68①.
- *        `late`에서만 쓰인다. 없으면 감면 구간 판정이 서지 않아 감면율 0이 된다.
+ *        `late`(§48②2호)와 수정신고일을 적은 `on_time`(§48②1호)에서 쓰인다. 없으면 감면율 0이 된다.
  */
 export function buildFilingPenaltyInput(
   status: InheritanceGiftFilingStatus,
@@ -156,6 +162,17 @@ export function buildFilingPenaltyInput(
           : {}),
         ...(fields.underReportExclusion
           ? { underReportExclusion: fields.underReportExclusion }
+          : {}),
+        // 금액은 사유를 골랐을 때만 — 빈 칸(= 전부 해당)은 키를 넣지 않는다
+        ...(fields.underReportExclusion && fields.underReportExclusionAmount?.trim()
+          ? { underReportExclusionAmount: parseAmount(fields.underReportExclusionAmount) }
+          : {}),
+        ...(fields.amendedFilingDate
+          ? {
+              amendedFilingDate: fields.amendedFilingDate,
+              ...(statutoryDeadline ? { statutoryDeadline } : {}),
+              ...(fields.amendmentNotified ? { priorAssessmentNotified: true } : {}),
+            }
           : {}),
         // 🔴 B2 — 부정행위 축. `normal` 은 엔진 기본값이라 키를 넣지 않는다.
         ...(fields.penaltyReason !== "normal"

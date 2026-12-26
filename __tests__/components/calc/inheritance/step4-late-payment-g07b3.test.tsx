@@ -77,6 +77,11 @@ describe("B3-U3 §47의4③6호 토글 — 「신고한 자」가 요건이라 �
     expect(screen.getByText(PROVISO_6)).toBeTruthy();
   });
 
+  it("B3-U3-3: 설명에 6호의 평가 방법 요건(평가심의위원회)과 시행일이 있다", () => {
+    renderStep4({ ...ON_TIME, applyLatePaymentPenalty: true });
+    expect(screen.getByText(/평가심의위원회를 거친 재산 평가/).textContent).toContain("2021.1.1. 이후");
+  });
+
   it.each([
     ["기한후신고", LATE],
     ["무신고", UNFILED],

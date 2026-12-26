@@ -87,6 +87,8 @@ export interface FilingPenaltyInput {
   excessRefundAmount: number;
   /** 세법에 따른 이자상당액 가산액 (납부세액 산정에서 제외 — §47의3 ①) */
   interestSurcharge: number;
+  /** §47의3④ 적용제외 사유에 해당하는 과소신고 납부세액 — 기준금액에서 뺀다(상속·증여) */
+  excludedUnderReport?: number;
   /**
    * **부정행위로 인한** 과소신고납부세액등 — §47조의3①1호 **가목**의 base.
    *
@@ -388,6 +390,7 @@ export function calculateFilingPenalty(
       - input.priorPaidTax
       - input.originalFiledTax
       - input.interestSurcharge
+      - (input.excludedUnderReport ?? 0)
       + input.excessRefundAmount,
   );
 
@@ -398,6 +401,7 @@ export function calculateFilingPenalty(
       input.priorPaidTax      > 0 ? `− 기납부 ${input.priorPaidTax.toLocaleString("ko-KR")}` : null,
       input.originalFiledTax  > 0 ? `− 당초신고 ${input.originalFiledTax.toLocaleString("ko-KR")}` : null,
       input.interestSurcharge > 0 ? `− 이자상당액 ${input.interestSurcharge.toLocaleString("ko-KR")}` : null,
+      input.excludedUnderReport ? `− 적용제외 ${input.excludedUnderReport.toLocaleString("ko-KR")}` : null,
       input.excessRefundAmount > 0 ? `+ 초과환급 ${input.excessRefundAmount.toLocaleString("ko-KR")}` : null,
     ].filter(Boolean).join(" "),
     amount: penaltyBase,

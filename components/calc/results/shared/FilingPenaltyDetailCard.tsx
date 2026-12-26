@@ -1,7 +1,7 @@
 /**
  * 신고불성실가산세 산출근거 카드 — 상속·증여 **공용** (🔴 G-07 B1)
  *
- * 「국세기본법」 §47의2(무신고)·§47의3(과소신고)·§48②2호(기한후신고 감면).
+ * 「국세기본법」 §47의2(무신고)·§47의3(과소신고)·§48②1호(수정신고 감면)·2호(기한후신고 감면).
  *
  * 🔑 **「기준금액 × 세율」을 그대로 보인다** — 「결정세액 × 세율」로 오해하지 않도록.
  *    과소신고는 base 가 결정세액이 아니라 **결정세액 − 당초 신고세액**이다(§47의3①).
@@ -35,6 +35,13 @@ export function FilingPenaltyDetailCard({ detail }: { detail: InheritanceGiftPen
             <p className="text-caption text-rose-700 dark:text-rose-300">
               {UNDER_REPORT_EXCLUSION_LABELS[detail.exclusionOverriddenByFraud]} — 부정행위에
               해당해 적용제외가 성립하지 않습니다 (국세기본법 §47의3④1호 단서)
+            </p>
+          )}
+          {detail.partialExclusion && (
+            <p className="text-caption text-rose-700 dark:text-rose-300" data-testid="filing-penalty-partial-exclusion">
+              적용제외 — {UNDER_REPORT_EXCLUSION_LABELS[detail.partialExclusion.exclusion]}: 과소신고한 납부세액{" "}
+              {formatKRW(detail.partialExclusion.underReported)} 중 {formatKRW(detail.partialExclusion.amount)} 제외
+              (국세기본법 §47의3④1호)
             </p>
           )}
           {detail.eraBasis && (
@@ -90,8 +97,11 @@ export function FilingPenaltyDetailCard({ detail }: { detail: InheritanceGiftPen
           {detail.reductionRate > 0 && (
             <div className="flex justify-between">
               <span className="text-emerald-700 dark:text-emerald-400">
-                기한후신고 감면 ({Math.round(detail.reductionRate * 100)}%)
-                <span className="block text-caption text-emerald-700 dark:text-emerald-400">국세기본법 §48②2호</span>
+                {detail.reductionKind === "amended" ? "수정신고" : "기한후신고"} 감면 (
+                {Math.round(detail.reductionRate * 100)}%)
+                <span className="block text-caption text-emerald-700 dark:text-emerald-400">
+                  {detail.reductionKind === "amended" ? "국세기본법 §48②1호" : "국세기본법 §48②2호"}
+                </span>
               </span>
               <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
                 − {formatKRW(detail.reductionAmount)}

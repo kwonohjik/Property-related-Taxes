@@ -128,3 +128,20 @@ describe("입력 화면 안내", () => {
     expect(screen.queryByText(/결정세액에서 이 금액을 뺀 값/) !== null).toBe(!old);
   });
 });
+
+describe("수정신고일 안내 — 수정신고일 시기별 감면표", () => {
+  it("2019.12.31. 이전 수정신고의 50·20·10%를 함께 적는다 (국세기본법 §48②1호 2016 시행본)", () => {
+    const form = {
+      isUnderReported: true,
+      deathDate: "2016-01-15",
+      reportedTaxBase: "",
+      originalFiledTax: "",
+      underReportExclusion: "",
+      amendedFilingDate: "",
+      priorGifts: [],
+      heirs: [],
+    };
+    render(<UnderReportedFilingFields form={form as never} set={() => {}} />);
+    expect(screen.getByText(/90~10%.*2019\.12\.31\. 이전 수정신고는 50·20·10%/)).toBeTruthy();
+  });
+});

@@ -551,6 +551,9 @@ export function Step4({
                       reportedTaxBase: "",
                       originalFiledTax: "",
                       underReportExclusion: "" as const,
+                      underReportExclusionAmount: "",
+                      amendedFilingDate: "",
+                      amendmentNotified: false,
                       // 🔴 B2 — 과소신고 전용 두 칸도 함께 비운다(화면에서 사라진 값 = 대상 밖)
                       fraudulentPortion: "",
                       corporateAdjustmentByFraud: false,
