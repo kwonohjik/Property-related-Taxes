@@ -1,0 +1,64 @@
+/**
+ * anchor ⑦ SR1225-136(사용자 결정 14) — 상가에서 바꾼 부분에만 다주택 중과가 걸린 겸용 결과(당초 주택분은 §155① 일시적 2주택으로 비과세)를
+ * 결과 화면 · 상세명세서 · 신고서 표가 금액과 맞게 그린다. 겸용 PDF는 이 결과 화면의 브라우저 인쇄다(`MixedUseResultCard` 주석).
+ * 종전: 당초 주택분이 비과세라 판정 카드를 그리지 않았고, 바꾼 부분 장특은 「표1 24%」로 적혔다(중과 반영 전).
+ * 폼 → ④ → route → 엔진 → 화면 경로 그대로 렌더한다. 시료: 강남 2014-03-15 환산취득 · 2026-06-10 양도 · 용도변경 2026-01-10 · 신규주택 2025-02-01.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/lib/db/tax-rates", async (o) => ({ ...(await o<typeof import("@/lib/db/tax-rates")>()), preloadTaxRates: vi.fn() }));
+
+import { loadFallbackTransferRates, preloadTaxRates } from "@/lib/db/tax-rates";
+import { MixedUseResultCard } from "@/components/calc/results/mixed-use/MixedUseResultCard";
+import { mixedUseToFilingResult } from "@/components/calc/results/mixed-use/MixedUseResultCardAdapter";
+import { buildStatementItems } from "@/components/calc/results/transfer/DetailedStatementHelpers";
+import { MIX, mkForm, other, run, type J } from "../api/_helpers/sr1225-mixed-forms";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(async (_t, d) => loadFallbackTransferRates(d as Date) as never);
+});
+afterEach(cleanup);
+
+const PART = { partialChangeAcqResidentialArea: "100", partialChangeAcqCommercialArea: "200", mixedAcqHousingPrice: "200000000" };
+const C2H = (price: string): J =>
+  MIX({
+    useEstimatedAcquisition: true, fixedAcquisitionPrice: "", hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house",
+    partialChangeDate: "2026-01-10", actualSalePrice: price, ...PART,
+  });
+const EXCLUDED = "다주택 중과 대상이라 장기보유특별공제 배제(소득세법 §95② 본문 괄호·§104⑦ — 당초 주택분과 달리 15호 배제 없음 · 확인 필요)";
+
+async function show(price: string) {
+  const form = mkForm({ assets: [C2H(price)], houses: [other("n1", { acquisitionDate: "2025-02-01" })] });
+  const r = await run(form);
+  const text = render(<MixedUseResultCard breakdown={r.result} formData={form} />).container.textContent ?? "";
+  const items = buildStatementItems(mixedUseToFilingResult(r.result), form, form.assets[0], undefined, undefined);
+  return { r, text, item: (k: string) => items.get(k)! };
+}
+
+describe("SR1225-136 결정 14 — 바꾼 부분 중과 표시", () => {
+  it("11억(당초 주택분 비과세) — 판정 카드 · 비과세 행 · 장특 배제 · 세율 파트 이름 · 신고서 세율구분", async () => {
+    const { r, text, item } = await show("1100000000");
+    expect(r.tax).toBe(118_607_175);
+    expect(text).toContain("다주택 중과세 판정 상세"); // 종전: 당초 주택분이 비과세라 그리지 않았다
+    expect(text).toContain("미달로 과세 · 그 부분은 다주택 중과(장기보유특별공제 배제))");
+    expect(text).toContain("장기보유공제 (바꾼 부분 배제(다주택 중과))");
+    expect(text).toContain(`바꾼 부분 224,015,301 — ${EXCLUDED}`);
+    expect(text).not.toContain("바꾼 부분 표1 24.00%");
+    expect(text).toContain("주택(상가에서 바꾼 부분)"); // §104⑤2호 파트 이름
+    // 상세명세서 — 장특 0을 «배제»로 설명한다
+    expect(item("ltHousingPart")).toMatchObject({ value: 0, formula: `바꾼 부분 224,015,301 — ${EXCLUDED} → 0` });
+    expect(item("ltHousingResidence").formula).toBe("0 (당초 주택분 비과세 · 바꾼 부분은 장기보유특별공제 배제 — 거주기간 공제 없음)");
+    // 신고서 ③ 세율구분 — 주택 열은 바꾼 부분의 2주택 중과 코드, 상가 열은 기본세율(한 열에 두 호가 섞이지 않는다)
+    expect(text).toContain("세율구분 코드-1-471-471-101-10");
+  });
+
+  it("20억(당초 주택분 12억 초과 안분 과세) — 당초 주택분 표1 · 바꾼 부분 배제, 주택 열은 두 호가 섞여 비운다", async () => {
+    const { r, text, item } = await show("2000000000");
+    expect(r.tax).toBe(257_034_547);
+    expect(text).toContain("장기보유공제 (당초 주택분 표1 24.00% · 바꾼 부분 배제(다주택 중과))");
+    expect(item("ltHousingPart").formula).toBe(`당초 주택분 34,926,545 × 표1 [보유 12년 24%] = 8,382,370 + 바꾼 부분 410,900,547 — ${EXCLUDED} → 8,382,370`);
+    expect(text).toContain("세율구분 코드---1-101-10");
+  });
+});

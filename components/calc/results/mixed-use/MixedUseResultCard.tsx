@@ -85,7 +85,10 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
   // SR1225-25 — 다주택 중과 판정 echo를 단건 결과(`TransferTaxResultView`)와 같은 카드로 보인다. 재도출하지 않고 그대로 읽는다
   // (장특 배제는 별도 echo `surchargeLthdExclusion`). 전액 비과세면 세율이 쓰이지 않아 그리지 않는다.
   // 판정 경고는 엔진이 `breakdown.warnings`에 이미 합쳐 위쪽 「확인이 필요한 사항」에 나오므로 카드에서는 뺀다.
-  const surcharge = breakdown.housingPart.isExempt ? undefined : breakdown.multiHouseSurcharge;
+  // SR1225-136(결정 14) — 당초 주택분이 비과세여도 바꾼 부분에만 중과가 걸렸으면 그 부분 판정(§154① 요건 미충족으로 다시 한 판정)을 그린다.
+  const changedSurcharge = breakdown.usageChangeSurcharge?.applied ? breakdown.usageChangeSurcharge : undefined;
+  const surcharge = breakdown.housingPart.isExempt ? changedSurcharge?.judgment : breakdown.multiHouseSurcharge;
+  const lthdExcludedBySurcharge = breakdown.housingPart.isExempt ? changedSurcharge?.lthdExcluded === true : breakdown.surchargeLthdExclusion !== undefined;
   // 🔑 `breakdown` 파생은 **자식이 한다** — 분리계산 본문이 그 15개를 전부 쓰기 때문이다.
   //    부모에 남기면 props 가 17개가 되고 dual-truth 가 생긴다(자식 파일 상단 주석 참조).
   const nb = breakdown.nonBusinessLandPart;
@@ -148,7 +151,7 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
               {surcharge.isSurchargeSuspended && <SurchargeSuspendedNotice suspension={surcharge} transferDate={formData?.transferDate} />}
               <MultiHouseSurchargeDetailCard
                 detail={{ ...surcharge, warnings: surcharge.warnings.filter((w) => !breakdown.warnings.includes(w)) }}
-                lthdExcludedBySurcharge={breakdown.surchargeLthdExclusion !== undefined}
+                lthdExcludedBySurcharge={lthdExcludedBySurcharge}
                 houses={formData?.houses}
               />
             </>

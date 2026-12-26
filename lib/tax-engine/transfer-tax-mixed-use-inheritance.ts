@@ -267,7 +267,12 @@ export function mixedUsageChangeLthdRateText(
   pct: (rate: number) => string,
 ): string {
   const { land: cl, building: cb } = s.changed;
-  const changed = cl.rate === cb.rate ? `표1 ${pct(cl.rate)}` : `표1 토지 ${pct(cl.rate)} · 건물 ${pct(cb.rate)}`;
+  // SR1225-136(결정 14) — 바꾼 부분에만 다주택 중과가 걸리면 그 부분 장특은 배제다(표1 0%로 적지 않는다)
+  const changed = h.usageChangePart?.surchargeLthdExcluded
+    ? "배제(다주택 중과)"
+    : cl.rate === cb.rate
+      ? `표1 ${pct(cl.rate)}`
+      : `표1 토지 ${pct(cl.rate)} · 건물 ${pct(cb.rate)}`;
   const { land: ol, building: ob } = s.original;
   if (ol.gain <= 0 && ob.gain <= 0) return `바꾼 부분 ${changed}`;
   const orig = ol.rate === ob.rate ? `표${h.longTermDeductionTable} ${pct(ol.rate)}` : `토지 ${pct(ol.rate)} · 건물 ${pct(ob.rate)}`;

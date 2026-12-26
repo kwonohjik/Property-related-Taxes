@@ -22,6 +22,7 @@ import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-helper
 import { mixedPartLthdRates } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedUsageChangeLthdSplit } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { USAGE_CHANGE_SURCHARGE_LTHD_TEXT } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
 import type { MixedPartLthdEcho } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildLthdFallbackFormulas } from "./DetailedStatementLthdFormulas";
@@ -349,8 +350,10 @@ export function setLongTermDeductionItems(
       const { land: ol, building: ob } = chg.original;
       const { land: cl, building: cb } = chg.changed;
       const origExempt = ol.gain <= 0 && ob.gain <= 0;
-      const changedHold =
-        cl.rate === cb.rate
+      // SR1225-136(결정 14) — 바꾼 부분에만 다주택 중과가 걸리면 그 부분 장특은 배제다
+      const changedHold = h.usageChangePart?.surchargeLthdExcluded
+        ? `바꾼 부분 ${amt(cl.gain + cb.gain)} — ${USAGE_CHANGE_SURCHARGE_LTHD_TEXT}`
+        : cl.rate === cb.rate
           ? `바꾼 부분 ${amt(cl.gain + cb.gain)} × 표1 ${pct(cl.rate)} = ${amt(cl.deduction + cb.deduction)}`
           : `바꾼 부분 토지 ${amt(cl.gain)} × 표1 ${pct(cl.rate)} = ${amt(cl.deduction)} + 건물 ${amt(cb.gain)} × 표1 ${pct(cb.rate)} = ${amt(cb.deduction)}`;
       // 당초 주택분 한 항 — 토지 · 건물 율 표기가 같으면 합쳐 적는다
@@ -362,6 +365,7 @@ export function setLongTermDeductionItems(
       const origBracket = (t: typeof ol) =>
         hT2 && !(t === ol && h.appurtenantLthd?.table1Applied) ? `표2 [보유 ${hHoldYears}년 ${pct(t.holdingRate)} + 거주 ${hResYears}년 ${pct(t.residenceRate)}]` : `표1 [보유 ${hHoldYears}년 ${pct(t.rate)}]`;
       const chgBasis = hT2 ? "소득세법 §95② 표1·표2" : "소득세법 §95② 표1";
+      const changedNoResidence = h.usageChangePart?.surchargeLthdExcluded ? "장기보유특별공제 배제" : "표1"; // SR1225-136(결정 14)
       items.set("ltHousingPart", {
         label: " 주택분 장특",
         value: h.longTermDeductionAmount,
@@ -378,9 +382,9 @@ export function setLongTermDeductionItems(
         label: " · 주택 거주 기간분",
         value: hSplit.residenceAmount,
         formula: origExempt
-          ? "0 (당초 주택분 비과세 · 바꾼 부분은 표1 — 거주기간 공제 없음)"
+          ? `0 (당초 주택분 비과세 · 바꾼 부분은 ${changedNoResidence} — 거주기간 공제 없음)`
           : hT2
-            ? `${origTerm((t) => `거주 ${pct(t.residenceRate)}`, (t) => t.residence)}(거주 ${hResYears}년 · 바꾼 부분은 표1 — 거주기간 공제 없음)`
+            ? `${origTerm((t) => `거주 ${pct(t.residenceRate)}`, (t) => t.residence)}(거주 ${hResYears}년 · 바꾼 부분은 ${changedNoResidence} — 거주기간 공제 없음)`
             : "0 (표1 — 거주기간 공제 대상 아님)",
         legalBasis: chgBasis,
       });

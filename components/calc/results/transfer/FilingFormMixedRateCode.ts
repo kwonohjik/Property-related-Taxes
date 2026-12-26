@@ -58,7 +58,22 @@ export function fillMixedRateCodeCells(
   const nbl = nblPart ? codeOf(nblPart, "land") : undefined;
   // 자기 파트 몫과 배율 초과 몫이 한 열에 섞였을 때 — 두 코드가 같을 때만 적는다.
   const merge = (own: string | undefined) => (!nblPart || own === nbl ? own : undefined);
-  const ownCode: Record<(typeof cols)[number], string | undefined> = { housingLand, housingBuilding, commercialLand, commercialBuilding };
+  // SR1225-136(결정 14) — 바꾼 부분에만 중과가 걸려 세율 파트가 갈렸으면 주택 열에 당초 주택분 · 바꾼 부분 두 호가 섞일 수 있다.
+  //   당초 주택분 과세분이 0이면(12억 이하 비과세) 바꾼 부분 호, 둘 다 있으면 두 호가 같을 때만 적는다(위 배율 초과 몫과 같은 규칙).
+  const changedPart = find("housing_usage_change");
+  const u = mu.housingPart.usageChangePart;
+  const withChanged = (code: string | undefined, col: "housingLand" | "housingBuilding") => {
+    const changedGain = col === "housingLand" ? (u?.landGain ?? 0) : (u?.buildingGain ?? 0);
+    if (!changedPart || changedGain === 0) return code;
+    const changed = codeOf(changedPart, "housing");
+    return taxable[col].own - changedGain === 0 ? changed : code === changed ? code : undefined;
+  };
+  const ownCode: Record<(typeof cols)[number], string | undefined> = {
+    housingLand: withChanged(housingLand, "housingLand"),
+    housingBuilding: withChanged(housingBuilding, "housingBuilding"),
+    commercialLand,
+    commercialBuilding,
+  };
   const byCol = {} as Record<(typeof cols)[number], string | undefined>;
   const taxedCols = cols.filter((c) => taxable[c].own !== 0 || taxable[c].nb !== 0);
   for (const c of cols) {
