@@ -122,3 +122,23 @@ test("[E2E-TB-4] 전액 비과세 신고 — 과세할 재산이 없으므로 �
   await expect(page.locator('[data-testid="besshi10-0-㉓"]')).not.toContainText("400,000,000");
   await expect(page.getByText(/비과세·과세가액 불산입 금액을 빼면 과세할 금액이 없어/).first()).toBeAttached();
 });
+
+test("[E2E-TB-5] 특정법인 증여의제 한도(§45의5②) — 합산하지 않는 앞 증여(다른 증여자)만 있으면 그대로 적용한다", async ({ page }) => {
+  test.setTimeout(120_000);
+  // 교재 사례2: 결정세액 183,330,000(수정 전에는 한도가 빠져 387,612,000)
+  await page.addInitScript(() => {
+    sessionStorage.setItem("giftTaxResumeInput", JSON.stringify({
+      giftDate: "2026-03-02", donor: "father",
+      giftItems: [{ id: "x", category: "other", name: "특정법인 거래이익", marketValue: 1_449_000_000, deemedGiftTaxCap: { limitAmount: 189_000_000, basis: { deemedGiftValue: 1_449_000_000, giftDeduction: 50_000_000 } } }],
+      priorGifts: [{ giftDate: "2020-05-01", donor: "spouse", isHeir: true, giftAmount: 100_000_000, giftTaxBase: 0, computedTax: 0, giftTaxPaid: 0 }],
+    }));
+  });
+  await page.goto("/calc/gift-tax");
+  await expect(page.getByTestId("gift-donor-select")).toHaveValue("father");
+  await nextSteps(page, 3);
+  const respP = page.waitForResponse((r) => r.url().endsWith("/api/calc/gift") && r.request().method() === "POST");
+  await calcAndWaitResult(page, { taxType: "gift", timeout: 60_000 });
+  const { result } = (await (await respP).json()) as { result: { finalTax: number; computedTax: number } };
+  expect([result.computedTax, result.finalTax]).toEqual([189_000_000, 183_330_000]);
+  await expect(page.getByTestId("gift-result-prior-excluded-0")).toHaveText("다른 증여자 · 합산 제외");
+});
