@@ -390,7 +390,7 @@ export function judgeMixedUseOneHouseExemption(
    * 같은 두 갈래). 위 입력은 ⑥·⑦을 싣지 않아 이 갈래가 비과세 축에서만 빠졌다(중과 15호 ① 요소는 D2-S1로 받는다). 선언을 실어 다시 판정해
    * §155①로 설 때만 받는다 — ⑥·⑦ 단독(2주택)은 아래 `special155Basis`가 맡는다.
    */
-  const overlapDeems = (facts: Partial<typeof exemptionDeemedInput>) =>
+  const overlapDeems = (facts: Pick<DeemedOneHouseReqInput, "ruralHouse" | "culturalHeritageHouse" | "culturalHeritageHouseId">) =>
     exemptionDeemed155Base === undefined &&
     resolveDeemedOneHouseBy155({ ...exemptionDeemedInput, ...facts }, oneHouseSpecialRules) === "temporary_two_house";
   const declared = asset.article155SpecialHouses;

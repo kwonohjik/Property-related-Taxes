@@ -9,6 +9,9 @@ import type { MixedUseAssetInput } from "./types/transfer-mixed-use.types";
  * (`rightThreeYearException`이 조용히 빠져 단건만 비과세였다). 겸용에 연결하면 이 목록에서 지운다.
  */
 export type MixedDeemedOmittedKey =
+  // §155⑥1호 선언은 싣지 않는다 — D3(⑥+①)는 호출부가 선언을 실어 다시 판정한다(D2-U1 · ⑦의 `ruralHouse: undefined`와 같은 자리)
+  | "culturalHeritageHouse"
+  | "culturalHeritageHouseId"
   // 거주 개월은 호출부가 이미 통산한 값이다 — 넘기면 두 번 더한다(호출부 `exemptionReqInput` 주석)
   | "decedentCohabitationResidenceMonths"
   // 겸용 입력(`MixedUseAssetInput`)에 대응 필드가 없어 그 갈래를 판정하지 않는다
