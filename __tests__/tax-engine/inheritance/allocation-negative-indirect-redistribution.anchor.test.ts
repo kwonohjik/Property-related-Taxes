@@ -267,7 +267,8 @@ describe("18번 — 0 처리로 결정세액이 늘어나는 입력은 문언대
 });
 
 /**
- * 문언 계산은 상속인별 ⑫ 합이 산출세액을 넘을 수 있다(음수 ⑪이 있으면). 남은 세액이 음수여도 §29·§30 공제는 0이다.
+ * 문언 계산은 상속인별 ⑫ 합(75,200,000)이 산출세액을 넘을 수 있다(음수 ⑪이 있으면). 증여세액공제는 산출세액에서 멈추고
+ *   (서일46014-10996 — 세액공제 리뷰 N-11) §29·§30 공제는 0이다.
  * 배우자 증여 10억(증여세 7,000만) · c 9,000만(520만) · 현금 3억 → b · 감정평가수수료 3종
  */
 describe("18번 — 문언 계산에서 증여세액공제가 산출세액을 넘어도 §29·§30은 음수가 아니다", () => {
@@ -288,9 +289,9 @@ describe("18번 — 문언 계산에서 증여세액공제가 산출세액을 �
   it("§29: 외국납부세액 입력이 없으면 0 (음수 아님) · 결정 0", () => {
     const r = over();
     expect(r.heirAllocationResult!.negativeShareKeptLiteral).toBe(true);
-    expect([r.computedTax, r.creditDetail!.giftTaxCredit]).toEqual([75_000_000, 75_200_000]);
+    expect([r.computedTax, r.creditDetail!.giftTaxCredit]).toEqual([75_000_000, 75_000_000]);
     expect(r.creditDetail!.foreignTaxCredit).toBe(0);
-    expect(r.creditDetail!.totalCredit).toBe(75_200_000);
+    expect(r.creditDetail!.totalCredit).toBe(75_000_000);
     expect(r.finalTax).toBe(0);
   });
 
@@ -299,7 +300,7 @@ describe("18번 — 문언 계산에서 증여세액공제가 산출세액을 �
     expect(r.heirAllocationResult!.negativeShareKeptLiteral).toBe(true);
     expect(r.creditDetail!.shortTermReinheritCredit).toBe(0);
     expect(r.creditDetail!.shortTermReinheritDetail?.limit ?? 0).toBeGreaterThanOrEqual(0);
-    expect(r.creditDetail!.totalCredit).toBe(75_200_000);
+    expect(r.creditDetail!.totalCredit).toBe(75_000_000);
     expect(r.finalTax).toBe(0);
   });
 });
