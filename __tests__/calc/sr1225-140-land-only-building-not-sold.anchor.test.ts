@@ -236,6 +236,20 @@ describe("SR1225-140 건물을 함께 양도하지 않는 토지만 양도", () 
     expect(((no.r.warnings ?? []) as string[]).filter((s) => s.includes("계약 총액은 모두 토지 양도가액"))).toHaveLength(1);
   }, 30_000);
 
+  it.each([
+    // [이름, 자산 덧붙임, 「예」 토지분 표1 · 표2 · 표1 적용, 「아니오」 공제율(표1), 사유 고지 수] — D3-X1 시료(1채 + 분양권 · §89② 배제로 과세).
+    ["표1이 이김(토지 2005-03-15 · 주택 2022-03-01 · 거주 24개월)", { acquisitionDate: "2022-03-01", landAcquisitionDate: "2005-03-15", residencePeriodMonthsAsset: "24" }, [0.3, 0.2, true], 0.3, 0],
+    ["표2가 이김(토지 2014-03-15 · 주택 2021-03-01 · 거주 36개월)", { acquisitionDate: "2021-03-01", landAcquisitionDate: "2014-03-15", residencePeriodMonthsAsset: "36" }, [0.22, 0.28, false], 0.22, 1],
+  ] as [string, J, [number, number, boolean], number, number][])("D3-Z3 — %s: 「예」의 통칙 95-0…1 비교(표1 · 표2 중 큰 공제율)에서 표1이 이기면 「아니오」의 표1과 공제율이 같아 사유 고지를 싣지 않는다", async (_n, o, [t1, t2, t1Applied], noRate, hitCount) => {
+    const form = { presaleRights: [{ id: "p1", type: "presale_right", acquisitionDate: "2022-03-01", region: "capital" }], householdNoPresaleRightsConfirmed: false };
+    const yes = (await taxFor(LO({ ...YES, ...o }), 0, "2025-06-10", form)).x;
+    expect(yes.r.isExempt).toBe(false);
+    expect(yes.r.splitDetail.land.appurtenantLthd).toMatchObject({ table1Rate: t1, table2Rate: t2, table1Applied: t1Applied });
+    const no = (await taxFor(LO({ ...NO, ...o }), 0, "2025-06-10", form)).x;
+    expect(no.r.longTermHoldingDeduction).toBe(Math.floor(no.r.transferGain * noRate));
+    expect(reasonHits(no)).toHaveLength(hitCount);
+  }, 30_000);
+
   it("D3-Z2 — 「아니오」의 계산 단계는 「타인 소유」가 아니라 계약 총액 전부를 토지분으로 본 사실을 적는다 · 「예」(건물 타인 소유)는 그대로", async () => {
     const stepOf = (x: J) => ((x.r.steps ?? []) as { label: string; formula: string }[]).find((s) => s.label.startsWith("본인 신고분"));
     const no = stepOf((await taxFor(LO(NO), 2)).x); // 다른 주택 2채 — 「예」도 과세라 계산 단계가 실린다

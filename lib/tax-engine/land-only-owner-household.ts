@@ -25,7 +25,7 @@ import { LAND_ONLY_BUILDING_NOT_SOLD_PRICE_NOTICE } from "./land-only-building-n
 import { isLthdTable2SubjectAsset, resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
 import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption-residence-waivers";
 import { resolveTable2SubjectResidenceMonths } from "./one-house/residence-months";
-import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
+import { resolveAppurtenantLandLthdRate } from "./appurtenant-land-lthd-rate";
 
 export const LAND_ONLY_OTHER_HOUSEHOLD_NOTICE =
   "토지만 본인 소유이고 건물(주택) 소유자가 양도일 현재 본인과 다른 세대라, 이 토지에는 1세대1주택 비과세와 " +
@@ -120,7 +120,7 @@ export function landOnlyBuildingOwnerOtherHousehold(
  * - 건물을 함께 양도하지 않음(SR1225-140): 다른 세대와 같은 자리에서 거두고 사유를 고지한다(`noticeKind: "not_sold"`) · 수용 예외는 거두지 않고 그 사실만 알린다.
  *   판정이 과세(§89② 배제 등)여도 「예」였다면 표2가 섰을 입력(`table2WouldApplyIfSold`)이면 「아니오」가 표2를 닫아 세액이 바뀌므로 같은 사유를 고지한다
  *   (`noticeKind: "not_sold_table2"` — 판정 메뉴는 거둔 비과세가 없어 카드로 싣지 않는다 · D3-X1). 「예」여도 표2가 서지 않으면(다른 주택 있음 · 거주 2년 미만 ·
- *   보유 3년 미만 등) 닫을 것이 없어 싣지 않는다(D3-Z1).
+ *   보유 3년 미만 등 — D3-Z1) 또는 통칙 95-0…1 비교에서 표1이 이기면(D3-Z3) 닫을 것이 없어 싣지 않는다.
  *   계약 총액을 모두 토지 양도가액으로 본 사실(`priceNotice`)은 판정 · 세대 · 수용 예외와 무관하게 세액을 바꾸므로 「아니오」마다 따로 한 번 싣는다(D3-W2).
  * - 같은 세대: 판정은 그대로 둔다. 합가 여부(처음부터 같은 세대 · 합가함 + 합가일)는 Zod(⑫ `landOnlyHouseholdMergeIssue`)가 필수로 받아
  *   보유·거주 기산에 이미 반영된다 — 종전 「합가일 확인 필요」 고지는 그 답이 없을 때만 떴는데 route로는 닿지 않아 지웠다(2026-11-23 I-26 표 확장 실측 · 사용자 지시).
@@ -132,13 +132,22 @@ export type LandOnlyHouseholdNoticeKind = "other_household" | "not_sold" | "not_
 /**
  * 「예」(건물을 함께 양도)였다면 표2가 섰는가 — 표2 정본 술어(자산 축 · 1주택 축 · 거주 2년 요건)를 「예」 입력으로 그대로 부르고,
  * 보유 3년 진입요건은 공제율 정본(`calcLongTermRate`)에 「주택 부수토지로서의 보유기간」(`landOnlyRateInput`의 기산일 — 토지 · 주택 · 합가일 중 늦은 날)을 넣어 본다.
+ * 표2가 서도 「예」의 토지분 공제율은 통칙 95-0…1 leaf(`resolveAppurtenantLandLthdRate` — 토지 전체 보유기간의 표1과 큰 공제율)라, 표1이 이기면(동률 포함)
+ * 「아니오」의 표1(토지 자신의 보유연수 — `calcSplitGain`)과 공제율이 같아 닫는 것이 없다(D3-Z3).
  */
 function table2WouldApplyIfSold(input: TransferTaxInput, deemedOneHouseBy155: boolean | undefined): boolean {
   const sold = { ...input, landOnlyBuildingSoldTogether: true };
   const residenceYears = Math.floor(resolveTable2SubjectResidenceMonths(sold) / 12);
   if (!isLthdTable2SubjectAsset(sold) || !resolveLthdTable2OneHouseAxis(sold, deemedOneHouseBy155) || !meetsTable2ResidenceRequirement(sold, residenceYears)) return false;
   const years = calculateHoldingPeriod(landOnlyRateInput(sold).acquisitionDate, sold.transferDate).years;
-  return calcLongTermRate(years, residenceYears, true, false, sold.transferDate) > 0;
+  const appurtenant = resolveAppurtenantLandLthdRate({
+    landHoldingYears: calculateHoldingPeriod(sold.landAcquisitionDate ?? sold.acquisitionDate, sold.transferDate).years,
+    houseHoldingYears: years,
+    residenceYears,
+    useTable2: true,
+    transferDate: sold.transferDate,
+  });
+  return !appurtenant.table1Applied; // 표2 > 표1 ≥ 0 — 표2가 3년 진입요건에 걸려 0이면 여기서 false다
 }
 
 export function applyLandOnlyHouseholdRule(
