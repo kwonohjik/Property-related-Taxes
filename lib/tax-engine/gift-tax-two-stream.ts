@@ -689,8 +689,8 @@ export function calcGiftTaxTwoStream(
     combinedFinalTax: finalTax,
     input,
     ordinaryEraTaxes: {
-      computedTax: ordinaryComputedTax,
-      surcharge: surchargeResult.additionalSurcharge,
+      computedTax: cap.computedTax,
+      surcharge: cap.surcharge,
       priorGiftTaxCredit: creditResult.giftTaxCredit,
       taxBase: ordinaryTaxBase,
       reportedTaxBase: input.creditInput.reportedTaxBase,
