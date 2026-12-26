@@ -36,6 +36,7 @@ import { giftDonorHouseholdAtGiftOf } from "./gift-household-payload";
 import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
 import { sellingSmallNewHousePayload } from "./selling-house-12ho-9ho";
 import { SECOND_HOME_ACQ_FROM_YMD } from "@/lib/tax-engine/multi-house-surcharge-12ho";
+import { secondHomeCompareQuestionOpen } from "./second-home-compare-question";
 import { rentalTerminatedTypeInScope } from "./rental-terminated-type-scope";
 import { rosterRentalTerminatedTypeInScope } from "./rental-terminated-type-scope";
 
@@ -397,6 +398,17 @@ function closedOriginRowRightFacts(h: HouseEntry): { acquiredViaRightUnconfirmed
 }
 
 /**
+ * ④⑬ SR1225-44 (결정 17) — 세컨드홈 비교 전용 칸이 열린 닫힌 행(`secondHomeCompareQuestionOpen`)의 답. 명부 행 경위(`supplyingRightRowFacts`)와 같은 규칙:
+ * 일반 취득 → 없음 · 권리로 취득 + 권리 취득일이 행 취득일 이전 → 그 날 · 그 밖(날짜 없음·늦음 · 모름 · 미답) → 「모름」(결정 Q-24 (가)).
+ */
+function secondHomeCompareRowFacts(h: HouseEntry): { supplyingRightAcquisitionDate?: string; acquiredViaRightUnconfirmed?: true } {
+  if (h.secondHomeCompareRightOrigin === "general") return {};
+  const date = h.secondHomeCompareRightDate;
+  if (h.secondHomeCompareRightOrigin === "right" && date && date <= h.acquisitionDate) return { supplyingRightAcquisitionDate: date };
+  return { acquiredViaRightUnconfirmed: true };
+}
+
+/**
  * ④⑬ 명부(「다른 보유 주택」) 행 → Zod `houseSchema` 배열. 취득일 입력분만 싣는다.
  *
  * 🔑 단건(`buildHousesPayload`)과 다건(`multi-transfer-tax-api.ts` `buildPropertyPayload`)이
@@ -436,11 +448,14 @@ export function buildOtherHousesPayload(
       // ④⑬ MHS2612-MS-16 — 12의2·12호 괄호(원조합원은 기존건물 취득일부터 기산). ⑤ 경위 질문이 열린 행만 싣는다(3중) — 위 `predecessor…`와 달리
       //   표 ⑤의 중과 결론을 바꾸므로 질문이 닫힌 뒤 남은 값은 싣지 않는다. 중과 전용 사실이라 1주택 본문(`omitSurchargeOnlyRowFacts`)에도 싣지 않는다.
       //   SR1225-44 — 같은 게이트로 12호 다·라목 2) 괄호의 권리 취득일 · 「모름」 표지를 함께 싣는다.
-      //   경위 질문이 닫힌 행은 경위를 모르므로 「모름」 표지만 싣는다(`closedOriginRowRightFacts`).
+      //   경위 질문이 닫힌 행은 경위를 모르므로 「모름」 표지만 싣는다(`closedOriginRowRightFacts`). 단 세컨드홈 후보보다 나중에 취득한 닫힌 행은
+      //   세컨드홈 비교 전용 칸(결정 17 · ⑤와 같은 술어 `secondHomeCompareQuestionOpen`)의 답을 싣는다 — 칸이 닫히면 그 칸의 남은 값은 읽지 않는다.
       ...(!options?.omitSurchargeOnlyRowFacts && options?.originQuestionOpen
         ? options.originQuestionOpen(h)
           ? { ...originalMemberRowFacts(h), ...supplyingRightRowFacts(h) }
-          : closedOriginRowRightFacts(h)
+          : secondHomeCompareQuestionOpen(h, houses, false)
+            ? secondHomeCompareRowFacts(h)
+            : closedOriginRowRightFacts(h)
         : {}),
       officialPrice: parseInt(h.officialPrice) || 0,
       isInherited: h.isInherited,
