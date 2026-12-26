@@ -133,6 +133,21 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
     expect(r.warnings.some((w) => w.includes("h2"))).toBe(false);
   });
 
+  it("C4d: 후보 주소 없음 · 유형 선택 · 비교 주택 구미(가액기준 · 목록 밖) → 다른 시·군·구 확정 · 배제 · 고지 없음 (SR1225-137 둘째 규칙)", () => {
+    // 지역 구분이 둘 다 가액기준이라 첫째 규칙으로는 갈리지 않는다 — 비교 주택이 후보 취득일 현재 인구감소지역·관심지역 목록 밖이라 다름이 확정된다.
+    const second = makeHouse("h2", {
+      isPopulationDeclineArea: true,
+      populationAreaType: "decline",
+      region: "non_capital",
+      acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000,
+    });
+    const prior = makeHouse("h1", { regionCode: "4719010100", region: "non_capital", officialPrice: 400_000_000, acquisitionDate: new Date("2024-01-01") });
+    const r = determineMultiHouseSurcharge(makeInput([prior, second], { sellingHouseId: "h1", transferDate: new Date("2026-06-01") }), defaultRules, mockRegulatedHistory, suspensionNone, true);
+    expect(r.excludedHouses.find((e) => e.houseId === "h2")?.reason).toBe("population_decline_second_home");
+    expect(r.warnings.some((w) => w.includes("h2"))).toBe(false);
+  });
+
   it("C5: 후보 regionCode 有 + 비교주택 regionCode 無 · 지역기준 → 배제(지역 구분이 겹치지 않아 다른 시·군·구 확정 — SR1225-137 예외)", () => {
     const second = makeHouse("h2", {
       regionCode: DECLINE_SGG,

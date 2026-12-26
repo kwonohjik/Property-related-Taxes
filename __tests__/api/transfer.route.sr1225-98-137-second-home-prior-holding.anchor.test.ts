@@ -21,7 +21,7 @@ vi.mock("@/lib/api/rate-limit", async (importOriginal) => ({
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
 }));
 
-import { calcForm, menuForm, presaleRight, row, runCalc, runMenu, secondHome, GOSEONG, HAEUNDAE, SAMCHEOK } from "./_helpers/sr1225-twelve-ho-forms";
+import { calcForm, menuForm, presaleRight, row, runCalc, runMenu, secondHome, GOSEONG, GUMI, HAEUNDAE, SAMCHEOK } from "./_helpers/sr1225-twelve-ho-forms";
 import type { Obj } from "./_helpers/sr1225-twelve-ho-forms";
 
 const T = { transferDate: "2026-09-18", price: "2000000000", asset: { acquisitionDate: "2014-11-01", fixedAcquisitionPrice: "300000000" } };
@@ -75,6 +75,13 @@ describe("SR1225-137 비교할 주소가 없으면 불성립 + 확인 필요", (
     expect([r.effectiveHouseCount, r.totalTax, cExcluded(r)]).toEqual([2, TWO, true]);
     expect(noticeCount(r, NO_ADDRESS)).toBe(0);
     expect(r.notices.join("\n")).not.toMatch(OLD_UNVERIFIED);
+  });
+
+  it("AD-3b 후보 주소 없음 · 비교 주택은 구미(가액기준 · 목록 밖) — 지역 구분은 겹치지만 목록 밖이라 다른 시·군·구로 확정 · 고지 없음", async () => {
+    // 지역 구분 불일치(첫째 규칙)로는 갈리지 않는 시료 — 둘째 규칙(후보 취득일 현재 목록 밖)만 이 결론을 낸다.
+    const r = await calc([codeless(), old({ regionCode: GUMI })]);
+    expect([r.effectiveHouseCount, r.totalTax, cExcluded(r)]).toEqual([2, TWO, true]);
+    expect(noticeCount(r, NO_ADDRESS)).toBe(0);
   });
 
   it("AD-4 비교 주택 주소 없음 · 「그 외 지방」 — 산입 + 확인 필요", async () => {
