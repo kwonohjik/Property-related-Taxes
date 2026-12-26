@@ -233,6 +233,21 @@ export function resolveUnitExcessShares(
 }
 
 /**
+ * SR1225-139 — 고가주택(부분과세) 단위에 차익이 있는 배율 초과 카드가 있는데 주택 카드에 토지 · 건물 구분이 없어(분리 파트 없음) 재산세제과-915 방식의
+ * «기준면적 이내 토지분»을 정할 토지 차익이 없다 — 몫을 주지 못했다. 세액은 바꾸지 않는다(자동 안분 금지) · 고지만(`transfer-tax-aggregate-asset-records.ts`).
+ */
+export function unitExcess915NotApplied(unit: OneHouseUnit, results: readonly TransferTaxResult[], shares: ReadonlyMap<number, number>): boolean {
+  if (shares.size > 0) return false;
+  const house = results[unit.houseIdx];
+  if (!house || !isHousePartialExempt(house) || house.isExempt === true || house.splitDetail) return false;
+  return unit.excessIdxs.some((i) => (results[i]?.transferGain ?? 0) > 0);
+}
+
+export const UNIT_EXCESS_915_NOT_APPLIED_NOTICE =
+  "주택 카드에 토지 · 건물 구분이 없어 재산세제과-915 방식을 적용하지 못했습니다(기준면적 이내 토지분 = 전체 부수토지 양도차익의 안분값 − 배율 초과분 양도차익). " +
+  "「토지 · 건물 취득일 다름」을 켜고 토지와 건물 가액을 나눠 입력하면 적용합니다 — 확인 필요";
+
+/**
  * 단위 몫의 재료 — 부호를 그대로 둔 한도 내 토지 조각과 초과분(주택 카드 자기 초과분이 첫 원소, 이어서 배율 초과 카드들).
  * 주택이 부분과세가 아니면 null(몫 없음).
  */

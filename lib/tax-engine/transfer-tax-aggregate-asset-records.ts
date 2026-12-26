@@ -49,6 +49,8 @@ import {
   resolveOneHouseUnit,
   resolveUnitExcessShares,
   isUnitExcessSignMixed,
+  unitExcess915NotApplied,
+  UNIT_EXCESS_915_NOT_APPLIED_NOTICE,
   toHouseVerdict,
 } from "./transfer-tax-one-house-unit";
 import { highValueExcessRulingNoticeText } from "./transfer-tax-appurtenant-land";
@@ -330,6 +332,9 @@ export function buildAssetRecords(
         if (!warnings.includes(loss)) warnings.push(loss);
       }
     }
+    // SR1225-139 — 반대 경우: 몫을 주지 못한 것이 주택 카드에 토지 · 건물 구분이 없어서다(세액 그대로 · 고지만).
+    if (unitExcess915NotApplied(unit, perAsset.map((pa) => pa.result), shares) && !warnings.includes(UNIT_EXCESS_915_NOT_APPLIED_NOTICE))
+      warnings.push(UNIT_EXCESS_915_NOT_APPLIED_NOTICE);
     if (isUnitExcessSignMixed(unitItems, unit, perAsset.map((pa) => pa.result))) {
       const mixed =
         "고가주택 단위의 부수토지에 양도차익과 양도차손이 섞여 있어, 기획재정부 재산세제과-915(2011.10.27.) 회신 방식의 «전체 부수토지»에는 " +
