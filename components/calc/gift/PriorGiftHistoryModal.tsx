@@ -279,8 +279,10 @@ function CandidateCard({
         <span className={AMOUNT_CELL}>{formatKRW(candidate.computedTax)}</span>
         {candidate.beforeSpecificCorpLimit && (
           <p data-testid="prior-gift-candidate-before-corp-limit" className="col-span-2 text-right text-caption text-muted-foreground">
-            특정법인 한도(상증법 §45의5②) 적용 전 금액 — 기납부세액공제에 쓰는 산출세액입니다
-            {candidate.wasGenerationSkip && ". 세대생략 ⑫는 한도 적용 후 금액입니다 — 어느 금액을 빼는지 다룬 해석례를 찾지 못했습니다(확인 필요)"}
+            {isInheritanceMode
+              ? "특정법인 한도(상증법 §45의5②) 적용 전 금액 — 증여세액공제(§28)에 씁니다. 상속세에서 한도 적용 전·후 어느 금액인지 직접 밝힌 해석은 찾지 못했습니다(확인 필요)"
+              : "특정법인 한도(상증법 §45의5②) 적용 전 금액 — 기납부세액공제에 쓰는 산출세액입니다"}
+            {!isInheritanceMode && candidate.wasGenerationSkip && ". 세대생략 ⑫는 한도 적용 후 금액입니다 — 어느 금액을 빼는지 다룬 해석례를 찾지 못했습니다(확인 필요)"}
           </p>
         )}
 
@@ -325,6 +327,15 @@ function CandidateCard({
       {isInheritanceMode && candidate.grossGiftValue > 0 && !special?.ordinaryOutsideWindow && (
         <p data-testid="prior-gift-candidate-round-tax-base" className="text-caption font-medium text-violet-800 dark:text-violet-200">
           {`${special ? "일반 행 " : ""}사전증여 과세표준으로 옮기는 금액(그 회차분) ${formatKRW(candidate.roundTaxBase ?? candidate.taxBase)}원`}
+        </p>
+      )}
+
+      {/* 상속 모드 — 특정법인이 받은 이익 중 증여의제이익을 뺀 금액(재산세제과-490 ②)은 이력에 없어 옮기지 못한다 */}
+      {candidate.specificCorpRemainderNotice && (
+        <p data-testid="prior-gift-candidate-corp-remainder" className="text-caption text-amber-700 dark:text-amber-300">
+          • 특정법인이 받은 이익에서 주주들의 증여의제이익을 뺀 금액도 상속재산에 더합니다(기획재정부 재산세제과-490). 이 금액은
+          옮기지 않으니 「직접 입력하기」로 그 법인을 수증자로 한 영리법인 사전증여를 추가하세요. 아래 「영리법인」 버튼은 증여의제이익을
+          옮기므로 여기에 쓰지 마세요. 공제할 산출세액 상당액의 계산 방법은 해석에 없습니다(확인 필요)
         </p>
       )}
 

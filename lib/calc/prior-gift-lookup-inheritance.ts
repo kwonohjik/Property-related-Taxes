@@ -18,6 +18,8 @@ import { readSpecialHistory } from "@/lib/calc/prior-gift-lookup-record";
 import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
 import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
+import { hasSpecificCorpDeemedGift } from "@/lib/calc/prior-gift-lookup-record";
+import { computedTaxBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
 import { readFarmlandReduction } from "@/lib/calc/prior-gift-lookup-record";
@@ -257,7 +259,8 @@ export function filterInheritancePriorGiftCandidates(
       });
       continue;
     }
-    const roundTax = resolveRoundComputedTax(input, result, "inheritance", generalRow, aggregationValue);
+    const computedTax = computedTaxBeforeSpecificCorpLimit(result);
+    const roundTax = resolveRoundComputedTax(input, { ...result, computedTax }, "inheritance", generalRow, aggregationValue);
     if (roundTax.kind === "excluded") {
       warnings.push({ calculationId: record.id, reason: roundTax.reason, message: `${record.title}: ${roundTax.message}` });
       continue;
@@ -286,7 +289,11 @@ export function filterInheritancePriorGiftCandidates(
       ...(generalRow && roundMarriageBirthDeduction(result) > 0
         ? { marriageBirthDeduction: roundMarriageBirthDeduction(result) }
         : {}),
-      computedTax: result.computedTax as number,
+      computedTax,
+      ...(computedTax !== result.computedTax ? { beforeSpecificCorpLimit: true } : {}),
+      ...(hasSpecificCorpDeemedGift(input) && !isBefore(new Date(inputGiftDate), subYears(current, 5))
+        ? { specificCorpRemainderNotice: true }
+        : {}),
       roundComputedTax: roundTax.roundComputedTax,
       ...(roundTax.grandparentMixNotice ? { grandparentMixNotice: true } : {}),
       ...(roundTax.parentMixApportioned ? { parentMixApportioned: true } : {}),
