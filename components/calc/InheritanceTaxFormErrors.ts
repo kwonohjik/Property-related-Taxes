@@ -12,6 +12,8 @@ import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitMedicalUnanswered } from "@/lib/calc/inheritance-required-inputs";
 import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs";
+import { presumedForProfitAllocationIssues } from "@/lib/calc/inheritance-validate-items";
+import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
 import { validateCryptoFields } from "@/lib/calc/inheritance-validate";
 import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
@@ -288,8 +290,22 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         deathDate: form.deathDate || undefined,
       }).map((iss) => iss.message),
     );
+    // 영리법인에 배분한 추정상속재산(옛 이력) — 해제 버튼이 이 단계에 있다. 최종 ⑧·⑫와 같은 술어
+    errors.push(
+      ...presumedForProfitAllocationIssues({
+        presumedItems: form.presumedItems,
+        heirs: form.heirs,
+        deathDate: form.deathDate || undefined,
+      }).map((iss) => iss.message),
+    );
   }
   if (step === 2) {
+    // §16② 확정 불가 구간의 출연받은 사업연도 — 최종 ⑧·⑫와 같은 술어
+    const opening = { deathDate: form.deathDate || undefined, ...inheritanceFilingAddressOf(form) };
+    for (const ex of form.exemptionItems) {
+      const yearIssue = relatedStockBusinessYearIssue(ex, opening);
+      if (yearIssue) errors.push(yearIssue);
+    }
     // 상속인·수유자가 아닌 사람에게 배분한 비과세·채무 — 최종 ⑧·⑫와 같은 술어
     errors.push(
       ...nonPayerAllocationIssues({ heirs: form.heirs, exemptions: form.exemptionItems, debtItems: form.debtItems }).map(

@@ -1,5 +1,5 @@
 /**
- * §98·§98의2·§98의3·§98의5·§98의6·§98의7 취득 원인 게이트 — 공용 leaf (리뷰 US-07 · US-06, 사용자 결정 2026-11-06 「전 조문 차단」).
+ * §98·§98의2·§98의3·§98의5·§98의6·§98의7·§98의8·§99의2 취득 원인 게이트 — 공용 leaf (리뷰 US-07 · US-06, 사용자 결정 2026-11-06 「전 조문 차단」).
  *
  * 대상 주택은 모두 「사업주체(등)와 최초로 매매계약을 체결하고 취득」(§98의3①·§98의5①·§98의6①·§98의7①)하거나
  * 「주택건설사업자로부터 최초로 분양받은」(조특령 §98①2호) 미분양주택이다(§98의2는 조특령 §98의2①). 상속·증여로 받은 주택은
@@ -15,6 +15,12 @@
  *   답은 3-state다 — 「아니오」는 불성립, 「모름」·빈 값(직접 API·옛 이력)은 불성립 + 확인 필요(§99 계열 `new-99-acquisition-cause.ts`와 같은 정책).
  * - §98의6 2호(취득 후 5년 이상 임대) 상속 — 조특령 §98의5⑤2호가 「상속인이 … 피상속인의 임대주택을 취득하여 임대하는 경우에는
  *   피상속인의 임대기간을 상속인의 임대기간에 합산」해 상속인 적용을 전제한다. 1호(사업주체등 2년 임대 후 매수)는 불적용.
+ *
+ * §98의8·§99의2(사용자 결정 2026-12-26): 두 조문도 「사업주체 등과 최초로 매매계약」이 요건이다(법 §98의8① · §99의2①).
+ * - 증여: 서울고법 2019.3.21. 선고 2018누71351 · 조심 2019중1175 (§99의2 — 배우자에게서 분양권 지분 증여)
+ * - 완공 주택 상속: 국세청 사전-2015-법령해석재산-0240(2015.7.28 — §99의2)
+ * - 분양권 상속 후 상속인 잔금: 직접 해석 없음 — 대법원 2011두13088(§99의3, 분양권 상속 적용)의 유추
+ * - §98의8: 직접 해석 없음 — 같은 문언의 유추(확인 필요)
  *
  * 부담부증여(`burdened_gift`)는 양도 측 사건이라 막지 않는다. 신축(`newConstruction`)은 §98의3② 자기건설 갈래가 따로 판정한다.
  */
@@ -36,10 +42,28 @@ const ARTICLE_OF: Record<string, string> = {
   unsold_98_5: ART.UNSOLD_98_5,
   unsold_98_6: ART.UNSOLD_98_6,
   unsold_98_7: ART.UNSOLD_98_7,
+  unsold_98_8: ART.UNSOLD_98_8,
+  unsold_99_2: ART.UNSOLD_99_2,
 };
 
-/** 분양권 상속 후 상속인 잔금 취득을 적용으로 보는 조문(§98의3 — 조세법령운용과-1103 · §98의5·§98의7 유추) */
-const PRESALE_INHERITANCE_ALLOWED: ReadonlySet<string> = new Set(["unsold_98_3", "unsold_98_5", "unsold_98_7"]);
+/** 분양권 상속 후 상속인 잔금 취득을 적용으로 보는 조문(§98의3 — 조세법령운용과-1103 · §98의5·§98의7·§98의8·§99의2 유추) */
+const PRESALE_INHERITANCE_ALLOWED: ReadonlySet<string> = new Set([
+  "unsold_98_3", "unsold_98_5", "unsold_98_7", "unsold_98_8", "unsold_99_2",
+]);
+
+/** 불적용 근거가 §98 시리즈와 다른 조문 — 없는 조문은 §98 시리즈 문구를 쓴다. */
+const OWN_BASIS: Record<string, { gift: string; inherited: string; presaleYes: string }> = {
+  unsold_99_2: {
+    gift: "서울고등법원 2018누71351 · 조심 2019중1175",
+    inherited: "국세청 사전-2015-법령해석재산-0240",
+    presaleYes: "대법원 2011두13088(§99의3)의 유추 — 직접 해석례 미확인",
+  },
+  unsold_98_8: {
+    gift: "§99의2에 대한 서울고등법원 2018누71351과 같은 문언의 유추 — 직접 해석례 미확인, 확인 필요",
+    inherited: "§99의2에 대한 국세청 사전-2015-법령해석재산-0240과 같은 문언의 유추 — 직접 해석례 미확인, 확인 필요",
+    presaleYes: "대법원 2011두13088(§99의3)의 유추 — 직접 해석례 미확인",
+  },
+};
 
 /** 화면에서 「상속 당시 분양권이었고 상속인이 잔금을 내고 취득했나요?」를 물어야 하는 조문인가 — ⑤·⑧·④ 공용 술어 */
 export function asksInheritedPresaleQuestion(id: string, acquisitionCause: string | undefined): boolean {
@@ -51,7 +75,8 @@ export function asksInheritedPresaleQuestion(id: string, acquisitionCause: strin
  * 증여(이월과세 대상 증여 포함)로 받은 이 조문의 주택은 주택 수에서 빠지지 않는다. ⑤ 토글·⑬·엔진이 같은 술어를 쓴다.
  */
 const ROW_CAUSE_GATED_ARTICLES: ReadonlySet<string> = new Set([
-  "unsold_98", "unsold_98_2", "unsold_98_3", "unsold_98_5", "unsold_98_6", "unsold_98_7", "new_99", "new_99_3",
+  "unsold_98", "unsold_98_2", "unsold_98_3", "unsold_98_5", "unsold_98_6", "unsold_98_7", "unsold_98_8", "unsold_99_2",
+  "new_99", "new_99_3",
 ]);
 export function asksRowGiftQuestion(article: string): boolean {
   return ROW_CAUSE_GATED_ARTICLES.has(article);
@@ -83,13 +108,14 @@ export function unsold98AcquisitionCauseReason(
 ): Unsold98AcquisitionCauseReason | undefined {
   const legalBasis = ARTICLE_OF[id];
   if (!legalBasis) return undefined;
+  const own = OWN_BASIS[id];
   if (acquisitionCause === "gift" || acquisitionCause === "carryover_gift") {
     const causeLabel = acquisitionCause === "carryover_gift" ? "증여(이월과세 대상 증여)로" : "증여로";
     return {
       code: "ACQUIRED_BY_GIFT",
       message:
-        `${causeLabel} 취득한 주택은 사업주체(등)와 최초로 매매계약을 체결하고 취득한 미분양주택이 아니라 적용되지 않습니다 ` +
-        `(${legalBasis} · 재산세과-686 · 서면-2022-부동산-0888 — 분양권을 증여 등으로 승계받아 취득한 주택 불적용).`,
+        `${causeLabel} 취득한 주택은 사업주체(등)와 최초로 매매계약을 체결하고 취득한 ${own ? "주택" : "미분양주택"}이 아니라 적용되지 않습니다 ` +
+        `(${legalBasis} · ${own ? own.gift : "재산세과-686 · 서면-2022-부동산-0888 — 분양권을 증여 등으로 승계받아 취득한 주택 불적용"}).`,
       legalBasis,
     };
   }
@@ -104,7 +130,7 @@ export function unsold98AcquisitionCauseReason(
         code: "ACQUIRED_BY_INHERITANCE",
         message:
           "완공된 주택을 상속받으면 적용되지 않습니다 — 상속인은 사업주체와 최초로 매매계약을 체결하고 취득한 자가 아닙니다 " +
-          `(${legalBasis} · 부동산거래관리과-337 · 조심 2017중1433 · 대법원 2014두35126).`,
+          `(${legalBasis} · ${own ? own.inherited : "부동산거래관리과-337 · 조심 2017중1433 · 대법원 2014두35126"}).`,
         legalBasis,
       };
     }
@@ -112,7 +138,7 @@ export function unsold98AcquisitionCauseReason(
       code: "INHERITED_PRESALE_UNCONFIRMED",
       message:
         `확인 필요: 상속 당시 분양권이었고 상속인이 잔금을 내고 취득했는지 확인되지 않아 적용하지 않았습니다(${legalBasis}). ` +
-        "그런 경우라면 「분양권 상속 후 잔금 취득」을 「예」로 선택하고 다시 계산하세요(기획재정부 조세법령운용과-1103).",
+        `그런 경우라면 「분양권 상속 후 잔금 취득」을 「예」로 선택하고 다시 계산하세요(${own ? own.presaleYes : "기획재정부 조세법령운용과-1103"}).`,
       legalBasis,
       unconfirmed: true,
     };

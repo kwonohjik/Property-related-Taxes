@@ -84,7 +84,7 @@ export function runEstateValuationSteps(
   let exemptAmount = 0;
   let exemptionDetail: ReturnType<typeof evaluateExemptions> | undefined;
   if (input.exemptions && input.exemptions.length > 0) {
-    const exemptResult = evaluateExemptions(input.exemptions, grossEstateValue, "inheritance");
+    const exemptResult = evaluateExemptions(input.exemptions, grossEstateValue, "inheritance", undefined, input);
     exemptAmount = exemptResult.totalExemptAmount;
     allBreakdown.push(...exemptResult.breakdown);
     exemptionDetail = exemptResult;

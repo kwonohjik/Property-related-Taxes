@@ -14,7 +14,7 @@
 
 import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_NON_REALTY } from "./legal-codes";
 import { isInstallmentTwoYearsOrMore } from "./acquisition-installment-util";
-import { calcStandardPrice, shouldUseStandardPrice } from "./acquisition-standard-price";
+import { calcStandardPrice, shouldUseStandardPrice, standardPriceSourceName } from "./acquisition-standard-price";
 import { HOUSE_LAND_CONVERSION_NOTICE, houseLandBasis, isRelatedPartyLowPrice, priceGap, priceGapText } from "./acquisition-low-price";
 import { isRealtyProperty } from "./acquisition-non-realty-rate";
 import { isVehicleOrMachinery, vehicleGratuitousTaxBase, vehicleOnerousTaxBase } from "./acquisition-vehicle-tax-base";
@@ -316,7 +316,7 @@ function calcGratuitousTaxBase(
 
   // 시가표준액 사용
   if (standardValue <= 0) {
-    warnings.push("시가표준액이 0원입니다. 주택공시가격 또는 개별공시지가를 확인하세요.");
+    warnings.push(`시가표준액이 0원입니다. ${standardPriceSourceName(input.propertyType)} 확인하세요.`);
   }
 
   const rawTaxBase = standardValue > 0 ? standardValue : 0;

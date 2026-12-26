@@ -493,8 +493,10 @@ export interface AppraisalFeeBreakdownItem {
 
 /** §74 징수유예 상세 (상증령 §76① — 결과 카드 ▼펼침용. echo 전용) */
 export interface CulturalHeritageDeferralDetail {
-  /** §76① 분자: §74①각호 재산 평가액 합 */
+  /** §76① 분자: §74①각호 재산 평가액 합 − contributionDeductedValue */
   qualifyingAssetValue: number;
+  /** 과세가액에서 뺀 출연 재산(§16①·§17①)과 겹치는 것이 확정되어 분자에서 뺀 금액 */
+  contributionDeductedValue?: number;
   /**
    * @deprecated 옛 이력 복원용 — 종전 분모(grossEstateValue + priorGiftAggregated). 새 결과에는 없다.
    *   분모는 상속세 과세가액 상당액으로 바뀌었다(서일46014-10683·서면4팀-1746) → denominatorTaxableValue.

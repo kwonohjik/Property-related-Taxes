@@ -688,6 +688,13 @@ export function calcGiftTaxTwoStream(
     taxes: Object.keys(penaltyTaxes).length > 0 ? penaltyTaxes : { ordinary: ordinaryFinalTax },
     combinedFinalTax: finalTax,
     input,
+    ordinaryEraTaxes: {
+      computedTax: ordinaryComputedTax,
+      surcharge: surchargeResult.additionalSurcharge,
+      priorGiftTaxCredit: creditResult.giftTaxCredit,
+      taxBase: ordinaryTaxBase,
+      reportedTaxBase: input.creditInput.reportedTaxBase,
+    },
   });
   allWarnings.push(...penalty.notices);
 

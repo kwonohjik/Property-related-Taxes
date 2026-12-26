@@ -176,7 +176,7 @@ export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxRe
             끝났다 — 사용자가 그 숫자를 실제 납부액으로 오인한다(별지9호 ㊶에 해당하는 값). */}
         {(result.underreportPenalty ?? 0) > 0 && (
           <SummaryRow
-            label="신고불성실가산세 (국세기본법 §47의2·§47의3)"
+            label={`신고불성실가산세 (${result.filingPenaltyDetail?.eraBasis?.ruleRef ?? "국세기본법 §47의2·§47의3"})`}
             value={`+ ${formatKRW(result.underreportPenalty ?? 0)}`}
             sub
           />

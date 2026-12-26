@@ -116,5 +116,8 @@ test("건물에서 특수관계인을 켠 뒤 선박으로 바꾸면 칸이 없�
   const { sent, data } = await calculate(page);
   expect(sent.isRelatedParty).toBeUndefined();
   expect(data).toMatchObject({ taxBase: 600_000_000, acquisitionTax: 12_000_000 });
+  // 시가표준액을 비운 선박에는 부동산 공시가격을 말하지 않는다
+  await expect(page.getByText("시가표준액 미입력 — 0으로 처리됩니다. 시가표준액을 입력하세요.")).toBeVisible();
+  await expect(page.getByText(/주택공시가격 또는 개별공시지가/)).toHaveCount(0);
   await page.screenshot({ path: "e2e/_artifacts/vessel-no-related-party-result.png", fullPage: true });
 });

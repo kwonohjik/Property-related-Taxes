@@ -10,6 +10,7 @@
 import { ACQUISITION } from "./legal-codes";
 import type { PropertyObjectType, StandardPriceInput } from "./types/acquisition.types";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
+import { isRealtyProperty } from "./acquisition-non-realty-rate";
 
 // ============================================================
 // 시가표준액 산정 결과 타입
@@ -116,6 +117,11 @@ function calcBuildingStandardPrice(
 // 메인 시가표준액 산정 함수
 // ============================================================
 
+/** 안내 문구에서 입력하라고 할 값 — 주택공시가격·개별공시지가는 부동산에만 있다(목적격 조사 포함) */
+export function standardPriceSourceName(propertyType: PropertyObjectType): string {
+  return isRealtyProperty(propertyType) ? "주택공시가격 또는 개별공시지가를" : "시가표준액을";
+}
+
 /**
  * 물건 유형별 시가표준액 산정 (지방세법 §4)
  *
@@ -141,7 +147,7 @@ export function calcStandardPrice(
 
   // 산정 입력이 없는 경우
   if (!standardPriceInput) {
-    warnings.push("시가표준액 미입력 — 0으로 처리됩니다. 주택공시가격 또는 개별공시지가를 입력하세요.");
+    warnings.push(`시가표준액 미입력 — 0으로 처리됩니다. ${standardPriceSourceName(propertyType)} 입력하세요.`);
     return {
       standardValue: 0,
       calculationBasis: "시가표준액 미입력",

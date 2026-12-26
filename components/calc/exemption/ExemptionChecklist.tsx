@@ -40,6 +40,7 @@ import {
   hasDistributableHeir,
 } from "@/components/calc/inheritance/HeirAllocationInput";
 import { ExemptionChecklistPanel } from "./ExemptionChecklistPanel";
+import type { RelatedStockOpening } from "@/lib/tax-engine/public-interest-stock-limit";
 import { RelatedStockLimitInput } from "./RelatedStockLimitInput";
 import { cn } from "@/lib/utils";
 
@@ -57,6 +58,7 @@ interface ExemptionRowProps {
   onPatch: (ruleId: string, patch: Partial<ExemptionCheckedItem>) => void;
   isInheritance: boolean;
   giftDate: string | undefined;
+  opening: RelatedStockOpening | undefined;
   heirs: Heir[];
   heirAllocations: HeirAllocation[] | undefined;
   onHeirAllocationsChange: (
@@ -75,6 +77,7 @@ function ExemptionRow({
   onPatch,
   isInheritance,
   giftDate,
+  opening,
   heirs,
   heirAllocations,
   onHeirAllocationsChange,
@@ -181,6 +184,7 @@ function ExemptionRow({
           <RelatedStockLimitInput
             item={item}
             onPatch={(patch) => onPatch(rule.id, patch)}
+            opening={opening}
           />
         )}
 
@@ -264,6 +268,7 @@ interface ExemptionGroupSectionProps {
   onPatch: (ruleId: string, patch: Partial<ExemptionCheckedItem>) => void;
   isInheritance: boolean;
   giftDate: string | undefined;
+  opening: RelatedStockOpening | undefined;
   heirs: Heir[];
   onHeirAllocationsChange: (ruleId: string, allocs: HeirAllocation[] | undefined) => void;
   tone: "sky" | "violet";
@@ -281,6 +286,7 @@ function ExemptionGroupSection({
   onPatch,
   isInheritance,
   giftDate,
+  opening,
   heirs,
   onHeirAllocationsChange,
   tone,
@@ -343,6 +349,7 @@ function ExemptionGroupSection({
               onPatch={onPatch}
               isInheritance={isInheritance}
               giftDate={giftDate}
+              opening={opening}
               heirs={heirs}
               heirAllocations={checkedMap.get(rule.id)?.heirAllocations}
               onHeirAllocationsChange={onHeirAllocationsChange}
@@ -364,6 +371,8 @@ interface ExemptionChecklistProps {
   onChange: (items: ExemptionCheckedItem[]) => void;
   /** 증여일 — 시기별 한도 표시(§52의2③). 증여세 전용 */
   giftDate?: string;
+  /** 상속개시일·거주 구분 — 공익법인 주식 한도 유형의 시기(§16②). 상속세 전용 */
+  opening?: RelatedStockOpening;
   /** 협의분할 분배 대상 상속인 (상속세 전용). 미전달 시 협의분할 토글 미노출 */
   heirs?: Heir[];
 }
@@ -373,6 +382,7 @@ export function ExemptionChecklist({
   value,
   onChange,
   giftDate,
+  opening,
   heirs = [],
 }: ExemptionChecklistProps) {
   const rules = getExemptionRulesByCategory(category);
@@ -489,6 +499,7 @@ export function ExemptionChecklist({
               onPatch={handlePatch}
               isInheritance={isInheritance}
               giftDate={giftDate}
+              opening={opening}
               heirs={heirs}
               onHeirAllocationsChange={handleHeirAllocationsChange}
               tone="sky"
@@ -508,6 +519,7 @@ export function ExemptionChecklist({
               onPatch={handlePatch}
               isInheritance={isInheritance}
               giftDate={giftDate}
+              opening={opening}
               heirs={heirs}
               onHeirAllocationsChange={handleHeirAllocationsChange}
               tone="violet"

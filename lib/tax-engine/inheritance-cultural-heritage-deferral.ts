@@ -24,20 +24,25 @@
  *   - 2022.12.31. 이전 상속개시분의 3호·4호 항목은 구 §12 2호 비과세라 분자에서 빼고
  *     (inheritance-legacy-cultural-nontaxable.ts) 분모(과세가액)에서도 이미 빠져 있다.
  *
+ * 과세가액에서 뺀 출연(§16①·§17①)과 겹치는 금액 중 입력만으로 확정되는 하한은 분자(할증 몫 포함)에서 빼고, 나머지
+ * 가능성은 알리기만 한다(사용자 결정 — inheritance-cultural-deferral-contribution.ts).
+ *
  * 사후관리(§74② 유상양도 즉시징수)·담보 입력(§74④⑤)은 본 PR 범위 외(안내 warning만).
  */
 
 import { calculateProration } from "./tax-utils";
-import { INH } from "./legal-codes";
+import { EXEMPTION, INH } from "./legal-codes";
 import { isLegacyNonTaxableCulturalHeritage } from "./inheritance-legacy-cultural-nontaxable";
-import { aggregateEstateByHeir } from "./inheritance-allocation-aggregate";
-import { computeLegalShares } from "./inheritance-legal-share";
+import { calcCulturalContributionOverlap } from "./inheritance-cultural-deferral-contribution";
+import type { ExemptionCheckedItem, ExemptionItemResult } from "./types/inheritance-exemption.types";
 import type {
   CalculationStep,
   CulturalHeritageDeferralDetail,
   EstateItem,
   Heir,
   InheritanceGenerationSkipDetail,
+  InheritanceTaxResult,
+  PresumedInheritanceItem,
 } from "./types/inheritance-gift.types";
 
 type HeritageType = NonNullable<EstateItem["culturalHeritageType"]>;
@@ -54,6 +59,24 @@ export const CULTURAL_DEFERRAL_RATIO_CAP_NOTICE =
 /** 옛 전역 세대생략 입력 — 할증 몫 귀속 불가 고지 */
 export const CULTURAL_DEFERRAL_LEGACY_SURCHARGE_NOTICE =
   "세대생략 상속인이 받은 문화유산의 할증 몫은 반영하지 못했습니다 — 확인 필요(상속인별 세대생략 표시로 다시 입력)";
+
+/** 과세가액에서 뺀 출연 재산과 확정되지 않는 겹침이 남을 수 있음 */
+export const CULTURAL_DEFERRAL_CONTRIBUTION_OVERLAP_NOTICE = `과세가액에서 뺀 출연 재산에 문화유산 등이 더 들어 있으면 그 몫은 유예할 상속세액이 없습니다. 입력으로 확정되지 않는 금액은 빼지 않았으니 확인하세요(${EXEMPTION.INH_PUBLIC_CONTRIBUTION}·${INH.CULTURAL_HERITAGE_DEFERRAL}①).`;
+
+/** 확정 겹침 금액을 뺐다는 설명 — 별지9호 ㉗ 「신고서 항목 주석」 */
+export function culturalContributionDeductionNote(amount: number): string {
+  return `과세가액에서 뺀 출연 재산과 겹치는 문화유산 등 ${amount.toLocaleString("ko-KR")}원은 징수유예 대상에서 뺐습니다(${EXEMPTION.INH_PUBLIC_CONTRIBUTION}·${EXEMPTION.PUBLIC_TRUST}·${INH.CULTURAL_HERITAGE_DEFERRAL}①).`;
+}
+
+/** 징수유예 카드·PDF 고지를 그릴 결과인가 — 유예세액이 있거나 출연 겹침 금액을 뺐다(유예 0 포함) */
+export function hasCulturalDeferralContent(
+  result: Pick<InheritanceTaxResult, "culturalHeritageDeferredTax" | "culturalHeritageDeferralDetail">,
+): boolean {
+  return (
+    (result.culturalHeritageDeferredTax ?? 0) > 0 ||
+    (result.culturalHeritageDeferralDetail?.contributionDeductedValue ?? 0) > 0
+  );
+}
 
 /**
  * 징수유예 차감 후 납부할세액 — 0 하한 (별지9호 ㊶ b41 정합).
@@ -84,6 +107,12 @@ export interface CulturalHeritageDeferralParams {
   heirs?: Heir[];
   /** §27 할증 결과 — prorationActive=true(상속인별)일 때만 할증 몫을 더한다 */
   generationSkipDetail?: InheritanceGenerationSkipDetail | null;
+  /** 비과세·과세가액 불산입 입력과 평가 결과 — 출연 재산과의 겹침 */
+  exemptionItems?: ExemptionCheckedItem[];
+  exemptionResults?: ExemptionItemResult[];
+  /** §15 추정상속재산과 가산액 — 「문화유산 아닌 재산」에 넣는다 */
+  presumedItems?: PresumedInheritanceItem[];
+  presumedAddedById?: Map<string, number>;
 }
 
 export interface CulturalHeritageDeferralResult {
@@ -91,6 +120,8 @@ export interface CulturalHeritageDeferralResult {
   detail: CulturalHeritageDeferralDetail | null;
   breakdown: CalculationStep[];
   lawApplied: boolean;
+  /** 출연자별 확정 겹침 금액 — 배부표의 징수유예 몫에서도 뺀다 */
+  deductedByHeir?: Map<string, number>;
 }
 
 /**
@@ -108,6 +139,10 @@ export function calcCulturalHeritageDeferral(
     deathDate,
     heirs,
     generationSkipDetail,
+    exemptionItems,
+    exemptionResults,
+    presumedItems,
+    presumedAddedById,
   } = params;
 
   const culturalItems = estateItems.filter(
@@ -128,8 +163,20 @@ export function calcCulturalHeritageDeferral(
     };
   });
 
-  // §76① 분자 = §74①각호 재산 평가액 합 (호 무관 합산)
-  const qualifyingAssetValue = items.reduce((sum, it) => sum + it.valuatedAmount, 0);
+  // §76① 분자 = §74①각호 재산 평가액 합 (호 무관 합산) − 과세가액에서 뺀 출연 재산과의 확정 겹침
+  const overlap = calcCulturalContributionOverlap({
+    estateItems,
+    culturalItems,
+    valuatedAmountById,
+    deathDate,
+    exemptionItems,
+    exemptionResults,
+    heirs,
+    presumedItems,
+    presumedAddedById,
+  });
+  const grossValue = items.reduce((sum, it) => sum + it.valuatedAmount, 0);
+  const qualifyingAssetValue = grossValue - overlap.deducted;
 
   // 기본 몫 = 산출세액 × (분자 / 과세가액). calculateProration = div0 방어 + 비율 1.0 상한 + floor + BigInt.
   const baseDeferredTax = calculateProration(computedTax, qualifyingAssetValue, taxableEstateValue);
@@ -139,9 +186,12 @@ export function calcCulturalHeritageDeferral(
   const surchargeShares: NonNullable<CulturalHeritageDeferralDetail["surchargeShares"]> = [];
   const notices: string[] = [];
   if (generationSkipDetail?.prorationActive === true && heirs && heirs.length > 0) {
-    const culturalValueByHeir = aggregateEstateByHeir(culturalItems, valuatedAmountById, computeLegalShares(heirs));
     for (const row of generationSkipDetail.rows) {
-      const culturalValue = culturalValueByHeir.get(row.heirId) ?? 0;
+      // 출연 겹침 반영 — 본인 확정분을 빼고, 남은 분자를 넘지 않게
+      const culturalValue = Math.min(
+        (overlap.culturalByHeir.get(row.heirId) ?? 0) - (overlap.deductedByHeir.get(row.heirId) ?? 0),
+        qualifyingAssetValue,
+      );
       if (row.surcharge <= 0 || culturalValue <= 0) continue;
       const share = calculateProration(row.surcharge, culturalValue, row.numerator);
       if (share <= 0) continue;
@@ -161,6 +211,9 @@ export function calcCulturalHeritageDeferral(
   const deferredTax = baseDeferredTax + surchargeShareTotal;
   const hasDebt = debtDeduction === undefined || debtDeduction > 0;
   if (ratioCapped && hasDebt && deferredTax > 0) notices.push(CULTURAL_DEFERRAL_RATIO_CAP_NOTICE);
+  if (deferredTax > 0 && overlap.mayRemain) {
+    notices.push(CULTURAL_DEFERRAL_CONTRIBUTION_OVERLAP_NOTICE);
+  }
 
   const deferralRatio = taxableEstateValue > 0 ? qualifyingAssetValue / taxableEstateValue : 0;
   const hasCollateralExemption =
@@ -180,6 +233,7 @@ export function calcCulturalHeritageDeferral(
 
   const detail: CulturalHeritageDeferralDetail = {
     qualifyingAssetValue,
+    ...(overlap.deducted > 0 ? { contributionDeductedValue: overlap.deducted } : {}),
     denominatorTaxableValue: taxableEstateValue,
     baseDeferredTax,
     ...(surchargeShares.length > 0 ? { surchargeShares } : {}),
@@ -195,19 +249,24 @@ export function calcCulturalHeritageDeferral(
   const surchargeNote = surchargeShares
     .map((r) => `${r.heirName ?? r.heirId} 할증 ${fmt(r.surcharge)} × (문화유산 ${fmt(r.culturalValue)}을 받은 재산 ${fmt(r.numerator)}으로 나눈 비율) = ${fmt(r.share)}`)
     .join("; ");
+  const applied = deferredTax > 0 || overlap.deducted > 0;
+  const numeratorNote =
+    overlap.deducted > 0
+      ? `(문화유산 ${fmt(grossValue)} − 과세가액에서 뺀 출연 재산과 겹치는 ${fmt(overlap.deducted)})`
+      : `문화유산 ${fmt(qualifyingAssetValue)}`;
   const breakdown: CalculationStep[] =
-    deferredTax > 0
+    applied
       ? [
           {
             label: "문화유산 등 징수유예세액 (§74)",
-            amount: -deferredTax,
+            amount: deferredTax > 0 ? -deferredTax : 0,
             lawRef: INH.CULTURAL_HERITAGE_DEFERRAL_CALC,
             note:
-              `산출세액 ${fmt(computedTax)} × (문화유산 ${fmt(qualifyingAssetValue)}을 상속세 과세가액 ${fmt(taxableEstateValue)}으로 나눈 비율) = ${fmt(baseDeferredTax)}` +
+              `산출세액 ${fmt(computedTax)} × (${numeratorNote}을 상속세 과세가액 ${fmt(taxableEstateValue)}으로 나눈 비율) = ${fmt(baseDeferredTax)}` +
               (surchargeNote ? `; 세대생략 할증 중 문화유산 몫(${INH.GENERATION_SKIP}): ${surchargeNote}` : ""),
           },
         ]
       : [];
 
-  return { deferredTax, detail, breakdown, lawApplied: deferredTax > 0 };
+  return { deferredTax, detail, breakdown, lawApplied: applied, deductedByHeir: overlap.deductedByHeir };
 }
