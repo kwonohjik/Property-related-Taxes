@@ -106,7 +106,7 @@ export interface PriorGiftCandidate {
   roundMarriageBirthDeduction?: number;
   /** result.computedTax = ⑦ — 증여 모드에서 특정법인 한도(상증법 §45의5②)가 걸린 이력은 한도 적용 전 금액 */
   computedTax: number;
-  /** 증여 모드 — computedTax가 한도 적용 전 금액이라 그 이력의 산출세액과 다르다(카드 안내) */
+  /** 증여 모드 — computedTax가 한도 적용 전 금액이라 그 이력의 산출세액과 다르다(카드 안내). 할증 ⑫는 한도 후(낸) 금액 그대로다 */
   beforeSpecificCorpLimit?: boolean;
   /**
    * 기납부 증여세로 옮길 「그 회차 증여세산출세액」(상증법 §28①·§58① 괄호) = ⑦ − 그 회차 §58 기납부세액공제(0 하한).

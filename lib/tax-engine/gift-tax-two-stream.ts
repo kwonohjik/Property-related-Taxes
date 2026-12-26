@@ -482,7 +482,10 @@ export function calcGiftTaxTwoStream(
     aggregatedPriorValue: priorAggregation.totalAmount,
     taxOnCurrentValue: (value) =>
       ordinaryTaxOnCurrentValue(
-        { input, brackets, donorGroup, priorAggregation, undeductedPrior, priorMarriageBirth, disasterLoss: ordinaryLossApplied, appraisalFee: appraisalFee.total },
+        {
+          input, brackets, donorGroup, priorAggregation, undeductedPrior, priorMarriageBirth,
+          disasterLoss: ordinaryLossApplied, appraisalFee: appraisalFee.total, grossOverNet: effectiveOrdinaryGrossValue - ordinaryNetValue,
+        },
         value,
       ),
     aggregatedGiftValue: aggregatedOrdinaryValue,

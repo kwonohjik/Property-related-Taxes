@@ -380,7 +380,10 @@ export function calcGiftTax(
     aggregatedPriorValue: priorAggregation.totalAmount,
     taxOnCurrentValue: (value) =>
       ordinaryTaxOnCurrentValue(
-        { input, brackets, donorGroup, priorAggregation, undeductedPrior, priorMarriageBirth, disasterLoss: disasterLossApplied, appraisalFee: appraisalFee.total },
+        {
+          input, brackets, donorGroup, priorAggregation, undeductedPrior, priorMarriageBirth,
+          disasterLoss: disasterLossApplied, appraisalFee: appraisalFee.total, grossOverNet: grossGiftValue - netCurrentGiftValue,
+        },
         value,
       ),
     aggregatedGiftValue,

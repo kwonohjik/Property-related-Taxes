@@ -280,6 +280,7 @@ function CandidateCard({
         {candidate.beforeSpecificCorpLimit && (
           <p data-testid="prior-gift-candidate-before-corp-limit" className="col-span-2 text-right text-caption text-muted-foreground">
             특정법인 한도(상증법 §45의5②) 적용 전 금액 — 기납부세액공제에 쓰는 산출세액입니다
+            {candidate.wasGenerationSkip && ". 세대생략 ⑫는 한도 적용 후 금액입니다 — 어느 금액을 빼는지 다룬 해석례를 찾지 못했습니다(확인 필요)"}
           </p>
         )}
 

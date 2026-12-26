@@ -442,6 +442,31 @@ describe("앞 증여를 합산한 신고의 한도 — 교재 산식의 ㉮·㉠
     expect(big.creditDetail.giftTaxCredit).toBe(big.priorGiftCreditDetail!.creditLimit);
     expect(notice(file([prior()]))).toHaveLength(0);
   });
+
+  it("[L-35] 과소신고 — 신고한 과세표준이 결정과 같으면 신고세액공제도 같다(앞 증여 할증을 두 번 빼지 않는다)", () => {
+    const it0 = { ...item({ basis: { deemedGiftValue: 2_500_000_000, giftDeduction: 20_000_000 }, directGift: { value: 3_000_000_000, corpTaxShare: 400_000_000 } }), marketValue: 2_500_000_000 } as EstateItem;
+    const base = {
+      donor: "grandparent", isGenerationSkip: true, isMinorDonee: true, donorRelation: "lineal_ascendant_minor", deductionInput: { donorRelation: "lineal_ascendant_minor" },
+    } as unknown as Partial<GiftTaxInput>;
+    const p = [prior({ giftDate: "2023-05-01", donor: "grandparent", giftAmount: 500_000_000, giftTaxBase: 480_000_000, computedTax: 86_000_000, additionalGenerationSkipSurcharge: 25_800_000 })];
+    const full = file(p, base, it0);
+    const reported = (reportedTaxBase: number) =>
+      file(p, { ...base, filingPenalty: { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 0 }, creditInput: { isFiledOnTime: true, reportedTaxBase } } as unknown as Partial<GiftTaxInput>, it0);
+    expect(capRow(full)).toBeDefined();
+    const same = reported(full.taxBase);
+    expect(same.creditDetail.filingCreditReported).toBeDefined();
+    expect([same.creditDetail.filingCredit, same.finalTax]).toEqual([full.creditDetail.filingCredit, full.finalTax]);
+    expect(reported(full.taxBase / 2).creditDetail.filingCredit).toBeLessThan(full.creditDetail.filingCredit);
+  });
+
+  it("[L-36] 인수 채무가 있어도 실제 과세가액을 넣은 한도는 실제 산출세액과 같다 — 40% 할증 기준은 채무를 빼기 전 가액", () => {
+    const it0 = { ...item({ basis: { deemedGiftValue: 1_600_000_000, giftDeduction: 20_000_000 }, directGift: { value: 1_600_000_000, corpTaxShare: 0 } }), marketValue: 2_300_000_000, assumedDebtForGift: 700_000_000 } as EstateItem;
+    const r = file([prior({ donor: "grandparent" })], {
+      donor: "grandparent", isGenerationSkip: true, isMinorDonee: true, donorRelation: "lineal_ascendant_minor", deductionInput: { donorRelation: "lineal_ascendant_minor" },
+    } as unknown as Partial<GiftTaxInput>, it0);
+    expect(r.generationSkipSurchargeDetail!.surchargeRate).toBe(0.4);
+    expect(capRow(r)).toBeUndefined();
+  });
 });
 
 describe("한도가 걸린 신고를 이력에서 앞 증여로 불러오면 한도 적용 전 산출세액을 옮긴다 (자본거래관리과-441)", () => {

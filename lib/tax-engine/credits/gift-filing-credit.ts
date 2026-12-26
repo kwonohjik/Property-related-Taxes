@@ -82,12 +82,14 @@ export function resolveGiftReportedFiling(p: {
   const keptSurcharge = kept
     .filter((g) => g.giftTaxTimeBarred !== true)
     .reduce((s, g) => s + (g.additionalGenerationSkipSurcharge ?? 0), 0);
+  const priorCredit = p.surchargeDetail?.priorSurchargeCredit ?? 0;
   return {
     reportedTaxBase,
     taxBase: p.taxBase,
     ...(allKept ? {} : { priorTaxCredit: kept.length === 0 ? 0 : p.input.creditInput.reportedPriorTaxCredit }),
-    surchargeBase: p.cappedSurcharge ?? p.surchargeDetail?.surchargeBase ?? 0,
-    priorSurcharge: Math.min(p.surchargeDetail?.priorSurchargeCredit ?? 0, keptSurcharge),
+    // 자른 할증은 앞 증여 할증을 이미 뺀 금액이라 되더한다 — 아래 계산이 앞 증여 할증을 한 번 뺀다
+    surchargeBase: p.cappedSurcharge !== undefined ? p.cappedSurcharge + priorCredit : (p.surchargeDetail?.surchargeBase ?? 0),
+    priorSurcharge: Math.min(priorCredit, keptSurcharge),
   };
 }
 

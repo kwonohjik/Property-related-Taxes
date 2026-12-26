@@ -23,6 +23,8 @@ export interface OrdinaryTaxContext {
   priorMarriageBirth: Parameters<typeof calcGiftDeductions>[5];
   disasterLoss: number;
   appraisalFee: number;
+  /** 증여재산가액 − 과세가액(인수 채무·비과세) — §57 40% 할증의 20억원 기준은 빼기 전 가액이다 */
+  grossOverNet: number;
 }
 
 /**
@@ -47,7 +49,7 @@ export function ordinaryTaxOnCurrentValue(c: OrdinaryTaxContext, currentValue: n
     computedTax,
     c.donorGroup,
     input.isMinorDonee,
-    currentValue,
+    currentValue + c.grossOverNet,
     resolveEffectivePriorAggregation(priorAggregation, taxBase, currentValue, c.disasterLoss),
     taxBase,
     input.giftDate,
