@@ -5,21 +5,27 @@
  *   - 토지: 신용보증기관 보증액·임대보증금·월 임대료 칸 노출 (§61⑤ — 토지 미노출 D-UI1·UV2-1 철회)
  *     교재 「임대한 재산의 평가」: 공시지가 3억 · 보증금 2억 · 월세 300만 → 예상 평가액 5억, 근저당 3.2억 추가 → 5.2억
  *   - 주택: 월 임대료 칸 노출·입력, 저당+신용보증 입력 (저당0 disabled D-UI2)
- *   - 2009.4.22. 이전 상속(상증칙 §15의2 종전 18%): 같은 교재 토지 → 2억 + 3,600만 ÷ 18% = 4억, 안내 「18%」
+ *   - 2009.4.22. 이전 증여(상증칙 §15의2 종전 18%): 같은 교재 토지 → 2억 + 3,600만 ÷ 18% = 4억, 안내 「18%」
+ *     (상속세 계산은 2016.1.1. 이후 상속만 지원해 증여 마법사로 연다)
  *
  * 설계: docs/02-design/features/inheritance-collateral-66-rental-credit-guarantee.{plan,ui.design}.md
  */
 import { test, expect, type Page } from "@playwright/test";
 import { addHeir } from "./_helpers/tax-flow";
 
-async function gotoEstate(page: Page, assetButton: RegExp, deathDate: [string, string, string] = ["2023", "3", "10"]) {
-  await page.goto("/calc/inheritance-tax");
-  await page.getByLabel("연도").first().fill(deathDate[0]);
-  await page.getByLabel("월").first().fill(deathDate[1]);
-  await page.getByLabel("일").first().fill(deathDate[2]);
-  await addHeir(page, "heir", "child");
+async function gotoEstate(
+  page: Page,
+  assetButton: RegExp,
+  date: [string, string, string] = ["2023", "3", "10"],
+  wizard: "inheritance" | "gift" = "inheritance",
+) {
+  await page.goto(`/calc/${wizard}-tax`);
+  await page.getByLabel("연도").first().fill(date[0]);
+  await page.getByLabel("월").first().fill(date[1]);
+  await page.getByLabel("일").first().fill(date[2]);
+  if (wizard === "inheritance") await addHeir(page, "heir", "child");
   await page.getByRole("button", { name: /^다음/ }).click();
-  await page.getByRole("button", { name: /상속재산 추가/ }).click();
+  await page.getByRole("button", { name: wizard === "gift" ? /증여재산 추가/ : /상속재산 추가/ }).click();
   await page.getByRole("button", { name: assetButton }).first().click();
 }
 
@@ -62,8 +68,8 @@ test.describe("§66 임대료환산(㉱)+신용보증(㉲) 입력 UI", () => {
     await expect(creditInput).toHaveValue("120,000,000");
   });
 
-  test("2008.6.1. 상속 토지 → 환산율 18% 안내 + 예상 평가액 400,000,000 (상증칙 §15의2 종전)", async ({ page }) => {
-    await gotoEstate(page, /토지/, ["2008", "6", "1"]);
+  test("2008.6.1. 증여 토지 → 환산율 18% 안내 + 예상 평가액 400,000,000 (상증칙 §15의2 종전)", async ({ page }) => {
+    await gotoEstate(page, /토지/, ["2008", "6", "1"], "gift");
     await page.getByRole("switch", { name: /보충적 평가방법/ }).click();
     await page.getByPlaceholder("공시지가 단가").fill("300000");
     await page.getByPlaceholder("면적 입력").fill("1000");

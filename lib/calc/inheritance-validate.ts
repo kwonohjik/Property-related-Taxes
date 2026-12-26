@@ -11,9 +11,9 @@
 
 import { familyBusinessInputIssues } from "./family-business-input-issues";
 import { deathDateBelowTaxFloor } from "./inheritance-required-inputs";
-import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "./inheritance-required-inputs";
-import { inheritancePre2001CorporateDoneeGift } from "./inheritance-required-inputs";
-import { PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE } from "./inheritance-required-inputs";
+import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "./inheritance-required-inputs";
+import { familyBusinessAmendedClaim } from "./inheritance-required-inputs";
+import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "./inheritance-required-inputs";
 import { inheritancePre2000GiftsOver30B } from "./pre-2000-gift-rate-transition";
 import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "./pre-2000-gift-rate-transition";
 import { familyBusinessMultiDoneeAutoTaxBase } from "./inheritance-required-inputs";
@@ -132,7 +132,10 @@ export function validateInheritanceTaxInput(
   input: InheritanceTaxInput,
 ): string | null {
   if (!input.deathDate) return "상속개시일을 입력하세요.";
-  if (deathDateBelowTaxFloor(input.deathDate)) return PRE_1997_INHERITANCE_TAX_MESSAGE;
+  if (deathDateBelowTaxFloor(input.deathDate)) return PRE_2016_INHERITANCE_TAX_MESSAGE;
+  // 2027.7.1. 이후 상속의 가업상속공제(개정 §18의2 미반영) — ⑫·4단계 진행과 같은 술어. 화면이 가업 칸을 숨기므로 아래 가업 요건 검사보다 먼저 본다
+  if (familyBusinessAmendedClaim(input.deathDate, input.decedentType, input.deductionInput))
+    return FAMILY_BUSINESS_AMENDED_MESSAGE;
   // 사전증여 행 증여일 공란·상속개시일보다 뒤(상증법 §13① 「상속개시일 전」 — 같은 날은 허용) — ⑫와 같은 술어·문구(두 목록)
   const priorDateErr =
     priorGiftsDateError(input.preGiftsWithin10Years, input.deathDate, "inheritance") ??
@@ -140,9 +143,6 @@ export function validateInheritanceTaxInput(
   if (priorDateErr) return priorDateErr;
   // 법률 제6048호 부칙 §5 1호 — ⑫와 같은 술어
   if (inheritancePre2000GiftsOver30B(input.deathDate, input.preGiftsWithin10Years)) return PRE_2000_GIFTS_OVER_30B_MESSAGE;
-  // 구 상증법 §28② 시기 × 영리법인 수증 — ⑫와 같은 술어
-  if (inheritancePre2001CorporateDoneeGift(input.deathDate, input.preGiftsWithin10Years))
-    return PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE;
   // 조특법 §30의5①·§30의6① 「상속인에게 증여」 켜진 특례 행 수증자 필수 — ⑫와 같은 술어. 아래 §30의6② 검사는 미선택 행을
   // 회차마다 다른 수증자로 세므로 그보다 먼저 본다(수증자를 고르라는 안내가 과세표준 직접 입력 안내보다 앞 — RO2612 별건 3)
   const specialDoneeRequiredErr =

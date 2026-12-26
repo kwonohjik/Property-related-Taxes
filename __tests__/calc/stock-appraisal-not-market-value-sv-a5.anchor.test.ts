@@ -71,9 +71,10 @@ describe("SV-A5 ⑫ — 상속·증여 루트 스키마", () => {
     const r = inheritanceTaxInputSchema.safeParse(inh(listed({ appraisedValue: 80_000_000 }), "2025-03-01"));
     expect(appraisalIssue(r)).toBe(true);
   });
-  it("상속: 1998 상속개시분은 종전 규정이라 통과", () => {
+  // 1998은 상속 하한(2016.1.1.) 전이라 요청은 400 — 감정가액 사유로는 막지 않는 것만 본다
+  it("상속: 1998 상속개시분은 종전 규정이라 감정가액 오류 없음(하한 오류만)", () => {
     const r = inheritanceTaxInputSchema.safeParse(inh(listed({ appraisedValue: 80_000_000 }), "1998-06-01"));
-    expect(appraisalIssue(r)).toBe(false);
+    expect(r.success ? [] : r.error.issues.map((i) => i.path.join("."))).toEqual(["deathDate"]);
   });
   it("상속: 감정가액 없는 상장주식 → 감정가액 오류 없음", () => {
     expect(appraisalIssue(inheritanceTaxInputSchema.safeParse(inh(listed(), "2025-03-01")))).toBe(false);

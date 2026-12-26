@@ -72,24 +72,6 @@ test.describe("물납 (§73)", () => {
     ).toBeVisible();
   });
 
-  test("PIK-E2E-3: 2015년 상속 — 신청일(신고기한) 규정으로 금융재산 요건·한도②가 없다", async ({ page }) => {
-    test.setTimeout(90_000);
-
-    await fillStep0WithChild(page, { year: "2015", month: "3", day: "5" });
-    await addLandAsset(page);
-    await gotoStep4(page);
-    await page.getByRole("button", { name: /납부 방법/ }).click();
-    await page.getByRole("switch", { name: /물납 신청/ }).click();
-    await expect(page.getByTestId("pik-application-date")).toBeVisible(); // 수납가액 계산을 켜지 않아도 보인다
-    await calcAndWaitResult(page);
-
-    await expect(page.getByText("물납 신청 가능")).toBeVisible();
-    await expect(page.getByText("부동산·유가증권 > 상속재산 1/2")).toBeVisible();
-    await expect(page.getByText("납부세액 > 금융재산")).toHaveCount(0);
-    await expect(page.getByText("② 납부세액 − 순금융 − 상장")).toHaveCount(0);
-    await expect(page.getByText(/물납 신청일을 2015-09-30/)).toBeVisible();
-  });
-
   test("PIK-E2E-2: 토글 OFF → 물납 카드 없음", async ({ page }) => {
     test.setTimeout(90_000);
 
