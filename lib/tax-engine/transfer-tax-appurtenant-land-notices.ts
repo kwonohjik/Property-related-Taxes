@@ -114,19 +114,19 @@ export function highValueExcessFormulaNotice(
   laterLandExcluded = false,
 ): string | null {
   if (!isPartialExempt || !splitDetail?.nonBusinessLandPart) return null;
-  return highValueExcessRulingNoticeText(transferDate, laterLandExcluded);
+  return highValueExcessRulingNoticeText(transferDate, laterLandExcluded ? (splitDetail.laterLandExemptCause ?? "holding") : false);
 }
 
 /**
  * `highValueExcessFormulaNotice`의 문구 — 단일 주택 · 겸용주택 · 함께 양도 카드가 같은 사실 서술을 쓴다(게이트는 호출부가 정한다).
  * `laterLandExcluded`이면 회신 방식을 적용하지 않았다고 밝힌다.
  */
-export function highValueExcessRulingNoticeText(transferDate: Date, laterLandExcluded = false): string {
+export function highValueExcessRulingNoticeText(transferDate: Date, laterLandExcluded: false | "holding" | "residence" = false): string {
   // 「12억」 리터럴 금지 — 고가주택 기준금액은 양도일 연혁(6억·9억·12억)이다.
   const label = formatHighValueThresholdLabel(resolveHighValueHouseThreshold(transferDate));
   if (laterLandExcluded) {
     return (
-      "고가주택에 배율 초과 부수토지가 함께 있으나, 주택보다 나중에 취득한 부수토지가 보유요건에 못 미쳐 토지분 전체를 비과세에서 제외했습니다 — " +
+      `고가주택에 배율 초과 부수토지가 함께 있으나, 주택보다 나중에 취득한 부수토지가 ${laterLandExcluded === "residence" ? "거주요건" : "보유요건"}에 못 미쳐 토지분 전체를 비과세에서 제외했습니다 — ` +
       `초과분과 나머지 토지분의 양도차익은 안분 없이 전액 과세하고 건물분만 ${label} 초과 비율로 안분했습니다. 기획재정부 재산세제과-915(2011.10.27.) 회신 방식은 이 경우 적용하지 않았습니다.`
     );
   }

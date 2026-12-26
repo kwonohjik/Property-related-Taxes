@@ -15,6 +15,8 @@ import {
   expropriationProvisoLandCutoff,
   isLaterAcquiredLandExemptExcluded,
 } from "./transfer-tax-appurtenant-land";
+import { resolveResidenceJudgmentDate } from "./transfer-tax-exemption-holding";
+import { houseWaivesLandResidenceExceptExpropriation } from "./later-land-residence";
 import { isLthdTable2SubjectAsset } from "./lthd-table2-subject";
 import {
   landOnlyBuildingOwnerOtherHousehold,
@@ -177,6 +179,11 @@ export function toHouseVerdict(
     houseLandOnlyOtherHousehold: landOnlyBuildingOwnerOtherHousehold(house),
     houseMergeDate: landOnlyHouseholdMergeDate(house),
     expropriationLandCutoff: expropriationProvisoLandCutoff(house),
+    // 나중 취득 부수토지 거주요건(`later-land-residence.ts`) — 카드는 자기 취득일로 조정대상지역을 보고, 소재지·면제는 짝 주택 사실을 쓴다
+    houseResidenceJudgmentDate: resolveResidenceJudgmentDate(house),
+    regionCode: house.regionCode,
+    regionInDesignatedDistrict: house.regionInDesignatedDistrict,
+    ...(houseWaivesLandResidenceExceptExpropriation(house) ? { houseWaivesLandResidence: true } : {}),
     // ⑳ B(§161 안분)는 `isExempt`·`isPartialExempt`가 아니라 카드가 전액 과세됐다 — 같은 안분 입력을 넘겨 카드도 §161을 따르게 한다(사용자 결정 2026-12-23 A).
     ...(rental?.applied === true && (rental.scenarioId === "RH-B1" || rental.scenarioId === "RH-B2") && house.rentalHousingException
       ? { housePhrp: { rentalHousingException: house.rentalHousingException, laws: rental.eligibility.laws } }

@@ -90,4 +90,6 @@ export interface HeirAllocationParams {
    * 미전달 = 현행 과세표준 비율.
    */
   giftCreditValueRatio?: { taxableEstateValue: number };
+  /** 가목이 음수여도 0 처리하지 않고 문언대로 — keepLiteralWhenTaxIncreases의 두 번째 계산 */
+  keepNegativeShares?: boolean;
 }

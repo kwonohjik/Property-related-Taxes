@@ -584,6 +584,7 @@ export function resolveMinorBeneficiary(
   heir: Heir,
   deathDate: Date | string,
 ): boolean {
+  if (heir.isFetus) return true; // 태아는 수동 지정보다 앞선다
   if (heir.isMinorOverride != null) return heir.isMinorOverride;
   if (heir.birthDate) {
     const death = typeof deathDate === "string" ? new Date(deathDate) : deathDate;

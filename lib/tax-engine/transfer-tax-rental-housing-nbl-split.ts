@@ -3,9 +3,16 @@
  *
  * `transfer-tax-rental-housing-step.ts` 800줄 정책 분리 — 로직은 그대로 옮겼다. 순수 함수(DB 호출 없음).
  */
-import { applyRate, calculateProgressiveTax } from "./tax-utils";
+import { applyRate, calculateHoldingPeriod, calculateProgressiveTax } from "./tax-utils";
+import { houseJudgmentView } from "./house-judgment-view";
+import { applyFairMarketRatio } from "./tax-utils";
 import { NBL, TRANSFER } from "./legal-codes/transfer";
 import { calcTable1Rate } from "./transfer-tax/rental-housing-exception/ltc-table-split";
+import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
+import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption-residence-waivers";
+import { resolveExemptionRequirementResidenceMonths } from "./one-house/residence-months";
+import { resolveRateResidenceMonths } from "./one-house/spouse-carryover-residence";
+import { rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
 import type { DeemedBusinessExcess, SplitGainResult, SplitNonBusinessLandPart } from "./types/transfer-split-gain.types";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
@@ -13,7 +20,7 @@ import { calcTax, computeBracketBreakdown, toLocalRates, type WithLocalTax } fro
 import {
   resolveAppurtenantLandExcess,
   resolveLandStatutoryAcquisitionDate,
-  isLaterAcquiredLandExemptExcluded,
+  laterLandExclusionCause,
   laterLandExclusionReason,
   buildNblPartRateInput,
 } from "./transfer-tax-appurtenant-land";
@@ -113,7 +120,8 @@ export function splitAppurtenantExcess(
  * 안분한 과세분만 남아 하류 파트 세율 판정이 이 토지분에서 공제한다(계획서 `transfer-split-part-loss-offset-p2.plan.md` Q-1 「과세분만 통산」).
  * B(§161 기준시가 안분)는 차손과 §161 안분의 결합 근거를 확인하지 못해 종전대로 0으로 본다(호출부가 확인 필요를 고지한다).
  *
- * 장기보유특별공제는 토지 본래 보유연수(보유요건 미달 = 3년 미만)의 표1이라 0이다 — 일반 경로(`calcLongTermHoldingDeduction` split 분기)가 같은 값을 낸다.
+ * 장기보유특별공제는 토지 본래 보유연수다 — 보유요건 미달(3년 미만)이면 0이고, 거주요건 미달(3년 이상일 수 있다)이면 일반 경로(`calcLongTermHoldingDeduction` split 분기)와
+ * 같이 A × 표2 대상(거주 2년)은 표2(거주분 = 토지 보유기간 중 거주), 그 밖은 표1이다.
  * 대상이 아니면 `null`(종전 경로 유지).
  */
 export interface LaterLandExcludedSplit {
@@ -136,11 +144,18 @@ export function splitLaterAcquiredLand(
   nonBusinessGain: number,
 ): LaterLandExcludedSplit | null {
   if (!splitDetail) return null;
-  if (!isLaterAcquiredLandExemptExcluded(input)) return null;
+  const cause = laterLandExclusionCause(input);
+  if (!cause) return null;
   const gain = Math.max(0, splitDetail.land.gain) - nonBusinessGain;
   const holdingYears = splitDetail.land.holdingYears;
-  const longTermRate = calcTable1Rate(holdingYears, input.transferDate);
-  const longTermDeduction = applyRate(gain, longTermRate);
+  const useTable2 =
+    cause === "residence" && input.rentalHousingException?.scenario === "A" &&
+    meetsTable2ResidenceRequirement(input, Math.floor(resolveExemptionRequirementResidenceMonths(input) / 12));
+  const longTermRate = useTable2
+    ? calcLongTermRate(holdingYears, rentalLandHoldingResidence(input, splitDetail).landLiveYears ?? Math.floor(resolveRateResidenceMonths(input) / 12), true, false, input.transferDate)
+    : calcTable1Rate(holdingYears, input.transferDate);
+  // 표2 비율은 보유분+거주분 double 합이라 applyRate(floor)면 1원 과소가 난다(일반 경로와 같은 함수).
+  const longTermDeduction = useTable2 ? applyFairMarketRatio(Math.max(gain, 0), longTermRate) : applyRate(gain, longTermRate);
   // 토지만 본인은 건물분이 본인 자산이 아니다 — 특례 대상 주택분이 남지 않는다(일반 경로 `applyHousingLandExclusions`와 같다).
   const housingGain =
     input.selfOwns === "land_only" ? 0
@@ -163,6 +178,41 @@ export function splitLaterAcquiredLand(
             legalBasis: TRANSFER.ONE_HOUSE_EXEMPT,
           }
         : null,
+  };
+}
+
+/**
+ * 겸용 「함께 양도」의 토지 파트 카드 — 분리 계산(`splitDetail`)이 없고 **카드 전체**가 비과세에서 빠진 토지분이다(`unitLandExemptExcluded`).
+ * §155⑳의 주택 수 의제(표2·중과 배제)는 다른 카드와 같이 받고, 비과세·12억 안분만 받지 않는다 — 위 `splitLaterAcquiredLand`(단건)와 같은 산식이다.
+ * 거주요건 미달이면 토지 보유 중 거주가 2년 미만이라 표2 거주분은 0이고, 보유요건 미달이면 3년 미만이라 0이다.
+ */
+export function splitLaterAcquiredLandCard(input: TransferTaxInput, transferGain: number): LaterLandExcludedSplit | null {
+  if (!input.unitLandExemptExcluded) return null;
+  const gain = Math.max(0, transferGain);
+  const holding = calculateHoldingPeriod(input.acquisitionDate, input.transferDate);
+  const house = houseJudgmentView(input);
+  const useTable2 =
+    input.rentalHousingException?.scenario === "A" &&
+    meetsTable2ResidenceRequirement(house, Math.floor(resolveExemptionRequirementResidenceMonths(house) / 12));
+  const landMonths =
+    input.landHoldingResidenceMonths ?? Math.min(resolveRateResidenceMonths(input), holding.years * 12 + holding.months);
+  const longTermRate = useTable2
+    ? calcLongTermRate(holding.years, Math.floor(landMonths / 12), true, false, input.transferDate)
+    : calcTable1Rate(holding.years, input.transferDate);
+  const longTermDeduction = useTable2 ? applyFairMarketRatio(gain, longTermRate) : applyRate(gain, longTermRate);
+  return {
+    gain,
+    longTermRate,
+    longTermDeduction,
+    income: gain - longTermDeduction,
+    holdingYears: holding.years,
+    housingGain: 0,
+    step: {
+      label: "부수토지 비과세 제외 (§155⑳ 특례 경로)",
+      formula: `주택보다 나중에 취득해 보유·거주요건에 못 미치는 부수토지분 — 양도차익 ${gain.toLocaleString("ko-KR")}은 비과세 대상이 아닙니다`,
+      amount: gain - longTermDeduction,
+      legalBasis: TRANSFER.ONE_HOUSE_EXEMPT,
+    },
   };
 }
 

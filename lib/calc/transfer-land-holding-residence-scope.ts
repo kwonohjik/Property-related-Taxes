@@ -7,6 +7,7 @@
  *
  * 직접 개월 입력은 거주 시점이 없어 키를 싣지 않는다 — 엔진이 `min(거주 개월, 토지 보유 개월)`로 상한하고 결과에 확인 필요를 고지한다(Q-5-1 b).
  * 토지가 건물보다 나중 취득이 아니거나 분리 계산 대상 자산(주택·건물)이 아니면 키를 싣지 않는다(싣으면 엔진·⑫가 막는다 — stale 방지).
+ * 파트 이월과세(토지만·건물만)도 싣는다 — 엔진은 그 값을 거주요건에만 쓰고 장특 공제율에는 쓰지 않는다(`transfer-tax-split-carryover.ts`).
  */
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { sumResidenceMonthsFrom } from "@/lib/stores/calc-wizard-asset-residence";
@@ -21,13 +22,11 @@ import { isFullFractionalBundle } from "./transfer-tax-api-helpers";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 
 export function buildLandHoldingResidencePayload(
-  asset: Pick<AssetForm, "residenceInputMode" | "residencePeriods"> & Parameters<typeof anyPartCarryover>[0],
+  asset: Pick<AssetForm, "residenceInputMode" | "residencePeriods">,
   /** ④가 그 자산에 실제로 싣는 값 — 토지 취득일(`buildSplitPayload`의 `landAcquisitionDate`)·소유 축(`selfOwns` — `both`면 없다)·건물 취득일(`acquisitionDate`) */
   sent: { propertyType?: unknown; landAcquisitionDate?: unknown; selfOwns?: unknown; buildingAcquisitionDate?: unknown },
 ): { landHoldingResidenceMonths?: number } {
   if (asset.residenceInputMode !== "interval") return {};
-  // 파트 이월과세(토지만·건물만·증여자 분리)는 엔진이 파트 취득일을 증여자 취득일로 치환해 계산한다 — 이 규칙을 걸지 않는다(엔진 시나리오 입력도 같다).
-  if (anyPartCarryover(asset)) return {};
   // 엔진이 토지·건물을 나눠 계산하는 자산(주택·건물 — ⑫ `isSplitable`과 같은 범위)만이다. 일반건물·겸용주택 등은 토지 취득일이 달라도 이 거주 규칙이 닿지 않는다(싣으면 ⑫가 막는다).
   if (sent.propertyType !== "housing" && sent.propertyType !== "building") return {};
   // ④ 분리 payload는 넓은 타입으로 오므로 문자열만 읽는다(날짜 문자열이 아니면 게이트가 닫힌다).
@@ -40,7 +39,8 @@ export function buildLandHoldingResidencePayload(
 
 /**
  * ⑤ 표시 술어 — 이 자산이 「토지를 건물보다 나중에 취득한 분리취득 주택」이라 거주 입력이 토지 보유기간으로 잘리는가(직접 입력은 엔진 상한 · 구간 입력은 ④ 겹침).
- * ④가 싣는 값의 게이트(`buildLandHoldingResidencePayload`)와 **같은 사실**을 폼 값에서 읽는다 — 분리 계산 자산(주택·건물, 겸용 제외) ∧ 본인이 토지를 소유(토지·건물 모두 또는 토지만 — V-4) ∧
+ * ④가 싣는 값의 게이트(`buildLandHoldingResidencePayload`)와 같은 사실을 폼 값에서 읽되 파트 이월과세만 뺀다(④는 거주요건용으로 싣지만 장특 공제율은 잘리지 않는다) —
+ * 분리 계산 자산(주택·건물, 겸용 제외) ∧ 본인이 토지를 소유(토지·건물 모두 또는 토지만 — V-4) ∧
  * 파트 이월과세 아님 ∧ 토지 취득일이 실린다(토지·건물 모두는 별개 취득 토글 ON · 토지만 본인은 토글 없이 실린다 — ④ `buildSplitPayload`) ∧ 토지 취득일 > 건물 취득일.
  * 거주 입력 방식은 보지 않는다(방식별 안내 문구는 호출부가 가른다).
  */
@@ -63,12 +63,13 @@ export function landHoldingResidenceApplies(
  * 카드는 거주를 주 자산에서 승계한다(`bundled-split-helpers.ts`) — 주 자산이 거주 칸을 가진 쪽이라 입력 방식도 주 자산 것이다.
  */
 export function appurtenantCardAfterPrimaryHouse(
-  card: Pick<AssetForm, "assetKind" | "landNature" | "acquisitionDate">,
+  card: Pick<AssetForm, "assetKind" | "landNature" | "acquisitionDate" | "acquisitionCause" | "carryover">,
   primary: Pick<AssetForm, "assetKind" | "isMixedUseHouse" | "redevSubject" | "acquisitionDate" | "acquisitionCause" | "carryover">,
 ): boolean {
   if (card.assetKind !== "land" || card.landNature !== "appurtenant") return false;
   if (primaryEnginePropertyType(primary) !== "housing") return false;
-  return landAcquiredAfterBuilding({ landAcquisitionDate: card.acquisitionDate, buildingAcquisitionDate: primaryAcquisitionDateOf(primary as AssetForm) });
+  // 이월과세 카드는 취득일 칸이 없다 — 주 주택과 같은 leaf(증여 등기접수일)로 읽는다.
+  return landAcquiredAfterBuilding({ landAcquisitionDate: primaryAcquisitionDateOf(card as AssetForm) ?? "", buildingAcquisitionDate: primaryAcquisitionDateOf(primary as AssetForm) });
 }
 
 /**
@@ -77,13 +78,14 @@ export function appurtenantCardAfterPrimaryHouse(
  * 용도변경 주택은 주거용 사용일 이전 거주를 합계에서 이미 잘랐으므로(`clampResidenceToHousingPeriod`) 겹침도 같은 시작일로 자른다.
  */
 export function buildAppurtenantCardHoldingResidencePayload(
-  card: Pick<AssetForm, "assetKind" | "landNature" | "acquisitionDate">,
+  card: Pick<AssetForm, "assetKind" | "landNature" | "acquisitionDate" | "acquisitionCause" | "carryover">,
   primary: Pick<AssetForm, "assetKind" | "isMixedUseHouse" | "redevSubject" | "acquisitionDate" | "acquisitionCause" | "carryover" | "residenceInputMode" | "residencePeriods"> &
     Parameters<typeof isUsageConversionActive>[0] & { residentialUseStartDate?: string },
 ): { landHoldingResidenceMonths?: number } {
   if (primary.residenceInputMode !== "interval" || !appurtenantCardAfterPrimaryHouse(card, primary)) return {};
   const conv = isUsageConversionActive(primary) ? primary.residentialUseStartDate : undefined;
-  const start = conv && conv > card.acquisitionDate ? conv : card.acquisitionDate;
+  const cardDate = primaryAcquisitionDateOf(card as AssetForm) ?? "";
+  const start = conv && conv > cardDate ? conv : cardDate;
   return { landHoldingResidenceMonths: sumResidenceMonthsFrom(primary.residencePeriods ?? [], start) };
 }
 

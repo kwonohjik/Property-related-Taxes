@@ -119,6 +119,7 @@ export function isCohabitDeductionEligibleRelation(
   deathDate: string | undefined,
 ): boolean {
   const d = deathDate ?? "9999-12-31";
+  if (heir.isFetus) return false; // 출생 전 — §23의2①의 동거 요건을 갖출 수 없다
 
   // 직계비속: child(자녀) + legatee 세대생략 손자녀 (상속인인지는 isCohabitDeductionEligibleHeir가 가린다)
   //   + 그룹키 모델 대습 손자녀(사망 자녀를 갈음한 직계비속 — §23의2①1호 "직계비속")

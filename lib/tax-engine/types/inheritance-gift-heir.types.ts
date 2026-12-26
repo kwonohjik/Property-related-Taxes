@@ -256,6 +256,8 @@ export interface CohabitantDependent {
    * - sibling: 형제자매
    */
   relation: "lineal_ascendant" | "lineal_descendant" | "sibling";
+  /** 태아 — §20①2호 「동거가족 중 미성년자(태아를 포함한다)」. 직계존속에는 쓸 수 없다(⑧·⑫) */
+  isFetus?: boolean;
 }
 
 /**

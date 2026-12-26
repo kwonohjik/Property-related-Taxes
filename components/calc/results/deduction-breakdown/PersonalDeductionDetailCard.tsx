@@ -7,7 +7,7 @@
  * 이름 표시: detail.name?.trim() 우선, 없으면 관계 라벨 (id 직접 노출 금지).
  */
 
-import { resolveS20Params } from "@/lib/tax-engine/deductions/personal-deduction-calc";
+import { resolveS20Params, truncatesS20Fraction } from "@/lib/tax-engine/deductions/personal-deduction-calc";
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { PersonalDeductionDetail } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
@@ -69,7 +69,15 @@ export function PersonalDeductionDetailCard({
               <DetailRow
                 key={`minor-${i}`}
                 indent
-                label={`${who} (만 ${r.age}세): (${p20.minorAgeLimit} − ${r.age})년 × ${manLabel(p20.perYearAmount)}`}
+                label={
+                  r.isFetus
+                    ? `${who} (태아): ${r.remainingYears}년 × ${manLabel(p20.perYearAmount)}`
+                    : `${who} (만 ${r.age}세): ${
+                        r.remainingYears === p20.minorAgeLimit - r.age
+                          ? `(${p20.minorAgeLimit} − ${r.age})년`
+                          : `${r.remainingYears}년 (${p20.minorAgeLimit}세까지, 1년 미만 버림)`
+                      } × ${manLabel(p20.perYearAmount)}`
+                }
                 value={formatKRW(r.deduction)}
               />
             );
@@ -125,9 +133,11 @@ export function PersonalDeductionDetailCard({
             value={formatKRW(detail.total)}
           />
 
-          {/* §20③ 안내 */}
+          {/* 연수 끝수 안내 — 2016년 상속은 버림, 2017.1.1.부터 올림 */}
           <div className="px-3 py-1.5 text-caption text-muted-foreground">
-            ※ 미성년자·장애인 연수는 1년 미만을 1년으로 올림 (상증법 §20③)
+            {truncatesS20Fraction(deathDate)
+              ? "※ 미성년자·장애인 연수는 1년 미만의 끝수를 버리고, 남은 기간이 1년 미만이면 1년 (2016년 시행 §20①2호·4호·③)"
+              : "※ 미성년자·장애인 연수는 1년 미만을 1년으로 올림 (상증법 §20③)"}
           </div>
         </DetailTable>
         </PrintExpandable>

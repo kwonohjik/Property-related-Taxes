@@ -218,6 +218,9 @@ test.describe("P3 A — 토지만 이월과세 + 건물 매매·신축", () => {
       landAcquisitionDate: "2024-06-15",
       landCarryover: { ...LAND_CARRYOVER, giftRegistryDate: "2024-06-15" },
       residencePeriodMonthsAsset: "36",
+      // 증여가 건물 취득보다 나중이고 지정 중이라 토지분 동일세대 질문이 열린다 — 동일세대(증여자 2000 취득일은 비조정이라 토지분 거주요건 없음).
+      // 별도세대면 이월과세를 적용해도 증여일부터의 거주 2년을 못 채워 ②2호가 아니라 ②3호(세액 비교)로 미적용된다(세액은 같다).
+      landGiftSameHousehold: "yes",
     });
     await seedWizard(page, aSeed([asset], { isOneHousehold: true, householdHousingCount: "1" }));
     const respP = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST");

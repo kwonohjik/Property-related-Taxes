@@ -185,8 +185,6 @@ export function calculateBundledTransfer(
   const mixedUseCtx = {
     rates,
     globals: {
-      regionCode: data.regionCode,
-      regionInDesignatedDistrict: data.regionInDesignatedDistrict,
       oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
       temporaryTwoHouse: engineInput.temporaryTwoHouse,
       rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04
