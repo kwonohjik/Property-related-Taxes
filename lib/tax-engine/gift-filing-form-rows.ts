@@ -23,8 +23,6 @@ export interface FilingFormRowsInput {
   bracketRateLabel: string;           // ⑥
   computedTax: number;                // ⑦
   generationSkipDetail: GenerationSkipSurchargeDetail | null;
-  /** 상증법 §45의5② 한도가 걸렸을 때만 — 한도 후 할증세액(`generationSkipDetail`은 한도 전, ⑦은 한도 후) */
-  cappedSurcharge?: number;
   priorGiftCreditDetail: PriorGiftCreditDetail | null;
   reportingCredit: number;            // ⑪ or ⑰
   finalTax: number;                   // ⑫ or ⑱
@@ -76,7 +74,6 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
     bracketRateLabel,
     computedTax,
     generationSkipDetail,
-    cappedSurcharge,
     priorGiftCreditDetail,
     reportingCredit,
     finalTax,
@@ -191,7 +188,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
       label: "할증과세",
       amount: d.surchargeBase,
       display: "amount",
-      formula: `${cappedSurcharge === undefined ? "⑦" : "한도 적용 전 산출세액"} × ${(d.nonParentLinealRatio * 100).toFixed(0)}% × ${(d.surchargeRate * 100).toFixed(0)}%`,
+      formula: `⑦ × ${(d.nonParentLinealRatio * 100).toFixed(0)}% × ${(d.surchargeRate * 100).toFixed(0)}%`,
       lawRef: GIFT.GENERATION_SKIP,
     });
     rows.push({
@@ -221,15 +218,15 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
     rows.push({
       number: "⑫",
       label: "추가 할증세액",
-      amount: cappedSurcharge ?? d.additionalSurcharge,
+      amount: d.additionalSurcharge,
       display: "amount",
-      formula: cappedSurcharge === undefined ? "⑧ − ⑪" : `⑧ − ⑪에서 ${GIFT.SPECIFIC_CORP_LIMIT} 한도 초과액을 뺀 금액`,
+      formula: "⑧ − ⑪",
       lawRef: GIFT.GENERATION_SKIP,
     });
     rows.push({
       number: "⑬",
       label: "산출세액합계",
-      amount: cappedSurcharge === undefined ? d.totalComputedTaxWithSurcharge : computedTax + cappedSurcharge,
+      amount: d.totalComputedTaxWithSurcharge,
       display: "amount",
       formula: "⑦ + ⑫",
     });

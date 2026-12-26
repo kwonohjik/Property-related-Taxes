@@ -28,19 +28,6 @@ export function ScLimitTable({ limitCalc }: { limitCalc: SpecificCorpLimitCalc |
                 {formatKRW(limitCalc.giftDeductionApplied)}
               </td>
             </tr>
-            {limitCalc.generationSkipSurcharge > 0 && (
-              <tr className="border-t border-violet-100">
-                <td className="py-1.5 pr-2 text-muted-foreground">
-                  세대생략 할증 (§57) — ㉮·㉠에 포함
-                </td>
-                <td
-                  className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap text-rose-700 dark:text-rose-300"
-                  data-testid="sc-limit-generation-skip"
-                >
-                  {formatKRW(limitCalc.generationSkipSurcharge)}
-                </td>
-              </tr>
-            )}
             <tr className="border-t border-violet-100">
               <td className="py-1.5 pr-2 text-muted-foreground">㉮ 일반 산출세액</td>
               <td
@@ -91,6 +78,19 @@ export function ScLimitTable({ limitCalc }: { limitCalc: SpecificCorpLimitCalc |
                 {formatKRW(limitCalc.finalTax)}
               </td>
             </tr>
+            {limitCalc.generationSkipSurcharge > 0 && (
+              <tr className="border-t border-violet-100">
+                <td className="py-1.5 pr-2 text-muted-foreground">
+                  세대생략 할증 (§57) — 적용 산출세액에 더함
+                </td>
+                <td
+                  className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap text-rose-700 dark:text-rose-300"
+                  data-testid="sc-limit-generation-skip"
+                >
+                  +{formatKRW(limitCalc.generationSkipSurcharge)}
+                </td>
+              </tr>
+            )}
             <tr className="border-t border-violet-100">
               <td className="py-1.5 pr-2 text-muted-foreground">
                 {/* 엔진 echo — 라벨에 3%를 박으면 거래일이 2019-01-01 이전일 때 stale해진다 */}

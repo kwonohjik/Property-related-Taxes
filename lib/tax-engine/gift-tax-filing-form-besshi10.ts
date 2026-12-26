@@ -201,7 +201,7 @@ export function buildBesshi10Rows(
   // §36 대납 gross-up 재차증여분(D). ㉓ 증여재산가산액은 순수 §47② 합산만 유지(대납 오귀속 방지, C-10),
   // ㉔ 증여세과세가액은 D 포함(aggregatedGiftValue)이므로 D>0이면 ㉔ 산식 라벨에 대납분을 명시해 자기정합 유지.
   const donorPaidTaxAddition = r.donorPaidTaxGrossUp?.donorPaidTax ?? 0;
-  // §45의5② 한도가 걸리면 할증도 한도 후 값이다(detail은 한도 전) — ㊱과 같은 기준이어야 ㊳ − ㊶ = ㊿이 맞는다
+  // §45의5② 한도가 걸리면 ㊱은 한도 후 산출세액이고 ㊲ 할증은 그 금액으로 계산한 값이다(별지 제10호의6 ㊱ → ㊳과 같은 순서)
   const surcharge = r.generationSkipSurcharge;
   const capped = r.appliedLaws.includes(GIFT.SPECIFIC_CORP_LIMIT);
   const computedTaxTotal = r.computedTax + surcharge;
@@ -255,9 +255,9 @@ export function buildBesshi10Rows(
     { number: "㉝", column: "left", label: "감정평가수수료",                  amount: r.appraisalFeeDeduction ?? 0,              display: "amount" },
     { number: "㉞", column: "left", label: "과세표준",                        amount: r.taxBase,                                 display: "amount", formula: "㉔−㉕−㉖−㉗−㉘−㉙−㉚−㉛−㉜−㉝", lawRef: "§55" },
     { number: "㉟", column: "left", label: "세율",                            amount: 0,                                         display: "rate",   formula: rateLabel, lawRef: "§56" },
-    { number: "㊱", column: "left", label: "산출세액",                        amount: r.computedTax,                             display: "amount", lawRef: "§56" },
+    { number: "㊱", column: "left", label: "산출세액",                        amount: r.computedTax,                             display: "amount", lawRef: "§56", ...(capped ? { note: `${GIFT.SPECIFIC_CORP_LIMIT} 한도 초과액을 뺀 금액` } : {}) },
     { number: "㊲", column: "left", label: "세대생략가산액",                  amount: surcharge,                                 display: "amount", lawRef: "§57" },
-    { number: "㊳", column: "left", label: "산출세액 계",                     amount: computedTaxTotal,                          display: "amount", formula: "㊱+㊲", ...(capped ? { note: `${GIFT.SPECIFIC_CORP_LIMIT} 한도 초과액을 뺀 금액` } : {}) },
+    { number: "㊳", column: "left", label: "산출세액 계",                     amount: computedTaxTotal,                          display: "amount", formula: "㊱+㊲" },
     { number: "㊴", column: "left", label: "이자상당액",                      amount: r.interestEquivalent ?? 0,                 display: "amount" },
 
     // ===== RIGHT 15행 (㊵~㊿ 11 + 납부방법 헤더 1 + (51)(52)(53) 3) =====

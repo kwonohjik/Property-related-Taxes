@@ -70,8 +70,6 @@ export function resolveGiftReportedFiling(p: {
   taxBase: number;
   matchedPriorGifts: readonly PriorGift[];
   surchargeDetail: GenerationSkipSurchargeDetail | null;
-  /** 특정법인 한도(§45의5②)로 자른 할증 — 한도가 걸렸을 때만 */
-  cappedSurcharge?: number;
 }): GiftReportedFiling | undefined {
   const reportedTaxBase = p.input.creditInput.reportedTaxBase;
   // 결정 과세표준이 0원(과세최저한 미만 포함)이면 산출세액도 공제도 0이다
@@ -82,14 +80,12 @@ export function resolveGiftReportedFiling(p: {
   const keptSurcharge = kept
     .filter((g) => g.giftTaxTimeBarred !== true)
     .reduce((s, g) => s + (g.additionalGenerationSkipSurcharge ?? 0), 0);
-  const priorCredit = p.surchargeDetail?.priorSurchargeCredit ?? 0;
   return {
     reportedTaxBase,
     taxBase: p.taxBase,
     ...(allKept ? {} : { priorTaxCredit: kept.length === 0 ? 0 : p.input.creditInput.reportedPriorTaxCredit }),
-    // 자른 할증은 앞 증여 할증을 이미 뺀 금액이라 되더한다 — 아래 계산이 앞 증여 할증을 한 번 뺀다
-    surchargeBase: p.cappedSurcharge !== undefined ? p.cappedSurcharge + priorCredit : (p.surchargeDetail?.surchargeBase ?? 0),
-    priorSurcharge: Math.min(priorCredit, keptSurcharge),
+    surchargeBase: p.surchargeDetail?.surchargeBase ?? 0,
+    priorSurcharge: Math.min(p.surchargeDetail?.priorSurchargeCredit ?? 0, keptSurcharge),
   };
 }
 

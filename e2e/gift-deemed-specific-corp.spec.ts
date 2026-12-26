@@ -382,7 +382,8 @@ test.describe("§45의5 특정법인과의 거래 (roster+auto — 사례2)", ()
 
     await expect(page.getByTestId("sc-limit-deduction")).toContainText("20,000,000", { timeout: 15000 });
     await expect(page.getByTestId("sc-limit-generation-skip")).toContainText("812,000,000");
-    await expect(page.getByTestId("sc-limit-computed-tax")).toContainText("2,842,000,000");
+    await expect(page.getByTestId("sc-limit-computed-tax")).toContainText("2,030,000,000");
+    await expect(page.getByTestId("sc-limit-self-pay-tax")).toContainText("2,756,740,000");
   });
 
   test("증여자 본인 chip은 1명만 켜진다 (§45의5① — 증여자 2인은 별개 거래)", async ({ page }) => {
