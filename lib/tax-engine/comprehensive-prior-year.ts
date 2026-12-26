@@ -252,10 +252,7 @@ export function calcPreviousYearEquivalent(
           priorSum - priorS84,
           priorSum * 100,
         )
-      : py === 2020
-        ? // 70% 한도는 실수 곱이 1원을 잃는다 (329,940 × 0.7 → 230,957.99…)
-          Math.floor((afterPropertyCredit * Math.round(oneHouseDeductionRate * 100)) / 100)
-        : Math.floor(afterPropertyCredit * oneHouseDeductionRate); // §8④ 없음 = 전체(기존)
+      : applyRate(afterPropertyCredit, oneHouseDeductionRate); // §8④ 없음 = 전체. 실수 곱은 70%에서 1원을 잃는다
   // ⑫ 종합부동산세 상당액 = ⑥ − ⑩ − ⑪
   const comprehensiveTaxEquiv = Math.max(afterPropertyCredit - oneHouseDeductionAmount, 0);
 
