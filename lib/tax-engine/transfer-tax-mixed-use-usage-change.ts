@@ -83,6 +83,16 @@ export function changedPartMeetsOneHouse(
 
 const fmt = (d: Date) => `${d.getUTCFullYear()}.${d.getUTCMonth() + 1}.${d.getUTCDate()}.`;
 
+const CHANGED_PART_TABLE1 = "장기보유특별공제는 취득일부터 표1을 적용했습니다";
+
+/**
+ * D2-S1 후속 — 바꾼 부분 고지(`carved`)는 중과 판정 전에 만든다. 바꾼 부분이 다주택 중과로 장특 배제(결정 14)면 그 구절을 고친다 —
+ * 장특 0인데 「표1을 적용했습니다」가 남아 결정 14 고지(「표1 대신 배제」)와 어긋났다. `notices`를 그 자리에서 바꾼다.
+ */
+export function rewriteChangedPartLthdExcluded(notices: string[]): void {
+  notices.forEach((n, i) => (notices[i] = n.replace(CHANGED_PART_TABLE1, "장기보유특별공제는 다주택 중과로 배제했습니다")));
+}
+
 /** 결과 고지 — 보유 기산일과 기간(전부 상가), 바꾼 부분을 과세했으면 그 면적 비율과 근거. */
 export function mixedUsageChangeNotices(p: {
   change: MixedUsageChange;
@@ -113,7 +123,7 @@ export function mixedUsageChangeNotices(p: {
       `취득 때 상가였다가 주택으로 바꾼 부분(${change.changedArea}㎡ / 양도 때 주택 ${p.residentialFloorArea}㎡)은 바꾼 날부터 ${h.years}년 ${h.months}개월이라 ` +
         "1세대1주택 비과세 요건(「소득세법 시행령」 제154조 제1항 · 제5항 단서)을 채우지 못해 그 부분과 남은 상가를 과세했습니다(부동산거래관리과-1405) — " +
         "건물 전부를 주택으로 보지 않았습니다(같은 영 제154조 제3항). 바꾼 부분의 양도차익은 주택 양도차익을 양도 때 주택 연면적 중 바꾼 면적의 비율로 나눴고, " +
-        "장기보유특별공제는 취득일부터 표1을 적용했습니다 — 면적 비율로 나눈 산식은 정면 해석이 없어 확인 필요",
+        `${CHANGED_PART_TABLE1} — 면적 비율로 나눈 산식은 정면 해석이 없어 확인 필요`,
     ];
   }
   if (change.shape === "housing_dominant" && p.changedPartUnmet && p.isOneHouseExempt) {

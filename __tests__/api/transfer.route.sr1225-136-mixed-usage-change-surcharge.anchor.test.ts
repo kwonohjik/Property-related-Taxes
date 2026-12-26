@@ -45,6 +45,9 @@ const split6040 = (f: ReturnType<typeof mkForm>) =>
   }) as ReturnType<typeof mkForm>;
 
 const NOTICE = "「같은 항의 요건을 모두 충족하는 주택」을 다주택 중과에서 빼는 규정";
+/** 바꾼 부분 고지(비과세에서 뗐다)의 장특 구절 — 중과로 배제면 배제, 아니면 표1 */
+const LTHD_EXCLUDED = "장기보유특별공제는 다주택 중과로 배제했습니다";
+const LTHD_TABLE1 = "장기보유특별공제는 취득일부터 표1을 적용했습니다";
 const SMALL = { mixedTransferHousingPrice: "50000000", mixedTransferCommercialBuildingPrice: "10000000", mixedTransferLandPricePerSqm: "100000" };
 
 describe("SR1225-136 결정 14 — 바꾼 부분은 15호에서 빼지 않는다", () => {
@@ -63,9 +66,11 @@ describe("SR1225-136 결정 14 — 바꾼 부분은 15호에서 빼지 않는다
       "housing:104-1-1", "housing_usage_change:104-7-1", "commercial_land:104-1-1", "commercial_building:104-1-1",
     ]);
     expect(count(single.warnings, NOTICE)).toBe(1);
+    expect([count(single.warnings, LTHD_EXCLUDED), count(single.warnings, LTHD_TABLE1)]).toEqual([1, 0]);
     const bundled = await run(withLand(form));
     expect(bundled.tax).toBe(tax);
     expect(count(bundled.warnings, NOTICE)).toBe(1);
+    expect([count(bundled.warnings, LTHD_EXCLUDED), count(bundled.warnings, LTHD_TABLE1)]).toEqual([1, 0]);
     expect((await run(split6040(form))).tax).toBe(shareTax);
   });
 
@@ -115,6 +120,54 @@ describe("SR1225-136 결정 14 — 바꾼 부분은 15호에서 빼지 않는다
   });
 
   /**
+   * D2-S1 — §155⑦ 농어촌주택 세대: 15호는 「제155조 … 에 따라」 의제라 ⑦도 받는다. 종전 겸용 단건은 중과 ① 요소에 ⑦을 넘기지 않아(`ruralHouse: undefined`)
+   * 당초 주택분 12억 초과분에도 중과를 걸었고 결정 14 고지가 없었다(20억 단건 268,630,995 ↔ 함께 양도 257,034,547 · 용도변경 없는 20억 92,685,172 ↔ 87,694,918).
+   */
+  it.each<[string, boolean, number, number, number]>([
+    ["1100000000", true, 118_607_175, 118_607_176, 1],
+    ["2000000000", true, 257_034_547, 257_034_548, 1],
+    ["2000000000", false, 87_694_918, 87_694_918, 0],
+  ])("D2-S1 §155⑦ 이농주택 %s · 용도변경 %s — 당초 주택분은 15호 배제(단건 = 함께 양도 = 지분)", async (price, change, tax, shareTax, notices) => {
+    const asset = change ? C2H("2026-01-10", { actualSalePrice: price }) : MIX({ useEstimatedAcquisition: true, fixedAcquisitionPrice: "", actualSalePrice: price });
+    const form = mkForm({ assets: [asset], houses: [RURAL] });
+    const single = await run(form);
+    expect(single.tax).toBe(tax);
+    expect(single.result.multiHouseSurcharge.exclusionReasons.map((r: J) => r.type)).toEqual(["rural_house"]);
+    expect(single.result.total.partRateClauses.find((p: J) => p.kind === "housing").rateClause).toBe("104-1-1");
+    expect(count(single.warnings, NOTICE)).toBe(notices);
+    if (notices > 0) expect(single.warnings.find((w) => w.includes(NOTICE))).toContain("§155⑦");
+    // 바꾼 부분 고지의 장특 구절도 배제로 적는다(종전 「취득일부터 표1을 적용했습니다」 — 장특 0과 어긋남)
+    expect(count(single.warnings, LTHD_EXCLUDED)).toBe(change ? 1 : 0);
+    expect(count(single.warnings, LTHD_TABLE1)).toBe(0);
+    const bundled = await run(withLand(form));
+    expect(bundled.tax).toBe(tax);
+    expect(count(bundled.warnings, NOTICE)).toBe(notices);
+    expect(count(bundled.warnings, LTHD_EXCLUDED)).toBe(change ? 1 : 0);
+    expect(count(bundled.warnings, LTHD_TABLE1)).toBe(0);
+    expect((await run(landFirst(form))).tax).toBe(tax);
+    expect((await run(split6040(form))).tax).toBe(shareTax);
+  });
+
+  /**
+   * D2-S2 — D2-R1 정정은 용도변경이 없는 겸용 묶음도 바꾼다: 묶음 서브엔진이 §155② · §155⑥⑦⑧로 주택분 비과세를 보아 §154③ 본문(상가 카드의 주택 취급)이
+   * 단건과 같아졌다. 종전(65b881ae0의 `mixed-use-companion-items.ts`) 함께 양도 · 토지 주 자산 29,896,613(§155②), 지분 29,896,614 — 단건은 0.
+   */
+  it.each<[string, J[]]>([
+    ["§155② 상속주택", [inh("2020-05-01")]],
+    ["§155⑥1호 국가유산주택", [HERITAGE]],
+    ["§155⑦ 이농주택", [RURAL]],
+    ["§155⑧ 수도권 밖 부득이 주택", [UNAVOIDABLE]],
+  ])("D2-S2 용도변경 없는 11억 겸용 × %s — 단건 = 함께 양도 = 토지 주 자산 = 지분 = 0", async (_l, houses) => {
+    const form = mkForm({ assets: [MIX({ useEstimatedAcquisition: true, fixedAcquisitionPrice: "", actualSalePrice: "1100000000" })], houses });
+    const single = await run(form);
+    expect(single.tax).toBe(0);
+    expect(single.result.housingPart.isExempt).toBe(true);
+    expect((await run(withLand(form))).tax).toBe(0);
+    expect((await run(landFirst(form))).tax).toBe(0);
+    expect((await run(split6040(form))).tax).toBe(0);
+  });
+
+  /**
    * D2-R5 — 바꾼 부분이 다주택 중과로 장특 배제여도, 고른 조특법 §97의3 특례가 그 부분에 붙지 않았다는 결정 15 고지를 낸다(문구는 «배제»).
    * 종전: 장특 배제 중과면 고지 0건. 당초 주택분 특례 공제(20억 21,770,878)는 그대로다.
    */
@@ -155,6 +208,7 @@ describe("SR1225-136 결정 14 — 바꾼 부분은 15호에서 빼지 않는다
     expect(single.tax).toBe(tax);
     expect(single.result.usageChangeSurcharge?.applied).toBe(false);
     expect(single.result.housingPart.usageChangePart).toMatchObject({ landRate: 0.3, buildingRate: 0.3 });
+    expect([count(single.warnings, LTHD_EXCLUDED), count(single.warnings, LTHD_TABLE1)]).toEqual([0, 1]);
     const bundled = await run(withLand(form));
     expect(bundled.tax).toBe(tax);
     expect(bundled.cards.filter((c: J) => c.propertyId.includes("-chg#"))).toHaveLength(2);

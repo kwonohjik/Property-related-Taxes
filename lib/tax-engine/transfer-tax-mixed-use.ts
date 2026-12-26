@@ -24,6 +24,7 @@ import { assembleMixedHousingPart } from "./transfer-tax-mixed-use-housing-assem
 import { resolveMixedUseRentalResidence } from "./transfer-tax-mixed-use-rental-residence";
 import { judgeMixedUseMultiHouseSurcharge, type MixedSurchargeJudgeArgs } from "./transfer-tax-mixed-use-surcharge-judge";
 import { judgeMixedUsageChangeSurcharge, mixedUsageChangeSurchargeNotice } from "./transfer-tax-mixed-use-usage-change-surcharge";
+import { rewriteChangedPartLthdExcluded } from "./transfer-tax-mixed-use-usage-change";
 import { mixedSurchargeFallbackFacts } from "./transfer-tax-mixed-use-surcharge-judge";
 import { crisisOriginNotice } from "./multi-house-surcharge-crisis-origin";
 import {
@@ -319,6 +320,7 @@ function calcMixedUseCore(
   const surchargeLthdExcluded = surchargeApplication.isSurchargeApplied;
   // SR1225-136(사용자 결정 14) — 비과세에서 뗀 바꾼 부분은 15호 등의 「같은 항의 요건을 모두 충족하는 주택」이 아니다 → §154① 요건 미충족으로 다시 판정
   const usageChangeSurcharge = usageChangeCarve ? judgeMixedUsageChangeSurcharge(surchargeJudgeArgs, surchargeSpecialRules) : undefined;
+  if (usageChangeSurcharge?.echo.lthdExcluded) for (const list of [warnings, usageChangeNotices]) rewriteChangedPartLthdExcluded(list); // D2-S1 후속
 
   if (surchargeFromFallback) {
     warnings.push(
