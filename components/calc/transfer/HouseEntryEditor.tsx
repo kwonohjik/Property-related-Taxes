@@ -469,6 +469,7 @@ function LongTermRentalSection({
             onUpdate={onUpdate}
             aptDeadlineExtensionEnabled={aptDeadlineExtensionEnabled}
             urbanLifeHousingQuestionEnabled
+            rosterTaxIncentiveSent={aptDeadlineExtensionEnabled === true /* 호출부가 3호 칸 노출 여부(taxIncentiveRentalEnabled)를 넘긴다 */}
           />
         </div>
       </ToggleCard>

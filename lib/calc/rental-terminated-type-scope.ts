@@ -39,5 +39,20 @@ export function rentalTerminatedTypeInScope(d: TerminatedTypeScopeFacts | undefi
   return true;
 }
 
+/**
+ * V-C1-03 — 보유 주택 명부 행(⑤ · ⑧ · ④)의 범위. 사목 행은 2호 칸이 「도시형 생활주택인 아파트」를 묻지 않아
+ * (`rentalDeclarationUrbanLifeQuestionInScope`) ④가 그 값을 싣지 않는다 — 3호 칸이 열린 화면(계산기 · 중과 판정 메뉴)에서
+ * 3호를 선언했을 때만 같은 행 칸의 답이 실린다(`taxIncentiveRentalPayload`). 화면에 없는 옛 값으로 범위를 정하면 ⑧만 막고
+ * ⑫(본문 값으로 위 술어를 부른다)는 통과한다. 양도 주택은 호출부가 3호 칸과 합친 보기를 넘기므로 위 술어를 그대로 쓴다.
+ */
+export function rosterRentalTerminatedTypeInScope(
+  h: (TerminatedTypeScopeFacts & { isTaxIncentiveRental?: boolean }) | undefined,
+  taxIncentiveSent: boolean,
+): boolean {
+  if (!h) return false;
+  const urbanSent = h.rentalType !== "G" || (taxIncentiveSent && h.isTaxIncentiveRental === true);
+  return rentalTerminatedTypeInScope(urbanSent ? h : { ...h, isUrbanLifeHousingApartment: undefined });
+}
+
 export const TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE =
   `말소 전 민간임대주택 등록 유형(단기민간임대 · 장기일반민간임대)을 고르세요 — 자동말소 · 사목 특례는 종전 단기민간임대주택 또는 장기일반민간임대주택 중 아파트 매입임대만 받습니다(${RENTAL_2HO_C1.ADDENDA_17482_ART5}).`;

@@ -23,6 +23,7 @@ import { rentalDeclarationAptDeadlineInScope } from "@/lib/calc/apt-deadline-ext
 import { rentalDeclarationUrbanLifeQuestionInScope } from "@/lib/calc/apt-deadline-extension-scope";
 import { isGiftRentalCardRowId } from "@/lib/calc/rental-card-row-id";
 import { rentalTerminatedTypeInScope } from "@/lib/calc/rental-terminated-type-scope";
+import { rosterRentalTerminatedTypeInScope } from "@/lib/calc/rental-terminated-type-scope";
 import { AptDeadlineExtensionFields } from "@/components/calc/transfer/AptDeadlineExtensionFields";
 
 interface Props {
@@ -46,6 +47,11 @@ interface Props {
   urbanLifeHousingQuestionEnabled?: boolean;
   /** 질문 대신 보일 안내 — 같은 사실을 다른 칸이 묻고 있을 때(양도 주택 3호). 질문과 같은 범위에서만 보인다. */
   urbanLifeSharedHint?: string;
+  /**
+   * 명부 행이면 그 화면에서 3호 칸이 본문에 실리는지 — 말소 전 등록 유형 질문 범위를 ④ · ⑧과 같은 도시형 사실로 본다
+   * (V-C1-03 `rosterRentalTerminatedTypeInScope`). 양도 주택(3호 칸과 합친 보기)은 넘기지 않는다.
+   */
+  rosterTaxIncentiveSent?: boolean;
 }
 
 /**
@@ -112,6 +118,7 @@ export function HouseEntryRentalTypeSection({
   aptDeadlineExtensionEnabled = false,
   urbanLifeHousingQuestionEnabled = false,
   urbanLifeSharedHint,
+  rosterTaxIncentiveSent,
 }: Props) {
   const rentalType = house.rentalType;
   let fields: Array<keyof RentalDeclaration> = rentalType ? [...TYPE_FIELDS[rentalType]] : [];
@@ -287,7 +294,9 @@ export function HouseEntryRentalTypeSection({
       )}
 
       {/* SR1225-18 — 단서 · 사목은 법률 제17482호 부칙 제5조① 적용 주택(종전 단기 · 장기일반 중 아파트 매입)만 — 목 · 아파트 여부로 정할 수 없는 행만 묻는다(④ · ⑧ · ⑫ 같은 술어) */}
-      {rentalTerminatedTypeInScope(house) && (
+      {(rosterTaxIncentiveSent === undefined
+        ? rentalTerminatedTypeInScope(house)
+        : rosterRentalTerminatedTypeInScope(house, rosterTaxIncentiveSent)) && (
         <div className="space-y-1" data-testid={`rental-terminated-type-${idPrefix}`}>
           <label className="block text-caption text-muted-foreground font-medium">말소 전 민간임대주택 등록 유형</label>
           <RadioCardGroup

@@ -96,6 +96,24 @@ describe("SR1225-18 단서 · 사목의 대상(법률 제17482호 부칙 제5조
   it.each([["short_term", EX], ["long_term_general", M3]])("C1-18f 말소 전 유형 %s", async (t, want) => {
     expect(tax(await go(two((id) => rental(id, "A", "2016-06-01", { ...U, terminatedRegistrationType: t }))))).toBe(want);
   });
+  // V-C1-03 — 명부 사목 행은 2호 칸이 도시형을 묻지 않아 ④가 그 값을 싣지 않는다. ⑧ · ⑤도 ④가 싣는 값으로 범위를 본다(⑧ = ⑫).
+  const SA: J = { rentalCancellationDate: "2026-06-01", hasHalfDutyPeriodMet: true, isApartment: true, isUrbanLifeHousingApartment: true };
+  const RA: J = { acquisitionOfficialPrice: "200000000", rentalLandArea: "100", rentalTotalFloorArea: "80", firstSaleContractDate: "2009-01-10" };
+  it.each([["가", {}], ["라", RA]])("C1-18g 명부 사목(%s) 아파트 · 화면에 없는 도시형 값 · 말소 전 유형 미답 → ⑧ 0건 · 200 · 2주택 중과", async (b, over) => {
+    const o = await run(form(TD, [rental("h1", "G", "2016-06-01", { ...SA, ...over, saMokBaseArticle: b })]));
+    expect(o.issues).toEqual([]);
+    expect(o.status).toBe(200);
+    expect(o.body.houses.find((h: J) => h.rentalType === "G").isUrbanLifeHousingApartment).toBeUndefined();
+    expect(tax(o)).toBe(M2);
+  });
+  it("C1-18g 짝: 명부 사목(가) 3호 선언 — 3호 칸이 도시형을 싣는다 → ⑧ 1건 · 400(같은 칸)", async () => {
+    const o = await run(form(TD, [rental("h1", "G", "2016-06-01", {
+      ...SA, saMokBaseArticle: "가", isTaxIncentiveRental: true, isTaxIncentiveRentalPurchase: true, taxIncentiveRentalRegistrationType: "long_term_general",
+    })]));
+    expect(o.issues.map((i: J) => i.message)).toEqual([expect.stringMatching(/^보유 주택 1: 말소 전 민간임대주택 등록 유형/)]);
+    expect(o.status).toBe(400);
+    expect(Object.keys(o.error?.fieldErrors ?? {})).toEqual(["houses.1.terminatedRegistrationType"]);
+  });
 });
 
 describe("SR1225-19 · SR1225-20 · SR1225-65 · SR1225-141 말소 고지", () => {

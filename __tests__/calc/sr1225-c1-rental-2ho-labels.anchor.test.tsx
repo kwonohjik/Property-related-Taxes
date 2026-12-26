@@ -1,5 +1,5 @@
 /**
- * 묶음 C1 — 술어 경계(SR1225-18 C1-18e)와 문구(SR1225-15 · 19 · 21 · 64 · 67 · 70) anchor.
+ * 묶음 C1 — 술어 경계(SR1225-18 C1-18e · C1-18g · C1-18h)와 문구(SR1225-15 · 19 · 21 · 64 · 67 · 70) anchor.
  *
  * - C1-18e 장기일반으로 등록한 도시형 생활주택인 아파트는 민간임대주택에 관한 특별법 §6⑤(2021.3.16. 시행) · §6①11호(2021.5.17. 시행)
  *   도시형 괄호 뒤 말소가 단서 · 사목의 말소가 아니다 — 앞날은 대상, 그날부터는 아니다.
@@ -13,6 +13,7 @@ import { buildFailMessage } from "@/lib/tax-engine/transfer-tax/rental-housing-e
 import type { HouseInfo } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import type { RentalUnitInput } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/types";
 import { HouseEntryRentalTypeSection } from "@/components/calc/transfer/HouseEntryRentalTypeSection";
+import { rentalTerminatedTypeInScope } from "@/lib/calc/rental-terminated-type-scope";
 
 const ts = (d: string) => Date.parse(`${d}T00:00:00Z`);
 const urbanLongTermApt = {
@@ -37,6 +38,46 @@ describe("C1-18e 도시형 장기일반 아파트의 말소일 경계 (SR1225-18
   it("짝: 단기로 등록한 도시형 아파트는 날짜와 무관하게 대상", () => {
     const short = { ...urbanLongTermApt, terminatedRegistrationType: "short_term" } as HouseInfo;
     expect(provisoAddenda5Target(short, ts("2024-06-01"), "auto")).toBe(true);
+  });
+});
+
+describe("C1-18h 부칙 제5조① 「이 법 시행 당시」 — 2020.8.18. 이후 등록분은 대상이 아니다 (SR1225-18 · V-C1-04)", () => {
+  // 가목 비아파트 · 말소 전 유형 단기 · 자동말소 — 등록일만 다르다
+  const shortNonApt = (registered: string) =>
+    ({
+      id: "h1", isLongTermRental: true, rentalType: "A", isApartment: false, terminatedRegistrationType: "short_term",
+      rentalRegistrationDate: new Date(registered), rentalRegisteredDate: new Date(registered),
+    }) as unknown as HouseInfo;
+  it("엔진: 등록 2020-08-18 → 대상 아님 / 2020-08-17 → 대상", () => {
+    expect(provisoAddenda5Target(shortNonApt("2020-08-18"), ts("2024-06-01"), "auto")).toBe(false);
+    expect(provisoAddenda5Target(shortNonApt("2020-08-17"), ts("2024-06-01"), "auto")).toBe(true);
+  });
+  it("⑤ · ⑧ · ④ · ⑫ 범위: 등록 2020-08-18 → 묻지 않는다 / 2020-08-17 → 묻는다", () => {
+    const facts = (registered: string) => ({
+      isLongTermRental: true, rentalType: "A", isApartment: false, rentalCancellationReason: "auto", rentalCancelledDate: "2024-06-01",
+      rentalRegistrationDate: registered, rentalRegisteredDate: registered,
+    });
+    expect(rentalTerminatedTypeInScope(facts("2020-08-18"))).toBe(false);
+    expect(rentalTerminatedTypeInScope(facts("2020-08-17"))).toBe(true);
+  });
+});
+
+describe("C1-18g ⑤ 명부 사목 행 — 화면에 없는 도시형 값으로 말소 전 유형을 묻지 않는다 (V-C1-03)", () => {
+  afterEach(cleanup);
+  const row = (over: Record<string, unknown>) =>
+    ({
+      id: "h1", isLongTermRental: true, rentalType: "G", saMokBaseArticle: "가", isApartment: true, isUrbanLifeHousingApartment: true,
+      rentalRegistrationDate: "2016-06-01", rentalRegisteredDate: "2016-06-01", ...over,
+    }) as never;
+  it("3호 미선언 → 라디오 없음 / 3호 선언(계산기) → 라디오", () => {
+    render(<HouseEntryRentalTypeSection house={row({})} idPrefix="a" onUpdate={() => {}} rosterTaxIncentiveSent />);
+    expect(screen.queryByTestId("rental-terminated-type-a")).toBeNull();
+    render(<HouseEntryRentalTypeSection house={row({ isTaxIncentiveRental: true })} idPrefix="b" onUpdate={() => {}} rosterTaxIncentiveSent />);
+    expect(screen.getByTestId("rental-terminated-type-b")).toBeTruthy();
+  });
+  it("1주택 판정 메뉴(3호 칸을 싣지 않는다) → 3호 선언이어도 라디오 없음", () => {
+    render(<HouseEntryRentalTypeSection house={row({ isTaxIncentiveRental: true })} idPrefix="c" onUpdate={() => {}} rosterTaxIncentiveSent={false} />);
+    expect(screen.queryByTestId("rental-terminated-type-c")).toBeNull();
   });
 });
 

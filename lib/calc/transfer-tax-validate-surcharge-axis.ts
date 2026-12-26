@@ -62,7 +62,7 @@ export function houseRowSurchargeAxisIssue(
   }
   // 장기임대 9유형: 유형별 필수 입력값(가액·면적·날짜) — 미입력 시 엔진 오판정
   // (특히 면적 미입력 → 엔진 0 간주 → 298㎡ 이하 통과 → 과대 적용). 판정 메뉴 ⑧과 **같은 leaf**(S09-1).
-  const rentalTypeIssue = houseRentalTypeIssue(h);
+  const rentalTypeIssue = houseRentalTypeIssue(h, { taxIncentiveSent: true }); // 계산기 · 중과 판정 메뉴 — 3호 칸이 실린다
   if (rentalTypeIssue) return `${label}: ${rentalTypeIssue.message}`;
   // §167의3①3호 감면대상장기임대주택 — 「5년 이상 임대」 판정 칸. 미입력이면 엔진이 0년으로 읽어 조용히 불적용.
   if (taxIncentiveRentalPeriodMissing(h))
