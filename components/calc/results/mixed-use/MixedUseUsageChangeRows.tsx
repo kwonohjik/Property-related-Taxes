@@ -1,0 +1,68 @@
+/**
+ * ⑦ SR1225-136 — 일부가 이미 주택이던 겸용주택에서 상가를 주택으로 바꾼 부분을 비과세에서 떼어 과세한 산식 행(부동산거래관리과-1405).
+ * 엔진 echo(`housingPart.usageChangePart`)를 그대로 읽는다(재도출 금지) — 증축 증가분 행(`MixedUseExtensionLandRows.tsx`)과 같은 방식.
+ * 바꾼 부분은 안분 없이 전액, 나머지(당초 주택분 등)는 그 밖의 과세대상 양도차익이다(엔진 `buildHousingPart`와 같은 순서).
+ */
+import type { MixedUseHousingPart } from "@/lib/tax-engine/types/transfer-mixed-use.types";
+import { fmt, fmtPlain, Row, Frac, FLine } from "@/components/calc/results/mixed-use/MixedUseResultCardParts";
+
+type Chg = NonNullable<MixedUseHousingPart["usageChangePart"]>;
+
+function UsageChangeShareFormula({ h, u }: { h: MixedUseHousingPart; u: Chg }) {
+  // 엔진은 부수토지(비사업용 이전분 · 증축 증가분을 뺀 몫)와 건물을 각각 면적 비율로 나눈다
+  const landBase = h.landTransferGain - h.nonBusinessTransferredGain - (h.extensionLandPart?.gain ?? 0);
+  return (
+    <>
+      상가에서 주택으로 바꾼 부분 {fmtPlain(u.landGain + u.buildingGain)} = (부수토지 양도차익 {fmtPlain(landBase)} + 건물 양도차익{" "}
+      {fmtPlain(h.buildingTransferGain)}) ×{" "}
+      <Frac top={`바꾼 면적 ${u.changedArea.toFixed(2)}㎡`} bottom={`양도 때 주택 연면적 ${u.residentialFloorArea.toFixed(2)}㎡`} /> (부수토지분{" "}
+      {fmtPlain(u.landGain)} · 건물분 {fmtPlain(u.buildingGain)})
+    </>
+  );
+}
+
+const CARVE_BASIS = "바꾼 날부터 보유요건(소득세법 시행령 §154① · ⑤ 단서)에 못 미쳐 비과세에서 제외(부동산거래관리과-1405)";
+
+/** 12억 이하(당초 주택분 비과세) — 바꾼 부분만 과세. */
+export function MixedUseUsageChangeExemptRow({ h }: { h: MixedUseHousingPart }) {
+  const u = h.usageChangePart;
+  if (!u) return null;
+  const rest = h.proratedTaxableGain - u.landGain - u.buildingGain;
+  return (
+    <Row
+      label="12억 이하 → 당초 주택분 비과세 · 상가에서 바꾼 부분 과세"
+      value={fmt(h.proratedTaxableGain)}
+      formula={
+        <FLine>
+          <UsageChangeShareFormula h={h} u={u} /> — {CARVE_BASIS}
+          {rest !== 0 ? ` + 그 밖의 주택분 과세대상 ${fmtPlain(rest)}` : ""}
+        </FLine>
+      }
+    />
+  );
+}
+
+/** 12억 초과 — 바꾼 부분은 안분 없이 전액, 12억 초과 안분은 당초 주택분에만(판정 가액은 양도 때 주택 부분 전체 — 추가 결정 5). */
+export function MixedUseUsageChangeProratedFormula({ h, base, baseLabel }: { h: MixedUseHousingPart; base: number; baseLabel: string }) {
+  const u = h.usageChangePart;
+  if (!u) return null;
+  const changed = u.landGain + u.buildingGain;
+  const ext = h.extensionLandPart?.gain ?? 0;
+  const original = h.proratedTaxableGain - changed - ext;
+  // 나중 취득 토지 · 재산세제과-915 회신 방식이 함께 걸리면 당초 주택분 산식이 달라 값만 적는다
+  const plain = !h.laterLandExemptExcluded && !h.highValueExcessRuling;
+  return (
+    <FLine>
+      <UsageChangeShareFormula h={h} u={u} /> 전액({CARVE_BASIS})
+      {ext !== 0 ? ` + 증축으로 늘어난 주택부수토지분 ${fmtPlain(ext)} 전액` : ""} + 당초 주택분 12억 초과 안분{" "}
+      {plain ? (
+        <>
+          (주택 양도차익 {fmtPlain(h.transferGain - h.nonBusinessTransferredGain - ext)} - 바꾼 부분 {fmtPlain(changed)}) ×{" "}
+          <Frac top={`${baseLabel} ${fmtPlain(base)} - 12억`} bottom={`${baseLabel} ${fmtPlain(base)}`} /> = {fmtPlain(original)}
+        </>
+      ) : (
+        fmtPlain(original)
+      )}
+    </FLine>
+  );
+}

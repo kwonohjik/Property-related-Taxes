@@ -7,6 +7,8 @@ import { MIXED_USE } from "@/lib/tax-engine/legal-codes/transfer-mixed-use";
 import { MixedUseExtensionExemptRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { MixedUseExtensionProratedFormula } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { MixedUseExtensionBelowThresholdFormula } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
+import { MixedUseUsageChangeExemptRow } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
+import { MixedUseUsageChangeProratedFormula } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
 import { fmt, fmtPlain, Row, Frac, FLine } from "@/components/calc/results/mixed-use/MixedUseResultCardParts";
 
 export function MixedUseHighValueRows({
@@ -28,6 +30,8 @@ export function MixedUseHighValueRows({
       */}
       {!bgHousingOn ? (
         <Row label="고가주택 판정: 해당 없음 (주택분 양도 없음)" value="-" />
+      ) : h.isExempt && h.usageChangePart ? (
+        <MixedUseUsageChangeExemptRow h={h} />
       ) : h.isExempt && h.laterLandExemptExcluded ? (
         // #2141 — 나중에 취득한 부수토지가 보유요건(영 §154①) 미만이면 토지분은 비과세 대상이 아니다. 건물분만 비과세.
         <Row
@@ -73,7 +77,9 @@ export function MixedUseHighValueRows({
                 label="12억 초과 안분 후 과세대상 양도차익"
                 value={fmt(h.proratedTaxableGain)}
                 formula={
-                  base <= 1_200_000_000 && h.laterLandExemptExcluded ? (
+                  h.usageChangePart ? (
+                    <MixedUseUsageChangeProratedFormula h={h} base={base} baseLabel={baseLabel} />
+                  ) : base <= 1_200_000_000 && h.laterLandExemptExcluded ? (
                     // R-c02-03 후속 — L-10(건물 전체로 고가 · 주택분 ≤ 12억)이어도 나중 토지분은 전액 과세(엔진 landProratio = 1), 건물분은 0.
                     `부수토지 양도차익 ${fmtPlain(h.landTransferGain - h.nonBusinessTransferredGain)} 전액${
                       h.nonBusinessTransferredGain > 0 ? ` (비사업용 이전분 ${fmtPlain(h.nonBusinessTransferredGain)} 제외)` : ""
