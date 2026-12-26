@@ -21,7 +21,7 @@ import type { GiftTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types
 
 afterEach(cleanup);
 
-function open(mode: "gift" | "inheritance", item: object = ITEM) {
+function open(mode: "gift" | "inheritance", item: object = ITEM, hasCorporateHeir = true) {
   const input = {
     giftDate: "2026-03-02", donor: "father", donorRelation: "lineal_ascendant_adult", giftItems: [item], priorGiftsWithin10Years: [],
     isGenerationSkip: false, isMinorDonee: false, deductionInput: { donorRelation: "lineal_ascendant_adult" }, creditInput: { isFiledOnTime: true },
@@ -33,7 +33,7 @@ function open(mode: "gift" | "inheritance", item: object = ITEM) {
   }];
   render(
     <PriorGiftHistoryModal open onOpenChange={vi.fn()} currentGiftDate="2026-12-01" currentDonor="father" currentClientId={null}
-      excludeCalculationIds={[]} onSelect={vi.fn()} onManualAdd={vi.fn()} mode={mode} enableCorporateOption={mode === "inheritance"} />,
+      excludeCalculationIds={[]} onSelect={vi.fn()} onManualAdd={vi.fn()} mode={mode} enableCorporateOption={mode === "inheritance" && hasCorporateHeir} />,
   );
   return screen.findByTestId("prior-gift-candidate-h1");
 }
@@ -43,8 +43,14 @@ describe("특정법인 증여의제 이력 카드", () => {
     const card = await open("inheritance");
     expect(screen.getByTestId("prior-gift-candidate-round-tax").textContent).toContain("399,600,000");
     expect(screen.getByTestId("prior-gift-candidate-before-corp-limit").textContent).toMatch(/증여세액공제\(§28\).*확인 필요/);
-    expect(screen.getByTestId("prior-gift-candidate-corp-remainder").textContent).toMatch(/재산세제과-490.*영리법인 사전증여를 추가하세요/);
+    expect(screen.getByTestId("prior-gift-candidate-corp-remainder").textContent).toMatch(/재산세제과-490.*1단계에서 그 법인을 추가한 뒤 「직접 입력하기」.*「영리법인」 버튼은/);
     expect(card.textContent).not.toContain("기납부세액공제에 쓰는");
+  });
+
+  it("「영리법인」 버튼이 없는 화면에서는 그 버튼을 말하지 않는다", async () => {
+    await open("inheritance", ITEM, false);
+    expect(screen.queryByText(/🏢 영리법인/)).toBeNull();
+    expect(screen.getByTestId("prior-gift-candidate-corp-remainder").textContent).not.toContain("「영리법인」 버튼");
   });
 
   it("증여 모드 — 기납부세액공제 안내만 보이고 상속세 안내는 없다", async () => {

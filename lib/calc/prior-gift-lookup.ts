@@ -45,7 +45,7 @@ import { isValidDonor } from "@/lib/calc/prior-gift-lookup-record";
 import { readSpecialHistory } from "@/lib/calc/prior-gift-lookup-record";
 import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
 import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
-import { computedTaxBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-record";
+import { resultBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
@@ -378,10 +378,11 @@ export function filterPriorGiftCandidates(
       continue;
     }
 
-    const computedTax = computedTaxBeforeSpecificCorpLimit(result);
+    const beforeLimit = resultBeforeSpecificCorpLimit(result);
+    const computedTax = beforeLimit.computedTax as number;
     const roundTax = resolveRoundComputedTax(
       input,
-      { ...result, computedTax },
+      beforeLimit,
       "gift",
       makesGeneralRow(result, specialHistory, ordinaryOutsideWindow),
       aggregationValue,

@@ -538,6 +538,28 @@ describe("한도가 걸린 신고를 이력에서 앞 증여로 불러오면 한
     expect(inheritanceCandidateOf(father([sub])).roundComputedTax).toBe(434_600_000);
   });
 
+  it("[L-37b] 앞 증여를 합산한 회차 — 빼는 앞 회차 공제도 한도 적용 전 기준이다", () => {
+    const withShare = (corpTaxShare: number) => {
+      const it0 = corp();
+      return { ...it0, deemedGiftTaxCap: { ...it0.deemedGiftTaxCap!, directGift: { value: 1_800_000_000, corpTaxShare } } } as EstateItem;
+    };
+    // 한도 0원 — 이력의 §58 공제는 0원이지만 한도 전에는 5,000,000을 뺀다
+    const zero = father([sub], [withShare(900_000_000)]);
+    expect(calcGiftTax(zero).creditDetail.giftTaxCredit).toBe(0);
+    expect(inheritanceCandidateOf(zero).roundComputedTax).toBe(434_600_000);
+    // 이력의 §58 공제 187,831,768(한도 후 기준) → 한도 전 기준 240,000,000
+    const big = father([{ ...sub, giftAmount: 1_050_000_000, giftTaxBase: 1_000_000_000, computedTax: 240_000_000 }], [withShare(500_000_000)]);
+    expect(calcGiftTax(big).creditDetail.giftTaxCredit).toBe(187_831_768);
+    expect(inheritanceCandidateOf(big).roundComputedTax).toBe(819_600_000 - 240_000_000);
+    expect(candidateOf(big)).toMatchObject({ computedTax: 819_600_000, roundPriorTaxCredit: 240_000_000 });
+  });
+
+  it("[L-37c] 이미 불러온 회차면 다시 불러오라고 알리고, 한도가 없는 이력은 종전 문구 그대로다", () => {
+    const added = (input: GiftTaxInput) => filterInheritancePriorGiftCandidates(recordOf(input), "2026-12-01", ["h1"]).warnings[0]!.message;
+    expect(added(father())).toContain("행을 삭제하고 다시 불러오세요");
+    expect(added(father([], [{ ...corp(), deemedGiftTaxCap: undefined }]))).toBe("이미 사전증여 목록에 추가된 회차");
+  });
+
   it("[L-38] 상속 모드 — 상속개시 전 5년 안의 특정법인 이력이면 나머지 이익을 직접 입력하라고 알린다", () => {
     expect(inheritanceCandidateOf(father()).specificCorpRemainderNotice).toBe(true);
     expect(inheritanceCandidateOf(father(), "2031-03-02").specificCorpRemainderNotice).toBe(true); // 5년째 날

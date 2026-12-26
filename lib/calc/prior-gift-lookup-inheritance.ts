@@ -19,7 +19,7 @@ import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
 import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSpecificCorpDeemedGift } from "@/lib/calc/prior-gift-lookup-record";
-import { computedTaxBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-record";
+import { resultBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
 import { readFarmlandReduction } from "@/lib/calc/prior-gift-lookup-record";
@@ -76,6 +76,7 @@ const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
 /**
  * 이미 추가된 회차 문구 — 감면받은 농지가 있으면 가산할 금액을 덧붙인다(예전에 불러온 행은 전액이 들어 있을 수 있는데 행에는 농지 표시가 없다).
+ * 특정법인 한도가 걸린 이력도 예전 행의 기납부 증여세가 달라 다시 불러오라고 알린다.
  * 이때는 고칠 행을 찾을 수 있게 증여일을 앞에 적는다 — 증여세 이력 제목은 저장일이라 제목만으로는 회차를 가릴 수 없다.
  */
 function addedRoundMessage(
@@ -88,7 +89,12 @@ function addedRoundMessage(
   const aggregationValue = result && readAggregationValue(result);
   if (!input || !result || aggregationValue === undefined) return base;
   const farmland = readFarmlandReduction(input, result, aggregationValue);
-  if (!farmland) return base;
+  if (!farmland) {
+    // 2026-12-26 전에 불러온 행에는 한도 적용 후 산출세액이 들어 있다
+    return resultBeforeSpecificCorpLimit(result) === result
+      ? base
+      : `${title}(증여일 ${input.giftDate}): ${base} — 특정법인 한도(상증법 §45의5②)가 걸린 증여입니다. 예전에 불러온 행이면 기납부 증여세가 한도 적용 후 금액이니 행을 삭제하고 다시 불러오세요`;
+  }
   const lawRef = farmlandInheritanceExclusionLawRef(deathDate);
   const remaining = aggregationValue - farmland.excludedValue;
   const head = `${title}(증여일 ${input.giftDate}): ${base}`;
@@ -259,8 +265,9 @@ export function filterInheritancePriorGiftCandidates(
       });
       continue;
     }
-    const computedTax = computedTaxBeforeSpecificCorpLimit(result);
-    const roundTax = resolveRoundComputedTax(input, { ...result, computedTax }, "inheritance", generalRow, aggregationValue);
+    const beforeLimit = resultBeforeSpecificCorpLimit(result);
+    const computedTax = beforeLimit.computedTax as number;
+    const roundTax = resolveRoundComputedTax(input, beforeLimit, "inheritance", generalRow, aggregationValue);
     if (roundTax.kind === "excluded") {
       warnings.push({ calculationId: record.id, reason: roundTax.reason, message: `${record.title}: ${roundTax.message}` });
       continue;
