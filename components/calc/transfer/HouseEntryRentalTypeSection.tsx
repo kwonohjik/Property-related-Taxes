@@ -316,7 +316,7 @@ export function HouseEntryRentalTypeSection({
           size="sm"
           tone="violet"
           title="「주택법」에 따른 도시형 생활주택인 아파트입니다."
-          description="도시형 생활주택인 아파트는 아파트 양도기한(2027.12.31. — 소령 §167의3⑪)을 적용하지 않습니다(같은 조 ①2호 가목2) 괄호). 단기(아·자목)이거나 2021.3.16. 이후 장기일반으로 등록 신청한 도시형 생활주택인 아파트는 아파트 결격도 적용하지 않습니다(민간임대주택에 관한 특별법 §2 5호·6호의2 괄호 — 다주택 중과를 직접 다룬 해석은 없어 확인 필요). 2021.3.15. 이전 신청분은 결격에 그대로 아파트로 봅니다."
+          description="도시형 생활주택인 아파트는 아파트 양도기한(2027.12.31. — 소령 §167의3⑪)을 적용하지 않습니다. 단기(아·자목)이거나 2021.3.16. 이후 장기일반으로 신청했으면 아파트 결격도 보지 않습니다(민간임대주택에 관한 특별법 §2 괄호 · 확인 필요)."
           checked={house.isUrbanLifeHousingApartment === true}
           onCheckedChange={(v) => onUpdate({ isUrbanLifeHousingApartment: v ? true : undefined })}
         />

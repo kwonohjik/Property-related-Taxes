@@ -541,7 +541,7 @@ export function RentalUnitCard({ unit, index, onChange, onRemove, canRemove, tra
           size="sm"
           tone="violet"
           title="「주택법」에 따른 도시형 생활주택인 아파트입니다."
-          description="도시형 생활주택인 아파트는 아파트 양도기한(2027.12.31. — 소령 §167의3⑪)을 적용하지 않습니다(같은 조 ①2호 가목2) 괄호). 2020.7.11.~2021.3.15. 등록 신청한 아파트의 장기일반 제외에는 그대로 아파트로 보고, 2021.3.16. 이후 신청분은 아파트로 보지 않습니다(민간임대주택에 관한 특별법 §2 5호 괄호 · SR1225-01)."
+          description="도시형 생활주택인 아파트는 아파트 양도기한(2027.12.31. — 소령 §167의3⑪)을 적용하지 않습니다. 장기일반 아파트 결격은 2021.3.15. 이전 신청분에만 아파트로 봅니다(민간임대주택에 관한 특별법 §2 괄호)." // SR1225-01
           checked={unit.isUrbanLifeHousingApartment === true}
           onCheckedChange={(v) => set("isUrbanLifeHousingApartment", v)}
         />
