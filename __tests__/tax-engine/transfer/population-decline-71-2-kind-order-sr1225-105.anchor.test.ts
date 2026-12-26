@@ -20,8 +20,8 @@ describe("SR1225-105 §71의2 — 고시 판정이 유형 라디오보다 먼저
   it("엔진 — 같은 행을 인구감소지역 후보로 평가한다(관심지역 시기 게이트로 빠지지 않는다)", () => {
     const r = resolvePopulationDecline71_2({
       houses: [
-        { id: "selling", acquisitionDate: D("2015-01-01"), regionCode: "1168010100" },
-        { id: "p", acquisitionDate: D("2025-06-01"), regionCode: SAMCHEOK, populationAreaType: "interest", acquisitionOfficialPrice: 300_000_000 },
+        { id: "selling", acquisitionDate: D("2015-01-01"), regionCode: "1168010100", isInherited: false },
+        { id: "p", acquisitionDate: D("2025-06-01"), regionCode: SAMCHEOK, populationAreaType: "interest", acquisitionOfficialPrice: 300_000_000, isInherited: false },
       ],
       sellingHouseId: "selling",
       transferDate: D("2026-09-01"),

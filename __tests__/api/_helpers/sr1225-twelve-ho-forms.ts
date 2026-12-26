@@ -105,7 +105,7 @@ const post = async (fn: (r: NextRequest) => Promise<Response>, url: string, body
 
 /** 계산기 — ⑧ 오류 0건 확인 → ④ → ⑫⑭. ⑧이 막거나 계산이 400이면 실패한다 */
 export async function runCalc(f: TransferFormData): Promise<TwelveHoRun> {
-  const issues = [0, 1, 2, 3].flatMap((s) => collectStepIssues(s, f).filter((i) => i.severity !== "warning").map((i) => `${i.field}: ${i.message}`));
+  const issues = [0, 1, 2, 3].flatMap((s) => collectStepIssues(s, f).map((i) => `${i.field}: ${i.message}`));
   if (issues.length > 0) throw new Error(`⑧ ${issues.join(" / ")}`);
   const body = JSON.parse(JSON.stringify(buildTransferTaxRequestBody(f))) as TwelveHoRun["body"];
   const data = await post(CALC, "/api/calc/transfer", body);
