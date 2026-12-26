@@ -6,6 +6,7 @@
  *
  * 2026-09-30 Zod↔엔진 필수 점검 2차(#16·#17·#18 + §4.3 동일인 합산 회차 존재 요구).
  */
+import { isUnrealIsoDate } from "@/lib/calc/prior-gift-date-rule";
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
@@ -296,6 +297,14 @@ export const PRE_2000_GIFT_TAX_MESSAGE =
 /** 금번 증여일이 세액 계산 하한 전인가. 상속세의 사전증여일에는 쓰지 않는다. */
 export function giftDateBelowTaxFloor(giftDate: string): boolean {
   return ISO_DATE.test(giftDate) && giftDate < GIFT_TAX_MIN_DATE;
+}
+
+/**
+ * 이번 증여일이 달력에 없는 날짜일 때의 문구 — ⑧(전 단계)·⑫·화면 고지 공통. 해당 없으면 null.
+ * 날짜 칸은 월·일에 「0」만 치면 「2021-00-07」을 내보낸다 — ⑫ 안의 시기 판정이 예외를 던져 요청이 실패했고, 「2021-02-30」은 그대로 계산됐다.
+ */
+export function unrealGiftDateMessage(giftDate: string | undefined): string | null {
+  return isUnrealIsoDate(giftDate) ? `이번 증여일(${giftDate})이 달력에 없는 날짜입니다 — 월·일을 확인하세요.` : null;
 }
 
 /**

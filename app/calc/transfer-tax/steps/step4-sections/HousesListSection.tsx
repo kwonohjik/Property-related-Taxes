@@ -65,6 +65,8 @@ import { sameDayOrderNotice } from "@/lib/calc/same-day-transfer-notice";
 import { inventoryHouseApplies } from "@/lib/calc/inventory-house-scope";
 import { popDeclineQuestionAsset } from "@/lib/calc/pop-decline-71-2-scope";
 import { rosterOriginQuestionOpen } from "@/lib/calc/roster-origin-question";
+import { secondHomeCompareQuestionOpen } from "@/lib/calc/second-home-compare-question";
+import { housesOwnedAtTransfer } from "@/lib/calc/household-house-count";
 import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
 import type { TransferFormData, HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { GracePeriodSection } from "./GracePeriodSection";
@@ -621,6 +623,16 @@ export function HousesListSection({
               otherUocRowNumber={otherUocRowNumberOf(houses, editingHouse.id, form.transferDate, form.assets?.[0]?.assetKind)}
               // ⑤ 노출 술어는 leaf `rosterOriginQuestionOpen` 하나다 — ④ 원조합원 echo가 같은 술어를 부른다(MHS2612-MS-16).
               newHouseOriginEnabled={rosterOriginQuestionOpen(form, editingHouse, judgmentMenu)}
+              // SR1225-44 (결정 17) — 경위 질문이 닫힌 행의 세컨드홈 비교 전용 칸. ④(`buildOtherHousesPayload`)와 같은 술어 · 같은 명부(양도일 현재 보유 행).
+              //   1세대1주택 판정 메뉴는 중과 전용 사실을 싣지 않으므로 열지 않는다.
+              secondHomeCompareEnabled={
+                !hideSurchargeInputs &&
+                secondHomeCompareQuestionOpen(
+                  editingHouse,
+                  housesOwnedAtTransfer(houses, form.transferDate, form.assets?.[0]?.assetKind),
+                  rosterOriginQuestionOpen(form, editingHouse, judgmentMenu),
+                )
+              }
             />
           )}
           <div className="flex justify-end pt-2 border-t border-border">

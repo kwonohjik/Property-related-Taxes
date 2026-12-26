@@ -12,6 +12,7 @@ import type { giftTaxInputObjectSchema } from "./property-valuation-input";
 import { ineligibleSpecialItemsMessage } from "@/lib/tax-engine/gift-special-stream";
 import { giftDisasterLossIssue } from "@/lib/calc/gift-required-inputs";
 import { giftAppraisalFeeDateIssue } from "@/lib/calc/gift-required-inputs";
+import { unrealGiftDateMessage } from "@/lib/calc/gift-required-inputs";
 import { evaluateAllEstateItems } from "@/lib/tax-engine/property-valuation";
 import { findFamilyBusinessItemsMissingTotalAssets } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
@@ -22,6 +23,7 @@ import { getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import { giftPenaltyStreamInputIssue } from "@/lib/tax-engine/gift-penalty-streams";
 import type { GiftStreamGateFacts } from "@/lib/tax-engine/gift-penalty-streams";
 import { giftReportedFilingIssue } from "@/lib/calc/gift-reported-filing";
+import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import type { SpecialExclusionPrior } from "@/lib/tax-engine/gift-special-exclusion-gate";
 
 type GiftTaxInputData = z.infer<typeof giftTaxInputObjectSchema>;
@@ -35,6 +37,12 @@ export function refineGiftTaxInput(
   ctx: z.RefinementCtx,
   exclusionPriors: ReadonlyArray<SpecialExclusionPrior> = data.priorGiftsWithin10Years,
 ): void {
+  // 증여일이 달력에 없거나 형식이 아니면 여기서 끝낸다 — 아래 검사는 모두 증여일로 시기를 정하고, 읽지 못하는 날짜에는 예외를 던진다.
+  // ⑧ validateStep과 같은 술어·문구(형식 오류는 스키마 regex가 이미 알렸다).
+  const unrealGiftDate = unrealGiftDateMessage(data.giftDate);
+  if (unrealGiftDate) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["giftDate"], message: unrealGiftDate });
+  if (!isRealIsoDate(data.giftDate)) return;
+
   // 사전증여(§47② 합산)·외국납부세액 필수 입력 — ⑧ `gift-tax-form-validate.ts`와 같은 술어(2026-09-30).
   // 비우면 증여자 없는 회차는 합산에서 빠지고 동일 그룹 회차는 §58 한도가 0이 됐다(동일인 회차는 존재만 요구).
   refineGiftRequiredInputs(data, ctx, exclusionPriors);

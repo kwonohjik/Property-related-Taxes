@@ -58,6 +58,20 @@ export interface HouseInfo {
    */
   predecessorHouseAcquisitionDate?: Date;
   /**
+   * SR1225-44 — 분양권 · 승계 조합원입주권 · 상가·토지 출자 원조합원 경위 행의 **권리 취득일**(상가·토지 출자는 관리처분계획 인가일).
+   * 12호 다목 2) · 라목 2) 괄호 「해당 주택 취득 전에 조합원 입주권 또는 분양권을 보유한 경우에는 … 통해 공급하는 주택」 — 세컨드홈
+   * 후보와 비교할 때 이 날부터 보유한 것으로 본다. ⑤ 경위 질문이 열린 행만 싣는다(④ `supplyingRightRowFacts`).
+   */
+  supplyingRightAcquisitionDate?: Date;
+  /** SR1225-44 — 권리로 취득했는지 · 권리 취득일을 모른다(경위 「모름」·미답 · 날짜 없음 · 경위 질문이 닫힌 2026.1.2. 이후 취득 행). 세컨드홈 특례는 유지하고 결론을 가를 때 확인 필요(결정 Q-24 (가)). */
+  acquiredViaRightUnconfirmed?: boolean;
+  /**
+   * SR1225-44 (A3F-1) — 이 행의 12호 다목 2) · 라목 2) 비교 시작일은 세컨드홈 비교 전용 칸의 답(`supplyingRightAcquisitionDate` · `acquiredViaRightUnconfirmed`)에서만 온다.
+   * 전용 칸이 열린 행(§155① 경위 질문이 닫힌 행 — ④ `secondHomeCompareQuestionOpen`)에만 싣는다. 12호 비교는 이 행의 `predecessorHouseAcquisitionDate`를 읽지 않는다 —
+   * 그 값은 닫힌 경위 칸에 남은 답에서 나와 화면에 보이지 않는다. §155① 경로(`replacement-house.ts`)가 읽는 `predecessorHouseAcquisitionDate`의 뜻은 그대로다.
+   */
+  secondHomeCompareAnswerOnly?: boolean;
+  /**
    * 축 B 지분 카드의 양도 행 — **그 지분의 취득일**(첫 지분과 다를 때만). `acquisitionDate`는 주택(첫 지분) 취득일 그대로다.
    * 중과 배제의 보유·취득 시기 요건(영 §167의3①12의2호·2020.2.18. 시행본 12호 10년·제9270호 부칙 §14①)만 이 날짜로 본다 —
    * 법 §95④ 보유기간은 「그 자산의 취득일부터」. 주택 단위 판정(혼인 5년 단서·세컨드홈 선후·§71의2 등)은 `acquisitionDate`
@@ -118,6 +132,11 @@ export interface HouseInfo {
   rentalStartOfficialPrice?: number;
   /** 수도권/비수도권 구분 — legacy 필드, regionCriteria 미제공 시 폴백 */
   region: "capital" | "non_capital";
+  /**
+   * SR1225-137 — `region`이 주소도 사용자 선택도 없이 채운 기본값이다(④ 양도 주택 행 · 주소 없음). 주택 수 산정은 그대로 이 값을 쓰지만,
+   * 12호 다목 2) · 라목 2)의 「다른 시·군·구」를 지역 구분 불일치로 확정하는 데는 쓰지 않는다(결정 Q-53 (가) — 모르면 불성립 + 확인 필요).
+   */
+  regionAssumed?: boolean;
   /**
    * 지역기준/가액기준 구분 (소령 §167-3 Stage 2)
    * - "REGION": 수도권·광역시·세종시 → 공시가격 무관 무조건 주택 수 산입

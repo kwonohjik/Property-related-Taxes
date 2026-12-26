@@ -734,6 +734,7 @@ describe("MH-22: ⑭ 인구감소지역 세컨드홈 → 주택 수 산정 배�
     const h2 = makeHouse("h2", {
       region: "non_capital",
       isPopulationDeclineArea: true,
+      populationAreaType: "decline", // SR1225-46 — 주소 없는 행은 유형을 골라야 한다(모르면 불성립 + 확인 필요)
       acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
     });

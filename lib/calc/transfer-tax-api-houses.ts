@@ -35,6 +35,8 @@ import { sellingOriginalMemberNonHouseFacts } from "./selling-house-origin-scope
 import { giftDonorHouseholdAtGiftOf } from "./gift-household-payload";
 import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
 import { sellingSmallNewHousePayload } from "./selling-house-12ho-9ho";
+import { SECOND_HOME_ACQ_FROM_YMD } from "@/lib/tax-engine/multi-house-surcharge-12ho";
+import { secondHomeCompareQuestionOpen } from "./second-home-compare-question";
 import { rentalTerminatedTypeInScope } from "./rental-terminated-type-scope";
 import { rosterRentalTerminatedTypeInScope } from "./rental-terminated-type-scope";
 
@@ -197,6 +199,9 @@ export function buildHousesPayload(
     region: deriveHouseRegionFromCode(primary.regionCode),
     // ④⑬ 법정동코드 — 제공 시 엔진 isRegulatedByBjdCode() 정밀 판정, 미제공 시 boolean fallback
     regionCode: primary.regionCode || undefined,
+    // ④⑬ SR1225-137 — 주소가 없으면 위 `region`은 사용자가 고른 값이 아니라 기본값이다. 12호 다·라목 2)의 「다른 시·군·구」를
+    //   지역 구분 불일치로 확정하는 데 쓰지 않도록 표지를 싣는다(결정 Q-53 (가)). 중과 전용 사실이라 1주택 본문에는 싣지 않는다.
+    ...(!primary.regionCode && !options?.omitSurchargeOnlyRowFacts ? { regionAssumed: true } : {}),
     // ④ 지정 지구 안인가 — 코드와 함께만 의미가 있다(소재 동이 지구 한정일 때)
     inDesignatedDistrict: primary.regionCode ? primary.regionInDesignatedDistrict : undefined,
     acquisitionDate: primaryAcquisitionDateOf(primary),
@@ -358,6 +363,67 @@ function originalMemberRowFacts(h: HouseEntry): { originalMemberHouseAcquisition
 }
 
 /**
+ * ④⑬ SR1225-44 (결정 Q-24 (가)) — 12호 다목 2) · 라목 2) 괄호(권리를 통해 공급하는 주택)의 비교 기준. ⑤ 경위 질문이 열린 행만 싣는다.
+ * - 분양권 · 승계 입주권: 권리 취득일이 행 취득일 이전이면 그 날, 아니면(없거나 늦으면) 「모름」
+ * - 상가·토지 출자 원조합원: 관리처분계획 인가일을 권리 취득일로 싣되 「모름」도 함께 — 인가일을 권리 보유 시작으로 본 직접 해석을
+ *   확인하지 못해, 인가일이 후보 취득일보다 늦으면 특례 유지 + 확인 필요로 둔다. 인가일이 없으면 「모름」
+ * - 주택 출자 원조합원 · 자가 재건축: 종전 주택 취득일(`predecessorHouseAcquisitionDate`)을 이미 싣는다 — 비어 있을 때만 「모름」
+ * - 경위 「모름」 · 미답: 「모름」 / 일반 취득: 없음
+ */
+function supplyingRightRowFacts(h: HouseEntry): { supplyingRightAcquisitionDate?: string; acquiredViaRightUnconfirmed?: true } {
+  const date = h.rightAcquisitionDate;
+  switch (h.acquisitionOrigin) {
+    case "general":
+      return {};
+    case "presale":
+    case "successor_right":
+      return date && date <= h.acquisitionDate ? { supplyingRightAcquisitionDate: date } : { acquiredViaRightUnconfirmed: true };
+    case "original_member_non_house":
+      return date ? { supplyingRightAcquisitionDate: date, acquiredViaRightUnconfirmed: true } : { acquiredViaRightUnconfirmed: true };
+    case "original_member_house":
+    case "self_rebuild":
+      return date ? {} : { acquiredViaRightUnconfirmed: true };
+    default:
+      return { acquiredViaRightUnconfirmed: true };
+  }
+}
+
+/**
+ * ④⑬ SR1225-44 (결정 Q-24 (가)) — ⑤ 경위 질문이 닫힌 행(양도 주택보다 먼저 취득한 행)은 권리로 취득했는지 답할 칸이 없다.
+ * 세컨드홈 후보(2026.1.1. 이후 취득)보다 늦게 취득했을 수 있는 행에만 「모름」 표지를 싣는다 — 엔진은 같은(또는 모르는) 시·군·구이고
+ * 후보보다 늦게 취득한 행에서만 이 표지를 읽어 특례 유지 + 확인 필요를 낸다. 닫힌 질문에 남은 경위·날짜는 싣지 않는다(3중 패턴).
+ */
+function closedOriginRowRightFacts(h: HouseEntry): { acquiredViaRightUnconfirmed?: true } {
+  return h.acquisitionDate > SECOND_HOME_ACQ_FROM_YMD ? { acquiredViaRightUnconfirmed: true } : {};
+}
+
+/**
+ * ④⑬ SR1225-44 (결정 17) — 세컨드홈 비교 전용 칸이 열린 닫힌 행(`secondHomeCompareQuestionOpen`)의 답. 명부 행 경위(`supplyingRightRowFacts`)와 같은 규칙:
+ * 일반 취득 → 없음 · 권리로 취득(기존주택 출자 원조합원·자가 재건축은 기존주택 취득일) + 그 날이 행 취득일 이전 → 그 날 ·
+ * 상가·토지 출자 원조합원 → 인가일 + 「모름」(열린 경위 칸 `original_member_non_house`와 같다 — A3F-2) ·
+ * 그 밖(날짜 없음·늦음 · 모름 · 미답) → 「모름」(결정 Q-24 (가)).
+ * A3F-1 — 어느 답이든 `secondHomeCompareAnswerOnly`를 싣는다: 12호 비교는 닫힌 §155① 경위 칸에 남은 종전 주택 취득일(`predecessorHouseAcquisitionDate`)을 읽지 않는다.
+ */
+function secondHomeCompareRowFacts(h: HouseEntry): {
+  secondHomeCompareAnswerOnly: true;
+  supplyingRightAcquisitionDate?: string;
+  acquiredViaRightUnconfirmed?: true;
+} {
+  const only = { secondHomeCompareAnswerOnly: true } as const;
+  const date = h.secondHomeCompareRightDate;
+  switch (h.secondHomeCompareRightOrigin) {
+    case "general":
+      return only;
+    case "right":
+      return date && date <= h.acquisitionDate ? { ...only, supplyingRightAcquisitionDate: date } : { ...only, acquiredViaRightUnconfirmed: true };
+    case "member_non_house":
+      return date ? { ...only, supplyingRightAcquisitionDate: date, acquiredViaRightUnconfirmed: true } : { ...only, acquiredViaRightUnconfirmed: true };
+    default:
+      return { ...only, acquiredViaRightUnconfirmed: true };
+  }
+}
+
+/**
  * ④⑬ 명부(「다른 보유 주택」) 행 → Zod `houseSchema` 배열. 취득일 입력분만 싣는다.
  *
  * 🔑 단건(`buildHousesPayload`)과 다건(`multi-transfer-tax-api.ts` `buildPropertyPayload`)이
@@ -396,7 +462,16 @@ export function buildOtherHousesPayload(
         effectiveNewHouseAcquisitionDate(h) !== h.acquisitionDate ? effectiveNewHouseAcquisitionDate(h) : undefined,
       // ④⑬ MHS2612-MS-16 — 12의2·12호 괄호(원조합원은 기존건물 취득일부터 기산). ⑤ 경위 질문이 열린 행만 싣는다(3중) — 위 `predecessor…`와 달리
       //   표 ⑤의 중과 결론을 바꾸므로 질문이 닫힌 뒤 남은 값은 싣지 않는다. 중과 전용 사실이라 1주택 본문(`omitSurchargeOnlyRowFacts`)에도 싣지 않는다.
-      ...(!options?.omitSurchargeOnlyRowFacts && options?.originQuestionOpen?.(h) ? originalMemberRowFacts(h) : {}),
+      //   SR1225-44 — 같은 게이트로 12호 다·라목 2) 괄호의 권리 취득일 · 「모름」 표지를 함께 싣는다.
+      //   경위 질문이 닫힌 행은 경위를 모르므로 「모름」 표지만 싣는다(`closedOriginRowRightFacts`). 단 세컨드홈 후보보다 나중에 취득한 닫힌 행은
+      //   세컨드홈 비교 전용 칸(결정 17 · ⑤와 같은 술어 `secondHomeCompareQuestionOpen`)의 답을 싣는다 — 칸이 닫히면 그 칸의 남은 값은 읽지 않는다.
+      ...(!options?.omitSurchargeOnlyRowFacts && options?.originQuestionOpen
+        ? options.originQuestionOpen(h)
+          ? { ...originalMemberRowFacts(h), ...supplyingRightRowFacts(h) }
+          : secondHomeCompareQuestionOpen(h, houses, false)
+            ? secondHomeCompareRowFacts(h)
+            : closedOriginRowRightFacts(h)
+        : {}),
       officialPrice: parseInt(h.officialPrice) || 0,
       isInherited: h.isInherited,
       isLongTermRental: h.isLongTermRental,
