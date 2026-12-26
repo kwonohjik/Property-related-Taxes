@@ -50,7 +50,7 @@ const storedAsset = (page: Page) =>
 
 async function landOnly(page: Page) {
   await card(page).getByText("토지·건물 소유자 다름", { exact: true }).first().click();
-  await card(page).getByRole("button", { name: /토지만/ }).first().click();
+  await card(page).getByRole("button", { name: /본인 양도분은 토지뿐/ }).first().click();
   await expect.poll(async () => (await storedAsset(page))?.selfOwns).toBe("land_only");
 }
 async function sameHousehold(page: Page) {
