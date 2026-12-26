@@ -540,7 +540,8 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
    * 보유 중 일부 용도변경 옵션 — 양도시 겸용이지만 취득시 단일 용도였던 경우.
    *
    * - house_to_commercial: 취득시 전체 주택 → 양도시 일부 상가화 (PDF 갑氏)
-   * - commercial_to_house: 취득시 전체 상가 → 양도시 일부 주택화 (미러)
+   * - commercial_to_house: 취득시 전체 상가 → 양도시 일부 주택화 (미러). 취득 때 이미 주택 부분이 있던 건물(`acqResidentialArea` > 0)은
+   *   주택 일부 · 상가 → 상가 일부 주택화다(SR1225-136 — 바꾼 부분 판정 `transfer-tax-mixed-use-usage-change.ts`).
    *
    * 시행령 §166⑥ + 집행기준 99-164-10 (재산-1384, 2009.7.8.)
    */

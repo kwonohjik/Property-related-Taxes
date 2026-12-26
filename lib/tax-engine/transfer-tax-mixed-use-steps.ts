@@ -111,6 +111,7 @@ export function buildCalculationRoute(
     ? buildPartialUsageChangeReason(
         asset.partialUsageChange.direction,
         commercialPart.acqStandardSource,
+        (asset.partialUsageChange.acqResidentialArea ?? 0) > 0, // SR1225-136(D2-V15)
       )
     : undefined;
 
@@ -129,11 +130,13 @@ export function buildCalculationRoute(
  *
  * - house_to_commercial: 취득시 전체 주택 → 양도시 일부 상가화. 사용자가 취득시 상가건물 기준시가 +
  *   개별공시지가를 직접 입력해야 함 (자동 안분 fallback 폐지, 2026-05-01).
- * - commercial_to_house: 취득시 전체 상가 → 양도시 일부 주택화 (미러).
+ * - commercial_to_house: 취득시 전체 상가 → 양도시 일부 주택화 (미러). 취득 때 이미 주택 부분이 있던 건물(`acqHadHousing`)은
+ *   주택 일부 · 상가 → 상가 일부 주택화다(SR1225-136 D2-V15 — 「전체 상가」라고 적지 않는다).
  */
 export function buildPartialUsageChangeReason(
   direction: "house_to_commercial" | "commercial_to_house",
   _acqStandardSource: "user_input",
+  acqHadHousing = false,
 ): string {
   if (direction === "house_to_commercial") {
     return (
@@ -143,7 +146,9 @@ export function buildPartialUsageChangeReason(
   }
   // commercial_to_house — 미러 (현재는 단일 메시지)
   return (
-    "양도시점에는 겸용주택이나 취득시점에는 전체 상가였으므로 시행령 §166⑥에 따라 " +
+    (acqHadHousing
+      ? "취득시점에도 겸용주택(주택 일부 · 상가)이었고 그 뒤 상가 일부를 주택으로 바꿨으므로 시행령 §166⑥에 따라 " // SR1225-136(D2-V15)
+      : "양도시점에는 겸용주택이나 취득시점에는 전체 상가였으므로 시행령 §166⑥에 따라 ") +
     "환산취득가 산정 시 취득시 상가 기준시가(건물+토지)를 양도시 면적비율로 안분 — 직접 사례 제한적, 보수 검토 필요"
   );
 }

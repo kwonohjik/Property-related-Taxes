@@ -307,3 +307,19 @@ describe("SR1225-136 D2-V18 — 상세명세서 당초 주택분 보유연수는
     expect(part).toBe(want);
   });
 });
+
+/** D2-V15 ③ — 일부가 이미 주택이던 건물을 「취득시점 자산 구성」 카드 · 사유가 「전체 상가」라고 적지 않는다. 전부 상가였던 건물은 그대로. */
+describe("SR1225-136 D2-V15 — 취득시점 자산 구성 문구", () => {
+  it("일부가 이미 주택이던 건물(취득 때 주거 100㎡ · 상가 200㎡)", () => {
+    const { t } = text(1_100_000_000);
+    expect(t).toContain("주택 일부 · 상가 → 양도시 상가 일부 주택화");
+    expect(t).toContain("취득시점에도 겸용주택(주택 일부 · 상가)이었고 그 뒤 상가 일부를 주택으로 바꿨으므로");
+    expect(t).not.toContain("전체 상가");
+  });
+  it("전부 상가였던 건물(취득 때 주거 0㎡ · 상가 300㎡) — 종전 문구", () => {
+    const a: MixedUseAssetInput = { ...asset, partialUsageChange: { ...asset.partialUsageChange!, acqResidentialArea: 0, acqCommercialArea: 300 } };
+    const t = render(<MixedUseResultCard breakdown={calc(1_100_000_000, D("2026-06-10"), a, makeMockRates())} />).container.textContent ?? "";
+    expect(t).toContain("전체 상가 → 양도시 일부 주택화");
+    expect(t).toContain("취득시점에는 전체 상가였으므로");
+  });
+});
