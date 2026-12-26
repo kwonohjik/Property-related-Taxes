@@ -227,6 +227,16 @@ export interface HeirAllocationResult {
   negativeNetShareByHeir?: Record<string, number>;
   /** 간접배부 분자 = taxBase − Σ직접배부 − corporateGiftTaxBase */
   indirectNumerator: number;
+  /**
+   * 가목이 음수이고 조특법 특례 증여가 없어, 과세표준 상당액이 음수인 사람을 0으로 본 금액 — Heir.id → 넘는 금액(양수).
+   * 넘는 금액은 나머지 사람에게 비율로 나눠 뺐고(분모 ≤ 0이면 나누지 않음) §28② 후단 비율을 100%로 묶었다.
+   * 직접 규정·해석례 없음(확인 필요). 해당 없거나 옛 이력이면 생략.
+   */
+  clampedTaxBaseShareByHeir?: Record<string, number>;
+  /** 가목 음수 · 특례 증여와 일반 증여가 섞임 — 문언 계산을 그대로 했다(고지용) */
+  negativeIndirectMixedSpecial?: true;
+  /** 가목 음수 · 0 처리를 하면 결정세액이 늘어나 문언 계산을 그대로 했다(고지용) */
+  negativeShareKeptLiteral?: true;
   /** 산출세액상당액 분모 = taxBase − corporateGiftTaxBase */
   computedTaxShareDenominator: number;
   /** 협의분할 미입력 자산이 법정상속분으로 자동 배분되었는지 (결과 카드 안내용 echo) */

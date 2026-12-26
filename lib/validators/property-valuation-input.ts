@@ -438,6 +438,7 @@ export const inheritanceDeductionInputSchema = z.object({
         gender: z.enum(["male", "female"]).optional(),
         lifeExpectancyOverride: z.number().nonnegative().optional(),
         relation: z.enum(["lineal_ascendant", "lineal_descendant", "sibling"]),
+        isFetus: z.boolean().optional(), // §20①2호 동거가족 태아 (⑫ strip 방지)
       }),
     )
     .optional(),

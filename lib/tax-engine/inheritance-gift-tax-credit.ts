@@ -405,7 +405,8 @@ export function calcInheritanceTaxCredits(
     overallTaxBase: taxBase ?? 0,
     mode: "inheritance",
   });
-  const foreignTaxCredit = Math.min(foreignResult.creditAmount, remainingTax);
+  // 상속인별 §28② 한도 합이 산출세액을 넘으면 잔액이 음수다 — 공제는 0 아래로 가지 않는다
+  const foreignTaxCredit = Math.max(0, Math.min(foreignResult.creditAmount, remainingTax));
   allBreakdown.push(...foreignResult.breakdown);
   if (foreignTaxCredit > 0) appliedLaws.add(TAX_CREDIT.INH_FOREIGN);
 

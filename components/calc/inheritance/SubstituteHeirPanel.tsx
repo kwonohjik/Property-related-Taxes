@@ -145,7 +145,8 @@ export function SubstituteHeirPanel({
               layout="inline"
               value={heir.substituteRole ?? ""}
               onChange={(v) =>
-                set({ substituteRole: v as "spouse" | "descendant" })
+                // 피대습자의 배우자는 태아일 수 없다
+                set({ substituteRole: v as "spouse" | "descendant", ...(v === "spouse" ? { isFetus: undefined } : {}) })
               }
               options={[
                 {
