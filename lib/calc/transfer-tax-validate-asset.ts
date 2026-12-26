@@ -54,6 +54,7 @@ import { buyerPaidTaxOn } from "@/lib/stores/calc-wizard-asset-buyer-paid-tax";
 import { validateHousingExcessSplitInputs } from "./transfer-tax-validate-housing-excess";
 import { footprintExtensionError } from "./house-footprint-extension";
 import { appurtenantCardsZoneError } from "./transfer-tax-validate-housing-excess";
+import { appurtenantCardsFootprintError } from "./transfer-tax-validate-housing-excess";
 import { validateSeparateLandDateRequired } from "./separate-land-date-required";
 import type { TransferFormData, AssetForm } from "@/lib/stores/calc-wizard-store";
 import { isFullFractionalBundle } from "./transfer-tax-api-helpers";
@@ -369,6 +370,9 @@ export function validateAssetEntry(
 
   // NBL2611-V4-HS02 — 주 자산 주택 + 함께 양도 부수토지 카드: 카드 합계가 정착면적 × 3을 넘으면 소재지 구분 필수(⑫ `refineAppurtenantCardsZone`과 같은 술어).
   if (index === 0) {
+    // SR1225-05 — 부수토지 카드가 있으면 정착면적 필수(소재지 구분은 정착면적이 있어야 잰다). 「같은 물건 지분 분할」의 형제는 부수토지 카드가 아니다.
+    const footprintError = form.assetSplitMode !== "fractional" ? appurtenantCardsFootprintError(a, form.assets.slice(1), label) : null;
+    if (footprintError) return footprintError;
     const cardsZoneError = appurtenantCardsZoneError(a, form.assets.slice(1), label);
     if (cardsZoneError) return cardsZoneError;
   }

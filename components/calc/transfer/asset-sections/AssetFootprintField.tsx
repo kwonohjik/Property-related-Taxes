@@ -99,7 +99,8 @@ export function AssetFootprintField({ asset, onChange }: Props) {
       />
       <p className="text-caption text-muted-foreground">
         {isFootprintConsumed(asset)
-          ? "미입력 시 부수토지 한도 검증 없이 전량 부수토지로 가정합니다 (「소득세법 시행령」 제154조 제7항)."
+          ? // SR1225-05 — 부수토지 카드가 있으면 ⑧·⑫ 필수(`appurtenantCardsFootprintError`)
+            "함께 양도하는 주택부수토지 카드가 있으면 필수입니다. 그 카드 없이 비우면 부수토지 한도 검증 없이 전량 부수토지로 가정합니다 (「소득세법 시행령」 제154조 제7항)."
           : "이 자산 종류에서는 아직 세액 계산에 반영되지 않습니다 — 기록용으로 보관됩니다."}
       </p>
     </div>

@@ -21,6 +21,8 @@ import { refineGbValuationPresent } from "./transfer-tax-schema-required-refines
 import { bgActualAcquisitionMissing } from "./transfer-tax-schema-collateral-win";
 import { appurtenantCardsZoneMessage } from "@/lib/calc/appurtenant-card-zone-pending";
 import { appurtenantCardsZoneShortfall } from "@/lib/calc/appurtenant-card-zone-pending";
+import { appurtenantCardsFootprintMissing } from "@/lib/calc/appurtenant-card-zone-pending";
+import { appurtenantCardsFootprintMessage } from "@/lib/calc/appurtenant-card-zone-pending";
 
 type CompanionAsset = z.infer<typeof companionAssetSchema>;
 
@@ -449,4 +451,21 @@ export function refineAppurtenantCardsZone(
     ),
   });
   if (shortfall) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["appurtenantLandZone"], message: appurtenantCardsZoneMessage("", shortfall) });
+}
+
+/**
+ * SR1225-05 ⑫ — 주 자산 주택 + 함께 양도 부수토지 카드인데 건물 정착면적이 없으면 거부한다. ⑧ `appurtenantCardsFootprintError`와 같은 술어
+ * (`appurtenantCardsFootprintMissing`). 비면 route가 짝 주택 정보를 만들지 않아 카드가 1세대1주택 단위·중과 판정에서 조용히 빠진다.
+ */
+export function refineAppurtenantCardsFootprint(
+  data: { propertyType?: string; buildingFootprintArea?: number },
+  companions: ReadonlyArray<{ assetKind?: string; landNature?: string }>,
+  ctx: z.RefinementCtx,
+): void {
+  if (data.propertyType !== "housing") return;
+  const missing = appurtenantCardsFootprintMissing({
+    footprintM2: data.buildingFootprintArea ?? 0,
+    appurtenantCardCount: companions.filter((c) => c.assetKind === "land" && c.landNature === "appurtenant_to_housing").length,
+  });
+  if (missing) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["buildingFootprintArea"], message: appurtenantCardsFootprintMessage("") });
 }

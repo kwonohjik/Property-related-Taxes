@@ -359,6 +359,8 @@ export function resolveCompanionLandRate(
 
   // 정착면적 미입력 시 fallback — 한도 검증 생략, 전량 부수토지로 가정
   // (한도 초과 케이스는 사용자가 정착면적·도시지역 입력 시 정확히 판정됨)
+  // SR1225-05 — 엔진 직접 호출용으로만 남긴다. 화면(⑧ `appurtenantCardsFootprintError`)과 API(⑫ `refineAppurtenantCardsFootprint`)는
+  //   주 자산 주택 + 부수토지 카드 묶음에서 정착면적을 필수로 받아 이 분기에 닿지 않는다.
   if (rateDecision === "progressive") {
     return {
       applied: true,
