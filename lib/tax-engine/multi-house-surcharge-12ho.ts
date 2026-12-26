@@ -272,7 +272,9 @@ function priorHoldingInSameSigungu(
         ? other.originalMemberHouseAcquisitionDate
         : undefined;
     const memberApproval = other.originalMemberNonHouse === true ? other.originalMemberApprovalDate : undefined;
-    const starts = [other.acquisitionDate, other.predecessorHouseAcquisitionDate, other.supplyingRightAcquisitionDate, memberHouse, memberApproval].filter(
+    // SR1225-44 (A3F-1) — 전용 칸의 답만 읽는 행은 닫힌 §155① 경위 칸에 남은 종전 주택 취득일을 비교 시작일로 쓰지 않는다
+    const predecessor = other.secondHomeCompareAnswerOnly === true ? undefined : other.predecessorHouseAcquisitionDate;
+    const starts = [other.acquisitionDate, predecessor, other.supplyingRightAcquisitionDate, memberHouse, memberApproval].filter(
       (d): d is Date => d instanceof Date,
     );
     compare(

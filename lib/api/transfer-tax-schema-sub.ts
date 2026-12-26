@@ -249,6 +249,8 @@ export const houseSchema = z.object({
   // ⑫ SR1225-44 — 권리로 취득한 행의 권리 취득일 · 권리 취득 여부·날짜 모름 표지(12호 다·라목 2) 괄호의 비교 기준)
   supplyingRightAcquisitionDate: z.string().date().optional(),
   acquiredViaRightUnconfirmed: z.boolean().optional(),
+  // ⑫ SR1225-44 (A3F-1) — 12호 비교 시작일을 세컨드홈 비교 전용 칸의 답에서만 읽는 행(종전 주택 취득일을 쓰지 않는다)
+  secondHomeCompareAnswerOnly: z.boolean().optional(),
   // ⑫ MHS2612-MS-16 — 정비사업조합 원조합원 신축주택 행의 기존건물 취득일(12의2·12호 괄호 기산) · 상가·토지 출자 원조합원 표지(확인 필요 고지만)
   originalMemberHouseAcquisitionDate: z.string().date().optional(),
   originalMemberNonHouse: z.boolean().optional(),

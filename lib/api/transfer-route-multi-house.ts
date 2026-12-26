@@ -73,6 +73,8 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     // ⑭ SR1225-44 — 권리 취득일(Date 변환) · 권리 취득 모름 표지
     supplyingRightAcquisitionDate: toOptionalDate(h.supplyingRightAcquisitionDate),
     acquiredViaRightUnconfirmed: h.acquiredViaRightUnconfirmed === true ? true : undefined,
+    // ⑭ SR1225-44 (A3F-1) — 12호 비교는 세컨드홈 비교 전용 칸의 답만 읽는다
+    secondHomeCompareAnswerOnly: h.secondHomeCompareAnswerOnly === true ? true : undefined,
     // ⑭ MHS2612-MS-16 — 원조합원 기존건물 취득일(Date 변환) · 상가·토지 출자 원조합원 표지
     originalMemberHouseAcquisitionDate: toOptionalDate(h.originalMemberHouseAcquisitionDate),
     originalMemberNonHouse: h.originalMemberNonHouse === true ? true : undefined,

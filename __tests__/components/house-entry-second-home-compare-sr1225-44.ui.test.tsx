@@ -43,4 +43,16 @@ describe("SR1225-44 세컨드홈 비교 전용 칸", () => {
     rerender(<HouseEntrySecondHomeCompareBlock house={row({ secondHomeCompareRightOrigin: "right" })} onUpdate={vi.fn()} />);
     expect(screen.queryByTestId("house-row-second-home-compare-date")).not.toBeNull();
   });
+
+  it("A3F-2 상가·토지 출자 원조합원은 따로 고른다 — 날짜 칸은 관리처분계획 인가일이고, 해석을 확인하지 못했음을 밝힌다 · 「분양권·조합원입주권」 안내는 인가일을 적으라고 하지 않는다", () => {
+    const onUpdate = vi.fn();
+    const { rerender } = render(<HouseEntrySecondHomeCompareBlock house={row({ secondHomeCompareRightOrigin: "right", secondHomeCompareRightDate: "2024-01-01" })} onUpdate={onUpdate} />);
+    expect(document.body.textContent).not.toMatch(/원조합원은 관리처분계획 인가일/);
+    fireEvent.click(screen.getByTestId("house-row-second-home-compare-member-non-house"));
+    expect(onUpdate).toHaveBeenCalledWith({ secondHomeCompareRightOrigin: "member_non_house", secondHomeCompareRightDate: undefined });
+    rerender(<HouseEntrySecondHomeCompareBlock house={row({ secondHomeCompareRightOrigin: "member_non_house" })} onUpdate={onUpdate} />);
+    expect(screen.queryByTestId("house-row-second-home-compare-date")).not.toBeNull();
+    expect(screen.getByText("관리처분계획 인가일")).not.toBeNull();
+    expect(document.body.textContent).toMatch(/인가일을 권리 보유 시작으로 본 해석은 확인하지 못해/);
+  });
 });

@@ -115,3 +115,43 @@ describe("SR1225-44 전용 칸의 노출 · 남은 값 · §155① 경위 칸과
     for (const k of ["predecessorHouseAcquisitionDate", "originalMemberHouseAcquisitionDate", "originalMemberNonHouse"]) expect(withField).not.toHaveProperty(k);
   });
 });
+
+describe("SR1225-44 전용 칸이 열린 행 — 닫힌 §155① 경위 칸에 남은 값과 섞이지 않음(A3F-1) · 원조합원 상가·토지 출자(A3F-2)", () => {
+  const HIDDEN = [
+    { acquisitionOrigin: "self_rebuild", rightAcquisitionDate: "2010-01-01" },
+    { acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2010-01-01" },
+  ];
+
+  it("SC-10 「일반 취득」 — 닫힌 경위 칸에 남은 자가 재건축·원조합원 기존주택 취득일(2010-01-01)로 비교하지 않는다(767,728,500 그대로) · 판정 메뉴 같음", async () => {
+    for (const hidden of HIDDEN) {
+      const o = { ...hidden, secondHomeCompareRightOrigin: "general" };
+      const r = await calc(o);
+      expect([r.effectiveHouseCount, r.totalTax, cExcluded(r), unknownCount(r)], JSON.stringify(hidden)).toEqual([1, ONE, true, 0]);
+      // §155① 경로가 읽는 종전 주택 취득일은 그대로 싣는다 — 12호 비교만 전용 칸의 답을 읽는다
+      expect(rowOf(r.body)).toMatchObject({ predecessorHouseAcquisitionDate: "2010-01-01", secondHomeCompareAnswerOnly: true });
+      const m = await runMenu(menuForm({ ...LATE, houses: [cand(), p(o)] }));
+      expect([m.effectiveHouseCount, cExcluded(m)], JSON.stringify(hidden)).toEqual([1, true]);
+    }
+  });
+
+  it("SC-11 전용 칸에서 기존주택 취득일을 권리 취득일로 적으면 그 날로 비교한다(1,141,178,500) — 닫힌 경위 칸 값과 무관", async () => {
+    for (const hidden of [{}, ...HIDDEN]) {
+      const r = await calc({ ...hidden, secondHomeCompareRightOrigin: "right", secondHomeCompareRightDate: "2010-01-01" });
+      expect([r.effectiveHouseCount, r.totalTax, cExcluded(r)], JSON.stringify(hidden)).toEqual([2, TWO, false]);
+    }
+  });
+
+  it("SC-12 상가·토지 출자 원조합원 — 전용 칸과 열린 경위 칸의 결론 · 고지가 같다(인가일이 후보보다 늦음 → 특례 유지 + 확인 필요 1건 · 이르면 불성립)", async () => {
+    const OPEN = { ...LATE, asset: { ...LATE.asset, acquisitionDate: "2026-01-05" } };
+    for (const [date, expected] of [
+      ["2026-04-01", [1, ONE, true, 1]],
+      ["2024-01-01", [2, TWO, false, 0]],
+      [undefined, [1, ONE, true, 1]],
+    ] as const) {
+      const field = await calc({ secondHomeCompareRightOrigin: "member_non_house", secondHomeCompareRightDate: date });
+      const open = await runCalc(calcForm({ ...OPEN, houses: [cand(), p({ acquisitionOrigin: "original_member_non_house", rightAcquisitionDate: date })] }));
+      expect([field.effectiveHouseCount, field.totalTax, cExcluded(field), unknownCount(field)], `전용 칸 ${date}`).toEqual(expected);
+      expect([open.effectiveHouseCount, open.totalTax, cExcluded(open), unknownCount(open)], `경위 칸 ${date}`).toEqual(expected);
+    }
+  });
+});

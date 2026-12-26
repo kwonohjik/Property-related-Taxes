@@ -399,13 +399,28 @@ function closedOriginRowRightFacts(h: HouseEntry): { acquiredViaRightUnconfirmed
 
 /**
  * ④⑬ SR1225-44 (결정 17) — 세컨드홈 비교 전용 칸이 열린 닫힌 행(`secondHomeCompareQuestionOpen`)의 답. 명부 행 경위(`supplyingRightRowFacts`)와 같은 규칙:
- * 일반 취득 → 없음 · 권리로 취득 + 권리 취득일이 행 취득일 이전 → 그 날 · 그 밖(날짜 없음·늦음 · 모름 · 미답) → 「모름」(결정 Q-24 (가)).
+ * 일반 취득 → 없음 · 권리로 취득(기존주택 출자 원조합원·자가 재건축은 기존주택 취득일) + 그 날이 행 취득일 이전 → 그 날 ·
+ * 상가·토지 출자 원조합원 → 인가일 + 「모름」(열린 경위 칸 `original_member_non_house`와 같다 — A3F-2) ·
+ * 그 밖(날짜 없음·늦음 · 모름 · 미답) → 「모름」(결정 Q-24 (가)).
+ * A3F-1 — 어느 답이든 `secondHomeCompareAnswerOnly`를 싣는다: 12호 비교는 닫힌 §155① 경위 칸에 남은 종전 주택 취득일(`predecessorHouseAcquisitionDate`)을 읽지 않는다.
  */
-function secondHomeCompareRowFacts(h: HouseEntry): { supplyingRightAcquisitionDate?: string; acquiredViaRightUnconfirmed?: true } {
-  if (h.secondHomeCompareRightOrigin === "general") return {};
+function secondHomeCompareRowFacts(h: HouseEntry): {
+  secondHomeCompareAnswerOnly: true;
+  supplyingRightAcquisitionDate?: string;
+  acquiredViaRightUnconfirmed?: true;
+} {
+  const only = { secondHomeCompareAnswerOnly: true } as const;
   const date = h.secondHomeCompareRightDate;
-  if (h.secondHomeCompareRightOrigin === "right" && date && date <= h.acquisitionDate) return { supplyingRightAcquisitionDate: date };
-  return { acquiredViaRightUnconfirmed: true };
+  switch (h.secondHomeCompareRightOrigin) {
+    case "general":
+      return only;
+    case "right":
+      return date && date <= h.acquisitionDate ? { ...only, supplyingRightAcquisitionDate: date } : { ...only, acquiredViaRightUnconfirmed: true };
+    case "member_non_house":
+      return date ? { ...only, supplyingRightAcquisitionDate: date, acquiredViaRightUnconfirmed: true } : { ...only, acquiredViaRightUnconfirmed: true };
+    default:
+      return { ...only, acquiredViaRightUnconfirmed: true };
+  }
 }
 
 /**

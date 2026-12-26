@@ -9,6 +9,8 @@
  * 🔑 §155① 경위 질문(`HouseEntryNewHouseOriginBlock`)이 닫힌 행(양도 주택보다 먼저 취득한 행) 중 세컨드홈 후보보다 나중에 취득한 행에만 연다
  *    (`secondHomeCompareQuestionOpen` — ④와 같은 술어). §155① 경위 칸(`acquisitionOrigin` · `rightAcquisitionDate`)과 값을 나누지 않는다.
  * 🔑 「모름」·미답은 유효한 답이다 — 특례를 유지하고 확인 필요를 알린다(결정 Q-24 (가)). ⑧은 이 칸으로 계산을 막지 않는다.
+ * 🔑 상가·토지를 출자한 원조합원은 따로 묻는다(A3F-2) — 관리처분계획 인가일을 권리 보유 시작으로 본 해석을 확인하지 못해, 열린 경위 칸
+ *    (`original_member_non_house`)과 같이 인가일로 비교하되 결론을 가를 때 확인 필요를 함께 낸다.
  * 🔴 미러링을 하지 않는다 — 답을 바꾸면 권리 취득일을 onChange에서 함께 비운다(useEffect 아님).
  */
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -38,7 +40,16 @@ export function HouseEntrySecondHomeCompareBlock({ house, onUpdate }: Props) {
         layout="stack"
         options={[
           { value: "general", label: "일반 취득 — 매매·상속·증여·신축 등", testId: "house-row-second-home-compare-general" },
-          { value: "right", label: "분양권·조합원입주권으로 취득해 완공된 주택", testId: "house-row-second-home-compare-right" },
+          {
+            value: "right",
+            label: "분양권·조합원입주권으로 취득해 완공된 주택(기존주택을 재건축한 주택 포함)",
+            testId: "house-row-second-home-compare-right",
+          },
+          {
+            value: "member_non_house",
+            label: "상가·토지를 출자한 원조합원으로 받은 주택",
+            testId: "house-row-second-home-compare-member-non-house",
+          },
           {
             value: "unknown",
             label: "모름",
@@ -58,8 +69,22 @@ export function HouseEntrySecondHomeCompareBlock({ house, onUpdate }: Props) {
             onChange={(v) => onUpdate({ secondHomeCompareRightDate: v || undefined })}
           />
           <p className="text-xs text-muted-foreground">
-            분양권은 청약 당첨일(선착순 분양은 동·호 지정 후 계약일), 승계 조합원입주권은 승계취득일, 원조합원은 관리처분계획 인가일(기존주택을 출자했다면 기존주택 취득일)입니다. 비우거나 이 주택
-            취득일보다 늦으면 확인 필요로 알립니다.
+            분양권은 청약 당첨일(선착순 분양은 동·호 지정 후 계약일), 승계 조합원입주권은 승계취득일, 기존주택을 출자한 원조합원과 기존주택을 재건축한 주택은 기존주택
+            취득일입니다. 비우거나 이 주택 취득일보다 늦으면 확인 필요로 알립니다.
+          </p>
+        </div>
+      )}
+      {house.secondHomeCompareRightOrigin === "member_non_house" && (
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">관리처분계획 인가일</label>
+          <DateInput
+            data-testid="house-row-second-home-compare-date"
+            value={house.secondHomeCompareRightDate ?? ""}
+            onChange={(v) => onUpdate({ secondHomeCompareRightDate: v || undefined })}
+          />
+          <p className="text-xs text-muted-foreground">
+            상가·토지를 출자한 원조합원은 관리처분계획 인가일로 비교합니다. 인가일을 권리 보유 시작으로 본 해석은 확인하지 못해, 인가일이 세컨드홈 후보 취득일보다
+            늦거나 비어 있으면 특례를 그대로 두고 확인 필요로 알립니다.
           </p>
         </div>
       )}
