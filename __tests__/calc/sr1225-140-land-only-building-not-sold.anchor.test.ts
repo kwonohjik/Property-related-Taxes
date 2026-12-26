@@ -134,6 +134,17 @@ describe("SR1225-140 건물을 함께 양도하지 않는 토지만 양도", () 
     expect(x.r.isExempt).toBe(false);
   }, 30_000);
 
+  it.each([
+    // [이름, 자산 덧붙임, 다른 주택] — 판정이 과세(다른 주택 있음)여도 계약 총액을 토지분으로 본 사실을 알린다(브라우저 확인에서 1채 · 2채 고지 0건이던 것)
+    ["1채", {}, 1],
+    ["2채", {}, 2],
+    ["다른 세대 1채", OTHER_HH, 1],
+  ] as [string, J, number][])("%s — 판정이 과세여도 「아니오」 고지가 한 번 실리고 「예」에는 없다", async (_n, o, n) => {
+    const hits = (x: J) => ((x.r.warnings ?? []) as string[]).filter((s) => s.includes("서면-2016-부동산-5151") && s.includes("계약 총액은 모두 토지 양도가액"));
+    expect(hits((await taxFor(LO({ ...o, ...NO }), n)).x)).toHaveLength(1);
+    expect(hits((await taxFor(LO({ ...o, ...YES }), n)).x)).toHaveLength(0);
+  }, 30_000);
+
   it("수용 예외 — 수용일부터 5년 안 잔존토지 · 이번 양도가 수용(수용일 = 양도일)이면 비과세 유지 · 5년 + 1일은 과세", async () => {
     expect((await taxFor(LO(NO), 0, undefined, EXPROP("2022-06-10"))).tax).toBe(0);
     expect((await taxFor(LO(NO), 0, undefined, EXPROP("2026-06-10"))).tax).toBe(0);
