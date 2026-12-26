@@ -386,15 +386,26 @@ export function judgeMixedUseOneHouseExemption(
   const exemptionDeemed155Base =
     inventoryIds.length === 0 ? deemedOneHouseBy155 : resolveDeemedOneHouseBy155(exemptionDeemedInput, oneHouseSpecialRules);
   /**
-   * D2-T1 — D3: §155⑦ 농어촌주택이 겹친 3주택의 §155①(단건 E-3 `ruralTemporaryTwoHouseOverlapCountHolds`와 같은 술어). 위 입력은 ⑦을 싣지 않아
-   * 이 갈래가 비과세 축에서만 빠졌다(중과 15호 ① 요소는 D2-S1로 받는다 — 한 결과 안에서 근거가 어긋났다). ⑦ 선언을 실어 다시 판정해
-   * §155①로 설 때만 받는다 — ⑦ 단독(2주택)은 아래 `special155Basis`가 맡는다.
+   * D2-T1 · D2-U1 — D3: §155⑦ 농어촌주택 또는 §155⑥1호 문화유산 주택이 겹친 3주택의 §155①(단건 E-3 `specialHouseTemporaryTwoHouseOverlapCountHolds`와
+   * 같은 두 갈래). 위 입력은 ⑥·⑦을 싣지 않아 이 갈래가 비과세 축에서만 빠졌다(중과 15호 ① 요소는 D2-S1로 받는다). 선언을 실어 다시 판정해
+   * §155①로 설 때만 받는다 — ⑥·⑦ 단독(2주택)은 아래 `special155Basis`가 맡는다.
    */
-  const ruralOverlapDeemed =
+  const overlapDeems = (facts: Partial<typeof exemptionDeemedInput>) =>
     exemptionDeemed155Base === undefined &&
-    asset.article155SpecialHouses?.ruralHouse !== undefined &&
-    resolveDeemedOneHouseBy155({ ...exemptionDeemedInput, ruralHouse: asset.article155SpecialHouses.ruralHouse }, oneHouseSpecialRules) === "temporary_two_house";
-  const exemptionDeemed155: DeemedOneHouseBasis | undefined = ruralOverlapDeemed ? "temporary_two_house" : exemptionDeemed155Base;
+    resolveDeemedOneHouseBy155({ ...exemptionDeemedInput, ...facts }, oneHouseSpecialRules) === "temporary_two_house";
+  const declared = asset.article155SpecialHouses;
+  const ruralOverlapDeemed = declared?.ruralHouse !== undefined && overlapDeems({ ruralHouse: declared.ruralHouse });
+  const heritageOverlapDeemed =
+    !ruralOverlapDeemed &&
+    declared?.culturalHeritageHouse === true &&
+    overlapDeems({ culturalHeritageHouse: true, culturalHeritageHouseId: declared.culturalHeritageHouseId });
+  /** D3로 선 경우, 주택 수에서 뺀 특례 주택의 조문 — 고지용 */
+  const overlapExcludedClause = ruralOverlapDeemed
+    ? `${TRANSFER.TEMPORARY_TWO_HOUSE}⑦ 농어촌주택`
+    : heritageOverlapDeemed
+      ? `${TRANSFER.CULTURAL_HERITAGE_HOUSE} 문화유산 주택`
+      : undefined;
+  const exemptionDeemed155: DeemedOneHouseBasis | undefined = overlapExcludedClause ? "temporary_two_house" : exemptionDeemed155Base;
   // 제외 후 1채 이하면 주택 수 축이 충족된다(§89①3호 가목). 제외가 0이면 호출부 판정 그대로.
   // §155 의제가 성립하면 「1세대1주택으로 보아」 주택 수 축이 충족된다(OH-09).
   // E-14i — 제외 분기도 「1세대가」(§89①3호가목·영 §154①)를 본다. 조특법 §99의4①·§98의9①·§98의7② 등은 주택 수에서
@@ -522,10 +533,10 @@ export function judgeMixedUseOneHouseExemption(
     warnings.push(giftPriorNotice.reason);
   }
   // §155⑥⑦⑧ 의제가 비과세를 연 경우 — 겸용주택에 이 특례를 적용한 정면 해석례가 없어 사실대로 알린다(S08-3).
-  //   D2-T1 — ⑦을 뺀 3주택의 §155①(D3)도 겸용주택을 ⑦의 「일반주택」으로 본 것이라 같은 고지를 낸다.
-  if (((!houseCountOkWithoutSpecial155 && special155Basis !== undefined) || ruralOverlapDeemed) && isOneHouseExempt) {
+  //   D2-T1 · D2-U1 — ⑥·⑦을 뺀 3주택의 §155①(D3)도 겸용주택을 그 항의 「일반주택」으로 본 것이라 같은 고지를 낸다.
+  if (((!houseCountOkWithoutSpecial155 && special155Basis !== undefined) || overlapExcludedClause) && isOneHouseExempt) {
     warnings.push(
-      `겸용주택의 주택 부분을 「${ruralOverlapDeemed ? `${TRANSFER.TEMPORARY_TWO_HOUSE}⑦ 농어촌주택을 뺀 §155①` : special155Basis}」에 따라 1세대1주택으로 보아 영 §154①을 적용했습니다 — ` +
+      `겸용주택의 주택 부분을 「${overlapExcludedClause ? `${overlapExcludedClause}을 뺀 §155①` : special155Basis}」에 따라 1세대1주택으로 보아 영 §154①을 적용했습니다 — ` +
         "같은 영 §154③이 겸용주택을 주택으로 보고 §155⑥·⑦·⑧의 「일반주택」에서 겸용주택을 빼는 문언은 없으나, " +
         "겸용주택 양도에 이 특례를 정면으로 적용한 해석례는 확인하지 못했습니다 — 확인 필요",
     );
@@ -585,6 +596,7 @@ export function judgeMixedUseOneHouseExemption(
         mergeFacts: exemptionDeemedInput,
         rentalResidenceDeemed: rentalResidence?.deemed === true,
         ruralOverlap: ruralOverlapDeemed,
+        heritageOverlap: heritageOverlapDeemed,
         special155Basis: houseCountOkWithoutSpecial155 ? undefined : special155Basis,
         decisiveProviso,
       })

@@ -183,6 +183,39 @@ describe("SR1225-136 결정 14 — 바꾼 부분은 15호에서 빼지 않는다
   });
 
   /**
+   * D2-U1 — 같은 D3의 ⑥ 쪽(§155⑥1호 국가유산주택 + 2025-02-01 신규주택 3주택). 일반 엔진은 ⑥·⑦을 한 술어
+   * (`specialHouseTemporaryTwoHouseOverlapCountHolds`)로 받는데 겸용 단건은 ⑥ 선언을 싣지 않아 갈렸다.
+   * 종전 단건 ↔ 함께 양도: 11억 247,140,629 ↔ 29,896,613 · 15억 357,342,608 ↔ 48,220,314 ·
+   * 용도변경 11억 295,999,722 ↔ 9,468,301 · 용도변경 20억 582,531,528 ↔ 47,071,006.
+   */
+  const D3H = [HERITAGE, other("n2", { acquisitionDate: "2025-02-01" })];
+  it.each<[string, boolean, number, number, number]>([
+    ["1100000000", false, 0, 0, 0],
+    ["1500000000", false, 48_220_314, 48_220_314, 0],
+    ["1100000000", true, 140_758_705, 140_758_706, 1],
+    ["2000000000", true, 297_874_602, 297_874_602, 1],
+  ])("D2-U1 D3 §155⑥1호 + §155① 3주택 %s · 용도변경 %s — 비과세 · 중과 축이 같은 의제(단건 = 함께 양도 = 지분)", async (price, change, tax, shareTax, notices) => {
+    const asset = change ? C2H("2026-01-10", { actualSalePrice: price }) : MIX({ useEstimatedAcquisition: true, fixedAcquisitionPrice: "", actualSalePrice: price });
+    const form = mkForm({ assets: [asset], houses: D3H });
+    const single = await run(form);
+    expect(single.tax).toBe(tax);
+    expect(single.result.housingPart.exemptBasis).toBe("일시적 2주택 (§155①) · 문화유산 주택 제외 (§155⑥1호)");
+    expect(count(single.warnings, "「소득세법 시행령 §155⑥1호 문화유산 주택을 뺀 §155①」에 따라 1세대1주택으로 보아")).toBe(1);
+    expect(single.result.multiHouseSurcharge.exclusionReasons.map((r: J) => r.type)).toEqual(["temporary_two_house"]);
+    if (tax > 0) expect(single.result.total.partRateClauses.find((p: J) => p.kind === "housing").rateClause).toBe("104-1-1");
+    expect(count(single.warnings, NOTICE)).toBe(notices);
+    if (change) {
+      expect(single.result.usageChangeSurcharge).toMatchObject({ applied: true, lthdExcluded: true, surchargeAddon: 0.3 });
+      expect(single.result.total.partRateClauses.find((p: J) => p.kind === "housing_usage_change").rateClause).toBe("104-7-3");
+    }
+    const bundled = await run(withLand(form));
+    expect(bundled.tax).toBe(tax);
+    expect(count(bundled.warnings, NOTICE)).toBe(notices);
+    expect((await run(landFirst(form))).tax).toBe(tax);
+    expect((await run(split6040(form))).tax).toBe(shareTax);
+  });
+
+  /**
    * D2-S2 — D2-R1 정정은 용도변경이 없는 겸용 묶음도 바꾼다: 묶음 서브엔진이 §155② · §155⑥⑦⑧로 주택분 비과세를 보아 §154③ 본문(상가 카드의 주택 취급)이
    * 단건과 같아졌다. 종전(65b881ae0의 `mixed-use-companion-items.ts`) 함께 양도 · 토지 주 자산 29,896,613(§155②), 지분 29,896,614 — 단건은 0.
    */

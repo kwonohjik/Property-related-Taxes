@@ -66,14 +66,24 @@ export function resolveMixedUseSurchargeDeemed(ctx: {
   const { isOneHousehold, surcharge15Count, inheritedExcludedCount, transferDate, deemedInput } = ctx;
   const { special155Facts, clause2ForSurcharge } = ctx;
   /**
-   * D2-S1 — §155⑦ 농어촌주택도 15호 「제155조 … 에 따라 … 1개의 주택을 소유하고 있는 것으로 보거나」의 의제다(영 §167의3①13호도 같은 문언).
-   * 비과세 축 입력(`deemedInput`)은 ⑦을 싣지 않으므로(⑦ 비과세는 `special155Basis`가 따로 판정) 중과 ① 요소만 같은 선언을 실어
-   * 다시 판정한다 — 단건 `resolveSurchargeDeemedOneHouseDetail`의 `resolveDeemedOneHouseBy155`(⑦을 ①보다 먼저 · ⑦+① 3주택 겹침 D3)와 같은 술어.
-   * D3(⑦+①)은 비과세 축도 같은 선언으로 다시 판정한다(D2-T1 · `judgeMixedUseOneHouseExemption`의 `ruralOverlapDeemed`) — 두 축의 결론이 같다.
+   * D2-S1 · D2-U1 — §155⑦ 농어촌주택 · §155⑥1호 문화유산 주택도 15호 「제155조 … 에 따라 … 1개의 주택을 소유하고 있는 것으로 보거나」의
+   * 의제다(영 §167의3①13호도 같은 문언). 비과세 축 입력(`deemedInput`)은 ⑥·⑦을 싣지 않으므로(그 비과세는 `special155Basis`가 따로 판정)
+   * 중과 ① 요소만 같은 선언을 실어 다시 판정한다 — 단건 `resolveSurchargeDeemedOneHouseDetail`의 `resolveDeemedOneHouseBy155`
+   * (⑦을 ①보다 먼저 · ⑥·⑦+① 3주택 겹침 D3)와 같은 술어. D3는 비과세 축도 같은 선언으로 다시 판정한다
+   * (D2-T1 · `judgeMixedUseOneHouseExemption`) — 두 축의 결론이 같다. ⑥ 단독(2주택)은 아래 `cultural155Deemed`가 맡는다.
    */
-  const deemedOneHouseBy155 = special155Facts?.ruralHouse
-    ? resolveDeemedOneHouseBy155({ ...deemedInput, ruralHouse: special155Facts.ruralHouse }, ctx.oneHouseSpecialRules)
-    : ctx.deemedOneHouseBy155;
+  const deemedOneHouseBy155 =
+    special155Facts?.ruralHouse || special155Facts?.culturalHeritageHouse
+      ? resolveDeemedOneHouseBy155(
+          {
+            ...deemedInput,
+            ruralHouse: special155Facts.ruralHouse,
+            culturalHeritageHouse: special155Facts.culturalHeritageHouse,
+            culturalHeritageHouseId: special155Facts.culturalHeritageHouseId,
+          },
+          ctx.oneHouseSpecialRules,
+        )
+      : ctx.deemedOneHouseBy155;
   // E-14a — 확인된 조특법 감면주택 제외만으로 1주택(단건과 같은 술어). 상속 경로가 서면 쓰지 않는다.
   const specialDeemed = specialActHouseExclusionBasis({
     isOneHousehold,

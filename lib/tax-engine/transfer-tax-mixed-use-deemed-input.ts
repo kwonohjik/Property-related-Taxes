@@ -53,6 +53,7 @@ export function buildMixedDeemedInput<R extends object>(
     //   (`ruralHouse` 미전달 → §155⑦ 불성립). ⑥·⑦·⑧의 **비과세** 판정은 아래 `special155Basis`(`article155SpecialHouses`)가 맡는다(S08-3 — `transfer-tax-mixed-use-exemption.ts`).
     //   중과 쪽으로의 전달은 ⑥·⑧은 `culturalOrUnavoidableDeemingBasis`(#16 — 상속·조특법 제외로 2주택이 된 세대),
     //   ⑦은 같은 선언을 실어 의제를 다시 판정하는 `resolveMixedUseSurchargeDeemed`(D2-S1)가 맡는다.
+    //   ⑥·⑦이 §155①과 겹친 3주택(D3)은 두 축 모두 선언을 실어 다시 판정한다(D2-T1 · D2-U1).
     // `householdHousingCount`는 §155①(일시적 2주택)·④⑤ 합가 의제의 「2주택」 판정에 쓴다 —
     //   단건 E-3·E-3.5와 같은 비과세 축(폼 세대 주택 수, 겸용주택 자신 포함 · 조특법 제외 후)이다.
     //   E-14 — 단건 15호 ① 요소와 같은 규칙(`surcharge15HouseCount`) · E-14d §155②③ 제외 포함.
