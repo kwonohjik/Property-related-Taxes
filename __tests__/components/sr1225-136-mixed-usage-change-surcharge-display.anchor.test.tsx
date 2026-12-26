@@ -27,10 +27,11 @@ const C2H = (price: string): J =>
     useEstimatedAcquisition: true, fixedAcquisitionPrice: "", hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house",
     partialChangeDate: "2026-01-10", actualSalePrice: price, ...PART,
   });
-const EXCLUDED = "다주택 중과 대상이라 장기보유특별공제 배제(소득세법 §95② 본문 괄호·§104⑦ — 당초 주택분과 달리 15호 배제 없음 · 확인 필요)";
+const EXCLUDED = "다주택 중과 대상이라 장기보유특별공제 배제(소득세법 §95② 본문 괄호·§104⑦ — 당초 주택분과 달리 1세대1주택 의제 주택의 중과 배제 없음 · 확인 필요)";
 
-async function show(price: string) {
-  const form = mkForm({ assets: [C2H(price)], houses: [other("n1", { acquisitionDate: "2025-02-01" })] });
+const TEMP2 = [other("n1", { acquisitionDate: "2025-02-01" })];
+async function show(price: string, houses: J[] = TEMP2) {
+  const form = mkForm({ assets: [C2H(price)], houses });
   const r = await run(form);
   const text = render(<MixedUseResultCard breakdown={r.result} formData={form} />).container.textContent ?? "";
   const items = buildStatementItems(mixedUseToFilingResult(r.result), form, form.assets[0], undefined, undefined);
@@ -42,6 +43,10 @@ describe("SR1225-136 결정 14 — 바꾼 부분 중과 표시", () => {
     const { r, text, item } = await show("1100000000");
     expect(r.tax).toBe(118_607_175);
     expect(text).toContain("다주택 중과세 판정 상세"); // 종전: 당초 주택분이 비과세라 그리지 않았다
+    // D2-R2 — 어느 부분 판정인지 머리말. 당초 주택분은 비과세라 그 판정 카드는 그리지 않는다.
+    expect(text).toContain("다주택 중과 판정 — 상가에서 바꾼 부분");
+    expect(text).not.toContain("다주택 중과 판정 — 당초 주택분");
+    expect(text.split("다주택 중과세 판정 상세").length - 1).toBe(1);
     expect(text).toContain("미달로 과세 · 그 부분은 다주택 중과(장기보유특별공제 배제))");
     expect(text).toContain("장기보유공제 (바꾼 부분 배제(다주택 중과))");
     expect(text).toContain(`바꾼 부분 224,015,301 — ${EXCLUDED}`);
@@ -60,5 +65,22 @@ describe("SR1225-136 결정 14 — 바꾼 부분 중과 표시", () => {
     expect(text).toContain("장기보유공제 (당초 주택분 표1 24.00% · 바꾼 부분 배제(다주택 중과))");
     expect(item("ltHousingPart").formula).toBe(`당초 주택분 34,926,545 × 표1 [보유 12년 24%] = 8,382,370 + 바꾼 부분 410,900,547 — ${EXCLUDED} → 8,382,370`);
     expect(text).toContain("세율구분 코드---1-101-10");
+    // D2-R2 — 당초 주택분이 과세돼도 바꾼 부분 판정을 따로 그린다(종전: 당초 주택분 판정 「일시적 2주택 특례」 배제 카드 하나뿐).
+    expect(text).toContain("다주택 중과 판정 — 당초 주택분");
+    expect(text).toContain("다주택 중과 판정 — 상가에서 바꾼 부분");
+    expect(text.split("다주택 중과세 판정 상세").length - 1).toBe(2);
+    const changedCard = text.slice(text.indexOf("다주택 중과 판정 — 상가에서 바꾼 부분"));
+    expect(changedCard).not.toContain("일시적 2주택 특례");
+    expect(text.slice(text.indexOf("다주택 중과 판정 — 당초 주택분"), text.indexOf("다주택 중과 판정 — 상가에서 바꾼 부분"))).toContain("일시적 2주택 특례");
+  });
+
+  it("D2-R3 3주택(§155① + §155② 상속주택) — 장특 배제 문구에 2주택 호(15호)를 적지 않는다", async () => {
+    const inh = other("n2", { isInherited: true, inheritedDate: "2020-05-01", acquisitionDate: "2020-05-01", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true });
+    const { r, text, item } = await show("1100000000", [...TEMP2, inh]);
+    expect(r.tax).toBe(140_758_705);
+    expect(r.result.usageChangeSurcharge).toMatchObject({ applied: true, surchargeAddon: 0.3, houseCount: 3 });
+    expect(text).toContain(EXCLUDED);
+    expect(text).not.toContain("15호 배제 없음");
+    expect(item("ltHousingPart").formula).toContain(EXCLUDED);
   });
 });

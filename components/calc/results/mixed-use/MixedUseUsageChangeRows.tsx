@@ -11,8 +11,8 @@ import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inher
 
 type Chg = NonNullable<MixedUseHousingPart["usageChangePart"]>;
 
-/** SR1225-136(결정 14) — 바꾼 부분 장특 배제 문구(결과 화면 · 상세명세서 공용) */
-export const USAGE_CHANGE_SURCHARGE_LTHD_TEXT = "다주택 중과 대상이라 장기보유특별공제 배제(소득세법 §95② 본문 괄호·§104⑦ — 당초 주택분과 달리 15호 배제 없음 · 확인 필요)";
+/** SR1225-136(결정 14) — 바꾼 부분 장특 배제 문구(결과 화면 · 상세명세서 공용). 호 번호는 적지 않는다 — 2주택은 영 §167의10①15호, 3주택 이상은 §167의3①13호 등 세대마다 다르다(D2-R3). */
+export const USAGE_CHANGE_SURCHARGE_LTHD_TEXT = "다주택 중과 대상이라 장기보유특별공제 배제(소득세법 §95② 본문 괄호·§104⑦ — 당초 주택분과 달리 1세대1주택 의제 주택의 중과 배제 없음 · 확인 필요)";
 
 function UsageChangeShareFormula({ h, u }: { h: MixedUseHousingPart; u: Chg }) {
   // 엔진은 부수토지(비사업용 이전분 · 증축 증가분을 뺀 몫)와 건물을 각각 면적 비율로 나눈다
