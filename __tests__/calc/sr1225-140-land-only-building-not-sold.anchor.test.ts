@@ -220,6 +220,31 @@ describe("SR1225-140 건물을 함께 양도하지 않는 토지만 양도", () 
     expect(reasonHits(yes)).toEqual([]);
   }, 30_000);
 
+  it.each([
+    // [이름, 자산 덧붙임] — D3-X1 시료(1채 + 분양권 · §89② 배제로 과세)에서 「예」로 답해도 표2가 서지 않는 입력: 「아니오」가 닫을 표2가 없다.
+    ["거주 2년 미만(0개월)", { residencePeriodMonthsAsset: "0" }],
+    ["토지 보유 3년 미만(2023-03-15 취득)", { residencePeriodMonthsAsset: "120", landAcquisitionDate: "2023-03-15" }],
+  ] as [string, J][])("D3-Z1 — %s면 「아니오」여도 표2 닫음 사유 고지(§72② · 5151)를 싣지 않는다 · 「예」와 공제율이 같다 · 계약 총액 고지는 그대로", async (_n, o) => {
+    const form = { presaleRights: [{ id: "p1", type: "presale_right", acquisitionDate: "2022-03-01", region: "capital" }], householdNoPresaleRightsConfirmed: false };
+    const no = (await taxFor(LO({ ...NO, ...o }), 0, "2025-06-10", form)).x;
+    const yes = (await taxFor(LO({ ...YES, ...o }), 0, "2025-06-10", form)).x;
+    expect(no.r.isExempt).toBe(false);
+    expect(yes.r.isExempt).toBe(false);
+    // 「예」는 양도가액을 건물 기준시가로 나눠 양도차익이 달라 공제액 대신 공제율을 맞댄다 — 둘 다 표1(또는 0)이다.
+    expect(no.r.longTermHoldingRate).toBe(yes.r.longTermHoldingRate);
+    expect(reasonHits(no)).toEqual([]);
+    expect(((no.r.warnings ?? []) as string[]).filter((s) => s.includes("계약 총액은 모두 토지 양도가액"))).toHaveLength(1);
+  }, 30_000);
+
+  it("D3-Z2 — 「아니오」의 계산 단계는 「타인 소유」가 아니라 계약 총액 전부를 토지분으로 본 사실을 적는다 · 「예」(건물 타인 소유)는 그대로", async () => {
+    const stepOf = (x: J) => ((x.r.steps ?? []) as { label: string; formula: string }[]).find((s) => s.label.startsWith("본인 신고분"));
+    const no = stepOf((await taxFor(LO(NO), 2)).x); // 다른 주택 2채 — 「예」도 과세라 계산 단계가 실린다
+    expect(no?.formula).toBe("계약 총액 1,000,000,000 전부를 토지 양도가액으로 봄 — 건물은 이번 양도 아님");
+    expect(no?.formula).not.toContain("타인 소유");
+    const yes = stepOf((await taxFor(LO(YES), 2)).x);
+    expect(yes?.formula).toBe("일괄양도가액 1,000,000,000 중 토지 분만 신고 — 나머지는 타인 소유");
+  }, 30_000);
+
   it("수용 예외 — 수용일부터 5년 안 잔존토지 · 이번 양도가 수용(수용일 = 양도일)이면 비과세 유지 · 5년 + 1일은 과세", async () => {
     expect((await taxFor(LO(NO), 0, undefined, EXPROP("2022-06-10"))).tax).toBe(0);
     expect((await taxFor(LO(NO), 0, undefined, EXPROP("2026-06-10"))).tax).toBe(0);

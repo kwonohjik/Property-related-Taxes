@@ -361,7 +361,7 @@ function calculateTransferTaxCore(
     const selfLabel = selfOwns === "building_only" ? "건물" : "토지";
     steps.push({
       label: `본인 신고분: ${selfLabel}`,
-      formula: `일괄양도가액 ${input.transferPrice.toLocaleString("ko-KR")} 중 ${selfLabel} 분만 신고 — 나머지는 타인 소유`,
+      formula: splitDetail.landOnlyBuildingNotSold ? `계약 총액 ${input.transferPrice.toLocaleString("ko-KR")} 전부를 토지 양도가액으로 봄 — 건물은 이번 양도 아님` : `일괄양도가액 ${input.transferPrice.toLocaleString("ko-KR")} 중 ${selfLabel} 분만 신고 — 나머지는 타인 소유`, // 「아니오」(SR1225-140)
       amount: transferGain,
       legalBasis: TRANSFER.TRANSFER_GAIN,
     });
