@@ -263,3 +263,10 @@ export function calcAggregationExcludedStream(
     ...(creditResult.filingCreditReported ? { filingCreditReported: creditResult.filingCreditReported } : {}),
   };
 }
+
+/** 결과에 싣는 합산배제 스트림 echo(`aggregationExcludedDetail`) — 메인·특례 2-스트림 공용 */
+export function aggregationExcludedDetailOf(aggExcl: ReturnType<typeof calcAggregationExcludedStream> | null) {
+  if (!aggExcl) return undefined;
+  const { grossValue, taxBase, computedTax, generationSkipSurcharge, totalCredit, finalTax, breakdown, classes, filingCreditReported } = aggExcl;
+  return { grossValue, taxBase, computedTax, generationSkipSurcharge, totalCredit, finalTax, breakdown, classes, filingCreditReported };
+}

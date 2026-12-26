@@ -8,9 +8,10 @@ import { test, expect } from "@playwright/test";
  */
 test.describe("가업상속공제 사후관리 시뮬레이터", () => {
   const PREFILL =
-    // ⚠️ baseTaxable 필수 — canCalculate가 "빈칸=silent 0 방지"로 명시 입력을 요구한다
-    //    (page.tsx:152). 실제 호출부도 이 파라미터를 붙인다(InheritanceTaxResultView.tsx:453).
-    "/calc/family-business-postmgmt?originalDeduction=10000000000&baseTaxable=20000000000" +
+    // ⚠️ 당초 신고 내용(estateValue·rawDeduction·deductionLimit) 필수 — canCalculate가 "빈칸=silent 0 방지"로
+    //    명시 입력을 요구한다. 실제 호출부도 붙인다(InheritancePostMgmtNotices — originalReturnQuery).
+    "/calc/family-business-postmgmt?originalDeduction=10000000000" +
+    "&estateValue=30500000000&rawDeduction=10500000000&deductionLimit=30500000000" +
     "&deathDate=2025-01-01&filingDeadline=2025-07-31";
 
   async function setViolationDate(card: ReturnType<import("@playwright/test").Page["getByTestId"]>, y: string, m: string, d: string) {
@@ -57,6 +58,22 @@ test.describe("가업상속공제 사후관리 시뮬레이터", () => {
     // 내부 코드(outside_five_year_period)가 아니라 한국어 사유를 보인다 (RO2612 r2-aux-results-07)
     await expect(result).toContainText("면제 (5년 사후관리기간 경과 · 상증법 §18의2⑤)");
     await expect(result).not.toContainText("outside_five_year_period");
+  });
+
+  test("당초 공제적용한도액 0원 → 추징 0원 + 입력·결과 안내 (공제받은 금액 없음)", async ({ page }) => {
+    await page.goto(PREFILL.replace("deductionLimit=30500000000", "deductionLimit=0"));
+    const notice = page.getByTestId("postmgmt-zero-limit-notice");
+    await expect(notice).toHaveCount(1); // 입력 화면
+    await page.getByText("가업 미종사", { exact: false }).first().click();
+    await setViolationDate(page.getByTestId("violation-0"), "2026", "06", "01");
+    await page.getByRole("button", { name: "추징세액 계산" }).click();
+
+    const result = page.getByTestId("fb-postmgmt-result");
+    await expect(result.getByTestId("postmgmt-zero-limit-notice")).toContainText("공제받은 금액이 없는 것으로 보아");
+    await expect(page.getByTestId("fb-postmgmt-net")).toHaveText("0");
+    await expect(page.getByTestId("fb-postmgmt-deadline-0")).toHaveText("—");
+    await expect(page.getByTestId("postmgmt-recalc-rows")).toHaveCount(0);
+    await expect(result).not.toContainText("산입");
   });
 
   test("PR-5: cgt querystring → 양도소득세 환원 공제(§18의2⑩) prefill", async ({ page }) => {

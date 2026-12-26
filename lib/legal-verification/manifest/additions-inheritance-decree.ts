@@ -164,7 +164,14 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH_DECREE.NON_TAXABLE_ESTATE",
     citation: "상증령 §8",
-    keywords: ["비과세되는 상속재산", "제사를 주재하는 상속인", "금양임야", "묘토인 농지"],
+    // ③ 단서의 두 한도 — 시기 게이트(GRAVE_GROUP_LIMIT_FROM·RITUAL_LIMIT_FROM)의 현행 쪽
+    keywords: ["비과세되는 상속재산", "제사를 주재하는 상속인", "금양임야", "묘토인 농지", "2억원을 한도로 하고", "1천만원을 한도로 한다"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_DECREE.FUNERAL_EXPENSE",
+    citation: "상증령 §9",
+    keywords: ["장례에 직접 소요된 금액", "500만원 미만인 경우에는 500만원으로", "1천만원을 초과하는 경우에는 1천만원으로", "봉안시설 또는 자연장지"],
     keywordMode: "ALL",
   },
   // ── §22 금융재산 범위·§23 재해손실 — KoreanLaw 현행(영 2026.10.1.·칙 2026.3.20. 시행) 본문 실독(2026-12-25) ──
@@ -730,6 +737,14 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "직선거리 30킬로미터 이내",
       "18세 이상인 직계비속",
     ],
+    keywordMode: "ALL",
+  },
+  // ── 조특령 §27의5② 창업자금의 뜻 — KoreanLaw MCP 현행(시행 2026.12.3.) 실독 2026-12-26 ──
+  {
+    // inheritance-gift-tax-credit.ts TAX_CREDIT.STARTUP_FUND_USE — 특정법인 이익의 창업자금 특례 귀속 차단(gift-special-stream.ts)
+    id: "TAX_CREDIT.STARTUP_FUND_USE",
+    citation: "조특령 §27의5②",
+    keywords: ["창업에 직접 사용되는 다음 각 호의 어느 하나에 해당하는 자금", "사업장의 임차보증금"],
     keywordMode: "ALL",
   },
   // ── 조특령 §27의6② 가업승계 특례 수증자 2인 이상 각자 세액 — KoreanLaw MCP 현행(시행 2026.12.3.) 실독 2026-12-10 ──

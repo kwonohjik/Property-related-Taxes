@@ -418,3 +418,12 @@ export function getHighRiskRules(): ExemptionRule[] {
 export function getExemptionTreatment(rule: ExemptionRule): ExemptionTreatment {
   return rule.taxTreatment ?? "non_taxable";
 }
+
+/** §8③ 단서의 시기 — 상속개시일이 없으면 현행(한도 적용) */
+export function isGraveGroupCapEra(deathDate: string | undefined): boolean {
+  return !(deathDate && deathDate < EXEMPTION.GRAVE_GROUP_LIMIT_FROM);
+}
+
+export function isRitualLimitEra(deathDate: string | undefined): boolean {
+  return !(deathDate && deathDate < EXEMPTION.RITUAL_LIMIT_FROM);
+}

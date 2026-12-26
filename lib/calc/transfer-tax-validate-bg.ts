@@ -76,7 +76,7 @@ import { successorRightStdPriceAtAcq } from "./transfer-successor-right";
 import { buildBurdenedGiftInfo } from "./transfer-tax-api-burdened-gift";
 import { bgGiftValuationC } from "./transfer-tax-api-burdened-gift";
 import { stdPriceAtTransferComesFromElsewhere } from "./burdened-gift-transfer-price-scope";
-import { bgAnyCarryover, bgCarryoverForm, bgCarryoverParts } from "./bg-carryover-parts";
+import { bgAnyCarryover, bgCarryoverForm, bgCarryoverParts, bgCoDonorStdParts, bgStrayLandBuildingStd } from "./bg-carryover-parts";
 import { bgConvertedCarryoverReadsGiftValuation } from "./bg-carryover-parts";
 import { transferorGiftValuationError } from "./transfer-tax-validate-bg-carryover-b";
 import { convertedCarryoverValuationError } from "./transfer-tax-validate-bg-carryover-b";
@@ -255,6 +255,8 @@ export function validateBurdenedGiftAsset(
    */
   // 일반건물은 토지·건물 중 한 파트라도 이월과세면 연다 — 증여받은 파트의 칸만 요구한다(`gb-bg-part-carryover-calc.plan.md` §4.5).
   if (bgAnyCarryover(asset)) {
+    if (bgCoDonorNeedsStdPrice(asset) && bgStrayLandBuildingStd(asset))
+      return fieldError("bgCoDonorBuildingStdPriceAtAcq", `${label}: 토지에는 건물이 없습니다 — 「당초 증여자 취득 당시 건물 기준시가」의 금액이 토지의 기준시가이면 토지 칸에 옮기고, 건물 칸은 지우세요.`);
     const missing = missingCoDonorBasisLabel(asset);
     if (missing) {
       return fieldError(missing.field, `${label}: 이월과세가 적용되므로 「당초 증여자」(= 양도인에게 이 자산을 증여한 사람)의 ${missing.label}을(를) 입력하세요. 소득세법 제97조의2 제1항 제1호가 취득가액을 당초 증여자의 취득 당시 금액으로 정하는데, 부담부증여의 취득가액은 같은 법 시행령 제159조 제1항 제1호가 양도인 기준으로 따로 산정하므로 두 값이 모두 필요합니다(같은 조 제2항 제3호의 세액 비교).`);
@@ -267,7 +269,7 @@ export function validateBurdenedGiftAsset(
       return fieldError("bgCoDonorBuildingStdPriceAtAcq", `${label}: 일반건물의 당초 증여자 취득 당시 건물 기준시가는 0일 수 없습니다 — 당초 증여자가 건물을 신축했으면 사용승인일 당시(「소득세법 시행령」 제162조 제1항 제4호) 건물 기준시가를 입력하세요.`);
     // 증여받은 파트의 당초 증여자 취득시 기준시가 합이 0 — 기준시가 평가 · 담보 승 · 환산(K-5)은 시나리오 A 취득가액이 0이 된다. 엔진은 세 경우 모두 400이다
     //   (환산은 `transfer-tax-burdened-gift-step.ts` · 계획서 vp2c §22). 매매사례가액 · 감정가액(담보 승 아님)은 이 칸을 개산공제 base로만 쓴다.
-    const coParts = bgCarryoverParts(asset);
+    const coParts = bgCoDonorStdParts(asset);
     const coStdSum = (coParts.land ? parseAmount(asset.bgCoDonorLandStdPriceAtAcq) || 0 : 0) + (coParts.building ? parseAmount(asset.bgCoDonorBuildingStdPriceAtAcq) || 0 : 0);
     const coPresumed = asset.bgValuationMode === "sangjeungbeop_market" && isBgPresumedMethod(asset.bgAcquisitionMethod) && !bgCollateralForcesStdAcq(asset);
     if (bgCoDonorNeedsStdPrice(asset) && !coPresumed && coStdSum <= 0)

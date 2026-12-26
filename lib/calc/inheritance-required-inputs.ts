@@ -32,6 +32,7 @@ import { isInheritanceTaxPayer } from "@/lib/tax-engine/inheritance-gift-common"
 import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
 import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
 import { INH } from "@/lib/tax-engine/legal-codes";
@@ -457,8 +458,28 @@ function renouncedSeniorGuide(h: Heir, heirs: readonly Heir[]): string {
   return ` 선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 ${steps.filter(Boolean).join(" ")}`;
 }
 
-/** 배분할 수 없는 사람을 고치는 방법 — 차단 문구와 배분 화면이 같이 쓴다 */
-export function nonPayerFixGuide(h: Heir, heirs: readonly Heir[]): string {
+/**
+ * 손자녀(수유자 + 세대생략)로 바꾸면 상속인이 되는 카드에만 — 자녀가 모두 포기했고 배우자 등 앞 순위가 상속하지 않는 경우.
+ * 배우자가 상속하면 켜도 상속인이 되지 않는다(대법원 2020그42).
+ */
+export function presumedGrandchildHint(h: Heir, heirs: readonly Heir[]): string {
+  const isOther = h.relation === "other";
+  if (!isOther && (h.relation !== "legatee" || h.isGenerationSkipBeneficiary)) return "";
+  const asGrandchild = heirs.map((x): Heir =>
+    x.id === h.id ? { ...x, relation: "legatee", isGenerationSkipBeneficiary: true } : x,
+  );
+  if (!statutoryHeirIds(asGrandchild).has(h.id)) return "";
+  const how = isOther
+    ? "1단계 「상속인 편집」의 「관계 변경」에서 수유자로 바꾼 뒤 「세대생략 할증 대상」을 켜세요."
+    : "그 손자녀(수유자) 카드에서 「세대생략 할증 대상」을 켜세요.";
+  return ` 자녀가 모두 상속을 포기해 손자녀가 상속인이면 ${how}`;
+}
+
+/**
+ * 배분할 수 없는 사람을 고치는 방법 — 차단 문구와 배분 화면이 같이 쓴다.
+ * `heirsOnly`(추정상속재산)는 수유자에게도 배분할 수 없어 「수유자로 바꾸세요」를 말하지 않고, 상속인이 되는 길만 알린다.
+ */
+export function nonPayerFixGuide(h: Heir, heirs: readonly Heir[], heirsOnly = false): string {
   if (isSubstituteRankMissing(h)) {
     return "대습상속인의 원래 상속순위를 고르지 않아 상속인으로 볼 수 없습니다. 1단계 「상속인 편집」에서 사망한 자녀·형제자매 중 하나를 고르세요.";
   }
@@ -468,6 +489,7 @@ export function nonPayerFixGuide(h: Heir, heirs: readonly Heir[]): string {
       : h.isHeir === false
         ? " 상속인이면 같은 창에서 「상속인 여부」나 「대습상속인」을 켜세요."
         : " 대습상속인이면 같은 창에서 「대습상속인」을 켜세요.";
+  if (heirsOnly) return `${presumedGrandchildHint(h, heirs)}${heirToggle}${renouncedSeniorGuide(h, heirs)}`.trim();
   // 「기타」로 넣은 손자녀는 상속인이 돼도 세대생략 할증(§27)이 붙지 않는다
   const grandchild = heirToggle && " 손자녀이면 수유자로 바꾼 뒤 「세대생략 할증 대상」도 켜세요.";
   return `유증·사인증여 등을 받은 사람이면 1단계 「상속인 편집」의 「관계 변경」에서 수유자로 바꾸세요.${grandchild}${heirToggle}${renouncedSeniorGuide(h, heirs)}`;
@@ -504,6 +526,7 @@ export function nonPayerAllocationIssues(
     allocations: readonly HeirAllocation[] | undefined,
     label: string,
     otherwise: string,
+    heirsOnly = false,
   ) => {
     for (const a of allocations ?? []) {
       const h = a.amount > 0 && ids.has(a.heirId) ? input.heirs.find((x) => x.id === a.heirId) : undefined;
@@ -514,7 +537,7 @@ export function nonPayerAllocationIssues(
         path: [key, index, "heirAllocations"],
         message: isSubstituteRankMissing(h)
           ? `${label}: 배분받은 ${who}은(는) ${nonPayerFixGuide(h, input.heirs)}`
-          : `${label}: 배분받은 ${who}은(는) 이 상속의 상속인·수유자가 아닙니다. ${nonPayerFixGuide(h, input.heirs)} ${otherwise} (${INH.LEGATEE_DEFINITION} · ${INH.TAXPAYER_SHARE})`,
+          : `${[`${label}: 배분받은 ${who}은(는) 이 상속의 상속인·수유자가 아닙니다.`, nonPayerFixGuide(h, input.heirs, heirsOnly), otherwise].filter(Boolean).join(" ")} (${INH.LEGATEE_DEFINITION} · ${INH.TAXPAYER_SHARE})`,
       });
     }
   };
@@ -530,7 +553,15 @@ export function nonPayerAllocationIssues(
   );
   input.presumedItems?.forEach((it, i) => {
     if (evaluatePresumedItem(it, input.deathDate).addedAmount <= 0) return;
-    check("presumedItems", i, it.heirAllocations, `추정상속재산 「${PRESUMED_CATEGORY_META[it.category].label}」`, TO_PAYER);
+    check(
+      "presumedItems",
+      i,
+      it.heirAllocations,
+      `추정상속재산 「${PRESUMED_CATEGORY_META[it.category].label}」`,
+      // 추정상속재산은 수유자도 받을 수 없다(`presumedNonHeirAllocationIssues`)
+      "추정상속재산은 수유자에게도 배분할 수 없으니 상속인에게 배분하세요.",
+      true,
+    );
   });
   input.exemptions?.forEach((it, i) =>
     check(

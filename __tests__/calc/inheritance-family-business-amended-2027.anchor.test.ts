@@ -77,7 +77,7 @@ const zodMessages = (body: unknown) => {
   return z.success ? [] : z.error.issues.map((i) => i.message);
 };
 
-const DIRECT = { familyBusinessDirectAmount: 1_000_000_000 };
+const DIRECT = { familyBusinessDirectAmount: 1_000_000_000, familyBusinessYears: 25 };
 
 describe("2027.6.30. 상속 — 종전 규정으로 계산", () => {
   it("직접 입력 10억 — ⑧ null · ⑫ 성공 · 공제 10억 · 결정세액 812,860,000", async () => {

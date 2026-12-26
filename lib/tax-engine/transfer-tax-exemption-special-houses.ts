@@ -6,6 +6,7 @@
  * 하위 호환: `transfer-tax-exemption-holding.ts`가 이 모듈을 통째로 재수출하므로 기존 import 경로는 무변경이다.
  */
 
+import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { isWithinDeadline } from "./civil-period";
 import { passesHouseholdGate } from "./transfer-inheritance-exclusion";
 import { declaredRowAlreadyExcluded } from "./declared-row-excluded";
@@ -258,6 +259,8 @@ export function qualifiesUnavoidableOutsideCapital(
   const u = input.unavoidableOutsideCapitalHouse;
   if (!twoHouseSpecialCountHolds(input) || !u) return false;
   if (declaredRowAlreadyExcluded(input, u.houseId)) return false;
+  // 「수도권 밖에 소재하는 주택」 — 소재를 모르면(코드 없음) 불성립이다.
+  if (isCapitalAreaByRegionCode(u.regionCode) !== false) return false;
   // 해소일 또는 「양도일 현재 미해소」 택일(#31 · 2026-10-04 원칙) — 둘 다 없으면 「모름」이라 혜택 불성립이다(⑧·⑫가 차단하고
   //   엔진은 직접 호출 방어로 불성립). 종전에는 빈 값을 「미해소」로 읽어 3년 기한 없이 특례를 줬다(계획서 W-1).
   //   🔶 해소 전 양도에 특례를 적용하는 독법(「미해소」 선택)은 사전-2024-법규재산-0319가 질의 전제로 받친다.

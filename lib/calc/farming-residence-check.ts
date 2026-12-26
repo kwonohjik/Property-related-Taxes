@@ -21,6 +21,8 @@
 
 import { haversineKm } from "@/lib/geo/haversine";
 import { resolveSigunguUnitCode, resolveAdjacentUnitCodes } from "@/lib/geo/sigungu-unit";
+import { distinctNames } from "@/lib/tax-engine/distinct-names";
+import type { FarmingOutOfRangeAsset } from "@/lib/tax-engine/types/inheritance-farming.types";
 import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-farming.types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { SigunguMatchKind } from "@/lib/tax-engine/types/inheritance-asset-location.types";
@@ -35,6 +37,12 @@ const LAND_BASED: ReadonlyArray<string> = [
   "pasture",
   "forest_land",
 ];
+
+const LAND_LABEL: Record<string, string> = {
+  farmland: "농지",
+  pasture: "초지",
+  forest_land: "산림지",
+};
 
 const FISHING_BASED: ReadonlyArray<string> = [
   "fishing_vessel",
@@ -68,6 +76,14 @@ export interface FarmingResidenceCheckResult {
   decedentMinDistanceKm: number | null;
   /** 상속인 최소 거리 (km) */
   heirMinDistanceKm: number | null;
+  /** 30km를 넘고 다른 조건으로도 확인되지 않은 농지등 — 1건 이상일 때만 */
+  decedentOutOfRange?: FarmingOutOfRangeAsset[];
+  heirOutOfRange?: FarmingOutOfRangeAsset[];
+}
+
+/** 「먼 농지(66.7km), …」 — 결과 고지와 입력 화면이 같은 표기를 쓴다 */
+export function formatOutOfRange(assets: FarmingOutOfRangeAsset[]): string {
+  return assets.map((a) => `${a.name}(${a.distanceKm.toFixed(1)}km)`).join(", ");
 }
 
 /** 자산 좌표 추출 — farmingCategory별 분기 */
@@ -147,6 +163,7 @@ interface PartyEval {
   autoMet: boolean | null;
   matchKind: SigunguMatchKind | null;
   minDistanceKm: number | null;
+  outOfRange: FarmingOutOfRangeAsset[];
 }
 
 /** 피상속인 또는 상속인 1인 평가 */
@@ -161,6 +178,10 @@ function evaluateParty(
   let minDistance: number | null = null;
   let bestKind: SigunguMatchKind | null = null;
   let evaluated = false;
+  const outOfRange: FarmingOutOfRangeAsset[] = [];
+  // 이름이 겹치면 순번 — 벗어난 것만이 아니라 농지등 전체에서 매겨 당사자끼리 같은 이름을 쓴다
+  const landItems = estateItems.filter((i) => LAND_BASED.includes(i.farmingCategory ?? ""));
+  const landNames = distinctNames(landItems.map((i) => i.name?.trim() || LAND_LABEL[i.farmingCategory!]));
 
   for (const item of estateItems) {
     const assetLatLng = getAssetLatLng(item);
@@ -201,13 +222,16 @@ function evaluateParty(
       forestManageable,
     });
     bestKind = betterMatch(bestKind, kind);
+    if (kind === "fail" && distanceKm !== null && LAND_BASED.includes(item.farmingCategory ?? "")) {
+      outOfRange.push({ name: landNames[landItems.indexOf(item)], distanceKm });
+    }
   }
 
   if (!evaluated) {
-    return { autoMet: null, matchKind: null, minDistanceKm: minDistance };
+    return { autoMet: null, matchKind: null, minDistanceKm: minDistance, outOfRange };
   }
   const autoMet = bestKind !== null && bestKind !== "fail";
-  return { autoMet, matchKind: bestKind, minDistanceKm: minDistance };
+  return { autoMet, matchKind: bestKind, minDistanceKm: minDistance, outOfRange };
 }
 
 /**
@@ -247,6 +271,8 @@ export function checkFarmingResidenceCompliance(
   // 옵션 A — 최종 met는 사용자 명시값 그대로. 자동 검증은 안내용
   const decedentMet = farming?.decedentResidenceMet === true;
   const heirMet = farming?.heirAssessments === undefined ? farming?.heirResidenceMet === true : undefined;
+  // §16③ 후단 — 후계자는 거주 요건이 없어 상속인 쪽은 알릴 것이 없다
+  const heirExempt = (farming?.heirAssessments ?? [farming]).every((h) => h?.isDesignatedSuccessor === true);
 
   return {
     decedentMet,
@@ -257,5 +283,7 @@ export function checkFarmingResidenceCompliance(
     heirMatchKind: heir.matchKind,
     decedentMinDistanceKm: decedent.minDistanceKm,
     heirMinDistanceKm: heir.minDistanceKm,
+    ...(decedent.outOfRange.length > 0 && { decedentOutOfRange: decedent.outOfRange }),
+    ...(!heirExempt && heir.outOfRange.length > 0 && { heirOutOfRange: heir.outOfRange }),
   };
 }

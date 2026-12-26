@@ -13,7 +13,7 @@ import { describe, it, expect, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/calc/inheritance/route";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
-import { releaseForProfitPresumedAllocations } from "@/lib/calc/inheritance-validate-items";
+import { releaseNonHeirPresumedAllocations } from "@/lib/calc/inheritance-validate-items";
 import type { Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 vi.mock("@/lib/api/rate-limit", () => ({
@@ -117,7 +117,7 @@ describe("[N-20] 추정상속재산 × 영리법인 배분", () => {
     expect(json.result.finalTax).toBe(277_420_000);
   });
 
-  it("「영리법인 배분 해제」 뒤에는 남아 있던 일부 배분도 지워져 법정상속분 — 277,420,000", async () => {
+  it("「상속인 아닌 배분 해제」 뒤에는 남아 있던 일부 배분도 지워져 법정상속분 — 277,420,000", async () => {
     const input = inputOf(
       [SPOUSE, CHILD, CORP],
       [
@@ -125,7 +125,7 @@ describe("[N-20] 추정상속재산 × 영리법인 배분", () => {
         { heirId: "법인", amount: 619_000_000 },
       ],
     );
-    const released = { ...input, presumedItems: releaseForProfitPresumedAllocations(input.presumedItems!, input.heirs) };
+    const released = { ...input, presumedItems: releaseNonHeirPresumedAllocations(input.presumedItems!, input.heirs) };
     const { status, json } = await post(released);
     expect(status).toBe(200);
     expect(json.result.finalTax).toBe(277_420_000);
@@ -143,9 +143,79 @@ describe("[N-20] 추정상속재산 × 영리법인 배분", () => {
     expect((await post(zeroAlloc)).status).toBe(200);
   });
 
-  it("비영리법인 배분은 바꾸지 않는다(Q-19 결정 대기)", async () => {
-    const input = inputOf([SPOUSE, CHILD, NON_PROFIT], [{ heirId: "법인", amount: 620_000_000 }]);
+});
+
+const LEGATEE = heir("수", "legatee");
+const to620 = (id: string) => [{ heirId: id, amount: 620_000_000 }];
+
+describe("[Q-19 · N-20] 추정상속재산 × 상속인이 아닌 사람(수유자·비영리법인) 배분", () => {
+  it.each([
+    ["수유자", LEGATEE, "「수」(수유자)에게는 배분할 수 없습니다"],
+    ["비영리법인", NON_PROFIT, "「법인」(비영리법인)에게는 배분할 수 없습니다"],
+  ])("%s에게 배분하면 ⑧·Route가 같은 경로·문구로 막는다", async (_label, recipient, expected) => {
+    const input = inputOf([SPOUSE, CHILD, recipient], to620(recipient.id));
+    const message = validateInheritanceTaxInput(input);
+    expect(message).toContain(expected);
+    expect(message).toContain("2단계의 「상속인 아닌 배분 해제」");
+    const { status, json } = await post(input);
+    expect(status).toBe(400);
+    expect(json.issues).toHaveLength(1);
+    expect(json.issues[0].path.join(".")).toBe("presumedItems.0.heirAllocations");
+    expect(json.issues[0].message).toBe(message);
+    // 해제하면 법정상속분 — 배분 칸을 비운 것과 같은 세액
+    const released = { ...input, presumedItems: releaseNonHeirPresumedAllocations(input.presumedItems!, input.heirs) };
+    expect(released.presumedItems![0].heirAllocations).toBeUndefined();
+    const after = await post(released);
+    expect(after.status).toBe(200);
+    expect(after.json.result.heirAllocationResult.perHeir["처"].presumedAmount).toBe(372_000_000);
+    expect(after.json.result.heirAllocationResult.perHeir[recipient.id].presumedAmount).toBe(0);
+  });
+
+  it("손자녀 대습상속인은 상속인이라 막지 않는다", async () => {
+    const substitute = heir("손", "child", {
+      substituteGroupId: "g1",
+      substituteForRelation: "child",
+      substituteRole: "descendant",
+    });
+    const input = inputOf([SPOUSE, CHILD, substitute], to620("손"));
     expect(validateInheritanceTaxInput(input)).toBeNull();
     expect((await post(input)).status).toBe(200);
+  });
+
+  it("자녀 전원 포기로 상속인이 된 손자녀(수유자 + 세대생략) 카드는 막지 않는다", async () => {
+    const grandchild = heir("손", "legatee", { birthDate: "2000-03-03", isGenerationSkipBeneficiary: true });
+    const input = inputOf([heir("자", "child", { isHeir: false }), grandchild], to620("손"));
+    // 예금 협의분할의 배우자 몫은 이 구성에 없다 — 손자녀에게 둔다
+    input.estateItems[0].heirAllocations = [{ heirId: "손", amount: 2_000_000_000 }];
+    expect(validateInheritanceTaxInput(input)).toBeNull();
+    expect((await post(input)).status).toBe(200);
+  });
+
+  it("포기한 자녀는 상증법 §2 4호의 상속인이라 막지 않는다", async () => {
+    const input = inputOf([SPOUSE, CHILD, heir("포", "child", { isHeir: false })], to620("포"));
+    expect(validateInheritanceTaxInput(input)).toBeNull();
+    expect((await post(input)).status).toBe(200);
+  });
+
+  it("자녀가 모두 포기했는데 손자녀 카드의 세대생략이 꺼져 있으면 켜는 법을 함께 알린다", () => {
+    const renouncedSpouse: Heir = { ...SPOUSE, isHeir: false };
+    const input = inputOf([renouncedSpouse, heir("자", "child", { isHeir: false }), LEGATEE], to620("수"));
+    expect(validateInheritanceTaxInput(input)).toContain("「세대생략 할증 대상」");
+  });
+
+  it("배우자가 상속하면 세대생략을 켜도 상속인이 되지 않아 그 힌트를 말하지 않는다(대법원 2020그42)", () => {
+    const input = inputOf([SPOUSE, heir("자", "child", { isHeir: false }), LEGATEE], to620("수"));
+    const message = validateInheritanceTaxInput(input)!;
+    expect(message).toContain("(수유자)에게는 배분할 수 없습니다");
+    expect(message).not.toContain("「세대생략 할증 대상」");
+  });
+
+  it("며느리 카드는 기존 문구 한 건뿐이고 수유자에게 배분하라고 하지 않는다", async () => {
+    const inlaw = heir("며", "other", { isHeir: false });
+    const input = inputOf([SPOUSE, CHILD, inlaw], to620("며"));
+    const message = validateInheritanceTaxInput(input)!;
+    expect(message).toContain("이 상속의 상속인·수유자가 아닙니다");
+    expect(message).toContain("추정상속재산은 수유자에게도 배분할 수 없으니 상속인에게 배분하세요.");
+    expect((await post(input)).json.issues).toHaveLength(1);
   });
 });

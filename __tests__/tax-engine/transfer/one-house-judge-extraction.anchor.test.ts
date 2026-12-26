@@ -172,7 +172,7 @@ const MAXIMAL: Partial<TransferTaxInput> = {
     publicInstitutionRelocation: true,
   },
   ruralHouse: { kind: "farm_exit", isOutsideCapitalEupMyeon: true, ownerResidenceYears: 7 },
-  unavoidableOutsideCapitalHouse: { reason: "illness", resolvedDate: D("2023-04-04") },
+  unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "illness", resolvedDate: D("2023-04-04") },
   culturalHeritageHouse: true,
   culturalHeritageHouseId: "heritage-row",
   houses: [
@@ -428,7 +428,7 @@ describe("P2 — 판정 사실이 계산기까지 도달한다 (긍정·음성 �
         ruralHouse: { kind: "inherited", isOutsideCapitalEupMyeon: true, decedentResidenceYears: 6 },
       }),
     ).toBe(true);
-    expect(exempt({ ...two, unavoidableOutsideCapitalHouse: { reason: "work", unresolvedAtTransfer: true } })).toBe(true);
+    expect(exempt({ ...two, unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", unresolvedAtTransfer: true } })).toBe(true);
     expect(exempt(two)).toBe(false);
   });
 

@@ -146,6 +146,9 @@ export interface CarryoverTaxationForm {
   donorBuiltExtensionStdPrice: string;
   /** 일체 주택 건물분 — 증여자 취득 당시 ㎡당 개별공시지가 (원/㎡) */
   donorBuiltLandPricePerSqm: string;
+  /** 토지 · 일반 기준시가 환산 — 취득시·양도시 ㎡당 개별공시지가. 화면 전용(총액 칸을 채운다 · ④ 미전송). */
+  donorStandardPricePerSqmAtAcquisition: string;
+  donorStandardPricePerSqmAtTransfer: string;
   /** 일체 주택 건물분 — 토지 면적 (㎡) */
   donorBuiltLandArea: string;
   /** 일체 주택 건물분 — 증여자 취득 당시 건물 기준시가 (원, 국세청 고시 산식) */
@@ -184,6 +187,8 @@ export const CARRYOVER_DEFAULTS: CarryoverTaxationForm = {
   donorBuiltExtensionArea: "",
   donorBuiltExtensionStdPrice: "",
   donorBuiltLandPricePerSqm: "",
+  donorStandardPricePerSqmAtAcquisition: "",
+  donorStandardPricePerSqmAtTransfer: "",
   donorBuiltLandArea: "",
   donorBuiltBuildingStdAtAcq: "",
   exclusionDeclared: {
@@ -264,6 +269,8 @@ export function normalizeCarryoverForm(rawInput: unknown): CarryoverTaxationForm
     donorBuiltExtensionArea: typeof raw.donorBuiltExtensionArea === "string" ? raw.donorBuiltExtensionArea : "",
     donorBuiltExtensionStdPrice: typeof raw.donorBuiltExtensionStdPrice === "string" ? raw.donorBuiltExtensionStdPrice : "",
     donorBuiltLandPricePerSqm: typeof raw.donorBuiltLandPricePerSqm === "string" ? raw.donorBuiltLandPricePerSqm : "",
+    donorStandardPricePerSqmAtAcquisition: typeof raw.donorStandardPricePerSqmAtAcquisition === "string" ? raw.donorStandardPricePerSqmAtAcquisition : "",
+    donorStandardPricePerSqmAtTransfer: typeof raw.donorStandardPricePerSqmAtTransfer === "string" ? raw.donorStandardPricePerSqmAtTransfer : "",
     donorBuiltLandArea: typeof raw.donorBuiltLandArea === "string" ? raw.donorBuiltLandArea : "",
     donorBuiltBuildingStdAtAcq: typeof raw.donorBuiltBuildingStdAtAcq === "string" ? raw.donorBuiltBuildingStdAtAcq : "",
     exclusionDeclared: {

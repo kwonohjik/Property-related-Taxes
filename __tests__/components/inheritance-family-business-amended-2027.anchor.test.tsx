@@ -118,7 +118,7 @@ describe("상속세 4단계", () => {
 describe("가업 사후관리 계산기", () => {
   function open(deathDate: string) {
     mockParams = new URLSearchParams(
-      `originalDeduction=10000000000&baseTaxable=20000000000&deathDate=${deathDate}&filingDeadline=2027-12-31`,
+      `originalDeduction=10000000000&estateValue=30000000000&rawDeduction=10000000000&deductionLimit=30000000000&deathDate=${deathDate}&filingDeadline=2027-12-31`,
     );
     render(<FamilyBusinessPostMgmtPage />);
     const row = screen.getByTestId("violation-0");

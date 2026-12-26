@@ -233,9 +233,15 @@ describe("N-58 가업분 기간도 회분 1천만원 초과 요건을 채우는 
 });
 
 describe("N-59 가업상속공제 직접 입력 — 가업상속재산가액으로 나눈다 (상증령 §68②)", () => {
-  const items = { deathDate: D, estateItems: [fbLand(50_000_000_000), land(10_000_000_000)], installmentFamilyBusiness: true };
+  // 직접 입력에도 경영 연수가 필수다(2026-12-26) — 12년 = 한도 300억
+  const items = { deathDate: D, estateItems: [fbLand(50_000_000_000), land(10_000_000_000)], installmentFamilyBusiness: true, familyBusinessYears: "12" };
   it("직접 입력 300억 + 가업상속재산가액 500억 → 신고기한 859,930,400 (가업가액으로 공제받은 것과 같다)", async () => {
     const r = await run({ ...items, familyBusinessDirectAmount: "30000000000", familyBusinessValue: "50000000000" });
+    expect(r.immediate).toBe(859_930_400);
+  }, 60_000);
+
+  it("직접 입력 550억도 12년 한도 300억까지만 — 가업상속재산가액 500억보다 작아 막히지 않는다", async () => {
+    const r = await run({ ...items, familyBusinessDirectAmount: "55000000000", familyBusinessValue: "50000000000" });
     expect(r.immediate).toBe(859_930_400);
   }, 60_000);
 

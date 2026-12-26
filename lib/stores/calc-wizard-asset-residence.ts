@@ -161,7 +161,7 @@ export const PRE_DEEMED_RESIDENCE_DATE = "1985-01-01";
  * 두 모양을 알아본다:
  *   ① 계산기 — 취득일 칸은 화면이 1985-01-01로 바꾸고 실제 취득일은 `preDeemedOriginalAcquisitionDate`에 남는다
  *      (`CompanionAcqDateSection` 클램프).
- *   ② 판정 메뉴·클램프 전 저장값·상속·증여 — 취득일 칸이 실제 날짜(< 1985-01-01) 그대로인 매매(원인 미지정 포함)·상속·증여 주택.
+ *   ② 판정 메뉴·클램프 전 저장값·상속·증여 — 취득일 칸이 실제 날짜(< 1985-01-01) 그대로인 매매(원인 미지정 포함)·상속·증여·신축 주택.
  *      판정 메뉴 취득일 칸에는 클램프가 없다(계획서 `pre-deemed-judgment-menu.plan.md` 안 A). 상속개시일·증여일은 계산기에서도
  *      사실값으로 남는다(영 §162①5호 — 3자 max 등 다른 축이 원값을 읽는다). 칸 값은 바꾸지 않고 거주 개월만 여기서 자른다
  *      (계획서 `pre-deemed-inherit-gift-residence.plan.md` Q-1 A — 부칙 제8조는 취득 원인을 가리지 않는다).
@@ -181,7 +181,7 @@ export function preDeemedResidenceStart(a: {
   if (d === PRE_DEEMED_RESIDENCE_DATE)
     return !!a.preDeemedOriginalAcquisitionDate && a.preDeemedOriginalAcquisitionDate < PRE_DEEMED_RESIDENCE_DATE ? PRE_DEEMED_RESIDENCE_DATE : undefined;
   const c = a.acquisitionCause;
-  return d < PRE_DEEMED_RESIDENCE_DATE && (!c || c === "purchase" || c === "inheritance" || c === "gift") ? PRE_DEEMED_RESIDENCE_DATE : undefined;
+  return d < PRE_DEEMED_RESIDENCE_DATE && (!c || c === "purchase" || c === "inheritance" || c === "gift" || c === "newConstruction") ? PRE_DEEMED_RESIDENCE_DATE : undefined;
 }
 
 /**

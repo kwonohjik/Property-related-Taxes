@@ -145,17 +145,18 @@ const NOT_PAYER = "이 상속의 상속인·수유자가 아닙니다";
 describe("[N-07] 관계 × 배분 4종 — ⑧·단계 진행·⑫가 같이 막는다", () => {
   for (const card of CARDS) {
     for (const kind of KINDS) {
-      // 영리법인 × 추정상속재산은 다른 술어(N-20)가 ⑧·단계 진행·⑫에서 막는다 — 2단계에 해제 버튼이 있다
-      const corpPresumed = card.title === "영리법인" && kind.title === "추정상속재산";
-      it(`${card.title} × ${kind.title} → ${card.blocked || corpPresumed ? "차단" : "통과"}`, () => {
+      // 영리법인·수유자·비영리법인 × 추정상속재산은 다른 술어(N-20 · Q-19)가 ⑧·단계 진행·⑫에서 막는다 — 2단계에 해제 버튼이 있다
+      const presumedKind = ["영리법인", "수유자", "비영리법인"].includes(card.title) ? card.title : null;
+      const nonHeirPresumed = presumedKind !== null && kind.title === "추정상속재산";
+      it(`${card.title} × ${kind.title} → ${card.blocked || nonHeirPresumed ? "차단" : "통과"}`, () => {
         const heirs = [...CHILDREN, card.heir];
         const alloc = kind.make(card.heir.id, 800_000_000);
         const input = inputOf(heirs, alloc);
         const fe = validateInheritanceTaxInput(input);
         const zod = zodAllocationIssues(input);
         const step = collectStepErrors(kind.step, formOf(heirs, alloc));
-        if (corpPresumed) {
-          expect(fe).toContain("「엑스」(영리법인)에게는 배분할 수 없습니다");
+        if (nonHeirPresumed) {
+          expect(fe).toContain(`「엑스」(${presumedKind})에게는 배분할 수 없습니다`);
           expect(zod).toEqual([{ path: kind.path, message: fe }]);
           expect(step).toEqual([fe]);
           return;
@@ -169,7 +170,9 @@ describe("[N-07] 관계 × 배분 4종 — ⑧·단계 진행·⑫가 같이 막
         expect(fe).toContain(NOT_PAYER);
         expect(fe).toContain(kind.label);
         expect(fe).toContain("「엑스」");
-        expect(fe).toContain("「관계 변경」에서 수유자로 바꾸세요");
+        // 추정상속재산은 수유자에게도 배분할 수 없어(Q-19) 「수유자로 바꾸세요」를 말하지 않는다
+        if (kind.title === "추정상속재산") expect(fe).not.toContain("「관계 변경」에서 수유자로 바꾸세요");
+        else expect(fe).toContain("「관계 변경」에서 수유자로 바꾸세요");
         expect(step).toEqual([fe]);
         expect(zod).toEqual([{ path: kind.path, message: fe }]);
 

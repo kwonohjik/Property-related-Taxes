@@ -114,6 +114,9 @@ describe("결과 §27 산식 — 분모 차감 행(D1) · 비율 상한 · 할�
   it("비율 상한 — 받은 재산 합계로 나누고 이유를 적는다 · 넘지 않으면 없음", () => {
     render(<GenerationSkipFormulaRows detail={detail({ cappedDenominator: 1_300_000_000 })} />);
     expect(screen.getByTestId("generation-skip-ratio-capped").textContent).toContain("비율의 합을 1로");
+    // 분자는 맡은 채무 등을 뺀 금액이다(Q-5) — 「받은 재산」이라고 부르지 않는다
+    expect(screen.getByTestId("generation-skip-ratio-capped").textContent).toContain("할증 대상 재산 합계");
+    expect(screen.getByTestId("generation-skip-ratio-capped").textContent).not.toContain("받은 재산");
     // 산식의 분수: 분자 200,000,000 / 분모 1,300,000,000 (안내 문장이 아니라 분수를 본다)
     expect(screen.getByTestId("generation-skip-formula-rows").textContent).toContain("200,000,0001,300,000,000 × 30%");
     cleanup();

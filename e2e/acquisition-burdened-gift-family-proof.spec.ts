@@ -27,13 +27,13 @@ for (const c of [
     await page.getByPlaceholder("DD").first().fill("10");
     await next(page);
 
-    const spouse = page.getByText("배우자 (가목)");
+    const spouse = page.getByText("배우자", { exact: true }); // 토지 — 주택 중과 단서의 호·목은 붙지 않는다
     for (let i = 0; i < 4 && !(await spouse.isVisible()); i++) {
       await next(page);
       await page.waitForTimeout(300);
     }
     const proof = page.getByTestId("burdened-debt-proof");
-    await page.getByText("기타 (중과 배제 불가)").click();
+    await page.getByText("기타", { exact: true }).click();
     await expect(proof).toHaveCount(0); // 배우자·직계존비속이 아니면 묻지 않는다
     await spouse.click();
     await expect(proof).toContainText("증여받는 부동산 자체");

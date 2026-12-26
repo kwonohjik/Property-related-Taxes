@@ -6,8 +6,7 @@ import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate-unlisted";
 import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
-import { isSpecialTreatmentEligibleCategory } from "@/lib/tax-engine/gift-special-stream";
-import { SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON } from "@/lib/tax-engine/gift-special-stream";
+import { ineligibleSpecialItemsMessage } from "@/lib/tax-engine/gift-special-stream";
 import { findFamilyBusinessItemsMissingTotalAssets } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { buildSpecialTreatmentDonorFacts } from "@/lib/calc/gift-special-treatment-facts";
@@ -93,7 +92,7 @@ export function unassignedSpecialItemsMessage(
 
 /**
  * 특례 귀속 재산 종류 제약 — ⑩ Zod(gift-tax-input-refine.ts)와 같은 조건·문구.
- * startup: 소법 §94① 재산(부동산·주식) 제외 (조특령 §27의5①) / family_business: 주식만 (§30의6①).
+ * startup: 소법 §94① 재산(부동산·주식)·특정법인 이익 제외 (조특령 §27의5①②) / family_business: 주식만 (§30의6①).
  * 단일 자산은 엔진 자동 귀속이므로 그 자산을 검사한다. 본 건·동시증여 추가 건이 함께 쓴다.
  */
 export function ineligibleSpecialCategoryMessage(
@@ -101,14 +100,7 @@ export function ineligibleSpecialCategoryMessage(
 ): string | null {
   if (f.specialTreatment === "") return null;
   const specialTreatment = f.specialTreatment as "startup" | "family_business";
-  const allItems = [...f.giftItems, ...f.stockItems];
-  const effectiveSpecialItems =
-    allItems.length === 1 ? allItems : allItems.filter((it) => it.isSpecialTreatmentAsset === true);
-  const ineligible = effectiveSpecialItems.filter(
-    (it) => !isSpecialTreatmentEligibleCategory(it.category, specialTreatment),
-  );
-  if (ineligible.length === 0) return null;
-  return `특례 귀속 불가 재산 ${ineligible.length}개 — ${SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON[specialTreatment]}`;
+  return ineligibleSpecialItemsMessage([...f.giftItems, ...f.stockItems], specialTreatment);
 }
 
 /**

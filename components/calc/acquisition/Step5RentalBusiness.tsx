@@ -13,6 +13,7 @@ import { ACQUISITION_RENTAL } from "@/lib/tax-engine/legal-codes";
 import type { RentalRegistrationType } from "@/lib/tax-engine/types/acquisition-rental.types";
 import type { RentalUnitKind } from "@/lib/tax-engine/types/acquisition-rental.types";
 import { labelCls, rentalUnitKindChoices, type FormState } from "./shared";
+import { stepLabel } from "./shared";
 
 interface Props {
   form: FormState;
@@ -228,7 +229,7 @@ export function Step5RentalBusiness({ form, set }: Props) {
 
         {path === "presale" && regime.priceCapApplies && kind !== "dormitory" && (
           <p className={hintCls}>
-            수도권 소재: <strong>{form.isMetropolitanRegion ? "예 (6억원 한도)" : "아니오 (3억원 한도)"}</strong> — 3단계(중과 분기)에서 변경 ·
+            수도권 소재: <strong>{form.isMetropolitanRegion ? "예 (6억원 한도)" : "아니오 (3억원 한도)"}</strong> — 3단계({stepLabel(form, 3)})에서 변경 ·
             취득 당시의 가액이 한도를 넘으면 감면하지 않습니다 (2020.8.12. 이후 취득)
           </p>
         )}

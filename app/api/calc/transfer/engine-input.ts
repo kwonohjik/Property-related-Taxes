@@ -169,6 +169,7 @@ export function buildTransferEngineInput(
           resolvedDate: toOptionalDate(data.unavoidableOutsideCapitalHouse.resolvedDate),
           unresolvedAtTransfer: data.unavoidableOutsideCapitalHouse.unresolvedAtTransfer,
           houseId: data.unavoidableOutsideCapitalHouse.houseId,
+          regionCode: data.unavoidableOutsideCapitalHouse.regionCode,
         }
       : undefined,
     // ⑭ §155⑦ — acquisitionDate만 Date 변환 대상. 나머지는 boolean·number라 그대로 통과.

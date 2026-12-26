@@ -36,6 +36,7 @@ import type {
 import {
   capFuneralRowAmounts,
   calcFuneralExpenseDeduction,
+  isFuneralBonganSeparateEra,
   FUNERAL_MIN,
 } from "@/lib/tax-engine/inheritance-gift-common";
 import { toCollateralDebtItems } from "@/lib/tax-engine/inheritance-collateral-debt";
@@ -146,7 +147,7 @@ export function buildBuppyo3Data(
   const collateralItems = toCollateralDebtItems(result.collateralDebtDetail ?? []);
   const userItems = debtItems ?? [];
   const useLegacy = userItems.length === 0 && legacy != null;
-  // §14② 비거주자: 장례비·무담보 일반채무(financial·personal)는 엔진이 빼지 않는다 — 공과금(tax)·담보채무만 싣는다.
+  // §14② 비거주자: 장례비·무담보 일반채무(financial·personal)는 엔진이 빼지 않는다 — 공과금(tax)·담보채무·국내사업장 장부채무만 싣는다.
   //   부표3 금액은 공제액이므로 공제되지 않은 행은 적지 않는다. 채무 판정은 엔진 STEP 3·상속인별 배부와 같은
   //   isNonResidentExcludedDebt를 쓰고, 장례비는 엔진이 금액 단계에서 0으로 처리하므로 여기서 따로 뺀다.
   const isNonResident = result.decedentType === "non_resident";
@@ -170,6 +171,7 @@ export function buildBuppyo3Data(
   const funeralItems = items.filter((d) => d.category === "funeral");
   const cappedFuneralAmounts = capFuneralRowAmounts(
     funeralItems.map((d) => ({ amount: d.amount, isBongan: !!d.isBongan })),
+    result.appliedLawDate,
   );
   let funeralRows: Buppyo3FuneralRow[] = funeralItems.map((d, i) => ({
     detail: (d.name.trim() || DEBT_CATEGORY_LABEL.funeral) + (d.isBongan ? " (봉안시설)" : ""),
@@ -177,7 +179,11 @@ export function buildBuppyo3Data(
   }));
   // §9②1호 식대 최소 500만: 식대 행이 하나도 없으면(봉안만/채무만) capFuneralRowAmounts가
   // 보정할 행이 없으므로 합성 행 추가 → 별지서식 합계 = 엔진 funeralDeduction 정합. 비거주자는 장례비 공제 0.
-  if (!useLegacy && !isNonResident && !funeralItems.some((d) => !d.isBongan)) {
+  //   2001.12.31. 이전 개시분은 봉안 행도 최소 500만원을 받으므로 장례비 행이 하나라도 있으면 합성 행이 필요 없다.
+  const minAbsorbed = isFuneralBonganSeparateEra(result.appliedLawDate)
+    ? funeralItems.some((d) => !d.isBongan)
+    : funeralItems.length > 0;
+  if (!useLegacy && !isNonResident && !minAbsorbed) {
     funeralRows = [{ detail: "장례비", amount: FUNERAL_MIN }, ...funeralRows];
   }
 
@@ -189,14 +195,14 @@ export function buildBuppyo3Data(
       // 비거주자 — 장례비·미분류 legacy 채무 모두 §14② 배제(엔진 0)
       funeralRows = [];
     } else if (lg.funeralBonganExpense !== undefined) {
-      const fd = calcFuneralExpenseDeduction(lg.funeralExpense, lg.funeralBonganExpense);
+      const fd = calcFuneralExpenseDeduction(lg.funeralExpense, lg.funeralBonganExpense, result.appliedLawDate);
       funeralRows = [
         { detail: "장례비", amount: fd.mealApplied },
         ...(fd.bonganApplied > 0 ? [{ detail: "봉안시설·자연장지", amount: fd.bonganApplied }] : []),
       ];
     } else {
       // 식대 최소 500만은 funeralExpense=0이어도 항상 적용 → 행 표시 (엔진 정합).
-      const fd = calcFuneralExpenseDeduction(lg.funeralExpense, lg.funeralIncludesBongan);
+      const fd = calcFuneralExpenseDeduction(lg.funeralExpense, lg.funeralIncludesBongan, result.appliedLawDate);
       funeralRows = [
         { detail: "장례비" + (lg.funeralIncludesBongan ? " (봉안시설)" : ""), amount: fd.deduction },
       ];

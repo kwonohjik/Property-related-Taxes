@@ -19,7 +19,7 @@
 
 import { applyRate, truncateToTenThousand, safeMulDivRound, safeMultiplyThenDivide } from "./tax-utils";
 import { PROPERTY_CONST } from "./legal-codes";
-import { getComprehensiveParams } from "./data/comprehensive-historical";
+import { getPriorYearParams } from "./data/comprehensive-historical";
 import { getPropertyFmrForProration } from "./data/comprehensive-historical";
 import { isMultiHouseRate } from "./data/comprehensive-historical";
 import {
@@ -70,7 +70,7 @@ export function calcPreviousYearEquivalent(
   },
 ): PreviousYearEquivalentResult {
   const py = currentYear - 1;
-  const p = getComprehensiveParams(py);
+  const p = getPriorYearParams(py);
   // 직전연도 과세기준일 = 직전연도 6월 1일 (연령·보유기간 재판정)
   const priorAssessmentDate = new Date(Date.UTC(py, 5, 1));
 
@@ -221,11 +221,25 @@ export function calcPreviousYearEquivalent(
   let oneHouseDeductionRate = deductionFrom2027?.combinedRate ?? 0;
   if (py < PERIOD_CREDIT_FIRST_YEAR && auto.isOneHouseOwner) {
     // 고령자(§9⑥)와 장기보유(§9⑧) 공제는 요건이 따로라, 한쪽 날짜만 있어도 그쪽은 계산한다
-    const seniorRate = auto.birthDate ? getSeniorRate(auto.birthDate, priorAssessmentDate) : 0;
+    // 2020 귀속은 고령자 공제율과 합산 한도가 다르다 (구 §9⑤⑥)
+    const is2020 = py === 2020;
+    const seniorRate = auto.birthDate
+      ? getSeniorRate(
+          auto.birthDate,
+          priorAssessmentDate,
+          is2020
+            ? {
+                at60: COMPREHENSIVE_CONST.SENIOR_RATE_60_2020,
+                at65: COMPREHENSIVE_CONST.SENIOR_RATE_65_2020,
+                at70: COMPREHENSIVE_CONST.SENIOR_RATE_70_2020,
+              }
+            : undefined,
+        )
+      : 0;
     const longTermRate = auto.acquisitionDate ? getLongTermRate(auto.acquisitionDate, priorAssessmentDate) : 0;
     oneHouseDeductionRate = Math.min(
       seniorRate + longTermRate,
-      COMPREHENSIVE_CONST.ONE_HOUSE_MAX_CREDIT_RATE,
+      is2020 ? COMPREHENSIVE_CONST.ONE_HOUSE_MAX_CREDIT_RATE_2020 : COMPREHENSIVE_CONST.ONE_HOUSE_MAX_CREDIT_RATE,
     );
   }
   // §9⑦⑨: 직전 §8④ 해당 1세대1주택 고령자·장기보유 공제는 §8④분(공시 안분) 제외 후 공제율.
@@ -238,7 +252,10 @@ export function calcPreviousYearEquivalent(
           priorSum - priorS84,
           priorSum * 100,
         )
-      : Math.floor(afterPropertyCredit * oneHouseDeductionRate); // §8④ 없음 = 전체(기존)
+      : py === 2020
+        ? // 70% 한도는 실수 곱이 1원을 잃는다 (329,940 × 0.7 → 230,957.99…)
+          Math.floor((afterPropertyCredit * Math.round(oneHouseDeductionRate * 100)) / 100)
+        : Math.floor(afterPropertyCredit * oneHouseDeductionRate); // §8④ 없음 = 전체(기존)
   // ⑫ 종합부동산세 상당액 = ⑥ − ⑩ − ⑪
   const comprehensiveTaxEquiv = Math.max(afterPropertyCredit - oneHouseDeductionAmount, 0);
 

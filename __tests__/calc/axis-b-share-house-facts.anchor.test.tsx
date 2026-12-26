@@ -167,7 +167,7 @@ const FACT_TAX: [string, object, object[], object, object, object][] = [
   ["specialHouseExclusions §98의3 미분양 제외", R30, [other("x", "2009-06-01")], {}, { specialHouseExclusions: [{ article: "unsold_98_3", houseId: "x", houseAcquisitionDate: "2009-06-01", houseContractDate: "2009-05-01", requirementsConfirmed: true }] }, {}],
   ["oneHouseExemptionProviso 수용 · 보유 1년", { ...R0, acquisitionDate: "2022-10-01" }, [], {}, { oneHouseExemptionProviso: { reason: "expropriation", expropriationDate: "2023-09-18", businessApprovalDate: "2023-01-01" } }, { acquisitionDate: "2022-10-01" }],
   ["gracePeriod 다목 · 강남 3주택 2026-06", { ...R30, actualSalePrice: "2000000000", regionCode: GANGNAM }, [other("x", "2018-01-01", PRICEY), other("y", "2018-01-02", PRICEY)], { transferDate: "2026-06-18", filingDate: "2026-08-31", contractTotalPrice: "2000000000" }, { gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true } }, { actualSalePrice: "2000000000" }],
-  ["unavoidableOutsideCapitalHouse §155⑧", R30, [other("x", "2018-09-27")], {}, { unavoidableOutsideCapitalHouse: { reason: "work", unresolvedAtTransfer: true } }, {}],
+  ["unavoidableOutsideCapitalHouse §155⑧", R30, [other("x", "2018-09-27")], {}, { unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", unresolvedAtTransfer: true } }, {}],
   // D2-S3 — §155⑦ · ⑥1호 선언(지분 60/40: 둘째 지분만 과세)
   ["ruralHouse §155⑦ 상속 농어촌주택", R30, [other("x", "2018-09-27")], {}, { ruralHouse: { kind: "inherited", isOutsideCapitalEupMyeon: true, decedentResidenceYears: 5 } }, {}],
   ["culturalHeritageHouse §155⑥1호", R30, [other("x", "2018-09-27")], {}, { culturalHeritageHouse: true, culturalHeritageHouseId: "x" }, {}],
@@ -221,7 +221,7 @@ describe("판정 사실 키 — 둘째 지분 카드가 첫 지분과 같은 값
       winWinRentalHouse: { winWinContractDate: "2021-03-01", increaseRatePct: 3, priorLeaseMonths: 24, winWinLeaseMonths: 24 },
       oneHouseExemptionProviso: { reason: "expropriation" },
       gracePeriod: { contractDate: "2026-05-01" },
-      unavoidableOutsideCapitalHouse: { reason: "work", unresolvedAtTransfer: true },
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", unresolvedAtTransfer: true },
       specialHouseExclusions: [{ article: "rental_97", houseId: "r", requirementsConfirmed: true }],
       temporaryTwoHouse: body.temporaryTwoHouse ?? { previousAcquisitionDate: "2019-08-08", newAcquisitionDate: "2023-01-15" },
       regionCode: NC,

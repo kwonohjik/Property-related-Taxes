@@ -17,6 +17,7 @@
  */
 
 import { calcFuneralExpenseDeduction } from "@/lib/tax-engine/inheritance-gift-common";
+import { isFuneralBonganSeparateEra } from "@/lib/tax-engine/inheritance-gift-common";
 import { isNonResidentExcludedDebt } from "@/lib/tax-engine/inheritance-tax-estate-steps";
 import { useState } from "react";
 import type {
@@ -36,6 +37,8 @@ interface Props {
   collateralDebtDetail?: DerivedCollateralDebt[];
   /** 피상속인 거주 구분 — 비거주자는 §14②로 장례비·무담보 채무(금융·사적)가 공제되지 않는다 */
   decedentType?: "resident" | "non_resident";
+  /** 상속개시일 — 2001.12.31. 이전이면 봉안시설 비용을 따로 더하지 않는다 */
+  deathDate?: string;
 }
 
 
@@ -44,6 +47,7 @@ export function DebtAllocationResultCard({
   heirs,
   collateralDebtDetail,
   decedentType,
+  deathDate,
 }: Props) {
   // 기본 접힘 — 인쇄 시 CSS로 자동 펼침 (print-only-css-toggle)
   const [open, setOpen] = useState(false);
@@ -66,7 +70,8 @@ export function DebtAllocationResultCard({
   }
   // 엔진 단일 진실 — 상증령 §9②1호는 식대를 clamp[500만, 1천만]으로 «하한까지» 둔다.
   // 종전 로컬 재구현은 상한만 적용해 지출이 500만 미만이면 카드 합계가 엔진 공제액보다 작았다.
-  const funeralCalc = calcFuneralExpenseDeduction(funeralMeal, funeralBongan);
+  const funeralCalc = calcFuneralExpenseDeduction(funeralMeal, funeralBongan, deathDate);
+  const bonganSeparate = isFuneralBonganSeparateEra(deathDate);
   // §14② 비거주자: 장례비(§14①2호)·무담보 일반채무(금융·사적)는 빼지 않는다 — 공과금만 공제(엔진 estate-steps STEP 3과 같다).
   const isNonResident = decedentType === "non_resident";
   const funeralMealApplied = funeralCalc.mealApplied;
@@ -79,9 +84,16 @@ export function DebtAllocationResultCard({
   );
 
   const totalInput = totals.financial + totals.tax + totals.personal + totals.funeral;
-  const nonResidentExcluded = isNonResident ? totals.financial + totals.personal + totals.funeral : 0;
+  // 비거주자의 금융·사적채무 중 국내사업장 장부채무(§14②3호)로 표시한 것은 뺀다
+  const business = { financial: 0, personal: 0 };
+  for (const di of debtItems) {
+    if (!di.isDomesticBusinessDebt || (di.category !== "financial" && di.category !== "personal")) continue;
+    business[di.category] += di.amount;
+  }
+  const businessTotal = business.financial + business.personal;
+  const nonResidentExcluded = isNonResident ? totals.financial + totals.personal + totals.funeral - businessTotal : 0;
   const totalAfterLimit = isNonResident
-    ? totals.tax
+    ? totals.tax + businessTotal
     : totals.financial + totals.tax + totals.personal + funeralApplied;
 
   // ── 상속인별 채무 분담 (UI display — 카테고리별 sum) ──
@@ -92,7 +104,7 @@ export function DebtAllocationResultCard({
   const isAllocated = (di: DebtItem) =>
     !isNonResident || (!isNonResidentExcludedDebt(di) && di.category !== "funeral");
   const allocTotals = isNonResident
-    ? { financial: 0, tax: totals.tax, personal: 0, funeral: 0 }
+    ? { financial: business.financial, tax: totals.tax, personal: business.personal, funeral: 0 }
     : totals;
   const allocTotalInput = allocTotals.financial + allocTotals.tax + allocTotals.personal + allocTotals.funeral;
   const heirSums = new Map<
@@ -158,12 +170,12 @@ export function DebtAllocationResultCard({
           </div>
           {isNonResident && (
             <div className="flex justify-between text-amber-700 dark:text-amber-400">
-              <dt>비거주자 §14② 공제 제외 (장례비·금융채무·사적채무)</dt>
+              <dt>비거주자 §14② 공제 제외 (장례비 · 장부채무가 아닌 금융·사적채무)</dt>
               <dd className="font-mono tabular-nums" data-testid="debt-card-nonresident-excluded">{formatKRW(nonResidentExcluded)}</dd>
             </div>
           )}
           <div className="flex justify-between font-semibold text-rose-700 dark:text-rose-300">
-            <dt>{isNonResident ? "공제 합계 (공과금만 — §14②1호)" : "한도 적용 후 합계"}</dt>
+            <dt>{isNonResident ? "공제 합계 (§14②1호 공과금 · 3호 국내사업장 장부채무)" : "한도 적용 후 합계"}</dt>
             <dd className="font-mono tabular-nums" data-testid="debt-card-total-after-limit">{formatKRW(totalAfterLimit)}</dd>
           </div>
         </dl>
@@ -183,7 +195,7 @@ export function DebtAllocationResultCard({
             </div>
             {!isNonResident && (
               <div className="flex justify-between text-emerald-700 dark:text-emerald-300">
-                <dt className="pl-3">→ 한도 적용 (최대 10,000,000)</dt>
+                <dt className="pl-3">{bonganSeparate ? "→ 한도 적용 (최대 10,000,000)" : "→ 봉안 포함 합산 한도 적용 (최대 10,000,000)"}</dt>
                 <dd className="font-mono tabular-nums">{formatKRW(funeralMealApplied)}</dd>
               </div>
             )}
@@ -191,7 +203,7 @@ export function DebtAllocationResultCard({
               <dt>봉안 입력</dt>
               <dd className="font-mono tabular-nums">{formatKRW(funeralBongan)}</dd>
             </div>
-            {!isNonResident && (
+            {!isNonResident && bonganSeparate && (
               <div className="flex justify-between text-emerald-700 dark:text-emerald-300">
                 <dt className="pl-3">→ 한도 적용 (최대 5,000,000)</dt>
                 <dd className="font-mono tabular-nums">{formatKRW(funeralBonganApplied)}</dd>
@@ -285,7 +297,7 @@ export function DebtAllocationResultCard({
           </div>
           <p className="text-micro text-gray-600 dark:text-gray-400 italic" data-testid="debt-card-heir-share-note">
             {isNonResident
-              ? "비거주자는 §14②로 공제되는 공과금만 싣습니다(금융채무·사적채무·장례비 제외 — 상속인별 상속세부담액 집계 ㉡와 같은 기준)."
+              ? "비거주자는 §14②로 공제되는 공과금·국내사업장 장부채무만 싣습니다(그 밖의 금융·사적채무와 장례비 제외 — 상속인별 상속세부담액 집계 ㉡와 같은 기준)."
               : "장례비는 한도 적용 전 입력값 기준."}
             {" "}상속인별 산출세액 배부는 아래 상속인별 배부 표 참조.
           </p>

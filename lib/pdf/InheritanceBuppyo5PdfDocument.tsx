@@ -8,6 +8,7 @@
 import React from "react";
 import { Document, Page, View, Text, StyleSheet } from "@react-pdf/renderer";
 import { registerFonts, BESSHI_FONT_STACK } from "./fonts";
+import { breakLongWord } from "./besshi-pdf-format";
 import type { Buppyo5Data } from "@/lib/calc/besshi-buppyo-5-data";
 import {
   BP5,
@@ -48,16 +49,8 @@ const ALIGN: Record<Bp5Cell["kind"], "left" | "center" | "right"> = {
   amount: "right",
 };
 
-/**
- * 칸보다 긴 낱말만 글자 단위로 끊는다 — 전역 설정(fonts.ts)은 낱말을 나누지 않아 긴 법인명이 옆 칸을 덮는다.
- * 글자 사이의 ""는 폭 0의 끊는 자리다(음절로만 나누면 react-pdf가 하이픈을 붙인다).
- */
-const breakLongWord = (colPercent: number) => {
-  // A4 폭에서 쪽·칸 여백을 뺀 칸 안쪽에 들어가는 전각 글자(8pt) 수
-  const max = Math.floor(((595 - 56) * (colPercent / 100) - 6) / 8);
-  return (word: string): string[] =>
-    word.length > max ? Array.from(word).flatMap((ch) => [ch, ""]) : [word];
-};
+/** A4 폭에서 쪽·칸 여백을 뺀 칸 안쪽 폭(pt) */
+const innerWidth = (colPercent: number) => (595 - 56) * (colPercent / 100) - 6;
 
 function PdfRow({ cells }: { cells: Bp5Cell[] }) {
   return (
@@ -66,7 +59,7 @@ function PdfRow({ cells }: { cells: Bp5Cell[] }) {
         <View key={i} style={[st.cell, { width: `${c.w}%` }]}>
           <Text
             style={{ textAlign: ALIGN[c.kind] }}
-            hyphenationCallback={c.kind === "amount" ? undefined : breakLongWord(c.w)}
+            hyphenationCallback={c.kind === "amount" ? undefined : breakLongWord(innerWidth(c.w), 8)}
           >
             {c.text || " "}
           </Text>
