@@ -143,20 +143,16 @@ export function PartialUsageChangeInputs({ asset, onChange, sectionNum }: Props)
       )}
 
       {/*
-        용도변경일 — §164⑦ 3-시점 환산의 Case A/B 판정에만 쓴다(LTHD 시간 비례 분할은 2026-08-10 폐지 — 보유기간은 취득일~양도일, §95④).
-
-        🔴 **PHD가 켜져 있으면 「(선택)」이 아니다** (2026-09-07 UI 리뷰 보통).
-           ⑧(`transfer-tax-validate-mixed-use-asset.ts:165~168`)은 `usePreHousingDisclosure`
-           일 때 이 값을 **필수로 차단**한다 — §164⑦ 환산 산식이 최초고시일과 용도변경일의
-           선후(Case A/B)로 갈리기 때문이다. 라벨만 「(선택)」이라 사용자는 비워 두었다가
-           원인 모를 차단을 만났다. 라벨을 ⑧과 같은 조건으로 파생시킨다.
+        용도변경일 — 상가 → 주택은 1세대1주택 비과세 보유기간 · §155① 순서를 이 날로 판정한다(SR1225-136 · 시행령 §154⑤ 단서). 그래서 항상 필수다(⑧ `mixed-usage-change-date.ts`).
+        주택 → 상가는 §164⑦ 3-시점 환산의 Case A/B 판정에만 쓴다 — PHD가 켜져 있으면 필수(⑧과 같은 조건). 장기보유특별공제는 두 방향 모두 취득일부터 센다(§95④).
       */}
       <FieldCard
-        label={asset.usePreHousingDisclosure && direction !== "commercial_to_house" ? "용도변경일 (필수)" : "용도변경일 (선택)"}
+        label={
+          direction === "commercial_to_house" || asset.usePreHousingDisclosure ? "용도변경일 (필수)" : "용도변경일 (선택)"
+        }
         hint={
-          // 상가 → 주택은 §164⑦을 쓰지 않는다(`mixedPhdBlockedByCommercialToHouse`) — 이 날짜가 계산에 쓰이지 않는다.
           direction === "commercial_to_house"
-            ? "상가 → 주택은 3-시점 환산(§164⑦)을 쓰지 않아 계산에 쓰이지 않습니다 — 장기보유특별공제는 취득일부터 셉니다."
+            ? "1세대1주택 비과세 보유기간은 상가를 주택으로 바꾼 날부터 셉니다 — 장기보유특별공제는 취득일부터 셉니다."
             : asset.usePreHousingDisclosure
             ? "3-시점 환산(§164⑦)을 함께 쓰면 필수입니다 — 환산 산식이 최초고시일과 용도변경일의 선후에 따라 달라집니다."
             : "3-시점 환산(§164⑦)을 쓸 때만 계산에 쓰입니다 — 최초고시일과의 선후로 환산 산식이 갈립니다. 장기보유특별공제는 취득일부터 셉니다."

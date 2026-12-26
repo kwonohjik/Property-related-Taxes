@@ -163,6 +163,11 @@ export function buildBundledPrimaryPayload(c: {
             : {}),
           // ⑬ 컴패니언 주택은 자기 소재지·날짜로 조정대상지역을 판정한다(없으면 ⑭가 주 자산 값) — 같은 물건 지분(축 B)은 소재지가 주 자산과 같다.
           ...(fractionalBundleMerge ? {} : companionRegulatedFlags(a, form.transferDate)),
+          // ⑬ 겸용 컴패니언은 자기 법정동코드도 싣는다(SR1225-136) — 상가를 주택으로 바꾼 부분의 거주요건은 용도변경일의 조정대상지역으로 본다.
+          //   위 불리언은 취득일 하나로 판정한 값이라 엔진이 코드로 날짜마다 다시 판정한다(주 자산 겸용과 같은 입력). 축 B 지분은 서버가 주 자산 코드를 쓴다.
+          ...(!fractionalBundleMerge && (payload as { assetKind?: unknown }).assetKind === "mixed_use_house" && a.regionCode
+            ? { regionCode: a.regionCode, regionInDesignatedDistrict: a.regionInDesignatedDistrict }
+            : {}),
           ...hfReductions,
           ...shareLandHolding,
           // ⑬ 역방향 — 주택 부수토지 카드를 주 주택보다 나중에 취득했고 주 자산 거주가 구간 입력이면 카드 보유기간과 겹친 개월만 싣는다(직접 입력은 엔진이 카드 보유 개월로 상한).

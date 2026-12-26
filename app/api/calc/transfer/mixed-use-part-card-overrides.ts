@@ -9,6 +9,7 @@ import { resolveRateBasisAcquisitionDate } from "@/lib/tax-engine/transfer-rate-
 import { resolveBaseHoldingStartDate } from "@/lib/tax-engine/transfer-tax-exemption-holding";
 import { giftHouseholdHoldingStart } from "@/lib/tax-engine/one-house/gift-household-basis";
 import { RENTAL_97_LTHD_IDS } from "@/lib/tax-engine/transfer-reductions/rental-97-router";
+import { USAGE_CHANGE_PART_IDS, usageChangeCardRateBasis } from "./mixed-use-usage-change-cards";
 
 /** 파트 카드 id 접미사 — 결과뷰·신고서가 자산을 되짚을 수 있게 `#<assetId>`를 붙인다. */
 export const MIXED_USE_PART_IDS = {
@@ -21,13 +22,21 @@ export const MIXED_USE_PART_IDS = {
   commercialLandExcess: "mu-comm-land-excess",
   /** 주택 부분 증축으로 늘어난 한도 내 토지 중 상가 부수토지 몫 — 비과세 대상이 아니라 상가 토지로 과세한다(겸용 엔진 `exemptCommercialPartAsHouse`의 `extensionLandGain`). */
   commercialLandExtension: "mu-comm-land-ext",
+  /** SR1225-136 — 일부가 이미 주택이던 겸용에서 상가를 주택으로 바꾼 부분(`mixed-use-usage-change-cards.ts`) */
+  ...USAGE_CHANGE_PART_IDS,
 } as const;
 
 export function applyMixedUsePartCardOverrides(
   cards: TransferTaxItemInput[],
-  ctx: { r: MixedUseGainBreakdown; landAcqDate: Date; bldAcqDate: Date },
+  ctx: {
+    r: MixedUseGainBreakdown;
+    landAcqDate: Date;
+    bldAcqDate: Date;
+    /** SR1225-136 — 전부 상가였던 건물의 주택 카드 사실(`usageConversionHousingCardFacts`). 그 밖에는 빈 객체. */
+    conversionFacts: Partial<TransferTaxItemInput>;
+  },
 ): TransferTaxItemInput[] {
-  const { r, landAcqDate, bldAcqDate } = ctx;
+  const { r, landAcqDate, bldAcqDate, conversionFacts } = ctx;
   /**
    * 「소득세법」 §104①2호 괄호 — 토지를 **먼저** 산 겸용은 주택을 취득하기 전의 토지 보유기간을 세지 않는다(조심 2024인3140 — 토지를 먼저 산
    * 사안이다). 주택 카드는 장특을 파트별로 계산하려고 취득일을 따로 가지므로, 세율 기산일만 주택 카드들의 §104② 기산일 중
@@ -55,7 +64,7 @@ export function applyMixedUsePartCardOverrides(
    * 판정했을 때)만 주택 카드라 늦춰도 판정이 같다 — 대상에서 뺐다.
    */
   const buildingCard = cards.find((c) => c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingBuilding}#`))!;
-  const buildingStart = resolveBaseHoldingStartDate(buildingCard);
+  const buildingStart = resolveBaseHoldingStartDate({ ...buildingCard, ...conversionFacts }); // SR1225-136 — 기산일 비교도 같은 사실로
   const isCommercialCard = (c: TransferTaxItemInput) =>
     c.propertyId.startsWith(`${MIXED_USE_PART_IDS.commercialLand}#`) ||
     c.propertyId.startsWith(`${MIXED_USE_PART_IDS.commercialBuilding}#`);
@@ -117,17 +126,19 @@ export function applyMixedUsePartCardOverrides(
       : {};
   return cards.map((c) => {
     if (c.propertyType !== "housing") return c;
+    const changedRateBasis = usageChangeCardRateBasis(c, r.housingRatePartsSplit === true, rateBasis); // SR1225-136
+    if (changedRateBasis) return { ...c, ...changedRateBasis, ...rental97Card(c, false) }; // SR1225-136(결정 15) — 바꾼 부분에는 §97의3 · §97의4 · §98의2 특례를 싣지 않는다
     /**
      * 「소득세법 시행령」 §154③ 본문은 「법 제89조제1항제3호를 적용할 때」 전부를 주택으로 본다 — 비과세 축 규정이다. 상가 카드는
      * 비과세 판정 때문에 주택 카드로 싣지만 세율은 상가 토지·건물 그대로(단건 겸용 `rateParts`의 `commercial_land`·`commercial_building`).
      * 종전엔 나중에 취득한 상가 토지(보유 2년 미만 — 비과세 제외)가 주택 단기세율(1년 미만 70%)을 받았다(정답 50%).
      */
-    if (isCommercialCard(c)) return { ...c, nonHousingForRate: true, ...rental97Card(c, false), ...laterLandOwnStart(c), ...landJudgedByHouse(c), ...exemptLoss(c) };
+    if (isCommercialCard(c)) return { ...c, ...conversionFacts, nonHousingForRate: true, ...rental97Card(c, false), ...laterLandOwnStart(c), ...landJudgedByHouse(c), ...exemptLoss(c) };
     const laterStart =
-      c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingLand}#`) && buildingStart > resolveBaseHoldingStartDate(c);
+      c.propertyId.startsWith(`${MIXED_USE_PART_IDS.housingLand}#`) && buildingStart > resolveBaseHoldingStartDate({ ...c, ...conversionFacts });
     const exemptionStart = laterStart ? { exemptionHoldingStartDate: buildingStart } : {};
     // SR1225-23 — 서브엔진이 토지·건물 세율을 갈랐으면 건물 카드는 건물 취득일부터 센다.
     const cardRateBasis = r.housingRatePartsSplit && c === buildingCard ? {} : rateBasis;
-    return { ...c, ...cardRateBasis, ...rental97Card(c, true), ...exemptionStart, ...laterLandOwnStart(c), ...landJudgedByHouse(c), ...exemptLoss(c) };
+    return { ...c, ...conversionFacts, ...cardRateBasis, ...rental97Card(c, true), ...exemptionStart, ...laterLandOwnStart(c), ...landJudgedByHouse(c), ...exemptLoss(c) };
   });
 }

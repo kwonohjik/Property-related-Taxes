@@ -542,7 +542,8 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
    * 보유 중 일부 용도변경 옵션 — 양도시 겸용이지만 취득시 단일 용도였던 경우.
    *
    * - house_to_commercial: 취득시 전체 주택 → 양도시 일부 상가화 (PDF 갑氏)
-   * - commercial_to_house: 취득시 전체 상가 → 양도시 일부 주택화 (미러)
+   * - commercial_to_house: 취득시 전체 상가 → 양도시 일부 주택화 (미러). 취득 때 이미 주택 부분이 있던 건물(`acqResidentialArea` > 0)은
+   *   주택 일부 · 상가 → 상가 일부 주택화다(SR1225-136 — 바꾼 부분 판정 `transfer-tax-mixed-use-usage-change.ts`).
    *
    * 시행령 §166⑥ + 집행기준 99-164-10 (재산-1384, 2009.7.8.)
    */
@@ -553,8 +554,9 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
     /** 취득시 상가연면적 — 미주입 시 양도시 합계로 자동 도출 */
     acqCommercialArea?: number;
     /**
-     * 용도변경일 — §164⑦ 3-시점 환산(PHD)에서 최초고시일과의 선후로 Case A/B를 가른다
-     * (`transfer-tax-mixed-use-housing-acq.ts`). LTHD 시간 비례 분할은 2026-08-10 폐지 — 보유기간은 취득일~양도일.
+     * 용도변경일 — 주택 → 상가는 §164⑦ 3-시점 환산(PHD)에서 최초고시일과의 선후로 Case A/B를 가른다(`transfer-tax-mixed-use-housing-acq.ts`).
+     * 상가 → 주택은 1세대1주택 비과세 보유기간 · §155① 순서를 이 날로 판정한다(SR1225-136 · 영 §154⑤ 단서 — `transfer-tax-mixed-use-usage-change.ts`).
+     * 장기보유특별공제는 두 방향 모두 취득일~양도일이다(LTHD 시간 비례 분할은 2026-08-10 폐지 · Q-54 (4)).
      */
     usageChangeDate?: Date;
   };
@@ -872,6 +874,26 @@ export interface MixedUseHousingPart {
    */
   extensionLandPart?: { addedArea: number; withinLimitArea: number; gain: number };
   /**
+   * SR1225-136 — 일부가 이미 주택이던 겸용에서 상가를 주택으로 바꾼 부분이 바꾼 날부터 1세대1주택 비과세 요건(보유 · 거주)에 못 미쳐 비과세에서 뗀 몫
+   * (부동산거래관리과-1405). 면적은 ㎡, 양도차익은 주택 토지분(배율 초과분 · 증축 증가분 뺀 뒤)과 건물분에 `changedArea / residentialFloorArea`를 곱한 값(원 미만 절사).
+   * 전액 과세 · 표1 — `landRate`·`buildingRate`·`landDeduction`·`buildingDeduction`은 그 표1 공제율과 공제액이다(`longTermDeductionAmount`에 들어 있다 ·
+   * 보유 기간분 echo에 더하고 거주 기간분에는 넣지 않는다 — D2-V9). 이 네 값을 싣기 전 결과에는 없다.
+   * 조특법 §97의3 · §97의4 · §98의2 특례는 당초 주택분에만 붙고 바꾼 부분은 이 표1 공제 그대로다(사용자 결정 15 · `assembleMixedHousingPart`).
+   * 결정 15 전(D2-V13) 특례 결과에는 네 값이 없다 — 그때는 특례가 바꾼 부분까지 다시 썼다.
+   */
+  usageChangePart?: {
+    changedArea: number;
+    residentialFloorArea: number;
+    landGain: number;
+    buildingGain: number;
+    landRate?: number;
+    buildingRate?: number;
+    landDeduction?: number;
+    buildingDeduction?: number;
+    /** SR1225-136(사용자 결정 14) — 바꾼 부분에 다주택 중과가 걸려 장특을 배제했다(「소득세법」 §95② 괄호 · 위 공제율 · 공제액 0) */
+    surchargeLthdExcluded?: true;
+  };
+  /**
    * 고가주택(12억 초과 부분과세) + 배율 초과 부수토지 — 기획재정부 재산세제과-915(2011.10.27.) 회신 방식을 적용했을 때만 존재하는 echo(세액 불변 · 표시 전용).
    * 기준면적 이내 토지분 과세 양도차익 = 전체 부수토지 양도차익(`wholeLandGain` — 이내분 + 초과분)의 안분값(`wholeLandProrated`) − 초과분 양도차익
    * (`nonBusinessTransferredGain`, 음수면 0). 건물분은 안분값. 표시 지점은 이 값을 읽고 다시 만들지 않는다(「집계·표시가 엔진 산식 재작성」 방지).
@@ -1153,7 +1175,18 @@ export interface MixedUseNonBusinessLandPart {
  * 겸용 세율 파트 — 주택분은 보통 `housing` 하나다. 토지를 건물보다 나중에 취득해 토지에만 단기세율이 걸리고 두 파트의 확정 세율이 다르면
  * `housing_land` · `housing_building` 둘로 갈린다(SR1225-23 · `transfer-tax-mixed-use-rate-parts.ts`). 두 형태가 함께 나오지는 않는다.
  */
-export type MixedUseRatePartKind = "housing" | "housing_land" | "housing_building" | "commercial_land" | "commercial_building" | "non_business_land";
+export type MixedUseRatePartKind =
+  | "housing"
+  | "housing_land"
+  | "housing_building"
+  /** SR1225-136(사용자 결정 14) — 비과세에서 뗀 «바꾼 부분»에만 다주택 중과가 걸릴 때 당초 주택분과 가른 세율 파트 */
+  | "housing_usage_change"
+  /** 위 바꾼 부분이 토지·건물 세율로 갈린 경우(SR1225-23 — 주택분이 `housing_land` · `housing_building`으로 갈릴 때 함께 가른다) */
+  | "housing_usage_change_land"
+  | "housing_usage_change_building"
+  | "commercial_land"
+  | "commercial_building"
+  | "non_business_land";
 
 /** 합산 세액 */
 /** 겸용 파트별 적용 호 — 신고서 ③ 세율구분 코드 표시 전용 echo(`mixedPartRateClauses`). 세액 무영향. */
@@ -1487,6 +1520,22 @@ export interface MixedUseGainBreakdown {
     houseCount: number;
     /** 원시 플래그 근사로 판정했는가 — 화면이 한계를 함께 말해야 한다. */
     fromFallback: boolean;
+  };
+  /**
+   * SR1225-136(사용자 결정 14) — 비과세에서 뗀 «바꾼 부분»(`housingPart.usageChangePart`)의 다주택 중과 판정. 바꾼 부분은 영 §167의10①15호 등의
+   * 「같은 항의 요건을 모두 충족하는 주택」이 아니라고 보아 §154① 요건 미충족으로 다시 판정했다(`transfer-tax-mixed-use-usage-change-surcharge.ts`).
+   * 바꾼 부분을 떼지 않았으면 없다. 함께 양도 «바꾼 부분» 카드가 이 판정을 따른다(`usageChangeCardSurcharge`).
+   */
+  usageChangeSurcharge?: {
+    /** 세율 가산 또는 장특 배제가 걸렸는가 */
+    applied: boolean;
+    /** 장특 배제(§95② 괄호) — 한시 유예 중이면 false */
+    lthdExcluded: boolean;
+    /** §104⑦ 가산율 — 세율 가산이 걸렸을 때만 */
+    surchargeAddon?: number;
+    houseCount: number;
+    /** 정밀 판정(명부가 있을 때) — 결과 화면 판정 카드 */
+    judgment?: MultiHouseSurchargeResult;
   };
   /**
    * 보유 중 일부 용도변경 메타 — 결과 카드 "취득시점 자산 구성" 섹션 표시용.

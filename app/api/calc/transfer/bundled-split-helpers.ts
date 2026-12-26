@@ -35,7 +35,7 @@ import { withAllocatedCommonExpense } from "./engine-input";
 import { toEngineParcels } from "./route-parcels";
 import { withMixedUseCommonExpense } from "./engine-input";
 import { buildGbCompanionItems } from "./general-building-part-cards";
-import { buildMixedUseCompanionItems } from "./mixed-use-part-cards";
+import { buildMixedUseCompanionItems } from "./mixed-use-companion-items";
 import { mapReductionsToEngine } from "./route-reductions-mapper";
 import { resolveCompanionSplit, splitCompanionIntoTwo } from "./bundled-companion-split";
 import type {
@@ -405,6 +405,11 @@ export function buildCompanionEngineInputs(
     ...(c.redevelopment?.subject === "right" && ctx.primaryEngineInput.oneRightHouseholdFacts
       ? ctx.primaryEngineInput.oneRightHouseholdFacts
       : {}),
+    // ⑭ 겸용 컴패니언 자기 법정동코드(SR1225-136) — 서브엔진·파트 카드가 단건 겸용처럼 당초 주택분(취득일)·바꾼 부분(용도변경일)을 날짜마다 판정한다.
+    //   다른 종류에는 싣지 않는다(불리언 두 값만 — `regulated-companion-house-address.plan.md` §9). 축 B 지분은 바로 아래 `shareHouseFacts`(주 자산 코드)가 이긴다.
+    ...(c.assetKind === "mixed_use_house" && c.regionCode
+      ? { regionCode: c.regionCode, regionInDesignatedDistrict: c.regionInDesignatedDistrict }
+      : {}),
     // ⑭ 축 B 주택 지분 — 위 타입 주석. 토지·입주권 지분에는 싣지 않는다.
     ...(isShareHouse
       ? withShareSellingAcquisitionDate(ctx.primaryEngineInput.shareHouseFacts, acqDate)
@@ -520,7 +525,7 @@ export function buildCompanionEngineInputs(
   /**
    * ⑭ **겸용주택 컴패니언 — 1건이 파트 카드 4~5장으로 펼쳐진다.**
    *
-   * 조립과 확장은 `mixed-use-part-cards.ts`가 한다(응집도 · 800줄 정책). 여기서는 진입만 판정한다.
+   * 조립과 확장은 `mixed-use-companion-items.ts` · `mixed-use-part-cards.ts`가 한다(응집도 · 800줄 정책). 여기서는 진입만 판정한다.
    *
    * ⚠️ `mixedUse`가 없으면 이 분기가 안 타고 평범한 주택으로 계산된다 — ⑩ refine이 막는다.
    */
@@ -536,6 +541,7 @@ export function buildCompanionEngineInputs(
       onMixedBgDetail: ctx.onMixedBgDetail,
       onNblNotices: ctx.onMixedNblNotices,
       onMixedSellingStd: ctx.onMixedSellingStd,
+      householdFacts: ctx.mixedHouseholdFacts,
       rentalResidence: ctx.primaryEngineInput.onShareMixedRentalNotices
         ? { input: { ...companionEngine, annualBasicDeductionUsed: 0 }, onNotices: ctx.primaryEngineInput.onShareMixedRentalNotices } // 판정 함수는 기본공제를 읽지 않는다
         : undefined,

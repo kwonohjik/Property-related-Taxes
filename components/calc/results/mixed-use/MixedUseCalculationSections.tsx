@@ -15,6 +15,7 @@
  *    함께 쓰기 때문이다. 핸들러만 내려받는다.
  *
  * 합산 세액 + 감면 산출근거 카드는 `MixedUseTotalTaxSection.tsx`로 한 번 더 분리했다(2026-09-30, 762줄).
+ * 주택부분 고가주택 판정 · 12억 초과 안분 행은 `MixedUseHighValueRows.tsx`로 옮겼다(2026-12-26, 784줄 — SR1225-136 행을 더하기 전에).
  */
 
 import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
@@ -31,6 +32,7 @@ import { MixedUseNblSection } from "@/components/calc/results/mixed-use/MixedUse
 import { MixedUseTotalTaxSection } from "@/components/calc/results/mixed-use/MixedUseTotalTaxSection";
 import { MixedUseHousingStdSplit } from "@/components/calc/results/mixed-use/MixedUseHousingStdSplit";
 import { MixedUseOneHouseExemptRow } from "@/components/calc/results/mixed-use/MixedUseOneHouseExemptRow";
+import { usageChangeLthdDisplay } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
 import { MixedUseLimitExcessRow, MixedUseUnitCarveRow } from "@/components/calc/results/mixed-use/MixedUseUnitCarveRow";
 import { MixedUseExtensionCommercialRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { MixedUseHousingTaxableRow } from "@/components/calc/results/mixed-use/MixedUseHousingTaxableRow";
@@ -418,11 +420,15 @@ export function MixedUseCalculationSections({
           // 토지·건물 공제율이 다르면 대표 율(건물 기준) 하나 대신 파트별 표·율과 산식을 적는다(상세명세서·계산 단계와 같은 판정).
           const rates = mixedPartLthdRates(h);
           const app = h.appurtenantLthd;
+          // SR1225-136(D2-V9) — 바꾼 부분(표1)이 있으면 당초 주택분과 따로 적는다
+          const chg = excl || unregistered ? undefined : usageChangeLthdDisplay(h, fmtPct);
           return (
             <Row
               label={
                 excl || unregistered
                   ? "장기보유공제 (배제)"
+                  : chg
+                  ? chg.label
                   : rates
                     ? `장기보유공제 (${mixedPartLthdRateText(rates, fmtPct)})`
                     : `장기보유공제 (표${h.longTermDeductionTable}, ${fmtPct(h.longTermDeductionRate)})`
@@ -436,6 +442,8 @@ export function MixedUseCalculationSections({
                     (excl.fromFallback
                       ? " ※ 다른 보유 주택 목록 미입력 — 「세대 보유 주택 수」로 판정한 근사입니다."
                       : "")
+                  : chg
+                  ? chg.formula
                   : rates
                     ? (rates.land.echo.rental97Lthd || rates.building.echo.rental97Lthd
                         ? `토지분 ${mixedPartLthdExpr(rates.land.echo)} + 건물분 ${mixedPartLthdExpr(rates.building.echo)} (조특법 ${rates.land.echo.rental97Lthd?.kind === "additional" || rates.building.echo.rental97Lthd?.kind === "additional" ? "§97의4" : "§97의3"} 특례)`

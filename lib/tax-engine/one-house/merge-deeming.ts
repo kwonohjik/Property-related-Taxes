@@ -58,7 +58,15 @@ export type DeemedOneHouseReqInput = ExemptionReqInput &
   MergeDeemingReqInput &
   Pick<
     TransferTaxInput,
-    "isRegulatedArea" | "isOneHousehold" | "temporaryTwoHouse" | "householdHousingCount" | "ruralHouse" | "rightThreeYearException"
+    | "isRegulatedArea"
+    | "isOneHousehold"
+    | "temporaryTwoHouse"
+    | "householdHousingCount"
+    | "ruralHouse"
+    // §155⑥1호 — ①과 겹친 3주택(D3 `heritageTemporaryTwoHouseOverlapCountHolds`)의 주택 수 게이트가 읽는다
+    | "culturalHeritageHouse"
+    | "culturalHeritageHouseId"
+    | "rightThreeYearException"
   >;
 
 /** §155④⑤ 합가 의제 성립 판정 입력 — `resolveMergeDeeming` 전용 narrowing. */

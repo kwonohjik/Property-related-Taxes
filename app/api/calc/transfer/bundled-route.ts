@@ -23,7 +23,7 @@ import {
   type TransferTaxItemInput,
 } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { calculateHoldingPeriod } from "@/lib/tax-engine/tax-utils";
-import { buildMixedUseCompanionItems } from "./mixed-use-part-cards";
+import { buildMixedUseCompanionItems } from "./mixed-use-companion-items";
 import type { MixedUseCompanionContext } from "./bundled-companion-types";
 import { SHARE_HOUSE_FACT_KEYS, type ShareHouseFacts } from "./bundled-companion-types";
 import { ROW_COUNT_EXCLUSION_TYPES } from "@/lib/calc/house-count-exclusion-rows";
@@ -416,6 +416,9 @@ export function calculateBundledTransfer(
       onMixedBgDetail,
       onMixedNblNotices: (n) => mixedRentalNotices.push(...n), // NBL2611-C5
       onMixedSellingStd,
+      // D2-R1 — 아래 두 덮어쓰기가 카드에 실을 세대 사실을 겸용 서브엔진도 본다(§155② · §155⑥⑦⑧)
+      mixedHouseholdFacts:
+        (reverseUnit && c.assetId === reverseUnit.houseAssetId) || (!reverseUnit && data.householdFactsCompanionAssetId === c.assetId) ? engineInput : undefined,
     });
     if (reverseUnit && c.assetId === reverseUnit.houseAssetId) return built.map((it) => asReverseUnitHouse(it, reverseUnit, engineInput));
     // NH-14 후속 — 첫 자산이 주택이 아닌데 이 주택이 세대·주택 현황의 기준 자산이면(④가 id를 싣는다) 본문 최상위 세대 사실은 이 주택의 것이다.

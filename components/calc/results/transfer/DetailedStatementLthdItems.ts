@@ -21,6 +21,8 @@ import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggre
 import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-helpers";
 import { mixedPartLthdRates } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { mixedUsageChangeLthdSplit } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
+import { USAGE_CHANGE_SURCHARGE_LTHD_TEXT } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
 import type { MixedPartLthdEcho } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildLthdFallbackFormulas } from "./DetailedStatementLthdFormulas";
@@ -342,7 +344,65 @@ export function setLongTermDeductionItems(
     const amt = (n: number) => n.toLocaleString("ko-KR");
     const years = (y: number | undefined) => (y === undefined ? "" : ` ${y}년`);
     const hRates = mixedPartLthdRates(h);
-    if (hRates) {
+    // SR1225-136(D2-V12) — 상가에서 바꾼 부분(표1 · 거주분 없음)이 있으면 당초 주택분과 따로 적는다(결과 화면 · 계산 단계와 같은 판정)
+    const chg = mixedUsageChangeLthdSplit(h);
+    if (chg) {
+      const { land: ol, building: ob } = chg.original;
+      const { land: cl, building: cb } = chg.changed;
+      const origExempt = ol.gain <= 0 && ob.gain <= 0;
+      // SR1225-136(결정 14) — 바꾼 부분에만 다주택 중과가 걸리면 그 부분 장특은 배제다
+      const changedHold = h.usageChangePart?.surchargeLthdExcluded
+        ? `바꾼 부분 ${amt(cl.gain + cb.gain)} — ${USAGE_CHANGE_SURCHARGE_LTHD_TEXT}`
+        : cl.rate === cb.rate
+          ? `바꾼 부분 ${amt(cl.gain + cb.gain)} × 표1 ${pct(cl.rate)} = ${amt(cl.deduction + cb.deduction)}`
+          : `바꾼 부분 토지 ${amt(cl.gain)} × 표1 ${pct(cl.rate)} = ${amt(cl.deduction)} + 건물 ${amt(cb.gain)} × 표1 ${pct(cb.rate)} = ${amt(cb.deduction)}`;
+      // 당초 주택분 한 항 — 토지 · 건물 율 표기가 같으면 합쳐 적는다
+      const origTerm = (rate: (t: typeof ol) => string, ded: (t: typeof ol) => number) =>
+        rate(ol) === rate(ob)
+          ? `당초 주택분 ${amt(ol.gain + ob.gain)} × ${rate(ol)} = ${amt(ded(ol) + ded(ob))}`
+          : `당초 주택분 토지 ${amt(ol.gain)} × ${rate(ol)} = ${amt(ded(ol))} + 건물 ${amt(ob.gain)} × ${rate(ob)} = ${amt(ded(ob))}`;
+      // 통칙 95-0…1로 표1이 이긴 토지는 표1이다(위 파트별 행과 같은 판정)
+      // SR1225-136(D2-V18) — 연수는 파트마다(토지를 먼저 취득해 표2가 이긴 토지는 주택 부수토지로서의 보유연수 — 아래 파트별 행과 같다)
+      const origApp = h.appurtenantLthd;
+      const origBracket = (t: typeof ol) => {
+        const landT2 = t === ol && origApp && !origApp.table1Applied;
+        const hold = `${landT2 ? "주택 부수토지로서 보유" : "보유"} ${(landT2 ? origApp.houseHoldingYears : t.holdingYears) ?? hHoldYears}년`;
+        return hT2 && !(t === ol && origApp?.table1Applied)
+          ? `표2 [${hold} ${pct(t.holdingRate)} + 거주 ${t.residenceYears ?? hResYears}년 ${pct(t.residenceRate)}]`
+          : `표1 [${hold} ${pct(t.rate)}]`;
+      };
+      // SR1225-136(결정 15) — 특례는 당초 주택분에만(산식은 파트 echo에서 바꾼 부분을 뺀 값으로 적는다)
+      const origSpecial = chg.special
+        ? `당초 주택분 토지 ${mixedPartLthdExpr(chg.originalEcho.land)} + 건물 ${mixedPartLthdExpr(chg.originalEcho.building)} (${chg.special} 특례)`
+        : undefined;
+      const chgBasis = hT2 ? "소득세법 §95② 표1·표2" : "소득세법 §95② 표1";
+      const changedNoResidence = h.usageChangePart?.surchargeLthdExcluded ? "장기보유특별공제 배제" : "표1"; // SR1225-136(결정 14)
+      items.set("ltHousingPart", {
+        label: " 주택분 장특",
+        value: h.longTermDeductionAmount,
+        formula: `${origExempt ? "" : `${origSpecial ?? origTerm(origBracket, (t) => t.deduction)} + `}${changedHold} → ${amt(h.longTermDeductionAmount)}`,
+        legalBasis: chgBasis,
+      });
+      items.set("ltHousingHolding", {
+        label: " · 주택 보유 기간분",
+        value: hSplit.holdingAmount,
+        formula: `${origExempt ? "" : `${origSpecial ? `당초 주택분 보유분 ${amt(ol.holding + ob.holding)}` : origTerm((t) => `보유 ${pct(t.holdingRate)}`, (t) => t.holding)} + `}${changedHold} → ${amt(hSplit.holdingAmount)}`,
+        legalBasis: chgBasis,
+      });
+      const origResidence = origSpecial
+        ? `당초 주택분 거주분 ${amt(ol.residence + ob.residence)}` // SR1225-136(결정 15)
+        : origTerm((t) => `거주 ${pct(t.residenceRate)}`, (t) => t.residence);
+      items.set("ltHousingResidence", {
+        label: " · 주택 거주 기간분",
+        value: hSplit.residenceAmount,
+        formula: origExempt
+          ? `0 (당초 주택분 비과세 · 바꾼 부분은 ${changedNoResidence} — 거주기간 공제 없음)`
+          : hT2
+            ? `${origResidence}(거주 ${hResYears}년 · 바꾼 부분은 ${changedNoResidence} — 거주기간 공제 없음)`
+            : "0 (표1 — 거주기간 공제 대상 아님)",
+        legalBasis: chgBasis,
+      });
+    } else if (hRates) {
       const hp = { land: hRates.land.echo, building: hRates.building.echo };
       const app = h.appurtenantLthd;
       // 통칙 95-0…1로 표1이 이긴 토지는 거주분이 없고, 표2가 이긴 토지의 보유분은 「주택 부수토지로서의 보유기간」(건물 보유연수) 기준이다.

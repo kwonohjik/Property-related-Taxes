@@ -41,6 +41,9 @@ const PART_LABEL = {
   housing: "주택부분",
   housing_land: "주택 토지", // SR1225-23 — 토지를 나중에 취득해 세율이 갈린 경우
   housing_building: "주택 건물",
+  housing_usage_change: "주택(상가에서 바꾼 부분)", // SR1225-136 — 바꾼 부분에만 다주택 중과가 걸린 경우(결정 14)
+  housing_usage_change_land: "주택 토지(상가에서 바꾼 부분)", // 위 + 토지를 나중에 취득해 세율이 갈린 경우(SR1225-23)
+  housing_usage_change_building: "주택 건물(상가에서 바꾼 부분)",
   commercial_land: "상가 부수토지",
   commercial_building: "상가 건물",
   non_business_land: "비사업용토지(배율·기준면적 초과)",

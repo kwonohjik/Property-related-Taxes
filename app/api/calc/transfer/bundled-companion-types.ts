@@ -223,7 +223,25 @@ export interface CompanionBuildContext {
   onMixedNblNotices?: (notices: string[]) => void;
   /** SR1225-22 — 겸용 컴패니언이 중과 판정에 쓴 양도 주택 기준시가(자산 id 키). route가 카드 명부 양도 행에 싣는다. */
   onMixedSellingStd?: (assetId: string, price: number) => void;
+  /**
+   * SR1225-136(D2-R1) — 빌드 뒤 route가 이 자산 카드에 덮어쓸 세대 단위 1주택 사실(G1 짝 주택 · NH-14 세대 기준 함께 양도 주택 — 주 자산 `engineInput`).
+   * 겸용 서브엔진이 카드와 같은 사실로 §155② · §155⑥1호·⑦·⑧을 판정하게 넘긴다(`buildMixedUseCompanionItems`). 덮어쓰지 않는 자산은 undefined.
+   */
+  mixedHouseholdFacts?: MixedHouseholdFacts;
 }
+
+/** 겸용 서브엔진이 §155② · §155⑥1호·⑦·⑧ 판정에 읽는 세대 사실 — 카드(`TransferTaxItemInput`)와 같은 키(D2-R1). */
+export type MixedHouseholdFacts = Pick<
+  TransferTaxItemInput,
+  | "houses"
+  | "generalHouseGiftedFromDecedentWithin2yr"
+  | "generalHouseGiftDate"
+  | "generalHouseRightAtInheritance"
+  | "ruralHouse"
+  | "culturalHeritageHouse"
+  | "culturalHeritageHouseId"
+  | "unavoidableOutsideCapitalHouse"
+>;
 
 /**
  * 겸용 컴패니언이 서브엔진을 돌리는 데 필요한 것.
@@ -247,6 +265,14 @@ export const SHARE_HOUSE_FACT_KEYS = [
   "oneHouseExemptionProviso",
   "gracePeriod",
   "unavoidableOutsideCapitalHouse",
+  // D2-S3 — §155⑥1호 · ⑦ 선언도 세대 사실이다(⑧과 같은 층위). 빠지면 둘째 지분 카드만 그 의제를 받지 못해 단건과 갈렸다.
+  "ruralHouse",
+  "culturalHeritageHouse",
+  "culturalHeritageHouseId",
+  // D2-S3 — §155② 단서(상속개시 전 2년 이내 피상속인 증여 · 상속 때 권리) 일반주택 사실. 겸용 둘째 지분 서브엔진이 §155②를 따로 판정한다.
+  "generalHouseGiftedFromDecedentWithin2yr",
+  "generalHouseGiftDate",
+  "generalHouseRightAtInheritance",
   "regionCode",
   "regionInDesignatedDistrict",
 ] as const satisfies readonly (keyof TransferTaxItemInput)[];
