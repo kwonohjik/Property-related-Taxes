@@ -30,6 +30,7 @@ import {
 } from "@/lib/tax-engine/gift-deemed/specific-corp";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { filterPriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
+import { filterInheritancePriorGiftCandidates } from "@/lib/calc/prior-gift-lookup";
 import { candidateToPriorGift } from "@/lib/calc/prior-gift-lookup";
 import { estateItemSchema } from "@/lib/validators/estate-item-schema";
 import { INITIAL_DEEMED, type DeemedFormState } from "@/components/calc/deemed-gift/shared";
@@ -491,16 +492,20 @@ describe("앞 증여를 합산한 신고의 한도 — 교재 산식의 ㉮·㉠
 
 describe("한도가 걸린 신고를 이력에서 앞 증여로 불러오면 한도 적용 전 산출세액을 옮긴다 (자본거래관리과-441)", () => {
   const corp = () => buildGiftWizardPrefill(FORM, calcSpecificCorpGiftMulti(ROSTER)).giftItems![0] as EstateItem;
-  const candidateOf = (input: GiftTaxInput, result = calcGiftTax(input)) => {
-    const { candidates, warnings } = filterPriorGiftCandidates(
-      [{
-        id: "h1", userId: "local-user" as never, taxType: "gift", title: "이력", clientId: null, taxLawVersion: input.giftDate, linkedCalculationId: null,
-        inputData: JSON.parse(JSON.stringify({ ...input, priorGifts: input.priorGiftsWithin10Years })),
-        resultData: JSON.parse(JSON.stringify({ success: true, result })),
-        createdAt: "2026-03-02T00:00:00.000Z", updatedAt: "2026-03-02T00:00:00.000Z",
-      }] as never,
-      "2026-10-01", null, [], input.donor,
-    );
+  const recordOf = (input: GiftTaxInput, result = calcGiftTax(input)) =>
+    [{
+      id: "h1", userId: "local-user" as never, taxType: "gift", title: "이력", clientId: null, taxLawVersion: input.giftDate, linkedCalculationId: null,
+      inputData: JSON.parse(JSON.stringify({ ...input, priorGifts: input.priorGiftsWithin10Years })),
+      resultData: JSON.parse(JSON.stringify({ success: true, result })),
+      createdAt: "2026-03-02T00:00:00.000Z", updatedAt: "2026-03-02T00:00:00.000Z",
+    }] as never;
+  const candidateOf = (input: GiftTaxInput) => {
+    const { candidates, warnings } = filterPriorGiftCandidates(recordOf(input), "2026-10-01", null, [], input.donor);
+    expect(warnings).toEqual([]);
+    return candidates[0]!;
+  };
+  const inheritanceCandidateOf = (input: GiftTaxInput, deathDate = "2026-12-01") => {
+    const { candidates, warnings } = filterInheritancePriorGiftCandidates(recordOf(input), deathDate, []);
     expect(warnings).toEqual([]);
     return candidates[0]!;
   };
@@ -523,5 +528,45 @@ describe("한도가 걸린 신고를 이력에서 앞 증여로 불러오면 한
   it("[L-34] 한도가 걸리지 않은 이력은 그대로다", () => {
     const c = candidateOf(father([], [{ ...corp(), deemedGiftTaxCap: undefined }]));
     expect([c.computedTax, c.beforeSpecificCorpLimit]).toEqual([399_600_000, undefined]);
+  });
+
+  it("[L-37] 상속 모드 — 증여세액공제(§28)에 쓰는 기납부 증여세도 한도 적용 전 산출세액이다 (사용자 결정 2026-12-26)", () => {
+    const c = inheritanceCandidateOf(father());
+    expect([c.roundComputedTax, c.beforeSpecificCorpLimit]).toEqual([399_600_000, true]);
+    expect(candidateToPriorGift(c, { forInheritance: true })).toMatchObject({ giftAmount: 1_449_000_000, giftTaxPaid: 399_600_000, giftTaxBase: 1_399_000_000 });
+    // 앞 증여를 합산한 회차: 439,600,000 − 그 회차 §58 공제 5,000,000
+    expect(inheritanceCandidateOf(father([sub])).roundComputedTax).toBe(434_600_000);
+  });
+
+  it("[L-37b] 앞 증여를 합산한 회차 — 빼는 앞 회차 공제도 한도 적용 전 기준이다", () => {
+    const withShare = (corpTaxShare: number) => {
+      const it0 = corp();
+      return { ...it0, deemedGiftTaxCap: { ...it0.deemedGiftTaxCap!, directGift: { value: 1_800_000_000, corpTaxShare } } } as EstateItem;
+    };
+    // 한도 0원 — 이력의 §58 공제는 0원이지만 한도 전에는 5,000,000을 뺀다
+    const zero = father([sub], [withShare(900_000_000)]);
+    expect(calcGiftTax(zero).creditDetail.giftTaxCredit).toBe(0);
+    expect(inheritanceCandidateOf(zero).roundComputedTax).toBe(434_600_000);
+    // 이력의 §58 공제 187,831,768(한도 후 기준) → 한도 전 기준 240,000,000
+    const big = father([{ ...sub, giftAmount: 1_050_000_000, giftTaxBase: 1_000_000_000, computedTax: 240_000_000 }], [withShare(500_000_000)]);
+    expect(calcGiftTax(big).creditDetail.giftTaxCredit).toBe(187_831_768);
+    expect(inheritanceCandidateOf(big).roundComputedTax).toBe(819_600_000 - 240_000_000);
+    expect(candidateOf(big)).toMatchObject({ computedTax: 819_600_000, roundPriorTaxCredit: 240_000_000 });
+  });
+
+  it("[L-37c] 이미 불러온 회차면 다시 불러오라고 알리고, 한도가 없는 이력은 종전 문구 그대로다", () => {
+    const added = (input: GiftTaxInput) => filterInheritancePriorGiftCandidates(recordOf(input), "2026-12-01", ["h1"]).warnings[0]!.message;
+    expect(added(father())).toContain("행을 삭제하고 다시 불러오세요");
+    expect(added(father([], [{ ...corp(), deemedGiftTaxCap: undefined }]))).toBe("이미 사전증여 목록에 추가된 회차");
+  });
+
+  it("[L-38] 상속 모드 — 상속개시 전 5년 안의 특정법인 이력이면 나머지 이익을 직접 입력하라고 알린다", () => {
+    expect(inheritanceCandidateOf(father()).specificCorpRemainderNotice).toBe(true);
+    expect(inheritanceCandidateOf(father(), "2031-03-02").specificCorpRemainderNotice).toBe(true); // 5년째 날
+    expect(inheritanceCandidateOf(father(), "2031-03-03").specificCorpRemainderNotice).toBeUndefined();
+    const cash = { id: "c", category: "cash", name: "현금", marketValue: 100_000_000 } as EstateItem;
+    const plain = inheritanceCandidateOf(father([], [cash]));
+    expect([plain.specificCorpRemainderNotice, plain.beforeSpecificCorpLimit]).toEqual([undefined, undefined]);
+    expect(candidateOf(father()).specificCorpRemainderNotice).toBeUndefined(); // 증여 모드
   });
 });

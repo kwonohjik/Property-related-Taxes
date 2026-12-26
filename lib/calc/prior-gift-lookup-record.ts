@@ -233,10 +233,12 @@ export function hasSimultaneousGiftForms(input: Record<string, unknown>): boolea
  * 산출세액 ⑦ — 상증법 §45의5② 특정법인 한도가 걸린 이력은 **한도 적용 전** 금액으로 되돌린다.
  * 그 증여를 뒤의 증여에 합산할 때 공제하는 증여세액은 「당해 한도가 적용되기 전의 증여 당시의 해당 증여이익에 대한 증여세
  * 산출세액」이다(서면-2021-자본거래-4522, 자본거래관리과-441, 2021.9.8.). 이력의 computedTax는 한도 후 값이다.
+ * 상속세 증여세액공제(상증법 §28①)에도 같은 금액을 쓴다 — 괄호 문언(「증여 당시의 그 증여재산에 대한 증여세산출세액」)이 §58①과 같다.
+ * 상속세를 직접 다룬 해석은 없고, 조심 2026서0353은 한도 후 금액을 「산출세액」이라 부른다 — 확인 필요 안내를 단다(사용자 결정 2026-12-26).
  * 한도 초과액 행을 되더한다. 지금 결과는 산출세액만 잘라 할증 두 값이 같아 상쇄되고, 할증까지 합쳐 자르던 때(2026-12-26 전)
  * 저장한 이력은 한도 후 할증을 더하고 한도 전 할증을 빼야 되돌아간다.
  */
-export function computedTaxBeforeSpecificCorpLimit(result: Record<string, unknown>): number {
+function computedTaxBeforeSpecificCorpLimit(result: Record<string, unknown>): number {
   const computedTax = result.computedTax as number;
   const rows = Array.isArray(result.breakdown) ? (result.breakdown as { amount?: unknown; lawRef?: unknown }[]) : [];
   const row = rows.find((r) => r?.lawRef === GIFT.SPECIFIC_CORP_LIMIT && typeof r.amount === "number" && r.amount < 0);
@@ -244,4 +246,28 @@ export function computedTaxBeforeSpecificCorpLimit(result: Record<string, unknow
   const surcharge = typeof result.additionalGenerationSkipSurcharge === "number" ? result.additionalGenerationSkipSurcharge : 0;
   const detail = result.generationSkipSurchargeDetail as { additionalSurcharge?: number } | null | undefined;
   return computedTax + surcharge - (row.amount as number) - (detail?.additionalSurcharge ?? 0);
+}
+
+/**
+ * 한도가 걸린 이력의 ⑦과 그 회차 §58 납부세액공제를 함께 한도 적용 전 기준으로 되돌린 결과 사본 — 그 회차분 산출세액(⑦ − 공제)을
+ * 구하는 `resolveRoundComputedTax`에 넘긴다. 저장된 공제는 한도 후 산출세액으로 §58② 한도를 계산해 줄어 있을 수 있어,
+ * ⑦만 되돌리면 앞 회차 몫이 덜 빠진다. 한도가 걸리지 않았으면 그대로 돌려준다.
+ */
+export function resultBeforeSpecificCorpLimit(result: Record<string, unknown>): Record<string, unknown> {
+  const computedTax = computedTaxBeforeSpecificCorpLimit(result);
+  if (computedTax === result.computedTax) return result;
+  const prior = result.priorGiftCreditDetail as
+    | { priorComputedTax: number; priorAddedTaxBase: number; aggregatedTaxBase: number }
+    | null
+    | undefined;
+  if (!prior || !(prior.aggregatedTaxBase > 0)) return { ...result, computedTax };
+  const limit = safeMultiplyThenDivide(computedTax, prior.priorAddedTaxBase, prior.aggregatedTaxBase);
+  const giftTaxCredit = Math.min(prior.priorComputedTax, limit);
+  return { ...result, computedTax, creditDetail: { ...(result.creditDetail as object | undefined), giftTaxCredit } };
+}
+
+/** 특정법인과의 거래 이익 증여의제(상증법 §45의5) 화면에서 넘어온 재산이 있는 이력인가 */
+export function hasSpecificCorpDeemedGift(input: Record<string, unknown>): boolean {
+  const items = Array.isArray(input.giftItems) ? (input.giftItems as { deemedGiftTaxCap?: unknown }[]) : [];
+  return items.some((i) => i?.deemedGiftTaxCap != null);
 }
