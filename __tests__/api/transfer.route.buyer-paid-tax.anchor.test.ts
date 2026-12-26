@@ -22,6 +22,9 @@ import { SAME_DAY_RIGHT_NOTICE } from "@/lib/tax-engine/one-house/same-day-right
 import { POST as ONE_HOUSE } from "@/app/api/calc/one-house-exemption/route";
 import { BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { BUYER_PAID_TAX_MESSAGES, MULTI_BUYER_PAID_TAX_UNSUPPORTED_MESSAGE } from "@/lib/calc/buyer-paid-tax-scope";
+import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
@@ -293,5 +296,66 @@ describe("S13 차단 — 조용히 무시되지 않는다", () => {
     const { status, json } = await send(handler as typeof POST, { property: { ...base, ...ON, propertyType: "housing" }, ...base, ...ON, propertyType: "housing" });
     expect(status).toBe(400);
     expect(JSON.stringify(json)).toContain("판정 메뉴는 매수자 부담 양도소득세 합산을 받지 않습니다");
+  });
+});
+
+/**
+ * T27-37 (Q-11 (가)) — 「양도소득세만」 부담 + 감면 둘(8년 자경 · §97의10): 적용 감면이 바뀌는 매매대금 구간에서는
+ * 답을 정하지 못한다. 종전 문구는 사용자가 구할 수 없는 금액의 직접 입력을 요구했다.
+ */
+describe("T27-37 감면 둘 — 부담세액을 정하지 못할 때의 안내", () => {
+  const SELF = { type: "self_farming", farmingYears: "12" };
+  const PRL = { type: "public_rental_land", prlQualified: "yes", prlRule: "" };
+  const NOTICE = "매수자 부담세액을 정하지 못했습니다 — 적용할 감면을 하나만 고르면 계산됩니다";
+
+  /** 화면 경로 — 폼 → ④ 본문 → route → 오류 문구(계산기가 `setError`로 띄우는 값) */
+  const screen = async (contractPrice: number, reductions: J[]) => {
+    const form: J = {
+      ...createDefaultTransferFormData(), transferDate: "2027-05-10", contractTotalPrice: String(contractPrice), bundledSaleMode: "actual",
+      isOneHousehold: false, householdHousingCount: "0", householdNoOtherHousesConfirmed: true, householdNoPresaleRightsConfirmed: true,
+      assets: [{
+        ...makeDefaultAsset(1), assetKind: "land", acquisitionCause: "purchase", acquisitionDate: "2012-07-01", fixedAcquisitionPrice: "400000000",
+        acquisitionArea: "3000", transferArea: "3000", addressJibun: "제주시 1-1", regionCode: "5011010100", actualSalePrice: String(contractPrice),
+        buyerPaysTransferTax: true, buyerPaidTaxScope: "income_only", reductions,
+      }],
+    };
+    let status = 0;
+    let error: J;
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const res = await POST(new NextRequest("http://l/api", { method: "POST", headers: { "Content-Type": "application/json" }, body: init.body as string }));
+      status = res.status;
+      error = ((await res.clone().json()) as J).error;
+      return res;
+    });
+    const quiet = [vi.spyOn(console, "error").mockImplementation(() => {}), vi.spyOn(console, "warn").mockImplementation(() => {})];
+    try {
+      const data: J = await callTransferTaxAPI(form);
+      return { status, result: data.result as J, shown: undefined as string | undefined, error };
+    } catch (e) {
+      return { status, result: undefined as J, shown: (e as Error).message, error };
+    } finally {
+      quiet.forEach((q) => q.mockRestore());
+      vi.unstubAllGlobals();
+    }
+  };
+
+  // 24억 750만~24억 2,950만 원 미만은 답 자체가 없고, 그 위는 답이 있다 — 안내는 같다
+  it.each([2_407_500_000, 2_420_000_000, 2_450_000_000, 2_459_500_000])("감면 둘 · 매매대금 %i — 감면을 하나만 고르라고 안내한다", async (price) => {
+    const r = await screen(price, [SELF, PRL]);
+    expect(r.status).toBe(400);
+    expect(r.error.message).toBe(NOTICE);
+    expect(r.error.fieldErrors).toEqual({ buyerPaysTransferTax: [NOTICE] });
+    expect(r.shown).toBe(`${NOTICE}\n• 매수자 양도소득세 부담: ${NOTICE}`);
+  });
+
+  it("안내대로 하나만 고르면 계산된다 — 구간 양끝과 가운데", async () => {
+    for (const price of [2_407_500_000, 2_450_000_000, 2_459_500_000])
+      for (const one of [SELF, PRL]) expect((await screen(price, [one])).status).toBe(200);
+    expect((await screen(2_450_000_000, [PRL])).result.buyerPaidTaxAddition.buyerPaidTax).toBe(700_475_779);
+  });
+
+  it("구간 밖은 감면 둘이어도 종전 세액 그대로 계산된다", async () => {
+    expect((await screen(2_407_000_000, [SELF, PRL])).result.buyerPaidTaxAddition.buyerPaidTax).toBe(714_797_337);
+    expect((await screen(2_460_000_000, [SELF, PRL])).result.buyerPaidTaxAddition.buyerPaidTax).toBe(704_276_497);
   });
 });

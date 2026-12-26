@@ -494,6 +494,7 @@ export function GiftCreditChecklist({
       {items.some((i) => i.key === "appraisalFee") && active("appraisalFee") && (
         <AppraisalFeeSection
           taxType="gift"
+          giftDate={form.giftDate}
           value={form}
           onChange={set}
           hasAppraisalAsset={[...form.giftItems, ...form.stockItems].some(

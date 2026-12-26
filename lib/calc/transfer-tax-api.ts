@@ -55,6 +55,8 @@ import { buildSplitPayload, makeRatioed, isSplitPayloadActive } from "./transfer
 import { buildLandStdAtAcquisitionPayload } from "./transfer-tax-api-split";
 import { buildLandPartCausePayload } from "./transfer-tax-api-split";
 import { buildLandHoldingResidencePayload } from "./transfer-land-holding-residence-scope";
+import { landRegulatedAtAcquisitionPayload } from "./transfer-later-land-regulated";
+import { landHouseholdPayload } from "./transfer-later-land-household";
 import { buildLandRebuildPayload } from "./transfer-land-rebuild";
 import { anyPartCarryover } from "./transfer-land-part-cause";
 import { legacyExpenseMovesToParts } from "./split-legacy-expense";
@@ -680,6 +682,9 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
       selfOwns: splitPayload.selfOwns,
       buildingAcquisitionDate: body.acquisitionDate,
     }),
+    // ④ 나중에 취득한 부수토지의 거주요건 — 그 토지 취득일의 조정대상지역(겸용은 `mixedUse`가 싣는 토지 취득일)
+    ...landRegulatedAtAcquisitionPayload(primary, { landDate: mixedUsePayload?.landAcquisitionDate ?? splitPayload.landAcquisitionDate, houseDate: body.acquisitionDate }, form.regionCode),
+    ...landHouseholdPayload(primary, form, primary), // ④ 증여·상속으로 받은 나중 부수토지의 동일세대 사실
     // ⑬ 특수관계인 가격 조정(§96③·영 §163⑩) — 상대방을 고른 쪽만. 범위 밖이면 ⑧·⑫가 같은 술어로 막는다(키를 조용히 떼지 않는다).
     ...buildRelatedPartyPricePayload(primary),
     ...buildBuyerPaidTaxPayload(form), // ⑬ 매수자 부담 양도소득세 — route가 양도가액에 더한다

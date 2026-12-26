@@ -13,7 +13,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { injectSuperficiesRemainingYears, injectIntangibleRemainingYears, injectSavingsAccrualIfAuto, injectReceivableValuationDate, injectCbValuationDate, injectTrustBenefitRemainingYears, injectPeriodicRemainingYears, injectCryptoUnitPriceIfTimeseries } from "@/lib/calc/estate-item-valuation";
-import { buildAppraisalFee } from "@/lib/calc/appraisal-fee-form";
+import { buildGiftAppraisalFee } from "@/lib/calc/appraisal-fee-form";
 import { deriveDonorRelation } from "@/components/calc/gift-tax-form-shared";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
@@ -187,7 +187,7 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
      */
     ...buildFilingPenalty(form),
     // 감정평가수수료 공제 (§55①·시행령 §46의2 → §20의3 준용)
-    appraisalFee: buildAppraisalFee(form),
+    appraisalFee: buildGiftAppraisalFee(form),
     // 분납 (§70②) — 별지10호 (52). 엔진이 finalTax로 calcInstallmentSplit 후 cashDeferred echo
     applyInstallmentSplit: form.splitPaymentEnabled,
     requestedSplitAmount: form.splitPaymentAmount

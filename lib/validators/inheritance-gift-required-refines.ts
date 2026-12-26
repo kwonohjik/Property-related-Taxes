@@ -18,6 +18,7 @@ import { ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE } from "@/lib/calc/gift-round-marr
 import type { z } from "zod";
 import {
   ancillaryLandMissingKeys,
+  fetusAndBirthDateIssues,
   heirLacksBirthDateSource,
   shortTermReinheritIssue,
 } from "@/lib/calc/inheritance-required-inputs";
@@ -162,6 +163,7 @@ interface InheritanceRequiredShape {
     | "shareholders"
     | "isHeir"
     | "substituteGroupId"
+    | "isFetus"
   >[];
   deductionInput: Pick<
     InheritanceDeductionInput,
@@ -180,7 +182,10 @@ interface InheritanceRequiredShape {
     | "familyBusinessDirectAmount"
   > & {
     heirs: Heir[];
-    cohabitantDependents?: Pick<CohabitantDependent, "name" | "isDisabled" | "lifeExpectancyOverride">[];
+    cohabitantDependents?: Pick<
+      CohabitantDependent,
+      "name" | "isDisabled" | "lifeExpectancyOverride" | "relation" | "birthDate" | "isFetus"
+    >[];
   };
   creditInput: Parameters<typeof shortTermReinheritIssue>[0] &
     Parameters<typeof foreignTaxResidencyIssue>[0] & { priorGifts?: readonly unknown[] };
@@ -247,6 +252,23 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   d.deductionInput.heirs.forEach(
     (h, i) => heirLacksBirthDateSource(h) && add(ctx, ["deductionInput", "heirs", i, "birthDate"], birth),
   );
+  // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — ⑧·1단계 진행과 같은 술어. 상속인은 두 곳에 실린다
+  const fetusAt = (prefix: (string | number)[], heirs: unknown, cohabitantDependents?: unknown) => {
+    for (const iss of fetusAndBirthDateIssues({
+      heirs: heirs as Heir[],
+      cohabitantDependents: cohabitantDependents as CohabitantDependent[] | undefined,
+      deathDate: d.deathDate,
+    }))
+      add(ctx, [...prefix, iss.scope, iss.index, "birthDate"], iss.message);
+  };
+  fetusAt([], d.heirs);
+  fetusAt(["deductionInput"], d.deductionInput.heirs, d.deductionInput.cohabitantDependents);
+  for (const [path, priorGifts] of [
+    [["preGiftsWithin10Years"], d.preGiftsWithin10Years],
+    [["creditInput", "priorGifts"], d.creditInput?.priorGifts],
+  ] as const)
+    for (const iss of fetusAndBirthDateIssues({ heirs: d.heirs as Heir[], priorGifts: priorGifts as PriorGift[] | undefined, deathDate: d.deathDate }))
+      if (iss.scope === "priorGifts") add(ctx, [...path, iss.index, "doneeId"], iss.message);
   // §20①4호 장애인공제 — 상속개시일에 쓸 생명표가 없으면 기대여명 직접 입력 (⑧과 같은 leaf)
   const statutoryIds = statutoryHeirIds(d.deductionInput.heirs);
   d.deductionInput.heirs.forEach((h, i) => {

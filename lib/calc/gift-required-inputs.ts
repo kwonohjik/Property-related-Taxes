@@ -24,6 +24,9 @@ import { isSameDeductionClause } from "@/lib/tax-engine/deductions/gift-deductio
 import { isSpouseTransitionDate } from "@/lib/tax-engine/deductions/gift-deductions";
 import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
+import { APPRAISAL_FEE_ERA_DATES } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { isBeforeAppraisalFeeDeductionEra } from "@/lib/tax-engine/deductions/appraisal-fee-deduction";
+import type { AppraisalFeeInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { giftDisasterLossApplicable } from "@/lib/tax-engine/deductions/gift-disaster-loss-deduction";
 import { giftDisasterLossDeadlineIso } from "@/lib/tax-engine/deductions/gift-disaster-loss-deduction";
 import type { GiftDisasterLossInput } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -575,3 +578,47 @@ export function giftPriorTimeBarredIssue(
   return undefined;
 }
 
+
+/**
+ * 감정평가수수료 옛 한도(상증령 §46의2 → §20의3) — 신청일·감정일이 있어야 정해지는 증여일 구간. ④·⑤·⑧·⑫ 공용.
+ * 2004.1.1. 전은 공제 규정이 없고, 경계일 이후 증여는 신청·감정도 모두 경계 이후로 본다(칸을 두지 않는다).
+ */
+export function giftAppraisalFeeDateNeeds(
+  giftDate: string,
+  fee: { unlisted: number; tangible: number },
+): { applicationDate: boolean; appraisalDate: boolean } {
+  const deductible = !!giftDate && !isBeforeAppraisalFeeDeductionEra(giftDate);
+  return {
+    applicationDate: deductible && giftDate < APPRAISAL_FEE_ERA_DATES.UNLISTED_PER_UNIT_LIMIT_FROM && fee.unlisted > 0,
+    appraisalDate: deductible && giftDate < APPRAISAL_FEE_ERA_DATES.TANGIBLE_FROM && fee.tangible > 0,
+  };
+}
+
+/**
+ * ⑧·⑫ — 위 구간에서 비어 있는 첫 날짜 칸, 그리고 증여일보다 앞선 2호 신청일. `field`는 엔진 입력(`appraisalFee`)의 필드명.
+ * 2호 신청인은 증여세 납부의무가 있는 자라(상증령 §56의2①) 증여 뒤에만 신청한다 — 선후는 구간 밖 증여일에도 본다
+ * (API로 옛 날짜를 실으면 옛 한도가 적용된다). 3호 감정은 증여 전에도 할 수 있어 선후를 보지 않는다.
+ */
+export function giftAppraisalFeeDateIssue(
+  giftDate: string,
+  fee: AppraisalFeeInput | undefined,
+): { field: "unlistedStockAppraisalApplicationDate" | "tangibleAppraisalDate"; message: string } | null {
+  const needs = giftAppraisalFeeDateNeeds(giftDate, {
+    unlisted: fee?.unlistedStockAppraisalFee ?? 0,
+    tangible: fee?.tangibleAppraisalFee ?? 0,
+  });
+  if (needs.applicationDate && !fee?.unlistedStockAppraisalApplicationDate) {
+    return { field: "unlistedStockAppraisalApplicationDate", message: "2호 수수료: 평가심의위원회 평가 신청일을 입력하세요." };
+  }
+  const applied = fee?.unlistedStockAppraisalApplicationDate;
+  if ((fee?.unlistedStockAppraisalFee ?? 0) > 0 && applied && applied < giftDate) {
+    return {
+      field: "unlistedStockAppraisalApplicationDate",
+      message: "2호 수수료: 평가심의위원회 평가 신청일이 증여일보다 앞섭니다. 신청일과 증여일을 확인하세요.",
+    };
+  }
+  if (needs.appraisalDate && !fee?.tangibleAppraisalDate) {
+    return { field: "tangibleAppraisalDate", message: "3호 수수료: 감정평가를 한 날을 입력하세요." };
+  }
+  return null;
+}

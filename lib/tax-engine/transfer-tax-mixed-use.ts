@@ -80,7 +80,7 @@ import { mixedUseExtensionAddedLandArea } from "./house-extension-land";
 import { mixedUseExtensionLandNotice } from "./house-extension-land";
 import { mixedCommercialLandUnjudgedNotice, mixedWholeBuildingLandBasisNotice } from "./transfer-tax-mixed-use-nbl-notices";
 import { carveCommercialLandForUnit, mixedUnitGuWholeBuildingNotice } from "./transfer-tax-mixed-use-nbl-unit";
-import { mixedOh17DongNotices, resolveMixedNblBasis } from "./transfer-tax-mixed-use-nbl-basis";
+import { mixedDeemedScopeNotice, mixedOh17DongNotices, resolveMixedNblBasis } from "./transfer-tax-mixed-use-nbl-basis";
 import { resolveMixedCommercialSite, mixedCommercialSiteNotice } from "./transfer-tax-mixed-use-commercial-site";
 
 // ──────────────────────────────────────────
@@ -182,7 +182,8 @@ function calcMixedUseCore(
     exemptBasis,
     article89ExceptionApplied,
     mergeRentalNotice,
-    laterLandExemptExcluded,
+    laterLandExclusionCause,
+    laterLandNotices,
     extensionLandHeldTooShort,
     surchargeDeemedOneHouseBy155,
     surchargeDeemedOneHouseSource,
@@ -437,7 +438,7 @@ function calcMixedUseCore(
   // 주택부분 조립(12억 안분 · 장특 · 조특법 §97의3·§97의4 임대 특례)과 그 고지 — `transfer-tax-mixed-use-housing-assembly.ts`
   const { housingPart, rental97Detail, unsold982Detail, lthdSpecialNotices } = assembleMixedHousingPart({
     asset, transferDate, transferPrice, apportionment, housingAcqResult, housingGainSplit, excessResult, table2ResidenceYears,
-    isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExemptExcluded, extensionLand,
+    isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExclusionCause, extensionLand,
     highValueJudgmentBase: mainTextWholeHouse ? wholeBuildingPrice : undefined,
     isRentalResidence: rentalResidence?.deemed === true,
     warnings,
@@ -452,7 +453,7 @@ function calcMixedUseCore(
   //   1동이면 한도 초과 몫은 일반 과세이되, 그중 기준면적(§101)도 넘는 몫(두 비율 중 작은 쪽 · 계획서 Q-C ⓐ)만 비사업용이다.
   const oh17SiteRatio = oh17Dong ? siteJudgement.site?.nonBizRatio : undefined;
   const commercialAsHouse = wholeBuildingDeemedHouse
-    ? exemptCommercialPartAsHouse(splitCommercialPart, excessResult.nonBizRatio, laterLandExemptExcluded, extensionLand, oh17Dong, oh17SiteRatio)
+    ? exemptCommercialPartAsHouse(splitCommercialPart, excessResult.nonBizRatio, laterLandExclusionCause !== null, extensionLand, oh17Dong, oh17SiteRatio)
     : undefined;
   // §106②2호(1구) — 비과세가 아니므로 상가 건물·잔여 토지는 그대로 과세하고 상가 토지분의 배율 초과 몫만 비사업용 토지로 옮긴다(`exemptCommercialPartAsHouse`와 다르다).
   const unitCarve = nblUnitWhole ? carveCommercialLandForUnit(commercialGainSplit, excessResult.nonBizRatio, isUnregistered) : undefined;
@@ -471,12 +472,12 @@ function calcMixedUseCore(
     warnings.push(mixedUseExtensionLandNotice({ area: housingPart.extensionLandPart, housingGain: housingPart.extensionLandPart.gain, commercialGain: commercialAsHouse?.part.extensionLandGain }));
   }
   if (commercialAsHouse && oh17Dong) {
-    warnings.push(...mixedOh17DongNotices(asset, nblBasis, siteJudgement.site !== undefined));
+    warnings.push(...mixedOh17DongNotices(asset, nblBasis, siteJudgement.site !== undefined, laterLandExclusionCause));
   } else if (commercialAsHouse) {
     warnings.push(
       `주택 연면적(${asset.residentialFloorArea}㎡)이 주택 외 연면적(${asset.nonResidentialFloorArea}㎡)보다 커 ` +
         `건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문) — 전체 실지거래가액이 고가주택 기준 이하라 ` +
-        `상가 부분까지 1세대1주택 비과세입니다(§156②). 배율 초과 부수토지만 비사업용 토지로 과세합니다.`,
+        mixedDeemedScopeNotice(laterLandExclusionCause),
     );
   }
 
@@ -546,6 +547,7 @@ function calcMixedUseCore(
     warnings.push(excessLandNotice);
     lthdSpecialNotices.push(excessLandNotice);
   }
+  lthdSpecialNotices.push(...laterLandNotices); // 나중 취득 부수토지 판정 고지 — 같은 배열(`warnings`에는 판정 함수가 이미 실었다)
   const landPriorNotice = mixedLandPriorNotice(incomeDeduction, asset); // US-13 · Q-7 (b) — 세액 불변
   if (landPriorNotice) warnings.push(landPriorNotice);
   const rateSpecialId = mixedRateSpecialIdOf(incomeDeduction);

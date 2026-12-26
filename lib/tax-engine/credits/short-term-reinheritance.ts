@@ -395,7 +395,8 @@ export function calcLimitedShortTermReinheritCredit(
     currentDeathDate: deathDate,
     priorTaxEquivalent: ci.shortTermReinheritPriorTaxEquivalent,
   });
-  const limit = Math.min(remainingTax, Math.max(0, computedTax - giftTaxCredit - corporateGiftCredit - foreignTaxCredit));
+  // 한도·공제는 0 아래로 가지 않는다
+  const limit = Math.max(0, Math.min(remainingTax, computedTax - giftTaxCredit - corporateGiftCredit - foreignTaxCredit));
   const credit = Math.min(r.creditAmount, limit);
   const pre2020 = isShortTermReinheritPre2020Regime(deathDate);
   const breakdown = [...r.breakdown];

@@ -49,6 +49,7 @@ import {
   calculateHoldingPeriod,
 } from "@/lib/tax-engine/tax-utils";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
+import { toEngineLandSameHousehold } from "@/lib/api/transfer-tax-schema-land-household";
 import { toEngineCarryoverTaxation } from "@/lib/api/carryover-engine-input";
 import { toEngineSec163_9Inputs } from "./route-inherited-acquisition";
 import { buildNblEngineInput } from "@/lib/calc/non-business-land-request";
@@ -242,6 +243,9 @@ export function buildCompanionEngineInputs(
     landDonorAcquisitionDate: toOptionalDate(c.landDonorAcquisitionDate),
     // ⑭ 역방향 — 토지를 건물보다 나중에 취득한 주택의 토지 보유기간 중 거주 개월(구간 입력). 게이트·상한은 엔진 진입 leaf(`transfer-land-holding-residence.ts`)가 막는다.
     landHoldingResidenceMonths: c.landHoldingResidenceMonths,
+    // ⑭ 토지 취득일 기준 조정대상지역 여부 — 그 자산의 소재지 사실이라 주 자산 값으로 대신하지 않는다
+    landWasRegulatedAtAcquisition: c.landWasRegulatedAtAcquisition,
+    landSameHousehold: toEngineLandSameHousehold(c.landSameHousehold), // 그 토지의 사실 — 주 자산 값으로 대신하지 않는다
     selfOwns: c.selfOwns,
     buildingOwnerSameHousehold: c.buildingOwnerSameHousehold,
     buildingOwnerHouseholdMerged: c.buildingOwnerHouseholdMerged,

@@ -15,6 +15,13 @@ import type { SplitGainResult } from "@/lib/tax-engine/types/transfer-split-gain
 import type { MixedUseHousingPart } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { SPOUSE_CARRYOVER_RESIDENCE_RULING } from "@/lib/tax-engine/one-house/spouse-carryover-residence";
 import { fmtPeriod } from "./FilingFormTableDateHelpers";
+import { isMixedUseLandCardId } from "./FilingFormTableDateHelpers";
+import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import { sumResidenceMonthsFrom } from "@/lib/stores/calc-wizard-asset-residence";
+import { mixedLandHoldingResidenceApplies } from "@/lib/calc/transfer-land-holding-residence-scope";
+import { landHoldingMonthsOf } from "@/lib/tax-engine/transfer-land-holding-residence";
+import { LTHD_RESIDENCE_STEP_LABEL } from "@/lib/tax-engine/transfer-tax-lthd-steps";
+import { toDate } from "@/lib/api/date-coerce";
 
 type SetStr = (rowKey: string, col: string, s: string) => void;
 type SetRoseNote = (rowKey: string, col: string, note: string) => void;
@@ -70,6 +77,11 @@ export function fillSplitResidenceCells(
   );
 }
 
+// 겸용은 거주를 정수 연수로 받는다(`directMonths` = 연수 × 12) — 개월로 적으면 입력과 달라 보이므로 연 단위로 적는다(엔진 고지와 같은 규칙).
+const mixedLandResidenceNote = (land: number, cap: MixedUseHousingPart["landHoldingResidenceCap"]): string =>
+  `토지분 거주 ${land}년 — 토지를 건물보다 나중에 취득해 토지 보유기간 중 거주만 산정 (대법원 2025두34935). 건물은 본인 거주 전체` +
+  (cap ? `. 거주 연수 ${cap.directMonths / 12}년을 토지 보유기간 ${cap.landHoldingMonths}개월로 상한해 계산 — 확인 필요` : "");
+
 /**
  * 겸용주택 4열(주택분 토지·건물) 「거주기간」 — 토지를 건물보다 나중에 취득해 토지분 거주를 토지 보유기간 중 거주로 센 경우(역방향)만 토지 열을 달리 채운다.
  * 게이트는 엔진 echo `landHoldingResidenceRateUsed`(표2 거주분이 공제율에 쓰임)이고 값은 파트 echo의 거주 연수다. 그 밖에는 호출부가 두 열에 같은 값을 둔다(종전 그대로).
@@ -86,13 +98,42 @@ export function fillMixedHousingResidenceCells(
   if (!hp.landHoldingResidenceRateUsed || land === undefined || building === undefined || land >= building) return false;
   setStr("residencePeriod", "housingLand", fmtPeriod(land * 12));
   setStr("residencePeriod", "housingBuilding", fmtPeriod(ownResidenceMonths));
-  // 겸용은 거주를 정수 연수로 받는다(`directMonths` = 연수 × 12) — 개월로 적으면 입력과 달라 보이므로 연 단위로 적는다(엔진 고지와 같은 규칙).
-  const cap = hp.landHoldingResidenceCap;
-  setRoseNote(
-    "residencePeriod",
-    "housingLand",
-    `토지분 거주 ${land}년 — 토지를 건물보다 나중에 취득해 토지 보유기간 중 거주만 산정 (대법원 2025두34935). 건물은 본인 거주 전체` +
-      (cap ? `. 거주 연수 ${cap.directMonths / 12}년을 토지 보유기간 ${cap.landHoldingMonths}개월로 상한해 계산 — 확인 필요` : ""),
-  );
+  setRoseNote("residencePeriod", "housingLand", mixedLandResidenceNote(land, hp.landHoldingResidenceCap));
   return true;
+}
+
+/**
+ * 함께 양도 겸용의 토지 파트 카드 열 — 토지를 건물보다 나중에 취득했으면 단건 4열(위 함수)과 같게 고친다.
+ *  · 상가·초과분 토지 열: 단건처럼 거주 칸을 비운다.
+ *  · 주택 부수토지 열: 토지 보유기간 중 거주 연수(④·엔진과 같은 식). 표2를 쓰지 않은 과세 열(거주 기간분 단계 없음)은 그대로 둔다.
+ */
+export function fillMixedLandCardResidenceCells(
+  col: string,
+  asset: AssetForm | undefined,
+  card: { isExempt: boolean; isPartialExempt?: boolean; steps?: { label: string }[] },
+  totalMonths: number,
+  transferDate: string,
+  setStr: SetStr,
+  setRoseNote: SetRoseNote,
+): void {
+  const cardId = col.split("#")[0];
+  if (!asset || !isMixedUseLandCardId(cardId) || !mixedLandHoldingResidenceApplies(asset)) return;
+  if (cardId !== "mu-house-land") {
+    for (const row of ["moveOut", "moveIn", "residencePeriod"]) setStr(row, col, "-");
+    return;
+  }
+  if (!card.isExempt && !card.isPartialExempt && !card.steps?.some((s) => s.label === LTHD_RESIDENCE_STEP_LABEL)) return;
+  const landDate = asset.landAcquisitionDate;
+  const building = Math.floor(totalMonths / 12);
+  const holdingMonths = landHoldingMonthsOf(toDate(landDate, "landAcquisitionDate"), toDate(transferDate, "transferDate"));
+  const interval = asset.residenceInputMode === "interval";
+  const land = interval
+    ? Math.floor(sumResidenceMonthsFrom(asset.residencePeriods ?? [], landDate) / 12)
+    : Math.floor(Math.min(building * 12, holdingMonths) / 12);
+  if (land >= building) return;
+  setStr("residencePeriod", col, fmtPeriod(land * 12));
+  const cap = !interval && building * 12 > holdingMonths
+    ? { directMonths: building * 12, cappedMonths: holdingMonths, landHoldingMonths: holdingMonths }
+    : undefined;
+  setRoseNote("residencePeriod", col, mixedLandResidenceNote(land, cap));
 }

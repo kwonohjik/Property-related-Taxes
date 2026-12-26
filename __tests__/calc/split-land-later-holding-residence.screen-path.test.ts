@@ -252,8 +252,8 @@ describe("⑤ 표시 술어 ≡ ④ 전송 — landHoldingResidenceApplies(폼) 
     });
 });
 
-describe("파트 이월과세(토지만 이월과세 + 건물 매매) — 토지가 나중 취득이어도 싣지 않는다(엔진 시나리오가 파트 취득일을 치환한다)", () => {
-  it("P3 A 시드(건물 2021-03-01 · 토지 증여 2023-03-01) 구간 입력: ④ body에 새 키 없음 · ⑤ 술어도 거짓 · route 200", async () => {
+describe("파트 이월과세(토지만 이월과세 + 건물 매매) — 겹침 개월은 거주요건만 읽고 장특 공제율에는 쓰지 않는다", () => {
+  it("P3 A 시드(건물 2021-03-01 · 토지 증여 2023-03-01) 구간 입력: ④는 겹침 개월을 싣고 ⑤ 술어는 거짓 · 장특은 키가 있든 없든 같다", async () => {
     const a = aAsset("purchase", { ...interval(["2021-04-01", "2025-06-30"]) });
     expect(landHoldingResidenceApplies(a)).toBe(false);
     const cap: { body?: Record<string, unknown> } = {};
@@ -266,7 +266,16 @@ describe("파트 이월과세(토지만 이월과세 + 건물 매매) — 토지
     );
     await callTransferTaxAPI(aForm("purchase", {}, a));
     vi.unstubAllGlobals();
-    expect(cap.body).not.toHaveProperty("landHoldingResidenceMonths");
+    expect(cap.body).toHaveProperty("landHoldingResidenceMonths", 28); // 2023-03-01 ~ 2025-06-30
     expect(cap.body).toHaveProperty("carryoverGiftEvent"); // 이월과세 사건은 그대로 실린다
+
+    const sent = await route(cap.body!);
+    const without = await route({ ...cap.body!, landHoldingResidenceMonths: undefined });
+    expect(sent.status).toBe(200);
+    expect(without.status).toBe(200);
+    for (const part of ["land", "building"] as const) {
+      expect(sent.r.splitDetail[part].longTermDeduction).toBe(without.r.splitDetail[part].longTermDeduction);
+    }
+    expect(sent.r.totalTax).toBe(without.r.totalTax);
   });
 });

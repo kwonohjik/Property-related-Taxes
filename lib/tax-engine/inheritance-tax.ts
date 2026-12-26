@@ -59,6 +59,7 @@ import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemptio
 import { allocationSourceParams } from "./inheritance-allocation-source";
 import { computeInheritanceTaxBase } from "./inheritance-tax-base-step";
 import { calcHeirAllocation } from "./inheritance-allocation";
+import { keepLiteralWhenTaxIncreases } from "./inheritance-allocation-net-share";
 import { inheritanceFilingForm9Echo } from "./inheritance-filing-form9-echo";
 import { reconcileSummaryWithAllocation } from "./inheritance-summary-reconcile";
 import { allocateFilingCreditByLargestRemainder } from "./inheritance-allocation-filing-credit";
@@ -114,6 +115,14 @@ export interface InheritanceTaxEngineOptions {
 export function calcInheritanceTax(
   input: InheritanceTaxInput,
   options: InheritanceTaxEngineOptions = {},
+): InheritanceTaxResult {
+  return keepLiteralWhenTaxIncreases((keepNegativeShares) => computeInheritanceTax(input, options, keepNegativeShares));
+}
+
+function computeInheritanceTax(
+  input: InheritanceTaxInput,
+  options: InheritanceTaxEngineOptions,
+  keepNegativeShares: boolean,
 ): InheritanceTaxResult {
   const brackets = resolveInheritanceBrackets(input.deathDate, options.brackets ?? DEFAULT_INHERITANCE_GIFT_BRACKETS);
   const appliedLawDate = input.deathDate;
@@ -373,6 +382,7 @@ export function calcInheritanceTax(
       perHeirSurcharge,
       corporateExemption: corporateExemption?.amount ?? 0,
       corporateGiftTaxBase,
+      keepNegativeShares,
       isFiledOnTime: input.creditInput.isFiledOnTime,
       filingCreditRate: creditResult.filingCreditRate!, // §69 연도율 — 요약 단일진실(항상 설정·3% 고정 회귀 방지)
       // §29·§30 실제 공제액(한도·§30③ 클램프 후) — 납세의무자 ⑬에서 납부비율로 안분 (영리법인 면제 재계산과 무관한 값)

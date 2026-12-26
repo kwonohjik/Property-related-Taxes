@@ -16,6 +16,7 @@ export function MixedUseOneHouseExemptRow({
   unregistered: boolean;
 }) {
   const { housingPart: h, surchargeLthdExclusion } = breakdown;
+  const laterLandRequirement = h.laterLandExclusionCause === "residence" ? "거주요건" : "보유요건";
   return (
     <div
       className={`rounded-md px-3 py-2 text-xs border ${
@@ -36,12 +37,12 @@ export function MixedUseOneHouseExemptRow({
                 : "미적용 (전액 과세 + 표1 공제)"
           : breakdown.calculationRoute.highValueRule === "below_threshold_exempt"
             ? h.laterLandExemptExcluded
-              ? "적용 (12억 이하 비과세 — 나중에 취득한 부수토지분은 보유요건 미달로 과세)"
+              ? `적용 (12억 이하 비과세 — 나중에 취득한 부수토지분은 ${laterLandRequirement} 미달로 과세)`
               : h.extensionLandPart
                 ? "적용 (12억 이하 비과세 — 증축으로 늘어난 주택부수토지분은 보유요건 미달로 과세)"
                 : "적용 (12억 이하 비과세)"
             : h.laterLandExemptExcluded
-              ? "적용 (12억 초과 안분 과세 — 나중에 취득한 부수토지분은 보유요건 미달로 전액 과세)"
+              ? `적용 (12억 초과 안분 과세 — 나중에 취득한 부수토지분은 ${laterLandRequirement} 미달로 전액 과세)`
               : h.extensionLandPart
                 ? "적용 (12억 초과 안분 과세 — 증축으로 늘어난 주택부수토지분은 보유요건 미달로 전액 과세)"
                 : "적용 (12억 초과 안분 과세)"}

@@ -5,6 +5,7 @@
  * 옮긴 것은 위치뿐이다 — step 파일이 같은 이름으로 재export한다(기존 import 경로 무변경).
  */
 
+import { houseJudgmentView } from "./house-judgment-view";
 import { rosterRentalRows } from "./one-house/roster-rental-rows";
 import {
   phrp154_10ProvisoWaiver,
@@ -54,7 +55,8 @@ export function isPrhpScenarioB(effectiveInput: TransferTaxInput): boolean {
  * `checkEligibility`에 넘길 거주주택·양도 시점 사실 — 판정(`judgeRentalHousingEligibility`)과
  * 세액(`runRentalHousingExceptionStep`) 두 경로가 **같은 함수로** 조립한다(D-1 「엔진은 하나」).
  */
-export function buildEligibilityContext(effectiveInput: TransferTaxInput): EligibilityContext {
+export function buildEligibilityContext(input: TransferTaxInput): EligibilityContext {
+  const effectiveInput = houseJudgmentView(input);
   const rhe = effectiveInput.rentalHousingException!;
   return {
     scenario: rhe.scenario,
@@ -92,8 +94,10 @@ export function buildEligibilityContext(effectiveInput: TransferTaxInput): Eligi
  * @returns 특례를 선언하지 않았으면 `null`(「판정할 것이 없다」 — 미충족과 구별된다).
  */
 export function judgeRentalHousingEligibility(
-  effectiveInput: TransferTaxInput,
+  input: TransferTaxInput,
 ): EligibilityResult | null {
+  // 요건 판정은 주택의 취득일로 본다(겸용 토지 파트 카드 · `house-judgment-view.ts`).
+  const effectiveInput = houseJudgmentView(input);
   const rhe = effectiveInput.rentalHousingException;
   if (rhe?.applyException !== true) return null;
   // 보유 2년(§154① 본문)은 단서 1호·2호가목·3호가 풀 수 있다 — 세액 경로와 같은 leaf(계획서 rental-residence-holding-proviso D-2).
@@ -180,7 +184,8 @@ export function rentalNoticesForEarlyReturn(effectiveInput: TransferTaxInput, un
  * (B의 거주요건은 등록 이후 거주기간이라 이 통산을 쓰지 않는다). 정면 회신이 있어 확인 필요 고지가 아니다(사용자 결정 2026-10-19 Q-1).
  * 세액 경로(STEP 2.5 계산 단계)와 전액 비과세 조기반환(안내)이 같은 문장을 쓴다.
  */
-export function rentalResidenceConsolidationText(effectiveInput: TransferTaxInput): string | undefined {
+export function rentalResidenceConsolidationText(input: TransferTaxInput): string | undefined {
+  const effectiveInput = houseJudgmentView(input);
   if (effectiveInput.rentalHousingException?.scenario !== "A") return undefined;
   const own = effectiveInput.residencePeriodMonths;
   const total = resolveExemptionRequirementResidenceMonths(effectiveInput);

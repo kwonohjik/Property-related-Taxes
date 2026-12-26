@@ -168,8 +168,7 @@ function hasTransferBurdenedGift(r: R): boolean {
 // ─── 양도세 섹션 3종 — ResultPdfTransferSections.tsx로 분리 (800줄 정책) ───
 import { TransferSection, TransferMultiSection, RegulatedAssumptionPdfNote } from "./ResultPdfTransferSections";
 import { ForeignTransferSection } from "./ResultPdfForeignSections";
-import { LawChangePdfNotes } from "./sections/law-change-notes";
-import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
+import { TransferConfirmPdfNotes, transferPdfConfirmLines } from "./sections/transfer-confirm-notes";
 import type { RegulatedAssumptionPdfGroup } from "@/lib/calc/regulated-area-assumption-text";
 import type { FilingHeadPdfRow } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { displayLocalDueDate } from "@/lib/calc/filing-deadline";
@@ -563,6 +562,8 @@ export function ResultPdfDocument({
     : Array.isArray(r.steps) ? (r.steps as CalcStep[])
     : Array.isArray(r.breakdown) ? (r.breakdown as CalcStep[])
     : [];
+  // 양도세 「확인이 필요한 사항」 — 화면 카드와 같은 문장. 다른 PDF 줄(계산 상세 주석)은 이 문장을 되풀이하지 않는다.
+  const confirmLines = taxType === "transfer" || taxType === "transfer_multi" ? transferPdfConfirmLines(r) : [];
 
   return (
     <Document title={`${taxTypeLabel} 계산 결과`} author="KoreanTaxCalc">
@@ -600,17 +601,15 @@ export function ResultPdfDocument({
         {inputData && <InputSection taxType={taxType} inputData={inputData} />}
 
         {/* 세금 유형별 상세 섹션 */}
-        {taxType === "transfer" && <TransferSection r={r} selectedSectionIds={selectedSectionIds} phdApartment={inputData?.phdApartment === true} headRows={inputData?.filingHeadRows as FilingHeadPdfRow[] | undefined} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} filingNotes={Array.isArray(inputData?.filingNoteLines) ? (inputData.filingNoteLines as string[]) : undefined} />}
+        {taxType === "transfer" && <TransferSection r={r} selectedSectionIds={selectedSectionIds} phdApartment={inputData?.phdApartment === true} headRows={inputData?.filingHeadRows as FilingHeadPdfRow[] | undefined} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} filingNotes={Array.isArray(inputData?.filingNoteLines) ? (inputData.filingNoteLines as string[]) : undefined} confirmLines={confirmLines} />}
         {taxType === "transfer_foreign" && <ForeignTransferSection r={r} inputData={inputData} selectedSectionIds={selectedSectionIds} />}
-        {taxType === "transfer_multi" && <TransferMultiSection r={r} selectedSectionIds={selectedSectionIds} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} filingNotes={Array.isArray(inputData?.filingNoteLines) ? (inputData.filingNoteLines as string[]) : undefined} />}
+        {taxType === "transfer_multi" && <TransferMultiSection r={r} selectedSectionIds={selectedSectionIds} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} filingNotes={Array.isArray(inputData?.filingNoteLines) ? (inputData.filingNoteLines as string[]) : undefined} confirmLines={confirmLines} />}
         {/* 조정대상지역 주소 문자열 판정 가정 — 화면 줄처럼 항목 선택과 무관하게 싣는다(결과뷰가 같은 leaf로 만든 값). */}
         {(taxType === "transfer" || taxType === "transfer_multi") && (
           <RegulatedAssumptionPdfNote groups={inputData?.regulatedAreaAssumptions as RegulatedAssumptionPdfGroup[] | undefined} />
         )}
-        {/* 개정 미반영 고지 — 맨 위 금액 카드에도 걸리는 사항이라 항목 선택과 무관하게 싣는다. */}
-        {(taxType === "transfer" || taxType === "transfer_multi") && (
-          <LawChangePdfNotes notices={r.lawChangeNotices as Amendment2027Notice[] | undefined} />
-        )}
+        {/* 확인이 필요한 사항 — 맨 위 금액 카드에도 걸리는 사항이라 항목 선택과 무관하게 싣는다. */}
+        <TransferConfirmPdfNotes lines={confirmLines} />
         {taxType === "acquisition" && <AcquisitionSection r={r} selectedSectionIds={selectedSectionIds} />}
         {(taxType === "inheritance" || taxType === "gift") && <InheritanceGiftSection r={r} taxType={taxType} inputData={inputData} selectedSectionIds={selectedSectionIds} />}
         {/* §74 징수유예 확인 필요 고지 — 징수유예 차감·가산세가 맨 위 금액 카드·별지9호에도 찍히므로 항목 선택과 무관하게 싣는다(RO2612 별건 4). */}
