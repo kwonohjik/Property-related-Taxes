@@ -54,10 +54,10 @@ import {
 import {
   getDonorGroup,
   resolveEffectivePriorAggregation,
-  priorGiftCreditEcho,
   resolveMarginalPriorAggregation,
 } from "./gift-prior-aggregation";
-import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
+import { ordinaryTaxOnCurrentValue } from "./gift-ordinary-stream-tax";
+import { buildPriorGiftCredit58 } from "./gift-ordinary-stream-tax";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
 import { giftReportedFilingWarnings } from "./credits/gift-filing-credit";
 import { isUnderReportedOnTime } from "./credits/gift-filing-credit";
@@ -377,6 +377,12 @@ export function calcGiftTax(
   const cap = applyDeemedGiftTaxCap({
     items: input.giftItems,
     aggregatedPriorGiftCount: priorAggregation.matchedPriorGifts.length,
+    aggregatedPriorValue: priorAggregation.totalAmount,
+    taxOnCurrentValue: (value) =>
+      ordinaryTaxOnCurrentValue(
+        { input, brackets, donorGroup, priorAggregation, undeductedPrior, priorMarriageBirth, disasterLoss: disasterLossApplied, appraisalFee: appraisalFee.total },
+        value,
+      ),
     aggregatedGiftValue,
     totalDeduction,
     computedTax,
@@ -512,30 +518,18 @@ export function calcGiftTax(
   // ─────────────────────────────────────────────
   // STEP 10: 결과 detail 조립
   // ─────────────────────────────────────────────
-  // ⑮ 한도 — 공제(calcGiftTaxCredits)와 같은 헬퍼(2001.1.1. 전 증여분은 구 §58② 재산가액 비율)
-  const limit58 = giftPriorTaxCreditLimit({
+  const credit58 = buildPriorGiftCredit58({
     giftDate: input.giftDate,
-    computedTax,
-    priorAddedTaxBase: effectivePriorAggregation.priorAddedTaxBase,
+    computedTax: cappedComputedTax,
+    uncappedComputedTax: computedTax,
+    effectivePriorAggregation,
+    priorAggregation,
     aggregatedTaxBase: taxBase,
-    priorAddedValue: priorAggregation.totalAmount,
     aggregatedValue: aggregatedGiftValue,
+    priorPaidCredit: creditResult.giftTaxCredit,
   });
-  const priorGiftCreditDetail =
-    effectivePriorAggregation.totalComputedTax > 0
-      ? {
-          priorComputedTax: effectivePriorAggregation.totalComputedTax,
-          priorAddedTaxBase: effectivePriorAggregation.priorAddedTaxBase,
-          aggregatedTaxBase: taxBase,
-          creditLimit: limit58.limit,
-          ...(limit58.valueRatio
-            ? { valueRatio: { priorAddedValue: priorAggregation.totalAmount, aggregatedValue: aggregatedGiftValue } }
-            : {}),
-          priorPaidCredit: creditResult.giftTaxCredit,
-          // 사망 안분·§58① 단서·겹쳐 쌓이지 않는 합산 echo — 메인·2-스트림 공용(gift-prior-effective.ts)
-          ...priorGiftCreditEcho(priorAggregation),
-        }
-      : null;
+  const priorGiftCreditDetail = credit58.detail;
+  allWarnings.push(...credit58.warnings);
 
   // ─────────────────────────────────────────────
   // STEP 11: filingFormRows

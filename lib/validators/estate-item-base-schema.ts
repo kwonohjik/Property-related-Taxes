@@ -74,6 +74,7 @@ export const baseItemSchema = z.object({
         deemedGiftValue: z.number().nonnegative(),
         giftDeduction: z.number().nonnegative(),
       }),
+      directGift: z.object({ value: z.number().nonnegative(), corpTaxShare: z.number().nonnegative() }).optional(),
     })
     .optional(),
   // 구 §41의2② 초과배당 소득세 상당액 공제 이관분 — ⑫ strip 방지(빠지면 마법사가 공제 없이 계산한다)

@@ -277,6 +277,11 @@ function CandidateCard({
 
         <span className="text-gray-600 dark:text-gray-400">산출세액 ⑦</span>
         <span className={AMOUNT_CELL}>{formatKRW(candidate.computedTax)}</span>
+        {candidate.beforeSpecificCorpLimit && (
+          <p data-testid="prior-gift-candidate-before-corp-limit" className="col-span-2 text-right text-caption text-muted-foreground">
+            특정법인 한도(상증법 §45의5②) 적용 전 금액 — 기납부세액공제에 쓰는 산출세액입니다
+          </p>
+        )}
 
         {candidate.additionalGenerationSkipSurcharge > 0 && (
           <>
