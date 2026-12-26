@@ -21,7 +21,9 @@ function UsageChangeShareFormula({ h, u }: { h: MixedUseHousingPart; u: Chg }) {
   );
 }
 
-const CARVE_BASIS = "바꾼 날부터 보유요건(소득세법 시행령 §154① · ⑤ 단서)에 못 미쳐 비과세에서 제외(부동산거래관리과-1405)";
+// 엔진(`changedPartMeetsOneHouse`)은 보유 · 거주를 함께 판정한다 — 보유를 채우고 거주만 못 채워도 뗀다(D2-V8). 엔진 고지와 같은 말로 적는다.
+const CARVE_BASIS =
+  "바꾼 날부터 1세대1주택 비과세 요건(보유 · 거주 — 소득세법 시행령 §154① · ⑤ 단서)을 채우지 못해 비과세에서 제외(부동산거래관리과-1405)";
 
 /** 12억 이하(당초 주택분 비과세) — 바꾼 부분만 과세. */
 export function MixedUseUsageChangeExemptRow({ h }: { h: MixedUseHousingPart }) {

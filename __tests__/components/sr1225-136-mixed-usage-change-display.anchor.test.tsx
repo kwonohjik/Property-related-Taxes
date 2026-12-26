@@ -44,7 +44,7 @@ describe("SR1225-136 결과 화면 — 바꾼 부분 과세 문구와 산식(엔
     expect(h.isExempt).toBe(true);
     expect(h.proratedTaxableGain).toBe(u.landGain + u.buildingGain);
     expect(h.proratedTaxableGain).toBeGreaterThan(0);
-    expect(t).toContain("적용 (12억 이하 당초 주택분 비과세 — 상가에서 주택으로 바꾼 부분은 바꾼 날부터 보유요건 미달로 과세)");
+    expect(t).toContain("적용 (12억 이하 당초 주택분 비과세 — 상가에서 주택으로 바꾼 부분은 바꾼 날부터 1세대1주택 비과세 요건(보유 · 거주) 미달로 과세)");
     expect(t).toContain("12억 이하 → 당초 주택분 비과세 · 상가에서 바꾼 부분 과세");
     expect(t).toContain(`상가에서 주택으로 바꾼 부분 ${won(h.proratedTaxableGain)} = (부수토지 양도차익 ${won(h.landTransferGain)} + 건물 양도차익 ${won(h.buildingTransferGain)})`);
     expect(t).toContain("바꾼 면적 100.00㎡");
@@ -54,13 +54,31 @@ describe("SR1225-136 결과 화면 — 바꾼 부분 과세 문구와 산식(엔
     expect(t).not.toContain("적용 (12억 이하 비과세)");
   });
 
+  // D2-V8 — 엔진은 바꾼 부분을 보유 · 거주로 함께 판정한다. 강남(용도변경일 2023-01-10 조정대상지역)에서 바꾼 날부터 3년 5개월 보유했지만
+  //   거주 12개월이라 거주요건만 못 채운 시료 — 화면이 「보유요건 미달」이라고 적지 않는다.
+  it("거주요건만 못 채운 바꾼 부분 — 사유를 「보유요건」으로 적지 않는다", () => {
+    const a: MixedUseAssetInput = {
+      ...asset,
+      regionCode: "1168010100",
+      residencePeriodYears: 1,
+      partialUsageChange: { ...asset.partialUsageChange!, usageChangeDate: D("2023-01-10") },
+    };
+    const b = calc(1_100_000_000, D("2026-06-10"), a, makeMockRates());
+    const t = render(<MixedUseResultCard breakdown={b} />).container.textContent ?? "";
+    expect(b.housingPart.usageChangePart?.changedArea).toBe(100);
+    expect(t).toContain("상가에서 주택으로 바꾼 부분은 바꾼 날부터 1세대1주택 비과세 요건(보유 · 거주) 미달로 과세");
+    expect(t).toContain("바꾼 날부터 1세대1주택 비과세 요건(보유 · 거주 — 소득세법 시행령 §154① · ⑤ 단서)을 채우지 못해 비과세에서 제외");
+    expect(t).not.toContain("보유요건 미달");
+    expect(t).not.toContain("바꾼 날부터 보유요건");
+  });
+
   it("12억 초과 — 바꾼 부분 전액 + 당초 주택분에만 12억 초과 안분", () => {
     const { b, h, t } = text(2_000_000_000);
     const u = h.usageChangePart!;
     const changed = u.landGain + u.buildingGain;
     expect(h.isExempt).toBe(false);
     expect(b.calculationRoute.highValueRule).toBe("above_threshold_prorated");
-    expect(t).toContain("적용 (12억 초과 안분 과세 — 상가에서 주택으로 바꾼 부분은 바꾼 날부터 보유요건 미달로 전액 과세)");
+    expect(t).toContain("적용 (12억 초과 안분 과세 — 상가에서 주택으로 바꾼 부분은 바꾼 날부터 1세대1주택 비과세 요건(보유 · 거주) 미달로 전액 과세)");
     expect(t).toContain(`상가에서 주택으로 바꾼 부분 ${won(changed)}`);
     expect(t).toContain(`당초 주택분 12억 초과 안분 (주택 양도차익 ${won(h.transferGain)} - 바꾼 부분 ${won(changed)})`);
     expect(t).toContain(`= ${won(h.proratedTaxableGain - changed)}`);
