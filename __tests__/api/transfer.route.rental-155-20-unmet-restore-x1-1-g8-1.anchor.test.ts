@@ -639,6 +639,7 @@ describe("M 말소된 임대 호 — 영 §167의3①2호 단서 (#20 C 후속)"
     rentalStartOfficialPrice: "250000000",
     rentalCancelledDate: CANCELLED,
     rentalCancellationReason: reason,
+    terminatedRegistrationType: "short_term", // SR1225-18 — 단서·사목은 부칙 제5조① 적용 주택(종전 단기)만
     ...over,
   });
   /** 중과 상세 카드(⑦ `MultiHouseSurchargeDetailCard`)의 경고 중 말소 사유 확인 필요 고지 */

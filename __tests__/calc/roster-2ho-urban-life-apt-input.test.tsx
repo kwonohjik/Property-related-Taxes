@@ -50,11 +50,14 @@ describe("⑤ 명부 2호 행 도시형 생활주택 칸 (V-11)", () => {
     expect(onUpdate).toHaveBeenCalledWith({ isUrbanLifeHousingApartment: undefined });
   });
 
-  it("U-3 범위 밖 — 아파트 아님 · 아목(H) · 판정 메뉴(중과 미호출)에는 칸이 없다", () => {
+  it("U-3 범위 밖 — 아파트 아님 · 판정 메뉴(중과 미호출)에는 칸이 없다 · 아목(H) · 자목(I)에는 있다(SR1225-01)", () => {
     const { rerender } = render(<HouseEntryEditor house={row({ isApartment: false })} onUpdate={() => {}} taxIncentiveRentalEnabled />);
     expect(sw(URBAN)).toBeNull();
+    // SR1225-01 — 도시형 생활주택인 아파트는 아·자목 아파트 제외에 걸리지 않는다(민간임대주택법 §2 6호의2 괄호) — 칸을 묻는다.
     rerender(<HouseEntryEditor house={row({ rentalType: "H" })} onUpdate={() => {}} taxIncentiveRentalEnabled />);
-    expect(sw(URBAN)).toBeNull();
+    expect(sw(URBAN)).not.toBeNull();
+    rerender(<HouseEntryEditor house={row({ rentalType: "I" })} onUpdate={() => {}} taxIncentiveRentalEnabled />);
+    expect(sw(URBAN)).not.toBeNull();
     rerender(<HouseEntryEditor house={row()} onUpdate={() => {}} />);
     expect(sw(URBAN)).toBeNull();
   });

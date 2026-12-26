@@ -14,7 +14,7 @@ import { MULTI_HOUSE } from "./legal-codes";
 import { soleGeneralHouseBasis } from "./surcharge-exclusion-basis";
 import type { HouseInfo } from "./types/multi-house-surcharge.types";
 import {
-  calcTaxIncentiveRentalPeriodYears,
+  isTaxIncentiveRentalDutyPeriodPending,
   isSurchargeExemptRental,
   isSurchargeExemptInherited,
   getRentalTypeLabel,
@@ -33,7 +33,8 @@ export function isGroupExcludable(house: HouseInfo, transferDate: Date): boolean
     if (price > 0 && price <= 300_000_000) return true;
   }
   // ②·⑦은 D16부터 주택 수에서 빠지지 않고 여기에 도달한다 — 양도 주택 자체 배제와 같은 술어.
-  if (isSurchargeExemptRental(house, transferDate)) return true;
+  // SR1225-02 — 사목은 「등록 말소 이후 1년 이내 양도하는 주택」이라 그 주택을 양도할 때만 2호다(다른 주택 판정에 쓰지 않는다).
+  if (house.rentalType !== "G" && isSurchargeExemptRental(house, transferDate)) return true;
   if (isTaxIncentiveRentalHousingExempt(house, transferDate)) return true;
   if (house.isEmployeeHousing && (house.freeProvisionYears ?? 0) >= 10) return true;
   if (house.isTaxSpecialExemption) return true;
@@ -85,7 +86,7 @@ export function getGroupExcludeReason(house: HouseInfo, transferDate: Date): str
     const price = house.transferOfficialPrice ?? house.officialPrice;
     if (price > 0 && price <= 300_000_000) return "① 가액기준 지역 · 양도 당시 기준시가 3억원 이하"; // SR1225-101 · SR1225-133
   }
-  if (isSurchargeExemptRental(house, transferDate)) {
+  if (house.rentalType !== "G" && isSurchargeExemptRental(house, transferDate)) {
     return house.rentalType
       ? `② 장기임대주택 (${getRentalTypeLabel(house.rentalType)})`
       : "② 장기임대 등록주택 (말소 전)";
@@ -115,7 +116,8 @@ export function dutyPeriodPendingReason(house: HouseInfo, transferDate: Date): s
   if (isLongTermRentalDutyPeriodPending(house, transferDate)) {
     return `② 장기임대주택 (${getRentalTypeLabel(house.rentalType)} · ${basis})`;
   }
-  if (house.isTaxIncentiveRental && house.isNationalSizeHousing && calcTaxIncentiveRentalPeriodYears(house, transferDate) < 5) {
+  // SR1225-14 · SR1225-17 — 양도일 뒤 임대개시 · 3호 후단(⑪ 아파트 양도기한)은 그대로 본다(④는 기간만 면제).
+  if (isTaxIncentiveRentalDutyPeriodPending(house, transferDate)) {
     return `③ 조특법 감면 임대주택 (${basis})`;
   }
   // MHS2612-MS-23 — 사원용 4호는 「제공하는」 주택이라 양도일 현재 무상 제공 중일 때만 의제한다. 상태 없음(모름) = 불성립.

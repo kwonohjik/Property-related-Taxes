@@ -26,6 +26,17 @@ const SURCHARGE_SUSPENSION_KEYWORDS = [
 
 export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
   {
+    // SR1225-01 — 장기일반 · 단기민간임대주택의 아파트 괄호(도시형 생활주택이 아닌 것). 엔진 `isApartmentRestrictedForArticle` ·
+    //   `RENTAL_2HO_C1.URBAN_APT_PAREN`. 원문 민간임대주택에 관한 특별법(시행 2026.1.2.) §2 KoreanLaw MCP 실독 2026-12-26.
+    id: "PRIVATE_RENTAL.URBAN_APT_PAREN_2_5_6_2",
+    citation: "민간임대주택에 관한 특별법 §2",
+    keywords: [
+      "아파트(「주택법」 제2조제20호의 도시형 생활주택이 아닌 것을 말한다)를 임대하는 민간매입임대주택은 제외한다",
+      "아파트(「주택법」 제2조제20호의 도시형 생활주택이 아닌 것을 말한다)는 제외한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // SR1225-100 — 양도 주택 자체의 배제 근거 §167의3①6호(국가유산주택)·8호(저당권 실행·채권변제 취득 3년). 엔진 `CULTURAL_HERITAGE_6HO`·`MORTGAGE_EXECUTION_8HO`.
     //   원문 소득세법 시행령(시행 2026.12.3.) §167의3① 실독 2026-12-26.
     id: "TRANSFER_DECREE.CULTURAL_HERITAGE_6HO_AND_MORTGAGE_8HO_167_3",

@@ -36,6 +36,7 @@ const house = (over: Partial<HouseInfo> = {}): HouseInfo => ({
   rentalStartOfficialPrice: 250_000_000,
   rentalCancelledDate: d("2019-03-01"),
   rentalCancellationReason: "auto",
+  terminatedRegistrationType: "short_term", // SR1225-18 — 가목 비아파트는 말소 전 등록 유형(단기)이어야 부칙 제5조① 대상
   ...over,
 });
 

@@ -11,6 +11,7 @@
  */
 
 import { rentalCancellationStatus } from "./rental-cancellation-deeming";
+import { provisoAddenda5Target } from "./rental-cancellation-deeming";
 import { isSeparateHouseholdGiftOfCancelledRental } from "./rental-cancellation-deeming";
 import { calcLongTermRentalPeriodYears } from "./multi-house-rental-period";
 import { calcTaxIncentiveRentalPeriodYears } from "./multi-house-rental-period";
@@ -95,6 +96,13 @@ export const ARTICLE_BY_RENTAL_TYPE: Record<RentalHousingType, SharedRentalArtic
   A: "가", B: "나", C: "다", D: "라", E: "마", F: "바", G: "사", H: "아", I: "자",
 };
 
+/** 2018.9.13. — 마목 1)·아목 4) 조정대상지역 신규 취득 결격의 종전 규정 · 기존 공고 지역 기준일(SR1225-68) */
+const Y2018_09_13 = Date.UTC(2018, 8, 13);
+export function isAcquiredOnOrBefore918(house: Pick<HouseInfo, "acquisitionDate">): boolean {
+  const a = house.acquisitionDate;
+  return !!a && !Number.isNaN(a.getTime()) && a.getTime() <= Y2018_09_13;
+}
+
 /** HouseInfo → 공용 정규화 입력 (Phase 2 C3 — checkRentalArticle 위임). */
 function toNormalizedFromHouse(house: HouseInfo, transferDate: Date): NormalizedRentalUnit {
   return {
@@ -116,13 +124,14 @@ function toNormalizedFromHouse(house: HouseInfo, transferDate: Date): Normalized
     rentIncreaseUnder5Pct: house.rentIncreaseUnder5Pct ?? false,
     rentIncreaseContractDate: house.rentIncreaseContractDate, // 부칙<제29523호> 제6조
     transferDate,
-    isExcluded918Rule: house.isExcluded918Rule,
+    // SR1225-68 — 2018.9.13. 이전 취득은 마목 1) 종전 규정(대통령령 제29242호 부칙 제4조②1호) · 아목 4) 단서(이미 공고된 지역은
+    //   2018.9.13. 이전 취득을 조정대상지역 주택으로 보지 않음) — 칩을 켜도 결격으로 보지 않는다(⑳ 카드 행은 취득일 = 양도일이라 닿지 않는다).
+    isExcluded918Rule: house.isExcluded918Rule && !isAcquiredOnOrBefore918(house),
     hasContractDepositProof: house.hasContractDepositProof,
     firstSaleContractDate: house.firstSaleContractDate,
     isConvertedToSale: house.isConvertedToSale,
     rentalCancellationDate: house.rentalCancellationDate,
-    hasHalfDutyPeriodMet: house.hasHalfDutyPeriodMet,
-    isSoldWithin1YearOfCancellation: house.isSoldWithin1YearOfCancellation,
+    hasHalfDutyPeriodMet: house.hasHalfDutyPeriodMet, // 사목 1년 이내 양도는 양도일 · 말소일로 판정(SR1225-02)
     isExcludedAfter20200711Apt: house.isExcludedAfter20200711Apt,
     isExcludedShortToLongChange: house.isExcludedShortToLongChange,
     saMokBaseArticle: house.saMokBaseArticle, // 사목 base 목 "해당 목의 다른 요건"
@@ -133,6 +142,29 @@ function toNormalizedFromHouse(house: HouseInfo, transferDate: Date): Normalized
     // ⑪ 연장 사실 — 2호 칸(`rentalAptDeadlineExtension`). 3호 칸(`taxIncentiveRentalAptDeadlineExtension`)과 별개.
     aptDeadlineExtension: house.rentalAptDeadlineExtension,
   };
+}
+
+const utcDay = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+const isAfterTransferDay = (d: Date | null | undefined, transferDate: Date): boolean =>
+  !!d && !Number.isNaN(d.getTime()) && utcDay(d) > utcDay(transferDate);
+
+/**
+ * SR1225-14 — 사업자등록 · 지자체 임대사업자 등록(등록일, 없으면 신청일) · 임대개시 중 하나라도 양도일 **뒤**인가(양도일 당일은 인정).
+ * §167의3에 「양도일 현재」라는 말은 없지만 본문은 「사업자등록등을 한 거주자가 민간임대주택으로 등록하여 임대하는」 주택이고,
+ * ③은 「사업자등록등을 하고 임대주택으로 등록하여 임대하는 날부터 임대를 개시한 것으로 본다」 — 양도일에 아직 등록 · 임대하지 않은 주택은
+ * 2호 · ④ 의제의 대상이 아니다(⑳ D10 `eligibility.ts`와 같은 날짜 비교).
+ */
+function isRegisteredOrStartedAfterTransfer(house: HouseInfo, transferDate: Date): boolean {
+  return (
+    isAfterTransferDay(house.businessRegistrationDate, transferDate) ||
+    isAfterTransferDay(registeredDateOf(house.rentalRegisteredDate, house.rentalRegistrationDate), transferDate) ||
+    isAfterTransferDay(house.rentalStartDate, transferDate)
+  );
+}
+
+/** SR1225-14 — 3호(감면대상장기임대주택)는 임대개시일만 본다(등록 칸이 없다). */
+export function isTaxIncentiveRentalStartedAfterTransfer(house: HouseInfo, transferDate: Date): boolean {
+  return isAfterTransferDay(house.rentalStartDate, transferDate);
 }
 
 /**
@@ -151,6 +183,7 @@ export function isLongTermRentalHousingExempt(house: HouseInfo, transferDate: Da
   if (!house.isLongTermRental) return false;
   // S-4 — 별도세대 증여자의 등록이 증여 전에 말소됐으면 수증자 세대에는 등록한 거주자가 없다.
   if (isSeparateHouseholdGiftOfCancelledRental(house)) return false;
+  if (isRegisteredOrStartedAfterTransfer(house, transferDate)) return false; // SR1225-14
 
   // 양도일 전 말소 — 자동말소(가·다~마목)만 §167의3①2호 단서로 임대기간요건을 갖춘 것으로 본다.
   const cancellation = rentalCancellationStatus(house, transferDate);
@@ -166,6 +199,8 @@ export function isLongTermRentalHousingExempt(house: HouseInfo, transferDate: Da
 
   const article = ARTICLE_BY_RENTAL_TYPE[house.rentalType];
   if (!passesRegistrationCap(house, article)) return false;
+  // SR1225-18 — 사목도 법률 제17482호 부칙 제5조① 적용 주택(폐지된 두 유형)만이다.
+  if (article === "사" && provisoAddenda5Target(house, house.rentalCancellationDate?.getTime(), "voluntary") !== true) return false;
 
   const r = checkRentalArticle(article, toNormalizedFromHouse(house, transferDate));
   if (cancellation === "auto_deemed") return r.failCodes.every((c) => c === "RENTAL_PERIOD_SHORT");
@@ -228,6 +263,7 @@ export function isLongTermRentalDutyPeriodPending(house: HouseInfo, transferDate
   if (!house.isLongTermRental) return false;
   if (rentalCancellationStatus(house, transferDate) !== "none") return false; // 양도일 전 말소(부칙 제7조 간주일 포함)
   if (!hasBasicRegistration(house)) return false;
+  if (isRegisteredOrStartedAfterTransfer(house, transferDate)) return false; // SR1225-14
   /**
    * 유형 미선택 — 「임대기간요건 외에 해당 목의 다른 요건」이 **등록 완비뿐**이므로,
    * 등록을 갖추고 기간만 모자라면 ④ 대상이다.
@@ -250,9 +286,9 @@ export function getRentalTypeLabel(rentalType?: RentalHousingType): string {
     B: "나. 기존사업자 매입임대",
     C: "다. 민간건설임대(5년)",
     D: "라. 미분양 매입임대",
-    E: "마. 장기일반 매입임대(10년)",
-    F: "바. 장기일반 건설임대(10년)",
-    G: "사. 자진·자동 말소 후 양도",
+    E: "마. 장기일반 매입임대", // SR1225-70 — 연수는 등록일에 따라 8년 · 10년
+    F: "바. 장기일반 건설임대",
+    G: "사. 자진말소 후 1년 이내 양도", // SR1225-19
     H: "아. 단기매입임대(6년, 2025~)",
     I: "자. 단기건설임대(6년, 2025~)",
   };
@@ -263,11 +299,34 @@ export function getRentalTypeLabel(rentalType?: RentalHousingType): string {
 // ③ 조특법 감면 임대주택 판정
 // ============================================================
 
+/** 3호 선언 — 기간을 뺀 요건(국민주택 · 양도일까지 임대개시 · SR1225-14). 5년 판정과 ④ 의제(SR1225-17)가 함께 쓴다. */
+function isTaxIncentiveRentalDeclared(house: HouseInfo, transferDate: Date): boolean {
+  return !!(house.isTaxIncentiveRental && house.isNationalSizeHousing && !isTaxIncentiveRentalStartedAfterTransfer(house, transferDate));
+}
+
 function isTaxIncentiveRentalBaseEligible(house: HouseInfo, transferDate: Date): boolean {
-  return !!(
-    house.isTaxIncentiveRental &&
-    calcTaxIncentiveRentalPeriodYears(house, transferDate) >= 5 &&
-    house.isNationalSizeHousing
+  return isTaxIncentiveRentalDeclared(house, transferDate) && calcTaxIncentiveRentalPeriodYears(house, transferDate) >= 5;
+}
+
+/**
+ * SR1225-17 — 3호 후단(⑪ 아파트 양도기한)을 통과하는가 — 기간을 뺀 공통 술어. 5년을 채운 3호(`isTaxIncentiveRentalHousingExempt`)와
+ * 기간만 모자란 ④ 의제(`isTaxIncentiveRentalDutyPeriodPending`)가 같은 술어를 쓴다(④는 「의무임대기간등」만 면제한다).
+ */
+function passesTaxIncentiveRentalAptDeadline(house: HouseInfo, transferDate: Date): boolean {
+  if (!house.isApartment) return true; // 후단은 아파트에만 걸린다
+  if (transferDate.getTime() <= APT_TRANSFER_DEADLINE_FLOOR) return true;
+  // false(대상 아님)만 기한 없이 3호. undefined(모름)는 대상으로 본다(불리 적용).
+  if (isTaxIncentiveRentalAptGateApplicable(house) === false) return true;
+  // 연장 사실 전무(NO_FACT)면 기한 = 2027.12.31.(경과). 3호 인가 시점·단서도 같은 함수가 본다.
+  return judgeAptTransferDeadline(transferDate, house.taxIncentiveRentalAptDeadlineExtension).within;
+}
+
+/** §167의3④ — 3호가 의무임대기간(5년)만 모자란가. 후단 기한(SR1225-17)과 양도일 뒤 임대개시(SR1225-14)는 그대로 본다. */
+export function isTaxIncentiveRentalDutyPeriodPending(house: HouseInfo, transferDate: Date): boolean {
+  return (
+    isTaxIncentiveRentalDeclared(house, transferDate) &&
+    calcTaxIncentiveRentalPeriodYears(house, transferDate) < 5 &&
+    passesTaxIncentiveRentalAptDeadline(house, transferDate)
   );
 }
 
@@ -297,15 +356,7 @@ export function isTaxIncentiveRentalAptGateApplicable(house: HouseInfo): boolean
  * `taxIncentiveRentalAptDeadlineConfirmReasons`(연장 사실)가 확인 필요 고지를 담당한다.
  */
 export function isTaxIncentiveRentalHousingExempt(house: HouseInfo, transferDate: Date): boolean {
-  if (!isTaxIncentiveRentalBaseEligible(house, transferDate)) return false;
-  if (!house.isApartment) return true; // 후단은 아파트에만 걸린다
-  if (transferDate.getTime() <= APT_TRANSFER_DEADLINE_FLOOR) return true;
-
-  // false(대상 아님)만 기한 없이 3호. undefined(모름)는 대상으로 본다(불리 적용).
-  if (isTaxIncentiveRentalAptGateApplicable(house) === false) return true;
-
-  // 연장 사실 전무(NO_FACT)면 기한 = 2027.12.31.(경과). 3호 인가 시점·단서도 같은 함수가 본다.
-  return judgeAptTransferDeadline(transferDate, house.taxIncentiveRentalAptDeadlineExtension).within;
+  return isTaxIncentiveRentalBaseEligible(house, transferDate) && passesTaxIncentiveRentalAptDeadline(house, transferDate);
 }
 
 /**
@@ -314,7 +365,7 @@ export function isTaxIncentiveRentalHousingExempt(house: HouseInfo, transferDate
  * 성공·실패 경로 모두에서 보이도록 호출부가 결과 분기 전에 싣는다(feedback_success_only_breakdown_hides_failures).
  */
 export function isTaxIncentiveRentalAptDeadlinePending(house: HouseInfo, transferDate: Date): boolean {
-  if (!isTaxIncentiveRentalBaseEligible(house, transferDate)) return false;
+  if (!isTaxIncentiveRentalDeclared(house, transferDate)) return false; // SR1225-17 — ④ 의제 갈래도 같은 기한을 본다
   if (!house.isApartment) return false;
   if (transferDate.getTime() <= APT_TRANSFER_DEADLINE_FLOOR) return false;
   if (isTaxIncentiveRentalAptGateApplicable(house) !== undefined) return false;
@@ -329,7 +380,7 @@ export function taxIncentiveRentalAptDeadlineConfirmReasons(
   house: HouseInfo,
   transferDate: Date,
 ): AptDeadlinePendingReason[] {
-  if (!isTaxIncentiveRentalBaseEligible(house, transferDate) || !house.isApartment) return [];
+  if (!isTaxIncentiveRentalDeclared(house, transferDate) || !house.isApartment) return []; // SR1225-17
   if (transferDate.getTime() <= APT_TRANSFER_DEADLINE_FLOOR) return [];
   if (isTaxIncentiveRentalAptGateApplicable(house) === false) return [];
   return judgeAptTransferDeadline(transferDate, house.taxIncentiveRentalAptDeadlineExtension).pending;

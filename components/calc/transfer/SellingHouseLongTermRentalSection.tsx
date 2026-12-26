@@ -22,6 +22,7 @@
 import { DateInput } from "@/components/ui/date-input";
 import { RentalPeriodDatesFields } from "@/components/calc/transfer/RentalPeriodDatesFields";
 import { REGISTERED_DATE_HINT } from "@/components/calc/transfer/RentalPeriodDatesFields";
+import { REREGISTERED_AFTER_AUTO_CANCEL_HINT } from "@/components/calc/transfer/RentalPeriodDatesFields";
 import { registeredDateAfterApplicationChange } from "@/lib/stores/calc-wizard-asset-rental-period";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
@@ -67,14 +68,14 @@ export function SellingHouseLongTermRentalSection({ value, onChange }: Props) {
         description="유형을 고르면 목별 요건(기간·기준시가·호수·아파트 제한 등)으로 정밀 판정합니다. 유형을 고르지 않으면 등록 완비 + 임대 5년 이상으로 판정합니다."
       >
         <div className="space-y-3 pt-1">
-          {/* 아파트 여부 — 아·자목 일괄 제외 / 가·마목 2020.7.11 이후 등록 제외의 판정 입력 */}
+          {/* 아파트 여부 — 아·자목 일괄 제외 / 가·마목 2020.7.11 이후 등록 제외의 판정 입력 · SR1225-01 도시형은 아래 질문 */}
           <ToggleCard
             variant="chip"
             tone="violet"
             checked={ltr.isApartment ?? false}
             onCheckedChange={(b) => patch({ isApartment: b })}
             title="임대주택이 아파트"
-            description="단기(아·자목)는 아파트가 일괄 제외되고, 매입 장기(가·마목)는 2020.7.11 이후 등록분이 제외됩니다."
+            description="단기(아·자목)는 아파트가 일괄 제외되고, 매입 장기(가·마목)는 2020.7.11 이후 등록분이 제외됩니다. 도시형 생활주택인 아파트는 아래에서 따로 표시하세요."
           />
 
           {/* 등록 — 엔진 hasRentalBasicRegistration(등록 플래그 + 등록일 2종) */}
@@ -108,6 +109,7 @@ export function SellingHouseLongTermRentalSection({ value, onChange }: Props) {
                     })
                   }
                 />
+                <p className="text-caption text-muted-foreground">{REREGISTERED_AFTER_AUTO_CANCEL_HINT}</p>
               </div>
               <div className="space-y-1">
                 <label className="block text-caption text-muted-foreground font-medium">
@@ -150,7 +152,7 @@ export function SellingHouseLongTermRentalSection({ value, onChange }: Props) {
             />
             <p className="text-caption text-muted-foreground">
               자진말소 후 1년 이내 양도(사목)를 주장하려면 이 칸이 아니라 아래 유형에서 사목을 고르고
-              「자진·자동 말소일」에 적으세요.
+              「자진말소일」에 적으세요.
             </p>
           </div>
           {ltr.rentalCancelledDate && (
