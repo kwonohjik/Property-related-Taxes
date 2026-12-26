@@ -22,6 +22,7 @@
 import { DateInput } from "@/components/ui/date-input";
 import { RentalPeriodDatesFields } from "@/components/calc/transfer/RentalPeriodDatesFields";
 import { REGISTERED_DATE_HINT } from "@/components/calc/transfer/RentalPeriodDatesFields";
+import { REREGISTERED_AFTER_AUTO_CANCEL_HINT } from "@/components/calc/transfer/RentalPeriodDatesFields";
 import { registeredDateAfterApplicationChange } from "@/lib/stores/calc-wizard-asset-rental-period";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
@@ -108,6 +109,7 @@ export function SellingHouseLongTermRentalSection({ value, onChange }: Props) {
                     })
                   }
                 />
+                <p className="text-caption text-muted-foreground">{REREGISTERED_AFTER_AUTO_CANCEL_HINT}</p>
               </div>
               <div className="space-y-1">
                 <label className="block text-caption text-muted-foreground font-medium">
@@ -150,7 +152,7 @@ export function SellingHouseLongTermRentalSection({ value, onChange }: Props) {
             />
             <p className="text-caption text-muted-foreground">
               자진말소 후 1년 이내 양도(사목)를 주장하려면 이 칸이 아니라 아래 유형에서 사목을 고르고
-              「자진·자동 말소일」에 적으세요.
+              「자진말소일」에 적으세요.
             </p>
           </div>
           {ltr.rentalCancelledDate && (

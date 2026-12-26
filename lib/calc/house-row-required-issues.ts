@@ -96,7 +96,7 @@ export function houseRentalTypeIssue(h: RentalFields): HouseRowIssue | null {
     return { field: "terminatedRegistrationType", message: TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE };
   if (t === "G") {
     if (!h.rentalCancellationDate)
-      return { field: "rentalCancellationDate", message: "자진·자동 말소일을 입력하세요." };
+      return { field: "rentalCancellationDate", message: "자진말소일을 입력하세요." }; // SR1225-19
     // 사목 base 목(가·다·라·마) + 그 목의 "해당 목의 다른 요건"(임대기간요건 외) — 엔진 SAMOK_BASE_REQUIRED·base 게이트와 동기화
     const base = h.saMokBaseArticle;
     if (!base) return { field: "saMokBaseArticle", message: "사목 — 말소 전에 해당하던 목(가·다·라·마)을 선택하세요." };

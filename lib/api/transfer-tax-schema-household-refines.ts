@@ -113,7 +113,7 @@ function refineRentalRows(data: HouseholdRefineInput, issue: Issue) {
     }
     if (t === "D") need("firstSaleContractDate", "최초 분양계약일");
     if (t === "G") {
-      need("rentalCancellationDate", "자진·자동 말소일");
+      need("rentalCancellationDate", "자진말소일"); // SR1225-19
       const base = h.saMokBaseArticle;
       if (!base) {
         need("saMokBaseArticle", "말소 전 base 목(가·다·라·마)");

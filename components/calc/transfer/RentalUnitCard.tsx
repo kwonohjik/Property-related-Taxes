@@ -231,6 +231,9 @@ export function RentalUnitCard({ unit, index, onChange, onRemove, canRemove, tra
       {isLockedPurchase ? (
         <p className="text-caption text-muted-foreground px-1">
           ※ {isNa ? "나목(기존사업자)" : "라목(미분양)"}은 매입임대 전용입니다.
+          {/* SR1225-16 — 나목은 자동말소 단서 대상이 아니다(서면-2021-법규재산-6391은 단기로 등록한 다세대주택에 단서 적용) */}
+          {isNa &&
+            " 나목은 자동말소 특례(소령 §167의3①2호 단서) 대상이 아닙니다 — 단기민간임대주택으로 등록했고 가목 요건을 갖췄다면 「장기일반 (단기 4년 등록 포함)」을 고르세요(서면-2021-법규재산-6391 · 확인 필요)."}
         </p>
       ) : (
         <FieldCard label="취득 방법" required>
@@ -446,7 +449,8 @@ export function RentalUnitCard({ unit, index, onChange, onRemove, canRemove, tra
           size="sm"
           tone="rose"
           title="2018.9.14 이후 조정대상지역에 신규취득한 주택입니다."
-          description={
+          // SR1225-68 — 2018.9.13. 이전 취득은 종전 규정(대통령령 제29242호 부칙 제4조②1호 · 아목 4) 단서). 이 카드엔 취득일 칸이 없다.
+          description={`${
             article === "마"
               ? ma1Included === true
                 ? "2021.2.17 이후 양도분은 해당해도 §155⑳ 장기임대주택에 포함됩니다(소령 §155⑳ 괄호 — 아파트·단기→장기 변경 주택은 제외)."
@@ -454,7 +458,7 @@ export function RentalUnitCard({ unit, index, onChange, onRemove, canRemove, tra
                   ? "2021.2.16 이전 양도분은 해당하면 §155⑳ 특례가 배제됩니다(2021.2.17 이후 양도분부터 포함). 조정대상지역 공고 전 취득·계약금 지급 증빙이 있으면 예외."
                   : "양도일에 따라 달라집니다 — 2021.2.17 이후 양도분은 포함, 그 전 양도분은 배제(소령 §155⑳ 괄호)."
               : "아목(단기 매입)은 원칙 배제 — 조정대상지역 공고 전 계약 + 계약금 지급 증빙이 있으면 예외."
-          }
+          } 2018.9.13. 이전에 취득했으면 끄세요.`}
           checked={unit.isExcluded918Rule}
           onCheckedChange={(v) => set("isExcluded918Rule", v)}
         />
@@ -537,7 +541,7 @@ export function RentalUnitCard({ unit, index, onChange, onRemove, canRemove, tra
           size="sm"
           tone="violet"
           title="「주택법」에 따른 도시형 생활주택인 아파트입니다."
-          description="도시형 생활주택인 아파트는 아파트 양도기한(2027.12.31. — 소령 §167의3⑪)을 적용하지 않습니다(같은 조 ①2호 가목2) 괄호). 2020.7.11. 이후 등록 신청한 아파트의 장기일반 제외에는 그대로 아파트로 봅니다."
+          description="도시형 생활주택인 아파트는 아파트 양도기한(2027.12.31. — 소령 §167의3⑪)을 적용하지 않습니다(같은 조 ①2호 가목2) 괄호). 2020.7.11.~2021.3.15. 등록 신청한 아파트의 장기일반 제외에는 그대로 아파트로 보고, 2021.3.16. 이후 신청분은 아파트로 보지 않습니다(민간임대주택에 관한 특별법 §2 5호 괄호 · SR1225-01)."
           checked={unit.isUrbanLifeHousingApartment === true}
           onCheckedChange={(v) => set("isUrbanLifeHousingApartment", v)}
         />

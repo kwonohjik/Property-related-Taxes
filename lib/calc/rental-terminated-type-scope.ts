@@ -11,6 +11,8 @@
  * 말소 사유 「자동말소」(말소일 입력)이거나 사목(말소 전 목)일 때만 묻는다. ⑤ 화면 · ④ 전송 · ⑧ 검증 · ⑫ refine이 같은 술어를 쓴다
  * (⑫는 본문 필드 이름 그대로 — 이름이 같다).
  */
+import { RENTAL_2HO_C1 } from "@/lib/tax-engine/legal-codes/transfer-rental-housing";
+
 export interface TerminatedTypeScopeFacts {
   isLongTermRental?: boolean;
   rentalType?: string;
@@ -38,4 +40,4 @@ export function rentalTerminatedTypeInScope(d: TerminatedTypeScopeFacts | undefi
 }
 
 export const TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE =
-  "말소 전 민간임대주택 등록 유형(단기민간임대 · 장기일반민간임대)을 고르세요 — 자동말소 · 사목 특례는 종전 단기민간임대주택 또는 장기일반민간임대주택 중 아파트 매입임대만 받습니다(법률 제17482호 민간임대주택에 관한 특별법 부칙 제5조①).";
+  `말소 전 민간임대주택 등록 유형(단기민간임대 · 장기일반민간임대)을 고르세요 — 자동말소 · 사목 특례는 종전 단기민간임대주택 또는 장기일반민간임대주택 중 아파트 매입임대만 받습니다(${RENTAL_2HO_C1.ADDENDA_17482_ART5}).`;

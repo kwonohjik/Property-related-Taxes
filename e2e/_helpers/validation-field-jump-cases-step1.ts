@@ -81,7 +81,7 @@ const HOUSE_ROW_CASES: FieldJumpCase[] = [
     name: "step1: 보유 주택 최초 분양계약일", field: R, step: 1, message: /^보유 주택 1: 최초 분양계약일을 입력하세요/,
     form: holding([rental({ rentalType: "D", acquisitionOfficialPrice: "300000000", rentalLandArea: "100", rentalTotalFloorArea: "80", firstSaleContractDate: "" })]),
   },
-  { name: "step1: 보유 주택 말소일", field: R, step: 1, message: /^보유 주택 1: 자진·자동 말소일을 입력하세요/, form: holding([sa({ rentalCancellationDate: "" })]) },
+  { name: "step1: 보유 주택 말소일", field: R, step: 1, message: /^보유 주택 1: 자진말소일을 입력하세요/, form: holding([sa({ rentalCancellationDate: "" })]) },
   { name: "step1: 보유 주택 사목 base 목", field: R, step: 1, message: /^보유 주택 1: 사목 — 말소 전에 해당하던 목/, form: holding([sa({ saMokBaseArticle: "" })]) },
   { name: "step1: 보유 주택 사목 임대개시 공시가격", field: R, step: 1, message: /^보유 주택 1: 사목에서 말소 전에 해당하던 목의 임대개시 당시 공시가격/, form: holding([sa({ saMokBaseArticle: "가", rentalStartOfficialPrice: "" })]) },
   { name: "step1: 보유 주택 사목 라목 취득 당시 공시가격", field: R, step: 1, message: /^보유 주택 1: 사목에서 말소 전에 해당하던 라목의 취득 당시 공시가격/, form: holding([sa({ saMokBaseArticle: "라", acquisitionOfficialPrice: "" })]) },

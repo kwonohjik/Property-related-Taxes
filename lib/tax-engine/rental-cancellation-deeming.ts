@@ -29,6 +29,7 @@
  * 직접 다룬 해석은 확인하지 못해 확인 필요 고지(`addenda7DeemedCancellationNotices`). 명부 행은 묻지 않고 고지만 덧붙인다.
  */
 import { MULTI_HOUSE, RENTAL_REGISTRATION_4HO } from "./legal-codes";
+import { RENTAL_2HO_C1 } from "./legal-codes/transfer-rental-housing";
 import { RA_CUT } from "./rental-article/rules";
 import { registeredDateOf } from "./rental-article/registered-date";
 import { isAbolishedTypeTermination } from "./transfer-tax/rental-housing-exception/termination-window";
@@ -201,8 +202,8 @@ export function addenda7DeemedCancellationNotices(input: MultiHouseSurchargeInpu
           h.rentalType == null || !PROVISO_TYPES.has(h.rentalType)
             ? "단서 대상(가·다·라·마목)이 아니어서"
             : target === undefined
-              ? "말소 전 민간임대주택 등록 유형을 몰라 단서 대상(법률 제17482호 민간임대주택에 관한 특별법 부칙 제5조① 적용 주택)인지 정할 수 없어(확인 필요)"
-              : "단서 대상(법률 제17482호 민간임대주택에 관한 특별법 부칙 제5조① 적용 주택 — 종전 단기민간임대주택 또는 장기일반민간임대주택 중 아파트 매입임대)이 아니어서";
+              ? `말소 전 민간임대주택 등록 유형을 몰라 단서 대상(${RENTAL_2HO_C1.ADDENDA_17482_ART5} 적용 주택)인지 정할 수 없어(확인 필요)`
+              : `단서 대상(${RENTAL_2HO_C1.ADDENDA_17482_ART5} 적용 주택 — 종전 단기민간임대주택 또는 장기일반민간임대주택 중 아파트 매입임대)이 아니어서`;
         return `${head}. 이 주택은 ${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}(임대기간요건을 갖춘 것으로 봄)의 ${why} 적용하지 않았습니다.`;
       }
       const applied = `${head}. 이 간주 말소에도 ${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}(임대기간요건을 갖춘 것으로 봄)를 적용했습니다(서면-2021-법규재산-6391 → 기획재정부 재산세제과-861).`;

@@ -21,9 +21,9 @@ import type { MergedHouseholdFirstHouse, ParentalCareParentAge, TemporaryTwoHous
  * B: 기존사업자 매입임대 — 2003.10.29 이전 등록 (나목)
  * C: 민간건설임대 5년 (다목)
  * D: 미분양 매입임대 (라목)
- * E: 장기일반 매입임대 10년 (마목)
- * F: 장기일반 건설임대 10년 (바목)
- * G: 자진·자동 말소 후 양도 (사목)
+ * E: 장기일반 매입임대 (마목) — SR1225-70 임대기간은 등록일에 따라 8년 또는 10년
+ * F: 장기일반 건설임대 (바목) — SR1225-70 같음
+ * G: 자진말소 후 1년 이내 양도 (사목) — SR1225-19 자동말소는 말소 전 유형 + 말소 사유 「자동말소」
  * H: 단기 매입임대 6년 — 2025.6.4 이후 신설 (아목)
  * I: 단기 건설임대 6년 — 2025.6.4 이후 신설 (자목)
  */
@@ -233,7 +233,7 @@ export interface HouseInfo {
    * true면 법률 제17482호 부칙 제7조 간주 자동말소로 보지 않는다(`isPreAddendaDemolishedCancellation`). 명부 행은 묻지 않는다(미제공).
    */
   preAddendaDemolished?: boolean;
-  /** 임대사업자 자진·자동 말소일 (사목 G형 판정용) */
+  /** 임대사업자 자진말소일 (사목 G형 판정용 · SR1225-19) */
   rentalCancellationDate?: Date;
   /**
    * 이 장기임대주택을 증여로 받았을 때 증여자의 세대 — 말소일(`rentalCancelledDate`·사목 `rentalCancellationDate`)이 있을 때만
@@ -300,7 +300,7 @@ export interface HouseInfo {
   landArea?: number;
   /** 연면적(㎡) — 건설임대 규모 요건 판정용 (149㎡ 이하) */
   totalFloorArea?: number;
-  /** 같은 시·군 내 2호 이상 보유 여부 (나목·다목·바목 등) */
+  /** 2호 이상 임대 — 지역 요건 없음 (나목·다목·바목 등 · SR1225-15) */
   hasMinimum2Units?: boolean;
   /** 같은 시·군 내 5호 이상 보유 여부 (라목) */
   hasMinimum5UnitsInCity?: boolean;
