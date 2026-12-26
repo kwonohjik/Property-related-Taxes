@@ -425,12 +425,14 @@ export function buildHousingPart(
   );
 
   // SR1225-136 — 바꾼 부분은 1세대1주택 비과세 대상이 아니라 표1(취득일부터 · Q-54 (4))
-  const changedDeduction = (gain: number, years: number) =>
-    gain > 0 ? applyFairMarketRatio(gain, calcLongTermRate(years, residenceYears, false, housingLthdExcluded)) : 0;
-  const landDeductionAmount =
-    applyFairMarketRatio(Math.max(originalLandTaxable, 0), landDedRate) + changedDeduction(changedLandGain, gainSplit.landHoldingYears);
-  const buildingDeductionAmount =
-    applyFairMarketRatio(Math.max(originalBuildingTaxable, 0), buildingDedRate) + changedDeduction(changedBuildingGain, gainSplit.buildingHoldingYears);
+  const changedLandRate = calcLongTermRate(gainSplit.landHoldingYears, residenceYears, false, housingLthdExcluded);
+  const changedBuildingRate = calcLongTermRate(gainSplit.buildingHoldingYears, residenceYears, false, housingLthdExcluded);
+  const changedLandDeduction = changedLandGain > 0 ? applyFairMarketRatio(changedLandGain, changedLandRate) : 0;
+  const changedBuildingDeduction = changedBuildingGain > 0 ? applyFairMarketRatio(changedBuildingGain, changedBuildingRate) : 0;
+  const originalLandDeduction = applyFairMarketRatio(Math.max(originalLandTaxable, 0), landDedRate);
+  const originalBuildingDeduction = applyFairMarketRatio(Math.max(originalBuildingTaxable, 0), buildingDedRate);
+  const landDeductionAmount = originalLandDeduction + changedLandDeduction;
+  const buildingDeductionAmount = originalBuildingDeduction + changedBuildingDeduction;
   const longTermDeductionAmount = landDeductionAmount + buildingDeductionAmount;
 
   // 단일 공제율은 "혼합" — 대표값을 건물 기준으로 표시 (UI용)
@@ -450,8 +452,11 @@ export function buildHousingPart(
         : calcLongTermRate(gainSplit.buildingHoldingYears, 0, true, false, transferDate)
       : calcLongTermRate(gainSplit.landHoldingYears, 0, useTable2, housingLthdExcluded),
     buildingHoldingRate: calcLongTermRate(gainSplit.buildingHoldingYears, 0, useTable2, housingLthdExcluded),
-    landDeductionAmount,
-    buildingDeductionAmount,
+    // 보유 · 거주 기간분은 당초 주택분 공제로만 나누고, 바꾼 부분(표1 — 전부 보유분)은 보유분에 더한다(D2-V9)
+    landDeductionAmount: originalLandDeduction,
+    buildingDeductionAmount: originalBuildingDeduction,
+    landChangedDeduction: changedLandDeduction,
+    buildingChangedDeduction: changedBuildingDeduction,
     landHoldingYears: gainSplit.landHoldingYears,
     buildingHoldingYears: gainSplit.buildingHoldingYears,
     residenceYears,
@@ -482,7 +487,19 @@ export function buildHousingPart(
     isExempt,
     ...(laterLandExemptExcluded ? { laterLandExemptExcluded: true as const } : {}),
     ...(extensionLand ? { extensionLandPart: { addedArea: extensionLand.addedArea, withinLimitArea: extensionLand.withinLimitArea, gain: extGain } } : {}),
-    ...(usageChangeCarve ? { usageChangePart: { ...usageChangeCarve, landGain: changedLandGain, buildingGain: changedBuildingGain } } : {}),
+    ...(usageChangeCarve
+      ? {
+          usageChangePart: {
+            ...usageChangeCarve,
+            landGain: changedLandGain,
+            buildingGain: changedBuildingGain,
+            landRate: changedLandRate,
+            buildingRate: changedBuildingRate,
+            landDeduction: changedLandDeduction,
+            buildingDeduction: changedBuildingDeduction,
+          },
+        }
+      : {}),
     // 재산세제과-915 회신 방식 echo — 결과 화면·신고서가 산식을 다시 만들지 않고 이 값을 읽는다(세액 불변).
     ...(rulingApplies
       ? {

@@ -94,6 +94,12 @@ export function buildHousingLthdEcho(a: {
   buildingHoldingRate: number;
   landDeductionAmount: number;
   buildingDeductionAmount: number;
+  /**
+   * SR1225-136(D2-V9) — 상가에서 주택으로 바꾼 부분의 표1 공제액. 위 공제액(당초 주택분)과 따로 받아 파트 공제액과 **보유분**에만 더한다
+   * (표1이라 거주분이 없다). 합쳐 넘기면 당초 주택분 표2 비율로 나뉘어 거주분이 부풀었다. 없으면 0.
+   */
+  landChangedDeduction?: number;
+  buildingChangedDeduction?: number;
   landHoldingYears: number;
   buildingHoldingYears: number;
   residenceYears: number;
@@ -118,6 +124,10 @@ export function buildHousingLthdEcho(a: {
   );
   land.residenceYears = a.landResidenceYears ?? a.residenceYears;
   building.residenceYears = a.residenceYears;
+  for (const [e, changed] of [[land, a.landChangedDeduction ?? 0], [building, a.buildingChangedDeduction ?? 0]] as const) {
+    e.longTermDeduction += changed;
+    e.holdingDeductionAmount += changed;
+  }
   return {
     holdingDeductionAmount: land.holdingDeductionAmount + building.holdingDeductionAmount,
     residenceDeductionAmount: land.residenceDeductionAmount + building.residenceDeductionAmount,

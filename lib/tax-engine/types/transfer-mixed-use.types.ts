@@ -869,10 +869,21 @@ export interface MixedUseHousingPart {
    */
   extensionLandPart?: { addedArea: number; withinLimitArea: number; gain: number };
   /**
-   * SR1225-136 — 일부가 이미 주택이던 겸용에서 상가를 주택으로 바꾼 부분이 바꾼 날부터 보유요건에 못 미쳐 비과세에서 뗀 몫(부동산거래관리과-1405).
-   * 면적은 ㎡, 양도차익은 주택 토지분(배율 초과분 · 증축 증가분 뺀 뒤)과 건물분에 `changedArea / residentialFloorArea`를 곱한 값(원 미만 절사). 전액 과세 · 표1.
+   * SR1225-136 — 일부가 이미 주택이던 겸용에서 상가를 주택으로 바꾼 부분이 바꾼 날부터 1세대1주택 비과세 요건(보유 · 거주)에 못 미쳐 비과세에서 뗀 몫
+   * (부동산거래관리과-1405). 면적은 ㎡, 양도차익은 주택 토지분(배율 초과분 · 증축 증가분 뺀 뒤)과 건물분에 `changedArea / residentialFloorArea`를 곱한 값(원 미만 절사).
+   * 전액 과세 · 표1 — `landRate`·`buildingRate`·`landDeduction`·`buildingDeduction`은 그 표1 공제율과 공제액이다(`longTermDeductionAmount`에 들어 있다 ·
+   * 보유 기간분 echo에 더하고 거주 기간분에는 넣지 않는다 — D2-V9). 이 네 값을 싣기 전 결과에는 없다.
    */
-  usageChangePart?: { changedArea: number; residentialFloorArea: number; landGain: number; buildingGain: number };
+  usageChangePart?: {
+    changedArea: number;
+    residentialFloorArea: number;
+    landGain: number;
+    buildingGain: number;
+    landRate?: number;
+    buildingRate?: number;
+    landDeduction?: number;
+    buildingDeduction?: number;
+  };
   /**
    * 고가주택(12억 초과 부분과세) + 배율 초과 부수토지 — 기획재정부 재산세제과-915(2011.10.27.) 회신 방식을 적용했을 때만 존재하는 echo(세액 불변 · 표시 전용).
    * 기준면적 이내 토지분 과세 양도차익 = 전체 부수토지 양도차익(`wholeLandGain` — 이내분 + 초과분)의 안분값(`wholeLandProrated`) − 초과분 양도차익

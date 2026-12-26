@@ -122,7 +122,11 @@ describe("SR1225-136 커밋 3 — 일부가 이미 주택이던 건물은 바꾼
     // 바꾼 부분: 주택 토지 246,416,832 · 건물 201,613,771의 1/2 = 123,208,416 + 100,806,885, 공제 24%(표1 · 취득일부터 12년) 뒤 170,251,630
     // 상가분 소득 65,951,258 · 합 236,202,888 − 2,500,000 = 233,702,888 × 38% − 19,940,000
     expect(r.tax).toBe(68_867_097);
-    expect(r.result.housingPart.usageChangePart).toEqual({ changedArea: 100, residentialFloorArea: 200, landGain: 123_208_416, buildingGain: 100_806_885 });
+    expect(r.result.housingPart.usageChangePart).toEqual({
+      changedArea: 100, residentialFloorArea: 200, landGain: 123_208_416, buildingGain: 100_806_885,
+      // D2-V9 — 바꾼 부분 표1 공제율 · 공제액 echo(장특 보유 기간분에만 더한다)
+      landRate: 0.24, buildingRate: 0.24, landDeduction: 29_570_019, buildingDeduction: 24_193_652,
+    });
     expect(r.result.housingPart.longTermDeductionAmount).toBe(29_570_019 + 24_193_652);
     expect(r.result.commercialPart.incomeAmount).toBe(65_951_258);
     expect(count(r.warnings, CARVE_NOTICE)).toBe(1);

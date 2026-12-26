@@ -9,6 +9,7 @@ import { render, cleanup } from "@testing-library/react";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import { MixedUseResultCard } from "@/components/calc/results/mixed-use/MixedUseResultCard";
+import { fourPartLthdSplitRows } from "@/components/calc/results/transfer/FilingFormTableFinancials";
 import { calcMixedUseTransferTaxIdN as calc } from "../tax-engine/_helpers/mixed-use-identity-std";
 import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
 import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-use.types";
@@ -87,5 +88,54 @@ describe("SR1225-136 결과 화면 — 바꾼 부분 과세 문구와 산식(엔
     expect(Math.abs(Math.floor(((h.transferGain - changed) * (base - 1_200_000_000)) / base) - (h.proratedTaxableGain - changed))).toBeLessThanOrEqual(1);
     // 주택 전체에 안분하는 종전 산식 「(주택 양도차익 …) ×」만 있는 행이 아니다
     expect(t).not.toContain(`(주택 양도차익 ${won(h.transferGain)}) ×`);
+  });
+});
+
+/**
+ * D2-V9 — 당초 주택분에 표2, 바꾼 부분에 표1이 걸리면 보유 · 거주 기간분은 당초 주택분 공제만 표2 비율로 나누고 바꾼 부분 공제는 보유분에 더한다.
+ * 종전에는 합계 공제를 표2 비율(보유 40 : 거주 20)로 다시 나눠 신고서 거주 기간분이 23,830,400(실제 2,166,400)이었다. 공제 합계 · 세액은 그대로다.
+ */
+describe("SR1225-136 D2-V9 — 장기보유공제 보유 · 거주 기간분과 화면 행(당초 주택분 표2 + 바꾼 부분 표1)", () => {
+  const lthd = (price: number) => {
+    const b = calc(price, D("2026-06-10"), { ...asset, residencePeriodYears: 5 }, makeMockRates());
+    const form: Record<string, number | null> = {};
+    fourPartLthdSplitRows(b, 0, 0, true, (row, col, n) => (form[`${row}.${col}`] = n));
+    return { b, h: b.housingPart, form, t: render(<MixedUseResultCard breakdown={b} />).container.textContent ?? "" };
+  };
+
+  it("20억 · 거주 5년 — 거주분 = 당초 주택분 × 거주 20%, 보유분 + 거주분 = 합계", () => {
+    const { h, form, t } = lthd(2_000_000_000);
+    const u = h.usageChangePart!;
+    expect(h.longTermDeductionTable).toBe(2);
+    expect(u).toMatchObject({ landGain: 216_640_000, buildingGain: 54_160_000, landRate: 0.24, buildingRate: 0.24, landDeduction: 51_993_600, buildingDeduction: 12_998_400 });
+    const original = h.proratedTaxableGain - u.landGain - u.buildingGain;
+    expect(original).toBe(10_832_000);
+    // 합계(세액 불변) = 당초 주택분 × 60% + 바꾼 부분 × 24%
+    expect(h.longTermDeductionAmount).toBe(6_499_200 + 64_992_000);
+    expect(h.residenceDeductionAmount).toBe(2_166_400); // 10,832,000 × 20%
+    expect(h.holdingDeductionAmount).toBe(69_324_800);
+    expect(h.holdingDeductionAmount! + h.residenceDeductionAmount!).toBe(h.longTermDeductionAmount);
+    for (const part of [h.partLthd!.land, h.partLthd!.building]) {
+      expect(part.holdingDeductionAmount + part.residenceDeductionAmount).toBe(part.longTermDeduction);
+    }
+    // 신고서 표 — 보유 기간분 · 거주 기간분 합계 열
+    expect(form["ltHoldingPart.total"]).toBe(69_324_800);
+    expect(form["ltResidencePart.total"]).toBe(2_166_400);
+    // 결과 화면 행
+    expect(t).toContain("장기보유공제 (당초 주택분 표2 60.00% · 바꾼 부분 표1 24.00%)");
+    expect(t).toContain("당초 주택분 10,832,000 × 표2 60.00% = 6,499,200 + 바꾼 부분 270,800,000 × 표1 24.00% = 64,992,000");
+    expect(t).not.toContain("장기보유공제 (표2, 60.00%)");
+  });
+
+  it("11억 · 거주 5년(당초 주택분 비과세) — 공제는 바꾼 부분 표1뿐이고 거주분은 0", () => {
+    const { h, form, t } = lthd(1_100_000_000);
+    const u = h.usageChangePart!;
+    expect(h.isExempt).toBe(true);
+    expect(h.longTermDeductionAmount).toBe(u.landDeduction! + u.buildingDeduction!);
+    expect(h.residenceDeductionAmount).toBe(0);
+    expect(form["ltResidencePart.total"]).toBe(0);
+    expect(form["ltHoldingPart.total"]).toBe(h.longTermDeductionAmount);
+    expect(t).toContain("장기보유공제 (바꾼 부분 표1 24.00%)");
+    expect(t).not.toContain("장기보유공제 (표2, 60.00%)");
   });
 });
