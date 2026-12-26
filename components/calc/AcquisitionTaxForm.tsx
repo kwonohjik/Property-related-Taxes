@@ -6,7 +6,7 @@
  * Step 0: 취득 정보 (취득자유형·물건종류·취득원인·취득가액·취득일)
  * Step 1: 물건 상세 (전용면적·시가표준액·사치성·특수관계인)
  * Step 2: 주택 현황 (보유 주택 카드·세대·권리취득일) — 주택 선택 시 활성
- * Step 3: 중과 분기 (조정대상지역·일시적·지정 전 계약·무상취득 단서)
+ * Step 3: 중과 분기 (조정대상지역·일시적·지정 전 계약·무상취득 단서) — 주택이 아니면 「지역·관계」, 물을 것이 있을 때만
  * Step 4: 법인·특수 (법인 중과·세율특례 §15) — 해당 시 활성
  * Step 5: 감면 확인 (생애최초·자경농지·농특세 분기) → 계산
  */
@@ -32,6 +32,8 @@ import {
   INITIAL_FORM,
   validateStep,
   isDeemedAcquisitionCause,
+  visibleStepIndices,
+  stepLabel,
   type FormState,
 } from "./acquisition/shared";
 import { normalizeAcquisitionForm } from "./acquisition/normalize";
@@ -52,9 +54,7 @@ import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
 // ============================================================
 
 /**
- * 다음 단계 계산 (skip 포함)
- * - 간주취득: Step 0 → Step 1 → -1 (API 호출 시그널)
- * - Step 2 (주택 현황): 비주택이면 건너뜀
+ * 다음·이전 단계 — 거치는 단계(`visibleStepIndices`) 안에서만 움직인다. 앞에 남은 단계가 없으면 -1(API 호출 시그널).
  * - Step 4 (법인·특수): 건너뛰지 않는다 — 세율특례 §15①(상속 1가구1주택·환매 등)는 이 단계에서만 켤 수 있다.
  *   (종전엔 「세율특례 없으면 건너뜀」이라 켜려면 단계가 보여야 하고 단계가 보이려면 켜져 있어야 했다)
  */
@@ -63,48 +63,9 @@ function computeNextStep(
   form: FormState,
   forward: boolean,
 ): number {
-  const isDeemed = isDeemedAcquisitionCause(form.acquisitionCause);
-
-  // 간주취득: Step 0 → Step 1 → API 호출 (-1 시그널)
-  if (isDeemed) {
-    if (forward) {
-      if (current === 0) return 1;
-      if (current === 1) return -1;
-    } else {
-      if (current === 1) return 0;
-      if (current === 0) return -99; // 홈으로
-    }
-  }
-
-  const isHousing = form.propertyType === "housing";
-  const shouldSkipStep2 = !isHousing;
-
-  if (forward) {
-    let next = current + 1;
-    if (next === 2 && shouldSkipStep2) next = 3;
-    return next;
-  } else {
-    let prev = current - 1;
-    if (prev === 2 && shouldSkipStep2) prev = 1;
-    return prev;
-  }
-}
-
-/**
- * 이 폼에서 **실제로 거치는** 단계 목록 — skip 규칙의 단일 소스(`computeNextStep`)를 그대로 걷는다.
- *
- * 🔑 「비주택이면 ③ 건너뜀」 같은 규칙을 여기 다시 적으면 둘이 갈린다. 걷기만 한다.
- */
-function activeStepIndices(form: FormState): number[] {
-  const visited: number[] = [];
-  let s = 0;
-  while (s >= 0 && s < STEPS.length && !visited.includes(s)) {
-    visited.push(s);
-    const next = computeNextStep(s, form, true);
-    if (next === -1) break; // 간주취득 — 여기서 계산으로 넘어간다
-    s = next;
-  }
-  return visited;
+  const steps = visibleStepIndices(form);
+  if (forward) return steps.find((s) => s > current) ?? -1;
+  return [...steps].reverse().find((s) => s < current) ?? 0;
 }
 
 /**
@@ -119,7 +80,7 @@ function firstInvalidStep(
   form: FormState,
   upTo?: number,
 ): { step: number; message: string } | null {
-  for (const s of activeStepIndices(form)) {
+  for (const s of visibleStepIndices(form)) {
     if (upTo !== undefined && s >= upTo) break;
     const message = validateStep(s, form);
     if (message) return { step: s, message };
@@ -210,10 +171,8 @@ export function AcquisitionTaxForm() {
   const isCorporation = form.acquiredBy === "corporation";
   const isDeemed = isDeemedAcquisitionCause(form.acquisitionCause);
 
-  // 간주취득 시 2단계만 표시
-  const activeSteps = isDeemed
-    ? ["취득 정보", "간주취득 상세"]
-    : STEPS;
+  // 거치는 단계만 표시한다(간주취득은 2단계)
+  const shownSteps = visibleStepIndices(form);
 
   const isLastStep = isDeemed ? step === 1 : step === STEPS.length - 1;
 
@@ -320,9 +279,9 @@ export function AcquisitionTaxForm() {
         </div>
       )}
       <StepIndicator
-        steps={activeSteps}
-        current={step}
-        onStepClick={handleStepJump}
+        steps={shownSteps.map((i) => stepLabel(form, i))}
+        current={shownSteps.indexOf(step)}
+        onStepClick={(i) => handleStepJump(shownSteps[i])}
       />
 
       {/* ── Step 0: 취득 정보 ── */}
