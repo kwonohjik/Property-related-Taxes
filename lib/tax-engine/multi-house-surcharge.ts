@@ -30,6 +30,7 @@ import { holdingStartNotices } from "./multi-house-surcharge-holding-start";
 import { redevHoldingNotices } from "./multi-house-surcharge-holding-start";
 import { CRISIS_MEMBER_ORIGIN_DATE_SPLIT_NOTICE, CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE, crisisOriginNotice, judgeCrisisAcquisitionOfHouse } from "./multi-house-surcharge-crisis-origin";
 import { CRISIS_CONTRIBUTION_UNSPECIFIED_NOTICE } from "./multi-house-surcharge-crisis-origin";
+import { inheritedAsNonHouseNotice } from "./transfer-inheritance-exclusion";
 import type { SurchargeSpecialRulesData } from "./schemas/rate-table.schema";
 import { MULTI_HOUSE } from "./legal-codes";
 import { CO_INHERITED_SELF_RULING } from "./legal-codes";
@@ -670,6 +671,9 @@ function computeMultiHouseSurcharge(
   const crisisJudgment = sellingHouse && isRegulatedAtTransfer ? judgeCrisisAcquisitionOfHouse(sellingHouse) : undefined;
   const statutoryRateExcluded = crisisJudgment?.excluded === true;
   if (crisisJudgment?.successorRightOrigin && !isSuspended) warnings.push(CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE); // SR1225-55 — 결정 Q-32
+  // SR1225-35 — 토지 · 상가를 상속받아 출자한 완공 주택은 7호 · §155② 의제의 상속받은 주택으로 보지 않았다(확인 필요)
+  const nonHouseInherited = input.houses.filter((h) => h.isInherited && h.nonHeirBequest !== true && h.inheritedAsNonHouse !== undefined);
+  if (nonHouseInherited.length > 0) warnings.push(inheritedAsNonHouseNotice(nonHouseInherited));
   if (crisisJudgment?.memberOriginDateSplit && !isSuspended) warnings.push(CRISIS_MEMBER_ORIGIN_DATE_SPLIT_NOTICE); // SR1225-52 — 추가 결정 10
   if (crisisJudgment?.contributionUnspecified && !isSuspended) warnings.push(CRISIS_CONTRIBUTION_UNSPECIFIED_NOTICE); // SR1225-56 — 결정 Q-33
   // SR1225-40 — 중과가 남고 양도 주택 말고 산입한 주택 없이 권리만 있는 합 3 이상 세대(영 §167의4③4호 — 직접 해석 없음)

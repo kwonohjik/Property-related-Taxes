@@ -121,6 +121,33 @@ export function sellingOriginalMemberNonHouseFacts(
 }
 
 /**
+ * SR1225-35 — 상속개시일과 관리처분계획 인가일로 출자 자산(토지 · 상가)을 상속받았는지 가린다. 인가일 앞이면 `"yes"`, 인가일이 비면 판정할 수 없어 `"unknown"`,
+ * 인가일 이후면 조합원입주권을 상속받은 것이라(영 §155② 괄호) 싣지 않는다. 상속개시일이 비면 싣지 않는다(종전 동작).
+ */
+export function inheritedAsNonHouseOf(inheritedDate: string | undefined, approvalDate: string | undefined): "yes" | "unknown" | undefined {
+  if (!inheritedDate) return undefined;
+  if (!approvalDate) return "unknown";
+  return inheritedDate < approvalDate ? "yes" : undefined;
+}
+
+/**
+ * ④⑬ SR1225-35 — 양도 행. 토지만 출자한 원조합원 완공 APT(인가일 = 재개발 카드 `redevApprovalDate`)와 「주택」의 상가 출자 원조합원 갈래
+ * (인가일 = `sellingHouseApprovalDate` · 질문이 열려 있을 때만)를 본다. 1주택 본문에도 싣는다(비과세 결론이 함께 바뀐다).
+ */
+export function sellingInheritedAsNonHouse(
+  primary: SellingAsset | undefined,
+  houseCount: number | undefined,
+  inheritedDate: string | undefined,
+): "yes" | "unknown" | undefined {
+  if (!primary || !inheritedDate) return undefined;
+  if (landContributedOriginalApt(primary as AssetForm)) return inheritedAsNonHouseOf(inheritedDate, primary.redevApprovalDate);
+  if (primary.sellingHouseRebuildKind === "original_member_non_house" && sellingHouseOriginQuestionVisible(primary, houseCount)) {
+    return inheritedAsNonHouseOf(inheritedDate, primary.sellingHouseApprovalDate);
+  }
+  return undefined;
+}
+
+/**
  * ⑤ 집행기준 104-0-9 — 「재개발/재건축 APT」 자산 종류에서 상가·토지 출자 질문을 여는가. **토지만 출자한 원조합원 완공APT**(`landContributedOriginalApt`)이고 명부 행이나 카드 임대 호가 있을 때만이다.
  * 승계조합원(입주권을 사서 취득)·주택 출자 원조합원(기존주택의 연장 — 취득 경위가 막지 않는다)·입주권 양도는 이 사실이 결론을 가르지 않아 묻지 않는다.
  * 값은 주택 갈래와 같은 필드(`sellingHouseRebuildKind: "original_member_non_house"`)를 쓴다 — 두 자산 종류가 한 필드를 나눠 갖고, 인가일만 재개발 카드(`redevApprovalDate`)에서 읽는다.

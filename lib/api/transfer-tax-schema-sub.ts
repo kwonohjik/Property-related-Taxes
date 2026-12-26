@@ -235,6 +235,8 @@ export const houseSchema = z.object({
   isInherited: z.boolean(),
   /** ⑫ 상속인이 아닌 사람이 유증·사인증여로 받은 행 — 1주택 상속 특례에서 상속주택으로 보지 않는다 */
   nonHeirBequest: z.boolean().optional(),
+  /** ⑫ SR1225-35 — 토지 · 상가를 상속받아 출자한 완공 주택(상속주택 특례 불해당) · 인가일 미입력이면 「모름」 */
+  inheritedAsNonHouse: z.enum(["yes", "unknown"]).optional(),
   isLongTermRental: z.boolean(),
   isApartment: z.boolean().default(false),
   isOfficetel: z.boolean().default(false),

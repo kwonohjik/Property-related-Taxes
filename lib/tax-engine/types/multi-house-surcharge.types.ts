@@ -175,6 +175,13 @@ export interface HouseInfo {
    */
   nonHeirBequest?: boolean;
   /**
+   * SR1225-35 — 토지 · 상가를 상속받아 (재개발 · 재건축에) 출자해 완공된 주택인가 — isInherited === true 인 행에서만 의미.
+   * 영 §155② 「상속받은 주택[조합원입주권 또는 분양권을 상속받아 사업시행 완료 후 취득한 신축주택을 포함하며 …]」과
+   * §167의3①7호 「제155조제2항에 해당하는 상속받은 주택」의 문언에 들지 않아 상속주택 특례를 적용하지 않는다(`isHeirInheritedHouse`).
+   * `"yes"` = 상속개시일이 관리처분계획 인가일 앞 · `"unknown"` = 인가일 미입력(판정할 수 없다). 상속개시일이 인가일 이후면(입주권 상속) 싣지 않는다.
+   */
+  inheritedAsNonHouse?: "yes" | "unknown";
+  /**
    * 공동상속주택(여럿이 지분으로 공동소유하는 1주택) 여부 — 소득세법 시행령 §155③ (2-A2).
    * isInherited === true 인 주택에서만 의미(UI가 isInherited ON 시에만 노출).
    */

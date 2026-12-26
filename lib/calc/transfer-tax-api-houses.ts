@@ -33,6 +33,8 @@ import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { sellingOriginalMemberHouseDate } from "./selling-house-origin-scope";
 import { sellingOriginalMemberNonHouseFacts } from "./selling-house-origin-scope";
 import { sellingSelfRebuildHouseDate } from "./selling-house-origin-scope";
+import { sellingInheritedAsNonHouse } from "./selling-house-origin-scope";
+import { inheritedAsNonHouseOf } from "./selling-house-origin-scope";
 import { giftDonorHouseholdAtGiftOf } from "./gift-household-payload";
 import { buildSuccessorGiftHouseholdPayload } from "./gift-household-payload";
 import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
@@ -229,6 +231,8 @@ export function buildHousesPayload(
     giftDonorHouseholdAtGift: d2 ? undefined : (giftDonorHouseholdAtGiftOf(primary) ?? (buildSuccessorGiftHouseholdPayload(primary).giftSameHouseholdContinuous ? "same" : undefined)),
     // 수유자 — §167의3①7호의 「제155조제2항에 해당하는 상속받은 주택」이 아니다(부동산거래관리과-307 · 조심2013중2654)
     nonHeirBequest: primary.acquisitionCause === "inheritance" && !d2 && primary.nonHeirBequest ? true : undefined,
+    // ④⑬ SR1225-35 — 토지 · 상가를 상속받아 출자한 완공 주택(§155② · 7호의 상속받은 주택이 아니다). 1주택 본문에도 싣는다.
+    inheritedAsNonHouse: sellingInheritedAsNonHouse(primary, originHouseRows, sellingInheritedDate(primary)),
     // ④⑬ MHS2612-COINH — 양도 주택 자신이 공동상속주택 소수지분(영 §167의3②2호)이면 중과 비적용. 3지선다 → 엔진 사실(⑤·⑧과 같은 leaf)
     ...sellingCoInheritedPayload(primary, se),
     /**
@@ -534,6 +538,12 @@ export function buildOtherHousesPayload(
           : undefined,
       // 수유자(상속인 아닌 유증·사인증여) — isInherited=true 일 때만 전달(1주택 상속 특례만 읽는다)
       nonHeirBequest: h.isInherited && h.nonHeirBequest ? true : undefined,
+      // ④⑬ SR1225-35 — 「상가·토지 등 출자」 행의 상속개시일 < 인가일(`rightAcquisitionDate`) → 상속주택 특례 불해당. 경위 질문이 닫힌 행은 싣지 않는다.
+      //   1주택 본문에도 싣는다(비과세 결론이 함께 바뀐다 — `omitSurchargeOnlyRowFacts`로 막지 않는다).
+      inheritedAsNonHouse:
+        h.isInherited && h.acquisitionOrigin === "original_member_non_house" && (options?.originQuestionOpen?.(h) ?? true)
+          ? inheritedAsNonHouseOf(h.inheritedDate || undefined, h.rightAcquisitionDate || undefined)
+          : undefined,
       // 상속 5년 배제 — isInherited=true 일 때만 기산일 전달
       inheritedDate: h.isInherited ? h.inheritedDate || undefined : undefined,
       // §155③ 공동상속 (2-A2) — isInherited=true 일 때만 전달

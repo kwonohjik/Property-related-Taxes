@@ -87,6 +87,7 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     isInherited: h.isInherited,
     // ⑭ 수유자 행 — 1주택 상속 특례만 읽는다(`isHeirInheritedHouse`)
     nonHeirBequest: h.nonHeirBequest,
+    inheritedAsNonHouse: h.isInherited ? h.inheritedAsNonHouse : undefined, // ⑭ SR1225-35
     isLongTermRental: h.isLongTermRental,
     isApartment: h.isApartment,
     isOfficetel: h.isOfficetel,
