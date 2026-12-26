@@ -362,8 +362,15 @@ export function setLongTermDeductionItems(
           ? `당초 주택분 ${amt(ol.gain + ob.gain)} × ${rate(ol)} = ${amt(ded(ol) + ded(ob))}`
           : `당초 주택분 토지 ${amt(ol.gain)} × ${rate(ol)} = ${amt(ded(ol))} + 건물 ${amt(ob.gain)} × ${rate(ob)} = ${amt(ded(ob))}`;
       // 통칙 95-0…1로 표1이 이긴 토지는 표1이다(위 파트별 행과 같은 판정)
-      const origBracket = (t: typeof ol) =>
-        hT2 && !(t === ol && h.appurtenantLthd?.table1Applied) ? `표2 [보유 ${hHoldYears}년 ${pct(t.holdingRate)} + 거주 ${hResYears}년 ${pct(t.residenceRate)}]` : `표1 [보유 ${hHoldYears}년 ${pct(t.rate)}]`;
+      // SR1225-136(D2-V18) — 연수는 파트마다(토지를 먼저 취득해 표2가 이긴 토지는 주택 부수토지로서의 보유연수 — 아래 파트별 행과 같다)
+      const origApp = h.appurtenantLthd;
+      const origBracket = (t: typeof ol) => {
+        const landT2 = t === ol && origApp && !origApp.table1Applied;
+        const hold = `${landT2 ? "주택 부수토지로서 보유" : "보유"} ${(landT2 ? origApp.houseHoldingYears : t.holdingYears) ?? hHoldYears}년`;
+        return hT2 && !(t === ol && origApp?.table1Applied)
+          ? `표2 [${hold} ${pct(t.holdingRate)} + 거주 ${t.residenceYears ?? hResYears}년 ${pct(t.residenceRate)}]`
+          : `표1 [${hold} ${pct(t.rate)}]`;
+      };
       // SR1225-136(결정 15) — 특례는 당초 주택분에만(산식은 파트 echo에서 바꾼 부분을 뺀 값으로 적는다)
       const origSpecial = chg.special
         ? `당초 주택분 토지 ${mixedPartLthdExpr(chg.originalEcho.land)} + 건물 ${mixedPartLthdExpr(chg.originalEcho.building)} (${chg.special} 특례)`

@@ -239,7 +239,10 @@ export interface MixedUsageChangeLthdTerm {
 export function mixedUsageChangeLthdSplit(h: MixedUseHousingPart):
   | {
       changed: { land: MixedUsageChangeLthdTerm; building: MixedUsageChangeLthdTerm };
-      original: Record<"land" | "building", MixedUsageChangeLthdTerm & { holdingRate: number; residenceRate: number; holding: number; residence: number }>;
+      original: Record<
+        "land" | "building",
+        MixedUsageChangeLthdTerm & { holdingRate: number; residenceRate: number; holding: number; residence: number; holdingYears?: number; residenceYears?: number }
+      >;
       originalEcho: Record<"land" | "building", MixedPartLthdEcho>;
       special?: string;
     }
@@ -263,6 +266,8 @@ export function mixedUsageChangeLthdSplit(h: MixedUseHousingPart):
     residenceRate: e.residenceDeductionRate,
     holding: e.holdingDeductionAmount - deduction,
     residence: e.residenceDeductionAmount,
+    holdingYears: e.holdingYears, // D2-V18 — 상세명세서가 파트마다 연수를 적는다
+    residenceYears: e.residenceYears,
   });
   const echoOf = (e: MixedPartLthdEcho, gain: number, deduction: number): MixedPartLthdEcho => ({
     ...e, taxableGain: e.taxableGain - gain, longTermDeduction: e.longTermDeduction - deduction, holdingDeductionAmount: e.holdingDeductionAmount - deduction,

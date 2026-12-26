@@ -274,3 +274,36 @@ describe("SR1225-136 결정 15 — 장특 특례는 당초 주택분에만 · �
     }
   });
 });
+
+/**
+ * D2-V18 — 상세명세서 당초 주택분 토지 · 건물 산식의 보유 · 거주 연수를 파트마다 적는다(파트 echo `holdingYears` · `residenceYears`).
+ * 종전: 토지 · 건물 모두 주택분 대표 연수(`h.holdingYears`)를 찍어, 토지를 먼저 · 나중에 취득한 겸용에서 산식의 연수와 공제율이 맞지 않았다.
+ */
+describe("SR1225-136 D2-V18 — 상세명세서 당초 주택분 보유연수는 파트별", () => {
+  const statementOf = (over: Partial<MixedUseAssetInput>) => {
+    const b = calc(2_000_000_000, D("2026-06-10"), { ...asset, residencePeriodYears: 5, ...over } as MixedUseAssetInput, makeMockRates());
+    const fd = createDefaultTransferFormData();
+    const a0 = { ...fd.assets[0], acquisitionDate: "2014-03-15" };
+    const items = buildStatementItems(mixedUseToFilingResult(b), { ...fd, transferDate: "2026-06-10", assets: [a0] }, a0, undefined, undefined);
+    return { part: items.get("ltHousingPart")!.formula };
+  };
+  it.each([
+    // 종전: 토지 「표2 [보유 12년 16% + 거주 5년 16%]」(토지 보유 4년 · 거주 4년의 공제율인데 건물 연수를 찍었다)
+    [
+      "토지를 나중에 취득(2022-01-01)",
+      { landAcquisitionDate: D("2022-01-01") },
+      "당초 주택분 토지 8,665,600 × 표2 [보유 4년 16% + 거주 4년 16%] = 2,772,992 + 건물 2,166,400 × 표2 [보유 12년 40% + 거주 5년 20%] = 1,299,840 + " +
+        "바꾼 부분 토지 216,640,000 × 표1 8% = 17,331,200 + 건물 54,160,000 × 표1 24% = 12,998,400 → 34,402,432",
+    ],
+    // 토지를 먼저 취득해 표2가 이겼다(기본통칙 95-0…1) — 토지 보유연수는 주택 부수토지로서(건물 12년)
+    [
+      "토지를 먼저 취득(2008-01-01)",
+      { landAcquisitionDate: D("2008-01-01") },
+      "당초 주택분 토지 8,665,600 × 표2 [주택 부수토지로서 보유 12년 40% + 거주 5년 20%] = 5,199,360 + 건물 2,166,400 × 표2 [보유 12년 40% + 거주 5년 20%] = 1,299,840 + " +
+        "바꾼 부분 토지 216,640,000 × 표1 30% = 64,992,000 + 건물 54,160,000 × 표1 24% = 12,998,400 → 84,489,600",
+    ],
+  ] as [string, Partial<MixedUseAssetInput>, string][])("%s", (_n, over, want) => {
+    const { part } = statementOf(over);
+    expect(part).toBe(want);
+  });
+});
