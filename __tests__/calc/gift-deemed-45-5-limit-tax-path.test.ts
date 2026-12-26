@@ -253,3 +253,49 @@ describe("한도를 적용하지 않는 경우 — 조용히 버리지 않고 �
     expect(warned(r)).toBe(false);
   });
 });
+
+describe("한도가 걸린 세대생략 증여의 신고서 — 할증도 한도 후 금액이라 합계가 결정세액과 맞는다", () => {
+  const prefill = () => buildGiftWizardPrefill(FORM, calcSpecificCorpGiftMulti(ROSTER)).giftItems![0] as EstateItem;
+  const grandparent = (limitAmount: number, extra: EstateItem[] = []) =>
+    calcGiftTax({
+      ...wizard([{ ...prefill(), deemedGiftTaxCap: { ...prefill().deemedGiftTaxCap!, limitAmount } }, ...extra]),
+      donor: "grandparent",
+      isGenerationSkip: true,
+    } as GiftTaxInput);
+  const rowsOf = (r: ReturnType<typeof calcGiftTax>) => {
+    const b10 = (n: string) => r.besshi10Rows!.find((x) => x.number === n)!;
+    const form = (n: string) => r.filingFormRows!.find((x) => x.number === n)!;
+    return { b10, form };
+  };
+
+  // 한도 전: 산출세액 399,600,000 + 할증 119,880,000 = 519,480,000
+  it.each([
+    [189_000_000, 189_000_000, 0], // 종전 ㊲ 119,880,000 · ㊳ 308,880,000
+    [450_000_000, 399_600_000, 50_400_000], // 종전 ㊲ 119,880,000 · ㊳ 519,480,000
+  ])("[L-16] 한도 %i — ㊱ %i + ㊲ %i = ㊳ · ㊳ − ㊶ = ㊿", (limit, tax, surcharge) => {
+    const r = grandparent(limit);
+    const { b10, form } = rowsOf(r);
+    expect([b10("㊱").amount, b10("㊲").amount, b10("㊳").amount]).toEqual([tax, surcharge, limit]);
+    expect([b10("㊱").amount, b10("㊲").amount]).toEqual([r.computedTax, r.generationSkipSurcharge]);
+    expect(b10("㊳").amount - b10("㊶").amount).toBe(b10("㊿").amount);
+    expect(b10("㊳").note).toBe("상증법 §45의5② 한도 초과액을 뺀 금액");
+    expect([form("⑦").amount, form("⑫").amount, form("⑬").amount]).toEqual([tax, surcharge, limit]);
+    expect(form("⑬").amount - form("⑯").amount - form("⑰").amount).toBe(form("⑱").amount);
+  });
+
+  it("[L-17] 한도가 걸리지 않으면 종전 그대로다", () => {
+    const { b10, form } = rowsOf(grandparent(900_000_000));
+    expect([b10("㊱").amount, b10("㊲").amount, b10("㊳").amount]).toEqual([399_600_000, 119_880_000, 519_480_000]);
+    expect(b10("㊳").note).toBeUndefined();
+    expect([form("⑧").formula, form("⑫").amount, form("⑬").amount]).toEqual(["⑦ × 100% × 30%", 119_880_000, 519_480_000]);
+  });
+
+  it("[L-18] 합산배제증여재산이 함께 있어도 ㊲에는 일반분 할증만 싣는다", () => {
+    const excluded = { id: "ex", category: "cash", name: "합산배제 이익", marketValue: 500_000_000, isAggregationExcludedGift: true, aggregationExcludedClass: "deemed_profit" } as EstateItem;
+    const r = grandparent(189_000_000, [excluded]);
+    const { b10 } = rowsOf(r);
+    expect(r.aggregationExcludedDetail!.generationSkipSurcharge).toBeGreaterThan(0);
+    expect(b10("㊲").amount).toBe(119_880_000); // 재산이 둘이라 한도는 걸리지 않는다(L-11)
+    expect(b10("㊳").amount - b10("㊶").amount).toBe(b10("㊿").amount);
+  });
+});
