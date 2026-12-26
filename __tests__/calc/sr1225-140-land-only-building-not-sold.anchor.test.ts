@@ -94,6 +94,33 @@ describe("SR1225-140 건물을 함께 양도하지 않는 토지만 양도", () 
     expect(yes.x.r.isExempt).toBe(true);
   }, 30_000);
 
+  it("「아니오」는 양도시 건물 기준시가를 개별주택가격 비례 안분(비-별개 취득 · 토지 환산)의 분모일 때만 요구한다 — 실가 · 별개 취득 환산은 빈칸이어도 같은 세액", async () => {
+    const BLANK = { buildingStandardPriceAtTransfer: "" };
+    const EST = {
+      landAcqMode: "estimated", landAcquisitionPrice: "", fixedAcquisitionPrice: "", useEstimatedAcquisition: true,
+      standardPriceAtAcq: "400000000", standardPricePerSqmAtAcq: "1000000", buildingStandardPriceAtAcq: "100000000",
+    };
+    // 실가 취득 — 건물 기준시가는 세액에 쓰이지 않는다(1채 427,510,000).
+    expect((await taxFor(LO({ ...NO, ...BLANK }), 1)).tax).toBe(427_510_000);
+    // 토지 · 건물 취득일이 다른 별개 취득의 토지 환산 — 분모는 양도시 토지 기준시가뿐이다.
+    const sep = { ...EST, landAcquisitionDate: "2010-03-15" };
+    expect((await taxFor(LO({ ...NO, ...sep, ...BLANK }), 1)).tax).toBe(374_169_333);
+    expect((await taxFor(LO({ ...NO, ...sep }), 1)).tax).toBe(374_169_333);
+    // 비-별개 취득의 토지 환산 — 양도시 개별주택가격을 가목:나목으로 나눈 몫이 분모라 건물분이 쓰인다(⑧ · ⑫ 모두 요구 · 문구는 환산 분모).
+    expect((await taxFor(LO({ ...NO, ...EST }), 1)).tax).toBe(339_687_543);
+    const f = mk({ assets: [LO({ ...NO, ...EST, ...BLANK })], n: 1 });
+    expect(issues(f).filter((s) => s.includes(":buildingStandardPriceAtTransfer:"))).toEqual([
+      "0:buildingStandardPriceAtTransfer:자산: 환산취득가액의 분모인 양도시 기준시가 중 건물분이 필요합니다 — 「건물 기준시가 계산」으로 산정해 입력하세요 (소득세법 §99①1호 나목).",
+    ]);
+    const x = await run(f);
+    expect(x.status).toBe(400);
+    expect(x.err).toContain("환산취득가액에는 양도시 기준시가 건물분이 필요합니다");
+    // 「예」는 종전대로 일괄양도 안분에 쓰여 필수다.
+    const yes = mk({ assets: [LO({ ...YES, ...BLANK })], n: 1 });
+    expect(issues(yes).some((s) => s.includes(":buildingStandardPriceAtTransfer:일괄양도 안분") || s.includes("일괄양도 안분·환산취득가"))).toBe(true);
+    expect((await run(yes)).status).toBe(400);
+  }, 60_000);
+
   it("「아니오」 고지 — 시행규칙 §72② · 서면-2016-부동산-5151 · 같은 세대 다른 사람 소유면 확인 필요 · 요청 본문에 답이 실린다", async () => {
     const { x } = await taxFor(LO(NO), 0);
     expect(x.body.landOnlyBuildingSoldTogether).toBe(false);

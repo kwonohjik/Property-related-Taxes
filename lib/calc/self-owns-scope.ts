@@ -83,7 +83,8 @@ export function landOnlyBuildingNotSoldForm(asset: Pick<AssetForm, "assetKind" |
 /**
  * SR1225-140 — 「아니오」면 양도가액 구분(§100③ — 구분양도 · 토지·건물 양도가액 · 양도시 감정평가가액 · §166⑧ 예외) 칸이 화면에 없다.
  * ④·⑧이 같은 사본을 읽어 숨은 칸의 잔재를 싣지도 요구하지도 않는다(값은 지우지 않는다 — 「예」로 되돌리면 복원).
- * 양도시 토지·건물 기준시가 칸은 그대로다 — 환산 파트의 분모로 쓰일 수 있다(계획서 D §4.2와 다름 · deviations).
+ * 양도시 토지·건물 기준시가 칸은 그대로다 — 환산 파트의 분모로 쓰일 수 있다(계획서 D §4.2와 다름 · deviations). 건물분 필수는 개별주택가격 비례 안분의
+ * 분모일 때만이다(⑧ `validateSaleStdAndAppraisal` · ⑫ `refineSplitAcquisitionInputs`).
  */
 export function withUnsoldBuildingSaleSplitCleared<T extends AssetForm>(asset: T): T {
   if (!landOnlyBuildingNotSoldForm(asset)) return asset;
