@@ -59,6 +59,7 @@ import { applyRental97Lthd } from "./transfer-tax-lthd-rental97";
 import { applyRental97ToSplit } from "./transfer-tax-lthd-rental97-split";
 import { splitLthdEchoWithRental97 } from "./transfer-tax-lthd-rental97-split";
 import { lthdAfterSameRateParts, lthdOfSamePieceParts } from "./lthd-same-piece";
+import { appurtenantCardResidenceMonths, mixedPartCardLandResidence } from "./lthd-card-residence";
 
 export interface LongTermHoldingResult {
   deduction: number;
@@ -254,7 +255,7 @@ export function calcLongTermHoldingDeduction(
     //   카드가 주택보다 먼저 취득됐으면 거주 ≤ 주택 보유 < 카드 보유라 상한은 걸리지 않는다(값 불변).
     const cardHoldingMonths = landHolding.years * 12 + landHolding.months;
     //   구간 입력이면 ④가 주 자산 거주 구간과 카드 보유기간의 겹침 개월을 싣는다(`landHoldingResidenceMonths` — 역방향 G1은 API가 첫 자산 토지에도 싣는다) — 그 값을 쓰고 상한 고지는 내지 않는다.
-    const cardResidenceMonths = input.landHoldingResidenceMonths ?? Math.min(input.residencePeriodMonths, cardHoldingMonths);
+    const cardResidenceMonths = appurtenantCardResidenceMonths(input, cardHoldingMonths);
     const cardResidenceYears = Math.floor((cardResidenceMonths + carriedMonths) / 12);
     const companionAt = (resYears: number) =>
       resolveAppurtenantLandLthdRate({
@@ -609,10 +610,7 @@ export function calcLongTermHoldingDeduction(
       : undefined;
   // 겸용 파트 카드의 주택 부수토지를 주택보다 **나중에** 취득했으면 거주분의 거주는 토지 보유기간 중 거주다 — 겸용 엔진(`buildHousingPart`)과 같은 leaf.
   //   카드 취득일 = 토지 취득일, `appurtenantHouseAcquisitionDate` = 건물 취득일. 구간 입력이면 겸용 엔진이 받은 연수를 개월로 실어 온다(`landHoldingResidenceMonths`).
-  const cardLandRes =
-    appurtenantHouseDate && input.propertyType === "housing"
-      ? resolveLandHoldingResidence({ ...input, acquisitionDate: appurtenantHouseDate, landAcquisitionDate: input.acquisitionDate }, "both")
-      : undefined;
+  const cardLandRes = mixedPartCardLandResidence(input);
   const ownYearsRate = cardLandRes?.applies
     ? calcLongTermRate(holding.years, Math.floor(cardLandRes.months / 12), useTable2, false, input.transferDate)
     : rateForYears(holding.years);

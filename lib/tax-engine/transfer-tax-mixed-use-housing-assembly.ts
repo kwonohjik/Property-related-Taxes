@@ -6,6 +6,7 @@
 import { appurtenantLandLthdNoticeText } from "./appurtenant-land-lthd-rate";
 import { mixedUseGiftTable2Notices } from "./one-house/gift-table2-notice";
 import { resolveMixedLandHoldingResidence } from "./transfer-land-holding-residence";
+import type { LaterLandExclusionCause } from "./later-land-residence";
 import { landHoldingResidenceCapNotice } from "./transfer-land-holding-residence-notice";
 import type { Rental97Result } from "./transfer-reductions/types";
 import type { UnsoldHybridResult } from "./transfer-reductions/unsold-hybrid";
@@ -29,7 +30,7 @@ export function assembleMixedHousingPart(args: {
   isOneHouseExempt: boolean;
   isUnregistered: boolean;
   surchargeLthdExcluded: boolean;
-  laterLandExemptExcluded: boolean;
+  laterLandExclusionCause: LaterLandExclusionCause | null;
   extensionLand: BuildArgs[15];
   /** L-10 — §154③ 본문이면 고가 판정은 건물 전체(§156②). 단서면 undefined → 주택분으로 판정. */
   highValueJudgmentBase: number | undefined;
@@ -37,7 +38,8 @@ export function assembleMixedHousingPart(args: {
   isRentalResidence: boolean;
   warnings: string[];
 }): { housingPart: MixedUseHousingPart; rental97Detail?: Rental97Result; unsold982Detail?: UnsoldHybridResult; lthdSpecialNotices: string[] } {
-  const { asset, transferDate, housingGainSplit, isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExemptExcluded, warnings } = args;
+  const { asset, transferDate, housingGainSplit, isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExclusionCause, warnings } = args;
+  const laterLandExemptExcluded = laterLandExclusionCause !== null;
 
   // ─── 🔴 2026-08-10 — 용도변경일 기반 LTHD **시간 비례 분할을 폐지**했다 ───
   //
@@ -95,7 +97,7 @@ export function assembleMixedHousingPart(args: {
     isRentalResidence: args.isRentalResidence,
   });
   const unsold982 = applyMixedUnsold982({ asset, transferDate, transferPrice: args.transferPrice, housingPart: rental97.housingPart, isUnregistered });
-  const housingPart = unsold982.housingPart;
+  const housingPart = laterLandExclusionCause ? { ...unsold982.housingPart, laterLandExclusionCause } : unsold982.housingPart;
   const lthdSpecialNotices = [...(rental97.notice ? [rental97.notice] : []), ...unsold982.notices];
   warnings.push(...lthdSpecialNotices);
 
@@ -105,7 +107,7 @@ export function assembleMixedHousingPart(args: {
   // 고가주택(일부 비과세) + 배율 초과 — 어떤 산식으로 안분했는지 결과에 남긴다(단일 주택 `highValueExcessFormulaNotice`와 같은 문구).
   //   G-3(나중 취득 토지)이 겹치면 회신 방식을 쓰지 않았다고 밝힌다. 12억 이하·비과세 아님은 이 산식이 닿지 않아 고지가 없다.
   if (housingPart.nonBusinessTransferredGain !== 0 && isOneHouseExempt && !housingPart.isExempt) {
-    warnings.push(highValueExcessRulingNoticeText(transferDate, laterLandExemptExcluded));
+    warnings.push(highValueExcessRulingNoticeText(transferDate, laterLandExclusionCause ?? false));
   }
   // 기본통칙 95-0…1 — 토지분 공제율이 토지 자신의 보유연수 값과 달라졌을 때만 고지한다(일반 분리취득 경로와 같은 문구·조건). 비과세면 장특이 없다.
   const landAppurtenant = housingPart.appurtenantLthd;

@@ -116,6 +116,13 @@ const JUDGE_INPUT_KEYS = [
   "popDecline71_2Unconfirmed",
   // 2026-11 리뷰 I-07 — 판정 메뉴 거주 구간(기한 말일 현재 거주)
   "residenceIntervals",
+  // 부수토지 카드(F-13)의 거주요건 사실 — 엔진이 채운다(ㄱ · later-land-residence)
+  "actualAcquisitionDates",
+  "landWasRegulatedAtAcquisition",
+  "landHoldingResidenceMonths",
+  "landRequirementResidenceMonths",
+  "landSameHousehold",
+  "transferType",
 ] as const;
 
 const _frozenKeyGuards: [
@@ -153,6 +160,12 @@ const MAXIMAL: Partial<TransferTaxInput> = {
   parentalCareMerge: { mergeDate: D("2019-09-10"), parentAge: "over_60" as const },
   isFirstTransferredInMerge: true,
   residencePeriodMonths: 37,
+  actualAcquisitionDates: { building: D("2017-02-03"), land: D("2017-02-03") },
+  landWasRegulatedAtAcquisition: true,
+  landHoldingResidenceMonths: 25,
+  landRequirementResidenceMonths: 13,
+  landSameHousehold: { cause: "gift", basisDate: new Date("2016-03-01"), residenceMonths: 25 },
+  transferType: "regular",
   residenceIntervals: [{ start: new Date("2019-01-01"), end: new Date("2022-01-31") }],
   residenceTransitionAcquisitionDate: D("2017-01-03"),
   isRegulatedArea: true,

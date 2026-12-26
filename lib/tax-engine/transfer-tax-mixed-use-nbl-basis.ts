@@ -41,16 +41,30 @@ export function resolveMixedNblBasis(asset: MixedUseAssetInput, wholeBuildingDee
   return { nblUnitWhole, oh17Dong, excessResult, nblExcess, ratioMismatch };
 }
 
+/** 나중에 취득한 부수토지를 과세한 결과의 원인 — 없으면 `null`. */
+type LaterLandCause = "holding" | "residence" | null;
+const laterLandRequirement = (cause: "holding" | "residence"): string => (cause === "residence" ? "거주요건" : "보유요건");
+
+/** OH-17 배율 고지의 끝 문장 — 나중에 취득한 토지분을 과세했으면 「상가 부분까지 비과세」라 하지 않는다(건물분만 비과세). */
+export const mixedDeemedScopeNotice = (cause: LaterLandCause): string =>
+  cause === null
+    ? "상가 부분까지 1세대1주택 비과세입니다(§156②). 배율 초과 부수토지만 비사업용 토지로 과세합니다."
+    : `상가 건물분까지 1세대1주택 비과세입니다(§156②). 주택보다 나중에 취득해 ${laterLandRequirement(cause)}을 채우지 못한 토지분과 배율 초과 부수토지(비사업용 토지)는 과세합니다.`;
+
 /** OH-17·1동 고지 — 근거와 한계(비과세 한도 vs 비사업용 범위, override 불일치). */
 export function mixedOh17DongNotices(
   asset: MixedUseAssetInput,
   basis: MixedNblBasis,
   /** 상가 부수토지 기준면적(「지방세법 시행령」 §101①2호)을 판정했는가 — 했으면 상가 토지분 초과 몫의 처리는 그 판정 고지(`mixedCommercialSiteNotice`)가 밝힌다. */
   siteJudged = false,
+  laterLandCause: LaterLandCause = null,
 ): string[] {
   const out = [
     `주택 연면적(${asset.residentialFloorArea}㎡)이 주택 외 연면적(${asset.nonResidentialFloorArea}㎡)보다 커 건물 전부를 주택으로 보고(소득세법 시행령 §154③ 본문), 전체 실지거래가액이 고가주택 기준 이하라 ` +
-      "상가 부분까지 1세대1주택 비과세입니다(§156②). 다만 비과세는 건물 정착면적 × 배율 이내의 토지에만 미치므로(소득세법 §89①3호) 그 한도를 넘는 토지는 과세합니다. " +
+      (laterLandCause === null
+        ? "상가 부분까지 1세대1주택 비과세입니다(§156②). "
+        : `상가 건물분까지 1세대1주택 비과세입니다(§156②). 주택보다 나중에 취득해 ${laterLandRequirement(laterLandCause)}을 채우지 못한 토지분은 과세합니다. `) +
+      "다만 비과세는 건물 정착면적 × 배율 이내의 토지에만 미치므로(소득세법 §89①3호) 그 한도를 넘는 토지는 과세합니다. " +
       "1동의 건물이면 비사업용 토지의 주택 부속토지는 주거용 부분만이라(「지방세법」 §106②1호) 한도 초과 중 주택 토지분만 비사업용 토지(+10%p)로 보고, " +
       (siteJudged
         ? "상가 토지분 초과 몫은 상가 부수토지 기준면적(건축물 바닥면적 × 배율, 「지방세법 시행령」 §101①2호)으로 따로 판정했습니다."

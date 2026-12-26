@@ -36,6 +36,7 @@ import {
 } from "./FilingFormTableHelpers";
 import { gbCarryoverAcqDateOverride, purchasedPartAcqDateOverride } from "./FilingFormTableDateHelpers";
 import { spouseResidenceNote, spouseResidenceOf } from "./spouse-residence-display";
+import { fillMixedLandCardResidenceCells } from "./FilingFormTableSplitResidence";
 import { fmtRatePct } from "./FilingFormTableRowDefs";
 import { FILING_CODE_ROW_LABEL } from "./FilingFormTableRowDefs";
 import { resolveBreakdownLthdFilingCode } from "./filing-form-codes";
@@ -225,6 +226,9 @@ export function buildAggregateRows(
     setStr("moveOut", col, lastMoveOut ? fmtDate(lastMoveOut) : "-");
     setStr("moveIn", col, firstMoveIn ? fmtDate(firstMoveIn) : "-");
     setStr("residencePeriod", col, fmtPeriod(residenceMs));
+    fillMixedLandCardResidenceCells(col, a, p, residenceMs, colTransferDate, setStr, (row, c, note) => {
+      if (row === "residencePeriod") residenceNotes[c] = note;
+    });
 
     /**
      * 가격 — 실가 모드는 자본적지출이 필요경비 칸에 머문다(§97① 2호). 예외(swap·이월과세 A)만 취득가액 칸에 얹는다.
