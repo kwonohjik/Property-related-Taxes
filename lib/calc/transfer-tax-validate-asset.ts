@@ -59,6 +59,8 @@ import { validateSeparateLandDateRequired } from "./separate-land-date-required"
 import type { TransferFormData, AssetForm } from "@/lib/stores/calc-wizard-store";
 import { isFullFractionalBundle } from "./transfer-tax-api-helpers";
 import { reverseAppurtenantHouseAssetId } from "./reverse-appurtenant-house";
+import { landFirstHouseAppurtenantBundle } from "./reverse-appurtenant-house";
+import { landFirstHouseAppurtenantMessage } from "./reverse-appurtenant-house";
 import {
   ownershipRatioError,
   formatOwnershipPercent,
@@ -305,6 +307,10 @@ export function validateAssetEntry(
         "landNature",
         `${label}: 주택부수토지를 첫 자산으로 넣고 주택을 함께 양도하는 자산으로 넣으면 1세대1주택 판정에 필요한 세대·거주기간·조정대상지역 입력이 열리지 않아 계산할 수 없습니다. 주택을 첫 자산으로, 이 토지를 함께 양도하는 자산(주택부수토지)으로 입력하세요 — 배율 이내·초과 구분과 1세대1주택 합산 판정을 합니다(소득세법 §89①3호).`,
       );
+    }
+    // SR1225-05 추가 결정 7 — 주택 + 부수토지를 함께 양도하는데 토지가 첫 자산(일반 토지 · 부수토지 + 주택 2건 등)이면 막는다.
+    if (index === 0 && landFirstHouseAppurtenantBundle(form.assets, form.assetSplitMode)) {
+      return fieldError("landNature", landFirstHouseAppurtenantMessage(label));
     }
     /**
      * US-34 — 조특법 §98 시리즈 감면주택의 부수토지를 별도 토지 카드로 나누면 토지분이 특례에서 빠진다(토지 카드에는 감면을 걸 수 없다 —

@@ -23,6 +23,8 @@ import { appurtenantCardsZoneMessage } from "@/lib/calc/appurtenant-card-zone-pe
 import { appurtenantCardsZoneShortfall } from "@/lib/calc/appurtenant-card-zone-pending";
 import { appurtenantCardsFootprintMissing } from "@/lib/calc/appurtenant-card-zone-pending";
 import { appurtenantCardsFootprintMessage } from "@/lib/calc/appurtenant-card-zone-pending";
+import { landFirstHouseAppurtenantMessage } from "@/lib/calc/reverse-appurtenant-house";
+import { landFirstHouseAppurtenantWire } from "./reverse-appurtenant-wire";
 
 type CompanionAsset = z.infer<typeof companionAssetSchema>;
 
@@ -468,4 +470,15 @@ export function refineAppurtenantCardsFootprint(
     appurtenantCardCount: companions.filter((c) => c.assetKind === "land" && c.landNature === "appurtenant_to_housing").length,
   });
   if (missing) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["buildingFootprintArea"], message: appurtenantCardsFootprintMessage("") });
+}
+
+/** SR1225-05 추가 결정 7 ⑫ — 주택 + 부수토지 묶음에서 토지가 첫 자산이면 거부한다(⑧ `landFirstHouseAppurtenantBundle`과 같은 구성 · G1 역방향 제외). */
+export function refineLandFirstHouseAppurtenant(
+  data: { propertyType?: string; landNature?: string; buildingFootprintArea?: number },
+  companions: ReadonlyArray<{ assetKind?: string; landNature?: string; acquisitionDate?: unknown; buildingFootprintArea?: number }>,
+  ctx: z.RefinementCtx,
+): void {
+  if (landFirstHouseAppurtenantWire(data, companions)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["landNature"], message: landFirstHouseAppurtenantMessage("") });
+  }
 }

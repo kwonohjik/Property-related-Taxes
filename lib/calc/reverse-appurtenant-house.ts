@@ -39,3 +39,29 @@ export function reverseAppurtenantHouseAssetId(
   const [house] = houseLike;
   return house.assetKind === "housing" && !house.isMixedUseHouse ? house.assetId : undefined;
 }
+
+/**
+ * SR1225-05 추가 결정 7 — 주택(재개발 완공 아파트 포함)과 주택부수토지를 함께 양도하는데 **토지가 첫 자산**인 묶음인가(폼 기준).
+ * 입력 순서만 다른 같은 사실이 토지 먼저(부수토지 카드가 짝 주택 단위·중과 판정에서 빠짐)와 주택 먼저로 갈린다 — ⑧이 막고 주택을 첫 자산으로 넣게 한다.
+ * ⑫는 같은 구성을 와이어 기준(`landFirstHouseAppurtenantWire`)으로 막는다. G1 역방향(첫 자산 부수토지 + 일반 주택 1건)도 여기 든다 — ⑧은 위 함수가 먼저 받는다.
+ */
+export function landFirstHouseAppurtenantBundle(
+  assets: readonly ReverseAppurtenantAsset[],
+  declaredMode?: TransferFormData["assetSplitMode"],
+): boolean {
+  if (declaredMode === "fractional" || isFractionalSplitEntryBundle(assets)) return false;
+  const [primary, ...companions] = assets;
+  if (!primary || primary.assetKind !== "land") return false;
+  const hasHouse = companions.some((a) => a.assetKind === "housing" || a.assetKind === "redevelopment_apt");
+  const hasAppurtenant = primary.landNature === "appurtenant" || companions.some((a) => a.assetKind === "land" && a.landNature === "appurtenant");
+  return hasHouse && hasAppurtenant;
+}
+
+/** ⑧·⑫ 공용 문구(SR1225-05 결정 7) — `label`은 ⑧이 「자산 N」, ⑫는 빈 문자열. */
+export function landFirstHouseAppurtenantMessage(label: string): string {
+  const head = label ? `${label}: ` : "";
+  return (
+    `${head}주택과 그 부수토지를 함께 양도하면 주택을 첫 자산으로 입력하세요 — 토지를 첫 자산으로 넣으면 부수토지를 짝 주택과 함께 ` +
+    "1세대1주택·다주택 중과로 판정하지 못해 같은 사실이 입력 순서에 따라 다르게 계산됩니다. 주택을 첫 자산으로, 토지는 함께 양도하는 자산으로 입력하세요 (소득세법 §89①3호·§104⑦)."
+  );
+}
