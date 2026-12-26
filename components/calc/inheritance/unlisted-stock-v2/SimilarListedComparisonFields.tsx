@@ -106,7 +106,6 @@ export function SimilarListedComparisonFields({ value, onChange }: SimilarListed
   return (
     <>
     <ToggleCard
-      lawLinks="상증법"
       tone="emerald"
       checked={isOn}
       onCheckedChange={handleToggle}

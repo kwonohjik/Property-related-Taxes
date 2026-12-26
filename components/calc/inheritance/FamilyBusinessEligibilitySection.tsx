@@ -525,7 +525,7 @@ export function FamilyBusinessEligibilitySection({
               두 요건 모두 충족 시 신고기한 후 2년 내 대표이사 취임(라목) 요건 면제
             </p>
             <ToggleCard
-              lawLinks="상증법"
+              lawLinks="상증령"
               tone="emerald"
               size="sm"
               title="본사 기회발전특구 소재·이전 (§15㉕1호)"
@@ -534,7 +534,7 @@ export function FamilyBusinessEligibilitySection({
               onCheckedChange={(v) => update({ isInOpportunityDevelopmentZone: v ? true : undefined })}
             />
             <ToggleCard
-              lawLinks="상증법"
+              lawLinks="상증령"
               tone="emerald"
               size="sm"
               title="특구 상시근무인원 50% 이상 (§15㉕2호)"
@@ -546,7 +546,7 @@ export function FamilyBusinessEligibilitySection({
 
           {/* 조세포탈 (rose tone) */}
           <ToggleCard
-            lawLinks="상증법"
+            lawRefs={[{ label: "§18의2⑧", legalBasis: "상속세및증여세법 §18의2⑧" }, { label: "§15⑲", legalBasis: "상속세및증여세법 시행령 §15⑲" }, { label: "§3①", legalBasis: "조세범처벌법 §3①" }, { label: "§39①", legalBasis: "외부감사법 §39①" }]}
             tone="rose"
             size="sm"
             title="조세포탈·회계부정 형 확정 (§18의2⑧1호) — 공제 배제"

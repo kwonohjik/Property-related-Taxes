@@ -344,7 +344,7 @@ export function NetAssetCalculationTable({
 
       {/* PR-M: 보험법인 준비금 (§17의2 4호 단서 나·다 — 부채에서 차감하지 않는 준비금) */}
       <ToggleCard
-        lawLinks="상증법"
+        lawLinks="상증칙"
         tone="violet"
         title="보험사업·보험회사 여부"
         description="책임준비금·비상위험준비금·해약환급금준비금은 부채에서 빼지 않습니다 (§17의2 4호 단서 나·다). 재무상태표 부채(⑨)에 들어 있지 않은 금액만 넣습니다"
