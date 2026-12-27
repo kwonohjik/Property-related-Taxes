@@ -45,6 +45,19 @@ export const SURCHARGE_ERA_RATE_SPLIT_NOTICE =
   "이 계산은 과세표준을 합산하지 않고 가산율별로 따로 계산해 더했습니다. " +
   `${TRANSFER.COMPARATIVE_TAXATION} 2호 단서는 동일한 호의 세율이 적용되면 합산하도록 정하지만, 가산율이 과세기간 도중에 바뀐 경우를 다룬 해석례를 확인하지 못했습니다 — 확인 필요.`;
 
+const RATE_SPLIT_SENTENCE = "이 계산은 과세표준을 합산하지 않고 가산율별로 따로 계산해 더했습니다.";
+/**
+ * SR1225-85 — 합산에서 §104⑤1호(전체 누진)가 채택되면 가산율별 계산 고지의 문장을 바꾼다. 고지를 없애지는 않는다 —
+ * 합산 방식이 달라지면 채택 호가 바뀔 수 있다. `SURCHARGE_RELIEF_RATE_SPLIT_NOTICE` · `SURCHARGE_ERA_RATE_SPLIT_NOTICE` 둘 다 같은 문장을 쓴다.
+ */
+export function rateSplitNoticeAfterComparison(notice: string, comparedTaxApplied: "groups" | "general" | "none"): string {
+  if (comparedTaxApplied !== "general") return notice;
+  return notice.replace(
+    RATE_SPLIT_SENTENCE,
+    `가산율별로 따로 계산해 더한 세액(${TRANSFER.COMPARATIVE_TAXATION} 2호)과 비교했으나 과세표준을 모두 합산한 누진세액(같은 항 1호)이 더 커서 그 금액을 적용했습니다.`,
+  );
+}
+
 /** 신고 시기 답이 감면율을 정하는 토지(조특법 §97의10 부칙 §59②)의 답 — 종전 규정을 골랐거나 요건을 갖추지 못했으면 신고 시기가 세액을 바꾸지 않아 없다. */
 function landFiledAnswerOf(i: ReliefFacts): SurchargeReliefAnswer | undefined {
   if (!isPublicRentalLandRetroPeriod(i.transferDate)) return undefined;

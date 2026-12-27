@@ -77,6 +77,9 @@ import { basicDeductionFormula } from "./long-residence-basic-deduction";
 import { aggregateLawChangeNotices, reductionBasicWithCap, withLongResidenceExcess } from "./transfer-tax-aggregate-long-residence";
 import { filedAnswersDifferNotice, SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
 import { SURCHARGE_ERA_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
+import { rateSplitNoticeAfterComparison } from "./transfer-surcharge-relief";
+import { RELIEF_RATE_APPLIED_SENTENCE } from "./data/amendment-2027-notice";
+import { RELIEF_RATE_COMPARED_GENERAL_SENTENCE } from "./data/amendment-2027-notice";
 
 /**
  * 기본공제 배분 전략 → 화면 라벨.
@@ -332,6 +335,12 @@ export function computeAggregateOnce(
       comparedTaxApplied: comparedBeforeReduction,
       perClause: { clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, allocatedBasic: general.allocatedBasic, longResidenceExcess: longResidenceBasic },
     });
+  // SR1225-85 — §104⑤1호가 채택되면 가산율별 계산 고지의 문장을 바꾼다(감면 뒤 재선택까지 끝난 값으로).
+  if (comparedTaxApplied === "general") {
+    warnings.forEach((w, i) => {
+      if (w === SURCHARGE_RELIEF_RATE_SPLIT_NOTICE || w === SURCHARGE_ERA_RATE_SPLIT_NOTICE) warnings[i] = rateSplitNoticeAfterComparison(w, comparedTaxApplied);
+    });
+  }
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
   const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
   const localBasisTax = choose104_5AfterReduction({
@@ -590,7 +599,12 @@ export function computeAggregateOnce(
     assetLocalDelta,
   });
 
-  const noticesOut = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0, reductionBreakdown, { ...m8Base, calculatedTax, perClause, incomeAfterOffset, partIncomeAfterOffset });
+  const noticesRaw = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0, reductionBreakdown, { ...m8Base, calculatedTax, perClause, incomeAfterOffset, partIncomeAfterOffset });
+  // SR1225-85 — 자산별 완화 고지도 §104⑤1호가 채택되면 「비교했지만」 문장으로 바꾼다.
+  const noticesOut =
+    comparedTaxApplied === "general"
+      ? noticesRaw?.map((n) => (n.id === "surcharge_relief_applied" ? { ...n, text: n.text.replace(RELIEF_RATE_APPLIED_SENTENCE, RELIEF_RATE_COMPARED_GENERAL_SENTENCE) } : n))
+      : noticesRaw;
   return {
     properties,
     // 축 B × 부담부증여 — 물건 전체 §159 1건 (표시 전용, M-0.5)

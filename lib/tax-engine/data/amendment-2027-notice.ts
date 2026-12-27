@@ -184,6 +184,10 @@ function longResidenceAppliedNotice(v: LongResidenceOutcome, amount: number, has
   };
 }
 
+/** 완화 가산율로 계산했다는 문장 — 합산에서 §104⑤1호가 채택되면 `RELIEF_RATE_COMPARED_GENERAL_SENTENCE`로 바꾼다(SR1225-85). */
+export const RELIEF_RATE_APPLIED_SENTENCE = "이 가산율로 계산했습니다. ";
+export const RELIEF_RATE_COMPARED_GENERAL_SENTENCE = "이 가산율로 계산한 세액과 비교했지만 합산 누진세액이 더 커서 그 금액을 적용했습니다. ";
+
 export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice[] {
   const t = f.transferDate.getTime();
   const out: Amendment2027Notice[] = [];
@@ -216,7 +220,7 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
             `${rule}${isRetro ? "두 요건에 모두 해당한다고 답해" : "완화 대상 주택이라고 답해"} ` +
             (f.isShortTermRateApplied
               ? "이 가산율로 비교했지만, 보유기간 2년 미만 단기세율로 계산한 세액이 더 커서 단기세율을 적용했습니다. "
-              : "이 가산율로 계산했습니다. ") +
+              : RELIEF_RATE_APPLIED_SENTENCE) +
             "대상 주택을 정하는 시행령은 아직 공포되지 않았으므로 신고 전에 확인하세요." +
             (isRetro ? " 2026년에 예정신고를 했더라도 2027년에 확정신고를 하면 적용하는 것으로 보았으며, 이에 관한 해석례는 아직 없습니다. 기한후신고·수정신고·경정청구만 하는 경우에는 적용하지 않습니다." : "") +
             (f.isShortTermRateApplied ? "" : RELIEF_APPLIED_TAIL),
