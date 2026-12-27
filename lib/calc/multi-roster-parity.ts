@@ -99,6 +99,9 @@ function countsAsHeld(p: View, q: View): boolean {
 function orderAnswered(p: View, q: View): boolean {
   return (p.item.form.houses ?? []).some((r) => rowMatches(r, q) && r.soldSameDay === true && r.sameDayTransferOrder !== undefined);
 }
+/** 같은 날 양도 순서가 이 건의 결론을 가를 수 있는가 — 조정대상지역은 ④와 같은 실효값(Step4를 건너뛴 주소 문자열 입력 포함). 저장 토글만 보면 차단이 빠진다. */
+const mayDecide = (v: View) =>
+  sameDayOrderMayDecide({ isOneHousehold: v.item.form.isOneHousehold, isRegulatedArea: calcEffectiveIsRegulatedAtTransfer(v.item.form) });
 /** 같은 날 묶음 안의 어느 두 건이든 서로 순서를 답했는가 — 그렇다면 「고르세요」 고지(same_day_symmetric) 대신 ②-2가 알린다(SR1225-80). */
 function groupOrderAnswered(group: readonly View[]): boolean {
   return group.some((v) => group.some((w) => w !== v && orderAnswered(v, w) && orderAnswered(w, v)));
@@ -233,7 +236,7 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
     if (ones.length >= 2) {
       // 같은 날 양도하는 주택이 둘 이상인데 각 건이 모두 「세대 주택 1채」로 계산된다 — 어느 순서로도 둘 다 1주택일 수는 없다.
       // 조정대상지역은 ④와 같은 실효값(Step4를 건너뛴 주소 문자열 입력 포함) — 저장 토글만 보면 차단이 빠진다.
-      if (ones.some((v) => sameDayOrderMayDecide({ isOneHousehold: v.item.form.isOneHousehold, isRegulatedArea: calcEffectiveIsRegulatedAtTransfer(v.item.form) }))) {
+      if (ones.some(mayDecide)) {
         const names = ones.map(label).join("·");
         for (const v of ones) {
           issues.push({
@@ -268,6 +271,7 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
   // ── ②-2 SR1225-80 같은 날 양도 두 건씩 대조 — 순서는 하나라 두 주택 중 정확히 한쪽만 상대를 보유 주택으로 센다 ──
   //   서로 센다(서로 「나중」) · 서로 세지 않는다(서로 「먼저」)는 어떤 순서로도 나오지 않는다. 위 ②는 전 건 주택 수가 같거나 1채가 둘 이상일 때만 다룬다.
   //   막는 조건은 바꾸지 않는다(비차단 고지). 위 ②가 이미 같은 건을 다뤘으면 거른다. 지분 분할(같은 주택)은 뺀다.
+//   ②와 같은 범위만 본다 — 두 건 다 순서가 결론에 닿지 않으면(1세대 아님 + 비조정) 거른다. 레거시 선언 주택 수가 정본인 건은 명부 행으로 순서를 읽을 수 없어 거른다.
   for (const [date, group] of byDate) {
     if (group.length < 2) continue;
     const covered = new Set(issues.filter((i) => i.kind === "same_day_all_single" || i.kind === "same_day_symmetric").map((i) => i.propertyId));
@@ -275,6 +279,8 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
       for (let j = i + 1; j < group.length; j++) {
         const v = group[i], w = group[j];
         if (sameHouseStatus(v, w) === "same") continue;
+        if (v.item.form.legacyHouseCountPrecedence || w.item.form.legacyHouseCountPrecedence) continue;
+        if (!mayDecide(v) && !mayDecide(w)) continue;
         const vCounts = countsAsHeld(v, w), wCounts = countsAsHeld(w, v);
         if (vCounts !== wCounts) continue;
         if (covered.has(v.item.propertyId) && covered.has(w.item.propertyId)) continue;

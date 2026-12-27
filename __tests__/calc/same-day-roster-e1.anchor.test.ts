@@ -120,6 +120,22 @@ describe("SR1225-80 같은 날 양도 순서의 부분 모순", () => {
     expect(issues.map((i) => [i.kind, i.propertyId, i.blocking])).toEqual([["same_day_order_mismatch", "p1", false], ["same_day_order_mismatch", "p2", false]]);
     expect(issues[0].message).toContain("두 건의 답이 서로 맞지 않습니다");
   });
+  it("E1-80f 순서가 결론에 닿지 않는 세대(1세대 아님 · 비조정 포항) — 두 채를 서로 비워도 고지 없음(② 차단과 같은 범위)", () => {
+    const POHANG = "4711010100";
+    const off = { isOneHousehold: false, isRegulatedArea: false };
+    const P = (id: string, acq: string, h: HouseEntry[] = [], o: Partial<TransferFormData> = off) => mk(id, acq, D, h, o, { regionCode: POHANG });
+    expect(kinds([P("A", "2014-01-01"), P("B", "2015-01-01")])).toEqual([]);
+    // 계속 보유 D + 서로 「먼저」[2,2]도 같다.
+    const rD = row("D", "2010-01-01");
+    expect(kinds([P("A", "2014-01-01", [rB(Fi), rD]), P("B", "2015-01-01", [rA(Fi), rD])])).toEqual([]);
+    // 짝 — 한 건이라도 1세대면 고지한다.
+    const oneHh = { isOneHousehold: true, isRegulatedArea: false };
+    expect(pairNotices([P("A", "2014-01-01", [rB(Fi), rD]), P("B", "2015-01-01", [rA(Fi), rD], oneHh)])).toEqual([["p1", false], ["p2", false]]);
+  });
+  it("E1-80g 레거시 선언 주택 수(명부 없음, 바른 순서의 수 3·2) — 명부 행으로 순서를 읽을 수 없으므로 고지 없음", () => {
+    const legacy = (n: string) => ({ legacyHouseCountPrecedence: true, householdHousingCount: n, householdNoOtherHousesConfirmed: false });
+    expect(kinds([mk("A", "2014-01-01", D, [], legacy("3")), mk("B", "2015-01-01", D, [], legacy("2"))])).toEqual([]);
+  });
   it("막는 조건은 그대로 — 전 건 1채(서로 비움)는 종전 차단만, 순서를 안 고른 서로 등재는 종전 고지만", () => {
     expect(kinds([A([]), B3([])]).map((k) => k[0])).toEqual(["same_day_all_single", "same_day_all_single"]);
     expect(kinds([A([rB({})]), B3([rA({})])]).map((k) => k[0])).toEqual(["same_day_symmetric", "same_day_symmetric"]);
