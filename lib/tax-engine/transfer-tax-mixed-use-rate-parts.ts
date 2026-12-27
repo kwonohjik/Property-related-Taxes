@@ -146,7 +146,7 @@ export function mixedRateYears(asset: MixedUseAssetInput, transferDate: Date) {
 }
 
 /** §104⑦ 가산율(국세 · 지방) — 중과가 세율에 걸리지 않으면 둘 다 `undefined` */
-export function mixedSurchargeAddons(surchargeApplication: SurchargeApplication, transferDate: Date) {
+export function mixedSurchargeAddons(surchargeApplication: SurchargeApplication, transferDate: Date, assumeLocalCrisisSurcharge = false) {
   // 「소득세법」 제104조 제7항 가산율 — **주택분 전용**.
   //
   // ⚠️ 세율의 술어는 `surchargeApplicable`이다(장특 배제와 **다르다**). 2008 위기취득
@@ -154,8 +154,11 @@ export function mixedSurchargeAddons(surchargeApplication: SurchargeApplication,
   // ⚠️ `resolveSurchargeAddonRate`는 2018-04-01 이전 양도에 **null**을 돌려준다(중과 신설 전).
   //    ⇒ 두 축을 각각 노출하는 leaf(`isSurchargeApplied` ↔ `isRateSurchargeApplied`)를 그대로 쓴다.
   //      위 §95② 배제와 **같은 판정 객체**에서 나오므로 「장특은 배제인데 세율은 그대로」가 생길 수 없다.
+  // SR1225-58 — 지방소득세 병기 계산(Q-35)만 위기 취득 세율 배제를 무시한다(지방세법 §103의3⑩ · `transfer-tax-local-crisis-notice.ts`).
+  //   파트 합산이 국세 가산율이 있는 파트에서만 지방 가산율을 보므로 국세 가산율도 함께 싣는다 — 그 계산에서는 지방소득세만 읽는다.
+  const localCrisis = assumeLocalCrisisSurcharge && surchargeApplication.rateSurchargeStatutoryExcluded === true && !surchargeApplication.isSuspended;
   const surchargeAddon =
-    surchargeApplication.isRateSurchargeApplied &&
+    (surchargeApplication.isRateSurchargeApplied || localCrisis) &&
     surchargeApplication.effectiveSurchargeType !== "none"
       ? resolveSurchargeAddonRate(transferDate, surchargeApplication.effectiveSurchargeType, surchargeApplication.reliefHouse) ??
         undefined

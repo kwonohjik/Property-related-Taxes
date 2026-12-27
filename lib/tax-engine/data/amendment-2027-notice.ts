@@ -188,6 +188,12 @@ function longResidenceAppliedNotice(v: LongResidenceOutcome, amount: number, has
 export const RELIEF_RATE_APPLIED_SENTENCE = "이 가산율로 계산했습니다. ";
 export const RELIEF_RATE_COMPARED_GENERAL_SENTENCE = "이 가산율로 계산한 세액과 비교했지만 합산 누진세액이 더 커서 그 금액을 적용했습니다. ";
 
+/**
+ * SR1225-122(사용자 결정 Q-48) — 2026년 소급분(부칙 §14②)은 「종전의 제104조제7항에도 불구하고 … 세율을 적용한다」고만 해 단기 비교 규정이 없다.
+ * 계산은 부칙이 배제하지 않은 §104①2호 · 3호와 비교(큰 세액)를 유지하고 이 문장을 붙인다. 판정 메뉴 단기 줄도 같은 문장을 쓴다.
+ */
+export const RETRO_SHORT_TERM_UNSETTLED = "부칙 제14조②에는 단기세율과 비교하는 규정이 없어 확인이 필요합니다.";
+
 export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice[] {
   const t = f.transferDate.getTime();
   const out: Amendment2027Notice[] = [];
@@ -208,6 +214,8 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
     if (within(t, SURCHARGE_RETRO_START, Y2029)) {
       const isRetro = t < Y2027;
       const rates = t < Y2028 ? "2주택 5%p·3주택 이상 10%p" : "2주택 10%p·3주택 이상 15%p";
+      // SR1225-123 — 2026년 소급분은 부칙 §14②가 적용 근거다(화면은 이 값을 글자로만 보인다).
+      const reliefBasis = isRetro ? `${LAW.SURCHARGE_RELIEF} · ${LAW.SURCHARGE_RELIEF_RETRO}` : LAW.SURCHARGE_RELIEF;
       const rule = isRetro
         ? `2026.5.10.~12.31.에 양도한 주택도 대통령령으로 정하는 주택이고 2027.1.1. 이후 예정신고 또는 확정신고를 하면 다주택 중과 가산율이 ${rates}입니다(${LAW.SURCHARGE_RELIEF_RETRO}). `
         : `보유기간 등을 고려하여 대통령령으로 정하는 주택은 ${t < Y2028 ? "2027년" : "2028년"} 양도분의 다주택 중과 가산율이 ${rates}입니다. `;
@@ -219,12 +227,14 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
           text:
             `${rule}${isRetro ? "두 요건에 모두 해당한다고 답해" : "완화 대상 주택이라고 답해"} ` +
             (f.isShortTermRateApplied
-              ? "이 가산율로 비교했지만, 보유기간 2년 미만 단기세율로 계산한 세액이 더 커서 단기세율을 적용했습니다. "
+              ? isRetro
+                ? `이 가산율로 비교했지만, 보유기간 2년 미만 단기세율(${TRANSFER.TAX_RATE_SHORT_1Y_TO_2Y} · ${TRANSFER.TAX_RATE_SHORT_UNDER_1Y})로 계산한 세액이 더 커서 단기세율을 적용했습니다. ${RETRO_SHORT_TERM_UNSETTLED} `
+                : "이 가산율로 비교했지만, 보유기간 2년 미만 단기세율로 계산한 세액이 더 커서 단기세율을 적용했습니다. "
               : RELIEF_RATE_APPLIED_SENTENCE) +
             "대상 주택을 정하는 시행령은 아직 공포되지 않았으므로 신고 전에 확인하세요." +
             (isRetro ? " 2026년에 예정신고를 했더라도 2027년에 확정신고를 하면 적용하는 것으로 보았으며, 이에 관한 해석례는 아직 없습니다. 기한후신고·수정신고·경정청구만 하는 경우에는 적용하지 않습니다." : "") +
             (f.isShortTermRateApplied ? "" : RELIEF_APPLIED_TAIL),
-          legalBasis: LAW.SURCHARGE_RELIEF,
+          legalBasis: reliefBasis, // SR1225-123
         });
       } else if (f.surchargeRelief !== "no") {
         out.push({
@@ -232,7 +242,7 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
           tag: CHECK_TAG,
           label: "다주택 중과 가산율 한시 완화",
           text: `${rule}대상 주택을 정하는 시행령이 아직 공포되지 않았고 ${isRetro ? "두 요건을 모두 확인하지 못해" : "완화 대상인지 알 수 없어"}, 원칙 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다.`,
-          legalBasis: LAW.SURCHARGE_RELIEF,
+          legalBasis: reliefBasis, // SR1225-123
         });
       }
     }

@@ -171,6 +171,8 @@ const localPenaltyFromNationalInput = (r: ReferenceResult): boolean =>
   [r.localIncomePenalty, r.filingUnitLocalIncomePenalty, ...(r.properties ?? []).map((p) => p.localIncomePenalty)].some(
     (d) => typeof d === "object" && d.total > 0 && d.assumptions.includes(LOCAL_PENALTY_NATIONAL_INPUT_NOTICE),
   );
+/** SR1225-121 — 병기 계산이 같은 신고의 §97의10 토지 감면 행 신고 시기도 「예」로 본 경우(`withLandFiledFrom2027`) 그 가정을 밝힌다. */
+const LAND_FILED_ASSUMED_TEXT = ` 같은 신고의 ${LAW.PUBLIC_RENTAL_LAND} 토지도 2027.1.1. 이후 신고한 것으로 보았습니다.`;
 const LOCAL_PENALTY_TEXT =
   " 이 금액의 지방소득세 가산세는 입력한 당초 신고세액·기납부세액·미납세액의 지방소득세분을 그 금액의 10%로 보고 계산했습니다 — 확인 필요.";
 
@@ -188,7 +190,12 @@ export function withSurchargeReliefReference<
     /** 겸용 결과 */
     total?: { determinedTax: number; localTax: number; totalPayable: number };
   },
->(r: T, reference: ReferenceResult): T {
+>(
+  r: T,
+  reference: ReferenceResult,
+  /** 병기 계산의 가정 전 입력(자산 · 비교 카드) — 신고 시기를 답하지 않은 §97의10 토지가 있으면 그 가정을 문장에 적는다(SR1225-121) */
+  assumedFrom: readonly ReliefFacts[] = [],
+): T {
   const { determinedTax, localIncomeTax, totalTax } = reference;
   // 셋 다 같을 때만이다 — 소득세가 전액 감면돼 결정세액이 0으로 같아도 지방소득세 · 가산세는 달라질 수 있다.
   const unchanged =
@@ -205,7 +212,7 @@ export function withSurchargeReliefReference<
     surchargeReliefReference: { determinedTax, localIncomeTax, totalTax },
     lawChangeNotices: r.lawChangeNotices?.map((n) =>
       n.id === "surcharge_relief"
-        ? { ...n, text: `${n.text.split(REFERENCE_LEAD)[0]}${REFERENCE_LEAD} 결정세액 ${won(determinedTax)}, 지방소득세 ${won(localIncomeTax)}, 총 납부세액 ${won(totalTax)}입니다.${landRuleNotChosen(reference) ? LAND_PRIOR_RULE_TEXT : ""}${localPenaltyFromNationalInput(reference) ? LOCAL_PENALTY_TEXT : ""}` }
+        ? { ...n, text: `${n.text.split(REFERENCE_LEAD)[0]}${REFERENCE_LEAD} 결정세액 ${won(determinedTax)}, 지방소득세 ${won(localIncomeTax)}, 총 납부세액 ${won(totalTax)}입니다.${assumedFrom.some((i) => landFiledAnswerOf(i) === "unknown") ? LAND_FILED_ASSUMED_TEXT : ""}${landRuleNotChosen(reference) ? LAND_PRIOR_RULE_TEXT : ""}${localPenaltyFromNationalInput(reference) ? LOCAL_PENALTY_TEXT : ""}` }
         : n,
     ),
   };

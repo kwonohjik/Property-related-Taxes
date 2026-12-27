@@ -416,12 +416,11 @@ export function calcTax(
   // ⚠️ **세율 축(`isRateSurchargeApplied`)도 leaf에서 받는다** — 종전에는 이 아래에서
   //   `multiHouseSurchargeResult.surchargeApplicable`을 **직접** 읽어 leaf를 우회했고,
   //   그래서 자산 게이트(§104⑦ 「주택」)가 세율에 닿지 못했다(실측: 입주권 정밀 경로 0.68).
-  const {
-    isSuspended: suspended,
-    isRateSurchargeApplied: surchargeApplicable,
-    effectiveSurchargeType,
-    reliefHouse,
-  } = resolveSurchargeApplication(input, multiHouseSurchargeResult, surchargeSpecialRules);
+  const application = resolveSurchargeApplication(input, multiHouseSurchargeResult, surchargeSpecialRules);
+  const { isSuspended: suspended, effectiveSurchargeType, reliefHouse } = application;
+  // SR1225-58 — 지방 기준 병기 계산(`transfer-tax-local-crisis-notice.ts`)만 다주택 중과의 위기 취득 세율 배제를 무시한다(지방세법 §103의3⑩ — Q-35).
+  const surchargeApplicable =
+    application.isRateSurchargeApplied || (isLocal && input.assumeLocalCrisisSurcharge === true && application.rateSurchargeStatutoryExcluded === true && !suspended);
   // §104⑧ 완화 가산율 — 소득세에만 있다(지방세법 §103의3은 그대로).
   const reliefRate =
     !isLocal && reliefHouse === "yes" && effectiveSurchargeType !== "none"
