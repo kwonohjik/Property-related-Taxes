@@ -8,6 +8,7 @@
  */
 
 import { refineBundleParcels } from "./transfer-tax-schema-parcel-refines";
+import { priorReductionYearIssues } from "@/lib/calc/prior-reduction-year";
 import { maxAnnualBasicDeductionUsed } from "@/lib/tax-engine/long-residence-basic-deduction";
 import { refineMixedSaleSplitSingleOnly } from "./transfer-tax-schema-mixed-use";
 import { refineMixedUsageChangeDate } from "./transfer-tax-schema-mixed-use";
@@ -161,12 +162,17 @@ export const PRIOR_REDUCTION_USAGE_TYPES = [
 
 const priorReductionUsageSchema = z.array(
   z.object({
-    year: z.number().int().min(1990).max(new Date().getFullYear()),
+    year: z.number().int().min(1990), // 상한은 양도 연도에서 정한다 — 아래 `refinePriorReductionYears`
     // Phase 1 (2026-05-06): 23개 조문 ID + legacy 5개 (long_term_rental/new_housing/unsold_housing은 마이그레이션 후 deprecated 예정)
     type: z.enum(PRIOR_REDUCTION_USAGE_TYPES),
     amount: z.number().int().nonnegative(),
   }),
 ).default([]);
+
+const refinePriorReductionYears = (rows: readonly { year: number }[], transferYear: number, ctx: z.RefinementCtx) => {
+  for (const { index, message } of priorReductionYearIssues(rows, transferYear))
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["priorReductionUsage", index, "year"], message });
+};
 
 export const propertySchema = z
   .object({
@@ -180,6 +186,7 @@ export const propertySchema = z
   })
   .superRefine((data, ctx) => {
     addPropertyRefines(data, ctx);
+    refinePriorReductionYears(data.priorReductionUsage, Number(data.transferDate.slice(0, 4)), ctx);
     refinePropertyRequiredInputs(data, ctx);
     refineRedevSettlementWindow(data, ctx); // SR1225-33 — 청산금 동시신고의 두 양도일 사이 중과 결론(주 자산·컴패니언)
     // 특수관계인 등 고가양도·저가양수 가격 조정(법 §96③·영 §163⑩) — 범위·필수 입력. ⑧·route 치환과 같은 `evaluateRelatedPartyPrice`(단건 전용 — 다건은 거부 규칙)
@@ -652,6 +659,7 @@ export const multiInputSchema = z
         message: "수정신고와 무신고/과소신고 가산세는 동시에 적용할 수 없습니다",
       });
     }
+    refinePriorReductionYears(data.priorReductionUsage, data.taxYear, ctx);
     // annualBasicDeductionUsed 한도 검증
     const usedCap = maxAnnualBasicDeductionUsed(data.taxYear);
     if (data.annualBasicDeductionUsed > usedCap) {

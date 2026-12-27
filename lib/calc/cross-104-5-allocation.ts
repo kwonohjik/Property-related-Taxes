@@ -12,6 +12,7 @@
  * 놓고 정렬하려면 과세표준 산정 단계를 손봐야 하는데 그건 조정 레이어로 불가능하다.
  *
  * ⇒ **실현 가능한 근사**: 한쪽에 **전액 몰아준** 두 경우를 각각 계산해 **세액이 작은 쪽**을 쓴다.
+ *   몰아주는 것은 250만원에서 **두 계산 밖에서 이미 쓴 금액을 뺀 나머지**다(`resolveOutsideBasicDeduction`).
  *   250만원은 작아 한 자산에 다 들어가는 것이 보통이라 이 둘로 대부분 커버된다.
  *   각 엔진 **안에서는** 여전히 `MAX_BENEFIT`이 돌아 그쪽 최적 자산에 배정된다.
  *
@@ -22,7 +23,13 @@
 import { recalcRealEstate, recalcOtherAsset } from "./cross-104-5-recalc";
 import { extractRealEstateSide, extractOtherAssetSide } from "./cross-104-5-adapter";
 import { callCross1045API, type CrossCalcResponse } from "./cross-104-5-api";
-import { BASIC_DEDUCTION_LIMIT } from "./cross-104-5-history";
+import {
+  BASIC_DEDUCTION_LIMIT,
+  generalBasicDeductionOf,
+  resolveOutsideBasicDeduction,
+  savedBasicDeductionUsed,
+  type OutsideBasicDeduction,
+} from "./cross-104-5-history";
 import type { CalculationRecord } from "@/lib/storage/types";
 import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
@@ -46,6 +53,8 @@ export interface AllocationOutcome {
   candidates: AllocationCandidate[];
   /** 실패한 후보의 사유 — 하나가 실패해도 나머지로 진행한다(계획서 X-6) */
   failures: { side: AllocationSide; reason: string }[];
+  /** 두 계산 밖에서 이미 쓴 일반분 — 후보는 나머지만 배분한다 */
+  outsideBasicDeduction: OutsideBasicDeduction;
   /**
    * 🔴 **크로스 §102② 통산 내역** — 다른 엔진의 차손을 실제로 흡수했을 때만 채운다.
    * `null`이면 통산이 일어나지 않은 것이고, 그때 세액은 종전과 같다.
@@ -56,11 +65,11 @@ export interface AllocationOutcome {
 }
 
 /** 후보별 두 엔진에 주입할 「이미 쓴 기본공제」 */
-function usedFor(side: AllocationSide): { realEstate: number; otherAsset: number } {
-  // 몰아주는 쪽은 기사용액 0(= 전액 사용 가능), 반대쪽은 한도만큼 쓴 것으로 본다.
+function usedFor(side: AllocationSide, outsideUsed: number): { realEstate: number; otherAsset: number } {
+  // 몰아주는 쪽은 밖에서 쓴 금액만(= 남은 전액 사용 가능), 반대쪽은 한도만큼 쓴 것으로 본다.
   return side === "real_estate"
-    ? { realEstate: 0, otherAsset: BASIC_DEDUCTION_LIMIT }
-    : { realEstate: BASIC_DEDUCTION_LIMIT, otherAsset: 0 };
+    ? { realEstate: outsideUsed, otherAsset: BASIC_DEDUCTION_LIMIT }
+    : { realEstate: BASIC_DEDUCTION_LIMIT, otherAsset: outsideUsed };
 }
 
 async function runCandidate(args: {
@@ -70,9 +79,10 @@ async function runCandidate(args: {
   taxYear: number;
   /** 🔴 크로스 §102② 통산 주입 — 없으면 종전 거동 그대로다 */
   injection?: CrossLossInjection | null;
+  outsideUsed: number;
 }): Promise<AllocationCandidate> {
-  const { side, realEstateRecord, otherAssetRecord, taxYear, injection } = args;
-  const used = usedFor(side);
+  const { side, realEstateRecord, otherAssetRecord, taxYear, injection, outsideUsed } = args;
+  const used = usedFor(side, outsideUsed);
 
   // 두 엔진은 서로 독립이라 **병렬**로 부른다(계획서 R-2 — 지연 완화).
   const [realEstate, otherAsset] = await Promise.all([
@@ -114,12 +124,29 @@ export async function pickBestAllocation(args: {
   realEstateRecord: CalculationRecord;
   otherAssetRecord: CalculationRecord;
   taxYear: number;
+  /** 화면에서 확정한 「두 계산 밖에서 이미 쓴 일반분」 — 없으면 저장값으로 가른다. */
+  outsideUsed?: number;
 }): Promise<AllocationOutcome> {
   const probe = await probeCrossLoss(args);
 
+  // 패스 1은 저장한 기사용액 그대로 계산한다 — 그때의 공제액으로 「밖에서 쓴 금액」을 가른다.
+  const resolved = resolveOutsideBasicDeduction({
+    saved: savedBasicDeductionUsed(args.realEstateRecord, args.otherAssetRecord),
+    realEstateGeneral: generalBasicDeductionOf(probe.realEstate),
+    otherAssetGeneral: generalBasicDeductionOf(probe.otherAsset),
+  });
+  if (args.outsideUsed === undefined && !resolved.consistent) {
+    throw new Error(
+      "두 계산에 저장된 기사용 기본공제가 서로 맞지 않습니다. 두 계산 밖에서 이미 쓴 기본공제를 입력하세요.",
+    );
+  }
+  const outsideBasicDeduction = { ...resolved, used: args.outsideUsed ?? resolved.used };
+
   const sides: AllocationSide[] = ["real_estate", "other_asset"];
   const settled = await Promise.allSettled(
-    sides.map((side) => runCandidate({ ...args, side, injection: probe.injection })),
+    sides.map((side) =>
+      runCandidate({ ...args, side, injection: probe.injection, outsideUsed: outsideBasicDeduction.used }),
+    ),
   );
 
   const candidates: AllocationCandidate[] = [];
@@ -150,6 +177,7 @@ export async function pickBestAllocation(args: {
     best,
     candidates,
     failures,
+    outsideBasicDeduction,
     crossLoss: probe.injection ? probe.injection.outcome : null,
     ...(probe.skipped ? { crossLossSkipped: probe.skipped } : {}),
   };
@@ -170,18 +198,23 @@ export async function pickBestAllocation(args: {
 async function probeCrossLoss(args: {
   realEstateRecord: CalculationRecord;
   otherAssetRecord: CalculationRecord;
-}): Promise<{ injection: CrossLossInjection | null; skipped?: string }> {
+}): Promise<{
+  injection: CrossLossInjection | null;
+  skipped?: string;
+  realEstate?: AggregateTransferResult;
+  otherAsset?: StockTransferResult;
+}> {
   try {
     const [realEstate, otherAsset] = await Promise.all([
       recalcRealEstate(args.realEstateRecord),
       recalcOtherAsset(args.otherAssetRecord),
     ]);
     const built = buildCrossInjection(realEstate, otherAsset);
-    if (!built.ok) return { injection: null, skipped: built.reason };
+    if (!built.ok) return { injection: null, skipped: built.reason, realEstate, otherAsset };
     // 🔑 **엔진을 넘나든 흡수가 없으면 주입하지 않는다** — 각 엔진이 이미 자기 안에서
     //   하던 통산을 다시 태울 이유가 없고, 주입 자체가 오탐 표시가 된다.
-    if (!built.injection.outcome.appliedAcrossEngines) return { injection: null };
-    return { injection: built.injection };
+    if (!built.injection.outcome.appliedAcrossEngines) return { injection: null, realEstate, otherAsset };
+    return { injection: built.injection, realEstate, otherAsset };
   } catch (e) {
     return { injection: null, skipped: e instanceof Error ? e.message : String(e) };
   }

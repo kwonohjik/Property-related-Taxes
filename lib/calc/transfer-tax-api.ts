@@ -42,6 +42,7 @@ import { toEngineReductions, toSelfCultivatedExpropriatedLand, getOwnershipRatio
 import { buildPrimaryContext } from "./transfer-tax-api-primary-context";
 import { successorRightActualAcquisition } from "./transfer-successor-right";
 import { isReceiveOnlyFiling } from "./redev-field-scope";
+import { receiveOnlyTransferDateOf } from "./redev-field-scope";
 import { successorRightStdPriceAtAcq } from "./transfer-successor-right";
 import { multiParcelIgnoresAssetSec163_9 } from "./multi-parcel-sec163-9";
 import { multiParcelSec163_9Proviso1Asset } from "./multi-parcel-sec163-9";
@@ -276,11 +277,8 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
   // 종전에는 여기에만 있어 사이드바가 계약 총액을 신고단위 양도가액으로 표시했다.
   const isReceiveOnly = isReceiveOnlyFiling(primary);
   const receiveOnlySettlementAmount = isReceiveOnly ? parseAmount(primary.redevSettlementAmount) : 0;
-  // 함께 파는 자산이 있으면 묶음 양도일은 폼 값이다 — 첫 자산의 고시일로 바꾸면 다른 자산의 보유기간까지 끝난다.
-  // 단독 APT는 자기 `settlementSaleDate` 축으로 계산된다(계획서 `bundle-receive-only-order.plan.md` V-1).
-  const receiveOnlyTransferDate = isReceiveOnly && primary.redevSettlementSaleDate && form.assets.every((a) => isReceiveOnlyFiling(a))
-    ? primary.redevSettlementSaleDate
-    : null;
+  // 단독 APT는 자기 `settlementSaleDate` 축으로 계산된다(계획서 `bundle-receive-only-order.plan.md` V-1) — ⑧ 기사용 공제 상한도 같은 날을 본다.
+  const receiveOnlyTransferDate = receiveOnlyTransferDateOf(form.assets);
 
   // ④ 비주택 → 주택 용도변경 (§95⑤·⑥ · 시행령 §154⑤ 단서).
   // 술어는 단일 소스 — UI·validation과 같은 함수를 쓴다.
