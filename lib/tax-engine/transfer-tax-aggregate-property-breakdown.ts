@@ -14,7 +14,7 @@ import { applyRate } from "./tax-utils";
 import { pickValuationDetails, pickReductionDetails } from "./transfer-tax-aggregate-pickers";
 import type { computeGroupsAndComparison } from "./transfer-tax-aggregate-pickers";
 import { surchargeHouseholdHasCountedRight, surchargeReliefEcho } from "./transfer-tax-rate-clause";
-import type { AggregateAssetRecord } from "./transfer-tax-aggregate-reduction-per-clause";
+import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
 import type {
   AggregateTransferInput,
   PerPropertyBreakdown,
@@ -25,7 +25,7 @@ type GroupsAndComparison = ReturnType<typeof computeGroupsAndComparison>;
 
 export interface PropertyBreakdownArgs {
   input: AggregateTransferInput;
-  assetRecords: AggregateAssetRecord[];
+  assetRecords: AssetRecord[];
   reductionBreakdown: ReductionBreakdownEntry[];
   reductionAllocations: Map<number, number>;
   taxableAfterReduction: number[];
