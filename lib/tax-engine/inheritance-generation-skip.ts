@@ -228,6 +228,20 @@ export function computeGenerationSkipSurcharge(
       const excessDeducted = surchargesOf(surcharged.map((c) => Math.max(0, c.parts.numerator - c.parts.burdenExcess)));
       const differs = (other: typeof surcharges) => surcharges.some((x, i) => Math.abs(x.surcharge - other[i].surcharge) > 1);
       const recognized = new Map((estate.exemptionDetail?.itemResults ?? []).map((r) => [r.ruleId, r.exemptAmount]));
+      // N-36: 2016년 상속분은 20억원 판정에 사전증여를 넣는지 문언상 갈린다 — 계산은 그대로 두고 알린다
+      if (input.deathDate?.startsWith("2016-")) {
+        for (const c of surcharged) {
+          const { numerator, priorGiftPart } = c.parts;
+          if (!c.isMinor || numerator <= MINOR_SURCHARGE_THRESHOLD || numerator - priorGiftPart > MINOR_SURCHARGE_THRESHOLD)
+            continue;
+          notices.push(
+            generationSkip2016ThresholdNotice(
+              c.heir.name?.trim() || "세대생략 상속인·수유자",
+              safeMultiplyThenDivide(computedTax * 3, numerator, ratioDenominator * 10),
+            ),
+          );
+        }
+      }
       notices.push(
         ...generationSkipNotices(
           surcharged.map(({ heir, parts }) => ({ name: heir.name?.trim() || "세대생략 상속인·수유자", ...parts })),
@@ -342,6 +356,14 @@ export function computeGenerationSkipSurcharge(
     nonHeirNonLegateeGifts,
     notices,
   };
+}
+
+/**
+ * N-36 고지 — 2016.1.1. 시행본 §27의 괄호(가산 증여 포함)에는 「이하 이 조에서 같다」가 없다.
+ * 그 문구는 법률 제14388호가 넣었고 2017.1.1. 이후 상속개시분부터다. 직접 답한 해석례는 찾지 못했다.
+ */
+function generationSkip2016ThresholdNotice(name: string, surchargeAt30: number): string {
+  return `세대생략 할증(${INH.GENERATION_SKIP}): ${name}은(는) 사전증여를 더해야 받은 재산이 20억원을 넘어 40%로 계산했습니다. 2016년 상속분의 20억원 판정에 사전증여를 넣는지는 당시 법 문언으로 분명하지 않고 직접 답한 해석례를 찾지 못했습니다(확인 필요). 상속받은 재산만으로 판정하면 30%이고 할증세액은 ${won(surchargeAt30)}입니다.`;
 }
 
 /** §27 고지 — 결과 「주의 사항」. 계산에 따라 할증이 달라질 수 있는 것만 알린다(비율 상한 자체는 산식 카드가 적는다). */

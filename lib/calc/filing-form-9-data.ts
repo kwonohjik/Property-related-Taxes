@@ -389,7 +389,7 @@ export function buildFilingForm9Data(
       dateCell: "",
       // 기한은 서식 칸이 아니다 — 신고서 양식 밖 「신고서 항목 주석」(`note`)으로(2026-12-18 · 신고서 양식은 항목명·금액만).
       // 연부연납을 신청한 신고서는 분납할 수 없으므로(§70② 단서) 분납기한을 적지 않는다.
-      // 기한 후 신고일이 분납기한 뒤면 지난 기한 대신 분납할 수 없는 이유를 적는다
+      // 기한 후 신고면 분납기한 대신 분납하지 않는 이유를 적는다
       ...(dueDates.installmentDueDate && b42 === 0
         ? { note: splitPaymentNote ?? `분납기한 ${displayDueDate(dueDates.installmentDueDate)}` }
         : {}),

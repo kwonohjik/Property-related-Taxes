@@ -135,7 +135,7 @@ interface Props {
   /** 분납 입력 (Step3, §70②) — 결정세액 미영향 투영 */
   splitPaymentEnabled?: boolean;
   splitPaymentAmount?: string;
-  /** 기한 후 신고일 — 기한 후 신고가 아니면 undefined. 분납기한 뒤면 분납 카드가 이유를 적는다 */
+  /** 기한 후 신고일 — 기한 후 신고가 아니면 undefined. 있으면 분납 카드가 분납하지 않는 이유를 적는다 */
   lateFilingDate?: string;
   /** 연부연납 입력 (Step3, §71·§72) — 결정세액 미영향 투영, 결과 화면 일정표만 */
   installment?: {

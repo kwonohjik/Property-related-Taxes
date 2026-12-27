@@ -40,6 +40,7 @@ import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import type { FormState } from "@/components/calc/inheritance/shared";
 import { installmentMaxYearsFor } from "@/components/calc/inheritance/shared";
+import { resolveInheritanceFilingStatus } from "@/components/calc/inheritance/shared";
 import { installmentFbIssues } from "@/lib/calc/inheritance-installment-family-business";
 import { acceptanceStockShares } from "@/lib/tax-engine/credits/payment-in-kind-acceptance";
 import { capitalChangeIssues } from "@/lib/calc/payment-in-kind-capital-change";
@@ -430,14 +431,16 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       errors.push(...installmentFbIssues(form));
     }
     // R-1 분납·연부연납 배타 (§70② 단서) — UI disabled 1차 차단 + 방어
-    if (form.splitPaymentEnabled && form.installmentEnabled) {
+    // 기한 후 신고는 분납이 없어 남은 분납 토글을 보지 않는다(⑤와 같은 판정)
+    const splitRequested = form.splitPaymentEnabled && resolveInheritanceFilingStatus(form) !== "late";
+    if (splitRequested && form.installmentEnabled) {
       errors.push(
         "연부연납(§71)과 분납(§70②)은 동시에 신청할 수 없습니다. 하나만 선택하세요.",
       );
     }
     // 분납 신설(2001.1.1.) 전 신고기한분 — 분납 카드·별지9호 ㊹·calcInstallmentSplit과 같은 술어
     if (
-      form.splitPaymentEnabled &&
+      splitRequested &&
       isSplitPaymentBeforeEnactment(getInheritanceFilingDueDates(form.deathDate, inheritanceFilingAddressOf(form)).filing)
     ) {
       errors.push(

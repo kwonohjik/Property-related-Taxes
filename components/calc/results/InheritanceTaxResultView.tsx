@@ -189,8 +189,8 @@ export function InheritanceTaxResultView({
     foreignAddressHeir: result.foreignAddressHeir,
     lateFilingDate,
   });
-  // ㊹을 비운 이유(기한 후 신고일이 분납기한 뒤) — 별지9호 「신고서 항목 주석」
-  const ff9SplitPaymentNote = lateFilingSplitBlockReason(splitDueDates?.installment, lateFilingDate);
+  // ㊹을 비운 이유(기한 후 신고) — 별지9호 「신고서 항목 주석」
+  const ff9SplitPaymentNote = lateFilingSplitBlockReason(lateFilingDate);
   // 별지9호 ㊷ 연부연납 — 연부연납 일정표 카드와 같은 조립·같은 입력(신고기한 납부분을 뺀 허가 총세액)
   const installmentSurchargeElections = {
     elect2020Amendment: installmentElect2020,
@@ -534,6 +534,7 @@ export function InheritanceTaxResultView({
           permitDate={installmentPermitDate}
           surchargeElections={installmentSurchargeElections}
           decedentType={decedentType}
+          lateFilingDate={lateFilingDate}
         />
       </PrintSection>
 
