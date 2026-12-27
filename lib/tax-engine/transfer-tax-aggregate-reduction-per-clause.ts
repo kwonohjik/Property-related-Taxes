@@ -249,18 +249,30 @@ export function reducedPartBasicOf(
   return basicOnReducibleParts(record, reducedPartKindsOf(partWise), basicByKind);
 }
 
-/** `104-1-10|0.7` → 「§104①10호 (70%)」. 호 불명(`solo-*`)은 「호 미상」. */
-function clauseLabelOf(echo: ClauseTaxEcho): string {
+/**
+ * `104-1-10|0.7` → 「§104①10호 (70%)」. 호 불명(`solo-*`)은 「호 미상」.
+ * SR1225-83 — §104⑦ 호 표지(`104-7-1` · `104-7-3`)는 가산율만 보므로 권리를 센 세대(버킷 식별자의 `right:`)는 2호 · 4호로 적는다.
+ * 알 수 없는 코드는 내부 코드 대신 「호 미상」이다. 가산율로 갈린 버킷(`relief:` 완화 · `era:` 2021.5.31. 이전)은 같은 호의 다른 버킷과
+ * 라벨이 겹치지 않게 가산율 구분을 붙인다(화면이 라벨을 React key로도 쓴다).
+ * @param bucketId 버킷 식별자(`ctx.clauseTaxes`의 키) — 호 키(`echo.key`)에는 권리 · 가산율 구분자가 없다.
+ */
+export function clauseLabelOf(echo: ClauseTaxEcho, bucketId: string): string {
   const [candidates, rate] = echo.key.split("|");
   if (candidates.startsWith("solo-")) return "호 미상";
+  const prefixes = bucketId.split(":").slice(0, -1);
+  const withRight = prefixes.includes("right");
   const label = candidates
     .split("+")
     .map((c) => {
       const m = /^104-1-(\d+)$/.exec(c);
-      return m ? `§104①${m[1]}호` : c;
+      if (m) return `§104①${m[1]}호`;
+      if (c === "104-7-1") return withRight ? "§104⑦2호" : "§104⑦1호";
+      if (c === "104-7-3") return withRight ? "§104⑦4호" : "§104⑦3호";
+      return "호 미상";
     })
     .join("·");
-  return rate ? `${label} (${+(Number(rate) * 100).toFixed(2)}%)` : label;
+  const era = prefixes.includes("relief") ? " · 완화 가산율" : prefixes.includes("era") ? " · 2021.5.31. 이전 가산율" : "";
+  return `${rate ? `${label} (${+(Number(rate) * 100).toFixed(2)}%)` : label}${era}`;
 }
 
 /**
@@ -299,7 +311,7 @@ export function perClauseRowsOf(
     for (const i of new Set(members.map((m) => m.i))) basic += excessByClause.get(key)?.get(i) ?? 0;
     const numerator = absorbBasicDeduction(buckets, basic);
     rows.push({
-      clauseLabel: clauseLabelOf(echo),
+      clauseLabel: clauseLabelOf(echo, key),
       calculatedTax: echo.tax,
       taxBase: echo.taxBase,
       eligibleIncomeBeforeRate: gross,

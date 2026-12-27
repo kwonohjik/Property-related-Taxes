@@ -100,6 +100,7 @@ import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { surchargeDeclarationMatters } from "./transfer-tax-89-2-consequences";
 import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purchase.types";
 import { withAmendment2027Notices } from "./transfer-amendment-2027";
+import { withLocalCrisisNotice } from "./transfer-tax-local-crisis-notice";
 import { withReductionChoice } from "./transfer-reduction-choice";
 import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
 import { surchargeDateNotices } from "./transfer-tax-surcharge-date-notices";
@@ -115,7 +116,9 @@ export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRates
       (reductions) => calculateTransferTaxCore(reductions ? { ...i, reductions } : i, rates, options, e),
       (x) => x.determinedTax + x.localIncomeTax + (x.ruralSurtax ?? 0),
     );
-  const computed = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
+  const noticed = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
+  // SR1225-58 — 위기 취득 주택의 지방소득세 병기(Q-35). 집계의 자산 단위 호출은 집계가 신고 전체로 한 번 싣는다.
+  const computed = withLocalCrisisNotice(noticed, rawInput, () => core({ ...rawInput, assumeLocalCrisisSurcharge: true }, {}), (x) => x.localIncomeTax, rawInput.skipBasicDeduction === true || rawInput.assumeLocalCrisisSurcharge === true);
   const r = withNotices(computed, transferPenaltyNotices(computed));
   return echo.preDeemedPurchaseDetail ? { ...r, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : r;
 }
@@ -538,6 +541,7 @@ function calculateTransferTaxCore(
     isRegulatedArea: effectiveInput.isRegulatedArea,
     householdHousingCount: effectiveInput.householdHousingCount,
     presaleRights: effectiveInput.presaleRights, // fallback 전용 — 명부 없이 보낸 권리를 주택 수에 더한다
+    undatedRightCount: effectiveInput.undatedRightCount, // SR1225-36 — 개수만 받은 권리(fallback 전용)
     transferDate: input.transferDate,
     // 리터럴이라 반사실 플래그·소유 사실·fallback 사실을 명시 전달한다 — 빠지면 장특 축만 중과로 남는다(MH-P9).
     forceNoMultiHouseSurcharge: effectiveInput.forceNoMultiHouseSurcharge,
@@ -559,9 +563,11 @@ function calculateTransferTaxCore(
   for (const n of [landOnlyOtherHouseholdRateNotice(effectiveInput), landOnlyMergeDateAppliedNotice(effectiveInput), landOnlyOtherHouseholdAppurtenantCardNotice(effectiveInput), landOnlyMergeDateAppurtenantCardNotice(effectiveInput), landOnlyOtherHouseholdAppurtenantCardRateNotice(effectiveInput), appurtenantCardSurchargeNotice(effectiveInput), appurtenantCardLaterLandNotice(effectiveInput)]) if (n) warnings.push(n);
   // 명부 없이 원시 플래그로 중과를 건 경우 — 다른 주택이 각 호에 해당하면 결론이 바뀔 수 있다(확인 필요).
   const surchargeFallbackNotice = noRosterSurchargeFallbackNotice({
-    houses: effectiveInput.houses, rosterInputUnavailable: hasNoMergeRosterInputPath(effectiveInput),
+    houses: effectiveInput.houses, rosterInputUnavailable: hasNoMergeRosterInputPath(effectiveInput), rosterOnPrimaryAsset: effectiveInput.rosterOnPrimaryAsset, // SR1225-79
     householdHousingCount: effectiveInput.householdHousingCount,
     presaleRights: effectiveInput.presaleRights,
+    undatedRightCount: effectiveInput.undatedRightCount, // SR1225-36
+    acquisitionCause: effectiveInput.acquisitionCause, acquisitionDate: effectiveInput.acquisitionDate, transferDate: effectiveInput.transferDate, // SR1225-88
     multiHouseSurchargeResult,
     // 부수토지 카드는 짝 주택의 판정을 따른 것이라 «목록 없이 원시 플래그로 걸었다»는 고지는 주 카드 몫이다(같은 문안 중복 방지).
     isSurchargeApplied: isSurchargeCase && !suspendedResult && !appurtenantCardHouseSurcharge(effectiveInput),

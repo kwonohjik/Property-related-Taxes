@@ -228,6 +228,10 @@ export function burdenedGiftTransferError(form: FormState): string | null {
     if (bgt.householdHousingCount !== undefined && !Number.isInteger(bgt.householdHousingCount)) {
       return `${itemLabel}: 세대 보유 주택 수는 정수로 입력하세요(현재 ${bgt.householdHousingCount}).`;
     }
+    // SR1225-36 — 조합원입주권 · 분양권 수도 0 이상의 정수(⑫ `z.number().int().min(0)`)
+    if (bgt.householdRightCount !== undefined && !(Number.isInteger(bgt.householdRightCount) && bgt.householdRightCount >= 0)) {
+      return `${itemLabel}: 세대의 조합원입주권·분양권 수는 0 이상의 정수로 입력하세요(현재 ${bgt.householdRightCount}).`;
+    }
     // 일부 지분만 증여(1h-G1-6) — ⑤ 토글과 같은 주택 게이트. 지분율·물건 전체 가액 입력이 없어 12억 판정이 틀리므로 막는다.
     const partialOwnershipError = giftBurdenedPartialOwnershipError(bgt, propertyType === "housing");
     if (partialOwnershipError) return `${itemLabel}: ${partialOwnershipError}`;

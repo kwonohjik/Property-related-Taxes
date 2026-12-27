@@ -13,6 +13,7 @@ import { withReductionChoice } from "./transfer-reduction-choice";
 import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
 import { judgeMixedLongResidence, mixedExcludedLandIncome, mixedLongResidenceOutcome } from "./transfer-tax-mixed-use-long-residence";
 import { mayHaveFiledWithRelief, withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
+import { withLocalCrisisNotice } from "./transfer-tax-local-crisis-notice";
 import { giftHouseholdPriorResidenceMonths } from "./one-house/gift-household-basis";
 import { mixedTable2BaseResidenceMonths } from "./one-house/gift-table2-notice";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
@@ -121,10 +122,9 @@ export function calcMixedUseTransferTax(
   // §163⑨ 단서 자산 합계 비교(PR-6) — 후보마다 아래 본문을 다시 부른다. 2022 전 양도(거부)는 비교하지 않는다.
   // 부담부증여(§159)도 같다 — 후보를 채무비율 곱하기 전 금액으로 비교하고 이긴 후보의 결과(부분별 채무비율 적용)를 쓴다(PR-7b-7a-2·7b · Q-36).
   //   의제취득일 전의 ③ 후보는 prepare가 `converted_pre_deemed` 경로로 계산한다(양도가액 = 증여가액의 쪽 몫).
-  if (asset.sec163_9Compare && isMixedUseSplitTransfer(transferDate)) {
-    return withMixedUseAmendment2027Notices(transferDate, asset, (a) => calcMixedSec163_9Compare(a, core));
-  }
-  return withMixedUseAmendment2027Notices(transferDate, asset, core);
+  const run = (a: MixedUseAssetInput) => withMixedUseAmendment2027Notices(transferDate, a, a.sec163_9Compare && isMixedUseSplitTransfer(transferDate) ? (b) => calcMixedSec163_9Compare(b, core) : core);
+  // SR1225-58 — 위기 취득 주택분의 지방소득세 병기(Q-35 · 단건 진입부와 같은 leaf)
+  return withLocalCrisisNotice(run(asset), asset, () => run({ ...asset, assumeLocalCrisisSurcharge: true }), (x) => x.total.localTax, asset.assumeLocalCrisisSurcharge === true);
 }
 
 function calcMixedUseCore(
@@ -547,7 +547,7 @@ function calcMixedUseCore(
   //
   // 주택분 기산은 건물 취득일이다. 부수토지는 토지·건물 중 **늦은 취득일**부터 센다 — 토지를 나중에 취득했으면 단기세율은 토지에만 걸린다(SR1225-23).
   const { landInherited, landRateYears, buildingRateYears } = mixedRateYears(asset, transferDate);
-  const { surchargeAddon, localSurchargeAddon } = mixedSurchargeAddons(surchargeApplication, transferDate);
+  const { surchargeAddon, localSurchargeAddon } = mixedSurchargeAddons(surchargeApplication, transferDate, asset.assumeLocalCrisisSurcharge === true);
 
   // P6(계획서 D-8) — 배율초과 비사업용 토지도 §104⑤2호 파트로 들어가므로 종전의
   // 「중과 세율 가산 미적용」 경고는 더 이상 사실이 아니다. 삭제했다.

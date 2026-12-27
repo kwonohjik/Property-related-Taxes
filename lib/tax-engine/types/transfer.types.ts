@@ -386,6 +386,12 @@ export interface TransferTaxInput {
   /** 세대 보유 주택 수 */
   householdHousingCount: number;
   /**
+   * SR1225-79 — 함께 양도 컴패니언 전용 엔진 내부 값(⑭ `bundled-split-helpers`가 싣는다 · ⑫ Zod에 없다 — 클라이언트가 보낼 수 없다).
+   * 주 자산에 다른 보유 주택 목록이 있는데 이 자산에는 목록이 닿지 않았다 — 명부 없는 중과 고지가 「목록이 입력되지 않아」 대신
+   * 「목록은 첫 자산에만 적용되어」로 시작한다(`noRosterSurchargeFallbackNotice`). 세액 불변.
+   */
+  rosterOnPrimaryAsset?: boolean;
+  /**
    * §104①4호 단서(영 §167의6 1호) — 양도 당시 양도자가 속한 1세대가 **다른** 분양권
    * (주택의 입주자로 선정된 지위)을 보유하지 않는지. `propertyType === "presale_right"` +
    * 2018.1.1~2021.5.31 양도 + 조정대상지역 조합에서만 의미가 있다. 미제공 시 단서 불성립
@@ -1006,6 +1012,11 @@ export interface TransferTaxInput {
    */
   presaleRights?: PresaleRight[];
   /**
+   * SR1225-36 — 취득일 없이 개수만 받은 세대의 조합원입주권 · 분양권(증여세 마법사). 명부(`houses`) · 권리 목록(`presaleRights`)과
+   * 함께 오면 ⑫가 400이다. fallback 중과 주택 수(`noRosterCountedRightCount`)에 더하고, §89② 예외는 판정하지 않는다(배제 + 확인 필요).
+   */
+  undatedRightCount?: number;
+  /**
    * 양도일과 **같은 날** 취득한 분양권·입주권 — 「양도일 현재 보유」에서 뺀 것(코드 리뷰 결정 #1). `presaleRights`에는 없다.
    *
    * ⑭ 매퍼(`splitPresaleRightsAtTransfer`)가 양도일 당일 취득분만 여기로 나눈다(양도일 다음 날 이후 취득분은 어디에도 싣지 않는다).
@@ -1433,6 +1444,11 @@ export interface TransferTaxInput {
   delayedPaymentDetails?: DelayedPaymentInput;
   /** 기본공제 스킵 (§103). aggregate 엔진에서 호출 시 true. default false. */
   skipBasicDeduction?: boolean;
+  /**
+   * SR1225-58 — 엔진 내부 플래그(Zod에 넣지 않는다). 위기 취득 주택의 지방소득세를 지방세법 §103의3⑩ 가산율로 다시 계산하는 병기 계산에서만 켠다
+   * (`transfer-tax-local-crisis-notice.ts`). 지방 기준 세율 계산이 다주택 중과의 위기 취득 세율 배제를 무시한다(비사업용 토지는 그대로) — 그 계산에서는 지방소득세만 읽는다.
+   */
+  assumeLocalCrisisSurcharge?: true;
   /** P3 특칙 — §98의3④·§98의5③·§98의6③ 단기세율(§104①2·3호) 배제. 엔진 내부 주입 (STEP 7). */
   suppressShortTermRate?: boolean;
   /**

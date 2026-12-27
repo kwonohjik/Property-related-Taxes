@@ -399,6 +399,7 @@ export function buildCompanionEngineInputs(
     housingCompensationTotal: c.housingCompensationTotal,
     housingCompensationBasisTotal: c.housingCompensationBasisTotal,
     householdHousingCount: ctx.primaryEngineInput.householdHousingCount,
+    rosterOnPrimaryAsset: ctx.primaryEngineInput.rosterOnPrimaryAsset, // SR1225-79 — 명부 없는 중과 고지 문구 전용(세액 불변)
     // ⑭ 세대 단위 — 위 타입 주석 참조(R-5). 이 줄이 없으면 컴패니언 주택이 §89②·§104⑦을 면한다.
     presaleRights: ctx.primaryEngineInput.presaleRights,
     rightThreeYearException: ctx.primaryEngineInput.rightThreeYearException,

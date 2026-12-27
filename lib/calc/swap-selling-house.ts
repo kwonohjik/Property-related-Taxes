@@ -283,6 +283,8 @@ export const KEEP_FORM_KEYS = [
   // MHS2612-MS-15 — marriageNewAcquisition은 세대 사실이라 전환해도 유지
   "isOneHousehold", "transferDate", "presaleRights", "marriageDate", "marriageNewAcquisition", "parentalCareMergeDate", "parentalCareParentAge",
   "transferorNonResident", "nonResidentPeriod", "nonResidentStartDate", "residentFromDate", "legacyHouseCountPrecedence",
+  // SR1225-124(Q-49) — 2026년 소급분 신고 시기는 신고 단위 사실이다(부칙 §14②). 주택별 완화 답(`surchargeReliefHouse`)은 자산 칸이라 비운다.
+  "filedFrom2027",
 ] as const satisfies readonly (keyof OneHouseJudgmentFormData)[];
 
 function formKeyGroup(key: string): string {

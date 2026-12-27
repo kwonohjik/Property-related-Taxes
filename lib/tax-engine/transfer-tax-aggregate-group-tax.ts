@@ -21,6 +21,7 @@ import { splitReductionTiers } from "./transfer-tax-split-reduction-parts";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import { clauseBucketKey } from "./transfer-tax-rate-calc";
 import { provisoMergeId } from "./transfer-tax-rate-clause";
+import { surchargeEraSplitRate } from "./data/multi-house-surcharge-rate-history";
 import { surchargeHouseholdHasCountedRight } from "./transfer-tax-rate-clause";
 import { PROGRESSIVE_RATE_CLAUSES } from "./transfer-tax-rate-clause";
 import { safeMultiplyThenDivide } from "./tax-utils";
@@ -227,6 +228,8 @@ export function aggregateByGroup(
   surchargeSplitSharesShortTerm: boolean;
   /** 같은 ⑦ 호의 주택이 완화(§104⑧) 여부로 갈려 합산하지 않은 경우 true — 확인 필요 고지용(계획서 Q-9). */
   surchargeReliefRateSplit: boolean;
+  /** 같은 ⑦ 호의 주택이 가산율 개정 시행일(2021.6.1.) 전후로 갈려 합산하지 않은 경우 true — 확인 필요 고지용(SR1225-30). 응답에 싣지 않는다. */
+  surchargeEraRateSplit: boolean;
 } {
   const groupMap = new Map<RateGroup, number[]>();
   const clauseTaxes = new Map<string, ClauseTaxEcho>();
@@ -457,12 +460,19 @@ export function aggregateByGroup(
       u.bucketFlatRate === undefined &&
       (u.candidateClauses ?? []).some((c) => PROGRESSIVE_RATE_CLAUSES.has(c));
     // §104⑤2호 단서 시행 전(2019.1.1. 전 양도)의 복수 호 단위는 합산하지 않는다 — 식별자만 단위별로(`provisoMergeId`).
-    const mergeId = provisoMergeId(key, u.candidateClauses, u.rateInput.transferDate, n);
+    const mergeId = provisoMergeId(key, u.candidateClauses, u.rateInput.transferDate, n, basis); // SR1225-86 — 지방 기준은 지방세법 단서 시행일
     const clauseId = presaleProgressiveKey ? `presale:${mergeId}` : surchargeRightOf(u) ? `right:${mergeId}` : mergeId;
     // §104⑧ 완화 — 같은 ⑦ 호라도 가산율이 다르면 따로 계산해 합한다(2026-12-23 사용자 결정 Q-9: 합산해 높은 세율을 적용할 명문이 없다).
     //   묶으면 첫 자산의 가산율이 합산 전체에 걸려 입력 순서로 세액이 갈린다. 지방세법에는 완화가 없어 지방 기준에서는 갈리지 않는다.
-    const id = u.surchargeReliefRate === undefined ? clauseId : `relief:${clauseId}`;
-    return { key, id, mergeId, clauseId };
+    // SR1225-30 — 가산율 개정 시행일이 낀 과세기간(2021년)의 시행일 전 양도는 같은 ⑦ 호라도 가산율이 달라 따로 계산해 더한다(사용자 결정 Q-16).
+    //   채택 호가 아니라 **후보 호**로 판정한다 — 단기세율이 이긴 주택도 ⑦ 호를 후보로 가진다. 완화(`relief:`)는 2026년 이후라 겹치지 않는다.
+    const eraId =
+      (u.candidateClauses ?? []).some((c) => c === "104-7-1" || c === "104-7-3") &&
+      surchargeEraSplitRate(u.rateInput.transferDate, "multi_house_2") !== undefined
+        ? `era:${clauseId}`
+        : clauseId;
+    const id = u.surchargeReliefRate === undefined ? eraId : `relief:${eraId}`;
+    return { key, id, mergeId, clauseId, eraId };
   };
   const unitIds = units.map((u, n) => bucketIdOf(u, n));
   const buckets = new Map<string, { key: string; members: ClausePart[] }>();
@@ -485,7 +495,11 @@ export function aggregateByGroup(
   );
   const surchargeReliefRateSplit = unitIds.some((u, n) =>
     // 과세표준이 0인 단위(차손)는 나눠 계산한 세액이 없다
-    units[n].taxBase > 0 && unitIds.some((v, m) => units[m].taxBase > 0 && v.clauseId === u.clauseId && v.id !== u.id),
+    units[n].taxBase > 0 && unitIds.some((v, m) => units[m].taxBase > 0 && v.eraId === u.eraId && v.id !== u.id),
+  );
+  // SR1225-30 — 가산율 연혁(2021.6.1.)으로 갈린 경우. 완화 고지(`surchargeReliefRateSplit`)와 따로 둔다.
+  const surchargeEraRateSplit = unitIds.some((u, n) =>
+    units[n].taxBase > 0 && unitIds.some((v, m) => units[m].taxBase > 0 && v.clauseId === u.clauseId && v.eraId !== u.eraId),
   );
   // ⑦의 호가 달라 갈린 두 중과 단위가 같은 단기 호(§104①2호 또는 3호)를 함께 후보로 가진 경우 — 넓게 읽으면(단기 호 공유 =
   // 「동일한 호」) 합산 과세표준에 ⑦ 세율까지 적용해 세액이 커진다(실측 1~2년 ⑦1+⑦2 1,198,500,000 ↔ 1,232,435,000). 현행은 합산하지 않고 고지만.
@@ -668,6 +682,7 @@ export function aggregateByGroup(
     surchargeClause3And4OverlapSplit,
     surchargeSplitSharesShortTerm,
     surchargeReliefRateSplit,
+    surchargeEraRateSplit,
   };
 }
 

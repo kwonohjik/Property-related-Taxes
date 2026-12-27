@@ -19,6 +19,7 @@ import { MULTI_NEW_HOUSING_PRE_2016_UNSUPPORTED_MESSAGE } from "./multi-transfer
 import { isMultiSupportedNewHousingReduction } from "./multi-transfer-support-messages";
 import { multiRosterBlockMessage } from "./multi-roster-parity";
 import { isForeignRealEstateForm } from "./transfer-foreign-scope";
+import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { MULTI_FOREIGN_UNSUPPORTED_MESSAGE } from "./transfer-foreign-messages";
 import { MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE } from "./related-party-price-scope";
 import { rpCounterpartyOf } from "@/lib/stores/calc-wizard-asset-related-party-price";
@@ -104,7 +105,7 @@ export function calcPropertyCompletion(form: PropertyItem["form"]): number {
     !!primary?.assetKind,
     !!(form.contractTotalPrice && parseAmount(form.contractTotalPrice) > 0),
     !!form.transferDate,
-    !!primary?.acquisitionDate,
+    !!primaryAcquisitionDateOf(primary), // SR1225-31 — 이월과세는 증여 등기접수일(④와 같은 값). 취득일 칸이 없어 83%에서 멈췄다.
     !!(
       primary?.useEstimatedAcquisition
         ? primary.standardPriceAtAcq && primary.standardPriceAtTransfer

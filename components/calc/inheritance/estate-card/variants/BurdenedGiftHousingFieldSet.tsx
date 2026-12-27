@@ -241,6 +241,17 @@ dateToStr(bgt.acquisitionDate)
           data-testid="bg-transfer-house-count"
         />
       </FieldCard>
+      {/* SR1225-36(결정 Q-19) — 세대의 조합원입주권 · 분양권 수. 빈칸 = 없음(필수 확인 칸을 두지 않는다). ④가 `undatedRightCount`로 싣는다. */}
+      <FieldCard
+        label="세대의 조합원입주권·분양권 수 (증여자 기준)"
+        hint="조합원입주권은 모두, 분양권은 2021.1.1. 이후 취득한 것만 셉니다. 없으면 비워 두세요. 지방의 3억원 이하 권리는 주택 수에서 빠질 수 있습니다 — 양도소득세 계산기에서 확인하세요."
+      >
+        <DecimalInput
+          value={bgt.householdRightCount ? String(bgt.householdRightCount) : ""}
+          onChange={(v) => set({ householdRightCount: Math.max(0, Math.floor(parseDecimal(v))) || undefined })}
+          data-testid="bg-transfer-right-count"
+        />
+      </FieldCard>
       {/* §154⑨ 같은 날 양도 순서(결정 #40) — 이 화면은 보유 주택 목록이 없어 순서를 따로 받지 않는다. 길어서 접힘 카드로 둔다(안내문 길이 가드). */}
       <CollapsibleHintCard tone="slate" summary="같은 날 다른 주택도 양도한다면">
         <p data-testid="bg-transfer-same-day-hint" className="leading-relaxed">

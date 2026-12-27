@@ -365,6 +365,7 @@ export function buildAssetRecords(
       ...resolveRateFacts(pa, parseRatesFromMap(pa.rates)),
       propertyType: pa.correctedItem.propertyType,
       propertyId: pa.item.propertyId,
+      transferDate: pa.correctedSingleInput.transferDate, // SR1225-30
     }),
   }));
 
@@ -438,6 +439,7 @@ function lossPartsOf(
       propertyType: p.propertyType,
       propertyId: `${pa.item.propertyId}#${splitPartKeyOf(p)}`,
       surchargeReliefRate: p.surchargeReliefRate,
+      transferDate: pa.correctedSingleInput.transferDate, // SR1225-30
     }),
   }));
 }

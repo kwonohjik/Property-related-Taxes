@@ -385,6 +385,7 @@ export function toMultiEngineItem(
     //    ⑬과 함께 배선해야 도달한다(P1-02 — 종전에는 두 층 모두 비어 있었다).
     presaleRights: mapPresaleRightsToEngine(p.presaleRights, p.transferDate),
     sameDayAcquiredPresaleRights: mapSameDayPresaleRightsToEngine(p.presaleRights, p.transferDate),
+    undatedRightCount: p.undatedRightCount, // ⑭ SR1225-36 — 개수만 받은 권리(⑫가 명부 · 권리 목록과 함께 오는 것을 막는다)
     // ⑭ §89①4호 가·나목 분양권 게이트 — PR-D ⑧ 확인 echo, 단건 정본과 같은 leaf(engine-input.ts).
     householdNoPresaleRightsConfirmed: householdNoPresaleRightsConfirmedAtTransfer(
       p.presaleRights,

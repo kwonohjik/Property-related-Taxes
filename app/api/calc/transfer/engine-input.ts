@@ -291,6 +291,7 @@ export function buildTransferEngineInput(
     // 양도일 현재 보유분만(양도일 당일·이후 취득 권리는 제외 — 코드 리뷰 결정 #1). 같은 날 취득분은 확인 필요 고지용으로 따로 싣는다.
     presaleRights: mapPresaleRightsToEngine(data.presaleRights, data.transferDate),
     sameDayAcquiredPresaleRights: mapSameDayPresaleRightsToEngine(data.presaleRights, data.transferDate),
+    undatedRightCount: data.undatedRightCount, // ⑭ SR1225-36 — 개수만 받은 권리(⑫가 명부 · 권리 목록과 함께 오는 것을 막는다)
     // ⑭ §89①4호 가·나목 분양권 게이트 — PR-D ⑧ 확인 echo (roster-required-other-assets §4-6).
     //   입력한 권리가 모두 양도일 이후 취득분이면 「없음」 확인을 다시 요구하지 않는다.
     householdNoPresaleRightsConfirmed: householdNoPresaleRightsConfirmedAtTransfer(

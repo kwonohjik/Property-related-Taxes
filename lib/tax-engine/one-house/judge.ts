@@ -96,6 +96,7 @@ export function toOneHouseJudgeInput(facts: OneHouseFacts, sale: OneHouseSale): 
     // ── §89② · §156의2 · §156의3 ──
     houses: facts.houses,
     presaleRights: facts.presaleRights,
+    undatedRightCount: facts.undatedRightCount, // SR1225-36
     sellingHouseId: facts.sellingHouseId,
     knownHouseExclusionCount: facts.knownHouseExclusionCount,
     inheritedHouseExclusionCount: facts.inheritedHouseExclusionCount,
@@ -185,6 +186,7 @@ export function extractOneHouseFacts(input: OneHouseJudgeInput): OneHouseFacts {
     winWinRentalHouse: input.winWinRentalHouse,
     houses: input.houses,
     presaleRights: input.presaleRights,
+    undatedRightCount: input.undatedRightCount, // SR1225-36
     sellingHouseId: input.sellingHouseId,
     knownHouseExclusionCount: input.knownHouseExclusionCount,
     inheritedHouseExclusionCount: input.inheritedHouseExclusionCount,

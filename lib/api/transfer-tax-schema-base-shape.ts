@@ -230,6 +230,8 @@ export const propertyBaseShape = {
   nonBusinessLandRaw: nonBusinessLandRawSchema.optional(),
   houses: z.array(houseSchema).optional(),
   presaleRights: z.array(presaleRightSchema).optional(),
+  // ⑫ SR1225-36 — 취득일 없이 개수만 받은 권리(증여세 마법사). 명부 · 권리 목록과 함께 오면 400(`refineUndatedRightCount`).
+  undatedRightCount: z.number().int().min(0).optional(),
   /**
    * ⑫ §89①4호 가·나목 분양권 게이트(`oneRightPresaleGate`) — 「세대 보유 분양권·입주권이
    * 없습니다」확인(PR-D ⑧). `presaleRights`가 비었을 때만 쓴다 — 엔진이 게이트, strip 방지.

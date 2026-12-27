@@ -133,7 +133,7 @@ export function buildNomineeAggregationDetail(
     aggregatedAmount: agg.totalAmount,
     appraisalFee,
     latestComputedTax: agg.totalComputedTax,
-    ...(agg.droppedSubPrior ? { droppedComputedTax: agg.droppedSubPrior.computedTax ?? 0 } : {}),
+    ...(agg.droppedSubPrior ? { droppedComputedTax: (agg.droppedSubPrior.computedTax ?? 0) + (agg.separateRounds?.dropped.netTax ?? 0) } : {}),
     fiveYearExpired: agg.fiveYearExpired.map((p) => ({ giftDate: p.giftDate, giftAmount: p.giftAmount })),
   };
 }
@@ -180,7 +180,11 @@ function priorTaxBaseBlock(agg: PriorAggregationResult): NomineeGateBlock | unde
   const dropped = agg.droppedSubPrior;
   // 과세표준 누락은 `missingPriorRoundInputs`가 막는다 — 여기서 0으로 읽지 않는다
   if (latest.giftTaxBase === undefined || (dropped && dropped.giftTaxBase === undefined)) return undefined;
-  const netBase = latest.giftTaxBase - (dropped?.giftTaxBase ?? 0);
+  // 합산 여부를 정할 과세가액이 비었으면 그 입력 요구(`giftDropoutPriorDeductionIssue`)가 먼저다
+  if (agg.undecidedRoundDates) return undefined;
+  // 뒤 회차가 1천만원 미달로 합산하지 않은 앞 회차 과세표준은 뒤 회차 ⑤에 없다 — 가산 회차는 더하고 탈락 회차는 뺀다
+  const separateBase = (agg.separateRounds?.added.taxBase ?? 0) - (agg.separateRounds?.dropped.taxBase ?? 0);
+  const netBase = latest.giftTaxBase + separateBase - (dropped?.giftTaxBase ?? 0);
   const deceasedAmount = deceased ? agg.deceasedAggregationDenominator - agg.deceasedSurvivingPriorAmount : 0;
   const explained = agg.totalAmount + deceasedAmount;
   if (explained === netBase) return undefined;

@@ -24,6 +24,7 @@
  * 다른 특례(상속·농어촌·대체주택 등)로 결론이 났거나 §89② 배제면 싣지 않는다. 그 요건은
  * 이 행들과 다르고, 「적용된 특례」·「선언했으나 적용되지 않은 특례」 카드가 따로 말한다.
  */
+import { sellingAcquiredOnForMerge } from "./merge-composition";
 import { NEW_HOUSE_ORIGIN_LABEL, temporaryTwoHouseOrderReason } from "./new-house-origin";
 import { deadlineEndFrom, deadlineEndNote, isAfterPeriod, isOnOrBeforeDay, isWithinDeadline } from "../civil-period";
 import { resolveMergeExemptionYears } from "../data/merge-exemption-era";
@@ -453,9 +454,9 @@ function mergeItems(
   items.push({
     id: "merge-selling-before",
     label: `양도 주택을 ${event}일 이전(당일 포함)에 취득`,
-    status: input.acquisitionDate.getTime() <= mergeDate.getTime() ? "met" : "unmet",
+    status: sellingAcquiredOnForMerge(input).getTime() <= mergeDate.getTime() ? "met" : "unmet",
     facts: [
-      { label: "양도 주택 취득일", value: fmt(input.acquisitionDate) },
+      { label: "양도 주택 취득일", value: fmt(sellingAcquiredOnForMerge(input)) },
       { label: `${event}일`, value: fmt(mergeDate) },
     ],
     legalBasis: basis,

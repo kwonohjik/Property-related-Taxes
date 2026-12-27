@@ -44,6 +44,7 @@ import {
 } from "../data/one-right-requirement-era";
 import { isWithinDeadline } from "../civil-period";
 import { oneRightOtherHouseCount, resolveRightSaleMarriageMerge } from "./right-sale-marriage-merge";
+import { MERGE_PREDECESSOR_NOTICE } from "./pending";
 import { NON_RESIDENT_ONE_RIGHT_REASON, nonResidentExcludesOneRight } from "../data/non-resident-exclusion-era";
 import type { TransferTaxInput } from "../types/transfer.types";
 import type { OneHouseJudgment } from "./types";
@@ -103,6 +104,14 @@ export function buildOneRightVerdict(
   if (naEraNote) eraNotices.push(naEraNote);
   const requirementNotices = eraNotices.length > 0 ? { requirementNotices: eraNotices } : {};
   const marriageMerge = resolveRightSaleMarriageMerge(input);
+  // N-04 — 뺀 상대 쪽 주택을 헐기 전 취득일로 합가 전 보유로 본 경우(주택 양도의 `merge-predecessor-date-unverified`와 같은 문장).
+  const mergeDate = marriageMerge?.status === "applies" && marriageMerge.kind === "marriage" ? input.marriageMerge?.marriageDate : input.parentalCareMerge?.mergeDate;
+  const predecessorNotice =
+    marriageMerge?.status === "applies" &&
+    mergeDate &&
+    (input.houses ?? []).some((h) => marriageMerge.excludedHouseIds.includes(h.id) && h.predecessorHouseAcquisitionDate && h.acquisitionDate > mergeDate)
+      ? ` ${MERGE_PREDECESSOR_NOTICE}`
+      : "";
   if (clause) {
     const overThreshold = oneRightHighValueBase(input) > highValueThreshold;
     const thresholdNotice = oneRightHighValueEraNotice(input.transferDate);
@@ -118,8 +127,8 @@ export function buildOneRightVerdict(
         ? {
             marriageMergeNotice:
               marriageMerge.kind === "marriage"
-                ? `혼인합가(${TRANSFER.MARRIAGE_MERGE_EXEMPT}) — 혼인한 날부터 ${marriageMerge.years}년 이내에 먼저 양도하는 입주권이라 혼인 전 배우자 쪽 주택 1채를 다른 주택에서 빼고 판정했습니다.`
-                : `동거봉양 합가(${TRANSFER.PARENTAL_CARE_MERGE_EXEMPT}) — 합가한 날부터 ${marriageMerge.years}년 이내에 먼저 양도하는 입주권이라 합가 전 직계존속 쪽 주택 1채를 다른 주택에서 빼고 판정했습니다.`,
+                ? `혼인합가(${TRANSFER.MARRIAGE_MERGE_EXEMPT}) — 혼인한 날부터 ${marriageMerge.years}년 이내에 먼저 양도하는 입주권이라 혼인 전 배우자 쪽 주택 1채를 다른 주택에서 빼고 판정했습니다.${predecessorNotice}`
+                : `동거봉양 합가(${TRANSFER.PARENTAL_CARE_MERGE_EXEMPT}) — 합가한 날부터 ${marriageMerge.years}년 이내에 먼저 양도하는 입주권이라 합가 전 직계존속 쪽 주택 1채를 다른 주택에서 빼고 판정했습니다.${predecessorNotice}`,
           }
         : {}),
       reasons: [],

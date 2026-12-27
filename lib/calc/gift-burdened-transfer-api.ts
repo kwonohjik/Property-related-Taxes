@@ -385,6 +385,8 @@ export function buildGiftBurdenedTransferBody(
   // (transfer-tax-api.ts:417-427)과 동일하게 isHousingType 무관하게 전송해야 Zod 통과.
   body.isOneHousehold = bgt.isOneHousehold ?? false;
   body.householdHousingCount = bgt.householdHousingCount ?? 1;
+  // SR1225-36 — 세대의 조합원입주권 · 분양권 수(주택만 · 1 이상일 때). 빈칸 = 없음.
+  if (isHousingType && (bgt.householdRightCount ?? 0) >= 1) body.undatedRightCount = bgt.householdRightCount;
   body.isRegulatedArea = bgt.isRegulatedArea ?? false;
   body.wasRegulatedAtAcquisition = bgt.wasRegulatedAtAcquisition ?? false;
   body.residencePeriodMonths = bgt.residencePeriodMonths ?? 0;

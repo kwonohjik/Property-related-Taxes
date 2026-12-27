@@ -57,6 +57,7 @@ function buildSection28Formula(
     valueRatio,
     timeBarredLatestRoundDate,
     roundNetTaxes,
+    roundNetTaxesBelowThreshold,
   } = detail;
 
   return (
@@ -76,7 +77,7 @@ function buildSection28Formula(
       )}
       {roundNetTaxes && (
         <div className="text-muted-foreground" data-testid="gift-credit-round-net-taxes">
-          <div>종전 증여재산 산출세액 = 합산 회차마다 (그 회차 산출세액 − 그 회차 납부세액공제)의 합계</div>
+          <div>종전 증여재산 산출세액 = {roundNetTaxesBelowThreshold ? "회차마다" : "합산 회차마다"} (그 회차 산출세액 − 그 회차 납부세액공제)의 합계</div>
           {roundNetTaxes.map((r) => (
             <div key={r.giftDate} className="flex flex-wrap items-baseline gap-x-1">
               {r.giftDate}: <Amt val={r.computedTax} /> − <Amt val={r.priorTaxCredit} />
@@ -85,10 +86,17 @@ function buildSection28Formula(
           <div className="flex flex-wrap items-baseline gap-x-1">
             = <Amt val={priorComputedTax} />
           </div>
-          <div>
-            ※ 이번 합산기간이 지난 앞 회차가 가장 최근 회차의 합산기간 밖 더 이른 증여까지 합산해, 가장 최근 회차 산출세액에서
-            그 앞 회차 산출세액을 빼지 않고 회차별로 계산합니다(재산세과-602).
-          </div>
+          {roundNetTaxesBelowThreshold ? (
+            <div>
+              ※ {roundNetTaxes[roundNetTaxes.length - 1].giftDate} 회차는 그때 앞선 증여 합계가 1천만원 미만이라 앞 회차를 합산하지 않았습니다(§47②). 그 산출세액에 앞 회차
+              세액이 들어 있지 않아 회차별로 더합니다(§58① · 재산세과-602 계산 방식).
+            </div>
+          ) : (
+            <div>
+              ※ 이번 합산기간이 지난 앞 회차가 가장 최근 회차의 합산기간 밖 더 이른 증여까지 합산해, 가장 최근 회차 산출세액에서
+              그 앞 회차 산출세액을 빼지 않고 회차별로 계산합니다(재산세과-602).
+            </div>
+          )}
         </div>
       )}
       {deceasedExclusion &&

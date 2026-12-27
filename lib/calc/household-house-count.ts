@@ -654,7 +654,7 @@ function mergeSidePair(
   owned: readonly HouseRowForCount[],
   ctx: MergeContext,
 ): { previous: string; next: HouseRowForCount; previousRow?: HouseRowForCount } | undefined {
-  const sides = owned.map((h) => ({ h, side: mergeHouseSideOf({ acquisitionDate: h.acquisitionDate!, mergeOrigin: h.mergeOrigin }, ctx) }));
+  const sides = owned.map((h) => ({ h, side: mergeHouseSideOf(h, ctx) }));
   if (sides.some((x) => x.side === undefined)) return undefined; // 쪽을 모르면 짝도 모른다(⑧이 고르게 한다)
   const of = (side: string) => sides.filter((x) => x.side === side).map((x) => x.h);
   const afterMerge = of("after_merge");

@@ -4,6 +4,7 @@
  */
 import { safeMultiplyThenDivide } from "./tax-utils";
 import type { PriorAggregationResult } from "./gift-prior-aggregation";
+import type { RoundNetTax } from "./gift-prior-round-rules";
 
 // ============================================================
 // 가산재산 산출세액·과표 보정 — 사망 안분 / R-6 drop-out 배타 분기
@@ -34,6 +35,9 @@ import type { PriorAggregationResult } from "./gift-prior-aggregation";
  *   - 서일46014-10913(2003.7.11.)·재산세과-421(2012.11.22.)·상속증여세과-366(2014.9.24.)은 공제를 받지 못한 가산 행에
  *     금번 공제를 가액 비율로 안분했다(교재 사례4 PDF 92,264천원도 같은 방식) — 이번 산식과 값이 다르다(2208 을설로 대체).
  *   직전 회차 공제(`dropoutPriorRoundDeduction`)가 음수면 ⑧·⑫가 막는다(자동 안분 fallback 금지).
+ * ②′ 가장 최근 회차가 §47② 1천만원 미달로 앞 회차를 합산하지 않음(gift-prior-separate-rounds.ts): ⑭ = 직전회차 ⑦ + Σ(앞 회차 ⑦ −
+ *    그 회차 납부세액공제), ⑤_prior = min(과세표준, 직전 회차 ⑤ + 앞 회차 과세표준). 탈락 회차가 더 이른 회차를 합산하지 않았으면
+ *    ②의 뺄셈에 그 몫도 넣는다(`marginalPriorComputedTax`).
  * §57⑩(2016.2.5. 전 세대생략 할증 한도)도 이 ⑤_prior를 분자로 쓴다.
  * ③ §58① 단서(가장 최근 합산 회차가 부과제척기간 만료): ⑭ = 만료 안 된 가장 최근 회차 ⑦(`timeBarredCreditComputedTax`, 없으면 0).
  *    ⑤_prior는 ①②의 보정을 그대로 받는다(§58② 분자·§57⑩ 분자 불변). 대신 쓰는 회차에 ①② 몫이 있으면 ⑧·⑫가 막는다.
@@ -65,7 +69,13 @@ export function resolveMarginalPriorAggregation(
   disasterLossApplied: number,
 ): PriorAggregationResult {
   if (!priorAggregation.priorRoundHadDeceasedExclusion && !priorAggregation.priorRoundHadDropout) {
-    return priorAggregation;
+    const added = priorAggregation.separateRounds?.added;
+    if (!added) return priorAggregation;
+    return {
+      ...priorAggregation,
+      totalComputedTax: priorAggregation.marginalPriorComputedTax,
+      priorAddedTaxBase: Math.min(taxBase, priorAggregation.priorAddedTaxBase + added.taxBase),
+    };
   }
   const denominator = priorAggregation.totalAmount + netCurrentValue;
   const priorAddedTaxBase =
@@ -96,7 +106,8 @@ export function priorGiftCreditEcho(priorAggregation: PriorAggregationResult): {
   deceasedMarginalNumerator?: number;
   deceasedMarginalDenominator?: number;
   timeBarredLatestRoundDate?: string;
-  roundNetTaxes?: { giftDate: string; computedTax: number; priorTaxCredit: number }[];
+  roundNetTaxes?: RoundNetTax[];
+  roundNetTaxesBelowThreshold?: true;
 } {
   const deceased = priorAggregation.priorRoundHadDeceasedExclusion;
   return {
@@ -106,6 +117,8 @@ export function priorGiftCreditEcho(priorAggregation: PriorAggregationResult): {
     timeBarredLatestRoundDate: priorAggregation.timeBarredLatestRoundDate,
     ...(priorAggregation.nestedChainRoundNetTaxes && priorAggregation.timeBarredCreditComputedTax === undefined
       ? { roundNetTaxes: priorAggregation.nestedChainRoundNetTaxes }
-      : {}),
+      : priorAggregation.separateRounds?.creditRounds
+        ? { roundNetTaxes: priorAggregation.separateRounds.creditRounds, roundNetTaxesBelowThreshold: true as const }
+        : {}),
   };
 }
