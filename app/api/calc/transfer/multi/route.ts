@@ -319,7 +319,7 @@ export async function POST(request: NextRequest) {
       // 이월과세 비교의 A 카드도 같은 가정으로 바꾼다 — 채택된 카드의 감면이 병기에 쓰인다.
       const assumedUnits = gbCarryoverUnits.map((u) => ({ ...u, cardsA: u.cardsA.map(assumeSurchargeRelief) }));
       const alt = computeFiling({ ...engineInput, properties: assumed }, assumedUnits).calc.result;
-      calc.result = withSurchargeReliefReference(calc.result, alt);
+      calc.result = withSurchargeReliefReference(calc.result, alt, [...engineInput.properties, ...gbCarryoverUnits.flatMap((u) => u.cardsA)]); // SR1225-121
     }
     const result = calc.result;
     // 양도일과 같은 날 취득한 권리를 보유로 세면 어느 자산의 결론이 달라질 때만 확인 필요를 싣는다(코드 리뷰 결정 #1) — 단건과 같은 고지.

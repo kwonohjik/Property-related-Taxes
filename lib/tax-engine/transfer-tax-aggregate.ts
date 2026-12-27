@@ -148,7 +148,7 @@ export function calculateTransferTaxAggregateWithUnits(
   // 신고 단위 가산세는 아래 세액으로만 정해지므로, 셋이 같으면 총액 차이는 그 가정 차이뿐이다 — 완화가 바꾸는 것이 없어 고지를 뺀다.
   const { determinedTax, localIncomeTax, ruralSurtax } = out.result;
   const sameTax = alt.determinedTax === determinedTax && alt.localIncomeTax === localIncomeTax && alt.ruralSurtax === ruralSurtax;
-  return { ...out, result: withSurchargeReliefReference(out.result, input.delayedPaymentDetails && sameTax ? out.result : alt) };
+  return { ...out, result: withSurchargeReliefReference(out.result, input.delayedPaymentDetails && sameTax ? out.result : alt, [...input.properties, ...externalUnits.flatMap((u) => u.cardsA)]) };
 }
 
 export interface AggregateWithUnits {
