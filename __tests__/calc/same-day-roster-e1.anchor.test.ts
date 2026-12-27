@@ -12,6 +12,7 @@ import type { MultiTransferFormData, PropertyItem } from "@/lib/stores/multi-tra
 import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
 import { calcPropertyCompletion, validateMultiSettings } from "@/lib/calc/multi-transfer-tax-validate";
 import { collectMultiRosterIssues } from "@/lib/calc/multi-roster-parity";
+import { multiRosterNotices } from "@/lib/calc/multi-roster-parity";
 
 const GANGNAM = "1168010100";
 const row = (id: string, acq: string, over: Partial<HouseEntry> = {}): HouseEntry =>
@@ -112,6 +113,15 @@ describe("SR1225-80 같은 날 양도 순서의 부분 모순", () => {
     const forms = [A([rB(Fi), rC(La)]), B3([rA(Fi), rC(La)]), C([rA(Fi), rB(Fi)])];
     expect(pairNotices(forms)).toEqual([["p1", false], ["p2", false]]);
     expect(validateMultiSettings(settings(forms))).toBeNull();
+  });
+  it("E1-80h 화면 고지(브라우저 확인) — 짝 고지는 두 건에 같은 문구라 화면 목록에는 짝마다 한 줄만 낸다([3,3,1] 1줄 · [3,3,2] 2줄)", () => {
+    const lines = (forms: TransferFormData[]) => multiRosterNotices(props(forms)).filter((i) => i.kind === "same_day_order_mismatch").map((i) => i.message);
+    const one = lines([A([rB(La), rC(La)]), B3([rA(La), rC(La)]), C([rA(Fi), rB(Fi)])]);
+    expect(one).toHaveLength(1);
+    expect(one[0]).toContain("\"자산1\"·\"자산2\"");
+    const two = lines([A([rB(La), rC(La)]), B3([rA(La), rC(La)]), C([rA(Fi), rB(La)])]);
+    expect(two).toHaveLength(2);
+    expect(new Set(two).size).toBe(2);
   });
   it("E1-80e 2채 + 계속 보유 D, 서로 「먼저」[2,2] — 종전 고지(먼저 양도를 고르세요) 대신 답이 맞지 않는다고 적는다", () => {
     const rD = row("D", "2010-01-01");

@@ -312,7 +312,17 @@ export function multiRosterBlockMessage(properties: readonly PropertyItem[]): st
   return collectMultiRosterIssues(properties).find((i) => i.blocking)?.message ?? null;
 }
 
-/** 비차단 고지 — 설정 단계와 결과 화면이 같은 입력에서 다시 계산해 보여 준다(저장하지 않는다). */
+/**
+ * 비차단 고지 — 설정 단계와 결과 화면이 같은 입력에서 다시 계산해 보여 준다(저장하지 않는다).
+ * 화면 목록에는 같은 (종류, 문구)를 한 번만 낸다 — 같은 날 양도 고지는 묶인 건마다 같은 문구를 싣는다(두 건을 함께 적는 문장이라 건별로 다르지 않다).
+ */
 export function multiRosterNotices(properties: readonly PropertyItem[]): MultiRosterIssue[] {
-  return collectMultiRosterIssues(properties).filter((i) => !i.blocking);
+  const seen = new Set<string>();
+  return collectMultiRosterIssues(properties).filter((i) => {
+    if (i.blocking) return false;
+    const key = `${i.kind}|${i.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
