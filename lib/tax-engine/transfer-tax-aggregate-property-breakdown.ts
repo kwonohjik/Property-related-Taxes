@@ -88,13 +88,15 @@ export function buildPropertyBreakdowns({
     /**
      * 세율·누진공제·가산율·호는 **통산·기본공제 뒤 합산 재계산이 적용한 값**을 싣는다 — 단건 값(통산 전 소득)은
      * 누진구간이 바뀌거나 승자 호가 뒤바뀌면 신고 세액과 어긋난다. 과세표준 0인 자산은 단건 값 그대로다.
+     * 단 **단건에서 붙은 가산이 재계산에서 빠진 자산**은 0원이어도 재계산 값을 싣는다 — 아니면 「단기세율 적용」 문구 옆에 가산율이 남는다.
      * 🔴 `appliedRate`는 **이미 중과 포함 실효세율**이다 — `surchargeRate`를 더하면 이중 계상이다.
      */
     const recalc = assetApplied[idx];
-    const applied = recalc && taxBaseShare > 0 ? recalc : undefined;
-    const rate = applied ?? r.result;
     // 승자 호가 단건과 갈린 자산(SR1225-131). 파트 자산의 호는 `splitPartRateClauses`가 정본이다.
     const clauseChanged = !!recalc && !recalc.hasParts && !!r.result.rateClause && recalc.rateEcho.rateClause !== r.result.rateClause;
+    const surchargeDropped = clauseChanged && !!r.result.surchargeRate && !recalc.surchargeRate;
+    const applied = recalc && (taxBaseShare > 0 || surchargeDropped) ? recalc : undefined;
+    const rate = applied ?? r.result;
     const clauseSource = applied && clauseChanged ? applied.rateEcho : r.result;
     const rateChanged =
       rate.appliedRate !== r.result.appliedRate ||

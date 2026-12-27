@@ -307,7 +307,7 @@ export interface PerPropertyBreakdown
   /** 그룹 과세표준 중 본 자산 기여분 */
   taxBaseShare: number;
   /**
-   * 자산별 적용 세율 — 통산·기본공제 뒤 합산 재계산이 그 자산에 적용한 값(과세표준 0이면 단건 값).
+   * 자산별 적용 세율 — 통산·기본공제 뒤 합산 재계산이 그 자산에 적용한 값(과세표준 0이면 단건 값 — 단건의 가산이 재계산에서 빠진 자산은 재계산 값).
    * `progressiveDeduction`·`surchargeRate`·`rateClause`와 그 표지들도 같다.
    */
   appliedRate: number;

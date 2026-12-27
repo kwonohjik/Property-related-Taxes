@@ -15,6 +15,7 @@ import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { buildCalculatedTaxFormula } from "@/components/calc/results/transfer/DetailedStatementFormulaBuilders";
 import { resolveFilingRateCode } from "@/components/calc/results/transfer/filing-rate-code";
+import { surchargeDecisionPdfLines } from "@/lib/pdf/surcharge-decision-pdf-lines";
 import { baseTransferInput } from "../_helpers/mock-rates";
 
 const TD = new Date("2026-09-18");
@@ -107,6 +108,56 @@ describe("승자 호가 뒤바뀌는 자산", () => {
     expect(groupOf(agg)).toBe(19_000_000);
     expect(rateOf(p)).toMatchObject({ appliedRate: 0.4, progressiveDeduction: 0, surchargeRate: undefined, rateClause: "104-1-2", nonBusinessLandShortTerm: true, refCalculatedTax: 19_000_000 });
     expect(codeOf(p, "land")).toBe("1-35");
+  });
+});
+
+describe("과세표준 0원 — 승자 호가 뒤바뀌며 가산이 빠진 자산", () => {
+  /** 결과 PDF 판정 줄 — 판정 echo는 명부가 있어야 실리므로 여기서는 유형만 준다(줄의 가산율은 자산 행에서 읽는다). */
+  const pdfLine = (p: PerPropertyBreakdown, surchargeType: "multi_house_2" | "multi_house_3plus") =>
+    surchargeDecisionPdfLines(
+      { ...p, surchargeJudgmentShown: true, multiHouseSurchargeEvaluation: { surchargeType, exclusionReasons: [] } as never },
+      "2026-09-18",
+    )[0];
+
+  it.each([
+    ["Z1 3주택", house3, 700_000_000, "104-7-3", "multi_house_3plus", "다주택 중과 판정 — 3주택 이상 중과 · 장기보유특별공제 배제"],
+    ["Z2 2주택", house2, 1_500_000_000, "104-7-1", "multi_house_2", "다주택 중과 판정 — 2주택 중과 · 장기보유특별공제 배제"],
+  ] as const)("%s — 단건 중과 → 단기 60% · PDF 줄에 가산율 없음", (_, household, gain, surchargeClause, type, line) => {
+    const target = asset(gain, "2025-03-10", household);
+    expect(run(target).properties[0].rateClause).toBe(surchargeClause); // 단건은 중과가 이긴다
+    const agg = run(target, lossLand(gain - 1_000_000));
+    const p = agg.properties[0];
+    expect(groupOf(agg)).toBe(0);
+    expect(p.taxBaseShare).toBe(0);
+    expect(rateOf(p)).toMatchObject({
+      appliedRate: 0.6, progressiveDeduction: 0, surchargeRate: undefined, rateClause: "104-1-2",
+      surchargeShortTermClause: surchargeClause, refCalculatedTax: 0,
+    });
+    expect(pdfLine(p, type)).toBe(line);
+  });
+
+  /** 반대 방향(비사업용 토지 단기 → 0원에서는 8호)은 새 가산을 붙이지 않는다 — 0원끼리의 동률일 뿐이다. */
+  it("Z3 비사업용 토지 — 단건 단기 40%는 그대로", () => {
+    const p = run(
+      asset(50_000_000, "2025-06-01", { propertyType: "land", householdHousingCount: 0, isNonBusinessLand: true }),
+      lossLand(60_000_000),
+    ).properties[0];
+    expect(p.taxBaseShare).toBe(0);
+    expect(rateOf(p)).toMatchObject({ appliedRate: 0.4, surchargeRate: undefined, rateClause: "104-1-2", refCalculatedTax: 0 });
+  });
+});
+
+describe("산식 — 기본세율분·가산분을 따로 절사하는 중과는 두 항으로 적는다", () => {
+  it.each([
+    ["F1 1건", [asset(89_000_013, "2014-01-01", house3)], 40_950_006,
+      "(86,500,013 × 24% - 5,760,000) + 86,500,013 × 30% (중과 가산) = 40,950,006"],
+    ["F2 차손 통산", [asset(900_000_019, "2014-01-01", house3), lossLand(800_000_000)], 47_935_011,
+      "(97,500,019 × 35% - 15,440,000) + 97,500,019 × 30% (중과 가산) = 47,935,011"],
+  ] as const)("%s — 금액은 신고 세액 그대로", (_, props, tax, formula) => {
+    const agg = run(...props);
+    expect(groupOf(agg)).toBe(tax);
+    expect(agg.properties[0].refCalculatedTax).toBe(tax);
+    expect(buildCalculatedTaxFormula(agg.properties[0])).toBe(formula);
   });
 });
 
