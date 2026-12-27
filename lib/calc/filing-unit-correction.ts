@@ -8,6 +8,8 @@
 import { collectStepIssues, type ValidationIssue } from "@/lib/calc/transfer-tax-validate";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
+import { priorBasicDeductionIssue } from "./transfer-prior-basic-deduction";
+import { isForeignRealEstateForm } from "./transfer-foreign-scope";
 
 export type FilingUnitCorrection = MultiTransferFormData["correctionKind"] | null;
 
@@ -39,12 +41,16 @@ export function aggregatePenaltyNotice(form: Pick<MultiTransferFormData, "amendm
 /**
  * 마법사 단계 검증 — 신고서 단위 정정 중에는 숨긴 가산세 단계로 막지 않는다(고칠 칸이 없다).
  * 자산 폼 자체가 수정신고면 `AmendmentBlock`이 보이므로 그대로 검증한다.
+ * «기사용 기본공제» 상한은 칸이 있는 단건 화면에서만 본다(다건 안에는 칸이 없고 값도 실리지 않는다).
  */
 export function collectWizardStepIssues(
   step: number,
   form: TransferFormData,
   correction: FilingUnitCorrection,
+  embeddedInMulti = false,
 ): ValidationIssue[] {
   if (step === 3 && correction && !form.amendmentMode) return [];
-  return collectStepIssues(step, form);
+  const issues = collectStepIssues(step, form);
+  const prior = step === 2 && !embeddedInMulti && !isForeignRealEstateForm(form) ? priorBasicDeductionIssue(form) : null;
+  return prior ? [...issues, { step, field: "annualBasicDeductionUsed", message: prior }] : issues;
 }

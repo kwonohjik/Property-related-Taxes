@@ -2,6 +2,8 @@
 
 import { maxAnnualBasicDeductionUsed } from "@/lib/tax-engine/long-residence-basic-deduction";
 import { useMemo } from "react";
+import { ignoredAssetPriorBasicDeductionNotices } from "@/lib/calc/transfer-prior-basic-deduction";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -94,6 +96,11 @@ export function AggregateSettingsPanel({ form, onChange }: AggregateSettingsPane
           이 계산 전에 당해 연도에 이미 사용한 기본공제액 (최대 {maxAnnualBasicDeductionUsed(form.taxYear).toLocaleString("ko-KR")}).
           {form.taxYear >= 2027 && " 250만원을 넘는 금액은 장기거주 1세대1주택(소득세법 §103① 단서)에서 공제받은 금액입니다."}
         </p>
+        {ignoredAssetPriorBasicDeductionNotices(form.properties).map((notice, i) => (
+          <ToneCard key={i} tone="amber">
+            <p className="text-xs">{notice}</p>
+          </ToneCard>
+        ))}
       </div>
 
       {/* 기본공제 배분 전략 */}

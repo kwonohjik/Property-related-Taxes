@@ -1,4 +1,5 @@
-import { maxAnnualBasicDeductionUsed } from "@/lib/tax-engine/long-residence-basic-deduction";
+import { EMBEDDED_PRIOR_BASIC_DEDUCTION_NOTICE, priorBasicDeductionCap } from "@/lib/calc/transfer-prior-basic-deduction";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { TransferFormData, AssetForm, AssetReductionForm, PriorReductionUsageItem } from "@/lib/stores/calc-wizard-store";
 import { DateInput } from "@/components/ui/date-input";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -522,7 +523,7 @@ function PriorReductionUsageInput({
   }
 
   return (
-    <div className="rounded-lg border border-border bg-muted/10 p-4 space-y-3">
+    <div data-field="priorReductionUsage" className="rounded-lg border border-border bg-muted/10 p-4 space-y-3">
       <div>
         <p className="text-sm font-semibold">인별 5년 감면 이력 (조특법 §133)</p>
         <p className="text-xs text-muted-foreground mt-1">
@@ -604,9 +605,12 @@ function PriorReductionUsageInput({
 export function Step5({
   form,
   onChange,
+  embeddedInMulti = false,
 }: {
   form: TransferFormData;
   onChange: (d: Partial<TransferFormData>) => void;
+  /** 다건 자산 편집에 끼워 넣은 화면 — 기사용 기본공제 칸 대신 공통 설정 안내 */
+  embeddedInMulti?: boolean;
 }) {
   function updateAsset(index: number, patch: Partial<AssetForm>) {
     const newAssets = [...form.assets];
@@ -657,24 +661,36 @@ export function Step5({
         transferDate={form.transferDate ?? ""}
       />
 
-      {/* 연간 기사용 기본공제 */}
-      <SectionHeader title="기본공제" description="동일 연도 다른 양도에서 이미 사용한 금액을 입력하세요 (연간 한도 250만원)" />
-      <FieldCard
-        label="기사용 기본공제"
-        unit="원"
-        hint={
-          maxAnnualBasicDeductionUsed(Number((form.transferDate ?? "").slice(0, 4))) > 2_500_000
-            ? "동일 연도 다른 양도에서 이미 사용한 기본공제 금액. 같은 해에 장기거주 1세대1주택(소득세법 §103① 단서)을 먼저 양도해 250만원을 넘게 공제받았으면 그 합계를 입력하세요 (최대 25,000,000)"
-            : "동일 연도 다른 양도에서 이미 사용한 기본공제 금액 (연간 한도 2,500,000)"
-        }
-      >
-        <CurrencyInput
-          label=""
-          hideUnit
-          value={form.annualBasicDeductionUsed}
-          onChange={(v) => onChange({ annualBasicDeductionUsed: v })}
-        />
-      </FieldCard>
+      {/* 연간 기사용 기본공제 — 다건 안에서는 공통 설정 값만 쓰인다 */}
+      {embeddedInMulti ? (
+        <>
+          <SectionHeader title="기본공제" />
+          <ToneCard tone="sky">
+            <p className="text-xs">{EMBEDDED_PRIOR_BASIC_DEDUCTION_NOTICE}</p>
+          </ToneCard>
+        </>
+      ) : (
+        <>
+          <SectionHeader title="기본공제" description="동일 연도 다른 양도에서 이미 사용한 금액을 입력하세요 (연간 한도 250만원)" />
+          <FieldCard
+            label="기사용 기본공제"
+            field="annualBasicDeductionUsed"
+            unit="원"
+            hint={
+              priorBasicDeductionCap(form) > 2_500_000
+                ? "동일 연도 다른 양도에서 이미 사용한 기본공제 금액. 같은 해에 장기거주 1세대1주택(소득세법 §103① 단서)을 먼저 양도해 250만원을 넘게 공제받았으면 그 합계를 입력하세요 (최대 25,000,000)"
+                : "동일 연도 다른 양도에서 이미 사용한 기본공제 금액 (연간 한도 2,500,000)"
+            }
+          >
+            <CurrencyInput
+              label=""
+              hideUnit
+              value={form.annualBasicDeductionUsed}
+              onChange={(v) => onChange({ annualBasicDeductionUsed: v })}
+            />
+          </FieldCard>
+        </>
+      )}
     </div>
   );
 }

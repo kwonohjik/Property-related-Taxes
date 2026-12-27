@@ -33,6 +33,7 @@ import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-h
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
 import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
 import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
+import { giftSurchargeStandardValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
 import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
 import { regionalHousingReductionShape } from "@/lib/validators/acquisition-input-regional";
 import { businessReductionShape } from "@/lib/validators/acquisition-input-business";
@@ -660,6 +661,9 @@ export const acquisitionTaxInputSchema = z.object({
   if (vehicleExempt) issue(["vehicleDeregistrationDate"], vehicleExempt);
   const houseLand = houseLandOnlyIssue(d);
   if (houseLand) issue(["wholeHouseStandardValue"], houseLand);
+  // 조정대상지역 증여 중과의 3억 판정 — ⑧과 같은 술어
+  const giftStd = giftSurchargeStandardValueIssue(d);
+  if (giftStd) issue(["standardValue"], giftStd);
   // 부담부증여와 함께 성립하지 않는 §15① 세율특례 — ⑧과 같은 술어
   const burdenedSpecialIssue = burdenedGiftSpecialRateIssue(d);
   if (burdenedSpecialIssue) issue(["specialRateType"], burdenedSpecialIssue);
