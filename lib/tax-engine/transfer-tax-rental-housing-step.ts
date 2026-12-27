@@ -67,7 +67,6 @@ import { landOnlyAppurtenantHouseYears } from "./land-only-owner-household";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import { showsSurchargeJudgment } from "./transfer-tax-surcharge-predicate";
 import { qualifiesRentalResidenceDeeming } from "./transfer-tax-surcharge-house-set";
-import { RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE } from "./transfer-tax-rental-housing-step-notices";
 import { rentalSurchargeLthdExcluded } from "./transfer-tax-rental-housing-step-notices";
 import { buildRentalSpecialNotices } from "./transfer-tax-rental-housing-step-notices";
 import { pushRentalTaxStageSteps } from "./transfer-tax-rental-housing-step-notices";
@@ -245,9 +244,7 @@ export function runRentalHousingExceptionStep(
     : { ...surchargeForLthd, isSurchargeCase: false, isSurchargeApplied: false };
   // 위기 취득(부칙 §14① — 세율만 기본세율)이면 「중과세율을 적용하는 주택」이라는 문구가 사실과 맞지 않아 상수를 가른다.
   const surchargeLthdNotice = lthdExcludedBySurcharge
-    ? surchargeForLthd.rateSurchargeStatutoryExcluded
-      ? RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE
-      : rentalSurchargeLthdExcluded(effectiveInput.transferDate).notice
+    ? rentalSurchargeLthdExcluded(effectiveInput.transferDate, surchargeForLthd.rateSurchargeStatutoryExcluded).notice
     : undefined;
   const calcRhe = (rhInput: RentalHousingExceptionInput, eligibilityOverride?: EligibilityResult) => calculateRentalHousingException(
     rhInput,

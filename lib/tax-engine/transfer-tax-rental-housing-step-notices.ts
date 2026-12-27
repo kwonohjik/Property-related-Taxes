@@ -35,12 +35,22 @@ import { TRANSFER_AMENDMENT_2027 } from "./legal-codes/transfer-amendment-2027";
 export const RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE =
   "다주택 중과세율을 적용하는 주택이라 장기보유특별공제를 적용하지 않았습니다(소득세법 §95② — 제104조제7항 각 호에 따른 자산은 공제 대상에서 제외).";
 
-/** SR1225-63 — 양도일에 맞는 고지와 근거. 2028.1.1. 이후는 §95④ 2호 · 「장기거주 소득공제」다. */
-export function rentalSurchargeLthdExcluded(transferDate: Date): { notice: string; basis: string } {
-  if (!isLthdExclusionClause4Era(transferDate)) return { notice: RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE, basis: "소득세법 §95②" };
+/** SR1225-63 — 양도일에 맞는 고지와 근거. 2028.1.1. 이후는 §95④ 2호 · 「장기거주 소득공제」다. `crisisAcq`는 위기 취득(세율만 기본세율) 갈래다. */
+export function rentalSurchargeLthdExcluded(transferDate: Date, crisisAcq = false): { notice: string; basis: string } {
+  if (!isLthdExclusionClause4Era(transferDate)) {
+    return { notice: crisisAcq ? RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE : RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE, basis: "소득세법 §95②" };
+  }
   const basis = TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE;
-  return { notice: `다주택 중과세율을 적용하는 주택이라 장기거주 소득공제를 적용하지 않았습니다(${basis} — 제104조제7항 각 호에 따른 자산은 공제 대상에서 제외).`, basis };
+  const notice = crisisAcq
+    ? `${CRISIS_ACQ_LEAD}장기거주 소득공제를 적용하지 않았습니다(${basis} — 같은 항 자산은 공제 대상에서 제외).`
+    : `다주택 중과세율을 적용하는 주택이라 장기거주 소득공제를 적용하지 않았습니다(${basis} — 제104조제7항 각 호에 따른 자산은 공제 대상에서 제외).`;
+  return { notice, basis };
 }
+
+/** 위기 취득 고지의 앞머리 — 양도일 연혁과 무관한 부분 */
+const CRISIS_ACQ_LEAD =
+  `양도 주택을 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}부터 ${CRISIS_ACQ_EXCLUSION_WINDOW.end}까지 취득해 다주택 중과세율 대신 기본세율을 적용했지만, ` +
+  "다주택 중과 대상(제104조제7항 각 호에 따른 자산)이라 ";
 
 /**
  * MHS2612-MS-18 — 위기 취득(부칙 §14① · 세율만 기본세율)인 ⑳ 주택의 장기보유특별공제 배제 고지.
@@ -48,8 +58,7 @@ export function rentalSurchargeLthdExcluded(transferDate: Date): { notice: strin
  * 날짜 표기는 중과 판정 설명문(`multi-house-surcharge-narrative-steps.ts`)과 같은 상수다.
  */
 export const RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE =
-  `양도 주택을 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}부터 ${CRISIS_ACQ_EXCLUSION_WINDOW.end}까지 취득해 다주택 중과세율 대신 기본세율을 적용했지만, ` +
-  `다주택 중과 대상(제104조제7항 각 호에 따른 자산)이라 장기보유특별공제를 적용하지 않았습니다(${TRANSFER.LONG_TERM_DEDUCTION} — 같은 항 자산은 공제 대상에서 제외).`;
+  `${CRISIS_ACQ_LEAD}장기보유특별공제를 적용하지 않았습니다(${TRANSFER.LONG_TERM_DEDUCTION} — 같은 항 자산은 공제 대상에서 제외).`;
 
 type NblSplit = ReturnType<typeof splitAppurtenantExcess>;
 type LaterLandSplit = ReturnType<typeof splitLaterAcquiredLand>;
