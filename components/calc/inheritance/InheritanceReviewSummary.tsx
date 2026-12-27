@@ -14,6 +14,7 @@
  */
 
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
+import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import type { FormState } from "./shared";
 import { resolveInheritanceFilingStatus } from "./shared";
 import type { Step4Autos } from "./steps";
@@ -108,7 +109,7 @@ export function InheritanceReviewSummary({
 
   // 세액공제·납부 방법
   const credits: string[] = [];
-  if (form.isFiledOnTime) credits.push("신고세액공제 3%");
+  if (form.isFiledOnTime) credits.push(`신고세액공제${form.deathDate ? ` ${filingCreditPercent(form.deathDate)}%` : ""}`);
   // 아래 둘도 ④ creditInput이 같은 게이트를 건다(InheritanceTaxForm.tsx:346·354).
   if (isManualItemActive(form, "foreignTax") && has(form.foreignTaxPaid))
     credits.push("외국납부세액공제");

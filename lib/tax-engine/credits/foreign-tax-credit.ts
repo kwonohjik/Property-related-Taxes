@@ -59,6 +59,23 @@ export const GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE =
   "외국 재산이 창업자금·가업승계 과세특례분이나 합산배제 증여재산이면 이 공제를 어느 계산에서 뺄지 " +
   "법령·해석례에서 기준을 찾지 못했습니다. 일반 증여분 세액이 없거나 적으면 공제되지 않거나 줄어듭니다 — 확인 필요.";
 
+/**
+ * 상속세 외국납부세액공제가 남은 산출세액 때문에 줄어든 사유 — 계산 단계(PDF)와 결과 카드가 같이 쓴다.
+ * 남은 산출세액에는 세대생략 할증이 들어 있어, 할증이 있으면 그 사실을 적는다(공제액이 §26 산출세액보다 클 수 있다).
+ */
+export function foreignCreditClampReason(p: {
+  giftTaxCredit: number;
+  specialTreatmentCredit: number;
+  hasSurcharge: boolean;
+}): string {
+  const tax = p.hasSurcharge ? "산출세액(세대생략 할증 포함)" : "산출세액";
+  const prior = [
+    p.giftTaxCredit > 0 ? "증여세액공제" : "",
+    p.specialTreatmentCredit > 0 ? "조특법 특례 증여세 공제" : "",
+  ].filter(Boolean);
+  return prior.length > 0 ? `${prior.join("·")} 뒤 남은 ${tax}까지만 공제` : `${tax}까지만 공제`;
+}
+
 // ============================================================
 // 외국납부세액공제 계산
 // ============================================================

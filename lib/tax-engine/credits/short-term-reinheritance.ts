@@ -77,11 +77,17 @@ export function isShortTermReinheritPre2020Regime(deathDate: string | undefined)
  *   "N년 이내" = band N. band 0(동일일) → 100%.
  */
 export function getShortTermReinheritRate(band: number): number {
-  if (band <= 0) return 1.0; // 동일일(부부 동시사망 등): 1년 이내 = 100%
+  // 같은 날 이어서 사망한 재상속: 1년 이내 = 100%. 동시에 사망한 것으로 추정되면(민법 §30) 서로 상속하지 않아 재상속이 아니다
+  if (band <= 0) return 1.0;
   for (const { maxYears, rate } of SHORT_TERM_CREDIT_RATES) {
     if (band <= maxYears) return rate;
   }
   return 0; // 10년 초과
+}
+
+/** 공제율 구간 표시 — 같은 날 재상속(band 0)도 §30②2호 첫 구간 「1년 이내」다 */
+export function shortTermReinheritBandLabel(band: number): string {
+  return `${Math.max(1, band)}년 이내`;
 }
 
 // ============================================================
@@ -315,7 +321,7 @@ export function calcShortTermReinheritCredit(
   }
 
   breakdown.push({
-    label: `단기재상속 공제율 (경과 구간 ${elapsedYears}년 → ${creditRate * 100}%)`,
+    label: `단기재상속 공제율 (경과 구간 ${shortTermReinheritBandLabel(elapsedYears)} → ${creditRate * 100}%)`,
     amount: rawCredit,
     lawRef: TAX_CREDIT.SHORT_TERM_REINH,
   });
