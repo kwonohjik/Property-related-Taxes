@@ -167,7 +167,7 @@ describe("N-72 — 이력의 재산 종류·이름", () => {
 
   it.each([
     ["단일 재산", land, ["real_estate_land", "양평 토지"]],
-    ["여러 재산 = 첫 재산", rec("M", "2021-03-01", items(estate("cash", "현금", EOK), estate("real_estate_land", "토지", 2 * EOK))), ["cash", "현금"]],
+    ["같은 종류 여러 재산 = 첫 재산", rec("M", "2021-03-01", items(estate("cash", "현금1", EOK), estate("cash", "현금2", 2 * EOK))), ["cash", "현금1"]],
     ["주식만", rec("S", "2021-03-01", { giftItems: [], stockItems: [estate("listed_stock", "갑전자", EOK)] as EstateItem[] }), ["listed_stock", "갑전자"]],
     ["받는 자산 종류에 없는 재산(대여금) — 이름만", rec("R", "2021-03-01", items({ ...estate("receivable", "대여금", EOK), receivablePrincipal: EOK })), [undefined, "대여금"]],
     ["이름 없음", rec("N", "2021-03-01", items(estate("cash", "  ", EOK))), ["cash", undefined]],
@@ -197,6 +197,15 @@ describe("N-72 — 이력의 재산 종류·이름", () => {
     expect(gb).toEqual({ total: 3 * EOK, unlistedStock: 0, realEstate: 0, unknownType: 3 * EOK });
   });
 
+  it("종류가 섞인 이력 — 상속 모드는 종류를 비우고 재산명만 옮긴다(물납 구분은 「종류 미선택」) · 증여 모드는 종전대로 첫 재산", async () => {
+    const mix = rec("X", "2021-03-01", items(estate("real_estate_land", "토지", EOK), estate("cash", "현금", 9 * EOK)));
+    const g = inheritanceRow(mix);
+    expect([g.propertyCategory, g.propertyName]).toEqual([undefined, "토지"]);
+    expect([giftRow(mix).propertyCategory, giftRow(mix).propertyName]).toEqual(["real_estate_land", "토지"]);
+    const { r } = await run([{ ...g, doneeId: "son", beneficiaryType: "heir" as const, doneeRelation: "lineal_descendant" as const }]);
+    expect((r as unknown as Record<string, unknown>).paymentInKindGifts).toEqual({ total: 10 * EOK, unlistedStock: 0, realEstate: 0, unknownType: 10 * EOK });
+  });
+
   it("재산 종류가 섞인 상속 모드 후보에만 확인 표시를 단다", () => {
     const flag = (r: CalculationRecord) => filterInheritancePriorGiftCandidates([r], DEATH, []).candidates[0].mixedPropertyTypes;
     expect(flag(rec("A", "2021-03-01", items(estate("real_estate_land", "토지", EOK), estate("cash", "현금", EOK))))).toBe(true);
@@ -215,9 +224,18 @@ describe("N-73 — 상속개시일과 같은 날 증여 이력", () => {
     expect(warnings).toEqual([
       {
         calculationId: "H", reason: "future_date",
-        message: "H: 상속개시일과 같은 날 증여 (2025-06-01) — 사망 전에 한 증여이면 「직접 입력하기」로 넣으세요. 같은 날 증여의 상속세 과세가액 가산 여부는 확인 필요",
+        message: "H: 상속개시일과 같은 날 증여 (2025-06-01) — 피상속인이 사망 전에 한 증여이면 「직접 입력하기」로 넣으세요. 같은 날 증여의 상속세 과세가액 가산 여부는 확인 필요",
       },
     ]);
+  });
+
+  it("반대편 부모·감면 농지 이력은 같은 날이어도 그 사유로 제외한다 — 직접 입력을 권하는 같은 날 안내를 붙이지 않는다", () => {
+    const mother = rec("MO", DEATH, { ...items(estate("cash", "현금", EOK)), donor: "mother" } as Partial<GiftFormState>);
+    const farm = rec("FARM", DEATH, items({ ...estate("real_estate_land", "농지", 3 * EOK), isFarmlandGiftReduction: true }));
+    const { candidates, warnings } = filterInheritancePriorGiftCandidates([mother, farm], DEATH, [], "male");
+    expect(candidates).toEqual([]);
+    expect(warnings.map((w) => w.reason)).toEqual(["not_decedent_parent", "farmland_reduced"]);
+    expect(warnings.map((w) => w.message).join()).not.toContain("같은 날 증여");
   });
 
   it("다음 날은 종전 문구 · 전날은 후보", () => {

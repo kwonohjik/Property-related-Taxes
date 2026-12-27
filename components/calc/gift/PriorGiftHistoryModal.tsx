@@ -275,10 +275,10 @@ function CandidateCard({
         </p>
       )}
 
-      {/* 재산 종류가 섞인 이력 — 자산 종류는 첫 재산 것 하나만 옮긴다. 물납 요건·한도가 이 값으로 증여재산가액 전부를 나눈다 */}
+      {/* 재산 종류가 섞인 이력 — 물납 요건·한도가 자산 종류 하나를 증여재산가액 전부에 쓰므로 종류를 비워 둔다 */}
       {candidate.mixedPropertyTypes && (
         <p data-testid="prior-gift-candidate-mixed-property" className="text-caption text-amber-700 dark:text-amber-300">
-          • 재산 종류가 여럿인 이력입니다 — 「자산 종류」·「자산 명칭」은 첫 재산의 것으로 채웁니다. 물납 요건·한도 계산에도 쓰이니 불러온 뒤 확인하세요
+          • 재산 종류가 여럿인 이력입니다 — 「자산 종류」는 비워 두고 「자산 명칭」만 첫 재산의 것으로 채웁니다. 물납 한도 계산에서는 이 증여를 물납할 재산에 넣지 않습니다
         </p>
       )}
 

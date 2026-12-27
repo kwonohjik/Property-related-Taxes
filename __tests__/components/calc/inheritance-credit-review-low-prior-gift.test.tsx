@@ -80,7 +80,7 @@ describe("이력 조회 창", () => {
     listMock.mockResolvedValue([rec("SAME", DEATH, ["cash"])]);
     render(modal("inheritance"));
     fireEvent.click(await screen.findByText(/제외된 이력 1건/));
-    expect(screen.getByText(/상속개시일과 같은 날 증여 \(2025-06-01\) — 사망 전에 한 증여이면 「직접 입력하기」로 넣으세요/)).toBeTruthy();
+    expect(screen.getByText(/상속개시일과 같은 날 증여 \(2025-06-01\) — 피상속인이 사망 전에 한 증여이면 「직접 입력하기」로 넣으세요/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("증여일이 상속개시일 이후");
     expect(screen.getByRole("button", { name: /직접 입력하기/ })).toBeTruthy();
   });
@@ -89,7 +89,7 @@ describe("이력 조회 창", () => {
     listMock.mockResolvedValue([rec("MIX", "2021-03-01", ["real_estate_land", "cash"]), rec("ONE", "2020-03-01", ["cash"])]);
     render(modal("inheritance"));
     const mix = await screen.findByTestId("prior-gift-candidate-MIX");
-    expect(within(mix).getByTestId(NOTICE).textContent).toContain("「자산 종류」·「자산 명칭」은 첫 재산의 것으로 채웁니다");
+    expect(within(mix).getByTestId(NOTICE).textContent).toContain("「자산 종류」는 비워 두고");
     expect(within(screen.getByTestId("prior-gift-candidate-ONE")).queryByTestId(NOTICE)).toBeNull();
     cleanup();
     render(modal("gift"));

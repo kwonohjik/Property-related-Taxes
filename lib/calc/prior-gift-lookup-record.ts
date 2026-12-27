@@ -295,7 +295,7 @@ export function readHistoryProperty(
   return { propertyCategory: category, propertyName: name || undefined };
 }
 
-/** 재산 종류가 둘 이상인 이력인가 — `readHistoryProperty`는 첫 재산의 종류만 옮긴다 */
+/** 재산 종류가 둘 이상인 이력인가 — `readHistoryProperty`는 첫 재산의 종류만 읽으므로 상속 모드는 이때 종류를 비운다 */
 export function hasMixedPropertyTypes(input: Record<string, unknown>): boolean {
   return new Set(historyItems(input).map((i) => i?.category)).size > 1;
 }

@@ -161,7 +161,7 @@ export interface PriorGiftCandidate {
   propertyCategory?: GiftPriorPropertyCategory;
   /** 출처 EstateItem.name → PriorGift.propertyName 자동 prefill */
   propertyName?: string;
-  /** 상속 모드 — 재산 종류가 둘 이상인데 자산 종류는 첫 재산의 것으로 채운다(카드 안내 — 물납 요건·한도가 자산 종류를 읽는다) */
+  /** 상속 모드 — 재산 종류가 둘 이상이라 자산 종류를 비워 둔다(카드 안내 — 물납 요건·한도가 자산 종류를 읽는다) */
   mixedPropertyTypes?: boolean;
   /** 조특법 특례 이력(적격·새 형식)만 — 특례 행·일반 행 분리 정보. 없으면 종전 일반 행 1개 */
   special?: PriorGiftCandidateSpecial;
