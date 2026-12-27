@@ -133,6 +133,8 @@ export interface CompanionBuildContext {
   primaryAcquisitionCause: TransferTaxItemInput["acquisitionCause"];
   primaryEngineInput: {
     householdHousingCount: number;
+    /** SR1225-79 — 주 자산에 다른 보유 주택 목록이 있다(컴패니언 명부 없는 중과 고지 문구 전용 · 세액 불변). */
+    rosterOnPrimaryAsset?: boolean;
     isRegulatedArea: boolean;
     wasRegulatedAtAcquisition: boolean;
     /**

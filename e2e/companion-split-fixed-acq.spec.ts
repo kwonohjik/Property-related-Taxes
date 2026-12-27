@@ -31,7 +31,8 @@ const second = {
   ...makeDefaultAsset(2),
   assetId: "a2",
   addressJibun: "서울 강남구 테스트동 1-1",
-  regionCode: "1168010100",
+  // SR1225-79(Q-40) — 묶인 주택 중 하나라도 조정대상지역이면 같은 날 양도 묶음 차단이 걸린다. 두 번째 자산도 비조정 지역 코드(인천 서구)로 둔다.
+  regionCode: "2826010100",
   assetKind: "housing",
   acquisitionCause: "purchase",
   acquisitionDate: "2015-06-01",

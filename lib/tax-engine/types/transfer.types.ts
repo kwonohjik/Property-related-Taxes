@@ -386,6 +386,12 @@ export interface TransferTaxInput {
   /** 세대 보유 주택 수 */
   householdHousingCount: number;
   /**
+   * SR1225-79 — 함께 양도 컴패니언 전용 엔진 내부 값(⑭ `bundled-split-helpers`가 싣는다 · ⑫ Zod에 없다 — 클라이언트가 보낼 수 없다).
+   * 주 자산에 다른 보유 주택 목록이 있는데 이 자산에는 목록이 닿지 않았다 — 명부 없는 중과 고지가 「목록이 입력되지 않아」 대신
+   * 「목록은 첫 자산에만 적용되어」로 시작한다(`noRosterSurchargeFallbackNotice`). 세액 불변.
+   */
+  rosterOnPrimaryAsset?: boolean;
+  /**
    * §104①4호 단서(영 §167의6 1호) — 양도 당시 양도자가 속한 1세대가 **다른** 분양권
    * (주택의 입주자로 선정된 지위)을 보유하지 않는지. `propertyType === "presale_right"` +
    * 2018.1.1~2021.5.31 양도 + 조정대상지역 조합에서만 의미가 있다. 미제공 시 단서 불성립

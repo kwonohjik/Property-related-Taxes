@@ -361,6 +361,7 @@ export function calculateBundledTransfer(
       primaryAcquisitionCause: data.acquisitionCause,
       primaryEngineInput: {
         householdHousingCount: engineInput.householdHousingCount,
+        rosterOnPrimaryAsset: (engineInput.houses?.length ?? 0) > 0, // SR1225-79
         // 세대 단위 — 컴패니언 주택도 §89②·§104⑦ 판정을 받아야 한다(R-5).
         presaleRights: engineInput.presaleRights,
         rightThreeYearException: engineInput.rightThreeYearException,

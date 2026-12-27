@@ -559,7 +559,7 @@ function calculateTransferTaxCore(
   for (const n of [landOnlyOtherHouseholdRateNotice(effectiveInput), landOnlyMergeDateAppliedNotice(effectiveInput), landOnlyOtherHouseholdAppurtenantCardNotice(effectiveInput), landOnlyMergeDateAppurtenantCardNotice(effectiveInput), landOnlyOtherHouseholdAppurtenantCardRateNotice(effectiveInput), appurtenantCardSurchargeNotice(effectiveInput), appurtenantCardLaterLandNotice(effectiveInput)]) if (n) warnings.push(n);
   // 명부 없이 원시 플래그로 중과를 건 경우 — 다른 주택이 각 호에 해당하면 결론이 바뀔 수 있다(확인 필요).
   const surchargeFallbackNotice = noRosterSurchargeFallbackNotice({
-    houses: effectiveInput.houses, rosterInputUnavailable: hasNoMergeRosterInputPath(effectiveInput),
+    houses: effectiveInput.houses, rosterInputUnavailable: hasNoMergeRosterInputPath(effectiveInput), rosterOnPrimaryAsset: effectiveInput.rosterOnPrimaryAsset, // SR1225-79
     householdHousingCount: effectiveInput.householdHousingCount,
     presaleRights: effectiveInput.presaleRights,
     multiHouseSurchargeResult,

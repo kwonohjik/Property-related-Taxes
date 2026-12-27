@@ -424,6 +424,8 @@ export function noRosterSurchargeFallbackNotice(args: {
    * 「목록에 입력하면 판정합니다」는 막다른 안내라, 입력 칸이 있는 양도소득세 계산기(부담부증여)로 안내한다(1h-G1-11 · 결정 #25).
    */
   rosterInputUnavailable?: boolean;
+  /** SR1225-79 — 함께 양도 컴패니언: 주 자산에 목록이 있다. 「목록이 입력되지 않아」 대신 「목록은 첫 자산에만 적용되어」로 적는다. */
+  rosterOnPrimaryAsset?: boolean;
   houses?: readonly unknown[];
   householdHousingCount: number;
   /** 세대 보유 조합원입주권·분양권 — fallback이 주택 수에 더한 산입 권리(`noRosterCountedRightCount`)를 문안에 밝힌다 */
@@ -437,11 +439,14 @@ export function noRosterSurchargeFallbackNotice(args: {
   const tail = args.rosterInputUnavailable
     ? `보유 주택이 이에 해당하면 중과가 배제될 수 있으나, 증여세 계산 화면에는 다른 보유 주택 목록 입력 칸이 없어 판정하지 않았습니다. ` +
       `양도소득세 계산기(부담부증여)에서 다른 보유 주택 목록을 입력해 확인하세요(확인 필요)`
-    : `보유 주택이 이에 해당하면 중과가 배제될 수 있으니, 다른 보유 주택 목록에 주택을 입력하면 판정합니다(확인 필요)`;
+    : args.rosterOnPrimaryAsset
+      ? `보유 주택이 이에 해당하면 중과가 배제될 수 있으니, 주택마다 따로 계산해 확인하세요(확인 필요)`
+      : `보유 주택이 이에 해당하면 중과가 배제될 수 있으니, 다른 보유 주택 목록에 주택을 입력하면 판정합니다(확인 필요)`;
+  const lead = args.rosterOnPrimaryAsset ? "다른 보유 주택 목록은 첫 자산에만 적용되어, 이 자산은 " : "다른 보유 주택 목록이 입력되지 않아 ";
   if (r > 0) {
     const total = n + r;
     return (
-      `다른 보유 주택 목록이 입력되지 않아 「세대 보유 주택 수」(${n}채)에 함께 입력한 조합원입주권·분양권 ${r}개를 더한 ${total}개와 ` +
+      `${lead}「세대 보유 주택 수」(${n}채)에 함께 입력한 조합원입주권·분양권 ${r}개를 더한 ${total}개와 ` +
       `조정대상지역 여부만으로 ` +
       (total >= 3 ? "주택과 조합원입주권·분양권 수의 합이 3 이상인 1세대" : "주택과 조합원입주권·분양권을 각각 1개씩 소유한 1세대") +
       ` 중과를 적용했습니다. ${rightClauses(total)} — ${tail}`
@@ -460,7 +465,7 @@ export function noRosterSurchargeFallbackNotice(args: {
         `15호(제155조 또는 「조세특례제한법」에 따라 1세대가 국내에 1개의 주택을 소유하고 있는 것으로 보거나 1세대 1주택으로 보아 ` +
         `제154조제1항이 적용되는 주택으로서 같은 항의 요건을 모두 충족하는 주택) 등에 해당하는 주택을 중과 대상에서 제외합니다`;
   return (
-    `다른 보유 주택 목록이 입력되지 않아 「세대 보유 주택 수」(${n}채)와 조정대상지역 여부만으로 ` +
+    `${lead}「세대 보유 주택 수」(${n}채)와 조정대상지역 여부만으로 ` +
     `${SURCHARGE_HOUSEHOLD_LABEL[n >= 3 ? "multi_house_3plus" : "multi_house_2"]} 중과를 적용했습니다. ${clauses} — ${tail}`
   );
 }

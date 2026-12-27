@@ -355,6 +355,7 @@ export function runRedevelopmentGainSteps(
     ? undefined
     : noRosterSurchargeFallbackNotice({
         houses: input.houses,
+        rosterOnPrimaryAsset: input.rosterOnPrimaryAsset, // SR1225-79
         householdHousingCount: input.householdHousingCount,
         presaleRights: input.presaleRights,
         multiHouseSurchargeResult,
