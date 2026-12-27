@@ -26,6 +26,7 @@ export function lossOffsetRateBasisNotice(
     const keyOf = (u: AppliedUnit) =>
       lossOffsetRateKey({
         ...u.applied,
+        rateClause: u.applied.rateClause,
         propertyType: r.correctedItem.propertyType,
         propertyId: r.item.propertyId,
         transferDate: r.correctedSingleInput.transferDate,
