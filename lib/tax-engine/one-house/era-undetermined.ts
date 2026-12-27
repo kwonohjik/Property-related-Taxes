@@ -118,6 +118,7 @@ export const NON_RESIDENT_THREE_YEAR_COUNT_ID = "154-8-2-holding-count-start-unv
 export const RESIDENCE_INTERVAL_CONSOLIDATION_ID = "154-1-residence-interval-consolidation-unverified";
 /** 집행기준 89-154-24(주택 사용기간 통산) vs 시행령 §154⑤ 단서(다시 주거용으로 사용한 날부터 · 2024.2.29. 이후 양도) — 기산 독법 확인 필요 */
 export const NON_HOUSING_USE_154_5_READING_ID = "154-5-non-housing-use-reading-unverified";
+export const NON_HOUSING_USE_PRE_ACQUISITION_ID = "154-8-3-non-housing-use-before-acquisition-unverified";
 
 export const REINHERITANCE_REFERENCE_DATE_ID = "155-2-reinheritance-reference-date-unverified";
 /** 2010.2.18. 전 동거봉양 예외 고지 — 비과세 전제(D-69). */
@@ -176,6 +177,7 @@ export const ERA_UNDETERMINED_IDS = new Set([
   NON_RESIDENT_THREE_YEAR_COUNT_ID,
   RESIDENCE_INTERVAL_CONSOLIDATION_ID,
   NON_HOUSING_USE_154_5_READING_ID,
+  NON_HOUSING_USE_PRE_ACQUISITION_ID,
 ]);
 
 const law = (s: string) => `${TRANSFER.ONE_HOUSE_REQUIREMENT}${s}`;
@@ -204,6 +206,8 @@ export interface EraNoticeRelevance {
   nonResidentThreeYearReadingDecides?: () => boolean;
   /** 집행기준 89-154-24 통산 vs §154⑤ 단서 문언(다시 주택이 된 날부터) — 문언대로 센 반사실의 본체 판정 결론이 다른가 */
   nonHousingUseReadingDecides?: () => boolean;
+  /** Q-6 — 취득일(상속개시일·증여일) 전 점포 사용분을 빼지 않으면 본체 판정 결론이 다른가 */
+  nonHousingUsePreAcquisitionDecides?: () => boolean;
   /** I-25 — 거주 구간을 날수로 이어 붙여 센 개월이면 과세 → 비과세·부분과세로 바뀌는가(반대 방향은 고지하지 않는다 — Q-26) */
   residenceConsolidationDecides?: (dayShiftedMonths: number) => boolean;
   /**
@@ -495,6 +499,24 @@ export function collectEraUndetermined(
         "주택 외 용도로 사용한 기간을 보유기간에서 빼고 주택으로 사용한 기간을 통산해 판정했습니다(집행기준 89-154-24). " +
         `${TRANSFER.ONE_HOUSE_REQUIREMENT}⑤ 단서(2024년 2월 29일 시행)의 문언대로 다시 주거용으로 사용한 날부터 세면 결론이 달라집니다 — ` +
         "정면 해석을 확인하지 못해 확인이 필요합니다.",
+    });
+  }
+
+  /*
+   * 결정 Q-6 (N-10) — 동일세대 상속·증여 통산 기간(취득일 전) 중의 점포 사용분도 통산에서 뺐다. §154⑧3호는 「상속받은 주택」의 동일세대
+   * 보유·거주 기간을 통산한다고만 해 점포 기간의 처리를 적지 않았고 정면 해석도 확인하지 못했다. 빼지 않으면 결론이 달라질 때만 확인 필요.
+   */
+  if (
+    input.nonHousingUsePeriod &&
+    !input.nonHousingToHousingConversion &&
+    input.nonHousingUsePeriod.startDate < input.acquisitionDate &&
+    (relevance?.nonHousingUsePreAcquisitionDecides?.() ?? true)
+  ) {
+    out.push({
+      id: NON_HOUSING_USE_PRE_ACQUISITION_ID,
+      reason:
+        "상속개시일·증여일 전 동일세대 통산 기간 중 주택 외 용도로 사용한 기간도 보유기간에서 뺐습니다(집행기준 89-154-24의 " +
+        "「주택으로 사용한 기간을 통산」). 빼지 않으면 결론이 달라집니다 — 통산 기간에 이 셈을 적용한 정면 해석을 확인하지 못해 확인이 필요합니다.",
     });
   }
 

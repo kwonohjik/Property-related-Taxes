@@ -178,6 +178,14 @@ export function buildEraNoticeRelevance(ctx: {
     nonHousingUseReadingDecides: () => {
       const p = input.nonHousingUsePeriod;
       if (!p || article89Excluded) return false;
+      // 「다시 주택이 된 날부터」 = 시작을 어떤 기산일보다 앞으로 둔다(엔진이 기산일로 자른다 — 동일세대 통산은 취득일 전이 기산일이다).
+      const v = core({ ...input, nonHousingUsePeriod: { ...p, startDate: new Date(0) } });
+      return `${v.isExempt}|${v.isPartialExempt}` !== `${verdict.isExempt}|${verdict.isPartialExempt}`;
+    },
+    // Q-6 — 취득일 전 사용분을 빼지 않은 반사실.
+    nonHousingUsePreAcquisitionDecides: () => {
+      const p = input.nonHousingUsePeriod;
+      if (!p || article89Excluded) return false;
       const v = core({ ...input, nonHousingUsePeriod: { ...p, startDate: input.acquisitionDate } });
       return `${v.isExempt}|${v.isPartialExempt}` !== `${verdict.isExempt}|${verdict.isPartialExempt}`;
     },
