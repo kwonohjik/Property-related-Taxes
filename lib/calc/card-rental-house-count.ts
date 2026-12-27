@@ -34,12 +34,15 @@ export function cardRentalSurchargeHouseCount(
 }
 
 /**
- * 양도 주택 취득 경위(`selling-house-origin-scope.ts` — 원조합원 기존주택 취득일 · 상가 출자 원조합원)를 묻고 싣는 「다른 주택」 수 — 명부 행 + 카드 임대 호.
- * 중과 축의 ⑤ 질문 · ④ 양도 행 · ⑧ 검증 · 한시배제 창 게이트가 함께 쓴다. 두 곳은 명부 행만 센다.
+ * 양도 주택 취득 경위(`selling-house-origin-scope.ts` — 원조합원 기존주택 취득일 · 상가 출자 원조합원)를 묻고 싣는 「다른 주택·권리」 수 — 명부 행 + 카드 임대 호 + 분양권·입주권 행.
+ * 중과 축의 ⑤ 질문 · ④ 양도 행(`buildHousesPayload`의 `originHouseRows`) · ⑧ 검증 · 한시배제 창 게이트가 함께 쓴다. 두 곳은 명부 주택 행만 센다.
  *  - 「소득세법 시행령」 §155① 종전주택 취득일 대체(`sellingHousePreviousDateOverride`) — 짝이 될 신규 주택은 명부에서 고른다.
  *  - 1세대1주택 판정 메뉴 — 중과를 판정하지 않는다.
- * 분양권·입주권은 세지 않는다 — 다른 주택 없이 권리만 있는 세대에는 이 질문이 열리지 않는다(기존 동작).
+ * 분양권·입주권도 센다 — 중과 주택 수에 들어가므로, 다른 주택 없이 권리만 있는 세대도 양도 주택의 취득 경위(위기 취득 특례 배제 · 한시 유예 기산일)가
+ * 결론을 가른다. ④가 양도 행을 싣는 조건(`presaleRightsCount > 0`)과 같은 수(폼 행 수 그대로)다.
  */
-export function sellingOriginHouseRows(form: Parameters<typeof cardRentalSurchargeHouseCount>[0]): number {
-  return (form.houses?.length ?? 0) + cardRentalSurchargeHouseCount(form);
+export function sellingOriginHouseRows(
+  form: Parameters<typeof cardRentalSurchargeHouseCount>[0] & Partial<Pick<TransferFormData, "presaleRights">>,
+): number {
+  return (form.houses?.length ?? 0) + cardRentalSurchargeHouseCount(form) + (form.presaleRights?.length ?? 0);
 }
