@@ -452,7 +452,7 @@ function checkExemptionCore(
         });
       }
       if (heritageOverlap) {
-        basisParts.push("§155⑥ 문화유산 주택 제외");
+        basisParts.push(`${shortArticle(TRANSFER.CULTURAL_HERITAGE_HOUSE)} 문화유산 주택 제외`);
         exceptions.push({
           id: "155-6-1ho-cultural-heritage",
           label: "문화유산 주택",

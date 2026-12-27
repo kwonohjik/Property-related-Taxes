@@ -137,7 +137,7 @@ function deemedSourceLabel(input: MultiHouseSurchargeInput): string {
     case "inherited_general_house":
       return "상속주택 보유 일반주택 1세대1주택 의제(§155②)";
     case "cultural_heritage_house":
-      return "문화유산 주택 보유 일반주택 1세대1주택 의제(§155⑥)";
+      return "문화유산 주택 보유 일반주택 1세대1주택 의제(§155⑥1호)";
     case "unavoidable_outside_capital_house":
       return "수도권 밖 부득이한 사유 주택 보유 일반주택 1세대1주택 의제(§155⑧)";
     case "long_term_rental_residence":
