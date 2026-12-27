@@ -167,7 +167,12 @@ export function buildPrhpTable2ReadingNotice(
  * STEP 1a 조기반환에 실을 §155⑳ 안내 전부 — ㉒ 사후 추징 안내 + 판정 보류·확인 필요 고지(OH-40·§7-5).
  * 조기반환은 STEP 2.5를 건너뛰므로 특례 경로의 안내가 여기서만 닿는다.
  */
-export function rentalNoticesForEarlyReturn(effectiveInput: TransferTaxInput, unmet: PrhpUnmet | undefined): string[] {
+export function rentalNoticesForEarlyReturn(
+  effectiveInput: TransferTaxInput,
+  unmet: PrhpUnmet | undefined,
+  /** 세대 구성이 해석 없는 겹침(§155⑥·⑧)을 인정하고 성립했을 때의 「확인 필요」 */
+  overlapNotice?: string,
+): string[] {
   if (effectiveInput.rentalHousingException?.scenario !== "A") return [];
   const eligibility = judgeRentalHousingEligibility(effectiveInput);
   if (!eligibility) return [];
@@ -176,7 +181,8 @@ export function rentalNoticesForEarlyReturn(effectiveInput: TransferTaxInput, un
   // 세대 구성 불성립(composition)도 「특례를 적용했습니다」가 사실이 아니다(composition-revoke D-2).
   const pending = unmet ? undefined : buildRentalPeriodPendingNotice(eligibility.periodPendingUnitIndexes);
   const consolidation = rentalResidenceConsolidationText(effectiveInput);
-  return [...(pending ? [pending] : []), ...(consolidation ? [consolidation] : []), ...(eligibility.notices ?? [])];
+  const overlap = !unmet && overlapNotice ? [overlapNotice] : [];
+  return [...(pending ? [pending] : []), ...(consolidation ? [consolidation] : []), ...overlap, ...(eligibility.notices ?? [])];
 }
 
 /**

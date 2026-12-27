@@ -269,6 +269,10 @@ export function runRentalHousingExceptionStep(
     lthdExcludedBySurcharge,
   );
   let rhe = calcRhe(effectiveInput.rentalHousingException!, card?.eligibility);
+  if (!card && composition.status === "met" && composition.confirmNotice && rhe.applied) {
+    // §155⑥·⑧ 겹침 인정 — 해석 없음(결정 Q-1). 적용 경로의 결과 경고에 함께 싣는다.
+    rhe = { ...rhe, eligibility: { ...rhe.eligibility, notices: [...(rhe.eligibility.notices ?? []), composition.confirmNotice] } };
+  }
   /**
    * 영 §154⑩ — ⑳이 불성립(호별·거주 · 세대 구성)인 B(직전거주주택보유주택)가 다른 특례(일시적 2주택 등)로 1세대1주택이 되면,
    * §154⑩이 「제1항에 따른 1세대 1주택」에 걸어 직전거주주택 양도일 후 기간분만 비과세한다(§161① 안분 — 1호 등록 사실은 B 선언에 들어 있다).
