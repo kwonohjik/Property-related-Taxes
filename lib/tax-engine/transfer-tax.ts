@@ -564,6 +564,7 @@ function calculateTransferTaxCore(
     householdHousingCount: effectiveInput.householdHousingCount,
     presaleRights: effectiveInput.presaleRights,
     undatedRightCount: effectiveInput.undatedRightCount, // SR1225-36
+    acquisitionCause: effectiveInput.acquisitionCause, acquisitionDate: effectiveInput.acquisitionDate, transferDate: effectiveInput.transferDate, // SR1225-88
     multiHouseSurchargeResult,
     // 부수토지 카드는 짝 주택의 판정을 따른 것이라 «목록 없이 원시 플래그로 걸었다»는 고지는 주 카드 몫이다(같은 문안 중복 방지).
     isSurchargeApplied: isSurchargeCase && !suspendedResult && !appurtenantCardHouseSurcharge(effectiveInput),

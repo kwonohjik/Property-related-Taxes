@@ -57,6 +57,9 @@ import { appurtenantCardHouseSurcharge } from "./appurtenant-card-surcharge";
 import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
 import type { TransferTaxInput } from "./types/transfer.types";
 import { presaleRightCountReason } from "./multi-house-surcharge-count";
+import { INHERITED_HOUSE_SURCHARGE_YEARS } from "./multi-house-surcharge-count";
+import { isWithinDeadline } from "./civil-period";
+import { selfExclusionBasis } from "./surcharge-exclusion-basis";
 import { HOUSE_COUNT_EXCLUSION_RULES } from "./data/transfer-rate-seed";
 import { resolveSurchargeReliefAnswer, resolveSurchargeReliefRate, type SurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-history";
 
@@ -438,7 +441,35 @@ export function noRosterSurchargeFallbackNotice(args: {
   undatedRightCount?: number;
   multiHouseSurchargeResult: MultiHouseSurchargeResult | undefined;
   isSurchargeApplied: boolean;
+  /** SR1225-88 — 양도 주택의 취득 원인 · 취득일(상속이면 상속개시일) · 양도일. 증여세 마법사에서 상속 5년 이내면 7호를 짚는다. */
+  acquisitionCause?: TransferTaxInput["acquisitionCause"];
+  acquisitionDate?: Date;
+  transferDate?: Date;
 }): string | undefined {
+  const notice = noRosterSurchargeFallbackNoticeBody(args);
+  const inherited = notice && inheritedWithin5yNotice(args);
+  return inherited ? `${notice} ${inherited}` : notice;
+}
+
+/**
+ * SR1225-88 — 증여세 마법사(목록 입력 칸 없음)에서 증여하는 주택을 상속받은 날부터 5년이 지나지 않았으면 7호를 짚는다. 세액은 그대로다 —
+ * 7호는 「제155조제2항에 해당하는 상속받은 주택」이라 피상속인의 주택 수 등 이 화면이 받지 않는 사실로 갈린다(「~이면」 조건문).
+ * 호는 세대 구성으로 고른다 — 정밀 경로(`multi-house-surcharge-exclusion.ts`의 `selfBasis`)와 같은 `selfExclusionBasis`.
+ */
+function inheritedWithin5yNotice(args: Parameters<typeof noRosterSurchargeFallbackNotice>[0]): string | undefined {
+  if (!args.rosterInputUnavailable || args.acquisitionCause !== "inheritance" || !args.acquisitionDate || !args.transferDate) return undefined;
+  if (!isWithinDeadline(args.acquisitionDate, INHERITED_HOUSE_SURCHARGE_YEARS, args.transferDate)) return undefined;
+  const r = noRosterCountedRightCount(args.presaleRights, args.undatedRightCount);
+  const seven = MULTI_HOUSE.INHERITED_5Y_EXCLUSION_BASIS;
+  const basis = selfExclusionBasis(seven, { countedRightCount: r, effectiveHouseCount: args.householdHousingCount + r });
+  const cite = basis.startsWith(seven) ? basis : `${seven} · ${basis}`;
+  return (
+    `증여하는 주택은 상속받은 날부터 5년이 지나지 않았습니다. 상속받은 주택(${cite})이면 중과 대상이 아닙니다 — ` +
+    "양도소득세 계산기(부담부증여)에서 확인하세요(확인 필요)."
+  );
+}
+
+function noRosterSurchargeFallbackNoticeBody(args: Parameters<typeof noRosterSurchargeFallbackNotice>[0]): string | undefined {
   if (args.multiHouseSurchargeResult || (args.houses?.length ?? 0) > 0 || !args.isSurchargeApplied) return undefined;
   const n = args.householdHousingCount;
   const r = noRosterCountedRightCount(args.presaleRights, args.undatedRightCount);
