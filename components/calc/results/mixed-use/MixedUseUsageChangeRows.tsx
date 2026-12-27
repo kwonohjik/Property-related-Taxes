@@ -16,10 +16,10 @@ type Chg = NonNullable<MixedUseHousingPart["usageChangePart"]>;
 /** SR1225-136(결정 14) — 바꾼 부분 장특 배제 문구(결과 화면 · 상세명세서 공용). 호 번호는 적지 않는다 — 2주택은 영 §167의10①15호, 3주택 이상은 §167의3①13호 등 세대마다 다르다(D2-R3). */
 export function usageChangeSurchargeLthdText(transferDate?: string): string {
   // SR1225-63 — 2028.1.1. 이후 양도는 근거가 §95④ 2호이고 주택분의 공제 이름은 「장기거주 소득공제」다
-  const what = isLthdExclusionClause4Era(transferDate)
-    ? `장기거주 소득공제 배제(${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE}·§104⑦`
-    : "장기보유특별공제 배제(소득세법 §95② 본문 괄호·§104⑦";
-  return `다주택 중과 대상이라 ${what} — 당초 주택분과 달리 1세대1주택 의제 주택의 중과 배제 없음 · 확인 필요)`;
+  const [name, basis] = isLthdExclusionClause4Era(transferDate)
+    ? ["장기거주 소득공제", TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE]
+    : ["장기보유특별공제", "소득세법 §95② 본문 괄호"];
+  return `다주택 중과 대상이라 ${name} 배제(${basis}·§104⑦ — 당초 주택분과 달리 1세대1주택 의제 주택의 중과 배제 없음 · 확인 필요)`;
 }
 
 function UsageChangeShareFormula({ h, u }: { h: MixedUseHousingPart; u: Chg }) {
