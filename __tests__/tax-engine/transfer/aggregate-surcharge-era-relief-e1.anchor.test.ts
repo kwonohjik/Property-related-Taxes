@@ -21,7 +21,7 @@ import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-house-entry";
-import { runMulti } from "../../calc/_helpers/single-multi-route-parity";
+import { runMulti, runSingle } from "../../calc/_helpers/single-multi-route-parity";
 import { SURCHARGE_ERA_RATE_SPLIT_NOTICE } from "@/lib/tax-engine/transfer-surcharge-relief";
 import { SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "@/lib/tax-engine/transfer-surcharge-relief";
 import { lossOffsetRateKey } from "@/lib/tax-engine/loss-offset-rate-key";
@@ -178,3 +178,51 @@ describe("SR1225-30 가산율 개정 시행일이 낀 과세기간 — 가산율
     }
   });
 });
+
+/**
+ * SR1225-86 — 지방세법 §103의3⑥2호 단서(동일한 호 합산)는 2020.1.1. 시행(법률 제16855호 부칙 제1조 · 제3조)이다.
+ * 2019년 양도분의 지방 기준은 둘 이상의 호에 해당하는 자산을 합산하지 않고 자산마다 큰 세액을 더한다. 국세는 그대로다.
+ * 손계산(2018년 누진표): 297,500,000의 2주택 중과와 1년 미만 40% 중 큰 값 123,400,000 + 100,000,000 × 40% = 40,000,000 → 163,400,000 ÷ 10.
+ */
+describe("SR1225-86 지방세법 §103의3⑥2호 단서 시행 전(2019년 양도)", () => {
+  const hs = (n: number) => big().slice(0, n);
+  const acqOf = (td: string) => (td < "2019-02-01" ? "2018-05-01" : td < "2019-12-01" ? "2018-11-01" : "2019-05-01");
+  const pair = (td: string, n: number) => [
+    mk("A", acqOf(td), td, "600000000", "300000000", hs(n)),
+    mk("B", acqOf(td), td, "400000000", "300000000", hs(n)),
+  ];
+  it.each(["2019-01-01", "2019-06-15", "2019-12-31"])("E1-86a %s 2주택 단기 3억 + 1억 — 지방 16,340,000, 국세 173,350,000 그대로", async (td) => {
+    const r = await multi(pair(td, 1));
+    expect(r.calc).toBe(173_350_000);
+    expect(r.local).toBe(16_340_000);
+  });
+  it("E1-86b 2019-06-15 3주택 — 지방 19,325,000, 국세 213,100,000 그대로", async () => {
+    const r = await multi(pair("2019-06-15", 2));
+    expect([r.calc, r.local]).toEqual([213_100_000, 19_325_000]);
+  });
+  it("E1-86c 짝 — 2018-12-31 지방 16,340,000 / 2020-01-01 지방 17,335,000", async () => {
+    const before = await multi(pair("2018-12-31", 1));
+    const after = await multi(pair("2020-01-01", 1));
+    expect([before.local, after.local]).toEqual([16_340_000, 17_335_000]);
+  });
+  it("E1-86d 비사업용 토지 단기 2건(다주택 아님) — 2019-06-15 지방 16,340,000 · 2020-01-10 지방 17,335,000, 국세 173,350,000", async () => {
+    const L = (id: string, acq: string, td: string, sale: string) =>
+      mk(id, acq, td, sale, "300000000", [], { isRegulatedArea: false }, { assetKind: "land", isNonBusinessLand: true, acquisitionArea: "100", transferArea: "100" });
+    const y2019 = await multi([L("A", "2018-03-01", "2019-06-15", "600000000"), L("B", "2018-03-01", "2019-06-15", "400000000")]);
+    const y2020 = await multi([L("A", "2018-09-01", "2020-01-10", "600000000"), L("B", "2018-09-01", "2020-01-10", "400000000")]);
+    expect([y2019.calc, y2019.local]).toEqual([173_350_000, 16_340_000]);
+    expect([y2020.calc, y2020.local]).toEqual([173_350_000, 17_335_000]);
+  });
+  it("E1-86e 단건 분리취득(토지 2018-09-01 · 건물 2018-11-01, 2주택, 2019-06-15) — 173,350,000, 지방 17,335,000 그대로(단건에서 두 기준이 갈리는 시료는 찾지 못했다)", async () => {
+    const SPLIT2 = {
+      hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "2018-09-01", landAcqMode: "actual", buildingAcqMode: "actual",
+      landAcquisitionPrice: "200000000", buildingAcquisitionPrice: "100000000", landSplitMode: "actual", landTransferPrice: "500000000",
+      buildingTransferPrice: "200000000", standardPricePerSqmAtTransfer: "3000000", buildingStandardPriceAtTransfer: "200000000",
+      acquisitionArea: "100", transferArea: "100",
+    };
+    const s = await runSingle(mk("A", "2018-11-01", "2019-06-15", "700000000", "300000000", [row("X", "2013-01-01")], {}, SPLIT2));
+    expect(s.status).toBe(200);
+    expect([s.r.calculatedTax, s.r.localIncomeTax]).toEqual([173_350_000, 17_335_000]);
+  });
+});
+

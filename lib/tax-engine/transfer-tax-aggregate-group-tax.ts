@@ -460,7 +460,7 @@ export function aggregateByGroup(
       u.bucketFlatRate === undefined &&
       (u.candidateClauses ?? []).some((c) => PROGRESSIVE_RATE_CLAUSES.has(c));
     // §104⑤2호 단서 시행 전(2019.1.1. 전 양도)의 복수 호 단위는 합산하지 않는다 — 식별자만 단위별로(`provisoMergeId`).
-    const mergeId = provisoMergeId(key, u.candidateClauses, u.rateInput.transferDate, n);
+    const mergeId = provisoMergeId(key, u.candidateClauses, u.rateInput.transferDate, n, basis); // SR1225-86 — 지방 기준은 지방세법 단서 시행일
     const clauseId = presaleProgressiveKey ? `presale:${mergeId}` : surchargeRightOf(u) ? `right:${mergeId}` : mergeId;
     // §104⑧ 완화 — 같은 ⑦ 호라도 가산율이 다르면 따로 계산해 합한다(2026-12-23 사용자 결정 Q-9: 합산해 높은 세율을 적용할 명문이 없다).
     //   묶으면 첫 자산의 가산율이 합산 전체에 걸려 입력 순서로 세액이 갈린다. 지방세법에는 완화가 없어 지방 기준에서는 갈리지 않는다.
