@@ -28,9 +28,15 @@ import { meetsOneHouseHoldingResidence } from "./transfer-tax-exemption";
 import { mergeConfirmWarnings, NO_ROSTER_SINGLE_MERGE_NOTICE } from "./one-house/merge-confirm-warnings";
 import { requirementReviewUnmetNotice } from "./one-house/requirement-review-notice";
 
+/** 뒤 괄호를 뺀 마지막 한글 음절에 받침이 있으면 「을」, 없으면 「를」 */
+function objectParticle(label: string): string {
+  const last = label.replace(/(\s*\([^()]*\))+\s*$/, "").match(/[가-힣](?=[^가-힣]*$)/)?.[0];
+  return last && (last.charCodeAt(0) - 0xac00) % 28 === 0 ? "를" : "을";
+}
+
 /** 「적용되지 않은 특례」 1건 → 결과 경고 문장 — 겸용주택 경로(`transfer-tax-mixed-use-unmet-notices.ts`)와 같은 형식. */
 export function unmetExceptionWarning(u: Pick<OneHouseUnmetException, "label" | "reasons" | "notice">): string {
-  return u.notice ?? `${u.label}을 적용하지 않았습니다 — ${u.reasons.join(" ")}`;
+  return u.notice ?? `${u.label}${objectParticle(u.label)} 적용하지 않았습니다 — ${u.reasons.join(" ")}`;
 }
 
 /**
