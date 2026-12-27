@@ -15,6 +15,7 @@ import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.typ
 
 const MESSAGE = /조정대상지역 주택의 증여 중과/;
 const WHOLE = /지분만 증여받으면/;
+const HOUSE_LAND = /부속토지만 증여받으면/;
 
 const gift = (o: Partial<AcquisitionTaxInput> = {}): AcquisitionTaxInput => ({
   propertyType: "housing", acquisitionCause: "gift", acquiredBy: "individual", reportedPrice: 0,
@@ -80,6 +81,15 @@ describe("판정식 = 「빈 칸과 3억원의 세액이 다르다」", () => {
     expect(giftSurchargeWholeValueIssue(input) !== null).toBe(differs);
   });
 
+  /** 부속토지만 · 부속토지 시가표준액 2억 — 지분과 같은 규칙 */
+  const landOnly = (o: Partial<AcquisitionTaxInput>) => gift({ isHouseLandOnly: true, standardValue: 200_000_000, ...o });
+
+  it.each(grid)("부속토지 · %s", (_, o) => {
+    const input = landOnly(o);
+    const differs = calcAcquisitionTax(input).totalTax !== calcAcquisitionTax({ ...input, wholeHouseStandardValue: 300_000_000 }).totalTax;
+    expect(giftSurchargeWholeValueIssue(input) !== null).toBe(differs);
+  });
+
   it.each([
     ["지분분이 3억 이상", { acquisitionOwnershipShare: 0.5, standardValue: 300_000_000 }],
     ["전체 주택 시가표준액 입력", { acquisitionOwnershipShare: 0.5, standardValue: 200_000_000, wholeHouseStandardValue: 400_000_000 }],
@@ -99,6 +109,14 @@ describe("판정식 = 「빈 칸과 3억원의 세액이 다르다」", () => {
 describe("지분 증여 — 3억은 전체 주택 기준(영 §28의6①)", () => {
   it("지분분 2억만 3.5% 11,400,000원 · 전체 4억 12% 37,200,000원", () => {
     const input = gift({ marketValue: 300_000_000, acquisitionOwnershipShare: 0.5, standardValue: 200_000_000 });
+    expect(calcAcquisitionTax(input).totalTax).toBe(11_400_000);
+    expect(calcAcquisitionTax({ ...input, wholeHouseStandardValue: 400_000_000 }).totalTax).toBe(37_200_000);
+  });
+});
+
+describe("부속토지만 증여 — 3억은 전체 주택 기준(영 §28의6①)", () => {
+  it("부속토지 2억만 3.5% 11,400,000원 · 전체 4억 12% 37,200,000원", () => {
+    const input = gift({ marketValue: 300_000_000, isHouseLandOnly: true, standardValue: 200_000_000 });
     expect(calcAcquisitionTax(input).totalTax).toBe(11_400_000);
     expect(calcAcquisitionTax({ ...input, wholeHouseStandardValue: 400_000_000 }).totalTax).toBe(37_200_000);
   });
@@ -133,6 +151,41 @@ describe("⑧⑫ — 비우면 막는다", () => {
       const parsed = acquisitionTaxInputSchema.safeParse(buildAcquisitionTaxBody(shared(p)));
       expect(parsed.error?.issues.map((i) => [i.path.join("."), i.message])).toEqual([["wholeHouseStandardValue", expect.stringMatching(WHOLE)]]);
     }
+  });
+
+  const landForm = (p: Partial<FormState> = {}) => form({ isHouseLandOnly: true, standardValue: "200000000", ...p });
+  const issues = (f: FormState) => {
+    const parsed = acquisitionTaxInputSchema.safeParse(buildAcquisitionTaxBody(f));
+    return parsed.success ? [] : parsed.error.issues.map((i) => [i.path.join("."), i.message]);
+  };
+
+  it("부속토지 — ④가 선택을 보내고, 1·4단계와 ⑫가 전체 주택 값을 요구한다", () => {
+    expect(buildAcquisitionTaxBody(landForm()).isHouseLandOnly).toBe(true);
+    for (const s of [1, 4]) expect(validateStep(s, landForm())).toMatch(HOUSE_LAND);
+    expect(validateStep(3, landForm())).toBeNull();
+    for (const p of [{}, { standardValue: "" }]) {
+      expect(issues(landForm(p))).toEqual([["wholeHouseStandardValue", expect.stringMatching(HOUSE_LAND)]]);
+    }
+    const filled = landForm({ wholeHouseStandardValue: "400000000" });
+    for (const s of [1, 4, 5]) expect(validateStep(s, filled)).toBeNull();
+    expect(issues(filled)).toEqual([]);
+  });
+
+  it("부속토지 — 전체 값이 부속토지 값보다 작으면 막는다", () => {
+    const f = landForm({ standardValue: "400000000", wholeHouseStandardValue: "200000000" });
+    expect(validateStep(1, f)).toMatch(/보다 작습니다/);
+    expect(issues(f)).toEqual([["wholeHouseStandardValue", expect.stringMatching(/보다 작습니다/)]]);
+  });
+
+  it("부속토지 — 판정이 갈리지 않으면 저가 거래 환산 입력을 요구하지 않는다", () => {
+    const familySale = { acquisitionCause: "purchase", saleSellerRelation: "lineal_ascendant", reportedPrice: "900000000", balancePaymentDate: "2026-05-01", contractDate: "" };
+    for (const p of [{ isRegulatedArea: false }, { ...familySale, isRegulatedArea: false }]) {
+      expect(buildAcquisitionTaxBody(landForm(p)).isHouseLandOnly).toBe(true);
+      expect(validateStep(1, landForm(p))).toBeNull();
+      expect(issues(landForm(p))).toEqual([]);
+    }
+    // 2026.6.1. 전 가족 매매(증명 없음 = 증여)도 3억 판정에는 전체 주택 값이 필요하다
+    expect(validateStep(4, landForm({ ...familySale, reportedPrice: "500000000" }))).toMatch(HOUSE_LAND);
   });
 
   it("⑫ — 직접 API도 400", () => {
