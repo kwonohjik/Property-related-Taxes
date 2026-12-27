@@ -5,6 +5,7 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { ExpropriationNoticeDateGuide } from "./ExpropriationNoticeDateGuide";
 import { normalizeBuildingCauseInputs } from "@/lib/calc/transfer-land-part-cause";
+import { isFractionalRatioStr } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { preDeemedExprFacts } from "@/lib/calc/expropriation-pre-deemed-facts";
 import { isPreDeemedPerSqmStdInputActive } from "@/lib/calc/transfer-tax-validate-expropriation";
 import { companionSplitLandRemedy } from "@/lib/calc/transfer-tax-validate-expropriation";
@@ -180,6 +181,11 @@ export function ExpropriationBlock({
     });
   }
 
+  // 지분 모드의 보상액은 지분 몫이 아니라 물건 전체 값이다(⑤ 감면 칸과 같은 기준 — SR1225-60).
+  const fullBasisHint = isFractionalRatioStr(asset.ownershipNumerator, asset.ownershipDenominator)
+    ? " · 지분 몫이 아니라 물건 전체(100%) 보상액을 입력하세요"
+    : "";
+
   return (
     <div className="space-y-4 rounded-lg border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900/50 dark:bg-rose-950/20">
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:items-start">
@@ -200,14 +206,14 @@ export function ExpropriationBlock({
           label="현금보상액"
           value={expr?.expropriationCash ?? "0"}
           onChange={(v) => setCompensationField("expropriationCash", v)}
-          hint="§77 감면 대상 현금보상 금액 (원) — 양도가액에 자동 반영"
+          hint={`§77 감면 대상 현금보상 금액 (원) — 양도가액에 자동 반영${fullBasisHint}`}
           data-testid="expr-cash"
         />
         <CurrencyInput
           label="채권보상액"
           value={expr?.expropriationBond ?? "0"}
           onChange={(v) => setCompensationField("expropriationBond", v)}
-          hint="채권으로 받는 보상 금액 (원) — 양도가액에 자동 반영"
+          hint={`채권으로 받는 보상 금액 (원) — 양도가액에 자동 반영${fullBasisHint}`}
           data-testid="expr-bond"
         />
       </div>
