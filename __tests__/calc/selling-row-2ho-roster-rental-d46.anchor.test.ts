@@ -40,7 +40,7 @@ const with2ho = (form: OneHouseJudgmentFormData): OneHouseJudgmentFormData =>
     ...form,
     sellingHouseExclusion: {
       ...(form.sellingHouseExclusion ?? {}),
-      longTermRental: { isLongTermRental: true, isRegisteredRental: true, rentalRegistrationDate: "2012-01-02", businessRegistrationDate: "2012-01-02" },
+      longTermRental: { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", rentIncreaseUnder5Pct: true, isRegisteredRental: true, rentalRegistrationDate: "2012-01-02", businessRegistrationDate: "2012-01-02" },
     },
   }) as OneHouseJudgmentFormData;
 

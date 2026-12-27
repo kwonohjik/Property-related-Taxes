@@ -22,6 +22,7 @@ import { rentIncreaseContractDateInScope } from "@/lib/calc/rent-cap-contract-da
 import { rentalDeclarationAptDeadlineInScope } from "@/lib/calc/apt-deadline-extension-scope";
 import { rentalDeclarationUrbanLifeQuestionInScope } from "@/lib/calc/apt-deadline-extension-scope";
 import { isGiftRentalCardRowId } from "@/lib/calc/rental-card-row-id";
+import { rentalCardPreAddendaAutoCancelRow } from "@/lib/calc/rental-type-required-scope";
 import { rentalTerminatedTypeInScope } from "@/lib/calc/rental-terminated-type-scope";
 import { rosterRentalTerminatedTypeInScope } from "@/lib/calc/rental-terminated-type-scope";
 import { AptDeadlineExtensionFields } from "@/components/calc/transfer/AptDeadlineExtensionFields";
@@ -52,6 +53,13 @@ interface Props {
    * (V-C1-03 `rosterRentalTerminatedTypeInScope`). 양도 주택(3호 칸과 합친 보기)은 넘기지 않는다.
    */
   rosterTaxIncentiveSent?: boolean;
+  /**
+   * SR1225-12 — 중과를 계산하는 화면(계산기 · 다주택 중과 판정 메뉴)이면 유형이 필수다(⑧ `houseRentalTypeIssue` · ⑫ route 가드).
+   * 1세대1주택 판정 메뉴는 유형을 결론에 쓰지 않아 넘기지 않는다.
+   */
+  rentalTypeRequired?: boolean;
+  /** 양도일 — 유형 필수의 카드 이동 행 예외가 양도일 2020.8.18. 이후에만 선다(C2-V1 · ⑧ · ⑫와 같은 술어). */
+  transferDate?: string;
 }
 
 /**
@@ -119,6 +127,8 @@ export function HouseEntryRentalTypeSection({
   urbanLifeHousingQuestionEnabled = false,
   urbanLifeSharedHint,
   rosterTaxIncentiveSent,
+  rentalTypeRequired = false,
+  transferDate,
 }: Props) {
   const rentalType = house.rentalType;
   let fields: Array<keyof RentalDeclaration> = rentalType ? [...TYPE_FIELDS[rentalType]] : [];
@@ -142,7 +152,11 @@ export function HouseEntryRentalTypeSection({
       {/* 유형 선택 (가~자목) */}
       <div className="space-y-1">
         <label className="block text-caption text-muted-foreground font-medium">
-          장기임대주택 유형 <span className="text-muted-foreground font-normal">{isGiftRentalCardRowId(idPrefix) ? "(옮긴 증여 승계 임대 호 — 유형을 골라야 계산할 수 있습니다)" : "(미선택 시 등록임대 5년 단순 판정)"}</span>
+          장기임대주택 유형 <span className="text-muted-foreground font-normal">{isGiftRentalCardRowId(idPrefix)
+            ? "(옮긴 증여 승계 임대 호 — 유형을 골라야 계산할 수 있습니다)"
+            : rentalTypeRequired && !rentalCardPreAddendaAutoCancelRow({ ...house, id: idPrefix }, transferDate)
+              ? "(유형을 골라야 계산할 수 있습니다)" /* SR1225-12 */
+              : null}</span>
         </label>
         <RadioCardGroup
           name={`rental-type-${idPrefix}`}

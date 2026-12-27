@@ -94,7 +94,7 @@ export type HouseholdRefineInput = {
  * MHS2612-MS-07 — 양도 행(`sellingHouseId`)도 같이 검사한다. 양도 주택 2호 선언은 그 주택 자신의 결론에 쓰이고, ⑧
  *    `collectSellingHouseSurchargeIssues`가 같은 칸을 막으므로(위젯 `SellingHouseLongTermRentalSection`에 칸이 있다) 막다른 길이 아니다.
  *    1주택 메뉴는 양도 행에 임대 선언을 싣지 않아(`isLongTermRental: false`) 영향이 없다.
- * 값의 존재만 본다(⑧은 칸이 비었는지만 본다 — 「0」 입력은 통과시키고 ④가 0으로 보낸다).
+ * 가격 칸은 0보다 큰지, 나머지 칸은 값의 존재를 본다(SR1225-66 — 「0」은 엔진이 한도 안으로 읽어 빈 값과 같다 · ⑧ `acquisitionOfficialPriceMissing`).
  */
 function refineRentalRows(data: HouseholdRefineInput, issue: Issue) {
   (data.houses ?? []).forEach((h, i) => {
@@ -103,8 +103,9 @@ function refineRentalRows(data: HouseholdRefineInput, issue: Issue) {
     if (rentalTerminatedTypeInScope(h) && !h.terminatedRegistrationType)
       issue(["houses", i, "terminatedRegistrationType"], TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE);
     const need = (key: keyof RentalRow, label: string) => {
-      if (h[key] === undefined || h[key] === "")
-        issue(["houses", i, key], `장기임대 ${h.rentalType}유형: ${label}이(가) 필요합니다 (소득세법 시행령 §167의3①2호)`);
+      const v = h[key];
+      const missing = key === "rentalStartOfficialPrice" || key === "acquisitionOfficialPrice" ? !(typeof v === "number" && v > 0) : v === undefined || v === ""; // SR1225-66
+      if (missing) issue(["houses", i, key], `장기임대 ${h.rentalType}유형: ${label}이(가) 필요합니다 (소득세법 시행령 §167의3①2호)`);
     };
     const t = h.rentalType;
     if (["A", "C", "E", "F", "H", "I"].includes(t)) need("rentalStartOfficialPrice", "임대개시 당시 공시가격");

@@ -112,7 +112,7 @@ const interval = (moveInDate: string, moveOutDate: string): J => ({
 });
 
 describe("E3 §155⑳ 거주주택 특례 × 겸용 × 함께 양도 — 첫째도 토지 거주요건을 따른다", () => {
-  const houses = [other("h1", { isLongTermRental: true, acquisitionDate: "2018-06-01" })];
+  const houses = [other("h1", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", acquisitionDate: "2018-06-01" })];
   const CASES = [
     ["2015-03-15", "2019-03-15", "2015-04-01", "2018-04-01", "900000000", 56_264_098],
     ["2015-03-15", "2019-03-15", "2015-04-01", "2018-04-01", "2000000000", 267_434_698],
@@ -208,7 +208,7 @@ describe("E5 장기저당담보주택 거주 면제 — 주택 경로와 같은 
 });
 
 describe("E2×E3 동일세대 상속 겸용 × §155⑳ — 토지 카드도 통산 거주를 쓴다(첫째 = 단건)", () => {
-  const houses = [other("h1", { isLongTermRental: true, acquisitionDate: "2018-06-01" })];
+  const houses = [other("h1", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", acquisitionDate: "2018-06-01" })];
   // 둘째 자리의 §155⑳ 불일치는 이 변경 전부터 있던 별건이라 첫째만 본다
   it.each([
     ["2005-01-04", "900000000", 0], ["2018-01-05", "900000000", 0],
@@ -221,7 +221,7 @@ describe("E2×E3 동일세대 상속 겸용 × §155⑳ — 토지 카드도 통
 
 describe("E3-b 부수토지 카드 × §155⑳ A — 거주 사유로 빠진 카드도 주택의 표2 1주택 축을 따른다", () => {
   it("거주 구간이 전부 토지 취득 전 → 표2 보유분 28%(임대 호가 없는 T8과 같은 34,085,000)", async () => {
-    const houses = [other("h1", { isLongTermRental: true, acquisitionDate: "2018-06-01" })];
+    const houses = [other("h1", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", acquisitionDate: "2018-06-01" })];
     const h = HOUSE({
       ...MAPO, acquisitionDate: "2015-03-15", actualSalePrice: "600000000", buildingFootprintArea: "100",
       ...interval("2015-04-01", "2018-04-01"), ...RENTAL_155_20,

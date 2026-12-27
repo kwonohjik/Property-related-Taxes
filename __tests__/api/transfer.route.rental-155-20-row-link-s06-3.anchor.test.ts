@@ -20,7 +20,7 @@ type Form = ReturnType<typeof createDefaultTransferFormData>;
 const GANGNAM = "1168010100";
 const ROW: HouseEntry = { id: "h2", region: "capital", regionCode: GANGNAM, acquisitionDate: "2012-01-01", officialPrice: "300000000", isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false };
 const sp = (date: string): SpecialHouseExclusionFormItem => ({ article: "unsold_99_2", houseAcquisitionDate: date, houseContractDate: date, isNationalHousing: false, requirementsConfirmed: true }) as SpecialHouseExclusionFormItem;
-const RENTAL: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2013-06-01", isLongTermRental: true, isApartment: false };
+const RENTAL: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2013-06-01", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false };
 const RENTAL_99_2: HouseEntry = { ...RENTAL, countExclusion: { kind: "special", special: sp("2013-06-01") } };
 const GEN: HouseEntry = { ...ROW, id: "h6", acquisitionDate: "2013-06-01" };
 const GEN_99_2: HouseEntry = { ...GEN, countExclusion: { kind: "special", special: sp("2013-06-01") } };

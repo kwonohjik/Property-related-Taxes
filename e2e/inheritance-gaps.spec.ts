@@ -150,3 +150,29 @@ test.describe("영농 사후관리 — 조세포탈 행위일 (§18의2⑧ 괄�
     await expect(page.getByText("✓ 추징 대상 아님 (2023.1.1. 전 행위)")).toBeVisible();
   });
 });
+
+test.describe("영농 사후관리 — 영농상속재산 일부 처분", () => {
+  test("처분·전체 가액의 비율만 산입하고, 2030년 위반은 가액을 묻지 않는다", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto(
+      "/calc/inheritance-postmgmt?originalDeduction=1500000000&estateValue=2500000000&rawDeduction=1500000000&deductionLimit=2500000000&deathDate=2024-03-10&filingDeadline=2024-09-30",
+    );
+    const block = page.locator("label", { hasText: "위반 발생일" }).locator("..");
+    await fillDateAndVerify(page, { year: "2026", month: "6", day: "1" }, { scope: block });
+    const button = page.getByRole("button", { name: "추징세액 계산" });
+    await expect(button).toBeDisabled();
+    await page.getByLabel("처분한 영농상속재산 가액").fill("599616000");
+    await expect(page.getByTestId("postmgmt-disposal-error")).toContainText("전체 가액을 입력하세요");
+    await page.getByLabel("영농상속받은 재산 전체 가액").fill("3837230000");
+    await button.click();
+    const result = page.locator("section", { has: page.getByRole("heading", { name: "사후관리 추징 결과" }) });
+    await expect(result).toContainText("98,607,084"); // 93,757,632 + 이자 4,849,452
+    await result.getByRole("button", { name: /산식 상세/ }).click();
+    await expect(result).toContainText("234,394,081");
+
+    await fillDateAndVerify(page, { year: "2030", month: "6", day: "1" }, { scope: block });
+    await expect(page.getByTestId("postmgmt-disposal-values")).toHaveCount(0);
+    await button.click();
+    await expect(page.getByText("✓ 추징 대상 아님 (5년 사후관리기간 경과)")).toBeVisible();
+  });
+});

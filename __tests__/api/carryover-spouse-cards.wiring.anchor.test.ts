@@ -127,7 +127,7 @@ describe("주택은 미적용(B) · 부수토지만 적용(A) — 주택과 토�
       standardPriceAtRentalStart: "100,000,000", rentalInputMode: "direct" as const, rentalMonths: "96", requirementsConfirmed: true,
     };
     const rentalOf = (over: J = {}) => ({ rentalHousingException: { applyException: true, scenario: "A", rentalUnits: [unit], priorRentalExemptionHistory: "none", counterpartHouseResidedTwoYears: "", ...over } });
-    const row = houseRow("r", "2018-09-27", { region: "non_capital", regionCode: "4682025021", officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental: true } as never);
+    const row = houseRow("r", "2018-09-27", { region: "non_capital", regionCode: "4682025021", officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "100000000" } as never);
     const twoHouses = { houses: [row], householdHousingCount: "2", householdNoOtherHousesConfirmed: false };
     const phrp = { scenario: "B", priorResidenceTransferDate: "2022-06-01", standardPriceAtAcquisitionForPhrp: "300000000", standardPriceAtPriorTransfer: "600000000", standardPriceAtTransferForPhrp: "900000000", postRegistrationResidenceMonths: "42", priorRentalExemptionHistory: "used", counterpartHouseResidedTwoYears: "yes" };
     for (const over of [{}, phrp])

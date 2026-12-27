@@ -101,7 +101,7 @@ function a2Form() {
   f.assets[0] = { ...f.assets[0], assetKind: "housing", acquisitionDate: "2016-01-01", fixedAcquisitionPrice: "500,000,000", regionCode: GANGNAM, addressJibun: "서울 강남구 역삼동 1", residenceInputMode: "direct", residencePeriodMonthsAsset: "40" };
   Object.assign(f, {
     householdNoPresaleRightsConfirmed: true, transferDate: "2026-03-01", contractTotalPrice: "1,500,000,000", residencePeriodMonths: "40", householdHousingCount: "2", isRegulatedArea: true, wasRegulatedAtAcquisition: false,
-    houses: [{ id: "h4", region: "capital", regionCode: GANGNAM, acquisitionDate: "2013-06-01", officialPrice: "300000000", isInherited: false, isLongTermRental: true, isApartment: false, isOfficetel: false, isUnsoldHousing: false }],
+    houses: [{ id: "h4", region: "capital", regionCode: GANGNAM, acquisitionDate: "2013-06-01", officialPrice: "300000000", isInherited: false, isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false, isOfficetel: false, isUnsoldHousing: false }],
   });
   const a = f.assets[0];
   a.rentalHousingException = { ...a.rentalHousingException, applyException: true, scenario: "A", rentalUnits: [{ ...makeDefaultRentalUnit(), businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", standardPriceAtRentalStart: "250,000,000", rentalInputMode: "direct", rentalMonths: "80", requirementsConfirmed: true }] };

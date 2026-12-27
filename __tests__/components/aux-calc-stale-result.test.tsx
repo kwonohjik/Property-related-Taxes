@@ -66,6 +66,8 @@ describe("영농 사후관리 — 입력 변경 시 이전 결과 무효화", ()
     const { container } = render(<FarmingPostMgmtPage />);
     const violationDateLabel = screen.getByText("위반 발생일");
     fillDate(violationDateLabel.parentElement as HTMLElement, "2026-03-15");
+    typeInto(within(container).getByLabelText("처분한 영농상속재산 가액"), "3000000000");
+    typeInto(within(container).getByLabelText("영농상속받은 재산 전체 가액"), "3000000000");
     fireEvent.click(screen.getByRole("button", { name: "추징세액 계산" }));
     expect(screen.getByText("사후관리 추징 결과")).toBeTruthy();
 
