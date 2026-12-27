@@ -1444,6 +1444,11 @@ export interface TransferTaxInput {
   delayedPaymentDetails?: DelayedPaymentInput;
   /** 기본공제 스킵 (§103). aggregate 엔진에서 호출 시 true. default false. */
   skipBasicDeduction?: boolean;
+  /**
+   * SR1225-58 — 엔진 내부 플래그(Zod에 넣지 않는다). 위기 취득 주택의 지방소득세를 지방세법 §103의3⑩ 가산율로 다시 계산하는 병기 계산에서만 켠다
+   * (`transfer-tax-local-crisis-notice.ts`). 지방 기준 세율 계산이 다주택 중과의 위기 취득 세율 배제를 무시한다(비사업용 토지는 그대로) — 그 계산에서는 지방소득세만 읽는다.
+   */
+  assumeLocalCrisisSurcharge?: true;
   /** P3 특칙 — §98의3④·§98의5③·§98의6③ 단기세율(§104①2·3호) 배제. 엔진 내부 주입 (STEP 7). */
   suppressShortTermRate?: boolean;
   /**
