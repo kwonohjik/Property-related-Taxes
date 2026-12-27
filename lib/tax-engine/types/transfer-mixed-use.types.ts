@@ -126,6 +126,8 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
   surchargeReliefHouse?: import("../data/multi-house-surcharge-rate-history").SurchargeReliefAnswer;
   /** 2027.1.1. 이후 예정신고 · 확정신고하는가 — 단건과 같다(부칙 §14②) */
   filedFrom2027?: import("../data/multi-house-surcharge-rate-history").SurchargeReliefAnswer;
+  /** SR1225-58 — 엔진 내부 플래그 · 단건 `TransferTaxInput.assumeLocalCrisisSurcharge`와 같다(주택분 지방 가산율만) */
+  assumeLocalCrisisSurcharge?: true;
 
   // ── 면적 (㎡, 건축물대장) ──
   /** 주택 연면적 (4·5층 단독주택 등 거주용 합계) */

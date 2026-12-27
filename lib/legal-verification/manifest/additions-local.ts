@@ -218,6 +218,16 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // SR1225-58 — `LOCAL_CRISIS_HOUSE.RATE`(위기 취득 주택의 지방소득세 병기 근거)
+    id: "LOCAL_CRISIS_HOUSE.RATE",
+    citation: "지방세법 §103의3 ⑩",
+    keywords: [
+      "조정대상지역에 있는 주택으로서 대통령령으로 정하는 1세대 2주택에 해당하는 주택",
+      "제92조제1항에 따른 세율에 1천분의 20(제3호 또는 제4호에 해당하는 주택은 1천분의 30)을 더한 세율을 적용한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     /**
      * 결과탭 「지방세 감면세액」·「지방세 결정세액」 행의 근거
      * (`DetailedStatementFormulaBuilders.ts` — 결과탭 코드리뷰 Lane 1 · L2).

@@ -100,6 +100,7 @@ import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { surchargeDeclarationMatters } from "./transfer-tax-89-2-consequences";
 import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purchase.types";
 import { withAmendment2027Notices } from "./transfer-amendment-2027";
+import { withLocalCrisisNotice } from "./transfer-tax-local-crisis-notice";
 import { withReductionChoice } from "./transfer-reduction-choice";
 import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
 import { surchargeDateNotices } from "./transfer-tax-surcharge-date-notices";
@@ -115,7 +116,9 @@ export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRates
       (reductions) => calculateTransferTaxCore(reductions ? { ...i, reductions } : i, rates, options, e),
       (x) => x.determinedTax + x.localIncomeTax + (x.ruralSurtax ?? 0),
     );
-  const computed = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
+  const noticed = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
+  // SR1225-58 — 위기 취득 주택의 지방소득세 병기(Q-35). 집계의 자산 단위 호출은 집계가 신고 전체로 한 번 싣는다.
+  const computed = withLocalCrisisNotice(noticed, rawInput, () => core({ ...rawInput, assumeLocalCrisisSurcharge: true }, {}), (x) => x.localIncomeTax, rawInput.skipBasicDeduction === true || rawInput.assumeLocalCrisisSurcharge === true);
   const r = withNotices(computed, transferPenaltyNotices(computed));
   return echo.preDeemedPurchaseDetail ? { ...r, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : r;
 }

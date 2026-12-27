@@ -18,6 +18,7 @@ import { shortTermRateNote, type SurchargeRateFacts } from "./multi-house-surcha
 import { marriageSubtractionStatusSentences } from "./multi-house-surcharge-marriage-subtraction";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
+import { isRetroSurchargeReliefPeriod } from "./data/multi-house-surcharge-rate-history";
 import { classifyRegionCriteriaDetail, resolveLowPriceLocalHouse, type RegionCriteriaReason } from "./multi-house-surcharge-count";
 import { REGION_CODE_MISSING_WARNING } from "./multi-house-surcharge";
 import { crisisOriginNotice, crisisOriginSources } from "./multi-house-surcharge-crisis-origin";
@@ -392,7 +393,8 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
     sentences: [`${label} 중과${addonText}를 적용합니다.`, ...(reliefSentence ? [reliefSentence] : []), ...shortTermSentence],
     houseNotes: [],
     basis: [MULTI_HOUSE.SURCHARGE_RATE, ...(reliefSentence ? [TRANSFER_AMENDMENT_2027.SURCHARGE_RELIEF] : []), ...noteBasis],
-    sources: [],
+    // SR1225-123 — 2026년 소급분의 부칙 §14②는 조문 팝업이 열 수 없어 출처(일반 텍스트)로 싣는다(PB-5)
+    sources: reliefSentence && isRetroSurchargeReliefPeriod(transferDate) ? [TRANSFER_AMENDMENT_2027.SURCHARGE_RELIEF_RETRO] : [],
   };
 }
 
