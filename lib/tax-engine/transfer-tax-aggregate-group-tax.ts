@@ -21,6 +21,7 @@ import { splitReductionTiers } from "./transfer-tax-split-reduction-parts";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import { clauseBucketKey } from "./transfer-tax-rate-calc";
 import { provisoMergeId } from "./transfer-tax-rate-clause";
+import { filingRateEcho } from "./transfer-tax-rate-clause";
 import { surchargeEraSplitRate } from "./data/multi-house-surcharge-rate-history";
 import { surchargeHouseholdHasCountedRight } from "./transfer-tax-rate-clause";
 import { PROGRESSIVE_RATE_CLAUSES } from "./transfer-tax-rate-clause";
@@ -31,8 +32,18 @@ import type { RateGroup, GroupTaxResult } from "./types/transfer-aggregate.types
 import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
 
 /** 호 버킷 1개의 산출세액·과세표준 — `aggregateByGroup`의 F-9 echo. */
-/** 파트가 있는 자산의 자산 단독 세액·문구 + 파트 호 echo(신고서 ③ 표시 전용 · 세액 무영향) */
-type AssetPartTax = { tax: number; note?: string; partRateClauses?: SplitPartRateClause[] };
+/** 합산 재계산(`assetTaxOf`)이 그 자산에 실제로 적용한 세율·세액 — 자산 행 표시의 정본(세액 무영향) */
+type AssetAppliedTax = {
+  tax: number;
+  appliedRate: number;
+  progressiveDeduction: number;
+  surchargeRate?: number;
+  rateEcho: ReturnType<typeof filingRateEcho>;
+  note?: string;
+  /** 파트(토지·건물 분리취득 · 한 필지 중 일부만 비사업용)로 계산한 자산 — 신고서 ③은 `partRateClauses`로 적는다 */
+  hasParts: boolean;
+  partRateClauses?: SplitPartRateClause[];
+};
 
 export interface ClauseTaxEcho {
   /** `clauseBucketKey` 원문 — 예: `104-1-1` · `104-1-10|0.7` · `104-1-2+104-1-8|0.4` */
@@ -154,12 +165,7 @@ export function aggregateByGroup(
   assetPartLongResidence: Partial<Record<SplitPartKey, number>>[];
   groupTaxes: GroupTaxResult[];
   /**
-   * 파트가 있는 자산(토지·건물 분리취득 · 한 필지 중 일부만 비사업용)의 **자산 단독 세액**.
-   * 파트가 없는 자산은 `undefined`.
-   *
-   * `PerPropertyBreakdown.refCalculatedTax`가 쓴다 — 그 필드의 종전 산식
-   * `taxBaseShare × (appliedRate + surchargeRate)`은 파트 자산에서 `appliedRate`가
-   * **파트 최고세율**이라 자산 과세표준 전체에 곱해지면 과대해진다(계획서 §4.12).
+   * 비과세 아닌 자산마다 재계산이 적용한 **자산 단독** 세율·세액(통산·기본공제 뒤 과세표준). 비과세 자산은 `undefined`.
    *
    * ❌ 이것은 **그룹 세액의 역안분이 아니다.** `refCalculatedTax`는 **자산 단독 참고값**이고
    *   `Σ ref ≠ 그룹 세액`은 원래 그런 값이다 — ref는 그 자산 단독 누진, 그룹 세액은 같은 세율군 과세표준을 더한 누진이라
@@ -167,14 +173,7 @@ export function aggregateByGroup(
    *   (고정 세율군 — 단기 등 — 은 같은 군이 여럿이어도 맞는다. 실측: 후속 2·3 계획서 —
    *   `docs/00-pm/multi-per-asset-display-followup{2,3}.plan.md`). 예정신고는 자산별, §104⑤는 확정신고에서 전체에 적용된다.
    */
-  assetPartTax: AssetPartTax[];
-  /**
-   * SR1225-131 — 파트가 없는 자산인데 재계산(`assetTaxOf`) 승자 호가 단건 `rateClause`와 갈린 자산의 재계산 세율 문구.
-   * 차손 통산으로 과세표준이 줄어 단건에서 이긴 중과세율 대신 단기세율이 이기면, 단건 문구(「… 중과세율 적용」)가 실제와 반대가 된다.
-   * 갈리지 않은 자산은 `undefined`(단건 문구를 그대로 쓴다).
-   * `surchargeRate`는 그 재계산 승자가 더한 가산율이다(단기세율이 이겼으면 0) — PDF 판정 줄이 읽는다(검증 지적 B3-V7).
-   */
-  assetRecomputedNote: ({ note?: string; surchargeRate: number } | undefined)[];
+  assetApplied: (AssetAppliedTax | undefined)[];
   /**
    * §104⑤ **크로스 조정**(부동산 §104①8호 ↔ 주식 §104①9호)용 echo — 본문 후단
    * 「제1항제8호 및 제9호의 자산은 **동일한 자산으로 보고**」.
@@ -251,8 +250,7 @@ export function aggregateByGroup(
   // §104①1호 버킷(위 반환 타입 주석) — 분양권은 식별자 구분자로 빠진다.
   let clause1BucketTaxBase = 0;
   let clause1BucketTax = 0;
-  const assetPartTax: AssetPartTax[] = [];
-  const assetRecomputedNote: ({ note?: string; surchargeRate: number } | undefined)[] = [];
+  const assetApplied: (AssetAppliedTax | undefined)[] = [];
   const assetLocalDelta = records.map(() => 0);
   // 자산별 세율(E-14n) — 같은 세율 Map을 공유하는 자산은 한 번만 파싱한다.
   // ⚠️ 신고 단위 세율로 대신하지 말 것 — 연중 시작 행이 있는 해에 자산 세액이 단건과 갈린다.
@@ -281,10 +279,17 @@ export function aggregateByGroup(
     const both = resolveSplitAwareTax(splitCtxOf(i));
     const tr = basis === "local" ? both.local : both;
     assetLocalDelta[i] = both.local.calculatedTax - both.calculatedTax;
-    // 파트가 있는 자산만 **자산 단독 세액**을 기록한다(§4.12 — 표시 정확화용).
-    // 파트 호 echo(신고서 ③ 표시 전용)도 이 재계산에서 싣는다 — 다건 세액의 정본은 단건 결과가 아니라 이 판정이다(트랙 B V-5).
-    if (tr.splitPartDetail) assetPartTax[i] = { tax: tr.calculatedTax, note: tr.shortTermNote, partRateClauses: splitPartRateClauses(tr.splitPartDetail) };
-    else if (records[i].result.rateClause && tr.rateClause !== records[i].result.rateClause) assetRecomputedNote[i] = { note: tr.shortTermNote, surchargeRate: tr.surchargeRate ?? 0 };
+    // 자산 행의 세율·호·참고 세액 표시 — 다건 세액의 정본은 단건 결과가 아니라 이 판정이다(트랙 B V-5).
+    assetApplied[i] = {
+      tax: tr.calculatedTax,
+      appliedRate: tr.appliedRate,
+      progressiveDeduction: tr.progressiveDeduction,
+      surchargeRate: tr.surchargeRate,
+      rateEcho: filingRateEcho(tr),
+      note: tr.shortTermNote,
+      hasParts: tr.splitPartDetail !== undefined,
+      partRateClauses: splitPartRateClauses(tr.splitPartDetail),
+    };
     // 다건 세액은 이 재계산이 정본이다 — 「세율 기산일」 표시 게이트도 이 판정으로 덮는다(D1-3).
     const sd = records[i].result.splitDetail;
     if (sd && basis === "national") sd.partRateBasisApplied = tr.partRateBasisApplied;
@@ -665,8 +670,7 @@ export function aggregateByGroup(
 
   return {
     groupTaxes: out,
-    assetPartTax,
-    assetRecomputedNote,
+    assetApplied,
     clause8TaxBase,
     clause8Tax,
     clause1BucketTaxBase,

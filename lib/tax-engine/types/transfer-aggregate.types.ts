@@ -306,17 +306,15 @@ export interface PerPropertyBreakdown
   longResidenceBasicDeduction?: number;
   /** 그룹 과세표준 중 본 자산 기여분 */
   taxBaseShare: number;
-  /** 자산별 적용 세율 (단건 엔진 결과) — 자산별 산출세액 재계산용 */
+  /**
+   * 자산별 적용 세율 — 통산·기본공제 뒤 합산 재계산이 그 자산에 적용한 값(과세표준 0이면 단건 값).
+   * `progressiveDeduction`·`surchargeRate`·`rateClause`와 그 표지들도 같다.
+   */
   appliedRate: number;
   /** 자산별 누진 차감액 */
   progressiveDeduction: number;
   /** 자산별 중과세율 (해당 시) */
   surchargeRate?: number;
-  /**
-   * [echo] 통산·기본공제를 반영한 재계산 승자 호가 단건 `rateClause`와 갈린 자산(SR1225-131)의 재계산 가산율 — 단기세율이 이겼으면 0.
-   * 결과 PDF 다주택 중과 판정 줄 전용(검증 지적 B3-V7). `surchargeRate` · `appliedRate`는 단건 값 그대로다. 표시 전용(세액 불변).
-   */
-  recomputedSurchargeRate?: number;
   /** 엔진이 적용한 §104① 호 — 신고서 ③ 세율구분 코드의 단일 소스. */
   rateClause?: RateClause;
   /** [echo] 파트별 세율(§104⑤) 자산의 파트 호 — 단건 결과 `splitPartRateClauses` 그대로. 신고서 ③ 표시 전용(세액 불변). */

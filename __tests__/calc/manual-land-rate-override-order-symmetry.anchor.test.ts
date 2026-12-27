@@ -202,11 +202,13 @@ describe("고가 + 초과 (주택 11억 + 토지 4억 400㎡) — 순서 무관 
 
 describe("고가 + 배율 이내 (주택 11억 + 토지 4억 300㎡) — 과세되는 부수토지 몫에 지정 세율이 실린다 · 순서 무관", () => {
   // 부수토지 몫의 과세표준 16,000,000원: 누진 16,000,000×15%−1,260,000 = 1,140,000 / 70% = 11,200,000 / 60% = 9,600,000. 주택 카드는 5,340,000 그대로.
-  const EXPECTED: Record<string, { total: number; landTax: number; landRate: number }> = {
-    none: { total: 8_844_000, landTax: 1_140_000, landRate: 0.15 },
-    progressive: { total: 8_844_000, landTax: 1_140_000, landRate: 0.15 },
-    shortTermHousing70: { total: 16_269_000, landTax: 11_200_000, landRate: 0.7 },
-    shortTerm60: { total: 14_784_000, landTax: 9_600_000, landRate: 0.6 },
+  // 자산 행 `appliedRate`는 기본공제 뒤 과세표준의 세율이다 — 누진일 때 기본공제 250만원은 먼저 입력한 카드가 받으므로,
+  //   토지를 먼저 입력하면 토지 몫 과세표준이 13,500,000원(6%)이고 주택을 먼저 입력하면 16,000,000원(15%)이다. 총세액은 같다.
+  const EXPECTED: Record<string, { total: number; landTax: number; landRate: number; landFirstRate: number }> = {
+    none: { total: 8_844_000, landTax: 1_140_000, landRate: 0.15, landFirstRate: 0.06 },
+    progressive: { total: 8_844_000, landTax: 1_140_000, landRate: 0.15, landFirstRate: 0.06 },
+    shortTermHousing70: { total: 16_269_000, landTax: 11_200_000, landRate: 0.7, landFirstRate: 0.7 },
+    shortTerm60: { total: 14_784_000, landTax: 9_600_000, landRate: 0.6, landFirstRate: 0.6 },
   };
   it.each(OVS)("ov=%s", async (ov) => {
     const e = EXPECTED[ov ?? "none"];
@@ -216,7 +218,7 @@ describe("고가 + 배율 이내 (주택 11억 + 토지 4억 300㎡) — 과세�
     expect(rv.totalTax).toBe(e.total);
     // 비과세 단위는 그대로 — 두 카드 모두 고가주택 부분과세(PX)
     expect(part(fw, "c1", "whole")).toMatchObject({ isPartialExempt: true, determinedTax: e.landTax, appliedRate: e.landRate });
-    expect(part(rv, "primary", "whole")).toMatchObject({ isPartialExempt: true, determinedTax: e.landTax, appliedRate: e.landRate });
+    expect(part(rv, "primary", "whole")).toMatchObject({ isPartialExempt: true, determinedTax: e.landTax, appliedRate: e.landFirstRate });
     expect(fw.properties.find((p) => p.propertyId === "primary")?.determinedTax).toBe(5_340_000);
     expect(rv.properties.find((p) => p.propertyId === "h1")?.determinedTax).toBe(5_340_000);
   });

@@ -41,7 +41,7 @@ const land = (over: object = {}) => ({
   acquisitionDate: "2014-01-01", fixedAcquisitionPrice: 150_000_000, standardPriceAtTransfer: 300_000, directExpenses: 0,
   isOneHousehold: true, areaM2: 200, reductions: [], ...over,
 });
-type Prop = { propertyId: string; rateGroup: string; transferGain: number; longTermHoldingDeduction: number; appliedRate: number; rateClause?: string };
+type Prop = { propertyId: string; rateGroup: string; transferGain: number; longTermHoldingDeduction: number; appliedRate: number; rateClause?: string; surchargeRate?: number };
 async function post(td: string, body: object): Promise<Record<string, Prop>> {
   vi.mocked(preloadTaxRates).mockResolvedValue(loadFallbackTransferRates(new Date(td)) as never);
   const res = await POST(
@@ -103,8 +103,10 @@ describe("② 짝 주택이 차손이어도 부수토지 카드는 §104⑦ 중�
     const gain = await post("2026-06-15", { ...primary("2026-06-15", two), companionAssets: [land({ isOneHousehold: false })] });
     expect(loss.primary.transferGain).toBe(-100_000_000);
     expect(gain.primary.transferGain).toBe(250_000_000);
-    const pick = (p: Prop) => [p.rateGroup, p.rateClause, p.appliedRate, p.longTermHoldingDeduction];
-    expect(pick(loss.c1)).toEqual(["multi_house_surcharge", "104-7-1", 0.55, 0]);
+    const pick = (p: Prop) => [p.rateGroup, p.rateClause, p.surchargeRate, p.longTermHoldingDeduction];
+    expect(pick(loss.c1)).toEqual(["multi_house_surcharge", "104-7-1", 0.2, 0]);
     expect(pick(loss.c1)).toEqual(pick(gain.c1));
+    // 자산 행 세율은 통산·기본공제 뒤 과세표준의 것이다 — 차손 4,750만원(15% + 20%p) · 대조군 1억 5,000만원(35% + 20%p)
+    expect([loss.c1.appliedRate, gain.c1.appliedRate]).toEqual([0.35, 0.55]);
   });
 });
