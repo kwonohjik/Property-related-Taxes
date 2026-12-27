@@ -45,7 +45,10 @@ function meetsTransition(sale: string, grace: SettlementWindowGracePeriod | unde
   ).suspended;
 }
 
-/** 보유 2년(영 §167의3①12의2 본문)을 못 채운 신축주택인가. 기산일을 모르면 아니라고 본다. */
+/**
+ * 유예의 보유 2년(`SURCHARGE_TRANSITION_CLAUSE`의 네 호 — 영 §167의10①12의2 · §167의3①12의2 · §167의11①12호 · §167의4③6의2)을
+ * 못 채운 신축주택인가. 기산일을 모르면 아니라고 본다.
+ */
 function shortHeld(holdingStart: string | undefined, sale: string): boolean {
   const start = toOptionalDate(holdingStart);
   const transferDate = toOptionalDate(sale);
