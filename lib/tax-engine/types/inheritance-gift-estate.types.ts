@@ -1373,6 +1373,11 @@ export interface BurdenedGiftTransferTaxInput {
   isPartialOwnershipGift?: boolean;
   /** 세대 보유 주택 수 (비과세·중과 판정용, 기본 1). 증여자 기준. */
   householdHousingCount?: number;
+  /**
+   * SR1225-36 — 세대(증여자 기준)의 조합원입주권 · 분양권 수. 비우면 없음. 취득일을 받지 않아 ④가 `undatedRightCount`로 보낸다
+   * (권리 목록 행을 만들지 않는다 — 날짜를 지어내지 않는다).
+   */
+  householdRightCount?: number;
   /** 1세대1주택 여부 (기본 false — 안전 방향, 미입력 시 비과세 미적용). 증여자 기준. */
   isOneHousehold?: boolean;
   /**

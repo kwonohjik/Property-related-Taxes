@@ -124,6 +124,13 @@ import { declaredRowAlreadyExcluded } from "./declared-row-excluded";
  */
 export const ARTICLE_89_2_REDEV_RIGHT_START_DATE = new Date("2006-01-01");
 
+/**
+ * SR1225-36 — 취득일 없이 개수만 받은 권리(`undatedRightCount` · 증여세 마법사). 예외 요건(§156의2 · §156의3)이 권리 취득일로
+ * 갈리므로 판정할 수 없다 — 모르는 사실로 혜택을 주지 않고 배제 + 확인 필요(사용자 정책 2026-10-04).
+ */
+export const UNDATED_RIGHT_89_2_NOTICE =
+  "권리 취득일을 알 수 없어 예외를 적용하지 않았습니다. 양도소득세 계산기(부담부증여)에서 권리 목록을 입력하세요 — 확인이 필요합니다.";
+
 export type Article89Clause2Status = "not_applicable" | "exception_met" | "undetermined" | "excluded";
 
 export interface Article89Clause2Result {
@@ -221,6 +228,7 @@ export type Article89Clause2Input = Pick<
   | "householdHousingCount"
   | "knownHouseExclusionHouseIds"
   | "presaleRights"
+  | "undatedRightCount"
   | "marriageMerge"
   | "parentalCareMerge"
   | "ruralHouse"
@@ -302,7 +310,10 @@ function resolveArticle89Clause2Core(
   // 🔴 종전에는 기산일 미제공 시 조합원입주권을 **무조건** 통과시켰다 — 인가일 게이트가
   //    그 경로를 타지 못했다. 이제 leaf가 종류별 축을 모두 판정한다.
   const rights = (input.presaleRights ?? []).filter((r) => isClause2Right(r, presaleRightStartDate));
-  if (rights.length === 0) return { status: "not_applicable" };
+  if (rights.length === 0) {
+    // SR1225-36 — 개수만 받은 권리: 예외 요건을 판정할 수 없어 배제 + 확인 필요
+    return (input.undatedRightCount ?? 0) > 0 ? { status: "excluded", confirmNotes: [UNDATED_RIGHT_89_2_NOTICE] } : { status: "not_applicable" };
+  }
 
   // §156의2⑤ 대체주택 — E-5와 같은 술어. 요건을 갖췄을 때만 예외다. 선언만으로 예외를 주면 E-5가
   //   불성립으로 떨어진 뒤 입주권이 주택 수에서 빠진 채 일반 1주택 비과세가 난다(M6 — 평가셋 N-G125).

@@ -1012,6 +1012,11 @@ export interface TransferTaxInput {
    */
   presaleRights?: PresaleRight[];
   /**
+   * SR1225-36 — 취득일 없이 개수만 받은 세대의 조합원입주권 · 분양권(증여세 마법사). 명부(`houses`) · 권리 목록(`presaleRights`)과
+   * 함께 오면 ⑫가 400이다. fallback 중과 주택 수(`noRosterCountedRightCount`)에 더하고, §89② 예외는 판정하지 않는다(배제 + 확인 필요).
+   */
+  undatedRightCount?: number;
+  /**
    * 양도일과 **같은 날** 취득한 분양권·입주권 — 「양도일 현재 보유」에서 뺀 것(코드 리뷰 결정 #1). `presaleRights`에는 없다.
    *
    * ⑭ 매퍼(`splitPresaleRightsAtTransfer`)가 양도일 당일 취득분만 여기로 나눈다(양도일 다음 날 이후 취득분은 어디에도 싣지 않는다).

@@ -630,6 +630,22 @@ function refineBurdenedGiftPreDesignationContract(
   );
 }
 
+/**
+ * SR1225-36 — 개수만 받은 권리(`undatedRightCount`). 명부 · 권리 목록이 있으면 정밀 판정이 이 값을 읽지 않고(조용히 버려진다),
+ * 권리 목록과 함께면 같은 권리를 두 번 센다. 엔진은 주택 양도의 fallback에서만 읽는다(겸용 · 재개발 · 비주택은 닿지 않는다).
+ */
+function refineUndatedRightCount(
+  data: { propertyType?: string; undatedRightCount?: number; houses?: ReadonlyArray<unknown>; presaleRights?: ReadonlyArray<unknown> },
+  ctx: z.RefinementCtx,
+) {
+  if (!data.undatedRightCount) return;
+  const issue = issuer(ctx);
+  if ((data.houses?.length ?? 0) > 0 || (data.presaleRights?.length ?? 0) > 0)
+    issue(["undatedRightCount"], "조합원입주권·분양권 수는 보유 주택 목록·분양권·입주권 목록과 함께 보낼 수 없습니다 — 목록에 입력하세요.");
+  else if (data.propertyType !== "housing")
+    issue(["undatedRightCount"], "조합원입주권·분양권 수는 주택 양도에서만 받습니다.");
+}
+
 /** 단건·다건 자산 공용 진입점 — `propertySchema`·`propertyItemSchema` superRefine에서 부른다. */
 export function refinePropertyRequiredInputs(
   data: PrimaryLike &
@@ -639,6 +655,7 @@ export function refinePropertyRequiredInputs(
 ) {
   refineHouseExclusionInputs(data.houses, ctx, data.transferDate, data.sellingHouseId);
   refineBurdenedGiftPreDesignationContract(data, ctx); // SR1225-93
+  refineUndatedRightCount(data, ctx); // SR1225-36
   refineBurdenedGiftInputs(data, ctx);
   refineBgPriorGiftDates(data as Parameters<typeof refineBgPriorGiftDates>[0], ctx); // 사전증여 증여일 > 증여일(= 양도일) — 모든 진입점
   refineBgDonorBuilt(data as Parameters<typeof refineBgDonorBuilt>[0], ctx); // 부담부증여 × 증여자 신축·증축 (PR-4)
