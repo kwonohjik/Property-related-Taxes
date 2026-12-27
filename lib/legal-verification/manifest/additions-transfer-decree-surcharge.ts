@@ -26,6 +26,17 @@ const SURCHARGE_SUSPENSION_KEYWORDS = [
 
 export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
   {
+    // SR1225-140 — 「토지만 양도」 주택에서 건물을 함께 양도하지 않은 부수토지(본문) · 수용 예외(후단). 엔진 `land-only-building-not-sold.ts` · `LAND_SPLIT_SALE_RULE`.
+    //   원문 소득세법 시행규칙(시행 2026.7.1.) §72② KoreanLaw MCP 실독 2026-12-26 — 후단 기한 「5년」(2013.2.23. 전 「3년」 · `data/land-split-sale-remnant-era.ts`).
+    id: "TRANSFER_RULE.LAND_SPLIT_SALE_72_2",
+    citation: "소득세법 시행규칙 §72",
+    keywords: [
+      "1세대1주택에 부수되는 토지로 보지 아니하며",
+      "그 양도일 또는 수용일부터 5년 이내에 양도하는 잔존토지 및 잔존주택",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // SR1225-01 — 장기일반 · 단기민간임대주택의 아파트 괄호(도시형 생활주택이 아닌 것). 엔진 `isApartmentRestrictedForArticle` ·
     //   `RENTAL_2HO_C1.URBAN_APT_PAREN`. 원문 민간임대주택에 관한 특별법(시행 2026.1.2.) §2 KoreanLaw MCP 실독 2026-12-26.
     id: "PRIVATE_RENTAL.URBAN_APT_PAREN_2_5_6_2",
@@ -322,6 +333,8 @@ export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
       "해당 주택 취득일 현재 4억원(수도권 밖의 인구감소지역인 경우 9억원)을 초과하지 않을 것",
       "취득 당시 수도권 밖의 지역으로서 인구감소관심지역에 소재할 것",
       "동일한 시ㆍ군ㆍ구에 소재하는 주택이 아닐 것",
+      // SR1225-98·137·44 — 다목 2)·라목 2) 괄호(권리로 공급하는 주택 포함). 상수 `SECOND_HOME_PRIOR_HOLDING_BASIS`. 시행 2026.12.3. 본문 KoreanLaw MCP 실독 2026-12-26.
+      "해당 주택 취득 전에 보유한 주택(해당 주택 취득 전에 조합원 입주권 또는 분양권을 보유한 경우에는 해당 조합원 입주권 또는 분양권을 통해 공급하는 주택을 말한다)",
     ],
     keywordMode: "ALL",
   },

@@ -15,6 +15,8 @@ import {
   expropriationProvisoLandCutoff,
   isLaterAcquiredLandExemptExcluded,
 } from "./transfer-tax-appurtenant-land";
+import { resolveResidenceJudgmentDate } from "./transfer-tax-exemption-holding";
+import { houseWaivesLandResidenceExceptExpropriation } from "./later-land-residence";
 import { isLthdTable2SubjectAsset } from "./lthd-table2-subject";
 import {
   landOnlyBuildingOwnerOtherHousehold,
@@ -73,6 +75,7 @@ export function resolveOneHouseUnit(
    * 사례 28 역방향 — 주 자산이 주택부수토지이고 주택은 함께 양도 자산인 구성. route는 짝 주택을 정할 수 있으면(함께 양도 주택 계열이 일반 주택
    * 1건 · 그 주택의 건물 정착면적 있음) 그 주택 카드에 `house` 역할을 붙이고 첫 자산 토지를 배율 이내·초과로 나눈다(G1 —
    * `bundled-reverse-appurtenant.ts`). 짝 주택을 정하지 못해 역할이 없는 채로 들어온 구성만 여기 걸린다 — 조용히 계산하지 않고 알린다.
+   * 첫 자산이 주택이 아닌 다른 구성(상가 첫 자산 + 주택 + 부수토지 카드 등)도 걸리므로 문구는 «첫 자산으로 입력한 구성»으로 한정하지 않는다.
    */
   if (
     houseIdxs.length === 0 &&
@@ -80,7 +83,9 @@ export function resolveOneHouseUnit(
     items.some((it) => it.oneHouseUnitRole === undefined && it.propertyType === "land" && it.landNature === "appurtenant_to_housing")
   ) {
     warnings.push(
-      "주택부수토지를 첫 자산으로 입력한 구성에서 짝 주택을 정하지 못해(함께 양도하는 주택이 일반 주택 1건이고 그 주택의 건물 정착면적이 입력돼 있어야 합니다) 배율 이내·초과 구분과 1세대1주택 합산 판정(소득세법 §89①3호)을 하지 않았습니다 — 주택부수토지는 주택과 따로 일반 토지로 계산했습니다. 주택을 첫 자산으로 입력하면 이 판정을 합니다.",
+      // SR1225-28 — 화면은 이 구성을 ⑧이 막는다(토지 첫 자산 · 겸용 + 부수토지 · 재개발 짝 — 결정 7 · Q-14). API 직접 호출만 닿는다.
+      "함께 양도한 주택부수토지의 짝 주택을 정하지 못해 배율 이내·초과 구분과 1세대1주택 합산 판정(소득세법 §89①3호)을 하지 않았습니다 — 주택부수토지는 주택과 따로 일반 토지로 계산했습니다. " +
+        "주택을 첫 자산으로 입력하면 이 판정을 합니다(첫 자산이 주택부수토지이면 함께 양도하는 주택이 일반 주택 1건이고 그 주택 카드에 건물 정착면적이 있어야 합니다).",
     );
   }
   const valuationOnlyIdxs = [...excessIdxs, ...unverifiedIdxs];
@@ -177,6 +182,11 @@ export function toHouseVerdict(
     houseLandOnlyOtherHousehold: landOnlyBuildingOwnerOtherHousehold(house),
     houseMergeDate: landOnlyHouseholdMergeDate(house),
     expropriationLandCutoff: expropriationProvisoLandCutoff(house),
+    // 나중 취득 부수토지 거주요건(`later-land-residence.ts`) — 카드는 자기 취득일로 조정대상지역을 보고, 소재지·면제는 짝 주택 사실을 쓴다
+    houseResidenceJudgmentDate: resolveResidenceJudgmentDate(house),
+    regionCode: house.regionCode,
+    regionInDesignatedDistrict: house.regionInDesignatedDistrict,
+    ...(houseWaivesLandResidenceExceptExpropriation(house) ? { houseWaivesLandResidence: true } : {}),
     // ⑳ B(§161 안분)는 `isExempt`·`isPartialExempt`가 아니라 카드가 전액 과세됐다 — 같은 안분 입력을 넘겨 카드도 §161을 따르게 한다(사용자 결정 2026-12-23 A).
     ...(rental?.applied === true && (rental.scenarioId === "RH-B1" || rental.scenarioId === "RH-B2") && house.rentalHousingException
       ? { housePhrp: { rentalHousingException: house.rentalHousingException, laws: rental.eligibility.laws } }
@@ -228,6 +238,27 @@ export function resolveUnitExcessShares(
   });
   return out;
 }
+
+/**
+ * SR1225-139 — 고가주택(부분과세) 단위에 차익이 있는 배율 초과 카드가 있는데 주택 카드에 토지 · 건물 구분이 없어(분리 파트 없음) 재산세제과-915 방식의
+ * «기준면적 이내 토지분»을 정할 토지 차익이 없다 — 몫을 주지 못했다. 세액은 바꾸지 않는다(자동 안분 금지) · 고지만(`transfer-tax-aggregate-asset-records.ts`).
+ * 주택 카드가 자기 토지(면적)를 들고 있을 때만 — 토지가 없으면 나눠 입력해도 적용할 토지 차익이 없다(형제 고지 «자기 토지를 포함»과 같은 조건).
+ */
+export function unitExcess915NotApplied(
+  items: readonly TransferTaxItemInput[],
+  unit: OneHouseUnit,
+  results: readonly TransferTaxResult[],
+  shares: ReadonlyMap<number, number>,
+): boolean {
+  if (shares.size > 0 || !((items[unit.houseIdx]?.acquisitionArea ?? 0) > 0)) return false;
+  const house = results[unit.houseIdx];
+  if (!house || !isHousePartialExempt(house) || house.isExempt === true || house.splitDetail) return false;
+  return unit.excessIdxs.some((i) => (results[i]?.transferGain ?? 0) > 0);
+}
+
+export const UNIT_EXCESS_915_NOT_APPLIED_NOTICE =
+  "주택 카드에 토지 · 건물 구분이 없어 기획재정부 재산세제과-915(2011.10.27.) 회신 방식을 적용하지 못했습니다(기준면적 이내 토지분 = 전체 부수토지 양도차익의 안분값 − 배율 초과분 양도차익). " +
+  "「토지 · 건물 취득일 다름」을 켜고 토지와 건물 가액을 나눠 입력하면 적용합니다 — 확인 필요";
 
 /**
  * 단위 몫의 재료 — 부호를 그대로 둔 한도 내 토지 조각과 초과분(주택 카드 자기 초과분이 첫 원소, 이어서 배율 초과 카드들).

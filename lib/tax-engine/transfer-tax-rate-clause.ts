@@ -10,6 +10,7 @@
  */
 
 import { isSec104_5_2ProvisoInForce } from "./data/sec104-5-2-proviso-era";
+import { isLocalSec103_3_6_2ProvisoInForce } from "./data/sec104-5-2-proviso-era";
 
 /**
  * 「소득세법」 제104조 중 **실제로 적용된 호**.
@@ -146,8 +147,11 @@ export function provisoMergeId(
   candidates: readonly RateClause[] | undefined,
   transferDate: Date,
   unit: string | number,
+  /** SR1225-86 — 지방 기준은 지방세법 §103의3⑥2호 단서의 시행일(2020.1.1.)로 가른다. 국세 감면액(`public-expropriation-reduction.ts`)은 국세 그대로. */
+  basis: "national" | "local" = "national",
 ): string {
-  return (candidates?.length ?? 0) >= 2 && !isSec104_5_2ProvisoInForce(transferDate) ? `${key}#${unit}` : key;
+  const provisoInForce = basis === "local" ? isLocalSec103_3_6_2ProvisoInForce(transferDate) : isSec104_5_2ProvisoInForce(transferDate);
+  return (candidates?.length ?? 0) >= 2 && !provisoInForce ? `${key}#${unit}` : key;
 }
 
 /** §104⑦ 다주택 중과 호 — 신고서 ③ 세율구분 «중과 대상 단기» 코드 표지(`surchargeShortTermClause`)의 값 */

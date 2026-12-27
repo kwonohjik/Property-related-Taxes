@@ -49,6 +49,8 @@ import {
   resolveOneHouseUnit,
   resolveUnitExcessShares,
   isUnitExcessSignMixed,
+  unitExcess915NotApplied,
+  UNIT_EXCESS_915_NOT_APPLIED_NOTICE,
   toHouseVerdict,
 } from "./transfer-tax-one-house-unit";
 import { highValueExcessRulingNoticeText } from "./transfer-tax-appurtenant-land";
@@ -231,7 +233,8 @@ export function buildAssetRecords(
      *
      * ⚠️ 사실을 그대로 덮어쓸 뿐 「어느 세율군인가」를 넘기지 않는다(엔진 헬퍼는 사실만 받는다).
      */
-    const rateBasisOverride = result.carryoverTaxationDetail?.adoptedRateBasis;
+    // 토지·건물 파트 이월과세는 파트별 취득일·원인을 `splitDetail`에 싣는다(자산 단위와 상호배제) — 안 덮으면 증여일로 단기세율이 붙는다.
+    const rateBasisOverride = result.carryoverTaxationDetail?.adoptedRateBasis ?? result.splitDetail?.carryoverRateBasis;
     /**
      * 토지만 본인 — 단건 STEP 7과 같은 세율 판정 입력(`landOnlyRateInput`)을 따른다: 같은 세대는 `max(토지, 주택)`(토지가 나중일 때만 토지 취득일 —
      * 계획서 `land-only-lthd-rate-basis.plan.md` Q-2 a), 다른 세대는 토지 취득일 + 비주택 세율(Q-3 a · 서면법규과-944).
@@ -330,6 +333,9 @@ export function buildAssetRecords(
         if (!warnings.includes(loss)) warnings.push(loss);
       }
     }
+    // SR1225-139 — 반대 경우: 몫을 주지 못한 것이 주택 카드에 토지 · 건물 구분이 없어서다(세액 그대로 · 고지만).
+    if (unitExcess915NotApplied(unitItems, unit, perAsset.map((pa) => pa.result), shares) && !warnings.includes(UNIT_EXCESS_915_NOT_APPLIED_NOTICE))
+      warnings.push(UNIT_EXCESS_915_NOT_APPLIED_NOTICE);
     if (isUnitExcessSignMixed(unitItems, unit, perAsset.map((pa) => pa.result))) {
       const mixed =
         "고가주택 단위의 부수토지에 양도차익과 양도차손이 섞여 있어, 기획재정부 재산세제과-915(2011.10.27.) 회신 방식의 «전체 부수토지»에는 " +
@@ -359,6 +365,7 @@ export function buildAssetRecords(
       ...resolveRateFacts(pa, parseRatesFromMap(pa.rates)),
       propertyType: pa.correctedItem.propertyType,
       propertyId: pa.item.propertyId,
+      transferDate: pa.correctedSingleInput.transferDate, // SR1225-30
     }),
   }));
 
@@ -432,6 +439,7 @@ function lossPartsOf(
       propertyType: p.propertyType,
       propertyId: `${pa.item.propertyId}#${splitPartKeyOf(p)}`,
       surchargeReliefRate: p.surchargeReliefRate,
+      transferDate: pa.correctedSingleInput.transferDate, // SR1225-30
     }),
   }));
 }

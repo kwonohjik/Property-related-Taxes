@@ -12,6 +12,7 @@ import { View, Text } from "@react-pdf/renderer";
 import { C } from "@/lib/pdf/ResultPdfPrimitives";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import { culturalContributionDeductionNote } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
+import { culturalCorporateExclusionNote } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { hasCulturalDeferralContent } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -19,7 +20,9 @@ export function InheritanceCulturalDeferralPdfNotes({ result }: { result: Inheri
   const detail = result.culturalHeritageDeferralDetail;
   const notices = detail?.notices ?? [];
   const deducted = detail?.contributionDeductedValue ?? 0;
-  if (!detail || !hasCulturalDeferralContent(result) || (notices.length === 0 && deducted <= 0)) return null;
+  const corporateExcluded = detail?.corporateExcludedValue ?? 0;
+  if (!detail || !hasCulturalDeferralContent(result) || (notices.length === 0 && deducted <= 0 && corporateExcluded <= 0))
+    return null;
   return (
     <View style={{ marginTop: 8 }}>
       <Text style={{ fontSize: 8, fontWeight: 700, color: C.muted, marginBottom: 2 }}>
@@ -27,6 +30,9 @@ export function InheritanceCulturalDeferralPdfNotes({ result }: { result: Inheri
       </Text>
       {deducted > 0 && (
         <Text style={{ fontSize: 7, color: C.muted, marginBottom: 2 }}>※ {culturalContributionDeductionNote(deducted)}</Text>
+      )}
+      {corporateExcluded > 0 && (
+        <Text style={{ fontSize: 7, color: C.muted, marginBottom: 2 }}>※ {culturalCorporateExclusionNote(corporateExcluded)}</Text>
       )}
       {notices.map((n, i) => (
         <Text key={i} style={{ fontSize: 7, color: C.muted, marginBottom: 2 }}>※ {n}</Text>

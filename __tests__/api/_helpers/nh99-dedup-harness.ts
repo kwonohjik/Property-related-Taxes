@@ -224,7 +224,7 @@ export const withRental = (f: TransferFormData): TransferFormData => {
   };
   return f;
 };
-export const RENTAL_ROW = { id: "h4", region: "capital", regionCode: GANGNAM, acquisitionDate: "2016-01-01", officialPrice: "300000000", isInherited: false, isLongTermRental: true, isApartment: false, isOfficetel: false, isUnsoldHousing: false, acquisitionOrigin: "general" } as HouseEntry;
+export const RENTAL_ROW = { id: "h4", region: "capital", regionCode: GANGNAM, acquisitionDate: "2016-01-01", officialPrice: "300000000", isInherited: false, isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false, isOfficetel: false, isUnsoldHousing: false, acquisitionOrigin: "general" } as HouseEntry;
 export const OTHER_OLD = { ...RENTAL_ROW, id: "h6", acquisitionDate: "2012-01-01", isLongTermRental: false, isApartment: true } as HouseEntry;
 export const RH_OVER = { transferDate: "2026-09-18", contractTotalPrice: "2,000,000,000", isRegulatedArea: true, wasRegulatedAtAcquisition: false };
 export const rhAsset = (f: TransferFormData) => { f.assets[0] = { ...f.assets[0], acquisitionDate: "2015-01-01", regionCode: GANGNAM }; return withRental(f); };

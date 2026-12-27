@@ -619,7 +619,7 @@ function calcSpecificCorpLimit(p: {
   ratio: { numer: bigint; denom: bigint };
   corpTaxApportioned: number;
   giftDeduction: number;
-  /** §57① 세대생략 할증 — ㉮㉠ 양쪽에 붙는다(둘 다 「증여세」이므로) */
+  /** §57① 세대생략 할증 — 한도 후 산출세액에 더한다 */
   isGenerationSkip?: boolean;
   /** §57② 40% 판정 (미성년 수증자 + 세대생략 재산 20억 초과) */
   isMinorDonee?: boolean;
@@ -632,50 +632,44 @@ function calcSpecificCorpLimit(p: {
    */
   limitBasis?: ScLimitBasis;
 }): SpecificCorpLimitCalc {
-  // §57 할증은 ㉮(일반 산출세액)와 ㉠(직접증여 가정 증여세) **양쪽**에 붙는다 —
-  // 영 §34의5⑨이 ㉠를 「직접 증여받은 것으로 볼 때의 **증여세**」로 정의하므로 §57이 포함된다.
   // §55② 과세최저한 — 증여일(거래일) 시행본 금액(공용 헬퍼, 2003.12.31.까지 20만원). 2020-02-11 전 거래는
   //   resolveScEraExclusion이 계산 전에 막으므로 실제로는 늘 50만원이다. 거래일 미전달이면 현행.
   const taxBaseMinimum = p.referenceDate ? giftTaxBaseMinimum(p.referenceDate.slice(0, 10)) : TAX_BASE_MIN;
-  const taxed = (base: number) => {
-    // §55② 「과세표준이 50만원 미만이면 증여세를 부과하지 아니한다」.
-    // 종전에는 `truncateToThousand`로 천원절사를 했는데 §55 어디에도 절사 규정이 없고,
-    // 저장소의 다른 증여세 스트림 4곳(gift-tax·two-stream·special·aggregation-excluded)과
-    // 공익법인 `applyMinimumTaxBase`는 모두 절사 없이 이 최저한만 적용한다. 여기만 예외였다.
-    const rawBase = Math.max(0, base);
-    const taxBase = rawBase < taxBaseMinimum ? 0 : rawBase;
-    const raw = calcInheritanceGiftTax(taxBase);
-    const { surchargeAmount } = calcGenerationSkipSurcharge(
-      raw,
-      p.isGenerationSkip ?? false,
-      p.isMinorDonee ?? false,
-      taxBase,
-      "gift",
-    );
-    return { total: raw + surchargeAmount, surcharge: surchargeAmount };
-  };
-  const computed = taxed(p.gain - p.giftDeduction);
-  const computedTax = computed.total;
+  // §55② 「과세표준이 50만원 미만이면 증여세를 부과하지 아니한다」.
+  // 종전에는 `truncateToThousand`로 천원절사를 했는데 §55 어디에도 절사 규정이 없고,
+  // 저장소의 다른 증여세 스트림 4곳(gift-tax·two-stream·special·aggregation-excluded)과
+  // 공익법인 `applyMinimumTaxBase`는 모두 절사 없이 이 최저한만 적용한다. 여기만 예외였다.
+  const taxed = (base: number) => calcInheritanceGiftTax(base < taxBaseMinimum ? 0 : base);
+  const computedTax = taxed(p.gain - p.giftDeduction);
   // 영 §34의5⑨ — 「증여세 상당액」의 base가 거래일 시점에 따라 다르다(specific-corp-era.ts).
   //   gross(2022-02-15~): 「제4항제1호의 금액에 … 주식보유비율을 곱한 금액」 = 법인세 차감 前
   //   net (~2022-02-14) : 「같은 항에 따른 증여의제이익」                     = 법인세 차감 後
   const limitBasis: ScLimitBasis = p.limitBasis ?? "gross";
   const directGiftBase =
     limitBasis === "net" ? p.gain : applyFrac(p.transactionBenefit, p.ratio);
-  const directGiftTax = taxed(directGiftBase - p.giftDeduction).total;
+  const directGiftTax = taxed(directGiftBase - p.giftDeduction);
   const corpTaxShare = applyFrac(p.corpTaxApportioned, p.ratio);
   const limitAmount = Math.max(0, directGiftTax - corpTaxShare);
   const finalTax = Math.min(computedTax, limitAmount);
+  // §57 할증은 한도 후 산출세액에 더한다(별지 제10호의6서식 ㊱ ≤ ㊲ → ㊳ · 법규과-1220 — 사용자 결정 2026-12-26).
+  const { surchargeAmount: generationSkipSurcharge } = calcGenerationSkipSurcharge(
+    finalTax,
+    p.isGenerationSkip ?? false,
+    p.isMinorDonee ?? false,
+    p.gain, // §57① 40%의 20억원 기준 = 증여재산가액
+    "gift",
+  );
+  const taxWithSurcharge = finalTax + generationSkipSurcharge;
   // §69 — 연도별 단일 소스(`resolveFilingCreditRate`). 종전에는 3%가 상수로 박혀 있어
   // 2019-01-01 이전 거래일에서 이 화면(3%)과 증여세 마법사(5%·7%·10%)가 어긋났다.
   // 정수 분수로 곱한다 — 0.03 같은 소수 rate는 applyRate에서 1원이 덜 나온다(알려진 함정).
   const filingCreditRate = resolveFilingCreditRate(p.referenceDate);
   const filingCredit = applyRateFraction(
-    finalTax,
+    taxWithSurcharge,
     Math.round(filingCreditRate * FILING_CREDIT_DENOM),
     FILING_CREDIT_DENOM,
   );
-  const selfPayTax = finalTax - filingCredit;
+  const selfPayTax = taxWithSurcharge - filingCredit;
   return {
     computedTax,
     directGiftTax,
@@ -688,6 +682,6 @@ function calcSpecificCorpLimit(p: {
     limitBasis,
     selfPayTax,
     giftDeductionApplied: p.giftDeduction,
-    generationSkipSurcharge: computed.surcharge,
+    generationSkipSurcharge,
   };
 }

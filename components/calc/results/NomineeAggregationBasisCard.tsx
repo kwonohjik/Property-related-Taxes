@@ -111,6 +111,19 @@ export function NomineeAggregationBasisCard({ result }: { result: GiftTaxResult 
                 </p>
               </>
             )}
+            {credit.roundNetTaxesBelowThreshold && credit.roundNetTaxes && (
+              <>
+                <p>공제 대상 산출세액 = 회차마다 (그 회차 산출세액 − 그 회차 납부세액공제)의 합계</p>
+                {credit.roundNetTaxes.map((r) => (
+                  <p key={r.giftDate}>
+                    {r.giftDate}: <Amt v={r.computedTax} /> − <Amt v={r.priorTaxCredit} />
+                  </p>
+                ))}
+                <p>
+                  = <Amt v={credit.priorComputedTax} /> (앞선 증여 합계 1천만원 미만이라 앞 회차를 합산하지 않은 회차 — §47② · §58①)
+                </p>
+              </>
+            )}
             {credit.deceasedExclusion &&
               credit.deceasedMarginalNumerator !== undefined &&
               credit.deceasedMarginalDenominator !== undefined && (

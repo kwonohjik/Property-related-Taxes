@@ -80,7 +80,7 @@ export interface GenerationSkipSurchargeDetail {
 // ============================================================
 
 export interface PriorGiftCreditDetail {
-  /** ⑭ 가산 증여재산의 산출세액 = 가장 최근 합산 회차의 ⑦ */
+  /** ⑭ 가산 증여재산의 산출세액 = 가장 최근 합산 회차의 ⑦(그 회차가 합산하지 않은 앞 회차가 있으면 그 세액을 더한 값) */
   priorComputedTax: number;
   /** ⑤_prior = 가장 최근 합산 회차의 합산과세표준 */
   priorAddedTaxBase: number;
@@ -112,6 +112,8 @@ export interface PriorGiftCreditDetail {
    * 해당 없으면 undefined(gift-prior-aggregation.ts `nestedChainRoundNetTaxes`).
    */
   roundNetTaxes?: { giftDate: string; computedTax: number; priorTaxCredit: number }[];
+  /** roundNetTaxes를 실은 이유가 「가장 최근 회차가 §47② 1천만원 미달로 앞 회차를 합산하지 않음」 — 카드 문구 구분용 */
+  roundNetTaxesBelowThreshold?: true;
 }
 
 // ============================================================
@@ -135,6 +137,8 @@ export interface InheritanceGenerationSkipHeirRow {
   exemptPart?: number;
   /** 분자에 넣은 추정상속재산(상속인만) — 0이면 생략 */
   presumedPart?: number;
+  /** 분자에서 뺀, 그 사람이 맡은 공과금·장례비·채무 (numerator는 뺀 뒤 금액) */
+  burdenPart?: number;
   /** 할증율 0.30 / 0.40 */
   rate: number;
   /** 미성년 여부 (resolveMinorBeneficiary 도출) */
@@ -199,6 +203,8 @@ export interface FilingFormRow {
    */
   note?: string;
   lawRef?: string;
+  /** 별지 제9호서식 납부방법의 「납부ㆍ신청 일자」 열 — 머리글 행은 열 이름, ㊷~㊺ 행은 빈 문자열(손으로 적는 칸) */
+  dateCell?: string;
   /** 별지 제10호서식 2-column grid 배치 (구 buildFilingFormRows는 undefined → UI 단일 컬럼 fallback) */
   column?: "left" | "right";
 }

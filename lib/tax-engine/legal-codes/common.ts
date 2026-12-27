@@ -108,6 +108,8 @@ export const AMENDMENT_45 = "국세기본법 §45";
 export const RURAL_SURTAX_FILING_7_1 = "농어촌특별세법 §7①";
 /** 국세기본법 §48②1호 */
 export const AMENDMENT_48_2 = "국세기본법 §48②1호";
+/** 국세기본법 시행령 §29 — 「경정(결정)할 것을 미리 알고」 제출한 경우의 뜻 */
+export const AMENDMENT_NOTIFIED_DECREE_29 = "국세기본법 시행령 §29";
 /** 국세기본법 §48①2호 — 정당한 사유 면제 */
 export const AMENDMENT_48_1_2 = "국세기본법 §48①2호";
 

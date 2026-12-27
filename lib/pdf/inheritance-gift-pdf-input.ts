@@ -40,7 +40,11 @@ export function buildInheritancePdfInputData(p: {
   decedentAddress?: AddressValue;
   /** 별지9호 ㊹ 분납액·㊸ 물납액 — 결과뷰가 화면 서식에 넘기는 확정값(연부연납 ON이면 분납 없음) */
   splitPaymentFilingAmount?: number;
+  /** 별지9호 ㊹를 비운 이유(기한 후 신고) */
+  splitPaymentNote?: string;
   paymentInKindFilingAmount?: number;
+  /** 별지9호 ㊷ 연부연납 신청세액 */
+  installmentFilingAmount?: number;
   /** ㊸ 계산 상세 주석 (비상장주식 한도) */
   paymentInKindNote?: string;
   /** 부표3 기본 입력 모드(협의분할 OFF) 장례비·「공과금+채무」 — 화면 서식과 같은 값 */
@@ -58,7 +62,9 @@ export function buildInheritancePdfInputData(p: {
     decedentResidentNumber: p.decedentResidentNumber,
     decedentAddress: p.decedentAddress,
     splitPaymentFilingAmount: p.splitPaymentFilingAmount,
+    splitPaymentNote: p.splitPaymentNote,
     paymentInKindFilingAmount: p.paymentInKindFilingAmount,
+    installmentFilingAmount: p.installmentFilingAmount,
     paymentInKindNote: p.paymentInKindNote,
     legacyFuneralDebt: p.legacyFuneralDebt,
     buildingStdSnapshots: extractRelevantBuildingStdSnapshots({ estateItems: p.estateItems }),

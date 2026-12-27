@@ -11,6 +11,8 @@
  * 2. 양도일 ≥ 2018-08-28 — 호 시행(대통령령 제29242호 부칙 제5조).
  * 3. 양도 주택 법정동코드가 양도일에 조정대상지역 — 11호는 조정대상지역 소재 주택의 중과만 배제한다.
  *    판정은 엔진 Step 2와 같은 `isRegulatedByBjdCode`. 코드가 없으면 엔진이 공고를 특정할 수 없어 열지 않는다.
+ * 4. 부담부증여가 아니다(SR1225-93) — 채무액 부분은 11호에 해당하지 않는다(`PRE_DESIGNATION_CONTRACT_EXCLUSION.BURDENED_GIFT_RULING`).
+ *    API 직접 호출은 ⑫가 400으로 막는다(`refineBurdenedGiftPreDesignationContract`).
  */
 import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
 import { PRE_DESIGNATION_CONTRACT_EXCLUSION_EFFECTIVE_DATE } from "@/lib/tax-engine/legal-codes/transfer-house";
@@ -23,6 +25,8 @@ const EFFECTIVE_FROM = PRE_DESIGNATION_CONTRACT_EXCLUSION_EFFECTIVE_DATE.toISOSt
 
 export interface PreDesignationContractScopeArgs {
   assetKind: string | undefined;
+  /** 양도 형태 — 부담부증여면 닫는다(SR1225-93) */
+  transferType?: string;
   regionCode: string | undefined;
   /** 양도 주택이 지정 지구 안인가(선언) — 소재 동이 지구 한정일 때 코드 판정을 정한다 */
   regionInDesignatedDistrict?: boolean;
@@ -34,6 +38,7 @@ export interface PreDesignationContractScopeArgs {
 
 export function preDesignationContractInScope(a: PreDesignationContractScopeArgs): boolean {
   if (!isHousingLike(a.assetKind ?? "")) return false;
+  if (a.transferType === "burdened_gift") return false; // SR1225-93
   if (a.houseRows <= 0 && a.presaleRights <= 0) return false;
   if (!a.transferDate || !/^\d{4}-\d{2}-\d{2}$/.test(a.transferDate) || a.transferDate < EFFECTIVE_FROM) return false;
   if (!a.regionCode) return false;
@@ -47,6 +52,7 @@ export function preDesignationContractInScopeOf(
   const primary = form.assets?.[0];
   return preDesignationContractInScope({
     assetKind: primary?.assetKind,
+    transferType: primary?.transferType,
     regionCode: primary?.regionCode,
     regionInDesignatedDistrict: primary?.regionInDesignatedDistrict,
     transferDate: form.transferDate,

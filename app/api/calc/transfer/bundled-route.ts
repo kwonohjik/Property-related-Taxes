@@ -23,7 +23,7 @@ import {
   type TransferTaxItemInput,
 } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { calculateHoldingPeriod } from "@/lib/tax-engine/tax-utils";
-import { buildMixedUseCompanionItems } from "./mixed-use-part-cards";
+import { buildMixedUseCompanionItems } from "./mixed-use-companion-items";
 import type { MixedUseCompanionContext } from "./bundled-companion-types";
 import { SHARE_HOUSE_FACT_KEYS, type ShareHouseFacts } from "./bundled-companion-types";
 import { ROW_COUNT_EXCLUSION_TYPES } from "@/lib/calc/house-count-exclusion-rows";
@@ -185,8 +185,6 @@ export function calculateBundledTransfer(
   const mixedUseCtx = {
     rates,
     globals: {
-      regionCode: data.regionCode,
-      regionInDesignatedDistrict: data.regionInDesignatedDistrict,
       oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
       temporaryTwoHouse: engineInput.temporaryTwoHouse,
       rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04
@@ -262,7 +260,9 @@ export function calculateBundledTransfer(
         propertyId: "primary",
         propertyLabel: a.assetLabel,
         // F-13 — 주 자산 주택은 배율 이내 부수토지 카드와 「1세대1주택 단위」를 이룬다(합산 엔진이 묶는다).
-        oneHouseUnitRole: engineInput.propertyType === "housing" ? ("house" as const) : undefined,
+        //   SR1225-28 — 재개발 완공 아파트도 주택이다(일반 주택 짝과 같은 단위·중과 판정).
+        oneHouseUnitRole:
+          engineInput.propertyType === "housing" || engineInput.propertyType === "redevelopment_apt" ? ("house" as const) : undefined,
         /**
          * 가산세는 **신고서 단위**로만 부과한다 — 아래 (6)에서 aggregate에 직접 넘긴다.
          * `...engineInput` 스프레드로 자산-수준에도 실리면 `transfer-tax-aggregate.ts:458`이
@@ -361,6 +361,7 @@ export function calculateBundledTransfer(
       primaryAcquisitionCause: data.acquisitionCause,
       primaryEngineInput: {
         householdHousingCount: engineInput.householdHousingCount,
+        rosterOnPrimaryAsset: (engineInput.houses?.length ?? 0) > 0, // SR1225-79
         // 세대 단위 — 컴패니언 주택도 §89②·§104⑦ 판정을 받아야 한다(R-5).
         presaleRights: engineInput.presaleRights,
         rightThreeYearException: engineInput.rightThreeYearException,
@@ -418,6 +419,9 @@ export function calculateBundledTransfer(
       onMixedBgDetail,
       onMixedNblNotices: (n) => mixedRentalNotices.push(...n), // NBL2611-C5
       onMixedSellingStd,
+      // D2-R1 — 아래 두 덮어쓰기가 카드에 실을 세대 사실을 겸용 서브엔진도 본다(§155② · §155⑥⑦⑧)
+      mixedHouseholdFacts:
+        (reverseUnit && c.assetId === reverseUnit.houseAssetId) || (!reverseUnit && data.householdFactsCompanionAssetId === c.assetId) ? engineInput : undefined,
     });
     if (reverseUnit && c.assetId === reverseUnit.houseAssetId) return built.map((it) => asReverseUnitHouse(it, reverseUnit, engineInput));
     // NH-14 후속 — 첫 자산이 주택이 아닌데 이 주택이 세대·주택 현황의 기준 자산이면(④가 id를 싣는다) 본문 최상위 세대 사실은 이 주택의 것이다.

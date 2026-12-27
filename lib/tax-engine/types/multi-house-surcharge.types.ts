@@ -58,6 +58,20 @@ export interface HouseInfo {
    */
   predecessorHouseAcquisitionDate?: Date;
   /**
+   * SR1225-44 — 분양권 · 승계 조합원입주권 · 상가·토지 출자 원조합원 경위 행의 **권리 취득일**(상가·토지 출자는 관리처분계획 인가일).
+   * 12호 다목 2) · 라목 2) 괄호 「해당 주택 취득 전에 조합원 입주권 또는 분양권을 보유한 경우에는 … 통해 공급하는 주택」 — 세컨드홈
+   * 후보와 비교할 때 이 날부터 보유한 것으로 본다. ⑤ 경위 질문이 열린 행만 싣는다(④ `supplyingRightRowFacts`).
+   */
+  supplyingRightAcquisitionDate?: Date;
+  /** SR1225-44 — 권리로 취득했는지 · 권리 취득일을 모른다(경위 「모름」·미답 · 날짜 없음 · 경위 질문이 닫힌 2026.1.2. 이후 취득 행). 세컨드홈 특례는 유지하고 결론을 가를 때 확인 필요(결정 Q-24 (가)). */
+  acquiredViaRightUnconfirmed?: boolean;
+  /**
+   * SR1225-44 (A3F-1) — 이 행의 12호 다목 2) · 라목 2) 비교 시작일은 세컨드홈 비교 전용 칸의 답(`supplyingRightAcquisitionDate` · `acquiredViaRightUnconfirmed`)에서만 온다.
+   * 전용 칸이 열린 행(§155① 경위 질문이 닫힌 행 — ④ `secondHomeCompareQuestionOpen`)에만 싣는다. 12호 비교는 이 행의 `predecessorHouseAcquisitionDate`를 읽지 않는다 —
+   * 그 값은 닫힌 경위 칸에 남은 답에서 나와 화면에 보이지 않는다. §155① 경로(`replacement-house.ts`)가 읽는 `predecessorHouseAcquisitionDate`의 뜻은 그대로다.
+   */
+  secondHomeCompareAnswerOnly?: boolean;
+  /**
    * 축 B 지분 카드의 양도 행 — **그 지분의 취득일**(첫 지분과 다를 때만). `acquisitionDate`는 주택(첫 지분) 취득일 그대로다.
    * 중과 배제의 보유·취득 시기 요건(영 §167의3①12의2호·2020.2.18. 시행본 12호 10년·제9270호 부칙 §14①)만 이 날짜로 본다 —
    * 법 §95④ 보유기간은 「그 자산의 취득일부터」. 주택 단위 판정(혼인 5년 단서·세컨드홈 선후·§71의2 등)은 `acquisitionDate`
@@ -86,10 +100,20 @@ export interface HouseInfo {
    */
   originalMemberHouseAcquisitionDate?: Date;
   /**
+   * SR1225-144 (결정 Q-52) — 자가 재건축(보유 주택을 헐고 다시 지은 주택) 행의 **헐기 전 종전주택 취득일**. 위기 취득 특례 판정일로만 쓴다(행 취득일 = 완공일보다 늦은 값은 쓰지 않는다).
+   * 12의2·12호 보유기간 기산은 바꾸지 않는다(괄호는 정비사업조합 조합원만). `predecessorHouseAcquisitionDate`(§155① 선후 판정용)와 따로 둔다 — 그 칸은 경위 질문이 닫혀도 실린다.
+   */
+  selfRebuildHouseAcquisitionDate?: Date;
+  /**
    * MHS2612-MS-16 — 상가·토지 등을 출자한 원조합원(`original_member_non_house`) 경위 행의 표지. 기산일은 바꾸지 않는다(건물 취득일 칸이 없다 · P-03-V4).
    * 결론이 갈릴 때만 확인 필요를 낸다(`holdingStartNotices`).
    */
   originalMemberNonHouse?: boolean;
+  /**
+   * SR1225-56 (결정 Q-33) — 보유 행의 경위 선택지 「상가·토지 등 출자」는 토지 출자일 수도 있다(상가로 확정되지 않은 행). 이 표지가 있으면 위기 취득 특례의 상가 출자 배제
+   * (집행기준 104-0-9)를 적용하지 않고 특례를 유지하며 「양도 예정 주택으로 바꿔 판정」 확인 필요를 낸다. 양도 행(상가만 고르는 칸)은 싣지 않는다.
+   */
+  originalMemberContributionUnspecified?: boolean;
   /**
    * 상가·토지 출자 원조합원 행의 관리처분계획 인가일 — `originalMemberNonHouse === true`일 때만 의미가 있다. 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9)가
    * 읽는다: 인가일이 2009.3.15. 이전이면 그 날 상가를 이미 소유했으니 배제가 확정이고, 그 뒤이거나 비어 있으면 상가 취득일을 몰라 배제 + 확인 필요다.
@@ -119,6 +143,11 @@ export interface HouseInfo {
   /** 수도권/비수도권 구분 — legacy 필드, regionCriteria 미제공 시 폴백 */
   region: "capital" | "non_capital";
   /**
+   * SR1225-137 — `region`이 주소도 사용자 선택도 없이 채운 기본값이다(④ 양도 주택 행 · 주소 없음). 주택 수 산정은 그대로 이 값을 쓰지만,
+   * 12호 다목 2) · 라목 2)의 「다른 시·군·구」를 지역 구분 불일치로 확정하는 데는 쓰지 않는다(결정 Q-53 (가) — 모르면 불성립 + 확인 필요).
+   */
+  regionAssumed?: boolean;
+  /**
    * 지역기준/가액기준 구분 (소령 §167-3 Stage 2)
    * - "REGION": 수도권·광역시·세종시 → 공시가격 무관 무조건 주택 수 산입
    * - "VALUE": 지방 → 양도 시 공시가격 3억 초과만 산입
@@ -145,6 +174,13 @@ export interface HouseInfo {
    * (계획서 `docs/00-pm/nbl-bequest-non-heir.plan.md` §4-4 · §6).
    */
   nonHeirBequest?: boolean;
+  /**
+   * SR1225-35 — 토지 · 상가를 상속받아 (재개발 · 재건축에) 출자해 완공된 주택인가 — isInherited === true 인 행에서만 의미.
+   * 영 §155② 「상속받은 주택[조합원입주권 또는 분양권을 상속받아 사업시행 완료 후 취득한 신축주택을 포함하며 …]」과
+   * §167의3①7호 「제155조제2항에 해당하는 상속받은 주택」의 문언에 들지 않아 상속주택 특례를 적용하지 않는다(`isHeirInheritedHouse`).
+   * `"yes"` = 상속개시일이 관리처분계획 인가일 앞 · `"unknown"` = 인가일 미입력(판정할 수 없다). 상속개시일이 인가일 이후면(입주권 상속) 싣지 않는다.
+   */
+  inheritedAsNonHouse?: "yes" | "unknown";
   /**
    * 공동상속주택(여럿이 지분으로 공동소유하는 1주택) 여부 — 소득세법 시행령 §155③ (2-A2).
    * isInherited === true 인 주택에서만 의미(UI가 isInherited ON 시에만 노출).
@@ -1084,11 +1120,11 @@ export interface MultiHouseSurchargeResult {
   };
   /**
    * [echo] MHS2612-MS-20 (O-37) — 위기 취득 특례 판정일이 행 취득일과 다른 행의 근거. 재개발 kind(`redev_*`)는 창 안팎과 무관하게 늘,
-   * `original_member_house`는 판정일 ≠ 행 취득일일 때(블록·명부 모델)만 싣는다. 세액 불변.
+   * `original_member_house`·`self_rebuild_house`(SR1225-144)는 판정일 ≠ 행 취득일일 때(블록·명부 모델)만 싣는다. 세액 불변.
    * 날짜는 `YYYY-MM-DD`이고 창 판정은 엔진이 `rowAcquisitionInWindow`·`excluded`로 미리 낸다 — 화면이 JSON 왕복 뒤 날짜를 비교하지 않는다.
    */
   crisisAcquisition?: {
-    kind: "redev_successor_completion" | "redev_land_completion" | "original_member_house";
+    kind: "redev_successor_completion" | "redev_land_completion" | "original_member_house" | "self_rebuild_house";
     date: string;
     rowAcquisitionDate: string;
     rowAcquisitionInWindow: boolean;

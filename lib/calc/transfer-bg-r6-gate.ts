@@ -42,6 +42,10 @@ export function bgR6PriorGiftFieldIssue(
   if (!message) return undefined;
   const rows = asset.bgPriorGifts ?? [];
   const dates = bgR6PriorInputDates(transferDate, info);
+  // 과세가액 요구·모순 문구면 그 회차 칸으로(같은 날 행 중 빈 칸 먼저)
+  const onUnresolved = rows.map((r, i) => ({ r, i })).filter(({ r }) => r.giftDate === dates.unresolvedValueDate);
+  const unresolved = onUnresolved.find(({ r }) => (r.roundGiftTaxableValue ?? "").trim() === "") ?? onUnresolved[0];
+  if (unresolved) return { field: `bgPriorGifts.${unresolved.i}.roundGiftTaxableValue`, message };
   // 게이트 순서와 같게 — 값이 빈 「그 회차 증여세 과세가액」 칸(가장 최근 회차 임계 요구가 첫 문구) › 「그 회차 납부세액공제」 › 과세가액 첫 칸
   const blankValueIdx = rows.findIndex(
     (r) => dates.taxableValueDates.includes(r.giftDate) && (r.roundGiftTaxableValue ?? "").trim() === "",

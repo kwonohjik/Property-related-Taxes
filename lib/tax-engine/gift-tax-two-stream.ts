@@ -454,11 +454,34 @@ export function calcGiftTaxTwoStream(
   allWarnings.push(...giftDisasterLossPriorPathNotices(priorAggregation, ordinaryLossApplied));
 
   // ─────────────────────────────────────────────
-  // STEP 6 (일반 스트림): §57 세대생략 할증
+  // STEP 6 (일반 스트림): §45의5② 특정법인 한도 → §57 세대생략 할증(한도 후 산출세액에 더한다)
   // ─────────────────────────────────────────────
   const donorGroup = getDonorGroup(input.donor);
+  // §45의5② 특정법인 증여세 한도 — 창업자금·가업승계분은 일반 증여와 따로 과세하므로(조특법 §30의5⑪) 일반분만 본다.
+  //   특례 자산의 값이 일반분으로 넘어왔거나(specialSpill) 요건 미충족이면 특례 자산도 일반분의 재산으로 센다
+  const cap = applyDeemedGiftTaxCap({
+    items: specialStream.isEligible && !specialSpill ? [...partition.ordinaryItems, ...aggExclItems] : input.giftItems,
+    aggregatedPriorGiftCount: priorAggregation.matchedPriorGifts.length,
+    aggregatedPriorValue: priorAggregation.totalAmount,
+    hasGenerationSkipSurcharge: donorGroup === "B" && !input.isSubstituteGift,
+    taxOnCurrentValue: (value) =>
+      ordinaryTaxOnCurrentValue(
+        {
+          input, brackets, priorAggregation, undeductedPrior, priorMarriageBirth,
+          disasterLoss: ordinaryLossApplied, appraisalFee: appraisalFee.total,
+        },
+        value,
+      ),
+    aggregatedGiftValue: aggregatedOrdinaryValue,
+    totalDeduction,
+    computedTax: ordinaryComputedTax,
+  });
+  if (cap.binds) allLaws.add(GIFT_LAW.SPECIFIC_CORP_LIMIT);
+  allBreakdown.push(...cap.breakdown);
+  allWarnings.push(...cap.warnings);
+
   const surchargeResult = calcGiftGenerationSkipSurchargeWithLimit(
-    ordinaryComputedTax,
+    cap.computedTax,
     donorGroup,
     input.isMinorDonee,
     effectiveOrdinaryGrossValue,
@@ -474,29 +497,7 @@ export function calcGiftTaxTwoStream(
       allLaws.add(GIFT_LAW.SURCHARGE_MINOR_OVER_2B);
     }
   }
-  // §45의5② 특정법인 증여세 한도 — 창업자금·가업승계분은 일반 증여와 따로 과세하므로(조특법 §30의5⑪) 일반분만 본다.
-  //   특례 자산의 값이 일반분으로 넘어왔거나(specialSpill) 요건 미충족이면 특례 자산도 일반분의 재산으로 센다
-  const cap = applyDeemedGiftTaxCap({
-    items: specialStream.isEligible && !specialSpill ? [...partition.ordinaryItems, ...aggExclItems] : input.giftItems,
-    aggregatedPriorGiftCount: priorAggregation.matchedPriorGifts.length,
-    aggregatedPriorValue: priorAggregation.totalAmount,
-    taxOnCurrentValue: (value) =>
-      ordinaryTaxOnCurrentValue(
-        {
-          input, brackets, donorGroup, priorAggregation, undeductedPrior, priorMarriageBirth,
-          disasterLoss: ordinaryLossApplied, appraisalFee: appraisalFee.total, grossOverNet: effectiveOrdinaryGrossValue - ordinaryNetValue,
-        },
-        value,
-      ),
-    aggregatedGiftValue: aggregatedOrdinaryValue,
-    totalDeduction,
-    computedTax: ordinaryComputedTax,
-    surcharge: surchargeResult.additionalSurcharge,
-  });
-  if (cap.binds) allLaws.add(GIFT_LAW.SPECIFIC_CORP_LIMIT);
-  allBreakdown.push(...cap.breakdown);
-  allWarnings.push(...cap.warnings);
-  const ordinaryTotalWithSurcharge = cap.computedTax + cap.surcharge;
+  const ordinaryTotalWithSurcharge = cap.computedTax + surchargeResult.additionalSurcharge;
 
   // ─────────────────────────────────────────────
   // STEP 7 (일반 스트림): §58 + §69 세액공제
@@ -512,7 +513,7 @@ export function calcGiftTaxTwoStream(
     excessDividend: { items: input.giftItems, giftDate: input.giftDate },
     creditInput: ordinaryCreditInput,
     computedTax: cap.computedTax,
-    generationSkipSurcharge: cap.surcharge,
+    generationSkipSurcharge: surchargeResult.additionalSurcharge,
     giftDate: input.giftDate, // §69 신고세액공제율 증여연도 기준 (H-21 — 미전달 시 3% 고정 버그)
     foreignPropertyRatio: options.foreignPropertyRatio,
     giftAmount: ordinaryNetValue,
@@ -529,7 +530,6 @@ export function calcGiftTaxTwoStream(
       taxBase: ordinaryTaxBase,
       matchedPriorGifts: priorAggregation.matchedPriorGifts,
       surchargeDetail: surchargeResult.detail,
-      cappedSurcharge: cap.binds ? cap.surcharge : undefined,
     }),
   });
   allBreakdown.push(...creditResult.breakdown);
@@ -597,7 +597,6 @@ export function calcGiftTaxTwoStream(
     bracketRateLabel: bracketLabel,
     computedTax: cap.computedTax,
     generationSkipDetail: surchargeResult.detail,
-    ...(cap.binds ? { cappedSurcharge: cap.surcharge } : {}),
     priorGiftCreditDetail,
     reportingCredit: creditResult.filingCredit,
     // 별지 최하단(⑫/⑱)은 일반분 산식 "⑦−⑩−⑪"이므로 일반 스트림 결정세액만 전달.
@@ -635,7 +634,7 @@ export function calcGiftTaxTwoStream(
     input,
     ordinaryEraTaxes: {
       computedTax: cap.computedTax,
-      surcharge: cap.surcharge,
+      surcharge: surchargeResult.additionalSurcharge,
       priorGiftTaxCredit: creditResult.giftTaxCredit,
       taxBase: ordinaryTaxBase,
       reportedTaxBase: input.creditInput.reportedTaxBase,
@@ -655,7 +654,7 @@ export function calcGiftTaxTwoStream(
     totalDeduction,
     taxBase: ordinaryTaxBase,
     computedTax: cap.computedTax,
-    generationSkipSurcharge: cap.surcharge,
+    generationSkipSurcharge: surchargeResult.additionalSurcharge,
     totalTaxCredit: creditResult.totalCredit,
     finalTax,
     deductionDetail: deductionResult,
@@ -666,7 +665,7 @@ export function calcGiftTaxTwoStream(
     warnings: allWarnings,
     appliedLawDate,
     donorGroup,
-    additionalGenerationSkipSurcharge: cap.surcharge,
+    additionalGenerationSkipSurcharge: surchargeResult.additionalSurcharge,
     generationSkipSurchargeDetail: surchargeResult.detail,
     generationSkipProvisoApplied: input.isSubstituteGift === true ? true : undefined,
     priorGiftCreditDetail,

@@ -63,6 +63,14 @@ export function classifyRegionCriteriaByCode(regionCode: string): "REGION" | "VA
   return classifyRegionCriteriaDetail(regionCode).criteria;
 }
 
+/**
+ * 행(주택·권리)의 지역기준·가액기준 — 명시 값 → 법정동코드 분류 → 수동 지역 구분(`capital` 외는 가액기준) 순.
+ * 1호 주택 수 판정(`-count`)과 12호 다·라목의 「다른 시·군·구」 확정(SR1225-137 · `-12ho`)이 같은 값을 쓴다.
+ */
+export function regionCriteriaOf(row: { regionCriteria?: "REGION" | "VALUE"; regionCode?: string; region?: string }): "REGION" | "VALUE" {
+  return row.regionCriteria ?? (row.regionCode ? classifyRegionCriteriaByCode(row.regionCode) : row.region === "capital" ? "REGION" : "VALUE");
+}
+
 export function classifyRegionCriteriaDetail(regionCode: string): RegionCriteriaDetail {
   if (!regionCode || regionCode.length < 2) return { criteria: "VALUE", reason: "no_code" };
 

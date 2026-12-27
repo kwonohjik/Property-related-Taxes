@@ -131,6 +131,7 @@ export function ValuationDetailCards({
           detail={result.multiHouseSurchargeDetail}
           lthdExcludedBySurcharge={result.lthdExclusionReason === "multi_house_surcharge"}
           houses={houses}
+          evaluation={result.multiHouseSurchargeEvaluation} // SR1225-32 — 연간 합산 · 함께 양도에는 유예 배너가 따로 없다
         />
       )}
       {/* MHS2612-MS-16·MS-24 — 기산일 근거 줄(다건·일괄 breakdown은 pickValuationDetails가 echo를 싣는다) */}

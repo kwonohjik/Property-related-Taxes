@@ -42,11 +42,26 @@ export function isSecondClausePoolHouse(
  * 1세대1주택 상속 특례가 「상속받은 주택」으로 보는 행 — 상속인이 아닌 사람이 유증·사인증여로 받은 행은 빠진다.
  * 「법정상속인이 아닌 자가 … 유증으로 취득한 주택은 … 상속받은 주택에 해당하지 아니함」(부동산거래관리과-307 — §155②).
  * §155③ · §156의2⑤⑦ · §156의3⑤는 직접 해석이 없어 같은 낱말로 읽고 확인 필요로 밝힌다(`collectInheritedUnmet`).
- * 1주택 쪽 소비 지점 전부가 이 술어를 쓴다. 다주택 중과·조특법 §71의2는 `isInherited`를 그대로 읽는다
- * (계획서 `docs/00-pm/nbl-bequest-non-heir.plan.md` §4-4).
+ * 1주택 쪽 소비 지점과 다주택 중과 §167의3①7호(`isSurchargeExemptInherited`) · §155② 의제(구 13호) · 공동상속 소수지분이 이 술어를 쓴다.
+ * 보유기간 기산(`multi-house-surcharge-holding-start.ts`)과 조특법 §71의2는 `isInherited`를 그대로 읽는다.
+ * SR1225-35 — 토지 · 상가를 상속받아 출자해 완공된 주택(`inheritedAsNonHouse`)도 빠진다: 영 §155② 「상속받은 주택[조합원입주권 또는 분양권을
+ * 상속받아 사업시행 완료 후 취득한 신축주택을 포함하며 …]」의 문언에 없다(「모름」도 특례를 적용하지 않는다).
  */
-export function isHeirInheritedHouse(h: Pick<HouseInfo, "isInherited" | "nonHeirBequest">): boolean {
-  return h.isInherited === true && h.nonHeirBequest !== true;
+export function isHeirInheritedHouse(h: Pick<HouseInfo, "isInherited" | "nonHeirBequest" | "inheritedAsNonHouse">): boolean {
+  return h.isInherited === true && h.nonHeirBequest !== true && h.inheritedAsNonHouse === undefined;
+}
+
+/**
+ * SR1225-35 — 토지 · 상가를 상속받아 출자한 완공 주택 고지(1주택 불성립 사유 · 다주택 중과 판정 경고가 같은 문장을 쓴다).
+ * 인가일을 입력하지 않은 행(`"unknown"`)이 있으면 인가일 안내를 덧붙인다.
+ */
+export function inheritedAsNonHouseNotice(rows: readonly Pick<HouseInfo, "inheritedAsNonHouse">[]): string {
+  const unknown = rows.some((h) => h.inheritedAsNonHouse === "unknown");
+  return (
+    `토지 · 상가를 상속받아 재개발 · 재건축에 출자해 완공된 주택은 상속받은 주택(${INHERITED_HOUSE.EXEMPTION_SOLE_BASIS} — 조합원입주권 · 분양권을 상속받아 완공된 주택은 포함)으로 보지 않아 ` +
+    "상속주택 특례를 적용하지 않았습니다. 상속받은 토지 위에 주택이 있었거나 주택 · 조합원입주권을 상속받았다면 출자한 자산을 주택으로 입력하세요 — 확인이 필요합니다." +
+    (unknown ? " 관리처분계획 인가일을 입력하면 상속받은 것이 토지 · 상가인지 조합원입주권인지 판정합니다." : "")
+  );
 }
 
 /**

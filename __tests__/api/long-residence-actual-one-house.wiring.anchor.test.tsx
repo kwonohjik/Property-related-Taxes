@@ -158,7 +158,7 @@ describe("토지만 본인 소유 — 건물이 다른 세대 소유이면 이 �
   };
   it("250만원 · 고지와 질문 없음(단건 · 다건)", async () => {
     // 6.5억 × 70% = 455,000,000 − 2,500,000 = 452,500,000 × 40% − 25,940,000
-    const f = form({ ...LAND_ONLY, buildingOwnerSameHousehold: false });
+    const f = form({ ...LAND_ONLY, buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true });
     const [r, m] = [await single(f), await multi(f)];
     expect([...taxOf(r), r.longResidenceDeduction, notice(r)]).toEqual([G, 155_060_000, undefined, undefined]);
     expect([...taxOf(m), notice(m)]).toEqual([G, 155_060_000, undefined]);
@@ -166,7 +166,7 @@ describe("토지만 본인 소유 — 건물이 다른 세대 소유이면 이 �
   });
   it("대조 — 같은 세대(건물 소유자가 배우자)면 종전대로 뺀다", async () => {
     // 과세분 162,500,000 − 표2 80% = 32,500,000 − 25,000,000 = 7,500,000 × 6%
-    const f = form({ ...LAND_ONLY, buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false });
+    const f = form({ ...LAND_ONLY, buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false });
     expect(taxOf(await single(f))).toEqual([25_000_000, 450_000]);
     expect(asked(f)).toBe(true);
   });
@@ -177,7 +177,7 @@ describe("수도권 이주 감면 고지 — 1세대가 «수도권주택 1채 �
   const LAND_ONLY = {
     hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual", saleSplitMode: "actual", landAcquisitionDate: "2011-04-01", acquisitionDate: "2011-04-01", landTransferPrice: "1000000000",
     buildingTransferPrice: "600000000", landAcquisitionPrice: "350000000", buildingAcquisitionPrice: "150000000", fixedAcquisitionPrice: "500000000", landStandardPriceAtTransfer: "1000000000",
-    buildingStandardPriceAtTransfer: "600000000", actualSalePrice: "1600000000", selfOwns: "land_only", buildingOwnerSameHousehold: false, residenceInputMode: "direct", residencePeriodMonthsAsset: "140",
+    buildingStandardPriceAtTransfer: "600000000", actualSalePrice: "1600000000", selfOwns: "land_only", buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true, residenceInputMode: "direct", residencePeriodMonthsAsset: "140",
   };
   const PRE_2021 = { householdNoPresaleRightsConfirmed: false, presaleRights: [{ id: "r1", type: "presale_right", region: "non_capital", regionCode: "5011010100", acquisitionDate: "2020-12-31" }] };
   it.each([

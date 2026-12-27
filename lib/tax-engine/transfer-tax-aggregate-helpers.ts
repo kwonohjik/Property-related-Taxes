@@ -5,6 +5,7 @@
  * 외부 소비자는 본체(`./transfer-tax-aggregate`)에서 재수출되는 심볼(`classifyRateGroup` 등)을 사용한다.
  */
 
+import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
 import {
   parseRatesFromMap,
   type TransferTaxInput,
@@ -142,6 +143,8 @@ export function classifyRateGroup(
     isHousingLike &&
     item.isRegulatedArea &&
     item.householdHousingCount >= 2 &&
+    // SR1225-84 — §104⑦ 시행(2018.4.1.) 전 양도는 중과 세율군이 아니다(단일 소스 — 시행 전 양도는 null)
+    resolveSurchargeAddonRate(item.transferDate, "multi_house_2", undefined) !== null &&
     // 명부 없는 fallback도 감면주택(영 §167의3①5호·3호)이면 중과 대상이 아니다 — 단건 술어와 같은 판정(리뷰 US-38)
     !result.surchargeExcludedByReduction;
   // 부칙 §9270호 §14①(rateSurchargeStatutoryExcluded): surchargeType은 유지하나 세율 중과 미적용 →

@@ -70,6 +70,10 @@ const FIELD_LABEL: Record<string, string> = {
   "companionAssets.landHoldingResidenceMonths": "토지 보유기간 중 거주 개월 수(함께 양도 자산)",
   "mixedUse.landHoldingResidencePeriodYears": "토지 보유기간 중 거주 연수(겸용주택)",
   landDecedentAcquisitionDate: "토지 피상속인 취득일",
+  landDonorAcquisitionDate: "토지 증여자 취득일",
+  landGiftSameHousehold: "토지 증여자와의 동일세대 여부",
+  landDecedentSameHousehold: "토지 상속 당시 동일세대 여부",
+  landSameHousehold: "토지분 동일세대 사실",
   landRebuildPriorHouse: "구주택 멸실·신축 통산",
   "landRebuildPriorHouse.startMode": "구주택 시작 구분(토지 취득 때부터 / 취득 뒤)",
   "landRebuildPriorHouse.priorHouseStartDate": "구주택 취득일",
@@ -86,6 +90,7 @@ const FIELD_LABEL: Record<string, string> = {
   houseFirstDisclosureDate: "개별주택가격 최초 공시일",
   selfOwns: "본인 소유 부분",
   buildingOwnerSameHousehold: "건물(주택) 소유자와 같은 세대 여부",
+  landOnlyBuildingSoldTogether: "건물도 함께 양도하는지 여부",
   buildingOwnerHouseholdMerged: "건물(주택) 소유자와 세대 합가 여부",
   buildingOwnerHouseholdMergeDate: "세대 합가일",
   landSplitMode: "토지/건물 분리 방식", // @deprecated — saleSplitMode로 대체, 하위호환 라벨만 유지

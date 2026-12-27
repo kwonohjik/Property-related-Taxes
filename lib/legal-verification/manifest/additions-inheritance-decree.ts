@@ -149,6 +149,17 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── 영농상속공제 피상속인 요건 §16②1호가·2호가 — 8년·수용등 1년(연혁 게이트의 현행 쪽). KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-27) ──
+  {
+    id: "INH_DECREE.FARMING_DECEDENT_YEARS",
+    citation: "상증령 §16",
+    keywords: [
+      "상속개시일 8년 전부터 계속하여 직접 영농에 종사할 것",
+      "상속개시일 8년 전부터 계속하여 해당 기업을 경영",
+      "1년 이내의 기간으로 한정한다",
+    ],
+    keywordMode: "ALL",
+  },
   // ── 영농상속공제 사후관리 이자상당액 — §16⑧(법 §18의3④ 후단)·§16⑩(법 §18의3⑥2호 후단). KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-08) ──
   {
     id: "INH_DECREE.FARMING_POSTMGMT_INTEREST",
@@ -162,9 +173,24 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
   // ══ 상속세 및 증여세법 시행령 ═══════════════════════════════════════
   // ── 비과세·공제·세액공제 ───────────────────────────────────────────
   {
+    id: "INH_DECREE.INSURANCE_PROCEEDS_RATIO",
+    citation: "상증령 §4",
+    // 계산식 상자는 줄이 나뉘어 문장 부분만 쓴다
+    keywords: ["다음 계산식에 따라 계산한 금액으로 한다", "피상속인이 부담한 보험료는 보험증권에 기재된 보험료의 금액에 의하여 계산"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH_DECREE.NON_TAXABLE_ESTATE",
     citation: "상증령 §8",
-    keywords: ["비과세되는 상속재산", "제사를 주재하는 상속인", "금양임야", "묘토인 농지"],
+    // ③ 단서의 두 한도 — 시기 게이트(GRAVE_GROUP_LIMIT_FROM·RITUAL_LIMIT_FROM)의 현행 쪽
+    // ①·④·⑤ — §12 1호 공공단체·5호 단체·6호 재산 (비과세 항목 설명)
+    keywords: ["비과세되는 상속재산", "제사를 주재하는 상속인", "금양임야", "묘토인 농지", "2억원을 한도로 하고", "1천만원을 한도로 한다", "지방자치단체조합", "우리사주조합, 공동근로복지기금 및 근로복지진흥기금", "불우한 자를 돕기 위하여 유증한 재산"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_DECREE.FUNERAL_EXPENSE",
+    citation: "상증령 §9",
+    keywords: ["장례에 직접 소요된 금액", "500만원 미만인 경우에는 500만원으로", "1천만원을 초과하는 경우에는 1천만원으로", "봉안시설 또는 자연장지"],
     keywordMode: "ALL",
   },
   // ── §22 금융재산 범위·§23 재해손실 — KoreanLaw 현행(영 2026.10.1.·칙 2026.3.20. 시행) 본문 실독(2026-12-25) ──

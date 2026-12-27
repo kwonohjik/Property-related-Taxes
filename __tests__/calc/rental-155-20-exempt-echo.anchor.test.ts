@@ -23,6 +23,7 @@ const GANGNAM = "1168010100";
 const RENTAL: HouseEntry = {
   id: "h4", region: "capital", regionCode: GANGNAM, acquisitionDate: "2013-06-01", officialPrice: "300000000",
   isInherited: false, isLongTermRental: true, isApartment: false, isOfficetel: false, isUnsoldHousing: false,
+  rentalType: "A", rentalStartOfficialPrice: "300000000", // SR1225-12 — 유형 필수(결과 불변 유형)
 };
 
 function form(price: string, expense: string) {

@@ -7,6 +7,7 @@ import { isBeforeCoInheritedRankingClause } from "../data/co-inherited-ranking-c
 import { isDecedentGiftExclusionApplicable } from "../data/inheritance-general-house-era";
 import { INHERITED_HOUSE } from "../legal-codes";
 import {
+  inheritedAsNonHouseNotice,
   isHeirInheritedHouse,
   isSecondClausePoolHouse,
   resolveInheritedHouseExclusionForJudgment,
@@ -40,8 +41,10 @@ export function collectInheritedUnmet(input: OneHouseJudgeInput): OneHouseUnmetE
   const sellingId = resolveInheritedSellingHouseId(input);
   const others = (input.houses ?? []).filter((h) => h.id !== sellingId);
   const candidates = others.filter(isHeirInheritedHouse);
-  const nonHeirCount = others.filter((h) => h.isInherited === true && !isHeirInheritedHouse(h)).length;
-  if (candidates.length === 0 && nonHeirCount === 0) return []; // 선언하지 않은 특례는 말하지 않는다
+  // SR1225-35 — 수유자는 `nonHeirBequest`로 센다(`!isHeirInheritedHouse`는 토지 · 상가 상속 출자 행도 담는다)
+  const nonHeirCount = others.filter((h) => h.isInherited === true && h.nonHeirBequest === true).length;
+  const nonHouseOrigin = others.filter((h) => h.isInherited === true && h.nonHeirBequest !== true && h.inheritedAsNonHouse !== undefined);
+  if (candidates.length === 0 && nonHeirCount === 0 && nonHouseOrigin.length === 0) return []; // 선언하지 않은 특례는 말하지 않는다
 
   const x = resolveInheritedHouseExclusionForJudgment(input);
   const reasons: string[] = [];
@@ -54,6 +57,9 @@ export function collectInheritedUnmet(input: OneHouseJudgeInput): OneHouseUnmetE
         "공동상속주택(§155③)과 조합원입주권·분양권 특례(§156의2⑦ · §156의3⑤)에는 직접 해석이 없어 같은 기준으로 판정했습니다 — 확인이 필요합니다.",
     );
   }
+
+  // SR1225-35 — 토지 · 상가를 상속받아 출자한 완공 주택은 §155②의 상속받은 주택이 아니다(문구는 중과 판정과 같은 정본)
+  if (nonHouseOrigin.length > 0) reasons.push(inheritedAsNonHouseNotice(nonHouseOrigin));
 
   // OH-12c — 증여 제외 괄호는 2018-02-13 이후 증여분부터(제28637호 부칙 제16조). 정본 leaf로 같은 판정을 한다.
   // L-11 — 괄호는 §155② 풀(단독상속·최대지분 공동상속)에만 걸린다(「이하 이 항에서」). ② 풀 후보가 있을 때만 말한다.

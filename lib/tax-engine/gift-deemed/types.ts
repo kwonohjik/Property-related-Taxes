@@ -342,7 +342,7 @@ export interface SpecificCorpLimitCalc {
   corpTaxShare: number; // ㉡ 법인세 상당액 × 지분율
   limitAmount: number; // ㉯ = max(0, ㉠ − ㉡)
   finalTax: number; // min(㉮, ㉯)
-  filingCredit: number; // §69 floor(finalTax × filingCreditRate)
+  filingCredit: number; // §69 floor((finalTax + 할증) × filingCreditRate)
   /**
    * §69 신고세액공제율 — 거래일(=증여일) 기준 연도별 단일 소스(`resolveFilingCreditRate`).
    * 종전에는 3%가 엔진 상수 + 결과뷰 라벨 문자열 두 곳에 박혀 있어, 거래일이 2018년이면
@@ -354,10 +354,10 @@ export interface SpecificCorpLimitCalc {
    * "net"(~2022-02-14) = 증여의제이익 / "gross"(2022-02-15~) = 거래이익 × 보유비율.
    */
   limitBasis: import("./specific-corp-era").ScLimitBasis;
-  selfPayTax: number; // finalTax − filingCredit
+  selfPayTax: number; // finalTax + 할증 − filingCredit
   /** 이 수증자에게 실제 적용한 §53 증여재산공제액 (행 단위 donorRelation → 한도, 없으면 단일 입력값) */
   giftDeductionApplied: number;
-  /** ㉮에 포함된 §57 세대생략 할증액. 0이면 비세대생략 — 표시층이 사유 없이 큰 값을 보이지 않게 한다 */
+  /** finalTax(한도 후 산출세액)에 더하는 §57 세대생략 할증액. 0이면 비세대생략 */
   generationSkipSurcharge: number;
 }
 

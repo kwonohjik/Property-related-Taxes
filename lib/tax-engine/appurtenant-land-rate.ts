@@ -239,7 +239,13 @@ export function housingRateForHoldingPeriod(holdingMonths: number, transferDate?
  * 일체과세 배지(`useUnifiedRateBadge`)도 이 술어로 판정한다(④ `primaryEnginePropertyType`을 넣어서).
  */
 export function isUnifiedRateHousingPrimary(propertyType: TransferTaxInput["propertyType"]): boolean {
-  return propertyType === "housing" || propertyType === "right_to_move_in" || propertyType === "presale_right";
+  // SR1225-28 — 재개발 완공 아파트도 주택이다(§104①2호 괄호 「주택(이에 딸린 토지 … 를 포함한다)」).
+  return (
+    propertyType === "housing" ||
+    propertyType === "redevelopment_apt" ||
+    propertyType === "right_to_move_in" ||
+    propertyType === "presale_right"
+  );
 }
 
 /**
@@ -359,6 +365,8 @@ export function resolveCompanionLandRate(
 
   // 정착면적 미입력 시 fallback — 한도 검증 생략, 전량 부수토지로 가정
   // (한도 초과 케이스는 사용자가 정착면적·도시지역 입력 시 정확히 판정됨)
+  // SR1225-05 — 엔진 직접 호출용으로만 남긴다. 화면(⑧ `appurtenantCardsFootprintError`)과 API(⑫ `refineAppurtenantCardsFootprint`)는
+  //   주 자산 주택 + 부수토지 카드 묶음에서 정착면적을 필수로 받아 이 분기에 닿지 않는다.
   if (rateDecision === "progressive") {
     return {
       applied: true,

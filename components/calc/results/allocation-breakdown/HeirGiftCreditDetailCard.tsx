@@ -78,8 +78,12 @@ export function HeirGiftCreditDetailCard({
             const zeroBaseGiftTaxBase = p.priorGiftTaxBase;
             const giftBase = zeroBaseGiftTaxBase ?? p.directTaxBaseShare;
             const giftBaseLabel = zeroBaseGiftTaxBase !== undefined ? "증여재산 과세표준" : "직접배부";
-            const numerator =
-              specialTaxBase > 0
+            // 가목 음수를 0 처리한 결과(echo) — ⓑ 비율은 100%까지만(엔진 heirPriorGiftCreditLimit capAtTaxBaseShare)
+            const capped =
+              result.heirAllocationResult?.clampedTaxBaseShareByHeir !== undefined && giftBase > p.taxBaseShare;
+            const numerator = capped
+              ? `과세표준상당액 ${formatKRW(p.taxBaseShare)} (${giftBaseLabel} ${formatKRW(giftBase)} · 100% 상한)`
+              : specialTaxBase > 0
                 ? `일반 증여 과세표준 ${formatKRW(giftBase - specialTaxBase)} (${giftBaseLabel} ${formatKRW(giftBase)} − 특례 증여 과세표준 ${formatKRW(specialTaxBase)})`
                 : `${giftBaseLabel} ${formatKRW(giftBase)}`;
             const aLessBarred = barredTax > 0 ? "ⓐ − 제척기간 만료분과" : "ⓐ와";
@@ -151,6 +155,13 @@ export function HeirGiftCreditDetailCard({
                     ) : zeroBaseGiftTaxBase !== undefined ? (
                     <DetailRow
                       label={`= 상속세 과세표준이 0원이라 과세표준상당액 0원 — 한도 0 (${numerator})`}
+                      value=""
+                      indent
+                      muted
+                    />
+                    ) : capped && p.taxBaseShare <= 0 ? (
+                    <DetailRow
+                      label={`= 과세표준상당액이 음수라 0원으로 봐 한도 0 (${giftBaseLabel} ${formatKRW(giftBase)})`}
                       value=""
                       indent
                       muted

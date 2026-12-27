@@ -16,6 +16,11 @@ export function MixedUseOneHouseExemptRow({
   unregistered: boolean;
 }) {
   const { housingPart: h, surchargeLthdExclusion } = breakdown;
+  // SR1225-136(결정 14) — 바꾼 부분에만 다주택 중과가 걸렸다(당초 주택분은 15호 등으로 중과 배제)
+  const changedSurcharge = breakdown.usageChangeSurcharge?.applied
+    ? ` · 그 부분은 다주택 중과${breakdown.usageChangeSurcharge.lthdExcluded ? "(장기보유특별공제 배제)" : ""}`
+    : "";
+  const laterLandRequirement = h.laterLandExclusionCause === "residence" ? "거주요건" : "보유요건";
   return (
     <div
       className={`rounded-md px-3 py-2 text-xs border ${
@@ -36,15 +41,19 @@ export function MixedUseOneHouseExemptRow({
                 : "미적용 (전액 과세 + 표1 공제)"
           : breakdown.calculationRoute.highValueRule === "below_threshold_exempt"
             ? h.laterLandExemptExcluded
-              ? "적용 (12억 이하 비과세 — 나중에 취득한 부수토지분은 보유요건 미달로 과세)"
+              ? `적용 (12억 이하 비과세 — 나중에 취득한 부수토지분은 ${laterLandRequirement} 미달로 과세)`
               : h.extensionLandPart
                 ? "적용 (12억 이하 비과세 — 증축으로 늘어난 주택부수토지분은 보유요건 미달로 과세)"
-                : "적용 (12억 이하 비과세)"
+                : h.usageChangePart
+                  ? `적용 (12억 이하 당초 주택분 비과세 — 상가에서 주택으로 바꾼 부분은 바꾼 날부터 1세대1주택 비과세 요건(보유 · 거주) 미달로 과세${changedSurcharge})` // SR1225-136 — 엔진은 보유 · 거주를 함께 판정한다(D2-V8)
+                  : "적용 (12억 이하 비과세)"
             : h.laterLandExemptExcluded
-              ? "적용 (12억 초과 안분 과세 — 나중에 취득한 부수토지분은 보유요건 미달로 전액 과세)"
+              ? `적용 (12억 초과 안분 과세 — 나중에 취득한 부수토지분은 ${laterLandRequirement} 미달로 전액 과세)`
               : h.extensionLandPart
                 ? "적용 (12억 초과 안분 과세 — 증축으로 늘어난 주택부수토지분은 보유요건 미달로 전액 과세)"
-                : "적용 (12억 초과 안분 과세)"}
+                : h.usageChangePart
+                  ? `적용 (12억 초과 안분 과세 — 상가에서 주택으로 바꾼 부분은 바꾼 날부터 1세대1주택 비과세 요건(보유 · 거주) 미달로 전액 과세${changedSurcharge})`
+                  : "적용 (12억 초과 안분 과세)"}
       </span>
       {/* 비과세 근거 — 일반 주택 결과의 `exemptReason`에 해당(`mixed-use-exempt-basis-row.plan.md`). 엔진 echo 그대로 싣는다. */}
       {breakdown.calculationRoute.highValueRule !== "non_one_house_full_taxation" && h.exemptBasis && (

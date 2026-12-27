@@ -79,7 +79,10 @@ import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 /** 사용자 결정 1-2 */
 export const AGGREGATION_EXCLUDED_HISTORY_MESSAGE =
-  "합산배제 증여재산이 포함된 이력 — 상속세 과세가액·증여세 합산에서 제외되는 부분을 나눠 직접 입력하세요";
+  "합산배제 증여재산이 포함된 이력 — 합산배제 증여재산 부분은 넣지 말고, 그 부분을 뺀 나머지만 직접 입력하세요";
+/** 뒤 회차가 합산하지 않은 앞 회차 세액을 빼놓고 계산한 저장분(2026-12-27 수정 전) */
+export const SEPARATE_ROUND_STALE_MESSAGE =
+  "앞 회차의 1천만원 미만 증여가 그 뒤 회차에 합산됐는지에 따라 납부세액공제가 달라집니다 — 그 이력을 다시 계산해 저장한 뒤 불러오세요";
 /** 메인 판단 — 부·모 혼합 다층 */
 export const MIXED_PARENT_ROUNDS_HISTORY_MESSAGE =
   "여러 회차·다른 부모 증여가 함께 합산된 이력 — 피상속인 증여분 산출세액을 직접 입력하세요";
@@ -143,6 +146,9 @@ export function resolveRoundComputedTax(
   const agg = aggregatePriorGiftsForGift(innerPriorRows(input), input.giftDate as string, donor);
   const matched = agg.matchedPriorGifts;
 
+  if (isStaleSeparateRoundCredit(agg, result)) {
+    return { kind: "excluded", reason: "result_missing", message: SEPARATE_ROUND_STALE_MESSAGE };
+  }
   const credit = (result.creditDetail as { giftTaxCredit?: unknown } | undefined)?.giftTaxCredit;
   if (matched.length > 0 && typeof credit !== "number") {
     return { kind: "excluded", reason: "result_missing", message: ROUND_TAX_ECHO_MISSING_MESSAGE };
@@ -194,6 +200,19 @@ export function resolveRoundComputedTax(
   };
 }
 
+/**
+ * 앞 회차 가운데 뒤 회차가 1천만원 미달로 합산하지 않은 회차가 있는데(엔진 `separateRounds`), 저장된 결과가 그 세액을 빼놓고 계산한
+ * 이력인가(2026-12-27 수정 전 저장분) — 저장된 ⑭가 지금 엔진 ⑭와 다르면 그 회차 납부세액공제·산출세액을 옮길 수 없다. 합산 여부를
+ * 정할 과세가액·납부세액공제가 비어 ⑭가 확정되지 않는 이력도 같다. 탈락·사망 보정만 있는 이력은 대상이 아니다.
+ */
+function isStaleSeparateRoundCredit(agg: PriorAggregationResult, result: Record<string, unknown>): boolean {
+  if (result.priorGiftsNotAggregated) return false;
+  if (agg.undecidedRoundDates || agg.separateRoundCreditMissing) return true;
+  if (!agg.separateRounds) return false;
+  const stored = (result.priorGiftCreditDetail as { priorComputedTax?: unknown } | null | undefined)?.priorComputedTax;
+  return typeof stored === "number" && stored !== (agg.timeBarredCreditComputedTax ?? agg.marginalPriorComputedTax);
+}
+
 /** 상속 모드 그 회차 과세표준 — 산식·제외는 파일 헤더. 합산된 앞 회차가 1건 이상일 때만 부른다 */
 function inheritanceRoundTaxBase(
   agg: PriorAggregationResult,
@@ -209,7 +228,9 @@ function inheritanceRoundTaxBase(
   // 사용자 재결정(2026-12-10): drop-out에서 앞 회차가 당시 공제를 못 받은 경우도 뺄셈 — 상속 엔진 자동 도출(derivePriorGiftTaxBase)과
   // 같은 값(직접 입력과 이력 불러오기 결과 일치) · 서면4팀-916(공제 미적용=가액 그대로)과 같다. 법규과-2208 을설과는 다름(파일 헤더).
   // 증여 §58② 엔진(resolveEffectivePriorAggregation)은 2208 을설 — 상속 §28②는 별도 조문이라 바꾸지 않는다(메인 판단 2026-12-11).
-  const priorShare = prev.giftTaxBase - (dropped?.giftTaxBase ?? 0);
+  // 뒤 회차가 1천만원 미달로 합산하지 않은 앞 회차 과세표준은 뒤 회차 ⑤에 없다 — 가산 회차는 더하고 탈락 회차는 뺀다
+  const separateBase = (agg.separateRounds?.added.taxBase ?? 0) - (agg.separateRounds?.dropped.taxBase ?? 0);
+  const priorShare = prev.giftTaxBase + separateBase - (dropped?.giftTaxBase ?? 0);
   return clampRoundTaxBase(result, aggregationValue, priorShare);
 }
 

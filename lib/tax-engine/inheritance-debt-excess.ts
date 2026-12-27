@@ -15,10 +15,12 @@
  *    경우 그 초과액은 없는 것으로 본다.」 — 부칙 제2조 「이 법 시행 후 상속이 개시되거나 증여받은 것부터 적용」.
  *
  * 비과세(·과세가액 불산입)는 종전처럼 넘는 금액 판정 전에 뺀다. 불산입(§16·§17)을 판정 전·후 어디에서 빼는지는
- * 문언만으로 정해지지 않는다(확인 필요 — 이번에 바꾸지 않음).
+ * 문언만으로 정해지지 않는다(확인 필요 — 계산은 바꾸지 않고 결과가 갈리면 고지한다, debtExcessBasisNotice).
  *
  * 엔진(STEP 5)과 결과 도착 전 사이드바 추정(lib/stores/inheritance-summary.ts)이 이 헬퍼 하나를 쓴다.
  */
+
+import { INH } from "./legal-codes";
 
 /** 넘는 금액을 가산 증여재산에서 빼지 않는 시기 — 상속개시일 2000.1.1. 이후(법률 제6048호 부칙 제2조). 미입력은 현행. */
 export function isDebtExcessDisregardedEra(deathDate: string | undefined): boolean {
@@ -52,4 +54,27 @@ export function computeInheritanceTaxableValue(
     taxableEstateValue: Math.max(0, netEstateBeforeGifts) + priorGiftAggregated,
     debtExcessDisregarded: Math.max(0, -netEstateBeforeGifts),
   };
+}
+
+/**
+ * 채무 초과 판정 기준에 따라 과세가액이 달라지면 「확인 필요」 고지를 만든다 (계산은 바꾸지 않음 — 사용자 결정 2026-12-26).
+ * 다른 기준 = 비과세·불산입 재산을 **빼기 전** 상속재산가액으로 초과를 판정하고, 그 뒤에 비과세·불산입을 뺀다.
+ * 넘는 금액을 사전증여에서 빼지 않는 시기(2000.1.1. 이후)에만 갈린다.
+ */
+export function debtExcessBasisNotice(
+  netEstateBeforeGifts: number,
+  exemptAmount: number,
+  priorGiftAggregated: number,
+  deathDate: string | undefined,
+): string | undefined {
+  if (!isDebtExcessDisregardedEra(deathDate)) return undefined;
+  const current = computeInheritanceTaxableValue(netEstateBeforeGifts, priorGiftAggregated, deathDate).taxableEstateValue;
+  const excessBeforeExemption = Math.max(0, -(netEstateBeforeGifts + exemptAmount));
+  const alternative = Math.max(0, netEstateBeforeGifts + excessBeforeExemption + priorGiftAggregated);
+  if (alternative === current) return undefined;
+  return (
+    `채무 초과 판정(${INH.TAXABLE_VALUE}①): 비과세·과세가액 불산입 재산을 뺀 뒤의 금액을 넘는 공과금·장례비·채무를 없는 것으로 보아 ` +
+    `과세가액을 ${current.toLocaleString("ko-KR")}원으로 계산했습니다. 그 재산을 빼기 전의 상속재산가액으로 판정하면 ` +
+    `과세가액은 ${alternative.toLocaleString("ko-KR")}원입니다. 어느 기준인지 정한 자료를 확인하지 못했습니다(확인 필요).`
+  );
 }

@@ -15,6 +15,7 @@ import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import { EXEMPTION } from "@/lib/tax-engine/legal-codes";
 import { hasCulturalDeferralContent } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
+import { culturalCorporateExclusionNote } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 const HERITAGE_LABEL: Record<string, string> = {
@@ -50,6 +51,7 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
   const deferred = result.culturalHeritageDeferredTax ?? 0;
   if (!detail || !hasCulturalDeferralContent(result)) return null;
   const contributionDeducted = detail.contributionDeductedValue ?? 0;
+  const corporateExcluded = detail.corporateExcludedValue ?? 0;
   // 별지9호 ㊶과 «같은 산식»을 쓴다 (IG-082) — `filing-form-9-data.ts`의 b41(2026.3.20. 개정 번호):
   //   ㊶ = ㊲(max(0, 결정세액 − 징수유예) + ㊱ 면제분 납부세액) − ㊳(0) + ㊴ 신고불성실 + ㊵ 납부지연
   // 종전에는 가산세를 빼고 계산해, 같은 결과 페이지가 납부할 세액 칸에 대해 서로 다른 두 금액을
@@ -76,16 +78,19 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
             <Row label="상속세 산출세액 (세대생략 할증 전)" value={formatKRW(detail.computedTaxBase)} />
             <Row
               label="문화유산 등 재산가액"
-              value={formatKRW(detail.qualifyingAssetValue + contributionDeducted)}
+              value={formatKRW(detail.qualifyingAssetValue + contributionDeducted + corporateExcluded)}
             />
             {contributionDeducted > 0 && (
-              <>
-                <Row
-                  label={`− 과세가액에서 뺀 출연 재산과 겹치는 금액 (${EXEMPTION.INH_PUBLIC_CONTRIBUTION}·${EXEMPTION.PUBLIC_TRUST})`}
-                  value={formatKRW(contributionDeducted)}
-                />
-                <Row label="= 징수유예 대상 재산가액" value={formatKRW(detail.qualifyingAssetValue)} />
-              </>
+              <Row
+                label={`− 과세가액에서 뺀 출연 재산과 겹치는 금액 (${EXEMPTION.INH_PUBLIC_CONTRIBUTION}·${EXEMPTION.PUBLIC_TRUST})`}
+                value={formatKRW(contributionDeducted)}
+              />
+            )}
+            {corporateExcluded > 0 && (
+              <Row label={`− 영리법인이 받은 금액 (${INH.TAXPAYER_SHARE})`} value={formatKRW(corporateExcluded)} />
+            )}
+            {contributionDeducted + corporateExcluded > 0 && (
+              <Row label="= 징수유예 대상 재산가액" value={formatKRW(detail.qualifyingAssetValue)} />
             )}
             <Row label="상속세 과세가액" value={formatKRW(detail.denominatorTaxableValue)} />
             <Row
@@ -162,6 +167,12 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
         <p className="mt-2 text-xs text-emerald-800 dark:text-emerald-200" data-testid="cultural-deferral-filing-base-note">
           신고세액공제는 이 징수유예세액을 뺀 금액을 기준으로 계산합니다 ({TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL}). 결정세액에서는
           빼지 않고 납부할 세액에서만 뺍니다.
+        </p>
+      )}
+
+      {corporateExcluded > 0 && (
+        <p className="mt-2 text-xs text-emerald-800 dark:text-emerald-200" data-testid="cultural-deferral-corporate-note">
+          {culturalCorporateExclusionNote(corporateExcluded)}
         </p>
       )}
 

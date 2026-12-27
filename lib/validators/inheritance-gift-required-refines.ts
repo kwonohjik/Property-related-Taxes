@@ -6,6 +6,7 @@
  * 800줄 정책으로 `property-valuation-input.ts`·`estate-item-schema.ts`에서 분리.
  */
 import { familyBusinessInputIssues } from "@/lib/calc/family-business-input-issues";
+import { familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { nomineeAggregationGate } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
@@ -17,6 +18,7 @@ import { ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE } from "@/lib/calc/gift-round-marr
 import type { z } from "zod";
 import {
   ancillaryLandMissingKeys,
+  fetusAndBirthDateIssues,
   heirLacksBirthDateSource,
   shortTermReinheritIssue,
 } from "@/lib/calc/inheritance-required-inputs";
@@ -29,6 +31,7 @@ import {
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { unrealDeathDateMessage } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
 import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
@@ -41,7 +44,7 @@ import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
 import { cohabitMedicalUnanswered } from "@/lib/calc/inheritance-required-inputs";
 import { ANCILLARY_LAND_PARTIAL_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs";
-import { presumedForProfitAllocationIssues } from "@/lib/calc/inheritance-validate-items";
+import { presumedNonHeirAllocationIssues } from "@/lib/calc/inheritance-validate-items";
 import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptionOverEstateIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { reportedTaxBaseIssue } from "@/lib/calc/inheritance-reported-filing";
@@ -160,6 +163,7 @@ interface InheritanceRequiredShape {
     | "shareholders"
     | "isHeir"
     | "substituteGroupId"
+    | "isFetus"
   >[];
   deductionInput: Pick<
     InheritanceDeductionInput,
@@ -178,7 +182,10 @@ interface InheritanceRequiredShape {
     | "familyBusinessDirectAmount"
   > & {
     heirs: Heir[];
-    cohabitantDependents?: Pick<CohabitantDependent, "name" | "isDisabled" | "lifeExpectancyOverride">[];
+    cohabitantDependents?: Pick<
+      CohabitantDependent,
+      "name" | "isDisabled" | "lifeExpectancyOverride" | "relation" | "birthDate" | "isFetus"
+    >[];
   };
   creditInput: Parameters<typeof shortTermReinheritIssue>[0] &
     Parameters<typeof foreignTaxResidencyIssue>[0] & { priorGifts?: readonly unknown[] };
@@ -186,10 +193,17 @@ interface InheritanceRequiredShape {
 
 /** 상속세 본체(`inheritanceTaxInputSchema`) superRefine 에서 호출 */
 export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx: Ctx): void {
+  const unrealDeathDate = unrealDeathDateMessage(d.deathDate);
+  if (unrealDeathDate) add(ctx, ["deathDate"], unrealDeathDate);
   if (deathDateBelowTaxFloor(d.deathDate)) add(ctx, ["deathDate"], PRE_2016_INHERITANCE_TAX_MESSAGE);
   // 2027.7.1. 이후 상속의 가업상속공제 — ⑧ validateInheritanceTaxInput과 같은 술어
   if (familyBusinessAmendedClaim(d.deathDate, d.decedentType, d.deductionInput))
     add(ctx, ["deductionInput", "familyBusiness"], FAMILY_BUSINESS_AMENDED_MESSAGE);
+  else {
+    // 금액을 직접 입력한 가업상속공제의 경영 연수 — ⑧·4단계 진행과 같은 술어. 개정 차단 건은 화면에 칸이 없어 묻지 않는다
+    const fbYears = familyBusinessYearsIssue(d.deductionInput as InheritanceDeductionInput, d.decedentType);
+    if (fbYears) add(ctx, fbYears.path, fbYears.message);
+  }
   if (inheritancePre2000GiftsOver30B(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
     add(ctx, ["preGiftsWithin10Years"], PRE_2000_GIFTS_OVER_30B_MESSAGE);
   // 사전증여 행 증여일 공란·상속개시일보다 뒤(상증법 §13① 「상속개시일 전」 — 같은 날은 허용) — ⑧ validateInheritanceTaxInput과 같은 술어
@@ -238,6 +252,23 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   d.deductionInput.heirs.forEach(
     (h, i) => heirLacksBirthDateSource(h) && add(ctx, ["deductionInput", "heirs", i, "birthDate"], birth),
   );
+  // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — ⑧·1단계 진행과 같은 술어. 상속인은 두 곳에 실린다
+  const fetusAt = (prefix: (string | number)[], heirs: unknown, cohabitantDependents?: unknown) => {
+    for (const iss of fetusAndBirthDateIssues({
+      heirs: heirs as Heir[],
+      cohabitantDependents: cohabitantDependents as CohabitantDependent[] | undefined,
+      deathDate: d.deathDate,
+    }))
+      add(ctx, [...prefix, iss.scope, iss.index, "birthDate"], iss.message);
+  };
+  fetusAt([], d.heirs);
+  fetusAt(["deductionInput"], d.deductionInput.heirs, d.deductionInput.cohabitantDependents);
+  for (const [path, priorGifts] of [
+    [["preGiftsWithin10Years"], d.preGiftsWithin10Years],
+    [["creditInput", "priorGifts"], d.creditInput?.priorGifts],
+  ] as const)
+    for (const iss of fetusAndBirthDateIssues({ heirs: d.heirs as Heir[], priorGifts: priorGifts as PriorGift[] | undefined, deathDate: d.deathDate }))
+      if (iss.scope === "priorGifts") add(ctx, [...path, iss.index, "doneeId"], iss.message);
   // §20①4호 장애인공제 — 상속개시일에 쓸 생명표가 없으면 기대여명 직접 입력 (⑧과 같은 leaf)
   const statutoryIds = statutoryHeirIds(d.deductionInput.heirs);
   d.deductionInput.heirs.forEach((h, i) => {
@@ -275,8 +306,8 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 상속인·수유자가 아닌 사람에게 배분(자산·채무·추정·비과세) — ⑧ validateInheritanceTaxInput·단계 진행과 같은 술어
   const allocated = d as unknown as Parameters<typeof nonPayerAllocationIssues>[0];
   for (const iss of nonPayerAllocationIssues(allocated)) add(ctx, iss.path, iss.message);
-  // 추정상속재산의 영리법인 배분 — ⑧과 같은 술어 (N-20)
-  for (const iss of presumedForProfitAllocationIssues(allocated)) add(ctx, iss.path, iss.message);
+  // 추정상속재산의 상속인 아닌 배분 — ⑧과 같은 술어 (N-20 · Q-19)
+  for (const iss of presumedNonHeirAllocationIssues(allocated)) add(ctx, iss.path, iss.message);
   // §16② 확정 불가 구간의 출연받은 사업연도 — ⑧·단계 진행과 같은 술어
   const opened = d as unknown as Pick<InheritanceTaxInput, "deathDate" | "decedentType" | "foreignAddressHeir" | "exemptions">;
   opened.exemptions?.forEach((ex, i) => {

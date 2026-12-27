@@ -55,7 +55,7 @@ const RHE = (answer: "" | "yes" | "no" = "yes", o: object = {}) => ({
 const PARENTAL = { parentalCareMergeDate: "2023-06-28", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true };
 const MARRIAGE = { marriageDate: "2023-06-28", isFirstTransferredInMerge: true };
 const A_ROW = other("a", "2018-09-27", { mergeOrigin: "counterpart_side" });
-const B_ROW = other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true });
+const B_ROW = other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
 const R0 = { residenceInputMode: "direct", residencePeriods: [] };
 const R30 = { residencePeriods: [{ moveInDate: "2019-08-08", moveOutDate: "2022-02-08" }] };
 
@@ -132,7 +132,7 @@ describe("§154①은 그대로 — 강남(취득 당시 조정)", () => {
     expect(no.result.totalTax).toBe(TAXED);
   });
   it("MR-7 2026-06 양도 · 4호 완비 → 중과 배제 / 4호 없음 → 중과", async () => {
-    const late = { region: GANGNAM, transfer: "2026-06-01", houses: [other("a", "2018-09-27", { mergeOrigin: "counterpart_side", officialPrice: "400000000" }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, officialPrice: "400000000" })], price: "1500000000" };
+    const late = { region: GANGNAM, transfer: "2026-06-01", houses: [other("a", "2018-09-27", { mergeOrigin: "counterpart_side", officialPrice: "400000000" }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "400000000", officialPrice: "400000000" })], price: "1500000000" };
     const merge = { ...PARENTAL, parentalCareMergeDate: "2023-06-28" };
     const yes = await runCalc(form({ ...late, merge, f: F4() }));
     expect(yes.result.multiHouseSurchargeEvaluation?.surchargeApplicable).toBe(false);
@@ -145,7 +145,7 @@ describe("§154①은 그대로 — 강남(취득 당시 조정)", () => {
 describe("중과 고지 — 임대를 뺀 것은 비과세 주택 수뿐", () => {
   const notice = (r: { result: { warnings?: string[] } }) => (r.result.warnings ?? []).filter((m) => m.includes("중과 판정의 주택 수는")).join("\n");
   const P4 = { officialPrice: "400000000", region: "capital", regionCode: GANGNAM, isApartment: true };
-  const rows = [other("a", "2018-09-27", { mergeOrigin: "counterpart_side", ...P4 }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, ...P4 })];
+  const rows = [other("a", "2018-09-27", { mergeOrigin: "counterpart_side", ...P4 }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", ...P4 })];
   const base = { region: GANGNAM, transfer: "2026-06-18", houses: rows };
   it("MR-7a ★ 강남 거주 0 · 2026-06 3주택 중과 → 수·13호 미충족을 밝힌다", async () => {
     const r = await runCalc(form(base));
@@ -155,12 +155,12 @@ describe("중과 고지 — 임대를 뺀 것은 비과세 주택 수뿐", () =>
     expect(notice(r)).toContain(RULING);
   });
   it("MR-7b 임대가 지방 저가 → 2주택 중과는 15호로 말한다", async () => {
-    const r = await runCalc(form({ ...base, houses: [rows[0], other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true })] }));
+    const r = await runCalc(form({ ...base, houses: [rows[0], other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })] }));
     expect(notice(r)).toContain("2주택으로 보고 중과세율을 적용했습니다");
     expect(notice(r)).toContain("§167의10①15호·§155④의 중과 배제를 받지 못합니다");
   });
   it("MR-7c 혼인 합가 2주택 → 15호·§155⑤", async () => {
-    const r = await runCalc(form({ ...base, merge: MARRIAGE, houses: [rows[0], other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true })] }));
+    const r = await runCalc(form({ ...base, merge: MARRIAGE, houses: [rows[0], other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })] }));
     expect(notice(r)).toContain("§167의10①15호·§155⑤");
   });
   it("MR-7d 13호 시행 전 양도 → 중과는 밝히되 호를 대지 않는다", async () => {
@@ -186,7 +186,7 @@ describe("중과 고지 — 임대를 뺀 것은 비과세 주택 수뿐", () =>
 // MHS2612-MS-19 — 임대가 명부 밖(카드만)이어도 중과 판정 주택 수에 들어간다(명부 행과 같은 결론). 카드만 시료는 임대 1호 `mergeOrigin: counterpart_side`.
 describe("MHS2612-MS-19 카드만 = 명부 행 — 중과 판정 주택 수 (0061)", () => {
   const P4 = { officialPrice: "400000000", region: "capital", regionCode: GANGNAM, isApartment: true };
-  const rosterRows = [other("a", "2018-09-27", { mergeOrigin: "counterpart_side", ...P4 }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, ...P4 })];
+  const rosterRows = [other("a", "2018-09-27", { mergeOrigin: "counterpart_side", ...P4 }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", ...P4 })];
   const cardRhe = RHE("yes", { rentalUnits: [unit({ mergeOrigin: "counterpart_side" })] });
   const cardOnly = (o: object = {}) => form({ region: GANGNAM, transfer: "2026-06-18", houses: [rosterRows[0]], rhe: cardRhe, ...o });
   const rosterForm = (o: object = {}) => form({ region: GANGNAM, transfer: "2026-06-18", houses: rosterRows, ...o });
@@ -238,8 +238,8 @@ describe("불성립 — 현행 유지", () => {
     expect((await runCalc(f)).result.totalTax).toBe(TAXED);
   });
   it.each([
-    ["임대가 양도자 쪽", [A_ROW, other("b", "2018-09-27", { mergeOrigin: "seller_side", isLongTermRental: true })]],
-    ["임대 2채(Q-1 a · 0598 · 2020구단76589)", [A_ROW, B_ROW, other("b2", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true })]],
+    ["임대가 양도자 쪽", [A_ROW, other("b", "2018-09-27", { mergeOrigin: "seller_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })]],
+    ["임대 2채(Q-1 a · 0598 · 2020구단76589)", [A_ROW, B_ROW, other("b2", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })]],
   ])("MR-11 %s → 거주 2년 그대로(⑳ 불성립 — ⑧은 막지 않음) · 0061 고지 없음", async (_l, houses) => {
     const f = form({ houses });
     expect(allIssues(f).some((i) => i.field === "residencePeriods")).toBe(false);
@@ -248,7 +248,7 @@ describe("불성립 — 현행 유지", () => {
     expect(w(r.result)).not.toContain(RULING);
   });
   it("MR-11′ 임대 1채 + 양도 주택뿐(2주택) · 합가 후 취득 임대(일시적 2주택 중첩) — 다른 경로 · 이 경로 표식 없음", async () => {
-    for (const houses of [[B_ROW], [A_ROW, other("b", "2023-08-01", { mergeOrigin: "counterpart_side", isLongTermRental: true })]]) {
+    for (const houses of [[B_ROW], [A_ROW, other("b", "2023-08-01", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })]]) {
       const r = await runCalc(form({ houses }));
       expect(w(r.result)).not.toContain(RULING);
     }
@@ -259,11 +259,11 @@ describe("불성립 — 현행 유지", () => {
     expect(r.result.totalTax).toBe(TAXED);
   });
   it("MR-13 합가 10년 경과 → 성립 안 함", async () => {
-    const r = await runCalc(form({ merge: { ...PARENTAL, parentalCareMergeDate: "2010-01-01" }, acq: "2005-01-01", houses: [other("a", "2005-01-01", { mergeOrigin: "counterpart_side" }), other("b", "2005-01-01", { mergeOrigin: "counterpart_side", isLongTermRental: true })] }));
+    const r = await runCalc(form({ merge: { ...PARENTAL, parentalCareMergeDate: "2010-01-01" }, acq: "2005-01-01", houses: [other("a", "2005-01-01", { mergeOrigin: "counterpart_side" }), other("b", "2005-01-01", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })] }));
     expect(w(r.result)).not.toContain(RULING);
   });
   it("MR-14 임대 보유 쪽 거주주택(상대 쪽이 일반주택) — ⑳1호 2년 유지", async () => {
-    const seller = [A_ROW, other("b", "2018-09-27", { mergeOrigin: "seller_side", isLongTermRental: true })];
+    const seller = [A_ROW, other("b", "2018-09-27", { mergeOrigin: "seller_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })];
     const lived = await runCalc(form({ houses: seller, res: R30 }));
     expect(lived.result.totalTax).toBe(0);
     expect(lived.result.rentalHousingExceptionDetail?.applied).toBe(true);
@@ -310,7 +310,7 @@ describe("판정 메뉴 route — 같은 판정", () => {
     expect(no.isExempt).toBe(false);
   });
   it("MR-19 명부 임대 행 → 비과세 / 문항 미선택 → 과세", async () => {
-    const houses = [SELL, row("a", { mergeOrigin: "counterpart_side" }), row("b", { mergeOrigin: "counterpart_side", isLongTermRental: true })];
+    const houses = [SELL, row("a", { mergeOrigin: "counterpart_side" }), row("b", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })];
     expect((await judge(E(), houses)).isExempt).toBe(true);
     expect((await judge(E({ counterpartHouseResidedTwoYears: undefined }), houses)).isExempt).toBe(false);
   });
@@ -330,7 +330,7 @@ describe("leaf 경계 — withMergeRentalCarveout", () => {
     return baseTransferInput({
       propertyType: "housing", acquisitionDate: D("2019-08-08"), transferDate: D("2023-09-18"), transferPrice: 1_000_000_000, residencePeriodMonths: 0,
       isOneHousehold: true, householdHousingCount: 3, sellingHouseId: "selling",
-      houses: [SELL, row("a", CP), row("b", { ...CP, isLongTermRental: true })],
+      houses: [SELL, row("a", CP), row("b", { ...CP, isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })],
       parentalCareMerge: { mergeDate: D("2023-06-28"), parentAge: "over_60" }, isFirstTransferredInMerge: true, regionCode: NC,
       rentalHousingException: { applyException: true, scenario: "A", rentalUnits: [U()], priorRentalExemptionHistory: "none", counterpartHouseResidedTwoYears: true, ...rhe },
       ...o,
@@ -347,8 +347,8 @@ describe("leaf 경계 — withMergeRentalCarveout", () => {
     expect(r.rentalHousingException).toBeUndefined();
   });
   it.each([
-    ["임대 2채 + 카드에 상대 쪽(Q-1 a)", { householdHousingCount: 4, houses: [SELL, row("a", CP), row("b", { ...CP, isLongTermRental: true }), row("c", { ...CP, isLongTermRental: true })] }, { rentalUnits: [U({ mergeOrigin: "counterpart_side" })] }],
-    ["그 밖의 주택이 양도자 쪽", { houses: [SELL, row("a", { mergeOrigin: "seller_side" }), row("b", { ...CP, isLongTermRental: true })] }, {}],
+    ["임대 2채 + 카드에 상대 쪽(Q-1 a)", { householdHousingCount: 4, houses: [SELL, row("a", CP), row("b", { ...CP, isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" }), row("c", { ...CP, isLongTermRental: true })] }, { rentalUnits: [U({ mergeOrigin: "counterpart_side" })] }],
+    ["그 밖의 주택이 양도자 쪽", { houses: [SELL, row("a", { mergeOrigin: "seller_side" }), row("b", { ...CP, isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })] }, {}],
     ["이중 합가", { marriageMerge: { marriageDate: D("2023-01-01") } }, {}],
     ["시나리오 B", {}, { scenario: "B" }],
     ["주택 수가 명부와 다름", { householdHousingCount: 4 }, {}],

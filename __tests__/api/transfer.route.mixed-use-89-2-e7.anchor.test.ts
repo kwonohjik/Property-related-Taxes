@@ -279,9 +279,8 @@ describe("E-7 겸용 단건 × §89② — 중과 배제 ① 요소(§156의2 �
  */
 describe("E-7 겸용 파트 카드 — 서브엔진 §154③ 본문이 카드 §89② 판정과 갈리지 않는다", () => {
   it("🔴 입주권 3년 초과·예외 없음 → 상가 카드는 land/building (종전: housing)", async () => {
-    const { buildMixedUseCompanionItems, MIXED_USE_PART_IDS } = await import(
-      "@/app/api/calc/transfer/mixed-use-part-cards"
-    );
+    const { MIXED_USE_PART_IDS } = await import("@/app/api/calc/transfer/mixed-use-part-cards");
+    const { buildMixedUseCompanionItems } = await import("@/app/api/calc/transfer/mixed-use-companion-items");
     const TD = new Date("2026-06-01");
     const item = (presaleRights: unknown[], rightThreeYearException?: unknown) =>
       ({

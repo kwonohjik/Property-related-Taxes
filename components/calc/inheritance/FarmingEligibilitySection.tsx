@@ -49,6 +49,8 @@ import { evaluateFarmingForDeduction } from "@/lib/tax-engine/deductions/inherit
 import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { isHeirIncomeTestExempt } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
+import { isFarmingExpropriationDeemed } from "@/lib/tax-engine/data/farming-deduction-limit";
+import { resolveFarmingDecedentYears } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { GROSS_RECEIPT_TEST_DESCRIPTION } from "./farming-copy";
 import { SUCCESSOR_DESCRIPTION } from "./farming-copy";
 import { SUCCESSOR_LAW_REFS } from "./farming-copy";
@@ -179,10 +181,11 @@ export function FarmingEligibilitySection({
   deathDate,
 }: FarmingEligibilitySectionProps) {
   const isActive = farming !== undefined;
+  const decedentYears = resolveFarmingDecedentYears(deathDate);
   /** 자격 후보는 상속인만 (상증령 §16③) — 수유자·법인·뒤 순위 친족 제외 */
   const statutoryHeirs = useMemo(() => {
     const ids = statutoryHeirIds(heirs ?? []);
-    return (heirs ?? []).filter((h) => ids.has(h.id));
+    return (heirs ?? []).filter((h) => ids.has(h.id) && !h.isFetus); // 태아는 영농 종사 요건 불가
   }, [heirs]);
   /** 상속인별 평가를 켜면 상속인 요건은 상속인별 카드에서만 받는다 — 일괄 칸은 피상속인 것만 남긴다 */
   const perHeir = farming?.heirAssessments !== undefined;
@@ -319,8 +322,12 @@ export function FarmingEligibilitySection({
                   lawLinks="상증령"
                   tone="violet"
                   size="sm"
-                  title="8년 이상 직접 영농 종사 (§16②1호가)"
-                  description="질병 요양 기간은 모두, 수용 등으로 못 한 기간은 1년 이내만 종사 기간으로 봅니다"
+                  title={`상속개시일 ${decedentYears}년 전부터 계속 직접 영농 종사 (§16②1호가)`}
+                  description={
+                    isFarmingExpropriationDeemed(deathDate)
+                      ? "질병 요양 기간은 모두, 수용 등으로 못 한 기간은 1년 이내만 종사 기간으로 봅니다"
+                      : "질병의 요양으로 직접 영농에 종사하지 못한 기간은 종사 기간으로 봅니다"
+                  }
                   checked={farming.decedentEightYearFarming}
                   onCheckedChange={(v) => update({ decedentEightYearFarming: v })}
                 />
@@ -347,7 +354,7 @@ export function FarmingEligibilitySection({
                 lawLinks="상증령"
                 tone="violet"
                 size="sm"
-                title="법인 8년 경영 + 최대주주 50%+ 유지 (§16②2호)"
+                title={`상속개시일 ${decedentYears}년 전부터 법인 경영 + 최대주주 50%+ 유지 (§16②2호)`}
                 description="피상속인+특수관계인 보유주식 합 ≥ 발행주식 50%. 질병 요양 기간은 경영 기간에 포함"
                 checked={farming.decedentCorporateMet ?? false}
                 onCheckedChange={(v) => update({ decedentCorporateMet: v })}
@@ -481,7 +488,7 @@ export function FarmingEligibilitySection({
               tone="rose"
               size="sm"
               title="조세포탈·회계부정 형 확정 (§18의3⑥)"
-              description="상증령 §15⑲ 1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39① (자산 5% 이상) — 단독 사유로 공제 배제"
+              description="상증령 §15⑲1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39①(자산 5% 이상). 상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내의 행위만. 2023.1.1. 이후 상속개시분의 2023.1.1. 이후 행위부터. 단독 배제 사유."
               checked={farming.hasTaxFraudConviction ?? false}
               onCheckedChange={(v) =>
                 update({ hasTaxFraudConviction: v ? true : undefined })

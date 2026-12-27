@@ -16,7 +16,6 @@
  */
 import { format } from "./utc-date";
 import {
-  applyRate,
   applyFairMarketRatio,
   applyRateFraction,
   calculateHoldingPeriod,
@@ -58,7 +57,9 @@ import type { FbLthdSliceDetail } from "./types/fb-lthd.types";
 import { applyRental97Lthd } from "./transfer-tax-lthd-rental97";
 import { applyRental97ToSplit } from "./transfer-tax-lthd-rental97-split";
 import { splitLthdEchoWithRental97 } from "./transfer-tax-lthd-rental97-split";
+import { applyExcessLandPartLthd } from "./transfer-tax-lthd-nbl-part";
 import { lthdAfterSameRateParts, lthdOfSamePieceParts } from "./lthd-same-piece";
+import { appurtenantCardResidenceMonths, mixedPartCardLandResidence } from "./lthd-card-residence";
 
 export interface LongTermHoldingResult {
   deduction: number;
@@ -179,7 +180,10 @@ export function calcLongTermHoldingDeduction(
   //   §104⑦ 자산을 넣은 개정은 법률 제15225호 부칙 제1조1호로 2018.4.1. 시행(제2조② 그 뒤 양도분부터).
   //   구간 상수는 `data/lthd-multi-house-exclusion-era.ts` — 재개발 Step A.8과 같은 leaf를 쓴다.
   if (isSurcharge && !isSuspended && isMultiHouseLthdExclusionEra(input.transferDate)) {
-    return { deduction: 0, rate: 0, holdingPeriod: { years: 0, months: 0 }, exclusionReason: "multi_house_surcharge" };
+    // SR1225-27(Q-13 (a)) — 배제는 §104⑦ 자산(주택과 배율 이내 부수토지)만이다. 배율 초과분은 비사업용 토지(§104의3①5호 · §104①8호 세율)라
+    //   표1 공제를 적용한다(두 카드로 나눈 계산과 같은 값). 배제 사유는 주택분 것으로 유지하고 고지는 `transfer-tax-lthd-982-step.ts`가 낸다.
+    const excessDeduction = applyExcessLandPartLthd(splitDetail, input.transferDate);
+    return { deduction: excessDeduction, rate: 0, holdingPeriod: { years: 0, months: 0 }, exclusionReason: "multi_house_surcharge" };
   }
 
   // L-1b: 부수토지 일체과세 (landNature === "appurtenant_to_housing")
@@ -254,7 +258,7 @@ export function calcLongTermHoldingDeduction(
     //   카드가 주택보다 먼저 취득됐으면 거주 ≤ 주택 보유 < 카드 보유라 상한은 걸리지 않는다(값 불변).
     const cardHoldingMonths = landHolding.years * 12 + landHolding.months;
     //   구간 입력이면 ④가 주 자산 거주 구간과 카드 보유기간의 겹침 개월을 싣는다(`landHoldingResidenceMonths` — 역방향 G1은 API가 첫 자산 토지에도 싣는다) — 그 값을 쓰고 상한 고지는 내지 않는다.
-    const cardResidenceMonths = input.landHoldingResidenceMonths ?? Math.min(input.residencePeriodMonths, cardHoldingMonths);
+    const cardResidenceMonths = appurtenantCardResidenceMonths(input, cardHoldingMonths);
     const cardResidenceYears = Math.floor((cardResidenceMonths + carriedMonths) / 12);
     const companionAt = (resYears: number) =>
       resolveAppurtenantLandLthdRate({
@@ -317,6 +321,7 @@ export function calcLongTermHoldingDeduction(
   //    — 진입하지 못하면 아래 L-3이 §159의4 축(`useTable2`)으로 표2를 적용한다.
   if (
     input.nonHousingToHousingConversion &&
+    !input.mixedPartUsageConversion && // SR1225-136 — 겸용 파트 카드는 취득일부터(단건 겸용과 같다)
     input.transferDate >= LTHD_CONVERSION_95_5_CUTOFF &&
     isOneHouseSingle &&
     meetsTable2ResidenceRequirement(input, table2ResidenceYears) &&
@@ -556,19 +561,8 @@ export function calcLongTermHoldingDeduction(
       );
     }
 
-    // 배율 초과 부수토지(비사업용 토지) 파트 — 「소득세법」 제95조 제2항 **표1**(일반)을 쓴다.
-    // 1세대1주택 표2는 비과세 대상 주택·부수토지 전용이고, 배율 초과분은 §104의3①5호로
-    // 비사업용 토지이므로 대상이 아니다. 보유연수는 토지 본래 보유연수.
-    const nb = splitDetail.nonBusinessLandPart;
-    let nbDed = 0;
-    if (nb) {
-      const nbTaxableGain = nb.taxableGainAfterProration ?? nb.gain;
-      const nbRate = calcLongTermRate(nb.holdingYears, 0, false, false, input.transferDate); // 표1 — 정본 위임(3년 가드 내장)
-      nbDed = applyRate(Math.max(nbTaxableGain, 0), nbRate);
-      nb.taxableGainAfterProration = nbTaxableGain;
-      nb.longTermRate = nbRate;
-      nb.longTermDeduction = nbDed;
-    }
+    // 배율 초과 부수토지(비사업용 토지) 파트 — 표1(`applyExcessLandPartLthd` — L-1 중과 배제 분기와 같은 leaf · SR1225-27).
+    const nbDed = applyExcessLandPartLthd(splitDetail, input.transferDate);
 
     const anchorDate = selfOwns === "land_only" && input.landAcquisitionDate
       ? input.landAcquisitionDate
@@ -609,10 +603,7 @@ export function calcLongTermHoldingDeduction(
       : undefined;
   // 겸용 파트 카드의 주택 부수토지를 주택보다 **나중에** 취득했으면 거주분의 거주는 토지 보유기간 중 거주다 — 겸용 엔진(`buildHousingPart`)과 같은 leaf.
   //   카드 취득일 = 토지 취득일, `appurtenantHouseAcquisitionDate` = 건물 취득일. 구간 입력이면 겸용 엔진이 받은 연수를 개월로 실어 온다(`landHoldingResidenceMonths`).
-  const cardLandRes =
-    appurtenantHouseDate && input.propertyType === "housing"
-      ? resolveLandHoldingResidence({ ...input, acquisitionDate: appurtenantHouseDate, landAcquisitionDate: input.acquisitionDate }, "both")
-      : undefined;
+  const cardLandRes = mixedPartCardLandResidence(input);
   const ownYearsRate = cardLandRes?.applies
     ? calcLongTermRate(holding.years, Math.floor(cardLandRes.months / 12), useTable2, false, input.transferDate)
     : rateForYears(holding.years);

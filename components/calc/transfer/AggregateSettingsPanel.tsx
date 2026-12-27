@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
 import { computeAutoPriorPaid } from "@/lib/calc/multi-prior-filed";
+import { lastFiledExcludedNotice } from "@/lib/calc/multi-prior-filed";
 import { aggregatePenaltyNotice } from "@/lib/calc/filing-unit-correction";
 
 type BasicDeductionAllocation = MultiTransferFormData["basicDeductionAllocation"];
@@ -49,6 +50,9 @@ export function AggregateSettingsPanel({ form, onChange }: AggregateSettingsPane
   const showAutoBadge =
     (!form.priorPaidTaxEdited || !form.priorPaidLocalTaxEdited) &&
     (derived.national > 0 || derived.local > 0);
+  // SR1225-57 — 자동값을 쓰는 동안 자동 합계에서 빠진 마지막 신고분을 알린다(Q-34 · 값은 그대로)
+  const lastFiledNotice =
+    !form.priorPaidTaxEdited || !form.priorPaidLocalTaxEdited ? lastFiledExcludedNotice(form.properties) : undefined;
   return (
     <div className="space-y-6">
       {/* 과세연도 */}
@@ -140,6 +144,11 @@ export function AggregateSettingsPanel({ form, onChange }: AggregateSettingsPane
             <p className="mt-1 text-xs text-muted-foreground">지방소득세 예정신고 납부액</p>
           </div>
         </div>
+        {lastFiledNotice && (
+          <p className="text-xs text-muted-foreground" data-testid="prior-paid-last-filed-notice">
+            {lastFiledNotice}
+          </p>
+        )}
         <p className="text-xs text-muted-foreground">
           확정신고 시 결정세액에서 공제되어 추가납부·환급액을 산출합니다. 실제 예정신고 납부액을 입력하세요.
         </p>

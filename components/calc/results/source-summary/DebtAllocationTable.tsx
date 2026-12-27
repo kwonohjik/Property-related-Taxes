@@ -7,6 +7,7 @@
 "use client";
 
 import type { DebtItem, Heir, DebtCategory } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { isFuneralBonganSeparateEra } from "@/lib/tax-engine/inheritance-gift-common";
 import {
   DEBT_CATEGORY_LABEL,
   DEBT_CATEGORY_ORDER,
@@ -31,11 +32,12 @@ function formatDeathDate(iso?: string): string {
   return `${m[1]}.${Number(m[2])}.${Number(m[3])}.`;
 }
 
-function buildNote(item: DebtItem): string {
+function buildNote(item: DebtItem, deathDate?: string): string {
   const parts: string[] = [];
   if (item.incurredDate) parts.push(formatIncurredDate(item.incurredDate));
   if (item.category === "funeral") {
-    parts.push(item.isBongan ? "(봉안시설 한도 500만)" : "(장례비 한도 1,000만)");
+    if (!isFuneralBonganSeparateEra(deathDate)) parts.push("(봉안 포함 합산 한도 1,000만)");
+    else parts.push(item.isBongan ? "(봉안시설 한도 500만)" : "(장례비 한도 1,000만)");
   }
   return parts.join(" ");
 }
@@ -97,6 +99,7 @@ export function DebtAllocationTable({ debtItems, heirs, deathDate }: Props) {
                 items={items}
                 heirs={heirs}
                 groupAmount={groupAmount}
+                deathDate={deathDate}
               />
             );
           })}
@@ -132,7 +135,9 @@ function DebtGroupRows({
   items,
   heirs,
   groupAmount,
+  deathDate,
 }: {
+  deathDate?: string;
   category: DebtCategory;
   items: DebtItem[];
   heirs: Heir[];
@@ -161,7 +166,7 @@ function DebtGroupRows({
             </td>
           ))}
           <td className="border border-slate-200 px-2 py-1.5 text-center text-slate-600 dark:text-slate-400">
-            {buildNote(item)}
+            {buildNote(item, deathDate)}
           </td>
         </tr>
       ))}

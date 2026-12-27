@@ -244,6 +244,7 @@ export type { FamilyBusinessInheritanceTransferInput, FamilyBusinessCgtDetail } 
 // ── 수정신고(경정) 타입 (800줄 정책 — sibling 파일 분리) ──
 import type { AmendmentInput } from "./transfer-amendment.types";
 import type { SameRateGain } from "../lthd-same-piece";
+import type { LandSameHousehold } from "../later-land-residence";
 export type { AmendmentInput, AmendmentDetail, AmendmentUnderReductionMode } from "./transfer-amendment.types";
 
 /** `TransferTaxInput.splitCarryoverBasis`의 파트 한 칸 — 해결자 전용(와이어 아님). */
@@ -384,6 +385,12 @@ export interface TransferTaxInput {
   splitLandCompensationBasisTotal?: number;
   /** 세대 보유 주택 수 */
   householdHousingCount: number;
+  /**
+   * SR1225-79 — 함께 양도 컴패니언 전용 엔진 내부 값(⑭ `bundled-split-helpers`가 싣는다 · ⑫ Zod에 없다 — 클라이언트가 보낼 수 없다).
+   * 주 자산에 다른 보유 주택 목록이 있는데 이 자산에는 목록이 닿지 않았다 — 명부 없는 중과 고지가 「목록이 입력되지 않아」 대신
+   * 「목록은 첫 자산에만 적용되어」로 시작한다(`noRosterSurchargeFallbackNotice`). 세액 불변.
+   */
+  rosterOnPrimaryAsset?: boolean;
   /**
    * §104①4호 단서(영 §167의6 1호) — 양도 당시 양도자가 속한 1세대가 **다른** 분양권
    * (주택의 입주자로 선정된 지위)을 보유하지 않는지. `propertyType === "presale_right"` +
@@ -811,6 +818,12 @@ export interface TransferTaxInput {
    */
   nonHousingForRate?: boolean;
   /**
+   * [엔진 내부] SR1225-136 — 겸용주택 파트 카드(취득 때 전부 상가였던 건물)의 `nonHousingToHousingConversion`은 1세대1주택 비과세 판정
+   * (보유 기산 · 거주 「취득 당시」 · §155① 순서)에만 쓰고, 「소득세법」 §95⑤ 혼합 공제율은 걸지 않는다 — 단건 겸용과 같다(결정 Q-54 (4) — 장특은 취득일부터).
+   * 사용자 입력 필드가 아니다(`mixed-use-usage-change-cards.ts`가 주입).
+   */
+  mixedPartUsageConversion?: boolean;
+  /**
    * [엔진 내부] 「소득세법」 §95④ **후단** — 가업상속공제가 적용된 **비율에 해당하는 자산**의
    * LTHD 보유기간을 피상속인 취득일부터 기산한다.
    *
@@ -862,6 +875,21 @@ export interface TransferTaxInput {
   donorAcquisitionDate?: Date;
   /** §154① 거주요건 경과규정(2017.8.3) 판정용 실제 취득일 — 이월과세 시 수증자 취득일(보유기산일과 별개). 미지정 시 acquisitionDate */
   residenceTransitionAcquisitionDate?: Date;
+  /**
+   * 겸용 「함께 양도」 토지 파트 카드의 주택(건물) 취득일 — 비과세 **판정**만 이 날짜를 취득일로 읽는다(`house-judgment-view.ts`).
+   * 장특 보유연수·세율 등 계산은 `acquisitionDate`(토지 취득일) 그대로다. 엔진 내부 값 — 폼·Zod 입력이 아니다.
+   */
+  houseJudgmentAcquisitionDate?: Date;
+  /**
+   * 겸용 「함께 양도」 토지 파트 카드 — 주택 판정은 따르되(위) 그 토지분은 나중 취득 보유·거주요건 미달이라 비과세를 거둔다(겸용 서브엔진 판정 결과).
+   * 판정 입력이 아니다(판정 뒤 적용) · 엔진 내부 값 — 폼·Zod 입력이 아니다.
+   */
+  unitLandExemptExcluded?: true;
+  /**
+   * 겸용 「함께 양도」 주택 파트 건물 카드의 **차손** — 겸용 서브엔진이 주택 전체를 비과세로 판정했으면 비과세분 차손이라 다른 자산과 통산하지 않는다.
+   * §155⑳은 STEP 2.5에서 비과세를 내는데 차손 카드는 그 전에 반환돼 판정이 필요하다. 판정 뒤 적용 · 엔진 내부 값 — 폼·Zod 입력이 아니다.
+   */
+  unitHouseExemptLoss?: true;
   /**
    * 이월과세 시나리오 A의 §95④ 단서 보유 기산일(증여자 취득일) — STEP 0.5가 명부 양도 행의 `holdingPeriodStartDate`로 옮긴다.
    * 명부 양도 행 취득일(④ — 증여 등기일)은 그대로 둔다. 엔진 내부 값(`transfer-tax-carryover.ts`) — 폼·Zod 입력이 아니다.
@@ -938,6 +966,11 @@ export interface TransferTaxInput {
    */
   landHoldingResidenceSkip?: boolean;
   /**
+   * 해결자 전용 내부 입력(와이어 아님) — 이월과세 부수토지 카드·파트 이월과세의 수증일(토지 매매면 취득일)부터 토지 보유기간 중 거주 개월. **거주요건만** 읽는다
+   * (`transfer-tax-carryover-inputs.ts` `carryoverCardResidence` · `transfer-tax-split-carryover.ts`). 장기보유특별공제의 거주 연수는 `landHoldingResidenceMonths`를 읽는다.
+   */
+  landRequirementResidenceMonths?: number;
+  /**
    * 해결자 전용 내부 입력(와이어 아님) — 배우자 이월과세를 적용한 시나리오에서 표2 **거주기간별 공제율**에만 더하는 증여 전 거주 개월(`one-house/spouse-carryover-residence.ts` · 사전-2022-법규재산-0523).
    * 비과세 거주요건·표2 대상 판정은 `giftHouseholdBasis`가 같은 개월을 이미 더하고, 장기거주 기본공제(§103① 단서)는 읽지 않는다.
    */
@@ -978,6 +1011,11 @@ export interface TransferTaxInput {
    * houses 제공 시 함께 전달 권장.
    */
   presaleRights?: PresaleRight[];
+  /**
+   * SR1225-36 — 취득일 없이 개수만 받은 세대의 조합원입주권 · 분양권(증여세 마법사). 명부(`houses`) · 권리 목록(`presaleRights`)과
+   * 함께 오면 ⑫가 400이다. fallback 중과 주택 수(`noRosterCountedRightCount`)에 더하고, §89② 예외는 판정하지 않는다(배제 + 확인 필요).
+   */
+  undatedRightCount?: number;
   /**
    * 양도일과 **같은 날** 취득한 분양권·입주권 — 「양도일 현재 보유」에서 뺀 것(코드 리뷰 결정 #1). `presaleRights`에는 없다.
    *
@@ -1027,6 +1065,8 @@ export interface TransferTaxInput {
      * 다시 쓰지 않는다(조특법 §99의4 등과 한 주택 한 번만 반영 · NH-12). 직접 API·레거시 기록은 비어 있고, 그때는 대조하지 않는다.
      */
     houseId?: string;
+    /** 선언 행의 법정동코드 — 「수도권 밖」 요건(영 §155⑧). 없거나 수도권이면 특례 불성립(「모름」은 혜택 불성립) */
+    regionCode?: string;
     /** 부득이한 사유가 해소된 날 — `unresolvedAtTransfer`와 택일. 해소일이 있으면 3년 기한(2012.2.2. 전 해소분은 기한 없음) */
     resolvedDate?: Date;
     /**
@@ -1404,6 +1444,11 @@ export interface TransferTaxInput {
   delayedPaymentDetails?: DelayedPaymentInput;
   /** 기본공제 스킵 (§103). aggregate 엔진에서 호출 시 true. default false. */
   skipBasicDeduction?: boolean;
+  /**
+   * SR1225-58 — 엔진 내부 플래그(Zod에 넣지 않는다). 위기 취득 주택의 지방소득세를 지방세법 §103의3⑩ 가산율로 다시 계산하는 병기 계산에서만 켠다
+   * (`transfer-tax-local-crisis-notice.ts`). 지방 기준 세율 계산이 다주택 중과의 위기 취득 세율 배제를 무시한다(비사업용 토지는 그대로) — 그 계산에서는 지방소득세만 읽는다.
+   */
+  assumeLocalCrisisSurcharge?: true;
   /** P3 특칙 — §98의3④·§98의5③·§98의6③ 단기세율(§104①2·3호) 배제. 엔진 내부 주입 (STEP 7). */
   suppressShortTermRate?: boolean;
   /**
@@ -1418,6 +1463,7 @@ export interface TransferTaxInput {
   /**
    * 반사실 — §104⑦ 다주택 중과를 **세율·장특 두 축 모두** 적용하지 않은 세액(다주택 중과 판정 메뉴 시뮬레이션 B).
    * 서버 route만 주입한다(Zod 스키마에 없다 — 클라이언트가 보낼 수 없다). 술어 `resolveSurchargeApplication` 최상단에서 닫는다.
+   * 겸용 «바꾼 부분» 카드도 싣는다 — 단건 겸용이 주택분에 중과를 걸지 않았을 때(SR1225-136 · `mixed-use-usage-change-cards.ts`).
    */
   forceNoMultiHouseSurcharge?: boolean;
   /**
@@ -1697,6 +1743,16 @@ export interface TransferTaxInput {
    * 토지가 건물보다 나중 취득이 아니면 보내지 않는다(보내면 엔진·⑫가 막는다). 미전송 = 종전 계산(토지가 먼저인 경우) 또는 직접 입력 상한(나중인 경우).
    */
   landHoldingResidenceMonths?: number;
+  /**
+   * **토지**(부수토지 카드는 그 카드) 취득일 기준 조정대상지역 여부 — 주택보다 나중에 취득한 부수토지의 거주요건(`later-land-residence.ts`).
+   * `regionCode`가 있으면 코드 판정이 우선한다. 둘 다 없으면 토지분 거주요건을 걸지 않는다.
+   */
+  landWasRegulatedAtAcquisition?: boolean;
+  /**
+   * 나중 취득 부수토지를 증여·상속으로 받았고 상대방이 **동일세대**일 때만(분리취득 주택의 토지 · 부수토지 카드 · 통째 이월과세의 토지).
+   * 거주요건 판정에만 쓴다(`later-land-residence.ts`). 없으면 토지 취득일 그대로 판정한다.
+   */
+  landSameHousehold?: LandSameHousehold;
   /** 토지 파트 피상속인 취득일 — `landAcquisitionCause === "inheritance"` 시 §104②1호 통산 */
   landDecedentAcquisitionDate?: Date;
   /**
@@ -1817,6 +1873,12 @@ export interface TransferTaxInput {
    * 미응답은 ⑧·⑫가 막는다(예·아니오 2택). 엔진은 undefined를 종전 동작(같은 세대)으로 읽는다.
    */
   buildingOwnerSameHousehold?: boolean;
+  /**
+   * SR1225-140 — 토지만 본인(`selfOwns === "land_only"`)인 주택에서 **건물도 이번 계약으로 함께 양도되는가**(건물 소유자가 다른 사람이어도 `true`).
+   * `false`면 부수토지만 분할 양도한 것이라 1세대1주택에 부수되는 토지로 보지 않는다(시행규칙 §72② 본문 — 수용 예외 후단은 `land-only-owner-household.ts`)
+   * · 계약 총액을 모두 토지분으로 본다(법 §100③ 미적용 — `resolveTransferPriceSplit`). 미응답은 ⑧·⑫가 막는다. 엔진은 undefined를 종전 동작(함께 양도)으로 읽는다.
+   */
+  landOnlyBuildingSoldTogether?: boolean;
   /**
    * 토지만 본인 × 같은 세대 — 건물(주택) 소유자와 **중간에 세대를 합쳤는가**(`true` 합가함 · `false` 처음부터 같은 세대 · 미응답).
    * 합가일 이후만 토지를 「주택부수토지로서 보유」한 기간으로 본다(재산46014-610 · 부동산거래관리과-515·764·622) — 비과세 보유요건·장특 표2 보유연수·
@@ -1975,6 +2037,13 @@ export interface TransferTaxInput {
     isPartialExempt: boolean;
     /** 짝 주택의 취득일 — 부수토지로서의 보유기간 기산(주택·토지 중 늦은 날) */
     houseAcquisitionDate: Date;
+    /** 짝 주택의 거주요건 판정 기준일(`resolveResidenceJudgmentDate`) — 카드 취득일이 이보다 뒤여야 카드에 거주요건을 건다 */
+    houseResidenceJudgmentDate?: Date;
+    /** 짝 주택의 소재지 법정동코드·지구 선언 — 카드 취득일 기준 조정대상지역 판정 */
+    regionCode?: string;
+    regionInDesignatedDistrict?: boolean;
+    /** 짝 주택의 거주 면제가 부수토지에도 미친다(수용 제외 — `expropriationLandCutoff`로 따로 견준다) */
+    houseWaivesLandResidence?: boolean;
     /** 짝 주택이 이월과세 §97의2②2호로 배제됐는가 — 부수토지도 따른다(F-13 Q-4) */
     carryoverOneHouseExcluded: boolean;
     /**

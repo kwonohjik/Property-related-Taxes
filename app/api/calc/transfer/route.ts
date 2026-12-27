@@ -10,6 +10,7 @@
 import { mixedLongResidenceOf } from "@/lib/tax-engine/transfer-tax-mixed-use-long-residence";
 import { rentalPhrpPriceFieldErrors } from "@/lib/api/rental-phrp-price-guard";
 import { rentalResidenceNoRosterFieldErrors } from "@/lib/api/rental-residence-roster-guard";
+import { rentalTypeRequiredFieldErrors } from "@/lib/api/rental-type-required-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
@@ -144,6 +145,15 @@ export async function POST(request: NextRequest) {
           ),
         },
       },
+      { status: 400 },
+    );
+  }
+
+  // 단계 2a-2: SR1225-12 — 장기임대 선언 행의 유형(가~자목) 필수(결정 Q-8 · ⑧과 같은 술어). 1세대1주택 판정 route는 받지 않아 여기서 막는다.
+  const rentalTypeErrors = rentalTypeRequiredFieldErrors(parsed.data.houses, parsed.data.transferDate);
+  if (rentalTypeErrors) {
+    return NextResponse.json(
+      { error: { code: TaxErrorCode.INVALID_INPUT, message: "입력값이 올바르지 않습니다", fieldErrors: rentalTypeErrors } },
       { status: 400 },
     );
   }
@@ -294,6 +304,7 @@ export async function POST(request: NextRequest) {
         wasRegulatedAtAcquisition: data.wasRegulatedAtAcquisition,
         regionCode: data.regionCode,
         regionInDesignatedDistrict: data.regionInDesignatedDistrict,
+        landWasRegulatedAtAcquisition: data.landWasRegulatedAtAcquisition,
         oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
         temporaryTwoHouse: engineInput.temporaryTwoHouse,
         rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04

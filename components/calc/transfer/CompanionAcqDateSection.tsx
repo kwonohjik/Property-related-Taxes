@@ -22,6 +22,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LandBuildingSaleSplitSection } from "./LandBuildingSaleSplitSection";
 import { RebuiltHouseLandBlock } from "./RebuiltHouseLandBlock";
+import { LandHouseholdField } from "./LandHouseholdField";
 import { BuildingBundledStdPriceQuestion } from "./BuildingBundledStdPriceQuestion";
 import { isMixedUsePerPartAcq } from "@/lib/calc/mixed-use-part-acq-split";
 import type { BlockProps } from "./CompanionAcqPurchaseBlock.types";
@@ -247,6 +248,8 @@ export function CompanionAcqDateSection(props: {
             </FieldCard>
           </div>
         )}
+        {/* 토지를 상속·증여로 나중에 받은 경우의 동일세대 질문 — 토지 취득일 바로 뒤(거주요건 판정이 그 날짜를 읽는다). */}
+        {isSplit && p.asset && p.onAssetChange && <LandHouseholdField asset={p.asset} onChange={p.onAssetChange} host="split" />}
         {/* 구주택 멸실·신축 통산(해석 (5)) 매매 호스트 — 토지·건물 날짜 2열 **직후**(토지 법정 기산일 → 구주택 구간 → 신축 구간 순서).
             노출 술어 `landRebuildHost`(매매 ∧ 토지 상속·증여 overlay 없음 ∧ 주택 ∧ 소유자 같음 ∧ 첫 자산 …)는 ④·⑧과 같은 것이다. 신축 호스트는 `LandPartCauseBlock`이 연다. */}
         {isSplit && p.asset && p.onAssetChange && (

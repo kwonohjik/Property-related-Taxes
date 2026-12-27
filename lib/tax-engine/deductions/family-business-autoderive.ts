@@ -283,7 +283,8 @@ export function resolveFamilyBusinessHeirId(
   explicitHeirId: string | undefined,
 ): string | undefined {
   if (explicitHeirId) return explicitHeirId;
-  const candidates = [...statutoryHeirIds(heirs)];
+  const ids = statutoryHeirIds(heirs);
+  const candidates = heirs.filter((h) => ids.has(h.id) && !h.isFetus).map((h) => h.id); // 태아는 18세 요건 불가
   if (candidates.length === 1) return candidates[0];
   return undefined;
 }

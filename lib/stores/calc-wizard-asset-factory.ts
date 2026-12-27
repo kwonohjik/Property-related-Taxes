@@ -237,6 +237,8 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     landRebuildFootprintUnchanged: false,
     landDecedentAcquisitionDate: "",
     landDonorAcquisitionDate: "",
+    landGiftSameHousehold: "",
+    landDecedentSameHousehold: "",
     landPartDonorSameHousehold: false,
     landPartPriorHouseholdResidenceMonths: "",
     landAcqMode: "",

@@ -89,6 +89,8 @@ const RURAL = "농어촌주택 사실(§155⑦)";
 const OUTSIDE_CAPITAL = "수도권 밖 부득이 취득 사실(§155⑧)";
 const RIGHT_ORIGIN = "신규 주택 취득 경위(§155① — 분양권·입주권·재건축)";
 const POP_DECLINE = "인구감소지역 사실";
+/** SR1225-44 (결정 17) — 세컨드홈 비교 전용 칸. 양도 주택에는 칸이 없다 */
+const SECOND_HOME_COMPARE = "세컨드홈 비교용 권리 취득 사실(§167의3①12호 다·라목 2))";
 /** MHS2612-MS-16 — 원조합원 행의 완공일(행 「취득일」)은 양도 주택에 칸이 없어 비운다 — 취득일 칸이 기존주택 취득일로 바뀌기 때문이다. */
 const MEMBER_COMPLETION = "원조합원 신축주택 완공일(취득일 칸은 헐기 전 종전주택 취득일로 옮김)";
 
@@ -109,6 +111,8 @@ export const ROW_FIELD_DISPOSITION = {
   acquisitionOrigin: RIGHT_ORIGIN,
   rightAcquisitionDate: RIGHT_ORIGIN,
   rightApprovalDate: RIGHT_ORIGIN,
+  secondHomeCompareRightOrigin: SECOND_HOME_COMPARE,
+  secondHomeCompareRightDate: SECOND_HOME_COMPARE,
   acquisitionPrice: "carried", // MHS2612-MS-05
   exclusiveArea: "carried", // MHS2612-MS-05
   isUnsoldNewHouse: "carried", // MHS2612-MS-05
@@ -279,6 +283,8 @@ export const KEEP_FORM_KEYS = [
   // MHS2612-MS-15 — marriageNewAcquisition은 세대 사실이라 전환해도 유지
   "isOneHousehold", "transferDate", "presaleRights", "marriageDate", "marriageNewAcquisition", "parentalCareMergeDate", "parentalCareParentAge",
   "transferorNonResident", "nonResidentPeriod", "nonResidentStartDate", "residentFromDate", "legacyHouseCountPrecedence",
+  // SR1225-124(Q-49) — 2026년 소급분 신고 시기는 신고 단위 사실이다(부칙 §14②). 주택별 완화 답(`surchargeReliefHouse`)은 자산 칸이라 비운다.
+  "filedFrom2027",
 ] as const satisfies readonly (keyof OneHouseJudgmentFormData)[];
 
 function formKeyGroup(key: string): string {
@@ -545,6 +551,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
     if (key === "isApartment" && (row.isLongTermRental || row.isTaxIncentiveRental || apartmentCarriedToSmallNewHouse(row))) continue; // 임대 사실·12호 칸으로 옮겨진다
     // 「일반 취득」은 권리·재건축 사실이 아니다 — 양도 주택에는 이 질문이 없고 잃는 사실도 없다
     if (key === "acquisitionOrigin" && row.acquisitionOrigin === "general") continue;
+    if (key === "secondHomeCompareRightOrigin" && row.secondHomeCompareRightOrigin === "general") continue; // SR1225-44 — 같은 까닭
     // MHS2612-MS-16 — 원조합원 행의 경위·기존주택 취득일은 양도 주택 블록으로 옮겨진다
     if (memberExisting && (key === "acquisitionOrigin" || key === "rightAcquisitionDate")) continue;
     cleared.add(disposition);

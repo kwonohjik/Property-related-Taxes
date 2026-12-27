@@ -18,7 +18,8 @@ import { EXAMPLE_INPUT } from "../../tax-engine/inheritance/fixtures/comprehensi
 const withFb = (fb: Record<string, unknown>) =>
   ({
     ...EXAMPLE_INPUT,
-    deductionInput: { ...EXAMPLE_INPUT.deductionInput, familyBusiness: fb },
+    // 직접 입력 픽스처라 경영 연수가 없으면 연수 필수 검사가 먼저 걸린다(화면의 객체는 늘 operatingYears를 갖는다)
+    deductionInput: { ...EXAMPLE_INPUT.deductionInput, familyBusiness: { operatingYears: 30, ...fb } },
   }) as unknown as Parameters<typeof validateInheritanceTaxInput>[0];
 
 describe("[G3-W] IG-035 — 진입점이 규모 요건 검증을 태운다", () => {

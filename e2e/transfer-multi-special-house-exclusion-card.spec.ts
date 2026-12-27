@@ -48,7 +48,7 @@ const SPECIAL_ROW: HouseEntry = {
     },
   },
 };
-const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, isApartment: false };
+const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false };
 
 /** 앱 기본 폼에서 출발(`feedback_fixture_default_masks_gate_defect`) — #1954 anchor `form()`·`withRental()`과 같은 값 */
 function propertyForm(houses: HouseEntry[]) {

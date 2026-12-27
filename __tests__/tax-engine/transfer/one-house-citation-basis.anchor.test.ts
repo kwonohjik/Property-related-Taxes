@@ -162,7 +162,7 @@ describe("P0-2 엔진이 그 조문을 실제로 낸다 — 상수만 맞고 배
           makeHouseInfo("h1", { regionCode: "11680", acquisitionDate: D("2018-01-01") }),
           makeHouseInfo("h2", { regionCode: "11680", acquisitionDate: D("2019-01-01") }),
         ],
-        unavoidableOutsideCapitalHouse: { reason: "work", resolvedDate: D("2025-01-01") },
+        unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", resolvedDate: D("2025-01-01") },
       }),
       mockRates,
     );

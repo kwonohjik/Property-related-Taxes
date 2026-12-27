@@ -104,6 +104,8 @@ test("주택의 부속토지만 특수관계인에게서 취득 — 전체 주�
 
 test("건물에서 특수관계인을 켠 뒤 선박으로 바꾸면 칸이 없고 거래금액으로 과세 — 부당행위계산은 부동산만(영 §18의2)", async ({ page }) => {
   await start(page, "building", "600000000");
+  // 건축물은 3단계가 「지역·관계」(수도권만)
+  await expect(page.getByText("지역·관계").filter({ visible: true }).first()).toBeVisible();
   await page.getByRole("button", { name: /다음/ }).click();
   await page.getByText("특수관계인 간 거래").click();
   await fillAndVerify(page.getByPlaceholder("시가 기준 금액"), "1000000000");
@@ -116,11 +118,12 @@ test("건물에서 특수관계인을 켠 뒤 선박으로 바꾸면 칸이 없�
   const { sent, data } = await calculate(page);
   expect(sent.isRelatedParty).toBeUndefined();
   expect(data).toMatchObject({ taxBase: 600_000_000, acquisitionTax: 12_000_000 });
-  // 시가표준액을 비운 선박에는 부동산 공시가격을 말하지 않는다
-  await expect(page.getByText("시가표준액 미입력 — 0으로 처리됩니다. 시가표준액을 입력하세요.")).toBeVisible();
+  // 「선택 · 없으면 신고가액으로 과세」이므로, 거래금액으로 과세한 선박에 시가표준액을 입력하라고 하지 않는다
+  await expect(page.getByText(/시가표준액 미입력|0으로 처리/)).toHaveCount(0);
   await expect(page.getByText(/주택공시가격 또는 개별공시지가/)).toHaveCount(0);
   // 주택이 아닌 물건에는 주택용 판정 흐름·주택 수 검산이 없다
   await expect(page.getByText("중과세율 결정 흐름")).toHaveCount(0);
   await expect(page.getByText(/보유 주택 목록을 입력하면/)).toHaveCount(0);
+  for (const s of ["주택 현황", "중과 분기", "지역·관계", "감면·배제 가능성"]) await expect(page.getByText(s, { exact: true })).toHaveCount(0);
   await page.screenshot({ path: "e2e/_artifacts/vessel-no-related-party-result.png", fullPage: true });
 });

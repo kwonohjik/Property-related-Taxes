@@ -42,10 +42,11 @@ import { OneHouseJudgmentProvenanceLine } from "@/components/calc/results/transf
 import { FalseContractPriceNoticeForItems } from "@/components/calc/results/shared/FalseContractPriceNotice";
 import { SameDayOrderLine } from "@/components/calc/results/transfer/SameDayOrderLine";
 import { RegulatedAreaAssumptionLine } from "@/components/calc/results/transfer/RegulatedAreaAssumptionLine";
+import { FiledFrom2027AnswerLine } from "@/components/calc/results/transfer/FiledFrom2027AnswerLine";
 import { regulatedAssumptionPdfGroups } from "@/lib/calc/regulated-area-assumption-text";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { CalculationWarningsCard } from "./shared/CalculationWarningsCard";
-import { mergeGbExcessConfirmNotices } from "@/lib/tax-engine/nbl-confirm-notices";
+import { transferResultWarnings } from "@/lib/calc/transfer-result-warnings";
 import { allPropertiesReceiveOnly } from "@/components/calc/results/transfer/receive-only-display";
 import { isFullFractionalBundle } from "@/lib/calc/transfer-tax-api-helpers";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
@@ -280,6 +281,8 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
         resultData: {
           ...aggregateToFilingResult(aggregated),
           ...(transferBurdenedGiftBreakdown ? { transferBurdenedGiftBreakdown } : {}),
+          // 화면 경고 카드와 같은 목록 — 어댑터는 `warnings`·자산별 일반건물 상세를 담지 않는다.
+          warnings: transferResultWarnings(aggregated),
         } as unknown as Record<string, unknown>,
         // 건물 기준시가 계산서 PDF는 inputData.buildingStdSnapshots에서 재유도.
         inputData: {
@@ -318,8 +321,8 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
     <div className="space-y-6">
       {/* 자산별 경고 — 집계 엔진이 단건 warnings를 자산 라벨과 함께 모은다(R-5).
           종전에는 일괄양도 결과에 경고 카드가 **아예 없었다**. */}
-      {/* NBL2611-V10-BX06·V2-C2 — 일반건물 배율 초과분의 «판정하지 않은 사항·상태 가정» 고지를 같은 목록에 얹는다(문구 단일 소스 `nbl-confirm-notices.ts`). */}
-      <CalculationWarningsCard lawChangeNotices={aggregated.lawChangeNotices} warnings={[...new Set([...aggregated.warnings, ...mergeGbExcessConfirmNotices(gbViews.map((v) => v.detail))])]} />
+      {/* 일반건물 배율 초과분의 «판정하지 않은 사항·상태 가정» 고지까지 — PDF 경고 절과 같은 목록(`transferResultWarnings`). */}
+      <CalculationWarningsCard lawChangeNotices={aggregated.lawChangeNotices} warnings={transferResultWarnings(aggregated)} />
 
       {/* 출력 항목 선택 패널 (선택 항목만 인쇄·PDF) */}
       {/*
@@ -331,6 +334,8 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
       <OneHouseJudgmentProvenanceLine form={formData} />
       <SameDayOrderLine form={formData} />
       <RegulatedAreaAssumptionLine form={formData} />
+      {/* SR1225-120 — 신고 시기 「아니오」 × 2027년 기한 안 신고일(확인 필요 고지만) */}
+      <FiledFrom2027AnswerLine form={formData} />
 
       <PrintSelectionPanel
         allGroups={TRANSFER_PRINT_SECTIONS}

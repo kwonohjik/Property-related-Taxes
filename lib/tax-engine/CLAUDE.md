@@ -143,6 +143,8 @@ const reductionAmount = Math.min(best.amount, calculatedTax);
 
 `usePreHousingDisclosure` AND `partialUsageChange.direction === "house_to_commercial"` AND `firstDisclosureDate < usageChangeDate` 조합에서만 활성화(`transfer-tax-mixed-use-fourpart.ts` 헤더). 취득시·최초공시 시점에 건물 전체가 주택이었던 케이스.
 
+상가 → 주택(`commercial_to_house`)의 `usageChangeDate`는 1세대1주택 비과세 보유기간 · §155① 순서에 쓴다(영 §154⑤ 단서 · SR1225-136 — `transfer-tax-mixed-use-usage-change.ts`). 전부 상가였던 건물은 정본 입력으로 2024.2.29. 게이트를 따르고, 일부가 이미 주택이던 건물은 바꾼 부분만 다시 판정해 못 미치면 떼어 과세한다. 장특은 취득일부터다.
+
 - **활성 조건**: PHD 입력에 `commercialBuildingStdPriceAtAcq/AtFirstDisclosure` + `housingLandArea` + `commercialLandArea` + `totalTransferPriceForFourPart` 모두 충족.
 - **결과**: `PreHousingDisclosureResult.fourPartApportionment` 에 4부분(주택분토지·주택건물·상가분토지·상가건물) 시점별 기준시가·양도가액·환산취득가·개산공제·양도차익 분리값. 미활성 시 undefined.
 - **mixed-use 어댑터**: `buildHousingGainSplitFromFourPart` / `buildCommercialGainSplitFromFourPart` 가 4부분 결과를 HousingGainSplit/CommercialGainSplit 으로 변환. `housingPart.estimatedAcquisitionPrice`는 `fp.housingAcqPriceSum`(D11+E11) 사용 — 전체 환산취득가(C11) 아님.

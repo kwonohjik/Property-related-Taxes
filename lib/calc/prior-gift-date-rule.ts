@@ -6,6 +6,7 @@
  *
  *   - 증여세(부담부증여 포함): 이번 증여일보다 **뒤**인 행 차단. 같은 날은 허용(사용자 결정 2-1 — #4188 같은 날 기록 배제 판정 유지).
  *   - 상속세: 상속개시일보다 **뒤**인 행 차단. 같은 날은 허용하고 행에 안내(사용자 결정 2-2).
+ *   - 달력에 없는 날짜(2013-00-07 · 2021-02-30): 차단 — 날짜 비교가 모두 거짓이 돼 합산기간 밖 증여도 가산됐다(세액공제 리뷰 N-29).
  *   - 증여일이 빈 행: 「증여일을 입력하세요」(⑫ 형식 검사와의 「⑧ 통과 ↔ ⑫ 400」 모순 해소).
  *
  * 증여세 문구는 특례 행에도 나가므로 「10년 이내」를 쓰지 않는다(특례 합산은 기간 무관 — 리뷰 반영).
@@ -13,6 +14,7 @@
  */
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 
 export type PriorGiftDateMode = "gift" | "inheritance";
 
@@ -21,12 +23,18 @@ const dot = (iso: string) => `${iso.replace(/-/g, ".")}.`;
 
 export const PRIOR_GIFT_DATE_REQUIRED_MESSAGE = "증여일을 입력하세요.";
 
-/** 기준일(이번 증여일·상속개시일)보다 뒤인 행 — 둘 중 하나라도 비었거나 형식이 아니면 null(형식은 다른 검사가 막는다) */
+/** 형식은 맞지만 달력에 없는 날짜인가 — 날짜 칸이 한 자리 「0」을 「00」으로 채워 「2013-00-07」이 나올 수 있다 */
+export function isUnrealIsoDate(date: string | undefined): boolean {
+  return !!date && ISO.test(date) && !isRealIsoDate(date);
+}
+
+/** 달력에 없는 증여일이거나 기준일(이번 증여일·상속개시일)보다 뒤인 행 — 비었거나 형식이 아니면 null(형식은 다른 검사가 막는다) */
 export function priorGiftDateAfterIssue(
   giftDate: string | undefined,
   baseDate: string | undefined,
   mode: PriorGiftDateMode,
 ): string | null {
+  if (isUnrealIsoDate(giftDate)) return `증여일(${giftDate})이 달력에 없는 날짜입니다 — 월·일을 확인하세요.`;
   if (!giftDate || !baseDate || !ISO.test(giftDate) || !ISO.test(baseDate.slice(0, 10))) return null;
   if (giftDate <= baseDate.slice(0, 10)) return null;
   return mode === "gift"
@@ -34,7 +42,7 @@ export function priorGiftDateAfterIssue(
     : `증여일(${dot(giftDate)})이 상속개시일보다 뒤입니다. 상속세 과세가액에 더하는 증여는 상속개시일 전 증여뿐입니다(${INH.TAXABLE_VALUE}①) — 증여일을 확인하세요.`;
 }
 
-/** 증여세·상속세 사전증여 행 — 빈 증여일 + 기준일 뒤 차단 */
+/** 증여세·상속세 사전증여 행 — 빈 증여일 + 달력에 없는 날짜 + 기준일 뒤 차단 */
 export function priorGiftDateIssue(
   giftDate: string | undefined,
   baseDate: string | undefined,

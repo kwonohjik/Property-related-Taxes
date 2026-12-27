@@ -306,6 +306,10 @@ export interface InheritanceTaxResult extends TaxResultMeta {
   decedentType?: "resident" | "non_resident";
   /** 외국에 주소를 둔 상속인이 있음 echo — 신고기한 9개월(§67④)·별지9호 ⑦. 옛 이력은 undefined(6개월) */
   foreignAddressHeir?: boolean;
+  /** 신고 구분 echo — 정기신고(과소신고 아님)·기한후신고만. 무신고·과소신고·옛 이력은 undefined(별지9호 머리 빈칸) */
+  filingReportKind?: "on_time" | "late";
+  /** 상속인별 배부표가 없을 때만 — 재산(상속·추정·사전증여)을 받은 사람 id(별지9호 신고인 판정, 계산 불변) */
+  unallocatedReceiverIds?: string[];
   /** 상속재산가액 (평가 후) */
   grossEstateValue: number;
   /** 비과세 차감액 */
@@ -482,6 +486,10 @@ export interface AppraisalFeeInput {
   unlistedAgencyCount?: number;
   /** §20의3①3호 — 서화·골동품 등 유형재산 감정수수료 (500만 한도) */
   tangibleAppraisalFee?: number;
+  /** 2호 평가심의위원회 평가 신청일(YYYY-MM-DD) — 2004.1.1.~2006.2.8. 증여만 받는다(옛 합산 한도 판정) */
+  unlistedStockAppraisalApplicationDate?: string;
+  /** 3호 감정평가를 한 날(YYYY-MM-DD) — 2004.1.1.~2014.2.20. 증여만 받는다(3호 신설 전 판정) */
+  tangibleAppraisalDate?: string;
 }
 
 /** 감정평가수수료 호별 한도 적용 내역 (결과 ▼펼침용) */
@@ -493,10 +501,12 @@ export interface AppraisalFeeBreakdownItem {
 
 /** §74 징수유예 상세 (상증령 §76① — 결과 카드 ▼펼침용. echo 전용) */
 export interface CulturalHeritageDeferralDetail {
-  /** §76① 분자: §74①각호 재산 평가액 합 − contributionDeductedValue */
+  /** §76① 분자: §74①각호 재산 평가액 합 − contributionDeductedValue − corporateExcludedValue */
   qualifyingAssetValue: number;
   /** 과세가액에서 뺀 출연 재산(§16①·§17①)과 겹치는 것이 확정되어 분자에서 뺀 금액 */
   contributionDeductedValue?: number;
+  /** 영리법인이 받아 분자에서 뺀 금액 (§3의2① 납세의무 없음) */
+  corporateExcludedValue?: number;
   /**
    * @deprecated 옛 이력 복원용 — 종전 분모(grossEstateValue + priorGiftAggregated). 새 결과에는 없다.
    *   분모는 상속세 과세가액 상당액으로 바뀌었다(서일46014-10683·서면4팀-1746) → denominatorTaxableValue.

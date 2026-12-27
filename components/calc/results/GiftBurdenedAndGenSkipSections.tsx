@@ -95,9 +95,10 @@ export function GiftBurdenedAndGenSkipSections({
       )}
 
       {/* §57 세대생략 할증과세 산출근거 — 그룹 B 조부모→손자녀 시만 활성.
-          ⑦은 detail 자신의 ⑬ − ⑫(= 일반 증여재산 ⑦, §45의5② 한도 전)이다. 결과의 computedTax는
+          ⑦은 detail 자신의 ⑬ − ⑫(= 일반 증여재산 ⑦)이다. 결과의 computedTax는
           합산배제분(§41의3·§41의5)까지 더한 값이라 ⑧·⑬ 산식이 성립하지 않았다(RO2612 view-gift-03).
-          §45의5② 한도가 걸리면 핵심 결과 카드의 산출세액·할증은 한도 후 값이라 이 카드(한도 전)와 다르다 → 안내. */}
+          §45의5② 한도가 걸리면 ⑦은 한도 후 산출세액이다. 2026-12-26 전에 저장한 이력은 한도 전 ⑦로 할증을 계산해
+          핵심 결과 카드(한도 후)와 다르다 → 그때만 어긋남을 알린다. */}
       {result.generationSkipSurchargeDetail && (
         <PrintSection id="gen-skip-surcharge" selectedIds={selectedPrintIds}>
         {result.aggregationExcludedDetail && (
@@ -107,7 +108,9 @@ export function GiftBurdenedAndGenSkipSections({
         )}
         {result.appliedLaws.includes(GIFT.SPECIFIC_CORP_LIMIT) && (
           <p className="mb-1 px-1 text-xs text-muted-foreground">
-            {`아래 할증 산출근거는 ${GIFT.SPECIFIC_CORP_LIMIT} 한도 적용 전 금액입니다. 한도 적용 후 산출세액·세대생략 할증은 위 결과 카드의 값입니다.`}
+            {result.generationSkipSurchargeDetail.additionalSurcharge === result.generationSkipSurcharge
+              ? `아래 산출세액은 ${GIFT.SPECIFIC_CORP_LIMIT} 한도 적용 후 금액입니다.`
+              : `아래 할증 산출근거는 ${GIFT.SPECIFIC_CORP_LIMIT} 한도 적용 전 금액입니다(할증까지 합쳐 한도를 걸던 때 저장한 결과). 다시 계산하면 한도를 먼저 적용한 뒤 할증을 더합니다.`}
           </p>
         )}
         <GenerationSkipSurchargeBreakdownCard

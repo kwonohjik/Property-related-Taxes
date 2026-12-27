@@ -18,6 +18,7 @@ import { shortTermRateNote, type SurchargeRateFacts } from "./multi-house-surcha
 import { marriageSubtractionStatusSentences } from "./multi-house-surcharge-marriage-subtraction";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
+import { isRetroSurchargeReliefPeriod } from "./data/multi-house-surcharge-rate-history";
 import { classifyRegionCriteriaDetail, resolveLowPriceLocalHouse, type RegionCriteriaReason } from "./multi-house-surcharge-count";
 import { REGION_CODE_MISSING_WARNING } from "./multi-house-surcharge";
 import { crisisOriginNotice, crisisOriginSources } from "./multi-house-surcharge-crisis-origin";
@@ -306,6 +307,9 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
     // MHS2612-MS-20 (O-37) — 블록 모델 입력(취득일 = 완공일)에서 아래 「양도 주택을 …취득해」가 입력한 취득일과 달라 보이지 않게 판정일을 먼저 밝힌다.
     if (headline.crisisAcquisition?.kind === "original_member_house") {
       sentences.push(`주택을 출자한 원조합원 주택이라 헐기 전 종전주택 취득일(${headline.crisisAcquisition.date})로 보았습니다.`);
+    } else if (headline.crisisAcquisition?.kind === "self_rebuild_house") {
+      // SR1225-144 (결정 Q-52) — 자가 재건축도 헐기 전 종전주택 취득일로 판정한다
+      sentences.push(`헐고 다시 지은 주택이라 헐기 전 종전주택 취득일(${headline.crisisAcquisition.date})로 보았습니다.`);
     }
     sentences.push(
       `양도 주택을 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}부터 ${CRISIS_ACQ_EXCLUSION_WINDOW.end}까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. ` +
@@ -389,7 +393,8 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
     sentences: [`${label} 중과${addonText}를 적용합니다.`, ...(reliefSentence ? [reliefSentence] : []), ...shortTermSentence],
     houseNotes: [],
     basis: [MULTI_HOUSE.SURCHARGE_RATE, ...(reliefSentence ? [TRANSFER_AMENDMENT_2027.SURCHARGE_RELIEF] : []), ...noteBasis],
-    sources: [],
+    // SR1225-123 — 2026년 소급분의 부칙 §14②는 조문 팝업이 열 수 없어 출처(일반 텍스트)로 싣는다(PB-5)
+    sources: reliefSentence && isRetroSurchargeReliefPeriod(transferDate) ? [TRANSFER_AMENDMENT_2027.SURCHARGE_RELIEF_RETRO] : [],
   };
 }
 

@@ -28,6 +28,9 @@ export function bigIntRoundDiv(numer: bigint, denom: bigint): number {
  * ⑪(산출세액 배부)을 반올림 전 유리수로 두고 한 번만 반올림한다. 반올림한 ⑪로 다시 반올림하면 1원 어긋난다
  * (집행기준 28-20의4-2 사례: 9,500,000 × 7천만 / 9,500만 = 7,000,000인데 이중 반올림은 6,999,999).
  * ⑪ 표시값은 그대로 반올림값이다. 2001.1.1. 전 상속개시분(재산가액 비율)은 heirValueRatioLimit — 이 함수를 쓰지 않는다.
+ * capAtTaxBaseShare: 음수 과세표준 상당액을 0 처리한 계산에서만 — 비율(부분 ÷ 전체)이 1을 넘지 않게 분자를 묶는다.
+ *   이때 한도는 확정 ⑪(computedTaxShare) + 할증도 넘지 않는다 — 잔액 흡수로 ⑪이 1원 내려가면 반올림 전 ⑪의 반올림이
+ *   ⑪보다 1원 커져 ⑮가 −1이 된다.
  */
 export function heirPriorGiftCreditLimit(p: {
   distributableTax: number;
@@ -35,15 +38,21 @@ export function heirPriorGiftCreditLimit(p: {
   taxBaseShare: number;
   surcharge: number;
   giftTaxBase: number;
+  capAtTaxBaseShare?: boolean;
+  computedTaxShare?: number;
 }): number {
   if (p.taxBaseShare <= 0 || p.giftTaxBase <= 0) return 0;
+  const giftTaxBase = p.capAtTaxBaseShare ? Math.min(p.giftTaxBase, p.taxBaseShare) : p.giftTaxBase;
   const hasTax = p.computedTaxShareDenominator > 0; // 분모 0이면 ⑪ = 0 (배부 엔진과 같다)
   const den = hasTax ? BigInt(p.computedTaxShareDenominator) : 1n;
   const taxNumer = hasTax ? BigInt(p.distributableTax) * BigInt(p.taxBaseShare) : 0n;
-  return bigIntRoundDiv(
-    (taxNumer + BigInt(p.surcharge) * den) * BigInt(p.giftTaxBase),
+  const limit = bigIntRoundDiv(
+    (taxNumer + BigInt(p.surcharge) * den) * BigInt(giftTaxBase),
     den * BigInt(p.taxBaseShare),
   );
+  return p.capAtTaxBaseShare && p.computedTaxShare !== undefined
+    ? Math.min(limit, p.computedTaxShare + p.surcharge)
+    : limit;
 }
 
 export interface CorporateRowInput {
@@ -67,6 +76,8 @@ export interface CorporateRowInput {
   // 배부 공통 분자·분모
   indirectNumerator: number;
   indirectDenominator: number;
+  /** 음수 과세표준 상당액 재배분(net-share) 값 — 있으면 비율 계산 대신 이 값 */
+  indirectOverride?: number;
   distributableTax: number;
   computedTaxShareDenominator: number;
 }
@@ -81,12 +92,13 @@ export function buildCorporateRow(c: CorporateRowInput): HeirTaxBreakdown {
     c.directEstateAmount + c.presumedAmount - debtShare - exemptShare,
   );
   const indirectTaxBaseShare =
-    c.indirectDenominator > 0 && bequestValue > 0
+    c.indirectOverride ??
+    (c.indirectDenominator > 0 && bequestValue > 0
       ? bigIntRoundDiv(
           BigInt(c.indirectNumerator) * BigInt(bequestValue),
           BigInt(c.indirectDenominator),
         )
-      : 0;
+      : 0);
   const bequestTax =
     c.computedTaxShareDenominator > 0 && indirectTaxBaseShare > 0
       ? bigIntRoundDiv(
@@ -153,6 +165,8 @@ export interface BalanceInput {
   giftCreditExcludedByThreshold: boolean;
   /** 2001.1.1. 전 상속개시분(구 §28② 재산가액 비율) — 과세표준 비율로 흡수자 ⑫ 한도를 다시 내지 않는다 */
   giftCreditValueRatio: boolean;
+  /** 흡수자 ⑫b 재계산도 상속인별 루프와 같은 100% 상한(heirPriorGiftCreditLimit) */
+  capAtTaxBaseShare?: boolean;
   /**
    * 2001.1.1. 전 상속개시분 흡수자 ⑫b 재계산 — 한도 상한(각자가 납부할 상속세액 = ⑪ + 할증)이 ⑪을 따라가므로
    * 배부 엔진과 같은 heirValueRatioLimit로 다시 낸다(inheritance-allocation.ts가 넘긴다).
@@ -244,6 +258,8 @@ export function balanceAllocationTotals(b: BalanceInput): number {
         taxBaseShare: ab.taxBaseShare,
         surcharge: ab.generationSkipSurcharge,
         giftTaxBase: generalAb,
+        capAtTaxBaseShare: b.capAtTaxBaseShare,
+        computedTaxShare: ab.computedTaxShare,
       });
       ab.priorGiftCreditLimit = newLimit;
       const specialAb = b.specialTaxByDonee?.get(absorberId) ?? 0;

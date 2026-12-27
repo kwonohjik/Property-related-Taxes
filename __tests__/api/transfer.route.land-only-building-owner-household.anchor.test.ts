@@ -78,21 +78,21 @@ async function run(a: Loose, hh: Loose = ONE_HOUSE) {
 
 describe("토지만 본인 × 1세대1주택 — 건물(주택) 소유자 세대", () => {
   it("예(같은 세대) → 종전과 같다: 12억 이하 1세대1주택 비과세 · 고지 없음", async () => {
-    const r = await run({ ...PUR, selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false });
+    const r = await run({ ...PUR, selfOwns: "land_only", buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false });
     expect([r.fields, r.status, r.isExempt, r.tax, r.notice]).toEqual([[], 200, true, 0, false]);
     expect(r.body.buildingOwnerSameHousehold).toBe(true);
   });
 
   it("아니오(다른 세대) → 토지 전액 과세 · 장특 표1 16% · 고지 (1세대1주택이 아닌 세대와 같은 세액)", async () => {
-    const r = await run({ ...PUR, selfOwns: "land_only", buildingOwnerSameHousehold: false });
+    const r = await run({ ...PUR, selfOwns: "land_only", buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true });
     expect([r.fields, r.status, r.isExempt, r.tax, r.landRate, r.notice]).toEqual([[], 200, false, TAXED, 0.16, true]);
     expect(r.body.buildingOwnerSameHousehold).toBe(false);
-    const control = await run({ ...PUR, selfOwns: "land_only", buildingOwnerSameHousehold: false }, { ...ONE_HOUSE, householdHousingCount: "0", isOneHousehold: false });
+    const control = await run({ ...PUR, selfOwns: "land_only", buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true }, { ...ONE_HOUSE, householdHousingCount: "0", isOneHousehold: false });
     expect(control.tax).toBe(TAXED);
   });
 
   it("미응답 → ⑧·⑫가 같은 칸으로 막는다(모름 칸 없음 — Q-2 a)", async () => {
-    const r = await run({ ...PUR, selfOwns: "land_only" });
+    const r = await run({ ...PUR, selfOwns: "land_only", landOnlyBuildingSoldTogether: true }); // SR1225-140 — 세대 질문만 비운다
     expect([r.fields, r.status, r.zod]).toEqual([["buildingOwnerSameHousehold"], 400, ["buildingOwnerSameHousehold"]]);
   });
 
@@ -101,7 +101,7 @@ describe("토지만 본인 × 1세대1주택 — 건물(주택) 소유자 세대
     const r = await run(sc);
     expect(r.fields).toContain("buildingOwnerSameHousehold");
     expect(r.zod).toContain("buildingOwnerSameHousehold");
-    const answered = await run({ ...sc, buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false });
+    const answered = await run({ ...sc, buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false });
     expect(answered.fields).not.toContain("buildingOwnerSameHousehold");
   });
 });
@@ -112,16 +112,16 @@ describe("묻지 않는 자산 — 칸 없음 · 전송 안 함 · 세액 불변
     ["소유자 같음", { ...PUR, selfOwns: "both" }],
     ["건물(비주택) 토지만 본인", { ...PUR, assetKind: "building", selfOwns: "land_only" }],
   ] as const)("%s — 남은 「아니오」가 세액을 바꾸지 않는다", async (_n, B) => {
-    const a = { ...makeDefaultAsset(1), ...B, buildingOwnerSameHousehold: false } as AssetForm;
+    const a = { ...makeDefaultAsset(1), ...B, buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true } as AssetForm;
     expect(asksBuildingOwnerHousehold(a)).toBe(false);
     const c = await run(B);
-    const r = await run({ ...B, buildingOwnerSameHousehold: false });
+    const r = await run({ ...B, buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true });
     expect(r.body.buildingOwnerSameHousehold).toBeUndefined();
     expect([r.fields, r.status, r.tax]).toEqual([c.fields, c.status, c.tax]);
   });
 
   it("겸용주택은 소유자 분리 축 밖 — 남은 토지만 본인·「아니오」를 보지 않는다", () => {
-    const a = { ...makeDefaultAsset(1), ...PUR, isMixedUseHouse: true, selfOwns: "land_only", buildingOwnerSameHousehold: false } as AssetForm;
+    const a = { ...makeDefaultAsset(1), ...PUR, isMixedUseHouse: true, selfOwns: "land_only", buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true } as AssetForm;
     expect(asksBuildingOwnerHousehold(a)).toBe(false);
   });
 });
@@ -166,7 +166,7 @@ describe("다건(⑭ multi route)·함께 양도 자산(⑭ 컴패니언 매핑)
         acquisitionPrice: 300_000_000, acquisitionDate: "2003-01-15", expenses: 0, useEstimatedAcquisition: false,
         householdHousingCount: 1, isRegulatedArea: false, wasRegulatedAtAcquisition: false, isUnregistered: false,
         isNonBusinessLand: false, isOneHousehold: true, residencePeriodMonths: 0, annualBasicDeductionUsed: 0,
-        selfOwns: "land_only", buildingOwnerSameHousehold: same, ...(same ? { buildingOwnerHouseholdMerged: false } : {}), landAcquisitionDate: "2003-01-15",
+        selfOwns: "land_only", buildingOwnerSameHousehold: same, landOnlyBuildingSoldTogether: true, ...(same ? { buildingOwnerHouseholdMerged: false } : {}), landAcquisitionDate: "2003-01-15",
         standardPricePerSqmAtAcquisition: 100_000, acquisitionArea: 1000, standardPriceAtAcquisition: 200_000_000,
         buildingStandardPriceAtAcquisition: 100_000_000, landStandardPriceAtTransfer: 300_000_000, buildingStandardPriceAtTransfer: 100_000_000,
       },
@@ -194,7 +194,7 @@ describe("다건(⑭ multi route)·함께 양도 자산(⑭ 컴패니언 매핑)
         ...ONE_HOUSE, contractTotalPrice: "1700000000",
         assets: [
           { ...makeDefaultAsset(1), ...PUR, assetKind: "land", actualSalePrice: "500,000,000", acquisitionArea: "", transferArea: "" } as AssetForm,
-          { ...makeDefaultAsset(2), ...PUR, selfOwns: "land_only", buildingOwnerSameHousehold: same, ...(same ? { buildingOwnerHouseholdMerged: false } : {}) } as AssetForm,
+          { ...makeDefaultAsset(2), ...PUR, selfOwns: "land_only", buildingOwnerSameHousehold: same, landOnlyBuildingSoldTogether: true, ...(same ? { buildingOwnerHouseholdMerged: false } : {}) } as AssetForm,
         ],
       }) as TransferFormData;
     const same = await postTransfer((await captureBody(f(true))) as Loose);

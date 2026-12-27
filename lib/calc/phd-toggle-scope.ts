@@ -138,7 +138,8 @@ export function carryoverEstimationModeSupported(
   if (assetKind === "general_building" || assetKind === "right_to_move_in") return mode === "general";
   // phd·apd 는 주택가격 고시 전 취득의 환산이다 — 토지·상업용 건물은 general만. 「건물(토지 제외)」은 자산 토글(`phdToggleReachable`)과
   //   같이 토지 취득일이 다를 때만 연다(계획서 `carryover-land-fields-g1-g2.plan.md` Q-1 b).
-  if (assetKind === "land" || assetKind === "commercial_building" || (assetKind === "building" && !opts.separateLand))
+  //   분양권도 general만 — §176의2②2호의 §164⑦ 대체는 「주택과 부수토지」다(계획서 `presale-carryover-estimation.plan.md`).
+  if (assetKind === "land" || assetKind === "commercial_building" || assetKind === "presale_right" || (assetKind === "building" && !opts.separateLand))
     return mode === "general";
   return true;
 }

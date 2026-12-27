@@ -56,7 +56,7 @@ import { appurtenantLand2xNotice } from "./transfer-reductions/new-housing-appur
 import { meetsOneHouseHoldingResidence } from "./transfer-tax-exemption";
 import { resolveLthdTable2OneHouseAxis } from "./lthd-table2-subject";
 import { landOnlyRateInput } from "./land-only-owner-household";
-import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
+import { landOnlyBuildingOwnerOtherHousehold, landOnlyNotOneHouseLand } from "./land-only-owner-household";
 import {
   landOnlyMergeDateAppurtenantCardNotice,
   landOnlyOtherHouseholdAppurtenantCardNotice,
@@ -100,8 +100,10 @@ import { article89Clause2Notices } from "./transfer-tax-89-2-consequences";
 import { surchargeDeclarationMatters } from "./transfer-tax-89-2-consequences";
 import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purchase.types";
 import { withAmendment2027Notices } from "./transfer-amendment-2027";
+import { withLocalCrisisNotice } from "./transfer-tax-local-crisis-notice";
 import { withReductionChoice } from "./transfer-reduction-choice";
 import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
+import { surchargeDateNotices } from "./transfer-tax-surcharge-date-notices";
 export { calcTax };
 
 export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRatesMap, options?: TransferTaxAcquisitionOptions): TransferTaxResult {
@@ -114,7 +116,9 @@ export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRates
       (reductions) => calculateTransferTaxCore(reductions ? { ...i, reductions } : i, rates, options, e),
       (x) => x.determinedTax + x.localIncomeTax + (x.ruralSurtax ?? 0),
     );
-  const computed = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
+  const noticed = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
+  // SR1225-58 — 위기 취득 주택의 지방소득세 병기(Q-35). 집계의 자산 단위 호출은 집계가 신고 전체로 한 번 싣는다.
+  const computed = withLocalCrisisNotice(noticed, rawInput, () => core({ ...rawInput, assumeLocalCrisisSurcharge: true }, {}), (x) => x.localIncomeTax, rawInput.skipBasicDeduction === true || rawInput.assumeLocalCrisisSurcharge === true);
   const r = withNotices(computed, transferPenaltyNotices(computed));
   return echo.preDeemedPurchaseDetail ? { ...r, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : r;
 }
@@ -361,7 +365,7 @@ function calculateTransferTaxCore(
     const selfLabel = selfOwns === "building_only" ? "건물" : "토지";
     steps.push({
       label: `본인 신고분: ${selfLabel}`,
-      formula: `일괄양도가액 ${input.transferPrice.toLocaleString("ko-KR")} 중 ${selfLabel} 분만 신고 — 나머지는 타인 소유`,
+      formula: splitDetail.landOnlyBuildingNotSold ? `계약 총액 ${input.transferPrice.toLocaleString("ko-KR")} 전부를 토지 양도가액으로 봄 — 건물은 이번 양도 아님` : `일괄양도가액 ${input.transferPrice.toLocaleString("ko-KR")} 중 ${selfLabel} 분만 신고 — 나머지는 타인 소유`, // 「아니오」(SR1225-140)
       amount: transferGain,
       legalBasis: TRANSFER.TRANSFER_GAIN,
     });
@@ -473,7 +477,7 @@ function calculateTransferTaxCore(
   const phrpCard = appurtenantCardPhrpOf(effectiveInput, transferGain);
   const phrpCardResult = phrpCard && runRentalHousingExceptionStep({ ...rheCommon, effectiveInput: phrpCard.stepInput, appurtenantCardPhrp: phrpCard.card });
   if (phrpCardResult) return withUnregisteredNotice(phrpCardResult, nblNoticeInputOf(effectiveInput, phrpCardResult.splitDetail));
-  if (effectiveInput.rentalHousingException?.applyException && !landOnlyBuildingOwnerOtherHousehold(effectiveInput)) {
+  if (effectiveInput.rentalHousingException?.applyException && !landOnlyNotOneHouseLand(effectiveInput)) { // SR1225-140 — 건물을 함께 양도하지 않은 부수토지도 ⑳을 건너뛴다
     // N-01 — ⑳도 §89②를 넘지 못한다. 명부 「장기임대」 행이 있으면 그 행을 뺀 입력으로 다시 판정한다(판정 메뉴 단계 6.55와 같은 입력).
     const article89Clause2Gate = resolveRentalArticle89Clause2Gate({ judgeInput: exemptionJudgeInput, exemptionResult, parsedRates });
     const rheResult = runRentalHousingExceptionStep({
@@ -537,6 +541,7 @@ function calculateTransferTaxCore(
     isRegulatedArea: effectiveInput.isRegulatedArea,
     householdHousingCount: effectiveInput.householdHousingCount,
     presaleRights: effectiveInput.presaleRights, // fallback 전용 — 명부 없이 보낸 권리를 주택 수에 더한다
+    undatedRightCount: effectiveInput.undatedRightCount, // SR1225-36 — 개수만 받은 권리(fallback 전용)
     transferDate: input.transferDate,
     // 리터럴이라 반사실 플래그·소유 사실·fallback 사실을 명시 전달한다 — 빠지면 장특 축만 중과로 남는다(MH-P9).
     forceNoMultiHouseSurcharge: effectiveInput.forceNoMultiHouseSurcharge,
@@ -558,9 +563,11 @@ function calculateTransferTaxCore(
   for (const n of [landOnlyOtherHouseholdRateNotice(effectiveInput), landOnlyMergeDateAppliedNotice(effectiveInput), landOnlyOtherHouseholdAppurtenantCardNotice(effectiveInput), landOnlyMergeDateAppurtenantCardNotice(effectiveInput), landOnlyOtherHouseholdAppurtenantCardRateNotice(effectiveInput), appurtenantCardSurchargeNotice(effectiveInput), appurtenantCardLaterLandNotice(effectiveInput)]) if (n) warnings.push(n);
   // 명부 없이 원시 플래그로 중과를 건 경우 — 다른 주택이 각 호에 해당하면 결론이 바뀔 수 있다(확인 필요).
   const surchargeFallbackNotice = noRosterSurchargeFallbackNotice({
-    houses: effectiveInput.houses, rosterInputUnavailable: hasNoMergeRosterInputPath(effectiveInput),
+    houses: effectiveInput.houses, rosterInputUnavailable: hasNoMergeRosterInputPath(effectiveInput), rosterOnPrimaryAsset: effectiveInput.rosterOnPrimaryAsset, // SR1225-79
     householdHousingCount: effectiveInput.householdHousingCount,
     presaleRights: effectiveInput.presaleRights,
+    undatedRightCount: effectiveInput.undatedRightCount, // SR1225-36
+    acquisitionCause: effectiveInput.acquisitionCause, acquisitionDate: effectiveInput.acquisitionDate, transferDate: effectiveInput.transferDate, // SR1225-88
     multiHouseSurchargeResult,
     // 부수토지 카드는 짝 주택의 판정을 따른 것이라 «목록 없이 원시 플래그로 걸었다»는 고지는 주 카드 몫이다(같은 문안 중복 방지).
     isSurchargeApplied: isSurchargeCase && !suspendedResult && !appurtenantCardHouseSurcharge(effectiveInput),
@@ -572,6 +579,7 @@ function calculateTransferTaxCore(
   if (!multiHouseSurchargeResult && surchargeApplication.crisisOriginBar && surchargeApplication.isRateSurchargeApplied) {
     warnings.push(crisisOriginNotice(surchargeApplication.crisisOriginBar));
   }
+  warnings.push(...surchargeDateNotices(effectiveInput, { isSurchargeCase, isSuspended: suspendedResult })); // SR1225-51 · 94 — 토지 · 건물 날짜 · 원조합원 블록(세액 불변)
   if (effectiveInput.mergeRentalCarveout && surchargeApplication.isRateSurchargeApplied) {
     warnings.push(
       mergeRentalCarveoutSurchargeNotice(

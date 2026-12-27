@@ -337,6 +337,7 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
       finals[i].candidateClauses,
       input.transferDate,
       i,
+      parsedRates.surchargeBasis === "local" ? "local" : "national", // SR1225-86
     );
     clauseGroups.set(k, [...(clauseGroups.get(k) ?? []), i]);
   });

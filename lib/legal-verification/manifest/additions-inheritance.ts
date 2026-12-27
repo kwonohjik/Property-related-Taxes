@@ -56,7 +56,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.NONTAX_ESTATE",
     citation: "상증법 §12",
-    keywords: ["국가, 지방자치단체", "유증", "사내근로복지기금", "상속세를 부과하지 아니한다"],
+    keywords: ["국가, 지방자치단체", "유증", "「정당법」에 따른 정당", "사내근로복지기금", "이재구호금품, 치료비", "국가, 지방자치단체 또는 공공단체에 증여한 재산", "상속세를 부과하지 아니한다"],
     keywordMode: "ALL",
   },
   {
@@ -75,7 +75,14 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.DEBT_DEDUCTION",
     citation: "상증법 §14",
-    keywords: ["공과금", "장례비용", "채무", "상속재산의 가액에서 뺀다"],
+    // ②2호 담보 범위(임차권) — 비거주자 2004.1.1. 전 게이트(inheritance-collateral-debt.ts)의 현행 쪽
+    keywords: ["공과금", "장례비용", "채무", "상속재산의 가액에서 뺀다", "임차권(사실상 임대차계약이 체결된 경우를 포함한다)"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH.NONRESIDENT_BUSINESS_DEBT",
+    citation: "상증법 §14②3호",
+    keywords: ["피상속인의 사망 당시 국내에 사업장이 있는 경우", "장부에 의하여 확인되는 사업상의 공과금 및 채무"],
     keywordMode: "ALL",
   },
   {

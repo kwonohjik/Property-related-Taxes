@@ -13,7 +13,7 @@ import { SELLING_RIGHT_ROW_ID } from "@/lib/tax-engine/multi-house-surcharge-nar
 import { isNewHouseBuilderInventory } from "@/lib/calc/inventory-house-scope";
 import { EXCLUDED_REASON_LABEL } from "@/components/calc/MultiHouseSurchargeDetailCard";
 import { HOLDING_START_INHERITANCE_BASIS } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
-import { HOLDING_START_NOTICES } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
+import { surchargeRowTableNotices } from "@/lib/tax-engine/multi-house-surcharge-crisis-origin";
 import { HOLDING_START_KIND_LABEL } from "./SurchargeHoldingStartLine";
 import { ymdOf } from "./SurchargeHoldingStartLine";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
@@ -209,10 +209,10 @@ export function SurchargeHouseTable({
                         {row.result.holdingStart.kind === "inheritance" && <> — {HOLDING_START_INHERITANCE_BASIS}</>}
                       </p>
                     )}
-                    {(row.result.warnings ?? []).filter((w) => HOLDING_START_NOTICES.includes(w)).length > 0 && (
+                    {/* SR1225-56 — 보유기간 기산 문장에 더해 위기 취득 판정일 · 취득 경위 문장도 그린다(`surchargeRowTableNotices`) */}
+                    {surchargeRowTableNotices(row.result).length > 0 && (
                       <ul className="mt-1 space-y-0.5 text-rose-700 dark:text-rose-400">
-                        {(row.result.warnings ?? [])
-                          .filter((w) => HOLDING_START_NOTICES.includes(w))
+                        {surchargeRowTableNotices(row.result)
                           .map((w) => (
                             <li key={w} data-testid={`surcharge-cell-holding-start-notice-${id}`}>
                               {w}

@@ -17,6 +17,7 @@ import type {
   FarmingInheritanceInput,
 } from "../types/inheritance-farming.types";
 import { resolveFarmingDeductionLimit } from "../data/farming-deduction-limit";
+import { resolveFarmingDecedentYears } from "../data/farming-deduction-limit";
 import { checkFarmingResidenceCompliance } from "@/lib/calc/farming-residence-check";
 import { getAdjacentSigunguCodes } from "@/lib/geo/administrative-district-adjacency";
 
@@ -88,15 +89,16 @@ export function isHeirIncomeTestExempt(
   return heir.isDesignatedSuccessor === true || input.decedentEarlyDeath === true;
 }
 
-/** 피상속인 요건 §16② */
-function decedentReasons(input: FarmingInheritanceInput): string[] {
+/** 피상속인 요건 §16② — 종사·경영 기간 연수는 상속개시일을 따른다 */
+function decedentReasons(input: FarmingInheritanceInput, deathDate?: string): string[] {
+  const years = resolveFarmingDecedentYears(deathDate);
   if (input.type === "corporate") {
     return input.decedentCorporateMet
       ? []
-      : ["§16②2호 — 피상속인 법인 8년 경영 + 최대주주 50%+ 미충족"];
+      : [`§16②2호 — 피상속인 법인 ${years}년 경영 + 최대주주 50%+ 미충족`];
   }
   return [
-    ...(input.decedentEightYearFarming ? [] : ["§16②1호가 — 피상속인 8년 직접 영농 종사 미충족"]),
+    ...(input.decedentEightYearFarming ? [] : [`§16②1호가 — 피상속인 ${years}년 직접 영농 종사 미충족`]),
     ...(input.decedentResidenceMet ? [] : ["§16②1호나 — 피상속인 거주지 미충족"]),
   ];
 }
@@ -153,7 +155,7 @@ export function evaluateFarmingEligibility(
   const who = isHeirIncomeTestExempt(input, input, deathDate) ? "피상속인 " : "";
   return toResult([
     ...disqualifyingReasons(input.type, input, deathDate, who),
-    ...decedentReasons(input),
+    ...decedentReasons(input, deathDate),
     ...heirReasons(input, input),
   ]);
 }
@@ -171,7 +173,7 @@ function commonReasonsForAssessments(
   return {
     reasons: [
       ...disqualifyingReasons(input.type, input, deathDate, "피상속인 "),
-      ...decedentReasons(input),
+      ...decedentReasons(input, deathDate),
     ],
     standalone: false,
   };
@@ -314,6 +316,8 @@ export function calcFarmingDeduction(
             heirAutoMet: r.heirAutoMet,
             decedentMinDistanceKm: r.decedentMinDistanceKm,
             heirMinDistanceKm: r.heirMinDistanceKm,
+            ...(r.decedentOutOfRange && { decedentOutOfRange: r.decedentOutOfRange }),
+            ...(r.heirOutOfRange && { heirOutOfRange: r.heirOutOfRange }),
           };
         })()
       : undefined;

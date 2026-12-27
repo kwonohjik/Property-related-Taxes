@@ -1189,6 +1189,11 @@ export interface DebtItem {
    * 본 플래그는 §22 순금융 계산과 물납 한도②(상증령 §73①2호)에만 영향. 채무 본래의 과세가액 차감(§14)은 그대로 작동.
    */
   isFinancialDebtForDeduction?: boolean;
+  /**
+   * 비거주자 §14②3호 — 사망 당시 국내에 있던 사업장의 장부에 의하여 확인되는 사업상 채무(금융·사적 채무 항목).
+   * 켠 것만 비거주자의 과세가액에서 뺀다(`isNonResidentExcludedDebt`). 거주자에게는 영향이 없다.
+   */
+  isDomesticBusinessDebt?: boolean;
 }
 
 // ============================================================
@@ -1368,6 +1373,11 @@ export interface BurdenedGiftTransferTaxInput {
   isPartialOwnershipGift?: boolean;
   /** 세대 보유 주택 수 (비과세·중과 판정용, 기본 1). 증여자 기준. */
   householdHousingCount?: number;
+  /**
+   * SR1225-36 — 세대(증여자 기준)의 조합원입주권 · 분양권 수. 비우면 없음. 취득일을 받지 않아 ④가 `undatedRightCount`로 보낸다
+   * (권리 목록 행을 만들지 않는다 — 날짜를 지어내지 않는다).
+   */
+  householdRightCount?: number;
   /** 1세대1주택 여부 (기본 false — 안전 방향, 미입력 시 비과세 미적용). 증여자 기준. */
   isOneHousehold?: boolean;
   /**

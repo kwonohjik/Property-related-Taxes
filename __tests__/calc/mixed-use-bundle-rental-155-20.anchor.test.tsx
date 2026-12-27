@@ -31,9 +31,9 @@ const APPLIED = "겸용주택의 주택 부분을 거주주택으로";
 const other = (id: string, o: object = {}) =>
   houseRow(id, "2018-09-27", { region: "non_capital", regionCode: NC, officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", ...o } as never);
 const PRICEY = { region: "capital", regionCode: GANGNAM, officialPrice: "400000000", isApartment: true };
-const R = other("r", { isLongTermRental: true });
+const R = other("r", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
 const A = other("a", { mergeOrigin: "counterpart_side" });
-const B = other("b", { mergeOrigin: "counterpart_side", isLongTermRental: true });
+const B = other("b", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
 const unit = () => ({
   ...makeDefaultRentalUnit(), businessRegistrationDate: "2019-09-26", rentalRegistrationDate: "2019-09-26", rentalRegisteredDate: "2019-09-26",
   standardPriceAtRentalStart: "250,000,000", rentalInputMode: "direct" as const, rentalMonths: "48", requirementsConfirmed: true,

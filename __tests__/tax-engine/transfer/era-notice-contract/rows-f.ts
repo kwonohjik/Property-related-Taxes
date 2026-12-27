@@ -117,7 +117,7 @@ const OVERLAP: PipelineCell = {
     asset: { assetKind: "housing", acquisitionDate: "2010-08-15" },
     houses: [
       { id: "inh", region: "non_capital", acquisitionDate: "1995-01-01", isInherited: true, inheritedDate: "2016-05-01", isCoInherited: false, decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true, acquisitionOrigin: "general" },
-      { id: "b", region: "non_capital", acquisitionDate: "2017-02-03", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalUnresolved: true, acquisitionOrigin: "general" },
+      { id: "b", region: "non_capital", regionCode: "4311110100", acquisitionDate: "2017-02-03", oneHouseUnavoidableOutsideCapital: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalUnresolved: true, acquisitionOrigin: "general" },
     ],
   } as Form,
 };
@@ -170,7 +170,8 @@ const MERGE_RENTAL: PipelineCell = { today: E0061.today, form: clone(E0061.form)
 const MERGE_RENTAL_MISSING: PipelineCell = (() => {
   const form = clone(E0061.form) as Form & { asset: Record<string, unknown>; houses: Record<string, unknown>[] };
   form.asset.rentalHousingException = { applyException: false };
-  form.houses.push({ id: "r", region: "capital", acquisitionDate: "2019-09-26", mergeOrigin: "counterpart_side", isLongTermRental: true, acquisitionOrigin: "general" });
+  form.houses.push({ id: "r", region: "capital", acquisitionDate: "2019-09-26", mergeOrigin: "counterpart_side", isLongTermRental: true, acquisitionOrigin: "general",
+    rentalType: "A", rentalStartOfficialPrice: "300000000" }); // SR1225-12 — 넘기기 뒤 계산기는 장기임대 선언 행에 유형을 요구한다(미등록 행이라 결론 불변)
   return { today: E0061.today, form };
 })();
 

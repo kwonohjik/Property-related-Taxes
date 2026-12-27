@@ -197,8 +197,10 @@ describe("다른 공제·한도", () => {
     const r = run({ items: [item], reported: 550_000_000 });
     expect(r.creditDetail.filingCreditReported!.reportedComputedTax).toBe(86_842_105); // 150,000,000 × 55/95
     expect(r.creditDetail.filingCredit).toBe(2_605_263);
-    const same = run({ items: [item], donor: "grandparent", reported: 950_000_000 });
-    expect(same.creditDetail.filingCredit).toBe(4_500_000); // 할증까지 자른 합계 150,000,000
+    // 조부모 — 한도 후 산출세액 150,000,000(= 225,000,000 − 75,000,000) + 할증 30% 45,000,000
+    const direct = { ...item, deemedGiftTaxCap: { ...item.deemedGiftTaxCap!, directGift: { value: 10 * EOK, corpTaxShare: 75_000_000 } } } as EstateItem;
+    const same = run({ items: [direct], donor: "grandparent", reported: 950_000_000 });
+    expect(same.creditDetail.filingCredit).toBe(5_850_000);
   });
 });
 

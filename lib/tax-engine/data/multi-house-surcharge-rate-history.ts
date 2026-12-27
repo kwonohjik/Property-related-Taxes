@@ -24,6 +24,27 @@ export const MULTI_HOUSE_SURCHARGE_RATE_HISTORY = [
 /** §104⑦ 시행일 — 이 날짜 이전 양도분은 §104⑦ 시행 전. 구 §104④ 지정지역 가산은 미반영(SR1225-112 — 고지만). */
 export const MULTI_HOUSE_SURCHARGE_START_DATE = "2018-04-01";
 
+/** 로컬 달력 기준 일자 키(UTC 성분) — `sec104-5-2-proviso-era.ts`와 같은 규약 */
+const dayKey = (d: Date): string =>
+  `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+
+/**
+ * SR1225-30 — 가산율 개정 시행일이 낀 과세기간(2021년)의 **시행일 전** 양도면 그때의 §104⑦ 가산율, 아니면 `undefined`.
+ * 같은 과세기간에 가산율이 다른 중과 주택은 과세표준을 합산하지 않고 가산율별로 따로 계산해 더한다(사용자 결정 Q-16).
+ * 가산율이 하나뿐인 과세기간(2018.4.1.~2020년 · 2022년~)은 나눌 이유가 없어 `undefined`다 — 합산 식별자 · 통산 키가 그대로다.
+ * 지방세법 §103의3⑩의 가산율도 같은 날(2021.6.1.) 바뀌었다(`local-surcharge-rate-history.ts`).
+ */
+export function surchargeEraSplitRate(
+  transferDate: Date,
+  surchargeType: "multi_house_2" | "multi_house_3plus",
+): number | undefined {
+  const rate = resolveSurchargeAddonRate(transferDate, surchargeType, undefined);
+  if (rate === null) return undefined;
+  const day = dayKey(transferDate);
+  const laterInSameYear = MULTI_HOUSE_SURCHARGE_RATE_HISTORY.some((t) => t.from.slice(0, 4) === day.slice(0, 4) && day < t.from);
+  return laterInSameYear ? rate : undefined;
+}
+
 /** 「대통령령으로 정하는 주택」(§104⑧)인가에 대한 자산별 답 */
 export type SurchargeReliefAnswer = "yes" | "no" | "unknown";
 

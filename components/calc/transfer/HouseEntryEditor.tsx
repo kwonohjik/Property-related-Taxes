@@ -36,6 +36,7 @@ import { HouseEntryBasicInfoSection } from "@/components/calc/transfer/HouseEntr
 import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { HouseEntryMergeOriginBlock } from "@/components/calc/transfer/HouseEntryMergeOriginBlock";
 import { HouseEntryNewHouseOriginBlock } from "@/components/calc/transfer/HouseEntryNewHouseOriginBlock";
+import { HouseEntrySecondHomeCompareBlock } from "@/components/calc/transfer/HouseEntrySecondHomeCompareBlock";
 import { HouseEntryPopDeclineBlock } from "@/components/calc/transfer/HouseEntryPopDeclineBlock";
 import { popDeclineRowCandidate } from "@/lib/calc/pop-decline-71-2-scope";
 import { SpouseHoldingQuestion } from "@/components/calc/transfer/SpouseHoldingQuestion";
@@ -104,6 +105,8 @@ interface Props {
    * `newHouseOriginQuestionVisible`로 정한다 — 두 화면 모두 같은 술어다.
    */
   newHouseOriginEnabled?: boolean;
+  /** SR1225-44 (결정 17) — 세컨드홈 비교 전용 칸을 여는가(`secondHomeCompareQuestionOpen` — ④와 같은 술어). 경위 질문이 닫힌 행에만 열린다. */
+  secondHomeCompareEnabled?: boolean;
   /**
    * 조특법 §71의2① 인구감소지역주택 질문을 연다(결정 #42) — 판정 메뉴는 주택·입주권 양도 모두, 계산기는 주택·재개발 완공 아파트 양도만
    * (입주권 양도의 계산기 적용은 S11-1 결정을 따른다). 후보 행(취득일 창 + 인구감소지역)에만 그린다.
@@ -323,7 +326,8 @@ function LongTermRentalSection({
   house,
   onUpdate,
   aptDeadlineExtensionEnabled,
-}: Pick<Props, "house" | "onUpdate"> & { aptDeadlineExtensionEnabled?: boolean }) {
+  transferDate,
+}: Pick<Props, "house" | "onUpdate" | "transferDate"> & { aptDeadlineExtensionEnabled?: boolean }) {
   return (
     <ToneCard tone="violet" sectionNum="③" bodyClassName="space-y-2.5" title="장기임대 정보">
 
@@ -470,6 +474,8 @@ function LongTermRentalSection({
             aptDeadlineExtensionEnabled={aptDeadlineExtensionEnabled}
             urbanLifeHousingQuestionEnabled
             rosterTaxIncentiveSent={aptDeadlineExtensionEnabled === true /* 호출부가 3호 칸 노출 여부(taxIncentiveRentalEnabled)를 넘긴다 */}
+            rentalTypeRequired={aptDeadlineExtensionEnabled === true /* SR1225-12 — 같은 깃발이 중과를 계산하는 화면을 가른다 */}
+            transferDate={transferDate}
           />
         </div>
       </ToggleCard>
@@ -495,6 +501,7 @@ export function HouseEntryEditor({
   sameDayEnabled = false,
   inventoryEnabled = false,
   newHouseOriginEnabled = false,
+  secondHomeCompareEnabled = false,
   popDeclineEnabled = false,
   sellingAcquisitionDate,
   otherUocRowNumber,
@@ -514,6 +521,8 @@ export function HouseEntryEditor({
       {sameDayEnabled && <HouseEntrySameDaySection house={house} onUpdate={onUpdate} />}
       {/* 취득일(①) 바로 다음 — 신규 주택 취득 경위(분양권·입주권 유래)가 §155① 선후를 가른다(결정 #43). */}
       {newHouseOriginEnabled && <HouseEntryNewHouseOriginBlock house={house} onUpdate={onUpdate} />}
+      {/* 같은 자리 — §155① 경위 질문이 닫힌 행의 세컨드홈 비교 전용 칸(SR1225-44 · 결정 17). 두 칸은 함께 열리지 않는다. */}
+      {secondHomeCompareEnabled && <HouseEntrySecondHomeCompareBlock house={house} onUpdate={onUpdate} />}
       {/* 취득일(①) 바로 다음 — 합가 후 취득 여부가 그 날짜로 갈린다. */}
       {mergeContext && (
         <HouseEntryMergeOriginBlock house={house} onUpdate={onUpdate} context={mergeContext} />
@@ -529,7 +538,7 @@ export function HouseEntryEditor({
       )}
       <InheritanceSection house={house} onUpdate={onUpdate} householdGiftEnabled={householdGiftEnabled} />
       {/* ⑪ 연장 사실은 3호 칩과 같은 축(중과) — 계산기와 중과 판정 메뉴가 연다(`judgment-menu-flags.ts`) — MHS2612-MS-61 */}
-      <LongTermRentalSection house={house} onUpdate={onUpdate} aptDeadlineExtensionEnabled={taxIncentiveRentalEnabled} />
+      <LongTermRentalSection house={house} onUpdate={onUpdate} aptDeadlineExtensionEnabled={taxIncentiveRentalEnabled} transferDate={transferDate} />
       {/* ④ 중과 배제 사유 — 1세대1주택 판정 메뉴는 담긴 값이 있는 행에서만 연다(MHS2612-MS-61)(꺼서 비울 길을 남긴다 · house-entry-judgment-scope.ts) */}
       {houseEntrySpecialExclusionVisible(house, hideSurchargeInputs) && (
         <HouseEntrySpecialExclusionSection house={house} onUpdate={onUpdate} popDeclineBlockShown={popDeclineBlockShown} />

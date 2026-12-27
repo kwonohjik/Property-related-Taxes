@@ -13,6 +13,7 @@ import { withReductionChoice } from "./transfer-reduction-choice";
 import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
 import { judgeMixedLongResidence, mixedExcludedLandIncome, mixedLongResidenceOutcome } from "./transfer-tax-mixed-use-long-residence";
 import { mayHaveFiledWithRelief, withMixedUseAmendment2027Notices } from "./transfer-amendment-2027";
+import { withLocalCrisisNotice } from "./transfer-tax-local-crisis-notice";
 import { giftHouseholdPriorResidenceMonths } from "./one-house/gift-household-basis";
 import { mixedTable2BaseResidenceMonths } from "./one-house/gift-table2-notice";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
@@ -22,7 +23,9 @@ import { judgeMixedUseOneHouseExemption } from "./transfer-tax-mixed-use-exempti
 import { mergeRentalCarveoutSurchargeNotice } from "./one-house/merge-rental-carveout";
 import { assembleMixedHousingPart } from "./transfer-tax-mixed-use-housing-assembly";
 import { resolveMixedUseRentalResidence } from "./transfer-tax-mixed-use-rental-residence";
-import { judgeMixedUseMultiHouseSurcharge } from "./transfer-tax-mixed-use-surcharge-judge";
+import { judgeMixedUseMultiHouseSurcharge, type MixedSurchargeJudgeArgs } from "./transfer-tax-mixed-use-surcharge-judge";
+import { judgeMixedUsageChangeSurcharge, mixedUsageChangeSurchargeNotice } from "./transfer-tax-mixed-use-usage-change-surcharge";
+import { rewriteChangedPartLthdExcluded } from "./transfer-tax-mixed-use-usage-change";
 import { mixedSurchargeFallbackFacts } from "./transfer-tax-mixed-use-surcharge-judge";
 import { crisisOriginNotice } from "./multi-house-surcharge-crisis-origin";
 import {
@@ -80,8 +83,9 @@ import { mixedUseExtensionAddedLandArea } from "./house-extension-land";
 import { mixedUseExtensionLandNotice } from "./house-extension-land";
 import { mixedCommercialLandUnjudgedNotice, mixedWholeBuildingLandBasisNotice } from "./transfer-tax-mixed-use-nbl-notices";
 import { carveCommercialLandForUnit, mixedUnitGuWholeBuildingNotice } from "./transfer-tax-mixed-use-nbl-unit";
-import { mixedOh17DongNotices, resolveMixedNblBasis } from "./transfer-tax-mixed-use-nbl-basis";
+import { mixedDeemedScopeNotice, mixedOh17DongNotices, resolveMixedNblBasis } from "./transfer-tax-mixed-use-nbl-basis";
 import { resolveMixedCommercialSite, mixedCommercialSiteNotice } from "./transfer-tax-mixed-use-commercial-site";
+import { landBuildingCrisisSplitNotice } from "./transfer-tax-surcharge-date-notices";
 
 // ──────────────────────────────────────────
 // 메인 함수
@@ -118,10 +122,9 @@ export function calcMixedUseTransferTax(
   // §163⑨ 단서 자산 합계 비교(PR-6) — 후보마다 아래 본문을 다시 부른다. 2022 전 양도(거부)는 비교하지 않는다.
   // 부담부증여(§159)도 같다 — 후보를 채무비율 곱하기 전 금액으로 비교하고 이긴 후보의 결과(부분별 채무비율 적용)를 쓴다(PR-7b-7a-2·7b · Q-36).
   //   의제취득일 전의 ③ 후보는 prepare가 `converted_pre_deemed` 경로로 계산한다(양도가액 = 증여가액의 쪽 몫).
-  if (asset.sec163_9Compare && isMixedUseSplitTransfer(transferDate)) {
-    return withMixedUseAmendment2027Notices(transferDate, asset, (a) => calcMixedSec163_9Compare(a, core));
-  }
-  return withMixedUseAmendment2027Notices(transferDate, asset, core);
+  const run = (a: MixedUseAssetInput) => withMixedUseAmendment2027Notices(transferDate, a, a.sec163_9Compare && isMixedUseSplitTransfer(transferDate) ? (b) => calcMixedSec163_9Compare(b, core) : core);
+  // SR1225-58 — 위기 취득 주택분의 지방소득세 병기(Q-35 · 단건 진입부와 같은 leaf)
+  return withLocalCrisisNotice(run(asset), asset, () => run({ ...asset, assumeLocalCrisisSurcharge: true }), (x) => x.total.localTax, asset.assumeLocalCrisisSurcharge === true);
 }
 
 function calcMixedUseCore(
@@ -182,8 +185,11 @@ function calcMixedUseCore(
     exemptBasis,
     article89ExceptionApplied,
     mergeRentalNotice,
-    laterLandExemptExcluded,
+    laterLandExclusionCause,
+    laterLandNotices,
     extensionLandHeldTooShort,
+    usageChangeCarve,
+    usageChangeNotices,
     surchargeDeemedOneHouseBy155,
     surchargeDeemedOneHouseSource,
     surchargeDeemedRestsOnInheritedExclusion, surchargeMergeRestsOnInheritedExclusion, surchargeDeemedRestsOnInventoryExclusion,
@@ -227,7 +233,7 @@ function calcMixedUseCore(
     : apportionmentBase;
 
   // ── 법 §104⑦ 다주택 중과 판정 + 감면주택 중과 배제 선판정(NH-09) — `transfer-tax-mixed-use-surcharge-judge.ts` ──
-  const { multiHouseSurcharge, reductionExclusion, sellingStdNotices, sellingStdPrice } = judgeMixedUseMultiHouseSurcharge({
+  const surchargeJudgeArgs: MixedSurchargeJudgeArgs = {
     asset, transferDate, transferPrice, apportionment, derived, rentalResidence,
     rates: { houseCountExclusionRules, regulatedAreaHistory, surchargeSpecialRules },
     exemption: {
@@ -239,7 +245,8 @@ function calcMixedUseCore(
       surchargeUnavoidableOutsideCapitalSlot,
       rightDeemingCitedByOldClause1,
     },
-  });
+  };
+  const { multiHouseSurcharge, reductionExclusion, sellingStdNotices, sellingStdPrice } = judgeMixedUseMultiHouseSurcharge(surchargeJudgeArgs);
   // 판정 경고는 결과 화면의 「확인이 필요한 사항」(`warnings`)에 모은다. 판정 카드(SR1225-25)는 여기 합친 문장을 다시 그리지 않는다 — 정밀 판정의 「모름·미입력 = 혜택 불성립 + 확인 필요」·
   // 위기취득 경위(집행기준 104-0-10) 고지가 화면에서 사라지지 않게 여기서 합류한다(중복 제거). `sellingStdNotices`는 기준시가 판정 범위 고지(집행기준 104-167의10-6)다.
   for (const w of [...(multiHouseSurcharge?.warnings ?? []), ...sellingStdNotices]) if (!warnings.includes(w)) warnings.push(w);
@@ -296,6 +303,7 @@ function calcMixedUseCore(
   if (multiHouseSurcharge === undefined && surchargeApplication.crisisOriginBar && surchargeApplication.isRateSurchargeApplied) {
     warnings.push(crisisOriginNotice(surchargeApplication.crisisOriginBar));
   }
+  for (const n of [landBuildingCrisisSplitNotice(asset.landAcquisitionDate, asset.buildingAcquisitionDate, surchargeApplication)]) if (n) warnings.push(n); // SR1225-51 — 주택분 판정일은 건물 취득일(세액 불변)
   if (rentalResidence?.mergeCarved && surchargeApplication.isRateSurchargeApplied) {
     const source = asset.rentalResidenceInput!;
     warnings.push(
@@ -313,6 +321,9 @@ function calcMixedUseCore(
   //    (`transfer-tax-helpers.ts:458-461` — `isSurcharge && !isSuspended`).
   //    leaf의 `isSurchargeApplied`가 정확히 그 조합(`isSurchargeCase && !isSuspended`)이다.
   const surchargeLthdExcluded = surchargeApplication.isSurchargeApplied;
+  // SR1225-136(사용자 결정 14) — 비과세에서 뗀 바꾼 부분은 15호 등의 「같은 항의 요건을 모두 충족하는 주택」이 아니다 → §154① 요건 미충족으로 다시 판정
+  const usageChangeSurcharge = usageChangeCarve ? judgeMixedUsageChangeSurcharge(surchargeJudgeArgs, surchargeSpecialRules) : undefined;
+  if (usageChangeSurcharge?.echo.lthdExcluded) for (const list of [warnings, usageChangeNotices]) rewriteChangedPartLthdExcluded(list); // D2-S1 후속
 
   if (surchargeFromFallback) {
     warnings.push(
@@ -388,6 +399,7 @@ function calcMixedUseCore(
   const wholeBuildingPrice = asset.totalPropertyTransferPrice ?? transferPrice;
   const wholeBuildingDeemedHouse =
     isOneHouseExempt &&
+    !usageChangeCarve && // SR1225-136 — 바꾼 부분을 뗐으면 건물 전부를 주택으로 보지 않는다(1405 — 남은 상가도 과세)
     mainTextWholeHouse &&
     wholeBuildingPrice <= resolveHighValueHouseThreshold(transferDate);
   // 비과세 축(영 §154③ — OH-17은 건물 전체 한도)과 비사업용 축(「지방세법」 §106② — 1동 안분 · 1구 ≥ 50% 전체)을 가른다 — `resolveMixedNblBasis`(계획서 §12).
@@ -437,11 +449,15 @@ function calcMixedUseCore(
   // 주택부분 조립(12억 안분 · 장특 · 조특법 §97의3·§97의4 임대 특례)과 그 고지 — `transfer-tax-mixed-use-housing-assembly.ts`
   const { housingPart, rental97Detail, unsold982Detail, lthdSpecialNotices } = assembleMixedHousingPart({
     asset, transferDate, transferPrice, apportionment, housingAcqResult, housingGainSplit, excessResult, table2ResidenceYears,
-    isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExemptExcluded, extensionLand,
-    highValueJudgmentBase: mainTextWholeHouse ? wholeBuildingPrice : undefined,
+    isOneHouseExempt, isUnregistered, surchargeLthdExcluded, laterLandExclusionCause, extensionLand,
+    usageChangeCarve: usageChangeCarve && { ...usageChangeCarve, surchargeLthdExcluded: usageChangeSurcharge?.echo.lthdExcluded },
+    highValueJudgmentBase: mainTextWholeHouse && !usageChangeCarve ? wholeBuildingPrice : undefined, // SR1225-136 — 뗐으면 양도 때 주택 부분 전체(추가 결정 5)
     isRentalResidence: rentalResidence?.deemed === true,
     warnings,
   });
+  lthdSpecialNotices.unshift(...usageChangeNotices); // SR1225-136 — 함께 양도 카드도 보유 기산 · 바꾼 부분 고지를 받는다
+  const usageChangeSurchargeNotice = usageChangeSurcharge && mixedUsageChangeSurchargeNotice(usageChangeSurcharge, { application: surchargeApplication, judgment: multiHouseSurcharge });
+  if (usageChangeSurchargeNotice) for (const list of [warnings, lthdSpecialNotices]) list.push(usageChangeSurchargeNotice); // SR1225-136(결정 14) — 함께 양도 카드도 받는다
   // ⚠️ 상가분에는 `surchargeLthdExcluded`를 넘기지 않는다 — §104⑦의 대상은
   //    「주택(이에 딸린 토지 포함)」이라 상가건물·상가부수토지는 그 자산이 아니다.
   const splitCommercialPart = buildCommercialPart(commercialGainSplit, isUnregistered);
@@ -452,7 +468,7 @@ function calcMixedUseCore(
   //   1동이면 한도 초과 몫은 일반 과세이되, 그중 기준면적(§101)도 넘는 몫(두 비율 중 작은 쪽 · 계획서 Q-C ⓐ)만 비사업용이다.
   const oh17SiteRatio = oh17Dong ? siteJudgement.site?.nonBizRatio : undefined;
   const commercialAsHouse = wholeBuildingDeemedHouse
-    ? exemptCommercialPartAsHouse(splitCommercialPart, excessResult.nonBizRatio, laterLandExemptExcluded, extensionLand, oh17Dong, oh17SiteRatio)
+    ? exemptCommercialPartAsHouse(splitCommercialPart, excessResult.nonBizRatio, laterLandExclusionCause !== null, extensionLand, oh17Dong, oh17SiteRatio)
     : undefined;
   // §106②2호(1구) — 비과세가 아니므로 상가 건물·잔여 토지는 그대로 과세하고 상가 토지분의 배율 초과 몫만 비사업용 토지로 옮긴다(`exemptCommercialPartAsHouse`와 다르다).
   const unitCarve = nblUnitWhole ? carveCommercialLandForUnit(commercialGainSplit, excessResult.nonBizRatio, isUnregistered) : undefined;
@@ -471,12 +487,12 @@ function calcMixedUseCore(
     warnings.push(mixedUseExtensionLandNotice({ area: housingPart.extensionLandPart, housingGain: housingPart.extensionLandPart.gain, commercialGain: commercialAsHouse?.part.extensionLandGain }));
   }
   if (commercialAsHouse && oh17Dong) {
-    warnings.push(...mixedOh17DongNotices(asset, nblBasis, siteJudgement.site !== undefined));
+    warnings.push(...mixedOh17DongNotices(asset, nblBasis, siteJudgement.site !== undefined, laterLandExclusionCause));
   } else if (commercialAsHouse) {
     warnings.push(
       `주택 연면적(${asset.residentialFloorArea}㎡)이 주택 외 연면적(${asset.nonResidentialFloorArea}㎡)보다 커 ` +
         `건물 전부를 주택으로 봅니다(소득세법 시행령 §154③ 본문) — 전체 실지거래가액이 고가주택 기준 이하라 ` +
-        `상가 부분까지 1세대1주택 비과세입니다(§156②). 배율 초과 부수토지만 비사업용 토지로 과세합니다.`,
+        mixedDeemedScopeNotice(laterLandExclusionCause),
     );
   }
 
@@ -531,7 +547,7 @@ function calcMixedUseCore(
   //
   // 주택분 기산은 건물 취득일이다. 부수토지는 토지·건물 중 **늦은 취득일**부터 센다 — 토지를 나중에 취득했으면 단기세율은 토지에만 걸린다(SR1225-23).
   const { landInherited, landRateYears, buildingRateYears } = mixedRateYears(asset, transferDate);
-  const { surchargeAddon, localSurchargeAddon } = mixedSurchargeAddons(surchargeApplication, transferDate);
+  const { surchargeAddon, localSurchargeAddon } = mixedSurchargeAddons(surchargeApplication, transferDate, asset.assumeLocalCrisisSurcharge === true);
 
   // P6(계획서 D-8) — 배율초과 비사업용 토지도 §104⑤2호 파트로 들어가므로 종전의
   // 「중과 세율 가산 미적용」 경고는 더 이상 사실이 아니다. 삭제했다.
@@ -546,6 +562,7 @@ function calcMixedUseCore(
     warnings.push(excessLandNotice);
     lthdSpecialNotices.push(excessLandNotice);
   }
+  lthdSpecialNotices.push(...laterLandNotices); // 나중 취득 부수토지 판정 고지 — 같은 배열(`warnings`에는 판정 함수가 이미 실었다)
   const landPriorNotice = mixedLandPriorNotice(incomeDeduction, asset); // US-13 · Q-7 (b) — 세액 불변
   if (landPriorNotice) warnings.push(landPriorNotice);
   const rateSpecialId = mixedRateSpecialIdOf(incomeDeduction);
@@ -554,6 +571,7 @@ function calcMixedUseCore(
   const rateParts = buildMixedRateParts({
     housingPart, housingGainSplit, commercialGainSplit, commercialPart, nonBusinessLandPart,
     landRateYears, buildingRateYears, surchargeAddon, localSurchargeAddon, brackets, isUnregistered,
+    usageChangeSurcharge: usageChangeSurcharge?.ratePart, // SR1225-136(결정 14)
     housingBasicRateOnly: unsold982Detail?.isEligible === true || rateSpecialId !== undefined, // 조특법 §98의2①2호 · §98의3④2호 · §98의5③2호 · §98의6③2호
     // 신고서 ③ — 중과 호는 주택 수 판정이 정한다(가산율은 시기마다 2주택·3주택 값이 달라 호를 못 가른다)
     ...(surchargeAddon !== undefined && surchargeApplication.effectiveSurchargeType !== "none" ? { surchargeClause: surchargeClause(surchargeApplication.effectiveSurchargeType) as SurchargeRateClause, surchargeRelief: surchargeApplication.reliefHouse === "yes" } : {}),
@@ -689,6 +707,7 @@ function calcMixedUseCore(
           },
         }
       : {}),
+    ...(usageChangeSurcharge ? { usageChangeSurcharge: usageChangeSurcharge.echo } : {}), // SR1225-136(결정 14)
     partialUsageChange,
     amendmentDetail,
     ...(separateAcquisitionEcho ? { separateAcquisition: separateAcquisitionEcho } : {}),

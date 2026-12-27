@@ -16,6 +16,9 @@ import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer";
 import { CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import { CrisisOriginBarLine } from "@/components/calc/results/surcharge/CrisisOriginBarLine";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { rowConclusionLabel } from "@/components/calc/results/surcharge/surcharge-labels";
+import { surchargeCardTone } from "@/components/calc/results/surcharge/surcharge-labels";
 import { countExclusionHouseRef, type HouseRefRow } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 
 interface MultiHouseSurchargeDetail {
@@ -32,7 +35,7 @@ interface MultiHouseSurchargeDetail {
   cardRentalHouseIds?: string[];
   /** 소득세법 부칙(2008.12.26.) 제14조① — 취득기간(2009.3.16~2012.12.31) 세율 중과배제(장특 배제는 유지). MHS2612-C37 */
   rateSurchargeStatutoryExcluded?: boolean;
-  /** MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo. 이 카드는 `original_member_house` 갈래(블록 모델)만 읽는다 */
+  /** MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo. 이 카드는 `original_member_house` · `self_rebuild_house`(SR1225-144) 갈래(블록 모델)만 읽는다 */
   crisisAcquisition?: { kind: string; date: string };
   /** 위기 취득 특례의 취득 경위 배제 echo(집행기준 104-0-9·10) — 있으면 `rateSurchargeStatutoryExcluded`는 없고 일반 중과로 흐른다. 안내문은 `warnings`에 있다 */
   crisisOriginBar?: NonNullable<MultiHouseSurchargeResult["crisisOriginBar"]>;
@@ -44,6 +47,11 @@ interface Props {
   lthdExcludedBySurcharge?: boolean;
   /** SR1225-113 — 결과 화면이 가진 명부(폼의 다른 보유 주택). 「산정 제외 주택」을 「보유 주택 N」으로 적는 데만 쓴다. */
   houses?: readonly HouseRefRow[];
+  /**
+   * SR1225-32 — 판정 echo(`multiHouseSurchargeEvaluation`). 있으면 결론 한 줄(한시 유예면 근거 호)을 그린다.
+   * 연간 합산 · 함께 양도(`ValuationDetailCards`)만 넘긴다 — 단건 · 겸용은 유예 배너(`SurchargeSuspendedNotice`)가 따로 있다.
+   */
+  evaluation?: Pick<MultiHouseSurchargeResult, "surchargeType" | "isSurchargeSuspended" | "rateSurchargeStatutoryExcluded" | "surchargeSuspensionClause">;
 }
 
 /** SR1225-113 — 산정 제외 주택 이름. 내부 행 id는 화면에 내보내지 않는다. */
@@ -107,7 +115,7 @@ export const EXCLUSION_REASON_LABEL = {
   long_holding_10y_until_2020_06_30: "보유 10년 이상 주택 2020.6.30.까지 양도",
 } satisfies Record<ExclusionReason["type"], string>;
 
-export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge, houses }: Props) {
+export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge, houses, evaluation }: Props) {
   const surchargeTypeLabel =
     detail.effectiveHouseCount >= 3
       ? "3주택+"
@@ -132,11 +140,24 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge,
         </span>
       </div>
 
+      {/* SR1225-32 — 판정 결론 한 줄(엔진 echo를 글로 옮길 뿐). 한시 유예면 일반세율로 계산했다는 것과 근거 호를 적는다. */}
+      {evaluation && (
+        <ToneCard tone={surchargeCardTone(evaluation)} className="px-4 py-2" bodyClassName="space-y-0">
+          <p className="text-xs leading-snug" data-testid="surcharge-detail-conclusion">
+            판정 결론: {rowConclusionLabel(evaluation)}
+            {evaluation.isSurchargeSuspended &&
+              ` — 일반세율로 계산했습니다${evaluation.surchargeSuspensionClause ? ` (${evaluation.surchargeSuspensionClause})` : ""}`}
+          </p>
+        </ToneCard>
+      )}
+
       {/* 소득세법 부칙(2008.12.26.) 제14조① — 취득기간 세율 중과배제 (MHS2612-C37) */}
       {detail.rateSurchargeStatutoryExcluded && (
         <div className="px-4 py-2 bg-blue-50 dark:bg-blue-900/20 border-b border-border text-xs text-blue-800 dark:text-blue-300 leading-snug">
           {detail.crisisAcquisition?.kind === "original_member_house"
             ? `판정일 ${detail.crisisAcquisition.date}(헐기 전 종전주택 취득일)이 2009.3.16~2012.12.31`
+            : detail.crisisAcquisition?.kind === "self_rebuild_house" // SR1225-144 — 자가 재건축도 같은 판정일
+            ? `판정일 ${detail.crisisAcquisition.date}(헐고 다시 짓기 전 종전주택 취득일)이 2009.3.16~2012.12.31`
             : "양도주택 취득일이 2009.3.16~2012.12.31"}{" "}
           — 다주택 <strong>중과세율 배제(기본세율)</strong> 적용({CRISIS_ACQ_SOURCES.ADDENDUM}·{CRISIS_ACQ_SOURCES.RULING}).
           {lthdExcludedBySurcharge && (

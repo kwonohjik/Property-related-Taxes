@@ -39,8 +39,8 @@ const FOOTPRINT_AREA_KINDS: ReadonlySet<AssetForm["assetKind"]> = new Set([
   "building",
 ]);
 
-/** 축 C가 실제로 세액에 반영되는 자산유형 — hint 문구·배율 라디오 분기의 단일 소스 */
-const FOOTPRINT_CONSUMED_KINDS: ReadonlySet<AssetForm["assetKind"]> = new Set(["housing"]);
+/** 축 C가 실제로 세액에 반영되는 자산유형 — hint 문구·배율 라디오 분기의 단일 소스. 재개발 완공 아파트는 부수토지 카드가 있을 때만 칸이 열린다(SR1225-28). */
+const FOOTPRINT_CONSUMED_KINDS: ReadonlySet<AssetForm["assetKind"]> = new Set(["housing", "redevelopment_apt"]);
 
 /**
  * 겸용주택 분리계산 ON이면 기본정보 면적 섹션 전체를 숨기는 것이 기존 설계다
@@ -54,9 +54,15 @@ export function isMixedUseSeparated(asset: AssetForm): boolean {
   return asset.assetKind === "housing" && !!asset.isMixedUseHouse;
 }
 
-/** 축 C(바닥면적) 입력을 이 자산에 렌더하는가. */
-export function showFootprintArea(asset: AssetForm): boolean {
-  return FOOTPRINT_AREA_KINDS.has(asset.assetKind) && !isMixedUseSeparated(asset);
+/**
+ * 축 C(바닥면적) 입력을 이 자산에 렌더하는가.
+ * SR1225-28 — 재개발 완공 아파트는 함께 양도 주택부수토지 카드가 있을 때 연다(⑧·⑫가 그 묶음에서 정착면적을 요구한다 — SR1225-05).
+ */
+export function showFootprintArea(asset: AssetForm, withAppurtenantCard = false): boolean {
+  return (
+    (FOOTPRINT_AREA_KINDS.has(asset.assetKind) || (asset.assetKind === "redevelopment_apt" && withAppurtenantCard)) &&
+    !isMixedUseSeparated(asset)
+  );
 }
 
 /**
@@ -99,7 +105,8 @@ export function AssetFootprintField({ asset, onChange }: Props) {
       />
       <p className="text-caption text-muted-foreground">
         {isFootprintConsumed(asset)
-          ? "미입력 시 부수토지 한도 검증 없이 전량 부수토지로 가정합니다 (「소득세법 시행령」 제154조 제7항)."
+          ? // SR1225-05 — 부수토지 카드가 있으면 ⑧·⑫ 필수(`appurtenantCardsFootprintError`)
+            "함께 양도하는 주택부수토지 카드가 있으면 필수입니다. 그 카드 없이 비우면 부수토지 한도 검증 없이 전량 부수토지로 가정합니다 (「소득세법 시행령」 제154조 제7항)."
           : "이 자산 종류에서는 아직 세액 계산에 반영되지 않습니다 — 기록용으로 보관됩니다."}
       </p>
     </div>

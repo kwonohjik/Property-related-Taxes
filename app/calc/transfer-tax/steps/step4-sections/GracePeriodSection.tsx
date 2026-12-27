@@ -24,6 +24,7 @@ import {
 import type { GraceUnmetCode } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
 import { SURCHARGE_TRANSITION } from "@/lib/tax-engine/legal-codes";
 import { SURCHARGE_TRANSITION_CLAUSE } from "@/lib/tax-engine/legal-codes";
+import { BURDENED_GIFT_GRACE_PERIOD_UNVERIFIED_NOTICE } from "@/lib/tax-engine/burdened-gift-eligibility";
 
 /**
  * MHS2612-MS-04 (D-5) — 한시 유예 나·다목이 든 네 호. 세대가 가진 주택·조합원입주권·분양권 수로 호만 갈리고 문언은 같다
@@ -163,6 +164,12 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
         {/* ON 시 세부 조건 노출 */}
         {isOn && gp && (
           <div className="space-y-3 pt-1">
+            {/* SR1225-93(결정 Q-41) — 칸과 세액은 그대로, 부담부증여면 확인 필요를 알린다(결과 고지와 같은 문장) */}
+            {form.assets?.[0]?.transferType === "burdened_gift" && (
+              <p className="text-caption text-amber-800 dark:text-amber-300" data-testid="grace-period-burdened-gift-unverified">
+                {BURDENED_GIFT_GRACE_PERIOD_UNVERIFIED_NOTICE}
+              </p>
+            )}
             <RadioCardGroup
               name="grace-period-basis"
               data-field="gracePeriod.isLandPermitTarget" // SR1225-115 — ⑧ 오류의 필드 이동 대상

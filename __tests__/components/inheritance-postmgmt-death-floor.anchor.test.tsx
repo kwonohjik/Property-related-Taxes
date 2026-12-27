@@ -36,21 +36,30 @@ const PAGES: [string, React.ComponentType, () => HTMLElement, string][] = [
     "가업 사후관리",
     FamilyBusinessPostMgmtPage,
     () => screen.getByTestId("violation-0"),
-    "originalDeduction=10000000000&baseTaxable=20000000000",
+    "originalDeduction=10000000000&estateValue=30000000000&rawDeduction=10000000000&deductionLimit=30000000000",
   ],
   [
     "영농 사후관리",
     FarmingPostMgmtPage,
     () => screen.getByText("위반 발생일").parentElement as HTMLElement,
-    "originalDeduction=1000000000&baseTaxable=800000000",
+    "originalDeduction=1000000000&estateValue=1800000000&rawDeduction=1000000000&deductionLimit=1800000000",
   ],
 ];
+
+/** 영농 「처분」의 처분·전체 가액 — 같은 값이면 전부 처분(산입액 = 공제액). 가업 화면에는 칸이 없다 */
+function fillFullDisposal() {
+  for (const label of ["처분한 영농상속재산 가액", "영농상속받은 재산 전체 가액"]) {
+    const input = screen.queryByLabelText(label);
+    if (input) fireEvent.change(input, { target: { value: "3000000000" } });
+  }
+}
 
 describe.each(PAGES)("%s — 상속개시일 하한", (_name, Page, violationRoot, amounts) => {
   const open = (deathDate: string) => {
     mockParams = new URLSearchParams(`${amounts}&deathDate=${deathDate}&filingDeadline=2016-07-31`);
     render(<Page />);
     fillDate(violationRoot(), "2017-03-15");
+    fillFullDisposal();
   };
 
   it("2015-12-31 — 계산 버튼 비활성 + 고지", () => {

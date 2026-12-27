@@ -24,6 +24,8 @@ import type {
 import {
   disabledTrustLimitAt,
   getExemptionRulesByCategory,
+  isGraveGroupCapEra,
+  isRitualLimitEra,
   getExemptionTreatment,
 } from "@/lib/tax-engine/exemption-rules";
 import type { ExemptionCheckedItem } from "@/lib/tax-engine/exemption-evaluator";
@@ -86,7 +88,10 @@ function ExemptionRow({
   const hasDetails = rule.requirements.length > 0 || rule.exclusions.length > 0;
   // 이미 배분된 저장값이 있으면 지울 수 있게 연다
   const canDistribute = isInheritance && (hasDistributableHeir(heirs) || (heirAllocations?.length ?? 0) > 0);
-  const limitAmount = rule.id === "gift_disabled_trust" ? disabledTrustLimitAt(giftDate) : rule.limitAmount;
+  // 족보·제구 1천만원 한도는 2013.2.15. 이후 상속개시분부터 (엔진과 같은 술어)
+  const ritualUnlimited = rule.id === "inh_ritual_items" && !isRitualLimitEra(opening?.deathDate);
+  const limitAmount =
+    rule.id === "gift_disabled_trust" ? disabledTrustLimitAt(giftDate) : ritualUnlimited ? undefined : rule.limitAmount;
 
   return (
     <div className="rounded-lg border border-sky-200/70 bg-sky-50/40 dark:border-sky-800/50 dark:bg-sky-950/20 p-3 space-y-2">
@@ -434,9 +439,10 @@ export function ExemptionChecklist({
     (r) => getExemptionTreatment(r) === "not_included",
   );
 
-  // 금양임야·묘토 합산 2억원 한도 안내 노출 여부
+  // 금양임야·묘토 합산 2억원 한도 안내 노출 여부 — 2002.1.1. 이후 상속개시분부터
   const showGraveGroupNotice =
     category === "inheritance" &&
+    isGraveGroupCapEra(opening?.deathDate) &&
     value.some((v) => v.ruleId === "inh_forest_burial" || v.ruleId === "inh_grave_land");
 
   // 그룹 접이식 상태 (로컬 useState — 칩 클릭 시 자동 펼침)
@@ -529,7 +535,10 @@ export function ExemptionChecklist({
           {/* 금양임야·묘토 합산 2억원 한도 안내 */}
           {showGraveGroupNotice && (
             <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-3 text-xs text-violet-800 dark:text-violet-300 dark:bg-violet-950/40">
-              금양임야와 묘토의 비과세 합계는 <strong>2억원 한도</strong>입니다 (상증령 §8③ 단서). 족보·제구는 별도 <strong>1천만원 한도</strong>가 적용됩니다.
+              금양임야와 묘토의 비과세 합계는 <strong>2억원 한도</strong>입니다 (상증령 §8③ 단서).
+              {isRitualLimitEra(opening?.deathDate) && (
+                <> 족보·제구는 별도 <strong>1천만원 한도</strong>가 적용됩니다.</>
+              )}
             </div>
           )}
     </div>

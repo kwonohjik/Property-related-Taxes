@@ -20,7 +20,7 @@ import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggr
 import type { PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
 import { MultiTransferTaxSummaryCard } from "./MultiTransferTaxSummaryCard";
 import { CalculationWarningsCard } from "./shared/CalculationWarningsCard";
-import { mergeGbExcessConfirmNotices } from "@/lib/tax-engine/nbl-confirm-notices";
+import { transferResultWarnings } from "@/lib/calc/transfer-result-warnings";
 import { buildAggregateMeta } from "./transfer/build-aggregate-meta";
 import { MultiTransferFilingFormSection } from "@/components/calc/results/transfer/MultiTransferFilingFormSection";
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
@@ -30,6 +30,7 @@ import { aggregateToFilingResult } from "@/components/calc/results/BundledAlloca
 import { OneHouseJudgmentProvenanceLine } from "@/components/calc/results/transfer/OneHouseJudgmentProvenanceLine";
 import { SameDayOrderLine } from "@/components/calc/results/transfer/SameDayOrderLine";
 import { RegulatedAreaAssumptionLine } from "@/components/calc/results/transfer/RegulatedAreaAssumptionLine";
+import { FiledFrom2027AnswerLine } from "@/components/calc/results/transfer/FiledFrom2027AnswerLine";
 import { regulatedAssumptionPdfGroups } from "@/lib/calc/regulated-area-assumption-text";
 import { hasJudgmentProvenance } from "@/lib/calc/one-house-judgment-provenance";
 import { FalseContractPriceNoticeForItems } from "@/components/calc/results/shared/FalseContractPriceNotice";
@@ -502,8 +503,8 @@ export function MultiTransferTaxResultView({
   return (
     <div className="space-y-4">
       {/* 자산별 경고 — 집계 엔진이 단건 warnings를 자산 라벨과 함께 모은다(R-5). */}
-      {/* NBL2611-V10-BX06·V2-C2 — 일반건물 배율 초과분 고지(문구 단일 소스 `nbl-confirm-notices.ts`). */}
-      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} warnings={[...new Set([...result.warnings, ...mergeGbExcessConfirmNotices(Object.values(result.generalBuildingDetailsByAsset ?? {}))])]} />
+      {/* 일반건물 배율 초과분 고지까지 — PDF 경고 절과 같은 목록(`transferResultWarnings`). */}
+      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} warnings={transferResultWarnings(result)} />
 
       {/*
         출처 (P5-b-1) — **건마다 따로** 띄운다.
@@ -531,6 +532,10 @@ export function MultiTransferTaxResultView({
       {/* 조정대상지역을 주소 문자열로만 판정한 건 — 건마다(계획서 regulated-area-assumption-notice). 항상 인쇄되는 근거 고지다. */}
       {properties.map((p) => (
         <RegulatedAreaAssumptionLine key={`regulated-${p.propertyId}`} form={p.form} label={p.propertyLabel} />
+      ))}
+      {/* SR1225-120 — 신고 시기 「아니오」 × 2027년 기한 안 신고일(확인 필요 고지만) */}
+      {properties.map((p) => (
+        <FiledFrom2027AnswerLine key={`filed2027-${p.propertyId}`} form={p.form} label={p.propertyLabel} />
       ))}
 
       {/* 출력 항목 선택 패널 (선택 항목만 인쇄·PDF) */}

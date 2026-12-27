@@ -56,6 +56,14 @@ async function post(body: object): Promise<Agg> {
   return json.data!.aggregated;
 }
 
+
+/** SR1225-05 결정 7 — 거부되는 본문의 상태와 오류 문구 */
+async function postRejected(body: object): Promise<{ status: number; error: string }> {
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  );
+  return { status: res.status, error: JSON.stringify(((await res.json()) as { error?: unknown }).error) };
+}
 interface Facts {
   house: number;
   /** 주택 카드 자신의 토지 면적(㎡) — 0이면 주택 카드에 토지 없음 */
@@ -250,7 +258,8 @@ describe("G1 — 첫 자산 주택부수토지 = 주택 먼저(K1)와 같은 계
   });
 });
 
-describe("G1 — 짝 주택을 정하지 못하면 종전 계산 + 안내", () => {
+// SR1225-05 결정 7 — 짝 주택을 정하지 못하는 역방향 본문은 이제 ⑫가 막는다(종전: 일반 토지 계산 + 「짝 주택을 정하지 못해」 안내).
+describe("G1 — 짝 주택을 정하지 못하면 ⑫ 400(주택을 첫 자산으로)", () => {
   const NOTICE = "짝 주택을 정하지 못해";
   it("주택 카드에 정착면적이 없으면 단위를 만들지 않는다(주택 먼저 순서도 정착면적이 없으면 단위가 없다)", async () => {
     const body = reverse({ house: 800_000_000, houseLand: 0, lands: [[300_000_000, 300]] });
@@ -260,10 +269,9 @@ describe("G1 — 짝 주택을 정하지 못하면 종전 계산 + 안내", () =
         c.assetId === "h1" ? { ...c, buildingFootprintArea: undefined, appurtenantLandZone: undefined, isUrbanArea: undefined } : c,
       ),
     };
-    const a = await post(noFootprint);
-    expect(ids(a)).toEqual(["h1", "primary"]);
-    expect(a.properties.find((p) => p.propertyId === "primary")?.isExempt).toBe(false);
-    expect((a.warnings ?? []).some((w) => w.includes(NOTICE))).toBe(true);
+    const a = await postRejected(noFootprint);
+    expect(a.status).toBe(400);
+    expect(a.error).toContain("주택을 첫 자산으로");
   });
 
   it("함께 양도 주택이 둘이면 짝 주택을 정하지 않는다", async () => {
@@ -273,9 +281,9 @@ describe("G1 — 짝 주택을 정하지 못하면 종전 계산 + 안내", () =
       totalSalePrice: body.totalSalePrice + 500_000_000,
       companionAssets: [...body.companionAssets, { ...body.companionAssets[0], assetId: "h2", fixedAcquisitionPrice: 250_000_000, standardPriceAtTransfer: 500_000 }],
     };
-    const a = await post(twoHouses);
-    expect(a.properties.some((p) => p.propertyId.startsWith("primary__"))).toBe(false);
-    expect((a.warnings ?? []).some((w) => w.includes(NOTICE))).toBe(true);
+    const a = await postRejected(twoHouses);
+    expect(a.status).toBe(400);
+    expect(a.error).toContain("주택을 첫 자산으로");
   });
 
   it("짝 주택이 정해지면 안내하지 않는다 · 면적 없는 첫 자산 토지는 F13-5 «판정 불가» 안내(주택 먼저 순서와 같다)", async () => {

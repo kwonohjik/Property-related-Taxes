@@ -41,9 +41,9 @@ const GANGNAM = "1168010100";
 const other = (id: string, acq = "2018-09-27", o: object = {}) =>
   houseRow(id, acq, { region: "non_capital", regionCode: NC, officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", ...o } as never);
 const PRICEY = { region: "capital", regionCode: GANGNAM, officialPrice: "400000000", isApartment: true };
-const R = other("r", undefined, { isLongTermRental: true });
+const R = other("r", undefined, { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
 const A = other("a", undefined, { mergeOrigin: "counterpart_side" });
-const B = other("b", undefined, { mergeOrigin: "counterpart_side", isLongTermRental: true });
+const B = other("b", undefined, { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
 const NEW = other("n", "2023-01-15");
 const unit = () => ({
   ...makeDefaultRentalUnit(), businessRegistrationDate: "2019-09-26", rentalRegistrationDate: "2019-09-26",
@@ -156,7 +156,7 @@ describe("겸용 지분 근거 고지", () => {
 });
 
 /**
- * 판정 사실 7키 세액 — 그 사실이 단건 세액을 바꾸는 시료. 판정 메뉴·별도 입력에서 오는 값이라 본문에 직접 싣는다.
+ * 판정 사실 9키 세액 — 그 사실이 단건 세액을 바꾸는 시료. 판정 메뉴·별도 입력에서 오는 값이라 본문에 직접 싣는다.
  * 키가 둘째 지분에 안 닿으면 지분 세액이 단건과 갈린다(60/40: 53,933,000 · 수용 152,075,000 · 유예 760,056,000 · 지구 52,261,000).
  * regionCode는 행이 없다 — 화면 본문은 조정 여부 boolean이 같은 결론을 실어, 키를 빼도 세액이 같았다(SH-60만 잡는다).
  */
@@ -167,14 +167,17 @@ const FACT_TAX: [string, object, object[], object, object, object][] = [
   ["specialHouseExclusions §98의3 미분양 제외", R30, [other("x", "2009-06-01")], {}, { specialHouseExclusions: [{ article: "unsold_98_3", houseId: "x", houseAcquisitionDate: "2009-06-01", houseContractDate: "2009-05-01", requirementsConfirmed: true }] }, {}],
   ["oneHouseExemptionProviso 수용 · 보유 1년", { ...R0, acquisitionDate: "2022-10-01" }, [], {}, { oneHouseExemptionProviso: { reason: "expropriation", expropriationDate: "2023-09-18", businessApprovalDate: "2023-01-01" } }, { acquisitionDate: "2022-10-01" }],
   ["gracePeriod 다목 · 강남 3주택 2026-06", { ...R30, actualSalePrice: "2000000000", regionCode: GANGNAM }, [other("x", "2018-01-01", PRICEY), other("y", "2018-01-02", PRICEY)], { transferDate: "2026-06-18", filingDate: "2026-08-31", contractTotalPrice: "2000000000" }, { gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true } }, { actualSalePrice: "2000000000" }],
-  ["unavoidableOutsideCapitalHouse §155⑧", R30, [other("x", "2018-09-27")], {}, { unavoidableOutsideCapitalHouse: { reason: "work", unresolvedAtTransfer: true } }, {}],
+  ["unavoidableOutsideCapitalHouse §155⑧", R30, [other("x", "2018-09-27")], {}, { unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", unresolvedAtTransfer: true } }, {}],
+  // D2-S3 — §155⑦ · ⑥1호 선언(지분 60/40: 둘째 지분만 과세)
+  ["ruralHouse §155⑦ 상속 농어촌주택", R30, [other("x", "2018-09-27")], {}, { ruralHouse: { kind: "inherited", isOutsideCapitalEupMyeon: true, decedentResidenceYears: 5 } }, {}],
+  ["culturalHeritageHouse §155⑥1호", R30, [other("x", "2018-09-27")], {}, { culturalHeritageHouse: true, culturalHeritageHouseId: "x" }, {}],
   ["regionInDesignatedDistrict 지구 밖 선언", { ...R0, regionCode: "4159710200", acquisitionDate: "2019-01-07", regionInDesignatedDistrict: true }, [], { transferDate: "2024-06-03", filingDate: "2024-08-31" }, { regionInDesignatedDistrict: false }, { acquisitionDate: "2019-01-07" }],
 ];
 const totalWith = async (f: never, patch: object) => {
   const body = await captureBody(f);
   const r = await postTransfer(Object.assign(body, patch));
   expect(r.status, JSON.stringify(r.json?.error)).toBe(200);
-  return (r.json.data.aggregated?.totalTax ?? r.json.data.result.totalTax) as number;
+  return (r.json.data.aggregated?.totalTax ?? r.json.data.result.totalTax ?? r.json.data.result.total?.totalPayable) as number;
 };
 
 describe("판정 사실 키 세액 — 둘째 지분도 단건과 같다", () => {
@@ -185,10 +188,26 @@ describe("판정 사실 키 세액 — 둘째 지분도 단건과 같다", () =>
   });
 });
 
+/**
+ * D2-S3 — §155② 단서(상속개시 전 2년 이내 피상속인에게서 증여받은 일반주택) 사실은 겸용 지분 서브엔진이 §155② 상속주택 제외를 따로 판정할 때 읽는다.
+ * 일반 주택 지분은 이 키 없이도 단건과 같았고(실측), 겸용 둘째 지분만 §155②를 적용해 세액이 줄었다.
+ */
+describe("§155② 단서 일반주택 사실 — 겸용 둘째 지분도 단건과 같다", () => {
+  const INH = other("i", "2020-05-01", { isInherited: true, inheritedDate: "2020-05-01", decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true });
+  const GIFT = { generalHouseGiftedFromDecedentWithin2yr: true, generalHouseGiftDate: "2019-08-08" };
+  it("SH-71 💰 generalHouseGift* — 겸용 60/40 = 단건", async () => {
+    const one = await totalWith(single(MIXED, R30, [INH]), GIFT);
+    expect(one, "시료가 이 사실에 반응하지 않는다").not.toBe(await totalWith(single(MIXED, R30, [INH]), {}));
+    expect(await totalWith(shares(MIXED, R30, [INH]), GIFT)).toBe(one);
+  });
+});
+
 /** 소스 목록을 import하지 않는다 — 목록에서 키가 빠지면 이 행도 같이 빠져 아무것도 못 잡는다. */
 const FACT_KEYS = [
   "houses", "sellingHouseId", "marriageMerge", "parentalCareMerge", "mergedHouseholdFirstHouse", "isFirstTransferredInMerge", "temporaryTwoHouse", "winWinRentalHouse",
   "specialHouseExclusions", "rentalHousingException", "oneHouseExemptionProviso", "gracePeriod", "unavoidableOutsideCapitalHouse",
+  "ruralHouse", "culturalHeritageHouse", "culturalHeritageHouseId", // D2-S3
+  "generalHouseGiftedFromDecedentWithin2yr", "generalHouseGiftDate", "generalHouseRightAtInheritance",
   "regionCode", "regionInDesignatedDistrict",
 ] as const;
 
@@ -202,11 +221,17 @@ describe("판정 사실 키 — 둘째 지분 카드가 첫 지분과 같은 값
       winWinRentalHouse: { winWinContractDate: "2021-03-01", increaseRatePct: 3, priorLeaseMonths: 24, winWinLeaseMonths: 24 },
       oneHouseExemptionProviso: { reason: "expropriation" },
       gracePeriod: { contractDate: "2026-05-01" },
-      unavoidableOutsideCapitalHouse: { reason: "work", unresolvedAtTransfer: true },
+      unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", unresolvedAtTransfer: true },
       specialHouseExclusions: [{ article: "rental_97", houseId: "r", requirementsConfirmed: true }],
       temporaryTwoHouse: body.temporaryTwoHouse ?? { previousAcquisitionDate: "2019-08-08", newAcquisitionDate: "2023-01-15" },
       regionCode: NC,
       regionInDesignatedDistrict: true,
+      ruralHouse: { kind: "inherited", isOutsideCapitalEupMyeon: true, decedentResidenceYears: 5 },
+      culturalHeritageHouse: true,
+      culturalHeritageHouseId: "r",
+      generalHouseGiftedFromDecedentWithin2yr: true,
+      generalHouseGiftDate: "2019-01-01",
+      generalHouseRightAtInheritance: "none",
     });
     const r = await postTransfer(body);
     expect(r.status, JSON.stringify(r.json?.error)).toBe(200);

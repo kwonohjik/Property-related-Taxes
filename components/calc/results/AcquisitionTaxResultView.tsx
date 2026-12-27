@@ -26,6 +26,7 @@ import { HouseCountVerifier } from "./acquisition/HouseCountVerifier";
 import { RateScenarioTable } from "./acquisition/RateScenarioTable";
 import { LinearInterpolationGraph } from "./acquisition/LinearInterpolationGraph";
 import { ReductionPossibilityPanel } from "./acquisition/ReductionPossibilityPanel";
+import { reductionPossibilityItems } from "./acquisition/ReductionPossibilityPanel";
 import { DeemedAcquisitionResultCard } from "./acquisition/DeemedAcquisitionResultCard";
 import { InstallmentResultCard } from "./acquisition/InstallmentResultCard";
 import { ReductionAmountRows } from "./acquisition/AcquisitionReductionCards";
@@ -350,7 +351,9 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
     if (result.natHousingScope?.mode === "partial") s.add("nat-housing");
     if (result.installmentFilingSchedule && result.installmentFilingSchedule.length > 0)
       s.add("installment");
-    if (!isDeemedAcquisition) s.add("reduction-panel");
+    const showsInterpolation = result.rateType === "linear_interpolation" && !isBurdenedSplit;
+    if (!isDeemedAcquisition && (showsInterpolation || reductionPossibilityItems(result, isIndividual).length > 0))
+      s.add("reduction-panel");
     if (
       (!isDeemedAcquisition && (isHousing || result.isSurcharged || !!result.surchargeDetail?.surchargeExceptions?.length)) ||
       result.specialRateDetail ||
@@ -363,7 +366,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
     if (result.warnings.length > 0) s.add("warnings");
     if (result.legalBasis.length > 0) s.add("legal-basis");
     return s;
-  }, [result, isDeemedAcquisition, isHousing]);
+  }, [result, isDeemedAcquisition, isHousing, isBurdenedSplit, isIndividual]);
 
   if (result.isExempt) {
     return (

@@ -4,32 +4,29 @@
  *   · buildPriorGiftCredit58: §58 기납부세액공제 결과 echo + 확인 필요 안내
  */
 
-import { calcInheritanceGiftTax, calcGiftGenerationSkipSurchargeWithLimit } from "./inheritance-gift-common";
+import { calcInheritanceGiftTax } from "./inheritance-gift-common";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
-import { priorGiftCreditEcho, resolveEffectivePriorAggregation } from "./gift-prior-aggregation";
+import { priorGiftCreditEcho } from "./gift-prior-aggregation";
 import type { PriorAggregationResult } from "./gift-prior-aggregation";
 import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
 import { giftTaxBaseMinimum } from "./gift-tax-helpers";
-import type { DonorGroup, GiftTaxInput } from "./types/inheritance-gift.types";
+import type { GiftTaxInput } from "./types/inheritance-gift.types";
 import type { TaxBracket } from "./types";
 
 export interface OrdinaryTaxContext {
   input: GiftTaxInput;
   brackets: TaxBracket[];
-  donorGroup: DonorGroup;
-  /** §47② 합산 결과 — 보정(`resolveEffectivePriorAggregation`) 전 */
+  /** §47② 합산 결과 */
   priorAggregation: PriorAggregationResult;
   undeductedPrior: number;
   priorMarriageBirth: Parameters<typeof calcGiftDeductions>[5];
   disasterLoss: number;
   appraisalFee: number;
-  /** 증여재산가액 − 과세가액(인수 채무·비과세) — §57 40% 할증의 20억원 기준은 빼기 전 가액이다 */
-  grossOverNet: number;
 }
 
 /**
- * 이번 증여 과세가액이 `currentValue`일 때의 산출세액(§56) + 세대생략 할증(§57).
- * 앞 증여·공제·세율·할증은 실제 신고와 같은 규칙이라, 실제 과세가액을 넣으면 실제 산출세액이 나온다.
+ * 이번 증여 과세가액이 `currentValue`일 때의 산출세액(§56 — 세대생략 할증 전).
+ * 앞 증여·공제·세율은 실제 신고와 같은 규칙이라, 실제 과세가액을 넣으면 실제 산출세액이 나온다.
  */
 export function ordinaryTaxOnCurrentValue(c: OrdinaryTaxContext, currentValue: number): number {
   const { input, priorAggregation } = c;
@@ -44,18 +41,7 @@ export function ordinaryTaxOnCurrentValue(c: OrdinaryTaxContext, currentValue: n
   );
   const rawTaxBase = Math.max(0, aggregated - totalDeduction - c.disasterLoss - c.appraisalFee);
   const taxBase = rawTaxBase < giftTaxBaseMinimum(input.giftDate) ? 0 : rawTaxBase;
-  const computedTax = calcInheritanceGiftTax(taxBase, c.brackets);
-  const { additionalSurcharge } = calcGiftGenerationSkipSurchargeWithLimit(
-    computedTax,
-    c.donorGroup,
-    input.isMinorDonee,
-    currentValue + c.grossOverNet,
-    resolveEffectivePriorAggregation(priorAggregation, taxBase, currentValue, c.disasterLoss),
-    taxBase,
-    input.giftDate,
-    input.isSubstituteGift,
-  );
-  return computedTax + additionalSurcharge;
+  return calcInheritanceGiftTax(taxBase, c.brackets);
 }
 
 const CAPPED_CREDIT_LIMIT_NOTICE =

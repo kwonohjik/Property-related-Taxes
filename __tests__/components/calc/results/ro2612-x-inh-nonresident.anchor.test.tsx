@@ -176,7 +176,7 @@ describe("채무 협의분할 카드 ③ — 비거주자는 §14② 공제분�
     const sec = shareRow(s);
     expect(sec).not.toContain("100,000,000");
     expect(sec).not.toContain("8,000,000");
-    expect(sec).toContain("비거주자는 §14②로 공제되는 공과금만 싣습니다");
+    expect(sec).toContain("비거주자는 §14②로 공제되는 공과금·국내사업장 장부채무만 싣습니다");
     const rows = buildSummaryTable(r, HEIRS).rows;
     const row = (id: string) => rows.find((x) => x.rowId === id)!;
     expect(row("row-b-debt-publiccharge").perHeir.c).toBe(2_000_000);

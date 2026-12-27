@@ -29,8 +29,8 @@ vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never);
 
 type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const SAME = { selfOwns: "land_only", buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false };
-const OTHER = { selfOwns: "land_only", buildingOwnerSameHousehold: false };
+const SAME = { selfOwns: "land_only", buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false };
+const OTHER = { selfOwns: "land_only", buildingOwnerSameHousehold: false, landOnlyBuildingSoldTogether: true };
 const ZONE = { buildingFootprintArea: 100, isUrbanArea: true, appurtenantLandZone: "metropolitan_residential" };
 
 const landCompanion = (id: string, areaM2: number) => ({

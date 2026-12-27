@@ -41,6 +41,7 @@
  *   `presale-clause-1-bucket-guard.anchor.test.ts`). 여기서는 **자산 종류로 직접** 막는다.
  */
 import { PROGRESSIVE_RATE_CLAUSES, type RateClause } from "./transfer-tax-rate-clause";
+import { surchargeEraSplitRate } from "./data/multi-house-surcharge-rate-history";
 
 export interface LossOffsetRateKeyArgs {
   /** `calcTax`가 실제로 탄 §104 호. 조특법 특칙 등 §104 밖이면 undefined. */
@@ -53,6 +54,11 @@ export interface LossOffsetRateKeyArgs {
   propertyId: string;
   /** §104⑧ 완화 가산율 — 완화 대상 주택만. 같은 ⑦ 호라도 가산율이 다르면 «같은 세율을 적용받는 자산»이 아니다. */
   surchargeReliefRate: number | undefined;
+  /**
+   * 양도일 — SR1225-30. 가산율 개정 시행일이 낀 과세기간(2021년)의 시행일 전 ⑦ 호는 가산율을 키에 붙인다(`prog:104-7-3:0.2`).
+   * 그 밖의 해는 지금 키 그대로다. 크로스 키 표(`cross-loss-offset-rate-key.ts`)에는 넣지 않는다 — 표에 없는 키는 `x:re:…`로 나간다.
+   */
+  transferDate: Date;
 }
 
 export function lossOffsetRateKey({
@@ -60,8 +66,14 @@ export function lossOffsetRateKey({
   appliedRate,
   propertyType,
   propertyId,
-  surchargeReliefRate,
+  surchargeReliefRate: reliefRate,
+  transferDate,
 }: LossOffsetRateKeyArgs): string {
+  const surchargeReliefRate =
+    reliefRate ??
+    (rateClause === "104-7-1" || rateClause === "104-7-3"
+      ? surchargeEraSplitRate(transferDate, rateClause === "104-7-3" ? "multi_house_3plus" : "multi_house_2")
+      : undefined);
   // 호 불명 — 묶지 않는다(안전측). `clauseBucketKey`와 같은 규약.
   if (!rateClause) return `solo:${propertyId}`;
   // 분양권은 호가 1호여도 누진표가 아니다(위 ⚠️).

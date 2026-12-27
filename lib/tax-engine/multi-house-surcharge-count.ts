@@ -25,11 +25,13 @@ import { isSmallNewHouseSpecial, resolvePopulationDeclineSecondHome } from "./mu
 import { isCapitalAreaHouse } from "./multi-house-surcharge-12ho";
 import { isEupMyeonByRegionCode } from "./multi-house-surcharge-region-criteria";
 import { classifyRegionCriteriaByCode } from "./multi-house-surcharge-region-criteria";
+import { regionCriteriaOf } from "./multi-house-surcharge-region-criteria";
 import { classifyRegionCriteriaDetail } from "./multi-house-surcharge-region-criteria";
 import type { RegionCriteriaReason } from "./multi-house-surcharge-region-criteria";
 import type { RegionCriteriaDetail } from "./multi-house-surcharge-region-criteria";
 import { isSmallNewHouseAreaMissing } from "./multi-house-surcharge-12ho";
 import { smallNewHouseAreaMissingWarning } from "./multi-house-surcharge-12ho";
+import { SMALL_NEW_HOUSE_RULE_NOTICE } from "./multi-house-surcharge-12ho";
 import { formatSmallNewHouseDetail } from "./multi-house-surcharge-12ho";
 import { checkRentalArticle, type NormalizedRentalUnit } from "./rental-article/check";
 import { registeredDateOf } from "./rental-article/registered-date";
@@ -178,6 +180,9 @@ const LEGACY_RENTAL_YEARS = 5;
 /**
  * ② 장기임대주택 중과배제 여부 (가~자목 유형별 검증 — 공용 checkRentalArticle 위임, Phase 2 C3).
  * rentalType 미제공 시 legacy 판정(등록 완비 + 5년)으로 폴백.
+ * SR1225-12 — 중과를 계산하는 세 route(`/api/calc/transfer` · `/multi` · `/multi-house-surcharge-judgment`)는 유형 없는 선언을 400으로 막는다
+ *   (`rental-type-required-guard.ts`). 이 폴백에 닿는 것은 엔진을 직접 부르는 호출과 카드에서 옮긴 2020.8.18. 이전 자동말소 행뿐이다.
+ *   route가 그 행을 유형 없이 받는 것은 양도일이 2020.8.18. 이후일 때뿐이고(C2-V1), 그때 그 행은 폴백보다 앞의 말소 판정(`not_deemed`)에서 먼저 빠진다.
  */
 export function isLongTermRentalHousingExempt(house: HouseInfo, transferDate: Date): boolean {
   if (!house.isLongTermRental) return false;
@@ -510,7 +515,7 @@ export function presaleRightRegionCriteria(right: Pick<PresaleRight, "regionCode
  *   일이 없었다. 게다가 `houseCountExclusionRules`는 **optional**이라 DB 키가 없으면
  *   `undefined`가 된다: 세액을 가르는 수치를 그런 경로에 두면 키 하나 빠질 때 조용히 무너진다.
  */
-const INHERITED_HOUSE_SURCHARGE_YEARS = 5;
+export const INHERITED_HOUSE_SURCHARGE_YEARS = 5;
 
 export function isSurchargeExemptRental(house: HouseInfo, transferDate: Date): boolean {
   return isLongTermRentalHousingExempt(house, transferDate);
@@ -563,19 +568,14 @@ export function isLowPriceLocalHouseUndecidable(house: HouseInfo): boolean {
   return regionCriteriaOf(house) === "VALUE" && (house.transferOfficialPrice ?? house.officialPrice) <= 0;
 }
 
-/** 지역기준·가액기준 — 명시 값 → 법정동코드 분류 → 수동 지역 구분(`capital` 외는 가액기준) 순 */
-function regionCriteriaOf(house: HouseInfo): "REGION" | "VALUE" {
-  return (
-    house.regionCriteria ??
-    (house.regionCode ? classifyRegionCriteriaByCode(house.regionCode) : house.region === "capital" ? "REGION" : "VALUE")
-  );
-}
 
 export function countEffectiveHouses(
   houses: HouseInfo[],
   transferDate: Date,
   presaleRights: PresaleRight[],
   rules: HouseCountExclusionRules,
+  /** SR1225-44 (A3-V8) — 세컨드홈 경고에서 양도 주택을 「양도 주택」으로 적는다. 판정에는 쓰지 않는다. */
+  sellingHouseId?: string,
 ): { count: number; excluded: ExcludedHouse[]; warnings: string[] } {
   const excluded: ExcludedHouse[] = [];
   const warnings: string[] = [];
@@ -652,11 +652,12 @@ export function countEffectiveHouses(
         reason: "small_new_house",
         detail: formatSmallNewHouseDetail(house), // MHS2612-MS-53
       });
+      if (!warnings.includes(SMALL_NEW_HOUSE_RULE_NOTICE)) warnings.push(SMALL_NEW_HOUSE_RULE_NOTICE); // SR1225-41
       continue;
     }
 
     // 배제 7: ⑭ 인구감소지역/관심지역 세컨드홈 특례 (소령 §167의3①12 다·라목)
-    const secondHome = resolvePopulationDeclineSecondHome(house, houses, presaleRights, transferDate);
+    const secondHome = resolvePopulationDeclineSecondHome(house, houses, presaleRights, transferDate, sellingHouseId);
     if (secondHome) {
       warnings.push(...secondHome.warnings);
       if (secondHome.qualifies) {

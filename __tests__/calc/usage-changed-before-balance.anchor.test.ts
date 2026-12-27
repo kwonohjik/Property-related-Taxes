@@ -185,9 +185,10 @@ describe("C8 다주택 중과 판정 메뉴", () => {
     expect(surchargeSimulationUnsupportedReason(f)).toContain("용도변경");
   }, 60_000);
 
-  it("[UC-14] 대조 — 2025-02-28 이후 계약은 매매계약일 현재 주택이라 2주택 중과 판정 그대로", async () => {
+  // SR1225-08 (결정 Q-6) — 뒤집음: 매매계약일 기준(§154① · §159의4)은 다주택 중과(§104⑦)의 규정이 아니다 — 2025-02-28 이후 계약도 양도일 현황 + 확인 필요
+  it("[UC-14] 2025-02-28 이후 계약도 다주택 중과는 양도일 현황 — 범위 밖 + 정면 해석례 없음 확인 필요", async () => {
     const d = await post(s0(uc("2026-06-01")));
-    expect(d.scope.supported).toBe(true);
-    expect(d.headline.result.surchargeType).toBe("multi_house_2");
+    expect(d.scope).toEqual({ supported: false, reason: "usage_changed_before_balance" });
+    expect(d.notices.join(" ")).toContain("정면으로 정한 해석례를 찾지 못했습니다");
   }, 60_000);
 });

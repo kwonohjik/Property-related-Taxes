@@ -72,17 +72,17 @@ export function GiftRowTaxBaseBlock({
         }}
         hint="위 과세표준에 대한 산출세액입니다(세대생략 할증·세액공제 반영 전). 납부한 세액이 아닙니다."
       />
-      {/* 겹쳐 쌓이지 않는 합산 회차에서만 — 엔진 Σ(⑦ − 이 값)(재산세과-602). 그 밖에는 엔진이 읽지 않는다(이력 행은 값만 실려 있음) */}
+      {/* 겹쳐 쌓이지 않는 합산 회차·뒤 회차가 합산하지 않은 앞 회차에서만 — 엔진 Σ(⑦ − 이 값)(재산세과-602). 그 밖에는 엔진이 읽지 않는다(이력 행은 값만 실려 있음) */}
       {needsRoundPriorTaxCredit && (
         <CurrencyInput
           label="그 회차 납부세액공제"
           data-testid="gift-prior-round-tax-credit"
           value={gift.roundPriorTaxCredit != null ? String(gift.roundPriorTaxCredit) : ""}
           onChange={(v) => set({ roundPriorTaxCredit: amountOrUndefined(v) })}
-          hint="그 회차 신고서·결정 내역에서 앞 회차 증여세로 공제받은 납부세액공제액입니다. 앞 회차를 합산하지 않은 회차는 0을 입력하세요. 이번 합산기간이 지난 앞 회차가 더 이른 증여까지 합산한 경우에만 씁니다."
+          hint="그 회차 신고서·결정 내역에서 앞 회차 증여세로 공제받은 납부세액공제액입니다. 앞 회차를 합산하지 않은 회차는 0을 입력하세요."
         />
       )}
-      {/* 탈락 회차 역산 공제가 그 회차 한도보다 작을 때만 — 빠진 더 이른 증여 확인용(⑧·⑫). 엔진 세액은 읽지 않는다 */}
+      {/* 그 회차가 앞선 증여를 합산했는지(§47② 1천만원) 입력 행만으로 못 정할 때 · 탈락 회차 역산 공제가 그 회차 한도보다 작을 때 */}
       {needsRoundGiftTaxableValue && (
         <CurrencyInput
           label="그 회차 증여세 과세가액"
