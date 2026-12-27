@@ -47,6 +47,7 @@ import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs
 import { presumedNonHeirAllocationIssues } from "@/lib/calc/inheritance-validate-items";
 import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptionOverEstateIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { exemptRecipientUnassignedIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { reportedTaxBaseIssue } from "@/lib/calc/inheritance-reported-filing";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
 import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
@@ -317,6 +318,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 비과세·불산입 인정액 합 > 상속재산가액 — ⑧·단계 진행과 같은 헬퍼 (부표 1 Q4)
   const over = exemptionOverEstateIssue({ ...opened, estateItems: d.estateItems as EstateItem[] });
   if (over) add(ctx, ["exemptions"], over);
+  // 상속인이 아닌 곳이 받은 사건의 비과세·불산입 받은 사람 — ⑧·단계 진행과 같은 술어 (N-07)
+  const recipient = exemptRecipientUnassignedIssue(opened.exemptions, d.estateItems as EstateItem[], d.heirs as Heir[]);
+  if (recipient) add(ctx, ["exemptions"], recipient);
   // #10 §30 단기재상속 — 분모·전의 산출세액
   const st = shortTermReinheritIssue(d.creditInput, d.deathDate);
   if (st) add(ctx, ["creditInput", ...st.path], st.message);

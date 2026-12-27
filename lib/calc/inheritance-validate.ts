@@ -70,6 +70,7 @@ import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs"
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
 import { exemptionOverEstateIssue } from "./inheritance-validate-exemption";
+import { exemptRecipientUnassignedIssue } from "./inheritance-validate-exemption";
 import { inheritanceSplitPaymentResult } from "./inheritance-split-payment";
 import { inheritancePayableBaseTax } from "./inheritance-split-payment";
 import { inheritancePayableBaseLabel } from "./inheritance-split-payment";
@@ -378,6 +379,9 @@ export function validateInheritanceTaxInput(
   // 비과세·불산입 인정액 합 > 상속재산가액 — 재산 입력 검증을 지난 뒤에 평가한다. ⑫·단계 진행과 같은 헬퍼
   const overEstateErr = exemptionOverEstateIssue(input);
   if (overEstateErr) return overEstateErr;
+  // 상속인이 아닌 곳이 받은 사건의 비과세·불산입 받은 사람 — ⑫·단계 진행과 같은 술어 (N-07)
+  const recipientErr = exemptRecipientUnassignedIssue(input.exemptions, input.estateItems, input.heirs);
+  if (recipientErr) return recipientErr;
   const refErrs = validateHeirReferences(
     input.heirs,
     input.preGiftsWithin10Years,

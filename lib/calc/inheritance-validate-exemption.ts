@@ -3,13 +3,18 @@
  *  - validateExemptionAreaInput: 금양임야·묘토 면적 입력 (상증령 §8③)
  *  - validateExemptionItemAllocations: 협의분할 합계 (작업4)
  *  - exemptionOverEstateIssue: 비과세·불산입 인정액 합 > 상속재산가액 (부표 1 Q4)
+ *  - exemptRecipientUnassignedIssue: 상속인이 아닌 곳이 재산을 받았는데 비과세·불산입 항목의 받은 사람 미선택 (N-07)
  */
 
 import type { ExemptionCheckedItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { runEstateValuationSteps } from "@/lib/tax-engine/inheritance-tax-estate-steps";
 import { injectSavingsAccrualForItems } from "@/lib/api/savings-accrual-route-inject";
 import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
+import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { relatedStockEra } from "@/lib/tax-engine/public-interest-stock-limit";
 import { relatedStockTypeOptions } from "@/lib/tax-engine/public-interest-stock-limit";
 import type { RelatedStockOpening } from "@/lib/tax-engine/public-interest-stock-limit";
@@ -133,6 +138,56 @@ export function exemptionOverEstateIssue(
     (legacy > 0 ? `합계에는 2022.12.31. 이전 개시분의 국가·시도지정문화재 비과세 ${won(legacy)}이 들어 있습니다. ` : "") +
     "비과세·불산입으로 넣은 재산이 상속재산에도 입력됐는지와 금액을 확인하세요."
   );
+}
+
+/** 받는 곳이 법률상 단체·기금인 항목 (§12 1·4·5호 · §16 · §17) — 화면에서 단체는 「법인」 카드다 */
+const ORGANIZATION_RECIPIENT_RULE_IDS: ReadonlySet<string> = new Set([
+  "inh_state_bequest",
+  "inh_political_party",
+  "inh_welfare_fund_bequest",
+  "inh_public_interest",
+  "inh_public_trust",
+]);
+
+/** §12 6호 — 「불우한 자를 돕기 위하여 유증한 재산」(상증령 §8⑤)은 받는 사람이 개인(수유자)일 수 있다 */
+const DISASTER_RELIEF_RULE_ID = "inh_disaster_relief";
+
+/**
+ * 상속인이 아닌 곳이 재산을 받았는데 위 항목의 「협의분할」에서 받은 사람을 고르지 않은 입력 (N-07).
+ * 그대로 계산하면 그 금액을 법정상속분으로 상속인에게 나눠, 받은 재산이 §24 1호에서 다시 빠진다
+ * (제도46014-10995 「불산입하는 출연재산가액은 차감하지 아니하는 것」). 누가 받았는지는 추정하지 않고 고르게 한다.
+ * 「영리법인 여부」는 기본이 켜짐이라 끄지 않은 공익재단도 걸리도록 영리법인 카드도 본다.
+ * ⑧·⑫·단계 진행이 같은 술어를 쓴다.
+ */
+export function exemptRecipientUnassignedIssue(
+  exemptions: readonly ExemptionCheckedItem[] | undefined,
+  estateItems: readonly EstateItem[],
+  heirs: readonly Heir[],
+): string | null {
+  const received = new Set(
+    estateItems.flatMap((it) => (it.heirAllocations ?? []).filter((a) => a.amount > 0).map((a) => a.heirId)),
+  );
+  const statutory = statutoryHeirIds([...heirs]);
+  for (const item of exemptions ?? []) {
+    if (item.claimedAmount <= 0 || item.heirAllocations?.some((a) => a.amount > 0)) continue;
+    const isRecipient = ORGANIZATION_RECIPIENT_RULE_IDS.has(item.ruleId)
+      ? (h: Heir) => h.relation === "corporate"
+      : item.ruleId === DISASTER_RELIEF_RULE_ID
+        ? (h: Heir) => !statutory.has(h.id)
+        : null;
+    const recipient = isRecipient && heirs.find((h) => received.has(h.id) && isRecipient(h));
+    if (!recipient) continue;
+    const who = `「${recipient.name?.trim() || (recipient.relation === "corporate" ? "법인" : "수유자")}」`;
+    const name = findExemptionRuleById(item.ruleId)?.name ?? "비과세 항목";
+    return (
+      `"${name}" 항목의 「협의분할」을 켜고 받은 사람을 고르세요. ${who}에 배분한 재산이 이 항목의 재산이면 받은 사람은 ${who}, ` +
+      "아니면 그 재산을 받은 상속인입니다. 고르지 않으면 법정상속분으로 나눠, 이 항목의 재산이 상속공제 종합한도(§24 1호)에서 다시 빠질 수 있습니다." +
+      (isForProfitCorporate(recipient)
+        ? ` 공익법인 등 비영리법인인데 고를 수 없으면 1단계 ${who} 카드의 「영리법인 여부」를 끄세요.`
+        : "")
+    );
+  }
+  return null;
 }
 
 /**
