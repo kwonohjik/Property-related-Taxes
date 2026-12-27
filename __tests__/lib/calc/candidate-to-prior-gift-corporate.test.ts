@@ -65,7 +65,7 @@ describe("candidateToPriorGift — 영리법인 옵션 (Phase 2)", () => {
     const result = candidateToPriorGift(baseCandidate, { asCorporate: true });
     const err = validatePriorGift(result);
     // doneeId 필수 — 모달 import 후 사용자가 Heir 매핑 필요 (Phase 2 후속 UI 분리)
-    expect(err).toContain("doneeId");
+    expect(err).toContain("수증자를 선택하세요");
   });
 
   it("ANCHOR-H2-4 (별건 R): asCorporate — 이력 산출세액 0이어도 ⑩a는 가액 기준 자동값이라 validate 통과(이력 ⑦을 쓰지 않는다)", () => {
@@ -89,7 +89,7 @@ describe("candidateToPriorGift — 영리법인 옵션 (Phase 2)", () => {
   it("ANCHOR-H2-6 (별건 R): 총액(grossGiftValue)이 0이면 ⑩a도 0 — validate가 ⑩a 필수로 막는다", () => {
     const result = candidateToPriorGift({ ...baseCandidate, grossGiftValue: 0, aggregationValue: 0 }, { asCorporate: true });
     expect(result.corporateGiftComputedTax).toBe(0);
-    expect(validatePriorGift({ ...result, doneeId: "donee1" })).toContain("corporateGiftComputedTax");
+    expect(validatePriorGift({ ...result, doneeId: "donee1" })).toContain("「⑩a 상속인외 증여세 산출세액」을 입력하세요");
   });
 
   it("ANCHOR-H2-7 (별건 S, 사용자 결정 S-1): 인수채무가 있는 이력 — 가액은 순액(총액 10억 − 채무 4억 = 6억)이고 ⑩a도 순액 기준 120,000,000", () => {
@@ -108,6 +108,6 @@ describe("candidateToPriorGift — 영리법인 옵션 (Phase 2)", () => {
     const result = candidateToPriorGift({ ...baseCandidate, grossGiftValue: 400_000_000, aggregationValue: 0 }, { asCorporate: true });
     expect(result.giftAmount).toBe(0);
     expect(result.corporateGiftComputedTax).toBe(0);
-    expect(validatePriorGift({ ...result, doneeId: "donee1" })).toContain("corporateGiftComputedTax");
+    expect(validatePriorGift({ ...result, doneeId: "donee1" })).toContain("「⑩a 상속인외 증여세 산출세액」을 입력하세요");
   });
 });

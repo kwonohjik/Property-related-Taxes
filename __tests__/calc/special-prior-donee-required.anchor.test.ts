@@ -161,11 +161,11 @@ describe("막지 않는 짝", () => {
     expect(doneePaths(input(off))).toEqual([]);
   });
 
-  it("영리법인 특례 행은 기존 규칙(doneeId 필수 — prior-gift-corporate-rule.ts) 그대로, 수증자 문구 없음", () => {
+  it("영리법인 특례 행은 기존 규칙(수증자 필수 — prior-gift-corporate-rule.ts) 그대로, 수증자 문구 없음", () => {
     const gifts = [
       sp("2016-06-01", 20 * EOK, 0, { isHeir: false, beneficiaryType: "corporate", corporateGiftComputedTax: 150_000_000 }),
     ];
-    expect(validateInheritanceTaxInput(input(gifts))).toBe("영리법인 사전증여 2016-06-01 — doneeId(수증자 Heir.id) 필수.");
+    expect(validateInheritanceTaxInput(input(gifts))).toBe("영리법인 사전증여 2016-06-01 — 수증자를 선택하세요. 고를 영리법인이 없으면 1단계에서 먼저 추가하세요.");
     const msgs = zodIssues(input(gifts)).map((x) => x.message);
     expect(msgs).not.toContain(STARTUP_DONEE);
   });

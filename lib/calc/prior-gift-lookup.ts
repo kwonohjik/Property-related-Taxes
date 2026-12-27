@@ -47,6 +47,7 @@ import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
 import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
 import { resultBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
+import { readHistoryProperty } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
 import { readDonorPaidTax } from "@/lib/calc/prior-gift-lookup-record";
@@ -160,6 +161,8 @@ export interface PriorGiftCandidate {
   propertyCategory?: GiftPriorPropertyCategory;
   /** 출처 EstateItem.name → PriorGift.propertyName 자동 prefill */
   propertyName?: string;
+  /** 상속 모드 — 재산 종류가 둘 이상인데 자산 종류는 첫 재산의 것으로 채운다(카드 안내 — 물납 요건·한도가 자산 종류를 읽는다) */
+  mixedPropertyTypes?: boolean;
   /** 조특법 특례 이력(적격·새 형식)만 — 특례 행·일반 행 분리 정보. 없으면 종전 일반 행 1개 */
   special?: PriorGiftCandidateSpecial;
   /** inputData.simultaneousGiftForms가 있다 — 주 건 결과만 옮기고 추가 건(`resultData.simultaneousResults`)은 옮기지 않는다(UI 안내용) */
@@ -414,26 +417,6 @@ export function filterPriorGiftCandidates(
           )
         : [];
 
-    // 부표 1 표시 메타 prefill — 출처 EstateItem 첫 항목 활용
-    // input.giftItems가 GiftTaxForm FormState 구조이면 직접, 그 외 fallback
-    const giftItems = Array.isArray(input.giftItems) ? input.giftItems : [];
-    const stockItems = Array.isArray(input.stockItems) ? input.stockItems : [];
-    const firstItem =
-      (giftItems[0] as { category?: string; name?: string } | undefined) ??
-      (stockItems[0] as { category?: string; name?: string } | undefined);
-    const VALID_CATEGORIES: GiftPriorPropertyCategory[] = [
-      "cash", "real_estate_land", "real_estate_apartment", "real_estate_building",
-      "listed_stock", "unlisted_stock", "financial", "deposit", "other",
-    ];
-    const prefilledCategory =
-      firstItem?.category && VALID_CATEGORIES.includes(firstItem.category as GiftPriorPropertyCategory)
-        ? (firstItem.category as GiftPriorPropertyCategory)
-        : undefined;
-    const prefilledName =
-      typeof firstItem?.name === "string" && firstItem.name.trim()
-        ? firstItem.name.trim()
-        : undefined;
-
     candidates.push({
       calculationId: record.id,
       giftDate: inputGiftDate,
@@ -468,8 +451,7 @@ export function filterPriorGiftCandidates(
         : {}),
       createdAt: record.createdAt,
       title: record.title,
-      propertyCategory: prefilledCategory,
-      propertyName: prefilledName,
+      ...readHistoryProperty(input),
       ...(specialHistory.kind === "special"
         ? { special: { ...specialHistory.special, ordinaryOutsideWindow } }
         : {}),

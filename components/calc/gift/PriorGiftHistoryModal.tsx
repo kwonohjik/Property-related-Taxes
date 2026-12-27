@@ -275,6 +275,13 @@ function CandidateCard({
         </p>
       )}
 
+      {/* 재산 종류가 섞인 이력 — 자산 종류는 첫 재산 것 하나만 옮긴다. 물납 요건·한도가 이 값으로 증여재산가액 전부를 나눈다 */}
+      {candidate.mixedPropertyTypes && (
+        <p data-testid="prior-gift-candidate-mixed-property" className="text-caption text-amber-700 dark:text-amber-300">
+          • 재산 종류가 여럿인 이력입니다 — 「자산 종류」·「자산 명칭」은 첫 재산의 것으로 채웁니다. 물납 요건·한도 계산에도 쓰이니 불러온 뒤 확인하세요
+        </p>
+      )}
+
       {/* 금액 그리드 — 금액 칸은 고정폭·우측정렬(amount-column-align) */}
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
         {/* 첫 줄 = 일반 행 증여재산가액으로 옮기는 값(순액 = 그 회차 과세가액 중 이번 회차분, RO2612 남은 별건 2 — 사용자 결정 K2-1).

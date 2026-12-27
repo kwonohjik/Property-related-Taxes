@@ -81,14 +81,11 @@ export function GiftTaxBaseModeBlock({
       {mode === "manual" && (
         <CurrencyInput
           label="증여 과세표준"
-          value={
-            gift.giftTaxBase != null && gift.giftTaxBase > 0
-              ? String(gift.giftTaxBase)
-              : ""
-          }
+          // 빈칸만 미입력(undefined) — 「0」은 0으로 보존한다(재해손실공제 등으로 과세표준이 0원인 회차, 세액공제 리뷰 N-56)
+          value={gift.giftTaxBase != null ? String(gift.giftTaxBase) : ""}
           // 모드를 함께 확정한다 — 표시 fallback(위)만으로 「직접 입력」인 행에서 칸을 비우면 칸이 사라지지 않게(사용자 입력 이벤트에서 쓰기)
           onChange={(v) =>
-            set({ priorGiftTaxBaseInputMode: "manual", giftTaxBase: parseAmount(v) || undefined })
+            set({ priorGiftTaxBaseInputMode: "manual", giftTaxBase: v.trim() === "" ? undefined : parseAmount(v) })
           }
           hint={
             isBeforeMarriageBirthEra(gift.giftDate)

@@ -19,6 +19,8 @@ import { readSpecialHistory } from "@/lib/calc/prior-gift-lookup-record";
 import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
 import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
+import { readHistoryProperty } from "@/lib/calc/prior-gift-lookup-record";
+import { hasMixedPropertyTypes } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSpecificCorpDeemedGift } from "@/lib/calc/prior-gift-lookup-record";
 import { resultBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
@@ -221,7 +223,11 @@ export function filterInheritancePriorGiftCandidates(
       warnings.push({
         calculationId: record.id,
         reason: "future_date",
-        message: `${record.title}: 증여일이 상속개시일 이후 (${inputGiftDate})`,
+        // 같은 날 증여는 직접 입력으로 받는다(`inheritancePriorGiftSameDayNotice`) — 가산 여부는 그 안내와 같이 확인 필요
+        message:
+          inputGiftDate === deathDate.slice(0, 10)
+            ? `${record.title}: 상속개시일과 같은 날 증여 (${inputGiftDate}) — 사망 전에 한 증여이면 「직접 입력하기」로 넣으세요. 같은 날 증여의 상속세 과세가액 가산 여부는 확인 필요`
+            : `${record.title}: 증여일이 상속개시일 이후 (${inputGiftDate})`,
       });
       continue;
     }
@@ -313,6 +319,7 @@ export function filterInheritancePriorGiftCandidates(
 
     const priorGifts = input.priorGifts;
     const hasInnerPriorGifts = Array.isArray(priorGifts) && priorGifts.length > 0;
+    const property = readHistoryProperty(input);
 
     candidates.push({
       calculationId: record.id,
@@ -346,6 +353,8 @@ export function filterInheritancePriorGiftCandidates(
       hasInnerPriorGifts,
       createdAt: record.createdAt,
       title: record.title,
+      ...property,
+      ...(property.propertyCategory && hasMixedPropertyTypes(input) ? { mixedPropertyTypes: true } : {}),
       ...(specialHistory.kind === "special"
         ? { special: { ...specialHistory.special, ordinaryOutsideWindow } }
         : {}),
