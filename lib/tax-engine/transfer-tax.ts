@@ -239,7 +239,7 @@ function calculateTransferTaxCore(
   const special15HoNotice = special15HoPendingNotice(specialHouseExclusionDetail);
   if (special15HoNotice) warnings.push(special15HoNotice);
   // STEP 0.96 + STEP 1: 임대 전제 되돌림 → 공유 판정 엔진 → 임대·토지 세대 고지 — transfer-tax-one-house-judgment-step.ts (800줄 정책 분리).
-  const { exemptionJudgeInput, exemptionResult, prhpUnmet } = runOneHouseJudgmentStep({
+  const { exemptionJudgeInput, exemptionResult, prhpUnmet, rentalOverlapNotice } = runOneHouseJudgmentStep({
     judgeInputBeforeRental,
     effectiveInput,
     parsedRates,
@@ -269,7 +269,7 @@ function calculateTransferTaxCore(
       legalBasis: TRANSFER.ONE_HOUSE_EXEMPT,
     });
     warnings.push(
-      ...rentalNoticesForEarlyReturn(effectiveInput, prhpUnmet),
+      ...rentalNoticesForEarlyReturn(effectiveInput, prhpUnmet, rentalOverlapNotice),
       ...expropriationLaterLandNotices(effectiveInput),
       ...[housingExcessUnseparatedNotice(effectiveInput, undefined, true)].filter((n): n is string => !!n),
     ); // §155㉑·㉒ + OH-40 판정 보류 · 5A 고지 · #17 초과분 미분리 고지

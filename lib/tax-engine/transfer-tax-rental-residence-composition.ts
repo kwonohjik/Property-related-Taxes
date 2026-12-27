@@ -27,6 +27,8 @@
  * | §155⑳ + §155⑦1호 상속 농어촌주택·2호 이농주택 (2중첩) | 적용(같은 ⑦ 본문) | 사용자 결정 Q-4 (c) 2026-10-24 — 직접 해석 없음. 3호(0193)와 한 본문(「…각각 1개씩 소유…」)을 쓴다 · 3중첩(+§155①)은 불가(부동산납세과-870) |
  * | §155⑳ + 조특법 §98 미분양주택 | 적용(효과 같음) | 사용자 결정 Q-4 (c) 2026-10-24 — 직접 해석 없음. 조특령 §98② 「…해당 미분양주택 외의 다른 주택만을 기준으로 하여 「소득세법」제89조제1항제3호를 적용한다」가 §99의2·§99의4와 같은 효과 |
  *
+ * | §155⑳ + §155⑥1호 국가유산주택·⑧ 수도권 밖 부득이 주택 (2중첩) | 적용 + 확인 필요 | 결정 Q-1(2026-12-26) — 직접 해석 없음. ⑦과 같은 문형 |
+ *
  * ## 해석 미확보 — 「모름」은 불리하게 (사용자 결정 2026-10-04 · taxlaw.nts 재검색 2026-10-04)
  *
  * 확인 목록(`RENTAL_RESIDENCE_VERIFIED_SPECIAL_ACT`) **밖** 조특법 제외는 특례 **불성립**(`exceeded` + `confirmNotice`)으로
@@ -65,6 +67,7 @@
 import { rosterRentalRows } from "./one-house/roster-rental-rows";
 import { TRANSFER, TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import { resolveDeemedOneHouseBy155, resolveMergeCompositionConfirmNotice } from "./transfer-tax-exemption-requirements";
+import { qualifiesCulturalHeritageHouse, qualifiesUnavoidableOutsideCapital } from "./transfer-tax-exemption-special-houses";
 import {
   resolveExemptionHouseCountExclusions,
   SPECIAL_ACT_15HO_VERIFIED_ARTICLES,
@@ -82,7 +85,11 @@ export type RentalResidenceComposition =
         | "co_inherited_house"
         | "parental_care_merge"
         | "marriage_merge"
-        | "rural_house";
+        | "rural_house"
+        | "cultural_heritage"
+        | "unavoidable_outside_capital";
+      /** 겹침을 인정했으나 정면 해석이 없는 때(§155⑥·⑧) — 「확인 필요」 고지 */
+      confirmNotice?: string;
     }
   | {
       status: "exceeded";
@@ -294,6 +301,15 @@ function judgeOtherHouse(
   }
   // §155⑦ 1호 상속·2호 이농·3호 귀농 — 3호는 회신(서면-2015-부동산-0193), 1·2호는 같은 ⑦ 본문이라 함께 연다(Q-4 (c)).
   if (deemed === "rural_house") return { status: "met", via: "rural_house" };
+  // §155⑥1호 국가유산주택·⑧ 수도권 밖 부득이 주택 — ⑦과 같은 문형(「각각 1개씩 … 국내에 1개의 주택을 소유하고 있는 것으로 보아」).
+  //   ⑳과의 겹침을 직접 다룬 해석은 없어 인정하되 확인 필요를 고지한다(1주택 리뷰 N-09 · 결정 Q-1). 선언한 행이 남은 한 채일 때만이다.
+  const declaredHere = (houseId: string | undefined) => houseId === undefined || houseId === other.id;
+  if (qualifiesCulturalHeritageHouse(mergeDeemingInput) && declaredHere(input.culturalHeritageHouseId)) {
+    return { status: "met", via: "cultural_heritage", confirmNotice: overlapConfirmNotice(TRANSFER.CULTURAL_HERITAGE_HOUSE) };
+  }
+  if (qualifiesUnavoidableOutsideCapital(mergeDeemingInput) && declaredHere(input.unavoidableOutsideCapitalHouse?.houseId)) {
+    return { status: "met", via: "unavoidable_outside_capital", confirmNotice: overlapConfirmNotice(TRANSFER.UNAVOIDABLE_OUTSIDE_CAPITAL) };
+  }
   return {
     status: "exceeded",
     otherHouseCount: 1,
@@ -302,6 +318,13 @@ function judgeOtherHouse(
       `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20}은 「장기임대주택과 그 밖의 1주택」을 소유한 1세대에 적용됩니다` +
       ` (명부에서 장기임대주택 행은 「장기임대」로 표시해야 합니다)`,
   };
+}
+
+function overlapConfirmNotice(basis: string): string {
+  return (
+    `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20}과 ${basis}의 특례를 겹쳐 적용해 계산했습니다 — ` +
+    `이 겹침을 직접 다룬 해석이 확인되지 않았습니다(확인 필요)`
+  );
 }
 
 /**

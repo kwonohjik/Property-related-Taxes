@@ -49,6 +49,7 @@ import { judgmentContestedNewHouseRowIds } from "./one-house-judgment-new-house"
 import { judgmentEraFactsNewHouse } from "./one-house-judgment-new-house";
 import { sellingHouseOriginIssue } from "./selling-house-origin-scope";
 import { sellingOriginHouseRows } from "./card-rental-house-count";
+import { rentalRosterCountIssue } from "./rental-roster-count-issue";
 import { effectiveProvisoReason } from "./transfer-tax-api-helpers";
 import { collectExemptionProvisoErrors } from "./exemption-proviso-validate";
 import { collectFinalHouseRestartErrors, judgmentFinalHouseRestartInScope } from "./final-house-restart";
@@ -407,6 +408,9 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
    * 뒤집힌다. 차단하지는 않는다 — 둘이 정말 다른 주택일 수 있다.
    */
   const primary = form.assets[0];
+  // 카드 호 수를 넘는 「장기임대」 행은 막는다(N-07 · 계산기 ⑧과 같은 leaf).
+  const rentalCount = judgmentSaleIsHousing(form) ? rentalRosterCountIssue(form, primary) : null;
+  if (rentalCount) errors.push(err(`houses.${rentalCount.rowIndex}`, rentalCount.message));
   if (
     judgmentSaleIsHousing(form) &&
     primary?.rentalHousingException?.applyException &&

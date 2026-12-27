@@ -101,10 +101,11 @@ export function runOneHouseJudgmentStep(args: {
     mortgageCardLandHeldTooShort(args.effectiveInput) ? { ...effectiveInput, unitLandExemptExcluded: true } : effectiveInput,
   );
   // §155⑳ 불성립 원인(호별·거주 · 세대 구성) — 조기 반환·㉒ 안내·불성립 고지가 한 판정을 본다(composition-revoke D-2).
-  const prhpUnmet =
+  const composition =
     effectiveInput.rentalHousingException?.applyException === true
-      ? resolvePrhpUnmet(effectiveInput, resolveRentalResidenceComposition(effectiveInput, parsedRates, hceGeneralHouseAcquisitionDate))
+      ? resolveRentalResidenceComposition(effectiveInput, parsedRates, hceGeneralHouseAcquisitionDate)
       : undefined;
+  const prhpUnmet = composition && resolvePrhpUnmet(effectiveInput, composition);
   // F-1 D-3 — STEP 0.96 고지는 판정 뒤에 확정한다: 임대주택을 센 판정이 다른 특례로 비과세를 내면 「…적용하지 않습니다」 대신 불성립 고지.
   const rentalUnmetOther = prhpUnmetOtherExemptionNotice(effectiveInput, exemptionResult, prhpUnmet);
   if (rentalUnmetOther) warnings.push(rentalUnmetOther);
@@ -116,5 +117,6 @@ export function runOneHouseJudgmentStep(args: {
     exemptionJudgeInput: { ...exemptionJudgeInput, acquisitionDate: args.effectiveInput.acquisitionDate },
     exemptionResult,
     prhpUnmet,
+    rentalOverlapNotice: composition?.status === "met" ? composition.confirmNotice : undefined,
   };
 }
