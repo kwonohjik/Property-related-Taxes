@@ -62,6 +62,8 @@ import { duplicateOwnedUnavoidableOutsideCapitalRows } from "./house-row-require
 import { housesOwnedAtTransfer } from "./household-house-count";
 import { houseRowSurchargeAxisIssue } from "./transfer-tax-validate-surcharge-axis";
 import { collectSellingHouseSurchargeIssues } from "./transfer-tax-validate-surcharge-axis";
+import { legacyOutsideCapitalUndated } from "./legacy-outside-capital";
+import { LEGACY_OUTSIDE_CAPITAL_MESSAGE } from "./legacy-outside-capital";
 import { collectSellingCoInheritedIssues } from "./selling-co-inherited";
 import { collectGracePeriodIssues } from "./transfer-tax-validate-surcharge-axis";
 import { collectSellingSmallHouseFactsIssues } from "./selling-house-12ho-9ho";
@@ -202,6 +204,10 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
         `혼인한 날부터 양도일까지 새로 취득한 주택·분양권·입주권(이미 처분한 것 포함 — 목록에 적은 것은 빼고)이 있는지 고르세요 — 있으면 ${MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS}·${MULTI_HOUSE.MARRIAGE_SUBTRACT_RIGHT_BASIS} 단서에 따라 배우자 보유 주택 수를 빼지 않습니다(모르면 「모름」).`,
       ),
     });
+  }
+  // 옛 세대 단위 §155⑧ 값에 해소일이 없으면 ⑫가 400 — ④와 같은 자산·술어로 먼저 잡는다(판정 메뉴 ⑧과 같은 leaf).
+  if (legacyOutsideCapitalUndated(householdView, householdView.assets?.[0]?.assetKind)) {
+    issues.push({ step, message: fieldError("unavoidableOutsideCapitalSpecial", LEGACY_OUTSIDE_CAPITAL_MESSAGE) });
   }
   // §155⑧ 「각각 1개씩」 — 양도일 현재 보유 행 중 둘째 ⑧ 행부터 막는다(판정 메뉴 ⑧·⑫와 같은 leaf). 행의 「편집」으로 가서 끄면 풀린다.
   const uocDuplicateOf = new Map(

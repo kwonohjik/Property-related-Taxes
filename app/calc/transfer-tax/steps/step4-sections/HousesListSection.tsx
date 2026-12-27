@@ -68,7 +68,10 @@ import { rosterOriginQuestionOpen } from "@/lib/calc/roster-origin-question";
 import { secondHomeCompareQuestionOpen } from "@/lib/calc/second-home-compare-question";
 import { housesOwnedAtTransfer } from "@/lib/calc/household-house-count";
 import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
+import { legacyOutsideCapitalUndated } from "@/lib/calc/legacy-outside-capital";
+import { LEGACY_OUTSIDE_CAPITAL_MESSAGE } from "@/lib/calc/legacy-outside-capital";
 import type { TransferFormData, HouseEntry } from "@/lib/stores/calc-wizard-store";
+import { Button } from "@/components/ui/button";
 import { GracePeriodSection } from "./GracePeriodSection";
 import { HouseTableRow } from "./HouseTableRow";
 
@@ -434,6 +437,24 @@ export function HousesListSection({
               빠집니다(영 §167의3①6호) — 세대 단위 값만으로는 어느 주택인지 알 수 없어 중과
               판정에 쓸 수 없습니다.
             </p>
+          </ToneCard>
+        )}
+
+        {/* 옛 §155⑧ 선언에 해소일이 없으면 ⑧·⑫가 막는다 — 세대 단위 값은 고칠 칸이 없어 여기서 지운다(입주권 판정 본문은 싣지 않는다). */}
+        {legacyOutsideCapitalUndated(form, householdKind) && !(judgmentMenu && householdKind === "right_to_move_in") && (
+          <ToneCard tone="amber" bodyClassName="" className="px-3 py-2">
+            <div className="space-y-1.5" data-field="unavoidableOutsideCapitalSpecial">
+              <p className="text-xs leading-relaxed">{LEGACY_OUTSIDE_CAPITAL_MESSAGE}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="legacy-outside-capital-remove"
+                onClick={() => onChange({ unavoidableOutsideCapitalSpecial: false, unavoidableOutsideCapitalResolvedDate: "" })}
+              >
+                이 선언 삭제
+              </Button>
+            </div>
           </ToneCard>
         )}
 

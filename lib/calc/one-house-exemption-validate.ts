@@ -48,6 +48,8 @@ import { judgmentDerivedNewHouse, judgmentTempTwoHouseVerdict } from "./one-hous
 import { judgmentContestedNewHouseRowIds } from "./one-house-judgment-new-house";
 import { judgmentEraFactsNewHouse } from "./one-house-judgment-new-house";
 import { sellingHouseOriginIssue } from "./selling-house-origin-scope";
+import { legacyOutsideCapitalUndated } from "./legacy-outside-capital";
+import { LEGACY_OUTSIDE_CAPITAL_MESSAGE } from "./legacy-outside-capital";
 import { sellingOriginHouseRows } from "./card-rental-house-count";
 import { effectiveProvisoReason } from "./transfer-tax-api-helpers";
 import { collectExemptionProvisoErrors } from "./exemption-proviso-validate";
@@ -251,6 +253,10 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
   const sellingOrigin = sellingHouseOriginIssue(form.assets?.[0], originRows);
   if (sellingOrigin) errors.push(err(sellingOrigin.field, sellingOrigin.message));
   const saleIsHousing = judgmentSaleIsHousing(form);
+  // 옛 세대 단위 §155⑧ 값에 해소일이 없으면 ⑫가 400(계산기 ⑧과 같은 leaf) — 입주권 양도 본문은 이 값을 싣지 않는다(D-66).
+  if (saleIsHousing && legacyOutsideCapitalUndated(form, form.assets?.[0]?.assetKind)) {
+    errors.push(err("unavoidableOutsideCapitalSpecial", LEGACY_OUTSIDE_CAPITAL_MESSAGE));
+  }
   form.houses?.forEach((h, i) => {
     if (!h.acquisitionDate) {
       errors.push(err(`houses.${i}.acquisitionDate`, `보유 주택 ${i + 1}: 취득일을 입력하세요.`));
