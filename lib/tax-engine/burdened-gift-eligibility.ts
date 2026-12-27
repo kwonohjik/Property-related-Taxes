@@ -135,6 +135,13 @@ export function assertBurdenedGiftEligible(args: {
 }
 
 /**
+ * SR1225-93(결정 Q-41) — 한시 유예 나 · 다목(허가 신청 · 매매계약 경과조치)이 부담부증여의 채무액 부분에 적용되는지 정한 해석이 없다.
+ * 칸과 세액은 그대로 두고 이 문장을 단다(입력 카드 `GracePeriodSection` · 결과 고지 공용).
+ */
+export const BURDENED_GIFT_GRACE_PERIOD_UNVERIFIED_NOTICE =
+  "부담부증여의 채무액 부분에 나목 · 다목이 적용되는지 정한 해석을 찾지 못했습니다 — 확인이 필요합니다.";
+
+/**
  * 부담부증여 × 다주택 중과 **한시 배제 적용** 고지 (1h-G1-11).
  *
  * 종전(F-2)에는 「Phase 2 비스코프 — 결과는 한시 유예 기준으로 산정」이라 고지했으나 날짜 게이트가 없어, 유예 밖 양도일
@@ -143,7 +150,7 @@ export function assertBurdenedGiftEligible(args: {
  *
  * 근거 호는 세대의 주택 · 권리 수로 고른다(`surchargeTransitionClause` — 「소득세법 시행령」 §167의10①12의2 · §167의3①12의2 · §167의11①12호 · §167의4③6의2).
  * 가목은 보유기간 2년 이상인 주택으로서 「2026년 5월 9일까지 양도하는 주택」(MST 290841 원문 확인)이고, 목은 2026.2.27. 신설이라 그 전 양도에는 호만 적는다.
- * 나 · 다목(허가 신청 · 매매계약 경과조치)으로 유예된 결과에는 가목 문장을 쓰지 않는다(SR1225-91).
+ * 나 · 다목(허가 신청 · 매매계약 경과조치)으로 유예된 결과에는 가목 문장을 쓰지 않는다(SR1225-91). 그 결과에는 확인 필요 문장을 붙인다(SR1225-93).
  *
  * 호출부가 「주택(재개발 완공 APT 포함)이고, 중과 대상이며, 유예가 적용된 결과」인지 판정해 부른다.
  *
@@ -163,6 +170,7 @@ export function burdenedGiftSurchargeSuspendedNotice(
         : `${transitionItemCitation(clause, "가목", format(transferDate, "yyyy-MM-dd"))}에 따라 보유기간 2년 이상인 주택을 2026년 5월 9일까지 양도하는 경우 `;
   return (
     `다주택 중과 한시 배제를 적용했습니다 — ${ground}` +
-    "「소득세법」 제104조 제7항의 중과세율을 적용하지 않고 기본 세율로 산정했습니다."
+    "「소득세법」 제104조 제7항의 중과세율을 적용하지 않고 기본 세율로 산정했습니다." +
+    (basis === "na" || basis === "da" ? ` ${BURDENED_GIFT_GRACE_PERIOD_UNVERIFIED_NOTICE}` : "") // SR1225-93(Q-41)
   );
 }

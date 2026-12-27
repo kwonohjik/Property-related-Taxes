@@ -386,6 +386,8 @@ export const PRE_DESIGNATION_CONTRACT_EXCLUSION = {
   HOUSE_RIGHT_ONE_EACH_BASIS: "소득세법 시행령 §167의11①10호",
   /** 주택 + 조합원입주권·분양권 합 3 이상 — 영 §167의4③5호 */
   HOUSE_RIGHT_THREE_PLUS_BASIS: "소득세법 시행령 §167의4③5호",
+  /** SR1225-93 — 부담부증여의 채무액 부분은 이 호에 해당하지 않는다는 국세청 회신 */
+  BURDENED_GIFT_RULING: "서면-2021-법규재산-1989(2023.06.26.)",
 } as const;
 
 /**

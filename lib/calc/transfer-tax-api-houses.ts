@@ -339,6 +339,7 @@ export function buildHousesPayload(
     se.saleContractDate &&
     preDesignationContractInScope({
       assetKind: primary.assetKind,
+      transferType: primary.transferType,
       regionCode: primary.regionCode,
       regionInDesignatedDistrict: primary.regionInDesignatedDistrict,
       transferDate,

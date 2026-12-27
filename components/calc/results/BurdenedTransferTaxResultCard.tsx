@@ -19,6 +19,7 @@ import { useState } from "react";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
+import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
@@ -120,8 +121,9 @@ function SingleTransferResultCard({
     );
   }
 
-  // 세율 표시 — 누진세율은 %
-  const rateDisplay = `${(result.appliedRate * 100).toFixed(0)}%`;
+  // 세율 표시 — 누진세율은 %. 다주택 중과 가산이 있으면 밝힌다(SR1225-96).
+  const surchargeNote = result.surchargeRate ? ` (중과 ${Math.round(result.surchargeRate * 100)}%p 포함)` : "";
+  const rateDisplay = `${(result.appliedRate * 100).toFixed(0)}%${surchargeNote}`;
 
   return (
     <div className="border border-sky-200 dark:border-sky-700 rounded-xl overflow-hidden">
@@ -401,7 +403,9 @@ function SingleTransferResultCard({
             장기보유특별공제:{" "}
             {result.longTermHoldingDeduction > 0
               ? `과세 양도차익 × ${(result.longTermHoldingRate * 100).toFixed(0)}%`
-              : "해당 없음"}
+              : result.lthdExclusionReason
+                ? lthdExclusionLabel(result.lthdExclusionReason, transferDate) // SR1225-96 — 배제 사유(2028.1.1. 이후 양도는 §95④ 문구)
+                : "해당 없음"}
           </p>
           <p>
             산출세액: 과세표준 × {rateDisplay}

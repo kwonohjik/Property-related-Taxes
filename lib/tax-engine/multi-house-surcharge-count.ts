@@ -515,7 +515,7 @@ export function presaleRightRegionCriteria(right: Pick<PresaleRight, "regionCode
  *   일이 없었다. 게다가 `houseCountExclusionRules`는 **optional**이라 DB 키가 없으면
  *   `undefined`가 된다: 세액을 가르는 수치를 그런 경로에 두면 키 하나 빠질 때 조용히 무너진다.
  */
-const INHERITED_HOUSE_SURCHARGE_YEARS = 5;
+export const INHERITED_HOUSE_SURCHARGE_YEARS = 5;
 
 export function isSurchargeExemptRental(house: HouseInfo, transferDate: Date): boolean {
   return isLongTermRentalHousingExempt(house, transferDate);

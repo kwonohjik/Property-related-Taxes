@@ -83,6 +83,8 @@ const JUDGE_INPUT_KEYS = [
   "winWinRentalHouse",
   "houses",
   "presaleRights",
+  // SR1225-36 — 개수만 받은 권리(증여세 마법사 · §89② 예외 판정 불가)
+  "undatedRightCount",
   "sellingHouseId",
   "knownHouseExclusionCount",
   "inheritedHouseExclusionCount",
@@ -204,6 +206,7 @@ const MAXIMAL: Partial<TransferTaxInput> = {
   presaleRights: [
     { id: "rr", type: "redevelopment_right", memberOrigin: "successor" as const, acquisitionDate: D("2018-01-01"), region: "capital" },
   ],
+  undatedRightCount: 1, // SR1225-36
   sellingHouseId: "sell",
   knownHouseExclusionCount: 1,
   inheritedHouseExclusionCount: 1,

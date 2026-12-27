@@ -425,8 +425,8 @@ export function runSurchargeAndLandSteps(
     steps.push(buildSurchargeExclusionStep(withSurchargeExclusionRegime(
       surchargeExclusionByReduction,
       {
-        countedRightCount: noRosterCountedRightCount(workingInput.presaleRights),
-        effectiveHouseCount: workingInput.householdHousingCount + noRosterCountedRightCount(workingInput.presaleRights),
+        countedRightCount: noRosterCountedRightCount(workingInput.presaleRights, workingInput.undatedRightCount), // SR1225-36
+        effectiveHouseCount: workingInput.householdHousingCount + noRosterCountedRightCount(workingInput.presaleRights, workingInput.undatedRightCount),
       },
     )));
   }

@@ -89,6 +89,7 @@ export type OneHouseJudgeInput = Pick<
   // ── §89② · §156의2 · §156의3 ──
   | "houses"
   | "presaleRights"
+  | "undatedRightCount"
   | "sellingHouseId"
   | "knownHouseExclusionCount"
   | "inheritedHouseExclusionCount"
@@ -214,6 +215,8 @@ export type OneHouseFacts = {
   // ── §89② · §156의2 · §156의3 ──
   houses?: HouseInfo[];
   presaleRights?: PresaleRight[];
+  /** SR1225-36 — 개수만 받은 권리(§89② 예외 판정 불가 · 배제 + 확인 필요) */
+  undatedRightCount?: TransferTaxInput["undatedRightCount"];
   sellingHouseId?: string;
   /** 비과세 판정용 주택수에서 이미 알려진 제외 건수 — §155④⑤ 합가 전 구성 판정의 echo(§155④⑤ 합가 계획서). */
   knownHouseExclusionCount?: TransferTaxInput["knownHouseExclusionCount"];

@@ -77,7 +77,7 @@ export const maxAnnualBasicDeductionUsed = (transferYear: number): number =>
 type JudgeInput = Pick<
   TransferTaxInput,
   | "transferDate" | "propertyType" | "transferPrice" | "totalPropertyTransferPrice" | "isUnregistered" | "isOneHousehold" | "householdHousingCount"
-  | "houses" | "sellingHouseId" | "presaleRights" | "residencePeriodMonths" | "ownershipRatio" | "soleSplitAcquisition" | "transferType"
+  | "houses" | "sellingHouseId" | "presaleRights" | "undatedRightCount" | "residencePeriodMonths" | "ownershipRatio" | "soleSplitAcquisition" | "transferType"
   | "acquisitionCause" | "longResidenceFacts" | "longResidenceCard" | "transferorNonResidentAtTransfer"
   | "redevelopment" | "decedentSameHouseholdBeforeInheritance" | "decedentCohabitationResidenceMonths" | "giftHouseholdBasis"
   | "rentalHousingException" | "selfOwns" | "buildingOwnerSameHousehold"
@@ -97,7 +97,7 @@ export const isHouseCountedRight = (r: PresaleRight): boolean => presaleRightCou
 export type SoleHouseFacts = Pick<JudgeInput, "selfOwns" | "buildingOwnerSameHousehold"> & {
   rentalHousingException?: { applyException: boolean; rentalUnits?: readonly unknown[] };
 };
-export type ActualOneHouseFacts = Pick<JudgeInput, "isOneHousehold" | "householdHousingCount" | "houses" | "sellingHouseId" | "presaleRights"> & SoleHouseFacts;
+export type ActualOneHouseFacts = Pick<JudgeInput, "isOneHousehold" | "householdHousingCount" | "houses" | "sellingHouseId" | "presaleRights" | "undatedRightCount"> & SoleHouseFacts;
 
 /**
  * 주택 수가 1로 입력돼 있어도 이 세대의 1주택이 아닌가. 화면의 고지 · 질문 범위도 이 함수를 쓴다.
@@ -112,6 +112,7 @@ export const isActualOneHouse = (i: ActualOneHouseFacts): boolean =>
   i.isOneHousehold === true &&
   i.householdHousingCount === 1 &&
   !(i.presaleRights ?? []).some(isHouseCountedRight) &&
+  !((i.undatedRightCount ?? 0) > 0) && // SR1225-36 — 개수만 받은 권리도 주택 수에 들어간다
   (i.houses ?? []).filter((h) => h.id !== i.sellingHouseId).length === 0 &&
   !isNotSoleHouse(i);
 

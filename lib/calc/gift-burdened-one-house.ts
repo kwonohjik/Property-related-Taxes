@@ -154,17 +154,20 @@ export function giftBurdenedEffectiveIsRegulatedArea(
 }
 
 /**
- * 중과 가산율 완화 대상을 묻는 범위(§104⑧) — 양도시(증여일) 조정대상지역 · 세대 주택 2 이상 · 2026.5.10.~2028.12.31. 증여.
- * ⑤ 노출과 ④ 전송이 함께 쓴다. 이 화면에는 보유 주택 목록이 없어 엔진도 같은 사실(원시 플래그)로 중과를 정한다.
+ * 중과 가산율 완화 대상을 묻는 범위(§104⑧) — 양도시(증여일) 조정대상지역 · 세대 주택과 조합원입주권 · 분양권의 합 2 이상(법 §104⑦2호 ·
+ * SR1225-36) · 2026.5.10.~2028.12.31. 증여. ⑤ 노출과 ④ 전송이 함께 쓴다. 이 화면에는 보유 주택 목록이 없어 엔진도 같은 사실(원시 플래그)로 중과를 정한다.
  */
 export function giftBurdenedSurchargeReliefInScope(
-  bgt: Pick<BurdenedGiftTransferTaxInput, "isRegulatedArea" | "regionInDesignatedDistrict" | "householdHousingCount">,
+  bgt: Pick<BurdenedGiftTransferTaxInput, "isRegulatedArea" | "regionInDesignatedDistrict" | "householdHousingCount" | "householdRightCount">,
   regionCode: string | undefined,
   giftDate: string | undefined,
 ): boolean {
   const gift = toOptionalDate(giftDate);
   return (
-    !!gift && isSurchargeReliefPeriod(gift) && (bgt.householdHousingCount ?? 1) >= 2 && giftBurdenedEffectiveIsRegulatedArea(bgt, regionCode, giftDate)
+    !!gift &&
+    isSurchargeReliefPeriod(gift) &&
+    (bgt.householdHousingCount ?? 1) + (bgt.householdRightCount ?? 0) >= 2 &&
+    giftBurdenedEffectiveIsRegulatedArea(bgt, regionCode, giftDate)
   );
 }
 
