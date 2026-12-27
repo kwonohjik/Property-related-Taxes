@@ -17,7 +17,8 @@ import { usageChangedFieldIssues } from "@/lib/calc/one-house-usage-changed";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 
 const NO_RULING = "정면으로 정한 해석례를 찾지 못했습니다 — 확인이 필요합니다";
-const TWO_STANDARDS = "이 계산기 한 번으로는 두 기준을 함께 계산할 수 없습니다";
+// 브라우저 확인(F2) — 판정 메뉴 ② 화면 경고다: 메뉴는 1세대1주택을 판정하지 않으므로 「판정했습니다」가 아니라 「판정합니다」, 계산기는 「양도세 계산기」로 적는다
+const TWO_STANDARDS = "양도세 계산기 한 번으로는 두 기준을 함께 계산할 수 없습니다 — 1세대 1주택 비과세와 장기보유특별공제 표2는 매매계약일 현황으로, 다주택 중과는 양도일 현황으로 판정합니다.";
 const COMMERCIAL = "「상업용건물·오피스텔」로 입력";
 
 const s0 = (contract: string, extraHouses = 0) =>

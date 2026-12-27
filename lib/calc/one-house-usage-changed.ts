@@ -57,7 +57,7 @@ export const USAGE_CHANGED_SURCHARGE_NO_RULING_NOTICE =
   `다주택 중과(${MULTI_HOUSE.SURCHARGE_RATE})에는 그런 규정이 없어 양도일(잔금청산일) 현황으로 판정했습니다(기획재정부 재산세제과-1322). 정면으로 정한 해석례를 찾지 못했습니다 — 확인이 필요합니다.`;
 
 const CALCULATOR_TWO_STANDARDS_HINT =
-  "이 계산기 한 번으로는 두 기준을 함께 계산할 수 없습니다 — 1세대 1주택 비과세와 장기보유특별공제 표2는 매매계약일 현황으로, 다주택 중과는 양도일 현황으로 판정했습니다. 확인이 필요합니다";
+  "양도세 계산기 한 번으로는 두 기준을 함께 계산할 수 없습니다 — 1세대 1주택 비과세와 장기보유특별공제 표2는 매매계약일 현황으로, 다주택 중과는 양도일 현황으로 판정합니다. 확인이 필요합니다";
 
 type Issue = { field: string; message: string; severity: "error" | "warning" };
 
