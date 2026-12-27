@@ -194,6 +194,17 @@ describe("N-62 기한 후 신고 — 신고세액공제 0원 사유", () => {
     expect(text()).not.toContain("⑬ × 3%");
   });
 
+  it("신고 여부·할증 포함 세액 echo가 없는 옛 이력도 사유와 ⑭ 라벨이 함께 나온다", () => {
+    const r = run({ credit: { isFiledOnTime: false } });
+    const creditDetail = { ...r.creditDetail! } as Record<string, unknown>;
+    delete creditDetail.isFiledOnTime;
+    delete creditDetail.totalComputedTaxWithSurcharge;
+    const old = { ...r, creditDetail } as unknown as InheritanceTaxResult;
+    expect(row14(old).label).toBe(ROW14);
+    view(old);
+    expect(screen.getByTestId("filing-credit-zero-note").textContent).toBe(REASON);
+  });
+
   it("PDF 집계표도 같은 라벨", () => {
     const r = run({ credit: { isFiledOnTime: false } });
     const tree = JSON.stringify(InheritanceHeirAllocationSection({ result: r, heirs: [CH] }));
