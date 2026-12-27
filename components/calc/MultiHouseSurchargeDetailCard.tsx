@@ -16,6 +16,9 @@ import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer";
 import { CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import { CrisisOriginBarLine } from "@/components/calc/results/surcharge/CrisisOriginBarLine";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { rowConclusionLabel } from "@/components/calc/results/surcharge/surcharge-labels";
+import { surchargeCardTone } from "@/components/calc/results/surcharge/surcharge-labels";
 import { countExclusionHouseRef, type HouseRefRow } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 
 interface MultiHouseSurchargeDetail {
@@ -44,6 +47,11 @@ interface Props {
   lthdExcludedBySurcharge?: boolean;
   /** SR1225-113 — 결과 화면이 가진 명부(폼의 다른 보유 주택). 「산정 제외 주택」을 「보유 주택 N」으로 적는 데만 쓴다. */
   houses?: readonly HouseRefRow[];
+  /**
+   * SR1225-32 — 판정 echo(`multiHouseSurchargeEvaluation`). 있으면 결론 한 줄(한시 유예면 근거 호)을 그린다.
+   * 연간 합산 · 함께 양도(`ValuationDetailCards`)만 넘긴다 — 단건 · 겸용은 유예 배너(`SurchargeSuspendedNotice`)가 따로 있다.
+   */
+  evaluation?: Pick<MultiHouseSurchargeResult, "surchargeType" | "isSurchargeSuspended" | "rateSurchargeStatutoryExcluded" | "surchargeSuspensionClause">;
 }
 
 /** SR1225-113 — 산정 제외 주택 이름. 내부 행 id는 화면에 내보내지 않는다. */
@@ -107,7 +115,7 @@ export const EXCLUSION_REASON_LABEL = {
   long_holding_10y_until_2020_06_30: "보유 10년 이상 주택 2020.6.30.까지 양도",
 } satisfies Record<ExclusionReason["type"], string>;
 
-export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge, houses }: Props) {
+export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge, houses, evaluation }: Props) {
   const surchargeTypeLabel =
     detail.effectiveHouseCount >= 3
       ? "3주택+"
@@ -131,6 +139,17 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge,
           {surchargeTypeLabel}
         </span>
       </div>
+
+      {/* SR1225-32 — 판정 결론 한 줄(엔진 echo를 글로 옮길 뿐). 한시 유예면 일반세율로 계산했다는 것과 근거 호를 적는다. */}
+      {evaluation && (
+        <ToneCard tone={surchargeCardTone(evaluation)} className="px-4 py-2" bodyClassName="space-y-0">
+          <p className="text-xs leading-snug" data-testid="surcharge-detail-conclusion">
+            판정 결론: {rowConclusionLabel(evaluation)}
+            {evaluation.isSurchargeSuspended &&
+              ` — 일반세율로 계산했습니다${evaluation.surchargeSuspensionClause ? ` (${evaluation.surchargeSuspensionClause})` : ""}`}
+          </p>
+        </ToneCard>
+      )}
 
       {/* 소득세법 부칙(2008.12.26.) 제14조① — 취득기간 세율 중과배제 (MHS2612-C37) */}
       {detail.rateSurchargeStatutoryExcluded && (
