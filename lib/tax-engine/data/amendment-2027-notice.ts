@@ -214,6 +214,8 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
     if (within(t, SURCHARGE_RETRO_START, Y2029)) {
       const isRetro = t < Y2027;
       const rates = t < Y2028 ? "2주택 5%p·3주택 이상 10%p" : "2주택 10%p·3주택 이상 15%p";
+      // SR1225-123 — 2026년 소급분은 부칙 §14②가 적용 근거다(화면은 이 값을 글자로만 보인다).
+      const reliefBasis = isRetro ? `${LAW.SURCHARGE_RELIEF} · ${LAW.SURCHARGE_RELIEF_RETRO}` : LAW.SURCHARGE_RELIEF;
       const rule = isRetro
         ? `2026.5.10.~12.31.에 양도한 주택도 대통령령으로 정하는 주택이고 2027.1.1. 이후 예정신고 또는 확정신고를 하면 다주택 중과 가산율이 ${rates}입니다(${LAW.SURCHARGE_RELIEF_RETRO}). `
         : `보유기간 등을 고려하여 대통령령으로 정하는 주택은 ${t < Y2028 ? "2027년" : "2028년"} 양도분의 다주택 중과 가산율이 ${rates}입니다. `;
@@ -232,7 +234,7 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
             "대상 주택을 정하는 시행령은 아직 공포되지 않았으므로 신고 전에 확인하세요." +
             (isRetro ? " 2026년에 예정신고를 했더라도 2027년에 확정신고를 하면 적용하는 것으로 보았으며, 이에 관한 해석례는 아직 없습니다. 기한후신고·수정신고·경정청구만 하는 경우에는 적용하지 않습니다." : "") +
             (f.isShortTermRateApplied ? "" : RELIEF_APPLIED_TAIL),
-          legalBasis: LAW.SURCHARGE_RELIEF,
+          legalBasis: reliefBasis, // SR1225-123
         });
       } else if (f.surchargeRelief !== "no") {
         out.push({
@@ -240,7 +242,7 @@ export function amendment2027Notices(f: Amendment2027Facts): Amendment2027Notice
           tag: CHECK_TAG,
           label: "다주택 중과 가산율 한시 완화",
           text: `${rule}대상 주택을 정하는 시행령이 아직 공포되지 않았고 ${isRetro ? "두 요건을 모두 확인하지 못해" : "완화 대상인지 알 수 없어"}, 원칙 가산율(2주택 20%p·3주택 이상 30%p)로 계산합니다.`,
-          legalBasis: LAW.SURCHARGE_RELIEF,
+          legalBasis: reliefBasis, // SR1225-123
         });
       }
     }
