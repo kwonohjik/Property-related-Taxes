@@ -126,14 +126,14 @@ export function formatSmallNewHouseDetail(
 }
 
 /** MHS2612-P11D — 면적 미입력으로 12호 가·나목을 적용하지 않은 행의 확인 필요 경고 */
-export function smallNewHouseAreaMissingWarning(house: Pick<HouseInfo, "id">): string {
-  return `주택 ${house.id}: 전용면적이 없어 소형 신축·준공 후 미분양 특례(소득세법 시행령 §167의3①12호 가·나목)를 적용하지 않고 주택 수에 산입했습니다 — 전용면적을 입력하면 특례 여부를 판정합니다`;
+export function smallNewHouseAreaMissingWarning(house: HouseInfo, sellingHouseId: string | undefined, roster: readonly HouseInfo[]): string {
+  return `${houseLabel(house, sellingHouseId, roster)}: 전용면적이 없어 소형 신축·준공 후 미분양 특례(소득세법 시행령 §167의3①12호 가·나목)를 적용하지 않고 주택 수에 산입했습니다 — 전용면적을 입력하면 특례 여부를 판정합니다`;
 }
 
 /** SR1225-46 — 주소가 없고 지역 유형도 고르지 않아 다·라목 가액 한도를 정하지 못한 행의 확인 필요 경고 */
-export function secondHomeAreaTypeUnknownWarning(house: Pick<HouseInfo, "id">, sellingHouseId?: string): string {
+export function secondHomeAreaTypeUnknownWarning(house: HouseInfo, sellingHouseId: string | undefined, roster: readonly HouseInfo[]): string {
   // SR1225-44 (A3-V8) — 고시 판정은 법정동 코드로 한다: 주소 글자만으로는 안 되고 주소 검색으로 골라야 한다. 양도 주택은 「양도 주택」으로 적는다.
-  return `${houseLabel(house.id, sellingHouseId)}: 인구감소지역인지 인구감소관심지역인지 확인되지 않아 세컨드홈 특례를 적용하지 않았습니다. 주소 검색으로 소재지를 고르거나 지역 유형을 고르세요 (${MULTI_HOUSE.SECOND_HOME_DEPOPULATION}).`;
+  return `${houseLabel(house, sellingHouseId, roster)}: 인구감소지역인지 인구감소관심지역인지 확인되지 않아 세컨드홈 특례를 적용하지 않았습니다. 주소 검색으로 소재지를 고르거나 지역 유형을 고르세요 (${MULTI_HOUSE.SECOND_HOME_DEPOPULATION}).`;
 }
 
 /**
@@ -175,7 +175,7 @@ export function resolvePopulationDeclineSecondHome(
   //   취득일 현재 기준시가가 9억을 넘으면 어느 목이든 대상이 아니라 알리지 않는다.
   if (!effectiveAreaType) {
     if ((house.acquisitionOfficialPrice ?? 0) > MULTI_HOUSE.POP_DECLINE_PRICE_CAP_NONCAPITAL) return null;
-    return { qualifies: false, popCap: MULTI_HOUSE.POP_DECLINE_PRICE_CAP_DEFAULT, warnings: [secondHomeAreaTypeUnknownWarning(house, sellingHouseId)] };
+    return { qualifies: false, popCap: MULTI_HOUSE.POP_DECLINE_PRICE_CAP_DEFAULT, warnings: [secondHomeAreaTypeUnknownWarning(house, sellingHouseId, houses)] };
   }
   // 다목 1) 단서·라목(수도권 밖) — 수도권 비접경·광역시 자치구는 소재지 사실이라 ④ 토글로 덮어도 대상이 아니다(D-50 (b)).
   if (populationDeclineLocationExcluded(house.regionCode, effectiveAreaType, house.acquisitionDate)) return null;
@@ -191,7 +191,7 @@ export function resolvePopulationDeclineSecondHome(
 
   // 다목 2)·라목 2): 해당 주택 취득 전에 보유한 주택(권리 포함)과 동일한 시·군·구에 소재하는 주택이 아닐 것(SR1225-98 · SR1225-137).
   const { kind: prior, codeless } = priorHoldingInSameSigungu(house, houses, presaleRights, sellingHouseId);
-  const warnings = prior === "none" ? [] : [priorHoldingWarning(house, prior, codeless, sellingHouseId)];
+  const warnings = prior === "none" ? [] : [priorHoldingWarning(house, prior, codeless, sellingHouseId, houses)];
   const notQualified = prior === "prior" || prior === "same_day" || prior === "no_address";
   // MHS2612-MS-06 — 2)로 불충족이 확정된 행은 가액을 몰라도 결론이 같다 → 미입력 표지 없음(2) 사유 문구만).
   if (!notQualified && !acqPriceKnown) return { qualifies: false, popCap, warnings: [], acqPriceUndecided: true };
@@ -237,6 +237,14 @@ function designatedSecondHomeArea(regionCode: string, asOf: Date): boolean {
   return kind !== null && populationDeclineLocationExcluded(regionCode, kind, asOf) === null;
 }
 
+/** 권리의 이름 — 같은 종류를 같은 날 취득한 것이 둘 이상이면 입력 순서를 붙인다(`houseLabel`과 같은 규칙) */
+function rightLabel(right: PresaleRight, rights: readonly PresaleRight[]): string {
+  const day = right.acquisitionDate.toISOString().slice(0, 10);
+  const sameDay = rights.filter((r) => r.type === right.type && r.acquisitionDate.toISOString().slice(0, 10) === day);
+  const order = sameDay.length > 1 ? ` · 같은 날 ${sameDay.indexOf(right) + 1}번째` : "";
+  return `${right.type === "presale_right" ? "분양권" : "조합원입주권"}(${day} 취득${order})`;
+}
+
 function priorHoldingInSameSigungu(
   house: HouseInfo,
   houses: readonly HouseInfo[],
@@ -256,7 +264,7 @@ function priorHoldingInSameSigungu(
     }
     if (relation === "unknown") {
       found.add("no_address");
-      if (!toSigunguCode(house.regionCode)) codeless.add(houseLabel(house.id, sellingHouseId));
+      if (!toSigunguCode(house.regionCode)) codeless.add(houseLabel(house, sellingHouseId, houses));
       if (!toSigunguCode(other.regionCode)) codeless.add(label);
     } else found.add(start < candidateAcq ? "prior" : "same_day");
   };
@@ -280,35 +288,37 @@ function priorHoldingInSameSigungu(
     compare(
       Math.min(...starts.map((d) => d.getTime())),
       other,
-      houseLabel(other.id, sellingHouseId),
+      houseLabel(other, sellingHouseId, houses),
       other.acquiredViaRightUnconfirmed === true || other.originalMemberNonHouse === true,
     );
   }
   // 괄호: 취득 전에 보유한 입주권·분양권을 통해 공급하는 주택도 비교 대상 — 권리 소재지(공급주택 시·군·구)로 본다. 주택 수 산입 여부와 무관(보유 사실 기준).
-  for (const right of presaleRights) compare(right.acquisitionDate.getTime(), right, `${right.type === "presale_right" ? "분양권" : "조합원입주권"} ${right.id}`);
+  for (const right of presaleRights) compare(right.acquisitionDate.getTime(), right, rightLabel(right, presaleRights));
   const kind = (["prior", "same_day", "no_address", "right_date_unknown"] as const).find((k) => found.has(k)) ?? "none";
   return { kind, codeless: [...codeless] };
 }
 
 function priorHoldingWarning(
-  house: Pick<HouseInfo, "id">,
+  house: HouseInfo,
   prior: Exclude<PriorHolding, "none">,
   codeless: readonly string[],
-  sellingHouseId?: string,
+  sellingHouseId: string | undefined,
+  roster: readonly HouseInfo[],
 ): string {
   const basis = MULTI_HOUSE.SECOND_HOME_PRIOR_HOLDING_BASIS;
+  const name = houseLabel(house, sellingHouseId, roster);
   if (prior === "same_day") {
     // SR1225-98 — 「취득 전」 문언에 같은 날이 드는지 정한 해석을 찾지 못했다(결정 Q-44 (가): 불성립 유지 · 문구만 확인 필요로)
-    return `주택 ${house.id}: 같은 날 취득한 같은 시·군·구 주택이 있습니다. 취득 전부터 보유했는지 확인이 필요합니다 — 특례를 적용하지 않고 주택 수에 넣었습니다(같은 날 취득이 「취득 전」 보유에 드는지 정한 해석은 찾지 못했습니다 · ${basis}).`;
+    return `${name}: 같은 날 취득한 같은 시·군·구 주택이 있습니다. 취득 전부터 보유했는지 확인이 필요합니다 — 특례를 적용하지 않고 주택 수에 넣었습니다(같은 날 취득이 「취득 전」 보유에 드는지 정한 해석은 찾지 못했습니다 · ${basis}).`;
   }
   if (prior === "right_date_unknown") {
     // SR1225-44 — 결정 Q-24 (가): 특례는 유지하고 확인 필요만
-    return `주택 ${house.id}: 다른 보유 주택을 조합원입주권·분양권으로 취득했다면 권리 취득일이 비교 기준입니다. 권리 취득일을 확인하세요 — 같은 시·군·구 주택을 이 주택 취득 전부터 권리로 보유했다면 특례가 적용되지 않습니다(${basis}).`;
+    return `${name}: 다른 보유 주택을 조합원입주권·분양권으로 취득했다면 권리 취득일이 비교 기준입니다. 권리 취득일을 확인하세요 — 같은 시·군·구 주택을 이 주택 취득 전부터 권리로 보유했다면 특례가 적용되지 않습니다(${basis}).`;
   }
   if (prior === "no_address") {
     // SR1225-137 · SR1225-44 (A3-V8) — 비교는 법정동 코드로 한다: 주소 글자만 적은 주택도 코드가 없다. 어느 주택인지 밝히고 주소 검색을 안내한다.
     const which = codeless.length > 0 ? `(소재지 법정동 코드가 없는 주택: ${codeless.join(", ")})` : "";
-    return `${houseLabel(house.id, sellingHouseId)}: 취득 전부터 보유한 주택(조합원입주권·분양권 포함)이 같은 시·군·구에 있는지 주소가 없어 확인하지 못했습니다${which}. 특례를 적용하지 않고 주택 수에 넣었습니다 — 주소 검색으로 소재지를 고르면 다시 판정합니다(${basis}).`;
+    return `${name}: 취득 전부터 보유한 주택(조합원입주권·분양권 포함)이 같은 시·군·구에 있는지 주소가 없어 확인하지 못했습니다${which}. 특례를 적용하지 않고 주택 수에 넣었습니다 — 주소 검색으로 소재지를 고르면 다시 판정합니다(${basis}).`;
   }
-  return `주택 ${house.id}: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).`;
+  return `${name}: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).`;
 }

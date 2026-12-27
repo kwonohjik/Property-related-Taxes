@@ -20,10 +20,6 @@ import type {
 
 type Recompute = (alt: MultiHouseSurchargeInput) => MultiHouseSurchargeResult;
 
-/** 양도 주택은 「양도 주택」, 나머지는 명부 이름(SR1225-65). */
-export const rentalHouseLabel = (input: MultiHouseSurchargeInput, id: string): string =>
-  houseLabel(id, input.sellingHouseId);
-
 /** 대상 행만 바꾼 입력으로 다시 판정해 결론이 달라지면 대상 행마다 문장을 낸다. */
 function noticeIfDecides(
   input: MultiHouseSurchargeInput,
@@ -53,7 +49,7 @@ function urbanLifeApartmentNotices(input: MultiHouseSurchargeInput, result: Mult
     input, result, recompute, input.houses.filter(applied),
     (h) => ({ ...h, isUrbanLifeHousingApartment: false }),
     (h) =>
-      `${rentalHouseLabel(input, h.id)}: 도시형 생활주택인 아파트라 아파트 제외 규정을 적용하지 않았습니다(${RENTAL_2HO_C1.URBAN_APT_PAREN} 괄호) — ` +
+      `${houseLabel(h, input.sellingHouseId, input.houses)}: 도시형 생활주택인 아파트라 아파트 제외 규정을 적용하지 않았습니다(${RENTAL_2HO_C1.URBAN_APT_PAREN} 괄호) — ` +
       `${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS}의 아파트 제외에 이 괄호를 적용한 해석은 확인하지 못했습니다(확인 필요).`,
   );
 }
@@ -70,7 +66,7 @@ function saMokOtherHouseNotices(input: MultiHouseSurchargeInput, result: MultiHo
     input, result, recompute, targets,
     (h) => ({ ...h, isTaxSpecialExemption: true }),
     (h) =>
-      `${rentalHouseLabel(input, h.id)}: 사목은 말소 후 1년 이내에 그 주택을 양도하는 경우만 정합니다 — 다른 주택을 양도할 때는 이 주택을 ` +
+      `${houseLabel(h, input.sellingHouseId, input.houses)}: 사목은 말소 후 1년 이내에 그 주택을 양도하는 경우만 정합니다 — 다른 주택을 양도할 때는 이 주택을 ` +
       `장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})으로 보지 않았습니다. 다른 주택 양도에서 장기임대주택으로 보는지는 해석을 확인하지 못했습니다(확인 필요).`,
   );
 }
@@ -96,7 +92,7 @@ function endedRentalDutyPendingNotices(input: MultiHouseSurchargeInput, result: 
     input, result, recompute, targets,
     (h) => ({ ...h, isLongTermRental: false, isTaxIncentiveRental: false }),
     (h) =>
-      `${rentalHouseLabel(input, h.id)}: 양도일 현재 임대하지 않는 주택입니다(임대 종료 ${ymd(h.rentalEndDate!)}) — 의무임대기간을 채우기 전 일반주택 양도` +
+      `${houseLabel(h, input.sellingHouseId, input.houses)}: 양도일 현재 임대하지 않는 주택입니다(임대 종료 ${ymd(h.rentalEndDate!)}) — 의무임대기간을 채우기 전 일반주택 양도` +
       `(${MULTI_HOUSE.DUTY_PERIOD_PENDING_BASIS})의 대상으로 보았지만, 임대를 그만둔 주택도 대상인지는 확인이 필요합니다(확인 필요).`,
   );
 }
@@ -114,7 +110,7 @@ function naMokAutoCancelNotices(input: MultiHouseSurchargeInput, result: MultiHo
     input, result, recompute, targets,
     (h) => ({ ...h, rentalCancelledDate: undefined, rentalCancellationReason: undefined }),
     (h) =>
-      `${rentalHouseLabel(input, h.id)}: 나목은 단서 대상이 아닙니다(${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}는 가목 및 다목부터 마목까지만 정합니다) — ` +
+      `${houseLabel(h, input.sellingHouseId, input.houses)}: 나목은 단서 대상이 아닙니다(${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}는 가목 및 다목부터 마목까지만 정합니다) — ` +
       `종전 단기민간임대주택으로 등록했고 가목 요건을 갖췄다면 유형을 가목으로 입력하세요(서면-2021-법규재산-6391 · 확인 필요).`,
   );
 }
@@ -148,7 +144,7 @@ function regulatedNewAcquisitionNotices(input: MultiHouseSurchargeInput): string
   const td = input.transferDate;
   return input.houses.flatMap((h) => {
     if (!h.isLongTermRental || (h.rentalType !== "E" && h.rentalType !== "H") || !h.regionCode || !h.acquisitionDate) return [];
-    const label = rentalHouseLabel(input, h.id);
+    const label = houseLabel(h, input.sellingHouseId, input.houses);
     const ma = h.rentalType === "E";
     const clause = ma ? `${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS} 마목 1)` : `${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS} 아목 4)`;
     if (h.isExcluded918Rule && isAcquiredOnOrBefore918(h)) {
@@ -186,7 +182,7 @@ function addenda4RetroactiveNotices(input: MultiHouseSurchargeInput, result: Mul
     input, result, recompute, targets,
     (h) => ({ ...h, rentalCancellationReason: undefined }),
     (h) =>
-      `${rentalHouseLabel(input, h.id)}: ${RENTAL_2HO_C1.ADDENDA_31083_RETROACTIVE}은 2020.8.18. 이후 말소된 「해당 주택을 양도한 분」에 ${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}를 소급합니다 — ` +
+      `${houseLabel(h, input.sellingHouseId, input.houses)}: ${RENTAL_2HO_C1.ADDENDA_31083_RETROACTIVE}은 2020.8.18. 이후 말소된 「해당 주택을 양도한 분」에 ${MULTI_HOUSE.LONG_TERM_RENTAL_AUTO_CANCEL_PROVISO}를 소급합니다 — ` +
       `다른 주택을 양도한 경우에도 적용되는지 확인이 필요합니다(확인 필요). 이 계산은 적용했습니다.`,
   );
 }
