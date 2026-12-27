@@ -246,6 +246,8 @@ export interface HeirAllocationResult {
    * 배부표 ㉡ 「공과금·채무 합산 입력」 행의 표시 조건·합계. 합산 입력이 없거나 비거주자면 undefined.
    */
   aggregateDebtTotal?: number;
+  /** 법정상속인이 없어 받은 재산의 비율로 나눈 채무·공과금·장례비 합(부담할 사람을 정하지 않은 분). 없으면 undefined */
+  debtsByReceivedTotal?: number;
   /**
    * §28① 단서 후단 — 상속세 과세가액 5억원 이하(2016.1.1. 이후 상속개시분)라 ⑩c·⑫c 증여세액공제를 모두 하지 않았다.
    * 결과 카드 배제 사유 표시용 echo. 해당 없으면 undefined.
@@ -273,6 +275,8 @@ export interface HeirAllocationResult {
    * 0이면 생략.
    */
   otherCreditRedistributed?: number;
+  /** §29·§30 중 비율대로 나누고 남아, 과세표준상당액이 0원인 납세의무자의 ⑬(세대생략 할증)에서 뺀 금액 합. 없으면 undefined */
+  otherCreditZeroShare?: number;
   /**
    * 납세의무자 ⑬을 모두 0으로 만들어도 남아 배부하지 못한 §29·§30 공제 합. 0이면 생략.
    * 2026-12-20 전 이력은 특례 ⑫c 초과분의 남은 금액(지금의 specialCreditNonRefundable)도 여기에 합쳐져 있다.

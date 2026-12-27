@@ -226,10 +226,17 @@ describe("N-10 — 신고인 = 납부의무가 있고 받은 몫이 있는 첫 �
     expect(d.declarant).toMatchObject({ name: "장남", relationLabel: "자", residentNumber: RRN });
   });
 
-  it("(다) 상속포기 자녀 + 수유자(배부표 없음) → 수유자", () => {
+  it("(다) 상속포기 자녀 + 수유자 → 수유자", () => {
     const { r, d } = form9(input([WAIVED, LEGATEE], [land(2_400_000_000, "lg")]));
-    expect(r.heirAllocationResult).toBeUndefined();
+    // 세액공제 리뷰 N-20(2026-12-27) — 재산을 배분받은 수유자가 있으면 배부표를 만든다
+    expect(r.heirAllocationResult).toBeDefined();
     expect(d.declarant?.name).toBe("수유자갑");
+  });
+
+  it("(다) 배부표가 없으면(재산 미배분) 수증자를 고른 증여로 신고인을 정하고, 없으면 비운다", () => {
+    const { r, d } = form9(input([LEGATEE], [land(2_400_000_000)]));
+    expect(r.heirAllocationResult).toBeUndefined();
+    expect(d.declarant).toBeNull();
   });
 
   it("사전증여만 받은 상속인은 받은 몫이 있다", () => {
@@ -254,8 +261,11 @@ describe("N-10 — 신고인 = 납부의무가 있고 받은 몫이 있는 첫 �
 });
 
 // ────────────────────────────────────────────────────────────────
-describe("N-11 — 배부표 없는 구성도 별지9호를 낸다", () => {
-  const cases: [string, InheritanceTaxInput, number][] = [
+describe("N-11 — 상속인이 없는 구성도 별지9호를 낸다", () => {
+  // 넷째 값 = 상속인별 배부표가 있는가. 재산을 배분받은 수유자·비영리법인이 있으면 있다(세액공제 리뷰 N-20)
+  const cases: [string, InheritanceTaxInput, number, boolean?][] = [
+    ["수유자만 — 재산 미배분", input([LEGATEE], [land(2_400_000_000)]), 0, false],
+    ["수유자만 — 재산 미배분 + 수증자 미선택 증여", withGifts([LEGATEE], [land(2_400_000_000)], [gift()]), 50_000_000, false],
     ["수유자만", input([LEGATEE], [land(2_400_000_000, "lg")]), 0],
     ["비영리법인만", input([NONPROFIT], [land(5_000_000_000, "np")]), 0],
     ["자녀 전원 포기 + 수유자", input([WAIVED, LEGATEE], [land(2_400_000_000, "lg")]), 0],
@@ -267,9 +277,9 @@ describe("N-11 — 배부표 없는 구성도 별지9호를 낸다", () => {
     ],
   ];
 
-  it.each(cases)("%s — 화면·인쇄 선택·통합 PDF · ㉕ − ㉘ = ㊲", (_name, i, giftCredit) => {
+  it.each(cases)("%s — 화면·인쇄 선택·통합 PDF · ㉕ − ㉘ = ㊲", (_name, i, giftCredit, hasTable = true) => {
     const { r, d } = form9(i);
-    expect(r.heirAllocationResult).toBeUndefined();
+    expect(r.heirAllocationResult !== undefined).toBe(hasTable);
 
     // ㉚ 원천 = 엔진이 공제한 증여세액. ㊲·㊶은 결정세액 그대로
     expect(d.values["㉚"]).toBe(giftCredit);

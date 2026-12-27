@@ -106,6 +106,10 @@ function priorCreditUnresolvedIssue(form: GiftSubFormState): string | undefined 
   );
 }
 
+/** 부·모를 한 건에 합친 이력을 상속세가 불러오면 다른 부모가 준 재산까지 가산된다(상증법 §13① — 피상속인이 증여한 재산만, 세액공제 리뷰 N-37) */
+const MERGED_PARENTS_HISTORY_NOTE =
+  " 이렇게 합친 이력은 나중에 상속세 계산에서 불러오지 마세요 — 다른 부모가 준 재산까지 가산됩니다. 상속세에는 피상속인이 준 재산만 직접 입력합니다.";
+
 /**
  * G-M4: 동일그룹 판정은 isSameDonorGroup 엔진 헬퍼 재사용(동시증여는 earlierSameGroupGifts 경유).
  * 기존 하드코딩 (A=부/모, B=조부모) → 전 그룹 자동 적용.
@@ -365,7 +369,7 @@ export function validateStep(step: number, form: FormState): string | null {
           }
           if (!askable || sub.isDifferentDonorFromEarlier === false) {
             const first = subSameGroup[0];
-            return `동시증여 건 ${i + 1}(${DONOR_LABELS[sub.donor]})이 ${first.label}(${DONOR_LABELS[first.donor]})과 같은 동일인 그룹(상증법 §47②)입니다. 동일인의 증여는 한 건으로 합산해 입력하세요.`;
+            return `동시증여 건 ${i + 1}(${DONOR_LABELS[sub.donor]})이 ${first.label}(${DONOR_LABELS[first.donor]})과 같은 동일인 그룹(상증법 §47②)입니다. 동일인의 증여는 한 건으로 합산해 입력하세요.${first.donor !== sub.donor ? MERGED_PARENTS_HISTORY_NOTE : ""}`;
           }
         }
         // 증여재산 필수 (자동 안분 fallback 금지 정책 — ⑧)

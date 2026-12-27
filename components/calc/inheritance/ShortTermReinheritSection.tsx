@@ -12,6 +12,7 @@ import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import {
   deriveShortTermReinheritBand,
   getShortTermReinheritRate,
@@ -62,6 +63,14 @@ export function ShortTermReinheritSection({
         })()
       : null;
 
+  // 날짜가 없어도 다른 값이 남아 있으면(예전 이력) 보여 준다 — ⑧이 날짜를 요구하는데 쓰인 값이 보이지 않았다(세액공제 리뷰 N-23)
+  const showDetails =
+    Boolean(form.shortTermReinheritPriorDeathDate) ||
+    [form.shortTermReinheritTaxPaid, form.shortTermReinheritPriorEstateValue, form.shortTermReinheritPriorTaxEquivalent].some(
+      (v) => v.trim() !== "",
+    ) ||
+    assets.length > 0;
+
   return (
     <ToneCard
       tone="sky"
@@ -84,6 +93,13 @@ export function ShortTermReinheritSection({
         />
       </FieldCard>
 
+      {!form.shortTermReinheritPriorDeathDate && form.shortTermReinheritYears && (
+        <p data-testid="reinherit-legacy-years" className="text-xs text-amber-700 dark:text-amber-300">
+          예전 입력의 「경과 연수 {form.shortTermReinheritYears}년」이 남아 있습니다 — 햇수만으로는 공제율 구간(§30②2호 「N년 이내」)을 확인할 수
+          없으니 1차 상속개시일을 입력하세요.
+        </p>
+      )}
+
       {bandInfo && (
         <div className="rounded-md bg-sky-100/60 border border-sky-200 px-3 py-2 text-xs text-sky-800 dark:text-sky-200 dark:bg-sky-900/40">
           경과 구간 <b>{bandInfo.band}년 이내</b> → 공제율{" "}
@@ -92,7 +108,7 @@ export function ShortTermReinheritSection({
         </div>
       )}
 
-      {form.shortTermReinheritPriorDeathDate && (
+      {showDetails && (
         <>
           <FieldCard
             label="전의 상속세 산출세액"
@@ -108,7 +124,7 @@ export function ShortTermReinheritSection({
 
           <FieldCard
             label="전의 상속재산가액"
-            hint="1차 총상속재산(채무공제 전, 과세가액 아님). §30②1호 분모."
+            hint="1차 총상속재산(채무공제 전, 과세가액 아님) + 1차 상속세에 가산한 상속인·수유자의 사전증여재산. §30②1호 분모."
           >
             <CurrencyInput
               label="전의 상속재산가액"
@@ -117,6 +133,13 @@ export function ShortTermReinheritSection({
               onChange={(v) => set({ shortTermReinheritPriorEstateValue: v })}
             />
           </FieldCard>
+
+          <p data-testid="reinherit-prior-estate-gift-note" className="text-caption text-gray-600 dark:text-gray-400">
+            이 앱의 1차 결과 「총상속재산 (채무공제 전)」에는 증여재산이 빠져 있으니, 1차 상속세 과세가액에 가산한 증여재산 중 상속인·수유자가
+            받은 금액을 더해서 넣으세요(§30① 괄호).
+            {isShortTermReinheritPre2020Regime(form.deathDate) &&
+              " 2019.12.31. 이전 상속개시분도 가산한 증여재산을 넣습니다(서일46014-10556). 상속인·수유자가 아닌 사람이 받은 증여까지 넣는지는 확인 필요입니다."}
+          </p>
 
           {isShortTermReinheritPre2020Regime(form.deathDate) && (
             <FieldCard
@@ -139,8 +162,16 @@ export function ShortTermReinheritSection({
             </p>
             <p className="text-caption text-gray-600 dark:text-gray-400">
               피상속인이 1차에서 받아 다시 상속되는 재산을 종류별로 입력. 가액은{" "}
-              <b>1차 상속 당시 평가액</b>(2차 평가액 아님).
+              <b>1차 상속 당시 평가액</b>(2차 평가액 아님). 1차 피상속인에게서 사전증여로 받아 1차 상속세 과세가액에 가산된 재산이 다시
+              상속되면 그 가산한 가액도 함께 넣으세요(§30① 괄호).
             </p>
+            <CollapsibleHintCard tone="sky" summary="1차에서 받은 재산을 팔고 일부만 남았을 때">
+              <p data-testid="reinherit-partial-sale-note" className="leading-snug">
+                1차 평가액 전부가 아니라 재상속된 비율만큼만 넣으세요. 예: 1차 평가액 8억원인 재산을 20억원에 팔고 그중 절반인 10억원만
+                재상속되면 8억원의 절반인 4억원(재산세과-902, 2010.1.4.). 이 회신은 2009년 재상속 사안이고, 2020.1.1. 이후 상속개시분을 직접 다룬
+                회신은 찾지 못했습니다(확인 필요).
+              </p>
+            </CollapsibleHintCard>
             {assets.map((a, i) => (
               <div key={i} className="flex items-start gap-2">
                 <input

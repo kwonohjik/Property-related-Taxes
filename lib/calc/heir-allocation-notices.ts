@@ -40,6 +40,12 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
         text: `일부 상속인은 안분 몫이 ⑬을 넘거나 ⑬이 이미 0원 이하라 안분받지 못해, 그 몫 ${fmt(data.otherCreditRedistributed)}원을 나머지 납세의무자에게 같은 비율로 다시 안분했습니다.`,
       });
     }
+    if (data.otherCreditZeroShare > 0) {
+      out.push({
+        key: "other-credit-zero-share-note",
+        text: `비율대로 나누고 남은 ${fmt(data.otherCreditZeroShare)}원은 과세표준상당액이 0원이라 비율이 없는 사람에게 남아 있던 ⑬(세대생략 할증)에서 뺐습니다 — 이 배부 방식을 정한 규정과 해석례는 찾지 못했습니다(확인 필요).`,
+      });
+    }
   }
 
   if (data.priorGiftOverflowTotal > 0) {
@@ -72,7 +78,14 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     });
   }
 
-  if (data.aggregateDebtTotal > 0) {
+  if (data.debtsByReceivedTotal > 0) {
+    out.push({
+      key: "debts-by-received-note",
+      text: `법정상속인이 없어 부담할 사람을 정하지 않은 채무·공과금·장례비 ${fmt(data.debtsByReceivedTotal)}원은 받은 재산의 비율로 나눴습니다. 공과금은 국세는 ${INH.NATIONAL_TAX_SUCCESSION_SHARE}, 지방세는 ${INH.LOCAL_TAX_SUCCESSION_SHARE}가 수유자를 포함해 받은 재산의 비율로 정하는데, 그 재산가액은 부채 등을 뺀 금액이라 이 배분과 다를 수 있습니다(확인 필요). 채무·장례비를 수유자끼리 나누는 방법을 정한 규정과 해석례는 찾지 못했습니다(확인 필요). 채무 협의분할 입력으로 항목별 부담을 지정하면 그대로 나눕니다.`,
+    });
+  }
+
+  if (data.aggregateDebtTotal > 0 && data.debtsByReceivedTotal === 0) {
     out.push({
       key: "aggregate-debt-legal-share-note",
       text: `공과금·채무를 합산 입력한 ${fmt(data.aggregateDebtTotal)}원은 법정상속분(${INH.CIVIL_LEGAL_SHARE} · 대법원 97다8809)으로 상속인별로 나눴습니다. 합산 입력에 공과금이 섞여 있으면 그 몫은 국세는 ${INH.NATIONAL_TAX_SUCCESSION_SHARE}, 지방세는 ${INH.LOCAL_TAX_SUCCESSION_SHARE}의 비율(협의분할 상속분·수유자 등이 있으면 받은 재산 비율)과 다를 수 있습니다(확인 필요). 채무 협의분할 입력으로 공과금·채무를 항목별로 넣고 상속인별 부담을 지정하면 그대로 나눕니다.`,

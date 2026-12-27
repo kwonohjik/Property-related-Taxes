@@ -97,10 +97,10 @@ export function GiftRowSpecialNotices({
             : `${familyBusinessAppliesStartupCitation(deathDate)} — 가업승계 주식은 창업자금 규정(${startupAggregationCitation(deathDate)} 등)을 준용합니다. §13 기간과 관계없이 상속세 과세가액에 가산됩니다. 이 주식도 가업상속공제를 받으려면 조특령 §27의6⑨ 요건을 확인하고 4단계 「가업상속재산가액」에 직접 더해 넣으세요.`}
         </p>
       )}
-      {/* 상속세 모드 — 특례 prior의 §28/§30의5⑩ 공제액 입력 (증여 당시 납부한 증여세액) */}
+      {/* 상속세 모드 — 특례 prior의 §28/§30의5⑩ 공제액 입력 (증여 당시의 증여세 산출세액 — 상증법 §28① 괄호) */}
       {showSpecialType && !showGiftPhaseA && gift.specialTreatmentType && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
-          ⓘ {specialCreditCitation(deathDate)} — 창업자금·가업승계 특례 증여세액은 상속세 산출세액에서 전액 직접 공제됩니다 (§28 안분 한도 미적용). 증여 당시 납부한 증여세를 아래 &quot;기납부 증여세&quot; 란에 입력하세요.
+          ⓘ {specialCreditCitation(deathDate)} — 창업자금·가업승계 특례 증여세액은 상속세 산출세액에서 전액 직접 공제됩니다 (§28 안분 한도 미적용). 그 회차 증여세 산출세액을 아래 &quot;기납부 증여세&quot; 란에 입력하세요.
         </p>
       )}
       {specialDirectTaxReason === "multi_donee" && (
