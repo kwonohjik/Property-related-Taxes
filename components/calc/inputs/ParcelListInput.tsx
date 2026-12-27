@@ -12,11 +12,15 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { ParcelFormItem } from "@/lib/stores/calc-wizard-store";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
+import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { estimatedDeductionRate } from "@/lib/tax-engine/legal-codes/transfer-nbl";
 import { resolveAcqAreaForStdPrice } from "@/lib/calc/transfer-tax-api-helpers";
 import { parcelInLandFirstDisclosureWindow } from "@/lib/calc/transfer-tax-api-parcels";
 import { ParcelSec163_9Card } from "@/components/calc/transfer/ParcelSec163_9Card";
 
 interface ParcelListInputProps {
+  /** §104③ 미등기 — 개산공제 미리보기 율 0.3% */
+  isUnregistered?: boolean;
   parcels: ParcelFormItem[];
   totalTransferPrice: number;
   onChange: (parcels: ParcelFormItem[]) => void;
@@ -104,7 +108,7 @@ function calcAllocation(parcels: ParcelFormItem[], totalPrice: number): number[]
 const AREA_INPUT_CLASS =
   "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm ring-offset-background";
 
-export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExpropriationMin, sec163_9Cause, methodFixedCause, transferDate, jibun }: ParcelListInputProps) {
+export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExpropriationMin, sec163_9Cause, methodFixedCause, transferDate, jibun, isUnregistered }: ParcelListInputProps) {
   const allocations = calcAllocation(parcels, totalTransferPrice);
 
   function update(index: number, patch: Partial<ParcelFormItem>) {
@@ -554,8 +558,9 @@ export function ParcelListInput({ parcels, totalTransferPrice, onChange, showExp
                   <p className="text-xs text-muted-foreground">
                     개산공제(자동):{" "}
                     {formatKRW(
-                      Math.floor(
-                        multiplyByArea(parseFloat(p.standardPricePerSqmAtAcq), acqAreaForPreview) * 0.03
+                      applyRate(
+                        multiplyByArea(parseFloat(p.standardPricePerSqmAtAcq), acqAreaForPreview),
+                        estimatedDeductionRate(isUnregistered),
                       )
                     )}
                   </p>
