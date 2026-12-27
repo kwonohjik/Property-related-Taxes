@@ -66,6 +66,7 @@ export { buildAcquisitionPriceFormula, buildNecessaryExpenseFormula } from "./De
 import { fmt } from "./DetailedStatementGbFormulas";
 import { effectiveGrossGain, assetTaxableGain } from "./exempt-gross-gain";
 import { acquisitionColumnShiftOfProperty } from "./exempt-gross-gain";
+import { splitSurchargeBaseRate } from "./comparative-tax-display";
 import { rhPartialBasis, rhPartialTaxableGainFormula, rhPartialLthFormula, rhPartialIncomeFormula } from "./DetailedStatementRhPartialFormulas";
 
 // ── 단순 산식 (자산별 동일 산식) ──────────────────────────────────
@@ -277,9 +278,13 @@ export function buildCalculatedTaxFormula(p: PerPropertyBreakdown): string {
    * 형제 표시부(`FilingFormTableRowDefs.ts:31 fmtRatePct` · `DetailedStatementHelpers.ts`
    * `formatRatePct`)는 2026-09-02에 이미 정정됐고 여기만 남아 있었다.
    */
-  const ratePct = (p.appliedRate * 100).toFixed(1).replace(/\.0$/, "");
+  const pct = (rate: number) => (rate * 100).toFixed(1).replace(/\.0$/, "");
+  const baseRate = splitSurchargeBaseRate(p.taxBaseShare, p.appliedRate, p.surchargeRate, p.progressiveDeduction, p.refCalculatedTax);
+  if (baseRate !== undefined) {
+    return `(${fmt(p.taxBaseShare)} × ${pct(baseRate)}% - ${fmt(p.progressiveDeduction)}) + ${fmt(p.taxBaseShare)} × ${pct(p.surchargeRate ?? 0)}% (중과 가산) = ${fmt(p.refCalculatedTax)}`;
+  }
   const surcharged = (p.surchargeRate ?? 0) > 0 ? " (중과 포함)" : "";
-  return `${fmt(p.taxBaseShare)} × ${ratePct}%${surcharged} - ${fmt(p.progressiveDeduction)} = ${fmt(p.refCalculatedTax)}`;
+  return `${fmt(p.taxBaseShare)} × ${pct(p.appliedRate)}%${surcharged} - ${fmt(p.progressiveDeduction)} = ${fmt(p.refCalculatedTax)}`;
 }
 
 /** 결정세액 = 산출세액 − 감면 (자산별 참고값) */

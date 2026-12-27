@@ -180,7 +180,7 @@ export function computeGroupsAndComparison(
   partLongResidence?: readonly (readonly number[] | undefined)[],
 ) {
   const {
-    groupTaxes, assetPartTax, assetRecomputedNote, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax,
+    groupTaxes, assetApplied, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax,
     clauseTaxes, assetLocalDelta, assetClauseKeys, assetPartClauseKeys, assetPartBasic: assetPartBasicAll, assetPartIncome, assetPartLongResidence, surchargeClause3And4OverlapSplit,
     surchargeSplitSharesShortTerm, surchargeReliefRateSplit, surchargeEraRateSplit,
   } = aggregateByGroup(records, incomeArray, allocatedBasic, partBasic, basis, longResidenceBasic, partLongResidence);
@@ -268,7 +268,7 @@ export function computeGroupsAndComparison(
       : hasSurchargeGroup
         ? "groups"
         : "none";
-  return { groupTaxes, assetPartTax, assetRecomputedNote, assetLocalDelta, calculatedTaxByGroups, calculatedTaxByGeneral, calculatedTax, comparedTaxApplied, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax, clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, surchargeClause3And4OverlapSplit, surchargeSplitSharesShortTerm, surchargeReliefRateSplit, surchargeEraRateSplit };
+  return { groupTaxes, assetApplied, assetLocalDelta, calculatedTaxByGroups, calculatedTaxByGeneral, calculatedTax, comparedTaxApplied, clause8TaxBase, clause8Tax, clause1BucketTaxBase, clause1BucketTax, clauseTaxes, assetClauseKeys, assetPartClauseKeys, assetPartBasic, assetPartIncome, surchargeClause3And4OverlapSplit, surchargeSplitSharesShortTerm, surchargeReliefRateSplit, surchargeEraRateSplit };
 }
 
 /** 감면 유형별 주 법령 조문 매핑 (한도 조문과 별개) */
