@@ -97,6 +97,14 @@ describe("권리만 있는 세대 — 양도 주택 취득 경위 질문과 값 
     expect(gracePeriodInScope(rightsOnly({ acquisitionDate: "2025-03-01" }, td))).toBe(true); // 대조 — 일반 취득은 보유 2년 미만이라 창 밖
   });
 
+  // 카드 안내(「두 특례는 위 「취득일」로 판정합니다」)의 근거 — 헐기 전 주택 취득일은 §156의2 · §156의3의 종전주택 취득일에 닿지 않는다.
+  it.each(["redevelopment_right", "presale_right"])("%s — 헐기 전 주택 취득일은 일시적 특례 판정을 바꾸지 않는다(「취득일」만 바꾼다)", async (type) => {
+    const rights = [{ ...RIGHT, type, acquisitionDate: "2023-03-15" }];
+    const total = async (asset: Obj) => (await run(rightsOnly(asset, { rights, transferDate: "2025-06-01" }))).totalTax;
+    const completed = { acquisitionDate: "2022-09-01" };
+    expect([await total(completed), await total({ ...completed, ...SELF }), await total({ acquisitionDate: "2005-01-01" })]).toEqual([236_511_000, 236_511_000, 0]);
+  });
+
   it("§155① 종전주택 취득일 대체는 넓히지 않는다 — 명부가 비면 짝이 될 신규 주택이 없다", () => {
     const f = rightsOnly(SELF);
     expect(sellingHousePreviousDateOverride(f.assets[0], f.houses.length)).toBeUndefined();

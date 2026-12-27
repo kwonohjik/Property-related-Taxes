@@ -7,7 +7,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { Step4 } from "@/app/calc/transfer-tax/steps/Step4";
-import { mkForm } from "../api/_helpers/sr1225-card-only-forms";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { mkForm, row } from "../api/_helpers/sr1225-card-only-forms";
 
 vi.mock("@/components/ui/address-search", () => ({ AddressSearch: () => null }));
 afterEach(cleanup);
@@ -28,5 +29,35 @@ describe("권리만 있는 세대 — Step4 취득 경위 질문", () => {
   it("대조 — 주택 · 권리가 모두 없으면 뜨지 않는다", () => {
     render(<Step4 form={form([])} onChange={() => {}} />);
     expect(screen.queryByTestId("selling-house-origin-original_member_non_house")).toBeNull();
+  });
+});
+
+/** 명부 주택 행이 없으면 이 날짜는 §155① 선후에 닿지 않고, 입주권 · 분양권 일시적 특례는 「취득일」로 판정한다(route anchor가 고정). */
+describe("취득 경위 카드의 안내 — 명부 주택 행이 없는 세대", () => {
+  const originForm = (kind: string, houses: Record<string, unknown>[]) =>
+    mkForm({
+      transferDate: "2026-06-01",
+      houses,
+      form: { presaleRights: [RIGHT], householdNoPresaleRightsConfirmed: false },
+      asset: { acquisitionDate: "2022-09-01", sellingHouseRebuildKind: kind, sellingHouseExistingAcquisitionDate: "2005-01-01" },
+    });
+  const card = () => ({
+    intro: screen.getByTestId("selling-house-origin-intro"),
+    hint: screen.getByTestId("selling-house-origin-hint").textContent ?? "",
+  });
+
+  it.each(["self_rebuild", "original_member_house"])("%s — 일시적 2주택 선후를 말하지 않고 두 특례가 「취득일」로 판정함을 밝힌다", (kind) => {
+    render(<Step4 form={originForm(kind, [])} onChange={() => {}} />);
+    const { intro, hint } = card();
+    expect(intro.parentElement?.textContent).not.toContain("일시적 2주택"); // 카드 제목 · 도입 문구 · 안내 전체
+    expect(hint).toContain(TRANSFER.RIGHT_ONE_HOUSE_SPECIAL);
+    expect(hint).toContain(TRANSFER.PRESALE_ONE_HOUSE_SPECIAL);
+    expect(hint).toContain("위 「취득일」로 판정합니다");
+  });
+  it.each(["self_rebuild", "original_member_house"])("대조 — %s · 명부 주택 행이 있으면 종전 안내", (kind) => {
+    render(<Step4 form={originForm(kind, [row("h1")])} onChange={() => {}} />);
+    const { hint } = card();
+    expect(hint).toContain("일시적 2주택 선후");
+    expect(hint).not.toContain(TRANSFER.RIGHT_ONE_HOUSE_SPECIAL);
   });
 });
