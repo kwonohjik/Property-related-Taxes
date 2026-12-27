@@ -208,6 +208,9 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
     duplicateOwnedUnavoidableOutsideCapitalRows(houses, form.transferDate, householdView.assets?.[0]?.assetKind).map((d) => [d.index, d.firstIndex]),
   );
   // MHS2612-MS-59 — 중과 축 ⑧은 양도일 현재 보유 행만(④ 엔진 명부·⑫와 같은 `housesOwnedAtTransfer`). 취득일·기준시가 필수는 그대로 모든 행에 건다.
+  // ④ `buildHousesPayload`가 명부를, `buildHouseholdSpecialPayload`가 행에서 도출한 §155⑥1호·⑦·⑧ 사실을 싣는 자산인가(같은 술어) —
+  //   아니면 행의 중과 축 · 사실 답은 본문에 없으므로 요구하지 않는다(⑧⊋⑫). 취득일·기준시가 필수는 그대로다.
+  const rosterSent = isHousingLike(householdFactsKindOfForm(form));
   const ownedRows = new Set(housesOwnedAtTransfer(houses, form.transferDate, householdView.assets?.[0]?.assetKind));
   for (let i = 0; i < houses.length; i++) {
     const h = houses[i];
@@ -219,6 +222,7 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
       // 공시가격이 결론에 쓰이는 행만 막는다(가액기준 지역·장기임대·§99의4⑤ — `calcHouseRowPriceRequired`). 수도권 일반 행은 비워도 된다.
       if (calcHouseRowPriceRequired(h, form) && (!h.officialPrice || parseAmount(h.officialPrice) <= 0))
         return fieldError(rowKey, `${label}: 기준시가(공시가격)를 입력하세요.`);
+      if (!rosterSent) return null;
       // 중과 축(상속 5년·장기임대·3호·⑪·부득이·4호·8호의2·3호/7호 기산·§155⑧) — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
       const surchargeIssue = ownedRows.has(h) ? houseRowSurchargeAxisIssue(h, label, form.transferDate, uocDuplicateOf.get(i)) : null;
       if (surchargeIssue) return fieldError(rowKey, surchargeIssue);

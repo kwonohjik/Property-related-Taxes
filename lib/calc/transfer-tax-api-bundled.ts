@@ -30,6 +30,7 @@ import { buildNonBusinessLandRaw } from "./non-business-land-request";
 import { buildFractionalShareNblRecord } from "./non-business-land-request";
 import { buildAppurtenantExcessFacts } from "./appurtenant-excess-facts";
 import { axisBShareNoticeDate } from "./axis-b-reduction-notice-date";
+import { withAxisBCompensation } from "./axis-b-compensation";
 import { appurtenantExcessShareView } from "./appurtenant-excess-facts";
 import { companionRegulatedFlags } from "./effective-regulated-at-acquisition";
 
@@ -94,7 +95,9 @@ export function buildBundledPrimaryPayload(c: {
       //    신고 단위 1회만 보내고 엔진이 §100② 후단(가액 비례)으로 안분한다(Q08).
       //    자산별 직접 입력분(`transferExpense`)은 그대로 `directExpenses`로 더해진다.
       .map((a, ci) => {
-        const companionAsset = neutralizeCarryoverDonorSplitForCompanion(fractionalBundleMerge ? mergePrimaryBasic(a, primary) : a, true);
+        // 축 B 지분 카드의 §77 보상액은 물건 단위 사실 — 첫 카드 값을 싣는다(⑤·⑧과 같은 leaf).
+        const shareRows = fractionalBundleMerge ? { ...a, reductions: withAxisBCompensation(a.reductions, primary) } : a;
+        const companionAsset = neutralizeCarryoverDonorSplitForCompanion(fractionalBundleMerge ? mergePrimaryBasic(shareRows, primary) : a, true);
         const payload = buildAssetPayload(companionAsset, effBundledSaleMode, form.transferDate, totalContractPrice, undefined, form.assets[0], form.isOneHousehold, companionBgDebtOverrides?.[ci + 1], form, fractionalBundleMerge ? axisBShareNoticeDate(primary) : undefined);
         // ⑬ 축 B 토지 지분 — 첫 카드 정밀판정을 이 지분 취득 사실로 다시 판정하게 싣는다(없으면 첫 카드 표지 `true`만 남아 «사업용» 판정이어도 +10%p).
         // NBL2611-V6-PU01 — 비지분 컴패니언 토지도 자기 카드의 정밀판정을 싣는다. 종전에는 raw가 없어 화면이 「무조건 사업용」·「사업용」을

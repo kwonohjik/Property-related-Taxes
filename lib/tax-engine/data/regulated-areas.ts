@@ -389,8 +389,9 @@ export function isRegulatedByAddressIn(
 
   if (!region) {
     const covered = coveredSidoNamesOf(regions).has(sido);
-    // 2026-11 리뷰 D-58 — 시·도 한 어절만 있는 주소(시군구 없음): 그 시·도 안에 그날 지정된 곳이 있으면 「미지정」으로 단정하지 않는다.
-    if (covered && !sigungu) {
+    // 2026-11 리뷰 D-58 — 시·군·구가 없는 주소: 그 시·도 안에 그날 지정된 곳이 있으면 「미지정」으로 단정하지 않는다.
+    //   둘째 어절이 「시·군·구」로 끝나지 않으면(「광주광역시 치평동」·도로명) 지역 항목과 맞지 않는 한 시·군·구를 적지 않은 것이다.
+    if (covered && !/[시군구]$/.test(sigungu)) {
       const anyInSido = regions.some((r) => r.name.split(/\s+/)[0] === sido && findActiveDesignation(r.designations, date) !== null);
       return anyInSido
         ? {

@@ -19,6 +19,9 @@ import { selfFarmingOwnYearsSufficient } from "@/lib/calc/self-farming-own-years
 import { selfFarmingDecedentAggregable } from "@/lib/calc/self-farming-own-years";
 import { axisBEffectiveAsset } from "@/lib/calc/axis-b-effective-asset";
 import { reductionNoticeDateOf } from "@/lib/calc/axis-b-reduction-notice-date";
+import { sharedCompensationOf } from "@/lib/calc/axis-b-compensation";
+import type { AxisBCompensation } from "@/lib/calc/axis-b-compensation";
+import { isFractionalRatioStr } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { REPLACEMENT_LAND_SUNSET_LABEL } from "@/lib/tax-engine/replacement-land-reduction";
 import { FARMING_LIMIT_REMAINDER_RULING } from "@/lib/tax-engine/farming-limit-remainder-notice";
 
@@ -32,6 +35,7 @@ function AssetReductionBlock({
   assetIndex,
   transferDate,
   noticeDateFallback,
+  sharedCompensation,
   filedFrom2027,
   onFiledChange,
   onChange,
@@ -41,6 +45,8 @@ function AssetReductionBlock({
   transferDate: string;
   /** §77 사업인정고시일 칸의 표시 fallback(행 값이 비었을 때) — ④·⑧과 같은 leaf(`reductionNoticeDateOf`). 저장하지 않는다(mirror-pattern). */
   noticeDateFallback: string;
+  /** 축 B 지분 카드가 읽는 첫 카드의 §77 보상액 — 있으면 금액 칸은 읽기 전용이다(④·⑧과 같은 leaf `sharedCompensationOf`). 저장하지 않는다. */
+  sharedCompensation?: AxisBCompensation;
   /** 2027.1.1. 이후 예정 · 확정신고 여부 — 신고 단위 값(중과 완화 질문과 공용). §97의10 부칙 §59② 선택에 쓴다. */
   filedFrom2027: TransferFormData["filedFrom2027"];
   onFiledChange: (v: Exclude<TransferFormData["filedFrom2027"], "">) => void;
@@ -58,6 +64,8 @@ function AssetReductionBlock({
 
   const selfFarming = reductions.find((r) => r.type === "self_farming");
   const expropriation = reductions.find((r) => r.type === "public_expropriation");
+  // 지분 모드의 보상액은 지분 몫이 아니라 물건 전체 값이다 — 중과 5호 판정이 물건 전체 양도가액과 견준다(SR1225-60).
+  const fractionalShare = isFractionalRatioStr(asset.ownershipNumerator, asset.ownershipDenominator);
   const gbDesignated = reductions.find((r) => r.type === "gb_designated_land");
   const replacementLand = reductions.find((r) => r.type === "replacement_land_comp");
   const publicRentalLand = reductions.find((r) => r.type === "public_rental_land");
@@ -260,13 +268,26 @@ function AssetReductionBlock({
                 : "현금 10%, 채권 15% (3년 30%, 5년 40%). 연간 한도 1억원. (2024.12.31 이전 양도분)"}
             </p>
           </div>
+          {sharedCompensation ? (
+            <p className="text-xs text-muted-foreground" data-testid="expr-77-shared-compensation">
+              보상액은 물건 단위 사실이라 첫 번째 지분 카드의 물건 전체(100%) 보상액을 그대로 씁니다 — 고치려면 첫 번째 지분 카드에서 입력하세요.
+            </p>
+          ) : (
+            fractionalShare && (
+              <p className="text-xs text-muted-foreground" data-testid="expr-77-full-basis">
+                현금 · 채권 보상액은 지분 몫이 아니라 <b>물건 전체(100%) 보상액</b>을 입력하세요.
+              </p>
+            )
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium mb-1">현금 보상액</label>
               <CurrencyInput
                 label=""
                 data-field="reduction.public_expropriation.expropriationCash"
-                value={expropriation.expropriationCash}
+                data-testid="expr-77-cash"
+                disabled={!!sharedCompensation}
+                value={(sharedCompensation ?? expropriation).expropriationCash}
                 onChange={(v) =>
                   updateReduction("public_expropriation", { expropriationCash: v } as Partial<AssetReductionForm>)
                 }
@@ -276,7 +297,9 @@ function AssetReductionBlock({
               <label className="block text-xs font-medium mb-1">채권 보상액</label>
               <CurrencyInput
                 label=""
-                value={expropriation.expropriationBond}
+                data-testid="expr-77-bond"
+                disabled={!!sharedCompensation}
+                value={(sharedCompensation ?? expropriation).expropriationBond}
                 onChange={(v) =>
                   updateReduction("public_expropriation", { expropriationBond: v } as Partial<AssetReductionForm>)
                 }
@@ -644,6 +667,8 @@ export function Step5({
           transferDate={form.transferDate ?? ""}
           // 축 B 지분 카드는 ② 양도정보가 숨어 자기 고시일 칸이 없다 — 첫 카드 값을 보여 준다(C9). 표시 전용, store에 쓰지 않는다.
           noticeDateFallback={reductionNoticeDateOf(form, i)}
+          // 보상액도 물건 단위 — 첫 카드 값을 읽기 전용으로 보인다(④·⑧과 같은 leaf)
+          sharedCompensation={sharedCompensationOf(form, i)}
           filedFrom2027={form.filedFrom2027}
           onFiledChange={(filedFrom2027) => onChange({ filedFrom2027 })}
           onChange={(patch) => updateAsset(i, patch)}

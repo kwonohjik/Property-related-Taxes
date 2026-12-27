@@ -13,11 +13,14 @@
  * 🔑 안내 문구는 두 화면이 갈린다(MHS2612-MS-16) — 판정 메뉴(Step2)는 「취득일」에 헐기 전 종전주택 취득일을 넣는 것이 원칙(Step3 규약)이고,
  *    계산기(Step4)는 「취득일」에 완공일을 두고 이 칸에 헐기 전 날짜를 넣는다(1단계 자산 종류 「재개발/재건축 APT」가 장특을 청산금 납부분과 나눠 센다).
  *    어느 입력도 ⑧로 막지 않는다 — 원조합원이면 이 날짜가 엔진·④·화면 게이트의 한시 유예 보유기간 기산에 같이 쓰인다.
+ * 🔑 명부 주택 행이 없으면(권리만 있는 세대 · 카드 임대 호만) 일시적 2주택을 말하지 않는다 — §155① 대체(`sellingHousePreviousDateOverride`)가 닫혀 있고,
+ *    입주권·분양권 일시적 특례(§156의2·§156의3)는 이 날짜를 읽지 않는다(route anchor `followup-rights-only-selling-origin`).
  * 🔴 미러링을 하지 않는다 — 갈래를 「일반 취득」으로 바꾸면 날짜를 onChange에서 함께 비운다(useEffect 아님).
  */
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 
 interface Props {
@@ -30,31 +33,39 @@ interface Props {
    * 상가·토지 출자 갈래(위기 취득 특례 배제 · 집행기준 104-0-9)가 판정에 닿지 않는다 — 갈래 자체를 열지 않는다. 계산기·다주택 중과 판정 메뉴는 연다.
    */
   hideSurchargeInputs?: boolean;
+  /** 명부 주택 행이 0개인가 — 이 날짜가 일시적 2주택 선후에 쓰이지 않는다. 안내 문구만 가른다. */
+  noHouseRows?: boolean;
 }
 
-const SELF_REBUILD_HINT =
+/** 명부 주택 행이 없을 때 「일시적 2주택 선후」 대신 붙이는 문장 */
+const NO_HOUSE_ROWS_NOTE = ` 조합원입주권·분양권 일시적 특례(${TRANSFER.RIGHT_ONE_HOUSE_SPECIAL} · ${TRANSFER.PRESALE_ONE_HOUSE_SPECIAL})의 종전주택 취득일에는 이 날짜가 반영되지 않습니다 — 두 특례는 위 「취득일」로 판정합니다.`;
+const selfRebuildHint = (noHouseRows: boolean) =>
   // SR1225-144 (결정 Q-52) — 위기 취득 특례 판정일을 더한다
-  "비과세 보유기간·장기보유특별공제는 위 「취득일」대로이고, 이 날짜는 일시적 2주택 선후에 쓰입니다. 위기 취득 특례(2009.3.16.~2012.12.31. 취득)는 이 날짜(종전주택 취득일)로 판정합니다. 다주택 중과 한시 유예 보유기간은 완공일부터 셉니다(확인 필요).";
-const ORIGINAL_MEMBER_HINT_MENU =
-  "원조합원 주택은 위 「취득일」에 헐기 전 종전주택 취득일을 넣는 것이 원칙입니다(같은 날짜를 여기에도). 이 날짜는 일시적 2주택 선후와 다주택 중과 한시 유예 보유기간 기산에 쓰입니다.";
-const ORIGINAL_MEMBER_HINT_CALC =
+  `비과세 보유기간·장기보유특별공제는 위 「취득일」대로${noHouseRows ? "입니다" : "이고, 이 날짜는 일시적 2주택 선후에 쓰입니다"}. 위기 취득 특례(2009.3.16.~2012.12.31. 취득)는 이 날짜(종전주택 취득일)로 판정합니다. 다주택 중과 한시 유예 보유기간은 완공일부터 셉니다(확인 필요).${noHouseRows ? NO_HOUSE_ROWS_NOTE : ""}`;
+const originalMemberMenuHint = (noHouseRows: boolean) =>
+  `원조합원 주택은 위 「취득일」에 헐기 전 종전주택 취득일을 넣는 것이 원칙입니다(같은 날짜를 여기에도). 이 날짜는 ${noHouseRows ? "" : "일시적 2주택 선후와 "}다주택 중과 한시 유예 보유기간 기산에 쓰입니다.${noHouseRows ? NO_HOUSE_ROWS_NOTE : ""}`;
+const originalMemberCalcHint = (noHouseRows: boolean) =>
   // SR1225-94 — 단기세율도 위 「취득일」로 센다 · 브라우저 확인(F2) — 위기 취득 특례도 이 날짜(종전주택 취득일)로 판정한다(K-2 · 결정 Q-52 대조)
-  "재개발·재건축 원조합원 신축주택은 1단계 자산 종류를 「재개발/재건축 APT」로 입력해야 장기보유특별공제를 청산금 납부분과 나눠 셉니다. 단기세율과 장기보유특별공제는 위 「취득일」로 셉니다. 이 날짜는 일시적 2주택 선후, 다주택 중과 한시 유예 보유기간 기산과 위기 취득 특례(2009.3.16.~2012.12.31. 취득) 판정에 쓰입니다.";
+  `재개발·재건축 원조합원 신축주택은 1단계 자산 종류를 「재개발/재건축 APT」로 입력해야 장기보유특별공제를 청산금 납부분과 나눠 셉니다. 단기세율과 장기보유특별공제는 위 「취득일」로 셉니다. 이 날짜는 ${noHouseRows ? "" : "일시적 2주택 선후, "}다주택 중과 한시 유예 보유기간 기산과 위기 취득 특례(2009.3.16.~2012.12.31. 취득) 판정에 쓰입니다.${noHouseRows ? NO_HOUSE_ROWS_NOTE : ""}`;
 
-const NON_HOUSE_HINT =
-  "상가를 출자해 재건축된 주택은 새로 취득한 주택이라 일시적 2주택 선후와 다주택 중과 한시 유예 보유기간 기산은 위 「취득일」(완공일)대로입니다(건물 취득일부터 셀 수 있어 결론이 달라질 수 있으면 결과에 확인 필요가 표시됩니다). " +
+const nonHouseHint = (noHouseRows: boolean) =>
+  `상가를 출자해 재건축된 주택은 새로 취득한 주택이라 ${noHouseRows ? "" : "일시적 2주택 선후와 "}다주택 중과 한시 유예 보유기간 기산은 위 「취득일」(완공일)대로입니다(건물 취득일부터 셀 수 있어 결론이 달라질 수 있으면 결과에 확인 필요가 표시됩니다). ` +
   "이 날짜는 2009.3.16.~2012.12.31. 취득 주택의 위기 취득 특례(기본세율) 적용에서 상가를 2009.3.15. 이전에 소유했는지 가리는 데만 쓰입니다(집행기준 104-0-9). 모르면 비워 두세요 — 이전에 소유한 것으로 보고 확인 필요를 표시합니다. " +
   "집행기준 본문은 주택재건축사업의 상가만 말하므로, 재개발사업이거나 상가가 아닌 토지(나대지 등)를 출자했다면 「일반 취득」을 고르세요. " +
   // SR1225-35 — 「일반 취득」으로 고르면 상속받은 토지를 출자한 사실이 엔진에 닿지 않는다(상속주택 특례 판정)
   "다만 상속받은 토지를 출자했다면 자산 종류를 「재개발/재건축 APT」로 입력하세요 — 토지 · 상가를 상속받아 출자한 주택은 상속받은 주택(상속주택 특례)으로 보지 않습니다.";
 
-export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false, hideSurchargeInputs = false }: Props) {
+export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false, hideSurchargeInputs = false, noHouseRows = false }: Props) {
   const kind = asset.sellingHouseRebuildKind;
   const nonHouse = kind === "original_member_non_house";
   return (
-    <ToneCard tone="violet" bodyClassName="space-y-2.5" title="양도하는 주택은 어떻게 취득했습니까 (일시적 2주택)">
+    <ToneCard tone="violet" bodyClassName="space-y-2.5" title={`양도하는 주택은 어떻게 취득했습니까${noHouseRows ? "" : " (일시적 2주택)"}`}>
       <p className="text-micro text-muted-foreground" data-testid="selling-house-origin-intro">
-        헐고 다시 지은 주택은 기존주택의 연장이라 일시적 2주택의 선후를 사용승인일이 아니라 <b>헐기 전 주택 취득일</b>로 봅니다. 해당하지 않으면 「일반 취득」을 두세요.
+        {noHouseRows ? (
+          <>헐고 다시 지은 주택이나 원조합원 주택이면 해당하는 것을 고르세요 — 위기 취득 특례와 다주택 중과 한시 유예 판정에 쓰입니다. 해당하지 않으면 「일반 취득」을 두세요.</>
+        ) : (
+          <>헐고 다시 지은 주택은 기존주택의 연장이라 일시적 2주택의 선후를 사용승인일이 아니라 <b>헐기 전 주택 취득일</b>로 봅니다. 해당하지 않으면 「일반 취득」을 두세요.</>
+        )}
       </p>
       <RadioCardGroup
         name="sellingHouseRebuildKind"
@@ -87,7 +98,7 @@ export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false,
             onChange={(v) => onUpdate({ sellingHouseRebuildKind: kind, sellingHouseExistingAcquisitionDate: v, sellingHouseApprovalDate: undefined })}
           />
           <p className="text-xs text-muted-foreground" data-testid="selling-house-origin-hint">
-            {kind === "original_member_house" ? (judgmentMenu ? ORIGINAL_MEMBER_HINT_MENU : ORIGINAL_MEMBER_HINT_CALC) : SELF_REBUILD_HINT}
+            {kind === "original_member_house" ? (judgmentMenu ? originalMemberMenuHint : originalMemberCalcHint)(noHouseRows) : selfRebuildHint(noHouseRows)}
           </p>
         </div>
       )}
@@ -100,7 +111,7 @@ export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false,
             onChange={(v) => onUpdate({ sellingHouseRebuildKind: kind, sellingHouseExistingAcquisitionDate: undefined, sellingHouseApprovalDate: v })}
           />
           <p className="text-xs text-muted-foreground" data-testid="selling-house-origin-hint">
-            {NON_HOUSE_HINT}
+            {nonHouseHint(noHouseRows)}
           </p>
         </div>
       )}

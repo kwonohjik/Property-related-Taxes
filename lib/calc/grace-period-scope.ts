@@ -38,6 +38,7 @@ import { isHousingLike } from "./housing-like-asset";
 import { householdFactsAssetOf } from "./household-facts-asset";
 import { housingPlusRightsAtTransfer } from "./household-house-count";
 import { cardRentalSurchargeHouseCount } from "./card-rental-house-count";
+import { sellingOriginHouseRows } from "./card-rental-house-count";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 
 export function gracePeriodInScope(
@@ -54,7 +55,7 @@ export function gracePeriodInScope(
   // 한시배제 창 안 = 증명 가능한 no-op (위 ⚠️).
   //   보유기간 기산일은 ④ 와이어(원조합원 기존주택 취득일 · 상속개시일 · 이월과세 증여 등기접수일)와 같은 leaf다 — MHS2612-MS-16·MS-24.
   const cardRentalHouses = cardRentalSurchargeHouseCount(form);
-  if (isSurchargeSuppressedForPrimary(form.transferDate, primary, (form.houses?.length ?? 0) + cardRentalHouses)) return false;
+  if (isSurchargeSuppressedForPrimary(form.transferDate, primary, sellingOriginHouseRows(form))) return false;
   if (!form.isOneHousehold) return false;
   // MHS2612-MS-04 — 주택 + 양도일 현재 권리 수(D-2·D-3). 종전은 주택만 세어 1+권리 세대의 입력이 ⑤·④·⑧ 모두 닫혔다.
   if (housingPlusRightsAtTransfer(form, primary.assetKind) + cardRentalHouses < 2) return false;

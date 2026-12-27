@@ -22,6 +22,7 @@ import { rentalHousingPathApplies } from "@/lib/tax-engine/transfer-reductions/t
 import { toRentalHousingExceptionApi } from "./transfer-tax-api-rental-housing";
 import { axisBEffectiveAsset } from "./axis-b-effective-asset";
 import { reductionNoticeDateOf } from "./axis-b-reduction-notice-date";
+import { sharedCompensationOf } from "./axis-b-compensation";
 import { asksFiledFrom2027ForLand, publicRentalLandFiledIssue } from "./surcharge-relief-scope";
 import { isAxisBShareCard } from "./axis-b-reduction-notice-date";
 import { canCalcReductionPhd } from "@/lib/tax-engine/transfer-reductions";
@@ -228,8 +229,10 @@ export function validateStep2Reductions(step: number, form: TransferFormData): V
           if (causeReason && !causeReason.unconfirmed) return fail(`${causeReason.message} 감면 선택을 해제하세요.`);
         }
         if (r.type === "public_expropriation") {
-          const cash = parseAmount(r.expropriationCash || "0");
-          const bond = parseAmount(r.expropriationBond || "0");
+          // 축 B 지분 카드는 첫 카드 보상액(④·⑤와 같은 leaf `sharedCompensationOf`)
+          const comp = sharedCompensationOf(form, ai) ?? r;
+          const cash = parseAmount(comp.expropriationCash || "0");
+          const bond = parseAmount(comp.expropriationBond || "0");
           if (cash + bond <= 0) return fail(fieldError("reduction.public_expropriation.expropriationCash", "현금 또는 채권 보상액 중 최소 하나를 입력하세요."));
           // 고시일 fallback: reduction 미입력 시 Step1 단일 소스(expropriationNoticeDate) — UI↔validate 모순 방지.
           // 축 B 지분 카드는 첫 카드 값(C9 — ④·⑤와 같은 leaf `reductionNoticeDateOf`)
