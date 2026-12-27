@@ -41,6 +41,7 @@ import { parseInstallmentRequest } from "@/lib/calc/inheritance-installment-sche
 import { runInstallmentSchedule } from "@/lib/calc/inheritance-installment-schedule";
 import type { InstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
 import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { lateFilingSplitBlockReason } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceNineMonthReason } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { extendedFilingDeadline } from "@/lib/calc/filing-deadline";
 
@@ -67,6 +68,8 @@ interface InheritanceProps extends CommonProps {
   familyBusiness?: InstallmentFbSelection;
   /** 물납 신청액(별지9호 ㊸) — 연부연납 대상에서 뺀다 */
   paymentInKindAmount?: number;
+  /** 기한 후 신고일 — 있으면 분납이 없어 분납 안내로 가라고 하지 않는다 */
+  lateFilingDate?: string;
 }
 
 interface GiftProps extends CommonProps {
@@ -181,7 +184,9 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
     if (!enabled) return null;
     // 상속만 — 연부연납을 끄면 분납 카드가 나오는 금액(1천만원 초과). 증여는 분납 카드가 따로 늘 보인다
     const splitAvailable =
-      props.taxKind !== "gift" && isInstallmentSplitEligible(finalTax - (props.paymentInKindAmount ?? 0));
+      props.taxKind !== "gift" &&
+      !lateFilingSplitBlockReason(props.lateFilingDate) &&
+      isInstallmentSplitEligible(finalTax - (props.paymentInKindAmount ?? 0));
     return (
       <ToneCard tone="amber" title="연부연납 (상증법 §71)">
         <p className="text-xs" data-testid="installment-deferral-ineligible">

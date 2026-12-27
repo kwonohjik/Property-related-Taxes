@@ -1,8 +1,8 @@
 /**
  * Anchor — 분납·연부연납 카드 (별지9호 리뷰 2026-12 N-57 · N-72 · N-76)
  *
- *   N-57: 기한 후 신고일이 분납기한(§70② 납부기한 경과 후 2개월, 국세기본법 §5① 연장 반영)보다 뒤면
- *         분납할 수 없다 — ㊹·분납 일정을 비우고 이유를 적는다. 2개월 안의 기한 후 신고는 확인 필요.
+ *   N-57: 기한 후 신고는 분납하지 않고 전액을 바로 납부한다(사용자 결정 2026-12-27) — 분납기한
+ *         (§70② 납부기한 경과 후 2개월) 안에 신고해도 같다. ㊹·분납 일정을 비우고 이유를 적는다.
  *         증여(분납 카드 공용 · 별지10호 (52))도 같다.
  *   N-72: 연부연납을 켰는데 2천만원 이하면 대상이 아닌 이유를 적는다(상속·증여).
  *   N-76: 분납 희망액 0은 0이다. 빈칸(미입력)은 종전대로 최대 분납액.
@@ -69,7 +69,7 @@ const SLICE = {
   decedentType: "resident" as const, foreignAddressHeir: undefined,
 };
 
-describe("N-57 · 기한 후 신고일이 분납기한보다 뒤 — 상속", () => {
+describe("N-57 · 기한 후 신고는 분납 없음 — 상속", () => {
   const view = (lateFilingDate: string) => {
     const r = runInheritance(3_000_000_000, lateFilingDate);
     render(
@@ -80,37 +80,38 @@ describe("N-57 · 기한 후 신고일이 분납기한보다 뒤 — 상속", ()
     );
   };
 
-  it("분납기한 뒤 신고: ㊹ 빈칸 · 일정 없음 · 이유를 적고, ㊺ = ㊶ − ㊷ − ㊸ − ㊹", () => {
-    view("2027-03-15");
+  // 분납기한 2027-02-01 — 그 뒤(03-15)와 그 안(02-01) 모두 같다
+  it.each(["2027-03-15", "2027-02-01"])("기한 후 신고(%s): ㊹ 빈칸 · 일정 없음 · 이유를 적고, ㊺ = ㊶ − ㊷ − ㊸ − ㊹", (lateDate) => {
+    view(lateDate);
     expect(cell("㊹")).toBe(0);
     expect(cell("㊶")).toBeGreaterThan(0);
     expect(cell("㊺")).toBe(cell("㊶") - cell("㊷") - cell("㊸") - cell("㊹"));
     expect(screen.queryByTestId("split-payment-second")).toBeNull();
     expect(screen.queryByTestId("split-payment-due-date")).toBeNull();
     expect(screen.queryByTestId("split-payment-max")).toBeNull();
-    const reason = screen.getByTestId("split-payment-late-blocked").textContent ?? "";
-    expect(reason).toContain("2027-02-01");
-    expect(reason).toContain("2027-03-15");
-    expect(reason).toContain("분납할 수 없습니다");
-    // 별지9호 「신고서 항목 주석」도 지난 분납기한이 아니라 이유를 적는다
+    expect(screen.getByTestId("split-payment-late-blocked").textContent).toContain("전액");
+    // 별지9호 「신고서 항목 주석」도 분납기한이 아니라 이유를 적는다
     const ff9 = screen.getByTestId("ff9-cover-section").parentElement!.textContent ?? "";
-    expect(ff9).toContain("분납할 수 없습니다");
+    expect(ff9).toContain("분납을 적용하지 않고");
     expect(ff9).not.toContain("분납기한 2027");
   });
 
-  it("분납기한 안의 기한 후 신고: ㊹ 그대로 + 확인 필요 안내", () => {
-    view("2027-02-01");
-    expect(amountOf("split-payment-second")).toBeGreaterThan(0);
-    expect(cell("㊹")).toBe(amountOf("split-payment-second"));
-    expect(cell("㊺")).toBe(cell("㊶") - cell("㊹"));
-    expect(screen.queryByTestId("split-payment-late-blocked")).toBeNull();
-    expect(screen.getByTestId("split-payment-late-notice").textContent).toContain("확인");
+  it("㊹·검증 공용 함수: 기한 후 신고일이 있으면 분납 없음, 정기신고는 그대로", () => {
+    expect(inheritanceSplitPaymentFilingAmount(50_000_000, { ...SLICE, lateFilingDate: "2027-02-01" })).toBeUndefined();
+    expect(inheritanceSplitPaymentFilingAmount(50_000_000, { ...SLICE, lateFilingDate: "" })).toBe(25_000_000);
   });
 
-  it("경계: 늘어난 분납기한 다음 날부터 ㊹ 없음 (검증·㊹ 공용 함수)", () => {
-    expect(inheritanceSplitPaymentFilingAmount(50_000_000, { ...SLICE, lateFilingDate: "2027-02-01" })).toBe(25_000_000);
-    expect(inheritanceSplitPaymentFilingAmount(50_000_000, { ...SLICE, lateFilingDate: "2027-02-02" })).toBeUndefined();
-    expect(inheritanceSplitPaymentFilingAmount(50_000_000, { ...SLICE, lateFilingDate: "" })).toBe(25_000_000);
+  it("연부연납 대상이 아닐 때, 기한 후 신고에는 분납 안내로 가라고 하지 않는다", () => {
+    const r = runInheritance(650_000_000, "2027-01-15");
+    render(
+      <InheritanceTaxResultView
+        result={wire(r)} onReset={() => {}} onBack={() => {}} heirs={HEIRS} estateItems={estate(650_000_000)}
+        deathDate={DEATH} installmentEnabled installmentYears="10" lateFilingDate="2027-01-15"
+      />,
+    );
+    const t = screen.getByTestId("installment-deferral-ineligible").textContent ?? "";
+    expect(t).toContain("2천만원 이하라 연부연납 대상이 아닙니다");
+    expect(t).not.toContain("분납");
   });
 });
 
@@ -119,10 +120,10 @@ describe("N-57 · 증여도 같다 — 별지10호 (52)와 분납 카드", () =>
     ...INITIAL_FORM, giftDate: DEATH, filingStatus: "late" as const, lateFilingDate, splitPaymentEnabled: true,
   });
 
-  it("④ 분납기한 뒤 신고면 분납 신청을 엔진에 보내지 않는다(분납기한 안이면 보낸다)", () => {
+  it("④ 기한 후 신고면 분납 신청을 엔진에 보내지 않는다(분납기한 안이어도)", () => {
     expect(buildGiftTaxInput(form("2026-12-01")).applyInstallmentSplit).toBe(false);
-    expect(buildGiftTaxInput(form("2026-11-02")).applyInstallmentSplit).toBe(true);
-    expect(buildGiftTaxInput(form("2026-11-03")).applyInstallmentSplit).toBe(false);
+    expect(buildGiftTaxInput(form("2026-11-02")).applyInstallmentSplit).toBe(false);
+    expect(buildGiftTaxInput({ ...form("2026-11-02"), filingStatus: "on_time" }).applyInstallmentSplit).toBe(true);
   });
 
   it("카드: 일정 없이 이유를 적는다", () => {
@@ -141,7 +142,7 @@ describe("N-57 · 증여도 같다 — 별지10호 (52)와 분납 카드", () =>
     );
     expect(screen.queryByTestId("split-payment-second")).toBeNull();
     expect(screen.queryByTestId("split-payment-due-date")).toBeNull();
-    expect(screen.getByTestId("split-payment-late-blocked").textContent).toContain("2026-11-02");
+    expect(screen.getByTestId("split-payment-late-blocked").textContent).toContain("전액");
   });
 });
 

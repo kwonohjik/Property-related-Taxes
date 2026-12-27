@@ -96,11 +96,7 @@ export function LatePaymentPenaltyFields({
         />
         <FieldCard
           label="법정납부기한"
-          hint={
-            statutoryDeadlineHint
-              ? `상증법 §70① — 신고기한과 같습니다 (이 신고의 신고기한: ${statutoryDeadlineHint}). 분납(§70②)은 2개월 뒤가 기한입니다.`
-              : "상증법 §70① — 신고기한과 같습니다. 분납(§70②)은 2개월 뒤가 기한입니다."
-          }
+          hint={`상증법 §70① — 신고기한과 같습니다${statutoryDeadlineHint ? ` (이 신고의 신고기한: ${statutoryDeadlineHint})` : ""}.${filingStatus === "late" ? "" : " 분납(§70②)은 2개월 뒤가 기한입니다."}`}
         >
           <DateInput value={paymentDeadline} onChange={(v) => onChange({ paymentDeadline: v })} />
         </FieldCard>

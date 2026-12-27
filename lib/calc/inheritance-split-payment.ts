@@ -111,18 +111,18 @@ export interface InheritanceSplitPaymentSlice {
   decedentType?: "resident" | "non_resident";
   /** §67④ 외국에 주소를 둔 상속인 9개월 — 빠뜨리면 6개월로 계산되므로 키를 생략할 수 없다 */
   foreignAddressHeir: boolean | undefined;
-  /** 기한 후 신고일(정기신고면 빈칸) — 분납기한보다 뒤면 분납 없음(`lateFilingSplitBlockReason`) */
+  /** 기한 후 신고일(정기신고면 빈칸) — 있으면 분납 없음(`lateFilingSplitBlockReason`) */
   lateFilingDate?: string;
 }
 
 /**
- * 분납 카드(SplitPaymentCard)와 같은 calcInstallmentSplit 호출 — 연부연납 ON·분납 OFF·기한 후 신고일이 분납기한 뒤면 null.
+ * 분납 카드(SplitPaymentCard)와 같은 calcInstallmentSplit 호출 — 연부연납 ON·분납 OFF·기한 후 신고면 null.
  * `payableTax` = `inheritancePayableBaseTax(result, { paymentInKindRequested: ㊸ })` (결정세액이 아니다).
  */
 export function inheritanceSplitPaymentResult(payableTax: number, slice: InheritanceSplitPaymentSlice) {
   if (slice.installmentEnabled || !slice.splitPaymentEnabled) return null;
   const due = getInheritanceFilingDueDates(slice.deathDate, { decedentType: slice.decedentType, foreignAddressHeir: slice.foreignAddressHeir });
-  if (lateFilingSplitBlockReason(due.installment, slice.lateFilingDate)) return null;
+  if (lateFilingSplitBlockReason(slice.lateFilingDate)) return null;
   return calcInstallmentSplit({
     payableTax,
     applyInstallmentSplit: true,

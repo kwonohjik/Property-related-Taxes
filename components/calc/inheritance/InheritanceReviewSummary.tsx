@@ -15,6 +15,7 @@
 
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import type { FormState } from "./shared";
+import { resolveInheritanceFilingStatus } from "./shared";
 import type { Step4Autos } from "./steps";
 import type { HeirRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -119,7 +120,7 @@ export function InheritanceReviewSummary({
 
   const payments: string[] = [];
   if (form.installmentEnabled) payments.push("연부연납");
-  if (form.splitPaymentEnabled) payments.push("분납");
+  if (form.splitPaymentEnabled && resolveInheritanceFilingStatus(form) !== "late") payments.push("분납");
   if (form.paymentInKindEnabled) payments.push("물납");
 
   return (
