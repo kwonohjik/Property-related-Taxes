@@ -31,6 +31,7 @@ export type MultiRosterIssueKind =
   | "missing_presale"
   | "same_day_all_single"
   | "same_day_symmetric"
+  | "same_day_order_mismatch"
   | "marriage_new_acquisition_contradiction"
   | "marriage_new_acquisition_right_notice";
 
@@ -88,6 +89,19 @@ function sameHouseStatus(a: View, b: View): "same" | "different" | "unknown" {
 }
 
 const label = (v: View) => `"${v.item.propertyLabel}"`;
+
+/** 건 P가 같은 날 양도하는 건 Q를 양도일 현재 보유 주택으로 세는가(「먼저 양도」로 고른 행은 빠진다 — ④와 같은 술어). */
+function countsAsHeld(p: View, q: View): boolean {
+  return housesOwnedAtTransfer(p.item.form.houses ?? [], p.transferDate, p.kind).some((r) => rowMatches(r, q));
+}
+/** 건 P의 명부에 Q의 같은 날 양도 순서를 답했는가. */
+function orderAnswered(p: View, q: View): boolean {
+  return (p.item.form.houses ?? []).some((r) => rowMatches(r, q) && r.soldSameDay === true && r.sameDayTransferOrder !== undefined);
+}
+/** 같은 날 묶음 안의 어느 두 건이든 서로 순서를 답했는가 — 그렇다면 「고르세요」 고지(same_day_symmetric) 대신 ②-2가 알린다(SR1225-80). */
+function groupOrderAnswered(group: readonly View[]): boolean {
+  return group.some((v) => group.some((w) => w !== v && orderAnswered(v, w) && orderAnswered(w, v)));
+}
 
 export function collectMultiRosterIssues(properties: readonly PropertyItem[]): MultiRosterIssue[] {
   const views = properties.map(viewOf).filter((v): v is View => v !== null);
@@ -219,7 +233,7 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
           });
         }
       }
-    } else if (counts.every((c) => c === counts[0]) && counts[0] !== 1) {
+    } else if (counts.every((c) => c === counts[0]) && counts[0] !== 1 && !groupOrderAnswered(group)) {
       // 건마다 주택 수가 같고 1채가 아니다(과대 방향) — 서로를 명부에 넣었을 가능성이 크다. 막지 않고 알린다.
       const names = group.map(label).join("·");
       for (const v of group) {
@@ -232,6 +246,32 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
             `같은 날 양도하는 주택은 거주자가 선택한 순서대로 양도한 것으로 보므로(${TRANSFER.SAME_DAY_TRANSFER_ORDER}) 먼저 양도하는 주택은 나중 주택의 명부에서 빠집니다. ` +
             `나중에 양도하는 주택의 「다른 보유 주택 목록」에서 먼저 양도하는 주택에 「같은 날 양도 · 먼저 양도」를 고르면 판정이 달라질 수 있습니다(확인 필요).`,
         });
+      }
+    }
+  }
+
+  // ── ②-2 SR1225-80 같은 날 양도 두 건씩 대조 — 순서는 하나라 두 주택 중 정확히 한쪽만 상대를 보유 주택으로 센다 ──
+  //   서로 센다(서로 「나중」) · 서로 세지 않는다(서로 「먼저」)는 어떤 순서로도 나오지 않는다. 위 ②는 전 건 주택 수가 같거나 1채가 둘 이상일 때만 다룬다.
+  //   막는 조건은 바꾸지 않는다(비차단 고지). 위 ②가 이미 같은 건을 다뤘으면 거른다. 지분 분할(같은 주택)은 뺀다.
+  for (const [date, group] of byDate) {
+    if (group.length < 2) continue;
+    const covered = new Set(issues.filter((i) => i.kind === "same_day_all_single" || i.kind === "same_day_symmetric").map((i) => i.propertyId));
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        const v = group[i], w = group[j];
+        if (sameHouseStatus(v, w) === "same") continue;
+        const vCounts = countsAsHeld(v, w), wCounts = countsAsHeld(w, v);
+        if (vCounts !== wCounts) continue;
+        if (covered.has(v.item.propertyId) && covered.has(w.item.propertyId)) continue;
+        const answered = orderAnswered(v, w) && orderAnswered(w, v);
+        const names = `${label(v)}·${label(w)}`;
+        const message =
+          `${names}은(는) 같은 날(${date}) 양도하는 주택인데 ` +
+          (vCounts ? `두 건 모두 상대를 양도일 현재 보유 주택으로 세었습니다` : `두 건 모두 상대를 보유 주택으로 세지 않았습니다`) +
+          (answered ? ` — 두 건의 답이 서로 맞지 않습니다. ` : `. `) +
+          `같은 날 양도하는 주택은 거주자가 선택한 순서대로 양도한 것으로 보므로(${TRANSFER.SAME_DAY_TRANSFER_ORDER}) 두 주택 중 한쪽만 상대를 보유 주택으로 셉니다. ` +
+          `먼저 양도한 것으로 선택하는 주택의 「다른 보유 주택 목록」에는 상대를 「같은 날 양도 · 나중 양도」로, 나중 주택의 목록에는 상대를 「같은 날 양도 · 먼저 양도」로 적으세요.`;
+        for (const x of [v, w]) issues.push({ kind: "same_day_order_mismatch", propertyId: x.item.propertyId, blocking: false, message });
       }
     }
   }

@@ -80,3 +80,48 @@ describe("SR1225-31 이월과세 건의 명부 대조", () => {
     expect(calcPropertyCompletion(coA([]))).toBe(100);
   });
 });
+
+/**
+ * SR1225-80 — 같은 날 양도 순서는 하나다(소득세법 시행령 §154⑨ — 거주자가 선택하는 순서). 바른 순서에서는 두 주택 중 정확히 한쪽만 상대를 보유 주택으로 센다.
+ * 서로 「나중」([3,3,1] · [3,3,2]) · 서로 「먼저」([2,2,1])는 어떤 순서로도 나오지 않는데 고지가 없었다. 전 건 주택 수가 같을 때만 알렸다.
+ */
+describe("SR1225-80 같은 날 양도 순서의 부분 모순", () => {
+  const D = "2026-06-10";
+  const Fi = { soldSameDay: true, sameDayTransferOrder: "first" } as const;
+  const La = { soldSameDay: true, sameDayTransferOrder: "later" } as const;
+  const rA = (o: Partial<HouseEntry>) => row("A", "2014-01-01", o), rB = (o: Partial<HouseEntry>) => row("B", "2015-01-01", o), rC = (o: Partial<HouseEntry>) => row("C", "2016-01-01", o);
+  const A = (h: HouseEntry[]) => mk("A", "2014-01-01", D, h), B3 = (h: HouseEntry[]) => mk("B", "2015-01-01", D, h), C = (h: HouseEntry[]) => mk("C", "2016-01-01", D, h);
+  const pairNotices = (forms: TransferFormData[]) =>
+    collectMultiRosterIssues(props(forms)).filter((i) => i.kind === "same_day_order_mismatch").map((i) => [i.propertyId, i.blocking]);
+
+  it("E1-80a 바른 순서 [3,2,1] — 고지 없음", () => {
+    expect(kinds([A([rB(La), rC(La)]), B3([rA(Fi), rC(La)]), C([rA(Fi), rB(Fi)])])).toEqual([]);
+  });
+  it("E1-80b [3,3,1] A·B 서로 「나중」 — A·B에 비차단 고지, 「두 건의 답이 서로 맞지 않습니다」", () => {
+    const forms = [A([rB(La), rC(La)]), B3([rA(La), rC(La)]), C([rA(Fi), rB(Fi)])];
+    expect(pairNotices(forms)).toEqual([["p1", false], ["p2", false]]);
+    const msg = collectMultiRosterIssues(props(forms)).find((i) => i.kind === "same_day_order_mismatch")!.message;
+    expect(msg).toContain("두 건의 답이 서로 맞지 않습니다");
+    expect(msg).not.toContain("고르면 판정이 달라질 수 있습니다");
+    expect(validateMultiSettings(settings(forms))).toBeNull();
+  });
+  it("E1-80c [3,3,2] — A·B, B·C 두 짝(B는 짝마다 한 번)", () => {
+    expect(pairNotices([A([rB(La), rC(La)]), B3([rA(La), rC(La)]), C([rA(Fi), rB(La)])])).toEqual([["p1", false], ["p2", false], ["p2", false], ["p3", false]]);
+  });
+  it("E1-80d [2,2,1] A·B 서로 「먼저」 — 막지 않고 고지", () => {
+    const forms = [A([rB(Fi), rC(La)]), B3([rA(Fi), rC(La)]), C([rA(Fi), rB(Fi)])];
+    expect(pairNotices(forms)).toEqual([["p1", false], ["p2", false]]);
+    expect(validateMultiSettings(settings(forms))).toBeNull();
+  });
+  it("E1-80e 2채 + 계속 보유 D, 서로 「먼저」[2,2] — 종전 고지(먼저 양도를 고르세요) 대신 답이 맞지 않는다고 적는다", () => {
+    const rD = row("D", "2010-01-01");
+    const forms = [A([rB(Fi), rD]), B3([rA(Fi), rD])];
+    const issues = collectMultiRosterIssues(props(forms));
+    expect(issues.map((i) => [i.kind, i.propertyId, i.blocking])).toEqual([["same_day_order_mismatch", "p1", false], ["same_day_order_mismatch", "p2", false]]);
+    expect(issues[0].message).toContain("두 건의 답이 서로 맞지 않습니다");
+  });
+  it("막는 조건은 그대로 — 전 건 1채(서로 비움)는 종전 차단만, 순서를 안 고른 서로 등재는 종전 고지만", () => {
+    expect(kinds([A([]), B3([])]).map((k) => k[0])).toEqual(["same_day_all_single", "same_day_all_single"]);
+    expect(kinds([A([rB({})]), B3([rA({})])]).map((k) => k[0])).toEqual(["same_day_symmetric", "same_day_symmetric"]);
+  });
+});
