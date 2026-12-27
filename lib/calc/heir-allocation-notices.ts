@@ -164,9 +164,14 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     const basis = data.specialCreditBasisAdjusted
       ? " 다만 이 금액은 상속세 산출세액에 세대생략 할증을 더하고 일반 증여세액공제를 먼저 뺀 나머지와 비교한 차액입니다 — 이 비교 기준은 법문에 직접 정해져 있지 않아 확인 필요입니다."
       : "";
+    const inRows = data.specialCreditNonRefundableInRows;
+    const place =
+      inRows > 0
+        ? `이 중 ${fmt(inRows)}원은 상속인별 표에 특례 증여세 공제로 들어 있어 ⑮ 합계가 결정세액과 다를 수 있습니다(확인 필요).`
+        : "이 금액은 ⑬~⑮ 합계에 들어가지 않습니다.";
     out.push({
       key: "special-credit-non-refundable-note",
-      text: `조특법 특례 증여세액(창업자금·가업승계) 중 ${fmt(data.specialCreditNonRefundable)}원은 공제할 상속세가 남지 않아 공제하지 않았습니다 — 특례 증여세액 공제 규정(${specialCreditCitation(data.deathDate, "후단")})은 「공제할 증여세액이 상속세 산출세액보다 많은 경우 그 차액에 상당하는 증여세액은 환급하지 아니한다」고 정합니다. 이 금액은 ⑬~⑮ 합계에 들어가지 않습니다.${basis}`,
+      text: `조특법 특례 증여세액(창업자금·가업승계) 중 ${fmt(data.specialCreditNonRefundable)}원은 공제할 상속세가 남지 않아 공제하지 않았습니다 — 특례 증여세액 공제 규정(${specialCreditCitation(data.deathDate, "후단")})은 「공제할 증여세액이 상속세 산출세액보다 많은 경우 그 차액에 상당하는 증여세액은 환급하지 아니한다」고 정합니다. ${place}${basis}`,
     });
   }
 

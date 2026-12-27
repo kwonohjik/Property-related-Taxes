@@ -35,6 +35,7 @@ import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { section22FormIssues } from "@/lib/calc/financial-deduction-form";
 import { passbookEchoIssue, presumedEraIssue, presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderInputIssue } from "@/lib/calc/corporate-shareholder-input-issue";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
 import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
@@ -152,6 +153,7 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   gender: "성별",
   isFetus: "태아 여부",
   heirId: "상속인",
+  shareholders: "주주 명세",
 
   // ── priorGiftSchema (사전증여 행)
   doneeId: "수증자",
@@ -173,6 +175,14 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   debtAmount: "채무액",
 };
 
+/** 영리법인 주주(`heirs[].shareholders[]`) 안의 필드 — `name`이 자산의 「자산 명칭」과 겹쳐 따로 둔다 */
+const SHAREHOLDER_FIELD_LABELS: Record<string, string> = {
+  relation: "구분",
+  heirRef: "연결된 상속인",
+  name: "주주 성명",
+  shareRatio: "지분율",
+};
+
 interface ApiIssue {
   path: string[];
   message: string;
@@ -182,12 +192,14 @@ interface ApiIssue {
 export function labelForInheritancePath(path: string[]): string {
   if (path.length === 0) return "입력";
   const parts: string[] = [];
+  let inShareholders = false;
   for (const seg of path) {
     if (/^\d+$/.test(seg)) {
       parts.push(`${Number(seg) + 1}번`);
     } else {
-      parts.push(INHERITANCE_FIELD_LABELS[seg] ?? seg);
+      parts.push((inShareholders ? SHAREHOLDER_FIELD_LABELS[seg] : undefined) ?? INHERITANCE_FIELD_LABELS[seg] ?? seg);
     }
+    if (seg === "shareholders") inShareholders = true;
   }
   return parts.join(" › ");
 }
@@ -238,7 +250,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     if (fetusIssue) errors.push(fetusIssue.message);
     // 영리법인 주주의 납부의무자 범위(상속개시일별) — 주주 칸이 이 단계의 상속인 편집 모달에 있다. 최종 ⑧·⑫와 같은 술어
     const shareholderEraErr = corporateShareholderEraIssue(form.heirs, form.deathDate || undefined);
-    if (shareholderEraErr) errors.push(shareholderEraErr.message);
+    // 주주 성명 빈칸·지분율 합 100% 초과 — 같은 모달의 주주 칸. 최종 ⑧과 같은 술어·순서
+    const shareholderErr = shareholderEraErr?.message ?? corporateShareholderInputIssue(form.heirs);
+    if (shareholderErr) errors.push(shareholderErr);
     // 사전증여 수증자인 수유자의 피상속인과의 관계(§53) — 칸이 이 단계 수유자 카드에 있다. 최종 ⑧과 같은 술어
     const kinshipErr = inheritancePriorGiftsLegateeKinshipError(form.priorGifts, form.heirs);
     if (kinshipErr) errors.push(kinshipErr);
