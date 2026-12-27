@@ -25,6 +25,7 @@ import type {
 import type { SpouseActualAmountTable } from "../types/inheritance-deduction-detail.types";
 import { computeLegalShares } from "../inheritance-legal-share";
 import { computeBequestAmounts } from "./section24-bequest";
+import { SPOUSE_MIN } from "./inheritance-deduction-items";
 import { scaleMapToTotal } from "../inheritance-allocation-deductions";
 import { safeMultiplyThenDivide } from "../tax-utils";
 import type { runEstateValuationSteps } from "../inheritance-tax-estate-steps";
@@ -152,6 +153,39 @@ export function computeSpouseActualBySplit(
   };
 }
 
+/**
+ * 배우자가 받을 수 있는 재산의 최대 — 배우자 몫(맡은 채무·비과세를 뺀) + 나누지 않은 재산.
+ * 나누지 않은 채무·비과세와 담보채무 자동공제분은 누가 맡는지에 따라 달라져 빼지 않는다.
+ */
+export function spouseReceivableMax(args: SpouseActualSplitArgs, estateValue: number): number {
+  // 상속을 포기한 배우자는 나누지 않은 재산을 받지 못한다 — 유증·보험금처럼 본인에게 배분된 것만
+  const takesUndivided = isSharingSpouse(args.heirs);
+  const table = computeSpouseActualBySplit({ ...args, collateralDebts: [] });
+  if (!table) return takesUndivided ? Math.max(0, estateValue - args.legateeFromUndivided) : 0;
+  const u = takesUndivided ? table.undivided : undefined;
+  return Math.max(
+    0,
+    table.spouseEstateValue - table.spouseDebtDeducted - table.spouseExemptDeducted +
+      (u ? u.estateValue - u.legateeDeducted : 0),
+  );
+}
+
+/** 배우자가 법정상속분을 가지는가 — 상속포기(`isHeir: false`)면 false */
+function isSharingSpouse(heirs: Heir[]): boolean {
+  const id = heirs.find((h) => h.relation === "spouse")?.id;
+  return computeLegalShares(heirs).shares.some((s) => s.heirId === id && s.numerator > 0);
+}
+
+/** 협의분할이 있을 때 배우자가 받을 수 있는 재산에서 공과금·채무·비과세를 모두 뺀 금액 */
+export function spouseReceivableNet(table: SpouseActualAmountTable): number {
+  const u = table.undivided && table.undivided.spouseRatio > 0 ? table.undivided : undefined;
+  return Math.max(
+    0,
+    table.spouseEstateValue - table.spouseDebtDeducted - table.spouseExemptDeducted +
+      (u ? u.estateValue - u.legateeDeducted - u.debt - u.exempt : 0),
+  );
+}
+
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
 const UNDIVIDED_DEBT_NOTE =
@@ -196,5 +230,13 @@ export function spouseDefaultDebtNotices(debt: number): string[] {
   if (debt <= 0) return [];
   return [
     `공과금·채무 ${won(debt)}은 법정상속분으로 나눈 것으로 계산했습니다. ${HOW_TO_CORRECT} ${UNDIVIDED_DEBT_NOTE}`,
+  ];
+}
+
+/** 직접 입력이 공과금·채무·비과세를 뺀 금액(과 §19④ 5억)보다 크면 알린다 — 값은 깎지 않는다 */
+export function spouseTypedOverNetNotice(typed: number, net: number): string[] {
+  if (typed <= Math.max(net, SPOUSE_MIN)) return [];
+  return [
+    `직접 입력한 ${won(typed)}이 배우자가 받은 재산과 나누지 않은 재산에서 공과금·채무·비과세를 뺀 금액 ${won(net)}보다 큽니다. 채무·비과세 재산을 실제로 다른 상속인이 맡거나 받았다면 그 항목에서 받은 사람을 고르세요(담보채무 자동공제분은 그 재산을 받은 사람 몫으로 계산합니다).`,
   ];
 }
