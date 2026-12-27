@@ -234,10 +234,10 @@ describe("MS-16 양도 주택 원조합원 블록 (P-03-b · MHS2612-MS-16)", ()
     expect(result.multiHouseSurchargeEvaluation.holdingStart).toMatchObject({ kind: "original_member_house", provision: "12의2" });
   });
 
-  it("[M16-6c] 1주택 본문(비과세 메뉴)에는 양도 행 새 키가 없다", () => {
+  it("[M16-6c] 1주택 본문(비과세 메뉴)도 양도 행의 기존주택 취득일을 싣는다 — §156의2·§156의3의 종전주택 취득일", () => {
     const asset = { acquisitionDate: "2024-01-15", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-05-01" };
     const oneHouse = buildOneHouseExemptionApiBody(form([B, C], {}, asset)) as unknown as { houses?: Record<string, unknown>[] };
-    expect(JSON.stringify(oneHouse.houses ?? [])).not.toContain("originalMemberHouseAcquisitionDate");
+    expect(oneHouse.houses?.find((h) => h.id === "selling")).toMatchObject({ originalMemberHouseAcquisitionDate: "2010-05-01" });
   });
 });
 
