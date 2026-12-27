@@ -104,12 +104,13 @@ export function buildPropertyBreakdowns({
       rate.surchargeRate !== r.result.surchargeRate ||
       clauseSource !== r.result;
     // 파트 자산과 세율이 달라진 자산은 재계산 세액 그대로다 — `appliedRate`는 파트 최고세율일 수 있다(계획서 §4.12).
+    // 중과 자산도 그렇다 — 기본세율분·가산분을 따로 절사해 합친 세율 한 번의 곱은 1원 클 수 있다.
     // ⚠️ 나머지는 닫힌 산식 「과세표준 × 세율 − 누진공제」 — 상세명세서가 이 등식을 그대로 적는다.
     //    곱은 세액과 같은 `applyRate`로 한다 — double 곱 floor는 95,000,000 × 0.35를 33,249,999로 떨어뜨려
     //    등식이 1원 틀린다(17,809,999 · 결과뷰 리뷰 2026-11-21 R-c05-02 형제).
     const refCalculatedTax = r.result.isExempt
       ? 0
-      : recalc && (recalc.hasParts || rateChanged)
+      : recalc && (recalc.hasParts || rateChanged || applied?.surchargeRate)
         ? recalc.tax
         : Math.max(0, applyRate(taxBaseShare, r.result.appliedRate) - r.result.progressiveDeduction);
     // 🔴 감면은 **배분액(reductionAggregated)** 으로 뺀다 — `standalone`은 기본공제 전(skipBasicDeduction) 소득 기준이라
