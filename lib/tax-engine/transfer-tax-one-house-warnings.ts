@@ -10,6 +10,7 @@
  * ⚠️ §155⑳ 세대 구성 불성립 회수 고지(`revokeExemptionOnRentalCompositionExceeded`)는 일반 경로 전용 단계의
  *    산출물이라 여기 두지 않는다.
  */
+import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "./one-house/replacement-house";
 import { rental4hoDeemedPathNotice } from "./one-house/rental-registration-4ho";
 import { mergeRentalCarveoutMissingNotice, mergeRentalCarveoutNotice, mergeRentalCarveoutUnmetNotice } from "./one-house/merge-rental-carveout";
 import type { OneHouseSpecialRulesData } from "./schemas/rate-table.schema";
@@ -99,6 +100,7 @@ export function oneHouseJudgmentWarnings(
       // D4 역순 이중 합가(동거봉양 합가 → 혼인) — 해석 미확보 확인 필요
       u.id === REVERSE_DOUBLE_MERGE_UNVERIFIED_ID ||
       u.id === MERGE_PREDECESSOR_UNVERIFIED_ID ||
+      u.id === REPLACEMENT_NON_HOUSE_ORIGIN_ID ||
       u.id === INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID // §155②③ 상속 제외 뒤 ⑥·⑦·⑧ 2중첩(#16)
     ) {
       warnings.push(u.reason);
