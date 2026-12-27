@@ -47,7 +47,7 @@ export function predecessorTimingNote(predecessor: PredecessorHouse, completionD
     `종전주택 취득일을 헐기 전 주택 취득일(${dotted(predecessor.date)})로 보아 ${TRANSFER.RIGHT_ONE_HOUSE_SPECIAL}·` +
     `${TRANSFER.PRESALE_ONE_HOUSE_SPECIAL}의 일시적 특례를 적용했습니다. 「취득일」 칸의 날짜(${dotted(completionDate)})를 종전주택 취득일로 보면 ` +
     `적용되지 않습니다. ${house}의 이 경우를 직접 다룬 해석은 확인되지 않아 확인이 필요합니다(직접 해석은 원조합원 재건축 주택과 ` +
-    "조합원입주권의 §156의2④ — 서면-2020-부동산-6134)."
+    `조합원입주권의 ${TRANSFER.RIGHT_3YR_EXCEPTION_156_2_4} — 서면-2020-부동산-6134).`
   );
 }
 
