@@ -87,6 +87,8 @@ export interface FilingPenaltyInput {
   excessRefundAmount: number;
   /** 세법에 따른 이자상당액 가산액 (납부세액 산정에서 제외 — §47의3 ①) */
   interestSurcharge: number;
+  /** §47의3④ 적용제외 사유에 해당하는 과소신고 납부세액 — 기준금액에서 뺀다(상속·증여) */
+  excludedUnderReport?: number;
   /**
    * **부정행위로 인한** 과소신고납부세액등 — §47조의3①1호 **가목**의 base.
    *
@@ -127,6 +129,8 @@ export interface DelayedPaymentInput {
   unpaidTax: number;
   /** PEN-C — 「자동(결정세액 전액)」·「직접 입력(0=완납 포함)」. 결정세액 주입은 `resolveUnpaidTax` */
   unpaidTaxMode?: import("./transfer-tax-unpaid-tax").UnpaidTaxMode;
+  /** 가정 계산 전용(Zod에 없다) — 이미 낸 세액. `withPaidTaxKept`가 싣고 `resolveUnpaidTax`가 읽는다. */
+  paidTax?: number;
   /**
    * NH-38 — 기납부 농어촌특별세. 농특세 미납세액 = 농특세 − 이 값(`transfer-tax-rural-surtax-penalty.ts`).
    * 미제공 = 0(농특세 전액 미납). 소득세 미납세액(`unpaidTax`)과 상계하지 않는다(Q-22).
@@ -386,6 +390,7 @@ export function calculateFilingPenalty(
       - input.priorPaidTax
       - input.originalFiledTax
       - input.interestSurcharge
+      - (input.excludedUnderReport ?? 0)
       + input.excessRefundAmount,
   );
 
@@ -396,6 +401,7 @@ export function calculateFilingPenalty(
       input.priorPaidTax      > 0 ? `− 기납부 ${input.priorPaidTax.toLocaleString("ko-KR")}` : null,
       input.originalFiledTax  > 0 ? `− 당초신고 ${input.originalFiledTax.toLocaleString("ko-KR")}` : null,
       input.interestSurcharge > 0 ? `− 이자상당액 ${input.interestSurcharge.toLocaleString("ko-KR")}` : null,
+      input.excludedUnderReport ? `− 적용제외 ${input.excludedUnderReport.toLocaleString("ko-KR")}` : null,
       input.excessRefundAmount > 0 ? `+ 초과환급 ${input.excessRefundAmount.toLocaleString("ko-KR")}` : null,
     ].filter(Boolean).join(" "),
     amount: penaltyBase,

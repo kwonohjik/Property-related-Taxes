@@ -276,7 +276,8 @@ export function buildGeneralBuildingShares(
     const asset = assets[i];
     const ratio = getOwnershipRatio(asset);
     // 물건-수준 병합 → GB payload 생성 → 지분율 스케일 (순서 고정)
-    const mergedBase = mergeGbPropertyLevel(asset, primary);
+    // 사업인정고시일은 병합 목록에 없다 — 이월과세 수용 배제(§97의2②1호)가 읽도록 첫 카드 값을 싣는다(감면 행은 아래 인자로 따로 받는다).
+    const mergedBase = { ...mergeGbPropertyLevel(asset, primary), expropriationNoticeDate: axisBShareNoticeDate(primary) };
     // 총 양도비를 선언 채널(`transferExpense`)로 옮기면 실가 경로가 옛 필요경비 칸(`expenses`)을 읽지 않는다(`effectiveExpenses = 선언 > 0 ? 선언 : legacy`) —
     // 그 자산의 옛 칸 직접분(저장 데이터 전용)을 같은 채널에 얹어 소실을 막는다. 옛 칸은 `expenses`로도 가지만 선언 채널이 있으면 읽히지 않아 이중계상이 없다.
     const merged =

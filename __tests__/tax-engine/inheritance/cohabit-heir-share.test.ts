@@ -186,7 +186,7 @@ describe("§23의2 동거주택공제 — 상속인별 요건 × 지분 (CH-SHAR
       expect(jb?.failReason).toBe("under_ten_years");
       expect(
         (r.warnings ?? []).some(
-          (w) => w.startsWith("동거연수 6년(아들B)") && w.includes("지분은 동거주택 상속공제에서 제외"),
+          (w) => w.startsWith("동거연수 6년 2개월(아들B)") && w.includes("지분은 동거주택 상속공제에서 제외"),
         ),
       ).toBe(true);
     });
@@ -195,8 +195,8 @@ describe("§23의2 동거주택공제 — 상속인별 요건 × 지분 (CH-SHAR
     });
     it("이름 없는 아들B → 경고에 내부 id 대신 관계 「자녀」", () => {
       const { r } = run({ heirs: [spouse(), a, { ...b, name: undefined }], allocations });
-      const w = (r.warnings ?? []).find((x) => x.startsWith("동거연수 6년("));
-      expect(w?.startsWith("동거연수 6년(자녀)")).toBe(true);
+      const w = (r.warnings ?? []).find((x) => x.startsWith("동거연수 6년 2개월("));
+      expect(w?.startsWith("동거연수 6년 2개월(자녀)")).toBe(true);
     });
   });
 

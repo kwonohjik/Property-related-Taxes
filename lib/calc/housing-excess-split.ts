@@ -29,10 +29,15 @@ import {
 import { buildInheritedAcquisitionPayload } from "./transfer-tax-api-inheritance";
 import { sendsFamilyBusinessInheritance } from "./transfer-fb-gate";
 import { resolveAcqAreaForStdPrice } from "./transfer-tax-api-helpers";
+import { bgHouseSplitTransferStd } from "./bg-house-split";
+import { calcLandStdPriceAtAcq } from "./transfer-tax-split-acq-mode";
+import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { deriveLegacyPartAcqMode, isSeparateAcquisition } from "./transfer-tax-split-acq-mode";
 import { effectivePartAcqMode } from "./transfer-tax-split-acq-mode";
 import { effectiveLandAcquisitionCause } from "./transfer-land-part-cause";
 import { effectiveLandCarryover } from "./transfer-land-part-cause";
+import { effectiveBuildingCarryoverMix } from "./transfer-land-part-cause";
+import { effectiveCarryoverDonorSplit } from "./transfer-land-part-cause";
 import { effectiveSelfOwns } from "./self-owns-scope";
 import { usesPhdGate } from "./transfer-lump-sum-base-gate";
 import { hasPre1990LandEstimation } from "./transfer-pre1990-land-gate";
@@ -120,6 +125,68 @@ function factsOf(asset: AssetForm, excessAreaM2: number, isNonPrimary: boolean, 
  */
 export function housingExcessNeedsLandSplit(asset: AssetForm, transferDate: string | undefined, isNonPrimary = false): boolean {
   return housingExcessNeedsStdInputs(factsOf(asset, housingExcessAreaOfAsset(asset, transferDate), isNonPrimary, transferDate));
+}
+
+/**
+ * 부담부증여 × 토지·건물 **같은 날** 매매 취득 주택의 배율 초과분 분리 입력이 필요한가 — ⑤ 카드 · ⑧ 필수 · ④ 기준시가 나눔이 함께 읽는다.
+ * 매매 양도 술어(`housingExcessNeedsLandSplit`)와 따로 둔 이유: 부담부증여는 분리 축 페이로드를 받지 않고(⑫) `burdenedGiftInfo`의 토지·건물 기준시가 칸으로 나눈다.
+ * 범위는 엔진 `bgSameDayExcessSplitApplies`와 같다 — 취득일이 다르면 파트 입력 경로(`bgHouseSplitMode`)가 맡는다.
+ */
+export function housingExcessNeedsBgStdSplit(asset: AssetForm, transferDate: string | undefined, isNonPrimary = false): boolean {
+  if (asset.transferType !== "burdened_gift" || asset.acquisitionCause !== "purchase") return false;
+  if (!asset.acquisitionDate || isBeforeHousePriceFirstDisclosure(asset.acquisitionDate)) return false;
+  return housingExcessSplitApplies({
+    ...factsOf(asset, housingExcessAreaOfAsset(asset, transferDate), isNonPrimary, transferDate),
+    isBurdenedGift: false,
+    usesPhd: false,
+    isSec164_9Conversion: false,
+    extensionAddedAreaM2: 0,
+  });
+}
+
+/** ④ — 개별주택가격(부수토지 포함)을 가목 : 나목 비율로 나눈 토지분·건물분 기준시가(취득시·양도시). 입력이 모자라면 빈 객체(⑧이 막는다). */
+export function bgExcessSameDayStdPatch(
+  asset: AssetForm,
+  transferDate: string | undefined,
+): {
+  landStdPriceAtTransfer?: number;
+  buildingStdPriceAtTransfer?: number;
+  landStdPriceAtAcquisition?: number;
+  buildingStdPriceAtAcquisition?: number;
+} {
+  if (!housingExcessNeedsBgStdSplit(asset, transferDate)) return {};
+  const transfer = bgHouseSplitTransferStd(asset);
+  const total = parseAmount(asset.standardPriceAtAcq) || 0;
+  const ga = calcLandStdPriceAtAcq(parseAmount(asset.standardPricePerSqmAtAcq) || 0, resolveAcqAreaForStdPrice(asset) ?? 0) ?? 0;
+  const na = parseAmount(asset.buildingStandardPriceAtAcq ?? "") || 0;
+  if (!transfer || total <= 0 || ga <= 0 || na <= 0) return {};
+  const land = safeMultiplyThenDivide(total, ga, ga + na);
+  return {
+    landStdPriceAtTransfer: transfer.land,
+    buildingStdPriceAtTransfer: transfer.building,
+    landStdPriceAtAcquisition: land,
+    buildingStdPriceAtAcquisition: total - land,
+  };
+}
+
+/**
+ * 자산 전체 이월과세(§97의2)라서 배율 초과분을 나누지 못하는데, **파트별 입력(C)으로 바꾸면 나눌 수 있는** 자산인가 — ⑧이 그 토글로 보낸다.
+ * 자산 전체 이월과세는 증여자 취득가액이 한 칸이고 엔진 비교 계산(A·B)이 초과분을 분리하지 않는다. C는 파트별 취득가액을 받아 분리한다(증여자 같은 날 취득 포함).
+ * C를 쓸 수 없는 조합은 요구하지 않는다(막다른 길 금지 — 엔진이 «초과분 미분리» 고지): 함께 양도 자산이 있음(첫 자산 포함 — S2′) · 부담부증여 · 소유자 분리 · 겸용 ·
+ * 2005-04-30 전 증여(C 차단) · 증여자 취득가액 환산(증여자가 같은 날 취득했으면 C의 환산 파트가 막힌다).
+ */
+export function housingExcessNeedsCarryoverParts(asset: AssetForm, transferDate: string | undefined, bundled: boolean): boolean {
+  if (bundled || asset.acquisitionCause !== "carryover_gift") return false;
+  if (effectiveCarryoverDonorSplit(asset) || effectiveBuildingCarryoverMix(asset)) return false;
+  if (asset.carryover?.useEstimatedAcquisition === true) return false;
+  if (isBeforeHousePriceFirstDisclosure(asset.carryover?.giftRegistryDate)) return false;
+  const excess = housingExcessAreaOfAsset(asset, transferDate);
+  return housingExcessSplitApplies({
+    ...factsOf(asset, excess, false, transferDate),
+    isPurchase: true,
+    usesPhd: false,
+    acquiredBeforeLandFirstDisclosure: false,
+  });
 }
 
 /**
@@ -235,8 +302,10 @@ export function appurtenantLimitShareOfAssets(
   primary: AssetForm,
   companions: readonly AssetForm[],
 ): { houseLandAreaM2?: number; appurtenantCardsAreaM2: number } {
+  // SR1225-28 — 재개발 완공 아파트도 주택 카드 토지로 센다(route `appurtenantLimitShareOf`와 같은 범위)
   const houseCounts =
-    primary.assetKind === "housing" && !primary.isMixedUseHouse && effectiveSelfOwns(primary) !== "building_only";
+    (primary.assetKind === "housing" && !primary.isMixedUseHouse && effectiveSelfOwns(primary) !== "building_only") ||
+    primary.assetKind === "redevelopment_apt";
   return {
     houseLandAreaM2: houseCounts ? resolveAcqAreaForStdPrice(primary) : undefined,
     appurtenantCardsAreaM2: companions.reduce(

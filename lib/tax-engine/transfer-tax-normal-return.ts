@@ -15,7 +15,8 @@ import { resolveLTHDStartDate } from "./transfer-tax-lthd-start";
 import { UNSOLD_98_FLAT_RATE } from "./transfer-reductions/unsold-98-constants";
 import { surchargeClauseBeatenByShortTerm, surchargeReliefEcho } from "./transfer-tax-rate-clause";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
-import { isLaterAcquiredLandExemptExcluded } from "./transfer-tax-appurtenant-land";
+import { laterLandExclusionCause } from "./transfer-tax-appurtenant-land";
+import { laterLandRejudgedFrom } from "./transfer-tax-appurtenant-land";
 import { appliedConversionStdPrice } from "./transfer-tax-expropriation-valuation";
 import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import type { CalculationStep, TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
@@ -65,7 +66,7 @@ export interface NormalReturnArgs extends FinalizeArgs {
 /**
  * `housingLandExemptExclusion` echo — 전액 비과세 대상(`isExempt`)인데 STEP 3 `applyHousingLandExclusions`가 부수토지를 실제로 뗐는가.
  * 그 함수는 분리 결과(`splitDetail`)가 있어야 돌고, 배율 초과분을 떼면 `nonBusinessLandPart`를 남긴다. G-3 게이트는 같은 술어
- * (`isLaterAcquiredLandExemptExcluded`)다. 토지만 본인 × G-3은 비과세로 남는 몫이 없어(건물은 본인 신고분이 아니고 토지는 전부 과세) 싣지 않는다.
+ * (`laterLandExclusionCause`)다. 토지만 본인 × G-3은 비과세로 남는 몫이 없어(건물은 본인 신고분이 아니고 토지는 전부 과세) 싣지 않는다.
  */
 function landExclusionEcho(
   isExempt: boolean,
@@ -74,15 +75,21 @@ function landExclusionEcho(
 ): Pick<TransferTaxResult, "housingLandExemptExclusion"> {
   if (!isExempt || !splitDetail) return {};
   const excessLand = splitDetail.nonBusinessLandPart !== undefined;
-  const laterLand = isLaterAcquiredLandExemptExcluded(effectiveInput);
+  const laterCause = laterLandExclusionCause(effectiveInput);
+  const laterLand = laterCause !== null;
   const landOnly = effectiveInput.selfOwns === "land_only";
   const extensionLand = splitDetail.extensionLandPart !== undefined;
+  const rejudgedFrom = laterCause === "residence" ? laterLandRejudgedFrom(effectiveInput) : undefined;
   if (!excessLand && !laterLand && !extensionLand) return {};
   if (landOnly && laterLand) return {};
   return {
     housingLandExemptExclusion: {
       excessLand,
       laterLand,
+      // 원인 — 보유요건 미달은 키 없음(종전), 거주요건 미달만 싣는다
+      ...(laterCause === "residence" ? { laterLandCause: laterCause } : {}),
+      // 동일세대라 증여자·피상속인 취득일부터 다시 센 결론일 때만
+      ...(rejudgedFrom ? { laterLandRejudgedFrom: rejudgedFrom } : {}),
       ...(landOnly ? { landOnly: true as const } : {}),
       ...(extensionLand ? { extensionLand: true as const } : {}),
     },
@@ -270,6 +277,7 @@ export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTa
     totalTax,
     steps,
     ...buildTransferResultDetails({
+      asset: effectiveInput,
       multiHouseSurchargeResult,
       nonBusinessLandJudgment,
       pre1990LandResult,

@@ -173,8 +173,9 @@ describe("[N-07] Route — 선순위의 상속포기로 상속인이 된 후순�
     const GRANDSON = heir("손", "legatee", { birthDate: "2000-03-03", isGenerationSkipBeneficiary: true });
     const { status, json } = await post(inputOf([...RENOUNCED, GRANDSON], cash({ 손: 2_000_000_000 })));
     expect(status).toBe(200);
-    // 1,995,000,000 × 40% − 160,000,000 = 638,000,000 · 할증 × 30% × 20억 ÷ 1,995,000,000 = 191,879,699 → 829,879,699 × 97%(공제액 원 미만 반올림)
-    expect(json.result.generationSkipSurcharge).toBe(191_879_699);
-    expect(json.result.finalTax).toBe(804_983_308);
+    // 1,995,000,000 × 40% − 160,000,000 = 638,000,000 · 손자녀가 전부 받으므로 비율 1 — 할증 30% = 191,400,000 → 829,400,000 × 97%
+    // (종전 191,879,699 — 분자 20억이 장례비를 뺀 분모 1,995,000,000보다 커서 비율이 1을 넘었다)
+    expect(json.result.generationSkipSurcharge).toBe(191_400_000);
+    expect(json.result.finalTax).toBe(804_518_000);
   });
 });

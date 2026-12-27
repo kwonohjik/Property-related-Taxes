@@ -27,6 +27,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { isHousingLike } from "@/lib/calc/housing-like-asset";
 import { decedentHouseholdEngineBoolean, decedentHouseholdOf } from "@/lib/calc/decedent-household";
 import { effectiveMemberOrigin } from "@/lib/calc/right-member-origin-scope";
+import { coInheritedRightShareFacts } from "@/lib/calc/inherited-presale-right-facts";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { PresaleRightEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 
@@ -131,7 +132,8 @@ export function buildPresaleRightsPayload(
       nonHeirBequest: p.isInherited && p.nonHeirBequest ? true : undefined,
       isRankingDisqualifiedInheritedRight: p.isRankingDisqualifiedInheritedRight,
       isCoInherited: p.isCoInherited,
-      isLargestCoInheritedShareholder: p.isLargestCoInheritedShareholder,
+      // SR1225-06 — 상속 · 수유자 아님 · 공동상속 행의 답만 싣는다(옛 저장분 boolean은 답으로 보지 않는다)
+      ...coInheritedRightShareFacts(p),
       decedentOwnedHouseAtDeath: p.decedentOwnedHouseAtDeath,
       decedentOwnedOtherRightTypeAtDeath: p.decedentOwnedOtherRightTypeAtDeath,
       // 피상속인 세대는 한 칸의 3상태다 — 별도세대·동일세대는 boolean으로, 모름·미답은 확인 표시로 싣는다(주택 행 ④와 같은 leaf).

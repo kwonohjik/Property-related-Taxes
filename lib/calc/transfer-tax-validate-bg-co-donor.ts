@@ -6,7 +6,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { bgCoDonorNeedsStdPrice } from "./burdened-gift-acq-std-price";
 import { bgCollateralForcesStdAcq } from "./burdened-gift-collateral-win";
 import { BG_PRESUMED_LABEL, bgPresumedInputKind, isBgPresumedMethod } from "./burdened-gift-presumed-acquisition";
-import { bgCarryoverParts } from "./bg-carryover-parts";
+import { bgCarryoverParts, bgCoDonorStdParts } from "./bg-carryover-parts";
 import { bgHouseSplitActive } from "./bg-house-split";
 import type { IssueField } from "./transfer-tax-validate-field";
 
@@ -50,12 +50,13 @@ export function missingCoDonorBasisLabel(asset: AssetForm): { label: string; fie
   // 증여받은 파트의 칸만 요구한다 — 한 파트만이면 다른 파트 칸은 화면에 없다(⑤ · 엔진 `describeRequiredDonorFields`와 같은 조건).
   const parts = bgCarryoverParts(asset);
   if (needsStdPrice) {
-    const landEmpty = parts.land && !filled(asset.bgCoDonorLandStdPriceAtAcq);
-    const buildingEmpty = parts.building && !filled(asset.bgCoDonorBuildingStdPriceAtAcq);
+    const stdParts = bgCoDonorStdParts(asset);
+    const landEmpty = stdParts.land && !filled(asset.bgCoDonorLandStdPriceAtAcq);
+    const buildingEmpty = stdParts.building && !filled(asset.bgCoDonorBuildingStdPriceAtAcq);
     if (landEmpty || buildingEmpty) {
       // 입력칸 이동 — 빈 쪽(토지 먼저)
       return {
-        label: parts.land && parts.building ? "취득 당시 토지·건물 기준시가" : parts.land ? "취득 당시 토지 기준시가" : "취득 당시 건물 기준시가",
+        label: stdParts.land && stdParts.building ? "취득 당시 토지·건물 기준시가" : stdParts.land ? "취득 당시 토지 기준시가" : "취득 당시 건물 기준시가",
         field: landEmpty ? "bgCoDonorLandStdPriceAtAcq" : "bgCoDonorBuildingStdPriceAtAcq",
       };
     }

@@ -4,7 +4,7 @@
  * 정책: feedback_browser_verify_with_playwright — 이 spec 통과로 브라우저 확인을 갈음한다.
  *
  *  S27-1(D1): 세대생략 수유자 카드에 사전증여(카드로 고름) + 다른 사람(며느리) 수동 비상속인 행 → 응답 §27 분모에서 며느리 증여를 빼고
- *             (excludedGifts 100,000,000), 결과 화면 §27 산식에 분모 차감 행과 「서면4팀-1447 확인 필요」가 있다.
+ *             (excludedGifts 100,000,000), 결과 화면 §27 산식에 분모 차감 행이, 「주의 사항」에 「서면4팀-1447 확인 필요」가 있다.
  *  S27-2(D2): 수동 행 이름이 세대생략 수유자 카드 이름과 같으면 amber 문구가 계산 불가로 바뀌고 사전증여 단계 「다음」이 막힌다.
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -17,12 +17,13 @@ import {
   addHeir,
   closeHeirEditModal,
 } from "./_helpers/tax-flow";
+import { allocateCohabitHouseToHeir } from "./_helpers/cohabit-allocation";
 
 const heirDialog = (page: Page) => page.getByRole("dialog", { name: "상속인 편집" });
 const GRAND_NAME = "손자 김민준";
 
-/** 0단계: 상속개시일 + 자녀 + 세대생략 수유자(이름 GRAND_NAME) */
-async function step0(page: Page) {
+/** 0단계: 상속개시일 + 자녀 + 세대생략 수유자(이름 GRAND_NAME). landToGrandson이면 토지 3억을 손자가 받는다(상속받은 재산이 없으면 할증이 없다) */
+async function step0(page: Page, opts: { landToGrandson?: boolean } = {}) {
   await page.goto("/calc/inheritance-tax");
   await fillDateAndVerify(page, { year: "2026", month: "5", day: "21" });
   await addHeir(page, "heir", "child");
@@ -37,7 +38,13 @@ async function step0(page: Page) {
   await expect(sw).toHaveAttribute("aria-checked", "true");
   await closeHeirEditModal(page);
   await nextSteps(page, 1);
-  await addLandAsset(page, { area: "300", unitPrice: "1000000" });
+  await addLandAsset(page, { area: "300", unitPrice: "1000000", keepModalOpen: opts.landToGrandson });
+  if (opts.landToGrandson) {
+    const asset = page.getByTestId("estate-edit-dialog");
+    await allocateCohabitHouseToHeir(asset, 1, "300,000,000");
+    await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
+    await expect(asset).toBeHidden();
+  }
   await nextSteps(page, 2);
 }
 
@@ -75,7 +82,7 @@ async function fillManual(gift: ReturnType<Page["getByTestId"]>, name: string, r
 test.describe("§27 × 수증자 미선택 사전증여", () => {
   test("S27-1: 분모에서 비상속인 수동 행 차감 · 결과 산식 표기", async ({ page }) => {
     test.setTimeout(150_000);
-    await step0(page);
+    await step0(page, { landToGrandson: true });
 
     // 손자(카드) 2억 — 수증자 칸에서 세대생략 수유자 카드를 고른다
     const g1 = await openNewGift(page, { year: "2023", month: "3", day: "1" }, "200000000");
@@ -100,7 +107,11 @@ test.describe("§27 × 수증자 미선택 사전증여", () => {
     expect(d.rows[0].priorGiftPart).toBe(200_000_000);
 
     await expect(page.getByTestId("generation-skip-denominator-excluded").first()).toContainText("100,000,000");
-    await expect(page.getByTestId("generation-skip-prior-gift-note").first()).toContainText("서면4팀-1447");
+    // 손자가 받은 5억이 할증 기준 과세가액 4.95억보다 크다 — 할증은 산출세액의 30%까지. 사전증여 고지는 「주의 사항」에 있다
+    expect(d.cappedDenominator).toBe(500_000_000);
+    expect(json.result.generationSkipSurcharge).toBe(Math.floor(json.result.computedTax * 0.3));
+    await expect(page.getByTestId("generation-skip-ratio-capped").first()).toContainText("500,000,000");
+    await expect(page.getByTestId("inheritance-warnings")).toContainText("서면4팀-1447");
   });
 
   test("S27-2: 세대생략 수유자 카드와 같은 이름의 수동 행 → 계산 불가 안내 · 단계 막힘", async ({ page }) => {

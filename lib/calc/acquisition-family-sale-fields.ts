@@ -7,6 +7,8 @@
 import type { FormState } from "@/components/calc/acquisition/shared";
 import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { relatedPartyVisible } from "@/lib/calc/acquisition-tax-base-fields";
+import { taxBaseBody } from "@/lib/calc/acquisition-tax-base-fields";
 import {
   familySaleInputIssue,
   familySaleQuestionApplies,
@@ -30,7 +32,7 @@ export function isFormFamilySale(form: FormState): boolean {
 /** 주택이 아닌 취득의 지분율 칸 — 저가 거래 차액의 지분 환산(영 §11의3·§18의2)에만 쓴다. 주택은 「감면 확인」 단계 지분 칸 */
 export function priceGapShareVisible(form: FormState): boolean {
   if (form.propertyType === "housing" || !isOnerousCause(form.acquisitionCause)) return false;
-  return isFormFamilySale(form) || form.isRelatedParty;
+  return isFormFamilySale(form) || (relatedPartyVisible(form) && form.isRelatedParty);
 }
 
 function formShare(form: FormState): number | undefined {
@@ -71,6 +73,8 @@ export function formFamilySale(form: FormState): FamilySaleResolution | undefine
     acquisitionOwnershipShare: formShare(form),
     balancePaymentDate: form.balancePaymentDate || undefined,
     registrationDate: form.registrationDate || undefined,
+    wholeHouseStandardValue: parseAmount(form.wholeHouseStandardValue) || undefined,
+    ...(taxBaseBody(form) as Pick<AcquisitionTaxInput, "vehiclePriceException" | "isHouseLandOnly">),
   });
 }
 
@@ -85,6 +89,8 @@ export function validateFamilySale(form: FormState, step: number): string | null
     reportedPrice: parseAmount(form.reportedPrice),
     saleProvenPayment: parseAmount(form.saleProvenPayment),
     hasMarketBasis: parseAmount(form.marketValue) > 0 || parseAmount(form.standardValue) > 0,
+    propertyType: form.propertyType,
+    hasStandardBasis: parseAmount(form.standardValue) > 0,
   });
   return issue?.message ?? null;
 }

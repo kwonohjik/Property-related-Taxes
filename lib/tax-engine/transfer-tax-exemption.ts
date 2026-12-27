@@ -12,8 +12,7 @@
  *   E-1: 전액 비과세 (양도가 12억 이하) / E-2: 고가주택 부분과세
  */
 
-import { appurtenantCardHeldTooShort } from "./transfer-tax-appurtenant-land";
-import { appurtenantCardCoveredByExpropriationProviso } from "./transfer-tax-appurtenant-land";
+import { appurtenantCardExclusionCause } from "./transfer-tax-appurtenant-land";
 import { resolveArticle89Clause2 } from "./transfer-tax-89-2-exclusion";
 import { article89Clause2PostManagementNotice } from "./transfer-tax-89-2-consequences";
 import { article89ExceptionApplied } from "./transfer-tax-89-2-consequences";
@@ -324,12 +323,9 @@ function checkExemptionCore(
     const v = input.appurtenantHouseVerdict;
     if (!v || !(v.isExempt || v.isPartialExempt)) return { isExempt: false, isPartialExempt: false };
     // 5A — 짝 주택이 수용 단서(영 §154① 단서 2호 가목)로 비과세됐고 이 토지도 사업인정 고시일 전 취득이면 보유요건을 걸지 않는다.
-    if (
-      appurtenantCardHeldTooShort(input) &&
-      !appurtenantCardCoveredByExpropriationProviso(input)
-    ) {
-      return { isExempt: false, isPartialExempt: false };
-    }
+    //    거주 사유는 그 토지의 비과세만 거둔다 — 표2 「1주택」 축은 짝 주택을 따른다(§155⑳ 거주주택은 임대 호를 세면 2주택이라 이 축이 없으면 표1이 됐다).
+    const cardCause = appurtenantCardExclusionCause(input);
+    if (cardCause) return { isExempt: false, isPartialExempt: false, ...(cardCause === "residence" && v.oneHouseForTable2 === true ? { deemedOneHouseBy155: true } : {}) };
     return {
       isExempt: v.isExempt,
       isPartialExempt: v.isPartialExempt,

@@ -13,10 +13,10 @@
  */
 import { calculateHoldingPeriod } from "./tax-utils";
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
-import { appurtenantCardHeldTooShort } from "./transfer-tax-appurtenant-land";
-import { appurtenantCardCoveredByExpropriationProviso } from "./transfer-tax-appurtenant-land";
-import { appurtenantCardHouseHoldingMonths } from "./land-only-owner-household";
+import { appurtenantCardExemptExcluded } from "./transfer-tax-appurtenant-land";
+import { appurtenantCardTable2HoldingMonths } from "./land-only-owner-household";
 import { resolveHighValuePriceCheck } from "./one-house/threshold";
+import { withSpouseResidenceIfLived } from "./one-house/spouse-carryover-residence";
 import { rentalHousingBasisOf, rentalHousingBasisShort } from "./transfer-tax/rental-housing-exception/display-labels";
 import type { EligibilityResult } from "./transfer-tax/rental-housing-exception";
 import type { RentalLthdParts } from "./transfer-tax/rental-housing-exception/ltc-table-split";
@@ -34,6 +34,8 @@ export interface AppurtenantCardPhrp {
   eligibility: EligibilityResult;
   /** 카드 자신의 장특 파트(토지 파트만 — 건물 파트 양도차익 0) */
   lthdParts: RentalLthdParts;
+  /** 미답인 「증여 전 동일세대 거주기간」을 전부 거주했다고 본 위 파트 — 확인 필요 고지의 반사실 전용(`withSpouseResidenceIfLived`) */
+  livedLthdParts?: RentalLthdParts;
   /** 확인 필요 고지 */
   notice: string;
   /**
@@ -53,21 +55,24 @@ export function appurtenantCardPhrpOf(
   const v = input.appurtenantHouseVerdict;
   const phrp = v?.housePhrp;
   if (input.oneHouseUnitRole !== "appurtenant_land" || !v || !phrp) return undefined;
-  if (appurtenantCardHeldTooShort(input) && !appurtenantCardCoveredByExpropriationProviso(input)) return undefined;
+  if (appurtenantCardExemptExcluded(input)) return undefined;
 
   const td = input.transferDate;
   const land = calculateHoldingPeriod(input.acquisitionDate, td);
   const cardMonths = land.years * 12 + land.months;
   const house = calculateHoldingPeriod(v.houseAcquisitionDate, td);
-  const houseMonths = appurtenantCardHouseHoldingMonths(
+  const houseMonths = appurtenantCardTable2HoldingMonths(
     v, td, input.primaryContextForCompanionRate?.holdingMonths ?? house.years * 12 + house.months, input.acquisitionDate,
   );
   const houseYears = Math.floor(houseMonths / 12);
-  const liveYears = Math.floor((input.landHoldingResidenceMonths ?? Math.min(input.residencePeriodMonths, cardMonths)) / 12);
-  const lthdParts: RentalLthdParts = {
-    land: { gain: transferGain, holdYears: land.years, ...(land.years > houseYears ? { houseHoldYears: houseYears } : {}), liveYears },
-    building: { gain: 0, holdYears: houseYears },
+  const lthdPartsOf = (i: TransferTaxInput): RentalLthdParts => {
+    const liveYears = Math.floor(((i.landHoldingResidenceMonths ?? Math.min(i.residencePeriodMonths, cardMonths)) + (i.carryoverRateResidence?.land ?? 0)) / 12);
+    return {
+      land: { gain: transferGain, holdYears: land.years, ...(land.years > houseYears ? { houseHoldYears: houseYears } : {}), liveYears },
+      building: { gain: 0, holdYears: houseYears },
+    };
   };
+  const lived = withSpouseResidenceIfLived(input);
 
   const rh = phrp.rentalHousingException;
   const notice =
@@ -81,7 +86,8 @@ export function appurtenantCardPhrpOf(
     stepInput: { ...input, rentalHousingException: rh },
     card: {
       eligibility: { passed: true, failReasons: [], residenceFailReasons: [], laws: [...phrp.laws] },
-      lthdParts,
+      lthdParts: lthdPartsOf(input),
+      ...(lived ? { livedLthdParts: lthdPartsOf(lived) } : {}),
       notice,
       cardNotices: [
         landOnlyOtherHouseholdAppurtenantCardNotice(input), landOnlyMergeDateAppurtenantCardNotice(input), landOnlyOtherHouseholdAppurtenantCardRateNotice(input),

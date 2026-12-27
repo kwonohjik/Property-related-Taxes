@@ -21,6 +21,7 @@ import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { collectStepErrors } from "@/components/calc/InheritanceTaxFormErrors";
 import { INITIAL_FORM } from "@/components/calc/inheritance/shared";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
+import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import type {
   Heir,
   InheritanceTaxInput,
@@ -80,13 +81,26 @@ async function post(body: InheritanceTaxInput) {
 
 const RELATIONS: Relation[] = ["heir", "heir_spouse", "lineal_descendant_of_heir", "spouse_of_lineal_descendant"];
 const ALLOWED: Record<string, Relation[]> = {
-  "2013-12-31": [],
   "2022-03-10": ["heir", "lineal_descendant_of_heir"],
   "2025-12-31": ["heir", "lineal_descendant_of_heir"],
   "2026-01-01": RELATIONS,
 };
 
-describe("⑧ ↔ 1단계 진행 ↔ ⑫ 같은 판정 — 상속개시일 4 × 관계 4", () => {
+/** 2016.1.1. 전 상속은 ⑧·⑫가 하한으로 먼저 막는다 — 옛 시기 판정은 술어 직접 호출로 고정한다 */
+const eraMessage = (deathDate: string, relation: Relation) =>
+  corporateShareholderEraIssue(heirsOf([sh(relation)]), deathDate)?.message;
+
+describe("2013.12.31. 이전 — 관계 4 모두 납부의무 없음(술어)", () => {
+  it.each(RELATIONS)("%s", (r) => {
+    expect(corporateShareholderEraIssue(heirsOf([sh(r)]), "2013-12-31")).toMatchObject({
+      heirIndex: 1,
+      shareholderIndex: 0,
+      message: expect.stringContaining("(주)대한"),
+    });
+  });
+});
+
+describe("⑧ ↔ 1단계 진행 ↔ ⑫ 같은 판정 — 상속개시일 3 × 관계 4", () => {
   it.each(Object.keys(ALLOWED).flatMap((d) => RELATIONS.map((r) => [d, r] as const)))("%s · %s", async (d, r) => {
     const heirs = heirsOf([sh(r)]);
     const body = input(d, heirs);
@@ -112,10 +126,8 @@ describe("⑧ ↔ 1단계 진행 ↔ ⑫ 같은 판정 — 상속개시일 4 × 
     expect(spouse).toContain("주주 「주주갑」(상속인의 배우자)");
     expect(spouse).toContain("상속개시일 2022.3.10.에는");
     expect(spouse).toContain("(상증법 §3의2②)");
-    expect(validateInheritanceTaxInput(input("2015-06-01", heirsOf([sh("heir_spouse")])))).toContain("(구 상증법 §3① 단서)");
-    expect(validateInheritanceTaxInput(input("2013-12-31", heirsOf([sh("heir")])))).toContain(
-      "「(주)대한」의 주주 명세를 지우세요",
-    );
+    expect(eraMessage("2015-06-01", "heir_spouse")).toContain("(구 상증법 §3① 단서)");
+    expect(eraMessage("2013-12-31", "heir")).toContain("「(주)대한」의 주주 명세를 지우세요");
   });
 
   it("2022-03-10 갑 30%만 → 200 · ㊱ 131,400,000", async () => {

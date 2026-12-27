@@ -2,6 +2,9 @@
  * InheritanceTaxForm shared types — 800줄 정책 분리용.
  */
 
+import type { CasualtyLossFormRow } from "@/lib/calc/casualty-loss-form";
+import type { ForeignAddressHeirAnswer } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { pruneFamilyBusinessHeirs } from "@/lib/calc/family-business-heir-fields";
 import type {
   AncillaryLandRegion,
   EstateItem,
@@ -58,6 +61,12 @@ export interface FormState extends AppraisalFeeFormFields {
   decedentName: string;
   decedentResidentNumber: string;
   decedentType: "resident" | "non_resident";
+  /**
+   * 외국에 주소를 둔 상속인 답 — "some" 한 명이라도 있음 · "all" 상속인 전원 · "" 없음(신고기한 9개월 §67④·별지9호 ⑦).
+   * 상속개시일이 2024.3.15. 전이면 「전원」을 묻는다. 물은 뜻을 함께 저장해, 날짜를 바꿔 질문이 달라지면 「한 명이라도」 답을 「전원」으로 쓰지 않는다.
+   * 계산에는 `inheritanceFilingAddressOf(form)`로 읽는다.
+   */
+  foreignAddressHeir: ForeignAddressHeirAnswer;
   deathDate: string;
   /** 피상속인 주소 (Vworld 검색). 선택 입력 — 미입력 시 undefined. 별지9호 ⑪칸에 표시. */
   decedentAddress?: AddressValue;
@@ -125,9 +134,11 @@ export interface FormState extends AppraisalFeeFormFields {
   // §23 재해손실공제 (신규, 2026-06-07) — 상속세 과세가액 직접 공제
   /** §23 재해손실공제 신청 여부 (토글 ON/OFF) */
   casualtyLossEnabled: boolean;
-  /** §23 재해손실재산가액 (원) */
+  /** §23 손실된 재산별 손실가액·보전가능금액 (별지 제6호서식 3.) */
+  casualtyLossItems: CasualtyLossFormRow[];
+  /** 옛 이력의 손실가액 — 재산을 고르지 않고 한 금액으로 저장했다. 재산을 고르면 그 행으로 옮기고 비운다 */
   casualtyLossValue: string;
-  /** §23 보전가능금액 (보험금·구상권) */
+  /** 옛 이력의 보전가능금액 */
   casualtyLossCompensated: string;
   /** §23 재난 종류 (상증령 §20①) */
   casualtyLossType: "fire" | "collapse" | "explosion" | "environmental" | "natural" | "other";
@@ -163,10 +174,18 @@ export interface FormState extends AppraisalFeeFormFields {
   priorAssessmentNotified: boolean;
   /** 과소신고 여부 — 정기신고에서만 의미 (§47의3) */
   isUnderReported: boolean;
+  /** 신고기한 안에 신고한 과세표준 — §69 신고세액공제의 신고분(상증령 §65의2). 과소신고에서만 의미 */
+  reportedTaxBase: string;
   /** 당초 신고세액 — §47의3① 「과소신고한 납부세액」 산정 base */
   originalFiledTax: string;
   /** §47의3④1호 적용제외 사유 — 있으면 과소신고가산세 0 */
   underReportExclusion: UnderReportExclusion | "";
+  /** §47의3④ 적용제외 사유에 해당하는 과소신고 납부세액 — 빈 칸이면 전부 */
+  underReportExclusionAmount: string;
+  /** 수정신고일 — §48②1호 과소신고가산세 감면. 빈 칸이면 감면 없음 */
+  amendedFilingDate: string;
+  /** 「경정할 것을 미리 알고」 수정신고 — §48②1호 괄호 배제 */
+  amendmentNotified: boolean;
   /**
    * 부정행위 유형 — 「국세기본법」 §47의2①1호(무신고 **40%**·역외거래 **60%**) ·
    * §47의3①1호 가목(과소신고 부정분). 🔴 G-07 B2.
@@ -264,8 +283,10 @@ export interface FormState extends AppraisalFeeFormFields {
   // 물납 (Step4 끝, 상증법 §73) — 연부연납과 병행 가능. 결정세액 미영향 투영 입력.
   /** 물납 신청 여부 */
   paymentInKindEnabled: boolean;
-  /** 관리·처분 부적당 제외액 (원, §71·§73③) */
+  /** 처음부터 관리·처분이 부적당한 재산 (원, §71) */
   paymentInKindIneligibleAmount: string;
+  /** 상속 뒤에 부적당해진 재산 (원, §73③) */
+  paymentInKindLaterIneligibleAmount: string;
   /** 희망 물납액 (원, 빈 문자열 허용 — 미입력 시 허용한도 안내) */
   paymentInKindRequestedAmount: string;
   /** 유가증권 수납가액 계산(상증령 §75①3호) 여부 — 결과 카드에 하락 판정·물납할 주식 수 표시 */
@@ -304,12 +325,11 @@ export interface FormState extends AppraisalFeeFormFields {
    * ancillaryLandArea·buildingFootprintArea와 함께 전부 또는 전무 입력.
    */
   ancillaryLandRegion: AncillaryLandRegion | "";
-  /**
-   * 주택부수토지 공시가격 (토지분, 원). §23의2① 초과분 차감의 기준가액 — CurrencyInput.
-   * 개별주택가격은 건물+토지 일체이므로 초과분은 이 토지분에서만 차감(건물분 보존).
-   * ancillaryLandArea·buildingFootprintArea·ancillaryLandRegion과 함께 전부 또는 전무 입력.
-   */
+  /** 부수토지·건물 기준시가 (원) — 주택 평가액 중 토지 몫을 정하는 비율. 위 세 칸과 함께 전부 또는 전무 입력 */
   ancillaryLandStdPrice: string;
+  ancillaryBuildingStdPrice: string;
+  /** §23의2① 담보된 피상속인의 채무액 — 빈칸 = 동거주택 카드의 담보채권액, 0 = 빼지 않음(타인 채무) */
+  cohabitSecuredDebt: string;
 }
 
 export type FormSet = (p: Partial<FormState>) => void;
@@ -318,6 +338,7 @@ export const INITIAL_FORM: FormState = {
   decedentName: "",
   decedentResidentNumber: "",
   decedentType: "resident",
+  foreignAddressHeir: "",
   deathDate: "",
   decedentAddress: undefined,
   estateItems: [],
@@ -347,6 +368,7 @@ export const INITIAL_FORM: FormState = {
   deductionChecklistOverrides: {},
   // §23 재해손실공제 초기값
   casualtyLossEnabled: false,
+  casualtyLossItems: [],
   casualtyLossValue: "",
   casualtyLossCompensated: "",
   casualtyLossType: "fire",
@@ -361,8 +383,12 @@ export const INITIAL_FORM: FormState = {
   lateFilingDate: "",
   priorAssessmentNotified: false,
   isUnderReported: false,
+  reportedTaxBase: "",
   originalFiledTax: "",
   underReportExclusion: "",
+  underReportExclusionAmount: "",
+  amendedFilingDate: "",
+  amendmentNotified: false,
   penaltyReason: "normal",
   fraudulentPortion: "",
   corporateAdjustmentByFraud: false,
@@ -399,6 +425,7 @@ export const INITIAL_FORM: FormState = {
   // 물납 기본값 (§73)
   paymentInKindEnabled: false,
   paymentInKindIneligibleAmount: "",
+  paymentInKindLaterIneligibleAmount: "",
   paymentInKindRequestedAmount: "",
   paymentInKindSecEnabled: false,
   paymentInKindSecItemId: "",
@@ -414,6 +441,8 @@ export const INITIAL_FORM: FormState = {
   buildingFootprintArea: "",
   ancillaryLandRegion: "",
   ancillaryLandStdPrice: "",
+  ancillaryBuildingStdPrice: "",
+  cohabitSecuredDebt: "",
   ...INITIAL_APPRAISAL_FEE_FIELDS,
 };
 
@@ -510,6 +539,8 @@ export function pruneOrphanHeirReferences(form: FormState, prevHeirs?: FormState
   const stockItems = form.stockItems.map(pruneAllocs);
   const presumedItems = form.presumedItems.map(pruneAllocs);
   const debtItems = form.debtItems?.map(pruneAllocs);
+  const exemptionItems = form.exemptionItems.map(pruneAllocs);
+  const familyBusiness = pruneFamilyBusinessHeirs(form.familyBusiness, form.heirs, prevHeirs);
 
   // 지우는 순간(지우기 전 목록 기준) 표지 없는 옛 저장분 자동값에 auto 표지 — 값은 그대로 둔다(사용자 결정 M-1·M-2, RO2612 별건 M).
   const prunedGifts = form.priorGifts.map((g, i) =>
@@ -545,6 +576,8 @@ export function pruneOrphanHeirReferences(form: FormState, prevHeirs?: FormState
     stockItems,
     presumedItems,
     debtItems,
+    exemptionItems,
+    familyBusiness,
     priorGifts,
     farming,
   };

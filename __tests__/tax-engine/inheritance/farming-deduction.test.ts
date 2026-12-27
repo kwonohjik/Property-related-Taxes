@@ -178,7 +178,7 @@ describe("calcFarmingDeduction — 영농상속공제 §18의3", () => {
     expect(r.detail.ineligibleReasons.some((s) => s.includes("§16②1호가"))).toBe(true);
   });
 
-  it("FD-14: 후계자 + hasDisqualifyingIncome=true (§16⑭ 후계자에도 적용)", () => {
+  it("FD-14: 후계자 + 일괄 칸 hasDisqualifyingIncome=true — 피상속인의 소득으로 읽어 배제", () => {
     const r = calcFarmingDeduction(
       1_000_000_000,
       personalOk({

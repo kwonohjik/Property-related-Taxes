@@ -14,7 +14,11 @@ import { housingExcessCapexParts, housingExcessNeedsCapexSplit } from "./housing
 import { appurtenantLimitShareOfAssets } from "./housing-excess-split";
 import { appurtenantCardsZoneMessage } from "./appurtenant-card-zone-pending";
 import { appurtenantCardsZoneShortfall } from "./appurtenant-card-zone-pending";
+import { appurtenantCardsFootprintMissing } from "./appurtenant-card-zone-pending";
+import { appurtenantCardsFootprintMessage } from "./appurtenant-card-zone-pending";
 import { housingExcessPartModeMismatch } from "./housing-excess-split";
+import { housingExcessNeedsCarryoverParts } from "./housing-excess-split";
+import { housingExcessNeedsBgStdSplit } from "./housing-excess-split";
 import { housingExcessAcqContractParts, housingExcessNeedsAcqContract } from "./housing-excess-acq-contract";
 import { resolveLandStdAtTransfer } from "./transfer-tax-split-acq-mode";
 import { fieldError } from "./transfer-tax-validate-field";
@@ -38,6 +42,8 @@ export function validateHousingExcessSplitInputs(
   transferDate: string | undefined,
   /** 첫 자산이 아님(함께 양도 카드) — ④⑤와 같은 술어(`index > 0`). §164⑦ PHD 경로는 첫 자산에만 닿는다. */
   isNonPrimary = false,
+  /** 함께 양도 자산이 있다(첫 자산 포함) — 파트 이월과세를 못 쓴다 */
+  bundled = isNonPrimary,
 ): string | null {
   if (housingExcessZonePending(a, isNonPrimary)) {
     return fieldError(
@@ -65,6 +71,14 @@ export function validateHousingExcessSplitInputs(
         `「${part} 취득가액 방식」을 그 방식과 같게 선택하세요. 토지를 다른 날 취득했다면 토지 취득일을 고치세요.`,
     );
   }
+  if (housingExcessNeedsCarryoverParts(a, transferDate, bundled)) {
+    return fieldError(
+      "carryoverDonorSplit",
+      `${label}: 토지 면적이 건물 정착면적의 지역별 배율 한도를 넘습니다 — 초과분은 비사업용 토지로 분리해 과세하므로 「증여자 토지·건물 나눠 입력」을 켜고 토지·건물의 증여자 취득가액과 증여 신고가액을 각각 입력하세요. ` +
+        "증여자가 같은 날 함께 취득해 구분 금액이 없으면 취득 당시 기준시가 비율로 나눈 금액을 입력합니다 (소득세법 §104의3①5호·시행령 §166⑥).",
+    );
+  }
+  if (housingExcessNeedsBgStdSplit(a, transferDate, isNonPrimary)) return validateBgExcessStd(a, label, transferDate);
   if (!housingExcessNeedsLandSplit(a, transferDate, isNonPrimary)) return null;
   const excess = housingExcessAreaOfAsset(a, transferDate);
   const extensionReason = footprintExtensionSplitReason(a, transferDate, excess, isNonPrimary);
@@ -126,6 +140,21 @@ export function validateHousingExcessSplitInputs(
   return null;
 }
 
+/** 부담부증여 × 같은 날 취득 — 초과분 분리의 기준시가 6칸(⑤ 카드와 ② 양도정보·§159 블록이 나눠 받는다). 순서는 취득시 → 양도시. */
+function validateBgExcessStd(a: AssetForm, label: string, transferDate: string | undefined): string | null {
+  const head =
+    `${label}: 토지 면적이 건물 정착면적의 지역별 배율 한도를 ${housingExcessAreaOfAsset(a, transferDate).toFixed(2)}㎡ 넘습니다 — 초과분은 비사업용 토지로 분리해 과세하므로 ` +
+    "토지·건물 가액을 나눌 기준시가가 필요합니다 (소득세법 §104의3①5호·시행령 §159·§166⑥).";
+  const name = housingDisclosedPriceName(resolveHousingKind(a));
+  if (!positive(a.standardPriceAtAcq)) return fieldError("standardPriceAtAcq", `${head} 취득 당시 ${name}(부수토지 포함 총액)을 입력하세요.`);
+  if (!positive(a.standardPricePerSqmAtAcq)) return fieldError("standardPricePerSqmAtAcq", `${head} 취득 당시 ㎡당 개별공시지가를 입력하세요.`);
+  if (!positive(a.buildingStandardPriceAtAcq)) return fieldError("buildingStandardPriceAtAcq", `${head} 취득 당시 건물 기준시가를 입력하세요.`);
+  if (!positive(a.standardPriceAtTransfer)) return fieldError("standardPriceAtTransfer", `${head} 양도 당시 ${name}(부수토지 포함 총액)을 입력하세요.`);
+  if (!((resolveLandStdAtTransfer(a) ?? 0) > 0)) return fieldError("standardPricePerSqmAtTransfer", `${head} 양도 당시 ㎡당 개별공시지가를 입력하세요.`);
+  if (!positive(a.buildingStandardPriceAtTransfer)) return fieldError("buildingStandardPriceAtTransfer", `${head} 양도 당시 건물 기준시가를 입력하세요.`);
+  return null;
+}
+
 /**
  * V9 — 주택 부수토지 배율 판정 필수 입력(「소득세법 시행령」 제168조의12).
  * 토지 면적이 정착면적의 **3배**(최소 배율)를 넘으면 어느 용도지역이든 한도 초과 가능성이 있으므로 소재지 구분이 필수다. 미입력 시 엔진은
@@ -159,7 +188,7 @@ export function appurtenantZoneRequiredError(
  * 주택 카드 자기 토지만으로 3배를 넘는 경우는 `appurtenantZoneRequiredError` · `housingExcessZonePending`이 받는다(둘 다 부수토지 카드를 세지 않는다).
  */
 export function appurtenantCardsZoneError(asset: AssetForm, companions: readonly AssetForm[], label: string): string | null {
-  if (asset.assetKind !== "housing" || asset.isMixedUseHouse || asset.appurtenantLandZone !== undefined) return null;
+  if (!isAppurtenantCardHousePrimary(asset) || asset.appurtenantLandZone !== undefined) return null;
   const share = appurtenantLimitShareOfAssets(asset, companions);
   const shortfall = appurtenantCardsZoneShortfall({
     footprintM2: parseDecimal(asset.buildingFootprintArea),
@@ -167,4 +196,22 @@ export function appurtenantCardsZoneError(asset: AssetForm, companions: readonly
     cardsAreaM2: share.appurtenantCardsAreaM2,
   });
   return shortfall ? fieldError("appurtenantLandZone", appurtenantCardsZoneMessage(label, shortfall)) : null;
+}
+
+/**
+ * SR1225-05(Q-4 (가)) — 주 자산 주택 카드 + 함께 양도 부수토지 카드: 주택 카드의 건물 정착면적 필수(⑫ `refineAppurtenantCardsFootprint`와 같은 술어).
+ * 소재지 구분 검사(`appurtenantCardsZoneError`)보다 앞이다 — 그 검사는 정착면적이 있어야 한도를 잰다.
+ */
+export function appurtenantCardsFootprintError(asset: AssetForm, companions: readonly AssetForm[], label: string): string | null {
+  if (!isAppurtenantCardHousePrimary(asset)) return null;
+  const missing = appurtenantCardsFootprintMissing({
+    footprintM2: parseDecimal(asset.buildingFootprintArea),
+    appurtenantCardCount: companions.filter((c) => c.assetKind === "land" && c.landNature === "appurtenant").length,
+  });
+  return missing ? fieldError("buildingFootprintArea", appurtenantCardsFootprintMessage(label)) : null;
+}
+
+/** SR1225-28 — 부수토지 카드의 짝이 되는 주 자산(일반 주택 · 재개발 완공 아파트). 겸용은 ⑧이 묶음 자체를 막는다(`mixedUseAppurtenantCardBundle`). */
+function isAppurtenantCardHousePrimary(asset: Pick<AssetForm, "assetKind" | "isMixedUseHouse">): boolean {
+  return (asset.assetKind === "housing" && !asset.isMixedUseHouse) || asset.assetKind === "redevelopment_apt";
 }

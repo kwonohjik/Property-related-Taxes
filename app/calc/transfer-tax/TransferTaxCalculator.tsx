@@ -50,6 +50,7 @@ import { ForeignSidebarSummary } from "./ForeignSidebarSummary";
 import { patchInvalidatesDeterminedTax } from "./transfer-penalty-invalidation";
 import { TransferSidebarSummary } from "./TransferSidebarSummary";
 import { backupSingleToMulti, continueToMulti, runPenaltyCalc } from "./transfer-calc-actions";
+import { filledUnpaidTaxMode } from "@/lib/calc/transfer-unpaid-tax-mode";
 
 // ============================================================
 // 메인 컴포넌트
@@ -346,8 +347,8 @@ export default function TransferTaxCalculator({
     try {
       await runPenaltyCalc(formData, {
         setDeterminedTax: setCalcDeterminedTax,
-        // PEN-C — 산출값은 직접 입력 모드로 저장(완납 0이 자동으로 읽히지 않게)
-        setUnpaidTax: (v) => updateFormData({ unpaidTax: v, unpaidTaxMode: "manual" }),
+        // PEN-C — 완납 0이 자동으로 읽히지 않게 산정 방식도 함께 저장한다(기납부가 없으면 자동)
+        setUnpaidTax: (v) => updateFormData({ unpaidTax: v, unpaidTaxMode: filledUnpaidTaxMode(formData.priorPaidTax) }),
         setPenaltyResult,
         setError,
       });

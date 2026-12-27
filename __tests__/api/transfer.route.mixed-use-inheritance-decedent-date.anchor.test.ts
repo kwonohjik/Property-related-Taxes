@@ -89,11 +89,11 @@ describe("상속 겸용주택 — 피상속인 취득일 (상속 2023-09-01 · �
     expect(t.determinedTax).toBe(257_928_570);
   }, 60_000);
 
-  it("토지를 다른 날(2023-10-01) 취득 → 그 토지엔 피상속인 취득일을 쓰지 않는다(주택분 = 늦은 취득 기준, 70%)", async () => {
+  it("토지를 다른 날(2023-10-01) 취득 → 그 토지엔 피상속인 취득일을 쓰지 않는다(토지 70% · 건물은 피상속인 취득일로 누진 — SR1225-23, 종전 주택분 전체 70% · 279,083,108)", async () => {
     const t = await calc({ ...INH, decedentAcquisitionDate: "2000-01-01", landAcquisitionDate: "2023-10-01",
       hasSeperateLandAcquisitionDate: true, mixedAcqLandPricePerSqmAtBuildingAcq: "1000000" });
     expect(t.appliedRate).toBe(0.7);
-    expect(t.determinedTax).toBe(279_083_108);
+    expect(t.determinedTax).toBe(263_540_251);
   }, 60_000);
 
   it("§77⑨ — 사업인정고시 2024-03-01 · 피상속인 2000 취득 → 감면 성립(종전 불성립)", async () => {

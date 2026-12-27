@@ -31,9 +31,12 @@ import type { CalculationStep } from "./transfer-tax";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
 import type { ReductionBreakdownEntry, ReductionClauseRow } from "./types/transfer-aggregate.types";
 import {
+  PART_DIVIDED_TYPES,
+  absorbBasicDeduction,
   bucketsOfRecord,
+  longResidenceExcessByClause,
   perClauseRowsOf,
-  ratedReducibleOf,
+  reducibleAfterBasicOf,
   reducedPartBasicOf,
   reducibleIncomeOfRecord,
   reductionSpansClauses,
@@ -68,8 +71,8 @@ export interface AggregateReductionArgs {
    * 감면 유형 사이의 C를 따로 안분하면 배분 표시와 감면액이 다른 순서를 말한다(부동산거래관리과-0893).
    */
   allocatedBasic: number[];
-  /** 장기거주주택 초과분이 있는 신고 — 감면세액이 산출세액 × 감면율을 넘지 않게 막는다(계획서 Q-10) */
-  capToTaxBase?: boolean;
+  /** 자산별 장기거주주택 초과분 — 과세표준(D)에서만 빠져, 감면대상소득(B − C)의 합이 D를 넘는 만큼만 그 자산의 C로 본다(계획서 Q-10) */
+  longResidenceExcess?: readonly number[];
   /**
    * 자산별 파트 종류 → 세액 계산에서 그 파트가 받은 기본공제(`aggregateByGroup` echo). 감면 파트가 확정된 split 자산의 C를
    * 전체 누진 경로에서도 파트 귀속으로 읽는다(F-A — `reducedPartBasicOf`).
@@ -195,10 +198,11 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
    * (`reductionSpansClauses`).
    */
   const reducibleIdx = [...reducibleByType.values()].flatMap((e) => e.idx);
-  const spansClauses =
-    perClause !== undefined &&
-    perClause.clauseTaxes.size > 1 &&
-    reducibleIdx.some((i) => reductionSpansClauses(i, assetRecords[i], perClause));
+  const spanningIdx =
+    perClause !== undefined && perClause.clauseTaxes.size > 1
+      ? reducibleIdx.filter((i) => reductionSpansClauses(i, assetRecords[i], perClause))
+      : [];
+  const spansClauses = spanningIdx.length > 0;
   const clauseCtx =
     perClause && perClause.clauseTaxes.size > 1 && !spansClauses ? perClause : undefined;
   const clauseByType = new Map<string, { rows: ReductionClauseRow[]; weights: number[] }>();
@@ -211,6 +215,22 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     string,
     { eligibleIncomeBeforeRate: number; basicDeductionApplied: number; numerator: number }
   >();
+  const excessByClause = clauseCtx ? longResidenceExcessByClause(reducibleIdx, assetRecords, taxableAfterReduction, clauseCtx) : new Map<string, Map<number, number>>();
+  /**
+   * 감면 파트가 정해진 자산(`partWise`)의 C는 파트가 받은 일반분이라 장기거주주택 초과분이 빠져 있다. 감면대상소득의 합이 과세표준을 넘는 만큼은
+   * 그 주택의 감면소득에서 빠진 것이므로 감면율이 낮은 소득부터 더 흡수시킨다. 자산 단위 C에는 `reductionBasicWithCap`이 이미 넣었다.
+   */
+  const excessOnReducible = new Map<number, number>();
+  if (!clauseCtx && args.longResidenceExcess) {
+    const leftOf = (i: number) => sumBucketIncome(reducibleAfterBasicOf(assetRecords[i], basicOnReducibleOf(i), args.assetPartBasic[i]));
+    let over = reducibleIdx.reduce((sum, i) => sum + leftOf(i), 0) - aggregateTaxBase;
+    for (const i of reducibleIdx) {
+      const add = Math.min(over, args.longResidenceExcess[i] ?? 0, leftOf(i));
+      if (add <= 0) continue;
+      excessOnReducible.set(i, add);
+      over -= add;
+    }
+  }
   for (const [type, entry] of reducibleByType.entries()) {
     // 🔴 분자는 **감면율 반영 후**(`ratedIncome`)를 쓴다. `reducibleIncome`에 감면율이
     //    반영돼 있지 않은 유형(§97 계열·legacy 장기임대·legacy 신축·하이브리드) 때문이다 —
@@ -224,7 +244,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
      * 안분 833,333 / 1,666,666 → 감면 25,527,666, 해석례대로 25,728,765).
      */
     if (clauseCtx) {
-      const pc = perClauseRowsOf(entry.idx, assetRecords, taxableAfterReduction, clauseCtx);
+      const pc = perClauseRowsOf(entry.idx, assetRecords, taxableAfterReduction, clauseCtx, excessByClause);
       clauseByType.set(type, pc);
       displayByType.set(type, {
         eligibleIncomeBeforeRate: pc.rows.reduce((t, row) => t + row.eligibleIncomeBeforeRate, 0),
@@ -240,9 +260,10 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
     for (const i of entry.idx) {
       const own = bucketsOfRecord(assetRecords[i]);
       const c = basicOnReducibleOf(i);
-      cApplied += Math.min(c, sumBucketIncome(own));
+      const excess = excessOnReducible.get(i) ?? 0;
+      cApplied += Math.min(c, sumBucketIncome(own)) + excess;
       // §90①은 `(B − C) × E` — **C를 뺀 뒤** 율을 곱한다. 그래서 버킷 안에서 절사한다.
-      numerator += ratedReducibleOf(assetRecords[i], c, args.assetPartBasic[i]);
+      numerator += absorbBasicDeduction(reducibleAfterBasicOf(assetRecords[i], c, args.assetPartBasic[i]), excess);
     }
     displayByType.set(type, {
       eligibleIncomeBeforeRate: entryGross,
@@ -253,7 +274,7 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
       aggregateTaxBase > 0
         ? safeMultiplyThenDivide(calculatedTax, numerator, aggregateTaxBase)
         : 0;
-    rawByType.set(type, args.capToTaxBase ? Math.min(raw, applyRate(calculatedTax, Math.max(...entry.buckets.map((b) => b.rate)))) : raw);
+    rawByType.set(type, raw);
   }
   // §133 한도는 양도연도 분기 그룹(2025+ §77 그룹 2억/3억, 이전 1억/2억).
   const transferYear = input.taxYear;
@@ -395,12 +416,23 @@ export function aggregateReductions(args: AggregateReductionArgs): AggregateRedu
    * 「전체 산출세액 기준 · 별도 로직 필요」를 띄웠는데, 그 별도 로직이 `perClauseRowsOf`다.
    */
   if (spansClauses) {
-    warnings.push(
-      "감면 자산의 일부(토지·건물 또는 사업용·비사업용 부분)가 서로 다른 세율의 호에 걸쳐 있고 " +
-        "(현금·채권 보상이 섞였거나 일부만 감면되어) 파트별 감면소득이 정해지지 않아, " +
-        "감면세액을 호별이 아니라 합산 산출세액 기준으로 계산했습니다. 국세청은 호가 섞이면 호별로 " +
-        "산출세액과 감면세액을 산정한다고 보므로(재산세과-3820) 신고 전 확인이 필요합니다.",
-    );
+    const types = [...new Set(spanningIdx.map((i) => assetRecords[i].result.reductionTypeApplied!))];
+    const notDivided = types.filter((t) => !PART_DIVIDED_TYPES.has(t));
+    const basis = "국세청은 호가 섞이면 호별로 산출세액과 감면세액을 산정한다고 보므로(재산세과-3820) 신고 전 확인이 필요합니다.";
+    if (notDivided.length < types.length) {
+      warnings.push(
+        "감면 자산의 일부(토지·건물 또는 사업용·비사업용 부분)가 서로 다른 세율의 호에 걸쳐 있고 " +
+          "(현금·채권 보상이 섞였거나 일부만 감면되어) 파트별 감면소득이 정해지지 않아, " +
+          `감면세액을 호별이 아니라 합산 산출세액 기준으로 계산했습니다. ${basis}`,
+      );
+    }
+    if (notDivided.length > 0) {
+      warnings.push(
+        "감면 자산의 일부(토지·건물, 취득일이 다른 필지 또는 사업용·비사업용 부분)가 서로 다른 세율의 호에 걸쳐 있습니다. " +
+          `이 계산은 ${notDivided.map(reductionTypeLabelOf).join(" · ")} 감면을 부분마다 호별로 나누지 않아, ` +
+          `감면세액을 호별이 아니라 합산 산출세액 기준으로 계산했습니다. ${basis}`,
+      );
+    }
   }
 
   steps.push({

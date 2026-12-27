@@ -38,6 +38,23 @@ export const TRANSFER_AMENDMENT_2027_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // SR1225-63 — 배제 사유 문구의 근거(2026-12-25 공포본 확인). 호 번호는 파서가 항까지만 읽어 키워드로 고정한다.
+    id: "TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_UNREGISTERED",
+    citation: "소득세법 §95 ④1호",
+    basis: "announced",
+    announcedMst: INCOME_TAX_ACT_22151,
+    keywords: ["제2항 및 제3항을 적용하지 아니한다", "제104조제3항에 따른 미등기양도자산"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE",
+    citation: "소득세법 §95 ④2호",
+    basis: "announced",
+    announcedMst: INCOME_TAX_ACT_22151,
+    keywords: ["제2항 및 제3항을 적용하지 아니한다", "제104조제7항 각 호에 따른 자산"],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER_AMENDMENT_2027.HOLDING_PERIOD",
     citation: "소득세법 §95 ⑩",
     basis: "announced",

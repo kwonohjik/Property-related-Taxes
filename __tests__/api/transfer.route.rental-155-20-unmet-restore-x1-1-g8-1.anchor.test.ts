@@ -65,7 +65,7 @@ const ROW: HouseEntry = {
   acquisitionOrigin: "general",
 };
 /** 장기임대주택 행 — 등록 정보 없이 표시만(영 §167의3①2호 판정 불가 → 중과 주택 수에 들어간다) */
-const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, isApartment: false };
+const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false };
 /** 일시적 2주택의 신규 주택(2025) */
 const NEW_HOUSE: HouseEntry = { ...ROW };
 /** §155② 상속주택 — 2019 상속(양도 주택 2015는 상속개시 당시 보유) */
@@ -639,6 +639,7 @@ describe("M 말소된 임대 호 — 영 §167의3①2호 단서 (#20 C 후속)"
     rentalStartOfficialPrice: "250000000",
     rentalCancelledDate: CANCELLED,
     rentalCancellationReason: reason,
+    terminatedRegistrationType: "short_term", // SR1225-18 — 단서·사목은 부칙 제5조① 적용 주택(종전 단기)만
     ...over,
   });
   /** 중과 상세 카드(⑦ `MultiHouseSurchargeDetailCard`)의 경고 중 말소 사유 확인 필요 고지 */

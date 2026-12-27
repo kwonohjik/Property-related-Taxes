@@ -21,6 +21,10 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 export const REGISTERED_DATE_HINT =
   "등록증의 등록일. 신청일을 넣으면 같은 날로 채워지니 다르면 고쳐 주세요. 가·다목 2018.3.31. 등록 기한과 임대기간 기산은 이 날로 봅니다(서면-2021-법규재산-3280).";
 
+/** SR1225-20 — 2020.8.18. 이후 등록한 마목은 10년이 필요하다. 자동말소 뒤 다시 등록했으면 처음 등록과 자동말소로 적는다. */
+export const REREGISTERED_AFTER_AUTO_CANCEL_HINT =
+  "자동말소된 뒤 다시 등록한 주택이면 처음 등록한 날을 적고 말소 사유를 「자동말소」로 입력하세요(사전-2021-법규재산-0909 · 기획재정부 재산세제과-861).";
+
 export interface RentalPeriodDatesValue {
   rentalStartDate?: string;
   rentalEndDate?: string;

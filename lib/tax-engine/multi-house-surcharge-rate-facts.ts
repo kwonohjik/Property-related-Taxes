@@ -20,6 +20,7 @@ import type { SurchargeReliefAnswer } from "./data/multi-house-surcharge-rate-hi
 import type { TransferTaxInput } from "./types/transfer.types";
 import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import { judgeCarryoverEligibility } from "./transfer-tax-carryover-eligibility";
+import { surchargeSimulationUnsupported } from "./surcharge-simulation-scope";
 
 export type ShortTermClause = "104-1-2" | "104-1-3";
 
@@ -39,6 +40,8 @@ export interface SurchargeRateFacts {
   shortTermCaveats: "gift_carryover"[];
   /** 단기 비교 규정의 인용 — 양도일 시행본의 항(`shortTermCompareCitation`) */
   compareCitation: string;
+  /** ⑤ 세부담 시뮬레이션이 이 구성을 계산하는가 — 아니면 단기 줄이 ⑤를 가리키지 않는다(SR1225-62) */
+  simulationSupported: boolean;
   /** 가산율 완화(§104⑧) 대상 답 — 완화 기간의 중과 주택에만 있다 */
   reliefHouse?: SurchargeReliefAnswer;
 }
@@ -108,6 +111,7 @@ export function buildSurchargeRateFacts(
     // 엔진 `resolveRateBasis`는 단순 증여(`gift`)를 §104②2호 대상으로 보지 않고, 판정 메뉴에는 이월과세(§97의2①) 선언 칸이 없다 — 모름 = 확인 필요.
     shortTermCaveats: shortTerm && giftCarryoverMayApply(engineInput) ? ["gift_carryover"] : [],
     compareCitation: shortTermCompareCitation(engineInput.transferDate),
+    simulationSupported: surchargeSimulationUnsupported(engineInput) === null,
     ...(application.reliefHouse ? { reliefHouse: application.reliefHouse } : {}),
   };
 }
@@ -123,7 +127,7 @@ export function shortTermRateNote(facts: SurchargeRateFacts): string | null {
   if (!s) return null;
   const years = s.thresholdMonths / 12;
   const base = facts.isRateSurchargeApplied
-    ? `보유 ${s.holdingMonths}개월로 ${years}년 미만이라 ${facts.compareCitation}에 따라 ${CLAUSE_LABEL[s.clause]} 세율로 계산한 세액과 비교해 큰 세액을 산출세액으로 합니다 — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요.`
+    ? `보유 ${s.holdingMonths}개월로 ${years}년 미만이라 ${facts.compareCitation}에 따라 ${CLAUSE_LABEL[s.clause]} 세율로 계산한 세액과 비교해 큰 세액을 산출세액으로 합니다${facts.simulationSupported ? " — 금액은 ⑤ 세부담 시뮬레이션에서 확인하세요" : ""}.`
     : `보유 ${s.holdingMonths}개월이라 ${CLAUSE_LABEL[s.clause]} 세율로 계산한 세액과 기본세율 세액 중 큰 세액을 적용합니다(${TRANSFER.HIGHER_TAX_RULE}).`;
   return facts.shortTermCaveats.includes("gift_carryover")
     ? `${base} 배우자·직계존비속에게 증여받은 주택이면 이월과세(${TRANSFER.CARRYOVER_TAXATION})가 적용될 수 있고, 그때는 보유기간을 증여자가 취득한 날부터 세므로(${MULTI_HOUSE.SHORT_TERM_DONOR_START}) 달라질 수 있습니다 — 확인이 필요합니다.`

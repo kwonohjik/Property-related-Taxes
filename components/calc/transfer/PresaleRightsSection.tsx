@@ -21,6 +21,8 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DesignatedDistrictQuestion } from "@/components/calc/transfer/DesignatedDistrictQuestion";
 import { rightRowDistrictAnswerUsed } from "@/lib/tax-engine/one-house/designated-district-undeclared";
 import { effectiveMemberOrigin } from "@/lib/calc/right-member-origin-scope";
+import { coInheritedRightShareInScope } from "@/lib/calc/inherited-presale-right-facts";
+import { presaleRightValueRequired } from "@/lib/calc/surcharge-price-criteria";
 import type { PresaleRightEntry } from "@/lib/stores/calc-wizard-store";
 import { isAddressReplaced } from "@/lib/calc/house-region";
 import { deriveHouseRegionFromCode } from "@/lib/calc/house-region";
@@ -51,6 +53,11 @@ interface Props {
   onConfirmedChange?: (confirmed: boolean) => void;
   /** 양도일 — 기존주택 원조합원 행의 §155①2호 가목(2019-12-17 체제) 칸을 열지 정한다(`originalMemberMoveInRelevant`) */
   transferDate?: string;
+  /**
+   * SR1225-43 — 가액기준 지역 권리의 가액을 필수로 보이는가(계산기 · 다주택 중과 판정 메뉴). 행마다 ⑧과 같은 술어
+   * (`presaleRightValueRequired`)로 정한다. 1주택 판정 메뉴는 넘기지 않는다.
+   */
+  askRightValue?: boolean;
 }
 
 export function PresaleRightsSection({
@@ -61,6 +68,7 @@ export function PresaleRightsSection({
   confirmed,
   onConfirmedChange,
   transferDate,
+  askRightValue,
 }: Props) {
   function add() {
     const entry: PresaleRightEntry = {
@@ -323,12 +331,20 @@ export function PresaleRightsSection({
                   </>
                 )}
               </div>
-              <CurrencyInput
-                label="가액(공급가격)"
-                value={r.rightValue ?? ""}
-                onChange={(v) => update(r.id, { rightValue: v })}
-                hint="분양권 공급가격/입주권 종전주택가격(사업시행계획인가 고시가 있은 날을 기준으로 한 가격 — 도시정비법 §74①5호) — 가액기준 지역(군·읍·면과 그 밖의 지방) 3억 이하 시 주택 수 제외 (원)"
-              />
+              <div data-field={`presaleRights.${idx}.rightValue`}>
+                <CurrencyInput
+                  label="가액(공급가격)"
+                  value={r.rightValue ?? ""}
+                  onChange={(v) => update(r.id, { rightValue: v })}
+                  // SR1225-43 — ⑧과 같은 술어로 필수 표시
+                  required={askRightValue === true && presaleRightValueRequired(r, primaryKind, transferDate)}
+                  hint={
+                    askRightValue === true && presaleRightValueRequired(r, primaryKind, transferDate)
+                      ? "가액기준 지역(군·읍·면과 그 밖의 지방)이면 꼭 입력하세요. 3억원 이하면 주택 수에서 빠집니다(소득세법 시행령 §167의4②). 분양권은 공급가격, 입주권은 종전주택가격(사업시행계획인가 고시가 있은 날을 기준으로 한 가격 — 도시정비법 §74①5호) (원)"
+                      : "분양권 공급가격/입주권 종전주택가격(사업시행계획인가 고시가 있은 날을 기준으로 한 가격 — 도시정비법 §74①5호) — 가액기준 지역(군·읍·면과 그 밖의 지방) 3억 이하 시 주택 수 제외 (원)"
+                  }
+                />
+              </div>
               <div className="space-y-1">
                 <span className="block text-caption text-muted-foreground font-medium">
                   소재지 (주소) <span className="text-muted-foreground">— 선택</span>
@@ -468,16 +484,30 @@ export function PresaleRightsSection({
                     onCheckedChange={(v) => update(r.id, { isCoInherited: v })}
                     title="공동상속 권리"
                   />
-                  {r.isCoInherited && (
-                    <ToggleCard
-                      variant="chip"
-                      tone="violet"
-                      checked={r.isLargestCoInheritedShareholder ?? false}
-                      onCheckedChange={(v) =>
-                        update(r.id, { isLargestCoInheritedShareholder: v })
-                      }
-                      title="상속지분이 가장 큰 상속인"
-                    />
+                  {/*
+                    SR1225-06 — 상속지분 지위 2지(사용자 결정 Q-5 · 「모름」 없음). 소수지분이면 다주택 중과 주택 수에 넣지 않는다
+                    (영 §167의4④ · §167의11③ → §167의3②2호). ⑤ 노출 · ④ · ⑧이 같은 술어(`coInheritedRightShareInScope`)를 쓴다.
+                  */}
+                  {coInheritedRightShareInScope(r) && (
+                    <div className="space-y-1" data-field={`presaleRights.${idx}.coInheritedShareAnswer`}>
+                      <span className="block text-caption text-muted-foreground font-medium">상속지분 지위</span>
+                      <RadioCardGroup
+                        name={`presaleCoInheritedShare-${r.id}`}
+                        data-testid={`presale-co-inherited-share-${idx}`}
+                        tone="violet"
+                        options={[
+                          { value: "minor", label: "소수지분", testId: `presale-co-inherited-share-minor-${idx}` },
+                          {
+                            value: "owner",
+                            label: "소유자로 봄",
+                            description: "상속지분이 가장 크거나, 지분이 같으면 소득세법 시행령 §155③ 순서로 소유자가 되는 상속인",
+                            testId: `presale-co-inherited-share-owner-${idx}`,
+                          },
+                        ]}
+                        value={r.coInheritedShareAnswer ?? ""}
+                        onChange={(v) => update(r.id, { coInheritedShareAnswer: v })}
+                      />
+                    </div>
                   )}
                   {/*
                     피상속인 세대 — 한 칸의 3상태(주택 행 「상속 정보」와 같은 규약 · #42-2). 종전 토글은 미답과 「동일세대 아님」을

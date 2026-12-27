@@ -18,9 +18,13 @@ import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
 import { LoginPromptBanner } from "@/components/calc/shared/LoginPromptBanner";
 import { HeirAllocationSummaryTable } from "@/components/calc/results/HeirAllocationSummaryTable";
 import { FilingForm9CoverSection } from "@/components/calc/inheritance/filing-form-9/FilingForm9CoverSection";
+import { inheritanceInstallmentFilingAmount } from "@/lib/calc/inheritance-installment-schedule";
+import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
+import { BesshiBuppyo1Section } from "@/components/calc/inheritance/besshi-buppyo-1";
 import { BesshiBuppyo2Section } from "@/components/calc/inheritance/besshi-buppyo-2";
 import { DeductionBesshiFormsSection } from "@/components/calc/inheritance/deduction-besshi";
 import { BesshiBuppyo4Section } from "@/components/calc/inheritance/besshi-buppyo-4";
+import { BesshiBuppyo5Section } from "@/components/calc/inheritance/besshi-buppyo-5";
 import { InheritanceFilingFormTable } from "@/components/calc/results/InheritanceFilingFormTable";
 import { CorporateExemptionSection } from "@/components/calc/results/CorporateExemptionSection";
 import { ExemptionSummaryCard } from "@/components/calc/exemption/ExemptionSummaryCard";
@@ -34,10 +38,12 @@ import { inheritanceSplitPaymentFilingAmount } from "@/lib/calc/inheritance-spli
 import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
 import { inheritancePayableBaseLabel } from "@/lib/calc/inheritance-split-payment";
 import { inheritanceSplitBaseNotice } from "@/lib/calc/inheritance-split-payment";
+import { lateFilingSplitBlockReason } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { InstallmentScheduleCard } from "./installment/InstallmentScheduleCard";
 import { PaymentInKindCard } from "./payment-in-kind/PaymentInKindCard";
 import { SplitPaymentCard } from "./installment/SplitPaymentCard";
 import { CulturalHeritageDeferralCard } from "./inheritance/CulturalHeritageDeferralCard";
+import { hasCulturalDeferralContent } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { InheritanceTaxSummaryCard } from "./inheritance/InheritanceTaxSummaryCard";
 import { InheritancePostMgmtNotices } from "./inheritance/InheritancePostMgmtNotices";
 import { InheritanceWarningsCard } from "./inheritance/InheritanceWarningsCard";
@@ -94,7 +100,11 @@ export function InheritanceTaxResultView({
   splitPaymentAmount = "",
   paymentInKindEnabled = false,
   paymentInKindIneligibleAmount = "",
+  paymentInKindLaterIneligibleAmount = "",
   paymentInKindRequestedAmount = "",
+  paymentInKindApplicationDate: paymentInKindDateInput = "",
+  lateFilingDate = "",
+  isUnfiled = false,
   paymentInKindSecurities,
   decedentType = "resident",
   legacyFuneralDebt,
@@ -117,7 +127,10 @@ export function InheritanceTaxResultView({
           heirs, estateItems, debtItems, priorGifts, exemptions, deathDate, familyBusinessInput,
           decedentName, decedentResidentNumber, decedentAddress, legacyFuneralDebt,
           splitPaymentFilingAmount: ff9SplitPaymentAmount,
+          splitPaymentNote: ff9SplitPaymentNote,
+          installmentFilingAmount: ff9InstallmentAmount,
           paymentInKindFilingAmount,
+          paymentInKindNote,
         }),
         selectedSectionIds: pdfSections,
         filename: `상속세_계산결과_${formatIsoStamp()}.pdf`,
@@ -140,6 +153,8 @@ export function InheritanceTaxResultView({
     availablePrintIds,
     debtItemsWithCollateral,
     paymentInKindFilingAmount,
+    paymentInKindNote,
+    paymentInKindApplicationDate,
     splitDueDates,
     assetNameById,
   } = useInheritanceResultDerived({
@@ -153,7 +168,11 @@ export function InheritanceTaxResultView({
     installmentEnabled,
     paymentInKindEnabled,
     paymentInKindIneligibleAmount,
+    paymentInKindLaterIneligibleAmount,
     paymentInKindRequestedAmount,
+    paymentInKindApplicationDate: paymentInKindDateInput,
+    lateFilingDate,
+    isUnfiled,
   });
 
   // 별지9호 ㊹ 분납액 — 화면 서식과 PDF가 같은 값을 쓴다. 분납 카드와 같은 한도 조정값(빈칸이면 최대 분납액,
@@ -167,6 +186,26 @@ export function InheritanceTaxResultView({
     splitPaymentAmount,
     deathDate,
     decedentType,
+    foreignAddressHeir: result.foreignAddressHeir,
+    lateFilingDate,
+  });
+  // ㊹을 비운 이유(기한 후 신고일이 분납기한 뒤) — 별지9호 「신고서 항목 주석」
+  const ff9SplitPaymentNote = lateFilingSplitBlockReason(splitDueDates?.installment, lateFilingDate);
+  // 별지9호 ㊷ 연부연납 — 연부연납 일정표 카드와 같은 조립·같은 입력(신고기한 납부분을 뺀 허가 총세액)
+  const installmentSurchargeElections = {
+    elect2020Amendment: installmentElect2020,
+    optOut2023Split: installmentOptOut2023,
+  };
+  const ff9InstallmentAmount = inheritanceInstallmentFilingAmount(result, {
+    enabled: installmentEnabled,
+    years: installmentYears,
+    futureRate: installmentFutureRate,
+    permitDate: installmentPermitDate,
+    surchargeElections: installmentSurchargeElections,
+    deathDate,
+    decedentType,
+    familyBusiness: installmentFb,
+    paymentInKindAmount: paymentInKindFilingAmount,
   });
 
   return (
@@ -191,7 +230,7 @@ export function InheritanceTaxResultView({
       </PrintSection>
 
       {/* §74 지정문화유산 등 징수유예 */}
-      {(result.culturalHeritageDeferredTax ?? 0) > 0 && (
+      {hasCulturalDeferralContent(result) && (
         <PrintSection id="cultural-heritage-deferral" selectedIds={selectedPrintIds}>
           <CulturalHeritageDeferralCard result={result} />
         </PrintSection>
@@ -243,12 +282,11 @@ export function InheritanceTaxResultView({
         </PrintSection>
       )}
 
-      {/* 영리법인 사전증여 §28 공제 · 유증 §3의2② 면제 — 산출 요약 + 부표 5(유증분) 단일 섹션 */}
+      {/* 영리법인 사전증여 §28 공제 · 유증 §3의2② 면제 — 산출 요약 (부표 5 서식은 아래 별지 영역) */}
       {result.corporateExemption && result.corporateExemption.amount > 0 && (
         <PrintSection id="corporate-exemption" selectedIds={selectedPrintIds}>
           <CorporateExemptionSection
             corporateExemption={result.corporateExemption}
-            heirs={heirs}
             deathDate={result.appliedLawDate}
           />
         </PrintSection>
@@ -276,6 +314,7 @@ export function InheritanceTaxResultView({
               heirs={heirs}
               collateralDebtDetail={result.collateralDebtDetail}
               decedentType={result.decedentType ?? decedentType}
+              deathDate={result.appliedLawDate}
             />
           </PrintSection>
         )}
@@ -307,7 +346,7 @@ export function InheritanceTaxResultView({
       )}
 
       {/* 별지 제9호서식 상속세과세표준신고 및 자진납부계산서 (앞쪽) */}
-      {result.heirAllocationResult && heirs && heirs.length > 0 && (
+      {heirs && heirs.length > 0 && (
         <PrintSection id="filing-form-9" selectedIds={selectedPrintIds}>
           <FilingForm9CoverSection
             result={result}
@@ -317,7 +356,25 @@ export function InheritanceTaxResultView({
             decedentResidentNumber={decedentResidentNumber}
             decedentAddress={decedentAddress}
             splitPaymentAmount={ff9SplitPaymentAmount}
+            splitPaymentNote={ff9SplitPaymentNote}
             paymentInKindAmount={paymentInKindFilingAmount}
+            paymentInKindNote={paymentInKindNote}
+            installmentFilingAmount={ff9InstallmentAmount}
+          />
+        </PrintSection>
+      )}
+
+      {/* 별지 제9호서식 부표 1 — 상속세과세가액계산명세서 (A4 가로) */}
+      {heirs && availablePrintIds.has("besshi-buppyo-1") && (
+        <PrintSection id="besshi-buppyo-1" selectedIds={selectedPrintIds}>
+          <BesshiBuppyo1Section
+            result={result}
+            heirs={heirs}
+            estateItems={estateItems ?? []}
+            priorGifts={priorGifts ?? []}
+            debtItems={debtItems}
+            legacyFuneralDebt={legacyFuneralDebt}
+            deathDate={deathDate}
           />
         </PrintSection>
       )}
@@ -357,6 +414,13 @@ export function InheritanceTaxResultView({
       {result.presumedInheritanceDetail && (
         <PrintSection id="besshi-buppyo-4" selectedIds={selectedPrintIds}>
           <BesshiBuppyo4Section result={result} deathDate={deathDate} />
+        </PrintSection>
+      )}
+
+      {/* 별지 제9호서식 부표 5 — 영리법인 상속세 면제 및 납부 명세서 (A4 세로, 법인별 1장) */}
+      {heirs && availablePrintIds.has("besshi-buppyo-5") && (
+        <PrintSection id="besshi-buppyo-5" selectedIds={selectedPrintIds}>
+          <BesshiBuppyo5Section result={result} heirs={heirs} deathDate={deathDate} />
         </PrintSection>
       )}
 
@@ -468,10 +532,7 @@ export function InheritanceTaxResultView({
           paymentInKindAmount={paymentInKindFilingAmount}
           futureRate={installmentFutureRate}
           permitDate={installmentPermitDate}
-          surchargeElections={{
-            elect2020Amendment: installmentElect2020,
-            optOut2023Split: installmentOptOut2023,
-          }}
+          surchargeElections={installmentSurchargeElections}
           decedentType={decedentType}
         />
       </PrintSection>
@@ -495,6 +556,8 @@ export function InheritanceTaxResultView({
             splitPaymentAmount={
               splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined
             }
+            lateFilingDate={lateFilingDate}
+            exemptedPayable={bequestCorporateExemptedPayable(result)}
           />
         </PrintSection>
       )}
@@ -508,11 +571,14 @@ export function InheritanceTaxResultView({
             decedentType={decedentType}
             enabled={paymentInKindEnabled}
             ineligibleAmount={parseAmount(paymentInKindIneligibleAmount)}
+            laterIneligibleAmount={parseAmount(paymentInKindLaterIneligibleAmount)}
             requestedAmount={
               paymentInKindRequestedAmount
                 ? parseAmount(paymentInKindRequestedAmount)
                 : undefined
             }
+            applicationDate={paymentInKindApplicationDate}
+            deathDate={deathDate}
             acceptance={paymentInKindSecurities}
           />
         </PrintSection>

@@ -37,6 +37,7 @@ import {
 import { parseAmount } from "@/lib/calc/number-parse";
 import { clampResidenceToHousingPeriod } from "@/lib/stores/calc-wizard-asset-residence";
 import { buildHousesPayload } from "./transfer-tax-api-houses";
+import { rosterOriginQuestionOpen } from "./roster-origin-question";
 import { buildPresaleRightsPayload } from "./presale-rights-payload";
 import { buildHouseholdSpecialPayload, buildParentalCareMergeFact } from "./transfer-tax-api-body-blocks";
 import { temporaryTwoHousePayloadOf } from "./transfer-tax-api-body-blocks";
@@ -127,7 +128,12 @@ export function buildOneHouseExemptionApiBody(
     form.transferDate,
     // D-13 — 중과 메뉴와 공유하는 명부 행의 중과 전용 사실(3호 칩 · ⑪ 연장)은 이 메뉴에 칸이 없고 route도 읽지 않는다 — 싣지 않는다.
     // D-66 — 입주권 양도면 행의 §155 사실(⑤가 닫는 칸)을 싣지 않는다.
-    { omitSurchargeOnlyRowFacts: judgmentMenuFlags("one_house").hideSurchargeInputs, omitOneHouseFactRows: !judgmentSaleIsHousing(form) },
+    // SR1225-35 — 경위 질문이 열린 행만 「상가·토지 등 출자」 상속 사실(`inheritedAsNonHouse`)을 싣는다(⑤와 같은 술어 · 다른 행 사실은 위 옵션이 막는다).
+    {
+      omitSurchargeOnlyRowFacts: judgmentMenuFlags("one_house").hideSurchargeInputs,
+      omitOneHouseFactRows: !judgmentSaleIsHousing(form),
+      originQuestionOpen: (h) => rosterOriginQuestionOpen(form, h, true),
+    },
   );
   const presaleRightsPayload = buildPresaleRightsPayload(primary.assetKind, form.presaleRights);
 

@@ -117,7 +117,7 @@ describe("VC-3~5 — 중과 축 leaf", () => {
     const f = form(GANGNAM, "", rows, {
       transferDate: "2026-08-01",
       sellingHouseExclusion: { isEmployeeHousing: true },
-      gracePeriod: { contractDate: "" },
+      gracePeriod: { contractDate: "", isLandPermitTarget: false }, // SR1225-115 — 허가 대상 여부를 답해야 계약일을 묻는다
     });
     expect(fields(f, 2)).toEqual(expect.arrayContaining(["sellingHouseExclusion.freeProvisionYears", "gracePeriod.contractDate"]));
     expect(validateStepByIndex(f, 2).filter((e) => e.severity === "error")).toEqual([]);

@@ -219,7 +219,7 @@ describe("§155⑦3호 — 귀농주택 취득일(2019-02-28)부터 5년 이내"
 });
 
 describe("§155⑧ — 부득이한 사유 해소일(2021-02-28)부터 3년 이내", () => {
-  const U = { reason: "work", resolvedDate: D("2021-02-28") } as TransferTaxInput["unavoidableOutsideCapitalHouse"];
+  const U = { reason: "work", regionCode: "4311110100", resolvedDate: D("2021-02-28") } as TransferTaxInput["unavoidableOutsideCapitalHouse"];
   const unavoidable = (t: string) =>
     input({ householdHousingCount: 2, transferDate: D(t), unavoidableOutsideCapitalHouse: U });
 

@@ -7,6 +7,7 @@
  * acquisitionCause === "carryover_gift" 일 때만 유효.
  */
 
+import type { SpouseResidenceEcho } from "../one-house/spouse-carryover-residence";
 import type { RateBasisFacts } from "../transfer-rate-holding-basis";
 import type { SelfBuiltHousingPenaltyEcho } from "./transfer-self-built-housing.types";
 
@@ -150,10 +151,12 @@ export interface CarryoverTaxationInput {
   donorHouseholdHoldingStartDate?: Date;
   /**
    * 증여 전 증여자와 같은 세대로 이 주택에 **거주한 기간(개월)** (결정 #38-7) — `donorSameHouseholdContinuous === true`(통산 성립)일 때만 의미가 있다.
-   * §154① 비과세 거주요건과 표2 대상 판정(거주 2년)에 더한다(공제율에는 더하지 않는다). **undefined = 미답**(통산 없이 판정, 채우면 결론이 달라질 때만 확인 필요) · 0 = 거주한 적 없음.
+   * §154① 비과세 거주요건과 표2 대상 판정(거주 2년)에 더한다. 표2 거주기간별 공제율에는 배우자 증여의 시나리오 A에서만 더한다(사전-2022-법규재산-0523 · `spouse-carryover-residence.ts`). **undefined = 미답**(통산 없이 판정, 채우면 결론이 달라질 때만 확인 필요) · 0 = 거주한 적 없음.
    * 세대 보유 시작일부터 증여 등기접수일까지의 개월 수를 넘을 수 없다(⑫·⑧).
    */
   donorPriorHouseholdResidenceMonths?: number;
+  /** 지분 분할 — 위 개월이 첫 카드의 거주 구간에서 센 일부이고 칸은 비어 있는가. 계산에는 그 개월을 쓰되 고지는 미답으로 본다(`giftPriorResidenceUnanswered`). */
+  donorPriorHouseholdResidencePartial?: boolean;
   /**
    * 증여 뒤 이혼했다가 **같은 배우자와 재결합**했는가 (결정 #34 조건 · #38-6) — `donorRelation === "spouse"`일 때만 의미가 있다.
    * 「아니오」(통산 안 함)로 계산하고, 통산하면 결론이 달라질 때만 확인 필요를 고지한다(정면 해석이 갈린다 — gift-household-basis.ts).
@@ -173,13 +176,22 @@ export interface CarryoverTaxationInput {
    */
   donorBuilt?: DonorBuiltInput;
   /**
-   * 적용배제 — 사용자 선언 (§97조의2 ② 1호·2호·④항).
-   * ② 3호(비교과세)는 자동 판정이므로 선언 불필요.
+   * 양도원인이 협의매수·수용일 때만 있다(키가 없으면 수용이 아니다) — ② 1호 자동 판정의 사실(`carryover-expropriation-exclusion.ts`).
+   * 자산-수준 양도원인·고시일을 이 객체에 함께 싣는 이유: 일반건물 카드·파트·지분·비교용 재계산이 모두 이 객체를 통째로 옮긴다.
+   */
+  expropriation?: {
+    /** 사업인정고시일 — 없으면 판정하지 않고 확인 필요를 고지한다 */
+    noticeDate?: Date;
+  };
+  /**
+   * 적용배제 — 사용자 선언 (§97조의2 ④항 · 옛 이력의 ② 1호·2호).
+   * ② 1호·2호·3호는 자동 판정이므로 선언 불필요.
    * ⚠️ ① 관계요건(위 2필드)은 조문 계층이 달라 여기 넣지 않는다.
    */
   exclusionDeclared?: {
     /**
-     * ② 1호 — 사업인정고시일 2년 이전에 증여받은 토지·건물의 협의매수·수용
+     * **레거시 — 저장 당시 사용자가 직접 선택한 ② 1호.** 선택 칸은 없앴다. 양도원인이 수용(`expropriation`)이고 고시일이 없어
+     * 판정할 수 없을 때만 쓴다 — 고시일이 있으면 날짜가 이기고, 수용이 아니면 읽지 않는다.
      */
     expropriationWithin2Years?: boolean;
     /**
@@ -265,6 +277,8 @@ export interface CarryoverScenarioADetail {
   acquisitionIsBurdenedGiftShare?: boolean;
   /** 증여자 취득일 기산 보유연수 (§95 ④) */
   holdingPeriodYears: number;
+  /** 배우자 증여 — 표2 거주기간별 공제율에 증여 전 거주를 더했을 때만(사전-2022-법규재산-0523). 토지만 본인 소유면 토지 값이다. */
+  spouseResidence?: SpouseResidenceEcho;
   /**
    * 필요경비 가산 — 증여세 상당액 (한도 적용 후 실제 가산 금액).
    * §97조의2 ① 3호, 시행령 §163의2 ②
@@ -423,7 +437,7 @@ export interface CarryoverTaxationDetail {
    * 결과 카드가 이 구분을 표시하는데, 종전에는 전부 「사용자 선언」이라 적혀 있었다
    * (2026-09-05 · 코드리뷰 Q19). 귀속은 `transfer-tax-carryover-eligibility.ts` 게이트 순서다.
    *
-   * - "expropriation": ② 1호 — **사용자 선언**(`exclusionDeclared.expropriationWithin2Years`)
+   * - "expropriation": ② 1호 — **엔진 자동**(고시일·증여 등기접수일). 고시일이 없으면 옛 이력의 선택값 — `expropriationExclusionSource`로 가른다
    * - "one_house_exemption": ② 2호 — **선언 또는 엔진 자동** ⚠️ 두 경로가 이 값 하나를 공유한다
    *   (선언: eligibility `:85` / 자동: `transfer-tax-carryover.ts:502`). 출처를 가르려면
    *   여기에 echo 필드가 필요하다 — 없으므로 카드는 둘 다 적는다.
@@ -439,6 +453,8 @@ export interface CarryoverTaxationDetail {
    * `exclusionReason === "one_house_exemption"`일 때만 채워진다.
    */
   oneHouseExclusionSource?: "legacy_declaration" | "auto";
+  /** [echo] `expropriation`(② 1호)의 **출처** — 날짜로 자동 판정했는가, 고시일이 없어 옛 이력의 선택값을 썼는가. 없으면 자동 판정 전의 결과다. */
+  expropriationExclusionSource?: "legacy_declaration" | "auto";
   /**
    * [echo] **배우자 예외로 ② 2호를 적용하지 않았다** (D45) — D-8이 걸릴 조합(A 1세대1주택 · B 불해당)
    * 이었는데 `spouseGiftOneHouseAtGiftDate`로 풀린 경우에만 true.

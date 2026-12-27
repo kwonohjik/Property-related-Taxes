@@ -54,9 +54,9 @@ const RENTAL_KEYS = [
   "isLongTermRental", "isApartment", "isRegisteredRental", "rentalRegistrationDate", "rentalRegisteredDate", "businessRegistrationDate", "rentalPeriodYears",
   "rentalStartDate", "rentalEndDate", "isInheritedRental", "decedentRentalMonths",
   "decedentBusinessRegistrationDate", "decedentRentalRegistrationDate", "decedentRentalRegisteredDate",
-  "rentalCancelledDate", "rentalCancellationReason", "rentalGiftDonorHousehold", "rentalType", "rentIncreaseUnder5Pct", "rentIncreaseContractDate",
+  "rentalCancelledDate", "rentalCancellationReason", "terminatedRegistrationType", "rentalGiftDonorHousehold", "rentalType", "rentIncreaseUnder5Pct", "rentIncreaseContractDate",
   "isNationalSizeHousing", "hasMinimum2Units", "hasMinimum5UnitsInCity", "rentalLandArea", "rentalTotalFloorArea", "isConvertedToSale",
-  "firstSaleContractDate", "acquisitionOfficialPrice", "rentalStartOfficialPrice", "hasHalfDutyPeriodMet", "isSoldWithin1YearOfCancellation",
+  "firstSaleContractDate", "acquisitionOfficialPrice", "rentalStartOfficialPrice", "hasHalfDutyPeriodMet",
   "rentalCancellationDate", "saMokBaseArticle", "isExcluded918Rule", "isExcludedAfter20200711Apt", "isExcludedShortToLongChange",
   "hasContractDepositProof", "rentalAptDeadlineExtension",
   // 가목2) 괄호 도시형 생활주택인 아파트 — 명부 행은 2호·3호가 한 칸, 양도 주택은 3호 칸과 합친 유효 사실(V-12)
@@ -89,6 +89,8 @@ const RURAL = "농어촌주택 사실(§155⑦)";
 const OUTSIDE_CAPITAL = "수도권 밖 부득이 취득 사실(§155⑧)";
 const RIGHT_ORIGIN = "신규 주택 취득 경위(§155① — 분양권·입주권·재건축)";
 const POP_DECLINE = "인구감소지역 사실";
+/** SR1225-44 (결정 17) — 세컨드홈 비교 전용 칸. 양도 주택에는 칸이 없다 */
+const SECOND_HOME_COMPARE = "세컨드홈 비교용 권리 취득 사실(§167의3①12호 다·라목 2))";
 /** MHS2612-MS-16 — 원조합원 행의 완공일(행 「취득일」)은 양도 주택에 칸이 없어 비운다 — 취득일 칸이 기존주택 취득일로 바뀌기 때문이다. */
 const MEMBER_COMPLETION = "원조합원 신축주택 완공일(취득일 칸은 헐기 전 종전주택 취득일로 옮김)";
 
@@ -109,6 +111,8 @@ export const ROW_FIELD_DISPOSITION = {
   acquisitionOrigin: RIGHT_ORIGIN,
   rightAcquisitionDate: RIGHT_ORIGIN,
   rightApprovalDate: RIGHT_ORIGIN,
+  secondHomeCompareRightOrigin: SECOND_HOME_COMPARE,
+  secondHomeCompareRightDate: SECOND_HOME_COMPARE,
   acquisitionPrice: "carried", // MHS2612-MS-05
   exclusiveArea: "carried", // MHS2612-MS-05
   isUnsoldNewHouse: "carried", // MHS2612-MS-05
@@ -168,6 +172,7 @@ export const ROW_FIELD_DISPOSITION = {
   decedentRentalRegisteredDate: "carried",
   rentalCancelledDate: "carried",
   rentalCancellationReason: "carried",
+  terminatedRegistrationType: "carried",
   rentalGiftDonorHousehold: "carried",
   rentalType: "carried",
   rentIncreaseUnder5Pct: "carried",
@@ -182,7 +187,6 @@ export const ROW_FIELD_DISPOSITION = {
   acquisitionOfficialPrice: "carried",
   rentalStartOfficialPrice: "carried",
   hasHalfDutyPeriodMet: "carried",
-  isSoldWithin1YearOfCancellation: "carried",
   rentalCancellationDate: "carried",
   saMokBaseArticle: "carried",
   isExcluded918Rule: "carried",
@@ -545,6 +549,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
     if (key === "isApartment" && (row.isLongTermRental || row.isTaxIncentiveRental || apartmentCarriedToSmallNewHouse(row))) continue; // 임대 사실·12호 칸으로 옮겨진다
     // 「일반 취득」은 권리·재건축 사실이 아니다 — 양도 주택에는 이 질문이 없고 잃는 사실도 없다
     if (key === "acquisitionOrigin" && row.acquisitionOrigin === "general") continue;
+    if (key === "secondHomeCompareRightOrigin" && row.secondHomeCompareRightOrigin === "general") continue; // SR1225-44 — 같은 까닭
     // MHS2612-MS-16 — 원조합원 행의 경위·기존주택 취득일은 양도 주택 블록으로 옮겨진다
     if (memberExisting && (key === "acquisitionOrigin" || key === "rightAcquisitionDate")) continue;
     cleared.add(disposition);

@@ -18,7 +18,6 @@ import { GiftRowEditor } from "@/components/calc/prior-gift/GiftRowEditor";
 import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { PriorGiftTableView } from "@/components/calc/prior-gift/PriorGiftTableView";
 import { AggregationSummary } from "@/components/calc/prior-gift/AggregationSummary";
-import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { r6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
 import {
@@ -78,6 +77,8 @@ export interface PriorGiftInputProps {
    * 옮기고, 표는 이미 들어간 반대편 부모 행에 안내를 띄운다. 없으면 둘 다 하지 않는다.
    */
   decedentGender?: DecedentGender;
+  /** 상속세 모드 — 피상속인이 비거주자. 국내에 있는 재산을 증여한 경우에만 가산한다(상증법 §13②) */
+  nonResidentDecedent?: boolean;
 }
 
 export function PriorGiftInput({
@@ -92,6 +93,7 @@ export function PriorGiftInput({
   allowCorporateImport,
   nomineeAggregation = false,
   decedentGender,
+  nonResidentDecedent = false,
 }: PriorGiftInputProps) {
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   // 편집 모달 대상 — PriorGift에 행 id가 없어 index 기반 (UI ephemeral, zustand 금지)
@@ -148,18 +150,11 @@ export function PriorGiftInput({
     [gifts],
   );
 
-  // 겹쳐 쌓이지 않는 합산(재산세과-602) — 「그 회차 납부세액공제」 칸을 여는 합산 회차 증여일. ⑧·⑫와 같은 엔진 술어(단일 소스)
-  const nestedChainRoundDates = useMemo(
-    () =>
-      mode === "gift" && currentGiftDate?.length === 10 && currentDonor
-        ? (aggregatePriorGiftsForGift(gifts, currentGiftDate, currentDonor).nestedChainRoundDates ?? [])
-        : [],
-    [mode, gifts, currentGiftDate, currentDonor],
-  );
-  // 「그 회차 증여세 과세가액」 칸을 여는 증여일 — 가장 최근 회차(§47② 임계를 입력 행만으로 못 정할 때)·역산 공제 < 한도인 탈락 회차
+  // 「그 회차 납부세액공제」 칸(겹쳐 쌓이지 않는 합산·뒤 회차가 1천만원 미달로 합산하지 않은 앞 회차 — 재산세과-602)과
+  //   「그 회차 증여세 과세가액」 칸을 여는 증여일 — 가장 최근 회차(§47② 임계를 입력 행만으로 못 정할 때)·역산 공제 < 한도인 탈락 회차
   //   (⑧·⑫와 같은 판정 `r6PriorInputDates` — 양도세 부담부증여·초과배당 화면과 같다)
-  const taxableValueRoundDates = useMemo(
-    () => (mode === "gift" ? r6PriorInputDates(currentGiftDate, currentDonor || undefined, gifts).taxableValueDates : []),
+  const priorInputDates = useMemo(
+    () => (mode === "gift" ? r6PriorInputDates(currentGiftDate, currentDonor || undefined, gifts) : undefined),
     [mode, gifts, currentGiftDate, currentDonor],
   );
 
@@ -175,7 +170,9 @@ export function PriorGiftInput({
               : "동일인 사전증여 합산 (§47)"}
           </h3>
           <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-            최근 {windowYears} 이내 증여 내역을 입력하세요
+            {mode === "inheritance" && nonResidentDecedent
+              ? `최근 ${windowYears} 이내에 국내에 있는 재산을 증여한 내역만 입력하세요 (상증법 §13②)`
+              : `최근 ${windowYears} 이내 증여 내역을 입력하세요`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -292,9 +289,9 @@ export function PriorGiftInput({
                 nomineeAggregation={mode === "gift" && nomineeAggregation}
                 currentDonor={mode === "gift" ? currentDonor : undefined}
                 currentGiftDate={currentGiftDate}
-                needsRoundPriorTaxCredit={nestedChainRoundDates.includes(selectedGift.giftDate)}
+                needsRoundPriorTaxCredit={priorInputDates?.roundCreditDates.includes(selectedGift.giftDate) === true}
                 needsRoundGiftTaxableValue={
-                  taxableValueRoundDates.includes(selectedGift.giftDate) &&
+                  priorInputDates?.taxableValueDates.includes(selectedGift.giftDate) === true &&
                   !!currentDonor &&
                   !selectedGift.specialTreatmentType &&
                   isAggregationDonor(selectedGift, currentDonor)

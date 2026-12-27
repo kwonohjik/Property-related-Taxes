@@ -108,6 +108,13 @@ export function nextRankHeirIds(heirs: readonly Heir[]): Set<string> {
   return new Set(computeLegalShares(all).shares.map((s) => s.heirId).filter((id) => !before.has(id)));
 }
 
+/** 원래 상속순위를 고르지 않은 대습상속인이 있어 법정상속분을 정할 수 없으면 오류 문구 */
+export function substituteRankMissingIssue(heirs: readonly Heir[]): string | null {
+  return heirs.some((h) => h.substituteGroupId != null && h.substituteForRelation === undefined)
+    ? "대습상속인의 원래 상속순위(사망한 자녀·형제자매)를 1단계에서 고르세요. 고르기 전에는 재산을 법정상속분으로 나눌 수 없습니다."
+    : null;
+}
+
 /**
  * 법정상속분으로 나눌 상속인이 없는데 받는 사람을 고르지 않은 재산이 있으면 오류 문구 — ⑧·단계 진행·⑫가 같은 술어를 쓴다.
  * 그대로 계산하면 그 재산을 아무도 받지 않은 것이 되어 유증 차감(§24 1호) 없이 5억원이 공제된다.
@@ -119,9 +126,14 @@ export function undividedWithoutHeirIssue(
   if (heirs.length === 0 || computeLegalShares([...heirs]).shares.length > 0) return null;
   const item = items.find((i) => !i.heirAllocations || i.heirAllocations.length === 0);
   if (!item) return null;
-  if (heirs.some((h) => h.substituteGroupId != null && h.substituteForRelation === undefined))
-    return "대습상속인의 원래 상속순위(사망한 자녀·형제자매)를 1단계에서 고르세요. 고르기 전에는 재산을 법정상속분으로 나눌 수 없습니다.";
-  return `상속인이 없어 「${item.name?.trim() || "이름 없는 재산"}」을 법정상속분으로 나눌 수 없습니다. 재산 카드에서 받는 사람을 고르거나, 빠진 상속인을 1단계에 추가하세요.`;
+  const rankIssue = substituteRankMissingIssue(heirs);
+  if (rankIssue) return rankIssue;
+  // 자녀가 포기해 손자녀가 상속인이 된 사건 — 손자녀(수유자) 카드의 세대생략 표시가 꺼져 있으면 상속인으로 세지 않는다
+  const grandchildHint =
+    heirs.some((h) => h.relation === "child" && isRenouncedHeir(h)) && heirs.some((h) => h.relation === "legatee")
+      ? " 자녀가 모두 상속을 포기해 손자녀가 상속인이면 그 손자녀(수유자) 카드에서 「세대생략 할증 대상」을 켜세요."
+      : "";
+  return `상속인이 없어 「${item.name?.trim() || "이름 없는 재산"}」을 법정상속분으로 나눌 수 없습니다. 재산 카드에서 받는 사람을 고르거나, 빠진 상속인을 1단계에 추가하세요.${grandchildHint}`;
 }
 
 /**

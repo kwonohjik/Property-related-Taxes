@@ -36,6 +36,7 @@ import { NomineeDonorNotice } from "@/components/calc/gift/NomineeAggregationNot
 import { NomineeDeductionNotice } from "@/components/calc/gift/NomineeAggregationNotices";
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
+import { unrealGiftDateMessage } from "@/lib/calc/gift-required-inputs";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
 import { resolveGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -130,6 +131,10 @@ export interface FormState extends AppraisalFeeFormFields {
   priorAssessmentNotified: boolean;
   /** 과소신고 여부 — 「국세기본법」 §47의3 (`on_time` 전용) */
   isUnderReported: boolean;
+  /** 신고한 과세표준 — 과소신고의 신고세액공제 신고분(상증법 §69②). 옛 이력·추가 건에는 없을 수 있다 */
+  reportedTaxBase?: string;
+  /** 신고서에서 뺀 기납부세액 — 앞 증여 가운데 일부만 신고서에 합산했을 때 */
+  reportedPriorTaxCredit?: string;
   /** 당초 신고세액 — §47의3① 「과소신고한 납부세액」 산정에 필요 */
   originalFiledTax: string;
   /** §47의3④1호 적용제외 사유 — 빈 문자열 = 해당 없음 */
@@ -275,6 +280,8 @@ export const INITIAL_FORM: FormState = {
   lateFilingDate: "",
   priorAssessmentNotified: false,
   isUnderReported: false,
+  reportedTaxBase: "",
+  reportedPriorTaxCredit: "",
   originalFiledTax: "",
   underReportExclusion: "",
   penaltyReason: "normal",
@@ -396,11 +403,11 @@ export function Step0({
         <p className="text-xs text-muted-foreground">
           신고기한(3개월) · 10년 합산 기준일
         </p>
-        {/* 세액 계산 하한 — ⑧(Step 0·3)·⑫와 같은 술어·문구 */}
-        {giftDateBelowTaxFloor(form.giftDate) && (
+        {/* 달력에 없는 날짜·세액 계산 하한 — ⑧·⑫와 같은 술어·문구 */}
+        {(unrealGiftDateMessage(form.giftDate) || giftDateBelowTaxFloor(form.giftDate)) && (
           <div data-testid="gift-date-floor-notice">
             <ToneCard tone="rose">
-              <p className="text-xs">{PRE_2000_GIFT_TAX_MESSAGE}</p>
+              <p className="text-xs">{unrealGiftDateMessage(form.giftDate) ?? PRE_2000_GIFT_TAX_MESSAGE}</p>
             </ToneCard>
           </div>
         )}

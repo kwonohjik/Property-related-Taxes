@@ -176,6 +176,7 @@ export function resolveRentalResidenceComposition(
    * 재고주택(`isInventoryHouse`)은 「그 밖의 주택」이 아니다 — 비과세 판정 주택 수에서 빠진 행(집행기준 89-154-5)이다. 이 판정은 중과 ⑳ 의제
    * (`qualifiesRentalResidenceDeeming`)·중과 임대 호수 되돌림도 부르므로, **중과 쪽 호출부는 `withoutInventoryHouseFlags`로 표지를 벗긴 입력을
    * 넘긴다**(중과 주택 수 불변 · 재고는 그 밖의 주택으로 센다). 벗긴 입력에서는 `ex.inventoryExclusion`이 비어 종전 동작과 같다.
+   * SR1225-45 — 중과 ⑳ 의제는 벗긴 입력으로 서지 않으면 표지를 살린 입력으로 다시 판정한다(사용자 결정 추가 질문 1 · 주택 수는 그대로).
    */
   const inventoryIds = new Set(ex.inventoryExclusion.excludedHouses.map((h) => h.houseId));
   const others = houses.filter((h) => !h.isLongTermRental && h.id !== sellingId && !inventoryIds.has(h.id));

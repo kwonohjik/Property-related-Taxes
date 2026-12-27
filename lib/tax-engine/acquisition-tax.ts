@@ -19,6 +19,7 @@
  */
 
 import { determineTaxableObject } from "./acquisition-object";
+import { isRealtyProperty, nonRealtyNotices } from "./acquisition-non-realty-rate";
 import { assembleAcquisitionResult } from "./acquisition-tax-result";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { computeDeemedBucketResult } from "./acquisition-deemed-bucket-tax";
@@ -86,6 +87,7 @@ import type {
 } from "./types/acquisition.types";
 import type { HouseCountResult } from "./house-count/types";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
+import { judgeInheritedVehicleExempt } from "./acquisition-inherited-vehicle-exempt";
 
 // ============================================================
 // 메인 계산 함수
@@ -120,12 +122,14 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   const targetDate = input.targetDate ?? new Date().toISOString().slice(0, 10);
 
   // ── Step 1: 과세 대상 판정 ──
+  const vehicleExempt = judgeInheritedVehicleExempt(input, targetDate);
   const taxableResult = determineTaxableObject({
     propertyType: input.propertyType,
     acquisitionCause: input.acquisitionCause,
     acquiredBy: input.acquiredBy,
     isTrustReturn: false,
     isTemporaryBuilding: false,
+    isUnusableInheritedVehicle: vehicleExempt?.isExempt,
   });
 
   if (!taxableResult.isSubjectToTax) {
@@ -136,13 +140,14 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     return buildZeroResult(
       input,
       targetDate,
-      taxableResult.warnings,
+      [...taxableResult.warnings, ...(taxableResult.exemptionType === "inherited_vehicle" ? vehicleExempt?.warnings ?? [] : [])],
       undefined,
       taxableResult.exemptionType
     );
   }
 
   legalBasis.push(taxableResult.legalBasis);
+  if (vehicleExempt) warnings.push(...vehicleExempt.warnings);
 
   // ── Step 2: 간주취득 판정 ──
   let effectiveInput = { ...input };
@@ -290,6 +295,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     rateBasisValue: shareRateBasis,
     pre16855HousingRate: housingRateEra.era !== undefined,
     nonprofitBusinessOperator: isNonprofitBusinessOperatorInput(input),
+    nonRealtyKind: input.nonRealtyKind,
   });
   // 공유물·합유물 분할(§15①4호)의 표준세율은 §11①5호·6호 1천분의 23 — 매매 표준세율(4% 등)이 아니다(사용자 결정 2026-12-24).
   // 부담부증여 분리 경로·간주취득은 §15① 특례를 적용하지 않으므로 그대로 둔다. 주택도 5호다 — §11①8호는 「제7호나목에도 불구하고」라
@@ -297,11 +303,13 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   const isCoSplitStandardRate = input.specialRateType === "co_ownership_split"
     && !(effectiveInput.acquisitionCause === "burdened_gift" && taxBaseResult.breakdown)
     && !effectiveInput.acquisitionCause.startsWith("deemed_")
-    && effectiveInput.propertyType !== "standing_tree"; // §11①은 부동산 세율 — 입목은 §12①5호
+    && isRealtyProperty(effectiveInput.propertyType); // §11①은 부동산 세율 — 그 밖의 물건은 §12①
   const rawBasicRateDecision = isCoSplitStandardRate
     ? { ...decidedBasicRate, appliedRate: ACQUISITION_CONST.CO_OWNERSHIP_SPLIT_RATE, rateType: "basic" as const, legalBasis: ACQUISITION.RATE_CO_OWNERSHIP_SPLIT }
     : decidedBasicRate;
-  if (rawBasicRateDecision.legalBasis === ACQUISITION.RATE_STANDING_TREE) legalBasis.push(ACQUISITION.RATE_STANDING_TREE);
+  const nonRealty = nonRealtyNotices({ propertyType: effectiveInput.propertyType, acquisitionCause: effectiveInput.acquisitionCause, nonRealtyKind: input.nonRealtyKind });
+  warnings.push(...nonRealty.warnings);
+  legalBasis.push(...nonRealty.legalBasis);
   if (isCoSplitStandardRate) legalBasis.push(ACQUISITION.RATE_CO_OWNERSHIP_SPLIT, ACQUISITION.RATE_JOINT_OWNERSHIP_SPLIT);
   if (rawBasicRateDecision.legalBasis === ACQUISITION.NONPROFIT_GRATUITOUS_RATE) {
     legalBasis.push(ACQUISITION.NONPROFIT_GRATUITOUS_RATE, ACQUISITION.NONPROFIT_BUSINESS_SCOPE);
@@ -345,7 +353,8 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   // §13① 적용 시: isCorpMetroSurcharge는 §13② 기준이므로 별도 판단
   // corpSurchargeResult.isCorpMetroContext가 true이면 §15 특례 시 (basicRate - 2%) × 3 산식
   const effectiveCorpMetro =
-    (coSplitException.ignoreUserMetro ? false : input.isCorpMetroSurcharge) || corpSurchargeResult.isCorpMetroContext;
+    // §13②·§13⑦은 부동산만 — 고급선박 등 §12 물건에 남은 선택은 쓰지 않는다
+    (coSplitException.ignoreUserMetro || !isRealtyProperty(effectiveInput.propertyType) ? false : input.isCorpMetroSurcharge) || corpSurchargeResult.isCorpMetroContext;
   const effectiveHqSurcharge = corpSurchargeResult.excludesSpecialRate;
 
   // [E-6] 부칙 제6조 적용 시 종전 세율 — 개인 4주택 이상 4%(종전 §11④2호) · 대도시 법인 주택
@@ -637,6 +646,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     basicRate: specialRateResult.isApplied ? specialRateResult.basicRate : effectiveBasicRate,
     isSpecialRate: specialRateResult.isApplied,
     isCoOwnershipSplit: isCoSplitStandardRate,
+    nonRealtyKind: input.nonRealtyKind,
   };
   const mainAdditional = burdenedAdditional ?? deemedBucketAdditional ?? calcTaxWithAdditional(
     taxBase,

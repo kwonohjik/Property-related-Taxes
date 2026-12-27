@@ -29,11 +29,12 @@ describe("1단계 연도 안내", () => {
     expect(t).toContain("2주택 이하 0.5%~2.7%");
     expect(t).not.toContain("제22153호");
   });
-  it("2027: 0.5%~3.5%, 비율 70%, 미반영 고지", () => {
+  it("2027: 0.5%~3.5%, 비율 70%, 세액공제 한도", () => {
     const t = step1("2027");
     expect(t).toContain("2주택 이하 0.5%~3.5%");
     expect(t).toContain("공정시장가액비율 (주택분): 70%");
-    expect(t).toContain("아직 계산에 반영되지 않았습니다");
+    expect(t).toContain("한도 800만원");
+    expect(t).not.toContain("아직 계산에 반영되지 않았습니다");
   });
   it("2028: 주택 수와 관계없는 세율", () => {
     const t = step1("2028");

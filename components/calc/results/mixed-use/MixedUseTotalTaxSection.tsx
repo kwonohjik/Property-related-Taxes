@@ -39,6 +39,11 @@ interface Props {
 
 const PART_LABEL = {
   housing: "주택부분",
+  housing_land: "주택 토지", // SR1225-23 — 토지를 나중에 취득해 세율이 갈린 경우
+  housing_building: "주택 건물",
+  housing_usage_change: "주택(상가에서 바꾼 부분)", // SR1225-136 — 바꾼 부분에만 다주택 중과가 걸린 경우(결정 14)
+  housing_usage_change_land: "주택 토지(상가에서 바꾼 부분)", // 위 + 토지를 나중에 취득해 세율이 갈린 경우(SR1225-23)
+  housing_usage_change_building: "주택 건물(상가에서 바꾼 부분)",
   commercial_land: "상가 부수토지",
   commercial_building: "상가 건물",
   non_business_land: "비사업용토지(배율·기준면적 초과)",
@@ -99,9 +104,13 @@ export function MixedUseTotalTaxSection({ breakdown, formData, open, onToggle }:
         ))}
         {di && (
           <Row
-            label="양도소득금액 차감 (주택부분)"
+            label={di.excessLandReducible ? "양도소득금액 차감 (주택부분·배율 초과 부수토지)" : "양도소득금액 차감 (주택부분)"}
             value={`△ ${fmt(di.reducibleIncome)}`}
-            formula={`${diLabel} — 주택부분 양도소득금액에서 감면 양도소득금액을 차감 (상가부분·비사업용토지 부분은 차감하지 않음)`}
+            formula={
+              di.excessLandReducible
+                ? `${diLabel} — 주택부분 ${fmtPlain(di.reducibleIncome - di.excessLandReducible)} + 배율 초과 주택 부수토지 ${fmtPlain(di.excessLandReducible)} (상가부분은 차감하지 않음)`
+                : `${diLabel} — 주택부분 양도소득금액에서 감면 양도소득금액을 차감 (상가부분·비사업용토지 부분은 차감하지 않음)`
+            }
           />
         )}
         <Row
@@ -259,7 +268,7 @@ export function MixedUseTotalTaxSection({ breakdown, formData, open, onToggle }:
           <Row
             label="농어촌특별세 납부지연가산세"
             value={fmt(t.ruralSurtaxDelayedPenalty.penalty)}
-            formula={`${formatDelayedPaymentFormula(t.ruralSurtaxDelayedPenalty.delayed, "미납 농어촌특별세")} (국세기본법 §2 1호 차목 · §47의4①)`}
+            formula={`${formatDelayedPaymentFormula(t.ruralSurtaxDelayedPenalty.delayed, "미납 농어촌특별세")} (국세기본법 §2 1호 타목 · §47의4①)`}
           />
         )}
         {t.localIncomePenalty && t.localIncomePenalty.total > 0 && (
@@ -269,7 +278,7 @@ export function MixedUseTotalTaxSection({ breakdown, formData, open, onToggle }:
               value={fmt(t.localIncomePenalty.total)}
               formula={localIncomePenaltyFormula(t.localIncomePenalty)}
             />
-            <LocalIncomePenaltyNotice className="py-1" />
+            <LocalIncomePenaltyNotice className="py-1" details={[t.localIncomePenalty]} />
           </>
         )}
         <DivRow />

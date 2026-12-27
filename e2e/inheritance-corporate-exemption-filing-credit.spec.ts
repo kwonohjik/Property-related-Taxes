@@ -129,7 +129,7 @@ test.describe("영리법인 면제 요약 반영 + §69 산식 정합", () => {
     await expect(page.getByText(/상속세 산출세액에서 차감/)).toBeVisible();
 
     // 부표 5(④ = 분여·유증 재산가액)는 유증 영리법인 전용 — 사전증여만 있으면 렌더하지 않는다
-    await expect(page.getByText("🏢 부표 5 — 영리법인 상속세 면제 및 납부 명세서")).toHaveCount(0);
+    await expect(page.getByTestId("bp5-root")).toHaveCount(0);
     await expect(page.getByTestId("corp-exemption-shareholder-payment-total")).toHaveCount(0);
   });
 });

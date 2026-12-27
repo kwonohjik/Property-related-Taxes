@@ -47,6 +47,7 @@ import { redevReceiveSettlementReachesValue } from "./redev-receive-settlement-l
 import { REDEV_RIGHTS_VALUE_REQUIRED_MESSAGE } from "./redev-rights-value-required";
 import { successorAptAcquisitionIssue } from "./redev-successor-estimate";
 import { redevRightsValueMissing } from "./redev-rights-value-required";
+import { carryoverResidenceBasisText } from "./residence-interval-validate";
 const SETTLEMENT_SALE_DATE_BASIS = `${REDEVELOPMENT.REDEV_SETTLEMENT_SALE_DATE_DECREE} · ${REDEVELOPMENT.REDEV_SETTLEMENT_SALE_DATE_GUIDELINE}`;
 
 export function validateRedevelopmentAsset(
@@ -58,6 +59,8 @@ export function validateRedevelopmentAsset(
   typeToggleSection: string = successorTypeToggleSectionLabel(false),
   /** 지분 분할 축(`isFullFractionalBundle`) — 지분 자산의 산정방식 판정(`redevPreApprovalAcqMode`)이 담보 승을 확정하는 데 쓴다(⑤·④와 같은 축). */
   isFractionalSplit?: boolean,
+  /** 지분 분할의 둘째 이후 카드 — 증여 지분(이월과세)의 거주를 증여자 취득일부터 세는 종전 기준(`axis-b-share-residence.ts` · 법규과-1660)을 유지한다. */
+  isLaterShareCard?: boolean,
 ): string | null {
   // ── 분기 결정 필드 ──
   // UI display fallback과 동일(RedevelopmentBlock.tsx) + API 변환(buildRedevelopmentPayload).
@@ -660,10 +663,12 @@ export function validateRedevelopmentAsset(
   }
 
   // 증여받은 종전주택으로 원조합원이 된 완공APT — 증여일 전 거주는 본인 보유기간 중 거주가 아니다(⑫ 같은 leaf · 계획서 Q-3 a).
+  const isCarryover = asset.acquisitionCause === "carryover_gift";
   if (
+    !(isCarryover && isLaterShareCard) &&
     redevGiftPriorResidenceBeforeGift({
       acquisitionCause: asset.acquisitionCause,
-      acquisitionDate: asset.acquisitionDate,
+      acquisitionDate: acqDate,
       subject,
       isSuccessorMember: asset.redevIsSuccessorMember === "yes",
       originalAssetType,
@@ -671,6 +676,15 @@ export function validateRedevelopmentAsset(
       priorResidenceStartDate: asset.redevPriorResidenceStartDate,
     })
   ) {
+    if (isCarryover) {
+      const { donorRelation, donorSameHousehold, donorDeceased } = asset.carryover ?? {};
+      return fieldError(
+        "redevPriorResidenceStartDate",
+        `${label}: 종전주택 입주일이 증여 등기접수일(${acqDate})보다 앞섭니다 — ` +
+          `${carryoverResidenceBasisText({ donorRelation, sameHousehold: donorSameHousehold === "yes" && !donorDeceased })} ` +
+          "증여자와 계속 같은 세대로 거주했다면 그 기간은 이월과세 카드의 「증여 전 동일세대 거주기간」에 입력하세요.",
+      );
+    }
     return fieldError(
       "redevPriorResidenceStartDate",
       `${label}: 종전주택 입주일이 증여일보다 앞섭니다 — 증여받기 전 거주는 본인 보유기간 중 거주가 아니어서 종전주택 거주로 셀 수 없습니다(소득세법 시행령 §154① · §162①5호). ` +

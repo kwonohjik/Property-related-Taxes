@@ -27,6 +27,8 @@ interface DateItemsArgs {
   transferDate: string;
   /** 거주 개월 (대표 자산) */
   residenceMs: number;
+  /** 위 값에 든 증여 전 거주 개월(배우자 이월과세 — `spouseResidenceOf`). 거주 구간만으로는 등식이 맞지 않아 산식에 적는다 */
+  priorResidenceMonths?: number;
   acquisitionDateLabel: string | undefined;
   acquisitionDateOverride: string | undefined;
   transferDateOf: (pid: string) => string;
@@ -45,6 +47,7 @@ export function setDateAndResidenceItems(items: Map<string, StatementItem>, args
     primary,
     transferDate,
     residenceMs,
+    priorResidenceMonths,
     acquisitionDateLabel,
     acquisitionDateOverride,
     transferDateOf,
@@ -137,10 +140,11 @@ export function setDateAndResidenceItems(items: Map<string, StatementItem>, args
     formula: "최초 거주 시작일",
     legalBasis: TRANSFER.LONG_TERM_DEDUCTION_TABLE2_DECREE,
   });
+  const priorText = priorResidenceMonths ? ` + 증여 전 같은 세대 거주 ${priorResidenceMonths}개월` : "";
   items.set("residencePeriod", {
     label: "거주기간",
     value: fmtPeriod(residenceMs),
-    formula: periods.length > 0 ? `${periods.map((pp) => `${fmtDate(pp.moveInDate)}~${fmtDate(pp.moveOutDate || transferDate)}`).join(" + ")} = ${fmtPeriod(residenceMs)}` : `${fmtPeriod(residenceMs)} (직접 입력 · 월 단위)`,
+    formula: periods.length > 0 ? `${periods.map((pp) => `${fmtDate(pp.moveInDate)}~${fmtDate(pp.moveOutDate || transferDate)}`).join(" + ")}${priorText} = ${fmtPeriod(residenceMs)}` : `${fmtPeriod(residenceMs)} (직접 입력 · 월 단위${priorText && ` ·${priorText.slice(2)} 포함`})`,
     legalBasis: `소득세법 §95②·${TRANSFER.LONG_TERM_DEDUCTION_TABLE2_DECREE}`,
   });
 }

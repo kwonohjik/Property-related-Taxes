@@ -166,7 +166,8 @@ describe("단건 — 국세 가산율만 바뀌면 지방소득세는 그대로�
     check(before, calculateTransferTax(i, nbl28));
   });
   it("감면이 있으면 국세 감면세액의 10%를 뺀다", () => {
-    const i = house2({ reductions: [{ type: "public_expropriation", cashCompensation: 700_000_000, bondCompensation: 0, businessApprovalDate: D("2020-01-01") }] as TransferTaxInput["reductions"] });
+    // SR1225-60 — 전액 §77이면 5호로 중과가 빠진다. 중과가 남는 대토보상 혼합으로 잰다.
+    const i = house2({ reductions: [{ type: "public_expropriation", cashCompensation: 400_000_000, bondCompensation: 0, businessApprovalDate: D("2020-01-01") }, { type: "replacement_land_comp", transferCause: "public_expropriation", cashCompensation: 0, replacementLandComp: 300_000_000, businessApprovalDate: D("2020-01-01") }] as TransferTaxInput["reductions"] });
     const r = withRelief(() => calculateTransferTax(i, rates));
     expect(r.reductionAmount).toBeGreaterThan(0);
     expect(r.localIncomeTax).toBe(Math.floor((272_560_000 - r.reductionAmount) / 10));
@@ -207,7 +208,8 @@ describe("다건 — 비교과세(§104⑤ · 지방세법 §103의3⑥)를 국�
     expect(r.calculatedTax).toBe(154_060_000);
   });
   it("감면이 있으면 지방 세액으로 경로를 다시 고르고 확인 필요를 알린다", () => {
-    const red = [{ type: "public_expropriation", cashCompensation: 200_000_000, bondCompensation: 0, businessApprovalDate: D("2020-01-01") }] as TransferTaxInput["reductions"];
+    // SR1225-60 — 전액 §77이면 5호로 중과가 빠진다. 중과가 남는 대토보상 혼합으로 잰다.
+    const red = [{ type: "public_expropriation", cashCompensation: 100_000_000, bondCompensation: 0, businessApprovalDate: D("2020-01-01") }, { type: "replacement_land_comp", transferCause: "public_expropriation", cashCompensation: 0, replacementLandComp: 100_000_000, businessApprovalDate: D("2020-01-01") }] as TransferTaxInput["reductions"];
     const items = [item("H", { transferPrice: 200_000_000, acquisitionPrice: 0, reductions: red }), plainLand("L", 200_000_000, "2027-06-01")];
     const r = withRelief(() => agg(2027, items));
     expect(r.reductionAmount).toBeGreaterThan(0);
@@ -226,20 +228,23 @@ describe("국세가 파트를 합치거나 버려도 지방은 지방 가산율�
   const excess = (o: Partial<TransferTaxInput>) =>
     split({ acquisitionDate: D("2014-04-01"), landAcquisitionDate: D("2014-04-01"), buildingFootprintArea: 60, acquisitionArea: 1200, appurtenantLandZone: "non_urban", ...o } as Partial<TransferTaxInput>, 480_000_000, 320_000_000, 70_000_000, 30_000_000);
 
-  it("2028년 비사업용 +20%p = 2주택 +20%p라 국세 파트가 합쳐져도 지방은 34,802,000", () => {
+  // SR1225-27(Q-13) — 중과 주택의 배율 초과 토지분에 장기보유특별공제 표1(14년 28% · 205,000,000 × 28% = 57,400,000)을 준다.
+  //   종전(초과분 공제 0) 34,802,000 · 39,727,000 → 32,054,000 · 37,168,600. 두 계산이 같은 값이라는 이 묶음의 단언은 그대로다.
+  it("2028년 비사업용 +20%p = 2주택 +20%p로 국세 세율이 같아져도 지방은 32,054,000", () => {
     const i = excess({ transferDate: D("2028-06-01") });
-    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(34_802_000);
-    expect(calculateTransferTax(i, nbl28).localIncomeTax).toBe(34_802_000);
+    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(32_054_000);
+    expect(calculateTransferTax(i, nbl28).localIncomeTax).toBe(32_054_000);
   });
-  it("2027년 3주택 완화 +10%p = 비사업용 +10%p라 합쳐져도 지방은 39,727,000", () => {
+  it("2027년 3주택 완화 +10%p = 비사업용 +10%p로 국세 세율이 같아져도 지방은 37,168,600", () => {
     const i = excess({ householdHousingCount: 3 });
-    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(39_727_000);
-    expect(withRelief(() => calculateTransferTax(i, rates)).localIncomeTax).toBe(39_727_000);
+    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(37_168_600);
+    expect(withRelief(() => calculateTransferTax(i, rates)).localIncomeTax).toBe(37_168_600);
   });
-  it("반대로 국세만 파트로 갈려도 지방은 32,406,000", () => {
+  // 지방(+30%p)은 토지 · 건물 세율이 68%로 같지만 해당 호가 달라 따로 계산한다(Q-6) — 토지 184,060,000 + 건물 116,060,000의 10%
+  it("지방 가산율에서 파트 세율이 같아져도 따로 계산해 30,012,000", () => {
     const i = split({ householdHousingCount: 3, landAcquisitionDate: D("2025-09-01"), acquisitionDate: D("2015-01-01"), annualBasicDeductionUsed: 2_500_000 }, 400_000_000, 300_000_000, 100_000_000, 100_000_000);
-    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(32_406_000);
-    expect(withRelief(() => calculateTransferTax(i, rates)).localIncomeTax).toBe(32_406_000);
+    expect(calculateTransferTax(i, rates).localIncomeTax).toBe(30_012_000);
+    expect(withRelief(() => calculateTransferTax(i, rates)).localIncomeTax).toBe(30_012_000);
   });
   it("다건 — 국세 1호가 이겨 주택 파트가 버려져도 지방 합산 단위는 남는다: 28,812,000", () => {
     const items = [
@@ -321,10 +326,16 @@ describe("가산세 · 수정신고", () => {
     expect(r.amendmentDetail!.refundTax).toBe(102_065_000);
     expect(r.amendmentDetail!.refundLocalIncomeTax).toBe(30_000_000 - 27_256_000);
   });
-  it("갈리지 않는 수정신고는 종전 그대로다", () => {
-    const r = calculateTransferTax(house2({ amendment: amendment({}) }), rates).amendmentDetail!;
-    expect(r.additionalLocalIncomeTax).toBe(17_256_000);
-    expect(r.steps.some((s) => s.label.includes("추가 지방소득세"))).toBe(false);
+  it("갈리지 않는 수정신고는 국세 차액의 10%다 — 완화 기간의 주택에서 당초 지방소득세를 모르면 같은 금액이 참고값이 된다", () => {
+    const run = (o: object, d = "2027-06-01") => calculateTransferTax(house2({ transferDate: D(d), amendment: amendment(o) }), rates).amendmentDetail!;
+    const localStep = (r: ReturnType<typeof run>) => r.steps.find((s) => s.label.includes("추가 지방소득세"));
+    const known = run({ originalLocalDeterminedTax: 10_000_000 });
+    expect([known.additionalLocalIncomeTax, localStep(known)]).toEqual([17_256_000, undefined]);
+    const after = run({}, "2029-06-01");
+    expect([after.additionalLocalIncomeTax, localStep(after)]).toEqual([17_256_000, undefined]);
+    const blank = run({});
+    expect(blank.additionalLocalIncomeTax).toBe(17_256_000);
+    expect(localStep(blank)?.formula).toContain("확정할 수 없다");
   });
 });
 

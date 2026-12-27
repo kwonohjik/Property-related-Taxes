@@ -47,6 +47,12 @@ export function toOneHouseJudgeInput(facts: OneHouseFacts, sale: OneHouseSale): 
     nonHousingToHousingConversion: facts.nonHousingToHousingConversion,
     oneHouseUnitRole: facts.oneHouseUnitRole,
     appurtenantHouseVerdict: facts.appurtenantHouseVerdict,
+    actualAcquisitionDates: facts.actualAcquisitionDates,
+    landWasRegulatedAtAcquisition: facts.landWasRegulatedAtAcquisition,
+    landHoldingResidenceMonths: facts.landHoldingResidenceMonths,
+    landRequirementResidenceMonths: facts.landRequirementResidenceMonths,
+    landSameHousehold: facts.landSameHousehold,
+    transferType: facts.transferType,
     // ── 세대 — `household` 묶음을 TransferTaxInput 형태로 되돌린다 ──
     isOneHousehold: facts.household.isOneHousehold,
     householdHousingCount: facts.household.householdHousingCount,
@@ -90,6 +96,7 @@ export function toOneHouseJudgeInput(facts: OneHouseFacts, sale: OneHouseSale): 
     // ── §89② · §156의2 · §156의3 ──
     houses: facts.houses,
     presaleRights: facts.presaleRights,
+    undatedRightCount: facts.undatedRightCount, // SR1225-36
     sellingHouseId: facts.sellingHouseId,
     knownHouseExclusionCount: facts.knownHouseExclusionCount,
     inheritedHouseExclusionCount: facts.inheritedHouseExclusionCount,
@@ -152,6 +159,12 @@ export function extractOneHouseFacts(input: OneHouseJudgeInput): OneHouseFacts {
     nonHousingToHousingConversion: input.nonHousingToHousingConversion,
     oneHouseUnitRole: input.oneHouseUnitRole,
     appurtenantHouseVerdict: input.appurtenantHouseVerdict,
+    actualAcquisitionDates: input.actualAcquisitionDates,
+    landWasRegulatedAtAcquisition: input.landWasRegulatedAtAcquisition,
+    landHoldingResidenceMonths: input.landHoldingResidenceMonths,
+    landRequirementResidenceMonths: input.landRequirementResidenceMonths,
+    landSameHousehold: input.landSameHousehold,
+    transferType: input.transferType,
     isRegulatedArea: input.isRegulatedArea,
     wasRegulatedAtAcquisition: input.wasRegulatedAtAcquisition,
     regionCode: input.regionCode,
@@ -173,6 +186,7 @@ export function extractOneHouseFacts(input: OneHouseJudgeInput): OneHouseFacts {
     winWinRentalHouse: input.winWinRentalHouse,
     houses: input.houses,
     presaleRights: input.presaleRights,
+    undatedRightCount: input.undatedRightCount, // SR1225-36
     sellingHouseId: input.sellingHouseId,
     knownHouseExclusionCount: input.knownHouseExclusionCount,
     inheritedHouseExclusionCount: input.inheritedHouseExclusionCount,

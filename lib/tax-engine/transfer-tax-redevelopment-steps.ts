@@ -17,6 +17,8 @@ import {
   resolveHighValuePriceCheck,
 } from "./one-house/threshold";
 import { resolveSurchargeApplication, noRosterSurchargeFallbackNotice } from "./transfer-tax-surcharge-predicate";
+import { SURCHARGE_HOUSEHOLD_LABEL } from "./transfer-tax-surcharge-predicate";
+import { CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE, crisisOriginNotice } from "./multi-house-surcharge-crisis-origin";
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
 import {
   applyLthdExclusion,
@@ -34,7 +36,7 @@ import {
   resolveOneHouseAtSettlementSale,
   settlementHighValueThreshold,
   SETTLEMENT_ONE_HOUSE_UNDETERMINED_WARNING,
-  isAptSettlementOtherYear,
+  aptSettlementExclusion,
 } from "./transfer-tax-redevelopment-settlement";
 import { redevUsesTable2 } from "./redevelopment-lthd";
 import { LTHD_TABLE2_UNSUPPORTED_NOTICE, resolveLthdTable2Era } from "./data/lthd-table2-era";
@@ -54,6 +56,7 @@ import type {
   CalculationStep,
 } from "./types/transfer.types";
 import type { TransferBurdenedGiftBreakdown } from "./types/transfer-burdened-gift.types";
+import { redevEnteredExpense } from "./transfer-tax-aggregate-display-echo";
 import { burdenedGiftPerAssetTotals } from "./burdened-gift-totals";
 import type { ParsedRates } from "./transfer-tax-helpers";
 
@@ -94,6 +97,7 @@ export function runRedevelopmentGainSteps(
     residencePeriodMonths: input.residencePeriodMonths,
     priorHouseResidenceMonths: input.redevelopment!.priorHouseResidenceMonths,
     newHouseResidenceMonths: input.redevelopment!.newHouseResidenceMonths,
+    carriedResidenceMonths: input.carryoverRateResidence?.building,
     isSuccessorRightToMoveIn: input.isSuccessorRightToMoveIn,
     ...(burdenedGift ? successorBurdenedGiftEstimateOf(input, burdenedGift) : successorEstimateOf(input)),
     ownershipRatio: input.ownershipRatio,
@@ -113,6 +117,10 @@ export function runRedevelopmentGainSteps(
       ? { carryoverGiftTaxExpense: input.carryoverGiftTaxExpense } // 비부담부증여 이월과세 A — 증여세 상당액 그대로(안분이 없다)
       : {}),
   });
+
+  // 부담부증여 승계조합원이 개산공제를 썼으면 차감되지 않은 지출을 입력값(채무비율 곱하기 전)으로 고지한다.
+  const successor = redevRaw.successorMemberDetail;
+  if (successor?.burdenedGiftExpense?.swap?.chosen === "estimated") successor.notDeductedExpense = redevEnteredExpense(input);
 
   /**
    * ─ Step A.45: §89①3호가목 **전액 비과세** (완공 신축주택 전용) — 2026-08-25 신설 (E3-01) ─
@@ -297,7 +305,7 @@ export function runRedevelopmentGainSteps(
   // 판정 불가(청산금분 양도일 ≠ 양도일 + 그 날 1주택 여부 미입력) — 비과세 미적용을 알린다.
   const settlementWarning =
     settlementJudgedSeparately &&
-    !isAptSettlementOtherYear(input.redevelopment!, input.transferDate) &&
+    aptSettlementExclusion(input.redevelopment!, input.transferDate) === undefined &&
     input.redevelopment!.exemptionEligibleAtApproval === true &&
     resolveOneHouseAtSettlementSale(input, isOneHouseForTable2) === undefined
       ? SETTLEMENT_ONE_HOUSE_UNDETERMINED_WARNING
@@ -347,11 +355,19 @@ export function runRedevelopmentGainSteps(
     ? undefined
     : noRosterSurchargeFallbackNotice({
         houses: input.houses,
+        rosterOnPrimaryAsset: input.rosterOnPrimaryAsset, // SR1225-79
         householdHousingCount: input.householdHousingCount,
         presaleRights: input.presaleRights,
         multiHouseSurchargeResult,
         isSurchargeApplied: surchargeApplication.isSurchargeApplied,
       });
+  // SR1225-38 — 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9·10) 확인 필요. 명부 있는 경로는 `redevCalcSurchargeNotices`가 판정 경고로 싣는다(여기서는 fallback만 — 일반 경로와 같은 조건).
+  const surchargeCrisisOriginNotice =
+    !multiHouseSurchargeResult && !exemptionResult?.isExempt && surchargeApplication.crisisOriginBar && surchargeApplication.isRateSurchargeApplied
+      ? crisisOriginNotice(surchargeApplication.crisisOriginBar)
+      : !multiHouseSurchargeResult && !exemptionResult?.isExempt && surchargeApplication.crisisSuccessorRightOrigin
+        ? CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE // SR1225-55 — 결정 Q-32
+        : undefined;
   const lthdExcludedByUnregistered = input.isUnregistered === true;
   // §95② 괄호가 다주택을 담던 시기에만 — 일반 경로 L-1과 같은 leaf(E-14n · 2018.4.1. 전 양도분은 배제 없음).
   const lthdExcludedBySurcharge =
@@ -397,6 +413,7 @@ export function runRedevelopmentGainSteps(
     redevelopment: input.redevelopment!,
     isOneHouseSingle: isOneHouseForTable2,
     residencePeriodMonths: input.residencePeriodMonths,
+    carriedResidenceMonths: input.carryoverRateResidence?.building,
     isSuccessorRightToMoveIn: input.isSuccessorRightToMoveIn,
     transferDate: input.transferDate,
   });
@@ -497,8 +514,9 @@ export function runRedevelopmentGainSteps(
     steps.push({
       label: "장기보유특별공제 배제 (다주택 중과)",
       formula:
-        `§95② 괄호 — 「제104조제7항 각 호에 따른 자산은 제외한다」. ` +
-        `중과 유형 ${surchargeApplication.surchargeTypeKey} · 배제 전 공제액 ${redevAfterRightRaw.total.lthd.toLocaleString("ko-KR")}`,
+        // SR1225-95 — 내부 값(`multi_house_3plus`)을 적지 않고, 괄호는 원문 그대로 적는다
+        `§95② 괄호 — 「(제104조제3항에 따른 미등기양도자산과 같은 조 제7항 각 호에 따른 자산은 제외한다)」. ` +
+        `중과 유형 ${SURCHARGE_HOUSEHOLD_LABEL[surchargeApplication.surchargeTypeKey]} · 배제 전 공제액 ${redevAfterRightRaw.total.lthd.toLocaleString("ko-KR")}`,
       amount: 0,
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
     });
@@ -566,7 +584,7 @@ export function runRedevelopmentGainSteps(
     resolveLthdTable2Era(input.transferDate) === "unsupported"
       ? LTHD_TABLE2_UNSUPPORTED_NOTICE
       : undefined;
-  return { allocated, isHighValue, lthdExclusionReason, redevAfterRight, rental97Special, settlementWarning, oneRightThresholdNotice, oneRightRequirementNotices, oneRightSharedNotice, surchargeFallbackNotice, lthdTable2UnsupportedNotice };
+  return { allocated, isHighValue, lthdExclusionReason, redevAfterRight, rental97Special, settlementWarning, oneRightThresholdNotice, oneRightRequirementNotices, oneRightSharedNotice, surchargeFallbackNotice, surchargeCrisisOriginNotice, rateSurchargeStatutoryExcluded: surchargeApplication.rateSurchargeStatutoryExcluded, lthdTable2UnsupportedNotice, surchargeApplication };
 }
 
 /**

@@ -42,6 +42,8 @@ export function aAsset(host: AHost = "purchase", over: Record<string, unknown> =
     buildingAcqMode: "actual",
     landAcquisitionPrice: "300,000,000",
     landCarryover: { ...A_LAND_CARRYOVER },
+    // 증여(2023-03-01 강남 지정)가 건물 취득보다 나중이라 토지분 동일세대 질문이 열린다 — 별도세대로 답한 시드
+    landGiftSameHousehold: "no",
     actualSalePrice: "1,200,000,000",
     saleSplitMode: "actual",
     landTransferPrice: "700,000,000",

@@ -54,7 +54,11 @@ function body(heirs: Heir[], gifts: PriorGift[]) {
   return {
     decedentType: "resident",
     deathDate: "2026-05-21",
-    estateItems: [{ id: "e1", category: "cash", name: "현금", marketValue: 1_000_000_000 }],
+    // 손자는 1억을 유증받는다 — 상속받은 재산이 없으면 할증하지 않는다(재산세과-149)
+    estateItems: [
+      { id: "e1", category: "cash", name: "현금", marketValue: 900_000_000 },
+      { id: "e2", category: "cash", name: "유증", marketValue: 100_000_000, heirAllocations: [{ heirId: "g", amount: 100_000_000 }] },
+    ],
     preGiftsWithin10Years: gifts,
     heirs,
     deductionInput: { heirs, spouseActualAmount: 0 },
@@ -83,7 +87,7 @@ describe("§27 분모 — 카드로 고른 상속인·수유자 아닌 수증자
     expect(d.excludedGifts).toBe(100_000_000);
     expect(d.denominator).toBe(manual.generationSkipDetail!.denominator);
     expect(d.denominator).toBe(json.result.taxableEstateValue - 100_000_000);
-    expect(d.rows[0].surcharge).toBe(surchargeOf(d.computedTax, 200_000_000, d.denominator));
+    expect(d.rows[0].surcharge).toBe(surchargeOf(d.computedTax, 300_000_000, d.denominator));
     expect(json.result.summaryTable?.surchargeTargetTaxableValue).toBe(d.denominator);
     expect([d.denominator, d.computedTax, d.rows[0].surcharge]).toEqual(MEASURED_DIL);
   });
@@ -112,4 +116,4 @@ describe("§27 분모 — 카드로 고른 상속인·수유자 아닌 수증자
 });
 
 // [분모, 산출세액, 할증] — 분모 = 과세가액 1,295,000,000 − 며느리 1억. 종전(분모에 남음)은 1,295,000,000.
-const MEASURED_DIL = [1_195_000_000, 49_000_000, 2_460_251];
+const MEASURED_DIL = [1_195_000_000, 58_000_000, 4_368_200];

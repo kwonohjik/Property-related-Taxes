@@ -21,6 +21,30 @@ export const INHERITANCE_GIFT_MONTH_END_RULE_START = "2009-01-01";
 /** §70② 분납 신설(법률 제6301호) 시행일 — 이날부터 신청하는 분부터 분납(부칙 제6조) */
 export const SPLIT_PAYMENT_ENACTED = "2001-01-01";
 
+/** 상증법 §67④ 9개월을 정하는 두 값 — 하나를 빠뜨리지 않게 묶어서 넘긴다 */
+export interface InheritanceFilingAddress {
+  /** 피상속인 거주자/비거주자 */
+  decedentType: "resident" | "non_resident" | undefined;
+  /** 외국에 주소를 둔 상속인이 있음(2024.3.15. 전 상속개시분은 상속인 전원) */
+  foreignAddressHeir: boolean | undefined;
+}
+
+/**
+ * 상속세 신고기한 개월 수 — §67① 6개월, §67④ 「피상속인이나 상속인이 외국에 주소를 둔 경우」 9개월.
+ * 상속인이 한 명이라도 외국에 주소를 두면 9개월이고(사전-2026-법규재산-0134), 상속을 포기한 사람도 센다(서면-2025-법규재산-0574).
+ */
+export function inheritanceFilingMonths(address: InheritanceFilingAddress | undefined): 6 | 9 {
+  return address?.decedentType === "non_resident" || address?.foreignAddressHeir === true ? 9 : 6;
+}
+
+/** 기본통칙 67-0…1 개정(2024.3.15.) 시행일 — 이날 이후 상속개시분은 한 명만 외국에 있어도, 그 전은 상속인 전원이어야 9개월 */
+export const FOREIGN_ADDRESS_ANY_HEIR_START = "2024-03-15";
+
+/** 외국 주소 상속인이 「전원」이어야 하는 상속개시일인가 — 빈 날짜는 현행(한 명이라도) */
+export function requiresAllHeirsAbroad(deathDate: string | undefined): boolean {
+  return !!deathDate && deathDate < FOREIGN_ADDRESS_ANY_HEIR_START;
+}
+
 /** 2009.1.1. 전 상속개시·증여분인가(구법 「날부터」·분납 45일) */
 export function isPre2009InheritanceGiftEvent(event: Date): boolean {
   return format(event, "yyyy-MM-dd") < INHERITANCE_GIFT_MONTH_END_RULE_START;

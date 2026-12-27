@@ -41,7 +41,7 @@ beforeEach(() => {
 
 const GANGNAM = "1168010100";
 const ROW: HouseEntry = { id: "h2", region: "capital", regionCode: GANGNAM, acquisitionDate: "2012-01-01", officialPrice: "300000000", isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false };
-const RENTAL: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, isApartment: false };
+const RENTAL: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false };
 
 function form(rh: boolean, withLand = true) {
   const f = createDefaultTransferFormData();

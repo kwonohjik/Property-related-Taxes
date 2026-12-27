@@ -37,6 +37,7 @@ import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggre
 import type { SplitGainResult } from "@/lib/tax-engine/types/transfer-split-gain.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 import { parcelAcqModes } from "./parcel-acq-text";
+import { redevAcqMode, redevHeadingMode } from "./redev-aggregate-text";
 
 const fmt = (n: number) => n.toLocaleString("ko-KR");
 
@@ -260,10 +261,11 @@ const BG_STANDARD_LABEL = "취득시 기준시가 × 채무비율";
 /**
  * 집계 자산들의 취득가액 산정방식 집합 — **응답에 실재하는 echo 세 종**에서 파생한다(우선순위):
  *  1. `p.splitDetail` — 분리 자산의 소유 파트 `acqMode`
+ *  1-0-0. `p.redevelopmentDetail` — 재개발·재건축(§166)·승계조합원의 산정방식
  *  1-0. `p.parcelDetails` — 다필지 토지의 필지별 방식(단서 필지는 실가 축)
  *  1-1. 겸용 컴패니언 파트 카드의 `displayAcquisitionMode`(겸용 엔진이 정한 산정방식 — 카드는 실가 item이라 다른 echo가 없다)
  *  2. 일반건물 `assetCards[]` 중 이 자산의 카드 `acquisitionMode`(구 이력은 `usedEstimatedAcquisition`)
- *  3. `p.filingDisplay.estimatedBase` 실재 + swap 아님 — 평범한 환산 자산(`FilingFormTableAggregateHelpers`의 규칙과 같다)
+ *  3. `p.filingDisplay.estimatedBase` 실재 + swap 아님 — 평범한 추계 자산. 감정·매매사례는 `presumedMethod`, 없으면 환산(`FilingFormTableAggregateHelpers`의 규칙과 같다)
  *  4. 그 밖 → 실거래가
  * 어댑터가 상수로 내리던 `usedEstimatedAcquisition:false`로는 환산 자산을 잡지 못했다.
  */
@@ -277,6 +279,10 @@ export function aggregateAcqModes(
     if (isPurchasedPieceId(p.propertyId)) continue;
     if (p.splitDetail) {
       for (const part of summarizeSplitGain(p.splitDetail).parts) modes.add(part.mode ?? "actual");
+      continue;
+    }
+    if (p.redevelopmentDetail) {
+      modes.add(redevAcqMode(p.redevelopmentDetail));
       continue;
     }
     if (p.parcelDetails?.length) {
@@ -296,7 +302,7 @@ export function aggregateAcqModes(
       continue;
     }
     const fd = p.filingDisplay;
-    modes.add(fd?.estimatedBase !== undefined && !fd.swapApplied ? "estimated" : "actual");
+    modes.add(fd?.estimatedBase !== undefined && !fd.swapApplied ? fd.presumedMethod ?? "estimated" : "actual");
   }
   return modes;
 }
@@ -317,7 +323,7 @@ const BG_METHOD_TO_HEADING_MODE: Record<NonNullable<PerPropertyBreakdown["transf
  * 그 밖의 echo로 읽으면 기준시가 × 채무비율이 분리 파트에서는 「환산」(파트 `acqMode`), 단일 카드에서는 「실거래가」로, 시가 환산은 「실거래가」로 적혔다.
  * 상가 환산은 엔진이 실가처럼 주입해 `estimatedBase`가 없으므로 `commercialEstimatedAcquisition` echo로 가른다(신고서 `aggregateEstimatedDisplay`와 같은 규칙).
  * 일반건물·묶음은 명세가 자산별 echo가 아니라 결과 최상위·일반건물 자산 상세에 있어 `bgOf`(호출부의 `burdenedGiftOfCard`)로 받는다 —
- * 없으면 「실지거래가액 합계」로 적혔다. 아래 셋은 §159 방식이 그 카드의 값을 말하지 않아 종전 경로로 둔다: §166 재개발 · 겸용 파트(`displayAcquisitionMode`) ·
+ * 없으면 「실지거래가액 합계」로 적혔다. §166 재개발은 `redevHeadingMode`가 정한다. 아래 둘은 §159 방식이 그 카드의 값을 말하지 않아 종전 경로로 둔다: 겸용 파트(`displayAcquisitionMode`) ·
  * §97②2호 단서로 자본적지출·양도비를 고른 환산(취득가액 0 · 개산공제 미적용).
  * 그 밖의 자산은 `aggregateAcqModes`와 같다. 어댑터의 `usedEstimatedAcquisition`(`allEstimated`)은 이 집합을 쓰지 않는다.
  */
@@ -329,7 +335,11 @@ export function aggregateHeadingModes(
   const modes = new Set<AggHeadingMode>();
   for (const p of properties) {
     if (isPurchasedPieceId(p.propertyId)) continue;
-    const shared = p.redevelopmentDetail || p.displayAcquisitionMode ? undefined : bgOf?.(p.propertyId);
+    if (p.redevelopmentDetail && !p.splitDetail) {
+      modes.add(redevHeadingMode(p.redevelopmentDetail));
+      continue;
+    }
+    const shared = p.displayAcquisitionMode ? undefined : bgOf?.(p.propertyId);
     const bg = p.transferBurdenedGiftBreakdown ?? (shared?.necessaryExpenseSwap?.chosen === "direct" ? undefined : shared);
     const fd = p.filingDisplay;
     if (bg) modes.add(BG_METHOD_TO_HEADING_MODE[bg.acquisitionMethodUsed]);
@@ -355,11 +365,13 @@ const MIXED_LAW = "소득세법 §97①1호 가목·나목";
 export const AGG_ACTUAL_ACQ_HEADING = `자산별 실지거래가액 합계 (상속·증여 자산은 평가액 — ${TRANSFER.INHERITED_AFTER_DEEMED} · 자본적지출은 필요경비 — §97① 2호)`;
 export const AGG_ACTUAL_EXPENSE_HEADING = `자산별 자본적지출·양도비 합계 — ${NECESSARY_EXPENSE.CAPITAL_EXPENDITURE}·${NECESSARY_EXPENSE.TRANSFER_COST}`;
 
-/** 취득가액 집계 소제목 — 전부 실거래가/전부 환산취득가는 종전 문구, 그 밖은 산정방식을 밝힌다. 자산이 없으면 `undefined`. */
+/** 취득가액 집계 소제목 — 한 방식뿐이면 그 방식 이름, 그 밖은 산정방식을 밝힌다. 자산이 없으면 `undefined`. */
 export function aggregateAcqHeading(modes: Set<AggHeadingMode>): string | undefined {
   if (modes.size === 0) return undefined;
   if (modes.size === 1 && modes.has("actual")) return AGG_ACTUAL_ACQ_HEADING;
   if (modes.size === 1 && modes.has("estimated")) return "자산별 환산취득가 합계 — 시행령 §163·§176의2②";
+  if (modes.size === 1 && modes.has("appraisal")) return "자산별 감정가액 합계 — 시행령 §163⑫·§176의2③2호";
+  if (modes.size === 1 && modes.has("salesCase")) return "자산별 매매사례가액 합계 — 시행령 §163⑫·§176의2③1호";
   if (modes.size === 1 && modes.has("bgStandard")) return `자산별 취득가액 합계 — ${BG_STANDARD_LABEL} (시행령 §159①1호)`;
   const names = [
     ...MODE_ORDER.filter((m) => modes.has(m)).map(splitAcqModeLabel),

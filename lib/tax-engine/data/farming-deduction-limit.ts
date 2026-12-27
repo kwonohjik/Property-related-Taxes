@@ -42,3 +42,25 @@ export function resolveFarmingDeductionLimit(deathDate?: string): number {
   }
   return 3_000_000_000;
 }
+
+/** 화면 표시용 — 「30억」「15억」 */
+export function formatFarmingLimit(deathDate?: string): string {
+  return `${resolveFarmingDeductionLimit(deathDate) / 100_000_000}억`;
+}
+
+/**
+ * 피상속인 종사(개인)·경영(법인) 기간 요건 — 상증령 §16②1호가·2호가 「상속개시일 N년 전부터 계속하여」.
+ * 8년은 대통령령 제33278호(2023.2.28. 시행)부터이고, 부칙 제11조가 시행 전 상속개시분은 종전(2년)으로 둔다.
+ * 한도(30억 = 2023.1.1.)와 경계가 다르다. deathDate 미입력 시 현행 8년.
+ */
+export function resolveFarmingDecedentYears(deathDate?: string): 2 | 8 {
+  return deathDate && deathDate < "2023-02-28" ? 2 : 8;
+}
+
+/**
+ * 수용등으로 종사하지 못한 기간(1년 이내)의 종사 간주 — §16②1호가 단서.
+ * 대통령령 제30391호(2020.2.11. 시행) 부칙 제2조: 시행 이후 상속이 개시되는 분부터.
+ */
+export function isFarmingExpropriationDeemed(deathDate?: string): boolean {
+  return !deathDate || deathDate >= "2020-02-11";
+}

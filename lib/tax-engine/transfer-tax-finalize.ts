@@ -11,6 +11,7 @@
  * 부수효과: `steps` 배열에 9~12개 step push (가산세 합계·sub 항목 포함).
  */
 
+import { MIXED_INCOME_DEDUCTION_COMPUTED_IDS } from "./transfer-reductions/mixed-use-computed-ids";
 import { truncateToWon } from "./tax-utils";
 import { localIncomeTaxDetailEcho, localIncomeTaxFormula, resolveLocalIncomeTax } from "./transfer-local-income-tax";
 import type { LocalIncomeTaxDetail } from "./transfer-local-income-tax";
@@ -30,7 +31,7 @@ import { summarizeSplitGain } from "./transfer-tax-split-display";
 import { attachSplitCarryoverEcho } from "./transfer-tax-split-carryover";
 import type { SplitCarryoverDetail } from "./transfer-tax-split-carryover";
 import { buildSplitReductionParts } from "./transfer-tax-split-reduction-parts";
-import { expropriationAcquisitionDate } from "./public-expropriation-reduction";
+import { reductionAcquisitionDatesOf, withAdoptedAcquisitionDates } from "./public-expropriation-reduction";
 import {
   emitPenaltySteps,
   getReductionLegalBasis,
@@ -55,6 +56,7 @@ import type { UnsoldHybridResult } from "./transfer-reductions/unsold-hybrid";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
 import type { TransferTaxPenaltyResult } from "./transfer-tax-penalty";
+import { mayHaveFiledWithRelief } from "./transfer-amendment-2027";
 import { computeAmendment } from "./transfer-tax-amendment";
 import {
   computeLocalIncomePenalty,
@@ -71,6 +73,7 @@ import { resolveLTHDStartDate } from "./transfer-tax-lthd-start"; // 로컬 사�
 import type { AmendmentDetail } from "./types/transfer-amendment.types";
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
 import { appliedConversionStdPrice } from "./transfer-tax-expropriation-valuation";
+import { showsSurchargeJudgment } from "./transfer-tax-surcharge-predicate";
 
 // `resolveSplitBuildingPenaltyAxis`는 `transfer-tax-building-penalty.ts`로 옮겼다(손실 경로와 공유) — 종전 import 경로 보존용 재수출.
 export { resolveSplitBuildingPenaltyAxis } from "./transfer-tax-building-penalty";
@@ -169,13 +172,14 @@ export interface FinalizeResult {
 
 /** STEP 8 감면세액 — 산출세액 하나에 대한 `calcReductions`. §104⑤ 감면 후 비교(`resolveTaxAfterReduction`)도 같은 인자로 부른다. */
 export function singleAssetReductions(
-  args: Pick<FinalizeArgs, "input" | "parsedRates" | "taxableGain" | "longTermHoldingDeduction" | "basicDeduction" | "taxBase" | "splitDetailForRate">,
+  args: Pick<FinalizeArgs, "input" | "effectiveInput" | "parsedRates" | "taxableGain" | "longTermHoldingDeduction" | "basicDeduction" | "taxBase" | "splitDetailForRate">,
   taxResult: Pick<FinalizeArgs["taxResult"], "calculatedTax" | "splitPartDetail">,
 ) {
   const { input, parsedRates } = args;
   return calcReductions(
     taxResult.calculatedTax,
-    input.reductions,
+    // 겸용 토지 카드 — 차감형 감면은 STEP 4.6이 건물 취득일로 판정했다. 카드의 토지 취득일로 5년 이내 세액감면을 다시 판정하면 이중 혜택이 된다.
+    input.reductionHouseAcquisitionDate ? input.reductions?.filter((r) => !MIXED_INCOME_DEDUCTION_COMPUTED_IDS.has(r.type)) : input.reductions,
     parsedRates.selfFarmingRules,
     input.newHousingDetails,
     parsedRates.newHousingMatrix,
@@ -190,8 +194,8 @@ export function singleAssetReductions(
     // Phase 2 (2026-06-11): §97의2·§97의5 시한 — 매매계약일 우선
     input.assetContractDate,
     input.isUnregistered,
-    buildSplitReductionParts(input, args.splitDetailForRate, taxResult.splitPartDetail), // 5B — §77·§77의2·§77의3 취득 시기 토지·건물별 판정 · Q-F2c 감면 파트의 호
-    expropriationAcquisitionDate(input), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
+    buildSplitReductionParts(withAdoptedAcquisitionDates(input, args.effectiveInput), args.splitDetailForRate, taxResult.splitPartDetail), // 5B — §77·§77의2·§77의3 취득 시기 토지·건물별 판정 · Q-F2c 감면 파트의 호
+    reductionAcquisitionDatesOf(withAdoptedAcquisitionDates(input, args.effectiveInput)), // §77⑨·§77의3③ — 상속 = 피상속인 · 이월과세 적용 = 증여자 취득일(§77만)
     input.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
     undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로
     input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)
@@ -480,7 +484,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   // ── STEP 12.5: 수정신고(경정) — 추가납부세액 + 선택적 가산세 (끝 append) ──
   // 당초 결정세액은 입력값, 수정 결정세액은 이번 run → 2-pass 불필요.
   const amendmentDetail = input.amendment
-    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta)
+    ? computeAmendment(input.amendment, determinedTax, ruralSurtaxTotal, local.basisDelta, mayHaveFiledWithRelief([input]))
     : undefined;
   if (amendmentDetail) {
     for (const s of amendmentDetail.steps) steps.push({ ...s, sub: s.sub ?? true });
@@ -544,6 +548,8 @@ export { resolveLTHDStartDate, getEffectiveAcquisitionDate } from "./transfer-ta
  * 선언되지 않은 변수(cbStep·splitDetail 등)는 호출측에서 ctx에 생략하면 undefined로 처리된다.
  */
 export function buildTransferResultDetails(ctx: {
+  /** 양도 자산 — 권리 양도면 중과 판정 상세 · 유예 근거를 싣지 않는다(SR1225-37) */
+  asset: Parameters<typeof showsSurchargeJudgment>[0];
   multiHouseSurchargeResult?: MultiHouseSurchargeResult;
   nonBusinessLandJudgment?: NonBusinessLandJudgment;
   pre1990LandResult?: Pre1990LandValuationResult;
@@ -574,15 +580,16 @@ export function buildTransferResultDetails(ctx: {
   | "surchargeSuspensionBasis"
   | "surchargeSuspensionDeadline"
   | "surchargeSuspensionClause"
+  | "surchargeJudgmentShown"
 > {
+  const surcharge = showsSurchargeJudgment(ctx.asset) ? ctx.multiHouseSurchargeResult : undefined;
   return {
-    multiHouseSurchargeDetail: ctx.multiHouseSurchargeResult
-      ? buildMultiHouseSurchargeDetail(ctx.multiHouseSurchargeResult)
-      : undefined,
+    multiHouseSurchargeDetail: surcharge ? buildMultiHouseSurchargeDetail(surcharge) : undefined,
+    surchargeJudgmentShown: surcharge ? true : undefined, // SR1225-130 — 결과 PDF 판정 근거 줄의 게이트
     // ⑦ echo — 중과 유예 근거 목(가/나/다)·양도기한 (§167의3①12의2 나·다목 UI 표시용)
-    surchargeSuspensionBasis: ctx.multiHouseSurchargeResult?.surchargeSuspensionBasis,
-    surchargeSuspensionDeadline: ctx.multiHouseSurchargeResult?.surchargeSuspensionDeadline,
-    surchargeSuspensionClause: ctx.multiHouseSurchargeResult?.surchargeSuspensionClause,
+    surchargeSuspensionBasis: surcharge?.surchargeSuspensionBasis,
+    surchargeSuspensionDeadline: surcharge?.surchargeSuspensionDeadline,
+    surchargeSuspensionClause: surcharge?.surchargeSuspensionClause,
     nonBusinessLandJudgmentDetail: ctx.nonBusinessLandJudgment,
     pre1990LandValuationDetail: ctx.pre1990LandResult,
     carryoverTaxationDetail: ctx.carryoverDetail,
@@ -641,7 +648,7 @@ export function buildExemptEarlyResult(p: {
     // [F1] 경정 결과 비과세 → refund면 전액환급 산출(determinedTax=0)
     // US-28 — 농특세 인자(3번째)를 넘기지 않는 것이 정답: 이 조기반환은 감면 산출 전에 반환해 정정 후 농특세가 항상 0이다.
     //   당초 농특세가 있었다면 기본값 0으로 환급 줄이 나온다(anchor transfer.route.amendment-rural-surtax-exempt-loss.us28).
-    amendmentDetail: p.input.amendment ? computeAmendment(p.input.amendment, 0) : undefined,
+    amendmentDetail: p.input.amendment ? computeAmendment(p.input.amendment, 0, 0, 0, mayHaveFiledWithRelief([p.input])) : undefined,
     exemptReason: p.exemptReason,
     ...(p.article89ExceptionApplied ? { article89ExceptionApplied: p.article89ExceptionApplied } : {}),
     new994Detail: p.new994Detail,
@@ -697,7 +704,9 @@ export function buildExemptEarlyResult(p: {
      *   (계획서 `bg-exempt-early-return-statement.plan.md` §1·§2). 재개발 경로가 같은 이유로 고친 선례: `transfer-tax-redevelopment.ts` D-4.
      */
     transferBurdenedGiftBreakdown: p.transferBurdenedGiftBreakdown,
-    usedEstimatedAcquisition: p.effectiveInput.useEstimatedAcquisition,
+    // 정상·양도차손 경로와 같은 축 — 감정가액·매매사례가액도 추계다(개산공제 §163⑥). 환산 플래그만 실으면 명세서가 「실제 거래가액」으로,
+    // 집계가 취득가액 0 · 필요경비 = 감정가액 + 개산공제로 표시했다(계획서 `exempt-presumed-acq-flag.plan.md`). 표시 전용 — 세액 0 불변.
+    usedEstimatedAcquisition: grossForEcho.usedEstimated,
     ...(grossForEcho.usedEstimated
       ? { estimatedBase: grossForEcho.estimatedBase, estimatedDeduction: grossForEcho.estimatedDeduction }
       : {}),
@@ -734,6 +743,7 @@ export function buildExemptEarlyResult(p: {
     totalTax: 0,
     steps: p.steps,
     ...buildTransferResultDetails({
+      asset: p.effectiveInput,
       multiHouseSurchargeResult: p.multiHouseSurchargeResult,
       nonBusinessLandJudgment: p.nonBusinessLandJudgment,
       pre1990LandResult: p.pre1990LandResult,

@@ -138,6 +138,7 @@ describe("배우자 실제 상속액 빈칸 — 추정상속재산·사전증여
       presumedItems: [presumed(12 * E)],
     };
     const familyBusiness = {
+      heirId: "c1",
       businessType: "corporate", operatingYears: 20, enterpriseSize: "medium", averageRevenue3Y: 400_000_000_000,
       isEligibleIndustry: true, decedentMajorShareholdingMet: true, isListedOnExchange: false,
       decedentCEORequirementMet: true, heirIsAdult: true, heirTwoYearEngagement: true,

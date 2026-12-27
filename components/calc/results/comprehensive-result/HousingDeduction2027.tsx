@@ -46,7 +46,7 @@ export function notSubjectReason(result: ComprehensiveTaxResult): string {
 
 const OUTCOME_LABEL: Record<AlternativeHousingOutcome["id"], string> = {
   excluded_houses_not_counted: "납세의무 기준 9억원·14억원을 따질 때 합산배제 주택을 빼는 것으로 정해지면",
-  deemed_one_house_threshold: "일시적 2주택·상속·지방 저가주택 특례에도 납세의무 기준 14억원이 적용되면",
+  deemed_one_house_threshold: "일시적 2주택·상속·지방 저가주택, 2026년까지 취득한 인구감소지역 주택 특례에도 납세의무 기준 14억원이 적용되면",
   unavoidable_as_resident: "부득이한 사유가 인정되어 거주로 보면",
 };
 

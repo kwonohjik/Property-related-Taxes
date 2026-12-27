@@ -58,7 +58,15 @@ export type DeemedOneHouseReqInput = ExemptionReqInput &
   MergeDeemingReqInput &
   Pick<
     TransferTaxInput,
-    "isRegulatedArea" | "isOneHousehold" | "temporaryTwoHouse" | "householdHousingCount" | "ruralHouse" | "rightThreeYearException"
+    | "isRegulatedArea"
+    | "isOneHousehold"
+    | "temporaryTwoHouse"
+    | "householdHousingCount"
+    | "ruralHouse"
+    // §155⑥1호 — ①과 겹친 3주택(D3 `heritageTemporaryTwoHouseOverlapCountHolds`)의 주택 수 게이트가 읽는다
+    | "culturalHeritageHouse"
+    | "culturalHeritageHouseId"
+    | "rightThreeYearException"
   >;
 
 /** §155④⑤ 합가 의제 성립 판정 입력 — `resolveMergeDeeming` 전용 narrowing. */
@@ -217,6 +225,20 @@ export function resolveDeemedOneHouseBy155(
   // §155④⑤ 합가 — 비과세 E-3.5와 **같은 술어**다(중과가 따로 판정하면 두 경로가 갈린다).
   //   D4 이중 합가 3주택도 비과세 E-3.5와 같은 순서로 본다(`checkExemption` — merge → 중첩 → D4).
   return resolveMergeDeeming(input) ?? (resolveDoubleMergeDeeming(input) ? "double_merge" : undefined);
+}
+
+/**
+ * SR1225-04 — §155① 의제가 신규 주택의 **권리 취득 타이밍**(영 §156의2③·④, §156의3②·③)으로 섰으면 그 조문, 아니면 `undefined`.
+ * 중과 배제 사유의 근거 표시와 「15호는 그 조문을 직접 인용하지 않는다」 확인 필요 고지(`multi-house-surcharge-deemed-exclusion.ts`)에만 쓴다.
+ */
+export function temporaryTwoHouseRightClause(
+  basis: DeemedOneHouseBasis | undefined,
+  input: DeemedOneHouseReqInput,
+  oneHouseRules: OneHouseSpecialRulesData | undefined,
+): string | undefined {
+  const rule = oneHouseRules?.temporary_two_house;
+  if (basis !== "temporary_two_house" || !rule || !input.temporaryTwoHouse) return undefined;
+  return evaluateTemporaryTwoHouseTiming(input, rule).origin.viaTimingClause;
 }
 
 /**

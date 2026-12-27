@@ -7,6 +7,7 @@
  *  · BV-4 사이드바(⑥) — 일반건물 부담부증여 함께 양도 묶음은 계산 후 취득가액이 카드 값(150,000,000씩)이다(종전에는 「-」였다 — `bg-sidebar-gb-bundle-and-gate.plan.md` Q-1).
  *  · BV-6 주 자산(첫 자산)에 채무가 없는 묶음 — ⑧ 통과 → 끝까지 계산(종전 ⑫ `transferPrice` 400 · `bg-bundle-primary-zero-debt.plan.md`).
  *  · BV-5 담보 승 묶음(⑧ 균일 승자 과차단 해제 · 같은 계획서 Q-2) — 화면에서 끝까지 계산되고(⑧ 통과) 결과 화면이 응답의 증여가액(합 2,400,000,000)과 같다. 혼합 승자는 막힌다.
+ *  · BV-7 채무 = 증여가액이면 산출세액이 빈 사전증여 행이 있어도 계산되고 그 행은 전송되지 않는다. 채무가 1원 적으면 종전대로 막는다(사용자 결정 2026-12-26).
  *
  * 실행(워크트리): E2E_PORT=3302 npx playwright test e2e/bg-browser-verify.spec.ts
  */
@@ -153,5 +154,31 @@ test.describe("함께 부담부증여 화면 확인", () => {
     const mirror = await gainOf([gb(1), gb(2, NODEBT)]);
     expect(zeroFirst).toBe(mirror);
     expect(zeroFirst).toBeGreaterThan(0);
+  });
+
+  test("BV-7 채무 = 증여가액: 산출세액이 빈 사전증여가 있어도 계산되고 싣지 않는다 / 1원 적으면 막는다", async ({ page }) => {
+    test.setTimeout(180_000);
+    const bgPriorGifts = [{ giftDate: "2020-01-15", giftAmount: "400000000", giftTaxPaid: "", computedTax: "", giftTaxBase: "" }];
+    const bodies: string[] = [];
+    page.on("request", (r) => { if (r.url().includes("/api/calc/transfer") && r.method() === "POST") bodies.push(r.postData() ?? ""); });
+    const open = async (debt: string) => {
+      await ready(page, [gb(1, { bgPriorGifts, bgMortgageDebtAmount: debt, bgMortgageSetAmount: debt })], false);
+      await page.getByRole("button", { name: "가산세", exact: true }).first().click();
+    };
+
+    await open("1000000000");
+    const respP = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST", { timeout: 30_000 });
+    await page.getByRole("button", { name: "세금 계산하기" }).click();
+    const resp = await respP;
+    expect(resp.status()).toBe(200);
+    expect(bodies[0]).toContain("burdenedGiftInfo");
+    expect(bodies[0]).not.toContain("2020-01-15");
+    expect(JSON.stringify(await resp.json())).not.toContain('"giftTax":{');
+
+    const sent = bodies.length;
+    await open("999999999");
+    await page.getByRole("button", { name: "세금 계산하기" }).click().catch(() => undefined);
+    await expect(page.getByText(/사전증여 #1 — §58 기납부세액공제 적용을 위해 당시 산출세액을 입력하세요/).first()).toBeVisible();
+    expect(bodies.length).toBe(sent);
   });
 });

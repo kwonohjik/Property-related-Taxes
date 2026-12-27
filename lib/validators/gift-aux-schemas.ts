@@ -53,6 +53,9 @@ export const giftTaxCreditInputSchema = z.object({
   foreignTaxPaid: z.number().nonnegative().optional(),
   foreignGiftTaxBase: z.number().nonnegative().optional(), // §21① 점유비 한도 분자 (H-32)
   isFiledOnTime: z.boolean(),
+  // §69② 신고분 — 신고한 과세표준(상증령 §65의2)·신고서에서 뺀 기납부세액. 과소신고면 필수 여부는 gift-tax-input-refine.ts
+  reportedTaxBase: z.number().int().nonnegative().optional(),
+  reportedPriorTaxCredit: z.number().int().nonnegative().optional(),
   specialTreatment: z.enum(["startup", "family_business"]).optional(),
   startupInvestmentCompleted: z.boolean().optional(),
   /** §30의5① 창업자금 과세가액 한도 기준: 10인 이상 신규 고용 여부 (true → 100억, false/undefined → 50억) */
@@ -81,4 +84,8 @@ export const appraisalFeeSchema = z.object({
   unlistedTargetCount: z.number().int().positive().optional(),
   unlistedAgencyCount: z.number().int().positive().optional(),
   tangibleAppraisalFee: z.number().nonnegative().optional(),
+  // 옛 한도 판정용 날짜(증여) — 등록하지 않으면 조용히 제거된다. 구간 안 필수·선후 검사는 refineGiftTaxInput.
+  //   엔진이 문자열로 비교하므로 달력에 없는 날짜(2010-13-45)는 여기서 막는다
+  unlistedStockAppraisalApplicationDate: z.iso.date().optional(),
+  tangibleAppraisalDate: z.iso.date().optional(),
 });

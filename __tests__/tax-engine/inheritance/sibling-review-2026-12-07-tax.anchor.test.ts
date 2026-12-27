@@ -6,7 +6,8 @@
  *      카드·서버와 같은 엔진 권위 평가액(`resolveEngineValuatedAmount`)으로.
  * IB-3 §27② 미성년 20억 초과 40% — 법률 제13557호 부칙 §2(2016.1.1. 이후 상속개시분부터). 그 전은 30%.
  * IB-4 2000.1.1. 전 상속개시를 현행 §26 세율로 계산했다 — 1997.1.1.~1999.12.31.은 종전 표(50억 초과 45%,
- *      법률 제6048호 부칙 §2)로 계산하고, 상증법 시행(1997.1.1.) 전 상속개시는 ⑧·⑫·1단계에서 막는다(사용자 결정 2026-12-07).
+ *      법률 제6048호 부칙 §2)로 계산한다. ⑧·⑫·1단계의 하한은 2016.1.1.(지원 범위, 사용자 결정 2026-12-26)이라
+ *      옛 세율은 엔진 직접 호출로 고정한다.
  */
 import { describe, it, expect } from "vitest";
 import { suggestNetFinancialAssets } from "@/lib/calc/inheritance-deduction-suggest";
@@ -101,7 +102,7 @@ describe("IB-3 §27② 세대생략 40% — 2016.1.1. 이후 상속개시분부�
   });
 });
 
-describe("IB-4 §26 세율 연혁 — 2000.1.1. 전은 종전 표 · 1997.1.1. 전은 차단", () => {
+describe("IB-4 §26 세율 연혁 — 2000.1.1. 전은 종전 표(엔진) · 2016.1.1. 전은 ⑧·⑫ 차단", () => {
   const input = (deathDate: string, cash = 8_000_000_000) =>
     inheritanceInput(deathDate, {
       heirs: [{ id: "c", relation: "child", name: "자녀", birthDate: "1960-01-01", isHeir: true }],
@@ -129,17 +130,15 @@ describe("IB-4 §26 세율 연혁 — 2000.1.1. 전은 종전 표 · 1997.1.1. �
     expect(r.computedTaxAppliedRate).toBe(0.5);
   });
 
-  it("1996-12-31 — ⑧·⑫ 차단 (상증법 시행 전)", () => {
-    expect(validateInheritanceTaxInput(input("1996-12-31"))).toContain("1997.1.1. 전인 상속세 계산은 지원하지 않습니다");
-    const z = inheritanceTaxInputSchema.safeParse(input("1996-12-31"));
+  it("2015-12-31 — ⑧·⑫ 차단 (지원 범위 밖)", () => {
+    expect(validateInheritanceTaxInput(input("2015-12-31"))).toContain("2016.1.1. 전인 상속세 계산은 지원하지 않습니다");
+    const z = inheritanceTaxInputSchema.safeParse(input("2015-12-31"));
     expect(z.success).toBe(false);
     expect(z.success ? [] : z.error.issues.map((i) => i.path.join("."))).toContain("deathDate");
   });
 
-  it("짝 — 하한 당일(1997-01-01)·1999-06-01은 통과", () => {
-    for (const d of [INHERITANCE_TAX_MIN_DATE, "1999-06-01"]) {
-      expect(validateInheritanceTaxInput(input(d))).toBeNull();
-      expect(inheritanceTaxInputSchema.safeParse(input(d)).success).toBe(true);
-    }
+  it("짝 — 하한 당일(2016-01-01)은 통과", () => {
+    expect(validateInheritanceTaxInput(input(INHERITANCE_TAX_MIN_DATE))).toBeNull();
+    expect(inheritanceTaxInputSchema.safeParse(input(INHERITANCE_TAX_MIN_DATE)).success).toBe(true);
   });
 });

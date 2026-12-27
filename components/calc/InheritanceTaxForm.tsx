@@ -23,6 +23,7 @@ import { useAutoSaveCalculation } from "@/lib/storage/use-auto-save-calculation"
 import { useProfessionalStore } from "@/lib/stores/professional-store";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { parseDecimal } from "@/components/calc/inputs/DecimalInput";
+import { buildCasualtyLossInput } from "@/lib/calc/casualty-loss-form";
 import { SaveButton } from "@/components/calc/shared/SaveButton";
 import { SaveToast, type SaveToastMessage } from "@/components/calc/shared/SaveToast";
 import {
@@ -44,10 +45,7 @@ import type {
 // «특화» 포매터는 어디서도 호출되지 않았다(eslint는 warning이라 게이트를 통과했다).
 // 형제인 증여세는 `gift-api-error-format`을 실제로 호출한다 — 상속세만 관례에서 이탈해 있었다.
 import { callInheritanceTaxAPI } from "@/lib/calc/inheritance-api";
-import {
-  validateInheritanceTaxInput,
-  warnCohabitHouseRightType,
-} from "@/lib/calc/inheritance-validate";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { validateInheritanceSplitPaymentForResult } from "@/lib/calc/inheritance-validate";
 import { buildLegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
@@ -58,15 +56,20 @@ import {
   validateLatePaymentFields,
 } from "@/lib/calc/inheritance-gift-filing-penalty-input";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { normalizeInheritancePriorGifts } from "@/lib/calc/prior-gift-auto-tax";
 import { suggestSpouseActualAmount } from "@/lib/calc/spouse-actual-suggest";
 import { suggestSection24Amounts } from "@/lib/calc/section24-suggest";
+import { priorGiftsForFiling } from "@/lib/calc/inheritance-reported-filing";
+import { reportedTaxBaseInput } from "@/lib/calc/inheritance-reported-filing";
 import {
   suggestNetFinancialAssets,
   suggestFarmingAssetValue,
   deriveCohabitHouseStdPrice,
 } from "@/lib/calc/inheritance-deduction-suggest";
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business";
+import { withoutHiddenCohabitPeriods } from "@/lib/calc/inheritance-required-inputs";
+import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { buildInstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
 import { isShortTermReinheritPre2020Regime } from "@/lib/tax-engine/credits/short-term-reinheritance";
@@ -98,7 +101,6 @@ export function InheritanceTaxForm() {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [error, setError] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<InheritanceTaxResult | null>(null);
   // 지금 화면의 입력 — 계산 응답이 왔을 때 요청한 입력과 같은지 본다(handleCalculate)
@@ -252,6 +254,11 @@ export function InheritanceTaxForm() {
     const extra = {
       deathDate: form.deathDate || undefined,
       decedentType: form.decedentType,
+      foreignAddressHeir: inheritanceFilingAddressOf({
+        deathDate: form.deathDate,
+        decedentType: form.decedentType,
+        foreignAddressHeir: form.foreignAddressHeir,
+      }).foreignAddressHeir,
       aggregateDebt: parseAmount(form.debts),
       exemptions: form.exemptionItems,
       presumedItems: form.presumedItems,
@@ -262,17 +269,21 @@ export function InheritanceTaxForm() {
       suggestSpouseActualAmount(items, form.heirs, form.debtItems, { ...extra, legateeAmountNonHeir: typedLegatee }),
       suggestSection24Amounts(items, form.heirs, form.debtItems, extra, typedHeirWaiver),
     ] as const;
-  }, [form.estateItems, form.stockItems, form.heirs, form.debtItems, form.deathDate, form.decedentType, form.debts, form.exemptionItems, form.presumedItems, form.funeralExpense, form.funeralBonganExpense, typedLegatee, typedHeirWaiver]);
+  }, [form.estateItems, form.stockItems, form.heirs, form.debtItems, form.deathDate, form.decedentType, form.foreignAddressHeir, form.debts, form.exemptionItems, form.presumedItems, form.funeralExpense, form.funeralBonganExpense, typedLegatee, typedHeirWaiver]);
   const autos = useMemo(
     () => ({
       spouse: spouseAuto,
-      netFin: suggestNetFinancialAssets(autoAllItems, form.debtItems, form.deathDate || undefined),
+      netFin: suggestNetFinancialAssets(autoAllItems, form.debtItems, form.deathDate || undefined, {
+        aggregateDebt: parseAmount(form.debts),
+        exemptions: form.exemptionItems,
+        decedentType: form.decedentType,
+      }),
       cohabit: deriveCohabitHouseStdPrice(autoAllItems, form.heirs, form.deathDate || undefined),
       farming: suggestFarmingAssetValue(autoAllItems, form.farming, form.deathDate, form.heirs),
       legatee: section24Auto.legatee,
       heirWaiver: section24Auto.heirWaiver,
     }),
-    [spouseAuto, section24Auto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate],
+    [spouseAuto, section24Auto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate, form.debts, form.exemptionItems, form.decedentType],
   );
 
   const buildInput = (): InheritanceTaxInput => {
@@ -286,8 +297,9 @@ export function InheritanceTaxForm() {
     const autoOrManual = (raw: string, auto: number): number | undefined =>
       raw === "" ? (auto > 0 ? auto : undefined) : parseAmount(raw);
     const netFinAuto = autos.netFin.value;
+    const heirs = withoutHiddenCohabitPeriods(form.heirs, form.deathDate || undefined);
     const deductionInput: InheritanceDeductionInput = {
-      heirs: form.heirs,
+      heirs,
       // §20 P1 동거가족 — 별도 배열(옵션 B). inheritance-api.ts:82 deductionInput spread 자동.
       cohabitantDependents: form.cohabitantDependents,
       // 빈칸은 보내지 않는다 — 엔진이 협의분할에서 정한다(자동값 0도 0으로 계산). 명시 "0"은 0 → §19④ 5억.
@@ -295,10 +307,9 @@ export function InheritanceTaxForm() {
         form.spouseActualAmount === "" ? undefined : parseAmount(form.spouseActualAmount),
       netFinancialAssets: autoOrManual(form.netFinancialAssets, netFinAuto),
       cohabitHouseStdPrice: autoOrManual(form.cohabitHouseStdPrice, autos.cohabit.value),
-      cohabitSecuredDebt: autos.cohabit.securedDebt || undefined,
+      cohabitSecuredDebt: autoOrManual(form.cohabitSecuredDebt, autos.cohabit.securedDebt),
       // §23의2 자산유형(입주권·분양권) — 미적용 게이트(엔진). 동거주택 단일 자산에서 도출.
-      cohabitHouseRightType: form.estateItems.find((i) => i.isCohabitantHouse === true)
-        ?.cohabitHouseRightType,
+      cohabitHouseRightType: form.estateItems.find(isCohabitHouseItem)?.cohabitHouseRightType,
       farmingAssetValue: autoOrManual(form.farmingAssetValue, autos.farming.value),
       // ④ 체크리스트 게이팅 — isManualItemActive(form, key) false이면 undefined (값 보존, 계산 제외)
       // 자동 항목(spouse/financial/cohabit/farming)은 게이트 없음(법정 강행 공제)
@@ -327,15 +338,7 @@ export function InheritanceTaxForm() {
         : undefined,
       // ④⑬ §23 재해손실공제 — 토글 OFF → undefined (3-state, feedback_three_state_optional_mode_toggle)
       // casualtyLoss는 casualtyLossEnabled 단일 진실 (isManualItemActive("casualtyLoss") = casualtyLossEnabled)
-      // API max(0,loss−comp) fallback은 엔진이 처리 (⑧ validate와 동일 로직 3중 패턴)
-      casualtyLoss: form.casualtyLossEnabled
-        ? {
-            lossValue: parseAmount(form.casualtyLossValue),
-            compensatedValue: parseAmount(form.casualtyLossCompensated) || undefined,
-            disasterType: form.casualtyLossType || undefined,
-            disasterDate: form.casualtyLossDate || undefined,
-          }
-        : undefined,
+      casualtyLoss: buildCasualtyLossInput(form),
       deathDate: form.deathDate || undefined,
       // 영농상속공제 정밀화 (2026-05-21, §18의3 + 시행령 §16)
       // form.farming: undefined(legacy) | FarmingInheritanceInput(활성)
@@ -352,7 +355,7 @@ export function InheritanceTaxForm() {
           : undefined,
       // §21① 단서 — 완전 무신고 시 일괄공제 5억 고정 (2026-06-07)
       isUnfiled: form.isUnfiled || undefined,
-      // G4 §23의2① 주택부수토지 면적한도 차감 (Phase 3 — 4필드 전부 또는 전무, 토지분 가액 포함)
+      // G4 §23의2① 주택부수토지 면적한도 차감 (다섯 칸 전부 또는 전무)
       ancillaryLandArea:
         parseDecimal(form.ancillaryLandArea) > 0
           ? parseDecimal(form.ancillaryLandArea)
@@ -365,12 +368,14 @@ export function InheritanceTaxForm() {
         ? (form.ancillaryLandRegion as AncillaryLandRegion)
         : undefined,
       ancillaryLandStdPrice: parseAmount(form.ancillaryLandStdPrice) || undefined,
+      ancillaryBuildingStdPrice: parseAmount(form.ancillaryBuildingStdPrice) || undefined,
     };
     // 영리법인 §3의2② 산출세액 상당액 진입 fallback (phase2-후속): cgct 미설정 + 가액 → autoCompute.
     // 표시 fallback(GiftRowEditor)과 동일 산식 — mirror 3중 single-source. store는 불변(엔진 전달용 정제).
     // 특례 행에 남은 예전 일반 산식 자동값 → 증여일 시행본 특례 자동값 (결정 2-2 ② — 표시 GiftRowEditor·AggregationSummary와 같은 헬퍼)
     // 결과 화면·PDF(아래 InheritanceTaxResultView priorGifts)도 같은 정제본을 읽는다 — 명세의 기납부 칸 = 엔진 공제 입력.
-    const normalizedPriorGifts = normalizeInheritancePriorGifts(form.priorGifts);
+    const filingStatus = resolveInheritanceFilingStatus(form);
+    const normalizedPriorGifts = priorGiftsForFiling(filingStatus, form.isUnderReported, normalizeInheritancePriorGifts(form.priorGifts));
     // ④ creditInput — 수동 항목은 isManualItemActive 게이팅 (⑧ validate와 동기화).
     // foreignTax / shortTermReinherit 비활성 시 해당 필드 undefined → validate §29·§30 검증 통과.
     // validate.ts의 if(foreignCreditInput) / if(shortTermCreditInput) 분기가 undefined를 무시하므로
@@ -421,6 +426,7 @@ export function InheritanceTaxForm() {
           ? parseAmount(form.shortTermReinheritPriorTaxEquivalent)
           : undefined,
       isFiledOnTime: form.isFiledOnTime,
+      ...reportedTaxBaseInput(filingStatus, form),
     };
     // 종합사례 PDF — debtItems 입력 시 legacy debts·funeralExpense는 0으로 (엔진 분기 통일)
     // 방안 C 3-state: undefined / [] / [...]. ON 모드 == debtItems !== undefined
@@ -429,6 +435,7 @@ export function InheritanceTaxForm() {
     const legacyFuneralDebt = buildLegacyFuneralDebtInput(form);
     return {
       decedentType: form.decedentType,
+      foreignAddressHeir: inheritanceFilingAddressOf(form).foreignAddressHeir || undefined,
       deathDate: form.deathDate,
       estateItems: allItems,
       funeralExpense: legacyFuneralDebt?.funeralExpense ?? 0,
@@ -439,7 +446,7 @@ export function InheritanceTaxForm() {
       presumedItems: form.presumedItems.length > 0 ? form.presumedItems : undefined,
       exemptions: form.exemptionItems.length > 0 ? form.exemptionItems : undefined,
       preGiftsWithin10Years: normalizedPriorGifts,
-      heirs: form.heirs,
+      heirs,
       deductionInput,
       creditInput,
       isGenerationSkip: form.isGenerationSkip || undefined,
@@ -457,11 +464,11 @@ export function InheritanceTaxForm() {
       appraisalFee: isManualItemActive(form, "appraisalFee") ? buildAppraisalFee(form) : undefined,
       // 🔴 G-07 B1 — 신고불성실가산세 (「국세기본법」 §47의2·§47의3).
       //   게이팅은 증여와 공용 leaf. 여기서 넘기는 것은 **상속 고유의 법정신고기한**뿐 —
-      //   §67① 상속개시일이 속한 달의 말일 + 6개월, §67④ 비거주자 9개월.
+      //   §67① 상속개시일이 속한 달의 말일 + 6개월, §67④ 비거주자·외국 주소 상속인 9개월.
       ...buildFilingPenaltyInput(
-        resolveInheritanceFilingStatus(form),
+        filingStatus,
         form,
-        getInheritanceFilingDueDates(form.deathDate, form.decedentType).filing || undefined,
+        getInheritanceFilingDueDates(form.deathDate, inheritanceFilingAddressOf(form)).filing || undefined,
       ),
     };
   };
@@ -470,7 +477,6 @@ export function InheritanceTaxForm() {
     const requestedForm = form;
     setLoading(true);
     setError(null);
-    setWarnings([]);
     try {
       const input = buildInput();
       // 클라이언트 전체 검증 — API 왕복 전 1차 차단 (지점 ⑧)
@@ -487,13 +493,6 @@ export function InheritanceTaxForm() {
         setLoading(false);
         return;
       }
-      // CV-1·CV-3 동거주택 자산 유형 경고 (비차단 — 계산 계속)
-      const cohabitWarns = warnCohabitHouseRightType(
-        form.estateItems,
-        form.cohabitHouseStdPrice,
-        form.cohabitDirectAmount,
-      );
-      if (cohabitWarns.length > 0) setWarnings(cohabitWarns);
       // lib/calc/inheritance-api 단일 진입점 — body spread 신규 필드 누락 차단 (지점 ④⑬)
       const res = await callInheritanceTaxAPI(input);
       // 응답을 기다리는 동안 입력이 바뀌었으면 버린다 — 결과 화면·신고서·이력은 지금 폼으로 그려서 옛 세액과 섞인다.
@@ -512,7 +511,7 @@ export function InheritanceTaxForm() {
       // ⑧ 분납 희망액 한도(§70②·상증령 §66②) — 한도가 «결정세액 − §74 징수유예 − 물납 신청액(㊸)»에 달려 있어
       //    엔진 결과를 받은 뒤 막는다. 분납 카드·별지9호 ㊹와 같은 기준·calcInstallmentSplit(inheritance-split-payment.ts).
       //    ㊸은 결과 화면과 같은 자산 목록(autoAllItems = 화면 estateItems 변환과 같음)으로 계산한다.
-      const splitErr = validateInheritanceSplitPaymentForResult(res.data.result, form, autoAllItems);
+      const splitErr = validateInheritanceSplitPaymentForResult(res.data.result, { ...form, ...inheritanceFilingAddressOf(form) }, autoAllItems);
       if (splitErr) {
         setError(splitErr);
         return;
@@ -531,7 +530,6 @@ export function InheritanceTaxForm() {
     setResult(null);
     setStep(0);
     setError(null);
-    setWarnings([]);
   };
 
   // 결과 화면
@@ -570,7 +568,11 @@ export function InheritanceTaxForm() {
           splitPaymentAmount={form.splitPaymentAmount}
           paymentInKindEnabled={form.paymentInKindEnabled}
           paymentInKindIneligibleAmount={form.paymentInKindIneligibleAmount}
+          paymentInKindLaterIneligibleAmount={form.paymentInKindLaterIneligibleAmount}
           paymentInKindRequestedAmount={form.paymentInKindRequestedAmount}
+          paymentInKindApplicationDate={form.paymentInKindApplicationDate}
+          lateFilingDate={form.lateFilingDate}
+          isUnfiled={form.isUnfiled}
           paymentInKindSecurities={{
             enabled: form.paymentInKindSecEnabled,
             itemId: form.paymentInKindSecItemId,
@@ -649,7 +651,7 @@ export function InheritanceTaxForm() {
             />
           )}
           {step === 1 && <Step1 form={form} set={set} />}
-          {step === 2 && <Step2 form={form} set={set} />}
+          {step === 2 && <Step2 form={form} set={set} netFinancialAuto={autos.netFin.value} />}
           {step === 3 && <Step3 form={form} set={set} />}
           {step === 4 && <Step4 form={form} set={set} autos={autos} />}
         </div>
@@ -662,18 +664,6 @@ export function InheritanceTaxForm() {
           className="rounded-md bg-destructive/10 border border-destructive/30 px-4 py-2.5 text-sm text-destructive whitespace-pre-line"
         >
           {error}
-        </div>
-      )}
-
-      {/* CV-1·CV-3 비차단 경고 — 계산은 계속 진행 */}
-      {warnings.length > 0 && (
-        <div
-          className="rounded-md border border-amber-200 bg-amber-50/70 dark:border-amber-700 dark:bg-amber-900/20 px-4 py-2.5 text-sm text-amber-800 dark:text-amber-200 space-y-1"
-          data-testid="cohabit-right-type-warnings"
-        >
-          {warnings.map((w, i) => (
-            <p key={i}>⚠ {w}</p>
-          ))}
         </div>
       )}
 

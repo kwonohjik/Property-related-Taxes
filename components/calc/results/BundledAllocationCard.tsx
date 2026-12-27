@@ -45,7 +45,7 @@ import { RegulatedAreaAssumptionLine } from "@/components/calc/results/transfer/
 import { regulatedAssumptionPdfGroups } from "@/lib/calc/regulated-area-assumption-text";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { CalculationWarningsCard } from "./shared/CalculationWarningsCard";
-import { mergeGbExcessConfirmNotices } from "@/lib/tax-engine/nbl-confirm-notices";
+import { transferResultWarnings } from "@/lib/calc/transfer-result-warnings";
 import { allPropertiesReceiveOnly } from "@/components/calc/results/transfer/receive-only-display";
 import { isFullFractionalBundle } from "@/lib/calc/transfer-tax-api-helpers";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
@@ -206,6 +206,7 @@ import { sumAssetGains } from "./transfer/exempt-gross-gain";
 import { sumFilingStageGains } from "./transfer/DetailedStatementRhPartialFormulas";
 import { aggregateNontaxableIncomeLabel } from "./transfer/DetailedStatementRhPartialFormulas";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { surchargeDecisionPdfLines } from "@/lib/pdf/surcharge-decision-pdf-lines";
 
 
 // ─── 메인 컴포넌트 ────────────────────────────────────────────
@@ -279,6 +280,8 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
         resultData: {
           ...aggregateToFilingResult(aggregated),
           ...(transferBurdenedGiftBreakdown ? { transferBurdenedGiftBreakdown } : {}),
+          // 화면 경고 카드와 같은 목록 — 어댑터는 `warnings`·자산별 일반건물 상세를 담지 않는다.
+          warnings: transferResultWarnings(aggregated),
         } as unknown as Record<string, unknown>,
         // 건물 기준시가 계산서 PDF는 inputData.buildingStdSnapshots에서 재유도.
         inputData: {
@@ -289,11 +292,15 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
             aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },
           }),
           // 신고서 칸 주석 — PDF 「계산 상세 주석」 섹션(신고서 양식에는 항목명·금액만 · 2026-12-18)
-          filingNoteLines: buildFilingNotePdfLines({
-            result: aggregateToFilingResult(aggregated),
-            formData,
-            aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },
-          }),
+          filingNoteLines: [
+            ...buildFilingNotePdfLines({
+              result: aggregateToFilingResult(aggregated),
+              formData,
+              aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },
+            }),
+            // SR1225-130 — 자산별 다주택 중과 판정 근거(자산 라벨을 붙인다)
+            ...aggregated.properties.flatMap((p) => surchargeDecisionPdfLines(p, formData.transferDate).map((l) => `[${p.propertyLabel}] ${l}`)),
+          ],
           // ③ 세율구분 코드 등 — 화면 신고서 표(집계 열)와 같은 행(Q-27)
           filingCodeRows: buildFilingCodePdfRows({
             result: aggregateToFilingResult(aggregated),
@@ -313,8 +320,8 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
     <div className="space-y-6">
       {/* 자산별 경고 — 집계 엔진이 단건 warnings를 자산 라벨과 함께 모은다(R-5).
           종전에는 일괄양도 결과에 경고 카드가 **아예 없었다**. */}
-      {/* NBL2611-V10-BX06·V2-C2 — 일반건물 배율 초과분의 «판정하지 않은 사항·상태 가정» 고지를 같은 목록에 얹는다(문구 단일 소스 `nbl-confirm-notices.ts`). */}
-      <CalculationWarningsCard lawChangeNotices={aggregated.lawChangeNotices} warnings={[...new Set([...aggregated.warnings, ...mergeGbExcessConfirmNotices(gbViews.map((v) => v.detail))])]} />
+      {/* 일반건물 배율 초과분의 «판정하지 않은 사항·상태 가정» 고지까지 — PDF 경고 절과 같은 목록(`transferResultWarnings`). */}
+      <CalculationWarningsCard lawChangeNotices={aggregated.lawChangeNotices} warnings={transferResultWarnings(aggregated)} />
 
       {/* 출력 항목 선택 패널 (선택 항목만 인쇄·PDF) */}
       {/*

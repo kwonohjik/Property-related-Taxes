@@ -34,6 +34,7 @@ export const CO_INHERITED_PURCHASED_SHARE_NOTICE =
 /**
  * 사실 범위 — 세대 기준 자산이 주택이고 상속 취득(수유자 아님 · 건물만 상속 + 토지 매매(D2) 아님).
  * 엔진 `isHeirInheritedHouse`가 읽는 전제(`isInherited` · `!nonHeirBequest`)와 ④ 양도 행 `isInherited`·`nonHeirBequest`가 같은 조건이다.
+ * SR1225-35 — 엔진 술어는 `inheritedAsNonHouse`(토지 · 상가를 상속받아 출자한 완공 주택)도 빼지만, 이 범위는 그 사실을 보지 않는다 — ④가 같은 양도 행에 따로 싣는다.
  * 재개발 완공 APT(`redevelopment_apt`)는 이번 범위 밖이다(O-5).
  */
 export function sellingCoInheritedFactScope(primary: AssetForm | undefined): boolean {
@@ -52,7 +53,8 @@ export function sellingCoInheritedFactScope(primary: AssetForm | undefined): boo
  */
 export function sellingCoInheritedVisible(form: TransferFormData): boolean {
   const v = householdFactsFormView(form);
-  return sellingCoInheritedFactScope(v.assets?.[0]) && housingPlusRightsOfForm(v) >= 2;
+  // SR1225-10 — 원래 폼을 넘긴다(기준 자산은 안에서 다시 고르고, §155⑳ 카드는 원래 폼의 첫 자산 것만 실린다)
+  return sellingCoInheritedFactScope(v.assets?.[0]) && housingPlusRightsOfForm(form) >= 2;
 }
 
 /**

@@ -8,10 +8,14 @@
  * `refinePropertyRequiredInputs`(단건·다건 자산 공용 진입점)에서 부른다.
  */
 import { z } from "zod";
+import { rentalTerminatedTypeInScope } from "@/lib/calc/rental-terminated-type-scope";
+import { TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE } from "@/lib/calc/rental-terminated-type-scope";
 import { directResidenceMonthsOverflowError } from "@/lib/calc/residence-interval-validate";
+import { primaryPriorResidenceForShare } from "@/lib/calc/axis-b-share-residence";
 import { residenceStartWithMerge } from "@/lib/calc/self-owns-scope";
-import { preDeemedResidenceCapStart } from "@/lib/stores/calc-wizard-asset-residence";
+import { preDeemedResidenceCapStart, residenceIntervalMonths } from "@/lib/stores/calc-wizard-asset-residence";
 import { collectAppurtenantCardHoldingResidenceIssues } from "@/lib/tax-engine/transfer-land-holding-residence";
+import { LAND_SPLIT_SALE_RULE } from "@/lib/tax-engine/legal-codes/transfer-one-house";
 import { reverseAppurtenantWireHouse } from "./reverse-appurtenant-wire";
 import { refineBgOwnerSplit } from "./transfer-tax-schema-bg-owner-split";
 import { refineBgGiftBuildingStd } from "./transfer-tax-schema-bg-gift-std";
@@ -32,7 +36,17 @@ type RentalRow = {
   firstSaleContractDate?: string;
   rentalCancellationDate?: string;
   saMokBaseArticle?: string;
+  // SR1225-18 — 말소 전 등록 유형을 묻는 범위(`rentalTerminatedTypeInScope` — 본문 필드 이름이 같다)
+  isApartment?: boolean;
+  isUrbanLifeHousingApartment?: boolean;
+  rentalCancellationReason?: string;
+  rentalCancelledDate?: string;
+  rentalRegistrationDate?: string;
+  rentalRegisteredDate?: string;
+  terminatedRegistrationType?: string;
 };
+
+type CoInheritedRightRow = { isInherited?: boolean; nonHeirBequest?: boolean; isCoInherited?: boolean; isLargestCoInheritedShareholder?: boolean };
 
 export type HouseholdRefineInput = {
   propertyType?: string;
@@ -45,6 +59,7 @@ export type HouseholdRefineInput = {
   companionAssets?: ReadonlyArray<unknown>;
   selfOwns?: string;
   buildingOwnerSameHousehold?: boolean;
+  landOnlyBuildingSoldTogether?: boolean;
   buildingOwnerHouseholdMerged?: boolean;
   buildingOwnerHouseholdMergeDate?: string;
   transferDate?: string;
@@ -54,14 +69,17 @@ export type HouseholdRefineInput = {
   residencePeriodMonths?: number;
   mixedUse?: unknown;
   redevelopment?: unknown;
+  nonHousingToHousingConversion?: unknown;
   landAcquisitionDate?: string;
   donorAcquisitionDate?: string;
   giftHouseholdHoldingStartDate?: string;
   carryoverTaxation?: unknown;
+  carryoverGiftEvent?: unknown;
   landCarryoverPart?: unknown;
   buildingCarryoverPart?: unknown;
   sellingHouseId?: string;
   houses?: ReadonlyArray<RentalRow>;
+  presaleRights?: ReadonlyArray<CoInheritedRightRow>;
   generalHouseGiftedFromDecedentWithin2yr?: boolean;
   generalHouseGiftDate?: string;
   oneHouseExemptionProviso?: { reason: string; preContractNoHouse?: boolean };
@@ -76,14 +94,18 @@ export type HouseholdRefineInput = {
  * MHS2612-MS-07 — 양도 행(`sellingHouseId`)도 같이 검사한다. 양도 주택 2호 선언은 그 주택 자신의 결론에 쓰이고, ⑧
  *    `collectSellingHouseSurchargeIssues`가 같은 칸을 막으므로(위젯 `SellingHouseLongTermRentalSection`에 칸이 있다) 막다른 길이 아니다.
  *    1주택 메뉴는 양도 행에 임대 선언을 싣지 않아(`isLongTermRental: false`) 영향이 없다.
- * 값의 존재만 본다(⑧은 칸이 비었는지만 본다 — 「0」 입력은 통과시키고 ④가 0으로 보낸다).
+ * 가격 칸은 0보다 큰지, 나머지 칸은 값의 존재를 본다(SR1225-66 — 「0」은 엔진이 한도 안으로 읽어 빈 값과 같다 · ⑧ `acquisitionOfficialPriceMissing`).
  */
 function refineRentalRows(data: HouseholdRefineInput, issue: Issue) {
   (data.houses ?? []).forEach((h, i) => {
     if (!h.isLongTermRental || !h.rentalType) return;
+    // SR1225-18 — ⑧ `houseRentalTypeIssue`와 같은 범위 · 같은 문구
+    if (rentalTerminatedTypeInScope(h) && !h.terminatedRegistrationType)
+      issue(["houses", i, "terminatedRegistrationType"], TERMINATED_REGISTRATION_TYPE_REQUIRED_MESSAGE);
     const need = (key: keyof RentalRow, label: string) => {
-      if (h[key] === undefined || h[key] === "")
-        issue(["houses", i, key], `장기임대 ${h.rentalType}유형: ${label}이(가) 필요합니다 (소득세법 시행령 §167의3①2호)`);
+      const v = h[key];
+      const missing = key === "rentalStartOfficialPrice" || key === "acquisitionOfficialPrice" ? !(typeof v === "number" && v > 0) : v === undefined || v === ""; // SR1225-66
+      if (missing) issue(["houses", i, key], `장기임대 ${h.rentalType}유형: ${label}이(가) 필요합니다 (소득세법 시행령 §167의3①2호)`);
     };
     const t = h.rentalType;
     if (["A", "C", "E", "F", "H", "I"].includes(t)) need("rentalStartOfficialPrice", "임대개시 당시 공시가격");
@@ -94,7 +116,7 @@ function refineRentalRows(data: HouseholdRefineInput, issue: Issue) {
     }
     if (t === "D") need("firstSaleContractDate", "최초 분양계약일");
     if (t === "G") {
-      need("rentalCancellationDate", "자진·자동 말소일");
+      need("rentalCancellationDate", "자진말소일"); // SR1225-19
       const base = h.saMokBaseArticle;
       if (!base) {
         need("saMokBaseArticle", "말소 전 base 목(가·다·라·마)");
@@ -148,6 +170,20 @@ export function refineHouseholdRequiredInputs(data: HouseholdRefineInput, ctx: z
   refineRentalRows(data, issue);
 
   /**
+   * SR1225-06 — 공동상속 권리의 상속지분 지위(⑧ `coInheritedRightShareErrors`). 엔진 `isCoInheritedMinorRight`와 같은 조건
+   * (상속 · 수유자 아님 · 공동상속)에서만 요구한다 — 상속이 아니거나 수유자인 행에 `isCoInherited`가 남아 있어도 막지 않는다.
+   * 비우면 엔진이 소수지분으로 읽어 주택 수에서 뺀다(영 §167의4④ · §167의3②2호).
+   */
+  (data.presaleRights ?? []).forEach((r, i) => {
+    if (r.isInherited === true && r.nonHeirBequest !== true && r.isCoInherited === true && r.isLargestCoInheritedShareholder === undefined) {
+      issue(
+        ["presaleRights", i, "isLargestCoInheritedShareholder"],
+        "공동상속 조합원입주권·분양권은 상속지분이 가장 큰 상속인(소유자로 봄)인지 여부가 필요합니다 (소득세법 시행령 §167의4④ · §167의3②2호)",
+      );
+    }
+  });
+
+  /**
    * 한시 유예 나목(§167의3①12의2 나목) — 토지거래허가 대상이면 허가신청일 (⑧ `transfer-tax-validate-step1.ts`).
    * 비우면 엔진이 나목 불성립으로 본다(`checkGracePeriodExemption`) — 실측 290,610,000 ↔ 582,510,000.
    * ④는 ⑧과 같은 범위 술어(`gracePeriodInScope`)일 때만 `gracePeriod`를 보내므로 존재 자체가 게이트다.
@@ -183,6 +219,8 @@ export function refineHouseholdRequiredInputs(data: HouseholdRefineInput, ctx: z
 
   const lohMsg = landOnlyHouseholdIssue(data);
   if (lohMsg) issue(["buildingOwnerSameHousehold"], lohMsg);
+  const soldMsg = landOnlyBuildingSoldIssue(data); // SR1225-140
+  if (soldMsg) issue(["landOnlyBuildingSoldTogether"], soldMsg);
   const mergeIssue = landOnlyHouseholdMergeIssue(data);
   if (mergeIssue) issue([mergeIssue.field], mergeIssue.message);
   const residenceMsg = residenceMonthsOverflowIssue(data);
@@ -201,6 +239,16 @@ export function landOnlyHouseholdIssue(d: {
 }): string | null {
   return d.propertyType === "housing" && d.selfOwns === "land_only" && d.buildingOwnerSameHousehold === undefined
     ? "토지만 본인 소유인 주택은 건물(주택) 소유자가 양도일 현재 본인과 같은 세대인지 선택해야 합니다 (소득세법 시행령 §154①)"
+    : null;
+}
+
+/**
+ * SR1225-140(Q-15) — 토지만 양도 주택은 건물도 이번 계약으로 함께 양도되는지(예·아니오)가 필수다. 「아니오」면 그 토지는 1세대1주택에 부수되는 토지로 보지 않는다
+ * (시행규칙 §72② — 엔진 `land-only-building-not-sold.ts`). 주 자산 · 함께 양도 자산이 같은 규칙을 쓴다 — ⑧ `buildingSoldTogetherError`와 같은 술어.
+ */
+export function landOnlyBuildingSoldIssue(d: { propertyType?: string; selfOwns?: string; landOnlyBuildingSoldTogether?: boolean }): string | null {
+  return d.propertyType === "housing" && d.selfOwns === "land_only" && d.landOnlyBuildingSoldTogether === undefined
+    ? `토지만 양도하는 주택은 건물도 이번 계약으로 함께 양도되는지 선택해야 합니다 (${LAND_SPLIT_SALE_RULE.MAIN})`
     : null;
 }
 
@@ -251,9 +299,24 @@ interface ResidenceCapFacts {
   donorAcquisitionDate?: string;
   giftHouseholdHoldingStartDate?: string;
   carryoverTaxation?: unknown;
-  landCarryoverPart?: unknown;
+  carryoverGiftEvent?: unknown;
   buildingCarryoverPart?: unknown;
 }
+
+type CarryoverGiftFacts = {
+  giftRegistryDate?: string; donorRelation?: string; donorSameHouseholdContinuous?: boolean; donorHouseholdHoldingStartDate?: string; donorPriorHouseholdResidenceMonths?: number;
+} | null | undefined;
+
+/**
+ * 이월과세(「소득세법」 §97의2①)로 주택(건물)을 증여받은 사실 — 자산 전체 이월과세이거나 건물 파트 이월과세일 때. 토지만 이월과세면 주택은 본인이 취득했으므로 해당하지 않는다.
+ * 거주 개월은 증여받은 날부터의 거주만 받는다. 증여 전 같은 세대 거주는 별도 필드(`donorPriorHouseholdResidenceMonths`)이고, 배우자 증여면 엔진이 이월과세를 적용한 계산의 공제율에도 더한다(사전-2022-법규재산-0523).
+ */
+function carryoverHouseGift(d: ResidenceCapFacts): CarryoverGiftFacts {
+  return (d.carryoverTaxation as CarryoverGiftFacts) ?? (d.buildingCarryoverPart ? (d.carryoverGiftEvent as CarryoverGiftFacts) : undefined);
+}
+
+/** 배우자에게 증여받았고 계속 같은 세대였던 이월과세 — 증여 전 거주를 `donorPriorHouseholdResidenceMonths`로 따로 받는다. */
+const isSpouseSameHouseholdGift = (g: CarryoverGiftFacts): boolean => g?.donorRelation === "spouse" && g.donorSameHouseholdContinuous === true;
 
 function residenceCapStart(d: ResidenceCapFacts, acquisitionDate: string, includeMixedDates: boolean) {
   const mu = d.mixedUse as { landAcquisitionDate?: string; buildingAcquisitionDate?: string } | null | undefined;
@@ -262,11 +325,16 @@ function residenceCapStart(d: ResidenceCapFacts, acquisitionDate: string, includ
   const earliest = [
     acquisitionDate, d.landAcquisitionDate, d.donorAcquisitionDate, d.giftHouseholdHoldingStartDate,
     ...(includeMixedDates ? [mu?.landAcquisitionDate, mu?.buildingAcquisitionDate] : []),
-    ...donorDates(d.carryoverTaxation), ...donorDates(d.landCarryoverPart), ...donorDates(d.buildingCarryoverPart),
+    ...donorDates(d.carryoverTaxation),
   ]
     .filter((x): x is string => typeof x === "string" && x.length > 0)
     .reduce((a, b) => (b < a ? b : a));
-  return residenceStartWithMerge(earliest, {
+  return startWithMerge(d, earliest);
+}
+
+/** 토지만 본인 × 같은 세대 합가면 합가일이 기준일을 늦춘다 — ⑧과 같은 leaf. */
+function startWithMerge(d: ResidenceCapFacts, baseStart: string) {
+  return residenceStartWithMerge(baseStart, {
     assetKind: "housing",
     isMixedUseHouse: !!d.mixedUse,
     selfOwns: (d.selfOwns ?? "both") as "both" | "land_only" | "building_only",
@@ -290,6 +358,9 @@ type ShareResidenceFacts = ResidenceCapFacts & { acquisitionCause?: string };
 /** 축 B — 이 지분이 주 자산보다 늦게 보유를 시작했는가. 주 자산 거주가 이 지분 취득 전일 수 있다. */
 export function shareStartsLaterThanPrimary(c: ShareResidenceFacts, primary: ShareResidenceFacts): boolean {
   if (!c.acquisitionDate || !primary.acquisitionDate) return false;
+  // 배우자 증여(계속 같은 세대) — 거주 개월은 증여 등기접수일부터다. 주 자산 칸도 그날 이후만 받으면 늦지 않다(④ `countsOwnIntervals`와 같은 비교).
+  const gift = carryoverHouseGift(c);
+  if (isSpouseSameHouseholdGift(gift) && gift?.giftRegistryDate && gift.giftRegistryDate <= (carryoverHouseGift(primary)?.giftRegistryDate ?? primary.acquisitionDate)) return false;
   return shareResidenceStart(c, c.acquisitionDate) > shareResidenceStart(primary, primary.acquisitionDate);
 }
 
@@ -300,7 +371,38 @@ export function shareStartsLaterThanPrimary(c: ShareResidenceFacts, primary: Sha
  * 늦은 지분은 주 자산 거주가 그 지분 취득 전일 수 있어 개월 수만으로는 알 수 없다 — 화면은 ④가 구간에서 계산해 값을 싣고, 값이 없는 API 직접 호출은 0개월이다.
  */
 export function inheritedShareResidenceMonths(primaryMonths: number, c: ShareResidenceFacts, primary: ShareResidenceFacts): number {
-  return shareStartsLaterThanPrimary(c, primary) ? 0 : primaryMonths;
+  // 첫 카드가 배우자 증여 지분이면 그 카드의 거주 개월은 증여 등기접수일부터다 — 그날까지 보유를 시작한 지분에는 전부 보유 중 거주다. 증여 전 거주는 별도 칸에 있다.
+  const gift = carryoverHouseGift(primary);
+  const countedFrom = isSpouseSameHouseholdGift(gift) ? gift?.giftRegistryDate : undefined;
+  const heldAll = !!countedFrom && !!c.acquisitionDate && shareResidenceStart(c, c.acquisitionDate) <= countedFrom;
+  return shareStartsLaterThanPrimary(c, primary) && !heldAll ? 0 : primaryMonths + earlierSharePrior(c, primary).certain;
+}
+
+/** 첫 카드(배우자 증여 지분)의 증여 전 거주 중 이 지분의 몫 — 확실한 개월과 그럴 수 있는 최대 개월(`primaryPriorResidenceForShare`). 해당하지 않으면 둘 다 0. */
+export function earlierSharePrior(c: ShareResidenceFacts, primary: ShareResidenceFacts): { certain: number; possible: number } {
+  const gift = carryoverHouseGift(primary);
+  const own = carryoverHouseGift(c);
+  // 이 지분도 이월과세면 배우자 증여만 — 거주 개월은 그 증여 등기접수일부터다(그 전은 이 카드의 별도 칸). 직계존비속 지분의 기준은 따로다(`shareResidenceStart`).
+  if (!gift || !c.acquisitionDate || (own && !isSpouseSameHouseholdGift(own))) return { certain: 0, possible: 0 };
+  return primaryPriorResidenceForShare(
+    { donorRelation: gift.donorRelation, sameHousehold: gift.donorSameHouseholdContinuous === true, householdStart: gift.donorHouseholdHoldingStartDate, giftDate: gift.giftRegistryDate, months: gift.donorPriorHouseholdResidenceMonths },
+    own?.giftRegistryDate ?? shareResidenceStart(c, c.acquisitionDate),
+  );
+}
+
+/**
+ * 배우자 증여 지분 카드가 거주 개월 없이 온 경우(API 직접 호출 — 화면은 ⑧이 구간 입력을 요구하고 ④가 나눠 싣는다) — 승계한 개월에는 증여 전 거주가 섞여 있다.
+ * 증여 등기접수일~양도일을 넘는 부분은 확실히 증여 전 거주이므로 그 필드로 옮긴다. 합친 채 두면 증여 전 거주가 두 번 더해진다. 해당하지 않으면 undefined.
+ */
+export function splitInheritedSpouseShareResidence(
+  months: number,
+  ct: CarryoverGiftFacts,
+  transferDate: string,
+): { residencePeriodMonths: number; donorPriorHouseholdResidenceMonths?: number } | undefined {
+  if (!isSpouseSameHouseholdGift(ct) || !ct?.giftRegistryDate || !ct.donorHouseholdHoldingStartDate) return undefined;
+  const own = Math.min(months, residenceIntervalMonths(ct.giftRegistryDate, transferDate));
+  const before = Math.max(months - own, ct.donorPriorHouseholdResidenceMonths ?? 0);
+  return { residencePeriodMonths: own, donorPriorHouseholdResidenceMonths: before > 0 ? before : ct.donorPriorHouseholdResidenceMonths };
 }
 
 /**
@@ -308,8 +410,9 @@ export function inheritedShareResidenceMonths(primaryMonths: number, c: ShareRes
  * 오류 없이 장특 거주분 40%(10년)로 계산됐다(계획서 `land-only-o11-o13-o14-o16-o17-measure.plan.md` O-14 · Q-3 a). 법 근거: 법 §95② 표2 «보유기간 중 거주기간» · 시행령 §154① 괄호 «그 보유기간 중 거주기간».
  *
  * **기준일 = 취득일 · 통산 기산 후보 중 가장 이른 날**이다 — UI ⑧(`transfer-tax-validate-step1.ts`)은 취득일만 보고 통산분은 별도 칸(증여 전 동일세대 거주기간)에 받지만, API는 토지 취득일(`landAcquisitionDate` — 분리취득),
- * 증여자 취득일(`donorAcquisitionDate` · 이월과세 `carryoverTaxation`·`landCarryoverPart`·`buildingCarryoverPart`의 `donorAcquisitionDate`)·세대 보유 시작일(`giftHouseholdHoldingStartDate` · `donorHouseholdHoldingStartDate`)로 보유가 거슬러 올라가는 입력을 받는다.
+ * 일반 증여의 증여자 취득일(`donorAcquisitionDate`)·세대 보유 시작일(`giftHouseholdHoldingStartDate`)로 보유가 거슬러 올라가는 입력을 받는다.
  * 그래서 ⑫는 ⑧보다 **느슨**하다(⑧ 통과 ⇒ ⑫ 통과 — «⑧ 통과 ↔ ⑫ 400» 막다른 길 없음). 어떤 기산일로도 설명되지 않는 값(120 > 60 · 999)만 막는다.
+ * **이월과세 주택은 느슨하지 않다** — 증여 등기접수일이 기준일이다(⑧과 같다 · `carryoverHouseGift`). 증여 전 같은 세대 거주는 별도 칸(`donorPriorHouseholdResidenceMonths`)이 받는다.
  * 같은 leaf(`directResidenceMonthsOverflowError` · `residenceStartWithMerge`)를 쓰고, 통산 후보가 취득일보다 이르면 그 날짜를 밝히는 문구를 쓴다.
  *
  * **겸용주택**(`propertyType: "mixed-use-house"`)은 거주를 연수(`mixedUse.residencePeriodYears` = floor(개월 / 12))로 받아 **연수 × 12**(실제 개월의 하한)로 비교한다 — ⑧ 통과 ⇒ ⑫ 통과를 지킨다. 겸용 토지·건물 취득일도 기산 후보다
@@ -325,6 +428,13 @@ export function residenceMonthsOverflowIssue(d: ResidenceCapFacts & {
   isOneHousehold?: boolean;
   residencePeriodMonths?: number;
   redevelopment?: unknown;
+  nonHousingToHousingConversion?: unknown;
+}, opts?: {
+  /**
+   * 같은 주택의 지분 카드(축 B) — 거주 개월은 사용자가 넣은 값이 아니라 ④가 `laterShareResidenceMonths`로 센 값이라 그 기산일(이월과세는 증여자 취득일)을 따른다.
+   * 배우자 증여(계속 같은 세대)는 첫 카드와 같다 — ④가 증여 전 거주를 별도 필드로 나눠 싣는다.
+   */
+  isShare?: boolean;
 }): string | null {
   const isMixedUse = d.propertyType === "mixed-use-house";
   if ((d.propertyType !== "housing" && !isMixedUse) || d.isOneHousehold !== true || d.redevelopment) return null;
@@ -333,22 +443,26 @@ export function residenceMonthsOverflowIssue(d: ResidenceCapFacts & {
   // 겸용은 거주를 연수로 받는다(`mixedUse.residencePeriodYears` = floor(개월 / 12)) — 실제 개월은 12 × 연수 이상이므로 그 하한이 상한을 넘을 때만 막는다(⑧ 통과 ⇒ ⑫ 통과).
   const residenceMonths = isMixedUse ? (mu?.residencePeriodYears === undefined ? undefined : mu.residencePeriodYears * 12) : d.residencePeriodMonths;
   if (residenceMonths === undefined || !d.acquisitionDate) return null;
-  const start = residenceCapStart(d, d.acquisitionDate, isMixedUse);
+  const houseGift = carryoverHouseGift(d);
+  const gift = opts?.isShare && !isSpouseSameHouseholdGift(houseGift) ? undefined : houseGift;
+  const start = gift?.giftRegistryDate ? startWithMerge(d, gift.giftRegistryDate) : residenceCapStart(d, d.acquisitionDate, isMixedUse);
+  const startKind = gift?.giftRegistryDate && start.kind === "acquisition" ? "carryover_gift" : start.kind;
   // 칸이 실제 날짜(< 1985)인 매매·상속·증여는 의제취득일부터 — ⑧과 같은 leaf(계획서 pre-deemed-inherit-gift-residence Q-3).
   //   ⑫ 기산일(가장 이른 후보) ≤ ⑧ 기산일이므로 둘 다 1985-01-01로 늦춰도 「⑧ 통과 ⇒ ⑫ 통과」가 유지된다.
   const cap = preDeemedResidenceCapStart(start.start, { acquisitionDate: d.acquisitionDate, acquisitionCause: d.acquisitionCause });
   const msg = directResidenceMonthsOverflowError({
     months: residenceMonths,
     acquisitionDate: cap.start,
-    startKind: cap.deemed ? "acquisition" : start.kind,
+    startKind: cap.deemed ? "acquisition" : startKind,
     transferDate: d.transferDate,
     field: "residencePeriodMonthsAsset",
-    giftPriorHint: d.acquisitionCause === "gift",
+    giftPriorHint: gift ? gift.donorSameHouseholdContinuous === true : d.acquisitionCause === "gift",
+    carryoverDonor: gift ? { donorRelation: gift.donorRelation, sameHousehold: gift.donorSameHouseholdContinuous === true, usageConverted: !!d.nonHousingToHousingConversion } : undefined,
     preDeemed: cap.deemed || (start.kind === "acquisition" && start.start === "1985-01-01" && !!(d.preDeemedPurchase as { originalAcquisitionDate?: string } | undefined)?.originalAcquisitionDate),
   });
   // 통산 후보가 기준일이 된 경우 — leaf 문구는 «취득일(…)»이라 그 날짜가 무엇인지 밝히도록 바꾼다(값 판정은 같은 leaf).
   //   의제취득일 문구(«의제취득일(1985-01-01)»)는 «취득일(…)»을 부분 문자열로 품어 바꾸면 깨진다 — 건너뛴다.
-  return msg && !cap.deemed && start.kind === "acquisition" && start.start !== d.acquisitionDate
+  return msg && !cap.deemed && startKind === "acquisition" && start.start !== d.acquisitionDate
     ? msg.replace(`취득일(${start.start})`, `보유 기산 후보 중 가장 이른 날(${start.start} — 증여자 취득일·세대 보유 시작일 포함)`)
     : msg;
 }

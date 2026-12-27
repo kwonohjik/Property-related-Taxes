@@ -83,6 +83,8 @@ const JUDGE_INPUT_KEYS = [
   "winWinRentalHouse",
   "houses",
   "presaleRights",
+  // SR1225-36 — 개수만 받은 권리(증여세 마법사 · §89② 예외 판정 불가)
+  "undatedRightCount",
   "sellingHouseId",
   "knownHouseExclusionCount",
   "inheritedHouseExclusionCount",
@@ -116,6 +118,13 @@ const JUDGE_INPUT_KEYS = [
   "popDecline71_2Unconfirmed",
   // 2026-11 리뷰 I-07 — 판정 메뉴 거주 구간(기한 말일 현재 거주)
   "residenceIntervals",
+  // 부수토지 카드(F-13)의 거주요건 사실 — 엔진이 채운다(ㄱ · later-land-residence)
+  "actualAcquisitionDates",
+  "landWasRegulatedAtAcquisition",
+  "landHoldingResidenceMonths",
+  "landRequirementResidenceMonths",
+  "landSameHousehold",
+  "transferType",
 ] as const;
 
 const _frozenKeyGuards: [
@@ -153,6 +162,12 @@ const MAXIMAL: Partial<TransferTaxInput> = {
   parentalCareMerge: { mergeDate: D("2019-09-10"), parentAge: "over_60" as const },
   isFirstTransferredInMerge: true,
   residencePeriodMonths: 37,
+  actualAcquisitionDates: { building: D("2017-02-03"), land: D("2017-02-03") },
+  landWasRegulatedAtAcquisition: true,
+  landHoldingResidenceMonths: 25,
+  landRequirementResidenceMonths: 13,
+  landSameHousehold: { cause: "gift", basisDate: new Date("2016-03-01"), residenceMonths: 25 },
+  transferType: "regular",
   residenceIntervals: [{ start: new Date("2019-01-01"), end: new Date("2022-01-31") }],
   residenceTransitionAcquisitionDate: D("2017-01-03"),
   isRegulatedArea: true,
@@ -172,7 +187,7 @@ const MAXIMAL: Partial<TransferTaxInput> = {
     publicInstitutionRelocation: true,
   },
   ruralHouse: { kind: "farm_exit", isOutsideCapitalEupMyeon: true, ownerResidenceYears: 7 },
-  unavoidableOutsideCapitalHouse: { reason: "illness", resolvedDate: D("2023-04-04") },
+  unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "illness", resolvedDate: D("2023-04-04") },
   culturalHeritageHouse: true,
   culturalHeritageHouseId: "heritage-row",
   houses: [
@@ -191,6 +206,7 @@ const MAXIMAL: Partial<TransferTaxInput> = {
   presaleRights: [
     { id: "rr", type: "redevelopment_right", memberOrigin: "successor" as const, acquisitionDate: D("2018-01-01"), region: "capital" },
   ],
+  undatedRightCount: 1, // SR1225-36
   sellingHouseId: "sell",
   knownHouseExclusionCount: 1,
   inheritedHouseExclusionCount: 1,
@@ -428,7 +444,7 @@ describe("P2 — 판정 사실이 계산기까지 도달한다 (긍정·음성 �
         ruralHouse: { kind: "inherited", isOutsideCapitalEupMyeon: true, decedentResidenceYears: 6 },
       }),
     ).toBe(true);
-    expect(exempt({ ...two, unavoidableOutsideCapitalHouse: { reason: "work", unresolvedAtTransfer: true } })).toBe(true);
+    expect(exempt({ ...two, unavoidableOutsideCapitalHouse: { regionCode: "4311110100", reason: "work", unresolvedAtTransfer: true } })).toBe(true);
     expect(exempt(two)).toBe(false);
   });
 

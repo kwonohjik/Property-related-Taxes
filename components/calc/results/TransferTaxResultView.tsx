@@ -76,12 +76,12 @@ import {
   type TransferPrintSectionId,
 } from "@/lib/print/transfer-print-sections";
 import { highValueThresholdForDisplay } from "@/lib/calc/high-value-threshold-display";
-import { SURCHARGE_TRANSITION } from "@/lib/tax-engine/legal-codes/surcharge-transition";
-import { transitionItemCitation } from "@/lib/tax-engine/legal-codes/surcharge-transition";
+import { SurchargeSuspendedNotice } from "@/components/calc/results/transfer/SurchargeSuspendedNotice";
 import { FalseContractPriceNotice } from "@/components/calc/results/shared/FalseContractPriceNotice";
 import { LocalIncomePenaltyNotice } from "@/components/calc/results/shared/LocalIncomePenaltyNotice";
 import { shouldShowLocalIncomePenaltyNotice } from "@/lib/calc/local-income-penalty-notice";
 import { bgOwnedPartOfResult } from "@/lib/calc/bg-owner-split-result";
+import { surchargeDecisionPdfLines } from "@/lib/pdf/surcharge-decision-pdf-lines";
 
 // ── 중과 유예 근거(basis) 표시용 기한 포맷 — API JSON 왕복 후 string 도달 가능(Date 직렬화) ──
 /** 이월과세 서식 부제의 취득가액 — 소유자 분리면 본인 파트 값(엔진 echo `ownerSplitPart` · 계획서 V-4). 자산 전체 값은 본문 서식과 어긋난다. */
@@ -89,12 +89,6 @@ export function scenarioAcqLabel(s: { acquisitionPrice: number; ownerSplitPart?:
   return s.ownerSplitPart
     ? `취득가액 ${formatKRW(s.ownerSplitPart.acquisitionPrice)} (본인 소유 파트)`
     : `취득가액 ${formatKRW(s.acquisitionPrice)}`;
-}
-
-function fmtDeadline(d: Date | string | undefined): string {
-  if (!d) return "";
-  const s = typeof d === "string" ? d : d.toISOString();
-  return s.slice(0, 10);
 }
 
 // ── Props ──────────────────────────────────────────────────────
@@ -200,7 +194,11 @@ export function TransferTaxResultView({
           // ③ 세율구분 코드 · ⑯ 장특 코드 · ㉑ 감면종류·감면율 · ㉒ 소득세 감면세액 — 화면 신고서 표와 같은 행(Q-27)
           filingCodeRows: buildSingleFilingHeadPdfRows({ result, formData, asset: resolvedAsset, transferPriceOverride }, "code"),
           // 신고서 칸 주석 — PDF 「계산 상세 주석」 섹션(신고서 양식에는 항목명·금액만 · 2026-12-18)
-          filingNoteLines: buildSingleFilingNotePdfLines({ result, formData, asset: resolvedAsset, transferPriceOverride }),
+          // SR1225-130 — 다주택 중과 판정 근거 한 줄을 같은 주석 칸에 잇는다(양도일은 가목 표기만 가른다)
+          filingNoteLines: [
+            ...buildSingleFilingNotePdfLines({ result, formData, asset: resolvedAsset, transferPriceOverride }),
+            ...surchargeDecisionPdfLines(result, formData?.transferDate),
+          ],
           // 화면의 「조정대상지역 판정 — 확인 필요」 줄과 같은 leaf — PDF에도 항상 싣는다.
           regulatedAreaAssumptions: regulatedAssumptionPdfGroups([{ form: formData }]),
         },
@@ -413,7 +411,7 @@ export function TransferTaxResultView({
               })()}
             </div>
             {/* US-29 — 지방세기본법 §53~§55 가산세 「포함됨 + 가정·확인 필요」 고지 */}
-            {shouldShowLocalIncomePenaltyNotice(result) && <LocalIncomePenaltyNotice className="mt-3" />}
+            {shouldShowLocalIncomePenaltyNotice(result) && <LocalIncomePenaltyNotice className="mt-3" details={[result.localIncomePenalty]} />}
           </div>
         )}
 
@@ -506,35 +504,18 @@ export function TransferTaxResultView({
             <p className="font-medium text-amber-800 dark:text-amber-400">
               ⚠️ 중과세 적용 —{" "}
               {result.surchargeType === "multi_house_2" ? "2주택" : result.surchargeType === "multi_house_3plus" ? "3주택+" : "비사업용토지"}{" "}
-              (+{formatRate(result.surchargeRate ?? 0)})
+              (+{formatRate(result.surchargeRate ?? 0)}p){/* SR1225-135 */}
             </p>
           </div>
         )}
-        {result.isSurchargeSuspended && (
-          <div className="rounded-lg border border-blue-300 bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-sm">
-            <p className="font-medium text-blue-800 dark:text-blue-400">
-              ℹ️ 다주택 중과세 유예 기간 적용 — 일반세율로 계산됩니다.
-            </p>
-            {/* ⑦ echo — 중과 유예 근거 목(가/나/다) + 나·다목 양도기한 */}
-            {result.surchargeSuspensionBasis && (
-              <p className="mt-1 text-xs text-blue-700 dark:text-blue-400">
-                {/* MHS2612-MS-39 — 가목은 목 신설(2026-02-27) 전 양도면 호만 적는다. 근거 호 = 엔진이 세대의 주택·권리 수로 고른 호(`surchargeSuspensionClause`) — 그 echo가 없는 구 결과만 두 호 병기(R-c01-05). */}
-                {result.surchargeSuspensionBasis === "a" &&
-                  `근거: ${SURCHARGE_TRANSITION.DEADLINE}까지 양도 (${result.surchargeSuspensionClause ? transitionItemCitation(result.surchargeSuspensionClause, "가목", formData?.transferDate) : SURCHARGE_TRANSITION.BASIS_A})`}
-                {result.surchargeSuspensionBasis === "na" &&
-                  `근거: 토지거래허가 경과조치 (나목) — 양도기한 ${fmtDeadline(result.surchargeSuspensionDeadline)} 이내 충족 (${result.surchargeSuspensionClause ? `${result.surchargeSuspensionClause} 나목` : SURCHARGE_TRANSITION.BASIS})`}
-                {result.surchargeSuspensionBasis === "da" &&
-                  `근거: 매매계약 경과조치 (다목) — 양도기한 ${fmtDeadline(result.surchargeSuspensionDeadline)} 이내 충족 (${result.surchargeSuspensionClause ? `${result.surchargeSuspensionClause} 다목` : SURCHARGE_TRANSITION.BASIS})`}
-              </p>
-            )}
-          </div>
-        )}
+        {result.isSurchargeSuspended && <SurchargeSuspendedNotice suspension={result} transferDate={formData?.transferDate} />}
 
         {/* 다주택 중과세 상세 — 전액 비과세(`isExempt`)면 세율이 쓰이지 않으므로 카드·기산일 줄을 그리지 않는다(고가주택은 `isExempt:false`라 그대로 그린다) */}
         {result.multiHouseSurchargeDetail && !result.isExempt && (
           <MultiHouseSurchargeDetailCard
             detail={result.multiHouseSurchargeDetail}
             lthdExcludedBySurcharge={result.lthdExclusionReason === "multi_house_surcharge"}
+            houses={formData?.houses}
           />
         )}
         {/* MHS2612-MS-16·MS-24·MHS2612-MS-20 — 12의2·구 12호 보유기간 기산일 근거(카드 조건 밖 형제 — 재개발 결과에는 카드가 없어 MS-20 재개발 kind 줄도 여기서 그린다) */}

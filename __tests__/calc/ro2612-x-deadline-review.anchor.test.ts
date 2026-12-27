@@ -23,6 +23,7 @@ import {
 import { getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { inheritanceSplitPaymentFilingAmount } from "@/lib/calc/inheritance-split-payment";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { casualtyLossIssues } from "@/lib/calc/casualty-loss-input-issues";
 import { giftInstallmentError } from "@/lib/calc/gift-installment";
 import { collectStepErrors } from "@/components/calc/InheritanceTaxFormErrors";
 import { INITIAL_FORM as INH_INITIAL_FORM } from "@/components/calc/inheritance/shared";
@@ -30,7 +31,7 @@ import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import type { GiftTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
-const LOSS = { lossValue: 100_000_000, disasterType: "fire", disasterDate: "2008-12-20" } as const;
+const LOSS = { items: [{ estateItemId: "m", lossValue: 100_000_000 }], disasterType: "fire" as const, disasterDate: "2008-12-20" };
 
 describe("§23 재해손실공제 — 2009.1.1. 전 개시는 「상속개시일부터 6월」 신고기한", () => {
   it("[C-2008] 2008-06-10 개시 · 2008-12-20 재난 → 신고기한(2008-12-10) 밖 → 공제 0", () => {
@@ -44,8 +45,8 @@ describe("§23 재해손실공제 — 2009.1.1. 전 개시는 「상속개시일
   });
 
   it("[C-2008-NR] 비거주자(§67④ 9월) 2008-06-10 개시 · 2009-03-10 재난 → 공제 · 2009-03-11 → 0", () => {
-    expect(calcCasualtyLossDeduction({ ...LOSS, disasterDate: "2009-03-10" }, "2008-06-10", false).deduction).toBe(100_000_000);
-    expect(calcCasualtyLossDeduction({ ...LOSS, disasterDate: "2009-03-11" }, "2008-06-10", false).deduction).toBe(0);
+    expect(calcCasualtyLossDeduction({ ...LOSS, disasterDate: "2009-03-10" }, "2008-06-10", 9).deduction).toBe(100_000_000);
+    expect(calcCasualtyLossDeduction({ ...LOSS, disasterDate: "2009-03-11" }, "2008-06-10", 9).deduction).toBe(0);
   });
 
   it("[C-2024] 2009 이후 개시는 그대로 — 2024-03-15 개시 · 2024-09-30 재난 → 공제 · 2024-10-01 → 0", () => {
@@ -66,11 +67,14 @@ describe("§23 재해손실공제 — 2009.1.1. 전 개시는 「상속개시일
       creditInput: { isFiledOnTime: true },
     }) as unknown as InheritanceTaxInput;
 
-  it("[C-FE8] ⑧ 4번 검사도 같은 기한 — 2008-06-10 개시 · 2008-12-20 재난 차단(신고기한 2008-12-10)", () => {
-    expect(validateInheritanceTaxInput(inhInput("2008-06-10", "2008-12-20"))).toBe(
-      "§23 요건: 신고기한(2008-12-10) 이내 발생한 재난이어야 합니다.",
-    );
-    expect(validateInheritanceTaxInput(inhInput("2008-06-10", "2008-12-10"))).toBeNull();
+  // ⑧은 2016.1.1. 전 상속을 먼저 막는다 — 2008 기한은 ⑧·⑫ 공용 술어 직접 호출로 고정한다
+  it("[C-FE8] ⑧·⑫ 술어도 같은 기한 — 2008-06-10 개시 · 2008-12-20 재난 차단(신고기한 2008-12-10)", () => {
+    const issues = (deathDate: string, disasterDate: string) => {
+      const i = inhInput(deathDate, disasterDate);
+      return casualtyLossIssues(i.deductionInput.casualtyLoss, i).map((x) => x.message);
+    };
+    expect(issues("2008-06-10", "2008-12-20")).toEqual(["§23 요건: 신고기한(2008-12-10) 이내 발생한 재난이어야 합니다."]);
+    expect(issues("2008-06-10", "2008-12-10")).toEqual([]);
     expect(validateInheritanceTaxInput(inhInput("2024-03-15", "2024-09-30"))).toBeNull();
   });
 });
@@ -122,7 +126,7 @@ describe("§70② 분납 신설 전 — 상속 별지9호 ㊹·⑧", () => {
     splitPaymentEnabled: true,
     splitPaymentAmount: "",
     deathDate,
-    decedentType: "resident" as const,
+    decedentType: "resident" as const, foreignAddressHeir: undefined,
   });
 
   it("[S-INH-44] 1999-03-15 개시(신고기한 1999-09-15) → ㊹ 없음 · 2024 개시 → 50%", () => {

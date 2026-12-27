@@ -22,6 +22,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { CohabitReasonList } from "./CohabitReasonList";
 import { calcCohabitYears } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
+import { formatCohabitPeriod } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import type { CohabitReason } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { CohabitYearsResult } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
 
@@ -119,7 +120,7 @@ export function CohabitRequirementBlock({
           tone="violet"
           size="sm"
           title="§23의2② 부득이한 사유 있음"
-          description="징집·취학·근무상 형편·질병 요양(1년 이상)으로 불가피하게 동거하지 못한 기간을 구조화 입력"
+          description="징집·취학·근무상 형편·질병 치료나 요양 등으로 함께 살지 못한 기간을 입력"
           checked={hasReasonMode}
           onCheckedChange={(v) => {
             if (v) {
@@ -150,9 +151,9 @@ export function CohabitRequirementBlock({
 
         {!hasReasonMode && (cohabitExcludedYears ?? 0) === 0 && (
           <p className="text-micro text-violet-700 dark:text-violet-400">
-            징집·취학·근무상 형편·질병 요양(상증령 §20의2)으로 동거하지 못한 기간은 계속
-            동거로 인정되나 동거기간에는 산입하지 않습니다. 해당 사유가 있으면 위 토글을 켜서
-            입력하세요.
+            징집·취학·근무상 형편·질병 치료나 요양(상증령 §20의2②)으로 함께 살지 못한 기간은 계속
+            동거로 보되 동거기간에는 넣지 않습니다. 그 밖의 이유로 따로 산 적이 있으면 다시 함께 산 날을
+            동거 시작일로 넣으세요.
           </p>
         )}
       </div>
@@ -192,26 +193,34 @@ export function CohabitRequirementBlock({
           <div className="text-gray-600 dark:text-gray-400 space-y-0.5">
             <p>
               산입 기간 합계:{" "}
-              <strong>{preview.rawYears}년</strong>
+              <strong>{formatCohabitPeriod(preview.rawYears, preview.rawMonths)}</strong>
               {preview.minorYearsDeducted > 0 && (
                 <span className="text-amber-700 dark:text-amber-400">
                   {" "}(미성년 {preview.minorYearsDeducted}년 제외)
                 </span>
               )}
             </p>
-            {preview.reasonExcludedYears > 0 && (
+            {preview.restartDate && (
+              <p className="text-amber-700 dark:text-amber-400" data-testid="cohabit-years-restart">
+                동거가 끊겨 {preview.restartDate}부터 다시 셉니다
+              </p>
+            )}
+            {(preview.reasonExcludedDays ?? 0) > 0 && (
               <p>
                 부득이 사유 제외:{" "}
                 <span className="text-amber-700 dark:text-amber-400">
-                  {preview.reasonExcludedYears}년 제외
+                  {preview.reasonExcludedDays!.toLocaleString("ko-KR")}일
                 </span>
-                {preview.usedLegacyFallback && (
-                  <span className="text-gray-600 dark:text-gray-400"> (수동 입력값 사용)</span>
-                )}
+              </p>
+            )}
+            {preview.usedLegacyFallback && (
+              <p>
+                부득이 사유 제외:{" "}
+                <span className="text-amber-700 dark:text-amber-400">{preview.reasonExcludedYears}년</span> (수동 입력값 사용)
               </p>
             )}
             <p>
-              유효 동거연수:{" "}
+              유효 동거기간:{" "}
               <strong
                 className={
                   preview.meetsRequirement
@@ -219,28 +228,14 @@ export function CohabitRequirementBlock({
                     : "text-rose-700 dark:text-rose-300"
                 }
               >
-                {preview.effectiveYears}년
+                {formatCohabitPeriod(preview.effectiveYears, preview.effectiveMonths)}
               </strong>
             </p>
           </div>
 
-          {/* 경고 3종 */}
-          {preview.hasOverseasGradWarning && (
-            <p className="text-amber-700 dark:text-amber-400 text-micro">
-              ⚠ 국외 대학원 기간은 부득이한 사유에 해당하지 않습니다(재조세-434). 동거
-              계속성 단절로 공제 전체가 부인될 수 있습니다.
-            </p>
-          )}
-          {preview.hasMedicalUnder1YWarning && (
-            <p className="text-amber-700 dark:text-amber-400 text-micro">
-              ⚠ 1년(365일) 미만 질병 요양은 부득이한 사유로 인정되지 않습니다(시행규칙
-              §9의2①3호).
-            </p>
-          )}
           {preview.hasReconstructionLeaseNote && (
             <p className="text-emerald-700 dark:text-emerald-400 text-micro">
-              재건축 전세 기간은 동거기간에 산입됩니다(국세청 재산-248). 해석례이므로 세무사
-              확인을 권장합니다.
+              재건축 기간 전세로 함께 산 기간을 동거기간에 넣었습니다(재산세과-248 — 확인 필요).
             </p>
           )}
 

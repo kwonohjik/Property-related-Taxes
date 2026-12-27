@@ -133,6 +133,7 @@ function hasData(bgt: BurdenedGiftTransferTaxInput): boolean {
     !!bgt.parentalCareMergeDate ||
     !!bgt.residencePeriodMonths ||
     !!bgt.householdHousingCount ||
+    !!bgt.householdRightCount ||
     bgt.surchargeReliefHouse !== undefined ||
     bgt.filedFrom2027 !== undefined ||
     bgt.acquisitionMethod !== undefined ||
@@ -446,6 +447,7 @@ export function BurdenedGiftTransferSection({
                     ? {
                         isOneHousehold: undefined,
                         householdHousingCount: undefined,
+                        householdRightCount: undefined,
                         isRegulatedArea: undefined,
                         wasRegulatedAtAcquisition: undefined,
                         residencePeriodMonths: undefined,

@@ -7,6 +7,8 @@
  * ⚠️ `allBreakdown`·`allLaws`·`allWarnings`는 호출부 컬렉션을 그대로 받아 push/add한다.
  */
 import { cohabitHeirDisplayName } from "./deductions/inheritance-cohabit-helpers";
+import { formatCohabitPeriod } from "./deductions/inheritance-cohabit-helpers";
+import { cohabitNotices } from "./deductions/cohabit-notices";
 import type { InheritanceTaxInput, CalculationStep } from "./types/inheritance-gift.types";
 import type {
   SpouseLegalShareTable,
@@ -28,7 +30,13 @@ import {
 import { computeLegalShares } from "./inheritance-legal-share";
 import { heirsAsIfNotRenounced } from "./inheritance-legal-share";
 import { buildPhaseDFinancialRows } from "./inheritance-tax-financial-rows";
-import { computeTaxIfNoFamilyBusinessDeduction } from "./deductions/family-business-200pct-guard";
+import { netOfFinancialRows } from "./inheritance-tax-financial-rows";
+import { financialDeductionNotices } from "./deductions/financial-deduction-notices";
+import { casualtyLossNotices } from "./deductions/casualty-loss-notices";
+import { farmingNotices } from "./deductions/farming-notices";
+import { computeFamilyBusinessGuards } from "./deductions/family-business-200pct-guard";
+import { familyBusinessNotices } from "./deductions/family-business-notices";
+import type { FamilyBusinessMediumGuard } from "./types/inheritance-family-business.types";
 import { computeDefaultSpouseActualAmount } from "./deductions/spouse-actual-default";
 import { computeSpouseActualBySplit } from "./deductions/spouse-actual-split";
 import { spouseActualAssumptionNotices } from "./deductions/spouse-actual-split";
@@ -37,7 +45,6 @@ import { spouseSplitArgsFrom } from "./deductions/spouse-actual-split";
 import { computeBequestAmounts } from "./deductions/section24-bequest";
 import { resolveSection24Amounts } from "./deductions/section24-bequest";
 import { spouseLimitBequestNotice } from "./deductions/section24-bequest";
-import { deriveFamilyBusinessValue } from "./deductions/family-business";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
 
@@ -156,13 +163,13 @@ export function runInheritanceDeductionStep(
             else meal += di.amount;
           }
         }
-        funeralAmount = calcFuneralExpenseDeduction(meal, bongan).deduction;
+        funeralAmount = calcFuneralExpenseDeduction(meal, bongan, input.deathDate).deduction;
       } else {
         // legacy/simple fallback — funeralBonganExpense 우선, 없으면 boolean 호환
         const fd =
           input.funeralBonganExpense !== undefined
-            ? calcFuneralExpenseDeduction(input.funeralExpense, input.funeralBonganExpense)
-            : calcFuneralExpenseDeduction(input.funeralExpense, input.funeralIncludesBongan);
+            ? calcFuneralExpenseDeduction(input.funeralExpense, input.funeralBonganExpense, input.deathDate)
+            : calcFuneralExpenseDeduction(input.funeralExpense, input.funeralIncludesBongan, input.deathDate);
         funeralAmount = fd.deduction;
       }
       // 정확 분자: + 장례비 (deductedBeforeAggregation에서 장례비 분 환산)
@@ -230,6 +237,7 @@ export function runInheritanceDeductionStep(
   // 본 계산(PASS2)과 가업상속공제 200% 판정(PASS1)이 같은 값을 쓴다.
   const deductionInput = {
     ...input.deductionInput,
+    foreignAddressHeir: input.foreignAddressHeir, // §67④ — §23·가업 임원 취임의 신고기한(200% 판정 PASS1도 같은 기한)
     spouseActualAmount:
       typedSpouseActual ?? (splitActualAmountTable ?? defaultActualAmountTable)?.actualAmount,
   };
@@ -267,35 +275,34 @@ export function runInheritanceDeductionStep(
   };
 
   // ─────────────────────────────────────────────
-  // E5 2-pass — §18의2② 중견기업 200% 가드용 taxIfNoFBD 실산정
-  //   PASS1: 가업상속공제 제외 산출세액 → §3의2 가업상속인 안분 (상증령 §15⑦).
-  //   중견기업(medium) 가업상속공제 경로에서만 발동 (그 외 0 → 가드 비활성, 회귀 0).
+  // §18의2② 중견기업 200% 판정 — 가업상속공제를 뺀 공제 합계로 상속인별 배부표를 돌려 사람마다 비교한다 (상증령 §15⑥⑦)
   // ─────────────────────────────────────────────
-  let taxIfNoFBD = 0;
-  const fbInput = input.deductionInput.familyBusiness;
-  if (fbInput?.enterpriseSize === "medium") {
-    const familyBusinessGross =
-      input.deductionInput.familyBusinessValue ??
-      deriveFamilyBusinessValue(input.estateItems, input.deathDate);
-    const otherEstateNet = Math.max(
-      0,
-      (fbInput.heirOtherEstateValue ?? 0) - (fbInput.heirDebt ?? 0),
-    );
-    taxIfNoFBD = computeTaxIfNoFamilyBusinessDeduction({
-      deductionInput,
-      deathDate: input.deathDate,
-      spouseLegalShareOverride: resolvedSpouseLegalShareOverride,
+  let mediumGuards: FamilyBusinessMediumGuard[] | undefined;
+  if (input.deductionInput.familyBusiness?.enterpriseSize === "medium" && input.decedentType !== "non_resident") {
+    const withoutFamilyBusiness = calcInheritanceDeductions(
+      {
+        ...deductionInput,
+        deathDate: input.deathDate,
+        spouseLegalShareOverride: resolvedSpouseLegalShareOverride,
+        familyBusiness: undefined,
+        familyBusinessValue: undefined,
+        familyBusinessYears: undefined,
+        familyBusinessDirectAmount: undefined,
+      },
       taxableEstateValue,
-      priorGiftToHeirTotal: heirOnlyGifts,
-      limitParams: deductionLimitParams,
-      estateItems: input.estateItems,
+      heirOnlyGifts,
+      deductionLimitParams,
+      { estateItems: input.estateItems },
+    );
+    mediumGuards = computeFamilyBusinessGuards({
+      input,
+      estate,
+      preGifts,
       brackets,
-      familyBusinessGross,
-      otherEstateNet,
-    }).taxIfNoFBD;
+      totalDeductionWithoutFamilyBusiness: withoutFamilyBusiness.totalDeduction,
+    });
   }
 
-  // PASS2 — 가업상속공제 적용 (taxIfNoFBD 주입)
   const deductionResult = calcInheritanceDeductions(
     {
       ...deductionInput,
@@ -308,7 +315,7 @@ export function runInheritanceDeductionStep(
     deductionLimitParams,
     {
       estateItems: input.estateItems,
-      taxIfNoFBD,
+      mediumGuards,
     },
   );
 
@@ -332,6 +339,10 @@ export function runInheritanceDeductionStep(
   // (b) financialDeductionDetail — rows[] 주입 (estateItems/debtItems 종류별 집계)
   if (deductionResult.financialDeductionDetail) {
     deductionResult.financialDeductionDetail.rows = phaseDFinancialRows;
+    // 재산·채무 카드로 구한 금액과 다르면 직접 입력한 값이다 — 별지5호 ③ ≠ ① − ②의 이유를 화면·PDF가 적는다
+    const itemized = netOfFinancialRows(phaseDFinancialRows);
+    const typed = input.deductionInput.netFinancialAssets;
+    if (typed !== undefined && typed !== itemized) deductionResult.financialDeductionDetail.itemizedNetFinancial = itemized;
   }
   // (c) §24 3호에서 뺀 조특법 특례 증여가액 echo (표시 전용)
   if (deductionResult.deductionLimitDetail && specialPriorGiftExcluded > 0) {
@@ -352,18 +363,30 @@ export function runInheritanceDeductionStep(
     if (isCohabitDirect) {
       if (cohabitDetail?.exclusionReason === "under_ten_years" && j.failReason === "under_ten_years" && j.cohabitYears) {
         allWarnings.push(
-          `동거연수 ${j.cohabitYears.effectiveYears}년(${who}) — §23의2①1호 10년 요건(미성년 기간 제외) 미충족으로 동거주택 상속공제를 적용하지 않았습니다. 실제 동거기간을 확인하세요.`,
+          `동거연수 ${formatCohabitPeriod(j.cohabitYears.effectiveYears, j.cohabitYears.effectiveMonths)}(${who}) — §23의2①1호 10년 요건(미성년 기간 제외) 미충족으로 동거주택 상속공제를 적용하지 않았습니다. 실제 동거기간을 확인하세요.`,
         );
       }
     } else if (j.failReason === "under_ten_years" && j.cohabitYears) {
       allWarnings.push(
-        `동거연수 ${j.cohabitYears.effectiveYears}년(${who}) — §23의2①1호 10년 요건(미성년 기간 제외) 미충족으로 이 상속인의 동거주택 지분은 동거주택 상속공제에서 제외했습니다. 실제 동거기간을 확인하세요.`,
+        `동거연수 ${formatCohabitPeriod(j.cohabitYears.effectiveYears, j.cohabitYears.effectiveMonths)}(${who}) — §23의2①1호 10년 요건(미성년 기간 제외) 미충족으로 이 상속인의 동거주택 지분은 동거주택 상속공제에서 제외했습니다. 실제 동거기간을 확인하세요.`,
       );
     } else if (j.failReason === "relation" && j.declaredCohabitant) {
       allWarnings.push(
-        `${who} — 동거주택 상속공제 대상 상속인(직계비속, 2022.1.1. 이후 상속개시분은 대습상속인이 된 직계비속의 배우자 포함)이 아니어서 이 상속인의 동거주택 지분을 제외했습니다.`,
+        `${who} — 동거주택 상속공제 대상 상속인(직계비속, 대습상속인이 된 직계비속의 배우자는 2022.1.1. 이후 상속개시분 또는 그 전 상속을 2022.1.1. 이후 결정·경정하는 경우)이 아니어서 이 상속인의 동거주택 지분을 제외했습니다.`,
       );
     }
   }
+  allWarnings.push(...cohabitNotices(cohabitDetail, input));
+  allWarnings.push(...familyBusinessNotices(deductionResult.familyBusinessDetail, input));
+  allWarnings.push(...farmingNotices(deductionResult, input, estate.exemptionDetail?.itemResults));
+  allWarnings.push(
+    ...financialDeductionNotices({
+      deduction: deductionResult.financialDeduction,
+      detail: deductionResult.financialDeductionDetail,
+      input,
+      exemptionItems: estate.exemptionDetail?.itemResults,
+    }),
+    ...casualtyLossNotices(deductionResult, input, exemptAmount),
+  );
   return { deductionResult, totalDeduction, heirOnlyGifts };
 }

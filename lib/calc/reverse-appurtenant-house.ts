@@ -13,6 +13,7 @@
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { isFractionalSplitEntryBundle } from "@/lib/calc/transfer-tax-api-asset-basics";
+import { LAND_SPLIT_SALE_RULE } from "@/lib/tax-engine/legal-codes/transfer-one-house";
 
 type ReverseAppurtenantAsset = Pick<
   AssetForm,
@@ -38,4 +39,83 @@ export function reverseAppurtenantHouseAssetId(
   if (houseLike.length !== 1) return undefined;
   const [house] = houseLike;
   return house.assetKind === "housing" && !house.isMixedUseHouse ? house.assetId : undefined;
+}
+
+/**
+ * SR1225-05 추가 결정 7 — 주택(재개발 완공 아파트 포함)과 주택부수토지를 함께 양도하는데 **토지가 첫 자산**인 묶음인가(폼 기준).
+ * 입력 순서만 다른 같은 사실이 토지 먼저(부수토지 카드가 짝 주택 단위·중과 판정에서 빠짐)와 주택 먼저로 갈린다 — ⑧이 막고 주택을 첫 자산으로 넣게 한다.
+ * ⑫는 같은 구성을 와이어 기준(`landFirstHouseAppurtenantWire`)으로 막는다. G1 역방향(첫 자산 부수토지 + 일반 주택 1건)도 여기 든다 — ⑧은 위 함수가 먼저 받는다.
+ */
+export function landFirstHouseAppurtenantBundle(
+  assets: readonly ReverseAppurtenantAsset[],
+  declaredMode?: TransferFormData["assetSplitMode"],
+): boolean {
+  if (declaredMode === "fractional" || isFractionalSplitEntryBundle(assets)) return false;
+  const [primary, ...companions] = assets;
+  if (!primary || primary.assetKind !== "land") return false;
+  const hasHouse = companions.some((a) => a.assetKind === "housing" || a.assetKind === "redevelopment_apt");
+  const hasAppurtenant = primary.landNature === "appurtenant" || companions.some((a) => a.assetKind === "land" && a.landNature === "appurtenant");
+  return hasHouse && hasAppurtenant;
+}
+
+/** ⑧·⑫ 공용 문구(SR1225-05 결정 7) — `label`은 ⑧이 「자산 N」, ⑫는 빈 문자열. */
+export function landFirstHouseAppurtenantMessage(label: string): string {
+  const head = label ? `${label}: ` : "";
+  return (
+    `${head}주택과 그 부수토지를 함께 양도하면 주택을 첫 자산으로 입력하세요 — 토지를 첫 자산으로 넣으면 부수토지를 짝 주택과 함께 ` +
+    "1세대1주택·다주택 중과로 판정하지 못해 같은 사실이 입력 순서에 따라 다르게 계산됩니다. 주택을 첫 자산으로, 토지는 함께 양도하는 자산으로 입력하세요 (소득세법 §89①3호·§104⑦)."
+  );
+}
+
+/**
+ * SR1225-28(Q-14 (가)) — 겸용주택과 그 주택부수토지 카드를 따로 넣은 묶음인가(폼 기준): 첫 자산이 겸용이고 부수토지 카드가 있거나,
+ * 첫 자산이 부수토지이고 함께 양도하는 겸용주택이 있다. 겸용은 주택 부수토지를 전체 토지면적 × 주택 연면적 비율로 나누므로(영 §154④)
+ * 따로 넣은 토지는 그 계산에 들지 못한다 — ⑧이 막고 전체 토지면적에 합쳐 넣게 한다. ⑫는 `mixedUseAppurtenantCardWire`.
+ */
+export function mixedUseAppurtenantCardBundle(
+  assets: readonly ReverseAppurtenantAsset[],
+  declaredMode?: TransferFormData["assetSplitMode"],
+): boolean {
+  if (declaredMode === "fractional" || isFractionalSplitEntryBundle(assets)) return false;
+  const [primary, ...companions] = assets;
+  if (!primary) return false;
+  const isMixed = (a: ReverseAppurtenantAsset) => a.assetKind === "housing" && !!a.isMixedUseHouse;
+  const isCard = (a: ReverseAppurtenantAsset) => a.assetKind === "land" && a.landNature === "appurtenant";
+  return (isMixed(primary) && companions.some(isCard)) || (isCard(primary) && companions.some(isMixed));
+}
+
+/** ⑧·⑫ 공용 문구(SR1225-28) — `label`은 ⑧이 「자산 N」, ⑫는 빈 문자열. */
+export function mixedUseAppurtenantCardMessage(label: string): string {
+  const head = label ? `${label}: ` : "";
+  return (
+    `${head}겸용주택의 부수토지는 따로 토지 자산으로 나누어 계산하지 않습니다 — 이 토지를 겸용주택의 전체 토지면적에 합쳐 한 자산으로 입력하세요. ` +
+    "겸용주택은 전체 토지면적에 주택 연면적 비율을 곱해 주택 부수토지를 정하고 배율 한도를 판정합니다 (소득세법 시행령 §154③·④·⑦)."
+  );
+}
+
+/** SR1225-29 — 부수토지의 짝이 될 수 있는 자산(주택 · 입주권 · 분양권 · 건물). ⑧ `hasHousingInBundle`의 주택 종류에 건물을 더했다. */
+const HOUSE_OR_BUILDING_KINDS: ReadonlySet<string> = new Set([
+  "housing", "redevelopment_apt", "right_to_move_in", "presale_right", "building", "commercial_building", "general_building",
+]);
+
+/**
+ * SR1225-29(Q-15) — 「부수토지」로 고른 토지인데 묶음에 주택도 건물도 없다(단독 · 같은 토지 지분 분할 · 토지만의 묶음). ⑫ 짝은 두지 않는다 —
+ * API 본문은 토지가 무엇에 딸렸는지 알려 주지 않고, 지금 계산(일반 토지)은 주택이 아닌 건물의 부수토지에는 맞다.
+ */
+export function appurtenantLandWithoutHouseOrBuilding(
+  land: Pick<AssetForm, "assetId" | "landNature">,
+  assets: ReadonlyArray<Pick<AssetForm, "assetId" | "assetKind">>,
+  assetSplitMode: string | undefined,
+): boolean {
+  if (land.landNature !== "appurtenant") return false;
+  // 지분 분할의 형제는 같은 토지의 다른 지분이다 — 저장 `assetKind`(기본값 "housing")로 주택을 세지 않는다.
+  if (assetSplitMode === "fractional") return true;
+  return !assets.some((o) => o.assetId !== land.assetId && HOUSE_OR_BUILDING_KINDS.has(o.assetKind));
+}
+
+export function appurtenantLandWithoutHouseOrBuildingMessage(label: string): string {
+  return (
+    `${label}: 주택에 딸린 토지만 양도하면 자산 종류를 주택으로 바꾸고 소유자 구분에서 「본인 양도분은 토지뿐」을 고르세요(건물을 함께 팔지 않으면 1세대1주택 비과세를 적용하지 않습니다 — ${LAND_SPLIT_SALE_RULE.MAIN}). ` +
+    "주택이 아닌 건물에 딸린 토지만 양도하면 이 계산기는 토지 성격과 관계없이 일반 토지로 계산합니다 — 「독립 나대지」를 고르고, 비사업용 토지 여부는 그 건물의 부수토지 기준으로 따로 판정해 입력하세요."
+  );
 }

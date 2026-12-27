@@ -14,6 +14,7 @@ import { effectiveResultCause } from "./acquisition-result-labels";
 import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
 import { FIRST_HOME_ONEROUS_CAUSES } from "@/lib/tax-engine/acquisition-first-home-era";
 import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
+import { STEPS } from "@/components/calc/acquisition/shared";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 
 interface Props {
@@ -32,7 +33,8 @@ interface PossibleItem {
   badge?: string;
 }
 
-export function ReductionPossibilityPanel({ result, isIndividual = true, onGoToStep }: Props) {
+/** 패널에 올릴 항목 — 결과 화면의 출력 항목 노출 판정과 함께 쓴다 */
+export function reductionPossibilityItems(result: AcquisitionTaxResult, isIndividual = true): PossibleItem[] {
   const items: PossibleItem[] = [];
 
   // 생애최초 감면 미적용 (주택 유상취득이고 감면 미적용 시) — §36의3 연혁 구간·유상거래 원인은 엔진 단일 소스
@@ -130,8 +132,9 @@ export function ReductionPossibilityPanel({ result, isIndividual = true, onGoToS
     });
   }
 
-  // 무상취득 중과 단서 배제 미확인 (증여 + 중과 적용)
+  // 무상취득 중과 단서 배제 미확인 (주택 증여 + 중과 적용)
   if (
+    result.propertyType === "housing" &&
     ["gift", "burdened_gift"].includes(effectiveResultCause(result)) &&
     result.isSurcharged
   ) {
@@ -143,6 +146,11 @@ export function ReductionPossibilityPanel({ result, isIndividual = true, onGoToS
     });
   }
 
+  return items;
+}
+
+export function ReductionPossibilityPanel({ result, isIndividual = true, onGoToStep }: Props) {
+  const items = reductionPossibilityItems(result, isIndividual);
   // 표시할 항목이 없으면 렌더하지 않음
   if (items.length === 0) return null;
 
@@ -179,7 +187,7 @@ export function ReductionPossibilityPanel({ result, isIndividual = true, onGoToS
                 </div>
                 {onGoToStep && (
                   <span className="shrink-0 text-xs text-amber-700 group-hover:text-amber-800 dark:text-amber-400">
-                    Step {item.step + 1} →
+                    {STEPS[item.step]} →
                   </span>
                 )}
               </div>

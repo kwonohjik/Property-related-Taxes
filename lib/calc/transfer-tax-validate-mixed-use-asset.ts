@@ -28,6 +28,7 @@ import {
 } from "./mixed-use-housing-std-split";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { fieldError } from "./transfer-tax-validate-field";
+import { commercialToHouseChangeDateIssue } from "./mixed-usage-change-date";
 import { isMixedUsePerPartAcq, mixedUsePhdEffective } from "./mixed-use-part-acq-split";
 import { validateMixedUsePartAcq } from "./transfer-tax-validate-mixed-use-part-acq";
 import { isMixedUseSplitTransfer } from "@/lib/tax-engine/data/mixed-use-split-era";
@@ -258,6 +259,14 @@ export function validateMixedUseAsset(
         return fieldError("mixedAcqLandPricePerSqm", `${label}: 보유 중 일부 용도변경(주택→상가) — 취득시 개별공시지가(상가)를 입력하세요.`);
       }
     }
+    // SR1225-136 — 상가 → 주택은 비과세 보유기간 · §155① 순서를 이 날로 판정한다(⑫와 같은 leaf)
+    const c2hDateIssue = commercialToHouseChangeDateIssue({
+      direction: asset.partialChangeDirection,
+      usageChangeDate: asset.partialChangeDate,
+      acquisitionDate: asset.acquisitionDate,
+      transferDate: formTransferDate,
+    });
+    if (c2hDateIssue) return fieldError("partialChangeDate", `${label}: ${c2hDateIssue}`);
     // PHD ON + partialUsageChange ON 조합 시 용도변경일 필수
     // (Case A/B 분기 식별을 위해 firstDisclosureDate 와 비교 필요)
     if (asset.usePreHousingDisclosure) {

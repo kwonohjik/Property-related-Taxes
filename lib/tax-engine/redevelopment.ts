@@ -220,6 +220,8 @@ export interface RedevelopmentOrchestratorInput extends RedevelopmentSplitInput 
    * 사례 45 — 청산금납부분 LTHD 표2 진입 가드 (해석례 2020-386).
    */
   newHouseResidenceMonths?: number;
+  /** 배우자 이월과세 적용 시 기존건물분 거주에 더하는 증여 전 거주(`RedevelopmentLthdInput.carriedResidenceMonths`) */
+  carriedResidenceMonths?: number;
   /** 승계조합원 완공 APT 취득가액 추계 — 매매 승계만(`transfer-tax-redevelopment-steps.ts`). 없으면 실지거래가액(종전). */
   successorEstimate?: import("./redevelopment-successor").SuccessorEstimateInput;
   /** 승계조합원 완공 APT × 부담부증여 × 환산(K-5)·기준시가 — §159 안분 취득가액·개산공제(`transfer-tax-redevelopment-steps.ts`). 없으면 실지(종전). */

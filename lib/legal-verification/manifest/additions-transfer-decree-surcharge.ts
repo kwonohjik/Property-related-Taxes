@@ -26,6 +26,39 @@ const SURCHARGE_SUSPENSION_KEYWORDS = [
 
 export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
   {
+    // SR1225-140 — 「토지만 양도」 주택에서 건물을 함께 양도하지 않은 부수토지(본문) · 수용 예외(후단). 엔진 `land-only-building-not-sold.ts` · `LAND_SPLIT_SALE_RULE`.
+    //   원문 소득세법 시행규칙(시행 2026.7.1.) §72② KoreanLaw MCP 실독 2026-12-26 — 후단 기한 「5년」(2013.2.23. 전 「3년」 · `data/land-split-sale-remnant-era.ts`).
+    id: "TRANSFER_RULE.LAND_SPLIT_SALE_72_2",
+    citation: "소득세법 시행규칙 §72",
+    keywords: [
+      "1세대1주택에 부수되는 토지로 보지 아니하며",
+      "그 양도일 또는 수용일부터 5년 이내에 양도하는 잔존토지 및 잔존주택",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // SR1225-01 — 장기일반 · 단기민간임대주택의 아파트 괄호(도시형 생활주택이 아닌 것). 엔진 `isApartmentRestrictedForArticle` ·
+    //   `RENTAL_2HO_C1.URBAN_APT_PAREN`. 원문 민간임대주택에 관한 특별법(시행 2026.1.2.) §2 KoreanLaw MCP 실독 2026-12-26.
+    id: "PRIVATE_RENTAL.URBAN_APT_PAREN_2_5_6_2",
+    citation: "민간임대주택에 관한 특별법 §2",
+    keywords: [
+      "아파트(「주택법」 제2조제20호의 도시형 생활주택이 아닌 것을 말한다)를 임대하는 민간매입임대주택은 제외한다",
+      "아파트(「주택법」 제2조제20호의 도시형 생활주택이 아닌 것을 말한다)는 제외한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // SR1225-100 — 양도 주택 자체의 배제 근거 §167의3①6호(국가유산주택)·8호(저당권 실행·채권변제 취득 3년). 엔진 `CULTURAL_HERITAGE_6HO`·`MORTGAGE_EXECUTION_8HO`.
+    //   원문 소득세법 시행령(시행 2026.12.3.) §167의3① 실독 2026-12-26.
+    id: "TRANSFER_DECREE.CULTURAL_HERITAGE_6HO_AND_MORTGAGE_8HO_167_3",
+    citation: "소득세법 시행령 §167의3",
+    keywords: [
+      "제155조제6항제1호에 해당하는 국가유산주택",
+      "저당권의 실행으로 인하여 취득하거나 채권변제를 대신하여 취득한 주택으로서 취득일부터 3년이 경과하지 아니한 주택",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // MHS2612-MS-23 — §167의3①4호 장기사원용주택(「제공하는」 현재시제 · 무상제공기간 10년 이상)과 ④ 의무무상기간 충족 전 의제.
     // 엔진 `dutyPeriodPendingReason`·`EMPLOYEE_HOUSING_4HO`. 원문 MST 292131(시행 2026.12.3.) 실독 2026-12-07.
     id: "TRANSFER_DECREE.EMPLOYEE_HOUSING_4HO_AND_DUTY_PENDING_167_3",
@@ -300,6 +333,8 @@ export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
       "해당 주택 취득일 현재 4억원(수도권 밖의 인구감소지역인 경우 9억원)을 초과하지 않을 것",
       "취득 당시 수도권 밖의 지역으로서 인구감소관심지역에 소재할 것",
       "동일한 시ㆍ군ㆍ구에 소재하는 주택이 아닐 것",
+      // SR1225-98·137·44 — 다목 2)·라목 2) 괄호(권리로 공급하는 주택 포함). 상수 `SECOND_HOME_PRIOR_HOLDING_BASIS`. 시행 2026.12.3. 본문 KoreanLaw MCP 실독 2026-12-26.
+      "해당 주택 취득 전에 보유한 주택(해당 주택 취득 전에 조합원 입주권 또는 분양권을 보유한 경우에는 해당 조합원 입주권 또는 분양권을 통해 공급하는 주택을 말한다)",
     ],
     keywordMode: "ALL",
   },

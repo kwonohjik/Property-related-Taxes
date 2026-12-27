@@ -274,11 +274,11 @@ test.describe("신탁수익권 §61 · 정기금받을권리 §62 평가", () =>
     await expectBlockedAtEstateStep(page, /2017\.3\.10\. 전이면 원본권·수익권을 계산할 수 없습니다/);
   });
 
-  test("PP-6 2010.6.30. 상속 유기 10년 — 이자율 6.5% → 86,265,959 · 고시 원문 미대조 안내(입력·결과)", async ({ page }) => {
+  test("PP-6 2016.1.20. 상속 유기 10년 — 이자율 6.5% → 86,265,959 · 고시 원문 미대조 안내(입력·결과)", async ({ page }) => {
     test.setTimeout(120_000);
 
     await page.goto("/calc/inheritance-tax");
-    await fillDateAndVerify(page, { year: "2010", month: "6", day: "30" });
+    await fillDateAndVerify(page, { year: "2016", month: "1", day: "20" });
     await addHeir(page, "heir", "child");
     await page.getByRole("button", { name: /^다음/ }).click();
 
@@ -290,7 +290,7 @@ test.describe("신탁수익권 §61 · 정기금받을권리 §62 평가", () =>
     await expect(dialog.getByTestId(/periodic-rate-unverified/)).toContainText("원문은 확인하지 못했습니다");
 
     await dialog.getByTestId(/periodic-annual/).first().fill("12000000");
-    await fillScopeDate(dialog.getByTestId(/periodic-maturity/), { year: "2020", month: "6", day: "30" });
+    await fillScopeDate(dialog.getByTestId(/periodic-maturity/), { year: "2026", month: "1", day: "20" });
 
     await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
     await expect(dialog).toBeHidden();

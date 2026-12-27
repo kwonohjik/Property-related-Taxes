@@ -55,7 +55,7 @@ describe("L-1 §27 세대생략 per-heir 할증 정수 정밀도", () => {
     return {
       decedentType: "resident",
       deathDate: "2024-01-01",
-      estateItems: [],
+      estateItems: [{ id: "e", category: "cash", name: "현금", marketValue: 1, heirAllocations: [{ heirId: "gk", amount: 1 }] }],
       funeralExpense: 0,
       funeralIncludesBongan: false,
       debts: 0,
@@ -81,11 +81,11 @@ describe("L-1 §27 세대생략 per-heir 할증 정수 정밀도", () => {
       birthDate: "1980-01-01",
       isGenerationSkipBeneficiary: true,
     };
-    // per-heir numerator는 사전증여(donee 집계)로 주입 — 단독 손자는 estate 배분 0.
+    // per-heir numerator는 유증 1원 + 사전증여(donee 집계)로 주입 — 상속받은 재산이 없으면 할증하지 않는다(재산세과-149).
     const gift: PriorGift = {
       giftDate: "2020-01-01",
       isHeir: false,
-      giftAmount: 9_190_521_402,
+      giftAmount: 9_190_521_401,
       giftTaxPaid: 0,
       doneeId: "gk",
       beneficiaryType: "legatee",
@@ -95,10 +95,15 @@ describe("L-1 §27 세대생략 per-heir 할증 정수 정밀도", () => {
       input: makeInput(gk, gift),
       computedTax: 44_014_405_491,
       taxBase: 80_000_000_000,
-      taxableEstateValue: 85_863_691_717, // = adjustedDenominator (영리법인 사전증여 0)
-      preGifts: [gift],
-      cutoffFilteredGifts: [gift],
-      valuatedAmountById: new Map(),
+      estate: {
+        taxableEstateValue: 85_863_691_717, // = adjustedDenominator (영리법인 사전증여 0)
+        cutoffFilteredGifts: [gift],
+        valuationResults: [{ estateItemId: "e", valuatedAmount: 1 }],
+        collateralDebts: [],
+        funeralDeduction: 0,
+        legacyAggregateDebts: 0,
+        legacyCulturalNonTaxable: { exemptionItems: [] },
+      } as unknown as Parameters<typeof computeGenerationSkipSurcharge>[0]["estate"],
     });
 
     const row = r.generationSkipDetail?.rows?.[0];

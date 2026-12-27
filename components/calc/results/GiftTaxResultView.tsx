@@ -135,6 +135,8 @@ interface Props {
   /** 분납 입력 (Step3, §70②) — 결정세액 미영향 투영 */
   splitPaymentEnabled?: boolean;
   splitPaymentAmount?: string;
+  /** 기한 후 신고일 — 기한 후 신고가 아니면 undefined. 분납기한 뒤면 분납 카드가 이유를 적는다 */
+  lateFilingDate?: string;
   /** 연부연납 입력 (Step3, §71·§72) — 결정세액 미영향 투영, 결과 화면 일정표만 */
   installment?: {
     enabled: boolean;
@@ -181,6 +183,7 @@ export function GiftTaxResultView({
   statutoryDeadline,
   splitPaymentEnabled = false,
   splitPaymentAmount = "",
+  lateFilingDate,
   installment,
   transferTaxResults = [],
   transferTaxError,
@@ -238,7 +241,9 @@ export function GiftTaxResultView({
   const nomineeShare = result.penaltyStreams?.find((x) => x.key === "nominee_trust");
   const penaltyTotal = (result.totalPayableWithPenalty ?? result.finalTax) - result.finalTax;
   // 이관 항목이 전부 증여의제이익(§55①2호)이고 사전증여가 없으면 별지 제10호 금액이 전부 0원 — 표 대신 안내(Q-1)
-  const ordinaryStreamEmpty = isOrdinaryGiftStreamEmpty(estateItems, priorGifts.length);
+  // 합산할 재산이 없어 엔진이 가산하지 않은 앞 증여는 신고서 표·부표1에 싣지 않는다
+  const aggregatedPriorGifts = result.priorGiftsNotAggregated ? [] : priorGifts;
+  const ordinaryStreamEmpty = isOrdinaryGiftStreamEmpty(estateItems, aggregatedPriorGifts.length);
   const hasFilingFormTable =
     result.filingFormRows && result.filingFormRows.length > 0 && !ordinaryStreamEmpty;
 
@@ -279,8 +284,8 @@ export function GiftTaxResultView({
 
   // 현재 결과뷰에 실제 렌더되는 leaf id (각 섹션 렌더 가드와 1:1 — 설계 §2.1)
   const availablePrintIds = useMemo(
-    () => buildGiftAvailablePrintIds({ result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults, filingDeadline: giftDueDates?.filing }),
-    [result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults, giftDueDates],
+    () => buildGiftAvailablePrintIds({ result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults, filingDeadline: giftDueDates?.filing, installmentEnabled: installment?.enabled }),
+    [result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults, giftDueDates, installment?.enabled],
   );
 
   return (
@@ -388,7 +393,7 @@ export function GiftTaxResultView({
       {/* 사전증여 합산 — 엔진 판정(합산·제외 사유) + 이력 출처 배지 (RO2612 view-gift-10) */}
       {priorGifts.length > 0 && (
         <PrintSection id="prior-gift" selectedIds={selectedPrintIds}>
-          <GiftPriorGiftAggregationCard priorGifts={priorGifts} giftDate={giftDate} mainDonor={mainDonor} />
+          <GiftPriorGiftAggregationCard priorGifts={priorGifts} giftDate={giftDate} mainDonor={mainDonor} notAggregated={result.priorGiftsNotAggregated} />
         </PrintSection>
       )}
 
@@ -491,7 +496,7 @@ export function GiftTaxResultView({
               publicInterestExclusion={result.publicInterestExclusion}
               publicTrustExclusion={result.publicTrustExclusion}
               disabledTrustExclusion={result.disabledTrustExclusion}
-              priorGifts={priorGifts.map((pg) => ({
+              priorGifts={aggregatedPriorGifts.map((pg) => ({
                 giftDate: pg.giftDate,
                 giftAmount: pg.giftAmount,
                 isHeir: false,
@@ -524,7 +529,7 @@ export function GiftTaxResultView({
               publicInterestExclusion={result.publicInterestExclusion}
               publicTrustExclusion={result.publicTrustExclusion}
               disabledTrustExclusion={result.disabledTrustExclusion}
-              priorGifts={priorGifts.map((pg) => ({
+              priorGifts={aggregatedPriorGifts.map((pg) => ({
                 giftDate: pg.giftDate,
                 giftAmount: pg.giftAmount,
                 isHeir: false,
@@ -604,6 +609,7 @@ export function GiftTaxResultView({
               splitPaymentAmount={
                 splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined
               }
+              lateFilingDate={lateFilingDate}
               heading="수증자 몫 (일반·합산배제·특례분 합계)"
               testIdSuffix="-donee"
             />
@@ -613,6 +619,11 @@ export function GiftTaxResultView({
               filingDeadline={giftDueDates?.filing}
               installmentDueDate={giftDueDates?.installment}
               splitPaymentEnabled={splitPaymentEnabled}
+              // 서식이 둘 이상이면 희망액은 빈칸 또는 0만 통과한다 — 엔진이 모든 몫에 같이 적용한다
+              splitPaymentAmount={
+                splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined
+              }
+              lateFilingDate={lateFilingDate}
               heading={
                 isNomineeTransitionDate(giftDate ?? result.appliedLawDate)
                   ? "명의신탁 의제분 (실제소유자) — 2018.12.31. 개정 부칙 §6 해당 시 종전 규정(확인 필요)"
@@ -631,6 +642,7 @@ export function GiftTaxResultView({
             splitPaymentAmount={
               splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined
             }
+            lateFilingDate={lateFilingDate}
           />
         )}
       </PrintSection>

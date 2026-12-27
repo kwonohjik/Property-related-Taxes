@@ -10,7 +10,9 @@ import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ReferenceSiteLinks, REFERENCE_SITES } from "@/components/calc/inputs/ReferenceSiteLink";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { SaleContractTransitionBlock } from "./SaleContractTransitionBlock";
+import { NonRealtyKindField } from "./NonRealtyKindField";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
+import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
 import {
   PROPERTY_TYPE_LABELS,
   INITIAL_FORM,
@@ -163,6 +165,7 @@ export function Step0({
             <option key={v} value={v}>{l}</option>
           ))}
         </select>
+        <NonRealtyKindField form={form} set={set} />
         {isDeemed && (
           <p className="text-xs text-muted-foreground">
             {form.acquisitionCause === "deemed_land_category" ? "지목변경 간주취득 — 토지로 자동 설정" : "간주취득 — 건물(법인자산)로 자동 설정"}
@@ -371,12 +374,14 @@ export function Step0({
 
       {!isDeemed && isBurdened && (
         <>
-          <CurrencyInput
-            label="취득가액 (시가)"
-            value={form.marketValue}
-            onChange={(v) => set("marketValue", v)}
-            placeholder="부담부증여 전체 시가"
-          />
+          {usesMarketValueInput(form) && (
+            <CurrencyInput
+              label="취득가액 (시가)"
+              value={form.marketValue}
+              onChange={(v) => set("marketValue", v)}
+              placeholder="부담부증여 전체 시가"
+            />
+          )}
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <label className={labelCls}>승계 채무액</label>
@@ -490,9 +495,9 @@ Step 3 「수증자 관점 — 증여자의 신분」에서 배우자·직계존
               사실상 사용 개시일 <span className="text-muted-foreground font-normal">(선택)</span>
             </label>
             <TaxHelp
-              title="사실상 사용 개시일 (지방세법 제20조)"
+              title="사실상 사용 개시일 (지방세법 시행령 제20조)"
               summary="사용승인일 이전에 실제로 사용을 개시한 경우, 그 날짜를 취득시기로 봅니다."
-              details={`## 사실상 사용 개시일 (지방세법 제20조)
+              details={`## 사실상 사용 개시일 (지방세법 시행령 제20조)
 사용승인서 발급일 이전에 건물을 실제로 사용·수익하기 시작한 경우,
 그 사실상 사용 개시일을 취득시기로 봅니다.
 
@@ -503,7 +508,7 @@ Step 3 「수증자 관점 — 증여자의 신분」에서 배우자·직계존
 
 ## 신고기한에 미치는 영향
 취득시기가 앞당겨지면 60일 신고기한의 기산일도 함께 앞당겨집니다.`}
-              legalBasis="지방세법 제20조"
+              legalBasis={["지방세법 시행령 §20⑥", "지방세법 §20①"]}
             />
           </div>
           <DateInput

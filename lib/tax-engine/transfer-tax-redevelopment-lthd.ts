@@ -361,10 +361,10 @@ export function applyHighValueAllocation(
   const priorInput = landNewBuild ? undefined : redevInfo.priorHouseResidenceMonths;
   const prior = priorInput ?? 0;
   const newMonths = redevInfo.newHouseResidenceMonths ?? 0;
-  const existingResidenceMonths =
-    priorInput !== undefined || redevInfo.newHouseResidenceMonths !== undefined
+  const existingResidenceMonths = redevRaw.carriedResidence?.existingMonths ??
+    (priorInput !== undefined || redevInfo.newHouseResidenceMonths !== undefined
       ? prior + newMonths
-      : 0;
+      : 0);
   const payResidenceMonths =
     priorInput !== undefined || redevInfo.newHouseResidenceMonths !== undefined
       ? newMonths

@@ -234,7 +234,7 @@ baseline = calcGiftTax(input, options).finalTax   // _donorPaidTaxAddition=0
 ```
 수렴 근거:
   유효 한계세율 = 한계세율(≤0.5) × (1+할증율,≤1.4) × (1-0.03) ≤ 0.5×1.4×0.97 = 0.679 < 1
-  → 축약사상(contraction mapping) → 반드시 수렴
+  → 축약사상(contraction mapping) → 반드시 수렴 (2026-12-25 정정: 원 미만 절사 때문에 두 금액을 1원 차이로 오가며 모이지 않는 입력이 있다 — 처리 규칙은 `lib/tax-engine/gift-tax-grossup.ts` 머리말)
 
 반복식:
   addition_0 = 0

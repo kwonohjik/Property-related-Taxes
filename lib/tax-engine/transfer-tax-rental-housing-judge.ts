@@ -5,6 +5,7 @@
  * 옮긴 것은 위치뿐이다 — step 파일이 같은 이름으로 재export한다(기존 import 경로 무변경).
  */
 
+import { houseJudgmentView } from "./house-judgment-view";
 import { rosterRentalRows } from "./one-house/roster-rental-rows";
 import {
   phrp154_10ProvisoWaiver,
@@ -33,6 +34,7 @@ import type { ParsedRates } from "./transfer-tax-helpers";
 import { isSurchargeSuspended } from "./tax-utils";
 import type { OneHouseJudgment } from "./one-house/types";
 import { revokeOneHouseExemption } from "./one-house/revoke-exemption";
+import { SPOUSE_CARRYOVER_RESIDENCE_RULING } from "./one-house/spouse-carryover-residence";
 import { resolveRentalResidenceComposition, type RentalResidenceComposition } from "./transfer-tax-rental-residence-composition";
 import { isAddendumTransitionEffective } from "./data/rental-155-20-era";
 import { withoutInventoryHouseFlags } from "./transfer-inventory-house-exclusion";
@@ -53,7 +55,8 @@ export function isPrhpScenarioB(effectiveInput: TransferTaxInput): boolean {
  * `checkEligibility`에 넘길 거주주택·양도 시점 사실 — 판정(`judgeRentalHousingEligibility`)과
  * 세액(`runRentalHousingExceptionStep`) 두 경로가 **같은 함수로** 조립한다(D-1 「엔진은 하나」).
  */
-export function buildEligibilityContext(effectiveInput: TransferTaxInput): EligibilityContext {
+export function buildEligibilityContext(input: TransferTaxInput): EligibilityContext {
+  const effectiveInput = houseJudgmentView(input);
   const rhe = effectiveInput.rentalHousingException!;
   return {
     scenario: rhe.scenario,
@@ -91,8 +94,10 @@ export function buildEligibilityContext(effectiveInput: TransferTaxInput): Eligi
  * @returns 특례를 선언하지 않았으면 `null`(「판정할 것이 없다」 — 미충족과 구별된다).
  */
 export function judgeRentalHousingEligibility(
-  effectiveInput: TransferTaxInput,
+  input: TransferTaxInput,
 ): EligibilityResult | null {
+  // 요건 판정은 주택의 취득일로 본다(겸용 토지 파트 카드 · `house-judgment-view.ts`).
+  const effectiveInput = houseJudgmentView(input);
   const rhe = effectiveInput.rentalHousingException;
   if (rhe?.applyException !== true) return null;
   // 보유 2년(§154① 본문)은 단서 1호·2호가목·3호가 풀 수 있다 — 세액 경로와 같은 leaf(계획서 rental-residence-holding-proviso D-2).
@@ -179,7 +184,8 @@ export function rentalNoticesForEarlyReturn(effectiveInput: TransferTaxInput, un
  * (B의 거주요건은 등록 이후 거주기간이라 이 통산을 쓰지 않는다). 정면 회신이 있어 확인 필요 고지가 아니다(사용자 결정 2026-10-19 Q-1).
  * 세액 경로(STEP 2.5 계산 단계)와 전액 비과세 조기반환(안내)이 같은 문장을 쓴다.
  */
-export function rentalResidenceConsolidationText(effectiveInput: TransferTaxInput): string | undefined {
+export function rentalResidenceConsolidationText(input: TransferTaxInput): string | undefined {
+  const effectiveInput = houseJudgmentView(input);
   if (effectiveInput.rentalHousingException?.scenario !== "A") return undefined;
   const own = effectiveInput.residencePeriodMonths;
   const total = resolveExemptionRequirementResidenceMonths(effectiveInput);
@@ -187,7 +193,10 @@ export function rentalResidenceConsolidationText(effectiveInput: TransferTaxInpu
   const before = effectiveInput.acquisitionCause === "inheritance" ? "상속개시" : "증여";
   return (
     `장기임대주택 보유자 거주주택 특례의 거주기간 — 본인 거주 ${own}개월 + ${before} 전 같은 세대 거주 ${total - own}개월 = ${total}개월을 ` +
-    "「거주기간 2년」 요건 판정에 통산했습니다(장기보유특별공제 거주기간 공제율에는 넣지 않습니다 · 서면-2022-부동산-2643 · 서면-2016-부동산-3992)."
+    "「거주기간 2년」 요건 판정에 통산했습니다" +
+    ((effectiveInput.carryoverRateResidence?.building ?? 0) > 0
+      ? `(서면-2022-부동산-2643 · 서면-2016-부동산-3992). 배우자에게 증여받아 이월과세가 적용되므로 장기보유특별공제 표2 거주기간별 공제율에도 더했습니다(${SPOUSE_CARRYOVER_RESIDENCE_RULING}).`
+      : "(장기보유특별공제 거주기간 공제율에는 넣지 않습니다 · 서면-2022-부동산-2643 · 서면-2016-부동산-3992).")
   );
 }
 
@@ -398,10 +407,12 @@ export function surchargeDeemingHouseCount(
   parsedRates: ParsedRates,
   generalHouseAcquisitionDate: Date | undefined,
   count: number,
+  /** SR1225-45 — 재고주택을 뺀 의제 재판정. ⑳ 구성도 비과세와 같은 판정(재고 제외)으로 본다 */
+  inventoryExcluded = false,
 ): number {
   const restore = rentalUnitsToRestore({
-    // 중과 쪽 ⑳ 구성 판정은 재고주택을 일반 행으로 본다(R1 — 중과 주택 수 불변)
-    effectiveInput: withoutInventoryHouseFlags(workingInput),
+    // 중과 쪽 ⑳ 구성 판정은 재고주택을 일반 행으로 본다(R1 — 중과 주택 수 불변). SR1225-45 재판정만 표지를 살린다
+    effectiveInput: inventoryExcluded ? workingInput : withoutInventoryHouseFlags(workingInput),
     parsedRates,
     generalHouseAcquisitionDate,
     judgeHouseCount: count,

@@ -3,6 +3,7 @@
  * AppraisalFeeSection(client) 과 InheritanceTaxForm·gift-api(빌더)가 공유.
  */
 import { parseAmount } from "@/lib/calc/number-parse";
+import { giftAppraisalFeeDateNeeds } from "@/lib/calc/gift-required-inputs";
 import type { AppraisalFeeInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export interface AppraisalFeeFormFields {
@@ -11,6 +12,10 @@ export interface AppraisalFeeFormFields {
   appraisalUnlistedTargetCount: string;
   appraisalUnlistedAgencyCount: string;
   appraisalTangibleFee: string;
+  /** 2호 평가심의위원회 평가 신청일 — 증여세의 옛 한도 구간에서만 화면에 보인다 */
+  appraisalUnlistedApplyDate: string;
+  /** 3호 감정평가를 한 날 — 위와 같다 */
+  appraisalTangibleDate: string;
 }
 
 export const INITIAL_APPRAISAL_FEE_FIELDS: AppraisalFeeFormFields = {
@@ -19,6 +24,8 @@ export const INITIAL_APPRAISAL_FEE_FIELDS: AppraisalFeeFormFields = {
   appraisalUnlistedTargetCount: "",
   appraisalUnlistedAgencyCount: "",
   appraisalTangibleFee: "",
+  appraisalUnlistedApplyDate: "",
+  appraisalTangibleDate: "",
 };
 
 /** flat 폼 → AppraisalFeeInput. 3종 금액 모두 빈값이면 undefined (회귀 0). */
@@ -35,5 +42,25 @@ export function buildAppraisalFee(
     unlistedTargetCount: parseAmount(form.appraisalUnlistedTargetCount) || undefined,
     unlistedAgencyCount: parseAmount(form.appraisalUnlistedAgencyCount) || undefined,
     tangibleAppraisalFee: tg,
+  };
+}
+
+/** 증여 ④ — 위 입력에, 옛 한도 구간의 날짜만 싣는다(증여일을 바꾼 뒤 남은 값은 보내지 않는다). 상속은 `buildAppraisalFee`. */
+export function buildGiftAppraisalFee(
+  form: AppraisalFeeFormFields & { giftDate: string },
+): AppraisalFeeInput | undefined {
+  const fee = buildAppraisalFee(form);
+  if (!fee) return undefined;
+  const needs = giftAppraisalFeeDateNeeds(form.giftDate, {
+    unlisted: fee.unlistedStockAppraisalFee ?? 0,
+    tangible: fee.tangibleAppraisalFee ?? 0,
+  });
+  return {
+    ...fee,
+    // 옛 저장분에는 두 칸이 없다 — 빈 값과 같이 본다
+    ...(needs.applicationDate && form.appraisalUnlistedApplyDate
+      ? { unlistedStockAppraisalApplicationDate: form.appraisalUnlistedApplyDate }
+      : {}),
+    ...(needs.appraisalDate && form.appraisalTangibleDate ? { tangibleAppraisalDate: form.appraisalTangibleDate } : {}),
   };
 }

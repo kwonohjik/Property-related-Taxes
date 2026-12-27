@@ -42,6 +42,11 @@ export function buyerPaidTaxNotices(e: BuyerPaidTaxAddition): string[] {
     out.push(
       `매수자 부담세액에 농어촌특별세 ${won(e.ruralSurtaxIncluded!)}원을 넣었습니다. 농어촌특별세를 양도가액에 더하는지 직접 다룬 해석은 찾지 못했으니 확인이 필요합니다.`,
     );
+  if (e.longResidencePriceExceeded)
+    out.push(
+      "매매대금은 30억원 이하지만 매수자 부담세액을 더한 양도가액이 30억원을 넘어 장기거주 1세대1주택 기본공제 2,500만원의 대상이 아닙니다(소득세법 §103① 단서). " +
+        "기본공제는 연 250만원으로 계산했습니다.",
+    );
   return out;
 }
 
@@ -49,7 +54,7 @@ export function buyerPaidTaxNotices(e: BuyerPaidTaxAddition): string[] {
 export const BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE =
   "완화 대상으로 계산한 세액은 그 경우의 매수자 부담세액을 다시 구해 더한 금액입니다. 그래서 양도가액이 이 결과와 다릅니다.";
 
-/** PDF 「계산 상세 주석」 — PDF는 `warnings`를 싣지 않아 확인 필요 고지를 여기서 밝힌다. 산식은 신고서 칸 주석에 이미 있으면 생략한다. */
+/** PDF 「계산 상세 주석」 — 확인 필요 고지는 문서의 「확인이 필요한 사항」에도 있으면 주석에서 빠진다(`PdfNoteSection`). 산식은 신고서 칸 주석에 이미 있으면 생략한다. */
 export function buyerPaidTaxPdfLines(e: BuyerPaidTaxAddition | undefined, filingNotes: readonly string[]): string[] {
   if (!e) return [];
   const formula = buyerPaidTaxFormula(e);

@@ -1,7 +1,7 @@
 /**
  * InheritanceSelectedBesshiPages — 통합 결과 PDF(ResultPdfDocument)의 상속세 별지 선택 출력.
  *
- * selectedSectionIds(POST 선택 출력)에 따라 별지 6종 Page를 조건부 렌더.
+ * selectedSectionIds(POST 선택 출력)에 따라 별지 Page를 조건부 렌더.
  * 데이터는 모두 화면 결과뷰와 동일 어댑터를 재사용 → dual-truth 0.
  * 저장 input_data(=raw form)에서 화면과 동일 가공(estateItems 합성·familyBusiness 매핑) 재현.
  *
@@ -9,10 +9,14 @@
  */
 import { FilingForm9PdfPage } from "./InheritanceFilingForm9PdfDocument";
 import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { Buppyo1Pages } from "./InheritanceBuppyo1PdfDocument";
+import { buildBuppyo1Data } from "@/lib/calc/besshi-buppyo-1-data";
 import { Buppyo2Pages } from "./InheritanceBuppyo2PdfDocument";
 import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
 import { Buppyo4Pages } from "./InheritanceBuppyo4PdfDocument";
 import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
+import { Buppyo5Pages } from "./InheritanceBuppyo5PdfDocument";
+import { buildBuppyo5Data } from "@/lib/calc/besshi-buppyo-5-data";
 import { DeductionBesshiPages } from "./InheritanceDeductionBesshiPdf";
 import {
   buildBuppyo3Data,
@@ -72,12 +76,13 @@ export function InheritanceSelectedBesshiPages({
     (inputData?.exemptions as unknown as ExemptionCheckedItem[]) ?? [];
   const debtItemsArr = (inputData?.debtItems as unknown as DebtItem[]) ?? [];
   const deathDateStr = str(inputData?.deathDate);
-  // 피상속인 인적사항·㊸㊹ — 화면 서식(FilingForm9CoverSection·DeductionBesshiFormsSection)과 같은 인자
+  // 피상속인 인적사항·㊷㊸㊹ — 화면 서식(FilingForm9CoverSection·DeductionBesshiFormsSection)과 같은 인자
   const decedentName = str(inputData?.decedentName);
   const decedentResidentNumber = str(inputData?.decedentResidentNumber);
   const decedentAddress = inputData?.decedentAddress as AddressValue | undefined;
   const splitPaymentAmount = num(inputData?.splitPaymentFilingAmount);
   const paymentInKindAmount = num(inputData?.paymentInKindFilingAmount);
+  const installmentFilingAmount = num(inputData?.installmentFilingAmount);
   // 부표3 기본 입력 모드(협의분할 OFF) 장례비·「공과금+채무」 — 화면(DeductionBesshiFormsSection)과 같은 인자
   const legacyFuneralDebt =
     inputData?.legacyFuneralDebt && typeof inputData.legacyFuneralDebt === "object"
@@ -85,9 +90,22 @@ export function InheritanceSelectedBesshiPages({
       : undefined;
   const hasAlloc = !!inhResult.heirAllocationResult && heirsArr.length > 0;
 
-  // 별지 제9호 (PR-3a)
-  const ff9 = want("filing-form-9") && hasAlloc
-    ? buildFilingForm9Data(inhResult, heirsArr, deathDateStr, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress)
+  // 별지 제9호 (PR-3a) — 상속인별 배부표가 없는 구성도 낸다
+  const ff9 = want("filing-form-9") && heirsArr.length > 0
+    ? buildFilingForm9Data(inhResult, heirsArr, deathDateStr, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress, str(inputData?.paymentInKindNote) || undefined, installmentFilingAmount, str(inputData?.splitPaymentNote))
+    : null;
+
+  // 부표1 — 과세가액 계산명세(화면 BesshiBuppyo1Section과 같은 인자)
+  const bp1 = want("besshi-buppyo-1") && hasAlloc
+    ? buildBuppyo1Data({
+        result: inhResult,
+        heirs: heirsArr,
+        estateItems: estateItemsArr,
+        priorGifts: priorGiftsArr,
+        debtItems: debtItemsArr,
+        legacyFuneralDebt,
+        deathDate: deathDateStr,
+      })
     : null;
 
   // 부표2 — 상속인별 N장
@@ -107,12 +125,16 @@ export function InheritanceSelectedBesshiPages({
           heirsArr,
           decedentName,
           decedentResidentNumber,
+          deathDateStr,
         ),
       }
     : null;
 
   // 부표4(갑·을) — 추정상속재산이 있을 때
   const bp4 = want("besshi-buppyo-4") ? buildBuppyo4Data(inhResult) : null;
+
+  // 부표5 — 유증받은 영리법인마다 1장
+  const bp5 = want("besshi-buppyo-5") ? buildBuppyo5Data(inhResult, heirsArr) : null;
 
   // 상장주식 평가조서(갑·을) — 종목 N (화면 ListedStockBesshiResultSection 로직 재현)
   const listed = want("listed-stock-besshi")
@@ -144,9 +166,11 @@ export function InheritanceSelectedBesshiPages({
   return (
     <>
       {ff9 && <FilingForm9PdfPage data={ff9} />}
+      {bp1 && <Buppyo1Pages data={bp1} />}
       {bp2 && <Buppyo2Pages data={bp2} />}
       {dedu && <DeductionBesshiPages bp3={dedu.bp3} b5={dedu.b5} b1={dedu.b1} />}
       {bp4 && <Buppyo4Pages data={bp4} />}
+      {bp5 && <Buppyo5Pages data={bp5} />}
       {listed.map((besshi, i) => (
         <ListedStockBesshiPages key={`ls-${i}`} besshi={besshi} />
       ))}

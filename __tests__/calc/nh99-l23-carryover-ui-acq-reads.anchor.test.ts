@@ -145,18 +145,17 @@ describe("감면 — 시한 ctx · §127⑦ 트랙 교차 · 5년 경과 기준�
     expect(conflict(purchaseAsset("2023-01-01", { reductions: [r993, r983] }))).toBe(true);
   });
 
-  // §99의2는 취득원인 게이트가 없다(§98의3은 증여 취득을 거절해 이 셀에 못 닿는다)
+  // §99의2도 증여 취득을 거절한다(2026-12-26) — 기준시가를 요구하지 않고 감면 해제를 안내한다.
   const r992std = (std: boolean) =>
     ({
       type: "unsold_99_2", houseType992: "existing_one_house", contractDate992: "2013-06-01", usageApprovalDate992: "", acquisitionPrice992: "550,000,000", exclusiveAreaSqm992: "84",
       standardPriceAtAcquisition992: std ? "200,000,000" : "", standardPriceAt5Years992: std ? "300,000,000" : "", standardPriceAtTransfer992: std ? "400,000,000" : "",
     }) as unknown as AssetReductionForm;
   const needsStd = (asset: AssetForm) => /5년 경과 양도는 취득시 기준시가/.test(String(validateStep(2, formOf(asset)) ?? ""));
-  it("🔑 5년 경과 기준시가 요구: 등기접수일 2010(경과)·잔재 2023 → 요구 (수정 전: 요구 안 함)", () => {
-    expect(needsStd(carryoverAsset("2023-01-01", "2010-01-01", { reductions: [r992std(false)] }))).toBe(true);
-  });
-  it("🔑 5년 경과 기준시가 요구: 등기접수일 2023(5년 이내)·잔재 2010 → 요구 안 함 (수정 전: 요구)", () => {
-    expect(needsStd(carryoverAsset("2010-01-01", "2023-01-01", { reductions: [r992std(false)] }))).toBe(false);
+  it("이월과세 취득은 기준시가를 묻지 않고 §99의2 해제를 안내한다", () => {
+    const asset = carryoverAsset("2023-01-01", "2010-01-01", { reductions: [r992std(false)] });
+    expect(needsStd(asset)).toBe(false);
+    expect(String(validateStep(2, formOf(asset)) ?? "")).toContain("감면 선택을 해제하세요");
   });
   it("대조(불변) — 매매 2010(경과)·미입력 → 요구, 입력 → 통과", () => {
     expect(needsStd(purchaseAsset("2010-01-01", { reductions: [r992std(false)] }))).toBe(true);

@@ -21,7 +21,6 @@ import { INH } from "./legal-codes";
 import { TAX_CREDIT } from "./legal-codes";
 import { PENALTY } from "./legal-codes";
 import { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
-import { allocationDebtItems } from "./inheritance-tax-estate-steps";
 import { runInheritanceDeductionStep } from "./inheritance-tax-deduction-step";
 import type {
   InheritanceTaxInput,
@@ -31,12 +30,10 @@ import type {
 import type {
 } from "./types/inheritance-deduction-detail.types";
 
-import { resolveValuationMethod } from "./property-valuation";
 import {
 } from "./exemption-evaluator";
 import {
 } from "./deductions/inheritance-deductions";
-import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction";
 import {
   calcInheritanceGiftFilingPenalty,
   calcInheritanceGiftLatePayment,
@@ -50,24 +47,33 @@ import {
   findApplicableBracket,
 } from "./inheritance-gift-common";
 import { calcInheritanceTaxCredits } from "./inheritance-gift-tax-credit";
+import { isNonResidentExcludedDebt } from "./inheritance-tax-estate-steps";
+import { sumFinancialInstitutionDebtRows } from "./inheritance-tax-financial-rows";
+import { derivePaymentInKindGifts } from "./credits/payment-in-kind";
 import { buildFamilyBusinessPostMgmtMeta } from "./credits/family-business-postmgmt-orchestrator";
 import { computeCorporateExemptionStep } from "./inheritance-corporate-exemption-step";
 import { corporateExemptionArticleLabel } from "./inheritance-corporate-shareholder-era";
 import { corporateExemptionLawRef } from "./inheritance-corporate-shareholder-era";
-import { isGiftCreditExcludedByEstateThreshold } from "./inheritance-gift-credit-proviso";
 import { bequestExemptedPayableTotal } from "./inheritance-corporate-exemption";
 import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemption-step";
+import { allocationSourceParams } from "./inheritance-allocation-source";
+import { computeInheritanceTaxBase } from "./inheritance-tax-base-step";
 import { calcHeirAllocation } from "./inheritance-allocation";
+import { keepLiteralWhenTaxIncreases } from "./inheritance-allocation-net-share";
+import { inheritanceFilingForm9Echo } from "./inheritance-filing-form9-echo";
 import { reconcileSummaryWithAllocation } from "./inheritance-summary-reconcile";
+import { allocateFilingCreditByLargestRemainder } from "./inheritance-allocation-filing-credit";
+import { assertReportedFiling } from "./credits/inheritance-filing-credit";
+import { filedPortionOfGifts } from "./credits/inheritance-filing-credit";
+import { reportedFilingWarnings } from "./credits/inheritance-filing-credit";
 import { heirGiftCreditBasisFrom } from "./inheritance-gift-credit-heir-limit";
-import { isGiftCreditValueRatioEra } from "./inheritance-gift-credit-value-ratio";
 import { computeGenerationSkipSurcharge } from "./inheritance-generation-skip";
 import { derivePriorGiftTaxBase } from "./inheritance-prior-gift-taxbase";
 import { buildSummaryCategory } from "./inheritance-asset-category";
 import { computeLegalShares } from "./inheritance-legal-share";
 import { isForProfitCorporate } from "./inheritance-gift-common";
+import { ratePercent } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
-import { taxBaseMinimumAt } from "./tax-base-minimum";
 import { belowTaxBaseMinimumNote } from "./tax-base-minimum";
 import type { TaxBracket } from "./types";
 
@@ -110,6 +116,14 @@ export function calcInheritanceTax(
   input: InheritanceTaxInput,
   options: InheritanceTaxEngineOptions = {},
 ): InheritanceTaxResult {
+  return keepLiteralWhenTaxIncreases((keepNegativeShares) => computeInheritanceTax(input, options, keepNegativeShares));
+}
+
+function computeInheritanceTax(
+  input: InheritanceTaxInput,
+  options: InheritanceTaxEngineOptions,
+  keepNegativeShares: boolean,
+): InheritanceTaxResult {
   const brackets = resolveInheritanceBrackets(input.deathDate, options.brackets ?? DEFAULT_INHERITANCE_GIFT_BRACKETS);
   const appliedLawDate = input.deathDate;
   const allBreakdown: CalculationStep[] = [];
@@ -143,7 +157,6 @@ export function calcInheritanceTax(
     deductedBeforeAggregation,
     exemptAmount,
     exemptionDetail,
-    funeralDeduction,
     grossEstateValue,
     nonFuneralDebts,
     presumedDetail,
@@ -165,23 +178,11 @@ export function calcInheritanceTax(
   // STEP 7: 과세표준 (상증법 §25 — 절사 규정 없음, 원 단위)
   //   §25①2호 감정평가수수료 공제 차감 (시행령 §20의3)
   // ─────────────────────────────────────────────
-  const hasAppraisalValuation = input.estateItems.some(
-    (i) => (i.valuationMethod ?? resolveValuationMethod(i)) === "appraisal",
+  const { appraisalFee, rawTaxBase, taxBaseMinimum, taxBase } = computeInheritanceTaxBase(
+    input, taxableEstateValue, totalDeduction,
   );
-  const appraisalFee = calcAppraisalFeeDeduction(input.appraisalFee, {
-    hasAppraisalValuation,
-    taxType: "inheritance",
-    baseDate: input.deathDate,
-  });
   // §20의3②·④ 안내 — 결과 「주의 사항」(화면·PDF)에 싣는다. 2026-12-18 전에는 appraisalFeeDetail에만 있어 어디에도 안 보였다.
   allWarnings.push(...appraisalFee.warnings);
-  const rawTaxBase = Math.max(
-    0,
-    taxableEstateValue - totalDeduction - appraisalFee.total,
-  );
-  // §25② 과세최저한 — 상속개시일 2004.1.1.부터 50만원·그 전 20만원(법률 제7010호 부칙 §2). 증여 §55②와 같은 헬퍼.
-  const taxBaseMinimum = taxBaseMinimumAt(input.deathDate);
-  const taxBase = rawTaxBase < taxBaseMinimum ? 0 : rawTaxBase;
   const belowTaxBaseMinimum =
     taxBase === 0 && rawTaxBase > 0 ? { rawTaxBase, minimum: taxBaseMinimum } : undefined;
 
@@ -229,10 +230,7 @@ export function calcInheritanceTax(
     input,
     computedTax,
     taxBase,
-    taxableEstateValue,
-    preGifts: preGifts ?? [],
-    cutoffFilteredGifts,
-    valuatedAmountById,
+    estate,
   });
   const {
     generationSkipSurcharge,
@@ -242,6 +240,7 @@ export function calcInheritanceTax(
   } = genSkip;
   allBreakdown.push(...genSkip.breakdown);
   if (genSkip.lawApplied) allLaws.add(INH.GENERATION_SKIP);
+  allWarnings.push(...genSkip.notices);
 
   // ─────────────────────────────────────────────
   // STEP 10: 영리법인 사전증여 §28 증여세액공제 — inheritance-corporate-exemption-step.ts 분리
@@ -258,6 +257,20 @@ export function calcInheritanceTax(
   allBreakdown.push(...corpStep.breakdown);
   for (const law of corpStep.appliedLaws) allLaws.add(law);
 
+  // 과소신고 — §69는 신고기한 내 신고한 과세표준분에만 (상증령 §65의2, credits/inheritance-filing-credit.ts). 영리법인 사전증여
+  //   공제(§28) 중 신고 때 빠뜨린 증여의 몫은 신고분 기준에서 빼지 않는다.
+  const reportedTaxBase =
+    input.filingPenalty?.filingStatus === "on_time" && input.filingPenalty.isUnderReported === true
+      ? input.creditInput.reportedTaxBase
+      : undefined;
+  if (reportedTaxBase !== undefined) assertReportedFiling(reportedTaxBase, taxBase, input.deathDate, preGifts);
+  const corporateCreditNotFiled =
+    reportedTaxBase === undefined
+      ? 0
+      : (corpStep.corporateExemption?.amount ?? 0) -
+        (computeCorporateExemptionStep(filedPortionOfGifts(preGifts), input.deathDate, computedTax, taxBase, taxableEstateValue)
+          .corporateExemption?.amount ?? 0);
+
   // STEP 10.5: §74 지정문화유산 등 징수유예 (상증령 §76① 비례 방식) — §69①1호 신고세액공제 기준에서 빼야 하므로
   //   세액공제 전에 계산한다. 결정세액(finalTax)에서는 빼지 않는다(별지9호 ㉗ 표시 + ㊲에서만 차감).
   //   분모 = 상속세 과세가액(서일46014-10683) · 세대생략 할증 중 문화유산 몫 포함(서면4팀-1746) — STEP 8.5 genSkip 이후.
@@ -271,6 +284,10 @@ export function calcInheritanceTax(
     deathDate: input.deathDate,
     heirs: input.heirs,
     generationSkipDetail,
+    exemptionItems: input.exemptions,
+    exemptionResults: exemptionDetail?.itemResults,
+    presumedItems: input.presumedItems,
+    presumedAddedById: new Map((presumedDetail?.items ?? []).map((r) => [r.id, r.addedAmount])),
   });
 
   // ─────────────────────────────────────────────
@@ -297,10 +314,15 @@ export function calcInheritanceTax(
       deathDate: input.deathDate,
       // §69①2호 — 영리법인 면제(§3의2②)를 신고세액공제 기준에서 차감 (Path B fallback)
       corporateExemptionAmount,
+      // §30③ 「제28조에 따라 공제되는 증여세액」 — 영리법인 사전증여분도 §28 공제다(STEP 13.2 합산 뒤에도 사전증여분만)
+      corporatePriorGiftCredit: corporateExemption?.priorGiftCreditAmount ?? 0,
       // §69①1호 — §74 징수유예액도 신고세액공제 기준에서 차감 (STEP 13.1·13.2 재계산도 같은 클로저)
       culturalHeritageDeferredTax: culturalHeritageDeferral.deferredTax,
       heirGiftCreditBasis,
       decedentType: input.decedentType, // §29 거주자 요건
+      ...(reportedTaxBase !== undefined
+        ? { reportedFiling: { taxBase: reportedTaxBase, corporateExemptionAmount: corporateExemptionAmount - corporateCreditNotFiled } }
+        : {}),
     });
   let creditResult = runCredits(corporateExemption?.amount ?? 0);
 
@@ -352,65 +374,29 @@ export function calcInheritanceTax(
       );
     }
   } else if (hasHeirAllocations) {
-    // 추정상속재산 id→addedAmount Map 작성
-    const presumedAddedById = new Map<string, number>();
-    if (presumedDetail) {
-      for (const ir of presumedDetail.items) {
-        presumedAddedById.set(ir.id, ir.addedAmount);
-      }
-    }
-
-    // 2-C 수정: calcHeirAllocation에 cutoff-필터된 증여만 전달 (§13 도과분 제외).
-    //   cutoffFilteredGifts는 STEP 4.5에서 이미 계산 (단일 진실).
     const runAllocation = () => calcHeirAllocation({
-      heirs: input.heirs,
-      estateItems: input.estateItems,
-      presumedItems: input.presumedItems ?? [],
-      // 담보채무 §14 자동공제분을 협의분할 채무에 합산 (heirAllocations 비율 환산 완료)
-      // 비거주자: §14②로 빼지 않는 무담보 일반채무는 배부에서도 제외 — STEP 3 과세가액 차감과 같은 기준
-      //   (Σ perHeir.debtShare == deductedBeforeAggregation). RO2612 view-inheritance-03.
-      debtItems: allocationDebtItems(input, collateralDebts),
-      // 공과금·채무 합산 입력(debtItems 없음·거주자) — 협의분할하지 않은 채무 항목처럼 법정상속분(민법 §1009)으로 배분.
-      //   대법원 97다8809 판결요지 [1]: 「금전채무와 같이 급부의 내용이 가분인 채무가 공동상속된 경우, 이는 상속 개시와
-      //   동시에 당연히 법정상속분에 따라 공동상속인에게 분할되어 귀속되는 것이므로, 상속재산 분할의 대상이 될 여지가 없다.」
-      //   섞인 공과금(국세)은 국세기본법 §24③·시행령 §11④ 비율과 다를 수 있다 — 배부표 고지(확인 필요).
-      //   종전엔 넘기지 않아 Σ상속인별 ④ = ④ + 합산 채무 → 간접배부 초과분을 영리법인 유증 몫·최다 상속인이 떠안음(RO2612 확인 필요 1).
-      aggregateDebt: estate.legacyAggregateDebts,
-      // H-34/M-8: 장례비 인별 안분 단일진실 — 엔진 총액(§9② floor·한도·비거주자 반영) 주입
-      funeralDeduction,
-      priorGifts: cutoffFilteredGifts,
-      presumedAddedById,
-      valuatedAmountById,
+      ...allocationSourceParams(input, estate),
       taxBase,
       computedTax,
       generationSkipSurcharge,
       perHeirSurcharge,
       corporateExemption: corporateExemption?.amount ?? 0,
       corporateGiftTaxBase,
-      grossEstateWithGifts: taxableEstateValue,
+      keepNegativeShares,
       isFiledOnTime: input.creditInput.isFiledOnTime,
       filingCreditRate: creditResult.filingCreditRate!, // §69 연도율 — 요약 단일진실(항상 설정·3% 고정 회귀 방지)
       // §29·§30 실제 공제액(한도·§30③ 클램프 후) — 납세의무자 ⑬에서 납부비율로 안분 (영리법인 면제 재계산과 무관한 값)
       foreignTaxCredit: creditResult.foreignTaxCredit,
-      shortTermReinheritCredit: creditResult.shortTermReinheritCredit,
+      shortTermReinheritCredit: creditResult.shortTermReinheritAllocationCredit ?? creditResult.shortTermReinheritCredit,
       // 조특법 특례 증여세 중 요약 경로가 공제하지 않은 금액 — 배부표 비환급 고지의 상한(영리법인 몫 부족분과 구별)
       specialTreatmentNonRefundable: creditResult.specialTreatmentNonRefundable ?? 0,
-      // 작업4: 비과세 협의분할 — 인정 비과세액(itemResults[].exemptAmount)을 ruleId 키로 주입
-      // 구 §12 2호 비과세 문화재(2022.12.31. 이전 개시분)도 같은 비과세 차감 경로로 상속인별에서 뺀다
-      exemptionItems: [...(input.exemptions ?? []), ...estate.legacyCulturalNonTaxable.exemptionItems],
-      recognizedExemptByRuleId: new Map(
-        (exemptionDetail?.itemResults ?? []).map((r) => [r.ruleId, r.exemptAmount]),
-      ),
       // §69①1호 — 징수유예 상속인별 몫(⑭ 기준 차감)
       culturalDeferral: {
         deferredTax: culturalHeritageDeferral.deferredTax,
         itemIds: (culturalHeritageDeferral.detail?.items ?? []).map((it) => it.estateItemId),
         surchargeShares: culturalHeritageDeferral.detail?.surchargeShares,
+        deductedByHeir: culturalHeritageDeferral.deductedByHeir,
       },
-      // §28① 단서 후단 — 요약 calcGiftTaxCredit과 같은 판정(과세가액·상속개시일)
-      giftCreditExcludedByThreshold: isGiftCreditExcludedByEstateThreshold(taxableEstateValue, input.deathDate),
-      // 2001.1.1. 전 상속개시분 — 구 §28② 재산가액 비율 한도(요약 calcGiftTaxCredit과 같은 판정·같은 과세가액)
-      ...(isGiftCreditValueRatioEra(input.deathDate) ? { giftCreditValueRatio: { taxableEstateValue } } : {}),
     });
     heirAllocationResult = runAllocation();
 
@@ -432,6 +418,7 @@ export function calcInheritanceTax(
       if (
         prev.foreignTaxCredit !== creditResult.foreignTaxCredit ||
         prev.shortTermReinheritCredit !== creditResult.shortTermReinheritCredit ||
+        prev.shortTermReinheritAllocationCredit !== creditResult.shortTermReinheritAllocationCredit ||
         // 일반 §28이 후단 한도로 바뀌면 특례 비환급액도 바뀐다 — 배부 비환급 상한(specialTreatmentNonRefundable)을 최신 값으로
         prev.specialTreatmentNonRefundable !== creditResult.specialTreatmentNonRefundable
       ) {
@@ -465,7 +452,20 @@ export function calcInheritanceTax(
 
   // STEP 13.5: §69 신고세액공제를 배부표 Σ⑭와 일치 (가드 충족 시 — 같은 총액 반올림이라 보정 0).
   //   상세 근거·가드: inheritance-summary-reconcile.ts
+  const filedDetail = creditResult.filingCreditReported;
   if (heirAllocationResult) {
+    // 과소신고 — 신고분 기준은 세액공제 재계산(13.1·13.2) 뒤에 정해진다. ⑭만 신고분 비율로 다시 나눈다(그 사이 ⑭를 읽는 곳은 없다).
+    // 신고분 기준이 결정 전체 기준과 같으면 이미 나눈 ⑭가 맞다(기준 0원에 음수 ⑬ 상속인이 있는 경우 포함).
+    if (filedDetail && filedDetail.base !== creditResult.filingCreditBase) {
+      const { perHeir } = heirAllocationResult;
+      allocateFilingCreditByLargestRemainder({
+        perHeir,
+        payerIds: input.heirs.map((h) => h.id).filter((id) => perHeir[id]?.isTaxPayer),
+        isFiledOnTime: input.creditInput.isFiledOnTime,
+        filingRatePct: ratePercent(creditResult.filingCreditRate!),
+        filedPortion: { base: filedDetail.base, total: creditResult.filingCreditBase ?? 0 },
+      });
+    }
     const r = reconcileSummaryWithAllocation(heirAllocationResult, creditResult, finalTax);
     creditResult.filingCredit = r.filingCredit;
     creditResult.filingCreditBase = r.filingCreditBase;
@@ -473,6 +473,19 @@ export function calcInheritanceTax(
     totalTaxCredit = r.totalCredit;
     finalTax = r.finalTax;
     if (r.warning) allWarnings.push(r.warning);
+  }
+
+  if (filedDetail) {
+    allWarnings.push(
+      ...reportedFilingWarnings(filedDetail, {
+        deathDate: input.deathDate,
+        foreignTaxCredit: creditResult.foreignTaxCredit,
+        shortTermReinheritCredit: creditResult.shortTermReinheritCredit,
+        culturalDeferral: creditResult.filingCreditCulturalDeferral ?? 0,
+        bequestExemption: (corporateExemption?.amount ?? 0) - (corpStep.corporateExemption?.amount ?? 0),
+        generationSkipSurcharge,
+      }),
+    );
   }
 
   allBreakdown.push({
@@ -534,6 +547,7 @@ export function calcInheritanceTax(
     familyBusinessDetail: deductionResult.familyBusinessDetail,
     estateItems: input.estateItems,
     deathDate: input.deathDate,
+    foreignAddressHeir: input.foreignAddressHeir,
     // §18의2⑤ 추징 재계산 base (가업공제 적용 후 과세표준). 산입액을 더할 과세표준이라 §25② 과세최저한 적용 전 값(raw)을
     //   넘기고, 재계산 쪽(calcFamilyBusinessPostMgmt)이 전·후 세액 모두에 최저한을 적용한다(raw 미만이면 당초 세액 0).
     baseTaxableAmount: rawTaxBase,
@@ -570,12 +584,28 @@ export function calcInheritanceTax(
   const filingPenaltyResult = calcInheritanceGiftFilingPenalty(
     netTaxAfterCulturalDeferral(finalTax, deferredForPenalty) + exemptedPayable,
     penaltyInput,
+    // 2015.6.30. 이전 개시분의 기준 금액은 산출세액이다 (inheritance-gift-penalty-era.ts)
+    {
+      baseDate: input.deathDate,
+      filingAddress: { decedentType: input.decedentType, foreignAddressHeir: input.foreignAddressHeir },
+      taxes: {
+        computedTax,
+        surcharge: generationSkipSurcharge,
+        corporateExemption: corporateExemption?.amount,
+        priorGiftTaxCredit: creditResult.giftTaxCredit,
+        taxBase,
+        reportedTaxBase,
+        culturalDeferredTax: deferredForPenalty,
+      },
+    },
   );
   const penaltyAxisOn = penaltyInput.filingStatus !== "on_time" || !!penaltyInput.isUnderReported;
   // 같은 문구를 징수유예 카드 고지(detail.notices)에도 싣는다 — 결과 화면 「주의 사항」은 그 고지와 겹치는 문구를 뺀다
   //   (lib/calc/inheritance-result-warnings.ts). PDF는 징수유예 고지(inheritance-cultural-deferral-notes.tsx)로 싣는다.
   let culturalHeritageDeferralDetail = culturalHeritageDeferral.detail ?? undefined;
-  if (deferredForPenalty > 0 && penaltyAxisOn && !filingPenaltyResult.exclusionApplied) {
+  // 2015.6.30. 이전 개시분은 「납부하여야 할 세액」 문언이 없어 아래 두 고지(징수유예 차감 근거·㊱ 포함)를 내지 않는다
+  const currentBaseRule = input.deathDate >= "2015-07-01";
+  if (currentBaseRule && deferredForPenalty > 0 && penaltyAxisOn && !filingPenaltyResult.exclusionApplied) {
     const penaltyBaseNotice = `신고불성실가산세 기준 금액에서 문화유산 등 징수유예세액(${INH.CULTURAL_HERITAGE_DEFERRAL}) ${deferredForPenalty.toLocaleString("ko-KR")}원을 뺐습니다 — 신고로 납부할 금액에서 징수유예액을 빼는 ${TAX_CREDIT.PAYABLE_EXCLUDES_CULTURAL_DEFERRAL}를 ${PENALTY.NON_FILING}① 「그 신고로 납부하여야 할 세액」·${PENALTY.UNDER_FILING}① 「과소신고한 납부세액」에 맞춘 것입니다. 가산세 기준에서 징수유예를 빼는지 직접 다룬 해석례는 없어 확인 필요입니다.`;
     allWarnings.push(penaltyBaseNotice);
     if (culturalHeritageDeferralDetail) {
@@ -585,7 +615,7 @@ export function calcInheritanceTax(
       };
     }
   }
-  if (exemptedPayable > 0 && filingPenaltyResult.filingPenalty > 0) {
+  if (currentBaseRule && exemptedPayable > 0 && filingPenaltyResult.filingPenalty > 0) {
     allWarnings.push(
       `신고불성실가산세 ${filingPenaltyResult.filingPenalty.toLocaleString("ko-KR")}원의 기준 금액에 면제분 납부세액(별지 제9호서식 ㊱) ${exemptedPayable.toLocaleString("ko-KR")}원을 포함했습니다 — 지분상당액도 같은 신고로 납부할 상속세이기 때문입니다(국세기본법 §47의2①). 다만 지분상당액에 가산세가 붙는지를 직접 다룬 해석례는 없어 확인 필요입니다.`,
     );
@@ -600,14 +630,26 @@ export function calcInheritanceTax(
   allWarnings.push(...inheritanceGiftPenaltyNotices(filingPenaltyResult, latePaymentResult));
   const totalPenalty = filingPenaltyResult.filingPenalty + latePaymentResult.penalty;
 
+  const pikGifts = derivePaymentInKindGifts(cutoffFilteredGifts ?? [], input.heirs);
+  // 비거주자의 무담보 채무는 과세가액에서 빼지 않으므로(§14②) 물납 한도②에서도 세지 않는다 — 상증령 §10①은 §14④의 「빼는 채무」를 증명하는 규정이다
+  const financialInstitutionDebtRows = sumFinancialInstitutionDebtRows(
+    input.decedentType === "non_resident" ? input.debtItems?.filter((d) => !isNonResidentExcludedDebt(d)) : input.debtItems,
+  );
+
   return {
     decedentType: input.decedentType, // M-17: 신고기한 §67④ 비거주자 9개월 표시용 echo
+    ...(input.foreignAddressHeir ? { foreignAddressHeir: true } : {}), // §67④ 외국 주소 상속인 9개월·별지9호 ⑦
+    ...inheritanceFilingForm9Echo(input, heirAllocationResult, presumedDetail, cutoffFilteredGifts), // 계산 불변
     grossEstateValue,
     exemptAmount,
     exemptionDetail,
     deductedBeforeAggregation,
     priorGiftAggregated,
     priorGiftToHeirTotal: heirOnlyGifts, // 물납 §73①1호 분모 echo (계산 불변)
+    // 물납 요건·한도 echo (계산 불변)
+    ...(pikGifts.gifts ? { paymentInKindGifts: pikGifts.gifts } : {}),
+    ...(pikGifts.giftsAllDonees ? { paymentInKindGiftsAllDonees: pikGifts.giftsAllDonees } : {}),
+    ...(financialInstitutionDebtRows > 0 ? { financialInstitutionDebtRows } : {}),
     taxableEstateValue,
     // §13① — 2000.1.1. 이후 개시분 공과금·채무 등이 상속재산을 넘어 없는 것으로 본 금액 (echo · 표시 자기일관용)
     ...(estate.debtExcessDisregarded > 0 ? { debtExcessDisregarded: estate.debtExcessDisregarded } : {}),

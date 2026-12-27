@@ -34,7 +34,7 @@ describe("상속세 재해손실공제 §23 — CL-01~07", () => {
   it("CL-01 부분 보전 — loss 5억·comp 1.5억 → §23 공제 3.5억 (totalDeduction 반영)", () => {
     const without = calcInheritanceDeductions(baseInput, HUGE, 0);
     const withCasualty = calcInheritanceDeductions(
-      { ...baseInput, casualtyLoss: { lossValue: 500_000_000, compensatedValue: 150_000_000 } },
+      { ...baseInput, casualtyLoss: { items: [{ estateItemId: "e1", lossValue: 500_000_000, compensatedValue: 150_000_000 }] } },
       HUGE,
       0,
     );
@@ -46,7 +46,7 @@ describe("상속세 재해손실공제 §23 — CL-01~07", () => {
 
   it("CL-02 전액 보전 — loss 2억·comp 2.5억 → 공제 0", () => {
     const r = calcInheritanceDeductions(
-      { ...baseInput, casualtyLoss: { lossValue: 200_000_000, compensatedValue: 250_000_000 } },
+      { ...baseInput, casualtyLoss: { items: [{ estateItemId: "e1", lossValue: 200_000_000, compensatedValue: 250_000_000 }] } },
       HUGE,
       0,
     );
@@ -55,7 +55,7 @@ describe("상속세 재해손실공제 §23 — CL-01~07", () => {
 
   it("CL-03 보전 미입력 — loss 3억·comp undefined → 공제 3억", () => {
     const r = calcInheritanceDeductions(
-      { ...baseInput, casualtyLoss: { lossValue: 300_000_000 } },
+      { ...baseInput, casualtyLoss: { items: [{ estateItemId: "e1", lossValue: 300_000_000 }] } },
       HUGE,
       0,
     );
@@ -66,7 +66,7 @@ describe("상속세 재해손실공제 §23 — CL-01~07", () => {
     const r = calcInheritanceDeductions(
       {
         ...baseInput,
-        casualtyLoss: { lossValue: 500_000_000, isWithinFilingDeadline: false },
+        casualtyLoss: { items: [{ estateItemId: "e1", lossValue: 500_000_000 }], isWithinFilingDeadline: false },
       },
       HUGE,
       0,
@@ -83,7 +83,7 @@ describe("상속세 재해손실공제 §23 — CL-01~07", () => {
     expect(without.totalDeduction).toBe(500_000_000); // 일괄 5억, ceiling 미달
 
     const withCasualty = calcInheritanceDeductions(
-      { ...childOnly, casualtyLoss: { lossValue: 100_000_000 } },
+      { ...childOnly, casualtyLoss: { items: [{ estateItemId: "e1", lossValue: 100_000_000 }] } },
       SMALL,
       0,
     );
@@ -103,7 +103,7 @@ describe("상속세 재해손실공제 §23 — CL-01~07", () => {
       ...EXAMPLE_INPUT,
       deductionInput: {
         ...EXAMPLE_INPUT.deductionInput,
-        casualtyLoss: { lossValue: 400_000_000, compensatedValue: 100_000_000 }, // §23 = 3억
+        casualtyLoss: { items: [{ estateItemId: "e1", lossValue: 400_000_000, compensatedValue: 100_000_000 }] }, // §23 = 3억
       },
     });
     const bp3 = buildBuppyo3Data(result, EXAMPLE_INPUT.debtItems, undefined);

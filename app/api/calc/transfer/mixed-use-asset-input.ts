@@ -63,10 +63,14 @@ export interface MixedUseAssetInputSources {
   wasRegulatedAtAcquisition: boolean | undefined;
   regionCode: TransferTaxInput["regionCode"];
   regionInDesignatedDistrict: TransferTaxInput["regionInDesignatedDistrict"];
+  /** 토지 취득일 기준 조정대상지역 여부 — 나중 취득 부수토지 거주요건. */
+  landWasRegulatedAtAcquisition: boolean | undefined;
   /** ⚠️ Date 변환본 — §154① 단서의 `addYears` 비교. */
   oneHouseExemptionProviso: TransferTaxInput["oneHouseExemptionProviso"];
   /** §155① 일시적 2주택 (Date 변환본). */
   temporaryTwoHouse: TransferTaxInput["temporaryTwoHouse"];
+  /** SR1225-04 — 권리 취득 3년 경과 예외(영 §156의2④). ⚠️ `engineInput` 변환본(완성일이 Date). */
+  rightThreeYearException: TransferTaxInput["rightThreeYearException"];
   /** §89①3호 주택수 제외 축 (D4-02). */
   householdHousingCount: number;
   /**
@@ -255,9 +259,11 @@ export function buildMixedUseAssetInput(s: MixedUseAssetInputSources): MixedUseA
     wasRegulatedAtAcquisition: s.wasRegulatedAtAcquisition,
     regionCode: s.regionCode,
     regionInDesignatedDistrict: s.regionInDesignatedDistrict,
+    landWasRegulatedAtAcquisition: s.landWasRegulatedAtAcquisition,
     oneHouseExemptionProviso: s.oneHouseExemptionProviso,
     // ⑭ §155① 일시적 2주택 — 겸용 서브엔진이 §155① 의제 성립을 선판정해 중과 배제(§167의10①15호)로 넘긴다.
     temporaryTwoHouse: s.temporaryTwoHouse,
+    rightThreeYearException: s.rightThreeYearException, // SR1225-04
     // ⑭ OH-09 — §155 의제를 비과세 주택 수 축에도 반영(일반 경로 `checkExemption`과 같은 정본).
     isOneHousehold: s.isOneHousehold,
     // ⑭ §89①3호 주택수 제외 축 (D4-02).

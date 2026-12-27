@@ -59,7 +59,7 @@ const wire = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const amountOf = (testId: string) => parseAmount(screen.getByTestId(testId).textContent ?? "");
 const derivedArgs = (result: InheritanceTaxResult, items: EstateItem[]) => ({
   result, heirs: HEIRS, estateItems: items, deathDate: DEATH, decedentType: "resident" as const,
-  installmentEnabled: false, paymentInKindEnabled: false, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "",
+  installmentEnabled: false, paymentInKindEnabled: false, paymentInKindIneligibleAmount: "", paymentInKindLaterIneligibleAmount: "", paymentInKindRequestedAmount: "", paymentInKindApplicationDate: "", lateFilingDate: "", isUnfiled: false,
 });
 
 describe("B 50% 문화유산 — 분납 카드", () => {
@@ -168,7 +168,7 @@ describe("A 100% 문화유산 — 카드와 인쇄 게이트가 같은 기준(�
 const cash = (id: string, amt: number) =>
   ({ id, category: "financial", name: id, marketValue: amt, heirAllocations: [{ heirId: "c1", amount: amt }] }) as EstateItem;
 const D_ITEMS = [...B_ITEMS, cash("f", 100_000_000)];
-const PIK = { paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindRequestedAmount: "" };
+const PIK = { paymentInKindEnabled: true, paymentInKindIneligibleAmount: "", paymentInKindLaterIneligibleAmount: "", paymentInKindRequestedAmount: "" };
 
 describe("D 물납 + 분납 — §70①6호 ㊸을 분납 기준에서 뺀다(결과뷰 splitBaseOpts·인쇄 게이트 배선)", () => {
   it("ff9-㊸ 142,342,578 · ㊹ = 분납 2차 = 50,000,000 · ㊸ + ㊹ ≤ ㊶ · 물납 카드 허용한도 = ㊸", () => {
@@ -238,7 +238,7 @@ describe("연부연납 ON — 일정표 대상 = 납부세액(결정세액 − �
     expect(screen.getByTestId("installment-deferral-ineligible").textContent).toContain("2천만원 이하라 연부연납 대상이 아닙니다");
   });
 
-  it("짝: 징수유예 없는 2천만원 이하는 종전처럼 아무 것도 그리지 않는다", () => {
+  it("짝: 징수유예 없는 2천만원 이하도 신청 ON이면 사유를 적는다(N-72) — 징수유예 고지는 없음", () => {
     const small = [land("g", 600_000_000)];
     const r = run(small);
     expect(r.finalTax).toBeLessThanOrEqual(20_000_000);
@@ -248,7 +248,8 @@ describe("연부연납 ON — 일정표 대상 = 납부세액(결정세액 − �
         installmentEnabled installmentYears="10"
       />,
     );
-    expect(screen.queryByTestId("installment-deferral-ineligible")).toBeNull();
+    expect(screen.getByTestId("installment-deferral-ineligible").textContent).toContain("2천만원 이하라 연부연납 대상이 아닙니다");
+    expect(screen.queryByTestId("installment-deferral-notice")).toBeNull();
   });
 });
 
@@ -274,7 +275,7 @@ describe("신고불성실가산세 기준 징수유예 차감 — 확인 필요 
 });
 
 // ── RO2612 별건 4(2026-12-09): 연부연납 부적격 사유 카드도 인쇄 선택 목록에 등록 ─────────────────────────
-// 등록 술어 = InstallmentScheduleCard 렌더 술어(inheritanceInstallmentCardShown) — 적격이거나, 신청 ON이고 징수유예가 있음.
+// 등록 술어 = InstallmentScheduleCard 렌더 술어(inheritanceInstallmentCardShown) — 적격이거나 신청 ON(N-72).
 const derivedOn = (r: InheritanceTaxResult, items: EstateItem[]) => ({ ...derivedArgs(r, items), installmentEnabled: true });
 
 describe("연부연납 ON — installment-guide 등록 = 카드가 그려질 때", () => {
@@ -290,13 +291,13 @@ describe("연부연납 ON — installment-guide 등록 = 카드가 그려질 때
     expect(result.current.availablePrintIds.has("installment-guide")).toBe(true);
   });
 
-  it("짝: 징수유예 없는 2천만원 이하 + ON은 카드가 없으므로 미등록", () => {
+  it("짝: 징수유예 없는 2천만원 이하 + ON도 사유 카드가 있으므로 등록(N-72)", () => {
     const small = [land("g", 600_000_000)];
     const r = run(small);
     expect(r.finalTax).toBeLessThanOrEqual(20_000_000);
     expect(r.culturalHeritageDeferredTax ?? 0).toBe(0);
     const { result } = renderHook(() => useInheritanceResultDerived(derivedOn(r, small)));
-    expect(result.current.availablePrintIds.has("installment-guide")).toBe(false);
+    expect(result.current.availablePrintIds.has("installment-guide")).toBe(true);
   });
 
   it("결과뷰 배선: A + ON이면 패널에 「연부연납 안내」가 있고 「전체 선택」 뒤 부적격 사유 카드가 인쇄된다", () => {

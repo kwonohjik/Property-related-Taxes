@@ -449,7 +449,7 @@ export function buildAssetPayload(
      * 누락 시 침묵 strip이라 그 자산만 §166을 잃고 일반 주택 산식으로 계산된다.
      */
     ...(isRedevelopmentSec166Asset(asset)
-      ? { redevelopment: buildRedevPayloadForCompanion(asset, getOwnershipRatio(asset), axisB) }
+      ? { redevelopment: buildRedevPayloadForCompanion(asset, getOwnershipRatio(asset), axisB, transferDate) }
       : {}),
     /**
      * ⑬ 승계조합원 입주권 표지 — 엔진이 §166 분기(`isRedevelopmentActive`)·장기보유특별공제 배제(§95②, `transfer-tax-lthd.ts` L-0a)를
@@ -600,7 +600,7 @@ export function buildAssetPayload(
     // 이월과세(증여) 전용 서브객체 — carryover_gift 시만 빌드
     // "general" 환산 모드에서 topLevelOverrides.standardPrice* 를 최상위에 주입
     ...(() => {
-      const cp = buildCarryoverPayload(asset, transferDate, ratio, { isNonPrimary: true });
+      const cp = buildCarryoverPayload(asset, transferDate, ratio, { isNonPrimary: true, shareNoticeDate: axisBShareNoticeDate });
       if (!cp) return {};
       return {
         // 함께 양도 자산(첫 자산이 아님) — 증여자 신축·증축(§114조의2)도 같은 ④ 함수

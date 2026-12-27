@@ -16,6 +16,7 @@ export const SURCHARGE_TYPE_LABEL: Record<MultiHouseSurchargeResult["surchargeTy
 export const RIGHT_COUNT_REASON_LABEL: Record<SurchargeRightRow["countReason"], string> = {
   counted: "산입",
   presale_before_start: "2021.1.1. 전 취득 분양권 — 불산입",
+  co_inherited_minor_share: "공동상속 소수지분 — 불산입", // SR1225-06
   low_value_local: "가액기준 지역 3억 이하 — 불산입",
 };
 

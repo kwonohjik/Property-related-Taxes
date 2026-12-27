@@ -92,7 +92,7 @@ describe("완공APT × §155⑳ — 화면 경로", () => {
 
   it("RR-2 명부에 장기임대 행(주택 수 2) — 임대주택을 뺀 주택 수로 판정 · 비과세", async () => {
     const r = await runCalc(
-      redevAptForm({ price: "1000000000", count: "2", houses: [other("r1", "2007-01-01", { isLongTermRental: true })], assetOver: { rentalHousingException: rhe() } }),
+      redevAptForm({ price: "1000000000", count: "2", houses: [other("r1", "2007-01-01", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })], assetOver: { rentalHousingException: rhe() } }),
     );
     expect(r.issues).toEqual([]);
     expect(r.body.householdHousingCount).toBe(2);
@@ -202,7 +202,7 @@ describe("완공APT × §155⑳ — 화면 경로", () => {
       redevAptForm({
         price: "1000000000",
         count: "2",
-        houses: [other("r1", "2023-01-01", { isLongTermRental: true })],
+        houses: [other("r1", "2023-01-01", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })],
         assetOver: { rentalHousingException: { ...rhe(), rentalUnits: [newUnit] } },
       }),
     );
@@ -231,7 +231,7 @@ describe("완공APT × §155⑳ — 화면 경로", () => {
         price,
         count: "3",
         houses: [
-          other("r1", "2007-01-01", { isLongTermRental: true, mergeOrigin: "seller_side" }),
+          other("r1", "2007-01-01", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", mergeOrigin: "seller_side" }),
           other("h3", "2010-01-01", { mergeOrigin: "counterpart_side" }),
         ],
         assetOver: { rentalHousingException: rhe() },
@@ -251,7 +251,7 @@ describe("완공APT × §155⑳ — 화면 경로", () => {
       redevAptForm({
         price: "900000000",
         count: "2",
-        houses: [other("r1", "2007-01-01", { isLongTermRental: true })],
+        houses: [other("r1", "2007-01-01", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })],
         assetOver: {
           acquisitionDate: "2005-01-01",
           regionCode: NR,

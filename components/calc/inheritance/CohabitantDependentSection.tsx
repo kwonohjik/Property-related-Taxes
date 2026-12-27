@@ -22,6 +22,8 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CohabitantTableView } from "@/components/calc/CohabitantTableView";
 import { DisabledLifeExpectancyField } from "./DisabledLifeExpectancyField";
+import { BirthDateIssueNotice } from "./HeirFetusField";
+import { DependentFetusField } from "./HeirFetusField";
 import {
   Dialog,
   DialogContent,
@@ -85,7 +87,11 @@ function DepEditor({ dep, deathDate, onUpdate, onRemove }: DepEditorProps) {
           layout="stack"
           value={dep.relation}
           onChange={(v) =>
-            onUpdate({ relation: v as CohabitantDependent["relation"] })
+            onUpdate({
+              relation: v as CohabitantDependent["relation"],
+              // 직계존속은 태아일 수 없다
+              ...(v === "lineal_ascendant" ? { isFetus: undefined } : {}),
+            })
           }
           options={RELATION_OPTIONS}
         />
@@ -105,7 +111,11 @@ function DepEditor({ dep, deathDate, onUpdate, onRemove }: DepEditorProps) {
         />
       </div>
 
+      {/* 태아 (§20①2호 동거가족) — 켜면 생년월일·장애인 칸을 숨긴다 */}
+      <DependentFetusField dep={dep} deathDate={deathDate} onUpdate={onUpdate} />
+
       {/* 생년월일 (미성년·연로자 판정) */}
+      {!dep.isFetus && (
       <div className="space-y-1">
         <p className="text-xs font-medium text-gray-700 dark:text-gray-300">
           생년월일{" "}
@@ -125,8 +135,11 @@ function DepEditor({ dep, deathDate, onUpdate, onRemove }: DepEditorProps) {
           </p>
         )}
       </div>
+      )}
+      <BirthDateIssueNotice dep={dep} deathDate={deathDate} />
 
       {/* 장애인 + 성별 (§20①4호) */}
+      {!dep.isFetus && (
       <ToggleCard
         lawLinks="상증법"
         tone="violet"
@@ -142,7 +155,8 @@ function DepEditor({ dep, deathDate, onUpdate, onRemove }: DepEditorProps) {
           })
         }
       />
-      {dep.isDisabled === true && (
+      )}
+      {!dep.isFetus && dep.isDisabled === true && (
         <div className="ml-4 rounded-lg border border-violet-200 bg-violet-50/40 dark:border-violet-700 dark:bg-violet-900/20 p-3 space-y-1.5">
           <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">
             장애인 성별 (§20①4호 — 성별·연령별 기대여명 기준)

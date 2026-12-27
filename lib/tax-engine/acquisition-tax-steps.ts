@@ -12,6 +12,7 @@ import { ACQUISITION_REDUCTION_NAMES } from "./acquisition-reduction-names";
 import type { ReductionSurtaxResult } from "./acquisition-reduction-surtax";
 import type { StackedSelection } from "./acquisition-reduction-select";
 import { buildLocalEducationTaxFormula } from "./acquisition-tax-rate";
+import { isRealtyProperty, ratePercentText } from "./acquisition-non-realty-rate";
 import type { AdditionalTaxInput, AdditionalTaxResult } from "./acquisition-tax-rate";
 import type { determineTaxBase } from "./acquisition-tax-base";
 import type { CorpSurchargeResult } from "./acquisition-corp-surcharge";
@@ -94,14 +95,14 @@ export function buildMainTaxSteps(ctx: {
   const bonseRateExpr = corpSurchargeResult.isSurcharged && corpSurchargeResult.isSection15Proviso
     ? `§15① 단서 세율 ${(finalRate * 100).toFixed(4).replace(/\.?0+$/, "")}% (세율특례 + 대도시 법인 중과 — 본문 계산 세율의 300%)`
     : corpSurchargeResult.isSurcharged
-    ? `중과세율 ${(finalRate * 100).toFixed(1)}% (${CORP_SURCHARGE_TYPE_LABELS[corpSurchargeResult.surchargeType]})`
+    ? `중과세율 ${ratePercentText(finalRate)} (${CORP_SURCHARGE_TYPE_LABELS[corpSurchargeResult.surchargeType]})`
     : surchargeDecision.isSurcharged
-      ? `중과세율 ${(finalRate * 100).toFixed(1)}%`
+      ? `중과세율 ${ratePercentText(finalRate)}`
       : specialRateResult.isApplied
         ? `§15 세율특례 ${(finalRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`
         : basicRateDecision.rateType === "linear_interpolation"
           ? `선형보간세율 ${(basicRateDecision.appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}% (6~9억 구간${shareRateBasis !== undefined ? ` — 지분 취득: 전체 주택 ${shareRateBasis.toLocaleString("ko-KR")}원 기준` : ""}, ${ACQUISITION.LINEAR_RATE})`
-          : `${(finalRate * 100).toFixed(1)}%`;
+          : ratePercentText(finalRate);
   steps.push(
     {
       label: "과세표준",
@@ -129,9 +130,9 @@ export function buildMainTaxSteps(ctx: {
             ? specialRateResult.legalBasis
             : basicRateDecision.rateType === "linear_interpolation"
               ? ACQUISITION.LINEAR_RATE
-              : basicRateDecision.legalBasis === ACQUISITION.RATE_STANDING_TREE
-                ? ACQUISITION.RATE_STANDING_TREE
-                : ACQUISITION.BASIC_RATE,
+              : isRealtyProperty(effectiveInput.propertyType) || effectiveInput.acquisitionCause.startsWith("deemed_")
+                ? ACQUISITION.BASIC_RATE
+                : basicRateDecision.legalBasis,
     },
   );
   if (ruralSpecialTax > 0) {

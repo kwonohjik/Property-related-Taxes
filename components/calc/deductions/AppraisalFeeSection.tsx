@@ -9,6 +9,10 @@
  */
 
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { FieldCard } from "@/components/calc/inputs/FieldCard";
+import { DateInput } from "@/components/ui/date-input";
+import { giftAppraisalFeeDateNeeds } from "@/lib/calc/gift-required-inputs";
+import { parseAmount } from "@/lib/calc/number-parse";
 import type { AppraisalFeeFormFields } from "@/lib/calc/appraisal-fee-form";
 
 interface AppraisalFeeSectionProps {
@@ -17,6 +21,8 @@ interface AppraisalFeeSectionProps {
   onChange: (patch: Partial<AppraisalFeeFormFields>) => void;
   /** 감정가액("appraisal") 평가 자산 존재 여부 — 1호 §20의3② eligibility hint */
   hasAppraisalAsset: boolean;
+  /** 증여일 — 옛 한도 구간에서만 신청일·감정일 칸을 연다. 상속은 넘기지 않는다 */
+  giftDate?: string;
 }
 
 const subCardClass =
@@ -28,7 +34,14 @@ export function AppraisalFeeSection({
   value,
   onChange,
   hasAppraisalAsset,
+  giftDate,
 }: AppraisalFeeSectionProps) {
+  const dateNeeds = giftAppraisalFeeDateNeeds(giftDate ?? "", {
+    unlisted: parseAmount(value.appraisalUnlistedFee),
+    tangible: parseAmount(value.appraisalTangibleFee),
+  });
+  /** 증여는 상증령 §46의2가 §20의3의 「상속세」를 「증여세」로 읽는다 */
+  const taxName = taxType === "inheritance" ? "상속세" : "증여세";
   const lawLabel =
     taxType === "inheritance" ? "§25①2호·시행령 §20의3" : "§55①·시행령 §46의2";
 
@@ -50,8 +63,8 @@ export function AppraisalFeeSection({
           onChange={(v) => onChange({ appraisalRealEstateFee: v })}
           hint={
             hasAppraisalAsset
-              ? "「감정평가법」 감정평가법인등 수수료 (500만원 한도)."
-              : "감정가액으로 신고한 경우에만 공제됩니다(시행령 §20의3②). 현재 감정가액 평가 자산이 없어 공제되지 않습니다."
+              ? `「감정평가법」 감정평가법인등의 ${taxName} 납부목적용 평가 수수료만 (500만원 한도, 시행령 §20의3①1호).`
+              : `${taxName} 납부목적용 평가의 감정가액으로 신고한 경우에만 공제됩니다(시행령 §20의3①1호·②). 현재 감정가액 평가 자산이 없어 공제되지 않습니다.`
           }
         />
       </div>
@@ -63,8 +76,21 @@ export function AppraisalFeeSection({
           label="신용평가전문기관 수수료"
           value={value.appraisalUnlistedFee}
           onChange={(v) => onChange({ appraisalUnlistedFee: v })}
-          hint="평가대상 법인 수 × 신용평가기관 수 × 1천만원 한도 (시행령 §20의3③)."
+          hint="평가심의위원회가 평가를 의뢰해 납세자가 부담한 수수료만(시행령 §49의2⑨). 납세자가 직접 맡긴 평가는 대상이 아닙니다. 한도 = 법인 수 × 평가기관 수 × 1천만원(§20의3③)."
         />
+        {dateNeeds.applicationDate && (
+          <FieldCard
+            label="평가심의위원회 평가 신청일"
+            required
+            hint="2006.2.9. 전 신청분은 1호·2호 수수료를 합해 1천만원까지이며, 위원회가 제시한 평가가액으로 신고·납부한 경우에만 공제합니다(대통령령 제19333호 부칙 제2항)."
+          >
+            <DateInput
+              data-testid="appraisal-unlisted-apply-date"
+              value={value.appraisalUnlistedApplyDate ?? ""}
+              onChange={(v) => onChange({ appraisalUnlistedApplyDate: v })}
+            />
+          </FieldCard>
+        )}
         <CurrencyInput
           label="평가대상 법인 수"
           value={value.appraisalUnlistedTargetCount}
@@ -88,6 +114,19 @@ export function AppraisalFeeSection({
           onChange={(v) => onChange({ appraisalTangibleFee: v })}
           hint="서화·골동품 등 유형재산 평가 감정수수료 (500만원 한도)."
         />
+        {dateNeeds.appraisalDate && (
+          <FieldCard
+            label="감정평가를 한 날"
+            required
+            hint="2014.2.21. 전에 감정한 분은 3호 규정이 없어 공제하지 않습니다(대통령령 제25195호 부칙 §6)."
+          >
+            <DateInput
+              data-testid="appraisal-tangible-date"
+              value={value.appraisalTangibleDate ?? ""}
+              onChange={(v) => onChange({ appraisalTangibleDate: v })}
+            />
+          </FieldCard>
+        )}
       </div>
     </div>
   );

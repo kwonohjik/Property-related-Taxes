@@ -135,6 +135,28 @@ export function settlementOneHouseAtSaleInScope(
 }
 
 /**
+ * 「청산금분을 빼고 신축주택분만 계산」 답(`redevSettlementSeparate`)이 의미를 갖는 축인가(SR1225-33) — ⑤ · ④ · ⑧ 공용.
+ * 청산금 수령 동시신고이고 두 양도일이 다르지만 같은 해일 때다. 다른 해면 엔진이 청산금분을 스스로 뺀다(`aptSettlementExclusion`).
+ * 토지만 출자했으면 같은 날이어도 연다 — 청산금 몫만 중과 대상이 아니라 두 몫의 결론이 갈리고(SR1225-34) ⑧이 이 답을 요구한다.
+ */
+export function settlementSeparateInScope(
+  asset: Parameters<typeof settlementOneHouseAtSaleInScope>[0] & Pick<AssetForm, "redevSettlementSaleDate" | "redevOriginalAssetType">,
+  transferDate: string | undefined,
+): boolean {
+  const settle = asset.redevSettlementSaleDate;
+  if (!settlementOneHouseAtSaleInScope(asset) || !settle || !transferDate || settle.slice(0, 4) !== transferDate.slice(0, 4)) return false;
+  return settle !== transferDate || asset.redevOriginalAssetType === "land";
+}
+
+/** 청산금분을 빼고 계산하는 중인가 — 범위 안 ∧ 답 「예」 */
+export function settlementSeparateApplies(
+  asset: Parameters<typeof settlementSeparateInScope>[0] & Pick<AssetForm, "redevSettlementSeparate">,
+  transferDate: string | undefined,
+): boolean {
+  return asset.redevSettlementSeparate === "yes" && settlementSeparateInScope(asset, transferDate);
+}
+
+/**
  * 승계조합원 전용 「인가후 필요경비」(`redevPostApprovalExpenses`)가 의미를 갖는 축인가 (U1-02).
  *
  * 입력칸은 `asset.redevIsSuccessorMember === "yes"` 게이트 안에만 있다
@@ -227,6 +249,10 @@ export function clearOutOfScopeRedevPatch(next: AssetForm): Partial<AssetForm> {
   if (!settlementOneHouseAtSaleInScope(next) && next.redevOneHouseAtSettlementSale) {
     patch.redevOneHouseAtSettlementSale = "";
   }
+  // SR1225-33 — 날짜 축은 자산만으로 모른다. 날짜가 바뀌어 토글이 닫히면 ④ · ⑧이 `settlementSeparateApplies`로 거른다.
+  if (!settlementOneHouseAtSaleInScope(next) && next.redevSettlementSeparate) {
+    patch.redevSettlementSeparate = "";
+  }
   /**
    * 증여 승계 선언(`redevSuccessorGiftSameHousehold`). 범위를 벗어나면 선언을 비우고, 「예」였다면 그 통산용으로 입력한 종전주택 거주 칸도 함께 비운다 —
    * 같은 칸이 원조합원의 종전주택 거주 입력이기도 해서(`redevPriorHouseResidenceMonths`), 남기면 원조합원으로 되돌린 뒤 이 값이 **조용히** 통산에 들어간다.
@@ -277,6 +303,13 @@ export function isReceiveOnlyFiling(
     resolveRedevSubject(asset) === "apt" &&
     asset.redevReceiveOnlyMode === "yes"
   );
+}
+
+/** 토지만 출자한 원조합원의 청산금 단독신고인가 — 다주택 중과가 걸리지 않는다(SR1225-34 · 엔진 `isLandContributedReceiveOnly`와 같은 사실의 폼 값). */
+export function isLandContributedReceiveOnlyFiling(
+  asset: Parameters<typeof isReceiveOnlyFiling>[0] & Pick<AssetForm, "redevIsSuccessorMember" | "redevOriginalAssetType">,
+): boolean {
+  return isReceiveOnlyFiling(asset) && asset.redevIsSuccessorMember !== "yes" && asset.redevOriginalAssetType === "land";
 }
 
 /**

@@ -3,6 +3,7 @@
  * 800줄 정책에 따라 InheritanceTaxResultView.tsx에서 분리 (2026-06-09).
  * 컴포넌트 로컬 state에 의존하지 않으므로 훅으로 추출 가능.
  */
+import { hasCulturalDeferralContent } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { useMemo } from "react";
 import type { PrintSectionId } from "@/lib/print/inheritance-print-sections";
 import type {
@@ -18,12 +19,14 @@ import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment
 import { hasBuildingStdReport } from "@/components/calc/results/BuildingStdPriceReportSection";
 import { inheritancePayableBaseTax } from "@/lib/calc/inheritance-split-payment";
 import { inheritanceInstallmentCardShown } from "@/lib/calc/inheritance-split-payment";
-import { inheritancePaymentInKindFilingAmount } from "@/lib/calc/inheritance-split-payment";
+import { inheritancePaymentInKindApplicationDate } from "@/lib/calc/inheritance-split-payment";
+import { inheritancePaymentInKindFiling } from "@/lib/calc/inheritance-split-payment";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { inheritanceResidualWarnings } from "@/lib/calc/inheritance-result-warnings";
 import { inheritanceAssetDisplayName } from "@/lib/calc/inheritance-result-warnings";
 import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
+import { buildBuppyo5Data } from "@/lib/calc/besshi-buppyo-5-data";
 
 interface DerivedArgs {
   result: InheritanceTaxResult;
@@ -37,7 +40,12 @@ interface DerivedArgs {
   installmentEnabled: boolean;
   paymentInKindEnabled: boolean;
   paymentInKindIneligibleAmount: string;
+  paymentInKindLaterIneligibleAmount: string;
   paymentInKindRequestedAmount: string;
+  /** 물납 신청일(빈칸 가능)·기한 후 신고일 — 물납 요건·한도의 적용 시기 */
+  paymentInKindApplicationDate: string;
+  lateFilingDate: string;
+  isUnfiled: boolean;
 }
 
 export function useInheritanceResultDerived({
@@ -50,9 +58,14 @@ export function useInheritanceResultDerived({
   decedentType,
   installmentEnabled,
   paymentInKindEnabled,
-  paymentInKindIneligibleAmount,
+  paymentInKindIneligibleAmount, paymentInKindLaterIneligibleAmount,
   paymentInKindRequestedAmount,
+  paymentInKindApplicationDate,
+  lateFilingDate,
+  isUnfiled,
 }: DerivedArgs) {
+  // §67④ 9개월 — 엔진 결과 echo를 쓴다(별지9호·PDF와 같은 값)
+  const foreignAddressHeir = result.foreignAddressHeir;
   // 채무 표시(협의분할 카드·인쇄 선택)는 수동 debtItems 또는 §14 담보채무 자동도출분 중 하나만 있어도 노출
   const hasDebtOrCollateral =
     (debtItems?.length ?? 0) > 0 || (result.collateralDebtDetail?.length ?? 0) > 0;
@@ -60,15 +73,19 @@ export function useInheritanceResultDerived({
   // 별지9호 ㊸ 물납액 (§73) — min(희망액, 허용한도). 화면 카드·⑧ 검증과 동일 헬퍼(단일 진실).
   // 기준 = 결정세액 − §74 징수유예(inheritancePayableBaseTax). 요건 미충족이면 신고서 ㊸에 물납액을 찍지 않는다 (IG-081).
   // ㊸은 분납 기준에서도 뺀다(§70①6호 — 분납 카드·㊹·split-payment 인쇄 게이트).
-  const paymentInKindFilingAmount = useMemo(
-    () =>
-      inheritancePaymentInKindFilingAmount(result, estateItems ?? [], {
+  const paymentInKindFiling = useMemo(() => {
+    const when = { paymentInKindApplicationDate, lateFilingDate, isUnfiled, deathDate, decedentType, foreignAddressHeir };
+    return {
+      applicationDate: inheritancePaymentInKindApplicationDate(when),
+      ...inheritancePaymentInKindFiling(result, estateItems ?? [], {
         paymentInKindEnabled,
-        paymentInKindIneligibleAmount,
+        paymentInKindIneligibleAmount, paymentInKindLaterIneligibleAmount,
         paymentInKindRequestedAmount,
+        ...when,
       }),
-    [paymentInKindEnabled, estateItems, result, paymentInKindIneligibleAmount, paymentInKindRequestedAmount],
-  );
+    };
+  }, [paymentInKindEnabled, estateItems, result, paymentInKindIneligibleAmount, paymentInKindLaterIneligibleAmount, paymentInKindRequestedAmount, paymentInKindApplicationDate, lateFilingDate, isUnfiled, deathDate, decedentType, foreignAddressHeir]);
+  const paymentInKindFilingAmount = paymentInKindFiling.amount;
 
   // 현재 결과뷰에 실제 렌더되는 leaf id (각 섹션 렌더 가드와 1:1 — 설계 §1)
   const availablePrintIds = useMemo<Set<PrintSectionId>>(() => {
@@ -90,7 +107,8 @@ export function useInheritanceResultDerived({
     if (result.corporateExemption && result.corporateExemption.amount > 0)
       s.add("corporate-exemption");
     if (hasAlloc && hasDebtOrCollateral) s.add("debt-allocation");
-    if (hasAlloc) s.add("filing-form-9");
+    if (hasHeirs) s.add("filing-form-9"); // 상속인별 배부표가 없는 구성도 별지9호는 낸다
+    if (hasAlloc) s.add("besshi-buppyo-1"); // buildBuppyo1Data가 null이 아닌 조건
     // 부표2 시트는 법정상속인·상속포기자만 둔다(buildBuppyo2Data) — 0장이면 섹션이 null이라
     //   선택해도 출력되지 않는다. 렌더 술어와 맞춘다 (RO2612 pdf-besshi-inheritance-11)
     if (
@@ -101,6 +119,7 @@ export function useInheritanceResultDerived({
       s.add("besshi-buppyo-2");
     if (result.deductionDetail) s.add("deduction-besshi");
     if (buildBuppyo4Data(result)) s.add("besshi-buppyo-4");
+    if (buildBuppyo5Data(result, heirs ?? [])) s.add("besshi-buppyo-5");
     if (result.valuationResults.length > 0) s.add("valuation-detail");
     if (hasBuildingStdReport({ estateItems: items })) s.add("building-std-report");
     if (items.some((it) => it.unlistedStockValuationV2)) s.add("unlisted-stock-besshi");
@@ -121,7 +140,7 @@ export function useInheritanceResultDerived({
     if (
       isInstallmentSplitEligible(
         inheritancePayableBaseTax(result, { paymentInKindRequested: paymentInKindFilingAmount }),
-        getInheritanceFilingDueDates(deathDate, decedentType).filing,
+        getInheritanceFilingDueDates(deathDate, { decedentType, foreignAddressHeir }).filing,
       ) &&
       !installmentEnabled
     )
@@ -129,11 +148,11 @@ export function useInheritanceResultDerived({
     if (paymentInKindEnabled) s.add("payment-in-kind");
     // §74 문화유산 징수유예 카드(PrintSection id="cultural-heritage-deferral")는 결과뷰에 렌더되나
     // availablePrintIds 미등록으로 인쇄 선택이 불가했다 — 렌더 가드와 동일 조건으로 등록 (M-14)
-    if ((result.culturalHeritageDeferredTax ?? 0) > 0) s.add("cultural-heritage-deferral");
+    if (hasCulturalDeferralContent(result)) s.add("cultural-heritage-deferral");
     // 주의 사항 — 카드 렌더 술어와 같다(다른 카드에 없는 경고가 1건 이상)
     if (inheritanceResidualWarnings(result).length > 0) s.add("warnings");
     return s;
-  }, [result, heirs, estateItems, priorGifts, deathDate, decedentType, installmentEnabled, paymentInKindEnabled, paymentInKindFilingAmount, hasDebtOrCollateral]);
+  }, [result, heirs, estateItems, priorGifts, deathDate, decedentType, foreignAddressHeir, installmentEnabled, paymentInKindEnabled, paymentInKindFilingAmount, hasDebtOrCollateral]);
 
   // 협의분할 표(3) 전용 — debtItems + §14 담보채무 merge (부표3·④카드 전달 금지: 이중 표시 방지)
   const debtItemsWithCollateral = useMemo(
@@ -142,12 +161,12 @@ export function useInheritanceResultDerived({
   );
 
   // 분납기한 (§70② — 신고기한 + 2개월). 공용 헬퍼 단일 소스에 위임한다 (IG-080).
-  // 종전 로컬 계산은 6개월로 고정돼 **§67④ 비거주자 9개월**을 무시했고, 같은 화면의
+  // 종전 로컬 계산은 6개월로 고정돼 **§67④ 9개월**을 무시했고, 같은 화면의
   // 연부연납·물납 카드(둘 다 decedentType을 본다)와 날짜가 서로 어긋났다.
   const splitDueDates = useMemo(() => {
-    const d = getInheritanceFilingDueDates(deathDate, decedentType);
+    const d = getInheritanceFilingDueDates(deathDate, { decedentType, foreignAddressHeir });
     return d.filing ? d : undefined;
-  }, [deathDate, decedentType]);
+  }, [deathDate, decedentType, foreignAddressHeir]);
 
   // 재산 평가 내역 표시명 — 자산 id → name(있으면) 또는 카테고리 한글 라벨 (내부 id 노출 방지)
   const assetNameById = useMemo(() => {
@@ -163,6 +182,8 @@ export function useInheritanceResultDerived({
     availablePrintIds,
     debtItemsWithCollateral,
     paymentInKindFilingAmount,
+    paymentInKindNote: paymentInKindFiling.note,
+    paymentInKindApplicationDate: paymentInKindFiling.applicationDate,
     splitDueDates,
     assetNameById,
   };

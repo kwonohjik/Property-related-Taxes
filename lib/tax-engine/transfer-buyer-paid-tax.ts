@@ -34,6 +34,8 @@ export interface BuyerPaidTaxAddition {
   largerSolution?: number;
   /** 부담세액에 든 농어촌특별세 — 있을 때만 */
   ruralSurtaxIncluded?: number;
+  /** 매매대금으로는 장기거주 1세대1주택 기본공제(소득세법 §103① 단서)를 볼 주택이었는데 합산 양도가액이 30억원을 넘어 대상에서 빠졌다 — 고지용 */
+  longResidencePriceExceeded?: true;
 }
 
 /** 전부 합산 적용 시작일 — 회신일(「새로운 해석 이후 양도분」) */
@@ -51,27 +53,29 @@ const UPPER_START_MULTIPLE = 5;
 
 type TaxOf = (addition: number) => number;
 
-function notSolved(): TaxCalculationError {
-  return new TaxCalculationError(
-    TaxErrorCode.INVALID_INPUT,
-    "매수자 부담세액을 정하지 못했습니다 — 토글을 끄고, 부담세액을 더한 금액을 양도가액에 직접 입력하세요",
-    { path: "buyerPaysTransferTax" },
-  );
+/** 감면이 둘 이상이면 적용 감면이 바뀌는 구간에서 답이 정해지지 않는다 — 부담세액을 직접 구할 수 없으니 감면을 좁히게 한다 */
+function notSolved(severalReductions: boolean): TaxCalculationError {
+  const advice = severalReductions
+    ? "적용할 감면을 하나만 고르면 계산됩니다"
+    : "토글을 끄고, 부담세액을 더한 금액을 양도가액에 직접 입력하세요";
+  return new TaxCalculationError(TaxErrorCode.INVALID_INPUT, `매수자 부담세액을 정하지 못했습니다 — ${advice}`, {
+    path: "buyerPaysTransferTax",
+  });
 }
 
 /** 0에서 시작해 세액이 변하지 않을 때까지 재계산한다. */
-function climb(taxOf: TaxOf): number {
+function climb(taxOf: TaxOf, severalReductions: boolean): number {
   let x = 0;
   for (let i = 0; i < MAX_ITERATIONS; i++) {
     const next = taxOf(x);
     if (next === x) return x;
     if (next < x) {
       if (x - next <= ROUNDING_TOLERANCE) return x;
-      throw notSolved();
+      throw notSolved(severalReductions);
     }
     x = next;
   }
-  throw notSolved();
+  throw notSolved(severalReductions);
 }
 
 /** 위에서 내려온다 — 큰 답이 없거나 찾지 못하면 undefined. */
@@ -109,8 +113,10 @@ export function resolveBuyerPaidTax(args: {
   scope: BuyerPaidTaxScope;
   /** 양도가액 → 매수자가 부담하는 세액(원). 신고불성실·납부지연 가산세는 뺀 값이다 */
   taxAt: (transferPrice: number) => number;
+  /** 고른 감면이 둘 이상 — 정하지 못할 때의 안내만 바꾼다 */
+  severalReductions?: boolean;
 }): BuyerPaidTaxAddition {
-  const { transferDate, contractPrice, scope, taxAt } = args;
+  const { transferDate, contractPrice, scope, taxAt, severalReductions = false } = args;
   const taxOf: TaxOf = (addition) => taxAt(contractPrice + addition);
   const taxBeforeAddition = taxOf(0);
   const result = (mode: "full" | "once", buyerPaidTax: number): BuyerPaidTaxAddition => ({
@@ -123,7 +129,7 @@ export function resolveBuyerPaidTax(args: {
   });
   if (buyerPaidTaxModeOf(transferDate) === "once") return result("once", taxBeforeAddition);
 
-  const buyerPaidTax = polish(taxOf, climb(taxOf));
+  const buyerPaidTax = polish(taxOf, climb(taxOf, severalReductions));
   const solved = result("full", buyerPaidTax);
   let upper: number | undefined;
   try {

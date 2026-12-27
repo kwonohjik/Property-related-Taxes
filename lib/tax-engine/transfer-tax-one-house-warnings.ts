@@ -61,6 +61,8 @@ export function oneHouseJudgmentWarnings(
     /** 판정이 실제로 본 입력 — 합가 「모름」 고지가 판정과 같은 술어를 보게 한다. */
     judgeInput: TransferTaxInput;
     surchargeApplicable: boolean | undefined;
+    /** 세율 가산만 빠지고 장기보유특별공제 배제는 남은 결과(위기 취득 — SR1225-143). 조정대상지역 고지에만 쓴다. */
+    lthdOnlyExcluded: boolean;
     oneHouseRules: OneHouseSpecialRulesData;
   },
 ): string[] {
@@ -101,7 +103,7 @@ export function oneHouseJudgmentWarnings(
     }
   }
   // 다주택 중과가 양도일 조정 여부에 달려 있으면(판정 메뉴는 중과를 계산하지 않는다) 양도 주택 지구 미선언도 알린다(S02-7).
-  warnings.push(...surchargeRegulatedAreaNotices(input, surchargeApplicable, exemptionResult));
+  warnings.push(...surchargeRegulatedAreaNotices(input, surchargeApplicable, exemptionResult, ctx.lthdOnlyExcluded));
   // OH-22 — §154⑤ 단서 재기산을 적용했으면 판정 메뉴 결과 카드와 같은 문장으로 알린다(재기산 기산일·근거).
   if (exemptionResult.finalOneHouseRestart?.applied) warnings.push(exemptionResult.finalOneHouseRestart.description);
   // OH-38 삭제 전 §154①4호 · §155① 취득 선후(D-1) 미충족이면 판정 메뉴의 「적용되지 않은 특례」와 같은 사유를 낸다.
@@ -164,13 +166,19 @@ export function oneHouseJudgmentWarnings(
   }
 
   // F-1 — ①+④⑤ 중첩 의제는 국세청 해석에 기댄다. 무엇에 기댔고 어디까지 확인됐는지 남긴다.
+  //   SR1225-61 — 중과가 남은 결과에는 중과 배제 근거를 적지 않는다(배우자 주택 차감 뒤 2주택 등 — 중과 상세의 고지가 따로 말한다).
   if (exemptionResult.exemptReason?.includes("중첩")) {
+    const surchargeBasis =
+      surchargeApplicable === true
+        ? ""
+        : "중과 배제는 사전-2021-법령해석재산-1719이 「§154①의 요건을 모두 충족하면 §167의3①13호에 따라 " +
+          "중과세율을 적용하지 아니한다」고 회신한 구조를 따랐습니다(그 회신의 중첩 조합은 §155①+⑳). " +
+          "①과 ④·⑤의 조합에서 중과 배제를 정면으로 판단한 해석·심판례는 확인되지 않았고, ";
     warnings.push(
       "일시적 2주택(§155①)과 합가(§155④·⑤) 특례를 중첩 적용해 1세대1주택으로 보았습니다 — " +
         "국세청 사전-2025-법규재산-1240(동거봉양)·서면-2022-법규재산-5124(혼인) 및 기본통칙 89-155…2①. " +
-        "중과 배제는 사전-2021-법령해석재산-1719이 「§154①의 요건을 모두 충족하면 §167의3①13호에 따라 " +
-        "중과세율을 적용하지 아니한다」고 회신한 구조를 따랐습니다(그 회신의 중첩 조합은 §155①+⑳). " +
-        "①과 ④·⑤의 조합에서 중과 배제를 정면으로 판단한 해석·심판례는 확인되지 않았고, 4주택 이상은 적용 대상이 아닙니다.",
+        surchargeBasis +
+        "4주택 이상은 적용 대상이 아닙니다.",
     );
   }
   return warnings;

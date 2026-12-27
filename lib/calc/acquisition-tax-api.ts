@@ -6,7 +6,10 @@
  * 빈 값은 undefined로 정규화하여 전송. Zod 서버 스키마와 일치.
  */
 
-import { familySaleBody, isFormFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
+import { familySaleBody } from "@/lib/calc/acquisition-family-sale-fields";
+import { relatedPartyVisible } from "@/lib/calc/acquisition-tax-base-fields";
+import { taxBaseBody } from "@/lib/calc/acquisition-tax-base-fields";
+import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
 import { formInstallmentPayments } from "@/lib/calc/acquisition-form-price";
@@ -43,6 +46,7 @@ import { isLuxuryReductionExcluded } from "@/lib/tax-engine/acquisition-surcharg
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 import type { HouseCountInput, OwnedHouseInfo as EngineOwnedHouseInfo, RightAsset, OfficeAsset, PendingAcquisition } from "@/lib/tax-engine/house-count/types";
 import { resolveHouseCount } from "@/lib/tax-engine/house-count/index";
+import { matchingNonRealtyKind, nonRealtyKindRequired } from "@/lib/tax-engine/acquisition-non-realty-rate";
 import { isAcquiredHouseExclusionCause } from "@/lib/tax-engine/acquisition-surcharge/acquired-house-exclusion";
 
 // ============================================================
@@ -295,7 +299,7 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
 
   // 시가인정액
   const mv = parseAmount(form.marketValue);
-  if (mv) body.marketValue = mv;
+  if (mv && usesMarketValueInput(form)) body.marketValue = mv;
 
   // 시가표준액
   const sv = parseAmount(form.standardValue);
@@ -319,12 +323,16 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
 
   // 특수관계인
   // 특수관계인 토글은 유상거래 화면에서만 보인다(Step1) — 증여로 바꾼 뒤 남은 값은 보내지 않는다
-  if (form.isRelatedParty && !isGift && form.acquisitionCause !== "donation" && !isFormFamilySale(form)) body.isRelatedParty = true;
+  if (form.isRelatedParty && relatedPartyVisible(form)) body.isRelatedParty = true;
+  // 차량·기계장비 사실상취득가격 인정 사유(영 §18의3) · 주택의 부속토지만 취득(영 §11의3)
+  Object.assign(body, taxBaseBody(form));
   // 배우자·직계존비속 매매(지법 §7⑪) — 매도인 관계·지급 증명 금액 · 주택 외 저가 거래 판정용 지분율
   Object.assign(body, familySaleBody(form));
 
   // 시행령 §22 비영리사업자(§11①2호 단서 2.8%) — 비영리법인 선택 시만 보인다(Step0). 다른 취득자로 바꾼 뒤 남은 값은 보내지 않는다
   if (form.acquiredBy === "nonprofit" && form.isNonprofitBusinessOperator) body.isNonprofitBusinessOperator = true;
+  // 차량·기계장비·선박·항공기 종류(§12①) — 물건을 바꾸거나 간주취득으로 바꾼 뒤 남은 값은 보내지 않는다
+  if (nonRealtyKindRequired(form)) body.nonRealtyKind = matchingNonRealtyKind(form.propertyType, form.nonRealtyKind);
 
   // ─── 주택 관련 ───
   if (isHousing) {

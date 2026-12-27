@@ -110,7 +110,7 @@ export function EvaluationCommitteeToggle({ value, onChange, sectionNum = 8 }: E
         title="평가심의위원회 신청 (선택)"
       >
       <ToggleCard
-        lawLinks="상증법"
+        lawLinks="상증령"
         tone="emerald"
         checked={isOn}
         onCheckedChange={handleToggle}
@@ -126,7 +126,6 @@ export function EvaluationCommitteeToggle({ value, onChange, sectionNum = 8 }: E
               <LawArticleModal legalBasis="상증령 §54" label="상증령 §54⑥" />
             </div>
             <RadioCardGroup
-              lawLinks="상증법"
               name="evaluation-committee-method"
               tone="emerald"
               layout="stack"

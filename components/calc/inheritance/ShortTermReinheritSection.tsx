@@ -17,6 +17,7 @@ import {
   getShortTermReinheritRate,
   isShortTermReinheritPre2020Regime,
 } from "@/lib/tax-engine/credits/short-term-reinheritance";
+import { isUnrealIsoDate } from "@/lib/calc/prior-gift-date-rule";
 import type { FormState, FormSet } from "./shared";
 
 export function ShortTermReinheritSection({
@@ -44,7 +45,10 @@ export function ShortTermReinheritSection({
 
   // banding 자동 표시 (1차·2차 상속개시일 모두 있을 때) — 엔진 헬퍼 단일 진실
   const bandInfo =
-    form.shortTermReinheritPriorDeathDate && form.deathDate
+    form.shortTermReinheritPriorDeathDate &&
+    form.deathDate &&
+    !isUnrealIsoDate(form.shortTermReinheritPriorDeathDate) &&
+    !isUnrealIsoDate(form.deathDate)
       ? (() => {
           try {
             const band = deriveShortTermReinheritBand(

@@ -69,7 +69,7 @@ const phd = (top: O = {}, extra: O = {}) => form({ ...PHD, ...extra }, top);
 const ownerSplit = (selfOwns: "building_only" | "land_only") =>
   form({
     selfOwns, hasSeperateLandAcquisitionDate: true, landAcquisitionDate: "1999-05-20", ...PHD,
-    ...(selfOwns === "land_only" ? { buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false } : {}),
+    ...(selfOwns === "land_only" ? { buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false } : {}),
   });
 const SHARE_50 = { ownershipNumerator: "50", ownershipDenominator: "100", ownershipRemainderThirdParty: "yes" };
 /** 일반 주택(실가 · 2015 취득) — 다건 둘째 자산 */

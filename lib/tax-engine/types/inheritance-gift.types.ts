@@ -241,6 +241,8 @@ export type {
 export interface InheritanceTaxInput {
   /** 거주자 / 비거주자 */
   decedentType: "resident" | "non_resident";
+  /** 외국에 주소를 둔 상속인이 있음 — 신고기한 9개월(§67④). 2024.3.15. 전 상속개시분은 상속인 전원일 때만 true */
+  foreignAddressHeir?: boolean;
   deathDate: string; // ISO date YYYY-MM-DD
   estateItems: EstateItem[];
   /**
@@ -277,7 +279,7 @@ export interface InheritanceTaxInput {
   creditInput: InheritanceTaxCreditInput;
   /** 세대생략 상속 여부 (§27 — 피상속인의 자녀를 건너뛴 손자·외손자 등) */
   isGenerationSkip?: boolean;
-  /** 세대생략 수상속인 미성년 여부 (§27 ② — 과세표준 20억 초과 시 40% 적용) */
+  /** 세대생략 수상속인 미성년 여부 (§27 — 받은 상속재산 20억원 초과 시 40% 적용) */
   isMinorHeir?: boolean;
   /**
    * 세대생략 해당 상속재산가액 (§27 ① 안분 계산용).
@@ -302,6 +304,12 @@ export interface InheritanceTaxInput {
 export interface InheritanceTaxResult extends TaxResultMeta {
   /** 피상속인 거주자/비거주자 echo — 신고기한 §67④ 비거주자 9개월 표시용 (M-17). */
   decedentType?: "resident" | "non_resident";
+  /** 외국에 주소를 둔 상속인이 있음 echo — 신고기한 9개월(§67④)·별지9호 ⑦. 옛 이력은 undefined(6개월) */
+  foreignAddressHeir?: boolean;
+  /** 신고 구분 echo — 정기신고(과소신고 아님)·기한후신고만. 무신고·과소신고·옛 이력은 undefined(별지9호 머리 빈칸) */
+  filingReportKind?: "on_time" | "late";
+  /** 상속인별 배부표가 없을 때만 — 재산(상속·추정·사전증여)을 받은 사람 id(별지9호 신고인 판정, 계산 불변) */
+  unallocatedReceiverIds?: string[];
   /** 상속재산가액 (평가 후) */
   grossEstateValue: number;
   /** 비과세 차감액 */
@@ -318,8 +326,14 @@ export interface InheritanceTaxResult extends TaxResultMeta {
   debtExcessDisregarded?: number;
   /** 사전증여재산 합산 */
   priorGiftAggregated: number;
-  /** 상속인·수유자 사전증여 §13 (= heirOnlyGifts) — 물납 §73①1호 분모 echo, 계산 불변 */
+  /** 상속인 사전증여 §13 (= heirOnlyGifts) — 물납 분모는 `paymentInKindGifts.total`을 쓰고, 옛 이력에서만 이 값을 쓴다 */
   priorGiftToHeirTotal?: number;
+  /** 상속인·수유자 사전증여의 물납 종류별 금액 — 물납 요건·한도 echo, 계산 불변. 없으면 생략 */
+  paymentInKindGifts?: import("./inheritance-payment-in-kind.types").PaymentInKindGiftTotals;
+  /** 받은 사람과 관계없는 사전증여 전부 — 2016.1.1.~2017.12.31. 물납 신청분 echo. 위와 합계가 같으면 생략 */
+  paymentInKindGiftsAllDonees?: import("./inheritance-payment-in-kind.types").PaymentInKindGiftTotals;
+  /** 채무 행 가운데 금융회사 채무 합계 — 물납 한도②(상증령 §73①2호) echo. 없으면 생략 */
+  financialInstitutionDebtRows?: number;
   /** 상속세 과세가액 */
   taxableEstateValue: number;
   /** 공제 합계 (§24 한도 적용 후) */
@@ -472,6 +486,10 @@ export interface AppraisalFeeInput {
   unlistedAgencyCount?: number;
   /** §20의3①3호 — 서화·골동품 등 유형재산 감정수수료 (500만 한도) */
   tangibleAppraisalFee?: number;
+  /** 2호 평가심의위원회 평가 신청일(YYYY-MM-DD) — 2004.1.1.~2006.2.8. 증여만 받는다(옛 합산 한도 판정) */
+  unlistedStockAppraisalApplicationDate?: string;
+  /** 3호 감정평가를 한 날(YYYY-MM-DD) — 2004.1.1.~2014.2.20. 증여만 받는다(3호 신설 전 판정) */
+  tangibleAppraisalDate?: string;
 }
 
 /** 감정평가수수료 호별 한도 적용 내역 (결과 ▼펼침용) */
@@ -483,8 +501,12 @@ export interface AppraisalFeeBreakdownItem {
 
 /** §74 징수유예 상세 (상증령 §76① — 결과 카드 ▼펼침용. echo 전용) */
 export interface CulturalHeritageDeferralDetail {
-  /** §76① 분자: §74①각호 재산 평가액 합 */
+  /** §76① 분자: §74①각호 재산 평가액 합 − contributionDeductedValue − corporateExcludedValue */
   qualifyingAssetValue: number;
+  /** 과세가액에서 뺀 출연 재산(§16①·§17①)과 겹치는 것이 확정되어 분자에서 뺀 금액 */
+  contributionDeductedValue?: number;
+  /** 영리법인이 받아 분자에서 뺀 금액 (§3의2① 납세의무 없음) */
+  corporateExcludedValue?: number;
   /**
    * @deprecated 옛 이력 복원용 — 종전 분모(grossEstateValue + priorGiftAggregated). 새 결과에는 없다.
    *   분모는 상속세 과세가액 상당액으로 바뀌었다(서일46014-10683·서면4팀-1746) → denominatorTaxableValue.

@@ -59,7 +59,8 @@ export function GiftSelectedBesshiPages({
     ...((inputData?.giftItems as unknown as EstateItem[]) ?? []),
     ...((inputData?.stockItems as unknown as EstateItem[]) ?? []),
   ].map(resolveActiveUnlistedValuation);
-  const priorGiftsArr = (inputData?.priorGifts as unknown as PriorGift[]) ?? [];
+  // 합산할 재산이 없어 엔진이 가산하지 않은 앞 증여는 싣지 않는다(화면과 같다)
+  const priorGiftsArr = giftResult.priorGiftsNotAggregated ? [] : ((inputData?.priorGifts as unknown as PriorGift[]) ?? []);
   const giftDateStr = str(inputData?.giftDate);
   // 현 증여자 — 폼 키 `donor`(부표1 A24 행 §47② 합산 판정, 화면과 같다)
   const currentDonor = str(inputData?.donor) as GiftDonorRelation | undefined;

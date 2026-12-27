@@ -8,10 +8,11 @@
  *   PLR-4 의제취득일 전 상속(1990 토글 켬) → 취득원인 「매매」 → 실거래가 계산 — 「환산」을 누른 적 없이 생긴 잔재(계획서 §1.0-2).
  * 사람이 브라우저로 직접 한 수동 확인은 아니다(headless Playwright).
  */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { makeDefaultAsset } from "../lib/stores/calc-wizard-asset-factory";
 import { singleSeed, seedWizard, calculate } from "./_helpers/split-acq-display";
 import { expandAssetSection } from "./_helpers/expandAssetSection";
+import { fillDateAndVerify } from "./_helpers/tax-flow";
 
 const LAND = {
   ...makeDefaultAsset(1), addressJibun: "서울 강남구 테스트동 1-1", regionCode: "1168010100",
@@ -105,4 +106,53 @@ test("PLR-4: 의제취득일 전 상속(1990 토글 켬) → 취득원인 매매
   await expect(fixed).toHaveValue(/100,000,000/); // 시드의 취득가액이 매매 칸에 그대로 보인다
   const b = await calculate(page);
   expect([b.acquisitionPrice, b.acquisitionMethod, b.pre1990Land]).toEqual([100_000_000, "actual", undefined]);
+});
+
+/**
+ * PLR-5·6 (F3·F4) — 환산 → 이월과세(증여)·신축(자가건축). 그 화면에는 토지등급 칸도 산정 방식 라디오도 없다.
+ * 남은 설정은 저장돼 있어도 읽지 않는다. 계획서 `docs/00-pm/pre1990-latch-carryover-newbuild.plan.md`.
+ */
+async function switchCause(page: Page, cause: string, saved: string) {
+  await open(page);
+  const card = page.locator('[data-asset-card-index="0"]');
+  await card.getByRole("radio", { name: cause }).first().click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem("transfer-tax-wizard") ?? "{}")?.state?.formData?.assets?.[0]?.acquisitionCause)).toBe(saved);
+  expect(await latchOf(page)).toBe(true);
+  await expect(page.locator('[data-field="pre1990Enabled"], [data-field="pre1990Grade_current"]')).toHaveCount(0);
+  return (name: string) => card.locator(`[data-field="${name}"]`).first();
+}
+const amount = async (field: Locator, value: string) => {
+  const input = field.locator("input").first();
+  await input.fill(value);
+  await input.blur();
+};
+const calcWithResult = async (page: Page) => {
+  const res = page.waitForResponse((r) => r.url().includes("/api/calc/transfer") && r.request().method() === "POST", { timeout: 60_000 });
+  const body = await calculate(page);
+  const json = (await (await res).json()) as { data?: { result?: { determinedTax?: number; carryoverTaxationDetail?: { adoptedScenario?: string } } } };
+  return { body, result: json.data?.result };
+};
+
+test("PLR-5: 환산 → 이월과세(증여) — 남은 설정을 읽지 않고 증여자 실가로 계산한다", async ({ page }) => {
+  test.setTimeout(240_000);
+  const f = await switchCause(page, "이월과세(증여)", "carryover_gift");
+  await fillDateAndVerify(page, { year: "2021", month: "06", day: "01" }, { scope: f("carryover.giftRegistryDate") });
+  await fillDateAndVerify(page, { year: "1985", month: "06", day: "01" }, { scope: f("carryover.donorAcquisitionDate") });
+  await amount(f("carryover.donorAcquisitionPrice"), "100000000");
+  await page.locator('[data-asset-card-index="0"]').getByRole("radio", { name: /배우자/ }).first().click();
+  await amount(f("carryover.giftDateValuation"), "600000000");
+  const { body, result } = await calcWithResult(page);
+  expect(body.pre1990Land).toBeUndefined();
+  expect(result?.carryoverTaxationDetail?.adoptedScenario).toBe("A");
+  await expect(page.getByText("1990.8.30. 이전 취득 토지 기준시가 환산")).toHaveCount(0);
+});
+
+test("PLR-6: 환산 → 신축(자가건축) — 남은 설정을 읽지 않고 신축비용으로 계산한다", async ({ page }) => {
+  test.setTimeout(240_000);
+  const f = await switchCause(page, "신축(자가건축)", "newConstruction");
+  await fillDateAndVerify(page, { year: "1985", month: "06", day: "01" }, { scope: f("occupancyApprovalDate") });
+  await expect(f("fixedAcquisitionPrice").locator("input").first()).toHaveValue(/100,000,000/); // 매매에서 넣은 1억이 신축비용 칸에 그대로 보인다
+  const { body } = await calcWithResult(page);
+  expect([body.acquisitionPrice, body.pre1990Land]).toEqual([100_000_000, undefined]);
+  await expect(page.getByText("1990.8.30. 이전 취득 토지 기준시가 환산")).toHaveCount(0);
 });

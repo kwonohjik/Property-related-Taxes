@@ -26,6 +26,13 @@ import { validateSubstituteHeirs } from "@/lib/calc/inheritance-validate-substit
 import { resolveEngineValuatedAmount } from "@/lib/tax-engine/property-valuation";
 import { checkCorporateGiftRule } from "@/lib/calc/prior-gift-corporate-rule";
 import { presumedItemIssue } from "@/lib/tax-engine/presumed-inheritance";
+import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
+import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
+import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { nonPayerNaturalIds } from "@/lib/calc/inheritance-required-inputs";
+import { presumedGrandchildHint } from "@/lib/calc/inheritance-required-inputs";
+import { INH } from "@/lib/tax-engine/legal-codes";
+import { PRESUMED_CATEGORY_META } from "@/components/calc/inheritance/presumed/presumed-category-meta";
 import { checkMarriageBirthGiftRule } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { checkDeceasedDonorRule } from "@/lib/calc/prior-gift-deceased-rule";
 import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
@@ -65,7 +72,6 @@ export function validateFamilyBusinessDates(
     | {
         heirBirthDate?: string;
         heirEngagementStartDate?: string;
-        heirCEOAppointDate?: string;
         decedentShareAcquiredDate?: string;
         decedentCEOPeriods?: Array<{ startDate: string; endDate: string }>;
       }
@@ -78,9 +84,6 @@ export function validateFamilyBusinessDates(
   }
   if (fb.heirEngagementStartDate && fb.heirEngagementStartDate > deathDate) {
     return "가업종사 시작일이 상속개시일보다 늦습니다 (§15③2호나는 상속개시일 전 종사). 날짜를 확인하세요.";
-  }
-  if (fb.heirCEOAppointDate && fb.heirCEOAppointDate < deathDate) {
-    return "대표이사 취임(예정)일이 상속개시일보다 이릅니다 (§15③2호라는 신고기한 후 2년 이내). 날짜를 확인하세요.";
   }
   // Phase 2 — 피상속인 요건 날짜 정합성 (상증령 §15③1호)
   if (fb.decedentShareAcquiredDate && fb.decedentShareAcquiredDate > deathDate) {
@@ -134,6 +137,7 @@ export function validateAdditionalFamilyBusinesses(
         additionalFamilyBusinesses?: Array<{
           operatingYears: number;
           businessValue: number;
+          estateItemIds?: string[];
           label?: string;
         }>;
       }
@@ -145,8 +149,8 @@ export function validateAdditionalFamilyBusinesses(
     if (b.businessValue > 0 && b.operatingYears < 10) {
       return `${name} — 영위 10년 미만은 가업이 아닙니다 (상증법 §18의2① 가업 정의). 영위연수를 확인하세요.`;
     }
-    if (b.operatingYears >= 10 && b.businessValue <= 0) {
-      return `${name} — 가업상속재산가액을 입력하세요. (미사용 시 추가 가업 항목을 삭제)`;
+    if (b.operatingYears >= 10 && b.businessValue <= 0 && !b.estateItemIds?.length) {
+      return `${name} — 이 가업의 재산을 고르세요. (쓰지 않으면 추가 가업 항목을 삭제)`;
     }
   }
   return null;
@@ -276,6 +280,70 @@ export function validatePresumedItem(
 }
 
 // ────────────────────────────────────────────────────
+// PresumedInheritanceItem — 상속인이 아닌 사람 배분 차단 (⑧·⑫·배분 칸·해제 버튼 단일 소스, N-20 · Q-19)
+// ────────────────────────────────────────────────────
+
+/**
+ * 추정상속재산을 배분받을 수 없는 사람 — 영리법인 · 수유자 · 비영리법인.
+ * 상속인(상증법 §2 4호 — 대습상속인·포기자·자녀 전원 포기로 상속인이 된 손자녀 수유자 카드 포함)은 들어가지 않는다.
+ * 며느리·선순위 상속인이 있는 후순위는 `nonPayerAllocationIssues`(모든 재산 공통)가 맡는다.
+ */
+export function presumedNonHeirIds(heirs: readonly Heir[]): Set<string> {
+  const heirIds = statutoryHeirIds(heirs);
+  const nonPayers = nonPayerNaturalIds(heirs);
+  return new Set(heirs.filter((h) => !heirIds.has(h.id) && !nonPayers.has(h.id)).map((h) => h.id));
+}
+
+const presumedRecipientKind = (h: Heir) =>
+  isForProfitCorporate(h) ? "영리법인" : h.relation === "corporate" ? "비영리법인" : "수유자";
+
+/**
+ * 상속인이 아닌 사람에게 금액을 배분한 추정상속재산 — 상속인이 받은 것으로 보는 재산이다(§15, 재삼46014-1069).
+ * 그대로 계산하면 영리법인 몫의 산출세액이 면제돼 세액이 줄고, 수유자·비영리법인 몫은 부표 2·배부표에서 상속인 몫이 빠진다.
+ * 가산액이 0원인 항목은 엔진이 배분을 읽지 않아 보지 않는다.
+ */
+export function presumedNonHeirAllocationIssues(input: {
+  presumedItems?: readonly PresumedInheritanceItem[];
+  heirs: readonly Heir[];
+  deathDate?: string;
+}): { index: number; path: (string | number)[]; message: string }[] {
+  const ids = presumedNonHeirIds(input.heirs);
+  if (ids.size === 0) return [];
+  return (input.presumedItems ?? []).flatMap((item, index) => {
+    if (evaluatePresumedItem(item, input.deathDate).addedAmount <= 0) return [];
+    const alloc = item.heirAllocations?.find((a) => a.amount > 0 && ids.has(a.heirId));
+    const h = alloc && input.heirs.find((x) => x.id === alloc.heirId);
+    if (!h) return [];
+    const kind = presumedRecipientKind(h);
+    const name = h.name?.trim();
+    const who = name ? `「${name}」(${kind})` : `「${kind}」(이름 없음)`;
+    return [
+      {
+        index,
+        path: ["presumedItems", index, "heirAllocations"],
+        message: `추정상속재산 「${PRESUMED_CATEGORY_META[item.category].label}」: 배분받은 ${who}에게는 배분할 수 없습니다. 추정상속재산은 상속인이 받은 것으로 봅니다(${INH.PRESUMPTION} · ${INH.TAXPAYER_SHARE}). 2단계의 「상속인 아닌 배분 해제」를 누르세요.${presumedGrandchildHint(h, input.heirs)}`,
+      },
+    ];
+  });
+}
+
+/**
+ * 상속인이 아닌 사람의 배분이 있던 항목은 배분을 통째로 비운다(미입력 = 상속인의 법정상속분).
+ * 그 사람 몫만 지우면 남은 일부 배분자가 가산액 전부를 받는다 — 배분 합계는 비율로만 쓰인다.
+ */
+export function releaseNonHeirPresumedAllocations(
+  presumedItems: readonly PresumedInheritanceItem[],
+  heirs: readonly Heir[],
+): PresumedInheritanceItem[] {
+  const ids = presumedNonHeirIds(heirs);
+  return presumedItems.map((item) =>
+    item.heirAllocations?.some((a) => a.amount > 0 && ids.has(a.heirId))
+      ? { ...item, heirAllocations: undefined }
+      : item,
+  );
+}
+
+// ────────────────────────────────────────────────────
 // PriorGift — 영리법인 corporateGiftComputedTax 필수
 // ────────────────────────────────────────────────────
 
@@ -324,6 +392,7 @@ export function validateHeirReferences(
   estateItems: EstateItem[],
   debtItems: DebtItem[],
   presumedItems: PresumedInheritanceItem[],
+  exemptions: Array<{ ruleId: string; heirAllocations?: { heirId: string }[] }> = [],
 ): string[] {
   const heirIds = new Set(heirs.map((h) => h.id));
   const errors: string[] = [];
@@ -351,6 +420,7 @@ export function validateHeirReferences(
   checkAllocs("자산", estateItems);
   checkAllocs("채무", debtItems);
   checkAllocs("추정상속재산", presumedItems);
+  checkAllocs("비과세 재산", exemptions.map((x) => ({ ...x, id: x.ruleId })));
 
   // 대습상속(민법 §1001) 입력 검증 (2026-06-09, 결정-C) — sibling 파일 위임(800줄 정책)
   errors.push(...validateSubstituteHeirs(heirs));

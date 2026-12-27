@@ -226,7 +226,7 @@ export function ResidencePeriodSection({
               <span>해당 주택에 실제 거주한 총 개월 수 (표2 거주분 공제율). 위 「거주 기간 입력」 토글을 켜면 입주일·퇴거일 구간으로 입력할 수 있습니다.</span>
               {landHoldingResidenceHint && (
                 <span data-testid="residence-land-holding-hint" className="mt-1 block">
-                  토지를 건물보다 나중에 취득해 토지분 거주기간은 토지 보유기간 안의 거주만 셉니다. 개월 수로 입력하면 토지 보유기간을 상한으로 계산하니, 입주·퇴거일 구간으로 입력하면 겹친 기간만 셉니다.
+                  토지를 건물보다 나중에 취득해 토지분 거주기간은 토지 보유기간 안의 거주만 셉니다(장기보유특별공제 기준). 개월 수로 입력하면 토지 보유기간을 상한으로 계산하니, 입주·퇴거일 구간으로 입력하면 겹친 기간만 셉니다.
                 </span>
               )}
             </>

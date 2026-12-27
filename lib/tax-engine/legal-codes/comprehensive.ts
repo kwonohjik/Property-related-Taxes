@@ -135,6 +135,13 @@ export const COMPREHENSIVE_CONST = {
   /** 1세대1주택자 세액공제 최대 상한 (80%) */
   ONE_HOUSE_MAX_CREDIT_RATE:   0.80,
 
+  /** 2020 귀속 고령자 공제율 (구 §9⑥ · 법률 제16109호) — 2021 귀속의 직전연도 상당액 전용 */
+  SENIOR_RATE_60_2020:         0.10,
+  SENIOR_RATE_65_2020:         0.20,
+  SENIOR_RATE_70_2020:         0.30,
+  /** 2020 귀속 고령자·장기보유 합산 한도 (구 §9⑤) */
+  ONE_HOUSE_MAX_CREDIT_RATE_2020: 0.70,
+
   // ── 세부담 상한율 ──
   /** 일반 세부담 상한율 (150%) — 종합부동산세법 §10 (구 다주택 300% 조항 삭제, 현행 단일 상한) */
   TAX_CAP_RATE_GENERAL:        1.50,

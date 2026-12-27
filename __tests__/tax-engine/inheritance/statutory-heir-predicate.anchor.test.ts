@@ -243,6 +243,13 @@ describe("1단계 안내", () => {
     expect(isLowerRankHeir(gaveUp(child), [spouse, gaveUp(child)])).toBe(false);
     expect(heirStatusOf(spouse, [spouse, sibling])).toBeNull();
     expect(heirStatusOf(gaveUp(child), [spouse, gaveUp(child)])).toEqual({ badge: "상속포기" });
+    // 배우자가 없고 자녀가 모두 포기 — 손자녀를 어떻게 넣는지 · 포기한 자녀가 있는데 남은 「자녀」 카드 — 손자녀일 수 있다
+    expect(heirStatusOf(gaveUp(child), [gaveUp(child)])).toEqual({ badge: "상속포기", notice: expect.stringContaining("「세대생략 할증 대상」을 켜세요") });
+    const second = card("손자를 자녀로", "child");
+    expect(heirStatusOf(second, [gaveUp(child), second])).toEqual({ notice: expect.stringContaining("손자녀이면 「관계 변경」에서 수유자로") });
+    expect(heirStatusOf(gaveUp(child), [gaveUp(child), second])).toEqual({ badge: "상속포기" });
+    expect(heirStatusOf(second, [spouse, gaveUp(child), second])).toBeNull();
+    expect(heirStatusOf(second, [child, second])).toBeNull();
     expect(heirStatusOf(grandchild, [child, grandchild])).toBeNull();
     expect(heirStatusOf(grandchild, [gaveUp(child), grandchild])).toMatchObject({ badge: "상속인" });
     expect(heirStatusOf(card("며느리", "other", { isHeir: false }), [child])).toBeNull();

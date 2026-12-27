@@ -136,7 +136,8 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     id: "NTBL.UNDER_FILING_PENALTY",
     citation: "국세기본법 §47의3",
     // NH-39 — 「농어촌특별세법」에 따른 신고 제외 괄호가 빠지면 농특세 추가분에 과소신고가산세를 붙이지 않는 근거가 사라진다.
-    keywords: ["과소신고", "초과신고", "과소신고납부세액등", "100분의 10", "「농어촌특별세법」에 따른 신고는 제외한다"],
+    // §47의3④ — 적용제외는 사유에 해당하는 「부분」에만(상속·증여 적용제외 금액 칸)
+    keywords: ["과소신고", "초과신고", "과소신고납부세액등", "100분의 10", "「농어촌특별세법」에 따른 신고는 제외한다", "이와 관련하여 과소신고하거나 초과신고한 부분에 대해서는"],
     keywordMode: "ALL",
   },
   {
@@ -269,6 +270,8 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     id: "NTBL.PENALTY_REDUCTION",
     citation: "국세기본법 §48",
     keywords: [
+      // 수정신고 감면의 배제 괄호(§48②1호)
+      "경정할 것을 미리 알고 과세표준수정신고서를 제출한 경우는 제외한다",
       "납세자가 의무를 이행하지 아니한 데에 정당한 사유가 있는 경우",
       "1개월 이내에 수정신고한 경우: 해당 가산세액의 100분의 90에 상당하는 금액",
       "1년 6개월 초과 2년 이내에 수정신고한 경우: 해당 가산세액의 100분의 10에 상당하는 금액",
@@ -342,6 +345,17 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
       "부정행위의 유형",
       "대통령령으로 정하는 사기나 그 밖의 부정한 행위",
       "조세범 처벌법",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // common.ts AMENDMENT_NOTIFIED_DECREE_29 — 「미리 알고」의 뜻
+    id: "NTBL_DECREE.AMENDMENT_NOTIFIED",
+    citation: "국세기본법 시행령 §29",
+    keywords: [
+      "경정 또는 결정할 것을 미리 알고 신고를 한 경우는 다음 각 호의 어느 하나에 해당하는 경우로 한다",
+      "세무공무원이 조사에 착수한 것을 알고",
+      "과세자료 해명 통지를 받고",
     ],
     keywordMode: "ALL",
   },

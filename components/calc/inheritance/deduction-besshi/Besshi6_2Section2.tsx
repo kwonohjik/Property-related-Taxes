@@ -42,6 +42,10 @@ interface Props {
   data: Besshi6_2Data;
 }
 
+/** 지분 — 분수 표기가 있으면 그대로, 직접 입력 모드(동거 선언 1인 = 전부)는 % */
+const shareText = (label: string | undefined, share: number | undefined) =>
+  label ?? (share != null ? `${(share * 100).toFixed(0)}%` : "");
+
 export function Besshi6_2Section2({ data }: Props) {
   // 공식 서식 4행 패딩 (현행 max(heirRows,3) → max(heirRows,4)로 통일)
   const minRows = Math.max(data.heirRows.length, 4);
@@ -243,9 +247,7 @@ export function Besshi6_2Section2({ data }: Props) {
               </td>
               {/* ⑤지분: col7-8=span2 */}
               <td className={A} colSpan={2}>
-                {row.cohabitShare != null
-                  ? `${(row.cohabitShare * 100).toFixed(0)}%`
-                  : ""}
+                {shareText(row.cohabitShareLabel, row.cohabitShare)}
               </td>
               {/* ⑥10년이상동거: col9-10=span2 */}
               <td className={V + " text-center"} colSpan={2}>
@@ -261,9 +263,7 @@ export function Besshi6_2Section2({ data }: Props) {
               </td>
               {/* ⑧충족지분: col18-19=span2 */}
               <td className={A} colSpan={2}>
-                {row.qualifiedShare != null
-                  ? `${(row.qualifiedShare * 100).toFixed(0)}%`
-                  : ""}
+                {shareText(row.qualifiedShareLabel, row.qualifiedShare)}
               </td>
             </tr>
           ))}
@@ -290,9 +290,7 @@ export function Besshi6_2Section2({ data }: Props) {
               ⑨ 계
             </td>
             <td className={A} colSpan={2}>
-              {data.totalQualifiedShare != null
-                ? `${(data.totalQualifiedShare * 100).toFixed(0)}%`
-                : ""}
+              {shareText(data.totalQualifiedShareLabel, data.totalQualifiedShare)}
             </td>
           </tr>
         </tbody>

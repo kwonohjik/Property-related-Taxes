@@ -18,6 +18,7 @@ import { bgRoundMarriageBirthApiIssue } from "@/lib/calc/transfer-bg-round-marri
 import { bgR6PriorGiftIssue } from "@/lib/calc/transfer-bg-r6-gate";
 import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { PRE_DESIGNATION_CONTRACT_EXCLUSION } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { successorAptMaxResidenceMonths } from "@/lib/tax-engine/redevelopment-lthd";
 import { toDate } from "./date-coerce";
 import { refineBgDonorBuilt } from "./transfer-tax-schema-donor-built";
@@ -50,6 +51,7 @@ import { employeeHousingUsageStatusIssue } from "@/lib/calc/employee-housing-usa
 import { duplicateUnavoidableOutsideCapitalRows } from "@/lib/calc/house-row-required-issues";
 import { duplicateUnavoidableOutsideCapitalMessage } from "@/lib/calc/house-row-required-issues";
 import { priorGiftDateAfterIssue } from "@/lib/calc/prior-gift-date-rule";
+import { carryoverResidenceBasisText } from "@/lib/calc/residence-interval-validate";
 
 type Issue = (path: (string | number)[], message: string) => void;
 const issuer = (ctx: z.RefinementCtx): Issue => (path, message) =>
@@ -80,6 +82,7 @@ type HouseRow = {
   isUnavoidableOutsideCapital?: boolean;
   isRedevelopmentZone?: boolean;
   redevelopmentZoneUnknown?: boolean;
+  saleDepositReceived?: boolean;
 };
 
 /**
@@ -541,9 +544,12 @@ export function refinePrimaryAcquisitionInputs(data: PrimaryLike, ctx: z.Refinem
       priorResidenceStartDate: rd?.priorResidenceStartDate,
     })
   ) {
+    const gift = data.carryoverTaxation;
     issue(
       ["redevelopment", "priorResidenceStartDate"],
-      "증여받은 종전주택의 거주는 증여일 이후만 종전주택 거주로 셉니다 — 증여 전 동일세대 거주는 giftPriorHouseholdResidenceMonths로 보내세요 (소득세법 시행령 §154① · §162①5호)",
+      data.acquisitionCause === "carryover_gift"
+        ? `이월과세로 증여받은 종전주택의 거주는 증여 등기접수일 이후만 종전주택 거주로 보냅니다 — 증여 전 동일세대 거주는 carryoverTaxation.donorPriorHouseholdResidenceMonths로 보내세요. ${carryoverResidenceBasisText({ donorRelation: gift?.donorRelation, sameHousehold: gift?.donorSameHouseholdContinuous === true })}`
+        : "증여받은 종전주택의 거주는 증여일 이후만 종전주택 거주로 셉니다 — 증여 전 동일세대 거주는 giftPriorHouseholdResidenceMonths로 보내세요 (소득세법 시행령 §154① · §162①5호)",
     );
   }
   if (rd && rd.subject === "apt" && (rd.isSuccessorMember === true || landContributedApt) && rd.completionDate) {
@@ -606,6 +612,40 @@ export function refineBgPriorGiftDates(
   (data.generalBuildingShares ?? []).forEach((s, i) => check(s.burdenedGiftInfo, ["generalBuildingShares", i, "burdenedGiftInfo"]));
 }
 
+/**
+ * SR1225-93 — 부담부증여의 채무액 부분은 공고 전 매매계약(영 §167의10①11호 등)에 해당하지 않는다(국세청 회신).
+ * ⑤ · ⑧ · ④는 같은 범위 술어(`pre-designation-contract-scope.ts`)로 칸을 닫는다 — API로 직접 보낸 사실은 여기서 막는다.
+ */
+function refineBurdenedGiftPreDesignationContract(
+  data: { transferType?: string; acquisitionCause?: string; houses?: ReadonlyArray<HouseRow> },
+  ctx: z.RefinementCtx,
+) {
+  if (data.transferType !== "burdened_gift" && data.acquisitionCause !== "burdened_gift") return;
+  const i = (data.houses ?? []).findIndex((h) => h.saleDepositReceived === true);
+  if (i < 0) return;
+  const w = PRE_DESIGNATION_CONTRACT_EXCLUSION;
+  issuer(ctx)(
+    ["houses", i, "saleDepositReceived"],
+    `부담부증여의 채무액 부분은 공고 전 매매계약 중과 배제(${w.TWO_HOUSE_BASIS} 등)에 해당하지 않습니다(${w.BURDENED_GIFT_RULING}) — 계약금 수령 사실을 보내지 마세요.`,
+  );
+}
+
+/**
+ * SR1225-36 — 개수만 받은 권리(`undatedRightCount`). 명부 · 권리 목록이 있으면 정밀 판정이 이 값을 읽지 않고(조용히 버려진다),
+ * 권리 목록과 함께면 같은 권리를 두 번 센다. 엔진은 주택 양도의 fallback에서만 읽는다(겸용 · 재개발 · 비주택은 닿지 않는다).
+ */
+function refineUndatedRightCount(
+  data: { propertyType?: string; undatedRightCount?: number; houses?: ReadonlyArray<unknown>; presaleRights?: ReadonlyArray<unknown> },
+  ctx: z.RefinementCtx,
+) {
+  if (!data.undatedRightCount) return;
+  const issue = issuer(ctx);
+  if ((data.houses?.length ?? 0) > 0 || (data.presaleRights?.length ?? 0) > 0)
+    issue(["undatedRightCount"], "조합원입주권·분양권 수는 보유 주택 목록·분양권·입주권 목록과 함께 보낼 수 없습니다 — 목록에 입력하세요.");
+  else if (data.propertyType !== "housing")
+    issue(["undatedRightCount"], "조합원입주권·분양권 수는 주택 양도에서만 받습니다.");
+}
+
 /** 단건·다건 자산 공용 진입점 — `propertySchema`·`propertyItemSchema` superRefine에서 부른다. */
 export function refinePropertyRequiredInputs(
   data: PrimaryLike &
@@ -614,6 +654,8 @@ export function refinePropertyRequiredInputs(
   ctx: z.RefinementCtx,
 ) {
   refineHouseExclusionInputs(data.houses, ctx, data.transferDate, data.sellingHouseId);
+  refineBurdenedGiftPreDesignationContract(data, ctx); // SR1225-93
+  refineUndatedRightCount(data, ctx); // SR1225-36
   refineBurdenedGiftInputs(data, ctx);
   refineBgPriorGiftDates(data as Parameters<typeof refineBgPriorGiftDates>[0], ctx); // 사전증여 증여일 > 증여일(= 양도일) — 모든 진입점
   refineBgDonorBuilt(data as Parameters<typeof refineBgDonorBuilt>[0], ctx); // 부담부증여 × 증여자 신축·증축 (PR-4)

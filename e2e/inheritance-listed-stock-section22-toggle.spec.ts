@@ -10,7 +10,7 @@
  *   S-2-d: 토글 ON → OFF 복귀 확인
  *
  * 검증 방식:
- *   §22 reflect은 [적용] 버튼 경로가 필요하므로,
+ *   §22 반영은 4단계 순 금융재산 칸에서 확인해야 하므로,
  *   e2e는 토글 표시·ON/OFF 전환·펼침 안내 텍스트 변화로 검증.
  *
  * 정책:
@@ -55,7 +55,7 @@ test.describe("S-2: 상장주식 §22② 최대주주 토글 (F-1)", () => {
     await openListedStockCard(page);
 
     // OFF 기본: ToggleCard children 펼침 안내 미표시
-    const guide = page.getByText(/\[적용\] 버튼으로 반영/);
+    const guide = page.getByText(/제안값에서 이 주식을 뺐습니다/);
     await expect(guide).toHaveCount(0);
   });
 
@@ -68,7 +68,7 @@ test.describe("S-2: 상장주식 §22② 최대주주 토글 (F-1)", () => {
     await page.getByText("최대주주에 해당", { exact: true }).click();
 
     // ON: children 펼침 안내 표시
-    await expect(page.getByText(/\[적용\] 버튼으로 반영/).first()).toBeVisible();
+    await expect(page.getByText(/제안값에서 이 주식을 뺐습니다/).first()).toBeVisible();
   });
 
   test("S-2-d: 토글 ON → OFF 복귀 시 안내 재소멸", async ({ page }) => {
@@ -78,10 +78,10 @@ test.describe("S-2: 상장주식 §22② 최대주주 토글 (F-1)", () => {
 
     // ON
     await page.getByText("최대주주에 해당", { exact: true }).click();
-    await expect(page.getByText(/\[적용\] 버튼으로 반영/).first()).toBeVisible();
+    await expect(page.getByText(/제안값에서 이 주식을 뺐습니다/).first()).toBeVisible();
 
     // OFF 복귀
     await page.getByText("최대주주에 해당", { exact: true }).click();
-    await expect(page.getByText(/\[적용\] 버튼으로 반영/)).toHaveCount(0);
+    await expect(page.getByText(/제안값에서 이 주식을 뺐습니다/)).toHaveCount(0);
   });
 });

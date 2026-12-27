@@ -192,6 +192,12 @@ function CandidateCard({
                 <>가업상속공제적용률 {(candidate.appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}% (이력 값)</>
               )}
             </div>
+            {a.receivedRatio !== undefined && (
+              <p className="mt-1 text-caption text-amber-700 dark:text-amber-300" data-testid="fb-history-partial-share">
+                가업상속인은 이 자산의 일부({(Math.min(99.99, Math.max(0.01, a.receivedRatio * 100))).toFixed(2).replace(/\.?0+$/, "")}%)만 받았습니다. 위 평가액은 자산 전체
+                금액입니다 — 지분율을 입력하는 양도면 그대로 쓰고, 아니면 불러온 뒤 양도하는 몫의 금액으로 고치세요.
+              </p>
+            )}
           </button>
         ))}
       </div>

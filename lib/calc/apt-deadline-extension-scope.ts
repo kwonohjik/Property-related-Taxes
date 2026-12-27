@@ -116,21 +116,25 @@ export function aptDeadlineExtensionIncomplete(ext: AptDeadlineExtensionForm | u
 const isGated = (article: SharedRentalArticle) => APT_DEADLINE_GATED_ARTICLES.includes(article);
 
 /**
- * 2호(다주택 중과 축) — 명부 행·양도 주택 선언이 ⑪ 게이트 대상인가: 장기임대 선언 + 아파트 + 유형 가·나·라·마.
- * 사목(G)은 같은 목의 자체 양도기한이 대체한다(가목2) 단서 등) — 대상 아님. 유형 미선택(legacy)도 목을 모르므로 아님.
+ * 2호(다주택 중과 축) — 명부 행·양도 주택 선언이 ⑪ 게이트 대상인가: 장기임대 선언 + 아파트 + 유형 가·나·라·마 + 도시형 생활주택인
+ * 아파트가 아님. 사목(G)은 같은 목의 자체 양도기한이 대체한다(가목2) 단서 등) — 대상 아님. 유형 미선택(legacy)도 목을 모르므로 아님.
+ * 아·자목은 도시형 질문을 받지만(SR1225-01) ⑪ 기한이 없다 — 도시형 질문 범위에서 파생하지 않고 따로 건다.
  */
 export function rentalDeclarationAptDeadlineInScope(d: RentalDeclaration | undefined): boolean {
-  return rentalDeclarationUrbanLifeQuestionInScope(d) && d?.isUrbanLifeHousingApartment !== true;
+  if (!d?.isLongTermRental || !d.isApartment || !d.rentalType) return false;
+  return isGated(ARTICLE_BY_RENTAL_TYPE[d.rentalType]) && d.isUrbanLifeHousingApartment !== true;
 }
 
 /**
- * 2호 — 「도시형 생활주택인 아파트인가」를 묻는 선언: 위 ⑪ 게이트 범위와 같다(가목2) 괄호 「도시형 생활주택인 아파트는 제외한다.
- * 이하 이 목, 나목2)ㆍ라목8) 및 마목4)에서 같다」가 바로 이 양도기한에만 걸린다). 「예」면 ⑪ 연장 사실은 묻지도 싣지도 않는다
- * (엔진 `check.ts` (m) 게이트 · `toNormalizedFromHouse`와 같은 조건). ⑤·④가 같은 술어를 쓴다.
+ * 2호 — 「도시형 생활주택인 아파트인가」를 묻는 선언: 가·나·라·마목 아파트(가목2) 괄호 「도시형 생활주택인 아파트는 제외한다.
+ * 이하 이 목, 나목2)ㆍ라목8) 및 마목4)에서 같다」 — 양도기한)와 아·자목 아파트(SR1225-01 — 민간임대주택법 §2 6호의2 괄호로 도시형
+ * 아파트는 단기민간임대주택 아파트 제외에 들지 않는다 · 엔진 `isApartmentRestrictedForArticle`). 「예」면 ⑪ 연장 사실은 묻지도 싣지도
+ * 않는다(엔진 `check.ts` (m) 게이트 · `toNormalizedFromHouse`와 같은 조건). ⑤·④가 같은 술어를 쓴다.
  */
 export function rentalDeclarationUrbanLifeQuestionInScope(d: RentalDeclaration | undefined): boolean {
   if (!d?.isLongTermRental || !d.isApartment || !d.rentalType) return false;
-  return isGated(ARTICLE_BY_RENTAL_TYPE[d.rentalType]);
+  const article = ARTICLE_BY_RENTAL_TYPE[d.rentalType];
+  return isGated(article) || article === "아" || article === "자";
 }
 
 /**

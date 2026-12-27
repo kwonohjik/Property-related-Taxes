@@ -8,6 +8,7 @@
  *   CMP-5. 개발제한구역 감면(조특법 §77의3) — 필지마다 감면율(40% · 25% · 없음)을 정해 보인다
  *   CMP-7. 토지·건물을 따로 취득한 주택 — 개발제한구역 감면을 토지분·건물분으로 나눠 판정한다
  *   CMP-8. 환산 필지 + 실가 필지 — 상세명세서가 필지마다 산정방식(환산취득가·실거래가, 개산공제·양도비)을 적는다
+ *   CMP-9. 감정가액 + 실가 함께 양도 — 합계 줄 산정방식 이름 · 차감되지 않은 자본적지출 주석
  *   CMP-6. 대토보상 감면(조특법 §77의2) — 사업인정고시일 2년 전까지 취득한 필지만 감면대상으로 보인다
  * 세액은 DB 세율에 따라 달라 단언하지 않는다(vitest anchor `companion-multi-parcel.anchor.test.ts`가 mock 세율로 고정).
  */
@@ -141,6 +142,17 @@ test.describe("함께 양도 둘째 자산 다필지", () => {
     await expect(body).toContainText("환산 필지의 자본적지출·양도비 1,000,000은 필요경비개산공제로 갈음되어 차감되지 않습니다");
     await expect(body).not.toContainText("(실제 거래가액)");
     await page.screenshot({ path: "test-results/cmp-8-result.png", fullPage: true });
+  });
+
+  test("CMP-9: 감정가액 토지 + 실가 토지 → 합계 줄은 「감정가액」, 차감되지 않은 금액은 신고서 주석에", async ({ page }) => {
+    const appraised = land(1, { acquisitionMethod: "appraisal", isAppraisalAcquisition: true, fixedAcquisitionPrice: "200,000,000", standardPriceAtAcq: "100000000", capitalExpenditure: "1000000" });
+    await seed(page, land(2), appraised);
+    await calculate(page);
+    const body = page.locator("body");
+    await expect(body).toContainText("산정방식: 실거래가·감정가액", { timeout: 30_000 });
+    await expect(body).not.toContainText("산정방식: 실거래가·환산취득가");
+    await expect(body).toContainText("자본적지출·양도비 1,000,000은 필요경비개산공제로 갈음되어 차감되지 않습니다");
+    await page.screenshot({ path: "test-results/cmp-9-result.png", fullPage: true });
   });
 
   test("CMP-5: 개발제한구역 감면 — 필지마다 감면율을 정해 보인다", async ({ page }) => {

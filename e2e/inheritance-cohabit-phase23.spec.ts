@@ -164,16 +164,17 @@ test.describe("G4 — 부수토지 면적한도 입력 블록", () => {
     await expect(page.getByTestId("ancillary-land-partial-warning")).toBeVisible();
   });
 
-  test("E2E-G4-4: 4필드 전부 입력 시 partial 경고 사라짐", async ({ page }) => {
+  test("E2E-G4-4: 다섯 칸 전부 입력 시 partial 경고 사라짐", async ({ page }) => {
     await goToStep4WithCohabitChild(page);
 
-    // ⚠️ isPartial은 **4필드**(면적·정착면적·지역·공시지가)를 센다
-    //    (CohabitAncillaryLandBlock.tsx:63). 종전 3필드 시드로는 경고가 사라지지 않는다.
+    // isPartial은 다섯 칸(면적·정착면적·지역·토지 기준시가·건물 기준시가)을 센다
     await page.getByTestId("ancillary-land-area-input").locator("input").fill("500");
     await page.getByTestId("building-footprint-area-input").locator("input").fill("100");
     await page.getByTestId("ancillary-land-std-price-input").locator("input").fill("1000000");
     // 지역 라디오 선택 — 수도권 주거·상업·공업
     await page.getByText("수도권 주거·상업·공업").click();
+    await expect(page.getByTestId("ancillary-land-partial-warning")).toBeVisible(); // 건물 기준시가가 아직 비었다
+    await page.getByTestId("ancillary-building-std-price-input").locator("input").fill("500000");
 
     await expect(page.getByTestId("ancillary-land-partial-warning")).not.toBeVisible();
   });
@@ -230,11 +231,38 @@ test.describe("Phase 4 — §23의2② 부득이 사유 배열 입력", () => {
 
     // 유형 Select에서 overseas_grad 선택
     await page.getByTestId("cohabit-reason-type-select-0").click();
-    await page.getByText("국외 대학원 — 불인정").click();
+    await page.getByRole("option", { name: /국외 학교 취학/ }).click();
 
     // 경고 텍스트 노출
     await expect(page.getByTestId("cohabit-reason-overseas-warning-0")).toBeVisible();
     await expect(page.getByText("부득이한 사유에 해당하지 않습니다")).toBeVisible();
+  });
+
+  test("E2E-P4-5: 요양은 질병 요건에 답해야 다음 단계로 간다 — 아니오면 단절로 다시 센다", async ({ page }) => {
+    await setupStep0WithCohabitChild(page);
+    const start = page.getByTestId("cohabit-start-date-input");
+    for (const [label, v] of [["연도", "2010"], ["월", "1"], ["일", "1"]]) await start.getByLabel(label).fill(v);
+    await page.getByRole("switch", { name: /부득이한 사유 있음/ }).click();
+    await page.getByTestId("cohabit-reason-add-button").click();
+    await page.getByTestId("cohabit-reason-type-select-0").click();
+    await page.getByRole("option", { name: /질병 치료·요양/ }).click();
+    const row = page.getByTestId("cohabit-reason-row-0");
+    const dates = [["2018", "1", "1"], ["2018", "9", "1"]];
+    for (const [i, d] of dates.entries()) {
+      for (const [k, label] of ["연도", "월", "일"].entries()) await row.getByLabel(label).nth(i).fill(d[k]);
+    }
+    await expect(page.getByTestId("cohabit-reason-effect-badge-0")).toHaveText("질병 요건 답 필요");
+
+    await closeHeirEditModal(page);
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await expect(page.getByTestId("inheritance-step-error")).toContainText("1년 이상 치료·요양이 필요한 질병인가");
+
+    await page.locator('[data-testid^="heir-table-row-"]').first().click();
+    await page.getByRole("radio", { name: /아니오 — 동거가 끊긴/ }).click();
+    await expect(page.getByTestId("cohabit-years-restart")).toContainText("2018-09-01부터 다시 셉니다");
+    await closeHeirEditModal(page);
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await expect(page.getByTestId("inheritance-step-error")).toHaveCount(0);
   });
 
   test("E2E-P4-4: 사유 삭제 → 행 제거됨", async ({ page }) => {

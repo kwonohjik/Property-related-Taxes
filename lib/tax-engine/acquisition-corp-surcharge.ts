@@ -14,7 +14,8 @@
  *   §13의2① 1호 단서: 시행령 §28의2 8호 나목 5종만 (주택건설사업자 등)
  */
 
-import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { ACQUISITION, ACQUISITION_CONST, ACQUISITION_NON_REALTY } from "./legal-codes";
+import { isFactorySurchargeObject, isRealtyProperty, ratePercentText } from "./acquisition-non-realty-rate";
 import { isLuxuryCorpProvisoHousing } from "./acquisition-surcharge/luxury";
 
 // ============================================================
@@ -99,6 +100,7 @@ export interface CorpSurchargeResult {
    * - headquarters_metro_combined: §13①+§13② 중복 (표준세율 × 3)
    * - factory_land: §13① 공장 토지 8%
    * - factory_building: §13① 공장 건물 신축 6.8%
+   * - factory_movable: §13① 공장용 차량·기계장비(시행규칙 §7②1호 나목) — §12 세율 + 4%p
    * - excluded: 중과제외업종 해당
    * - not_applicable: 해당 없음
    * - pre17473_metro_corp_housing: 법률 제17473호 부칙 제6조 → 종전 §13② 괄호(대도시 법인 주택 =
@@ -113,6 +115,7 @@ export interface CorpSurchargeResult {
     | "headquarters_metro_combined"
     | "factory_land"
     | "factory_building"
+    | "factory_movable"
     | "excluded"
     | "not_applicable";
   /** 중과 추가 세율 (addRate) — surchargeRate = basicRate + addRate (또는 multiplier 적용) */
@@ -149,6 +152,7 @@ export const CORP_SURCHARGE_TYPE_LABELS = {
   headquarters_metro_combined: "본점·주사무소 신축·증축 + 대도시 법인 동시 중과",
   factory_land: "공장 신설·증설 — 토지",
   factory_building: "공장 신설·증설 — 건축물",
+  factory_movable: "공장 신설·증설 — 공장용 차량·기계장비",
   excluded: "중과 제외 업종",
   not_applicable: "해당 없음",
 } satisfies Record<CorpSurchargeResult["surchargeType"], string>;
@@ -195,6 +199,33 @@ export function assessCorpSurcharge(input: CorpSurchargeInput): CorpSurchargeRes
   // 2. 중과제외업종 해당 → §13② 배제
   // (단, §13①은 업종 제외 없음 — 본점/공장은 업종 무관)
   const hasExcludedBusiness = !!input.excludedBusinessType;
+
+  // 2-1. 부동산 외 물건(§12) — 본점 중과는 「건축물…과 그 부속토지」, §13②는 「부동산」이 대상이라 적용하지 않는다.
+  //      공장 신증설 중과만 공장용 차량·기계장비에 적용한다(시행규칙 §7②1호 나목).
+  if (!isRealtyProperty(input.propertyType)) {
+    if (!input.isNonUrbanFactory || !isFactorySurchargeObject(input.propertyType)) {
+      const chosen = input.isMetropolitanCongestion && (input.isHeadquarterNewBuild || input.isWithin5YearsOfEstablishment);
+      const r = noSurcharge("부동산 외 물건 — 본점·대도시 법인 중과(§13①②) 대상 아님", false, false);
+      return !chosen && !input.isNonUrbanFactory ? r : {
+        ...r,
+        warnings: [`본점·주사무소 중과(${ACQUISITION.HEADQUARTERS_SURCHARGE})와 대도시 법인 중과(${ACQUISITION.METRO_CORP_SURCHARGE})는 건축물·토지만, 공장 신설·증설 중과는 여기에 공장용 차량·기계장비까지만 대상이라(${ACQUISITION_NON_REALTY.FACTORY_OBJECT_SCOPE}) 이 물건에는 적용하지 않았습니다.`],
+      };
+    }
+    const surchargeRate = input.basicRate + ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA;
+    return {
+      isSurcharged: true,
+      surchargeRate,
+      surchargeType: "factory_movable",
+      addRate: ACQUISITION_CONST.HEADQUARTERS_SURCHARGE_EXTRA,
+      reason: `공장 신설·증설 — 공장용 차량·기계장비 중과(§13①): ${ratePercentText(input.basicRate)} + 4%p = ${ratePercentText(surchargeRate)}`,
+      legalBasis: [ACQUISITION.FACTORY_SURCHARGE, ACQUISITION_NON_REALTY.FACTORY_OBJECT_SCOPE],
+      warnings: [
+        `공장용 차량·기계장비는 공장을 신설하거나 증설한 날부터 5년 이내에 취득한 것만 중과하고, 기존 차량·기계장비를 매각·폐기한 날 전후 30일 이내의 대체취득은 제외합니다(${ACQUISITION_NON_REALTY.FACTORY_OBJECT_SCOPE}) — 요건은 확인 필요입니다.`,
+      ],
+      excludesSpecialRate: true,
+      isCorpMetroContext: false,
+    };
+  }
 
   // 3. 비도시형 공장 신증설 (§13①2호)
   // 과밀억제권역과 무관 (산업단지 외 비도시형 공장)

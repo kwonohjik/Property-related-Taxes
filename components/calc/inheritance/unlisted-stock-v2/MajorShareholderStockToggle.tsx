@@ -36,7 +36,7 @@ export function MajorShareholderStockToggle({
     >
       <p className="text-caption text-violet-700 dark:text-violet-300/80">
         ⓘ 상증법 <strong>§22②</strong> — 최대주주가 보유한 주식은 금융재산 상속공제 대상에서{" "}
-        <strong>제외</strong>됩니다. (§63③ 최대주주 할증평가는 별도 개념)
+        <strong>제외</strong>됩니다. §63③ 할증평가를 켰다면 여기도 해당하는지 확인하세요.
       </p>
       <div className="flex flex-wrap gap-1.5">
         <LawArticleModal legalBasis="상증법 §22" label="§22② 금융재산 상속공제" />
@@ -54,8 +54,7 @@ export function MajorShareholderStockToggle({
       </div>
       {checked && (
         <div className="rounded border border-violet-300 bg-violet-100/60 p-2 text-caption text-violet-900 dark:text-violet-200 dark:bg-violet-900/40">
-          ✓ §22 순금융재산 <strong>제안값</strong>에 반영됨 — §22 입력 단계에서{" "}
-          <strong>[적용]</strong> 버튼으로 반영하세요.
+          ✓ 순 금융재산 <strong>제안값</strong>에서 이 주식을 뺐습니다. 「공제·세액공제」 단계의 순 금융재산 칸을 비워 두면 그 금액으로 계산합니다.
         </div>
       )}
     </ToneCard>

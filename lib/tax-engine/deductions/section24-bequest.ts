@@ -11,21 +11,13 @@
  *
  * 계획서: docs/00-pm/inheritance-statutory-heir-predicate.plan.md
  */
-import { resolveAllocationsByHeir } from "../inheritance-allocation-deductions";
-import { computeDebtByHeirWithFuneralCap } from "../inheritance-allocation-deductions";
-import { computeExemptByHeir } from "../inheritance-allocation-deductions";
-import { computePresumedByHeir } from "../inheritance-allocation-deductions";
-import { computeLegalShares } from "../inheritance-legal-share";
+import { aggregatePerHeirAmounts } from "../inheritance-per-heir-amounts";
+import type { PerHeirSourceInput } from "../inheritance-per-heir-amounts";
 import { nextRankHeirIds } from "../inheritance-legal-share";
 import { statutoryHeirIds } from "../inheritance-legal-share";
-import { allocationDebtItems } from "../inheritance-tax-estate-steps";
 import type { runEstateValuationSteps } from "../inheritance-tax-estate-steps";
-import type { InheritanceTaxInput } from "../types/inheritance-gift.types";
 
-export type BequestSourceInput = Pick<
-  InheritanceTaxInput,
-  "heirs" | "estateItems" | "debtItems" | "exemptions" | "decedentType" | "presumedItems"
->;
+export type BequestSourceInput = PerHeirSourceInput;
 
 export interface BequestAmounts {
   /** §19① B — 상속인이 아닌 사람이 받은 재산(장례비 빼기 전) */
@@ -46,20 +38,7 @@ export function computeBequestAmounts(
   input: BequestSourceInput,
   estate: ReturnType<typeof runEstateValuationSteps>,
 ): BequestAmounts {
-  const legal = computeLegalShares(input.heirs);
-  const valuated = new Map(estate.valuationResults.map((v) => [v.estateItemId, v.valuatedAmount]));
-  const received = resolveAllocationsByHeir(input.estateItems, (it) => valuated.get(it.id) ?? 0, legal);
-  const debts = computeDebtByHeirWithFuneralCap(
-    allocationDebtItems(input, estate.collateralDebts),
-    legal,
-    estate.funeralDeduction,
-    estate.legacyAggregateDebts,
-  );
-  const exempt = computeExemptByHeir(
-    [...(input.exemptions ?? []), ...estate.legacyCulturalNonTaxable.exemptionItems],
-    new Map((estate.exemptionDetail?.itemResults ?? []).map((r) => [r.ruleId, r.exemptAmount])),
-    legal,
-  );
+  const { received, debts, exempt, presumed } = aggregatePerHeirAmounts(input, estate);
   const deducted = [
     debts.debtPrincipalByHeir,
     debts.publicChargeByHeir,
@@ -69,11 +48,6 @@ export function computeBequestAmounts(
   ];
   const net = (id: string, extra = 0) =>
     Math.max(0, (received.get(id) ?? 0) - extra - deducted.reduce((s, m) => s + (m.get(id) ?? 0), 0));
-  const presumed = computePresumedByHeir(
-    input.presumedItems ?? [],
-    new Map((estate.presumedDetail?.items ?? []).map((r) => [r.id, r.addedAmount])),
-    legal,
-  );
   const sum = (ids: Iterable<string>, of: (id: string) => number) => [...ids].reduce((s, id) => s + of(id), 0);
   const forLimit = (id: string) => net(id, debts.funeralByHeir.get(id) ?? 0);
 

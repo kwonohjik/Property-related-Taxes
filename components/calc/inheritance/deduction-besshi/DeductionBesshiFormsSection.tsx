@@ -47,6 +47,19 @@ interface Props {
   decedentResidentNumber?: string;
 }
 
+/** 「신고서 항목 주석」 — 서식에는 항목명과 금액만 두고 설명은 밖에 적는다 */
+function FormNotes({ title, notes, testId }: { title: string; notes?: string[]; testId: string }) {
+  if (!notes || notes.length === 0) return null;
+  return (
+    <div data-testid={testId} className="text-xs text-slate-700 dark:text-slate-300">
+      <p className="mb-1 font-semibold">신고서 항목 주석 ({title})</p>
+      {notes.map((n) => (
+        <p key={n}>{n}</p>
+      ))}
+    </div>
+  );
+}
+
 export function DeductionBesshiFormsSection({
   result,
   heirs,
@@ -77,8 +90,9 @@ export function DeductionBesshiFormsSection({
         heirs,
         decedentName,
         decedentResidentNumber,
+        deathDate,
       ),
-    [result, estateItems, familyBusinessInput, heirs, decedentName, decedentResidentNumber],
+    [result, estateItems, familyBusinessInput, heirs, decedentName, decedentResidentNumber, deathDate],
   );
   const b6_2 = useMemo(
     () => buildBesshi6_2Data(result, heirs, decedentName, decedentResidentNumber, deathDate),
@@ -94,7 +108,7 @@ export function DeductionBesshiFormsSection({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
         <h3 className="text-sm font-medium text-slate-900 dark:text-slate-100">
-          채무·공과금·장례비·상속공제 명세 (부표3·별지5호·별지1호·별지6호의2)
+          채무·공과금·장례비·상속공제 명세 (부표3·별지5호·별지1호{b6_2 ? "·별지6호의2" : ""})
         </h3>
         <div className="flex items-center gap-2">
           <DeductionBesshiPdfButtons bp3={bp3} b5={b5} b1={b1} deathDate={deathDate} />
@@ -105,8 +119,11 @@ export function DeductionBesshiFormsSection({
       <div className={open ? "block space-y-4 px-4 pb-4" : "hidden space-y-4 px-4 pb-4 print:block"}>
         <Buppyo3FormTable data={bp3} />
         {b5 ? <Besshi5FormTable data={b5} /> : null}
+        <FormNotes title="별지5호" notes={b5?.notes} testId="b5-notes" />
         {b1 ? <Besshi1FormTable data={b1} /> : null}
+        <FormNotes title="별지1호" notes={b1?.notes} testId="b1-notes" />
         {b6_2 ? <Besshi6_2FormTable data={b6_2} /> : null}
+        <FormNotes title="별지6호의2" notes={b6_2?.notes} testId="b6-2-notes" />
       </div>
     </section>
   );

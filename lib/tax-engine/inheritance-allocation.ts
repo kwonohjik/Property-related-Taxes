@@ -41,6 +41,7 @@ import { valueRatioLimit } from "./inheritance-gift-credit-value-ratio";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { sumManualNonHeirGifts } from "./inheritance-allocation-manual-non-heir";
 import { resolveNetShares } from "./inheritance-allocation-net-share";
+import { redistributeNegativeTaxBaseShares } from "./inheritance-allocation-net-share";
 // 800줄 정책 분리 — 기존 import 경로(inheritance-allocation) 유지용 re-export
 export {
   aggregateEstateByHeir,
@@ -102,6 +103,7 @@ export function calcHeirAllocation(
     culturalDeferral,
     giftCreditExcludedByThreshold,
     giftCreditValueRatio,
+    keepNegativeShares,
   } = params;
 
   // §69 율 → 정수 퍼센트 (이산값 0.1·0.07·0.05·0.03 — 부동소수 반올림·절사 회피 위해 임계 비교).
@@ -277,6 +279,25 @@ export function calcHeirAllocation(
   const zeroBaseGiftEcho = (giftTaxBase: number) =>
     !hasTaxBase && giftTaxBase > 0 ? { priorGiftTaxBase: giftTaxBase } : {};
 
+  // 가목 음수 — 조특법 특례 증여가 있으면 문언 계산, 없으면 음수인 사람을 0으로 하고 넘는 금액을 비율로(사용자 결정 2026-12-26)
+  const hasSpecialGift = priorGifts.some((g) => g.specialTreatmentType !== undefined);
+  const redistributed =
+    indirectNumerator < 0 && !hasSpecialGift && !keepNegativeShares
+      ? redistributeNegativeTaxBaseShares({
+          rows: heirs
+            .filter((h) => isForProfitCorporate(h) || isInheritanceTaxPayer(h, heirs))
+            .map((h) => ({
+              id: h.id,
+              direct: isForProfitCorporate(h) ? 0 : directShareOf(taxBaseByDonee.get(h.id) ?? 0),
+            })),
+          indirectNumerator,
+          netShares,
+          computedTaxShareDenominator,
+        })
+      : null;
+  // 0 처리를 한 계산에만 §28② 후단 한도의 비율을 100%로 묶는다
+  const capAtTaxBaseShare = redistributed !== null;
+
   // 상속인별 배부 계산 — Record (JSON-native, Map 직렬화 소실 방지)
   const perHeir: Record<string, HeirTaxBreakdown> = {};
 
@@ -314,6 +335,7 @@ export function calcHeirAllocation(
           notIncludedShare: notIncludedByHeir.get(heir.id) ?? 0,
           indirectNumerator,
           indirectDenominator,
+          indirectOverride: redistributed?.indirectOf.get(heir.id),
           distributableTax,
           computedTaxShareDenominator,
         }),
@@ -379,12 +401,13 @@ export function calcHeirAllocation(
     // BigInt — 2^53 초과 곱셈 정밀도 손실 방지
     const indirectBase = taxableValueShare - giftAmount;
     const indirectTaxBaseShare =
-      indirectDenominator > 0
+      redistributed?.indirectOf.get(heir.id) ??
+      (indirectDenominator > 0
         ? bigIntRoundDiv(
             BigInt(indirectNumerator) * BigInt(indirectBase),
             BigInt(indirectDenominator),
           )
-        : 0;
+        : 0);
 
     // 13-7: 과세표준상당액 = 직접 + 간접
     const taxBaseShare = directTaxBaseShare + indirectTaxBaseShare;
@@ -438,6 +461,8 @@ export function calcHeirAllocation(
         taxBaseShare,
         surcharge: surchargeForHeir,
         giftTaxBase: generalGiftTaxBase,
+        capAtTaxBaseShare,
+        computedTaxShare,
       });
       if (generalGiftTax > 0) {
         priorGiftCredit = Math.min(generalGiftTax, priorGiftCreditLimitForEcho);
@@ -527,6 +552,7 @@ export function calcHeirAllocation(
     creditTaxBaseByDonee: taxBaseByDonee,
     giftCreditExcludedByThreshold,
     giftCreditValueRatio: valueRatioEcho !== undefined,
+    capAtTaxBaseShare,
     // 2001.1.1. 전 상속개시분 — 흡수자 ⑪이 바뀌면 한도 상한(각자가 납부할 상속세액)도 바뀌므로 같은 헬퍼로 다시 낸다
     ...(valueRatioEcho
       ? {
@@ -567,6 +593,7 @@ export function calcHeirAllocation(
     legalShares,
     deferredTax: culturalDeferral?.deferredTax ?? 0,
     surchargeShares: culturalDeferral?.surchargeShares,
+    deductedByHeir: culturalDeferral?.deductedByHeir,
     isFiledOnTime,
     filingRatePct,
   });
@@ -636,6 +663,10 @@ export function calcHeirAllocation(
     indirectDistributionBase: netEstateBase,
     ...netShares.echo,
     indirectNumerator,
+    ...(redistributed ? { clampedTaxBaseShareByHeir: redistributed.clamped } : {}),
+    ...(indirectNumerator < 0 && hasSpecialGift && priorGifts.some((g) => g.specialTreatmentType === undefined)
+      ? { negativeIndirectMixedSpecial: true as const }
+      : {}),
     computedTaxShareDenominator,
     usedLegalShareFallback,
     // 법정상속인이 없으면(영리법인·수유자만) 배분되지 않으므로 echo하지 않는다 — 배부표 행·고지가 사실과 맞게

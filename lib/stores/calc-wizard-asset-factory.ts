@@ -237,6 +237,8 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     landRebuildFootprintUnchanged: false,
     landDecedentAcquisitionDate: "",
     landDonorAcquisitionDate: "",
+    landGiftSameHousehold: "",
+    landDecedentSameHousehold: "",
     landPartDonorSameHousehold: false,
     landPartPriorHouseholdResidenceMonths: "",
     landAcqMode: "",
@@ -653,6 +655,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     redevReceiveOnlyMode: "",
     redevExemptionEligibleAtApproval: "",
     redevOneHouseAtSettlementSale: "",
+    redevSettlementSeparate: "",
     // 인가일 이후 철거 전 사실상 주거용 사용 (사전-2019-법령해석재산-0739) — 표시 전용
     redevPostApprovalHousingUse: "",
     redevPostApprovalHousingUseEndDate: "",

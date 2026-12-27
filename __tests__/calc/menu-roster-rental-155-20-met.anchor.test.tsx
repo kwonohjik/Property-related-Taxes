@@ -46,6 +46,7 @@ const rentalRow = (acquisitionDate: string, extra: object = {}) => ({
   acquisitionDate,
   officialPrice: "250000000",
   isLongTermRental: true,
+  rentalType: "A", rentalStartOfficialPrice: "250000000", // SR1225-12 — 유형 필수(결과 불변 유형)
   isApartment: false,
   acquisitionOrigin: "general",
   ...extra,

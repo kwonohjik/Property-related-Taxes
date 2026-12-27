@@ -71,7 +71,7 @@ function form(formOver: Record<string, unknown> = {}, assetOver: Record<string, 
     ...(roster
       ? {
           count: "2",
-          houses: [houseRow("rt", "2015-01-01", { region: "non_capital", regionCode: "4682025021", officialPrice: "250000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental: true } as never)],
+          houses: [houseRow("rt", "2015-01-01", { region: "non_capital", regionCode: "4682025021", officialPrice: "250000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "250000000" } as never)],
         }
       : {}),
     assetOver: {

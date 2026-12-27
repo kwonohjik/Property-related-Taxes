@@ -17,6 +17,7 @@ import { sameDayOrderMayDecide } from "@/lib/calc/same-day-transfer-order";
 import { calcEffectiveIsRegulatedAtTransfer } from "@/lib/calc/effective-regulated-at-acquisition";
 import { householdFactsFormView } from "@/lib/calc/household-facts-view";
 import { isOneHouseExemptionAsset } from "@/lib/calc/housing-like-asset";
+import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
 import { marriageWindowQuestionApplies } from "@/lib/calc/spouse-holding-scope";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
@@ -28,8 +29,10 @@ export type MultiRosterIssueKind =
   | "missing_house_empty_roster"
   | "lingering_house"
   | "missing_presale"
+  | "lingering_presale"
   | "same_day_all_single"
   | "same_day_symmetric"
+  | "same_day_order_mismatch"
   | "marriage_new_acquisition_contradiction"
   | "marriage_new_acquisition_right_notice";
 
@@ -60,12 +63,14 @@ function norm(s: string | undefined): string {
 function viewOf(item: PropertyItem): View | null {
   const a = item.form.assets?.[0];
   const td = item.form.transferDate;
-  if (!a || !td || !DATE_RE.test(td) || !a.acquisitionDate || !DATE_RE.test(a.acquisitionDate)) return null;
+  // SR1225-31 — ④와 같은 취득일(이월과세 = 증여 등기접수일). 이월과세 카드에는 취득일 칸이 없어 원시 값으로 읽으면 그 건이 대조에서 빠졌다.
+  const acq = primaryAcquisitionDateOf(a);
+  if (!a || !td || !DATE_RE.test(td) || !acq || !DATE_RE.test(acq)) return null;
   return {
     item,
     kind: a.assetKind,
     transferDate: td,
-    acquisitionDate: a.acquisitionDate,
+    acquisitionDate: acq,
     address: norm(a.addressRoad) || norm(a.addressJibun),
   };
 }
@@ -85,6 +90,22 @@ function sameHouseStatus(a: View, b: View): "same" | "different" | "unknown" {
 }
 
 const label = (v: View) => `"${v.item.propertyLabel}"`;
+
+/** 건 P가 같은 날 양도하는 건 Q를 양도일 현재 보유 주택으로 세는가(「먼저 양도」로 고른 행은 빠진다 — ④와 같은 술어). */
+function countsAsHeld(p: View, q: View): boolean {
+  return housesOwnedAtTransfer(p.item.form.houses ?? [], p.transferDate, p.kind).some((r) => rowMatches(r, q));
+}
+/** 건 P의 명부에 Q의 같은 날 양도 순서를 답했는가. */
+function orderAnswered(p: View, q: View): boolean {
+  return (p.item.form.houses ?? []).some((r) => rowMatches(r, q) && r.soldSameDay === true && r.sameDayTransferOrder !== undefined);
+}
+/** 같은 날 양도 순서가 이 건의 결론을 가를 수 있는가 — 조정대상지역은 ④와 같은 실효값(Step4를 건너뛴 주소 문자열 입력 포함). 저장 토글만 보면 차단이 빠진다. */
+const mayDecide = (v: View) =>
+  sameDayOrderMayDecide({ isOneHousehold: v.item.form.isOneHousehold, isRegulatedArea: calcEffectiveIsRegulatedAtTransfer(v.item.form) });
+/** 같은 날 묶음 안의 어느 두 건이든 서로 순서를 답했는가 — 그렇다면 「고르세요」 고지(same_day_symmetric) 대신 ②-2가 알린다(SR1225-80). */
+function groupOrderAnswered(group: readonly View[]): boolean {
+  return group.some((v) => group.some((w) => w !== v && orderAnswered(v, w) && orderAnswered(w, v)));
+}
 
 export function collectMultiRosterIssues(properties: readonly PropertyItem[]): MultiRosterIssue[] {
   const views = properties.map(viewOf).filter((v): v is View => v !== null);
@@ -118,6 +139,8 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
               `${label(p)}의 「다른 보유 주택 목록」에 없습니다. 주택 수는 건마다 그 양도일 현재로 세므로(소득세법 시행령 §154①) ` +
               `목록에서 빠지면 ${label(p)}의 비과세·중과 판정이 달라질 수 있습니다.` +
               (emptyConfirmed ? ` 「다른 보유 주택이 없습니다」 확인과도 맞지 않습니다.` : "") +
+              // SR1225-31 — 목록에 증여자의 취득일로 적은 행은 맞지 않아 이 고지가 난다(행은 취득일로 맞춘다).
+              (q.item.form.assets?.[0]?.acquisitionCause === "carryover_gift" ? ` 이월과세 주택은 증여 등기접수일로 대조합니다.` : "") +
               ` 같은 주택을 지분 등으로 나눠 입력했다면 한 건으로 합치세요.`,
           });
         } else if (soldBeforeP && counted.some((r) => rowMatches(r, q))) {
@@ -142,7 +165,21 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
             blocking: false,
             message:
               `${label(q)}(분양권, 취득일 ${q.acquisitionDate}, 양도일 ${q.transferDate})은 ${label(p)}의 양도일(${p.transferDate}) 현재 보유 중인 권리인데 ` +
-              `${label(p)}의 「분양권·입주권」 목록에 없습니다. 목록에서 빠지면 주택 양도 비과세를 배제하는 소득세법 §89② 판정이 빠집니다.`,
+              `${label(p)}의 「분양권·입주권」 목록에 없습니다. 목록에서 빠지면 주택 양도 비과세를 배제하는 소득세법 §89② 판정이 빠집니다.` +
+              // SR1225-82 — 2021.1.1. 이후 취득 분양권은 다주택 중과의 주택 수에도 든다(가액 기준 지역 3억 이하 등은 빠진다 — 「수 있습니다」).
+              ` 2021.1.1. 이후 취득한 분양권이고 양도 주택이 조정대상지역이면 ${MULTI_HOUSE.SURCHARGE_RATE}2호·4호의 주택 수에도 들어갈 수 있습니다.`,
+          });
+        }
+        // SR1225-82 — 이미 판 분양권 건이 뒤 주택 건의 목록에 남았다. 행은 취득일로만 맞추므로 「취득일이 같은 분양권」이라고 적는다.
+        const soldBeforeP = q.transferDate < p.transferDate;
+        if (soldBeforeP && (f.presaleRights ?? []).some((r) => r.type === "presale_right" && r.acquisitionDate === q.acquisitionDate)) {
+          issues.push({
+            kind: "lingering_presale",
+            propertyId: p.item.propertyId,
+            blocking: false,
+            message:
+              `${label(q)}(분양권, 취득일 ${q.acquisitionDate}, 양도일 ${q.transferDate})은 ${label(p)}의 양도일(${p.transferDate}) 전에 이미 양도한 권리인데 ` +
+              `${label(p)}의 「분양권·입주권」 목록에 취득일이 같은 분양권이 남아 있습니다. 같은 분양권이면 목록에서 빼야 ${label(p)}의 판정이 맞습니다(양도일 현재 보유한 권리만 셉니다).`,
           });
         }
       }
@@ -199,7 +236,7 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
     if (ones.length >= 2) {
       // 같은 날 양도하는 주택이 둘 이상인데 각 건이 모두 「세대 주택 1채」로 계산된다 — 어느 순서로도 둘 다 1주택일 수는 없다.
       // 조정대상지역은 ④와 같은 실효값(Step4를 건너뛴 주소 문자열 입력 포함) — 저장 토글만 보면 차단이 빠진다.
-      if (ones.some((v) => sameDayOrderMayDecide({ isOneHousehold: v.item.form.isOneHousehold, isRegulatedArea: calcEffectiveIsRegulatedAtTransfer(v.item.form) }))) {
+      if (ones.some(mayDecide)) {
         const names = ones.map(label).join("·");
         for (const v of ones) {
           issues.push({
@@ -214,7 +251,7 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
           });
         }
       }
-    } else if (counts.every((c) => c === counts[0]) && counts[0] !== 1) {
+    } else if (counts.every((c) => c === counts[0]) && counts[0] !== 1 && !groupOrderAnswered(group)) {
       // 건마다 주택 수가 같고 1채가 아니다(과대 방향) — 서로를 명부에 넣었을 가능성이 크다. 막지 않고 알린다.
       const names = group.map(label).join("·");
       for (const v of group) {
@@ -227,6 +264,35 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
             `같은 날 양도하는 주택은 거주자가 선택한 순서대로 양도한 것으로 보므로(${TRANSFER.SAME_DAY_TRANSFER_ORDER}) 먼저 양도하는 주택은 나중 주택의 명부에서 빠집니다. ` +
             `나중에 양도하는 주택의 「다른 보유 주택 목록」에서 먼저 양도하는 주택에 「같은 날 양도 · 먼저 양도」를 고르면 판정이 달라질 수 있습니다(확인 필요).`,
         });
+      }
+    }
+  }
+
+  // ── ②-2 SR1225-80 같은 날 양도 두 건씩 대조 — 순서는 하나라 두 주택 중 정확히 한쪽만 상대를 보유 주택으로 센다 ──
+  //   서로 센다(서로 「나중」) · 서로 세지 않는다(서로 「먼저」)는 어떤 순서로도 나오지 않는다. 위 ②는 전 건 주택 수가 같거나 1채가 둘 이상일 때만 다룬다.
+  //   막는 조건은 바꾸지 않는다(비차단 고지). 위 ②가 이미 같은 건을 다뤘으면 거른다. 지분 분할(같은 주택)은 뺀다.
+//   ②와 같은 범위만 본다 — 두 건 다 순서가 결론에 닿지 않으면(1세대 아님 + 비조정) 거른다. 레거시 선언 주택 수가 정본인 건은 명부 행으로 순서를 읽을 수 없어 거른다.
+  for (const [date, group] of byDate) {
+    if (group.length < 2) continue;
+    const covered = new Set(issues.filter((i) => i.kind === "same_day_all_single" || i.kind === "same_day_symmetric").map((i) => i.propertyId));
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        const v = group[i], w = group[j];
+        if (sameHouseStatus(v, w) === "same") continue;
+        if (v.item.form.legacyHouseCountPrecedence || w.item.form.legacyHouseCountPrecedence) continue;
+        if (!mayDecide(v) && !mayDecide(w)) continue;
+        const vCounts = countsAsHeld(v, w), wCounts = countsAsHeld(w, v);
+        if (vCounts !== wCounts) continue;
+        if (covered.has(v.item.propertyId) && covered.has(w.item.propertyId)) continue;
+        const answered = orderAnswered(v, w) && orderAnswered(w, v);
+        const names = `${label(v)}·${label(w)}`;
+        const message =
+          `${names}은(는) 같은 날(${date}) 양도하는 주택인데 ` +
+          (vCounts ? `두 건 모두 상대를 양도일 현재 보유 주택으로 세었습니다` : `두 건 모두 상대를 보유 주택으로 세지 않았습니다`) +
+          (answered ? ` — 두 건의 답이 서로 맞지 않습니다. ` : `. `) +
+          `같은 날 양도하는 주택은 거주자가 선택한 순서대로 양도한 것으로 보므로(${TRANSFER.SAME_DAY_TRANSFER_ORDER}) 두 주택 중 한쪽만 상대를 보유 주택으로 셉니다. ` +
+          `먼저 양도한 것으로 선택하는 주택의 「다른 보유 주택 목록」에는 상대를 「같은 날 양도 · 나중 양도」로, 나중 주택의 목록에는 상대를 「같은 날 양도 · 먼저 양도」로 적으세요.`;
+        for (const x of [v, w]) issues.push({ kind: "same_day_order_mismatch", propertyId: x.item.propertyId, blocking: false, message });
       }
     }
   }
@@ -246,7 +312,17 @@ export function multiRosterBlockMessage(properties: readonly PropertyItem[]): st
   return collectMultiRosterIssues(properties).find((i) => i.blocking)?.message ?? null;
 }
 
-/** 비차단 고지 — 설정 단계와 결과 화면이 같은 입력에서 다시 계산해 보여 준다(저장하지 않는다). */
+/**
+ * 비차단 고지 — 설정 단계와 결과 화면이 같은 입력에서 다시 계산해 보여 준다(저장하지 않는다).
+ * 화면 목록에는 같은 (종류, 문구)를 한 번만 낸다 — 같은 날 양도 고지는 묶인 건마다 같은 문구를 싣는다(두 건을 함께 적는 문장이라 건별로 다르지 않다).
+ */
 export function multiRosterNotices(properties: readonly PropertyItem[]): MultiRosterIssue[] {
-  return collectMultiRosterIssues(properties).filter((i) => !i.blocking);
+  const seen = new Set<string>();
+  return collectMultiRosterIssues(properties).filter((i) => {
+    if (i.blocking) return false;
+    const key = `${i.kind}|${i.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

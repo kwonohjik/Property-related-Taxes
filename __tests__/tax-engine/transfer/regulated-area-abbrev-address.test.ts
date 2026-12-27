@@ -70,9 +70,9 @@ describe("B — 시·도를 알아볼 수 없는 주소", () => {
   it("그날 지정된 곳이 하나도 없으면(2016.11.3. 첫 지정 전) 아님이 확실하다(high)", () => {
     expect(checkRegulatedArea("테스트 주소 1", "2015-01-01")).toMatchObject({ isRegulated: false, confidence: "high" });
   });
-  it("아는 시·도인데 데이터에 없는 곳(제주·강원)은 종전대로 아님 + 직접 확인(low · 미수록 시도 안전장치)", () => {
+  it("지정된 적 없는 시·도(제주·강원)는 약칭·옛 이름이어도 아님이 확실하다(high — SR1225-108)", () => {
     for (const a of ["제주특별자치도 제주시 1", "제주 제주시 1", "강원도 춘천시 1", "강원특별자치도 춘천시 1"]) {
-      expect(checkRegulatedArea(a, "2020-06-01"), a).toMatchObject({ isRegulated: false, confidence: "low" });
+      expect(checkRegulatedArea(a, "2020-06-01"), a).toMatchObject({ isRegulated: false, confidence: "high" });
     }
   });
 });

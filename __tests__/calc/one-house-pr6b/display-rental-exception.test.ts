@@ -157,7 +157,7 @@ describe("S06-13 §154⑩ 표준 경로(B · 0호) 근거 표시", () => {
 
 // ───────────────────────── S06-8 ─────────────────────────
 const GANGNAM = "1168010100";
-const RENTAL: HouseEntry = { id: "h4", region: "capital", regionCode: GANGNAM, acquisitionDate: "2013-06-01", officialPrice: "300000000", isInherited: false, isLongTermRental: true, isApartment: false, isOfficetel: false, isUnsoldHousing: false };
+const RENTAL: HouseEntry = { id: "h4", region: "capital", regionCode: GANGNAM, acquisitionDate: "2013-06-01", officialPrice: "300000000", isInherited: false, isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false, isOfficetel: false, isUnsoldHousing: false };
 /** ⑳ A(거주주택 양도) · 15억(12억 초과) / 대조: rental=false → 일반 고가 1세대1주택. */
 export function a2Form(rental: boolean) {
   const f = createDefaultTransferFormData();

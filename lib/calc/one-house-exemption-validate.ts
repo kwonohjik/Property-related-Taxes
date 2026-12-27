@@ -33,6 +33,7 @@ import { rightDisposalYearsLabel } from "./one-house-era-labels";
 import { memberOriginErrors } from "./right-member-origin-scope";
 import { originalMemberFactErrors } from "./right-member-origin-scope";
 import { inheritedPresaleRightFactErrors } from "./inherited-presale-right-facts";
+import { coInheritedRightShareErrors } from "./inherited-presale-right-facts";
 import {
   judgmentHouseCountExclusionReductions,
   judgmentLegacyCountExclusionCount,
@@ -47,6 +48,7 @@ import { judgmentDerivedNewHouse, judgmentTempTwoHouseVerdict } from "./one-hous
 import { judgmentContestedNewHouseRowIds } from "./one-house-judgment-new-house";
 import { judgmentEraFactsNewHouse } from "./one-house-judgment-new-house";
 import { sellingHouseOriginIssue } from "./selling-house-origin-scope";
+import { sellingOriginHouseRows } from "./card-rental-house-count";
 import { effectiveProvisoReason } from "./transfer-tax-api-helpers";
 import { collectExemptionProvisoErrors } from "./exemption-proviso-validate";
 import { collectFinalHouseRestartErrors, judgmentFinalHouseRestartInScope } from "./final-house-restart";
@@ -58,6 +60,7 @@ import { mergeContextOf, mergeHouseSideOf } from "./merge-house-origin";
 import {
   deriveJudgmentHouseCount,
   judgmentSaleIsHousing,
+  withDerivedHouseCount,
   type OneHouseJudgmentFormData,
 } from "@/lib/stores/one-house-judgment-form.types";
 import { twoHouseExclusionStatusIssue } from "./two-house-exclusion-status";
@@ -78,7 +81,7 @@ import { validateStep3 } from "./one-house-exemption-validate-step3";
 
 /** MHS2612-MS-45 — 중과 메뉴 ② 이중 계상 경고에 덧붙이는 문장(시나리오 A, 또는 1세대 OFF의 시나리오 B). 문구 anchor: `surcharge-validate-card-duplicate.anchor.test.ts` */
 const SURCHARGE_CARD_RENTAL_COUNT_NOTE =
-  " 다주택 중과 판정은 카드의 임대주택도 판정 대상 주택에 넣습니다(수도권 밖 저가 주택처럼 주택 수에서 빠지는 호는 제외) — 명부에 「장기임대 등록주택」으로 표시한 행이 하나라도 있으면 " +
+  " 다주택 중과 판정은 카드의 임대주택도 판정 대상 주택에 넣습니다(가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택처럼 주택 수에서 빠지는 호는 제외) — 명부에 「장기임대 등록주택」으로 표시한 행이 하나라도 있으면 " +
   "카드 대신 표시한 행만 셉니다(카드의 나머지 임대주택은 더하지 않습니다).";
 
 export type { OneHouseJudgmentValidationError } from "./one-house-exemption-validate-shared";
@@ -243,7 +246,9 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
     if (declaredIssue) errors.push(err(declaredIssue.field, declaredIssue.message));
   }
   // 양도 주택이 기존주택의 연장이면 헐기 전 주택 취득일 필수 — ⑤ `HousesListSection`·④와 같은 leaf(결정 #43 하위 2).
-  const sellingOrigin = sellingHouseOriginIssue(form.assets?.[0], form.houses?.length);
+  //   다주택 중과 판정 메뉴는 §155⑳ 카드의 임대 호도 센다(SR1225-10) — 1주택 메뉴는 명부 행이 있을 때만 묻는다.
+  const originRows = menu === "surcharge" ? sellingOriginHouseRows(withDerivedHouseCount(form)) : form.houses?.length;
+  const sellingOrigin = sellingHouseOriginIssue(form.assets?.[0], originRows);
   if (sellingOrigin) errors.push(err(sellingOrigin.field, sellingOrigin.message));
   const saleIsHousing = judgmentSaleIsHousing(form);
   form.houses?.forEach((h, i) => {
@@ -274,7 +279,7 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
     }
     // S09-1 — 장기임대 9유형 유형별 칸·부득이 사유 칸. 명부 편집기가 조건 없이 렌더하는데(`HouseEntryEditor`) ⑫ refine이 비면 400을
     //   낸다(`refineRentalRows`·`refineHouseExclusionInputs`). 계산기 ⑧과 **같은 leaf**로 ⑧이 먼저 잡는다(VD-1 규약).
-    const rentalTypeIssue = houseRentalTypeIssue(h);
+    const rentalTypeIssue = houseRentalTypeIssue(h, { taxIncentiveSent: false }); // 1주택 본문은 3호 칸을 싣지 않는다(`omitSurchargeOnlyRowFacts`)
     if (rentalTypeIssue) {
       errors.push(err(`houses.${i}.${rentalTypeIssue.field}`, `보유 주택 ${i + 1}: ${rentalTypeIssue.message}`));
     }
@@ -346,6 +351,8 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
   }
   // 상속 분양권 피상속인 취득일 — ④가 싣는 행이면 늘(§89②·§104⑦ 공용 날짜라 양도 자산 게이트가 없다).
   for (const e of inheritedPresaleRightFactErrors(form.presaleRights ?? [])) errors.push(err(e.field, e.message));
+  // SR1225-06 — 공동상속 권리의 상속지분 지위 미선택(계산기와 같은 leaf · 다주택 중과 판정 메뉴도 이 검증을 탄다)
+  for (const e of coInheritedRightShareErrors(form.presaleRights ?? [])) errors.push(err(e.field, e.message));
 
   /**
    * §89② 3년 초과 예외 — 필수 입력 (P6-a에서 계산기 ⑧에서 **이관**).

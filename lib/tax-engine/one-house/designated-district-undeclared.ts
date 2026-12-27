@@ -155,19 +155,23 @@ export function designatedDistrictUndeclared(
  * 경우에는 중과가 의미 없고, 판정이 같은 사유로 이미 고지했으면 중복하지 않는다.
  *
  * 양도 주택 소재지는 중과 엔진(`multi-house-surcharge.ts` Step 2)이 읽는 명부의 양도 행이다.
+ *
+ * `lthdOnlyExcluded`(SR1225-143) — 세율 가산은 법률 제9270호 부칙 §14①로 빠지고 장기보유특별공제 배제만 남은 결과. 지구 밖이면 그 배제도 빠진다.
  */
 export function surchargeSellingDistrictUndeclared(
   input: Pick<TransferTaxInput, "houses" | "sellingHouseId" | "transferDate">,
   surchargeApplicable: boolean | undefined,
   exemption: { isExempt: boolean; undetermined: { id: string }[] },
+  lthdOnlyExcluded?: boolean,
 ): string[] {
-  if (!surchargeApplicable || exemption.isExempt) return [];
+  if ((!surchargeApplicable && !lthdOnlyExcluded) || exemption.isExempt) return [];
   if (exemption.undetermined.some((u) => u.id === `${DESIGNATED_DISTRICT_UNDECLARED_ID_PREFIX}selling`)) return [];
   const house = input.houses?.find((h) => h.id === input.sellingHouseId);
   if (!house?.regionCode || house.inDesignatedDistrict !== undefined) return [];
   const j = isRegulatedByBjdCode(house.regionCode, ymd(input.transferDate));
   if (!j.districtOnly) return [];
-  return [districtNoticeReason("양도 주택", j.districtOnly, input.transferDate, "조정대상지역으로 보고 다주택 중과를 적용했습니다")];
+  const outcome = surchargeApplicable ? "다주택 중과를 적용했습니다" : "장기보유특별공제를 적용하지 않았습니다";
+  return [districtNoticeReason("양도 주택", j.districtOnly, input.transferDate, `조정대상지역으로 보고 ${outcome}`)];
 }
 
 /**
@@ -178,9 +182,10 @@ export function surchargeRegulatedAreaNotices(
   input: Pick<TransferTaxInput, "houses" | "sellingHouseId" | "transferDate">,
   surchargeApplicable: boolean | undefined,
   exemption: { isExempt: boolean; undetermined: { id: string }[] },
+  lthdOnlyExcluded?: boolean,
 ): string[] {
   return [
-    ...surchargeSellingDistrictUndeclared(input, surchargeApplicable, exemption),
-    ...hwaseongSurchargeWindowNotice(input, surchargeApplicable, exemption.isExempt),
+    ...surchargeSellingDistrictUndeclared(input, surchargeApplicable, exemption, lthdOnlyExcluded),
+    ...hwaseongSurchargeWindowNotice(input, surchargeApplicable, exemption.isExempt, lthdOnlyExcluded),
   ];
 }

@@ -140,7 +140,7 @@ export function MergerFields({ form, set }: Props) {
   return (
     <ToneCard tone="emerald" bodyClassName="space-y-3">
       <RadioCardGroup
-        lawLinks="상증법"
+        lawLinks="상증령"
         name="mrg-case"
         tone="emerald"
         layout="inline"
@@ -153,7 +153,7 @@ export function MergerFields({ form, set }: Props) {
       />
       {/* G0 과세요건 전제 (§28① — 차단 아님, 안내) */}
       <ToggleCard
-        lawLinks="상증법"
+        lawRefs={[{ label: "§28①", legalBasis: "상속세및증여세법 시행령 §28①" }, { label: "§38", legalBasis: "상속세및증여세법 §38" }, { label: "§165의4", legalBasis: "자본시장법 §165의4" }]}
         tone="rose"
         checked={form.mrgIsRelatedCompany}
         onCheckedChange={(v) => set({ mrgIsRelatedCompany: v })}
@@ -172,7 +172,7 @@ export function MergerFields({ form, set }: Props) {
           />
           {/* Phase C 분할합병 §28⑦ — 과대평가 1주평가 산정 직전 */}
           <ToggleCard
-            lawLinks="상증법"
+            lawLinks="상증령"
             tone="amber"
             checked={form.mrgIsSplitMerger}
             onCheckedChange={(v) => set({ mrgIsSplitMerger: v })}
@@ -225,7 +225,7 @@ export function MergerFields({ form, set }: Props) {
           ) : (
             <>
               <ToggleCard
-                lawLinks="상증법"
+                lawLinks="상증령"
                 tone="emerald"
                 checked={isAuto}
                 onCheckedChange={(v) => set({ mrgMergedPriceMode: v ? "auto" : "direct" })}
@@ -270,7 +270,7 @@ export function MergerFields({ form, set }: Props) {
               />
               {/* 「상증법」§38① 「신설되거나 존속하는 법인의 대주주등」 — 신설법인은 합병 후 보유로만 판정한다(주주 행 칸 직전) */}
               <ToggleCard
-                lawLinks="상증법"
+                lawRefs={[{ label: "§38①", legalBasis: "상속세및증여세법 §38①" }, { label: "§28②", legalBasis: "상속세및증여세법 시행령 §28②" }]}
                 tone="sky"
                 checked={form.mrgIsNewCompanyMerger}
                 onCheckedChange={(v) => set({ mrgIsNewCompanyMerger: v })}

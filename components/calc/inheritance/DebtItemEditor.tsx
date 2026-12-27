@@ -26,9 +26,11 @@ export interface DebtItemEditorProps {
   item: DebtItem;
   heirs: Heir[];
   onUpdate: (patch: Partial<DebtItem>) => void;
+  /** 피상속인이 비거주자 — 국내사업장 장부채무(§14②3호) 칸을 보인다 */
+  nonResident?: boolean;
 }
 
-export function DebtItemEditor({ item, heirs, onUpdate }: DebtItemEditorProps) {
+export function DebtItemEditor({ item, heirs, onUpdate, nonResident = false }: DebtItemEditorProps) {
   return (
     <div className="space-y-3" data-testid="debt-edit-body">
       {/* 채권자·내용 + 금액 */}
@@ -63,6 +65,19 @@ export function DebtItemEditor({ item, heirs, onUpdate }: DebtItemEditorProps) {
         </ToneCard>
       )}
 
+      {/* 비거주자 — §14②3호에 해당하는 채무만 뺀다. 공과금 항목은 그대로 빼므로 칸이 없다 */}
+      {nonResident && (item.category === "financial" || item.category === "personal") && (
+        <ToggleCard
+          lawLinks="상증법"
+          tone="violet"
+          size="sm"
+          title="국내사업장 장부의 사업상 채무 §14②3호"
+          description="사망 당시 국내에 사업장이 있고, 그 사업장에 갖춰 두고 기록한 장부로 확인되는 사업상 채무만 켭니다. 켜지 않은 채무는 빼지 않습니다. 자산 카드에서 담보채무로 뺀 채무는 다시 넣지 마세요."
+          checked={!!item.isDomesticBusinessDebt}
+          onCheckedChange={(v) => onUpdate({ isDomesticBusinessDebt: v })}
+        />
+      )}
+
       {/* 장례비 봉안 토글 — native checkbox 금지, ToggleCard 강제 */}
       {item.category === "funeral" && (
         <ToggleCard
@@ -88,7 +103,7 @@ export function DebtItemEditor({ item, heirs, onUpdate }: DebtItemEditorProps) {
         title="§22 순금융재산 차감 채무"
         description={
           item.category === "financial"
-            ? "§10① 1호 입증된 금융회사등 채무 (상증령 §19④)"
+            ? "§10① 1호 입증된 금융회사등 채무 (상증령 §19④). 물납을 신청하면 한도에서 금융재산을 줄이는 데도 씁니다(상증령 §73①2호)."
             : "§19④ — 금융회사등 채무만 §22 차감 대상. 사적채무·공과금·장례비는 제외"
         }
         checked={

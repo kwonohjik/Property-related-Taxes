@@ -70,6 +70,18 @@ function matchesSubRulePrefix(bjdCode: string, codePrefix: string): boolean {
 }
 
 /**
+ * SR1225-108 — 조정대상지역으로 **지정된 적이 없는** 시·도. 「데이터 미수록 — 직접 확인 필요」가 아니라 미지정(high)으로 답한다.
+ * 근거: 국토교통부공고 제2017-1305호 ~ 제2026-882호(2026.7.1.)의 대상지역·현황표에 강원·제주가 없다(제2021-1309호 현황표는 당시 전국 지정 현황 전체).
+ * 새 공고가 이 시·도를 지정하면 데이터에 엔트리가 생기므로 엔트리 매칭이 먼저 답한다. `42`는 강원의 옛 코드다.
+ */
+const NEVER_DESIGNATED_SIDO_CODES: ReadonlySet<string> = new Set(["42", "50", "51"]);
+const NEVER_DESIGNATED_SIDO_NAMES: ReadonlySet<string> = new Set(["강원특별자치도", "제주특별자치도"]);
+
+/** 전남광주통합특별시(2026.7.1. 설치)의 시·도 코드와 옛 시·도 코드(광주 29 · 전남 46) — 별칭 없는 시·군(목포·나주·무안)도 수록된 시·도로 본다. */
+const INTEGRATED_SIDO_CODE = "12";
+const INTEGRATED_SIDO_LEGACY_CODES = ["29", "46"];
+
+/**
  * 법정동코드 + 날짜 → 조정대상지역 판정 (순수, 데이터 주입).
  *
  * @param regions 조정대상지역 이력 데이터 (REGULATED_REGIONS 또는 테스트 fixture)
@@ -108,7 +120,8 @@ export function isRegulatedByBjdCodeIn(
     // 별칭 후보의 시도(구 코드 29·46 포함)까지 훑는다 — 그러지 않으면 통합 코드(12)가
     //   「데이터 미수록 시도」로 떨어져 confidence가 low가 된다(판정은 같아도 안내가 틀린다).
     const sidoCandidates = new Set(sigunguCandidates.map((c) => c.slice(0, 2)));
-    const sidoCovered = regions.some((r) => sidoCandidates.has(r.code.slice(0, 2)));
+    if (sidoCode === INTEGRATED_SIDO_CODE) INTEGRATED_SIDO_LEGACY_CODES.forEach((c) => sidoCandidates.add(c));
+    const sidoCovered = NEVER_DESIGNATED_SIDO_CODES.has(sidoCode) || regions.some((r) => sidoCandidates.has(r.code.slice(0, 2)));
     return sidoCovered
       ? { isRegulated: false, confidence: "high", basis: `${date} 기준 미지정 지역(${sigunguCode})` }
       : { isRegulated: false, confidence: "low", basis: `데이터 미수록 시도(${sidoCode}) — 직접 확인 필요` };
@@ -280,6 +293,23 @@ const SIDO_CANONICAL: Record<string, string> = {
   제주특별자치도: "제주특별자치도", 제주도: "제주특별자치도", 제주: "제주특별자치도",
 };
 
+/**
+ * SR1225-107 — 「전남광주통합특별시」는 `SIDO_CANONICAL`에 넣지 않는다. 데이터 이름이 둘(광주광역시·전라남도)이라 시·군·구를 봐야 정해지고,
+ * `parseAddressRegion`이 돌려주는 시·도 이름은 소재지 시·군·구 칸(`lib/utils/derive-sigungu.ts`)도 쓰므로 바꾸지 않는다.
+ */
+const INTEGRATED_SIDO_NAME = "전남광주통합특별시";
+const INTEGRATED_GWANGJU_GU: ReadonlySet<string> = new Set(["동구", "서구", "남구", "북구", "광산구"]);
+
+/**
+ * 통합특별시 주소를 지정 당시의 시·도·시군구로 — 자치구는 광주광역시, 시·군은 전라남도. 그 밖(동·도로명이나 「광주시 ○○」)은 구를 알 수 없어
+ * 시·군·구를 비운 광주광역시로 본다: 광주의 지정 기간(2020-12-18~2022-09-25)이 여수·순천·광양의 기간(2020-12-18~2022-07-04)을 덮는다.
+ */
+function designationRegionNames(sido: string, sigungu: string): { sido: string; sigungu: string } {
+  if (sido !== INTEGRATED_SIDO_NAME) return { sido, sigungu };
+  if (INTEGRATED_GWANGJU_GU.has(sigungu)) return { sido: "광주광역시", sigungu };
+  return /^(?!광주).+[시군]$/.test(sigungu) ? { sido: "전라남도", sigungu } : { sido: "광주광역시", sigungu: "" };
+}
+
 /** 시·도 어절을 데이터 이름으로 — 모르는 어절이면 `null`. */
 export function canonicalSidoName(token: string): string | null {
   return SIDO_CANONICAL[token] ?? null;
@@ -287,7 +317,7 @@ export function canonicalSidoName(token: string): string | null {
 
 /** 어절 앞부분이 시·도 정식 명칭이면 그 명칭(붙여 쓴 「서울특별시강남구」용 — 정식 명칭만, 약칭은 오탐이 커서 보지 않는다). */
 export function leadingSidoFullName(token: string): string | null {
-  const full = [...new Set(Object.values(SIDO_CANONICAL))].concat(["강원도", "전북특별자치도", "제주도"]);
+  const full = [...new Set(Object.values(SIDO_CANONICAL))].concat(["강원도", "전북특별자치도", "제주도", INTEGRATED_SIDO_NAME]);
   return full.filter((n) => token.startsWith(n) && token.length > n.length).sort((x, y) => y.length - x.length)[0] ?? null;
 }
 
@@ -308,8 +338,8 @@ function coveredSidoNamesOf(regions: RegulatedRegion[]): Set<string> {
  * (정확한 동 단위 판정은 isRegulatedByBjdCodeIn 사용).
  *
  * @param regions 조정대상지역 이력 데이터 (REGULATED_REGIONS 또는 fixture)
- * @param sido    시도 전체명 (예: "서울특별시", "경기도")
- * @param sigungu 시군구명 (예: "강남구", "성남시 수정구"). 생략 시 시도 전역 엔트리만 조회.
+ * @param typedSido 시도 전체명 (예: "서울특별시", "경기도")
+ * @param typedSigungu 시군구명 (예: "강남구", "성남시 수정구"). 생략 시 시도 전역 엔트리만 조회.
  * @param date    YYYY-MM-DD (양도일 또는 취득일)
  */
 /** 행정구역 명칭 변경 — 주소에 옛 이름을 쓰면 데이터 이름으로 읽는다(인천 남구 → 미추홀구 2018.7.1.). */
@@ -319,13 +349,14 @@ const SIGUNGU_RENAMED: Record<string, string> = {
 
 export function isRegulatedByAddressIn(
   regions: RegulatedRegion[],
-  sido: string,
-  sigungu: string,
+  typedSido: string,
+  typedSigungu: string,
   date: string,
 ): RegulatedAreaJudgment {
-  if (!sido || !date) {
+  if (!typedSido || !date) {
     return { isRegulated: false, confidence: "low", basis: "시도 또는 날짜 누락" };
   }
+  const { sido, sigungu } = designationRegionNames(typedSido, typedSigungu);
 
   const typedName = sigungu ? `${sido} ${sigungu}` : sido;
   const fullName = SIGUNGU_RENAMED[typedName] ?? typedName;
@@ -365,11 +396,14 @@ export function isRegulatedByAddressIn(
         ? {
             isRegulated: true,
             confidence: "low",
-            basis: `소재지 주소에 시·군·구가 없어 ${sido} 안의 조정대상지역 여부를 알 수 없습니다 — ${date} 기준 지정된 곳이 있어 조정대상지역으로 보고 계산합니다(주소검색으로 소재지를 고르거나 직접 확인 필요)`,
+            basis: `소재지 주소에 시·군·구가 없어 ${typedSido} 안의 조정대상지역 여부를 알 수 없습니다 — ${date} 기준 지정된 곳이 있어 조정대상지역으로 보고 계산합니다(주소검색으로 소재지를 고르거나 직접 확인 필요)`,
           }
-        : { isRegulated: false, confidence: "high", basis: `${sido} — ${date} 기준 지정된 조정대상지역 없음` };
+        : { isRegulated: false, confidence: "high", basis: `${typedSido} — ${date} 기준 지정된 조정대상지역 없음` };
     }
     if (covered) return { isRegulated: false, confidence: "high", basis: `${fullName} — ${date} 기준 미지정` };
+    if (NEVER_DESIGNATED_SIDO_NAMES.has(sido)) {
+      return { isRegulated: false, confidence: "high", basis: `${fullName} — 조정대상지역으로 지정된 적 없는 시·도` };
+    }
     // 아는 시·도인데 데이터에 없다 — 종전대로 「미지정」으로 단정하지 않고 low(직접 확인)다(미수록 시도 안전장치 P-B).
     if (canonicalSidoName(sido) !== null) {
       return { isRegulated: false, confidence: "low", basis: `${sido}는 데이터 미수록 — 직접 확인 필요` };

@@ -94,7 +94,7 @@ export function parcelExpenseFormulaText(parcels: Parcel[] | undefined, shown: n
   return `필요경비 ${fmt(shown)} = ${items.join(" + ")} — ${uniq(laws)}`;
 }
 
-/** 환산 본문이라 차감하지 않은 필지 입력 자본적지출·양도비 합 — 신고서 항목 주석용. */
+/** 환산 본문이라 차감하지 않은 자본적지출·양도비 합 — 필지 입력 + 함께 양도의 총 양도비 배분액. 신고서 항목 주석용. */
 export function parcelNotDeductedExpense(parcels: Parcel[] | undefined): number {
-  return sum(parcels ?? [], (p) => p.notDeductedExpense ?? 0);
+  return sum(parcels ?? [], (p) => (basisOf(p) === "estimated" ? (p.notDeductedExpense ?? 0) + (p.commonTransferExpenseShare ?? 0) : 0));
 }

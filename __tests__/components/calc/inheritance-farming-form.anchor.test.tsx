@@ -88,6 +88,7 @@ describe("영농상속공제 화면 경로", () => {
   it("N-26 영농법인 주식 — 분할해도 사업무관자산을 뺀다", async () => {
     const stock: Item = {
       id: "s", category: "unlisted_stock", name: "영농법인 주식", farmingCategory: "corporate_stock",
+      isSection22MajorShareholder: true, // 영농 최대주주 요건을 충족으로 답했으므로 §22②도 답해야 한다
       // 1주 100,000원 × 10,000주 = 10억
       unlistedStockData: { totalShares: 20_000, ownedShares: 10_000, weightedNetIncome: 2 * E, netAssetValue: 20 * E, capitalizationRate: 0.1 },
       corporateTotalAssets: 30 * E, corporateNonBusinessAssets: { nonBusinessLand: 12 * E }, heirAllocations: split({ a: 10 * E }),
@@ -95,7 +96,6 @@ describe("영농상속공제 화면 경로", () => {
     const farming: FarmingInheritanceInput = {
       ...allOk, type: "corporate", decedentCorporateMet: true, heirCorporateOfficer: true, qualifiedHeirIds: ["a"],
     };
-    // 결정세액은 보지 않는다 — 화면은 비상장주식에 금융재산공제(§22)도 함께 넣는다
     expect((await run({ estateItems: [cash], stockItems: [stock], farming })).deduction).toBe(6 * E);
   });
 

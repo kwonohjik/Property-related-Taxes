@@ -22,6 +22,22 @@ import { isFinancialAssetEligible } from "./inheritance-tax-financial-eligibilit
 /** 담보 금융저당 fdd.rows 행 라벨 — 부표5 어댑터(deduction-besshi-data)와 단일출처 */
 export const COLLATERAL_FINANCIAL_DEBT_ROW_LABEL = "담보 금융저당";
 
+const FINANCIAL_DEBT_ROW_LABEL = "금융채무";
+
+/** 분해 행의 순금융재산(자산 − 금융채무, 0 미만은 0) — 자동 기준액 `suggestNetFinancialAssets`와 같은 산식 */
+export function netOfFinancialRows(rows: readonly FinancialBreakdownRow[]): number {
+  const isDebt = (label: string) => label === FINANCIAL_DEBT_ROW_LABEL || label === COLLATERAL_FINANCIAL_DEBT_ROW_LABEL;
+  return Math.max(0, rows.reduce((s, r) => s + (isDebt(r.label) ? -r.amount : r.amount), 0));
+}
+
+/** 채무 행 가운데 금융회사 채무(§10①1호) 합계 — §22 순금융재산과 물납 한도②(상증령 §73①2호)가 같은 값을 쓴다 */
+export function sumFinancialInstitutionDebtRows(debtItems: DebtItem[] | undefined): number {
+  return (debtItems ?? []).reduce(
+    (sum, d) => (d.category === "financial" && d.isFinancialDebtForDeduction !== false ? sum + d.amount : sum),
+    0,
+  );
+}
+
 export function buildPhaseDFinancialRows(
   estateItems: EstateItem[],
   debtItems: DebtItem[] | undefined,
@@ -54,12 +70,7 @@ export function buildPhaseDFinancialRows(
     }
   }
   // 금융채무 집계 (category=financial debtItem)
-  let financialDebtTotal = 0;
-  for (const debt of debtItems ?? []) {
-    if (debt.category !== "financial") continue;
-    if (debt.isFinancialDebtForDeduction === false) continue;
-    financialDebtTotal += debt.amount;
-  }
+  const financialDebtTotal = sumFinancialInstitutionDebtRows(debtItems);
   // 담보 금융저당 (estate item §14 자동공제 ON + 금융채무) — §22 순금융 차감.
   // suggestNetFinancialAssets(공제 base, deduction-suggest.ts:121)와 정합 —
   // 누락 시 표시 rows 합 > 실제 공제 base 가 되는 dual-truth 발생.
@@ -69,7 +80,7 @@ export function buildPhaseDFinancialRows(
   if (listedStockTotal > 0) rows.push({ label: "상장주식", amount: listedStockTotal });
   if (insuranceTotal > 0) rows.push({ label: "보험금", amount: insuranceTotal });
   if (otherFinancialTotal > 0) rows.push({ label: "기타금융", amount: otherFinancialTotal });
-  if (financialDebtTotal > 0) rows.push({ label: "금융채무", amount: financialDebtTotal });
+  if (financialDebtTotal > 0) rows.push({ label: FINANCIAL_DEBT_ROW_LABEL, amount: financialDebtTotal });
   if (collateralFinancialTotal > 0)
     rows.push({ label: COLLATERAL_FINANCIAL_DEBT_ROW_LABEL, amount: collateralFinancialTotal });
   return rows;

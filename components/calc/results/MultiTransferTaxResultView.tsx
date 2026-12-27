@@ -20,7 +20,7 @@ import type { AggregateTransferResult } from "@/lib/tax-engine/transfer-tax-aggr
 import type { PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
 import { MultiTransferTaxSummaryCard } from "./MultiTransferTaxSummaryCard";
 import { CalculationWarningsCard } from "./shared/CalculationWarningsCard";
-import { mergeGbExcessConfirmNotices } from "@/lib/tax-engine/nbl-confirm-notices";
+import { transferResultWarnings } from "@/lib/calc/transfer-result-warnings";
 import { buildAggregateMeta } from "./transfer/build-aggregate-meta";
 import { MultiTransferFilingFormSection } from "@/components/calc/results/transfer/MultiTransferFilingFormSection";
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
@@ -46,6 +46,7 @@ import {
 import { MultiGbAssetGroup } from "@/components/calc/results/MultiGbAssetGroup";
 import { groupMultiResultRows } from "@/components/calc/results/transfer/multi-result-groups";
 import { multiFormPropertyIdOf } from "@/components/calc/results/transfer/multi-result-groups";
+import { surchargeDecisionPdfLines } from "@/lib/pdf/surcharge-decision-pdf-lines";
 import { lossOffsetGiverText } from "@/lib/tax-engine/transfer-tax-split-display";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
@@ -487,6 +488,10 @@ export function MultiTransferTaxResultView({
           }),
           // 화면의 건별 「조정대상지역 판정 — 확인 필요」 줄과 같은 leaf — PDF에도 항상 싣는다.
           regulatedAreaAssumptions: regulatedAssumptionPdfGroups(properties.map((p) => ({ form: p.form, label: p.propertyLabel }))),
+          // SR1225-130 — 건별 다주택 중과 판정 근거(「계산 상세 주석」 · 자산 라벨을 붙인다)
+          filingNoteLines: result.properties.flatMap((p) =>
+            surchargeDecisionPdfLines(p, properties.find((x) => x.propertyId === multiFormPropertyIdOf(p.propertyId))?.form?.transferDate).map((l) => `[${p.propertyLabel}] ${l}`),
+          ),
         },
         filenamePrefix: "양도소득세_계산결과",
       },
@@ -497,8 +502,8 @@ export function MultiTransferTaxResultView({
   return (
     <div className="space-y-4">
       {/* 자산별 경고 — 집계 엔진이 단건 warnings를 자산 라벨과 함께 모은다(R-5). */}
-      {/* NBL2611-V10-BX06·V2-C2 — 일반건물 배율 초과분 고지(문구 단일 소스 `nbl-confirm-notices.ts`). */}
-      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} warnings={[...new Set([...result.warnings, ...mergeGbExcessConfirmNotices(Object.values(result.generalBuildingDetailsByAsset ?? {}))])]} />
+      {/* 일반건물 배율 초과분 고지까지 — PDF 경고 절과 같은 목록(`transferResultWarnings`). */}
+      <CalculationWarningsCard lawChangeNotices={result.lawChangeNotices} warnings={transferResultWarnings(result)} />
 
       {/*
         출처 (P5-b-1) — **건마다 따로** 띄운다.

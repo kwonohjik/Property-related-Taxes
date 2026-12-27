@@ -64,9 +64,13 @@ export function pickPreservedFields({
   const farmlandFlag: Partial<EstateItem> =
     newCategory === "real_estate_land" ? {} : { isFarmlandGiftReduction: undefined };
 
+  // 동거주택 지정(§23의2)도 주택 카드에만 있다 — 남기면 끌 수 없는 채 토지·예금에 공제가 붙는다(N-52).
+  const cohabitFlags: Partial<EstateItem> =
+    newCategory === "real_estate_apartment" ? {} : { isCohabitantHouse: undefined, cohabitHouseRightType: undefined };
+
   // 그룹 내 변경 — 전 필드 보존
   if (oldGroup === newGroup) {
-    return { ...item, category: newCategory, ...farmlandFlag };
+    return { ...item, category: newCategory, ...farmlandFlag, ...cohabitFlags };
   }
 
   // 그룹 간 변경 — 호환 필드만
@@ -135,6 +139,8 @@ const LOSS_TRACKED_KEYS = [
   "familyBusinessCategory",
   "isFarmlandGiftReduction",
   "giftDisasterLoss",
+  "isCohabitantHouse",
+  "cohabitHouseRightType",
 ] as const satisfies ReadonlyArray<keyof EstateItem>;
 
 export type LossFieldKey = (typeof LOSS_TRACKED_KEYS)[number];
@@ -159,6 +165,8 @@ export const LOSS_FIELD_LABELS: Record<LossFieldKey, string> = {
   familyBusinessCategory: "가업상속 자산 분류",
   isFarmlandGiftReduction: "영농자녀 농지 증여세 감면",
   giftDisasterLoss: "증여 재해손실공제 (§54)",
+  isCohabitantHouse: "동거주택 공제 대상 지정 (§23의2)",
+  cohabitHouseRightType: "동거주택 자산 종류",
 };
 
 /**

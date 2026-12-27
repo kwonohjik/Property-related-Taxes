@@ -23,6 +23,7 @@
  * Design: docs/02-design/features/transfer-fb-cgt-credit-integration/engine.design.md K10
  */
 
+import type { FamilyBusinessHeirShareDetail } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { FamilyBusinessRateBasis } from "@/lib/tax-engine/family-business-applied-rate";
 import type { FamilyBusinessRateUnavailableReason } from "@/lib/tax-engine/family-business-applied-rate";
 import { deriveFamilyBusinessRateBasis } from "@/lib/tax-engine/family-business-applied-rate";
@@ -72,6 +73,8 @@ export interface FamilyBusinessAssetCandidate {
   category: string;
   /** 상속개시일 평가액 — inheritanceMarketValue prefill 값 (상속세 엔진과 같은 `resolveEstateItemValue`) */
   marketValue: number;
+  /** 가업상속인이 일부만 받은 자산의 받은 비율(0~1) — 평가액은 자산 전체라 화면이 알린다. 지분 양도 입력은 전체 금액을 쓰므로 줄이지 않는다 */
+  receivedRatio?: number;
   /**
    * 이 자산의 적용률 법정량 — 양도일로 신·구 산식을 고른 결과(`deriveFamilyBusinessRateBasis`).
    * 법인가업 주식은 양도일 2026.2.27. 이후 (총자산 − 사업무관자산) ÷ 총자산이라 자산마다 다르다.
@@ -132,6 +135,14 @@ export interface FamilyBusinessInheritancePrefill {
 // 후보 필터링
 // ============================================================
 
+/** 가업상속인이 받은 비율 — 저장된 결과의 heirShare echo로 본다. echo가 없으면(옛 결과) 알 수 없어 undefined */
+function receivedRatio(heirShare: unknown, itemId: unknown): number | undefined {
+  const share = heirShare as FamilyBusinessHeirShareDetail | undefined;
+  const asset = share?.assets?.find((a) => a.estateItemId === itemId);
+  if (!share || !asset || asset.weightTotal <= 0) return undefined;
+  return share.heirIds.reduce((sum, id) => sum + (asset.weights[id] ?? 0), 0) / asset.weightTotal;
+}
+
 /**
  * 상속세 이력에서 가업상속공제 적용 사례를 추출.
  *
@@ -183,7 +194,9 @@ export function filterFamilyBusinessInheritanceCandidates(
     }
 
     const deduction = fbDetail.deduction;
-    if (typeof deduction !== "number" || deduction <= 0) {
+    // 비거주자는 detail에 금액이 남아 있어도 실제 공제는 0이다
+    const applied = deductionDetail?.familyBusinessDeduction;
+    if (typeof deduction !== "number" || deduction <= 0 || applied === 0) {
       warnings.push({
         calculationId: record.id,
         reason: "no_family_business",
@@ -243,6 +256,9 @@ export function filterFamilyBusinessInheritanceCandidates(
       // 상속개시일 평가액 — 상속세 엔진과 같은 해석(시가·감정가·매매사례·기준시가·비상장 평가).
       // 종전에는 `marketValue`만 보아 감정가·기준시가·비상장 평가 자산이 조용히 빠졌다.
       const marketValue = resolveEstateItemValue(item as unknown as EstateItem, deathDate);
+      // 다른 상속인이 받은 자산은 공제를 받지 않았다 — 이월과세 대상이 아니다(받은 몫 echo가 있는 결과만)
+      const ratio = receivedRatio(fbDetail.heirShare, item.id);
+      if (ratio === 0) return;
       if (!(marketValue > 0)) return;
       const isCorporateStock = cat === "corporate_stock";
       if (isCorporateStock !== (target === "stock")) {
@@ -270,6 +286,7 @@ export function filterFamilyBusinessInheritanceCandidates(
         name: typeof item.name === "string" ? item.name : `자산 ${i + 1}`,
         category: cat,
         marketValue,
+        ...(ratio !== undefined && ratio < 1 ? { receivedRatio: ratio } : {}),
         // 구 레코드(공제액·재산가액 정수 echo 없음)는 이력의 `appliedRate`(구 ③ 산식 그대로)를 쓴다 — 사유를 싣지 않는다.
         ...("basis" in derived
           ? { rateBasis: derived.basis }

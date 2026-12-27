@@ -24,6 +24,7 @@
  */
 
 import { hasAnySigunguAlias } from "@/lib/geo/sigungu-code-alias";
+import { INTEGRATED_GWANGJU_DISTRICT_CODES } from "@/lib/geo/sigungu-code-alias";
 
 /**
  * 인구감소지역 시군구코드(법정동 5자리) 집합 — 소령 §167의3①12 다목 적용 대상(84곳).
@@ -203,6 +204,7 @@ const METRO_CITY_SIDO = new Set(["26", "27", "28", "29", "30", "31"]);
  * - 인구감소지역(decline): 수도권(접경지역 제외) · 광역시(군 제외)
  * - 인구감소관심지역(interest): 수도권(본문 「수도권 밖의 지역으로서」) · 광역시(군 제외)
  * 광역시의 군은 시·군·구 코드 셋째 자리가 7이다(부산 기장 26710 · 대구 달성 27710·군위 27720 · 인천 강화 28710·옹진 28720 · 울산 울주 31710).
+ * 전남광주통합특별시의 자치구도 광역시로 본다(「전남광주통합특별시 설치를 위한 특별법」 §11⑩).
  * @returns 빼는 사유(고지 문구용) — 빼지 않으면 `null`. 코드가 없으면 판단하지 않는다(`null`).
  */
 export function populationDeclineLocationExcluded(
@@ -213,7 +215,7 @@ export function populationDeclineLocationExcluded(
   const sgg = toSigunguCode(regionCode);
   if (!sgg) return null;
   const sido = sgg.slice(0, 2);
-  if (METRO_CITY_SIDO.has(sido) && sgg[2] !== "7") return "metro_district";
+  if ((METRO_CITY_SIDO.has(sido) && sgg[2] !== "7") || INTEGRATED_GWANGJU_DISTRICT_CODES.has(sgg)) return "metro_district"; // SR1225-47
   if (!CAPITAL_SIDO.has(sido)) return null;
   if (kind === "interest") return "capital";
   const borderFrom = CAPITAL_BORDER_FROM[sgg];
@@ -316,4 +318,24 @@ export function classifyPopulationDeclineArea(
     return { kind: "interest" };
   }
   return { kind: null };
+}
+
+/**
+ * SR1225-105 (결정 Q-45 (가) · 추가 결정 2 · 결정 16) — 행을 인구감소지역·관심지역 소재로 읽는가와 그 유형. 중과 12호 다·라목
+ * (`multi-house-surcharge-12ho.ts`), 조특법 §71의2①(`population-decline-71-2.ts`), §71의2 질문 노출(`pop-decline-71-2-scope.ts`)이 이 술어 하나를 쓴다.
+ * - 법정동 코드가 있으면 고시(기준일 현재 목록)가 소재와 유형을 정한다. 목록 밖이면 대상 아님 — 켠 토글 · 유형 라디오는 쓰지 않는다.
+ * - 끈 답(`isPopulationDeclineArea === false`)은 코드와 무관하게 따른다(`inArea: false`).
+ * - 코드가 없으면 켠 토글을 소재로, 유형 라디오를 유형으로 읽는다(고르지 않았으면 `kind` 없음).
+ * `listedKind` — 코드로 찾은 고시 유형(코드가 없거나 목록 밖이면 null). `kind`는 코드가 있으면 `listedKind`, 없으면 켠 토글의 라디오 값이다.
+ */
+export function populationDeclineLocationOf(
+  row: { regionCode?: string; isPopulationDeclineArea?: boolean; populationAreaType?: "decline" | "interest" },
+  asOf: Date | string | undefined,
+): { inArea: boolean; kind?: "decline" | "interest"; listedKind: "decline" | "interest" | null } {
+  if (row.regionCode) {
+    const listedKind = classifyPopulationDeclineArea(row.regionCode, asOf).kind;
+    return { inArea: listedKind !== null && row.isPopulationDeclineArea !== false, kind: listedKind ?? undefined, listedKind };
+  }
+  const on = row.isPopulationDeclineArea === true;
+  return { inArea: on, kind: on ? row.populationAreaType : undefined, listedKind: null };
 }

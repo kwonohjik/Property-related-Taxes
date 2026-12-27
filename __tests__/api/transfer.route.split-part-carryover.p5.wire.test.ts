@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
 });
 
-/** 1세대1주택 · 양도 8억(토지 4.8억 + 건물 3.2억) · 양도일 2025-06-30 · 거주 120개월 · 비조정 */
+/** 1세대1주택 · 양도 8억(토지 4.8억 + 건물 3.2억) · 양도일 2025-06-30 · 거주 12개월(증여받은 날부터 — ⑫ 상한) · 비조정 */
 const BASE = {
   propertyType: "housing",
   useEstimatedAcquisition: false,
@@ -46,7 +46,7 @@ const BASE = {
   wasRegulatedAtAcquisition: false,
   isUnregistered: false,
   isNonBusinessLand: false,
-  residencePeriodMonths: 120,
+  residencePeriodMonths: 12,
   annualBasicDeductionUsed: 0,
   landAcqMode: "actual",
   buildingAcqMode: "actual",

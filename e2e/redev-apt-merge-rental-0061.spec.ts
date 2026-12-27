@@ -28,7 +28,7 @@ function seed(o: { answer?: "yes" | "no"; regionCode?: string; transferDate?: st
   const transferDate = o.transferDate ?? "2023-09-18";
   const price = o.price ?? "1000000000";
   return {
-    houses: o.houses ?? [other("a"), other("b", { isLongTermRental: true })],
+    houses: o.houses ?? [other("a"), other("b", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })],
     assetOver: {
       assetKind: "redevelopment_apt",
       acquisitionDate: "2008-01-01",
@@ -135,7 +135,7 @@ test("[RME-3] 강남 거주 0 · 2026-06 → 3주택 중과와 그 근거가 결
     regionCode: GANGNAM,
     transferDate: "2026-06-18",
     price: "2000000000",
-    houses: [other("a", pricey), other("b", { ...pricey, isLongTermRental: true })],
+    houses: [other("a", pricey), other("b", { ...pricey, isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })],
     asset: { acquisitionDate: "2018-01-01", redevApprovalDate: "2019-06-01" },
   });
   await gotoLastStep(page);

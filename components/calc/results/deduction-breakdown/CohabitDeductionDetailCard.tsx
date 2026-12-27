@@ -6,7 +6,7 @@
  *
  * Phase 2 (2026-06-07): cohabitYears echo 표시 + meetsRequirement=false 경고
  * Phase 3 (2026-06-07): ancillaryLandLimitReduction 표시 (>0 차감 / =0 한도 이내)
- * Phase 4 (2026-06-07): reasonBreakdown 내역 표 + 경고 배지 3종 + usedLegacyFallback 안내
+ * Phase 4 (2026-06-07): reasonBreakdown 내역 표 + usedLegacyFallback 안내
  */
 
 import { useState } from "react";
@@ -15,29 +15,12 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { CohabitDeductionDetail } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
 import type { CohabitHeirJudgment } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
 import type { CohabitYearsResult } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
-import type { CohabitReasonType } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { CohabitReasonBreakdown } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
+import { COHABIT_EFFECT_LABEL } from "@/lib/calc/cohabit-reason-labels";
+import { COHABIT_REASON_NAME } from "@/lib/calc/cohabit-reason-labels";
+import { formatCohabitPeriod } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { cohabitHeirDisplayName } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
-
-// ============================================================
-// 사유 유형 한국어 라벨 (결과 카드 전용 — CohabitReasonList와 동일 정의)
-// ============================================================
-
-const REASON_LABEL: Record<CohabitReasonType, string> = {
-  conscription: "징집·소집",
-  schooling: "취학 (고교·국내대학)",
-  work: "근무상 형편",
-  medical: "질병 요양 1년 이상",
-  reconstruction_lease: "재건축 전세 (산입)",
-  overseas_grad: "국외 대학원 (불인정)",
-};
-
-const EFFECT_LABEL: Record<"excluded" | "included" | "not_recognized", string> = {
-  excluded: "제외(−)",
-  included: "산입(+)",
-  not_recognized: "불인정",
-};
-
 
 // ============================================================
 // Props
@@ -73,7 +56,15 @@ function judgmentLabel(j: CohabitHeirJudgment): string {
   if (j.qualified) return "요건 충족";
   if (j.failReason === "relation") return "관계 비대상";
   if (j.failReason === "not_cohabitant") return "동거 미선언";
-  return `동거 ${j.cohabitYears?.effectiveYears ?? 0}년(10년 미달)`;
+  return `동거 ${formatCohabitPeriod(j.cohabitYears?.effectiveYears ?? 0, j.cohabitYears?.effectiveMonths)}(10년 미달)`;
+}
+
+/** 사유 1건의 날수와 처리 — 「세는 기간 밖」은 동거 전·미성년 기간·동거가 끊기기 전에만 겹치는 경우다 */
+function reasonValue(rb: CohabitReasonBreakdown, savedBeforeDayCount: boolean): string {
+  if (rb.clampedStartDate >= rb.clampedEndDate) return "세는 기간 밖";
+  // 옛 저장 결과 — 그때는 인정되지 않는 사유와 1년 미만 요양을 빼지도 끊지도 않았다. 저장된 숫자와 맞게 적는다
+  if (savedBeforeDayCount && rb.clampedDays === 0 && rb.effect !== "included") return "저장 당시 빼지 않음 (다시 계산 필요)";
+  return rb.clampedDays > 0 ? `${COHABIT_EFFECT_LABEL[rb.effect]} ${rb.clampedDays.toLocaleString("ko-KR")}일` : COHABIT_EFFECT_LABEL[rb.effect];
 }
 
 /** 상속인별 판정 행 — 이름(·분배액)과 판정 결과, 동거연수 내역 */
@@ -103,9 +94,7 @@ export function CohabitDeductionDetailCard({ detail, triggerLabel, triggerValue 
   const isExcluded = detail?.isExcluded === true;
   const exclusionReason = detail?.exclusionReason;
   const someUnderTen = judgments?.some((j) => j.failReason === "under_ten_years") ?? false;
-  const someOverseas = judgments
-    ? judgments.some((j) => j.cohabitYears?.hasOverseasGradWarning)
-    : cy?.hasOverseasGradWarning === true;
+  const someRestarted = judgments?.some((j) => j.cohabitYears?.restartDate !== undefined) ?? false;
 
   return (
     <>
@@ -138,13 +127,12 @@ export function CohabitDeductionDetailCard({ detail, triggerLabel, triggerValue 
               일부 상속인 동거 10년 미달
             </span>
           )}
-          {/* hasOverseasGradWarning 배지 */}
-          {!isExcluded && someOverseas && (
+          {!isExcluded && someRestarted && (
             <span
               className="text-micro font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 rounded px-1.5 py-0.5"
-              data-testid="cohabit-overseas-warning-badge"
+              data-testid="cohabit-restart-badge"
             >
-              국외대학원 불인정
+              동거 단절 뒤 다시 셈
             </span>
           )}
           <span className="font-mono text-sm">{triggerValue}</span>
@@ -174,7 +162,23 @@ export function CohabitDeductionDetailCard({ detail, triggerLabel, triggerValue 
         </PrintExpandable>
       )}
 
-      {detail && !isExcluded && (
+      {/* 직접 입력 — 평가액·공제율을 모른다. 입력한 공제액과 한도만 적는다(N-54) */}
+      {detail && !isExcluded && detail.isDirectInput && (
+        <PrintExpandable open={open}>
+          <DetailTable>
+            {judgments && <HeirJudgmentRows detail={detail} />}
+            <DetailRow label="직접 입력한 공제액" value={formatKRW(detail.rawDeduction)} />
+            <DetailRow label={`${(detail.cap / 100_000_000).toFixed(0)}억 최고한도`} value={formatKRW(detail.cap)} muted />
+            <SubTotalRow
+              label={`직접 입력한 공제액과 ${(detail.cap / 100_000_000).toFixed(0)}억원 중 작은 금액`}
+              value={formatKRW(detail.cappedDeduction)}
+              tone="blue"
+            />
+          </DetailTable>
+        </PrintExpandable>
+      )}
+
+      {detail && !isExcluded && !detail.isDirectInput && (
         <PrintExpandable open={open}>
         <DetailTable>
           {/* 상속인별 요건 판정(새 결과) · 옛 결과는 단일 동거연수 */}
@@ -182,7 +186,7 @@ export function CohabitDeductionDetailCard({ detail, triggerLabel, triggerValue 
 
           <DetailRow
             label="상속주택가액 (평가액)"
-            value={formatKRW(detail.housingValue)}
+            value={formatKRW(detail.housingValue + (detail.ancillaryLandLimitReduction ?? 0))}
           />
           {/* Phase 3: G4 부수토지 면적한도 — 초과 차감 또는 한도 이내(차감 없음) */}
           {detail.ancillaryLandLimitReduction !== undefined &&
@@ -256,8 +260,8 @@ function CohabitYearsRows({ cy }: { cy: CohabitYearsResult }) {
   return (
     <>
       <DetailRow
-        label="동거 시작일 기준 산입 연수"
-        value={`${cy.rawYears}년`}
+        label={cy.restartDate ? `동거가 끊긴 뒤 다시 함께 산 기간 (${cy.restartDate}부터)` : "동거 시작일부터 상속개시일까지"}
+        value={formatCohabitPeriod(cy.rawYears, cy.rawMonths)}
       />
       {cy.minorYearsDeducted > 0 && (
         <DetailRow
@@ -273,35 +277,34 @@ function CohabitYearsRows({ cy }: { cy: CohabitYearsResult }) {
       {cy.reasonBreakdown.length > 0 && (
         <>
           <DetailRow
-            label="§23의2② 부득이한 사유 내역"
+            label="함께 살지 못한 기간 (§23의2②)"
             value=""
             muted
           />
-          {cy.reasonBreakdown.map((rb, i) => {
-            const daysLabel =
-              rb.clampedDays > 0
-                ? `${rb.clampedDays}일`
-                : "동거기간 외";
-            return (
-              <DetailRow
-                key={i}
-                label={`  ${REASON_LABEL[rb.type]} (${rb.inputStartDate} ~ ${rb.inputEndDate})`}
-                value={`${EFFECT_LABEL[rb.effect]} ${daysLabel}`}
-                indent
-                muted
-              />
-            );
-          })}
+          {cy.reasonBreakdown.map((rb, i) => (
+            <DetailRow
+              key={i}
+              label={`  ${COHABIT_REASON_NAME[rb.type]} (${rb.inputStartDate} ~ ${rb.inputEndDate})`}
+              value={reasonValue(rb, cy.reasonExcludedDays === undefined)}
+              indent
+              muted
+            />
+          ))}
         </>
       )}
 
+      {(cy.reasonExcludedDays ?? 0) > 0 && (
+        <DetailRow
+          label="(−) §23의2② 부득이 사유 제외 합계 (겹치는 기간은 한 번)"
+          value={`− ${cy.reasonExcludedDays!.toLocaleString("ko-KR")}일`}
+          indent
+          muted
+          deduction
+        />
+      )}
       {cy.reasonExcludedYears > 0 && (
         <DetailRow
-          label={
-            cy.usedLegacyFallback
-              ? "(−) 부득이 사유 제외 (수동 입력값)"
-              : "(−) §23의2② 부득이 사유 제외 합계"
-          }
+          label={cy.usedLegacyFallback ? "(−) 부득이 사유 제외 (수동 입력값)" : "(−) §23의2② 부득이 사유 제외 합계"}
           value={`− ${cy.reasonExcludedYears}년`}
           indent
           muted
@@ -310,12 +313,11 @@ function CohabitYearsRows({ cy }: { cy: CohabitYearsResult }) {
       )}
 
       <SubTotalRow
-        label="유효 동거연수"
-        value={`${cy.effectiveYears}년`}
+        label="유효 동거기간"
+        value={formatCohabitPeriod(cy.effectiveYears, cy.effectiveMonths)}
         tone={cy.meetsRequirement ? "blue" : "amber"}
       />
 
-      {/* 경고 3종 */}
       {!cy.meetsRequirement && (
         <DetailRow
           label="⚠ 10년 미달 — 요건 충족 여부 확인 필요"
@@ -323,23 +325,9 @@ function CohabitYearsRows({ cy }: { cy: CohabitYearsResult }) {
           muted
         />
       )}
-      {cy.hasOverseasGradWarning && (
-        <DetailRow
-          label="⚠ 국외 대학원은 부득이한 사유 미해당 (재조세-434) — 계속성 단절 주의"
-          value=""
-          muted
-        />
-      )}
-      {cy.hasMedicalUnder1YWarning && (
-        <DetailRow
-          label="⚠ 1년 미만 질병 요양은 인정 제외 (시행규칙 §9의2①3호)"
-          value=""
-          muted
-        />
-      )}
       {cy.hasReconstructionLeaseNote && (
         <DetailRow
-          label="재건축 전세 기간 동거기간 산입 (국세청 재산-248)"
+          label="재건축 기간 전세를 동거기간에 산입 (재산세과-248, 2012.7.4. — 확인 필요)"
           value=""
           muted
         />

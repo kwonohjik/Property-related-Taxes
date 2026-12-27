@@ -101,7 +101,7 @@ describe("#6 상속인 생년월일 — 인적공제(상증법 §20①2호) 만 
 });
 
 describe("#7 §23 재해손실공제 — 재난 발생일", () => {
-  const cl = (x: object) => ({ ...INH_BASE, deductionInput: { heirs: [H], casualtyLoss: { lossValue: 5e8, ...x } } });
+  const cl = (x: object) => ({ ...INH_BASE, deductionInput: { heirs: [H], casualtyLoss: { items: [{ estateItemId: "e1", lossValue: 5e8 }], ...x } } });
   it("🟢 신고기한 이내 618,860,000 · 기한 후 812,860,000(공제 없음)", async () => {
     expect(await finalTax(INH, cl({ disasterDate: "2024-08-01" }))).toBe(618_860_000);
     expect(await finalTax(INH, cl({ disasterDate: "2025-06-01" }))).toBe(812_860_000);
@@ -149,13 +149,14 @@ describe("#10 §30 단기재상속 — 분모·전의 산출세액", () => {
   });
 });
 
-describe("#11 §23의2① 주택부수토지 면적한도 — 4필드 전부 또는 전무", () => {
+describe("#11 §23의2① 주택부수토지 면적한도 — 다섯 칸 전부 또는 전무", () => {
   const coH = { ...H, isCohabitant: true };
   const ANC = {
     ancillaryLandArea: 1000,
     buildingFootprintArea: 100,
     ancillaryLandRegion: "metro_residential_commercial_industrial",
     ancillaryLandStdPrice: 5e8,
+    ancillaryBuildingStdPrice: 1e8, // 토지 몫 = 6억 × 5/(5+1) = 5억
   };
   // 동거주택 지정 + 동거 자녀 100% 분배 — 공제는 「공제요건을 충족하는 상속인의 지분 상당액」에만 적용(지분 없으면 ⑧·⑫ 차단).
   //   총액 3e9 유지: 현금 2.4e9 + 동거주택 6e8.
@@ -172,7 +173,7 @@ describe("#11 §23의2① 주택부수토지 면적한도 — 4필드 전부 또
     await expectRejected(INH, co(without(ANC, k)), `deductionInput.${k}`);
   });
   it("⑧ 짝", () => {
-    expect(inh8(co(without(ANC, "ancillaryLandStdPrice")))).toMatch(/네 항목을 모두/);
+    expect(inh8(co(without(ANC, "ancillaryLandStdPrice")))).toMatch(/다섯 항목을 모두/);
     expect(inh8(co(ANC))).toBeNull();
   });
 });

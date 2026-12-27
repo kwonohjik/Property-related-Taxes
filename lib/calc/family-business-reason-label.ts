@@ -1,0 +1,50 @@
+/**
+ * 가업상속공제 미충족 사유 문구 — 입력 화면 미리보기와 결과 카드가 함께 쓴다.
+ * 지분·매출 기준은 상속개시일 시기별 값(엔진 판정과 같은 함수)에서 만든다.
+ */
+import { getMediumRevenueThresholdByDate, getShareThresholdByDate } from "@/lib/tax-engine/deductions/family-business";
+import { ratePercent } from "@/lib/tax-engine/tax-utils";
+import type { FamilyBusinessIneligibleReason } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+/** 「5천억」 — 기준 금액은 모두 백억 단위라 천억·백억으로 떨어진다 */
+export function thresholdLabel(won: number): string {
+  const eok = won / 100_000_000;
+  const thousands = Math.floor(eok / 1000);
+  const hundreds = (eok % 1000) / 100;
+  return `${thousands > 0 ? `${thousands}천` : ""}${hundreds > 0 ? `${hundreds}백` : ""}억`;
+}
+
+export function familyBusinessShareThresholds(deathDate: string | undefined): { unlisted: number; listed: number } {
+  const at = deathDate || "9999-12-31";
+  return { unlisted: ratePercent(getShareThresholdByDate(at, false)), listed: ratePercent(getShareThresholdByDate(at, true)) };
+}
+
+export function familyBusinessReasonLabel(
+  reason: FamilyBusinessIneligibleReason,
+  ctx: { deathDate?: string; isMedium?: boolean } = {},
+): string {
+  const share = familyBusinessShareThresholds(ctx.deathDate);
+  const labels: Record<FamilyBusinessIneligibleReason, string> = {
+    operating_years_below_10: "영위 10년 미만 (§18의2① 가업 정의 미충족)",
+    enterprise_size_exceeded: ctx.isMedium
+      ? `직전 3개 사업연도 평균 매출액이 ${thresholdLabel(getMediumRevenueThresholdByDate(ctx.deathDate || undefined))}원 이상 (상증령 §15②3호)`
+      : "자산총액이 5천억원 이상 (상증령 §15①3호)",
+    industry_not_eligible: "별표 업종 외 사업 (상증령 §15①1호·②1호)",
+    decedent_ceo_requirement_failed: "피상속인 대표이사 재직 요건 미충족 (상증령 §15③1호 나)",
+    decedent_majority_share_failed: `피상속인·특수관계인 지분 ${share.unlisted}%(상장 ${share.listed}%) 이상 10년 보유 요건 미충족 (상증령 §15③1호 가)`,
+    heir_not_adult: "상속인 18세 미만 (상증령 §15③2호 가)",
+    heir_engagement_short: "상속인 2년 가업 종사 요건 미충족 (상증령 §15③2호 나)",
+    heir_officer_not_appointed: "신고기한 내 임원 미취임 (상증령 §15③2호 다)",
+    heir_ceo_not_scheduled: "신고기한 후 2년 내 대표이사 미취임 (상증령 §15③2호 라)",
+    medium_other_estate_exceeds_200pct:
+      "중견기업 — 가업상속재산 외의 상속재산이 가업상속인 부담 상속세의 200%를 초과 (§18의2②)",
+    tax_fraud_conviction: "조세포탈·회계부정 형 확정 (§18의2⑧1호)",
+    heir_not_designated: "가업상속인을 고르지 않음 (상증령 §15③2호)",
+    heir_received_nothing: "가업상속인이 받은 가업재산이 없음 (상증령 §15⑤)",
+    heir_not_sole_successor:
+      "2016.2.5. 전 상속 — 상속인 1명이 가업 전부를 상속해야 합니다(구 상증령 §15④2호). 유류분으로 나뉘었으면 가액을 직접 입력하세요",
+    heir_not_statutory: "가업상속인이 상속인이 아님 — 수유자·뒤 순위 친족은 대상이 아닙니다 (상증령 §15③2호)",
+    decedent_non_resident: "피상속인 비거주자 (§18의2① — 거주자 사망만 적용)",
+  };
+  return labels[reason];
+}

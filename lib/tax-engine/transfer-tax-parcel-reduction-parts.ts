@@ -16,7 +16,7 @@ import { expropriationAcqCutoff } from "./public-expropriation-reduction";
 import { expropriationPartNames } from "./public-expropriation-reduction";
 import { inheritedAcquisitionDate } from "./public-expropriation-reduction";
 import { partClauseBasisOf } from "./public-expropriation-reduction";
-import type { ParcelExpropriationParts, PartClauseBasis, PublicExpropriationParts } from "./public-expropriation-reduction";
+import type { ParcelExpropriationParts, PartClauseBasis, PublicExpropriationParts, ReductionAcquisitionDates } from "./public-expropriation-reduction";
 import { REPLACEMENT_LAND_SUNSET } from "./replacement-land-reduction";
 import { gbDesignatedLandGateReason, gbRateByAcquisitionDate } from "./gb-designated-land-reduction";
 import type { GbParcelSlices } from "./gb-designated-land-reduction";
@@ -42,14 +42,13 @@ export const isJudgedReduction = (r: TransferReduction): r is JudgedReduction =>
 export function tierByAcquisitionDate(
   r: JudgedReduction,
   input: TransferTaxInput,
-): /** `inherited` — 상속이면 피상속인 취득일(§77⑨·§77의3③). §77의2에는 같은 의제 규정이 없어 `own`을 쓴다. */
-((acquired: { own: Date; inherited: Date }) => number) | undefined {
+): ((acquired: ReductionAcquisitionDates) => number) | undefined {
   if (input.isUnregistered) return undefined;
   switch (r.type) {
     case "public_expropriation": {
       if (r.cashCompensation + r.bondCompensation <= 0 || input.transferDate > PUBLIC_EXPROPRIATION_SUNSET) return undefined;
       const cutoff = expropriationAcqCutoff(input.transferDate, r.businessApprovalDate);
-      return ({ inherited }) => (inherited <= cutoff ? 1 : 0);
+      return ({ section77 }) => (section77 <= cutoff ? 1 : 0);
     }
     case "replacement_land_comp": {
       if (r.replacementLandComp <= 0 || !r.businessApprovalDate || input.transferDate > REPLACEMENT_LAND_SUNSET) return undefined;
@@ -68,9 +67,11 @@ function tiersIfSplit(r: JudgedReduction, input: TransferTaxInput, parcels: read
   const tierOf = tierByAcquisitionDate(r, input);
   const tiers =
     tierOf &&
-    parcels.map(({ effectiveAcquisitionDate: own }) =>
-      tierOf({ own, inherited: inheritedAcquisitionDate(input.acquisitionCause, own, input.decedentAcquisitionDate, input.nonHeirBequest)! }),
-    );
+    parcels.map(({ effectiveAcquisitionDate: own }) => {
+      // 이월과세는 다필지에서 받지 않아(⑧·⑫) §77⑨의 증여자 취득일이 없다.
+      const inherited = inheritedAcquisitionDate(input.acquisitionCause, own, input.decedentAcquisitionDate, input.nonHeirBequest)!;
+      return tierOf({ own, inherited, section77: inherited });
+    });
   return tiers && new Set(tiers).size > 1 ? tiers : undefined;
 }
 
@@ -106,11 +107,19 @@ function basisText(r: JudgedReduction, tier: number): string {
 }
 
 /** 감면 유형별 필지 · 토지·건물 입력 — 판정이 갈린 유형만 있다(토지·건물의 §77은 판정 전 5B 입력). */
+export interface Excluded992Parts {
+  eligibleIncome: number;
+  /** 초과분 파트 전부가 빠질 때만 — 파트(토지·건물)로 귀속할 수 있다 */
+  parcels?: ParcelExpropriationParts["parcels"];
+}
+
 export interface ReductionPartsByType {
   byType: {
     public_expropriation?: ParcelExpropriationParts | PublicExpropriationParts;
     replacement_land_comp?: ParcelExpropriationParts;
     gb_designated_land?: GbParcelSlices;
+    /** 조특법 §99의2 감면대상기존주택 — 배율 초과 토지를 뺀 감면 대상(5년 이내 세액감면) */
+    unsold_99_2?: Excluded992Parts;
   };
 }
 

@@ -14,14 +14,15 @@ import {
   unmetInstallmentFbRequirements,
   type InstallmentFbBusinessType,
 } from "@/lib/tax-engine/credits/installment-family-business";
-import { deriveFamilyBusinessValue } from "@/lib/tax-engine/deductions/family-business";
-import { FAMILY_BUSINESS_CAP_30Y } from "@/lib/tax-engine/types/inheritance-gift.types";
-import type { EstateItem, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { familyBusinessCap } from "@/lib/tax-engine/deductions/family-business";
+import { familyBusinessDirectYears } from "@/lib/tax-engine/deductions/family-business";
+import { familyBusinessTotal } from "@/lib/tax-engine/deductions/family-business-value";
+import { familyBusinessFormValues } from "./family-business-form-values";
+import type { EstateItem, FamilyBusinessInheritanceInput, Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { isRealIsoDate, parseISO } from "@/lib/tax-engine/utc-date";
 import { isManualItemActive, type ChecklistFormSlice } from "./inheritance-deduction-checklist";
 import { parseAmount, parseDecimal } from "./number-parse";
-import { resolveActiveUnlistedValuation } from "./unlisted-valuation-mode";
 
 const SHARE = TAX_CREDIT.INSTALLMENT_FAMILY_BUSINESS_SHARE;
 const REQ = TAX_CREDIT.INSTALLMENT_FAMILY_BUSINESS_REQUIREMENTS;
@@ -62,6 +63,7 @@ export const INITIAL_INSTALLMENT_FB_REQUIREMENTS: InstallmentFbRequirementsForm 
 export interface InstallmentFbSlice extends ChecklistFormSlice {
   deathDate: string;
   decedentType: "resident" | "non_resident";
+  heirs: Heir[];
   estateItems: EstateItem[];
   stockItems: EstateItem[];
   installmentFamilyBusiness: boolean;
@@ -75,7 +77,7 @@ export interface InstallmentFbSlice extends ChecklistFormSlice {
 export interface InstallmentFbSelection {
   mode: FamilyBusinessInstallmentMode;
   basis: InstallmentFbBasis;
-  /** 기업상속재산가액 (직접 입력 칸 → 가업상속재산가액 칸 → 「가업상속 재산」 표시 자산 합). 0 = 알 수 없음 */
+  /** 기업상속재산가액 (직접 입력 칸 → 가업상속재산가액 칸 → 「가업상속 재산」 표시 자산 중 가업상속인 몫). 0 = 알 수 없음 */
   businessValue: number;
   /** 근거가 §68③ 요건일 때 갖추지 못한 요건 */
   unmetRequirements: string[];
@@ -86,22 +88,30 @@ export function installmentFbEraBlock(deathDate: string): string | undefined {
   return isRealIsoDate(deathDate) ? familyBusinessInstallmentEraBlock(parseISO(deathDate)) : undefined;
 }
 
-/** 직접 입력한 가업상속공제액 (공제 항목이 꺼져 있거나 비거주자면 0 — 엔진과 같은 게이트·600억 한도) */
+/** 직접 입력한 가업상속공제액 (공제 항목이 꺼져 있거나 비거주자면 0 — 엔진과 같은 게이트·경영 연수별 한도) */
 function directDeduction(form: InstallmentFbSlice): number {
   if (form.decedentType === "non_resident" || !isManualItemActive(form, "familyBusiness")) return 0;
-  return Math.min(parseAmount(form.familyBusinessDirectAmount), FAMILY_BUSINESS_CAP_30Y);
+  const years = familyBusinessDirectYears({
+    familyBusiness: form.familyBusiness as FamilyBusinessInheritanceInput | undefined,
+    familyBusinessYears: form.familyBusinessYears ? parseInt(form.familyBusinessYears, 10) : undefined,
+  });
+  return Math.min(parseAmount(form.familyBusinessDirectAmount), familyBusinessCap(years, form.deathDate || undefined));
 }
 
-/** 기업상속재산가액 칸이 비었을 때 쓰는 값 — 가업상속재산가액 칸 → 「가업상속 재산」으로 표시한 자산의 합 */
+/**
+ * 기업상속재산가액 칸이 비었을 때 쓰는 값 — 가업상속재산가액 칸 → 「가업상속 재산」으로 표시한 자산 중 가업상속인이 받은 몫
+ * (상증령 §68② 후단 — 요건을 갖춘 상속인이 받은 재산). 상속인이 둘 이상인데 가업상속인을 고르지 않았으면 0 — ⑧이 입력을 요구한다.
+ */
 export function installmentFbAutoValue(form: InstallmentFbSlice): number {
-  const typed = isManualItemActive(form, "familyBusiness") ? parseAmount(form.familyBusinessValue) : 0;
-  return (
-    typed ||
-    deriveFamilyBusinessValue(
-      [...form.estateItems, ...form.stockItems].map(resolveActiveUnlistedValuation),
-      form.deathDate || undefined,
-    )
-  );
+  const active = isManualItemActive(form, "familyBusiness");
+  const values = familyBusinessFormValues({
+    fb: active ? (form.familyBusiness as FamilyBusinessInheritanceInput | undefined) : undefined,
+    estateItems: [...form.estateItems, ...form.stockItems],
+    heirs: form.heirs,
+    deathDate: form.deathDate || undefined,
+    manualMain: (active && parseAmount(form.familyBusinessValue)) || undefined,
+  });
+  return values ? familyBusinessTotal(values) : active ? parseAmount(form.familyBusinessValue) : 0;
 }
 
 /**
@@ -183,7 +193,7 @@ export function installmentFbIssues(form: InstallmentFbSlice): string[] {
   if (direct > 0 || (byRequirements && issues.length === 0 && selection.unmetRequirements.length === 0)) {
     if (selection.businessValue <= 0) {
       issues.push(
-        `연부연납 가업상속재산분을 나누려면 가업상속재산가액이 필요합니다(${SHARE}) — 「기업상속재산가액」을 입력하거나 재산 단계에서 「가업상속 재산」으로 표시하세요.`,
+        `연부연납 가업상속재산분을 나누려면 가업상속재산가액이 필요합니다(${SHARE}) — 「기업상속재산가액」에 요건을 갖춘 상속인이 받은 가액을 입력하거나, 재산 단계에서 「가업상속 재산」으로 표시하고 가업상속인을 고르세요.`,
       );
     } else if (selection.businessValue < direct) {
       issues.push(

@@ -273,6 +273,11 @@ export const MIXED_FIELD_JUMP_CASES: FieldJumpCase[] = [
     form: phd({ hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: "2015-06-01" }),
   },
   {
+    // SR1225-136 — 상가 → 주택은 비과세 보유기간을 이 날부터 센다(⑧ 필수)
+    name: "mixed: partialChangeDate (상가→주택 필수)", field: "partialChangeDate", step: 0, assetIndex: A, message: /^자산: 상가를 주택으로 바꾼 날\(용도변경일\)을 입력하세요/,
+    form: est({ hasPartialUsageChange: true, partialChangeDirection: "commercial_to_house", partialChangeDate: "" }),
+  },
+  {
     name: "mixed: partialChangeDate (형식)", field: "partialChangeDate", step: 0, assetIndex: A, message: /^자산: 용도변경일 형식이 잘못되었습니다/,
     form: phd({ hasPartialUsageChange: true, partialChangeDirection: "house_to_commercial", partialChangeDate: "2012-13-45" }),
     unreachableInUi: "날짜 칸(`DateInput`)이 월·일을 범위 안으로 자른다(`clampDay`) — 형식이 잘못된 날짜를 넣을 수 없다",

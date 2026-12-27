@@ -8,6 +8,18 @@ import type { VerificationRule } from "../verifier-types";
 
 export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
+    id: "INH.COHABIT_REASON_CONSCRIPTION",
+    citation: "상증령 §20의2②1호",
+    keywords: ["징집"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH.COHABIT_REASON_RULE",
+    citation: "상증칙 §9의2",
+    keywords: ["초등학교 및 중학교는 제외한다", "직장의 변경이나 전근 등 근무상의 형편", "1년 이상의 치료나 요양이 필요한 질병의 치료 또는 요양"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH.INHERITANCE_TAX_SUBJECT",
     citation: "상증법 §3",
     keywords: ["피상속인이 거주자인 경우", "모든 상속재산", "비거주자인 경우", "국내에 있는 모든 상속재산"],
@@ -44,7 +56,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.NONTAX_ESTATE",
     citation: "상증법 §12",
-    keywords: ["국가, 지방자치단체", "유증", "사내근로복지기금", "상속세를 부과하지 아니한다"],
+    keywords: ["국가, 지방자치단체", "유증", "「정당법」에 따른 정당", "사내근로복지기금", "이재구호금품, 치료비", "국가, 지방자치단체 또는 공공단체에 증여한 재산", "상속세를 부과하지 아니한다"],
     keywordMode: "ALL",
   },
   {
@@ -63,7 +75,14 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.DEBT_DEDUCTION",
     citation: "상증법 §14",
-    keywords: ["공과금", "장례비용", "채무", "상속재산의 가액에서 뺀다"],
+    // ②2호 담보 범위(임차권) — 비거주자 2004.1.1. 전 게이트(inheritance-collateral-debt.ts)의 현행 쪽
+    keywords: ["공과금", "장례비용", "채무", "상속재산의 가액에서 뺀다", "임차권(사실상 임대차계약이 체결된 경우를 포함한다)"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH.NONRESIDENT_BUSINESS_DEBT",
+    citation: "상증법 §14②3호",
+    keywords: ["피상속인의 사망 당시 국내에 사업장이 있는 경우", "장부에 의하여 확인되는 사업상의 공과금 및 채무"],
     keywordMode: "ALL",
   },
   {
@@ -75,7 +94,8 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.PUBLIC_CORP_EXCLUSION",
     citation: "상증법 §16",
-    keywords: ["공익법인등", "출연한 재산의 가액", "상속세 과세가액에 산입하지 아니한다", "발행주식총수"],
+    // ②2호 비율·다목 — 시기 구분(public-interest-stock-limit.ts)의 현행 쪽
+    keywords: ["공익법인등", "출연한 재산의 가액", "상속세 과세가액에 산입하지 아니한다", "발행주식총수", "출연받은 주식등의 의결권을 행사하지 아니할 것", "제48조제11항 각 호의 요건을 충족하지 못하는 공익법인등"],
     keywordMode: "ALL",
   },
   {
@@ -143,6 +163,13 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     id: "GIFT.AGGREGATION_EXCLUDED_PROPERTY",
     citation: "상증법 §47①",
     keywords: ["증여일 현재 이 법에 따른 증여재산가액을 합친 금액", "합산배제증여재산", "가액은 제외한다"],
+    keywordMode: "ALL",
+  },
+  {
+    /** 앞 증여를 가산하지 않는 근거(`GIFT.AGGREGATION_EXCLUDED_PROVISO`) · KoreanLaw 현행(2026.1.2. 시행본) 실독 2026-12-25 */
+    id: "GIFT.AGGREGATION_EXCLUDED_PROVISO",
+    citation: "상증법 §47② 단서",
+    keywords: ["다만, 합산배제증여재산의 경우에는 그러하지 아니하다"],
     keywordMode: "ALL",
   },
   {
@@ -254,7 +281,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.PAYMENT_IN_KIND",
     citation: "상증법 §73",
-    keywords: ["물납", "부동산과 유가증권", "해당 상속재산가액의 2분의 1을 초과", "상속세 납부세액이 2천만원을 초과"],
+    keywords: ["물납", "부동산과 유가증권", "해당 상속재산가액의 2분의 1을 초과", "상속세 납부세액이 2천만원을 초과", "상속재산에 가산하는 증여재산 중 상속인 및 수유자가 받은 증여재산을 포함한다"],
     keywordMode: "ALL",
   },
   {
@@ -734,6 +761,13 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     id: "TAX_CREDIT.FAMILY_BUSINESS_AGE",
     citation: "조특법 §30의6①",
     keywords: ["18세 이상인 거주자가 60세 이상의 부모로부터"],
+    keywordMode: "ALL",
+  },
+  {
+    // inheritance-gift.ts INH.FILING_FOREIGN_ADDRESS — 신고기한 9개월(inheritance-gift-filing-era.ts). KoreanLaw MCP 현행(시행 2026.1.2.) 실독 2026-12-25
+    id: "INH.FILING_FOREIGN_ADDRESS",
+    citation: "상증법 §67④",
+    keywords: ["피상속인이나 상속인이 외국에 주소를 둔 경우에는 제1항의 기간을 9개월로 한다"],
     keywordMode: "ALL",
   },
 ];

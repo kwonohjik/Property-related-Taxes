@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { calcMixedUseTransferTaxIdN as calcMixed } from "../_helpers/mixed-use-identity-std";
 import { makeHouseInfo, makeMockRatesWithHouseEngine } from "../_helpers/mock-rates";
 import { mixedUseCase14 } from "../_helpers/mixed-use-fixture";
+import { mixedHighValueJudgmentPrice } from "@/lib/tax-engine/transfer-tax-mixed-use-reduction-surcharge";
 import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 
 const D = (s: string) => new Date(s);
@@ -153,7 +154,7 @@ describe("NH-09 짝 — 감면 불성립이면 중과 유지(= 감면 미선택 
     expect(selected.multiHouseSurcharge?.surchargeType).toBe("multi_house_3plus");
   });
 
-  it("C3 판정 가액 = §89 겸용 고가주택 판정과 같은 소스 — 주택 연면적이 더 크면(§154③ 본문) 건물 전체 가액, 아니면 주택분", () => {
+  it("C3 판정 가액 — 1세대1주택 비과세가 아니면 주택 연면적이 더 커도 주택분이다(SR1225-03 — 서일46014-11115 · 집행기준 89-156-3)", () => {
     // §99 1998 계약 170㎡: 고가주택 = 6억 초과(소령 §156 — 2002.9.30. 이전 기준). 전체 11억 · 주택분 ≈ 6.3억이라 둘 다 초과 → 가액 축이 갈리게
     // 주택분이 6억 이하가 되도록 주택 기준시가를 낮춘다(주택분 ≈ 3억대, 전체 11억).
     const lowHousingStd = {
@@ -168,9 +169,24 @@ describe("NH-09 짝 — 감면 불성립이면 중과 유지(= 감면 미선택 
     // 주택 연면적 < 상가: 주택분으로 판정 → 6억 이하 → 적격 → 중과 배제
     const small = run({ ...lowHousingStd, residentialFloorArea: 60, nonResidentialFloorArea: 140, multiHouse: mh(3), reductions: red });
     expect(small.multiHouseSurcharge?.surchargeType).toBe("none");
-    // 주택 연면적 > 상가: 건물 전체 11억으로 판정 → 6억 초과 → 불성립 → 중과 유지
+    // 주택 연면적 > 상가: 3주택이라 비과세가 아니다 → 전체 11억이 아니라 주택분으로 판정 → 적격 → 중과 배제(종전 기대값은 전체 가액 판정 = 중과 유지)
     const whole = run({ ...lowHousingStd, residentialFloorArea: 140, nonResidentialFloorArea: 60, multiHouse: mh(3), reductions: red });
-    expect(whole.multiHouseSurcharge?.surchargeType).toBe("multi_house_3plus");
+    expect(whole.multiHouseSurcharge?.surchargeType).toBe("none");
+  });
+
+  it("C3-2 판정 가액 — 1세대1주택 비과세이고 주택 연면적이 더 클 때만 건물 전체 가액이다(소령 §154③ 본문 · 같으면 주택분)", () => {
+    const price = (residential: number, nonResidential: number, exempt: boolean, whole?: number) =>
+      mixedHighValueJudgmentPrice(
+        { residentialFloorArea: residential, nonResidentialFloorArea: nonResidential, totalPropertyTransferPrice: whole },
+        1_500_000_000,
+        { housingTransferPrice: 900_000_000 },
+        exempt,
+      );
+    expect(price(200, 100, true)).toBe(1_500_000_000);
+    expect(price(200, 100, true, 2_500_000_000)).toBe(2_500_000_000); // 공유지분이면 물건 전체
+    expect(price(200, 100, false)).toBe(900_000_000);
+    expect(price(100, 100, true)).toBe(900_000_000);
+    expect(price(100, 200, true)).toBe(900_000_000);
   });
 
   it("C4 비조정지역: 감면을 선택해도 중과 판정은 없다 — step·고지도 없다(중과 배제할 중과가 없다)", () => {

@@ -136,7 +136,7 @@ describe("상속인이 아니게 된 사람의 값이 남은 옛 이력", () => 
   });
 
   it("가업상속인이 상속인이 아니면 다시 고르게 하고 생년월일 칸을 띄우지 않는다", () => {
-    render(<FamilyBusinessHeirSelector heirs={[child]} heirId="손자" deathDate="2025-06-01" onChange={() => {}} />);
+    render(<FamilyBusinessHeirSelector heirs={[child]} familyBusiness={{ heirId: "손자" } as never} deathDate="2025-06-01" onChange={() => {}} />);
     expect(screen.getByTestId("fb-heir-stale").textContent).toContain("다시 고르세요");
     expect(document.body.textContent).not.toContain("생년월일을 입력하면");
   });

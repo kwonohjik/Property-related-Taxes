@@ -134,7 +134,7 @@ describe("판정 메뉴 조정대상지역 — 주소 문자열 판정이 계산
     expect(c.result.totalTax).toBe(250_371_000);
   });
 
-  it("[J-4] 제주(데이터 미수록) · 사용자가 두 토글을 직접 「예」 → 판정 메뉴 과세 = 계산기 과세", async () => {
+  it("[J-4] 제주(지정된 적 없는 시·도) · 사용자가 두 토글을 직접 「예」 → 판정 메뉴 과세 = 계산기 과세", async () => {
     const f = jf(JEJU, { was: true, isReg: true, wasTouched: true, isRegTouched: true });
     const m = await runJudgment(f);
     expect(flags(m.body)).toEqual([true, true]);

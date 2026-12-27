@@ -2,7 +2,7 @@
  * E2E: 상속세 재해손실공제 (상증법 §23)
  *
  * 검증:
- *   - Step4 "재해손실공제 신청 (§23)" 토글 ON → 재해손실재산가액 4억·보전 1억 입력
+ *   - Step4 "재해손실공제 신청 (§23)" 토글 ON → 손실된 재산(주택 10억) 선택 → 12억은 차단 → 손실 4억·보전 1억 입력
  *   - 계산 → 상속공제 상세에 "재해손실공제 (§23)" 행 + 공제 3억 표시
  *   - 자동계산 박스 "공제 신청액" = 3억 (4억 − 1억)
  *
@@ -11,6 +11,7 @@
  */
 import { test, expect } from "@playwright/test";
 import {
+  fillAndVerify,
   fillDateAndVerify,
   nextSteps,
   calcAndWaitResult,
@@ -50,12 +51,21 @@ test.describe("상속세 재해손실공제 §23", () => {
       { scope: dateField },
     );
 
-    // 손실 4억 · 보전 1억 (CurrencyInput 라벨 미연결 → 라벨 텍스트 부모에서 textbox)
-    await page.getByText("재해손실재산가액").locator("..").getByRole("textbox").fill("400000000");
-    await page.getByText("보전가능금액").locator("..").getByRole("textbox").fill("100000000");
+    // 손실된 재산을 고르면 그 재산의 손실·보전 칸이 나온다
+    await page.getByTestId("casualty-asset-chips").getByRole("button").first().click();
+    const lossRow = page.getByTestId(/^casualty-row-/);
+    await fillAndVerify(lossRow.getByRole("textbox").nth(0), "1200000000"); // 평가액 10억보다 크다
+    await expect(page.getByTestId(/^casualty-over-/)).toBeVisible();
+    await page.getByRole("button", { name: "계산하기", exact: true }).click();
+    await expect(page.getByTestId("inheritance-step-error")).toContainText("1,000,000,000원보다 큽니다");
+    // 콤마가 붙은 칸은 먼저 초점을 준다 — 초점이 오면 숫자만 남기며 다시 그려져, 바로 fill하면 뒤에 이어 붙는다
+    await lossRow.getByRole("textbox").nth(0).click();
+    await fillAndVerify(lossRow.getByRole("textbox").nth(0), "400000000");
+    await expect(page.getByTestId(/^casualty-over-/)).toHaveCount(0);
+    await fillAndVerify(lossRow.getByRole("textbox").nth(1), "100000000");
 
     // 자동계산 박스 = 3억
-    await expect(page.getByText("300,000,000").first()).toBeVisible();
+    await expect(page.getByTestId("casualty-preview")).toHaveText("300,000,000");
 
     await calcAndWaitResult(page);
 

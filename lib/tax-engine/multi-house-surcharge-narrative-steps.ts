@@ -210,7 +210,7 @@ function countStep(headline: MultiHouseSurchargeResult): Omit<NarrativeStep, "de
   if (cardIds.length > 0) {
     sentences.push(
       `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 장기임대주택 카드에 입력한 임대주택 ${cardIds.length}호도 중과 판정 주택 집합에 넣어 판정했습니다` +
-        `(표에는 행이 없습니다 · 수도권 밖 저가 주택처럼 주택 수에서 빠지는 호는 제외 목록에 따로 적습니다) — ` +
+        `(표에는 행이 없습니다 · 가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택처럼 주택 수에서 빠지는 호는 제외 목록에 따로 적습니다) — ` +
         `그 임대주택이 중과에서 빠지는 장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})인지는 카드의 등록·임대 사실로 따로 판정했습니다.`,
     );
   }
@@ -306,6 +306,9 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
     // MHS2612-MS-20 (O-37) — 블록 모델 입력(취득일 = 완공일)에서 아래 「양도 주택을 …취득해」가 입력한 취득일과 달라 보이지 않게 판정일을 먼저 밝힌다.
     if (headline.crisisAcquisition?.kind === "original_member_house") {
       sentences.push(`주택을 출자한 원조합원 주택이라 헐기 전 종전주택 취득일(${headline.crisisAcquisition.date})로 보았습니다.`);
+    } else if (headline.crisisAcquisition?.kind === "self_rebuild_house") {
+      // SR1225-144 (결정 Q-52) — 자가 재건축도 헐기 전 종전주택 취득일로 판정한다
+      sentences.push(`헐고 다시 지은 주택이라 헐기 전 종전주택 취득일(${headline.crisisAcquisition.date})로 보았습니다.`);
     }
     sentences.push(
       `양도 주택을 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}부터 ${CRISIS_ACQ_EXCLUSION_WINDOW.end}까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. ` +

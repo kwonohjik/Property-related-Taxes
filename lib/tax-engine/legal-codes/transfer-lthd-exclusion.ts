@@ -1,0 +1,47 @@
+/**
+ * 장기보유특별공제 배제 사유와 산식 문구 — `transfer-house.ts`에서 분리(800줄 정책). `transfer-house.ts`가 재수출한다.
+ */
+import { TRANSFER_AMENDMENT_2027 } from "./transfer-amendment-2027";
+
+/** 장특공제 배제 사유 (§95② 본문 괄호 — 미등기·§104⑦ 중과 자산 등). UI 표시 전용 echo. */
+export type LthdExclusionReason =
+  | "unregistered"
+  | "presale_right"
+  | "successor_right_to_move_in"
+  | "multi_house_surcharge"
+  | "non_business_land_pre_2016";
+
+/**
+ * 배제 사유별 산식 문구 — "보유 0년×2%" 오도 표시 방지. 엔진 step 산식·클라이언트 UI 공용 단일 소스.
+ * ⚠️ 클라이언트 컴포넌트가 직접 import — 이 파일(legal-codes)은 서버 전용 모듈(supabase 등) 무의존 유지.
+ */
+export const LTHD_EXCLUSION_LABEL: Record<LthdExclusionReason, string> = {
+  unregistered: "미등기 양도자산 — 장기보유특별공제 배제 (§95② 본문 괄호)",
+  presale_right: "분양권 — 장기보유특별공제 배제 (§95②)",
+  successor_right_to_move_in: "승계취득 조합원입주권 — 장기보유특별공제 배제 (§95②)",
+  multi_house_surcharge:
+    "조정대상지역 다주택 중과 대상 — 장기보유특별공제 배제 (§95② 본문 괄호·§104⑦)",
+  non_business_land_pre_2016:
+    "비사업용 토지 — 2016.1.1. 전 양도분은 장기보유특별공제 배제 (구 「소득세법」 §95② 본문 괄호)",
+};
+
+/**
+ * SR1225-63 — 2028.1.1. 이후 양도(법률 부칙 §1 1호·§11①)의 배제 문구. 근거가 §95② 괄호에서 §95④ 각 호로 옮겨 가고, 공제 이름이 주택은 「장기거주
+ * 소득공제」(②) · 그 밖의 토지 · 건물은 「장기보유 소득공제」(③)로 갈린다. 미등기는 토지에도 쓰이므로 두 이름을 함께 적는다.
+ * 나머지 사유의 2028년 이후 근거 조문은 확인 필요 — 지금 문구를 그대로 쓴다.
+ */
+const LTHD_EXCLUSION_LABEL_2028: Partial<Record<LthdExclusionReason, string>> = {
+  unregistered: `미등기 양도자산 — 장기거주·장기보유 소득공제 배제 (${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_UNREGISTERED})`,
+  multi_house_surcharge: `조정대상지역 다주택 중과 대상 — 장기거주 소득공제 배제 (${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE}·§104⑦)`,
+};
+
+/** 배제 근거가 §95④로 옮겨 간 양도인가 — 응답 날짜는 문자열이다. 양도일을 모르면 false. */
+export function isLthdExclusionClause4Era(transferDate: Date | string | undefined): boolean {
+  if (!transferDate) return false;
+  return (typeof transferDate === "string" ? transferDate : transferDate.toISOString()).slice(0, 10) >= "2028-01-01";
+}
+
+/** 양도일에 맞는 배제 문구 — 양도일을 모르거나 2028.1.1. 전이면 `LTHD_EXCLUSION_LABEL` 그대로다. */
+export function lthdExclusionLabel(reason: LthdExclusionReason, transferDate?: Date | string): string {
+  return (isLthdExclusionClause4Era(transferDate) ? LTHD_EXCLUSION_LABEL_2028[reason] : undefined) ?? LTHD_EXCLUSION_LABEL[reason];
+}

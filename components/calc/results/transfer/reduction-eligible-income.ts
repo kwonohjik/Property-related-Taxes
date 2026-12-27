@@ -238,6 +238,10 @@ export function eligibleIncomeBasisText(
       return `양도소득금액 전액 ${v} (${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_2} — 임대기간 안분 없음)`;
     case "rental_97_5":
       return `임대기간 중 발생한 양도소득 ${v} (${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_5}① — 임대기간 분 안분)`;
+    case "unsold_99_2":
+      return partWise?.parcels
+        ? `감면대상 ${partWise.parcels.eligibleName} 양도소득금액 ${v} (조세특례제한법 §99의2 — ${partWise.parcels.excludedName}는 감면 제외, 같은 법 시행령 §99의2③·④)`
+        : `감면 적용 대상 양도소득금액 ${v}`;
     default:
       return value > 0
         ? `감면 적용 대상 양도소득금액 ${v}`

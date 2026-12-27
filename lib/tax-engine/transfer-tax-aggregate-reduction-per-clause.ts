@@ -78,28 +78,31 @@ export function reducibleIncomeOfRecord(record: AggregateAssetRecord): number {
  * ⚠️ 절사는 버킷 **안에서** 한다 — 조문이 `(B − C)`를 먼저 만들고 그 뒤에 E를 곱하기 때문이다.
  */
 export function absorbBasicDeduction(buckets: ReducibleIncomeBucket[], basicDeduction: number): number {
+  return bucketsAfterBasic(buckets, basicDeduction).reduce((rated, b) => rated + applyRate(b.income, b.rate), 0);
+}
+
+/** 버킷에 남은 `B − C` — 감면율이 낮은 버킷부터 뺀다(감면율 오름차순). */
+function bucketsAfterBasic(buckets: ReducibleIncomeBucket[], basicDeduction: number): ReducibleIncomeBucket[] {
   let remaining = Math.max(0, basicDeduction);
-  let rated = 0;
-  for (const b of [...buckets].sort((x, y) => x.rate - y.rate)) {
+  return [...buckets].sort((x, y) => x.rate - y.rate).map((b) => {
     const absorbed = Math.min(remaining, b.income);
     remaining -= absorbed;
-    rated += applyRate(b.income - absorbed, b.rate);
-  }
-  return rated;
+    return { ...b, income: b.income - absorbed };
+  });
 }
 
 /**
- * 자산 하나의 §90① `(B − C) × E`(전체 누진 경로). 파트마다 감면율이 정해진 자산(§77의3 — 필지 · 토지·건물)은 세액 계산이 **그 감면율의 파트에 준**
- * 기본공제를 뺀다 — 합쳐서 낮은 율부터 빼면, 높은 율에 먼저 준 순서 후보에서 과세표준과 감면이 서로 다른 순서를 쓴다.
+ * 자산 하나의 §90① `B − C`(전체 누진 경로, 감면율을 곱하기 전). 파트마다 감면율이 정해진 자산(§77의3 — 필지 · 토지·건물)은 세액 계산이 **그 감면율의
+ * 파트에 준** 기본공제를 뺀다 — 합쳐서 낮은 율부터 빼면, 높은 율에 먼저 준 순서 후보에서 과세표준과 감면이 서로 다른 순서를 쓴다.
  */
-export function ratedReducibleOf(record: AggregateAssetRecord, basic: number, basicByKind: Partial<Record<PartKind, number>> | undefined): number {
+export function reducibleAfterBasicOf(record: AggregateAssetRecord, basic: number, basicByKind: Partial<Record<PartKind, number>> | undefined): ReducibleIncomeBucket[] {
   const buckets = bucketsOfRecord(record);
   const tiers = appliedPartWiseOf(record.result)?.parcels?.tiers;
-  if (!tiers || !basicByKind || Object.keys(basicByKind).length === 0) return absorbBasicDeduction(buckets, basic);
-  return buckets.reduce((s, b) => {
+  if (!tiers || !basicByKind || Object.keys(basicByKind).length === 0) return bucketsAfterBasic(buckets, basic);
+  return buckets.flatMap((b) => {
     const keys = tiers.find((t) => t.rate === b.rate)?.keys ?? [];
-    return s + absorbBasicDeduction([b], keys.reduce((t, k) => t + (basicByKind[k] ?? 0), 0));
-  }, 0);
+    return bucketsAfterBasic([b], keys.reduce((t, k) => t + (basicByKind[k] ?? 0), 0));
+  });
 }
 
 /**
@@ -116,8 +119,8 @@ export interface PerClauseContext {
   /** 자산별 파트 종류 → 파트 소득(`aggregateByGroup` echo). */
   assetPartIncome?: Partial<Record<PartKind, number>>[];
   allocatedBasic: number[];
-  /** 장기거주주택 초과분이 있는 신고 — 과세표준(D)에만 초과분이 빠져 (B − C) ÷ D가 1을 넘을 수 있어 호마다 1로 막는다(계획서 Q-10). */
-  capToTaxBase?: boolean;
+  /** 자산별 장기거주주택 초과분 — 과세표준(D)에서만 빠져, 호마다 감면대상소득(B − C)의 합이 D를 넘는 만큼만 그 자산의 C로 본다(계획서 Q-10). */
+  longResidenceExcess?: readonly number[];
 }
 
 /** 파트 식별자 — 토지·건물 파트는 종류, 다필지 필지별 세율 파트는 종류 + 필지 이름(`splitPartKeyOf`). */
@@ -159,6 +162,10 @@ function reductionAttributionOf(
 
 /** 파트별 귀속을 실측으로 확인한 감면 유형(계획서 Q-2) — 다른 유형은 재기 전까지 합산 + 안내로 둔다. */
 const WHOLE_ASSET_PART_TYPES: ReadonlySet<string> = new Set(["public_expropriation", "self_farming"]);
+/**
+ * 파트 · 필지마다 호별로 나누는 감면 — 이 감면이 나뉘지 않았으면 현금·채권 보상이 섞였거나 일부만 감면돼서다. 그 밖의 감면은 처음부터 나누지 않는다.
+ */
+export const PART_DIVIDED_TYPES: ReadonlySet<string> = new Set([...WHOLE_ASSET_PART_TYPES, "self_farming_incorp", "replacement_land_comp", "gb_designated_land"]);
 
 /**
  * 자산의 양도소득금액 **전부**가 하나의 감면율로 감면되는 자산은 각 파트의 감면소득이 그 파트의 소득과 같다 —
@@ -242,18 +249,30 @@ export function reducedPartBasicOf(
   return basicOnReducibleParts(record, reducedPartKindsOf(partWise), basicByKind);
 }
 
-/** `104-1-10|0.7` → 「§104①10호 (70%)」. 호 불명(`solo-*`)은 「호 미상」. */
-function clauseLabelOf(echo: ClauseTaxEcho): string {
+/**
+ * `104-1-10|0.7` → 「§104①10호 (70%)」. 호 불명(`solo-*`)은 「호 미상」.
+ * SR1225-83 — §104⑦ 호 표지(`104-7-1` · `104-7-3`)는 가산율만 보므로 권리를 센 세대(버킷 식별자의 `right:`)는 2호 · 4호로 적는다.
+ * 알 수 없는 코드는 내부 코드 대신 「호 미상」이다. 가산율로 갈린 버킷(`relief:` 완화 · `era:` 2021.5.31. 이전)은 같은 호의 다른 버킷과
+ * 라벨이 겹치지 않게 가산율 구분을 붙인다(화면이 라벨을 React key로도 쓴다).
+ * @param bucketId 버킷 식별자(`ctx.clauseTaxes`의 키) — 호 키(`echo.key`)에는 권리 · 가산율 구분자가 없다.
+ */
+export function clauseLabelOf(echo: ClauseTaxEcho, bucketId: string): string {
   const [candidates, rate] = echo.key.split("|");
   if (candidates.startsWith("solo-")) return "호 미상";
+  const prefixes = bucketId.split(":").slice(0, -1);
+  const withRight = prefixes.includes("right");
   const label = candidates
     .split("+")
     .map((c) => {
       const m = /^104-1-(\d+)$/.exec(c);
-      return m ? `§104①${m[1]}호` : c;
+      if (m) return `§104①${m[1]}호`;
+      if (c === "104-7-1") return withRight ? "§104⑦2호" : "§104⑦1호";
+      if (c === "104-7-3") return withRight ? "§104⑦4호" : "§104⑦3호";
+      return "호 미상";
     })
     .join("·");
-  return rate ? `${label} (${+(Number(rate) * 100).toFixed(2)}%)` : label;
+  const era = prefixes.includes("relief") ? " · 완화 가산율" : prefixes.includes("era") ? " · 2021.5.31. 이전 가산율" : "";
+  return `${rate ? `${label} (${+(Number(rate) * 100).toFixed(2)}%)` : label}${era}`;
 }
 
 /**
@@ -270,26 +289,10 @@ export function perClauseRowsOf(
   assetRecords: AggregateAssetRecord[],
   taxableAfterReduction: number[],
   ctx: PerClauseContext,
+  /** {@link longResidenceExcessByClause} — 신고 전체의 감면 자산으로 한 번 구한 값 */
+  excessByClause: ReadonlyMap<string, ReadonlyMap<number, number>>,
 ): { rows: ReductionClauseRow[]; weights: number[] } {
-  /** 호에 귀속된 감면소득 한 조각 — 보통 자산 하나, 파트별 귀속이면 파트 하나다. */
-  type Slice = { i: number; buckets: ReducibleIncomeBucket[]; basic: number };
-  const byClause = new Map<string, Slice[]>();
-  const addSlice = (key: string, slice: Slice) => byClause.set(key, [...(byClause.get(key) ?? []), slice]);
-  for (const i of idxList) {
-    const parts = wholeAssetPartSlicesOf(i, assetRecords[i], ctx);
-    if (parts) {
-      for (const { key, buckets, basic } of parts) addSlice(key, { i, buckets, basic });
-      continue;
-    }
-    const own = bucketsOfRecord(assetRecords[i]);
-    addSlice(reductionClauseKeysOf(i, assetRecords[i], ctx)[0], {
-      i,
-      buckets: own,
-      basic:
-        reductionAttributionOf(i, assetRecords[i], ctx)?.basic ??
-        Math.max(0, ctx.allocatedBasic[i] - Math.max(0, taxableAfterReduction[i] - sumBucketIncome(own))),
-    });
-  }
+  const byClause = clauseSlicesOf(idxList, assetRecords, taxableAfterReduction, ctx);
   const rows: ReductionClauseRow[] = [];
   const weights = idxList.map(() => 0);
   for (const [key, members] of byClause) {
@@ -305,10 +308,10 @@ export function perClauseRowsOf(
       buckets.push(...m.buckets);
       weights[idxList.indexOf(m.i)] += ratio(absorbBasicDeduction(m.buckets, m.basic));
     }
-    if (ctx.capToTaxBase) basic += Math.max(0, gross - basic - echo.taxBase);
+    for (const i of new Set(members.map((m) => m.i))) basic += excessByClause.get(key)?.get(i) ?? 0;
     const numerator = absorbBasicDeduction(buckets, basic);
     rows.push({
-      clauseLabel: clauseLabelOf(echo),
+      clauseLabel: clauseLabelOf(echo, key),
       calculatedTax: echo.tax,
       taxBase: echo.taxBase,
       eligibleIncomeBeforeRate: gross,
@@ -318,4 +321,61 @@ export function perClauseRowsOf(
     });
   }
   return { rows, weights };
+}
+
+/** 호에 귀속된 감면소득 한 조각 — 보통 자산 하나, 파트별 귀속이면 파트 하나다. */
+type ClauseSlice = { i: number; buckets: ReducibleIncomeBucket[]; basic: number };
+
+/**
+ * 호마다 감면대상소득(B − C)의 합이 과세표준을 넘는 만큼을 장기거주주택의 C로 돌린다 — 호 식별자 → 자산 → 더 뺄 금액.
+ * 한 호에 감면 유형이 둘 이상이면 유형마다 따로 재서는 합이 과세표준을 넘는 것을 못 본다.
+ */
+export function longResidenceExcessByClause(
+  reducibleIdx: number[],
+  assetRecords: AggregateAssetRecord[],
+  taxableAfterReduction: number[],
+  ctx: PerClauseContext,
+): Map<string, Map<number, number>> {
+  const out = new Map<string, Map<number, number>>();
+  const left = [...(ctx.longResidenceExcess ?? [])];
+  if (!left.some((v) => v > 0)) return out;
+  for (const [key, slices] of clauseSlicesOf(reducibleIdx, assetRecords, taxableAfterReduction, ctx)) {
+    const remaining = slices.map((s) => Math.max(0, sumBucketIncome(s.buckets) - s.basic));
+    let over = remaining.reduce((t, v) => t + v, 0) - ctx.clauseTaxes.get(key)!.taxBase;
+    slices.forEach(({ i }, k) => {
+      const add = Math.min(over, left[i] ?? 0, remaining[k]);
+      if (add <= 0) return;
+      const byAsset = out.get(key) ?? new Map<number, number>();
+      out.set(key, byAsset.set(i, (byAsset.get(i) ?? 0) + add));
+      left[i] -= add;
+      over -= add;
+    });
+  }
+  return out;
+}
+
+function clauseSlicesOf(
+  idxList: number[],
+  assetRecords: AggregateAssetRecord[],
+  taxableAfterReduction: number[],
+  ctx: PerClauseContext,
+): Map<string, ClauseSlice[]> {
+  const byClause = new Map<string, ClauseSlice[]>();
+  const addSlice = (key: string, slice: ClauseSlice) => byClause.set(key, [...(byClause.get(key) ?? []), slice]);
+  for (const i of idxList) {
+    const parts = wholeAssetPartSlicesOf(i, assetRecords[i], ctx);
+    if (parts) {
+      for (const { key, buckets, basic } of parts) addSlice(key, { i, buckets, basic });
+      continue;
+    }
+    const own = bucketsOfRecord(assetRecords[i]);
+    addSlice(reductionClauseKeysOf(i, assetRecords[i], ctx)[0], {
+      i,
+      buckets: own,
+      basic:
+        reductionAttributionOf(i, assetRecords[i], ctx)?.basic ??
+        Math.max(0, ctx.allocatedBasic[i] - Math.max(0, taxableAfterReduction[i] - sumBucketIncome(own))),
+    });
+  }
+  return byClause;
 }

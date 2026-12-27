@@ -22,7 +22,7 @@ const BUNDANG = "4113510100"; // 수도권 · 6개월 지역
 const YEONSU = "2818510100"; // 인천 연수 — 수도권
 const HAEUNDAE = "2635010100"; // 부산 해운대 — 수도권 밖
 const MAPO = "1144010100"; // 6개월 지역
-const GURI = "4131010100"; // 나·다목 지역 아님
+const GURI = "4131010100"; // 나목4) 표 밖 — 4개월(SR1225-49)
 const MAETAN = "4111710100"; // 지구 한정 동
 
 const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
@@ -283,8 +283,10 @@ describe("MHS2612-MS-32 S3 — 지역별 마지막 양도일과 보유 2년", ()
 });
 
 describe("MHS2612-MS-73 S2 · S3 안전망", () => {
-  it("[SX-73a] 구리(나·다목 지역 아님) · 2026-09-01 → S1 (S3 없음 — 지역 게이트)", () => {
-    expect(ids(input("2026-09-01", [house("selling", GANGNAM), house("h2", GURI)]))).toEqual(["S1"]);
+  it("[SX-73a] SR1225-49 구리(나목4) 표 밖 — 4개월) · 2026-09-01 → S1·S3 (마지막 날 2026-09-09)", () => {
+    const i = input("2026-09-01", [house("selling", GANGNAM), house("h2", GURI)]);
+    expect(ids(i)).toEqual(["S1", "S3"]);
+    expect(msg(i, "S3")).toContain("2026-09-09");
   });
   it("[SX-73b] S2 양성 — 양도 강릉 + 행 서초 · 2026-09-01 → S1·S2·S3", () => {
     expect(ids(input("2026-09-01", [house("selling", GANGNEUNG), house("h2", SEOCHO)], { isRegulatedArea: false }))).toEqual(["S1", "S2", "S3"]);

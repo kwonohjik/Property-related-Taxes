@@ -5,11 +5,13 @@
  * 외부 소비자는 본체(`./transfer-tax-aggregate`)에서 재수출되는 심볼(`classifyRateGroup` 등)을 사용한다.
  */
 
+import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
 import {
   parseRatesFromMap,
   type TransferTaxInput,
   type TransferTaxResult,
 } from "./transfer-tax";
+import { calculateHoldingPeriod } from "./tax-utils";
 import { calculateProgressiveTax } from "./tax-utils";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { resolveRateBasisAcquisitionDate } from "./transfer-rate-holding-basis";
@@ -64,7 +66,9 @@ export function classifyRateGroup(
 
   // §104② 기산일 — `transfer-rate-holding-basis.ts` 단일 소스 (단순 증여는 통산 없음).
   const acqDate = resolveRateBasisAcquisitionDate(item);
-  const holdingMonths = monthsBetween(acqDate, item.transferDate);
+  // SR1225-71 — 세율과 같은 보유기간(§95④ 취득일 산입)으로 센다. 끝수는 버린다.
+  const held = calculateHoldingPeriod(acqDate, item.transferDate);
+  const holdingMonths = held.years * 12 + held.months;
   const isHousingLike =
     item.propertyType === "housing" ||
     item.propertyType === "right_to_move_in" ||
@@ -139,6 +143,8 @@ export function classifyRateGroup(
     isHousingLike &&
     item.isRegulatedArea &&
     item.householdHousingCount >= 2 &&
+    // SR1225-84 — §104⑦ 시행(2018.4.1.) 전 양도는 중과 세율군이 아니다(단일 소스 — 시행 전 양도는 null)
+    resolveSurchargeAddonRate(item.transferDate, "multi_house_2", undefined) !== null &&
     // 명부 없는 fallback도 감면주택(영 §167의3①5호·3호)이면 중과 대상이 아니다 — 단건 술어와 같은 판정(리뷰 US-38)
     !result.surchargeExcludedByReduction;
   // 부칙 §9270호 §14①(rateSurchargeStatutoryExcluded): surchargeType은 유지하나 세율 중과 미적용 →
@@ -148,13 +154,6 @@ export function classifyRateGroup(
   }
 
   return "progressive";
-}
-
-export function monthsBetween(from: Date, to: Date): number {
-  const y = to.getUTCFullYear() - from.getUTCFullYear();
-  const m = to.getUTCMonth() - from.getUTCMonth();
-  const d = to.getUTCDate() - from.getUTCDate();
-  return y * 12 + m - (d < 0 ? 1 : 0);
 }
 
 // ============================================================

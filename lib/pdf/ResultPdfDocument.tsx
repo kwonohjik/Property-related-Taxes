@@ -28,6 +28,7 @@ import { BuildingStdReportPdfPages } from "@/lib/pdf/BuildingStdReportPdfPages";
 import { buildBuildingStdReportsFromInput } from "@/lib/calc/building-std-pdf-data";
 import { resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
 import { DEFAULT_HEADLINE_LABEL } from "@/lib/calc/result-headline-tax";
+import { amendmentLocalTaxRow } from "@/lib/calc/result-headline-tax";
 import type { HeadlineTax } from "@/lib/calc/result-headline-tax";
 import { multiTransferSettlementBreakdown } from "@/lib/calc/result-headline-tax";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
@@ -99,6 +100,8 @@ function headlineSubLines(taxType: string, r: R, headline: HeadlineTax | undefin
     return [
       `당초 결정세액 ${fmt(d.originalDeterminedTax)}`,
       `${word} 결정세액 ${fmt(d.amendedDeterminedTax)}`,
+      // 지방소득세가 참고값이거나 국세와 방향이 다를 때 — 안내 문장은 「계산 상세 주석」이 싣는다.
+      ...(d.localIncomeTaxNote ? [`${amendmentLocalTaxRow(d).label} ${fmt(amendmentLocalTaxRow(d).amount)}`] : []),
       `참고 · ${word} 후 전체 세액${scope} ${fmt(r.totalTax)}`,
     ];
   }
@@ -165,8 +168,7 @@ function hasTransferBurdenedGift(r: R): boolean {
 // ─── 양도세 섹션 3종 — ResultPdfTransferSections.tsx로 분리 (800줄 정책) ───
 import { TransferSection, TransferMultiSection, RegulatedAssumptionPdfNote } from "./ResultPdfTransferSections";
 import { ForeignTransferSection } from "./ResultPdfForeignSections";
-import { LawChangePdfNotes } from "./sections/law-change-notes";
-import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-notice";
+import { TransferConfirmPdfNotes, transferPdfConfirmLines } from "./sections/transfer-confirm-notes";
 import type { RegulatedAssumptionPdfGroup } from "@/lib/calc/regulated-area-assumption-text";
 import type { FilingHeadPdfRow } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { displayLocalDueDate } from "@/lib/calc/filing-deadline";
@@ -379,6 +381,13 @@ function PropertyCalcPdf({ r }: { r: R }) {
   );
 }
 
+/** 2027 귀속부터의 세액공제 금액 한도(종합부동산세법 §9⑤ 단서)가 걸렸으면 덧붙인다 */
+function oneHouseCreditCapNote(r: R): string {
+  const d = isRecord(r.oneHouseDeduction) ? r.oneHouseDeduction : undefined;
+  const cap = num(d?.amountCap);
+  return cap !== undefined && (num(d?.amountBeforeCap) ?? 0) > cap ? ` (한도 ${fmt(cap)} 적용)` : "";
+}
+
 function oneHouseDeductionAmount(r: R): number {
   return isRecord(r.oneHouseDeduction) ? num(r.oneHouseDeduction.deductionAmount) ?? 0 : 0;
 }
@@ -430,13 +439,19 @@ function ComprehensiveSection({ r, selectedSectionIds }: { r: R; selectedSection
           <View style={s.row}><Text style={s.lbl}>재산세 비율 안분 공제</Text><Text style={s.val}>{(num(r.propertyTaxCredit.creditAmount) ?? 0) > 0 ? `- ${fmt(r.propertyTaxCredit.creditAmount)}` : "0"}</Text></View>
         )}
         {oneHouseDeductionAmount(r) > 0 && (
-          <View style={s.row}><Text style={s.lbl}>1세대1주택 세액공제</Text><Text style={s.val}>- {fmt(oneHouseDeductionAmount(r))}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>1세대1주택 세액공제{oneHouseCreditCapNote(r)}</Text><Text style={s.val}>- {fmt(oneHouseDeductionAmount(r))}</Text></View>
         )}
         {isRecord(r.taxCap) && (
           <View style={s.row}>
             <Text style={s.lbl}>세부담 상한 ({fmtRate(r.taxCap.capRate)} = {fmt(r.taxCap.capAmount)}, {bool(r.taxCap.isApplied) ? "상한 적용됨" : "상한 미도달"})</Text>
             <Text style={s.val}>{fmt(r.taxCap.cappedTax)}</Text>
           </View>
+        )}
+        {isRecord(r.jointComparison) && (
+          <>
+            <View style={s.row}><Text style={s.lbl}>공동명의 1주택 특례 세액 (종합부동산세법 §10의2②2호)</Text><Text style={s.val}>{fmt(r.jointComparison.specialTax)}</Text></View>
+            <View style={s.row}><Text style={s.lbl}>부부 각각 계산한 세액 합계 (같은 항 1호)</Text><Text style={s.val}>{fmt(r.jointComparison.separateTax)}</Text></View>
+          </>
         )}
         {num(r.determinedHousingTax) !== undefined && (
           <View style={s.rowBg}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.determinedHousingTax)}</Text></View>
@@ -547,6 +562,8 @@ export function ResultPdfDocument({
     : Array.isArray(r.steps) ? (r.steps as CalcStep[])
     : Array.isArray(r.breakdown) ? (r.breakdown as CalcStep[])
     : [];
+  // 양도세 「확인이 필요한 사항」 — 화면 카드와 같은 문장. 다른 PDF 줄(계산 상세 주석)은 이 문장을 되풀이하지 않는다.
+  const confirmLines = taxType === "transfer" || taxType === "transfer_multi" ? transferPdfConfirmLines(r) : [];
 
   return (
     <Document title={`${taxTypeLabel} 계산 결과`} author="KoreanTaxCalc">
@@ -584,17 +601,15 @@ export function ResultPdfDocument({
         {inputData && <InputSection taxType={taxType} inputData={inputData} />}
 
         {/* 세금 유형별 상세 섹션 */}
-        {taxType === "transfer" && <TransferSection r={r} selectedSectionIds={selectedSectionIds} phdApartment={inputData?.phdApartment === true} headRows={inputData?.filingHeadRows as FilingHeadPdfRow[] | undefined} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} filingNotes={Array.isArray(inputData?.filingNoteLines) ? (inputData.filingNoteLines as string[]) : undefined} />}
+        {taxType === "transfer" && <TransferSection r={r} selectedSectionIds={selectedSectionIds} phdApartment={inputData?.phdApartment === true} headRows={inputData?.filingHeadRows as FilingHeadPdfRow[] | undefined} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} filingNotes={Array.isArray(inputData?.filingNoteLines) ? (inputData.filingNoteLines as string[]) : undefined} confirmLines={confirmLines} />}
         {taxType === "transfer_foreign" && <ForeignTransferSection r={r} inputData={inputData} selectedSectionIds={selectedSectionIds} />}
-        {taxType === "transfer_multi" && <TransferMultiSection r={r} selectedSectionIds={selectedSectionIds} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} />}
+        {taxType === "transfer_multi" && <TransferMultiSection r={r} selectedSectionIds={selectedSectionIds} codeRows={inputData?.filingCodeRows as FilingHeadPdfRow[] | undefined} filingNotes={Array.isArray(inputData?.filingNoteLines) ? (inputData.filingNoteLines as string[]) : undefined} confirmLines={confirmLines} />}
         {/* 조정대상지역 주소 문자열 판정 가정 — 화면 줄처럼 항목 선택과 무관하게 싣는다(결과뷰가 같은 leaf로 만든 값). */}
         {(taxType === "transfer" || taxType === "transfer_multi") && (
           <RegulatedAssumptionPdfNote groups={inputData?.regulatedAreaAssumptions as RegulatedAssumptionPdfGroup[] | undefined} />
         )}
-        {/* 개정 미반영 고지 — 맨 위 금액 카드에도 걸리는 사항이라 항목 선택과 무관하게 싣는다. */}
-        {(taxType === "transfer" || taxType === "transfer_multi") && (
-          <LawChangePdfNotes notices={r.lawChangeNotices as Amendment2027Notice[] | undefined} />
-        )}
+        {/* 확인이 필요한 사항 — 맨 위 금액 카드에도 걸리는 사항이라 항목 선택과 무관하게 싣는다. */}
+        <TransferConfirmPdfNotes lines={confirmLines} />
         {taxType === "acquisition" && <AcquisitionSection r={r} selectedSectionIds={selectedSectionIds} />}
         {(taxType === "inheritance" || taxType === "gift") && <InheritanceGiftSection r={r} taxType={taxType} inputData={inputData} selectedSectionIds={selectedSectionIds} />}
         {/* §74 징수유예 확인 필요 고지 — 징수유예 차감·가산세가 맨 위 금액 카드·별지9호에도 찍히므로 항목 선택과 무관하게 싣는다(RO2612 별건 4). */}

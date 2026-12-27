@@ -11,6 +11,7 @@ import { partDonorEstimated } from "./transfer-land-part-cause";
 import { ownerSplitDonorEstimated } from "./transfer-land-part-cause";
 import { fieldError } from "./transfer-tax-validate-field";
 import { effectiveSelfOwns } from "./self-owns-scope";
+import { landOnlyBuildingNotSoldForm } from "./self-owns-scope";
 import { partialAppraisal, usableAppraisal } from "@/lib/tax-engine/sale-split-apportion-basis";
 
 /** 빈 문자열·0 → undefined (API 변환 `parseAmount(...) || undefined`과 동일 규약) */
@@ -65,11 +66,14 @@ export function validateSaleStdAndAppraisal(
   const appraisalBasis = saleAppraisalIsBasis(asset);
   let needLandStd = !stdWaived && !opts?.phdSplit;
   let needBuildingStd = !stdWaived && !opts?.phdSplit;
-  if (appraisalBasis && !opts?.phdSplit) {
+  // SR1225-140 — 건물을 함께 양도하지 않으면(「아니오」) 양도가액을 나누지 않는다(엔진 `resolveTransferPriceSplit` — 총액이 토지분). 양도시 건물 기준시가는
+  //   개별주택가격 비례 안분(비-별개 취득 · 토지 환산)의 분모일 때만 쓰인다 — 토지분 요구는 그대로다(⑫ `refineSplitAcquisitionInputs`와 같은 범위).
+  const notSold = landOnlyBuildingNotSoldForm(asset);
+  if ((appraisalBasis || notSold) && !opts?.phdSplit) {
     const selfOwns = effectiveSelfOwns(asset) ?? "both";
     // 이월과세 소유자 분리 환산 주택도 개별주택가격 비례 안분이라 분모가 가목:나목 양쪽이다(총액은 증여자 양도시 기준시가 칸 — 이월과세 블록).
     const proportional = ownerSplitHousingNeedsTransferTotal(asset) || ((ownerEst.land || ownerEst.building) && asset.assetKind === "housing");
-    needLandStd = proportional || donorEst.land || (landMode === "estimated" && selfOwns !== "building_only");
+    if (appraisalBasis) needLandStd = proportional || donorEst.land || (landMode === "estimated" && selfOwns !== "building_only");
     needBuildingStd = proportional || donorEst.building || (buildingMode === "estimated" && selfOwns !== "land_only");
   }
   if (saleAxisInput && needLandStd && needsSaleStdPart("land") && resolveLandStdAtTransfer(asset) == null) {
@@ -83,7 +87,7 @@ export function validateSaleStdAndAppraisal(
   if (saleAxisInput && needBuildingStd && needsSaleStdPart("building") && opt(asset.buildingStandardPriceAtTransfer) == null) {
     return fieldError(
       "buildingStandardPriceAtTransfer",
-      appraisalBasis
+      appraisalBasis || notSold
         ? `${label}: 환산취득가액의 분모인 양도시 기준시가 중 건물분이 필요합니다 — 「건물 기준시가 계산」으로 산정해 입력하세요 (소득세법 §99①1호 나목).`
         : `${label}: 일괄양도 안분·환산취득가 계산에는 양도시 기준시가 중 건물분이 필요합니다 — 「건물 기준시가 계산」으로 산정해 입력하세요 (소득세법 §99①1호 나목).`,
     );

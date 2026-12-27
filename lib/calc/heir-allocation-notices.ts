@@ -7,6 +7,7 @@
 import { INH, TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { EXEMPTION } from "@/lib/tax-engine/legal-codes";
 import { netShareClause } from "@/lib/tax-engine/inheritance-allocation-net-share";
+import { reportedFilingLawRef } from "@/lib/tax-engine/credits/inheritance-filing-credit";
 import { fmt, type SummaryTableData } from "@/lib/calc/heir-allocation-summary";
 import { specialCreditCitation } from "@/lib/tax-engine/special-treatment-citation";
 
@@ -63,6 +64,14 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     });
   }
 
+  if (data.filingCreditReportedPortion) {
+    const { base, total } = data.filingCreditReportedPortion;
+    out.push({
+      key: "filing-credit-reported-note",
+      text: `과소신고라 신고세액공제는 신고한 과세표준에 대한 세액에만 적용했습니다(${reportedFilingLawRef(data.deathDate)}). ⑭의 신고분 비율은 신고한 과세표준에 대한 세액 ${base.toLocaleString("ko-KR")}원 ÷ 결정된 세액 전체의 신고세액공제 기준 ${total.toLocaleString("ko-KR")}원이고, 모든 상속인에게 같은 비율을 썼습니다 — 신고분을 상속인별로 나누는 방법을 정한 규정·해석례는 찾지 못했습니다(확인 필요).`,
+    });
+  }
+
   if (data.aggregateDebtTotal > 0) {
     out.push({
       key: "aggregate-debt-legal-share-note",
@@ -90,10 +99,31 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
   }
 
   if (data.negativeIndirectNumerator !== null) {
-    out.push({
-      key: "negative-indirect-note",
-      text: `가산 증여재산의 과세표준이 상속세 과세표준보다 커서(${INH.TAXPAYER_SHARE_RATIO}1호 가목 ${fmt(data.negativeIndirectNumerator)}원) 상속인별 배분이 비정상(음수 과세표준상당액·⑪ 등)일 수 있습니다 — 법문에 음수 처리 규정이 없어 문언대로 계산했습니다. ${INH.TAXPAYER_SHARE_RATIO} 적용 방식은 확인 필요입니다.`,
-    });
+    const cause = `가산 증여재산의 과세표준이 상속세 과세표준보다 커서(${INH.TAXPAYER_SHARE_RATIO}1호 가목 ${fmt(data.negativeIndirectNumerator)}원)`;
+    if (data.clampedTaxBaseShares.length > 0) {
+      const who = data.clampedTaxBaseShares.map((x) => x.label).join(" · ");
+      const over = data.clampedTaxBaseShares.reduce((s, x) => s + x.amount, 0);
+      // 산출세액 배부 분모 ≤ 0(unallocatableComputedTax)이면 나눌 비율이 없어 0 처리만 했다
+      const shared =
+        data.unallocatableComputedTax === null
+          ? `0원으로 보고, 넘는 금액 ${fmt(over)}원은 나머지 사람의 과세표준상당액 비율로 나눠 뺐습니다. 증여세액공제 한도의 비율은 100%를 넘지 않게 했습니다. 이 처리로 상속인별 증여세액공제 한도가 달라지므로 증여세액공제 합계가 음수를 그대로 둔 계산과 다를 수 있습니다.`
+          : "0원으로 보았습니다.";
+      out.push({
+        key: "negative-indirect-redistributed-note",
+        text: `${cause} 과세표준상당액이 음수가 되는 사람(${who})은 ${shared} 법문에 음수 처리 규정이 없고 직접 해석례를 찾지 못했습니다(확인 필요).`,
+      });
+    } else {
+      const mixed = data.negativeIndirectMixedSpecial
+        ? " 조특법 특례 증여가 있으면 일반 증여가 함께 있어도 문언대로 계산합니다."
+        : "";
+      const kept = data.negativeShareKeptLiteral
+        ? " 음수를 0원으로 보고 나누면 결정세액이 커지므로 그 처리를 하지 않았습니다."
+        : "";
+      out.push({
+        key: "negative-indirect-note",
+        text: `${cause} 상속인별 배분이 비정상(음수 과세표준상당액·⑪ 등)일 수 있습니다 — 법문에 음수 처리 규정이 없어 문언대로 계산했습니다.${mixed}${kept} ${INH.TAXPAYER_SHARE_RATIO} 적용 방식은 확인 필요입니다.`,
+      });
+    }
   }
 
   if (data.zeroTaxBaseGiftTaxBase !== null) {

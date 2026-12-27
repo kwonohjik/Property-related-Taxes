@@ -24,6 +24,11 @@
 import type { GiftTaxInput, GiftTaxResult } from "./types/inheritance-gift.types";
 import type { GiftTaxEngineOptions } from "./gift-tax";
 import { calcGiftTax } from "./gift-tax";
+import { assertGiftReportedFiling } from "./credits/gift-filing-credit";
+import { isUnderReportedOnTime } from "./credits/gift-filing-credit";
+import { GIFT } from "./legal-codes";
+import { TaxCalculationError } from "./tax-errors";
+import { TaxErrorCode } from "./tax-errors";
 import { canBeDifferentPerson } from "./gift-prior-aggregation";
 import { getDonorGroup } from "./gift-prior-aggregation";
 import { isSameDeductionClause } from "./deductions/gift-deductions";
@@ -39,6 +44,13 @@ export function calcSimultaneousGifts(
   gifts: GiftTaxInput[],
   options?: GiftTaxEngineOptions,
 ): GiftTaxResult[] {
+  const results = calcAllGifts(gifts, options);
+  // PASS1 과세표준은 공제 안분 전 값이라 마지막 결과에서만 「신고 > 결정」을 본다
+  results.forEach(assertGiftReportedFiling);
+  return results;
+}
+
+function calcAllGifts(gifts: GiftTaxInput[], options?: GiftTaxEngineOptions): GiftTaxResult[] {
   if (gifts.length === 0) return [];
   if (gifts.length === 1) {
     // 단건 — 오케스트레이터 없이 직접 위임
@@ -166,12 +178,14 @@ function warnInconsistentRemainingLimit(
   inputs: GiftTaxInput[],
   results: GiftTaxResult[],
 ): GiftTaxResult[] {
+  // 앞 증여를 가산하지 않은 건(합산배제·특례 재산만)은 공제 대상 과세가액이 없어 한도를 비교하지 않는다
+  const apportionmentOf = (r: GiftTaxResult) => (r.priorGiftsNotAggregated ? undefined : r.deductionDetail?.apportionment);
   return results.map((r, i) => {
-    const a = r.deductionDetail?.apportionment;
+    const a = apportionmentOf(r);
     if (!a) return r;
     const set = new Set(
       results.flatMap((other, j) => {
-        const b = other.deductionDetail?.apportionment;
+        const b = apportionmentOf(other);
         const sameClause = isSameDeductionClause(
           inputs[j].deductionInput.donorRelation,
           inputs[i].deductionInput.donorRelation,
@@ -235,6 +249,14 @@ function mergeSameDonorGroupGifts(gifts: GiftTaxInput[]): MergeResult {
   const mergedGifts = groupOrder.map((group) => {
     const bucket = groupBuckets.get(group)!;
     if (bucket.length === 1) return bucket[0];
+
+    // 과소신고(신고한 과세표준·당초 신고세액)는 신고서마다 다른 값이라 합칠 수 없다 — 첫 건 값만 쓰면 나머지가 조용히 빠진다
+    if (bucket.some(isUnderReportedOnTime)) {
+      throw new TaxCalculationError(
+        TaxErrorCode.INVALID_INPUT,
+        `같은 증여자(동일인)의 증여가 여러 건으로 나뉘어 있어 과소신고를 계산할 수 없습니다. 한 건으로 합쳐 입력하세요 (${GIFT.AGGREGATION_SAME_PERSON}).`,
+      );
+    }
 
     // 동일인 병합
     const base = bucket[0];

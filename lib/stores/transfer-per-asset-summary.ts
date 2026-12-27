@@ -296,6 +296,8 @@ export function computeTransferPerAssetSummary(
     // 청산금 **수령** 동시신고는 신고 단위가 두 개의 양도다 — 사이드바 양도가액도 신고서 합계와
     // 같은 값을 말해야 한다(그러지 않으면 「양도가 = 취득가 + 경비 + 차익」이 사이드바에서 깨진다).
     if (redevResultTotals) salePrice = redevResultTotals.transferPrice;
+    // 함께 양도는 결과가 단건 모양이 아니다 — 재개발 자산의 신고 단위 양도가액(청산금 수령분 포함)은 자산별 echo가 갖는다(신고서와 같은 값).
+    else if (bundledProperty?.redevelopmentDetail) salePrice = bundledProperty.transferPrice;
 
     // ── 취득가액 ──
     const acqSource = directAcqRaw(a);
@@ -515,7 +517,7 @@ export function computeTransferPerAssetSummary(
       // 화면의 자본적지출을 그대로 보이면 엔진 값과 다르다(실측 50,000,000 vs 6,000,000). 계산 후는 아래 엔진 `expenses`·echo.
       expense = 0;
       expensePending = true;
-    } else if (!result && isRedevelopmentPath(a) && (redevPreApprovalExpensesUnused(a, axisBBundle) || redevPreApprovalExpensesScenarioDependent(a))) {
+    } else if (!result && isRedevelopmentPath(a) && (redevPreApprovalExpensesUnused(a, axisBBundle) || redevPreApprovalExpensesScenarioDependent(a, axisBBundle))) {
       // 원조합원 재개발 · 환산 — 인가 전 분 필요경비는 개산공제(§163⑥)라 계산 후 확정된다. 재개발 블록이 숨긴 인가 전 실비를 더한
       // 부분합을 보이면 쓰이지 않는 금액을 보여 준다(실측 10,000,000 ↔ 엔진 9,000,000 — `burdened-gift-residuals-o3-o5-o8.plan.md` D3).
       // 이월과세 ② 환산 ON은 칸이 보이지만 A(개산공제)·B(실비) 채택이 계산 후에 정해진다(`redev-carryover-est-pre-approval-expense.plan.md` Q-2 a).

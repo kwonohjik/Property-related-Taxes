@@ -236,7 +236,7 @@ export interface PerPropertyBreakdown
   /** [echo] §89② 예외 표시 줄 — 자산 결과(`TransferTaxResult.article89ExceptionApplied`)를 그대로 싣는다(표시 전용). */
   article89ExceptionApplied?: { label: string; legalBasis: string[] };
   /** [echo] 부수토지 비과세 제외가 적용된 1세대1주택 전액 비과세 대상 — 자산 결과(`TransferTaxResult.housingLandExemptExclusion`)를 그대로 싣는다(표시 전용). */
-  housingLandExemptExclusion?: { excessLand: boolean; laterLand: boolean; landOnly?: true; extensionLand?: true };
+  housingLandExemptExclusion?: { excessLand: boolean; laterLand: boolean; laterLandCause?: "residence"; laterLandRejudgedFrom?: "gift" | "inheritance"; landOnly?: true; extensionLand?: true };
   /**
    * 양도가액 — **표시 전용**. 일반 자산은 입력값(`singleInput.transferPrice`), 토지·건물 분리 자산은 **소유 파트의 양도가 합**이다
    * (소유자 분리 `selfOwns ≠ both`에서 비소유 파트의 일괄 총액이 섞이지 않는다 — `summarizeSplitGain`).
@@ -312,6 +312,11 @@ export interface PerPropertyBreakdown
   progressiveDeduction: number;
   /** 자산별 중과세율 (해당 시) */
   surchargeRate?: number;
+  /**
+   * [echo] 통산·기본공제를 반영한 재계산 승자 호가 단건 `rateClause`와 갈린 자산(SR1225-131)의 재계산 가산율 — 단기세율이 이겼으면 0.
+   * 결과 PDF 다주택 중과 판정 줄 전용(검증 지적 B3-V7). `surchargeRate` · `appliedRate`는 단건 값 그대로다. 표시 전용(세액 불변).
+   */
+  recomputedSurchargeRate?: number;
   /** 엔진이 적용한 §104① 호 — 신고서 ③ 세율구분 코드의 단일 소스. */
   rateClause?: RateClause;
   /** [echo] 파트별 세율(§104⑤) 자산의 파트 호 — 단건 결과 `splitPartRateClauses` 그대로. 신고서 ③ 표시 전용(세액 불변). */
@@ -377,6 +382,10 @@ export interface PerPropertyBreakdown
     commercialEstimatedAcquisition?: number;
     /** 〃 개산공제 총액. */
     commercialEstimatedDeduction?: number;
+    /** `estimatedBase`가 감정가액·매매사례가액인 자산의 방식. 환산이면 없다(옛 결과에도 없다 — 환산으로 읽힌다). */
+    presumedMethod?: "appraisal" | "salesCase";
+    /** 추계 본문이라 차감하지 않은 자본적지출 + 양도비(지분·총 양도비 배분 반영). 0·단서·분리 자산이면 없다. */
+    notDeductedExpense?: number;
     /** 장특 보유분 sub-step 금액 — 있으면 UI 재안분 금지. */
     lthdHoldingPart?: number;
     /** 장특 거주분 sub-step 금액 — **존재 자체가 표2 적용 신호**다. */

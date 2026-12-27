@@ -1,7 +1,8 @@
 /**
  * anchor — MHS2612-MS-71 (P-08-g · 사용자 결정 「증여 승계 이동 행 = (나)」).
  * D6 전환이 옮긴 카드 임대 호 중 증여 승계 행(`rental-card-gift-…`)의 임대 유형이 비면 ⑧이 막는다 — 계산기·판정 메뉴 공용 leaf(`houseRentalTypeIssue`).
- * 이동하지 않은 일반 장기임대 행(유형 미선택 = 등록임대 5년 단순 판정)은 기존대로 통과한다(형제 안전망).
+ * 이동하지 않은 일반 장기임대 행은 1세대1주택 판정 메뉴 leaf에서 통과한다(형제 안전망). 중과 축(계산기 · 다주택 중과 판정 메뉴)은
+ * SR1225-12(결정 Q-8)부터 모든 장기임대 행에 유형을 요구한다 — 멸실 「예」 말소 이동 행만 비워 둔다.
  */
 import { describe, it, expect } from "vitest";
 import { houseRentalTypeIssue } from "@/lib/calc/house-row-required-issues";
@@ -49,9 +50,11 @@ describe("MHS2612-MS-71 P-08-g — 이동 행 임대 유형 빈칸 ⑧", () => {
   it("[M-3b] 증여 승계가 아닌 이동 행(멸실 「예」 말소 호 등)은 유형 빈칸이어도 통과 — 유형을 고르면 명부가 2호로 읽어 엔진 카드 판정과 갈린다", () => {
     expect(houseRentalTypeIssue(movedNonGift())).toBeNull();
   });
-  it("[M-5] 계산기 ⑧ leaf — 이동 행 빈칸 차단 · 일반 행 통과 · 유형 고르면 통과", () => {
+  it("[M-5] 계산기 ⑧ leaf — 이동 행 빈칸 차단 · 일반 행도 차단(SR1225-12) · 멸실 「예」 말소 이동 행 통과 · 유형 고르면 통과", () => {
     expect(houseRowSurchargeAxisIssue(moved(), "보유 주택 1", TD, undefined)).toContain("유형");
-    expect(houseRowSurchargeAxisIssue(plain(), "보유 주택 1", TD, undefined)).toBeNull();
+    expect(houseRowSurchargeAxisIssue(plain(), "보유 주택 1", TD, undefined)).toMatch(/^보유 주택 1: 장기임대주택 유형\(가~자목\)을 고르세요/);
+    const demolished = movedNonGift({ rentalCancelledDate: "2019-03-01", rentalCancellationReason: "auto", terminatedRegistrationType: "short_term" });
+    expect(houseRowSurchargeAxisIssue(demolished, "보유 주택 1", TD, undefined)).toBeNull();
     expect(houseRowSurchargeAxisIssue(moved({ rentalType: "A", rentalStartOfficialPrice: "250000000" }), "보유 주택 1", TD, undefined)).toBeNull();
   });
   it("[M-6] 판정 메뉴 ⑧ — 1주택 판정(validateStep2)·다주택 중과(validateAllSurchargeSteps) 둘 다 같은 leaf로 막는다", () => {

@@ -39,7 +39,7 @@ function judge(houses: object[]) {
   const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, hce)!;
   return { headline, narrative: buildSurchargeNarrative(i, rates, headline, hce, { surchargeExclusionByReduction: { excluded: false } as never })! };
 }
-const SELLING_WARNING = /양도 주택의 양도 당시 기준시가가 입력되지 않아 지방 저가주택/;
+const SELLING_WARNING = /양도 주택의 양도 당시 기준시가가 입력되지 않아 가액기준 지역 · 양도 당시 기준시가 3억원 이하 주택/; // SR1225-133
 const ROW_WARNING = /다른 보유 주택 1채의 양도 당시 기준시가가 입력되지 않아/;
 const excludedIds = (h: ReturnType<typeof judge>["headline"]) => h.excludedHouses.map((e) => e.houseId);
 const reasons = (h: ReturnType<typeof judge>["headline"]) => h.exclusionReasons.map((e) => e.type);

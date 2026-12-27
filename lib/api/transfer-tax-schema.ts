@@ -10,6 +10,7 @@
 import { refineBundleParcels } from "./transfer-tax-schema-parcel-refines";
 import { maxAnnualBasicDeductionUsed } from "@/lib/tax-engine/long-residence-basic-deduction";
 import { refineMixedSaleSplitSingleOnly } from "./transfer-tax-schema-mixed-use";
+import { refineMixedUsageChangeDate } from "./transfer-tax-schema-mixed-use";
 import { z } from "zod";
 import { familyBusinessShareMarketValueVanishes } from "@/lib/tax-engine/family-business-share";
 import { FB_SHARE_MARKET_VALUE_ZERO_MESSAGE } from "@/lib/tax-engine/family-business-share";
@@ -17,6 +18,7 @@ import { refineBgOwnerSplit } from "./transfer-tax-schema-bg-owner-split";
 import { refineBgGiftBuildingStd } from "./transfer-tax-schema-bg-gift-std";
 import { newConstructionLandOnlyIssue } from "./transfer-tax-schema-household-refines";
 import { landOnlyHouseholdIssue } from "./transfer-tax-schema-household-refines";
+import { landOnlyBuildingSoldIssue } from "./transfer-tax-schema-household-refines";
 import { landOnlyHouseholdMergeIssue } from "./transfer-tax-schema-household-refines";
 import { residenceMonthsOverflowIssue } from "./transfer-tax-schema-household-refines";
 import { refineAppurtenantCardLandHolding } from "./transfer-tax-schema-household-refines";
@@ -35,6 +37,9 @@ export {
 export type { GeneralBuildingValuationSchemaInput } from "./transfer-tax-building-schemas";
 import { addCompanionAcquisitionCauseRefines } from "./transfer-tax-schema-companion-refines";
 import { refineAppurtenantCardsZone } from "./transfer-tax-schema-companion-refines";
+import { refineAppurtenantCardsFootprint } from "./transfer-tax-schema-companion-refines";
+import { refineLandFirstHouseAppurtenant } from "./transfer-tax-schema-companion-refines";
+import { refineMixedUseAppurtenantCard } from "./transfer-tax-schema-companion-refines";
 import { refineSelfBuiltHousing, isSeparatedLike } from "./transfer-tax-schema-self-built-housing";
 import { refineUnregisteredSelfFarming } from "./transfer-tax-schema-refines";
 import { refineCompanionGbUnregisteredAxis } from "./transfer-tax-schema-refines";
@@ -44,6 +49,7 @@ import { refineCompanionRedevCompletion } from "./transfer-tax-schema-redev-orde
 import { refineReductionRequiredInputs, refineReductionTrack127_7 } from "./transfer-tax-schema-reduction-refines";
 import { refineReductionAssetKindGate } from "./transfer-tax-schema-reduction-refines";
 import { refinePropertyRequiredInputs, refineAmendmentInputs } from "./transfer-tax-schema-required-refines";
+import { refinePresaleRightValues } from "./transfer-tax-schema-presale-right-refines";
 import { refineCompanionPreDeemedAcquisitionSource } from "./transfer-tax-schema-required-refines-2a";
 import { refineDeemedSuccessorRightPrimary } from "./transfer-tax-schema-successor-deemed";
 import { refineDeemedSuccessorRightCompanion } from "./transfer-tax-schema-successor-deemed";
@@ -57,6 +63,7 @@ import { refineCommercialFirstDisclosureDate } from "./transfer-tax-schema-comme
 import { refineCommercialInheritanceFirstDisclosureDate } from "./transfer-tax-schema-commercial-refines";
 import { refineApartNtsPrice } from "./transfer-tax-schema-required-refines-2a";
 import { refineLandRebuild } from "./transfer-tax-schema-land-rebuild";
+import { refineLandSameHousehold } from "./transfer-tax-schema-land-household";
 import { refineSplitAcquisitionInputs } from "./transfer-tax-schema-required-refines-2a";
 import { refineMultiUnsupported } from "./transfer-tax-schema-multi-refines";
 import { refineRelatedPartyPrice } from "./transfer-tax-schema-related-party-price";
@@ -65,6 +72,8 @@ import { refineGbBurdenedGiftActualPath } from "./transfer-tax-schema-gb-bg-refi
 import { burdenedGiftBundleKind } from "@/lib/calc/burdened-gift-transfer-price-scope";
 import { FRACTIONAL_RATIO_SUM_TOLERANCE } from "@/lib/calc/fractional-ratio-sum-tolerance";
 import { receiveOnlyShareIssue } from "@/lib/calc/axis-b-receive-only";
+import { bodyHousePlusRights } from "./transfer-tax-schema-redev-settlement-window";
+import { refineRedevSettlementWindow } from "./transfer-tax-schema-redev-settlement-window";
 import { bundleReceiveOnlyIssue } from "@/lib/calc/bundle-receive-only";
 import { MIXED_BURDENED_GIFT_BUNDLE_MESSAGE } from "@/lib/calc/burdened-gift-transfer-price-scope";
 
@@ -172,6 +181,7 @@ export const propertySchema = z
   .superRefine((data, ctx) => {
     addPropertyRefines(data, ctx);
     refinePropertyRequiredInputs(data, ctx);
+    refineRedevSettlementWindow(data, ctx); // SR1225-33 — 청산금 동시신고의 두 양도일 사이 중과 결론(주 자산·컴패니언)
     // 특수관계인 등 고가양도·저가양수 가격 조정(법 §96③·영 §163⑩) — 범위·필수 입력. ⑧·route 치환과 같은 `evaluateRelatedPartyPrice`(단건 전용 — 다건은 거부 규칙)
     refineRelatedPartyPrice(data, ctx);
     refineBuyerPaidTax(data, ctx); // 매수자 부담 양도소득세 합산 — 범위·필수 입력(⑧·route와 같은 술어)
@@ -219,9 +229,17 @@ export const propertySchema = z
     const companions = data.companionAssets ?? [];
     // 겸용 안분 기준·감가상각·건물 귀속 양도비는 단건 겸용 전용(Q-2) — 주 자산 겸용에 컴패니언이 붙으면 막는다.
     if (companions.length > 0) refineMixedSaleSplitSingleOnly(data.mixedUse ?? undefined, ctx, ["mixedUse"]);
+    refineMixedUsageChangeDate(data.mixedUse, data.transferDate, ctx, ["mixedUse"], data.isOneHousehold); // SR1225-136
     refineBundleParcels(data, companions, ctx);
+    // 축 B(같은 물건 지분 분할)인가 — 명시 플래그(⑬ — 사용자의 선택)가 있으면 그것, 없으면(종전 클라이언트) 본문 모양 추론. 함께 양도 묶음의 전 자산이 지분이면
+    // 모양만으로는 축 B와 구분되지 않는다(2026-10-18 — 계획서 `transfer-companion-all-fractional-distinct-assets.plan.md`).
+    const primaryIsFractional = data.totalPropertyTransferPrice !== undefined;
+    const fullFractionalBundle =
+      data.fractionalSplitBundle ??
+      (primaryIsFractional && companions.every((c) => c.totalPropertyTransferPrice !== undefined));
     companions.forEach((c, i) => {
       refineMixedSaleSplitSingleOnly(c.mixedUse ?? undefined, ctx, ["companionAssets", i, "mixedUse"]);
+      refineMixedUsageChangeDate(c.mixedUse, data.transferDate, ctx, ["companionAssets", i, "mixedUse"], data.isOneHousehold); // SR1225-136
       refineUnregisteredSelfFarming(c.isUnregistered, c.reductions, ctx, ["companionAssets", i, "reductions"]);
       refineReductionAssetKindGate(c.reductions, c.assetKind, ctx, ["companionAssets", i, "reductions"], {
         isSuccessorRightToMoveIn: c.isSuccessorRightToMoveIn,
@@ -255,6 +273,7 @@ export const propertySchema = z
       });
       // 구주택 멸실·신축 통산 — 컴패니언은 받지 않는다(키는 받아서 명시 거부 — strip하면 통산 없이 계산한다)
       refineLandRebuild(c, c.assetKind === "housing", ctx, ["companionAssets", i], { supported: false });
+      refineLandSameHousehold(c, ctx, ["companionAssets", i]);
       // 주택별 개별주택가격 최초공시일 범위(주 자산과 같은 규칙)
       refineHouseFirstDisclosureDate(c.houseFirstDisclosureDate, data.transferDate, ctx, ["companionAssets", i]);
       // 상가·오피스텔 자산별 최초고시일(G-12 (b)) — 주 자산과 같은 함수(범위 · 취득일 < 날짜 · 상속 서브객체 범위)
@@ -277,12 +296,14 @@ export const propertySchema = z
       refineBgGiftBuildingStd({ ...c, propertyType: c.assetKind }, ctx, ["companionAssets", i]);
       const lohMsg = landOnlyHouseholdIssue({ ...c, propertyType: c.assetKind });
       if (lohMsg) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["companionAssets", i, "buildingOwnerSameHousehold"], message: lohMsg });
+      const soldMsg = landOnlyBuildingSoldIssue({ ...c, propertyType: c.assetKind }); // SR1225-140
+      if (soldMsg) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["companionAssets", i, "landOnlyBuildingSoldTogether"], message: soldMsg });
       const mergeIssue = landOnlyHouseholdMergeIssue({ ...c, propertyType: c.assetKind, transferDate: data.transferDate });
       if (mergeIssue) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["companionAssets", i, mergeIssue.field], message: mergeIssue.message });
       // 거주 개월 일반 상한 — 주 자산(`refineHouseholdRequiredInputs`)·단건 겸용과 같은 leaf. 겸용 컴패니언은 연수(× 12)로 받는다.
       //   화면은 컴패니언 거주를 받지 않아(거주 위젯은 주 자산만 · 변환이 컴패니언 주택의 거주를 싣지 않음) API 직접 호출만 닿는다 — ⑧ 짝 불필요(계획서 `companion-residence-cap-api.plan.md`).
       const isMixedCompanion = c.assetKind === "mixed_use_house";
-      const residenceMsg = residenceMonthsOverflowIssue({ ...c, propertyType: isMixedCompanion ? "mixed-use-house" : c.assetKind, transferDate: data.transferDate });
+      const residenceMsg = residenceMonthsOverflowIssue({ ...c, propertyType: isMixedCompanion ? "mixed-use-house" : c.assetKind, transferDate: data.transferDate }, { isShare: fullFractionalBundle });
       if (residenceMsg) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -292,6 +313,9 @@ export const propertySchema = z
       }
     });
     // NBL2611-V4-HS02 — 부수토지 카드 합계가 정착면적 × 3을 넘는데 소재지 구분이 없으면 거부(⑧ `appurtenantCardsZoneError`와 같은 술어)
+    refineAppurtenantCardsFootprint(data, companions, ctx); // SR1225-05 — 정착면적 필수(⑧ `appurtenantCardsFootprintError`)
+    refineMixedUseAppurtenantCard(data, companions, ctx); // SR1225-28 — 겸용 + 따로 넣은 부수토지(⑧ `mixedUseAppurtenantCardBundle`)
+    refineLandFirstHouseAppurtenant(data, companions, ctx); // SR1225-05 결정 7 — 토지 첫 자산 + 주택 + 부수토지(⑧ `landFirstHouseAppurtenantBundle`)
     refineAppurtenantCardsZone(data, companions, ctx);
     if (companions.length > 0) {
       // 총 양도가액 필수
@@ -308,12 +332,6 @@ export const propertySchema = z
       // 자동 계산되므로 검증 면제. 함께양도 묶음에 지분 자산이 섞인 경우는 면제하지 않는다 — 그 자산도 계약서 가액·안분 키를
       // 가져야 하고(④가 100% 입력 × 지분율로 싣는다), 면제하면 route 안분이 500(actual)·양도가액 0(apportioned)이 된다
       // (2026-10-10 실측). route `isFullFractionalBundle`과 같은 판정.
-      // 명시 플래그(⑬ — 사용자의 선택)가 있으면 그것, 없으면(종전 클라이언트) 본문 모양 추론. 함께 양도 묶음의 전 자산이 지분이면
-      // 모양만으로는 축 B와 구분되지 않는다(2026-10-18 — 계획서 `transfer-companion-all-fractional-distinct-assets.plan.md`).
-      const primaryIsFractional = data.totalPropertyTransferPrice !== undefined;
-      const fullFractionalBundle =
-        data.fractionalSplitBundle ??
-        (primaryIsFractional && companions.every((c) => c.totalPropertyTransferPrice !== undefined));
       /**
        * 부담부증여 자산은 양도가액을 §159가 정한다 — 계약서 가액·안분 키를 요구하지 않는다(⑧과 같은 술어 · `burdenedGiftBundleKind` JSDoc).
        * 컴패니언은 `burdenedGiftInfo` 존재로 판정한다(`transfer-tax-schema-companion-refines.ts`와 같은 규율).
@@ -360,14 +378,17 @@ export const propertySchema = z
         const bundleReceiveOnly = bundleReceiveOnlyIssue({
           transferDate: data.transferDate,
           apportioned: data.bundledSaleMode === "apportioned",
+          housePlusRights: bodyHousePlusRights(data),
           assets: [
-            { redevelopment: data.redevelopment, salePrice: data.primaryActualSalePrice },
-            ...companions.map((c) => ({ redevelopment: c.redevelopment, salePrice: c.fixedSalePrice })),
-          ].map(({ redevelopment: rd, salePrice }) => ({
+            { redevelopment: data.redevelopment, salePrice: data.primaryActualSalePrice, isRegulatedArea: data.isRegulatedArea },
+            ...companions.map((c) => ({ redevelopment: c.redevelopment, salePrice: c.fixedSalePrice, isRegulatedArea: c.isRegulatedArea ?? data.isRegulatedArea })),
+          ].map(({ redevelopment: rd, salePrice, isRegulatedArea }) => ({
             receiveOnly: rd?.receiveOnlyMode === true,
             saleDate: rd?.settlementSaleDate,
             salePrice,
             settlementAmount: rd?.settlementAmount,
+            landContributed: rd?.originalAssetType === "land",
+            isRegulatedArea,
           })),
         });
         if (bundleReceiveOnly) {
@@ -542,6 +563,7 @@ export const propertyItemSchema = z
   .superRefine((data, ctx) => {
     addPropertyRefines(data, ctx);
     refinePropertyRequiredInputs(data, ctx);
+    refinePresaleRightValues(data, ctx); // SR1225-43 — 가액기준 지역 권리의 가액(계산기 단건 route와 같은 refine)
     // F-5 · F-12 — 다건 ⑭가 옮기지 않는 서브객체 모드는 200 + 다른 세액 대신 400으로 거부한다.
     refineMultiUnsupported(data, ctx);
   });

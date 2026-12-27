@@ -381,6 +381,7 @@ describe("바뀌지 않는 것", () => {
 
   it("A12: 중견기업 가업상속공제 200% 판정도 본 계산과 같은 값을 쓴다", () => {
     const familyBusiness = {
+      heirId: "c1",
       businessType: "corporate", operatingYears: 20, enterpriseSize: "medium", averageRevenue3Y: 400_000_000_000,
       isEligibleIndustry: true, decedentMajorShareholdingMet: true, isListedOnExchange: false,
       decedentCEORequirementMet: true, heirIsAdult: true, heirTwoYearEngagement: true,

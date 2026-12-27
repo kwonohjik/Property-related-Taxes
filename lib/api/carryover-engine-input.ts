@@ -13,6 +13,7 @@
 import type { z } from "zod";
 import { toDate, toOptionalDate } from "./date-coerce";
 import { toEngineDonorBuilt } from "./donor-built-engine-input";
+import { toEngineCarryoverExpropriation } from "./carryover-expropriation-coerce";
 import type { carryoverTaxationEngineShape } from "./transfer-tax-building-schemas";
 import type { CarryoverTaxationInput } from "@/lib/tax-engine/types/transfer-carryover.types";
 
@@ -30,5 +31,6 @@ export function toEngineCarryoverTaxation(
     donorHouseholdHoldingStartDate: toOptionalDate(ct.donorHouseholdHoldingStartDate),
     // §114조의2 증여자 신축·증축 — 신축·증축일(Date).
     donorBuilt: toEngineDonorBuilt(ct.donorBuilt, label),
+    expropriation: toEngineCarryoverExpropriation(ct.expropriation),
   };
 }

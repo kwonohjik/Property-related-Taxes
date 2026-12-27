@@ -44,6 +44,8 @@ import { buildLandStdAtAcquisitionPayload } from "@/lib/calc/transfer-tax-api-sp
 import { legacyExpenseMovesToParts } from "@/lib/calc/split-legacy-expense";
 import { buildLandPartCausePayload } from "@/lib/calc/transfer-tax-api-split";
 import { buildLandHoldingResidencePayload } from "@/lib/calc/transfer-land-holding-residence-scope";
+import { landRegulatedAtAcquisitionPayload } from "@/lib/calc/transfer-later-land-regulated";
+import { landHouseholdPayload } from "@/lib/calc/transfer-later-land-household";
 import { buildLandRebuildPayload } from "@/lib/calc/transfer-land-rebuild";
 import { buildExpropriationInput } from "@/lib/calc/transfer-tax-api-helpers";
 import { buildNewConstructionPayload } from "@/lib/calc/transfer-tax-api-body-blocks";
@@ -52,6 +54,8 @@ import { marriageMergeFact } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { buildHouseholdSpecialPayload, buildLateFilingPayload, buildParentalCareMergeFact } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { buildNonBusinessLandRaw } from "@/lib/calc/non-business-land-request";
 import { buildHousesPayload } from "@/lib/calc/transfer-tax-api-houses";
+import { rosterOriginQuestionOpen } from "@/lib/calc/roster-origin-question";
+import { cardRentalSurchargeHouseCount } from "@/lib/calc/card-rental-house-count";
 import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
 import { buildReplacementHousePayload } from "@/lib/calc/transfer-tax-api-helpers";
 import { calcReplacementHouseApplies } from "@/lib/calc/replacement-house-scope";
@@ -87,6 +91,7 @@ import { nblDesignatedAreaPayload } from "./nbl-designated-area";
 import { buildHouseFirstDisclosurePayload } from "./house-first-disclosure";
 import { deemedOneHouseContextDeclared, rentalResidenceContextDeclared } from "./deemed-one-house-context";
 import { withRedevCarryoverAcqMode } from "./redev-carryover-acq-mode";
+import { withoutUnusedBgPriorGifts } from "./transfer-bg-prior-not-used";
 import { primaryCarryoverTaxationPayload } from "./transfer-tax-api-carryover-primary";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { buildBurdenedGiftInfo } from "./transfer-tax-api-burdened-gift";
@@ -111,7 +116,7 @@ function optionalKey<K extends string>(key: K, value: object | undefined): Parti
  */
 export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmendment = false) {
   // 화면에 보이는 양도비만 싣는다 — 단건 ④·⑥과 같은 leaf(O-9).
-  const form = withRedevCarryoverAcqMode(withInScopeTransferExpenses(formInput)); // 재개발 × 이월과세 산정 방식 — 단건 ④와 같은 사본
+  const form = withRedevCarryoverAcqMode(withInScopeTransferExpenses(withoutUnusedBgPriorGifts(formInput))); // 재개발 × 이월과세 산정 방식 — 단건 ④와 같은 사본
   const primary = form.assets?.[0];
   // 명부 행 ⑥의 §99의4·§98의9도 건별로 싣는다(단건과 같은 leaf). 감면주택 행은 아래 `specialHouseExclusions`(Q4).
   const reductions = toEngineReductions(primaryReductionsWithRows(form), primary ?? { acquisitionCause: "purchase" }, primary?.expropriationNoticeDate);
@@ -170,7 +175,11 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
    *    명부만 봤다. 명부 행은 B1(OH-10)에서 이미 공유했다 — 이 한 층만 남아 있었다.
    */
   const housesPayload = primary
-    ? buildHousesPayload(primary, form.houses ?? [], form.presaleRights?.length ?? 0, form.sellingHouseExclusion, form.transferDate)
+    ? buildHousesPayload(primary, form.houses ?? [], form.presaleRights?.length ?? 0, form.sellingHouseExclusion, form.transferDate, {
+        cardRentalHouses: cardRentalSurchargeHouseCount(form), // SR1225-10 — 단건 ④와 같은 leaf
+        // SR1225-44 — ⑤ 경위 질문이 열린 행의 원조합원 · 권리 취득 사실. 단건 ④(`transfer-tax-api-household.ts`)와 같은 술어 — 넘기지 않으면 다건에만 빠진다
+        originQuestionOpen: (h) => rosterOriginQuestionOpen(form, h, false),
+      })
     : undefined;
 
   // 취득가 산정방식은 자산-수준 플래그에서 도출 (단건 callTransferTaxAPI와 동일 규칙).
@@ -403,6 +412,11 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
           buildingAcquisitionDate: primaryAcquisitionDateOf(primary),
         })
       : {}),
+    // ④ 나중에 취득한 부수토지의 거주요건 — 단건 ④와 같은 leaf
+    ...(primary && splitPayload
+      ? landRegulatedAtAcquisitionPayload(primary, { landDate: splitPayload.landAcquisitionDate, houseDate: primaryAcquisitionDateOf(primary) }, form.regionCode)
+      : {}),
+    ...(primary ? landHouseholdPayload(primary, form, primary) : {}), // ④ 나중 부수토지의 동일세대 사실 — 단건과 같은 leaf
     // 구주택 멸실·신축 통산(해석 (5)) — 단건 ④와 같은 leaf.
     ...(primary ? buildLandRebuildPayload(primary) : {}),
     // 주택별 개별주택가격 최초공시일 — 영 §163⑨ 단서 2호 구간의 끝(자산 단위·D2-4·D1-H 공용). 바꾸지 않았으면 싣지 않는다

@@ -10,9 +10,8 @@
  * 창 밖 양도는 엔진이 `holdingStart` echo를 싣지 않으므로 그리지 않는다.
  */
 import type { MultiHouseSurchargeResult } from "@/lib/tax-engine/types/multi-house-surcharge.types";
-import { HOLDING_START_INHERITANCE_BASIS, HOLDING_START_NOTICES } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
+import { HOLDING_START_INHERITANCE_BASIS } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
 import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer-house";
-import { crisisOriginNotice } from "@/lib/tax-engine/multi-house-surcharge-crisis-origin";
 import { CrisisOriginBarLine } from "./CrisisOriginBarLine";
 
 /** 12의2·구 12호 기산일 줄의 사유 이름. 응답 echo의 kind를 글로 옮길 뿐 판정하지 않는다(표 ⑤ 줄과 같은 단일 소스). */
@@ -48,7 +47,7 @@ function crisisLineShown(evaluation: CrisisLineInput | undefined): boolean {
   return c.excluded || (c.rowAcquisitionInWindow && evaluation.surchargeType !== "none" && !evaluation.isSurchargeSuspended);
 }
 
-/** 취득 경위 배제 줄·안내문을 그리는가 — 세율 가산이 실제로 걸릴 때만(한시 유예 중이면 세액에 닿지 않는다 — 엔진 안내문과 같은 게이트 `surchargeApplicable`). */
+/** 취득 경위 배제 줄을 그리는가 — 세율 가산이 실제로 걸릴 때만(한시 유예 중이면 세액에 닿지 않는다 — 엔진 안내문과 같은 게이트 `surchargeApplicable`). */
 function crisisOriginShown(evaluation: CrisisLineInput | undefined): boolean {
   return !!evaluation?.crisisOriginBar && evaluation.surchargeApplicable === true;
 }
@@ -62,8 +61,8 @@ export function holdingStartLineApplies(
 }
 
 /**
- * `cardShown` — 같은 결과의 중과 카드(`MultiHouseSurchargeDetailCard`)가 이미 그려졌는가. 카드가 `warnings`를 전부 그리므로
- * 확인 필요 문장은 카드가 없을 때만 여기서 그린다(MHS2612-MS-16·MS-24 — 같은 문장 두 번 방지).
+ * `cardShown` — 같은 결과의 중과 카드(`MultiHouseSurchargeDetailCard`)가 이미 그려졌는가.
+ * 확인 필요 문장은 이 줄이 그리지 않는다(SR1225-38) — 카드가 있으면 카드가, 카드가 없는 재개발 결과는 결과 `warnings`(`CalculationWarningsCard`)가 그린다.
  */
 export function SurchargeHoldingStartLine({
   evaluation,
@@ -76,13 +75,11 @@ export function SurchargeHoldingStartLine({
   lthdExclusionReason?: string;
 }) {
   if (!evaluation || !holdingStartLineApplies(evaluation)) return null;
-  // 같은 사실을 카드와 두 곳에 그리지 않는다 — 카드가 있으면 카드가 취득 경위 줄·안내문(`warnings`)을 그린다.
+  // 같은 사실을 카드와 두 곳에 그리지 않는다 — 카드가 있으면 카드가 취득 경위 줄을 그린다.
   const origin = cardShown || !crisisOriginShown(evaluation) ? undefined : evaluation.crisisOriginBar;
   if (!evaluation.holdingStart && !crisisLineShown(evaluation) && !origin) return null;
   const hs = evaluation.holdingStart;
   const crisis = redevCrisis(evaluation);
-  // 확인 필요 문장 — 카드가 `warnings`를 전부 그릴 때(일반 경로)는 카드가 그린다. 재개발 W1·W2·W3은 결과 `warnings`로 가므로(`CalculationWarningsCard`) 여기서 그리지 않는다.
-  const notices = cardShown ? [] : (evaluation.warnings ?? []).filter((w) => HOLDING_START_NOTICES.includes(w));
   return (
     <div className="space-y-1" data-testid="surcharge-holding-start-line">
       {hs && (
@@ -111,24 +108,7 @@ export function SurchargeHoldingStartLine({
             : `위기 취득 특례(2009.3.16.~2012.12.31. 취득)는 신축주택 취득시기인 준공일 ${crisis.date}로 판정해 적용하지 않았습니다.`}
         </p>
       )}
-      {origin && (
-        <>
-          <CrisisOriginBarLine bar={origin} />
-          {/* 근거 충돌·확인 필요 — 엔진 상수 함수의 문장(재개발 결과 `warnings`는 이 문장을 싣지 않는다) */}
-          <p className="text-xs text-rose-700 dark:text-rose-400" data-testid="surcharge-crisis-origin-notice">
-            {crisisOriginNotice(origin)}
-          </p>
-        </>
-      )}
-      {notices.length > 0 && (
-        <ul className="space-y-0.5 text-xs text-rose-700 dark:text-rose-400">
-          {notices.map((w) => (
-            <li key={w} data-testid="surcharge-holding-start-notice">
-              {w}
-            </li>
-          ))}
-        </ul>
-      )}
+      {origin && <CrisisOriginBarLine bar={origin} />}
     </div>
   );
 }

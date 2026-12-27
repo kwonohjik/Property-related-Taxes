@@ -98,16 +98,39 @@ export function AssetOwnershipSplitSection(props: {
                   : "border-border hover:border-muted-foreground/50",
               )}
             >
-              {v === "building_only" ? "건물만 본인 소유 (토지는 타인)" : "토지만 본인 소유 (건물은 타인)"}
+              {/* SR1225-140 — 본인이 건물도 가졌지만 토지만 파는 경우도 담는다(다주택 중과 대상 — 서면5팀-3201). 계약 범위는 아래 질문이 묻는다. */}
+              {v === "building_only" ? "건물만 본인 소유 (토지는 타인)" : "본인 양도분은 토지뿐 (건물은 타인 소유이거나 이번에 팔지 않음)"}
             </button>
           ))}
         </div>
+      )}
+      {/* SR1225-140(Q-15) — 건물도 이번 계약으로 함께 양도되는가. 「아니오」면 부수토지만 분할 양도한 것이라 1세대1주택에 부수되는 토지로 보지 않는다(⑧·⑫ 필수 · 세대 질문보다 먼저). */}
+      {asksBuildingOwnerHousehold(asset) && (
+        <ToneCard tone="amber" title="건물도 이번 계약으로 함께 양도됩니까 (시행규칙 §72②)">
+          <p className="text-caption text-muted-foreground">
+            건물 소유자가 다른 사람이어도 같은 계약으로 건물을 함께 팔면 <strong>예</strong>입니다 — 이때 양도가액은 건물까지 합친 계약 총액입니다. 건물은 팔지 않고
+            부수토지만 양도하면 그 토지는 1세대1주택에 딸린 토지로 보지 않아 1세대1주택 비과세와 장기보유특별공제 표2를 적용하지 않습니다(협의매수·수용 예외는 §154① 단서 「수용」으로 입력).
+          </p>
+          <RadioCardGroup
+            name={`land-only-building-sold-together-${asset.assetId}`}
+            data-testid="land-only-building-sold-together"
+            data-field="landOnlyBuildingSoldTogether"
+            tone="amber"
+            layout="inline"
+            options={[
+              { value: "yes", label: "예 — 건물도 함께 양도", testId: "land-only-building-sold-together-yes" },
+              { value: "no", label: "아니오 — 토지만 양도", testId: "land-only-building-sold-together-no" },
+            ]}
+            value={asset.landOnlyBuildingSoldTogether === undefined ? "" : asset.landOnlyBuildingSoldTogether ? "yes" : "no"}
+            onChange={(v) => onChange({ landOnlyBuildingSoldTogether: v === "yes" })}
+          />
+        </ToneCard>
       )}
       {/* V-3′ — 다른 세대면 이 토지는 본인 세대의 1주택에 딸린 토지가 아니다(엔진 `land-only-owner-household.ts` · ⑧·⑫ 필수 · 예·아니오 2택). */}
       {asksBuildingOwnerHousehold(asset) && (
         <ToneCard tone="amber" title="건물(주택) 소유자와 같은 세대 여부 (§154①)">
           <p className="text-caption text-muted-foreground">
-            양도일 현재 건물(주택) 소유자가 본인과 <strong>같은 세대</strong>입니까? 다른 세대라면 이 토지는 본인 세대가 보유한 주택에
+            양도일 현재 건물(주택) 소유자가 본인과 <strong>같은 세대</strong>입니까(건물도 본인 소유이면 예)? 다른 세대라면 이 토지는 본인 세대가 보유한 주택에
             딸린 토지가 아니어서 1세대1주택 비과세와 장기보유특별공제 표2를 적용하지 않습니다(조심 2008중3554).
           </p>
           <RadioCardGroup

@@ -158,7 +158,6 @@ describe("FB-21: 전 요건 자동충족 → eligible=true (통합)", () => {
       input: resolved.resolvedInput,
       estateItems: undefined,
       familyBusinessValueOverride: 1_000_000_000,
-      taxIfNoFBD: 0,
       lawRef: "상증법 §18의2",
       resolvedMeta: { filingDeadline: resolved.filingDeadline, source: resolved.source },
     });

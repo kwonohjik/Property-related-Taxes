@@ -32,6 +32,8 @@ function emptyForm(): ChecklistFormSlice {
     buildingFootprintArea: "",
     ancillaryLandRegion: "",
     ancillaryLandStdPrice: "",
+    ancillaryBuildingStdPrice: "",
+    cohabitSecuredDebt: "",
     farmingAssetValue: "",
     farming: undefined,
     familyBusinessValue: "",
@@ -345,6 +347,10 @@ describe("autoItemHasValue", () => {
   it("cohabit: buildingFootprintArea 있음 → true", () => {
     const form = { ...emptyForm(), buildingFootprintArea: "80" };
     expect(autoItemHasValue(form, "cohabit")).toBe(true);
+  });
+
+  it.each(["ancillaryBuildingStdPrice", "cohabitSecuredDebt"] as const)("cohabit: %s만 있어도 true (0 포함)", (key) => {
+    expect(autoItemHasValue({ ...emptyForm(), [key]: "0" }, "cohabit")).toBe(true);
   });
 
   it("farming: farming 객체 있음, farmingAssetValue 없음 → true", () => {

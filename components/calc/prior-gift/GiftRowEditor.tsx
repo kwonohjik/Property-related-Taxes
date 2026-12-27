@@ -39,6 +39,7 @@ import {
 } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
+import { autoComputeEditedPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
@@ -165,7 +166,7 @@ export function GiftRowEditor({
     if (historyTaxLocked && (next.beneficiaryType === "corporate") === isCorporate && !hasUserEditedFields(gift, next)) return {};
     // 같은 수증자 앞 증여가 목록에 있으면 §47② 합산 세액 − 앞 회차 세액 (서면4팀-1833)
     const tax = siblings
-      ? autoComputePriorGiftTaxInList(siblings.map((g, i) => (i === index ? next : g)), index, heirs)
+      ? autoComputeEditedPriorGiftTax(siblings, index, next, heirs)
       : autoComputePriorGiftTax(next.giftAmount ?? 0, next.doneeRelation, next.giftDate, next.marriageBirthDeduction);
     if (next.beneficiaryType === "corporate") {
       // 세액 0(가액 미입력 등)이면 cgct를 undefined로 — 0 store 잔재 예방(빈칸 버그 발생 경로 차단).
@@ -567,6 +568,13 @@ export function GiftRowEditor({
               : PRIOR_GIFT_NET_AMOUNT_HINT
         }
       />
+      {/* §13③ — 합산배제증여재산은 상속세 과세가액에 가산하지 않는다. 직접 입력 행은 가려낼 수 없어 안내로 알린다 */}
+      {showIsHeir && (
+        <p className="text-xs text-muted-foreground" data-testid="prior-gift-aggregation-excluded-note">
+          ※ 상장·합병상장 이익(상증법 §41의3·§41의5) 같은 합산배제증여재산(§47①)은 넣지 않습니다(§13③). 증여 시기에 따라
+          합산배제가 아니었던 항목도 있으니 확인하세요.
+        </p>
+      )}
 
       {/* 그 회차 혼인·출산 공제액(부표 3 ⑨) — 증여세 모드 전용. 노출 조건(2024.1.1. 이후·직계존속 증여자·비특례)은 블록 안.
        *  ⑤·⑦ 자동 채움이 이 값을 읽으므로 같은 onChange에서 prefill을 다시 계산한다(userTouchedBaseTax 미터치 시만). */}
@@ -712,7 +720,7 @@ export function GiftRowEditor({
       )}
 
       {/* 신고서 부표 1 (별지 제10호서식 부표 1) 표시 메타 — 800줄 분할로 GiftRowBesshiSection 추출 */}
-      <GiftRowBesshiSection gift={gift} set={set} index={index} />
+      <GiftRowBesshiSection gift={gift} set={set} index={index} forInheritance={showIsHeir} />
 
     </div>
   );

@@ -66,6 +66,7 @@ export async function callInheritanceTaxAPI(
   // 14지점 ⑬: body spread에 신규 필드 모두 포함 (누락 시 silent stripping)
   const body = {
     decedentType: input.decedentType,
+    foreignAddressHeir: input.foreignAddressHeir,
     deathDate: input.deathDate,
     estateItems: input.estateItems,
     // legacy + 신규 (debtItems 우선)

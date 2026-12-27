@@ -9,7 +9,7 @@
  *       ⚠️ 법 §98의9의 위임 시행령은 조번호가 어긋난 령 §98의8):
  * - ①: 1주택 보유 1세대가 2024.1.10~2027.12.31 중 준공후미분양주택 취득 후
  *   취득 전 보유한 주택 양도 (보유 요건·연접 배제·추징 없음)
- * - 령 §98의8①: 전용 85㎡ 이하 / 취득가 7억 이하 / 양도자 = 사업주체·분양사업자·시공자 /
+ * - 령 §98의8①: 전용 85㎡ 이하 / 취득가 6억 이하(2026.2.27. 이후 취득분 7억) / 양도자 = 사업주체·분양사업자·시공자 /
  *   최초 매매계약 체결자 / 사용검사·사용승인까지 미분양 → 선착순 공급분
  * - 령 ②: 시장·군수·구청장 확인 날인 매매계약서 — 사용자 확인 토글에 포함
  *
@@ -33,8 +33,13 @@ export const UNSOLD_98_9_TO = new Date("2027-12-31");
 const dot = (d: Date) => `${d.getUTCFullYear()}.${d.getUTCMonth() + 1}.${d.getUTCDate()}`;
 /** 화면·사유 문구용 취득기간 표기 — 상수에서 만든다 */
 export const UNSOLD_98_9_PERIOD_LABEL = `${dot(UNSOLD_98_9_FROM)}~${dot(UNSOLD_98_9_TO)}`;
-/** 령 §98의8①2호 — 취득가액 한도 (7억. 통설 "6억"과 다름 — 원문 확정) */
-export const UNSOLD_98_9_PRICE_LIMIT = 700_000_000;
+/**
+ * 령 §98의8①2호 — 취득가액 한도. 7억원은 대통령령 제36127호(2026.2.27.) 부칙 §21 「이 영 시행 이후
+ * 준공 후 미분양주택을 취득하는 경우부터」. 그 전 취득분은 6억원이다(제36055호 시행본).
+ */
+const UNSOLD_98_9_7EOK_ACQ_FROM = new Date("2026-02-27");
+export const unsold989PriceLimit = (acquisitionDate: Date): number =>
+  acquisitionDate.getTime() >= UNSOLD_98_9_7EOK_ACQ_FROM.getTime() ? 700_000_000 : 600_000_000;
 /** 령 §98의8①1호 — 전용면적 한도 (㎡) */
 export const UNSOLD_98_9_AREA_LIMIT_SQM = 85;
 
@@ -53,7 +58,7 @@ export function evaluateUnsold989(input: Unsold989EvaluationInput): Unsold989Res
   if (input.unsoldHouseAcquisitionPrice === undefined || input.unsoldHouseAcquisitionPrice <= 0) {
     reasons.push({
       code: "MISSING_PRICE",
-      message: `준공후미분양주택 취득가액이 입력되지 않았습니다 (7억 한도 검증 — ${UNSOLD_98_DECREE.D98_9_PRICE}).`,
+      message: `준공후미분양주택 취득가액이 입력되지 않았습니다 (취득가액 한도 검증 — ${UNSOLD_98_DECREE.D98_9_PRICE}).`,
       legalBasis: UNSOLD_98_DECREE.D98_9_PRICE,
     });
   }
@@ -95,10 +100,13 @@ export function evaluateUnsold989(input: Unsold989EvaluationInput): Unsold989Res
 
   // 4) 가액·면적 — "이하" → 경계 포함 적용
   if (input.unsoldHouseAcquisitionPrice !== undefined && input.unsoldHouseAcquisitionPrice > 0) {
-    if (input.unsoldHouseAcquisitionPrice > UNSOLD_98_9_PRICE_LIMIT) {
+    // 취득일 미입력은 위에서 불성립 — 가액 사유는 어느 시기에도 넘을 수 없는 7억으로 본다.
+    const limit = unsold989PriceLimit(input.unsoldHouseAcquisitionDate ?? UNSOLD_98_9_7EOK_ACQ_FROM);
+    if (input.unsoldHouseAcquisitionPrice > limit) {
+      const era = limit === 600_000_000 ? `2026.2.27. 전 취득분 한도 — ${UNSOLD_98_DECREE.D98_9_PRICE_ERA}` : UNSOLD_98_DECREE.D98_9_PRICE;
       reasons.push({
         code: "PRICE_EXCEEDED",
-        message: `취득가액이 7억원을 초과합니다 (${UNSOLD_98_DECREE.D98_9_PRICE}).`,
+        message: `취득가액이 ${limit / 100_000_000}억원을 초과합니다 (${era}).`,
         legalBasis: UNSOLD_98_DECREE.D98_9_PRICE,
       });
     }

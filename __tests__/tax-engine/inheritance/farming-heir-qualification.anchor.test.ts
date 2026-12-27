@@ -122,7 +122,9 @@ describe("일부만 자격이고 협의분할이 없는 자산 — 자격자의 
       category: "unlisted_stock", farmingCategory: "corporate_stock",
       corporateTotalAssets: 30 * E, corporateNonBusinessAssets: { nonBusinessLand: 12 * E },
     });
-    expect(value([stock], ["a"], heirs).value).toBe(3 * E); // 10억 × 18/30 × 1/2
+    // 법인 주식은 「법인 영농」 유형에서만 넣는다 (§16⑤2호)
+    const corporate: FarmingInheritanceInput = { ...allOk, type: "corporate", qualifiedHeirIds: ["a"] };
+    expect(suggestFarmingAssetValue([stock], corporate, "2025-06-01", heirs).value).toBe(3 * E); // 10억 × 18/30 × 1/2
   });
 });
 

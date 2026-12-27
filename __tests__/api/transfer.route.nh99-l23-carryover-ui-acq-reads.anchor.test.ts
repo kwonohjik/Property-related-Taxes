@@ -68,8 +68,9 @@ describe("세액 불변 — N4 장기임대 거주주택 특례 선언(양도 20
       ...RENTAL_HOUSING_EXCEPTION_DEFAULTS, applyException: true, scenario: "A",
       rentalUnits: [{ ...makeDefaultRentalUnit(), businessRegistrationDate: "2016-06-01", rentalRegistrationDate: "2016-06-01", standardPriceAtRentalStart: "300,000,000", rentalInputMode: "direct", rentalMonths: "96", requirementsConfirmed: true }],
     }) as AssetForm["rentalHousingException"];
+  // 거주는 증여 등기접수일부터라 2023-01-01 증여는 만 17개월이 상한이다
   const rform = (S: string, G: string) =>
-    form(S, G, { rentalHousingException: rh(), residenceInputMode: "direct", residencePeriodMonthsAsset: "30" }, { transferDate: "2024-06-01", householdHousingCount: "1", isOneHousehold: true });
+    form(S, G, { rentalHousingException: rh(), residenceInputMode: "direct", residencePeriodMonthsAsset: G === "2023-01-01" ? "17" : "30" }, { transferDate: "2024-06-01", householdHousingCount: "1", isOneHousehold: true });
   for (const G of ["2020-01-01", "2023-01-01"]) {
     it(`등기접수일 ${G}: 잔재 빔·2005·2030·G → 와이어 취득일 = G · 총세액 동일 · ⑧ 취득일 막다른 길 없음`, async () => {
       const ref = await runCalc(rform("", G));

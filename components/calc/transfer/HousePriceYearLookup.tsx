@@ -119,6 +119,15 @@ export function HousePriceYearLookup({ house, transferDate, onUpdate, addressFil
         ? isNoticeAfterReference(filledInfo.notice, td0) ? "actual" : null
         : Number(house.officialPriceYear) > Number(autoYear) ? "year" : null
       : null;
+  /**
+   * SR1225-50 — 채운 연도가 양도일 기준 연도보다 앞선다(양도일을 뒤로 옮긴 경우 등). 경고만 — 값을 바꾸거나 다시 조회하지 않는다.
+   * 기준 연도가 공시 개시(2006) 전 양도의 대체값(오늘 연도)이면 비교하지 않는다.
+   */
+  const yearBeforeTransfer =
+    !noticeAfterTransfer &&
+    !!house.addressLookupFilled && !!house.officialPrice && !!house.officialPriceYear &&
+    /^\d{4}-\d{2}-\d{2}$/.test(td0) && Number(td0.slice(0, 4)) >= 2006 &&
+    Number(house.officialPriceYear) < Number(autoYear);
   const canLookup = !!house.addressPnu && !loading;
   /**
    * 조회 순번 — 조회를 시작할 때와 양도일이 바뀔 때 올린다. await 뒤 순번이 바뀌었으면 옛 양도일로 받은 응답이라
@@ -245,6 +254,11 @@ export function HousePriceYearLookup({ house, transferDate, onUpdate, addressFil
           {noticeAfterTransfer === "actual"
             ? `공시일(${dotDate(filledInfo!.notice)})이 양도일(${dotDate(td0.replace(/-/g, ""))})보다 늦습니다 — 양도일 현재 공시되지 않은 공시가격입니다.`
             : `${house.officialPriceYear}년분은 양도일 현재 공시되지 않았을 수 있는 연도의 공시가격입니다 — 확인 필요(다시 조회하면 실제 공시일로 확인합니다).`}
+        </p>
+      )}
+      {yearBeforeTransfer && (
+        <p className="text-micro text-amber-700 dark:text-amber-300" data-testid="house-price-year-before-transfer">
+          {`${house.officialPriceYear}년 공시가격입니다 — 양도일 기준 연도(${autoYear}년)보다 앞섭니다. 양도 당시 기준시가가 맞는지 확인 필요.`}
         </p>
       )}
       <p className="text-micro text-muted-foreground">

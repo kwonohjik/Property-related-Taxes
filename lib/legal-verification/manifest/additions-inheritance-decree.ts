@@ -118,11 +118,45 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // 가업상속인이 받은 몫·200% 판정·대표이사 재직·선행 가업상속 — 화면·고지 문구가 인용(KoreanLaw 시행 2026.10.1. 본문 실독 2026-12-25)
+  {
+    id: "INH_DECREE.FAMILY_BUSINESS_HEIR_SHARE_AND_LIMIT",
+    citation: "상증령 §15",
+    keywords: [
+      "이 경우 가업상속이 이루어진 후에 가업상속 당시 최대주주 또는 최대출자자",
+      "상속개시일부터 소급하여 10년 중 5년 이상의 기간",
+      "피상속인이 65세 이전에 사망하거나",
+      "받거나 받을 상속재산의 가액을 말한다",
+      "해당 가업상속인이 부담하는 채무로서 제10조제1항에 따라 증명되는 채무의 금액",
+      "해당 가업상속인이 납부할 의무가 있는 상속세액에 100분의 200을 곱한 금액",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    id: "GIFT_DECREE.FAMILY_BUSINESS_SPECIAL_STOCK_AT_DEATH",
+    citation: "조특령 §27의6⑨",
+    keywords: [
+      "상속개시일 현재 다음 각 호의 요건을 모두 갖춘 경우",
+      "수증자가 증여받은 주식등을 처분하거나 지분율이 낮아지지 아니한 경우로서 가업에 종사하거나 대표이사로 재직하고 있을 것",
+    ],
+    keywordMode: "ALL",
+  },
   {
     id: "INH_DECREE.FAMILY_BUSINESS_CGT_EQUIVALENT",
     citation: "상증령 §15",
     keywords: [
       "「소득세법」 제97조의2제4항을 적용하여 계산한 양도소득세액에서 같은 법 제97조를 적용하여 계산한 양도소득세액을 뺀 금액",
+    ],
+    keywordMode: "ALL",
+  },
+  // ── 영농상속공제 피상속인 요건 §16②1호가·2호가 — 8년·수용등 1년(연혁 게이트의 현행 쪽). KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-27) ──
+  {
+    id: "INH_DECREE.FARMING_DECEDENT_YEARS",
+    citation: "상증령 §16",
+    keywords: [
+      "상속개시일 8년 전부터 계속하여 직접 영농에 종사할 것",
+      "상속개시일 8년 전부터 계속하여 해당 기업을 경영",
+      "1년 이내의 기간으로 한정한다",
     ],
     keywordMode: "ALL",
   },
@@ -139,9 +173,43 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
   // ══ 상속세 및 증여세법 시행령 ═══════════════════════════════════════
   // ── 비과세·공제·세액공제 ───────────────────────────────────────────
   {
+    id: "INH_DECREE.INSURANCE_PROCEEDS_RATIO",
+    citation: "상증령 §4",
+    // 계산식 상자는 줄이 나뉘어 문장 부분만 쓴다
+    keywords: ["다음 계산식에 따라 계산한 금액으로 한다", "피상속인이 부담한 보험료는 보험증권에 기재된 보험료의 금액에 의하여 계산"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH_DECREE.NON_TAXABLE_ESTATE",
     citation: "상증령 §8",
-    keywords: ["비과세되는 상속재산", "제사를 주재하는 상속인", "금양임야", "묘토인 농지"],
+    // ③ 단서의 두 한도 — 시기 게이트(GRAVE_GROUP_LIMIT_FROM·RITUAL_LIMIT_FROM)의 현행 쪽
+    // ①·④·⑤ — §12 1호 공공단체·5호 단체·6호 재산 (비과세 항목 설명)
+    keywords: ["비과세되는 상속재산", "제사를 주재하는 상속인", "금양임야", "묘토인 농지", "2억원을 한도로 하고", "1천만원을 한도로 한다", "지방자치단체조합", "우리사주조합, 공동근로복지기금 및 근로복지진흥기금", "불우한 자를 돕기 위하여 유증한 재산"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_DECREE.FUNERAL_EXPENSE",
+    citation: "상증령 §9",
+    keywords: ["장례에 직접 소요된 금액", "500만원 미만인 경우에는 500만원으로", "1천만원을 초과하는 경우에는 1천만원으로", "봉안시설 또는 자연장지"],
+    keywordMode: "ALL",
+  },
+  // ── §22 금융재산 범위·§23 재해손실 — KoreanLaw 현행(영 2026.10.1.·칙 2026.3.20. 시행) 본문 실독(2026-12-25) ──
+  {
+    id: "INH_DECREE.FINANCIAL_ASSET_SCOPE",
+    citation: "상증령 §19",
+    keywords: ["금융회사등이 취급하는", "금전신탁재산에 한한다", "해당 주주등 1인과 그의 특수관계인 모두를 말한다", "입증된 금융회사등에 대한 채무"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_RULE.FINANCIAL_ASSET_SCOPE",
+    citation: "상증칙 §8",
+    keywords: ["직접 모집하거나 매출하는 방법으로 발행한 회사채", "금융회사등이 취급하지 아니하는 것"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_DECREE.DISASTER_DEDUCTION",
+    citation: "상증령 §20",
+    keywords: ["재난으로 인하여 손실된 상속재산의 가액으로 한다", "재해손실공제신고서"],
     keywordMode: "ALL",
   },
   {
@@ -389,6 +457,10 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "비상장주식등",
       // U-48 — §73④ 비상장 물납 한도의 거주주택·비상장 가액(담보채무 차감)
       "해당 자산에 담보된 채무액을 차감한 가액",
+      // N-08 — §73④는 ①(허용한도)·②(적합한 물건이 없을 때의 초과 허가)보다 먼저 걸린다
+      "제1항 및 제2항에도 불구하고",
+      // N-52 — 한도②에서 금융재산을 줄이는 금융회사 채무
+      "금융회사등에 대한 채무의 금액을 차감한 금액을 말한다",
     ],
     keywordMode: "ALL",
   },
@@ -400,6 +472,19 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "국내에 소재하는 부동산",
       "국채 및 공채",
       "상속개시일 현재 상속인이 거주하는 주택",
+      // N-51 — 비상장주식은 ②1~3호 재산으로 부족할 때만, 3호 부동산은 거주주택을 뺀다
+      "제2항제1호부터 제3호까지의 상속재산으로 상속세 물납에 충당하더라도 부족하면",
+      "제6호의 재산을 제외한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // §67① — §70①이 물납 신청에 준용(신고·수정신고·기한 후 신고와 함께, 결정통지를 받으면 납부고지서의 납부기한까지) · 2026-12-25 KoreanLaw 실독
+    id: "INH_DECREE.INSTALLMENT_APPLICATION",
+    citation: "상증령 §67",
+    keywords: [
+      "기한 후 신고를 하는 경우를 포함한다",
+      "해당 납부고지서의 납부기한",
     ],
     keywordMode: "ALL",
   },
@@ -423,6 +508,8 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "물납허가통지서 발송일 전일",
       "100분의 30 이상 하락한 경우",
       "해당 미달하는 세액을 물납신청한 유가증권의 전체평가액에 가산한다",
+      // N-08 — §75② 사전증여재산의 수납가액
+      "상속재산에 가산하는 증여재산의 수납가액은 상속개시일 현재 법 제4장에 따라 평가한 가액으로 한다",
     ],
     keywordMode: "ALL",
   },
@@ -631,6 +718,13 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
 
+  {
+    // TAX_CREDIT.FILING_CREDIT_REPORTED_BASE — 과소신고 신고세액공제의 신고분 기준. KoreanLaw MCP 현행(시행 2026.10.1.) 실독 2026-12-25
+    id: "TAX_CREDIT.FILING_CREDIT_REPORTED_BASE",
+    citation: "상증령 §65의2",
+    keywords: ["신고세액공제", "이내에 신고한 과세표준에 대한 각각의 산출세액을 말한다"],
+    keywordMode: "ALL",
+  },
   // ── 상증령 §68②·③ 연부연납 가업상속재산분 — KoreanLaw MCP 현행(시행 2026.10.1.) 실독 2026-12-25 ──
   {
     id: "TAX_CREDIT.INSTALLMENT_FAMILY_BUSINESS_SHARE",
@@ -662,6 +756,14 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "직선거리 30킬로미터 이내",
       "18세 이상인 직계비속",
     ],
+    keywordMode: "ALL",
+  },
+  // ── 조특령 §27의5② 창업자금의 뜻 — KoreanLaw MCP 현행(시행 2026.12.3.) 실독 2026-12-26 ──
+  {
+    // inheritance-gift-tax-credit.ts TAX_CREDIT.STARTUP_FUND_USE — 특정법인 이익의 창업자금 특례 귀속 차단(gift-special-stream.ts)
+    id: "TAX_CREDIT.STARTUP_FUND_USE",
+    citation: "조특령 §27의5②",
+    keywords: ["창업에 직접 사용되는 다음 각 호의 어느 하나에 해당하는 자금", "사업장의 임차보증금"],
     keywordMode: "ALL",
   },
   // ── 조특령 §27의6② 가업승계 특례 수증자 2인 이상 각자 세액 — KoreanLaw MCP 현행(시행 2026.12.3.) 실독 2026-12-10 ──

@@ -26,9 +26,14 @@ import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/g
 import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
 import { giftNomineeBlockMessage } from "@/lib/calc/gift-required-inputs";
 import { giftDeductionEraError } from "@/lib/calc/gift-required-inputs";
+import { giftAppraisalFeeDateIssue } from "@/lib/calc/gift-required-inputs";
+import { buildGiftAppraisalFee } from "@/lib/calc/appraisal-fee-form";
 import { giftDropoutPriorDeductionIssue } from "@/lib/calc/gift-required-inputs";
 import { giftPriorTimeBarredIssue } from "@/lib/calc/gift-required-inputs";
+import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
+import { priorGiftsNotUsed } from "@/lib/calc/gift-prior-not-used";
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
+import { unrealGiftDateMessage } from "@/lib/calc/gift-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
@@ -53,6 +58,7 @@ import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-t
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
+import { giftEngineItems } from "@/lib/calc/gift-api";
 
 type GiftFormItem = FormState["giftItems"][number];
 
@@ -89,10 +95,25 @@ function giftItemLeafIssue(item: GiftFormItem, giftDate: string): string | null 
 }
 
 /**
+ * §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 · §58① ⑭ 뺄셈 전제 깨짐 · §58① 단서(부과제척기간 만료 회차) 계산 불가 조합
+ * — ⑫ `refineGiftRequiredInputs`와 같은 술어. 엔진이 앞 증여를 쓰지 않는 신고(`priorGiftsNotUsed`)는 막지 않는다.
+ */
+function priorCreditUnresolvedIssue(form: GiftSubFormState): string | undefined {
+  if (priorGiftsNotUsed(giftEngineItems(form), form.giftDate, form.donorPaysGiftTax, form.exemptionItems)) return undefined;
+  return (
+    giftDropoutPriorDeductionIssue(form.giftDate, form.donor, form.priorGifts) ??
+    giftPriorTimeBarredIssue(form.giftDate, form.donor, form.priorGifts)
+  );
+}
+
+/**
  * G-M4: 동일그룹 판정은 isSameDonorGroup 엔진 헬퍼 재사용(동시증여는 earlierSameGroupGifts 경유).
  * 기존 하드코딩 (A=부/모, B=조부모) → 전 그룹 자동 적용.
  */
 export function validateStep(step: number, form: FormState): string | null {
+  // 달력에 없는 증여일 — 단계 표시줄로 건너뛴 단계의 시기 판정·평가도 이 날짜를 읽으므로 모든 단계에서 먼저 막는다(⑫와 같은 술어)
+  const unrealGiftDate = unrealGiftDateMessage(form.giftDate);
+  if (unrealGiftDate) return unrealGiftDate;
   if (step === 0) {
     if (!form.giftDate) return "증여일을 입력하세요.";
     if (giftDateBelowTaxFloor(form.giftDate)) return PRE_2000_GIFT_TAX_MESSAGE;
@@ -176,12 +197,8 @@ export function validateStep(step: number, form: FormState): string | null {
     if (prefillIssue) return prefillIssue;
     const nomineeBlock = giftNomineeBlockMessage(form, false);
     if (nomineeBlock) return nomineeBlock;
-    // §58② drop-out 직전 회차 공제를 입력만으로 구할 수 없음 · §58① ⑭ 뺄셈 전제 깨짐 — ⑫ `refineGiftRequiredInputs`와 같은 술어
-    const dropoutIssue = giftDropoutPriorDeductionIssue(form.giftDate, form.donor, form.priorGifts);
-    if (dropoutIssue) return dropoutIssue;
-    // §58① 단서(부과제척기간 만료 회차) 계산 불가 조합 — ⑫ `refineGiftRequiredInputs`와 같은 술어
-    const timeBarredIssue = giftPriorTimeBarredIssue(form.giftDate, form.donor, form.priorGifts);
-    if (timeBarredIssue) return timeBarredIssue;
+    const priorCreditIssue = priorCreditUnresolvedIssue(form);
+    if (priorCreditIssue) return priorCreditIssue;
   }
   if (step === 3) {
     // U-25 — 마지막 단계(계산) 재검사: 단계 표시줄(onStepClick)로 Step 0에서 증여일을 고친 뒤
@@ -197,11 +214,12 @@ export function validateStep(step: number, form: FormState): string | null {
     // 증여일 연혁 게이트 — 하한(2000.1.1.) · 부칙 §10 필수 입력 · §53의2 시행 전 공제액 (⑫와 같은 술어)
     const eraErr = giftDeductionEraError(form);
     if (eraErr) return eraErr;
-    // §58② drop-out — 단계 표시줄로 Step 0(증여일·증여자)을 고친 뒤 Step 2를 건너뛴 계산을 다시 막는다
-    const finalDropoutIssue = giftDropoutPriorDeductionIssue(form.giftDate, form.donor, form.priorGifts);
-    if (finalDropoutIssue) return finalDropoutIssue;
-    const finalTimeBarredIssue = giftPriorTimeBarredIssue(form.giftDate, form.donor, form.priorGifts);
-    if (finalTimeBarredIssue) return finalTimeBarredIssue;
+    // 감정평가수수료 옛 한도의 신청일·감정일 — ⑫와 같은 술어, ④가 보내는 값 그대로
+    const feeDateIssue = giftAppraisalFeeDateIssue(form.giftDate, buildGiftAppraisalFee(form));
+    if (feeDateIssue) return feeDateIssue.message;
+    // 단계 표시줄로 Step 0(증여일·증여자)을 고친 뒤 Step 2를 건너뛰었거나, 이 단계에서 대납을 켠 계산을 다시 막는다
+    const finalPriorCreditIssue = priorCreditUnresolvedIssue(form);
+    if (finalPriorCreditIssue) return finalPriorCreditIssue;
     /**
      * 🔴 G-07 B1 (⑧ 동기화 지점) — 가산세 축 필수 입력.
      *
@@ -386,12 +404,12 @@ export function validateStep(step: number, form: FormState): string | null {
         const subNomineeBlock = giftNomineeBlockMessage(sub, true);
         if (subNomineeBlock) return `동시증여 건 ${i + 1}: ${subNomineeBlock}`;
         // §58② drop-out 직전 회차 공제 — ⑫는 추가 건에도 `refineGiftRequiredInputs`로 같은 술어를 건다
-        const subDropoutIssue = giftDropoutPriorDeductionIssue(sub.giftDate, sub.donor, sub.priorGifts);
-        if (subDropoutIssue) return `동시증여 건 ${i + 1}: ${subDropoutIssue}`;
-        const subTimeBarredIssue = giftPriorTimeBarredIssue(sub.giftDate, sub.donor, sub.priorGifts);
-        if (subTimeBarredIssue) return `동시증여 건 ${i + 1}: ${subTimeBarredIssue}`;
+        const subPriorCreditIssue = priorCreditUnresolvedIssue(sub);
+        if (subPriorCreditIssue) return `동시증여 건 ${i + 1}: ${subPriorCreditIssue}`;
         const subEraErr = giftDeductionEraError(sub);
         if (subEraErr) return `동시증여 건 ${i + 1}: ${subEraErr}`;
+        const subFeeDateIssue = giftAppraisalFeeDateIssue(sub.giftDate, buildGiftAppraisalFee(sub));
+        if (subFeeDateIssue) return `동시증여 건 ${i + 1}: ${subFeeDateIssue.message}`;
         const subPriorUsedError = priorUsedDeductionError(sub);
         if (subPriorUsedError) return `동시증여 건 ${i + 1}: ${subPriorUsedError}`;
         const subUnassignedMessage = unassignedSpecialItemsMessage(sub);

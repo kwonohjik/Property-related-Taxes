@@ -38,17 +38,9 @@ function settlementSaleDateOf(input: {
   return input.redevelopment?.settlementSaleDate ?? input.transferDate;
 }
 
-/**
- * 완공APT + 청산금 **수령** 동시신고에서 청산금분 양도일(소유권이전 고시일 다음날 — 집행기준 98-162-14)이
- * 신축주택 양도일과 **다른 해**인가.
- *
- * 청산금분은 종전 부동산의 분할양도(법규재산2012-358)라 그 양도일이 속한 해에 신고한다. 다른 해면
- * 신축주택 양도의 과세표준에 합산하지 않고 이 계산에서 뺀다(2026-12-23 사용자 결정 — 같은 해면 합산 유지).
- * 단독신고(`receiveOnlyMode`)는 청산금분 자체의 계산이라 대상이 아니다.
- */
-export function isAptSettlementOtherYear(
+/** 원조합원 완공APT 양도 + 청산금 **수령** 동시신고인가(수령액이 있고 청산금분 양도일을 안다). 단독신고는 청산금분 자체의 계산이라 대상이 아니다. */
+function isAptSettlementSimultaneous(
   redev: Pick<RedevelopmentInfo, "subject" | "settlementDirection" | "settlementAmount" | "settlementSaleDate" | "receiveOnlyMode" | "isSuccessorMember">,
-  transferDate: Date,
 ): boolean {
   return (
     redev.subject === "apt" &&
@@ -56,8 +48,54 @@ export function isAptSettlementOtherYear(
     redev.receiveOnlyMode !== true &&
     redev.isSuccessorMember !== true &&
     redev.settlementAmount > 0 &&
-    redev.settlementSaleDate !== undefined &&
-    redev.settlementSaleDate.getUTCFullYear() !== transferDate.getUTCFullYear()
+    redev.settlementSaleDate !== undefined
+  );
+}
+
+/**
+ * 동시신고에서 청산금분을 이 계산에서 **뺐는가**와 그 사유(빼지 않으면 undefined).
+ *
+ * - `other_year`: 청산금분 양도일(소유권이전 고시일 다음날 — 집행기준 98-162-14)이 신축주택 양도일과 **다른 해**다. 청산금분은 종전 부동산의
+ *   분할양도(법규재산2012-358)라 그 양도일이 속한 해에 신고한다(2026-12-23 사용자 결정 — 같은 해면 합산 유지).
+ * - `separate`: 같은 해지만 「청산금분을 빼고 신축주택분만 계산」을 골랐다(SR1225-33 · 사용자 결정 Q-17). 두 양도일의 다주택 중과 결론이
+ *   갈리면 한 세율로 계산할 수 없어 청산금분을 단독신고로 따로 계산한다.
+ */
+export function aptSettlementExclusion(
+  redev: Parameters<typeof isAptSettlementSimultaneous>[0] & Pick<RedevelopmentInfo, "settlementSeparate">,
+  transferDate: Date,
+): "other_year" | "separate" | undefined {
+  if (!isAptSettlementSimultaneous(redev)) return undefined;
+  if (redev.settlementSaleDate!.getUTCFullYear() !== transferDate.getUTCFullYear()) return "other_year";
+  return redev.settlementSeparate === true ? "separate" : undefined;
+}
+
+/** 청산금분을 넣고 계산하는 동시신고인데 청산금분 양도일이 신축주택 양도일과 다른가(SR1225-33 — 확인 필요 고지 축) */
+export function aptSettlementOnAnotherDay(
+  redev: Parameters<typeof aptSettlementExclusion>[0],
+  transferDate: Date,
+): boolean {
+  return (
+    isAptSettlementSimultaneous(redev) &&
+    aptSettlementExclusion(redev, transferDate) === undefined &&
+    redev.settlementSaleDate!.getTime() !== transferDate.getTime()
+  );
+}
+
+/**
+ * 토지만 출자한 원조합원의 청산금 수령 **단독신고**인가(SR1225-34) — 청산금은 종전 토지의 양도라 주택의 양도(「소득세법」 §104⑦)가 아니다.
+ * 준공일은 보지 않는다: 단독신고는 신축주택을 양도하지 않아 준공일이 필수가 아니다(`isLandContributedOriginalApt`는 준공일이 있어야 참이라 쓰지 않는다).
+ */
+export function isLandContributedReceiveOnly(input: {
+  propertyType: string;
+  redevelopment?: Pick<RedevelopmentInfo, "subject" | "isSuccessorMember" | "originalAssetType" | "receiveOnlyMode">;
+}): boolean {
+  const redev = input.redevelopment;
+  return (
+    input.propertyType === "redevelopment_apt" &&
+    redev?.subject === "apt" &&
+    redev.isSuccessorMember !== true &&
+    redev.originalAssetType === "land" &&
+    redev.receiveOnlyMode === true
   );
 }
 
@@ -66,6 +104,32 @@ export function settlementHighValueThreshold(
   input: Pick<TransferTaxInput, "transferDate" | "redevelopment">,
 ): number {
   return resolveHighValueHouseThreshold(settlementSaleDateOf(input));
+}
+
+/** 완공주택과 함께 청산금을 수령한 자산의 완공주택분 소득(통산 전 · 차손이면 음수). 청산금분의 차손은 완공주택의 차손이 아니라 부호를 그대로 두고 뺀다. 그 밖의 자산은 `undefined`. */
+export function aptIncomeBesideSettlement(
+  info: Pick<RedevelopmentInfo, "subject" | "settlementDirection"> | undefined,
+  redev: Pick<RedevelopmentResult, "settlement" | "total"> | undefined,
+): number | undefined {
+  if (!redev || info?.subject !== "apt" || info.settlementDirection !== "receive") return undefined;
+  const { settlement, total } = redev;
+  return total.gain - total.lthd - (settlement.gain - settlement.lthd);
+}
+
+/**
+ * 양도소득금액 중 청산금 **수령**분의 몫 — 종전 주택의 분할 양도라 완공주택의 소득이 아니다(납부한 청산금은 신축주택의 취득대가라 완공주택분이다).
+ * 차감형 감면 · 통산으로 소득이 분기 합계와 다르면 비율로 나눈다(`nonHousingIncomeOf`와 같은 방식). 청산금분이 차손이면 이미 완공주택분과 통산돼 0이다.
+ */
+export function settlementPartIncome(
+  info: Pick<RedevelopmentInfo, "subject" | "settlementDirection"> | undefined,
+  redev: Pick<RedevelopmentResult, "settlement" | "total"> | undefined,
+  income: number,
+): number {
+  if (!redev || info?.subject !== "apt" || info.settlementDirection !== "receive") return 0;
+  const total = redev.total.taxableIncome;
+  const part = Math.min(redev.settlement.gain - redev.settlement.lthd, total);
+  if (part <= 0) return 0;
+  return income === total ? part : safeMultiplyThenDivide(Math.max(0, income), part, total);
 }
 
 /** 같은 날인가 — 엔진 Date는 `YYYY-MM-DD` 문자열에서 온다(`lib/api/date-coerce.ts`)라 날짜 키로 비교한다. */
@@ -128,7 +192,7 @@ export function applySettlementExemption(
   if (
     redevInfo.subject !== "apt" ||
     redevInfo.settlementDirection !== "receive" ||
-    redev.settlementOtherYearExcluded === true || // 다른 해의 청산금분은 이 계산에 없다
+    redev.settlementOtherYearExcluded === true || // 다른 해이거나 따로 계산하는 청산금분은 이 계산에 없다
     redevInfo.exemptionEligibleAtApproval !== true ||
     resolveOneHouseAtSettlementSale(input, isOneHouseSingle) !== true
   ) {

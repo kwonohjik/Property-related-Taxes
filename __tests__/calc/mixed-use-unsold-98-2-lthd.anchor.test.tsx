@@ -159,6 +159,24 @@ describe("MU-4b 주택으로 보는 상가 카드 · 중과 배제 고지", () =
   });
 });
 
+describe("MU-8 배율 초과 부수토지 — 표1 유지 · 확인 안내(사용자 결정 2026-12-25)", () => {
+  const EXCESS = "주택 부수토지 배율을 넘는 토지에는";
+  const count = (s: { warnings: string[] }) => s.warnings.filter((w) => w.includes(EXCESS)).length;
+  it("초과분이 있을 때만 1건 — 1세대1주택 표2 유지·전액 비과세에도 안내하고 공제액은 그대로", () => {
+    const cases: [Any, number?][] = [[{}], [{ isOneHouseExempt: true, residencePeriodYears: 3 }, 4_000_000_001], [{ isOneHouseExempt: true, residencePeriodYears: 3 }, 1_100_000_000]];
+    for (const [over, price = PRICE] of cases) {
+      const label = JSON.stringify(over) + price;
+      const s = single({ ...over, totalLandArea: 1000, reductions: [R982] }, price);
+      expect(count(s), label).toBe(1);
+      expect(s.nonBusinessLandPart, label).toEqual(single({ ...over, totalLandArea: 1000 }, price).nonBusinessLandPart);
+      expect(count(single({ ...over, reductions: [R982] }, price)), label).toBe(0);
+      expect(count(single({ ...over, totalLandArea: 1000 }, price)), label).toBe(0);
+    }
+    expect(single({ totalLandArea: 1000, reductions: [R982] }).warnings.find((w) => w.includes(EXCESS))).toContain("재산세과-861");
+    expect(count(single({ totalLandArea: 1000, reductions: [{ ...R982, occupiedAtContract982: "yes" }] }))).toBe(0);
+  });
+});
+
 describe("MU-5 ①2호 — 단기세율 배제", () => {
   it("2010년 계약 · 2025년 취득(보유 1년) — 주택분만 기본세율", () => {
     const short = { landAcquisitionDate: D("2025-01-01"), buildingAcquisitionDate: D("2025-01-01") };

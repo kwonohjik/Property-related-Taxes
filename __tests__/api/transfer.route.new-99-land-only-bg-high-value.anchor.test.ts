@@ -44,7 +44,7 @@ function ownerSplit(selfOwns: string, reductions: unknown[], acq: string): Trans
   const asset = Object.assign({ ...makeDefaultAsset(1) }, x({
     assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: acq, landAcquisitionDate: acq,
     actualSalePrice: "1,000,000,000", fixedAcquisitionPrice: "450,000,000", selfOwns,
-    buildingOwnerSameHousehold: true, buildingOwnerHouseholdMerged: false,
+    buildingOwnerSameHousehold: true, landOnlyBuildingSoldTogether: true, buildingOwnerHouseholdMerged: false,
     landAcquisitionPrice: selfOwns === "building_only" ? "" : "200,000,000", buildingAcquisitionPrice: selfOwns === "land_only" ? "" : "250,000,000",
     standardPricePerSqmAtAcq: "1,000,000", acquisitionArea: "100", standardPriceAtAcq: "150,000,000",
     standardPricePerSqmAtTransfer: "7,000,000", transferArea: "100", buildingStandardPriceAtTransfer: "300,000,000",

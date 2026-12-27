@@ -17,6 +17,7 @@
  * 지방세법 §13⑤·§13의2·시행령 §28의2~§28의6
  */
 
+import { isRealtyProperty } from "../acquisition-non-realty-rate";
 import { ACQUISITION, ACQUISITION_CONST } from "../legal-codes";
 import type { SurchargeDecision } from "../types/acquisition.types";
 
@@ -614,7 +615,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
         ? "유상·무상 분리 계산 — 유상분(부담부증여는 채무 승계액)·무상분 중과는 부분별로 따로 판정합니다 (세액 명세 참고)"
         : multiResult.reason,
     );
-  } else {
+  } else if (isRealtyProperty(input.propertyType)) {
     exceptions.push("비주택 취득 — 다주택 중과 §13의2① 미적용");
   }
 

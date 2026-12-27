@@ -37,6 +37,8 @@ interface Props {
   /** 해당 Heir의 생년월일 (HeirSelector에서 resolve된 값) */
   heirBirthDate: string | undefined;
   deathDate: string;
+  /** 신고기한 개월 수(§67①·④) */
+  filingMonths: 6 | 9;
   onChange: (patch: Partial<FamilyBusinessInheritanceInput>) => void;
 }
 
@@ -44,6 +46,7 @@ export function FbHeirRequirementsSection({
   familyBusiness: fb,
   heirBirthDate,
   deathDate,
+  filingMonths,
   onChange,
 }: Props) {
   // 수동보정 펼침 상태
@@ -54,12 +57,14 @@ export function FbHeirRequirementsSection({
 
   const spouseFulfills = fb.spouseFulfillsRequirements === true;
   const earlyDeath = fb.decedentEarlyDeath === true;
+  // 대통령령 제26960호(2016.2.5.)가 60세를 65세로 고쳤다 — 그 전 상속은 60세
+  const earlyDeathAge = deathDate && deathDate < "2016-02-05" ? 60 : 65;
 
   // ── 신고기한 (useMemo)
   const filingDeadline = useMemo(() => {
     if (!deathDate) return "";
-    return calcInheritanceFilingDeadline(deathDate);
-  }, [deathDate]);
+    return calcInheritanceFilingDeadline(deathDate, filingMonths);
+  }, [deathDate, filingMonths]);
 
   // ── 18세 자동판정 (useMemo — store 미러링 없음)
   const effectiveBirthDate = heirBirthDate ?? fb.heirBirthDate;
@@ -86,7 +91,7 @@ export function FbHeirRequirementsSection({
   }, [fb.heirEngagementStartDate, deathDate, earlyDeath]);
 
   const engagementFormula = useMemo(() => {
-    if (earlyDeath) return "피상속인 65세 미만·천재지변 사망 — 2년 요건 면제";
+    if (earlyDeath) return `피상속인 ${earlyDeathAge}세 이전 사망·천재지변 등 사망 — 2년 요건 면제`;
     if (!fb.heirEngagementStartDate) return "종사시작일을 입력하면 자동판정";
     if (!deathDate) return "상속개시일을 입력하세요";
     try {
@@ -95,7 +100,7 @@ export function FbHeirRequirementsSection({
     } catch {
       return "날짜 형식을 확인하세요";
     }
-  }, [fb.heirEngagementStartDate, deathDate, earlyDeath]);
+  }, [fb.heirEngagementStartDate, deathDate, earlyDeath, earlyDeathAge]);
 
   // ── 신고기한 임원취임 자동판정 (useMemo)
   const autoOfficer = useMemo<boolean | null>(() => {
@@ -211,12 +216,12 @@ export function FbHeirRequirementsSection({
         <p className="text-caption font-semibold text-sky-700 dark:text-sky-300">
           나. 2년 이상 가업 종사 (상증령 §15③2호 나)
         </p>
-        {/* 65세 미만 사망 단서 토글 */}
+        {/* 65세(2016.2.5. 전 60세) 이전 사망 단서 토글 */}
         <ToggleCard
           lawLinks="상증법"
           tone="sky"
           size="sm"
-          title="피상속인 65세 미만 사망 또는 천재지변·인재 사망 (나 단서)"
+          title={`피상속인이 ${earlyDeathAge}세 이전(${earlyDeathAge}세 포함)에 사망 또는 천재지변·인재 등으로 사망 (나 단서)`}
           description="체크 시 2년 종사 요건 면제"
           checked={fb.decedentEarlyDeath ?? false}
           onCheckedChange={(v) => onChange({ decedentEarlyDeath: v ? true : undefined })}

@@ -22,11 +22,11 @@ import type {
 import {
   isFinancialAssetEligible,
   isSection22MajorShareholderExcluded,
-  FINANCIAL_CATEGORY_DEFAULT,
+  financialEligibilityDefault,
 } from "@/lib/tax-engine/inheritance-tax-financial-eligibility";
 import { resolveSection22MajorShareholder } from "@/lib/tax-engine/inheritance-tax-financial-eligibility";
 import { resolveFinancialAssetValue } from "@/lib/tax-engine/inheritance-tax-financial-value";
-import { injectIntangibleRemainingYears } from "./estate-item-valuation";
+import { buildInheritanceEngineItems } from "./inheritance-engine-items";
 
 // ============================================================
 // EstateItem §22 적격 판정 — 엔진 단일 헬퍼 위임
@@ -44,7 +44,7 @@ export { resolveSection22MajorShareholder };
  *   0. §22② 법정 강제 배제 (isSection22MajorShareholderExcluded) — 사용자 명시보다 우선
  *   1. 사용자 명시값 (item.isFinancialAssetForDeduction)
  *   2. deemedCategory override (§8 보험금=true, §9 신탁=trustType 의존, §10 퇴직금=false)
- *   3. 카테고리 default (FINANCIAL_CATEGORY_DEFAULT)
+ *   3. 기본값 (financialEligibilityDefault)
  *
  * 안전 default 정책: 모호한 경우(특히 신탁 trustType 미입력) false 채택 —
  * 사용자가 명시적으로 포함을 체크할 때만 true.
@@ -84,16 +84,12 @@ export function resolveFinancialDebt(debt: DebtItem): boolean {
  * 사용자 명시값이 없을 때(undefined) 카테고리·deemedCategory·trustType 조합에서 도출되는
  * default 값. UI 배지 "기본 적용"/"기본 제외" 표시용.
  *
- * isFinancialAssetEligible과 동일 로직이되 isFinancialAssetForDeduction 우선순위는 무시.
- * (엔진 헬퍼 FINANCIAL_CATEGORY_DEFAULT 참조로 통일)
+ * isFinancialAssetEligible의 기본값 단계(엔진 `financialEligibilityDefault`)와 같은 함수.
  */
 export function getCategoryDefaultEligibility(
-  item: Pick<EstateItem, "category" | "deemedCategory" | "trustType">,
+  item: Parameters<typeof financialEligibilityDefault>[0],
 ): boolean {
-  if (item.deemedCategory === "insurance") return true;
-  if (item.deemedCategory === "trust") return item.trustType === "cash_trust";
-  if (item.deemedCategory === "retirement") return false;
-  return FINANCIAL_CATEGORY_DEFAULT[item.category] ?? false;
+  return financialEligibilityDefault(item);
 }
 
 /**
@@ -104,15 +100,25 @@ export function getCategoryDefaultDebt(debt: Pick<DebtItem, "category">): boolea
 }
 
 // ============================================================
-// 폼 항목의 §22 가액 — 잔존연수 합성 후 엔진 위임
+// 폼 항목의 §22 가액 — 서버에 보내는 항목으로 바꾼 뒤 엔진 위임
 // ============================================================
 
 /**
- * 폼 항목(④ 변환 전)의 §22 base 가액. 엔진 헬퍼 `resolveFinancialAssetValue`는 무체재산권의 잔존연수를
- * 합성하지 않는다 — 합성은 lib/calc 몫(엔진→lib/calc import 금지)이라, 폼 항목을 그대로 넘기면
- * 종전 fixed·avg3y는 조용히 0원, fixed_yearly는 INVALID_INPUT 예외로 화면이 깨진다.
- * 화면·별지·자동 기준액은 폼 항목을 쓰므로 이 함수를 거친다(서버 rows는 ④ 변환 뒤라 엔진 헬퍼 그대로).
+ * 폼 항목(④ 변환 전)의 §22 base 가액. 신탁 회차·전환사채와 대여금의 평가기준일·잔존연수는 ④
+ * (`buildInheritanceEngineItems`)가 채우는 값이라, 카드 원본으로 재면 서버 평가액과 달라진다
+ * (신탁 수익권 0원, 할인 대여금 원금 전액). 이미 변환한 항목을 다시 넣어도 같은 값이다.
+ *
+ * 입력 중인 재산은 평가 함수가 예외를 던진다 — `undefined`를 돌려 화면이 멈추지 않게 하고, 자동 제안이 알린다.
  */
+export function tryResolveFormFinancialAssetValue(item: EstateItem, deathDate?: string): number | undefined {
+  try {
+    const [engineItem] = buildInheritanceEngineItems([item], deathDate || undefined);
+    return resolveFinancialAssetValue(engineItem, deathDate || undefined);
+  } catch {
+    return undefined;
+  }
+}
+
 export function resolveFormFinancialAssetValue(item: EstateItem, deathDate?: string): number {
-  return resolveFinancialAssetValue(injectIntangibleRemainingYears(item, deathDate), deathDate);
+  return tryResolveFormFinancialAssetValue(item, deathDate) ?? 0;
 }

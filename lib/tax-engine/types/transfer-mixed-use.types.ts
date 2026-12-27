@@ -419,6 +419,11 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
    */
   temporaryTwoHouse?: TransferTaxInput["temporaryTwoHouse"];
   /**
+   * SR1225-04 — 권리 취득 3년 경과 예외 선언(영 §156의2④ · 시행규칙 §75①). **폼-전역** 값이라 route가 주입한다(완성일은 Date 변환본).
+   * 신규 주택이 승계 입주권 등 권리로 완공된 주택이면 위 `temporaryTwoHouse`의 의제가 이 선언으로 갈린다.
+   */
+  rightThreeYearException?: TransferTaxInput["rightThreeYearException"];
+  /**
    * 1세대 여부 — **폼-전역** 값(route 주입). §155 의제(①·④⑤)를 비과세 주택 수 축에 반영할 때
    * 정본 `resolveDeemedOneHouseBy155`가 첫 게이트로 본다(OH-09). `multiHouse`(명부가 있을 때만 조립)에
    * 같은 값이 있지만, 비과세 축은 명부 유무와 무관하게 판정해야 하므로 자산-수준으로 따로 받는다.
@@ -444,6 +449,8 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
   regionCode?: string;
   /** 지정 지구 안인가 — `TransferTaxInput.regionInDesignatedDistrict`와 같은 규약. */
   regionInDesignatedDistrict?: boolean;
+  /** **토지** 취득일 기준 조정대상지역 여부 — `TransferTaxInput.landWasRegulatedAtAcquisition`과 같은 규약(법정동코드가 없을 때만). */
+  landWasRegulatedAtAcquisition?: boolean;
 
   /**
    * 영 §154① **단서** 각호 면제 사유.
@@ -473,6 +480,8 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
     | "deemedOneHouseSource"
     // #16 — ⑥·⑦·⑧ 2중첩 고지 플래그도 서브엔진이 의제와 함께 판정한다.
     | "deemedRestsOnInheritedExclusion"
+    | "mergeRestsOnInheritedExclusion" // SR1225-61 — 위와 같다(서브엔진이 의제와 함께 판정)
+    | "deemedRestsOnInventoryExclusion" // SR1225-45 — 위와 같다
     // E-14e·f — 구 8호·구 §167의11①1호 판정도 엔진이 한다(겸용 서브엔진이 `asset.temporaryTwoHouse`로 판정).
     | "oldClause8TemporaryTwoHouse"
     | "rightDeemingCitedByOldClause1"
@@ -533,7 +542,8 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
    * 보유 중 일부 용도변경 옵션 — 양도시 겸용이지만 취득시 단일 용도였던 경우.
    *
    * - house_to_commercial: 취득시 전체 주택 → 양도시 일부 상가화 (PDF 갑氏)
-   * - commercial_to_house: 취득시 전체 상가 → 양도시 일부 주택화 (미러)
+   * - commercial_to_house: 취득시 전체 상가 → 양도시 일부 주택화 (미러). 취득 때 이미 주택 부분이 있던 건물(`acqResidentialArea` > 0)은
+   *   주택 일부 · 상가 → 상가 일부 주택화다(SR1225-136 — 바꾼 부분 판정 `transfer-tax-mixed-use-usage-change.ts`).
    *
    * 시행령 §166⑥ + 집행기준 99-164-10 (재산-1384, 2009.7.8.)
    */
@@ -544,8 +554,9 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
     /** 취득시 상가연면적 — 미주입 시 양도시 합계로 자동 도출 */
     acqCommercialArea?: number;
     /**
-     * 용도변경일 — §164⑦ 3-시점 환산(PHD)에서 최초고시일과의 선후로 Case A/B를 가른다
-     * (`transfer-tax-mixed-use-housing-acq.ts`). LTHD 시간 비례 분할은 2026-08-10 폐지 — 보유기간은 취득일~양도일.
+     * 용도변경일 — 주택 → 상가는 §164⑦ 3-시점 환산(PHD)에서 최초고시일과의 선후로 Case A/B를 가른다(`transfer-tax-mixed-use-housing-acq.ts`).
+     * 상가 → 주택은 1세대1주택 비과세 보유기간 · §155① 순서를 이 날로 판정한다(SR1225-136 · 영 §154⑤ 단서 — `transfer-tax-mixed-use-usage-change.ts`).
+     * 장기보유특별공제는 두 방향 모두 취득일~양도일이다(LTHD 시간 비례 분할은 2026-08-10 폐지 · Q-54 (4)).
      */
     usageChangeDate?: Date;
   };
@@ -849,8 +860,10 @@ export interface MixedUseHousingPart {
   exemptBasis?: string;
   /** [echo] §89② 예외(영 §156의2·§156의3)로 받은 비과세의 표시 줄 — 「근거:」 줄 아래에 그린다(단건 `TransferTaxResult`와 같은 모양 · 세액 불변). */
   article89ExceptionApplied?: { label: string; legalBasis: string[] };
+  /** 아래 `laterLandExemptExcluded`의 원인 — 보유요건 미달(`holding`) · 거주요건 미달(`residence`). 둘 다면 `holding`. */
+  laterLandExclusionCause?: "holding" | "residence";
   /**
-   * 주택보다 나중에 취득한 부수토지가 보유요건(「소득세법 시행령」 §154①) 미만이라 **토지분은 비과세에서 뺐다**(#2141).
+   * 주택보다 나중에 취득한 부수토지가 보유·거주요건(「소득세법 시행령」 §154①) 미만이라 **토지분은 비과세에서 뺐다**(#2141).
    * 그 토지분은 12억 비과세·안분 없이 전액 과세되고 건물분만 비과세·안분된다. §154③ 본문으로 주택이 된 상가 부분도
    * 토지분은 과세(`commercialPart.incomeAmount`). 결과 화면·신고서가 「전액 비과세」로 그리지 않도록 싣는다.
    */
@@ -860,6 +873,26 @@ export interface MixedUseHousingPart {
    * (재일46014-2028 · 재일46014-1298 — 계획서 §11). 면적은 ㎡, `gain` = 한도 내 주택 토지분 양도차익 × 늘어난 면적 ÷ 한도 내 면적(원 미만 절사).
    */
   extensionLandPart?: { addedArea: number; withinLimitArea: number; gain: number };
+  /**
+   * SR1225-136 — 일부가 이미 주택이던 겸용에서 상가를 주택으로 바꾼 부분이 바꾼 날부터 1세대1주택 비과세 요건(보유 · 거주)에 못 미쳐 비과세에서 뗀 몫
+   * (부동산거래관리과-1405). 면적은 ㎡, 양도차익은 주택 토지분(배율 초과분 · 증축 증가분 뺀 뒤)과 건물분에 `changedArea / residentialFloorArea`를 곱한 값(원 미만 절사).
+   * 전액 과세 · 표1 — `landRate`·`buildingRate`·`landDeduction`·`buildingDeduction`은 그 표1 공제율과 공제액이다(`longTermDeductionAmount`에 들어 있다 ·
+   * 보유 기간분 echo에 더하고 거주 기간분에는 넣지 않는다 — D2-V9). 이 네 값을 싣기 전 결과에는 없다.
+   * 조특법 §97의3 · §97의4 · §98의2 특례는 당초 주택분에만 붙고 바꾼 부분은 이 표1 공제 그대로다(사용자 결정 15 · `assembleMixedHousingPart`).
+   * 결정 15 전(D2-V13) 특례 결과에는 네 값이 없다 — 그때는 특례가 바꾼 부분까지 다시 썼다.
+   */
+  usageChangePart?: {
+    changedArea: number;
+    residentialFloorArea: number;
+    landGain: number;
+    buildingGain: number;
+    landRate?: number;
+    buildingRate?: number;
+    landDeduction?: number;
+    buildingDeduction?: number;
+    /** SR1225-136(사용자 결정 14) — 바꾼 부분에 다주택 중과가 걸려 장특을 배제했다(「소득세법」 §95② 괄호 · 위 공제율 · 공제액 0) */
+    surchargeLthdExcluded?: true;
+  };
   /**
    * 고가주택(12억 초과 부분과세) + 배율 초과 부수토지 — 기획재정부 재산세제과-915(2011.10.27.) 회신 방식을 적용했을 때만 존재하는 echo(세액 불변 · 표시 전용).
    * 기준면적 이내 토지분 과세 양도차익 = 전체 부수토지 양도차익(`wholeLandGain` — 이내분 + 초과분)의 안분값(`wholeLandProrated`) − 초과분 양도차익
@@ -878,7 +911,10 @@ export interface MixedUseHousingPart {
   proratedTaxableGain: number;
   /** 장기보유공제 표 (1 또는 2) */
   longTermDeductionTable: 1 | 2;
-  /** 조특법 §98의2①1호 — 표2 보유기간별 공제율로 주택분 장특을 계산했다(거주분 없음). `longTermDeductionTable`은 소득세법 판정(표1) 그대로다. */
+  /**
+   * 조특법 §98의2①1호 — 표2 보유기간별 공제율로 주택분 장특을 **전부** 계산했다(거주분 없음). `longTermDeductionTable`은 소득세법 판정(표1) 그대로다.
+   * 1세대1주택 표2 대상이라 토지에만 적용했으면 없다 — 파트별 적용은 `partLthd.*.unsold982Lthd`가 정본이다.
+   */
   lthd982Applied?: true;
   /** 장기보유공제율 */
   longTermDeductionRate: number;
@@ -961,6 +997,8 @@ export interface MixedPartLthdEcho {
    * 조특법 §97의3·§97의4를 이 파트에 적용한 내역 — 주택분만. `SplitPartResult.rental97Lthd`와 같은 정의(`longTermRate`는 일반 공제율이다).
    */
   rental97Lthd?: SplitPartResult["rental97Lthd"];
+  /** 조특법 §98의2①1호 공제율을 이 파트에 적용했다 — 주택분만. `SplitPartResult.unsold982Lthd`와 같은 정의. */
+  unsold982Lthd?: SplitPartResult["unsold982Lthd"];
 }
 export interface MixedPartLthd {
   land: MixedPartLthdEcho;
@@ -1055,6 +1093,11 @@ export interface MixedUseCommercialPart {
    * 배율 초과 토지분은 `nonBusinessLandPart`로 옮겨 과세한다. 표시 전용 echo(세액은 위 금액이 이미 반영).
    */
   deemedHouseBy154_3Main?: true;
+  /**
+   * echo — 주택으로 본 상가 부분에 남은 장특(`longTermDeductionRate`)이 토지 파트의 것일 때 그 토지 보유연수.
+   * `holdingYears`(상가 대표값 — 긴 보유연수)와 다를 수 있어 상세명세서가 이 값을 적는다.
+   */
+  taxedLandHoldingYears?: number;
 }
 
 /** 비사업용토지 부분 계산 결과 (배율초과 면적이 있을 때만 생성) */
@@ -1128,10 +1171,27 @@ export interface MixedUseNonBusinessLandPart {
   };
 }
 
+/**
+ * 겸용 세율 파트 — 주택분은 보통 `housing` 하나다. 토지를 건물보다 나중에 취득해 토지에만 단기세율이 걸리고 두 파트의 확정 세율이 다르면
+ * `housing_land` · `housing_building` 둘로 갈린다(SR1225-23 · `transfer-tax-mixed-use-rate-parts.ts`). 두 형태가 함께 나오지는 않는다.
+ */
+export type MixedUseRatePartKind =
+  | "housing"
+  | "housing_land"
+  | "housing_building"
+  /** SR1225-136(사용자 결정 14) — 비과세에서 뗀 «바꾼 부분»에만 다주택 중과가 걸릴 때 당초 주택분과 가른 세율 파트 */
+  | "housing_usage_change"
+  /** 위 바꾼 부분이 토지·건물 세율로 갈린 경우(SR1225-23 — 주택분이 `housing_land` · `housing_building`으로 갈릴 때 함께 가른다) */
+  | "housing_usage_change_land"
+  | "housing_usage_change_building"
+  | "commercial_land"
+  | "commercial_building"
+  | "non_business_land";
+
 /** 합산 세액 */
 /** 겸용 파트별 적용 호 — 신고서 ③ 세율구분 코드 표시 전용 echo(`mixedPartRateClauses`). 세액 무영향. */
 export interface MixedUsePartRateClause {
-  kind: "housing" | "commercial_land" | "commercial_building" | "non_business_land";
+  kind: MixedUseRatePartKind;
   /** 그 파트에 적용된 §104 호. 주택 중과 파트인데 중과 판정 호가 없으면 undefined(빈 칸). */
   rateClause?: import("../transfer-tax-rate-clause").RateClause;
   /** §104⑦ 후단에서 단기세율이 이긴 주택 중과 파트의 중과 후보 호 */
@@ -1150,8 +1210,8 @@ export interface MixedUseTotalTax {
    * 파트 소득금액(`housingPart.incomeAmount` 등)은 통산 **전** 값이고, `aggregateIncome`은 통산 후 합이다.
    */
   partLossOffset?: {
-    from: "housing" | "commercial_land" | "commercial_building" | "non_business_land";
-    to: "housing" | "commercial_land" | "commercial_building" | "non_business_land";
+    from: MixedUseRatePartKind;
+    to: MixedUseRatePartKind;
     amount: number;
     scope: "same_group" | "other_group";
   }[];
@@ -1159,6 +1219,8 @@ export interface MixedUseTotalTax {
   basicDeduction: number;
   /** 그중 장기거주 1세대1주택 초과분(§103① 단서) — 주택분에서만 뺀다. 있을 때만 */
   longResidenceBasicDeduction?: number;
+  /** 주택분 소득(통산 뒤) 중 비과세 보유요건을 채우지 못한 토지의 몫 — 거기서는 초과분을 빼지 않았다. 고지용, 있을 때만 */
+  longResidenceExcludedLandIncome?: number;
   /** 같은 해 다른 양도에서 이미 쓴 기본공제 — 0보다 클 때만(산식 표시용) */
   basicDeductionPriorUsed?: number;
   /** 과세표준 */
@@ -1199,7 +1261,7 @@ export interface MixedUseTotalTax {
    *   shortTermRate·shortTermClause — 보유 2년 미만 단기세율 후보(채택 여부와 무관) · addon — 가산율(§104⑦·§104①8호)
    */
   clause2Terms?: {
-    kinds: ("housing" | "commercial_land" | "commercial_building" | "non_business_land")[];
+    kinds: MixedUseRatePartKind[];
     taxBase: number;
     tax: number;
     applied: "progressive" | "short_term" | "surcharge";
@@ -1228,8 +1290,10 @@ export interface MixedUseTotalTax {
    */
   incomeDeduction?: {
     appliedId: string;
-    /** 주택분 양도소득금액에서 실제로 뺀 금액(통산 안분 후) */
+    /** 실제로 뺀 금액(통산 안분 후) — 주택분 + `excessLandReducible` */
     reducibleIncome: number;
+    /** 그중 주택 부수토지 배율 초과분(비사업용 토지 부분)에서 뺀 금액 — §98의3·5·6·7·8만. 없으면 0 */
+    excessLandReducible?: number;
     /** 차감하지 않았을 때의 산출세액 */
     taxBeforeDeduction: number;
     /** 차감으로 줄어든 산출세액 = 농특세 기초(감면세액) */
@@ -1415,7 +1479,7 @@ export interface MixedUseGainBreakdown {
   /** 완화 대상인지 모르는 주택분을 «완화 대상»으로 본 세액(병기) — 단건과 같은 뜻 */
   surchargeReliefReference?: import("../transfer-surcharge-relief").SurchargeReliefReference;
   /** 장기거주 1세대1주택 기본공제 판정(§103① 단서) — 단건 결과와 같다 */
-  longResidenceDeduction?: import("../long-residence-basic-deduction").LongResidenceVerdict & { amount?: number };
+  longResidenceDeduction?: import("../long-residence-basic-deduction").LongResidenceOutcome;
   /**
    * [echo] §155⑳ 거주주택·0061 합가 상대 쪽 임대 고지 — `warnings`에도 같은 문장이 있다. 함께 양도 파트 카드(`mixed-use-part-cards.ts`)는
    * 서브엔진 `warnings`를 버리므로 이 값을 결과 경고로 옮긴다. 0061 문형은 판정 뒤 실제 근거로 고른다(D-72). 선언이 없으면 키가 없다.
@@ -1429,6 +1493,13 @@ export interface MixedUseGainBreakdown {
    * (계산-표시 drift 차단 — `feedback_engine_result_display_drift`).
    */
   multiHouseSurcharge?: MultiHouseSurchargeResult;
+  /**
+   * SR1225-22 — 중과 판정이 명부 양도 행에 쓴 «양도 당시 기준시가»(집행기준 104-167의10-6 — 건물 전체 또는 주택분)와 그 범위 고지.
+   * 함께 양도 파트 카드가 자기 명부 양도 행에 같은 값을 싣는다(`mixed-use-roster-facts.ts`).
+   */
+  surchargeSellingStd?: { price: number; notices: string[] };
+  /** SR1225-23 — 주택분을 토지·건물 세율 파트로 갈랐다. 함께 양도 파트 카드는 이 echo가 있을 때만 건물 카드의 세율 기산일을 건물 취득일로 둔다. */
+  housingRatePartsSplit?: true;
 
   /**
    * 🔴 §95② 장기보유특별공제 **배제 판정 echo** — 표시가 계산을 **재도출하지 않게** 한다.
@@ -1449,6 +1520,22 @@ export interface MixedUseGainBreakdown {
     houseCount: number;
     /** 원시 플래그 근사로 판정했는가 — 화면이 한계를 함께 말해야 한다. */
     fromFallback: boolean;
+  };
+  /**
+   * SR1225-136(사용자 결정 14) — 비과세에서 뗀 «바꾼 부분»(`housingPart.usageChangePart`)의 다주택 중과 판정. 바꾼 부분은 영 §167의10①15호 등의
+   * 「같은 항의 요건을 모두 충족하는 주택」이 아니라고 보아 §154① 요건 미충족으로 다시 판정했다(`transfer-tax-mixed-use-usage-change-surcharge.ts`).
+   * 바꾼 부분을 떼지 않았으면 없다. 함께 양도 «바꾼 부분» 카드가 이 판정을 따른다(`usageChangeCardSurcharge`).
+   */
+  usageChangeSurcharge?: {
+    /** 세율 가산 또는 장특 배제가 걸렸는가 */
+    applied: boolean;
+    /** 장특 배제(§95② 괄호) — 한시 유예 중이면 false */
+    lthdExcluded: boolean;
+    /** §104⑦ 가산율 — 세율 가산이 걸렸을 때만 */
+    surchargeAddon?: number;
+    houseCount: number;
+    /** 정밀 판정(명부가 있을 때) — 결과 화면 판정 카드 */
+    judgment?: MultiHouseSurchargeResult;
   };
   /**
    * 보유 중 일부 용도변경 메타 — 결과 카드 "취득시점 자산 구성" 섹션 표시용.

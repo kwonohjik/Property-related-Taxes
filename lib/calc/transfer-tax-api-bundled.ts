@@ -1,8 +1,13 @@
 import { longResidencePayload } from "@/lib/calc/long-residence-scope";
 import { laterShareResidenceMonths } from "./axis-b-share-residence";
+import { sharePriorResidenceMonths, shareRedevResidenceSplit } from "./axis-b-share-residence";
 import { surchargeReliefPayload } from "./surcharge-relief-scope";
 import { buildLandHoldingResidencePayload } from "./transfer-land-holding-residence-scope";
 import { buildAppurtenantCardHoldingResidencePayload } from "./transfer-land-holding-residence-scope";
+import { appurtenantCardAfterPrimaryHouse } from "./transfer-land-holding-residence-scope";
+import { landRegulatedAtAcquisitionPayload } from "./transfer-later-land-regulated";
+import { landHouseholdPayload } from "./transfer-later-land-household";
+import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { clampResidenceToHousingPeriod } from "@/lib/stores/calc-wizard-asset-residence";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import { householdFactsFormView } from "./household-facts-view";
@@ -99,6 +104,10 @@ export function buildBundledPrimaryPayload(c: {
           : buildNonBusinessLandRaw(a, form.transferDate);
         // ⑬ 축 B에서 늦게 취득한 지분의 거주 — 그 지분을 보유한 동안의 구간만 센다(없으면 서버가 주 자산 값을 승계).
         const shareResidence = laterShareResidenceMonths(a, form);
+        // ⑬ 배우자에게 증여받은 지분 — 증여 전 거주는 첫 카드와 같은 필드로 나눠 싣는다(거주 개월에 합치면 엔진이 이월과세를 적용한 계산과 미적용 계산을 가르지 못한다).
+        const shareCarryover = fractionalBundleMerge ? (payload as { carryoverTaxation?: object }).carryoverTaxation : undefined;
+        const redevSplit = shareCarryover && (payload as { redevelopment?: object }).redevelopment ? shareRedevResidenceSplit(companionAsset) : undefined;
+        const sharePrior = redevSplit ? { months: redevSplit.beforeGift, partial: false } : shareCarryover ? sharePriorResidenceMonths(companionAsset, form) : undefined;
         // ④ 역방향 게이트가 읽는 사실 — 이 카드 payload에 실제로 실린 값. 컴패니언 payload에는 `propertyType`이 없고 `assetKind`뿐이다
         //   (엔진 `isSplitable`(housing·building)과 같은 범위 — 겸용은 `mixed_use_house`로 접혀 제외).
         const sentSplit = {
@@ -124,14 +133,41 @@ export function buildBundledPrimaryPayload(c: {
                 ...buildLandHoldingResidencePayload(a, sentSplit),
               }
             : {};
+        // ④ 나중에 취득한 부수토지의 거주요건 — 그 토지(카드) 취득일의 조정대상지역. 겸용은 `mixedUse`의 두 날짜, 분리취득은 payload의 두 날짜다.
+        //   부수토지 카드는 짝 주택의 소재지(없으면 카드 자신) — 엔진이 코드 판정에 짝 주택의 법정동코드를 쓰는 것과 같은 쪽이다.
+        //   축 B 지분은 같은 물건이라 첫 카드의 소재지다.
+        const mixedDates = (payload as { mixedUse?: { landAcquisitionDate?: string; buildingAcquisitionDate?: string } }).mixedUse;
+        const isCard = appurtenantCardAfterPrimaryHouse(a, primary);
+        const landRegulated = landRegulatedAtAcquisitionPayload(
+          fractionalBundleMerge || (isCard && (primary.regionCode || primary.addressRoad || primary.addressJibun)) ? primary : a,
+          isCard
+            ? { landDate: primaryAcquisitionDateOf(a), houseDate: primaryAcquisitionDateOf(primary) }
+            : mixedDates
+              ? { landDate: mixedDates.landAcquisitionDate, houseDate: mixedDates.buildingAcquisitionDate }
+              : { landDate: sentSplit.landAcquisitionDate, houseDate: sentSplit.buildingAcquisitionDate },
+          fractionalBundleMerge ? form.regionCode : undefined,
+        );
+        // ④ 동일세대 사실 — 거주 겹침은 그 카드의 거주 칸을 가진 자산에서 센다(부수토지 카드·축 B 지분은 주 자산 · 세대 기준 주택 카드는 자신).
+        const landHousehold = landHouseholdPayload(
+          a,
+          form,
+          isCard || fractionalBundleMerge ? primary : a.assetId === householdFactsCompanionAssetId(form) ? a : undefined,
+        );
         return {
           ...payload,
+          ...landRegulated,
+          ...landHousehold,
           // NBL2611-C6 — 축 B 지분 카드의 배율 초과분 사실(수용 의제 고시일·유예 행)은 첫 카드 값 + 지분 자신의 취득일 기산. 지분 카드에는 두 칸이 없어 payload 안(병합 자산) 값은 비어 있다.
           ...(fractionalBundleMerge
             ? { appurtenantExcessFacts: buildAppurtenantExcessFacts(appurtenantExcessShareView(companionAsset, primary), form.transferDate) }
             : {}),
           // ⑬ 컴패니언 주택은 자기 소재지·날짜로 조정대상지역을 판정한다(없으면 ⑭가 주 자산 값) — 같은 물건 지분(축 B)은 소재지가 주 자산과 같다.
           ...(fractionalBundleMerge ? {} : companionRegulatedFlags(a, form.transferDate)),
+          // ⑬ 겸용 컴패니언은 자기 법정동코드도 싣는다(SR1225-136) — 상가를 주택으로 바꾼 부분의 거주요건은 용도변경일의 조정대상지역으로 본다.
+          //   위 불리언은 취득일 하나로 판정한 값이라 엔진이 코드로 날짜마다 다시 판정한다(주 자산 겸용과 같은 입력). 축 B 지분은 서버가 주 자산 코드를 쓴다.
+          ...(!fractionalBundleMerge && (payload as { assetKind?: unknown }).assetKind === "mixed_use_house" && a.regionCode
+            ? { regionCode: a.regionCode, regionInDesignatedDistrict: a.regionInDesignatedDistrict }
+            : {}),
           ...hfReductions,
           ...shareLandHolding,
           // ⑬ 역방향 — 주택 부수토지 카드를 주 주택보다 나중에 취득했고 주 자산 거주가 구간 입력이면 카드 보유기간과 겹친 개월만 싣는다(직접 입력은 엔진이 카드 보유 개월로 상한).
@@ -140,6 +176,25 @@ export function buildBundledPrimaryPayload(c: {
           ...surchargeReliefPayload(form, ci + 1), // ④ §104⑧ — 카드마다의 답(축 B 지분 포함)
           ...(nblRaw ? { nonBusinessLandRaw: nblRaw } : {}),
           ...(shareResidence !== undefined ? { residencePeriodMonths: shareResidence } : {}),
+          ...(sharePrior
+            ? {
+                carryoverTaxation: {
+                  ...shareCarryover,
+                  donorPriorHouseholdResidenceMonths: sharePrior.months,
+                  ...(sharePrior.partial ? { donorPriorHouseholdResidencePartial: true } : {}),
+                },
+              }
+            : {}),
+          ...(redevSplit
+            ? {
+                redevelopment: {
+                  ...(payload as { redevelopment?: object }).redevelopment,
+                  priorHouseResidenceMonths: redevSplit.priorHouseResidenceMonths,
+                  priorResidenceStartDate: redevSplit.priorResidenceStartDate,
+                  priorResidenceEndDate: redevSplit.priorResidenceEndDate,
+                },
+              }
+            : {}),
         };
       }),
     // 🔴 신고 단위 선언도 **파생값**이다(H8) — 자산별 계산만 안분하고 여기를 raw로 두면

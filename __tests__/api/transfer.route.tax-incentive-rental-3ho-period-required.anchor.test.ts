@@ -182,7 +182,7 @@ describe("P-1 양도 주택 3호 — 단건 route", () => {
     const f = form(
       [general("h2")],
       sellingSe({
-        longTermRental: { isLongTermRental: true, rentalStartDate: START, isApartment: true },
+        longTermRental: { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", rentalStartDate: START, isApartment: true },
         taxIncentiveRental: { ...TIR },
       } as SellingExclusion),
     );
@@ -195,7 +195,7 @@ describe("P-1 양도 주택 3호 — 단건 route", () => {
     const f = form(
       [general("h2")],
       sellingSe({
-        longTermRental: { isLongTermRental: true, isApartment: true },
+        longTermRental: { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: true },
         taxIncentiveRental: { ...TIR, rentalStartDate: START },
       } as SellingExclusion),
     );

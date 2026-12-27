@@ -65,7 +65,13 @@ function buildBothPartsDonorBasis(
     v !== undefined && v !== "" ? parseAmount(v) : undefined;
   return {
     landStdPriceAtAcquisition: num(primary.bgCoDonorLandStdPriceAtAcq),
-    buildingStdPriceAtAcquisition: num(primary.bgCoDonorBuildingStdPriceAtAcq),
+    // 토지 자산은 건물 칸이 화면에 없다 — 남은 값을 싣지 않고 0(아래 `actualBuildingAcquisitionPrice`와 같은 사실 · `bgCoDonorStdParts`).
+    buildingStdPriceAtAcquisition:
+      primary.assetKind === "land"
+        ? num(primary.bgCoDonorLandStdPriceAtAcq) !== undefined
+          ? 0
+          : undefined
+        : num(primary.bgCoDonorBuildingStdPriceAtAcq),
     actualLandAcquisitionPrice: num(primary.bgCoDonorActualAcquisitionLand),
     /**
      * 토지 자산에는 건물 부분이 없다 — 토지 칸이 입력되면 건물은 **0**(B1, 2026-09-30).

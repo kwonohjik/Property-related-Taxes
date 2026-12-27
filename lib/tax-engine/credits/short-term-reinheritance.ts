@@ -18,7 +18,8 @@
  *   2002.12.31. 이전 — 계산 범위 밖(validate 차단).
  */
 
-import { differenceInYears, addYears, parseISO } from "../utc-date";
+import { parseISO } from "../utc-date";
+import { periodEndFrom } from "../civil-period";
 import { TAX_CREDIT } from "../legal-codes";
 import { applyRate, safeMultiplyThenDivide } from "../tax-utils";
 import type { CalculationStep } from "../types/inheritance-gift.types";
@@ -90,11 +91,13 @@ export function getShortTermReinheritRate(band: number): number {
 /**
  * 1차·2차 상속개시일로 §30②2호 공제율 구간(band)을 도출.
  *
- * 법령 "N년 이내" = 1차 상속개시일 + N년이 되는 날까지(경계 포함). 따라서 올림 banding:
- *   - 기간이 (N-1, N]년이면 band N. 정확히 N년이면 band N(경계 포함).
+ * 법령 "N년 이내" = 1차 상속개시일부터 N년의 만료일까지(당일 포함). 만료일은 국세기본법 §4 → 민법 §157·§160
+ *   (초일불산입 — `civil-period`의 `periodEndFrom`)이라 2.28. 개시의 만료 연도가 윤년이면 2.29.까지다. 올림 banding:
+ *   - (N-1년 만료일, N년 만료일]이면 band N.
  *
  * 예: 2020-07-05 → 2022-10-10 = 2년 3개월 → band 3 ("3년 이내") → 80%.
  *     2020-07-05 → 2022-07-05 = 정확히 2년 → band 2 ("2년 이내") → 90%.
+ *     2019-02-28 → 2020-02-29 = 1년 만료일 당일 → band 1 ("1년 이내") → 100%.
  *     동일일 → band 0 → 100%.
  *
  * @param priorDeathDate 1차 상속개시일 (YYYY-MM-DD)
@@ -106,9 +109,9 @@ export function deriveShortTermReinheritBand(
 ): number {
   const prior = parseISO(priorDeathDate);
   const current = parseISO(currentDeathDate);
-  const fullYears = differenceInYears(current, prior); // 버림(완성 연수)
-  const anniversary = addYears(prior, fullYears);
-  return current > anniversary ? fullYears + 1 : fullYears;
+  if (current <= prior) return 0;
+  const years = current.getUTCFullYear() - prior.getUTCFullYear(); // 만료일이 이 연도 안에 있는 연수
+  return current > periodEndFrom(prior, years) ? years + 1 : years;
 }
 
 // ============================================================
@@ -352,10 +355,14 @@ export interface LimitedShortTermReinheritInput {
   foreignTaxCredit: number;
   /** 할증 포함 잔액(산출세액 + 할증 − 선행 공제) — 결정세액 음수 방지 클램프 */
   remainingTax: number;
+  /** 영리법인 사전증여분 증여세액공제(§28) — 요약 잔액(remainingTax)에는 아직 빠지지 않은 금액 */
+  corporatePriorGiftCredit?: number;
 }
 
 export interface LimitedShortTermReinheritResult {
   credit: number;
+  /** 영리법인분을 빼기 전 상한으로 정한 금액 — 상속인별 배부용. credit과 다를 때만 */
+  allocationCredit?: number;
   detail: TaxCreditResult["shortTermReinheritDetail"];
   breakdown: CalculationStep[];
   appliedLaws: string[];
@@ -366,12 +373,15 @@ export interface LimitedShortTermReinheritResult {
  *   상한 = max(0, 상속세 산출세액(§26) − 증여세액공제 − 외국납부세액공제) — §30③은 §69①과 달리 「(제27조에 따라
  *   산출세액에 가산하는 금액을 포함한다)」 괄호가 없어 세대생략 할증을 넣지 않는다(사용자 결정 A 2026-12-09).
  *   2003~2019 개시분은 §30③ 한도 조항이 없지만 §30① 정의어와 서일46014-10996으로 같은 상한(배지는 붙이지 않는다).
+ * 영리법인 사전증여분 증여세액공제도 「제28조에 따라 공제되는 증여세액」(상속증여세과-544 · 재산세제과-470)이라 상한에서
+ *   뺀다 — 안 빼면 공제 합계가 산출세액을 넘고(별지9호 ㉘ > ㉕), 세대생략 할증까지 §30으로 지워진다(세액공제 리뷰 N-10).
  * 상한 때문에 0원이 되어도 사유 표시용 detail을 남긴다.
  */
 export function calcLimitedShortTermReinheritCredit(
   input: LimitedShortTermReinheritInput,
 ): LimitedShortTermReinheritResult {
   const { creditInput: ci, deathDate, computedTax, giftTaxCredit, foreignTaxCredit, remainingTax } = input;
+  const corporateCredit = input.corporatePriorGiftCredit ?? 0;
   const band =
     ci.shortTermReinheritPriorDeathDate && deathDate
       ? deriveShortTermReinheritBand(ci.shortTermReinheritPriorDeathDate, deathDate)
@@ -390,14 +400,26 @@ export function calcLimitedShortTermReinheritCredit(
     currentDeathDate: deathDate,
     priorTaxEquivalent: ci.shortTermReinheritPriorTaxEquivalent,
   });
-  const limit = Math.min(remainingTax, Math.max(0, computedTax - giftTaxCredit - foreignTaxCredit));
+  // remainingTax가 음수(§28② 상속인별 한도 합 > 산출세액)여도 한도·공제는 0 아래로 가지 않는다
+  const beforeCorporate = Math.min(remainingTax, computedTax - giftTaxCredit - foreignTaxCredit);
+  const limit = Math.max(0, beforeCorporate - corporateCredit);
+  const corporateBound = limit < Math.max(0, beforeCorporate);
   const credit = Math.min(r.creditAmount, limit);
+  // 배부표 납부의무자 ⑬에는 영리법인 몫이 없어 영리법인분이 이미 빠져 있다 — 줄인 금액을 넘기면 ⑮가 그만큼 남는다.
+  //   다만 세대생략 할증이 있어 줄인 금액이 결정세액에 남을 때(결정세액 0 구성에서 필요한 만큼보다 더 줄 때)는 실제 공제액을 넘긴다.
+  const zeroTaxLimit = Math.max(0, Math.min(remainingTax - corporateCredit, beforeCorporate));
+  const allocationCredit =
+    credit < Math.min(r.creditAmount, zeroTaxLimit) ? credit : Math.min(r.creditAmount, Math.max(0, beforeCorporate));
   const pre2020 = isShortTermReinheritPre2020Regime(deathDate);
   const breakdown = [...r.breakdown];
   const appliedLaws: string[] = [];
   if (credit < r.creditAmount) {
     breakdown.push({
-      label: `${pre2020 ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} 적용 — 산출세액(세대생략 할증 제외) − 증여세액공제 − 외국납부세액공제`,
+      label: `${pre2020 ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} 적용 — ${
+        corporateBound
+          ? "산출세액(세대생략 할증 제외) − 증여세액공제(영리법인 사전증여분 포함) − 외국납부세액공제"
+          : "산출세액(세대생략 할증 제외) − 증여세액공제 − 외국납부세액공제"
+      }`,
       amount: credit,
       ...(pre2020 ? {} : { lawRef: TAX_CREDIT.SHORT_TERM_REINH_LIMIT }),
       note: `한도 ${limit.toLocaleString("ko-KR")}${pre2020 ? " (2019.12.31. 이전 상속개시분 — §30① 「상속세산출세액에서 공제」·서일46014-10996)" : ""}`,
@@ -416,9 +438,10 @@ export function calcLimitedShortTermReinheritCredit(
           perAsset: r.perAsset,
           pre2020Deduction: r.pre2020Deduction,
           creditAmount: perAssetTotal,
+          ...(corporateBound ? { corporatePriorGiftCredit: corporateCredit } : {}),
           limit,
           computedTax,
         }
       : undefined;
-  return { credit, detail, breakdown, appliedLaws };
+  return { credit, ...(allocationCredit !== credit ? { allocationCredit } : {}), detail, breakdown, appliedLaws };
 }

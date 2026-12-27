@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { installmentMaxYearsFor, type FormState, type FormSet } from "./shared";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { installmentElectionsFor } from "@/lib/calc/installment-elections";
 import { DateInput } from "@/components/ui/date-input";
 import { InstallmentFamilyBusinessFields } from "./InstallmentFamilyBusinessFields";
@@ -40,7 +41,7 @@ export function InstallmentInputSection({
   // 가업상속재산분은 2023.1.1. 전 상속개시면 기간이 달라 일정표를 만들지 않는다 (일반분 2022.1.1.과 시작일이 다르다)
   const fbEraBlock = installmentFbEraBlock(form.deathDate);
   // 신청일(신고기한, 허가일이 더 이르면 허가일)·허가일이 가산율 개정일 전이면 부칙 선택권이 생긴다 (상증령 §69 부칙)
-  const filing = getInheritanceFilingDueDates(form.deathDate, form.decedentType).filing;
+  const filing = getInheritanceFilingDueDates(form.deathDate, inheritanceFilingAddressOf(form)).filing;
   const elections = installmentElectionsFor(filing, form.installmentPermitDate);
 
   return (
@@ -142,7 +143,6 @@ export function InstallmentInputSection({
           {/* 가산율 적용 방법 부칙 선택 — 계산과 같은 날짜로 가른다 */}
           {elections.elect2020Amendment && (
             <ToggleCard
-              lawLinks="상증법 시행령"
               tone="amber"
               size="sm"
               title="2020. 2. 11. 개정 가산율 적용 신청 (상증령 부칙 제12조)"
@@ -153,7 +153,7 @@ export function InstallmentInputSection({
           )}
           {elections.optOut2023Split && (!elections.elect2020Amendment || form.installmentElect2020) && (
             <ToggleCard
-              lawLinks="상증법 시행령"
+              lawRefs={[{ label: "§69②", legalBasis: "상속세및증여세법 시행령 §69②" }]}
               tone="amber"
               size="sm"
               title="상증령 §69② 적용 안 함 선택 (부칙 제9조②)"

@@ -36,7 +36,7 @@ import { calcReductions } from "./transfer-tax-reductions-calc";
 import { buildParcelReductionParts } from "./transfer-tax-parcel-reduction-parts";
 import { parcelReductionNotices } from "./transfer-tax-parcel-reduction-parts";
 import { splittingParcelReduction } from "./transfer-tax-parcel-reduction-parts";
-import { expropriationAcquisitionDate } from "./public-expropriation-reduction";
+import { reductionAcquisitionDatesOf } from "./public-expropriation-reduction";
 import { calculateBuildingPenalty } from "./transfer-tax-building-penalty";
 import { applyReductionStatutoryCap } from "./transfer-tax-reduction-cap";
 import { resolveTaxCreditRuralSurtax, HYBRID_ARTICLE } from "./transfer-tax-rural-surtax";
@@ -213,7 +213,7 @@ export function handleMultiParcelBranch(
     input.assetContractDate,
     input.isUnregistered,
     buildParcelReductionParts(effectiveInput, mpResult.parcelResults, mpRateParts, tax.splitPartDetail), // §77·§77의2·§77의3 취득 시기 필지별 판정
-    expropriationAcquisitionDate(input), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
+    reductionAcquisitionDatesOf(input), // §77⑨·§77의3③ — 상속 = 피상속인 취득일
     input.nonHeirBequest, // 수유자 — §69 피상속인 경작기간 미합산 · §77 불성립 고지
     undefined, // §97의5 감면대상 소득 — 이 경로는 합계 소득 그대로
     input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)

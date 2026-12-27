@@ -118,14 +118,14 @@ describe("짝 — 새 고지를 내지 않는 경우", () => {
     ["G5 2주택 · 특례 없음(검토표 없음)", sale(NC, "2020-06-01", "0", {}, [other("b", "2015-01-01")]), 135_806_000, 0],
     [
       "E1s ⑳ 불성립 — ⑳ 고지만",
-      withRhe(sale(GANGNAM, "2020-06-01", "0", {}, [other("b", "2018-09-27", { isLongTermRental: true })]), {}),
+      withRhe(sale(GANGNAM, "2020-06-01", "0", {}, [other("b", "2018-09-27", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })]), {}),
       135_806_000,
       0,
     ],
     [
       "E1 합가 × ⑳ 0061 · 보유 11개월 — 주택 수 축이 서서 자체 문장만",
       withRhe(
-        sale(GANGNAM, "2022-10-01", "0", PARENTAL, [other("a", "2018-09-27", { mergeOrigin: "counterpart_side" }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true })]),
+        sale(GANGNAM, "2022-10-01", "0", PARENTAL, [other("a", "2018-09-27", { mergeOrigin: "counterpart_side" }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })]),
         { counterpartHouseResidedTwoYears: "yes" },
       ),
       267_191_278,

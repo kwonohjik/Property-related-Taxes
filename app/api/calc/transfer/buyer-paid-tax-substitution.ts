@@ -13,7 +13,9 @@ import {
   buyerPaidTaxScopeOf,
   isBuyerPaidTaxRequested,
 } from "@/lib/calc/buyer-paid-tax-scope";
+import { ROW_COUNT_EXCLUSION_TYPES } from "@/lib/calc/house-count-exclusion-rows";
 import { TaxCalculationError, TaxErrorCode } from "@/lib/tax-engine/tax-errors";
+import { LONG_RESIDENCE_MAX_PRICE } from "@/lib/tax-engine/long-residence-basic-deduction";
 import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
 import { resolveBuyerPaidTax, type BuyerPaidTaxAddition } from "@/lib/tax-engine/transfer-buyer-paid-tax";
 
@@ -39,6 +41,9 @@ export function createBuyerPaidTaxSolver(
   const found = buyerPaidTaxIssue(body);
   if (found) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, found.message, { path: found.path });
   const scope = buyerPaidTaxScopeOf(body)!;
+  // 명부 행의 §99의4·§98의9 선언은 주택 수 제외라 「고른 감면」으로 세지 않는다
+  const reductions = (body.reductions as { type: string }[] | undefined) ?? [];
+  const severalReductions = reductions.filter((r) => !ROW_COUNT_EXCLUSION_TYPES.has(r.type)).length >= 2;
 
   return (vary = (i) => i) => {
     // 신고불성실·납부지연 가산세는 합산 대상이 아니다 — 합산이 끝난 양도가액으로 호출부가 한 번 계산한다
@@ -55,12 +60,14 @@ export function createBuyerPaidTaxSolver(
       const r = calcAt(price);
       return scope === "income_only" ? r.determinedTax : r.determinedTax + r.localIncomeTax + (r.ruralSurtax ?? 0);
     };
-    const echo = resolveBuyerPaidTax({ transferDate: args.transferDate, contractPrice: args.contractPrice, scope, taxAt });
+    const echo = resolveBuyerPaidTax({ transferDate: args.transferDate, contractPrice: args.contractPrice, scope, taxAt, severalReductions });
     if (scope === "with_surtaxes") {
       // 전부 합산은 합산 뒤 세액이, 1회 합산은 합산 전 세액이 부담세액이다
       const rural = calcAt(echo.mode === "full" ? echo.adjustedTransferPrice : echo.contractPrice).ruralSurtax ?? 0;
       if (rural > 0) echo.ruralSurtaxIncluded = rural;
     }
+    if (echo.contractPrice <= LONG_RESIDENCE_MAX_PRICE && echo.adjustedTransferPrice > LONG_RESIDENCE_MAX_PRICE && calcAt(echo.contractPrice).longResidenceDeduction)
+      echo.longResidencePriceExceeded = true;
     return { input: vary(args.buildInput(echo.adjustedTransferPrice)), echo };
   };
 }

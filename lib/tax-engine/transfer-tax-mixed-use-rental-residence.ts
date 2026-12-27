@@ -75,7 +75,12 @@ export function resolveMixedUseRentalResidence(asset: MixedUseAssetInput, parsed
     const missing = rhe?.scenario === "B" ? undefined : mergeRentalCarveoutMissingNotice(source, parsedRates.oneHouseSpecialRules.one_house_exemption);
     return missing ? { ...NONE, notices: [missing] } : undefined;
   }
-  if (!source.isOneHousehold || source.isUnregistered) return undefined;
+  if (source.isUnregistered) return undefined;
+  if (!source.isOneHousehold) {
+    // SR1225-09 — 1세대가 아니면 ⑳ 비과세는 성립하지 않지만 카드 임대 호는 중과 주택 수에 든다(영 §167의3① 본문 — 단건 STEP 0.5와 같은 집합).
+    const set = assembleSurchargeHouseSet(source, parsedRates, resolveMixedHouseCountExclusionDate(asset));
+    return set?.cardRentalHouseIds ? { ...NONE, surchargeHouses: set.rawHouses, surchargeCardRentalHouseIds: set.cardRentalHouseIds, notices: [] } : undefined;
+  }
 
   const generalDate = resolveMixedHouseCountExclusionDate(asset); // 일반 경로 hce 날짜와 같은 우선순위(동일세대 상속 포함)
   const composition = resolveRentalResidenceComposition(source, parsedRates, generalDate);

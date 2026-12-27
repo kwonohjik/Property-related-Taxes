@@ -10,6 +10,7 @@
 import { mixedLongResidenceOf } from "@/lib/tax-engine/transfer-tax-mixed-use-long-residence";
 import { rentalPhrpPriceFieldErrors } from "@/lib/api/rental-phrp-price-guard";
 import { rentalResidenceNoRosterFieldErrors } from "@/lib/api/rental-residence-roster-guard";
+import { rentalTypeRequiredFieldErrors } from "@/lib/api/rental-type-required-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { calculateTransferTax, type TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
@@ -31,6 +32,7 @@ import { CURRENT_LAW_REVISION_LEVEL } from "@/lib/tax-engine/data/amendment-2027
 import {
   propertySchema as inputSchema,
 } from "@/lib/api/transfer-tax-schema";
+import { refinePresaleRightValues } from "@/lib/api/transfer-tax-schema-presale-right-refines";
 import { buildTransferEngineInput } from "./engine-input";
 import { substituteRelatedPartyPrice } from "./related-party-price-substitution";
 import { BUYER_PAID_TAX_MESSAGES, isBuyerPaidTaxRequested } from "@/lib/calc/buyer-paid-tax-scope";
@@ -38,6 +40,7 @@ import { createBuyerPaidTaxSolver } from "./buyer-paid-tax-substitution";
 import { BUYER_PAID_TAX_RELIEF_REFERENCE_NOTE, buyerPaidTaxNotices } from "@/lib/tax-engine/transfer-buyer-paid-tax-display";
 import { withSameDayRightsHeld } from "@/lib/tax-engine/one-house/same-day-right";
 import { resolveUnpaidTax } from "@/lib/tax-engine/transfer-tax-unpaid-tax";
+import { withPaidTaxKept } from "@/lib/tax-engine/transfer-tax-unpaid-tax";
 import { assumeSurchargeRelief, hasUnansweredSurchargeRelief, withSurchargeReliefReference } from "@/lib/tax-engine/transfer-surcharge-relief";
 import {
   mixedUseWithSameDayRightWarning,
@@ -59,6 +62,9 @@ function okJson<T extends object>(body: { data: T }) {
 // ============================================================
 // POST handler (⑫-2, ⑫-3)
 // ============================================================
+
+/** SR1225-43 — 가액기준 지역 권리의 가액은 계산기 · 다주택 중과 판정 메뉴에서만 묻는다(1주택 판정 메뉴는 같은 `propertySchema`를 쓰므로 여기서 덧붙인다). */
+const singleInputSchema = inputSchema.superRefine(refinePresaleRightValues);
 
 export async function POST(request: NextRequest) {
   // 단계 0: Rate Limiting — 분당 30회 (C6)
@@ -91,7 +97,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 단계 2: Zod 검증
-  const parsed = inputSchema.safeParse(body);
+  const parsed = singleInputSchema.safeParse(body);
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
     for (const issue of parsed.error.issues) {
@@ -139,6 +145,15 @@ export async function POST(request: NextRequest) {
           ),
         },
       },
+      { status: 400 },
+    );
+  }
+
+  // 단계 2a-2: SR1225-12 — 장기임대 선언 행의 유형(가~자목) 필수(결정 Q-8 · ⑧과 같은 술어). 1세대1주택 판정 route는 받지 않아 여기서 막는다.
+  const rentalTypeErrors = rentalTypeRequiredFieldErrors(parsed.data.houses, parsed.data.transferDate);
+  if (rentalTypeErrors) {
+    return NextResponse.json(
+      { error: { code: TaxErrorCode.INVALID_INPUT, message: "입력값이 올바르지 않습니다", fieldErrors: rentalTypeErrors } },
       { status: 400 },
     );
   }
@@ -289,8 +304,10 @@ export async function POST(request: NextRequest) {
         wasRegulatedAtAcquisition: data.wasRegulatedAtAcquisition,
         regionCode: data.regionCode,
         regionInDesignatedDistrict: data.regionInDesignatedDistrict,
+        landWasRegulatedAtAcquisition: data.landWasRegulatedAtAcquisition,
         oneHouseExemptionProviso: engineInput.oneHouseExemptionProviso,
         temporaryTwoHouse: engineInput.temporaryTwoHouse,
+        rightThreeYearException: engineInput.rightThreeYearException, // SR1225-04
         householdHousingCount: data.householdHousingCount,
         // ⑭ §155②③ 상속주택 제외 (E-14d) — ⚠️ `engineInput`(증여일 Date 변환본).
         inheritedHouseExclusion: {
@@ -501,10 +518,10 @@ export async function POST(request: NextRequest) {
       calculateTransferTax(withPenaltyBase(solveBuyerPaid ? solveBuyerPaid(vary).input : vary(singleInput)), rates);
     const finalInput = withPenaltyBase(singleInput);
     const computed = calculateTransferTax(finalInput, rates);
-    // 완화 대상인지 모르는 중과 주택의 병기 세액(§104⑧) — 가산세 기준도 «완화 대상» 결정세액으로 다시 구한다.
+    // 완화 대상인지 모르는 중과 주택의 병기 세액(§104⑧) — 가산세 기준도 «완화 대상» 결정세액으로 다시 구한다(이미 낸 세액은 그대로).
     const referenced =
       (buyerPaid || finalInput !== singleInput) && hasUnansweredSurchargeRelief(computed)
-        ? withSurchargeReliefReference(computed, recalcWith(assumeSurchargeRelief))
+        ? withSurchargeReliefReference(computed, recalcWith((i) => withPaidTaxKept(assumeSurchargeRelief(i), computed.determinedTax)))
         : computed;
     // 양도일과 같은 날 취득한 권리를 보유로 세면 비과세·세액이 달라질 때만 확인 필요를 싣는다(코드 리뷰 결정 #1).
     const result = withSameDayRightWarning(finalInput, referenced, (counterfactual) =>

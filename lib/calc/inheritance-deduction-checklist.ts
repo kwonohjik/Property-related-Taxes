@@ -68,6 +68,8 @@ export interface ChecklistFormSlice {
   buildingFootprintArea: string;
   ancillaryLandRegion: string;
   ancillaryLandStdPrice: string;
+  ancillaryBuildingStdPrice: string;
+  cohabitSecuredDebt: string;
   farmingAssetValue: string;
   farming?: unknown; // FarmingInheritanceInput | undefined
   // 수동 항목 종속 필드
@@ -121,7 +123,9 @@ export function autoItemHasValue(form: ChecklistFormSlice, key: AutoChecklistKey
         hasStr(form.ancillaryLandArea) ||
         hasStr(form.buildingFootprintArea) ||
         hasStr(form.ancillaryLandRegion) ||
-        hasStr(form.ancillaryLandStdPrice)
+        hasStr(form.ancillaryLandStdPrice) ||
+        hasStr(form.ancillaryBuildingStdPrice) ||
+        hasStr(form.cohabitSecuredDebt)
       );
     case "farming":
       return hasStr(form.farmingAssetValue) || form.farming != null;

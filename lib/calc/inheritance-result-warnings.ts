@@ -8,7 +8,7 @@
  *
  * 빼는 것(문구가 그대로 다른 카드에 있다 — 술어는 그 카드의 렌더 술어와 같다):
  *  1. 재산 평가 경고 `valuationResults[].warnings` — 「재산 평가 내역」 카드가 항목별로 그린다(항상 렌더, 접힘).
- *  2. 징수유예 고지 `culturalHeritageDeferralDetail.notices` — 징수유예 카드(징수유예세액 > 0일 때만 렌더).
+ *  2. 징수유예 고지 `culturalHeritageDeferralDetail.notices` — 징수유예 카드(hasCulturalDeferralContent일 때만 렌더).
  *
  * 빼지 않는 것: 동거 10년 미달 경고 — 동거주택 카드는 배제 배지·일반 문장만 보이고 계산한 동거연수와
  * 「실제 동거기간을 확인하세요」는 보이지 않는다(CohabitDeductionDetailCard의 연수 행은 미배제 분기에만 있다).
@@ -18,6 +18,8 @@
  * 자산·항목별로 묶어 PDF 「주의 사항」 아래에 싣는다(2026-12-18 — 그 전에는 PDF 어디에도 없었다).
  */
 import type { EstateItem, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { distinctNames } from "@/lib/tax-engine/distinct-names";
+import { hasCulturalDeferralContent } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { ASSET_CATEGORY_LABELS } from "@/components/calc/results/InheritanceTaxResultView.types";
 
 /** 재산 표시명 — 이름(공백 제거)이 있으면 이름, 없으면 재산 종류 라벨. 화면 「재산 평가 내역」과 PDF가 같이 쓴다(내부 id 노출 금지). */
@@ -25,10 +27,16 @@ export function inheritanceAssetDisplayName(item: EstateItem | undefined): strin
   return item?.name?.trim() || (item ? ASSET_CATEGORY_LABELS[item.category] : undefined) || "재산";
 }
 
+/** 재산 id → 표시명. 이름이 같거나 없는 재산은 순번으로 가른다 */
+export function inheritanceAssetNames(items: readonly EstateItem[]): Map<string, string> {
+  const names = distinctNames(items.map(inheritanceAssetDisplayName));
+  return new Map(items.map((i, k) => [i.id, names[k]]));
+}
+
 export function inheritanceWarningsShownElsewhere(result: InheritanceTaxResult): Set<string> {
   const shown = new Set<string>();
   for (const vr of result.valuationResults ?? []) for (const w of vr.warnings ?? []) shown.add(w);
-  if ((result.culturalHeritageDeferredTax ?? 0) > 0) {
+  if (hasCulturalDeferralContent(result)) {
     for (const n of result.culturalHeritageDeferralDetail?.notices ?? []) shown.add(n);
   }
   return shown;

@@ -78,6 +78,12 @@ export interface SummaryTableData {
    * 간접배부·⑪이 음수가 된다. 해당 없으면 null. 배분 계산은 바꾸지 않고 고지만 낸다(음수 처리 규정 없음, 확인 필요).
    */
   negativeIndirectNumerator: number | null;
+  /** 위 음수를 특례 증여가 없어 0 처리한 사람과 넘는 금액(표 열 순서 · echo clampedTaxBaseShareByHeir). 없으면 빈 배열 */
+  clampedTaxBaseShares: { label: string; amount: number }[];
+  /** 특례 증여와 일반 증여가 섞여 가목 음수를 문언대로 계산했는지 */
+  negativeIndirectMixedSpecial: boolean;
+  /** 0 처리를 하면 결정세액이 늘어나 문언 계산을 그대로 했는지(echo negativeShareKeptLiteral) */
+  negativeShareKeptLiteral: boolean;
   /** 상증령 §3①1호 나목 ≤ 0 · 가목 ≠ 0일 때 나목 값(간접배부 분모 없음 — 고지만, 2026-12-09 결정 · 나목 > 0 고지와 분리). 아니면 null */
   nonPositiveIndirectBase: number | null;
   /**
@@ -87,6 +93,8 @@ export interface SummaryTableData {
   unallocatableComputedTax: number | null;
   /** 상증법 §69①1호 — 상속인별 ⑭ 기준에서 뺀 §74 징수유예 몫 합. 없으면 0 */
   culturalDeferralTotal: number;
+  /** 과소신고 — ⑭ 「신고분 비율」 = 신고분 기준 ÷ 결정 전체 기준 (고지용). 비율이 1이거나 과소신고가 아니거나 옛 이력이면 null */
+  filingCreditReportedPortion: { base: number; total: number } | null;
   /** 징수유예 몫 중 수령 상속인 ⑬을 넘거나 비납세자가 받아 다른 납세의무자에게 다시 배부한 금액. 없으면 0 */
   culturalDeferralRedistributed: number;
   /** 납세의무자 ⑬을 모두 써도 배부하지 못한 징수유예 몫. 없으면 0 */
@@ -654,6 +662,7 @@ export function buildSummaryTable(
     deathDate: result.appliedLawDate,
     hasOtherCreditEcho: result.heirAllocationResult?.otherCreditTotal !== undefined,
     culturalDeferralTotal: final.culturalDeferralTotal,
+    filingCreditReportedPortion: final.filingCreditReportedPortion,
     culturalDeferralRedistributed: result.heirAllocationResult?.culturalDeferralRedistributed ?? 0,
     culturalDeferralUnallocated: result.heirAllocationResult?.culturalDeferralUnallocated ?? 0,
     aggregateDebtTotal: result.heirAllocationResult?.aggregateDebtTotal ?? 0,
@@ -661,6 +670,12 @@ export function buildSummaryTable(
       (result.heirAllocationResult?.indirectNumerator ?? 0) < 0 && !nonPositiveIndirect
         ? result.heirAllocationResult!.indirectNumerator
         : null,
+    clampedTaxBaseShares: heirOrder.flatMap((id) => {
+      const amount = result.heirAllocationResult?.clampedTaxBaseShareByHeir?.[id];
+      return amount ? [{ label: labelOf(id, heirs), amount }] : [];
+    }),
+    negativeIndirectMixedSpecial: result.heirAllocationResult?.negativeIndirectMixedSpecial === true,
+    negativeShareKeptLiteral: result.heirAllocationResult?.negativeShareKeptLiteral === true,
     nonPositiveIndirectBase: nonPositiveIndirect
       ? result.heirAllocationResult!.indirectDistributionBase
       : null,
