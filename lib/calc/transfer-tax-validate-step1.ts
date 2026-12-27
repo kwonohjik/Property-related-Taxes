@@ -208,7 +208,8 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
     duplicateOwnedUnavoidableOutsideCapitalRows(houses, form.transferDate, householdView.assets?.[0]?.assetKind).map((d) => [d.index, d.firstIndex]),
   );
   // MHS2612-MS-59 — 중과 축 ⑧은 양도일 현재 보유 행만(④ 엔진 명부·⑫와 같은 `housesOwnedAtTransfer`). 취득일·기준시가 필수는 그대로 모든 행에 건다.
-  // ④ `buildHousesPayload`가 명부를 싣는 자산인가(같은 술어) — 아니면 행의 중과 축 · 사실 답은 본문에 없으므로 요구하지 않는다(⑧⊋⑫). 취득일·기준시가 필수는 그대로다.
+  // ④ `buildHousesPayload`가 명부를, `buildHouseholdSpecialPayload`가 행에서 도출한 §155⑥1호·⑦·⑧ 사실을 싣는 자산인가(같은 술어) —
+  //   아니면 행의 중과 축 · 사실 답은 본문에 없으므로 요구하지 않는다(⑧⊋⑫). 취득일·기준시가 필수는 그대로다.
   const rosterSent = isHousingLike(householdFactsKindOfForm(form));
   const ownedRows = new Set(housesOwnedAtTransfer(houses, form.transferDate, householdView.assets?.[0]?.assetKind));
   for (let i = 0; i < houses.length; i++) {
