@@ -22,6 +22,7 @@ import { INITIAL_APPRAISAL_FEE_FIELDS } from "@/lib/calc/appraisal-fee-form";
 import { priorGiftTaxSourceBeforeDoneeClear } from "@/lib/calc/prior-gift-auto-tax";
 import { syncPriorGiftsToHeirs } from "@/lib/calc/prior-gift-heir-sync";
 import { withResidentNumberIdentity } from "@/lib/calc/heir-birth-date";
+import { parseAmount } from "@/lib/calc/number-parse";
 import type { AddressValue } from "@/components/ui/address-search";
 import type {
   InheritanceGiftFilingStatus,
@@ -235,12 +236,12 @@ export interface FormState extends AppraisalFeeFormFields {
   /** §30 전의 상속세 산출세액 (1차 전체, 결정세액 아님) */
   shortTermReinheritTaxPaid: string;
   /**
-   * §30②1호 legacy 단일 분자 — 재상속분의 재산가액.
-   * 미입력 시 엔진이 전부재상속(분수=1) fallback 처리 — 자동 안분 금지.
+   * §30②1호 legacy 단일 분자 — 재상속분의 재산가액. 화면에 칸이 없다 — 이력을 불러올 때 재산 목록으로 옮긴다
+   * (`migrateLegacyReinheritAssetValue`).
    */
   shortTermReinheritAssetValue: string;
   /**
-   * §30②1호 분모 — 전의 상속재산가액 = 1차 총상속재산(채무공제 전, 과세가액 아님).
+   * §30②1호 분모 — 전의 상속재산가액 = 1차 총상속재산(채무공제 전, 과세가액 아님) + 1차에 가산한 상속인·수유자의 사전증여재산(§30① 괄호).
    * 미입력 시 엔진이 전부재상속(분수=1) fallback 처리.
    */
   shortTermReinheritPriorEstateValue: string;
@@ -514,11 +515,28 @@ export function healHeirBirthDatesFromResidentNumber<T extends { heirs?: Heir[] 
 }
 
 /**
+ * 재산 목록이 생기기 전(2026-06-04 전) 이력의 단기재상속 「재상속분 재산가액」 한 칸을 재산 목록으로 옮긴다 — 화면에 칸이 없어 보이지
+ * 않은 채 계산에 쓰였다(세액공제 리뷰 N-23). 엔진은 이 값을 목록 1건과 같게 계산하므로 세액은 같다. 목록에 가액이 있으면 엔진이 목록만
+ * 쓰므로 옛 값은 지운다.
+ */
+function migrateLegacyReinheritAssetValue(form: Partial<FormState>): Partial<FormState> {
+  const legacy = form.shortTermReinheritAssetValue;
+  if (!legacy || parseAmount(legacy) <= 0) return form;
+  const rows = form.shortTermReinheritAssets ?? [];
+  const listed = rows.some((a) => parseAmount(a.value) > 0);
+  return {
+    ...form,
+    shortTermReinheritAssets: listed ? rows : [...rows, { name: "", value: legacy }],
+    shortTermReinheritAssetValue: "",
+  };
+}
+
+/**
  * 이력 「수정」 복원의 마지막 단계 — 생년월일 healing 뒤 고아 참조 정리. healing으로 생년월일이 채워진 상속인은 사전증여 자동
  * 기납부를 다시 계산한다(prevHeirs = healing 전 상속인).
  */
 export function applyRestoredInheritanceForm(prev: FormState, restored: Partial<FormState>): FormState {
-  const healed = healHeirBirthDatesFromResidentNumber(restored);
+  const healed = migrateLegacyReinheritAssetValue(healHeirBirthDatesFromResidentNumber(restored));
   return pruneOrphanHeirReferences({ ...prev, ...healed }, restored.heirs);
 }
 

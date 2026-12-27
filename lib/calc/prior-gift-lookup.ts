@@ -49,6 +49,7 @@ import { resultBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-reco
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
+import { readDonorPaidTax } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyGrossPriorRound } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 
@@ -82,6 +83,11 @@ export interface PriorGiftCandidate {
    * 필수 — `?? grossGiftValue` 같은 기본값은 총액을 조용히 되살린다.
    */
   aggregationValue: number;
+  /**
+   * 상속 모드 — 증여자가 대신 낸 증여세(`readDonorPaidTax`). 재차증여라 상속재산에 함께 가산한다(상증법 §36①·§13①) — 일반 행
+   * 증여재산가액 = aggregationValue + 이 값. 없으면 비운다. 증여 모드는 종전대로 옮기지 않는다.
+   */
+  donorPaidTax?: number;
   /** result.finalTax — 그 회차 납부세액(신고세액공제 등 차감 뒤). 카드 표시 전용 — 기납부 증여세는 roundComputedTax */
   finalTax: number;
   /** result.taxBase = ⑤ (그 이력의 §47② 합산 과세표준) — 증여 모드 사전증여 행 giftTaxBase(§58② 분자 = 직전 합산 ⑤) */
@@ -171,6 +177,8 @@ export interface PriorGiftCandidateSpecial {
   type: SpecialKind;
   /** 이번 회차 특례 금액 — 0이면 특례 행을 만들지 않는다 */
   currentValue: number;
+  /** 그 회차 특례분 과세표준 — 상속 엔진 자동 도출(가액 − 특례 공제)과 다를 때만(`prior-gift-lookup-record.ts` specialRoundTaxBase). 상속 모드 특례 행으로 옮긴다 */
+  roundTaxBase?: number;
   /** 그 회차에 낸 특례세액 = result.specialStreamTax (앞 회차 기납부 특례세액 차감 후) */
   taxPaid: number;
   /** 그 이력 입력에 있던 같은 유형 앞 특례 행 수 — 특례는 모든 회차를 합산하므로 앞 회차 이력도 불러와야 한다(UI 안내용) */
@@ -220,12 +228,6 @@ export interface LookupResult {
 // ============================================================
 // 후보 필터링
 // ============================================================
-
-/** §36 증여세 대납 이력의 재차증여 가산분 — 합산 과세가액(aggregatedGiftValue)에만 더해지고 행 가액(순액)에는 없다 */
-function readDonorPaidTax(result: Record<string, unknown>): number {
-  const g = result.donorPaidTaxGrossUp as { applied?: unknown; donorPaidTax?: unknown } | undefined;
-  return g?.applied === true && typeof g.donorPaidTax === "number" ? g.donorPaidTax : 0;
-}
 
 /**
  * 증여세 이력에서 동일 수증자(=의뢰인) 사전증여 후보를 추출.
@@ -545,8 +547,9 @@ export function candidateToPriorGift(
   return {
     giftDate: c.giftDate,
     isHeir: true, // 상속세 모드 미사용 시 무영향 (default)
-    // 그 회차 과세가액 중 이번 회차분(순액) — 엔진 §47② 합산(priorAggregatedValue)·상속 §13 가산이 그대로 쓴다(사용자 결정 K2-1)
-    giftAmount: c.aggregationValue,
+    // 그 회차 과세가액 중 이번 회차분(순액) — 엔진 §47② 합산(priorAggregatedValue)·상속 §13 가산이 그대로 쓴다(사용자 결정 K2-1).
+    // 상속: 증여자가 대신 낸 증여세도 가산한다 — 과세표준·기납부 증여세에는 이미 들어 있다(세액공제 리뷰 N-30)
+    giftAmount: c.aggregationValue + (options.forInheritance ? (c.donorPaidTax ?? 0) : 0),
     giftTaxPaid: c.roundComputedTax, // 그 회차 증여세산출세액(§28①·§58① 괄호) — 증여 모드는 표시만(§58은 computedTax ⑦)
     // 상속: 그 회차 과세표준(§28② 「가산한 증여재산의 과세표준」 — roundTaxBase) / 증여: 합산 ⑤(§58② 분자 = 직전 합산 과세표준)
     giftTaxBase: options.forInheritance && c.roundTaxBase !== undefined ? c.roundTaxBase : c.taxBase,
@@ -586,7 +589,8 @@ export function candidateToPriorGift(
  * 특례 이력:
  *   - 특례 행(특례 금액 > 0일 때만 — 0원 특례 행이 중복 배제 게이트를 오발동시키지 않게): giftAmount = 이번 회차 특례 금액,
  *     specialTreatmentType. 증여 모드는 priorSpecialTaxPaid = 특례세액·giftTaxPaid 0, 상속 모드는 giftTaxPaid = 특례세액
- *     (조특법 §30의5⑩ — 특례 증여세액 공제). 과세표준·산출세액·할증 칸은 비운다(상속은 특례 공제로 도출, 증여는 특례 행에 쓰지 않음).
+ *     (조특법 §30의5⑩ — 특례 증여세액 공제). 산출세액·할증 칸은 비운다. 과세표준은 증여 모드는 비우고(특례 행에 쓰지 않음), 상속 모드는
+ *     엔진 도출(가액 − 특례 공제)과 다를 때만 그 회차 값을 옮긴다(special.roundTaxBase — 세액공제 리뷰 N-38).
  *     doneeId는 비운다(이력에 상속인 식별자가 없다 — ⑧이 수증자 선택을 요구한다).
  *   - 일반 행(일반 부분이 있고 합산기간 안일 때): `candidateToPriorGift` 그대로 — 기납부 증여세 = 그 회차 일반 스트림 산출세액
  *     (roundComputedTax: 2-스트림 이력의 computedTax·creditDetail은 일반 스트림 값. 결정세액 ordinaryStreamTax는 신고세액공제 차감 뒤라 쓰지 않는다).
@@ -617,6 +621,7 @@ export function candidateToPriorGifts(
       ...common,
       giftAmount: s.currentValue,
       specialTreatmentType: s.type,
+      ...(options.forInheritance && s.roundTaxBase !== undefined ? { giftTaxBase: s.roundTaxBase } : {}),
       ...(s.familyBusinessYears !== undefined ? { familyBusinessYears: s.familyBusinessYears } : {}),
       ...(s.startupNewHiresAtLeast10 ? { startupNewHiresAtLeast10: true } : {}),
       ...(options.forInheritance

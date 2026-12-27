@@ -72,6 +72,7 @@ import { derivePriorGiftTaxBase } from "./inheritance-prior-gift-taxbase";
 import { buildSummaryCategory } from "./inheritance-asset-category";
 import { computeLegalShares } from "./inheritance-legal-share";
 import { isForProfitCorporate } from "./inheritance-gift-common";
+import { isInheritanceTaxPayer } from "./inheritance-gift-common";
 import { ratePercent } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { belowTaxBaseMinimumNote } from "./tax-base-minimum";
@@ -352,11 +353,32 @@ function computeInheritanceTax(
         it.heirAllocations?.some((a) => a.heirId === h.id && a.amount > 0),
       ),
   );
+  // 재산을 받은 납부의무자(수유자·비영리법인·상속포기자)만 있는 신고 — 상속인이 없거나 모두 포기해도 상증법 §3의2①은 수유자를
+  //   「각자가 받았거나 받을 재산」 비율로 납부하게 한다(세액공제 리뷰 N-20). 받는 사람을 정하지 않은 재산이 있으면 나눌 비율이 없어 만들지 않는다.
+  const recognizedExempt = new Set((exemptionDetail?.itemResults ?? []).filter((r) => r.exemptAmount > 0).map((r) => r.ruleId));
+  const allAssigned = [
+    ...input.estateItems,
+    ...(input.exemptions ?? []).filter((e) => recognizedExempt.has(e.ruleId)),
+    ...(input.presumedItems ?? []).filter((p) => (presumedDetail?.items ?? []).some((r) => r.id === p.id && r.addedAmount > 0)),
+  ].every((it) => it.heirAllocations?.some((a) => a.amount > 0));
+  const payerReceives = input.heirs.some(
+    (h) =>
+      isInheritanceTaxPayer(h, input.heirs) &&
+      input.estateItems.some((it) => it.heirAllocations?.some((a) => a.heirId === h.id && a.amount > 0)),
+  );
+  const hasPayerBequest = payerReceives && allAssigned;
   const hasHeirAllocations =
     computeLegalShares(input.heirs).shares.length > 0 ||
     preGifts.some((g) => g.doneeId) ||
     input.heirs.some((h) => h.isGenerationSkipBeneficiary) ||
-    hasCorporateBequest;
+    hasCorporateBequest ||
+    hasPayerBequest;
+
+  if (payerReceives && !hasHeirAllocations) {
+    allWarnings.push(
+      "법정상속인이 없는데 받는 사람을 정하지 않은 재산(비과세 재산·추정상속재산 포함)이 있어 상속인별 배부표를 만들지 않았습니다 — 모든 재산의 받는 사람을 지정하면 배부표가 나옵니다. 결정세액은 그대로입니다.",
+    );
+  }
 
   // H-16: 레거시 전역 isGenerationSkip 경로(perHeirSurcharge 미산출)는 §27 할증을 특정 상속인·수유자에
   //   귀속할 수 없다. 이 경우 배부표를 만들면 §27 할증이 어느 상속인에게도 가산되지 않아 Σ perHeir.finalTax가

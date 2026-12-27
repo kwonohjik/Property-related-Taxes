@@ -9,6 +9,7 @@ import { filterSpecialPriors } from "@/lib/tax-engine/gift-special-stream";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
+import { specialTreatmentDeductionAt } from "@/lib/tax-engine/special-treatment-eras";
 import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { priorFamilyBusinessYearsApplies } from "@/lib/calc/special-treatment-era-rule";
@@ -50,6 +51,8 @@ const SPECIAL_HISTORY_ECHO = {
   eligibleValue: "specialStreamEligibleValue",
   specialTax: "specialStreamTax",
   ordinaryTax: "ordinaryStreamTax",
+  disasterLoss: "specialStreamDisasterLoss",
+  appraisalFee: "specialStreamAppraisalFee",
 } as const satisfies Record<string, keyof GiftTaxResult>;
 
 /** 옛 형식 특례 이력 제외 사유 (사용자 결정 3-1) */
@@ -60,6 +63,35 @@ type SpecialHistory =
   | { kind: "none" }
   | { kind: "legacy" }
   | { kind: "special"; special: Omit<PriorGiftCandidateSpecial, "ordinaryOutsideWindow"> };
+
+/**
+ * 그 회차 특례분 과세표준 — 상증령 §3①1호 「상속인별 증여재산의 과세표준」에 쓴다(세액공제 리뷰 N-38).
+ *   합산 특례 과세표준 = 한도 안 과세가액 − 특례 공제 − 재해손실공제 − 감정평가수수료(엔진 gift-special-stream-by-type.ts specialTaxBase와 같은 식)
+ *   그 회차 과세표준 = 합산 특례 과세표준 − 앞 회차 몫(앞 회차 가액 합계 − 가장 최근 앞 회차 증여일의 특례 공제 — gift-special-prior-credit.ts 한도 분자와 같은 정의).
+ * 상속 엔진은 과세표준을 비운 특례 행을 「가액 − 특례 공제」로 정하는데(`derivePriorGiftTaxBase`), 상속 목록에는 다른 부모가 준 앞 회차가
+ * 없고 재해손실공제·감정평가수수료 칸도 없다. 그 행 혼자 정한 값과 다를 때만 돌려준다 — 같으면 비워 자동 도출과 가업승계 수증자 2명 이상
+ * 검사(`familyBusinessMultiDoneeAutoTaxBase`)를 그대로 둔다. 재해손실공제·수수료가 있으면 항상 돌려준다 — 혼자일 때 둘 다 0원이어도, 같은 부모의 앞 회차가 목록에 함께 있으면
+ * 자동 도출이 남은 공제만 빼 0원이 아닌 값을 만든다.
+ */
+function specialRoundTaxBase(
+  type: "startup" | "family_business",
+  giftDate: string | undefined,
+  currentValue: number,
+  sameTypePriors: PriorGift[],
+  priorValue: number,
+  eligibleValue: number,
+  result: Record<string, unknown>,
+): number | undefined {
+  if (!giftDate || currentValue <= 0) return undefined;
+  const deduction = specialTreatmentDeductionAt(type, giftDate);
+  const echo = (key: string) => (typeof result[key] === "number" ? (result[key] as number) : 0);
+  const lossAndFee = echo(SPECIAL_HISTORY_ECHO.disasterLoss) + echo(SPECIAL_HISTORY_ECHO.appraisalFee);
+  const aggregatedTaxBase = Math.max(0, eligibleValue - deduction - lossAndFee);
+  const latestPriorDate = sameTypePriors.reduce((d, p) => (p.giftDate > d ? p.giftDate : d), "");
+  const priorBase = latestPriorDate ? Math.max(0, priorValue - specialTreatmentDeductionAt(type, latestPriorDate)) : 0;
+  const base = Math.min(currentValue, Math.max(0, aggregatedTaxBase - priorBase));
+  return lossAndFee === 0 && base === Math.max(0, currentValue - deduction) ? undefined : base;
+}
 
 /**
  * 이력이 특례 이력인가.
@@ -101,11 +133,14 @@ export function readSpecialHistory(
   //   켜져 있을 때만 옮긴다(꺼짐 = 행 토글 기본값).
   const startupNewHiresAtLeast10 =
     priorStartupNewHiresApplies(type, giftDate) && input.startupNewHiresAtLeast10 === true ? true : undefined;
+  const currentValue = Math.max(0, eligibleValue - priorValue);
+  const roundTaxBase = specialRoundTaxBase(type, giftDate, currentValue, sameType, priorValue, eligibleValue, result);
   return {
     kind: "special",
     special: {
       type,
-      currentValue: Math.max(0, eligibleValue - priorValue),
+      currentValue,
+      ...(roundTaxBase !== undefined ? { roundTaxBase } : {}),
       taxPaid: specialTax,
       priorSpecialRowCount: sameType.length,
       ...(familyBusinessYears !== undefined ? { familyBusinessYears } : {}),
@@ -152,6 +187,15 @@ export function readAggregationValue(result: Record<string, unknown>): number | 
   if (typeof result.netCurrentGiftValue === "number") return result.netCurrentGiftValue;
   const debt = typeof result.debtAssumed === "number" ? result.debtAssumed : 0;
   return Math.max(0, result.grossGiftValue - result.exemptAmount - debt);
+}
+
+/**
+ * 증여자가 대신 낸 증여세(연대납세의무 아님) — 증여세를 대신 내 준 이익도 같은 증여자의 증여다(상증법 §36①, 재산01254-1492).
+ * 증여세 결과의 합산 과세가액·과세표준·산출세액에는 들어 있고 행 가액(순액 `readAggregationValue`)에는 없다. 적용하지 않은 이력은 0.
+ */
+export function readDonorPaidTax(result: Record<string, unknown>): number {
+  const g = result.donorPaidTaxGrossUp as { applied?: unknown; donorPaidTax?: unknown } | undefined;
+  return g?.applied === true && typeof g.donorPaidTax === "number" ? g.donorPaidTax : 0;
 }
 
 /** 조특법 §71 상속세 가산 제외가 시작되는 증여일 — 법률 제8146호 부칙 §2④(2007.1.1. 시행) */

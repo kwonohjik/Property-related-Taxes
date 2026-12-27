@@ -18,6 +18,9 @@
  *     별도 풀로 먼저 같은 비율로 다른 납세의무자에게 배부한다(echo priorGiftOverflowShare — §29·§30 안분과 섞지 않는다).
  *   - 안분 전부터 ⑬이 음수인 납세의무자(일반 §28 공제가 ⑪ + 할증을 넘는 경우 — 간접배부 음수 등)는 종전처럼 음수 ⑬을
  *     그대로 둔다(Σ⑬ 보존). 이 음수는 §29·§30 안분 대상이 아니다(해석 확인 필요).
+ *   - 비율대로 나누고도 남은 §29·§30은 ⑬이 남은 납세의무자에게 남은 ⑬ 비율로 뺀다(세액공제 리뷰 N-19). 과세표준상당액이 0원이고
+ *     세대생략 할증만 있는 수유자는 비율이 없어 안분에 들지 못하는데, 요약 경로는 할증까지 포함한 세액에서 공제하므로(§29 — 할증에서도
+ *     빼는지는 확인 필요) 그대로 두면 Σ⑮가 결정세액보다 크다. ⑫c 초과분(특례 증여세) 풀은 종전대로 비율 안분만 한다.
  *   - 안분 몫 반올림은 round-half-up(bigIntRoundDiv), 반올림 잔차는 가중치 최대 납세의무자가 흡수한다.
  *
  * Pure Engine.
@@ -41,11 +44,18 @@ export interface OtherCreditAllocationInput {
    * 영리법인·비납세 수유자 몫이 커서 납세의무자 ⑬이 모자란 경우는 비환급이 아니다(요약 경로는 전액 공제).
    */
   specialNonRefundableCap?: number;
+  /**
+   * 어느 납세의무자의 ⑪에도 배부되지 않은 산출세액(배부 분모가 0 이하인 구성). 남은 §29·§30은 이 금액에서 공제된 몫이므로
+   * 세대생략 할증에서 빼지 않는다.
+   */
+  undistributedTax?: number;
 }
 
 export interface OtherCreditAllocationResult {
   /** 처음 비율대로 안분한 몫을 넘어 다른 납세의무자에게 다시 안분한 §29·§30 금액 합 */
   redistributed: number;
+  /** 비율대로 나누고 남아, 과세표준상당액이 0원인 납세의무자의 남은 ⑬(세대생략 할증)에서 뺀 §29·§30 금액 합 */
+  zeroShareCredit: number;
   /** 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액(§29·§30 + 비환급이 아닌 ⑫c 초과분, 배부 불가) */
   unallocated: number;
   /** ⑫c 초과분 풀에서 남은 금액 중 요약 경로의 비환급 특례 증여세(specialNonRefundableCap)까지 — 배부 대상이 아니다 */
@@ -145,6 +155,14 @@ export function allocateOtherCredits(
     (id) => (effCap.get(id) ?? 0) - (overflowRes.alloc.get(id) ?? 0),
   );
 
+  // ③ 비율(과세표준상당액)이 0인 납세의무자에게 남은 ⑬ — 남은 공제를 남은 ⑬ 비율로 뺀다
+  const leftCap = new Map(
+    payers.map((id) => [id, (effCap.get(id) ?? 0) - (overflowRes.alloc.get(id) ?? 0) - (creditRes.alloc.get(id) ?? 0)]),
+  );
+  //   ⑪로 배부되지 않은 산출세액에서 공제된 몫(heldBack)은 넘기지 않는다
+  const heldBack = Math.min(creditRes.remaining, Math.max(0, i.undistributedTax ?? 0));
+  const zeroShareRes = distribute(creditRes.remaining - heldBack, payers, leftCap, (id) => leftCap.get(id) ?? 0);
+
   let redistributed = 0;
   for (const id of payers) {
     const moved = (creditRes.alloc.get(id) ?? 0) - (creditRes.first?.get(id) ?? 0);
@@ -154,7 +172,7 @@ export function allocateOtherCredits(
   for (const id of payers) {
     const h = i.perHeir[id];
     const overflowShare = overflowRes.alloc.get(id) ?? 0;
-    const share = creditRes.alloc.get(id) ?? 0;
+    const share = (creditRes.alloc.get(id) ?? 0) + (zeroShareRes.alloc.get(id) ?? 0);
     if (overflowShare > 0) h.priorGiftOverflowShare = overflowShare;
     if (share > 0) h.otherCreditShare = share;
     h.preFilingCreditTax = (rawCap.get(id) ?? 0) - overflowShare - share;
@@ -166,7 +184,8 @@ export function allocateOtherCredits(
   const specialNonRefundable = Math.min(overflowRes.remaining, Math.max(0, i.specialNonRefundableCap ?? 0));
   return {
     redistributed,
-    unallocated: creditRes.remaining + overflowRes.remaining - specialNonRefundable,
+    zeroShareCredit: creditRes.remaining - heldBack - zeroShareRes.remaining,
+    unallocated: heldBack + zeroShareRes.remaining + overflowRes.remaining - specialNonRefundable,
     specialNonRefundable,
     overflow: overflowPool - overflowRes.remaining,
   };

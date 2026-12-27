@@ -61,7 +61,7 @@ export interface InheritanceTaxCreditInput {
    */
   shortTermReinheritTaxPaid?: number;
   /**
-   * 단기재상속 — 전의 상속재산가액 = 1차 **총상속재산(채무공제 전)** (§30②1호 분모).
+   * 단기재상속 — 전의 상속재산가액 = 1차 **총상속재산(채무공제 전)** + 1차에 가산한 상속인·수유자의 사전증여재산(§30① 괄호) (§30②1호 분모).
    * 과세가액 아님. 미입력/0 시 전부재상속(분수=1) fallback.
    */
   shortTermReinheritPriorEstateValue?: number;

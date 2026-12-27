@@ -217,11 +217,21 @@ describe("N-22 — 1차 상속개시일 필수", () => {
     expect(v8).toMatch(/1차\(전의\) 상속개시일을 입력하세요/);
   });
 
-  it("아무 값도 없거나 옛 「경과 연수」 이력이면 막지 않는다", async () => {
+  it("아무 값도 없으면 막지 않는다", async () => {
     expect((await run(mk({}))).v8).toBeNull();
-    const legacy = await run(mk({ shortTermReinheritTaxPaid: 1e8, shortTermReinheritYears: 2 }));
-    expect([legacy.v8, legacy.status]).toEqual([null, 200]);
-    expect(legacy.r.creditDetail.shortTermReinheritCredit).toBe(90_000_000);
+  });
+
+  it("🔴 N-23 옛 「경과 연수」만 있는 이력도 날짜를 요구한다 — ⑧·⑫ 같은 문구", async () => {
+    const { v8, status, json } = await run(mk({ shortTermReinheritTaxPaid: 1e8, shortTermReinheritYears: 2 }));
+    expect(v8).toMatch(/1차\(전의\) 상속개시일을 입력하세요 — 예전 입력의 「경과 연수 2년」/);
+    expect(status).toBe(400);
+    expect(json.issues.map((i: { message: string }) => i.message)).toContain(v8);
+  });
+
+  it("N-23 날짜를 넣으면 남은 「경과 연수」는 쓰지 않는다 (2년 3개월 → 3년 이내 80%)", async () => {
+    const { v8, r } = await run(mk({ shortTermReinheritPriorDeathDate: "2022-12-10", shortTermReinheritTaxPaid: 1e8, shortTermReinheritYears: 2 }));
+    expect(v8).toBeNull();
+    expect(r.creditDetail.shortTermReinheritCredit).toBe(80_000_000);
   });
 });
 
