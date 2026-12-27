@@ -34,4 +34,11 @@ describe("번호 배지", () => {
     expect(cls).toEqual(expect.arrayContaining(["min-w-5", "h-5", "whitespace-nowrap", "shrink-0"]));
     expect(cls).not.toContain("w-5");
   });
+
+  it("대조 — 1~2자 번호 배지는 20px 원 그대로", () => {
+    render(<ToneCard tone="rose" sectionNum={2} title="제목" />);
+    const cls = screen.getByText("2").className.split(/\s+/);
+    expect(cls).toEqual(expect.arrayContaining(["h-5", "w-5"]));
+    expect(cls).not.toContain("px-0.5");
+  });
 });
