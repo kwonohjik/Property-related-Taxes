@@ -134,9 +134,10 @@ export async function recalcRealEstate(
   if (!eligibility.ok) throw new Error(eligibility.reason);
 
   const input = (record.inputData ?? {}) as Record<string, unknown>;
-  // 저장된 신고의 기사용액이 250만원을 넘으면 일반분은 이 두 신고 밖에서 이미 다 썼고 장기거주주택 초과분(§103① 단서)도 일부 쓴 것이다 — 덮어쓰면 다시 공제된다.
+  // 배분을 주입하지 않으면(다시 계산 · 통산 측정) 저장한 기사용액을 그대로 쓴다. 저장값이 250만원을 넘으면 주입해도 그대로다 —
+  // 일반분을 밖에서 다 썼고 장기거주주택 초과분(§103① 단서)도 일부 쓴 것이라 덮어쓰면 다시 공제된다.
   const savedUsed = parseAmount(String(input.annualBasicDeductionUsed ?? "0"));
-  const used = String(savedUsed > GENERAL_BASIC_DEDUCTION ? savedUsed : (opts.annualBasicDeductionUsed ?? 0));
+  const used = String(savedUsed > GENERAL_BASIC_DEDUCTION ? savedUsed : (opts.annualBasicDeductionUsed ?? savedUsed));
 
   if (eligibility.kind === "multi") {
     const form = input as unknown as MultiTransferFormData;
@@ -189,9 +190,11 @@ export async function recalcOtherAsset(
   if (!input || typeof input !== "object") {
     throw new Error("저장된 입력이 없어 다시 계산할 수 없습니다.");
   }
-  const form = {
-    ...(input as unknown as StockTransferFormData),
-    realEstateGroupBasicDeductionUsed: String(opts.realEstateGroupBasicDeductionUsed ?? 0),
-  };
+  const saved = input as unknown as StockTransferFormData;
+  // 배분을 주입하지 않으면(다시 계산 · 통산 측정) 저장한 기사용액 그대로다.
+  const form =
+    opts.realEstateGroupBasicDeductionUsed === undefined
+      ? saved
+      : { ...saved, realEstateGroupBasicDeductionUsed: String(opts.realEstateGroupBasicDeductionUsed) };
   return callStockTransferTaxAPI(form, { crossLossOffsetIncome: opts.crossLossOffsetIncome });
 }

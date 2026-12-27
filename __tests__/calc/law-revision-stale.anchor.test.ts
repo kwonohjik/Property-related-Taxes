@@ -73,6 +73,11 @@ describe("단건", () => {
   it("2025년 양도 → false", () => {
     expect(needsLawRevisionRecalc(single("2025-06-01", twoHouses("2025-06-01")))).toBe(false);
   });
+  // 표지 16 = 나중에 취득한 부수토지의 거주요건(#4905) 등 15 뒤의 세액 변경 — 15로 저장한 결과도 다시 계산해야 한다(T27-49)
+  it("표지 15로 저장한 2027년 양도 → true", () => {
+    const o = twoHouses("2027-01-01", { isRegulatedArea: false });
+    expect(needsLawRevisionRecalc(single("2027-01-01", o, { lawRevisionLevel: 15 }))).toBe(true);
+  });
   it("2026-11-30 — 중과 → true, 비중과 → false · 유예 중인 2026-05-09 → false", () => {
     expect(needsLawRevisionRecalc(single("2026-11-30", twoHouses("2026-11-30")))).toBe(true);
     expect(needsLawRevisionRecalc(single("2026-11-30", twoHouses("2026-11-30", { isRegulatedArea: false })))).toBe(false);
