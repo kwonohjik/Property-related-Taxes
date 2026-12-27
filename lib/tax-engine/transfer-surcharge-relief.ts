@@ -159,7 +159,8 @@ export const hasUnansweredSurchargeRelief = (r: { lawChangeNotices?: readonly Am
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
-const REFERENCE_LEAD = " 완화 대상으로 계산하면";
+/** 병기 금액 문장의 시작 — 크로스 합산 화면이 이 자리를 찾아 구분 문구를 넣는다(SR1225-81). */
+export const REFERENCE_LEAD = " 완화 대상으로 계산하면";
 
 const landRuleNotChosen = (r: ReferenceResult): boolean =>
   r.publicRentalLandDetail?.amendedNotChosen === true || r.properties?.some((p) => p.publicRentalLandDetail?.amendedNotChosen) === true;
