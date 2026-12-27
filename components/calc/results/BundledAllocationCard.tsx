@@ -507,6 +507,7 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
             nblCarryoverDeemed={nblCarryoverDeemedBeforeGift(assetOfProperty(p.propertyId, formData, undefined))}
             // 일괄은 단건과 같은 폼 — 엔진 detail의 행 id(`houseId`)는 이 명부를 가리킨다(route 5-a 주 자산 = `...engineInput`).
             houses={formData.houses}
+            transferDate={formData.transferDate}
           />
         ))}
       </div>

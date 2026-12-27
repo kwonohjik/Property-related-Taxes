@@ -8,7 +8,8 @@
  */
 import { EXCLUSION_REASON_LABEL } from "@/components/calc/MultiHouseSurchargeDetailCard";
 import { SURCHARGE_TYPE_LABEL } from "@/components/calc/results/surcharge/surcharge-labels";
-import { CRISIS_ACQ_SOURCES, SURCHARGE_TRANSITION, transitionItemCitation } from "@/lib/tax-engine/legal-codes/surcharge-transition";
+import { suspensionCitation } from "@/components/calc/results/surcharge/surcharge-labels";
+import { CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import type { MultiHouseSurchargeResult } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 
 export interface SurchargeDecisionSource {
@@ -26,16 +27,6 @@ export interface SurchargeDecisionSource {
 }
 
 const HEAD = "다주택 중과 판정 — ";
-
-/** 한시 유예 근거 — 화면 `SurchargeSuspendedNotice`와 같은 규칙(가목은 2026-02-27 이후 양도에만 목을 적는다) */
-function suspensionCitation(e: MultiHouseSurchargeResult, transferYmd: string | undefined): string | undefined {
-  const clause = e.surchargeSuspensionClause;
-  const basis = e.surchargeSuspensionBasis ?? (clause ? "a" : undefined);
-  if (basis === "a") return clause ? transitionItemCitation(clause, "가목", transferYmd) : SURCHARGE_TRANSITION.BASIS_A;
-  if (basis === "na") return clause ? `${clause} 나목` : SURCHARGE_TRANSITION.BASIS;
-  if (basis === "da") return clause ? `${clause} 다목` : SURCHARGE_TRANSITION.BASIS;
-  return undefined;
-}
 
 /** @param transferYmd 양도일(YYYY-MM-DD) — 가목 표기를 가른다. 모르면 목을 붙인다(화면과 같다). */
 export function surchargeDecisionPdfLines(src: SurchargeDecisionSource, transferYmd: string | undefined): string[] {
