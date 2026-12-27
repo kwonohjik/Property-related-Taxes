@@ -192,8 +192,8 @@ export function buildHousesPayload(
   const hasMultiHouseEntries = houses.length > 0 || presaleRightsCount > 0 || cardRentalHouses > 0;
   if (!isHousingLike(primary.assetKind) || (!hasMultiHouseEntries && !options?.includeSellingWithoutRoster)) return undefined;
 
-  // SR1225-10 — 취득 경위 질문의 「다른 주택·권리」 수(⑤·⑧ `sellingOriginHouseRows`와 같은 식). 1주택 판정 메뉴(`omitSurchargeOnlyRowFacts`)는 중과 축이 아니라 권리를 세지 않는다.
-  const originHouseRows = houses.length + cardRentalHouses + (options?.omitSurchargeOnlyRowFacts ? 0 : presaleRightsCount);
+  // SR1225-10 — 취득 경위 질문의 「다른 주택·권리」 수(⑤·⑧ `sellingOriginHouseRows`와 같은 식). 1주택 판정 메뉴는 카드 임대 호를 넘기지 않는다.
+  const originHouseRows = houses.length + cardRentalHouses + presaleRightsCount;
   const se = sellingExclusion;
   // D2(건물 상속·증여 + 토지 매매, 계획서 §12 D2-Q3) — 영 §155②(상속주택 특례)·§167의3①7호(5년 내 상속주택 중과 배제)는
   // 건물만 상속에 적용하지 않는다(정면 해석례 없음 → 「모름 = 혜택 불성립」). 영 §154⑧3호 보유·거주 통산은 다른 경로(④ 본체·거주요건)가 보낸다.
@@ -247,14 +247,14 @@ export function buildHousesPayload(
      * 판정한다 — `multi-house-surcharge-count.ts:442`).
      */
     inheritedDate: sellingInheritedDate(primary),
-    // ④⑬ MHS2612-MS-16 — 양도 행의 12의2·구 12호 기산: 원조합원 블록의 기존주택 취득일(⑤ 블록이 열려 있을 때만 · 1주택 본문은 싣지 않는다).
-    ...(options?.omitSurchargeOnlyRowFacts || !sellingOriginalMemberHouseDate(primary, originHouseRows)
-      ? {}
-      : { originalMemberHouseAcquisitionDate: sellingOriginalMemberHouseDate(primary, originHouseRows) }),
-    // ④⑬ SR1225-144 — 자가 재건축 블록의 헐기 전 종전주택 취득일(위기 취득 판정일 전용 · 같은 게이트). 1주택 본문은 싣지 않는다.
-    ...(options?.omitSurchargeOnlyRowFacts || !sellingSelfRebuildHouseDate(primary, originHouseRows)
-      ? {}
-      : { selfRebuildHouseAcquisitionDate: sellingSelfRebuildHouseDate(primary, originHouseRows) }),
+    // ④⑬ 원조합원 블록의 기존주택 취득일 · 자가 재건축 블록의 헐기 전 종전주택 취득일(⑤ 블록이 열려 있을 때만). 엔진은 §156의2·§156의3의
+    //   종전주택 취득일(비과세 — 1주택 본문에도 싣는다)과 중과의 12의2·구 12호 기산 · 위기 취득 판정일(MHS2612-MS-16 · SR1225-144)로 읽는다.
+    ...(sellingOriginalMemberHouseDate(primary, originHouseRows)
+      ? { originalMemberHouseAcquisitionDate: sellingOriginalMemberHouseDate(primary, originHouseRows) }
+      : {}),
+    ...(sellingSelfRebuildHouseDate(primary, originHouseRows)
+      ? { selfRebuildHouseAcquisitionDate: sellingSelfRebuildHouseDate(primary, originHouseRows) }
+      : {}),
     // ④⑬ 집행기준 104-0-9 — 상가·토지 출자 원조합원의 완공 주택(위기 취득 특례 취득 경위 배제). 기산일은 바꾸지 않는다. 1주택 본문은 중과 전용 사실이라 싣지 않는다.
     ...(options?.omitSurchargeOnlyRowFacts ? {} : sellingOriginalMemberNonHouseFacts(primary, originHouseRows)),
     // §155② 단서·순위 게이트 — 명부 행과 **같은 술어**(`passesHouseholdGate`·`passesRankingGate`).

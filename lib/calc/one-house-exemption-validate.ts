@@ -246,8 +246,8 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
     if (declaredIssue) errors.push(err(declaredIssue.field, declaredIssue.message));
   }
   // 양도 주택이 기존주택의 연장이면 헐기 전 주택 취득일 필수 — ⑤ `HousesListSection`·④와 같은 leaf(결정 #43 하위 2).
-  //   다주택 중과 판정 메뉴는 §155⑳ 카드의 임대 호도 센다(SR1225-10) — 1주택 메뉴는 명부 행이 있을 때만 묻는다.
-  const originRows = menu === "surcharge" ? sellingOriginHouseRows(withDerivedHouseCount(form)) : form.houses?.length;
+  //   다주택 중과 판정 메뉴는 §155⑳ 카드의 임대 호도 센다(SR1225-10) — 1주택 메뉴는 명부 행과 분양권·입주권 행을 센다.
+  const originRows = menu === "surcharge" ? sellingOriginHouseRows(withDerivedHouseCount(form)) : (form.houses?.length ?? 0) + (form.presaleRights?.length ?? 0);
   const sellingOrigin = sellingHouseOriginIssue(form.assets?.[0], originRows);
   if (sellingOrigin) errors.push(err(sellingOrigin.field, sellingOrigin.message));
   const saleIsHousing = judgmentSaleIsHousing(form);

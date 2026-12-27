@@ -97,10 +97,12 @@ export interface HouseInfo {
   /**
    * MHS2612-MS-16 — 정비사업조합 조합원이 기존건물과 그 부수토지를 제공해 받은 신축주택 행의 **기존건물 취득일**(12의2·12호 괄호의 기산일).
    * `predecessorHouseAcquisitionDate`와 달리 자가 재건축은 싣지 않는다(괄호는 조합원만). 행 취득일(완공일)보다 늦은 값은 기산에 쓰지 않는다.
+   * 양도 행의 값은 §89② 예외(§156의2 · §156의3)의 종전주택 취득일이기도 하다(`sellingPredecessorHouseOf`).
    */
   originalMemberHouseAcquisitionDate?: Date;
   /**
-   * SR1225-144 (결정 Q-52) — 자가 재건축(보유 주택을 헐고 다시 지은 주택) 행의 **헐기 전 종전주택 취득일**. 위기 취득 특례 판정일로만 쓴다(행 취득일 = 완공일보다 늦은 값은 쓰지 않는다).
+   * SR1225-144 (결정 Q-52) — 자가 재건축(보유 주택을 헐고 다시 지은 주택) 행의 **헐기 전 종전주택 취득일**. 중과 축에서는 위기 취득 특례 판정일로만 쓰고
+   * (행 취득일 = 완공일보다 늦은 값은 쓰지 않는다), 양도 행의 값은 §89② 예외의 종전주택 취득일이다(`sellingPredecessorHouseOf`).
    * 12의2·12호 보유기간 기산은 바꾸지 않는다(괄호는 정비사업조합 조합원만). `predecessorHouseAcquisitionDate`(§155① 선후 판정용)와 따로 둔다 — 그 칸은 경위 질문이 닫혀도 실린다.
    */
   selfRebuildHouseAcquisitionDate?: Date;

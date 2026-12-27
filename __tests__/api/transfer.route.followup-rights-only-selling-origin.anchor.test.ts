@@ -3,7 +3,8 @@
  *
  * 입주권 · 분양권은 중과 주택 수에 들어 2주택인데, 취득 경위 질문이 「다른 주택」 수를 명부 행(+ §155⑳ 카드 임대 호)으로만 세어 닫혀 있었다.
  * 저장해 둔 원조합원 · 자가 재건축 답이 전송되지 않아 위기 취득 특례(영 §167의10①15호 등)의 취득 경위 배제가 묻지도 않고 적용됐다.
- * 1세대1주택 판정 메뉴는 중과를 판정하지 않으므로 종전대로 명부 행만 센다.
+ * 1세대1주택 판정 메뉴도 권리를 센다 — 이 날짜가 §156의2 · §156의3의 종전주택 취득일이다(`followup-predecessor-house-date` anchor).
+ * 그 메뉴는 중과를 판정하지 않으므로 상가 출자 표지는 싣지 않는다.
  *
  * 공통 시료: 강남 주택 3억 → 9억 · 2011-06-01 취득 · 2026-06-01 양도 · 조합원입주권 1개(2022-03-15). 금액은 지방소득세 포함.
  */
@@ -74,12 +75,12 @@ describe("권리만 있는 세대 — 양도 주택 취득 경위 질문과 값 
     expect((await run(f)).body.houses).toBeUndefined();
   });
 
-  it("⑧ 갈래만 고르고 날짜를 비우면 계산기 · 다주택 중과 판정 메뉴가 막고, 1주택 판정 메뉴는 막지 않는다", () => {
+  it("⑧ 갈래만 고르고 날짜를 비우면 계산기 · 다주택 중과 · 1주택 판정 메뉴가 모두 막는다", () => {
     const noDate = rightsOnly({ ...SELF, sellingHouseExistingAcquisitionDate: "" });
     expect(blockedFields(noDate)).toEqual([EXISTING_DATE]);
     const fields = (errs: { field: string }[]) => errs.map((e) => e.field).filter((x) => x === EXISTING_DATE);
     expect(fields(validateSurchargeStepByIndex(menuForm(noDate), 2))).toEqual([EXISTING_DATE]);
-    expect(fields(validateStepByIndex(menuForm(noDate), 2))).toEqual([]);
+    expect(fields(validateStepByIndex(menuForm(noDate), 2))).toEqual([EXISTING_DATE]);
   });
 
   it("④ 연간 합산 · 다주택 중과 판정 메뉴도 싣고, 1주택 판정 메뉴는 싣지 않는다", () => {
@@ -97,12 +98,13 @@ describe("권리만 있는 세대 — 양도 주택 취득 경위 질문과 값 
     expect(gracePeriodInScope(rightsOnly({ acquisitionDate: "2025-03-01" }, td))).toBe(true); // 대조 — 일반 취득은 보유 2년 미만이라 창 밖
   });
 
-  // 카드 안내(「두 특례는 위 「취득일」로 판정합니다」)의 근거 — 헐기 전 주택 취득일은 §156의2 · §156의3의 종전주택 취득일에 닿지 않는다.
-  it.each(["redevelopment_right", "presale_right"])("%s — 헐기 전 주택 취득일은 일시적 특례 판정을 바꾸지 않는다(「취득일」만 바꾼다)", async (type) => {
+  // 카드 안내(「두 특례의 종전주택 취득일에도 이 날짜를 씁니다」)의 근거 — 거주요건(취득 당시 조정대상지역 · 「취득일」로 본다)을 채운 시료.
+  it.each(["redevelopment_right", "presale_right"])("%s — 헐기 전 주택 취득일이 일시적 특례의 종전주택 취득일이다", async (type) => {
     const rights = [{ ...RIGHT, type, acquisitionDate: "2023-03-15" }];
-    const total = async (asset: Obj) => (await run(rightsOnly(asset, { rights, transferDate: "2025-06-01" }))).totalTax;
+    const total = async (asset: Obj) =>
+      (await run(rightsOnly({ residencePeriodMonthsAsset: "30", ...asset }, { rights, transferDate: "2025-06-01" }))).totalTax;
     const completed = { acquisitionDate: "2022-09-01" };
-    expect([await total(completed), await total({ ...completed, ...SELF }), await total({ acquisitionDate: "2005-01-01" })]).toEqual([236_511_000, 236_511_000, 0]);
+    expect([await total(completed), await total({ ...completed, ...SELF }), await total({ acquisitionDate: "2005-01-01" })]).toEqual([236_511_000, 0, 0]);
   });
 
   it("§155① 종전주택 취득일 대체는 넓히지 않는다 — 명부가 비면 짝이 될 신규 주택이 없다", () => {

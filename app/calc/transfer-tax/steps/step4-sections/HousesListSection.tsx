@@ -213,8 +213,8 @@ export function HousesListSection({
   // 종전에는 세 층이 각자 조건을 적어 갈라졌다. `hideGracePeriod`는 상위(Step4)가 한시배제 창
   // 분기에서 명시로 닫는 축이라 그대로 둔다 — 술어도 같은 창을 보므로 중복이지 모순이 아니다.
   const showGracePeriod = !hideGracePeriod && gracePeriodInScope(form);
-  // SR1225-10 — 취득 경위 질문의 「다른 주택」 수. ④·⑧과 같은 leaf · 1주택 판정 메뉴는 중과 축이 아니라 명부 행만 센다.
-  const originHouseRows = hideSurchargeInputs ? houses.length : sellingOriginHouseRows(form);
+  // SR1225-10 — 취득 경위 질문의 「다른 주택」 수. ④·⑧과 같은 leaf · 1주택 판정 메뉴는 중과 축이 아니라 카드 임대 호를 세지 않는다.
+  const originHouseRows = hideSurchargeInputs ? houses.length + form.presaleRights.length : sellingOriginHouseRows(form);
 
   // ①(세대 보유 주택 수) ↔ ④(다른 보유 주택 목록) 정합성 안내 (표시 전용 — 계획서 §2·§3).
   // 배제규칙은 엔진 전용이라 UI 재계산 금지 → 구조적 개수만 대조(useMemo 파생, store 미기록).
@@ -326,12 +326,13 @@ export function HousesListSection({
           )}
         </div>
 
-        {/* 양도 주택이 기존주택의 연장이면 §155① 종전주택 취득일을 헐기 전 주택 취득일로 본다(결정 #43 하위 2) — 명부 행이나 (중과 축이면) §155⑳ 카드의 임대 호가 있을 때 묻는다. */}
+        {/* 양도 주택이 기존주택의 연장이면 §155① · §156의2 · §156의3의 종전주택 취득일을 헐기 전 주택 취득일로 본다(결정 #43 하위 2) — 명부 행 · 분양권·입주권 행이나 (중과 축이면) §155⑳ 카드의 임대 호가 있을 때 묻는다. */}
         {sellingHouseOriginQuestionVisible(form.assets?.[0], originHouseRows) && (
           <SellingHouseOriginBlock
             judgmentMenu={judgmentMenu}
             hideSurchargeInputs={hideSurchargeInputs}
             noHouseRows={houses.length === 0}
+            hasRights={form.presaleRights.length > 0}
             asset={form.assets[0]}
             onUpdate={(patch) => onChange({ assets: form.assets.map((a, i) => (i === 0 ? { ...a, ...patch } : a)) })}
           />
