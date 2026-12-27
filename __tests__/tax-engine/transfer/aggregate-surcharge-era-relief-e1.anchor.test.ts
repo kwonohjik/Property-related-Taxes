@@ -226,3 +226,20 @@ describe("SR1225-86 지방세법 §103의3⑥2호 단서 시행 전(2019년 양�
   });
 });
 
+/** SR1225-84 — §104⑦ 시행(2018.4.1.) 전 양도는 명부가 없어도 중과 세율군으로 분류하지 않는다(법률 제15225호 부칙 제1조 1호). */
+describe("SR1225-84 중과 시행일 전 양도의 세율군", () => {
+  const A = (td: string) => H("A", "2010-01-01", td, "1000000000", "500000000");
+  const B = (td: string) => H("B", "2013-05-01", td, "900000000", "500000000");
+  it("E1-84 2018-03-31 + 2018-03-30, 4주택 — B는 progressive, 채택 none, 270,990,000", async () => {
+    const r = await multi([A("2018-03-31"), B("2018-03-30")]);
+    expect(r.props.map((p) => p.rateGroup)).toEqual(["progressive", "progressive"]);
+    expect(r.method).toBe("none");
+    expect(r.calc).toBe(270_990_000);
+  });
+  it("E1-84b 짝 — 2018-03-31 + 2018-04-10은 뒤 건만 중과, 340,200,000", async () => {
+    const r = await multi([A("2018-03-31"), B("2018-04-10")]);
+    expect(r.props.map((p) => p.rateGroup)).toEqual(["progressive", "multi_house_surcharge"]);
+    expect(r.calc).toBe(340_200_000);
+  });
+});
+
