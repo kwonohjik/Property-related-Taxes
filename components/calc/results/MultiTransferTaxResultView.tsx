@@ -30,6 +30,7 @@ import { aggregateToFilingResult } from "@/components/calc/results/BundledAlloca
 import { OneHouseJudgmentProvenanceLine } from "@/components/calc/results/transfer/OneHouseJudgmentProvenanceLine";
 import { SameDayOrderLine } from "@/components/calc/results/transfer/SameDayOrderLine";
 import { RegulatedAreaAssumptionLine } from "@/components/calc/results/transfer/RegulatedAreaAssumptionLine";
+import { FiledFrom2027AnswerLine } from "@/components/calc/results/transfer/FiledFrom2027AnswerLine";
 import { regulatedAssumptionPdfGroups } from "@/lib/calc/regulated-area-assumption-text";
 import { hasJudgmentProvenance } from "@/lib/calc/one-house-judgment-provenance";
 import { FalseContractPriceNoticeForItems } from "@/components/calc/results/shared/FalseContractPriceNotice";
@@ -531,6 +532,10 @@ export function MultiTransferTaxResultView({
       {/* 조정대상지역을 주소 문자열로만 판정한 건 — 건마다(계획서 regulated-area-assumption-notice). 항상 인쇄되는 근거 고지다. */}
       {properties.map((p) => (
         <RegulatedAreaAssumptionLine key={`regulated-${p.propertyId}`} form={p.form} label={p.propertyLabel} />
+      ))}
+      {/* SR1225-120 — 신고 시기 「아니오」 × 2027년 기한 안 신고일(확인 필요 고지만) */}
+      {properties.map((p) => (
+        <FiledFrom2027AnswerLine key={`filed2027-${p.propertyId}`} form={p.form} label={p.propertyLabel} />
       ))}
 
       {/* 출력 항목 선택 패널 (선택 항목만 인쇄·PDF) */}
