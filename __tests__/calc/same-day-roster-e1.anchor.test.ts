@@ -125,3 +125,31 @@ describe("SR1225-80 같은 날 양도 순서의 부분 모순", () => {
     expect(kinds([A([rB({})]), B3([rA({})])]).map((k) => k[0])).toEqual(["same_day_symmetric", "same_day_symmetric"]);
   });
 });
+
+/**
+ * SR1225-82 — 이미 판 분양권 건(같은 신고)이 뒤 주택 건의 「분양권·입주권」 목록에 남아도 고지가 없었다(주택 행의 `lingering_house`에 해당하는 분기가 없다).
+ * 행은 취득일로만 맞추므로 「취득일이 같은 분양권」이라고 적는다. 빠진 분양권 고지에는 다주택 중과의 주택 수도 적는다.
+ */
+describe("SR1225-82 이미 판 분양권이 목록에 남음", () => {
+  const presale = (td: string) => mk("R", "2021-03-01", td, [], {}, { assetKind: "presale_right" });
+  const rightRow = (acq: string) => ({ id: "r1", type: "presale_right" as const, acquisitionDate: acq, region: "capital" as const, regionCriteria: "REGION" as const });
+  const houseWithRights = (rights: ReturnType<typeof rightRow>[]) =>
+    mk("A", "2015-01-01", "2026-06-10", [], { presaleRights: rights, householdNoPresaleRightsConfirmed: rights.length === 0 } as Partial<TransferFormData>);
+
+  it("E1-82a 분양권 건(2026-03-01 양도)이 뒤 주택 건(2026-06-10)의 목록에 남으면 비차단 고지 — 취득일·양도일을 함께 보인다", () => {
+    const issues = collectMultiRosterIssues(props([presale("2026-03-01"), houseWithRights([rightRow("2021-03-01")])]));
+    expect(issues.map((i) => [i.kind, i.propertyId, i.blocking])).toEqual([["lingering_presale", "p2", false]]);
+    expect(issues[0].message).toContain("취득일이 같은 분양권");
+    expect(issues[0].message).toContain("취득일 2021-03-01, 양도일 2026-03-01");
+  });
+  it("긍정 짝 — 목록에서 뺐거나 분양권을 뒤에 팔았으면 잔존 고지 없음", () => {
+    expect(kinds([presale("2026-03-01"), houseWithRights([])])).toEqual([]);
+    expect(kinds([presale("2026-09-01"), houseWithRights([rightRow("2021-03-01")])])).toEqual([]);
+  });
+  it("E1-82b 빠진 분양권 고지 — §89②를 남기고 다주택 중과의 주택 수도 적는다", () => {
+    const [i] = collectMultiRosterIssues(props([presale("2026-09-01"), houseWithRights([])]));
+    expect(i.kind).toBe("missing_presale");
+    expect(i.message).toContain("§89②");
+    expect(i.message).toContain("소득세법 §104 ⑦2호·4호의 주택 수");
+  });
+});

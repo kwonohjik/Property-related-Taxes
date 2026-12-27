@@ -29,6 +29,7 @@ export type MultiRosterIssueKind =
   | "missing_house_empty_roster"
   | "lingering_house"
   | "missing_presale"
+  | "lingering_presale"
   | "same_day_all_single"
   | "same_day_symmetric"
   | "same_day_order_mismatch"
@@ -161,7 +162,21 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
             blocking: false,
             message:
               `${label(q)}(분양권, 취득일 ${q.acquisitionDate}, 양도일 ${q.transferDate})은 ${label(p)}의 양도일(${p.transferDate}) 현재 보유 중인 권리인데 ` +
-              `${label(p)}의 「분양권·입주권」 목록에 없습니다. 목록에서 빠지면 주택 양도 비과세를 배제하는 소득세법 §89② 판정이 빠집니다.`,
+              `${label(p)}의 「분양권·입주권」 목록에 없습니다. 목록에서 빠지면 주택 양도 비과세를 배제하는 소득세법 §89② 판정이 빠집니다.` +
+              // SR1225-82 — 2021.1.1. 이후 취득 분양권은 다주택 중과의 주택 수에도 든다(가액 기준 지역 3억 이하 등은 빠진다 — 「수 있습니다」).
+              ` 2021.1.1. 이후 취득한 분양권이고 양도 주택이 조정대상지역이면 ${MULTI_HOUSE.SURCHARGE_RATE}2호·4호의 주택 수에도 들어갈 수 있습니다.`,
+          });
+        }
+        // SR1225-82 — 이미 판 분양권 건이 뒤 주택 건의 목록에 남았다. 행은 취득일로만 맞추므로 「취득일이 같은 분양권」이라고 적는다.
+        const soldBeforeP = q.transferDate < p.transferDate;
+        if (soldBeforeP && (f.presaleRights ?? []).some((r) => r.type === "presale_right" && r.acquisitionDate === q.acquisitionDate)) {
+          issues.push({
+            kind: "lingering_presale",
+            propertyId: p.item.propertyId,
+            blocking: false,
+            message:
+              `${label(q)}(분양권, 취득일 ${q.acquisitionDate}, 양도일 ${q.transferDate})은 ${label(p)}의 양도일(${p.transferDate}) 전에 이미 양도한 권리인데 ` +
+              `${label(p)}의 「분양권·입주권」 목록에 취득일이 같은 분양권이 남아 있습니다. 같은 분양권이면 목록에서 빼야 ${label(p)}의 판정이 맞습니다(양도일 현재 보유한 권리만 셉니다).`,
           });
         }
       }
