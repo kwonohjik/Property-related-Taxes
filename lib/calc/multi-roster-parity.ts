@@ -17,6 +17,7 @@ import { sameDayOrderMayDecide } from "@/lib/calc/same-day-transfer-order";
 import { calcEffectiveIsRegulatedAtTransfer } from "@/lib/calc/effective-regulated-at-acquisition";
 import { householdFactsFormView } from "@/lib/calc/household-facts-view";
 import { isOneHouseExemptionAsset } from "@/lib/calc/housing-like-asset";
+import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
 import { marriageWindowQuestionApplies } from "@/lib/calc/spouse-holding-scope";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
@@ -60,12 +61,14 @@ function norm(s: string | undefined): string {
 function viewOf(item: PropertyItem): View | null {
   const a = item.form.assets?.[0];
   const td = item.form.transferDate;
-  if (!a || !td || !DATE_RE.test(td) || !a.acquisitionDate || !DATE_RE.test(a.acquisitionDate)) return null;
+  // SR1225-31 — ④와 같은 취득일(이월과세 = 증여 등기접수일). 이월과세 카드에는 취득일 칸이 없어 원시 값으로 읽으면 그 건이 대조에서 빠졌다.
+  const acq = primaryAcquisitionDateOf(a);
+  if (!a || !td || !DATE_RE.test(td) || !acq || !DATE_RE.test(acq)) return null;
   return {
     item,
     kind: a.assetKind,
     transferDate: td,
-    acquisitionDate: a.acquisitionDate,
+    acquisitionDate: acq,
     address: norm(a.addressRoad) || norm(a.addressJibun),
   };
 }
@@ -118,6 +121,8 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
               `${label(p)}의 「다른 보유 주택 목록」에 없습니다. 주택 수는 건마다 그 양도일 현재로 세므로(소득세법 시행령 §154①) ` +
               `목록에서 빠지면 ${label(p)}의 비과세·중과 판정이 달라질 수 있습니다.` +
               (emptyConfirmed ? ` 「다른 보유 주택이 없습니다」 확인과도 맞지 않습니다.` : "") +
+              // SR1225-31 — 목록에 증여자의 취득일로 적은 행은 맞지 않아 이 고지가 난다(행은 취득일로 맞춘다).
+              (q.item.form.assets?.[0]?.acquisitionCause === "carryover_gift" ? ` 이월과세 주택은 증여 등기접수일로 대조합니다.` : "") +
               ` 같은 주택을 지분 등으로 나눠 입력했다면 한 건으로 합치세요.`,
           });
         } else if (soldBeforeP && counted.some((r) => rowMatches(r, q))) {
