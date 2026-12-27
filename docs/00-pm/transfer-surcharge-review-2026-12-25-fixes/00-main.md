@@ -268,7 +268,7 @@ PR마다, 그리고 17개가 모두 머지된 뒤 한 번 더 한다.
 3. **부재를 전제로 쓴 주석.** 이번에 넣는 동작을 「하지 않는다」고 적은 주석을 함께 고친다. 확인된 곳: `transfer-inventory-house-exclusion.ts:27-29` · `transfer-tax-rental-residence-composition.ts:177`(A2), `mixed-use-part-cards.ts:475-479`(D1).
 4. 묶음 문서의 anchor 표에 적힌 기대 세액과 실제 값이 같다. 다르면 계획을 고치고 이유를 적는다.
 5. `npx tsc --noEmit` 0건, 해당 세목 vitest 통과, `npm run verify:legal` 통과(조문을 더한 PR), CI 「CI 통과」.
-6. 결과를 리뷰 폴더에 되적는다: 어느 SR이 어느 PR 번호로 닫혔는지, 남긴 확인 필요.
+6. 결과를 리뷰 폴더에 되적는다: 어느 SR이 어느 PR 번호로 닫혔는지, 남긴 확인 필요. → [results.md](../../review/transfer-surcharge-2026-12-25/results.md)
 
 ## 6. 결정이 없는 질문
 
