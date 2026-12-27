@@ -38,7 +38,11 @@ export const FARMING_FOREST_BURIAL_NOTICE =
 
 /** 영농 분류 없이 금액을 직접 입력한 경우 — 어느 필지인지 알 수 없다 */
 export const FARMING_UNCLASSIFIED_BURIAL_NOTICE =
-  "영농 분류 자산 없이 영농상속재산가액을 직접 입력했습니다. 금양임야·묘토 비과세를 받은 필지가 그 금액에 들어 있지 않은지 확인하세요.";
+  "금양임야·묘토 비과세를 받은 필지가 직접 입력한 영농상속재산가액에 들어 있지 않은지 확인하세요.";
+
+/** 영농 분류 자산이 하나도 없는데 공제가 있다 — 자동값이 보내질 수 없어 직접 입력한 금액이다 */
+export const FARMING_TYPED_NOTICE =
+  "영농상속재산가액은 직접 입력한 금액입니다. 재산 카드에 영농 자산으로 분류한 재산이 없습니다. 이 금액의 재산이 상속재산에 들어 있는지 확인하세요.";
 
 /** 묘토인 농지 — 직접 근거 없음 */
 export const FARMING_GRAVE_LAND_NOTICE =
@@ -84,6 +88,7 @@ export function farmingNotices(
     out.push(`영농 분류 자산 가운데 자동 합산에서 빠지는 것이 있습니다 — ${body}${tail}`);
   }
   if (result.farmingDeduction <= 0) return out;
+  if (classified.length === 0) out.push(FARMING_TYPED_NOTICE);
   const outOfRange = outOfRangeNotice(result.farmingDetail?.residence);
   if (outOfRange) out.push(outOfRange);
   const missing = farmingMissingAcquisitionNote(classified, farming?.type, input.deathDate);
