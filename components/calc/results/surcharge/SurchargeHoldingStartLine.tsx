@@ -11,7 +11,8 @@
  */
 import type { MultiHouseSurchargeResult } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import { HOLDING_START_INHERITANCE_BASIS } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
-import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { lthdExclusionLabelFromSteps } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import { CrisisOriginBarLine } from "./CrisisOriginBarLine";
 
 /** 12의2·구 12호 기산일 줄의 사유 이름. 응답 echo의 kind를 글로 옮길 뿐 판정하지 않는다(표 ⑤ 줄과 같은 단일 소스). */
@@ -68,11 +69,17 @@ export function SurchargeHoldingStartLine({
   evaluation,
   cardShown = false,
   lthdExclusionReason,
+  transferDate,
+  steps,
 }: {
   evaluation: MultiHouseSurchargeResult | undefined;
   cardShown?: boolean;
   /** 결과의 장특 배제 사유 — 토지 출자 kind의 둘째 문장이 중과 배제와 「따로 센다」를 구별하는 데 쓴다. */
   lthdExclusionReason?: string;
+  /** SR1225-63 — 배제 문구의 연혁(2028.1.1. 이후 §95④) */
+  transferDate?: string;
+  /** 양도일이 없는 호출부(자산 breakdown) — 엔진 산식의 연혁을 따른다 */
+  steps?: readonly { formula?: string }[];
 }) {
   if (!evaluation || !holdingStartLineApplies(evaluation)) return null;
   // 같은 사실을 카드와 두 곳에 그리지 않는다 — 카드가 있으면 카드가 취득 경위 줄을 그린다.
@@ -92,7 +99,9 @@ export function SurchargeHoldingStartLine({
               {" "}
               —{" "}
               {lthdExclusionReason === "multi_house_surcharge"
-                ? LTHD_EXCLUSION_LABEL.multi_house_surcharge
+                ? transferDate
+                  ? lthdExclusionLabel("multi_house_surcharge", transferDate)
+                  : lthdExclusionLabelFromSteps("multi_house_surcharge", steps)
                 : "장기보유특별공제의 보유기간은 이와 따로 기존건물분·청산금 납부분으로 나눠 셉니다."}
             </>
           )}

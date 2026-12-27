@@ -749,4 +749,5 @@ export const NEW_HOUSING_SUB_ARTICLE = {
 export { LTHD_EXCLUSION_LABEL } from "./transfer-lthd-exclusion";
 export { isLthdExclusionClause4Era } from "./transfer-lthd-exclusion";
 export { lthdExclusionLabel } from "./transfer-lthd-exclusion";
+export { lthdExclusionBasis } from "./transfer-lthd-exclusion";
 export type { LthdExclusionReason } from "./transfer-lthd-exclusion";

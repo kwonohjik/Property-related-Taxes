@@ -22,7 +22,7 @@ import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-helper
 import { mixedPartLthdRates } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedUsageChangeLthdSplit } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
-import { USAGE_CHANGE_SURCHARGE_LTHD_TEXT } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
+import { usageChangeSurchargeLthdText } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
 import type { MixedPartLthdEcho } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildLthdFallbackFormulas } from "./DetailedStatementLthdFormulas";
@@ -352,7 +352,7 @@ export function setLongTermDeductionItems(
       const origExempt = ol.gain <= 0 && ob.gain <= 0;
       // SR1225-136(결정 14) — 바꾼 부분에만 다주택 중과가 걸리면 그 부분 장특은 배제다
       const changedHold = h.usageChangePart?.surchargeLthdExcluded
-        ? `바꾼 부분 ${amt(cl.gain + cb.gain)} — ${USAGE_CHANGE_SURCHARGE_LTHD_TEXT}`
+        ? `바꾼 부분 ${amt(cl.gain + cb.gain)} — ${usageChangeSurchargeLthdText(transferDate)}`
         : cl.rate === cb.rate
           ? `바꾼 부분 ${amt(cl.gain + cb.gain)} × 표1 ${pct(cl.rate)} = ${amt(cl.deduction + cb.deduction)}`
           : `바꾼 부분 토지 ${amt(cl.gain)} × 표1 ${pct(cl.rate)} = ${amt(cl.deduction)} + 건물 ${amt(cb.gain)} × 표1 ${pct(cb.rate)} = ${amt(cb.deduction)}`;

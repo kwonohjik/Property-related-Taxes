@@ -28,6 +28,19 @@ import { buildCalculatedTaxStep } from "./transfer-tax-split-rate";
 import type { calcTax } from "./transfer-tax-rate-calc";
 import { applyRentalLthdPartsToSplit } from "./transfer-tax-rental-housing-lthd-parts";
 import { rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
+import { isLthdExclusionClause4Era } from "./legal-codes/transfer-lthd-exclusion";
+import { TRANSFER_AMENDMENT_2027 } from "./legal-codes/transfer-amendment-2027";
+
+/** §155⑳ 특례 경로의 다주택 중과 장특 배제 고지(2027.12.31.까지 양도). */
+export const RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE =
+  "다주택 중과세율을 적용하는 주택이라 장기보유특별공제를 적용하지 않았습니다(소득세법 §95② — 제104조제7항 각 호에 따른 자산은 공제 대상에서 제외).";
+
+/** SR1225-63 — 양도일에 맞는 고지와 근거. 2028.1.1. 이후는 §95④ 2호 · 「장기거주 소득공제」다. */
+export function rentalSurchargeLthdExcluded(transferDate: Date): { notice: string; basis: string } {
+  if (!isLthdExclusionClause4Era(transferDate)) return { notice: RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE, basis: "소득세법 §95②" };
+  const basis = TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE;
+  return { notice: `다주택 중과세율을 적용하는 주택이라 장기거주 소득공제를 적용하지 않았습니다(${basis} — 제104조제7항 각 호에 따른 자산은 공제 대상에서 제외).`, basis };
+}
 
 /**
  * MHS2612-MS-18 — 위기 취득(부칙 §14① · 세율만 기본세율)인 ⑳ 주택의 장기보유특별공제 배제 고지.
@@ -201,7 +214,7 @@ export function pushRentalTaxStageSteps(a: RentalTaxStageStepsArgs): {
       label: "장기보유특별공제 배제 — 다주택 중과",
       formula: surchargeLthdNotice,
       amount: 0,
-      legalBasis: "소득세법 §95②",
+      legalBasis: rentalSurchargeLthdExcluded(effectiveInput.transferDate).basis,
     });
   }
   if (nbl) {

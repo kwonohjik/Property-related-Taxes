@@ -14,7 +14,8 @@ import type { StatementItem } from "./DetailedStatementHelpers";
 import type { RedevelopmentResult } from "@/lib/tax-engine/types/transfer-redevelopment.types";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { LthdExclusionReason } from "@/lib/tax-engine/legal-codes/transfer";
-import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer";
+import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
+import { lthdExclusionBasis } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { redevRental973Expr, redevRental973RateText } from "@/lib/tax-engine/redevelopment-rental973-display";
@@ -290,11 +291,13 @@ export function applyRedevelopmentOverrides(
   carryoverDonor?: boolean,
   /** 인가 전 분 취득가액이 상속·증여 평가액이면 그 근거 문구(`redevValuedBasisText`) — 없으면 실가 문구. */
   valuedBasis?: string,
+  /** SR1225-63 — 배제 문구 · 근거의 연혁(2028.1.1. 이후 §95④) */
+  transferDate?: string,
 ): void {
   // 사례 37 — 토지 출자 §166③ 분기: landContribDetail 존재 시 2분할 산식으로 오버라이드
   if (redev.landContribDetail) {
     applyLandContribOverrides(items, redev, totalTransferPrice, carryoverDonor);
-    applyLthdExclusionOverride(items, lthdExclusionReason);
+    applyLthdExclusionOverride(items, lthdExclusionReason, transferDate);
     return;
   }
 
@@ -489,7 +492,7 @@ export function applyRedevelopmentOverrides(
     incomeItem.perAsset = buildRedevPerAssetForIncome(redev, subject, settlementDirection);
   }
 
-  applyLthdExclusionOverride(items, lthdExclusionReason);
+  applyLthdExclusionOverride(items, lthdExclusionReason, transferDate);
 }
 
 /**
@@ -501,14 +504,16 @@ export function applyRedevelopmentOverrides(
 function applyLthdExclusionOverride(
   items: Map<string, StatementItem>,
   reason: LthdExclusionReason | undefined,
+  transferDate: string | undefined,
 ): void {
   if (!reason) return;
   const ltItem = items.get("ltDeduction");
   if (!ltItem) return;
 
-  const label = LTHD_EXCLUSION_LABEL[reason];
+  const label = lthdExclusionLabel(reason, transferDate);
   ltItem.formula = `0 — ${label}`;
-  ltItem.legalBasis = "소득세법 §95② 본문 괄호 · §104⑦";
+  const clause4 = lthdExclusionBasis(reason, transferDate);
+  ltItem.legalBasis = clause4 ? `${clause4}·§104⑦` : "소득세법 §95② 본문 괄호 · §104⑦";
   // 분할별 값도 전부 0이므로 「분할별 산식」을 남기면 0%가 보유기간 탓으로 읽힌다.
   ltItem.perAsset = undefined;
   // 보유기간분·거주기간분도 같은 사유다 — 분기별 「전액 (거주기간분 없음)」 행을 남기지 않는다.

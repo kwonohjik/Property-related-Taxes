@@ -168,6 +168,7 @@ export function SingleDetailCards({
             ((formData?.assets?.[0]?.redevSettlementDirection || "pay") as "pay" | "receive")
           }
           {...(result.lthdExclusionReason ? { lthdExclusionReason: result.lthdExclusionReason } : {})}
+          transferDate={formData?.transferDate}
         />
       )}
 
