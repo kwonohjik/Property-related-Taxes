@@ -149,6 +149,17 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── 영농상속공제 피상속인 요건 §16②1호가·2호가 — 8년·수용등 1년(연혁 게이트의 현행 쪽). KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-27) ──
+  {
+    id: "INH_DECREE.FARMING_DECEDENT_YEARS",
+    citation: "상증령 §16",
+    keywords: [
+      "상속개시일 8년 전부터 계속하여 직접 영농에 종사할 것",
+      "상속개시일 8년 전부터 계속하여 해당 기업을 경영",
+      "1년 이내의 기간으로 한정한다",
+    ],
+    keywordMode: "ALL",
+  },
   // ── 영농상속공제 사후관리 이자상당액 — §16⑧(법 §18의3④ 후단)·§16⑩(법 §18의3⑥2호 후단). KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-08) ──
   {
     id: "INH_DECREE.FARMING_POSTMGMT_INTEREST",

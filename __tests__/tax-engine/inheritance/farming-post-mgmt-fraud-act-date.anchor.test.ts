@@ -102,9 +102,10 @@ describe("[FA13] 형 확정일 기준 이자 · 입력 누락", () => {
   });
 
   it("처분(④)은 행위일 없이 종전과 같다", () => {
-    const r = calc({ violation: "asset_disposed", violationDate: "2026-03-15" });
+    const full = { violation: "asset_disposed" as const, disposedFarmingAssetValue: 3_000_000_000, totalFarmingAssetValue: 3_000_000_000 };
+    const r = calc({ ...full, violationDate: "2026-03-15" });
     expect(r.totalRecapture).toBe(399_106_191);
     expect(r.fraudActExcluded).toBeUndefined();
-    expect(farmingPostMgmtInputSchema.safeParse({ ...BASE, violation: "asset_disposed" }).success).toBe(true);
+    expect(farmingPostMgmtInputSchema.safeParse({ ...BASE, ...full }).success).toBe(true);
   });
 });
