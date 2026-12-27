@@ -48,7 +48,7 @@ export function ToneCard({
         <div className="flex items-center gap-2">
           {sectionNum !== undefined && (
             <span
-              className={`flex h-5 w-5 items-center justify-center rounded-full text-micro font-bold select-none ${badgeCls}`}
+              className={`flex h-5 min-w-5 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-0.5 text-micro font-bold select-none ${badgeCls}`}
             >
               {sectionNum}
             </span>
