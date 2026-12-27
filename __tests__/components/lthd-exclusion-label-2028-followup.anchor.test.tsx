@@ -54,6 +54,32 @@ const apt = (transferDate: string) =>
     rates,
   );
 
+describe("일반 주택 — 배제 행의 근거 조문", () => {
+  const house = (transferDate: string) =>
+    calculateTransferTax(
+      baseTransferInput({
+        transferDate: new Date(transferDate), isOneHousehold: false, householdHousingCount: 3, isRegulatedArea: true,
+        wasRegulatedAtAcquisition: true, residencePeriodMonths: 0,
+      }),
+      rates,
+    );
+  const bases = (d: string) => {
+    const r = house(d);
+    const items = buildStatementItems(r, { ...createDefaultTransferFormData(), transferDate: d }, undefined, undefined, undefined);
+    return [
+      r.lthdExclusionReason,
+      r.steps.find((s) => s.label === "장기보유특별공제")!.legalBasis,
+      ...["ltDeduction", "ltHoldingPart", "ltResidencePart"].map((k) => items.get(k)!.legalBasis),
+    ];
+  };
+
+  it("2028년 이후는 산식과 같이 §95④2호 — 그 전은 종전 근거", () => {
+    const b = "소득세법 §95 ④2호";
+    expect(bases(AFTER)).toEqual(["multi_house_surcharge", b, b, b, b]);
+    expect(bases(BEFORE)).toEqual(["multi_house_surcharge", "소득세법 §95 ②", "소득세법 §95 ②", "소득세법 §95②", "소득세법 §95②"]);
+  });
+});
+
 describe("재개발", () => {
   const step = (d: string) => apt(d).steps.find((s) => s.label === "장기보유특별공제 배제 (다주택 중과)")!;
 

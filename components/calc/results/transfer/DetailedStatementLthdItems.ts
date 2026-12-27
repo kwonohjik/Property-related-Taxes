@@ -27,6 +27,7 @@ import type { MixedPartLthdEcho } from "@/lib/tax-engine/types/transfer-mixed-us
 import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildLthdFallbackFormulas } from "./DetailedStatementLthdFormulas";
 import { LTHD_982_RESIDENCE_FORMULA } from "./DetailedStatementLthdFormulas";
+import { lthdExclusionBasis } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import { unsold982RateText } from "@/lib/tax-engine/transfer-reductions/unsold-hybrid-p4";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import {
@@ -297,7 +298,8 @@ export function setLongTermDeductionItems(
   const lthHoldingFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthHoldingTableFormula;
   const lthResidenceFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthResidenceTableFormula;
   // 배제 사유(미등기·중과 등)로 0원인 결과도 어느 표로 계산한 것이 아니다 — 근거는 표 없이 §95②(비고가 배제 사유를 말한다).
-  const lthdPartBasis = noLthd || (lthdExclusionLabel && totalLth <= 0) ? "소득세법 §95②" : tableBasis;
+  const exclusionBasis = result.lthdExclusionReason && lthdExclusionBasis(result.lthdExclusionReason, transferDate); // 2028.1.1. 이후 §95④
+  const lthdPartBasis = lthdExclusionLabel && totalLth <= 0 ? (exclusionBasis ?? "소득세법 §95②") : noLthd ? "소득세법 §95②" : tableBasis;
 
   const holdingBaseNote = lthdExclusionLabel
     ? lthdExclusionLabel
