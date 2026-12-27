@@ -62,6 +62,7 @@ import {
 } from "./transfer-tax-aggregate-pickers";
 import { reducibleIncomeOf, bucketsOfRecord } from "./transfer-tax-aggregate-reduction-step";
 import { buildPropertyBreakdowns } from "./transfer-tax-aggregate-property-breakdown";
+import { lossOffsetRateBasisNotice } from "./transfer-tax-aggregate-loss-key-notice";
 import { netLossOnReducibleUnit, reducibleAfterLossOf, reducibleShiftOf } from "./transfer-tax-aggregate-reducible-loss-share";
 
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
@@ -301,6 +302,10 @@ export function computeAggregateOnce(
         "두 호에 모두 해당하는 주택의 합산 단위에 관한 해석례를 확인하지 못했습니다 — 확인 필요.",
     );
   }
+
+  // 영 §167의2①1호 「같은 세율」의 판정 시점 — 통산 뒤 적용 세율로 읽으면 배분이 달라질 수 있는 신고만.
+  const lossKeyNotice = lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal);
+  if (lossKeyNotice) warnings.push(lossKeyNotice);
 
   if (surchargeReliefRateSplit) warnings.push(SURCHARGE_RELIEF_RATE_SPLIT_NOTICE);
   if (surchargeEraRateSplit) warnings.push(SURCHARGE_ERA_RATE_SPLIT_NOTICE); // SR1225-30
