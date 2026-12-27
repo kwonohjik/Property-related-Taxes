@@ -16,6 +16,16 @@ export function handoffRemainingInputs(form: OneHouseJudgmentFormData): string[]
   return [...address, "취득가액"];
 }
 
+/**
+ * N-14 (결정 Q-5) — 주택을 소재지 없이 넘기면 판정 메뉴의 조정대상지역 토글 답이 쓰였다. 계산기에서 소재지를 넣으면 주소 기준 판정이
+ * 그 답을 대신한다(결정 #5 A) — 결과가 달라질 수 있음을 미리 알린다.
+ */
+export const HANDOFF_ADDRESS_REJUDGE_NOTE = "소재지를 넣으면 조정대상지역이 주소 기준으로 다시 판정됩니다.";
+
+export function handoffNeedsAddressNote(remaining: readonly string[] | undefined): boolean {
+  return !!remaining && remaining.includes("소재지") && remaining.includes("취득가액");
+}
+
 /** 폼을 모르는 화면(불러오기 모달)용 — 위 목록의 두 갈래를 한 문장으로. */
 export const HANDOFF_REMAINING_INPUTS_SUMMARY =
   "주택은 소재지(비어 있으면)·취득가액, 조합원입주권은 소재지(비어 있으면)·권리가액·관리처분계획 인가 전 부분의 종전 주택 취득가액";

@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import type { PipelineCell, PipelineContractRow } from "./contract-pipeline";
 import { INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID, INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID, MERGE_PREDECESSOR_UNVERIFIED_ID, REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/pending";
+import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import { SAME_DAY_RIGHT_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/same-day-right";
 import { DEMOLISHED_BEFORE_BALANCE_UNVERIFIED_ID } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import { MERGE_RENTAL_CARVEOUT_MISSING_ID, MERGE_RENTAL_CARVEOUT_NOTICE_ID } from "@/lib/tax-engine/one-house/merge-rental-carveout";
@@ -107,6 +108,18 @@ const MERGE_PREDECESSOR: PipelineCell = {
     asset: { assetKind: "housing", acquisitionDate: "2015-03-01" },
     houses: [{ id: "b", region: "capital", acquisitionDate: "2022-01-10", acquisitionOrigin: "self_rebuild", rightAcquisitionDate: "2016-01-01", mergeOrigin: "counterpart_side" }],
   } as Form,
+};
+
+/** 상가·토지 원조합원 입주권 + 대체주택(§156의2⑤) — Q-7 */
+const NON_HOUSE_ORIGIN: PipelineCell = {
+  today: "2022-06-15",
+  form: {
+    isOneHousehold: true, transferDate: "2022-06-15", contractTotalPrice: "800000000",
+    asset: { assetKind: "housing", acquisitionDate: "2019-12-15" },
+    houses: [],
+    presaleRights: [{ id: "r", type: "redevelopment_right", acquisitionDate: "2018-06-01", region: "capital", managementDisposalApprovalDate: "2018-06-01", memberOrigin: "original_non_house" }],
+    replacementHouseSpecial: true, replBusinessApprovalDate: "2017-03-01", replResidenceMonths: "30", replWillResideNewHouse: true, replSoldBeforeCompletion: true,
+  } as unknown as Form,
 };
 
 /** 별도세대 상속주택(§155② 제외) + 부득이한 사유 수도권 밖 주택(§155⑧ · 평가셋 E162) — 상속 제외 뒤 ⑧로 비과세 */
@@ -247,6 +260,12 @@ export const ROWS_F: PipelineContractRow[] = [
     decides: MERGE_PREDECESSOR, decidesWhy: "상대 쪽 재건축 주택을 헐기 전 취득일로 혼인 전 보유로 보아 비과세",
     silent: nonResident(MERGE_PREDECESSOR), silentWhy: "비거주자(§121②) — 의제가 서도 비과세를 거둔다(회수 필터)",
     calcSilent: unregistered(MERGE_PREDECESSOR),
+  },
+  {
+    id: REPLACEMENT_NON_HOUSE_ORIGIN_ID,
+    decides: NON_HOUSE_ORIGIN, decidesWhy: "대체주택 특례로 비과세 — 전제 입주권이 상가·토지 원조합원분",
+    silent: nonResident(NON_HOUSE_ORIGIN), silentWhy: "비거주자(§121②) — 특례가 서도 비과세를 거둔다(회수 필터)",
+    calcSilent: unregistered(NON_HOUSE_ORIGIN),
   },
   {
     id: INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID,

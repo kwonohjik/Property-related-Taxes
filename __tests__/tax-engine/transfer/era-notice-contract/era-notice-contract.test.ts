@@ -28,6 +28,7 @@ import { ROWS_C } from "./rows-c";
 import { ROWS_D } from "./rows-d";
 import { ROWS_E } from "./rows-e";
 import { ROWS_F } from "./rows-f";
+import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import * as Pending from "@/lib/tax-engine/one-house/pending";
 import * as SameDay from "@/lib/tax-engine/one-house/same-day-right";
 import * as Demolished from "@/lib/tax-engine/data/demolished-before-balance-era";
@@ -68,6 +69,7 @@ const CHECK_EXEMPTION_KEYS: Record<string, string[]> = {
   inheritedPresaleRightSeparateHouseholdUndetermined: [Pending.INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID],
   reverseDoubleMergeUndetermined: [Pending.REVERSE_DOUBLE_MERGE_UNVERIFIED_ID],
   mergePredecessorUndetermined: [Pending.MERGE_PREDECESSOR_UNVERIFIED_ID],
+  replacementNonHouseOriginUndetermined: [REPLACEMENT_NON_HOUSE_ORIGIN_ID],
   inheritedSpecialOverlapUndetermined: [Pending.INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID],
 };
 /** 판정 route 파이프라인 — 판정 뒤 단계(`apply…Verdict(`) · 직접 싣는 id 상수(`id: …_ID`) · 같은 날 권리 재판정. */
