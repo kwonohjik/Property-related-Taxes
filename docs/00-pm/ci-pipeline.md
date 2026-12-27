@@ -22,7 +22,7 @@
 | | 시점 | 내용 |
 |---|---|---|
 | **pre-push** | 매 푸시 (빠름) | 폰트·톤 + typecheck + **lint** + **범위 선택** 테스트 |
-| **CI** | PR 1회 (철저) | fresh checkout + **`npm ci`** + typecheck + lint + **전체** 테스트(vitest 4샤드) + **E2E**(12샤드) |
+| **CI** | PR 1회 (철저) | fresh checkout + **`npm ci`** + typecheck + lint + **전체** 테스트(vitest 6샤드) + **E2E**(12샤드) |
 
 ### 🔴 호스팅 러너는 Mac보다 훨씬 느리다 — job 분리 + E2E 4샤딩 (2026-08-05)
 
@@ -51,7 +51,7 @@
 
 **규칙**(`scripts/select-ci-scope.sh`, 판정 테스트 `scripts/select-ci-scope.test.sh` — `scope` job이 판정 전에 먼저 돌린다):
 
-| 바뀐 파일 | vitest 4샤드 | E2E |
+| 바뀐 파일 | vitest 6샤드 | E2E |
 |---|---|---|
 | `*.md`·`docs/`·`.claude/` | 영향 없음 | 영향 없음 |
 | `__tests__/**` | 전체 | 영향 없음 |
@@ -147,6 +147,13 @@ E2E를 6샤드로 나눈 뒤 **임계 경로가 `check` job으로 옮겨갔다**
 > ⚠️ 컴포넌트를 렌더하는 `.test.ts`를 새로 만들면 `document is not defined`로 실패한다. 파일을 `.test.tsx`로 만들거나 `vitest.config.ts`의 `DOM_TS`에 추가할 것.
 >
 > 🔴 **`node` 프로젝트는 모듈 격리를 끈다**(2026-10-21 — import가 테스트 실행의 7배였다). mock·stub·가짜 타이머·store·Storage·전역 대입을 쓰는 파일(보조 파일 경유 포함)은 `vitest.config.ts`가 자동으로 `node-isolated`로 보낸다. 패턴으로 못 잡는 모듈 수준 상태가 새면 앞 파일 덕에 통과하는 거짓 초록이 될 수 있어, `vitest-isolated.yml`(주간)이 같은 파일을 `--isolate`로 다시 돌린다. 공유 쪽에서만 깨지면 `FORCE_ISOLATED`에 넣을 것.
+
+### ⏱️ test 4샤드가 25분 한도에 붙었다 → 6샤드 (2026-12-27)
+
+- 실측(PR #4840~#4920의 `test` job): 샤드당 13~25분. #4916(샤드 4/4)·#4918(샤드 3/4)이 「exceeded the maximum execution time of 25m0s」로 취소돼 「CI 통과」가 실패했다. 다른 샤드는 통과했고 테스트 실패는 없었다.
+- **결정**: 한도 25분은 두고 **4 → 6샤드**.
+- 합집합 대조: vitest의 분배 함수(`sequence.sequencer`의 `shard`)를 6개 인덱스로 불러, 합집합이 전체 테스트 파일과 같고 중복이 없음을 확인했다.
+- PR 1건의 동시 job은 check 1 + test 6 + E2E 12 = 19개로 무료 플랜 상한 20에 가깝다. PR 두 건이 동시에 돌면 일부가 대기한다.
 
 ### ⏱️ test 4샤드가 15분 한도에 붙었다 → 25분 (2026-11-11 호스팅 실측)
 
