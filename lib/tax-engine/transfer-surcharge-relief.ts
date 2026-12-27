@@ -36,6 +36,15 @@ export const SURCHARGE_RELIEF_RATE_SPLIT_NOTICE =
   `${LAW.SURCHARGE_RELIEF} — 같은 과세기간에 양도한 중과 주택 중 일부만 가산율 완화 대상입니다. 이 계산은 과세표준을 합산하지 않고 ` +
   `가산율별로 따로 계산해 더했습니다. ${TRANSFER.COMPARATIVE_TAXATION} 2호는 제7항만 인용하고 제8항은 인용하지 않으며, 해석례가 아직 없습니다 — 확인 필요.`;
 
+/**
+ * SR1225-30 — 같은 ⑦ 호의 중과 주택이 가산율 개정 시행일(2021.6.1.) 전후로 갈려 따로 계산했다는 고지(사용자 결정 Q-16).
+ * 저장소가 인용한 국세청 기준-2018-법령해석재산-0098은 이 경우를 다루지 않는다(본문 미확인) — 확인 필요로 남긴다.
+ */
+export const SURCHARGE_ERA_RATE_SPLIT_NOTICE =
+  `${TRANSFER.SURCHARGE} — 같은 과세기간에 양도한 중과 주택의 가산율이 양도일에 따라 다릅니다(2021.5.31. 이전 10·20%p, 2021.6.1. 이후 20·30%p). ` +
+  "이 계산은 과세표준을 합산하지 않고 가산율별로 따로 계산해 더했습니다. " +
+  `${TRANSFER.COMPARATIVE_TAXATION} 2호 단서는 동일한 호의 세율이 적용되면 합산하도록 정하지만, 가산율이 과세기간 도중에 바뀐 경우를 다룬 해석례를 확인하지 못했습니다 — 확인 필요.`;
+
 /** 신고 시기 답이 감면율을 정하는 토지(조특법 §97의10 부칙 §59②)의 답 — 종전 규정을 골랐거나 요건을 갖추지 못했으면 신고 시기가 세액을 바꾸지 않아 없다. */
 function landFiledAnswerOf(i: ReliefFacts): SurchargeReliefAnswer | undefined {
   if (!isPublicRentalLandRetroPeriod(i.transferDate)) return undefined;

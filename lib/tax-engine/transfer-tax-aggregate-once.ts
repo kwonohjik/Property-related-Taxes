@@ -76,6 +76,7 @@ import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";
 import { basicDeductionFormula } from "./long-residence-basic-deduction";
 import { aggregateLawChangeNotices, reductionBasicWithCap, withLongResidenceExcess } from "./transfer-tax-aggregate-long-residence";
 import { filedAnswersDifferNotice, SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
+import { SURCHARGE_ERA_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
 
 /**
  * 기본공제 배분 전략 → 화면 라벨.
@@ -289,7 +290,7 @@ export function computeAggregateOnce(
     assetPartBasic,
     assetPartIncome,
     surchargeClause3And4OverlapSplit,
-    surchargeSplitSharesShortTerm, surchargeReliefRateSplit,
+    surchargeSplitSharesShortTerm, surchargeReliefRateSplit, surchargeEraRateSplit,
   } = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "national", longResidenceBasic, partExcess);
   if (surchargeClause3And4OverlapSplit) {
     warnings.push(
@@ -300,6 +301,7 @@ export function computeAggregateOnce(
   }
 
   if (surchargeReliefRateSplit) warnings.push(SURCHARGE_RELIEF_RATE_SPLIT_NOTICE);
+  if (surchargeEraRateSplit) warnings.push(SURCHARGE_ERA_RATE_SPLIT_NOTICE); // SR1225-30
   const filedDiffer = filedAnswersDifferNotice(assetRecords);
   if (filedDiffer) warnings.push(filedDiffer);
   if (surchargeSplitSharesShortTerm) {
