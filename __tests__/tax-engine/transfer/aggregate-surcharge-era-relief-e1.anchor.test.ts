@@ -26,6 +26,11 @@ import { SURCHARGE_ERA_RATE_SPLIT_NOTICE } from "@/lib/tax-engine/transfer-surch
 import { SURCHARGE_RELIEF_RATE_SPLIT_NOTICE } from "@/lib/tax-engine/transfer-surcharge-relief";
 import { lossOffsetRateKey } from "@/lib/tax-engine/loss-offset-rate-key";
 import { toDate } from "@/lib/api/date-coerce";
+import type { TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
+import { calculateTransferTaxAggregate } from "@/lib/tax-engine/transfer-tax-aggregate";
+import type { TransferTaxItemInput } from "@/lib/tax-engine/types/transfer-aggregate.types";
+import { clauseLabelOf } from "@/lib/tax-engine/transfer-tax-aggregate-reduction-per-clause";
+import { baseTransferInput, makeMockRates } from "../_helpers/mock-rates";
 import { crossLossOffsetRateKey } from "@/lib/tax-engine/cross-loss-offset-rate-key";
 
 beforeEach(() => {
@@ -273,5 +278,40 @@ describe("SR1225-85 §104⑤1호 채택 시 완화 고지 문장", () => {
     ]);
     expect(r.method).toBe("groups");
     expect(r.warnings.filter((w) => w === SURCHARGE_ERA_RATE_SPLIT_NOTICE)).toHaveLength(1);
+  });
+});
+
+/** SR1225-83 — 호별 감면 표(§90① 호별 산정)에 내부 코드(`104-7-3`)가 그대로 나왔다. */
+describe("SR1225-83 호별 감면 표의 §104⑦ 라벨", () => {
+  it("E1-83 권리 없는 3주택 세대(2020년) — 수용 감면 주택의 호 라벨은 「§104⑦3호」, 라벨에 `104-`가 없다", () => {
+    const rates = makeMockRates();
+    const D = (s: string) => toDate(s, "transferDate");
+    const house = (td: string, reductions: unknown[] = []) =>
+      baseTransferInput({
+        propertyType: "housing", transferDate: D(td), acquisitionDate: D("2008-01-01"), transferPrice: 1_000_000_000, acquisitionPrice: 500_000_000,
+        expenses: 0, isOneHousehold: false, householdHousingCount: 3, isRegulatedArea: true, residencePeriodMonths: 0, annualBasicDeductionUsed: 0, reductions,
+      } as Partial<TransferTaxInput>);
+    const plainLand = baseTransferInput({
+      propertyType: "land", transferDate: D("2020-08-20"), acquisitionDate: D("2010-01-01"), transferPrice: 600_000_000, acquisitionPrice: 300_000_000,
+      expenses: 0, isOneHousehold: false, householdHousingCount: 0, isNonBusinessLand: false, annualBasicDeductionUsed: 0,
+    } as Partial<TransferTaxInput>);
+    const E77 = { type: "public_expropriation", cashCompensation: 1_000_000_000, bondCompensation: 0, businessApprovalDate: D("2013-01-01") };
+    const items = [house("2020-03-20", [E77]), house("2020-06-20"), plainLand].map(
+      (x, i) => ({ ...x, propertyId: `A${i}`, propertyLabel: `A${i}` }) as unknown as TransferTaxItemInput,
+    );
+    const r = calculateTransferTaxAggregate({ taxYear: 2020, properties: items, annualBasicDeductionUsed: 0 }, rates);
+    const rows = (r.reductionBreakdown ?? []).flatMap((b) => b.clauseRows ?? []);
+    expect(rows.map((x) => x.clauseLabel)).toEqual(["§104⑦3호"]);
+    expect(rows[0].calculatedTax).toBe(582_510_000);
+  });
+  it("라벨 규칙 — 권리를 센 세대는 2호 · 4호, 가산율로 갈린 버킷은 구분을 붙이고, 모르는 코드는 「호 미상」", () => {
+    const e = (key: string) => ({ key, tax: 0, taxBase: 0 });
+    expect(clauseLabelOf(e("104-7-1"), "104-7-1")).toBe("§104⑦1호");
+    expect(clauseLabelOf(e("104-7-1"), "right:104-7-1")).toBe("§104⑦2호");
+    expect(clauseLabelOf(e("104-7-3"), "right:104-7-3")).toBe("§104⑦4호");
+    expect(clauseLabelOf(e("104-1-2+104-7-3|0.6"), "104-1-2+104-7-3|0.6")).toBe("§104①2호·§104⑦3호 (60%)");
+    expect(clauseLabelOf(e("104-7-3"), "relief:104-7-3")).toBe("§104⑦3호 · 완화 가산율");
+    expect(clauseLabelOf(e("104-7-3"), "era:right:104-7-3")).toBe("§104⑦4호 · 2021.5.31. 이전 가산율");
+    expect(clauseLabelOf(e("104-9-9"), "104-9-9")).toBe("호 미상");
   });
 });
