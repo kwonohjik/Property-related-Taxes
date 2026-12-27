@@ -80,7 +80,7 @@ export interface GenerationSkipSurchargeDetail {
 // ============================================================
 
 export interface PriorGiftCreditDetail {
-  /** ⑭ 가산 증여재산의 산출세액 = 가장 최근 합산 회차의 ⑦ */
+  /** ⑭ 가산 증여재산의 산출세액 = 가장 최근 합산 회차의 ⑦(그 회차가 합산하지 않은 앞 회차가 있으면 그 세액을 더한 값) */
   priorComputedTax: number;
   /** ⑤_prior = 가장 최근 합산 회차의 합산과세표준 */
   priorAddedTaxBase: number;
@@ -112,6 +112,8 @@ export interface PriorGiftCreditDetail {
    * 해당 없으면 undefined(gift-prior-aggregation.ts `nestedChainRoundNetTaxes`).
    */
   roundNetTaxes?: { giftDate: string; computedTax: number; priorTaxCredit: number }[];
+  /** roundNetTaxes를 실은 이유가 「가장 최근 회차가 §47② 1천만원 미달로 앞 회차를 합산하지 않음」 — 카드 문구 구분용 */
+  roundNetTaxesBelowThreshold?: true;
 }
 
 // ============================================================
