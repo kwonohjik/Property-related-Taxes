@@ -21,6 +21,7 @@ import { nonPayerAllocationIssues } from "@/lib/calc/inheritance-required-inputs
 import { presumedNonHeirAllocationIssues } from "@/lib/calc/inheritance-validate-items";
 import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptionOverEstateIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { exemptRecipientUnassignedIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
 import { validateCryptoFields } from "@/lib/calc/inheritance-validate";
@@ -337,6 +338,13 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       });
       if (overErr) errors.push(overErr);
     }
+    // 상속인이 아닌 곳이 받은 사건의 비과세·불산입 받은 사람 — 칸이 이 단계에 있다. 최종 ⑧·⑫와 같은 술어 (N-07)
+    const recipientErr = exemptRecipientUnassignedIssue(
+      form.exemptionItems,
+      [...form.estateItems, ...form.stockItems],
+      form.heirs,
+    );
+    if (recipientErr) errors.push(recipientErr);
     // 상속인·수유자가 아닌 사람에게 배분한 비과세·채무 — 최종 ⑧·⑫와 같은 술어
     errors.push(
       ...nonPayerAllocationIssues({ heirs: form.heirs, exemptions: form.exemptionItems, debtItems: form.debtItems }).map(
