@@ -81,6 +81,7 @@ import { SURCHARGE_ERA_RATE_SPLIT_NOTICE } from "./transfer-surcharge-relief";
 import { rateSplitNoticeAfterComparison } from "./transfer-surcharge-relief";
 import { RELIEF_RATE_APPLIED_SENTENCE } from "./data/amendment-2027-notice";
 import { RELIEF_RATE_COMPARED_GENERAL_SENTENCE } from "./data/amendment-2027-notice";
+import { RELIEF_RATE_COMPARED_GENERAL_AFTER_REDUCTION_SENTENCE } from "./data/amendment-2027-notice";
 
 /**
  * 기본공제 배분 전략 → 화면 라벨.
@@ -342,7 +343,7 @@ export function computeAggregateOnce(
   // SR1225-85 — §104⑤1호가 채택되면 가산율별 계산 고지의 문장을 바꾼다(감면 뒤 재선택까지 끝난 값으로).
   if (comparedTaxApplied === "general") {
     warnings.forEach((w, i) => {
-      if (w === SURCHARGE_RELIEF_RATE_SPLIT_NOTICE || w === SURCHARGE_ERA_RATE_SPLIT_NOTICE) warnings[i] = rateSplitNoticeAfterComparison(w, comparedTaxApplied);
+      if (w === SURCHARGE_RELIEF_RATE_SPLIT_NOTICE || w === SURCHARGE_ERA_RATE_SPLIT_NOTICE) warnings[i] = rateSplitNoticeAfterComparison(w, comparedTaxApplied, decidedAfterReduction);
     });
   }
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
@@ -606,9 +607,10 @@ export function computeAggregateOnce(
 
   const noticesRaw = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0, reductionBreakdown, { ...m8Base, calculatedTax, perClause, incomeAfterOffset, partIncomeAfterOffset });
   // SR1225-85 — 자산별 완화 고지도 §104⑤1호가 채택되면 「비교했지만」 문장으로 바꾼다.
+  const comparedSentence = decidedAfterReduction ? RELIEF_RATE_COMPARED_GENERAL_AFTER_REDUCTION_SENTENCE : RELIEF_RATE_COMPARED_GENERAL_SENTENCE;
   const noticesOut =
     comparedTaxApplied === "general"
-      ? noticesRaw?.map((n) => (n.id === "surcharge_relief_applied" ? { ...n, text: n.text.replace(RELIEF_RATE_APPLIED_SENTENCE, RELIEF_RATE_COMPARED_GENERAL_SENTENCE) } : n))
+      ? noticesRaw?.map((n) => (n.id === "surcharge_relief_applied" ? { ...n, text: n.text.replace(RELIEF_RATE_APPLIED_SENTENCE, comparedSentence) } : n))
       : noticesRaw;
   return {
     properties,
