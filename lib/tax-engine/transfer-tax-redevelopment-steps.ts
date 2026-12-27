@@ -18,7 +18,7 @@ import {
 } from "./one-house/threshold";
 import { resolveSurchargeApplication, noRosterSurchargeFallbackNotice } from "./transfer-tax-surcharge-predicate";
 import { SURCHARGE_HOUSEHOLD_LABEL } from "./transfer-tax-surcharge-predicate";
-import { crisisOriginNotice } from "./multi-house-surcharge-crisis-origin";
+import { CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE, crisisOriginNotice } from "./multi-house-surcharge-crisis-origin";
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
 import {
   applyLthdExclusion,
@@ -364,7 +364,9 @@ export function runRedevelopmentGainSteps(
   const surchargeCrisisOriginNotice =
     !multiHouseSurchargeResult && !exemptionResult?.isExempt && surchargeApplication.crisisOriginBar && surchargeApplication.isRateSurchargeApplied
       ? crisisOriginNotice(surchargeApplication.crisisOriginBar)
-      : undefined;
+      : !multiHouseSurchargeResult && !exemptionResult?.isExempt && surchargeApplication.crisisSuccessorRightOrigin
+        ? CRISIS_SUCCESSOR_RIGHT_ORIGIN_NOTICE // SR1225-55 — 결정 Q-32
+        : undefined;
   const lthdExcludedByUnregistered = input.isUnregistered === true;
   // §95② 괄호가 다주택을 담던 시기에만 — 일반 경로 L-1과 같은 leaf(E-14n · 2018.4.1. 전 양도분은 배제 없음).
   const lthdExcludedBySurcharge =

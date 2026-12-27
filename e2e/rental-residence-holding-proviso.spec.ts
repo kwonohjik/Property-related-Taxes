@@ -22,7 +22,7 @@ const HIDDEN_REASONS = [
 
 async function seed(page: Page) {
   await gotoTransferHoldingsStep(page, {
-    houses: [otherHouse("rt", "2015-01-01", { regionCode: NON_REGULATED, officialPrice: "250000000", isLongTermRental: true })],
+    houses: [otherHouse("rt", "2015-01-01", { regionCode: NON_REGULATED, officialPrice: "250000000", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "250000000" })],
     assetOver: {
       acquisitionCause: "gift",
       acquisitionDate: "2023-06-01",

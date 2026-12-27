@@ -13,7 +13,9 @@ import { resolveSurchargeAddonRate, MULTI_HOUSE_SURCHARGE_START_DATE } from "@/l
 import { isMultiHouseLthdExclusionEra } from "@/lib/tax-engine/data/lthd-multi-house-exclusion-era";
 import { DEMOLISHED_HOUSE_SALE_DECISIONS } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import { isDemolishedLandSale } from "@/lib/tax-engine/data/demolished-before-balance-era";
-import { isUsageChangedNonHouseSale } from "@/lib/tax-engine/data/usage-changed-before-balance-era";
+import { isUsageChangedNonHouseSaleForSurcharge } from "@/lib/tax-engine/data/usage-changed-before-balance-era";
+import { isUsageChangedContractDateRuleContract } from "@/lib/tax-engine/data/usage-changed-before-balance-era";
+import { USAGE_CHANGED_SURCHARGE_NO_RULING_NOTICE } from "@/lib/calc/one-house-usage-changed";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { judgeCarryoverEligibility } from "@/lib/tax-engine/transfer-tax-carryover-eligibility";
@@ -73,8 +75,9 @@ import type { Amendment2027Notice } from "@/lib/tax-engine/data/amendment-2027-n
  * - `no_house_roster` — 본문에 명부(`houses`)가 없다. 판정 메뉴 본문은 양도 주택 행을 늘 싣는다(`buildMultiHouseSurchargeApiBody`).
  * - `demolished_before_balance` — 매매특약에 따라 잔금청산 전에 멸실하고 계약이 2022.12.20. 이후라 잔금청산일 현재 나대지를 양도한 것으로 본다
  *   (기획재정부 재산세제과-1543). §104⑦은 주택 양도라 판정하지 않는다(MHS2612-MS-01).
- * - `usage_changed_before_balance` — 매매특약에 따라 잔금청산 전에 주택 외 용도로 용도변경하고 계약이 2022.10.21.~2025.2.27.이라
- *   잔금청산일 현재 주택이 아닌 건물을 양도한 것으로 본다(기획재정부 재산세제과-1322 — 다주택 중과 판정 포함).
+ * - `usage_changed_before_balance` — 매매특약에 따라 잔금청산 전에 주택 외 용도로 용도변경하고 계약이 2022.10.21. 이후라
+ *   잔금청산일 현재 주택이 아닌 건물을 양도한 것으로 본다(기획재정부 재산세제과-1322 — 다주택 중과 판정 포함). SR1225-08 — 2025.2.28. 이후 계약도
+ *   같다(그 매매계약일 기준은 영 §154① · §159의4의 규정이고 §104⑦에는 없다 · 정면 해석례 없음 — 확인 필요).
  */
 export type SurchargeJudgmentScopeReason =
   | "before_2018_04_01"
@@ -407,8 +410,13 @@ export function buildSurchargeJudgmentPayload(
     const houseView = asHouse && asHouse.surchargeType !== "none" && (asHouse.isRateSurchargeApplied || asHouse.lthdExcluded) ? asHouse : null;
     return { ...unsupported("demolished_before_balance"), notices: [...base.notices, ...(houseView ? [demolishedLandSaleNotice(houseView)] : [])] };
   }
-  // 잔금 전 용도변경 특약(2022.10.21.~2025.2.27. 계약) — 양도일 현재 주택이 아니라 §104⑦ 주택 양도가 아니다(재산세제과-1322).
-  if (isUsageChangedNonHouseSale(engineInput)) return unsupported("usage_changed_before_balance");
+  // 잔금 전 용도변경 특약(2022.10.21. 이후 계약) — 양도일 현재 주택이 아니라 §104⑦ 주택 양도가 아니다(재산세제과-1322).
+  //   SR1225-08 (결정 Q-6) — 2025.2.28. 이후 계약도 같다(매매계약일 기준은 §154① · §159의4의 규정) · 정면 해석례가 없어 확인 필요를 단다.
+  const usageChanged = engineInput.usageChangedBeforeBalance;
+  if (usageChanged && isUsageChangedNonHouseSaleForSurcharge(engineInput)) {
+    const contractDateRule = isUsageChangedContractDateRuleContract(usageChanged.contractDate);
+    return { ...unsupported("usage_changed_before_balance"), notices: [...base.notices, ...(contractDateRule ? [USAGE_CHANGED_SURCHARGE_NO_RULING_NOTICE] : [])] };
+  }
 
   // 계산기와 같은 인자(`transfer-tax-precalc.ts` `runSurchargeAndLandSteps`)
   const exclusionByReduction = resolveSurchargeExclusionByReduction(engineInput.reductions, {

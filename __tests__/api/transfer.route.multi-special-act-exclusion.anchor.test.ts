@@ -165,7 +165,7 @@ const SPECIAL_ROW = (article: Special["article"], date: string, id = "h3", over:
 /** §97 임대주택 행 — 임대개시 1999-03-01 (#1924 시료) */
 const RENTAL_97_ROW = (id: string): HouseEntry =>
   SPECIAL_ROW("rental_97", "1998-01-01", id, { houseAcquisitionDate: "", houseContractDate: "", houseRentalStartDate: "1999-03-01" });
-const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, isApartment: false };
+const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false };
 const CO_INHERITED: HouseEntry = {
   ...ROW,
   id: "h3",

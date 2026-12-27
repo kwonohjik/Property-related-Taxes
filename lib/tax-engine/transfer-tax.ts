@@ -102,6 +102,7 @@ import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purcha
 import { withAmendment2027Notices } from "./transfer-amendment-2027";
 import { withReductionChoice } from "./transfer-reduction-choice";
 import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
+import { surchargeDateNotices } from "./transfer-tax-surcharge-date-notices";
 export { calcTax };
 
 export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRatesMap, options?: TransferTaxAcquisitionOptions): TransferTaxResult {
@@ -572,6 +573,7 @@ function calculateTransferTaxCore(
   if (!multiHouseSurchargeResult && surchargeApplication.crisisOriginBar && surchargeApplication.isRateSurchargeApplied) {
     warnings.push(crisisOriginNotice(surchargeApplication.crisisOriginBar));
   }
+  warnings.push(...surchargeDateNotices(effectiveInput, { isSurchargeCase, isSuspended: suspendedResult })); // SR1225-51 · 94 — 토지 · 건물 날짜 · 원조합원 블록(세액 불변)
   if (effectiveInput.mergeRentalCarveout && surchargeApplication.isRateSurchargeApplied) {
     warnings.push(
       mergeRentalCarveoutSurchargeNotice(

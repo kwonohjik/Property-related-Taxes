@@ -207,7 +207,7 @@ const FULLY_TAXED = 1_327_903_500;
 const TAXED_TWO = 1_141_178_500;
 /** 거주주택 특례 + 13호 중과 배제 — E-14gh RH_EXCLUDED와 같은 값 */
 const RH_EXCLUDED = 102_086_600;
-const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, isApartment: false };
+const RENTAL_ROW: HouseEntry = { ...ROW, id: "h4", acquisitionDate: "2016-01-01", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000", isApartment: false };
 const CO_INHERITED: HouseEntry = {
   ...ROW,
   id: "h3",

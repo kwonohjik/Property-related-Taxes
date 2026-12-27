@@ -76,6 +76,7 @@ const c1 = (td: string) => mkForm({ transferDate: td }, gangnamAsset([cardUnit("
 /** MS-18 — 같은 두 호를 명부에 「장기임대」로도 표시(⑧ 경고만). */
 const rosterRental = (id: string, code: string) => ({
   id, region: "capital", regionCode: code, officialPrice: "300000000", acquisitionDate: "2019-02-01", acquisitionOrigin: "general", isLongTermRental: true,
+  rentalType: "A", rentalStartOfficialPrice: "300000000", // SR1225-12 — 유형 필수(결과 불변 유형)
 });
 const a18 = (td: string, acq: string) =>
   mkForm({ transferDate: td }, gangnamAsset([cardUnit("u1", td, "2019-03-01", SEOCHO, true), cardUnit("u2", td, "2019-03-01", EUNPYEONG, true)], acq), [
@@ -100,7 +101,7 @@ const cardOf0061 = (td: string) => ({
   rentalMonths: String(monthsBetween("2019-09", td)), requirementsConfirmed: true, mergeOrigin: "counterpart_side",
 });
 const PARENT = { id: "a", region: "capital", regionCode: SEOCHO, officialPrice: "400000000", acquisitionDate: "2018-09-27", mergeOrigin: "counterpart_side" };
-const RENTAL_ROW = { ...PARENT, id: "b", officialPrice: "300000000", isLongTermRental: true };
+const RENTAL_ROW = { ...PARENT, id: "b", officialPrice: "300000000", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" };
 function s0061(o: { transfer?: string; merge?: string; acq?: string; res?: string; roster?: boolean; undeclared?: boolean }): OneHouseJudgmentFormData {
   const td = o.transfer ?? "2026-06-01";
   const asset: Any = {

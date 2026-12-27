@@ -84,6 +84,7 @@ import { mixedCommercialLandUnjudgedNotice, mixedWholeBuildingLandBasisNotice } 
 import { carveCommercialLandForUnit, mixedUnitGuWholeBuildingNotice } from "./transfer-tax-mixed-use-nbl-unit";
 import { mixedDeemedScopeNotice, mixedOh17DongNotices, resolveMixedNblBasis } from "./transfer-tax-mixed-use-nbl-basis";
 import { resolveMixedCommercialSite, mixedCommercialSiteNotice } from "./transfer-tax-mixed-use-commercial-site";
+import { landBuildingCrisisSplitNotice } from "./transfer-tax-surcharge-date-notices";
 
 // ──────────────────────────────────────────
 // 메인 함수
@@ -302,6 +303,7 @@ function calcMixedUseCore(
   if (multiHouseSurcharge === undefined && surchargeApplication.crisisOriginBar && surchargeApplication.isRateSurchargeApplied) {
     warnings.push(crisisOriginNotice(surchargeApplication.crisisOriginBar));
   }
+  for (const n of [landBuildingCrisisSplitNotice(asset.landAcquisitionDate, asset.buildingAcquisitionDate, surchargeApplication)]) if (n) warnings.push(n); // SR1225-51 — 주택분 판정일은 건물 취득일(세액 불변)
   if (rentalResidence?.mergeCarved && surchargeApplication.isRateSurchargeApplied) {
     const source = asset.rentalResidenceInput!;
     warnings.push(

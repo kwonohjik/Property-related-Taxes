@@ -100,10 +100,20 @@ export interface HouseInfo {
    */
   originalMemberHouseAcquisitionDate?: Date;
   /**
+   * SR1225-144 (결정 Q-52) — 자가 재건축(보유 주택을 헐고 다시 지은 주택) 행의 **헐기 전 종전주택 취득일**. 위기 취득 특례 판정일로만 쓴다(행 취득일 = 완공일보다 늦은 값은 쓰지 않는다).
+   * 12의2·12호 보유기간 기산은 바꾸지 않는다(괄호는 정비사업조합 조합원만). `predecessorHouseAcquisitionDate`(§155① 선후 판정용)와 따로 둔다 — 그 칸은 경위 질문이 닫혀도 실린다.
+   */
+  selfRebuildHouseAcquisitionDate?: Date;
+  /**
    * MHS2612-MS-16 — 상가·토지 등을 출자한 원조합원(`original_member_non_house`) 경위 행의 표지. 기산일은 바꾸지 않는다(건물 취득일 칸이 없다 · P-03-V4).
    * 결론이 갈릴 때만 확인 필요를 낸다(`holdingStartNotices`).
    */
   originalMemberNonHouse?: boolean;
+  /**
+   * SR1225-56 (결정 Q-33) — 보유 행의 경위 선택지 「상가·토지 등 출자」는 토지 출자일 수도 있다(상가로 확정되지 않은 행). 이 표지가 있으면 위기 취득 특례의 상가 출자 배제
+   * (집행기준 104-0-9)를 적용하지 않고 특례를 유지하며 「양도 예정 주택으로 바꿔 판정」 확인 필요를 낸다. 양도 행(상가만 고르는 칸)은 싣지 않는다.
+   */
+  originalMemberContributionUnspecified?: boolean;
   /**
    * 상가·토지 출자 원조합원 행의 관리처분계획 인가일 — `originalMemberNonHouse === true`일 때만 의미가 있다. 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9)가
    * 읽는다: 인가일이 2009.3.15. 이전이면 그 날 상가를 이미 소유했으니 배제가 확정이고, 그 뒤이거나 비어 있으면 상가 취득일을 몰라 배제 + 확인 필요다.
@@ -164,6 +174,13 @@ export interface HouseInfo {
    * (계획서 `docs/00-pm/nbl-bequest-non-heir.plan.md` §4-4 · §6).
    */
   nonHeirBequest?: boolean;
+  /**
+   * SR1225-35 — 토지 · 상가를 상속받아 (재개발 · 재건축에) 출자해 완공된 주택인가 — isInherited === true 인 행에서만 의미.
+   * 영 §155② 「상속받은 주택[조합원입주권 또는 분양권을 상속받아 사업시행 완료 후 취득한 신축주택을 포함하며 …]」과
+   * §167의3①7호 「제155조제2항에 해당하는 상속받은 주택」의 문언에 들지 않아 상속주택 특례를 적용하지 않는다(`isHeirInheritedHouse`).
+   * `"yes"` = 상속개시일이 관리처분계획 인가일 앞 · `"unknown"` = 인가일 미입력(판정할 수 없다). 상속개시일이 인가일 이후면(입주권 상속) 싣지 않는다.
+   */
+  inheritedAsNonHouse?: "yes" | "unknown";
   /**
    * 공동상속주택(여럿이 지분으로 공동소유하는 1주택) 여부 — 소득세법 시행령 §155③ (2-A2).
    * isInherited === true 인 주택에서만 의미(UI가 isInherited ON 시에만 노출).
@@ -1103,11 +1120,11 @@ export interface MultiHouseSurchargeResult {
   };
   /**
    * [echo] MHS2612-MS-20 (O-37) — 위기 취득 특례 판정일이 행 취득일과 다른 행의 근거. 재개발 kind(`redev_*`)는 창 안팎과 무관하게 늘,
-   * `original_member_house`는 판정일 ≠ 행 취득일일 때(블록·명부 모델)만 싣는다. 세액 불변.
+   * `original_member_house`·`self_rebuild_house`(SR1225-144)는 판정일 ≠ 행 취득일일 때(블록·명부 모델)만 싣는다. 세액 불변.
    * 날짜는 `YYYY-MM-DD`이고 창 판정은 엔진이 `rowAcquisitionInWindow`·`excluded`로 미리 낸다 — 화면이 JSON 왕복 뒤 날짜를 비교하지 않는다.
    */
   crisisAcquisition?: {
-    kind: "redev_successor_completion" | "redev_land_completion" | "original_member_house";
+    kind: "redev_successor_completion" | "redev_land_completion" | "original_member_house" | "self_rebuild_house";
     date: string;
     rowAcquisitionDate: string;
     rowAcquisitionInWindow: boolean;

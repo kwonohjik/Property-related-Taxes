@@ -77,7 +77,9 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     secondHomeCompareAnswerOnly: h.secondHomeCompareAnswerOnly === true ? true : undefined,
     // ⑭ MHS2612-MS-16 — 원조합원 기존건물 취득일(Date 변환) · 상가·토지 출자 원조합원 표지
     originalMemberHouseAcquisitionDate: toOptionalDate(h.originalMemberHouseAcquisitionDate),
+    selfRebuildHouseAcquisitionDate: toOptionalDate(h.selfRebuildHouseAcquisitionDate), // ⑭ SR1225-144
     originalMemberNonHouse: h.originalMemberNonHouse === true ? true : undefined,
+    originalMemberContributionUnspecified: h.originalMemberContributionUnspecified === true ? true : undefined, // ⑭ SR1225-56
     // ⑭ 위기 취득 특례 취득 경위 배제 — 상가 원조합원 인가일(Date 변환, 집행기준 104-0-9) · 증여 당시 증여자 세대(집행기준 104-0-10)
     originalMemberApprovalDate: toOptionalDate(h.originalMemberApprovalDate),
     giftDonorHouseholdAtGift: h.giftDonorHouseholdAtGift,
@@ -85,6 +87,7 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     isInherited: h.isInherited,
     // ⑭ 수유자 행 — 1주택 상속 특례만 읽는다(`isHeirInheritedHouse`)
     nonHeirBequest: h.nonHeirBequest,
+    inheritedAsNonHouse: h.isInherited ? h.inheritedAsNonHouse : undefined, // ⑭ SR1225-35
     isLongTermRental: h.isLongTermRental,
     isApartment: h.isApartment,
     isOfficetel: h.isOfficetel,

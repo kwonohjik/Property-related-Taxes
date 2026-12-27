@@ -13,10 +13,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { TaxCalculationError } from "@/lib/tax-engine/tax-errors";
+import { TaxErrorCode } from "@/lib/tax-engine/tax-errors";
 import { taxCalculationErrorResponse } from "@/lib/api/tax-error-response";
 import { finiteJson } from "@/lib/api/non-finite-guard";
 import { propertySchema } from "@/lib/api/transfer-tax-schema";
 import { refinePresaleRightValues } from "@/lib/api/transfer-tax-schema-presale-right-refines";
+import { rentalTypeRequiredFieldErrors } from "@/lib/api/rental-type-required-guard";
 import { resolveJudgmentBaseDate } from "@/lib/api/judgment-base-date";
 import {
   buildJudgmentEngineInput,
@@ -61,6 +63,11 @@ export async function POST(request: NextRequest) {
 
   const parsed = requestSchema.safeParse(json.body);
   if (!parsed.success) return judgmentZodErrorResponse(parsed.error, "multi-house-surcharge-judgment route");
+  // SR1225-12 — 장기임대 선언 행의 유형 필수(계산기 route와 같은 가드 · 1세대1주택 판정 route는 받지 않는다)
+  const rentalTypeErrors = rentalTypeRequiredFieldErrors(parsed.data.property.houses, parsed.data.property.transferDate, "property.houses");
+  if (rentalTypeErrors) {
+    return NextResponse.json({ error: { code: TaxErrorCode.INVALID_INPUT, message: "입력값이 올바르지 않습니다", fieldErrors: rentalTypeErrors } }, { status: 400 });
+  }
 
   try {
     const { engineInput, transferDate, isRightSale } = buildJudgmentEngineInput(parsed.data.property);

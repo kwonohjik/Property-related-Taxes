@@ -44,8 +44,8 @@ const PHRP = {
 const A_RHE = (o: object = {}) => ({ ...RH0, applyException: true, scenario: "A", rentalUnits: [unit()], priorRentalExemptionHistory: "none", ...o }) as AssetForm["rentalHousingException"];
 const row = (id: string, o: object) =>
   houseRow(id, "2018-09-27", { region: "non_capital", regionCode: NC, officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", ...o } as never);
-const RENTAL_ROW = row("r", { isLongTermRental: true });
-const MERGE = [row("a", { mergeOrigin: "counterpart_side" }), row("b", { mergeOrigin: "counterpart_side", isLongTermRental: true })];
+const RENTAL_ROW = row("r", { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
+const MERGE = [row("a", { mergeOrigin: "counterpart_side" }), row("b", { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" })];
 const PARENTAL = { parentalCareMergeDate: "2023-06-28", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true };
 const R0 = { residenceInputMode: "direct", residencePeriodMonthsAsset: "0", residencePeriods: [] };
 

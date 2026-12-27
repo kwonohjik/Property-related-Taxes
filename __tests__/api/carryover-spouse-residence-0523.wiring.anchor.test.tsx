@@ -298,7 +298,7 @@ describe("형제 경로", () => {
       standardPriceAtRentalStart: "100,000,000", rentalInputMode: "direct" as const, rentalMonths: "96", requirementsConfirmed: true,
     };
     const rental = { applyException: true, scenario: "A", rentalUnits: [unit], priorRentalExemptionHistory: "none", counterpartHouseResidedTwoYears: "" };
-    const row = houseRow("r", "2018-09-27", { region: "non_capital", regionCode: "4682025021", officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental: true } as never);
+    const row = houseRow("r", "2018-09-27", { region: "non_capital", regionCode: "4682025021", officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "100000000" } as never);
     const f = (c: J) => form([carried(c, { rentalHousingException: rental })], { houses: [row], householdHousingCount: "2", householdNoOtherHousesConfirmed: false });
     // 이 경로는 비과세분을 먼저 떼고 공제해 1원 적다
     const filled = await resultOf(f(prior("144")));
@@ -315,7 +315,7 @@ describe("형제 경로", () => {
       standardPriceAtRentalStart: "100,000,000", rentalInputMode: "direct" as const, rentalMonths: "96", requirementsConfirmed: true,
     };
     const rentalOf = (over: J = {}) => ({ rentalHousingException: { applyException: true, scenario: "A", rentalUnits: [unit], priorRentalExemptionHistory: "none", counterpartHouseResidedTwoYears: "", ...over } });
-    const row = houseRow("r", "2018-09-27", { region: "non_capital", regionCode: "4682025021", officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental: true } as never);
+    const row = houseRow("r", "2018-09-27", { region: "non_capital", regionCode: "4682025021", officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "100000000" } as never);
     const two = { houses: [row], householdHousingCount: "2", householdNoOtherHousesConfirmed: false };
     // 일반 경로 「토지만 적용됐을 때」와 같은 시료 — 이 경로는 비과세분을 먼저 떼고 공제한다
     for (const [months, tax, n] of [["", 32_136_351, 1], ["144", 21_314_729, 0]] as const) {

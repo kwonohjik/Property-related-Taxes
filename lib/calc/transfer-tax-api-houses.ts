@@ -32,7 +32,11 @@ import { sellingCoInheritedPayload } from "./selling-co-inherited";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { sellingOriginalMemberHouseDate } from "./selling-house-origin-scope";
 import { sellingOriginalMemberNonHouseFacts } from "./selling-house-origin-scope";
+import { sellingSelfRebuildHouseDate } from "./selling-house-origin-scope";
+import { sellingInheritedAsNonHouse } from "./selling-house-origin-scope";
+import { inheritedAsNonHouseOf } from "./selling-house-origin-scope";
 import { giftDonorHouseholdAtGiftOf } from "./gift-household-payload";
+import { buildSuccessorGiftHouseholdPayload } from "./gift-household-payload";
 import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
 import { sellingSmallNewHousePayload } from "./selling-house-12ho-9ho";
 import { SECOND_HOME_ACQ_FROM_YMD } from "@/lib/tax-engine/multi-house-surcharge-12ho";
@@ -223,9 +227,12 @@ export function buildHousesPayload(
      */
     isInherited: primary.acquisitionCause === "inheritance" && !d2,
     // 위기 취득 특례 취득 경위 배제(집행기준 104-0-10) — 증여 당시 증여자 세대. 단건 본문(`buildGiftHouseholdPayload`)과 같은 술어. D2(건물만 증여·토지 매매)는 칸이 없다.
-    giftDonorHouseholdAtGift: d2 ? undefined : giftDonorHouseholdAtGiftOf(primary),
+    //   SR1225-55 — 승계조합원의 입주권 증여는 재개발 카드의 「계속 같은 세대」 답(단건 본문 `buildSuccessorGiftHouseholdPayload`와 같은 술어)을 싣는다. 엔진은 배제하지 않고 확인 필요만 알린다.
+    giftDonorHouseholdAtGift: d2 ? undefined : (giftDonorHouseholdAtGiftOf(primary) ?? (buildSuccessorGiftHouseholdPayload(primary).giftSameHouseholdContinuous ? "same" : undefined)),
     // 수유자 — §167의3①7호의 「제155조제2항에 해당하는 상속받은 주택」이 아니다(부동산거래관리과-307 · 조심2013중2654)
     nonHeirBequest: primary.acquisitionCause === "inheritance" && !d2 && primary.nonHeirBequest ? true : undefined,
+    // ④⑬ SR1225-35 — 토지 · 상가를 상속받아 출자한 완공 주택(§155② · 7호의 상속받은 주택이 아니다). 1주택 본문에도 싣는다.
+    inheritedAsNonHouse: sellingInheritedAsNonHouse(primary, originHouseRows, sellingInheritedDate(primary)),
     // ④⑬ MHS2612-COINH — 양도 주택 자신이 공동상속주택 소수지분(영 §167의3②2호)이면 중과 비적용. 3지선다 → 엔진 사실(⑤·⑧과 같은 leaf)
     ...sellingCoInheritedPayload(primary, se),
     /**
@@ -243,6 +250,10 @@ export function buildHousesPayload(
     ...(options?.omitSurchargeOnlyRowFacts || !sellingOriginalMemberHouseDate(primary, originHouseRows)
       ? {}
       : { originalMemberHouseAcquisitionDate: sellingOriginalMemberHouseDate(primary, originHouseRows) }),
+    // ④⑬ SR1225-144 — 자가 재건축 블록의 헐기 전 종전주택 취득일(위기 취득 판정일 전용 · 같은 게이트). 1주택 본문은 싣지 않는다.
+    ...(options?.omitSurchargeOnlyRowFacts || !sellingSelfRebuildHouseDate(primary, originHouseRows)
+      ? {}
+      : { selfRebuildHouseAcquisitionDate: sellingSelfRebuildHouseDate(primary, originHouseRows) }),
     // ④⑬ 집행기준 104-0-9 — 상가·토지 출자 원조합원의 완공 주택(위기 취득 특례 취득 경위 배제). 기산일은 바꾸지 않는다. 1주택 본문은 중과 전용 사실이라 싣지 않는다.
     ...(options?.omitSurchargeOnlyRowFacts ? {} : sellingOriginalMemberNonHouseFacts(primary, originHouseRows)),
     // §155② 단서·순위 게이트 — 명부 행과 **같은 술어**(`passesHouseholdGate`·`passesRankingGate`).
@@ -354,11 +365,21 @@ export function buildHousesPayload(
  * ④⑬ MHS2612-MS-16 — 원조합원 경위 행의 12의2·12호 기산 사실. 기존주택 취득일은 행 취득일(완공일) 이전일 때만 싣는다(엔진 leaf와 같은 술어).
  * 자가 재건축은 괄호 밖이라 싣지 않는다. 상가·토지 출자는 날짜 칸이 인가일이라 표지만 싣는다(건물 취득일 칸 없음 — P-03-V4).
  */
-function originalMemberRowFacts(h: HouseEntry): { originalMemberHouseAcquisitionDate?: string; originalMemberNonHouse?: true } {
+function originalMemberRowFacts(h: HouseEntry): {
+  originalMemberHouseAcquisitionDate?: string;
+  selfRebuildHouseAcquisitionDate?: string;
+  originalMemberNonHouse?: true;
+  originalMemberContributionUnspecified?: true;
+} {
   if (h.acquisitionOrigin === "original_member_house" && h.rightAcquisitionDate && h.rightAcquisitionDate <= h.acquisitionDate) {
     return { originalMemberHouseAcquisitionDate: h.rightAcquisitionDate };
   }
-  if (h.acquisitionOrigin === "original_member_non_house") return { originalMemberNonHouse: true };
+  // SR1225-144 — 자가 재건축 행의 헐기 전 종전주택 취득일(위기 취득 판정일 전용 · 결정 Q-52)
+  if (h.acquisitionOrigin === "self_rebuild" && h.rightAcquisitionDate && h.rightAcquisitionDate <= h.acquisitionDate) {
+    return { selfRebuildHouseAcquisitionDate: h.rightAcquisitionDate };
+  }
+  // SR1225-56 (결정 Q-33) — 보유 행 선택지는 「상가·토지 등 출자」다 — 토지일 수도 있어 상가로 확정하지 않는다는 표지를 함께 싣는다
+  if (h.acquisitionOrigin === "original_member_non_house") return { originalMemberNonHouse: true, originalMemberContributionUnspecified: true };
   return {};
 }
 
@@ -517,6 +538,12 @@ export function buildOtherHousesPayload(
           : undefined,
       // 수유자(상속인 아닌 유증·사인증여) — isInherited=true 일 때만 전달(1주택 상속 특례만 읽는다)
       nonHeirBequest: h.isInherited && h.nonHeirBequest ? true : undefined,
+      // ④⑬ SR1225-35 — 「상가·토지 등 출자」 행의 상속개시일 < 인가일(`rightAcquisitionDate`) → 상속주택 특례 불해당. 경위 질문이 닫힌 행은 싣지 않는다.
+      //   1주택 본문에도 싣는다(비과세 결론이 함께 바뀐다 — `omitSurchargeOnlyRowFacts`로 막지 않는다).
+      inheritedAsNonHouse:
+        h.isInherited && h.acquisitionOrigin === "original_member_non_house" && (options?.originQuestionOpen?.(h) ?? true)
+          ? inheritedAsNonHouseOf(h.inheritedDate || undefined, h.rightAcquisitionDate || undefined)
+          : undefined,
       // 상속 5년 배제 — isInherited=true 일 때만 기산일 전달
       inheritedDate: h.isInherited ? h.inheritedDate || undefined : undefined,
       // §155③ 공동상속 (2-A2) — isInherited=true 일 때만 전달

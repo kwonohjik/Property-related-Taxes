@@ -41,9 +41,9 @@ const GANGNAM = "1168010100";
 const other = (id: string, acq = "2018-09-27", o: object = {}) =>
   houseRow(id, acq, { region: "non_capital", regionCode: NC, officialPrice: "100000000", isApartment: false, acquisitionOrigin: "general", ...o } as never);
 const PRICEY = { region: "capital", regionCode: GANGNAM, officialPrice: "400000000", isApartment: true };
-const R = other("r", undefined, { isLongTermRental: true });
+const R = other("r", undefined, { isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
 const A = other("a", undefined, { mergeOrigin: "counterpart_side" });
-const B = other("b", undefined, { mergeOrigin: "counterpart_side", isLongTermRental: true });
+const B = other("b", undefined, { mergeOrigin: "counterpart_side", isLongTermRental: true, rentalType: "A", rentalStartOfficialPrice: "300000000" });
 const NEW = other("n", "2023-01-15");
 const unit = () => ({
   ...makeDefaultRentalUnit(), businessRegistrationDate: "2019-09-26", rentalRegistrationDate: "2019-09-26",
