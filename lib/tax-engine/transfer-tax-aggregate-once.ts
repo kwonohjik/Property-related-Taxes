@@ -595,6 +595,8 @@ export function computeAggregateOnce(
     incomeDeductionReducible,
     assetApplied,
     assetLocalDelta,
+    localApplied: lb.assetApplied,
+    groupsAdopted: comparedTaxApplied !== "general",
   });
 
   const noticesRaw = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0, reductionBreakdown, { ...m8Base, calculatedTax, perClause, incomeAfterOffset, partIncomeAfterOffset });

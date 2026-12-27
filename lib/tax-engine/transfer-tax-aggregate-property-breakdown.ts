@@ -14,6 +14,7 @@ import { applyRate } from "./tax-utils";
 import { pickValuationDetails, pickReductionDetails } from "./transfer-tax-aggregate-pickers";
 import type { computeGroupsAndComparison } from "./transfer-tax-aggregate-pickers";
 import { surchargeHouseholdHasCountedRight, surchargeReliefEcho } from "./transfer-tax-rate-clause";
+import { appliedTaxOf, sharedAssetView } from "./transfer-tax-aggregate-applied-rate";
 import type { AssetRecord } from "./transfer-tax-aggregate-helpers";
 import type {
   AggregateTransferInput,
@@ -37,6 +38,10 @@ export interface PropertyBreakdownArgs {
   incomeDeductionReducible: number[];
   assetApplied: GroupsAndComparison["assetApplied"];
   assetLocalDelta: GroupsAndComparison["assetLocalDelta"];
+  /** 지방 기준 합산의 자산별 적용 세율 — 몫을 나눈 자산의 참고 지방소득세 눈금에 쓴다 */
+  localApplied: GroupsAndComparison["assetApplied"];
+  /** §104⑤2호(세율군별)가 채택됐는가 — 1호(전체 누진)면 버킷 몫을 자산 열에 싣지 않는다 */
+  groupsAdopted: boolean;
 }
 
 /** properties breakdown 조립 — 합산 재계산 후 건별 배분액 포함 */
@@ -54,6 +59,8 @@ export function buildPropertyBreakdowns({
   incomeDeductionReducible,
   assetApplied,
   assetLocalDelta,
+  localApplied,
+  groupsAdopted,
 }: PropertyBreakdownArgs): PerPropertyBreakdown[] {
   return assetRecords.map((r, idx) => {
     const reductionType = r.result.reductionTypeApplied;
@@ -96,8 +103,10 @@ export function buildPropertyBreakdowns({
     const clauseChanged = !!recalc && !recalc.hasParts && !!r.result.rateClause && recalc.rateEcho.rateClause !== r.result.rateClause;
     const surchargeDropped = clauseChanged && !!r.result.surchargeRate && !recalc.surchargeRate;
     const applied = recalc && (taxBaseShare > 0 || surchargeDropped) ? recalc : undefined;
-    const rate = applied ?? r.result;
-    const clauseSource = applied && clauseChanged ? applied.rateEcho : r.result;
+    // 같은 호 합산의 승자가 단독 승자와 갈린 자산 — 실제 과세한 세율·호와 버킷 산출세액의 몫(`transfer-tax-aggregate-applied-rate.ts`).
+    const shared = groupsAdopted && recalc ? sharedAssetView(recalc.units, recalc.partRateClauses) : undefined;
+    const rate = shared ?? applied ?? r.result;
+    const clauseSource = shared?.rateEcho ?? (applied && clauseChanged ? applied.rateEcho : r.result);
     const rateChanged =
       rate.appliedRate !== r.result.appliedRate ||
       rate.progressiveDeduction !== r.result.progressiveDeduction ||
@@ -110,9 +119,12 @@ export function buildPropertyBreakdowns({
     //    등식이 1원 틀린다(17,809,999 · 결과뷰 리뷰 2026-11-21 R-c05-02 형제).
     const refCalculatedTax = r.result.isExempt
       ? 0
-      : recalc && (recalc.hasParts || rateChanged || applied?.surchargeRate)
-        ? recalc.tax
-        : Math.max(0, applyRate(taxBaseShare, r.result.appliedRate) - r.result.progressiveDeduction);
+      : shared
+        ? shared.refCalculatedTax
+        : recalc && (recalc.hasParts || rateChanged || applied?.surchargeRate)
+          ? recalc.tax
+          : Math.max(0, applyRate(taxBaseShare, r.result.appliedRate) - r.result.progressiveDeduction);
+    const localDelta = shared ? appliedTaxOf(localApplied[idx]!.units) - refCalculatedTax : assetLocalDelta[idx];
     // 🔴 감면은 **배분액(reductionAggregated)** 으로 뺀다 — `standalone`은 기본공제 전(skipBasicDeduction) 소득 기준이라
     //    기본공제 후 `refCalculatedTax`에서 빼면 기준이 섞여 1건에서도 단건·합산 결정세액과 어긋나고 산식 «A − B = C»가 등식이 아니다
     //    (§97 본문 84,030,000 ≠ 84,530,000 — 계획서 multi-per-asset-reduction-display.plan.md Q-1 a). 유형별 재계산 엔트리가 없으면 위에서 `standalone` 그대로다.
@@ -155,7 +167,7 @@ export function buildPropertyBreakdowns({
       // 신고서 ③ 세율구분 코드의 단일 소스 — 자산 열도 엔진이 정한 호를 그대로 쓴다.
       rateClause: clauseSource.rateClause,
       // 파트 호 echo는 다건 재계산(`assetTaxOf`) 것 — 단건 결과의 echo·`rateClause`와 분기가 다를 수 있다(1호 동액이어도 파트를 남기는 분기 · 트랙 B V-5).
-      ...(recalc?.partRateClauses ? { splitPartRateClauses: recalc.partRateClauses } : {}),
+      ...(recalc?.partRateClauses ? { splitPartRateClauses: shared?.partRateClauses ?? recalc.partRateClauses } : {}),
       ...(r.result.rateSurchargeStatutoryExcluded ? { rateSurchargeStatutoryExcluded: true } : {}),
       ...(clauseSource.specialRateBasis ? { specialRateBasis: clauseSource.specialRateBasis } : {}),
       ...(clauseSource.nonBusinessLandShortTerm ? { nonBusinessLandShortTerm: true } : {}),
@@ -166,7 +178,7 @@ export function buildPropertyBreakdowns({
       progressiveDeduction: rate.progressiveDeduction,
       surchargeRate: rate.surchargeRate,
       refCalculatedTax,
-      refCalculatedTaxNote: recalc?.hasParts ? recalc.note : undefined,
+      refCalculatedTaxNote: shared ? shared.formula : recalc?.hasParts ? recalc.note : undefined,
       displayAcquisitionMode: r.item.displayAcquisitionMode,
       ...(r.item.acquisitionIncidentalCost ? { acquisitionIncidentalCost: r.item.acquisitionIncidentalCost } : {}),
       ...(r.item.inheritanceIncidentalCost ? { inheritanceIncidentalCost: r.item.inheritanceIncidentalCost } : {}),
@@ -178,7 +190,7 @@ export function buildPropertyBreakdowns({
       // [echo] 자산별 부담부증여 §159 명세 — 연간 합산만. 묶음(`burdenedGiftWholeInfo`)은 물건 전체 1건(`burdenedGift`)이 맡는다(타입 주석 · V-BG1).
       ...(input.burdenedGiftWholeInfo || !r.result.transferBurdenedGiftBreakdown ? {} : { transferBurdenedGiftBreakdown: r.result.transferBurdenedGiftBreakdown }),
       refDeterminedTax,
-      ...(!r.result.isExempt && assetLocalDelta[idx] !== 0 ? { refLocalBasisTax: Math.max(0, refCalculatedTax + assetLocalDelta[idx]) } : {}),
+      ...(!r.result.isExempt && localDelta !== 0 ? { refLocalBasisTax: Math.max(0, refCalculatedTax + localDelta) } : {}),
       reductionAmount: standalone,
       reductionType,
       reducibleIncome,
@@ -197,7 +209,7 @@ export function buildPropertyBreakdowns({
       ...(!r.result.isExempt && r.result.localIncomePenalty ? { localIncomePenalty: r.result.localIncomePenalty } : {}),
       steps: r.result.steps,
       // 파트가 있는 자산의 문구는 1패스 단건 값이 아니라 통산·기본공제를 반영한 재계산 값이다. 재계산 승자 호가 단건과 갈린 자산도 그렇다(SR1225-131).
-      shortTermNote: recalc && (recalc.hasParts || clauseChanged) ? recalc.note : r.result.shortTermNote,
+      shortTermNote: shared ? shared.note : recalc && (recalc.hasParts || clauseChanged) ? recalc.note : r.result.shortTermNote,
     };
   });
 }
