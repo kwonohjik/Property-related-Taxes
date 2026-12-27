@@ -21,7 +21,6 @@ const house = (i: number, over: Record<string, unknown> = {}) => ({
   useEstimatedAcquisition: false, fixedAcquisitionPrice: "300000000", actualSalePrice: "600000000", standardPriceAtTransfer: "500000000",
   standardPriceAtAcq: "250000000", residenceInputMode: "direct", residencePeriods: [], ...over,
 });
-const mixed = (i: number) => house(i, MIXED);
 const form = (td: string, assets: unknown[]): Form =>
   withIdentityHousingBuildingStdOnForm({
     ...createDefaultTransferFormData(), assets, transferDate: td, contractTotalPrice: "1200000000",

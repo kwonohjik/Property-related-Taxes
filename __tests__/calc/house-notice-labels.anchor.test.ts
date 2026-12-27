@@ -14,7 +14,7 @@ vi.mock("@/lib/api/rate-limit", () => ({
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
   shouldBypassRateLimit: vi.fn().mockReturnValue(true),
 }));
-import { TD, form, gen, rental, run, warnings } from "./_helpers/sr1225-c1-rental-forms";
+import { TD, form, rental, run, warnings } from "./_helpers/sr1225-c1-rental-forms";
 import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
 import { defaultRules, mockRegulatedHistory, suspensionNone, makeHouse, makeInput } from "../tax-engine/_helpers/multi-house-mock";
 import { houseLabel } from "@/lib/tax-engine/rental-cancellation-deeming";
