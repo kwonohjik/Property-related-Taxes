@@ -5,7 +5,7 @@
  * 세액은 답을 따르고 ⑧은 막지 않는다. 입력(폼)에서 읽기만 한다 — `RegulatedAreaAssumptionLine`과 같은 자리 · 같은 이유.
  */
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-import { filedFrom2027NoAnswerNotice } from "@/lib/calc/surcharge-relief-scope";
+import { FILED_FROM_2027_ANSWER_TITLE, filedFrom2027NoAnswerNotice } from "@/lib/calc/surcharge-relief-scope";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-form.types";
 
 export function FiledFrom2027AnswerLine({ form, label }: { form: TransferFormData | null | undefined; label?: string }) {
@@ -13,7 +13,7 @@ export function FiledFrom2027AnswerLine({ form, label }: { form: TransferFormDat
   if (!text) return null;
   return (
     <div data-testid="filed-from-2027-answer-line">
-      <ToneCard tone="amber" title={label ? `신고 시기 답 — 확인 필요 · ${label}` : "신고 시기 답 — 확인 필요"}>
+      <ToneCard tone="amber" title={label ? `${FILED_FROM_2027_ANSWER_TITLE} · ${label}` : FILED_FROM_2027_ANSWER_TITLE}>
         <p className="text-sm leading-relaxed text-amber-800 dark:text-amber-200">{text}</p>
       </ToneCard>
     </div>

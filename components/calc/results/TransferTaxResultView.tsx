@@ -60,6 +60,7 @@ import { SameDayOrderLine } from "@/components/calc/results/transfer/SameDayOrde
 import { RegulatedAreaAssumptionLine } from "@/components/calc/results/transfer/RegulatedAreaAssumptionLine";
 import { FiledFrom2027AnswerLine } from "@/components/calc/results/transfer/FiledFrom2027AnswerLine";
 import { regulatedAssumptionPdfGroups } from "@/lib/calc/regulated-area-assumption-text";
+import { filedFrom2027PdfNotes } from "@/lib/calc/surcharge-relief-scope";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import {
@@ -202,6 +203,7 @@ export function TransferTaxResultView({
           ],
           // 화면의 「조정대상지역 판정 — 확인 필요」 줄과 같은 leaf — PDF에도 항상 싣는다.
           regulatedAreaAssumptions: regulatedAssumptionPdfGroups([{ form: formData }]),
+          filedFrom2027Notes: filedFrom2027PdfNotes([{ form: formData }]),
         },
         filenamePrefix: "양도소득세_계산결과",
       },

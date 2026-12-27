@@ -32,6 +32,7 @@ import { SameDayOrderLine } from "@/components/calc/results/transfer/SameDayOrde
 import { RegulatedAreaAssumptionLine } from "@/components/calc/results/transfer/RegulatedAreaAssumptionLine";
 import { FiledFrom2027AnswerLine } from "@/components/calc/results/transfer/FiledFrom2027AnswerLine";
 import { regulatedAssumptionPdfGroups } from "@/lib/calc/regulated-area-assumption-text";
+import { filedFrom2027PdfNotes } from "@/lib/calc/surcharge-relief-scope";
 import { hasJudgmentProvenance } from "@/lib/calc/one-house-judgment-provenance";
 import { FalseContractPriceNoticeForItems } from "@/components/calc/results/shared/FalseContractPriceNotice";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
@@ -489,6 +490,7 @@ export function MultiTransferTaxResultView({
           }),
           // 화면의 건별 「조정대상지역 판정 — 확인 필요」 줄과 같은 leaf — PDF에도 항상 싣는다.
           regulatedAreaAssumptions: regulatedAssumptionPdfGroups(properties.map((p) => ({ form: p.form, label: p.propertyLabel }))),
+          filedFrom2027Notes: filedFrom2027PdfNotes(properties.map((p) => ({ form: p.form, label: p.propertyLabel }))),
           // SR1225-130 — 건별 다주택 중과 판정 근거(「계산 상세 주석」 · 자산 라벨을 붙인다)
           filingNoteLines: result.properties.flatMap((p) =>
             surchargeDecisionPdfLines(p, properties.find((x) => x.propertyId === multiFormPropertyIdOf(p.propertyId))?.form?.transferDate).map((l) => `[${p.propertyLabel}] ${l}`),
