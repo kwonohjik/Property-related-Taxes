@@ -129,7 +129,10 @@ export function validateMixedUseAsset(
     // 엔진 throw 3종 사전 차단(계산기 500 대신 친절 메시지) — 실거래가·감정·매매사례 공통.
     // 실가/추계 안분은 취득시 단일 기준시가 비율이라 PHD(미공시 3-시점)·보유중용도변경(시점별 면적)·공익수용(환산 분모) 조합 미지원.
     if (asset.usePreHousingDisclosure) {
-      return `${label}: 겸용주택 ${basisLabel} + 개별주택가격 미공시(환산) 조합은 아직 지원하지 않습니다. 환산취득가 모드로 입력하세요.`;
+      return fieldError(
+        "usePreHousingDisclosure",
+        `${label}: 겸용주택 ${basisLabel} + 개별주택가격 미공시(환산) 조합은 아직 지원하지 않습니다. 「취득 당시 개별주택가격 미공시」를 끄거나 환산취득가 모드로 입력하세요.`,
+      );
     }
     if (asset.hasPartialUsageChange) {
       return `${label}: 겸용주택 ${basisLabel} + 보유 중 일부 용도변경 조합은 아직 지원하지 않습니다. 환산취득가 모드로 입력하세요.`;
