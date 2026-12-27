@@ -67,6 +67,7 @@ const CHECK_EXEMPTION_KEYS: Record<string, string[]> = {
   article89ReadingNotesUndetermined: ["89-2-reading:*"],
   inheritedPresaleRightSeparateHouseholdUndetermined: [Pending.INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID],
   reverseDoubleMergeUndetermined: [Pending.REVERSE_DOUBLE_MERGE_UNVERIFIED_ID],
+  mergePredecessorUndetermined: [Pending.MERGE_PREDECESSOR_UNVERIFIED_ID],
   inheritedSpecialOverlapUndetermined: [Pending.INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID],
 };
 /** 판정 route 파이프라인 — 판정 뒤 단계(`apply…Verdict(`) · 직접 싣는 id 상수(`id: …_ID`) · 같은 날 권리 재판정. */

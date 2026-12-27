@@ -25,7 +25,7 @@
  */
 import { isWithinDeadline } from "../civil-period";
 import { resolveMergeExemptionYears } from "../data/merge-exemption-era";
-import { classifyMergeHouse } from "./merge-composition";
+import { acquiredOnForMerge, classifyMergeHouse, sellingAcquiredOnForMerge } from "./merge-composition";
 import { parentalCareAgeVerdict } from "./parental-care-age";
 import type { TransferTaxInput } from "../types/transfer.types";
 
@@ -67,7 +67,7 @@ export function resolveRightSaleMarriageMerge(input: Input): RightSaleMarriageMe
   if (
     input.isFirstTransferredInMerge !== true ||
     input.transferDate < mergeDate ||
-    input.acquisitionDate > mergeDate ||
+    sellingAcquiredOnForMerge(input) > mergeDate ||
     !isWithinDeadline(mergeDate, years, input.transferDate)
   ) {
     return { status: "fails" };
@@ -78,7 +78,7 @@ export function resolveRightSaleMarriageMerge(input: Input): RightSaleMarriageMe
     const side =
       kind === "parental_care" && h.parentalCareMergeInheritedHouse === true
         ? "counterpart_side"
-        : classifyMergeHouse(h.acquisitionDate, mergeDate, h.mergeOrigin);
+        : classifyMergeHouse(acquiredOnForMerge(h), mergeDate, h.mergeOrigin);
     if (side === "after_merge") continue;
     if (side === undefined) {
       return {
