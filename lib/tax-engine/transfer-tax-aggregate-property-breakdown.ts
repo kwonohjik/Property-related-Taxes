@@ -35,8 +35,7 @@ export interface PropertyBreakdownArgs {
   lossOffsetFromOther: number[];
   incomeAfterOffset: number[];
   incomeDeductionReducible: number[];
-  assetPartTax: GroupsAndComparison["assetPartTax"];
-  assetRecomputedNote: GroupsAndComparison["assetRecomputedNote"];
+  assetApplied: GroupsAndComparison["assetApplied"];
   assetLocalDelta: GroupsAndComparison["assetLocalDelta"];
 }
 
@@ -53,8 +52,7 @@ export function buildPropertyBreakdowns({
   lossOffsetFromOther,
   incomeAfterOffset,
   incomeDeductionReducible,
-  assetPartTax,
-  assetRecomputedNote,
+  assetApplied,
   assetLocalDelta,
 }: PropertyBreakdownArgs): PerPropertyBreakdown[] {
   return assetRecords.map((r, idx) => {
@@ -88,23 +86,32 @@ export function buildPropertyBreakdowns({
     // taxBaseShare(= incomeAfterOffset - allocatedBasic) 기준으로 다건 컨텍스트에서 재계산해 노출한다.
     const taxBaseShare = Math.max(0, taxableAfterReduction[idx] - allocatedBasic[idx]);
     /**
+     * 세율·누진공제·가산율·호는 **통산·기본공제 뒤 합산 재계산이 적용한 값**을 싣는다 — 단건 값(통산 전 소득)은
+     * 누진구간이 바뀌거나 승자 호가 뒤바뀌면 신고 세액과 어긋난다. 과세표준 0인 자산은 단건 값 그대로다.
+     * 단 **단건에서 붙은 가산이 재계산에서 빠진 자산**은 0원이어도 재계산 값을 싣는다 — 아니면 「단기세율 적용」 문구 옆에 가산율이 남는다.
      * 🔴 `appliedRate`는 **이미 중과 포함 실효세율**이다 — `surchargeRate`를 더하면 이중 계상이다.
-     *    `transfer-tax-rate-calc.ts:410` `appliedRate: roundRate(baseRate + additionalRate * ratio)`
-     *    (다주택 경로 :566도 `baseRate + additionalRate`). `surchargeRate`는 별도 echo다.
-     *    2026-09-02 코드리뷰 — 참고값 `refCalculatedTax`와 상세명세서 산식이 과대 표시됐다.
      */
-    const effectiveRate = r.result.appliedRate;
-    // 파트가 있는 자산(토지·건물 분리취득 · 한 필지 중 일부만 비사업용)은 **자산 단독 세액**을
-    // 그대로 쓴다. 아래 근사식은 `appliedRate`가 그 자산에서 **파트 최고세율**이라
-    // 자산 과세표준 전체에 곱해지면 과대해진다(계획서 §4.12 — 실측 +87,140,000).
-    // ⚠️ 파트가 없는 자산은 닫힌 산식 「과세표준 × 세율 − 누진공제」 — 상세명세서가 이 등식을 그대로 적는다.
+    const recalc = assetApplied[idx];
+    // 승자 호가 단건과 갈린 자산(SR1225-131). 파트 자산의 호는 `splitPartRateClauses`가 정본이다.
+    const clauseChanged = !!recalc && !recalc.hasParts && !!r.result.rateClause && recalc.rateEcho.rateClause !== r.result.rateClause;
+    const surchargeDropped = clauseChanged && !!r.result.surchargeRate && !recalc.surchargeRate;
+    const applied = recalc && (taxBaseShare > 0 || surchargeDropped) ? recalc : undefined;
+    const rate = applied ?? r.result;
+    const clauseSource = applied && clauseChanged ? applied.rateEcho : r.result;
+    const rateChanged =
+      rate.appliedRate !== r.result.appliedRate ||
+      rate.progressiveDeduction !== r.result.progressiveDeduction ||
+      rate.surchargeRate !== r.result.surchargeRate ||
+      clauseSource !== r.result;
+    // 파트 자산과 세율이 달라진 자산은 재계산 세액 그대로다 — `appliedRate`는 파트 최고세율일 수 있다(계획서 §4.12).
+    // ⚠️ 나머지는 닫힌 산식 「과세표준 × 세율 − 누진공제」 — 상세명세서가 이 등식을 그대로 적는다.
     //    곱은 세액과 같은 `applyRate`로 한다 — double 곱 floor는 95,000,000 × 0.35를 33,249,999로 떨어뜨려
     //    등식이 1원 틀린다(17,809,999 · 결과뷰 리뷰 2026-11-21 R-c05-02 형제).
-    const partAssetTax = assetPartTax[idx];
     const refCalculatedTax = r.result.isExempt
       ? 0
-      : (partAssetTax?.tax ??
-        Math.max(0, applyRate(taxBaseShare, effectiveRate) - r.result.progressiveDeduction));
+      : recalc && (recalc.hasParts || rateChanged)
+        ? recalc.tax
+        : Math.max(0, applyRate(taxBaseShare, r.result.appliedRate) - r.result.progressiveDeduction);
     // 🔴 감면은 **배분액(reductionAggregated)** 으로 뺀다 — `standalone`은 기본공제 전(skipBasicDeduction) 소득 기준이라
     //    기본공제 후 `refCalculatedTax`에서 빼면 기준이 섞여 1건에서도 단건·합산 결정세액과 어긋나고 산식 «A − B = C»가 등식이 아니다
     //    (§97 본문 84,030,000 ≠ 84,530,000 — 계획서 multi-per-asset-reduction-display.plan.md Q-1 a). 유형별 재계산 엔트리가 없으면 위에서 `standalone` 그대로다.
@@ -143,23 +150,22 @@ export function buildPropertyBreakdowns({
       allocatedBasicDeduction: allocatedBasic[idx],
       ...(longResidenceBasic[idx] > 0 ? { longResidenceBasicDeduction: longResidenceBasic[idx] } : {}),
       taxBaseShare,
-      appliedRate: r.result.appliedRate,
+      appliedRate: rate.appliedRate,
       // 신고서 ③ 세율구분 코드의 단일 소스 — 자산 열도 엔진이 정한 호를 그대로 쓴다.
-      rateClause: r.result.rateClause,
+      rateClause: clauseSource.rateClause,
       // 파트 호 echo는 다건 재계산(`assetTaxOf`) 것 — 단건 결과의 echo·`rateClause`와 분기가 다를 수 있다(1호 동액이어도 파트를 남기는 분기 · 트랙 B V-5).
-      ...(assetPartTax[idx]?.partRateClauses ? { splitPartRateClauses: assetPartTax[idx].partRateClauses } : {}),
+      ...(recalc?.partRateClauses ? { splitPartRateClauses: recalc.partRateClauses } : {}),
       ...(r.result.rateSurchargeStatutoryExcluded ? { rateSurchargeStatutoryExcluded: true } : {}),
-      ...(r.result.specialRateBasis ? { specialRateBasis: r.result.specialRateBasis } : {}),
-      ...(r.result.nonBusinessLandShortTerm ? { nonBusinessLandShortTerm: true } : {}),
-      ...(r.result.surchargeShortTermClause ? { surchargeShortTermClause: r.result.surchargeShortTermClause } : {}), ...surchargeReliefEcho(r.result),
+      ...(clauseSource.specialRateBasis ? { specialRateBasis: clauseSource.specialRateBasis } : {}),
+      ...(clauseSource.nonBusinessLandShortTerm ? { nonBusinessLandShortTerm: true } : {}),
+      ...(clauseSource.surchargeShortTermClause ? { surchargeShortTermClause: clauseSource.surchargeShortTermClause } : {}), ...surchargeReliefEcho(clauseSource),
       ...(surchargeHouseholdHasCountedRight(r.result) ? { surchargeHouseholdHasCountedRight: true } : {}),
       nblSurchargeExcluded: r.result.nblSurchargeExcluded,
       nblSurchargeExcludedBy: r.result.nblSurchargeExcludedBy,
-      progressiveDeduction: r.result.progressiveDeduction,
-      surchargeRate: r.result.surchargeRate,
-      ...(assetRecomputedNote[idx] ? { recomputedSurchargeRate: assetRecomputedNote[idx].surchargeRate } : {}),
+      progressiveDeduction: rate.progressiveDeduction,
+      surchargeRate: rate.surchargeRate,
       refCalculatedTax,
-      refCalculatedTaxNote: partAssetTax?.note,
+      refCalculatedTaxNote: recalc?.hasParts ? recalc.note : undefined,
       displayAcquisitionMode: r.item.displayAcquisitionMode,
       ...(r.item.acquisitionIncidentalCost ? { acquisitionIncidentalCost: r.item.acquisitionIncidentalCost } : {}),
       ...(r.item.inheritanceIncidentalCost ? { inheritanceIncidentalCost: r.item.inheritanceIncidentalCost } : {}),
@@ -190,7 +196,7 @@ export function buildPropertyBreakdowns({
       ...(!r.result.isExempt && r.result.localIncomePenalty ? { localIncomePenalty: r.result.localIncomePenalty } : {}),
       steps: r.result.steps,
       // 파트가 있는 자산의 문구는 1패스 단건 값이 아니라 통산·기본공제를 반영한 재계산 값이다. 재계산 승자 호가 단건과 갈린 자산도 그렇다(SR1225-131).
-      shortTermNote: partAssetTax ? partAssetTax.note : assetRecomputedNote[idx] ? assetRecomputedNote[idx].note : r.result.shortTermNote,
+      shortTermNote: recalc && (recalc.hasParts || clauseChanged) ? recalc.note : r.result.shortTermNote,
     };
   });
 }
