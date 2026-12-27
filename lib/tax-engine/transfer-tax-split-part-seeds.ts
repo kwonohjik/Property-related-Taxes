@@ -318,7 +318,7 @@ function offsetPartLosses(
       const t = calcTax(Math.max(0, s.raw), parsedRates, s.rateInput, multiHouseSurchargeResult);
       return {
         income: s.raw,
-        rateKey: lossOffsetRateKey({ rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType, propertyId: splitPartKeyOf(s), surchargeReliefRate: t.surchargeReliefRate }),
+        rateKey: lossOffsetRateKey({ rateClause: t.rateClause, appliedRate: t.appliedRate, propertyType: s.rateInput.propertyType, propertyId: splitPartKeyOf(s), surchargeReliefRate: t.surchargeReliefRate, transferDate: s.rateInput.transferDate }), // SR1225-30
       };
     }),
   );

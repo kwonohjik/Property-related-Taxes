@@ -20,6 +20,19 @@
  */
 export const SEC104_5_2_PROVISO_FROM = "2019-01-01";
 
+/**
+ * SR1225-86 — 「지방세법」 §103의3⑥2호 **단서**의 적용 시점. 같은 단서가 법률 제16855호(2019.12.31.)로 들어왔다 —
+ * 부칙 제1조 «2020년 1월 1일부터 시행», 제3조 «이 법 시행 이후 납세의무가 성립하는 분부터 적용»(2019.12.31. 시행본에는
+ * 단서가 없다 — KoreanLaw MST 213055 efYd 20191231 · 20200101 원문 대조, 2026-12-27). 제16855호 부칙에서 §103의3을 따로 다루는
+ * 제10조는 ①항 · ⑤항(지정지역 계약분)뿐이라 ⑥항은 제3조를 따른다.
+ *
+ * 경계를 **양도일 2020-01-01**로 둔다: 지방소득세는 과세표준이 되는 소득에 대한 소득세의 납세의무가 성립하는 때 성립하고
+ * (지방세기본법 §34①7호), 소득세는 과세기간이 끝나는 때 성립한다(국세기본법 §21②1호 — 예정신고분은 같은 조 ③2호 «발생한 달의
+ * 말일»). 2019년 양도분은 늦어도 2019.12.31.에 성립하므로 전부 단서 시행 전이다.
+ * 단서가 없던 때의 계산(자산마다 큰 세액을 더함)은 국세 2019년 전 구간에 택한 읽기(2026-10-18 결정)를 지방세에 그대로 옮긴 것이다.
+ */
+export const LOCAL_SEC103_3_6_2_PROVISO_FROM = "2020-01-01";
+
 /** 로컬 달력 기준 일자 키 — UTC 변환(`toISOString`)은 KST 자정을 전날로 만든다(`nbl-rate-deferral-era.ts`와 같은 규약). */
 const dayKey = (d: Date): string =>
   `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
@@ -27,4 +40,9 @@ const dayKey = (d: Date): string =>
 /** 양도일(경계일 포함) 기준 적용 여부. 다건은 한 과세기간이라 모든 자산이 같은 쪽에 놓인다. */
 export function isSec104_5_2ProvisoInForce(transferDate: Date): boolean {
   return dayKey(transferDate) >= SEC104_5_2_PROVISO_FROM;
+}
+
+/** 지방 기준(지방세법 §103의3⑥2호 단서) — SR1225-86. 양도일(경계일 포함) 기준. */
+export function isLocalSec103_3_6_2ProvisoInForce(transferDate: Date): boolean {
+  return dayKey(transferDate) >= LOCAL_SEC103_3_6_2_PROVISO_FROM;
 }
