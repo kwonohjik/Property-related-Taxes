@@ -54,6 +54,14 @@ describe("취득 경위 카드의 안내 — 명부 주택 행이 없는 세대"
     expect(hint).toContain(TRANSFER.PRESALE_ONE_HOUSE_SPECIAL);
     expect(hint).toContain("위 「취득일」로 판정합니다");
   });
+  it("상가 출자 원조합원 — 안내에도 일시적 2주택이 없고, 명부 주택 행이 있으면 선후를 말한다", () => {
+    render(<Step4 form={originForm("original_member_non_house", [])} onChange={() => {}} />);
+    expect(card().intro.parentElement?.textContent).not.toContain("일시적 2주택");
+    expect(card().hint).toContain("다주택 중과 한시 유예 보유기간 기산은 위 「취득일」");
+    cleanup();
+    render(<Step4 form={originForm("original_member_non_house", [row("h1")])} onChange={() => {}} />);
+    expect(card().hint).toContain("일시적 2주택 선후와");
+  });
   it.each(["self_rebuild", "original_member_house"])("대조 — %s · 명부 주택 행이 있으면 종전 안내", (kind) => {
     render(<Step4 form={originForm(kind, [row("h1")])} onChange={() => {}} />);
     const { hint } = card();
