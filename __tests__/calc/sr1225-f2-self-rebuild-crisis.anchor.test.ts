@@ -45,6 +45,10 @@ describe("SR1225-144 자가 재건축 — 위기 취득 판정일 = 종전주택
     expect(o.result.totalTax).toBe(354_541_000);
     expect(o.has(SELF_REBUILD_NOTICE)).toBe(1);
     expect(o.has("2025구단52314")).toBe(1);
+    // F2-V-01 — 「부동산거래관리과-366」은 같은 번호 문서가 둘(2010.3.10. · 2012.7.13.)이라 회신마다 일자를 함께 적는다.
+    for (const cite of ["재산세제과-910(2011.10.26.)", "부동산거래관리과-0561(2011.7.5.)", "부동산거래관리과-366(2010.3.10.)"]) {
+      expect(o.has(cite), cite).toBe(1);
+    }
     expect(o.ev.crisisAcquisition).toMatchObject({ kind: "self_rebuild_house", date: "2004-02-01", rowAcquisitionDate: "2011-09-01", excluded: false });
   });
   it("F2-144-2: 종전 2010-05-01 · 완공 2014-03-10 — 창 안이라 기본세율(산출 173,060,000) + 판결 확인 필요", async () => {
