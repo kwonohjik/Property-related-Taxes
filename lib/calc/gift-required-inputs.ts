@@ -10,7 +10,7 @@ import { isUnrealIsoDate } from "@/lib/calc/prior-gift-date-rule";
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
-import { roundRowsOn } from "@/lib/tax-engine/gift-prior-aggregation";
+import { roundTaxableValueProblem } from "@/lib/tax-engine/gift-prior-round-rules";
 import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
 import type { DropoutNeedsDirectInput } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -437,8 +437,14 @@ export function giftDropoutPriorDeductionIssue(
 ): string | undefined {
   if (!giftDate || !donor || !priorGifts?.length) return undefined;
   const agg = aggregatePriorGiftsForGift([...priorGifts], giftDate, donor);
-  const thresholdIssue = roundThresholdValueIssue(agg.roundThresholdValueDate, priorGifts, giftDate, donor);
-  if (thresholdIssue) return thresholdIssue;
+  if (agg.undecidedRoundDates) {
+    const date = agg.undecidedRoundDates[0];
+    const problem = roundTaxableValueProblem(priorGifts, date, giftDate, donor);
+    return problem === "below_own" || problem === "base_includes_earlier"
+      ? roundTaxableValueConflictIssue(date, problem)
+      : roundThresholdValueIssue(date, date === agg.roundThresholdValueDate);
+  }
+  if (agg.separateRoundCreditMissing) return separateRoundCreditIssue(agg.separateRoundCreditDates ?? []);
   if (agg.dropoutPriorRoundDeduction === undefined) return undefined;
   const latest = agg.matchedPriorGifts[0];
   let deduction = agg.dropoutPriorRoundDeduction;
@@ -471,21 +477,32 @@ export function giftDropoutPriorDeductionIssue(
  * 가장 최근 합산 회차가 앞선 증여를 §47②로 합산했는지 입력 행만으로 정할 수 없을 때(그 회차 합산기간 안 앞 행 가액 합 < 1천만 —
  * 엔진 `roundThresholdValueDate`) 그 회차 「그 회차 증여세 과세가액」을 요구한다. 빠진 더 이른 증여·같은 날 다른 행이 있으면 실제로는
  * 합산했을 수 있어, 추정하지 않고 신고서 값으로 정한다(2026-12-22 반박 검토). 같은 날 행끼리 값이 다르면 같은 값을 요구한다.
+ * 값이 비었거나 다른 회차 판정은 엔진(`undecidedRoundDates`) — 만료 회차 대신 쓰는 회차·탈락 회차도 같은 문구로 요구한다.
  */
-function roundThresholdValueIssue(
-  roundDate: string | undefined,
-  priorGifts: readonly PriorGift[],
-  giftDate: string,
-  donor: GiftDonorRelation,
-): string | undefined {
-  if (!roundDate) return undefined;
-  // 엔진과 같은 행 집합(같은 날 특례 행·다른 증여자 행은 그 회차 과세가액 판정에 들지 않는다 — 칸도 없다)
-  const values = roundRowsOn(priorGifts, roundDate, giftDate, donor).map((g) => g.roundGiftTaxableValue);
-  if (values[0] !== undefined && values.every((v) => v === values[0])) return undefined;
+function roundThresholdValueIssue(roundDate: string, isLatest: boolean): string {
   return (
-    `가장 최근 회차(${roundDate})의 합산기간 안에 입력한 앞 증여 합계가 1천만원 미만이라, 그 회차가 앞 증여를 합산했는지(§47② 1천만원 이상) ` +
+    `${isLatest ? "가장 최근 회차" : "앞 회차"}(${roundDate})의 합산기간 안에 입력한 앞 증여 합계가 1천만원 미만이라, 그 회차가 앞 증여를 합산했는지(§47② 1천만원 이상) ` +
     "입력한 행만으로는 알 수 없습니다. 그 회차 행에 「그 회차 증여세 과세가액」을 신고서·결정 내역에서 옮겨 입력하세요(앞 회차 가산액 포함 · " +
     `같은 날 행은 같은 값 · 증여자가 대납한 증여세는 뺀 금액). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+  );
+}
+
+/** 입력한 「그 회차 증여세 과세가액」이 같은 회차의 다른 값과 맞지 않는다(엔진 `roundTaxableValueProblem`) */
+function roundTaxableValueConflictIssue(roundDate: string, problem: "below_own" | "base_includes_earlier"): string {
+  return problem === "below_own"
+    ? `앞 회차(${roundDate})의 「그 회차 증여세 과세가액」이 그 회차 사전증여 가액 합계보다 작습니다. 과세가액에는 그 회차 증여재산가액(인수한 채무를 뺀 금액)이 ` +
+        `모두 들어 있어야 합니다. 신고서·결정 내역의 과세가액을 확인하세요. (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
+    : `앞 회차(${roundDate})의 과세표준 ⑤에는 그 앞 증여 가액이 더해져 있는데 「그 회차 증여세 과세가액」에는 빠져 있습니다. 그 회차가 앞 증여를 합산했으면 ` +
+        `과세가액도 앞 회차 가산액을 포함한 금액으로, 합산하지 않았으면 ⑤·⑦을 그 회차분만으로 고치세요. (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`;
+}
+
+/** 뒤 회차가 §47② 1천만원 미달로 합산하지 않은 앞 회차의 「그 회차 납부세액공제」 요구(엔진 `separateRoundCreditDates`) */
+function separateRoundCreditIssue(roundDates: readonly string[]): string {
+  return (
+    `앞 회차(${roundDates.join(" · ")})는 뒤 회차가 합산하지 않아(앞선 증여 합계 1천만원 미만) 그 세액이 뒤 회차 산출세액에 들어 있지 않습니다. ` +
+    "그 회차의 「산출세액 ⑦ − 그 회차 납부세액공제」를 따로 계산합니다(재산세과-602). " +
+    "그 회차 행에 「그 회차 납부세액공제」를 신고서·결정 내역에서 옮겨 입력하세요 " +
+    `(앞 회차 합산이 없었으면 0 · 같은 날 행은 같은 값 · 산출세액 ⑦ 이하). (${GIFT.PRIOR_TAX_CREDIT} 납부세액공제)`
   );
 }
 

@@ -18,7 +18,6 @@ import { GiftRowEditor } from "@/components/calc/prior-gift/GiftRowEditor";
 import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { PriorGiftTableView } from "@/components/calc/prior-gift/PriorGiftTableView";
 import { AggregationSummary } from "@/components/calc/prior-gift/AggregationSummary";
-import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { r6PriorInputDates } from "@/lib/calc/gift-r6-prior-input-dates";
 import {
@@ -151,18 +150,11 @@ export function PriorGiftInput({
     [gifts],
   );
 
-  // 겹쳐 쌓이지 않는 합산(재산세과-602) — 「그 회차 납부세액공제」 칸을 여는 합산 회차 증여일. ⑧·⑫와 같은 엔진 술어(단일 소스)
-  const nestedChainRoundDates = useMemo(
-    () =>
-      mode === "gift" && currentGiftDate?.length === 10 && currentDonor
-        ? (aggregatePriorGiftsForGift(gifts, currentGiftDate, currentDonor).nestedChainRoundDates ?? [])
-        : [],
-    [mode, gifts, currentGiftDate, currentDonor],
-  );
-  // 「그 회차 증여세 과세가액」 칸을 여는 증여일 — 가장 최근 회차(§47② 임계를 입력 행만으로 못 정할 때)·역산 공제 < 한도인 탈락 회차
+  // 「그 회차 납부세액공제」 칸(겹쳐 쌓이지 않는 합산·뒤 회차가 1천만원 미달로 합산하지 않은 앞 회차 — 재산세과-602)과
+  //   「그 회차 증여세 과세가액」 칸을 여는 증여일 — 가장 최근 회차(§47② 임계를 입력 행만으로 못 정할 때)·역산 공제 < 한도인 탈락 회차
   //   (⑧·⑫와 같은 판정 `r6PriorInputDates` — 양도세 부담부증여·초과배당 화면과 같다)
-  const taxableValueRoundDates = useMemo(
-    () => (mode === "gift" ? r6PriorInputDates(currentGiftDate, currentDonor || undefined, gifts).taxableValueDates : []),
+  const priorInputDates = useMemo(
+    () => (mode === "gift" ? r6PriorInputDates(currentGiftDate, currentDonor || undefined, gifts) : undefined),
     [mode, gifts, currentGiftDate, currentDonor],
   );
 
@@ -297,9 +289,9 @@ export function PriorGiftInput({
                 nomineeAggregation={mode === "gift" && nomineeAggregation}
                 currentDonor={mode === "gift" ? currentDonor : undefined}
                 currentGiftDate={currentGiftDate}
-                needsRoundPriorTaxCredit={nestedChainRoundDates.includes(selectedGift.giftDate)}
+                needsRoundPriorTaxCredit={priorInputDates?.roundCreditDates.includes(selectedGift.giftDate) === true}
                 needsRoundGiftTaxableValue={
-                  taxableValueRoundDates.includes(selectedGift.giftDate) &&
+                  priorInputDates?.taxableValueDates.includes(selectedGift.giftDate) === true &&
                   !!currentDonor &&
                   !selectedGift.specialTreatmentType &&
                   isAggregationDonor(selectedGift, currentDonor)
