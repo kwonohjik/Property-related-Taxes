@@ -4,6 +4,9 @@
  * SR1225-12 장기임대를 선언하면 유형(가~자목)을 고르게 한다(결정 Q-8 (나)). 중과를 계산하는 화면(계산기 · 다주택 중과 판정 메뉴)과
  *   그 route만 — 1세대1주택 판정 메뉴는 유형을 결론에 쓰지 않는다. 예외: §155⑳ 카드에서 옮긴 2020.8.18. 전 멸실 「예」 자동말소 행(P-08-g).
  *   고치기 전 관측: C2-12a · C2-12c 모두 ⑧ 0건 · 200 · 결정세액 286,410,000(유형 없는 「등록 + 5년」 폴백으로 배제).
+ *   C2-V1 — 그 예외는 양도일 2020.8.18. 이후만이다. 그 전 양도는 엔진이 말소(부칙 제7조로 2020.8.18.)를 양도일 뒤로 읽어 등록 중 행으로 보고
+ *   유형 없는 폴백으로 배제했다. 고치기 전 관측(2012 등록 · 임대개시 당시 9억 · 84개월 · 2019-03-01 자동말소 2채 · 양도 2020-08-17):
+ *   멸실 「예」 ⑧ 0건 · 200 · 286,950,000(배제) / 멸실 「아니오」(가목) 645,050,000.
  */
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
@@ -29,6 +32,7 @@ import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-vali
 import { validateAllSteps as validateAllOneHouseSteps } from "@/lib/calc/one-house-exemption-validate";
 import { rentalUnitToRosterRow } from "@/lib/calc/rental-units-to-roster-rows";
 import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
+import { rentalTypeRequiredFieldErrors } from "@/lib/api/rental-type-required-guard";
 
 /** 유형을 고르지 않은 장기임대 칸 — 등록 · 임대 2010-01-01 · 아파트 · 5% 미충족(유형을 고르면 가목 한도 · 아파트 결격에 걸리는 시료) */
 const untyped = (over: J = {}): J => ({
@@ -140,5 +144,51 @@ describe("SR1225-12 장기임대 선언 · 유형 필수(결정 Q-8 (나))", () 
     expect(o.issues.every((i: J) => TYPE_MSG.test(i.message))).toBe(true);
     expect(o.issues).toHaveLength(2);
     expect(o.status).toBe(400);
+  });
+
+  // C2-V1 — 카드 호(2012 등록 · 장기일반 매입 · 비아파트 · 84개월 · 임대개시 당시 9억 · 2019-03-01 자동말소)를 옮긴 행.
+  // 임대개시 당시 9억이라 가목(6억 한도 — 영 §167의3①2호 가목)을 고르면 배제가 아니고, 유형 없는 폴백이면 배제다.
+  const PRE = "2020-08-17";
+  const movedAt = (td: string, demolished: "yes" | "no"): J[] => {
+    const ctx = cardForm(td, {}, "0").assets[0];
+    return ["u1", "u2"].map((id) => ({
+      ...rentalUnitToRosterRow(unit(id, {
+        ...reg("2012-03-01"), rentalCategory: "long_general", isApartment: false, rentalMonths: "84", rentalAutoTermination: true,
+        standardPriceAtRentalStart: "900000000",
+        registrationCancellationDate: "2019-03-01", terminatedRegistrationType: "short_term", terminationReason: "auto", preAddendaDemolished: demolished,
+      }), { asset: ctx, transferDate: td }),
+      acquisitionDate: "2005-01-01", officialPrice: "900000000", rentalStartDate: "2012-03-01",
+    }));
+  };
+  it("C2-12f 짝: 양도일 2020-08-17 멸실 「예」 이동 행 → ⑧ · 400(양도일에 등록 중이라 예외가 아니다)", async () => {
+    const rows = movedAt(PRE, "yes");
+    expect(rows.map((h) => [h.id, h.rentalType])).toEqual([["rental-card-u1", undefined], ["rental-card-u2", undefined]]);
+    const o = await run(form(PRE, rows));
+    expect(o.issues).toHaveLength(2);
+    expect(o.issues.every((i: J) => TYPE_MSG.test(i.message))).toBe(true);
+    expect(o.status).toBe(400);
+    expect(fieldKeys(o)).toEqual(["houses.1.rentalType", "houses.2.rentalType"]);
+  });
+  it("C2-12f 짝: 양도일 2020-08-17 · 같은 행에 가목을 고르면 ⑧ 0건 · 200 · 멸실 「아니오」 이동 행과 같은 세액(배제 아님)", async () => {
+    const chosen = await run(form(PRE, movedAt(PRE, "yes").map((h) => ({ ...h, rentalType: "A" }))));
+    const carried = await run(form(PRE, movedAt(PRE, "no")));
+    expect(chosen.issues).toEqual([]);
+    expect(chosen.status).toBe(200);
+    expect(carried.status).toBe(200);
+    expect(tax(chosen)).toBe(645_050_000);
+    expect(tax(carried)).toBe(645_050_000);
+  });
+  it("C2-12f 짝: 양도일 2020-08-18(경계) 멸실 「예」 이동 행 → 유형 없이 ⑧ 0건 · 200 · 배제 아님", async () => {
+    const td = "2020-08-18";
+    const o = await run(form(td, movedAt(td, "yes")));
+    expect(o.issues).toEqual([]);
+    expect(o.status).toBe(200);
+    expect(tax(o)).toBe(645_050_000);
+  });
+  it("C2-12f 짝: ⑫ 가드는 양도일을 받는다 — 같은 카드 id 행이 2020-08-17 막히고 2020-08-18 통과 · 양도일 없으면 막힌다", () => {
+    const row = { id: "rental-card-x", isLongTermRental: true, rentalCancellationReason: "auto", rentalCancelledDate: "2019-03-01" };
+    expect(rentalTypeRequiredFieldErrors([row], "2020-08-17")).toEqual({ "houses.0.rentalType": [expect.stringMatching(TYPE_MSG)] });
+    expect(rentalTypeRequiredFieldErrors([row], "2020-08-18")).toBeUndefined();
+    expect(rentalTypeRequiredFieldErrors([row], undefined)).toEqual({ "houses.0.rentalType": [expect.stringMatching(TYPE_MSG)] });
   });
 });

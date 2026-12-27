@@ -150,7 +150,7 @@ export async function POST(request: NextRequest) {
   }
 
   // 단계 2a-2: SR1225-12 — 장기임대 선언 행의 유형(가~자목) 필수(결정 Q-8 · ⑧과 같은 술어). 1세대1주택 판정 route는 받지 않아 여기서 막는다.
-  const rentalTypeErrors = rentalTypeRequiredFieldErrors(parsed.data.houses);
+  const rentalTypeErrors = rentalTypeRequiredFieldErrors(parsed.data.houses, parsed.data.transferDate);
   if (rentalTypeErrors) {
     return NextResponse.json(
       { error: { code: TaxErrorCode.INVALID_INPUT, message: "입력값이 올바르지 않습니다", fieldErrors: rentalTypeErrors } },

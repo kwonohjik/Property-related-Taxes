@@ -326,7 +326,8 @@ function LongTermRentalSection({
   house,
   onUpdate,
   aptDeadlineExtensionEnabled,
-}: Pick<Props, "house" | "onUpdate"> & { aptDeadlineExtensionEnabled?: boolean }) {
+  transferDate,
+}: Pick<Props, "house" | "onUpdate" | "transferDate"> & { aptDeadlineExtensionEnabled?: boolean }) {
   return (
     <ToneCard tone="violet" sectionNum="③" bodyClassName="space-y-2.5" title="장기임대 정보">
 
@@ -474,6 +475,7 @@ function LongTermRentalSection({
             urbanLifeHousingQuestionEnabled
             rosterTaxIncentiveSent={aptDeadlineExtensionEnabled === true /* 호출부가 3호 칸 노출 여부(taxIncentiveRentalEnabled)를 넘긴다 */}
             rentalTypeRequired={aptDeadlineExtensionEnabled === true /* SR1225-12 — 같은 깃발이 중과를 계산하는 화면을 가른다 */}
+            transferDate={transferDate}
           />
         </div>
       </ToggleCard>
@@ -536,7 +538,7 @@ export function HouseEntryEditor({
       )}
       <InheritanceSection house={house} onUpdate={onUpdate} householdGiftEnabled={householdGiftEnabled} />
       {/* ⑪ 연장 사실은 3호 칩과 같은 축(중과) — 계산기와 중과 판정 메뉴가 연다(`judgment-menu-flags.ts`) — MHS2612-MS-61 */}
-      <LongTermRentalSection house={house} onUpdate={onUpdate} aptDeadlineExtensionEnabled={taxIncentiveRentalEnabled} />
+      <LongTermRentalSection house={house} onUpdate={onUpdate} aptDeadlineExtensionEnabled={taxIncentiveRentalEnabled} transferDate={transferDate} />
       {/* ④ 중과 배제 사유 — 1세대1주택 판정 메뉴는 담긴 값이 있는 행에서만 연다(MHS2612-MS-61)(꺼서 비울 길을 남긴다 · house-entry-judgment-scope.ts) */}
       {houseEntrySpecialExclusionVisible(house, hideSurchargeInputs) && (
         <HouseEntrySpecialExclusionSection house={house} onUpdate={onUpdate} popDeclineBlockShown={popDeclineBlockShown} />

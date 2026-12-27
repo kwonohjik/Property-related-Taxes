@@ -58,6 +58,8 @@ interface Props {
    * 1세대1주택 판정 메뉴는 유형을 결론에 쓰지 않아 넘기지 않는다.
    */
   rentalTypeRequired?: boolean;
+  /** 양도일 — 유형 필수의 카드 이동 행 예외가 양도일 2020.8.18. 이후에만 선다(C2-V1 · ⑧ · ⑫와 같은 술어). */
+  transferDate?: string;
 }
 
 /**
@@ -126,6 +128,7 @@ export function HouseEntryRentalTypeSection({
   urbanLifeSharedHint,
   rosterTaxIncentiveSent,
   rentalTypeRequired = false,
+  transferDate,
 }: Props) {
   const rentalType = house.rentalType;
   let fields: Array<keyof RentalDeclaration> = rentalType ? [...TYPE_FIELDS[rentalType]] : [];
@@ -151,7 +154,7 @@ export function HouseEntryRentalTypeSection({
         <label className="block text-caption text-muted-foreground font-medium">
           장기임대주택 유형 <span className="text-muted-foreground font-normal">{isGiftRentalCardRowId(idPrefix)
             ? "(옮긴 증여 승계 임대 호 — 유형을 골라야 계산할 수 있습니다)"
-            : rentalTypeRequired && !rentalCardPreAddendaAutoCancelRow({ ...house, id: idPrefix })
+            : rentalTypeRequired && !rentalCardPreAddendaAutoCancelRow({ ...house, id: idPrefix }, transferDate)
               ? "(유형을 골라야 계산할 수 있습니다)" /* SR1225-12 */
               : null}</span>
         </label>

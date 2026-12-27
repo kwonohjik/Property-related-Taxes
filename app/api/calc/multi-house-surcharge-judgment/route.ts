@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
   const parsed = requestSchema.safeParse(json.body);
   if (!parsed.success) return judgmentZodErrorResponse(parsed.error, "multi-house-surcharge-judgment route");
   // SR1225-12 — 장기임대 선언 행의 유형 필수(계산기 route와 같은 가드 · 1세대1주택 판정 route는 받지 않는다)
-  const rentalTypeErrors = rentalTypeRequiredFieldErrors(parsed.data.property.houses, "property.houses");
+  const rentalTypeErrors = rentalTypeRequiredFieldErrors(parsed.data.property.houses, parsed.data.property.transferDate, "property.houses");
   if (rentalTypeErrors) {
     return NextResponse.json({ error: { code: TaxErrorCode.INVALID_INPUT, message: "입력값이 올바르지 않습니다", fieldErrors: rentalTypeErrors } }, { status: 400 });
   }

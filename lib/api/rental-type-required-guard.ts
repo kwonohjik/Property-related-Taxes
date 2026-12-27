@@ -11,14 +11,18 @@ import { rentalTypeRequiredMissing } from "@/lib/calc/rental-type-required-scope
 
 type RentalTypeRow = Parameters<typeof rentalTypeRequiredMissing>[0];
 
-/** 유형이 빈 장기임대 행의 오류를 `fieldErrors` 모양(경로 → 메시지 배열)으로 돌려준다. 문제 없으면 `undefined`. */
+/**
+ * 유형이 빈 장기임대 행의 오류를 `fieldErrors` 모양(경로 → 메시지 배열)으로 돌려준다. 문제 없으면 `undefined`.
+ * @param transferDate 그 자산의 양도일 — 카드 이동 행 예외가 양도일 2020.8.18. 이후에만 선다(C2-V1 · ⑧과 같은 인자).
+ */
 export function rentalTypeRequiredFieldErrors(
   houses: readonly RentalTypeRow[] | undefined,
+  transferDate: string | undefined,
   pathPrefix = "houses",
 ): Record<string, string[]> | undefined {
   const errors: Record<string, string[]> = {};
   (houses ?? []).forEach((h, i) => {
-    if (rentalTypeRequiredMissing(h)) errors[`${pathPrefix}.${i}.rentalType`] = [RENTAL_TYPE_REQUIRED_MESSAGE];
+    if (rentalTypeRequiredMissing(h, transferDate)) errors[`${pathPrefix}.${i}.rentalType`] = [RENTAL_TYPE_REQUIRED_MESSAGE];
   });
   return Object.keys(errors).length > 0 ? errors : undefined;
 }
