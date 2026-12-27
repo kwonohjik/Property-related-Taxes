@@ -229,6 +229,8 @@ export function calculateBundledTransfer(
     mixedBgDetailsByAsset[assetId] = breakdown;
   };
   const mixedRentalNotices: string[] = [];
+  const mixedSkippedDeductions = new Map<string, string>();
+  const onMixedSkippedDeduction = (assetId: string, notice: string) => void mixedSkippedDeductions.set(assetId, notice);
   // SR1225-22 — 겸용 자산별 중과 판정 기준시가(자산 id 키). 명부는 세대 사실을 덮은 뒤에야 정해지므로 카드 목록이 다 만들어진 뒤 싣는다.
   const mixedSellingStd: Record<string, number> = {};
   const onMixedSellingStd = (assetId: string, price: number) => {
@@ -311,6 +313,7 @@ export function calculateBundledTransfer(
             isAxisB: isFullFractionalBundle,
             onMixedBgDetail,
             onNblNotices: (n) => mixedRentalNotices.push(...n), // NBL2611-C5 — 같은 sink(마지막에 중복 문장은 거른다)
+            onMixedSkippedDeduction,
             onMixedSellingStd,
             rentalResidence: { input: engineInput, onNotices: (n) => mixedRentalNotices.push(...n) },
           },
@@ -418,6 +421,7 @@ export function calculateBundledTransfer(
       isAxisB: isFullFractionalBundle,
       onMixedBgDetail,
       onMixedNblNotices: (n) => mixedRentalNotices.push(...n), // NBL2611-C5
+      onMixedSkippedDeduction,
       onMixedSellingStd,
       // D2-R1 — 아래 두 덮어쓰기가 카드에 실을 세대 사실을 겸용 서브엔진도 본다(§155② · §155⑥⑦⑧)
       mixedHouseholdFacts:
@@ -494,6 +498,12 @@ export function calculateBundledTransfer(
   // 주택 카드의 단건 엔진이 이미 낸 문장(0061 — `[자산명]` 접두)은 다시 싣지 않는다.
   for (const notice of mixedRentalNotices) {
     if (!aggregated.warnings.some((w) => w.includes(notice))) aggregated.warnings.push(notice);
+  }
+  // D1-V8 — 그 자산의 카드가 스스로 낸 조문(과세분이 있는 주택 카드)은 겹쳐 싣지 않는다.
+  for (const [assetId, notice] of mixedSkippedDeductions) {
+    const article = notice.replace(/^\[.*?\] /, "").split(" — ")[0];
+    const cards = aggregated.properties.filter((p) => p.propertyId.endsWith(`#${assetId}`));
+    if (!cards.some((p) => p.steps.some((s) => s.label.startsWith(article)))) aggregated.warnings.push(notice);
   }
   // 일반건물 부담부증여 × 본인 신축 §114조의2 가산세가 붙었으면 고지(Q-14) — 단건(`runActualGeneralBuildingOnce`)과 같은 문구·같은 조건.
   //   전 자산 부담부증여 묶음에서 카드의 `penaltyAxis`는 GB 부담부증여 카드만 싣는다(일반 양도 GB 카드의 감정 신호는 혼합 묶음이라 ⑧이 막는다).
