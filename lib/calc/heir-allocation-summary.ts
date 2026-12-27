@@ -651,6 +651,10 @@ export function buildSummaryTable(
         (manualNonHeir?.giftTaxBase ?? 0);
   // 비환급 고지 금액은 요약 기준 — 배부 echo는 ⑬에 못 넣고 남은 금액이라 배분 형태에 따라 적거나 없다
   const specialCreditNonRefundable = result.creditDetail?.specialTreatmentNonRefundable ?? 0;
+  // 표에 실제로 들어 있는 특례 공제(⑫c + 초과분 재배부)가 요약 공제액보다 많은 만큼만 — 수증자를 고르지 않은 특례 행은 표에 없다
+  const specialCreditInRows =
+    Object.values(perHeirEngine).reduce((s, p) => (p?.isTaxPayer === false ? s : s + (p?.priorGiftSpecialCredit ?? 0)), 0) +
+    priorGiftOverflowShareTotal;
 
   return {
     heirOrder,
@@ -671,7 +675,10 @@ export function buildSummaryTable(
     specialCreditNonRefundable,
     specialCreditNonRefundableInRows: Math.max(
       0,
-      specialCreditNonRefundable - (result.heirAllocationResult?.specialCreditNonRefundable ?? 0),
+      Math.min(
+        specialCreditNonRefundable - (result.heirAllocationResult?.specialCreditNonRefundable ?? 0),
+        specialCreditInRows - (result.creditDetail?.specialTreatmentCredit ?? 0),
+      ),
     ),
     // creditDetail.giftTaxCredit = 일반 §28 공제(특례는 specialTreatmentCredit 별도 — inheritance-gift-tax-credit.ts 반환)
     specialCreditBasisAdjusted:

@@ -78,6 +78,30 @@ describe("N-54 — 비환급 고지 금액은 요약 기준", () => {
     expect(new Set(amounts).size).toBe(1);
   });
 
+  it("수증자를 고르지 않은 특례 행은 표에 없다 — 「표에 들어 있다」고 하지 않는다(다른 상속인 특례 행과 섞여도)", () => {
+    const unassigned = {
+      giftDate: "2020-01-01", isHeir: false, beneficiaryType: "legatee", doneeRelation: "lineal_descendant",
+      giftAmount: 1_500_000_000, giftTaxPaid: 400_000_000, specialTreatmentType: "startup",
+    } as PriorGift;
+    const heirs = [A, B];
+    for (const gifts of [[unassigned], [unassigned, special("startup", 900_000_000)]]) {
+      for (const to of ["a", "b"]) {
+        const r = calcInheritanceTax(input(heirs, to, 100_000_000, gifts));
+        const data = buildSummaryTable(r, heirs);
+        const nr = r.creditDetail!.specialTreatmentNonRefundable!;
+        expect(nr).toBeGreaterThan(0);
+        // 표의 특례 공제 합 − 요약 공제액이 「표에 들어 있는 비환급액」의 상한
+        const inTable = Object.values(r.heirAllocationResult!.perHeir).reduce(
+          (s, p) => s + (p.priorGiftSpecialCredit ?? 0) + (p.priorGiftOverflowShare ?? 0), 0,
+        );
+        expect(data.specialCreditNonRefundableInRows).toBeLessThanOrEqual(Math.max(0, inTable - r.creditDetail!.specialTreatmentCredit!));
+        const text = buildAllocationNotices(data, r.finalTax).find((n) => n.key === "special-credit-non-refundable-note")!.text;
+        expect(text).toContain(`중 ${nr.toLocaleString("ko-KR")}원은 공제할 상속세가 남지 않아`);
+        expect(text).toContain("이 금액은 ⑬~⑮ 합계에 들어가지 않습니다.");
+      }
+    }
+  });
+
   it("요약 비환급액이 없는 결과(옛 이력 포함)는 고지하지 않는다", () => {
     const heirs = [W, A, B];
     const r = calcInheritanceTax(input(heirs, "w", 100_000_000, [special("startup", 200_000_000), general]));
