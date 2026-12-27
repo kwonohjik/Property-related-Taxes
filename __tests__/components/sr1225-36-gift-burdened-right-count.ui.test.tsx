@@ -32,8 +32,8 @@ const start = {
 } as unknown as EstateItem;
 
 let latest: EstateItem | undefined;
-function Harness() {
-  const [it, setIt] = useState(start);
+function Harness({ initial = start }: { initial?: EstateItem }) {
+  const [it, setIt] = useState(initial);
   return (
     <EstateBodyRealEstate
       item={it}
@@ -57,6 +57,27 @@ describe("SR1225-36 권리 수 칸", () => {
     fireEvent.change(input, { target: { value: "2" } });
     expect(latest!.burdenedGiftTransferTax!.householdRightCount).toBe(2);
     fireEvent.change(input, { target: { value: "" } });
+    expect(latest!.burdenedGiftTransferTax!.householdRightCount).toBeUndefined();
+  });
+
+  it("건물의 「주택 여부」를 끄면 권리 수도 지운다(주택 전용 값)", () => {
+    render(
+      <Harness
+        initial={
+          {
+            ...start,
+            category: "real_estate_building",
+            burdenedGiftTransferTax: {
+              ...start.burdenedGiftTransferTax!,
+              isHousing: true,
+              householdRightCount: 1,
+            },
+          } as EstateItem
+        }
+      />,
+    );
+    fireEvent.click(screen.getByTestId("bg-transfer-is-housing").querySelector("input, [role=switch]") ?? screen.getByTestId("bg-transfer-is-housing"));
+    expect(latest!.burdenedGiftTransferTax!.isHousing).toBeUndefined();
     expect(latest!.burdenedGiftTransferTax!.householdRightCount).toBeUndefined();
   });
 });
