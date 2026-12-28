@@ -207,6 +207,17 @@ export function selfRebuiltHousePayload(primary: (SellingAsset & SelfRebuildExtr
   };
 }
 
+/**
+ * ⑧ — 「헐린 주택에서 거주한 개월」 칸의 값이 거주기간에 통산되는 입력인가(거주 상한 오류에 그 칸을 안내). 원조합원이 「취득일」에 헐기 전 날짜를 넣었으면
+ * (판정 메뉴 규약) 「거주기간」 칸이 이미 전 기간을 받으므로 안내하지 않는다.
+ */
+export function selfRebuildPriorResidenceHintOpen(primary: SellingAsset | undefined): boolean {
+  if (primary?.assetKind !== "housing" || primary.isMixedUseHouse || !extendsExistingHouse(primary.sellingHouseRebuildKind)) return false;
+  if (primary.sellingHouseRebuildKind !== "original_member_house") return true;
+  const previous = primary.sellingHouseExistingAcquisitionDate;
+  return !!previous && previous < (primaryAcquisitionDateOf(primary as AssetForm) ?? "");
+}
+
 type SelfRebuildExtra = Partial<Pick<AssetForm, "selfRebuildDemolitionDate" | "selfRebuildPriorResidenceMonths">>;
 
 /** ⑧ — 헐고 다시 지은 주택의 날짜·거주 개월 모순. 비운 멸실일은 막지 않는다(통산하지 않고 결과에 확인 필요). */
