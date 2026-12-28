@@ -64,6 +64,8 @@ import {
 import { buildFailMessage } from "./fail-messages";
 import { terminationDutyYears } from "./fail-messages";
 import { checkPhrp154_10Eligibility } from "./phrp-154-10";
+import { rentalRebuiltResidenceNotice } from "../../one-house/rental-rebuilt-residence";
+import type { RentalRebuiltResidence } from "../../one-house/rental-rebuilt-residence";
 import { priorResidenceTransferDateRange, priorResidenceRangeMessage } from "./prior-residence-range";
 import { registeredDateOf } from "../../rental-article/registered-date";
 import type {
@@ -103,6 +105,8 @@ export type EligibilityContext = {
    * 이르면 그 사이 날짜를 막지 않고 확인 필요로 둔다. 없으면 본인 취득일만 본다.
    */
   residenceHoldingStartDate?: Date;
+  /** A의 거주기간에 더해진 헐린 주택 거주(`rentalRebuiltResidence`) — 확인 필요 고지 전용. */
+  rebuiltResidence?: RentalRebuiltResidence;
 } & Pick<
   RentalHousingExceptionInput,
   | "postRegistrationResidenceMonths"
@@ -236,6 +240,10 @@ export function checkEligibility(
     residenceFailReasons.push(
       `거주주택 거주기간 2년 미충족 (현재: ${residenceLiveYears}년)`,
     );
+  }
+  // 헐린 주택 거주를 A의 거주기간에 더한 결과는 충족·불충족 모두 알린다(상생임대는 거주기간 제한이 없어 더한 개월을 쓰지 않는다).
+  if (ctx?.scenario === "A" && !winWinResidenceExempt && ctx.rebuiltResidence) {
+    notices.push(rentalRebuiltResidenceNotice(ctx.rebuiltResidence));
   }
 
   /**
