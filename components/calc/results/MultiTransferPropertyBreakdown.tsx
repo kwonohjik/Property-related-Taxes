@@ -40,6 +40,7 @@ import { isPhdApartment } from "@/components/calc/results/transfer/phd-housing-t
 import { nblExclusionBadgeText } from "@/components/calc/results/transfer/nbl-surcharge-exclusion-label";
 import { bgOwnedPartOfResult } from "@/lib/calc/bg-owner-split-result";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { splitSurchargeBaseRate } from "@/components/calc/results/transfer/comparative-tax-display";
 import { localIncomeTaxDetailEcho, localIncomeTaxOf, resolveLocalIncomeTax } from "@/lib/tax-engine/transfer-local-income-tax";
 import { rhPartialBasis } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
 import { filingNontaxableIncomeOf } from "@/components/calc/results/transfer/DetailedStatementRhPartialFormulas";
@@ -344,6 +345,7 @@ export function PropertyBreakdownAccordion({
   // 🔴 중과는 `appliedRate`에 이미 들어 있다 — 더하면 이중 계상이다(위 `resolveRefCalculatedTax` 주석).
   const effectiveRate = breakdown.appliedRate ?? 0;
   const refCalculatedTax = resolveRefCalculatedTax(breakdown);
+  const splitBaseRate = splitSurchargeBaseRate(breakdown.taxBaseShare, effectiveRate, breakdown.surchargeRate, breakdown.progressiveDeduction, refCalculatedTax);
   const refDeterminedTax =
     typeof breakdown.refDeterminedTax === "number"
       ? breakdown.refDeterminedTax
@@ -522,7 +524,9 @@ export function PropertyBreakdownAccordion({
                   label="산출세액 (참고)"
                   formula={
                     breakdown.refCalculatedTaxNote ??
-                    (breakdown.progressiveDeduction > 0
+                    (splitBaseRate !== undefined
+                      ? `(과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 기본세율 ${(splitBaseRate * 100).toFixed(0)}% − 누진공제 ${formatKRW(breakdown.progressiveDeduction)}) + 과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 중과 가산 ${((breakdown.surchargeRate ?? 0) * 100).toFixed(0)}%`
+                      : breakdown.progressiveDeduction > 0
                       ? `과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 세율 ${(effectiveRate * 100).toFixed(0)}%${breakdown.surchargeRate ? ` (중과 ${(breakdown.surchargeRate * 100).toFixed(0)}%p 포함)` : ""} − 누진공제 ${formatKRW(breakdown.progressiveDeduction)}`
                       : `과세표준 기여분 ${formatKRW(breakdown.taxBaseShare)} × 세율 ${(effectiveRate * 100).toFixed(0)}%`)
                   }

@@ -281,8 +281,7 @@ export function computeAggregateOnce(
     calculatedTaxByGeneral,
     calculatedTax: calculatedTaxBeforeReduction,
     comparedTaxApplied: comparedBeforeReduction,
-    assetPartTax,
-    assetRecomputedNote,
+    assetApplied,
     clause8TaxBase,
     clause8Tax,
     clause1BucketTaxBase,
@@ -594,8 +593,7 @@ export function computeAggregateOnce(
     lossOffsetFromOther,
     incomeAfterOffset,
     incomeDeductionReducible,
-    assetPartTax,
-    assetRecomputedNote,
+    assetApplied,
     assetLocalDelta,
   });
 
