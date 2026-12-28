@@ -7,7 +7,6 @@
 
 import React from "react";
 import { Document, Page, View, Text } from "@react-pdf/renderer";
-import { BESSHI_FONT_STACK } from "./fonts";
 import { registerFonts } from "./fonts";
 import { s, C } from "./besshi-pdf-styles";
 import type { Buppyo3Data, Besshi5Data, Besshi1Data } from "@/lib/calc/deduction-besshi-data";
@@ -78,7 +77,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
           </View>
         ))}
         <PadRows count={Math.max(0, BP3.rowsDebt - d.debtRows.length)} widths={DE} amtIdx={[6]} />
-        <View style={b1RowS}><Cell w={sum(DE)} kind="head">⑦ 계</Cell><Cell w={DE[6]} kind="amt" numbered>{f(d.debtTotal)}</Cell></View>
+        <View style={b1RowS}><Cell w={sum(DE)} kind="head">⑦ 계</Cell><Cell w={DE[6]} kind="amt">{f(d.debtTotal)}</Cell></View>
       </View>
       {d.combinedDebtUtilityRow ? (
         <Text style={{ fontSize: 7, color: "#374151", marginTop: -4, marginBottom: 4 }}>{BP3_COMBINED_DEBT_NOTE}</Text>
@@ -98,7 +97,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
           </View>
         ))}
         <PadRows count={Math.max(0, BP3.rowsUtility - d.utilityRows.length)} widths={UT} amtIdx={[3]} />
-        <View style={b1RowS}><Cell w={sum(UT)} kind="head">⑫ 계</Cell><Cell w={UT[3]} kind="amt" numbered>{f(d.utilityTotal)}</Cell></View>
+        <View style={b1RowS}><Cell w={sum(UT)} kind="head">⑫ 계</Cell><Cell w={UT[3]} kind="amt">{f(d.utilityTotal)}</Cell></View>
       </View>
 
       {/* 다. 장례비용 */}
@@ -115,7 +114,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
           </View>
         ))}
         <PadRows count={Math.max(0, BP3.rowsFuneral - d.funeralRows.length)} widths={FU} amtIdx={[3]} />
-        <View style={b1RowS}><Cell w={sum(FU)} kind="head">⑰ 계</Cell><Cell w={FU[3]} kind="amt" numbered>{f(d.funeralTotal)}</Cell></View>
+        <View style={b1RowS}><Cell w={sum(FU)} kind="head">⑰ 계</Cell><Cell w={FU[3]} kind="amt">{f(d.funeralTotal)}</Cell></View>
       </View>
 
       {/* 라. 상속공제 — 제목·표를 한 덩어리로 다음 쪽에 넘긴다(쪽 경계에서 행이 갈라지지 않게 — r2-print-layout-08) */}
@@ -129,7 +128,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
           return (
             <View key={row.key} style={b1RowS}>
               <Cell w={DD[0]} kind="val">{`${grp ? `[${grp}] ` : ""}${row.no} ${row.label}`}</Cell>
-              <Cell w={DD[1]} kind="amt" numbered>{txt}</Cell>
+              <Cell w={DD[1]} kind="amt">{txt}</Cell>
             </View>
           );
         })}
@@ -163,7 +162,7 @@ function B5FinancialTable({ rows, totalLabel, total }: {
         </View>
       ))}
       <PadRows count={Math.max(0, B5.rows - rows.length)} widths={FN} amtIdx={[5]} />
-      <View style={b1RowS}><Cell w={sum} kind="head">{totalLabel}</Cell><Cell w={FN[5]} kind="amt" numbered>{f(total)}</Cell></View>
+      <View style={b1RowS}><Cell w={sum} kind="head">{totalLabel}</Cell><Cell w={FN[5]} kind="amt">{f(total)}</Cell></View>
     </View>
   );
 }
@@ -214,13 +213,13 @@ function Besshi5Page({ d }: { d: Besshi5Data }) {
       <Text style={b1SectionTitle}>3. 금융재산 상속공제금액</Text>
       <View style={b1Wrap}>
         <View style={b1RowS}>
-          <Cell w={AM[0]} kind="val">③ 순금융재산가액 (① − ②)</Cell><Cell w={AM[1]} kind="amt" numbered>{f(d.netFinancial)}</Cell>
+          <Cell w={AM[0]} kind="val">③ 순금융재산가액 (① − ②)</Cell><Cell w={AM[1]} kind="amt">{f(d.netFinancial)}</Cell>
         </View>
         <View style={b1RowS}>
-          <Cell w={AM[0]} kind="val">④ 금융재산 상속공제 한도액</Cell><Cell w={AM[1]} kind="amt" numbered>{f(d.capLimit)}</Cell>
+          <Cell w={AM[0]} kind="val">④ 금융재산 상속공제 한도액</Cell><Cell w={AM[1]} kind="amt">{f(d.capLimit)}</Cell>
         </View>
         <View style={b1RowS}>
-          <Cell w={AM[0]} kind="val">⑤ 금융재산 상속공제금액 (③과 ④ 중 적은 금액)</Cell><Cell w={AM[1]} kind="amt" numbered>{f(d.deduction)}</Cell>
+          <Cell w={AM[0]} kind="val">⑤ 금융재산 상속공제금액 (③과 ④ 중 적은 금액)</Cell><Cell w={AM[1]} kind="amt">{f(d.deduction)}</Cell>
         </View>
       </View>
 
@@ -266,16 +265,9 @@ const b1SectionTitle = { fontSize: 9, fontWeight: 700 as const, marginTop: 6, ma
 
 const b1SubLabel = { fontSize: 8, color: "#374151", marginTop: 4, marginBottom: 2 };
 
-// 항목 번호(①~㉛)는 대체 글꼴(BesshiEnclosed)로 그려져 그 칸의 글자 기준선이 내려간다. 번호 행의 금액 칸(numbered)은
-// 같은 글꼴의 공백을 앞에 둬 항목명과 기준선을 맞춘다(오른쪽 정렬이라 숫자 위치는 그대로다).
-function Cell({ w, kind, numbered, children }: { w: string; kind: "head" | "val" | "amt"; numbered?: boolean; children?: React.ReactNode }) {
+function Cell({ w, kind, children }: { w: string; kind: "head" | "val" | "amt"; children?: React.ReactNode }) {
   const base = kind === "head" ? b1Head : kind === "amt" ? b1Amt : b1Val;
-  return (
-    <Text style={{ ...base, width: w }}>
-      {numbered ? <Text style={{ fontFamily: BESSHI_FONT_STACK[1] }}> </Text> : null}
-      {children}
-    </Text>
-  );
+  return <Text style={{ ...base, width: w }}>{children}</Text>;
 }
 function b1chk(label: string, on: boolean | undefined): string {
   return `${on ? "[√]" : "[ ]"} ${label}`;

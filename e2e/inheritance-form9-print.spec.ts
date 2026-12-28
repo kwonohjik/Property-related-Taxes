@@ -13,6 +13,7 @@ import fs from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 
 import { fillDateAndVerify, addLandAsset, nextSteps, calcAndWaitResult, addHeir } from "./_helpers/tax-flow";
+import { setupAddress } from "./_helpers/fill-address";
 
 // PDF 글꼴은 CDN에서 받는다 — rate-limit 우회 헤더가 붙으면 CORS에 막혀 「⚠ PDF 오류」가 된다
 test.use({ extraHTTPHeaders: {} });
@@ -48,10 +49,11 @@ async function readPdf(data: Uint8Array): Promise<PdfPage[]> {
 const squash = (p: PdfPage) => p.items.map((it) => it.str).join("").replace(/\s/g, "");
 const find = (p: PdfPage, needle: string) => p.items.find((it) => it.str.replace(/\s/g, "").includes(needle));
 
-async function toResult(page: Page) {
+async function toResult(page: Page, decedentAddress?: string) {
   await page.goto("/calc/inheritance-tax");
   await page.getByPlaceholder("성명").first().fill("홍길동");
   await fillDateAndVerify(page, { year: "2026", month: "3", day: "5" });
+  if (decedentAddress) await setupAddress(page, undefined, decedentAddress);
   await addHeir(page, "heir", "child", { residentNumber: "900202-2000000" });
   await page.getByRole("button", { name: /^다음/ }).click();
   await addLandAsset(page, { area: "3000", unitPrice: "1000000" });
@@ -109,7 +111,8 @@ test.describe("상속세 별지 제9호서식 — 인쇄·PDF 쪽 배치", () =>
 
   test("N-77: PDF는 좌우 2단 서식이 1쪽에 다 들어가고, 넘어간 쪽에는 서식 이름이 있다", async ({ page }) => {
     test.setTimeout(150_000);
-    await toResult(page);
+    // ⑪ 주소 칸이 여러 줄이 되어 「계산 상세 주석」이 2쪽으로 넘어가는 시료
+    await toResult(page, "서울특별시 강남구 테스트동 1-1 ".repeat(12).trim());
     const button = page.getByTestId("ff9-pdf-button");
     await expect(button).toHaveText(/별지9호 PDF/, { timeout: 60_000 });
     const download = page.waitForEvent("download", { timeout: 60_000 });

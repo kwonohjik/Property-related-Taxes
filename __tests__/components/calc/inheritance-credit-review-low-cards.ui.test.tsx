@@ -219,6 +219,27 @@ describe("N-60 상속개시일별 신고세액공제율", () => {
   });
 });
 
+describe("N-28 외국납부세액공제 요약 — 국외 과세표준을 비우면 그렇게 적는다", () => {
+  const S = { value: 0, reason: "", breakdown: [], isApplicable: false };
+  const AUTOS: Step4Autos = { spouse: S, netFin: S, cohabit: { ...S, securedDebt: 0 }, farming: S, legatee: S };
+  it.each([
+    ["150,000,000", "", "외국납부세액공제(국외 과세표준 미입력)"],
+    ["150,000,000", "600,000,000", "외국납부세액공제"],
+    ["0", "", null],
+  ])("외국세액 「%s」 · 국외 과세표준 「%s」 → %s", (foreignTaxPaid, foreignInheritanceTaxBase, label) => {
+    const form: FormState = { ...INITIAL_FORM, deathDate: "2025-07-01", foreignTaxPaid, foreignInheritanceTaxBase };
+    render(<InheritanceReviewSummary form={form} autos={AUTOS} />);
+    if (label) expect(screen.getByText(label)).toBeTruthy();
+    else expect(screen.queryByText(/외국납부세액공제/)).toBeNull();
+  });
+
+  it("비거주자는 값이 남아 있어도 적지 않는다", () => {
+    const form: FormState = { ...INITIAL_FORM, deathDate: "2025-07-01", decedentType: "non_resident", foreignTaxPaid: "150,000,000" };
+    render(<InheritanceReviewSummary form={form} autos={AUTOS} />);
+    expect(screen.queryByText(/외국납부세액공제/)).toBeNull();
+  });
+});
+
 describe("N-62 기한 후 신고 — 신고세액공제 0원 사유", () => {
   const REASON = "신고세액공제 = 0 (상증법 §69 — 법정신고기한 내에 신고하지 않음)";
   const ROW14 = "신고세액공제 (법정신고기한 내 신고가 아니라 공제 없음)";

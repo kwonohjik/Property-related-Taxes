@@ -26,8 +26,10 @@ import {
 } from "@/components/ui/dialog";
 import { CurrencyInput, formatKRW, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
+import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
-import { calcMultipleFamilyBusinessDeduction } from "@/lib/tax-engine/deductions/family-business";
+import { appliesScaleUpRequirement, calcMultipleFamilyBusinessDeduction } from "@/lib/tax-engine/deductions/family-business";
+import { isUsedAdditionalBusiness, lacksScaleUpConfirmation } from "@/lib/tax-engine/deductions/family-business-scale-up";
 import type { FamilyBusinessUnit } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -37,6 +39,9 @@ export type AdditionalFamilyBusiness = {
   /** 이 가업에 속한 자산 카드 */
   estateItemIds?: string[];
   label?: string;
+  /** 2016년 상속만 — 기업 규모와 「규모의 확대 등」 확인 */
+  enterpriseSize?: "sme" | "medium";
+  scaleUpFromSmeConfirmed?: boolean;
 };
 
 interface Props {
@@ -65,6 +70,8 @@ interface Props {
    * undefined(판정 전)는 종전 동작을 보존한다.
    */
   eligible?: boolean;
+  /** 2016년 — 주 가업이 「규모의 확대 등」 확인이 없어 빠진다(순차공제 미리보기에서 제외) */
+  mainExcluded?: boolean;
   /** 공제액 직접 입력 — 순차공제를 계산하지 않는다 */
   hidePreview?: boolean;
 }
@@ -79,35 +86,46 @@ export function FbAdditionalBusinessesSection({
   allowTyped = false,
   deathDate,
   eligible,
+  mainExcluded = false,
   hidePreview = false,
 }: Props) {
   const isActive = value !== undefined;
   const [discardOpen, setDiscardOpen] = useState(false);
 
   const list = value ?? [];
+  // 2016년 상속은 기업마다 규모를 묻는다. 직접 입력한 공제액에는 요건을 판정하지 않는다
+  const asksSize = appliesScaleUpRequirement(deathDate) && !hidePreview;
+  const assetIds = assets.map((a) => a.id);
+  /** 규모를 고르지 않은 행이 있으면 계산이 막힌다 — 미리보기를 내지 않는다 */
+  const sizeMissing =
+    asksSize && list.some((b) => b.enterpriseSize === undefined && isUsedAdditionalBusiness(b, assetIds));
 
   // 미리보기 — 엔진 단일 소스 (주 가업 + 추가 가업)
   const preview = useMemo(() => {
     if (!value || value.length === 0) return null;
     // 자격 미충족이면 엔진이 순차공제를 계산하지 않는다 — 미리보기도 숨긴다 (IG-123).
-    if (eligible === false) return null;
+    if (eligible === false || sizeMissing) return null;
     const units: FamilyBusinessUnit[] = [
-      { operatingYears: mainOperatingYears, value: mainValue, label: "주 가업" },
-      ...value.map((b, i) => ({
-        operatingYears: b.operatingYears,
-        value: linkedValues?.[i] ?? b.businessValue,
-        label: b.label?.trim() || undefined,
-      })),
+      ...(mainExcluded ? [] : [{ operatingYears: mainOperatingYears, value: mainValue, label: "주 가업" }]),
+      ...value.flatMap((b, i) =>
+        lacksScaleUpConfirmation(b, deathDate)
+          ? []
+          : [{
+              operatingYears: b.operatingYears,
+              value: linkedValues?.[i] ?? b.businessValue,
+              label: b.label?.trim() || undefined,
+            }],
+      ),
     ];
     return calcMultipleFamilyBusinessDeduction(units, deathDate);
-  }, [value, linkedValues, mainOperatingYears, mainValue, deathDate, eligible]);
+  }, [value, linkedValues, mainOperatingYears, mainValue, deathDate, eligible, mainExcluded, sizeMissing]);
 
   /** 지금 있는 가업 자산만 — 지운 카드의 id는 세지 않는다 */
   const linkedOf = (b: AdditionalFamilyBusiness) =>
     (b.estateItemIds ?? []).filter((id) => assets.some((a) => a.id === id));
   const linkedTo = (assetId: string) => list.findIndex((b) => b.estateItemIds?.includes(assetId));
 
-  const hasData = list.some((b) => b.operatingYears > 0 || b.businessValue > 0 || b.estateItemIds?.length || (b.label ?? "").trim());
+  const hasData = list.some((b) => b.operatingYears > 0 || b.businessValue > 0 || b.estateItemIds?.length || (b.label ?? "").trim() || b.enterpriseSize);
 
   const handleToggleOn = () => onChange([{ operatingYears: 0, businessValue: 0 }]);
   const handleToggleOff = () => {
@@ -241,6 +259,32 @@ export function FbAdditionalBusinessesSection({
                   </div>
                 )}
               </div>
+              {asksSize && (
+                <div className="space-y-1.5" data-testid={`fb-additional-size-${idx}`}>
+                  <p className="text-caption font-medium text-sky-700 dark:text-sky-300">이 가업의 기업 규모 (상증법 §18②1)</p>
+                  <RadioCardGroup<"sme" | "medium">
+                    name={`fb-additional-size-${idx}`}
+                    layout="inline"
+                    tone="sky"
+                    value={b.enterpriseSize ?? ""}
+                    options={[
+                      { value: "sme", label: "중소기업" },
+                      { value: "medium", label: "중견기업" },
+                    ]}
+                    onChange={(v) => updateItem(idx, { enterpriseSize: v })}
+                  />
+                  {b.enterpriseSize === "medium" && (
+                    <ToggleCard
+                      tone="sky"
+                      size="sm"
+                      title="규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업"
+                      description="조특령 §2① 단서(자산총액 5천억원 이상)에 해당하거나 같은 항 1호의 중소기업기준을 넘었고(재산세과-128), 직전 사업연도 매출액이 3천억원 미만이며 상호출자제한기업집단 밖인 기업입니다. 끄면 이 가업은 공제에서 빠집니다."
+                      checked={b.scaleUpFromSmeConfirmed ?? false}
+                      onCheckedChange={(v) => updateItem(idx, { scaleUpFromSmeConfirmed: v || undefined })}
+                    />
+                  )}
+                </div>
+              )}
               {(b.businessValue > 0 || linkedOf(b).length > 0) && b.operatingYears > 0 && b.operatingYears < 10 && (
                 <p className="text-micro text-rose-700 dark:text-rose-400">
                   ⚠️ 영위 10년 미만은 가업이 아닙니다 (상증법 §18의2① 가업 정의).

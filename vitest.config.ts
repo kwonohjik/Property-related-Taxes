@@ -72,7 +72,10 @@ const DOM_TS = [
  *    (주간 · `--isolate`로 전건 격리 실행)이다. 공유 쪽에서만 깨지는 테스트를 발견하면 그 파일을
  *    `FORCE_ISOLATED`에 넣는다.
  */
-const FORCE_ISOLATED: string[] = [];
+const FORCE_ISOLATED: string[] = [
+  // PDF 글꼴 저장소(전역)에 `registerFonts()`를 걸고 되돌리지 못한다
+  "__tests__/print/pdf-fallback-font-baseline.anchor.test.ts",
+];
 
 const ISOLATION_PATTERN =
   /vi\.(mock|doMock|stubGlobal|stubEnv|resetModules|spyOn|useFakeTimers|setSystemTime)\b|\buse[A-Z]\w*Store\b|indexeddb|indexedDB|Dexie|sessionStorage|localStorage|process\.env(\.\w+|\[[^\]]+\])\s*=[^=]|delete process\.env|(globalThis|global)\.[A-Za-z_$]+\s*=[^=]/;

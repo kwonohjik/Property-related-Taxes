@@ -45,6 +45,8 @@ export function familyBusinessReasonLabel(
       : usesPriorYearRevenue(ctx.deathDate)
         ? `직전 사업연도 매출액이 ${revenueLimit}원 이상 (${PRIOR_YEAR_REVENUE_BASIS})`
         : `직전 3개 사업연도 평균 매출액이 ${revenueLimit}원 이상 (${averageRevenueBasis(ctx.deathDate)})`,
+    scale_up_from_sme_unconfirmed:
+      "중견기업 — 「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」인지 확인되지 않음 (상증법 §18②1 · 2016년 상속)",
     industry_not_eligible: "별표 업종 외 사업 (상증령 §15①1호·②1호)",
     decedent_ceo_requirement_failed: "피상속인 대표이사 재직 요건 미충족 (상증령 §15③1호 나)",
     decedent_majority_share_failed: `피상속인·특수관계인 지분 ${share.unlisted}%(상장 ${share.listed}%) 이상 10년 보유 요건 미충족 (상증령 §15③1호 가)`,

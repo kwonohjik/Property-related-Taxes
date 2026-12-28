@@ -43,6 +43,7 @@ import { autoComputeEditedPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
+import { isRecomputedCorporateHistoryRow } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftTaxSourceIsAuto } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftTaxSourceBeforeDoneeClear } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
@@ -151,6 +152,7 @@ export function GiftRowEditor({
   // 「📋 이력 기반」 배지가 남는 동안만 지킨다(렌더 시점 판정 — 가액·관계 등을 고쳐 배지가 지워지면 종전대로 자동 재계산).
   // 수증자 선택이 관계를 상속인 기준으로 바꾸는 것은 수정으로 보지 않는다(`hasUserEditedFields`). 이력에서 불러온 영리법인 행도 같다 —
   // 법인 상속인을 고르기만 해서는 이력 ⑩a를 단건 추정값으로 덮지 않고 「자동계산」 안내도 붙이지 않는다(사용자 결정 M-3).
+  // 예외: 같은 법인 행이 둘 이상이면 목록 갱신이 합산값으로 다시 계산하고 auto 표지를 붙인다(N-36 `isRecomputedCorporateHistoryRow`).
   // 영리법인 ↔ 일반 수증자 전환은 그 칸이 쓰이지 않게 되므로 잠그지 않는다(computeTaxPatch force).
   const historyTaxLocked = Boolean(gift.sourceCalculationId);
   // 상속 모드 자동 산식이 쓴 세액 칸 표지 — 증여 모드 행에는 쓰지 않는다(RO2612 별건 M)
@@ -212,7 +214,8 @@ export function GiftRowEditor({
     const next = { ...gift, giftDate, ...clearRound };
     const replaceable =
       Boolean(giftDate) &&
-      !gift.sourceCalculationId &&
+      (!gift.sourceCalculationId ||
+        (!showGiftPhaseA && siblings !== undefined && index < siblings.length && isRecomputedCorporateHistoryRow(siblings, index))) &&
       (showGiftPhaseA
         ? isReplaceablePriorGiftBaseTax(gift, gift.donor, gift.giftAmount ?? 0)
         : priorGiftTaxSourceIsAuto(gift) ??
@@ -651,7 +654,7 @@ export function GiftRowEditor({
         <GiftRowInheritanceTaxField
           gift={gift}
           userTouchedTax={userTouchedTax}
-          historyTaxLocked={historyTaxLocked}
+          historyTaxLocked={historyTaxLocked && !(isCorporate && gift.priorGiftTaxSource === "auto")}
           displayGiftTaxPaid={displayGiftTaxPaid}
           specialDirectTaxReason={specialDirectTaxReason}
           corporateFallbackTax={

@@ -60,6 +60,11 @@ export function giftHouseLandVisible(form: FormState): boolean {
   return isGiftLikeCause(form.acquisitionCause) || isFamilySale(form);
 }
 
+/** 「토지 (주택 외)」를 고른 무상취득 — 주택의 부속토지면 「주택」을 골라야 한다는 안내(§13의2① 괄호) */
+export function giftLandNoticeVisible(form: FormState): boolean {
+  return form.propertyType === "land" && isGiftLikeCause(form.acquisitionCause);
+}
+
 /** ④ body — 보이는 칸의 값만. 전체 주택 시가표준액은 기존 칸(wholeHouseStandardValue)을 함께 쓴다 */
 export function taxBaseBody(form: FormState): Record<string, unknown> {
   const body: Record<string, unknown> = { ...inheritedVehicleExemptBody(form) };

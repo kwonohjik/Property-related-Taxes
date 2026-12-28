@@ -134,6 +134,18 @@ describe("UMX §155⑧ — 수도권 밖 부득이한 사유 주택", () => {
     expect(rs[0]).toContain("보유 2년");
   });
 
+  it("UMX-3b 다른 사유(수도권·해소 여부 미선택)가 있으면 §154① 사유를 덧붙이지 않는다", () => {
+    const short = { acquisitionDate: new Date("2025-06-01"), houses: [house("selling", "2025-06-01"), house("h2", "2018-03-01")] };
+    for (const unavoidable of [
+      { regionCode: "1111010100", reason: "work" as const, unresolvedAtTransfer: true },
+      { regionCode: "4311110100", reason: "work" as const },
+    ]) {
+      const rs = reasonsOf(base({ ...short, unavoidableOutsideCapitalHouse: unavoidable } as Partial<OneHouseJudgeInput>));
+      expect(rs).toHaveLength(1);
+      expect(rs[0]).not.toContain("§154");
+    }
+  });
+
   it("UMX-4 3년 기한 초과는 pending이 담당 — unmet에 중복해 넣지 않는다", () => {
     // 해소 2020-01-01 → 기한 2023-01-01. 양도 2026-09-30은 초과. §154①·주택수는 충족.
     const input = base({

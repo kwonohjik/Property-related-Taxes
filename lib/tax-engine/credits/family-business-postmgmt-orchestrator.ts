@@ -355,7 +355,7 @@ export function buildFamilyBusinessPostMgmtMeta(args: {
     ofzExemptionActive: familyBusinessDetail.ofzExemptionActive ?? false,
     usedDirectInput: familyBusinessDetail.usedDirectInput,
     inheritedAssets: (estateItems ?? [])
-      .filter((i) => i.familyBusinessCategory !== undefined)
+      .filter((i) => i.familyBusinessCategory !== undefined && !familyBusinessDetail.excludedEstateItemIds?.includes(i.id))
       .map((i) => ({
         id: i.id,
         // J-1: §60 평가 우선순위(시가→감정가→기준시가→주식 보충평가) 통일.

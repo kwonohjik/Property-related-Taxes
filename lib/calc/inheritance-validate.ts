@@ -58,6 +58,7 @@ import { injectSavingsAccrualIfAuto } from "@/lib/tax-engine/property-valuation"
 import { casualtyLossIssues } from "@/lib/calc/casualty-loss-input-issues";
 import { section22ConflictIssues } from "@/lib/tax-engine/section22-major-shareholder-conflict";
 import { validateUnlistedStockV2 } from "./inheritance-validate-unlisted";
+import { farmingQualificationRequiredIssue } from "./inheritance-farming-issue";
 import { listedStockPremiumError } from "./inheritance-validate-unlisted";
 export { validateUnlistedStockV2 };
 import { isCompleteResidentNumber } from "@/lib/calc/resident-number";
@@ -68,6 +69,7 @@ import { underReportAmendmentIssue } from "@/lib/tax-engine/inheritance-gift-pen
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
+import { foreignTaxBaseMissingIssue } from "@/lib/calc/inheritance-required-inputs";
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
@@ -417,6 +419,9 @@ export function validateInheritanceTaxInput(
   // 순 금융재산·영농 직접 입력 > 상속재산가액 — ⑫·4단계 진행과 같은 헬퍼
   const directOver = directDeductionOverEstateIssue(input);
   if (directOver) return directOver.message;
+  // 2016.2.5. 전 상속 — 영농 상속인을 알 수 없는데 2명 이상이 받는다. ⑫·5단계 진행과 같은 술어
+  const farmingUnknown = farmingQualificationRequiredIssue(input);
+  if (farmingUnknown) return farmingUnknown;
 
   // §30 단기재상속 교차검증 — 자동 안분 fallback 금지 (feedback_no_silent_apportion_fallback)
   // ⑫와 같은 leaf(`shortTermReinheritIssue`). ⑧ 체크리스트 "shortTermReinherit" 비활성 시
@@ -427,6 +432,10 @@ export function validateInheritanceTaxInput(
   // §29 거주자 요건 — ⑫와 같은 leaf
   const foreignResidency = foreignTaxResidencyIssue(input.creditInput, input.decedentType);
   if (foreignResidency) return foreignResidency.message;
+
+  // §29 국외 상속재산 과세표준 필수 — ⑫와 같은 leaf
+  const foreignBase = foreignTaxBaseMissingIssue(input.creditInput, input.decedentType);
+  if (foreignBase) return foreignBase.message;
 
   // §29 외국납부세액공제 교차검증 (상증령 §21①)
   // ⑧ 체크리스트 "foreignTax" 비활성 시 buildInput에서 foreignTaxPaid·foreignInheritanceTaxBase
@@ -440,8 +449,7 @@ export function validateInheritanceTaxInput(
     if (base != null && base < 0) {
       return "외국납부세액공제 §29: 국외 상속재산 과세표준은 0 이상이어야 합니다.";
     }
-    // V-29-3: 과세표준만 입력 + 외국납부세액 미입력 → 무의미 입력 차단
-    // (역방향 — 외국세액만 입력·과표 미입력 → 한도 0으로 공제 0, UI hint 안내. 차단 안 함)
+    // V-29-3: 과세표준만 입력 + 외국납부세액 미입력 → 무의미 입력 차단 (역방향은 위 foreignTaxBaseMissingIssue)
     if (base != null && base > 0 && (paid == null || paid <= 0)) {
       return "외국납부세액공제 §29: 국외 상속재산 과세표준을 입력하려면 외국에서 납부한 상속세액도 입력해야 합니다.";
     }

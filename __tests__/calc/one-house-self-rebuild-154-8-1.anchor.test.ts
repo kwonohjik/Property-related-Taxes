@@ -51,12 +51,13 @@ const TODAY = "2026-06-10";
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(async () => loadFallbackTransferRates(new Date("2026-06-01")) as Awaited<ReturnType<typeof preloadTaxRates>>);
 });
-const judge = async (asset: Record<string, unknown>) => {
+const judge = async (asset: Record<string, unknown>, extra: Record<string, unknown> = {}) => {
   const form = buildCaseForm(
     mkCase(TODAY, {
       isOneHousehold: true,
       transferDate: "2026-06-01",
       contractTotalPrice: "900000000",
+      ...extra,
       asset: { assetKind: "housing", acquisitionDate: "2025-09-01", addressJibun: "서울특별시 종로구 청운동 1", regionCode: "1111010100", fixedAcquisitionPrice: "500000000", ...asset },
     }),
   );
@@ -71,13 +72,38 @@ describe("§154⑧1호 — 판정 메뉴 → 계산기", () => {
     expect(r.status).toBe(200);
     expect(r.data.judgment.isExempt).toBe(true);
     expect(r.calc.isExempt).toBe(true);
+    // 새 주택 취득일(2025-09-01)도 비조정 — 기준일을 어느 쪽으로 읽어도 비과세라 고지하지 않는다
+    expect(r.text).not.toContain("154-8-1-self-rebuild");
+  });
+  it("기준일이 결론을 가르면 확인 필요 — 새 주택 취득일(2025-11-01)은 조정 지정 중", async () => {
+    const r = await judge({ ...REBUILD, acquisitionDate: "2025-11-01" });
+    expect(r.data.judgment.isExempt).toBe(true);
     expect(r.text).toContain("154-8-1-self-rebuild-residence-reference-date-unverified");
+    expect(r.calc.warnings.join()).toContain("직접 해석을 확인하지 못해");
   });
   it("멸실일 미입력 → 과세 + 확인 필요", async () => {
     const r = await judge({ ...REBUILD, selfRebuildDemolitionDate: "" });
     expect(r.data.judgment.isExempt).toBe(false);
     expect(r.calc.isExempt).toBe(false);
     expect(r.text).toContain("154-8-1-self-rebuild-demolition-date-missing");
+    expect(r.calc.warnings.join()).toContain("멸실일이 없어");
+  });
+  it("결론과 무관하면 고지하지 않는다 — 비조정 · 새 주택만으로 2년 보유", async () => {
+    const chuncheon = { acquisitionDate: "2020-09-01", addressJibun: "강원특별자치도 춘천시 효자동 1", regionCode: "5111010100" };
+    for (const selfRebuildDemolitionDate of ["2019-03-01", ""]) {
+      const r = await judge({ ...REBUILD, ...chuncheon, selfRebuildDemolitionDate });
+      expect(r.data.judgment.isExempt).toBe(true);
+      expect(r.text).not.toContain("154-8-1-self-rebuild");
+      expect(r.calc.warnings ?? []).not.toContainEqual(expect.stringContaining("헐"));
+    }
+  });
+  it("비거주자 — 통산 고지를 싣지 않는다", async () => {
+    const form = { ...REBUILD };
+    for (const selfRebuildDemolitionDate of ["2024-03-01", ""]) {
+      const r = await judge({ ...form, selfRebuildDemolitionDate }, { transferorNonResident: true });
+      expect(r.data.judgment.isExempt).toBe(false);
+      expect(r.data.judgment.undetermined.map((u: { id: string }) => u.id).join()).not.toContain("self-rebuild");
+    }
   });
   it("공사기간은 세지 않는다 — 1년 + 9개월", async () => {
     const r = await judge({ ...REBUILD, sellingHouseExistingAcquisitionDate: "2023-03-01" });

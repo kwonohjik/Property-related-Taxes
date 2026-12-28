@@ -17,6 +17,7 @@ export const familyBusinessInheritanceInputSchema = z.object({
   averageRevenue3Y: z.number().nonnegative().optional(),
   priorYearRevenue: z.number().nonnegative().optional(),
   totalAssets: z.number().nonnegative().optional(),
+  scaleUpFromSmeConfirmed: z.boolean().optional(),
   isEligibleIndustry: z.boolean(),
   decedentMajorShareholdingMet: z.boolean().optional(),
   isListedOnExchange: z.boolean().optional(),
@@ -37,6 +38,8 @@ export const familyBusinessInheritanceInputSchema = z.object({
         businessValue: z.number().nonnegative(),
         estateItemIds: z.array(z.string()).optional(),
         label: z.string().optional(),
+        enterpriseSize: z.enum(["sme", "medium"]).optional(),
+        scaleUpFromSmeConfirmed: z.boolean().optional(),
       }),
     )
     .optional(),
