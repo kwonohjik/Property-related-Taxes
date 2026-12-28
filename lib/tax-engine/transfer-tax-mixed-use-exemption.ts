@@ -57,6 +57,8 @@ import {
   resolveInheritedHouseExclusionFromInput,
   buildInheritedExclusionSteps,
 } from "./transfer-inheritance-exclusion";
+import { resolveInheritedSellingHouseId } from "./transfer-inheritance-exclusion";
+import { rebuildInheritedGapNotice } from "./one-house/self-rebuild-aggregation";
 import { resolveInventoryHouseExclusion } from "./transfer-inventory-house-exclusion";
 import { resolvePopulationDecline71_2 } from "./transfer-reductions/population-decline-71-2";
 import { resolveHouseCountExclusion, resolveSpecialHouseExclusions } from "./transfer-reductions";
@@ -507,6 +509,18 @@ export function judgeMixedUseOneHouseExemption(
       : undefined;
   const clause2Excluded = article89Clause2?.status === "excluded";
   const isOneHouseExempt = houseCountOk && meetsOneHouseRequirements && !isUnregistered && !clause2Excluded;
+  // 자가 재건축 × 공사 중 상속개시 — 단건(`collectEraUndetermined`)과 같은 문구. 겸용은 §154⑧1호 통산 대상이 아니라 멸실일이 실리지 않는다.
+  const rebuildGap =
+    isOneHouseExempt && inheritedExclusion
+      ? rebuildInheritedGapNotice({
+          houses: asset.multiHouse?.houses,
+          sellingHouseId: resolveInheritedSellingHouseId({ houses: asset.multiHouse?.houses, sellingHouseId: asset.multiHouse?.sellingHouseId }),
+          completionDate: asset.buildingAcquisitionDate,
+          demolitionDate: undefined,
+          excludedHouses: inheritedExclusion.excludedHouses,
+        })
+      : undefined;
+  if (rebuildGap) warnings.push(rebuildGap.reason);
   /**
    * 결정 #38 후속 — 증여받은 겸용주택의 세대 사실 확인 필요 고지. 단건(`collectEraUndetermined`)과 **같은 문구·같은 반사실 규칙**
    * (`gift-household-notice.ts`)이고, 겸용 결과에는 판정 보류 칸이 없어 경고로 싣는다. 세대 사실만 바꾼 §154① 판정이 결론을 가를 때만

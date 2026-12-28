@@ -499,6 +499,8 @@ export function describeOneHouseHoldingRequirement(
   provisoWaives: boolean;
   /** §154⑤ 단서 처분 이력 미답 + 순수 1주택 — 재기산된 것으로 보아 `met`이 거짓이다(결정 #36). 기산일·연수는 그대로. */
   restartUnanswered: boolean;
+  /** 자가 재건축 통산 — `startDate`가 공사기간을 뺀 합성 날짜일 때의 헐기 전 주택 취득일(표시는 이 날짜 + 「공사기간 제외」) */
+  selfRebuildFrom?: Date;
 } {
   const startDate = resolveExemptionHoldingStartDate(input);
   const holding = calculateHoldingPeriod(startDate, input.transferDate);
@@ -507,7 +509,10 @@ export function describeOneHouseHoldingRequirement(
   // 결정 #36 — 이 구간 재기산은 언제나 보유 2년 미달로 이어진다(재기산일 ≥ 2021-01-01 · 양도일 ≤ 2022-05-09). 이력을 답하지
   //   않은 순수 1주택 세대는 모르는 사실이라 재기산된 것으로 본다 — 단서 1~3호 면제(`provisoWaives`)는 호출부가 따로 본다.
   const restartUnanswered = resolveFinalOneHouseRestart(input).status === "unanswered_plain";
+  // 원조합원은 기산일이 헐기 전 취득일 그대로라 합성 날짜가 아니다. 재기산 등으로 기산일이 더 늦으면 `startDate`는 실제 날짜다.
+  const rebuild = input.selfRebuiltHouse?.originalMember ? undefined : selfRebuildAggregation(input);
   return {
+    ...(rebuild && rebuild.holdingStart.getTime() === startDate.getTime() ? { selfRebuildFrom: rebuild.previousAcquisitionDate } : {}),
     startDate,
     years: holding.years,
     months: holding.months,

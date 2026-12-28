@@ -13,7 +13,8 @@ import { RENTAL_4HO_REASON, RENTAL_4HO_REGISTRATION_DEADLINE } from "./rental-re
 import type { GiftHouseholdBasis } from "./gift-household-basis";
 import { giftHouseholdFactDecides, giftPriorResidenceDecides } from "./gift-household-notice";
 import { meetsTable2ResidenceRequirement } from "../transfer-tax-exemption-residence-waivers";
-import { resolveExemptionRequirementResidenceMonths } from "./residence-months";
+import { resolveExemptionRequirementResidenceMonths, resolveTable2SubjectBaseResidenceMonths } from "./residence-months";
+import { calculateHoldingPeriod } from "../tax-utils";
 import { selfRebuildAggregation } from "./self-rebuild-aggregation";
 import { withUnconfirmedFactsFavorable } from "./rural-return-to-farm-facts";
 import { counterfactualVerdictDiffers, withMoveInWithinYear, withNotBothRegulated } from "./temp-two-house-counterfactual";
@@ -191,6 +192,27 @@ export function buildEraNoticeRelevance(ctx: {
           if (v.isExempt !== verdict.isExempt || v.isPartialExempt !== verdict.isPartialExempt) return true;
           return v.isPartialExempt && table2(i) !== table2(input);
         });
+    },
+    // §154⑧1호 원조합원 — 헐린 주택 거주를 표2 대상 판정에도 더하면 대상이 되는 고가주택(새 주택 보유 3년 이상이어야 표2가 선다).
+    memberRebuildTable2Decides: () => {
+      const a = selfRebuildAggregation(input);
+      if (!input.selfRebuiltHouse?.originalMember || !a || article89Excluded || !verdict.isPartialExempt) return false;
+      if (calculateHoldingPeriod(input.acquisitionDate, input.transferDate).years < 3) return false;
+      const own = resolveTable2SubjectBaseResidenceMonths(input);
+      return (
+        !meetsTable2ResidenceRequirement(input, Math.floor(own / 12)) &&
+        meetsTable2ResidenceRequirement(input, Math.floor((own + a.residenceMonths) / 12))
+      );
+    },
+    // §154⑧1호 원조합원 늘어난 부수토지(재산세과-3271) — 새 주택 취득일부터 세면 보유요건이 서지 않는가. §154① 단서가 보유 제한을 풀면 아니다.
+    memberRebuildIncreasedLandDecides: () => {
+      if (!input.selfRebuiltHouse?.originalMember || !selfRebuildAggregation(input) || article89Excluded) return false;
+      if (!verdict.isExempt && !verdict.isPartialExempt) return false;
+      const holding = describeOneHouseHoldingRequirement(input, oneHouseRules.one_house_exemption);
+      return (
+        !holding.provisoWaives && holding.met &&
+        !describeOneHouseHoldingRequirement({ ...input, selfRebuiltHouse: undefined }, oneHouseRules.one_house_exemption).met
+      );
     },
     // §154⑧1호 거주요건 기준일 — 새 주택 취득일로 읽은 반사실의 결론이 다를 때만.
     selfRebuildReferenceDateDecides: () => {

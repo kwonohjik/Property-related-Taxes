@@ -245,6 +245,7 @@ export type { FamilyBusinessInheritanceTransferInput, FamilyBusinessCgtDetail } 
 import type { AmendmentInput } from "./transfer-amendment.types";
 import type { SameRateGain } from "../lthd-same-piece";
 import type { LandSameHousehold } from "../later-land-residence";
+import type { RebuildLandTerms } from "../one-house/self-rebuild-aggregation";
 export type { AmendmentInput, AmendmentDetail, AmendmentUnderReductionMode } from "./transfer-amendment.types";
 
 /** `TransferTaxInput.splitCarryoverBasis`의 파트 한 칸 — 해결자 전용(와이어 아님). */
@@ -2039,6 +2040,8 @@ export interface TransferTaxInput {
     isPartialExempt: boolean;
     /** 짝 주택의 취득일 — 부수토지로서의 보유기간 기산(주택·토지 중 늦은 날) */
     houseAcquisitionDate: Date;
+    /** 짝 주택이 헐고 다시 지은 주택(§154⑧1호)일 때 — 「나중 취득」 부수토지의 기준은 헐기 전 취득일이다(`rebuildLandTerms`) */
+    houseRebuildLand?: RebuildLandTerms;
     /** 짝 주택의 거주요건 판정 기준일(`resolveResidenceJudgmentDate`) — 카드 취득일이 이보다 뒤여야 카드에 거주요건을 건다 */
     houseResidenceJudgmentDate?: Date;
     /** 짝 주택의 소재지 법정동코드·지구 선언 — 카드 취득일 기준 조정대상지역 판정 */

@@ -471,7 +471,11 @@ export function validateRentalHousingException(
     return fieldError(acquisitionDateField, `${label}: 장기임대주택 특례 — 거주주택 ${acquisitionDateLabel}을 입력하세요.`);
   }
 
-  const requirementText = st.priorMonths > 0 ? `${st.residenceMonths}개월 — 같은 세대 거주 통산 ${st.priorMonths}개월 포함` : `${st.residenceMonths}개월`;
+  const included = [
+    ...(st.priorMonths > 0 ? [`같은 세대 거주 통산 ${st.priorMonths}개월`] : []),
+    ...(st.rebuildMonths > 0 ? [`헐린 주택 거주 ${st.rebuildMonths}개월`] : []),
+  ].join(" · ");
+  const requirementText = included ? `${st.residenceMonths}개월 — ${included} 포함` : `${st.residenceMonths}개월`;
 
   if (preRegime154_10) {
     // 「종전규정」 — §154① 원칙: 취득 당시 조정대상지역인 경우에만 거주 2년(일반 거주기간)

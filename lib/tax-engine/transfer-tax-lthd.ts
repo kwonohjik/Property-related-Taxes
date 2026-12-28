@@ -43,7 +43,7 @@ import { calcFbLatterLongTermHolding } from "./transfer-tax-lthd-fb-latter";
 import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption";
 import { appurtenantCardTable2HoldingMonths } from "./land-only-owner-household";
 import { landOnlyAppurtenantHouseYears } from "./land-only-owner-household";
-import { resolveExemptionRequirementResidenceMonths, resolveTable2SubjectResidenceMonths } from "./one-house/residence-months";
+import { resolveTable2SubjectBaseResidenceMonths, resolveTable2SubjectResidenceMonths } from "./one-house/residence-months";
 import { resolveRateResidenceMonths } from "./one-house/spouse-carryover-residence";
 import { landPartPriorResidenceMonths } from "./transfer-split-land-residence";
 import { resolveLandHoldingResidence } from "./transfer-land-holding-residence";
@@ -402,7 +402,7 @@ export function calcLongTermHoldingDeduction(
   const useTable2WithoutLandMonths =
     isOneHouseForTable2 &&
     isLthdTable2SubjectAsset(input) &&
-    meetsTable2ResidenceRequirement(input, Math.floor(resolveExemptionRequirementResidenceMonths(input) / 12));
+    meetsTable2ResidenceRequirement(input, Math.floor(resolveTable2SubjectBaseResidenceMonths(input) / 12));
 
   // 토지/건물 분리 케이스 — 각각 보유연수 적용 후 합산
   if (splitDetail) {

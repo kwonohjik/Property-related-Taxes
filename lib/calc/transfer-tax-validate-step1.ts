@@ -7,6 +7,7 @@
  */
 import { selfRebuildIssue } from "./selling-house-origin-scope";
 import { filedFrom2027Issue } from "./surcharge-relief-scope";
+import { selfRebuildPriorResidenceHintOpen } from "./selling-house-origin-scope";
 import { generalHouseRightAtInheritanceVisible } from "./inheritance-general-house-scope";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { isHousingLike } from "@/lib/calc/housing-like-asset";
@@ -468,6 +469,7 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
         field: "residencePeriodMonthsAsset",
         giftPriorHint: calcGiftPriorResidenceAsked(primary),
         landPriorHint: landPartResidenceAsked(primary),
+        rebuildPriorHint: selfRebuildPriorResidenceHintOpen(primary),
         ...carryoverHints,
         preDeemed: !!preDeemedActualAcq || cap.deemed,
       });

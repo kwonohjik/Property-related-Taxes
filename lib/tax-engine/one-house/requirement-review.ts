@@ -577,8 +577,10 @@ function holdingItem(
     label: `${subject ? `${subject} ` : ""}보유기간 ${holding.requiredYears}년 이상`,
     status,
     facts: [
-      { label: "보유 기산일", value: fmt(holding.startDate) },
-      { label: "보유기간", value: `${holding.years}년 ${holding.months}개월` },
+      holding.selfRebuildFrom
+        ? { label: "헐기 전 주택 취득일", value: fmt(holding.selfRebuildFrom) }
+        : { label: "보유 기산일", value: fmt(holding.startDate) },
+      { label: holding.selfRebuildFrom ? "보유기간(공사기간 제외)" : "보유기간", value: `${holding.years}년 ${holding.months}개월` },
     ],
     ...(status === "waived" ? { note: "§154① 단서 사유에 해당해 보유기간 요건을 적용하지 않습니다." } : {}),
     ...(holding.restartUnanswered && status === "unmet"

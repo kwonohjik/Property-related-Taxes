@@ -14,6 +14,7 @@ import {
 import { isHeirInheritedHouse, isSecondClausePoolHouse } from "./transfer-inheritance-exclusion";
 import { replacementHouseOriginReason, type ReplacementHouseOriginBlock } from "./one-house/replacement-house";
 import { ARTICLE_89_2_GENERAL_EXCLUSION_LABEL } from "./transfer-tax-89-2-right-timing-core";
+import { sellingOldHouseDate } from "./transfer-tax-89-2-acquired-right-timing";
 
 /**
  * 「상속개시 당시 보유한 주택」(§156의2⑥·⑦ · §156의3④·⑤ 후단) 요건이 날짜로 깨졌거나(`after`) 날짜를 몰라(`unknown`)
@@ -168,7 +169,7 @@ export function coInheritedMinorityReadingNote(input: Article89Clause2Input, res
   if (minority.length === 0) return undefined;
   const altVerdicts = minority.map((h) =>
     qualifiesAsInheritanceGeneralHouse({
-      generalHouseAcquisitionDate: input.acquisitionDate,
+      generalHouseAcquisitionDate: sellingOldHouseDate(input),
       inheritedDate: h.inheritedDate,
       transferDate: input.transferDate,
     }),
@@ -199,7 +200,7 @@ export function inheritedHousesHeldVerdict(input: Article89Clause2Input): "yes" 
     .filter((h) => isSeventhClauseInheritedHouse(h) && h.id !== sellingId)
     .map((h) =>
       qualifiesAsInheritanceGeneralHouse({
-        generalHouseAcquisitionDate: input.acquisitionDate,
+        generalHouseAcquisitionDate: sellingOldHouseDate(input),
         inheritedDate: h.inheritedDate,
         transferDate: input.transferDate,
       }),
@@ -283,7 +284,8 @@ export function qualifyInheritedRight(
   //       피상속인 취득일~상속개시일 사이에 산 주택이 「미보유」로 잘못 과세된다.
   const inheritedDate = right.type === "presale_right" ? right.acquisitionDate : right.inheritedDate;
   const held = qualifiesAsInheritanceGeneralHouse({
-    generalHouseAcquisitionDate: input.acquisitionDate,
+    // 헐고 다시 지은 주택은 헐기 전 주택을 보유한 것도 「상속개시 당시 보유」다(결론이 갈리면 확인 필요 — `withPredecessorSplitNote`)
+    generalHouseAcquisitionDate: sellingOldHouseDate(input),
     inheritedDate,
     transferDate: input.transferDate,
     // 신축주택 갈래는 ⑥·④ 모양에서만(⑦·⑤ 후단에는 포함 문구가 없다).

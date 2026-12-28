@@ -287,6 +287,8 @@ export function newConstructionLandOnlyIssue(d: { acquisitionCause?: string; sel
 
 /** 거주 상한의 기산일을 정하는 사실 — ⑫ 상한(`residenceMonthsOverflowIssue`)과 축 B 거주 승계의 기산일(`shareResidenceStart`)이 함께 읽는다. */
 interface ResidenceCapFacts {
+  /** 헐고 다시 지은 주택(§154⑧1호) — ④는 헐기 전 취득일이 있는 답만 싣는다(원조합원은 「취득일」보다 앞설 때). */
+  selfRebuiltHouse?: unknown;
   acquisitionDate?: string;
   /** 의제취득일 전 매수 — 있으면 기준일 1985-01-01의 상한 초과 문구를 의제취득일 문구로 바꾼다(⑧ `transfer-tax-validate-step1.ts`와 같은 leaf). */
   preDeemedPurchase?: unknown;
@@ -457,6 +459,7 @@ export function residenceMonthsOverflowIssue(d: ResidenceCapFacts & {
     transferDate: d.transferDate,
     field: "residencePeriodMonthsAsset",
     giftPriorHint: gift ? gift.donorSameHouseholdContinuous === true : d.acquisitionCause === "gift",
+    rebuildPriorHint: !!d.selfRebuiltHouse,
     carryoverDonor: gift ? { donorRelation: gift.donorRelation, sameHousehold: gift.donorSameHouseholdContinuous === true, usageConverted: !!d.nonHousingToHousingConversion } : undefined,
     preDeemed: cap.deemed || (start.kind === "acquisition" && start.start === "1985-01-01" && !!(d.preDeemedPurchase as { originalAcquisitionDate?: string } | undefined)?.originalAcquisitionDate),
   });

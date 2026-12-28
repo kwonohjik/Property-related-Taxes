@@ -131,5 +131,14 @@ export function resolveExemptionRequirementResidenceMonths(input: ResidenceReqIn
  * 새 입력이 없으면 `resolveExemptionRequirementResidenceMonths`와 값이 같다.
  */
 export function resolveTable2SubjectResidenceMonths(input: ResidenceReqInput & Pick<TransferTaxInput, "appurtenantHouseVerdict">): number {
-  return resolveExemptionRequirementResidenceMonths(input) + landPartPriorResidenceMonths(input) + (input.appurtenantHouseVerdict?.houseSpouseGift?.priorResidenceMonths ?? 0);
+  return resolveTable2SubjectBaseResidenceMonths(input) + landPartPriorResidenceMonths(input) + (input.appurtenantHouseVerdict?.houseSpouseGift?.priorResidenceMonths ?? 0);
+}
+
+/**
+ * 표2 대상 판정의 기본값 — 비과세 거주요건 값에서 원조합원의 헐린 주택 거주를 뺀다. 청산금 납부분은 신축주택 거주만으로 판정하는데
+ * (대법원 2025두34147) 「주택」 입력은 기존 건물분과 나누지 않으므로 더하지 않고, 갈리면 확인 필요를 낸다. 자가 재건축은 그대로 더한다.
+ */
+export function resolveTable2SubjectBaseResidenceMonths(input: ResidenceReqInput): number {
+  const member = !input.nonHousingToHousingConversion && input.selfRebuiltHouse?.originalMember;
+  return resolveExemptionRequirementResidenceMonths(input) - (member ? (selfRebuildAggregation(input)?.residenceMonths ?? 0) : 0);
 }

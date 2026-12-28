@@ -14,7 +14,7 @@
  * - 비운 칸은 「일반 취득」이다 — 취득일 그대로(종전 동작). 갈래만 고르고 날짜를 비우면 ⑧이 막는다.
  * - 이 날짜는 §155① · §156의2 · §156의3의 종전주택 취득일(엔진 `sellingPredecessorHouseOf`)과 (원조합원이면) 다주택 중과 한시 유예 보유기간 기산
  *   (`sellingOriginalMemberHouseDate` — MHS2612-MS-16)에 쓴다.
- *   비과세 보유기간(§154①)·장기보유특별공제 기산은 그대로 양도 주택 「취득일」을 쓴다.
+ *   장기보유특별공제·세율 기산은 그대로 양도 주택 「취득일」을 쓴다. §154①의 보유·거주는 §154⑧1호로 통산한다(`selfRebuiltHousePayload`).
  * - 입력 모델이 둘이다(MHS2612-MS-16): 모델 1 = 「취득일」에 헐기 전 종전주택 취득일을 넣는다(판정 메뉴 Step3 규약 — 같은 날짜를 여기에도),
  *   블록 모델 = 「취득일」에 완공일을 넣고 이 칸에 헐기 전 날짜를 넣는다(계산기 안내). 어느 쪽이든 ⑧은 「헐기 전 날짜 ≤ 취득일」만 막는다.
  */
@@ -35,12 +35,15 @@ function extendsExistingHouse(kind: SellingAsset["sellingHouseRebuildKind"]): bo
   return kind === "self_rebuild" || kind === "original_member_house";
 }
 
-/** ⑤ — 양도 주택의 취득 경위 질문을 여는가. */
+/**
+ * ⑤ — 양도 주택의 취득 경위 질문을 여는가. 겸용주택은 블록을 그리지 않으므로(`HousesListSection`) 닫혀 있다 — 남은 옛 값은 화면에서 볼 수도
+ * 지울 수도 없어 ④⑤⑧ 어디서도 읽지 않는다.
+ */
 export function sellingHouseOriginQuestionVisible(
-  primary: Partial<Pick<AssetForm, "assetKind">> | undefined,
+  primary: Partial<Pick<AssetForm, "assetKind" | "isMixedUseHouse">> | undefined,
   houseCount: number | undefined,
 ): boolean {
-  return primary?.assetKind === "housing" && (houseCount ?? 0) > 0;
+  return primary?.assetKind === "housing" && !primary.isMixedUseHouse && (houseCount ?? 0) > 0;
 }
 
 /**
@@ -160,20 +163,27 @@ export function redevShopQuestionVisible(primary: SellingAsset | undefined, hous
   return !!primary && (houseCount ?? 0) > 0 && landContributedOriginalApt(primary as AssetForm);
 }
 
-/** ⑧ — 갈래를 골랐는데 헐기 전 주택 취득일이 비었거나 양도 주택 취득일보다 늦다. */
+/**
+ * ⑧ — 갈래를 골랐는데 헐기 전 주택 취득일이 비었거나 양도 주택 취득일보다 늦다.
+ * `memberToggleShown` — 다른 주택·권리가 없어도 원조합원 토글이 화면에 있는가(다주택 중과 판정 메뉴에는 없다).
+ *   첫 자산이 주택이 아닌 함께 양도도 토글이 있다 — ⑤는 세대 기준 폼 뷰(`householdFactsFormView`)의 맨 앞 주택에 그린다.
+ *   토글이 있으면 빈 날짜를 막는다. 자가 재건축 토글은 종전대로 막지 않는다.
+ */
 export function sellingHouseOriginIssue(
   primary: SellingAsset | undefined,
   houseCount: number | undefined,
+  memberToggleShown = true,
 ): { field: string; message: string } | null {
-  if (!primary || !sellingHouseOriginQuestionVisible(primary, houseCount) || !extendsExistingHouse(primary.sellingHouseRebuildKind)) return null;
+  if (primary?.assetKind !== "housing" || primary.isMixedUseHouse || !extendsExistingHouse(primary.sellingHouseRebuildKind)) return null;
+  const rows = sellingHouseOriginQuestionVisible(primary, houseCount);
   const existing = primary.sellingHouseExistingAcquisitionDate;
-  if (!existing) {
+  if (!existing && (rows || (memberToggleShown && primary.sellingHouseRebuildKind === "original_member_house"))) {
     return {
       field: "sellingHouseExistingAcquisitionDate",
-      message: "양도 주택이 기존주택을 헐고 다시 지은 주택이면 헐기 전(기존) 주택 취득일을 입력하세요 — 해당하지 않으면 「일반 취득」을 고르세요.",
+      message: `양도 주택이 기존주택을 헐고 다시 지은 주택이면 헐기 전(기존) 주택 취득일을 입력하세요 — 해당하지 않으면 ${rows ? "「일반 취득」을 고르세요" : "토글을 끄세요"}.`,
     };
   }
-  if (primary.acquisitionDate && existing > primary.acquisitionDate) {
+  if (rows && existing && primary.acquisitionDate && existing > primary.acquisitionDate) {
     return {
       field: "sellingHouseExistingAcquisitionDate",
       message: "헐기 전 주택 취득일은 양도 주택의 취득일보다 늦을 수 없습니다 — 취득일 칸에 헐기 전 날짜를 넣었다면 같은 날짜를 넣으세요.",
@@ -183,28 +193,88 @@ export function sellingHouseOriginIssue(
 }
 
 /**
- * ④⑬ §154⑧1호 — 자가 재건축 양도 주택의 헐린 주택 사실. 다른 주택·권리가 없어도 싣는다(보유·거주 통산은 주택 수와 무관).
- * 자산 종류가 「주택」이고 갈래가 자가 재건축일 때만 — 그 밖의 값(stale)은 읽지 않는다.
+ * 원조합원이 「취득일」에 헐기 전 날짜를 넣은 입력(판정 메뉴 규약) — 「거주기간」 칸이 전 기간을 받으므로 「헐린 주택에서 거주한 개월」은 통산하지 않는다.
+ */
+export function memberAcquisitionHoldsOldDate(primary: SellingAsset | undefined): boolean {
+  if (primary?.sellingHouseRebuildKind !== "original_member_house") return false;
+  const previous = primary.sellingHouseExistingAcquisitionDate;
+  const completion = primaryAcquisitionDateOf(primary as AssetForm);
+  return !!previous && !!completion && previous >= completion;
+}
+
+/**
+ * ④⑬ §154⑧1호 — 자가 재건축·원조합원 기존주택 양도의 헐린 주택 사실. 다른 주택·권리가 없어도 싣는다(보유·거주 통산은 주택 수와 무관).
+ * 자산 종류가 「주택」이고 갈래가 그 둘일 때만 — 그 밖의 값(stale)은 읽지 않는다. 겸용주택은 대상이 아니다.
+ * 원조합원은 헐기 전 취득일이 「취득일」(사용승인일)보다 앞일 때만 싣는다 — 「취득일」에 헐기 전 날짜를 넣은 입력(판정 메뉴 규약)은 이미 그날부터 센다.
  */
 export function selfRebuiltHousePayload(primary: (SellingAsset & SelfRebuildExtra) | undefined) {
-  if (primary?.assetKind !== "housing" || primary.isMixedUseHouse || primary.sellingHouseRebuildKind !== "self_rebuild") return {};
-  if (!primary.sellingHouseExistingAcquisitionDate) return {};
+  if (primary?.assetKind !== "housing" || primary.isMixedUseHouse || !extendsExistingHouse(primary.sellingHouseRebuildKind)) return {};
+  const previous = primary.sellingHouseExistingAcquisitionDate;
+  if (!previous) return {};
+  const member = primary.sellingHouseRebuildKind === "original_member_house";
+  if (member && (!primaryAcquisitionDateOf(primary as AssetForm) || memberAcquisitionHoldsOldDate(primary))) return {};
   const months = parseInt(primary.selfRebuildPriorResidenceMonths ?? "", 10);
   return {
     selfRebuiltHouse: {
-      previousAcquisitionDate: primary.sellingHouseExistingAcquisitionDate,
-      ...(primary.selfRebuildDemolitionDate ? { demolitionDate: primary.selfRebuildDemolitionDate } : {}),
+      previousAcquisitionDate: previous,
+      ...(member ? { originalMember: true as const } : {}),
+      ...(!member && primary.selfRebuildDemolitionDate ? { demolitionDate: primary.selfRebuildDemolitionDate } : {}),
       ...(months > 0 ? { previousResidenceMonths: months } : {}),
     },
   };
 }
 
+/**
+ * ⑤ — 거주요건 기준일이 헐기 전 주택 취득일인가. 그때는 「취득 당시」를 상속의 「동일세대 보유 개시」로 부르지 않는다
+ * (계산기 Step4·판정 메뉴 Step3 공용).
+ */
+export function isRebuildJudgmentDate(asset: (SellingAsset & SelfRebuildExtra) | undefined, judgmentDate: string): boolean {
+  return !!judgmentDate && judgmentDate === selfRebuiltHousePayload(asset).selfRebuiltHouse?.previousAcquisitionDate;
+}
+
+/**
+ * ⑧ — 「헐린 주택에서 거주한 개월」 칸의 값이 거주기간에 통산되는 입력인가(거주 상한 오류에 그 칸을 안내). 원조합원이 「취득일」에 헐기 전 날짜를 넣었으면
+ * (판정 메뉴 규약) 「거주기간」 칸이 이미 전 기간을 받으므로 안내하지 않는다.
+ */
+export function selfRebuildPriorResidenceHintOpen(primary: SellingAsset | undefined): boolean {
+  if (primary?.assetKind !== "housing" || primary.isMixedUseHouse || !extendsExistingHouse(primary.sellingHouseRebuildKind)) return false;
+  if (primary.sellingHouseRebuildKind !== "original_member_house") return true;
+  const previous = primary.sellingHouseExistingAcquisitionDate;
+  return !!previous && previous < (primaryAcquisitionDateOf(primary as AssetForm) ?? "");
+}
+
 type SelfRebuildExtra = Partial<Pick<AssetForm, "selfRebuildDemolitionDate" | "selfRebuildPriorResidenceMonths">>;
 
-/** ⑧ — 자가 재건축의 멸실일·거주 개월 모순. 비운 멸실일은 막지 않는다(통산하지 않고 결과에 확인 필요). */
+/** ⑧ — 헐고 다시 지은 주택의 날짜·거주 개월 모순. 비운 멸실일은 막지 않는다(통산하지 않고 결과에 확인 필요). */
 export function selfRebuildIssue(primary: (SellingAsset & SelfRebuildExtra) | undefined): { field: string; message: string } | null {
+  // 원조합원 — 헐기 전 날짜가 「취득일」보다 늦으면 ④가 싣지 않는다. 다른 주택·권리가 없어 취득 경위 ⑧(`sellingHouseOriginIssue`)이 닫혀 있어도 막는다.
+  if (
+    primary?.assetKind === "housing" && !primary.isMixedUseHouse && primary.sellingHouseRebuildKind === "original_member_house" &&
+    primary.sellingHouseExistingAcquisitionDate && primary.acquisitionDate && primary.sellingHouseExistingAcquisitionDate > primary.acquisitionDate
+  ) {
+    return {
+      field: "sellingHouseExistingAcquisitionDate",
+      message: "헐기 전 주택 취득일은 양도 주택의 취득일보다 늦을 수 없습니다 — 취득일 칸에 헐기 전 날짜를 넣었다면 같은 날짜를 넣으세요.",
+    };
+  }
+  if (
+    primary?.assetKind === "housing" && !primary.isMixedUseHouse && memberAcquisitionHoldsOldDate(primary) &&
+    parseInt(primary.selfRebuildPriorResidenceMonths ?? "", 10) > 0
+  ) {
+    return {
+      field: "selfRebuildPriorResidenceMonths",
+      message: "「취득일」에 헐기 전 주택 취득일을 넣었으면 헐린 주택에서 거주한 기간은 「거주기간」에 합쳐 넣고 「헐린 주택에서 거주한 개월」은 비우세요.",
+    };
+  }
   const f = selfRebuiltHousePayload(primary).selfRebuiltHouse;
   if (!f) return null;
+  if (f.originalMember) {
+    const completion = primaryAcquisitionDateOf(primary as AssetForm);
+    const max = maxPriorResidenceMonthsBetween(toDate(f.previousAcquisitionDate, "previousAcquisitionDate"), toDate(completion, "acquisitionDate"));
+    return (f.previousResidenceMonths ?? 0) > max
+      ? { field: "selfRebuildPriorResidenceMonths", message: "헐린 주택에서 거주한 개월이 취득일부터 새 주택 사용승인일까지의 기간보다 깁니다." }
+      : null;
+  }
   const date = f.demolitionDate;
   if (date && (date < f.previousAcquisitionDate || (primary?.acquisitionDate && date > primary.acquisitionDate))) {
     return {

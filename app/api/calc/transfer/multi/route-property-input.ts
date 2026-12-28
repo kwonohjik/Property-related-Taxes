@@ -31,6 +31,7 @@ import { mapReductionsToEngine } from "../route-reductions-mapper";
 import { buildNblEngineInput } from "@/lib/calc/non-business-land-request";
 import { buildNblEngineInputGiftBasis } from "@/lib/calc/non-business-land-request";
 import { toEngineCarryoverTaxation } from "@/lib/api/carryover-engine-input";
+import { toEngineSelfRebuiltHouse } from "@/lib/api/transfer-tax-schema-self-rebuild";
 
 type MultiPropertyInput = MultiInputSchemaInput["properties"][number];
 
@@ -345,14 +346,8 @@ export function toMultiEngineItem(
             landHouseholdOwnedBuilding: p.oneRightExemptionFacts.landHouseholdOwnedBuilding,
           }
       : undefined,
-    // ⑭ §154⑧1호 자가 재건축 — Date 변환
-    selfRebuiltHouse: p.selfRebuiltHouse
-      ? {
-          previousAcquisitionDate: toDate(p.selfRebuiltHouse.previousAcquisitionDate, "selfRebuiltHouse.previousAcquisitionDate"),
-          demolitionDate: toOptionalDate(p.selfRebuiltHouse.demolitionDate),
-          previousResidenceMonths: p.selfRebuiltHouse.previousResidenceMonths,
-        }
-      : undefined,
+    // ⑭ §154⑧1호 자가 재건축 · 원조합원 기존주택 — Date 변환
+    selfRebuiltHouse: toEngineSelfRebuiltHouse(p.selfRebuiltHouse),
     winWinRentalHouse: p.winWinRentalHouse
       ? {
           winWinContractDate: toDate(

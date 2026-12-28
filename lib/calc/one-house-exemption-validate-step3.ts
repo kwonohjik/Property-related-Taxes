@@ -3,6 +3,7 @@
  * 동작 변화 없음. 규칙·fallback 원칙은 원 파일 머리 주석을 따른다.
  */
 import { judgmentOwnershipShareError } from "@/lib/calc/judgment-ownership-share";
+import { selfRebuildPriorResidenceHintOpen } from "./selling-house-origin-scope";
 import type { JudgmentMenu } from "./judgment-menu-flags";
 import { giftCrisisOriginErrors, giftHouseholdFactErrors, giftPriorResidenceAsked } from "@/lib/calc/gift-household-payload";
 import {
@@ -169,6 +170,7 @@ export function validateStep3(form: OneHouseJudgmentFormData, menu: JudgmentMenu
       transferDate: form.transferDate,
       field: "residencePeriodMonthsAsset",
       giftPriorHint: giftPriorResidenceAsked(primary),
+      rebuildPriorHint: selfRebuildPriorResidenceHintOpen(primary),
       preDeemed: cap.deemed,
     });
     if (overflow) errors.push(err("residencePeriodMonthsAsset", overflow));

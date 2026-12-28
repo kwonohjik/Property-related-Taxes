@@ -81,11 +81,11 @@ describe("SR1225-10 취득 경위 — 화면 · 본문 · 검증이 같은 수�
     expect(sellingOf(buildMultiHouseSurchargeApiBody(menuForm(member)).property.houses)).toMatchObject(want);
     expect(sellingOf((buildOneHouseExemptionApiBody(menuForm(member)) as { houses?: unknown }).houses)?.originalMemberHouseAcquisitionDate).toBeUndefined();
   });
-  it("⑧ 갈래만 고르고 날짜를 비우면 계산기 · 다주택 중과 판정 메뉴가 막고, 칸이 없는 1주택 판정 메뉴는 막지 않는다", () => {
+  it("⑧ 갈래만 고르고 날짜를 비우면 세 화면이 모두 막는다 — 1주택 판정 메뉴는 카드 임대 호를 세지 않지만 원조합원 토글이 있다(§154⑧1호)", () => {
     expect(blockedFields(noDate)).toEqual([EXISTING_DATE]);
     const fields = (errs: { field: string }[]) => errs.map((e) => e.field).filter((x) => x === EXISTING_DATE);
     expect(fields(validateSurchargeStepByIndex(menuForm(noDate), 2))).toEqual([EXISTING_DATE]);
-    expect(fields(validateStepByIndex(menuForm(noDate), 2))).toEqual([]);
+    expect(fields(validateStepByIndex(menuForm(noDate), 2))).toEqual([EXISTING_DATE]);
   });
   it("한시배제 창 게이트 — 기존주택 취득일로 세어 창 안이면 경과조치 칸을 닫는다(명부 1행 세대와 같다)", () => {
     const td = { transferDate: "2026-04-01" };
@@ -102,10 +102,10 @@ describe("SR1225-10 취득 경위 — 화면 · 본문 · 검증이 같은 수�
     expect(sellingOriginHouseRows(member)).toBe(1);
     expect(sellingHousePreviousDateOverride(member.assets[0], member.houses.length)).toBeUndefined();
   });
-  it("카드가 꺼져 있으면 남은 답을 읽지 않는다", async () => {
+  it("카드가 꺼져 있으면 남은 답을 명부 행에 싣지 않는다 — 원조합원 토글은 남으므로 빈 날짜는 막는다(§154⑧1호)", async () => {
     const off = mkForm(base({ ...MEMBER, sellingHouseExistingAcquisitionDate: "", ...card(1, {}, { applyException: false }) }));
     expect(sellingOriginHouseRows(off)).toBe(0);
-    expect(blockedFields(off)).toEqual([]);
+    expect(blockedFields(off)).toEqual([EXISTING_DATE]);
     expect((await run(off)).body.houses).toBeUndefined();
   });
 });

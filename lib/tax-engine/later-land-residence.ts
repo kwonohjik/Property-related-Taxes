@@ -11,6 +11,8 @@
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { expropriationNoticeDateRequirementApplies } from "./data/one-house-154-1-proviso-era";
 import { ONE_HOUSE_RESIDENCE } from "./legal-codes/transfer-one-house";
+import { TRANSFER } from "./legal-codes";
+import type { RebuildLandTerms } from "./one-house/self-rebuild-aggregation";
 import { resolveExemptionProviso, type ResidenceReqInput } from "./transfer-tax-exemption-holding";
 import { qualifiesLongTermMortgageResidenceExemption, qualifiesWinWinRental } from "./transfer-tax-exemption-residence-waivers";
 import { resolveExemptionHouseCountExclusions } from "./transfer-tax-house-exclusion-step";
@@ -262,6 +264,44 @@ export function evaluateLaterLandResidence(f: LaterLandResidenceFacts): LaterLan
 }
 
 export const laterLandResidenceStatus = (f: LaterLandResidenceFacts): LaterLandResidenceStatus => evaluateLaterLandResidence(f).status;
+
+const REBUILD_LAND_AGGREGATION = `${TRANSFER.ONE_HOUSE_REQUIREMENT}⑧1호`;
+
+/**
+ * 헐고 다시 지은 주택 — 헐기 전 주택을 산 뒤, 사용승인일까지 산 부수토지의 고지. 그 밖의 토지·통산하지 않는 주택은 `null`.
+ *  - 보유요건으로 뺐으면: 통산 대상이 아니라 토지 취득일부터 셌다는 설명(멸실 전에 산 토지에서 공사기간 제외가 결론을 갈랐으면 「확인 필요」)
+ *  - 빼지 않았는데 거주요건을 헐기 전 날짜 기준으로 보면 빠지면: 「확인 필요」(세액 불변 — 거주요건 자체가 유추다)
+ */
+export function rebuildLaterLandNotice(a: {
+  rebuild: RebuildLandTerms | undefined;
+  landDate: Date;
+  completionDate: Date;
+  cause: LaterLandExclusionCause | null;
+  facts: LaterLandResidenceFacts | null;
+  /** `rebuildConstructionDecidesLandHolding` */
+  constructionDecides: boolean;
+}): string | null {
+  const { rebuild, landDate, completionDate, cause, facts, constructionDecides } = a;
+  if (!rebuild || landDate <= rebuild.houseStart || landDate > completionDate) return null;
+  if (cause === "holding") {
+    return (
+      `헐고 다시 지은 주택의 통산(${REBUILD_LAND_AGGREGATION})은 멸실된 주택과 재건축한 주택의 기간이므로, 헐기 전 주택을 산 뒤에 취득한 부수토지는 ` +
+      "그 토지를 취득한 날부터 보유기간을 계산해 보유요건 미만인 토지분을 1세대1주택 비과세에서 제외했습니다" +
+      (rebuild.construction ? "(멸실일부터 사용승인일 전까지의 공사기간은 넣지 않았습니다)." : ".") +
+      (constructionDecides
+        ? " 멸실 전에 산 이 토지는 공사기간을 빼지 않으면 보유요건을 채워 결론이 달라집니다. 이 경우를 직접 다룬 해석은 확인하지 못했습니다 — 확인 필요."
+        : "")
+    );
+  }
+  if (cause !== null || !facts) return null;
+  const fromPredecessor = { ...facts, houseAcquisitionDate: rebuild.houseStart, houseJudgmentDate: rebuild.houseStart };
+  if (laterLandResidenceStatus(fromPredecessor) !== "unmet") return null;
+  return (
+    "헐기 전 주택을 산 뒤에 조정대상지역에서 취득한 부수토지는 주택의 판정(거주요건)을 따른 것으로 보아 1세대1주택 비과세에서 빼지 않았습니다. " +
+    `${REBUILD_LAND_AGGREGATION}의 통산 대상이 아닌 나중 취득 토지로 보면 그 토지 보유기간 중 2년 거주가 필요해 결론이 달라집니다. ` +
+    "이 경우를 직접 다룬 해석은 확인하지 못했습니다 — 확인 필요."
+  );
+}
 
 const HOUSEHOLD_PARTY = { gift: "증여자", inheritance: "피상속인" } as const;
 

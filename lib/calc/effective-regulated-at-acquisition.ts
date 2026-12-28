@@ -197,9 +197,13 @@ export function calcResidenceJudgmentDate(asset: AssetForm): string {
       : undefined;
   if (sameHouseholdStart) return asset.decedentCohabitationHoldingStartDate;
   // 이월과세 주택은 자산 카드에 취득일 칸이 없다 — 증여일/세대 보유 시작일(결정 #33)이 기준일이다.
-  // §154⑧1호 — 자가 재건축 통산이면 「취득 당시」는 헐기 전 주택 취득일(엔진 `resolveResidenceJudgmentPlan`과 같은 날)
+  // §154⑧1호 — 헐고 다시 지은 주택의 통산이면 「취득 당시」는 헐기 전 주택 취득일(엔진 `resolveResidenceJudgmentPlan`과 같은 날)
   const rebuilt = selfRebuiltHousePayload(asset).selfRebuiltHouse;
-  if (rebuilt?.demolitionDate && rebuilt.previousAcquisitionDate <= rebuilt.demolitionDate && rebuilt.demolitionDate <= asset.acquisitionDate) {
+  if (
+    rebuilt &&
+    (rebuilt.originalMember ||
+      (rebuilt.demolitionDate && rebuilt.previousAcquisitionDate <= rebuilt.demolitionDate && rebuilt.demolitionDate <= asset.acquisitionDate))
+  ) {
     return rebuilt.previousAcquisitionDate;
   }
   return carryoverResidenceJudgmentDate(asset) ?? redevAptHoldingStartDate(asset);

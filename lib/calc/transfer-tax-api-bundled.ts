@@ -12,6 +12,7 @@ import { clampResidenceToHousingPeriod } from "@/lib/stores/calc-wizard-asset-re
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import { householdFactsFormView } from "./household-facts-view";
 import { householdFactsCompanionAssetId } from "./household-facts-view";
+import { selfRebuiltHousePayload } from "./selling-house-origin-scope";
 import { primaryReductionsWithRows } from "./house-count-exclusion-rows";
 import { toEngineReductions } from "./transfer-tax-api-reductions";
 import { parseAmount } from "@/lib/calc/number-parse";
@@ -134,6 +135,7 @@ export function buildBundledPrimaryPayload(c: {
                 // ④ 역방향 — 이 카드가 자기 거주 구간을 가진 주택이면 토지를 건물보다 나중에 취득한 분리취득의 토지 보유기간 중 거주 개월도 싣는다(주 자산과 같은 leaf).
                 //   다른 컴패니언은 자기 거주 입력이 없어 거주가 0이다(축 B 지분은 아래 `shareLandHolding`).
                 ...buildLandHoldingResidencePayload(a, sentSplit),
+                ...selfRebuiltHousePayload(a), // ④⑬ §154⑧1호 — 화면이 이 주택에 칸을 띄운다(주 자산이면 `transfer-tax-api.ts`)
               }
             : {};
         // ④ 나중에 취득한 부수토지의 거주요건 — 그 토지(카드) 취득일의 조정대상지역. 겸용은 `mixedUse`의 두 날짜, 분리취득은 payload의 두 날짜다.

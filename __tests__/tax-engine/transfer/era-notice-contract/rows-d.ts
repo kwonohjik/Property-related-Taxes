@@ -130,6 +130,38 @@ const popDecline = (p: Partial<HouseInfo>, sellAcq = "2023-06-01", transfer = "2
 };
 
 /** 자가 재건축 1주택(종로구 — 2025-10-16 조정 재지정) · 2025-11-01 사용승인 · 2026-06-01 양도 9억 · 거주 0 */
+/** 원조합원 고가주택 — 헐기 전 2012-05-01(비조정) · 새 주택 2019-01-01(보유 3년 이상) · 헐린 주택 거주 24개월 */
+const MEMBER_TABLE2 = {
+  regionCode: "1111010100",
+  acquisitionDate: new Date("2019-01-01"),
+  transferDate: new Date("2023-05-01"),
+  transferPrice: 2_000_000_000,
+  selfRebuiltHouse: { previousAcquisitionDate: new Date("2012-05-01"), originalMember: true, previousResidenceMonths: 24 },
+};
+/** 원조합원 — 새 주택 취득일부터는 1년 4개월 */
+const MEMBER_RECENT = {
+  regionCode: "1111010100",
+  acquisitionDate: new Date("2022-01-01"),
+  transferDate: new Date("2023-05-01"),
+  transferPrice: 800_000_000,
+  residencePeriodMonths: 0,
+  selfRebuiltHouse: { previousAcquisitionDate: new Date("2012-05-01"), originalMember: true },
+};
+
+/** 자가 재건축 × 별도세대 상속주택 — 헐기 전 2012-05-01 · 사용승인 2020-07-01 · 2023-05-01 양도 · 상속개시일만 바꾼다 */
+const rebuildInherited = (inherited: string): Partial<TransferTaxInput> => ({
+  acquisitionDate: D("2020-07-01"),
+  transferDate: D("2023-05-01"),
+  householdHousingCount: 1, // 상속주택을 뺀 뒤의 수
+  residencePeriodMonths: 30,
+  sellingHouseId: "S",
+  selfRebuiltHouse: { previousAcquisitionDate: D("2012-05-01"), demolitionDate: D("2018-01-01") },
+  houses: [
+    makeHouseInfo("S", { acquisitionDate: D("2020-07-01"), selfRebuildHouseAcquisitionDate: D("2012-05-01") }),
+    makeHouseInfo("A", { isInherited: true, isCoInherited: false, inheritedDate: D(inherited), acquisitionDate: D(inherited), decedentSameHouseholdAtInheritance: false }),
+  ],
+});
+
 const SELF_REBUILD = {
   regionCode: "1111010100",
   acquisitionDate: new Date("2025-11-01"),
@@ -212,5 +244,27 @@ export const ROWS_D: EraContractRow[] = [
     decidesWhy: "기준일을 새 주택 취득일로 읽으면 조정 취득 · 거주 0이라 과세",
     silent: { input: { ...SELF_REBUILD, householdHousingCount: 3, selfRebuiltHouse: { previousAcquisitionDate: new Date("2015-03-01"), demolitionDate: new Date("2024-03-01") } } },
     silentWhy: "3주택(특례 없음) — 어느 기준일이어도 과세",
+  },
+  {
+    id: "154-8-1-member-rebuild-table2-residence-unverified",
+    decides: { input: { ...MEMBER_TABLE2, residencePeriodMonths: 12 } },
+    decidesWhy: "헐린 주택 거주 24개월을 더하면 표2 거주 2년 대상 · 새 주택 거주 12개월만이면 표1",
+    silent: { input: { ...MEMBER_TABLE2, residencePeriodMonths: 30 } },
+    silentWhy: "새 주택 거주 30개월 — 더하지 않아도 표2 대상",
+  },
+  {
+    id: "154-8-1-member-rebuild-increased-land-unverified",
+    decides: { input: MEMBER_RECENT },
+    decidesWhy: "늘어난 부수토지를 새 주택 취득일부터 세면 보유 1년 4개월 — 2년 미달",
+    silent: { input: { ...MEMBER_RECENT, transferDate: new Date("2024-05-01") } },
+    silentWhy: "새 주택 취득일부터도 보유 2년 4개월",
+  },
+  {
+    id: "155-2-rebuild-inheritance-during-construction-unverified",
+    decides: { input: rebuildInherited("2019-01-10") },
+    decidesWhy: "공사 중 상속 — 「취득일」(사용승인일)로 보면 상속개시 당시 보유가 아니라 상속주택을 빼지 못한다",
+    silent: { input: rebuildInherited("2021-03-01") },
+    silentWhy: "사용승인 뒤 상속 — 어느 날짜로 보아도 상속개시 당시 보유",
+    calcInput: { householdHousingCount: 2 },
   },
 ];
