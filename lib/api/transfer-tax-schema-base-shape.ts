@@ -219,6 +219,7 @@ export const propertyBaseShape = {
   selfRebuiltHouse: z
     .object({
       previousAcquisitionDate: z.string().date(),
+      originalMember: z.boolean().optional(), // 원조합원 기존주택 — 공사기간 포함 통산
       demolitionDate: z.string().date().optional(),
       previousResidenceMonths: z.number().int().nonnegative().optional(),
     })

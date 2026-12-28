@@ -1,6 +1,6 @@
 /** §154⑧1호 — 다른 주택·권리가 없는 세대도 자가 재건축을 입력할 수 있다(토글). */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import { SellingHouseOriginBlock } from "@/components/calc/transfer/SellingHouseOriginBlock";
 
 afterEach(cleanup);
@@ -10,8 +10,18 @@ describe("자가 재건축 토글", () => {
     const onUpdate = vi.fn();
     render(<SellingHouseOriginBlock asset={{}} onUpdate={onUpdate} rebuildOnly />);
     expect(screen.queryByTestId("self-rebuild-demolition-date")).toBeNull();
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(within(screen.getByTestId("self-rebuild-toggle")).getByRole("switch"));
     expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ sellingHouseRebuildKind: "self_rebuild" }));
+  });
+  it("원조합원 토글 — 갈래를 올리고, 켜면 취득일·거주 개월 칸만(멸실일 없음)", () => {
+    const onUpdate = vi.fn();
+    const view = render(<SellingHouseOriginBlock asset={{}} onUpdate={onUpdate} rebuildOnly />);
+    fireEvent.click(within(screen.getByTestId("original-member-rebuild-toggle")).getByRole("switch"));
+    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ sellingHouseRebuildKind: "original_member_house" }));
+    view.rerender(<SellingHouseOriginBlock asset={{ sellingHouseRebuildKind: "original_member_house" }} onUpdate={onUpdate} rebuildOnly />);
+    expect(screen.getByTestId("selling-house-existing-acquisition-date")).not.toBeNull();
+    expect(screen.getByTestId("self-rebuild-prior-residence-months")).not.toBeNull();
+    expect(screen.queryByTestId("self-rebuild-demolition-date")).toBeNull();
   });
   it("켜져 있으면 취득일·멸실일·거주 개월 칸", () => {
     render(<SellingHouseOriginBlock asset={{ sellingHouseRebuildKind: "self_rebuild" }} onUpdate={() => {}} rebuildOnly />);

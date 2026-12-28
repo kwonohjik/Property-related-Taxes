@@ -28,7 +28,7 @@ import type { TransferTaxInput } from "../types/transfer.types";
 import { TRANSFER } from "../legal-codes";
 import { isLthdTable2SubjectAsset, resolveLthdTable2OneHouseAxis } from "../lthd-table2-subject";
 import { meetsTable2ResidenceRequirement } from "../transfer-tax-exemption-residence-waivers";
-import { resolveExemptionRequirementResidenceMonths } from "./residence-months";
+import { resolveTable2SubjectBaseResidenceMonths } from "./residence-months";
 import {
   giftHouseholdConsolidationStart,
   giftHouseholdMaxPriorResidenceMonths,
@@ -66,7 +66,7 @@ export function giftTable2PriorResidenceNotice(a: GiftTable2NoticeArgs): string 
     isHighValuePartial: a.isHighValuePartial,
     lthdApplies: a.lthdApplies,
     table2Axis: () => resolveLthdTable2OneHouseAxis(input, a.deemedOneHouseBy155) && isLthdTable2SubjectAsset(input),
-    residenceMonths: () => resolveExemptionRequirementResidenceMonths(input),
+    residenceMonths: () => resolveTable2SubjectBaseResidenceMonths(input),
     meetsTable2: (years) => meetsTable2ResidenceRequirement(input, years),
   });
 }

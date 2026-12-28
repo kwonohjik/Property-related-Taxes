@@ -30,6 +30,7 @@
 import { selfRebuildNotice, type SelfRebuildRelevance } from "./self-rebuild-aggregation";
 import { SELF_REBUILD_DEMOLITION_MISSING_ID } from "./self-rebuild-aggregation";
 import { SELF_REBUILD_REFERENCE_DATE_ID } from "./self-rebuild-aggregation";
+import { MEMBER_REBUILD_TABLE2_ID, MEMBER_REBUILD_INCREASED_LAND_ID } from "./self-rebuild-aggregation";
 import { residenceIntervalsUsable, residenceMonthsDayShifted } from "./residence-as-of";
 import {
   DEADLINE_HOLIDAY_EXTENSION_161,
@@ -183,6 +184,8 @@ export const ERA_UNDETERMINED_IDS = new Set([
   NON_HOUSING_USE_PRE_ACQUISITION_ID,
   SELF_REBUILD_DEMOLITION_MISSING_ID,
   SELF_REBUILD_REFERENCE_DATE_ID,
+  MEMBER_REBUILD_TABLE2_ID,
+  MEMBER_REBUILD_INCREASED_LAND_ID,
 ]);
 
 const law = (s: string) => `${TRANSFER.ONE_HOUSE_REQUIREMENT}${s}`;

@@ -10,7 +10,7 @@ import { NBL, TRANSFER } from "./legal-codes/transfer";
 import { calcTable1Rate } from "./transfer-tax/rental-housing-exception/ltc-table-split";
 import { calcLongTermRate } from "./transfer-tax-mixed-use-inheritance";
 import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption-residence-waivers";
-import { resolveExemptionRequirementResidenceMonths } from "./one-house/residence-months";
+import { resolveTable2SubjectBaseResidenceMonths } from "./one-house/residence-months";
 import { resolveRateResidenceMonths } from "./one-house/spouse-carryover-residence";
 import { rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
@@ -150,7 +150,7 @@ export function splitLaterAcquiredLand(
   const holdingYears = splitDetail.land.holdingYears;
   const useTable2 =
     cause === "residence" && input.rentalHousingException?.scenario === "A" &&
-    meetsTable2ResidenceRequirement(input, Math.floor(resolveExemptionRequirementResidenceMonths(input) / 12));
+    meetsTable2ResidenceRequirement(input, Math.floor(resolveTable2SubjectBaseResidenceMonths(input) / 12));
   const longTermRate = useTable2
     ? calcLongTermRate(holdingYears, rentalLandHoldingResidence(input, splitDetail).landLiveYears ?? Math.floor(resolveRateResidenceMonths(input) / 12), true, false, input.transferDate)
     : calcTable1Rate(holdingYears, input.transferDate);
@@ -193,7 +193,7 @@ export function splitLaterAcquiredLandCard(input: TransferTaxInput, transferGain
   const house = houseJudgmentView(input);
   const useTable2 =
     input.rentalHousingException?.scenario === "A" &&
-    meetsTable2ResidenceRequirement(house, Math.floor(resolveExemptionRequirementResidenceMonths(house) / 12));
+    meetsTable2ResidenceRequirement(house, Math.floor(resolveTable2SubjectBaseResidenceMonths(house) / 12));
   const landMonths =
     input.landHoldingResidenceMonths ?? Math.min(resolveRateResidenceMonths(input), holding.years * 12 + holding.months);
   const longTermRate = useTable2

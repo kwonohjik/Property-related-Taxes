@@ -72,7 +72,7 @@ import {
   RURAL_HOUSE_LABEL,
 } from "./transfer-tax-exemption-requirements";
 import { meetsTable2ResidenceRequirement } from "./transfer-tax-exemption-residence-waivers";
-import { resolveExemptionRequirementResidenceMonths } from "./one-house/residence-months";
+import { resolveTable2SubjectBaseResidenceMonths } from "./one-house/residence-months";
 
 // ── 요건 술어부 재수출 (분리 전 import 경로 보존 — CB-08) ──
 export * from "./transfer-tax-exemption-requirements";
@@ -575,7 +575,7 @@ function checkExemptionCore(
       });
     } else if (
       exemptionPriceCheck > highValueThreshold &&
-      !meetsTable2ResidenceRequirement(withoutWinWin, Math.floor(resolveExemptionRequirementResidenceMonths(input) / 12))
+      !meetsTable2ResidenceRequirement(withoutWinWin, Math.floor(resolveTable2SubjectBaseResidenceMonths(input) / 12))
     ) {
       exceptions.push({
         id: "155-3-1-win-win-rental-table2",

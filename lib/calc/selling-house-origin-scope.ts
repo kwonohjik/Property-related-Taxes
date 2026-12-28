@@ -14,7 +14,7 @@
  * - 비운 칸은 「일반 취득」이다 — 취득일 그대로(종전 동작). 갈래만 고르고 날짜를 비우면 ⑧이 막는다.
  * - 이 날짜는 §155① · §156의2 · §156의3의 종전주택 취득일(엔진 `sellingPredecessorHouseOf`)과 (원조합원이면) 다주택 중과 한시 유예 보유기간 기산
  *   (`sellingOriginalMemberHouseDate` — MHS2612-MS-16)에 쓴다.
- *   비과세 보유기간(§154①)·장기보유특별공제 기산은 그대로 양도 주택 「취득일」을 쓴다.
+ *   장기보유특별공제·세율 기산은 그대로 양도 주택 「취득일」을 쓴다. §154①의 보유·거주는 §154⑧1호로 통산한다(`selfRebuiltHousePayload`).
  * - 입력 모델이 둘이다(MHS2612-MS-16): 모델 1 = 「취득일」에 헐기 전 종전주택 취득일을 넣는다(판정 메뉴 Step3 규약 — 같은 날짜를 여기에도),
  *   블록 모델 = 「취득일」에 완공일을 넣고 이 칸에 헐기 전 날짜를 넣는다(계산기 안내). 어느 쪽이든 ⑧은 「헐기 전 날짜 ≤ 취득일」만 막는다.
  */
@@ -183,17 +183,25 @@ export function sellingHouseOriginIssue(
 }
 
 /**
- * ④⑬ §154⑧1호 — 자가 재건축 양도 주택의 헐린 주택 사실. 다른 주택·권리가 없어도 싣는다(보유·거주 통산은 주택 수와 무관).
- * 자산 종류가 「주택」이고 갈래가 자가 재건축일 때만 — 그 밖의 값(stale)은 읽지 않는다.
+ * ④⑬ §154⑧1호 — 자가 재건축·원조합원 기존주택 양도의 헐린 주택 사실. 다른 주택·권리가 없어도 싣는다(보유·거주 통산은 주택 수와 무관).
+ * 자산 종류가 「주택」이고 갈래가 그 둘일 때만 — 그 밖의 값(stale)은 읽지 않는다. 겸용주택은 대상이 아니다.
+ * 원조합원은 헐기 전 취득일이 「취득일」(사용승인일)보다 앞일 때만 싣는다 — 「취득일」에 헐기 전 날짜를 넣은 입력(판정 메뉴 규약)은 이미 그날부터 센다.
  */
 export function selfRebuiltHousePayload(primary: (SellingAsset & SelfRebuildExtra) | undefined) {
-  if (primary?.assetKind !== "housing" || primary.isMixedUseHouse || primary.sellingHouseRebuildKind !== "self_rebuild") return {};
-  if (!primary.sellingHouseExistingAcquisitionDate) return {};
+  if (primary?.assetKind !== "housing" || primary.isMixedUseHouse || !extendsExistingHouse(primary.sellingHouseRebuildKind)) return {};
+  const previous = primary.sellingHouseExistingAcquisitionDate;
+  if (!previous) return {};
+  const member = primary.sellingHouseRebuildKind === "original_member_house";
+  if (member) {
+    const completion = primaryAcquisitionDateOf(primary as AssetForm);
+    if (!completion || previous >= completion) return {};
+  }
   const months = parseInt(primary.selfRebuildPriorResidenceMonths ?? "", 10);
   return {
     selfRebuiltHouse: {
-      previousAcquisitionDate: primary.sellingHouseExistingAcquisitionDate,
-      ...(primary.selfRebuildDemolitionDate ? { demolitionDate: primary.selfRebuildDemolitionDate } : {}),
+      previousAcquisitionDate: previous,
+      ...(member ? { originalMember: true as const } : {}),
+      ...(!member && primary.selfRebuildDemolitionDate ? { demolitionDate: primary.selfRebuildDemolitionDate } : {}),
       ...(months > 0 ? { previousResidenceMonths: months } : {}),
     },
   };
@@ -201,10 +209,27 @@ export function selfRebuiltHousePayload(primary: (SellingAsset & SelfRebuildExtr
 
 type SelfRebuildExtra = Partial<Pick<AssetForm, "selfRebuildDemolitionDate" | "selfRebuildPriorResidenceMonths">>;
 
-/** ⑧ — 자가 재건축의 멸실일·거주 개월 모순. 비운 멸실일은 막지 않는다(통산하지 않고 결과에 확인 필요). */
+/** ⑧ — 헐고 다시 지은 주택의 날짜·거주 개월 모순. 비운 멸실일은 막지 않는다(통산하지 않고 결과에 확인 필요). */
 export function selfRebuildIssue(primary: (SellingAsset & SelfRebuildExtra) | undefined): { field: string; message: string } | null {
+  // 원조합원 — 헐기 전 날짜가 「취득일」보다 늦으면 ④가 싣지 않는다. 다른 주택·권리가 없어 취득 경위 ⑧(`sellingHouseOriginIssue`)이 닫혀 있어도 막는다.
+  if (
+    primary?.assetKind === "housing" && !primary.isMixedUseHouse && primary.sellingHouseRebuildKind === "original_member_house" &&
+    primary.sellingHouseExistingAcquisitionDate && primary.acquisitionDate && primary.sellingHouseExistingAcquisitionDate > primary.acquisitionDate
+  ) {
+    return {
+      field: "sellingHouseExistingAcquisitionDate",
+      message: "헐기 전 주택 취득일은 양도 주택의 취득일보다 늦을 수 없습니다 — 취득일 칸에 헐기 전 날짜를 넣었다면 같은 날짜를 넣으세요.",
+    };
+  }
   const f = selfRebuiltHousePayload(primary).selfRebuiltHouse;
   if (!f) return null;
+  if (f.originalMember) {
+    const completion = primaryAcquisitionDateOf(primary as AssetForm);
+    const max = maxPriorResidenceMonthsBetween(toDate(f.previousAcquisitionDate, "previousAcquisitionDate"), toDate(completion, "acquisitionDate"));
+    return (f.previousResidenceMonths ?? 0) > max
+      ? { field: "selfRebuildPriorResidenceMonths", message: "헐린 주택에서 거주한 개월이 취득일부터 새 주택 사용승인일까지의 기간보다 깁니다." }
+      : null;
+  }
   const date = f.demolitionDate;
   if (date && (date < f.previousAcquisitionDate || (primary?.acquisitionDate && date > primary.acquisitionDate))) {
     return {
