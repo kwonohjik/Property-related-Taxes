@@ -253,6 +253,24 @@ export function foreignTaxResidencyIssue(
 }
 
 /**
+ * §29 외국납부세액공제 — 외국세액이 있으면 국외 상속재산 과세표준(상증령 §21① 한도식 분자)이 필요하다. 비우면 한도가 0이 되어
+ * 말없이 공제하지 않았다(세액공제 리뷰 N-28, 사용자 결정 2026-12-28). 증여세 `foreignGiftTaxBaseMissing`과 같은 조건이다.
+ * 비거주자는 공제 자체가 없으므로 위 거주자 요건만 알린다.
+ */
+export function foreignTaxBaseMissingIssue(
+  credit: Pick<InheritanceTaxCreditInput, "foreignTaxPaid" | "foreignInheritanceTaxBase"> | undefined,
+  decedentType: string | undefined,
+): { path: (string | number)[]; message: string } | null {
+  if (!credit || decedentType === "non_resident") return null;
+  if (!((credit.foreignTaxPaid ?? 0) > 0) || (credit.foreignInheritanceTaxBase ?? 0) > 0) return null;
+  return {
+    path: ["foreignInheritanceTaxBase"],
+    message:
+      "외국납부세액공제 §29: 국외 상속재산 과세표준을 입력하세요 — 공제 한도(상증령 §21①)를 정하는 값입니다. 이 공제를 받지 않으면 공제 항목에서 「외국납부세액공제」 선택을 해제하세요.",
+  };
+}
+
+/**
  * ④ 재상속분 재산 목록 → 엔진 입력. 이름도 가액도 없는 행만 뺀다 — 이름만 적은 행을 지우면 「전부 재상속」으로 계산돼 버리므로
  * 가액 0으로 남겨 아래 검증이 막게 한다(세액공제 리뷰 N-21, 사용자 결정 2026-12-28).
  */

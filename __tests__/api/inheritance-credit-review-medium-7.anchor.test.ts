@@ -279,6 +279,41 @@ describe("N-21 — 재상속분 가액을 비운 입력 (사용자 결정 2026-1
   });
 });
 
+describe("N-28 — 외국세액만 있고 국외 과세표준이 없는 입력 (사용자 결정 2026-12-28)", () => {
+  // 보고서 재현: 2025-07-01 · 토지 25억 · 외국세액 1.5억
+  const LAND = [{ id: "a", category: "real_estate_land", name: "토지", marketValue: 2.5e9 }];
+  const mk = (credit: object) => body({ death: "2025-07-01", heirs: [SON], items: LAND, credit });
+
+  it.each([
+    ["빈칸", {}],
+    ["0", { foreignInheritanceTaxBase: 0 }],
+  ])("🔴 국외 과세표준 %s → ⑧·⑫가 같은 문구로 막는다 (종전 618,860,000 · 경고 0건)", async (_n, base) => {
+    const { v8, status, json } = await run(mk({ foreignTaxPaid: 1.5e8, ...base }));
+    expect(v8).toMatch(/외국납부세액공제 §29: 국외 상속재산 과세표준을 입력하세요/);
+    expect(status).toBe(400);
+    expect(json.issues).toEqual([expect.objectContaining({ message: v8, path: ["creditInput", "foreignInheritanceTaxBase"] })]);
+  });
+
+  it("국외 과세표준 6억을 넣으면 473,360,000 · 외국세액이 없으면 618,860,000", async () => {
+    const full = await run(mk({ foreignTaxPaid: 1.5e8, foreignInheritanceTaxBase: 6e8 }));
+    expect(full.v8).toBeNull();
+    expect(full.r.creditDetail.foreignTaxCredit).toBe(150_000_000);
+    expect(full.r.finalTax).toBe(473_360_000);
+    for (const none of [{}, { foreignTaxPaid: 0 }]) {
+      const { v8, r } = await run(mk(none));
+      expect(v8).toBeNull();
+      expect(r.finalTax).toBe(618_860_000);
+    }
+  });
+
+  it("비거주자는 거주자 요건만 알린다 — 과세표준을 넣으라고 하지 않는다", async () => {
+    const { v8, status, json } = await run({ ...mk({ foreignTaxPaid: 1.5e8 }), decedentType: "non_resident" });
+    expect(v8).toMatch(/거주자가 사망한 경우에만/);
+    expect(status).toBe(400);
+    expect(json.issues.map((i: { message: string }) => i.message)).toEqual([v8]);
+  });
+});
+
 describe("N-29 — 달력에 없는 날짜", () => {
   const gift = (giftDate: string) => ({ giftDate, isHeir: true, beneficiaryType: "heir", doneeId: "son", doneeRelation: "lineal_descendant", giftAmount: 4e8, giftTaxPaid: 6e7 });
   const mk = (o: object) => body({ death: "2025-03-10", heirs: [SON], items: cash({ son: 2e9 }), ...o });

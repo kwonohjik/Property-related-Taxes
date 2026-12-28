@@ -69,6 +69,7 @@ import { underReportAmendmentIssue } from "@/lib/tax-engine/inheritance-gift-pen
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
+import { foreignTaxBaseMissingIssue } from "@/lib/calc/inheritance-required-inputs";
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
@@ -432,6 +433,10 @@ export function validateInheritanceTaxInput(
   const foreignResidency = foreignTaxResidencyIssue(input.creditInput, input.decedentType);
   if (foreignResidency) return foreignResidency.message;
 
+  // §29 국외 상속재산 과세표준 필수 — ⑫와 같은 leaf
+  const foreignBase = foreignTaxBaseMissingIssue(input.creditInput, input.decedentType);
+  if (foreignBase) return foreignBase.message;
+
   // §29 외국납부세액공제 교차검증 (상증령 §21①)
   // ⑧ 체크리스트 "foreignTax" 비활성 시 buildInput에서 foreignTaxPaid·foreignInheritanceTaxBase
   //    모두 undefined 전달 → 아래 if(base != null) / if(paid == null) 분기 전부 미진입.
@@ -444,8 +449,7 @@ export function validateInheritanceTaxInput(
     if (base != null && base < 0) {
       return "외국납부세액공제 §29: 국외 상속재산 과세표준은 0 이상이어야 합니다.";
     }
-    // V-29-3: 과세표준만 입력 + 외국납부세액 미입력 → 무의미 입력 차단
-    // (역방향 — 외국세액만 입력·과표 미입력 → 한도 0으로 공제 0, UI hint 안내. 차단 안 함)
+    // V-29-3: 과세표준만 입력 + 외국납부세액 미입력 → 무의미 입력 차단 (역방향은 위 foreignTaxBaseMissingIssue)
     if (base != null && base > 0 && (paid == null || paid <= 0)) {
       return "외국납부세액공제 §29: 국외 상속재산 과세표준을 입력하려면 외국에서 납부한 상속세액도 입력해야 합니다.";
     }

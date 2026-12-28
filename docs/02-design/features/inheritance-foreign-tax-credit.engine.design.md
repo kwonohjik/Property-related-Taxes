@@ -155,7 +155,7 @@ remainingTax -= foreignTaxCredit;
 
 - **`foreignInheritanceTaxBase` 미입력 → 한도 0 → 공제 0** (FTC-03). 자동 안분이 아니라 **한도 조건 미충족**(memory `feedback_no_silent_apportion_fallback`). 빈값을 전체 과세표준 등으로 자동 채우지 **않음**.
 - **분모(전체 과세표준)는 엔진 `taxBase` 단일 주입** — 사용자 입력 없음(dual-truth 회피, `feedback_ui_engine_dual_truth_avoidance`).
-- validation(⑧): `foreignInheritanceTaxBase` 음수 차단(V-29-2). "외국세액만 입력+과표 미입력"은 hint 안내(차단 아님 — 납세자가 한도 없이 신고 가능), "과표만 입력+외국세액 미입력"은 무의미 입력 안내(V-29-3). UI 통과 ↔ validate 차단 모순 금지.
+- validation(⑧): `foreignInheritanceTaxBase` 음수 차단(V-29-2). "외국세액만 입력+과표 미입력"은 막는다(V-29-4 — 2026-12-28 사용자 결정, 종전 hint 안내를 대체), "과표만 입력+외국세액 미입력"은 무의미 입력 안내(V-29-3). UI 통과 ↔ validate 차단 모순 금지.
 
 ---
 
