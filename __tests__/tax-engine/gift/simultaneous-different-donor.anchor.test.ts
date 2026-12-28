@@ -75,11 +75,20 @@ describe("[SIM-D2] ⑧", () => {
     expect(validateStep(3, form(donor, [sub(donor, true)]))).toBeNull();
   });
 
+  it("배우자 · 배우자 — 답과 무관하게 차단", () => {
+    expect(validateStep(3, form("spouse", [sub("spouse", true)]))).toContain("한 건으로 합산해 입력하세요");
+  });
+
+  // 한 건에 합친 이력을 상속세가 불러오면 다른 부모 몫까지 가산된다(상증법 §13① — 세액공제 리뷰 N-37)
   it.each([
     ["father", "mother"],
-    ["spouse", "spouse"],
-  ] as const)("%s · %s — 답과 무관하게 차단", (main, other) => {
-    expect(validateStep(3, form(main, [sub(other, true)]))).toContain("한 건으로 합산해 입력하세요");
+    ["mother", "father"],
+  ] as const)("%s · %s — 답과 무관하게 차단 · 합친 이력을 상속세에서 불러오지 말라고 안내", (main, other) => {
+    const m = validateStep(3, form(main, [sub(other, true)]));
+    expect(m).toContain("한 건으로 합산해 입력하세요. 이렇게 합친 이력은 나중에 상속세 계산에서 불러오지 마세요");
+  });
+  it("같은 사람의 두 증여에는 그 안내가 없다", () => {
+    expect(validateStep(3, form("sibling", [sub("sibling", false)]))).not.toContain("상속세 계산에서 불러오지");
   });
 
   it("세 번째 건은 앞의 추가 건과도 비교한다", () => {

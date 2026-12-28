@@ -28,6 +28,7 @@ import { TRANSFER_FARMLAND_REORG_ADDITIONS } from "./manifest/additions-transfer
 import { TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS } from "./manifest/additions-transfer-inheritance-incidental";
 import { INHERITANCE_ADDITIONS } from "./manifest/additions-inheritance";
 import { INHERITANCE_DECREE_ADDITIONS } from "./manifest/additions-inheritance-decree";
+import { INHERITANCE_POSTMGMT_ADDITIONS } from "./manifest/additions-inheritance-postmgmt";
 import { LOCAL_ADDITIONS } from "./manifest/additions-local";
 import { LOCAL_DECREE_ADDITIONS } from "./manifest/additions-local-decree";
 import { LOCAL_VETERAN_CALAMITY_ADDITIONS } from "./manifest/additions-local-veteran-calamity";
@@ -400,6 +401,7 @@ export const VERIFICATION_MANIFEST: VerificationRule[] = [
   ...TRANSFER_INHERITANCE_INCIDENTAL_ADDITIONS,
   ...INHERITANCE_ADDITIONS,
   ...INHERITANCE_DECREE_ADDITIONS,
+  ...INHERITANCE_POSTMGMT_ADDITIONS,
   ...LOCAL_ADDITIONS,
   ...LOCAL_DECREE_ADDITIONS,
   ...LOCAL_VETERAN_CALAMITY_ADDITIONS,

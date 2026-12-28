@@ -54,6 +54,7 @@ import {
   computePresumedByHeir,
   computeExemptByHeir,
   computeDebtByHeirWithFuneralCap,
+  fillUnassignedDebtsByReceived,
   aggregateCategoryBreakdownByHeir,
 } from "./inheritance-allocation-deductions";
 import type {
@@ -100,6 +101,8 @@ export function calcHeirAllocation(
     foreignTaxCredit,
     shortTermReinheritCredit,
     specialTreatmentNonRefundable = 0,
+    specialTreatmentCredit,
+    creditCutByCap,
     culturalDeferral,
     giftCreditExcludedByThreshold,
     giftCreditValueRatio,
@@ -161,10 +164,28 @@ export function calcHeirAllocation(
   // ㉡ 분리: 채무(financial+personal) / 공과금(tax) / 장례비(funeral, capped) 3맵.
   //   debtShare(합)는 heir 분기에서 재구성 → 기존 산식 불변.
   //   합산 입력 공과금·채무는 4번째 맵(aggregateDebtByHeir) — 공과금이 섞여 「채무 §14①3호」 행에 넣지 않는다.
-  const { debtPrincipalByHeir, publicChargeByHeir, funeralByHeir, aggregateDebtByHeir } =
-    computeDebtByHeirWithFuneralCap(debtItems, legalShares, funeralDeduction, aggregateDebt);
+  const debtMaps = computeDebtByHeirWithFuneralCap(debtItems, legalShares, funeralDeduction, aggregateDebt);
+  const { debtPrincipalByHeir, publicChargeByHeir, funeralByHeir, aggregateDebtByHeir } = debtMaps;
 
   const presumedByHeir = computePresumedByHeir(presumedItems, presumedAddedById, legalShares);
+  // 법정상속인이 없으면 부담할 사람을 정하지 않은 채무·공과금·장례비를 받은 재산의 비율로 나눈다(세액공제 리뷰 N-20).
+  //   나누는 방법이 결정세액까지 바꾸는 구성은 종전대로 둔다(잔차 흡수): 영리법인 유증 — 면제세액(§3의2② · D-5 상한·고지) ·
+  //   수증자를 고른 사전증여 — §28② 후단 상속인별 한도 · 세대생략 수유자 — §27 분자는 이 분담을 빼지 않으므로 배부표만 나누면 두 값이
+  //   어긋나고, 분자까지 맞추면 할증이 달라진다. 결정세액을 바꾸는 처리는 사용자 결정 사항이다.
+  const affectsFinalTax =
+    heirs.some((h) => isForProfitCorporate(h) && (estateByHeir.get(h.id) ?? 0) > 0) ||
+    heirs.some((h) => h.isGenerationSkipBeneficiary) ||
+    priorGifts.some((g) => g.doneeId);
+  const debtsByReceivedTotal =
+    legalShares.shares.length > 0 || affectsFinalTax
+      ? 0
+      : fillUnassignedDebtsByReceived(
+          debtMaps,
+          new Map(heirs.map((h) => [h.id, (estateByHeir.get(h.id) ?? 0) + (presumedByHeir.get(h.id) ?? 0)])),
+          debtItems,
+          funeralDeduction,
+          aggregateDebt,
+        );
 
   const {
     amountByDonee,
@@ -582,6 +603,9 @@ export function calcHeirAllocation(
     isFiledOnTime,
     filingRatePct,
     specialNonRefundableCap: specialTreatmentNonRefundable,
+    specialCredit: specialTreatmentCredit,
+    creditCutByCap,
+    undistributedTax: distributableTax - Object.values(perHeir).reduce((s, h) => s + h.computedTaxShare, 0),
   });
 
   // 13-12 보강: §69①1호 — §74 징수유예 상속인별 몫을 ⑭ 기준에서 뺀다(⑬·⑮ = ⑬ − ⑭ 정의는 그대로)
@@ -669,8 +693,8 @@ export function calcHeirAllocation(
       : {}),
     computedTaxShareDenominator,
     usedLegalShareFallback,
-    // 법정상속인이 없으면(영리법인·수유자만) 배분되지 않으므로 echo하지 않는다 — 배부표 행·고지가 사실과 맞게
-    ...(aggregateDebt > 0 && legalShares.shares.length > 0 ? { aggregateDebtTotal: aggregateDebt } : {}),
+    ...(aggregateDebt > 0 && aggregateDebtByHeir.size > 0 ? { aggregateDebtTotal: aggregateDebt } : {}),
+    ...(debtsByReceivedTotal > 0 ? { debtsByReceivedTotal } : {}),
     breakdown,
     // 반올림 ±N원으로 깎인 것은 알리지 않는다 — 배분되지 않은 차감액이 있을 때만
     ...(corporateBequestCut > 0 && netShares.undistributedDeduction > 0
@@ -678,11 +702,13 @@ export function calcHeirAllocation(
       : {}),
     ...(otherCreditTotal !== undefined ? { otherCreditTotal } : {}),
     ...((otherCredit?.redistributed ?? 0) > 0 ? { otherCreditRedistributed: otherCredit!.redistributed } : {}),
+    ...((otherCredit?.zeroShareCredit ?? 0) > 0 ? { otherCreditZeroShare: otherCredit!.zeroShareCredit } : {}),
     ...((otherCredit?.unallocated ?? 0) > 0 ? { otherCreditUnallocated: otherCredit!.unallocated } : {}),
     ...((otherCredit?.specialNonRefundable ?? 0) > 0
       ? { specialCreditNonRefundable: otherCredit!.specialNonRefundable }
       : {}),
     ...((otherCredit?.overflow ?? 0) > 0 ? { priorGiftOverflowTotal: otherCredit!.overflow } : {}),
+    ...((otherCredit?.unlistedSpecial ?? 0) > 0 ? { unlistedSpecialCredit: otherCredit!.unlistedSpecial } : {}),
     ...(cultural ? { culturalDeferralTotal: cultural.total } : {}),
     ...((cultural?.redistributed ?? 0) > 0 ? { culturalDeferralRedistributed: cultural!.redistributed } : {}),
     ...((cultural?.unallocated ?? 0) > 0 ? { culturalDeferralUnallocated: cultural!.unallocated } : {}),

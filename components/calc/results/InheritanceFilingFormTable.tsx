@@ -41,6 +41,7 @@ import type {
 import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
 import { startupAggregationCitation } from "@/lib/tax-engine/special-treatment-citation";
 import { familyBusinessAppliesStartupCitation } from "@/lib/tax-engine/special-treatment-citation";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import {
   getPropertyCategoryLabel,
@@ -201,9 +202,15 @@ function renderGiftRow(
   const categoryLabel = getPropertyCategoryLabel(gift);
   // 조특법 특례(§30의5 A23·§30의6 A24) 재산구분코드 — specialTreatmentType 전달 필수
   const kindCode = inferPropertyKindCode(gift, gift.specialTreatmentType);
+  // 일반 행은 그 회차 산출세액(giftTaxPaid — 엔진 ⑫a·형제 표 PriorGiftSummaryTable과 같은 값). computedTax는 이력에서만 채워지는
+  // 앞 회차 합산 ⑦이라 쓰지 않는다. 특례 행은 종전대로 둔다.
   const computedTax = isCorporate
     ? gift.corporateGiftComputedTax ?? 0
-    : gift.computedTax ?? 0;
+    : gift.specialTreatmentType
+      ? gift.computedTax ?? 0
+      : gift.giftTaxPaid;
+  // §28① 단서 — 부과제척기간 만료분은 공제하지 않는다(기간 도과 행은 가산·공제 대상이 아니라 표시하지 않음)
+  const timeBarred = !dimmed && gift.giftTaxTimeBarred === true;
 
   const baseClass = dimmed
     ? "border-b border-gray-100 dark:border-gray-800 text-gray-600 dark:text-gray-400"
@@ -247,8 +254,13 @@ function renderGiftRow(
         {dimmed
           ? "§13 합산 기간 도과"
           : isCorporate
-            ? "🏢 §13①2호 · §28 공제"
+            ? `🏢 §13①2호${timeBarred ? "" : " · §28 공제"}`
             : ""}
+        {timeBarred && (
+          <span className="ml-1 inline-block bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 rounded px-1">
+            부과제척기간 만료 · 증여세액공제 제외({TAX_CREDIT.GIFT_TAX_CREDIT}① 단서)
+          </span>
+        )}
         {/* 조특법 특례 라벨 — §30의5⑨·§30의6⑤ 기간 무관 가산 (상속세 경로 전용) */}
         {!dimmed && !isCorporate && gift.specialTreatmentType === "startup" && (
           <span className="ml-1 inline-block bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 rounded px-1">
@@ -261,11 +273,15 @@ function renderGiftRow(
             {familyBusinessAppliesStartupCitation(deathDate)} 준용
           </span>
         )}
-        {/* [B] 과세표준 출처 라벨 — manual 직접 입력 vs auto §53 도출 */}
+        {/* [B] 과세표준 출처 라벨 — 이력 링크는 과세표준을 고치면 풀리므로 직접 입력보다 먼저 본다 */}
         {!isCorporate && !dimmed && !gift.specialTreatmentType && (
           gift.giftTaxBase != null ? (
             <span className="ml-1 inline-block bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 rounded px-1">
-              직접 입력 과세표준
+              {gift.sourceCalculationId
+                ? "이력에서 가져온 과세표준"
+                : gift.priorGiftTaxBaseInputMode === "manual"
+                  ? "직접 입력 과세표준"
+                  : "저장된 과세표준"}
             </span>
           ) : (
             <span className="ml-1 inline-block bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 rounded px-1">

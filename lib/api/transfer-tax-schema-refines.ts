@@ -12,7 +12,7 @@ import { isPhdEligible } from "@/lib/calc/phd-eligibility";
 import { decedentOrderBasisDate } from "@/lib/calc/decedent-order-basis";
 import { decedentDateUnused } from "@/lib/calc/decedent-date-requirement";
 import { toDate } from "@/lib/api/date-coerce";
-import { nonHousingUseRuleIssues } from "@/lib/calc/non-housing-use-rules";
+import { nonHousingUseRuleIssues, sameHouseholdHoldingStartOf } from "@/lib/calc/non-housing-use-rules";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { replacementResidenceMonthsCapMessage } from "@/lib/calc/residence-interval-validate";
 import { cohabitationResidenceMonthsCap } from "@/lib/tax-engine/one-house/residence-months";
@@ -361,6 +361,7 @@ export function addPropertyRefines(
       acquisitionDate: data.acquisitionDate,
       transferDate: data.transferDate,
       hasNonHousingToHousingConversion: !!data.nonHousingToHousingConversion,
+      householdStartDate: sameHouseholdHoldingStartOf(data),
     })) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

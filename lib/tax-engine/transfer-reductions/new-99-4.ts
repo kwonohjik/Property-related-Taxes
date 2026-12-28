@@ -152,7 +152,7 @@ export const NEW_99_4_MANDATORY_YEARS = 3;
  */
 export type New994MergeOrderContext =
   | {
-      houses: ReadonlyArray<{ id: string; acquisitionDate?: Date; mergeOrigin?: MergeOrigin }>;
+      houses: ReadonlyArray<{ id: string; acquisitionDate?: Date; predecessorHouseAcquisitionDate?: Date; mergeOrigin?: MergeOrigin }>;
       mergeDate: Date;
     }
   | undefined;
@@ -181,7 +181,7 @@ export function new994GeneralHouseAcquisitionDate(
         h.id !== ruralHouseId &&
         h.mergeOrigin === "counterpart_side" &&
         h.acquisitionDate !== undefined &&
-        h.acquisitionDate.getTime() <= order.mergeDate.getTime(),
+        (h.predecessorHouseAcquisitionDate ?? h.acquisitionDate).getTime() <= order.mergeDate.getTime(),
     )
     .map((h) => h.acquisitionDate!.getTime());
   return earlier.length > 0 ? new Date(Math.min(...earlier)) : fallback;

@@ -22,7 +22,8 @@ export type FamilyBusinessViolationType =
   | "asset_disposal"      // 1호 — 자산처분비율 추가 곱
   | "business_cessation"  // 2호 — 가업 미종사
   | "share_decrease"      // 3호 — 지분 감소
-  | "employment_drop";    // 4호 — 정규직&총급여 AND 미달
+  | "employment_drop"     // 4호 — 정규직&총급여 AND 미달
+  | "fraud_conviction";   // §18의2⑧2호 — 조세포탈·회계부정 형 확정 (공제 금액 전액)
 
 export interface FamilyBusinessRecaptureInput {
   /** 가업상속공제 적용액 (추징 대상 원금) */
@@ -93,6 +94,7 @@ export function calcFamilyBusinessRecapture(
     business_cessation: "2호 가업 미종사",
     share_decrease: "3호 지분 감소",
     employment_drop: "4호 정규직&총급여 AND 미달",
+    fraud_conviction: "§18의2⑧2호 조세포탈·회계부정 형 확정",
   };
 
   const breakdown: Array<{ label: string; amount: number; lawRef?: string }> = [
@@ -154,8 +156,8 @@ export function calcFamilyBusinessInterest(
  *
  * 산식: disposed / total. 결과 0~1.
  *
- * §15⑩ 단서 — 동일 호 재차 부과 시 종전 처분 자산 가액을 분모·분자에서 제외.
- * 본 PR은 사용자 입력값 (총자산·처분자산) 그대로 사용. 재차 부과 처리는 후속 PR.
+ * §15⑩ 단서 — 재차 부과 시 종전 처분 자산은 분자에서 제외(분모는 상속개시일 현재 가액 고정).
+ * 재차 부과는 orchestrator가 누계의 차액으로 계산한다.
  */
 export function calcAssetDisposalRatio(disposedValue: number, totalBusinessAssetValue: number): number {
   if (totalBusinessAssetValue <= 0) return 0;

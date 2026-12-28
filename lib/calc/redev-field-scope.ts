@@ -305,6 +305,17 @@ export function isReceiveOnlyFiling(
   );
 }
 
+/**
+ * ④가 폼 양도일 대신 싣는 날 — 자산 전부가 청산금 수령분 단독 신고면 첫 자산의 소유권이전 고시일 다음날. 아니면 null.
+ * 함께 파는 자산이 있으면 묶음 양도일은 폼 값이다 — 첫 자산의 고시일로 바꾸면 다른 자산의 보유기간까지 끝난다.
+ */
+export function receiveOnlyTransferDateOf(assets: AssetForm[]): string | null {
+  const first = assets[0];
+  return first && isReceiveOnlyFiling(first) && first.redevSettlementSaleDate && assets.every((a) => isReceiveOnlyFiling(a))
+    ? first.redevSettlementSaleDate
+    : null;
+}
+
 /** 토지만 출자한 원조합원의 청산금 단독신고인가 — 다주택 중과가 걸리지 않는다(SR1225-34 · 엔진 `isLandContributedReceiveOnly`와 같은 사실의 폼 값). */
 export function isLandContributedReceiveOnlyFiling(
   asset: Parameters<typeof isReceiveOnlyFiling>[0] & Pick<AssetForm, "redevIsSuccessorMember" | "redevOriginalAssetType">,

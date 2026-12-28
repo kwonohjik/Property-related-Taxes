@@ -297,16 +297,22 @@ export function shortTermReinheritIssue(
     );
   }
   // 1차 상속개시일 없이 다른 값만 — 공제율(§30②2호)을 정할 수 없어 공제가 말없이 0원이 됐다(세액공제 리뷰 N-22).
-  // 날짜 칸이 없던 때의 이력은 「경과 연수」로 계산하므로 막지 않는다(리뷰 N-23 별건).
+  // 날짜 칸이 없던 때(2026-06-04 전)의 이력은 화면에 없는 「경과 연수」로 공제율을 정했다 — 2년 3개월을 2로 적으면 90%가 되지만
+  // 조문(「3년 이내」)은 80%다. 햇수만으로는 구간을 가릴 수 없어 날짜를 받는다(리뷰 N-23).
   const hasOtherValue =
     (credit.shortTermReinheritTaxPaid ?? 0) > 0 ||
     hasPrior ||
     hasLegacyAsset ||
     (assets ?? []).some((a) => a.priorValue > 0);
-  if (!priorDeath && credit.shortTermReinheritYears === undefined && hasOtherValue) {
+  if (!priorDeath && hasOtherValue) {
+    const legacyYears = credit.shortTermReinheritYears;
     return issue(
       ["shortTermReinheritPriorDeathDate"],
-      "단기재상속 §30: 1차(전의) 상속개시일을 입력하세요 — 경과 기간으로 공제율(상증법 §30②2호)을 정합니다. 이 공제를 받지 않으면 공제 항목에서 「단기재상속공제」 선택을 해제하세요.",
+      `단기재상속 §30: 1차(전의) 상속개시일을 입력하세요 — ${
+        legacyYears === undefined
+          ? ""
+          : `예전 입력의 「경과 연수 ${legacyYears}년」으로는 공제율 구간을 확인할 수 없습니다. `
+      }경과 기간으로 공제율(상증법 §30②2호)을 정합니다. 이 공제를 받지 않으면 공제 항목에서 「단기재상속공제」 선택을 해제하세요.`,
     );
   }
 

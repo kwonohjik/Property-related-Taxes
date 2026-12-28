@@ -56,7 +56,7 @@ export function GiftInstallmentSection({
         description="결정세액 2천만원 초과 시 분할납부 — 허가일부터 5년(가업승계 과세특례 증여재산 15년, §71②2호). 결과 화면에 회차별 일정표(일자·원금·가산금·합계)가 표시됩니다."
         checked={form.installmentEnabled}
         onCheckedChange={(v) => set({ installmentEnabled: v })}
-        disabled={form.splitPaymentEnabled}
+        disabled={form.splitPaymentEnabled && form.filingStatus !== "late"}
         disabledReason="분납(§70②) 신청 중에는 연부연납을 신청할 수 없습니다 (§70② 단서)."
       >
         <div className="space-y-3 pt-1">

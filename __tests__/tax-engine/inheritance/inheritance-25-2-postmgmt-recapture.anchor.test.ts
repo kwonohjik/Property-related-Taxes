@@ -28,6 +28,8 @@ function fb(base: number, deathDate = "2026-05-21", appliedDeduction = DEDUCTION
     deathDate,
     filingDeadline: deathDate < "2004-01-01" ? "2004-06-30" : "2026-11-30",
     ofzExemptionActive: false,
+    // 2023.1.1. 전 상속은 종전 부과 이력을 골라야 계산한다(법률 제19195호 부칙 §7②)
+    pre2023AssessmentStatus: deathDate < "2023-01-01" ? "none" : undefined,
     // 위반일은 상속개시일부터 5년 안(§18의2⑤)
     violations: [{ date: deathDate < "2004-01-01" ? "2005-06-01" : "2027-06-01", type: "business_cessation", cessationSubType: "business_pause" }],
     annualInterestRate: 0.022,

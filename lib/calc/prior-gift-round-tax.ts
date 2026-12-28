@@ -127,7 +127,10 @@ export type RoundTaxOutcome =
 
 /**
  * @param makesGeneralRow 이 이력이 일반(특례 아닌) 사전증여 행을 만드는가 — 증여재산가액 > 0이고 일반 부분이 합산기간 안
- * @param aggregationValue 그 회차 과세가액 중 이번 회차분(순액 — 일반 행 giftAmount, `readAggregationValue`)
+ * @param aggregationValue 그 회차 과세가액 중 이번 회차분(순액 — 일반 행 giftAmount, `readAggregationValue`). 상속 모드는 증여자가 대신 낸
+ *   증여세를 더한 값 — 이력의 ⑤·⑦이 그 금액까지 과세한 값이라 과세표준 상한과 부·모 안분 분자를 맞춘다(세액공제 리뷰 N-30)
+ * @param priorRowDonorPaidTax 상속 모드 — 앞 회차 행의 과세표준에는 들어 있고 행 가액(순액)에는 없는 대납 세액. 증여 모드 불러오기는
+ *   대납분을 옮기지 않아 이 이력의 합산 ⑤에도 없으므로 앞 회차 몫에서 뺀다(빼지 않으면 이 회차 과세표준이 그만큼 작아진다)
  */
 export function resolveRoundComputedTax(
   input: Record<string, unknown>,
@@ -135,6 +138,7 @@ export function resolveRoundComputedTax(
   mode: "gift" | "inheritance",
   makesGeneralRow: boolean,
   aggregationValue: number,
+  priorRowDonorPaidTax: (row: PriorGift) => number = () => 0,
 ): RoundTaxOutcome {
   if (result.aggregationExcludedDetail != null) {
     return { kind: "excluded", reason: "aggregation_excluded", message: AGGREGATION_EXCLUDED_HISTORY_MESSAGE };
@@ -177,7 +181,7 @@ export function resolveRoundComputedTax(
     const message = group === "A" ? DECEASED_PRIOR_ROUND_HISTORY_MESSAGE : DECEASED_PRIOR_ROUND_OTHER_DONOR_MESSAGE;
     return { kind: "excluded", reason: "round_tax_base_unresolved", message };
   }
-  const roundTaxBase = inheritanceRoundTaxBase(agg, result, aggregationValue);
+  const roundTaxBase = inheritanceRoundTaxBase(agg, result, aggregationValue, priorRowDonorPaidTax);
   if (roundTaxBase === "echo_missing") {
     return { kind: "excluded", reason: "result_missing", message: ROUND_TAX_BASE_ECHO_MISSING_MESSAGE };
   }
@@ -218,6 +222,7 @@ function inheritanceRoundTaxBase(
   agg: PriorAggregationResult,
   result: Record<string, unknown>,
   aggregationValue: number,
+  priorRowDonorPaidTax: (row: PriorGift) => number,
 ): number | "echo_missing" | "farmland" {
   const prev = agg.matchedPriorGifts[0];
   const dropped = agg.priorRoundHadDropout ? agg.droppedSubPrior : undefined;
@@ -230,7 +235,8 @@ function inheritanceRoundTaxBase(
   // 증여 §58② 엔진(resolveEffectivePriorAggregation)은 2208 을설 — 상속 §28②는 별도 조문이라 바꾸지 않는다(메인 판단 2026-12-11).
   // 뒤 회차가 1천만원 미달로 합산하지 않은 앞 회차 과세표준은 뒤 회차 ⑤에 없다 — 가산 회차는 더하고 탈락 회차는 뺀다
   const separateBase = (agg.separateRounds?.added.taxBase ?? 0) - (agg.separateRounds?.dropped.taxBase ?? 0);
-  const priorShare = prev.giftTaxBase + separateBase - (dropped?.giftTaxBase ?? 0);
+  const baseOf = (row: PriorGift) => Math.max(0, (row.giftTaxBase ?? 0) - priorRowDonorPaidTax(row));
+  const priorShare = baseOf(prev) + separateBase - (dropped ? baseOf(dropped) : 0);
   return clampRoundTaxBase(result, aggregationValue, priorShare);
 }
 

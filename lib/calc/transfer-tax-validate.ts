@@ -44,6 +44,8 @@ import { fractionalModeShareIssue } from "./transfer-tax-validate-asset";
 import { isFractionalModeWithoutBundle } from "./transfer-tax-validate-asset";
 import { evaluateUnconditionalExemption } from "./nbl-unconditional-exemption-status";
 import { buildFractionalShareNblRecord } from "./non-business-land-request";
+import { receiveOnlyTransferDateOf } from "./redev-field-scope";
+import { priorReductionYearIssues } from "./prior-reduction-year";
 import { validateStep2Reductions } from "./transfer-tax-validate-reductions";
 import { collectStep1Issues } from "./transfer-tax-validate-step1";
 import { validateNblDetailedJudgment } from "./transfer-tax-validate-nbl";
@@ -584,6 +586,11 @@ function collectStepIssuesRaw(step: number, form: TransferFormData): ValidationI
   if (step === 2) {
     const issue = validateStep2Reductions(step, form);
     if (issue) issues.push(issue);
+    // §133 감면 이력 연도 — ⑫와 같은 술어
+    // 청산금 수령분 단독 신고는 ④가 고시일 다음날을 양도일로 싣는다 — 같은 날짜로 본다
+    const filedOn = receiveOnlyTransferDateOf(form.assets ?? []) || form.transferDate;
+    const [late] = priorReductionYearIssues(form.priorReductionUsage ?? [], Number(filedOn.slice(0, 4)));
+    if (filedOn && late) issues.push({ step, field: "priorReductionUsage", message: late.message });
   }
 
   // step 3: 가산세 — PEN-C 직접 입력 모드의 빈 칸은 「완납(0)」인지 「미입력」인지 모른다(④는 0으로 싣는다).

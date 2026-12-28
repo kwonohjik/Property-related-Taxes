@@ -7,6 +7,7 @@
  * 화면 컴포넌트와 PDF 섹션이 동일하게 소비. 엔진 echo만 조립, 자체 산식 0.
  */
 
+import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import type {
   Heir,
   InheritanceTaxResult,
@@ -60,15 +61,27 @@ export interface SummaryTableData {
   otherCreditAllocatedTotal: number;
   /** 안분 몫이 ⑬을 넘거나 ⑬이 이미 0 이하라 나머지 납세의무자에게 다시 안분한 금액 합. 없으면 0 */
   otherCreditRedistributed: number;
+  /** 비율대로 나누고 남아 과세표준상당액이 0원인 납세의무자의 ⑬(세대생략 할증)에서 뺀 금액 합. 없으면 0 */
+  otherCreditZeroShare: number;
   /** 특례 ⑫c가 수증 상속인 세액(⑪ + 할증)을 넘어 다른 납세의무자에게 배부한 금액 합(조특법 §30의5⑩·§30의6⑤). 없으면 0 */
   priorGiftOverflowTotal: number;
-  /** 특례 증여세 중 남은 상속세보다 많아 공제하지 않는 금액(조특법 §30의5 「환급하지 아니한다」). 없거나 옛 이력은 0 */
+  /** 위 금액 중 수증자를 고르지 않아 표에 없는 특례 증여세 공제. 없으면 0 */
+  unlistedSpecialCredit: number;
+  /** ⑪ 합계가 배부할 산출세액보다 커서 ⑮ 합계를 결정세액에 맞추려고 ⑬에서 뺀 금액 합. 없으면 0 */
+  overDistributedTotal: number;
+  /** 특례 증여세 중 남은 상속세보다 많아 공제하지 않는 금액(조특법 §30의5 「환급하지 아니한다」 · 요약 계산 echo). 없거나 옛 이력은 0 */
   specialCreditNonRefundable: number;
   /**
-   * 위 금액의 기준인 「남은 상속세」에 세대생략 할증이 들어가거나 일반 증여세액공제(§28)를 먼저 뺐는지 —
-   * 법문 「상속세 산출세액보다 많은 경우 그 차액」과 계산 기준이 달라지는 경우(고지에 확인 필요를 붙인다)
+   * 위 금액 중 상속인별 표에서는 특례 증여세 공제(⑫c·초과분 재배부)로 빠져 있는 금액 — 간접배부가 음수인 상속인이 있어 다른 상속인의
+   * ⑪이 산출세액보다 커질 때 생긴다. 이만큼 ⑬ 합계가 요약보다 적다. 없으면 0
    */
-  specialCreditBasisAdjusted: boolean;
+  specialCreditNonRefundableInRows: number;
+  /**
+   * 위 금액의 기준이 법문 「상속세 산출세액보다 많은 경우 그 차액」과 달라지는 경우의 설명 — 고지에 확인 필요를 붙인다. 같으면 null.
+   */
+  specialCreditBasis: string | null;
+  /** 비환급이 있는데 세대생략 할증은 결정세액에 남는 결과 — 고지에 할증에서 빼지 않는다고 적는다(옛 이력은 할증까지 뺐다) */
+  specialCreditKeepsSurcharge: boolean;
   /** 상속개시일(YYYY-MM-DD) — 고지의 조특법 항 번호 연혁 선택용 */
   deathDate: string;
   /** §29·§30 안분 echo(otherCreditTotal)가 있는 새 결과인지 — 옛 이력은 false(종전 고지 유지) */
@@ -101,6 +114,8 @@ export interface SummaryTableData {
   culturalDeferralUnallocated: number;
   /** 공과금·채무 합산 입력을 법정상속분으로 배분한 총액(㉡ 「공과금·채무 합산 입력」 행). 없으면(옛 이력 포함) 0 */
   aggregateDebtTotal: number;
+  /** 법정상속인이 없어 받은 재산의 비율로 나눈 채무·공과금·장례비 합. 없으면 0 */
+  debtsByReceivedTotal: number;
   /**
    * 상속세 과세표준 0원이라 ⑥ 상속인별 칸을 0으로 둔 가산 증여재산 과세표준 합(엔진 echo priorGiftTaxBase + 수증자 미선택
    * 비상속인 증여) — 고지용. 과세표준이 양수이거나 그런 증여가 없으면 null
@@ -189,6 +204,25 @@ function buildPerHeir(
   return out;
 }
 
+/** 특례 증여세 비환급액의 비교 기준 — taxCreditCap이 없는 결과는 할증까지 넣어 계산한 옛 이력(2026-12-28 전)이다 */
+function specialCreditBasisOf(result: InheritanceTaxResult): string | null {
+  const cap = result.creditDetail?.taxCreditCap;
+  const giftCredit = result.creditDetail?.giftTaxCredit ?? 0; // 일반 §28 공제(특례는 specialTreatmentCredit 별도)
+  const surcharge = (result.generationSkipSurcharge ?? 0) > 0;
+  if (cap === undefined) {
+    return surcharge || giftCredit > 0
+      ? "상속세 산출세액에 세대생략 할증을 더하고 일반 증여세액공제를 먼저 뺀 나머지"
+      : null;
+  }
+  const first = [
+    giftCredit > 0 ? "일반 증여세액공제" : "",
+    result.computedTax - giftCredit > cap ? "영리법인 사전증여의 증여세액공제" : "",
+  ].filter(Boolean);
+  return first.length > 0
+    ? `상속세 산출세액${surcharge ? "(세대생략 할증 제외)" : ""}에서 ${first.join("·")}를 먼저 뺀 나머지`
+    : null;
+}
+
 /**
  * 33행 매트릭스 조립 — corp 행 셀별 정책(U-11) 준수.
  */
@@ -225,7 +259,7 @@ export function buildSummaryTable(
   const rows: SummaryTableRow[] = [];
 
   // 자산 4분류 · ① · ㉠ · ㉡ · ② · ③ · 넘는 금액 · ④ — heir-allocation-summary-value-rows.ts
-  rows.push(...buildValueRows({ result, perHeirOf: (accessor) => buildPerHeir(sorted, accessor), get }));
+  rows.push(...buildValueRows({ result, perHeirOf: (accessor) => buildPerHeir(sorted, accessor), get, hasStatutoryHeir: computeLegalShares(heirs).shares.length > 0 }));
 
   // *1 distributableTaxBase
   rows.push({
@@ -603,6 +637,7 @@ export function buildSummaryTable(
   //   ⑫a(증여세 산출세액)에는 특례분도 들어 있어 일반분은 a − 특례, 특례분이 수증 상속인 ⑪ + 할증을 넘어 잘렸으면 그 한도까지.
   const hasSpecialCredit = sumByHeirNoCorp((id) => get(id)?.priorGiftSpecialCredit) > 0;
   const hasSpecialCut = sumByHeirNoCorp((id) => get(id)?.priorGiftSpecialCut) > 0;
+  const hasSpecialNonRefundable = sumByHeirNoCorp((id) => get(id)?.priorGiftSpecialNonRefundable) > 0;
   rows.push({
     rowId: "row-12c-credit",
     groupId: "credit12",
@@ -610,7 +645,9 @@ export function buildSummaryTable(
     label: `${
       hasSpecialCredit
         ? hasSpecialCut
-          ? "사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음 — 수증 상속인 ⑪ + *4까지)"
+          ? `사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음 — 수증 상속인 ⑪ + *4까지${
+              hasSpecialNonRefundable ? ", 공제할 산출세액이 남지 않은 금액 제외" : ""
+            })`
           : "사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음)"
         : "사전증여세액공제 = Min(a, b)"
     }${provisoNote}`,
@@ -639,6 +676,12 @@ export function buildSummaryTable(
       ? 0
       : Object.values(perHeirEngine).reduce((s, p) => s + (p?.priorGiftTaxBase ?? 0), 0) +
         (manualNonHeir?.giftTaxBase ?? 0);
+  // 비환급 고지 금액은 요약 기준 — 배부 echo는 ⑬에 못 넣고 남은 금액이라 배분 형태에 따라 적거나 없다
+  const specialCreditNonRefundable = result.creditDetail?.specialTreatmentNonRefundable ?? 0;
+  // 표에 실제로 들어 있는 특례 공제(⑫c + 초과분 재배부)가 요약 공제액보다 많은 만큼만 — 수증자를 고르지 않은 특례 행은 표에 없다
+  const specialCreditInRows =
+    Object.values(perHeirEngine).reduce((s, p) => (p?.isTaxPayer === false ? s : s + (p?.priorGiftSpecialCredit ?? 0)), 0) +
+    priorGiftOverflowShareTotal;
 
   return {
     heirOrder,
@@ -654,11 +697,21 @@ export function buildSummaryTable(
           (result.creditDetail?.shortTermReinheritCredit ?? 0),
     otherCreditAllocatedTotal,
     otherCreditRedistributed: result.heirAllocationResult?.otherCreditRedistributed ?? 0,
+    otherCreditZeroShare: result.heirAllocationResult?.otherCreditZeroShare ?? 0,
     priorGiftOverflowTotal: priorGiftOverflowShareTotal,
-    specialCreditNonRefundable: result.heirAllocationResult?.specialCreditNonRefundable ?? 0,
-    // creditDetail.giftTaxCredit = 일반 §28 공제(특례는 specialTreatmentCredit 별도 — inheritance-gift-tax-credit.ts 반환)
-    specialCreditBasisAdjusted:
-      (result.generationSkipSurcharge ?? 0) > 0 || (result.creditDetail?.giftTaxCredit ?? 0) > 0,
+    unlistedSpecialCredit: result.heirAllocationResult?.unlistedSpecialCredit ?? 0,
+    overDistributedTotal: final.overDistributedTotal,
+    specialCreditNonRefundable,
+    specialCreditNonRefundableInRows: Math.max(
+      0,
+      Math.min(
+        specialCreditNonRefundable - (result.heirAllocationResult?.specialCreditNonRefundable ?? 0),
+        specialCreditInRows - (result.creditDetail?.specialTreatmentCredit ?? 0),
+      ),
+    ),
+    specialCreditBasis: specialCreditBasisOf(result),
+    specialCreditKeepsSurcharge:
+      result.creditDetail?.taxCreditCap !== undefined && (result.generationSkipSurcharge ?? 0) > 0,
     deathDate: result.appliedLawDate,
     hasOtherCreditEcho: result.heirAllocationResult?.otherCreditTotal !== undefined,
     culturalDeferralTotal: final.culturalDeferralTotal,
@@ -666,6 +719,7 @@ export function buildSummaryTable(
     culturalDeferralRedistributed: result.heirAllocationResult?.culturalDeferralRedistributed ?? 0,
     culturalDeferralUnallocated: result.heirAllocationResult?.culturalDeferralUnallocated ?? 0,
     aggregateDebtTotal: result.heirAllocationResult?.aggregateDebtTotal ?? 0,
+    debtsByReceivedTotal: result.heirAllocationResult?.debtsByReceivedTotal ?? 0,
     negativeIndirectNumerator:
       (result.heirAllocationResult?.indirectNumerator ?? 0) < 0 && !nonPositiveIndirect
         ? result.heirAllocationResult!.indirectNumerator

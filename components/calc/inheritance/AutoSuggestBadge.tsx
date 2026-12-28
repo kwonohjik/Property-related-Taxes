@@ -12,12 +12,13 @@
  *   - currentValue === "" && isApplicable: 제안 + "채우기" 활성
  *   - currentValue === String(suggestion.value): "자동 채움 적용됨" + 되돌리기
  *   - currentValue !== "" && currentValue !== String(value): "현재 입력값과 다름" amber 경고
- *   - !isApplicable: 미렌더
+ *   - !isApplicable: 미렌더. 단 `warnWhenNoSource`이고 칸 값이 0보다 크면 amber 알림 + 「입력값 지우기」
  */
 
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import {
   expandToggleClass,
   expandToggleLabel,
@@ -41,6 +42,11 @@ export interface AutoSuggestBadgeProps {
   label: string;
   /** "되돌리기" 클릭 시 초기값(보통 "") */
   emptyValue?: string;
+  /**
+   * 원천(재산·채무 카드)에서 구한 금액이 없는데 칸에 값이 남으면 알린다. 값은 그대로 계산에 전달된다.
+   * 원천 없는 직접 입력이 정상인 칸(배우자)이나 따로 차단하는 칸(동거주택)에는 켜지 않는다.
+   */
+  warnWhenNoSource?: boolean;
 }
 
 function parseAmountSafe(s: string): number {
@@ -57,10 +63,33 @@ export function AutoSuggestBadge({
   onApply,
   label,
   emptyValue = "",
+  warnWhenNoSource = false,
 }: AutoSuggestBadgeProps) {
   const [open, setOpen] = useState(false);
 
-  if (!suggestion.isApplicable) return null;
+  if (!suggestion.isApplicable) {
+    const typed = parseAmountSafe(currentValue);
+    if (!warnWhenNoSource || typed <= 0) return null;
+    return (
+      <div data-testid="auto-suggest-no-source">
+        <ToneCard tone="amber">
+          <p className="text-xs text-amber-700 dark:text-amber-300">
+            ⚠ {label} — 재산·채무 카드에서 구한 금액이 없습니다. 칸에 입력된 {formatKrw(typed)}원이 직접 입력한
+            금액으로 계산에 전달됩니다. 넣지 않으려면 칸을 비우세요.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs print:hidden"
+            onClick={() => onApply(emptyValue)}
+          >
+            입력값 지우기
+          </Button>
+        </ToneCard>
+      </div>
+    );
+  }
 
   const currentNum = parseAmountSafe(currentValue);
   const suggestedNum = suggestion.value;

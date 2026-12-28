@@ -121,8 +121,8 @@ function inhFinalTax(rows: PriorGift[], land: number, heirs: Heir[] = HEIRS): nu
     decedentType: "resident", deathDate: DEATH, estateItems: [{ id: "land", category: "real_estate_land", name: "토지", marketValue: land }],
     debtItems: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0, exemptions: [],
     preGiftsWithin10Years: gifts, heirs,
-    // 배우자공제 = 한도액으로 고정(30억 = 상한) — 이 시료가 검증하는 것은 배우자 실제 상속액 기본값이 아니다
-    deductionInput: { heirs, spouseActualAmount: 3_000_000_000, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
+    // 배우자 실제 상속액 = 상속재산 전액(받을 수 있는 최대) — 공제는 법정상속분 한도로 정해진다. 검증 대상은 기본값이 아니다
+    deductionInput: { heirs, spouseActualAmount: land, netFinancialAssets: 0, cohabitHouseStdPrice: 0, farmingAssetValue: 0, familyBusinessValue: 0 },
     creditInput: { priorGifts: gifts, isFiledOnTime: true },
   })) as InheritanceTaxInput;
   const v8 = validateInheritanceTaxInput(input);
@@ -422,7 +422,7 @@ describe("[L1-T] 다시 열어 수증자를 영리법인 ↔ 일반 수증자로
   // 사용자가 친 값은 giftTaxPaid(일반) 또는 ⑩a corporateGiftComputedTax(영리법인) 한 칸이다. 유형이 바뀌면 그 칸은 쓰이지 않고
   // 다른 칸이 보이므로, 직접 친 값을 지키는 플래그(userTouchedTax)로 유형 전환 patch까지 건너뛰면 안 된다.
   // 수정 전(d3bddd69d) 실측: (A) 영리법인으로 바꿔도 giftTaxPaid 35,000,000·「직접 입력」 모드·과세표준 1.5억이 남아 ⑧이
-  //   「giftTaxPaid는 0이어야 합니다」로 막는데 기납부 칸은 숨겨지고 ⑩a는 빈칸 — 화면에서 고칠 칸이 없다.
+  //   「기납부 증여세는 0원이어야 합니다」로 막는데 기납부 칸은 숨겨지고 ⑩a는 빈칸 — 화면에서 고칠 칸이 없다.
   //   (B) 자녀로 바꿔도 giftTaxPaid 0(⑩a 33,000,000은 쓰이지 않음)·「자동계산」 안내 없음·⑧ 통과 — §28 공제 대상 기납부가 조용히 0.
   const CORP = { id: "corp-1", relation: "corporate", name: "법인", isForProfit: true } as unknown as Heir;
   const HEIRS_C = [SPOUSE, CHILD, CORP];
@@ -440,7 +440,7 @@ describe("[L1-T] 다시 열어 수증자를 영리법인 ↔ 일반 수증자로
     expect(inhFinalTax([row], 20 * EOK, HEIRS_C)).toBe(47_530_000); // ⑧·⑫ 통과 실측
     // 수정 전 이 경로가 만든 행 — ⑧이 막는데 기납부 칸은 영리법인이라 숨겨져 화면에서 고칠 칸이 없다
     const stale = { ...row, giftTaxPaid: 35_000_000, priorGiftTaxBaseInputMode: "manual", giftTaxBase: 1.5 * EOK, corporateGiftComputedTax: undefined } as PriorGift;
-    expect(inhFinalTax([stale], 20 * EOK, HEIRS_C)).toMatch(/giftTaxPaid는 0이어야 합니다/);
+    expect(inhFinalTax([stale], 20 * EOK, HEIRS_C)).toMatch(/기납부 증여세는 0원이어야 합니다/);
     amt(d, 3 * EOK);
     expect(last(on)[0].corporateGiftComputedTax).toBe(autoComputePriorGiftTax(3 * EOK, undefined, "2020-06-01"));
   });

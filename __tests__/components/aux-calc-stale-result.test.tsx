@@ -83,6 +83,7 @@ describe("가업 사후관리 — 입력 변경 시 이전 결과 무효화", ()
     );
     render(<FamilyBusinessPostMgmtPage />);
     fillDate(screen.getByTestId("violation-0"), "2026-06-01");
+    fireEvent.click(within(screen.getByTestId("violation-0")).getByText("가업 미종사"));
     fireEvent.click(screen.getByRole("button", { name: "추징세액 계산" }));
     expect(screen.getByTestId("fb-postmgmt-result")).toBeTruthy();
 

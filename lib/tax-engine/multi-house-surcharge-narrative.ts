@@ -6,6 +6,7 @@
  * (11호 공고 전 계약·12의2 나·다목·감면 배제 주입)과 그 주택을 팔 때의 §154①·§155 사실은 비운다(모름 = 불성립). 그래서 간이
  * 결과가 중과일 때만 결론을 바꿀 수 있는 사실을 민감도(S1~S3)로 알린다(D6 「필요할 때만 확인 필요」).
  */
+import { acquiredOnForMerge } from "./one-house/merge-composition";
 import { format } from "./utc-date";
 import { parseISO } from "./utc-date";
 import { deadlineEnd } from "./civil-period";
@@ -296,7 +297,7 @@ function oldClauseS1Tags(
 
   // 구 5·6호 — 합가일 이후 양도 · 행 k는 합가일까지 취득 · N년 이내 · 합가 전 구성이 확정 불성립이 아닐 것(`origin_missing`은 모름이라 남긴다).
   const merge = (kind: "marriage" | "parental_care", mergeDate: Date | undefined, deemed: "marriage_merge" | "parental_care_merge") => {
-    if (!mergeDate || td < mergeDate || row.acquisitionDate > mergeDate) return;
+    if (!mergeDate || td < mergeDate || acquiredOnForMerge(row) > mergeDate) return;
     if (!isWithinDeadline(mergeDate, resolveMergeExemptionYears(kind, td), td)) return;
     const comp = resolveMergeComposition({ householdHousingCount: 2, houses: input.houses, sellingHouseId: row.id, mergeDate, knownHouseExclusionHouseIds: [] });
     if (comp.status === "fails" && !comp.confirmNotice) return;

@@ -46,6 +46,13 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // 대습상속인 배우자 안내(SubstituteHeirPanel) — 2026.3.17. 개정 문언 「사망한 사람의 배우자」(2026-12-28 실독, N-32)
+    id: "CIVIL.SPOUSE_SUBSTITUTION",
+    citation: "민법 §1003②",
+    keywords: ["상속개시전에 사망한 사람의 배우자"],
+    keywordMode: "ALL",
+  },
+  {
     // inheritance-gift.ts INH.CIVIL_LEGAL_SHARE — 합산 입력 공과금·채무 상속인별 배분(RO2612 확인 필요 1 · 2026-12-09 현행 본문 실독)
     id: "CIVIL.LEGAL_SHARE",
     citation: "민법 §1009",

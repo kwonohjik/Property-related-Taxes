@@ -61,7 +61,7 @@ export interface InheritanceTaxCreditInput {
    */
   shortTermReinheritTaxPaid?: number;
   /**
-   * 단기재상속 — 전의 상속재산가액 = 1차 **총상속재산(채무공제 전)** (§30②1호 분모).
+   * 단기재상속 — 전의 상속재산가액 = 1차 **총상속재산(채무공제 전)** + 1차에 가산한 상속인·수유자의 사전증여재산(§30① 괄호) (§30②1호 분모).
    * 과세가액 아님. 미입력/0 시 전부재상속(분수=1) fallback.
    */
   shortTermReinheritPriorEstateValue?: number;
@@ -165,18 +165,20 @@ export interface TaxCreditResult {
   giftTaxCredit: number;        // §28
   foreignTaxCredit: number;     // §29 or §59
   shortTermReinheritCredit: number; // §30 (상속만)
-  /**
-   * 상속인별 배부에 쓰는 §30 금액 — 영리법인 사전증여분 §28 공제를 상한에서 빼기 전 값. shortTermReinheritCredit과
-   * 다를 때만 있다(납부의무자 ⑬에는 영리법인 몫이 없어, 줄인 금액으로 나누면 ⑮ 합계가 결정세액과 어긋난다).
-   */
-  shortTermReinheritAllocationCredit?: number;
   filingCredit: number;         // §69
   specialTreatmentCredit: number;   // 조특법 §30의5·§30의6
   /**
-   * 조특법 특례 증여세(공제 대상분) 중 남은 상속세(산출세액 + 할증 − 일반 §28 공제)보다 많아 공제하지 않은 금액 —
+   * 조특법 특례 증여세(공제 대상분) 중 남은 산출세액(taxCreditCap)보다 많아 공제하지 않은 금액 —
    * §30의5⑩ 후단(2022.12.31.까지 개시분 ⑨ 후단) 「환급하지 아니한다」. 상속 전용 · 0이면 생략.
    */
   specialTreatmentNonRefundable?: number;
+  /**
+   * 특례 증여세 + §29 공제의 상한 = max(0, 산출세액(세대생략 할증 제외) − 증여세액공제 − 영리법인 사전증여분 §28 공제). 상속 전용.
+   * 없으면 2026-12-28 전에 저장된 이력이다(그때는 할증을 더하고 영리법인분을 빼지 않은 잔액까지 공제했다).
+   */
+  taxCreditCap?: number;
+  /** §29·§30 중 위 상한(§30은 §30③ 한도) 때문에 공제하지 않은 금액 합 — 상속인별 배부용. 상속 전용 · 0이면 생략 */
+  creditCutByCap?: number;
   /** 구 상증법 §41의2② 초과배당 소득세 상당액 공제 (증여세 · 2020.12.31. 이전 배당) */
   excessDividendIncomeTaxCredit?: number;
   /** 위 공제를 하지 않았거나 과세 대상이 아닌 사유 */
@@ -223,7 +225,7 @@ export interface TaxCreditResult {
   /**
    * §29 외국납부세액공제 산식 표시용 echo (상증령 §21① 점유비 한도 적용 시 — inheritance).
    * `creditLimit` = 한도① = floor(computedTax × 국외과표 ÷ 전체과표),
-   * `creditAmount` = 잔액 클램핑 후 최종 공제액. gift(§59)·미적용 시 undefined.
+   * `creditAmount` = 남은 산출세액(taxCreditCap − 특례)까지 줄인 최종 공제액. gift(§59)·미적용 시 undefined.
    */
   foreignCreditDetail?: {
     /** 한도식의 상속세산출세액 — §26 정의어(§27 세대생략 할증 제외). 이 기준 전에 저장된 이력은 할증 포함 값이다. */

@@ -26,7 +26,7 @@ import {
   meetsOneHouseHoldingResidence,
 } from "../transfer-tax-exemption-requirements";
 import type { TransferTaxInput } from "../types/transfer.types";
-import { classifyMergeHouse } from "./merge-composition";
+import { acquiredOnForMerge, classifyMergeHouse } from "./merge-composition";
 import { resolveMergeDeeming } from "./merge-deeming";
 import { translateRedevAptForHousingJudgment } from "./redev-apt-judgment-input";
 
@@ -50,9 +50,9 @@ export function mergeRentalRosterHolds(
   const rentals = others.filter((h) => h.isLongTermRental);
   const rest = others.filter((h) => !h.isLongTermRental);
   if (rest.length !== 1 || rentals.length > 1) return { holds: false };
-  if (classifyMergeHouse(rest[0].acquisitionDate, mergeDate, rest[0].mergeOrigin) !== "counterpart_side") return { holds: false };
+  if (classifyMergeHouse(acquiredOnForMerge(rest[0]), mergeDate, rest[0].mergeOrigin) !== "counterpart_side") return { holds: false };
   if (rentals.length === 1) {
-    return classifyMergeHouse(rentals[0].acquisitionDate, mergeDate, rentals[0].mergeOrigin) === "counterpart_side"
+    return classifyMergeHouse(acquiredOnForMerge(rentals[0]), mergeDate, rentals[0].mergeOrigin) === "counterpart_side"
       ? { holds: true, rentalRowId: rentals[0].id }
       : { holds: false };
   }

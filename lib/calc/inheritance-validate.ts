@@ -38,8 +38,10 @@ import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { substituteGroupRankMixedIssue } from "./inheritance-validate-substitute";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderInputIssue } from "./corporate-shareholder-input-issue";
 import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type {
   InheritanceTaxInput,
@@ -70,6 +72,8 @@ import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs"
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
 import { exemptionOverEstateIssue } from "./inheritance-validate-exemption";
+import { exemptRecipientUnassignedIssue } from "./inheritance-validate-exemption";
+import { spouseActualOverCapIssue } from "./spouse-actual-cap-issue";
 import { inheritanceSplitPaymentResult } from "./inheritance-split-payment";
 import { inheritancePayableBaseTax } from "./inheritance-split-payment";
 import { inheritancePayableBaseLabel } from "./inheritance-split-payment";
@@ -181,11 +185,17 @@ export function validateInheritanceTaxInput(
   }
   if (input.heirs.length === 0)
     return "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)";
+  // 대습 그룹의 원래순위 혼합 — ⑫·1단계 진행과 같은 술어. 뒤의 배분 검사(「수유자로 바꾸세요」)보다 먼저 원인을 말한다
+  const rankMixedErr = substituteGroupRankMixedIssue(input.heirs);
+  if (rankMixedErr) return rankMixedErr;
   const undividedErr = undividedWithoutHeirIssue(input.estateItems, input.heirs);
   if (undividedErr) return undividedErr;
   // 영리법인 주주의 납부의무자 범위(상속개시일별) — ⑫·단계 진행과 같은 술어
   const shareholderEraErr = corporateShareholderEraIssue(input.heirs, input.deathDate);
   if (shareholderEraErr) return shareholderEraErr.message;
+  // 주주 성명 빈칸·지분율 합 100% 초과 — ⑫ heirSchema.shareholders와 같은 조건·단계 진행과 같은 술어
+  const shareholderInputErr = corporateShareholderInputIssue(input.heirs);
+  if (shareholderInputErr) return shareholderInputErr;
 
   // ⑧ 주민등록번호 필수 (자연인 전 관계, 법인 제외) — 앞 6자리에서 생년월일·성별 도출
   //    (계획서 의견1: 13자리 입력 받되 앞 7자리만 파싱, 뒷자리 체크섬 미검증)
@@ -378,6 +388,12 @@ export function validateInheritanceTaxInput(
   // 비과세·불산입 인정액 합 > 상속재산가액 — 재산 입력 검증을 지난 뒤에 평가한다. ⑫·단계 진행과 같은 헬퍼
   const overEstateErr = exemptionOverEstateIssue(input);
   if (overEstateErr) return overEstateErr;
+  // 상속인이 아닌 곳이 받은 사건의 비과세·불산입 받은 사람 — ⑫·단계 진행과 같은 술어 (N-07)
+  const recipientErr = exemptRecipientUnassignedIssue(input.exemptions, input.estateItems, input.heirs);
+  if (recipientErr) return recipientErr;
+  // 배우자 실제 상속액 상한 — ⑫·4단계 진행과 같은 헬퍼 (N-33)
+  const spouseCapErr = spouseActualOverCapIssue(input);
+  if (spouseCapErr) return spouseCapErr;
   const refErrs = validateHeirReferences(
     input.heirs,
     input.preGiftsWithin10Years,

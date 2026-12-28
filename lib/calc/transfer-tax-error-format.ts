@@ -29,6 +29,7 @@ const FIELD_LABEL: Record<string, string> = {
 
   // 거주·세대
   residencePeriodMonths: "거주기간",
+  "priorReductionUsage.year": "감면 이력 연도",
   isOneHousehold: "1세대 여부",
   householdHousingCount: "세대 보유 주택 수",
 
@@ -38,6 +39,7 @@ const FIELD_LABEL: Record<string, string> = {
   isUnregistered: "미등기 여부",
   surchargeReliefHouse: "중과 가산율 완화 대상",
   filedFrom2027: "2027년 이후 신고 여부",
+  annualBasicDeductionUsed: "기사용 기본공제",
   longResidenceFacts: "장기거주 1세대1주택 기본공제 요건",
   isNonBusinessLand: "비사업용 토지 여부",
   acquisitionCause: "취득 원인",

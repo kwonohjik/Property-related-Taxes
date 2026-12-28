@@ -19,7 +19,7 @@
  * 정수 연산: 이자상당액 BigInt 단일 floor (applyRate 다중 호출 정밀도 손실 회피)
  */
 
-import { addYears, differenceInDays, isAfter, isBefore, parseISO, subYears } from "../utc-date";
+import { addYears, differenceInDays, isAfter, isBefore, parseISO, subYears, isRealIsoDate } from "../utc-date";
 import { monthEndPeriodEnd } from "../civil-period";
 
 import { calcInheritanceGiftTax } from "../inheritance-gift-common";
@@ -29,6 +29,7 @@ import { INH } from "../legal-codes";
 import { farmingDisposalAddback } from "./farming-disposal-ratio";
 import type {
   CalculationStep,
+  FarmingCorporateStockDisposalGround,
   FarmingPostMgmtInput,
   FarmingPostMgmtJustifiedReason,
   FarmingPostMgmtResult,
@@ -50,17 +51,42 @@ function isJustifiedReasonApplicable(
   return FOURTH_PARA_VIOLATIONS.includes(violation);
 }
 
+/** §16⑥6호 사유 중 화면에서 요건 충족을 따로 확인받는 것 (§15⑧3호 다목·바목) */
+export function farmingStockGroundNeedsProviso(
+  ground: FarmingCorporateStockDisposalGround | "" | undefined,
+): boolean {
+  return ground === "heir_death_succession" || ground === "uniform_capital_decrease";
+}
+
+/** 6호 사유를 고르지 않았을 때의 문구 (화면·스키마 공용) */
+export const FARMING_STOCK_GROUND_REQUIRED = "가목·나목 중 어느 경우인지 선택하세요.";
+
+type JustifiedReasonInput = Pick<
+  FarmingPostMgmtInput,
+  "violation" | "justifiedReason" | "maintainsMajorShareholder" | "corporateStockDisposalGround" | "disposalGroundProvisoMet"
+>;
+
+/** §16⑥6호 — 「주식등을 처분한 경우」의 가·나목이고, 처분 후에도 상속인이 최대주주등인 경우만 */
+function isExemptStockDisposal(input: JustifiedReasonInput): boolean {
+  const ground = input.corporateStockDisposalGround;
+  return (
+    input.violation === "asset_disposed" &&
+    input.maintainsMajorShareholder === true &&
+    ground !== undefined &&
+    ground !== "not_applicable" &&
+    (!farmingStockGroundNeedsProviso(ground) || input.disposalGroundProvisoMet === true)
+  );
+}
+
 function evaluateJustifiedReason(
-  input: Pick<FarmingPostMgmtInput, "violation" | "justifiedReason" | "maintainsMajorShareholder">,
+  input: JustifiedReasonInput,
 ): FarmingPostMgmtJustifiedReason | undefined {
   if (!isJustifiedReasonApplicable(input.violation)) return undefined;
   if (!input.justifiedReason) return undefined;
 
-  // 6호 법인주식 처분 — 최대주주 유지 조건
+  // 6호 법인주식 처분 — 가·나목 + 최대주주 유지
   if (input.justifiedReason === "corporate_stock_disposal") {
-    return input.maintainsMajorShareholder === true
-      ? "corporate_stock_disposal"
-      : undefined;
+    return isExemptStockDisposal(input) ? "corporate_stock_disposal" : undefined;
   }
   // 1~5호·7호 — 단순 면제
   return input.justifiedReason;
@@ -76,13 +102,34 @@ function isAfterManagementPeriod(inheritanceStartDate: string, violationDate: st
  * 아래 `calcFarmingPostMgmt`가 가액을 쓰기 전에 0원으로 돌려주는 경우(5년 경과 · 정당사유 · 당초 한도액 0원)와 같다.
  */
 export function needsFarmingDisposalValues(
-  input: Pick<FarmingPostMgmtInput, "violation" | "violationDate" | "inheritanceStartDate" | "justifiedReason" | "maintainsMajorShareholder">,
+  input: JustifiedReasonInput & Pick<FarmingPostMgmtInput, "violationDate" | "inheritanceStartDate">,
   zeroDeductionLimit: boolean,
 ): boolean {
   if (input.violation !== "asset_disposed" || zeroDeductionLimit) return false;
   if (evaluateJustifiedReason(input)) return false;
   const datesFilled = input.inheritanceStartDate.length === 10 && input.violationDate.length === 10;
   return !(datesFilled && isAfterManagementPeriod(input.inheritanceStartDate, input.violationDate));
+}
+
+/**
+ * 날짜 앞뒤 검증 (화면·스키마 공용). 같은 날은 허용한다.
+ * 행위일은 조세포탈·회계부정 사유에서만 본다 — 그때 `violationDate`는 형 확정일이다.
+ */
+export function farmingPostMgmtDateError(
+  input: Pick<FarmingPostMgmtInput, "violation" | "violationDate" | "actDate" | "inheritanceStartDate" | "filingDeadline">,
+): string | undefined {
+  const { violationDate, actDate, inheritanceStartDate, filingDeadline } = input;
+  // 날짜 칸은 월·일을 치는 중에 「…-00」을 올려보낸다 — 달력에 없는 날짜로는 계산하지 않는다
+  const dates = [violationDate, inheritanceStartDate, filingDeadline, isJustifiedReasonApplicable(input.violation) ? undefined : actDate];
+  if (dates.some((d) => d?.length === 10 && !isRealIsoDate(d))) return "날짜를 확인하세요. 달력에 없는 날짜가 있습니다.";
+  const before = (a: string | undefined, b: string | undefined) =>
+    a?.length === 10 && b?.length === 10 && a < b;
+  if (before(violationDate, inheritanceStartDate)) return "위반일은 상속개시일보다 앞설 수 없습니다.";
+  if (before(filingDeadline, inheritanceStartDate)) return "신고기한은 상속개시일보다 앞설 수 없습니다.";
+  if (!isJustifiedReasonApplicable(input.violation) && before(violationDate, actDate)) {
+    return "형 확정일은 행위일보다 앞설 수 없습니다.";
+  }
+  return undefined;
 }
 
 const JUSTIFIED_REASON_LABEL: Record<FarmingPostMgmtJustifiedReason, string> = {
@@ -326,16 +373,25 @@ export function calcFarmingPostMgmt(
       amount: 0,
       note: "§16⑥ 정당사유는 §18의3④ 위반에만 적용",
     });
-  } else if (
-    isJustifiedReasonApplicable(input.violation) &&
-    input.justifiedReason === "corporate_stock_disposal" &&
-    input.maintainsMajorShareholder !== true
-  ) {
-    breakdown.push({
-      label: `법인주식 처분 정당사유 부적용 — 최대주주 미유지`,
-      amount: 0,
-      note: "§16⑥6호 단서 — 최대주주 지위 유지 시만 면제",
-    });
+  } else if (input.justifiedReason === "corporate_stock_disposal") {
+    // 여기까지 왔으면 6호가 부적용이다 — 이유를 나눠 적는다
+    breakdown.push(
+      input.violation !== "asset_disposed"
+        ? { label: "§16⑥6호는 주식 처분에만 적용 — 영농 종사 중단은 추징", amount: 0 }
+        : input.maintainsMajorShareholder !== true
+          ? {
+              label: "법인주식 처분 정당사유 부적용 — 최대주주 미유지",
+              amount: 0,
+              note: "§16⑥6호 단서 — 최대주주 지위 유지 시만 면제",
+            }
+          : {
+              label: "§16⑥6호 가·나목에 해당하지 않아 추징",
+              amount: 0,
+              note: farmingStockGroundNeedsProviso(input.corporateStockDisposalGround)
+                ? "선택한 나목 사유의 요건 확인이 없습니다 (§15⑧3호)"
+                : "가목(물납) 또는 나목(§15⑧3호 각 목)인 처분만 면제",
+            },
+    );
   }
 
   // 산입·이자상당액 근거는 트랙마다 다르다 — ④는 법 §18의3④ 전단·령 §16⑦⑧, ⑥2호는 법 §18의3⑥2호·령 §16⑩.

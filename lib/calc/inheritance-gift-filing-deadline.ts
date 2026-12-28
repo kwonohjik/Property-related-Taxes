@@ -71,18 +71,14 @@ export function displayDueDate(iso: string): string {
 }
 
 /**
- * 기한 후 신고일이 분납기한(§70② 「납부기한이 지난 후 2개월 이내」, 국세기본법 §5① 연장 반영)보다 뒤면
- * 분납할 수 없다 — 그 이유. 상속·증여 공용(분납 카드 · 별지9호 ㊹ · ⑧ 검증 · 증여 ④).
- * 분납기한 안에 한 기한 후 신고의 분납 가부는 확인 필요라 여기서는 막지 않는다.
+ * 기한 후 신고는 분납하지 않고 전액을 바로 납부한다 — 그 이유. 상속·증여 공용(분납 카드 · 별지9호 ㊹ · ⑧ 검증 · 증여 ④).
+ * 분납기한(§70② 「납부기한이 지난 후 2개월 이내」) 안에 한 기한 후 신고의 분납 가부는 명문이 없어,
+ * 신고 시점과 관계없이 분납 없음으로 정했다(사용자 결정 2026-12-27, 신고서 리뷰 N-57).
+ * @param lateFilingDate 기한 후 신고일 — 기한 후 신고가 아니면 빈칸·undefined
  */
-export function lateFilingSplitBlockReason(
-  installmentDueDate: string | undefined,
-  lateFilingDate: string | undefined,
-): string | undefined {
-  if (!installmentDueDate || !lateFilingDate || !isRealIsoDate(lateFilingDate)) return undefined;
-  const due = extendedFilingDeadline(installmentDueDate);
-  if (lateFilingDate <= due) return undefined;
-  return `분납기한(${due})이 기한 후 신고일(${lateFilingDate})보다 앞서 분납할 수 없습니다(${TAX_CREDIT.SPLIT_PAYMENT}).`;
+export function lateFilingSplitBlockReason(lateFilingDate: string | undefined): string | undefined {
+  if (!lateFilingDate || !isRealIsoDate(lateFilingDate)) return undefined;
+  return `기한 후 신고분은 분납을 적용하지 않고 전액을 바로 납부하는 것으로 계산합니다(${TAX_CREDIT.SPLIT_PAYMENT}).`;
 }
 
 /** 증여세 신고·분납기한 (§68① 말일 + 3개월 · 2009.1.1. 전 증여는 증여일부터 3월). giftDate 미입력·오류 시 undefined. */

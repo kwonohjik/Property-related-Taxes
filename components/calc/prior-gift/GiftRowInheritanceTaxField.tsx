@@ -14,7 +14,9 @@
 
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
 
 export function GiftRowInheritanceTaxField({
@@ -69,6 +71,32 @@ export function GiftRowInheritanceTaxField({
             : "§28 증여세액공제 계산 — 증여일·증여재산가액·수증자 관계로 자동 산출(수정 가능). 이 증여 전 합산기간(10년, 1999.1.1. 전 증여는 5년) 안에 피상속인에게서 받은 앞 증여가 있으면 상속개시 10년 전 증여라도 함께 입력하세요. 앞 증여와 합산한 세액에서 앞 회차 세액을 뺀 값으로 계산합니다(서면4팀-1833). 앞선 날의 증여 합계가 1천만원 미만이면 합산하지 않습니다(§47②)."
         }
       />
+      {!isCorporate && (
+        <div data-testid="prior-gift-tax-manual-note" className="space-y-1.5">
+          <p className="text-caption text-gray-600 dark:text-gray-400">
+            직접 넣을 때는 낸 세액이 아니라 증여세 신고서의 <b>산출세액</b>(신고세액공제를 빼기 전, 세대생략 할증을 더하기 전)을 넣으세요
+            ({TAX_CREDIT.GIFT_TAX_CREDIT}① 괄호).
+          </p>
+          <CollapsibleHintCard summary="합산 신고한 회차의 산출세액 넣는 방법">
+            <ul className="list-disc space-y-1 pl-4 leading-snug">
+              <li>앞 증여와 합산 신고했으면 합산 산출세액에서 앞 회차 몫을 뺀 금액입니다.</li>
+              {gift.specialTreatmentType ? (
+                <li>
+                  특례 증여를 부모에게서 각각 받아 합산한 회차는 자동값이 맞지 않습니다 — 상속세에는 피상속인이 증여한 몫의 세액만 공제합니다.
+                  합산한 특례세액을 나누는 방법을 직접 다룬 해석례는 찾지 못했습니다(확인 필요).
+                </li>
+              ) : (
+                <li>
+                  다른 부모(증여자가 조부모이면 그 배우자)의 증여와 합산 신고한 회차는 자동값이 맞지 않습니다 — 합산 산출세액을 증여재산가액
+                  비율로 나눠 피상속인이 증여한 몫만 넣고(재산세과-1658, 2008.7.15.), 과세표준도 피상속인이 증여한 몫만 넣으세요. 인수한 채무가
+                  있으면 나누는 기준은 확인 필요입니다.
+                </li>
+              )}
+              <li>과세표준을 「직접 입력」으로 바꿔도 이 칸은 따라 바뀌지 않습니다 — 신고서 값으로 함께 고치세요.</li>
+            </ul>
+          </CollapsibleHintCard>
+        </div>
+      )}
       {showAutoBadge && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
           {gift.specialTreatmentType && !isCorporate

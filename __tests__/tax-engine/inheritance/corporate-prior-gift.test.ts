@@ -228,7 +228,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
       corporateGiftComputedTax: 80_000_000,
       doneeId: "donee1",
     });
-    expect(err).toContain("isHeir=false여야 합니다");
+    expect(err).toContain("영리법인은 상속인이 아닌 수증자입니다");
   });
 
   it("ANCHOR-CORP-V2: corporate + giftTaxPaid>0 차단 (§4의2③ 비과세)", () => {
@@ -241,7 +241,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
       corporateGiftComputedTax: 80_000_000,
       doneeId: "donee1",
     });
-    expect(err).toContain("giftTaxPaid는 0이어야 합니다");
+    expect(err).toContain("기납부 증여세는 0원이어야 합니다");
   });
 
   it("ANCHOR-CORP-V3: corporate + 산출세액=0 차단 (기존 정책)", () => {
@@ -254,7 +254,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
       corporateGiftComputedTax: 0,
       doneeId: "donee1",
     });
-    expect(err).toContain("corporateGiftComputedTax");
+    expect(err).toContain("「⑩a 상속인외 증여세 산출세액」을 입력하세요");
   });
 
   it("ANCHOR-CORP-V4: 자연인 사전증여 — validate 통과 (회귀 보호)", () => {
@@ -405,7 +405,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const msgs = result.error.issues.map((i) => i.message).join(" ");
-      expect(msgs).toContain("corporateGiftComputedTax");
+      expect(msgs).toContain("「⑩a 상속인외 증여세 산출세액」을 입력하세요");
     }
   });
 
@@ -422,7 +422,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const msgs = result.error.issues.map((i) => i.message).join(" ");
-      expect(msgs).toContain("isHeir=false여야 합니다");
+      expect(msgs).toContain("영리법인은 상속인이 아닌 수증자입니다");
     }
   });
 
@@ -439,7 +439,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const msgs = result.error.issues.map((i) => i.message).join(" ");
-      expect(msgs).toContain("giftTaxPaid는 0이어야 합니다");
+      expect(msgs).toContain("기납부 증여세는 0원이어야 합니다");
     }
   });
 
@@ -456,7 +456,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const msgs = result.error.issues.map((i) => i.message).join(" ");
-      expect(msgs).toContain("doneeId");
+      expect(msgs).toContain("수증자를 선택하세요");
     }
   });
 
@@ -508,7 +508,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     // client validate(⑧)
     const clientErr = validatePriorGift(badGift);
     expect(clientErr).not.toBeNull();
-    expect(clientErr).toContain("corporateGiftComputedTax");
+    expect(clientErr).toContain("「⑩a 상속인외 증여세 산출세액」을 입력하세요");
 
     // Zod superRefine(⑨)
     const zodResult = priorGiftSchema.safeParse(badGift);
@@ -516,7 +516,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     if (!zodResult.success) {
       const zodMsg = zodResult.error.issues.map((i) => i.message).join(" ");
       // 동일 메시지 패턴으로 거부
-      expect(zodMsg).toContain("corporateGiftComputedTax");
+      expect(zodMsg).toContain("「⑩a 상속인외 증여세 산출세액」을 입력하세요");
     }
   });
 });

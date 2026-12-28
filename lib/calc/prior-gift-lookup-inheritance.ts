@@ -8,6 +8,7 @@ import { isBefore, subYears } from "@/lib/tax-engine/utc-date";
 import type {
   DonorRelation,
   GiftDonorRelation,
+  PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { CalculationRecord } from "@/lib/storage/types";
 import { farmlandInheritanceExclusionLawRef } from "@/lib/tax-engine/gift-prior-aggregation";
@@ -18,10 +19,13 @@ import { readSpecialHistory } from "@/lib/calc/prior-gift-lookup-record";
 import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
 import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
+import { readHistoryProperty } from "@/lib/calc/prior-gift-lookup-record";
+import { hasMixedPropertyTypes } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSpecificCorpDeemedGift } from "@/lib/calc/prior-gift-lookup-record";
 import { resultBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
 import { readAggregationValue } from "@/lib/calc/prior-gift-lookup-record";
+import { readDonorPaidTax } from "@/lib/calc/prior-gift-lookup-record";
 import { readFarmlandReduction } from "@/lib/calc/prior-gift-lookup-record";
 import { hasLegacyGrossPriorRound } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_GROSS_PRIOR_ROUND_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
@@ -76,7 +80,7 @@ const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
 /**
  * 이미 추가된 회차 문구 — 감면받은 농지가 있으면 가산할 금액을 덧붙인다(예전에 불러온 행은 전액이 들어 있을 수 있는데 행에는 농지 표시가 없다).
- * 특정법인 한도가 걸린 이력도 예전 행의 기납부 증여세가 달라 다시 불러오라고 알린다.
+ * 특정법인 한도가 걸린 이력과 증여자가 증여세를 대신 낸 이력도 예전 행의 금액이 달라 다시 불러오라고 알린다.
  * 이때는 고칠 행을 찾을 수 있게 증여일을 앞에 적는다 — 증여세 이력 제목은 저장일이라 제목만으로는 회차를 가릴 수 없다.
  */
 function addedRoundMessage(
@@ -89,18 +93,44 @@ function addedRoundMessage(
   const aggregationValue = result && readAggregationValue(result);
   if (!input || !result || aggregationValue === undefined) return base;
   const farmland = readFarmlandReduction(input, result, aggregationValue);
+  const donorPaidTax = readDonorPaidTax(result);
+  const head = `${title}(증여일 ${input.giftDate}): ${base}`;
   if (!farmland) {
-    // 2026-12-26 전에 불러온 행에는 한도 적용 후 산출세액이 들어 있다
-    return resultBeforeSpecificCorpLimit(result) === result
-      ? base
-      : `${title}(증여일 ${input.giftDate}): ${base} — 특정법인 한도(상증법 §45의5②)가 걸린 증여입니다. 예전에 불러온 행이면 기납부 증여세가 한도 적용 후 금액이니 행을 삭제하고 다시 불러오세요`;
+    const notes = [
+      // 2026-12-26 전에 불러온 행에는 한도 적용 후 산출세액이 들어 있다
+      ...(resultBeforeSpecificCorpLimit(result) === result
+        ? []
+        : ["특정법인 한도(상증법 §45의5②)가 걸린 증여입니다. 예전에 불러온 행이면 기납부 증여세가 한도 적용 후 금액이니 행을 삭제하고 다시 불러오세요"]),
+      // 2026-12-27 전에 불러온 행에는 대신 낸 증여세가 빠져 있다
+      ...(donorPaidTax > 0
+        ? [`증여자가 대신 낸 증여세 ${won(donorPaidTax)}도 가산합니다(상증법 §36①). 가산할 금액은 ${won(aggregationValue + donorPaidTax)}입니다. 행의 증여재산가액이 이보다 작으면 행을 삭제하고 다시 불러오세요(영리법인으로 불러온 행은 제외)`]
+        : []),
+    ];
+    return notes.length > 0 ? `${head} — ${notes.join(". ")}` : base;
   }
   const lawRef = farmlandInheritanceExclusionLawRef(deathDate);
-  const remaining = aggregationValue - farmland.excludedValue;
-  const head = `${title}(증여일 ${input.giftDate}): ${base}`;
+  const remaining = aggregationValue + donorPaidTax - farmland.excludedValue;
   return remaining <= 0
     ? `${head} — 조특법 §71로 증여세를 감면받은 농지입니다(${lawRef}). 감면세액이 추징되지 않았으면 가산하지 않는 이력이니 행을 삭제하세요`
     : `${head} — 조특법 §71로 증여세를 감면받은 농지가 들어 있습니다(${lawRef}). 가산할 금액은 ${won(remaining)}입니다. 행의 증여재산가액·과세표준·기납부 증여세를 확인하세요`;
+}
+
+/**
+ * 앞 회차 행이 가리키는 이력에서 증여자가 대신 낸 증여세 — 행 가액이 그 이력의 순액(대납분을 뺀 값)일 때만. 가액에 대납분을 더해 직접
+ * 고친 행은 이 이력의 합산 ⑤에도 들어 있어 0이다. 출처 표시가 없는 행은 증여자·증여일·순액이 같은 이력을 찾는다.
+ */
+function priorRowDonorPaidTax(row: PriorGift, records: CalculationRecord[]): number {
+  for (const r of records) {
+    if (r.taxType !== "gift") continue;
+    const input = r.inputData as Record<string, unknown> | undefined;
+    const raw = r.resultData as Record<string, unknown> | undefined;
+    const result = raw && typeof raw === "object" && "result" in raw ? (raw.result as Record<string, unknown>) : raw;
+    if (!result || readAggregationValue(result) !== row.giftAmount) continue;
+    if (r.id === row.sourceCalculationId || (!row.sourceCalculationId && input?.donor === row.donor && input?.giftDate === row.giftDate)) {
+      return readDonorPaidTax(result);
+    }
+  }
+  return 0;
 }
 
 // ============================================================
@@ -189,7 +219,8 @@ export function filterInheritancePriorGiftCandidates(
     }
 
     const priorDate = new Date(inputGiftDate);
-    if (priorDate >= current) {
+    const sameDay = priorDate.getTime() === current.getTime();
+    if (priorDate > current) {
       warnings.push({
         calculationId: record.id,
         reason: "future_date",
@@ -199,7 +230,7 @@ export function filterInheritancePriorGiftCandidates(
     }
 
     const specialHistory = readSpecialHistory(input, result);
-    if (specialHistory.kind === "legacy") {
+    if (specialHistory.kind === "legacy" && !sameDay) {
       warnings.push({
         calculationId: record.id,
         reason: "legacy_special",
@@ -237,14 +268,16 @@ export function filterInheritancePriorGiftCandidates(
 
     // 조특법 §71⑥(구 ⑤) — 감면받은 농지는 가산하지 않는다. 아래 제외 사유들은 「직접 입력하세요」·「다시 계산하세요」라고 안내하므로 먼저 판정한다
     const farmland = readFarmlandReduction(input, result, aggregationValue);
+    // 증여자가 대신 낸 증여세 — 같은 증여자의 재차증여라 함께 가산한다(상증법 §36①·§13①, 세액공제 리뷰 N-30)
+    const donorPaidTax = readDonorPaidTax(result);
     if (farmland) {
       const lawRef = farmlandInheritanceExclusionLawRef(deathDate);
-      const remaining = aggregationValue - farmland.excludedValue;
+      const remaining = aggregationValue + donorPaidTax - farmland.excludedValue;
       const message =
         remaining <= 0
           ? `조특법 §71로 증여세를 감면받은 농지 이력 — 상속세 과세가액에 가산하지 않습니다(${lawRef}). 감면세액이 추징된 농지면 「직접 입력하기」로 넣으세요.`
           : `조특법 §71로 증여세를 감면받은 농지가 들어 있는 이력 — 감면받은 농지가액 ${won(farmland.excludedValue)}은 상속세 과세가액에 가산하지 않습니다(${lawRef}). ` +
-            `「직접 입력하기」로 증여재산가액 ${won(remaining)}을 넣고, 과세표준과 기납부 증여세도 그 부분에 해당하는 금액을 넣으세요. ` +
+            `「직접 입력하기」로 증여재산가액 ${won(remaining)}${donorPaidTax > 0 ? `(증여자가 대신 낸 증여세 ${won(donorPaidTax)} 포함)` : ""}을 넣고, 과세표준과 기납부 증여세도 그 부분에 해당하는 금액을 넣으세요. ` +
             `감면받은 농지가액 = 농지가액 × 감면세액 ${won(farmland.reductionAmount)} ÷ 농지분 산출세액 ${won(farmland.farmlandComputedTax)}(사전-2024-법규재산-0291). 농지가액은 인수 채무를 뺀 금액입니다. ` +
             "과세표준·기납부 증여세를 나누는 방법은 상속세에 대해 직접 답한 회신을 찾지 못했습니다 — 확인 필요. " +
             "감면세액이 추징된 농지면 그 농지가액도 넣으세요.";
@@ -252,6 +285,17 @@ export function filterInheritancePriorGiftCandidates(
         calculationId: record.id,
         reason: "farmland_reduced",
         message: `${record.title}(증여일 ${inputGiftDate}): ${message}${simultaneousNote}`,
+      });
+      continue;
+    }
+
+    // 상속개시일과 같은 날 — 가산하지 않을 이력(반대편 부모·감면 농지)을 위에서 먼저 거른 뒤 직접 입력을 안내한다(세액공제 리뷰 N-73).
+    // 가산 여부는 직접 입력 행의 안내(`inheritancePriorGiftSameDayNotice`)와 같이 확인 필요로 둔다
+    if (sameDay) {
+      warnings.push({
+        calculationId: record.id,
+        reason: "future_date",
+        message: `${record.title}: 상속개시일과 같은 날 증여 (${inputGiftDate}) — 피상속인이 사망 전에 한 증여이면 「직접 입력하기」로 넣으세요. 같은 날 증여의 상속세 과세가액 가산 여부는 확인 필요`,
       });
       continue;
     }
@@ -267,7 +311,9 @@ export function filterInheritancePriorGiftCandidates(
     }
     const beforeLimit = resultBeforeSpecificCorpLimit(result);
     const computedTax = beforeLimit.computedTax as number;
-    const roundTax = resolveRoundComputedTax(input, beforeLimit, "inheritance", generalRow, aggregationValue);
+    const roundTax = resolveRoundComputedTax(input, beforeLimit, "inheritance", generalRow, aggregationValue + donorPaidTax, (row) =>
+      priorRowDonorPaidTax(row, records),
+    );
     if (roundTax.kind === "excluded") {
       warnings.push({ calculationId: record.id, reason: roundTax.reason, message: `${record.title}: ${roundTax.message}` });
       continue;
@@ -281,6 +327,7 @@ export function filterInheritancePriorGiftCandidates(
 
     const priorGifts = input.priorGifts;
     const hasInnerPriorGifts = Array.isArray(priorGifts) && priorGifts.length > 0;
+    const property = readHistoryProperty(input);
 
     candidates.push({
       calculationId: record.id,
@@ -290,6 +337,7 @@ export function filterInheritancePriorGiftCandidates(
       donorRelation,
       grossGiftValue: result.grossGiftValue as number,
       aggregationValue,
+      ...(donorPaidTax > 0 ? { donorPaidTax } : {}),
       finalTax: typeof result.finalTax === "number" ? result.finalTax : 0,
       taxBase: result.taxBase as number,
       ...(roundTax.roundTaxBase !== undefined ? { roundTaxBase: roundTax.roundTaxBase } : {}),
@@ -313,6 +361,9 @@ export function filterInheritancePriorGiftCandidates(
       hasInnerPriorGifts,
       createdAt: record.createdAt,
       title: record.title,
+      // 자산 종류는 물납 요건·한도 계산이 증여재산가액 전부에 쓴다 — 종류가 섞인 이력은 비워 두고(결과의 「종류 미선택」 안내) 재산명만 옮긴다
+      ...property,
+      ...(hasMixedPropertyTypes(input) ? { propertyCategory: undefined, mixedPropertyTypes: true } : {}),
       ...(specialHistory.kind === "special"
         ? { special: { ...specialHistory.special, ordinaryOutsideWindow } }
         : {}),

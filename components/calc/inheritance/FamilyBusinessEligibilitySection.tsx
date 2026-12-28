@@ -502,7 +502,7 @@ export function FamilyBusinessEligibilitySection({
           <div className="space-y-2">
             <CollapsibleHintCard tone="amber" summary="사후관리 의무 안내 (§18의2⑤)">
               <p className="text-amber-700 dark:text-amber-300">
-                가업상속공제 수혜 후 5년(기존 7년) 이내 폐업·지분 처분·가업 무관 업종 전환 시 공제액 전부 또는 일부가 추징됩니다.
+                가업상속공제 수혜 후 5년(기존 7년) 이내 폐업·지분 처분·가업 무관 업종 전환 시 공제액 전부 또는 일부를 과세가액에 산입해 상속세를 다시 계산합니다.
               </p>
             </CollapsibleHintCard>
             <ToggleCard

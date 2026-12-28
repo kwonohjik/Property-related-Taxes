@@ -32,7 +32,9 @@ import { isWithinDeadline } from "../civil-period";
 import { resolve1562DeadlineYears } from "../data/article-156-2-completion-era";
 import { isHeirInheritedHouse, isHeirInheritedRight } from "../transfer-inheritance-exclusion";
 import { TRANSFER } from "../legal-codes";
+import { acquiredOnForMerge } from "./merge-composition";
 import type { TransferTaxInput } from "../types/transfer.types";
+import type { OneHouseAppliedException, OneHouseUndetermined } from "./types";
 
 export type ReplacementHouseInput = Pick<
   TransferTaxInput,
@@ -47,7 +49,7 @@ type RosterHouse = NonNullable<ReplacementHouseInput["houses"]>[number];
  * 취득 선후를 가리는 날짜 — 기존주택의 연장인 행(원조합원 기존주택·자가 재건축)은 완공일이 아니라 기존주택 취득일이다(결정 #43).
  * 그 신축주택은 대체주택 취득 당시 이미 보유한 재개발·재건축 대상이고, 대체주택 「뒤」에 취득한 주택이 아니다.
  */
-const acquiredOn = (h: RosterHouse): Date => h.predecessorHouseAcquisitionDate ?? h.acquisitionDate;
+const acquiredOn: (h: RosterHouse) => Date = acquiredOnForMerge;
 
 /** 대체주택 취득 당시 세대가 보유한 재개발·재건축 대상(명부 주택 + 조합원입주권) 수 — 상속주택 제외 */
 export function replacementHouseHeldUnits(input: ReplacementHouseInput): number {
@@ -91,7 +93,7 @@ export function replacementHouseHeldAfterAcquisitionUnits(input: ReplacementHous
  * 같은 조 ⑧4호·⑨3호 가·나목도 최초 조합원입주권과 승계취득을 나눠 적는다.
  *
  * - 경위 미입력(모름)은 원조합원·승계취득의 결론이 갈리므로 불성립 + 확인 필요다(`memberOrigin` 규약 — 화면은 ⑧이 입력을 강제한다).
- * - 상가·토지 원조합원(`original_non_house`)은 해석 확인 전이라 막지 않는다(리뷰 Q-7 — 사용자 결정 대기).
+ * - 상가·토지 원조합원(`original_non_house`)은 해석 확인 전이라 막지 않고 「확인 필요」를 고지한다(`replacementNonHouseOriginUndetermined` · 결정 Q-7).
  * - 상속받은 권리는 경위 판정에서 뺀다. §156의2⑦은 상속 입주권과 **상속 외** 입주권이 함께 있는 세대만 정하므로, 상속 입주권만 있는 세대
  *   (특히 별도세대 상속)에 ⑤가 서는지는 해석 확인 전이다 — 종전 동작(경위를 보지 않음)을 유지한다(사용자 결정 대기).
  * - 같은 세대원에게서 넘겨받은 입주권(배우자 증여 등)은 세대 단위로 보아 원조합원으로 입력하는 규약이다(평가셋 G123 — 사유 문장이 이 규약을 밝힌다).
@@ -146,6 +148,26 @@ export function collectReplacementHouseOriginUnmet(
       notice: replacementHouseOriginReason(block),
     },
   ];
+}
+
+export const REPLACEMENT_NON_HOUSE_ORIGIN_ID = "156-2-5-non-house-origin-unverified";
+
+export const REPLACEMENT_NON_HOUSE_ORIGIN_NOTICE =
+  `대체주택 취득 전에 보유한 조합원입주권이 상가·토지 등 주택이 아닌 부동산을 제공한 원조합원의 것입니다 — ${TRANSFER.REPLACEMENT_HOUSE_156_2_5}는 ` +
+  "「1주택을 소유한 1세대가 그 주택에 대한」 재개발·재건축을 전제하는데, 이 경우를 정면으로 다룬 해석은 확인되지 않았습니다. 특례를 적용해 판정했습니다(확인 필요).";
+
+/** Q-7 — 대체주택 특례로 비과세가 섰고 그 전제 입주권이 상가·토지 원조합원분이면 확인 필요(결론은 그대로). */
+export function replacementNonHouseOriginUndetermined(
+  input: ReplacementHouseInput,
+  appliedExceptions: readonly OneHouseAppliedException[],
+  settled: boolean,
+): OneHouseUndetermined[] {
+  if (!settled || !appliedExceptions.some((e) => e.id === "156-2-5-replacement-house")) return [];
+  const acq = input.acquisitionDate.getTime();
+  const relies = (input.presaleRights ?? []).some(
+    (r) => r.type === "redevelopment_right" && r.memberOrigin === "original_non_house" && r.acquisitionDate.getTime() < acq,
+  );
+  return relies ? [{ id: REPLACEMENT_NON_HOUSE_ORIGIN_ID, reason: REPLACEMENT_NON_HOUSE_ORIGIN_NOTICE }] : [];
 }
 
 /** §156의2⑤ 요건을 모두 갖췄는가 — 선언이 없으면 false */

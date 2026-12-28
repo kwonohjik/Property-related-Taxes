@@ -14,13 +14,23 @@
 import type { TransferTaxInput } from "../types/transfer.types";
 
 export function excludeNonHousingUseHoldingPeriod(
-  input: Pick<TransferTaxInput, "nonHousingUsePeriod" | "nonHousingToHousingConversion" | "transferDate">,
+  input: Pick<TransferTaxInput, "nonHousingUsePeriod" | "nonHousingToHousingConversion" | "nonResidentHoldingPeriod" | "transferDate">,
+  /** 비거주 기간을 뺀 뒤의 기산일 */
   baseStart: Date,
+  /** 비거주 기간을 빼기 **전**의 기산일 — 점포 기간은 이 날부터 센다(민 뒤의 날짜로 자르면 그 앞 기간이 빠지지 않는다) */
+  unshiftedStart: Date = baseStart,
 ): Date {
   const p = input.nonHousingUsePeriod;
   if (!p || input.nonHousingToHousingConversion) return baseStart;
-  const from = p.startDate > baseStart ? p.startDate : baseStart;
+  const from = p.startDate > unshiftedStart ? p.startDate : unshiftedStart;
   const to = p.endDate < input.transferDate ? p.endDate : input.transferDate;
   if (to <= from) return baseStart;
-  return new Date(baseStart.getTime() + (to.getTime() - from.getTime()));
+  // 비거주 기간으로 이미 뺀 날은 다시 빼지 않는다(⑧이 겹침을 막지만 API 직접 입력은 겹칠 수 있다).
+  const nr = input.nonResidentHoldingPeriod;
+  let overlap = 0;
+  if (nr && baseStart > unshiftedStart) {
+    const nrFrom = nr.startDate && nr.startDate > unshiftedStart ? nr.startDate : unshiftedStart;
+    overlap = Math.max(0, Math.min(to.getTime(), nr.endDate.getTime()) - Math.max(from.getTime(), nrFrom.getTime()));
+  }
+  return new Date(baseStart.getTime() + (to.getTime() - from.getTime() - overlap));
 }
