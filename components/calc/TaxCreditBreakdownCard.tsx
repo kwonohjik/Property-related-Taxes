@@ -16,15 +16,13 @@ import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { useState } from "react";
 import { FilingCreditReportedFormula } from "./FilingCreditReportedFormula";
+import { buildSection30Formula } from "./Section30Formula";
 import { FILING_CREDIT_NOT_ON_TIME_LABEL } from "@/lib/tax-engine/credits/filing-credit";
 import { FILING_CREDIT_NO_BASE_LABEL } from "@/lib/tax-engine/credits/filing-credit";
 import { foreignCreditClampReason } from "@/lib/tax-engine/credits/foreign-tax-credit";
-import { shortTermReinheritBandLabel } from "@/lib/tax-engine/credits/short-term-reinheritance";
-import { isWholeReinheritDetail } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import type {
   TaxCreditResult,
   PriorGiftCreditDetail,
-  CalculationStep,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
@@ -216,154 +214,6 @@ function buildSection29Formula(
           ? "※ 상증령 §21① — 산출세액은 상증법 §26 산출세액(세대생략 가산액 제외)·세액공제 차감 전 금액 기준"
           : "※ 상증령 §21① — 산출세액은 세액공제 차감 전 금액 기준"}
       </div>
-    </>
-  );
-}
-
-// ============================================================
-// §30 단기재상속 산식 빌더 (breakdown에서 §30 항목 추출)
-//
-// ShortTermReinheritResult.breakdown이 TaxCreditResult.breakdown에 포함됨.
-// lawRef="상증법 §30" 항목 추출 → 안분 여부를 label 텍스트로 감지.
-// prorationApplied=true 케이스: "재상속분 안분 (...)" 라벨 포함 시 안분 산식 표시.
-// ============================================================
-
-function buildSection30Formula(
-  detail: TaxCreditResult["shortTermReinheritDetail"],
-  breakdown: CalculationStep[],
-  credit: TaxCreditResult,
-): React.ReactNode | undefined {
-  // 구조화 echo 우선 — 재산별 표 (집행 30-22-1②)
-  if (detail && detail.perAsset.length > 0) {
-    const {
-      band,
-      creditRate,
-      priorComputedTax,
-      priorEstateValue,
-      perAsset,
-      pre2020Deduction,
-      creditAmount,
-      limit,
-    } = detail;
-    const priorSum = perAsset.reduce((s, p) => s + p.priorValue, 0);
-    // 전의 상속재산가액을 비운 전부 재상속 — 옛 이력은 재산가액 자리에 산출세액이 들어 있어 금액을 적지 않는다
-    const whole = isWholeReinheritDetail(detail);
-    const WHOLE = "미입력(전부 재상속)";
-    // 상한에서 뺀 §28 공제 — 영리법인 사전증여분은 결정세액에서 따로 빼는 값이라 echo로 받는다(옛 이력은 없음)
-    const corporateGiftCredit = detail.corporatePriorGiftCredit ?? 0;
-    const priorGiftCredits = credit.giftTaxCredit + credit.specialTreatmentCredit + corporateGiftCredit;
-    return (
-      <>
-        <div>
-          단기재상속공제 = 전의 산출세액 × <Frac top="재상속분 재산가액" bottom="전의 상속재산가액" /> × 공제율
-        </div>
-        <div className="text-gray-600 dark:text-gray-400 mt-1">
-          경과 구간 {shortTermReinheritBandLabel(band)} → 공제율 {(creditRate * 100).toFixed(0)}% · 전의 산출세액{" "}
-          <Amt val={priorComputedTax} />, 전의 상속재산가액 {whole ? WHOLE : <Amt val={priorEstateValue} />}
-        </div>
-        {whole && (
-          <div className="text-gray-600 dark:text-gray-400 mt-1">
-            재상속분 재산가액과 전의 상속재산가액을 입력하지 않아 1차에서 상속받은 재산이 전부 다시 상속된 것으로 계산했습니다(비율 1).
-          </div>
-        )}
-        {pre2020Deduction && (
-          <div className="text-gray-600 dark:text-gray-400 mt-1">
-            재상속분 재산가액 = 재상속분 재산 합계 <Amt val={pre2020Deduction.grossValue} /> − 전의 상속세 상당액{" "}
-            <Amt val={pre2020Deduction.priorTaxEquivalent} /> = <Amt val={pre2020Deduction.netValue} />{" "}
-            (구 §30③ · 2019.12.31. 이전 상속개시분)
-            <div className="text-micro">
-              ※ 전의 상속세 상당액 = 1차 상속 때 실제 부담한 상속세(신고세액공제 등 차감 후) 중 재상속 재산 몫(조심2015중3571). 합계에서 한 번 빼며, 재산별로 나눠 빼도 공제액은 몇 원의 절사 차이만 납니다.
-            </div>
-          </div>
-        )}
-        <table className="mt-1 w-full text-caption">
-          <thead>
-            <tr className="text-gray-600 dark:text-gray-400">
-              <th className="text-left font-normal">재산</th>
-              <th className="text-right font-normal">{pre2020Deduction ? "상당액을 뺀 재상속분" : "재상속분(1차가)"}</th>
-              <th className="text-right font-normal">기준액</th>
-              <th className="text-right font-normal">공제세액</th>
-            </tr>
-          </thead>
-          <tbody>
-            {perAsset.map((p, i) => (
-              <tr key={i}>
-                <td className="text-left">{p.name}</td>
-                <td className="text-right font-mono tabular-nums">{whole ? WHOLE : p.priorValue.toLocaleString("ko-KR")}</td>
-                <td className="text-right font-mono tabular-nums">{p.base.toLocaleString("ko-KR")}</td>
-                <td className="text-right font-mono tabular-nums">{p.credit.toLocaleString("ko-KR")}</td>
-              </tr>
-            ))}
-            <tr className="border-t border-gray-200 dark:border-gray-700 font-semibold">
-              <td className="text-left">합계</td>
-              <td className="text-right font-mono tabular-nums">{whole ? "" : priorSum.toLocaleString("ko-KR")}</td>
-              <td></td>
-              <td className="text-right font-mono tabular-nums">{creditAmount.toLocaleString("ko-KR")}</td>
-            </tr>
-          </tbody>
-        </table>
-        {detail.computedTax !== undefined ? (
-          // 상한 = §26 산출세액(할증 제외) − 증여세액공제(§28·조특 특례) − 외국납부세액공제(§29), 0 하한 — 0원이어도 사유를 보인다
-          <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
-            {/* 2019.12.31. 이전 상속개시분의 구 §30③은 차감 규정이라 한도 조문 번호를 붙이지 않는다 */}
-            {pre2020Deduction ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} = 산출세액(세대생략 할증 제외) − 증여세액공제
-            − 외국납부세액공제 = <Amt val={detail.computedTax} /> −{" "}
-            <Amt val={priorGiftCredits} /> − <Amt val={credit.foreignTaxCredit} /> ={" "}
-            <Amt val={limit} />
-            {detail.computedTax - priorGiftCredits - credit.foreignTaxCredit < 0 && "(0원보다 작으면 0원)"}{" "}
-            {creditAmount <= limit
-              ? "≥ 공제액 → 전액 공제"
-              : limit === 0
-                ? "→ 공제할 한도가 없어 공제하지 않음"
-                : "→ 한도까지 공제"}
-            {corporateGiftCredit > 0 && (
-              <div>
-                ※ 증여세액공제에는 영리법인 사전증여의 공제 <Amt val={corporateGiftCredit} />이 들어 있습니다.
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
-            {/* 2019.12.31. 이전 상속개시분의 구 §30③은 차감 규정이라 한도 조문 번호를 붙이지 않는다 */}
-            {pre2020Deduction ? "공제 한도" : "§30③ 한도"}(산출세액 − §28 − §29) <Amt val={limit} />{" "}
-            {creditAmount <= limit ? "≥ 공제액 → 전액 공제" : "→ 한도까지 공제"}
-          </div>
-        )}
-        <div className="text-micro text-gray-600 dark:text-gray-400">
-          {pre2020Deduction
-            ? `※ ${TAX_CREDIT.SHORT_TERM_REINH_PRE2020} — 재상속분 재산 합계에서 전의 상속세 상당액을 한 번 빼고 한 줄로 계산 (원 미만 절사)`
-            : "※ 상증법 §30②1호·집행 30-22-1② — 재산별 구분 계산 (원 미만 절사)"}
-        </div>
-      </>
-    );
-  }
-
-  // legacy fallback — breakdown label-parse (구 저장 결과 호환)
-  const steps = breakdown.filter((s) => s.lawRef === "상증법 §30");
-  if (steps.length === 0) return undefined;
-  const priorTaxStep = steps.find(
-    (s) => s.label.includes("산출세액") || s.label.includes("납부세액"),
-  );
-  const rateStep = steps.find((s) => s.label.includes("단기재상속 공제율"));
-  const limitStep = steps.find((s) => s.label?.includes("당해 산출세액 한도"));
-  return (
-    <>
-      <div>단기재상속공제 = 전의 상속세 산출세액 × 공제율</div>
-      {priorTaxStep && (
-        <div className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400 mt-1">
-          전의 산출세액 = <Amt val={priorTaxStep.amount} />
-        </div>
-      )}
-      {rateStep && (
-        <div className="flex flex-wrap items-baseline gap-x-1">
-          공제율 적용 후 = <Amt val={rateStep.amount} />
-        </div>
-      )}
-      {limitStep && (
-        <div className="flex flex-wrap items-baseline gap-x-1 text-rose-700 dark:text-rose-400 mt-1">
-          당해 산출세액 한도 적용: <Amt val={limitStep.amount} />
-        </div>
-      )}
     </>
   );
 }

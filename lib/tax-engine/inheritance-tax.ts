@@ -71,7 +71,7 @@ import { allocateFilingCreditByLargestRemainder } from "./inheritance-allocation
 import { assertReportedFiling } from "./credits/inheritance-filing-credit";
 import { filedPortionOfGifts } from "./credits/inheritance-filing-credit";
 import { reportedFilingWarnings } from "./credits/inheritance-filing-credit";
-import { isWholeReinheritDetail, WHOLE_REINHERIT_NOTICE } from "./credits/short-term-reinheritance";
+import { wholeReinheritNotice } from "./credits/short-term-reinheritance";
 import { heirGiftCreditBasisFrom } from "./inheritance-gift-credit-heir-limit";
 import { computeGenerationSkipSurcharge } from "./inheritance-generation-skip";
 import { derivePriorGiftTaxBase } from "./inheritance-prior-gift-taxbase";
@@ -534,7 +534,8 @@ function computeInheritanceTax(
     if (r.warning) allWarnings.push(r.warning);
   }
 
-  if (isWholeReinheritDetail(creditResult.shortTermReinheritDetail)) allWarnings.push(WHOLE_REINHERIT_NOTICE);
+  const wholeNotice = wholeReinheritNotice(creditResult.shortTermReinheritDetail);
+  if (wholeNotice) allWarnings.push(wholeNotice);
 
   if (filedDetail) {
     allWarnings.push(

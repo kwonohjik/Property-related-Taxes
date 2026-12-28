@@ -2,6 +2,7 @@
  * InheritanceTaxForm shared types — 800줄 정책 분리용.
  */
 
+import type { ShortTermReinheritPriorForm } from "@/lib/calc/short-term-reinherit-input";
 import type { CasualtyLossFormRow } from "@/lib/calc/casualty-loss-form";
 import type { ForeignAddressHeirAnswer } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { pruneFamilyBusinessHeirs } from "@/lib/calc/family-business-heir-fields";
@@ -251,6 +252,8 @@ export interface FormState extends AppraisalFeeFormFields {
    * 0 허용(빈 문자열=미입력 → validate 차단).
    */
   shortTermReinheritPriorTaxEquivalent: string;
+  /** §30 두 번째부터의 1차 상속(서로 다른 상속에서 받은 재산) — 첫 건은 위 평면 필드 */
+  shortTermReinheritExtraPriors: ShortTermReinheritPriorForm[];
 
   // 연부연납 (Step4 끝, 상증법 §71·§72) — 결정세액 미영향 투영 입력
   /** 연부연납 신청 여부 */
@@ -408,6 +411,7 @@ export const INITIAL_FORM: FormState = {
   shortTermReinheritAssetValue: "",
   shortTermReinheritPriorEstateValue: "",
   shortTermReinheritPriorTaxEquivalent: "",
+  shortTermReinheritExtraPriors: [],
 
   // 연부연납 기본값 (§71·§72)
   installmentEnabled: false,

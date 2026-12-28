@@ -70,6 +70,7 @@ import {
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business";
 import { withoutHiddenCohabitPeriods } from "@/lib/calc/inheritance-required-inputs";
 import { shortTermReinheritAssetsInput } from "@/lib/calc/inheritance-required-inputs";
+import { shortTermReinheritExtraPriorsInput } from "@/lib/calc/short-term-reinherit-input";
 import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { buildInstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
@@ -401,6 +402,9 @@ export function InheritanceTaxForm() {
       // §30 재상속분 재산 배열 — 빈 행만 제외(이름만 적은 행은 ⑧이 막는다)
       shortTermReinheritAssets: isManualItemActive(form, "shortTermReinherit")
         ? shortTermReinheritAssetsInput(form.shortTermReinheritAssets)
+        : undefined,
+      shortTermReinheritExtraPriors: isManualItemActive(form, "shortTermReinherit")
+        ? shortTermReinheritExtraPriorsInput(form.shortTermReinheritExtraPriors, form.deathDate)
         : undefined,
       shortTermReinheritYears:
         isManualItemActive(form, "shortTermReinherit") && form.shortTermReinheritYears
