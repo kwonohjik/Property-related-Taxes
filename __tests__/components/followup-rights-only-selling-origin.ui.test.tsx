@@ -7,6 +7,10 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { Step4 } from "@/app/calc/transfer-tax/steps/Step4";
+import { Step2 } from "@/app/calc/one-house-exemption/steps/Step2";
+import { validateStepByIndex } from "@/lib/calc/one-house-exemption-validate";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { mkForm, row } from "../api/_helpers/sr1225-card-only-forms";
 
@@ -68,5 +72,26 @@ describe("취득 경위 카드의 안내 — 명부 주택 행이 없는 세대"
     const { hint } = card();
     expect(hint).toContain("일시적 2주택 선후");
     expect(hint).not.toContain(TRANSFER.RIGHT_ONE_HOUSE_SPECIAL);
+  });
+});
+
+/** 1주택 판정 메뉴도 같은 카드를 연다 — 닫히면 ⑧만 날짜를 요구하는 막다른 길이 된다. */
+describe("권리만 있는 세대 — 1주택 판정 메뉴 Step2", () => {
+  const menuForm = (rights: Record<string, unknown>[]): OneHouseJudgmentFormData => {
+    const f = form(rights);
+    const assets = [{ ...f.assets[0], sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: "" }];
+    return { ...createInitialOneHouseJudgmentForm(), transferDate: f.transferDate, assets, houses: [], presaleRights: f.presaleRights } as OneHouseJudgmentFormData;
+  };
+  it("조합원입주권 1건이면 ⑧이 요구하는 칸이 화면에 있다", () => {
+    const f = menuForm([RIGHT]);
+    expect(validateStepByIndex(f, 2).map((e) => e.field)).toContain("sellingHouseExistingAcquisitionDate");
+    render(<Step2 form={f} onChange={() => {}} />);
+    expect(screen.getByTestId("selling-house-existing-acquisition-date")).not.toBeNull();
+  });
+  it("대조 — 주택 · 권리가 모두 없으면 ⑧도 칸도 없다", () => {
+    const f = menuForm([]);
+    expect(validateStepByIndex(f, 2).map((e) => e.field)).not.toContain("sellingHouseExistingAcquisitionDate");
+    render(<Step2 form={f} onChange={() => {}} />);
+    expect(screen.queryByTestId("selling-house-origin-self_rebuild")).toBeNull();
   });
 });
