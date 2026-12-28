@@ -1,7 +1,10 @@
 /** §154⑧1호 — 다른 주택·권리가 없는 세대도 자가 재건축을 입력할 수 있다(토글). */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { render, renderHook, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import { SellingHouseOriginBlock } from "@/components/calc/transfer/SellingHouseOriginBlock";
+import { useAcquisitionRegulatedContext } from "@/app/calc/transfer-tax/steps/step4-sections/useAcquisitionRegulatedContext";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 
 afterEach(cleanup);
 
@@ -40,5 +43,25 @@ describe("자가 재건축 토글", () => {
     expect(screen.getByTestId("self-rebuild-residence-merged-hint")).not.toBeNull();
     view.rerender(<SellingHouseOriginBlock asset={{ ...asset, selfRebuildPriorResidenceMonths: "12" }} onUpdate={() => {}} rebuildOnly />);
     expect(screen.getByTestId("self-rebuild-prior-residence-months")).not.toBeNull();
+  });
+});
+
+describe("Step4 「취득 당시」 기준일 라벨 — 헐기 전 주택 취득일", () => {
+  const context = (over: Record<string, string>) => {
+    const asset = { ...makeDefaultAsset(1), assetKind: "housing" as const, acquisitionDate: "2022-01-01", ...over };
+    const form = { ...createDefaultTransferFormData(), assets: [asset] };
+    return renderHook(() => useAcquisitionRegulatedContext(form)).result.current;
+  };
+  const previous = { sellingHouseExistingAcquisitionDate: "2012-05-01" };
+  it.each([
+    ["원조합원", { sellingHouseRebuildKind: "original_member_house", ...previous }],
+    ["자가 재건축", { sellingHouseRebuildKind: "self_rebuild", selfRebuildDemolitionDate: "2020-06-01", ...previous }],
+  ])("%s", (_label, over) => {
+    const c = context(over);
+    expect([c.residenceJudgmentDate, c.judgmentDateLabel]).toEqual(["2012-05-01", "헐기 전 주택 취득일"]);
+  });
+  it("대조 — 멸실일이 비면 「취득일」", () => {
+    const c = context({ sellingHouseRebuildKind: "self_rebuild", ...previous });
+    expect([c.residenceJudgmentDate, c.judgmentDateLabel]).toEqual(["2022-01-01", "취득일"]);
   });
 });

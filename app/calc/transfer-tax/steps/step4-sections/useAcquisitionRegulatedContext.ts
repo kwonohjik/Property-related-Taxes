@@ -12,6 +12,7 @@ import { useMemo } from "react";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import { redevAptHoldingStartDate } from "@/lib/calc/redev-field-scope";
+import { selfRebuiltHousePayload } from "@/lib/calc/selling-house-origin-scope";
 import { carryoverResidenceJudgmentDate } from "@/lib/calc/transfer-tax-api-carryover";
 import {
   calcGiftHouseholdBasis,
@@ -35,12 +36,16 @@ export function useAcquisitionRegulatedContext(form: TransferFormData) {
    */
   const successorCompletionActive =
     !conversionActive && !!primary && redevAptHoldingStartDate(primary) !== primary.acquisitionDate;
-  // 엔진 `resolveResidenceJudgmentDate`와 같은 순서(용도변경 → 동일세대 상속 보유 개시 → 이월과세 증여일/세대 보유 시작일 → 승계 준공일 → 취득일) — ⑧·⑤ 카드와 같은 leaf.
+  // 엔진 `resolveResidenceJudgmentDate`와 같은 순서(용도변경 → 동일세대 상속 보유 개시 → 헐기 전 주택 취득일(§154⑧1호) → 이월과세 증여일/세대 보유 시작일 → 승계 준공일 → 취득일) — ⑧·⑤ 카드와 같은 leaf.
   const residenceJudgmentDate = primary ? calcResidenceJudgmentDate(primary) : primaryAcquisitionDate;
   // 이월과세 자산 카드에는 취득일 칸이 없어(결정 #33) 기준일이 취득일과 달라 보이지만 동일세대 상속 보유 개시일이 아니다.
   const carryoverDateActive = !!primary && carryoverResidenceJudgmentDate(primary) !== undefined;
+  // 헐고 다시 지은 주택의 통산이면 기준일은 헐기 전 주택 취득일이다 — 상속의 「동일세대 보유 개시일」이 아니다.
+  const rebuildDateActive =
+    !conversionActive && !!primary && residenceJudgmentDate === selfRebuiltHousePayload(primary).selfRebuiltHouse?.previousAcquisitionDate;
   const sameHouseholdStartActive =
     !conversionActive &&
+    !rebuildDateActive &&
     !successorCompletionActive &&
     !carryoverDateActive &&
     !!primary &&
@@ -50,9 +55,11 @@ export function useAcquisitionRegulatedContext(form: TransferFormData) {
     ? "용도변경일"
     : successorCompletionActive
       ? "준공일"
-      : sameHouseholdStartActive
-        ? "동일세대 보유 개시일"
-        : "취득일";
+      : rebuildDateActive
+        ? "헐기 전 주택 취득일"
+        : sameHouseholdStartActive
+          ? "동일세대 보유 개시일"
+          : "취득일";
 
   // 결정 #5(G7-6)·#38-10 — ④가 싣는 코드(`primary.regionCode || form.regionCode`)와 같은 코드·지구 선언·기준일·증여 세대 사실로 낸 자동 판정.
   //   코드가 없으면 null이라 토글을 그대로 보인다. 엔진 leaf를 그대로 부른다(별도 판정식 금지).
