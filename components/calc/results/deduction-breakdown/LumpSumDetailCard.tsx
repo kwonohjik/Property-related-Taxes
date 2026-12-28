@@ -36,7 +36,7 @@ export function LumpSumDetailCard({ detail, triggerLabel, triggerValue }: Props)
         <PrintExpandable open={open}>
         <DetailTable>
           <DetailRow
-            label="기초공제 (§18①)"
+            label="기초공제 (§18)"
             value={formatKRW(detail.basicDeduction)}
           />
           <DetailRow

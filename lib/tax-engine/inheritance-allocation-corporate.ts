@@ -29,8 +29,9 @@ export function bigIntRoundDiv(numer: bigint, denom: bigint): number {
  * (집행기준 28-20의4-2 사례: 9,500,000 × 7천만 / 9,500만 = 7,000,000인데 이중 반올림은 6,999,999).
  * ⑪ 표시값은 그대로 반올림값이다. 2001.1.1. 전 상속개시분(재산가액 비율)은 heirValueRatioLimit — 이 함수를 쓰지 않는다.
  * capAtTaxBaseShare: 음수 과세표준 상당액을 0 처리한 계산에서만 — 비율(부분 ÷ 전체)이 1을 넘지 않게 분자를 묶는다.
- *   이때 한도는 확정 ⑪(computedTaxShare) + 할증도 넘지 않는다 — 잔액 흡수로 ⑪이 1원 내려가면 반올림 전 ⑪의 반올림이
- *   ⑪보다 1원 커져 ⑮가 −1이 된다.
+ * capAtTaxDue: 가목이 음수가 아닌 계산(비율 ≤ 1) — §28② 후단 「각자가 납부할 상속세액에서 공제한다」대로 한도는 확정
+ *   ⑪(computedTaxShare) + 할증을 넘지 않는다. 잔액 흡수로 ⑪이 1원 내려가면 반올림 전 ⑪의 반올림이 ⑪보다 1원 커져
+ *   ⑮가 −1이 된다. capAtTaxBaseShare도 같은 상한을 건다. 가목 음수를 문언대로 계산한 경우(비율 > 1)는 묶지 않는다.
  */
 export function heirPriorGiftCreditLimit(p: {
   distributableTax: number;
@@ -39,6 +40,7 @@ export function heirPriorGiftCreditLimit(p: {
   surcharge: number;
   giftTaxBase: number;
   capAtTaxBaseShare?: boolean;
+  capAtTaxDue?: boolean;
   computedTaxShare?: number;
 }): number {
   if (p.taxBaseShare <= 0 || p.giftTaxBase <= 0) return 0;
@@ -50,7 +52,7 @@ export function heirPriorGiftCreditLimit(p: {
     (taxNumer + BigInt(p.surcharge) * den) * BigInt(giftTaxBase),
     den * BigInt(p.taxBaseShare),
   );
-  return p.capAtTaxBaseShare && p.computedTaxShare !== undefined
+  return (p.capAtTaxBaseShare || p.capAtTaxDue) && p.computedTaxShare !== undefined
     ? Math.min(limit, p.computedTaxShare + p.surcharge)
     : limit;
 }
@@ -259,6 +261,7 @@ export function balanceAllocationTotals(b: BalanceInput): number {
         surcharge: ab.generationSkipSurcharge,
         giftTaxBase: generalAb,
         capAtTaxBaseShare: b.capAtTaxBaseShare,
+        capAtTaxDue: b.indirectNumerator >= 0,
         computedTaxShare: ab.computedTaxShare,
       });
       ab.priorGiftCreditLimit = newLimit;

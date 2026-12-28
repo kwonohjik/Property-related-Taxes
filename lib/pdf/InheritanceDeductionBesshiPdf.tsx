@@ -31,7 +31,9 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
   const UT = BP3_COLS.utility;
   const FU = BP3_COLS.funeral;
   const DD = BP3_COLS.deduction;
-  const sum = (arr: readonly string[]) => `${arr.slice(0, -1).reduce((a, w) => a + parseFloat(w), 0)}%`;
+  const total = (arr: readonly string[]) => `${arr.reduce((a, w) => a + parseFloat(w), 0)}%`;
+  const share = (w: string, group: readonly string[]) => `${(parseFloat(w) / parseFloat(total(group))) * 100}%`;
+  const sum = (arr: readonly string[]) => total(arr.slice(0, -1));
   return (
     <Page size="A4" style={s.page}>
       {/* 채무가 많아 다음 쪽으로 넘어가면 그 쪽 머리에 서식명·「(계속)」을 반복한다(첫 쪽은 아래 제목이 있다 — r2-print-layout-08) */}
@@ -46,10 +48,24 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
       {/* 가. 채무 */}
       <Text style={b1SectionTitle}>가. 채무</Text>
       <View style={b1Wrap}>
+        {/* 머리 2단 — ② 차입기간 · 채권자 묶음(별지 제9호서식 부표 3) */}
         <View style={b1RowS}>
-          <Cell w={DE[0]} kind="head">① 채무종류</Cell><Cell w={DE[1]} kind="head">발생연월일</Cell>
-          <Cell w={DE[2]} kind="head">종료(예정)연월일</Cell><Cell w={DE[3]} kind="head">③ 성명(상호)</Cell>
-          <Cell w={DE[4]} kind="head">주민(사업자)번호</Cell><Cell w={DE[5]} kind="head">⑤ 주소(소재지)</Cell>
+          <Cell w={DE[0]} kind="head">① 채무종류</Cell>
+          <View style={{ width: total(DE.slice(1, 3)) }}>
+            <Cell w="100%" kind="head">② 차입기간</Cell>
+            <View style={b1HeadRow}>
+              <Cell w={share(DE[1], DE.slice(1, 3))} kind="head">발생연월일</Cell>
+              <Cell w={share(DE[2], DE.slice(1, 3))} kind="head">종료(예정)연월일</Cell>
+            </View>
+          </View>
+          <View style={{ width: total(DE.slice(3, 6)) }}>
+            <Cell w="100%" kind="head">채권자</Cell>
+            <View style={b1HeadRow}>
+              <Cell w={share(DE[3], DE.slice(3, 6))} kind="head">③ 성명(상호)</Cell>
+              <Cell w={share(DE[4], DE.slice(3, 6))} kind="head">{"④ 주민등록번호\n(사업자등록번호)"}</Cell>
+              <Cell w={share(DE[5], DE.slice(3, 6))} kind="head">⑤ 주소(소재지)</Cell>
+            </View>
+          </View>
           <Cell w={DE[6]} kind="head">⑥ 금액</Cell>
         </View>
         {d.debtRows.map((r, i) => (
@@ -107,7 +123,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
       <View style={b1Wrap}>
         {BP3_DEDUCTION_ROWS.map((row) => {
           const v = d.deduction[row.key] as number | null;
-          const txt = row.key === "total" ? f(d.deduction.total) : dval(v);
+          const txt = row.key === "total" ? f(d.deduction.total) : dval(v, row.key === "ceiling");
           const grp = "group" in row ? (row as { group?: string }).group : undefined;
           return (
             <View key={row.key} style={b1RowS}>
@@ -232,6 +248,8 @@ const b1Wrap = {
   marginBottom: 6,
 };
 const b1RowS = { flexDirection: "row" as const };
+// 묶음 머리 아랫단 — 긴 제목이 두 줄이 되면 칸 높이를 함께 늘린다
+const b1HeadRow = { flexDirection: "row" as const, flexGrow: 1 };
 const b1CellBase = {
   padding: 2,
   fontSize: 7,
