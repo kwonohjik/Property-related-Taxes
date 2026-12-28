@@ -108,6 +108,8 @@ export function computeAggregateOnce(
   rates: TaxRatesMap,
   carryoverOverrides: CarryoverScenarioOverrides,
   ratesByTransferDate: RatesByTransferDate | undefined,
+  /** 차손 통산 고지의 내부 재계산만 준다 — 자산 행 순서대로 통산 키를 바꿔 신고 전체를 다시 계산한다. */
+  lossKeys?: readonly Pick<AssetRecord, "lossOffsetRateKey" | "lossParts">[],
 ): AggregateTransferResult {
   const warnings: string[] = [];
   const steps: CalculationStep[] = [];
@@ -122,7 +124,7 @@ export function computeAggregateOnce(
   //   `transfer-tax-aggregate-asset-records.ts` 로 이동했다. in 1 · out 1 이라 하류 참조가
   //   하나도 바뀌지 않는다([[feedback_800line_split_playbook]] 「거대 단일 함수는 구조분해」).
   const assetRecords = buildAssetRecords(input, rates, carryoverOverrides, warnings, ratesByTransferDate);
-
+  lossKeys?.forEach((k, i) => Object.assign(assetRecords[i], { lossOffsetRateKey: k.lossOffsetRateKey, lossParts: k.lossParts }));
 
   // M-3: §102② 차손 통산
   const {
@@ -343,8 +345,13 @@ export function computeAggregateOnce(
       if (w === SURCHARGE_RELIEF_RATE_SPLIT_NOTICE || w === SURCHARGE_ERA_RATE_SPLIT_NOTICE) warnings[i] = rateSplitNoticeAfterComparison(w, comparedTaxApplied, decidedAfterReduction);
     });
   }
-  // 영 §167의2①1호 「같은 세율」의 판정 시점 — 통산 뒤 적용 세율로 읽으면 배분이 달라질 수 있는 신고만(1호 채택이면 그 세율은 2호 계산의 것).
-  const lossKeyNotice = lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal, comparedTaxApplied === "general");
+  // 영 §167의2①1호 「같은 세율」의 판정 시점 — 통산 뒤 적용 세율로 읽으면 배분이 달라질 수 있는 신고만. 1호 채택이면 산출세액까지 달라져야 한다.
+  const lossKeyNotice = lossKeys
+    ? undefined
+    : lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal,
+        comparedTaxApplied === "general"
+          ? (alternative) => computeAggregateOnce(input, rates, carryoverOverrides, ratesByTransferDate, alternative).calculatedTax !== calculatedTax
+          : undefined);
   if (lossKeyNotice) warnings.push(lossKeyNotice);
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
   const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);

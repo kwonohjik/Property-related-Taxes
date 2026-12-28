@@ -4,6 +4,7 @@
  * 영 §167의2①1호의 「같은 세율을 적용받는 자산」은 **통산 전 자산 단독 승자**로 판정한다(현행 유지 — 사용자 결정 2026-12-27).
  * 조문이 판정 시점을 정하지 않았고 해석례를 확인하지 못했다. 통산·기본공제 뒤 적용 세율(합산 승자 포함)이 그 키와 달라
  * 배분이 달라질 수 있는 신고에만 「확인 필요」를 알린다 — 적용 세율로 키를 바꿔 통산만 다시 돌려 보고, 결과가 같으면 알리지 않는다.
+ * §104⑤1호(전체 누진)를 채택한 신고는 바꾼 키로 1호·2호를 다시 비교한 산출세액까지 달라져야 알린다(사용자 결정).
  *
  * 순수 함수.
  */
@@ -19,8 +20,11 @@ export function lossOffsetRateBasisNotice(
   applied: readonly ({ units: readonly AppliedUnit[] } | undefined)[],
   current: Pick<ReturnType<typeof offsetLosses>, "incomeAfterOffset" | "partIncomeAfterOffset">,
   external: CrossLossExternalAsset[] | undefined,
-  /** §104⑤1호(전체 누진)를 적용한 신고 — `applied`는 채택하지 않은 2호 계산의 세율이라 「적용된 세율」로 말하지 않는다. */
-  generalAdopted: boolean,
+  /**
+   * §104⑤1호(전체 누진)를 채택한 신고에만 준다 — 바꾼 키로 다시 배분해 1호·2호를 다시 비교(감면 뒤 재선택 포함)한 산출세액이 달라지는가.
+   * 이때 `applied`는 채택하지 않은 2호 계산의 세율이라 「적용된 세율」로 말하지 않는다.
+   */
+  generalTaxDiffers?: (alternative: AssetRecord[]) => boolean,
 ): string | undefined {
   const changed: string[] = [];
   const alternative = records.map((r, i) => {
@@ -51,7 +55,8 @@ export function lossOffsetRateBasisNotice(
   const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
   if (same(after.incomeAfterOffset, current.incomeAfterOffset) && same(after.partIncomeAfterOffset, current.partIncomeAfterOffset))
     return undefined;
-  const [appliedAs, basis] = generalAdopted
+  if (generalTaxDiffers && !generalTaxDiffers(alternative)) return undefined;
+  const [appliedAs, basis] = generalTaxDiffers
     ? [`${TRANSFER.COMPARATIVE_TAXATION} 2호 계산에서 적용한 세율`, "그 세율"]
     : ["적용된 세율", "적용된 세율"];
   return (
