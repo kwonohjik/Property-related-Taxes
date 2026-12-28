@@ -45,7 +45,13 @@ export function originAnswerResetPatchForAssetKind(
   if (nextKind !== "housing" && nextKind !== "redevelopment_apt") return {};
   if (asset.assetKind === nextKind) return {};
   if (!asset.sellingHouseRebuildKind && !asset.sellingHouseExistingAcquisitionDate && !asset.sellingHouseApprovalDate) return {};
-  return { sellingHouseRebuildKind: undefined, sellingHouseExistingAcquisitionDate: undefined, sellingHouseApprovalDate: undefined };
+  return {
+    sellingHouseRebuildKind: undefined,
+    sellingHouseExistingAcquisitionDate: undefined,
+    sellingHouseApprovalDate: undefined,
+    selfRebuildDemolitionDate: undefined,
+    selfRebuildPriorResidenceMonths: undefined,
+  };
 }
 
 /**

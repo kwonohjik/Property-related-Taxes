@@ -6,6 +6,7 @@
  * assets.length === 1 → single 엔드포인트, >= 2 → bundled 엔드포인트.
  */
 
+import { selfRebuiltHousePayload } from "./selling-house-origin-scope";
 import { longResidencePayload } from "@/lib/calc/long-residence-scope";
 import { surchargeReliefPayload } from "./surcharge-relief-scope";
 import { inheritedPresalePayload } from "./unsold-98-inherited-presale";
@@ -490,6 +491,7 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
     // 거주기간 — 공용 헬퍼 도출(interval 합산 / direct·form-global fallback). UI 메시지②와 단일 진실.
     // 용도변경 시에는 §95⑤2호 클램프가 적용된 값이다(위 `residence` 참조).
     residencePeriodMonths: residence.months,
+    ...selfRebuiltHousePayload(primary), // ④⑬ §154⑧1호
     // 결정 #5(G7-6) 하위 1 — 주소(법정동코드)가 있으면 저장된 토글이 아니라 주소 판정값을 싣는다(⑤ 토글을 숨긴 화면과 같은 값).
     isRegulatedArea: calcEffectiveIsRegulatedAtTransfer(form),
     // 결정 #38-10 — 증여받은 주택은 엔진과 같은 세대 사실 basis로 「취득 당시」를 읽는다(단일 기준일이면 거울상·통산 시 엔진과 반대 값이 간다).

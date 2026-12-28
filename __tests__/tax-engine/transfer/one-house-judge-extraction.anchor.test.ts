@@ -118,6 +118,8 @@ const JUDGE_INPUT_KEYS = [
   "popDecline71_2Unconfirmed",
   // 2026-11 리뷰 I-07 — 판정 메뉴 거주 구간(기한 말일 현재 거주)
   "residenceIntervals",
+  // §154⑧1호 — 자가 재건축 보유·거주 통산 사실
+  "selfRebuiltHouse",
   // 부수토지 카드(F-13)의 거주요건 사실 — 엔진이 채운다(ㄱ · later-land-residence)
   "actualAcquisitionDates",
   "landWasRegulatedAtAcquisition",

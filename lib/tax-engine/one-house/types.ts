@@ -73,6 +73,7 @@ export type OneHouseJudgeInput = Pick<
   | "decedentSameHouseholdBeforeInheritance"
   | "decedentCohabitationResidenceMonths"
   | "decedentCohabitationHoldingStartDate"
+  | "selfRebuiltHouse"
   | "generalHouseGiftedFromDecedentWithin2yr"
   | "generalHouseGiftDate"
   | "generalHouseRightAtInheritance"
@@ -191,6 +192,7 @@ export type OneHouseFacts = {
   decedentSameHouseholdBeforeInheritance?: boolean;
   decedentCohabitationResidenceMonths?: number;
   decedentCohabitationHoldingStartDate?: Date;
+  selfRebuiltHouse?: TransferTaxInput["selfRebuiltHouse"];
   generalHouseGiftedFromDecedentWithin2yr?: boolean;
   /** OH-12c — 소급 2년 내 증여의 증여일(2018-02-13 부칙 게이트) */
   generalHouseGiftDate?: Date;

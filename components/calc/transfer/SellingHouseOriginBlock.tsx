@@ -18,6 +18,8 @@
  *    엔진 `sellingPredecessorHouseOf`). 1주택 판정 메뉴(`hideSurchargeInputs`)의 안내는 중과 쪽 쓰임새를 말하지 않는다.
  * 🔴 미러링을 하지 않는다 — 갈래를 「일반 취득」으로 바꾸면 날짜를 onChange에서 함께 비운다(useEffect 아님).
  */
+import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { IntegerInput } from "@/components/calc/inputs/IntegerInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
@@ -25,8 +27,8 @@ import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 
 interface Props {
-  asset: Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate" | "sellingHouseApprovalDate">;
-  onUpdate: (patch: Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate" | "sellingHouseApprovalDate">) => void;
+  asset: Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate" | "sellingHouseApprovalDate" | "selfRebuildDemolitionDate" | "selfRebuildPriorResidenceMonths">;
+  onUpdate: (patch: Partial<Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate" | "sellingHouseApprovalDate" | "selfRebuildDemolitionDate" | "selfRebuildPriorResidenceMonths">>) => void;
   /** 판정 메뉴(Step2)에 렌더되는가 — 안내 문구만 가른다. 기본 false(계산기). */
   judgmentMenu?: boolean;
   /**
@@ -38,6 +40,8 @@ interface Props {
   noHouseRows?: boolean;
   /** 분양권·입주권 행이 있는가 — 이 날짜가 §156의2·§156의3 일시적 특례의 종전주택 취득일이 된다. 안내 문구만 가른다. */
   hasRights?: boolean;
+  /** 다른 주택·권리가 없다 — §154⑧1호(자가 재건축 통산)만 묻는다 */
+  rebuildOnly?: boolean;
 }
 
 interface HintScope {
@@ -54,7 +58,7 @@ const rightsNote = (hasRights: boolean) =>
     : "";
 const selfRebuildHint = ({ noHouseRows, hasRights, hideSurchargeInputs }: HintScope) =>
   // SR1225-144 (결정 Q-52) — 위기 취득 특례 판정일을 더한다
-  `비과세 보유기간·장기보유특별공제는 위 「취득일」대로${noHouseRows ? "입니다" : "이고, 이 날짜는 일시적 2주택 선후에 쓰입니다"}.` +
+  `비과세 보유·거주기간은 아래 멸실일을 입력하면 헐기 전 주택분을 합산합니다. 장기보유특별공제는 위 「취득일」대로${noHouseRows ? "입니다" : "이고, 이 날짜는 일시적 2주택 선후에 쓰입니다"}.` +
   (hideSurchargeInputs
     ? ""
     : " 위기 취득 특례(2009.3.16.~2012.12.31. 취득)는 이 날짜(종전주택 취득일)로 판정합니다. 다주택 중과 한시 유예 보유기간은 완공일부터 셉니다(확인 필요).") +
@@ -97,10 +101,70 @@ function introText({ noHouseRows, hasRights, hideSurchargeInputs }: HintScope) {
   );
 }
 
-export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false, hideSurchargeInputs = false, noHouseRows = false, hasRights = false }: Props) {
+/** §154⑧1호 — 헐린 주택의 멸실일·거주 개월 */
+function SelfRebuildFields({ asset, onUpdate }: Pick<Props, "asset" | "onUpdate">) {
+  return (
+    <>
+          <div className="space-y-1.5" data-field="selfRebuildDemolitionDate">
+            <label className="text-sm font-medium">헐린 주택의 멸실일</label>
+            <DateInput
+              data-testid="self-rebuild-demolition-date"
+              value={asset.selfRebuildDemolitionDate ?? ""}
+              onChange={(v) => onUpdate({ selfRebuildDemolitionDate: v })}
+            />
+            <p className="text-xs text-muted-foreground">
+              소실·무너짐·노후 등으로 헐고 다시 지은 경우에 입력하세요. 공사기간은 합산하지 않고, 위 「취득일」에는 새 주택의 사용승인일을 넣습니다.
+            </p>
+          </div>
+          <div className="space-y-1.5" data-field="selfRebuildPriorResidenceMonths" data-testid="self-rebuild-prior-residence-months">
+            <label className="text-sm font-medium">헐린 주택에서 거주한 개월 (선택)</label>
+            <IntegerInput
+              ariaLabel="헐린 주택에서 거주한 개월"
+              placeholder="개월 수"
+              allowEmpty
+              value={asset.selfRebuildPriorResidenceMonths ? Number(asset.selfRebuildPriorResidenceMonths) : undefined}
+              onChange={(v) => onUpdate({ selfRebuildPriorResidenceMonths: v === undefined ? "" : String(v) })}
+            />
+          </div>
+        </>
+  );
+}
+
+export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false, hideSurchargeInputs = false, noHouseRows = false, hasRights = false, rebuildOnly = false }: Props) {
   const scope = { noHouseRows, hasRights, hideSurchargeInputs };
   const kind = asset.sellingHouseRebuildKind;
   const nonHouse = kind === "original_member_non_house";
+  if (rebuildOnly) {
+    const on = kind === "self_rebuild";
+    return (
+      <ToggleCard
+        tone="violet"
+        data-testid="self-rebuild-toggle"
+        title="보유하던 주택을 헐고 다시 지은 주택"
+        description="헐기 전 주택의 보유·거주기간을 합산합니다(「소득세법 시행령」 제154조제8항제1호)."
+        checked={on}
+        onCheckedChange={(v) =>
+          onUpdate({
+            sellingHouseRebuildKind: v ? "self_rebuild" : undefined,
+            sellingHouseExistingAcquisitionDate: undefined,
+            sellingHouseApprovalDate: undefined,
+            selfRebuildDemolitionDate: undefined,
+            selfRebuildPriorResidenceMonths: undefined,
+          })
+        }
+      >
+        <div className="space-y-1.5" data-field="sellingHouseExistingAcquisitionDate">
+          <label className="text-sm font-medium">헐기 전(기존) 주택 취득일</label>
+          <DateInput
+            data-testid="selling-house-existing-acquisition-date"
+            value={asset.sellingHouseExistingAcquisitionDate ?? ""}
+            onChange={(v) => onUpdate({ sellingHouseExistingAcquisitionDate: v })}
+          />
+        </div>
+        <SelfRebuildFields asset={asset} onUpdate={onUpdate} />
+      </ToggleCard>
+    );
+  }
   return (
     <ToneCard tone="violet" bodyClassName="space-y-2.5" title={`양도하는 주택은 어떻게 취득했습니까${noHouseRows ? "" : " (일시적 2주택)"}`}>
       <p className="text-micro text-muted-foreground" data-testid="selling-house-origin-intro">
@@ -125,6 +189,8 @@ export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false,
             sellingHouseRebuildKind: v === "general" ? undefined : (v as NonNullable<typeof kind>),
             sellingHouseExistingAcquisitionDate: undefined,
             sellingHouseApprovalDate: undefined,
+            selfRebuildDemolitionDate: undefined,
+            selfRebuildPriorResidenceMonths: undefined,
           })
         }
       />
@@ -141,6 +207,7 @@ export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false,
           </p>
         </div>
       )}
+      {kind === "self_rebuild" && <SelfRebuildFields asset={asset} onUpdate={onUpdate} />}
       {nonHouse && (
         <div className="space-y-1.5" data-field="sellingHouseApprovalDate">
           <label className="text-sm font-medium">관리처분계획 인가일 (선택)</label>

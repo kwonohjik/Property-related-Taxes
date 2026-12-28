@@ -12,6 +12,7 @@
  * 근거: 「소득세법 시행령」 제154조제1항(취득 당시 조정대상지역이면 거주 2년) · 제10항(§155⑳ 표준 경로의 2019.2.12. 전 취득 분기).
  * 이 함수는 **읽기 쪽**만 맞춘다 — 주소가 있을 때 토글을 숨기거나 읽기 전용으로 바꾸는 정책은 별개다.
  */
+import { selfRebuiltHousePayload } from "@/lib/calc/selling-house-origin-scope";
 import { format } from "@/lib/tax-engine/utc-date";
 import { z } from "zod";
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -196,6 +197,11 @@ export function calcResidenceJudgmentDate(asset: AssetForm): string {
       : undefined;
   if (sameHouseholdStart) return asset.decedentCohabitationHoldingStartDate;
   // 이월과세 주택은 자산 카드에 취득일 칸이 없다 — 증여일/세대 보유 시작일(결정 #33)이 기준일이다.
+  // §154⑧1호 — 자가 재건축 통산이면 「취득 당시」는 헐기 전 주택 취득일(엔진 `resolveResidenceJudgmentPlan`과 같은 날)
+  const rebuilt = selfRebuiltHousePayload(asset).selfRebuiltHouse;
+  if (rebuilt?.demolitionDate && rebuilt.previousAcquisitionDate <= rebuilt.demolitionDate && rebuilt.demolitionDate <= asset.acquisitionDate) {
+    return rebuilt.previousAcquisitionDate;
+  }
   return carryoverResidenceJudgmentDate(asset) ?? redevAptHoldingStartDate(asset);
 }
 

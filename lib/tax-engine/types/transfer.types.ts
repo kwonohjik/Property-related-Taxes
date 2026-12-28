@@ -868,6 +868,8 @@ export interface TransferTaxInput {
    * 표2 거주분 공제율은 residencePeriodMonths(상속개시일부터 실거주)를 별도 사용 — 대상판정/공제율 분리.
    */
   decedentCohabitationResidenceMonths?: number;
+  /** §154⑧1호 — 헐고 다시 지은 양도 주택(자가 재건축)의 헐린 주택 사실 */
+  selfRebuiltHouse?: import("../one-house/self-rebuild-aggregation").SelfRebuiltHouseFact;
   /**
    * 증여 시 증여자 취득일 — 단기보유 단일세율 판정 보유기간 통산용 (이월과세 패턴).
    * 장기보유특별공제 보유기간에는 적용하지 않음.

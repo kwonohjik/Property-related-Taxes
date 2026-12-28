@@ -332,11 +332,13 @@ export function HousesListSection({
         </div>
 
         {/* 양도 주택이 기존주택의 연장이면 §155① · §156의2 · §156의3의 종전주택 취득일을 헐기 전 주택 취득일로 본다(결정 #43 하위 2) — 명부 행 · 분양권·입주권 행이나 (중과 축이면) §155⑳ 카드의 임대 호가 있을 때 묻는다. */}
-        {sellingHouseOriginQuestionVisible(form.assets?.[0], originHouseRows) && (
+        {/* §154⑧1호 — 비과세를 판정하는 화면은 다른 주택·권리가 없어도 자가 재건축을 묻는다(중과 전용 메뉴 제외) */}
+        {form.assets?.[0]?.assetKind === "housing" && !form.assets[0].isMixedUseHouse && (sellingHouseOriginQuestionVisible(form.assets[0], originHouseRows) || !(judgmentMenu && !hideSurchargeInputs)) && (
           <SellingHouseOriginBlock
             judgmentMenu={judgmentMenu}
             hideSurchargeInputs={hideSurchargeInputs}
             noHouseRows={houses.length === 0}
+            rebuildOnly={!sellingHouseOriginQuestionVisible(form.assets[0], originHouseRows)}
             hasRights={form.presaleRights.length > 0}
             asset={form.assets[0]}
             onUpdate={(patch) => onChange({ assets: form.assets.map((a, i) => (i === 0 ? { ...a, ...patch } : a)) })}

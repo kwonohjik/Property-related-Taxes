@@ -5,6 +5,7 @@
  * 감면 단계(`transfer-tax-validate-reductions.ts`)와 같은 방식 — 로직은 그대로 옮겼다.
  * 순서도 그대로다: push 순서가 곧 오류 목록 순서이고 `[0]`이 자동 이동 대상이다.
  */
+import { selfRebuildIssue } from "./selling-house-origin-scope";
 import { filedFrom2027Issue } from "./surcharge-relief-scope";
 import { generalHouseRightAtInheritanceVisible } from "./inheritance-general-house-scope";
 import { parseAmount } from "@/lib/calc/number-parse";
@@ -257,6 +258,8 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   // ⑧ 양도 주택이 기존주택의 연장이면 헐기 전 주택 취득일 필수 — ⑤ `HousesListSection`·④ `deriveCalcTemporaryTwoHouse`와 같은 leaf(결정 #43 하위 2).
   const sellingOrigin = sellingHouseOriginIssue(householdView.assets?.[0], sellingOriginHouseRows(form)); // NH-14 후속 — 양도 주택 = 세대 기준 자산 · 카드 임대 호는 원래 폼으로 센다(SR1225-10)
   if (sellingOrigin) issues.push({ step, field: sellingOrigin.field as "sellingHouseExistingAcquisitionDate", message: sellingOrigin.message });
+  const rebuild = selfRebuildIssue(householdView.assets?.[0]); // §154⑧1호
+  if (rebuild) issues.push({ step, field: rebuild.field as "selfRebuildDemolitionDate", message: rebuild.message });
 
   // 양도 주택 배제 사실(`sellingHouseExclusion`)은 ④가 명부의 양도 행에만 싣는다 — 주택 계열이 아닌 자산 양도(토지·건물·상업용·일반건물)에
   //   남은 값은 본문에도 화면에도 없으므로 요구하지 않는다(`rosterSent`).

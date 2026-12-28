@@ -17,6 +17,7 @@
  * 「요건 미달이라 계산조차 못 하는」 화면이 되어, 사용자가 왜 비과세가 아닌지 알 수 없다.
  * 여기서 막는 것은 **판정이 불가능한 입력**(필수값 부재·모순)뿐이다.
  */
+import { selfRebuildIssue } from "./selling-house-origin-scope";
 import { mergeRentalState } from "@/lib/calc/merge-rental-carveout-form";
 import { newHouseOriginIssue } from "./new-house-origin-scope";
 import type { JudgmentMenu } from "./judgment-menu-flags";
@@ -255,6 +256,8 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
   const originRows = menu === "surcharge" ? sellingOriginHouseRows(withDerivedHouseCount(form)) : (form.houses?.length ?? 0) + (form.presaleRights?.length ?? 0);
   const sellingOrigin = sellingHouseOriginIssue(form.assets?.[0], originRows);
   if (sellingOrigin) errors.push(err(sellingOrigin.field, sellingOrigin.message));
+  const rebuild = selfRebuildIssue(form.assets?.[0]); // §154⑧1호
+  if (rebuild) errors.push(err(rebuild.field, rebuild.message));
   const saleIsHousing = judgmentSaleIsHousing(form);
   // 옛 세대 단위 §155⑧ 값에 해소일이 없으면 ⑫가 400(계산기 ⑧과 같은 leaf) — 입주권 양도 본문은 이 값을 싣지 않는다(D-66).
   if (saleIsHousing && legacyOutsideCapitalUndated(form, form.assets?.[0]?.assetKind)) {

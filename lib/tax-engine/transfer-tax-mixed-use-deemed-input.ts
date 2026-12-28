@@ -14,6 +14,8 @@ export type MixedDeemedOmittedKey =
   | "culturalHeritageHouseId"
   // 거주 개월은 호출부가 이미 통산한 값이다 — 넘기면 두 번 더한다(호출부 `exemptionReqInput` 주석)
   | "decedentCohabitationResidenceMonths"
+  // §154⑧1호 자가 재건축 통산 — 겸용 입력에 대응 필드가 없다(④·⑤가 겸용이면 싣지도 묻지도 않는다)
+  | "selfRebuiltHouse"
   // 겸용 입력(`MixedUseAssetInput`)에 대응 필드가 없어 그 갈래를 판정하지 않는다
   | "residenceIntervals"
   | "residenceTransitionAcquisitionDate"
