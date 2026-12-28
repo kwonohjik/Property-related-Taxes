@@ -23,6 +23,7 @@ import {
 } from "@/lib/calc/inheritance-installment-family-business";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { installmentFbShareThresholdPercent } from "@/lib/tax-engine/credits/installment-family-business";
+import { deductsFamilyBusinessSecuredDebt } from "@/lib/tax-engine/deductions/family-business-value";
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import type { FormSet, FormState } from "./shared";
 
@@ -201,7 +202,7 @@ export function InstallmentFamilyBusinessFields({ form, set }: { form: FormState
           hint={
             autoValue > 0
               ? `비워 두면 ${autoValue.toLocaleString("ko-KR")}원(가업상속재산가액 칸 또는 「가업상속 재산」 표시 자산의 합)을 씁니다. 공제액이 아니라 공제 전 가액입니다.`
-              : "요건을 갖춘 상속인이 받는 사업용 자산(담보채무를 뺀 가액) 또는 주식(사업무관자산 비율을 뺀 가액). 공제액이 아니라 공제 전 가액입니다."
+              : `요건을 갖춘 상속인이 받는 사업용 자산${deductsFamilyBusinessSecuredDebt(form.deathDate) ? "(담보채무를 뺀 가액)" : ""} 또는 주식(사업무관자산 비율을 뺀 가액). 공제액이 아니라 공제 전 가액입니다.`
           }
         >
           <CurrencyInput

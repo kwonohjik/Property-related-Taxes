@@ -10,7 +10,7 @@
 
 import { typedNetFinancialNote } from "@/lib/tax-engine/deductions/financial-deduction-notices";
 import { deductFromFamilyBusinessAsset, linkedAssetIds } from "@/lib/tax-engine/deductions/family-business-value";
-import { resolveFamilyBusinessHeirId, resolveFamilyBusinessRequirements } from "@/lib/tax-engine/deductions/family-business";
+import { resolveFamilyBusinessHeirId, resolveFamilyBusinessRequirements, usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
 import { ratePercent, safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { round2 } from "@/lib/tax-engine/area-utils";
 import type { FamilyBusinessDeductionDetail } from "@/lib/tax-engine/types/inheritance-family-business.types";
@@ -573,6 +573,9 @@ export function buildBesshi1Data(
     ...(fbd.usedDirectInput ? [`바. 신고액 — 직접 입력한 공제액입니다. 마. 행은 가업으로 분류한 자산 전체입니다.`] : []),
     ...(deducted ? ["마. 가액 — 담보된 채무액(개인가업)·사업무관자산 비율(법인가업)을 뺀 금액이라 수량 × 단가와 다릅니다(부표 1 작성방법 1·6)."] : []),
     ...(partial ? ["마. 수량·가액 — 가업상속인이 받은 몫입니다."] : []),
+    ...(fbi?.enterpriseSize === "medium" && !fbd.usedDirectInput && usesPriorYearRevenue(deathDate)
+      ? ["2016.12.31. 이전 상속은 직전 사업연도 매출액으로 판정해 「직전 3개 사업연도 평균」 칸은 비웁니다."]
+      : []),
     ...(fbd.manualValue !== undefined ? [`마. 가액 — 공제는 직접 입력한 가업상속재산가액 ${fbd.manualValue.toLocaleString("ko-KR")}원${fbd.manualValueAfterExclusion !== undefined ? `에서 200%를 넘은 가업상속인의 몫을 뺀 ${fbd.manualValueAfterExclusion.toLocaleString("ko-KR")}원` : ""}으로 계산했습니다.`] : []),
     ...typedBusinesses.map((b) => `마. 가액 — ${b.name} ${b.businessValue.toLocaleString("ko-KR")}원은 금액만 입력해 행이 없습니다. 신고액은 이 금액까지 넣어 한도 안에서 계산했습니다.`),
   ];
@@ -606,7 +609,7 @@ export function buildBesshi1Data(
     isSme: fbi ? fbi.enterpriseSize === "sme" : undefined,
     isMedium: fbi ? fbi.enterpriseSize === "medium" : undefined,
     isListed: deriveFamilyBusinessIsListed(familyAssets, fbi?.isListedOnExchange),
-    avgRevenue3Y: fbi?.averageRevenue3Y,
+    avgRevenue3Y: usesPriorYearRevenue(deathDate) ? undefined : fbi?.averageRevenue3Y,
     operatingYears: fbd.operatingYears,
     isMajorShareholder: majorShareholder,
     decedentName: decedentName?.trim() || undefined,

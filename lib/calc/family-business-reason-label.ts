@@ -2,7 +2,12 @@
  * 가업상속공제 미충족 사유 문구 — 입력 화면 미리보기와 결과 카드가 함께 쓴다.
  * 지분·매출 기준은 상속개시일 시기별 값(엔진 판정과 같은 함수)에서 만든다.
  */
-import { getMediumRevenueThresholdByDate, getShareThresholdByDate } from "@/lib/tax-engine/deductions/family-business";
+import {
+  getMediumRevenueThresholdByDate,
+  getShareThresholdByDate,
+  usesPriorYearRevenue,
+  hasMediumRevenueWordingGap,
+} from "@/lib/tax-engine/deductions/family-business";
 import { ratePercent } from "@/lib/tax-engine/tax-utils";
 import type { FamilyBusinessIneligibleReason } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -12,6 +17,14 @@ export function thresholdLabel(won: number): string {
   const thousands = Math.floor(eok / 1000);
   const hundreds = (eok % 1000) / 100;
   return `${thousands > 0 ? `${thousands}천` : ""}${hundreds > 0 ? `${hundreds}백` : ""}억`;
+}
+
+/** 2016.12.31. 이전 상속의 중견 매출 요건 근거 — 그 시기 상증령에는 §15②3호가 없다 */
+export const PRIOR_YEAR_REVENUE_BASIS = "상증법 §18②1·구 상증령 §15③";
+
+/** 3개년 평균 구간의 근거 — 2017.1.1.~2.6. 상속에는 §15②3호가 아직 없어 법만 적는다 */
+export function averageRevenueBasis(deathDate: string | undefined): string {
+  return hasMediumRevenueWordingGap(deathDate) ? "상증법 §18②1" : "상증령 §15②3호";
 }
 
 export function familyBusinessShareThresholds(deathDate: string | undefined): { unlisted: number; listed: number } {
@@ -24,11 +37,14 @@ export function familyBusinessReasonLabel(
   ctx: { deathDate?: string; isMedium?: boolean } = {},
 ): string {
   const share = familyBusinessShareThresholds(ctx.deathDate);
+  const revenueLimit = thresholdLabel(getMediumRevenueThresholdByDate(ctx.deathDate || undefined));
   const labels: Record<FamilyBusinessIneligibleReason, string> = {
     operating_years_below_10: "영위 10년 미만 (§18의2① 가업 정의 미충족)",
-    enterprise_size_exceeded: ctx.isMedium
-      ? `직전 3개 사업연도 평균 매출액이 ${thresholdLabel(getMediumRevenueThresholdByDate(ctx.deathDate || undefined))}원 이상 (상증령 §15②3호)`
-      : "자산총액이 5천억원 이상 (상증령 §15①3호)",
+    enterprise_size_exceeded: !ctx.isMedium
+      ? "자산총액이 5천억원 이상 (상증령 §15①3호)"
+      : usesPriorYearRevenue(ctx.deathDate)
+        ? `직전 사업연도 매출액이 ${revenueLimit}원 이상 (${PRIOR_YEAR_REVENUE_BASIS})`
+        : `직전 3개 사업연도 평균 매출액이 ${revenueLimit}원 이상 (${averageRevenueBasis(ctx.deathDate)})`,
     industry_not_eligible: "별표 업종 외 사업 (상증령 §15①1호·②1호)",
     decedent_ceo_requirement_failed: "피상속인 대표이사 재직 요건 미충족 (상증령 §15③1호 나)",
     decedent_majority_share_failed: `피상속인·특수관계인 지분 ${share.unlisted}%(상장 ${share.listed}%) 이상 10년 보유 요건 미충족 (상증령 §15③1호 가)`,

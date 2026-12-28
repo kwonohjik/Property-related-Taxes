@@ -14,6 +14,7 @@
  *  - 개산공제율: "토지·건물 3% (시행령 §163⑥)" 명시
  */
 
+import { formatLumpRate } from "@/components/calc/results/transfer/split-acq-text";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { commercialFirstTag } from "@/lib/calc/commercial-first-disclosure";
 import { COMMERCIAL_FIRST_DISCLOSURE_FLOOR } from "@/lib/tax-engine/commercial-first-disclosure";
@@ -233,10 +234,10 @@ export function CommercialBuildingValuationDetailCard({ detail, transferPrice: t
         <p className="text-xs font-medium text-amber-800 dark:text-amber-200">기타필요경비 (개산공제)</p>
         {/* ⚠️ base 라벨 정정 — 엔진 base는 **취득시 기준시가**(commercial-building-valuation.ts
             `estimatedBasisAtAcq`/`unitTotalAtAcq`)이지 환산취득가가 아니다. */}
-        <p className="text-caption text-muted-foreground mb-1">= 취득시 기준시가 × 3% (소득세법 §97②2호 + 시행령 §163⑥ 토지·건물 3%)</p>
+        <p className="text-caption text-muted-foreground mb-1">= 취득시 기준시가 × {formatLumpRate(detail.lumpDeductionRate ?? 0.03)} (소득세법 §97②2호 + 시행령 §163⑥)</p>
         <table className="w-full border-collapse">
           <tbody>
-            <Row label={`개산공제 합계 = ${formatKRW(detail.lumpDeductionBase ?? detail.estimatedBasisAtAcq ?? 0)} × 3%`} value={detail.estimatedDeductionTotal} highlight />
+            <Row label={`개산공제 합계 = ${formatKRW(detail.lumpDeductionBase ?? detail.estimatedBasisAtAcq ?? 0)} × ${formatLumpRate(detail.lumpDeductionRate ?? 0.03)}`} value={detail.estimatedDeductionTotal} highlight />
             {acqSplitAvailable && (
               <>
                 <Row label="개산공제 토지분" value={detail.estimatedDeductionLand} sub />

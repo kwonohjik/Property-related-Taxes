@@ -48,8 +48,10 @@ export interface FamilyBusinessInheritanceInput {
 
   /** 기업 규모 — sme(중소) / medium(중견). medium은 §18의2② 200% 가드 활성화. */
   enterpriseSize: "sme" | "medium";
-  /** 직전 3개 과세기간 평균 매출액 (원) — 중견기업 5천억 가드 (상증령 §15②3). */
+  /** 직전 3개 과세기간 평균 매출액 (원) — 중견기업 5천억 가드 (상증령 §15②3). 2017.1.1. 이후 상속 */
   averageRevenue3Y?: number;
+  /** 직전 사업연도 매출액 (원) — 2016.12.31. 이전 상속의 중견 매출 요건 (상증법 §18②1·구 상증령 §15③) */
+  priorYearRevenue?: number;
   /** 자산총액 (원) — 중소기업 5천억 가드 (상증령 §15①3). */
   totalAssets?: number;
   /** 별표 업종 영위 자기확인 (상증령 §15①1·②1). */
@@ -343,6 +345,8 @@ export interface FamilyBusinessDeductionDetail {
   eligible: boolean;
   /** 미충족 사유 (eligible=false 시) */
   ineligibleReasons?: FamilyBusinessIneligibleReason[];
+  /** 판정에 쓴 기업 규모 — 사유 문구용. 직접 입력 방식과 옛 저장 결과에는 없다 */
+  enterpriseSize?: "sme" | "medium";
   /** 적용 한도 (영위연수 기반, 자격 미충족 시 0) */
   appliedCap: FamilyBusinessCap;
   /** 영위 연수 (캡 결정 근거) */

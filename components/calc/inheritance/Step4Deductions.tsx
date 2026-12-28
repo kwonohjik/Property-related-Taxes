@@ -25,6 +25,8 @@
 
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
+import { LUMP_SUM_LATE_FILING_MAX_FROM } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
+import { isLumpSumFixedByLateFiling } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import { useMemo, useState } from "react";
 import { FarmingEligibilitySection } from "./FarmingEligibilitySection";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -89,6 +91,14 @@ function autoFillValue(raw: string, s: DeductionSuggestion): string {
 // ────────────────────────────────────────────────────
 // 빈 그룹 안내문 컴포넌트
 // ────────────────────────────────────────────────────
+
+/** 기한후신고 선택지의 일괄공제 안내 — 2020.1.1. 전 신고는 §21① 단서(엔진과 같은 술어) */
+function lateFilingLumpSumNote(lateFilingDate: string, deathDate: string): string {
+  if (isLumpSumFixedByLateFiling(lateFilingDate)) return "일괄공제 5억 고정 (§21① 단서)";
+  if (!lateFilingDate && deathDate && deathDate < LUMP_SUM_LATE_FILING_MAX_FROM)
+    return "2019년까지 신고하면 일괄공제 5억 고정";
+  return "일괄공제 max 적용 (단서 미해당)";
+}
 
 function EmptyGroupNotice() {
   return (
@@ -582,7 +592,7 @@ export function Step4({
                 label: "기한후신고 (국세기본법 §45의3)",
                 lawRefs: [{ label: "§45의3", legalBasis: "국세기본법 §45의3" }, { label: "§47의2①", legalBasis: "국세기본법 §47의2①" }, { label: "§48②", legalBasis: "국세기본법 §48②" }],
                 description:
-                  `법정기한 경과 후 신고 — 신고세액공제 미적용 · 일괄공제 max 적용 (단서 미해당) · 무신고가산세 20% (국세기본법 §47의2①2호), ${LATE_FILING_REDUCTION_SUMMARY}`,
+                  `법정기한 경과 후 신고 — 신고세액공제 미적용 · ${lateFilingLumpSumNote(form.lateFilingDate, form.deathDate)} · 무신고가산세 20% (국세기본법 §47의2①2호), ${LATE_FILING_REDUCTION_SUMMARY}`,
               },
               {
                 value: "none",

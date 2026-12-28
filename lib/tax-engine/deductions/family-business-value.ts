@@ -23,10 +23,19 @@ export function allowsJointFamilyBusinessHeirs(deathDate: string | undefined): b
   return !deathDate || deathDate >= FAMILY_BUSINESS_JOINT_HEIR_FROM;
 }
 
+/** 개인가업 담보채무 차감(상증령 §15⑤1호)은 이 날 이후 상속부터 (대통령령 제27835호 부칙 §2) */
+export const FAMILY_BUSINESS_SECURED_DEBT_FROM = "2017-02-07";
+
+/** 화면 안내·평가 공용 — 상속개시일 미입력은 현행 규정 */
+export function deductsFamilyBusinessSecuredDebt(deathDate: string | undefined): boolean {
+  return !deathDate || deathDate >= FAMILY_BUSINESS_SECURED_DEBT_FROM;
+}
+
 /**
  * 자산의 평가액에서 가업상속 재산가액에 들지 않는 부분을 뺀 가액 (상증령 §15⑤).
  * - 2호 법인가업(corporate_stock + 총자산): 주식가액 × (총자산 − 사업무관자산)/총자산. 총자산이 없으면 차감하지 않는다.
- * - 1호 개인가업: 자산가액 − 그 자산의 담보채무, 음수면 0. 담보채무는 §14로 따로 빼므로 여기서도 빼지 않으면 두 번 빠진다(C-11).
+ * - 1호 개인가업: 2017.2.7. 이후 상속은 자산가액 − 그 자산의 담보채무, 음수면 0. 담보채무는 §14로 따로 빼므로 여기서도 빼지 않으면 두 번 빠진다(C-11).
+ *   그 전 시행령에는 담보채무를 빼는 문언이 없어 자산가액 그대로다.
  */
 export function deductFromFamilyBusinessAsset(item: EstateItem, value: number, deathDate?: string): number {
   if (item.familyBusinessCategory === "corporate_stock") {
@@ -35,7 +44,9 @@ export function deductFromFamilyBusinessAsset(item: EstateItem, value: number, d
           .adjustedValue
       : value;
   }
-  return item.familyBusinessCategory !== undefined ? Math.max(0, value - computeSecuredClaim(item)) : value;
+  return item.familyBusinessCategory !== undefined && deductsFamilyBusinessSecuredDebt(deathDate)
+    ? Math.max(0, value - computeSecuredClaim(item))
+    : value;
 }
 
 /** 자산 1건의 가업상속 재산가액(받은 사람 구분 전) — 평가액은 §60 우선순위(resolveEstateItemValue) */
@@ -95,7 +106,7 @@ export function familyBusinessAssetShares(
 
 /**
  * 구 상증령 §15④2호다목(2016.2.5. 전) — 상속인 1명이 가업의 전부를 상속해야 한다. 가액이 아니라 「전부」라서
- * 담보채무로 가업상속 재산가액이 0원인 자산도 다른 사람이 받았으면 걸린다. 유류분으로 나뉜 경우는 가액 칸에 직접 넣는다.
+ * 가업상속 재산가액이 0원인 자산도 다른 사람이 받았으면 걸린다. 유류분으로 나뉜 경우는 가액 칸에 직접 넣는다.
  */
 export function violatesSoleSuccessor(
   shares: readonly FamilyBusinessAssetShare[],

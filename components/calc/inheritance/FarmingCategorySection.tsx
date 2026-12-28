@@ -25,6 +25,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { twoYearsBefore } from "@/lib/calc/farming-asset-eligibility";
 import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
+import { isSaltFieldBeforeEra } from "@/lib/calc/farming-asset-eligibility";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 type FarmingCategory = NonNullable<EstateItem["farmingCategory"]>;
@@ -96,6 +97,10 @@ export function FarmingCategorySection({
       if (opt.value === "corporate_stock") {
         disabled = true;
         hint = "법인 주식 자산만 선택 가능";
+      }
+      if (opt.value === "salt_field" && isSaltFieldBeforeEra(deathDate)) {
+        disabled = true;
+        hint = "2020.2.11. 이후 상속개시분부터 영농상속재산입니다 (§16⑤1호사목)";
       }
     }
     return { ...opt, disabled, hint, description: opt.description };
@@ -169,7 +174,7 @@ export function FarmingCategorySection({
             />
           )}
           {(item.farmingCategory === "agricultural_building" ||
-            item.farmingCategory === "salt_field") && (
+            (item.farmingCategory === "salt_field" && !isSaltFieldBeforeEra(deathDate))) && (
             <div
               data-testid="farming-residence-or-non-target-notice"
               className="rounded-md border border-amber-200 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-800 p-2.5 space-y-1.5"
@@ -235,7 +240,13 @@ function FarmingTwoYearFields({
           onChange={(v) => onUpdate({ ...item, farmingUseStartDate: v || undefined })}
         />
       </FieldCard>
-      {exclusion === "recent_acquisition" ? (
+      {exclusion === "category_not_yet" ? (
+        <TwoYearBadge
+          tone="rose"
+          title="2020.2.11. 전 상속 — 염전은 영농상속재산가액에서 제외"
+          detail="상증령 §16⑤1호사목은 2020.2.11. 이후 상속개시분부터 적용합니다"
+        />
+      ) : exclusion === "recent_acquisition" ? (
         <TwoYearBadge
           tone="rose"
           title="✗ 2년 미충족 — 본 자산은 영농상속재산가액에서 제외됩니다 (§16⑤1호)"

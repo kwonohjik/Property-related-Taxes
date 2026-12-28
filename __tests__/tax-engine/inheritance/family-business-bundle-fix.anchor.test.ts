@@ -242,7 +242,7 @@ describe("가업승계 특례 증여주식 (N-72)", () => {
 });
 
 describe("반박 검토에서 재현된 것 (2026-12-25)", () => {
-  it("2016.2.5. 전 「가업의 전부」 — 담보채무로 가액이 0원인 자산을 다른 사람이 받아도 걸린다", () => {
+  it("2016.2.5. 전 「가업의 전부」 — 담보 잡힌 자산을 다른 사람이 받아도 걸린다 (2017.2.7. 전이라 담보채무는 빼지 않는다)", () => {
     const biz = (id: string, value: number, mortgageAmount: number, s: Split) =>
       ({ id, category: "real_estate_building", name: id, marketValue: value, mortgageAmount, familyBusinessCategory: "business_real_estate", ...alloc(s) }) as EstateItem;
     const r = run({ death: "2015-06-01", items: [biz("공장", 50 * E, 50 * E, { B: 50 * E }), biz("기계", 30 * E, 0, { A: 30 * E }), cash(20 * E)], fb: { businessType: "individual" } });

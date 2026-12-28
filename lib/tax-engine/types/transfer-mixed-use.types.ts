@@ -1428,6 +1428,9 @@ export interface MixedUseGainBreakdown {
    */
   splitMode: "post-2022" | "pre-2022-rejected";
 
+  /** §163⑥ 개산공제율 echo(미등기 0.003) — 결과 산식 표시용. 옛 저장 결과에는 없다. */
+  lumpDeductionRate?: number;
+
   /** 소득세법 시행령 §163⑨ 단서 자산 합계 비교(`sec163_9Compare`) — 후보 합계와 채택. 비교 구간이 아니면 없다. */
   sec163_9Comparison?: MixedSec163_9Comparison;
 
