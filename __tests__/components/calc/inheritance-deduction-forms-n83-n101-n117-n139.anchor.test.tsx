@@ -200,8 +200,17 @@ describe("N-139 — 부표3 ㉚ 0원과 채무 표 칸 번호 (화면·PDF)", ()
   it("PDF — 같은 칸", () => {
     const text = collectText(<DeductionBesshiPages bp3={data(0)} b5={null} b1={null} />);
     const at = text.findIndex((t) => t.includes("㉚"));
-    expect(text[at + 1]).toBe("0");
+    // 번호 행의 금액 칸은 공백 1자 다음이 금액이다(아래 테스트)
+    expect(text[at + 2]).toBe("0");
     // ④는 좁은 칸이라 줄을 나눠 적는다
     for (const h of HEADS) expect(text.map((x) => x.replace("\n", ""))).toContain(h);
+  });
+
+  // 번호 글리프는 대체 글꼴이라 그 칸의 글자 기준선이 1.69pt 낮다 — 금액 칸에도 그 글꼴의 공백을 둬 맞춘다.
+  // 시험 글꼴은 세 family의 치수가 같아 위치 차이는 재현되지 않으므로 칸 구성을 고정한다.
+  it("PDF — 계 ⑦·⑫·⑰과 라. 상속공제 ⑱~㉛의 금액 칸은 번호 글꼴의 공백을 앞에 둔다", () => {
+    const text = collectText(<DeductionBesshiPages bp3={data(0)} b5={null} b1={null} />);
+    const next = text.flatMap((t, i) => (/^(\[[^\]]*\] )?[⑦⑫⑰⑱⑲⑳㉑-㉛] /.test(t) ? [text[i + 1]] : []));
+    expect(next).toEqual(Array(17).fill(" "));
   });
 });
