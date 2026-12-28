@@ -165,19 +165,19 @@ export function redevShopQuestionVisible(primary: SellingAsset | undefined, hous
 
 /**
  * ⑧ — 갈래를 골랐는데 헐기 전 주택 취득일이 비었거나 양도 주택 취득일보다 늦다.
- * `memberToggleShown` — 다른 주택·권리가 없어도 원조합원 토글이 화면에 있는가(다주택 중과 판정 메뉴에는 없다).
+ * `toggleShown` — 다른 주택·권리가 없어도 자가 재건축·원조합원 토글이 화면에 있는가(다주택 중과 판정 메뉴에는 없다).
  *   첫 자산이 주택이 아닌 함께 양도도 토글이 있다 — ⑤는 세대 기준 폼 뷰(`householdFactsFormView`)의 맨 앞 주택에 그린다.
- *   토글이 있으면 빈 날짜를 막는다. 자가 재건축 토글은 종전대로 막지 않는다.
+ *   토글이 있으면 두 갈래 모두 빈 날짜를 막는다(사용자 확정 결정). 채울 칸이 없으면 막지 않는다.
  */
 export function sellingHouseOriginIssue(
   primary: SellingAsset | undefined,
   houseCount: number | undefined,
-  memberToggleShown = true,
+  toggleShown = true,
 ): { field: string; message: string } | null {
   if (primary?.assetKind !== "housing" || primary.isMixedUseHouse || !extendsExistingHouse(primary.sellingHouseRebuildKind)) return null;
   const rows = sellingHouseOriginQuestionVisible(primary, houseCount);
   const existing = primary.sellingHouseExistingAcquisitionDate;
-  if (!existing && (rows || (memberToggleShown && primary.sellingHouseRebuildKind === "original_member_house"))) {
+  if (!existing && (rows || toggleShown)) {
     return {
       field: "sellingHouseExistingAcquisitionDate",
       message: `양도 주택이 기존주택을 헐고 다시 지은 주택이면 헐기 전(기존) 주택 취득일을 입력하세요 — 해당하지 않으면 ${rows ? "「일반 취득」을 고르세요" : "토글을 끄세요"}.`,

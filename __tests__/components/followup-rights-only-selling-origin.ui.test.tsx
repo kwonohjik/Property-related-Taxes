@@ -88,10 +88,13 @@ describe("권리만 있는 세대 — 1주택 판정 메뉴 Step2", () => {
     render(<Step2 form={f} onChange={() => {}} />);
     expect(screen.getByTestId("selling-house-existing-acquisition-date")).not.toBeNull();
   });
-  it("대조 — 주택 · 권리가 모두 없으면 ⑧도 칸도 없다", () => {
+  // 갈래 라디오는 없고 「헐고 다시 지은 주택」 토글이 있다 — 켠 토글의 빈 날짜는 ⑧이 막는다(사용자 확정 결정 · `self-rebuild-empty-date-block.ui.test.tsx`).
+  it("대조 — 주택 · 권리가 모두 없으면 갈래 라디오 대신 토글의 날짜 칸을 ⑧이 요구한다", () => {
     const f = menuForm([]);
-    expect(validateStepByIndex(f, 2).map((e) => e.field)).not.toContain("sellingHouseExistingAcquisitionDate");
+    expect(validateStepByIndex(f, 2).map((e) => e.field)).toContain("sellingHouseExistingAcquisitionDate");
     render(<Step2 form={f} onChange={() => {}} />);
     expect(screen.queryByTestId("selling-house-origin-self_rebuild")).toBeNull();
+    expect(screen.getByTestId("self-rebuild-toggle")).not.toBeNull();
+    expect(screen.getByTestId("selling-house-existing-acquisition-date")).not.toBeNull();
   });
 });

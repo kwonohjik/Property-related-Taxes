@@ -17,6 +17,7 @@ import { RENTAL_155_22_EXCEPTIONS_LONG } from "./transfer-tax/rental-housing-exc
 import { MULTI_HOUSE } from "./legal-codes/transfer-house";
 import { REDEVELOPMENT } from "./legal-codes/transfer-redevelopment";
 import { selfRebuildAggregation } from "./one-house/self-rebuild-aggregation";
+import { rentalRebuiltResidence } from "./one-house/rental-rebuilt-residence";
 import { resolveExemptionHoldingStartDate } from "./transfer-tax-exemption-holding";
 import { rentalUnitLowPriceFacts } from "./rental-card-surcharge-rows";
 import {
@@ -77,6 +78,8 @@ export function buildEligibilityContext(input: TransferTaxInput): EligibilityCon
     provisoWaiver: phrp154_10ProvisoWaiver(effectiveInput),
     // D-61 — B 직전거주주택 양도일 범위의 통산 하한(동일세대 상속·증여 통산 · 용도변경은 본인 취득일보다 늦어 하한을 바꾸지 않는다)
     residenceHoldingStartDate: resolveExemptionHoldingStartDate(effectiveInput),
+    // A의 거주기간에 헐린 주택 거주가 더해졌는가 — 확인 필요 고지용(판정은 호출부의 거주 연수가 한다).
+    rebuiltResidence: rentalRebuiltResidence(effectiveInput),
   };
 }
 
