@@ -304,10 +304,6 @@ export function computeAggregateOnce(
     );
   }
 
-  // 영 §167의2①1호 「같은 세율」의 판정 시점 — 통산 뒤 적용 세율로 읽으면 배분이 달라질 수 있는 신고만.
-  const lossKeyNotice = lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal);
-  if (lossKeyNotice) warnings.push(lossKeyNotice);
-
   if (surchargeReliefRateSplit) warnings.push(SURCHARGE_RELIEF_RATE_SPLIT_NOTICE);
   if (surchargeEraRateSplit) warnings.push(SURCHARGE_ERA_RATE_SPLIT_NOTICE); // SR1225-30
   const filedDiffer = filedAnswersDifferNotice(assetRecords);
@@ -346,6 +342,9 @@ export function computeAggregateOnce(
       if (w === SURCHARGE_RELIEF_RATE_SPLIT_NOTICE || w === SURCHARGE_ERA_RATE_SPLIT_NOTICE) warnings[i] = rateSplitNoticeAfterComparison(w, comparedTaxApplied, decidedAfterReduction);
     });
   }
+  // 영 §167의2①1호 「같은 세율」의 판정 시점 — 통산 뒤 적용 세율로 읽으면 배분이 달라질 수 있는 신고만(1호 채택이면 그 세율은 2호 계산의 것).
+  const lossKeyNotice = lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal, comparedTaxApplied === "general");
+  if (lossKeyNotice) warnings.push(lossKeyNotice);
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
   const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
   const localBasisTax = choose104_5AfterReduction({

@@ -50,6 +50,25 @@ describe("통산 뒤 적용 세율이 키와 다르고 배분이 달라질 수 �
   });
 });
 
+describe("§104⑤1호(전체 누진)를 적용한 신고", () => {
+  const nbl = (gain: number, acquiredOn: string) => asset(gain, acquiredOn, { propertyType: "land", householdHousingCount: 0, isNonBusinessLand: true });
+  it("지목한 세율은 적용 세율이 아니라 2호 계산의 세율이라고 적는다 — 세액 그대로", () => {
+    const agg = run(
+      nbl(150_000_000, "2025-06-01"), nbl(150_000_000, "2025-06-01"), land(500_000_000, "2022-01-01"),
+      nbl(-50_000_000, "2025-06-01"), land(50_000_000, "2025-06-01"),
+    );
+    expect([agg.comparedTaxApplied, agg.calculatedTaxByGroups, agg.calculatedTaxByGeneral, agg.calculatedTax, agg.totalTax])
+      .toEqual(["general", 279_438_518, 282_210_000, 282_210_000, 310_431_000]);
+    // 지목된 자산의 열은 통산 키와 같은 40%다
+    expect(agg.properties.slice(0, 2).map((p) => [p.appliedRate, p.rateClause])).toEqual([[0.4, "104-1-2"], [0.4, "104-1-2"]]);
+    expect(noticesOf(agg)).toEqual([
+      "소득세법 §102 ② + 시행령 §167의2 — 양도차손을 먼저 공제하는 「같은 세율을 적용받는 자산」은 통산하기 전에 자산마다 계산한 세율로 정했습니다. " +
+        "통산·기본공제 뒤 소득세법 §104⑤ 2호 계산에서 적용한 세율이 그와 다른 자산(자산 1 · 자산 2)이 있어, 그 세율을 기준으로 하면 차손 배분이 달라질 수 있습니다. " +
+        "세율을 판정하는 시점을 정한 명문과 해석례를 확인하지 못했습니다 — 확인 필요.",
+    ]);
+  });
+});
+
 describe("대조 — 고지하지 않는다", () => {
   it("적용 세율이 키와 달라도 배분할 곳이 하나뿐", () => {
     expect(noticesOf(run(asset(300_000_000, "2025-01-01", house3), asset(-150_000_000, "2025-01-01", house3)))).toEqual([]);

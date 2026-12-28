@@ -19,6 +19,8 @@ export function lossOffsetRateBasisNotice(
   applied: readonly ({ units: readonly AppliedUnit[] } | undefined)[],
   current: Pick<ReturnType<typeof offsetLosses>, "incomeAfterOffset" | "partIncomeAfterOffset">,
   external: CrossLossExternalAsset[] | undefined,
+  /** §104⑤1호(전체 누진)를 적용한 신고 — `applied`는 채택하지 않은 2호 계산의 세율이라 「적용된 세율」로 말하지 않는다. */
+  generalAdopted: boolean,
 ): string | undefined {
   const changed: string[] = [];
   const alternative = records.map((r, i) => {
@@ -49,9 +51,12 @@ export function lossOffsetRateBasisNotice(
   const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
   if (same(after.incomeAfterOffset, current.incomeAfterOffset) && same(after.partIncomeAfterOffset, current.partIncomeAfterOffset))
     return undefined;
+  const [appliedAs, basis] = generalAdopted
+    ? [`${TRANSFER.COMPARATIVE_TAXATION} 2호 계산에서 적용한 세율`, "그 세율"]
+    : ["적용된 세율", "적용된 세율"];
   return (
     `${TRANSFER.LOSS_OFFSET} — 양도차손을 먼저 공제하는 「같은 세율을 적용받는 자산」은 통산하기 전에 자산마다 계산한 세율로 정했습니다. ` +
-    `통산·기본공제 뒤 적용된 세율이 그와 다른 자산(${changed.join(" · ")})이 있어, 적용된 세율을 기준으로 하면 차손 배분이 달라질 수 있습니다. ` +
+    `통산·기본공제 뒤 ${appliedAs}이 그와 다른 자산(${changed.join(" · ")})이 있어, ${basis}을 기준으로 하면 차손 배분이 달라질 수 있습니다. ` +
     "세율을 판정하는 시점을 정한 명문과 해석례를 확인하지 못했습니다 — 확인 필요."
   );
 }
