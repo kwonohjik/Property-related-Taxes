@@ -27,7 +27,9 @@
  * 계산기(`transfer-tax.ts`)도 같은 항목을 경고로 낸다 — 판정 메뉴와 계산기가 같은 사실을 말한다.
  * §155① 일시적 2주택 축(`155-1-*`·`155-18-*`·`155-16-*`)의 수집은 `era-undetermined-temp-two-house.ts`에 있다(800줄 정책 분리).
  */
-import { selfRebuildNotice } from "./self-rebuild-aggregation";
+import { selfRebuildNotice, type SelfRebuildRelevance } from "./self-rebuild-aggregation";
+import { SELF_REBUILD_DEMOLITION_MISSING_ID } from "./self-rebuild-aggregation";
+import { SELF_REBUILD_REFERENCE_DATE_ID } from "./self-rebuild-aggregation";
 import { residenceIntervalsUsable, residenceMonthsDayShifted } from "./residence-as-of";
 import {
   DEADLINE_HOLIDAY_EXTENSION_161,
@@ -179,6 +181,8 @@ export const ERA_UNDETERMINED_IDS = new Set([
   RESIDENCE_INTERVAL_CONSOLIDATION_ID,
   NON_HOUSING_USE_154_5_READING_ID,
   NON_HOUSING_USE_PRE_ACQUISITION_ID,
+  SELF_REBUILD_DEMOLITION_MISSING_ID,
+  SELF_REBUILD_REFERENCE_DATE_ID,
 ]);
 
 const law = (s: string) => `${TRANSFER.ONE_HOUSE_REQUIREMENT}${s}`;
@@ -187,7 +191,7 @@ const law = (s: string) => `${TRANSFER.ONE_HOUSE_REQUIREMENT}${s}`;
  * 미입력·미확인 사실이 비과세 **결론을 가르는가**를 엔진 판정으로 알려 주는 게이트 — `checkExemption`이 반사실 판정으로 채운다.
  * **생략하면 게이트 없음**(종전 동작) — 운영 경로는 항상 넘긴다.
  */
-export interface EraNoticeRelevance {
+export interface EraNoticeRelevance extends SelfRebuildRelevance {
   /** 거주요건 고지(S07-10) — 거주 개월을 채운 반사실 판정(`checkExemptionCore`)과 보유 미달 1주택(PD-15)이다. */
   residenceDecides: () => boolean;
   /** 사업인정 고시일 고지(S02-2) — 고시일이 「취득 전」이냐 「취득 후」냐에 따라 비과세 결론이 달라지는가 */
@@ -521,7 +525,7 @@ export function collectEraUndetermined(
     });
   }
 
-  out.push(...selfRebuildNotice(input));
+  out.push(...selfRebuildNotice(input, relevance));
 
   /*
    * I-25 · 결정 Q-26 — 비연속 거주를 구간마다 완성 개월로 내림해 더했다. 날수를 이어 붙여 세면 더 길어 결론이 비과세로 바뀔 때만 확인 필요

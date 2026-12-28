@@ -235,7 +235,7 @@ export function resolveResidenceJudgmentPlan(input: ResidenceReqInput): { dates:
     return { dates: g.judgmentDates, mode: g.mode };
   }
   // §154⑧1호 — 통산하면 「취득 당시」도 헐기 전 주택 취득일(사용자 결정 2026-12-28 · 직접 해석 없음 → 확인 필요 고지)
-  return { dates: [selfRebuildAggregation(input)?.previousAcquisitionDate ?? input.acquisitionDate], mode: "any" };
+  return { dates: [selfRebuildAggregation(input)?.residenceReferenceDate ?? input.acquisitionDate], mode: "any" };
 }
 
 
@@ -279,7 +279,7 @@ export function resolveResidenceTransitionDate(input: ResidenceReqInput): Date {
     input.residenceTransitionAcquisitionDate ??
     sameHouseholdInheritanceHoldingStart(input) ??
     (input.giftHouseholdBasis ? resolveGiftResidenceDates(input.giftHouseholdBasis).transitionDate : undefined) ??
-    selfRebuildAggregation(input)?.previousAcquisitionDate ??
+    selfRebuildAggregation(input)?.residenceReferenceDate ??
     input.acquisitionDate
   );
 }

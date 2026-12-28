@@ -1,5 +1,7 @@
 import { FINAL_ONE_HOUSE_RESTART_UNVERIFIED_ID } from "./era-undetermined";
 import { deriveLegalBasis } from "./legal-basis";
+import { SELF_REBUILD_DEMOLITION_MISSING_ID } from "./self-rebuild-aggregation";
+import { SELF_REBUILD_REFERENCE_DATE_ID } from "./self-rebuild-aggregation";
 import { MERGE_PREDECESSOR_UNVERIFIED_ID, REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "./pending";
 import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "./replacement-house";
 import { INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID } from "./overlap-notice";
@@ -28,6 +30,9 @@ const SETTLED_PREMISE_UNDETERMINED_IDS: ReadonlySet<string> = new Set([
   PRE2010_PARENTAL_CARE_EXCEPTION_ID,
   // 2026-11 리뷰 I-26 — 2002 부칙 경과조치 고지(이제 `settled` 게이트)
   TRANSITION_2002_UNVERIFIED_ID,
+  // §154⑧1호 자가 재건축 — 비과세를 거두면 통산 사실·기준일은 결론을 가르지 못한다
+  SELF_REBUILD_DEMOLITION_MISSING_ID,
+  SELF_REBUILD_REFERENCE_DATE_ID,
 ]);
 
 /**
