@@ -16,7 +16,12 @@ export interface SelfRebuiltHouseFact {
   demolitionDate?: Date;
   /** 헐린 주택에서 거주한 개월 */
   previousResidenceMonths?: number;
+  /** 고지 게이트의 반사실 판정 전용 — 거주요건의 「취득 당시」를 새 주택 취득일로 읽는다. 입력 경로는 없다. */
+  referenceDateReading?: "rebuilt";
 }
+
+export const SELF_REBUILD_DEMOLITION_MISSING_ID = "154-8-1-self-rebuild-demolition-date-missing";
+export const SELF_REBUILD_REFERENCE_DATE_ID = "154-8-1-self-rebuild-residence-reference-date-unverified";
 
 interface Input {
   selfRebuiltHouse?: SelfRebuiltHouseFact;
@@ -31,26 +36,35 @@ export function selfRebuildAggregation(input: Input) {
   if (from > to || to > input.acquisitionDate) return undefined;
   return {
     previousAcquisitionDate: from,
+    /** 거주요건의 「취득 당시」 기준일 */
+    residenceReferenceDate: f.referenceDateReading === "rebuilt" ? input.acquisitionDate : from,
     /** 보유기간 기산일 — 재건축 주택 취득일에서 헐린 주택 보유 일수만큼 앞당긴다(공사기간 제외) */
     holdingStart: addDays(input.acquisitionDate, -differenceInDays(to, from)),
     residenceMonths: Math.min(Math.max(0, f.previousResidenceMonths ?? 0), maxPriorResidenceMonthsBetween(from, to)),
   };
 }
 
-/** 확인 필요 고지 — 멸실일 미입력, 또는 거주요건 기준일 선택이 조정대상지역 판정을 가를 수 있는 통산. */
-export function selfRebuildNotice(input: Input): { id: string; reason: string }[] {
+/** 결론을 가르는가 — 판정 엔진의 반사실 판정(`era-notice-relevance.ts`). */
+export interface SelfRebuildRelevance {
+  selfRebuildDemolitionDecides?: () => boolean;
+  selfRebuildReferenceDateDecides?: () => boolean;
+}
+
+/** 확인 필요 고지 — 멸실일 미입력, 또는 거주요건 기준일 선택이 결론을 가르는 통산. */
+export function selfRebuildNotice(input: Input, relevance?: SelfRebuildRelevance): { id: string; reason: string }[] {
   const f = input.selfRebuiltHouse;
   if (!f) return [];
   if (!f.demolitionDate) {
+    if (!(relevance?.selfRebuildDemolitionDecides?.() ?? true)) return [];
     return [{
-      id: "154-8-1-self-rebuild-demolition-date-missing",
+      id: SELF_REBUILD_DEMOLITION_MISSING_ID,
       reason:
         "헐고 다시 지은 주택인데 헐린 주택의 멸실일이 없어 헐기 전 주택의 보유·거주기간을 합산하지 않았습니다(「소득세법 시행령」 제154조제8항제1호) — 멸실일을 입력하면 합산합니다.",
     }];
   }
-  if (!selfRebuildAggregation(input)) return [];
+  if (!selfRebuildAggregation(input) || !(relevance?.selfRebuildReferenceDateDecides?.() ?? true)) return [];
   return [{
-    id: "154-8-1-self-rebuild-residence-reference-date-unverified",
+    id: SELF_REBUILD_REFERENCE_DATE_ID,
     reason:
       "헐기 전 주택과 다시 지은 주택의 보유·거주기간을 합산하고 공사기간은 뺐습니다. 거주요건의 「취득 당시」는 헐기 전 주택 취득일로 보았습니다 — 자가 재건축에 대한 이 기준일의 직접 해석을 확인하지 못해 확인이 필요합니다.",
   }];

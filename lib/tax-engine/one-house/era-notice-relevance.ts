@@ -12,6 +12,9 @@ import type { EraNoticeRelevance } from "./era-undetermined";
 import { RENTAL_4HO_REASON, RENTAL_4HO_REGISTRATION_DEADLINE } from "./rental-registration-4ho";
 import type { GiftHouseholdBasis } from "./gift-household-basis";
 import { giftHouseholdFactDecides, giftPriorResidenceDecides } from "./gift-household-notice";
+import { meetsTable2ResidenceRequirement } from "../transfer-tax-exemption-residence-waivers";
+import { resolveExemptionRequirementResidenceMonths } from "./residence-months";
+import { selfRebuildAggregation } from "./self-rebuild-aggregation";
 import { withUnconfirmedFactsFavorable } from "./rural-return-to-farm-facts";
 import { counterfactualVerdictDiffers, withMoveInWithinYear, withNotBothRegulated } from "./temp-two-house-counterfactual";
 import { withDisposalDelayByThatMethod } from "./temp-two-house-counterfactual";
@@ -57,6 +60,13 @@ export function rental4hoFavorableProviso(transferDate: Date): NonNullable<OneHo
       statusAtTransfer: "auto_cancelled",
     },
   };
+}
+
+/**
+ * 주소가 없으면 「취득 당시 조정」은 폼이 넘긴 값이라 기준일을 바꿔도 따라 움직이지 않는다 — 다른 값인 경우도 함께 본다.
+ */
+function regulatedReadings(input: OneHouseJudgeInput): OneHouseJudgeInput[] {
+  return input.regionCode ? [input] : [input, { ...input, wasRegulatedAtAcquisition: !input.wasRegulatedAtAcquisition }];
 }
 
 export function buildEraNoticeRelevance(ctx: {
@@ -167,6 +177,30 @@ export function buildEraNoticeRelevance(ctx: {
     // §155⑱ 「그 방법으로 양도」 미확인(S15-14) — 방법을 확인했다고 읽은 반사실 판정이 결론을 바꿀 때만(리뷰 J-6).
     disposalMethodDecides: () =>
       counterfactualVerdictDiffers(input, core, article89Excluded, withDisposalDelayByThatMethod),
+    // §154⑧1호 멸실일 미입력 — 가장 이른 날(헐기 전 취득일)과 가장 늦은 날(새 주택 취득일)을 채운 반사실. 보유·거주가 그 사이에서 단조라 두 끝만 본다.
+    //   고가주택은 통산 거주가 표2 대상(거주 2년)을 가를 수 있어 결론 키가 같아도 함께 본다.
+    selfRebuildDemolitionDecides: () => {
+      const f = input.selfRebuiltHouse;
+      if (!f || article89Excluded || f.previousAcquisitionDate > input.acquisitionDate) return false;
+      const table2 = (i: OneHouseJudgeInput) =>
+        meetsTable2ResidenceRequirement(i, Math.floor(resolveExemptionRequirementResidenceMonths(i) / 12));
+      return [f.previousAcquisitionDate, input.acquisitionDate]
+        .flatMap((demolitionDate) => regulatedReadings({ ...input, selfRebuiltHouse: { ...f, demolitionDate } }))
+        .some((i) => {
+          const v = core(i);
+          if (v.isExempt !== verdict.isExempt || v.isPartialExempt !== verdict.isPartialExempt) return true;
+          return v.isPartialExempt && table2(i) !== table2(input);
+        });
+    },
+    // §154⑧1호 거주요건 기준일 — 새 주택 취득일로 읽은 반사실의 결론이 다를 때만.
+    selfRebuildReferenceDateDecides: () => {
+      const f = input.selfRebuiltHouse;
+      if (!f || article89Excluded || !selfRebuildAggregation(input)) return false;
+      return regulatedReadings({ ...input, selfRebuiltHouse: { ...f, referenceDateReading: "rebuilt" } }).some((i) => {
+        const v = core(i);
+        return v.isExempt !== verdict.isExempt || v.isPartialExempt !== verdict.isPartialExempt;
+      });
+    },
     // I-31 — ⑧2호 「3년」 기산(취득일 vs 비거주 기간) 두 독법이 갈리는 입력에서만 통산 불성립 반사실 1회.
     nonResidentThreeYearReadingDecides: () => {
       const p = input.nonResidentHoldingPeriod;
