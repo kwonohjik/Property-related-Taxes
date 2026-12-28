@@ -331,6 +331,7 @@ export function HousesListSection({
           <SellingHouseOriginBlock
             judgmentMenu={judgmentMenu}
             hideSurchargeInputs={hideSurchargeInputs}
+            noHouseRows={houses.length === 0}
             asset={form.assets[0]}
             onUpdate={(patch) => onChange({ assets: form.assets.map((a, i) => (i === 0 ? { ...a, ...patch } : a)) })}
           />

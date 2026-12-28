@@ -193,7 +193,8 @@ export function buildHousesPayload(
   const hasMultiHouseEntries = houses.length > 0 || presaleRightsCount > 0 || cardRentalHouses > 0;
   if (!isHousingLike(primary.assetKind) || (!hasMultiHouseEntries && !options?.includeSellingWithoutRoster)) return undefined;
 
-  const originHouseRows = houses.length + cardRentalHouses; // SR1225-10 — 취득 경위 질문의 「다른 주택」 수(⑤·⑧ `sellingOriginHouseRows`와 같은 식)
+  // SR1225-10 — 취득 경위 질문의 「다른 주택·권리」 수(⑤·⑧ `sellingOriginHouseRows`와 같은 식). 1주택 판정 메뉴(`omitSurchargeOnlyRowFacts`)는 중과 축이 아니라 권리를 세지 않는다.
+  const originHouseRows = houses.length + cardRentalHouses + (options?.omitSurchargeOnlyRowFacts ? 0 : presaleRightsCount);
   const se = sellingExclusion;
   // D2(건물 상속·증여 + 토지 매매, 계획서 §12 D2-Q3) — 영 §155②(상속주택 특례)·§167의3①7호(5년 내 상속주택 중과 배제)는
   // 건물만 상속에 적용하지 않는다(정면 해석례 없음 → 「모름 = 혜택 불성립」). 영 §154⑧3호 보유·거주 통산은 다른 경로(④ 본체·거주요건)가 보낸다.
