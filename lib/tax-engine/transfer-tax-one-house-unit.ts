@@ -27,6 +27,7 @@ import { giftHouseholdMaxPriorResidenceMonths, giftPriorResidenceUnanswered } fr
 import { countsFromSpouseAcquisition } from "./one-house/spouse-carryover-residence";
 import type { TransferTaxInput, TransferTaxResult } from "./types/transfer.types";
 import type { TransferTaxItemInput } from "./types/transfer-aggregate.types";
+import { rebuildLandTerms } from "./one-house/self-rebuild-aggregation";
 
 export interface OneHouseUnit {
   houseIdx: number;
@@ -172,6 +173,7 @@ export function toHouseVerdict(
     isExempt: result.isExempt === true,
     isPartialExempt: isHousePartialExempt(result),
     houseAcquisitionDate: house.acquisitionDate,
+    houseRebuildLand: rebuildLandTerms(house),
     carryoverOneHouseExcluded: result.carryoverTaxationDetail?.exclusionReason === "one_house_exemption",
     houseSpouseGift: houseSpouseGiftOf(house, result),
     oneHouseForTable2: result.lthdTable2OneHouseAxis === true || rentalA,

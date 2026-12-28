@@ -44,6 +44,28 @@ export function selfRebuildAggregation(input: Input) {
   };
 }
 
+/**
+ * 나중 취득 부수토지(G-3 · F-13)의 보유 — 통산은 「멸실된 주택과 재건축한 주택」의 기간이라 헐기 전 주택을 산 **뒤**에 산 토지까지 넓히지 않는다.
+ * 그 토지는 취득일부터 세고, 주택이 없던 공사기간(멸실일 ~ 새 주택 취득일)을 뺀다.
+ */
+export interface RebuildLandTerms {
+  houseStart: Date;
+  construction?: { from: Date; to: Date };
+}
+
+export function rebuildLandTerms(input: Input): RebuildLandTerms | undefined {
+  const a = selfRebuildAggregation(input);
+  if (!a) return undefined;
+  return { houseStart: a.previousAcquisitionDate, construction: { from: input.selfRebuiltHouse!.demolitionDate!, to: input.acquisitionDate } };
+}
+
+/** 나중 취득 토지의 부수토지 보유 기산일 — 공사기간 중 토지를 가지고 있던 일수만큼 늦춘다(주택 쪽 `holdingStart`와 같은 규칙). */
+export function rebuildLandHoldingStart(landStart: Date, terms: RebuildLandTerms | undefined): Date {
+  const c = terms?.construction;
+  if (!c) return landStart;
+  return addDays(landStart, Math.max(0, differenceInDays(c.to, c.from > landStart ? c.from : landStart)));
+}
+
 /** 결론을 가르는가 — 판정 엔진의 반사실 판정(`era-notice-relevance.ts`). */
 export interface SelfRebuildRelevance {
   selfRebuildDemolitionDecides?: () => boolean;

@@ -40,6 +40,9 @@ import {
 export { expropriationProvisoLandCutoff, landCoveredByExpropriationProviso };
 import { NO_LAND_RESIDENCE, appurtenantCardResidence, appurtenantCardExclusionCause } from "./appurtenant-card-exclusion";
 import { appurtenantCardCoveredByExpropriationProviso, isLaterAcquiredLandHeldTooShort } from "./appurtenant-card-exclusion";
+import { appurtenantCardResidenceFacts, rebuildConstructionDecidesLandHolding } from "./appurtenant-card-exclusion";
+import { rebuildLaterLandNotice } from "./later-land-residence";
+import { rebuildLandHoldingStart, rebuildLandTerms } from "./one-house/self-rebuild-aggregation";
 export { appurtenantCardExclusionCause, appurtenantCardExemptExcluded, appurtenantCardHeldTooShort } from "./appurtenant-card-exclusion";
 export { appurtenantCardCoveredByExpropriationProviso, isLaterAcquiredLandHeldTooShort };
 import { resolveRateBasis, type RateBasisRule } from "./transfer-rate-holding-basis";
@@ -226,7 +229,8 @@ function laterLandFailsHoldingRequirement(input: TransferTaxInput): boolean {
   if (!laterLandGate(input)) return false;
   const land = input.landAcquisitionDate!;
   // 합가일이 토지 취득일보다 늦으면 그 날부터가 「주택부수토지로서 보유」한 기간이다(재산46014-610) — 토지가 먼저여도 합가가 늦으면 같은 제외가 걸린다.
-  return isLaterAcquiredLandHeldTooShort(laterOfMergeDate(land, landOnlyHouseholdMergeDate(input)), input.acquisitionDate, input.transferDate);
+  const start = laterOfMergeDate(land, landOnlyHouseholdMergeDate(input));
+  return isLaterAcquiredLandHeldTooShort(start, input.acquisitionDate, input.transferDate, rebuildLandTerms(input));
 }
 
 function laterLandResidenceFactsOf(input: TransferTaxInput): LaterLandResidenceFacts | null {
@@ -359,6 +363,37 @@ function laterLandResidenceNotice(input: TransferTaxInput, exemptApplies: boolea
   return status === "met_by_direct_months" ? LATER_LAND_DIRECT_MONTHS_NOTICE : null;
 }
 
+/** 헐고 다시 지은 주택 — 헐기 전 주택을 산 뒤의 부수토지 고지(`rebuildLaterLandNotice`). 카드는 짝 주택이 비과세일 때만. */
+function rebuildLandNoticeOf(input: TransferTaxInput, exemptApplies: boolean): string | null {
+  const v = input.appurtenantHouseVerdict;
+  if (input.oneHouseUnitRole === "appurtenant_land") {
+    if (!v || !(v.isExempt || v.isPartialExempt)) return null;
+    return rebuildLaterLandNotice({
+      rebuild: v.houseRebuildLand,
+      landDate: input.acquisitionDate,
+      completionDate: v.houseAcquisitionDate,
+      cause: appurtenantCardExclusionCause(input),
+      facts: appurtenantCardResidenceFacts(input),
+      constructionDecides: rebuildConstructionDecidesLandHolding(
+        input.acquisitionDate, laterOfMergeDate(input.acquisitionDate, v.houseMergeDate), v.houseAcquisitionDate, input.transferDate, v.houseRebuildLand,
+      ),
+    });
+  }
+  const land = input.landAcquisitionDate;
+  if (!exemptApplies || !land) return null;
+  const rebuild = rebuildLandTerms(input);
+  return rebuildLaterLandNotice({
+    rebuild,
+    landDate: land,
+    completionDate: input.acquisitionDate,
+    cause: laterLandExclusionCause(input),
+    facts: laterLandResidenceFactsOf(input),
+    constructionDecides: rebuildConstructionDecidesLandHolding(
+      land, laterOfMergeDate(land, landOnlyHouseholdMergeDate(input)), input.acquisitionDate, input.transferDate, rebuild,
+    ),
+  });
+}
+
 /** 전액 비과세 조기 반환(STEP 1a) 경로용 — 조기 반환은 비과세 확정 뒤라 `exemptApplies`가 참이다(5A 수용 · 직접 입력 거주). */
 export function expropriationLaterLandNotices(input: TransferTaxInput): string[] {
   const n = laterLandExemptNotice(input, undefined, true);
@@ -374,6 +409,7 @@ export function laterLandExemptNotice(
   return (
     laterInheritedLandExemptNotice(input, splitDetail, exemptApplies) ??
     expropriationLaterLandNotice(input, exemptApplies) ??
+    rebuildLandNoticeOf(input, exemptApplies) ??
     laterLandResidenceNotice(input, exemptApplies)
   );
 }
@@ -501,9 +537,12 @@ export function laterLandExclusionReason(input: TransferTaxInput, housingLandGai
       `시행령 제154조 제1항 거주요건 미충족으로 1세대1주택 비과세 대상이 아님 — ${tail}`
     );
   }
-  const held = calculateHoldingPeriod(input.landAcquisitionDate!, input.transferDate);
+  const rebuild = rebuildLandTerms(input);
+  const held = calculateHoldingPeriod(rebuildLandHoldingStart(input.landAcquisitionDate!, rebuild), input.transferDate);
+  // 헐고 다시 지은 주택 — 사용승인일까지 산 토지는 «헐기 전» 주택을 산 뒤의 토지다.
+  const house = rebuild && input.landAcquisitionDate! <= input.acquisitionDate ? "헐기 전 주택" : "주택";
   return (
-    `주택 취득 후 취득한 부수토지(보유 ${held.years}년 ${held.months}개월)는 「소득세법」 ` +
+    `${house} 취득 후 취득한 부수토지(보유 ${held.years}년 ${held.months}개월)는 「소득세법」 ` +
     `시행령 제154조 제1항 보유요건 미충족으로 1세대1주택 비과세 대상이 아님 — ${tail}`
   );
 }

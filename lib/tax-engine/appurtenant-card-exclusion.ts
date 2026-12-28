@@ -6,12 +6,14 @@
  */
 import { calculateHoldingPeriod } from "./tax-utils";
 import { laterOfMergeDate } from "./land-only-owner-household";
+import { rebuildLandHoldingStart, type RebuildLandTerms } from "./one-house/self-rebuild-aggregation";
 import { resolveOneHouseMinHoldingYears } from "./data/one-house-holding-residence-era";
 import {
   evaluateLaterLandResidence,
   landCoveredByExpropriationProviso,
   landResidenceAcquisitionDate,
   type LaterLandExclusionCause,
+  type LaterLandResidenceFacts,
   type LaterLandResidenceResult,
 } from "./later-land-residence";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -38,10 +40,30 @@ export function isLaterAcquiredLandHeldTooShort(
   landAcquisitionDate: Date,
   houseAcquisitionDate: Date,
   transferDate: Date,
+  /** 헐고 다시 지은 주택 — 「나중 취득」의 기준은 헐기 전 취득일이다(`rebuildLandTerms`) */
+  rebuild?: RebuildLandTerms,
 ): boolean {
-  if (landAcquisitionDate.getTime() <= houseAcquisitionDate.getTime()) return false;
-  const held = calculateHoldingPeriod(landAcquisitionDate, transferDate);
+  if (landAcquisitionDate.getTime() <= (rebuild?.houseStart ?? houseAcquisitionDate).getTime()) return false;
+  const held = calculateHoldingPeriod(rebuildLandHoldingStart(landAcquisitionDate, rebuild), transferDate);
   return held.years * 12 + held.months < resolveOneHouseMinHoldingYears(transferDate, ONE_HOUSE_HOLDING_YEARS) * 12;
+}
+
+/**
+ * 멸실 **전**에 따로 산 부수토지에서 공사기간을 빼는지가 2년 결론을 가르는가. 직접 해석을 확보하지 못해 세액은 공사기간을 뺀 채로 두고
+ * 「확인 필요」를 낸다(`rebuildLaterLandNotice`). `start`는 보유 기산일(합가일 반영), `landDate`는 취득일.
+ */
+export function rebuildConstructionDecidesLandHolding(
+  landDate: Date,
+  start: Date,
+  houseAcquisitionDate: Date,
+  transferDate: Date,
+  rebuild: RebuildLandTerms | undefined,
+): boolean {
+  if (!rebuild?.construction || !(landDate < rebuild.construction.from)) return false;
+  return (
+    isLaterAcquiredLandHeldTooShort(start, houseAcquisitionDate, transferDate, rebuild) &&
+    !isLaterAcquiredLandHeldTooShort(start, houseAcquisitionDate, transferDate, { houseStart: rebuild.houseStart })
+  );
 }
 
 /**
@@ -53,7 +75,9 @@ export function appurtenantCardHeldTooShort(
 ): boolean {
   const v = input.appurtenantHouseVerdict;
   if (!v) return false;
-  return isLaterAcquiredLandHeldTooShort(laterOfMergeDate(input.acquisitionDate, v.houseMergeDate), v.houseAcquisitionDate, input.transferDate);
+  return isLaterAcquiredLandHeldTooShort(
+    laterOfMergeDate(input.acquisitionDate, v.houseMergeDate), v.houseAcquisitionDate, input.transferDate, v.houseRebuildLand,
+  );
 }
 
 /**
@@ -77,12 +101,12 @@ type AppurtenantCardInput = Parameters<typeof appurtenantCardCoveredByExpropriat
     | "landRequirementResidenceMonths" | "giftHouseholdBasis" | "landSameHousehold"
   >;
 
-/** 카드의 거주요건 — 카드 취득일이 토지 취득일이다. 지역은 짝 주택의 법정동코드, 없으면 카드 자신의 것(코드 → 판정값). */
-export function appurtenantCardResidence(input: AppurtenantCardInput): LaterLandResidenceResult {
+/** 카드의 거주요건 사실 — 카드 취득일이 토지 취득일이다. 지역은 짝 주택의 법정동코드, 없으면 카드 자신의 것(코드 → 판정값). */
+export function appurtenantCardResidenceFacts(input: AppurtenantCardInput): LaterLandResidenceFacts | null {
   const v = input.appurtenantHouseVerdict;
-  if (input.oneHouseUnitRole !== "appurtenant_land" || !v) return NO_LAND_RESIDENCE;
-  if (input.burdenedGiftDenominator !== undefined || input.transferType === "burdened_gift" || input.acquisitionCause === "burdened_gift") return NO_LAND_RESIDENCE;
-  return evaluateLaterLandResidence({
+  if (input.oneHouseUnitRole !== "appurtenant_land" || !v) return null;
+  if (input.burdenedGiftDenominator !== undefined || input.transferType === "burdened_gift" || input.acquisitionCause === "burdened_gift") return null;
+  return {
     landAcquisitionDate: input.acquisitionDate,
     landActualAcquisitionDate: input.actualAcquisitionDates?.land,
     residenceAcquisitionDate: landResidenceAcquisitionDate(input),
@@ -96,7 +120,12 @@ export function appurtenantCardResidence(input: AppurtenantCardInput): LaterLand
     landHoldingResidenceMonths: input.landRequirementResidenceMonths ?? input.landHoldingResidenceMonths,
     waived: v.houseWaivesLandResidence === true || landCoveredByExpropriationProviso(input.acquisitionDate, v.expropriationLandCutoff),
     sameHousehold: input.landSameHousehold,
-  });
+  };
+}
+
+export function appurtenantCardResidence(input: AppurtenantCardInput): LaterLandResidenceResult {
+  const facts = appurtenantCardResidenceFacts(input);
+  return facts ? evaluateLaterLandResidence(facts) : NO_LAND_RESIDENCE;
 }
 
 /** 부수토지 카드(F-13)가 비과세에서 빠지는 원인 — 보유요건(수용 단서 5A가 덮으면 아니다)이 거주요건보다 우선한다. */
