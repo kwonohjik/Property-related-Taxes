@@ -264,6 +264,7 @@ export function shortTermReinheritIssue(
       !p.shortTermReinheritPriorDeathDate &&
       !p.shortTermReinheritTaxPaid &&
       !p.shortTermReinheritPriorEstateValue &&
+      p.shortTermReinheritPriorTaxEquivalent === undefined &&
       !(p.shortTermReinheritAssets?.length ?? 0);
     if (i > 0 && empty) {
       return {

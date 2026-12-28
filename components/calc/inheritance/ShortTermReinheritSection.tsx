@@ -9,6 +9,7 @@
  * steps.tsx Step5에서 분리 (800줄 정책).
  */
 
+import { useState } from "react";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { shortTermReinheritOrdinal } from "@/lib/tax-engine/credits/short-term-reinheritance";
@@ -43,6 +44,8 @@ export function ShortTermReinheritSection({
   set: FormSet;
 }) {
   const extras = form.shortTermReinheritExtraPriors;
+  // 삭제하면 뒤 건이 앞 칸으로 당겨진다 — 다시 마운트해 날짜 칸에 치다 만 글자가 남지 않게 한다
+  const [epoch, setEpoch] = useState(0);
   const firstValue: ShortTermReinheritPriorForm = {
     priorDeathDate: form.shortTermReinheritPriorDeathDate,
     taxPaid: form.shortTermReinheritTaxPaid,
@@ -55,6 +58,7 @@ export function ShortTermReinheritSection({
 
   // 첫 건 삭제 — 다음 건을 평면 필드로 올린다. 옛 첫 건의 경과 연수·단일 분자는 따라가지 않는다
   const removeFirst = () => {
+    setEpoch((n) => n + 1);
     const [next, ...rest] = extras;
     set({
       ...firstPriorPatch(next),
@@ -96,7 +100,7 @@ export function ShortTermReinheritSection({
           </button>
         </div>
       )}
-      <div data-testid="reinherit-prior-0" className="space-y-3">
+      <div key={`first-${epoch}`} data-testid="reinherit-prior-0" className="space-y-3">
       <ShortTermReinheritPriorFields
         value={firstValue}
         onChange={(patch) => set(firstPriorPatch(patch))}
@@ -109,7 +113,7 @@ export function ShortTermReinheritSection({
 
       {extras.map((prior, i) => (
         <div
-          key={i}
+          key={`${epoch}-${i}`}
           role="group"
           aria-label={`1차 상속 ${shortTermReinheritOrdinal(i + 1)}`}
           data-testid={`reinherit-extra-prior-${i}`}
@@ -119,7 +123,10 @@ export function ShortTermReinheritSection({
             <p className="text-xs font-semibold text-sky-700 dark:text-sky-300">1차 상속 {shortTermReinheritOrdinal(i + 1)}</p>
             <button
               type="button"
-              onClick={() => set({ shortTermReinheritExtraPriors: extras.filter((_, idx) => idx !== i) })}
+              onClick={() => {
+                setEpoch((n) => n + 1);
+                set({ shortTermReinheritExtraPriors: extras.filter((_, idx) => idx !== i) });
+              }}
               className="rounded-md border border-rose-200 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50 dark:text-rose-400"
             >
               이 1차 상속 삭제

@@ -125,6 +125,12 @@ describe("⑧·⑫ 같은 문구·경로", () => {
     expect(json.issues).toContainEqual(expect.objectContaining({ message: v8, path: ["creditInput", "shortTermReinheritExtraPriors", ...path] }));
   });
 
+  it("상당액만 적은 추가 건은 「비어 있음」이 아니라 날짜를 묻는다(구 §30③ 구간)", async () => {
+    const first = { shortTermReinheritPriorDeathDate: "2018-09-01", shortTermReinheritTaxPaid: 1e8, shortTermReinheritPriorEstateValue: 1e9, shortTermReinheritPriorTaxEquivalent: 1e8, shortTermReinheritAssets: [{ name: "주택", priorValue: 1e9 }] };
+    const { v8 } = await run(body({ ...first, shortTermReinheritExtraPriors: [{ priorTaxEquivalent: 1e8 }] }, 4e9, "2019-06-01"));
+    expect(v8).toMatch(/1차 상속 ②\): 1차\(전의\) 상속개시일을 입력하세요/);
+  });
+
   it("추가 건이 있으면 첫 건도 날짜·산출세액이 있어야 한다", async () => {
     const { v8, status, json } = await run(body({ shortTermReinheritPriorDeathDate: "2020-11-02", shortTermReinheritExtraPriors: [SECOND] }));
     expect(v8).toMatch(/1차 상속 ①\): 전의 상속세 산출세액을 입력하세요/);
