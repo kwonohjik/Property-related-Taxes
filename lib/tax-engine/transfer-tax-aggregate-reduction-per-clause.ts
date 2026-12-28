@@ -5,6 +5,7 @@
  */
 
 import { reducedPartKindsOf } from "./reduction-part-wise";
+import { PUBLIC_RENTAL_LAND, PUBLIC_RENTAL_LAND_PRIOR } from "./public-rental-land-reduction";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import type { TransferTaxResult } from "./transfer-tax";
 import type { SplitPartKey } from "./transfer-tax-split-part-key";
@@ -161,12 +162,15 @@ function reductionAttributionOf(
   return { keys: own, basic: basicOnReducibleParts(record, kinds, ctx.assetPartBasic?.[i] ?? {}) };
 }
 
-/** 파트별 귀속을 실측으로 확인한 감면 유형(계획서 Q-2) — 다른 유형은 재기 전까지 합산 + 안내로 둔다. */
-const WHOLE_ASSET_PART_TYPES: ReadonlySet<string> = new Set(["public_expropriation", "self_farming"]);
+/** 현금·채권 보상이 섞이거나 일부만 감면될 수 있는 유형 — 나뉘지 않았을 때의 안내 사유가 다르다(`PART_DIVIDED_TYPES`). */
+const CASH_OR_PARTIAL_TYPES = ["public_expropriation", "self_farming"];
+/** 파트별 귀속을 실측으로 확인한 감면 유형(계획서 Q-2 · §97의10은 T27-35) — 다른 유형은 재기 전까지 합산 + 안내로 둔다. */
+const WHOLE_ASSET_PART_TYPES: ReadonlySet<string> = new Set([...CASH_OR_PARTIAL_TYPES, PUBLIC_RENTAL_LAND, PUBLIC_RENTAL_LAND_PRIOR]);
 /**
- * 파트 · 필지마다 호별로 나누는 감면 — 이 감면이 나뉘지 않았으면 현금·채권 보상이 섞였거나 일부만 감면돼서다. 그 밖의 감면은 처음부터 나누지 않는다.
+ * 파트 · 필지마다 호별로 나누는 감면 중, 나뉘지 않았으면 현금·채권 보상이 섞였거나 일부만 감면돼서인 것.
+ * §97의10은 보상 구성 · 부분 감면이 없어 넣지 않는다(T27-35).
  */
-export const PART_DIVIDED_TYPES: ReadonlySet<string> = new Set([...WHOLE_ASSET_PART_TYPES, "self_farming_incorp", "replacement_land_comp", "gb_designated_land"]);
+export const PART_DIVIDED_TYPES: ReadonlySet<string> = new Set([...CASH_OR_PARTIAL_TYPES, "self_farming_incorp", "replacement_land_comp", "gb_designated_land"]);
 
 /**
  * 자산의 양도소득금액 **전부**가 하나의 감면율로 감면되는 자산은 각 파트의 감면소득이 그 파트의 소득과 같다 —
