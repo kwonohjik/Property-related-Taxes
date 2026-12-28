@@ -7,7 +7,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { Step4 } from "@/app/calc/transfer-tax/steps/Step4";
-import { mkForm, row } from "../api/_helpers/sr1225-card-only-forms";
+import { mkForm, row, blockedFields } from "../api/_helpers/sr1225-card-only-forms";
 
 vi.mock("@/components/ui/address-search", () => ({ AddressSearch: () => null }));
 afterEach(cleanup);
@@ -27,6 +27,28 @@ describe("옛 §155⑧ 선언 안내", () => {
   });
   it("대조 — 해소일이 있으면 안내가 없다", () => {
     render(<Step4 form={form("2025-01-01")} onChange={() => {}} />);
+    expect(screen.queryByTestId("legacy-outside-capital-remove")).toBeNull();
+  });
+});
+
+/** 분양권 양도는 세대 주택 수 1채에서 보유 주택 목록이 닫힌다 — ⑧이 가리키는 삭제 안내는 그때도 있어야 한다. */
+describe("분양권 양도 — 세대 주택 수 1채의 옛 §155⑧ 선언", () => {
+  const presaleForm = (resolvedDate: string) =>
+    mkForm({
+      asset: { assetKind: "presale_right" },
+      form: { unavoidableOutsideCapitalSpecial: true, unavoidableOutsideCapitalReason: "work", unavoidableOutsideCapitalResolvedDate: resolvedDate },
+    });
+  it("⑧이 막는 상태에서 삭제 버튼이 있다", () => {
+    const f = presaleForm("");
+    expect(f.householdHousingCount).toBe("1");
+    expect(blockedFields(f)).toContain("unavoidableOutsideCapitalSpecial");
+    render(<Step4 form={f} onChange={() => {}} />);
+    expect(screen.getByTestId("legacy-outside-capital-remove")).not.toBeNull();
+  });
+  it("대조 — 해소일이 있으면 ⑧도 안내도 없다", () => {
+    const f = presaleForm("2025-01-01");
+    expect(blockedFields(f)).not.toContain("unavoidableOutsideCapitalSpecial");
+    render(<Step4 form={f} onChange={() => {}} />);
     expect(screen.queryByTestId("legacy-outside-capital-remove")).toBeNull();
   });
 });

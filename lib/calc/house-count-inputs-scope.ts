@@ -23,6 +23,7 @@
  */
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { isHousingLike, usesHouseCountRoster } from "@/lib/calc/housing-like-asset";
+import { legacyOutsideCapitalUndated } from "@/lib/calc/legacy-outside-capital";
 import { householdFactsAssetOf } from "@/lib/calc/household-facts-asset";
 import { housingPlusRightsAtTransfer } from "@/lib/calc/household-house-count";
 import { cardRentalSurchargeHouseCount } from "@/lib/calc/card-rental-house-count";
@@ -96,7 +97,7 @@ export function houseCountInputsVisible(
   form: TransferFormData,
   primaryKind: string | undefined,
 ): boolean {
-  if (houseCountInputsHaveData(form)) return true;
+  if (houseCountInputsHaveData(form) || legacyOutsideCapitalUndated(form, primaryKind)) return true;
   const count = parseInt(form.householdHousingCount || "1", 10);
   if (isHousingLike(primaryKind ?? "") && count >= 2) return true;
   return usesHouseCountRoster(primaryKind);
@@ -127,6 +128,8 @@ export function houseCountInputsVisible(
  */
 export function houseRosterRendered(form: TransferFormData, primaryKind: string | undefined): boolean {
   if ((form.houses?.length ?? 0) > 0 || (form.specialHouseExclusions?.length ?? 0) > 0) return true;
+  // ⑧이 막는 옛 세대 단위 §155⑧ 값의 삭제 안내가 이 목록(`HousesListSection`)에 있다 — 분양권 양도 · 세대 1채에서도 연다.
+  if (legacyOutsideCapitalUndated(form, primaryKind)) return true;
   if (usesHouseCountRoster(primaryKind)) return true;
   return isHousingLike(primaryKind ?? "") && parseInt(form.householdHousingCount || "1", 10) >= 2;
 }
