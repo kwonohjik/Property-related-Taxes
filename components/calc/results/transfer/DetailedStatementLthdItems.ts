@@ -299,7 +299,15 @@ export function setLongTermDeductionItems(
   const lthResidenceFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthResidenceTableFormula;
   // 배제 사유(미등기·중과 등)로 0원인 결과도 어느 표로 계산한 것이 아니다 — 근거는 표 없이 §95②(비고가 배제 사유를 말한다).
   const exclusionBasis = result.lthdExclusionReason && lthdExclusionBasis(result.lthdExclusionReason, transferDate); // 2028.1.1. 이후 §95④
-  const lthdPartBasis = lthdExclusionLabel && totalLth <= 0 ? (exclusionBasis ?? "소득세법 §95②") : noLthd ? "소득세법 §95②" : tableBasis;
+  // 합산·함께 양도 — 어댑터 결과에는 배제 사유가 없다. 배제 자산만 있는 신고는 자산별 사유의 근거를 쓴다(2028.1.1. 이후 §95④).
+  const excludedBases = exclusionOnly
+    ? excludedAssets.map((p) => p.lthdExclusionReason && lthdExclusionBasis(p.lthdExclusionReason, transferDateOf(p.propertyId)))
+    : [];
+  const aggExclusionBasis = excludedBases.length > 0 && excludedBases.every(Boolean) ? [...new Set(excludedBases)].join(" · ") : undefined;
+  if (aggExclusionBasis && !lthStep) items.get("ltDeduction")!.legalBasis = aggExclusionBasis;
+  const lthdPartBasis =
+    aggExclusionBasis ??
+    (lthdExclusionLabel && totalLth <= 0 ? (exclusionBasis ?? "소득세법 §95②") : noLthd ? "소득세법 §95②" : tableBasis);
 
   const holdingBaseNote = lthdExclusionLabel
     ? lthdExclusionLabel

@@ -19,6 +19,7 @@ import { CrisisOriginBarLine } from "@/components/calc/results/surcharge/CrisisO
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { rowConclusionLabel } from "@/components/calc/results/surcharge/surcharge-labels";
 import { surchargeCardTone } from "@/components/calc/results/surcharge/surcharge-labels";
+import { suspensionCitation } from "@/components/calc/results/surcharge/surcharge-labels";
 import { countExclusionHouseRef, type HouseRefRow } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 
 interface MultiHouseSurchargeDetail {
@@ -51,7 +52,9 @@ interface Props {
    * SR1225-32 — 판정 echo(`multiHouseSurchargeEvaluation`). 있으면 결론 한 줄(한시 유예면 근거 호)을 그린다.
    * 연간 합산 · 함께 양도(`ValuationDetailCards`)만 넘긴다 — 단건 · 겸용은 유예 배너(`SurchargeSuspendedNotice`)가 따로 있다.
    */
-  evaluation?: Pick<MultiHouseSurchargeResult, "surchargeType" | "isSurchargeSuspended" | "rateSurchargeStatutoryExcluded" | "surchargeSuspensionClause">;
+  evaluation?: Pick<MultiHouseSurchargeResult, "surchargeType" | "isSurchargeSuspended" | "rateSurchargeStatutoryExcluded" | "surchargeSuspensionClause" | "surchargeSuspensionBasis">;
+  /** 양도일(YYYY-MM-DD) — 유예 근거의 목 표기를 가른다(`evaluation`과 함께 넘긴다) */
+  transferDate?: string;
 }
 
 /** SR1225-113 — 산정 제외 주택 이름. 내부 행 id는 화면에 내보내지 않는다. */
@@ -115,7 +118,8 @@ export const EXCLUSION_REASON_LABEL = {
   long_holding_10y_until_2020_06_30: "보유 10년 이상 주택 2020.6.30.까지 양도",
 } satisfies Record<ExclusionReason["type"], string>;
 
-export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge, houses, evaluation }: Props) {
+export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge, houses, evaluation, transferDate }: Props) {
+  const suspensionCite = evaluation && suspensionCitation(evaluation, transferDate);
   const surchargeTypeLabel =
     detail.effectiveHouseCount >= 3
       ? "3주택+"
@@ -146,7 +150,7 @@ export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge,
           <p className="text-xs leading-snug" data-testid="surcharge-detail-conclusion">
             판정 결론: {rowConclusionLabel(evaluation)}
             {evaluation.isSurchargeSuspended &&
-              ` — 일반세율로 계산했습니다${evaluation.surchargeSuspensionClause ? ` (${evaluation.surchargeSuspensionClause})` : ""}`}
+              ` — 일반세율로 계산했습니다${suspensionCite ? ` (${suspensionCite})` : ""}`}
           </p>
         </ToneCard>
       )}

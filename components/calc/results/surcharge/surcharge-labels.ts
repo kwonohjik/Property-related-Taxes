@@ -6,6 +6,7 @@ import type { SurchargeRightRow } from "@/app/api/calc/multi-house-surcharge-jud
 import type { MultiHouseSurchargeResult } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import { RATE_SURCHARGE_EXCLUDED_SUFFIX } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
 import type { Tone } from "@/components/calc/shared/tones";
+import { SURCHARGE_TRANSITION, transitionItemCitation } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 
 export const SURCHARGE_TYPE_LABEL: Record<MultiHouseSurchargeResult["surchargeType"], string> = {
   none: "중과 없음",
@@ -24,6 +25,23 @@ export const RIGHT_TYPE_LABEL: Record<SurchargeRightRow["type"], string> = {
   presale_right: "분양권",
   redevelopment_right: "조합원입주권",
 };
+
+/**
+ * 한시 유예 근거 — 화면 `SurchargeSuspendedNotice`와 같은 규칙(가목은 2026-02-27 이후 양도에만 목을 적는다).
+ * 합산·함께 양도의 결론 줄과 PDF 판정 줄이 같이 쓴다.
+ * @param transferYmd 양도일(YYYY-MM-DD) — 모르면 목을 붙인다.
+ */
+export function suspensionCitation(
+  e: Pick<MultiHouseSurchargeResult, "surchargeSuspensionClause" | "surchargeSuspensionBasis">,
+  transferYmd: string | undefined,
+): string | undefined {
+  const clause = e.surchargeSuspensionClause;
+  const basis = e.surchargeSuspensionBasis ?? (clause ? "a" : undefined);
+  if (basis === "a") return clause ? transitionItemCitation(clause, "가목", transferYmd) : SURCHARGE_TRANSITION.BASIS_A;
+  if (basis === "na") return clause ? `${clause} 나목` : SURCHARGE_TRANSITION.BASIS;
+  if (basis === "da") return clause ? `${clause} 다목` : SURCHARGE_TRANSITION.BASIS;
+  return undefined;
+}
 
 type ConclusionFields = Pick<MultiHouseSurchargeResult, "surchargeType" | "isSurchargeSuspended" | "rateSurchargeStatutoryExcluded">;
 

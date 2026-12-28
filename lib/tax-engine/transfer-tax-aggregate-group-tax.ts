@@ -23,6 +23,7 @@ import { clauseBucketKey } from "./transfer-tax-rate-calc";
 import { provisoMergeId } from "./transfer-tax-rate-clause";
 import { filingRateEcho } from "./transfer-tax-rate-clause";
 import { surchargeEraSplitRate } from "./data/multi-house-surcharge-rate-history";
+import { bucketSharesWhenWinnerDiffers, type AppliedUnit } from "./transfer-tax-aggregate-applied-rate";
 import { surchargeHouseholdHasCountedRight } from "./transfer-tax-rate-clause";
 import { PROGRESSIVE_RATE_CLAUSES } from "./transfer-tax-rate-clause";
 import { safeMultiplyThenDivide } from "./tax-utils";
@@ -43,6 +44,8 @@ type AssetAppliedTax = {
   /** 파트(토지·건물 분리취득 · 한 필지 중 일부만 비사업용)로 계산한 자산 — 신고서 ③은 `partRateClauses`로 적는다 */
   hasParts: boolean;
   partRateClauses?: SplitPartRateClause[];
+  /** 합산이 이 자산(파트)에 실제로 적용한 세율과, 승자가 갈린 버킷의 몫 — 과세표준이 있는 것만 */
+  units: AppliedUnit[];
 };
 
 export interface ClauseTaxEcho {
@@ -289,6 +292,7 @@ export function aggregateByGroup(
       note: tr.shortTermNote,
       hasParts: tr.splitPartDetail !== undefined,
       partRateClauses: splitPartRateClauses(tr.splitPartDetail),
+      units: [],
     };
     // 다건 세액은 이 재계산이 정본이다 — 「세율 기산일」 표시 게이트도 이 판정으로 덮는다(D1-3).
     const sd = records[i].result.splitDetail;
@@ -297,6 +301,7 @@ export function aggregateByGroup(
       tax: tr.calculatedTax,
       rate: tr.appliedRate,
       surcharge: tr.surchargeRate,
+      rateClause: tr.rateClause,
       reliefRate: tr.surchargeReliefRate,
       /** 자산 단위 과세표준 — 파트가 없는 자산은 이 값이 곧 파트 과세표준이다. */
       taxBase: assetTaxBase,
@@ -341,7 +346,7 @@ export function aggregateByGroup(
   //     `short_term` 432,060,000). 본문 후단이 파트를 「별개의 자산」으로 의제하므로 파트가 합산 단위다.
   //   · 2026-10-16 D1 — 버킷을 세율군 안이 아니라 **신고 전체**에서(배율 초과분 + 다른 세율군의
   //     비사업용 토지 818,960,000 → 826,219,999). 종전 두 분기(`short_term`·그 외)의 복제 규칙을 하나로 합쳤다.
-  type ClausePart = Pick<SplitRatePart, "taxBase" | "calculatedTax" | "appliedRate"> & {
+  type ClausePart = Pick<SplitRatePart, "taxBase" | "calculatedTax" | "appliedRate" | "rateClause"> & {
     /** 묶음 키의 **정본** — §104①·⑦ 후단의 승자가 아니라 「해당 호 집합」이다(Q3). */
     candidateClauses: SplitRatePart["candidateClauses"];
     bucketFlatRate: SplitRatePart["bucketFlatRate"];
@@ -357,7 +362,7 @@ export function aggregateByGroup(
     /** 파트가 나온 자산 — 세율군 안분·호 버킷 echo(`assetClauseKeys`)용. */
     assetIdx: number;
     /** 파트(파트가 있는 자산만) — `key`는 `assetPartClauseKeys` echo용, `index`는 `lossParts`와 같은 순서, 소득·기본공제는 세율군 표시용. */
-    part?: { kind: SplitRatePart["kind"]; key: SplitPartKey; index: number; income: number; basic: number; perParcelClause?: SplitRatePart["rateClause"] };
+    part?: { kind: SplitRatePart["kind"]; label?: SplitRatePart["label"]; key: SplitPartKey; index: number; income: number; basic: number; perParcelClause?: SplitRatePart["rateClause"] };
   };
   const units: ClausePart[] = [];
   records.forEach((r, i) => {
@@ -374,6 +379,7 @@ export function aggregateByGroup(
           taxBase: p.taxBase,
           calculatedTax: p.calculatedTax,
           appliedRate: p.appliedRate,
+          rateClause: p.rateClause,
           candidateClauses: p.candidateClauses,
           bucketFlatRate: p.bucketFlatRate,
           rateInput: p.rateInput,
@@ -382,7 +388,7 @@ export function aggregateByGroup(
           mhResult,
           assetIdx: i,
           part: {
-            kind: p.kind, key, index, income: p.taxBase + p.allocatedBasicDeduction, basic: p.allocatedBasicDeduction,
+            kind: p.kind, label: p.label, key, index, income: p.taxBase + p.allocatedBasicDeduction, basic: p.allocatedBasicDeduction,
             ...(p.label ? { perParcelClause: p.rateClause } : {}),
           },
         });
@@ -392,6 +398,7 @@ export function aggregateByGroup(
         taxBase: a.taxBase,
         calculatedTax: a.tax,
         appliedRate: a.rate,
+        rateClause: a.rateClause,
         candidateClauses: a.candidateClauses,
         bucketFlatRate: a.bucketFlatRate,
         // 과세표준이 0인 부분 비사업용 자산(차손 등)이 버킷 대표가 되면 면적 비율이 짝 자산의 과세표준 전체에 10%p × 비율로 묻는다.
@@ -535,6 +542,7 @@ export function aggregateByGroup(
     const bucketBase = members.reduce((s, p) => s + p.taxBase, 0);
     let bucketTax: number;
     let bucketRate: number;
+    let bucketCalc: ReturnType<typeof calcTax> | undefined;
     if (members.length === 1) {
       bucketTax = members[0].calculatedTax;
       bucketRate = members[0].appliedRate;
@@ -545,7 +553,24 @@ export function aggregateByGroup(
       const tr = calcTax(bucketBase, parsedRatesOf(members[0].assetIdx), members[0].rateInput, members[0].mhResult);
       bucketTax = tr.calculatedTax;
       bucketRate = tr.appliedRate;
+      bucketCalc = tr;
     }
+    // 자산 열의 표시 재료 — 합산이 실제로 적용한 호·세율과, 승자가 갈린 버킷의 몫(세액 무영향).
+    const shares = bucketCalc && bucketSharesWhenWinnerDiffers(members, bucketCalc);
+    members.forEach((p, n) => {
+      if (p.taxBase <= 0) return;
+      assetApplied[p.assetIdx]!.units.push({
+        ...(p.part ? { partIndex: p.part.index, partName: p.part.label ?? p.part.kind } : {}),
+        taxBase: p.taxBase,
+        calculatedTax: p.calculatedTax,
+        appliedRate: p.appliedRate,
+        surchargeRate: p.surchargeRate,
+        applied: bucketCalc
+          ? { rateClause: bucketCalc.rateClause, appliedRate: bucketCalc.appliedRate, surchargeReliefRate: bucketCalc.surchargeReliefRate }
+          : { rateClause: p.rateClause, appliedRate: p.appliedRate, surchargeReliefRate: p.surchargeReliefRate },
+        ...(shares?.[n] ? { share: shares[n] } : {}),
+      });
+    });
     clauseTaxes.set(id, { key, tax: bucketTax, taxBase: bucketBase });
     for (const p of members) {
       assetClauseKeySets[p.assetIdx].add(id);
