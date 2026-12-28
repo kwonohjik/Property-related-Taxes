@@ -95,8 +95,8 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
       ))}
 
       <View style={s.table}>
-        {/* 헤더 */}
-        <View style={[s.row, s.headerRow]}>
+        {/* 헤더 — 행마다 wrap={false}: 최소 높이(minHeight)가 있는 행이 쪽 경계에서 쪼개지면 react-pdf가 그 앞의 행들을 그리지 않는다 */}
+        <View style={[s.row, s.headerRow]} wrap={false}>
           <Text style={[s.cellLabel, { width: LABEL_WIDTH }]}>구분</Text>
           <Text style={[s.cellNum, { width: TOTAL_WIDTH }]}>합계</Text>
           {data.heirOrder.map((id) => (
@@ -112,6 +112,7 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
         {data.rows.map((row) => (
           <View
             key={row.rowId}
+            wrap={false}
             style={[
               s.row,
               row.isHeaderGroup ? s.headerGroupRow : {},
