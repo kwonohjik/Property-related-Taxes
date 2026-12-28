@@ -46,11 +46,16 @@ export function rentalRebuiltResidence(input: TransferTaxInput): RentalRebuiltRe
   return months > 0 ? { months, totalMonths: resolveExemptionRequirementResidenceMonths(input) } : undefined;
 }
 
+const NOTICE_HEAD = "장기임대주택 거주주택 특례의 「거주기간 2년」 판정에 헐린 주택에서 거주한 ";
+
+/** ⑳ 불성립에서 이 고지를 결과 경고로 올리고 계산 과정에서는 빼는 데 쓴다. */
+export const isRentalRebuiltResidenceNotice = (notice: string): boolean => notice.startsWith(NOTICE_HEAD);
+
 export function rentalRebuiltResidenceNotice({ months, totalMonths }: RentalRebuiltResidence): string {
   const without = Math.max(0, totalMonths - months);
   const outcome = without >= 24 ? "2년 이상이어서 거주요건 판정은 같습니다" : "2년에 못 미칩니다";
   return (
-    `장기임대주택 거주주택 특례의 「거주기간 2년」 판정에 헐린 주택에서 거주한 ${months}개월을 더했습니다(합계 ${totalMonths}개월). ` +
+    `${NOTICE_HEAD}${months}개월을 더했습니다(합계 ${totalMonths}개월). ` +
     `헐린 주택 거주를 통산하는 조문(${REDEVELOPMENT.REDEV_RESIDENCE_AGGREGATION}1호)은 「제1항에 따른 거주기간」을 말합니다. ` +
     `국세청은 재건축한 거주주택의 거주기간을 통산한다고 회신했으나(${REBUILT_RENTAL_RESIDENCE_RULINGS}, 당시 1호 문언은 「거주기간」), ` +
     `현행 ${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20}1호의 「보유기간 중 거주기간」을 두고 한 회신은 확인하지 못해 확인이 필요합니다. ` +

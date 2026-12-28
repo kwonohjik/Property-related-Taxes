@@ -21,6 +21,7 @@ import type {
 } from "./types/transfer.types";
 export type { TransferTaxInput, TransferReduction, CalculationStep, TransferTaxResult };
 import { runRentalHousingExceptionStep, canEarlyReturnPrhp } from "./transfer-tax-rental-housing-step";
+import { isRentalRebuiltResidenceNotice } from "./one-house/rental-rebuilt-residence";
 import { prhpUnappliedExemptionNotice } from "./transfer-tax-rental-housing-judge";
 import { appurtenantCardPhrpOf } from "./appurtenant-card-phrp";
 import { rentalNoticesForEarlyReturn } from "./transfer-tax-rental-housing-step";
@@ -462,6 +463,8 @@ function calculateTransferTaxCore(
     });
     // 특례 경로의 배율 초과 파트도 8호 유예 «지정지역 확인 필요» 고지를 일반 경로와 같이 받는다(F-2). 미등기 고지는 이 경로에 없다(위 주석 — 미등기면 특례 부적용).
     if (rheResult) return withUnregisteredNotice(rheResult, nblNoticeInputOf(effectiveInput, rheResult.splitDetail));
+    // ⑳ 불성립에서도 헐린 주택 거주 고지는 결과 경고에 싣는다(확인 필요 카드·PDF·다건 — 재개발 APT 경로와 같은 채널).
+    warnings.push(...(rheUnmet.detail?.eligibility.notices ?? []).filter(isRentalRebuiltResidenceNotice));
     // ⑳을 §89②로 막았으면(다른 게이트 — 미등기 등 — 가 아니라 이 게이트가 막았을 때만) 그 판정의 §89② 고지를 일반 경로 경고에 싣는다(STEP 1이 같은 판정이면 이미 실린 문장은 되풀이하지 않는다).
     if (rheUnmet.detail?.eligibility.gateFailReasons?.includes(RENTAL_ARTICLE_89_2_GATE_REASON)) {
       const gateNotices = article89Clause2Notices(article89Clause2Gate.clause2, false, effectiveInput.transferDate, {

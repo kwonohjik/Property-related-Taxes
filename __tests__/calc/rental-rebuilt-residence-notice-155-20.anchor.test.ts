@@ -30,7 +30,7 @@ import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgme
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { transferPdfConfirmLines } from "@/lib/pdf/sections/transfer-confirm-notes";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
-import { card, mkForm, run, blockedFields, type Obj } from "../api/_helpers/sr1225-card-only-forms";
+import { card, mkForm, row, run, blockedFields, type Obj } from "../api/_helpers/sr1225-card-only-forms";
 import { rentalRebuiltResidence } from "@/lib/tax-engine/one-house/rental-rebuilt-residence";
 import { redevAptForm, runCalc } from "./_helpers/redev-one-house-route";
 
@@ -76,27 +76,56 @@ describe("고지 — 헐린 주택 거주를 §155⑳ 거주기간에 더한 결
     expect(notices(transferPdfConfirmLines({ warnings: r.warnings } as never))).toHaveLength(1);
   });
 
-  it("더해도 2년에 못 미쳐 불성립 — 결과에 고지가 남는다", async () => {
-    const form = houseForm({ selfRebuildPriorResidenceMonths: "12" });
+  // ⑳ 불성립이어도 고지는 결과 경고(확인 필요 카드·PDF·다건이 읽는 채널)에 싣는다 — 접힌 계산 과정(steps)에만 두지 않는다(재개발 APT 경로와 같다).
+  it.each([
+    ["거주 2년 미달", houseForm({ selfRebuildPriorResidenceMonths: "12" }), "12개월을 더했습니다(합계 18개월)"],
+    ["임대 호 요건 미달(기준시가 6억 초과)", houseForm({}, "800000000", card(1, { standardPriceAtRentalStart: "700000000" }).rentalHousingException as Obj), "24개월을 더했습니다(합계 30개월)"],
+    ["세대 구성 초과(그 밖의 주택 2채)", mkForm({ asset: houseForm().assets[0] as never, houses: [row("h1")], transferDate: "2024-05-01", price: "800000000" }), "24개월을 더했습니다(합계 30개월)"],
+    [
+      "§89② 배제(조합원입주권 보유)",
+      mkForm({
+        asset: houseForm().assets[0] as never, transferDate: "2024-05-01", price: "800000000",
+        form: {
+          householdNoPresaleRightsConfirmed: false,
+          presaleRights: [{ id: "r1", type: "redevelopment_right", memberOrigin: "successor", acquisitionDate: "2015-03-15", region: "capital", rightValue: "500000000" }],
+        },
+      }),
+      "24개월을 더했습니다(합계 30개월)",
+    ],
+  ] as const)("⑳ 불성립 · %s — 결과 경고와 PDF 확인 목록에 한 번 싣는다", async (_l, form, expected) => {
+    expect(blockedFields(form)).toEqual([]);
     const res = await runCalc(form);
-    const shown = [...(res.result.warnings ?? []), ...((res.result.steps ?? []) as { formula?: string }[]).map((s) => s.formula ?? "")];
-    expect(shown.join("\n")).toContain("헐린 주택에서 거주한 12개월을 더했습니다(합계 18개월)");
+    expect(res.status, JSON.stringify(res.json).slice(0, 600)).toBe(200);
+    expect(res.result.rentalHousingExceptionDetail?.applied).toBe(false);
+    const warned = notices(res.result.warnings ?? []);
+    expect(warned).toHaveLength(1);
+    expect(warned[0]).toContain(expected);
+    expect(notices(transferPdfConfirmLines({ warnings: res.result.warnings } as never))).toHaveLength(1);
+    // 같은 문장을 계산 과정에 되풀이하지 않는다
+    expect(notices(((res.result.steps ?? []) as { formula?: string }[]).map((s) => s.formula ?? ""))).toEqual([]);
   });
 
-  it("다건 — 합산 결과의 경고에도 실린다", async () => {
+  const multi = async (form: ReturnType<typeof houseForm>) => {
     const res = await MULTI(
       new NextRequest("http://localhost/api/calc/transfer/multi", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           taxYear: 2024, annualBasicDeductionUsed: 0, basicDeductionAllocation: "MAX_BENEFIT", priorReductionUsage: [],
-          properties: [{ ...buildPropertyPayload(houseForm({}, "2000000000")), propertyId: "p1", propertyLabel: "양도 1번" }],
+          properties: [{ ...buildPropertyPayload(form), propertyId: "p1", propertyLabel: "양도 1번" }],
         }),
       }),
     );
     const json = await res.json();
     expect(res.status, JSON.stringify(json).slice(0, 400)).toBe(200);
-    expect(notices(json.data.warnings ?? [])).toHaveLength(1);
+    return (json.data.warnings ?? []) as string[];
+  };
+
+  it.each([
+    ["적용", houseForm({}, "2000000000")],
+    ["불성립", houseForm({ selfRebuildPriorResidenceMonths: "12" })],
+  ] as const)("다건 · %s — 합산 결과의 경고에도 실린다", async (_l, form) => {
+    expect(notices(await multi(form))).toHaveLength(1);
   });
 
   it("1세대1주택 판정 메뉴 — 같은 고지", async () => {
