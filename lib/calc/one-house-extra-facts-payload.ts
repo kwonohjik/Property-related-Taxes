@@ -22,6 +22,7 @@ import {
   isWinWinLeaseEndDateRequired,
   qualifiesWinWinRental,
   winWinContractNotAfterAcquisition,
+  winWinLeaseExceedsElapsed,
 } from "@/lib/tax-engine/transfer-tax-exemption-residence-waivers";
 
 /**
@@ -183,6 +184,15 @@ export function winWinRentalFieldErrors(
   }
   if (!f.winWinRentalLeaseMonths) {
     errors.push({ field: "winWinRentalLeaseMonths", message: "상생임대주택: 상생임대차 임대기간(개월)을 입력하세요." });
+  }
+  const contract = toOptionalDate(f.winWinRentalContractDate);
+  const transfer = toOptionalDate(transferDate);
+  if (contract && transfer && winWinLeaseExceedsElapsed(contract, transfer, parseInt(f.winWinRentalLeaseMonths || "0", 10))) {
+    errors.push({
+      field: "winWinRentalLeaseMonths",
+      message:
+        "상생임대주택: 상생임대차 임대기간이 계약 체결일부터 양도일까지의 기간보다 깁니다(「소득세법 시행령」 제155조의3제1항제3호 · 제3항). 체결일·양도일·개월 수를 확인하세요.",
+    });
   }
   if (
     !f.winWinRentalLeaseEndDate &&
