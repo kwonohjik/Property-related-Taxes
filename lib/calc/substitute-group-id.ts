@@ -18,6 +18,14 @@ export function generateSubstituteGroupId(): string {
   return `subst-${Date.now()}-${_nextSubstGroup++}`;
 }
 
+/** 법률 제21454호(2026.3.17. 시행) — §1003② 개정. 부칙에 이 항의 적용례가 없어 상속개시일로 가른다. */
+export const CIVIL_1003_2_DEATH_ONLY_FROM = "2026-03-17";
+
+/** 대습상속인 「배우자」가 사망한 피대습자의 배우자만인가(종전은 결격자의 배우자 포함). 상속개시일 미입력이면 현행 문언. */
+export function isSubstituteSpouseDeathOnly(deathDate?: string): boolean {
+  return !deathDate || deathDate >= CIVIL_1003_2_DEATH_ONLY_FROM;
+}
+
 export interface SubstituteGroup {
   id: string;
   forRelation?: Heir["substituteForRelation"];
@@ -67,7 +75,11 @@ export function toSubstituteHeir(heir: Heir, group?: SubstituteGroup): Heir {
   };
 }
 
-/** 대습상속인을 끌 때의 patch — 수유자에서 바꾼 사람은 세대생략 수유자로 되돌린다(「기타」로 남으면 §27 할증이 조용히 빠진다). */
+/**
+ * 대습상속인을 끌 때의 patch — 수유자에서 바꾼 사람은 세대생략 수유자로 되돌린다(「기타」로 남으면 §27 할증이 조용히 빠진다).
+ * 그 밖에 「상속인 여부」를 고른 적이 없으면 「기타」 추가와 같은 비상속인(false)으로 둔다 — 비워 두면 4순위 상속인으로 계산되고,
+ * 저장 후 불러올 때만 false로 바뀐다(`migrateLegacyOtherHeirs`). 다시 켜면 대습 그룹이 있는 동안 이 값은 쓰이지 않는다.
+ */
 export function clearSubstitutePatch(heir: Heir): Partial<Heir> {
   return {
     substituteGroupId: undefined,
@@ -75,6 +87,10 @@ export function clearSubstitutePatch(heir: Heir): Partial<Heir> {
     substituteRole: undefined,
     substituteAncestorName: undefined,
     substituteFromLegatee: undefined,
-    ...(heir.substituteFromLegatee ? { relation: "legatee" as const, isHeir: undefined, isGenerationSkipBeneficiary: true } : {}),
+    ...(heir.substituteFromLegatee
+      ? { relation: "legatee" as const, isHeir: undefined, isGenerationSkipBeneficiary: true }
+      : heir.isHeir === undefined
+        ? { isHeir: false }
+        : {}),
   };
 }

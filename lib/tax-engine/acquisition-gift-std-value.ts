@@ -13,6 +13,9 @@ import type { AcquisitionTaxInput } from "./types/acquisition.types";
 const MESSAGE =
   `조정대상지역 주택의 증여 중과(${ACQUISITION.GIFT_SURCHARGE})는 시가표준액 3억원 이상인지에 따라 갈립니다 — 「물건 상세」의 주택공시가격(시가표준액)을 입력하세요.`;
 
+const WHOLE_MESSAGE =
+  `조정대상지역 주택의 지분만 증여받으면 증여 중과(${ACQUISITION.GIFT_SURCHARGE})의 3억원 기준을 전체 주택의 시가표준액으로 판정합니다(${ACQUISITION.GIFT_SURCHARGE_EXCLUSION}①) — 「전체 주택 시가표준액」을 입력하세요.`;
+
 /** 시가표준액 입력 여부와 무관하게, 3억원 이상이면 증여 중과가 붙는 입력인가 */
 export function giftSurchargeNeedsStandardValue(input: AcquisitionTaxInput): boolean {
   if (input.propertyType !== "housing" || !input.isRegulatedArea) return false;
@@ -51,4 +54,19 @@ export function giftSurchargeNeedsStandardValue(input: AcquisitionTaxInput): boo
 export function giftSurchargeStandardValueIssue(input: AcquisitionTaxInput): string | null {
   if ((input.wholeHouseStandardValue ?? input.standardValue ?? 0) > 0) return null;
   return giftSurchargeNeedsStandardValue(input) ? MESSAGE : null;
+}
+
+/** 지분 취득인데 지분분 시가표준액만으로는 3억원 판정이 안 되는 입력인가 (영 §28의6① — 전체 주택 기준) */
+export function giftSurchargeNeedsWholeValue(input: AcquisitionTaxInput): boolean {
+  const share = input.acquisitionOwnershipShare ?? 1;
+  if (!(share > 0 && share < 1)) return false;
+  // 지분분이 3억원 이상이면 전체 주택도 3억원 이상
+  if ((input.standardValue ?? 0) >= ACQUISITION_CONST.GIFT_SURCHARGE_STD_VALUE_MIN) return false;
+  return giftSurchargeNeedsStandardValue(input);
+}
+
+/** 전체 주택 시가표준액이 필요한데 비어 있으면 안내, 아니면 null */
+export function giftSurchargeWholeValueIssue(input: AcquisitionTaxInput): string | null {
+  if ((input.wholeHouseStandardValue ?? 0) > 0) return null;
+  return giftSurchargeNeedsWholeValue(input) ? WHOLE_MESSAGE : null;
 }

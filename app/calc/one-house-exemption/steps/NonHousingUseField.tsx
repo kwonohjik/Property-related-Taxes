@@ -8,7 +8,11 @@
  * 비주택으로 취득해 주택으로 바꾼 자산(`UsageConversionField` · §154⑤ 단서)과는 함께 쓰지 못한다(⑧이 막는다).
  */
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
-import { judgmentNonHousingUseDeclared, judgmentNonHousingUseVisible } from "@/lib/calc/one-house-non-housing-use";
+import {
+  judgmentHouseholdHoldingStart,
+  judgmentNonHousingUseDeclared,
+  judgmentNonHousingUseVisible,
+} from "@/lib/calc/one-house-non-housing-use";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { DateInput } from "@/components/ui/date-input";
@@ -59,6 +63,11 @@ export function NonHousingUseField({
               />
             </FieldCard>
           </div>
+          {judgmentHouseholdHoldingStart(form) && (
+            <p className="text-micro text-muted-foreground" data-testid="one-house-non-housing-use-household-note">
+              상속개시일·증여일 전이라도 동일세대 보유 시작일 뒤에 사용한 기간은 입력하세요 — 통산에서 뺍니다.
+            </p>
+          )}
           <p className="text-micro text-muted-foreground">
             2024.2.29. 이후 양도는 시행령 §154⑤ 단서 문언(다시 주거용으로 사용한 날부터)과 달라, 결론이 갈리면 확인 필요로 알립니다.
           </p>

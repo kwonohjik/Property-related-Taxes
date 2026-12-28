@@ -5,6 +5,7 @@
  * 여기는 필드 라벨·API 오류 포매팅·단계별 필수값 수집만 맡는다(순수 함수 · leaf).
  */
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
+import { substituteGroupRankMixedIssue } from "@/lib/calc/inheritance-validate-substitute";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
@@ -22,6 +23,7 @@ import { presumedNonHeirAllocationIssues } from "@/lib/calc/inheritance-validate
 import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptionOverEstateIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptRecipientUnassignedIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { spouseActualOverCapIssue } from "@/lib/calc/spouse-actual-cap-issue";
 import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
 import { validateCryptoFields } from "@/lib/calc/inheritance-validate";
@@ -228,6 +230,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       errors.push(
         "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)",
       );
+    // 대습 그룹의 원래순위 혼합 — 원래순위 칸이 이 단계 상속인 카드에 있다. 최종 ⑧·⑫와 같은 술어
+    const rankMixedErr = substituteGroupRankMixedIssue(form.heirs);
+    if (rankMixedErr) errors.push(rankMixedErr);
     // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — 칸이 이 단계 상속인·동거가족 카드에 있다. 최종 ⑧·⑫와 같은 술어
     const [fetusIssue] = fetusAndBirthDateIssues({
       heirs: form.heirs,
@@ -397,6 +402,29 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     });
   }
   if (step === 4) {
+    // 배우자 실제 상속액 상한 — ④와 같은 입력(빈칸이면 보내지 않는다) · ⑧·⑫와 같은 헬퍼 (N-33)
+    if (form.spouseActualAmount !== "") {
+      const spouseCap = spouseActualOverCapIssue({
+        deathDate: form.deathDate,
+        decedentType: form.decedentType,
+        foreignAddressHeir: inheritanceFilingAddressOf(form).foreignAddressHeir,
+        estateItems: buildInheritanceEngineItems([...form.estateItems, ...form.stockItems], form.deathDate || undefined),
+        heirs: form.heirs,
+        debts: parseAmount(form.debts),
+        debtItems: form.debtItems,
+        exemptions: form.exemptionItems,
+        presumedItems: form.presumedItems,
+        deductionInput: {
+          heirs: form.heirs,
+          spouseActualAmount: parseAmount(form.spouseActualAmount),
+          legateeAmountNonHeir:
+            isManualItemActive(form, "legatee") && form.legateeAmountNonHeir !== ""
+              ? parseAmount(form.legateeAmountNonHeir)
+              : undefined,
+        },
+      });
+      if (spouseCap) errors.push(spouseCap);
+    }
     // 2027.7.1. 이후 상속의 가업상속공제 — ④와 같은 게이트(항목을 끄면 값이 남아도 보내지 않는다) · ⑧·⑫와 같은 술어
     const familyBusinessSent = isManualItemActive(form, "familyBusiness")
       ? {

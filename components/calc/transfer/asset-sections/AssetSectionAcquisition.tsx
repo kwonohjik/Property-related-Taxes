@@ -4,6 +4,7 @@
  * ③ 취득정보 — 취득원인 세부·신축 부수토지·세율 오버라이드·다필지·겸용 확장·상업용/일반건물/재개발 블록.
  * CompanionAssetCard L535–640 JSX를 그대로 이동.
  */
+import { useAssetUnregistered } from "../use-asset-unregistered";
 import { isParcelCarryoverUnsupported } from "@/lib/calc/parcel-carryover-scope";
 import { PARCEL_APPURTENANT_UNSUPPORTED_MESSAGE } from "@/lib/calc/companion-parcels";
 import { isParcelBurdenedGiftUnsupported } from "@/lib/calc/parcel-burdened-gift-scope";
@@ -103,6 +104,7 @@ export function AssetSectionAcquisition({
   firstCardRedevRightsValue,
   transferStdIsApportionKey,
 }: Props) {
+  const unregistered = useAssetUnregistered(asset);
   const [pendingFractionalOff, setPendingFractionalOff] = useState(false);
 
   /**
@@ -320,6 +322,7 @@ export function AssetSectionAcquisition({
             </ToneCard>
           )}
           <ParcelListInput
+            isUnregistered={unregistered}
             parcels={asset.parcels ?? []}
             totalTransferPrice={parseAmount(asset.actualSalePrice || "0")}
             onChange={(parcels) => onChange({ parcels })}
