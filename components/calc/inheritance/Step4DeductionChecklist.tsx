@@ -392,8 +392,8 @@ export function Step4DeductionChecklist({
           !(isManualItemActive(form, "heirWaiver") && manualItemHasValue(form, "heirWaiver")) &&
           mayNeedTypedHeirWaiver(form.heirs) && (
           <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="heir-waiver-manual-note">
-            앞 순위였던 형제자매·대습상속인이 상속을 포기해 상속인이 된 경우에는 자동으로 계산하지 못합니다. 「상속포기 후순위 상속」을 켜고 후순위가
-            상속받은 재산가액을 넣으세요. 비워 두면 공제 한도에서 빠지지 않습니다.
+            앞 순위였던 대습상속인이 상속을 포기해 상속인이 된 경우에는 자동으로 계산하지 못합니다. 「상속포기 후순위 상속」을 켜고 후순위가
+            상속받은 재산가액을 넣으세요. 비워 두면 공제 한도에서 빠지지 않습니다. 포기한 형제자매는 1단계 카드의 「상속포기」를 켜면 자동 계산합니다.
           </p>
         )}
       </div>

@@ -246,9 +246,9 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
   /** 상속세법상 상속인인가 — 인적공제(§20)는 상속인과 동거가족만 */
   const isStatutory = statutoryHeirIds(allHeirs).has(heir.id);
   const statusNotice = heirStatusOf(heir, allHeirs)?.notice;
-  /** 상속인이 아닌 카드(앞 순위가 있는 직계존속)는 포기할 상속이 없다 — 이미 켜 둔 값은 끌 수 있게 보인다 */
+  /** 상속인이 아닌 카드(앞 순위가 있는 직계존속·형제자매)는 포기할 상속이 없다 — 이미 켜 둔 값은 끌 수 있게 보인다 */
   const canRenounce =
-    (heir.relation === "spouse" || heir.relation === "child" || heir.relation === "lineal_ascendant") &&
+    (heir.relation === "spouse" || heir.relation === "child" || heir.relation === "lineal_ascendant" || heir.relation === "sibling") &&
     (isStatutory || heir.isHeir === false);
   const isCorporate = heir.relation === "corporate";
   // 대습상속(§1001) — "기타(other)" 전용

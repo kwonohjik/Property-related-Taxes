@@ -23,12 +23,12 @@ const farming: FarmingInheritanceInput = {
 };
 const item = (over: Partial<EstateItem> = {}): EstateItem =>
   ({ id: "f", category: "real_estate_land", name: "농지", farmingCategory: "farmland", marketValue: 1, ...over }) as EstateItem;
-const eligibility = (over: Partial<FarmingInheritanceInput>) => (
+const eligibility = (over: Partial<FarmingInheritanceInput>, deathDate = "2025-06-01") => (
   <FarmingEligibilitySection
     farming={{ ...farming, ...over }}
     estateItems={[item()]}
     heirs={[]}
-    deathDate="2025-06-01"
+    deathDate={deathDate}
     onChange={vi.fn()}
   />
 );
@@ -53,7 +53,7 @@ describe("N-28 상속인의 종사 요건이 없으면 일괄 소득 칸은 피�
         heir={{ id: "h", relation: "child", name: "갑" }}
         assessment={{ heirId: "h", heirIsAdult: true, heirTwoYearFarming: true, heirResidenceMet: true, isDesignatedSuccessor: true }}
         onUpdate={() => {}}
-        deathDate="2025-06-01"
+        deathDate="2026-06-01"
       />,
     );
     expect(screen.getAllByText(INCOME_EXEMPT_REASON)).toHaveLength(2);
@@ -68,7 +68,7 @@ describe("N-87~N-90 · N-138 문구", () => {
   });
 
   it("65세 이전 · 질병 제한 없음 · 총수입금액은 농업 수입을 뺀다 · 당시 한도", () => {
-    const { container } = render(eligibility({}));
+    const { container } = render(eligibility({}, "2026-06-01")); // 총수입금액 칸은 2026.2.27.부터
     const text = container.textContent ?? "";
     expect(text).toContain("65세 이전(65세 포함)");
     expect(text).toContain("질병 요양 기간은 모두");

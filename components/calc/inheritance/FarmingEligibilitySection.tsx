@@ -55,6 +55,7 @@ import { FARMING_WHOLE_TRANSFER_INFO } from "@/lib/calc/farming-asset-eligibilit
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { isFarmingExpropriationDeemed } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { resolveFarmingDecedentYears } from "@/lib/tax-engine/data/farming-deduction-limit";
+import { farmingIncomeArticle, hasFarmingGrossReceiptTest } from "@/lib/tax-engine/data/farming-income-article";
 import { GROSS_RECEIPT_TEST_DESCRIPTION } from "./farming-copy";
 import { SUCCESSOR_DESCRIPTION } from "./farming-copy";
 import { SUCCESSOR_LAW_REFS } from "./farming-copy";
@@ -204,6 +205,7 @@ export function FarmingEligibilitySection({
   const qualifiedCount = qualifiedIds?.length;
   const whole = farmingWholeTransferCheck(estateItems, farming, deathDate, heirs, qualifiedIds);
   const fraudApplies = farmingFraudExclusionApplies(deathDate);
+  const incomeArticle = farmingIncomeArticle(deathDate);
 
   // F-10 거주지 자동 검증 미리보기 (옵션 A 정책 — autoMet 안내용)
   // ⚠️ 연접 매트릭스를 **엔진과 같이** 주입해야 한다(V3-d) — 옵션을 빼면 기본값이 `() => []`라
@@ -464,7 +466,7 @@ export function FarmingEligibilitySection({
             <p className="text-xs font-semibold text-rose-800 dark:text-rose-200">
               배제 사유 (
               {[
-                farming.type === "personal" && "§16⑭",
+                farming.type === "personal" && (incomeArticle.isCurrent ? "§16⑭" : incomeArticle.label),
                 fraudApplies && "§18의3⑥",
                 farming.type === "corporate" && "§16② 단서",
               ]
@@ -472,31 +474,33 @@ export function FarmingEligibilitySection({
                 .join(" + ")}
               )
             </p>
-            {/* §16⑭은 「직접 영농 종사」를 정하는 규정 — 법인 영농에는 적용하지 않는다 */}
+            {/* 소득 기준은 「직접 영농 종사」를 정하는 규정 — 법인 영농에는 적용하지 않는다 */}
             {farming.type === "personal" && (
               <>
                 <ToggleCard
-                  lawLinks="상증령"
+                  lawLinks={incomeArticle.isCurrent ? "상증령" : undefined}
                   tone="rose"
                   size="sm"
-                  title={`${decedentIncomeOnly ? "피상속인 — " : ""}사업소득금액+총급여 3,700만원 이상 과세기간 (§16⑭1호)`}
+                  title={`${decedentIncomeOnly ? "피상속인 — " : ""}사업소득금액+총급여 3,700만원 이상 과세기간 (${incomeArticle.label})`}
                   description={`${incomeOwner}. 종사 요건 기간 안의 과세기간만 — 영농·부동산임대·농어가부업 소득 제외`}
                   checked={farming.hasDisqualifyingIncome ?? false}
                   onCheckedChange={(v) =>
                     update({ hasDisqualifyingIncome: v ? true : undefined })
                   }
                 />
-                <ToggleCard
-                  lawLinks="상증령"
-                  tone="rose"
-                  size="sm"
-                  title={`${decedentIncomeOnly ? "피상속인 — " : ""}총수입금액 기준 이상 과세기간 (§16⑭2호)`}
-                  description={GROSS_RECEIPT_TEST_DESCRIPTION}
-                  checked={farming.hasDisqualifyingGrossReceipt ?? false}
-                  onCheckedChange={(v) =>
-                    update({ hasDisqualifyingGrossReceipt: v ? true : undefined })
-                  }
-                />
+                {hasFarmingGrossReceiptTest(deathDate) && (
+                  <ToggleCard
+                    lawLinks="상증령"
+                    tone="rose"
+                    size="sm"
+                    title={`${decedentIncomeOnly ? "피상속인 — " : ""}총수입금액 기준 이상 과세기간 (§16⑭2호)`}
+                    description={GROSS_RECEIPT_TEST_DESCRIPTION}
+                    checked={farming.hasDisqualifyingGrossReceipt ?? false}
+                    onCheckedChange={(v) =>
+                      update({ hasDisqualifyingGrossReceipt: v ? true : undefined })
+                    }
+                  />
+                )}
               </>
             )}
             {fraudApplies && (

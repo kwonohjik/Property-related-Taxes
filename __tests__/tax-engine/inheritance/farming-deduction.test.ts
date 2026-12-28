@@ -759,7 +759,7 @@ describe("P-4: §16⑭2호 2026.2.27 시행일 게이팅", () => {
       "2025-06-01",
     );
     expect(r.detail.eligible).toBe(false);
-    expect(r.detail.ineligibleReasons.some((s) => s.includes("§16⑭1호"))).toBe(true);
+    expect(r.detail.ineligibleReasons.some((s) => s.includes("구 §16④ 단서"))).toBe(true);
   });
 
   it("P4-4: 자동도출 — 시행 전 상속은 2호 결격 heir도 자격자 포함", () => {
