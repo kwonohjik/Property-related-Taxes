@@ -28,6 +28,7 @@ export type RightTimingCoreInput = Pick<TransferTaxInput, "acquisitionDate" | "t
 
 /**
  * @param oneYearWaived §154①1호·2호가목·3호 단서로 「종전주택 취득 후 1년」 요건이 면제되는가 — `waivesPriorHouseOneYearGap(input)`을 호출부가 넘긴다.
+ * @param houseDateLabel 배제 사유가 `input.acquisitionDate`를 부르는 이름 — 헐고 다시 지은 주택은 호출부가 헐기 전 취득일을 넘기고 그 이름을 함께 준다.
  */
 export function rightTimingCore(
   input: RightTimingCoreInput,
@@ -35,6 +36,7 @@ export function rightTimingCore(
   right: PresaleRight,
   rightAcq: Date,
   viaArticle: string | undefined,
+  houseDateLabel = "양도 주택 취득일",
 ): Article89Clause2Result {
   const clauseLabel = right.type === "redevelopment_right" ? "§156의2 ③·④" : "§156의3 ②·③";
   const rightLabel = right.type === "redevelopment_right" ? "조합원입주권" : "분양권";
@@ -51,7 +53,7 @@ export function rightTimingCore(
       status: "excluded",
       exclusionLabel: ARTICLE_89_2_GENERAL_EXCLUSION_LABEL,
       exclusionReasons: [
-        `${rightLabel}을 양도 주택 취득일(${fmtDate(input.acquisitionDate)})보다 앞선 ${fmtDate(rightAcq)}에 취득했습니다 — ` +
+        `${rightLabel}을 ${houseDateLabel}(${fmtDate(input.acquisitionDate)})보다 앞선 ${fmtDate(rightAcq)}에 취득했습니다 — ` +
           `1주택을 가진 세대가 그 주택을 양도하기 전에 권리를 취득한 경우가 아니라 ${clauseLabel}을 적용하지 않습니다(서면-2021-법규재산-8011).`,
       ],
       exclusionBasis: `소득세법 시행령 ${clauseLabel}`,
@@ -61,7 +63,7 @@ export function rightTimingCore(
     return {
       status: "excluded",
       confirmNotes: [
-        `${rightLabel} 취득일(${fmtDate(rightAcq)})이 양도 주택 취득일과 같은 날이라 어느 쪽이 먼저인지 알 수 없어 ${clauseLabel}을 적용하지 않았습니다(확인 필요).`,
+        `${rightLabel} 취득일(${fmtDate(rightAcq)})이 ${houseDateLabel}과 같은 날이라 어느 쪽이 먼저인지 알 수 없어 ${clauseLabel}을 적용하지 않았습니다(확인 필요).`,
       ],
     };
   }
@@ -169,7 +171,7 @@ export function rightTimingCore(
     exclusionLabel: ARTICLE_89_2_GENERAL_EXCLUSION_LABEL,
     exclusionBasis: `소득세법 시행령 ${clause}`,
     exclusionReasons: [
-      `양도 주택 취득일(${fmtDate(input.acquisitionDate)})부터 1년이 지나기 전(${fmtDate(rightAcq)})에 ${rightLabel}을 취득했습니다 — ` +
+      `${houseDateLabel}(${fmtDate(input.acquisitionDate)})부터 1년이 지나기 전(${fmtDate(rightAcq)})에 ${rightLabel}을 취득했습니다 — ` +
         `${clause}는 종전주택을 취득한 날부터 1년 이상이 지난 후 권리를 취득해야 하고, 그 요건을 면제하는 사유(§154①1호·2호가목·3호)도 없어 적용하지 않았습니다.`,
     ],
   };

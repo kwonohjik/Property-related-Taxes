@@ -63,6 +63,8 @@ import { housesOwnedAtTransfer } from "./household-house-count";
 import { rentalRosterCountIssue } from "./rental-roster-count-issue";
 import { houseRowSurchargeAxisIssue } from "./transfer-tax-validate-surcharge-axis";
 import { collectSellingHouseSurchargeIssues } from "./transfer-tax-validate-surcharge-axis";
+import { legacyOutsideCapitalUndated } from "./legacy-outside-capital";
+import { LEGACY_OUTSIDE_CAPITAL_MESSAGE } from "./legacy-outside-capital";
 import { collectSellingCoInheritedIssues } from "./selling-co-inherited";
 import { collectGracePeriodIssues } from "./transfer-tax-validate-surcharge-axis";
 import { collectSellingSmallHouseFactsIssues } from "./selling-house-12ho-9ho";
@@ -207,6 +209,10 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
       ),
     });
   }
+  // 옛 세대 단위 §155⑧ 값에 해소일이 없으면 ⑫가 400 — ④와 같은 자산·술어로 먼저 잡는다(판정 메뉴 ⑧과 같은 leaf).
+  if (legacyOutsideCapitalUndated(householdView, householdView.assets?.[0]?.assetKind)) {
+    issues.push({ step, message: fieldError("unavoidableOutsideCapitalSpecial", LEGACY_OUTSIDE_CAPITAL_MESSAGE) });
+  }
   // §155⑧ 「각각 1개씩」 — 양도일 현재 보유 행 중 둘째 ⑧ 행부터 막는다(판정 메뉴 ⑧·⑫와 같은 leaf). 행의 「편집」으로 가서 끄면 풀린다.
   const uocDuplicateOf = new Map(
     duplicateOwnedUnavoidableOutsideCapitalRows(houses, form.transferDate, householdView.assets?.[0]?.assetKind).map((d) => [d.index, d.firstIndex]),
@@ -252,12 +258,16 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   const sellingOrigin = sellingHouseOriginIssue(householdView.assets?.[0], sellingOriginHouseRows(form)); // NH-14 후속 — 양도 주택 = 세대 기준 자산 · 카드 임대 호는 원래 폼으로 센다(SR1225-10)
   if (sellingOrigin) issues.push({ step, field: sellingOrigin.field as "sellingHouseExistingAcquisitionDate", message: sellingOrigin.message });
 
-  // ⑧ 양도 주택 자체 중과배제 특례·공고 전 매매계약 — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
-  for (const issue of collectSellingHouseSurchargeIssues(form)) issues.push({ step, ...issue });
-  // ⑧ MHS2612-COINH 양도 주택 공동상속 지위 3지선다 미답 — 판정 메뉴 ⑧과 같은 leaf.
-  for (const issue of collectSellingCoInheritedIssues(form)) issues.push({ step, ...issue });
-  // ⑧ MHS2612-MS-05 양도 주택 9호 단서 3상태·12호 가·나목 칸 — 판정 메뉴 ⑧과 같은 leaf(계산기는 한시배제 창 밖에서만 묻는다).
-  for (const issue of collectSellingSmallHouseFactsIssues(form, { judgmentMenu: false })) issues.push({ step, ...issue });
+  // 양도 주택 배제 사실(`sellingHouseExclusion`)은 ④가 명부의 양도 행에만 싣는다 — 주택 계열이 아닌 자산 양도(토지·건물·상업용·일반건물)에
+  //   남은 값은 본문에도 화면에도 없으므로 요구하지 않는다(`rosterSent`).
+  if (rosterSent) {
+    // ⑧ 양도 주택 자체 중과배제 특례·공고 전 매매계약 — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
+    for (const issue of collectSellingHouseSurchargeIssues(form)) issues.push({ step, ...issue });
+    // ⑧ MHS2612-COINH 양도 주택 공동상속 지위 3지선다 미답 — 판정 메뉴 ⑧과 같은 leaf.
+    for (const issue of collectSellingCoInheritedIssues(form)) issues.push({ step, ...issue });
+    // ⑧ MHS2612-MS-05 양도 주택 9호 단서 3상태·12호 가·나목 칸 — 판정 메뉴 ⑧과 같은 leaf(계산기는 한시배제 창 밖에서만 묻는다).
+    for (const issue of collectSellingSmallHouseFactsIssues(form, { judgmentMenu: false })) issues.push({ step, ...issue });
+  }
 
   // ⑧ OH-12c — 피상속인 증여분 선언이면 증여일 필수(2018-02-13 부칙 게이트). ⑤와 같은 게이트
   //    (`HouseCountExemptionInputs` — 명부에 상속주택이 있을 때만 토글·날짜 칸이 열린다).
