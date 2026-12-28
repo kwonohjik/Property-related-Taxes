@@ -12,7 +12,7 @@
  *   - 세 필드 + §53의2 게이트가 닫히면 marriageBirthDeduction 정리(IG-064)
  *   - 기납부 증여세: 영리법인 ↔ 일반 수증자 전환이면 그 칸이 쓰이지 않게 되므로 자동값을 새로 쓴다(force).
  *     그 밖에는 직접 친 값·이력에서 불러온 값(sourceCalculationId)을 지키고 자동값만 다시 계산한다(결정 M-3).
- *   - 같은 수증자 뒤 회차 자동값은 `refreshAggregatedPriorGiftTaxes`가 갱신한다.
+ *   - 같은 수증자 뒤 회차 자동값은 `refreshAggregatedPriorGiftTaxes`가 갱신한다. 같은 영리법인 이력 행이 둘 이상이면 그 행도 포함한다(N-36).
  * 바뀐 것이 없으면 행 객체를 그대로 둔다(참조 동일성).
  */
 
@@ -61,7 +61,7 @@ export function syncPriorGiftsToHeirs(gifts: PriorGift[], heirs: readonly Heir[]
     };
   });
   // 파생 필드가 그대로여도 생년월일이 바뀌면 자동값 행(같은 객체)을 다시 계산한다 — `refreshAggregatedPriorGiftTaxes`는 같은 객체로
-  // 남은 자동값 행을 지금 상속인으로 다시 계산하고 값이 바뀐 행만 새 객체로 쓴다(직접 친 값·이력 행은 건드리지 않는다).
+  // 남은 자동값 행을 지금 상속인으로 다시 계산하고 값이 바뀐 행만 새 객체로 쓴다(직접 친 값·이력 행은 건드리지 않는다 — 같은 영리법인 이력 행이 둘 이상인 경우만 예외, N-36).
   if (changed.length === 0) return birthDateChanged(prevHeirs, heirs) ? refreshAggregatedPriorGiftTaxes(gifts, gifts, heirs) : gifts;
 
   // 앞 회차 값이 뒤 회차 합산 자동값에 쓰이므로 증여일 순서로 세액을 정한다.
