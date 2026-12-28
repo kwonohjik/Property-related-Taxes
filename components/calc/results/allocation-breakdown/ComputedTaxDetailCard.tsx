@@ -12,6 +12,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
 import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateTaxBaseInAllocation } from "@/lib/tax-engine/inheritance-allocation-corporate";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton } from "../deduction-breakdown/shared";
 import { Frac } from "../shared/FormulaParts";
@@ -37,11 +38,17 @@ export function ComputedTaxDetailCard({
   //   빠지고 상속인 외 자연인(며느리 등)이 0원 행으로 들어간다(RO2612 view-inheritance-07).
   //   영리법인 유증분은 ⑪(= §3의2② 면제세액)로 배부되므로 행을 둔다 — Σ⑪ = 배부대상 (view-inheritance-05).
   const rows = sortHeirs(heirs).filter(
-    (h) => perHeir[h.id]?.isTaxPayer !== false || (perHeir[h.id]?.corporateBequestExemption ?? 0) > 0,
+    (h) =>
+      perHeir[h.id]?.isTaxPayer !== false ||
+      (perHeir[h.id]?.corporateBequestExemption ?? 0) > 0 ||
+      (perHeir[h.id]?.corporateLegateeGiftTaxShare ?? 0) > 0,
   );
   // 배부대상 산출세액에서 뺀 영리법인 차감액은 «사전증여분 §28 공제»뿐이다 — 유증 면제는 배부 «뒤»에
   //   corporateExemption.amount에 합산된다(inheritance-tax.ts STEP 13.2).
-  const corpPriorCredit = result.corporateExemption?.priorGiftCreditAmount ?? 0;
+  //   유증도 받은 영리법인의 사전증여는 배부에 남아 있어(상증령 §3①2호) 그 공제는 여기서 빼지 않는다.
+  const corpPriorCredit =
+    (result.corporateExemption?.priorGiftCreditAmount ?? 0) -
+    Object.values(perHeir).reduce((s, p) => s + (p.corporateLegateeGiftCredit ?? 0), 0);
 
   return (
     <div data-testid="calc-basis-card-computed-tax">
@@ -90,10 +97,11 @@ export function ComputedTaxDetailCard({
             if (!p) return null;
             // 영리법인 유증분 ⑪ = 배부대상 × 간접배부(유증분) ÷ 분모 (inheritance-allocation-corporate.ts)
             const isBequestCorp = p.isTaxPayer === false;
+            const legateeGiftTax = p.corporateLegateeGiftTaxShare ?? 0;
             return (
               <div key={h.id}>
                 <DetailRow
-                  label={`${labelOf(h.id, heirs)} ⑪ 산출세액 배부${isBequestCorp ? ` (영리법인 유증분 — ${corporateExemptionArticleLabel(result.appliedLawDate)} 면제세액)` : ""}`}
+                  label={`${labelOf(h.id, heirs)} ⑪ 산출세액 배부${isBequestCorp ? ` (영리법인 유증분${legateeGiftTax > 0 ? "·사전증여분" : ` — ${corporateExemptionArticleLabel(result.appliedLawDate)} 면제세액`})` : ""}`}
                   value={formatKRW(p.computedTaxShare)}
                 />
                 <DetailRow
@@ -101,7 +109,7 @@ export function ComputedTaxDetailCard({
                     <>
                       = {formatKRW(distributable)} ×{" "}
                       <Frac
-                        top={formatKRW(isBequestCorp ? p.indirectTaxBaseShare : p.taxBaseShare)}
+                        top={formatKRW(isBequestCorp ? corporateTaxBaseInAllocation(p) : p.taxBaseShare)}
                         bottom={formatKRW(denom)}
                       />
                       <> · *5 부담비율 {p.burdenRatio?.toFixed(4) ?? "—"}</>
@@ -111,6 +119,14 @@ export function ComputedTaxDetailCard({
                   indent
                   muted
                 />
+                {legateeGiftTax > 0 && (
+                  <DetailRow
+                    label={`= 유증분 ${formatKRW(p.corporateBequestExemption ?? 0)}(${corporateExemptionArticleLabel(result.appliedLawDate)} 면제세액) + 사전증여분 ${formatKRW(legateeGiftTax)}`}
+                    value=""
+                    indent
+                    muted
+                  />
+                )}
               </div>
             );
           })}

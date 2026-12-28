@@ -161,13 +161,18 @@ describe("세대생략 카드가 있는 사건 — 「상속인에게 증여」 
     expect(zodIssues(b)).toContainEqual({ path: "preGiftsWithin10Years.1.doneeId", message: msg });
   });
 
-  it("카드로 고르면 분모에 남는다 — 할증 4,030,888(수동 행이면 4,368,200으로 과다였다)", async () => {
+  it("카드로 골라도 유증이 없으면 수유자가 아니라 분모에서 뺀다 — 할증 4,368,200(사용자 결정 2026-12-28, 종전 4,030,888) · 유증이 있으면 남는다", async () => {
     const viaCard: PriorGift = { ...manualNonHeir, manualDoneeName: undefined, doneeId: "sil" };
-    const { status, json } = await post(withSil([grandGift, viaCard]));
+    const b = withSil([grandGift, viaCard]);
+    const { status, json } = await post(b);
     expect(status).toBe(200);
     const d = json.result.generationSkipDetail!;
-    expect(d.excludedGifts).toBeUndefined();
-    expect(d.rows[0].surcharge).toBe(4_030_888);
+    expect(d.excludedGifts).toBe(100_000_000);
+    expect(d.rows[0].surcharge).toBe(4_368_200);
+    const bequest = { id: "e-sil", category: "cash", name: "사위 유증", marketValue: 10_000_000, heirAllocations: [{ heirId: "sil", amount: 10_000_000 }] };
+    const withBequest = await post({ ...b, estateItems: [...b.estateItems, bequest] });
+    expect(withBequest.status).toBe(200);
+    expect(withBequest.json.result.generationSkipDetail!.excludedGifts).toBeUndefined();
   });
 
   it("「상속인에게 증여」 켠 행은 이름 대신 켠 행 차단 문구 · 세대생략 카드가 없는 사건도 같은 이름이면 막는다(2026-12-17)", () => {

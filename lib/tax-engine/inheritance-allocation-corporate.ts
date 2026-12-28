@@ -3,7 +3,12 @@
  * inheritance-allocation.ts에서 분리 (File Size Policy, 2026-11-30).
  *
  * 영리법인 행은 두 몫을 따로 담는다 (계획서 docs/00-pm/inheritance-corporate-bequest-exemption.plan.md Q-3):
- *   - 사전증여분: 현행 — 배부에서 빠지고(distributableTax·분모에서 차감) 면제 = Min(증여세, 한도) (corporate-exemption-step).
+ *   - 사전증여분(유증이 없는 영리법인): 배부에서 빠지고(distributableTax·분모에서 차감) 공제 = Min(증여세, 한도) (corporate-exemption-step).
+ *   - 사전증여분(유증도 받은 영리법인): 수유자라 상증령 §3①2호의 차감 대상(「수유자가 아닌 자에게 증여한 재산」)이 아니다 — 배부에 남긴다
+ *     (사용자 결정 2026-12-28 Q-3, 종전 분리 계산을 대신함). 그 몫의 산출세액에서 §28② 후단 한도로 증여세액을 공제하고, 남는 금액은
+ *     다른 사람에게 옮기지 않는다: §3의2①이 영리법인을 납부의무자에서 빼고 나머지 사람은 「각자」 비율만큼만 납부한다. 구 §3① 회신
+ *     (서일46014-11596·재재산-171)도 영리법인이 「받았거나 받을 재산」 비율의 세액 전부를 면제세액으로 봤다. 현행법의 직접 해석례는
+ *     찾지 못했다(확인 필요 고지). 부표 5 ⑤·주주 지분상당액에는 넣지 않는다(④ = 유증 재산).
  *   - 유증분: 수유자와 같은 간접배부·산출세액 배부에 참여한다. 그 산출세액상당액이 곧 §3의2② 면제세액이다
  *     (별지 9호 부표 5 작성방법 3: ⑤ = ④를 기준으로 상증령 §3①에 따른 비율에 따라 계산된 세액).
  *     영리법인은 §3의2① 납부의무가 없으므로 finalTax 0·신고세액공제 0.
@@ -82,6 +87,13 @@ export interface CorporateRowInput {
   indirectOverride?: number;
   distributableTax: number;
   computedTaxShareDenominator: number;
+  /**
+   * 증여 과세표준 합이 과세표준보다 큰데 순재산이 없어(나목 ≤ 0) 음수 가목을 나눌 사람이 없을 때 — 직접배부 과세표준 합.
+   * 이 합으로 나눠 영리법인 몫이 산출세액을 넘지 않게 한다. 그 밖에는 undefined
+   */
+  directTaxBaseTotal?: number;
+  /** 유증받은 영리법인(수유자)만 — §28로 공제할 증여세 산출세액 상당액(§28① 단서 적용 후) */
+  legateeCreditableGiftTax?: number;
 }
 
 /** 영리법인 행 — 사전증여분 echo + 유증분 배부(면제세액). */
@@ -108,6 +120,24 @@ export function buildCorporateRow(c: CorporateRowInput): HeirTaxBreakdown {
           BigInt(c.computedTaxShareDenominator),
         )
       : 0;
+  // 유증받은 영리법인의 사전증여분 산출세액 = §28② 후단 한도(각자의 산출세액 × 증여 과세표준 ÷ 각자의 과세표준 상당액)
+  const isLegatee = c.legateeCreditableGiftTax !== undefined;
+  const giftBaseInShare = Math.max(0, Math.min(c.giftTaxBase, c.giftTaxBase + indirectTaxBaseShare));
+  //   음수 몫을 문언대로 두는 계산(조특법 특례 증여)에서는 비율이 1을 넘을 수 있다 — 배부대상 산출세액까지만
+  const giftTaxShare =
+    isLegatee && c.computedTaxShareDenominator > 0
+      ? Math.max(
+          0,
+          Math.min(
+            c.distributableTax,
+            bigIntRoundDiv(
+              BigInt(c.distributableTax) * BigInt(giftBaseInShare),
+              BigInt(c.directTaxBaseTotal ?? c.computedTaxShareDenominator),
+            ),
+          ),
+        )
+      : 0;
+  const giftCredit = Math.min(c.legateeCreditableGiftTax ?? 0, giftTaxShare);
   return {
     heirId: c.heirId,
     directEstateAmount: c.directEstateAmount,
@@ -124,7 +154,7 @@ export function buildCorporateRow(c: CorporateRowInput): HeirTaxBreakdown {
     directTaxBaseShare: c.giftTaxBase,
     indirectTaxBaseShare,
     taxBaseShare: c.giftTaxBase + indirectTaxBaseShare,
-    computedTaxShare: bequestTax, // 유증분만 (사전증여분은 distributableTax 밖)
+    computedTaxShare: bequestTax + giftTaxShare, // 수유자가 아니면 유증분 0·사전증여분은 distributableTax 밖
     generationSkipSurcharge: 0, // 영리법인은 §27 무관
     priorGiftCredit: 0,
     preFilingCreditTax: 0,
@@ -136,18 +166,32 @@ export function buildCorporateRow(c: CorporateRowInput): HeirTaxBreakdown {
       c.categoryBreakdown.realEstate +
       c.categoryBreakdown.stock +
       c.categoryBreakdown.other,
-    priorGiftCreditLimit: c.priorGiftLimit, // ⑩b 영리법인 적용값 (할증 미포함)
+    priorGiftCreditLimit: isLegatee ? giftTaxShare : c.priorGiftLimit, // ⑩b 영리법인 적용값 (할증 미포함)
     priorGiftComputedTax: c.priorGiftComputedTax, // ⑩a
     isTaxPayer: false,
     ...(bequestTax > 0 ? { corporateBequestExemption: bequestTax } : {}),
+    ...(isLegatee && c.giftAmount > 0
+      ? {
+          corporateLegateeGiftTaxShare: giftTaxShare,
+          corporateLegateeGiftCredit: giftCredit,
+          corporateLegateeGiftExcess: giftTaxShare - giftCredit,
+        }
+      : {}),
   };
+}
+
+/** 배부 분모에 남아 있는 영리법인의 과세표준 상당액 — 유증분 + (유증받은 영리법인이면) 사전증여분 */
+export function corporateTaxBaseInAllocation(p: HeirTaxBreakdown): number {
+  return p.corporateLegateeGiftTaxShare !== undefined
+    ? Math.max(0, p.taxBaseShare)
+    : Math.max(0, p.indirectTaxBaseShare);
 }
 
 export interface BalanceInput {
   perHeir: Record<string, HeirTaxBreakdown>;
   /** §3의2① 납부의무자(영리법인 외) id — 잔액 흡수 후보 */
   payerIds: string[];
-  /** 유증 몫이 있는 영리법인 id */
+  /** 유증 몫이 있는 영리법인(수유자) id — 사전증여분 산출세액(corporateLegateeGiftTaxShare)은 깎지 않는다 */
   corporateBequestIds: string[];
   indirectNumerator: number;
   indirectDenominator: number;
@@ -200,6 +244,7 @@ export function balanceAllocationTotals(b: BalanceInput): number {
     ids.reduce((s, id) => s + f(perHeir[id]), 0);
   const corpsByShare = () =>
     [...corps].sort((a, c) => perHeir[c].indirectTaxBaseShare - perHeir[a].indirectTaxBaseShare);
+  const giftPart = (h: HeirTaxBreakdown) => h.corporateLegateeGiftTaxShare ?? 0;
   const corpTaxBefore = sumOf(corps, (h) => h.computedTaxShare);
 
   // (1) 간접배부 초과분 → 영리법인 유증 과세표준상당액에서 차감 후 그 몫 산출세액 재계산
@@ -209,14 +254,17 @@ export function balanceAllocationTotals(b: BalanceInput): number {
     for (const id of corpsByShare()) {
       if (indirectResidual >= 0) break;
       const h = perHeir[id];
-      const cut = Math.min(-indirectResidual, h.indirectTaxBaseShare);
+      const cut = Math.min(-indirectResidual, Math.max(0, h.indirectTaxBaseShare));
+      if (cut === 0) continue;
       h.indirectTaxBaseShare -= cut;
       h.taxBaseShare -= cut;
       indirectResidual += cut;
-      h.computedTaxShare = bigIntRoundDiv(
-        BigInt(b.distributableTax) * BigInt(h.indirectTaxBaseShare),
-        BigInt(b.computedTaxShareDenominator),
-      );
+      h.computedTaxShare =
+        giftPart(h) +
+        bigIntRoundDiv(
+          BigInt(b.distributableTax) * BigInt(h.indirectTaxBaseShare),
+          BigInt(b.computedTaxShareDenominator),
+        );
     }
   }
 
@@ -227,14 +275,15 @@ export function balanceAllocationTotals(b: BalanceInput): number {
     for (const id of corpsByShare()) {
       if (computedResidual >= 0) break;
       const h = perHeir[id];
-      const cut = Math.min(-computedResidual, h.computedTaxShare);
+      const cut = Math.min(-computedResidual, h.computedTaxShare - giftPart(h));
       h.computedTaxShare -= cut;
       computedResidual += cut;
     }
   }
   for (const id of corps) {
     const h = perHeir[id];
-    if (h.computedTaxShare > 0) h.corporateBequestExemption = h.computedTaxShare;
+    const bequestTax = h.computedTaxShare - giftPart(h);
+    if (bequestTax > 0) h.corporateBequestExemption = bequestTax;
     else delete h.corporateBequestExemption;
   }
 
@@ -287,7 +336,8 @@ export function balanceAllocationTotals(b: BalanceInput): number {
     top.indirectTaxBaseShare += indirectResidual;
     top.taxBaseShare += indirectResidual;
     top.computedTaxShare += computedResidual;
-    if (top.computedTaxShare > 0) top.corporateBequestExemption = top.computedTaxShare;
+    const topBequestTax = top.computedTaxShare - giftPart(top);
+    if (topBequestTax > 0) top.corporateBequestExemption = topBequestTax;
   }
 
   setCorporateBequestBurdenRatios(perHeir, corps, b.computedTaxShareDenominator);
@@ -296,9 +346,9 @@ export function balanceAllocationTotals(b: BalanceInput): number {
 }
 
 /**
- * *5 영리법인 유증분 비율 — ⑪ 유증분(§3의2② 면제세액)과 같은 분자·분모(별지 9호 부표 5 작성방법 3 「④를 기준으로
- * 상증령 §3①에 따른 비율」). 잔액 흡수(balanceAllocationTotals — D-5 상한) 뒤에 부른다. 사전증여분은 분모에서 빠지므로
- * 분자에도 넣지 않는다 — 유증 몫이 없으면 burdenRatio를 두지 않는다(집계표 빈칸). 자연인과 같은 4자리 절사.
+ * *5 영리법인 비율 — ⑪(computedTaxShare)과 같은 분자·분모(상증령 §3①). 잔액 흡수(balanceAllocationTotals — D-5 상한) 뒤에 부른다.
+ * 유증받은 영리법인은 사전증여 과세표준도 분자에 넣는다(분모에 남으므로). 유증이 없으면 배부 밖이라 burdenRatio를 두지 않는다
+ * (집계표 빈칸). 자연인과 같은 4자리 절사.
  */
 export function setCorporateBequestBurdenRatios(
   perHeir: Record<string, HeirTaxBreakdown>,
@@ -308,7 +358,8 @@ export function setCorporateBequestBurdenRatios(
   if (computedTaxShareDenominator <= 0) return;
   for (const id of corporateIds) {
     const p = perHeir[id];
-    if (!p || p.indirectTaxBaseShare <= 0) continue;
-    p.burdenRatio = Math.floor((p.indirectTaxBaseShare / computedTaxShareDenominator) * 10000) / 10000;
+    const share = p ? corporateTaxBaseInAllocation(p) : 0;
+    if (!p || share <= 0) continue;
+    p.burdenRatio = Math.floor((share / computedTaxShareDenominator) * 10000) / 10000;
   }
 }
