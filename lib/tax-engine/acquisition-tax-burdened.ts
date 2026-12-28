@@ -97,11 +97,15 @@ export function computeBurdenedGiftResult(
   natScope?: NatHousingScope,
   /** 배우자·직계존비속 매매의 유상·증여 분리(§7⑪) — 유상분이 채무 인수가 아니라 매매계약이다 */
   familySale?: { rateBasisValue: number; pre17473: boolean },
+  /** 주택의 부속토지만 취득 — 구간 판정 가액 · 건물 소유자 예외(§11④)는 유상분에만 걸린다 */
+  houseLand?: { rateBasis?: number; buildingOwner: boolean },
 ): BurdenedGiftComputation {
   const { onerousTaxBase = 0, gratuitousTaxBase = 0 } = breakdown;
   const onerousCause = familySale ? "purchase" : "burdened_gift";
   // 유상분 주택 세율 구간 — 지분 매매는 전체 주택 가액(§11①8호 후단)
   if (familySale) taxBase = familySale.rateBasisValue;
+  else if (houseLand?.rateBasis !== undefined) taxBase = houseLand.rateBasis;
+  const onerousRateBook = houseLand?.buildingOwner ? "building" : input.propertyType;
   const natParts = natHousingScopeForBurdened(natScope, input, onerousTaxBase, gratuitousTaxBase);
 
   // [H5] 주택이면 유상분에 §13의2① 다주택 중과, 무상분에 §13의2② 증여 중과를 각각 반영.
@@ -123,7 +127,7 @@ export function computeBurdenedGiftResult(
   const nonRealtyKind = input.nonRealtyKind;
   if (pre17473 && input.acquiredBy !== "individual" && isCorpMetro) {
     onerousPre17473CorpRate =
-      getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate + ACQUISITION_CONST.HEAVY_TAX_BASE_RATE * 2;
+      getBasicRate(onerousRateBook, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate + ACQUISITION_CONST.HEAVY_TAX_BASE_RATE * 2;
     gratuitousPre17473CorpRate = Math.max(
       0,
       getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator, nonRealtyKind }).rate * ACQUISITION_CONST.METRO_CORP_MULTIPLIER -
@@ -208,7 +212,7 @@ export function computeBurdenedGiftResult(
   //   (메인 경로 `finalRate`의 max와 같다). 별장은 2023.3.14. 이후 취득분부터 중과 폐지.
   const isHousing = input.propertyType === "housing";
   const onerousBasicRate =
-    onerousPre17473FourHouseRate ?? getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate;
+    onerousPre17473FourHouseRate ?? getBasicRate(onerousRateBook, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate;
   const gratuitousBasicRate = getBasicRate(input.propertyType, "gift", taxBase, { nonprofitBusinessOperator, nonRealtyKind }).rate;
   const luxuryApplies =
     input.isLuxuryProperty === true &&
@@ -269,7 +273,7 @@ export function computeBurdenedGiftResult(
   const gratuitousLuxuryApplied = gratuitousCorp ? undefined : gratuitousLuxury;
 
   const bg = calcBurdenedGiftTax(onerousTaxBase, gratuitousTaxBase, input.propertyType, taxBase, {
-    onerousRate: onerousCorp?.surchargeRate ?? onerousOtherRate,
+    onerousRate: onerousCorp?.surchargeRate ?? onerousOtherRate ?? (houseLand?.buildingOwner ? onerousBasicRate : undefined),
     gratuitousRate: gratuitousCorp?.surchargeRate ?? gratuitousOtherRate,
     pre16855HousingRate,
     nonprofitBusinessOperator,
@@ -307,6 +311,7 @@ export function computeBurdenedGiftResult(
     onerousTaxBase, bg.onerousRate, bg.onerousTax, input.propertyType, input.areaSqm,
     {
       acquisitionCause: "purchase",
+      isCoOwnershipSplit: houseLand?.buildingOwner === true,
       isSurcharged: onerousSurchargeRate !== undefined || onerousCorpSurcharged || !!onerousLuxuryApplied || !!onerousCorp,
       surchargeType: onerousEduType,
       isRuralRegion: input.isRuralRegion,
@@ -317,7 +322,7 @@ export function computeBurdenedGiftResult(
         : onerousSurchargeRate !== undefined
           ? SURCHARGE_BASE_STANDARD_RATE
           : onerousCorpSurcharged
-          ? getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate
+          ? getBasicRate(onerousRateBook, "purchase", taxBase, { pre16855HousingRate, nonRealtyKind }).rate
           : bg.onerousRate,
     }
   );

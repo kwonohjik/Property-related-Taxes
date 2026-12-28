@@ -5,8 +5,6 @@
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { determineAcquisitionTiming } from "./acquisition-timing";
 import { familySaleGiftorInput, resolveFamilySale } from "./acquisition-family-sale";
-import { isFamilySale } from "./acquisition-family-sale";
-import { convertsToWhole } from "./acquisition-low-price";
 import { assessGiftSurcharge } from "./acquisition-surcharge/multi-house";
 import { isCoOwnershipSplitHousing } from "./acquisition-surcharge/co-ownership-split";
 import { resolveTransitional17473 } from "./acquisition-surcharge/transitional-17473";
@@ -30,12 +28,12 @@ const acquisitionDateOf = (input: AcquisitionTaxInput) =>
   determineAcquisitionTiming({ ...input, deemedAcquisitionDate: input.balancePaymentDate }).acquisitionDate;
 
 /**
- * 부속토지만 취득 선택이 증여 중과 판정에만 쓰이는 입력인가 — 증여·기부·부담부증여와 2026.6.1. 전 가족 매매.
- * 이때는 저가 거래 환산(영 §11의3)의 두 시가표준액을 요구하지 않는다.
+ * 부속토지만 취득 선택이 증여 중과 판정에만 쓰이는 입력인가 — 증여·기부와 전부 증여로 계산하는 가족 매매(§7⑪).
+ * 이때는 두 시가표준액을 함께 요구하지 않는다. 매매 등 유상취득과 부담부증여 채무분은 구간 환산에 둘 다 쓴다.
  */
 export function houseLandForGiftOnly(input: AcquisitionTaxInput): boolean {
-  if (GIFT_CAUSES.includes(input.acquisitionCause)) return true;
-  return isFamilySale(input) && !convertsToWhole(acquisitionDateOf(input));
+  if (input.acquisitionCause === "gift" || input.acquisitionCause === "donation") return true;
+  return resolveFamilySale(input, acquisitionDateOf(input))?.outcome === "gift";
 }
 
 /** 시가표준액 입력 여부와 무관하게, 3억원 이상이면 증여 중과가 붙는 입력인가 */

@@ -32,6 +32,7 @@ import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import { parseISO } from "@/lib/tax-engine/utc-date";
 import { round2 } from "@/lib/tax-engine/area-utils";
 import { lookupSigungu } from "@/lib/korean-law/sigungu-codes";
+import { formWholeHouseShare } from "@/lib/calc/acquisition-tax-base-fields";
 
 const POP_CAUSES = ["purchase", "auction", "exchange", "new_construction"];
 const RURAL_CAUSES = ["new_construction", "extension", "reconstruction"];
@@ -160,10 +161,14 @@ export function unsoldAptCheckLines(form: FormState): string[] {
     lines.push("취득 당시의 가액: 계산할 때 정해지는 과세표준 — 6억원 이하 요건을 대조합니다");
   } else {
     // 공동명의는 엔진처럼 주택 전체 가액(지분 가액 ÷ 지분율 — 조세심판원 2025지2487 유추)으로 대조한다(AF-23)
-    const share = parseFloat(form.acquisitionOwnershipShare);
+    const share = formWholeHouseShare(form);
     const whole = reductionWholeHouseValue(base, share);
     const won = (n: number) => n.toLocaleString("ko-KR");
-    const shown = whole === base ? `${won(base)}원` : `주택 전체 가액 ${won(whole)}원(지분 가액 ${won(base)}원 ÷ 지분율 ${share})`;
+    const shown = whole === base
+      ? `${won(base)}원`
+      : typeof share === "object"
+        ? `전체 주택 가액 ${won(whole)}원(부속토지 취득가액 ${won(base)}원을 시가표준액 비율로 환산)`
+        : `주택 전체 가액 ${won(whole)}원(지분 가액 ${won(base)}원 ÷ 지분율 ${share})`;
     lines.push(`취득 당시의 가액: ${shown} — 6억원 이하 ${whole <= C.UNSOLD_PRICE_CAP ? "충족" : "초과"}`);
   }
   return lines;

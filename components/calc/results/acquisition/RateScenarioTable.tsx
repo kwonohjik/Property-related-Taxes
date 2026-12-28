@@ -136,7 +136,7 @@ export function RateScenarioTable({ result, isRegulatedArea: isRegulatedInput, i
     <div className="rounded-lg border border-border overflow-hidden">
       <div className="px-4 py-2.5 bg-muted/30 border-b">
         <p className="text-sm font-semibold">보유 주택 수별 세율 시뮬레이션</p>
-        <p className="text-xs text-muted-foreground">{result.housingShareRateBasis !== undefined ? `전체 주택 가액(지분 취득 — ${ACQUISITION.HOUSING_SHARE_RATE_BASIS})` : "현재 취득가액"} 기준 — {isLuxuryCorpProvisoHousing(result.propertyType, result.acquisitionCause) ? "강조 행이 현재 적용 세율" : "유상거래 주택 세율표 — 증여·상속·원시취득은 해당 행이 없어 강조하지 않음"}</p>
+        <p className="text-xs text-muted-foreground">{result.housingShareRateBasis !== undefined ? `전체 주택 가액(${result.isHouseLandRateBasis ? "부속토지만 취득" : "지분 취득"} — ${ACQUISITION.HOUSING_SHARE_RATE_BASIS})` : "현재 취득가액"} 기준 — {isLuxuryCorpProvisoHousing(result.propertyType, result.acquisitionCause) ? "강조 행이 현재 적용 세율" : "유상거래 주택 세율표 — 증여·상속·원시취득은 해당 행이 없어 강조하지 않음"}</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

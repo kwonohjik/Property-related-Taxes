@@ -48,6 +48,10 @@ import {
   provisoFromLuxuryFlag,
 } from "@/lib/tax-engine/acquisition-deemed-proviso";
 import { assessMajorShareholder } from "@/lib/tax-engine/acquisition-deemed";
+import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
+import { houseLandBuildingOwnerVisible } from "@/lib/calc/acquisition-tax-base-fields";
+import { houseLandRateVisible } from "@/lib/calc/acquisition-tax-base-fields";
+import { formWholeHouseShare } from "@/lib/calc/acquisition-tax-base-fields";
 
 // ============================================================
 // 예상 세율 라벨 — 세율·임계는 전부 엔진 export 단일 진실
@@ -166,9 +170,10 @@ function estimateHousingRateLabel(
   pre16855 = false,
   surchargeExcluded = false,
   specialLabel: string | null = null,
+  buildingOwnerLand = false,
 ): string {
   if (surchargeExcluded) {
-    return `${estimateHousingRateLabel(acqValue, 1, false, false, pre16855, false, specialLabel)} (중과 제외 §28의2)`;
+    return `${estimateHousingRateLabel(acqValue, 1, false, false, pre16855, false, specialLabel, buildingOwnerLand)} (중과 제외 §28의2)`;
   }
   // 공유물분할·이혼 재산분할은 §13의2 주택 중과 대상이 아니다 — 법인·주택 수 라벨보다 먼저
   if (specialLabel) return specialLabel;
@@ -177,6 +182,7 @@ function estimateHousingRateLabel(
   if (regulated && houseCount === 2) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_8)} (조정 2주택)`;
   if (!regulated && houseCount >= 4) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_12)} (비조정 4주택+)`;
   if (!regulated && houseCount >= 3) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_8)} (비조정 3주택)`;
+  if (buildingOwnerLand) return `${pct(getBasicRate("building", "purchase", acqValue).rate)} (부속토지 — 주택 세율 미적용 §11④)`;
   if (pre16855 && isPre16855MidBracket(acqValue)) {
     return `${pct(ACQUISITION_CONST.HOUSING_RATE_PRE_16855_MID)} (2020.1.1. 전 종전 세율)`;
   }
@@ -187,8 +193,14 @@ function estimateHousingRateLabel(
   return isInterpolated ? `${pct(rate)} (선형보간)` : pct(rate);
 }
 
+const isBuildingOwnerLand = (form: FormState) =>
+  form.isHouseLandOnly && form.isHouseLandBuildingOwner && houseLandBuildingOwnerVisible(form);
+
 /** 주택 세율 판정 가액 — 지분 취득이면 전체가액(§11①8호 후단, 엔진 housingShareRateBasis 단일 진실) */
 function housingRateBasisOf(form: FormState, acqValue: number): number {
+  const wholeShare = formWholeHouseShare(form);
+  // 부속토지만 유상취득 — 전체 주택 가액(엔진 resolveHouseLandRate와 같은 환산)
+  if (typeof wholeShare === "object" && houseLandRateVisible(form)) return reductionWholeHouseValue(acqValue, wholeShare);
   return housingShareRateBasis({
     propertyType: form.propertyType as PropertyObjectType,
     acquisitionCause: form.acquisitionCause as AcquisitionCause,
@@ -390,6 +402,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
             isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
             isSection28_2Excluded(form, acqValue),
             specialStandardRateLabel(form),
+            isBuildingOwnerLand(form),
           );
     } else {
       estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
@@ -436,6 +449,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
           isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
           isSection28_2Excluded(form, acqValue),
           specialStandardRateLabel(form),
+          isBuildingOwnerLand(form),
         );
   } else {
     estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);

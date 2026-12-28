@@ -202,6 +202,7 @@ export function normalizeAcquisitionForm(
     saleSellerRelation: (legacy.saleSellerRelation as string) ?? INITIAL_FORM.saleSellerRelation,
     saleProvenPayment: (legacy.saleProvenPayment as string) ?? INITIAL_FORM.saleProvenPayment,
     isHouseLandOnly: legacy.isHouseLandOnly === true,
+    isHouseLandBuildingOwner: legacy.isHouseLandBuildingOwner === true,
 
     contractDateBeforeRegulation: typeof legacy.contractDateBeforeRegulation === "boolean"
       ? (legacy.contractDateBeforeRegulation as boolean)
