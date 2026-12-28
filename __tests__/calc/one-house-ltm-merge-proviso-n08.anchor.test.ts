@@ -44,6 +44,7 @@ const base = {
   isFirstTransferredInMerge: true,
 };
 const REASON = { provisoReason: "unavoidable" };
+const HINT = "「§154① 단서 — 보유·거주 요건 면제 사유」에서 고르세요";
 const form = (over: Record<string, unknown> = {}) => buildCaseForm(mkCase(TODAY, { ...base, ...over }));
 const judge = (over: Record<string, unknown> = {}) => withToday(TODAY, () => runJudgment(form(over)));
 const errorsOf = (ve: string[]) => ve.filter((x) => x.startsWith("error"));
@@ -66,6 +67,20 @@ describe("N-08 — §155의2② 칩만으로도 §154① 단서가 열린다", (
   it("[대조] 사유를 고르지 않으면 과세", async () => {
     const r = await judge();
     expect(r.data.judgment.isExempt).toBe(false);
+  });
+
+  it("과세 사유에 단서 선택 안내 — 사유를 고르면 사라진다", async () => {
+    const reasonsOf = async (over: Record<string, unknown>) => {
+      const r = await judge(over);
+      return (r.data.judgment.unmetExceptions as { id: string; reasons: string[] }[])
+        .find((u) => u.id === "155-2-2-long-term-mortgage-merge")
+        ?.reasons.join(" ");
+    };
+    expect(await reasonsOf({})).toContain(HINT);
+    // 거주 6개월 — 3호(1년 이상 거주)를 골라도 여전히 미충족이지만 「고르세요」는 말하지 않는다
+    const chosen = await reasonsOf({ ...REASON, asset: { ...base.asset, residencePeriodMonthsAsset: "6" } });
+    expect(chosen).toContain("요건을 충족하지 않습니다");
+    expect(chosen).not.toContain(HINT);
   });
 
   it("계산기로 보낸 뒤에도 비과세", async () => {

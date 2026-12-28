@@ -467,6 +467,9 @@ function collectLongTermMortgageMergeUnmet(
     reasons.push(
       `${shortArticle(TRANSFER.ONE_HOUSE_REQUIREMENT)}① 보유 2년(취득 당시 조정대상지역이면 거주 2년 — 양도 주택이 담보주택이면 거주기간은 면제) 요건을 충족하지 않습니다.`,
     );
+    if (!input.oneHouseExemptionProviso) {
+      reasons.push("부득이한 사유·수용 등 면제 사유가 있으면 「§154① 단서 — 보유·거주 요건 면제 사유」에서 고르세요.");
+    }
   }
   if (reasons.length === 0) return [];
 
