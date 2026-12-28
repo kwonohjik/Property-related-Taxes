@@ -12,7 +12,7 @@
 
 import type { FamilyBusinessMediumGuard } from "../types/inheritance-family-business.types";
 import { INH } from "../legal-codes";
-import { statutoryHeirIds } from "../inheritance-legal-share";
+import { isSpouseSoleHeir, statutoryHeirIds } from "../inheritance-legal-share";
 import { inheritanceFilingMonths } from "../inheritance-gift-filing-era";
 import type {
   CalculationStep,
@@ -177,9 +177,7 @@ export function calcInheritanceDeductions(
   //    수유자·법인·비상속인 "기타"·앞 순위가 있는 뒤 순위 친족(배우자가 있을 때 형제자매 등)은 상속인이 아니므로
   //    빼고 판정한다(statutoryHeirIds 단일 진실 — 대습상속인·상속포기자 포함).
   const statutoryIds = statutoryHeirIds(input.heirs);
-  const realHeirs = input.heirs.filter((h) => statutoryIds.has(h.id));
-  const isSpouseSoleHeir =
-    realHeirs.length > 0 && realHeirs.every((h) => h.relation === "spouse");
+  const spouseSoleHeir = isSpouseSoleHeir(input.heirs);
   // §21① 단서: 정기신고(§67)·기한후신고(국기법 §45의3) 모두 없는 완전 무신고 시 일괄공제 5억 고정.
   //   (기초+인적이 5억을 초과해도 5억만. 2020.1.1. 이후 기한후신고는 단서 미해당 → 본문 max 유지,
   //   그 전 기한후신고는 당시 단서가 §67 신고만 적어 5억 고정 — LUMP_SUM_LATE_FILING_MAX_FROM.)
@@ -188,15 +186,15 @@ export function calcInheritanceDeductions(
   const lateFiledBefore2020 = input.lateFiledBefore2020 === true;
   const chosenMethod: "lump_sum" | "itemized" = isNonResident
     ? "itemized" // C-12: 비거주자는 §21 일괄공제(5억) 배제 → 기초공제(§18)만 (personalTotal=0이라 itemized=2억)
-    : isSpouseSoleHeir
+    : spouseSoleHeir
     ? "itemized" // §21② 최우선 — 일괄공제(단서 5억 포함) 배제
     : isUnfiled || lateFiledBefore2020
       ? "lump_sum" // §21① 단서 — 5억 고정
       : LUMP_SUM_DEDUCTION >= itemizedTotal
         ? "lump_sum" // 본문 max
         : "itemized";
-  const lumpSumForcedByUnfiled = !isSpouseSoleHeir && isUnfiled;
-  const forcedByPre2020LateFiling = !isSpouseSoleHeir && !isUnfiled && lateFiledBefore2020;
+  const lumpSumForcedByUnfiled = !spouseSoleHeir && isUnfiled;
+  const forcedByPre2020LateFiling = !spouseSoleHeir && !isUnfiled && lateFiledBefore2020;
   const chosenBasicPersonal =
     chosenMethod === "lump_sum" ? LUMP_SUM_DEDUCTION : itemizedTotal;
 
@@ -208,7 +206,7 @@ export function calcInheritanceDeductions(
     lumpSumAmount: LUMP_SUM_DEDUCTION,
     selectedAmount: chosenBasicPersonal,
     selectedMethod: chosenMethod,
-    spouseSoleHeirExclusion: isSpouseSoleHeir,
+    spouseSoleHeirExclusion: spouseSoleHeir,
     forcedByUnfiled: lumpSumForcedByUnfiled,
     forcedByPre2020LateFiling,
   };
@@ -592,7 +590,7 @@ export function calcInheritanceDeductions(
     familyBusinessDetail,
     totalDeduction: limitedDeduction,
     chosenMethod,
-    lumpSumExcludedBySpouseSoleHeir: isSpouseSoleHeir,
+    lumpSumExcludedBySpouseSoleHeir: spouseSoleHeir,
     lumpSumForcedByUnfiled,
     breakdown,
     appliedLaws: [

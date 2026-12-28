@@ -38,7 +38,7 @@ import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
-import { substituteGroupRankMixedIssue } from "./inheritance-validate-substitute";
+import { substituteRankConflictIssue } from "./inheritance-validate-substitute";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { corporateShareholderInputIssue } from "./corporate-shareholder-input-issue";
@@ -73,6 +73,8 @@ import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
 import { exemptionOverEstateIssue } from "./inheritance-validate-exemption";
 import { exemptRecipientUnassignedIssue } from "./inheritance-validate-exemption";
+import { exemptOverReceivedIssue } from "./inheritance-validate-exemption";
+import { directDeductionOverEstateIssue } from "./inheritance-estate-ceiling";
 import { spouseActualOverCapIssue } from "./spouse-actual-cap-issue";
 import { inheritanceSplitPaymentResult } from "./inheritance-split-payment";
 import { inheritancePayableBaseTax } from "./inheritance-split-payment";
@@ -185,9 +187,9 @@ export function validateInheritanceTaxInput(
   }
   if (input.heirs.length === 0)
     return "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)";
-  // 대습 그룹의 원래순위 혼합 — ⑫·1단계 진행과 같은 술어. 뒤의 배분 검사(「수유자로 바꾸세요」)보다 먼저 원인을 말한다
-  const rankMixedErr = substituteGroupRankMixedIssue(input.heirs);
-  if (rankMixedErr) return rankMixedErr;
+  // 대습 원래순위 혼합 — ⑫·1단계 진행과 같은 술어. 뒤의 배분 검사(「수유자로 바꾸세요」)보다 먼저 원인을 말한다
+  const rankErr = substituteRankConflictIssue(input.heirs);
+  if (rankErr) return rankErr;
   const undividedErr = undividedWithoutHeirIssue(input.estateItems, input.heirs);
   if (undividedErr) return undividedErr;
   // 영리법인 주주의 납부의무자 범위(상속개시일별) — ⑫·단계 진행과 같은 술어
@@ -409,6 +411,12 @@ export function validateInheritanceTaxInput(
   // 추정상속재산의 상속인 아닌 배분(영리법인·수유자·비영리법인) — ⑫와 같은 술어 (N-20 · Q-19)
   const nonHeirPresumedErr = presumedNonHeirAllocationIssues(input)[0];
   if (nonHeirPresumedErr) return nonHeirPresumedErr.message;
+  // 비과세·불산입의 상속인별 몫 > 받은 재산 — 상속인 참조·배분 검사 뒤에 본다. ⑫·단계 진행과 같은 헬퍼
+  const overReceivedErr = exemptOverReceivedIssue(input);
+  if (overReceivedErr) return overReceivedErr;
+  // 순 금융재산·영농 직접 입력 > 상속재산가액 — ⑫·4단계 진행과 같은 헬퍼
+  const directOver = directDeductionOverEstateIssue(input);
+  if (directOver) return directOver.message;
 
   // §30 단기재상속 교차검증 — 자동 안분 fallback 금지 (feedback_no_silent_apportion_fallback)
   // ⑫와 같은 leaf(`shortTermReinheritIssue`). ⑧ 체크리스트 "shortTermReinherit" 비활성 시

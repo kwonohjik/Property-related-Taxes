@@ -222,13 +222,15 @@ export function buildBuppyo3Data(
 
   // ⑲~㉒ 기타 인적공제 — itemized 모드에서만 개별 표시(lump_sum은 일괄공제 5억으로 갈음).
   // 엔진 result.personalDeductionDetail 단일진실(재계산 0). H-50: 종전 null 하드코딩으로 소실.
+  //   비거주자는 detail에 계산값이 남아도 §20 공제가 0이다(§18 기초공제만) — 칸을 비운다(N-83).
   const pd = d.personalDeductionDetail;
+  const showPersonal = method === "itemized" && !isNonResident;
   const deduction: Buppyo3DeductionValues = {
     basic: method === "itemized" ? d.basicDeduction : null,
-    child: method === "itemized" ? (pd?.childDeduction ?? 0) : null,
-    minor: method === "itemized" ? (pd?.minorDeduction ?? 0) : null,
-    elderly: method === "itemized" ? (pd?.elderDeduction ?? 0) : null,
-    disabled: method === "itemized" ? (pd?.disabledDeduction ?? 0) : null,
+    child: showPersonal ? (pd?.childDeduction ?? 0) : null,
+    minor: showPersonal ? (pd?.minorDeduction ?? 0) : null,
+    elderly: showPersonal ? (pd?.elderDeduction ?? 0) : null,
+    disabled: showPersonal ? (pd?.disabledDeduction ?? 0) : null,
     lumpSum: method === "lump_sum" ? d.lumpSumDeduction : null,
     familyBusiness: d.familyBusinessDeduction,
     farming: d.farmingDeduction,
@@ -331,6 +333,8 @@ export function buildBesshi5Data(
 ): Besshi5Data | null {
   const fdd = result.deductionDetail.financialDeductionDetail;
   const finalDeduction = result.deductionDetail.financialDeduction;
+  // §22는 거주자 전용 — 비거주자는 detail에 금액이 남아도 신고서를 만들지 않는다(N-83)
+  if (result.decedentType === "non_resident") return null;
   if (!fdd || (fdd.netFinancial <= 0 && finalDeduction <= 0)) return null;
 
   // 신고인(대표 상속인) — 별지 제9호서식과 동일 도출(sortHeirs 1순위)

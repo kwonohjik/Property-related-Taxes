@@ -16,6 +16,7 @@
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import { isLumpSumFixedByLateFiling } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
+import { isSpouseSoleHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import type { FormState } from "./shared";
 import { resolveInheritanceFilingStatus } from "./shared";
 import type { Step4Autos } from "./steps";
@@ -87,7 +88,9 @@ export function InheritanceReviewSummary({
   // 적용 예정 공제 — buildInput과 동일 fallback(입력값 또는 자동 도출값) 기준.
   const deductions: string[] = [];
   deductions.push(
-    form.isUnfiled
+    isSpouseSoleHeir(form.heirs)
+      ? "기초+인적공제(배우자 단독 §21②)"
+      : form.isUnfiled
       ? "일괄공제 5억(무신고 §21① 단서)"
       : resolveInheritanceFilingStatus(form) === "late" && isLumpSumFixedByLateFiling(form.lateFilingDate)
         ? "일괄공제 5억(2020.1.1. 전 기한후신고 §21① 단서)"
@@ -111,6 +114,9 @@ export function InheritanceReviewSummary({
   )
     deductions.push("가업상속공제");
   if (form.casualtyLossEnabled) deductions.push("재해손실공제(§23)");
+
+  // 비거주자는 §18 기초공제만 — 나머지는 거주자의 사망에만 적용한다
+  const shownDeductions = form.decedentType === "non_resident" ? ["기초공제(비거주자 §18)"] : deductions;
 
   // 세액공제·납부 방법
   const credits: string[] = [];
@@ -179,7 +185,7 @@ export function InheritanceReviewSummary({
           적용 예정 상속공제
         </p>
         <div className="flex flex-wrap gap-1.5">
-          {deductions.map((d) => (
+          {shownDeductions.map((d) => (
             <Chip key={d}>{d}</Chip>
           ))}
         </div>

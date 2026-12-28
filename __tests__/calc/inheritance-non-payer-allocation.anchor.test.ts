@@ -150,7 +150,12 @@ describe("[N-07] 관계 × 배분 4종 — ⑧·단계 진행·⑫가 같이 막
       const nonHeirPresumed = presumedKind !== null && kind.title === "추정상속재산";
       it(`${card.title} × ${kind.title} → ${card.blocked || nonHeirPresumed ? "차단" : "통과"}`, () => {
         const heirs = [...CHILDREN, card.heir];
-        const alloc = kind.make(card.heir.id, 800_000_000);
+        const made = kind.make(card.heir.id, 800_000_000);
+        // 배분을 받는 사람의 비과세는 받은 재산 범위 안이어야 한다(받은 재산 초과는 별도 차단)
+        const alloc =
+          kind.title === "비과세" && !card.blocked
+            ? { ...made, estateItems: [{ ...ESTATE[0], heirAllocations: [...to(card.heir.id, 800_000_000), ...to("자녀1", 1_600_000_000)] }] }
+            : made;
         const input = inputOf(heirs, alloc);
         const fe = validateInheritanceTaxInput(input);
         const zod = zodAllocationIssues(input);

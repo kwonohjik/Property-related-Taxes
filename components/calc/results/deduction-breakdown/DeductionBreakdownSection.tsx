@@ -206,7 +206,7 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
           )}
 
           {/* ④ 금융재산공제 */}
-          {(dd.financialDeduction > 0 || hasSection22Excluded) && (
+          {!isNonResident && (dd.financialDeduction > 0 || hasSection22Excluded) && (
             <FinancialDeductionDetailCard
               detail={dd.financialDeductionDetail}
               triggerLabel="금융재산 공제 (§22)"
