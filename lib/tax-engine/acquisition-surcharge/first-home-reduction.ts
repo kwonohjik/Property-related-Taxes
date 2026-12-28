@@ -1,7 +1,7 @@
 import { resolveFirstHomeRegime } from "../acquisition-first-home-era";
 import { judgeFirstHomeEligibility } from "../acquisition-first-home-era";
 import { calcFirstHomeReductionAmount } from "../acquisition-first-home-era";
-import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "../acquisition-reduction-whole-value";
+import { reductionWholeHouseValue, reductionWholeHouseValueNotice, wholeHouseShare } from "../acquisition-reduction-whole-value";
 import { FIRST_HOME_ONEROUS_CAUSES } from "../acquisition-first-home-era";
 import { ACQUISITION } from "../legal-codes";
 import { applyRate } from "../tax-utils";
@@ -15,6 +15,7 @@ export function calcFirstHomeReduction(
     | "isFirstHome" | "propertyType" | "acquisitionCause" | "acquisitionValue" | "acquisitionTax"
     | "acquisitionDate" | "balanceDate" | "isMetropolitanRegion" | "firstHomeIncomeWithin70M" | "isSmallHouseFirstHome"
     | "isDepopulationAreaFirstHome" | "areaSqm" | "acquisitionOwnershipShare" | "acquiredBy"
+    | "isHouseLandOnly" | "standardValue" | "wholeHouseStandardValue"
   >,
 ): ExtendedSurchargeDecision["firstHomeReduction"] {
   if (!input.isFirstHome) return undefined;
@@ -46,10 +47,11 @@ export function calcFirstHomeReduction(
   const acquisitionDate = input.acquisitionDate ?? input.balanceDate ?? new Date().toISOString().slice(0, 10);
   const regime = resolveFirstHomeRegime(acquisitionDate);
   // 가액 요건(12억·소형 3억/6억·종전 3억/4억·1.5억)은 공유지분이어도 주택 전체 가액으로 판정 — 조세심판원 2025지2487
-  const wholeValue = reductionWholeHouseValue(input.acquisitionValue, input.acquisitionOwnershipShare);
+  const wholeShare = wholeHouseShare(input);
+  const wholeValue = reductionWholeHouseValue(input.acquisitionValue, wholeShare);
   const shareNotice = reductionWholeHouseValueNotice({
     reductionName: "생애최초 감면", legalBasis: `${ACQUISITION.FIRST_HOME_REDUCTION}①`,
-    shareValue: input.acquisitionValue, share: input.acquisitionOwnershipShare, byAnalogy: false,
+    shareValue: input.acquisitionValue, share: wholeShare, byAnalogy: false,
   });
   const shareNotices = shareNotice ? [shareNotice] : [];
   const judged = judgeFirstHomeEligibility({

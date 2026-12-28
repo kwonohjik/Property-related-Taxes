@@ -33,6 +33,7 @@ import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { validateFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { validateTaxBaseFields } from "@/lib/calc/acquisition-tax-base-fields";
+import { formWholeHouseShare } from "@/lib/calc/acquisition-tax-base-fields";
 import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
 import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
@@ -51,6 +52,7 @@ import { burdenedGiftSpecialRateIssue } from "@/lib/tax-engine/acquisition-burde
 import { formGiftStandardValueIssue } from "@/lib/calc/acquisition-gift-std-fields";
 import { formGiftWholeValueIssue } from "@/lib/calc/acquisition-gift-std-fields";
 import { formGiftHouseLandIssue } from "@/lib/calc/acquisition-gift-std-fields";
+import { formHouseLandConversionIssue } from "@/lib/calc/acquisition-gift-std-fields";
 import { formMergerDivisionIssue } from "@/lib/calc/acquisition-merger-fields";
 
 /**
@@ -78,7 +80,7 @@ export function validateAcquisitionCrossFields(
 
   // ── step 1 (물건 상세)·step 3 (전체 주택 시가표준액을 다시 보여 주는 단계) — 차량·기계장비 시가표준액 · 부속토지만 취득. ⑫와 같은 술어 ──
   if (step === 1 || step === 3) {
-    const msg = validateTaxBaseFields(form);
+    const msg = validateTaxBaseFields(form) ?? formHouseLandConversionIssue(form);
     if (msg) return msg;
   }
 
@@ -130,7 +132,7 @@ export function validateAcquisitionCrossFields(
       areaSqm: Number.isFinite(area) ? area : undefined,
       // ④가 보내는 값 그대로(비유상 0 · 연부 회차 합산) — ⑫와 같은 가액을 본다.
       // 공유지분은 주택 전체 가액(지분 가액 ÷ 지분율 — ④는 주택·지분 < 1일 때 지분을 싣는다 · 조세심판원 2025지2487)
-      acquisitionValue: reductionWholeHouseValue(formReportedPrice(form), parseFloat(form.acquisitionOwnershipShare)),
+      acquisitionValue: reductionWholeHouseValue(formReportedPrice(form), formWholeHouseShare(form)),
       isMetropolitanRegion: form.isMetropolitanRegion,
     });
     if (small) return smallHouseIssueMessage(small, form.isMetropolitanRegion);

@@ -24,7 +24,7 @@ export interface AcquisitionResultContext
   extends Pick<
     StepsArg,
     | "input" | "effectiveInput" | "taxBaseResult" | "taxBase" | "basicRateDecision" | "corpSurchargeResult"
-    | "surchargeDecision" | "specialRateResult" | "shareRateBasis" | "finalRate" | "acquisitionTax"
+    | "surchargeDecision" | "specialRateResult" | "shareRateBasis" | "houseLand" | "finalRate" | "acquisitionTax"
     | "ruralSpecialTax" | "additional" | "totalTax" | "surchargeTypeForEdu"
   >,
     Pick<DetailArg, "specialRateType" | "selfCultivResult"> {
@@ -53,7 +53,7 @@ export interface AcquisitionResultContext
 export function assembleAcquisitionResult(ctx: AcquisitionResultContext): AcquisitionTaxResult {
   const {
     input, effectiveInput, targetDate, steps, warnings, legalBasis, taxBaseResult, taxBase, basicRateDecision,
-    corpSurchargeResult, surchargeDecision, specialRateResult, specialRateType, selfCultivResult, shareRateBasis,
+    corpSurchargeResult, surchargeDecision, specialRateResult, specialRateType, selfCultivResult, shareRateBasis, houseLand,
     finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax, surchargeTypeForEdu, reduction, timingResult,
     housingRateEra, transitional17473, pre17473, resolvedHouseCount, houseCountDetail, deemedDetailResult,
     burdenedGiftBreakdown, burdenedParts, burdenedLuxury, burdenedCorp, natHousingEcho, familySaleOutcome,
@@ -62,7 +62,7 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
   // ── 계산 과정 정리 · P2 상세 결과 구성 (결과 UI 상세 표시용 — acquisition-tax-steps.ts) ──
   steps.push(...buildMainTaxSteps({
     input, effectiveInput, taxBaseResult, taxBase, basicRateDecision, corpSurchargeResult, surchargeDecision,
-    specialRateResult, shareRateBasis, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
+    specialRateResult, shareRateBasis, houseLand, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
     reductionSurtax, selfCultivationShare: bestReduction.eligibleAreaShare, stacked,
     burdened: burdenedGiftBreakdown && burdenedParts ? { breakdown: burdenedGiftBreakdown, parts: burdenedParts } : undefined,
@@ -92,6 +92,7 @@ export function assembleAcquisitionResult(ctx: AcquisitionResultContext): Acquis
     acquisitionCause: input.acquisitionCause,
     acquisitionValue: taxBase,
     ...(shareRateBasis !== undefined ? { housingShareRateBasis: shareRateBasis } : {}),
+    ...(houseLand?.rateBasis !== undefined ? { isHouseLandRateBasis: true } : {}),
 
     taxBase,
     taxBaseMethod: taxBaseResult.method,

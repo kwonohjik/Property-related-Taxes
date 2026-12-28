@@ -6,6 +6,8 @@ import { giftSurchargeNeedsStandardValue } from "@/lib/tax-engine/acquisition-gi
 import { giftSurchargeStandardValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
 import { giftSurchargeNeedsWholeValue } from "@/lib/tax-engine/acquisition-gift-std-value";
 import { giftSurchargeWholeValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
+import { houseLandForGiftOnly } from "@/lib/tax-engine/acquisition-gift-std-value";
+import { houseLandOnlyIssue } from "@/lib/tax-engine/acquisition-low-price";
 import type { AcquisitionTaxInput } from "@/lib/tax-engine/types/acquisition.types";
 import type { FormState } from "@/components/calc/acquisition/shared";
 
@@ -19,4 +21,9 @@ export const formGiftWholeValueIssue = (form: FormState) => giftSurchargeWholeVa
 export const formGiftHouseLandIssue = (form: FormState) => {
   const body = bodyOf(form);
   return body.isHouseLandOnly ? giftSurchargeWholeValueIssue(body) : null;
+};
+/** 부속토지만 취득의 두 시가표준액(구간 환산·저가 거래 환산) — ⑫와 같은 술어 */
+export const formHouseLandConversionIssue = (form: FormState) => {
+  const body = bodyOf(form);
+  return houseLandForGiftOnly(body) ? null : houseLandOnlyIssue(body);
 };
