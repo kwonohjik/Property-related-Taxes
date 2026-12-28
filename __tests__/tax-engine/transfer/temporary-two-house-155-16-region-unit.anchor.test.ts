@@ -37,7 +37,7 @@ const meets = (from: string, to: string) =>
   } as NonNullable<TransferTaxInput["temporaryTwoHouse"]>, { previousHouseRegionCode: undefined, asOf: new Date("2026-08-01") });
 
 const screen = (from: string, to: string) =>
-  judgeRelocationRegion({ publicInstitutionRelocation: true, relocatedSigunguCode: from, newHouseSigunguCode: to })?.ok;
+  judgeRelocationRegion({ publicInstitutionRelocation: true, relocatedSigunguCode: from, newHouseSigunguCode: to, transferDate: "2026-08-01" })?.ok;
 
 describe("§155⑯ 판정 단위 — 광역시 전체·일반구의 소속 시 (E-1)", () => {
   it("같은 광역시 안의 다른 구(대구 동구 → 달서구) — 「이전한 시」 충족", () => {
@@ -112,5 +112,20 @@ describe("§155⑯ × 전남광주통합특별시 — 옛 광주 5개 자치구�
     const r = judge("2026-08-03", YEOSU);
     expect(r.isExempt).toBe(false);
     expect(r.undetermined.map((u) => u.id)).toContain(NOTICE);
+  });
+});
+
+describe("§155⑯ 화면 카드 — 군위 편입(2023.7.1.) 전 양도는 대구↔구미가 연접이 아니다 (D-54)", () => {
+  const card = (transferDate: string) =>
+    judgeRelocationRegion({
+      publicInstitutionRelocation: true,
+      relocatedSigunguCode: DAEGU_DONG,
+      newHouseSigunguCode: "4719000000", // 구미
+      transferDate,
+    })?.ok;
+
+  it("편입 전날 false · 편입일부터 true", () => {
+    expect(card("2023-06-30")).toBe(false);
+    expect(card("2023-07-01")).toBe(true);
   });
 });

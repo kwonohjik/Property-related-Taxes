@@ -33,6 +33,12 @@ import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
 import { isRetroSurchargeReliefPeriod, isSurchargeReliefPeriod } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 import { effectiveWasRegulatedAtAcquisition } from "@/lib/calc/effective-regulated-at-acquisition";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { buildFinalHouseRestartPayload } from "@/lib/calc/final-house-restart";
+import { buildExemptionProvisoPayload } from "@/lib/calc/exemption-proviso-payload";
+import { toEngineOneHouseExemptionProviso, type OneHouseExemptionProvisoApiPayload } from "@/lib/api/exemption-proviso-coerce";
+import { toEngineFinalHouseRestart, type FinalHouseRestartApiPayload } from "@/lib/api/final-house-restart-coerce";
+import { meetsOneHouseHoldingResidence } from "@/lib/tax-engine/transfer-tax-exemption-requirements";
+import { ONE_HOUSE_RESIDENCE } from "@/lib/tax-engine/legal-codes/transfer-one-house";
 import { threeHouseMergeRequirementsHold } from "@/lib/tax-engine/one-house/merge-confirm-warnings";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { buildSameHouseholdInheritancePayload } from "@/lib/calc/transfer-tax-api-helpers";
@@ -422,13 +428,15 @@ export function giftBurdenedMergeAgeError(bgt: BurdenedGiftTransferTaxInput): st
 /**
  * 입력 화면의 「세대 3주택 합가 특례는 판정하지 않습니다」 카드를 띄울지 — 결과 화면의 엔진 고지
  * (`mergeConfirmWarnings`)와 **같은 술어**다: 증여자 세대가 1세대(ON)이고 주택 수 3이며 합가 특례 요건
- * (먼저 양도 · 합가일 이전 취득 · 기한 내 · 합가 후 양도 · 동거봉양이면 직계존속 연령)이 모두 설 때만. 1세대 OFF면 구성과 무관하게 과세라
+ * (먼저 양도 · 합가일 이전 취득 · 기한 내 · 합가 후 양도 · 동거봉양이면 직계존속 연령)과 §154① 보유·거주 요건(D-93 · Q-31)이 모두 설 때만. 1세대 OFF면 구성과 무관하게 과세라
  * 계산기로 안내하지 않는다(토글 아래 1세대 안내가 먼저 보인다 — 결정 #24 조건 5 · #25 조건 1).
  * 증여 화면 양도일은 증여일(`transferDate`) — 모르면 요건을 알 수 없어 띄우지 않는다(결과 고지가 이어받는다).
+ * 엔진의 「비과세·부분 비과세가 아님」 관문은 입력 화면이 결과를 모르므로 보지 않는다.
  */
 export function giftBurdenedThreeHouseMergeNoticeNeeded(
   bgt: BurdenedGiftTransferTaxInput,
   transferDate: string | undefined,
+  regionCode: string | undefined,
 ): boolean {
   if (bgt.isOneHousehold !== true || (bgt.householdHousingCount ?? 1) !== 3) return false;
   const transfer = toOptionalDate(transferDate);
@@ -443,7 +451,46 @@ export function giftBurdenedThreeHouseMergeNoticeNeeded(
     isFirstTransferredInMerge: bgt.isFirstTransferredInMerge === true,
     acquisitionDate: acquisition,
     transferDate: transfer,
-  });
+  }) && giftBurdenedMeetsHoldingResidence(bgt, transferDate, regionCode, acquisition, transfer);
+}
+
+/**
+ * §154① 보유·거주 요건 — 결과 고지와 같은 엔진 술어에, ④가 싣는 leaf와 route가 쓰는 날짜 변환을 그대로 넣는다.
+ */
+function giftBurdenedMeetsHoldingResidence(
+  bgt: BurdenedGiftTransferTaxInput,
+  giftDate: string | undefined,
+  regionCode: string | undefined,
+  acquisitionDate: Date,
+  transferDate: Date,
+): boolean {
+  const slice = giftBurdenedOneHouseSlice(bgt, giftDate);
+  const proviso = buildExemptionProvisoPayload(slice, giftBurdenedProvisoMode(bgt)) as {
+    oneHouseExemptionProviso?: OneHouseExemptionProvisoApiPayload;
+  };
+  const restart = buildFinalHouseRestartPayload(slice, giftBurdenedFinalHouseRestartInScope(bgt, giftDate)) as {
+    finalOneHouseRestart?: FinalHouseRestartApiPayload;
+  };
+  const inherited = buildGiftBurdenedInheritancePayload(bgt, true);
+  return meetsOneHouseHoldingResidence(
+    {
+      acquisitionDate,
+      transferDate,
+      householdHousingCount: 3,
+      residencePeriodMonths: bgt.residencePeriodMonths ?? 0,
+      wasRegulatedAtAcquisition: bgt.wasRegulatedAtAcquisition ?? false,
+      regionCode,
+      regionInDesignatedDistrict: regionCode ? bgt.regionInDesignatedDistrict : undefined,
+      acquisitionCause: inherited.acquisitionCause as "inheritance" | undefined,
+      decedentSameHouseholdBeforeInheritance: inherited.decedentSameHouseholdBeforeInheritance as boolean | undefined,
+      decedentCohabitationHoldingStartDate: toOptionalDate(inherited.decedentCohabitationHoldingStartDate as string | undefined),
+      decedentCohabitationResidenceMonths: inherited.decedentCohabitationResidenceMonths as number | undefined,
+      winWinRentalHouse: giftBurdenedWinWinInScope(bgt) ? toWinWinRentalHouseFact(giftBurdenedWinWinSlice(bgt)) : undefined,
+      oneHouseExemptionProviso: toEngineOneHouseExemptionProviso(proviso.oneHouseExemptionProviso),
+      finalOneHouseRestart: toEngineFinalHouseRestart(restart.finalOneHouseRestart),
+    },
+    { minHoldingYears: 2, ...ONE_HOUSE_RESIDENCE },
+  );
 }
 
 /** ④ — 계산기와 같은 leaf. 게이트 밖이면 키 없음. */

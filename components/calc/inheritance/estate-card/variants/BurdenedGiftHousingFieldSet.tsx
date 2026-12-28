@@ -437,7 +437,7 @@ dateToStr(bgt.temporaryTwoHouse?.newAcquisitionDate)
                 onChange={(p) =>
                   set({ temporaryTwoHouse: { ...bgt.temporaryTwoHouse!, ...giftBurdenedDeadlineExceptionPatch(p) } })
                 }
-                relocationRegionVerdict={judgeRelocationRegion(deadlineFields)}
+                relocationRegionVerdict={judgeRelocationRegion({ ...deadlineFields, transferDate })}
                 onNewHouseAddress={(v) =>
                   set({
                     temporaryTwoHouse: {
@@ -495,7 +495,7 @@ dateToStr(bgt.temporaryTwoHouse?.newAcquisitionDate)
       )}
       {/* 세대 3주택 + 합가일 — 이 화면에는 세대 보유 주택 목록이 없어 3주택 합가 특례(일시적 2주택 중첩·이중 합가)를 판정하지 않는다
           (결정 #25 C · #26 B). 게이트는 결과 화면 엔진 고지와 같은 술어다 — 1세대 ON · 주택 수 3 · 합가 요건 성립(결정 #24 조건 5 · #25 조건 1). */}
-      {giftBurdenedThreeHouseMergeNoticeNeeded(bgt, transferDate) && (
+      {giftBurdenedThreeHouseMergeNoticeNeeded(bgt, transferDate, regionCode) && (
         <ToneCard tone="amber" title="세대 3주택 합가 특례는 이 화면에서 판정하지 않습니다 (확인 필요)" className="py-2">
           <p data-testid="bg-three-house-merge-notice" className="text-xs">
             일시적 2주택(§155①)과 합가가 겹친 경우, 혼인·동거봉양 이중 합가는 보유 주택 목록이 있어야 판정할 수 있습니다. 이 화면에는 목록 입력 칸이

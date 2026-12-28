@@ -135,8 +135,9 @@ export function Step2({ form, onChange, menu = "one_house" }: Props) {
           form.newHouseSigunguCode,
           derivedNewHouse?.newHouseRegionCode,
         ),
+        transferDate: form.transferDate,
       }),
-    [form.publicInstitutionRelocation, form.relocatedSigunguCode, form.newHouseSigunguCode, derivedNewHouse?.newHouseRegionCode],
+    [form.transferDate, form.publicInstitutionRelocation, form.relocatedSigunguCode, form.newHouseSigunguCode, derivedNewHouse?.newHouseRegionCode],
   );
 
   /**

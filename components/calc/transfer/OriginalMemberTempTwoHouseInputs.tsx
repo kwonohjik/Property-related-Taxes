@@ -135,6 +135,7 @@ export function OriginalMemberTempTwoHouseInputs({ row, idx, transferDate, onCha
             publicInstitutionRelocation: relocation,
             relocatedSigunguCode: row.originalMemberRelocatedSigunguCode || undefined,
             newHouseSigunguCode,
+            transferDate,
           })}
           newHouseLabel="기존주택"
           newHouseLocationNote={

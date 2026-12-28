@@ -186,6 +186,16 @@ describe("UI-M2 세대 3주택 + 합가 요건 성립 안내 (#24 조건 5 · #2
     renderGift(item({ ...PC, parentalCareParentAge: "none" }));
     expect(NOTICE()).toBeNull();
   });
+  it("★ D-93 — §154① 보유·거주 요건 미달이면 안내 없음(엔진 고지와 같은 술어 · Q-31)", () => {
+    renderGift(item({ ...HOLDS, marriageDate: "2025-01-01", acquisitionDate: new Date("2024-12-01") })); // 보유 6개월
+    expect(NOTICE()).toBeNull();
+    cleanup();
+    renderGift(item({ ...HOLDS, wasRegulatedAtAcquisition: true, acquisitionDate: new Date("2019-01-01"), residencePeriodMonths: 0 }));
+    expect(NOTICE()).toBeNull();
+    cleanup();
+    renderGift(item({ ...HOLDS, wasRegulatedAtAcquisition: true, acquisitionDate: new Date("2019-01-01"), residencePeriodMonths: 24 }));
+    expect(NOTICE()).not.toBeNull();
+  });
   it("부정 짝 — 주택 수 2 · 합가일 없는 3주택은 안내 없음", () => {
     renderGift(item({ ...HOLDS, householdHousingCount: 2 }));
     expect(NOTICE()).toBeNull();
