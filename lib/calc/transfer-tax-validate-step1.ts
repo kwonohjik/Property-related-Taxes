@@ -257,7 +257,8 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   }
 
   // ⑧ 양도 주택이 기존주택의 연장이면 헐기 전 주택 취득일 필수 — ⑤ `HousesListSection`·④ `deriveCalcTemporaryTwoHouse`와 같은 leaf(결정 #43 하위 2).
-  const sellingOrigin = sellingHouseOriginIssue(householdView.assets?.[0], sellingOriginHouseRows(form)); // NH-14 후속 — 양도 주택 = 세대 기준 자산 · 카드 임대 호는 원래 폼으로 센다(SR1225-10)
+  // 원조합원 토글은 ⑤가 **첫 자산**으로 그린다 — 첫 자산이 주택이 아니면 화면에 없다.
+  const sellingOrigin = sellingHouseOriginIssue(householdView.assets?.[0], sellingOriginHouseRows(form), form.assets?.[0]?.assetKind === "housing"); // NH-14 후속 — 양도 주택 = 세대 기준 자산 · 카드 임대 호는 원래 폼으로 센다(SR1225-10)
   if (sellingOrigin) issues.push({ step, field: sellingOrigin.field as "sellingHouseExistingAcquisitionDate", message: sellingOrigin.message });
   const rebuild = selfRebuildIssue(householdView.assets?.[0]); // §154⑧1호
   if (rebuild) issues.push({ step, field: rebuild.field as "selfRebuildDemolitionDate", message: rebuild.message });

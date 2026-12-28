@@ -24,10 +24,12 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { memberAcquisitionHoldsOldDate } from "@/lib/calc/selling-house-origin-scope";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 
 interface Props {
-  asset: Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate" | "sellingHouseApprovalDate" | "selfRebuildDemolitionDate" | "selfRebuildPriorResidenceMonths">;
+  asset: Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate" | "sellingHouseApprovalDate" | "selfRebuildDemolitionDate" | "selfRebuildPriorResidenceMonths"> &
+    Partial<Pick<AssetForm, "acquisitionDate" | "acquisitionCause" | "carryover">>; // 원조합원 「취득일」 = 헐기 전 날짜 판정
   onUpdate: (patch: Partial<Pick<AssetForm, "sellingHouseRebuildKind" | "sellingHouseExistingAcquisitionDate" | "sellingHouseApprovalDate" | "selfRebuildDemolitionDate" | "selfRebuildPriorResidenceMonths">>) => void;
   /** 판정 메뉴(Step2)에 렌더되는가 — 안내 문구만 가른다. 기본 false(계산기). */
   judgmentMenu?: boolean;
@@ -66,7 +68,7 @@ const selfRebuildHint = ({ noHouseRows, hasRights, hideSurchargeInputs }: HintSc
 const originalMemberMenuHint = ({ noHouseRows, hasRights, hideSurchargeInputs }: HintScope) => {
   const uses = [...(noHouseRows ? [] : ["일시적 2주택 선후"]), ...(hideSurchargeInputs ? [] : ["다주택 중과 한시 유예 보유기간 기산"])];
   return (
-    "원조합원 주택은 위 「취득일」에 헐기 전 종전주택 취득일을 넣는 것이 원칙입니다(같은 날짜를 여기에도)." +
+    "원조합원 주택은 위 「취득일」에 헐기 전 종전주택 취득일을 넣는 것이 원칙입니다(같은 날짜를 여기에도). 헐린 주택에서 거주한 기간은 「거주기간」에 합쳐 넣습니다." +
     (uses.length > 0 ? ` 이 날짜는 ${uses.join("와 ")}에 쓰입니다.` : "") +
     rightsNote(hasRights)
   );
@@ -103,6 +105,9 @@ function introText({ noHouseRows, hasRights, hideSurchargeInputs }: HintScope) {
 
 /** §154⑧1호 — 헐린 주택의 멸실일(자가 재건축)·거주 개월(자가 재건축·원조합원) */
 function SelfRebuildFields({ asset, onUpdate }: Pick<Props, "asset" | "onUpdate">) {
+  // 원조합원 「취득일」 = 헐기 전 날짜 — 「거주기간」이 전 기간을 받는다. 남은 값이 있으면 지울 수 있게 보인다(⑧이 막는다).
+  const merged = memberAcquisitionHoldsOldDate(asset);
+  const showMonths = !merged || !!asset.selfRebuildPriorResidenceMonths;
   return (
     <>
       {asset.sellingHouseRebuildKind === "self_rebuild" && (
@@ -118,6 +123,7 @@ function SelfRebuildFields({ asset, onUpdate }: Pick<Props, "asset" | "onUpdate"
             </p>
           </div>
       )}
+          {showMonths && (
           <div className="space-y-1.5" data-field="selfRebuildPriorResidenceMonths" data-testid="self-rebuild-prior-residence-months">
             <label className="text-sm font-medium">헐린 주택에서 거주한 개월 (선택)</label>
             <IntegerInput
@@ -128,6 +134,12 @@ function SelfRebuildFields({ asset, onUpdate }: Pick<Props, "asset" | "onUpdate"
               onChange={(v) => onUpdate({ selfRebuildPriorResidenceMonths: v === undefined ? "" : String(v) })}
             />
           </div>
+          )}
+          {merged && (
+            <p className="text-xs text-muted-foreground" data-testid="self-rebuild-residence-merged-hint">
+              「취득일」에 헐기 전 주택 취득일을 넣었으므로 헐린 주택에서 거주한 기간은 「거주기간」에 합쳐 넣습니다.
+            </p>
+          )}
         </>
   );
 }
@@ -171,7 +183,7 @@ export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false,
         {toggle("self_rebuild", "self-rebuild-toggle", "보유하던 주택을 헐고 다시 지은 주택",
           "헐기 전 주택의 보유·거주기간을 합산합니다(「소득세법 시행령」 제154조제8항제1호).")}
         {toggle("original_member_house", "original-member-rebuild-toggle", "원조합원으로 재개발·재건축한 주택",
-          "헐기 전 주택의 취득일부터 공사기간을 포함해 보유·거주기간을 합산합니다(「소득세법 시행령」 제154조제8항제1호).")}
+          "헐기 전 주택의 취득일부터 공사기간을 포함해 보유·거주기간을 합산합니다(「소득세법 시행령」 제154조제8항제1호). 「취득일」에는 새 주택의 사용승인일을 넣습니다 — 헐기 전 취득일을 넣었다면 아래에도 같은 날짜를 넣고 거주기간은 「거주기간」에 합쳐 넣으세요.")}
       </div>
     );
   }

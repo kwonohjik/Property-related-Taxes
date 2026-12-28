@@ -29,4 +29,16 @@ describe("자가 재건축 토글", () => {
     expect(screen.getByTestId("self-rebuild-demolition-date")).not.toBeNull();
     expect(screen.getByTestId("self-rebuild-prior-residence-months")).not.toBeNull();
   });
+  it("원조합원 「취득일」 = 헐기 전 날짜 — 거주 개월 칸 대신 안내, 남은 값이 있으면 지울 수 있게 보인다", () => {
+    const asset = {
+      sellingHouseRebuildKind: "original_member_house" as const,
+      sellingHouseExistingAcquisitionDate: "2018-01-01",
+      acquisitionDate: "2018-01-01",
+    };
+    const view = render(<SellingHouseOriginBlock asset={asset} onUpdate={() => {}} rebuildOnly />);
+    expect(screen.queryByTestId("self-rebuild-prior-residence-months")).toBeNull();
+    expect(screen.getByTestId("self-rebuild-residence-merged-hint")).not.toBeNull();
+    view.rerender(<SellingHouseOriginBlock asset={{ ...asset, selfRebuildPriorResidenceMonths: "12" }} onUpdate={() => {}} rebuildOnly />);
+    expect(screen.getByTestId("self-rebuild-prior-residence-months")).not.toBeNull();
+  });
 });

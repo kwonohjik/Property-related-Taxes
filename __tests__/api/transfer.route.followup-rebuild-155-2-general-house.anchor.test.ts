@@ -24,7 +24,6 @@ vi.mock("@/lib/api/rate-limit", async (importOriginal) => ({
 import { generalHouseRightAtInheritanceVisible } from "@/lib/calc/inheritance-general-house-scope";
 import { inheritedCountExcludedHouseIds } from "@/lib/calc/temp-two-house-candidate-exclusion";
 import { blockedFields, mkForm, row, run, type Obj } from "./_helpers/sr1225-card-only-forms";
-import { MIX, mkForm as mkMixedForm, run as runMixed } from "./_helpers/sr1225-mixed-forms";
 
 const PREDECESSOR = "2012-05-01";
 const SELF: Obj = { sellingHouseRebuildKind: "self_rebuild", sellingHouseExistingAcquisitionDate: PREDECESSOR, selfRebuildDemolitionDate: "2018-01-01" };
@@ -91,15 +90,6 @@ describe("§155② 상속주택 — 「상속개시 당시 보유한 주택」",
     const r = await run(house(SELF, "2021-03-01"));
     expect(r.totalTax).toBe(0);
     expect(r.warnings.join("\n")).not.toContain(GAP_NOTICE);
-  });
-
-  it("겸용 · 공사 중 상속개시 — 상속주택을 빼고 확인 필요", async () => {
-    const f = mkMixedForm({
-      transferDate: "2023-05-01", houses: [inheritedHouse()], form: { isRegulatedArea: false },
-      assets: [MIX({ ...SELF, acquisitionDate: "2020-07-01", landAcquisitionDate: "", mixedAcqLandPricePerSqmAtBuildingAcq: "1000000", residencePeriodMonthsAsset: "30" })],
-    });
-    const r = await runMixed(f);
-    expect(r.warnings.filter((w) => w.includes(GAP_NOTICE))).toHaveLength(1);
   });
 
   it("대조 — 상속개시가 헐기 전 주택 취득(2014)보다 앞서면 자가 재건축도 빼지 않는다", async () => {
