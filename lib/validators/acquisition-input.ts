@@ -11,6 +11,8 @@
  * 컴파일 타임 가드가 키 누락·타입 드리프트를 차단한다.
  */
 
+import { mergerDivisionInputIssue } from "@/lib/tax-engine/acquisition-merger-division";
+import { acquisitionDateFromBody } from "@/lib/calc/acquisition-date-from-body";
 import { natHousingInputIssue } from "@/lib/tax-engine/acquisition-nat-housing-scope";
 import { familySaleInputIssue } from "@/lib/tax-engine/acquisition-family-sale";
 import { NON_REALTY_KINDS, nonRealtyKindIssue } from "@/lib/tax-engine/acquisition-non-realty-rate";
@@ -408,6 +410,7 @@ export const acquisitionTaxInputSchema = z.object({
   // ─── 취득자 정보 ───
   acquiredBy: acquirerTypeSchema,
   isNonprofitBusinessOperator: z.boolean().optional(),
+  isMergerOrDivision: z.boolean().optional(),
   nonRealtyKind: z.enum(NON_REALTY_KINDS).optional(),
   vehiclePriceException: z.enum(VEHICLE_PRICE_EXCEPTIONS).optional(), // 차량·기계장비 사실상취득가격 인정 사유(영 §18의3①)
   inheritedVehicleExempt: z.enum(INHERITED_VEHICLE_EXEMPTS).optional(), // 사용할 수 없는 차량의 상속 비과세(§9⑦)
@@ -672,6 +675,9 @@ export const acquisitionTaxInputSchema = z.object({
   // 부담부증여와 함께 성립하지 않는 §15① 세율특례 — ⑧과 같은 술어
   const burdenedSpecialIssue = burdenedGiftSpecialRateIssue(d);
   if (burdenedSpecialIssue) issue(["specialRateType"], burdenedSpecialIssue);
+  // 법인 합병·분할(§11⑤)을 다른 원인·취득자·연부로 입력 — ⑧과 같은 술어
+  const mergerIssue = mergerDivisionInputIssue({ ...d, acquisitionDate: acquisitionDateFromBody(d.acquisitionCause, d), isInstallment: (d.installments?.length ?? 0) > 0 });
+  if (mergerIssue) issue([mergerIssue.path], mergerIssue.message);
   // 배우자·직계존비속 매매(§7⑪) — ⑧과 같은 술어
   const familySale = familySaleInputIssue({
     ...d, hasInstallments: (d.installments?.length ?? 0) > 0,

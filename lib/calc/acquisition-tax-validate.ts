@@ -51,6 +51,7 @@ import { burdenedGiftSpecialRateIssue } from "@/lib/tax-engine/acquisition-burde
 import { formGiftStandardValueIssue } from "@/lib/calc/acquisition-gift-std-fields";
 import { formGiftWholeValueIssue } from "@/lib/calc/acquisition-gift-std-fields";
 import { formGiftHouseLandIssue } from "@/lib/calc/acquisition-gift-std-fields";
+import { formMergerDivisionIssue } from "@/lib/calc/acquisition-merger-fields";
 
 /**
  * 단계 공통 cross-field 검증.
@@ -98,6 +99,12 @@ export function validateAcquisitionCrossFields(
   // ── step 5 (지분 칸) — 지분 취득의 3억 판정은 전체 주택 시가표준액. ⑫와 같은 술어 ──
   if (step === 5) {
     const msg = formGiftWholeValueIssue(form);
+    if (msg) return msg;
+  }
+
+  // ── step 4 (세율특례까지 고른 뒤) — 법인 합병·분할을 다른 원인·취득자·연부로 입력. ⑫와 같은 술어 ──
+  if (step === 4) {
+    const msg = formMergerDivisionIssue(form);
     if (msg) return msg;
   }
 

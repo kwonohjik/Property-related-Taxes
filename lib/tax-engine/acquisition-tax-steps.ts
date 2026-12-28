@@ -12,6 +12,7 @@ import { ACQUISITION_REDUCTION_NAMES } from "./acquisition-reduction-names";
 import type { ReductionSurtaxResult } from "./acquisition-reduction-surtax";
 import type { StackedSelection } from "./acquisition-reduction-select";
 import { buildLocalEducationTaxFormula } from "./acquisition-tax-rate";
+import { ACQUISITION_MERGER } from "./legal-codes/acquisition-merger";
 import { isRealtyProperty, ratePercentText } from "./acquisition-non-realty-rate";
 import type { AdditionalTaxInput, AdditionalTaxResult } from "./acquisition-tax-rate";
 import type { determineTaxBase } from "./acquisition-tax-base";
@@ -162,7 +163,7 @@ export function buildMainTaxSteps(ctx: {
               `${label}(과세표준 ${won(base)}): ${buildLocalEducationTaxFormula(part.eduSurchargeType, input.propertyType, cause)} = ${won(part.localEducationTax)}`,
             additional.localEducationTax
           )
-        : `${buildLocalEducationTaxFormula(surchargeTypeForEdu, input.propertyType, effectiveInput.acquisitionCause, input.specialRateType === "co_ownership_split")} = ${additional.localEducationTax.toLocaleString("ko-KR")}`,
+        : `${buildLocalEducationTaxFormula(surchargeTypeForEdu, input.propertyType, effectiveInput.acquisitionCause, input.specialRateType === "co_ownership_split" || basicRateDecision.legalBasis === ACQUISITION_MERGER.STANDARD_RATE)} = ${additional.localEducationTax.toLocaleString("ko-KR")}`,
       amount: additional.localEducationTax,
       legalBasis: ACQUISITION.LOCAL_EDUCATION_TAX,
     });

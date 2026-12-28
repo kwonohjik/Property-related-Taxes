@@ -7,6 +7,8 @@
  * computeAcquisitionSummary(form) 순수 함수로 합계 계산.
  */
 
+import { formMergerRate } from "@/lib/calc/acquisition-merger-fields";
+import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
 import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
 import { formFamilySale } from "@/lib/calc/acquisition-family-sale-fields";
 import { useMemo } from "react";
@@ -145,6 +147,11 @@ function specialStandardRateLabel(form: FormState): string | null {
   const burdenedWhole = burdenedGiftWholeSpecialRate(form);
   if (isOnerousDivorceDivision(form.propertyType, form.acquisitionCause, form.specialRateType) || burdenedWhole === "divorce_division") {
     return `${pct(getBasicRate(form.propertyType as PropertyObjectType, "gift", 0).rate)} (재산분할 — 무상취득 표준세율)`;
+  }
+  // 법인 합병·분할(§11⑤) — 비주택과 중과 제외 주택에 쓴다(주택은 호출부가 법인 중과 라벨을 먼저 고른다)
+  if (form.propertyType !== "housing" || isSection28_2Excluded(form, formReportedPrice(form))) {
+    const mergerRate = formMergerRate(form);
+    if (mergerRate !== null) return `${pct(mergerRate)} (합병·분할 표준세율)`;
   }
   if (form.specialRateType !== "co_ownership_split" || form.acquisitionCause === "burdened_gift" || isDeemedAcquisitionCause(form.acquisitionCause)) return null;
   return `${pct(ACQUISITION_CONST.CO_OWNERSHIP_SPLIT_RATE)} (공유물분할 표준세율)`;

@@ -6,6 +6,7 @@
  * 빈 값은 undefined로 정규화하여 전송. Zod 서버 스키마와 일치.
  */
 
+import { mergerToggleVisible } from "@/lib/calc/acquisition-merger-fields";
 import { familySaleBody } from "@/lib/calc/acquisition-family-sale-fields";
 import { relatedPartyVisible } from "@/lib/calc/acquisition-tax-base-fields";
 import { taxBaseBody } from "@/lib/calc/acquisition-tax-base-fields";
@@ -331,6 +332,8 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
 
   // 시행령 §22 비영리사업자(§11①2호 단서 2.8%) — 비영리법인 선택 시만 보인다(Step0). 다른 취득자로 바꾼 뒤 남은 값은 보내지 않는다
   if (form.acquiredBy === "nonprofit" && form.isNonprofitBusinessOperator) body.isNonprofitBusinessOperator = true;
+  // 법인 합병·분할(§11⑤) — 토글이 보일 때만 보낸다
+  if (mergerToggleVisible(form) && form.isMergerOrDivision) body.isMergerOrDivision = true;
   // 차량·기계장비·선박·항공기 종류(§12①) — 물건을 바꾸거나 간주취득으로 바꾼 뒤 남은 값은 보내지 않는다
   if (nonRealtyKindRequired(form)) body.nonRealtyKind = matchingNonRealtyKind(form.propertyType, form.nonRealtyKind);
 

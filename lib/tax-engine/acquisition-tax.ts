@@ -64,6 +64,9 @@ import {
 } from "./acquisition-corp-surcharge";
 import { demoteOutrankedCorpSurcharge } from "./acquisition-corp-surcharge";
 import { DIVORCE_DIVISION_GRATUITOUS_NOTICE, isOnerousDivorceDivision } from "./acquisition-divorce-division";
+import { resolveMergerDivisionRate } from "./acquisition-merger-division";
+import { withMergerTaxBase } from "./acquisition-merger-division";
+import { ACQUISITION_MERGER } from "./legal-codes/acquisition-merger";
 import { applySection15ProvisoToCorp, isLuxuryOutrankingSpecial, resolveCoOwnershipSplitMetroException, section15LuxuryOutrankNotice } from "./acquisition-corp-special-rate";
 import { annotateOutrankedProvisoMessage, section15ProvisoRuralNotice } from "./acquisition-corp-special-rate";
 import {
@@ -196,7 +199,11 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     warnings.push(...familySale.warnings);
     legalBasis.push(...familySale.legalBasis);
   }
-  const taxBaseResult = familySale?.taxBase ?? determineTaxBase(effectiveInput, timingResult.acquisitionDate);
+  // 법인 합병·분할(§11⑤) — 표준세율이 §11①7호다. 주택도 §11①8호(지분 후단·종전 2% 포함)가 아니다
+  const merger = resolveMergerDivisionRate({ ...input, ...effectiveInput }, timingResult.acquisitionDate);
+  warnings.push(...(merger?.warnings ?? []));
+  legalBasis.push(...(merger?.legalBasis ?? []));
+  const taxBaseResult = withMergerTaxBase(familySale?.taxBase ?? determineTaxBase(effectiveInput, timingResult.acquisitionDate), merger);
   warnings.push(...taxBaseResult.warnings);
   legalBasis.push(taxBaseResult.legalBasis);
 
@@ -249,12 +256,14 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   });
   warnings.push(...transitional17473.warnings);
 
+  const rateBookType = merger?.rate !== undefined ? "building" : effectiveInput.propertyType;
+
   // ── Step 5: 기본세율 결정 ──
   // P1-6 적용 시 effectiveInput.acquisitionCause = "gift"로 fallback되어 일반 무상취득 흐름.
   // §11①8호 후단 — 지분 취득 주택은 전체 주택의 취득당시가액(지분 가액 ÷ 지분율)으로 세율 판정 (교재 대조 T6)
   const isFamilySaleSplit = familySale?.outcome === "split";
   const shareRateBasis = housingShareRateBasis({
-    propertyType: effectiveInput.propertyType,
+    propertyType: rateBookType,
     acquisitionCause: isFamilySaleSplit ? "purchase" : effectiveInput.acquisitionCause,
     taxBase,
     acquisitionOwnershipShare: input.acquisitionOwnershipShare,
@@ -266,7 +275,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   }
   // §11①8호 연혁 — 2020.1.1. 전 취득·법률 제16855호 부칙 제14조면 6억 초과 9억 이하 2% (PR-3)
   const housingRateEra = resolveHousingRateEra({
-    propertyType: effectiveInput.propertyType,
+    propertyType: rateBookType,
     acquisitionCause: effectiveInput.acquisitionCause,
     acquisitionDate: timingResult.acquisitionDate,
     rateBasisValue: shareRateBasis ?? taxBase,
@@ -277,7 +286,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
   legalBasis.push(...housingRateEra.legalBasis);
   // §11①8호 후단(지분 → 전체가액 기준)은 2015.7.24. 이후 취득분부터 — 그 전 지분 취득은 지분 가액으로 판정
   const shareBasisIfInForce = housingShareRateBasis({
-    propertyType: effectiveInput.propertyType,
+    propertyType: rateBookType,
     acquisitionCause: isFamilySaleSplit ? "purchase" : effectiveInput.acquisitionCause,
     taxBase,
     acquisitionOwnershipShare: input.acquisitionOwnershipShare,
@@ -306,7 +315,9 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     && isRealtyProperty(effectiveInput.propertyType); // §11①은 부동산 세율 — 그 밖의 물건은 §12①
   const rawBasicRateDecision = isCoSplitStandardRate
     ? { ...decidedBasicRate, appliedRate: ACQUISITION_CONST.CO_OWNERSHIP_SPLIT_RATE, rateType: "basic" as const, legalBasis: ACQUISITION.RATE_CO_OWNERSHIP_SPLIT }
-    : decidedBasicRate;
+    : merger?.rate !== undefined
+      ? { ...decidedBasicRate, appliedRate: merger.rate, rateType: "basic" as const, legalBasis: ACQUISITION_MERGER.STANDARD_RATE }
+      : decidedBasicRate;
   const nonRealty = nonRealtyNotices({ propertyType: effectiveInput.propertyType, acquisitionCause: effectiveInput.acquisitionCause, nonRealtyKind: input.nonRealtyKind });
   warnings.push(...nonRealty.warnings);
   legalBasis.push(...nonRealty.legalBasis);
@@ -645,7 +656,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     // §15① 특례는 특례 전 §11·§12 세율 — §151①1호 본문의 기준이 §11·§12 세율이다.
     basicRate: specialRateResult.isApplied ? specialRateResult.basicRate : effectiveBasicRate,
     isSpecialRate: specialRateResult.isApplied,
-    isCoOwnershipSplit: isCoSplitStandardRate,
+    isCoOwnershipSplit: isCoSplitStandardRate || merger?.rate !== undefined,
     nonRealtyKind: input.nonRealtyKind,
   };
   const mainAdditional = burdenedAdditional ?? deemedBucketAdditional ?? calcTaxWithAdditional(
