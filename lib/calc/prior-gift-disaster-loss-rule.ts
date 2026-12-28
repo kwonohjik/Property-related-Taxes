@@ -43,7 +43,7 @@ export const PRIOR_GIFT_DISASTER_LOSS_HINT =
 export const PRIOR_GIFT_DISASTER_LOSS_DOUBLE_WARNING =
   "「사전증여 증여재산공제 합계」를 직접 입력하지 않았고, 상속세 과세가액에 가산하는 사전증여(특례 증여 제외)가 모두 과세표준이 " +
   "입력된 행(이력에서 불러온 행 포함)입니다. 그 회차에 §54 재해손실공제를 받았다면 과세표준에 이미 반영되어 있어 이 칸의 금액이 " +
-  "한 번 더 빠질 수 있습니다(이중 차감). 과세표준이 비어 있는 행의 §54만 넣거나, 이 칸을 비우세요. 계산은 입력한 값대로 진행합니다.";
+  "한 번 더 빠질 수 있습니다(이중 차감). 과세표준에 §54가 이미 반영돼 있으면 이 칸을 비우세요. 계산은 입력한 값대로 진행합니다.";
 
 export interface PriorGiftDisasterLossSlice extends ChecklistFormSlice {
   priorGifts: PriorGift[];
