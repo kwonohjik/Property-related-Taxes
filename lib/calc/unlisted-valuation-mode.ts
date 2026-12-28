@@ -36,6 +36,7 @@ import { VALUATION } from "@/lib/tax-engine/legal-codes";
 
 /**
  * 비상장주식 EstateItem에서 비활성 모드의 데이터를 제거해 엔진에 전달할 정제된 객체를 반환.
+ * 정식평가인데 자산명이 비었으면 법인명을 자산명으로 채운다.
  *
  * 폼 state는 변경하지 않음. 반환값은 엔진/사이드바 전달용.
  */
@@ -60,6 +61,14 @@ export function isSimpleModeUnlisted(item: EstateItem): boolean {
 }
 
 export function resolveActiveUnlistedValuation(item: EstateItem): EstateItem {
+  const active = stripInactiveUnlistedValuation(item);
+  // 정식평가 화면에는 자산명 칸이 없다 — 자산명이 비면 법인명을 자산명으로 싣는다(④·⑧·결과뷰·PDF 공용 · store에는 쓰지 않는다).
+  //   간편평가 모드는 위에서 V2를 걷었으므로 숨은 법인명을 쓰지 않는다.
+  const corpName = active.unlistedStockValuationV2?.corpName?.trim();
+  return corpName && !active.name?.trim() ? { ...active, name: corpName } : active;
+}
+
+function stripInactiveUnlistedValuation(item: EstateItem): EstateItem {
   if (item.category !== "unlisted_stock") return item;
 
   // 모드 판정 (레거시 fallback 포함)

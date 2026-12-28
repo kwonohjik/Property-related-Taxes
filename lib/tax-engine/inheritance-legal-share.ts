@@ -45,11 +45,12 @@ export function isRealHeir(h: Heir): boolean {
 }
 
 /**
- * 상속을 포기한 배우자·1·2순위 혈족 상속인 — 배우자·직계비속·직계존속인데 isHeir===false(대습 아님).
+ * 상속을 포기한 배우자·1·2·3순위 혈족 상속인 — 배우자·직계비속·직계존속·형제자매인데 isHeir===false(대습 아님). 4촌·대습상속인은 범위 밖.
+ *   화면에서 이 관계에 isHeir===false를 쓰는 곳은 「상속포기」 칸뿐이다 — 앞 순위가 있어 상속인이 아닌 형제자매는 isHeir를 비워 두고 순위로 가린다.
  *   상증법 §2 4호: "상속인"에 「민법」 §1019①에 따라 상속을 포기한 사람을 포함한다.
  *   "기타"(며느리·사위 등)의 isHeir===false는 비상속인 뜻이라 여기에 넣지 않는다.
- *   피대습자(사망·결격 자녀)는 Heir로 넣지 않는 계약(`substituteGroupId` 그룹키 방식)이라
- *   isHeir===false 자녀·직계존속은 포기자로 읽는다.
+ *   피대습자(사망·결격 자녀·형제자매)는 Heir로 넣지 않는 계약(`substituteGroupId` 그룹키 방식)이라
+ *   isHeir===false 자녀·직계존속·형제자매는 포기자로 읽는다.
  *   쓰는 곳: §21②(배우자 단독) · §19①1호 D(포기하지 아니한 경우의 배우자 법정상속분) ·
  *   §19①1호 B·§24①1호(상속인이 아닌 자에게 유증 — 포기자는 상속인이라 빠진다).
  *   민법상 법정상속분 배분(미배분 자산)에는 쓰지 않는다 — 포기자 몫은 다른 상속인에게 귀속(민법 §1043).
@@ -58,7 +59,7 @@ export function isRenouncedHeir(h: Heir): boolean {
   return (
     h.isHeir === false &&
     h.substituteGroupId == null &&
-    (h.relation === "spouse" || h.relation === "child" || h.relation === "lineal_ascendant")
+    (h.relation === "spouse" || h.relation === "child" || h.relation === "lineal_ascendant" || h.relation === "sibling")
   );
 }
 

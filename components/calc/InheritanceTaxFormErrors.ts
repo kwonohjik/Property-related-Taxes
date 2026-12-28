@@ -9,6 +9,7 @@ import { substituteRankIssue } from "@/lib/calc/inheritance-validate-substitute"
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
+import { duplicateCohabitantIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { unrealDeathDateMessage } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
@@ -258,6 +259,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       deathDate: form.deathDate || undefined,
     });
     if (fetusIssue) errors.push(fetusIssue.message);
+    // 상속인을 동거가족에 다시 넣은 입력 — 두 카드 모두 이 단계에 있다. 최종 ⑧·⑫와 같은 술어
+    const [duplicateCohabitant] = duplicateCohabitantIssues(form.heirs, form.cohabitantDependents);
+    if (duplicateCohabitant) errors.push(duplicateCohabitant.message);
     // 영리법인 주주의 납부의무자 범위(상속개시일별) — 주주 칸이 이 단계의 상속인 편집 모달에 있다. 최종 ⑧·⑫와 같은 술어
     const shareholderEraErr = corporateShareholderEraIssue(form.heirs, form.deathDate || undefined);
     // 주주 성명 빈칸·지분율 합 100% 초과 — 같은 모달의 주주 칸. 최종 ⑧과 같은 술어·순서

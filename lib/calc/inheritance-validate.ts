@@ -38,6 +38,7 @@ import { emptyEstateIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { duplicateCohabitantIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { substituteRankConflictIssue } from "./inheritance-validate-substitute";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
@@ -107,7 +108,6 @@ import {
   validateFamilyBusinessEstateItem,
   validateFamilyBusinessDates,
   validateFamilyBusinessEnterpriseSize,
-  validateAdditionalFamilyBusinesses,
   validateFinancialSavingsFields,
   validateCryptoFields,
   validateEstateItemAllocations,
@@ -122,7 +122,6 @@ export {
   validateFamilyBusinessEstateItem,
   validateFamilyBusinessDates,
   validateFamilyBusinessEnterpriseSize,
-  validateAdditionalFamilyBusinesses,
   validateFinancialSavingsFields,
   validateCryptoFields,
   validateEstateItemAllocations,
@@ -231,6 +230,10 @@ export function validateInheritanceTaxInput(
   );
   if (fetusIssue) return fetusIssue.message;
 
+  // 상속인을 동거가족에 다시 넣은 입력 — ⑫·1단계 진행과 같은 술어
+  const [duplicateCohabitant] = duplicateCohabitantIssues(input.heirs, input.deductionInput?.cohabitantDependents);
+  if (duplicateCohabitant) return duplicateCohabitant.message;
+
   // ⑧ 장애인공제(§20①4호)는 성별·연령별 기대여명 필요 → 장애인 heir 성별 필수 (자동추정 금지)
   //    상속인이 아닌 카드(수유자·뒤 순위 친족)는 공제 대상이 아니라 칸도 없다 — ⑫와 같은 술어
   const statutoryIds = statutoryHeirIds(input.heirs);
@@ -321,10 +324,7 @@ export function validateInheritanceTaxInput(
   // 기업 규모 요건 필수 입력 (IG-035 — 미입력이 「통과」로 굳는 것을 차단)
   const fbSizeErr = validateFamilyBusinessEnterpriseSize(input.deductionInput?.familyBusiness, input.deathDate);
   if (fbSizeErr) return fbSizeErr;
-  // 복수가업 추가 가업 입력 정합성 (PR-4, 상증령 §15④)
-  const fbMultiErr = validateAdditionalFamilyBusinesses(input.deductionInput?.familyBusiness);
-  if (fbMultiErr) return fbMultiErr;
-  // 가업상속인 미지정·재직구간 한쪽 날짜·추가 가업의 재산 (⑧↔⑫ 같은 leaf)
+  // 가업상속인 미지정·재직구간 한쪽 날짜·추가 가업의 연수·재산 (⑧↔⑫ 같은 leaf)
   const fbIssue = familyBusinessInputIssues(input.deductionInput, input.heirs, input.estateItems, input.deathDate)[0];
   if (fbIssue) return fbIssue.message;
   if (input.debtItems) {

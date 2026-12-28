@@ -325,7 +325,7 @@ describe("[N-07] 단계·문구", () => {
     );
   });
 
-  it("「상속포기」 칸이 없는 선순위(형제자매·대습상속인)는 카드를 지우고 §24 2호 금액을 넣으라고 안내한다", () => {
+  it("「상속포기」 칸이 없는 선순위(대습상속인)는 카드를 지우고 §24 2호 금액을 넣으라고 안내한다", () => {
     const COUSIN = H("사촌", "other", { isHeir: true });
     const SUB = H("손녀", "other", { substituteGroupId: "g", substituteForRelation: "child", substituteRole: "descendant" });
     const TOGGLE = "1단계 「상속인 편집」에서 선순위 상속인의 「상속포기」를 켜세요.";
@@ -338,14 +338,14 @@ describe("[N-07] 단계·문구", () => {
       const [message] = collectStepErrors(1, formOf([...seniors, h], alloc));
       return [TOGGLE, REMOVE, SPOUSE_NOTE, SUB_NOTE].map((x) => message.includes(x));
     };
-    expect(shown([H("형", "sibling")], COUSIN)).toEqual([false, true, false, false]);
+    expect(shown([H("형", "sibling")], COUSIN)).toEqual([true, false, false, false]);
     expect(shown([SUB], H("모", "lineal_ascendant"))).toEqual([false, true, false, false]);
     expect(shown([CHILDREN[0], SUB], H("모", "lineal_ascendant"))).toEqual([true, true, false, false]);
     expect(shown([H("처", "spouse"), CHILDREN[0]], H("모", "lineal_ascendant"))).toEqual([true, false, true, false]);
     // 2020그42는 자녀 전부의 포기만 다뤘다 — 대습상속인이 앞 순위이면 단정하지 않는다
     expect(shown([H("처", "spouse"), SUB], H("모", "lineal_ascendant"))).toEqual([true, true, true, true]);
     // 자녀가 포기한 뒤에는 다음 선순위를 안내한다
-    expect(shown([renounce(CHILDREN[0]), H("형", "sibling")], COUSIN)).toEqual([false, true, false, false]);
+    expect(shown([renounce(CHILDREN[0]), H("형", "sibling")], COUSIN)).toEqual([true, false, false, false]);
   });
 
   it("상속포기 안내는 선순위가 없으면 상속인이 되는 사람에게만 나온다 — 상속인 여부를 끈 기타(사위)에는 나오지 않는다", () => {

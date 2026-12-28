@@ -566,7 +566,7 @@ export function nonPayerNaturalIds(heirs: readonly Heir[]): Set<string> {
 /** 대습상속인으로 넣었지만 원래 상속순위를 고르지 않아 법정상속분에 들어가지 못한 카드 */
 const isSubstituteRankMissing = (h: Heir) => h.substituteGroupId != null && !h.substituteForRelation;
 
-/** 카드에 「상속포기」 칸이 있는 관계인가 — 배우자·자녀·직계존속(`isRenouncedHeir`). 형제자매·대습상속인·손자녀 수유자 카드에는 없다 */
+/** 카드에 「상속포기」 칸이 있는 관계인가 — 배우자·자녀·직계존속·형제자매(`isRenouncedHeir`). 4촌·대습상속인·손자녀 수유자 카드에는 없다 */
 const hasRenounceToggle = (h: Heir) => isRenouncedHeir({ ...h, isHeir: false });
 
 /** 배우자가 포기하지 않은 경우 — 직계존속은 배우자와 함께 상속하는 순위라 판례로만, 그 뒤 순위는 민법 문언으로 상속인이 아니다 */
