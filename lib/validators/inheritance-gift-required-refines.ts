@@ -53,6 +53,7 @@ import { exemptionOverEstateIssue } from "@/lib/calc/inheritance-validate-exempt
 import { exemptRecipientUnassignedIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptOverReceivedIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { directDeductionOverEstateIssue } from "@/lib/calc/inheritance-estate-ceiling";
+import { farmingQualificationRequiredIssue } from "@/lib/calc/inheritance-farming-issue";
 import { spouseActualOverCapIssue } from "@/lib/calc/spouse-actual-cap-issue";
 import { reportedTaxBaseIssue } from "@/lib/calc/inheritance-reported-filing";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
@@ -344,6 +345,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   if (overReceived) add(ctx, ["exemptions"], overReceived);
   const directOver = directDeductionOverEstateIssue(whole);
   if (directOver) add(ctx, ["deductionInput", directOver.field], directOver.message);
+  // 2016.2.5. 전 상속의 영농 상속인 미상 — ⑧·5단계 진행과 같은 술어
+  const farmingUnknown = farmingQualificationRequiredIssue(whole);
+  if (farmingUnknown) add(ctx, ["deductionInput", "farming"], farmingUnknown);
   // 배우자 실제 상속액 상한 — ⑧·4단계 진행과 같은 헬퍼 (N-33)
   const spouseCap = spouseActualOverCapIssue(d as unknown as Parameters<typeof spouseActualOverCapIssue>[0]);
   if (spouseCap) add(ctx, ["deductionInput", "spouseActualAmount"], spouseCap);

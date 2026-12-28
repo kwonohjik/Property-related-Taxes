@@ -249,10 +249,13 @@ export function filterFamilyBusinessInheritanceCandidates(
     ];
     const familyBusinessAssets: FamilyBusinessAssetCandidate[] = [];
     let otherTargetCount = 0;
+    // 2016년 「규모의 확대 등」 확인이 없어 뺀 가업의 재산은 공제를 받지 않았다
+    const excludedIds = fbDetail.excludedEstateItemIds;
     items.forEach((item, i) => {
       if (!item || typeof item !== "object") return;
       const cat = item.familyBusinessCategory;
       if (typeof cat !== "string" || cat.length === 0) return;
+      if (Array.isArray(excludedIds) && excludedIds.includes(item.id)) return;
       // 상속개시일 평가액 — 상속세 엔진과 같은 해석(시가·감정가·매매사례·기준시가·비상장 평가).
       // 종전에는 `marketValue`만 보아 감정가·기준시가·비상장 평가 자산이 조용히 빠졌다.
       const marketValue = resolveEstateItemValue(item as unknown as EstateItem, deathDate);

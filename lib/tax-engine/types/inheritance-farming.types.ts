@@ -106,6 +106,7 @@ export interface FarmingInheritanceInput {
   /**
    * 자격 충족 상속인 ID 목록 (heirAllocations 연계).
    * - undefined: 모든 상속인 자격 충족 가정 (기존 동작 호환 — 전체 영농자산 합산)
+   *   예외: 2016.2.5. 전 상속은 2명 이상이 받으면 자격자를 정해야 계산한다(구 상증령 §16① — `farmingQualificationRequiredIssue`)
    * - []: 명시 0건 — 자격자 없음 (영농상속재산가액 0)
    * - [...]: 명시 자격자 — heirAllocations 중 본 ID 분배분만 합산. 분배가 없는 자산은 본 ID의 법정상속분만
    *

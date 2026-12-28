@@ -57,6 +57,9 @@ import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-d
 import { inheritancePriorGiftsLegateeKinshipError } from "@/lib/calc/prior-gift-legatee-kinship-rule";
 import { inheritanceManualPriorGiftIssuesAt } from "@/lib/calc/prior-gift-manual-row-rule";
 import { legacyGlobalGenerationSkipError } from "@/lib/calc/inheritance-legacy-generation-skip";
+import { farmingQualificationRequiredIssue } from "@/lib/calc/inheritance-farming-issue";
+import { farmingRequiresWholeTransfer } from "@/lib/calc/farming-asset-eligibility";
+import { suggestFarmingAssetValue } from "@/lib/calc/inheritance-deduction-suggest";
 
 
 
@@ -431,6 +434,24 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     });
   }
   if (step === 4) {
+    // 2016.2.5. 전 상속의 영농 상속인 미상 — 빈칸(자동값)이 주 경로라 ④와 같은 자동값을 채워 ⑧·⑫와 같은 술어로 본다
+    if (farmingRequiresWholeTransfer(form.deathDate)) {
+      const items = [...form.estateItems, ...form.stockItems].map(resolveActiveUnlistedValuation);
+      const farmingUnknown = farmingQualificationRequiredIssue({
+        deathDate: form.deathDate,
+        decedentType: form.decedentType,
+        estateItems: items,
+        heirs: form.heirs,
+        deductionInput: {
+          farming: form.farming,
+          farmingAssetValue:
+            form.farmingAssetValue === ""
+              ? suggestFarmingAssetValue(items, form.farming, form.deathDate, form.heirs).value
+              : parseAmount(form.farmingAssetValue),
+        },
+      });
+      if (farmingUnknown) errors.push(farmingUnknown);
+    }
     // 순 금융재산·영농 직접 입력 > 상속재산가액 — 빈칸(자동값)은 상속재산 안이라 보지 않는다. ⑧·⑫와 같은 헬퍼
     if (form.netFinancialAssets !== "" || form.farmingAssetValue !== "") {
       const directOver = directDeductionOverEstateIssue({
