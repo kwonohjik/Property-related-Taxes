@@ -48,6 +48,75 @@ function type(dialog: HTMLElement, label: string, value: string) {
 const taxes = () => cur.map((g) => g.giftTaxPaid);
 const initial = () => [row("2017-02-10", 4e8, 60_000_000), row("2017-08-20", 1e8, 20_000_000)];
 
+describe("이력 행의 증여일 수정 — 세액·과세표준을 다시 계산한다 (N-40, 사용자 결정 2026-12-28)", () => {
+  const typed = () => row("2021-08-20", 1e8, 5_000_000);
+  // 신고 세액 4천만(자동값 6천만과 다름) — 어떤 방법으로 고쳐도 자동값이 되는지 보려는 시료
+  const hist = (tax = 40_000_000): PriorGift => ({
+    ...row("2021-02-05", 4e8, tax), priorGiftTaxSource: undefined, giftTaxBase: 3.5e8, sourceCalculationId: "h1",
+  });
+  const view = () => cur.map((g) => [g.giftDate, g.giftTaxPaid, g.giftTaxBase, g.priorGiftTaxBaseInputMode, g.priorGiftTaxSource]);
+  const run = async (edit: (d: HTMLElement) => void, initialRows = [typed(), hist()]) => {
+    render(<Rig initial={initialRows} death="2024-03-01" />);
+    edit(await open(1));
+    return view()[1];
+  };
+
+  it.each([
+    ["월 2 → 11", "월", "11", "2021-11-05"],
+    ["연도 2022를 한 글자씩", "연도", "2022", "2022-02-05"],
+  ])("🔴 %s → 합산 75,000,000 · 과세표준 자동 · auto", async (_n, label, value, date) => {
+    expect(await run((d) => type(d, label, value))).toEqual([date, 75_000_000, undefined, "auto", "auto"]);
+    expect(cur[1].sourceCalculationId).toBeUndefined();
+    expect(cur[0].giftTaxPaid).toBe(5_000_000);
+  });
+
+  it("순서가 그대로여도 자동값이다 (일 5 → 25) — 증여가액을 고칠 때와 같다", async () => {
+    expect(await run((d) => type(d, "일", "25"))).toEqual(["2021-02-25", 60_000_000, undefined, "auto", "auto"]);
+  });
+
+  it("이름 등을 고쳐 링크가 먼저 지워진 이력 행도 같다", async () => {
+    const unlinked = { ...hist(), sourceCalculationId: undefined };
+    expect(await run((d) => type(d, "월", "11"), [typed(), unlinked])).toEqual(["2021-11-05", 75_000_000, undefined, "auto", "auto"]);
+  });
+
+  it("🔴 날짜를 한 번에 친 값(월 9)과 두 번에 친 값(09)이 같다 — 옛 과세표준(공제 0)을 공제 상한으로 쓰지 않는다", async () => {
+    const noDeduction = { ...hist(), giftTaxBase: 4e8 };
+    const once = await run((d) => fireEvent.change(within(d).getByLabelText("월"), { target: { value: "9" } }), [typed(), noDeduction]);
+    cleanup();
+    const twice = await run((d) => type(d, "월", "09"), [typed(), noDeduction]);
+    expect(once).toEqual(twice);
+    expect(once[1]).toBe(75_000_000);
+  });
+
+  it("과세표준 「자동 도출」을 먼저 눌러 이력 표시가 지워져도 다시 계산한다", async () => {
+    expect(
+      await run((d) => {
+        fireEvent.click(within(d).getByLabelText(/자동 도출/));
+        type(d, "월", "11");
+      }),
+    ).toEqual(["2021-11-05", 75_000_000, undefined, "auto", "auto"]);
+  });
+
+  it("창업자금 특례 이력 행(과세표준 없음)은 자산 명칭을 먼저 고쳐도 다시 계산한다", async () => {
+    const special: PriorGift = { ...row("2021-02-05", 1e9, 30_000_000), priorGiftTaxSource: undefined, specialTreatmentType: "startup", sourceCalculationId: "h2" };
+    const got = await run(
+      (d) => {
+        const name = [...d.querySelectorAll("input")].find((el) => /명칭/.test(el.getAttribute("aria-label") ?? el.closest("div")?.textContent ?? ""))!;
+        fireEvent.change(name, { target: { value: "현금" } });
+        type(d, "월", "11");
+      },
+      [typed(), special],
+    );
+    expect(got.slice(0, 2)).toEqual(["2021-11-05", 50_000_000]);
+    expect(got[4]).toBe("auto");
+  });
+
+  it("직접 고친 세액은 지키고 과세표준만 맞춘다", async () => {
+    const manual: PriorGift = { ...hist(55_000_000), priorGiftTaxSource: "manual", sourceCalculationId: undefined };
+    expect(await run((d) => type(d, "월", "11"), [typed(), manual])).toEqual(["2021-11-05", 55_000_000, undefined, "auto", "manual"]);
+  });
+});
+
 describe("증여일 월 수정 — 회차 순서가 뒤집힘", () => {
   it("🔴 앞 회차의 월을 2 → 11: 75,000,000 · 5,000,000 (종전 71,111,112)", async () => {
     render(<Rig initial={initial()} />);

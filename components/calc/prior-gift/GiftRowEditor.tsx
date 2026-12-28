@@ -37,13 +37,11 @@ import { buildPriorBaseTaxPrefillPatch } from "@/lib/calc/gift-prior-prefill-gat
 import {
   autoComputePriorGiftTax,
 } from "@/lib/calc/prior-gift-auto-tax";
-import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
 import { autoComputeEditedPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
-import { isRecomputedCorporateHistoryRow } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftTaxSourceIsAuto } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftTaxSourceBeforeDoneeClear } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
@@ -204,27 +202,27 @@ export function GiftRowEditor({
 
   /**
    * 증여일 onChange — §53 한도가 증여일마다 달라 추정값을 다시 계산한다.
-   * 이력에서 채운 행과, 어느 시기의 추정값도 아닌 값(신고서에서 옮긴 값)은 덮지 않는다. 증여 모드는 가액 경로와 달리 자동 채움 표지(baseTaxPrefilled)를
-   * 보지 않는다 — 낡은 자동 채움 값은 ⑧ 조건 3이 막고 그 안내대로 가액을 다시 입력하면 갱신(의도된 차이, 별건 L1).
-   * 상속 모드는 세액 칸 표지(`priorGiftTaxSource`)를 먼저 본다 — 낡은 자동값을 막는 ⑧이 없다(RO2612 별건 M). 표지 없으면 저장값 추정.
+   * 상속 모드는 가액을 고칠 때와 같은 규칙이다: 직접 친 세액(userTouchedTax)만 지키고, 이력에서 불러온 세액·과세표준도 다시 계산한다
+   * (세액공제 리뷰 N-40, 사용자 결정 2026-12-28). 날짜를 치는 중(빈 값)에도 auto 표지를 남겨야 완성된 날짜에서 다시 계산한다.
+   * 세액은 과세표준을 「자동 도출」로 되돌린 행으로 계산한다 — 옛 과세표준이 남으면 §53 공제 상한으로 쓰여 한 번에 친 날짜만 값이 달라진다.
+   * 증여 모드는 이력에서 채운 행과, 어느 시기의 추정값도 아닌 값(신고서에서 옮긴 값)을 덮지 않는다. 가액 경로와 달리 자동 채움 표지
+   * (baseTaxPrefilled)를 보지 않는다 — 낡은 자동 채움 값은 ⑧ 조건 3이 막고 그 안내대로 가액을 다시 입력하면 갱신(의도된 차이, 별건 L1).
    */
   function handleGiftDateChange(giftDate: string) {
     // 증여일이 2024.1.1. 전이 되면 「그 회차 혼인·출산 공제액」 칸이 사라지므로 같은 onChange에서 비운다(useEffect 미러링 아님)
     const clearRound = roundMarriageBirthShouldClear({ ...gift, giftDate }) ? { roundMarriageBirthDeduction: undefined } : {};
     const next = { ...gift, giftDate, ...clearRound };
+    if (!showGiftPhaseA) {
+      if (giftDate === gift.giftDate) return;
+      const tax: Partial<PriorGift> = userTouchedTax
+        ? {}
+        : { priorGiftTaxSource: "auto", ...(giftDate ? computeTaxPatch({ ...next, ...staleTaxBaseReset }) : {}) };
+      set({ giftDate, ...clearRound, ...staleTaxBaseReset, ...tax });
+      return;
+    }
     const replaceable =
-      Boolean(giftDate) &&
-      (!gift.sourceCalculationId ||
-        (!showGiftPhaseA && siblings !== undefined && index < siblings.length && isRecomputedCorporateHistoryRow(siblings, index))) &&
-      (showGiftPhaseA
-        ? isReplaceablePriorGiftBaseTax(gift, gift.donor, gift.giftAmount ?? 0)
-        : priorGiftTaxSourceIsAuto(gift) ??
-          (isCorporate
-            ? isReplaceablePriorGiftTax(gift.corporateGiftComputedTax, gift.giftAmount ?? 0, gift.doneeRelation)
-            : isReplaceablePriorGiftTax(gift.giftTaxPaid, gift.giftAmount ?? 0, gift.doneeRelation) ||
-              (siblings !== undefined && gift.giftTaxPaid === autoComputePriorGiftTaxInList(siblings, index, heirs))));
-    const patch = !replaceable ? {} : showGiftPhaseA ? computeBaseTaxPatch(next) : computeTaxPatch(next);
-    set({ giftDate, ...clearRound, ...patch });
+      Boolean(giftDate) && !gift.sourceCalculationId && isReplaceablePriorGiftBaseTax(gift, gift.donor, gift.giftAmount ?? 0);
+    set({ giftDate, ...clearRound, ...(replaceable ? computeBaseTaxPatch(next) : {}) });
   }
 
   // ============================================================
@@ -261,7 +259,7 @@ export function GiftRowEditor({
     });
   }
 
-  // 상속세 모드 — 모드 없이 남은 과세표준(이력 불러오기·옛 저장분)은 불러올 때의 가액 기준이다. 가액·관계를 고치는 같은 onChange에서
+  // 상속세 모드 — 모드 없이 남은 과세표준(이력 불러오기·옛 저장분)은 불러올 때의 가액 기준이다. 가액·관계·증여일을 고치는 같은 onChange에서
   // 「자동 도출」 라디오와 같은 patch로 되돌린다(판정은 수정 전 gift · 「직접 입력」 모드 값은 유지 — RO2612 남은 별건 4 K4-1).
   // 영리법인 행은 모드와 무관하게 과세표준과 모드를 함께 비운다(RO2612 별건 N, 사용자 결정 N-1로 K4-1 범위를 넓힘). 영리법인 증여에는
   // §53 공제가 없어(§53 「거주자가 … 증여를 받은 경우」, 거주자는 사람 — §2 8호) 과세표준 상당액은 가액이다(§55①4호,
