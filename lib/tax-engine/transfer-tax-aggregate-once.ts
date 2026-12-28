@@ -364,14 +364,7 @@ export function computeAggregateOnce(
       if (w === SURCHARGE_RELIEF_RATE_SPLIT_NOTICE || w === SURCHARGE_ERA_RATE_SPLIT_NOTICE) warnings[i] = rateSplitNoticeAfterComparison(w, comparedTaxApplied, decidedAfterReduction);
     });
   }
-  // 영 §167의2①1호 「같은 세율」의 판정 시점 — 통산 뒤 적용 세율로 읽으면 배분이 달라질 수 있는 신고만. 1호 채택이면 산출세액까지 달라져야 한다.
-  const lossKeyNotice = lossKeys
-    ? undefined
-    : lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal,
-        comparedTaxApplied === "general"
-          ? (alternative) => computeAggregateOnce(input, rates, carryoverOverrides, ratesByTransferDate, alternative).calculatedTax !== calculatedTax
-          : undefined);
-  if (lossKeyNotice) warnings.push(lossKeyNotice);
+  const lossKeyNoticeAt = warnings.length; // 차손 통산 고지 자리 — 총 납부세액이 정해진 뒤에 끼운다.
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
   const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
   const localChoice = choose104_5AfterReduction({
@@ -569,6 +562,19 @@ export function computeAggregateOnce(
     formula: `결정세액 ${determinedTaxBeforePenalty.toLocaleString("ko-KR")} + 가산세 ${penaltyTax.toLocaleString("ko-KR")} + 지방소득세 ${localIncomeTax.toLocaleString("ko-KR")}${ruralSurtaxAll > 0 ? ` + 농특세 ${ruralSurtaxAll.toLocaleString("ko-KR")}` : ""}${ruralPenaltyAll > 0 ? ` + 농특세 납부지연가산세 ${ruralPenaltyAll.toLocaleString("ko-KR")}` : ""}${localPenaltyAll > 0 ? ` + 지방소득세 가산세 ${localPenaltyAll.toLocaleString("ko-KR")}` : ""}`,
     amount: totalTax,
   });
+
+  // 영 §167의2①1호 「같은 세율」의 판정 시점 — 통산 뒤 적용 세율로 읽으면 배분이 달라질 수 있는 신고만.
+  // 1호 채택이면 바꾼 키로 다시 계산해 산출세액·결정세액·총 납부세액 중 하나라도 달라져야 한다.
+  const lossKeyNotice = lossKeys
+    ? undefined
+    : lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal,
+        comparedTaxApplied === "general"
+          ? (alternative) => {
+              const alt = computeAggregateOnce(input, rates, carryoverOverrides, ratesByTransferDate, alternative);
+              return alt.calculatedTax !== calculatedTax || alt.determinedTax !== determinedTaxBeforePenalty || alt.totalTax !== totalTax;
+            }
+          : undefined);
+  if (lossKeyNotice) warnings.splice(lossKeyNoticeAt, 0, lossKeyNotice);
 
   // M-8.5: 신고서 단위 수정신고·경정청구 정정 (국세기본법 §45·§45의2).
   // 집계 결정세액을 당초 결정세액과 비교 → 추가납부/환급. 단건 finalize STEP 12.5와 동형.
