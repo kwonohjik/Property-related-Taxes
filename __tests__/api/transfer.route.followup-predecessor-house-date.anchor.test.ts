@@ -127,6 +127,15 @@ describe("§156의2 · §156의3 일시적 특례 — 종전주택 취득일 = �
     expect({ total: early.total, note: early.predecessorNote }).toEqual({ total: 0, note: false });
   });
 
+  it.each([
+    ["분양권", presale("2021-03-01"), "§156의3의 일시적 특례", "§156의2·"],
+    ["조합원입주권", right("2021-03-01"), "§156의2의 일시적 특례", "§156의3"],
+  ])("확인 필요 문구는 %s에 적용한 조문만 「적용했습니다」로 적는다", async (_l, r, applied, other) => {
+    const note = (await calc(calcForm({ asset: MEMBER, rights: [r] }))).warnings.find((w) => w.includes(NOTE))!;
+    expect(note).toContain(applied);
+    expect(note).not.toContain(other);
+  });
+
   it("두 날짜의 결론이 같으면 확인 필요를 내지 않는다", async () => {
     const c = await calc(calcForm({ asset: { ...SELF, acquisitionDate: "2015-07-01" }, rights: [presale("2021-03-01")] }));
     expect({ total: c.total, note: c.predecessorNote }).toEqual({ total: 0, note: false });

@@ -45,7 +45,13 @@ export function sellingPredecessorHouseOf(
  * 직접 해석(서면-2020-부동산-6134)은 원조합원 **재건축** × 조합원입주권 §156의2④뿐이다. 원조합원 갈래는 재개발 · 재건축을 함께 담고 입력으로
  * 가를 수 없어, 그 칸(`reconstructionReadingCell`)에서도 해석의 범위를 적어 재개발이면 확인이 필요하다고 말한다.
  */
-export function predecessorTimingNote(predecessor: PredecessorHouse, completionDate: Date, reconstructionReadingCell: boolean): string {
+export function predecessorTimingNote(
+  predecessor: PredecessorHouse,
+  completionDate: Date,
+  reconstructionReadingCell: boolean,
+  rightType: PresaleRight["type"],
+): string {
+  const appliedArticle = rightType === "redevelopment_right" ? TRANSFER.RIGHT_ONE_HOUSE_SPECIAL : TRANSFER.PRESALE_ONE_HOUSE_SPECIAL;
   const house = predecessor.kind === "self_rebuild" ? "자가 재건축(헐고 다시 지은) 주택" : "원조합원 신축주택";
   const basis = reconstructionReadingCell
     ? `이 경우의 직접 해석은 원조합원 재건축 주택에 관한 것입니다(조합원입주권의 ${TRANSFER.RIGHT_3YR_EXCEPTION_156_2_4} — ` +
@@ -53,8 +59,8 @@ export function predecessorTimingNote(predecessor: PredecessorHouse, completionD
     : `${house}의 이 경우를 직접 다룬 해석은 확인되지 않아 확인이 필요합니다(직접 해석은 원조합원 재건축 주택과 ` +
       `조합원입주권의 ${TRANSFER.RIGHT_3YR_EXCEPTION_156_2_4} — 서면-2020-부동산-6134).`;
   return (
-    `종전주택 취득일을 헐기 전 주택 취득일(${dotted(predecessor.date)})로 보아 ${TRANSFER.RIGHT_ONE_HOUSE_SPECIAL}·` +
-    `${TRANSFER.PRESALE_ONE_HOUSE_SPECIAL}의 일시적 특례를 적용했습니다. 「취득일」 칸의 날짜(${dotted(completionDate)})를 종전주택 취득일로 보면 ` +
+    `종전주택 취득일을 헐기 전 주택 취득일(${dotted(predecessor.date)})로 보아 ${appliedArticle}의 일시적 특례를 적용했습니다. ` +
+    `「취득일」 칸의 날짜(${dotted(completionDate)})를 종전주택 취득일로 보면 ` +
     `적용되지 않습니다. ${basis}`
   );
 }
@@ -84,7 +90,7 @@ export function resolveAcquiredRightTiming(
     predecessor.kind === "original_member_house" &&
     viaArticle === undefined &&
     result.exception === TRANSFER.RIGHT_3YR_EXCEPTION_156_2_4;
-  const note = predecessorTimingNote(predecessor, input.acquisitionDate, reconstructionReadingCell);
+  const note = predecessorTimingNote(predecessor, input.acquisitionDate, reconstructionReadingCell, right.type);
   return { ...result, readingNotes: [...(result.readingNotes ?? []), note] };
 }
 
