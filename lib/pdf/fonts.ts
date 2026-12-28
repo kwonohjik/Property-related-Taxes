@@ -35,6 +35,30 @@ function retryFailedLoads() {
   }
 }
 
+type VerticalMetrics = { ascent: number; descent: number; unitsPerEm: number };
+
+/**
+ * 대체 글꼴의 세로 치수(ascent·descent)를 본문 글꼴에 맞춘다.
+ * react-pdf textkit은 줄의 기준선을 그 줄에 쓴 글꼴 ascent의 최댓값으로 잡는다. 원문자(IBM Plex 1.085em)나
+ * 한자(Noto 1.16em)가 있는 칸은 본문(NanumGothic 0.844em)보다 글자가 1.7~2.2pt 내려가고 행이 높아져,
+ * 같은 행의 금액·날짜와 어긋났다. 글리프 모양은 그대로다.
+ */
+export function alignFallbackMetrics(bodyFamily: string, fallbackFamilies: readonly string[]) {
+  const fonts = Font.getRegisteredFonts();
+  const body = fonts[bodyFamily].sources.find((s) => s.fontWeight === 400)!;
+  for (const source of fallbackFamilies.flatMap((name) => fonts[name].sources)) {
+    const load = source.load.bind(source);
+    source.load = async () => {
+      await Promise.all([load(), body.load()]);
+      const from = body.data as unknown as VerticalMetrics;
+      const to = source.data as unknown as VerticalMetrics;
+      const k = to.unitsPerEm / from.unitsPerEm;
+      Object.defineProperty(to, "ascent", { value: from.ascent * k, configurable: true });
+      Object.defineProperty(to, "descent", { value: from.descent * k, configurable: true });
+    };
+  }
+}
+
 let registered = false;
 
 export function registerFonts() {
@@ -79,6 +103,7 @@ export function registerFonts() {
     ],
   });
   Font.registerHyphenationCallback((word) => [word]); // 한국어 자동 하이픈 비활성화
-  retryFailedLoads();
+  retryFailedLoads(); // 먼저 — 아래 대기가 본문 글꼴 로드에 실패해도 다시 받는다
+  alignFallbackMetrics(BESSHI_FONT_STACK[0], BESSHI_FONT_STACK.slice(1));
   registered = true;
 }
