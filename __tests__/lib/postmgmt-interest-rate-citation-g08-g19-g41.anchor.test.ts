@@ -27,6 +27,8 @@ const ROOT = process.cwd();
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf-8");
 
 const FB = "app/calc/family-business-postmgmt/page.tsx";
+/** 결과 영역은 800줄 분리로 옮겼다 */
+const FB_RESULT = "components/calc/inheritance/postmgmt/FamilyBusinessResultSection.tsx";
 const FARM = "app/calc/inheritance-postmgmt/page.tsx";
 
 describe("G-08 이자율 기본값 — 현행 고시(국세기본법 시행규칙 §19의3)에 추종한다", () => {
@@ -104,7 +106,7 @@ describe("G-41 명칭 — 「이자상당액」이지 「가산세」가 아니�
    * 이자상당가산액을 과소신고가산세 base 에서 제외한다.
    */
   it("G41-1: 🔴 별지9호 매핑 블록 라벨이 「이자상당액」이다", () => {
-    const src = read(FB);
+    const src = read(FB_RESULT);
     // 별지 제9호서식 2026.3.20. 개정 번호 — 이자상당액은 ㉖ (㉕는 산출세액). RO2612 r2-aux-results-02
     expect(src).toContain("이자상당액 (별지9호 ㉖)");
     expect(src).not.toContain("별지9호 ㉕");
@@ -112,7 +114,7 @@ describe("G-41 명칭 — 「이자상당액」이지 「가산세」가 아니�
   });
 
   it("G41-2: 같은 화면 두 곳이 같은 이름을 쓴다 (자기모순 제거)", () => {
-    const src = read(FB);
+    const src = read(FB_RESULT);
     // 상단 요약은 종전부터 옳았다 — 하단 매핑 블록만 「가산세」였다
     expect(src).toContain("이자상당액 (§15⑯)");
   });

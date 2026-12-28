@@ -65,25 +65,33 @@ export type JustifiableReasonCode =
   | "court_decision"            // 사. 법원결정 무상감자·출자전환
   // 자동 면제
   | "ofz_exemption"             // §15㉕ OFZ (§15⑪1·2호 한정)
-  | "outside_five_year_period"; // L2 — 상속개시일 + 5년 초과 위반
+  | "outside_five_year_period"  // L2 — 상속개시일 + 5년 초과 위반
+  // 추징 없음·합산 (면제가 아니라 그 행에 부과액이 없는 사유)
+  | "below_disposal_threshold"        // §18의2⑤1호 — 처분 누계 40% 미만
+  | "merged_into_threshold_disposal"  // 40% 도달 처분의 산입액에 합산
+  | "fraud_act_outside_window"        // §18의2⑧ 행위 기간(상속개시일 전 10년~후 5년) 밖
+  | "fraud_act_before_2020";          // 법률 제16846호 부칙 §4 — 2020.1.1. 이후 행위부터 적용
+
+/** 상속개시일 2023.1.1. 전 — 그 전에 사후관리 위반으로 부과받은 이력 (법률 제19195호 부칙 §7②) */
+export type Pre2023AssessmentStatus = "none" | "asset_disposal_only" | "other";
 
 /** §15⑪ business_cessation sub-type (OFZ 면제는 1·2호만, 3호 휴/폐업 제외) */
 export type CessationSubType = "ceo_not_serving" | "industry_change" | "business_pause";
 
 /** 5년 추적 — 위반 사건 (계획 §2-2) */
 export interface ViolationEvent {
-  /** 위반 발생일 (ISO date) */
+  /** 위반 발생일 (ISO date) — 조세포탈·회계부정은 상속인에 대한 형 확정일 */
   date: string;
-  /** §18의2⑤ 1~4호 위반 유형 */
+  /** §18의2⑤ 1~4호 위반 유형 · §18의2⑧2호 */
   type: FamilyBusinessViolationType;
   /** §15⑪ sub-type (type="business_cessation" 한정) */
   cessationSubType?: CessationSubType;
-  /** 1호 자산처분 — 처분 자산가액 */
+  /** 1호 자산처분 — 이번에 처분한 자산의 상속개시일 현재 가액 (§15⑩2호) */
   disposedAssetValue?: number;
-  /** 1호 자산처분 — 전체 가업용 자산가액 */
-  totalBusinessAssetValue?: number;
-  /** §15⑩ 단서 — 재차 부과 시 종전 처분 자산 제외분 */
-  priorDisposedExcluded?: number;
+  /** ⑧2호 — 조세포탈·회계부정 행위일 (ISO date) */
+  actDate?: string;
+  /** 기회발전특구 — 업종 변경이 상증령 별표 업종으로의 변경인지 (§15㉕) */
+  ofzListedIndustryConfirmed?: boolean;
 }
 
 /** 사용자 명시 정당사유 (위반 인덱스 → 사유코드) */
@@ -91,6 +99,8 @@ export interface JustifiableReasonEvent {
   /** input.violations 인덱스 */
   violationRef: number;
   reasonCode: JustifiableReasonCode;
+  /** 단서가 있는 사유(§15⑧)의 요건을 갖췄는지 — 아니면 추징 */
+  provisoMet?: boolean;
 }
 
 /** 월별 정규직 데이터 (§15⑰⑱) */
@@ -128,8 +138,14 @@ export interface FamilyBusinessPostMgmtInput {
   deathDate: string;
   /** 상속세 신고기한 (§67, ISO date) — 이자상당액 기산 */
   filingDeadline: string;
-  /** OFZ 특례 활성 — §15⑪1·2호 자동 면제 */
+  /** OFZ 특례 활성 — §15⑪1·2호 자동 면제 (2024.2.29. 이후 상속) */
   ofzExemptionActive: boolean;
+  /** 상속개시일 현재 가업용자산의 가액 — 처분 비율의 분모(§15⑩1호). 재차 처분에도 고정 */
+  totalBusinessAssetValue?: number;
+  /** 이미 상속세를 부과받은 처분 자산의 가액 합계(상속개시일 현재) */
+  priorAssessedDisposalValue?: number;
+  /** 상속개시일 2023.1.1. 전에만 필요 */
+  pre2023AssessmentStatus?: Pre2023AssessmentStatus;
   /** 5년 추적 — 위반 사건 목록 */
   violations: ViolationEvent[];
   /** 사용자 명시 정당사유 */
@@ -145,7 +161,7 @@ export interface FamilyBusinessPostMgmtInput {
 /** 위반별 추징 상세 */
 export interface PostMgmtViolationDetail {
   event: ViolationEvent;
-  /** 면제 여부 (정당사유·OFZ·5년외) */
+  /** 이 행에 부과액을 두지 않는지 (정당사유·OFZ·5년외·40% 미만·합산·행위 기간 밖) */
   exempted: boolean;
   /** 면제 사유 (exempted=true 시) */
   exemptionReason?: JustifiableReasonCode;
@@ -153,6 +169,8 @@ export interface PostMgmtViolationDetail {
   recapture: number;
   /** 이자상당액 */
   interest: number;
+  /** 행 안내 */
+  note?: string;
 }
 
 /** 정규직·총급여 4호 판정 결과 */
@@ -191,6 +209,12 @@ export interface FamilyBusinessPostMgmtResult {
   recalculation?: RecaptureRecalculation;
   /** 정규직·총급여 판정 (employmentTracking 제공 시) */
   employmentResult?: PostMgmtEmploymentResult;
+  /** 종전 부과분의 과세가액 산입액 — `totalAddback`에는 들지 않는다 */
+  priorAssessedAddback?: number;
+  /** 법령이 확정해 주지 않아 확인이 필요한 사항 */
+  confirmationNeeded?: string[];
+  /** 가업용 자산 처분 누계 (종전 부과분 포함) */
+  disposalSummary?: { total: number; priorAssessed: number; counted: number; thresholdReached: boolean };
 }
 
 /** 상속세 수정신고 데이터 (별지 제9호서식 매핑, 계획 §4-4 L13) */

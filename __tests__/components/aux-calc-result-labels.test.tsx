@@ -126,6 +126,8 @@ describe("가업 사후관리 결과 — r2-aux-results-07 면제 열은 한국�
     fireEvent.click(screen.getByRole("button", { name: "+ 사건 추가" }));
     fillDate(screen.getByTestId("violation-1"), "2026-06-01");
     fireEvent.change(screen.getByTestId("justifiable-reason-1"), { target: { value: "expropriation" } });
+    // 단서(대체 취득) 요건 확인
+    fireEvent.click(within(screen.getByTestId("proviso-met-1")).getByRole("switch"));
     // 3: 가업 미종사(대표이사 미종사) + OFZ
     fireEvent.click(screen.getByRole("button", { name: "+ 사건 추가" }));
     fillDate(screen.getByTestId("violation-2"), "2026-07-01");
@@ -135,7 +137,7 @@ describe("가업 사후관리 결과 — r2-aux-results-07 면제 열은 한국�
     const text = screen.getByTestId("fb-postmgmt-result").textContent ?? "";
     expect(text).not.toMatch(/outside_five_year_period|expropriation|ofz_exemption/);
     expect(text).toContain("면제 (5년 사후관리기간 경과 · 상증법 §18의2⑤)");
-    expect(text).toContain("면제 (정당한 사유 상증령 §15⑧ 1호가. 수용·협의매수·시설개체·사업장이전)");
+    expect(text).toContain("면제 (정당한 사유 상증령 §15⑧ 1호가. 수용·협의매수·양도·시설개체·사업장이전 (대체취득))");
     expect(text).toContain("면제 (기회발전특구 특례 · 상증령 §15㉕)");
   });
 });

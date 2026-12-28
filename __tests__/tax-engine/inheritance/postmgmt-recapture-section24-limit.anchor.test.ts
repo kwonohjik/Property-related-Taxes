@@ -42,7 +42,7 @@ function ret(V: number, R: number, C: number, F = 0): OriginalReturnForRecapture
 const CEASED: ViolationEvent = { date: VIOLATION_DATE, type: "business_cessation", cessationSubType: "business_pause" };
 
 function disposal(disposed: number, date = VIOLATION_DATE): ViolationEvent {
-  return { date, type: "asset_disposal", disposedAssetValue: disposed, totalBusinessAssetValue: 50 * 억 };
+  return { date, type: "asset_disposal", disposedAssetValue: disposed };
 }
 
 function fb(originalReturn: OriginalReturnForRecapture, deduction: number, violations: ViolationEvent[] = [CEASED]) {
@@ -52,6 +52,7 @@ function fb(originalReturn: OriginalReturnForRecapture, deduction: number, viola
     deathDate: DEATH,
     filingDeadline: DEADLINE,
     ofzExemptionActive: false,
+    totalBusinessAssetValue: 50 * 억, // 상속개시일 현재 가업용자산 가액
     violations,
     annualInterestRate: RATE,
   });
