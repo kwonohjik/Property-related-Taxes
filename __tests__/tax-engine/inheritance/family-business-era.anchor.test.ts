@@ -89,12 +89,15 @@ describe("N-78 중견 매출 — 2016.12.31.까지 직전 사업연도, 2017.1.1
   const notice = "2017.1.1.~2.6. 상속";
 
   it("2016년 — 직전 사업연도 매출액", () => {
-    const over = at("2016-06-01", { priorYearRevenue: 4000 * E, averageRevenue3Y: 2333 * E });
+    // 2016년 중견은 「규모의 확대 등」 확인이 있어야 한다 (family-business-2016-scale-up.anchor.test.ts)
+    const at2016 = (death: string, over: Partial<FamilyBusinessInheritanceInput>) =>
+      at(death, { scaleUpFromSmeConfirmed: true, ...over });
+    const over = at2016("2016-06-01", { priorYearRevenue: 4000 * E, averageRevenue3Y: 2333 * E });
     expect(pair(over)).toEqual([0, 6_108_750_000]);
     expect(detail(over).ineligibleReasons).toEqual(["enterprise_size_exceeded"]);
-    expect(pair(at("2016-06-01", { priorYearRevenue: 2999 * E, averageRevenue3Y: 4000 * E }))).toEqual([100 * E, 1_608_750_000]);
-    expect(at("2016-12-31", { priorYearRevenue: 3000 * E }).deductionDetail.familyBusinessDeduction).toBe(0);
-    expect(at("2016-12-31", { priorYearRevenue: 2999 * E }).deductionDetail.familyBusinessDeduction).toBe(100 * E);
+    expect(pair(at2016("2016-06-01", { priorYearRevenue: 2999 * E, averageRevenue3Y: 4000 * E }))).toEqual([100 * E, 1_608_750_000]);
+    expect(at2016("2016-12-31", { priorYearRevenue: 3000 * E }).deductionDetail.familyBusinessDeduction).toBe(0);
+    expect(at2016("2016-12-31", { priorYearRevenue: 2999 * E }).deductionDetail.familyBusinessDeduction).toBe(100 * E);
   });
 
   it("2017.1.1.부터 — 3개년 평균 (법률 제14388호 부칙 §2)", () => {
@@ -148,7 +151,7 @@ describe("N-78 중견 매출 — 2016.12.31.까지 직전 사업연도, 2017.1.1
 
   it("부표 1 — 2016년 상속은 3개 사업연도 평균 칸을 비우고 주석을 단다", () => {
     const sheet = (death: string) => {
-      const fb = medium({ priorYearRevenue: 2000 * E, averageRevenue3Y: 2500 * E });
+      const fb = medium({ priorYearRevenue: 2000 * E, averageRevenue3Y: 2500 * E, scaleUpFromSmeConfirmed: true });
       return buildBesshi1Data(run(death, items, fb), items, fb, [A], undefined, undefined, death)!;
     };
     expect(sheet("2016-12-31").avgRevenue3Y).toBeUndefined();

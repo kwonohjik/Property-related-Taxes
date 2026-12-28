@@ -58,6 +58,7 @@ import { injectSavingsAccrualIfAuto } from "@/lib/tax-engine/property-valuation"
 import { casualtyLossIssues } from "@/lib/calc/casualty-loss-input-issues";
 import { section22ConflictIssues } from "@/lib/tax-engine/section22-major-shareholder-conflict";
 import { validateUnlistedStockV2 } from "./inheritance-validate-unlisted";
+import { farmingQualificationRequiredIssue } from "./inheritance-farming-issue";
 import { listedStockPremiumError } from "./inheritance-validate-unlisted";
 export { validateUnlistedStockV2 };
 import { isCompleteResidentNumber } from "@/lib/calc/resident-number";
@@ -417,6 +418,9 @@ export function validateInheritanceTaxInput(
   // 순 금융재산·영농 직접 입력 > 상속재산가액 — ⑫·4단계 진행과 같은 헬퍼
   const directOver = directDeductionOverEstateIssue(input);
   if (directOver) return directOver.message;
+  // 2016.2.5. 전 상속 — 영농 상속인을 알 수 없는데 2명 이상이 받는다. ⑫·5단계 진행과 같은 술어
+  const farmingUnknown = farmingQualificationRequiredIssue(input);
+  if (farmingUnknown) return farmingUnknown;
 
   // §30 단기재상속 교차검증 — 자동 안분 fallback 금지 (feedback_no_silent_apportion_fallback)
   // ⑫와 같은 leaf(`shortTermReinheritIssue`). ⑧ 체크리스트 "shortTermReinherit" 비활성 시
