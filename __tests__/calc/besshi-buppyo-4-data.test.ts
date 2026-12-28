@@ -142,10 +142,10 @@ describe("부표 4 (갑)·(을) — 처분재산", () => {
     expectSumsMatch(d);
   });
 
-  it("B6 기준 미달 — ③ 부, ④~⑧·사용처 칸은 빈칸, 다. 0", () => {
+  it("B6 기준 미달 — (갑) ③ 부·④~⑧ 빈칸, (을)은 소명·미소명금액을 적음, 다. 0", () => {
     const d = must(build([item({ rows: [row("a", "2023-05-01", 190, 50)] })]));
     expect(line(d, "02")).toEqual([190, false, null, null, null, null, null]);
-    expect(detail(d.assetRows)).toEqual([["a", "2023-05-01", 190, null, null]]);
+    expect(detail(d.assetRows)).toEqual([["a", "2023-05-01", 190, 50, 140]]);
     expect(d.assetTotal).toBe(0);
     expect(d.total).toBe(0);
     expectSumsMatch(d);

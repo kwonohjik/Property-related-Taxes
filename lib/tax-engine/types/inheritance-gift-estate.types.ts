@@ -1076,8 +1076,42 @@ export interface PassbookBreakdown {
 /** 채무의 채권자 구분 — institution 국가·지자체·금융기관(부담채무Ⅰ) · other 그 밖의 채권자(부담채무Ⅱ). 별지 제9호서식 부표 4 기입용이고 세액에 쓰지 않는다 */
 export type PresumedLender = "institution" | "other";
 
+/** 사용처 1건 — 별지 제9호서식 부표 4(을) ⑤~⑨(채무는 ⑰~㉑). 금액 합계가 그 줄의 사용처 확인 금액이다 */
+export interface PresumedUse {
+  id: string;
+  /** 사용용도 */
+  purpose: string;
+  /** 사용일자 (YYYY-MM-DD) */
+  date: string;
+  /** 사용처 소명금액 */
+  amount: number;
+  /** 소명증빙 */
+  evidence: string;
+  /** 거래상대방 주민등록번호(사업자번호) */
+  payeeId?: string;
+  /** 거래상대방 성명(상호) */
+  payeeName: string;
+  /** 거래상대방과 피상속인의 관계 */
+  payeeRelation: string;
+}
+
+/** 부표 4(을) 기입용 상세 — 세액은 uses 금액 합계(= 확인 금액)만 영향이 있다 */
+export interface PresumedFilingDetail {
+  uses?: PresumedUse[];
+  /** 채무만 — 채권자 주민등록번호(사업자번호)·상환(예정)일·약정 이자율 */
+  creditorId?: string;
+  repayDate?: string;
+  interestRate?: string;
+}
+
+/** 합계 칸 금액의 (을) 기입용 상세 — 재산 소재지(계좌번호)·처분일(인출일)은 표시용이고 기간 판정에 쓰지 않는다 */
+export interface PresumedLumpDetail extends PresumedFilingDetail {
+  name?: string;
+  date?: string;
+}
+
 /** 재산별 명세 1행 = 받은 돈 1건 (계약금·중도금·잔금은 각각 1행) */
-export interface PresumedDisposalRow {
+export interface PresumedDisposalRow extends PresumedFilingDetail {
   id: string;
   /** 재산명 — 채무는 채권자·종류 */
   name: string;
@@ -1110,6 +1144,7 @@ export interface PresumedInheritanceItem {
   rows?: PresumedDisposalRow[];
   /** 합계 칸에 넣은 채무의 채권자 구분 — 채무만 */
   lumpLender?: PresumedLender;
+  lumpDetail?: PresumedLumpDetail;
   /** 통장 거래내역으로 계산했을 때의 산출 근거 (현금·예금·유가증권만). 금액 칸 = 이 금액 + 사용자가 더한 유가증권 처분액 */
   passbook?: PassbookBreakdown;
   /** 상속인별 분배 (선택) */
@@ -1138,6 +1173,8 @@ export interface PresumedInheritanceItemResult {
   rows?: (PresumedDisposalRow & { period: PresumedRowPeriod })[];
   /** 합계 칸 채무의 채권자 구분 (입력 그대로) */
   lumpLender?: PresumedLender;
+  /** 합계 칸의 (을) 기입용 상세 (입력 그대로) */
+  lumpDetail?: PresumedLumpDetail;
   /** 소명대상 — 2년 5억 발동 시 1Y + 2Y, 1년 2억만 발동 시 1Y, 임계 미만 시 0 */
   scrutinyAmount: number;
   /** 소명대상에서 실제로 뺀 확인 금액 — 1년 2억만 발동하면 1년 이내분만 */

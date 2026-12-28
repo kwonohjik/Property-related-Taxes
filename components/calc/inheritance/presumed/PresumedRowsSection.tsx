@@ -4,7 +4,7 @@
  * 추정상속재산 재산별 명세 — 받은 돈 1건 = 1행. 1년·2년 기간은 받은 날로 엔진(`presumedRowPeriod`)이 나눈다.
  * 계획: docs/00-pm/inheritance-presumed-item-rows.plan.md §3-1 · §3-5
  */
-import { useId } from "react";
+import { Fragment, useId, useState } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { Button } from "@/components/ui/button";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -13,6 +13,7 @@ import { passbookPeriod } from "@/lib/tax-engine/passbook-withdrawal";
 import { presumedRowPeriod } from "@/lib/tax-engine/presumed-inheritance";
 import type { PresumedCategory, PresumedDisposalRow } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { PresumedLenderSelect } from "./PresumedLenderSelect";
+import { PresumedUseEditor } from "./PresumedUseEditor";
 import { PRESUMED_ROW_META, PRESUMED_ROW_PERIOD_LABEL } from "./presumed-row-meta";
 
 let nextRowId = 0;
@@ -37,6 +38,7 @@ export function PresumedRowsSection({
   onChange: (rows: PresumedDisposalRow[] | undefined) => void;
 }) {
   const uid = useId();
+  const [openId, setOpenId] = useState<string | null>(null);
   const meta = PRESUMED_ROW_META[category];
   const period = deathDate ? passbookPeriod(deathDate) : null;
   const patch = (id: string, p: Partial<PresumedDisposalRow>) => onChange(rows.map((r) => (r.id === id ? { ...r, ...p } : r)));
@@ -64,8 +66,10 @@ export function PresumedRowsSection({
             <tbody>
               {rows.map((row, i) => {
                 const rowPeriod = presumedRowPeriod(row.receivedDate, deathDate);
+                const open = openId === row.id;
                 return (
-                  <tr key={row.id} className="align-top" data-testid={`presumed-row-${i}`}>
+                  <Fragment key={row.id}>
+                  <tr className="align-top" data-testid={`presumed-row-${i}`}>
                     <td className="py-1 pr-2">
                       <input
                         type="text"
@@ -111,8 +115,21 @@ export function PresumedRowsSection({
                         placeholder="없으면 비움"
                         value={row.verifiedUseAmount > 0 ? String(row.verifiedUseAmount) : ""}
                         onChange={(v) => patch(row.id, { verifiedUseAmount: parseAmount(v) })}
+                        disabled={(row.uses?.length ?? 0) > 0}
                         data-testid={`presumed-row-verified-${i}`}
                       />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        className="mt-1"
+                        aria-expanded={open}
+                        aria-label={`${i + 1}번째 행 사용처 소명`}
+                        onClick={() => setOpenId(open ? null : row.id)}
+                        data-testid={`presumed-row-uses-toggle-${i}`}
+                      >
+                        사용처 소명{row.uses?.length ? ` ${row.uses.length}건` : ""} {open ? "▲" : "▼"}
+                      </Button>
                     </td>
                     <td className="py-3 pr-2 whitespace-nowrap" data-testid={`presumed-row-period-${i}`}>
                       {PRESUMED_ROW_PERIOD_LABEL[rowPeriod]}
@@ -123,6 +140,20 @@ export function PresumedRowsSection({
                       </Button>
                     </td>
                   </tr>
+                  {open && (
+                    <tr>
+                      <td colSpan={6} className="pb-3">
+                        <PresumedUseEditor
+                          detail={row}
+                          verified={row.verifiedUseAmount}
+                          isDebt={category === "financial_debt"}
+                          testId={`presumed-row-uses-${i}`}
+                          onChange={(p, v) => patch(row.id, { ...p, ...(v === undefined ? {} : { verifiedUseAmount: v }) })}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 );
               })}
             </tbody>
