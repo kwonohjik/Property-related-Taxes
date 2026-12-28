@@ -65,8 +65,13 @@ export interface SummaryTableData {
   otherCreditZeroShare: number;
   /** 특례 ⑫c가 수증 상속인 세액(⑪ + 할증)을 넘어 다른 납세의무자에게 배부한 금액 합(조특법 §30의5⑩·§30의6⑤). 없으면 0 */
   priorGiftOverflowTotal: number;
-  /** 특례 증여세 중 남은 상속세보다 많아 공제하지 않는 금액(조특법 §30의5 「환급하지 아니한다」). 없거나 옛 이력은 0 */
+  /** 특례 증여세 중 남은 상속세보다 많아 공제하지 않는 금액(조특법 §30의5 「환급하지 아니한다」 · 요약 계산 echo). 없거나 옛 이력은 0 */
   specialCreditNonRefundable: number;
+  /**
+   * 위 금액 중 상속인별 표에서는 특례 증여세 공제(⑫c·초과분 재배부)로 빠져 있는 금액 — 간접배부가 음수인 상속인이 있어 다른 상속인의
+   * ⑪이 산출세액보다 커질 때 생긴다. 이만큼 ⑬ 합계가 요약보다 적다. 없으면 0
+   */
+  specialCreditNonRefundableInRows: number;
   /**
    * 위 금액의 기준인 「남은 상속세」에 세대생략 할증이 들어가거나 일반 증여세액공제(§28)를 먼저 뺐는지 —
    * 법문 「상속세 산출세액보다 많은 경우 그 차액」과 계산 기준이 달라지는 경우(고지에 확인 필요를 붙인다)
@@ -644,6 +649,12 @@ export function buildSummaryTable(
       ? 0
       : Object.values(perHeirEngine).reduce((s, p) => s + (p?.priorGiftTaxBase ?? 0), 0) +
         (manualNonHeir?.giftTaxBase ?? 0);
+  // 비환급 고지 금액은 요약 기준 — 배부 echo는 ⑬에 못 넣고 남은 금액이라 배분 형태에 따라 적거나 없다
+  const specialCreditNonRefundable = result.creditDetail?.specialTreatmentNonRefundable ?? 0;
+  // 표에 실제로 들어 있는 특례 공제(⑫c + 초과분 재배부)가 요약 공제액보다 많은 만큼만 — 수증자를 고르지 않은 특례 행은 표에 없다
+  const specialCreditInRows =
+    Object.values(perHeirEngine).reduce((s, p) => (p?.isTaxPayer === false ? s : s + (p?.priorGiftSpecialCredit ?? 0)), 0) +
+    priorGiftOverflowShareTotal;
 
   return {
     heirOrder,
@@ -661,7 +672,14 @@ export function buildSummaryTable(
     otherCreditRedistributed: result.heirAllocationResult?.otherCreditRedistributed ?? 0,
     otherCreditZeroShare: result.heirAllocationResult?.otherCreditZeroShare ?? 0,
     priorGiftOverflowTotal: priorGiftOverflowShareTotal,
-    specialCreditNonRefundable: result.heirAllocationResult?.specialCreditNonRefundable ?? 0,
+    specialCreditNonRefundable,
+    specialCreditNonRefundableInRows: Math.max(
+      0,
+      Math.min(
+        specialCreditNonRefundable - (result.heirAllocationResult?.specialCreditNonRefundable ?? 0),
+        specialCreditInRows - (result.creditDetail?.specialTreatmentCredit ?? 0),
+      ),
+    ),
     // creditDetail.giftTaxCredit = 일반 §28 공제(특례는 specialTreatmentCredit 별도 — inheritance-gift-tax-credit.ts 반환)
     specialCreditBasisAdjusted:
       (result.generationSkipSurcharge ?? 0) > 0 || (result.creditDetail?.giftTaxCredit ?? 0) > 0,

@@ -41,6 +41,7 @@ import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { substituteGroupRankMixedIssue } from "./inheritance-validate-substitute";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderInputIssue } from "./corporate-shareholder-input-issue";
 import { calcDividendDifferenceSection18_2 } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type {
   InheritanceTaxInput,
@@ -192,6 +193,9 @@ export function validateInheritanceTaxInput(
   // 영리법인 주주의 납부의무자 범위(상속개시일별) — ⑫·단계 진행과 같은 술어
   const shareholderEraErr = corporateShareholderEraIssue(input.heirs, input.deathDate);
   if (shareholderEraErr) return shareholderEraErr.message;
+  // 주주 성명 빈칸·지분율 합 100% 초과 — ⑫ heirSchema.shareholders와 같은 조건·단계 진행과 같은 술어
+  const shareholderInputErr = corporateShareholderInputIssue(input.heirs);
+  if (shareholderInputErr) return shareholderInputErr;
 
   // ⑧ 주민등록번호 필수 (자연인 전 관계, 법인 제외) — 앞 6자리에서 생년월일·성별 도출
   //    (계획서 의견1: 13자리 입력 받되 앞 7자리만 파싱, 뒷자리 체크섬 미검증)
