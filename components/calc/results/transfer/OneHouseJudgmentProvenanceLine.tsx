@@ -148,7 +148,9 @@ export function OneHouseJudgmentProvenanceLine({
   const menu = form?.sourceJudgmentMenu;
   const { tone, body } = describe(prov, menu);
   const rec = prov.record;
-  const differs = rec ? calcVerdictDiffers(rec.verdictLabel, calcExemption) : undefined;
+  // N-18 — 원본이 바뀌었으면 `rec`의 결론은 넘겨받은 결론이 아니다. 라벨을 가르고 대조하지 않는다(카드 본문이 다시 넘기기를 안내한다).
+  const sourceChanged = prov.state === "source_changed";
+  const differs = rec && !sourceChanged ? calcVerdictDiffers(rec.verdictLabel, calcExemption) : undefined;
   const title = label
     ? `출처 — ${label}`
     : menu === "surcharge"
@@ -168,7 +170,7 @@ export function OneHouseJudgmentProvenanceLine({
           <p className="text-caption text-muted-foreground">
             판정 대상 양도(예정)일 <b className="font-mono tabular-nums">{rec.judgedFor}</b>
             {/* D-31 최소안 — 계산기에서 고쳐 결론이 바뀌어도 이 값은 원본 record의 결론이다(대조 배지는 PR-13b). */}
-            {" · 넘겨받을 당시 판정 결과 "}
+            {sourceChanged ? " · 바뀐 뒤 원본 판정 결과 " : " · 넘겨받을 당시 판정 결과 "}
             <b data-testid="provenance-verdict">{rec.verdictLabel}</b>
             {" · 저장 "}
             <span className="font-mono tabular-nums">{kstDateOfIso(rec.updatedAt)}</span>{" "}
