@@ -144,6 +144,10 @@ P의 통산 후 소득 127,088,608 < B 210,000,000이라 P의 1단계 여지가 
    - 배분 결과는 자산으로 접어 `allocatedBasic[자산]`(표시·감면 C)과 `partBasicDeduction`(세액)으로 나눈다.
    - 세액이 같을 때의 순서(`idOf`, `:659`)는 `propertyId#파트번호`.
 4. **축 제외** — `FIRST`(사용자가 고른 입력 순서)·`PARTS_HIGHEST_RATE`(일반건물 카드)·일괄양도(`sameDayEqualTaxOrder`)는 펼치지 않는다.
+   - **변경(2026-12-28, 2027 개정 리뷰 T27-04)** — `FIRST`·일괄양도도 펼친다. `PARTS_HIGHEST_RATE`만 그대로다. 제외 사유는 이 문서·커밋(0f5b07bd0)·당시 코드 주석(「법정 순서 축에서만」)에 따로 적혀 있지 않았고, 같은 자산이 단건 · 함께 양도에서 다른 순서로 공제됐다. `FIRST`는 자산은 입력 순 그대로이고 한 자산 안의 파트끼리만 순서를 고른다.
+   - 펼치면 순서 후보가 상한(24)을 넘어 자산 단위 순서를 빠뜨릴 수 있다(실측: 함께 양도 4,000건 중 321건이 펼치기 전보다 불리, 최대 677,600원). 그래서 상한에 잘리면 펼치지 않은 배분도 끝까지 계산해 더 유리한 쪽을 쓴다(`tieSearchTruncated`) — 같은 격자에서 불리 0건.
+   - 상한에 잘리면 다건도 propertyId 순 후보와 함께 세율 · 소득 순 후보를 평가한다(`pickBasicUnitOrder`). 전수 탐색은 아니라 두 경로가 갈리는 입력은 남는다(무작위 1,500건 중 1건 · 22,188원 · 함께 양도가 큼).
+   - 감면소득을 파트에 나눌 근거가 없는 자산(`keepsDefaultPartOrder`)은 다건과 단건 모두 순서를 고르지 않는다.
 5. **파일 크기** — `transfer-tax-aggregate.ts` 739줄 · `transfer-tax-split-rate.ts` 758줄(≥750 위험구간). 펼침은 새 모듈 `transfer-tax-aggregate-basic-units.ts`에 두고, split-rate의 leaf 추출은 같은 PR에서 기존 파일을 넘기지 않게 한다(필요하면 `transfer-tax-split-part-seeds.ts`로).
 
 ### 4.3 시험 패치 실측 (F-A + F-B)

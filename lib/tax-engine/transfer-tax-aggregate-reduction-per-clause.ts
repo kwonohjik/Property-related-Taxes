@@ -4,6 +4,7 @@
  * `transfer-tax-aggregate-reduction-step.ts` 800줄 정책 분리(2026-11-01). 감면 3단계가 이 값을 읽는다.
  */
 
+import { reducedPartKindsOf } from "./reduction-part-wise";
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import type { TransferTaxResult } from "./transfer-tax";
 import type { SplitPartKey } from "./transfer-tax-split-part-key";
@@ -214,11 +215,7 @@ export function reductionSpansClauses(i: number, record: AggregateAssetRecord, c
 
 /** 적용한 감면이 자산의 일부로 한정됐을 때의 근거 — §77(토지·건물 파트 · 필지) · §77의2·§77의3(필지). */
 export const appliedPartWiseOf = (result: TransferTaxResult): ReductionPartWise | undefined => reductionPartWiseOf(result.reductionTypeApplied, result);
-/** 감면소득이 생긴 파트 종류. */
-export const reducedPartKindsOf = (partWise: Pick<ReductionPartWise, "eligiblePart" | "parcels">): readonly PartKind[] =>
-  partWise.parcels
-    ? partWise.parcels.eligibleKeys
-    : partWise.eligiblePart === "land" ? ["land", "non_business_land"] : ["building"];
+export { reducedPartKindsOf };
 /**
  * 감면 파트가 받은 기본공제 중 감면소득 몫(C). §77의2는 감면 필지 안에도 감면이 없는 현금보상분이 있어 그쪽이 먼저 흡수한다(§103②).
  * 현금보상분은 단건 엔진의 비율(감면 필지 소득 : 그중 대토보상분)로 통산 뒤 소득에서 다시 구한다.

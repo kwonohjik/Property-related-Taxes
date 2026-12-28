@@ -109,6 +109,8 @@ export function evaluateMixedClause2(
   rateParts: MixedUseRatePart[] | undefined,
   brackets: TaxBracket[],
   { taxBase, aggregateIncome, basicDeduction }: { taxBase: number; aggregateIncome: number; basicDeduction: number },
+  /** 기본공제 순서 후보를 고르는 기준 — 국세 · 지방 2호 합을 받아 낼 세금으로 바꾼다 */
+  burdenOf: (c: { tax: number; localTax: number }) => number = (c) => c.tax,
 ) {
   if (!rateParts || rateParts.length === 0 || taxBase <= 0) return null;
   const rates = rateParts.map((p) => shortTermRate(p.holdingYears, isHousingRatePart(p.kind)));
@@ -206,7 +208,7 @@ export function evaluateMixedClause2(
   for (const order of permutationsOf(rateParts.length)) {
     if (order.every((v, k) => v === defaultOrder[k])) continue;
     const candidate = evaluate(order);
-    if (candidate.tax < best.tax) best = candidate;
+    if (burdenOf(candidate) < burdenOf(best)) best = candidate;
   }
   return best;
 }

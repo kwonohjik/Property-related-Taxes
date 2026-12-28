@@ -215,6 +215,37 @@ export function allocateExcessToHousing(
 }
 
 /**
+ * 파트 배분의 상한 — 주택 파트가 받는 공제(일반분 + 초과분) 합은 «그 주택의 양도소득금액» `houseCap`을 넘지 않는다(§103① 단서).
+ * 건물 차손이 다른 세율 파트에도 통산되면 통산 뒤 주택 파트 소득이 `houseCap`보다 커질 수 있다. 넘는 몫은 **일반분**만 덜어
+ * 주택이 아닌 소득이 남은 파트로 옮긴다 — 배분 합계는 그대로다. `priority`는 배분 순서(앞이 먼저 받는다 — 덜 때는 뒤부터).
+ */
+export function capHouseShare(
+  allocated: readonly number[],
+  parts: readonly { income: number; housing: number; excess: number }[],
+  priority: readonly number[],
+  houseCap: number,
+): number[] {
+  const out = [...allocated];
+  const otherOf = (i: number) => parts[i].income - parts[i].housing;
+  let over = out.reduce((s, v, i) => s + Math.max(0, v - otherOf(i)), 0) - houseCap;
+  if (over <= 0) return out;
+  let moved = 0;
+  for (const i of [...priority].reverse()) {
+    const t = Math.max(0, Math.min(over, out[i] - otherOf(i), out[i] - parts[i].excess));
+    out[i] -= t;
+    over -= t;
+    moved += t;
+  }
+  for (const i of priority) {
+    const t = Math.min(moved, Math.max(0, otherOf(i) - out[i]));
+    out[i] += t;
+    moved -= t;
+  }
+  // 옮길 자리가 모자라면 손대지 않는다 — 배분 합이 기본공제와 달라지면 파트 계산이 통째로 후퇴한다.
+  return over > 0 || moved > 0 ? [...allocated] : out;
+}
+
+/**
  * 토지분 과세 양도차익 중 비과세에서 떼어 낸 몫(`excludedGain`)의 양도소득금액 — 공제율이 토지분 전체에 같아 공제액을 과세 양도차익 비율로 나눈다.
  */
 export function excludedGainIncome(taxableGain: number, deduction: number, excludedGain: number): number {
