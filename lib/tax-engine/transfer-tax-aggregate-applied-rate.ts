@@ -126,7 +126,7 @@ export function generalAssetViews(bases: readonly (number | undefined)[], calc: 
       appliedRate: calc.appliedRate,
       progressiveDeduction: calc.progressiveDeduction,
       surchargeRate: undefined,
-      rateEcho: { rateClause: "104-1-1" as const },
+      rateEcho: { rateClause: "104-1-1" } as ReturnType<typeof filingRateEcho>,
       formula: s
         ? head + shareTail(calc.tax, taxBase, total, s.share, s.takesRemainder)
         : `${TRANSFER.COMPARATIVE_TAXATION} 1호 — 과세표준이 0원이라 합산 산출세액에서 나눌 몫이 없습니다 = 0`,

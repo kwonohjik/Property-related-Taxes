@@ -212,7 +212,7 @@ describe.each([
     expect(withFacts.json.data.aggregated.clause8Tax).toBe(0);
     expect(card?.surchargeRate ?? 0).toBe(0);
     // 고시일이 없는 쪽은 §104⑤1호를 채택한다 — 카드 열은 1호의 누진세율이다(비사업용 분류는 위 `rateGroup`·`clause8Tax`).
-    expect(without.json.data.aggregated.comparedTaxApplied).toBe("general");
+    expect((without.json.data.aggregated as { comparedTaxApplied?: string }).comparedTaxApplied).toBe("general");
     expect(nblCard(without)?.appliedRate).toBeCloseTo(0.35, 10);
     expect(card?.appliedRate).toBeCloseTo(0.15, 10);
     expect(withFacts.json.data.aggregated.totalTax).toBeLessThanOrEqual(without.json.data.aggregated.totalTax);

@@ -53,6 +53,7 @@ import {
   pickFavorableTieRank,
   sameDayReducibleRatesDiffer,
   type TieCandidate,
+  type AssetRecord,
 } from "./transfer-tax-aggregate-helpers";
 // picker 6종 + 세율군 1-pass 집계 — 800줄 정책 분리(Phase A-0)
 import {
