@@ -3,6 +3,7 @@
  * 800줄 정책에 따라 InheritanceTaxResultView.tsx에서 분리 (2026-06-09).
  * 컴포넌트 로컬 state에 의존하지 않으므로 훅으로 추출 가능.
  */
+import { hasTaxCreditContent } from "@/components/calc/TaxCreditBreakdownCard";
 import { hasCulturalDeferralContent } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { useMemo } from "react";
 import type { PrintSectionId } from "@/lib/print/inheritance-print-sections";
@@ -100,8 +101,8 @@ export function useInheritanceResultDerived({
     s.add("deduction-breakdown");
     if (hasAlloc) s.add("allocation-breakdown");
     // 세액공제 상세 카드(PrintSection id="tax-credit")는 결과뷰에 렌더되나 availablePrintIds
-    // 미등록으로 인쇄 선택이 불가했다 — 렌더 가드(totalTaxCredit>0)와 동일 조건 등록 (P-6, M-14 동형)
-    if (result.totalTaxCredit > 0) s.add("tax-credit");
+    // 미등록으로 인쇄 선택이 불가했다 — 렌더 가드(hasTaxCreditContent)와 동일 조건 등록 (P-6, M-14 동형)
+    if (hasTaxCreditContent(result.creditDetail)) s.add("tax-credit");
     if (hasHeirs) s.add("source-data");
     if (priorGifts && priorGifts.length > 0 && deathDate) s.add("prior-gift-filing");
     if (result.corporateExemption && result.corporateExemption.amount > 0)

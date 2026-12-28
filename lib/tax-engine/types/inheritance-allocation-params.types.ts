@@ -67,6 +67,10 @@ export interface HeirAllocationParams {
   shortTermReinheritCredit?: number;
   /** 요약 경로에서 공제하지 않은 특례 증여세(creditResult.specialTreatmentNonRefundable) — 비환급 고지 금액의 상한 */
   specialTreatmentNonRefundable?: number;
+  /** 요약 경로의 특례 공제액(creditResult.specialTreatmentCredit) — 배부표 특례 ⑫c에서 비환급분을 먼저 떼는 기준 */
+  specialTreatmentCredit?: number;
+  /** 요약 경로에서 상한 때문에 공제하지 않은 §29·§30(creditResult.creditCutByCap) */
+  creditCutByCap?: number;
   /**
    * §74 징수유예액(요약 경로)과 그 대상 자산 id — §69①1호로 신고세액공제 기준에서 뺄 상속인별 몫을 정한다
    * (inheritance-allocation-cultural-deferral.ts). 미전달·0이면 종전 동작.

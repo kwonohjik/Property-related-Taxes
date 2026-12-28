@@ -48,10 +48,25 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     }
   }
 
-  if (data.priorGiftOverflowTotal > 0) {
+  const donorOverflow = data.priorGiftOverflowTotal - data.unlistedSpecialCredit;
+  if (donorOverflow > 0) {
     out.push({
       key: "prior-gift-overflow-note",
-      text: `조특법 특례 증여세액(${specialCreditCitation(data.deathDate)}) 중 수증 상속인의 ⑪ + *4를 넘는 ${fmt(data.priorGiftOverflowTotal)}원은 다른 납세의무자에게 납부비율로 배부해 ⑬에서 뺐습니다 — 이 배부 방식은 확인 필요입니다.`,
+      text: `조특법 특례 증여세액(${specialCreditCitation(data.deathDate)}) 중 수증 상속인의 ⑪ + *4를 넘는 ${fmt(donorOverflow)}원은 다른 납세의무자에게 납부비율로 배부해 ⑬에서 뺐습니다 — 이 배부 방식은 확인 필요입니다.`,
+    });
+  }
+
+  if (data.unlistedSpecialCredit > 0) {
+    out.push({
+      key: "unlisted-special-credit-note",
+      text: `수증자를 고르지 않은 조특법 특례 증여의 증여세액(${specialCreditCitation(data.deathDate)}) ${fmt(data.unlistedSpecialCredit)}원은 표에 받은 사람의 열이 없어, 납세의무자에게 납부비율로 나눠 ⑬에서 뺐습니다(「특례 증여세 초과분 재배부」 행) — 이 배부 방식은 확인 필요입니다.`,
+    });
+  }
+
+  if (data.overDistributedTotal > 0) {
+    out.push({
+      key: "over-distributed-adjustment-note",
+      text: `상속인별 ⑪ 합계가 배부할 산출세액보다 커서, 상한 때문에 외국납부·단기재상속세액공제를 줄인 금액 안에서 ${fmt(data.overDistributedTotal)}원을 납부비율로 ⑬에서 빼 ⑮ 합계를 결정세액 쪽으로 맞췄습니다. 이 금액은 세액공제가 아니며, 이런 구성의 배부 방법을 정한 규정과 해석례는 찾지 못했습니다(확인 필요).`,
     });
   }
 
@@ -161,8 +176,8 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
   }
 
   if (data.specialCreditNonRefundable > 0) {
-    const basis = data.specialCreditBasisAdjusted
-      ? " 다만 이 금액은 상속세 산출세액에 세대생략 할증을 더하고 일반 증여세액공제를 먼저 뺀 나머지와 비교한 차액입니다 — 이 비교 기준은 법문에 직접 정해져 있지 않아 확인 필요입니다."
+    const basis = data.specialCreditBasis
+      ? ` 다만 이 금액은 ${data.specialCreditBasis}와 비교한 차액입니다 — 이 비교 기준은 법문에 직접 정해져 있지 않아 확인 필요입니다.`
       : "";
     const inRows = data.specialCreditNonRefundableInRows;
     const place =
@@ -171,7 +186,7 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
         : "이 금액은 ⑬~⑮ 합계에 들어가지 않습니다.";
     out.push({
       key: "special-credit-non-refundable-note",
-      text: `조특법 특례 증여세액(창업자금·가업승계) 중 ${fmt(data.specialCreditNonRefundable)}원은 공제할 상속세가 남지 않아 공제하지 않았습니다 — 특례 증여세액 공제 규정(${specialCreditCitation(data.deathDate, "후단")})은 「공제할 증여세액이 상속세 산출세액보다 많은 경우 그 차액에 상당하는 증여세액은 환급하지 아니한다」고 정합니다. ${place}${basis}`,
+      text: `조특법 특례 증여세액(창업자금·가업승계) 중 ${fmt(data.specialCreditNonRefundable)}원은 공제할 상속세 산출세액이 남지 않아 공제하지 않았습니다${data.specialCreditKeepsSurcharge ? "(세대생략 할증에서는 빼지 않습니다)" : ""} — 특례 증여세액 공제 규정(${specialCreditCitation(data.deathDate, "후단")})은 「공제할 증여세액이 상속세 산출세액보다 많은 경우 그 차액에 상당하는 증여세액은 환급하지 아니한다」고 정합니다. ${place}${basis}`,
     });
   }
 
@@ -180,7 +195,7 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
       data.hasOtherCreditEcho
         ? {
             key: "unallocated-remainder-note",
-            text: `납세의무자 ⑬을 모두 0원으로 만들고도 ${fmt(data.unallocatedCreditTotal)}원이 남아 배부하지 못했습니다 — 이 금액은 ⑬~⑮ 합계에 들어가지 않습니다(확인 필요).`,
+            text: `상속인별로 뺄 수 있는 세액에서 모두 빼고도 ${fmt(data.unallocatedCreditTotal)}원이 남아 배부하지 못했습니다 — 이 금액은 ⑬~⑮ 합계에 들어가지 않습니다(확인 필요).`,
           }
         : {
             key: "unallocated-credit-note",

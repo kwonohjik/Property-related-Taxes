@@ -100,7 +100,7 @@ export function GiftRowSpecialNotices({
       {/* 상속세 모드 — 특례 prior의 §28/§30의5⑩ 공제액 입력 (증여 당시의 증여세 산출세액 — 상증법 §28① 괄호) */}
       {showSpecialType && !showGiftPhaseA && gift.specialTreatmentType && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
-          ⓘ {specialCreditCitation(deathDate)} — 창업자금·가업승계 특례 증여세액은 상속세 산출세액에서 전액 직접 공제됩니다 (§28 안분 한도 미적용). 그 회차 증여세 산출세액을 아래 &quot;기납부 증여세&quot; 란에 입력하세요.
+          ⓘ {specialCreditCitation(deathDate)} — 창업자금·가업승계 특례 증여세액은 §28 안분 한도 없이, 다른 증여세액공제를 뺀 상속세 산출세액(세대생략 할증 제외)까지 공제합니다. 넘는 금액은 환급하지 않습니다. 그 회차 증여세 산출세액을 아래 &quot;기납부 증여세&quot; 란에 입력하세요.
         </p>
       )}
       {specialDirectTaxReason === "multi_donee" && (

@@ -367,8 +367,8 @@ export interface LimitedShortTermReinheritInput {
 
 export interface LimitedShortTermReinheritResult {
   credit: number;
-  /** 영리법인분을 빼기 전 상한으로 정한 금액 — 상속인별 배부용. credit과 다를 때만 */
-  allocationCredit?: number;
+  /** 상한 때문에 공제하지 않은 금액 */
+  cutByCap: number;
   detail: TaxCreditResult["shortTermReinheritDetail"];
   breakdown: CalculationStep[];
   appliedLaws: string[];
@@ -393,7 +393,7 @@ export function calcLimitedShortTermReinheritCredit(
       ? deriveShortTermReinheritBand(ci.shortTermReinheritPriorDeathDate, deathDate)
       : ci.shortTermReinheritYears;
   if (band === undefined || ci.shortTermReinheritTaxPaid === undefined) {
-    return { credit: 0, detail: undefined, breakdown: [], appliedLaws: [] };
+    return { credit: 0, cutByCap: 0, detail: undefined, breakdown: [], appliedLaws: [] };
   }
   const r = calcShortTermReinheritCredit({
     priorTaxPaid: ci.shortTermReinheritTaxPaid,
@@ -411,11 +411,6 @@ export function calcLimitedShortTermReinheritCredit(
   const limit = Math.max(0, beforeCorporate - corporateCredit);
   const corporateBound = limit < Math.max(0, beforeCorporate);
   const credit = Math.min(r.creditAmount, limit);
-  // 배부표 납부의무자 ⑬에는 영리법인 몫이 없어 영리법인분이 이미 빠져 있다 — 줄인 금액을 넘기면 ⑮가 그만큼 남는다.
-  //   다만 세대생략 할증이 있어 줄인 금액이 결정세액에 남을 때(결정세액 0 구성에서 필요한 만큼보다 더 줄 때)는 실제 공제액을 넘긴다.
-  const zeroTaxLimit = Math.max(0, Math.min(remainingTax - corporateCredit, beforeCorporate));
-  const allocationCredit =
-    credit < Math.min(r.creditAmount, zeroTaxLimit) ? credit : Math.min(r.creditAmount, Math.max(0, beforeCorporate));
   const pre2020 = isShortTermReinheritPre2020Regime(deathDate);
   const breakdown = [...r.breakdown];
   const appliedLaws: string[] = [];
@@ -449,5 +444,5 @@ export function calcLimitedShortTermReinheritCredit(
           computedTax,
         }
       : undefined;
-  return { credit, ...(allocationCredit !== credit ? { allocationCredit } : {}), detail, breakdown, appliedLaws };
+  return { credit, cutByCap: r.creditAmount - credit, detail, breakdown, appliedLaws };
 }

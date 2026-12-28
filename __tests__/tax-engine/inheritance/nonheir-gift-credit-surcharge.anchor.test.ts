@@ -173,11 +173,13 @@ describe("§29 잔액 클램프 — §28이 줄면 외국납부세액공제 여�
     creditInput: { ...inp.creditInput, foreignTaxPaid: 1_000_000_000, foreignInheritanceTaxBase: 3_495_000_000 },
   } as InheritanceTaxInput);
 
-  it("§28 364,699,570 · §29 987,229,120 · 결정세액 0 = Σ⑮ · 경고 없음", () => {
+  //   2026-12-28(Q-2) §29는 할증에서 빼지 않는다 → 987,229,120 − 64,428,690 = 922,800,430 · 할증 64,428,690 − 3% 1,932,861이 남는다.
+  it("§28 364,699,570 · §29 922,800,430 · 결정세액 62,495,829 = Σ⑮ · 경고 없음", () => {
     expect(r.creditDetail!.giftTaxCredit).toBe(364_699_570);
-    expect(r.creditDetail!.foreignTaxCredit).toBe(987_229_120);
-    expect(r.finalTax).toBe(0);
-    expect(s15(r)).toBe(0);
+    expect(r.creditDetail!.foreignTaxCredit).toBe(922_800_430);
+    expect(r.computedTax - r.creditDetail!.giftTaxCredit).toBe(922_800_430);
+    expect(r.finalTax).toBe(62_495_829);
+    expect(s15(r)).toBe(r.finalTax);
     expect(gapWarnings(r)).toEqual([]);
   });
 });

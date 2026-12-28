@@ -170,17 +170,18 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
       creditInput.foreignGiftTaxBase !== undefined ? aggregatedTaxBase : undefined,
     mode: "gift",
   });
-  //    실제 공제는 공제 순서(별지 제10호 ㊷ 기납부 → ㊸ 외국납부)상 남은 세액 = 산출세액(할증 포함) − §58 공제를 넘지 않는다
-  //    (상속 calcInheritanceTaxCredits의 remainingTax 클램핑과 같은 패턴). 국외 과세표준이 국내 과세표준보다 크면
+  //    실제 공제는 공제 순서(별지 제10호 ㊷ 기납부 → ㊸ 외국납부)상 남은 산출세액(할증 제외) − §58 공제를 넘지 않는다 —
+  //    §59 「증여세산출세액에서 공제」이므로 §57 할증에서는 빼지 않는다(상속 §29와 같은 기준, 사용자 결정 2026-12-28 Q-2). 국외 과세표준이 국내 과세표준보다 크면
   //    (§53 공제는 국내 분모만 줄인다) 한도가 산출세액을 넘을 수 있다 — 그대로 두면 ㊸가 ㊳보다 크게 찍힌다.
-  const foreignRemainingTax = Math.max(0, totalComputedTax - priorPaidCredit);
+  const foreignRemainingTax = Math.max(0, computedTax - priorPaidCredit);
   const foreignTaxCredit = Math.min(foreignResult.creditAmount, foreignRemainingTax);
   allBreakdown.push(...foreignResult.breakdown);
   if (foreignTaxCredit < foreignResult.creditAmount) {
+    const taxLabel = generationSkipSurcharge > 0 ? "산출세액(세대생략 할증 제외)" : "산출세액";
     allBreakdown.push({
       label: priorPaidCredit > 0
-        ? "외국납부세액공제 — 기납부세액공제 뒤 남은 산출세액까지만 공제"
-        : "외국납부세액공제 — 산출세액까지만 공제",
+        ? `외국납부세액공제 — 기납부세액공제 뒤 남은 ${taxLabel}까지만 공제`
+        : `외국납부세액공제 — ${taxLabel}까지만 공제`,
       amount: foreignTaxCredit,
       lawRef: TAX_CREDIT.GIFT_FOREIGN,
       note: `한도 계산액 ${foreignResult.creditAmount.toLocaleString("ko-KR")}, 남은 산출세액 ${foreignRemainingTax.toLocaleString("ko-KR")}`,

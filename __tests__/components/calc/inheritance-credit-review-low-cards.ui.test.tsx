@@ -30,7 +30,8 @@ import type { Step4Autos } from "@/components/calc/inheritance/steps";
 import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
 import { InheritanceHeirAllocationSection } from "@/lib/pdf/sections/inheritance-heir-allocation-section";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
-import type { EstateItem, Heir, InheritanceTaxInput, InheritanceTaxResult, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import type { EstateItem, GiftTaxInput, Heir, InheritanceTaxInput, InheritanceTaxResult, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 afterEach(cleanup);
 
@@ -79,9 +80,23 @@ describe("N-57 외국납부세액공제가 줄어든 사유", () => {
     expect(text()).not.toContain("선행 공제(증여세액공제");
   });
 
-  it("세대생략 할증이 있으면 「할증 포함」 · 공제액은 그대로 714,713,426", () => {
-    card(run({ items: [cash("ch", 1_500_000_000), cash("gc", 1_000_000_000)], heirs: [CH, GC], credit: FOREIGN }));
+  it("세대생략 할증이 있으면 「할증 제외」 638,000,000 · 옛 이력(상한 echo 없음)은 「할증 포함」", () => {
+    const r = run({ items: [cash("ch", 1_500_000_000), cash("gc", 1_000_000_000)], heirs: [CH, GC], credit: FOREIGN });
+    card(r);
+    expect(reason()).toBe("※ 산출세액(세대생략 할증 제외)까지만 공제 → 638,000,000");
+    cleanup();
+    const old = structuredClone(r);
+    delete old.creditDetail.taxCreditCap;
+    old.creditDetail.foreignTaxCredit = old.creditDetail.foreignCreditDetail!.creditAmount = 714_713_426;
+    card(old);
     expect(reason()).toBe("※ 산출세액(세대생략 할증 포함)까지만 공제 → 714,713,426");
+  });
+
+  it("영리법인 사전증여의 증여세액공제 때문에 줄면 그 이름을 적는다", () => {
+    const co = { id: "co", relation: "corporate", name: "법인", isHeir: false, isForProfit: true } as unknown as Heir;
+    const g = gift({ isHeir: false, doneeId: "co", beneficiaryType: "corporate", giftTaxPaid: 0, corporateGiftComputedTax: 40_000_000 } as Partial<PriorGift>);
+    card(run({ heirs: [CH, co], gifts: [g], credit: { foreignTaxPaid: 3_000_000_000, foreignInheritanceTaxBase: 9_000_000_000 } }));
+    expect(reason()).toContain("※ 영리법인 사전증여의 증여세액공제 뒤 남은 산출세액까지만 공제");
   });
 
   it("증여세액공제·조특법 특례 증여세가 있으면 그 이름만 적는다", () => {
@@ -91,6 +106,39 @@ describe("N-57 외국납부세액공제가 줄어든 사유", () => {
     cleanup();
     card(run({ gifts: [gift({ specialTreatmentType: "startup" })], credit }));
     expect(reason()).toContain("※ 조특법 특례 증여세 공제 뒤 남은 산출세액까지만 공제");
+  });
+});
+
+describe("공제가 0원이 된 사유", () => {
+  it("영리법인 사전증여 공제가 산출세액을 다 써 공제 합계가 0원이어도 외국납부세액공제 사유를 보인다", () => {
+    const co = { id: "co", relation: "corporate", name: "법인", isHeir: false, isForProfit: true } as unknown as Heir;
+    const g = gift({
+      isHeir: false, doneeId: "co", beneficiaryType: "corporate", giftAmount: 705_000_000, giftTaxBase: 705_000_000, giftTaxPaid: 0,
+      corporateGiftComputedTax: 400_000_000,
+    } as Partial<PriorGift>);
+    const r = run({ items: [cash("ch", 292_501_041)], heirs: [CH, co], gifts: [g], credit: { foreignTaxPaid: 877_000_000, foreignInheritanceTaxBase: 9_000_000_000 } });
+    if (r.creditDetail.taxCreditCap !== 0) throw new Error(`시료가 상한 0원이 아니다: ${r.creditDetail.taxCreditCap}`);
+    expect(r.totalTaxCredit).toBe(0);
+    card(r);
+    expect(screen.getByTestId("foreign-credit-clamp-reason").textContent).toBe(
+      "※ 영리법인 사전증여의 증여세액공제 뒤 남은 산출세액까지만 공제 → 0",
+    );
+  });
+});
+
+describe("증여세 — 외국납부세액공제가 줄어든 사유", () => {
+  it("세대생략 증여 — 할증을 뺀 산출세액까지만 공제했다고 적는다", () => {
+    const r = calcGiftTax({
+      giftDate: "2025-03-10", donorRelation: "lineal_ascendant_adult", donor: "grandparent", priorGiftsWithin10Years: [],
+      giftItems: [{ id: "a", category: "cash", name: "현금", marketValue: 500_000_000 }], isGenerationSkip: true, isMinorDonee: false,
+      deductionInput: { donorRelation: "lineal_ascendant_adult" },
+      creditInput: { isFiledOnTime: true, foreignTaxPaid: 500_000_000, foreignGiftTaxBase: 900_000_000 },
+    } as unknown as GiftTaxInput);
+    expect(r.creditDetail.foreignTaxCredit).toBe(80_000_000);
+    render(<TaxCreditBreakdownCard credit={r.creditDetail} taxBeforeCredit={104_000_000} computedTax={r.computedTax} />);
+    expect(screen.getByTestId("foreign-credit-clamp-reason").textContent).toBe(
+      "※ 산출세액(세대생략 할증 제외)까지만 공제 → 80,000,000 (한도 계산액 160,000,000, 남은 산출세액 80,000,000)",
+    );
   });
 });
 

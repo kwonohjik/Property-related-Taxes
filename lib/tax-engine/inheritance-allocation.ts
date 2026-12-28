@@ -101,6 +101,8 @@ export function calcHeirAllocation(
     foreignTaxCredit,
     shortTermReinheritCredit,
     specialTreatmentNonRefundable = 0,
+    specialTreatmentCredit,
+    creditCutByCap,
     culturalDeferral,
     giftCreditExcludedByThreshold,
     giftCreditValueRatio,
@@ -601,6 +603,8 @@ export function calcHeirAllocation(
     isFiledOnTime,
     filingRatePct,
     specialNonRefundableCap: specialTreatmentNonRefundable,
+    specialCredit: specialTreatmentCredit,
+    creditCutByCap,
     undistributedTax: distributableTax - Object.values(perHeir).reduce((s, h) => s + h.computedTaxShare, 0),
   });
 
@@ -704,6 +708,7 @@ export function calcHeirAllocation(
       ? { specialCreditNonRefundable: otherCredit!.specialNonRefundable }
       : {}),
     ...((otherCredit?.overflow ?? 0) > 0 ? { priorGiftOverflowTotal: otherCredit!.overflow } : {}),
+    ...((otherCredit?.unlistedSpecial ?? 0) > 0 ? { unlistedSpecialCredit: otherCredit!.unlistedSpecial } : {}),
     ...(cultural ? { culturalDeferralTotal: cultural.total } : {}),
     ...((cultural?.redistributed ?? 0) > 0 ? { culturalDeferralRedistributed: cultural!.redistributed } : {}),
     ...((cultural?.unallocated ?? 0) > 0 ? { culturalDeferralUnallocated: cultural!.unallocated } : {}),
