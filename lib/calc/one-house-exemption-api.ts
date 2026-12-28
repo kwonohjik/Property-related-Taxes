@@ -78,7 +78,7 @@ import type { OneHouseExemptionResponse } from "@/app/api/calc/one-house-exempti
 import { usesRentalStartDate } from "@/lib/tax-engine/transfer-reductions/unsold-hybrid-p5";
 import { newHousingKindFieldsOf } from "@/lib/tax-engine/transfer-reductions/special-house-exclusion-kind";
 import { specialHouseInheritancePayload } from "./house-count-exclusion-rows";
-import { formatFieldErrors } from "./transfer-tax-error-format";
+import { formatJudgmentFieldErrors } from "./one-house-exemption-error-format";
 
 /**
  * 판정 메뉴의 **거주 개월 정본** — ④ 본문과 ⑤ 일시적 2주택 요건 카드가 함께 쓴다(OH-56).
@@ -397,10 +397,11 @@ export function buildOneHouseExemptionApiBody(
 export async function callOneHouseExemptionAPI(
   form: OneHouseJudgmentFormData,
 ): Promise<OneHouseExemptionResponse> {
+  const body = buildOneHouseExemptionApiBody(form);
   const res = await fetch("/api/calc/one-house-exemption", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(buildOneHouseExemptionApiBody(form)),
+    body: JSON.stringify(body),
   });
   const json = await res.json().catch(() => null);
   if (!res.ok) {
@@ -409,7 +410,7 @@ export async function callOneHouseExemptionAPI(
     // ⑫가 어느 칸 때문에 400을 냈는지 사용자 문구로 낸다(S09-1) — 계산기 ⑬(`transfer-tax-api.ts`)과 같다.
     //   message만 던지면 「입력값이 올바르지 않습니다」만 남아 고칠 칸을 알 수 없다.
     if (error?.fieldErrors && Object.keys(error.fieldErrors).length > 0) {
-      throw new Error(formatFieldErrors(error.fieldErrors, message));
+      throw new Error(formatJudgmentFieldErrors(form, body, error.fieldErrors, message));
     }
     throw new Error(message);
   }

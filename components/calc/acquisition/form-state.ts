@@ -204,6 +204,8 @@ export interface FormState extends VeteranCalamityFormFields, LocalReductionForm
   saleProvenPayment: string;
   /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2) */
   isHouseLandOnly: boolean;
+  /** 부속토지만 — 신축·증축한 주택의 건물 소유자(배우자·직계 포함)가 취득(§11④) */
+  isHouseLandBuildingOwner: boolean;
 
   // ─── [P1 v3] §13의2④ 조정지역 지정 전 계약 보호 ───
   /** 계약일이 조정지역 지정고시일 이전인지 */
@@ -577,6 +579,7 @@ export const INITIAL_FORM: FormState = {
   saleSellerRelation: "",
   saleProvenPayment: "",
   isHouseLandOnly: false,
+  isHouseLandBuildingOwner: false,
 
   // P1 §13의2④
   contractDateBeforeRegulation: false,

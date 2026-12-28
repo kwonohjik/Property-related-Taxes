@@ -16,12 +16,15 @@ import type {
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { heirShortLabel } from "./HeirAllocationInput";
 import { HeirAssessmentCard } from "./HeirAssessmentCard";
+import { farmingIncomeArticle } from "@/lib/tax-engine/data/farming-income-article";
+
+const HEIR_REQUIREMENT_LAW_REFS = [{ label: "§16③", legalBasis: "상속세및증여세법 시행령 §16③" }];
 
 export interface FarmingHeirQualificationSectionProps {
   farming: FarmingInheritanceInput;
   /** 상속인만 (수유자·뒤 순위 친족 제외) */
   heirs: Heir[];
-  /** 상속개시일 — §16⑭2호(2026.2.27 신설) 게이팅용 */
+  /** 상속개시일 — 소득 기준 조문(상증령 §16)을 가른다 */
   deathDate?: string;
   onUpdate: (patch: Partial<FarmingInheritanceInput>) => void;
 }
@@ -38,6 +41,7 @@ export function FarmingHeirQualificationSection({
   const showAssessments = heirs.length > 1 || (heirs.length > 0 && farming.heirAssessments !== undefined);
   const showQualified = heirs.length > 1 || (heirs.length > 0 && farming.qualifiedHeirIds !== undefined);
   const wholeTransfer = farmingRequiresWholeTransfer(deathDate);
+  const incomeArticle = farmingIncomeArticle(deathDate);
 
   return (
     <>
@@ -46,13 +50,15 @@ export function FarmingHeirQualificationSection({
         <div className="space-y-2">
           <ToggleCard
             lawLinks="상증령"
+            // 과거분의 소득 기준 항은 현행 본문과 달라 배지를 상속인 요건(§16③)에만 단다
+            lawRefs={incomeArticle.isCurrent || farming.type === "corporate" ? undefined : HEIR_REQUIREMENT_LAW_REFS}
             tone="violet"
             size="sm"
             title="상속인별 자격 분리 평가 (부록 A)"
             description={
               farming.heirAssessments !== undefined
                 ? `활성화 — 각 상속인 카드에서 ${farming.type === "corporate" ? "18세·2년·임원" : "18세·2년·거주·결격소득"} 별도 입력. 자격 충족자만 영농상속재산가액 자동 합산`
-                : `체크 시 상속인별 ${farming.type === "corporate" ? "18세·2년·임원 분리 평가 (§16③)" : "18세·2년·거주·결격소득 분리 평가 (§16③ + §16⑭)"}. 미체크 시 폼-수준 일괄 평가 (기본)`
+                : `체크 시 상속인별 ${farming.type === "corporate" ? "18세·2년·임원 분리 평가 (§16③)" : `18세·2년·거주·결격소득 분리 평가 (§16③ + ${incomeArticle.isCurrent ? "§16⑭" : incomeArticle.label})`}. 미체크 시 폼-수준 일괄 평가 (기본)`
             }
             checked={farming.heirAssessments !== undefined}
             onCheckedChange={(v) => {

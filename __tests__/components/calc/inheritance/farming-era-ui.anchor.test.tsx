@@ -46,7 +46,7 @@ describe("N-92 조세포탈 칸", () => {
     const { container } = eligibility("2022-12-31", { hasTaxFraudConviction: true });
     expect(screen.queryByText(FRAUD_TITLE)).toBeNull();
     expect(container.textContent).not.toContain("§18의3⑥");
-    expect(container.textContent).toContain("배제 사유 (§16⑭)");
+    expect(container.textContent).toContain("배제 사유 (구 §16④ 단서)");
     expect(container.textContent).toContain("모든 요건 충족");
   });
 

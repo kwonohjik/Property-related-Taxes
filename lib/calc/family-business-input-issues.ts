@@ -40,7 +40,10 @@ export function familyBusinessYearsIssue(
   };
 }
 
-/** 공제액을 직접 입력하면 요건을 판정하지 않으므로 묻지 않는다. 연수 형식은 스키마가 항상 보므로 예외가 없다 */
+/**
+ * 공제액을 직접 입력하면 요건을 판정하지 않으므로 묻지 않는다 — 추가 가업의 연수는 한도에만 쓰인다.
+ * 연수 형식은 스키마가 항상 보므로 예외가 없다
+ */
 export function familyBusinessInputIssues(
   di: Pick<InheritanceDeductionInput, "familyBusiness" | "familyBusinessDirectAmount" | "familyBusinessValue"> | undefined,
   heirs: Heir[],
@@ -101,7 +104,7 @@ export function familyBusinessInputIssues(
     if (links.some((id) => used.has(id)))
       out.push({ path: ["additionalFamilyBusinesses", i, "estateItemIds"], message: `${businessName(b, i)} — 같은 자산을 두 가업에 넣었습니다. 한 가업에서만 고르세요.` });
     links.forEach((id) => used.add(id));
-    if (links.length > 0 && b.operatingYears < 10)
+    if ((links.length > 0 || b.businessValue > 0) && b.operatingYears < 10)
       out.push({ path: ["additionalFamilyBusinesses", i, "operatingYears"], message: `${businessName(b, i)} — 영위 10년 미만은 가업이 아닙니다 (상증법 §18의2① 가업 정의). 영위연수를 확인하세요.` });
     if (links.length === 0 && b.businessValue <= 0 && b.operatingYears >= 10)
       out.push({ path: ["additionalFamilyBusinesses", i, "estateItemIds"], message: `${businessName(b, i)} — 이 가업의 재산을 고르세요. (쓰지 않으면 추가 가업 항목을 삭제)` });

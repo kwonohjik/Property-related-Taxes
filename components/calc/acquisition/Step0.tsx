@@ -15,7 +15,8 @@ import { SaleContractTransitionBlock } from "./SaleContractTransitionBlock";
 import { NonRealtyKindField } from "./NonRealtyKindField";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { usesMarketValueInput } from "@/lib/calc/acquisition-tax-base-fields";
-import { giftLandNoticeVisible } from "@/lib/calc/acquisition-tax-base-fields";
+import { isGiftLikeCause } from "@/lib/calc/acquisition-cause-group";
+import { landHouseNoticeVisible } from "@/lib/calc/acquisition-tax-base-fields";
 import {
   PROPERTY_TYPE_LABELS,
   INITIAL_FORM,
@@ -243,11 +244,13 @@ export function Step0({
             <p>중과세 없음. 다음 단계에서 유형별 세부 정보를 입력합니다.</p>
           </div>
         )}
-        {giftLandNoticeVisible(form) && (
+        {landHouseNoticeVisible(form) && (
           <ToneCard tone="amber" title="주택의 부속토지인가요?">
             <p className="text-xs text-muted-foreground" data-testid="acq-gift-house-land-notice">
               주택의 부속토지라면 위 「물건 유형」을 「주택」으로 고르고, 다음 단계에서 「주택의 부속토지만 취득」을 켜세요.
-              부속토지만 무상으로 받아도 주택을 취득한 것으로 봅니다({ACQUISITION.MULTI_HOUSE_SURCHARGE}).
+              {isGiftLikeCause(form.acquisitionCause)
+                ? `부속토지만 무상으로 받아도 주택을 취득한 것으로 봅니다(${ACQUISITION.MULTI_HOUSE_SURCHARGE}).`
+                : `부속토지만 취득해도 주택 세율(${ACQUISITION.HOUSING_SHARE_RATE_BASIS} 산식으로 전체 주택 환산)과 다주택 중과(${ACQUISITION.MULTI_HOUSE_SURCHARGE})를 적용합니다.`}
             </p>
           </ToneCard>
         )}

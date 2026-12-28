@@ -30,6 +30,7 @@ import { deriveFamilyBusinessRateBasis } from "@/lib/tax-engine/family-business-
 import { basisToFraction } from "@/lib/tax-engine/family-business-applied-rate";
 import { calcCorporateBusinessAssets } from "@/lib/tax-engine/property-valuation-corporate";
 import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift-estate.types";
 import type { CalculationRecord } from "@/lib/storage/types";
 
@@ -284,9 +285,11 @@ export function filterFamilyBusinessInheritanceCandidates(
               )
             : undefined,
       });
+      // 정식평가 비상장은 저장된 자산명이 비어 있을 수 있다 — ④와 같은 헬퍼로 법인명을 읽는다
+      const rawName: unknown = resolveActiveUnlistedValuation(item as unknown as EstateItem).name;
       familyBusinessAssets.push({
         itemId: typeof item.id === "string" ? item.id : `idx-${i}`,
-        name: typeof item.name === "string" ? item.name : `자산 ${i + 1}`,
+        name: (typeof rawName === "string" && rawName.trim()) || `자산 ${i + 1}`,
         category: cat,
         marketValue,
         ...(ratio !== undefined && ratio < 1 ? { receivedRatio: ratio } : {}),

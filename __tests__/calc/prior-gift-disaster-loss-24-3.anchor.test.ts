@@ -214,3 +214,38 @@ describe("⑧ 비차단 경고 — 직접 입력 꺼짐 && §54 > 0 && 대상 �
     expect(warn(inhForm([corporateRow, blankRow], { disaster: "30,000,000" }))).toBeNull();
   });
 });
+
+/**
+ * N-17 — 칸 안내의 근거. 2026-08-10 상속 · 아들 현금 8억 · 딸 2019-05-01 증여 6억(§54 1억).
+ * 칸은 §24 한도만 바꾸고, 행에 과세표준·기납부를 직접 넣어야 상속인별 배분과 §28이 따라온다.
+ */
+describe("N-17 §54 칸과 행 직접 입력의 차이", () => {
+  const son = { id: "son", relation: "child", name: "아들", birthDate: "1970-04-04", isHeir: true } as Heir;
+  const dau = { id: "dau", relation: "child", name: "딸", birthDate: "1973-07-07", isHeir: true } as Heir;
+  const run = (over: Partial<PriorGift>, ded: object = {}) => {
+    const gifts = normalizeInheritancePriorGifts([
+      { giftDate: "2019-05-01", giftAmount: 6 * EOK, giftTaxPaid: 80_000_000, isHeir: true, doneeId: "dau", beneficiaryType: "heir", doneeRelation: "lineal_descendant", ...over } as PriorGift,
+    ]);
+    const r = calcInheritanceTax({
+      decedentType: "resident", deathDate: "2026-08-10",
+      estateItems: [{ id: "c", category: "cash", name: "현금", marketValue: 8 * EOK, heirAllocations: [{ heirId: "son", amount: 8 * EOK }] }],
+      funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: gifts, heirs: [son, dau],
+      deductionInput: { heirs: [son, dau], ...ded }, creditInput: { priorGifts: gifts, isFiledOnTime: true },
+    } as unknown as InheritanceTaxInput);
+    const per = r.heirAllocationResult!.perHeir;
+    return [per.dau.finalTax, per.son.finalTax, r.finalTax];
+  };
+  const manual = { giftTaxBase: 4.5 * EOK, priorGiftTaxBaseInputMode: "manual" as const };
+
+  it("칸에 1억을 넣어도 상속인별 금액은 그대로다(한도가 걸리지 않는 구성)", () => {
+    expect(run({}, { disasterLossDeduction: EOK })).toEqual(run({}));
+  });
+
+  it("행에 과세표준 4.5억·기납부 8천만을 직접 넣으면 배분이 바뀐다 · 총액은 같다", () => {
+    expect(run(manual)).toEqual([24_087_430, 100_557_570, 124_645_000]);
+  });
+
+  it("과세표준만 넣고 기납부를 자동값(1.05억)으로 두면 총액이 달라진다 — 둘 다 넣어야 한다", () => {
+    expect(run({ ...manual, giftTaxPaid: 105_000_000 })).toEqual([0, 100_557_570, 100_557_570]);
+  });
+});

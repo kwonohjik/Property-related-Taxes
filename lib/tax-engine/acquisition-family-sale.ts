@@ -80,7 +80,7 @@ type ResolveInput = Pick<AcquisitionTaxInput, "acquisitionCause" | "acquiredBy" 
       AcquisitionTaxInput,
       | "saleSellerRelation" | "saleProvenPayment" | "marketValue" | "standardValue" | "standardPriceInput" | "specialRateType"
       | "installments" | "acquisitionOwnershipShare" | "balancePaymentDate" | "registrationDate"
-      | "vehiclePriceException" | "isHouseLandOnly" | "wholeHouseStandardValue"
+      | "vehiclePriceException" | "isHouseLandOnly" | "isHouseLandBuildingOwner" | "wholeHouseStandardValue"
     >
   >;
 

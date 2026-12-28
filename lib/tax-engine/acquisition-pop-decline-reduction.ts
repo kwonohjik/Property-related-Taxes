@@ -20,6 +20,7 @@ import { resolvePopDeclineRegime, resolveUnsoldAptRange } from "./acquisition-re
 import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "./acquisition-reduction-whole-value";
 import type { RegionalHousingDetail, RegionalHousingReductionInput } from "./types/acquisition-regional-housing.types";
 import type { AcquisitionTaxInput } from "./types/acquisition.types";
+import { wholeHouseShare } from "./acquisition-reduction-whole-value";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
 /** 조례율 표시(0.15 → 15) — 부동소수 곱의 꼬리(15.000000000000002)를 없앤다 */
@@ -125,11 +126,11 @@ export function assessPopDeclineReduction(args: RegionalAssessArgs): RegionalHou
       if (!excluded) {
         // 가액 한도(영 §35의6④1호) — 12억원은 2026.1.1. 시행본부터, 수도권을 제외한 인구감소지역만
         const cap = regime.clause4 && kind === "decline" && !isCapital ? C.POP_PRICE_CAP_NON_CAPITAL_DECLINE : C.POP_PRICE_CAP;
-        const whole = reductionWholeHouseValue(taxBase, input.acquisitionOwnershipShare);
+        const whole = reductionWholeHouseValue(taxBase, wholeHouseShare(input));
         if (whole > cap) {
           reasons.push(`취득당시가액 ${won(whole)}원이 ${won(cap)}원을 넘습니다 — 영 §35의6④1호는 ${won(C.POP_PRICE_CAP)}원(수도권을 제외한 인구감소지역은 2026.1.1. 취득분부터 ${won(C.POP_PRICE_CAP_NON_CAPITAL_DECLINE)}원) 이하 주택만 대상입니다 (${L.DECREE_35_6_4})`);
         }
-        const note = reductionWholeHouseValueNotice({ reductionName: "인구감소지역 주택 감면", legalBasis: L.DECREE_35_6_4, shareValue: taxBase, share: input.acquisitionOwnershipShare, byAnalogy: true });
+        const note = reductionWholeHouseValueNotice({ reductionName: "인구감소지역 주택 감면", legalBasis: L.DECREE_35_6_4, shareValue: taxBase, share: wholeHouseShare(input), byAnalogy: true });
         if (note) warnings.push(note);
       }
     }
@@ -229,11 +230,11 @@ export function assessUnsoldAptReduction(args: RegionalAssessArgs): RegionalHous
   } else if (round2(input.areaSqm) > C.UNSOLD_MAX_AREA_SQM) {
     reasons.push(`전용면적 ${input.areaSqm}㎡는 85㎡ 이하가 아닙니다 (${L.SECTION_33_3_4})`);
   }
-  const whole = reductionWholeHouseValue(taxBase, input.acquisitionOwnershipShare);
+  const whole = reductionWholeHouseValue(taxBase, wholeHouseShare(input));
   if (whole > C.UNSOLD_PRICE_CAP) {
     reasons.push(`취득 당시의 가액 ${won(whole)}원이 6억원을 넘습니다 (${L.SECTION_33_3_4})`);
   }
-  const note = reductionWholeHouseValueNotice({ reductionName: "지방 미분양 아파트 감면", legalBasis: L.SECTION_33_3_4, shareValue: taxBase, share: input.acquisitionOwnershipShare, byAnalogy: true });
+  const note = reductionWholeHouseValueNotice({ reductionName: "지방 미분양 아파트 감면", legalBasis: L.SECTION_33_3_4, shareValue: taxBase, share: wholeHouseShare(input), byAnalogy: true });
   if (note) warnings.push(note);
 
   const ordinance = readOrdinanceRate(input.unsoldAptOrdinanceRate, L.SECTION_33_3_5, reasons, warnings);
