@@ -225,6 +225,14 @@ export function selfRebuiltHousePayload(primary: (SellingAsset & SelfRebuildExtr
 }
 
 /**
+ * ⑤ — 거주요건 기준일이 헐기 전 주택 취득일인가. 그때는 「취득 당시」를 상속의 「동일세대 보유 개시」로 부르지 않는다
+ * (계산기 Step4·판정 메뉴 Step3 공용).
+ */
+export function isRebuildJudgmentDate(asset: (SellingAsset & SelfRebuildExtra) | undefined, judgmentDate: string): boolean {
+  return !!judgmentDate && judgmentDate === selfRebuiltHousePayload(asset).selfRebuiltHouse?.previousAcquisitionDate;
+}
+
+/**
  * ⑧ — 「헐린 주택에서 거주한 개월」 칸의 값이 거주기간에 통산되는 입력인가(거주 상한 오류에 그 칸을 안내). 원조합원이 「취득일」에 헐기 전 날짜를 넣었으면
  * (판정 메뉴 규약) 「거주기간」 칸이 이미 전 기간을 받으므로 안내하지 않는다.
  */

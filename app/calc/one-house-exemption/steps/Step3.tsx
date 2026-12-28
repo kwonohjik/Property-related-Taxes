@@ -20,6 +20,7 @@
  */
 import { mergeRentalState } from "@/lib/calc/merge-rental-carveout-form";
 import { judgmentSaleAssetView } from "@/lib/calc/judgment-sale-asset-view";
+import { isRebuildJudgmentDate } from "@/lib/calc/selling-house-origin-scope";
 import { JudgmentOwnershipShareField } from "./JudgmentOwnershipShareField";
 import { JUDGMENT_HOUSING_SCOPE_HINT } from "@/lib/calc/judgment-scope-hints";
 import { JUDGMENT_SALE_PRICE_WHOLE_HOUSE_HINT } from "@/lib/calc/judgment-scope-hints";
@@ -121,8 +122,9 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
   const giftBasis = useMemo(() => calcGiftHouseholdBasis(basisAsset, GIFT_HOUSEHOLD_SCOPE_PRIMARY), [basisAsset]);
   const residenceJudgmentDate = calcResidenceJudgmentDate(basisAsset);
   const conversionStart = judgmentUsageConversionStart(form);
-  /** 2-C 라벨 — 기준일이 취득일이 아니고 용도변경도 아니면 동일세대 상속 보유 개시일이다(판정 메뉴에서 남는 갈래는 그것뿐). */
-  const sameHouseholdStart = !conversionStart && residenceJudgmentDate !== basisAsset.acquisitionDate;
+  /** 2-C 라벨 — 기준일이 취득일이 아닌 갈래는 용도변경·헐기 전 주택 취득일(§154⑧1호)·동일세대 상속 보유 개시일이다. */
+  const rebuildStart = !conversionStart && isRebuildJudgmentDate(basisAsset, residenceJudgmentDate);
+  const sameHouseholdStart = !conversionStart && !rebuildStart && residenceJudgmentDate !== basisAsset.acquisitionDate;
   // 증여 basis가 있으면 후보일·결합 방식(`all`/`any`)까지 엔진 plan대로 읽는다 — 거울상(시작일에만 지정 중)·반대 방향도 엔진과 같은 값이다.
   const regulatedVerdict = useMemo(
     () =>
@@ -435,18 +437,22 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
           autoLabel={
             conversionStart
               ? "주거용 사용 개시 당시 조정대상지역"
-              : sameHouseholdStart
-                ? "동일세대 보유 개시 당시 조정대상지역"
-                : "취득 당시 조정대상지역"
+              : rebuildStart
+                ? "헐기 전 주택 취득 당시 조정대상지역"
+                : sameHouseholdStart
+                  ? "동일세대 보유 개시 당시 조정대상지역"
+                  : "취득 당시 조정대상지역"
           }
           autoTestId="one-house-regulated-auto"
           toggleTestId="one-house-was-regulated"
           toggleTitle={
             conversionStart
               ? "주거용으로 사용하기 시작한 당시 조정대상지역이었습니다"
-              : sameHouseholdStart
-                ? "피상속인과 동일세대로 보유하기 시작한 당시 조정대상지역이었습니다"
-                : "취득 당시 조정대상지역이었습니다"
+              : rebuildStart
+                ? "헐기 전 주택을 취득한 당시 조정대상지역이었습니다"
+                : sameHouseholdStart
+                  ? "피상속인과 동일세대로 보유하기 시작한 당시 조정대상지역이었습니다"
+                  : "취득 당시 조정대상지역이었습니다"
           }
           checked={storedRegulated.wasRegulatedAtAcquisition}
           onCheckedChange={(wasRegulatedAtAcquisition) =>

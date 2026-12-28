@@ -12,7 +12,7 @@ import { useMemo } from "react";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import { redevAptHoldingStartDate } from "@/lib/calc/redev-field-scope";
-import { selfRebuiltHousePayload } from "@/lib/calc/selling-house-origin-scope";
+import { isRebuildJudgmentDate } from "@/lib/calc/selling-house-origin-scope";
 import { carryoverResidenceJudgmentDate } from "@/lib/calc/transfer-tax-api-carryover";
 import {
   calcGiftHouseholdBasis,
@@ -41,8 +41,7 @@ export function useAcquisitionRegulatedContext(form: TransferFormData) {
   // 이월과세 자산 카드에는 취득일 칸이 없어(결정 #33) 기준일이 취득일과 달라 보이지만 동일세대 상속 보유 개시일이 아니다.
   const carryoverDateActive = !!primary && carryoverResidenceJudgmentDate(primary) !== undefined;
   // 헐고 다시 지은 주택의 통산이면 기준일은 헐기 전 주택 취득일이다 — 상속의 「동일세대 보유 개시일」이 아니다.
-  const rebuildDateActive =
-    !conversionActive && !!primary && residenceJudgmentDate === selfRebuiltHousePayload(primary).selfRebuiltHouse?.previousAcquisitionDate;
+  const rebuildDateActive = !conversionActive && isRebuildJudgmentDate(primary, residenceJudgmentDate);
   const sameHouseholdStartActive =
     !conversionActive &&
     !rebuildDateActive &&
