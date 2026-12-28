@@ -1,16 +1,18 @@
 /**
  * 가업상속공제 사후관리 추징 orchestrator (Phase F 통합)
  *
- * 법령: 상증법 §18의2⑤⑨⑩ + 상증령 §15⑧⑩⑪⑮⑯㉕ (KoreanLaw MCP 2026-06-04 검증)
+ * 법령: 상증법 §18의2⑤⑧⑨⑩ + 상증령 §15⑧⑩⑪⑮⑯⑲⑳㉕ (korean-law MCP 2026-12-28 검증)
  *
  * 동결 산식 헬퍼(family-business-postmanagement.ts·family-business-employment.ts)를 조립:
- *   위반별 면제판정(5년가드 → 명시 정당사유 → OFZ) → 추징 + 이자 → 정규직 4호 AND → 양도세 환원.
+ *   입력 판정(family-business-postmgmt-input.ts) → 날짜순 위반별 판정(5년가드·행위기간 → 정당사유 → OFZ →
+ *   처분 누계 40%) → 추징 + 이자 → 정규직 4호 AND → 양도세 환원.
  *
  * 계획서: docs/00-pm/inheritance-family-business-postmgmt.plan.md (v3) §3
  */
 
-import { addYears, differenceInDays, format, parseISO } from "../utc-date";
+import { differenceInDays, format, parseISO } from "../utc-date";
 import { monthEndPeriodEnd } from "../civil-period";
+import { safeMultiplyThenDivide } from "../tax-utils";
 
 import { INH } from "../legal-codes";
 import {
@@ -27,16 +29,25 @@ import type {
   FamilyBusinessPostMgmtInput,
   FamilyBusinessPostMgmtMeta,
   FamilyBusinessPostMgmtResult,
+  JustifiableReasonCode,
   PostMgmtAssetType,
   PostMgmtViolationDetail,
 } from "../types/inheritance-family-business-postmgmt.types";
 import { calcInheritanceFilingDeadline } from "../deductions/family-business-autoderive";
 import { inheritanceFilingMonths } from "../inheritance-gift-filing-era";
 import {
-  calcAssetDisposalRatio,
   calcFamilyBusinessInterest,
   calcFamilyBusinessRecapture,
 } from "./family-business-postmanagement";
+import {
+  FB_CURRENT_LAW_FROM,
+  FB_FRAUD_FROM,
+  OFZ_POSTMGMT_FROM,
+  familyBusinessPostMgmtInputError,
+  isFraudActWithin,
+  isJustified,
+  isWithinFiveYears,
+} from "./family-business-postmgmt-input";
 import {
   calcRegularEmployeeAverage,
   isEmploymentDropViolation,
@@ -59,34 +70,40 @@ export function mapEstateItemToPostMgmtType(category: AssetCategory): PostMgmtAs
   }
 }
 
-/**
- * §18의2⑤ "상속개시일부터 5년 이내" 가드 — 위반일이 사망일 + 5년 이내(경계 포함)인가.
- * 5년 초과 위반은 사후관리 대상 아님 → 자동 면제.
- */
-export function isWithinFiveYears(violationDate: string, deathDate: string): boolean {
-  const fiveYearLimit = addYears(parseISO(deathDate), 5);
-  return parseISO(violationDate) <= fiveYearLimit;
-}
+export { isWithinFiveYears };
 
 /** 이자상당액 기산 일수 — 신고기한 다음날 ~ 위반일 (음수 가드) */
 function daysFromFilingToViolation(filingDeadline: string, violationDate: string): number {
   return Math.max(0, differenceInDays(parseISO(violationDate), parseISO(filingDeadline)));
 }
 
+/** 확인 필요 문구 — 법령 본문이 확정해 주지 않는 해석 */
+const CONFIRM = {
+  pre2023:
+    "확인 필요: 2023.1.1. 전에 생긴 위반도 법률 제19195호 부칙 제7조②에 따라 현행 5년·40% 기준으로 계산했습니다. 이 기준이 2023.1.1. 전 위반에 적용되는지는 해석 확인이 필요합니다.",
+  assetDisposalOnly:
+    "확인 필요: 종전 부과 뒤의 추가 처분은 크기와 관계없이 산입했습니다. 종전 규정으로 부과받은 뒤에도 같은지는 확인이 필요합니다.",
+  merged: "확인 필요: 나눠 처분해 40%에 도달한 경우 이자상당액은 40%에 도달한 처분일까지로 계산했습니다.",
+  employment:
+    "확인 필요: 2023.1.1. 전 상속의 고용 미달은 종전 §18⑥1호마목(7년·10년 평균)이 더 유리하면 그 규정을 적용합니다(법률 제19195호 부칙 제7조③). 위 ③ 판정은 현행 4호 기준이며 마목은 계산하지 않았습니다.",
+  fraudWindow: "확인 필요: 종전 §18⑨(상속개시 후 7년)과 현행 §18의2⑧(5년) 중 적용을 확인하세요.",
+} as const;
+
 /**
  * 가업상속공제 사후관리 추징 시뮬레이션 (계획 §3-2).
  *
- * 위반별 면제 우선순위: (0) 5년 초과 자동 면제 → (1) 명시 정당사유 → (2) OFZ 자동 면제(§15⑪1·2호).
- * 미면제 시 추징(§15⑮ 100%, 자산처분은 §15⑩ 비율 추가곱·재차부과 단서) + 이자상당액(§15⑯).
- * 양도세 환원 공제(§18의2⑩, cgtCreditAmount)는 합계 추징에서 차감(음수 0 가드).
+ * 위반 사건은 **날짜순**으로 처리한다(앞 사건의 산입액이 뒤 사건의 남은 한도를 줄인다). 반환은 입력 순서.
+ * 면제 우선순위: 5년 초과(조세포탈은 행위 기간 밖) → 정당사유(단서 확인) → OFZ(§15⑪1·2호, §15㉕).
+ * 자산처분(§⑤1호)은 누계가 40%에 이른 처분에서 누계분 전부를 산입하고, 그 뒤 처분은 증분만 산입한다.
+ * 이자상당액은 §15⑯(⑧2호는 §15⑳). 양도세 환원 공제(§18의2⑩)는 합계 추징에서 차감(음수 0 가드).
+ *
+ * @throws 입력 판정(`familyBusinessPostMgmtInputError`) 문구
  */
 export function calcFamilyBusinessPostMgmt(
   input: FamilyBusinessPostMgmtInput,
 ): FamilyBusinessPostMgmtResult {
-  // §15⑩ 단서 — 재차 부과: 종전 처분 자산 합(분모에서 제외)
-  const priorAssetDisposalSum = input.violations
-    .filter((v) => v.type === "asset_disposal")
-    .reduce((s, v) => s + (v.priorDisposedExcluded ?? 0), 0);
+  const inputError = familyBusinessPostMgmtInputError(input);
+  if (inputError) throw new Error(inputError);
 
   // §18의2⑤ 추징세액 = 과세가액 산입 후 상속세 재계산 증가분 (공제액 자체가 세액이 아님 — C-2).
   //   산입액을 과세가액에 누적하고 그때마다 §24 한도를 다시 계산해 marginal-in-order로 증가분을 산정.
@@ -101,58 +118,114 @@ export function calcFamilyBusinessPostMgmt(
   // 당초 공제적용한도액 0원 = 공제받은 금액 없음 → 산입할 금액이 없다
   const zeroLimit = input.originalReturn.deductionLimit === 0;
   const recapturable = zeroLimit ? 0 : input.appliedDeduction;
-  let cumulativeAddback = 0;
 
-  const perViolationDetail: PostMgmtViolationDetail[] = [];
-  for (let i = 0; i < input.violations.length; i++) {
+  // §15⑩ 처분 비율의 분모 = 상속개시일 현재 가업용자산 가액(고정). 산입액 = 누계액의 차 — 절사 오차가 쌓이지 않는다
+  const total = input.totalBusinessAssetValue ?? 0;
+  const disposalAddback = (value: number) =>
+    recapturable === 0 || total <= 0 ? 0 : safeMultiplyThenDivide(input.appliedDeduction, value, total);
+
+  const prior = input.priorAssessedDisposalValue ?? 0;
+  const priorAssessedAddback = Math.min(recapturable, disposalAddback(prior));
+  let cumulativeAddback = priorAssessedAddback;
+  let assessedValue = prior;
+  let countedValue = prior;
+  const belowThreshold: number[] = [];
+
+  const confirmations = new Set<string>();
+  const pre2023 = input.deathDate < FB_CURRENT_LAW_FROM;
+  if (pre2023 && input.violations.some((v) => v.type !== "fraud_conviction" && v.date < FB_CURRENT_LAW_FROM))
+    confirmations.add(CONFIRM.pre2023);
+  if (pre2023 && input.pre2023AssessmentStatus === "asset_disposal_only") confirmations.add(CONFIRM.assetDisposalOnly);
+  if (pre2023 && input.employmentTracking) confirmations.add(CONFIRM.employment);
+
+  const order = input.violations
+    .map((_, i) => i)
+    .sort((a, b) => input.violations[a].date.localeCompare(input.violations[b].date) || a - b);
+  const perViolationDetail = new Array<PostMgmtViolationDetail>(input.violations.length);
+
+  for (const i of order) {
     const v = input.violations[i];
+    const none = (exemptionReason: JustifiableReasonCode) => {
+      perViolationDetail[i] = { event: v, exempted: true, exemptionReason, recapture: 0, interest: 0 };
+    };
+    let note: string | undefined;
 
-    // (0) 5년 초과 자동 면제 (§18의2⑤ "상속개시일부터 5년 이내")
-    if (input.deathDate && !isWithinFiveYears(v.date, input.deathDate)) {
-      perViolationDetail.push({ event: v, exempted: true, exemptionReason: "outside_five_year_period", recapture: 0, interest: 0 });
-      continue;
+    if (v.type === "fraud_conviction") {
+      // ⑧2호 — 5년 가드·정당한 사유·특구 없음. 행위 기간과 2020.1.1. 이후 행위(법률 제16846호 부칙 §4)만 본다
+      const actDate = v.actDate ?? "";
+      if (!zeroLimit) {
+        if (pre2023 && actDate >= FB_FRAUD_FROM && isFraudActWithin(actDate, input.deathDate, 10, 7))
+          confirmations.add(CONFIRM.fraudWindow);
+        if (!isFraudActWithin(actDate, input.deathDate)) {
+          none("fraud_act_outside_window");
+          continue;
+        }
+        if (actDate < FB_FRAUD_FROM) {
+          none("fraud_act_before_2020");
+          continue;
+        }
+      }
+    } else {
+      // (0) 5년 초과 자동 면제 (§18의2⑤ "상속개시일부터 5년 이내")
+      if (input.deathDate && !isWithinFiveYears(v.date, input.deathDate)) {
+        none("outside_five_year_period");
+        continue;
+      }
+      // (1) 사용자 명시 정당사유 (§15⑧) — 단서가 있는 사유는 요건을 확인해야 면제
+      const reason = input.justifiableReasons?.find((j) => j.violationRef === i);
+      if (reason) {
+        if (isJustified(input, i)) {
+          none(reason.reasonCode);
+          continue;
+        }
+        note = "정당한 사유의 단서 요건 미확인 — 추징";
+      }
+      // (2) OFZ 자동 면제 (§15㉕ → §15⑪1호·2호 한정, 3호 휴/폐업 제외) — 2호는 별표 업종으로 바꾼 경우만
+      if (
+        input.ofzExemptionActive &&
+        input.deathDate >= OFZ_POSTMGMT_FROM &&
+        v.type === "business_cessation" &&
+        (v.cessationSubType === "ceo_not_serving" ||
+          (v.cessationSubType === "industry_change" && v.ofzListedIndustryConfirmed === true))
+      ) {
+        none("ofz_exemption");
+        continue;
+      }
     }
 
-    // (1) 사용자 명시 정당사유 (§15⑧)
-    const reason = input.justifiableReasons?.find((j) => j.violationRef === i);
-    if (reason) {
-      perViolationDetail.push({ event: v, exempted: true, exemptionReason: reason.reasonCode, recapture: 0, interest: 0 });
-      continue;
+    // 과세가액 산입액 (§15⑮ 100%)
+    let requested: number;
+    if (v.type === "asset_disposal") {
+      countedValue += v.disposedAssetValue ?? 0;
+      // 부과 전 누계가 40% 미만이면 1호에 해당하지 않는다
+      if (!zeroLimit && assessedValue === 0 && countedValue * 10 < total * 4) {
+        belowThreshold.push(i);
+        none("below_disposal_threshold");
+        continue;
+      }
+      requested = disposalAddback(countedValue) - disposalAddback(assessedValue);
+      assessedValue = countedValue;
+      for (const j of belowThreshold.splice(0)) {
+        perViolationDetail[j].exemptionReason = "merged_into_threshold_disposal";
+        confirmations.add(CONFIRM.merged);
+      }
+    } else {
+      requested = calcFamilyBusinessRecapture(
+        { appliedDeduction: input.appliedDeduction, violationType: v.type },
+        INH.FAMILY_BUSINESS_DEDUCTION,
+      ).taxableAmountAddback;
     }
-
-    // (2) OFZ 자동 면제 (§15㉕ → §15⑪1호·2호 한정, 3호 휴/폐업 제외)
-    if (
-      input.ofzExemptionActive &&
-      v.type === "business_cessation" &&
-      (v.cessationSubType === "ceo_not_serving" || v.cessationSubType === "industry_change")
-    ) {
-      perViolationDetail.push({ event: v, exempted: true, exemptionReason: "ofz_exemption", recapture: 0, interest: 0 });
-      continue;
+    // 다중 위반 이중산입 방지 — 누적 산입액(종전 부과분 포함)이 공제액을 넘지 않도록 cap.
+    const addback = Math.max(0, Math.min(requested, recapturable - cumulativeAddback));
+    if (v.type === "fraud_conviction" && cumulativeAddback > 0 && addback < requested) {
+      note = "앞 사건의 산입액을 뺀 나머지만 산입했습니다(확인 필요)";
     }
-
-    // 과세가액 산입액 (§15⑮ 100% × 자산처분비율)
-    const assetDisposalRatio =
-      v.type === "asset_disposal"
-        ? calcAssetDisposalRatio(
-            (v.disposedAssetValue ?? 0) - (v.priorDisposedExcluded ?? 0),
-            (v.totalBusinessAssetValue ?? 0) - priorAssetDisposalSum,
-          )
-        : undefined;
-    const recapture = calcFamilyBusinessRecapture(
-      { appliedDeduction: input.appliedDeduction, violationType: v.type, assetDisposalRatio },
-      INH.FAMILY_BUSINESS_DEDUCTION,
-    );
-    // 다중 위반 이중산입 방지 — 누적 산입액이 공제액(추징 원금)을 넘지 않도록 cap.
-    const addback = Math.max(
-      0,
-      Math.min(recapture.taxableAmountAddback, recapturable - cumulativeAddback),
-    );
 
     // 추징세액 = 재계산 증가분 (산입 누적 marginal). Σ증가분 = 세액(Σ산입 후) − 세액(당초).
     const marginalTax = taxAfter(cumulativeAddback + addback) - taxAfter(cumulativeAddback);
     cumulativeAddback += addback;
 
-    // 이자상당액 (§15⑯) — 기준세액 = 재계산 증가분(marginalTax, CGT 차감 전). 신고기한 다음날 ~ 위반일.
+    // 이자상당액 (§15⑯·⑳) — 기준세액 = 재계산 증가분(marginalTax, CGT 차감 전). 신고기한 다음날 ~ 사유 발생일.
     const days = daysFromFilingToViolation(input.filingDeadline, v.date);
     const interest = calcFamilyBusinessInterest(
       {
@@ -160,15 +233,16 @@ export function calcFamilyBusinessPostMgmt(
         daysFromFilingDeadlineToViolation: days,
         annualInterestRate: input.annualInterestRate,
       },
-      INH.FAMILY_BUSINESS_DEDUCTION,
+      v.type === "fraud_conviction" ? INH.FAMILY_BUSINESS_FRAUD_INTEREST : INH.FAMILY_BUSINESS_DEDUCTION,
     );
 
-    perViolationDetail.push({
+    perViolationDetail[i] = {
       event: v,
       exempted: false,
       recapture: marginalTax,
       interest: interest.interestAmount,
-    });
+      ...(note ? { note } : {}),
+    };
   }
 
   // 정규직·총급여 §⑤4호 AND
@@ -191,7 +265,7 @@ export function calcFamilyBusinessPostMgmt(
 
   // 합계 + 양도세 환원 공제 (§18의2⑩ — 산출세액=totalRecapture에서 차감, 음수 0 가드)
   const totalRecapture = perViolationDetail.reduce((s, v) => s + v.recapture, 0);
-  const totalAddback = cumulativeAddback;
+  const totalAddback = cumulativeAddback - priorAssessedAddback;
   const totalInterest = perViolationDetail.reduce((s, v) => s + v.interest, 0);
   const cgtCreditApplied = Math.min(totalRecapture, Math.max(0, input.cgtCreditAmount ?? 0));
   const netRecapture = Math.max(0, totalRecapture - cgtCreditApplied);
@@ -204,10 +278,22 @@ export function calcFamilyBusinessPostMgmt(
     netRecapture,
     perViolationDetail,
     ...(zeroLimit && perViolationDetail.some((d) => !d.exempted) ? { noDeductionBenefit: true as const } : {}),
-    ...(cumulativeAddback > 0
+    ...(totalAddback > 0
       ? { recalculation: recalcAfterAddback(input.originalReturn, cumulativeAddback) }
       : {}),
     employmentResult,
+    ...(priorAssessedAddback > 0 ? { priorAssessedAddback } : {}),
+    ...(confirmations.size > 0 ? { confirmationNeeded: [...confirmations] } : {}),
+    ...(!zeroLimit && total > 0 && countedValue > 0
+      ? {
+          disposalSummary: {
+            total,
+            priorAssessed: prior,
+            counted: countedValue,
+            thresholdReached: assessedValue > 0,
+          },
+        }
+      : {}),
   };
 }
 

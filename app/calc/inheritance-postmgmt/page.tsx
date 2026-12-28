@@ -17,16 +17,22 @@ import { useSearchParams } from "next/navigation";
 
 import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import { DateInput } from "@/components/ui/date-input";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { Button } from "@/components/ui/button";
 import { calcFarmingPostMgmt } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import { needsFarmingDisposalValues } from "@/lib/tax-engine/deductions/farming-post-mgmt";
+import { farmingPostMgmtDateError } from "@/lib/tax-engine/deductions/farming-post-mgmt";
+import { farmingStockGroundNeedsProviso } from "@/lib/tax-engine/deductions/farming-post-mgmt";
+import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business";
+import { CorporateStockGroundFields } from "@/components/calc/inheritance/postmgmt/CorporateStockGroundFields";
 import { farmingDisposalValuesError } from "@/lib/tax-engine/deductions/farming-disposal-ratio";
 import { FarmingDisposalValueFields } from "@/components/calc/inheritance/postmgmt/FarmingDisposalValueFields";
 import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import type {
+  FarmingCorporateStockDisposalGround,
   FarmingPostMgmtInput,
   FarmingPostMgmtJustifiedReason,
   FarmingPostMgmtViolation,
@@ -64,7 +70,7 @@ const JUSTIFIED_REASON_OPTIONS: Array<{
   { value: "expropriation", label: "수용·협의매수", description: "§16⑥3호 (공익사업법)" },
   { value: "government_transfer", label: "국가·지자체 양도·증여", description: "§16⑥4호" },
   { value: "land_exchange", label: "농지 교환·분합·대토", description: "§16⑥5호 (영농상)" },
-  { value: "corporate_stock_disposal", label: "법인주식 처분", description: "§16⑥6호 (최대주주 유지 조건)" },
+  { value: "corporate_stock_disposal", label: "법인주식 처분", description: "§16⑥6호 (가·나목 · 최대주주 유지)" },
   { value: "other_similar", label: "기타 유사 사유", description: "§16⑥7호 (재정경제부령)" },
 ];
 
@@ -134,6 +140,16 @@ function FarmingPostMgmtPageInner() {
     initialInheritanceStartDate,
   );
   const [filingDeadline, setFilingDeadline] = useState(initialFilingDeadline);
+  // 위 신고기한이 딸린 상속개시일 — 날짜가 달라지면 그 날짜의 6개월 기한을 쓴다(같은 날짜를 다시 치면 되살아난다)
+  const [deadlineBase, setDeadlineBase] = useState(() =>
+    isRealIsoDate(initialInheritanceStartDate) ? initialInheritanceStartDate : "",
+  );
+  const effectiveFilingDeadline =
+    deadlineBase === "" || deadlineBase === inheritanceStartDate
+      ? filingDeadline
+      : isRealIsoDate(inheritanceStartDate)
+        ? calcInheritanceFilingDeadline(inheritanceStartDate)
+        : "";
   const [originalDeduction, setOriginalDeduction] = useState(initialOriginalDeduction);
   // 추징 재계산에 쓰는 당초 상속세 신고 내용. 메인 진입 시 querystring prefill.
   const [originalReturnForm, setOriginalReturnForm] = useState(() => originalReturnFormFromParams(searchParams));
@@ -145,15 +161,43 @@ function FarmingPostMgmtPageInner() {
   const [interestRate, setInterestRate] = useState(String(CURRENT_SURCHARGE_RATE));
   const [justifiedReason, setJustifiedReason] = useState<FarmingPostMgmtJustifiedReason | "">("");
   const [maintainsMajorShareholder, setMaintainsMajorShareholder] = useState(false);
+  // §16⑥6호 가·나목 — 기본값 없음
+  const [stockGround, setStockGround] = useState<FarmingCorporateStockDisposalGround | "">("");
+  const [stockProvisoMet, setStockProvisoMet] = useState(false);
   // 일부 처분 비율 — 상속개시일 현재 평가액 두 칸 (처분일 때만)
   const [disposedValue, setDisposedValue] = useState("");
   const [totalValue, setTotalValue] = useState("");
   // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
-  const [result, setResult] = useInputBoundResult<FarmingPostMgmtResult>([violation, violationDate, actDate, inheritanceStartDate, filingDeadline, originalDeduction, originalReturnForm, interestRate, justifiedReason, maintainsMajorShareholder, disposedValue, totalValue]);
+  const [result, setResult] = useInputBoundResult<FarmingPostMgmtResult>([violation, violationDate, actDate, inheritanceStartDate, effectiveFilingDeadline, originalDeduction, originalReturnForm, interestRate, justifiedReason, maintainsMajorShareholder, stockGround, stockProvisoMet, disposedValue, totalValue]);
 
   const isFourthParaViolation =
     violation === "asset_disposed" || violation === "farming_ceased";
-  const showCorporateMajorToggle = justifiedReason === "corporate_stock_disposal";
+  // §16⑥6호는 「주식 처분」의 사유다 — 종사 중단에는 선택지를 내지 않고 선택값도 비운다
+  const showCorporateStockFields = violation === "asset_disposed" && justifiedReason === "corporate_stock_disposal";
+  const stockDisposalInput = {
+    maintainsMajorShareholder: showCorporateStockFields ? maintainsMajorShareholder : undefined,
+    corporateStockDisposalGround: showCorporateStockFields ? stockGround || undefined : undefined,
+    disposalGroundProvisoMet:
+      showCorporateStockFields && farmingStockGroundNeedsProviso(stockGround) ? stockProvisoMet : undefined,
+  };
+  const stockGroundMissing = showCorporateStockFields && !stockGround;
+  const resetCorporateStock = () => {
+    setMaintainsMajorShareholder(false);
+    setStockGround("");
+    setStockProvisoMet(false);
+  };
+  const handleFilingDeadlineChange = (next: string) => {
+    setFilingDeadline(next);
+    setDeadlineBase(isRealIsoDate(inheritanceStartDate) ? inheritanceStartDate : "");
+  };
+  const dateError = farmingPostMgmtDateError({
+    violation,
+    violationDate,
+    actDate,
+    inheritanceStartDate,
+    filingDeadline: effectiveFilingDeadline,
+  });
+  const interestRateMissing = interestRate.trim() === "";
 
   const originalReturn = buildOriginalReturn(originalReturnForm, parseAmount(originalDeduction)).value;
   // 처분 비율이 결과를 바꿀 때만 두 가액을 묻는다 (5년 경과·정당사유·한도액 0원이면 추징이 0)
@@ -163,7 +207,7 @@ function FarmingPostMgmtPageInner() {
       violationDate,
       inheritanceStartDate,
       justifiedReason: justifiedReason || undefined,
-      maintainsMajorShareholder,
+      ...stockDisposalInput,
     },
     isZeroLimitForm(originalReturnForm),
   );
@@ -177,15 +221,18 @@ function FarmingPostMgmtPageInner() {
       (isFourthParaViolation || actDate.length === 10) &&
       inheritanceStartDate.length === 10 &&
       !deathDateBelowTaxFloor(inheritanceStartDate) &&
-      filingDeadline.length === 10 &&
+      effectiveFilingDeadline.length === 10 &&
       parseAmount(originalDeduction) > 0 &&
       // 당초 신고 내용은 명시 입력 필수(빈칸=silent 0 방지) — 판정은 buildOriginalReturn
       originalReturn !== undefined &&
       !disposalError &&
+      !dateError &&
+      !stockGroundMissing &&
+      !interestRateMissing &&
       Number(interestRate) >= 0 &&
       Number(interestRate) <= 1
     );
-  }, [isFourthParaViolation, actDate, violationDate, inheritanceStartDate, filingDeadline, originalDeduction, originalReturn, disposalError, interestRate]);
+  }, [isFourthParaViolation, actDate, violationDate, inheritanceStartDate, effectiveFilingDeadline, originalDeduction, originalReturn, disposalError, dateError, stockGroundMissing, interestRateMissing, interestRate]);
 
   const handleCalculate = () => {
     if (!originalReturn) return;
@@ -194,13 +241,11 @@ function FarmingPostMgmtPageInner() {
       violationDate,
       actDate: isFourthParaViolation ? undefined : actDate,
       inheritanceStartDate,
-      filingDeadline,
+      filingDeadline: effectiveFilingDeadline,
       originalReturn,
       interestRate: Number(interestRate),
       justifiedReason: justifiedReason || undefined,
-      maintainsMajorShareholder: showCorporateMajorToggle
-        ? maintainsMajorShareholder
-        : undefined,
+      ...stockDisposalInput,
       disposedFarmingAssetValue: needsDisposalValues ? parseAmount(disposedValue) : undefined,
       totalFarmingAssetValue: needsDisposalValues ? parseAmount(totalValue) : undefined,
     };
@@ -242,9 +287,11 @@ function FarmingPostMgmtPageInner() {
           options={VIOLATION_OPTIONS}
           onChange={(v) => {
             setViolation(v);
-            // §18의3⑥ 트랙 진입 시 정당사유 초기화 (UI 일관성)
-            if (v === "tax_fraud_conviction" || v === "accounting_fraud") {
+            // §18의3⑥ 트랙 진입 시 정당사유 초기화 (UI 일관성). 종사 중단에는 §16⑥6호가 없다
+            const isFraud = v === "tax_fraud_conviction" || v === "accounting_fraud";
+            if (isFraud || (v === "farming_ceased" && justifiedReason === "corporate_stock_disposal")) {
               setJustifiedReason("");
+              resetCorporateStock();
             }
           }}
         />
@@ -272,7 +319,7 @@ function FarmingPostMgmtPageInner() {
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
             상속세 신고기한 (§67)
           </label>
-          <DateInput value={filingDeadline} onChange={setFilingDeadline} />
+          <DateInput key={inheritanceStartDate} value={effectiveFilingDeadline} onChange={handleFilingDeadlineChange} />
           <p className="text-micro text-muted-foreground">이자상당액 기산일 산정용 — 상속개시일이 속하는 달의 말일부터 6개월({foreignAddressHeirCondition(inheritanceStartDate)} 9개월)</p>
         </div>
         {!isFourthParaViolation && (
@@ -319,15 +366,25 @@ function FarmingPostMgmtPageInner() {
             inputMode="decimal"
             value={interestRate}
             onChange={(e) => setInterestRate(e.target.value)}
+            data-testid="fp-interest-rate"
             className="w-32 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            placeholder={String(CURRENT_SURCHARGE_RATE)}
           />
+          {interestRateMissing && (
+            <p className="text-xs text-rose-700 dark:text-rose-300">이자율을 입력하세요.</p>
+          )}
           <p className="text-micro text-muted-foreground">
             현행 {(CURRENT_SURCHARGE_RATE * 100).toFixed(1)}% (국세기본법 시행규칙 §19의3 — 연 1천분의 31).
             {/* 이자상당액 근거는 트랙마다 다르다 — ④ 처분·종사중단은 령 §16⑧, ⑥2호 조세포탈·회계부정은 령 §16⑩ (RO2612 r2-aux-results-03) */}
             {isFourthParaViolation ? INH.FARMING_POSTMGMT_INTEREST : INH.FARMING_FRAUD_INTEREST}3호는 <strong>부과 당시</strong>의 율을 적용하므로 고시가 바뀌면 직접 입력하세요.
           </p>
         </div>
+        {dateError && (
+          <div className="md:col-span-2" data-testid="fp-date-error">
+            <ToneCard tone="rose">
+              <p className="text-xs">{dateError}</p>
+            </ToneCard>
+          </div>
+        )}
       </section>
 
       <section className="space-y-2">
@@ -358,11 +415,16 @@ function FarmingPostMgmtPageInner() {
             value={justifiedReason}
             options={[
               { value: "", label: "해당 없음", description: "정당사유 없음 (추징 적용)" },
-              ...JUSTIFIED_REASON_OPTIONS,
+              ...JUSTIFIED_REASON_OPTIONS.filter(
+                (o) => o.value !== "corporate_stock_disposal" || violation === "asset_disposed",
+              ),
             ]}
-            onChange={setJustifiedReason}
+            onChange={(v) => {
+              setJustifiedReason(v);
+              resetCorporateStock();
+            }}
           />
-          {showCorporateMajorToggle && (
+          {showCorporateStockFields && (
             <div className="rounded-md border border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/20 dark:border-emerald-800 p-3 space-y-2">
               {/* native checkbox 금지 — 분기 토글은 ToggleCard 강제(components/calc/CLAUDE.md). (IG-093) */}
               <ToggleCard
@@ -376,6 +438,15 @@ function FarmingPostMgmtPageInner() {
               <p className="text-micro text-emerald-700 dark:text-emerald-300">
                 미체크 시 정당사유 불인정 → 추징 적용
               </p>
+              <CorporateStockGroundFields
+                ground={stockGround}
+                onGroundChange={(v) => {
+                  setStockGround(v);
+                  setStockProvisoMet(false);
+                }}
+                provisoMet={stockProvisoMet}
+                onProvisoMetChange={setStockProvisoMet}
+              />
             </div>
           )}
         </section>

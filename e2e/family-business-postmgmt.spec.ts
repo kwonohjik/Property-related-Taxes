@@ -135,6 +135,8 @@ test.describe("가업상속공제 사후관리 시뮬레이터", () => {
 
     // ① 늦은 사건을 먼저 입력 (배열 첫 원소 = 늦은 날짜)
     await setViolationDate(page.getByTestId("violation-0"), "2028", "03", "10");
+    // 기본 유형(자산 처분)은 가액을 넣어야 계산된다 — 기한 배선만 보므로 가업 미종사를 고른다
+    await page.getByTestId("violation-0").getByText("가업 미종사", { exact: false }).first().click();
     // ② 이른 사건을 나중에 추가
     await page.getByRole("button", { name: "+ 사건 추가" }).click();
     await setViolationDate(page.getByTestId("violation-1"), "2026", "06", "15");

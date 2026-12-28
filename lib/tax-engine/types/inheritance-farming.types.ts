@@ -227,6 +227,18 @@ export type FarmingPostMgmtJustifiedReason =
   | "corporate_stock_disposal" // 6. 법인주식 처분 (물납 §73 / §15⑧3호) + 최대주주 유지
   | "other_similar";           // 7. 1~6호 유사 (재정경제부령)
 
+/** §16⑥6호 — 법인주식 처분이 가목(물납) 또는 나목(§15⑧3호 각 목) 중 어느 경우인가 */
+export type FarmingCorporateStockDisposalGround =
+  | "payment_in_kind"            // 6호 가목 — 상속세및증여세법 §73 물납
+  | "reorg_share_transfer"       // §15⑧3호 가 — 합병·분할 등 조직변경
+  | "third_party_dilution"       // 3호 나 — 유상증자 제3자 배정
+  | "heir_death_succession"      // 3호 다 — 상속인 사망 (지위 승계)
+  | "state_donation_share"       // 3호 라 — 국가·지자체 증여
+  | "listing_dilution"           // 3호 마 — 상장요건
+  | "uniform_capital_decrease"   // 3호 바 — 무상 균등 감자
+  | "court_decision"             // 3호 사 — 법원 결정 감자·출자전환
+  | "not_applicable";            // 가·나목에 해당하지 않음
+
 export interface FarmingPostMgmtInput {
   /** 위반 사유 */
   violation: FarmingPostMgmtViolation;
@@ -263,6 +275,10 @@ export interface FarmingPostMgmtInput {
   justifiedReason?: FarmingPostMgmtJustifiedReason;
   /** [justifiedReason="corporate_stock_disposal"] 최대주주 유지 여부 */
   maintainsMajorShareholder?: boolean;
+  /** [violation="asset_disposed" · justifiedReason="corporate_stock_disposal"] §16⑥6호 가·나목 */
+  corporateStockDisposalGround?: FarmingCorporateStockDisposalGround;
+  /** [ground="heir_death_succession" | "uniform_capital_decrease"] 그 목의 요건을 갖췄는가 */
+  disposalGroundProvisoMet?: boolean;
   /**
    * [violation="asset_disposed"] 필수. 처분한 영농상속재산의 가액 — **상속개시일 현재** 평가액(처분가액 아님).
    * 부표 6 ㉔ · 기본통칙 18-0…3 ②2호.

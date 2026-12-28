@@ -81,6 +81,7 @@ describe("calcFarmingPostMgmt — 영농상속공제 사후관리 §18의3④⑥
       ...BASE,
       justifiedReason: "corporate_stock_disposal",
       maintainsMajorShareholder: true,
+      corporateStockDisposalGround: "payment_in_kind", // §16⑥6호 가목
     });
     expect(r.recaptureRequired).toBe(false);
     expect(r.exemptedBy).toBe("corporate_stock_disposal");

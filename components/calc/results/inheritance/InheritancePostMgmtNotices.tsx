@@ -108,8 +108,12 @@ export function InheritancePostMgmtNotices({
             가업상속공제 사후관리 안내 (§18의2⑤ + §15⑮⑯)
           </p>
           <p className="text-caption text-blue-700 dark:text-blue-300">
-            상속개시일부터 5년 이내 가업용 자산 40% 이상 처분·가업 미종사·지분 감소·고용 미달(정규직&총급여 각 목 모두 90% 미달) 시
-            공제받은 금액이 추징되고 이자상당액이 가산됩니다. 위반일 말일부터 6개월 이내 신고·납부 의무.
+            상속개시일부터 5년 이내에 정당한 사유 없이 가업용 자산의 40% 이상 처분·가업 미종사·지분 감소·고용
+            미달(정규직 수와 총급여 모두 직전 2년 평균의 90% 미달)에 해당하면 공제받은 금액(자산 처분은 처분 비율을
+            곱한 금액)을 상속개시 당시 과세가액에 산입해 상속세를 다시 계산하고 이자상당액이 가산됩니다. 사유가 생긴
+            날이 속하는 달의 말일부터 6개월 이내에 신고·납부합니다.
+            {result.familyBusinessPostMgmtMeta.deathDate >= "2020-01-01" &&
+              " 가업의 경영과 관련한 2020.1.1. 이후의 조세포탈·회계부정 행위(상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내)로 상속인의 형이 확정되어도 추징됩니다."}
           </p>
           <a
             href={`/calc/family-business-postmgmt?originalDeduction=${result.familyBusinessPostMgmtMeta.appliedDeduction}${originalReturnParams}&deathDate=${result.familyBusinessPostMgmtMeta.deathDate}&filingDeadline=${result.familyBusinessPostMgmtMeta.filingDeadline}${result.familyBusinessPostMgmtMeta.ofzExemptionActive ? "&ofz=1" : ""}${result.familyBusinessPostMgmtMeta.usedDirectInput ? "&direct=1" : ""}`}

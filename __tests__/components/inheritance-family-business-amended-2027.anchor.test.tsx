@@ -125,6 +125,8 @@ describe("가업 사후관리 계산기", () => {
     fireEvent.change(within(row).getByLabelText("연도"), { target: { value: "2028" } });
     fireEvent.change(within(row).getByLabelText("월"), { target: { value: "03" } });
     fireEvent.change(within(row).getByLabelText("일"), { target: { value: "15" } });
+    // 자산 처분은 가액을 넣어야 계산된다 — 이 테스트는 시기 차단만 보므로 가액이 필요 없는 유형을 고른다
+    fireEvent.click(within(row).getByText("가업 미종사"));
     return screen.getByRole("button", { name: "추징세액 계산" }) as HTMLButtonElement;
   }
 
