@@ -19,6 +19,8 @@ import { readSpecialHistory } from "@/lib/calc/prior-gift-lookup-record";
 import { keepOutsideWindow } from "@/lib/calc/prior-gift-lookup-record";
 import { makesGeneralRow } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSimultaneousGiftForms } from "@/lib/calc/prior-gift-lookup-record";
+import { readHistoryProperty } from "@/lib/calc/prior-gift-lookup-record";
+import { hasMixedPropertyTypes } from "@/lib/calc/prior-gift-lookup-record";
 import { hasSpecificCorpDeemedGift } from "@/lib/calc/prior-gift-lookup-record";
 import { resultBeforeSpecificCorpLimit } from "@/lib/calc/prior-gift-lookup-record";
 import { LEGACY_SPECIAL_HISTORY_MESSAGE } from "@/lib/calc/prior-gift-lookup-record";
@@ -217,7 +219,8 @@ export function filterInheritancePriorGiftCandidates(
     }
 
     const priorDate = new Date(inputGiftDate);
-    if (priorDate >= current) {
+    const sameDay = priorDate.getTime() === current.getTime();
+    if (priorDate > current) {
       warnings.push({
         calculationId: record.id,
         reason: "future_date",
@@ -227,7 +230,7 @@ export function filterInheritancePriorGiftCandidates(
     }
 
     const specialHistory = readSpecialHistory(input, result);
-    if (specialHistory.kind === "legacy") {
+    if (specialHistory.kind === "legacy" && !sameDay) {
       warnings.push({
         calculationId: record.id,
         reason: "legacy_special",
@@ -286,6 +289,17 @@ export function filterInheritancePriorGiftCandidates(
       continue;
     }
 
+    // 상속개시일과 같은 날 — 가산하지 않을 이력(반대편 부모·감면 농지)을 위에서 먼저 거른 뒤 직접 입력을 안내한다(세액공제 리뷰 N-73).
+    // 가산 여부는 직접 입력 행의 안내(`inheritancePriorGiftSameDayNotice`)와 같이 확인 필요로 둔다
+    if (sameDay) {
+      warnings.push({
+        calculationId: record.id,
+        reason: "future_date",
+        message: `${record.title}: 상속개시일과 같은 날 증여 (${inputGiftDate}) — 피상속인이 사망 전에 한 증여이면 「직접 입력하기」로 넣으세요. 같은 날 증여의 상속세 과세가액 가산 여부는 확인 필요`,
+      });
+      continue;
+    }
+
     const generalRow = makesGeneralRow(result, specialHistory, ordinaryOutsideWindow);
     if (generalRow && hasLegacyGrossPriorRound(input, records)) {
       warnings.push({
@@ -313,6 +327,7 @@ export function filterInheritancePriorGiftCandidates(
 
     const priorGifts = input.priorGifts;
     const hasInnerPriorGifts = Array.isArray(priorGifts) && priorGifts.length > 0;
+    const property = readHistoryProperty(input);
 
     candidates.push({
       calculationId: record.id,
@@ -346,6 +361,9 @@ export function filterInheritancePriorGiftCandidates(
       hasInnerPriorGifts,
       createdAt: record.createdAt,
       title: record.title,
+      // 자산 종류는 물납 요건·한도 계산이 증여재산가액 전부에 쓴다 — 종류가 섞인 이력은 비워 두고(결과의 「종류 미선택」 안내) 재산명만 옮긴다
+      ...property,
+      ...(hasMixedPropertyTypes(input) ? { propertyCategory: undefined, mixedPropertyTypes: true } : {}),
       ...(specialHistory.kind === "special"
         ? { special: { ...specialHistory.special, ordinaryOutsideWindow } }
         : {}),

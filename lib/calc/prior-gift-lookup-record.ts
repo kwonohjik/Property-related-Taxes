@@ -17,9 +17,11 @@ import { priorStartupNewHiresApplies } from "@/lib/calc/special-treatment-era-ru
 import type {
   EstateItem,
   GiftDonorRelation,
+  GiftPriorPropertyCategory,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGiftCandidate } from "@/lib/calc/prior-gift-lookup";
 import type { PriorGiftCandidateSpecial } from "@/lib/calc/prior-gift-lookup";
 
 // ============================================================
@@ -271,6 +273,31 @@ export function hasLegacyGrossPriorRound(
 
 export function hasSimultaneousGiftForms(input: Record<string, unknown>): boolean {
   return Array.isArray(input.simultaneousGiftForms) && input.simultaneousGiftForms.length > 0;
+}
+
+/** 사전증여 행이 받는 자산 종류 가운데 증여세 재산 종류와 이름이 같은 것 — 그 밖의 종류(지상권·무체재산권 등)는 비워 둔다 */
+const HISTORY_PROPERTY_CATEGORIES: ReadonlyArray<GiftPriorPropertyCategory> = [
+  "cash", "real_estate_land", "real_estate_apartment", "real_estate_building",
+  "listed_stock", "unlisted_stock", "financial", "deposit", "other",
+];
+
+type HistoryItem = { category?: string; name?: string } | undefined;
+const historyItems = (input: Record<string, unknown>): HistoryItem[] =>
+  [input.giftItems, input.stockItems].flatMap((v) => (Array.isArray(v) ? (v as HistoryItem[]) : []));
+
+/** 부표 1 표시 메타(자산 종류·재산명) — 이력의 첫 재산(일반 재산 먼저, 없으면 주식) 것을 옮긴다. 증여·상속 모드 공용 */
+export function readHistoryProperty(
+  input: Record<string, unknown>,
+): Pick<PriorGiftCandidate, "propertyCategory" | "propertyName"> {
+  const first = historyItems(input)[0];
+  const category = HISTORY_PROPERTY_CATEGORIES.find((c) => c === first?.category);
+  const name = typeof first?.name === "string" ? first.name.trim() : "";
+  return { propertyCategory: category, propertyName: name || undefined };
+}
+
+/** 재산 종류가 둘 이상인 이력인가 — `readHistoryProperty`는 첫 재산의 종류만 읽으므로 상속 모드는 이때 종류를 비운다 */
+export function hasMixedPropertyTypes(input: Record<string, unknown>): boolean {
+  return new Set(historyItems(input).map((i) => i?.category)).size > 1;
 }
 
 /**
