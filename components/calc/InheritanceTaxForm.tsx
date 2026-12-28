@@ -69,6 +69,7 @@ import {
 } from "@/lib/calc/inheritance-deduction-suggest";
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business";
 import { withoutHiddenCohabitPeriods } from "@/lib/calc/inheritance-required-inputs";
+import { shortTermReinheritAssetsInput } from "@/lib/calc/inheritance-required-inputs";
 import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { buildInstallmentFbSelection } from "@/lib/calc/inheritance-installment-family-business";
@@ -394,17 +395,10 @@ export function InheritanceTaxForm() {
       shortTermReinheritPriorDeathDate: isManualItemActive(form, "shortTermReinherit")
         ? form.shortTermReinheritPriorDeathDate || undefined
         : undefined,
-      // §30 재상속분 재산 배열 — 빈 행/0가액 제외 (검토 #4-12)
-      shortTermReinheritAssets: (() => {
-        if (!isManualItemActive(form, "shortTermReinherit")) return undefined;
-        const rows = form.shortTermReinheritAssets
-          .map((a) => ({
-            name: a.name.trim() || undefined,
-            priorValue: parseAmount(a.value),
-          }))
-          .filter((a) => a.priorValue > 0);
-        return rows.length > 0 ? rows : undefined;
-      })(),
+      // §30 재상속분 재산 배열 — 빈 행만 제외(이름만 적은 행은 ⑧이 막는다)
+      shortTermReinheritAssets: isManualItemActive(form, "shortTermReinherit")
+        ? shortTermReinheritAssetsInput(form.shortTermReinheritAssets)
+        : undefined,
       shortTermReinheritYears:
         isManualItemActive(form, "shortTermReinherit") && form.shortTermReinheritYears
           ? parseInt(form.shortTermReinheritYears, 10)

@@ -156,6 +156,14 @@ export function ShortTermReinheritSection({
             </FieldCard>
           )}
 
+          {/* 2019.12.31. 이전 상속개시분은 전의 상속재산가액이 필수라 전부 재상속 입력이 없다(⑧) */}
+          {!isShortTermReinheritPre2020Regime(form.deathDate) && (
+            <p data-testid="reinherit-whole-note" className="text-xs text-amber-700 dark:text-amber-300">
+              전의 상속재산가액과 아래 재상속분 재산을 모두 비워 두면 1차에서 상속받은 재산이 전부 다시 상속된 것으로 보고 전의 산출세액
+              전체에 공제율을 적용합니다. 일부만 다시 상속되면 두 항목을 모두 입력하세요.
+            </p>
+          )}
+
           {/* 재상속분 재산 목록 (재산별 구분) */}
           <div className="rounded-md border border-sky-100 bg-white/60 dark:bg-white/5 p-2.5 space-y-2">
             <p className="text-caption font-semibold text-sky-700 dark:text-sky-300">
