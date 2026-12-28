@@ -523,6 +523,7 @@ export function MultiTransferTaxResultView({
             key={p.propertyId}
             form={p.form}
             label={p.propertyLabel}
+            calcExemption={result.properties.find((r) => r.propertyId === p.propertyId)}
           />
         ))}
 

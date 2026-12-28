@@ -36,6 +36,7 @@
 import { calculationRepository } from "@/lib/storage/calculation-repository";
 import { oneHouseVerdictLabel } from "./one-house-judgment-verdict";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-form.types";
+import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 
 /**
  * - `fresh` — 원본 판정 record가 전달 당시 그대로다.
@@ -167,3 +168,19 @@ export function calcVerdictDiffers(verdictLabel: string, calc: CalcExemptionSlic
   return calcLabel !== verdictLabel;
 }
 
+
+/**
+ * D-31 — 겸용주택 결과의 주택 부분을 비과세 축으로 옮긴다. 비과세 대상인데 일부(나중 취득 토지·증축분·용도 바꾼 부분·배율 초과)를
+ * 떼어 과세한 결과는 `isExemptCore`로 넘겨 대조하지 않는다(단건의 부수토지 제외와 같은 처리).
+ */
+export function mixedUseCalcExemption(b: MixedUseGainBreakdown): CalcExemptionSlice | undefined {
+  const rule = b.calculationRoute.highValueRule;
+  if (rule === "non_one_house_full_taxation") return { isExempt: false };
+  const h = b.housingPart;
+  if (h.laterLandExemptExcluded || h.extensionLandPart || h.usageChangePart || b.nonBusinessLandPart) {
+    return { isExempt: false, isExemptCore: true };
+  }
+  if (h.isExempt) return { isExempt: true };
+  // 계산 미진행 결과는 `below_threshold_exempt`인데 `isExempt`가 false다 — 대조하지 않는다.
+  return rule === "above_threshold_prorated" ? { isExempt: false, isPartialExempt: true } : undefined;
+}

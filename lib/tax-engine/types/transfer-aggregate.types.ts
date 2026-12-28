@@ -221,6 +221,8 @@ export interface PerPropertyBreakdown
    * 소득세법 §91② 범위 밖 고지(`shouldShowFalseContractPriceNotice`)가 「비과세 또는 감면받았거나 받을 세액」 보유 여부를 읽는다.
    */
   isPartialExempt?: boolean;
+  /** [echo] 전액 비과세 대상인데 정상 경로로 계산한 자산(`TransferTaxResult.isExemptCore`) — 판정 결과 대조를 건너뛴다(D-31 · 표시 전용). */
+  isExemptCore?: true;
   /**
    * [echo] §155⑳ 장기임대주택 보유자 거주주택 특례 경로를 탄 자산 — 표시 전용(세액 불변).
    * 이 경로의 `longTermHoldingDeduction`은 **전체 양도차익**(12억 안분 전) 기준이라 일반 경로(과세분 기준)와 기준이 다르다.
