@@ -63,8 +63,9 @@ test("[G54F-1] 상속 Step4 §54 칸 안내 정정 · 과세표준 입력 행만
   await expect(field).toBeVisible();
 
   // 안내 문구(정정본)
-  await expect(page.getByText(/증여 과세표준이 비어 있는\(자동 도출\) 사전증여 행의 §54만 넣습니다/)).toBeVisible();
-  await expect(page.getByText(/「사전증여 증여재산공제 합계」를 직접 입력했으면: 모든 사전증여 행의 §54 합계를 넣습니다/)).toBeVisible();
+  await expect(page.getByText(/이 칸은 §24 한도에만 쓰이며 상속인별 배분·§28 한도에는 반영되지 않습니다/)).toBeVisible();
+  await expect(page.getByText(/이 칸 대신 증여 행의 과세표준\(§54를 뺀 금액\)과 기납부 증여세를 직접 입력하세요/)).toBeVisible();
+  await expect(page.getByText(/「사전증여 증여재산공제 합계」를 직접 입력했으면: 모든 사전증여 행의 §54 합계를 넣고/)).toBeVisible();
 
   // 값 넣기 전 — 경고 없음
   const warning = page.getByTestId("prior-gift-disaster-loss-double-warning");
