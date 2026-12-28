@@ -44,14 +44,14 @@
 │                                                                       │
 │ FieldCard "국외 상속재산 과세표준"   [CurrencyInput foreignInheritanceTaxBase] │
 │   hint: 외국에서 상속세가 부과된 상속재산의 과세표준 (한도식 분자 ①).      │
-│         미입력 시 외국납부세액공제가 적용되지 않습니다.                    │
+│         외국에서 납부한 상속세액을 넣었으면 반드시 입력합니다.             │
 │   ※ 전체 상속세 과세표준(분모)은 자동 계산됩니다.                         │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
 - 입력 컴포넌트: `CurrencyInput`(원 정수) + `FieldCard`(라벨·hint). placeholder 숫자 예시 금지 — hint 한국어.
 - 순서 = 엔진 계산 순서: 외국납부세액(②) → 국외 과세표준(① 분자). 분모는 UI 없음(엔진 `taxBase`).
-- 미입력 동작: `foreignInheritanceTaxBase` 빈칸 → 한도 0 → 공제 0(FTC-03). 외국세액만 있고 과표 미입력 시 hint로 "과표 미입력 시 공제 0" 안내(차단 아님 — V-29-3 참조).
+- 미입력 동작: 외국세액만 있고 `foreignInheritanceTaxBase`가 빈칸이면 ⑧·⑫가 막는다(V-29-4, 2026-12-28 사용자 결정 — 종전에는 공제 0으로 통과). 엔진 직접 호출은 한도 0 → 공제 0(FTC-03).
 - tone: violet(자격·공제). §30 카드가 번호 없이 tone 카드 형식이므로(`steps.tsx:575`) §29도 **번호 없이** 동일 형식(U3).
 
 ---
@@ -90,7 +90,7 @@
 `inheritance-validate.ts`에 §30 교차검증(`:327-346`) 옆에 추가:
 - **V-29-2**: `foreignInheritanceTaxBase` 음수 → "국외 상속재산 과세표준은 0 이상이어야 합니다." (Zod `nonnegative`와 동일 — UI/validate 모순 금지)
 - **V-29-3**: `foreignInheritanceTaxBase > 0` AND `foreignTaxPaid` 미입력 → "외국납부세액공제: 국외 과세표준을 입력하려면 외국에서 납부한 상속세액도 입력해야 합니다." (과표만 입력은 무의미)
-- 역방향(외국세액만 입력, 과표 미입력)은 **차단 안 함** — 한도 0으로 공제 0이 되며, 입력 위젯 hint로 안내(자동 안분 fallback 아님, `feedback_no_silent_apportion_fallback`).
+- **V-29-4**(2026-12-28 사용자 결정, 종전 「차단 안 함」을 대체): `foreignTaxPaid > 0` AND 과표 미입력 → 국외 상속재산 과세표준을 입력하라고 막는다. ⑧·⑫ 공용 술어 `foreignTaxBaseMissingIssue`. 비거주자는 거주자 요건 문구만 낸다.
 
 ---
 

@@ -14,6 +14,7 @@
  */
 
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
+import { parseAmount } from "@/lib/calc/number-parse";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import { isLumpSumFixedByLateFiling } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import { isSpouseSoleHeir } from "@/lib/tax-engine/inheritance-legal-share";
@@ -122,8 +123,10 @@ export function InheritanceReviewSummary({
   const credits: string[] = [];
   if (form.isFiledOnTime) credits.push(`신고세액공제${form.deathDate ? ` ${filingCreditPercent(form.deathDate)}%` : ""}`);
   // 아래 둘도 ④ creditInput이 같은 게이트를 건다(InheritanceTaxForm.tsx:346·354).
-  if (isManualItemActive(form, "foreignTax") && has(form.foreignTaxPaid))
-    credits.push("외국납부세액공제");
+  if (isManualItemActive(form, "foreignTax") && parseAmount(form.foreignTaxPaid) > 0)
+    credits.push(
+      parseAmount(form.foreignInheritanceTaxBase) > 0 ? "외국납부세액공제" : "외국납부세액공제(국외 과세표준 미입력)",
+    );
   if (
     isManualItemActive(form, "shortTermReinherit") &&
     (has(form.shortTermReinheritPriorDeathDate) || form.shortTermReinheritAssets.length > 0)

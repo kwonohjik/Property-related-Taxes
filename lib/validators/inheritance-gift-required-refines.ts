@@ -26,6 +26,7 @@ import {
   shortTermReinheritIssue,
 } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
+import { foreignTaxBaseMissingIssue } from "@/lib/calc/inheritance-required-inputs";
 import {
   foreignGiftTaxBaseMissing,
   missingPriorRoundInputs,
@@ -357,8 +358,8 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // §69 과소신고 — 신고한 과세표준 (⑧과 같은 술어)
   const reported = reportedTaxBaseIssue(d as unknown as Parameters<typeof reportedTaxBaseIssue>[0]);
   if (reported) add(ctx, ["creditInput", "reportedTaxBase"], reported);
-  // §29 외국납부세액공제 — 거주자의 사망 요건
-  const fr = foreignTaxResidencyIssue(d.creditInput, d.decedentType);
+  // §29 외국납부세액공제 — 거주자의 사망 요건 · 국외 상속재산 과세표준 필수(⑧과 같은 술어)
+  const fr = foreignTaxResidencyIssue(d.creditInput, d.decedentType) ?? foreignTaxBaseMissingIssue(d.creditInput, d.decedentType);
   if (fr) add(ctx, ["creditInput", ...fr.path], fr.message);
 }
 
