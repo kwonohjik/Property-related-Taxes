@@ -79,6 +79,23 @@ describe("§104⑤1호(전체 누진)를 채택한 신고 — 다시 배분해 1
     expect(totalsOf(agg)).toEqual(["general", 279_438_518, 282_210_000, 282_210_000, 310_431_000]);
     expect(noticesOf(agg)).toEqual([]);
   });
+
+  /**
+   * 비교 대상은 결정 문구대로 **산출세액**이다. 1호의 산출세액은 과세표준 합계의 누진세액이라 차손 배분이 바뀌어도 같지만
+   * 감면 배분은 바뀐다 — 이 신고를 바꾼 키로 계산하면 결정 511,781,200 · 총액 565,450,080(probe 실측)이다.
+   * 결정세액·총액까지 비교할지는 확인 중 — 넓히기로 정하면 이 기대값을 뒤집는다.
+   */
+  it("산출세액은 같고 감면 배분(결정세액)만 달라지는 신고 — 알리지 않는다", () => {
+    const e77 = { type: "public_expropriation", cashCompensation: 2_000_000_000, bondCompensation: 0, businessApprovalDate: new Date("2025-01-01") } as const;
+    const agg = run(
+      land(1_000_000_000, "2018-01-01"), nbl(-60_000_000, "2025-06-01"),
+      asset(300_000_000, "2015-01-01", { propertyType: "land", householdHousingCount: 0, isNonBusinessLand: true, reductions: [e77] }),
+      nbl(150_000_000, "2025-06-01"), nbl(150_000_000, "2025-06-01"),
+    );
+    expect(totalsOf(agg)).toEqual(["general", 503_450_000, 524_235_000, 524_235_000, 567_269_037]);
+    expect(agg.determinedTax).toBe(513_802_264);
+    expect(noticesOf(agg)).toEqual([]);
+  });
 });
 
 describe("대조 — 고지하지 않는다", () => {
