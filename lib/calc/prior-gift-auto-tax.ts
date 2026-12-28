@@ -383,6 +383,21 @@ export function isRecomputedCorporateHistoryRow(gifts: PriorGift[], index: numbe
 }
 
 /**
+ * 이력 영리법인 행의 다른 칸(자산 명칭·증여일 등)을 고쳐 이력 링크가 지워질 때 — ⑩a가 앱의 단건 자동값 그대로면 auto 표지를 남긴다.
+ * 표지가 없으면 나중에 같은 법인의 앞 증여를 더해도 합산되지 않아, 고친 순서에 따라 세액이 갈린다(N-36 검토).
+ */
+export function corporateHistoryUnlinkSource(prev: PriorGift, updated: PriorGift): Partial<PriorGift> {
+  return updated.beneficiaryType === "corporate" &&
+    prev.beneficiaryType === "corporate" &&
+    updated.priorGiftTaxSource === undefined &&
+    (prev.corporateGiftComputedTax ?? 0) > 0 &&
+    updated.corporateGiftComputedTax === prev.corporateGiftComputedTax &&
+    isReplaceablePriorGiftTax(prev.corporateGiftComputedTax, prev.giftAmount, undefined)
+    ? { priorGiftTaxSource: "auto" }
+    : {};
+}
+
+/**
  * 목록이 바뀐 뒤, 바뀌기 전에 자동값이던 다른 행의 기납부 증여세를 다시 계산한다 (상속세 모드).
  *
  * 앞 증여를 추가·수정·삭제하면 같은 수증자 뒤 회차의 합산 세액이 달라진다. 그 행 카드는 열려 있지
@@ -432,7 +447,9 @@ export function refreshAggregatedPriorGiftTaxes(
   for (const i of order) {
     const tax = autoComputePriorGiftTaxInList(out, i, heirs);
     if (wasAutoCorporate.has(next[i]) || historyCorporate.has(next[i])) {
-      if (tax > 0 && tax !== out[i].corporateGiftComputedTax) out[i] = { ...out[i], corporateGiftComputedTax: tax, priorGiftTaxSource: "auto" };
+      // 0(직접 친 앞 회차 값이 합산세액 이상)이면 편집기와 같이 빈칸으로 — 낡은 값을 남기지 않고 ⑧이 입력을 요구한다
+      const value = tax > 0 ? tax : undefined;
+      if (value !== out[i].corporateGiftComputedTax) out[i] = { ...out[i], corporateGiftComputedTax: value, priorGiftTaxSource: "auto" };
       continue;
     }
     // 값이 바뀔 때만 쓴다 — 같으면 객체 동일성을 지키고 표지도 붙이지 않는다(추정 판정 결과를 영구 표지로 굳히지 않음).

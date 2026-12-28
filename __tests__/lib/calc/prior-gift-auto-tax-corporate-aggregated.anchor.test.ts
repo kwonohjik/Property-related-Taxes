@@ -138,6 +138,14 @@ describe("N-36 이력에서 불러온 같은 영리법인 행 — 합산해 다�
     expect(taxes(refreshAggregatedPriorGiftTaxes(both, [both[1]]))).toEqual([120_000_000]);
   });
 
+  it("직접 친 앞 회차 값이 합산세액 이상이면 뒤 회차를 비운다(낡은 값을 남기지 않는다) · 앞 회차를 줄이면 ④가 합산값으로 채운다", () => {
+    const front = { ...a, corporateGiftComputedTax: 180_000_000, priorGiftTaxSource: "manual" as const };
+    const out = refreshAggregatedPriorGiftTaxes([a, b], [front, b]);
+    expect(taxes(out)).toEqual([180_000_000, undefined]);
+    const lowered = refreshAggregatedPriorGiftTaxes(out, [{ ...front, corporateGiftComputedTax: 20_000_000 }, out[1]]);
+    expect(taxes(applyCorporateGiftTaxFallback(lowered))).toEqual([20_000_000, 160_000_000]);
+  });
+
   it("복원: 단건값으로 저장된 이력 행과 그 값을 뺀 뒤 회차 auto 행만 바꾸고 자연인 행은 그대로", () => {
     // 3차 1억: 합산 9억 210,000,000 − (30,000,000 + 120,000,000) = 60,000,000 → 2차가 150,000,000이면 30,000,000
     const c = corp("2024-03-01", 100_000_000, "eul", { corporateGiftComputedTax: 60_000_000, priorGiftTaxSource: "auto" });
