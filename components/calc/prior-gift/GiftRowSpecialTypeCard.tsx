@@ -25,6 +25,7 @@ import { priorFamilyBusinessYearsHint } from "@/lib/calc/special-treatment-era-r
 import { priorStartupNewHiresApplies } from "@/lib/calc/special-treatment-era-rule";
 import { priorStartupNewHiresHint } from "@/lib/calc/special-treatment-era-rule";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { priorGiftTaxFieldValue } from "@/components/calc/prior-gift/meta";
 
 export type PriorGiftSpecialTypeOption = "none" | "startup" | "family_business";
 
@@ -124,7 +125,7 @@ export function GiftRowSpecialTypeCard({
               ? (gift.priorSpecialTaxPaid && gift.priorSpecialTaxPaid > 0
                   ? String(gift.priorSpecialTaxPaid)
                   : "")
-              : (displayGiftTaxPaid > 0 ? String(displayGiftTaxPaid) : "")
+              : priorGiftTaxFieldValue(gift, displayGiftTaxPaid)
           }
           onChange={onSpecialTaxChange}
           hint={
