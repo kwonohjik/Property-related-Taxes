@@ -98,7 +98,8 @@ describe("상생임대(§155의3) × 동일세대 상속 겸용 — 강남 · �
     expect(
       await pair((mixed) => {
         const f = form({ mixed, same, region: GANGNAM, cohabRes: "0", start: "2018-01-01" });
-        if (ww) Object.assign(f, { importedOneHouseFacts: WW });
+        // 2022-01-10 체결 + 상생 임대 24개월이 끝난 뒤 양도(①3호) — 상생임대를 선언한 행만 양도일을 늦춘다
+        if (ww) Object.assign(f, { importedOneHouseFacts: WW, transferDate: "2024-01-18", filingDate: "2024-03-31" });
         return f;
       }),
     ).toEqual(expected);
