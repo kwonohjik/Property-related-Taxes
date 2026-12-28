@@ -96,6 +96,7 @@ export function ShortTermReinheritSection({
           </button>
         </div>
       )}
+      <div data-testid="reinherit-prior-0" className="space-y-3">
       <ShortTermReinheritPriorFields
         value={firstValue}
         onChange={(patch) => set(firstPriorPatch(patch))}
@@ -104,6 +105,7 @@ export function ShortTermReinheritSection({
         showDetails={showDetails}
         legacyYears={form.shortTermReinheritYears || undefined}
       />
+      </div>
 
       {extras.map((prior, i) => (
         <div
