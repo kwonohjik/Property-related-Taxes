@@ -125,7 +125,7 @@ export function PresaleRightsSection({
       ) : (
         <div className="space-y-2.5">
           {rights.map((r, idx) => (
-            <div key={r.id} className="rounded-md border border-border bg-background/60 p-2.5 space-y-2">
+            <div key={r.id} data-field={`presaleRights.${idx}`} className="rounded-md border border-border bg-background/60 p-2.5 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-caption font-medium text-muted-foreground tabular-nums">
                   {idx + 1}

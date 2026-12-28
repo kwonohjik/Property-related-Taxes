@@ -130,7 +130,9 @@ export function InheritanceReviewSummary({
     );
   if (
     isManualItemActive(form, "shortTermReinherit") &&
-    (has(form.shortTermReinheritPriorDeathDate) || form.shortTermReinheritAssets.length > 0)
+    (has(form.shortTermReinheritPriorDeathDate) ||
+      form.shortTermReinheritAssets.length > 0 ||
+      form.shortTermReinheritExtraPriors.length > 0)
   )
     credits.push("단기재상속공제");
 

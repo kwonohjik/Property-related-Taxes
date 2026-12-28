@@ -27,6 +27,7 @@ import type {
   InheritanceTaxCreditInput,
   ShortTermReinheritAsset,
   ShortTermReinheritPerAsset,
+  ShortTermReinheritPriorDetail,
   TaxCreditResult,
 } from "../types/inheritance-tax-credit.types";
 
@@ -374,18 +375,42 @@ export interface LimitedShortTermReinheritResult {
   appliedLaws: string[];
 }
 
+/** 1차 상속 순번 표시 — 화면·검증 문구·계산 단계가 같은 표기를 쓴다 */
+export function shortTermReinheritOrdinal(index: number): string {
+  return "①②③④⑤⑥⑦⑧⑨⑩"[index] ?? `${index + 1}번째`;
+}
+
+/** 결과 echo의 1차 상속별 계산 — 한 건이면(옛 저장 결과 포함) 최상위 값이 그 한 건이다 */
+export function shortTermReinheritBlocks(
+  detail: NonNullable<TaxCreditResult["shortTermReinheritDetail"]>,
+): ShortTermReinheritPriorDetail[] {
+  return detail.priors ?? [detail];
+}
+
 /**
- * 전의 상속재산가액 없이 계산한 결과 — 분수를 1(전부 재상속)로 봤다. 안분은 전의 상속재산가액이 있어야만 하므로 이 값으로 가린다
- * (옛 저장 결과도 같다). 입력 화면·결과 카드·「주의 사항」이 같은 문구를 쓴다.
+ * 전의 상속재산가액 없이 계산한 건 — 분수를 1(전부 재상속)로 봤다. 안분은 전의 상속재산가액이 있어야만 하므로 이 값으로 가린다
+ * (옛 저장 결과도 같다). 공제율 0(10년 초과)인 건은 계산한 것이 없어 해당하지 않는다.
  */
-export function isWholeReinheritDetail(
-  detail: TaxCreditResult["shortTermReinheritDetail"],
-): detail is NonNullable<TaxCreditResult["shortTermReinheritDetail"]> {
-  return detail !== undefined && detail.priorEstateValue <= 0;
+export function isWholeReinheritBlock(block: ShortTermReinheritPriorDetail): boolean {
+  return block.priorEstateValue <= 0 && block.creditRate > 0 && block.perAsset.length > 0;
+}
+
+/** 어느 한 건이라도 전부 재상속으로 계산했는가 — 「주의 사항」이 쓴다 */
+export function isWholeReinheritDetail(detail: TaxCreditResult["shortTermReinheritDetail"]): boolean {
+  return detail !== undefined && shortTermReinheritBlocks(detail).some(isWholeReinheritBlock);
 }
 
 export const WHOLE_REINHERIT_NOTICE =
   "단기재상속세액공제(§30): 전의 상속재산가액과 재상속분 재산을 입력하지 않아, 1차에서 상속받은 재산이 전부 다시 상속된 것으로 보고 전의 상속세 산출세액 전체에 공제율을 적용했습니다. 일부만 다시 상속됐으면 두 항목을 모두 입력하세요 — 공제액이 달라집니다.";
+
+/** 「주의 사항」에 싣는 전부 재상속 안내 — 1차 상속이 둘 이상이면 어느 건인지 적는다. 해당이 없으면 undefined */
+export function wholeReinheritNotice(detail: TaxCreditResult["shortTermReinheritDetail"]): string | undefined {
+  if (!detail || !isWholeReinheritDetail(detail)) return undefined;
+  const blocks = shortTermReinheritBlocks(detail);
+  if (blocks.length === 1) return WHOLE_REINHERIT_NOTICE;
+  const which = blocks.flatMap((b, i) => (isWholeReinheritBlock(b) ? [shortTermReinheritOrdinal(i)] : [])).join("·");
+  return WHOLE_REINHERIT_NOTICE.replace("단기재상속세액공제(§30): ", `단기재상속세액공제(§30) 1차 상속 ${which}: `);
+}
 
 /**
  * 단기재상속공제(§30)에 상한을 적용한다.
@@ -401,33 +426,64 @@ export function calcLimitedShortTermReinheritCredit(
 ): LimitedShortTermReinheritResult {
   const { creditInput: ci, deathDate, computedTax, giftTaxCredit, foreignTaxCredit, remainingTax } = input;
   const corporateCredit = input.corporatePriorGiftCredit ?? 0;
-  const band =
-    ci.shortTermReinheritPriorDeathDate && deathDate
-      ? deriveShortTermReinheritBand(ci.shortTermReinheritPriorDeathDate, deathDate)
-      : ci.shortTermReinheritYears;
-  if (band === undefined || ci.shortTermReinheritTaxPaid === undefined) {
+  // 첫 번째 1차 상속은 평면 필드, 두 번째부터는 `shortTermReinheritExtraPriors` — 건마다 §30②를 적용해 더한다(상증령 §22)
+  const extras = ci.shortTermReinheritExtraPriors ?? [];
+  const multiple = extras.length > 0;
+  const sources = [
+    {
+      priorDeathDate: ci.shortTermReinheritPriorDeathDate,
+      legacyBand: ci.shortTermReinheritYears,
+      taxPaid: ci.shortTermReinheritTaxPaid,
+      assets: ci.shortTermReinheritAssets,
+      assetValue: ci.shortTermReinheritAssetValue,
+      priorEstateValue: ci.shortTermReinheritPriorEstateValue,
+      priorTaxEquivalent: ci.shortTermReinheritPriorTaxEquivalent,
+    },
+    // 추가 건에는 옛 필드(경과 연수·단일 분자)가 없다
+    ...extras.map((p) => ({ ...p, legacyBand: undefined, assetValue: undefined })),
+  ];
+  const computed = sources.flatMap((src, i) => {
+    const band =
+      src.priorDeathDate && deathDate ? deriveShortTermReinheritBand(src.priorDeathDate, deathDate) : src.legacyBand;
+    if (band === undefined || src.taxPaid === undefined) return [];
+    const r = calcShortTermReinheritCredit({
+      priorTaxPaid: src.taxPaid,
+      elapsedYears: band,
+      // 1차 상속이 둘 이상이면 건별로 산출세액에서 자르지 않는다 — 한도는 합계에 한 번(아래 limit)
+      currentComputedTax: multiple ? Number.MAX_SAFE_INTEGER : computedTax,
+      // 재산별 구분(집행 30-22-1②) — assets 우선, 미입력 시 legacy 단일 분자 / 전부재상속 fallback
+      assets: src.assets,
+      shortTermReinheritAssetValue: src.assetValue,
+      shortTermReinheritPriorEstateValue: src.priorEstateValue,
+      currentDeathDate: deathDate,
+      priorTaxEquivalent: src.priorTaxEquivalent,
+    });
+    const block: ShortTermReinheritPriorDetail = {
+      ...(multiple && src.priorDeathDate ? { priorDeathDate: src.priorDeathDate } : {}),
+      band: r.band,
+      creditRate: r.creditRate,
+      priorComputedTax: src.taxPaid,
+      priorEstateValue: src.priorEstateValue ?? 0,
+      perAsset: r.perAsset,
+      pre2020Deduction: r.pre2020Deduction,
+      creditAmount: r.perAsset.reduce((s, p) => s + p.credit, 0),
+    };
+    const prefix = multiple ? `1차 상속 ${shortTermReinheritOrdinal(i)}(${src.priorDeathDate ?? "날짜 미입력"}) — ` : "";
+    return [{ r, block, breakdown: r.breakdown.map((step) => ({ ...step, label: `${prefix}${step.label}` })) }];
+  });
+  if (computed.length === 0) {
     return { credit: 0, cutByCap: 0, detail: undefined, breakdown: [], appliedLaws: [] };
   }
-  const r = calcShortTermReinheritCredit({
-    priorTaxPaid: ci.shortTermReinheritTaxPaid,
-    elapsedYears: band,
-    currentComputedTax: computedTax,
-    // 재산별 구분(집행 30-22-1②) — assets 우선, 미입력 시 legacy 단일 분자 / 전부재상속 fallback
-    assets: ci.shortTermReinheritAssets,
-    shortTermReinheritAssetValue: ci.shortTermReinheritAssetValue,
-    shortTermReinheritPriorEstateValue: ci.shortTermReinheritPriorEstateValue,
-    currentDeathDate: deathDate,
-    priorTaxEquivalent: ci.shortTermReinheritPriorTaxEquivalent,
-  });
+  const totalCredit = computed.reduce((s, c) => s + c.r.creditAmount, 0);
   // remainingTax가 음수(§28② 상속인별 한도 합 > 산출세액)여도 한도·공제는 0 아래로 가지 않는다
   const beforeCorporate = Math.min(remainingTax, computedTax - giftTaxCredit - foreignTaxCredit);
   const limit = Math.max(0, beforeCorporate - corporateCredit);
   const corporateBound = limit < Math.max(0, beforeCorporate);
-  const credit = Math.min(r.creditAmount, limit);
+  const credit = Math.min(totalCredit, limit);
   const pre2020 = isShortTermReinheritPre2020Regime(deathDate);
-  const breakdown = [...r.breakdown];
+  const breakdown = computed.flatMap((c) => c.breakdown);
   const appliedLaws: string[] = [];
-  if (credit < r.creditAmount) {
+  if (credit < totalCredit) {
     breakdown.push({
       label: `${pre2020 ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} 적용 — ${
         corporateBound
@@ -441,21 +497,24 @@ export function calcLimitedShortTermReinheritCredit(
     if (!pre2020) appliedLaws.push(TAX_CREDIT.SHORT_TERM_REINH_LIMIT);
   }
   if (credit > 0) appliedLaws.push(TAX_CREDIT.SHORT_TERM_REINH);
-  const perAssetTotal = r.perAsset.reduce((s, p) => s + p.credit, 0);
+  const perAssetTotal = computed.reduce((s, c) => s + c.block.creditAmount, 0);
+  const first = computed[0].block;
   const detail: TaxCreditResult["shortTermReinheritDetail"] =
     perAssetTotal > 0
       ? {
-          band: r.band,
-          creditRate: r.creditRate,
-          priorComputedTax: ci.shortTermReinheritTaxPaid,
-          priorEstateValue: ci.shortTermReinheritPriorEstateValue ?? 0,
-          perAsset: r.perAsset,
-          pre2020Deduction: r.pre2020Deduction,
+          band: first.band,
+          creditRate: first.creditRate,
+          priorComputedTax: first.priorComputedTax,
+          priorEstateValue: first.priorEstateValue,
+          perAsset: first.perAsset,
+          pre2020Deduction: first.pre2020Deduction,
           creditAmount: perAssetTotal,
           ...(corporateBound ? { corporatePriorGiftCredit: corporateCredit } : {}),
           limit,
           computedTax,
+          ...(multiple ? { priors: computed.map((c) => c.block) } : {}),
         }
       : undefined;
-  return { credit, cutByCap: r.creditAmount - credit, detail, breakdown, appliedLaws };
+  // 한 건의 종전 기준(산출세액까지의 공제액 − 실제 공제액)을 합계에도 그대로 쓴다
+  return { credit, cutByCap: Math.min(totalCredit, computedTax) - credit, detail, breakdown, appliedLaws };
 }

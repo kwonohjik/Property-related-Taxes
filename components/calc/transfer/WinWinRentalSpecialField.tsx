@@ -38,6 +38,7 @@ export function WinWinRentalSpecialField({ value, onChange }: Props) {
       <div className="grid gap-3 sm:grid-cols-2">
         <FieldCard
           label="상생임대차계약 체결일"
+          field="winWinRentalContractDate"
           hint="직전 임대차는 주택을 취득한 후 체결한 계약이어야 합니다(취득으로 임대인 지위를 이어받은 계약은 제외). 체결일이 취득일과 같거나 이전이면 적용되지 않습니다"
         >
           <DateInput
@@ -56,6 +57,7 @@ export function WinWinRentalSpecialField({ value, onChange }: Props) {
         */}
         <FieldCard
           label="직전임대차 대비 임대료 인상률"
+          field="winWinRentalIncreaseRatePct"
           hint="백분율. 임대료를 내렸거나 그대로면 0을 입력하세요"
         >
           <DecimalInput
@@ -65,7 +67,7 @@ export function WinWinRentalSpecialField({ value, onChange }: Props) {
             unit="%"
           />
         </FieldCard>
-        <FieldCard label="직전임대차 임대기간" hint="개월. 1개월 미만은 1개월로 봅니다">
+        <FieldCard field="winWinRentalPriorLeaseMonths" label="직전임대차 임대기간" hint="개월. 1개월 미만은 1개월로 봅니다">
           <IntegerInput
             /* 🔑 `FieldCard` 라벨은 `htmlFor`로 묶여 있지 않다 — E2E가 집을 수 있도록 aria를 준다. */
             ariaLabel="직전임대차 임대기간"
@@ -74,7 +76,7 @@ export function WinWinRentalSpecialField({ value, onChange }: Props) {
             onChange={(v) => onChange({ winWinRentalPriorLeaseMonths: v === undefined ? "" : String(v) })}
           />
         </FieldCard>
-        <FieldCard label="상생임대차 임대기간" hint="개월">
+        <FieldCard field="winWinRentalLeaseMonths" label="상생임대차 임대기간" hint="개월">
           <IntegerInput
             ariaLabel="상생임대차 임대기간"
             allowEmpty
@@ -84,6 +86,7 @@ export function WinWinRentalSpecialField({ value, onChange }: Props) {
         </FieldCard>
         <FieldCard
           label="상생임대차 임대기간이 종료된 날"
+          field="winWinRentalLeaseEndDate"
           hint="2028년 1월 1일 이후 양도분부터 양도기한 판정에 필요합니다(2026.9.30. 개정) — 2027년 12월 31일까지의 양도는 비워 두어도 됩니다"
         >
           <DateInput

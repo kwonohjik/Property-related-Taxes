@@ -217,6 +217,8 @@ export type {
   TaxCreditResult,
   ShortTermReinheritAsset,
   ShortTermReinheritPerAsset,
+  ShortTermReinheritPrior,
+  ShortTermReinheritPriorDetail,
 } from "./inheritance-tax-credit.types";
 
 // ============================================================

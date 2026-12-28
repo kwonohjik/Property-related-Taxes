@@ -93,6 +93,7 @@ export interface ChecklistFormSlice {
   shortTermReinheritAssetValue: string;
   shortTermReinheritPriorEstateValue: string;
   shortTermReinheritPriorTaxEquivalent: string;
+  shortTermReinheritExtraPriors?: readonly unknown[];
   shortTermReinheritYears: string;
   // 체크리스트 override
   deductionChecklistOverrides: Partial<Record<DeductionChecklistKey, boolean>>;
@@ -167,6 +168,7 @@ export function manualItemHasValue(form: ChecklistFormSlice, key: ManualChecklis
     case "shortTermReinherit":
       return (
         (form.shortTermReinheritAssets?.length ?? 0) > 0 ||
+        (form.shortTermReinheritExtraPriors?.length ?? 0) > 0 ||
         hasStr(form.shortTermReinheritPriorDeathDate) ||
         hasStr(form.shortTermReinheritTaxPaid) ||
         hasStr(form.shortTermReinheritAssetValue) ||

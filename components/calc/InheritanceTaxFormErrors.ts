@@ -4,6 +4,7 @@
  * `InheritanceTaxForm.tsx`에서 분리했다(800줄 정책). 그 파일은 폼 상태·렌더링을 맡고,
  * 여기는 필드 라벨·API 오류 포매팅·단계별 필수값 수집만 맡는다(순수 함수 · leaf).
  */
+import { shortTermReinheritOrdinal } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { substituteRankIssue } from "@/lib/calc/inheritance-validate-substitute";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
@@ -141,6 +142,7 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   shortTermReinheritAssetValue: "단기재상속 재산가액",
   shortTermReinheritPriorEstateValue: "단기재상속 — 전 상속재산가액",
   shortTermReinheritPriorTaxEquivalent: "단기재상속 — 전의 상속세 상당액",
+  shortTermReinheritExtraPriors: "단기재상속 — 추가한 1차 상속",
   isFiledOnTime: "법정신고기한 내 신고",
   filingStatus: "신고 상태",
   statutoryDeadline: "법정신고기한",
@@ -191,6 +193,16 @@ const SHAREHOLDER_FIELD_LABELS: Record<string, string> = {
   shareRatio: "지분율",
 };
 
+/** 단기재상속 추가 1차 상속(`shortTermReinheritExtraPriors[i]`) 안의 필드 — 순번은 첫 건이 ①이라 i + 2번째다 */
+const EXTRA_PRIOR_FIELD_LABELS: Record<string, string> = {
+  priorDeathDate: "전 상속개시일",
+  taxPaid: "전 상속세액",
+  priorEstateValue: "전 상속재산가액",
+  priorTaxEquivalent: "전의 상속세 상당액",
+  assets: "재상속분 재산",
+  priorValue: "가액",
+};
+
 interface ApiIssue {
   path: string[];
   message: string;
@@ -201,13 +213,21 @@ export function labelForInheritancePath(path: string[]): string {
   if (path.length === 0) return "입력";
   const parts: string[] = [];
   let inShareholders = false;
-  for (const seg of path) {
+  let inExtraPriors = false;
+  for (let i = 0; i < path.length; i++) {
+    const seg = path[i];
     if (/^\d+$/.test(seg)) {
-      parts.push(`${Number(seg) + 1}번`);
+      if (path[i - 1] === "shortTermReinheritExtraPriors") {
+        parts.push(`1차 상속 ${shortTermReinheritOrdinal(Number(seg) + 1)}`);
+      } else {
+        parts.push(`${Number(seg) + 1}번`);
+      }
     } else {
-      parts.push((inShareholders ? SHAREHOLDER_FIELD_LABELS[seg] : undefined) ?? INHERITANCE_FIELD_LABELS[seg] ?? seg);
+      const nested = (inShareholders ? SHAREHOLDER_FIELD_LABELS[seg] : undefined) ?? (inExtraPriors ? EXTRA_PRIOR_FIELD_LABELS[seg] : undefined);
+      parts.push(nested ?? INHERITANCE_FIELD_LABELS[seg] ?? seg);
     }
     if (seg === "shareholders") inShareholders = true;
+    if (seg === "shortTermReinheritExtraPriors") inExtraPriors = true;
   }
   return parts.join(" › ");
 }
