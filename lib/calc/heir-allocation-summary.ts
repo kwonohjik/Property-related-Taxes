@@ -13,6 +13,7 @@ import type {
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { corporateShareholderEra } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
@@ -222,6 +223,10 @@ function specialCreditBasisOf(result: InheritanceTaxResult): string | null {
     ? `상속세 산출세액${surcharge ? "(세대생략 할증 제외)" : ""}에서 ${first.join("·")}를 먼저 뺀 나머지`
     : null;
 }
+
+/** 과세 요약(화면·PDF)의 ⑩e 행 이름 */
+export const LEGATEE_GIFT_EXCESS_LABEL =
+  "유증받은 영리법인의 사전증여분 산출세액 중 증여세액공제를 넘는 금액 (납부의무 없음 · 확인 필요)";
 
 /**
  * 33행 매트릭스 조립 — corp 행 셀별 정책(U-11) 준수.
@@ -466,7 +471,7 @@ export function buildSummaryTable(
     perHeir: buildPerHeir(sorted, (h) => {
       const p = get(h.id);
       if (p?.isTaxPayer !== false) return null;
-      // 자연인 비상속인 / 영리법인 사전증여 — 모두 §28② 전단 한도
+      // 자연인 비상속인 / 영리법인 사전증여 — §28② 전단 한도(유증도 받은 영리법인은 수유자라 후단 한도)
       return p.nonHeirGiftCreditLimit ?? p.priorGiftCreditLimit ?? null;
     }),
   });
@@ -489,6 +494,8 @@ export function buildSummaryTable(
     perHeir: buildPerHeir(sorted, (h) => {
       const p = get(h.id);
       if (p?.isTaxPayer !== false) return null;
+      // 상속인·수유자가 아닌 사람(유증 없이 사전증여만 받은 비영리법인 포함) — §28② 본문 공제액
+      if (p.nonHeirGiftCredit !== undefined) return p.nonHeirGiftCredit;
       if (h.relation === "corporate") {
         // GAP-2: 다수 영리법인 시 법인별 §28 공제액. doneeId 매핑이 없으면 집계 공제액 fallback.
         const byCorporate = result.corporateExemption?.priorGiftCreditByCorporate;
@@ -496,8 +503,7 @@ export function buildSummaryTable(
           ? (byCorporate[h.id] ?? 0)
           : (result.corporateExemption?.priorGiftCreditAmount ?? 0);
       }
-      // 비상속인 자연인 §28②본문 공제액
-      return p.nonHeirGiftCredit ?? null;
+      return null;
     }),
   });
   if (manualNonHeir) {
@@ -523,6 +529,19 @@ export function buildSummaryTable(
       isGroupChild: true,
       total: bequestExemptionTotal,
       perHeir: buildPerHeir(sorted, (h) => (bequestOf(h.id) > 0 ? bequestOf(h.id) : null)),
+    });
+  }
+
+  const legateeGiftExcess = result.corporateExemption?.legateeGiftExcess ?? 0;
+  if (legateeGiftExcess > 0) {
+    rows.push({
+      rowId: "row-10e-corpLegateeGiftExcess",
+      groupId: "credit10",
+      rowNo: "e",
+      label: `유증받은 영리법인의 사전증여분 산출세액 중 c를 넘는 금액 (${INH.TAXPAYER_SHARE} 납부의무 없음 — 확인 필요)`,
+      isGroupChild: true,
+      total: legateeGiftExcess,
+      perHeir: buildPerHeir(sorted, (h) => get(h.id)?.corporateLegateeGiftExcess || null),
     });
   }
 
@@ -562,7 +581,7 @@ export function buildSummaryTable(
     rowNo: "*5",
     label: "상속인등 상속세부담 비율",
     total: (result.heirAllocationResult?.computedTaxShareDenominator ?? 0) > 0 ? 1.0 : 0,
-    // 영리법인 유증분 비율도 싣는다(엔진 echo — 부표 5 ⑤의 령 §3① 비율). 사전증여만 받은 영리법인·비상속인 자연인은 echo가 없어 빈칸.
+    // 유증받은 영리법인 비율도 싣는다(엔진 echo — 령 §3① 비율, 사전증여도 받았으면 그 몫 포함). 사전증여만 받은 영리법인·비상속인 자연인은 echo가 없어 빈칸.
     perHeir: buildPerHeir(sorted, (h) => get(h.id)?.burdenRatio ?? null),
   });
 

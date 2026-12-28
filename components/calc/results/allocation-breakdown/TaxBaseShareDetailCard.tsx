@@ -127,7 +127,7 @@ export function TaxBaseShareDetailCard({
           )}
           <SubTotalRow label="*3 상속인등 과세표준상당액 (영리법인 제외)" value={formatKRW(star3)} />
           {allocDenom !== star3 && (
-            <DetailRow label="⑪ 배부 분모 (영리법인 유증분 포함)" value={formatKRW(allocDenom)} muted />
+            <DetailRow label={`⑪ 배부 분모 (영리법인 유증분${Object.values(perHeir).some((p) => p.corporateLegateeGiftTaxShare !== undefined) ? "·유증받은 영리법인의 사전증여분" : ""} 포함)`} value={formatKRW(allocDenom)} muted />
           )}
         </DetailTable>
       </div>

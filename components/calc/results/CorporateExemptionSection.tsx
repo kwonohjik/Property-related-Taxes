@@ -39,9 +39,9 @@ export function CorporateExemptionSection({
     return null;
   }
 
-  // 사전증여분 §28 공제 / 유증분 §3의2② 면제 구분 (amount = 둘의 합)
+  // 사전증여분 §28 공제 / 유증분 §3의2② 면제 구분 (amount = 둘의 합 + 유증받은 영리법인 사전증여분의 공제 초과액)
   const priorGiftCredit = corporateExemption.priorGiftCreditAmount ?? 0;
-  const hasBequest = corporateExemption.amount - priorGiftCredit > 0;
+  const hasBequest = corporateExemption.amount - priorGiftCredit - (corporateExemption.legateeGiftExcess ?? 0) > 0;
   const era = corporateShareholderEra(deathDate);
   const art = corporateExemptionArticleLabel(deathDate);
   const lawBadge = hasBequest ? (priorGiftCredit > 0 ? `§28·${art}` : art) : "§28";

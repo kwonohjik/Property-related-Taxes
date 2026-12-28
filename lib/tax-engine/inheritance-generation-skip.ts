@@ -31,6 +31,7 @@ import { statutoryHeirIds } from "./inheritance-legal-share";
 import { isDebtExcessDisregardedEra } from "./inheritance-debt-excess";
 import { aggregatePriorGiftByDonee } from "./inheritance-allocation";
 import { aggregatePerHeirAmounts } from "./inheritance-per-heir-amounts";
+import { allocationDebtItems } from "./inheritance-tax-estate-steps";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
 import {
   resolveMinorBeneficiary,
@@ -38,6 +39,7 @@ import {
   isGenerationSkip40Era,
   isInheritanceTaxPayer,
 } from "./inheritance-gift-common";
+import { assignedHeirIds, corporateLegateeIds } from "./inheritance-bequest-recipients";
 import { INH } from "./legal-codes";
 import { safeMultiplyThenDivide } from "./tax-utils";
 
@@ -63,14 +65,15 @@ export interface GenerationSkipComputation {
 
 /**
  * §27 분모에서 빼는 사전증여 — 「상속인이나 수유자가 받은」 것이 아닌 가산 증여재산.
- * 영리법인 행 + 수증자(카드)를 고르지 않고 「상속인에게 증여」를 끈 행(사용자 결정 2026-12-16 D1)
+ * 유증이 없는 영리법인 행(유증받은 영리법인은 수유자라 남긴다 — `corporateLegatees`, 사용자 결정 2026-12-28) + 수증자(카드)를 고르지 않고 「상속인에게 증여」를 끈 행(사용자 결정 2026-12-16 D1)
  * + 상속인·수유자가 아닌 1단계 카드(며느리·후순위 형제 등 — `nonPayerCardIds`)를 고른 행(2026-12-17 — 수동 행과 같은 결과).
  */
 export function isGiftToNonHeirNonLegatee(
   g: Pick<PriorGift, "beneficiaryType" | "doneeId" | "isHeir">,
   nonPayerCardIds?: ReadonlySet<string>,
+  corporateLegatees?: ReadonlySet<string>,
 ): boolean {
-  if (g.beneficiaryType === "corporate") return true;
+  if (g.beneficiaryType === "corporate") return !(g.doneeId !== undefined && corporateLegatees?.has(g.doneeId));
   if (!g.doneeId) return !g.isHeir;
   return nonPayerCardIds?.has(g.doneeId) ?? false;
 }
@@ -146,11 +149,14 @@ export function computeGenerationSkipSurcharge(
   // taxableEstateValue는 cutoffFilteredGifts 기준으로 산출되므로 분모도 동일 기준으로 정합.
   // M-4 수정: preGifts(raw) → cutoffFilteredGifts(§13 cutoff 내 분만) 적용.
   //   카드 판정은 배부 엔진의 비납부 자연인(inheritance-allocation.ts nonPayerNaturals)과 같은 isInheritanceTaxPayer.
+  //   유증 없이 사전증여만 받은 「수유자」·비영리법인 카드도 수유자가 아니다(상증법 §2 5호, 사용자 결정 2026-12-28).
+  const assigned = assignedHeirIds({ ...input, debtItems: allocationDebtItems(input, estate.collateralDebts) });
   const nonPayerCardIds = new Set(
-    input.heirs.filter((h) => !isInheritanceTaxPayer(h, input.heirs)).map((h) => h.id),
+    input.heirs.filter((h) => !isInheritanceTaxPayer(h, input.heirs, assigned)).map((h) => h.id),
   );
+  const corporateLegatees = corporateLegateeIds(input.heirs, input);
   const nonHeirNonLegateeGifts = (cutoffFilteredGifts ?? []).reduce(
-    (sum, g) => sum + (isGiftToNonHeirNonLegatee(g, nonPayerCardIds) ? g.giftAmount : 0),
+    (sum, g) => sum + (isGiftToNonHeirNonLegatee(g, nonPayerCardIds, corporateLegatees) ? g.giftAmount : 0),
     0,
   );
   const adjustedDenominator = taxableEstateValue - nonHeirNonLegateeGifts;

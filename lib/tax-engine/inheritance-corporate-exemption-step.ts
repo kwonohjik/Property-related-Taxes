@@ -12,6 +12,9 @@
  *   영리법인 행에도 적용한다 — 사용자 결정(2026-12-13): 집행기준 28-0-2 ②가 사전증여재산 전체에 대한 문장이고
  *   영리법인 제외 서술이 없다.
  *
+ * 유증도 받은 영리법인(수유자)의 사전증여는 STEP 10에 넣지 않는다 — 배부 엔진이 §28② 후단 한도로 계산하고
+ *   addCorporateLegateeGiftCredit(STEP 13.0)이 합산한다(사용자 결정 2026-12-28 Q-3).
+ *
  * STEP 13.2 mergeCorporateBequestExemption: 유증 영리법인 §3의2② 면제 + 부표 5.
  */
 
@@ -30,7 +33,9 @@ import {
   corporateShareholderEra,
   shareholderFormulaGapWarning,
 } from "./inheritance-corporate-shareholder-era";
-import { TAX_CREDIT } from "./legal-codes";
+import { INH, TAX_CREDIT } from "./legal-codes";
+import { bigIntRoundDiv } from "./inheritance-allocation-corporate";
+import { filedPortionOfGifts } from "./credits/inheritance-filing-credit";
 import { netShareClause } from "./inheritance-allocation-net-share";
 import type {
   PriorGift,
@@ -154,6 +159,85 @@ export function computeCorporateExemptionStep(
 }
 
 // ────────────────────────────────────────────────────
+// STEP 13.0: 유증받은 영리법인(수유자)의 사전증여 — §28② 후단 공제 합산
+// ────────────────────────────────────────────────────
+
+/**
+ * 배부 엔진이 낸 유증받은 영리법인의 사전증여분(공제 + 공제를 넘는 산출세액)을 영리법인 차감에 더한다.
+ *   넘는 산출세액을 다른 사람에게 옮기지 않는 근거: inheritance-allocation-corporate.ts 머리말. 해당 법인이 없으면 입력 그대로.
+ */
+export function addCorporateLegateeGiftCredit(
+  prior: CorporateExemptionResult | undefined,
+  allocation: HeirAllocationResult,
+  heirs: Heir[],
+): { corporateExemption: CorporateExemptionResult | undefined; breakdown: CalculationStep[]; warnings: string[] } {
+  const rows = heirs
+    .map((h) => ({ heir: h, row: allocation.perHeir[h.id] }))
+    .filter((x) => x.row?.corporateLegateeGiftTaxShare !== undefined);
+  if (rows.length === 0) return { corporateExemption: prior, breakdown: [], warnings: [] };
+
+  const sum = (f: (r: (typeof rows)[number]["row"]) => number | undefined) => rows.reduce((s, x) => s + (f(x.row) ?? 0), 0);
+  const limit = sum((r) => r.corporateLegateeGiftTaxShare);
+  const credit = sum((r) => r.corporateLegateeGiftCredit);
+  const excess = sum((r) => r.corporateLegateeGiftExcess);
+  const breakdown: CalculationStep[] = [
+    {
+      label: "유증받은 영리법인의 사전증여분 산출세액 — 공제 한도(§28② 후단)",
+      amount: limit,
+      lawRef: INH.TAXPAYER_SHARE_RATIO,
+    },
+    {
+      label: "유증받은 영리법인의 사전증여 증여세액공제 — 증여세 산출세액 상당액과 한도 중 작은 금액",
+      amount: credit,
+      lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
+    },
+    ...(excess > 0
+      ? [{
+          label: "유증받은 영리법인의 사전증여분 산출세액 중 증여세액공제를 넘는 금액 (납부의무자 없음 — 확인 필요)",
+          amount: excess,
+          lawRef: INH.TAXPAYER_SHARE,
+        }]
+      : []),
+  ];
+  const names = rows.map((x) => x.heir.name?.trim() || "이름 없는 영리법인").join("·");
+  return {
+    corporateExemption: {
+      ...prior,
+      amount: (prior?.amount ?? 0) + credit + excess,
+      limit: (prior?.limit ?? 0) + limit,
+      breakdown: [...(prior?.breakdown ?? []), ...breakdown],
+      priorGiftCreditAmount: (prior?.priorGiftCreditAmount ?? 0) + credit,
+      priorGiftCreditByCorporate: {
+        ...prior?.priorGiftCreditByCorporate,
+        ...Object.fromEntries(rows.map((x) => [x.heir.id, x.row.corporateLegateeGiftCredit ?? 0])),
+      },
+      ...(excess > 0 ? { legateeGiftExcess: excess } : {}),
+    },
+    breakdown,
+    warnings:
+      excess > 0
+        ? [
+            `영리법인 ${names}은(는) 유증도 받아 수유자이므로, 사전증여 과세표준을 상속인별 배부 분모에서 빼지 않았습니다(${INH.TAXPAYER_SHARE_RATIO}2호). 사전증여분 산출세액 ${limit.toLocaleString("ko-KR")}원 중 증여세액공제를 넘는 ${excess.toLocaleString("ko-KR")}원은 영리법인에 납부의무가 없고(${INH.TAXPAYER_SHARE}) 다른 상속인·수유자는 각자의 비율만큼만 납부하므로 결정세액에서 뺐습니다. 국세청 서일46014-11596(2003.11.12.)도 영리법인이 받았거나 받을 재산 비율의 세액을 면제한다고 회신했지만 개정 전 법령에 대한 것이고, 현행 법령에서 이 금액을 누가 부담하는지 직접 다룬 해석례는 찾지 못해 확인 필요입니다.`,
+          ]
+        : [],
+  };
+}
+
+/** 과소신고 — 신고 때 빠뜨린 유증 영리법인 사전증여의 산출세액 몫(공제 + 넘는 금액). 신고분 §69 기준에서 빼지 않는다. */
+export function omittedCorporateLegateeGiftTax(
+  gifts: readonly PriorGift[],
+  legateeIds: ReadonlySet<string>,
+  allocation: Pick<HeirAllocationResult, "distributableTax" | "computedTaxShareDenominator">,
+): number {
+  const own = gifts.filter((g) => g.beneficiaryType === "corporate" && g.doneeId !== undefined && legateeIds.has(g.doneeId));
+  const baseOf = (list: readonly PriorGift[]) => list.reduce((s, g) => s + (g.giftTaxBase ?? g.giftAmount), 0);
+  const omitted = baseOf(own) - baseOf(filedPortionOfGifts(own));
+  const denom = allocation.computedTaxShareDenominator;
+  if (omitted <= 0 || denom <= 0) return 0;
+  return bigIntRoundDiv(BigInt(allocation.distributableTax) * BigInt(omitted), BigInt(denom));
+}
+
+// ────────────────────────────────────────────────────
 // STEP 13.2: 영리법인 유증분 §3의2② 면제 합산 (계획서 inheritance-corporate-bequest-exemption.plan.md)
 // ────────────────────────────────────────────────────
 
@@ -221,7 +305,7 @@ export function mergeCorporateBequestExemption(
       lawRef,
     },
     {
-      label: `영리법인 관련 산출세액 차감 합계 (사전증여 §28 공제 + 유증 ${corporateExemptionArticleLabel(deathDate)} 면제)`,
+      label: `영리법인 관련 산출세액 차감 합계 (사전증여 §28 공제 + 유증 ${corporateExemptionArticleLabel(deathDate)} 면제${prior?.legateeGiftExcess ? " + 사전증여분 공제 초과액" : ""})`,
       amount,
       lawRef,
     },

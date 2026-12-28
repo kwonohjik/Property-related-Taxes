@@ -256,7 +256,9 @@ export function buildFilingForm9Data(
   //    (inheritance-summary-reconcile). 다르면 요약 값을 유지한다(RO2612 pdf-besshi-inheritance-02).
   const b34 = result.creditDetail.filingCredit;
   // ㉟ 그 밖의 공제 = 영리법인 유증분 §3의2② 면제(⑩d) — ㊲ 산식상 면제세액이 빠지는 유일한 칸(V-4)
-  const b35 = rowTotal("row-10d-corpBequest");
+  //   유증받은 영리법인의 사전증여분 산출세액 중 증여세액공제를 넘는 금액(⑩e)도 결정세액에서 뺐으므로 여기에 둔다 — 서식에 칸이 없다
+  const legateeGiftExcess = rowTotal("row-10e-corpLegateeGiftExcess");
+  const b35 = rowTotal("row-10d-corpBequest") + legateeGiftExcess;
   const b28 = b29 + b32 + b33 + b34 + b35; // ㉘ 계 = ㉙ + ㉜ + ㉝ + ㉞ + ㉟
 
   // 영리법인 면제 블록 — 유증분이 있는 영리법인만 (작성방법 14: 「영리법인이 유증받은 재산의 가액」)
@@ -344,7 +346,14 @@ export function buildFilingForm9Data(
     amtRow("㉜", b32, "left"),
     amtRow("㉝", b33, "left"),
     amtRow("㉞", b34, "left"),
-    amtRow("㉟", b35, "left"),
+    {
+      ...amtRow("㉟", b35, "left"),
+      ...(legateeGiftExcess > 0
+        ? {
+            note: `유증받은 영리법인의 사전증여분 산출세액 중 증여세액공제를 넘는 ${legateeGiftExcess.toLocaleString("ko-KR")}원이 들어 있습니다. 영리법인은 납부의무가 없어(${INH.TAXPAYER_SHARE}) 뺀 금액이고, 어느 칸에 적는지 정한 규정을 찾지 못해 확인 필요입니다.`,
+          }
+        : {}),
+    },
   ];
 
   // ── 우측 행 ──
@@ -404,7 +413,9 @@ export function buildFilingForm9Data(
   ];
 
   // ── 신고인 도출 ──
-  const payers = sortHeirs(heirs).filter((h) => isInheritanceTaxPayer(h, heirs));
+  const payers = sortHeirs(heirs).filter(
+    (h) => isInheritanceTaxPayer(h, heirs) && result.heirAllocationResult?.perHeir[h.id]?.isTaxPayer !== false,
+  );
   // 재산을 받은 사람이 없어도 영리법인 면제분 지분상당액(§3의2②)을 내는 상속인은 신고의무가 있다(§67① · 사용자 결정 2026-12-26)
   const shareholderPayerIds = shareholderHeirPayerIds(result, heirs);
   const head = payers.find((h) => receivedShare(result, h.id)) ?? payers.find((h) => shareholderPayerIds.has(h.id));

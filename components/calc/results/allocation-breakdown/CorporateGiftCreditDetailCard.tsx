@@ -71,6 +71,9 @@ export function CorporateGiftCreditDetailCard({
             const barredTax = p.priorGiftTimeBarredTax ?? 0;
             // 과세표준 0원이면 ⑥ 직접배부는 0 — 증여 과세표준은 priorGiftTaxBase echo에 남는다
             const giftBase = p.priorGiftTaxBase ?? p.directTaxBaseShare ?? 0;
+            // 유증도 받은 영리법인(수유자) — §28② 후단 한도 = 배부대상 산출세액 × 증여 과세표준 ÷ ⑪ 배부 분모
+            const isCorpLegatee = p.corporateLegateeGiftTaxShare !== undefined;
+            const excess = p.corporateLegateeGiftExcess ?? 0;
             return (
               <div key={h.id}>
                 <DetailRow label={`${labelOf(h.id, heirs)} ⓐ 증여세 산출세액`} value={formatKRW(p.priorGiftComputedTax ?? 0)} />
@@ -123,7 +126,8 @@ export function CorporateGiftCreditDetailCard({
                 <DetailRow
                   label={
                     <>
-                      = 산출세액 {formatKRW(result.computedTax)} ×{" "}
+                      = {isCorpLegatee ? "배부대상 산출세액" : "산출세액"}{" "}
+                      {formatKRW(isCorpLegatee ? (a?.distributableTax ?? 0) : result.computedTax)} ×{" "}
                       {/* 분자는 «그 법인 하나의» 과세표준이어야 한다 — ⓑ 한도(p.priorGiftCreditLimit)가
                           그렇게 계산된 값이다. 종전에는 `taxBase − computedTaxShareDenominator`로
                           역산했는데, 엔진 분모는 `taxBase − corporateGiftTaxBase −
@@ -132,7 +136,11 @@ export function CorporateGiftCreditDetailCard({
                           사전증여가 있으면 산식과 값이 어긋났다. 엔진 echo를 행마다 그대로 쓴다. */}
                       <Frac
                         top={`${isNatural ? "증여재산 과세표준" : "영리법인 과세표준"} ${formatKRW(giftBase)}`}
-                        bottom={`과세표준 ${formatKRW(result.taxBase)}`}
+                        bottom={
+                          isCorpLegatee
+                            ? `⑪ 배부 분모 ${formatKRW(a?.computedTaxShareDenominator ?? 0)}`
+                            : `과세표준 ${formatKRW(result.taxBase)}`
+                        }
                       />
                     </>
                   }
@@ -140,6 +148,14 @@ export function CorporateGiftCreditDetailCard({
                   indent
                   muted
                 />
+                )}
+                {excess > 0 && (
+                  <DetailRow
+                    label="ⓑ 중 공제할 증여세액을 넘는 금액 — 유증도 받은 영리법인이라 납부의무자가 없어 결정세액에서 뺌 (확인 필요)"
+                    value={formatKRW(excess)}
+                    indent
+                    muted
+                  />
                 )}
               </div>
             );

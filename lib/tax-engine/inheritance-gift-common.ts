@@ -61,14 +61,18 @@ export function isForProfitCorporate(
  *
  * @param h 상속인·수유자 정보
  * @param heirs 상속인·수유자 전체 (순위 판정)
+ * @param assigned 재산·채무를 배분받은 사람(`assignedHeirIds`) — 주면 배분받은 것이 없는 「수유자」·비영리법인 카드는 납부의무자가
+ *   아니다(상증법 §2 5호 — 사전증여만 받으면 수유자가 아니다, 사용자 결정 2026-12-28). 안 주면 카드 종류로만 본다
+ *   (「이 카드에 배분할 수 있는가」를 묻는 ⑧·⑫·배분 화면).
  */
 export function isInheritanceTaxPayer(
   h: Heir,
   heirs: readonly Heir[],
+  assigned?: ReadonlySet<string>,
 ): boolean {
   if (isForProfitCorporate(h)) return false; // 영리법인 §3의2① 단서 제외
   // 수유자(유증)·비영리법인은 재산을 받아 §3의2① 납세의무(법정상속분 없어 shares 비멤버).
-  if (h.relation === "legatee" || h.relation === "corporate") return true;
+  if (h.relation === "legatee" || h.relation === "corporate") return assigned?.has(h.id) ?? true;
   // 그 외 혈족·인척: 상증법 §2 4호 상속인만 — 민법 §1000 순위상 상속인과, 그 순위에서 상속을 포기한 사람
   //   (「각자가 받았거나 받을 재산」에 사전증여 가산분 포함 — 서면-2019-상속증여-1034).
   return isHeirInLegalOrder(h, heirs);
