@@ -81,7 +81,12 @@ import { isWithinDeadline } from "./civil-period";
 import { TRANSFER } from "./legal-codes";
 import { meetsReplacementHouse, replacementHouseOriginBlock } from "./one-house/replacement-house";
 import { resolveRedevelopmentRightTiming } from "./one-house/original-member-right";
-import { resolveAcquiredRightTiming, sellingPredecessorHouseOf } from "./transfer-tax-89-2-acquired-right-timing";
+import {
+  resolveAcquiredRightTiming,
+  sellingPredecessorHouseOf,
+  withoutPredecessorDates,
+  withPredecessorSplitNote,
+} from "./transfer-tax-89-2-acquired-right-timing";
 import {
   waivesPriorHouseOneYearGap,
   type ResidenceReqInput,
@@ -291,10 +296,19 @@ export function resolveArticle89Clause2(
   input: Article89Clause2Input,
   presaleRightStartDate: Date | undefined,
 ): Article89Clause2Result {
-  const trace: Article89Clause2Trace = {};
-  const r = withClause2TraceNotes(resolveArticle89Clause2Core(input, presaleRightStartDate, trace), trace);
-  const readingNote = coInheritedMinorityReadingNote(input, r);
-  return readingNote ? { ...r, readingNotes: [...(r.readingNotes ?? []), readingNote] } : r;
+  const resolveOnce = (i: Article89Clause2Input): Article89Clause2Result => {
+    const trace: Article89Clause2Trace = {};
+    const r = withClause2TraceNotes(resolveArticle89Clause2Core(i, presaleRightStartDate, trace), trace);
+    const readingNote = coInheritedMinorityReadingNote(i, r);
+    return readingNote ? { ...r, readingNotes: [...(r.readingNotes ?? []), readingNote] } : r;
+  };
+  const result = resolveOnce(input);
+  // 헐고 다시 지은 주택 — 헐기 전 날짜와 「취득일」의 결론이 갈리면 확인 필요(사용자 결정)
+  const other = withoutPredecessorDates(input);
+  if (!other) return result;
+  const sellingStripped = withoutPredecessorDates(input, true);
+  const fromSellingHouse = !!sellingStripped && resolveOnce(sellingStripped).status !== result.status;
+  return withPredecessorSplitNote(input, result, resolveOnce(other), fromSellingHouse);
 }
 
 function resolveArticle89Clause2Core(
@@ -537,8 +551,8 @@ function resolveArticle89Clause2Core(
         ? TRANSFER.INHERITED_OTHER_PRESALE_156_3_5
         : TRANSFER.INHERITED_OTHER_RIGHT_156_2_7
       : resolveTwoHouseSpecialArticle(input, rights);
-  // 헐고 다시 지은 주택의 종전주택 취득일 = 헐기 전 주택 취득일. 상속 권리 축(⑦·⑤)은 「취득일」 그대로다.
-  const predecessor = isArticle7Shape ? undefined : sellingPredecessorHouseOf(input);
+  // 헐고 다시 지은 주택의 종전주택 취득일 = 헐기 전 주택 취득일(상속 권리 축 ⑦·⑤ 포함).
+  const predecessor = sellingPredecessorHouseOf(input);
   const successorReading = () => resolveAcquiredRightTiming(input, right, viaArticle, predecessor);
   if (right.type !== "redevelopment_right") return successorReading();
   // 조합원입주권 — ③·④는 승계취득 전용, 원조합원은 §155①(`one-house/original-member-right.ts`).

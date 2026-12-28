@@ -188,13 +188,13 @@ describe("§156의2 · §156의3 일시적 특례 — 종전주택 취득일 = �
     expect((await calc(calcForm({ rights }))).total).toBeGreaterThan(0);
   });
 
-  it("대조 — 상속 입주권 ⑦ · ⑤(상속 권리 1 + 상속 외 권리 1)는 「취득일」로 판정한다(이번 결정 범위 밖)", async () => {
+  it("상속 입주권 ⑦ · ⑤(상속 권리 1 + 상속 외 권리 1)도 헐기 전 날짜로 판정하고 확인 필요를 낸다(사용자 결정)", async () => {
     // 상속(2021-01-10)은 사용승인 뒤라 「상속개시 당시 보유한 주택」 요건이 선다. 상속 외 분양권(2021-03-01)은 헐기 전 날짜에서만 1년이 지난다.
     const inherited: Obj = { ...right("2021-01-10"), id: "r0", isInherited: true, inheritedDate: "2021-01-10", decedentHouseholdSeparate: true, decedentSameHouseholdAtInheritance: false };
     const rights = [inherited, presale("2021-03-01")];
     const withDate = await calc(calcForm({ asset: SELF, rights }));
     const without = await calc(calcForm({ rights }));
-    expect(withDate.total).toBe(without.total);
+    expect({ total: withDate.total, note: withDate.predecessorNote }).toEqual({ total: 0, note: true });
     expect(without.total).toBeGreaterThan(0);
     // 시료 확인 — 「취득일」 자체가 헐기 전 날짜면 1년 요건을 넘어 비과세다(⑦ 모양이 성립한 시료)
     expect((await calc(calcForm({ asset: { acquisitionDate: PREDECESSOR }, rights }))).total).toBe(0);

@@ -9,6 +9,9 @@
  */
 import { addDays, differenceInDays } from "../utc-date";
 import { maxPriorResidenceMonthsBetween } from "./gift-household-basis";
+import { INHERITANCE_GENERAL_HOUSE_HELD_START } from "../data/inheritance-general-house-era";
+import { INHERITED_HOUSE } from "../legal-codes";
+import type { HouseInfo } from "../types/multi-house-surcharge.types";
 
 export interface SelfRebuiltHouseFact {
   /** 헐기 전 주택 취득일 */
@@ -27,6 +30,7 @@ export const SELF_REBUILD_DEMOLITION_MISSING_ID = "154-8-1-self-rebuild-demoliti
 export const SELF_REBUILD_REFERENCE_DATE_ID = "154-8-1-self-rebuild-residence-reference-date-unverified";
 export const MEMBER_REBUILD_TABLE2_ID = "154-8-1-member-rebuild-table2-residence-unverified";
 export const MEMBER_REBUILD_INCREASED_LAND_ID = "154-8-1-member-rebuild-increased-land-unverified";
+export const REBUILD_INHERITED_GAP_ID = "155-2-rebuild-inheritance-during-construction-unverified";
 
 interface Input {
   selfRebuiltHouse?: SelfRebuiltHouseFact;
@@ -142,4 +146,35 @@ function memberRebuildNotice(input: Input, relevance?: SelfRebuildRelevance): { 
     });
   }
   return out;
+}
+
+/**
+ * §155② 「상속개시 당시 보유한 주택」 × 자가 재건축 — 상속개시가 멸실일 ~ 사용승인일 전이면 헐기 전 날짜로 본 것을 알린다.
+ * 상속개시가 멸실 전인 사안은 서면-2021-부동산-5845가 직접 정하고, 사용승인 뒤면 어느 날짜로 보아도 결론이 같다. 멸실일을 모르면 멸실 전인지
+ * 확인할 수 없어 알린다. 「상속개시 당시 보유」 한정은 2013-02-15 이후 취득분부터라(`qualifiesAsInheritanceGeneralHouse`) 사용승인일이 그 전이어도 말하지 않는다.
+ */
+export function rebuildInheritedGapNotice(a: {
+  houses: HouseInfo[] | undefined;
+  sellingHouseId: string | undefined;
+  /** 양도 주택의 「취득일」(사용승인일) */
+  completionDate: Date;
+  demolitionDate: Date | undefined;
+  /** §155②③ 정본이 실제로 뺀 상속주택 */
+  excludedHouses: ReadonlyArray<{ houseId: string; basis: "sole" | "co_inherited" }>;
+}): { id: string; reason: string } | undefined {
+  const start = a.houses?.find((h) => h.id === a.sellingHouseId)?.selfRebuildHouseAcquisitionDate;
+  if (!start || !(start < a.completionDate) || a.completionDate < INHERITANCE_GENERAL_HOUSE_HELD_START) return undefined;
+  const from = a.demolitionDate ?? start;
+  const soleIds = new Set(a.excludedHouses.filter((e) => e.basis === "sole").map((e) => e.houseId));
+  const during = a.houses!.some((h) => soleIds.has(h.id) && !!h.inheritedDate && h.inheritedDate >= from && h.inheritedDate < a.completionDate);
+  if (!during) return undefined;
+  const situation = a.demolitionDate
+    ? "상속개시일이 헐기 전 주택을 멸실한 날부터 사용승인일 전까지여서"
+    : "상속개시일이 헐기 전 주택을 멸실하기 전인지 확인되지 않은 상태에서";
+  return {
+    id: REBUILD_INHERITED_GAP_ID,
+    reason:
+      `${situation}, 「상속개시 당시 보유한 주택」을 헐기 전 주택 취득일로 판정해 상속주택을 주택 수에서 뺐습니다(${INHERITED_HOUSE.EXEMPTION_SOLE_BASIS}). ` +
+      "서면-2021-부동산-5845는 상속받은 뒤에 일반주택을 헐고 다시 지은 사안이며, 공사 중에 상속이 개시된 경우를 직접 다룬 해석은 확인하지 못했습니다 — 확인 필요.",
+  };
 }

@@ -31,6 +31,7 @@ import { selfRebuildNotice, type SelfRebuildRelevance } from "./self-rebuild-agg
 import { SELF_REBUILD_DEMOLITION_MISSING_ID } from "./self-rebuild-aggregation";
 import { SELF_REBUILD_REFERENCE_DATE_ID } from "./self-rebuild-aggregation";
 import { MEMBER_REBUILD_TABLE2_ID, MEMBER_REBUILD_INCREASED_LAND_ID } from "./self-rebuild-aggregation";
+import { REBUILD_INHERITED_GAP_ID, rebuildInheritedGapNotice } from "./self-rebuild-aggregation";
 import { residenceIntervalsUsable, residenceMonthsDayShifted } from "./residence-as-of";
 import {
   DEADLINE_HOLIDAY_EXTENSION_161,
@@ -71,6 +72,7 @@ import type { Article89Clause2Result } from "../transfer-tax-89-2-exclusion";
 import { resolveRental4hoRegistration } from "./rental-registration-4ho";
 import { resolveFinalOneHouseRestart } from "./final-house-restart";
 import { isHeirInheritedHouse, resolveInheritedHouseExclusionForJudgment } from "../transfer-inheritance-exclusion";
+import { resolveInheritedSellingHouseId } from "../transfer-inheritance-exclusion";
 import { INHERITANCE_GENERAL_HOUSE_HELD_START } from "../data/inheritance-general-house-era";
 import {
   HWASEONG_WINDOW_NOTICE_ID,
@@ -186,6 +188,7 @@ export const ERA_UNDETERMINED_IDS = new Set([
   SELF_REBUILD_REFERENCE_DATE_ID,
   MEMBER_REBUILD_TABLE2_ID,
   MEMBER_REBUILD_INCREASED_LAND_ID,
+  REBUILD_INHERITED_GAP_ID,
 ]);
 
 const law = (s: string) => `${TRANSFER.ONE_HOUSE_REQUIREMENT}${s}`;
@@ -529,6 +532,17 @@ export function collectEraUndetermined(
   }
 
   out.push(...selfRebuildNotice(input, relevance));
+  // 자가 재건축 × 공사 중 상속개시 — 헐기 전 날짜로 §155②를 적용해 비과세가 선 판정에서만.
+  if (settled && input.houses?.some((h) => h.selfRebuildHouseAcquisitionDate)) {
+    const gap = rebuildInheritedGapNotice({
+      houses: input.houses,
+      sellingHouseId: resolveInheritedSellingHouseId(input),
+      completionDate: input.acquisitionDate,
+      demolitionDate: input.selfRebuiltHouse?.demolitionDate,
+      excludedHouses: resolveInheritedHouseExclusionForJudgment(input).excludedHouses,
+    });
+    if (gap) out.push(gap);
+  }
 
   /*
    * I-25 · 결정 Q-26 — 비연속 거주를 구간마다 완성 개월로 내림해 더했다. 날수를 이어 붙여 세면 더 길어 결론이 비과세로 바뀔 때만 확인 필요

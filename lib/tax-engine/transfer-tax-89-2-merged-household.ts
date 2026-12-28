@@ -53,7 +53,10 @@ export function resolveMarriageThenPresaleRight(
   if (sellingAcquiredOnForMerge(input) > marriageDate || classifyMergeHouse(acquiredOnForMerge(other), marriageDate, other.mergeOrigin) !== "counterpart_side") {
     return undefined;
   }
-  const later = input.acquisitionDate >= other.acquisitionDate ? input.acquisitionDate : other.acquisitionDate;
+  // 헐고 다시 지은 주택은 헐기 전 취득일로 선후를 가린다(사용자 결정) — 위 합가 구성 판정과 같은 날짜
+  const sellingAcquired = sellingAcquiredOnForMerge(input);
+  const otherAcquired = acquiredOnForMerge(other);
+  const later = sellingAcquired >= otherAcquired ? sellingAcquired : otherAcquired;
   const timing = resolveAcquiredRightTiming({ ...input, acquisitionDate: later }, right, TRANSFER.MARRIAGE_MERGE_EXEMPT);
   return timing.status === "exception_met" ? timing : undefined;
 }
@@ -140,7 +143,9 @@ export function resolveMergedHouseholdVerdict(input: Article89Clause2Input): Mer
   for (const { date, clause } of alive) {
     const item = matchMergedHouseholdClause(declared, {
       mergeDate: date,
-      houseAcquisitionDate: input.acquisitionDate,
+      // ⑧·⑨ 「합친 날 이전에 소유하던 주택」 — 헐고 다시 지은 주택은 헐기 전 취득일
+      houseAcquisitionDate: sellingAcquiredOnForMerge(input),
+      completionDate: input.acquisitionDate,
       isParentalCare: clause === "⑧",
     });
     if (item) return { status: "met", exception: `소득세법 시행령 §156의2 ${clause}${item}` };
@@ -163,12 +168,13 @@ export function resolveMergedHouseholdVerdict(input: Article89Clause2Input): Mer
  */
 function matchMergedHouseholdClause(
   declared: MergedHouseholdFirstHouse,
-  p: { mergeDate: Date; houseAcquisitionDate: Date; isParentalCare: boolean },
+  p: { mergeDate: Date; houseAcquisitionDate: Date; completionDate: Date; isParentalCare: boolean },
 ): string | undefined {
   /** ⑧ 기준 호 번호 → ⑨는 하나 당겨진다. */
   const no = (parentalCareNo: number) => (p.isParentalCare ? parentalCareNo : parentalCareNo - 1);
   const ownedBeforeMerge = p.houseAcquisitionDate <= p.mergeDate;
-  const acquiredAfterMerge = p.houseAcquisitionDate > p.mergeDate;
+  // 5호 「합친 날 이후에 취득하는 주택」은 권리로 새로 받은 주택이라 「취득일」(완공일) 그대로다
+  const acquiredAfterMerge = p.completionDate > p.mergeDate;
 
   switch (declared.kind) {
     case "house_only":

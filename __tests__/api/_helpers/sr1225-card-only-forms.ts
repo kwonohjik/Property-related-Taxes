@@ -130,6 +130,7 @@ export interface CardOnlyRun {
   exclusions: string[];
   effectiveHouseCount: number | undefined;
   suspended: boolean;
+  warnings: string[];
 }
 
 /** ④ → ⑫⑭ — 계산이 400이면 실패한다 */
@@ -150,5 +151,6 @@ export async function run(f: TransferFormData): Promise<CardOnlyRun> {
     exclusions: ((head.exclusionReasons ?? []) as { type: string }[]).map((e) => e.type),
     effectiveHouseCount: head.effectiveHouseCount,
     suspended: (head.isSurchargeSuspended ?? r.isSurchargeSuspended) === true,
+    warnings: (r.warnings ?? []) as string[],
   };
 }

@@ -386,12 +386,26 @@ export function resolveInheritedHouseExclusionFromInput(
             successorRightAcquisitionDate: redev!.approvalDate,
           }
       : {
-          acquisitionDate: input.acquisitionDate,
+          acquisitionDate: predecessorAcquisitionDate(input) ?? input.acquisitionDate,
           transferDate: input.transferDate,
           rightAtInheritance: input.generalHouseRightAtInheritance,
         },
     specialActHouseIds,
   );
+}
+
+/**
+ * 헐고 다시 지은 「주택」(「취득일」 = 사용승인일 · 헐기 전 취득일 별도 — 양도 행)의 일반주택 취득일. 서면-2021-부동산-5845 「일반주택을 멸실하고
+ * 재건축한 경우에는 기존주택의 취득일을 일반주택의 취득일로 보아 … 제155조제2항을 적용」 — 자가 재건축(상속받은 뒤 헐고 신축한 사안) · 원조합원 모두.
+ * 상속개시가 자가 재건축의 공사 중인 경우는 직접 해석을 확보하지 못해 같은 날짜로 보고 「확인 필요」를 낸다(`rebuildInheritedGapNotice`).
+ */
+function predecessorAcquisitionDate(
+  input: Pick<TransferTaxInput, "houses" | "sellingHouseId" | "acquisitionDate">,
+): Date | undefined {
+  const sellingId = resolveInheritedSellingHouseId(input);
+  const row = input.houses?.find((h) => h.id === sellingId);
+  const date = row?.originalMemberHouseAcquisitionDate ?? row?.selfRebuildHouseAcquisitionDate;
+  return date && date <= input.acquisitionDate ? date : undefined;
 }
 
 /**
