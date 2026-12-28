@@ -50,6 +50,7 @@ import {
 } from "@/lib/tax-engine/tax-utils";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
 import { toEngineLandSameHousehold } from "@/lib/api/transfer-tax-schema-land-household";
+import { toEngineSelfRebuiltHouse } from "@/lib/api/transfer-tax-schema-self-rebuild";
 import { toEngineCarryoverTaxation } from "@/lib/api/carryover-engine-input";
 import { toEngineSec163_9Inputs } from "./route-inherited-acquisition";
 import { buildNblEngineInput } from "@/lib/calc/non-business-land-request";
@@ -436,6 +437,7 @@ export function buildCompanionEngineInputs(
       (c.landNature === "appurtenant_to_housing"
         ? ctx.primaryEngineInput.residencePeriodMonths
         : 0),
+    selfRebuiltHouse: toEngineSelfRebuiltHouse(c.selfRebuiltHouse), // ⑭ §154⑧1호 — 함께 양도 주택이 세대 기준 자산일 때
     // 물건 단위 사실 — ④가 이 컴패니언의 소재지로 판정해 보냈으면 그 값, 없으면(소재지 미입력·옛 호출) 주 자산 값.
     isRegulatedArea: c.isRegulatedArea ?? ctx.primaryEngineInput.isRegulatedArea,
     wasRegulatedAtAcquisition: c.wasRegulatedAtAcquisition ?? ctx.primaryEngineInput.wasRegulatedAtAcquisition,

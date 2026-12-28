@@ -8,6 +8,7 @@ import { longResidenceFactsSchema } from "./long-residence-schema";
 import { appurtenantExcessFactsSchema } from "./transfer-tax-schema-appurtenant-excess";
 import { preDeemedPurchaseSchema } from "./transfer-tax-schema-pre-deemed-purchase";
 import { z } from "zod";
+import { selfRebuiltHouseSchema } from "./transfer-tax-schema-self-rebuild";
 import { familyBusinessInheritanceSchema } from "./transfer-tax-schema-family-business";
 import { burdenedGiftInfoSchema } from "./transfer-tax-burdened-gift-schema";
 import { carryoverTaxationEngineShape } from "./transfer-tax-building-schemas";
@@ -296,6 +297,8 @@ export const companionAssetSchema = z.object({
   regionInDesignatedDistrict: z.boolean().optional(),
   /** 자산별 거주기간(월) — 주택의 1세대1주택 판정용 */
   residencePeriodMonths: z.number().int().nonnegative().optional(),
+  /** ⑫ §154⑧1호 헐린 주택 사실 — 첫 자산이 토지·건물이고 이 함께 양도 주택이 세대 기준 자산일 때 ④가 싣는다 */
+  selfRebuiltHouse: selfRebuiltHouseSchema.optional(),
   /** 자산별 미등기 여부 */
   isUnregistered: z.boolean().optional(),
   /** 자산별 비사업용 토지 여부 */

@@ -165,7 +165,8 @@ export function redevShopQuestionVisible(primary: SellingAsset | undefined, hous
 
 /**
  * ⑧ — 갈래를 골랐는데 헐기 전 주택 취득일이 비었거나 양도 주택 취득일보다 늦다.
- * `memberToggleShown` — 다른 주택·권리가 없어도 원조합원 토글이 화면에 있는가(다주택 중과 판정 메뉴 · 첫 자산이 주택이 아닌 함께 양도에는 없다).
+ * `memberToggleShown` — 다른 주택·권리가 없어도 원조합원 토글이 화면에 있는가(다주택 중과 판정 메뉴에는 없다).
+ *   첫 자산이 주택이 아닌 함께 양도도 토글이 있다 — ⑤는 세대 기준 폼 뷰(`householdFactsFormView`)의 맨 앞 주택에 그린다.
  *   토글이 있으면 빈 날짜를 막는다. 자가 재건축 토글은 종전대로 막지 않는다.
  */
 export function sellingHouseOriginIssue(

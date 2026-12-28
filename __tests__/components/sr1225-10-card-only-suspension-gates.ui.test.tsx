@@ -100,10 +100,14 @@ describe("SR1225-10 함께 양도하는 주택에 남은 카드 — 화면 · �
     return got;
   };
 
-  it("V-1 토지가 첫 자산 — ④가 양도 주택 행을 싣지 않고 ⑧이 묻지 않으므로 중과 질문도 열리지 않는다", async () => {
+  it("V-1 토지가 첫 자산 — ④가 양도 주택 행을 싣지 않으므로 중과 질문은 열리지 않고, 켜 둔 원조합원 토글의 취득일만 묻는다", async () => {
     const f = bundle("land");
     expect((await run(f)).body.houses).toBeUndefined();
-    expect(blockedFields(f)).toEqual([]);
+    // §154⑧1호 — 토글은 함께 양도 주택에 그려지고(④가 그 주택의 사실을 싣는다) 빈 날짜는 ⑧이 막는다.
+    expect(blockedFields(f)).toEqual(["sellingHouseExistingAcquisitionDate"]);
+    render(<Step4 form={f} onChange={() => {}} />);
+    expect(screen.queryByTestId("original-member-rebuild-toggle")).not.toBeNull();
+    cleanup();
     expect(opened(f)).toEqual([]);
   });
 

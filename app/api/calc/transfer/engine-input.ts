@@ -20,6 +20,7 @@ import type { TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
 import { toEngineCarryoverTaxation } from "@/lib/api/carryover-engine-input";
 import { toEngineLandRebuild } from "@/lib/api/transfer-tax-schema-land-rebuild";
+import { toEngineSelfRebuiltHouse } from "@/lib/api/transfer-tax-schema-self-rebuild";
 import { toEngineLandSameHousehold } from "@/lib/api/transfer-tax-schema-land-household";
 import { mapTemporaryTwoHouseEraFacts } from "@/lib/api/temp-two-house-era-route-map";
 import { mapGiftHouseholdBasis } from "@/lib/api/gift-household-basis-route-map";
@@ -265,14 +266,7 @@ export function buildTransferEngineInput(
     // ⑭ §155의3 상생임대주택 — `winWinContractDate`만 Date 변환(2021-12-20~2026-12-31 창 판정에 쓰인다).
     //   `winWinLeaseEndDate`도 2026 개정(제36737호) 양도기한 산정에 Date가 필요해 같이 변환한다.
     // ⑭ §154⑧1호 자가 재건축 · 원조합원 기존주택 — Date 변환
-    selfRebuiltHouse: data.selfRebuiltHouse
-      ? {
-          previousAcquisitionDate: toDate(data.selfRebuiltHouse.previousAcquisitionDate, "selfRebuiltHouse.previousAcquisitionDate"),
-          originalMember: data.selfRebuiltHouse.originalMember,
-          demolitionDate: toOptionalDate(data.selfRebuiltHouse.demolitionDate),
-          previousResidenceMonths: data.selfRebuiltHouse.previousResidenceMonths,
-        }
-      : undefined,
+    selfRebuiltHouse: toEngineSelfRebuiltHouse(data.selfRebuiltHouse),
     winWinRentalHouse: data.winWinRentalHouse
       ? {
           winWinContractDate: toDate(

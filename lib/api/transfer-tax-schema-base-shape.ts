@@ -14,6 +14,7 @@ import { houseFootprintExtensionSchema } from "./transfer-tax-schema-house-exten
 import { appurtenantExcessFactsSchema } from "./transfer-tax-schema-appurtenant-excess";
 import { preDeemedPurchaseSchema } from "./transfer-tax-schema-pre-deemed-purchase";
 import { z } from "zod";
+import { selfRebuiltHouseSchema } from "./transfer-tax-schema-self-rebuild";
 import { baseSplitAcquisitionShape } from "./transfer-tax-schema-base-split-shape";
 import { COMPANION_ASSETS_MAX } from "@/lib/calc/asset-card-count-cap";
 import { PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE } from "@/lib/calc/parental-care-age-issue";
@@ -216,14 +217,7 @@ export const propertyBaseShape = {
   longTermMortgageHouse: longTermMortgageHouseSchema.optional(),
   winWinRentalHouse: winWinRentalHouseSchema.optional(),
   // ⑫ §154⑧1호 자가 재건축 — 헐린 주택 사실
-  selfRebuiltHouse: z
-    .object({
-      previousAcquisitionDate: z.string().date(),
-      originalMember: z.boolean().optional(), // 원조합원 기존주택 — 공사기간 포함 통산
-      demolitionDate: z.string().date().optional(),
-      previousResidenceMonths: z.number().int().nonnegative().optional(),
-    })
-    .optional(),
+  selfRebuiltHouse: selfRebuiltHouseSchema.optional(),
   /**
    * ⑫ §89①4호 1세대1입주권 — **판정 사실만** (P4-3b).
    * 계산기는 같은 사실을 `redevelopment` 안에 실어 보낸다. 여기 블록은 §166 산식 입력을
