@@ -79,13 +79,13 @@ async function postTwo(td: string, acq: string): Promise<{ json: string; agg: Ag
 const card = (a: Agg) => a.properties.find((p) => p.propertyId === "c1")!;
 
 describe("화면 경로(route) — 2주택 조정 · 부수토지 카드 고지", () => {
-  it("🔑 2020.6.1. 양도 · 10개월 — 2018 시행 문구 · 카드는 §104⑦ 후단 비교에서 3호 40%", async () => {
+  it("🔑 2020.6.1. 양도 · 10개월 — 2018 시행 문구 · 카드 열은 합산에서 과세한 ⑦ 세율", async () => {
     const { json, agg } = await postTwo("2020-06-01", "2019-08-01");
     expect(json).toContain(ERA_2018);
     expect(json).not.toContain(CURRENT);
-    // 카드(양도차익 1.5억, 1년 미만)는 3호 40%가 이긴다 — 2020 §55① 누진 1.5억: 1,590만 + 6,200만×35% = 3,760만 · +10%p 1,500만 = 5,260만 < 40% 6,000만
-    //   (기본공제 250만을 카드가 받아도 3,672.5만 + 1,475만 = 5,147.5만 < 5,900만 — 순서 같음). 수정 전 문구라면 «1~2년 60%·1년 미만 70%»로 비교 세율을 잘못 말한다.
-    expect([card(agg).appliedRate, card(agg).rateClause]).toEqual([0.4, "104-1-3"]);
+    // 카드(양도차익 1.5억, 1년 미만)를 혼자 보면 3호 40%가 이기지만, §104⑤2호로 주택과 합산한 397,500,000원은 ⑦ 누진+10%p가 이겨
+    //   그 세율로 과세한다(산출세액 173,350,000). 자산 열은 실제 과세한 호·세율이다(사용자 결정 2026-12-27).
+    expect([card(agg).appliedRate, card(agg).rateClause]).toEqual([0.5, "104-7-1"]);
   });
   it("🔑 2018.3.31. 양도(§104⑦ 시행 전) — 고지 없음(수정 전 «§104⑦ 중과 적용·장특 배제» 고지) · 카드 장특은 실제로 공제", async () => {
     const { json, agg } = await postTwo("2018-03-31", "2013-01-01");

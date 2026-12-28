@@ -85,6 +85,8 @@ interface Props {
   bundledItemLabel?: string;
   /** SR1225-113 — 다주택 중과 카드의 「산정 제외 주택」 이름용 명부(건마다 따로다) */
   houses?: readonly HouseRefRow[];
+  /** 양도일(YYYY-MM-DD) — 다주택 중과 카드의 유예 근거 목 표기용 */
+  transferDate?: string;
 }
 
 export function ValuationDetailCards({
@@ -102,6 +104,7 @@ export function ValuationDetailCards({
   bgOwnerSplit,
   bundledItemLabel,
   houses,
+  transferDate,
 }: Props) {
   // 전액 비과세 자산은 세율이 쓰이지 않으므로 다주택 중과 카드·기산일 줄을 그리지 않는다(단건 결과뷰와 같은 규칙).
   const surchargeShown = !isExempt;
@@ -134,6 +137,7 @@ export function ValuationDetailCards({
           lthdExcludedBySurcharge={result.lthdExclusionReason === "multi_house_surcharge"}
           houses={houses}
           evaluation={result.multiHouseSurchargeEvaluation} // SR1225-32 — 연간 합산 · 함께 양도에는 유예 배너가 따로 없다
+          transferDate={transferDate}
         />
       )}
       {/* MHS2612-MS-16·MS-24 — 기산일 근거 줄(다건·일괄 breakdown은 pickValuationDetails가 echo를 싣는다) */}

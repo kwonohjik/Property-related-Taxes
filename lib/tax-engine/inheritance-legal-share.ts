@@ -98,6 +98,16 @@ export function statutoryHeirIds(heirs: readonly Heir[]): Set<string> {
 }
 
 /**
+ * §21② 배우자 단독상속 — 상속인(`statutoryHeirIds`)이 배우자뿐인가. 일괄공제를 쓰지 않는다.
+ * 엔진·4단계 화면이 함께 쓴다.
+ */
+export function isSpouseSoleHeir(heirs: readonly Heir[]): boolean {
+  const ids = statutoryHeirIds(heirs);
+  const realHeirs = heirs.filter((h) => ids.has(h.id));
+  return realHeirs.length > 0 && realHeirs.every((h) => h.relation === "spouse");
+}
+
+/**
  * §24①2호 「선순위인 상속인의 상속 포기로 그 다음 순위의 상속인이 상속받은 재산의 가액」의 상속인 —
  * 지금 상속인 중, 포기가 없었다면 상속인이 아니었을 사람.
  */

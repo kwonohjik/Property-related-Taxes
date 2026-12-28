@@ -9,8 +9,41 @@ import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isSubstituteLegatee } from "@/lib/tax-engine/inheritance-legal-share";
 import { collectSubstituteGroups } from "@/lib/calc/substitute-group-id";
 
+const rankUnselectedMessage = (h: Heir) =>
+  `${h.name?.trim() || "대습상속인"} — 대습상속인의 원래순위(사망 자녀/형제)를 선택하세요`;
+
+/** 피대습자 성명 비교용 — 빈칸·「故」 표기 차이는 같은 사람으로 본다. 성명이 없으면 알 수 없다 */
+const ancestorKey = (name?: string) => name?.replace(/\s/g, "").replace(/^故/, "") || undefined;
+
 /**
- * 한 대습 그룹에 원래순위(자녀·형제자매)가 섞였으면 오류 문구 — ⑧·⑫·단계 진행이 같은 술어를 쓴다.
+ * 같은 피대습자 성명이 대습 그룹 둘 이상으로 나뉘면 오류 문구. 그룹마다 한 순위를 따로 받아 몫이 달라진다
+ * (순위가 다르면 한쪽 그룹의 법정상속분이 0).
+ */
+function sameAncestorSplitIssue(heirs: readonly Heir[]): string | null {
+  const seen = new Set<string>();
+  for (const g of collectSubstituteGroups(heirs)) {
+    const key = ancestorKey(g.ancestorName);
+    if (!key) continue;
+    if (seen.has(key))
+      return `피대습자 「${key}」의 대습 그룹이 둘 이상입니다. 같은 분이면 상속인 카드에서 한 그룹으로 묶고, 다른 분이면 성명을 구분해 입력하세요(민법 §1001).`;
+    seen.add(key);
+  }
+  return null;
+}
+
+/** 대습 그룹 구성이 어긋난 입력(그룹 안 순위 혼합 → 같은 피대습자의 그룹 분리). ⑧은 빈칸을 `validateSubstituteHeirs`가 맡는다 */
+export function substituteRankConflictIssue(heirs: readonly Heir[]): string | null {
+  return substituteGroupRankMixedIssue(heirs) ?? sameAncestorSplitIssue(heirs);
+}
+
+/** 대습 원래순위 빈칸·어긋남 — ⑫·1단계 진행용. ⑧과 같은 문구·술어다 */
+export function substituteRankIssue(heirs: readonly Heir[]): string | null {
+  const unselected = heirs.find((h) => h.substituteGroupId != null && !h.substituteForRelation);
+  return unselected ? rankUnselectedMessage(unselected) : substituteRankConflictIssue(heirs);
+}
+
+/**
+ * 한 대습 그룹에 원래순위(자녀·형제자매)가 섞였으면 오류 문구.
  * 한 그룹은 한 사람의 순위에 갈음하므로(민법 §1001) 순위가 하나다. 섞인 채 계산하면 활성 순위 한쪽만 몫을 받고
  * 나머지 멤버의 법정상속분이 0이 된다. 순위 미선택 멤버는 「원래순위 선택」 문구가 맡는다.
  */
@@ -48,7 +81,7 @@ export function validateSubstituteHeirs(heirs: Heir[]): string[] {
     }
     if (h.substituteGroupId == null) continue;
     if (!h.substituteForRelation) {
-      errors.push(`${label} — 대습상속인의 원래순위(사망 자녀/형제)를 선택하세요`);
+      errors.push(rankUnselectedMessage(h));
     }
     if (!h.substituteRole) {
       errors.push(

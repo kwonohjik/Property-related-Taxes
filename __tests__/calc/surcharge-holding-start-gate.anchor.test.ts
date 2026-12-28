@@ -98,8 +98,8 @@ describe("④ 양도 행 와이어", () => {
   it("W-1 원조합원 블록이 열리면 originalMemberHouseAcquisitionDate를 싣는다", () => {
     expect(sellingOf(member()).originalMemberHouseAcquisitionDate).toBe("2010-05-01");
   });
-  it("W-2 1주택 본문(omitSurchargeOnlyRowFacts)에는 싣지 않는다", () => {
-    expect(sellingOf(member(), { omitSurchargeOnlyRowFacts: true }).originalMemberHouseAcquisitionDate).toBeUndefined();
+  it("W-2 1주택 본문(omitSurchargeOnlyRowFacts)도 싣는다 — §156의2·§156의3의 종전주택 취득일(비과세 축)", () => {
+    expect(sellingOf(member(), { omitSurchargeOnlyRowFacts: true }).originalMemberHouseAcquisitionDate).toBe("2010-05-01");
   });
   it("W-3 상속 inheritedDate는 leaf와 같은 값", () => {
     expect(sellingOf(inherited()).inheritedDate).toBe("2024-01-15");

@@ -187,6 +187,9 @@ function longResidenceAppliedNotice(v: LongResidenceOutcome, amount: number, has
 /** 완화 가산율로 계산했다는 문장 — 합산에서 §104⑤1호가 채택되면 `RELIEF_RATE_COMPARED_GENERAL_SENTENCE`로 바꾼다(SR1225-85). */
 export const RELIEF_RATE_APPLIED_SENTENCE = "이 가산율로 계산했습니다. ";
 export const RELIEF_RATE_COMPARED_GENERAL_SENTENCE = "이 가산율로 계산한 세액과 비교했지만 합산 누진세액이 더 커서 그 금액을 적용했습니다. ";
+/** §104⑤ 괄호 — 감면 전에는 작던 1호를 감면세액 차감 뒤 비교로 고른 경우 */
+export const RELIEF_RATE_COMPARED_GENERAL_AFTER_REDUCTION_SENTENCE =
+  "이 가산율로 계산한 세액과 비교했지만 감면세액을 차감한 세액은 합산 누진세액이 더 커서 그 금액을 적용했습니다. ";
 
 /**
  * SR1225-122(사용자 결정 Q-48) — 2026년 소급분(부칙 §14②)은 「종전의 제104조제7항에도 불구하고 … 세율을 적용한다」고만 해 단기 비교 규정이 없다.

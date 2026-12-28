@@ -68,7 +68,10 @@ import { rosterOriginQuestionOpen } from "@/lib/calc/roster-origin-question";
 import { secondHomeCompareQuestionOpen } from "@/lib/calc/second-home-compare-question";
 import { housesOwnedAtTransfer } from "@/lib/calc/household-house-count";
 import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
+import { legacyOutsideCapitalUndated } from "@/lib/calc/legacy-outside-capital";
+import { LEGACY_OUTSIDE_CAPITAL_MESSAGE } from "@/lib/calc/legacy-outside-capital";
 import type { TransferFormData, HouseEntry } from "@/lib/stores/calc-wizard-store";
+import { Button } from "@/components/ui/button";
 import { GracePeriodSection } from "./GracePeriodSection";
 import { HouseTableRow } from "./HouseTableRow";
 
@@ -213,8 +216,8 @@ export function HousesListSection({
   // 종전에는 세 층이 각자 조건을 적어 갈라졌다. `hideGracePeriod`는 상위(Step4)가 한시배제 창
   // 분기에서 명시로 닫는 축이라 그대로 둔다 — 술어도 같은 창을 보므로 중복이지 모순이 아니다.
   const showGracePeriod = !hideGracePeriod && gracePeriodInScope(form);
-  // SR1225-10 — 취득 경위 질문의 「다른 주택」 수. ④·⑧과 같은 leaf · 1주택 판정 메뉴는 중과 축이 아니라 명부 행만 센다.
-  const originHouseRows = hideSurchargeInputs ? houses.length : sellingOriginHouseRows(form);
+  // SR1225-10 — 취득 경위 질문의 「다른 주택」 수. ④·⑧과 같은 leaf · 1주택 판정 메뉴는 중과 축이 아니라 카드 임대 호를 세지 않는다.
+  const originHouseRows = hideSurchargeInputs ? houses.length + form.presaleRights.length : sellingOriginHouseRows(form);
 
   // ①(세대 보유 주택 수) ↔ ④(다른 보유 주택 목록) 정합성 안내 (표시 전용 — 계획서 §2·§3).
   // 배제규칙은 엔진 전용이라 UI 재계산 금지 → 구조적 개수만 대조(useMemo 파생, store 미기록).
@@ -259,6 +262,8 @@ export function HousesListSection({
   );
 
   const householdKind = householdFactsKindOfForm(form);
+  // 해소일 없는 옛 세대 단위 §155⑧ 선언 — ⑧이 막는 값(입주권 판정 본문은 싣지 않는다).
+  const outsideCapitalBlocks = legacyOutsideCapitalUndated(form, householdKind) && !(judgmentMenu && householdKind === "right_to_move_in");
   const divergence = useMemo(
     () =>
       computeHouseCountDivergence({
@@ -326,12 +331,13 @@ export function HousesListSection({
           )}
         </div>
 
-        {/* 양도 주택이 기존주택의 연장이면 §155① 종전주택 취득일을 헐기 전 주택 취득일로 본다(결정 #43 하위 2) — 명부 행이나 (중과 축이면) §155⑳ 카드의 임대 호가 있을 때 묻는다. */}
+        {/* 양도 주택이 기존주택의 연장이면 §155① · §156의2 · §156의3의 종전주택 취득일을 헐기 전 주택 취득일로 본다(결정 #43 하위 2) — 명부 행 · 분양권·입주권 행이나 (중과 축이면) §155⑳ 카드의 임대 호가 있을 때 묻는다. */}
         {sellingHouseOriginQuestionVisible(form.assets?.[0], originHouseRows) && (
           <SellingHouseOriginBlock
             judgmentMenu={judgmentMenu}
             hideSurchargeInputs={hideSurchargeInputs}
             noHouseRows={houses.length === 0}
+            hasRights={form.presaleRights.length > 0}
             asset={form.assets[0]}
             onUpdate={(patch) => onChange({ assets: form.assets.map((a, i) => (i === 0 ? { ...a, ...patch } : a)) })}
           />
@@ -421,18 +427,39 @@ export function HousesListSection({
 
           🔴 옛 record는 §155⑥⑦⑧을 **세대 단위 값**으로만 들고 있어 어느 행인지 알 수 없다.
              자동 배정하면 틀린 주택에 사실을 붙이게 되므로 **지정하지 않고 밝힌다**.
-             세액은 저장 당시와 같다 — 어댑터가 레거시 값을 그대로 쓴다(OH-21).
+             세액은 저장 당시와 같다 — 어댑터가 레거시 값을 그대로 쓴다(OH-21). 해소일 없는 §155⑧만은 ⑧이 막는다(아래 안내).
         */}
         {legacyOneHouseFacts && (
           <ToneCard tone="violet" bodyClassName="" className="px-3 py-2">
             <p className="text-xs leading-relaxed" data-testid="one-house-legacy-unassigned">
               저장된 <b>1세대1주택 특례 사실</b>(§155⑥1호 문화유산 · §155⑦ 농어촌 · §155⑧ 수도권 밖
-              부득이)이 <b>어느 주택인지 지정되지 않았습니다</b>. 계산은 저장 당시와 같은 값으로
-              하지만, 해당 주택 행의 <b>편집 → ⑤ 1세대1주택 비과세 특례 사실</b>에서 지정하면
+              부득이)이 <b>어느 주택인지 지정되지 않았습니다</b>.{" "}
+              {outsideCapitalBlocks
+                ? "사유 해소일이 없는 수도권 밖 부득이 선언은 아래 안내대로 정리해야 계산됩니다."
+                : "계산은 저장 당시와 같은 값으로 합니다."}{" "}
+              해당 주택 행의 <b>편집 → ⑤ 1세대1주택 비과세 특례 사실</b>에서 지정하면
               명부가 정본이 됩니다. 특히 <b>§155⑥1호 문화유산</b>은 행에 지정해야 다주택 중과에서도
               빠집니다(영 §167의3①6호) — 세대 단위 값만으로는 어느 주택인지 알 수 없어 중과
               판정에 쓸 수 없습니다.
             </p>
+          </ToneCard>
+        )}
+
+        {/* 옛 §155⑧ 선언에 해소일이 없으면 ⑧·⑫가 막는다 — 세대 단위 값은 고칠 칸이 없어 여기서 지운다(입주권 판정 본문은 싣지 않는다). */}
+        {outsideCapitalBlocks && (
+          <ToneCard tone="amber" bodyClassName="" className="px-3 py-2">
+            <div className="space-y-1.5" data-field="unavoidableOutsideCapitalSpecial">
+              <p className="text-xs leading-relaxed">{LEGACY_OUTSIDE_CAPITAL_MESSAGE}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="legacy-outside-capital-remove"
+                onClick={() => onChange({ unavoidableOutsideCapitalSpecial: false, unavoidableOutsideCapitalResolvedDate: "" })}
+              >
+                이 선언 삭제
+              </Button>
+            </div>
           </ToneCard>
         )}
 

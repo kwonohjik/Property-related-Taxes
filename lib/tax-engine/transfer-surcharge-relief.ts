@@ -50,11 +50,19 @@ const RATE_SPLIT_SENTENCE = "이 계산은 과세표준을 합산하지 않고 �
  * SR1225-85 — 합산에서 §104⑤1호(전체 누진)가 채택되면 가산율별 계산 고지의 문장을 바꾼다. 고지를 없애지는 않는다 —
  * 합산 방식이 달라지면 채택 호가 바뀔 수 있다. `SURCHARGE_RELIEF_RATE_SPLIT_NOTICE` · `SURCHARGE_ERA_RATE_SPLIT_NOTICE` 둘 다 같은 문장을 쓴다.
  */
-export function rateSplitNoticeAfterComparison(notice: string, comparedTaxApplied: "groups" | "general" | "none"): string {
+export function rateSplitNoticeAfterComparison(
+  notice: string,
+  comparedTaxApplied: "groups" | "general" | "none",
+  decidedAfterReduction: boolean,
+): string {
   if (comparedTaxApplied !== "general") return notice;
+  const groups = `가산율별로 따로 계산해 더한 세액(${TRANSFER.COMPARATIVE_TAXATION} 2호)`;
+  const general = "과세표준을 모두 합산한 누진세액(같은 항 1호)";
   return notice.replace(
     RATE_SPLIT_SENTENCE,
-    `가산율별로 따로 계산해 더한 세액(${TRANSFER.COMPARATIVE_TAXATION} 2호)과 비교했으나 과세표준을 모두 합산한 누진세액(같은 항 1호)이 더 커서 그 금액을 적용했습니다.`,
+    decidedAfterReduction
+      ? `${groups}과 비교했고, 감면세액을 차감한 세액은 ${general}이 더 커서 그 금액을 적용했습니다(같은 항 본문 괄호).`
+      : `${groups}과 비교했으나 ${general}이 더 커서 그 금액을 적용했습니다.`,
   );
 }
 

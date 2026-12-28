@@ -27,6 +27,7 @@ import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limi
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import { LUMP_SUM_LATE_FILING_MAX_FROM } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import { isLumpSumFixedByLateFiling } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
+import { isSpouseSoleHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { useMemo, useState } from "react";
 import { FarmingEligibilitySection } from "./FarmingEligibilitySection";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -100,6 +101,12 @@ function lateFilingLumpSumNote(lateFilingDate: string, deathDate: string): strin
   return "일괄공제 max 적용 (단서 미해당)";
 }
 
+/** 일괄공제가 없는 사건의 안내 — 비거주자(§18 기초공제만)·배우자 단독상속(§21②). 해당 없으면 null */
+function noLumpSumNote(form: FormState): string | null {
+  if (form.decedentType === "non_resident") return "일괄공제 없음 (비거주자는 기초공제만)";
+  return isSpouseSoleHeir(form.heirs) ? "일괄공제 없음 (배우자 단독상속 §21②)" : null;
+}
+
 function EmptyGroupNotice() {
   return (
     <p className="text-caption text-gray-600 dark:text-gray-400 py-1">
@@ -122,6 +129,7 @@ export function Step4({
   autos: Step4Autos;
 }) {
   const hasSpouse = form.heirs.some((h) => h.relation === "spouse");
+  const noLumpSum = noLumpSumNote(form);
   /** 2027.7.1. 이후 상속의 거주자 — 가업상속공제 칸 대신 차단 고지 */
   const familyBusinessAmended =
     familyBusinessAmendedEra(form.deathDate) && form.decedentType !== "non_resident";
@@ -585,21 +593,21 @@ export function Step4({
                 value: "on_time",
                 label: "법정기한 내 신고 (정기신고)",
                 description:
-                  `상속개시일이 속하는 달의 말일부터 6개월 이내 신고 (§67① — 피상속인이 비거주자이거나 ${foreignAddressHeirCondition(form.deathDate)} 9개월 §67④) — 신고세액공제${form.deathDate ? ` ${filingCreditPercent(form.deathDate)}%` : ""} 적용 · 일괄공제는 「기초공제 + 인적공제」와 5억원 중 큰 금액`,
+                  `상속개시일이 속하는 달의 말일부터 6개월 이내 신고 (§67① — 피상속인이 비거주자이거나 ${foreignAddressHeirCondition(form.deathDate)} 9개월 §67④) — 신고세액공제${form.deathDate ? ` ${filingCreditPercent(form.deathDate)}%` : ""} 적용 · ${noLumpSum ?? "일괄공제는 「기초공제 + 인적공제」와 5억원 중 큰 금액"}`,
               },
               {
                 value: "late",
                 label: "기한후신고 (국세기본법 §45의3)",
                 lawRefs: [{ label: "§45의3", legalBasis: "국세기본법 §45의3" }, { label: "§47의2①", legalBasis: "국세기본법 §47의2①" }, { label: "§48②", legalBasis: "국세기본법 §48②" }],
                 description:
-                  `법정기한 경과 후 신고 — 신고세액공제 미적용 · ${lateFilingLumpSumNote(form.lateFilingDate, form.deathDate)} · 무신고가산세 20% (국세기본법 §47의2①2호), ${LATE_FILING_REDUCTION_SUMMARY}`,
+                  `법정기한 경과 후 신고 — 신고세액공제 미적용 · ${noLumpSum ?? lateFilingLumpSumNote(form.lateFilingDate, form.deathDate)} · 무신고가산세 20% (국세기본법 §47의2①2호), ${LATE_FILING_REDUCTION_SUMMARY}`,
               },
               {
                 value: "none",
                 label: "무신고",
                 lawRefs: [{ label: "§21①", legalBasis: "상속세및증여세법 §21①" }, { label: "§47의2①", legalBasis: "국세기본법 §47의2①" }, { label: "§48②", legalBasis: "국세기본법 §48②" }],
                 description:
-                  "정기·기한후신고 모두 없음 — 신고세액공제 미적용 · 일괄공제 5억 고정 (§21① 단서) · 무신고가산세 20% (국세기본법 §47의2①2호). 기한후신고가 아니므로 §48②2호 감면 대상이 아닙니다.",
+                  `정기·기한후신고 모두 없음 — 신고세액공제 미적용 · ${noLumpSum ?? "일괄공제 5억 고정 (§21① 단서)"} · 무신고가산세 20% (국세기본법 §47의2①2호). 기한후신고가 아니므로 §48②2호 감면 대상이 아닙니다.`,
               },
             ]}
           />
