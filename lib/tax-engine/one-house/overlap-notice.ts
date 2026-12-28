@@ -15,7 +15,7 @@ import { TRANSFER } from "../legal-codes";
 export const INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID = "155-2-overlap-unverified";
 
 export const INHERITED_SPECIAL_OVERLAP_NOTICE =
-  "상속주택 제외(§155②③)로 1주택이 된 세대에 문화유산 주택(§155⑥)·농어촌주택(§155⑦)·수도권 밖 부득이 주택(§155⑧) 특례를 " +
+  "상속주택 제외(§155②③)로 1주택이 된 세대에 문화유산 주택(§155⑥1호)·농어촌주택(§155⑦)·수도권 밖 부득이 주택(§155⑧) 특례를 " +
   "겹쳐 1세대1주택으로 보았고, 다주택 중과 배제(영 §167의10①15호·§167의3①13호)도 같은 판정에 따랐습니다. " +
   "이 겹침(2중첩)을 정면으로 다룬 해석은 확인되지 않았습니다 — 확인이 필요합니다.";
 

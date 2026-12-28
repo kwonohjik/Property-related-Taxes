@@ -106,6 +106,17 @@ export function filedFrom2027NoAnswerNotice(form: TransferFormData): string | un
   );
 }
 
+export const FILED_FROM_2027_ANSWER_TITLE = "신고 시기 답 — 확인 필요";
+
+/** PDF에 싣는 위 고지 — 건(다건은 건마다 label)별. 줄이 없는 건은 뺀다. */
+export type FiledFrom2027PdfNoteLine = { label?: string; text: string };
+export function filedFrom2027PdfNotes(items: { form: TransferFormData | null | undefined; label?: string }[]): FiledFrom2027PdfNoteLine[] {
+  return items.flatMap(({ form, label }) => {
+    const text = form ? filedFrom2027NoAnswerNotice(form) : undefined;
+    return text ? [{ label, text }] : [];
+  });
+}
+
 function lateFilingIssue(form: TransferFormData, what: string): { field: "filedFrom2027"; message: string } | undefined {
   if (isOnTimeFiling(form)) return undefined;
   return {

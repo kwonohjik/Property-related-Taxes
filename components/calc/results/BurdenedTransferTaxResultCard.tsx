@@ -400,12 +400,10 @@ function SingleTransferResultCard({
             );
           })()}
           <p className="mt-1">
-            장기보유특별공제:{" "}
-            {result.longTermHoldingDeduction > 0
-              ? `과세 양도차익 × ${(result.longTermHoldingRate * 100).toFixed(0)}%`
-              : result.lthdExclusionReason
-                ? lthdExclusionLabel(result.lthdExclusionReason, transferDate) // SR1225-96 — 배제 사유(2028.1.1. 이후 양도는 §95④ 문구)
-                : "해당 없음"}
+            {/* SR1225-96 — 배제 문구(2028.1.1. 이후 §95④)는 공제 이름을 이미 담고 있어 앞머리를 덧붙이지 않는다 */}
+            {result.longTermHoldingDeduction <= 0 && result.lthdExclusionReason
+              ? lthdExclusionLabel(result.lthdExclusionReason, transferDate)
+              : `장기보유특별공제: ${result.longTermHoldingDeduction > 0 ? `과세 양도차익 × ${(result.longTermHoldingRate * 100).toFixed(0)}%` : "해당 없음"}`}
           </p>
           <p>
             산출세액: 과세표준 × {rateDisplay}

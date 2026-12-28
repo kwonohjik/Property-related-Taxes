@@ -542,6 +542,7 @@ export function buildCompanionEngineInputs(
       isAxisB: ctx.isAxisB,
       onMixedBgDetail: ctx.onMixedBgDetail,
       onNblNotices: ctx.onMixedNblNotices,
+      onMixedSkippedDeduction: ctx.onMixedSkippedDeduction,
       onMixedSellingStd: ctx.onMixedSellingStd,
       householdFacts: ctx.mixedHouseholdFacts,
       rentalResidence: ctx.primaryEngineInput.onShareMixedRentalNotices

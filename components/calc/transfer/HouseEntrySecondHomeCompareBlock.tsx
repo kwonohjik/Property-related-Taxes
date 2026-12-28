@@ -28,7 +28,7 @@ type Origin = NonNullable<HouseEntry["secondHomeCompareRightOrigin"]>;
 
 export function HouseEntrySecondHomeCompareBlock({ house, onUpdate }: Props) {
   return (
-    <ToneCard tone="rose" sectionNum="세컨드홈 비교" bodyClassName="space-y-2.5" title="이 주택을 분양권·조합원입주권으로 취득했습니까">
+    <ToneCard tone="rose" bodyClassName="space-y-2.5" title="이 주택을 분양권·조합원입주권으로 취득했습니까">
       <p className="text-micro text-muted-foreground" data-testid="house-row-second-home-compare-intro">
         인구감소지역·관심지역 세컨드홈 후보보다 나중에 취득한 주택입니다. 분양권·조합원입주권으로 취득해 완공된 주택이면 그 권리를 가진 날부터 이 주택을
         보유한 것으로 보고 세컨드홈 후보와 비교합니다({MULTI_HOUSE.SECOND_HOME_PRIOR_HOLDING_BASIS}). 다주택 중과 주택 수 판정에만 쓰입니다.

@@ -392,7 +392,7 @@ function collectTemporaryTwoHouseUnmet(
       ...overlappedTemporaryTwoHouseTimingReasons(
         { ...input, temporaryTwoHouse: input.temporaryTwoHouse },
         twoHouseRule,
-        "문화유산 주택(§155⑥)과 겹쳐 3주택이 된 경우에도 이 기한 안에 양도해야 합니다(상속증여세과-212).",
+        "문화유산 주택(§155⑥1호)과 겹쳐 3주택이 된 경우에도 이 기한 안에 양도해야 합니다(상속증여세과-212).",
         true, // 선후 사유는 아래 순서 항목이 낸다(D-70)
       ),
     );
@@ -590,7 +590,7 @@ function collectCulturalHeritageUnmet(
   if (!(heritageTemporaryTwoHouseOverlapCountHolds(input) && input.temporaryTwoHouse)) {
     pushTwoHouseCountReason(reasons, input.householdHousingCount, "문화유산 주택");
   }
-  pushInheritedBothPoolsCapReason(reasons, input, "문화유산 주택 특례(§155⑥)");
+  pushInheritedBothPoolsCapReason(reasons, input, "문화유산 주택 특례(§155⑥1호)");
   pushBaseRequirementReason(reasons, input, oneHouseRules.one_house_exemption);
   if (reasons.length === 0) return [];
 

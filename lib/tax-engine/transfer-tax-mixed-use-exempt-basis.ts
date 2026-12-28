@@ -10,6 +10,8 @@
 import { TRANSFER, shortArticle } from "./legal-codes";
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import { mergeDeemingLabel } from "./one-house/deemed-verdict";
+import { RURAL_HOUSE_LABEL } from "./transfer-tax-exemption-special-houses";
+import type { RuralHouseKind } from "./types/transfer.types";
 import type { OneHouseAppliedException } from "./one-house/types";
 import type { DeemedOneHouseBasis } from "./types/multi-house-surcharge.types";
 
@@ -22,6 +24,8 @@ export function mixedUseExemptBasis(args: {
   rentalResidenceDeemed: boolean;
   /** D3 — §155① 의제가 §155⑦ 농어촌주택을 뺀 3주택으로 섰다(단건 E-3 근거 「§155⑦ … 농어촌주택 제외」와 같은 뜻). */
   ruralOverlap?: boolean;
+  /** 선언한 농어촌주택의 §155⑦ 호 — 근거에 호를 붙인다. */
+  ruralKind?: RuralHouseKind;
   /** D3 — §155① 의제가 §155⑥1호 문화유산 주택을 뺀 3주택으로 섰다(단건 E-3 근거 「§155⑥ 문화유산 주택 제외」). */
   heritageOverlap?: boolean;
   /** §155⑥1호·⑦·⑧ 의제가 주택 수 축을 연 경우의 근거 조문(그 밖에는 undefined). */
@@ -30,9 +34,10 @@ export function mixedUseExemptBasis(args: {
   decisiveProviso: OneHouseAppliedException | undefined;
 }): string {
   const { deemedOneHouseBy155: d } = args;
+  const ruralArticle = `${shortArticle(TRANSFER.TEMPORARY_TWO_HOUSE)}⑦${args.ruralKind ? RURAL_HOUSE_LABEL[args.ruralKind] : ""}`;
   const base =
     d === "temporary_two_house"
-      ? `일시적 2주택 (${shortArticle(TRANSFER.TEMPORARY_TWO_HOUSE)}①)${args.ruralOverlap ? ` · 농어촌주택 제외 (${shortArticle(TRANSFER.TEMPORARY_TWO_HOUSE)}⑦)` : ""}${args.heritageOverlap ? ` · 문화유산 주택 제외 (${shortArticle(TRANSFER.CULTURAL_HERITAGE_HOUSE)})` : ""}`
+      ? `일시적 2주택 (${shortArticle(TRANSFER.TEMPORARY_TWO_HOUSE)}①)${args.ruralOverlap ? ` · 농어촌주택 제외 (${ruralArticle})` : ""}${args.heritageOverlap ? ` · 문화유산 주택 제외 (${shortArticle(TRANSFER.CULTURAL_HERITAGE_HOUSE)})` : ""}`
       : d === "marriage_merge" || d === "parental_care_merge" || d === "marriage_merge_overlap" || d === "parental_care_merge_overlap" || d === "double_merge"
         ? mergeDeemingLabel(d, args.mergeFacts)
         : args.rentalResidenceDeemed
@@ -42,7 +47,7 @@ export function mixedUseExemptBasis(args: {
             : args.special155Basis === TRANSFER.CULTURAL_HERITAGE_HOUSE
               ? `문화유산 주택 (${shortArticle(TRANSFER.CULTURAL_HERITAGE_HOUSE)})`
               : args.special155Basis !== undefined
-                ? `농어촌주택 (${shortArticle(args.special155Basis)})`
+                ? `농어촌주택 (${ruralArticle})`
                 : "1세대1주택";
   const p = args.decisiveProviso;
   return p ? `${base} · ${p.label} — ${p.legalBasis}` : base;

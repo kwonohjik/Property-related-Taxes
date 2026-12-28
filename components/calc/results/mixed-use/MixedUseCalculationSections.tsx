@@ -20,7 +20,9 @@
 
 import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
-import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { lthdExclusionLabel } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { isLthdExclusionClause4Era } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
+import { TRANSFER_AMENDMENT_2027 } from "@/lib/tax-engine/legal-codes/transfer-amendment-2027";
 import { mixedPartLthdRates } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedPartLthdRateText } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
@@ -421,7 +423,7 @@ export function MixedUseCalculationSections({
           const rates = mixedPartLthdRates(h);
           const app = h.appurtenantLthd;
           // SR1225-136(D2-V9) — 바꾼 부분(표1)이 있으면 당초 주택분과 따로 적는다
-          const chg = excl || unregistered ? undefined : usageChangeLthdDisplay(h, fmtPct);
+          const chg = excl || unregistered ? undefined : usageChangeLthdDisplay(h, fmtPct, formData?.transferDate);
           return (
             <Row
               label={
@@ -436,9 +438,13 @@ export function MixedUseCalculationSections({
               value={`△ ${fmt(h.longTermDeductionAmount)}`}
               formula={
                 unregistered
-                  ? LTHD_EXCLUSION_LABEL.unregistered
+                  ? lthdExclusionLabel("unregistered", formData?.transferDate)
                   : excl
-                  ? `조정대상지역 ${excl.houseCount}주택 중과 대상 주택 — 장기보유특별공제 배제 (소득세법 §95② 본문 괄호·§104⑦)` +
+                  ? `조정대상지역 ${excl.houseCount}주택 중과 대상 주택 — ` +
+                    // SR1225-63 — 2028.1.1. 이후 양도는 §95④ 2호 · 주택분의 공제 이름은 「장기거주 소득공제」
+                    (isLthdExclusionClause4Era(formData?.transferDate)
+                      ? `장기거주 소득공제 배제 (${TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE}·§104⑦)`
+                      : "장기보유특별공제 배제 (소득세법 §95② 본문 괄호·§104⑦)") +
                     (excl.fromFallback
                       ? " ※ 다른 보유 주택 목록 미입력 — 「세대 보유 주택 수」로 판정한 근사입니다."
                       : "")
@@ -642,7 +648,7 @@ export function MixedUseCalculationSections({
                   value={`△ ${fmt(c.longTermDeductionAmount)}`}
                   formula={
                     unregistered
-                      ? LTHD_EXCLUSION_LABEL.unregistered
+                      ? lthdExclusionLabel("unregistered", formData?.transferDate)
                       : rates
                       ? `토지분 ${fmtPlain(rates.land.echo.taxableGain)} × ${fmtPct(rates.land.echo.longTermRate)}${yrs(rates.land.echo.holdingYears)} = ${fmtPlain(rates.land.echo.longTermDeduction)}` +
                         ` + 건물분 ${fmtPlain(rates.building.echo.taxableGain)} × ${fmtPct(rates.building.echo.longTermRate)}${yrs(rates.building.echo.holdingYears)} = ${fmtPlain(rates.building.echo.longTermDeduction)}`

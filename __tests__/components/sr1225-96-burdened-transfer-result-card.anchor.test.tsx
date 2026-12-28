@@ -36,8 +36,8 @@ describe("SR1225-96 부담부증여 결과 카드 — 장기보유특별공제 �
     expect(r.lthdExclusionReason).toBe("multi_house_surcharge");
     const { container } = render(<BurdenedTransferTaxResultCard transferTaxResults={[r as unknown as TransferTaxResult]} transferDate="2026-07-01" />);
     const text = container.textContent ?? "";
-    expect(text).toContain(`장기보유특별공제: ${LTHD_EXCLUSION_LABEL.multi_house_surcharge}`);
-    expect(text).not.toContain("장기보유특별공제: 해당 없음");
+    expect(text).toContain(LTHD_EXCLUSION_LABEL.multi_house_surcharge);
+    expect(text).not.toContain("장기보유특별공제: ");
     expect(text).toContain("60% (중과 20%p 포함)");
   });
 

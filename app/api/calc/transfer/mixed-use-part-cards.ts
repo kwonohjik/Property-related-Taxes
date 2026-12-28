@@ -100,6 +100,8 @@ export function buildMixedUsePartCards(
   onRentalNotices?: (notices: string[]) => void,
   /** SR1225-22 — 서브엔진이 중과 판정에 쓴 양도 주택 기준시가. 호출부가 카드 명부 양도 행에 싣는다(`mixed-use-roster-facts.ts`). */
   onSellingStd?: (price: number) => void,
+  /** D1-V8 — 겸용 엔진의 §99의3 등 소득 차감 «적용 불가» 사유. 주택 카드가 비과세로 끝나면 카드 엔진은 평가하지 않아 호출부가 결과 `warnings`에 싣는다. */
+  onSkippedDeduction?: (notice: string) => void,
 ): TransferTaxItemInput[] {
   const r = calcMixedUseTransferTax(partTransferPrice, transferDate, mixedAsset, rates);
   if (r.burdenedGift) onBgDetail?.(r.burdenedGift);
@@ -110,6 +112,8 @@ export function buildMixedUsePartCards(
     if (r.surchargeSellingStd.notices.length > 0) onNblDeemNotices?.(r.surchargeSellingStd.notices); // 소형·지방 저가주택 기준시가 범위 고지(SR1225-22)
   }
   if (r.rentalResidenceNotices) onRentalNotices?.(r.rentalResidenceNotices);
+  const skipped = r.steps.find((s) => s.id === "income-deduction-new-housing" && s.title.includes("적용 불가"));
+  if (skipped) onSkippedDeduction?.(`${skipped.title}: ${skipped.values[0]?.label} — ${skipped.legalBasis}`);
   /**
    * 2022.1.1. 전 양도는 엔진이 전부 0인 거부 결과를 낸다. 단건은 그 결과를 그대로 보여 주지만 여기서는 0인 파트 카드가 합산에 섞여
    * 겸용 주택이 **조용히 빠졌다**(실측 2026-10-18). ⑧이 먼저 막고, API 직접 호출은 여기서 400으로 막는다(주 자산·컴패니언 공통 지점).

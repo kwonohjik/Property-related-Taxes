@@ -672,7 +672,7 @@ export function countEffectiveHouses(
     }
 
     // MHS2612-P11D — 면적 미입력으로 12호 가·나목을 적용하지 않은 행: 산입이 확정된 행(세컨드홈 배제 뒤)에만 확인 필요 경고
-    if (isSmallNewHouseAreaMissing(house, transferDate)) warnings.push(smallNewHouseAreaMissingWarning(house));
+    if (isSmallNewHouseAreaMissing(house, transferDate)) warnings.push(smallNewHouseAreaMissingWarning(house, sellingHouseId, houses));
     count++;
   }
 

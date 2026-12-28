@@ -70,7 +70,7 @@ describe("SR1225-137 비교할 주소가 없으면 불성립 + 확인 필요", (
     expect([r.effectiveHouseCount, r.totalTax, cExcluded(r)]).toEqual([3, THREE, false]);
     expect(noticeCount(r, NO_ADDRESS)).toBe(1);
     // SR1225-44 (A3-V8) — 코드가 없는 쪽은 후보 자신이다
-    expect(r.notices.find((n) => NO_ADDRESS.test(n))).toContain("소재지 법정동 코드가 없는 주택: 주택 c)");
+    expect(r.notices.find((n) => NO_ADDRESS.test(n))).toContain("소재지 법정동 코드가 없는 주택: 보유 주택(2026-03-01 취득))");
     expect(r.notices.join("\n")).not.toMatch(OLD_UNVERIFIED);
   });
 
@@ -121,7 +121,7 @@ describe("SR1225-137 비교할 주소가 없으면 불성립 + 확인 필요", (
     expect([r.effectiveHouseCount, r.totalTax, cExcluded(r)]).toEqual([3, THREE, false]);
     expect(noticeCount(r, NO_ADDRESS)).toBe(1);
     // SR1225-44 (A3-V8) — 코드가 없는 쪽은 분양권 a다
-    expect(r.notices.find((n) => NO_ADDRESS.test(n))).toContain("소재지 법정동 코드가 없는 주택: 분양권 a)");
+    expect(r.notices.find((n) => NO_ADDRESS.test(n))).toContain("소재지 법정동 코드가 없는 주택: 분양권(2023-01-01 취득))");
   });
 
   it("AD-9 양도 주택 주소 없음(판정 메뉴) — 기본값 지역 구분으로 다름을 확정하지 않는다 · 산입 + 확인 필요", async () => {

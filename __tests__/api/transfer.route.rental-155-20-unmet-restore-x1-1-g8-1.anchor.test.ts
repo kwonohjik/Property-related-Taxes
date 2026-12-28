@@ -716,7 +716,7 @@ describe("M 말소된 임대 호 — 영 §167의3①2호 단서 (#20 C 후속)"
     const s = await single(form([cancelledRow("auto", { rentalCancelledDate: "2020-08-17" })], { contractTotalPrice: "1,500,000,000" }));
     expect(mh(s).surchargeType).toBe("none");
     const warnings = ((s.raw.multiHouseSurchargeEvaluation as Obj).warnings ?? []) as string[];
-    expect(warnings.some((w) => w.includes("주택 h4:") && w.includes("멸실된 주택이면 부칙 제7조에 따라 자동말소된 것으로 볼 수 없다는 해석"))).toBe(true);
+    expect(warnings.some((w) => w.includes("보유 주택(2016-01-01 취득):") && w.includes("멸실된 주택이면 부칙 제7조에 따라 자동말소된 것으로 볼 수 없다는 해석"))).toBe(true);
   });
 
   it("M-6 ★ 명부 행 — 「임대사업자 말소일」 + 자동말소면 2호(10호 배제), 미선택·자진말소면 중과 2주택 + 확인 필요 고지", async () => {
@@ -727,10 +727,10 @@ describe("M 말소된 임대 호 — 영 §167의3①2호 단서 (#20 C 후속)"
     expect(mh(auto).exclusionReasons.map((x) => x.type)).toEqual(["only_general_two_house"]);
     const none = await roster("");
     expect(mh(none).surchargeType).toBe("multi_house_2");
-    expect(cancelNotice(none)[0]).toContain("주택 h4: 임대사업자 등록이 말소됐는데 말소 사유를 고르지 않아");
+    expect(cancelNotice(none)[0]).toContain("보유 주택(2016-01-01 취득): 임대사업자 등록이 말소됐는데 말소 사유를 고르지 않아");
     const vol = await roster("voluntary");
     expect(mh(vol).surchargeType).toBe("multi_house_2");
-    expect(cancelNotice(vol)[0]).toContain("주택 h4: 자진말소");
+    expect(cancelNotice(vol)[0]).toContain("보유 주택(2016-01-01 취득): 자진말소");
   });
 
   it("M-7 ④ — 말소 사유는 말소 토글·말소일이 있을 때만 보낸다(카드 · 명부)", async () => {

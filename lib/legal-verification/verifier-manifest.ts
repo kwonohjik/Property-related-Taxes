@@ -12,6 +12,7 @@
 import type { VerificationRule } from "./verifier-types";
 import { TRANSFER_ADDITIONS } from "./manifest/additions-transfer";
 import { TRANSFER_DECREE_ADDITIONS } from "./manifest/additions-transfer-decree";
+import { TRANSFER_DECREE_OVERSEAS_ADDITIONS } from "./manifest/additions-transfer-decree-overseas";
 import { TRANSFER_DECREE_UNSOLD98_ADDITIONS } from "./manifest/additions-transfer-decree-unsold98";
 import { TRANSFER_GIFT_RESALE_101_ADDITIONS } from "./manifest/additions-transfer-gift-resale-101";
 import { TRANSFER_RELATED_PRICE_ADDITIONS } from "./manifest/additions-transfer-related-price";
@@ -383,6 +384,7 @@ export const VERIFICATION_MANIFEST: VerificationRule[] = [
   ...BASE_MANIFEST,
   ...TRANSFER_ADDITIONS,
   ...TRANSFER_DECREE_ADDITIONS,
+  ...TRANSFER_DECREE_OVERSEAS_ADDITIONS,
   ...TRANSFER_DECREE_SURCHARGE_ADDITIONS,
   ...TRANSFER_DECREE_NBL_HO_ADDITIONS,
   ...TRANSFER_DECREE_UNSOLD98_ADDITIONS,

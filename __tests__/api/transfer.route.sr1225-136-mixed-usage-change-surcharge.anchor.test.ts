@@ -165,7 +165,7 @@ describe("SR1225-136 결정 14 — 바꾼 부분은 15호에서 빼지 않는다
     const form = mkForm({ assets: [asset], houses: D3 });
     const single = await run(form);
     expect(single.tax).toBe(tax);
-    expect(single.result.housingPart.exemptBasis).toBe("일시적 2주택 (§155①) · 농어촌주택 제외 (§155⑦)");
+    expect(single.result.housingPart.exemptBasis).toBe("일시적 2주택 (§155①) · 농어촌주택 제외 (§155⑦2호 이농)");
     expect(count(single.warnings, "「소득세법 시행령 §155⑦ 농어촌주택을 뺀 §155①」에 따라 1세대1주택으로 보아")).toBe(1);
     expect(single.result.multiHouseSurcharge.exclusionReasons.map((r: J) => r.type)).toEqual(["temporary_two_house"]);
     // 전액 비과세(11억 · 용도변경 없음)면 세율 행이 없다

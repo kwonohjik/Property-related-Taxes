@@ -109,7 +109,7 @@ async function mixed(over: Record<string, unknown>, mixedUseOver: Record<string,
 
 const BASIS_LABEL = {
   uoc: "수도권 밖 부득이한 사유 주택 (§155⑧)",
-  rural: "농어촌주택 (§155⑦)",
+  rural: "농어촌주택 (§155⑦1호 상속)",
   cult: "문화유산 주택 (§155⑥1호)",
 } as const;
 

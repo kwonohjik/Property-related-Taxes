@@ -22,6 +22,8 @@ import type { Rental97Result } from "./transfer-reductions/types";
 import { applyFairMarketRatio } from "./tax-utils";
 import { shouldApplyRental973Special, table2ProvisoExcludedReason } from "./transfer-tax-lthd-rental97";
 import { splitLthdEchoWithRental97 } from "./transfer-tax-lthd-rental97-split";
+import { isLthdExclusionClause4Era } from "./legal-codes/transfer-lthd-exclusion";
+import { TRANSFER_AMENDMENT_2027 } from "./legal-codes/transfer-amendment-2027";
 import type { MixedPartLthdEcho, MixedUseAssetInput, MixedUseHousingPart } from "./types/transfer-mixed-use.types";
 
 const PARTS = ["land", "building"] as const;
@@ -59,7 +61,7 @@ export function applyMixedRental97(args: {
     return {
       housingPart,
       notice:
-        "선택한 장기보유특별공제 특례(조세특례제한법 §97의3①·§97의4①)는 이 계산에 반영되지 않았습니다 — 주택부분이 장기보유특별공제를 배제하는 자산입니다(소득세법 §95② 괄호).",
+        `선택한 장기보유특별공제 특례(조세특례제한법 §97의3①·§97의4①)는 이 계산에 반영되지 않았습니다 — 주택부분이 장기보유특별공제를 배제하는 자산입니다(${isLthdExclusionClause4Era(transferDate) ? TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION : "소득세법 §95② 괄호"}).`,
     };
   }
   const gains = { land: Math.max(partLthd.land.taxableGain, 0), building: Math.max(partLthd.building.taxableGain, 0) };

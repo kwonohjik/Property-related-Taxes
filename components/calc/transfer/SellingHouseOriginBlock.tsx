@@ -59,7 +59,7 @@ export function SellingHouseOriginBlock({ asset, onUpdate, judgmentMenu = false,
   const kind = asset.sellingHouseRebuildKind;
   const nonHouse = kind === "original_member_non_house";
   return (
-    <ToneCard tone="violet" sectionNum="양도 주택 취득 경위" bodyClassName="space-y-2.5" title={`양도하는 주택은 어떻게 취득했습니까${noHouseRows ? "" : " (일시적 2주택)"}`}>
+    <ToneCard tone="violet" bodyClassName="space-y-2.5" title={`양도하는 주택은 어떻게 취득했습니까${noHouseRows ? "" : " (일시적 2주택)"}`}>
       <p className="text-micro text-muted-foreground" data-testid="selling-house-origin-intro">
         {noHouseRows ? (
           <>헐고 다시 지은 주택이나 원조합원 주택이면 해당하는 것을 고르세요 — 위기 취득 특례와 다주택 중과 한시 유예 판정에 쓰입니다. 해당하지 않으면 「일반 취득」을 두세요.</>

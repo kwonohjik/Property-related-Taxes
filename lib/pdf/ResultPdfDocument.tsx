@@ -172,6 +172,8 @@ import { TransferConfirmPdfNotes, transferPdfConfirmLines } from "./sections/tra
 import type { RegulatedAssumptionPdfGroup } from "@/lib/calc/regulated-area-assumption-text";
 import type { FilingHeadPdfRow } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { displayLocalDueDate } from "@/lib/calc/filing-deadline";
+import { FiledFrom2027PdfNote } from "./FiledFrom2027PdfNote";
+import type { FiledFrom2027PdfNoteLine } from "@/lib/calc/surcharge-relief-scope";
 
 
 function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionIds?: string[] }) {
@@ -607,6 +609,9 @@ export function ResultPdfDocument({
         {/* 조정대상지역 주소 문자열 판정 가정 — 화면 줄처럼 항목 선택과 무관하게 싣는다(결과뷰가 같은 leaf로 만든 값). */}
         {(taxType === "transfer" || taxType === "transfer_multi") && (
           <RegulatedAssumptionPdfNote groups={inputData?.regulatedAreaAssumptions as RegulatedAssumptionPdfGroup[] | undefined} />
+        )}
+        {(taxType === "transfer" || taxType === "transfer_multi") && (
+          <FiledFrom2027PdfNote notes={inputData?.filedFrom2027Notes as FiledFrom2027PdfNoteLine[] | undefined} />
         )}
         {/* 확인이 필요한 사항 — 맨 위 금액 카드에도 걸리는 사항이라 항목 선택과 무관하게 싣는다. */}
         <TransferConfirmPdfNotes lines={confirmLines} />

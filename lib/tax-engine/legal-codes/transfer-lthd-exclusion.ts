@@ -45,3 +45,16 @@ export function isLthdExclusionClause4Era(transferDate: Date | string | undefine
 export function lthdExclusionLabel(reason: LthdExclusionReason, transferDate?: Date | string): string {
   return (isLthdExclusionClause4Era(transferDate) ? LTHD_EXCLUSION_LABEL_2028[reason] : undefined) ?? LTHD_EXCLUSION_LABEL[reason];
 }
+
+/** 2028.1.1. 이후 배제의 근거(§95④ 각 호) — 그 밖의 사유 · 그 전 양도는 undefined(호출부의 종전 근거를 쓴다). */
+export function lthdExclusionBasis(reason: LthdExclusionReason, transferDate?: Date | string): string | undefined {
+  if (!isLthdExclusionClause4Era(transferDate)) return undefined;
+  if (reason === "unregistered") return TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_UNREGISTERED;
+  return reason === "multi_house_surcharge" ? TRANSFER_AMENDMENT_2027.LTHD_EXCLUSION_SURCHARGE : undefined;
+}
+
+/** 양도일이 없는 화면(자산 breakdown) — 엔진 산식에 실린 배제 문구의 연혁을 따른다. */
+export function lthdExclusionLabelFromSteps(reason: LthdExclusionReason, steps: readonly { formula?: string }[] | undefined): string {
+  const clause4 = lthdExclusionLabel(reason, "2028-01-01");
+  return steps?.some((s) => s.formula?.includes(clause4)) ? clause4 : LTHD_EXCLUSION_LABEL[reason];
+}

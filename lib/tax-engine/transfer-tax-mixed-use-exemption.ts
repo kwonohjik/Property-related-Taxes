@@ -606,6 +606,7 @@ export function judgeMixedUseOneHouseExemption(
         mergeFacts: exemptionDeemedInput,
         rentalResidenceDeemed: rentalResidence?.deemed === true,
         ruralOverlap: ruralOverlapDeemed,
+        ruralKind: declared?.ruralHouse?.kind,
         heritageOverlap: heritageOverlapDeemed,
         special155Basis: houseCountOkWithoutSpecial155 ? undefined : special155Basis,
         decisiveProviso,

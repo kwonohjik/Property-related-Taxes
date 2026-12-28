@@ -52,6 +52,8 @@ interface Props {
     /** 자산별 §97②2호 단서 swap echo(`PerPropertyBreakdown.filingDisplay`)·엔진 필요경비 — 상가 환산 카드 양도차익 산식(R-c01-04). */
     filingDisplay?: { swapApplied?: boolean };
     necessaryExpense?: number;
+    /** 자산별 breakdown의 산식 step — 양도일이 없는 카드가 장특 배제 문구의 연혁(2028.1.1.)을 읽는다. */
+    steps?: readonly { formula?: string }[];
   };
   /**
    * 상가 환산 카드(§164⑥)가 쓰는 자산-수준 금액.
@@ -136,7 +138,7 @@ export function ValuationDetailCards({
       )}
       {/* MHS2612-MS-16·MS-24 — 기산일 근거 줄(다건·일괄 breakdown은 pickValuationDetails가 echo를 싣는다) */}
       {surchargeShown && (
-        <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} lthdExclusionReason={result.lthdExclusionReason} />
+        <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} lthdExclusionReason={result.lthdExclusionReason} steps={result.steps} />
       )}
       {result.nonBusinessLandJudgmentDetail && (
         <NonBusinessLandResultCard

@@ -67,7 +67,7 @@ import { landOnlyAppurtenantHouseYears } from "./land-only-owner-household";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
 import { showsSurchargeJudgment } from "./transfer-tax-surcharge-predicate";
 import { qualifiesRentalResidenceDeeming } from "./transfer-tax-surcharge-house-set";
-import { RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE } from "./transfer-tax-rental-housing-step-notices";
+import { rentalSurchargeLthdExcluded } from "./transfer-tax-rental-housing-step-notices";
 import { buildRentalSpecialNotices } from "./transfer-tax-rental-housing-step-notices";
 import { pushRentalTaxStageSteps } from "./transfer-tax-rental-housing-step-notices";
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
@@ -116,8 +116,7 @@ function resolveHighValueDenominator(effectiveInput: TransferTaxInput): number {
  * D-2 — 다주택 중과가 붙는 주택은 장기보유특별공제 대상에서 빠진다(소득세법 §95② 괄호 「제104조제7항 각 호에 따른 자산은 제외」).
  * 일반 경로는 L-1(`transfer-tax-lthd.ts`)이 같은 조건으로 배제한다. 계획서 `docs/00-pm/rental-155-20-review-fixes.plan.md` PR-2.
  */
-export const RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE =
-  "다주택 중과세율을 적용하는 주택이라 장기보유특별공제를 적용하지 않았습니다(소득세법 §95② — 제104조제7항 각 호에 따른 자산은 공제 대상에서 제외).";
+export { RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE } from "./transfer-tax-rental-housing-step-notices";
 
 export function runRentalHousingExceptionStep(
   args: RentalHousingStepArgs,
@@ -245,9 +244,7 @@ export function runRentalHousingExceptionStep(
     : { ...surchargeForLthd, isSurchargeCase: false, isSurchargeApplied: false };
   // 위기 취득(부칙 §14① — 세율만 기본세율)이면 「중과세율을 적용하는 주택」이라는 문구가 사실과 맞지 않아 상수를 가른다.
   const surchargeLthdNotice = lthdExcludedBySurcharge
-    ? surchargeForLthd.rateSurchargeStatutoryExcluded
-      ? RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE
-      : RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE
+    ? rentalSurchargeLthdExcluded(effectiveInput.transferDate, surchargeForLthd.rateSurchargeStatutoryExcluded).notice
     : undefined;
   const calcRhe = (rhInput: RentalHousingExceptionInput, eligibilityOverride?: EligibilityResult) => calculateRentalHousingException(
     rhInput,

@@ -16,6 +16,7 @@ import type { CalculationStep } from "./types/transfer.types";
 import type { NblPartLthdDetail, UsageConversionDetail } from "./types/transfer-result.types";
 import type { FbLthdSliceDetail } from "./types/fb-lthd.types";
 import { TRANSFER, lthdExclusionLabel } from "./legal-codes/transfer";
+import { lthdExclusionBasis } from "./legal-codes/transfer-lthd-exclusion";
 import { TRANSFER_REDUCTION_ARTICLE } from "./legal-codes/transfer-house";
 import { applyRate, applyRateFraction } from "./tax-utils";
 import type { Rental97Result } from "./transfer-reductions/types";
@@ -253,7 +254,10 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
           holdingPeriodStr,
         ].filter(Boolean).join(" | "),
     amount: longTermHoldingDeduction,
-    legalBasis: conv ? TRANSFER.LONG_TERM_DEDUCTION_CONVERSION : TRANSFER.LONG_TERM_DEDUCTION,
+    // 2028.1.1. 이후 배제의 근거는 산식 문구와 같이 §95④ 각 호다(배율 초과 토지 공제가 남으면 종전 근거)
+    legalBasis:
+      (lthdExcluded && longTermHoldingDeduction === 0 && lthdExclusionBasis(lthdExclusionReason!, transferDate)) ||
+      (conv ? TRANSFER.LONG_TERM_DEDUCTION_CONVERSION : TRANSFER.LONG_TERM_DEDUCTION),
   });
 
   // STEP 4.1·4.2: 1세대1주택 특례(표2) 적용 시 보유분/거주분 sub-step 정식 emit.

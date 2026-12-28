@@ -45,6 +45,8 @@ export function buildMixedUseCompanionItems(
     onMixedBgDetail?: (assetId: string, breakdown: MixedUseBurdenedGiftBreakdown) => void;
     /** 배율 초과분 수용 의제·유예 고지 수집(NBL2611-C5) — `bundled-route.ts`가 결과 `warnings`에 싣는다. */
     onNblNotices?: (notices: string[]) => void;
+    /** D1-V8 — 겸용 엔진의 소득 차감 «적용 불가» 사유 수집(자산 id 키) */
+    onMixedSkippedDeduction?: (assetId: string, notice: string) => void;
     /** SR1225-22 — 중과 판정에 쓴 양도 주택 기준시가 수집(자산 id 키) */
     onMixedSellingStd?: (assetId: string, price: number) => void;
     /**
@@ -186,5 +188,6 @@ export function buildMixedUseCompanionItems(
     asset.onNblNotices ? (n) => asset.onNblNotices!(n.map((t) => (asset.assetLabel ? `[${asset.assetLabel}] ${t}` : t))) : undefined,
     asset.rentalResidence?.onNotices,
     asset.onMixedSellingStd ? (price) => asset.onMixedSellingStd!(asset.assetId, price) : undefined,
+    (n) => asset.onMixedSkippedDeduction?.(asset.assetId, asset.assetLabel ? `[${asset.assetLabel}] ${n}` : n),
   );
 }

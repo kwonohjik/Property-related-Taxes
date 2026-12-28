@@ -22,11 +22,12 @@ import { calcLongTermRate } from "@/lib/tax-engine/transfer-tax-mixed-use-helper
 import { mixedPartLthdRates } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedPartLthdExpr } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
 import { mixedUsageChangeLthdSplit } from "@/lib/tax-engine/transfer-tax-mixed-use-inheritance";
-import { USAGE_CHANGE_SURCHARGE_LTHD_TEXT } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
+import { usageChangeSurchargeLthdText } from "@/components/calc/results/mixed-use/MixedUseUsageChangeRows";
 import type { MixedPartLthdEcho } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 import { sumSplitLthdAmounts } from "@/lib/tax-engine/transfer-tax-split-display";
 import { buildLthdFallbackFormulas } from "./DetailedStatementLthdFormulas";
 import { LTHD_982_RESIDENCE_FORMULA } from "./DetailedStatementLthdFormulas";
+import { lthdExclusionBasis } from "@/lib/tax-engine/legal-codes/transfer-lthd-exclusion";
 import { unsold982RateText } from "@/lib/tax-engine/transfer-reductions/unsold-hybrid-p4";
 import { TRANSFER_REDUCTION_ARTICLE } from "@/lib/tax-engine/legal-codes/transfer";
 import {
@@ -297,7 +298,8 @@ export function setLongTermDeductionItems(
   const lthHoldingFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthHoldingTableFormula;
   const lthResidenceFallbackFormula = noLthd ? NO_LTHD_FORMULA : lthResidenceTableFormula;
   // 배제 사유(미등기·중과 등)로 0원인 결과도 어느 표로 계산한 것이 아니다 — 근거는 표 없이 §95②(비고가 배제 사유를 말한다).
-  const lthdPartBasis = noLthd || (lthdExclusionLabel && totalLth <= 0) ? "소득세법 §95②" : tableBasis;
+  const exclusionBasis = result.lthdExclusionReason && lthdExclusionBasis(result.lthdExclusionReason, transferDate); // 2028.1.1. 이후 §95④
+  const lthdPartBasis = lthdExclusionLabel && totalLth <= 0 ? (exclusionBasis ?? "소득세법 §95②") : noLthd ? "소득세법 §95②" : tableBasis;
 
   const holdingBaseNote = lthdExclusionLabel
     ? lthdExclusionLabel
@@ -352,7 +354,7 @@ export function setLongTermDeductionItems(
       const origExempt = ol.gain <= 0 && ob.gain <= 0;
       // SR1225-136(결정 14) — 바꾼 부분에만 다주택 중과가 걸리면 그 부분 장특은 배제다
       const changedHold = h.usageChangePart?.surchargeLthdExcluded
-        ? `바꾼 부분 ${amt(cl.gain + cb.gain)} — ${USAGE_CHANGE_SURCHARGE_LTHD_TEXT}`
+        ? `바꾼 부분 ${amt(cl.gain + cb.gain)} — ${usageChangeSurchargeLthdText(transferDate)}`
         : cl.rate === cb.rate
           ? `바꾼 부분 ${amt(cl.gain + cb.gain)} × 표1 ${pct(cl.rate)} = ${amt(cl.deduction + cb.deduction)}`
           : `바꾼 부분 토지 ${amt(cl.gain)} × 표1 ${pct(cl.rate)} = ${amt(cl.deduction)} + 건물 ${amt(cb.gain)} × 표1 ${pct(cb.rate)} = ${amt(cb.deduction)}`;
