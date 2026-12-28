@@ -16,6 +16,7 @@ import type {
 } from "./types/inheritance-deduction-detail.types";
 import type { TaxBracket } from "./types";
 import { INH } from "./legal-codes";
+import { isLumpSumFixedByLateFiling } from "./deductions/inheritance-deduction-items";
 import {
   calcInheritanceDeductions,
   computePriorGiftDeductionForLimit,
@@ -241,6 +242,9 @@ export function runInheritanceDeductionStep(
   const deductionInput = {
     ...input.deductionInput,
     foreignAddressHeir: input.foreignAddressHeir, // §67④ — §23·가업 임원 취임의 신고기한(200% 판정 PASS1도 같은 기한)
+    lateFiledBefore2020: // §21① 단서 — 2020.1.1. 전 기한후신고
+      input.filingPenalty?.filingStatus === "late" &&
+      isLumpSumFixedByLateFiling(input.filingPenalty.actualFilingDate),
     spouseActualAmount:
       typedSpouseActual ?? (splitActualAmountTable ?? defaultActualAmountTable)?.actualAmount,
   };

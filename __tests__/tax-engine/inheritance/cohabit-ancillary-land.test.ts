@@ -17,6 +17,10 @@ import { describe, it, expect } from "vitest";
 import {
   applyAncillaryLandLimit,
 } from "@/lib/tax-engine/deductions/inheritance-deductions";
+import { ancillaryLandRatio } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
+import type { Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const METRO = "metro_residential_commercial_industrial" as const;
 
@@ -135,5 +139,75 @@ describe("G4 §23의2① 주택부수토지 면적한도 — applyAncillaryLandL
     const r = applyAncillaryLandLimit(0, 300, METRO, 500_000_000, 600_000_000);
     expect(r.limitReductionAmount).toBe(500_000_000);
     expect(r.adjustedHousePrice).toBe(0);
+  });
+});
+
+/**
+ * N-45 — 수도권 주거·상업·공업지역 3배(소득령 §154⑦1호가)는 2022.1.1. 시행이다.
+ * 2021.12.31. 이전 상속은 당시 시행령의 도시지역 5배를 쓴다.
+ */
+describe("N-45 주택부수토지 배율의 시행일 (소득령 §154⑦1호)", () => {
+  it("헬퍼 — 경계 전일 5배 · 당일 3배 · 그 밖은 양쪽 10배", () => {
+    expect(ancillaryLandRatio(METRO, "2021-12-31")).toBe(5);
+    expect(ancillaryLandRatio(METRO, "2022-01-01")).toBe(3);
+    expect(ancillaryLandRatio(METRO)).toBe(3);
+    expect(ancillaryLandRatio("metro_green", "2021-12-31")).toBe(5);
+    expect(ancillaryLandRatio("non_metro", "2021-12-31")).toBe(5);
+    expect(ancillaryLandRatio("other", "2021-12-31")).toBe(10);
+    expect(ancillaryLandRatio("other", "2022-01-01")).toBe(10);
+  });
+
+  const son: Heir = {
+    id: "c1",
+    relation: "child",
+    name: "자녀",
+    birthDate: "1980-01-01",
+    isCohabitant: true,
+    cohabitStartDate: "2000-01-01",
+  };
+  const make = (deathDate: string, ancillaryLandArea: number): InheritanceTaxInput => ({
+    decedentType: "resident",
+    deathDate,
+    estateItems: [
+      {
+        id: "house",
+        category: "real_estate_apartment",
+        name: "주택",
+        marketValue: 600_000_000,
+        isCohabitantHouse: true,
+        heirAllocations: [{ heirId: "c1", amount: 600_000_000 }],
+      },
+      { id: "cash", category: "cash", name: "현금", marketValue: 3_000_000_000 },
+    ],
+    funeralExpense: 0,
+    funeralIncludesBongan: false,
+    debts: 0,
+    preGiftsWithin10Years: [],
+    heirs: [son],
+    deductionInput: {
+      heirs: [son],
+      deathDate,
+      cohabitHouseStdPrice: 600_000_000,
+      cohabitHouseRightType: "house",
+      ancillaryLandStdPrice: 500_000_000,
+      ancillaryBuildingStdPrice: 100_000_000,
+      buildingFootprintArea: 100,
+      ancillaryLandArea,
+      ancillaryLandRegion: METRO,
+    },
+    creditInput: { isFiledOnTime: true },
+  });
+
+  it.each([
+    ["2021-12-31", 500, 600_000_000, 0, 812_860_000],
+    ["2022-01-01", 500, 400_000_000, 200_000_000, 890_460_000],
+    ["2021-12-31", 600, 516_666_667, 83_333_333, 845_193_333],
+    ["2019-06-01", 500, 480_000_000, 0, 859_420_000],
+    ["2016-01-01", 500, 480_000_000, 0, 797_400_000],
+  ])("상속 %s · 토지 %d㎡ → 공제 %d · 차감 %d · 결정 %d", (date, area, deduction, reduction, tax) => {
+    const r = calcInheritanceTax(inheritanceTaxInputSchema.parse(make(date, area)) as InheritanceTaxInput);
+    expect(r.deductionDetail.cohabitationDeduction).toBe(deduction);
+    expect(r.deductionDetail.cohabitDeductionDetail?.ancillaryLandLimitReduction).toBe(reduction);
+    expect(r.finalTax).toBe(tax);
   });
 });

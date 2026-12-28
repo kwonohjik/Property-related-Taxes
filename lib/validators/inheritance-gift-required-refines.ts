@@ -7,6 +7,8 @@
  */
 import { familyBusinessInputIssues } from "@/lib/calc/family-business-input-issues";
 import { familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
+import { validateFamilyBusinessEnterpriseSize } from "@/lib/calc/inheritance-validate-items";
+import { usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { substituteGroupRankMixedIssue } from "@/lib/calc/inheritance-validate-substitute";
 import { nomineeAggregationGate } from "@/lib/tax-engine/gift-nominee-trust-era";
@@ -304,6 +306,13 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   const med = cohabitMedicalUnanswered(d.deductionInput.heirs as Heir[], d.deathDate);
   if (med)
     add(ctx, ["deductionInput", "heirs", med.heirIndex, "cohabitReasons", med.reasonIndex, "needsOverOneYearTreatment"], med.message);
+  // §18의2 중견 매출 — 칸이 상속개시일에 따라 달라 ⑧과 같은 함수를 여기서 부른다(중소 자산총액은 가업 스키마가 본다)
+  const fbSize = (d.deductionInput as InheritanceDeductionInput).familyBusiness;
+  if (fbSize?.enterpriseSize === "medium") {
+    const message = validateFamilyBusinessEnterpriseSize(fbSize, d.deathDate || undefined);
+    if (message)
+      add(ctx, ["deductionInput", "familyBusiness", usesPriorYearRevenue(d.deathDate) ? "priorYearRevenue" : "averageRevenue3Y"], message);
+  }
   // §18의2 가업상속인·재직구간·추가 가업 재산 — ⑧과 같은 술어
   for (const iss of familyBusinessInputIssues(d.deductionInput as InheritanceDeductionInput, d.deductionInput.heirs as Heir[], d.estateItems as EstateItem[], d.deathDate))
     add(ctx, ["deductionInput", "familyBusiness", ...iss.path], iss.message);

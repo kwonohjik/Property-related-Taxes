@@ -15,6 +15,7 @@
 
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
+import { isLumpSumFixedByLateFiling } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import type { FormState } from "./shared";
 import { resolveInheritanceFilingStatus } from "./shared";
 import type { Step4Autos } from "./steps";
@@ -86,7 +87,11 @@ export function InheritanceReviewSummary({
   // 적용 예정 공제 — buildInput과 동일 fallback(입력값 또는 자동 도출값) 기준.
   const deductions: string[] = [];
   deductions.push(
-    form.isUnfiled ? "일괄공제 5억(무신고 §21① 단서)" : "일괄공제 / 기초+인적(큰 금액)",
+    form.isUnfiled
+      ? "일괄공제 5억(무신고 §21① 단서)"
+      : resolveInheritanceFilingStatus(form) === "late" && isLumpSumFixedByLateFiling(form.lateFilingDate)
+        ? "일괄공제 5억(2020.1.1. 전 기한후신고 §21① 단서)"
+        : "일괄공제 / 기초+인적(큰 금액)",
   );
   if (hasSpouse) deductions.push("배우자공제");
   if (has(form.netFinancialAssets) || autos.netFin.value > 0)

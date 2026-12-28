@@ -94,6 +94,8 @@ export interface LumpSumComparisonDetail {
   spouseSoleHeirExclusion: boolean;
   /** §21① 단서 — 무신고로 일괄공제 5억 고정 여부 (2026-06-07) */
   forcedByUnfiled?: boolean;
+  /** §21① 단서 — 2020.1.1. 전 기한후신고로 일괄공제 5억 고정 여부 */
+  forcedByPre2020LateFiling?: boolean;
 }
 
 // ============================================================

@@ -10,6 +10,7 @@
 
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { familyBusinessDirectYears } from "@/lib/tax-engine/deductions/family-business";
+import { deductsFamilyBusinessSecuredDebt } from "@/lib/tax-engine/deductions/family-business-value";
 import type { FormState, FormSet } from "./shared";
 
 const YEARS_INPUT_CLASS =
@@ -23,6 +24,8 @@ export function FamilyBusinessDirectInputs({ form, set }: { form: FormState; set
     fb && (fb.additionalFamilyBusinesses?.length ?? 0) > 0
       ? familyBusinessDirectYears({ familyBusiness: fb })
       : undefined;
+  // 2017.2.7. 전 상속에는 담보채무를 빼는 규정이 없다 — 자산 평가와 같은 술어
+  const deducted = deductsFamilyBusinessSecuredDebt(form.deathDate) ? "담보채무·사업무관자산" : "사업무관자산";
   const setYears = (raw: string) => {
     const digits = raw.replace(/\D/g, "");
     set(fb ? { familyBusiness: { ...fb, operatingYears: Number(digits) } } : { familyBusinessYears: digits });
@@ -37,8 +40,8 @@ export function FamilyBusinessDirectInputs({ form, set }: { form: FormState; set
           onChange={(v) => set({ familyBusinessValue: v })}
           hint={
             fb
-              ? "비우면 「가업상속 재산」으로 분류한 자산에서 가업상속인이 받은 몫을 더합니다. 넣으면 이 금액을 씁니다 — 담보채무·사업무관자산을 뺀, 가업상속인이 받은 몫을 넣으세요."
-              : "담보채무·사업무관자산을 뺀, 가업상속인이 받은 가업재산가액 (경영 연수별 한도 적용). 다른 상속인이 받은 몫은 넣지 않습니다."
+              ? `비우면 「가업상속 재산」으로 분류한 자산에서 가업상속인이 받은 몫을 더합니다. 넣으면 이 금액을 씁니다 — ${deducted}을 뺀, 가업상속인이 받은 몫을 넣으세요.`
+              : `${deducted}을 뺀, 가업상속인이 받은 가업재산가액 (경영 연수별 한도 적용). 다른 상속인이 받은 몫은 넣지 않습니다.`
           }
         />
         {parseAmount(form.familyBusinessValue) > 0 && !fb && !usesDirectAmount && (

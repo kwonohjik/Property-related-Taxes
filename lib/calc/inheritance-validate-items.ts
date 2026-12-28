@@ -36,6 +36,8 @@ import { PRESUMED_CATEGORY_META } from "@/components/calc/inheritance/presumed/p
 import { checkMarriageBirthGiftRule } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { checkDeceasedDonorRule } from "@/lib/calc/prior-gift-deceased-rule";
 import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
+import { usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
+import { PRIOR_YEAR_REVENUE_BASIS, averageRevenueBasis } from "@/lib/calc/family-business-reason-label";
 import {
 } from "@/lib/calc/resident-number";
 
@@ -100,7 +102,7 @@ export function validateFamilyBusinessDates(
 }
 
 /**
- * ⑧ 기업 규모 요건(상증령 §15①3호·§15②3호) 필수 입력 검증 — IG-035.
+ * ⑧ 기업 규모 요건(상증령 §15①3호·§15②3호) 필수 입력 검증 — IG-035. 중견의 매출 칸은 상속개시일 시기별이다.
  *
  * 🔴 화면 hint는 「미입력 시 기준 미충족으로 처리」라고 안내했지만 엔진은 정반대다:
  * `(input.totalAssets ?? 0) >= 5천억`이라 **미입력(undefined)은 0으로 읽혀 규모 요건을 통과**한다
@@ -112,14 +114,19 @@ export function validateFamilyBusinessDates(
  * ⇒ 저장소 기본 원칙(「자동 안분 fallback 금지 — 미입력은 검증 오류로 차단」)대로 차단한다.
  */
 export function validateFamilyBusinessEnterpriseSize(
-  fb: { enterpriseSize?: "sme" | "medium"; totalAssets?: number; averageRevenue3Y?: number } | undefined,
+  fb: { enterpriseSize?: "sme" | "medium"; totalAssets?: number; averageRevenue3Y?: number; priorYearRevenue?: number } | undefined,
+  deathDate?: string,
 ): string | null {
   if (!fb) return null;
   if (fb.enterpriseSize === "sme" && fb.totalAssets == null) {
     return "자산총액을 입력하세요. (상증령 §15①3호 — 중소기업 규모 요건: 자산총액 5천억원 미만)";
   }
-  if (fb.enterpriseSize === "medium" && fb.averageRevenue3Y == null) {
-    return "직전 3년 평균 매출액을 입력하세요. (상증령 §15②3호 — 중견기업 규모 요건)";
+  if (fb.enterpriseSize === "medium") {
+    if (usesPriorYearRevenue(deathDate))
+      return fb.priorYearRevenue == null
+        ? `직전 사업연도 매출액을 입력하세요. (${PRIOR_YEAR_REVENUE_BASIS} — 중견기업 규모 요건)`
+        : null;
+    if (fb.averageRevenue3Y == null) return `직전 3년 평균 매출액을 입력하세요. (${averageRevenueBasis(deathDate)} — 중견기업 규모 요건)`;
   }
   return null;
 }
