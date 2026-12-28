@@ -149,6 +149,8 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
     judgmentMergeInputVisible(form) &&
     form.marriageDate &&
     form.parentalCareMergeDate &&
+    // N-12 — 주택 1채 + 권리 세대의 합가는 §156의2⑧⑨(§156의3⑥⑦) 축이라 §155④·⑤ 안내를 내지 않는다
+    deriveJudgmentHouseCount(form) > 1 &&
     deriveJudgmentHouseCount(form) !== 3
   ) {
     errors.push(

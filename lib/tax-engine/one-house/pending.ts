@@ -658,8 +658,8 @@ export function collectUndetermined(
   /**
    * §154① 거주요건 — 「언제까지 거주하면 충족」을 **구조적으로 낼 수 없다**.
    *
-   * 입력이 `residencePeriodMonths`(개월 수)뿐이고 **거주 개시일 필드가 없어** 역산이 불가능하다.
-   * 다른 축은 전부 기산일이 있어 `addYears`로 기한이 나오는데 이 축만 없다.
+   * 직접 입력은 개월 수뿐이라 **거주 개시일이 없어** 역산할 수 없다. 구간 입력(`residenceIntervals`)은 날짜가 있어도 앞으로의
+   * 거주를 모르므로 조건부 날짜를 내지 않는다(Q-13). 그래서 사유 문구만 입력 형태로 가른다(N-13).
    * ⇒ 기한을 지어내지 않고(`pending`에 넣지 않고), **거주요건이 실제로 미충족이라 과세로
    *   갈린 경우에만** 「이 축은 날짜를 못 냈다」고 밝힌다.
    *
@@ -680,8 +680,11 @@ export function collectUndetermined(
   ) {
     undetermined.push({
       id: "154-1-residence-deadline-unavailable",
-      reason:
-        "거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — 거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다.",
+      reason: `거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — ${
+        input.residenceIntervals?.length
+          ? "앞으로 언제까지 거주할지는 입력에 없기 때문입니다."
+          : "거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다."
+      }`,
     });
   }
 
