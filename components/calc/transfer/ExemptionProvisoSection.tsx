@@ -140,7 +140,7 @@ export function ExemptionProvisoSection({
   });
 
   return (
-    <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 space-y-2 dark:bg-violet-950/40">
+    <div data-field="provisoReason" className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 space-y-2 dark:bg-violet-950/40">
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-200 text-micro font-bold text-violet-800 select-none">
           §

@@ -291,7 +291,7 @@ export function HousesListSection({
   );
 
   return (
-    <div className="space-y-3">
+    <div data-field="houses" className="space-y-3">
       {/* ── 양도 주택 소재지 ── */}
       <div className="rounded-lg border border-border/80 bg-muted/20 px-4 py-4 space-y-3">
         <p className="text-sm font-medium">

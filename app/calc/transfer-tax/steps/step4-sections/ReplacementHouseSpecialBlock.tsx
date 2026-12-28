@@ -50,6 +50,7 @@ export function ReplacementHouseSpecialBlock({
               사업시행계획인가일 <span className="text-destructive">*</span>
             </label>
             <DateInput
+              data-field="replBusinessApprovalDate"
               value={form.replBusinessApprovalDate}
               onChange={(v) => onChange({ replBusinessApprovalDate: v })}
             />
@@ -83,13 +84,14 @@ export function ReplacementHouseSpecialBlock({
               </label>
               <DateInput
                 data-testid="repl-completion-date"
+                data-field="replCompletionDate"
                 value={form.replCompletionDate}
                 onChange={(v) => onChange({ replCompletionDate: v })}
               />
               <p className="text-xs text-muted-foreground">재개발·재건축으로 완성된 신축주택의 사용승인일</p>
             </div>
           )}
-          <div className="space-y-1.5">
+          <div data-field="replResidenceMonths" className="space-y-1.5">
             <label className="text-sm font-medium">
               대체주택 거주개월수 <span className="text-destructive">*</span>
             </label>
@@ -104,6 +106,7 @@ export function ReplacementHouseSpecialBlock({
           </div>
         </div>
         <ToggleCard
+          data-field="replWillResideNewHouse"
           checked={form.replWillResideNewHouse}
           onCheckedChange={(v) => onChange({ replWillResideNewHouse: v })}
           title="신축주택 1년 이상 거주 예정 (자기선언)"

@@ -68,7 +68,7 @@ export function FinalHouseRestartSection({ value, acquisitionDate, onChange }: P
 
   // ToneCard는 data-testid를 전달하지 않는다 — 감싸는 div에 단다.
   return (
-    <div data-testid="final-house-restart-section">
+    <div data-testid="final-house-restart-section" data-field="finalHouseRestartHistory">
       <ToneCard tone="violet" title="최종 1주택 보유기간 재기산 (§154⑤ 단서)" bodyClassName="space-y-2.5">
         <p className="text-caption text-violet-800 dark:text-violet-200">
           2021.1.1.~2022.5.9. 양도분은 2주택 이상을 보유하다 다른 주택을 모두 처분했으면 처분 후 1주택이 된 날부터

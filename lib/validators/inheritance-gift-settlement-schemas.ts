@@ -22,6 +22,18 @@ export const inheritanceTaxCreditInputSchema = z.object({
   shortTermReinheritAssets: z
     .array(z.object({ name: z.string().optional(), priorValue: z.number().int().nonnegative() }))
     .optional(),
+  // §30 두 번째부터의 1차 상속(N-25). ⑫ 동기화 지점 — 누락 시 Zod strip으로 그 건의 공제가 말없이 사라진다.
+  shortTermReinheritExtraPriors: z
+    .array(
+      z.object({
+        priorDeathDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식").optional(),
+        taxPaid: z.number().nonnegative().optional(),
+        priorEstateValue: z.number().int().nonnegative().optional(),
+        priorTaxEquivalent: z.number().int().nonnegative().optional(),
+        assets: z.array(z.object({ name: z.string().optional(), priorValue: z.number().int().nonnegative() })).optional(),
+      }),
+    )
+    .optional(),
   // legacy: 수동 band(공제율 구간 정수) — priorDeathDate 부재 시 fallback
   shortTermReinheritYears: z.number().int().min(0).max(10).optional(),
   shortTermReinheritTaxPaid: z.number().nonnegative().optional(),

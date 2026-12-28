@@ -31,8 +31,37 @@ export interface ShortTermReinheritPerAsset {
   credit: number;
 }
 
+/**
+ * 두 번째부터의 1차 상속 한 건 — 서로 다른 상속에서 받은 재산이 각각 다시 상속될 때(상증령 §22 재산별 구분 ·
+ * 사전-2025-법규재산-0416). 첫 번째는 `shortTermReinherit*` 평면 필드다.
+ */
+export interface ShortTermReinheritPrior {
+  priorDeathDate?: string;
+  /** 전의 상속세 산출세액 */
+  taxPaid?: number;
+  /** 전의 상속재산가액 — 비우면 그 상속은 전부 재상속 */
+  priorEstateValue?: number;
+  /** 전의 상속세 상당액 (구 §30③ · 2003~2019 개시분) */
+  priorTaxEquivalent?: number;
+  assets?: ShortTermReinheritAsset[];
+}
+
+/** 결과 echo — 1차 상속 한 건의 계산 */
+export interface ShortTermReinheritPriorDetail {
+  priorDeathDate?: string;
+  band: number;
+  creditRate: number;
+  priorComputedTax: number;
+  priorEstateValue: number;
+  perAsset: ShortTermReinheritPerAsset[];
+  pre2020Deduction?: { grossValue: number; priorTaxEquivalent: number; netValue: number };
+  creditAmount: number;
+}
+
 /** 상속세 세액공제 입력 */
 export interface InheritanceTaxCreditInput {
+  /** 단기재상속 — 두 번째부터의 1차 상속 */
+  shortTermReinheritExtraPriors?: ShortTermReinheritPrior[];
   /** 증여세액공제 (§28) — 사전증여별 납부세액 (PriorGift에서 자동 계산) */
   priorGifts?: PriorGift[];
   /** 외국납부세액 (§29) — 외국 법령에 따라 부과된 상속세액 (한도 비교 대상 ②) */
@@ -271,5 +300,10 @@ export interface TaxCreditResult {
     limit: number;
     /** 상한 계산에 쓴 상속세 산출세액(§26) — 있으면 할증 제외 기준으로 계산한 결과다(옛 이력 구분용 echo). */
     computedTax?: number;
+    /**
+     * 1차 상속이 둘 이상일 때의 건별 계산(첫 건 포함). 있으면 `creditAmount`는 합계이고 위의 band·세율·재산표는 첫 건 값이다.
+     * 한 건이면 없다.
+     */
+    priors?: ShortTermReinheritPriorDetail[];
   };
 }

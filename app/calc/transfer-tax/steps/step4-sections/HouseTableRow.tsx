@@ -104,7 +104,7 @@ export function HouseTableRow({ house, idx, onEdit, onRemove, mergeContext, coun
     countExclusionEnabled && (countExclusionApplies?.(house) ?? true) ? countExclusionBadgeLabel(house) : undefined;
   const mergeSide = mergeContext ? mergeHouseSideOf(house, mergeContext) : undefined;
   return (
-    <tr className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors">
+    <tr data-field={`houses.${idx}`} className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors">
       <td className="px-3 py-2 text-xs text-muted-foreground tabular-nums">{idx + 1}</td>
       <td className="px-3 py-2 text-xs">
         {HOUSE_REGION_LABEL[house.region]}

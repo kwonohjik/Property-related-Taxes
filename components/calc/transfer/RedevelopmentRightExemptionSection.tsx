@@ -257,6 +257,7 @@ export function RedevelopmentRightExemptionSection({
             {/* §89①4호 나목 — 그 1주택의 취득일 (기한 요건 판정 — 양도일 연혁 1년·2년·3년) */}
             <FieldCard
               label="세대 보유 1주택의 취득일 (나목)"
+              field="redevOtherHouseAcquisitionDate"
               hint="입주권 외에 주택 1채를 보유한 경우만 입력합니다. 그 취득일부터 3년(2012.6.28. 이전 양도 2년 · 2008.11.27. 이전 1년 · 2005년 이전 없음) 이내 양도해야 합니다. 0채(가목)면 비워 두세요."
             >
               <DateInput

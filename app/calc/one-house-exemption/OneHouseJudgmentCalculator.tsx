@@ -23,6 +23,9 @@ import { Step1 } from "./steps/Step1";
 import { Step2 } from "./steps/Step2";
 import { Step3 } from "./steps/Step3";
 import { Step4 } from "./steps/Step4";
+import { jumpToJudgmentError } from "./jump-to-judgment-error";
+import { ValidationIssuePanel } from "@/components/calc/transfer/ValidationIssuePanel";
+import type { ValidationIssue } from "@/lib/calc/transfer-tax-validate";
 import { useOneHouseJudgmentStore } from "@/lib/stores/one-house-judgment-store";
 import { useResetOnNewParam } from "@/lib/hooks/use-reset-on-new-param";
 import { hasNewParam } from "@/lib/hooks/use-reset-on-new-param";
@@ -114,6 +117,17 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
     // 인덱스 → validateStepN 매핑은 validate 모듈이 갖는다(사이드바 배지와 **같은 한 벌**).
     () => validateStepByIndex(formData, currentStep).find((e) => e.severity === "error") ?? null,
     [currentStep, formData],
+  );
+
+  /** 「다음」 등이 막혔을 때(`error`) 현재 단계의 차단 오류 — `formData`에서 파생한다. */
+  const blockingIssues = useMemo<ValidationIssue[]>(
+    () =>
+      error && currentStep < RESULT_STEP
+        ? validateStepByIndex(formData, currentStep)
+            .filter((e) => e.severity === "error")
+            .map((e) => ({ message: e.message, step: currentStep, field: e.field as ValidationIssue["field"] }))
+        : [],
+    [error, formData, currentStep],
   );
 
   /**
@@ -364,15 +378,8 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
           />
         )}
 
-        {/* 결과 단계의 오류는 Step4가 직접 띄운다(재시도 버튼과 함께). */}
-        {error && currentStep < RESULT_STEP && (
-          <div className="mb-4 whitespace-pre-line rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
-            {error}
-          </div>
-        )}
-
         {/*
-          경고는 오류 배너 **아래**다 — 차단 사유를 먼저 읽고 주의사항을 읽는 순서.
+          차단 오류는 아래 「다음」 버튼 위의 목록(`ValidationIssuePanel`)이 띄운다.
           결과 화면에서는 번호를 붙이지 않는다: 결과뷰의 섹션 번호는 `nextNo()`가 판정 내용에
           매기는 연번이고, 이것은 **입력에 대한 주의**라 그 연번에 끼우면 판정의 일부로 읽힌다.
         */}
@@ -412,6 +419,9 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
                 notes={aiReview?.notes}
               />
             )}
+
+            {/* I-11 — 막힌 단계의 차단 오류 전부. 입력을 고치면 줄어든다. 결과 단계의 오류는 Step4가 직접 띄운다. */}
+            <ValidationIssuePanel key={currentStep} issues={blockingIssues} error={null} onIssueClick={jumpToJudgmentError} />
 
             <div className="mt-8 flex items-center justify-between border-t pt-6">
               <WizardBackNav isFirstStep={currentStep === 0} onBack={handleBack} />
