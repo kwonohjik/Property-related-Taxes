@@ -333,7 +333,7 @@ export function calcInheritanceTaxCredits(
   // isWithin13Cutoff(inheritance-gift-common.ts)를 재사용하여 §13 합산 집합 == §28 eligible 집합
   // 보장. 일(日) 단위 비교: boundary = subYears(deathDate, limitYears), 경계일 포함.
   //
-  // 조특법 §30의5⑩·§30의6⑤: 창업자금·가업승계 특례 prior는 §28② 안분 한도 배제 → 직접 전액 공제.
+  // 조특법 §30의5⑩·§30의6⑤: 창업자금·가업승계 특례 prior는 §28② 안분 한도 배제 → 남은 산출세액까지 직접 공제.
   // 적용 순서: 일반 §28① 공제(normalPriorGifts) 선행 → 특례 §30의5⑩ 공제(specialPriorGifts) 후행.
   const allPriorGifts = creditInput.priorGifts ?? [];
   const eligiblePriorGifts = deathDate
@@ -377,8 +377,9 @@ export function calcInheritanceTaxCredits(
 
   // 조특법 §30의5⑩ 직접 공제: specialTreatmentType prior의 giftTaxPaid 합계
   // 한도: max(0, 산출세액(세대생략 할증 제외) − 일반 §28 공제분 − 영리법인 사전증여분 §28 공제) — 초과환급 불가.
-  //   §26 「상속세산출세액」에는 §27 할증이 없다(할증을 넣는 괄호는 §69①에만). 서일46014-10996: 세액공제 합계가 상속세 산출세액을
-  //   넘으면 넘는 부분은 없는 것으로 한다 — §30③과 같은 기준(사용자 결정 2026-12-28 Q-2). 특례를 직접 다룬 해석례는 찾지 못했다.
+  //   서일46014-10996: §28~§30 공제 합계가 상속세 산출세액을 넘으면 넘는 부분은 없는 것으로 한다. 이 회신은 할증이 산출세액에 드는지는
+  //   말하지 않는다. 할증 제외는 §26 정의어 「상속세산출세액」과 할증을 괄호로 따로 넣는 §69①의 대비에 따른 해석이다
+  //   (§30③과 같은 기준으로 통일 — 사용자 결정 2026-12-28 Q-2). 할증·특례 증여세를 직접 다룬 해석례는 찾지 못했다(확인 필요).
   const taxCreditCap = Math.max(0, computedTax - giftTaxCredit - corporatePriorGiftCredit);
   // §30의5⑩(§30의6⑤ 준용)은 §28②만 배제 → §28① 단서(제척기간 만료·과세가액 5억 이하)는 특례에도 적용
   const specialExcluded = isGiftCreditExcludedByEstateThreshold(taxableEstateValue, deathDate);

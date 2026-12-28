@@ -46,7 +46,10 @@ export interface OtherCreditAllocationInput {
    * 영리법인·비납세 수유자 몫이 커서 납세의무자 ⑬이 모자란 경우는 비환급이 아니다(요약 경로는 전액 공제).
    */
   specialNonRefundableCap?: number;
-  /** 요약 경로의 특례 공제액 — 표의 특례 ⑫c 합이 이보다 많은 만큼만 먼저 뗀다(수증자를 고르지 않은 특례 행은 표에 없다) */
+  /**
+   * 요약 경로의 특례 공제액 — 표의 특례 ⑫c 합이 이보다 많으면 많은 만큼 먼저 떼고, 적으면(수증자를 고르지 않은 특례 행은 표에
+   * 없다) 모자란 만큼을 납부비율로 나눠 뺀다.
+   */
   specialCredit?: number;
   /**
    * 배부할 산출세액 − ⑪ 합계.
@@ -69,8 +72,10 @@ export interface OtherCreditAllocationResult {
   unallocated: number;
   /** 특례 ⑫c 중 요약 경로의 비환급 특례 증여세(specialNonRefundableCap)까지 — 배부 대상이 아니다 */
   specialNonRefundable: number;
-  /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합 */
+  /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합(아래 unlistedSpecial 포함) */
   overflow: number;
+  /** 위 금액 중 표에 수증자가 없는 특례 증여세 공제 */
+  unlistedSpecial: number;
 }
 
 /** 비율(weight)대로 pool을 나누고 반올림 잔차는 최대 가중치가 흡수. */
@@ -161,6 +166,9 @@ export function allocateOtherCredits(
   const nonRefundable = Math.max(0, specialExcess - overDistributed);
   const fromCut = distribute(nonRefundable, payers, cutOf, (id) => cutOf.get(id) ?? 0);
   overflowPool -= nonRefundable - fromCut.remaining;
+  // 표에 없는 특례 증여세 공제 — 수증자를 고르지 않은 비상속인 행. 일반 증여(배부할 산출세액에서 빼는 행)와 같은 비율로 모두가 나눈다
+  const unlisted = Math.max(0, (i.specialCredit ?? 0) - (rowSpecial - specialExcess));
+  overflowPool += unlisted;
   const kept = new Map(payers.map((id) => [id, i.perHeir[id].priorGiftSpecialCredit ?? 0]));
   const fromKept = distribute(fromCut.remaining, payers, kept, (id) => kept.get(id) ?? 0);
   for (const id of payers) {
@@ -195,7 +203,7 @@ export function allocateOtherCredits(
   // ① ⑫c 초과분 먼저(⑫c → §29 → §30 순서), ② §29·§30 — 남은 ⑬ 한도 안에서
   const overflowRes = distribute(overflowPool - heldOverflow, payers, weight, (id) => effCap.get(id) ?? 0);
   const creditRes = distribute(
-    i.totalCredit + filler - heldBack,
+    i.totalCredit - heldBack,
     payers,
     weight,
     (id) => (effCap.get(id) ?? 0) - (overflowRes.alloc.get(id) ?? 0),
@@ -206,6 +214,10 @@ export function allocateOtherCredits(
     payers.map((id) => [id, (effCap.get(id) ?? 0) - (overflowRes.alloc.get(id) ?? 0) - (creditRes.alloc.get(id) ?? 0)]),
   );
   const zeroShareRes = distribute(creditRes.remaining, payers, leftCap, (id) => leftCap.get(id) ?? 0);
+
+  // ④ 더 배부된 ⑪을 되돌리는 조정(filler) — 세액공제가 아니라 표에 따로 적는다
+  const restCap = new Map(payers.map((id) => [id, (leftCap.get(id) ?? 0) - (zeroShareRes.alloc.get(id) ?? 0)]));
+  const fillerRes = distribute(filler, payers, weight, (id) => restCap.get(id) ?? 0);
 
   let redistributed = 0;
   for (const id of payers) {
@@ -219,7 +231,9 @@ export function allocateOtherCredits(
     const share = (creditRes.alloc.get(id) ?? 0) + (zeroShareRes.alloc.get(id) ?? 0);
     if (overflowShare > 0) h.priorGiftOverflowShare = overflowShare;
     if (share > 0) h.otherCreditShare = share;
-    h.preFilingCreditTax = (rawCap.get(id) ?? 0) - overflowShare - share;
+    const adjustment = fillerRes.alloc.get(id) ?? 0;
+    if (adjustment > 0) h.overDistributedTaxAdjustment = adjustment;
+    h.preFilingCreditTax = (rawCap.get(id) ?? 0) - overflowShare - share - adjustment;
     h.filingCredit = i.isFiledOnTime
       ? bigIntRoundDiv(BigInt(h.preFilingCreditTax) * BigInt(i.filingRatePct), 100n)
       : 0;
@@ -230,8 +244,9 @@ export function allocateOtherCredits(
   return {
     redistributed,
     zeroShareCredit: creditRes.remaining - zeroShareRes.remaining,
-    unallocated: heldOverflow + heldBack + Math.max(0, zeroShareRes.remaining - filler) + overflowRes.remaining - lateNonRefundable,
+    unallocated: heldOverflow + heldBack + zeroShareRes.remaining + overflowRes.remaining - lateNonRefundable,
     specialNonRefundable: nonRefundable + lateNonRefundable,
     overflow: overflowPool - heldOverflow - overflowRes.remaining,
+    unlistedSpecial: Math.min(unlisted, overflowPool - heldOverflow - overflowRes.remaining),
   };
 }

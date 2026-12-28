@@ -168,6 +168,11 @@ export interface HeirTaxBreakdown {
    */
   otherCreditShare?: number;
   /**
+   * ⑪ 합계가 배부할 산출세액보다 커진 구성(간접배부 음수·나목 0 이하 등)에서 ⑮ 합계를 결정세액에 맞추려고 ⑬에서 뺀 금액.
+   * 세액공제가 아니다. 요약에서 상한 때문에 §29·§30을 줄인 결과에서만 생기고, 0보다 클 때만 채운다.
+   */
+  overDistributedTaxAdjustment?: number;
+  /**
    * 상증법 §69①1호 — 이 납세의무자 ⑭ 기준에서 뺀 §74 징수유예 몫. ⑭ = round((⑬ − 이 값) × 율), ⑮ = ⑬ − ⑭.
    * 문화유산을 받은 상속인에게 귀속하고 넘치면 다른 납세의무자에게 납부비율로 재배부(귀속 방식 확인 필요).
    * 0보다 클 때만 채운다 — 옛 이력은 없다.
@@ -295,6 +300,8 @@ export interface HeirAllocationResult {
   specialCreditNonRefundable?: number;
   /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합(조특법 §30의5⑩·§30의6⑤). 0이면 생략. */
   priorGiftOverflowTotal?: number;
+  /** 위 금액 중 수증자를 고르지 않아 표에 없는 특례 증여세 공제 — 납세의무자가 납부비율로 나눠 뺀다. 0이면 생략 */
+  unlistedSpecialCredit?: number;
   /** §69①1호 — 납세의무자에게 귀속한 §74 징수유예 몫 합(징수유예가 있을 때만) */
   culturalDeferralTotal?: number;
   /** 징수유예 몫 중 수령 상속인 ⑬을 넘거나 비납세자가 받아 다른 납세의무자에게 다시 배부한 금액 합. 0이면 생략 */

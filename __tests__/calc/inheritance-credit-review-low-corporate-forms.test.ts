@@ -52,7 +52,7 @@ describe("N-54 — 비환급 고지 금액은 요약 기준", () => {
     const { r, text, keys } = run("w", [special("startup", 200_000_000), general]);
     expect(r.creditDetail!.specialTreatmentNonRefundable).toBe(31_500_000);
     expect(r.heirAllocationResult!.specialCreditNonRefundable).toBe(31_500_000);
-    expect(text).toContain("중 31,500,000원은 공제할 상속세가 남지 않아");
+    expect(text).toContain("중 31,500,000원은 공제할 상속세 산출세액이 남지 않아");
     expect(text).toContain("환급하지 아니한다");
     expect(text).toContain("합계에 들어가지 않습니다");
     expect(keys).not.toContain("unallocated-remainder-note");
@@ -70,7 +70,7 @@ describe("N-54 — 비환급 고지 금액은 요약 기준", () => {
       const { r, text } = run(to, [special(type, 400_000_000)]);
       const nr = r.creditDetail!.specialTreatmentNonRefundable!;
       expect(nr).toBeGreaterThan(0);
-      expect(text).toContain(`중 ${nr.toLocaleString("ko-KR")}원은 공제할 상속세가 남지 않아`);
+      expect(text).toContain(`중 ${nr.toLocaleString("ko-KR")}원은 공제할 상속세 산출세액이 남지 않아`);
       return nr;
     });
     expect(new Set(amounts).size).toBe(1);
@@ -94,7 +94,7 @@ describe("N-54 — 비환급 고지 금액은 요약 기준", () => {
         );
         expect(data.specialCreditNonRefundableInRows).toBeLessThanOrEqual(Math.max(0, inTable - r.creditDetail!.specialTreatmentCredit!));
         const text = buildAllocationNotices(data, r.finalTax).find((n) => n.key === "special-credit-non-refundable-note")!.text;
-        expect(text).toContain(`중 ${nr.toLocaleString("ko-KR")}원은 공제할 상속세가 남지 않아`);
+        expect(text).toContain(`중 ${nr.toLocaleString("ko-KR")}원은 공제할 상속세 산출세액이 남지 않아`);
         expect(text).toContain("이 금액은 ⑬~⑮ 합계에 들어가지 않습니다.");
       }
     }

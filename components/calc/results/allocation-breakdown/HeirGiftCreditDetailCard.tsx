@@ -66,7 +66,7 @@ export function HeirGiftCreditDetailCard({
             const p = perHeir[h.id]!;
             // 조특법 특례 증여세는 ⓐ(증여세 산출세액)에 들어 있지만 §28② 후단 한도(ⓑ)를 받지 않는다 — 일반분·특례분을 나눠 보인다
             const specialCut = p.priorGiftSpecialCut ?? 0;
-            // ⓔ 중 공제할 산출세액이 남지 않아 공제하지 않은 몫 — 나머지가 다른 납세의무자에게 간 금액(옛 이력에는 이 echo가 없다)
+            // ⓔ 중 공제할 산출세액이 남지 않아 공제하지 않은 몫 — 나머지는 다른 납세의무자에게 배부한다(다 못 나눈 금액은 집계표 고지, 옛 이력에는 이 echo가 없다)
             const specialNonRefundable = p.priorGiftSpecialNonRefundable ?? 0;
             const specialMoved = specialCut - specialNonRefundable;
             const specialKept = p.priorGiftSpecialCredit ?? 0;
@@ -201,7 +201,7 @@ export function HeirGiftCreditDetailCard({
                         />
                         {specialMoved > 0 && (
                           <DetailRow
-                            label={`${name} ⓔ ⓓ 중 ⑪ + 할증을 넘어 다른 납세의무자에게 배부한 금액`}
+                            label={`${name} ⓔ ⓓ 중 ⑪ + 할증을 넘어 이 사람에게서 빼지 않은 금액`}
                             value={`−${formatKRW(specialMoved)}`}
                             indent
                             muted

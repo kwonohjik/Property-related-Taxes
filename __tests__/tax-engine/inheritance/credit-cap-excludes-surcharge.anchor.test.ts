@@ -3,8 +3,9 @@
  *
  * 사용자 결정(2026-12-28): 단기재상속공제(§30③)와 같은 기준으로 통일한다.
  *   상한 = max(0, 산출세액(§26, 할증 제외) − 증여세액공제(§28) − 영리법인 사전증여분 §28 공제)
- *   근거: §29 「상속세산출세액에서 공제한다」(할증을 넣는 괄호는 §69①에만 있다) · 서일46014-10996(제28조~제30조 공제 합계가
- *   산출세액을 넘으면 넘는 부분은 없는 것으로). 특례 증여세를 직접 다룬 해석례는 찾지 못했다(확인 필요).
+ *   근거: §29 「상속세산출세액에서 공제한다」 · 서일46014-10996(제28조~제30조 공제 합계가 산출세액을 넘으면 넘는 부분은 없는 것으로).
+ *   회신은 할증이 산출세액에 드는지 말하지 않는다 — 할증 제외는 §26 정의어와 §69① 괄호의 대비에 따른 해석이다.
+ *   할증·특례 증여세를 직접 다룬 해석례는 찾지 못했다(확인 필요).
  *
  * 배부표: 요약에서 공제하지 않은 특례 증여세(비환급)를 먼저 떼고 나머지만 다른 상속인에게 나눈다 — Σ⑮ = 결정세액.
  */
@@ -43,6 +44,15 @@ function run(o: { death: string; heirs: string; items: object[]; gifts?: object[
   const notices = buildAllocationNotices(buildSummaryTable(r, heirs), r.finalTax);
   return { r, c: r.creditDetail, per, sum15, notices, form: buildFilingForm9Data(r, heirs, o.death).values! };
 }
+/** 채무가 상속재산보다 커 간접배부 분모가 0 이하 — ⑪ 합계가 산출세액보다 크다 */
+const OVER_DISTRIBUTED = {
+  death: "2026-05-01", heirs: "a", items: [cash("a", 610_392_260)], debts: 1_042_000_000,
+  gifts: [
+    { giftDate: "2023-03-01", isHeir: true, doneeId: "a", giftAmount: 3_600_000_000, giftTaxPaid: 1_272_578_270, ...base(3_501_799_260) },
+    { ...special(240_000_000, 85_429_962, base(230_122_473)), giftDate: "2023-03-01" },
+  ],
+  credit: { foreignTaxPaid: 264_000_000, foreignInheritanceTaxBase: 5e9 },
+};
 const gapWarnings = (r: { warnings: string[] }) => r.warnings.filter((w) => w.includes("⑮"));
 
 describe("C-1 — 외국납부세액공제는 할증에서 빼지 않는다", () => {
@@ -81,6 +91,8 @@ describe("N-12 — 특례 증여세 공제는 할증에서 빼지 않는다", ()
     expect(text(notices)).toContain("30,000,000원");
     expect(text(notices)).toContain("합계에 들어가지 않습니다");
     expect(text(notices)).not.toContain("확인 필요");
+    // 할증은 결정세액에 남는다 — 「상속세가 남지 않아」라고 하면 결정세액 3,986,301과 맞지 않는다
+    expect(text(notices)).toContain("산출세액이 남지 않아 공제하지 않았습니다(세대생략 할증에서는 빼지 않습니다)");
     const old = structuredClone(r);
     delete old.creditDetail.taxCreditCap;
     expect(text(buildAllocationNotices(buildSummaryTable(old, [H.s, H.a, H.g]), old.finalTax))).toContain(
@@ -153,6 +165,46 @@ describe("배부표 — ⑪ 합계가 배부할 산출세액과 다른 구성에
     });
     const eleven = Object.values(r.heirAllocationResult!.perHeir).reduce((s, h) => s + h.computedTaxShare, 0);
     expect(eleven).toBeGreaterThan(r.computedTax);
+    expect(sum15).toBe(r.finalTax);
+  });
+});
+
+describe("독립 검토 반영 — 배부표", () => {
+  it("수증자를 고르지 않은 특례 행의 공제도 납부비율로 나눈다 — 결정세액 0이면 Σ⑮도 0(고치기 전 48,500,000)", () => {
+    const unlisted = { giftDate: "2020-01-01", isHeir: false, giftAmount: 5e8, giftTaxPaid: 5e7, specialTreatmentType: "family_business", ...base(4e8) };
+    const { r, sum15, notices, per } = run({
+      death: "2026-05-01", heirs: "a co", items: [cash("a", 20e8)], gifts: [corpGift(8e8, 1.8e8), unlisted],
+      credit: { foreignTaxPaid: 30e8, foreignInheritanceTaxBase: 60e8 },
+    });
+    expect(r.creditDetail.specialTreatmentCredit).toBe(50_000_000);
+    expect([r.finalTax, sum15]).toEqual([0, 0]);
+    expect(per.a.priorGiftOverflowShare).toBe(50_000_000);
+    expect(notices.find((n) => n.key === "unlisted-special-credit-note")!.text).toContain("50,000,000원은 표에 받은 사람의 열이 없어");
+    expect(notices.map((n) => n.key)).not.toContain("prior-gift-overflow-note"); // 수증 상속인의 세액을 넘은 금액이 아니다
+    expect(gapWarnings(r)).toEqual([]);
+  });
+
+  it("더 배부된 ⑪을 메운 금액은 세액공제 행이 아니라 조정 행에 적는다 — §29·§30 공제가 0원이면 안분 행이 없다", () => {
+    const { r, sum15, notices } = run(OVER_DISTRIBUTED);
+    expect([r.creditDetail.foreignTaxCredit, r.creditDetail.shortTermReinheritCredit]).toEqual([0, 0]);
+    const rows = buildSummaryTable(r, [H.a]).rows;
+    expect(rows.find((x) => x.rowId === "row-other-credit-alloc")).toBeUndefined();
+    const adjustment = rows.find((x) => x.rowId === "row-over-distributed-adjustment")!;
+    expect(adjustment.total).toBeGreaterThan(0);
+    expect(notices.find((n) => n.key === "over-distributed-adjustment-note")!.text).toContain("이 금액은 세액공제가 아니며");
+    expect(notices.map((n) => n.key)).not.toContain("other-credit-note");
+    expect(sum15).toBe(r.finalTax);
+  });
+
+  it("징수유예가 있고 할증만 남아도 Σ⑮ = 결정세액 3,765,690(고치기 전 112,971 적음)", () => {
+    const heritage = { id: "h", category: "real_estate_land", name: "문화유산", marketValue: 1e8, culturalHeritageType: "designated", heirAllocations: [{ heirId: "a", amount: 1e8 }] };
+    const { r, sum15 } = run({
+      death: "2026-05-01", heirs: "s a g", items: [cash("g", 3e8), heritage], gifts: [special(8e8, 4.5e7)],
+      credit: { foreignTaxPaid: 10e8, foreignInheritanceTaxBase: 20e8 },
+    });
+    expect(r.creditDetail.filingCreditCulturalDeferral).toBeGreaterThan(0);
+    expect(r.creditDetail.foreignTaxCredit).toBe(5_000_000);
+    expect(r.finalTax).toBe(3_765_690);
     expect(sum15).toBe(r.finalTax);
   });
 });

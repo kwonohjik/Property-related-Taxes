@@ -600,6 +600,23 @@ export interface TaxCreditBreakdownCardProps {
   isInheritance?: boolean;
 }
 
+/** 카드를 그릴 내용이 있는지 — 공제 합계가 0원이어도 상한 때문에 외국납부·단기재상속 공제가 0원이 됐으면 그 사유를 보인다 */
+export function hasTaxCreditContent(credit: TaxCreditResult | undefined): boolean {
+  return (credit?.totalCredit ?? 0) > 0 || (credit?.creditCutByCap ?? 0) > 0;
+}
+
+/** 증여세 §59가 남은 산출세액까지만 공제된 사유 — 증여세는 한도 echo가 없어 엔진 계산 단계 라벨을 그대로 쓴다(옛 이력도 저장 당시 문구) */
+function giftForeignClampFormula(credit: TaxCreditResult): React.ReactNode | undefined {
+  const step = credit.breakdown.find((s) => s.label.startsWith("외국납부세액공제 — ") && s.label.endsWith("까지만 공제"));
+  if (!step) return undefined;
+  return (
+    <div className="text-micro text-amber-700 dark:text-amber-400" data-testid="foreign-credit-clamp-reason">
+      ※ {step.label.replace("외국납부세액공제 — ", "")} → <Amt val={step.amount} />
+      {step.note && <> ({step.note})</>}
+    </div>
+  );
+}
+
 export function TaxCreditBreakdownCard({
   credit,
   taxBeforeCredit,
@@ -610,7 +627,7 @@ export function TaxCreditBreakdownCard({
   culturalDeferral = 0,
   isInheritance = false,
 }: TaxCreditBreakdownCardProps) {
-  if (credit.totalCredit === 0) return null;
+  if (!hasTaxCreditContent(credit)) return null;
 
   const creditRate =
     taxBeforeCredit > 0
@@ -646,7 +663,9 @@ export function TaxCreditBreakdownCard({
                 : "excluded",
         }),
       )
-    : undefined;
+    : isInheritance
+      ? undefined
+      : giftForeignClampFormula(credit);
 
   // §30 단기재상속 산식: 구조화 echo(재산별 표) 우선, 없으면 breakdown label-parse fallback.
   //   상한 때문에 0원이 된 경우에도 echo가 있으면 사유를 보인다.
