@@ -95,6 +95,59 @@ describe("N-95 전부 상속 미리보기", () => {
   });
 });
 
+describe("N-95 1a·2a 입력 화면", () => {
+  const split = [land({ heirAllocations: [{ heirId: "a", amount: 5 * E }, { heirId: "b", amount: 5 * E }] })];
+  const GUIDE = "영농 상속인 선택 필요";
+
+  it("2016-02-04 — 누가 영농 상속인인지 모르면 「적용 가능」 대신 선택 안내", () => {
+    const { container } = eligibility("2016-02-04", {}, split);
+    expect(container.textContent).toContain(GUIDE);
+    expect(container.textContent).not.toContain("영농상속공제 적용 가능");
+    expect(container.textContent).toContain("2명 이상이 받으면 골라야 계산합니다");
+    expect(container.textContent).not.toContain("전체 상속인이 자격 충족된 것으로 간주");
+  });
+
+  it("2016-02-05 — 그대로", () => {
+    const { container } = eligibility("2016-02-05", {}, split);
+    expect(container.textContent).toContain("모든 요건 충족");
+    expect(container.textContent).not.toContain(GUIDE);
+    expect(container.textContent).toContain("전체 상속인이 자격 충족된 것으로 간주");
+    expect(container.textContent).not.toContain("2명 이상이 받으면 골라야 계산합니다");
+  });
+
+  it.each([
+    ["2016-02-04", "비자격 법정상속인 몫이 있으면 공제하지 않습니다", "자격자의 법정상속분만 합산"],
+    ["2016-02-05", "자격자의 법정상속분만 합산", "비자격 법정상속인 몫이 있으면 공제하지 않습니다"],
+  ])("%s 직접 조정 안내 — 미분할 자산의 처리", (deathDate, shown, hidden) => {
+    const heirAssessments = HEIRS.map((h) => ({ heirId: h.id, heirIsAdult: true, heirTwoYearFarming: true, heirResidenceMet: true }));
+    const { container } = eligibility(deathDate, { heirAssessments }, split);
+    expect(container.textContent).toContain(shown);
+    expect(container.textContent).not.toContain(hidden);
+  });
+});
+
+describe("N-95 1a 되돌리기·미입력 안내 문구", () => {
+  const inactive = (deathDate: string) =>
+    render(<FarmingEligibilitySection farming={undefined} estateItems={[]} heirs={HEIRS} deathDate={deathDate} onChange={() => {}} />);
+
+  it.each([
+    ["2016-02-04", "2명 이상이 받으면 계산하지 않습니다", "요건 미입력 방식"],
+    ["2016-02-05", "요건 미입력 방식", "2명 이상이 받으면 계산하지 않습니다"],
+  ])("%s 요건 미입력 설명", (deathDate, shown, hidden) => {
+    const { container } = inactive(deathDate);
+    expect(container.textContent).toContain(shown);
+    expect(container.textContent).not.toContain(hidden);
+  });
+
+  it.each([
+    ["2016-02-04", "선택 전 상태로 되돌리기"],
+    ["2016-02-05", "전체 상속인 자격 충족(요건 미입력 방식)으로 되돌리기"],
+  ])("%s 되돌리기 버튼", (deathDate, label) => {
+    const { container } = eligibility(deathDate, { qualifiedHeirIds: ["a"] });
+    expect(container.textContent).toContain(label);
+  });
+});
+
 describe("N-94 염전", () => {
   const card = (deathDate: string, over: Partial<EstateItem> = {}) =>
     render(<FarmingCategorySection item={land({ farmingCategory: "salt_field", ...over })} onUpdate={() => {}} deathDate={deathDate} />);

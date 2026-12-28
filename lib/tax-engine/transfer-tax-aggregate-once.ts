@@ -33,12 +33,13 @@ import {
 import type { CarryoverScenarioOverrides } from "./transfer-tax-aggregate-carryover-scope";
 import { buildAssetRecords } from "./transfer-tax-aggregate-asset-records";
 import {
+  beatsTieScore,
   expandSplitBasicUnits,
   foldBasicUnitAllocation,
-  unitAssetOf,
-  unitIdOf,
+  pickBasicUnitOrder,
   type BasicDeductionUnits,
 } from "./transfer-tax-aggregate-basic-units";
+import { taxBeforeIncomeDeduction } from "./transfer-tax-aggregate-rural-baseline";
 import { computeSettlement } from "./transfer-tax-settlement";
 import { TRANSFER } from "./legal-codes";
 import { applyRate } from "./tax-utils";
@@ -50,7 +51,7 @@ import {
   allocateBasicDeductionAcrossParts,
   sameDayTieGroups,
   sameDayReducibleRateGroups,
-  pickFavorableTieRank,
+  tieSearchTruncated,
   sameDayReducibleRatesDiffer,
   type TieCandidate,
 } from "./transfer-tax-aggregate-helpers";
@@ -203,29 +204,46 @@ export function computeAggregateOnce(
    */
   const allocationAxis = input.basicDeductionAllocation ?? "EARLIEST_TRANSFER";
   /**
-   * §103② 배분 행 — split 자산은 파트로 펼친다(F-B, `transfer-tax-aggregate-basic-units.ts`). 법정 순서 축에서만이다 —
-   * 입력 순서(`FIRST`)·일반건물 카드 파트 축·일괄양도(`sameDayEqualTaxOrder`)는 자산 한 행 그대로.
+   * §103② 배분 행 — split 자산은 파트로 펼친다(F-B, `transfer-tax-aggregate-basic-units.ts`). 함께 양도(`sameDayEqualTaxOrder`)도 같다 —
+   * 펼치지 않으면 같은 자산이 단건 · 다건과 다른 순서로 공제된다. 입력 순서(`FIRST`)는 자산은 입력 순 그대로이고 한 자산 안의 파트끼리만
+   * 유리한 순서를 고른다. 일반건물 카드 파트 축만 자산 한 행 그대로다.
    */
-  const units: BasicDeductionUnits =
-    allocationAxis === "EARLIEST_TRANSFER" && input.sameDayEqualTaxOrder === undefined
-      ? expandSplitBasicUnits(assetRecords, eligibleForBasic)
-      : { eligible: eligibleForBasic, partOf: new Map() };
+  const unitsOf = (rows: typeof eligibleForBasic): BasicDeductionUnits =>
+    allocationAxis === "PARTS_HIGHEST_RATE" ? { eligible: rows, partOf: new Map() } : expandSplitBasicUnits(assetRecords, rows);
   /**
    * §103②이 침묵하는 **같은 날 양도** 묶음 — 재일46014-1685 「납세자에게 유리하다고 판단되는 양도자산의
    * 양도소득금액에서부터」. 무엇이 유리한지는 신고 전체 세액으로만 판정되므로 아래 `finishWith`를 후보 순서마다
    * 돌려 고른다(계획서 `transfer-basic-deduction-same-day-tie.plan.md` D-1).
-   */
-  const tieGroups =
-    allocationAxis === "EARLIEST_TRANSFER" ? sameDayTieGroups(units.eligible, availableThisCalc) : [];
-  /**
-   * 같은 날 감면율이 다른 감면소득 — 0893 순서(감면율 낮은 것부터)가 조특법 §133 한도 때문에 불리할 수 있어
+   * 같은 날 감면율이 다른 감면소득(`reducibleGroups`) — 0893 순서(감면율 낮은 것부터)가 조특법 §133 한도 때문에 불리할 수 있어
    * 자산 블록 순서를 0893 뒤의 후보로 함께 평가한다(계획서 `transfer-basic-deduction-133-cap-order.plan.md`).
    */
-  const reducibleGroups =
-    allocationAxis === "EARLIEST_TRANSFER" ? sameDayReducibleRateGroups(units.eligible, availableThisCalc) : [];
+  // 감면 전 산출세액(농특세) — 비과세분(§98의3·§98의5 ruralSurtaxExempt)만 그대로 둔 소득(§167의2② 축소 후 감면소득)으로 구한다.
+  const surtaxBaseline = incomeAfterOffset.map((v, i) =>
+    Math.max(0, v - (ruralSurtaxExemptReducibleOf(assetRecords[i].result) > 0 ? incomeDeductionReducible[i] : 0)),
+  );
+  /** `shape` — 행 모양(파트 · 자산). 감면 전 세액의 배분도 같은 모양을 쓴다. */
+  const planOf = (shape: typeof unitsOf) => {
+    const units = shape(eligibleForBasic);
+    // 감면 전 소득으로 기본공제를 배분한다 — 감면 후 소득(5년 내 전액 차감이면 0)으로 배분한 값을 쓰면 기본공제가 빠져
+    // 단건(`transfer-tax-finalize.ts` STEP 7.5)보다 농특세가 커진다(NH-72: 5년 내 190,000).
+    const beforeTax = hasIncomeDeduction
+      ? taxBeforeIncomeDeduction({
+          records: assetRecords, units: shape(eligibleRowsFor(surtaxBaseline)), incomes: surtaxBaseline,
+          axis: allocationAxis, available: availableThisCalc, annualUsed: input.annualBasicDeductionUsed, rates,
+        })
+      : 0;
+    return {
+      beforeTax,
+      units,
+      tieGroups: allocationAxis === "PARTS_HIGHEST_RATE" ? [] : sameDayTieGroups(units.eligible, availableThisCalc, allocationAxis),
+      reducibleGroups: allocationAxis === "EARLIEST_TRANSFER" ? sameDayReducibleRateGroups(units.eligible, availableThisCalc) : [],
+    };
+  };
+  const expanded = planOf(unitsOf);
 
   /** M-4 배분부터 끝까지 — 동순위 순서(`TieCandidate`)만 바꿔 다시 돌릴 수 있게 감싼다. `steps`·`warnings`는 호출마다 사본이다. */
   const finishWith = (
+    { beforeTax, units, tieGroups }: ReturnType<typeof planOf>,
     { tieRank, reducibleRank }: TieCandidate,
     steps: CalculationStep[],
     warnings: string[],
@@ -367,31 +385,10 @@ export function computeAggregateOnce(
   });
 
   // 농어촌특별세 (§99의3 등 소득금액차감 감면세액 × 20%, 농특세법 §3·§5) — 집계 2-pass.
-  // 감면 前 산출세액 = 비과세분(§98의3·§98의5 ruralSurtaxExempt)만 그대로 둔 income으로 재산출.
   let ruralSurtax = 0;
   /** [echo] ㉒ 소득금액 차감형 몫의 소득세 감면세액 = 감면 전 − 감면 후 산출세액(농특세 과세표준). 표시 전용. */
   let ruralDeductionBase = 0;
   if (hasIncomeDeduction) {
-    // 비과세(§98의3·§98의5) 감면분은 baseline에 그대로 둔다(농특세 미발생). §167의2② 축소 후 값(=조정 감면소득금액) 사용.
-    const surtaxBaseline = incomeAfterOffset.map((v, i) => {
-      const isExemptAsset = ruralSurtaxExemptReducibleOf(assetRecords[i].result) > 0;
-      return Math.max(0, v - (isExemptAsset ? incomeDeductionReducible[i] : 0));
-    });
-    // 감면 전 세액의 기본공제도 감면 전 소득으로 배분한다 — 감면 후 소득(5년 내 전액 차감이면 0)으로 배분한 값을 쓰면 기본공제가 빠져
-    // 단건(`transfer-tax-finalize.ts` STEP 7.5 — 감면 전 소득 기준 기본공제)보다 농특세가 커진다(NH-72: 5년 내 190,000).
-    const baselineEligible = eligibleRowsFor(surtaxBaseline);
-    const baselineUnits: BasicDeductionUnits =
-      allocationAxis === "EARLIEST_TRANSFER" && input.sameDayEqualTaxOrder === undefined
-        ? expandSplitBasicUnits(assetRecords, baselineEligible)
-        : { eligible: baselineEligible, partOf: new Map() };
-    const baselineAllocation =
-      allocationAxis === "PARTS_HIGHEST_RATE"
-        ? allocateBasicDeductionAcrossParts(baselineEligible, availableThisCalc)
-        : allocateBasicDeduction(baselineUnits.eligible, availableThisCalc, allocationAxis, tieRank, reducibleRank);
-    const baseline = withLongResidenceExcess(
-      assetRecords, surtaxBaseline, foldBasicUnitAllocation(assetRecords, baselineUnits, baselineAllocation), input.annualBasicDeductionUsed,
-    );
-    const beforeTax = computeGroupsAndComparison(assetRecords, surtaxBaseline, baseline.allocatedBasic, rates, baseline.partBasic, "national", baseline.excess, baseline.partExcess).calculatedTax;
     ruralDeductionBase = Math.max(0, beforeTax - calculatedTax);
     ruralSurtax = applyRate(ruralDeductionBase, 0.2);
     if (ruralSurtax > 0) {
@@ -669,16 +666,21 @@ export function computeAggregateOnce(
   };
   };
 
-  if (tieGroups.length === 0 && reducibleGroups.length === 0) return finishWith({}, steps, warnings);
   // 후보마다 하류를 임시 사본으로 돌려 가장 유리한 순서를 고른 뒤, 그 순서로 **정식으로 한 번 더** 계산한다 —
   // 하류가 자산 기록의 표시 플래그(`splitDetail.partRateBasisApplied`)를 덮어쓰므로 채택 후보가 마지막이어야 한다.
-  // 세액이 같은 후보 사이의 순서(표시 규약) — 다건은 propertyId 사전순, 일괄양도는 한계세율 ↓ → 자산 번호 ↑.
-  const idOf = (idx: number) => unitIdOf(assetRecords, units, idx);
-  const rateOf = (idx: number) => assetRecords[unitAssetOf(units, idx)].result.appliedRate;
-  const equalTaxOrder =
-    input.sameDayEqualTaxOrder === "marginalRateThenAssetNumber"
-      ? (a: number, b: number) => rateOf(b) - rateOf(a) || a - b
-      : (a: number, b: number) => (idOf(a) < idOf(b) ? -1 : idOf(a) > idOf(b) ? 1 : a - b);
-  const best = pickFavorableTieRank(tieGroups, equalTaxOrder, (c) => finishWith(c, [...steps], [...warnings]), reducibleGroups);
-  return finishWith(best, steps, warnings);
+  const bestOf = (plan: ReturnType<typeof planOf>): TieCandidate =>
+    pickBasicUnitOrder({
+      records: assetRecords, units: plan.units, tieGroups: plan.tieGroups, reducibleGroups: plan.reducibleGroups,
+      rateFirst: input.sameDayEqualTaxOrder === "marginalRateThenAssetNumber",
+      evaluate: (c) => finishWith(plan, c, [...steps], [...warnings]),
+    });
+  let chosen = { plan: expanded, best: bestOf(expanded) };
+  // 순서 후보가 상한에 잘리면 펼친 후보가 자산 단위 배분을 담지 못할 수 있다 — 펼치지 않은 배분도 끝까지 계산해 더 유리하면 쓴다.
+  if (expanded.units.partOf.size > 0 && tieSearchTruncated(expanded.tieGroups, expanded.reducibleGroups)) {
+    const plan = planOf((rows) => ({ eligible: rows, partOf: new Map() }));
+    const whole = { plan, best: bestOf(plan) };
+    const scoreOf = (c: typeof chosen) => finishWith(c.plan, c.best, [...steps], [...warnings]);
+    if (beatsTieScore(scoreOf(whole), scoreOf(chosen))) chosen = whole;
+  }
+  return finishWith(chosen.plan, chosen.best, steps, warnings);
 }

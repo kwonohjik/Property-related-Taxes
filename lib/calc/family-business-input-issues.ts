@@ -3,6 +3,7 @@
  */
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business-autoderive";
 import { appliesMediumOtherEstateLimit } from "@/lib/tax-engine/deductions/family-business";
+import { appliesScaleUpRequirement, isUsedAdditionalBusiness } from "@/lib/tax-engine/deductions/family-business-scale-up";
 import { familyBusinessDirectYears } from "@/lib/tax-engine/deductions/family-business";
 import { INH } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import { familyBusinessAssetShares, familyBusinessValuesFor, linkedAssetIds, resolveFamilyBusinessHeirIds } from "@/lib/tax-engine/deductions/family-business-value";
@@ -58,6 +59,18 @@ export function familyBusinessInputIssues(
       out.push({ path: ["additionalFamilyBusinesses", i, "operatingYears"], message: `${businessName(b, i)} — 영위 연수는 만 연수(정수)로 입력하세요.` });
   });
   if ((di?.familyBusinessDirectAmount ?? 0) > 0) return out;
+
+  // 2016년 상속은 기업마다 판정한다 — 추가 가업의 규모에는 기본값이 없다
+  if (appliesScaleUpRequirement(deathDate)) {
+    const assetIds = estateItems.filter((e) => e.familyBusinessCategory !== undefined).map((e) => e.id);
+    additional.forEach((b, i) => {
+      if (b.enterpriseSize === undefined && isUsedAdditionalBusiness(b, assetIds))
+        out.push({
+          path: ["additionalFamilyBusinesses", i, "enterpriseSize"],
+          message: `${businessName(b, i)} — 기업 규모(중소기업·중견기업)를 고르세요. 2016년 상속은 기업마다 판정합니다 (상증법 §18②1).`,
+        });
+    });
+  }
 
   if (statutoryHeirIds(heirs).size > 1 && resolveFamilyBusinessHeirId(heirs, fb.heirId) === undefined)
     out.push({ path: ["heirId"], message: "가업상속인을 고르세요 — 공제는 가업상속인이 받은 가업재산에만 적용합니다 (상증령 §15③2호·⑤)." });

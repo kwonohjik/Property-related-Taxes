@@ -59,6 +59,8 @@ import {
   resolveFamilyBusinessHeirId,
   resolveFamilyBusinessRequirements,
   suggestFBOperatingYears,
+  appliesScaleUpRequirement,
+  scaleUpExclusion,
 } from "@/lib/tax-engine/deductions/family-business";
 import type { FamilyBusinessIneligibleReason, FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -102,6 +104,7 @@ function isEmptyFb(f: FamilyBusinessInheritanceInput): boolean {
     f.totalAssets == null &&
     f.averageRevenue3Y == null &&
     f.priorYearRevenue == null &&
+    !f.scaleUpFromSmeConfirmed &&
     f.heirOtherEstateValue == null &&
     f.heirDebt == null
   );
@@ -222,17 +225,40 @@ export function FamilyBusinessEligibilitySection({
         : null,
     [heirs, familyBusiness, estateItems, deathDate, manualBusinessValue],
   );
-  const grossValue = values?.shares.reduce((sum, a) => sum + a.netValue, 0) ?? 0;
+  // 2016년 「규모의 확대 등」 — 확인되지 않은 기업만 뺀다(엔진과 같은 함수)
+  const assetIds = (estateItems ?? []).filter((e) => e.familyBusinessCategory !== undefined).map((e) => e.id);
+  const scaleUp = familyBusiness ? scaleUpExclusion(familyBusiness, deathDate, assetIds) : null;
+  const unconfirmedIds = new Set(scaleUp ? [...scaleUp.mainAssetIds, ...scaleUp.additionalAssetIds] : []);
+  const soleViolation =
+    values !== null &&
+    (manualBusinessValue === undefined || !!(scaleUp?.main && scaleUp.substitute)) &&
+    violatesSoleSuccessor(values.shares.filter((a) => !unconfirmedIds.has(a.estateItemId)), values.heirIds[0], deathDate);
+  /** 주 가업만 빠지고 추가 가업은 공제받는다 */
+  const mainReplaced =
+    !!scaleUp?.substitute &&
+    !soleViolation &&
+    !!evalResult &&
+    evalResult.reasons.every((r) => r === "scale_up_from_sme_unconfirmed");
+  const excludedIds = new Set(scaleUp ? [...scaleUp.additionalAssetIds, ...(mainReplaced ? scaleUp.mainAssetIds : [])] : []);
+  const grossValue =
+    values?.shares.filter((a) => !excludedIds.has(a.estateItemId)).reduce((sum, a) => sum + a.netValue, 0) ?? 0;
+  const countedTotal = values
+    ? familyBusinessTotal({
+        ...values,
+        main: mainReplaced ? 0 : values.main,
+        additional: values.additional.map((v, i) => (scaleUp?.additional[i] ? 0 : v)),
+      })
+    : 0;
   /** 요건은 갖췄지만 누가 받았는지 때문에 공제하지 않는 경우 — 엔진과 같은 술어 */
   const shareReasons: FamilyBusinessIneligibleReason[] =
-    values === null || manualBusinessValue !== undefined
+    values === null || (manualBusinessValue !== undefined && !mainReplaced)
       ? []
-      : violatesSoleSuccessor(values.shares, values.heirIds[0], deathDate)
+      : soleViolation
         ? ["heir_not_sole_successor"]
-        : grossValue > 0 && familyBusinessTotal(values) === 0
+        : grossValue > 0 && countedTotal === 0
           ? ["heir_received_nothing"]
           : [];
-  const previewEligible = evalResult !== null && evalResult.eligible && shareReasons.length === 0;
+  const previewEligible = evalResult !== null && (evalResult.eligible || mainReplaced) && shareReasons.length === 0;
 
   // 한도 미리보기 (엔진 단일 소스) — 한도는 «상속개시일 시기별»이다
   // (2018~2022는 200/300/500억, 2014~2017은 구간 경계까지 다르다).
@@ -415,6 +441,17 @@ export function FamilyBusinessEligibilitySection({
               )}
             </div>
 
+            {/* 2016년 상속의 중견기업 — 「규모의 확대 등」 확인 (상증법 §18②1) */}
+            {isMedium && appliesScaleUpRequirement(deathDate) && (
+              <ToggleCard
+                tone="sky"
+                title="규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업 (상증법 §18②1)"
+                description="2016년 상속의 중견기업에만 있는 요건입니다. 조특령 §2① 단서(자산총액 5천억원 이상)에 해당하거나 같은 항 1호의 중소기업기준을 넘은 기업입니다(재산세과-128). 끄면 이 가업의 공제는 0원입니다."
+                checked={familyBusiness.scaleUpFromSmeConfirmed ?? false}
+                onCheckedChange={(v) => update({ scaleUpFromSmeConfirmed: v || undefined })}
+              />
+            )}
+
             {/* 별표 업종 */}
             <ToggleCard
               lawLinks="상증법"
@@ -584,7 +621,19 @@ export function FamilyBusinessEligibilitySection({
             </p>
           )}
           {evalResult && !usesDirectAmount && (
-            previewEligible ? (
+            previewEligible && mainReplaced ? (
+              <div
+                className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-2 space-y-1"
+                data-testid="fb-main-excluded-note"
+              >
+                <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+                  주 가업은 공제에서 빠지고 추가 가업에만 적용됩니다
+                </p>
+                <p className="text-micro text-amber-800 dark:text-amber-300">
+                  {familyBusinessReasonLabel("scale_up_from_sme_unconfirmed", { deathDate, isMedium })}
+                </p>
+              </div>
+            ) : previewEligible ? (
               <div className="rounded-md border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 p-2">
                 <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
                   ✓ 입력한 요건 충족 — 가업상속공제 적용 가능
@@ -628,6 +677,7 @@ export function FamilyBusinessEligibilitySection({
             allowTyped={manualBusinessValue !== undefined}
             deathDate={deathDate}
             eligible={evalResult ? previewEligible : undefined}
+            mainExcluded={mainReplaced}
             hidePreview={usesDirectAmount}
           />
         </div>

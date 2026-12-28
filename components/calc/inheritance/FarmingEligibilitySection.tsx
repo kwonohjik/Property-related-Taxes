@@ -202,7 +202,7 @@ export function FarmingEligibilitySection({
 
   const qualifiedIds = farming ? resolveEffectiveQualifiedHeirIds(farming, deathDate) : undefined;
   const qualifiedCount = qualifiedIds?.length;
-  const wholeNotice = farmingWholeTransferCheck(estateItems, farming, deathDate, heirs, qualifiedIds).notice;
+  const whole = farmingWholeTransferCheck(estateItems, farming, deathDate, heirs, qualifiedIds);
   const fraudApplies = farmingFraudExclusionApplies(deathDate);
 
   // F-10 거주지 자동 검증 미리보기 (옵션 A 정책 — autoMet 안내용)
@@ -272,7 +272,9 @@ export function FarmingEligibilitySection({
         description={
           isActive
             ? "활성화됨 — 아래 요건을 정확히 체크해야 공제가 적용됩니다."
-            : `체크하면 자격 요건을 정확히 평가합니다. 미체크 시 사용자 입력값을 그대로 ${formatFarmingLimit(deathDate)} 한도까지 공제(요건 미입력 방식).`
+            : farmingRequiresWholeTransfer(deathDate)
+              ? `체크하면 자격 요건을 평가합니다. 미체크 상태에서는 영농상속재산을 2명 이상이 받으면 계산하지 않습니다(한도 ${formatFarmingLimit(deathDate)}).`
+              : `체크하면 자격 요건을 정확히 평가합니다. 미체크 시 사용자 입력값을 그대로 ${formatFarmingLimit(deathDate)} 한도까지 공제(요건 미입력 방식).`
         }
         checked={isActive}
         onCheckedChange={(v) => (v ? handleToggleOn() : handleToggleOff())}
@@ -605,13 +607,20 @@ export function FarmingEligibilitySection({
           {farmingRequiresWholeTransfer(deathDate) && (
             <p className="text-micro text-violet-700 dark:text-violet-300">{FARMING_WHOLE_TRANSFER_INFO}</p>
           )}
-          {wholeNotice && (
-            <p className="text-micro text-amber-700 dark:text-amber-300">{wholeNotice}</p>
+          {whole.notice && (
+            <p className="text-micro text-amber-700 dark:text-amber-300">{whole.notice}</p>
           )}
 
           {/* 실시간 미리보기 (single-source-engine-helper) */}
           {evalResult && (
-            evalResult.eligible ? (
+            evalResult.eligible && whole.needsQualification ? (
+              <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-2">
+                <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+                  ⚠️ 영농 상속인 선택 필요 — 영농상속재산을 2명 이상이 받습니다. 공제를 적용하려면 누가 영농에 종사하는 상속인인지
+                  「상속인별 자격 분리 평가」 또는 「자격 충족 상속인 선택」에서 고르세요.
+                </p>
+              </div>
+            ) : evalResult.eligible ? (
               <div className="rounded-md border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 p-2">
                 <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
                   ✓ {perHeir ? `피상속인 요건 충족 · 자격 충족 상속인 ${qualifiedCount}명` : "모든 요건 충족"} — 영농상속공제 적용 가능 ({formatFarmingLimit(deathDate)} 한도)

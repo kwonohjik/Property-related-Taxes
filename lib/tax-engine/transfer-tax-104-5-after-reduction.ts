@@ -40,7 +40,29 @@ function resolveTaxAfterReduction<T extends { calculatedTax: number; splitPartDe
 }
 
 /** 기본공제를 받을 순서 후보 */
-export type BasicOrder = Pick<SplitPartRateContext, "basicFirstPart" | "reducedTiersDescending">;
+export type BasicOrder = Pick<SplitPartRateContext, "basicPartOrder" | "reducedTiersDescending">;
+
+/**
+ * 먼저 채울 파트 하나 · 둘(순서 있음)의 후보 — 250만원이 걸치는 파트가 셋 이하면 모든 순서를 덮는다. 고른 파트를 다 쓴 뒤 남으면
+ * 나머지는 파트 단독 세율 순이다. 순열 전체를 만들지 않는 것은 필지 파트가 10개를 넘을 수 있어서다.
+ */
+export function partOrdersOf(partCount: number): BasicOrder[] {
+  if (partCount < 2) return [];
+  const idx = Array.from({ length: partCount }, (_, i) => i);
+  return [...idx.map((a) => [a]), ...idx.flatMap((a) => idx.filter((b) => b !== a).map((b) => [a, b]))].map((basicPartOrder) => ({ basicPartOrder }));
+}
+
+/**
+ * 단건 자산의 순서 후보 — 첫 후보(파트 단독 세율이 높은 것부터)는 부담이 같을 때 남는다. 250만원은 고른 파트를 다 쓴 뒤 다음 파트로 넘어간다
+ * (「소득세법」 §103② 「순서대로」 — 자산 중간에서 쪼개는 후보는 없다). 순서는 감면 순위(감면 외 먼저) 안에서만 바뀐다.
+ */
+export function basicOrdersOf(partCount: number, tiers: SplitPartRateContext["partReductionTiers"]): BasicOrder[] {
+  return [
+    {},
+    ...partOrdersOf(partCount),
+    ...(tiers && tiers.land > 0 && tiers.building > 0 ? [{ reducedTiersDescending: true }] : []),
+  ];
+}
 
 /**
  * 기본공제 순서 후보마다 위 비교까지 끝내고 **총 부담**(결정세액 + 지방소득세 + 농어촌특별세)이 가장 작은 것을 쓴다 — 같은 날 양도한 자산 사이의
@@ -51,8 +73,10 @@ export function resolveFavorableTax<T extends ReturnType<typeof resolveSplitAwar
   orders: readonly BasicOrder[],
   resolveTax: (choice: BasicOrder & Pick<SplitPartRateContext, "clauseAfterReduction">) => T,
   reduce: (tax: T) => R,
-): { tax: T; reductions: R } {
-  const burdenOf = ({ tax, reductions }: { tax: T; reductions: R }) => {
+  /** 감면세액(`reduce`) 밖에서 순서마다 달라지는 부담 — 소득금액 차감형 감면의 농어촌특별세 */
+  otherBurdenOf: (order: BasicOrder, tax: T) => number = () => 0,
+): { tax: T; reductions: R; order: BasicOrder } {
+  const burdenOf = ({ tax, reductions, order }: { tax: T; reductions: R; order: BasicOrder }) => {
     const { reductionTypeApplied } = reductions;
     const reductionAmount = cappedReduction(input, reductions);
     const determinedTax = Math.max(0, tax.calculatedTax - reductionAmount);
@@ -60,9 +84,9 @@ export function resolveFavorableTax<T extends ReturnType<typeof resolveSplitAwar
     const rural = reductionTypeApplied && reductionAmount > 0
       ? resolveTaxCreditRuralSurtax({ reductionTypeApplied, reductionAmount, isSelfCultivatedExpropriatedLand: input.isSelfCultivatedExpropriatedLand }).surtax
       : 0;
-    return determinedTax + local + rural;
+    return determinedTax + local + rural + otherBurdenOf(order, tax);
   };
   return orders
-    .map((order) => resolveTaxAfterReduction(input, (clauseAfterReduction) => resolveTax({ ...order, clauseAfterReduction }), reduce))
+    .map((order) => ({ ...resolveTaxAfterReduction(input, (clauseAfterReduction) => resolveTax({ ...order, clauseAfterReduction }), reduce), order }))
     .reduce((best, c) => (burdenOf(c) < burdenOf(best) ? c : best));
 }

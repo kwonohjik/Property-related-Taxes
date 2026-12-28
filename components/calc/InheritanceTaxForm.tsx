@@ -280,11 +280,14 @@ export function InheritanceTaxForm() {
         decedentType: form.decedentType,
       }),
       cohabit: deriveCohabitHouseStdPrice(autoAllItems, form.heirs, form.deathDate || undefined),
-      farming: suggestFarmingAssetValue(autoAllItems, form.farming, form.deathDate, form.heirs),
+      farming: suggestFarmingAssetValue(autoAllItems, form.farming, form.deathDate, form.heirs, {
+        decedentType: form.decedentType,
+        typedValue: form.farmingAssetValue === "" ? undefined : parseAmount(form.farmingAssetValue),
+      }),
       legatee: section24Auto.legatee,
       heirWaiver: section24Auto.heirWaiver,
     }),
-    [spouseAuto, section24Auto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate, form.debts, form.exemptionItems, form.decedentType],
+    [spouseAuto, section24Auto, autoAllItems, form.heirs, form.debtItems, form.farming, form.deathDate, form.debts, form.exemptionItems, form.decedentType, form.farmingAssetValue],
   );
 
   const buildInput = (): InheritanceTaxInput => {

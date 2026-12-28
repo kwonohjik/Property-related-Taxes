@@ -32,6 +32,7 @@ import { INHERITANCE_POSTMGMT_ADDITIONS } from "./manifest/additions-inheritance
 import { LOCAL_ADDITIONS } from "./manifest/additions-local";
 import { LOCAL_DECREE_ADDITIONS } from "./manifest/additions-local-decree";
 import { LOCAL_VETERAN_CALAMITY_ADDITIONS } from "./manifest/additions-local-veteran-calamity";
+import { LOCAL_MERGER_ADDITIONS } from "./manifest/additions-local-merger";
 import { LOCAL_RULE_ADDITIONS } from "./manifest/additions-local-rule";
 import { LOCAL_REGIONAL_HOUSING_ADDITIONS } from "./manifest/additions-local-regional-housing";
 import { LOCAL_BUSINESS_ADDITIONS } from "./manifest/additions-local-business";
@@ -405,6 +406,7 @@ export const VERIFICATION_MANIFEST: VerificationRule[] = [
   ...LOCAL_ADDITIONS,
   ...LOCAL_DECREE_ADDITIONS,
   ...LOCAL_VETERAN_CALAMITY_ADDITIONS,
+  ...LOCAL_MERGER_ADDITIONS,
   ...LOCAL_RULE_ADDITIONS,
   ...LOCAL_REGIONAL_HOUSING_ADDITIONS,
   ...LOCAL_BUSINESS_ADDITIONS,

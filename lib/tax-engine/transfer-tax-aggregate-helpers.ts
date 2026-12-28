@@ -379,6 +379,8 @@ export function allocateBasicDeductionAcrossParts(
 /** §103② 배분 대상 자산 1건 — `allocateBasicDeduction`·`sameDayTieGroups` 공용. */
 export interface BasicDeductionEligible {
   idx: number;
+  /** 파트 행이 속한 자산의 인덱스 — 입력 순서(`FIRST`)는 이 값으로 줄 세운다. 자산 행은 없다(`idx`가 곧 자산). */
+  assetIdx?: number;
   income: number;
   transferDate: Date;
   /**
@@ -400,16 +402,18 @@ export interface BasicDeductionEligible {
 
 /** 감면분은 income을 넘을 수 없다 — 차손 통산으로 income이 줄어든 자산이 있다. */
 const reducibleOf = (e: BasicDeductionEligible) => Math.min(e.income, Math.max(0, e.reducibleIncome ?? 0));
+/** 그 행이 속한 자산의 인덱스 — 파트 행은 `assetIdx`, 자산 행은 `idx` */
+const assetOrderOf = (e: { idx: number; assetIdx?: number }) => e.assetIdx ?? e.idx;
 
 /** 2단계 흡수 조각 — 자산의 감면분을 감면율별로 펼친다(감면분 상한 안에서, 낮은 율부터). */
-function reducibleSlicesOf(e: BasicDeductionEligible): { idx: number; transferDate: Date; rate: number; income: number }[] {
+function reducibleSlicesOf(e: BasicDeductionEligible): { idx: number; assetIdx: number; transferDate: Date; rate: number; income: number }[] {
   let cap = reducibleOf(e);
   const declared = e.reducibleBuckets && e.reducibleBuckets.length > 0 ? e.reducibleBuckets : [{ income: cap, rate: 1 }];
-  const out: { idx: number; transferDate: Date; rate: number; income: number }[] = [];
+  const out: { idx: number; assetIdx: number; transferDate: Date; rate: number; income: number }[] = [];
   for (const b of [...declared].sort((x, y) => x.rate - y.rate)) {
     const income = Math.min(cap, Math.max(0, b.income));
     if (income <= 0) continue;
-    out.push({ idx: e.idx, transferDate: e.transferDate, rate: b.rate, income });
+    out.push({ idx: e.idx, assetIdx: assetOrderOf(e), transferDate: e.transferDate, rate: b.rate, income });
     cap -= income;
   }
   return out;
@@ -465,12 +469,12 @@ export function allocateBasicDeduction(
 
   const stage1 =
     strategy === "FIRST"
-      ? [...eligible].sort((a, b) => a.idx - b.idx)
+      ? [...eligible].sort((a, b) => assetOrderOf(a) - assetOrderOf(b) || tie(a.idx, b.idx))
       : [...eligible].sort((a, b) => byDate(a, b) || tie(a.idx, b.idx));
   const stage2 = eligible.flatMap(reducibleSlicesOf);
   const block = (a: number, b: number) =>
     reducibleRank ? (reducibleRank.get(a) ?? Number.MAX_SAFE_INTEGER) - (reducibleRank.get(b) ?? Number.MAX_SAFE_INTEGER) : 0;
-  if (strategy === "FIRST") stage2.sort((a, b) => a.idx - b.idx || a.rate - b.rate);
+  if (strategy === "FIRST") stage2.sort((a, b) => assetOrderOf(a) - assetOrderOf(b) || a.rate - b.rate || tie(a.idx, b.idx));
   else stage2.sort((a, b) => byDate(a, b) || block(a.idx, b.idx) || a.rate - b.rate || tie(a.idx, b.idx));
 
   const byIdx = new Map<number, number>();
@@ -494,9 +498,16 @@ export function allocateBasicDeduction(
  * 기본공제가 **실제로 닿는** 동순위 묶음 — 같은 날 양도한(2단계는 같은 감면율 조각까지 같은) 자산이 둘 이상이고
  * 그 묶음에 들어설 때 공제 잔액이 남아 있는 것만. 묶음이 흡수하는 총액은 묶음 안 순서와 무관하므로
  * 이 판정도 순서와 무관하다. 호출측은 묶음 안 순열만 평가하면 된다(재일46014-1685 — 유리한 순서).
- * `EARLIEST_TRANSFER` 전용이다(`FIRST`는 사용자가 고른 입력 순서).
+ * `FIRST`(사용자가 고른 입력 순서)에서는 **한 자산의 파트끼리만** 묶음이다 — 자산 사이 순서는 입력 순서로 정해져 있다.
  */
-export function sameDayTieGroups(eligible: BasicDeductionEligible[], available: number): number[][] {
+export function sameDayTieGroups(
+  eligible: BasicDeductionEligible[],
+  available: number,
+  strategy: "FIRST" | "EARLIEST_TRANSFER" = "EARLIEST_TRANSFER",
+): number[][] {
+  /** 줄 세우는 첫 자리 — 법정 순서는 양도일, 입력 순서는 자산 */
+  const slotOf = (e: { idx: number; assetIdx?: number; transferDate: Date }) =>
+    strategy === "FIRST" ? assetOrderOf(e) : e.transferDate.getTime();
   const groups: number[][] = [];
   let remaining = available;
   /** 같은 (양도일, 감면율) 묶음을 양도일 → 감면율 순으로 훑는다 — 1단계는 감면율 자리가 0이다. */
@@ -516,8 +527,8 @@ export function sameDayTieGroups(eligible: BasicDeductionEligible[], available: 
       remaining -= Math.min(remaining, g.room);
     }
   };
-  sweep(eligible.map((e) => ({ time: e.transferDate.getTime(), rate: 0, idx: e.idx, room: e.income - reducibleOf(e) })));
-  sweep(eligible.flatMap(reducibleSlicesOf).map((sl) => ({ time: sl.transferDate.getTime(), rate: sl.rate, idx: sl.idx, room: sl.income })));
+  sweep(eligible.map((e) => ({ time: slotOf(e), rate: 0, idx: e.idx, room: e.income - reducibleOf(e) })));
+  sweep(eligible.flatMap(reducibleSlicesOf).map((sl) => ({ time: slotOf(sl), rate: sl.rate, idx: sl.idx, room: sl.income })));
   return groups;
 }
 
@@ -564,6 +575,11 @@ function factorial(n: number): number {
 function permutations<T>(xs: T[]): T[][] {
   if (xs.length <= 1) return [xs];
   return xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((rest) => [x, ...rest]));
+}
+
+/** 순서 후보가 상한에 잘리는가 — 잘리면 모든 순서를 평가하지 못한다. */
+export function tieSearchTruncated(...groupSets: number[][][]): boolean {
+  return groupSets.some((gs) => gs.reduce((n, g) => n * factorial(g.length), 1) > TIE_CANDIDATE_LIMIT);
 }
 
 /**
@@ -648,7 +664,7 @@ export function sameDayReducibleRatesDiffer(
   if (!onReducible) return false;
   const ratesByDate = new Map<string, Set<number>>();
   for (const sl of eligible.flatMap(reducibleSlicesOf)) {
-    const t = withinAssetOnly ? `asset:${sl.idx}` : `date:${sl.transferDate.getTime()}`;
+    const t = withinAssetOnly ? `asset:${sl.assetIdx}` : `date:${sl.transferDate.getTime()}`;
     ratesByDate.set(t, (ratesByDate.get(t) ?? new Set<number>()).add(sl.rate));
   }
   return [...ratesByDate.values()].some((rates) => rates.size > 1);

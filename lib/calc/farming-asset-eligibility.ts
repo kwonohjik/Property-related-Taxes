@@ -5,7 +5,7 @@
  */
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-farming.types";
-import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { computeLegalShares, statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 
 /** 염전이 영농상속재산에 든 날 — 상증령 §16⑤1호사목 (대통령령 제30391호 부칙 §2: 시행 이후 상속개시분) */
 export const SALT_FIELD_FARMING_FROM = "2020-02-11";
@@ -157,11 +157,12 @@ export function farmingMissingAcquisitionNote(
 }
 
 /**
- * 2016.2.5. 전 상속의 「전부」 요건 — 협의분할을 입력한 영농상속재산만 본다.
- *   - 구 §16①: 상속인이 아닌 사람(수유자 등)이나 자격자가 아닌 상속인이 일부를 받으면 배제
+ * 2016.2.5. 전 상속의 「전부」 요건 — 협의분할을 받은 사람과, 입력하지 않은 영농상속재산의 법정상속인을 본다.
+ *   - 구 §16①: 상속인이 아닌 사람(수유자 등)·태아·자격자가 아닌 상속인이 일부라도 받으면 배제
  *   - 구 §16③2호: 법인 영농 주식은 상속인 1명이 전부. 영농후계자에게도 적용되는지는 확인 필요라 알리기만 한다
  *
- * 분할 미입력 자산, 자격자를 알 수 없는 상속인끼리의 분할은 판정하지 않는다(사용자 결정 대기 — 종전 동작).
+ * 자격자를 정하지 않았는데 2명 이상이 받으면 판정할 수 없다(`needsQualification`) — 입력 게이트
+ * `farmingQualificationRequiredIssue`가 계산을 막는다.
  *
  * @param qualifiedIds `resolveEffectiveQualifiedHeirIds` — 자격자를 정하지 않았으면 undefined
  */
@@ -171,21 +172,42 @@ export function farmingWholeTransferCheck(
   deathDate: string | undefined,
   heirs: Heir[] | undefined,
   qualifiedIds: string[] | undefined,
-): { reason: string | null; notice: string | null } {
-  const pass = { reason: null, notice: null };
+): { reason: string | null; notice: string | null; needsQualification: boolean } {
+  const pass = { reason: null, notice: null, needsQualification: false };
   if (!farmingRequiresWholeTransfer(deathDate)) return pass;
   const targets = estateItems.filter(
     (i) => i.farmingCategory !== undefined && farmingAssetExclusion(i, farming?.type, deathDate) === null,
   );
-  const recipients = (items: EstateItem[]) => [
-    ...new Set(items.flatMap((i) => (i.heirAllocations ?? []).filter((a) => a.amount > 0).map((a) => a.heirId))),
-  ];
+  const recipients = (items: EstateItem[]) =>
+    items.flatMap((i) => (i.heirAllocations ?? []).filter((a) => a.amount > 0).map((a) => a.heirId));
+  // 협의분할을 입력하지 않은 재산은 법정상속분대로 받는 것으로 본다
+  const isUndivided = (i: EstateItem) => !i.heirAllocations?.length;
+  const legalIds =
+    heirs?.length && targets.some(isUndivided)
+      ? computeLegalShares(heirs).shares.filter((s) => s.numerator > 0).map((s) => s.heirId)
+      : [];
   const statutory = heirs?.length ? statutoryHeirIds(heirs) : undefined;
-  if (recipients(targets).some((id) => statutory?.has(id) === false || qualifiedIds?.includes(id) === false)) {
+  const fetus = new Set(heirs?.filter((h) => h.isFetus).map((h) => h.id));
+  /** 영농에 종사하는 상속인이 아닌 것이 확정된 상속인 */
+  const unqualified = (id: string) => fetus.has(id) || qualifiedIds?.includes(id) === false;
+  const allocated = recipients(targets);
+  if (allocated.some((id) => statutory?.has(id) === false || unqualified(id))) {
     return { ...pass, reason: "2016.2.5. 전 상속 — 영농상속재산 전부를 영농에 종사하는 상속인이 받지 않았습니다 (구 상증령 §16①)" };
   }
-  const owners = recipients(targets.filter((i) => i.farmingCategory === "corporate_stock"));
-  if (qualifiedIds === undefined || owners.length < 2) return pass;
+  // 자격자 0명은 호출부의 「0명」 사유가 맡는다
+  if (qualifiedIds?.length !== 0 && legalIds.some(unqualified)) {
+    return {
+      ...pass,
+      reason:
+        "2016.2.5. 전 상속 — 협의분할을 입력하지 않은 영농상속재산에 영농에 종사하지 않는 상속인의 법정상속분이 있어 전부를 영농 상속인이 받은 것으로 볼 수 없습니다 (구 상증령 §16①). 실제 분할 내용을 2단계 자산 카드의 「협의분할 직접 입력」에 입력하세요.",
+    };
+  }
+  if (qualifiedIds === undefined) {
+    return { ...pass, needsQualification: new Set([...allocated, ...legalIds]).size >= 2 };
+  }
+  const stocks = targets.filter((i) => i.farmingCategory === "corporate_stock");
+  const owners = [...new Set([...recipients(stocks), ...(stocks.some(isUndivided) ? legalIds : [])])];
+  if (owners.length < 2) return pass;
   const isSuccessor = (heirId: string) =>
     farming?.heirAssessments
       ? farming.heirAssessments.some((a) => a.heirId === heirId && a.isDesignatedSuccessor === true)
@@ -197,5 +219,7 @@ export function farmingWholeTransferCheck(
         "확인 필요 — 2016.2.5. 전 법인 영농의 「상속인 1명이 전부」 요건(구 상증령 §16③2호)이 영농후계자에게도 적용되는지 불분명해, 이 요건으로는 배제하지 않았습니다.",
     };
   }
-  return { ...pass, reason: "2016.2.5. 전 상속 — 법인 영농 주식 전부를 상속인 1명이 받지 않았습니다 (구 상증령 §16③2호)" };
+  // 미분할은 법정상속분대로 본 것이라, 실제로 1명이 받았다면 입력으로 풀 수 있다고 알린다
+  const howTo = stocks.some(isUndivided) ? " — 1명이 전부 받았다면 2단계 자산 카드의 「협의분할 직접 입력」에 입력하세요" : "";
+  return { ...pass, reason: `2016.2.5. 전 상속 — 법인 영농 주식 전부를 상속인 1명이 받지 않았습니다 (구 상증령 §16③2호)${howTo}` };
 }
