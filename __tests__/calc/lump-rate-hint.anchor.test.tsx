@@ -31,3 +31,16 @@ describe("분양권 추계 취득가액 안내문", () => {
     expect(t).toContain("조합원입주권·분양권 1%");
   });
 });
+
+it("겸용주택 감정가액 — 3% 고정 문구가 없다(미등기 0.3%)", () => {
+  const t = render(
+    <CompanionAcquisitionCauseSection
+      asset={{ ...makeDefaultAsset(1), assetKind: "housing", isMixedUseHouse: true, acquisitionCause: "purchase", acquisitionDate: "2018-06-01", isAppraisalAcquisition: true }}
+      onChange={() => {}}
+      isNewConstruction={false}
+      transferDate="2026-03-01"
+    />,
+  ).container.textContent ?? "";
+  expect(t).toContain("감정가액(겸용 전체)");
+  expect(t).not.toContain("기준시가 × 3%");
+});
