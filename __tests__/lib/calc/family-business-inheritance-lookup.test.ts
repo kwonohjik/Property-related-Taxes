@@ -226,3 +226,60 @@ describe("FB-K10-LOOKUP — 가업상속공제 양도세 prefill mediator", () =
     expect(warnings[0].reason).toBe("death_date_missing");
   });
 });
+
+describe("FB-K10-11 — 자산명이 빈 비상장 가업 주식의 후보 이름", () => {
+  // 이력 inputData는 JSON 저장본 — 날짜는 문자열이다
+  const v2 = {
+    corpName: " ㈜비상장 ",
+    businessStartDate: "2000-01-01",
+    evaluationDate: "2024-03-15",
+    faceValuePerShare: 5_000,
+    totalShares: 10_000,
+    ownedShares: 5_000,
+    isRealEstateHeavy: false,
+    fiscalYears: [
+      { fiscalYearLabel: "2023", fiscalYearEndDate: "2023-12-31", taxableIncome: 500_000_000 },
+      { fiscalYearLabel: "2022", fiscalYearEndDate: "2022-12-31", taxableIncome: 300_000_000 },
+      { fiscalYearLabel: "2021", fiscalYearEndDate: "2021-12-31", taxableIncome: 100_000_000 },
+    ],
+    capitalChanges: [],
+    netAssetValueRaw: {
+      bsTotalAssets: 1_000_000_000, assetValuationDelta: 0,
+      corpTaxReservedAmount: 0, paidInCapitalIncrease: 0, otherEarnedRights: 0,
+      prepaidExpenses: 0, preGiftRetainedEarnings: 0,
+      bsTotalLiabilities: 0, corporateTaxPayable: 0,
+      farmingSurtax: 0, localIncomeTax: 0, dividendPayable: 0,
+      retirementProvision: 0, otherProvision: 0,
+      reserveExcluded: 0, allowanceExcluded: 0, deferredTaxAdjustment: 0,
+    },
+    isContinuousLossLastThreeYears: false,
+    capitalizationRate: 0.1,
+    isMaxShareholder: false,
+    companySize: "large",
+  };
+
+  function namesOf(item: Record<string, unknown>) {
+    const rec = makeInheritanceRecord({ estateItems: [] });
+    (rec.inputData as Record<string, unknown>).stockItems = [
+      { id: "stock-1", category: "unlisted_stock", familyBusinessCategory: "corporate_stock", ...item },
+    ];
+    const { candidates } = filterFamilyBusinessInheritanceCandidates([rec], "2026-06-01", "stock");
+    return candidates[0]?.familyBusinessAssets.map((a) => a.name);
+  }
+
+  it("정식평가 — 법인명을 이름으로 쓴다", () => {
+    expect(namesOf({ name: "", unlistedValuationMode: "formal", unlistedStockValuationV2: v2 })).toEqual(["㈜비상장"]);
+  });
+
+  it("법인명도 비면 「자산 N」", () => {
+    expect(
+      namesOf({ name: "  ", unlistedValuationMode: "formal", unlistedStockValuationV2: { ...v2, corpName: "" } }),
+    ).toEqual(["자산 1"]);
+  });
+
+  it("간편평가 — 숨은 정식평가 법인명은 쓰지 않는다", () => {
+    expect(
+      namesOf({ name: "", unlistedValuationMode: "simple", marketValue: 500_000_000, unlistedStockValuationV2: v2 }),
+    ).toEqual(["자산 1"]);
+  });
+});

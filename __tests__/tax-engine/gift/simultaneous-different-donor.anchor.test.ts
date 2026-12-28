@@ -47,6 +47,9 @@ const calc = (f: FormState) => {
   return calcSimultaneousGifts([first, ...(simultaneousGiftForms ?? [])] as unknown as GiftTaxInput[]);
 };
 const taxes = (f: FormState) => calc(f).map((r) => r.finalTax);
+/** 동일인 병합은 엔진의 방어 동작 — ⑫는 그런 요청을 400으로 막으므로(gift.route.simultaneous-same-donor) ④ → 엔진만 */
+const engine = (f: FormState) => calcSimultaneousGifts(buildSimultaneousGiftInputs(f));
+const engineTaxes = (f: FormState) => engine(f).map((r) => r.finalTax);
 
 describe("[SIM-D1] 계획 §2 동시증여 실측", () => {
   it.each([
@@ -54,17 +57,17 @@ describe("[SIM-D1] 계획 §2 동시증여 실측", () => {
     ["친조부 + 외조부", "grandparent" as const, 25_220_000, 9_457_500],
   ])("%s", (_n, donor, merged, each) => {
     // 답이 없으면 순수 엔진은 종전대로 1건으로 병합한다
-    expect(taxes(form(donor, [sub(donor)]))).toEqual([merged]);
+    expect(engineTaxes(form(donor, [sub(donor)]))).toEqual([merged]);
     expect(taxes(form(donor, [sub(donor, true)]))).toEqual([each, each]);
   });
 
   it("부·모는 답이 와도 병합한다", () => {
-    expect(calc(form("father", [sub("mother", true)]))).toHaveLength(1);
+    expect(engine(form("father", [sub("mother", true)]))).toHaveLength(1);
   });
 
   it("세 건 — 다른 사람 건은 따로, 답 없는 건은 첫 건에 병합", () => {
     expect(calc(form("sibling", [sub("sibling", true), sub("sibling", true)]))).toHaveLength(3);
-    expect(calc(form("sibling", [sub("sibling", true), sub("sibling")]))).toHaveLength(2);
+    expect(engine(form("sibling", [sub("sibling", true), sub("sibling")]))).toHaveLength(2);
   });
 });
 
