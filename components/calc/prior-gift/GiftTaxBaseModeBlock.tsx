@@ -98,7 +98,8 @@ export function GiftTaxBaseModeBlock({
       {/* auto 선택 시 안내 */}
       {mode === "auto" && !isSpecial && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
-          ⓘ §53 관계공제(수증자 관점)를 적용해 과세표준을 자동 도출합니다. 증여세 신고서가 있으면 직접 입력을 선택하세요.
+          ⓘ §53 관계공제(수증자 관점)를 적용해 과세표준을 자동 도출합니다. 증여세 신고서가 있으면 직접 입력을 선택하세요. 증여세 재해손실공제(§54)는
+          자동 도출에 반영되지 않으니, 받았으면 직접 입력을 선택하고 기납부 증여세도 신고서 값으로 고치세요.
         </p>
       )}
       {mode === "auto" && isSpecial && (

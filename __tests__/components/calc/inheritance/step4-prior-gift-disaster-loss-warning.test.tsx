@@ -61,6 +61,9 @@ describe("Step4 §54·직접 입력 칸 안내 문구", () => {
     expect(screen.getByText(PRIOR_GIFT_DISASTER_LOSS_HINT)).toBeTruthy();
     expect(PRIOR_GIFT_DISASTER_LOSS_HINT).toContain("직접 입력하지 않았으면");
     expect(PRIOR_GIFT_DISASTER_LOSS_HINT).toContain("직접 입력했으면: 모든 사전증여 행의 §54 합계");
+    // N-17(사용자 결정 2026-12-28) — 이 칸이 닿지 않는 곳과 대신 할 일
+    expect(PRIOR_GIFT_DISASTER_LOSS_HINT).toContain("상속인별 배분·§28 한도에는 반영되지 않습니다");
+    expect(PRIOR_GIFT_DISASTER_LOSS_HINT).toContain("이 칸 대신 증여 행의 과세표준(§54를 뺀 금액)과 기납부 증여세를 직접 입력하세요");
     expect(document.body.textContent).toContain(PRIOR_GIFT_DEDUCTION_TOTAL_DISASTER_HINT);
   });
 });
