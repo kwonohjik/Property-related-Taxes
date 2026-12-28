@@ -122,6 +122,7 @@ export function TempTwoHouseRegulatedInputs({
           <label className="text-sm font-medium">신규 주택 매매계약 체결·계약금 지급일 (해당 시)</label>
           <DateInput
             data-testid="temp-two-house-new-contract-date"
+            data-field="newHouseContractDate"
             value={form.newHouseContractDate ?? ""}
             onChange={(v) => onChange({ newHouseContractDate: v })}
           />
@@ -161,6 +162,7 @@ export function TempTwoHouseRegulatedInputs({
                 <label className="text-sm font-medium">전 소유자와 임차인 간 임대차계약 종료일</label>
                 <DateInput
                   data-testid="temp-two-house-lease-end-date"
+                  data-field="newHouseTenantLeaseEndDate"
                   value={form.newHouseTenantLeaseEndDate ?? ""}
                   onChange={(v) => onChange({ newHouseTenantLeaseEndDate: v })}
                 />
