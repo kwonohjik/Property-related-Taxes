@@ -208,6 +208,7 @@ export function Step4({
     form.isUnfiled ||
     !form.isFiledOnTime ||
     form.shortTermReinheritAssets.length > 0 ||
+    form.shortTermReinheritExtraPriors.length > 0 ||
     [
       form.foreignTaxPaid,
       form.foreignInheritanceTaxBase,

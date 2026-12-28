@@ -3,24 +3,37 @@
 /**
  * 단기재상속공제 (§30) 입력 섹션 — 재산별 구분 (집행 30-22-1②)
  *
- * 1차 상속개시일(banding 자동) + 전의 산출세액·상속재산가액 + 재상속분 재산 목록.
- * steps.tsx Step5에서 분리 (800줄 정책). 엔진 banding 헬퍼를 직접 import (single-source).
+ * 1차 상속마다 상속개시일(banding 자동) + 전의 산출세액·상속재산가액 + 재상속분 재산 목록.
+ * 첫 건은 평면 필드 `shortTermReinherit*`, 두 번째부터는 `shortTermReinheritExtraPriors`
+ * (서로 다른 상속에서 받은 재산 — 상증령 §22 · 사전-2025-법규재산-0416, 세액공제 리뷰 N-25).
+ * steps.tsx Step5에서 분리 (800줄 정책).
  */
 
-import { DateInput } from "@/components/ui/date-input";
-import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
-import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
-import {
-  deriveShortTermReinheritBand,
-  getShortTermReinheritRate,
-  isShortTermReinheritPre2020Regime,
-  shortTermReinheritBandLabel,
-} from "@/lib/tax-engine/credits/short-term-reinheritance";
-import { isUnrealIsoDate } from "@/lib/calc/prior-gift-date-rule";
+import { shortTermReinheritOrdinal } from "@/lib/tax-engine/credits/short-term-reinheritance";
+import type { ShortTermReinheritPriorForm } from "@/lib/calc/short-term-reinherit-input";
+import { ShortTermReinheritPriorFields } from "./ShortTermReinheritPriorFields";
 import type { FormState, FormSet } from "./shared";
+
+const EMPTY_PRIOR: ShortTermReinheritPriorForm = {
+  priorDeathDate: "",
+  taxPaid: "",
+  priorEstateValue: "",
+  priorTaxEquivalent: "",
+  assets: [],
+};
+
+/** 첫 건 — 화면 값과 평면 폼 필드의 대응 */
+function firstPriorPatch(patch: Partial<ShortTermReinheritPriorForm>): Partial<FormState> {
+  return {
+    ...(patch.priorDeathDate !== undefined ? { shortTermReinheritPriorDeathDate: patch.priorDeathDate } : {}),
+    ...(patch.taxPaid !== undefined ? { shortTermReinheritTaxPaid: patch.taxPaid } : {}),
+    ...(patch.priorEstateValue !== undefined ? { shortTermReinheritPriorEstateValue: patch.priorEstateValue } : {}),
+    ...(patch.priorTaxEquivalent !== undefined ? { shortTermReinheritPriorTaxEquivalent: patch.priorTaxEquivalent } : {}),
+    ...(patch.assets !== undefined ? { shortTermReinheritAssets: patch.assets } : {}),
+  };
+}
 
 export function ShortTermReinheritSection({
   form,
@@ -29,40 +42,27 @@ export function ShortTermReinheritSection({
   form: FormState;
   set: FormSet;
 }) {
-  const assets = form.shortTermReinheritAssets;
+  const extras = form.shortTermReinheritExtraPriors;
+  const firstValue: ShortTermReinheritPriorForm = {
+    priorDeathDate: form.shortTermReinheritPriorDeathDate,
+    taxPaid: form.shortTermReinheritTaxPaid,
+    priorEstateValue: form.shortTermReinheritPriorEstateValue,
+    priorTaxEquivalent: form.shortTermReinheritPriorTaxEquivalent,
+    assets: form.shortTermReinheritAssets,
+  };
+  const updateExtra = (i: number, patch: Partial<ShortTermReinheritPriorForm>) =>
+    set({ shortTermReinheritExtraPriors: extras.map((p, idx) => (idx === i ? { ...p, ...patch } : p)) });
 
-  const addAsset = () =>
-    set({ shortTermReinheritAssets: [...assets, { name: "", value: "" }] });
-  const updateAsset = (
-    i: number,
-    patch: Partial<{ name: string; value: string }>,
-  ) =>
+  // 첫 건 삭제 — 다음 건을 평면 필드로 올린다. 옛 첫 건의 경과 연수·단일 분자는 따라가지 않는다
+  const removeFirst = () => {
+    const [next, ...rest] = extras;
     set({
-      shortTermReinheritAssets: assets.map((a, idx) =>
-        idx === i ? { ...a, ...patch } : a,
-      ),
+      ...firstPriorPatch(next),
+      shortTermReinheritExtraPriors: rest,
+      shortTermReinheritYears: "",
+      shortTermReinheritAssetValue: "",
     });
-  const removeAsset = (i: number) =>
-    set({ shortTermReinheritAssets: assets.filter((_, idx) => idx !== i) });
-
-  // banding 자동 표시 (1차·2차 상속개시일 모두 있을 때) — 엔진 헬퍼 단일 진실
-  const bandInfo =
-    form.shortTermReinheritPriorDeathDate &&
-    form.deathDate &&
-    !isUnrealIsoDate(form.shortTermReinheritPriorDeathDate) &&
-    !isUnrealIsoDate(form.deathDate)
-      ? (() => {
-          try {
-            const band = deriveShortTermReinheritBand(
-              form.shortTermReinheritPriorDeathDate,
-              form.deathDate,
-            );
-            return { band, rate: getShortTermReinheritRate(band) };
-          } catch {
-            return null;
-          }
-        })()
-      : null;
+  };
 
   // 날짜가 없어도 다른 값이 남아 있으면(예전 이력) 보여 준다 — ⑧이 날짜를 요구하는데 쓰인 값이 보이지 않았다(세액공제 리뷰 N-23)
   const showDetails =
@@ -70,7 +70,8 @@ export function ShortTermReinheritSection({
     [form.shortTermReinheritTaxPaid, form.shortTermReinheritPriorEstateValue, form.shortTermReinheritPriorTaxEquivalent].some(
       (v) => v.trim() !== "",
     ) ||
-    assets.length > 0;
+    form.shortTermReinheritAssets.length > 0 ||
+    extras.length > 0;
 
   return (
     <ToneCard
@@ -83,139 +84,68 @@ export function ShortTermReinheritSection({
         입력하면 전의 산출세액 중 재상속분 상당액에 공제율(경과 구간별)을 적용해 공제합니다.
       </p>
 
-      {/* 1차 상속개시일 — banding 자동 */}
-      <FieldCard
-        label="1차(전의) 상속개시일"
-        hint="피상속인이 이 재산을 상속받은 날. 현재 상속개시일과의 경과 구간으로 공제율이 자동 산정됩니다."
-      >
-        <DateInput
-          value={form.shortTermReinheritPriorDeathDate}
-          onChange={(v) => set({ shortTermReinheritPriorDeathDate: v })}
-        />
-      </FieldCard>
-
-      {!form.shortTermReinheritPriorDeathDate && form.shortTermReinheritYears && (
-        <p data-testid="reinherit-legacy-years" className="text-xs text-amber-700 dark:text-amber-300">
-          예전 입력의 「경과 연수 {form.shortTermReinheritYears}년」이 남아 있습니다 — 햇수만으로는 공제율 구간(§30②2호 「N년 이내」)을 확인할 수
-          없으니 1차 상속개시일을 입력하세요.
-        </p>
-      )}
-
-      {bandInfo && (
-        <div className="rounded-md bg-sky-100/60 border border-sky-200 px-3 py-2 text-xs text-sky-800 dark:text-sky-200 dark:bg-sky-900/40">
-          경과 구간 <b>{shortTermReinheritBandLabel(bandInfo.band)}</b> → 공제율{" "}
-          <b>{(bandInfo.rate * 100).toFixed(0)}%</b>
-          {bandInfo.rate === 0 && " (10년 초과 — 공제 없음)"}
+      {extras.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-sky-700 dark:text-sky-300">1차 상속 {shortTermReinheritOrdinal(0)}</p>
+          <button
+            type="button"
+            onClick={removeFirst}
+            className="rounded-md border border-rose-200 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50 dark:text-rose-400"
+          >
+            이 1차 상속 삭제
+          </button>
         </div>
       )}
+      <ShortTermReinheritPriorFields
+        value={firstValue}
+        onChange={(patch) => set(firstPriorPatch(patch))}
+        deathDate={form.deathDate}
+        first
+        showDetails={showDetails}
+        legacyYears={form.shortTermReinheritYears || undefined}
+      />
 
-      {showDetails && (
-        <>
-          <FieldCard
-            label="전의 상속세 산출세액"
-            hint="1차 상속의 전체 산출세액(결정세액·특정 상속인 몫 아님). §30②1호 계수."
-          >
-            <CurrencyInput
-              label="전의 상속세 산출세액"
-              hideLabel
-              value={form.shortTermReinheritTaxPaid}
-              onChange={(v) => set({ shortTermReinheritTaxPaid: v })}
-            />
-          </FieldCard>
-
-          <FieldCard
-            label="전의 상속재산가액"
-            hint="1차 총상속재산(채무공제 전, 과세가액 아님) + 1차 상속세에 가산한 상속인·수유자의 사전증여재산. §30②1호 분모."
-          >
-            <CurrencyInput
-              label="전의 상속재산가액"
-              hideLabel
-              value={form.shortTermReinheritPriorEstateValue}
-              onChange={(v) => set({ shortTermReinheritPriorEstateValue: v })}
-            />
-          </FieldCard>
-
-          <p data-testid="reinherit-prior-estate-gift-note" className="text-caption text-gray-600 dark:text-gray-400">
-            이 앱의 1차 결과 「총상속재산 (채무공제 전)」에는 증여재산이 빠져 있으니, 1차 상속세 과세가액에 가산한 증여재산 중 상속인·수유자가
-            받은 금액을 더해서 넣으세요(§30① 괄호).
-            {isShortTermReinheritPre2020Regime(form.deathDate) &&
-              " 2019.12.31. 이전 상속개시분도 가산한 증여재산을 넣습니다(서일46014-10556). 상속인·수유자가 아닌 사람이 받은 증여까지 넣는지는 확인 필요입니다."}
-          </p>
-
-          {isShortTermReinheritPre2020Regime(form.deathDate) && (
-            <FieldCard
-              label="전의 상속세 상당액"
-              hint="2019.12.31. 이전 상속개시분은 재상속분 재산가액 합계에서 이 금액을 뺍니다(구 §30③). 1차 상속 때 실제 부담한 상속세(신고세액공제 등을 뺀 뒤) 중 재상속 재산 몫이고, 누가 냈는지와 관계없이 뺍니다. 없으면 0."
-            >
-              <CurrencyInput
-                label="전의 상속세 상당액"
-                hideLabel
-                value={form.shortTermReinheritPriorTaxEquivalent}
-                onChange={(v) => set({ shortTermReinheritPriorTaxEquivalent: v })}
-              />
-            </FieldCard>
-          )}
-
-          {/* 2019.12.31. 이전 상속개시분은 전의 상속재산가액이 필수라 전부 재상속 입력이 없다(⑧) */}
-          {!isShortTermReinheritPre2020Regime(form.deathDate) && (
-            <p data-testid="reinherit-whole-note" className="text-xs text-amber-700 dark:text-amber-300">
-              전의 상속재산가액과 아래 재상속분 재산을 모두 비워 두면 1차에서 상속받은 재산이 전부 다시 상속된 것으로 보고 전의 산출세액
-              전체에 공제율을 적용합니다. 일부만 다시 상속되면 두 항목을 모두 입력하세요.
-            </p>
-          )}
-
-          {/* 재상속분 재산 목록 (재산별 구분) */}
-          <div className="rounded-md border border-sky-100 bg-white/60 dark:bg-white/5 p-2.5 space-y-2">
-            <p className="text-caption font-semibold text-sky-700 dark:text-sky-300">
-              재상속분 재산 (재산별 구분 — 집행 30-22-1②)
-            </p>
-            <p className="text-caption text-gray-600 dark:text-gray-400">
-              피상속인이 1차에서 받아 다시 상속되는 재산을 종류별로 입력. 가액은{" "}
-              <b>1차 상속 당시 평가액</b>(2차 평가액 아님). 1차 피상속인에게서 사전증여로 받아 1차 상속세 과세가액에 가산된 재산이 다시
-              상속되면 그 가산한 가액도 함께 넣으세요(§30① 괄호).
-            </p>
-            <CollapsibleHintCard tone="sky" summary="1차에서 받은 재산을 팔고 일부만 남았을 때">
-              <p data-testid="reinherit-partial-sale-note" className="leading-snug">
-                1차 평가액 전부가 아니라 재상속된 비율만큼만 넣으세요. 예: 1차 평가액 8억원인 재산을 20억원에 팔고 그중 절반인 10억원만
-                재상속되면 8억원의 절반인 4억원(재산세과-902, 2010.1.4.). 이 회신은 2009년 재상속 사안이고, 2020.1.1. 이후 상속개시분을 직접 다룬
-                회신은 찾지 못했습니다(확인 필요).
-              </p>
-            </CollapsibleHintCard>
-            {assets.map((a, i) => (
-              <div key={i} className="flex items-start gap-2">
-                <input
-                  type="text"
-                  value={a.name}
-                  onChange={(e) => updateAsset(i, { name: e.target.value })}
-                  placeholder="재산 명칭 (예: 비상장주식)"
-                  className="w-32 shrink-0 rounded-md border border-input bg-background px-2 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                <div className="flex-1">
-                  <CurrencyInput
-                    label="재상속분 가액"
-                    hideLabel
-                    value={a.value}
-                    onChange={(v) => updateAsset(i, { value: v })}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => removeAsset(i)}
-                  className="shrink-0 rounded-md border border-rose-200 px-2 py-2 text-xs text-rose-700 hover:bg-rose-50 dark:text-rose-400"
-                >
-                  삭제
-                </button>
-              </div>
-            ))}
+      {extras.map((prior, i) => (
+        <div
+          key={i}
+          role="group"
+          aria-label={`1차 상속 ${shortTermReinheritOrdinal(i + 1)}`}
+          data-testid={`reinherit-extra-prior-${i}`}
+          className="space-y-3 border-t border-sky-200 dark:border-sky-800 pt-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-sky-700 dark:text-sky-300">1차 상속 {shortTermReinheritOrdinal(i + 1)}</p>
             <button
               type="button"
-              onClick={addAsset}
-              className="w-full rounded-md border border-dashed border-sky-300 py-2 text-xs text-sky-700 hover:bg-sky-50 dark:text-sky-300"
+              onClick={() => set({ shortTermReinheritExtraPriors: extras.filter((_, idx) => idx !== i) })}
+              className="rounded-md border border-rose-200 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50 dark:text-rose-400"
             >
-              + 재상속 재산 추가
+              이 1차 상속 삭제
             </button>
           </div>
-        </>
+          <ShortTermReinheritPriorFields
+            value={prior}
+            onChange={(patch) => updateExtra(i, patch)}
+            deathDate={form.deathDate}
+            first={false}
+            showDetails
+          />
+        </div>
+      ))}
+
+      {showDetails && (
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={() => set({ shortTermReinheritExtraPriors: [...extras, { ...EMPTY_PRIOR, assets: [] }] })}
+            className="w-full rounded-md border border-dashed border-sky-400 py-2 text-xs font-medium text-sky-700 hover:bg-sky-50 dark:text-sky-300"
+          >
+            + 1차 상속 추가
+          </button>
+          <p className="text-caption text-gray-600 dark:text-gray-400">
+            10년 안에 서로 다른 상속에서 받은 재산이 각각 다시 상속될 때만 추가하세요. 상속마다 따로 계산해 더합니다(상증령 §22).
+          </p>
+        </div>
       )}
     </ToneCard>
   );

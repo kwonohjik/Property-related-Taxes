@@ -159,6 +159,10 @@ describe("N-61 — 영리법인 주주 성명·지분율 합", () => {
   it("서버 오류 경로의 주주 필드 이름 — 자산 「자산 명칭」은 그대로", () => {
     expect(labelForInheritancePath(["heirs", "1", "shareholders", "0", "name"])).toBe("상속인 › 2번 › 주주 명세 › 1번 › 주주 성명");
     expect(labelForInheritancePath(["heirs", "1", "shareholders", "0", "shareRatio"])).toBe("상속인 › 2번 › 주주 명세 › 1번 › 지분율");
+    // 단기재상속 추가 1차 상속 — 배열 0번이 화면의 ②다(N-25)
+    expect(labelForInheritancePath(["creditInput", "shortTermReinheritExtraPriors", "0", "assets", "0", "priorValue"])).toContain(
+      "1차 상속 ② › 재상속분 재산 › 1번 › 가액",
+    );
     expect(labelForInheritancePath(["heirs", "1", "shareholders"])).toBe("상속인 › 2번 › 주주 명세");
     expect(labelForInheritancePath(["estateItems", "0", "name"])).toBe("상속재산 › 1번 › 자산 명칭");
     expect(labelForInheritancePath(["heirs", "0", "relation"])).toBe("상속인 › 1번 › 관계");
