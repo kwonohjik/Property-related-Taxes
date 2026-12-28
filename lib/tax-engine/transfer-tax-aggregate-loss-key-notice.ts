@@ -25,8 +25,9 @@ export function lossOffsetRateBasisNotice(
     const units = applied[i]?.units ?? [];
     const keyOf = (u: AppliedUnit) =>
       lossOffsetRateKey({
-        ...u.applied,
         rateClause: u.applied.rateClause,
+        appliedRate: u.applied.appliedRate,
+        surchargeReliefRate: u.applied.surchargeReliefRate,
         propertyType: r.correctedItem.propertyType,
         propertyId: r.item.propertyId,
         transferDate: r.correctedSingleInput.transferDate,
