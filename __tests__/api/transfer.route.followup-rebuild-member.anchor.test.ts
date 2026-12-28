@@ -65,7 +65,7 @@ describe("원조합원 기존주택 — 보유·거주 통산", () => {
   }, 60_000);
 
   it("⑧ — 거주 개월 초과 · 헐기 전 취득일이 사용승인일보다 늦음(명부가 없어도)", async () => {
-    const asset = { assetKind: "housing", ...MEMBER } as const;
+    const asset = { assetKind: "housing", ...MEMBER } as NonNullable<Parameters<typeof selfRebuildIssue>[0]>;
     expect(selfRebuildIssue(asset)).toBeNull();
     expect(selfRebuildIssue({ ...asset, selfRebuildPriorResidenceMonths: "200" })?.field).toBe("selfRebuildPriorResidenceMonths");
     expect(selfRebuildIssue({ ...asset, sellingHouseExistingAcquisitionDate: "2022-06-01" })?.field).toBe("sellingHouseExistingAcquisitionDate");
