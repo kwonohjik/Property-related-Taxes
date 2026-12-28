@@ -18,6 +18,8 @@ import { PassbookFormula } from "../passbook/PassbookFormula";
 import { PRESUMED_CATEGORY_META } from "./presumed-category-meta";
 import { PresumedLenderSelect } from "./PresumedLenderSelect";
 import { PresumedRowsSection } from "./PresumedRowsSection";
+import { PresumedUseEditor } from "./PresumedUseEditor";
+import { DateInput } from "@/components/ui/date-input";
 
 export function PresumedItemEditor({
   item,
@@ -87,6 +89,7 @@ export function PresumedItemEditor({
               label=""
               value={item.verifiedUseAmount > 0 ? String(item.verifiedUseAmount) : ""}
               onChange={(v) => onUpdate({ verifiedUseAmount: parseAmount(v) })}
+              disabled={(item.lumpDetail?.uses?.length ?? 0) > 0}
               placeholder="0"
               hideUnit
             />
@@ -107,6 +110,43 @@ export function PresumedItemEditor({
               합계 금액에 두 종류의 채권자가 섞여 있으면 위 명세에 한 건씩 나누어 넣으세요.
             </p>
           </div>
+        )}
+
+        {(lumpTotal > 0 || (item.lumpDetail?.uses?.length ?? 0) > 0) && (
+          <details className="rounded-md border border-border bg-background p-2" data-testid="presumed-lump-detail">
+            <summary className="cursor-pointer text-xs font-medium">합계 금액의 사용처 소명 (부표 4(을) 기입)</summary>
+            <div className="mt-2 space-y-2">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="block text-xs text-muted-foreground">
+                  {item.category === "financial_debt" ? "채권자 성명(상호)" : "재산 소재지(계좌번호, 사업자번호 등)"}
+                  <input
+                    type="text"
+                    value={item.lumpDetail?.name ?? ""}
+                    onChange={(e) => onUpdate({ lumpDetail: { ...item.lumpDetail, name: e.target.value } })}
+                    className="w-full rounded-md border border-input bg-background px-2 py-2 text-sm text-foreground"
+                    data-testid="presumed-lump-name"
+                  />
+                </label>
+                <div className="text-xs text-muted-foreground" data-testid="presumed-lump-date">
+                  <span id="presumed-lump-date-label">{item.category === "financial_debt" ? "차입일" : "처분일(인출일)"}</span>
+                  <DateInput
+                    value={item.lumpDetail?.date ?? ""}
+                    onChange={(date) => onUpdate({ lumpDetail: { ...item.lumpDetail, date } })}
+                    aria-labelledby="presumed-lump-date-label"
+                  />
+                </div>
+              </div>
+              <PresumedUseEditor
+                detail={item.lumpDetail ?? {}}
+                verified={item.verifiedUseAmount}
+                isDebt={item.category === "financial_debt"}
+                testId="presumed-lump-uses"
+                onChange={(p, v) =>
+                  onUpdate({ lumpDetail: { ...item.lumpDetail, ...p }, ...(v === undefined ? {} : { verifiedUseAmount: v }) })
+                }
+              />
+            </div>
+          </details>
         )}
 
         {needsVerifiedSplit(item, deathDate) && (

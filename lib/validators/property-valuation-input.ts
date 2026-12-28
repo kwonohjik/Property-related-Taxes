@@ -285,6 +285,27 @@ const passbookPeriodTotalsSchema = z.object({
 /** 채무의 채권자 구분 — 부표 4 기입용, 세액 영향 없음 */
 const presumedLenderSchema = z.enum(["institution", "other"]);
 
+/** 부표 4(을) 사용처 — 여기 없는 필드는 조용히 지워진다 */
+const presumedFilingDetailShape = {
+  uses: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        purpose: z.string(),
+        date: z.string(),
+        amount: z.number().nonnegative(),
+        evidence: z.string(),
+        payeeId: z.string().optional(),
+        payeeName: z.string(),
+        payeeRelation: z.string(),
+      }),
+    )
+    .optional(),
+  creditorId: z.string().optional(),
+  repayDate: z.string().optional(),
+  interestRate: z.string().optional(),
+};
+
 export const presumedInheritanceItemSchema = z.object({
   id: z.string().min(1),
   category: z.enum(["real_estate", "deposit", "other_asset", "financial_debt"]),
@@ -303,10 +324,12 @@ export const presumedInheritanceItemSchema = z.object({
         amount: z.number().nonnegative(),
         verifiedUseAmount: z.number().nonnegative(),
         lender: presumedLenderSchema.optional(),
+        ...presumedFilingDetailShape,
       }),
     )
     .optional(),
   lumpLender: presumedLenderSchema.optional(),
+  lumpDetail: z.object({ name: z.string().optional(), date: z.string().optional(), ...presumedFilingDetailShape }).optional(),
   // 통장 거래내역 산출 근거 echo (상증령 §11①2호)
   passbook: z
     .object({ deathDate: z.string(), within1Y: passbookPeriodTotalsSchema, within2Y: passbookPeriodTotalsSchema })
