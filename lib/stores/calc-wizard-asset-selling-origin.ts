@@ -14,6 +14,10 @@ export interface SellingHouseOriginFormSlice {
   sellingHouseRebuildKind?: "self_rebuild" | "original_member_house" | "original_member_non_house";
   /** 헐기 전(기존) 주택 취득일 `yyyy-MM-dd` — §155① 종전주택 취득일로 쓴다. `original_member_non_house`에서는 쓰지 않는다. */
   sellingHouseExistingAcquisitionDate?: string;
+  /** §154⑧1호 자가 재건축 — 헐린 주택의 멸실일 */
+  selfRebuildDemolitionDate?: string;
+  /** §154⑧1호 자가 재건축 — 헐린 주택에서 거주한 개월 */
+  selfRebuildPriorResidenceMonths?: string;
   /**
    * 상가·토지 출자 원조합원(`original_member_non_house`)의 관리처분계획 인가일 `yyyy-MM-dd` — 위기 취득 특례의 취득 경위 배제(집행기준 104-0-9)만 읽는다.
    * 비어 있어도 된다(모름 = 배제 + 확인 필요). §155① 종전주택 취득일·보유기간 기산에는 쓰지 않는다 — 건물 취득일이 아니다.

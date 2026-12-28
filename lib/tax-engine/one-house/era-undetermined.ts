@@ -27,6 +27,7 @@
  * 계산기(`transfer-tax.ts`)도 같은 항목을 경고로 낸다 — 판정 메뉴와 계산기가 같은 사실을 말한다.
  * §155① 일시적 2주택 축(`155-1-*`·`155-18-*`·`155-16-*`)의 수집은 `era-undetermined-temp-two-house.ts`에 있다(800줄 정책 분리).
  */
+import { selfRebuildNotice } from "./self-rebuild-aggregation";
 import { residenceIntervalsUsable, residenceMonthsDayShifted } from "./residence-as-of";
 import {
   DEADLINE_HOLIDAY_EXTENSION_161,
@@ -519,6 +520,8 @@ export function collectEraUndetermined(
         "「주택으로 사용한 기간을 통산」). 빼지 않으면 결론이 달라집니다 — 통산 기간에 이 셈을 적용한 정면 해석을 확인하지 못해 확인이 필요합니다.",
     });
   }
+
+  out.push(...selfRebuildNotice(input));
 
   /*
    * I-25 · 결정 Q-26 — 비연속 거주를 구간마다 완성 개월로 내림해 더했다. 날수를 이어 붙여 세면 더 길어 결론이 비과세로 바뀔 때만 확인 필요

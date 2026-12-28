@@ -23,6 +23,7 @@
  * 다만 `transferPrice`는 **양수 필수**이고 고가주택(12억 초과) 판정에 **실제로 쓰이므로**
  * 사용자에게 받는다(③ 예상 양도가액).
  */
+import { selfRebuiltHousePayload } from "./selling-house-origin-scope";
 import { buildGiftHouseholdPayload, giftHouseholdFactErrors } from "@/lib/calc/gift-household-payload";
 import { judgmentSaleAssetView } from "./judgment-sale-asset-view";
 import { buildExemptionProvisoPayload } from "./exemption-proviso-payload";
@@ -220,6 +221,7 @@ export function buildOneHouseExemptionApiBody(
      *    전까지 드러나지 않는다(`feedback_fixture_default_masks_gate_defect`).
      */
     residencePeriodMonths: deriveJudgmentResidenceMonths(form),
+    ...selfRebuiltHousePayload(primary), // ④⑬ §154⑧1호
     // ④ I-07 — 구간 모드면 구간을 함께 싣는다(용도변경 전 거주는 위 개월과 같이 잘라 낸다 — 합이 개월과 같아야 엔진이 쓴다).
     ...judgmentResidenceIntervalsPayload(form),
     householdHousingCount: houseCount,

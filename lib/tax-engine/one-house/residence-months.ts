@@ -8,6 +8,7 @@
  * 하위 호환: `transfer-tax-exemption-holding.ts`가 앞의 두 함수를 재수출해 기존 import 경로(`transfer-tax-exemption`·`-requirements`·`-helpers`)는 무변경이다.
  * 이 파일은 그 파일의 **타입만** 가져온다(런타임 의존은 단방향).
  */
+import { selfRebuildAggregation } from "./self-rebuild-aggregation";
 import type { TransferTaxInput } from "../types/transfer.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { ResidenceReqInput } from "../transfer-tax-exemption-holding";
@@ -88,10 +89,12 @@ export function cohabitationResidenceMonthsCap(
  */
 export function resolveExemptionResidenceMonths(input: ResidenceReqInput): number {
   if (input.nonHousingToHousingConversion) return input.residencePeriodMonths;
-  return consolidateResidenceMonths(input.residencePeriodMonths, {
-    ...input,
-    cohabitationCap: cohabitationResidenceMonthsCap(input.decedentCohabitationHoldingStartDate, input.acquisitionDate),
-  });
+  return (
+    consolidateResidenceMonths(input.residencePeriodMonths, {
+      ...input,
+      cohabitationCap: cohabitationResidenceMonthsCap(input.decedentCohabitationHoldingStartDate, input.acquisitionDate),
+    }) + (selfRebuildAggregation(input)?.residenceMonths ?? 0) // §154⑧1호
+  );
 }
 
 /**

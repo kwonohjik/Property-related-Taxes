@@ -215,6 +215,14 @@ export const propertyBaseShape = {
    */
   longTermMortgageHouse: longTermMortgageHouseSchema.optional(),
   winWinRentalHouse: winWinRentalHouseSchema.optional(),
+  // ⑫ §154⑧1호 자가 재건축 — 헐린 주택 사실
+  selfRebuiltHouse: z
+    .object({
+      previousAcquisitionDate: z.string().date(),
+      demolitionDate: z.string().date().optional(),
+      previousResidenceMonths: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
   /**
    * ⑫ §89①4호 1세대1입주권 — **판정 사실만** (P4-3b).
    * 계산기는 같은 사실을 `redevelopment` 안에 실어 보낸다. 여기 블록은 §166 산식 입력을

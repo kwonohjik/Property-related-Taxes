@@ -345,6 +345,14 @@ export function toMultiEngineItem(
             landHouseholdOwnedBuilding: p.oneRightExemptionFacts.landHouseholdOwnedBuilding,
           }
       : undefined,
+    // ⑭ §154⑧1호 자가 재건축 — Date 변환
+    selfRebuiltHouse: p.selfRebuiltHouse
+      ? {
+          previousAcquisitionDate: toDate(p.selfRebuiltHouse.previousAcquisitionDate, "selfRebuiltHouse.previousAcquisitionDate"),
+          demolitionDate: toOptionalDate(p.selfRebuiltHouse.demolitionDate),
+          previousResidenceMonths: p.selfRebuiltHouse.previousResidenceMonths,
+        }
+      : undefined,
     winWinRentalHouse: p.winWinRentalHouse
       ? {
           winWinContractDate: toDate(
