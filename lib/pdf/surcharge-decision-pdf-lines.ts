@@ -18,7 +18,10 @@ export interface SurchargeDecisionSource {
   isExempt?: boolean;
   /** 엔진이 실제로 더한 가산율(단기세율이 이겼으면 없다) */
   surchargeRate?: number;
-  /** 연간 합산 · 함께 양도 — 재계산 승자 호가 단건과 갈린 자산의 가산율(단기세율이 이겼으면 0). 있으면 `surchargeRate`보다 앞선다(검증 지적 B3-V7). */
+  /**
+   * 저장된 옛 이력 전용 — 합산 자산 행의 `surchargeRate`가 단건 값이던 때 재계산 가산율(단기세율이 이겼으면 0)을 따로 실었다(검증 지적 B3-V7).
+   * 지금 엔진은 싣지 않고 `surchargeRate`가 곧 재계산 값이다. 있으면 앞선다.
+   */
   recomputedSurchargeRate?: number;
 }
 

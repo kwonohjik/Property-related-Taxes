@@ -39,6 +39,8 @@ import { familyBusinessNotices } from "./deductions/family-business-notices";
 import type { FamilyBusinessMediumGuard } from "./types/inheritance-family-business.types";
 import { computeDefaultSpouseActualAmount } from "./deductions/spouse-actual-default";
 import { computeSpouseActualBySplit } from "./deductions/spouse-actual-split";
+import { spouseReceivableNet } from "./deductions/spouse-actual-split";
+import { spouseTypedOverNetNotice } from "./deductions/spouse-actual-split";
 import { spouseActualAssumptionNotices } from "./deductions/spouse-actual-split";
 import { spouseDefaultDebtNotices } from "./deductions/spouse-actual-split";
 import { spouseSplitArgsFrom } from "./deductions/spouse-actual-split";
@@ -219,16 +221,17 @@ export function runInheritanceDeductionStep(
   const typedSpouseActual = input.deductionInput.spouseActualAmount;
   const spouseSplitArgs = spouseSplitArgsFrom(input, estate, resolvedLegateeNonHeir);
   const splitActualAmountTable = computeSpouseActualBySplit(spouseSplitArgs);
-  const defaultActualAmountTable =
-    typedSpouseActual === undefined && !splitActualAmountTable
-      ? computeDefaultSpouseActualAmount({
-          heirs: input.heirs,
-          estateValue: grossEstateValue,
-          legateeNonHeir: resolvedLegateeNonHeir,
-          debts: nonFuneralDebts,
-          exempt: exemptAmount,
-        })
-      : undefined;
+  // 나눈 것이 없을 때의 값 — 빈칸이면 계산에 쓰고, 직접 입력이면 안내의 기준(뺀 금액)으로만 쓴다
+  const undividedDefault = splitActualAmountTable
+    ? undefined
+    : computeDefaultSpouseActualAmount({
+        heirs: input.heirs,
+        estateValue: grossEstateValue,
+        legateeNonHeir: resolvedLegateeNonHeir,
+        debts: nonFuneralDebts,
+        exempt: exemptAmount,
+      });
+  const defaultActualAmountTable = typedSpouseActual === undefined ? undividedDefault : undefined;
   // 직접 입력한 금액이 자동값과 다르면 자동 산출표는 계산에 쓰지 않은 값이라 싣지 않는다.
   const actualAmountTable =
     typedSpouseActual === undefined || typedSpouseActual === splitActualAmountTable?.actualAmount
@@ -330,9 +333,16 @@ export function runInheritanceDeductionStep(
     }
     // 자동 산출값을 쓴 때만 그 가정을 알린다 (비거주자·배우자 없음 제외)
     if (deductionResult.spouseDeduction > 0) {
-      const notices = actualAmountTable
-        ? spouseActualAssumptionNotices(actualAmountTable, spouseSplitArgs)
-        : spouseDefaultDebtNotices(defaultActualAmountTable?.debtDeducted ?? 0);
+      const net = splitActualAmountTable ? spouseReceivableNet(splitActualAmountTable) : undividedDefault?.base;
+      const notices = [
+        ...(actualAmountTable
+          ? spouseActualAssumptionNotices(actualAmountTable, spouseSplitArgs)
+          : spouseDefaultDebtNotices(defaultActualAmountTable?.debtDeducted ?? 0)),
+        // 자동 산출값과 같은 입력은 위 가정 안내가 이미 설명한다
+        ...(typedSpouseActual !== undefined && !actualAmountTable && net !== undefined
+          ? spouseTypedOverNetNotice(typedSpouseActual, net)
+          : []),
+      ];
       allWarnings.push(...notices.map((n) => `배우자 실제 상속액: ${n}`));
     }
   }

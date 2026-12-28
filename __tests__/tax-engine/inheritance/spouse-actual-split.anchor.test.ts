@@ -376,7 +376,11 @@ describe("바뀌지 않는 것", () => {
   it("가정 안내는 자동 산출값을 쓴 때만 낸다 — 다른 금액을 직접 넣으면 없다", () => {
     const over = { estateItems: [land("건물부지", 20 * E, { s: 20 * E }), forestForChildren], debts: 14 * E };
     expect(spouseNotices(run(over, 14 * E))).toHaveLength(1);
-    expect(spouseNotices(run(over, 10 * E))).toHaveLength(0);
+    // 다른 금액이면 가정 안내는 없다. 채무·비과세를 뺀 금액(6억)을 넘으면 그 안내만 낸다(N-33)
+    const typed = spouseNotices(run(over, 10 * E));
+    expect(typed).toHaveLength(1);
+    expect(typed[0]).toContain("뺀 금액 600,000,000원");
+    expect(spouseNotices(run(over, 6 * E))).toHaveLength(0);
   });
 
   it("A12: 중견기업 가업상속공제 200% 판정도 본 계산과 같은 값을 쓴다", () => {
