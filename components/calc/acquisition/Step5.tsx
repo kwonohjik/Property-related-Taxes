@@ -3,8 +3,10 @@
 import { useMemo } from "react";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
+import { formNeedsGiftWholeValue } from "@/lib/calc/acquisition-gift-std-fields";
 import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
 import { isFirstHomeSmallTierInForce } from "@/lib/tax-engine/acquisition-first-home-era";
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
@@ -279,6 +281,15 @@ export function Step5({
               unit=""
             />
           </div>
+          {formNeedsGiftWholeValue(form) && (
+            <CurrencyInput
+              label="전체 주택 시가표준액"
+              hint="조정대상지역 지분 증여의 중과 판정에 필요합니다 — 지분분이 아닌 주택 전체 금액"
+              value={form.wholeHouseStandardValue}
+              onChange={(v) => set("wholeHouseStandardValue", v)}
+              data-testid="gift-share-whole-standard"
+            />
+          )}
           <ToggleCard
             tone="violet"
             size="sm"

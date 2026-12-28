@@ -34,6 +34,7 @@ import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-
 import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
 import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import { giftSurchargeStandardValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
+import { giftSurchargeWholeValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
 import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
 import { regionalHousingReductionShape } from "@/lib/validators/acquisition-input-regional";
 import { businessReductionShape } from "@/lib/validators/acquisition-input-business";
@@ -662,7 +663,10 @@ export const acquisitionTaxInputSchema = z.object({
   const houseLand = houseLandOnlyIssue(d);
   if (houseLand) issue(["wholeHouseStandardValue"], houseLand);
   // 조정대상지역 증여 중과의 3억 판정 — ⑧과 같은 술어
-  const giftStd = giftSurchargeStandardValueIssue(d);
+  // 지분 취득은 전체 주택 값이 필요하다 — 시가표준액도 비었으면 그 안내 하나만
+  const giftWhole = giftSurchargeWholeValueIssue(d);
+  const giftStd = giftWhole ? null : giftSurchargeStandardValueIssue(d);
+  if (giftWhole) issue(["wholeHouseStandardValue"], giftWhole);
   if (giftStd) issue(["standardValue"], giftStd);
   // 부담부증여와 함께 성립하지 않는 §15① 세율특례 — ⑧과 같은 술어
   const burdenedSpecialIssue = burdenedGiftSpecialRateIssue(d);

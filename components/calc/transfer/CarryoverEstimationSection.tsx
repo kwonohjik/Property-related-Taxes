@@ -17,6 +17,7 @@ import { CarryoverLandStdPriceFields } from "./CarryoverLandStdPriceFields";
 import { isFractionalOwnership } from "@/lib/calc/transfer-tax-api-helpers";
 import { estimatedDeductionRate } from "@/lib/tax-engine/legal-codes/transfer-nbl";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { useAssetUnregistered } from "./use-asset-unregistered";
 import { carryoverEstimationModeSupported } from "@/lib/calc/phd-toggle-scope";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { CarryoverTaxationForm, CarryoverEstimationMode } from "@/lib/stores/calc-wizard-asset-carryover";
@@ -88,6 +89,7 @@ export function CarryoverEstimationSection({
   isNonPrimaryAsset,
   debtPiecesOn,
 }: Props) {
+  const unregistered = useAssetUnregistered(asset, part);
   const isBuildingPart = part === "building";
   // 건물(토지 제외) — 기준시가는 토지분(가목) + 건물분(나목) 합계다. 주택 문구(공동·개별주택가격)를 보이면 토지분만 넣기 쉽고, 그러면 소유자 분리 건물 파트 취득가액이
   //   조용히 0이 된다(계획서 building-std-remaining-fixes §3 V8-3). 건물 파트(`part="building"`)는 일반건물 전용이라 여기 걸리지 않는다.
@@ -107,7 +109,7 @@ export function CarryoverEstimationSection({
       return isRight ? { ...o, description: RIGHT_STD_DESCRIPTION } : o;
     });
   // 개산공제율 — 엔진과 같은 판정(분양권·입주권은 §163⑥4호 1%).
-  const deductionRate = estimatedDeductionRate(false, asset.assetKind);
+  const deductionRate = estimatedDeductionRate(unregistered, asset.assetKind);
   const deductionPct = `${deductionRate * 100}%`;
   const phdPanelsOpen = carryoverEstimationModeSupported(asset.assetKind, "phd", supportOpts);
   /** 컴패니언에 phd·apd 가 남은 옛 입력 — 라디오는 비선택이 되고 ⑧이 막으므로, 왜 다시 고르는지 알린다(선택을 바꿀 입력 경로는 위 라디오가 유지한다). */

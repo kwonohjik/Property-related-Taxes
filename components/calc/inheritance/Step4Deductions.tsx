@@ -337,6 +337,8 @@ export function Step4({
                   currentValue={form.netFinancialAssets}
                   onApply={(v) => set({ netFinancialAssets: v })}
                   label="순 금융재산"
+                  // 비거주자는 §22·§18의3 공제가 없어 「계산에 전달됩니다」를 알릴 것이 없다
+                  warnWhenNoSource={form.decedentType !== "non_resident"}
                 />
             </div>
 
@@ -357,6 +359,7 @@ export function Step4({
                 currentValue={form.farmingAssetValue}
                 onApply={(v) => set({ farmingAssetValue: v })}
                 label="영농상속재산가액"
+                warnWhenNoSource={form.decedentType !== "non_resident"}
               />
               {/* 넣을 자산이 0건이면 제안 배지가 없다 — 빠진 사유는 여기서 보인다 */}
               {!autos.farming.isApplicable && autos.farming.notes && (
