@@ -9,6 +9,7 @@
  * 설계 문서: docs/02-design/features/transfer-tax-mixed-use-house.engine.design.md
  */
 
+import { estimatedDeductionRate } from "./legal-codes";
 import { withReductionChoice } from "./transfer-reduction-choice";
 import { MIXED_EXPROPRIATION_SURCHARGED_NOTICE } from "./surcharge-expropriation-5ho";
 import { judgeMixedLongResidence, mixedExcludedLandIncome, mixedLongResidenceOutcome } from "./transfer-tax-mixed-use-long-residence";
@@ -666,6 +667,7 @@ function calcMixedUseCore(
   if (amendmentDetail?.latePaymentNotice) warnings.push(amendmentDetail.latePaymentNotice);
   return {
     splitMode: "post-2022",
+    lumpDeductionRate: estimatedDeductionRate(isUnregistered),
     ...(necessaryExpenseProviso ? { necessaryExpenseProviso } : {}),
     apportionment,
     ...(acqApportionment
