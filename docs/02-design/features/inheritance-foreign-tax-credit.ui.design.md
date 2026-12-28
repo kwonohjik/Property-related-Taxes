@@ -20,7 +20,7 @@
 | ⑤ | UI 위젯 | `steps.tsx:566-572` | 섹션 카드 승격(아래 §입력 위젯) |
 | ⑥ | 사이드바 | `InheritanceSidebar` | 세액공제 합계에 포함(별도 라인 불요) |
 | ⑦ | 결과 카드 | `TaxCreditBreakdownCard.tsx:357-361` + `InheritanceTaxResultView.tsx:338` | `buildSection29Formula` + `formula` 연결 + 카드 렌더(숨김 해제) |
-| ⑧ | validation | `inheritance-validate.ts` | V-29-2·V-29-3 |
+| ⑧ | validation | `inheritance-validate.ts` | V-29-2·V-29-3·V-29-4 |
 | ⑨ | Zod enum | — | N/A |
 | ⑩ | Zod 컴패니언 | `property-valuation-input.ts:682` | `foreignInheritanceTaxBase: z.number().nonnegative().optional()` |
 | ⑪ | acqDate fallback | — | N/A |
@@ -120,6 +120,6 @@
 | API 변환 | ④ buildInput creditInput |
 | UI 위젯 | ⑤ 섹션 카드 2칸 |
 | 결과 카드 | ⑦ buildSection29Formula + 카드 렌더 |
-| validation | ⑧ V-29-2·V-29-3 |
+| validation | ⑧ V-29-2·V-29-3·V-29-4 |
 
 800줄 정책: `steps.tsx`(658→~680)·`TaxCreditBreakdownCard.tsx`(401→~445)·`InheritanceTaxResultView.tsx`·`inheritance-validate.ts` 모두 800 이내(계획서 UI 시니어 평가).

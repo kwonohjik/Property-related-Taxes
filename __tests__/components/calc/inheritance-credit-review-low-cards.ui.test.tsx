@@ -232,6 +232,12 @@ describe("N-28 외국납부세액공제 요약 — 국외 과세표준을 비우
     if (label) expect(screen.getByText(label)).toBeTruthy();
     else expect(screen.queryByText(/외국납부세액공제/)).toBeNull();
   });
+
+  it("비거주자는 값이 남아 있어도 적지 않는다", () => {
+    const form: FormState = { ...INITIAL_FORM, deathDate: "2025-07-01", decedentType: "non_resident", foreignTaxPaid: "150,000,000" };
+    render(<InheritanceReviewSummary form={form} autos={AUTOS} />);
+    expect(screen.queryByText(/외국납부세액공제/)).toBeNull();
+  });
 });
 
 describe("N-62 기한 후 신고 — 신고세액공제 0원 사유", () => {

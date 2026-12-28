@@ -123,7 +123,8 @@ export function InheritanceReviewSummary({
   const credits: string[] = [];
   if (form.isFiledOnTime) credits.push(`신고세액공제${form.deathDate ? ` ${filingCreditPercent(form.deathDate)}%` : ""}`);
   // 아래 둘도 ④ creditInput이 같은 게이트를 건다(InheritanceTaxForm.tsx:346·354).
-  if (isManualItemActive(form, "foreignTax") && parseAmount(form.foreignTaxPaid) > 0)
+  // §29는 거주자의 사망에만 적용한다 — 비거주자는 값이 남아 있어도 적지 않는다(⑧이 선택 해제를 안내)
+  if (form.decedentType !== "non_resident" && isManualItemActive(form, "foreignTax") && parseAmount(form.foreignTaxPaid) > 0)
     credits.push(
       parseAmount(form.foreignInheritanceTaxBase) > 0 ? "외국납부세액공제" : "외국납부세액공제(국외 과세표준 미입력)",
     );
