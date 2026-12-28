@@ -244,4 +244,4 @@ it("X-10 — 3자산 × 2파트: 상한에 잘리면 펼치지 않은 배분이 
   const want = [[34_314_805, 3_433_521, 23_915_685, 61_664_011]];
   expect(everyOrderOf(2027, assets)).toEqual(want);
   expect(everyOrderOf(2027, assets, { sameDayEqualTaxOrder: "marginalRateThenAssetNumber" })).toEqual(want);
-});
+}, 30_000); // 순열 12회 계산 — CI 러너에서 5초를 넘는다
