@@ -8,6 +8,7 @@
 
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business";
 import { familyBusinessReasonLabel } from "@/lib/calc/family-business-reason-label";
+import { deductsFamilyBusinessSecuredDebt } from "@/lib/tax-engine/deductions/family-business-value";
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type {
@@ -113,7 +114,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               </p>
               <ul className="space-y-0.5 text-micro text-rose-700 dark:text-rose-300 list-disc pl-4">
                 {detail.ineligibleReasons.map((r, i) => (
-                  <li key={i}>{familyBusinessReasonLabel(r, { deathDate, isMedium: detail.mediumGuard !== undefined }) ?? r}</li>
+                  <li key={i}>{familyBusinessReasonLabel(r, { deathDate, isMedium: detail.enterpriseSize === "medium" || detail.mediumGuard !== undefined }) ?? r}</li>
                 ))}
               </ul>
             </div>
@@ -161,7 +162,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               />
               {detail.heirShare && detail.heirShare.grossValue !== detail.heirShare.receivedValue && (
                 <DetailRow
-                  label="가업으로 분류한 자산 전체 (담보채무·사업무관자산 차감 후)"
+                  label={`가업으로 분류한 자산 전체 (${deductsFamilyBusinessSecuredDebt(deathDate) ? "담보채무·" : ""}사업무관자산 차감 후)`}
                   value={formatKRW(detail.heirShare.grossValue)}
                   indent
                   muted

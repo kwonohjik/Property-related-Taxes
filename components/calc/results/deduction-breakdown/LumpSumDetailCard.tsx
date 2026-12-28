@@ -62,7 +62,9 @@ export function LumpSumDetailCard({ detail, triggerLabel, triggerValue }: Props)
             <div className="px-3 py-1.5 text-caption text-muted-foreground">
               {detail.forcedByUnfiled
                 ? "무신고로 일괄공제 5억원 고정 (§21① 단서) — 기초·인적공제 합계가 5억을 초과해도 5억만 적용"
-                : "기초·인적공제 합계보다 일괄공제가 크므로 일괄공제 적용 (§21①)"}
+                : detail.forcedByPre2020LateFiling
+                  ? "2020.1.1. 전 기한후신고로 일괄공제 5억원 고정 (§21① 단서) — 기초·인적공제 합계가 5억을 초과해도 5억만 적용"
+                  : "기초·인적공제 합계보다 일괄공제가 크므로 일괄공제 적용 (§21①)"}
             </div>
           )}
           {detail.spouseSoleHeirExclusion && (

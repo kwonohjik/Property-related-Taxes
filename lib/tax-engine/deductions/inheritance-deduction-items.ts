@@ -24,6 +24,17 @@ export const SPOUSE_MAX = 3_000_000_000;
 /** 일괄공제 (§21): 5억원 */
 export const LUMP_SUM_DEDUCTION = 500_000_000;
 
+/**
+ * §21① 단서에 국세기본법 §45의3 신고가 들어간 개정(법률 제16846호)은 그 신고를 2020.1.1. 이후에 하는 분부터다(부칙 §5).
+ * 그 전 기한후신고는 §67 신고가 없는 경우라 5억원 고정 — 기준은 상속개시일이 아니라 기한후신고일이다.
+ */
+export const LUMP_SUM_LATE_FILING_MAX_FROM = "2020-01-01";
+
+/** 일괄공제 5억 고정인 기한후신고인가 — 엔진·화면 공용. 신고일이 비면 false(⑧·⑫가 기한후신고일을 요구한다) */
+export function isLumpSumFixedByLateFiling(filingDate?: string): boolean {
+  return !!filingDate && filingDate < LUMP_SUM_LATE_FILING_MAX_FROM;
+}
+
 /** 금융재산공제 최댓값 (§22): 2억원 */
 export const FINANCIAL_MAX = 200_000_000;
 

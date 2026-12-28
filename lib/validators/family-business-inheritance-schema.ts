@@ -15,6 +15,7 @@ export const familyBusinessInheritanceInputSchema = z.object({
   deathDate: z.string().optional(),
   enterpriseSize: z.enum(["sme", "medium"]),
   averageRevenue3Y: z.number().nonnegative().optional(),
+  priorYearRevenue: z.number().nonnegative().optional(),
   totalAssets: z.number().nonnegative().optional(),
   isEligibleIndustry: z.boolean(),
   decedentMajorShareholdingMet: z.boolean().optional(),
@@ -73,8 +74,7 @@ export const familyBusinessInheritanceInputSchema = z.object({
 }).superRefine((fb, ctx) => {
   // 기업 규모 요건 — ⑧ `validateFamilyBusinessEnterpriseSize`와 같은 조건(2026-09-30).
   // 비우면 엔진이 0으로 읽어(`family-business.ts`) 규모 요건이 조용히 충족됐다.
+  // 중견의 매출 칸은 상속개시일에 따라 달라 `refineInheritanceRequiredInputs`가 본다(여기서는 최상위 deathDate를 못 본다).
   if (fb.enterpriseSize === "sme" && fb.totalAssets == null)
     ctx.addIssue({ code: "custom", path: ["totalAssets"], message: "중소기업은 자산총액이 필요합니다 (상증령 §15①3호 — 5천억원 미만)" });
-  if (fb.enterpriseSize === "medium" && fb.averageRevenue3Y == null)
-    ctx.addIssue({ code: "custom", path: ["averageRevenue3Y"], message: "중견기업은 직전 3년 평균 매출액이 필요합니다 (상증령 §15②3호)" });
 });

@@ -315,7 +315,7 @@ export function validateInheritanceTaxInput(
   );
   if (fbDateErr) return fbDateErr;
   // 기업 규모 요건 필수 입력 (IG-035 — 미입력이 「통과」로 굳는 것을 차단)
-  const fbSizeErr = validateFamilyBusinessEnterpriseSize(input.deductionInput?.familyBusiness);
+  const fbSizeErr = validateFamilyBusinessEnterpriseSize(input.deductionInput?.familyBusiness, input.deathDate);
   if (fbSizeErr) return fbSizeErr;
   // 복수가업 추가 가업 입력 정합성 (PR-4, 상증령 §15④)
   const fbMultiErr = validateAdditionalFamilyBusinesses(input.deductionInput?.familyBusiness);

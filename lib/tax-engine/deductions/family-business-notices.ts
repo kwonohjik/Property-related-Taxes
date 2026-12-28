@@ -2,7 +2,7 @@
  * 가업상속공제(§18의2) 결과 고지 — 결과 화면 「주의 사항」·PDF·저장 결과에 함께 실린다(result.warnings).
  * 계산을 바꾸지 않는다. 법령에 직접 답이 없는 자리와, 입력이 없어 정한 기준을 알린다.
  */
-import { calcMultipleFamilyBusinessDeduction } from "./family-business";
+import { calcMultipleFamilyBusinessDeduction, hasMediumRevenueWordingGap } from "./family-business";
 import type { FamilyBusinessDeductionDetail } from "../types/inheritance-family-business.types";
 import type { Heir, InheritanceTaxInput } from "../types/inheritance-gift.types";
 
@@ -39,6 +39,12 @@ export function familyBusinessNotices(
   if (detail.eligible && share && detail.manualValue !== undefined && detail.manualValueAfterExclusion === undefined && share.grossValue > 0 && detail.manualValue > share.receivedValue) {
     out.push(
       `직접 입력한 가업상속재산가액 ${won(detail.manualValue)}이 가업으로 분류한 자산 중 가업상속인이 받은 몫 ${won(share.receivedValue)}보다 큽니다. 입력한 금액으로 계산했습니다 — 다른 상속인이 받은 가업재산은 공제 대상이 아닙니다(상증령 §15⑤).`,
+    );
+  }
+
+  if (!detail.usedDirectInput && detail.enterpriseSize === "medium" && hasMediumRevenueWordingGap(input.deathDate)) {
+    out.push(
+      "2017.1.1.~2.6. 상속 — 중견기업 매출 요건은 직전 3개 사업연도 평균 매출액(상증법 §18②1)으로 판정했습니다. 당시 시행 중이던 상증령은 직전 사업연도 매출액을 적고 있어 두 문언이 다릅니다(확인 필요).",
     );
   }
 

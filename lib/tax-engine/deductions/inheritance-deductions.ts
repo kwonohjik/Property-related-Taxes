@@ -63,6 +63,7 @@ export {
   resolveEffectiveQualifiedHeirIds,
   calcFarmingDeduction,
   isHeirIncomeTestExempt,
+  farmingFraudExclusionApplies,
 } from "./inheritance-farming-deduction";
 
 // ============================================================
@@ -180,19 +181,22 @@ export function calcInheritanceDeductions(
   const isSpouseSoleHeir =
     realHeirs.length > 0 && realHeirs.every((h) => h.relation === "spouse");
   // §21① 단서: 정기신고(§67)·기한후신고(국기법 §45의3) 모두 없는 완전 무신고 시 일괄공제 5억 고정.
-  //   (기초+인적이 5억을 초과해도 5억만. 기한후신고는 단서 미해당 → 본문 max 유지.)
-  //   우선순위 §21②(배우자단독) > §21①단서(무신고) > 본문 max. KoreanLaw mst 276123 §21①.
+  //   (기초+인적이 5억을 초과해도 5억만. 2020.1.1. 이후 기한후신고는 단서 미해당 → 본문 max 유지,
+  //   그 전 기한후신고는 당시 단서가 §67 신고만 적어 5억 고정 — LUMP_SUM_LATE_FILING_MAX_FROM.)
+  //   우선순위 §21②(배우자단독) > §21①단서 > 본문 max. KoreanLaw mst 276123 §21①.
   const isUnfiled = input.isUnfiled === true;
+  const lateFiledBefore2020 = input.lateFiledBefore2020 === true;
   const chosenMethod: "lump_sum" | "itemized" = isNonResident
     ? "itemized" // C-12: 비거주자는 §21 일괄공제(5억) 배제 → 기초공제(§18)만 (personalTotal=0이라 itemized=2억)
     : isSpouseSoleHeir
     ? "itemized" // §21② 최우선 — 일괄공제(단서 5억 포함) 배제
-    : isUnfiled
-      ? "lump_sum" // §21① 단서 — 무신고 5억 고정
+    : isUnfiled || lateFiledBefore2020
+      ? "lump_sum" // §21① 단서 — 5억 고정
       : LUMP_SUM_DEDUCTION >= itemizedTotal
         ? "lump_sum" // 본문 max
         : "itemized";
   const lumpSumForcedByUnfiled = !isSpouseSoleHeir && isUnfiled;
+  const forcedByPre2020LateFiling = !isSpouseSoleHeir && !isUnfiled && lateFiledBefore2020;
   const chosenBasicPersonal =
     chosenMethod === "lump_sum" ? LUMP_SUM_DEDUCTION : itemizedTotal;
 
@@ -206,6 +210,7 @@ export function calcInheritanceDeductions(
     selectedMethod: chosenMethod,
     spouseSoleHeirExclusion: isSpouseSoleHeir,
     forcedByUnfiled: lumpSumForcedByUnfiled,
+    forcedByPre2020LateFiling,
   };
 
   // ⑤ 금융재산공제
@@ -225,6 +230,7 @@ export function calcInheritanceDeductions(
     input.ancillaryLandRegion,
     housePrice,
     landStd !== undefined && buildingStd !== undefined ? cohabitLandValue(housePrice, landStd, buildingStd) : undefined,
+    baseDate, // §154⑦ 배율 시행일
   );
   // G4 차감 후 실질 공시가격 (directAmount 모드는 사용자가 이미 반영한 금액이므로 적용 안 함)
   const adjustedCohabitHouseStdPrice = ancillaryLimitResult.adjustedHousePrice;
@@ -426,6 +432,7 @@ export function calcInheritanceDeductions(
     input.farming,
     familyBusinessAux?.estateItems,
     input.deathDate,
+    input.heirs,
   );
   const farmingDeduction = isNonResident ? 0 : farmingResult.deduction; // §18의3 거주자 전용
   const farmingDetail = farmingResult.detail;
@@ -524,7 +531,7 @@ export function calcInheritanceDeductions(
         ]
       : [
           ...(chosenMethod === "lump_sum"
-            ? [{ label: lumpSumForcedByUnfiled ? `일괄공제 — 무신고 5억 고정 (${INH.LUMP_SUM} 단서)` : `일괄공제 (${INH.LUMP_SUM})`, amount: LUMP_SUM_DEDUCTION, lawRef: INH.LUMP_SUM }]
+            ? [{ label: lumpSumForcedByUnfiled ? `일괄공제 — 무신고 5억 고정 (${INH.LUMP_SUM} 단서)` : forcedByPre2020LateFiling ? `일괄공제 — 2020.1.1. 전 기한후신고 5억 고정 (${INH.LUMP_SUM} 단서)` : `일괄공제 (${INH.LUMP_SUM})`, amount: LUMP_SUM_DEDUCTION, lawRef: INH.LUMP_SUM }]
             : [
                 { label: `기초공제 (${INH.BASIC_DEDUCTION})`, amount: basicDeduction, lawRef: INH.BASIC_DEDUCTION },
                 ...personalResult.breakdown.slice(0, -1), // 합계 행 제외

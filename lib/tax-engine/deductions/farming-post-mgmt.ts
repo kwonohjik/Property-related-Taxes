@@ -154,7 +154,7 @@ const VIOLATION_LABEL: Record<FarmingPostMgmtViolation, string> = {
 // ============================================================
 
 /** 법률 제19195호 부칙 §8② — 상속개시일·행위일 모두 이 날 이후 */
-const FRAUD_TRACK_FROM = "2023-01-01";
+export const FRAUD_TRACK_FROM = "2023-01-01";
 
 const FRAUD_EXCLUDED_NOTE: Record<NonNullable<FarmingPostMgmtResult["fraudActExcluded"]>, string> = {
   inheritance_before_2023: `2023.1.1. 전 상속개시분 (${INH.FARMING_FRAUD_START_ADDENDA})`,

@@ -32,6 +32,7 @@ import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
 import { farmingStockTwoYearNote } from "@/lib/calc/farming-asset-eligibility";
 import { farmingExclusionNotes } from "@/lib/calc/farming-asset-eligibility";
 import { farmingMissingAcquisitionNote } from "@/lib/calc/farming-asset-eligibility";
+import { farmingWholeTransferCheck } from "@/lib/calc/farming-asset-eligibility";
 import { resolveFarmingDeductionLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
@@ -472,6 +473,10 @@ export function suggestFarmingAssetValue(
     );
   }
   notes.push(...exclusionNotes);
+  // 값은 바꾸지 않는다 — 0 처리는 엔진이 해서 직접 입력한 금액도 함께 막힌다
+  const whole = farmingWholeTransferCheck(classified, farming, deathDate, heirs, qualifiedIds);
+  if (whole.reason) notes.push(`⚠️ ${whole.reason} — 공제되지 않습니다`);
+  if (whole.notice) notes.push(`ℹ️ ${whole.notice}`);
   const missingAcquisition = farmingMissingAcquisitionNote(classified, farming?.type, deathDate);
   if (missingAcquisition) notes.push(`ℹ️ ${missingAcquisition}`);
   if (!applyMortgage) {

@@ -17,7 +17,8 @@
 import { describe, it, expect } from "vitest";
 import { calcInheritanceDeductions } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
-import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import { EXAMPLE_INPUT } from "./fixtures/comprehensive-case-pdf.fixture";
 
 describe("SEC21P §21① 단서 무신고 일괄공제 5억 고정", () => {
@@ -92,5 +93,92 @@ describe("SEC21P §21① 단서 무신고 일괄공제 5억 고정", () => {
       // 무신고: §69 신고세액공제(3%) 미적용 → 결정세액이 정기신고보다 큼
       expect(unfiled.finalTax).toBeGreaterThan(onTime.finalTax);
     });
+  });
+});
+
+/**
+ * N-34 — 2020.1.1. 전 기한후신고는 §21① 단서(5억 고정)다.
+ * 2019.1.1. 시행본 §21① 단서는 「제67조에 따른 신고」만 적는다. 국세기본법 §45의3 신고를 더한 개정(법률 제16846호)은
+ * 부칙 §5에 따라 2020.1.1. 이후 그 신고를 하는 분부터다 — 기준은 사망일이 아니라 기한후신고일이다.
+ */
+describe("N-34 2020.1.1. 전 기한후신고 — 일괄공제 5억 고정", () => {
+  const children: Heir[] = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
+    id: `c${n}`,
+    relation: "child" as const,
+    name: `자녀${n}`,
+    birthDate: "1980-01-01",
+  }));
+  const base: InheritanceTaxInput = {
+    decedentType: "resident",
+    deathDate: "2018-06-01",
+    estateItems: [{ id: "cash", category: "cash", name: "현금", marketValue: 3_000_000_000 }],
+    funeralExpense: 0,
+    funeralIncludesBongan: false,
+    debts: 0,
+    preGiftsWithin10Years: [],
+    heirs: children,
+    deductionInput: { heirs: children, deathDate: "2018-06-01" },
+    creditInput: { isFiledOnTime: false },
+  };
+  const late = (actualFilingDate: string): InheritanceTaxInput => ({
+    ...base,
+    filingPenalty: { filingStatus: "late", actualFilingDate, statutoryDeadline: "2018-12-31" },
+  });
+
+  it.each([
+    ["2019-05-01", 500_000_000, 838_000_000, 134_080_000],
+    ["2019-12-31", 500_000_000, 838_000_000, 167_600_000],
+    ["2020-01-01", 600_000_000, 798_000_000, 159_600_000],
+  ])("기한후신고 %s → 공제 %d · 결정 %d · 무신고가산세 %d", (date, deduction, tax, penalty) => {
+    const r = calcInheritanceTax(late(date));
+    expect(r.totalDeduction).toBe(deduction);
+    expect(r.computedTax).toBe(tax);
+    expect(r.finalTax).toBe(tax);
+    expect(r.underreportPenalty).toBe(penalty);
+    expect(r.deductionDetail.lumpSumComparisonDetail?.forcedByPre2020LateFiling ?? false).toBe(date < "2020-01-01");
+    expect(r.deductionDetail.lumpSumForcedByUnfiled ?? false).toBe(false);
+  });
+
+  it("5억 고정 라벨은 기한후신고 근거를 적는다 (무신고 문구와 다르다)", () => {
+    const labels = calcInheritanceTax(late("2019-05-01")).deductionDetail.breakdown.map((s) => s.label).join("\n");
+    expect(labels).toContain("2020.1.1. 전 기한후신고 5억 고정");
+    expect(labels).not.toContain("무신고 5억 고정");
+  });
+
+  it("무신고·정기신고는 그대로", () => {
+    const unfiled = calcInheritanceTax({
+      ...base,
+      deductionInput: { ...base.deductionInput, isUnfiled: true },
+      filingPenalty: { filingStatus: "none", statutoryDeadline: "2018-12-31" },
+    });
+    expect(unfiled.totalDeduction).toBe(500_000_000);
+    expect(unfiled.finalTax).toBe(838_000_000);
+    expect(unfiled.underreportPenalty).toBe(167_600_000);
+    const onTime = calcInheritanceTax({ ...base, creditInput: { isFiledOnTime: true } });
+    expect(onTime.totalDeduction).toBe(600_000_000);
+    expect(onTime.computedTax).toBe(798_000_000);
+    expect(onTime.finalTax).toBe(758_100_000);
+  });
+
+  it("§21② 배우자 단독상속이 단서보다 우선", () => {
+    const r = calcInheritanceDeductions(
+      { heirs: [{ id: "sp", relation: "spouse", name: "배우자" }], deathDate: "2018-06-01", lateFiledBefore2020: true },
+      10_000_000_000,
+      0,
+    );
+    expect(r.chosenMethod).toBe("itemized");
+    expect(r.lumpSumForcedByUnfiled ?? false).toBe(false);
+    expect(r.lumpSumComparisonDetail?.forcedByPre2020LateFiling ?? false).toBe(false);
+  });
+
+  it("⑫ 통과 후에도 같다 — 파생 플래그는 클라이언트 값을 받지 않는다", () => {
+    const parsed = inheritanceTaxInputSchema.parse(late("2019-05-01"));
+    expect(parsed.filingPenalty?.actualFilingDate).toBe("2019-05-01");
+    expect(calcInheritanceTax(parsed as InheritanceTaxInput).totalDeduction).toBe(500_000_000);
+    const forged = inheritanceTaxInputSchema.parse({
+      ...late("2020-01-01"),
+      deductionInput: { ...base.deductionInput, lateFiledBefore2020: true },
+    });
+    expect((forged.deductionInput as { lateFiledBefore2020?: boolean }).lateFiledBefore2020).toBeUndefined();
   });
 });
