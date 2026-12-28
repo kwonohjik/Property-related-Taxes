@@ -6,7 +6,8 @@
  *
  * [결정] 자산 열에는 실제 과세한 세율·③ 코드를 적는다. 참고 산출세액은 합산 산출세액을 과세표준 비율로 나누고(원 미만 절사)
  *   끝자리는 마지막 자산에 붙인다. 산식 줄은 그 배분을 그대로 적는다. 신고 세액은 바뀌지 않는다.
- *   §104⑤1호(전체 누진)가 채택된 신고와 과세표준 0원 자산은 지금 그대로다.
+ *   과세표준 0원 자산은 지금 그대로다. §104⑤1호(전체 누진)를 채택한 신고의 열은 1호 계산의 몫이다
+ *   (`aggregate-general-104-5-asset-columns.anchor.test.ts`).
  */
 import { describe, it, expect } from "vitest";
 import { calculateTransferTaxAggregate } from "@/lib/tax-engine/transfer-tax-aggregate";
@@ -117,15 +118,6 @@ describe("비사업용 토지 — 단독 단기 40%, 합산 8호", () => {
 });
 
 describe("대조 — 바뀌지 않는다", () => {
-  it("§104⑤1호(전체 누진)가 채택된 신고 — 자산 열은 종전 값", () => {
-    const agg = run(nbl(150_000_000), nbl(150_000_000), land(1_000_000_000, "2022-01-01"));
-    expect(agg.comparedTaxApplied).toBe("general");
-    expect(agg.properties.slice(0, 2).map((p) => [p.rateClause, p.appliedRate, p.refCalculatedTaxNote])).toEqual([
-      ["104-1-2", 0.4, undefined],
-      ["104-1-2", 0.4, undefined],
-    ]);
-    expect(agg.properties.slice(0, 2).map((p) => p.refCalculatedTax)).toEqual([59_000_000, 60_000_000]);
-  });
   it("호가 같고 누진 구간만 다른 합산 — 자산 단독 참고값 그대로", () => {
     const [a] = run(land(100_000_000, "2022-01-01"), land(100_000_000, "2022-01-01")).properties;
     expect(a.refCalculatedTaxNote).toBeUndefined();

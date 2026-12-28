@@ -193,8 +193,11 @@ describe("고가 + 초과 (주택 11억 + 토지 4억 400㎡) — 순서 무관 
     expect(rv.totalTax).toBe(14_652_000);
     expect(part(fw, "c1", "excess")?.determinedTax).toBe(8_240_000);
     expect(part(rv, "primary", "excess")?.determinedTax).toBe(8_240_000);
-    expect(part(fw, "c1", "excess")?.rateClause).toBe("104-1-8");
-    expect(part(rv, "primary", "excess")?.rateClause).toBe("104-1-8");
+    // 이 신고는 §104⑤1호(전체 누진)를 채택한다 — 자산 열의 호는 1호의 것이고, 초과분이 비사업용이라는 분류는 세율군에 남는다.
+    for (const [agg, excess] of [[fw, part(fw, "c1", "excess")], [rv, part(rv, "primary", "excess")]] as const) {
+      expect((agg as unknown as { comparedTaxApplied: string }).comparedTaxApplied).toBe("general");
+      expect(excess).toMatchObject({ rateGroup: "non_business_land", rateClause: "104-1-1" });
+    }
     expect(fw.properties.find((p) => p.propertyId === "primary")?.determinedTax).toBe(5_340_000);
     expect(rv.properties.find((p) => p.propertyId === "h1")?.determinedTax).toBe(5_340_000);
   });

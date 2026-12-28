@@ -109,7 +109,8 @@ describe("순방향 — 다른 세대 부수토지 카드는 일반 토지 단�
 
   it("A4 불변 — 토지 12년(2014) 보유는 누진 그대로: c1__appurtenant 24% · 합계 171,006,000", async () => {
     const a = await agg(forward(OTHER));
-    expect(c2(a, "c1__appurtenant").appliedRate).toBe(0.24);
+    // §104⑤1호(전체 누진)를 채택한 신고 — 자산 열의 세율은 1호의 것이다. 단기가 아니라는 분류는 세율군에 남는다.
+    expect(c2(a, "c1__appurtenant")).toMatchObject({ rateGroup: "progressive", rateClause: "104-1-1", appliedRate: 0.4 });
     expect(a.totalTax).toBe(171_006_000);
   });
 
@@ -161,7 +162,7 @@ describe("역방향 — 첫 자산이 부수토지, 짝 주택이 토지만 본�
 
   it("A4 12년(2014)은 24% · 합계 240,207,000 불변 / 같은 세대·소유자 같음 8개월은 카드 취득일부터라 142,747,000 · 162,371,000", async () => {
     const old = await agg(reverse({ ...OTHER, ...REVERSE_LAND_ONLY }));
-    expect(c2(old, "primary__appurtenant").appliedRate).toBe(0.24);
+    expect(c2(old, "primary__appurtenant")).toMatchObject({ rateGroup: "progressive", rateClause: "104-1-1", appliedRate: 0.42 });
     expect(old.totalTax).toBe(240_207_000);
     // O-4(계획서 bundled-appurtenant-card-later-land-holding.plan.md)로 갱신 — 종전 79,761,000 · 101,915,000은 짝 주택 보유연수를 쓴 값이다.
     // 같은 세대: 이내분 70% (100,000,000 − 2,500,000) × 70% = 68,250,000 + 초과분 100,000,000 × 50% = 50,000,000 + 주택 소득 72,000,000 × 24% − 5,760,000 = 11,520,000 → 129,770,000 × 1.1

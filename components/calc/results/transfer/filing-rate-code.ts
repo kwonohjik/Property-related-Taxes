@@ -89,6 +89,9 @@ function isHousingLike(kind: AssetForm["assetKind"] | undefined): boolean {
   return kind === "housing" || kind === "right_to_move_in" || kind === "redevelopment_apt";
 }
 
+/** ’21.6.1. 이후 2년 이상 보유 분양권의 단일세율(§104①1호 괄호) */
+const PRESALE_FLAT_RATE = 0.6;
+
 /** 자산이 정본 표의 「분양권」인가 */
 function isPresaleRight(kind: AssetForm["assetKind"] | undefined): boolean {
   return kind === "presale_right";
@@ -122,6 +125,7 @@ export interface FilingRateCodeInput {
   transferDate: string | undefined;
   /**
    * 엔진이 그 자산에 적용한 실효세율(`appliedRate`). **주택 세율을 받은 부수토지 카드**를 가르는 데만 쓴다 —
+   * (분양권은 합산 1호를 적용한 누진세율인지 가르는 데도 쓴다.)
    * 카드는 `assetKind: "land"`이지만 「소득세법」 §104①2호·3호 «주택(이에 딸린 토지로서 대통령령으로 정하는 토지를 포함한다)»에 따라
    * 단기세율이 60%/70%라 정본 표의 «주택 및 조합원입주권» 코드(1-39·1-46)에 대응한다. 같은 `104-1-2`가 토지 40%(초과분·독립 나대지)일 수도 있어 호만으로는 알 수 없다.
    * 미전달이면 종전대로 `assetKind`만 본다.
@@ -172,7 +176,7 @@ export interface FilingRateCodeInput {
  *     (⑳㉔㉘㉙㉞㉟은 §104⑦ 후단 비교에서 단기세율이 채택된 중과 대상 주택 — 엔진 표지 `surchargeShortTermClause`. R-c10-01)
  */
 export function resolveFilingRateCode(input: FilingRateCodeInput): string | undefined {
-  const { rateClause, assetKind, transferDate, nblSurchargeExcluded, specialRateBasis } = input;
+  const { rateClause, assetKind, transferDate, nblSurchargeExcluded, specialRateBasis, appliedRate } = input;
   if (specialRateBasis) return SPECIAL_RATE_BASIS_CODE[specialRateBasis];
   if (!rateClause) return undefined;
 
@@ -216,8 +220,9 @@ export function resolveFilingRateCode(input: FilingRateCodeInput): string | unde
       return SURCHARGE_CODE[after20210601 ? "after20210601" : "before20210601"][householdColumn(input)][rateClause];
 
     // ① 일반세율 — 다만 분양권 2년 이상은 호가 1호이되 단일 60%라 코드가 다르다(⑦ 1-23). ’21.6.1. 전 분양권은 ① 그대로.
+    //   합산 §104⑤1호를 채택한 신고의 분양권은 누진세율(60% 미만)로 과세됐다 — ① 그대로.
     case "104-1-1":
-      if (isPresaleRight(assetKind)) return after20210601 ? "1-23" : "1-10";
+      if (isPresaleRight(assetKind) && after20210601) return appliedRate && appliedRate < PRESALE_FLAT_RATE ? "1-10" : "1-23";
       return "1-10";
   }
 }

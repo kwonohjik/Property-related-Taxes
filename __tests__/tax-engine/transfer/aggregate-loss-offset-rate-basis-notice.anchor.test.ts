@@ -59,8 +59,8 @@ describe("§104⑤1호(전체 누진)를 적용한 신고", () => {
     );
     expect([agg.comparedTaxApplied, agg.calculatedTaxByGroups, agg.calculatedTaxByGeneral, agg.calculatedTax, agg.totalTax])
       .toEqual(["general", 279_438_518, 282_210_000, 282_210_000, 310_431_000]);
-    // 지목된 자산의 열은 통산 키와 같은 40%다
-    expect(agg.properties.slice(0, 2).map((p) => [p.appliedRate, p.rateClause])).toEqual([[0.4, "104-1-2"], [0.4, "104-1-2"]]);
+    // 지목된 자산의 열은 1호 계산의 것이다(누진 42%) — 통산 키(40%)와 견주는 2호 세율은 고지 문장이 가리킨다
+    expect(agg.properties.slice(0, 2).map((p) => [p.appliedRate, p.rateClause])).toEqual([[0.42, "104-1-1"], [0.42, "104-1-1"]]);
     expect(noticesOf(agg)).toEqual([
       "소득세법 §102 ② + 시행령 §167의2 — 양도차손을 먼저 공제하는 「같은 세율을 적용받는 자산」은 통산하기 전에 자산마다 계산한 세율로 정했습니다. " +
         "통산·기본공제 뒤 소득세법 §104⑤ 2호 계산에서 적용한 세율이 그와 다른 자산(자산 1 · 자산 2)이 있어, 그 세율을 기준으로 하면 차손 배분이 달라질 수 있습니다. " +

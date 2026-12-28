@@ -277,6 +277,7 @@ export function computeAggregateOnce(
 
   // M-5·M-6·M-7: 세율군별 집계 + 전체누진 + 비교과세(§104⑤) — 감면후 income(taxableAfterReduction) 기준.
   const {
+    general: generalMethod,
     groupTaxes,
     assetLocalDelta,
     calculatedTaxByGroups,
@@ -347,7 +348,7 @@ export function computeAggregateOnce(
   if (lossKeyNotice) warnings.push(lossKeyNotice);
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
   const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
-  const localBasisTax = choose104_5AfterReduction({
+  const localChoice = choose104_5AfterReduction({
     base: m8Base,
     calculatedTaxByGroups: lb.calculatedTaxByGroups,
     calculatedTaxByGeneral: lb.calculatedTaxByGeneral,
@@ -357,7 +358,8 @@ export function computeAggregateOnce(
       clauseTaxes: lb.clauseTaxes, assetClauseKeys: lb.assetClauseKeys, assetPartClauseKeys: lb.assetPartClauseKeys,
       assetPartBasic: lb.assetPartBasic, assetPartIncome: lb.assetPartIncome, allocatedBasic: general.allocatedBasic, longResidenceExcess: longResidenceBasic,
     },
-  }).calculatedTax;
+  });
+  const localBasisTax = localChoice.calculatedTax;
 
   steps.push({
     label: "비교과세 (§104⑤)",
@@ -601,7 +603,8 @@ export function computeAggregateOnce(
     assetApplied,
     assetLocalDelta,
     localApplied: lb.assetApplied,
-    groupsAdopted: comparedTaxApplied !== "general",
+    general: comparedTaxApplied === "general" ? generalMethod : undefined,
+    localGroupsAdopted: localChoice.comparedTaxApplied !== "general",
   });
 
   const noticesRaw = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0, reductionBreakdown, { ...m8Base, calculatedTax, perClause, incomeAfterOffset, partIncomeAfterOffset });

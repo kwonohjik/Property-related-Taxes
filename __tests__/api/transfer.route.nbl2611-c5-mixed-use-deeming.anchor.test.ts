@@ -206,12 +206,14 @@ describe.each([
     const card = nblCard(withFacts);
     expect(card).toBeDefined(); // 초과분은 비과세로 새지 않고 카드로 남는다
     expect(card?.rateGroup).not.toBe("non_business_land");
-    // 카드 세율 — 비사업용(+10%p) 25% → 일반 토지 15%(가산 0). §104①8호 비교(`clause8Tax`)도 2,036,469 → 0이다.
+    // 카드 세율(2호 계산) — 비사업용(+10%p) 25% → 일반 토지 15%(가산 0). §104①8호 비교(`clause8Tax`)도 2,036,469 → 0이다.
     //   이 표본은 합산 누진(§104⑤ 1호)이 자산별 합계(2호 후보)를 이겨 총세액은 같다 — 일반 토지가 되면 누진 그룹에 합산돼 그룹 합계는 오히려 커진다(같은 세율 합산 규칙).
     expect(without.json.data.aggregated.clause8Tax).toBeGreaterThan(0);
     expect(withFacts.json.data.aggregated.clause8Tax).toBe(0);
     expect(card?.surchargeRate ?? 0).toBe(0);
-    expect(nblCard(without)?.appliedRate).toBeCloseTo(0.25, 10);
+    // 고시일이 없는 쪽은 §104⑤1호를 채택한다 — 카드 열은 1호의 누진세율이다(비사업용 분류는 위 `rateGroup`·`clause8Tax`).
+    expect(without.json.data.aggregated.comparedTaxApplied).toBe("general");
+    expect(nblCard(without)?.appliedRate).toBeCloseTo(0.35, 10);
     expect(card?.appliedRate).toBeCloseTo(0.15, 10);
     expect(withFacts.json.data.aggregated.totalTax).toBeLessThanOrEqual(without.json.data.aggregated.totalTax);
     expect(withFacts.json.data.aggregated.warnings.some((w: string) => /비사업용 토지로 보지 않아/.test(w))).toBe(true);
