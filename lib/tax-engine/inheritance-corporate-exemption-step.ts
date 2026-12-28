@@ -170,6 +170,7 @@ export function addCorporateLegateeGiftCredit(
   prior: CorporateExemptionResult | undefined,
   allocation: HeirAllocationResult,
   heirs: Heir[],
+  opts: { deathDate: string; hasOtherCredits: boolean },
 ): { corporateExemption: CorporateExemptionResult | undefined; breakdown: CalculationStep[]; warnings: string[] } {
   const rows = heirs
     .map((h) => ({ heir: h, row: allocation.perHeir[h.id] }))
@@ -199,7 +200,11 @@ export function addCorporateLegateeGiftCredit(
         }]
       : []),
   ];
-  const names = rows.map((x) => x.heir.name?.trim() || "이름 없는 영리법인").join("·");
+  const over = rows.filter((x) => (x.row.corporateLegateeGiftExcess ?? 0) > 0);
+  const names = over.map((x) => x.heir.name?.trim() || "이름 없는 영리법인").join("·");
+  const overShare = over.reduce((s, x) => s + (x.row.corporateLegateeGiftTaxShare ?? 0), 0);
+  const { payers } = corporateShareholderEra(opts.deathDate);
+  const hasShareholderPayer = over.some((x) => (x.heir.shareholders ?? []).some((sh) => payers.includes(sh.relation)));
   return {
     corporateExemption: {
       ...prior,
@@ -217,7 +222,15 @@ export function addCorporateLegateeGiftCredit(
     warnings:
       excess > 0
         ? [
-            `영리법인 ${names}은(는) 유증도 받아 수유자이므로, 사전증여 과세표준을 상속인별 배부 분모에서 빼지 않았습니다(${INH.TAXPAYER_SHARE_RATIO}2호). 사전증여분 산출세액 ${limit.toLocaleString("ko-KR")}원 중 증여세액공제를 넘는 ${excess.toLocaleString("ko-KR")}원은 영리법인에 납부의무가 없고(${INH.TAXPAYER_SHARE}) 다른 상속인·수유자는 각자의 비율만큼만 납부하므로 결정세액에서 뺐습니다. 국세청 서일46014-11596(2003.11.12.)도 영리법인이 받았거나 받을 재산 비율의 세액을 면제한다고 회신했지만 개정 전 법령에 대한 것이고, 현행 법령에서 이 금액을 누가 부담하는지 직접 다룬 해석례는 찾지 못해 확인 필요입니다.`,
+            `영리법인 ${names}은(는) 유증도 받아 수유자이므로, 사전증여 과세표준을 상속인별 배부 분모에서 빼지 않았습니다(${INH.TAXPAYER_SHARE_RATIO}2호). 사전증여분 산출세액 ${overShare.toLocaleString("ko-KR")}원 중 증여세액공제를 넘는 ${excess.toLocaleString("ko-KR")}원은 영리법인에 납부의무가 없고(${INH.TAXPAYER_SHARE}) 다른 상속인·수유자는 각자의 비율만큼만 납부하므로 결정세액에서 뺐습니다. 국세청 서일46014-11596(2003.11.12.)도 영리법인이 받았거나 받을 재산 비율의 세액을 면제한다고 회신했지만 개정 전 법령에 대한 것이고, 현행 법령에서 이 금액을 누가 부담하는지 직접 다룬 해석례는 찾지 못해 확인 필요입니다.${
+              hasShareholderPayer
+                ? ` 주주인 상속인 등이 내는 지분상당액(${INH.TAXPAYER_CORPORATE_SHAREHOLDER})은 유증분만으로 계산했고 이 금액은 넣지 않았습니다(확인 필요).`
+                : ""
+            }${
+              opts.hasOtherCredits
+                ? " 외국납부·단기재상속세액공제를 빼기 전 산출세액으로 계산했습니다. 위 회신은 부과된 상속세를 기준으로 하므로 그 공제를 먼저 빼는지에 따라 금액이 달라집니다(확인 필요)."
+                : ""
+            }`,
           ]
         : [],
   };
@@ -227,14 +240,19 @@ export function addCorporateLegateeGiftCredit(
 export function omittedCorporateLegateeGiftTax(
   gifts: readonly PriorGift[],
   legateeIds: ReadonlySet<string>,
-  allocation: Pick<HeirAllocationResult, "distributableTax" | "computedTaxShareDenominator">,
+  allocation: Pick<HeirAllocationResult, "perHeir">,
 ): number {
-  const own = gifts.filter((g) => g.beneficiaryType === "corporate" && g.doneeId !== undefined && legateeIds.has(g.doneeId));
   const baseOf = (list: readonly PriorGift[]) => list.reduce((s, g) => s + (g.giftTaxBase ?? g.giftAmount), 0);
-  const omitted = baseOf(own) - baseOf(filedPortionOfGifts(own));
-  const denom = allocation.computedTaxShareDenominator;
-  if (omitted <= 0 || denom <= 0) return 0;
-  return bigIntRoundDiv(BigInt(allocation.distributableTax) * BigInt(omitted), BigInt(denom));
+  let total = 0;
+  for (const id of legateeIds) {
+    const own = gifts.filter((g) => g.beneficiaryType === "corporate" && g.doneeId === id);
+    const base = baseOf(own);
+    const omitted = base - baseOf(filedPortionOfGifts(own));
+    // 실제로 뺀 금액을 과세표준 비율로 — 가목이 음수면 배부가 줄어 있어 증여 과세표준으로 다시 계산하면 뺀 금액보다 커진다
+    const deducted = allocation.perHeir[id]?.corporateLegateeGiftTaxShare ?? 0;
+    if (omitted > 0 && base > 0) total += bigIntRoundDiv(BigInt(deducted) * BigInt(omitted), BigInt(base));
+  }
+  return total;
 }
 
 // ────────────────────────────────────────────────────

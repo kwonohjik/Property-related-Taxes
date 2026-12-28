@@ -85,6 +85,11 @@ export interface CorporateRowInput {
   indirectOverride?: number;
   distributableTax: number;
   computedTaxShareDenominator: number;
+  /**
+   * 증여 과세표준 합이 과세표준보다 큰데 순재산이 없어(나목 ≤ 0) 음수 가목을 나눌 사람이 없을 때 — 직접배부 과세표준 합.
+   * 이 합으로 나눠 영리법인 몫이 산출세액을 넘지 않게 한다. 그 밖에는 undefined
+   */
+  directTaxBaseTotal?: number;
   /** 유증받은 영리법인(수유자)만 — §28로 공제할 증여세 산출세액 상당액(§28① 단서 적용 후) */
   legateeCreditableGiftTax?: number;
 }
@@ -116,11 +121,18 @@ export function buildCorporateRow(c: CorporateRowInput): HeirTaxBreakdown {
   // 유증받은 영리법인의 사전증여분 산출세액 = §28② 후단 한도(각자의 산출세액 × 증여 과세표준 ÷ 각자의 과세표준 상당액)
   const isLegatee = c.legateeCreditableGiftTax !== undefined;
   const giftBaseInShare = Math.max(0, Math.min(c.giftTaxBase, c.giftTaxBase + indirectTaxBaseShare));
+  //   음수 몫을 문언대로 두는 계산(조특법 특례 증여)에서는 비율이 1을 넘을 수 있다 — 배부대상 산출세액까지만
   const giftTaxShare =
     isLegatee && c.computedTaxShareDenominator > 0
       ? Math.max(
           0,
-          bigIntRoundDiv(BigInt(c.distributableTax) * BigInt(giftBaseInShare), BigInt(c.computedTaxShareDenominator)),
+          Math.min(
+            c.distributableTax,
+            bigIntRoundDiv(
+              BigInt(c.distributableTax) * BigInt(giftBaseInShare),
+              BigInt(c.directTaxBaseTotal ?? c.computedTaxShareDenominator),
+            ),
+          ),
         )
       : 0;
   const giftCredit = Math.min(c.legateeCreditableGiftTax ?? 0, giftTaxShare);

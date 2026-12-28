@@ -258,7 +258,8 @@ export function buildFilingForm9Data(
   // ㉟ 그 밖의 공제 = 영리법인 유증분 §3의2② 면제(⑩d) — ㊲ 산식상 면제세액이 빠지는 유일한 칸(V-4)
   //   유증받은 영리법인의 사전증여분 산출세액 중 증여세액공제를 넘는 금액(⑩e)도 결정세액에서 뺐으므로 여기에 둔다 — 서식에 칸이 없다
   const legateeGiftExcess = rowTotal("row-10e-corpLegateeGiftExcess");
-  const b35 = rowTotal("row-10d-corpBequest") + legateeGiftExcess;
+  const bequestExemption = rowTotal("row-10d-corpBequest"); // 「면제세액」 칸(작성방법 14 — 유증받은 가액에 대한 면제) = 부표 5 ⑤ 합
+  const b35 = bequestExemption + legateeGiftExcess;
   const b28 = b29 + b32 + b33 + b34 + b35; // ㉘ 계 = ㉙ + ㉜ + ㉝ + ㉞ + ㉟
 
   // 영리법인 면제 블록 — 유증분이 있는 영리법인만 (작성방법 14: 「영리법인이 유증받은 재산의 가액」)
@@ -375,8 +376,8 @@ export function buildFilingForm9Data(
     {
       number: "",
       label: FF9_CALC_LABELS.exemptionAmount,
-      amount: b35,
-      display: b35 > 0 ? "amount" : "dash",
+      amount: bequestExemption,
+      display: bequestExemption > 0 ? "amount" : "dash",
       column: "right",
     },
     amtRow("㊱", b36, "right"),

@@ -90,6 +90,8 @@ describe("N-13 — 유증과 사전증여를 함께 받은 영리법인", () => 
     expect(form.values["㉟"]).toBe(z.corporateBequestExemption! + z.corporateLegateeGiftExcess!);
     expect(form.values["㉕"] - form.values["㉘"]).toBe(r.finalTax);
     expect(form.leftRows.find((x) => x.number === "㉟")!.note).toContain("확인 필요");
+    // 오른쪽 「면제세액」 칸은 작성방법 14 「유증받은 가액에 대하여 면제받은 상속세액」 — 부표 5 ⑤와 같다
+    expect(form.rightRows.find((x) => x.label.includes("면제세액"))!.amount).toBe(z.corporateBequestExemption);
     const rows = buildInheritanceSummaryRows(r);
     const amount = (t: string) => rows.find((x) => x.label.includes(t))?.amount;
     expect(amount("영리법인 면제")).toBe(z.corporateBequestExemption);
@@ -167,5 +169,89 @@ describe("N-15 — 유증 없이 사전증여만 받은 비영리법인·수유�
       debtItems: [{ id: "d", category: "personal", name: "채무", amount: 1e8, heirAllocations: [{ heirId: "z", amount: 1e8 }] }],
     });
     expect(debt.z.isTaxPayer).toBe(true);
+  });
+});
+
+describe("상속인이 된 손자녀(「수유자 + 세대생략」 카드) — 배분받은 것이 없어도 상속인이라 납부의무자(§2 4호)", () => {
+  const RENOUNCED = { id: "c", relation: "child", name: "자녀", birthDate: "1970-01-01", isHeir: false };
+  const gc = (id: string) => ({ ...GRAND, id, name: `손자녀${id}` });
+  it("자녀 전원 포기 · 토지 20억 미배분 → 손자녀 ⑪ 638,000,000 · ⑮ 804,518,000 · 포기한 자녀 0", () => {
+    const { heirAllocations: _, ...unassigned } = land("x", 20e8);
+    const x = run([RENOUNCED, gc("a")], [unassigned], []);
+    expect(x.per.a).toMatchObject({ isTaxPayer: true, computedTaxShare: 638_000_000, finalTax: 804_518_000 });
+    expect(x.per.c.computedTaxShare).toBe(0);
+    expect(x.sum15).toBe(x.r.finalTax);
+    expect(x.form.declarant?.name).toBe("손자녀a");
+  });
+  it("사전증여만 받은 손자녀도 할증 분모에 남고 「수유자로 보지 않았습니다」 안내가 없다", () => {
+    const g = { giftDate: "2024-02-01", giftAmount: 3e8, giftTaxBase: 3e8, priorGiftTaxBaseInputMode: "manual", isHeir: true, beneficiaryType: "heir", doneeId: "b", giftTaxPaid: 5e7 };
+    const x = run([RENOUNCED, gc("a"), gc("b")], [land("a", 20e8)], [g]);
+    expect(x.r.generationSkipSurcharge).toBe(197_922_222);
+    expect(x.r.finalTax).toBe(878_744_555);
+    expect(x.per.b.finalTax).toBe(47_612_418);
+    expect(x.r.warnings.some((w) => w.includes("수유자로 보지 않았습니다"))).toBe(false);
+  });
+});
+
+describe("과세가액 5억 이하 — 가산 증여 과세표준이 과세표준보다 클 때(가목 음수)", () => {
+  const EUL = { ...GAP, id: "eul", name: "을" };
+  const heirGift = (amount: number, over: object = {}) => ({
+    giftDate: "2024-02-01", giftAmount: amount, giftTaxBase: amount, priorGiftTaxBaseInputMode: "manual", isHeir: true, beneficiaryType: "heir", doneeId: "gap", giftTaxPaid: 0, ...over,
+  });
+  it("법인 몫이 커져 결정세액이 줄어드는 문언 계산으로 넘어가지 않는다 — 갑 ⑮ 4,102,662 = 비영리법인이 받았을 때", () => {
+    const items = [land("gap", 3e7), land("eul", 5e7), land("z", 8e7)];
+    const a = run([GAP, EUL, corp(true)], items, [gift(1.5e8, 0, true), heirGift(1e8)]);
+    const b = run([GAP, EUL, corp(false)], items, [gift(1.5e8, 0, false), heirGift(1e8)]);
+    expect(a.r.computedTax).toBe(8_000_000);
+    expect(a.r.heirAllocationResult!.negativeShareKeptLiteral).toBeUndefined();
+    expect(a.per.gap).toMatchObject({ computedTaxShare: 4_229_548, finalTax: 4_102_662 });
+    expect(b.per.gap.finalTax).toBe(4_102_662);
+    expect(a.r.finalTax).toBe(4_102_662);
+    expect(a.sum15).toBe(a.r.finalTax);
+  });
+  it("신고 때 빠뜨린 법인 몫은 실제로 뺀 금액을 넘지 않는다", () => {
+    const x = run([GAP, corp(true)], [land("gap", 6e7), land("z", 1e8)], [heirGift(1.2e8), gift(2e8, 0, true, { filedGiftTaxBase: 0 })],
+      { filingPenalty: { filingStatus: "on_time", isUnderReported: true, reportedTaxAmount: 1 } }, { reportedTaxBase: 1e7 });
+    expect(x.r.creditDetail.filingCreditReported).toMatchObject({ corporateExemption: 0, base: 1_000_000 });
+    expect(x.r.creditDetail.filingCredit).toBe(30_000);
+  });
+  it("채무가 상속재산 이상이라 나눌 순재산이 없으면 법인 몫을 직접배부 비율까지만 뺀다 — 산출세액을 넘지 않는다", () => {
+    const x = run([GAP, corp(true)], [land("z", 2e8)], [heirGift(1e8), gift(3.5e8, 0, true)], {
+      debtItems: [{ id: "d", category: "personal", name: "채무", amount: 2.5e8, heirAllocations: [{ heirId: "gap", amount: 2.5e8 }] }],
+    });
+    expect(x.r.heirAllocationResult!.indirectDistributionBase).toBeLessThanOrEqual(0);
+    expect(x.z.corporateLegateeGiftTaxShare).toBe(Math.round((x.r.computedTax * 3.5e8) / 4.5e8));
+    expect(x.r.finalTax).toBeGreaterThan(0);
+    expect(x.form.values["㉕"] - x.form.values["㉘"]).toBe(x.r.finalTax);
+  });
+});
+
+describe("안내·물납", () => {
+  const items = [land("gap", 15e8), land("z", 5e8)];
+  it("주주 납부분·외국납부세액공제가 있으면 넘는 금액을 넣지 않았다는 것과 순서를 함께 알린다", () => {
+    const z = { ...corp(true), shareholders: [{ id: "gap", relation: "heir", heirRef: "gap", name: "갑", shareRatio: 0.4 }] };
+    const w = (x: ReturnType<typeof run>) => x.r.warnings.find((t) => t.includes("서일46014-11596"))!;
+    const plain = w(run([GAP, corp(true)], items, [gift(3e8, 5e7, true)]));
+    expect(plain).not.toContain("지분상당액");
+    expect(plain).not.toContain("외국납부");
+    const full = w(run([GAP, z], items, [gift(3e8, 5e7, true)], {}, { foreignTaxPaid: 1e8, foreignInheritanceTaxBase: 5e8 }));
+    expect(full).toContain("지분상당액(상증법 §3의2②)은 유증분만으로 계산했고");
+    expect(full).toContain("외국납부·단기재상속세액공제를 빼기 전");
+  });
+  it("레거시 전역 세대생략 입력은 넘는 금액을 빼지 않았다고 알린다", () => {
+    const hs = [GAP, corp(true)];
+    const r = calcInheritanceTax({
+      decedentType: "resident", deathDate: DEATH, estateItems: items, funeralExpense: 0, funeralIncludesBongan: false, debts: 0, isGenerationSkip: true, generationSkipAssetAmount: 3e8,
+      preGiftsWithin10Years: [gift(3e8, 5e7, true)], heirs: hs, deductionInput: { heirs: hs }, creditInput: { priorGifts: [gift(3e8, 5e7, true)], isFiledOnTime: true },
+    } as unknown as InheritanceTaxInput);
+    expect(r.heirAllocationResult).toBeUndefined();
+    expect(r.corporateExemption!.amount).toBe(5e7);
+    expect(r.warnings.some((w) => w.includes("증여세액공제를 넘는 금액도 빼지 않았습니다"))).toBe(true);
+  });
+  it("물납 재산(§73①1호 「상속인 및 수유자가 받은 증여재산」) — 유증 없는 수유자 카드의 증여는 넣지 않는다", () => {
+    const g = gift(4e8, 7e7, false, { propertyCategory: "real_estate_land" });
+    const totals = (its: object[]) => run([GAP, LEGATEE], its, [g]).r.paymentInKindGifts;
+    expect(totals([land("gap", 12e8)])).toBeUndefined();
+    expect(totals([land("gap", 12e8), land("z", 1e8)])?.total).toBe(4e8);
   });
 });

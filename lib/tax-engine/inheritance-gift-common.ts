@@ -72,7 +72,9 @@ export function isInheritanceTaxPayer(
 ): boolean {
   if (isForProfitCorporate(h)) return false; // 영리법인 §3의2① 단서 제외
   // 수유자(유증)·비영리법인은 재산을 받아 §3의2① 납세의무(법정상속분 없어 shares 비멤버).
-  if (h.relation === "legatee" || h.relation === "corporate") return assigned?.has(h.id) ?? true;
+  if (h.relation === "corporate") return assigned?.has(h.id) ?? true;
+  //   손자녀는 자녀가 모두 포기해 상속인이 돼도 「수유자 + 세대생략」 카드다 — 배분받은 것이 없어도 상속인이면 납부의무자다(§2 4호).
+  if (h.relation === "legatee") return (assigned?.has(h.id) ?? true) || isHeirInLegalOrder(h, heirs);
   // 그 외 혈족·인척: 상증법 §2 4호 상속인만 — 민법 §1000 순위상 상속인과, 그 순위에서 상속을 포기한 사람
   //   (「각자가 받았거나 받을 재산」에 사전증여 가산분 포함 — 서면-2019-상속증여-1034).
   return isHeirInLegalOrder(h, heirs);

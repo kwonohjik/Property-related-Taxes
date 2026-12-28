@@ -224,6 +224,11 @@ function specialCreditBasisOf(result: InheritanceTaxResult): string | null {
     : null;
 }
 
+/** 유증도 받은 영리법인(수유자)의 사전증여가 배부에 들어 있는가 */
+export const hasCorporateLegateeGift = (
+  perHeir: Record<string, { corporateLegateeGiftTaxShare?: number } | undefined>,
+): boolean => Object.values(perHeir).some((p) => p?.corporateLegateeGiftTaxShare !== undefined);
+
 /** 과세 요약(화면·PDF)의 ⑩e 행 이름 */
 export const LEGATEE_GIFT_EXCESS_LABEL =
   "유증받은 영리법인의 사전증여분 산출세액 중 증여세액공제를 넘는 금액 (납부의무 없음 · 확인 필요)";
@@ -420,7 +425,10 @@ export function buildSummaryTable(
     rowId: "row-10-group",
     groupId: "credit10",
     rowNo: "⑩",
-    label: "상속인(수유자)외 증여세액공제",
+    // 유증도 받은 영리법인은 수유자지만 납부의무가 없어 ⑫가 아니라 이 묶음에 둔다
+    label: hasCorporateLegateeGift(perHeirEngine)
+      ? "상속인(수유자)외 증여세액공제 — 유증받은 영리법인 포함"
+      : "상속인(수유자)외 증여세액공제",
     isGroupHeader: true,
     total: null,
     perHeir: headerOnly(),

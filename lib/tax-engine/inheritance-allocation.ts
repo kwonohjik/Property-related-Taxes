@@ -369,6 +369,7 @@ export function calcHeirAllocation(
           indirectOverride: redistributed?.indirectOf.get(heir.id),
           distributableTax,
           computedTaxShareDenominator,
+          ...(indirectDenominator <= 0 && indirectNumerator < 0 ? { directTaxBaseTotal: totalHeirDirectTaxBase } : {}),
           ...(corporateLegatees.has(heir.id)
             ? {
                 legateeCreditableGiftTax: giftCreditExcludedByThreshold

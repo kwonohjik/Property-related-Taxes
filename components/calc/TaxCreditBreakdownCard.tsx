@@ -436,6 +436,7 @@ function buildSection69Formula(
         detail={credit.filingCreditReported}
         isInheritance={isInheritance}
         farmlandReduction={farmlandReduction}
+        corporateExemption={corporateExemption}
       />
     );
   }

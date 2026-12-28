@@ -14,7 +14,7 @@
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
+import { sortHeirs, labelOf, hasCorporateLegateeGift } from "@/lib/calc/heir-allocation-summary";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton } from "../deduction-breakdown/shared";
 import { Frac } from "../shared/FormulaParts";
 import { NegativeNetShareRow } from "./NegativeNetShareRow";
@@ -127,7 +127,7 @@ export function TaxBaseShareDetailCard({
           )}
           <SubTotalRow label="*3 상속인등 과세표준상당액 (영리법인 제외)" value={formatKRW(star3)} />
           {allocDenom !== star3 && (
-            <DetailRow label={`⑪ 배부 분모 (영리법인 유증분${Object.values(perHeir).some((p) => p.corporateLegateeGiftTaxShare !== undefined) ? "·유증받은 영리법인의 사전증여분" : ""} 포함)`} value={formatKRW(allocDenom)} muted />
+            <DetailRow label={`⑪ 배부 분모 (영리법인 유증분${hasCorporateLegateeGift(perHeir) ? "·유증받은 영리법인의 사전증여분" : ""} 포함)`} value={formatKRW(allocDenom)} muted />
           )}
         </DetailTable>
       </div>
