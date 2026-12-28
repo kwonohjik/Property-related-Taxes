@@ -12,6 +12,7 @@
 import { calcHeirAllocation } from "../inheritance-allocation";
 import { resolveAllocationsByHeir } from "../inheritance-allocation-deductions";
 import { allocationSourceParams } from "../inheritance-allocation-source";
+import { corporateLegateeIds, withoutCorporateLegateeGifts } from "../inheritance-bequest-recipients";
 import { computeCorporateExemptionStep } from "../inheritance-corporate-exemption-step";
 import { calcInheritanceGiftTax } from "../inheritance-gift-common";
 import { computeLegalShares } from "../inheritance-legal-share";
@@ -48,7 +49,10 @@ export function computeFamilyBusinessGuards(args: FamilyBusinessGuardArgs): Fami
   const { taxableEstateValue } = estate;
   const { taxBase } = computeInheritanceTaxBase(input, taxableEstateValue, totalDeductionWithoutFamilyBusiness);
   const computedTax = calcInheritanceGiftTax(taxBase, brackets);
-  const corporate = computeCorporateExemptionStep(preGifts, input.deathDate, computedTax, taxBase, taxableEstateValue);
+  const corporate = computeCorporateExemptionStep(
+    withoutCorporateLegateeGifts(preGifts, corporateLegateeIds(input.heirs, input)),
+    input.deathDate, computedTax, taxBase, taxableEstateValue,
+  );
   const source = allocationSourceParams(input, estate);
   const { perHeir } = calcHeirAllocation({
     ...source,

@@ -125,11 +125,18 @@ export function redistributeNegativeTaxBaseShares(
  * 계산 전체를 두 번 돌려 결정세액을 비교한다(0 처리가 일어난 입력만).
  */
 export function keepLiteralWhenTaxIncreases<
-  R extends { finalTax: number; heirAllocationResult?: HeirAllocationResult },
+  R extends { finalTax: number; heirAllocationResult?: HeirAllocationResult; corporateExemption?: { amount: number } },
 >(run: (keepNegativeShares: boolean) => R): R {
   const redistributed = run(false);
   if (!redistributed.heirAllocationResult?.clampedTaxBaseShareByHeir) return redistributed;
   const literal = run(true);
+  // 유증도 받은 영리법인의 사전증여가 배부에 있으면 문언 계산에서 법인 몫(아무도 내지 않는 세액)이 커져 결정세액이 줄 수 있다.
+  //   그것은 상속인의 공제가 줄어든 것이 아니므로 법인 몫을 더한 값으로도 비교한다.
+  const withCorporate = (r: R) => r.finalTax + (r.corporateExemption?.amount ?? 0);
+  const corporateInAllocation = Object.values(redistributed.heirAllocationResult.perHeir).some(
+    (p) => p.corporateLegateeGiftTaxShare !== undefined,
+  );
+  if (corporateInAllocation && withCorporate(redistributed) <= withCorporate(literal)) return redistributed;
   if (redistributed.finalTax <= literal.finalTax || !literal.heirAllocationResult) return redistributed;
   return {
     ...literal,

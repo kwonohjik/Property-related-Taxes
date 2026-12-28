@@ -39,9 +39,10 @@ export function CorporateExemptionSection({
     return null;
   }
 
-  // 사전증여분 §28 공제 / 유증분 §3의2② 면제 구분 (amount = 둘의 합)
+  // 사전증여분 §28 공제 / 유증분 §3의2② 면제 구분 (amount = 둘의 합 + 유증받은 영리법인 사전증여분의 공제 초과액)
   const priorGiftCredit = corporateExemption.priorGiftCreditAmount ?? 0;
-  const hasBequest = corporateExemption.amount - priorGiftCredit > 0;
+  const legateeGiftExcess = corporateExemption.legateeGiftExcess ?? 0;
+  const hasBequest = corporateExemption.amount - priorGiftCredit - legateeGiftExcess > 0;
   const era = corporateShareholderEra(deathDate);
   const art = corporateExemptionArticleLabel(deathDate);
   const lawBadge = hasBequest ? (priorGiftCredit > 0 ? `§28·${art}` : art) : "§28";
@@ -49,7 +50,9 @@ export function CorporateExemptionSection({
     ? priorGiftCredit > 0
       ? `영리법인 사전증여 공제(§28) · 유증 면제(${art})`
       : `영리법인 상속세 면제 (${art})`
-    : "영리법인 사전증여 증여세액공제 (§28)";
+    : legateeGiftExcess > 0
+      ? "유증받은 영리법인의 사전증여분 산출세액 (§28 공제와 이를 넘는 금액)"
+      : "영리법인 사전증여 증여세액공제 (§28)";
   const subtitle = hasBequest
     ? [
         era.ratioDecree,
@@ -59,7 +62,9 @@ export function CorporateExemptionSection({
       ]
         .filter(Boolean)
         .join(" · ")
-    : `상속증여세과-544 · 재산세과-7 — 사전증여 영리법인은 ${art} 면제 대상이 아님(특별연고자·수유자만)`;
+    : legateeGiftExcess > 0
+      ? "유증받은 영리법인은 수유자 — 납부의무가 없어 증여세액공제를 넘는 금액도 뺌(확인 필요)"
+      : `상속증여세과-544 · 재산세과-7 — 사전증여 영리법인은 ${art} 면제 대상이 아님(특별연고자·수유자만)`;
 
   // Q-1: 면제분 납부세액(⑪) 합 — 결정세액에 넣지 않고 주주(상속인·직계비속)가 따로 납부
   const totalShareholderPayment = (corporateExemption.perCorporateBreakdown ?? []).reduce(

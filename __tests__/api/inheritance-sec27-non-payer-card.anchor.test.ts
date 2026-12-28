@@ -100,13 +100,23 @@ describe("§27 분모 — 카드로 고른 상속인·수유자 아닌 수증자
     expect(d.denominator).toBe(json.result.taxableEstateValue - 100_000_000);
   });
 
-  it("남는 경우: 상속인(자녀) · 상속포기 자녀(§2 4호 상속인) · 수유자 · 비영리법인", async () => {
+  it("남는 경우: 상속인(자녀) · 상속포기 자녀(§2 4호 상속인) · 유증받은 수유자·비영리법인 — 유증이 없으면 뺀다(사용자 결정 2026-12-28)", async () => {
     const RENOUNCED: Heir = { id: "rc", name: "포기 자녀", relation: "child", birthDate: "1978-01-01", isHeir: false };
     const LEG: Heir = { id: "leg", name: "사위", relation: "legatee", birthDate: "1975-01-01", legateeKinship: "other_relative" };
     const NPO: Heir = { id: "npo", name: "재단", relation: "corporate", isForProfit: false };
     for (const [heir, isHeir] of [[CHILD, true], [RENOUNCED, true], [LEG, false], [NPO, false]] as const) {
       const heirs = heir === CHILD ? [SPOUSE, CHILD, GRAND] : [SPOUSE, CHILD, GRAND, heir];
-      const { status, json } = await post(body(heirs, [grandGift, cardGift(heir.id, isHeir)]));
+      const plain = body(heirs, [grandGift, cardGift(heir.id, isHeir)]);
+      const needsBequest = heir === LEG || heir === NPO;
+      if (needsBequest) {
+        const without = (await post(plain)).json.result;
+        expect(without.generationSkipDetail!.excludedGifts, heir.name).toBe(100_000_000);
+      }
+      const { status, json } = await post(
+        needsBequest
+          ? { ...plain, estateItems: [...plain.estateItems, { id: "e3", category: "cash", name: "유증2", marketValue: 10_000_000, heirAllocations: [{ heirId: heir.id, amount: 10_000_000 }] }] }
+          : plain,
+      );
       expect(status, `${heir.name} ${JSON.stringify(json).slice(0, 300)}`).toBe(200);
       const d = json.result.generationSkipDetail!;
       expect(d.excludedGifts, heir.name).toBeUndefined();

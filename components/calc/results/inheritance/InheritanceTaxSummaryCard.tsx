@@ -10,6 +10,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { FilingPenaltyDetailCard } from "@/components/calc/results/shared/FilingPenaltyDetailCard";
 import { LatePaymentPenaltyDetailCard } from "@/components/calc/results/shared/LatePaymentPenaltyDetailCard";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
+import { LEGATEE_GIFT_EXCESS_LABEL } from "@/lib/calc/heir-allocation-summary";
 import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
@@ -21,7 +22,8 @@ import { SummaryRow } from "../SummaryRow";
 export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxResult }) {
   // 영리법인 차감 = 사전증여 §28 증여세액공제(상속증여세과-544) + 유증 §3의2② 면제
   const corpPriorCredit = result.corporateExemption?.priorGiftCreditAmount ?? 0;
-  const corpBequestExempt = (result.corporateExemption?.amount ?? 0) - corpPriorCredit;
+  const legateeGiftExcess = result.corporateExemption?.legateeGiftExcess ?? 0;
+  const corpBequestExempt = (result.corporateExemption?.amount ?? 0) - corpPriorCredit - legateeGiftExcess;
   const minimumNote = inheritanceTaxBaseMinimumNote(result);
   // 총 납부세액 = 별지9호 ㊶ = max(0, 결정세액 − ㉗ 징수유예) + ㊱ 면제분 납부세액 + ㊴·㊵ 가산세.
   //   엔진 totalPayableWithPenalty(= 결정세액 + 가산세)는 ㉗·㊱을 반영하지 않아 같은 화면의 별지9호와
@@ -128,6 +130,9 @@ export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxRe
         )}
         {corpBequestExempt > 0 && (
           <SummaryRow label={`영리법인 면제 (${corporateExemptionArticleLabel(result.appliedLawDate)})`} value={`- ${formatKRW(corpBequestExempt)}`} deduction />
+        )}
+        {legateeGiftExcess > 0 && (
+          <SummaryRow label={LEGATEE_GIFT_EXCESS_LABEL} value={`- ${formatKRW(legateeGiftExcess)}`} deduction />
         )}
         {result.totalTaxCredit > 0 && (
           <SummaryRow
