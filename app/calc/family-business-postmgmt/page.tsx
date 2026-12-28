@@ -47,6 +47,14 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { OriginalReturnFields } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { FamilyBusinessDisposalFields } from "@/components/calc/inheritance/postmgmt/FamilyBusinessDisposalFields";
 import { FamilyBusinessResultSection } from "@/components/calc/inheritance/postmgmt/FamilyBusinessResultSection";
+import {
+  FamilyBusinessUnitPriorInputs,
+  FamilyBusinessUnitTotalFields,
+  FamilyBusinessUnitsSummary,
+  ViolationBusinessPicker,
+  type PostMgmtUnitForm,
+} from "@/components/calc/inheritance/postmgmt/FamilyBusinessUnitsFields";
+import { familyBusinessUnitsFromParams } from "@/lib/calc/family-business-postmgmt-units";
 import { buildOriginalReturn } from "@/lib/calc/postmgmt-original-return";
 import { originalReturnFormFromParams } from "@/lib/calc/postmgmt-original-return";
 
@@ -140,6 +148,8 @@ interface ViolationRow {
   justifiableReasonCode: JustifiableReasonCode | "";
   provisoMet: boolean;
   ofzListedIndustryConfirmed: boolean;
+  /** 위반한 기업 — 가업이 둘 이상일 때. 자동으로 고르지 않는다 */
+  businessKey: number | null;
 }
 
 function emptyViolation(): ViolationRow {
@@ -152,6 +162,7 @@ function emptyViolation(): ViolationRow {
     justifiableReasonCode: "",
     provisoMet: false,
     ofzListedIndustryConfirmed: false,
+    businessKey: null,
   };
 }
 
@@ -184,6 +195,12 @@ function FamilyBusinessPostMgmtPageInner() {
   const [deadlineBase, setDeadlineBase] = useState(() => (isRealIsoDate(deathDate) ? deathDate : ""));
   const manualFilingDeadline = deadlineBase === "" || deadlineBase === deathDate ? filingDeadline : "";
   const [ofzExemptionActive, setOfzExemptionActive] = useState(searchParams.get("ofz") === "1");
+  /** 가업이 둘 이상 — 본 계산이 넘긴 기업별 공제분. 없으면 합계 공제액 하나로 계산한다 */
+  const [units, setUnits] = useState<PostMgmtUnitForm[] | null>(
+    () => familyBusinessUnitsFromParams(searchParams)?.map((u) => ({ ...u, totalValue: "", priorValue: "" })) ?? null,
+  );
+  const patchUnit = (key: number, patch: Partial<PostMgmtUnitForm>) =>
+    setUnits((prev) => prev?.map((u) => (u.key === key ? { ...u, ...patch } : u)) ?? null);
   /**
    * 🔴 IG-095: 「직접입력 모드로 공제받은 사례」는 **이월된 사실**이지 사용자가 고르는 조건이 아니다.
    * 메인 마법사 결과뷰가 `?direct=1`로 넘겨주며(`InheritanceTaxResultView`의 사후관리 링크),
@@ -223,7 +240,7 @@ function FamilyBusinessPostMgmtPageInner() {
   const [priorTwoYearSalary, setPriorTwoYearSalary] = useState("");
 
   // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
-  const [result, setResult] = useInputBoundResult<FamilyBusinessPostMgmtResult>([appliedDeduction, originalReturnForm, deathDate, manualFilingDeadline, ofzExemptionActive, cgtCreditAmount, interestRate, violations, employmentEnabled, fiveYearAvg, priorTwoYearAvg, fiveYearSalary, priorTwoYearSalary, totalBusinessAssetValue, priorAssessedOn, priorAssessedValue, pre2023Status]);
+  const [result, setResult] = useInputBoundResult<FamilyBusinessPostMgmtResult>([appliedDeduction, originalReturnForm, deathDate, manualFilingDeadline, ofzExemptionActive, cgtCreditAmount, interestRate, violations, employmentEnabled, fiveYearAvg, priorTwoYearAvg, fiveYearSalary, priorTwoYearSalary, totalBusinessAssetValue, priorAssessedOn, priorAssessedValue, pre2023Status, units]);
   const fromMain = !!searchParams.get("originalDeduction");
 
   // 신고기한 자동 채움 (deathDate 입력 시 §67 단일소스)
@@ -256,7 +273,9 @@ function FamilyBusinessPostMgmtPageInner() {
         }
         // 확인 토글은 그 사유·유형에 대한 것 — 바뀌면 끈다
         if (next.justifiableReasonCode !== v.justifiableReasonCode) next.provisoMet = false;
-        if (next.type !== v.type || next.cessationSubType !== v.cessationSubType) next.ofzListedIndustryConfirmed = false;
+        if (next.type !== v.type || next.cessationSubType !== v.cessationSubType || next.businessKey !== v.businessKey) {
+          next.ofzListedIndustryConfirmed = false;
+        }
         return next;
       }),
     );
@@ -272,6 +291,7 @@ function FamilyBusinessPostMgmtPageInner() {
     actDate: v.type === "fraud_conviction" ? v.actDate : undefined,
     ofzListedIndustryConfirmed:
       v.type === "business_cessation" && v.cessationSubType === "industry_change" ? v.ofzListedIndustryConfirmed : undefined,
+    businessKey: units ? (v.businessKey ?? undefined) : undefined,
   }));
   const justifiableReasons = violations
     .map((v, i) => ({ violationRef: i, reasonCode: v.justifiableReasonCode, provisoMet: v.provisoMet }))
@@ -282,9 +302,20 @@ function FamilyBusinessPostMgmtPageInner() {
     originalReturn,
     deathDate,
     filingDeadline: effectiveFilingDeadline,
-    ofzExemptionActive: ofzVisible && ofzExemptionActive,
-    totalBusinessAssetValue: parseAmount(totalBusinessAssetValue) || undefined,
-    priorAssessedDisposalValue: priorOn ? parseAmount(priorAssessedValue) : undefined,
+    ofzExemptionActive: !units && ofzVisible && ofzExemptionActive,
+    businesses: units?.map((u) => ({
+      key: u.key,
+      deduction: u.deduction,
+      ofzExempt: ofzVisible && u.ofzExempt,
+      totalBusinessAssetValue: parseAmount(u.totalValue) || undefined,
+      priorAssessedDisposalValue: (priorOn && parseAmount(u.priorValue)) || undefined,
+    })),
+    totalBusinessAssetValue: units ? undefined : parseAmount(totalBusinessAssetValue) || undefined,
+    priorAssessedDisposalValue: !priorOn
+      ? undefined
+      : units
+        ? units.reduce((sum, u) => sum + parseAmount(u.priorValue), 0)
+        : parseAmount(priorAssessedValue),
     pre2023AssessmentStatus: isPre2023 && pre2023Status ? pre2023Status : undefined,
     violations: events,
     justifiableReasons: justifiableReasons.length > 0 ? justifiableReasons : undefined,
@@ -299,6 +330,14 @@ function FamilyBusinessPostMgmtPageInner() {
         }
       : undefined,
   };
+  /** 처분 가액을 물을 기업 — 공제받은 금액이 있고 처분 행이나 종전 부과분이 있는 곳 */
+  const unitsWithDisposal = units?.filter(
+    (u) =>
+      u.deduction > 0 &&
+      (violations.some((v) => v.type === "asset_disposal" && v.businessKey === u.key) ||
+        (priorOn && parseAmount(u.priorValue) > 0)),
+  );
+
   // 상속개시일·위반일이 채워진 뒤에 판정한다. 상속개시일 자체의 차단(2016 전·개정 시기)은 입력칸 아래에 따로 보인다
   const inputError =
     !deathDateBelowTaxFloor(deathDate) && !familyBusinessAmendedEra(deathDate) && violations.every((v) => v.date.length === 10)
@@ -349,12 +388,15 @@ function FamilyBusinessPostMgmtPageInner() {
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">① 기본 정보</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <CurrencyInput
-            label="가업상속공제 적용액 (추징 원금)"
-            value={appliedDeduction}
-            onChange={setAppliedDeduction}
-            hint="원 상속 시 적용된 §18의2 공제액"
-          />
+          {/* 가업이 둘 이상이면 합계는 아래 기업별 공제액에서 온다(고치지 않는다) */}
+          {!units && (
+            <CurrencyInput
+              label="가업상속공제 적용액 (추징 원금)"
+              value={appliedDeduction}
+              onChange={setAppliedDeduction}
+              hint="원 상속 시 적용된 §18의2 공제액"
+            />
+          )}
           <div className="space-y-1">
             <CurrencyInput
               label="양도소득세 환원 공제 (§18의2⑩, 선택)"
@@ -420,12 +462,13 @@ function FamilyBusinessPostMgmtPageInner() {
             </p>
           </div>
         </div>
+        {units && <FamilyBusinessUnitsSummary units={units} ofzVisible={ofzVisible} onPatch={patchUnit} />}
         <OriginalReturnFields
           value={originalReturnForm}
           onChange={setOriginalReturnForm}
           originalDeduction={appliedDeduction}
         />
-        {ofzVisible && (
+        {!units && ofzVisible && (
           <ToggleCard
             tone="emerald"
             checked={ofzExemptionActive}
@@ -462,10 +505,12 @@ function FamilyBusinessPostMgmtPageInner() {
           priorAssessedForced={isPre2023 && pre2023Status === "asset_disposal_only"}
           priorAssessedValue={priorAssessedValue}
           onPriorAssessedValueChange={setPriorAssessedValue}
-          showTotal={priorOn || violations.some((v) => v.type === "asset_disposal")}
+          showTotal={!units && (priorOn || violations.some((v) => v.type === "asset_disposal"))}
           totalValue={totalBusinessAssetValue}
           onTotalValueChange={setTotalBusinessAssetValue}
+          unitPriorInputs={units ? <FamilyBusinessUnitPriorInputs units={units} onPatch={patchUnit} /> : undefined}
         />
+        {unitsWithDisposal && <FamilyBusinessUnitTotalFields units={unitsWithDisposal} onPatch={patchUnit} />}
         {violations.map((v, idx) => (
           <div key={idx} data-testid={`violation-${idx}`} className="rounded-lg border border-rose-200 bg-rose-50/40 dark:bg-rose-950/20 dark:border-rose-800 p-3 space-y-3">
             <div className="flex items-center justify-between">
@@ -488,6 +533,14 @@ function FamilyBusinessPostMgmtPageInner() {
               </label>
               <DateInput value={v.date} onChange={(d) => updateViolation(idx, { date: d })} data-testid={`fb-violation-date-${idx}`} />
             </div>
+            {units && (
+              <ViolationBusinessPicker
+                index={idx}
+                units={units}
+                value={v.businessKey}
+                onChange={(businessKey) => updateViolation(idx, { businessKey })}
+              />
+            )}
             <RadioCardGroup<FamilyBusinessViolationType>
               name={`violation-type-${idx}`}
               layout="stack"
@@ -506,7 +559,8 @@ function FamilyBusinessPostMgmtPageInner() {
                 onChange={(s) => updateViolation(idx, { cessationSubType: s })}
               />
             )}
-            {v.type === "business_cessation" && v.cessationSubType === "industry_change" && ofzVisible && ofzExemptionActive && (
+            {v.type === "business_cessation" && v.cessationSubType === "industry_change" && ofzVisible &&
+              (units ? units.some((u) => u.key === v.businessKey && u.ofzExempt) : ofzExemptionActive) && (
               <ToggleCard
                 tone="emerald"
                 data-testid={`ofz-listed-industry-${idx}`}
@@ -577,6 +631,9 @@ function FamilyBusinessPostMgmtPageInner() {
       {/* ③ 정규직·총급여 (간이) */}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">③ 정규직·총급여 (§18의2⑤4호, 선택)</h2>
+        {units && (
+          <p className="text-xs text-muted-foreground">가업이 둘 이상이면 「고용 미달」로 고른 위반 기업의 수치를 입력하세요.</p>
+        )}
         <ToggleCard
           tone="sky"
           checked={employmentEnabled}

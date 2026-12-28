@@ -44,7 +44,7 @@ const detail = (r: ReturnType<typeof run>) => r.deductionDetail.familyBusinessDe
 const single = [stock("주식", 100 * E), cash(50 * E)];
 const two = [stock("주식", 100 * E), stock("주식2", 300 * E), cash(50 * E)];
 const extra = (over: Partial<Additional> = {}): Additional =>
-  ({ operatingYears: 25, businessValue: 0, estateItemIds: ["주식2"], enterpriseSize: "medium", ...over });
+  ({ operatingYears: 25, businessValue: 0, estateItemIds: ["주식2"], enterpriseSize: "medium", priorYearRevenue: 2000 * E, averageRevenue3Y: 2000 * E, totalAssets: 1000 * E, ...over });
 /** 주 가업 12년 100억 + 추가 가업 25년 300억 */
 const multi = (main: Partial<FamilyBusinessInheritanceInput>, add: Partial<Additional>) =>
   FB({ operatingYears: 12, additionalFamilyBusinesses: [extra(add)], ...main });
@@ -176,10 +176,10 @@ describe("⑧·⑫", () => {
     expect(validateInheritanceTaxInput(input("2016-06-01", assets, off))).toBeNull();
   });
 
-  it("2017년·공제액 직접 입력은 규모를 묻지 않는다", () => {
+  it("2017년도 기업마다 규모를 묻는다 — 공제액 직접 입력은 묻지 않는다", () => {
     const missing = fb({}, { enterpriseSize: undefined });
-    expect(paths(parse("2017-01-01", missing))).toEqual([]);
-    expect(validateInheritanceTaxInput(input("2017-01-01", assets, missing))).toBeNull();
+    expect(paths(parse("2017-01-01", missing))).toEqual([SIZE_PATH]);
+    expect(validateInheritanceTaxInput(input("2017-01-01", assets, missing))).toContain("추가 가업 1 — 기업 규모");
     const direct = input("2016-06-01", assets, missing);
     direct.deductionInput.familyBusinessDirectAmount = 10 * E;
     expect(paths(inheritanceTaxInputSchema.safeParse(direct))).toEqual([]);

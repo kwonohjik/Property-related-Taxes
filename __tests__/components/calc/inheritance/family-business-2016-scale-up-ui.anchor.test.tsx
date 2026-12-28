@@ -30,7 +30,9 @@ const section = (deathDate: string, fb: FamilyBusinessInheritanceInput, onChange
   return { ...view, onChange };
 };
 const text = () => document.body.textContent ?? "";
-const row = (over: Partial<Additional> = {}): Additional => ({ operatingYears: 25, businessValue: 300 * E, ...over });
+const row = (over: Partial<Additional> = {}): Additional => ({
+  operatingYears: 25, businessValue: 300 * E, totalAssets: 1000 * E, priorYearRevenue: 2000 * E, averageRevenue3Y: 2000 * E, ...over,
+});
 
 describe("주 가업 확인 칸", () => {
   it("2016년 중견에만 보인다", () => {
@@ -57,7 +59,7 @@ describe("주 가업 확인 칸", () => {
 });
 
 describe("추가 가업 행", () => {
-  it("2016년만 규모를 묻는다 — 기본값 없음, 중견을 고르면 확인 칸", () => {
+  it("규모 기본값 없음 — 2016년 중견만 확인 칸", () => {
     const { container, onChange } = section("2016-06-01", FB({ enterpriseSize: "sme", additionalFamilyBusinesses: [row()] }));
     expect(radioValues(container, "fb-additional-size-0")).toEqual(["sme", "medium"]);
     expect(container.querySelector('input[name="fb-additional-size-0"]:checked')).toBeNull();
@@ -69,8 +71,9 @@ describe("추가 가업 행", () => {
     );
     section("2016-06-01", FB({ enterpriseSize: "sme", additionalFamilyBusinesses: [row({ enterpriseSize: "medium" })] }));
     expect(screen.getByRole("switch", { name: TITLE })).toBeTruthy();
-    const later = section("2017-01-01", FB({ additionalFamilyBusinesses: [row({ enterpriseSize: "medium" })] }));
-    expect(radioValues(later.container, "fb-additional-size-0")).toEqual([]);
+    const later = section("2017-01-01", FB({ enterpriseSize: "sme", additionalFamilyBusinesses: [row({ enterpriseSize: "medium" })] }));
+    expect(radioValues(later.container, "fb-additional-size-0")).toEqual(["sme", "medium"]);
+    expect(screen.queryByRole("switch", { name: TITLE })).toBeNull();
   });
 
   it("미리보기 — 확인되지 않은 추가 가업은 뺀다", () => {
@@ -87,6 +90,49 @@ describe("추가 가업 행", () => {
     expect(screen.queryByTestId("fb-multi-preview-ineligible")).toBeNull();
     expect(text()).toContain("복수가업 공제 합계30,000,000,000");
     expect(text()).not.toContain("✗ 자격 미충족");
+  });
+});
+
+describe("추가 가업 행 — 기업별 매출·특구", () => {
+  const OFZ = /이 가업의 본사가 기회발전특구/;
+
+  it("규모에 맞는 금액 칸 하나 — 중소는 자산총액, 중견은 시기별 매출", () => {
+    const at = (death: string, over: Partial<Additional>) => {
+      section(death, FB({ enterpriseSize: "sme", additionalFamilyBusinesses: [row(over)] }));
+      return screen.getByTestId("fb-additional-size-0").textContent;
+    };
+    expect(at("2026-06-01", { enterpriseSize: "sme" })).toContain("이 가업의 자산총액");
+    expect(at("2026-06-01", { enterpriseSize: "medium" })).toContain("직전 3개 사업연도 평균 매출액");
+    expect(at("2016-06-01", { enterpriseSize: "medium" })).toContain("직전 사업연도 매출액");
+  });
+
+  it("특구 칸은 2024.2.29. 이후만 — 켜면 true, 끄면 지운다", () => {
+    const fb = FB({ enterpriseSize: "sme", additionalFamilyBusinesses: [row({ enterpriseSize: "sme" })] });
+    section("2024-02-28", fb);
+    expect(screen.queryByRole("switch", { name: OFZ })).toBeNull();
+    const { onChange } = section("2024-02-29", fb);
+    fireEvent.click(screen.getByRole("switch", { name: OFZ }));
+    expect(onChange.mock.calls[0][0].additionalFamilyBusinesses[0].isInOpportunityDevelopmentZone).toBe(true);
+  });
+
+  it("규모를 넘은 추가 가업은 사유를 보이고 순차공제에서 뺀다", () => {
+    section("2026-06-01", FB({
+      enterpriseSize: "sme", totalAssets: 1000 * E, heirCEOAppointDate: "2027-01-01", heirOfficerAppointDate: "2026-07-01",
+      additionalFamilyBusinesses: [row({ enterpriseSize: "medium", averageRevenue3Y: 6000 * E })],
+    }));
+    expect(screen.getByTestId("fb-additional-excluded-0").textContent).toContain("평균 매출액이 5천억원 이상");
+    expect(text()).toContain("총한도 30,000,000,000");
+  });
+
+  it("공제액 직접 입력 — 규모·특구 칸이 없다", () => {
+    render(
+      <FamilyBusinessEligibilitySection
+        familyBusiness={FB({ additionalFamilyBusinesses: [row()] })}
+        onChange={vi.fn()} deathDate="2026-06-01" heirs={heirs} usesDirectAmount
+      />,
+    );
+    expect(screen.queryByTestId("fb-additional-size-0")).toBeNull();
+    expect(screen.queryByTestId("fb-additional-ofz-0")).toBeNull();
   });
 });
 

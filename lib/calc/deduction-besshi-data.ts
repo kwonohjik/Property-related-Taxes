@@ -14,7 +14,7 @@ import { lacksScaleUpConfirmation } from "@/lib/tax-engine/deductions/family-bus
 import { resolveFamilyBusinessHeirId, resolveFamilyBusinessRequirements, usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
 import { ratePercent, safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { round2 } from "@/lib/tax-engine/area-utils";
-import type { FamilyBusinessDeductionDetail } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { FamilyBusinessDeductionDetail, FamilyBusinessIneligibleReason } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type {
   InheritanceTaxResult,
   DebtItem,
@@ -518,6 +518,20 @@ function resolveFamilyBusinessHeir(familyAssets: EstateItem[], heirs?: Heir[]): 
   return sortHeirs(heirs)[0]; // C-3 fallback (별지 제9호 신고인과 동일)
 }
 
+const EXCLUDED_NOTE_TEXT: Partial<Record<FamilyBusinessIneligibleReason, string>> = {
+  scale_up_from_sme_unconfirmed: "「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 빼고 적었습니다(상증법 §18②1).",
+  enterprise_size_exceeded: "기업 규모 요건을 넘어 빼고 적었습니다(상증령 §15①②).",
+  heir_ceo_not_scheduled: "대표이사 취임 요건 미충족이라 빼고 적었습니다(상증령 §15③2호라목).",
+  medium_other_estate_exceeds_200pct: "중견기업 200% 한도를 넘어 빼고 적었습니다(상증법 §18의2②).",
+};
+
+/** 사유마다 뺀 가업 이름을 모아 적는다 */
+function excludedBusinessNotes(excluded: FamilyBusinessDeductionDetail["excludedBusinesses"]): string[] {
+  const names = new Map<FamilyBusinessIneligibleReason, string[]>();
+  for (const b of excluded ?? []) names.set(b.reason, [...(names.get(b.reason) ?? []), b.label]);
+  return [...names].map(([reason, labels]) => `${labels.join(", ")} — ${EXCLUDED_NOTE_TEXT[reason]}`);
+}
+
 /**
  * familyBusinessDetail.deduction>0 시만 반환 (렌더 가드).
  * heirs·decedentName·decedentResidentNumber 전달 시 다(피상속인)·라(가업상속인) 인적사항 자동채움.
@@ -540,12 +554,14 @@ export function buildBesshi1Data(
   const valuatedAmountOf = (id: string): number =>
     result.valuationResults.find((v) => v.estateItemId === id)?.valuatedAmount ?? 0;
 
-  // 2016년 「규모의 확대 등」 확인이 없어 뺀 가업의 재산은 적지 않는다
+  // 기업별 판정에서 뺀 가업의 재산은 적지 않는다
   const excludedIds = new Set(fbd.excludedEstateItemIds);
   const familyAssets = (estateItems ?? []).filter((e) => e.familyBusinessCategory != null && !excludedIds.has(e.id));
   const substitute = fbd.substituteBusiness;
   // 주 가업을 뺐으면 주 가업의 식별정보(가·다·라)는 다른 가업의 것이 아니다
   const mainInfo = substitute ? undefined : fbi;
+  const substituteInfo = substitute?.businessKey ? fbi?.additionalFamilyBusinesses?.[substitute.businessKey - 1] : undefined;
+  const excludedKeys = new Set(fbd.excludedBusinessKeys);
 
   // 마. 부표 1 작성방법 1·6 — 담보채무(개인)·사업무관자산(법인)을 뺀 금액. 가업상속인이 받은 몫만 적는다(상증령 §15⑤)
   const shareOf = new Map((fbd.heirShare?.assets ?? []).map((x) => [x.estateItemId, x]));
@@ -556,10 +572,11 @@ export function buildBesshi1Data(
     const valuated = valuatedAmountOf(e.id);
     const share = shareOf.get(e.id);
     const net = deductFromFamilyBusinessAsset(e, valuated, deathDate);
-    const part = share ? receivers.reduce((sum, id) => sum + (share.weights[id] ?? 0), 0) : 1;
+    const assetReceivers = share?.receiverIds ?? receivers;
+    const part = share ? assetReceivers.reduce((sum, id) => sum + (share.weights[id] ?? 0), 0) : 1;
     const whole = share ? share.weightTotal : 1;
     if (share && part <= 0) return []; // 다른 상속인이 받은 자산
-    const amount = share ? receivers.reduce((sum, id) => sum + (share.byHeir[id] ?? 0), 0) : net;
+    const amount = share ? assetReceivers.reduce((sum, id) => sum + (share.byHeir[id] ?? 0), 0) : net;
     if (net !== valuated) deducted = true;
     if (part < whole) partial = true;
     const { quantityNum, unit } = familyBusinessQuantity(e);
@@ -577,25 +594,29 @@ export function buildBesshi1Data(
   });
   // 공제액을 직접 입력하면 추가 가업을 읽지 않는다
   const classifiedIds = (estateItems ?? []).filter((e) => e.familyBusinessCategory != null).map((e) => ({ estateItemId: e.id }));
-  const typedBusinesses = (fbd.usedDirectInput ? [] : (fbi?.additionalFamilyBusinesses ?? []).map((b, i) => ({ ...b, name: b.label?.trim() || `추가 가업 ${i + 1}` }))).filter(
+  const typedBusinesses = (fbd.usedDirectInput ? [] : (fbi?.additionalFamilyBusinesses ?? []).map((b, i) => ({ ...b, key: i + 1, name: b.label?.trim() || `추가 가업 ${i + 1}` }))).filter(
     (b) =>
       b.businessValue > 0 &&
-      // 뺀 가업은 상호가 아니라 그 가업의 입력으로 거른다(상호가 같은 가업이 있을 수 있다)
+      // 뺀 가업은 상호가 아니라 순번으로 거른다(상호가 같은 가업이 있을 수 있다)
+      !excludedKeys.has(b.key) &&
+      // 뺀 순번이 저장되지 않은 2016년 결과는 확인 칸으로 거른다
       !lacksScaleUpConfirmation(b, deathDate) &&
       linkedAssetIds(b, classifiedIds).length === 0,
   );
   const notes = [
-    ...(fbd.excludedBusinesses
-      ? [`${fbd.excludedBusinesses.map((b) => b.label).join(", ")} — 「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 빼고 적었습니다(상증법 §18②1).`]
-      : []),
+    ...excludedBusinessNotes(fbd.excludedBusinesses),
     ...(fbd.usedDirectInput ? [`바. 신고액 — 직접 입력한 공제액입니다. 마. 행은 가업으로 분류한 자산 전체입니다.`] : []),
     ...(deducted ? ["마. 가액 — 담보된 채무액(개인가업)·사업무관자산 비율(법인가업)을 뺀 금액이라 수량 × 단가와 다릅니다(부표 1 작성방법 1·6)."] : []),
     ...(partial ? ["마. 수량·가액 — 가업상속인이 받은 몫입니다."] : []),
-    ...(fbi?.enterpriseSize === "medium" && !fbd.usedDirectInput && usesPriorYearRevenue(deathDate)
+    ...((fbd.enterpriseSize ?? fbi?.enterpriseSize) === "medium" && !fbd.usedDirectInput && usesPriorYearRevenue(deathDate)
       ? ["2016.12.31. 이전 상속은 직전 사업연도 매출액으로 판정해 「직전 3개 사업연도 평균」 칸은 비웁니다."]
       : []),
     ...(fbd.manualValue !== undefined ? [`마. 가액 — 공제는 직접 입력한 가업상속재산가액 ${fbd.manualValue.toLocaleString("ko-KR")}원${fbd.manualValueAfterExclusion !== undefined ? `에서 200%를 넘은 가업상속인의 몫을 뺀 ${fbd.manualValueAfterExclusion.toLocaleString("ko-KR")}원` : ""}으로 계산했습니다.`] : []),
-    ...typedBusinesses.map((b) => `마. 가액 — ${b.name} ${b.businessValue.toLocaleString("ko-KR")}원은 금액만 입력해 행이 없습니다. 신고액은 이 금액까지 넣어 한도 안에서 계산했습니다.`),
+    ...typedBusinesses.map((b) => {
+      // 순차공제에 0원으로 실린 가업 = 200%를 넘은 가업상속인의 몫(금액만 넣은 가업은 대표 가업상속인의 것)
+      const dropped = fbd.multipleBusinessDetail?.lineItems.some((l) => l.businessKey === b.key && l.value === 0);
+      return `마. 가액 — ${b.name} ${b.businessValue.toLocaleString("ko-KR")}원은 금액만 입력해 행이 없습니다. ${dropped ? "200%를 넘은 가업상속인의 몫이라 신고액에 넣지 않았습니다(상증법 §18의2②)." : "신고액은 이 금액까지 넣어 한도 안에서 계산했습니다."}`;
+    }),
   ];
 
   // 가. 상호(법인명) — 비상장 corpName ?? 상장 평가조서 ① 법인명(companyName) ?? 자산명
@@ -629,7 +650,7 @@ export function buildBesshi1Data(
     isSme: fbi ? (fbd.enterpriseSize ?? fbi.enterpriseSize) === "sme" : undefined,
     isMedium: fbi ? (fbd.enterpriseSize ?? fbi.enterpriseSize) === "medium" : undefined,
     isListed: deriveFamilyBusinessIsListed(familyAssets, mainInfo?.isListedOnExchange),
-    avgRevenue3Y: usesPriorYearRevenue(deathDate) ? undefined : fbi?.averageRevenue3Y,
+    avgRevenue3Y: usesPriorYearRevenue(deathDate) ? undefined : (substitute ? substituteInfo : fbi)?.averageRevenue3Y,
     operatingYears: fbd.operatingYears,
     isMajorShareholder: majorShareholder,
     decedentName: decedentName?.trim() || undefined,

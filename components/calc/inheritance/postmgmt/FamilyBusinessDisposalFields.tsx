@@ -2,6 +2,7 @@
  * 가업 사후관리 — 위반 사건 위의 공통 입력.
  * 2023.1.1. 전 부과 이력(법률 제19195호 부칙 §7②) · 처분 비율의 분모(§15⑩1호) · 종전 부과분.
  */
+import type { ReactNode } from "react";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -25,6 +26,7 @@ export function FamilyBusinessDisposalFields({
   showTotal,
   totalValue,
   onTotalValueChange,
+  unitPriorInputs,
 }: {
   showPre2023: boolean;
   pre2023Status: Pre2023AssessmentStatus | "";
@@ -38,6 +40,8 @@ export function FamilyBusinessDisposalFields({
   showTotal: boolean;
   totalValue: string;
   onTotalValueChange: (v: string) => void;
+  /** 가업이 둘 이상 — 종전 부과분을 기업별로 받는다 */
+  unitPriorInputs?: ReactNode;
 }) {
   return (
     <>
@@ -68,12 +72,14 @@ export function FamilyBusinessDisposalFields({
         description="부과받은 뒤의 추가 처분은 크기와 관계없이 늘어난 부분을 계산합니다."
       >
         <div className="pt-2">
-          <CurrencyInput
-            label="종전에 부과받은 처분 자산의 가액 합계"
-            value={priorAssessedValue}
-            onChange={onPriorAssessedValueChange}
-            hint="상속개시일 현재 가액. 아래 위반 사건에는 아직 부과받지 않은 처분만 넣습니다. 당초 신고 내용 칸에는 추징 전 신고 내용을 넣습니다."
-          />
+          {unitPriorInputs ?? (
+            <CurrencyInput
+              label="종전에 부과받은 처분 자산의 가액 합계"
+              value={priorAssessedValue}
+              onChange={onPriorAssessedValueChange}
+              hint="상속개시일 현재 가액. 아래 위반 사건에는 아직 부과받지 않은 처분만 넣습니다. 당초 신고 내용 칸에는 추징 전 신고 내용을 넣습니다."
+            />
+          )}
         </div>
       </ToggleCard>
       {showTotal && (

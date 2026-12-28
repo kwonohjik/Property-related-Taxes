@@ -114,13 +114,13 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               </p>
               <ul className="space-y-0.5 text-micro text-rose-700 dark:text-rose-300 list-disc pl-4">
                 {detail.ineligibleReasons.map((r, i) => (
-                  <li key={i}>{familyBusinessReasonLabel(r, { deathDate, isMedium: detail.enterpriseSize === "medium" || detail.mediumGuard !== undefined }) ?? r}</li>
+                  <li key={i}>{familyBusinessReasonLabel(r, { deathDate, isMedium: detail.enterpriseSize ? detail.enterpriseSize === "medium" : detail.mediumGuard !== undefined }) ?? r}</li>
                 ))}
               </ul>
             </div>
           )}
 
-          {/* 2016년 — 「규모의 확대 등」 확인이 없어 뺀 가업 */}
+          {/* 기업별 판정에서 뺀 가업 */}
           {detail.excludedBusinesses && (
             <div
               className="mx-4 mb-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-2 space-y-1"
@@ -130,7 +130,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               <ul className="space-y-0.5 text-micro text-amber-800 dark:text-amber-300 list-disc pl-4">
                 {detail.excludedBusinesses.map((b, i) => (
                   <li key={i}>
-                    {b.label} — {familyBusinessReasonLabel(b.reason, { deathDate })}
+                    {b.label} — {familyBusinessReasonLabel(b.reason, { deathDate, isMedium: b.enterpriseSize === "medium" })}
                   </li>
                 ))}
               </ul>
@@ -147,7 +147,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               {detail.multipleBusinessDetail.lineItems.map((li) => (
                 <DetailRow
                   key={li.order}
-                  label={`${li.order}순위 ${li.label ?? `영위 ${li.operatingYears}년`} — 잔여 ${formatBillion(li.remainingTotalCapBefore)} · 가액 ${formatKRW(li.value)} · 개별한도 ${formatBillion(li.individualCap)} 중 가장 작은 금액`}
+                  label={`${li.order}순위 ${li.label ?? `영위 ${li.operatingYears}년`}${li.ofzExempt && !detail.ofzExemptionActive ? " (기회발전특구 특례)" : ""} — 잔여 ${formatBillion(li.remainingTotalCapBefore)} · 가액 ${formatKRW(li.value)} · 개별한도 ${formatBillion(li.individualCap)} 중 가장 작은 금액`}
                   value={formatKRW(li.deduction)}
                 />
               ))}
@@ -217,7 +217,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
           {detail.ofzExemptionActive && (
             <div className="mx-4 mb-2 rounded-md border border-emerald-200 bg-emerald-50/60 dark:bg-emerald-950/20 dark:border-emerald-800 p-2 text-micro text-emerald-800 dark:text-emerald-300">
               <p className="font-semibold">기회발전특구 특례 적용 (상증령 §15㉕)</p>
-              <p>본사 특구 소재·이전 + 상시근무인원 50% 이상 → 2년 내 대표이사 취임 요건 면제</p>
+              <p>본사 특구 소재·이전 + 상시근무인원 50% 이상 → 2년 내 대표이사 취임 요건 면제 (가업이 둘 이상이면 기업별로 판단)</p>
             </div>
           )}
 
@@ -240,7 +240,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
                       </li>
                       <li>가업상속공제를 받지 않았을 때 산출세액 중 가업상속인 부담분: {formatKRW(g.taxIfNoFBD)}</li>
                       <li>위 부담분 × 200%: {formatKRW(g.cap200pct)}</li>
-                      <li>판정: {g.exceeded ? "초과 — 이 상속인이 받은 가업재산은 공제 배제" : "초과하지 않음"}</li>
+                      <li>판정: {g.exceeded ? `초과 — 이 상속인이 받은 ${detail.mixedSizeGuard ? "중견기업 " : ""}가업재산은 공제 배제` : "초과하지 않음"}</li>
                     </ul>
                   )}
                 </div>

@@ -285,7 +285,9 @@ export function runInheritanceDeductionStep(
   // §18의2② 중견기업 200% 판정 — 가업상속공제를 뺀 공제 합계로 상속인별 배부표를 돌려 사람마다 비교한다 (상증령 §15⑥⑦)
   // ─────────────────────────────────────────────
   let mediumGuards: FamilyBusinessMediumGuard[] | undefined;
-  if (input.deductionInput.familyBusiness?.enterpriseSize === "medium" && input.decedentType !== "non_resident") {
+  const fbInput = input.deductionInput.familyBusiness;
+  const anyMedium = [fbInput, ...(fbInput?.additionalFamilyBusinesses ?? [])].some((b) => b?.enterpriseSize === "medium");
+  if (anyMedium && input.decedentType !== "non_resident") {
     const withoutFamilyBusiness = calcInheritanceDeductions(
       {
         ...deductionInput,

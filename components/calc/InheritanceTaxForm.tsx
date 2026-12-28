@@ -315,6 +315,7 @@ export function InheritanceTaxForm() {
       // §23의2 자산유형(입주권·분양권) — 미적용 게이트(엔진). 동거주택 단일 자산에서 도출.
       cohabitHouseRightType: form.estateItems.find(isCohabitHouseItem)?.cohabitHouseRightType,
       farmingAssetValue: autoOrManual(form.farmingAssetValue, autos.farming.value),
+      farmingWholeReceiptConfirmed: form.farmingWholeReceiptConfirmed || undefined,
       // ④ 체크리스트 게이팅 — isManualItemActive(form, key) false이면 undefined (값 보존, 계산 제외)
       // 자동 항목(spouse/financial/cohabit/farming)은 게이트 없음(법정 강행 공제)
       familyBusinessValue: isManualItemActive(form, "familyBusiness")

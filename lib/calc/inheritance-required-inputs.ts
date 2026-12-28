@@ -590,7 +590,7 @@ function renouncedSeniorGuide(h: Heir, heirs: readonly Heir[]): string {
   const steps = [
     seniors.some(hasRenounceToggle) ? "1단계 「상속인 편집」에서 선순위 상속인의 「상속포기」를 켜세요." : "",
     seniors.some((x) => !hasRenounceToggle(x))
-      ? "「상속포기」 칸이 없는 선순위 상속인은 1단계에서 카드를 지우고, 5단계 「상속포기 후순위 상속」에 자동 반영 금액이 없으면 후순위가 상속받은 재산가액을 넣으세요."
+      ? "「상속포기」 칸이 없는 선순위 상속인은 1단계에서 카드를 지우고, 5단계 「상속포기 후순위 상속」에 자동 반영 금액이 없으면 후순위가 상속받은 재산가액을 넣으세요. 지우는 선순위 상속인에게 사전증여·유증이 있으면 이 계산기로는 계산할 수 없습니다."
       : "",
     seniors.some((x) => x.relation === "spouse") ? spouseHeirNote(h, seniors) : "",
   ];

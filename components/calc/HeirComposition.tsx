@@ -22,6 +22,8 @@ import { HeirEditor, changeHeirRelation, RelationButton } from "@/components/cal
 import { HeirTableView } from "@/components/calc/HeirTableView";
 import { HEIR_PERSON_RELATIONS } from "@/components/calc/inheritance/heir-relation-meta";
 import { generateSubstituteGroupId } from "@/lib/calc/substitute-group-id";
+import { duplicateHeirWarnings } from "@/lib/calc/cohabitant-duplicate-heir-rule";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import {
   Dialog,
   DialogContent,
@@ -309,6 +311,15 @@ export function HeirComposition({ heirs, onChange, deathDate }: HeirCompositionP
           deathDate={deathDate}
         />
       )}
+
+      {/* 대습상속 카드와 겹친 같은 사람 — 막지 않는 경우(결과 「주의 사항」에도 같은 문구) */}
+      {duplicateHeirWarnings(heirs).map((message) => (
+        <div key={message} data-testid="heir-duplicate-warning">
+          <ToneCard tone="amber">
+            <p className="text-xs">{message}</p>
+          </ToneCard>
+        </div>
+      ))}
 
       {/* 편집 모달 — 행 클릭 또는 추가 직후 자동 오픈 */}
       <Dialog

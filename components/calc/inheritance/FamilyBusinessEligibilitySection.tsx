@@ -37,18 +37,16 @@ import {
 } from "@/components/ui/dialog";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
-import { familyBusinessFormValues } from "@/lib/calc/family-business-form-values";
+import { familyBusinessPreview } from "@/lib/calc/family-business-form-values";
+import { additionalBusinessSizeIssues } from "@/lib/calc/family-business-input-issues";
 import { familyBusinessReasonLabel, familyBusinessShareThresholds, thresholdLabel, PRIOR_YEAR_REVENUE_BASIS, averageRevenueBasis } from "@/lib/calc/family-business-reason-label";
-import { familyBusinessTotal, violatesSoleSuccessor } from "@/lib/tax-engine/deductions/family-business-value";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { DateInput } from "@/components/ui/date-input";
-import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import {
-  evaluateFamilyBusinessEligibility,
   familyBusinessCap,
   appliesMediumOtherEstateLimit,
   appliesFamilyBusinessOfzException,
@@ -57,12 +55,10 @@ import {
   usesPriorYearRevenue,
   hasMediumRevenueWordingGap,
   resolveFamilyBusinessHeirId,
-  resolveFamilyBusinessRequirements,
   suggestFBOperatingYears,
   appliesScaleUpRequirement,
-  scaleUpExclusion,
 } from "@/lib/tax-engine/deductions/family-business";
-import type { FamilyBusinessIneligibleReason, FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { FbMediumGuardFields } from "./family-business/FbMediumGuardFields";
 import { FamilyBusinessHeirSelector } from "./family-business/FamilyBusinessHeirSelector";
@@ -193,72 +189,25 @@ export function FamilyBusinessEligibilitySection({
     return heirs.find((h) => h.id === resolvedHeirId)?.birthDate;
   }, [familyBusiness, heirs]);
 
-  // 엔진 단일 소스 — 자격 판정 (single-source-engine-helper)
-  //
-  // ⚠️ «원본 폼값»을 그대로 넘기면 안 된다. heirIsAdult·heirTwoYearEngagement·
-  //    heirOfficerByFilingDeadline·heirCEOWithinTwoYears 4개는 UI가 절대 쓰지 않고
-  //    (EMPTY_FB에서 false 고정, FbHeirRequirementsSection은 날짜와 *Override만 기록)
-  //    엔진이 `resolveFamilyBusinessRequirements`로 날짜에서 도출한다.
-  //    미리보기만 원본을 넘겨 4개가 늘 false → 「항상 미충족」으로 표시됐다.
-  const evalResult = useMemo(() => {
-    if (!familyBusiness || !deathDate) return null;
-    const heirId = heirs ? resolveFamilyBusinessHeirId(heirs, familyBusiness.heirId) : undefined;
-    const { resolvedInput } = resolveFamilyBusinessRequirements(
-      { ...familyBusiness, decedentType, heirIsStatutory: heirId === undefined ? undefined : statutoryHeirIds(heirs!).has(heirId) },
-      selectedHeirBirthDate,
-      deathDate,
-      filingMonths,
-    );
-    const result = evaluateFamilyBusinessEligibility(resolvedInput);
-    // 가업상속인을 고르지 않으면 계산도 막힌다 — 「충족」으로 보이지 않게 한다
-    const undesignated = (heirs?.length ?? 0) > 0 && heirId === undefined;
-    return undesignated
-      ? { eligible: false, reasons: [...result.reasons, "heir_not_designated" as const] }
-      : result;
-  }, [familyBusiness, heirs, selectedHeirBirthDate, deathDate, decedentType, filingMonths]);
-
-  // 가업상속재산가액 — 엔진과 같은 함수(가업상속인이 받은 몫, 추가 가업에 연결한 자산 제외)
-  const values = useMemo(
+  // 요건·기업별 판정·가업상속인이 받은 몫 — 엔진과 같은 함수.
+  //   ⚠️ 원본 폼값이 아니라 `resolveFamilyBusinessRequirements`로 날짜에서 도출한 값을 판정한다
+  //      (상속인 요건 4종 boolean은 UI가 쓰지 않는다).
+  const { values, evalResult, judged, excludedKeys, mainReplaced, shareReasons, previewEligible } = useMemo(
     () =>
-      heirs && familyBusiness
-        ? familyBusinessFormValues({ fb: familyBusiness, estateItems: estateItems ?? [], heirs, deathDate, manualMain: manualBusinessValue })
-        : null,
-    [heirs, familyBusiness, estateItems, deathDate, manualBusinessValue],
+      familyBusinessPreview({
+        fb: familyBusiness,
+        estateItems: estateItems ?? [],
+        heirs,
+        deathDate,
+        manualMain: manualBusinessValue,
+        decedentType,
+        foreignAddressHeir,
+      }),
+    [familyBusiness, estateItems, heirs, deathDate, manualBusinessValue, decedentType, foreignAddressHeir],
   );
-  // 2016년 「규모의 확대 등」 — 확인되지 않은 기업만 뺀다(엔진과 같은 함수)
-  const assetIds = (estateItems ?? []).filter((e) => e.familyBusinessCategory !== undefined).map((e) => e.id);
-  const scaleUp = familyBusiness ? scaleUpExclusion(familyBusiness, deathDate, assetIds) : null;
-  const unconfirmedIds = new Set(scaleUp ? [...scaleUp.mainAssetIds, ...scaleUp.additionalAssetIds] : []);
-  const soleViolation =
-    values !== null &&
-    (manualBusinessValue === undefined || !!(scaleUp?.main && scaleUp.substitute)) &&
-    violatesSoleSuccessor(values.shares.filter((a) => !unconfirmedIds.has(a.estateItemId)), values.heirIds[0], deathDate);
-  /** 주 가업만 빠지고 추가 가업은 공제받는다 */
-  const mainReplaced =
-    !!scaleUp?.substitute &&
-    !soleViolation &&
-    !!evalResult &&
-    evalResult.reasons.every((r) => r === "scale_up_from_sme_unconfirmed");
-  const excludedIds = new Set(scaleUp ? [...scaleUp.additionalAssetIds, ...(mainReplaced ? scaleUp.mainAssetIds : [])] : []);
-  const grossValue =
-    values?.shares.filter((a) => !excludedIds.has(a.estateItemId)).reduce((sum, a) => sum + a.netValue, 0) ?? 0;
-  const countedTotal = values
-    ? familyBusinessTotal({
-        ...values,
-        main: mainReplaced ? 0 : values.main,
-        additional: values.additional.map((v, i) => (scaleUp?.additional[i] ? 0 : v)),
-      })
-    : 0;
-  /** 요건은 갖췄지만 누가 받았는지 때문에 공제하지 않는 경우 — 엔진과 같은 술어 */
-  const shareReasons: FamilyBusinessIneligibleReason[] =
-    values === null || (manualBusinessValue !== undefined && !mainReplaced)
-      ? []
-      : soleViolation
-        ? ["heir_not_sole_successor"]
-        : grossValue > 0 && countedTotal === 0
-          ? ["heir_received_nothing"]
-          : [];
-  const previewEligible = evalResult !== null && (evalResult.eligible || mainReplaced) && shareReasons.length === 0;
+  /** 추가 가업의 규모·매출이 비어 있으면 계산이 막힌다(⑧과 같은 함수) — 순차공제 미리보기를 내지 않는다 */
+  const additionalSizeMissing =
+    additionalBusinessSizeIssues({ familyBusiness }, estateItems ?? [], deathDate).length > 0;
 
   // 한도 미리보기 (엔진 단일 소스) — 한도는 «상속개시일 시기별»이다
   // (2018~2022는 200/300/500억, 2014~2017은 구간 경계까지 다르다).
@@ -286,6 +235,8 @@ export function FamilyBusinessEligibilitySection({
 
   const isCorporate = familyBusiness?.businessType === "corporate";
   const isMedium = familyBusiness?.enterpriseSize === "medium";
+  /** 가업 중 하나라도 중견기업 — 200% 직접 입력 칸·안내 */
+  const anyMedium = isMedium || !!familyBusiness?.additionalFamilyBusinesses?.some((b) => b.enterpriseSize === "medium");
   const share = familyBusinessShareThresholds(deathDate);
   // 중견 매출 칸 — 2016.12.31.까지는 직전 사업연도(별도 칸), 그 뒤는 3개년 평균. 엔진·⑧·⑫와 같은 술어
   const priorYear = usesPriorYearRevenue(deathDate);
@@ -531,7 +482,7 @@ export function FamilyBusinessEligibilitySection({
           {/* ── 섹션⑤ 안내·동의 (amber) ── */}
 
           {/* 200% 가드 (중견기업 한정) */}
-          {isMedium && appliesMediumOtherEstateLimit(deathDate) && <FbMediumGuardFields familyBusiness={familyBusiness} onChange={update} />}
+          {anyMedium && appliesMediumOtherEstateLimit(deathDate) && <FbMediumGuardFields familyBusiness={familyBusiness} onChange={update} />}
 
           {/* 사업무관자산 안내 (sky tone) — 설명은 접기, 자기확인 토글은 항상 노출 */}
           <div className="space-y-2">
@@ -576,6 +527,7 @@ export function FamilyBusinessEligibilitySection({
             <div className="space-y-2">
               <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                 기회발전특구 특례 (상증령 §15㉕)
+                {(familyBusiness.additionalFamilyBusinesses?.length ?? 0) > 0 && " — 주 가업"}
               </p>
               <p className="text-caption text-muted-foreground">
                 두 요건 모두 충족 시 신고기한 후 2년 내 대표이사 취임(라목) 요건 면제
@@ -629,9 +581,11 @@ export function FamilyBusinessEligibilitySection({
                 <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
                   주 가업은 공제에서 빠지고 추가 가업에만 적용됩니다
                 </p>
-                <p className="text-micro text-amber-800 dark:text-amber-300">
-                  {familyBusinessReasonLabel("scale_up_from_sme_unconfirmed", { deathDate, isMedium })}
-                </p>
+                {evalResult.reasons.map((r) => (
+                  <p key={r} className="text-micro text-amber-800 dark:text-amber-300">
+                    {familyBusinessReasonLabel(r, { deathDate, isMedium })}
+                  </p>
+                ))}
               </div>
             ) : previewEligible ? (
               <div className="rounded-md border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 p-2">
@@ -644,7 +598,7 @@ export function FamilyBusinessEligibilitySection({
                   )}
                 </p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4 text-caption text-emerald-800 dark:text-emerald-200">
-                  {isMedium && appliesMediumOtherEstateLimit(deathDate) && <li>중견기업 200% 한도는 결과에서 판정합니다.</li>}
+                  {anyMedium && appliesMediumOtherEstateLimit(deathDate) && <li>중견기업 200% 한도는 결과에서 판정합니다.</li>}
                   <li>
                     이 가업에서 이미 가업상속이 이루어진 뒤 그 당시 최대주주등이던 분(가업을 상속받은 사람 제외)이 사망한 경우에는
                     적용하지 않습니다(상증령 §15③ 후단). 이 화면은 이를 확인하지 않습니다.
@@ -677,7 +631,9 @@ export function FamilyBusinessEligibilitySection({
             allowTyped={manualBusinessValue !== undefined}
             deathDate={deathDate}
             eligible={evalResult ? previewEligible : undefined}
-            mainExcluded={mainReplaced}
+            judged={judged}
+            excludedKeys={excludedKeys}
+            sizeMissing={additionalSizeMissing}
             hidePreview={usesDirectAmount}
           />
         </div>

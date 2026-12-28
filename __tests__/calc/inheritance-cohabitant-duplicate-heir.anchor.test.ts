@@ -46,7 +46,7 @@ function gates(heirs: Heir[], deps: CohabitantDependent[]) {
   const zod = parsed.success ? [] : parsed.error.issues.map((i) => i.message);
   return { v, step, zod };
 }
-const MARK = "생년월일이 같아";
+const MARK = "생년월일이 같고 성명이 같거나 비어 있어";
 const blocked = (heirs: Heir[], deps: CohabitantDependent[]) => {
   const g = gates(heirs, deps);
   return [!!g.v?.includes(MARK), g.step.some((m) => m.includes(MARK)), g.zod.some((m) => m.includes(MARK))];
@@ -58,7 +58,7 @@ describe("상속인을 동거가족에 다시 넣은 입력", () => {
   it("생년월일과 성명이 같으면 세 곳이 같은 문구로 막는다", () => {
     const { v, step, zod } = gates([FATHER], [dep()]);
     const message =
-      "동거가족 1번 「부」, 상속인 1번 「부」: 생년월일이 같아 같은 사람으로 봅니다. 같은 사람이면 동거가족에서 지우세요(인적공제는 상속인으로 한 번만 계산합니다). 다른 사람이면 양쪽에 서로 다른 성명을 입력하세요. (상증법 §20①)";
+      "동거가족 1번 「부」, 상속인 1번 「부」: 생년월일이 같고 성명이 같거나 비어 있어 같은 사람으로 봅니다. 같은 사람이면 동거가족에서 지우세요(인적공제는 상속인으로 한 번만 계산합니다). 다른 사람이면 양쪽에 서로 다른 성명을 입력하세요. (상증법 §20①)";
     expect(v).toBe(message);
     expect(step).toContain(message);
     expect(zod).toContain(message);

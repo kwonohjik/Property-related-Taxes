@@ -2,10 +2,11 @@
  * 가업상속공제 입력 검사 — ⑧(validateInheritanceTaxInput)과 ⑫(route Zod)가 같은 술어·문구를 쓴다.
  */
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business-autoderive";
-import { appliesMediumOtherEstateLimit } from "@/lib/tax-engine/deductions/family-business";
+import { appliesMediumOtherEstateLimit, usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
 import { appliesScaleUpRequirement, isUsedAdditionalBusiness } from "@/lib/tax-engine/deductions/family-business-scale-up";
 import { familyBusinessDirectYears } from "@/lib/tax-engine/deductions/family-business";
 import { INH } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { validateFamilyBusinessEnterpriseSize } from "@/lib/calc/inheritance-validate-items";
 import { familyBusinessAssetShares, familyBusinessValuesFor, linkedAssetIds, resolveFamilyBusinessHeirIds } from "@/lib/tax-engine/deductions/family-business-value";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import type { EstateItem, Heir, InheritanceDeductionInput } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -41,6 +42,33 @@ export function familyBusinessYearsIssue(
 }
 
 /**
+ * 추가 가업의 규모·매출 — 기업마다 판정하므로 기본값 없이 묻는다(상증법 §18의2①, 2016년은 §18②1).
+ * ⑧·⑫·4단계 진행이 함께 쓴다. 공제액 직접 입력과 빈 행(재산·금액 없음)은 묻지 않는다. path는 familyBusiness 기준.
+ */
+export function additionalBusinessSizeIssues(
+  di: Pick<InheritanceDeductionInput, "familyBusiness" | "familyBusinessDirectAmount"> | undefined,
+  estateItems: EstateItem[],
+  deathDate: string | undefined,
+): FamilyBusinessInputIssue[] {
+  if (!di?.familyBusiness || (di.familyBusinessDirectAmount ?? 0) > 0) return [];
+  const assetIds = estateItems.filter((e) => e.familyBusinessCategory !== undefined).map((e) => e.id);
+  return (di.familyBusiness.additionalFamilyBusinesses ?? []).flatMap((b, i) => {
+    if (!isUsedAdditionalBusiness(b, assetIds)) return [];
+    const issue = (field: string, message: string) => [
+      { path: ["additionalFamilyBusinesses", i, field], message: `${businessName(b, i)} — ${message}` },
+    ];
+    if (b.enterpriseSize === undefined) {
+      const basis = appliesScaleUpRequirement(deathDate) ? "상증법 §18②1" : "상증령 §15①②";
+      return issue("enterpriseSize", `기업 규모(중소기업·중견기업)를 고르세요. 규모 요건은 기업마다 판정합니다 (${basis}).`);
+    }
+    const message = validateFamilyBusinessEnterpriseSize(b, deathDate);
+    if (!message) return [];
+    const revenueField = usesPriorYearRevenue(deathDate) ? "priorYearRevenue" : "averageRevenue3Y";
+    return issue(b.enterpriseSize === "sme" ? "totalAssets" : revenueField, message);
+  });
+}
+
+/**
  * 공제액을 직접 입력하면 요건을 판정하지 않으므로 묻지 않는다 — 추가 가업의 연수는 한도에만 쓰인다.
  * 연수 형식은 스키마가 항상 보므로 예외가 없다
  */
@@ -63,25 +91,14 @@ export function familyBusinessInputIssues(
   });
   if ((di?.familyBusinessDirectAmount ?? 0) > 0) return out;
 
-  // 2016년 상속은 기업마다 판정한다 — 추가 가업의 규모에는 기본값이 없다
-  if (appliesScaleUpRequirement(deathDate)) {
-    const assetIds = estateItems.filter((e) => e.familyBusinessCategory !== undefined).map((e) => e.id);
-    additional.forEach((b, i) => {
-      if (b.enterpriseSize === undefined && isUsedAdditionalBusiness(b, assetIds))
-        out.push({
-          path: ["additionalFamilyBusinesses", i, "enterpriseSize"],
-          message: `${businessName(b, i)} — 기업 규모(중소기업·중견기업)를 고르세요. 2016년 상속은 기업마다 판정합니다 (상증법 §18②1).`,
-        });
-    });
-  }
-
   if (statutoryHeirIds(heirs).size > 1 && resolveFamilyBusinessHeirId(heirs, fb.heirId) === undefined)
     out.push({ path: ["heirId"], message: "가업상속인을 고르세요 — 공제는 가업상속인이 받은 가업재산에만 적용합니다 (상증령 §15③2호·⑤)." });
 
   // 중견기업은 사람마다 몫이 있어야 200%를 판정한다 — 공동 가업상속인 몫(자산 카드) + 나머지(가업상속인) = 직접 입력한 가액
   const manualMain = di?.familyBusinessValue;
   const heirIds = resolveFamilyBusinessHeirIds(heirs, fb, deathDate);
-  if (fb.enterpriseSize === "medium" && appliesMediumOtherEstateLimit(deathDate) && manualMain !== undefined && heirIds.length > 1) {
+  const anyMedium = fb.enterpriseSize === "medium" || additional.some((b) => b.enterpriseSize === "medium");
+  if (anyMedium && appliesMediumOtherEstateLimit(deathDate) && manualMain !== undefined && heirIds.length > 1) {
     const coShare = familyBusinessValuesFor({ fb, shares: familyBusinessAssetShares(estateItems, heirs, deathDate), heirIds, ids: heirIds.slice(1) }).mainAuto;
     if (manualMain < coShare)
       out.push({
@@ -115,5 +132,6 @@ export function familyBusinessInputIssues(
         message: `${businessName(b, i)} — 이 가업의 재산을 자산 카드에서 「가업상속 재산」으로 분류한 뒤 여기서 고르세요. 금액만 넣으면 주 가업과 겹치는지 알 수 없습니다.`,
       });
   });
+  out.push(...additionalBusinessSizeIssues(di, estateItems, deathDate));
   return out;
 }

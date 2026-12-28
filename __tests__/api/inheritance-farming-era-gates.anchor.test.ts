@@ -71,17 +71,22 @@ interface Scenario {
   heirs?: Heir[];
   /** 「영농상속재산가액」에 직접 넣은 값 — 없으면 ④ 자동값 */
   typed?: number;
+  /** 2016.2.5. 전 + 분류 자산 없는 직접 입력의 「전부 수령」 확인 칸 */
+  confirmed?: boolean;
   decedentType?: InheritanceTaxInput["decedentType"];
 }
 
 /** ④ 자동값(또는 직접 입력)으로 만든 API 입력 */
-function build({ items, deathDate, farming = personal, heirs = HEIRS, typed, decedentType = "resident" }: Scenario) {
+function build({ items, deathDate, farming = personal, heirs = HEIRS, typed, confirmed, decedentType = "resident" }: Scenario) {
   const f = farming ?? undefined;
   const suggested = suggestFarmingAssetValue(items, f, deathDate, heirs);
   const input = {
     decedentType, deathDate, heirs, estateItems: items, preGiftsWithin10Years: [],
     funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
-    deductionInput: { heirs, farming: f, farmingAssetValue: typed ?? (suggested.value > 0 ? suggested.value : undefined) },
+    deductionInput: {
+      heirs, farming: f, farmingAssetValue: typed ?? (suggested.value > 0 ? suggested.value : undefined),
+      farmingWholeReceiptConfirmed: confirmed,
+    },
     creditInput: { isFiledOnTime: true },
   } as InheritanceTaxInput;
   return { input, suggested };
@@ -259,7 +264,8 @@ describe("N-95 2016.2.5. 전 상속은 영농상속재산 전부를 영농 상�
           body: JSON.stringify({
             decedentType: "resident", deathDate, heirs: HEIRS, estateItems: [land({ farmingCategory: undefined }), cash],
             preGiftsWithin10Years: [], funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
-            deductionInput: { heirs: HEIRS, farmingAssetValue: 10 * E }, creditInput: { isFiledOnTime: true },
+            deductionInput: { heirs: HEIRS, farmingAssetValue: 10 * E, farmingWholeReceiptConfirmed: true },
+            creditInput: { isFiledOnTime: true },
           }),
         }),
       );
@@ -327,7 +333,9 @@ describe("N-95 1a 영농 상속인을 알 수 없으면 차단 (2016.2.5. 전)",
 
   it("영농 분류 자산이 없는 직접 입력 · 직접 0 · 비거주자는 막지 않는다", async () => {
     const unclassified = [land({ farmingCategory: undefined, ...half }), cash];
-    expect((await run({ items: unclassified, deathDate: d, typed: 10 * E })).deduction).toBe(10 * E);
+    // 막지는 않되, 「전부 수령」 확인이 없으면 공제하지 않는다
+    expect((await run({ items: unclassified, deathDate: d, typed: 10 * E })).deduction).toBe(0);
+    expect((await run({ items: unclassified, deathDate: d, typed: 10 * E, confirmed: true })).deduction).toBe(10 * E);
     const zero = { items: split, deathDate: d, typed: 0 };
     expect((await run(zero)).deduction).toBe(0);
     expect(stepErrors(4, zero)).toEqual([]);

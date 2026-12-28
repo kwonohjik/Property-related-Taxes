@@ -26,23 +26,18 @@ import {
 } from "@/components/ui/dialog";
 import { CurrencyInput, formatKRW, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
-import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
-import { appliesScaleUpRequirement, calcMultipleFamilyBusinessDeduction } from "@/lib/tax-engine/deductions/family-business";
-import { isUsedAdditionalBusiness, lacksScaleUpConfirmation } from "@/lib/tax-engine/deductions/family-business-scale-up";
-import type { FamilyBusinessUnit } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import { familyBusinessReasonLabel } from "@/lib/calc/family-business-reason-label";
+import { calcMultipleFamilyBusinessDeduction } from "@/lib/tax-engine/deductions/family-business";
+import type { JudgedBusiness } from "@/lib/tax-engine/deductions/family-business-per-business";
+import type {
+  FamilyBusinessInheritanceInput,
+  FamilyBusinessUnit,
+} from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { FbAdditionalBusinessScaleFields } from "./FbAdditionalBusinessScaleFields";
 
-export type AdditionalFamilyBusiness = {
-  operatingYears: number;
-  businessValue: number;
-  /** 이 가업에 속한 자산 카드 */
-  estateItemIds?: string[];
-  label?: string;
-  /** 2016년 상속만 — 기업 규모와 「규모의 확대 등」 확인 */
-  enterpriseSize?: "sme" | "medium";
-  scaleUpFromSmeConfirmed?: boolean;
-};
+export type AdditionalFamilyBusiness = NonNullable<FamilyBusinessInheritanceInput["additionalFamilyBusinesses"]>[number];
 
 interface Props {
   /** 추가 가업 목록 (undefined=OFF / []=ON·빈 / [...]=ON·데이터) */
@@ -70,9 +65,13 @@ interface Props {
    * undefined(판정 전)는 종전 동작을 보존한다.
    */
   eligible?: boolean;
-  /** 2016년 — 주 가업이 「규모의 확대 등」 확인이 없어 빠진다(순차공제 미리보기에서 제외) */
-  mainExcluded?: boolean;
-  /** 공제액 직접 입력 — 순차공제를 계산하지 않는다 */
+  /** 기업별 판정 — 행마다 빠지는 사유를 보인다 */
+  judged?: JudgedBusiness[];
+  /** 공제에서 빠지는 가업(0 = 주 가업) — 순차공제 미리보기에서 제외 */
+  excludedKeys?: ReadonlySet<number>;
+  /** 규모·매출이 비어 있는 행이 있다 — 계산이 막히므로 미리보기를 내지 않는다 */
+  sizeMissing?: boolean;
+  /** 공제액 직접 입력 — 요건·순차공제를 계산하지 않는다 */
   hidePreview?: boolean;
 }
 
@@ -86,29 +85,24 @@ export function FbAdditionalBusinessesSection({
   allowTyped = false,
   deathDate,
   eligible,
-  mainExcluded = false,
+  judged = [],
+  excludedKeys,
+  sizeMissing = false,
   hidePreview = false,
 }: Props) {
   const isActive = value !== undefined;
   const [discardOpen, setDiscardOpen] = useState(false);
 
   const list = value ?? [];
-  // 2016년 상속은 기업마다 규모를 묻는다. 직접 입력한 공제액에는 요건을 판정하지 않는다
-  const asksSize = appliesScaleUpRequirement(deathDate) && !hidePreview;
-  const assetIds = assets.map((a) => a.id);
-  /** 규모를 고르지 않은 행이 있으면 계산이 막힌다 — 미리보기를 내지 않는다 */
-  const sizeMissing =
-    asksSize && list.some((b) => b.enterpriseSize === undefined && isUsedAdditionalBusiness(b, assetIds));
-
   // 미리보기 — 엔진 단일 소스 (주 가업 + 추가 가업)
   const preview = useMemo(() => {
     if (!value || value.length === 0) return null;
     // 자격 미충족이면 엔진이 순차공제를 계산하지 않는다 — 미리보기도 숨긴다 (IG-123).
     if (eligible === false || sizeMissing) return null;
     const units: FamilyBusinessUnit[] = [
-      ...(mainExcluded ? [] : [{ operatingYears: mainOperatingYears, value: mainValue, label: "주 가업" }]),
+      ...(excludedKeys?.has(0) ? [] : [{ operatingYears: mainOperatingYears, value: mainValue, label: "주 가업" }]),
       ...value.flatMap((b, i) =>
-        lacksScaleUpConfirmation(b, deathDate)
+        excludedKeys?.has(i + 1)
           ? []
           : [{
               operatingYears: b.operatingYears,
@@ -118,14 +112,18 @@ export function FbAdditionalBusinessesSection({
       ),
     ];
     return calcMultipleFamilyBusinessDeduction(units, deathDate);
-  }, [value, linkedValues, mainOperatingYears, mainValue, deathDate, eligible, mainExcluded, sizeMissing]);
+  }, [value, linkedValues, mainOperatingYears, mainValue, deathDate, eligible, excludedKeys, sizeMissing]);
 
   /** 지금 있는 가업 자산만 — 지운 카드의 id는 세지 않는다 */
   const linkedOf = (b: AdditionalFamilyBusiness) =>
     (b.estateItemIds ?? []).filter((id) => assets.some((a) => a.id === id));
   const linkedTo = (assetId: string) => list.findIndex((b) => b.estateItemIds?.includes(assetId));
 
-  const hasData = list.some((b) => b.operatingYears > 0 || b.businessValue > 0 || b.estateItemIds?.length || (b.label ?? "").trim() || b.enterpriseSize);
+  const hasData = list.some(
+    (b) =>
+      b.operatingYears > 0 || b.businessValue > 0 || b.estateItemIds?.length || (b.label ?? "").trim() || b.enterpriseSize ||
+      b.isInOpportunityDevelopmentZone || b.ofzWorkforceRatio50PlusMet,
+  );
 
   const handleToggleOn = () => onChange([{ operatingYears: 0, businessValue: 0 }]);
   const handleToggleOff = () => {
@@ -163,8 +161,8 @@ export function FbAdditionalBusinessesSection({
       {isActive && (
         <div className="rounded-md border border-sky-200 bg-sky-50/40 dark:bg-sky-950/10 dark:border-sky-800 p-3 space-y-3">
           <p className="text-caption text-sky-700 dark:text-sky-300">
-            주 가업(위에서 입력한 가업)에 더해 추가 가업을 입력하세요. 각 추가 가업은 §15③ 요건을
-            충족함을 전제로 계산합니다. 여기서 고른 자산은 주 가업에서 빠집니다.
+            주 가업(위에서 입력한 가업)에 더해 추가 가업을 입력하세요. 규모·대표이사 취임 요건은 기업마다 판정하고,
+            업종·지분·재직 등 나머지 요건은 충족한 것으로 봅니다. 여기서 고른 자산은 주 가업에서 빠집니다.
           </p>
 
           {list.map((b, idx) => (
@@ -259,30 +257,21 @@ export function FbAdditionalBusinessesSection({
                   </div>
                 )}
               </div>
-              {asksSize && (
-                <div className="space-y-1.5" data-testid={`fb-additional-size-${idx}`}>
-                  <p className="text-caption font-medium text-sky-700 dark:text-sky-300">이 가업의 기업 규모 (상증법 §18②1)</p>
-                  <RadioCardGroup<"sme" | "medium">
-                    name={`fb-additional-size-${idx}`}
-                    layout="inline"
-                    tone="sky"
-                    value={b.enterpriseSize ?? ""}
-                    options={[
-                      { value: "sme", label: "중소기업" },
-                      { value: "medium", label: "중견기업" },
-                    ]}
-                    onChange={(v) => updateItem(idx, { enterpriseSize: v })}
-                  />
-                  {b.enterpriseSize === "medium" && (
-                    <ToggleCard
-                      tone="sky"
-                      size="sm"
-                      title="규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업"
-                      description="조특령 §2① 단서(자산총액 5천억원 이상)에 해당하거나 같은 항 1호의 중소기업기준을 넘었고(재산세과-128), 직전 사업연도 매출액이 3천억원 미만이며 상호출자제한기업집단 밖인 기업입니다. 끄면 이 가업은 공제에서 빠집니다."
-                      checked={b.scaleUpFromSmeConfirmed ?? false}
-                      onCheckedChange={(v) => updateItem(idx, { scaleUpFromSmeConfirmed: v || undefined })}
-                    />
-                  )}
+              {/* 직접 입력한 공제액에는 요건을 판정하지 않는다 */}
+              {!hidePreview && (
+                <FbAdditionalBusinessScaleFields
+                  idx={idx}
+                  business={b}
+                  deathDate={deathDate}
+                  onChange={(patch) => updateItem(idx, patch)}
+                />
+              )}
+              {!hidePreview && eligible !== false && excludedKeys?.has(idx + 1) && (
+                <div className="text-micro text-amber-800 dark:text-amber-300" data-testid={`fb-additional-excluded-${idx}`}>
+                  <p className="font-semibold">이 가업은 공제에서 빠집니다</p>
+                  {judged.find((j) => j.key === idx + 1)?.reasons.map((r) => (
+                    <p key={r}>{familyBusinessReasonLabel(r, { deathDate, isMedium: b.enterpriseSize === "medium" })}</p>
+                  ))}
                 </div>
               )}
               {(b.businessValue > 0 || linkedOf(b).length > 0) && b.operatingYears > 0 && b.operatingYears < 10 && (
@@ -308,8 +297,7 @@ export function FbAdditionalBusinessesSection({
               className="rounded-md border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20 p-2 text-caption text-amber-800 dark:text-amber-200"
               data-testid="fb-multi-preview-ineligible"
             >
-              주 가업이 자격 미충족이라 순차공제가 적용되지 않습니다 — 실제 공제액은 0원입니다
-              (상증령 §15④).
+              주 가업이 자격 미충족이라 순차공제가 적용되지 않습니다 — 실제 공제액은 0원입니다.
             </div>
           )}
           {!hidePreview && preview && (

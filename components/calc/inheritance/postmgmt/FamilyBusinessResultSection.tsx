@@ -18,6 +18,7 @@ import {
   familyBusinessAmendmentDeadline,
 } from "@/lib/tax-engine/credits/family-business-postmgmt-orchestrator";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import { familyBusinessUnitLabel } from "@/lib/tax-engine/credits/family-business-postmgmt-input";
 import type { FamilyBusinessViolationType } from "@/lib/tax-engine/credits/family-business-postmanagement";
 import type {
   FamilyBusinessPostMgmtResult,
@@ -51,7 +52,9 @@ export function FamilyBusinessResultSection({
     (d) => !d.exempted && d.event.type === "employment_drop",
   );
   const amendment = earliestRecaptureDate ? buildAmendmentReturnData(result, earliestRecaptureDate) : null;
-  const disposal = result.disposalSummary;
+  /** 가업이 둘 이상이면 기업별 누계 */
+  const disposals: Array<NonNullable<FamilyBusinessPostMgmtResult["disposalSummary"]> & { key?: number }> =
+    result.disposalByBusiness ?? (result.disposalSummary ? [result.disposalSummary] : []);
   /** ⑧2호 추징이 섞이면 근거 조문이 ⑧·영 §15⑳까지다 */
   const hasFraudRecapture = result.perViolationDetail.some((d) => !d.exempted && d.event.type === "fraud_conviction");
 
@@ -98,12 +101,17 @@ export function FamilyBusinessResultSection({
         </div>
       )}
 
-      {disposal && (
-        <p className="border-t border-border pt-3 text-xs" data-testid="fb-postmgmt-disposal-summary">
-          처분 누계 {(safeMultiplyThenDivide(disposal.counted, 10_000, disposal.total) / 100).toFixed(2)}% ={" "}
-          <Frac top={`${formatKRW(disposal.counted)}원`} bottom={`${formatKRW(disposal.total)}원`} />
-          {disposal.priorAssessed > 0 && ` (종전 부과분 ${formatKRW(disposal.priorAssessed)}원 포함)`}
-        </p>
+      {disposals.length > 0 && (
+        <div className="border-t border-border pt-3 space-y-1 text-xs" data-testid="fb-postmgmt-disposal-summary">
+          {disposals.map((disposal) => (
+            <p key={disposal.key ?? 0}>
+              {disposal.key !== undefined && `${familyBusinessUnitLabel(disposal.key)} `}
+              처분 누계 {(safeMultiplyThenDivide(disposal.counted, 10_000, disposal.total) / 100).toFixed(2)}% ={" "}
+              <Frac top={`${formatKRW(disposal.counted)}원`} bottom={`${formatKRW(disposal.total)}원`} />
+              {disposal.priorAssessed > 0 && ` (종전 부과분 ${formatKRW(disposal.priorAssessed)}원 포함)`}
+            </p>
+          ))}
+        </div>
       )}
 
       {(result.recalculation || result.priorAssessedAddback !== undefined) && (
@@ -141,7 +149,10 @@ export function FamilyBusinessResultSection({
             {result.perViolationDetail.map((d, i) => (
               <tr key={i} className="border-t border-border/50">
                 <td className="py-1">{d.event.date}</td>
-                <td>{violationTypeLabel(d.event.type)}</td>
+                <td>
+                  {violationTypeLabel(d.event.type)}
+                  {d.event.businessKey !== undefined && <span className="block">{familyBusinessUnitLabel(d.event.businessKey)}</span>}
+                </td>
                 <td className="text-right font-mono tabular-nums">{formatKRW(d.recapture)}</td>
                 <td className="text-right font-mono tabular-nums">{formatKRW(d.interest)}</td>
                 <td className="font-mono tabular-nums" data-testid={`fb-postmgmt-deadline-${i}`}>

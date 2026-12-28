@@ -23,6 +23,8 @@ import { resolveFarmingDecedentYears } from "../data/farming-deduction-limit";
 import { checkFarmingResidenceCompliance } from "@/lib/calc/farming-residence-check";
 import { getAdjacentSigunguCodes } from "@/lib/geo/administrative-district-adjacency";
 import { farmingWholeTransferCheck } from "@/lib/calc/farming-asset-eligibility";
+import { needsFarmingWholeReceiptConfirm } from "@/lib/calc/farming-asset-eligibility";
+import { FARMING_WHOLE_RECEIPT_UNCONFIRMED_REASON } from "@/lib/calc/farming-asset-eligibility";
 import { FRAUD_TRACK_FROM } from "./farming-post-mgmt";
 
 // ============================================================
@@ -291,6 +293,7 @@ export function calcFarmingDeduction(
   estateItems?: EstateItem[],
   deathDate?: string,
   heirs?: Heir[],
+  wholeReceiptConfirmed?: boolean,
 ): {
   deduction: number;
   breakdown: CalculationStep[];
@@ -301,9 +304,18 @@ export function calcFarmingDeduction(
     !farming && estateItems
       ? farmingWholeTransferCheck(estateItems, undefined, deathDate, heirs, undefined).reason
       : null;
-  const evalResult: FarmingEligibilityResult = farming
+  const baseResult: FarmingEligibilityResult = farming
     ? evaluateFarmingForDeduction(farming, deathDate, estateItems && { estateItems, heirs })
     : toResult(untypedWhole ? [untypedWhole] : []);
+  // 2016.2.5. 전 + 합산에 넣는 분류 자산 없음 — 직접 입력액은 「전부」 확인이 있어야 공제한다
+  const unconfirmed =
+    farmingAssetValue > 0 &&
+    !wholeReceiptConfirmed &&
+    !!estateItems &&
+    needsFarmingWholeReceiptConfirm(estateItems, farming?.type, deathDate);
+  const evalResult = unconfirmed
+    ? toResult([...baseResult.reasons, FARMING_WHOLE_RECEIPT_UNCONFIRMED_REASON])
+    : baseResult;
   const evaluated = farming !== undefined;
   const safeAssetValue = Math.max(0, farmingAssetValue);
   // G1: 상속개시 연도별 한도 (§18의3① + 부칙) — string 비교, deathDate undefined=현행 30억

@@ -275,7 +275,7 @@ export function FarmingEligibilitySection({
           isActive
             ? "활성화됨 — 아래 요건을 정확히 체크해야 공제가 적용됩니다."
             : farmingRequiresWholeTransfer(deathDate)
-              ? `체크하면 자격 요건을 평가합니다. 미체크 상태에서는 영농상속재산을 2명 이상이 받으면 계산하지 않습니다(한도 ${formatFarmingLimit(deathDate)}).`
+              ? `체크하면 자격 요건을 평가합니다. 미체크 상태에서는 영농 자산으로 분류한 재산을 2명 이상이 받으면 계산하지 않습니다(한도 ${formatFarmingLimit(deathDate)}).`
               : `체크하면 자격 요건을 정확히 평가합니다. 미체크 시 사용자 입력값을 그대로 ${formatFarmingLimit(deathDate)} 한도까지 공제(요건 미입력 방식).`
         }
         checked={isActive}

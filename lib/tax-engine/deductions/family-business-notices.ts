@@ -42,15 +42,26 @@ export function familyBusinessNotices(
     );
   }
 
-  if (!detail.usedDirectInput && detail.enterpriseSize === "medium" && hasMediumRevenueWordingGap(input.deathDate)) {
+  const anyMedium = detail.enterpriseSize === "medium" || !!fb?.additionalFamilyBusinesses?.some((b) => b.enterpriseSize === "medium");
+  if (!detail.usedDirectInput && anyMedium && hasMediumRevenueWordingGap(input.deathDate)) {
     out.push(
       "2017.1.1.~2.6. 상속 — 중견기업 매출 요건은 직전 3개 사업연도 평균 매출액(상증법 §18②1)으로 판정했습니다. 당시 시행 중이던 상증령은 직전 사업연도 매출액을 적고 있어 두 문언이 다릅니다(확인 필요).",
     );
   }
 
-  for (const g of detail.mediumGuards ?? (detail.mediumGuard ? [detail.mediumGuard] : [])) {
-    if (g.exceeded && detail.eligible && g.familyBusinessValue !== 0) {
-      out.push(`${nameOf(g.heirId)} — 가업상속재산 외의 상속재산이 부담 상속세의 200%를 넘어 이 상속인이 받은 가업재산은 공제하지 않았습니다(상증법 §18의2②).`);
+  const guards = detail.mediumGuards ?? (detail.mediumGuard ? [detail.mediumGuard] : []);
+  if (detail.mixedSizeGuard) {
+    // 넘은 사람의 중견 몫이 없으면 뺀 것이 없다 — 「적용했다」가 아니라 판정 방식만 적는다
+    const applied = guards.some((g) => g.exceeded && (g.mediumValue ?? g.familyBusinessValue) !== 0);
+    out.push(
+      applied
+        ? "확인 필요 — 중소기업·중견기업 가업이 함께 있어 200% 배제를 중견기업 가업재산에만 적용했고, 가업상속재산 외의 상속재산에서는 두 가업의 재산을 모두 뺐습니다. 직접 다룬 해석례는 찾지 못했습니다."
+        : "확인 필요 — 중소기업·중견기업 가업이 함께 있어 200% 판정의 가업상속재산 외의 상속재산에서 두 가업의 재산을 모두 뺐습니다(초과하면 중견기업 가업재산만 배제하는 방식입니다). 직접 다룬 해석례는 찾지 못했습니다.",
+    );
+  }
+  for (const g of guards) {
+    if (g.exceeded && detail.eligible && (g.mediumValue ?? g.familyBusinessValue) !== 0) {
+      out.push(`${nameOf(g.heirId)} — 가업상속재산 외의 상속재산이 부담 상속세의 200%를 넘어 이 상속인이 받은 ${detail.mixedSizeGuard ? "중견기업 " : ""}가업재산은 공제하지 않았습니다(상증법 §18의2②).`);
     }
     if (g.differsAfterGiftCredit) {
       out.push(
