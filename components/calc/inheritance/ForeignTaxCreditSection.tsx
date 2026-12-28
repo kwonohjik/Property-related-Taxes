@@ -10,10 +10,12 @@
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { isBeforeForeignCreditTaxBaseRatio } from "@/lib/tax-engine/credits/foreign-tax-credit";
 import { FOREIGN_CREDIT_PRE_TAX_BASE_RATIO_NOTICE } from "@/lib/tax-engine/credits/foreign-tax-credit";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import type { FormState, FormSet } from "./shared";
 
 export function ForeignTaxCreditSection({ form, set }: { form: FormState; set: FormSet }) {
@@ -45,7 +47,7 @@ export function ForeignTaxCreditSection({ form, set }: { form: FormState; set: F
       )}
       <FieldCard
         label="외국에서 납부한 상속세액"
-        hint="외국 법령에 따라 부과된 상속세액 (한도 비교 대상)."
+        hint="외국 법령에 따라 부과된 상속세액 (한도 비교 대상). 세금을 납부한 날의 기준환율 또는 재정환율로 환산한 원화 금액이고, 가산세는 뺍니다."
       >
         <CurrencyInput
           label="외국에서 납부한 상속세액"
@@ -54,6 +56,13 @@ export function ForeignTaxCreditSection({ form, set }: { form: FormState; set: F
           onChange={(v) => set({ foreignTaxPaid: v })}
         />
       </FieldCard>
+      <CollapsibleHintCard tone="violet" summary="환산 환율과 가산세 제외의 근거">
+        <p data-testid="foreign-credit-fx-penalty-note" className="leading-snug">
+          환율은 외국납부세액공제신청서(상증칙 별지 제7호서식) 작성방법에 따릅니다 — 상속재산을 평가하는 날이 아니라 외국에 세금을 납부한 날의
+          환율입니다. 가산세 제외는 증여세 회신(재산세과-517, 2010.7.14. 「부과받은 증여세액(가산세는 제외)」)을 상속세에 준용해 읽은
+          것입니다. 증여세도 {TAX_CREDIT.INH_FOREIGN_LIMIT}을 준용하지만, 상속세를 직접 다룬 회신은 확인하지 못했습니다(확인 필요).
+        </p>
+      </CollapsibleHintCard>
       <FieldCard
         label="국외 상속재산 과세표준"
         hint="외국에서 상속세가 부과된 상속재산의 과세표준 (한도식 분자) — 해당 외국의 법령에 따른 상속세 과세표준(상증령 §21① 괄호)이며, 국내 상속공제를 뺀 값이 아닙니다. 미입력 시 외국납부세액공제가 적용되지 않습니다. 전체 상속세 과세표준(분모)은 자동 계산됩니다."

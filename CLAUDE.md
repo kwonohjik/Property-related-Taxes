@@ -108,7 +108,7 @@ npm run verify:legal          # 법령 조문 상수 검증 (:refresh = 캐시 �
 
 ## CI — GitHub 호스팅 러너, PR에서만
 
-- job: `scope`(범위 판정) · `check`(typecheck+lint) · `test`(vitest 4샤드) · `e2e`(Playwright 12샤드) · `e2e-changed` · `e2e-report` · `gate`(필수 체크 「CI 통과」). `__tests__/`만 바꾼 PR은 E2E 생략, 최상위 `e2e/*.spec.ts`만 바꾼 PR은 vitest 생략 + 그 spec만(`scripts/select-ci-scope.sh` — 규칙을 넓히려면 `.test.sh`에 케이스부터). 문서 전용(`**.md`·`docs/**`·`.claude/**`)·draft PR은 job을 건너뛴다(워크플로는 돈다 — `paths-ignore` 금지, 필수 체크가 보고돼야 한다). E2E는 CI에만 있다(pre-push에 없음). Node는 `setup-node`로 24 고정.
+- job: `scope`(범위 판정) · `check`(typecheck+lint) · `test`(vitest 6샤드) · `e2e`(Playwright 12샤드) · `e2e-changed` · `e2e-report` · `gate`(필수 체크 「CI 통과」). `__tests__/`만 바꾼 PR은 E2E 생략, 최상위 `e2e/*.spec.ts`만 바꾼 PR은 vitest 생략 + 그 spec만(`scripts/select-ci-scope.sh` — 규칙을 넓히려면 `.test.sh`에 케이스부터). 문서 전용(`**.md`·`docs/**`·`.claude/**`)·draft PR은 job을 건너뛴다(워크플로는 돈다 — `paths-ignore` 금지, 필수 체크가 보고돼야 한다). E2E는 CI에만 있다(pre-push에 없음). Node는 `setup-node`로 24 고정.
 - 워크플로 편집 규칙(runs-on·샤드·timeout·continue-on-error): [.github/CLAUDE.md](.github/CLAUDE.md) — `.github/` 파일을 다룰 때 자동 로드.
 - 배경·실측 이력(러너 전환·샤딩·법제처 API 실패 원인과 기각된 가설 — 재조사 전에 먼저 볼 것): [docs/00-pm/ci-pipeline.md](docs/00-pm/ci-pipeline.md).
 

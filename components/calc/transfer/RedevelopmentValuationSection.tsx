@@ -29,6 +29,9 @@ import { isRedevCarryoverDonorBasis } from "@/lib/calc/redev-carryover-acq-mode"
 import { DateInput } from "@/components/ui/date-input";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { useMemo } from "react";
+import { useAssetUnregistered } from "./use-asset-unregistered";
+import { estimatedDeductionRate } from "@/lib/tax-engine/legal-codes/transfer-nbl";
+import { applyRate } from "@/lib/tax-engine/tax-utils";
 import { Frac, FormulaText } from "@/components/calc/results/shared/FormulaParts";
 import { computeSalePriceTotal } from "@/lib/tax-engine/redevelopment-settlement";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
@@ -44,6 +47,7 @@ interface Props {
 }
 
 export function RedevelopmentValuationSection({ asset, onChange, isFractionalSplit }: Props) {
+  const deductionRate = estimatedDeductionRate(useAssetUnregistered(asset));
   const acqMode = redevPreApprovalAcqMode(asset, isFractionalSplit);
   // 「취득당시」 기준일 — 이월과세면 당초 증여자 취득일(§164⑦ 판정·조회 기준일 · 계획서 `redev-carryover-phd-donor-date.plan.md` Q-2 a).
   const acqRefDate = redevPreApprovalAcquisitionDate(asset);
@@ -144,8 +148,8 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
 
     // §166③ 환산취득가 = floor(권리가액 × landStdPriceAtAcq / landStdPriceAtApproval)
     const convertedAcq = Number((BigInt(rights) * BigInt(acq)) / BigInt(approval));
-    // §163⑥ 개산공제 = floor(취득당시 토지 기준시가 × 3%)
-    const estDeduction = Math.floor(acq * 0.03);
+    // §163⑥ 개산공제 = floor(취득당시 토지 기준시가 × 율) — 미등기 0.3%
+    const estDeduction = applyRate(acq, deductionRate);
     // 인가전 양도차익
     const preApprovalGain = rights - convertedAcq - estDeduction;
     /**
@@ -175,6 +179,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
     return {
       convertedAcq,
       estDeduction,
+      deductionPct: `${deductionRate * 100}%`,
       preApprovalGain,
       postApprovalGain,
       settlementDirection: (asset.redevSettlementDirection === "receive" ? "receive" : "pay") as "pay" | "receive",
@@ -196,6 +201,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
     asset.redevSettlementDirection,
     asset.actualSalePrice,
     asset.buyerPaysTransferTax,
+    deductionRate,
   ]);
 
   /**
@@ -489,6 +495,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
 interface LandContribPreview {
   convertedAcq: number;
   estDeduction: number;
+  deductionPct: string;
   preApprovalGain: number;
   postApprovalGain: number | null;
   rights: number;
@@ -607,7 +614,7 @@ function LandContribValuationContent({ asset, onChange, preview, isFractionalSpl
           </p>
           <p className="text-amber-700 font-mono tabular-nums dark:text-amber-300">= <FormulaText value={preview.formula} /> = {fmt(preview.convertedAcq)}</p>
           <p className="text-amber-700 dark:text-amber-300">
-            개산공제 (§163⑥) = {fmt(preview.acq)} × 3% = {fmt(preview.estDeduction)}
+            개산공제 (§163⑥) = {fmt(preview.acq)} × {preview.deductionPct} = {fmt(preview.estDeduction)}
           </p>
           <p className="text-amber-700 dark:text-amber-300">
             인가전 양도차익 = 권리가액 {fmt(preview.rights)} − 환산취득가 {fmt(preview.convertedAcq)} − 개산공제 {fmt(preview.estDeduction)} ={" "}

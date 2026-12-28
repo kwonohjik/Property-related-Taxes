@@ -432,10 +432,8 @@ export function meetsOneHouseResidenceRequirement(
  */
 export function resolveExemptionHoldingStartDate(input: ExemptionReqInput): Date {
   // §154⑤ 단서(2021-01-01~2022-05-09 양도) 최종 1주택 재기산은 아래 기산일보다 늦으면 그날부터(OH-22).
-  return applyFinalOneHouseRestart(
-    input,
-    excludeNonHousingUseHoldingPeriod(input, excludeNonResidentHoldingPeriod(input, resolveBaseHoldingStartDate(input))),
-  );
+  const base = resolveBaseHoldingStartDate(input);
+  return applyFinalOneHouseRestart(input, excludeNonHousingUseHoldingPeriod(input, excludeNonResidentHoldingPeriod(input, base), base));
 }
 
 /**

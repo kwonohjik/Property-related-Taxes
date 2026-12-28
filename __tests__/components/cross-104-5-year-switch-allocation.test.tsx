@@ -94,6 +94,7 @@ vi.mock("@/lib/calc/cross-104-5-allocation", () => {
     best,
     candidates: [best],
     failures: [],
+    outsideBasicDeduction: { used: 0, saved: { realEstate: 0, otherAsset: 0 }, consistent: true },
     crossLoss: {
       appliedAcrossEngines: true,
       assets: [

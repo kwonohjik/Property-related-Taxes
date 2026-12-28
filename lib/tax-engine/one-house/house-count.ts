@@ -313,10 +313,13 @@ export function buildOneHouseCountBreakdown(p: {
     });
   }
 
+  // N-16 — ⑳ 카드로만 넣은 합가 상대 쪽 임대는 `p.total`(명부)에 없다. 위에서 제외 줄을 실었으므로 총수에 넣고 센다(명부 경로와 같게).
+  const total = p.total + (p.mergeRentalCarveout && !p.mergeRentalCarveout.rentalRowId ? 1 : 0);
+
   return {
-    total: p.total,
+    total,
     // 음수 방지는 `runHouseCountExclusionStep`과 같은 규약(`Math.max(… , 0)`).
-    countedForExemption: Math.max(p.total - excluded.length, 0),
+    countedForExemption: Math.max(total - excluded.length, 0),
     excluded: excluded.map(locate),
     ...(notApplied.length > 0 ? { notApplied: notApplied.map(locate) } : {}),
   };

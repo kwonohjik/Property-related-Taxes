@@ -7,7 +7,9 @@
 import { judgmentSaleIsHousing, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { judgmentNonResidentPeriodVisible } from "./one-house-non-resident";
 import { judgmentUsageConversionStart } from "./one-house-judgment-section-scope";
-import { nonHousingUseRuleIssues, type NonHousingUseRuleIssue } from "./non-housing-use-rules";
+import { nonHousingUseRuleIssues, sameHouseholdHoldingStartOf, type NonHousingUseRuleIssue } from "./non-housing-use-rules";
+import { buildSameHouseholdInheritancePayload } from "./transfer-tax-api-helpers";
+import { buildGiftHouseholdPayload, giftHouseholdFactErrors } from "./gift-household-payload";
 
 type Form = Pick<
   OneHouseJudgmentFormData,
@@ -30,6 +32,22 @@ export function buildNonHousingUsePayload(form: Form) {
     : {};
 }
 
+/** 동일세대 상속·증여의 세대 보유 시작일 — ④(`one-house-exemption-api.ts`)가 싣는 조각과 같은 값으로 읽는다. */
+export function judgmentHouseholdHoldingStart(form: Pick<OneHouseJudgmentFormData, "assets">): string | undefined {
+  const primary = form.assets?.[0];
+  if (!primary) return undefined;
+  const acquisitionDate = primary.acquisitionDate;
+  if (primary.acquisitionCause === "inheritance") {
+    return sameHouseholdHoldingStartOf({
+      acquisitionDate,
+      acquisitionCause: "inheritance",
+      ...buildSameHouseholdInheritancePayload(primary),
+    });
+  }
+  if (giftHouseholdFactErrors(primary).length > 0) return undefined;
+  return sameHouseholdHoldingStartOf({ acquisitionDate, ...buildGiftHouseholdPayload(primary) });
+}
+
 type Issue = { field: string; message: string; severity: "error" | "warning" };
 
 /**
@@ -44,7 +62,9 @@ export function nonHousingUseFieldIssues(form: OneHouseJudgmentFormData): Issue[
   if (!end) issues.push({ field: "nonHousingUseEndDate", severity: "error", message: "다시 주택으로 바꾼 날(주거용 사용 개시일)을 입력하세요." });
   if (!start || !end) return issues;
   const fieldOf = (f: NonHousingUseRuleIssue["field"]) => (f === "startDate" ? "nonHousingUseStartDate" : f === "endDate" ? "nonHousingUseEndDate" : "nonHousingUse");
+  const householdStartDate = judgmentHouseholdHoldingStart(form);
   for (const i of nonHousingUseRuleIssues({
+    householdStartDate,
     startDate: start,
     endDate: end,
     acquisitionDate: form.assets?.[0]?.acquisitionDate ?? "",
@@ -57,7 +77,7 @@ export function nonHousingUseFieldIssues(form: OneHouseJudgmentFormData): Issue[
     judgmentNonResidentPeriodVisible(form) &&
     form.residentFromDate &&
     start < form.residentFromDate &&
-    (form.nonResidentStartDate || form.assets?.[0]?.acquisitionDate || "") < end
+    (form.nonResidentStartDate || householdStartDate || form.assets?.[0]?.acquisitionDate || "") < end
   ) {
     issues.push({
       field: "nonHousingUse",

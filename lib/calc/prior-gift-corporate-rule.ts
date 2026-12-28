@@ -40,27 +40,27 @@ export function checkCorporateGiftRule(gift: CorporateRuleInput): string | null 
   // 규칙 1: §13①2호 — 상속인 아닌 자여야 함
   if (gift.isHeir === true) {
     return (
-      `영리법인 사전증여 ${gift.giftDate} — beneficiaryType="corporate"는 isHeir=false여야 합니다 (§13①2호: 상속인 아닌 자 5년).`
+      `영리법인 사전증여 ${gift.giftDate} — 영리법인은 상속인이 아닌 수증자입니다 (§13①2호: 상속인 아닌 자 5년). 수증자를 다시 선택하세요.`
     );
   }
 
   // 규칙 2: §3의2② 면제 한도 계산용 — corporateGiftComputedTax > 0 필수
   if (!gift.corporateGiftComputedTax || gift.corporateGiftComputedTax <= 0) {
     return (
-      `영리법인 사전증여 ${gift.giftDate} — corporateGiftComputedTax(증여세 산출세액)는 필수입니다.`
+      `영리법인 사전증여 ${gift.giftDate} — 「⑩a 상속인외 증여세 산출세액」을 입력하세요.`
     );
   }
 
   // 규칙 3: §4의2③ — 법인세 부과로 증여세 미부과, 납부세액은 0이어야 함
   if (gift.giftTaxPaid > 0) {
     return (
-      `영리법인 사전증여 ${gift.giftDate} — giftTaxPaid는 0이어야 합니다 (§4의2③ 비과세, §28 증여세액공제로 별도 공제).`
+      `영리법인 사전증여 ${gift.giftDate} — 기납부 증여세는 0원이어야 합니다 (§4의2③ 비과세, §28 증여세액공제로 별도 공제).`
     );
   }
 
   // 규칙 4: doneeId 필수 (§3의2② 영리법인별 면제 배부에 사용)
   if (!gift.doneeId) {
-    return `영리법인 사전증여 ${gift.giftDate} — doneeId(수증자 Heir.id) 필수.`;
+    return `영리법인 사전증여 ${gift.giftDate} — 수증자를 선택하세요. 고를 영리법인이 없으면 1단계에서 먼저 추가하세요.`;
   }
 
   return null;

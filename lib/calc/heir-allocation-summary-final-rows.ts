@@ -9,6 +9,7 @@ import type { SummaryTableRow } from "@/lib/calc/heir-allocation-summary";
 import { ratePercent } from "@/lib/tax-engine/tax-utils";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { FILING_CREDIT_NOT_ON_TIME_LABEL } from "@/lib/tax-engine/credits/filing-credit";
 
 export interface FinalRowsContext {
   result: InheritanceTaxResult;
@@ -23,6 +24,7 @@ export interface FinalRows {
   rows: SummaryTableRow[];
   priorGiftOverflowShareTotal: number;
   otherCreditAllocatedTotal: number;
+  overDistributedTotal: number;
   culturalDeferralTotal: number;
   /** ⑭ 신고분 비율 — SummaryTableData.filingCreditReportedPortion */
   filingCreditReportedPortion: { base: number; total: number } | null;
@@ -55,6 +57,18 @@ export function buildFinalRows({ result, sumByHeirNoCorp, perHeirOf, get }: Fina
     });
   }
 
+  // ⑪ 합계가 배부할 산출세액보다 큰 구성에서 ⑮ 합계를 결정세액에 맞춘 조정 — 세액공제가 아니라 따로 적는다
+  const overDistributedTotal = sumByHeirNoCorp((id) => get(id)?.overDistributedTaxAdjustment);
+  if (overDistributedTotal > 0) {
+    rows.push({
+      rowId: "row-over-distributed-adjustment",
+      groupId: "final",
+      label: "산출세액보다 더 배부된 ⑪ 조정 (납부비율)",
+      total: overDistributedTotal,
+      perHeir: perHeirOf((id) => get(id)?.overDistributedTaxAdjustment),
+    });
+  }
+
   // ⑬ 차가감세액
   rows.push({
     rowId: "row-13-preFiling",
@@ -62,7 +76,7 @@ export function buildFinalRows({ result, sumByHeirNoCorp, perHeirOf, get }: Fina
     rowNo: "⑬",
     label: `차가감세액 (⑪ + *4 − ⑫c${priorGiftOverflowShareTotal > 0 ? " − 특례 초과분 재배부" : ""}${
       otherCreditAllocatedTotal > 0 ? ` − ${TAX_CREDIT.INH_FOREIGN_SHORT_TERM} 안분` : ""
-    })`,
+    }${overDistributedTotal > 0 ? " − ⑪ 조정" : ""})`,
     total: sumByHeirNoCorp((id) => get(id)?.preFilingCreditTax) || null,
     perHeir: perHeirOf((id) => get(id)?.preFilingCreditTax),
   });
@@ -89,12 +103,15 @@ export function buildFinalRows({ result, sumByHeirNoCorp, perHeirOf, get }: Fina
   const wholeBase = result.creditDetail?.filingCreditBase ?? 0;
   const filingCreditReportedPortion = filedBase !== undefined && filedBase < wholeBase ? { base: filedBase, total: wholeBase } : null;
   const filedPart = filingCreditReportedPortion ? " × 신고분 비율" : "";
+  // 기한 내 신고가 아니면 §69 공제 자체가 없다 — 산식 라벨은 0원과 맞지 않는다(세액공제 리뷰 N-62)
+  const notOnTime = result.creditDetail?.breakdown?.some((s) => s.label === FILING_CREDIT_NOT_ON_TIME_LABEL) ?? false;
   rows.push({
     rowId: "row-14-filingCredit",
     groupId: "final",
     rowNo: "⑭",
-    label:
-      culturalDeferralTotal > 0
+    label: notOnTime
+      ? "신고세액공제 (법정신고기한 내 신고가 아니라 공제 없음)"
+      : culturalDeferralTotal > 0
         ? `신고세액공제 ((⑬ − 징수유예)${filedPart} × ${filingRate})`
         : `신고세액공제 (⑬${filedPart} × ${filingRate})`,
     total: sumByHeirNoCorp((id) => get(id)?.filingCredit) || null,
@@ -112,5 +129,5 @@ export function buildFinalRows({ result, sumByHeirNoCorp, perHeirOf, get }: Fina
     perHeir: perHeirOf((id) => get(id)?.finalTax),
   });
 
-  return { rows, priorGiftOverflowShareTotal, otherCreditAllocatedTotal, culturalDeferralTotal, filingCreditReportedPortion };
+  return { rows, priorGiftOverflowShareTotal, otherCreditAllocatedTotal, overDistributedTotal, culturalDeferralTotal, filingCreditReportedPortion };
 }

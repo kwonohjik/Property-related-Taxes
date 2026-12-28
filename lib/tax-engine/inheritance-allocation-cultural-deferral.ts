@@ -89,6 +89,10 @@ export function allocateCulturalDeferral(
   const weight = new Map(payers.map((id) => [id, i.perHeir[id].taxBaseShare]));
   const re = distribute(overflow, payers, weight, (id) => capOf(id) - (share.get(id) ?? 0));
   for (const [id, v] of re.alloc) share.set(id, (share.get(id) ?? 0) + v);
+  //    그래도 남으면 과세표준상당액이 0원이라 비율이 없는 사람(세대생략 할증만 있는 수유자)의 남은 ⑬에서 — 요약 기준과 맞춘다
+  const left = new Map(payers.map((id) => [id, capOf(id) - (share.get(id) ?? 0)]));
+  const last = distribute(re.remaining, payers, left, (id) => left.get(id) ?? 0);
+  for (const [id, v] of last.alloc) share.set(id, (share.get(id) ?? 0) + v);
 
   // 3. ⑭·⑮ 재계산 — 몫이 있는 납세의무자만
   let total = 0;
@@ -103,5 +107,5 @@ export function allocateCulturalDeferral(
     h.finalTax = h.preFilingCreditTax - h.filingCredit;
     total += s;
   }
-  return { total, redistributed: overflow - re.remaining, unallocated: re.remaining };
+  return { total, redistributed: overflow - last.remaining, unallocated: last.remaining };
 }

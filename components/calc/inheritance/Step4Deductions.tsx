@@ -24,6 +24,7 @@
  */
 
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
+import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import { useMemo, useState } from "react";
 import { FarmingEligibilitySection } from "./FarmingEligibilitySection";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -336,6 +337,8 @@ export function Step4({
                   currentValue={form.netFinancialAssets}
                   onApply={(v) => set({ netFinancialAssets: v })}
                   label="순 금융재산"
+                  // 비거주자는 §22·§18의3 공제가 없어 「계산에 전달됩니다」를 알릴 것이 없다
+                  warnWhenNoSource={form.decedentType !== "non_resident"}
                 />
             </div>
 
@@ -356,6 +359,7 @@ export function Step4({
                 currentValue={form.farmingAssetValue}
                 onApply={(v) => set({ farmingAssetValue: v })}
                 label="영농상속재산가액"
+                warnWhenNoSource={form.decedentType !== "non_resident"}
               />
               {/* 넣을 자산이 0건이면 제안 배지가 없다 — 빠진 사유는 여기서 보인다 */}
               {!autos.farming.isApplicable && autos.farming.notes && (
@@ -571,7 +575,7 @@ export function Step4({
                 value: "on_time",
                 label: "법정기한 내 신고 (정기신고)",
                 description:
-                  `상속개시일이 속하는 달의 말일부터 6개월 이내 신고 (§67① — 피상속인이 비거주자이거나 ${foreignAddressHeirCondition(form.deathDate)} 9개월 §67④) — 신고세액공제 3% 적용 · 일괄공제는 「기초공제 + 인적공제」와 5억원 중 큰 금액`,
+                  `상속개시일이 속하는 달의 말일부터 6개월 이내 신고 (§67① — 피상속인이 비거주자이거나 ${foreignAddressHeirCondition(form.deathDate)} 9개월 §67④) — 신고세액공제${form.deathDate ? ` ${filingCreditPercent(form.deathDate)}%` : ""} 적용 · 일괄공제는 「기초공제 + 인적공제」와 5억원 중 큰 금액`,
               },
               {
                 value: "late",

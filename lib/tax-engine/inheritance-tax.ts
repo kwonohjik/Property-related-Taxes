@@ -72,6 +72,7 @@ import { derivePriorGiftTaxBase } from "./inheritance-prior-gift-taxbase";
 import { buildSummaryCategory } from "./inheritance-asset-category";
 import { computeLegalShares } from "./inheritance-legal-share";
 import { isForProfitCorporate } from "./inheritance-gift-common";
+import { isInheritanceTaxPayer } from "./inheritance-gift-common";
 import { ratePercent } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { belowTaxBaseMinimumNote } from "./tax-base-minimum";
@@ -314,7 +315,7 @@ function computeInheritanceTax(
       deathDate: input.deathDate,
       // §69①2호 — 영리법인 면제(§3의2②)를 신고세액공제 기준에서 차감 (Path B fallback)
       corporateExemptionAmount,
-      // §30③ 「제28조에 따라 공제되는 증여세액」 — 영리법인 사전증여분도 §28 공제다(STEP 13.2 합산 뒤에도 사전증여분만)
+      // 특례·§29·§30 상한에서 먼저 뺀다. §30③ 「제28조에 따라 공제되는 증여세액」 — 영리법인 사전증여분도 §28 공제다(STEP 13.2 합산 뒤에도 사전증여분만)
       corporatePriorGiftCredit: corporateExemption?.priorGiftCreditAmount ?? 0,
       // §69①1호 — §74 징수유예액도 신고세액공제 기준에서 차감 (STEP 13.1·13.2 재계산도 같은 클로저)
       culturalHeritageDeferredTax: culturalHeritageDeferral.deferredTax,
@@ -352,11 +353,32 @@ function computeInheritanceTax(
         it.heirAllocations?.some((a) => a.heirId === h.id && a.amount > 0),
       ),
   );
+  // 재산을 받은 납부의무자(수유자·비영리법인·상속포기자)만 있는 신고 — 상속인이 없거나 모두 포기해도 상증법 §3의2①은 수유자를
+  //   「각자가 받았거나 받을 재산」 비율로 납부하게 한다(세액공제 리뷰 N-20). 받는 사람을 정하지 않은 재산이 있으면 나눌 비율이 없어 만들지 않는다.
+  const recognizedExempt = new Set((exemptionDetail?.itemResults ?? []).filter((r) => r.exemptAmount > 0).map((r) => r.ruleId));
+  const allAssigned = [
+    ...input.estateItems,
+    ...(input.exemptions ?? []).filter((e) => recognizedExempt.has(e.ruleId)),
+    ...(input.presumedItems ?? []).filter((p) => (presumedDetail?.items ?? []).some((r) => r.id === p.id && r.addedAmount > 0)),
+  ].every((it) => it.heirAllocations?.some((a) => a.amount > 0));
+  const payerReceives = input.heirs.some(
+    (h) =>
+      isInheritanceTaxPayer(h, input.heirs) &&
+      input.estateItems.some((it) => it.heirAllocations?.some((a) => a.heirId === h.id && a.amount > 0)),
+  );
+  const hasPayerBequest = payerReceives && allAssigned;
   const hasHeirAllocations =
     computeLegalShares(input.heirs).shares.length > 0 ||
     preGifts.some((g) => g.doneeId) ||
     input.heirs.some((h) => h.isGenerationSkipBeneficiary) ||
-    hasCorporateBequest;
+    hasCorporateBequest ||
+    hasPayerBequest;
+
+  if (payerReceives && !hasHeirAllocations) {
+    allWarnings.push(
+      "법정상속인이 없는데 받는 사람을 정하지 않은 재산(비과세 재산·추정상속재산 포함)이 있어 상속인별 배부표를 만들지 않았습니다 — 모든 재산의 받는 사람을 지정하면 배부표가 나옵니다. 결정세액은 그대로입니다.",
+    );
+  }
 
   // H-16: 레거시 전역 isGenerationSkip 경로(perHeirSurcharge 미산출)는 §27 할증을 특정 상속인·수유자에
   //   귀속할 수 없다. 이 경우 배부표를 만들면 §27 할증이 어느 상속인에게도 가산되지 않아 Σ perHeir.finalTax가
@@ -387,9 +409,11 @@ function computeInheritanceTax(
       filingCreditRate: creditResult.filingCreditRate!, // §69 연도율 — 요약 단일진실(항상 설정·3% 고정 회귀 방지)
       // §29·§30 실제 공제액(한도·§30③ 클램프 후) — 납세의무자 ⑬에서 납부비율로 안분 (영리법인 면제 재계산과 무관한 값)
       foreignTaxCredit: creditResult.foreignTaxCredit,
-      shortTermReinheritCredit: creditResult.shortTermReinheritAllocationCredit ?? creditResult.shortTermReinheritCredit,
+      shortTermReinheritCredit: creditResult.shortTermReinheritCredit,
       // 조특법 특례 증여세 중 요약 경로가 공제하지 않은 금액 — 배부표 비환급 고지의 상한(영리법인 몫 부족분과 구별)
       specialTreatmentNonRefundable: creditResult.specialTreatmentNonRefundable ?? 0,
+      specialTreatmentCredit: creditResult.specialTreatmentCredit,
+      creditCutByCap: creditResult.creditCutByCap,
       // §69①1호 — 징수유예 상속인별 몫(⑭ 기준 차감)
       culturalDeferral: {
         deferredTax: culturalHeritageDeferral.deferredTax,
@@ -418,7 +442,7 @@ function computeInheritanceTax(
       if (
         prev.foreignTaxCredit !== creditResult.foreignTaxCredit ||
         prev.shortTermReinheritCredit !== creditResult.shortTermReinheritCredit ||
-        prev.shortTermReinheritAllocationCredit !== creditResult.shortTermReinheritAllocationCredit ||
+        prev.creditCutByCap !== creditResult.creditCutByCap ||
         // 일반 §28이 후단 한도로 바뀌면 특례 비환급액도 바뀐다 — 배부 비환급 상한(specialTreatmentNonRefundable)을 최신 값으로
         prev.specialTreatmentNonRefundable !== creditResult.specialTreatmentNonRefundable
       ) {

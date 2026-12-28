@@ -60,6 +60,7 @@ import { sellingHouseOriginIssue } from "./selling-house-origin-scope";
 import { sellingOriginHouseRows } from "./card-rental-house-count";
 import { duplicateOwnedUnavoidableOutsideCapitalRows } from "./house-row-required-issues";
 import { housesOwnedAtTransfer } from "./household-house-count";
+import { rentalRosterCountIssue } from "./rental-roster-count-issue";
 import { houseRowSurchargeAxisIssue } from "./transfer-tax-validate-surcharge-axis";
 import { collectSellingHouseSurchargeIssues } from "./transfer-tax-validate-surcharge-axis";
 import { legacyOutsideCapitalUndated } from "./legacy-outside-capital";
@@ -153,6 +154,9 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   }
 
   const houses = form.houses ?? [];
+  // §155⑳ 카드 호 수를 넘는 「장기임대」 행 — 판정 메뉴 ⑧과 같은 leaf(N-07).
+  const rentalCount = rentalRosterCountIssue(form, form.assets?.[0]);
+  if (rentalCount) issues.push({ step, message: fieldError(`houses.${rentalCount.rowIndex}`, rentalCount.message) });
   // §155④⑤ 합가 전 소유 쪽 — 판정 메뉴와 같은 게이트·같은 분류(PR-2 2026-10-05).
   //   합가일이 없으면 undefined(묻지 않는다). 「모름」은 엔진에서 불성립이 되므로 차단한다
   //   (merge-composition-unknown-unfavorable.plan.md §3-3 · memory `feedback_unknown_fact_applies_unfavorably`).

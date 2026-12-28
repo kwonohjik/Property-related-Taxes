@@ -342,7 +342,7 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
   vehicleDeregistrationDate?: string;
   /** 외국에 주소를 둔 상속인이 있음 — §9⑦2호 말소등록 기한 9개월 */
   hasOverseasHeir?: boolean;
-  /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2, 2026.6.1. 이후). standardValue(부속토지)·wholeHouseStandardValue(전체 주택) 필수 */
+  /** 주택의 부속토지만 취득 — 저가 거래 차액을 전체 주택으로 환산(영 §11의3·§18의2, 2026.6.1. 이후). standardValue(부속토지)·wholeHouseStandardValue(전체 주택) 필수. 증여는 §13의2② 3억원 판정이 갈릴 때 전체 주택 값 필수(영 §28의6①) */
   isHouseLandOnly?: boolean;
   /** 특수관계인 여부 (지방세기본법 §2④ 기준) */
   isRelatedParty?: boolean;

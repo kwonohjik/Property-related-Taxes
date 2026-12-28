@@ -60,7 +60,7 @@ const CASES = [
 
 describe("MG-1 ⑤·④·⑧이 같은 게이트를 쓴다", () => {
   for (const c of CASES) {
-    it(`${c.name} → 칸 ${c.visible ? "있음" : "없음"} · 전송 ${c.visible ? "함" : "안 함"} · ③ 경고 ${c.visible ? "있음" : "없음"}`, () => {
+    it(`${c.name} → 칸 ${c.visible ? "있음" : "없음"} · 전송 ${c.visible ? "함" : "안 함"} · ③ 경고 ${c.over.houses.length > 0 ? "있음" : "없음"}`, () => {
       const f = form(c.over as unknown as Partial<OneHouseJudgmentFormData>);
       expect(judgmentMergeInputVisible(f)).toBe(c.visible);
 
@@ -77,7 +77,8 @@ describe("MG-1 ⑤·④·⑧이 같은 게이트를 쓴다", () => {
 
       // 인덱스 2 = ③ 보유 주택 화면(`validateStepByIndex` 매핑)
       const warned = validateStepByIndex(f, 2).some((e) => e.field === "marriageDate");
-      expect(warned).toBe(c.visible);
+      // N-12 — 경고 문구는 §155④·⑤ 안내라 주택 1채 + 권리(§156의2⑧⑨ 축)에는 칸이 있어도 내지 않는다
+      expect(warned).toBe(c.visible && c.over.houses.length > 0);
     });
   }
 });

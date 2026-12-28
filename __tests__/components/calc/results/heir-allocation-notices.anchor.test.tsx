@@ -119,7 +119,7 @@ describe("⑫c 산식 라벨·계산 근거 카드 — 특례분은 한도(ⓑ) 
   it("초과분이 있으면 ⓔ(배부한 금액)를 보이고 ⑫c = ⓒ + ⓓ − ⓔ", () => {
     const r = calcInheritanceTax(mk(HEIRS, [apt(6e9)], [SPECIAL_OVER]));
     const card = txt(show(HeirGiftCreditDetailCard, { result: r, heirs: HEIRS }));
-    expect(card).toContain("ⓔ ⓓ 중 ⑪ + 할증을 넘어 다른 납세의무자에게 배부한 금액");
+    expect(card).toContain("ⓔ ⓓ 중 ⑪ + 할증을 넘어 이 사람에게서 빼지 않은 금액");
     expect(card).toContain("208,371,247");
     expect(card).toContain("장남 ⑫c 사전증여세액공제 = ⓒ + ⓓ − ⓔ");
     expect(card).toContain("41,628,753");

@@ -48,6 +48,9 @@ import { urbanRedevFieldFlags } from "@/lib/calc/acquisition-urban-redev-fields"
 import { acquisitionTimingToday } from "@/lib/tax-engine/acquisition-timing";
 import { isInheritedVehicleExemptForm } from "@/lib/calc/acquisition-inherited-vehicle-fields";
 import { burdenedGiftSpecialRateIssue } from "@/lib/tax-engine/acquisition-burdened-special-rate";
+import { formGiftStandardValueIssue } from "@/lib/calc/acquisition-gift-std-fields";
+import { formGiftWholeValueIssue } from "@/lib/calc/acquisition-gift-std-fields";
+import { formGiftHouseLandIssue } from "@/lib/calc/acquisition-gift-std-fields";
 
 /**
  * 단계 공통 cross-field 검증.
@@ -83,6 +86,18 @@ export function validateAcquisitionCrossFields(
   // `constructionCost`)과 같은 칸을 본다 — ㎡당 단가 입력도 총액이 `standardValue`에 채워진다.
   if (step === 1) {
     const msg = missingTaxBaseSourceMessage(form);
+    if (msg) return msg;
+  }
+
+  // ── step 1 (물건 상세)·step 4 (세율특례까지 고른 뒤) — 조정대상지역 증여 중과의 3억 판정. ⑫와 같은 술어 ──
+  if (step === 1 || step === 4) {
+    const msg = formGiftHouseLandIssue(form) ?? formGiftStandardValueIssue(form);
+    if (msg) return msg;
+  }
+
+  // ── step 5 (지분 칸) — 지분 취득의 3억 판정은 전체 주택 시가표준액. ⑫와 같은 술어 ──
+  if (step === 5) {
+    const msg = formGiftWholeValueIssue(form);
     if (msg) return msg;
   }
 

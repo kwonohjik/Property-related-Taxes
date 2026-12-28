@@ -193,7 +193,7 @@ jobs:
       - name: Lint
         run: npm run lint
 
-  # ── job 2: 단위 테스트 (4샤드 병렬) ─────────────────────────────────────
+  # ── job 2: 단위 테스트 (6샤드 병렬) ─────────────────────────────────────
   #
   # pre-push는 범위 선택 테스트만 돌린다(`scripts/select-test-scope.sh`) → CI는 전체를 돌려
   # 그 갭을 메운다. 범위를 좁히면 pre-push의 재탕이 되므로 **좁히지 않고 샤딩으로** 줄인다.
@@ -201,10 +201,10 @@ jobs:
   # 실측(2026-08-25, 로컬 전건 1482파일): `--shard=1/4`가 CPU 1305초의 정확히 1/4인 328초를
   # 가져갔다 — 파일 단위 균등 분할이 잘 먹는다. CI 2 worker 기준 샤드당 ~155초 + 준비 ~28초.
   #
-  # ⚠️ **샤드 수를 바꾸면 아래 `--shard=N/4`의 분모도 함께** 바꿔야 한다. 어긋나면 일부
+  # ⚠️ **샤드 수를 바꾸면 아래 `--shard=N/6`의 분모도 함께** 바꿔야 한다. 어긋나면 일부
   #    테스트가 어느 샤드에도 안 들어가 **조용히 실행되지 않는다**(E2E와 같은 함정).
   test:
-    name: test (${{ matrix.shard }}/4)
+    name: test (${{ matrix.shard }}/6)
     # 최상위 E2E spec만 바뀐 PR은 생략한다(vitest 결과가 master와 같다). 판정 실패 시 전체.
     needs: scope
     if: ${{ !cancelled() && github.event.pull_request.draft == false && (needs.scope.result != 'success' || needs.scope.outputs.vitest == 'full') }}
@@ -213,13 +213,14 @@ jobs:
     #   (가장 느린 샤드 3은 vitest 단계만 806초 + 준비 ~90초). 종전 근거(run 32782638501: 259~287초, 3배 여유로 15분)는
     #   테스트가 1482 → 4,070여 파일로 늘며 낡아 **한도에 붙었다** — p95의 약 1.8배, E2E 샤드와 같은 25분으로 올린다.
     # ⚠️ 로컬 Mac 수치로 조정하지 말 것 — 러너가 다르면 다른 숫자다(#1059의 교훈). 상세: docs/00-pm/ci-pipeline.md 「test 4샤드가 15분 한도에 붙었다」.
+    # 2026-12-27: 4샤드가 13~25분이 되어 #4916·#4918에서 25분 제한으로 취소 → 한도는 두고 4 → 6샤드.
     timeout-minutes: 25
     strategy:
       # 한 샤드가 깨져도 나머지를 끝까지 돌린다 — 실패가 한 샤드에 몰렸는지 전반적인지가
       # 원인 판단을 가른다.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
 
@@ -231,8 +232,8 @@ jobs:
       - name: Install deps (fresh)
         run: npm ci
 
-      - name: Test 샤드 ${{ matrix.shard }}/4 (전체 중)
-        run: npx vitest run --shard=${{ matrix.shard }}/4
+      - name: Test 샤드 ${{ matrix.shard }}/6 (전체 중)
+        run: npx vitest run --shard=${{ matrix.shard }}/6
 
   # ── job 2: E2E (12샤드 병렬) ────────────────────────────────────────────
   #
@@ -457,7 +458,7 @@ jobs:
           }
           expect "CI 범위 판정" success "$SCOPE"
           if [ "$WANT_CHECK" = skip ]; then expect "typecheck + lint" skipped "$GOT_CHECK"; else expect "typecheck + lint" success "$GOT_CHECK"; fi
-          if [ "$WANT_VITEST" = skip ]; then expect "test 4샤드" skipped "$GOT_TEST"; else expect "test 4샤드" success "$GOT_TEST"; fi
+          if [ "$WANT_VITEST" = skip ]; then expect "test 6샤드" skipped "$GOT_TEST"; else expect "test 6샤드" success "$GOT_TEST"; fi
           case "$WANT_E2E" in
             full)  E=success; C=skipped ;;
             specs) E=skipped; C=success ;;

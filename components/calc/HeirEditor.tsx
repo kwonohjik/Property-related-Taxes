@@ -632,6 +632,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           heir={heir}
           index={index}
           allHeirs={allHeirs}
+          deathDate={deathDate}
           set={set}
         />
       )}

@@ -86,7 +86,7 @@ export function resolveMixedUseRentalResidence(asset: MixedUseAssetInput, parsed
   const composition = resolveRentalResidenceComposition(source, parsedRates, generalDate);
   const unmet = resolvePrhpUnmet(source, composition);
   const roster = (source.houses ?? []).length > 0;
-  const notices = rentalNoticesForEarlyReturn(source, unmet);
+  const notices = rentalNoticesForEarlyReturn(source, unmet, composition.status === "met" ? composition.confirmNotice : undefined);
 
   if (unmet) {
     const reason = unmet.kind === "requirement" ? rentalUnmetReasonText(unmet.eligibility) : unmet.reason;

@@ -170,3 +170,27 @@ describe("N-02 계산기 — 판정 메뉴에서 넘긴 같은 사실", () => {
     expect(k.result.totalTax).toBe(0);
   });
 });
+
+describe("Q-7 — 상가·토지 원조합원 + 대체주택은 계산을 유지하고 「확인 필요」를 고지한다", () => {
+  const HINT = "주택이 아닌 부동산을 제공한 원조합원";
+  async function calc(origin: Origin) {
+    const c = menu(origin);
+    return withToday(c.today, async () => {
+      const t = handoff(buildCaseForm(c));
+      t.assets[0] = { ...t.assets[0], fixedAcquisitionPrice: "500000000" };
+      return runCalc(t);
+    });
+  }
+  it("판정 메뉴 — 비과세 + 판정 보류 고지 · 원조합원(주택)에는 없다", async () => {
+    const o = await observeCase(menu("original_non_house"));
+    expect(o.isExempt).toBe(true);
+    expect(o.undetermined).toContain("156-2-5-non-house-origin-unverified");
+    expect((await observeCase(menu("original_house"))).undetermined).not.toContain("156-2-5-non-house-origin-unverified");
+  });
+  it("계산기 — 0원 유지 + 경고 1건 · 원조합원(주택)에는 없다", async () => {
+    const k = await calc("original_non_house");
+    expect(k.result.totalTax).toBe(0);
+    expect(((k.result.warnings ?? []) as string[]).filter((w) => w.includes(HINT))).toHaveLength(1);
+    expect((((await calc("original_house")).result.warnings ?? []) as string[]).some((w) => w.includes(HINT))).toBe(false);
+  });
+});

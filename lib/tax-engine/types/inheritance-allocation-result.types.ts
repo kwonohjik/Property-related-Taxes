@@ -150,9 +150,15 @@ export interface HeirTaxBreakdown {
   priorGiftTimeBarredTax?: number;
   /**
    * 특례 증여세액이 이 상속인의 ⑪ + 할증을 넘어 ⑫c에서 잘라 낸 금액(잘라 낸 뒤 ⑫c 특례분 = priorGiftSpecialCredit).
-   * 잘라 낸 금액은 다른 납세의무자에게 납부비율로 배부한다(그쪽 priorGiftOverflowShare). 잘림이 없으면 undefined.
+   * 잘라 낸 금액은 비환급분(priorGiftSpecialNonRefundable)을 뺀 나머지를 다른 납세의무자에게 납부비율로 배부한다
+   * (그쪽 priorGiftOverflowShare). 잘림이 없으면 undefined.
    */
   priorGiftSpecialCut?: number;
+  /**
+   * 위 금액 중 공제할 산출세액이 남지 않아 공제하지 않은(환급하지 않는) 특례 증여세 — 배부하지 않는다. 없으면 undefined.
+   * 2026-12-28 전 이력에는 없다(그때는 다른 납세의무자에게 먼저 배부하고 남은 금액을 비환급으로 봤다).
+   */
+  priorGiftSpecialNonRefundable?: number;
   /** 다른 상속인의 특례 ⑫c 초과분(priorGiftSpecialCut) 중 이 납세의무자에게 납부비율로 배부된 금액. ⑬에서 뺀다. 없으면 undefined */
   priorGiftOverflowShare?: number;
   /**
@@ -161,6 +167,11 @@ export interface HeirTaxBreakdown {
    * 직접 정한 해석례는 없다(확인 필요) — 결과 화면이 고지한다.
    */
   otherCreditShare?: number;
+  /**
+   * ⑪ 합계가 배부할 산출세액보다 커진 구성(간접배부 음수·나목 0 이하 등)에서 ⑮ 합계를 결정세액에 맞추려고 ⑬에서 뺀 금액.
+   * 세액공제가 아니다. 요약에서 상한 때문에 §29·§30을 줄인 결과에서만 생기고, 0보다 클 때만 채운다.
+   */
+  overDistributedTaxAdjustment?: number;
   /**
    * 상증법 §69①1호 — 이 납세의무자 ⑭ 기준에서 뺀 §74 징수유예 몫. ⑭ = round((⑬ − 이 값) × 율), ⑮ = ⑬ − ⑭.
    * 문화유산을 받은 상속인에게 귀속하고 넘치면 다른 납세의무자에게 납부비율로 재배부(귀속 방식 확인 필요).
@@ -246,6 +257,8 @@ export interface HeirAllocationResult {
    * 배부표 ㉡ 「공과금·채무 합산 입력」 행의 표시 조건·합계. 합산 입력이 없거나 비거주자면 undefined.
    */
   aggregateDebtTotal?: number;
+  /** 법정상속인이 없어 받은 재산의 비율로 나눈 채무·공과금·장례비 합(부담할 사람을 정하지 않은 분). 없으면 undefined */
+  debtsByReceivedTotal?: number;
   /**
    * §28① 단서 후단 — 상속세 과세가액 5억원 이하(2016.1.1. 이후 상속개시분)라 ⑩c·⑫c 증여세액공제를 모두 하지 않았다.
    * 결과 카드 배제 사유 표시용 echo. 해당 없으면 undefined.
@@ -273,18 +286,22 @@ export interface HeirAllocationResult {
    * 0이면 생략.
    */
   otherCreditRedistributed?: number;
+  /** §29·§30 중 비율대로 나누고 남아, 과세표준상당액이 0원인 납세의무자의 ⑬(세대생략 할증)에서 뺀 금액 합. 없으면 undefined */
+  otherCreditZeroShare?: number;
   /**
    * 납세의무자 ⑬을 모두 0으로 만들어도 남아 배부하지 못한 §29·§30 공제 합. 0이면 생략.
    * 2026-12-20 전 이력은 특례 ⑫c 초과분의 남은 금액(지금의 specialCreditNonRefundable)도 여기에 합쳐져 있다.
    */
   otherCreditUnallocated?: number;
   /**
-   * 특례(창업자금·가업승계) 증여세 중 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액 — 공제할 증여세액이 상속세 산출세액보다
+   * 특례(창업자금·가업승계) 증여세 중 요약 경로가 공제하지 않아 상속인별 표에서도 뺀 금액 — 공제할 증여세액이 상속세 산출세액보다
    * 많은 차액이라 조특법 §30의5⑩ 후단(§30의6 준용) 「환급하지 아니한다」. 0이면 생략.
    */
   specialCreditNonRefundable?: number;
   /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합(조특법 §30의5⑩·§30의6⑤). 0이면 생략. */
   priorGiftOverflowTotal?: number;
+  /** 위 금액 중 수증자를 고르지 않아 표에 없는 특례 증여세 공제 — 납세의무자가 납부비율로 나눠 뺀다. 0이면 생략 */
+  unlistedSpecialCredit?: number;
   /** §69①1호 — 납세의무자에게 귀속한 §74 징수유예 몫 합(징수유예가 있을 때만) */
   culturalDeferralTotal?: number;
   /** 징수유예 몫 중 수령 상속인 ⑬을 넘거나 비납세자가 받아 다른 납세의무자에게 다시 배부한 금액 합. 0이면 생략 */
