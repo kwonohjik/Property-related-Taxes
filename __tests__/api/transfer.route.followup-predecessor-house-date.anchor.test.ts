@@ -132,7 +132,7 @@ describe("§156의2 · §156의3 일시적 특례 — 종전주택 취득일 = �
     expect({ total: c.total, note: c.predecessorNote }).toEqual({ total: 0, note: false });
   });
 
-  it("원조합원 × 조합원입주권 §156의2④(3년 경과) — 직접 해석이 있어 확인 필요 없음 · 자가 재건축은 확인 필요", async () => {
+  it("원조합원 · 자가 재건축 × 조합원입주권 §156의2④(3년 경과) — 둘 다 확인 필요(원조합원의 직접 해석은 재건축 주택뿐이고 재개발은 입력으로 가를 수 없다)", async () => {
     // 양도 주택 사용승인 2022-05-01 · 입주권 2017-01-15(그 전에 취득) → 2025-06-01 양도, ④ 완성 후 이사 · 거주 선언
     const form = { rightThreeYearExceptionKind: "new_house", rightNewHouseCompletionDate: "2024-05-01", rightMovedInWithin3Years: true, rightResidedOneYearOrMore: true };
     const of = (asset: Obj) =>
@@ -140,7 +140,11 @@ describe("§156의2 · §156의3 일시적 특례 — 종전주택 취득일 = �
     const member = of({ ...MEMBER });
     expect(rightThreeYearExceptionVisible(member), "⑤ 3년 경과 예외 카드 — 헐기 전 날짜 뒤에 취득한 권리").toBe(true);
     const m = await calc(member);
-    expect({ total: m.total, note: m.predecessorNote }).toEqual({ total: 0, note: false });
+    expect({ total: m.total, note: m.predecessorNote }).toEqual({ total: 0, note: true });
+    // 원조합원 문구 — 직접 해석의 범위(재건축)와 확인이 필요한 경우(재개발)를 말한다
+    const text = m.warnings.find((w) => w.includes(NOTE))!;
+    expect(text).toContain("재개발");
+    expect(text).toContain("서면-2020-부동산-6134");
     const s = await calc(of({ ...SELF }));
     expect({ total: s.total, note: s.predecessorNote }).toEqual({ total: 0, note: true });
     // 대조 — 일반 취득은 카드가 닫히고 과세
@@ -175,13 +179,16 @@ describe("§156의2 · §156의3 일시적 특례 — 종전주택 취득일 = �
     expect((await calc(calcForm({ rights }))).total).toBeGreaterThan(0);
   });
 
-  it("대조 — 세대 합침 · 상속 입주권 경로는 「취득일」로 판정한다(이번 결정 범위 밖)", async () => {
-    // 상속 권리 1 + 상속 외 권리 1(§156의2⑦ 모양) — 헐기 전 날짜를 넣어도 판정이 같다
-    const inherited: Obj = { ...right("2019-01-10"), id: "r0", isInherited: true, inheritedDate: "2019-01-10", decedentSameHouseholdAtInheritance: false };
+  it("대조 — 상속 입주권 ⑦ · ⑤(상속 권리 1 + 상속 외 권리 1)는 「취득일」로 판정한다(이번 결정 범위 밖)", async () => {
+    // 상속(2021-01-10)은 사용승인 뒤라 「상속개시 당시 보유한 주택」 요건이 선다. 상속 외 분양권(2021-03-01)은 헐기 전 날짜에서만 1년이 지난다.
+    const inherited: Obj = { ...right("2021-01-10"), id: "r0", isInherited: true, inheritedDate: "2021-01-10", decedentHouseholdSeparate: true, decedentSameHouseholdAtInheritance: false };
     const rights = [inherited, presale("2021-03-01")];
     const withDate = await calc(calcForm({ asset: SELF, rights }));
     const without = await calc(calcForm({ rights }));
     expect(withDate.total).toBe(without.total);
+    expect(without.total).toBeGreaterThan(0);
+    // 시료 확인 — 「취득일」 자체가 헐기 전 날짜면 1년 요건을 넘어 비과세다(⑦ 모양이 성립한 시료)
+    expect((await calc(calcForm({ asset: { acquisitionDate: PREDECESSOR }, rights }))).total).toBe(0);
   });
 
   it("판정 메뉴 ⑧ — 권리만 있는 세대도 갈래를 고르고 날짜를 비우면 막는다", () => {

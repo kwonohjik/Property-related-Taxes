@@ -50,7 +50,7 @@ const RIGHT_SPECIALS = `조합원입주권·분양권 일시적 특례(${TRANSFE
 /** 분양권·입주권 행이 있을 때 붙이는 문장 */
 const rightsNote = (hasRights: boolean) =>
   hasRights
-    ? ` ${RIGHT_SPECIALS}의 종전주택 취득일에도 이 날짜를 씁니다 — 「취득일」로 보면 결론이 달라지고 그 경우를 직접 다룬 해석이 없으면 결과에 확인 필요가 표시됩니다.`
+    ? ` ${RIGHT_SPECIALS}의 종전주택 취득일에도 이 날짜를 씁니다 — 「취득일」로 보면 결론이 달라지는 경우에는 결과에 확인 필요와 직접 해석의 범위가 표시됩니다.`
     : "";
 const selfRebuildHint = ({ noHouseRows, hasRights, hideSurchargeInputs }: HintScope) =>
   // SR1225-144 (결정 Q-52) — 위기 취득 특례 판정일을 더한다
