@@ -38,6 +38,7 @@ import { reductionWholeHouseValue } from "@/lib/tax-engine/acquisition-reduction
 import { giftSurchargeStandardValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
 import { giftSurchargeWholeValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
 import { houseLandForGiftOnly } from "@/lib/tax-engine/acquisition-gift-std-value";
+import { wholeHouseShare } from "@/lib/tax-engine/acquisition-reduction-whole-value";
 import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
 import { regionalHousingReductionShape } from "@/lib/validators/acquisition-input-regional";
 import { businessReductionShape } from "@/lib/validators/acquisition-input-business";
@@ -416,7 +417,8 @@ export const acquisitionTaxInputSchema = z.object({
   inheritedVehicleExempt: z.enum(INHERITED_VEHICLE_EXEMPTS).optional(), // 사용할 수 없는 차량의 상속 비과세(§9⑦)
   vehicleDeregistrationDate: dateStr.optional(),
   hasOverseasHeir: z.boolean().optional(),
-  isHouseLandOnly: z.boolean().optional(), // 주택의 부속토지만 취득(영 §11의3·§18의2)
+  isHouseLandOnly: z.boolean().optional(), // 주택의 부속토지만 취득(§11①8호 구간 환산 · 영 §11의3·§18의2)
+  isHouseLandBuildingOwner: z.boolean().optional(), // 건물 소유자·배우자·직계가 취득(§11④)
   isRelatedParty: z.boolean().optional(),
 
   // ─── 주택 관련 ───
@@ -738,7 +740,7 @@ export const acquisitionTaxInputSchema = z.object({
     const small = smallHouseRequirementIssue({
       areaSqm: d.areaSqm,
       // 공유지분은 주택 전체 가액(지분 가액 ÷ 지분율)으로 — 엔진·⑧과 같은 값(조세심판원 2025지2487)
-      acquisitionValue: reductionWholeHouseValue(d.reportedPrice, d.acquisitionOwnershipShare),
+      acquisitionValue: reductionWholeHouseValue(d.reportedPrice, wholeHouseShare(d)),
       isMetropolitanRegion: d.isMetropolitanRegion,
     });
     if (small) {

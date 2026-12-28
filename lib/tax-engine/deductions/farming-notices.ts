@@ -9,18 +9,17 @@ import { farmingWholeTransferCheck } from "@/lib/calc/farming-asset-eligibility"
 import { farmingRequiresWholeTransfer } from "@/lib/calc/farming-asset-eligibility";
 import { FARMING_WHOLE_TRANSFER_INFO } from "@/lib/calc/farming-asset-eligibility";
 import { formatOutOfRange } from "@/lib/calc/farming-residence-check";
+import { farmingIncomeArticle, hasFarmingGrossReceiptTest } from "../data/farming-income-article";
 import { isHeirIncomeTestExempt } from "./inheritance-farming-deduction";
 import { resolveEffectiveQualifiedHeirIds } from "./inheritance-farming-deduction";
 import type { FarmingInheritanceInput } from "../types/inheritance-farming.types";
 import type { ExemptionItemResult } from "../types/inheritance-exemption.types";
 import type { InheritanceDeductionResult, InheritanceTaxInput } from "../types/inheritance-gift.types";
 
-/** §16⑭(총수입금액 기준 포함) 신설·시행일 — 그 전의 3,700만원 규정은 §16④ 단서 */
-const SEC16_14_FROM = "2026-02-27";
-
 /** 소득을 보지 않은 상속인이 있는 경우 — 직접 해석례 없음 */
 export function farmingHeirIncomeExemptNotice(deathDate: string): string {
-  const [what, basis] = deathDate >= SEC16_14_FROM ? ["3,700만원 소득·총수입금액은", "§16③·⑭"] : ["3,700만원 소득은", "§16③·④"];
+  const what = hasFarmingGrossReceiptTest(deathDate) ? "3,700만원 소득·총수입금액은" : "3,700만원 소득은";
+  const basis = `§16③·${farmingIncomeArticle(deathDate).paragraph}`;
   return `직접 영농 종사 요건이 없는 상속인(영농후계자 · 피상속인 65세 이전 사망 등)의 ${what} 배제 사유로 보지 않습니다 (상증령 ${basis}). 이 조합을 직접 다룬 해석례는 찾지 못했습니다(확인 필요).`;
 }
 
@@ -60,7 +59,7 @@ function heirIncomeSkipped(farming: FarmingInheritanceInput, deathDate: string):
     (a) =>
       qualified.includes(a.heirId) &&
       (a.hasDisqualifyingIncome === true ||
-        (a.hasDisqualifyingGrossReceipt === true && deathDate >= SEC16_14_FROM)) &&
+        (a.hasDisqualifyingGrossReceipt === true && hasFarmingGrossReceiptTest(deathDate))) &&
       isHeirIncomeTestExempt(farming, a, deathDate),
   );
 }

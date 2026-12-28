@@ -16,6 +16,9 @@ import { prefixedRefinementCtx } from "./gift-tax-input-refine";
 import { specialExclusionPriorsUnion } from "@/lib/tax-engine/gift-special-exclusion-gate";
 import { simultaneousSpecialTypeConflictIndex } from "@/lib/calc/special-treatment-exclusion-rule";
 import { SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE } from "@/lib/calc/special-treatment-exclusion-rule";
+import { earlierSameGroupGifts } from "@/lib/calc/gift-same-donor-answer";
+import { canBeDifferentPerson } from "@/lib/tax-engine/gift-prior-aggregation";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 // 영농상속공제 사후관리 스키마 — 800줄 정책으로 sibling 분리(2026-06-07)
 import {
   farmingPostMgmtInputSchema,
@@ -681,6 +684,17 @@ export const giftSimultaneousRequestSchema = giftTaxInputObjectSchema
     const conflictAt = simultaneousSpecialTypeConflictIndex([main.creditInput?.specialTreatment, ...subs.map((s) => s.creditInput?.specialTreatment)]);
     if (conflictAt > 0)
       ctx.addIssue({ code: "custom", path: ["simultaneousGiftForms", conflictAt - 1, "creditInput", "specialTreatment"], message: SIMULTANEOUS_SPECIAL_TYPE_CONFLICT_MESSAGE });
+    // §47② 동일인 건은 한 건으로 받는다 — ⑧ validateStep(3)과 같은 술어. 엔진의 방어 병합은 감정평가수수료 등을 첫 건 값만 쓴다
+    subs.forEach((sub, i) => {
+      if (canBeDifferentPerson(sub.donor) && sub.isDifferentDonorFromEarlier === true) return;
+      const [first] = earlierSameGroupGifts(sub.donor, main.donor, subs.slice(0, i));
+      if (!first) return;
+      ctx.addIssue({
+        code: "custom",
+        path: ["simultaneousGiftForms", i, "donor"],
+        message: `동시증여 건 ${i + 1}이 ${first.label}과 같은 동일인 그룹(${GIFT.AGGREGATION_SAME_PERSON})입니다. 동일인의 증여는 한 건으로 합산해 입력하세요.`,
+      });
+    });
     // 다건 경로 차단 조합 — calcSimultaneousGifts는 calcGiftTax(대납 미지원) 호출.
     // simultaneousGiftForms 있을 때 건 0 또는 추가 건의 donorPaysGiftTax=true 차단.
     if (data.simultaneousGiftForms && data.simultaneousGiftForms.length > 0) {

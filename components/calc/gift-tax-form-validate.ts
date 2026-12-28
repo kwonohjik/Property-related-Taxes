@@ -59,6 +59,8 @@ import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reducti
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
 import { giftEngineItems } from "@/lib/calc/gift-api";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { isFormalUnlistedV2 } from "@/lib/tax-engine/valuation/unlisted-display-mode";
 
 type GiftFormItem = FormState["giftItems"][number];
 
@@ -138,8 +140,12 @@ export function validateStep(step: number, form: FormState): string | null {
         it.category !== "deposit" &&
         it.category !== "crypto_asset"
     );
-    if (needsName.some((it) => !it.name.trim())) {
-      return "모든 증여재산에 자산명을 입력하세요.";
+    // 정식평가 비상장은 법인명이 자산명이다(④와 같은 헬퍼) — 정식평가 화면에는 자산명 칸이 없다
+    const unnamed = needsName.find((it) => !resolveActiveUnlistedValuation(it).name.trim());
+    if (unnamed) {
+      return isFormalUnlistedV2(unnamed)
+        ? "비상장주식 정식평가의 법인명을 입력하세요."
+        : "모든 증여재산에 자산명을 입력하세요.";
     }
     // §61⑤ 미임대(공실)·§61 신탁수익권 (⑧↔⑫ 같은 leaf)
     for (const it of form.giftItems) {

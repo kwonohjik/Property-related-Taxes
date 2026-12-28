@@ -11,6 +11,7 @@ import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { specialTreatmentDeductionAt } from "@/lib/tax-engine/special-treatment-eras";
 import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { priorFamilyBusinessYearsApplies } from "@/lib/calc/special-treatment-era-rule";
 import { priorStartupNewHiresApplies } from "@/lib/calc/special-treatment-era-rule";
@@ -291,7 +292,9 @@ export function readHistoryProperty(
 ): Pick<PriorGiftCandidate, "propertyCategory" | "propertyName"> {
   const first = historyItems(input)[0];
   const category = HISTORY_PROPERTY_CATEGORIES.find((c) => c === first?.category);
-  const name = typeof first?.name === "string" ? first.name.trim() : "";
+  // 정식평가 비상장은 저장된 자산명이 비어 있을 수 있다 — ④와 같은 헬퍼로 법인명을 읽는다
+  const rawName: unknown = first && resolveActiveUnlistedValuation(first as EstateItem).name;
+  const name = typeof rawName === "string" ? rawName.trim() : "";
   return { propertyCategory: category, propertyName: name || undefined };
 }
 

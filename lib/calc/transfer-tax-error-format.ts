@@ -206,6 +206,7 @@ const MESSAGE_PATTERNS: { test: RegExp; replace: string | ((m: RegExpMatchArray)
   { test: /^Too small/i, replace: "값이 너무 작습니다 (양수를 입력하세요)" },
   { test: /^Too big/i, replace: "값이 너무 큽니다" },
   { test: /^Invalid input$/i, replace: "입력값이 유효하지 않습니다" },
+  { test: /^Invalid (option|enum value)\b/i, replace: "선택값이 올바르지 않습니다" },
 ];
 
 /** 한 메시지를 한국어로 변환 (종합부동산세 등 타 세목 포맷터에서 재사용) */
@@ -220,7 +221,7 @@ export function translateMessage(msg: string): string {
 }
 
 /** 필드 경로를 한국어 라벨로 변환 (없으면 원본 경로 반환) */
-function translateField(field: string): string {
+export function translateField(field: string): string {
   if (FIELD_LABEL[field]) return FIELD_LABEL[field];
   // 인덱스 경로 정규화: companionAssets.0.transferPrice → companionAssets.transferPrice
   const normalized = field.replace(/\.\d+\./g, ".");

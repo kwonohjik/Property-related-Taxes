@@ -17,6 +17,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { evaluateFarmingEligibilityForHeir } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { isHeirIncomeTestExempt } from "@/lib/tax-engine/deductions/inheritance-deductions";
+import { farmingIncomeArticle, hasFarmingGrossReceiptTest } from "@/lib/tax-engine/data/farming-income-article";
 import { GROSS_RECEIPT_TEST_DESCRIPTION } from "@/components/calc/inheritance/farming-copy";
 import { SUCCESSOR_DESCRIPTION } from "@/components/calc/inheritance/farming-copy";
 import { SUCCESSOR_LAW_REFS } from "@/components/calc/inheritance/farming-copy";
@@ -33,7 +34,7 @@ export interface HeirAssessmentCardProps {
   heir: Heir;
   assessment: FarmingHeirAssessment;
   onUpdate: (next: FarmingHeirAssessment) => void;
-  /** 상속개시일 — §16⑭2호(2026.2.27 신설) 미리보기 게이팅용 (엔진과 단일 진실) */
+  /** 상속개시일 — 소득 기준 조문·총수입금액 칸·미리보기를 가른다 (엔진과 단일 진실) */
   deathDate?: string;
 }
 
@@ -50,6 +51,7 @@ export function HeirAssessmentCard({
   );
 
   const incomeExempt = isHeirIncomeTestExempt(farming, assessment, deathDate);
+  const incomeArticle = farmingIncomeArticle(deathDate);
 
   const update = (patch: Partial<FarmingHeirAssessment>) => {
     onUpdate({ ...assessment, ...patch });
@@ -79,7 +81,7 @@ export function HeirAssessmentCard({
       </div>
 
       <div className="flex flex-wrap gap-1.5">
-        <LawArticleModal legalBasis="상증령 §16" label="상증령 §16③·⑭ 영농 상속인 요건" />
+        <LawArticleModal legalBasis="상증령 §16" label={`상증령 §16③${incomeArticle.isCurrent ? "·⑭" : ""} 영농 상속인 요건`} />
       </div>
 
       <ToggleCard
@@ -150,10 +152,10 @@ export function HeirAssessmentCard({
       {farming.type === "personal" && (
         <>
           <ToggleCard
-            lawLinks="상증령"
+            lawLinks={incomeArticle.isCurrent ? "상증령" : undefined}
             tone="rose"
             size="sm"
-            title="§16⑭1호 — 사업소득금액+총급여 3,700만원 이상 과세기간"
+            title={`${incomeArticle.label} — 사업소득금액+총급여 3,700만원 이상 과세기간`}
             description="본인 해당 — 종사 요건 기간 안의 과세기간만. 영농·부동산임대·농어가부업 소득 제외"
             checked={!incomeExempt && (assessment.hasDisqualifyingIncome ?? false)}
             onCheckedChange={(v) =>
@@ -162,19 +164,21 @@ export function HeirAssessmentCard({
             disabled={incomeExempt}
             disabledReason={INCOME_EXEMPT_REASON}
           />
-          <ToggleCard
-            lawLinks="상증령"
-            tone="rose"
-            size="sm"
-            title="§16⑭2호 — 총수입금액 기준 이상 과세기간"
-            description={`본인 해당 — ${GROSS_RECEIPT_TEST_DESCRIPTION}`}
-            checked={!incomeExempt && (assessment.hasDisqualifyingGrossReceipt ?? false)}
-            onCheckedChange={(v) =>
-              update({ hasDisqualifyingGrossReceipt: v ? true : undefined })
-            }
-            disabled={incomeExempt}
-            disabledReason={INCOME_EXEMPT_REASON}
-          />
+          {hasFarmingGrossReceiptTest(deathDate) && (
+            <ToggleCard
+              lawLinks="상증령"
+              tone="rose"
+              size="sm"
+              title="§16⑭2호 — 총수입금액 기준 이상 과세기간"
+              description={`본인 해당 — ${GROSS_RECEIPT_TEST_DESCRIPTION}`}
+              checked={!incomeExempt && (assessment.hasDisqualifyingGrossReceipt ?? false)}
+              onCheckedChange={(v) =>
+                update({ hasDisqualifyingGrossReceipt: v ? true : undefined })
+              }
+              disabled={incomeExempt}
+              disabledReason={INCOME_EXEMPT_REASON}
+            />
+          )}
         </>
       )}
 

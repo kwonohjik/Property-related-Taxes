@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import { calcAcquisitionTax } from "@/lib/tax-engine/acquisition-tax";
 import { giftSurchargeStandardValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
 import { giftSurchargeWholeValueIssue } from "@/lib/tax-engine/acquisition-gift-std-value";
+import { houseLandForGiftOnly } from "@/lib/tax-engine/acquisition-gift-std-value";
+import { houseLandOnlyIssue } from "@/lib/tax-engine/acquisition-low-price";
 import { acquisitionTaxInputSchema } from "@/lib/validators/acquisition-input";
 import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
 import { INITIAL_FORM, validateStep, type FormState } from "@/components/calc/acquisition/shared";
@@ -87,7 +89,12 @@ describe("판정식 = 「빈 칸과 3억원의 세액이 다르다」", () => {
   it.each(grid)("부속토지 · %s", (_, o) => {
     const input = landOnly(o);
     const differs = calcAcquisitionTax(input).totalTax !== calcAcquisitionTax({ ...input, wholeHouseStandardValue: 300_000_000 }).totalTax;
-    expect(giftSurchargeWholeValueIssue(input) !== null).toBe(differs);
+    if (houseLandForGiftOnly(input)) {
+      expect(giftSurchargeWholeValueIssue(input) !== null).toBe(differs);
+      return;
+    }
+    // 유상분은 세율 구간도 전체 주택 값으로 환산한다 — 빈 칸은 언제나 막는다
+    expect(houseLandOnlyIssue(input)).not.toBeNull();
   });
 
   it.each([

@@ -99,6 +99,8 @@ export interface SurchargeCheckInput {
   // ── [P1-4] 시가표준액 저가 배제 ──
   /** 전체 주택 시가표준액 (지분/부속토지 취득 시 전체 주택 기준) */
   wholeHouseStandardValue?: number;
+  /** 주택의 부속토지만 취득 — 생애최초 가액 요건의 전체 주택 환산 */
+  isHouseLandOnly?: boolean;
   /**
    * 해당 주택 시가표준액 — §13의2② 3억 임계 판정의 fallback.
    * R3-03: 단일주택 증여 등 wholeHouseStandardValue 미입력 시 이 값으로 3억 임계를

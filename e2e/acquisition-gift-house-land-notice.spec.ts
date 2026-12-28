@@ -1,11 +1,11 @@
 /**
- * 「토지」를 고른 증여 — 주택의 부속토지라면 「주택」을 고르라는 안내(「지방세법」 §13의2① 괄호).
+ * 「토지」를 고른 증여·유상취득 — 주택의 부속토지라면 「주택」을 고르라는 안내(「지방세법」 §13의2① 괄호).
  *
  * 실행: E2E_PORT=3100 npx playwright test e2e/acquisition-gift-house-land-notice.spec.ts
  */
 import { test, expect } from "@playwright/test";
 
-test("토지 × 증여에서만 부속토지 안내 → 「주택」을 고르면 사라지고 다음 단계에 「부속토지만 취득」 칸", async ({ page }) => {
+test("토지 × 증여·매매에서 부속토지 안내 → 「주택」을 고르면 사라지고 다음 단계에 「부속토지만 취득」 칸", async ({ page }) => {
   await page.goto("/calc/acquisition-tax");
   await page.waitForFunction(() => {
     const el = document.querySelector('input[placeholder="계약서상 거래금액"]');
@@ -16,7 +16,7 @@ test("토지 × 증여에서만 부속토지 안내 → 「주택」을 고르�
   const notice = page.getByTestId("acq-gift-house-land-notice");
 
   await type.selectOption("land");
-  await expect(notice).toBeHidden();
+  await expect(notice).toContainText("주택 세율"); // 기본 원인 「매매」
   await cause.selectOption("gift");
   await expect(notice).toBeVisible();
   await page.screenshot({ path: "e2e/_artifacts/gift-house-land-notice.png", fullPage: true });

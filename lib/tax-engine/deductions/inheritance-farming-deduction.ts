@@ -5,6 +5,7 @@
  * 모든 export는 inheritance-deductions.ts가 re-export하므로 외부 import 경로 무변경.
  */
 
+import { farmingIncomeArticle, hasFarmingGrossReceiptTest } from "../data/farming-income-article";
 import { INH } from "../legal-codes";
 import type {
   CalculationStep,
@@ -68,13 +69,11 @@ function disqualifyingReasons(
   if (type !== "personal") return [];
   const reasons: string[] = [];
   if (flags.hasDisqualifyingIncome === true) {
-    reasons.push(`§16⑭1호 — ${who}사업소득금액+총급여 3,700만원 이상 과세기간 (직접 종사 부정)`);
+    reasons.push(`${farmingIncomeArticle(deathDate).label} — ${who}사업소득금액+총급여 3,700만원 이상 과세기간 (직접 종사 부정)`);
   }
   // §16⑭2호는 2026.2.27 신설 — 부칙: 영 시행일 이후 상속개시분부터 적용 (P-4).
-  //   구(舊) 상속에 소급 결격 금지. undefined=적용(legacy·엔진은 항상 deathDate 보유).
-  //   suggest G3(§16⑤ 담보채무 2026-02-27) 게이팅과 동일 컨벤션.
-  const grossReceiptEffective = deathDate === undefined || deathDate >= "2026-02-27";
-  if (grossReceiptEffective && flags.hasDisqualifyingGrossReceipt === true) {
+  //   구(舊) 상속에 소급 결격 금지. 상속개시일 미상=적용(legacy·엔진은 항상 deathDate 보유).
+  if (hasFarmingGrossReceiptTest(deathDate) && flags.hasDisqualifyingGrossReceipt === true) {
     reasons.push(
       `§16⑭2호 — ${who}사업소득 총수입금액 소령§208⑤2호 기준 이상 과세기간 (직접 종사 부정, 2026.2.27 신설)`,
     );

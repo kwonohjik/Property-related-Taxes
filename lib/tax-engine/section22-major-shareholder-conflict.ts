@@ -6,11 +6,12 @@
  * 다만 할증 대상과 §22② 대상이 언제나 같은지는 조문만으로 확인되지 않아 자동으로 빼지 않고, 답을 고를 때까지
  * 막는다(사용자 결정 2026-12-25).
  */
+import { suggestFarmingAssetValue } from "@/lib/calc/farming-asset-value-suggest";
 import { resolveFamilyBusinessRequirements } from "./deductions/family-business-autoderive";
 import { isFinancialAssetEligible } from "./inheritance-tax-financial-eligibility";
 import { distinctNames } from "./distinct-names";
 import { isFormalUnlistedV2 } from "./valuation/unlisted-display-mode";
-import type { EstateItem, InheritanceDeductionInput } from "./types/inheritance-gift.types";
+import type { EstateItem, Heir, InheritanceDeductionInput } from "./types/inheritance-gift.types";
 
 export type MajorShareholderDeclaration = "premium" | "family_business" | "farming";
 
@@ -44,9 +45,21 @@ function familyBusinessDeclares(di: DeclarationInput, deathDate: string | undefi
   );
 }
 
-function farmingDeclares(di: DeclarationInput): boolean {
+/**
+ * 영농 법인 주식을 영농상속재산으로 다루는가. 「개인」 유형의 자동 합계에는 법인 주식이 들지 않는다(§16⑤) —
+ * 직접 입력한 금액이 그 합계를 넘을 때만 주식을 넣은 것으로 본다. ④는 자동 합계도 같은 칸에 싣는다.
+ */
+function farmingDeclares(
+  di: DeclarationInput,
+  estateItems: readonly EstateItem[],
+  heirs: Heir[] | undefined,
+  deathDate: string | undefined,
+): boolean {
   if (!di.farming) return (di.farmingAssetValue ?? 0) > 0;
-  return di.farming.type === "corporate" && di.farming.decedentCorporateMet === true;
+  if (di.farming.type === "corporate") return di.farming.decedentCorporateMet === true;
+  const typed = di.farmingAssetValue ?? 0;
+  if (typed <= 0 || !estateItems.some((i) => isStock(i) && i.farmingCategory === "corporate_stock")) return false;
+  return typed > suggestFarmingAssetValue([...estateItems], di.farming, deathDate, heirs).value;
 }
 
 // 지분율만 넣고 10년 보유 요건이 모자란 가업은 요건 미충족이라 선언으로 보지 않는다(공제도 적용되지 않는다)
@@ -82,11 +95,13 @@ export function section22DeclaredButIncluded(input: {
   deductionInput: DeclarationInput & Pick<InheritanceDeductionInput, "netFinancialAssets">;
   decedentType?: string;
   deathDate?: string;
+  /** 영농 자동 합계의 상속인·법정상속분 (④와 같은 목록) */
+  heirs?: Heir[];
 }): Section22Declaration[] {
   if (input.decedentType === "non_resident" || !((input.deductionInput.netFinancialAssets ?? 0) > 0)) return [];
   const by = {
     familyBusiness: familyBusinessDeclares(input.deductionInput, input.deathDate),
-    farming: farmingDeclares(input.deductionInput),
+    farming: farmingDeclares(input.deductionInput, input.estateItems, input.heirs, input.deathDate),
   };
   const names = distinctNames(
     input.estateItems.map((i) => i.name?.trim() || (i.category === "listed_stock" ? "상장주식" : "비상장주식")),

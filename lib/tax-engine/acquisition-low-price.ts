@@ -43,7 +43,7 @@ export function houseLandOnlyIssue(p: Omit<HouseLandInput, "propertyType">): str
   if (!p.isHouseLandOnly) return null;
   const part = p.standardValue ?? 0;
   const whole = p.wholeHouseStandardValue ?? 0;
-  if (!(part >= 1) || !(whole >= 1)) return "주택의 부속토지만 취득한 경우에는 부속토지의 시가표준액과 전체 주택의 시가표준액을 모두 입력하세요 — 시가와의 차액을 전체 주택으로 환산해 판정합니다.";
+  if (!(part >= 1) || !(whole >= 1)) return "주택의 부속토지만 취득한 경우에는 부속토지의 시가표준액과 전체 주택의 시가표준액을 모두 입력하세요 — 전체 주택으로 환산해 판정합니다.";
   if (whole < part) return "전체 주택의 시가표준액이 부속토지의 시가표준액보다 작습니다 — 두 금액을 확인하세요.";
   return null;
 }

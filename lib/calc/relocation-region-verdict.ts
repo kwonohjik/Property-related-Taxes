@@ -8,6 +8,7 @@
  */
 import { getAdjacentSigunguCodes } from "@/lib/geo/administrative-district-adjacency";
 import { classifyRelocationRegion } from "@/lib/geo/relocation-region-unit";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 
 /** §155⑯ 연접 판정 결과 — 두 소재지 코드가 모두 있을 때만 결론을 낸다(없으면 null). */
 export interface RelocationRegionVerdict {
@@ -19,13 +20,15 @@ export function judgeRelocationRegion(p: {
   publicInstitutionRelocation: boolean | undefined;
   relocatedSigunguCode: string | undefined;
   newHouseSigunguCode: string | undefined;
+  /** 행정구역 기준일(결정 Q-21 — 군위 2023.7.1. 편입). 미입력이면 현행 구역. */
+  transferDate: string | undefined;
 }): RelocationRegionVerdict | null {
   if (!p.publicInstitutionRelocation) return null;
   const from = p.relocatedSigunguCode;
   const to = p.newHouseSigunguCode;
   if (!from || !to) return null;
   // 엔진(`meetsPublicInstitutionRelocationRegion`)과 같은 단위·같은 leaf — 광역시는 전체가 한 「시」, 일반구는 소속 시(E-1).
-  const kind = classifyRelocationRegion(from, to, getAdjacentSigunguCodes);
+  const kind = classifyRelocationRegion(from, to, getAdjacentSigunguCodes, toOptionalDate(p.transferDate));
   if (kind === "same_unit") {
     return { ok: true, reason: "이전한 시·군에 신규 주택이 소재합니다 — 지역 요건 충족." };
   }

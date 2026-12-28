@@ -13,7 +13,7 @@
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { FIRST_HOME_ONEROUS_CAUSES } from "./acquisition-first-home-era";
 import { isLuxuryReductionExcluded } from "./acquisition-surcharge/luxury";
-import { reductionWholeHouseValue, reductionWholeHouseValueNotice } from "./acquisition-reduction-whole-value";
+import { reductionWholeHouseValue, reductionWholeHouseValueNotice, type WholeHouseShare } from "./acquisition-reduction-whole-value";
 import type { ReductionWarningSource } from "./acquisition-reduction-unselected";
 
 export type BirthChildcareRegime = "before_2024" | "old_2024" | "new_2025_12_31";
@@ -93,6 +93,8 @@ export function calcBirthChildcareReduction(args: {
   acquisitionValue: number;
   /** 취득 지분율(0~1) — 12억 요건은 주택 전체 가액으로 판정(조세심판원 2025지2487 유추 · Q-5) */
   acquisitionOwnershipShare?: number;
+  /** 가액 요건의 전체 주택 환산 — 부속토지만 취득이면 두 시가표준액, 아니면 지분율 */
+  wholeHouseShare?: WholeHouseShare;
   /** §11① 세율을 적용한 산출세액 (중과 배제) */
   baseRateTax: number;
   /** 실제 부과되는 취득세 본세 */
@@ -142,9 +144,10 @@ export function calcBirthChildcareReduction(args: {
   if (acq < windowFrom || acq > windowTo) {
     return none([`출산·양육 감면 미적용 — 취득일(${acq})이 출산일 전 1년(${windowFrom})부터 출산일 후 5년(${windowTo}) 사이가 아닙니다(${L}①).`]);
   }
-  const wholeValue = reductionWholeHouseValue(args.acquisitionValue, args.acquisitionOwnershipShare);
+  const wholeShare = args.wholeHouseShare ?? args.acquisitionOwnershipShare;
+  const wholeValue = reductionWholeHouseValue(args.acquisitionValue, wholeShare);
   const shareNotice = reductionWholeHouseValueNotice({
-    reductionName: "출산·양육 감면", legalBasis: `${L}①`, shareValue: args.acquisitionValue, share: args.acquisitionOwnershipShare, byAnalogy: true,
+    reductionName: "출산·양육 감면", legalBasis: `${L}①`, shareValue: args.acquisitionValue, share: wholeShare, byAnalogy: true,
   });
   const shareNotices = shareNotice ? [shareNotice] : [];
   if (wholeValue > C.BIRTH_CHILDCARE_PRICE_LIMIT) {
@@ -245,6 +248,7 @@ export function collectFixedDeductionCandidates(args: {
   acquisitionDate: string;
   acquisitionValue: number;
   acquisitionOwnershipShare?: number;
+  wholeHouseShare?: WholeHouseShare;
   baseRateTax: number;
   acquisitionTax: number;
 }): { candidates: FixedDeductionCandidate[]; warnings: string[]; sources: ReductionWarningSource[] } {

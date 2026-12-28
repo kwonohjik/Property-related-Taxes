@@ -50,6 +50,8 @@ export function buildMainTaxSteps(ctx: {
   surchargeDecision: SurchargeDecisionResult;
   specialRateResult: SpecialRateResult;
   shareRateBasis: number | undefined;
+  /** 주택의 부속토지만 취득 — 환산 문구와 건물 소유자 예외(§11④)의 지방교육세 산식 */
+  houseLand?: { rateBasis?: number; buildingOwner: boolean };
   finalRate: number;
   acquisitionTax: number;
   ruralSpecialTax: number;
@@ -72,7 +74,7 @@ export function buildMainTaxSteps(ctx: {
 }): AcquisitionCalculationStep[] {
   const {
     input, effectiveInput, taxBaseResult, taxBase, basicRateDecision, corpSurchargeResult, surchargeDecision,
-    specialRateResult, shareRateBasis, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
+    specialRateResult, shareRateBasis, houseLand, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
     reductionSurtax, selfCultivationShare, burdened, stacked, natHousing,
   } = ctx;
@@ -102,7 +104,7 @@ export function buildMainTaxSteps(ctx: {
       : specialRateResult.isApplied
         ? `§15 세율특례 ${(finalRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`
         : basicRateDecision.rateType === "linear_interpolation"
-          ? `선형보간세율 ${(basicRateDecision.appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}% (6~9억 구간${shareRateBasis !== undefined ? ` — 지분 취득: 전체 주택 ${shareRateBasis.toLocaleString("ko-KR")}원 기준` : ""}, ${ACQUISITION.LINEAR_RATE})`
+          ? `선형보간세율 ${(basicRateDecision.appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}% (6~9억 구간${shareRateBasis !== undefined ? ` — ${houseLand ? "부속토지만 취득" : "지분 취득"}: 전체 주택 ${shareRateBasis.toLocaleString("ko-KR")}원 기준` : ""}, ${ACQUISITION.LINEAR_RATE})`
           : ratePercentText(finalRate);
   steps.push(
     {
@@ -160,10 +162,10 @@ export function buildMainTaxSteps(ctx: {
       formula: bgParts
         ? bgSum(
             ([label, base, , , part, cause]) =>
-              `${label}(과세표준 ${won(base)}): ${buildLocalEducationTaxFormula(part.eduSurchargeType, input.propertyType, cause)} = ${won(part.localEducationTax)}`,
+              `${label}(과세표준 ${won(base)}): ${buildLocalEducationTaxFormula(part.eduSurchargeType, input.propertyType, cause, cause === "purchase" && houseLand?.buildingOwner === true)} = ${won(part.localEducationTax)}`,
             additional.localEducationTax
           )
-        : `${buildLocalEducationTaxFormula(surchargeTypeForEdu, input.propertyType, effectiveInput.acquisitionCause, input.specialRateType === "co_ownership_split" || basicRateDecision.legalBasis === ACQUISITION_MERGER.STANDARD_RATE)} = ${additional.localEducationTax.toLocaleString("ko-KR")}`,
+        : `${buildLocalEducationTaxFormula(surchargeTypeForEdu, input.propertyType, effectiveInput.acquisitionCause, input.specialRateType === "co_ownership_split" || basicRateDecision.legalBasis === ACQUISITION_MERGER.STANDARD_RATE || houseLand?.buildingOwner === true)} = ${additional.localEducationTax.toLocaleString("ko-KR")}`,
       amount: additional.localEducationTax,
       legalBasis: ACQUISITION.LOCAL_EDUCATION_TAX,
     });
