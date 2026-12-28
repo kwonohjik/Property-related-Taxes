@@ -43,7 +43,6 @@ import { autoComputeEditedPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isUserEnteredPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
-import { isRecomputedCorporateHistoryRow } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftTaxSourceIsAuto } from "@/lib/calc/prior-gift-auto-tax";
 import { priorGiftTaxSourceBeforeDoneeClear } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
@@ -204,7 +203,9 @@ export function GiftRowEditor({
 
   /**
    * 증여일 onChange — §53 한도가 증여일마다 달라 추정값을 다시 계산한다.
-   * 이력에서 채운 행과, 어느 시기의 추정값도 아닌 값(신고서에서 옮긴 값)은 덮지 않는다. 증여 모드는 가액 경로와 달리 자동 채움 표지(baseTaxPrefilled)를
+   * 상속 모드의 이력 행(링크 또는 이력 표지)은 불러온 세액·과세표준이 그 날짜의 값이라, 가액을 고칠 때처럼 다시 계산한다 — 직접 친 세액만 지킨다
+   * (세액공제 리뷰 N-40, 사용자 결정 2026-12-28). 날짜를 치는 중(빈 값)에도 auto 표지를 남겨야 완성된 날짜에서 다시 계산한다.
+   * 그 밖의 행은 증여 모드의 이력 행과, 어느 시기의 추정값도 아닌 값(신고서에서 옮긴 값)은 덮지 않는다. 증여 모드는 가액 경로와 달리 자동 채움 표지(baseTaxPrefilled)를
    * 보지 않는다 — 낡은 자동 채움 값은 ⑧ 조건 3이 막고 그 안내대로 가액을 다시 입력하면 갱신(의도된 차이, 별건 L1).
    * 상속 모드는 세액 칸 표지(`priorGiftTaxSource`)를 먼저 본다 — 낡은 자동값을 막는 ⑧이 없다(RO2612 별건 M). 표지 없으면 저장값 추정.
    */
@@ -212,10 +213,17 @@ export function GiftRowEditor({
     // 증여일이 2024.1.1. 전이 되면 「그 회차 혼인·출산 공제액」 칸이 사라지므로 같은 onChange에서 비운다(useEffect 미러링 아님)
     const clearRound = roundMarriageBirthShouldClear({ ...gift, giftDate }) ? { roundMarriageBirthDeduction: undefined } : {};
     const next = { ...gift, giftDate, ...clearRound };
+    const fromHistory =
+      !showGiftPhaseA &&
+      (Boolean(gift.sourceCalculationId) || (gift.priorGiftTaxBaseInputMode === undefined && gift.giftTaxBase != null));
+    if (fromHistory && giftDate !== gift.giftDate) {
+      const tax: Partial<PriorGift> = userTouchedTax ? {} : { priorGiftTaxSource: "auto", ...(giftDate ? computeTaxPatch(next) : {}) };
+      set({ giftDate, ...clearRound, ...staleTaxBaseReset, ...tax });
+      return;
+    }
     const replaceable =
       Boolean(giftDate) &&
-      (!gift.sourceCalculationId ||
-        (!showGiftPhaseA && siblings !== undefined && index < siblings.length && isRecomputedCorporateHistoryRow(siblings, index))) &&
+      !gift.sourceCalculationId &&
       (showGiftPhaseA
         ? isReplaceablePriorGiftBaseTax(gift, gift.donor, gift.giftAmount ?? 0)
         : priorGiftTaxSourceIsAuto(gift) ??
