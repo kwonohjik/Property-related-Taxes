@@ -15,3 +15,8 @@ export const formNeedsGiftStandardValue = (form: FormState) => giftSurchargeNeed
 export const formGiftStandardValueIssue = (form: FormState) => giftSurchargeStandardValueIssue(bodyOf(form));
 export const formNeedsGiftWholeValue = (form: FormState) => giftSurchargeNeedsWholeValue(bodyOf(form));
 export const formGiftWholeValueIssue = (form: FormState) => giftSurchargeWholeValueIssue(bodyOf(form));
+/** 부속토지만 선택한 경우 — 칸이 「물건 상세」에 있어 1·4단계에서 막는다 */
+export const formGiftHouseLandIssue = (form: FormState) => {
+  const body = bodyOf(form);
+  return body.isHouseLandOnly ? giftSurchargeWholeValueIssue(body) : null;
+};

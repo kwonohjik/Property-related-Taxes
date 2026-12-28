@@ -50,6 +50,7 @@ import { isInheritedVehicleExemptForm } from "@/lib/calc/acquisition-inherited-v
 import { burdenedGiftSpecialRateIssue } from "@/lib/tax-engine/acquisition-burdened-special-rate";
 import { formGiftStandardValueIssue } from "@/lib/calc/acquisition-gift-std-fields";
 import { formGiftWholeValueIssue } from "@/lib/calc/acquisition-gift-std-fields";
+import { formGiftHouseLandIssue } from "@/lib/calc/acquisition-gift-std-fields";
 
 /**
  * 단계 공통 cross-field 검증.
@@ -90,7 +91,7 @@ export function validateAcquisitionCrossFields(
 
   // ── step 1 (물건 상세)·step 4 (세율특례까지 고른 뒤) — 조정대상지역 증여 중과의 3억 판정. ⑫와 같은 술어 ──
   if (step === 1 || step === 4) {
-    const msg = formGiftStandardValueIssue(form);
+    const msg = formGiftHouseLandIssue(form) ?? formGiftStandardValueIssue(form);
     if (msg) return msg;
   }
 

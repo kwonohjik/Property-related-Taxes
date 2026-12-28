@@ -54,13 +54,19 @@ export function houseLandOnlyVisible(form: FormState): boolean {
   );
 }
 
+/** 증여 중과의 3억 판정(영 §28의6①)에 부속토지만인지 — 주택의 증여·기부·부담부증여·배우자·직계 매매 */
+export function giftHouseLandVisible(form: FormState): boolean {
+  if (form.propertyType !== "housing" || isInstallment(form)) return false;
+  return isGiftLikeCause(form.acquisitionCause) || isFamilySale(form);
+}
+
 /** ④ body — 보이는 칸의 값만. 전체 주택 시가표준액은 기존 칸(wholeHouseStandardValue)을 함께 쓴다 */
 export function taxBaseBody(form: FormState): Record<string, unknown> {
   const body: Record<string, unknown> = { ...inheritedVehicleExemptBody(form) };
   if (vehiclePriceExceptionVisible(form) && isVehiclePriceException(form.vehiclePriceException)) {
     body.vehiclePriceException = form.vehiclePriceException;
   }
-  if (houseLandOnlyVisible(form) && form.isHouseLandOnly) body.isHouseLandOnly = true;
+  if ((houseLandOnlyVisible(form) || giftHouseLandVisible(form)) && form.isHouseLandOnly) body.isHouseLandOnly = true;
   return body;
 }
 
