@@ -310,6 +310,8 @@ export interface PerPropertyBreakdown
    * 자산별 적용 세율 — 통산·기본공제 뒤 합산 재계산이 그 자산에 적용한 값(과세표준 0이면 단건 값 — 단건의 가산이 재계산에서 빠진 자산은 재계산 값).
    * `progressiveDeduction`·`surchargeRate`·`rateClause`와 그 표지들도 같다.
    * 같은 호 합산의 승자가 단독 승자와 갈린 버킷의 자산은 합산 승자이고, `refCalculatedTax`는 버킷 산출세액의 과세표준 비율 몫이다.
+   * §104⑤1호(전체 누진)를 채택한 신고는 비과세·100분의 20 특례·차손 자산을 뺀 전부가 1호의 세율·누진공제·호이고,
+   * `refCalculatedTax`는 1호 산출세액의 과세표준 비율 몫이다(열의 합 = 신고 산출세액).
    */
   appliedRate: number;
   /** 자산별 누진 차감액 */
@@ -340,7 +342,7 @@ export interface PerPropertyBreakdown
    * 자산별 산출세액 (다건 컨텍스트, 참고).
    * = max(0, floor(taxBaseShare × appliedRate) - progressiveDeduction)
    *   (`appliedRate`가 이미 중과 포함 실효세율이다 — `surchargeRate`를 더하면 이중 계상. 2026-09-02 정정)
-   * 자산이 1건일 때 합산 산출세액과 일치. 누진 세율을 쓰는 군(일반 누진·비사업용 중과)에 같은 군 자산이 2건 이상이면 합산값과 차이(`comparedTaxApplied`와 무관 · 소득세법 §104⑤ 2호 호별 합산, 고정 세율군은 해당 없음).
+   * 자산이 1건일 때 합산 산출세액과 일치. 2호를 채택한 신고에서 누진 세율을 쓰는 군(일반 누진·비사업용 중과)에 같은 군 자산이 2건 이상이면 합산값과 차이(소득세법 §104⑤ 2호 호별 합산, 고정 세율군은 해당 없음). 1호를 채택한 신고는 1호 산출세액의 과세표준 비율 몫이다.
    */
   refCalculatedTax: number;
   /**

@@ -549,6 +549,8 @@ export function buildRows(
     rateClause: result.rateClause,
     specialRateBasis: result.specialRateBasis,
     assetKind: primary?.assetKind,
+    // 분양권만 — 건별 신고서에서 합산 §104⑤1호의 누진세율을 일반세율 코드로 적는다.
+    ...(primary?.assetKind === "presale_right" ? { appliedRate: result.appliedRate } : {}),
     transferDate,
     nblSurchargeExcluded: result.nblSurchargeExcluded,
     nonBusinessLandShortTerm: result.nonBusinessLandShortTerm,

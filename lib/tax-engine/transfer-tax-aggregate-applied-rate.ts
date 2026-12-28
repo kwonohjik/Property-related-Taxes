@@ -4,7 +4,7 @@
  * 같은 호(§104⑤2호)의 자산·파트는 과세표준을 합산해 세율을 다시 비교한다. 단독으로는 단기세율이 이기던 주택이 합산에서는 중과가 이길 수 있다
  * (3주택 1~2년 1.975억 + 2억 — 각자 60%, 합산 3.975억은 기본세율+30%p). 그런 버킷의 자산 열은 실제 과세한 세율·호를 적고,
  * 참고 산출세액은 버킷 산출세액을 과세표준 비율로 나눈 몫이다(사용자 결정 2026-12-27).
- * §104⑤1호(전체 누진)가 채택된 신고에는 쓰지 않는다 — 호출부가 가른다.
+ * §104⑤1호(전체 누진)가 채택된 신고의 자산 열은 버킷이 아니라 **1호 계산**의 것이다(`generalAssetViews`) — 호출부가 가른다.
  *
  * 순수 함수.
  */
@@ -59,12 +59,16 @@ export function bucketSharesWhenWinnerDiffers(
 ): (BucketShare | undefined)[] | undefined {
   if (!members.some((m) => m.taxBase > 0 && m.rateClause !== calc.rateClause)) return undefined;
   const bucketBase = members.reduce((s, m) => s + m.taxBase, 0);
-  const last = members.reduce((found, m, i) => (m.taxBase > 0 ? i : found), -1);
-  const floors = members.map((m, i) => (i === last || m.taxBase <= 0 ? 0 : safeMultiplyThenDivide(calc.calculatedTax, m.taxBase, bucketBase)));
-  const rest = calc.calculatedTax - floors.reduce((s, v) => s + v, 0);
-  return members.map((m, i) =>
-    m.taxBase > 0 ? { calc, bucketBase, share: i === last ? rest : floors[i], takesRemainder: i === last } : undefined,
-  );
+  return sharesByTaxBase(calc.calculatedTax, members.map((m) => m.taxBase)).map((s) => s && { calc, bucketBase, ...s });
+}
+
+/** 세액을 과세표준 비율로 나눈다 — 원 미만 절사, 남는 끝자리는 과세표준이 있는 마지막 몫에 붙인다. 과세표준 0원은 `undefined`. */
+function sharesByTaxBase(tax: number, bases: readonly number[]) {
+  const total = bases.reduce((s, v) => s + v, 0);
+  const last = bases.reduce((found, v, i) => (v > 0 ? i : found), -1);
+  const floors = bases.map((v, i) => (i === last || v <= 0 ? 0 : safeMultiplyThenDivide(tax, v, total)));
+  const rest = tax - floors.reduce((s, v) => s + v, 0);
+  return bases.map((v, i) => (v > 0 ? { share: i === last ? rest : floors[i], takesRemainder: i === last } : undefined));
 }
 
 const won = (n: number) => n.toLocaleString("ko-KR");
@@ -81,10 +85,53 @@ function shareFormula(unit: AppliedUnit, { calc, bucketBase, share, takesRemaind
   const head =
     `${TRANSFER.COMPARATIVE_TAXATION} 2호 — 같은 호의 자산 과세표준을 합산한 ${won(bucketBase)}원에 ${rateText(calc)}를 적용한 ` +
     `산출세액 ${won(calc.calculatedTax)}원을 과세표준 비율로 나눈 몫: ${won(calc.calculatedTax)}`;
-  const ratio = `${won(unit.taxBase)} ÷ ${won(bucketBase)}`;
+  return head + shareTail(calc.calculatedTax, unit.taxBase, bucketBase, share, takesRemainder);
+}
+
+/** 산식 줄의 뒷부분 — 「× (비율) = 몫」 또는 끝자리를 받는 몫의 「− 다른 몫의 합 = 몫」. */
+function shareTail(tax: number, taxBase: number, total: number, share: number, takesRemainder: boolean): string {
+  const ratio = `${won(taxBase)} ÷ ${won(total)}`;
   return takesRemainder
-    ? `${head} − 다른 몫의 합 ${won(calc.calculatedTax - share)} = ${won(share)} (과세표준 비율 ${ratio} · 원 미만 끝자리 포함)`
-    : `${head} × (${ratio}) = ${won(share)} (원 미만 절사)`;
+    ? ` − 다른 몫의 합 ${won(tax - share)} = ${won(share)} (과세표준 비율 ${ratio} · 원 미만 끝자리 포함)`
+    : ` × (${ratio}) = ${won(share)} (원 미만 절사)`;
+}
+
+/** §104⑤1호(전체 누진) 계산 — 그 비교 쪽이 실제로 쓴 과세표준·세액·세율. 100분의 20 특례 자산은 빠져 있다. */
+export interface GeneralComparisonCalc {
+  taxBase: number;
+  tax: number;
+  appliedRate: number;
+  progressiveDeduction: number;
+  /** 1호 과세표준에서 뺀 100분의 20 특례 자산의 위치(US-39) — 그 열은 20% 계산 그대로다 */
+  flatAssetIdx: number[];
+}
+
+/**
+ * 1호를 채택한 신고의 자산 열 — 1호 산출세액을 자산 과세표준 비율로 나눈 몫과 1호의 세율·누진공제·호.
+ * `bases`의 `undefined`는 1호 계산에 들지 않은 자산(비과세 · 100분의 20 · 차손)이라 종전 값을 둔다.
+ */
+export function generalAssetViews(bases: readonly (number | undefined)[], calc: GeneralComparisonCalc) {
+  const shares = sharesByTaxBase(calc.tax, bases.map((v) => v ?? 0));
+  const total = bases.reduce<number>((s, v) => s + (v ?? 0), 0);
+  const deduction = calc.progressiveDeduction > 0 ? `, 누진공제 ${won(calc.progressiveDeduction)}원` : "";
+  const head =
+    `${TRANSFER.COMPARATIVE_TAXATION} 1호 — ${calc.flatAssetIdx.length > 0 ? "100분의 20 세율 자산을 뺀 " : ""}과세표준 합계 ${won(total)}원에 ` +
+    `${TRANSFER.PROGRESSIVE_RATE_TABLE}의 누진세율(${Math.round(calc.appliedRate * 100)}%${deduction})을 적용한 ` +
+    `산출세액 ${won(calc.tax)}원을 과세표준 비율로 나눈 몫: ${won(calc.tax)}`;
+  return bases.map((taxBase, i) => {
+    if (taxBase === undefined) return undefined;
+    const s = shares[i];
+    return {
+      refCalculatedTax: s?.share ?? 0,
+      appliedRate: calc.appliedRate,
+      progressiveDeduction: calc.progressiveDeduction,
+      surchargeRate: undefined,
+      rateEcho: { rateClause: "104-1-1" } as ReturnType<typeof filingRateEcho>,
+      formula: s
+        ? head + shareTail(calc.tax, taxBase, total, s.share, s.takesRemainder)
+        : `${TRANSFER.COMPARATIVE_TAXATION} 1호 — 과세표준이 0원이라 합산 산출세액에서 나눌 몫이 없습니다 = 0`,
+    };
+  });
 }
 
 const PART_NAME: Record<SplitRatePart["kind"], string> = {

@@ -54,6 +54,7 @@ import {
   tieSearchTruncated,
   sameDayReducibleRatesDiffer,
   type TieCandidate,
+  type AssetRecord,
 } from "./transfer-tax-aggregate-helpers";
 // picker 6종 + 세율군 1-pass 집계 — 800줄 정책 분리(Phase A-0)
 import {
@@ -109,6 +110,8 @@ export function computeAggregateOnce(
   rates: TaxRatesMap,
   carryoverOverrides: CarryoverScenarioOverrides,
   ratesByTransferDate: RatesByTransferDate | undefined,
+  /** 차손 통산 고지의 내부 재계산만 준다 — 자산 행 순서대로 통산 키를 바꿔 신고 전체를 다시 계산한다. */
+  lossKeys?: readonly Pick<AssetRecord, "lossOffsetRateKey" | "lossParts">[],
 ): AggregateTransferResult {
   const warnings: string[] = [];
   const steps: CalculationStep[] = [];
@@ -123,7 +126,7 @@ export function computeAggregateOnce(
   //   `transfer-tax-aggregate-asset-records.ts` 로 이동했다. in 1 · out 1 이라 하류 참조가
   //   하나도 바뀌지 않는다([[feedback_800line_split_playbook]] 「거대 단일 함수는 구조분해」).
   const assetRecords = buildAssetRecords(input, rates, carryoverOverrides, warnings, ratesByTransferDate);
-
+  lossKeys?.forEach((k, i) => Object.assign(assetRecords[i], { lossOffsetRateKey: k.lossOffsetRateKey, lossParts: k.lossParts }));
 
   // M-3: §102② 차손 통산
   const {
@@ -295,6 +298,7 @@ export function computeAggregateOnce(
 
   // M-5·M-6·M-7: 세율군별 집계 + 전체누진 + 비교과세(§104⑤) — 감면후 income(taxableAfterReduction) 기준.
   const {
+    general: generalMethod,
     groupTaxes,
     assetLocalDelta,
     calculatedTaxByGroups,
@@ -360,12 +364,10 @@ export function computeAggregateOnce(
       if (w === SURCHARGE_RELIEF_RATE_SPLIT_NOTICE || w === SURCHARGE_ERA_RATE_SPLIT_NOTICE) warnings[i] = rateSplitNoticeAfterComparison(w, comparedTaxApplied, decidedAfterReduction);
     });
   }
-  // 영 §167의2①1호 「같은 세율」의 판정 시점 — 통산 뒤 적용 세율로 읽으면 배분이 달라질 수 있는 신고만(1호 채택이면 그 세율은 2호 계산의 것).
-  const lossKeyNotice = lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal, comparedTaxApplied === "general");
-  if (lossKeyNotice) warnings.push(lossKeyNotice);
+  const lossKeyNoticeAt = warnings.length; // 차손 통산 고지 자리 — 총 납부세액이 정해진 뒤에 끼운다.
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥. 호 버킷 · 1호와 2호의 비교 · 감면 뒤 재선택까지 지방 세액으로 따로 한다.
   const lb = computeGroupsAndComparison(assetRecords, taxableAfterReduction, allocatedBasic, rates, partBasic, "local", longResidenceBasic, partExcess);
-  const localBasisTax = choose104_5AfterReduction({
+  const localChoice = choose104_5AfterReduction({
     base: m8Base,
     calculatedTaxByGroups: lb.calculatedTaxByGroups,
     calculatedTaxByGeneral: lb.calculatedTaxByGeneral,
@@ -375,7 +377,8 @@ export function computeAggregateOnce(
       clauseTaxes: lb.clauseTaxes, assetClauseKeys: lb.assetClauseKeys, assetPartClauseKeys: lb.assetPartClauseKeys,
       assetPartBasic: lb.assetPartBasic, assetPartIncome: lb.assetPartIncome, allocatedBasic: general.allocatedBasic, longResidenceExcess: longResidenceBasic,
     },
-  }).calculatedTax;
+  });
+  const localBasisTax = localChoice.calculatedTax;
 
   steps.push({
     label: "비교과세 (§104⑤)",
@@ -560,6 +563,19 @@ export function computeAggregateOnce(
     amount: totalTax,
   });
 
+  // 영 §167의2①1호 「같은 세율」의 판정 시점 — 통산 뒤 적용 세율로 읽으면 배분이 달라질 수 있는 신고만.
+  // 1호 채택이면 바꾼 키로 다시 계산해 산출세액·결정세액·총 납부세액 중 하나라도 달라져야 한다.
+  const lossKeyNotice = lossKeys
+    ? undefined
+    : lossOffsetRateBasisNotice(assetRecords, assetApplied, { incomeAfterOffset, partIncomeAfterOffset }, input.crossLossOffsetExternal,
+        comparedTaxApplied === "general"
+          ? (alternative) => {
+              const alt = computeAggregateOnce(input, rates, carryoverOverrides, ratesByTransferDate, alternative);
+              return alt.calculatedTax !== calculatedTax || alt.determinedTax !== determinedTaxBeforePenalty || alt.totalTax !== totalTax;
+            }
+          : undefined);
+  if (lossKeyNotice) warnings.splice(lossKeyNoticeAt, 0, lossKeyNotice);
+
   // M-8.5: 신고서 단위 수정신고·경정청구 정정 (국세기본법 §45·§45의2).
   // 집계 결정세액을 당초 결정세액과 비교 → 추가납부/환급. 단건 finalize STEP 12.5와 동형.
   // correctionKind ?? "amend" 내부 분기(refund면 computeRefundClaim 자동 호출).
@@ -598,7 +614,8 @@ export function computeAggregateOnce(
     assetApplied,
     assetLocalDelta,
     localApplied: lb.assetApplied,
-    groupsAdopted: comparedTaxApplied !== "general",
+    general: comparedTaxApplied === "general" ? generalMethod : undefined,
+    localGroupsAdopted: localChoice.comparedTaxApplied !== "general",
   });
 
   const noticesRaw = aggregateLawChangeNotices(assetRecords, longResidence, reductionAmount > 0, reductionBreakdown, { ...m8Base, calculatedTax, perClause, incomeAfterOffset, partIncomeAfterOffset });
