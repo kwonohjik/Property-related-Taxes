@@ -101,6 +101,8 @@ export function calcHeirAllocation(
     foreignTaxCredit,
     shortTermReinheritCredit,
     specialTreatmentNonRefundable = 0,
+    specialTreatmentCredit,
+    creditCutByCap,
     culturalDeferral,
     giftCreditExcludedByThreshold,
     giftCreditValueRatio,
@@ -601,6 +603,8 @@ export function calcHeirAllocation(
     isFiledOnTime,
     filingRatePct,
     specialNonRefundableCap: specialTreatmentNonRefundable,
+    specialCredit: specialTreatmentCredit,
+    creditCutByCap,
     undistributedTax: distributableTax - Object.values(perHeir).reduce((s, h) => s + h.computedTaxShare, 0),
   });
 

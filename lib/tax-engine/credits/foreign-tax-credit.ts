@@ -61,16 +61,20 @@ export const GIFT_FOREIGN_CREDIT_ORDINARY_ONLY_NOTICE =
 
 /**
  * 상속세 외국납부세액공제가 남은 산출세액 때문에 줄어든 사유 — 계산 단계(PDF)와 결과 카드가 같이 쓴다.
- * 남은 산출세액에는 세대생략 할증이 들어 있어, 할증이 있으면 그 사실을 적는다(공제액이 §26 산출세액보다 클 수 있다).
+ * 남은 산출세액에는 세대생략 할증을 넣지 않는다(2026-12-28~). 그 전에 저장된 이력은 할증까지 공제했으므로 「할증 포함」으로 적는다.
  */
 export function foreignCreditClampReason(p: {
   giftTaxCredit: number;
   specialTreatmentCredit: number;
-  hasSurcharge: boolean;
+  /** 영리법인 사전증여분 §28 공제 — 결정세액에서 따로 빼는 값이라 giftTaxCredit에 없다 */
+  corporatePriorGiftCredit?: number;
+  surcharge: "none" | "excluded" | "included";
 }): string {
-  const tax = p.hasSurcharge ? "산출세액(세대생략 할증 포함)" : "산출세액";
+  const tax =
+    p.surcharge === "none" ? "산출세액" : `산출세액(세대생략 할증 ${p.surcharge === "excluded" ? "제외" : "포함"})`;
   const prior = [
     p.giftTaxCredit > 0 ? "증여세액공제" : "",
+    (p.corporatePriorGiftCredit ?? 0) > 0 ? "영리법인 사전증여의 증여세액공제" : "",
     p.specialTreatmentCredit > 0 ? "조특법 특례 증여세 공제" : "",
   ].filter(Boolean);
   return prior.length > 0 ? `${prior.join("·")} 뒤 남은 ${tax}까지만 공제` : `${tax}까지만 공제`;

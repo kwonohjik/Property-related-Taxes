@@ -633,8 +633,17 @@ export function TaxCreditBreakdownCard({
         foreignCreditClampReason({
           giftTaxCredit: credit.giftTaxCredit,
           specialTreatmentCredit: credit.specialTreatmentCredit,
-          hasSurcharge:
-            (credit.totalComputedTaxWithSurcharge ?? 0) > (computedTax ?? credit.foreignCreditDetail.computedTax),
+          // 상한 echo(taxCreditCap)가 없는 옛 이력은 할증까지 공제한 결과다. 산출세액 − 증여세액공제가 상한보다 크면 그 차이가 영리법인분
+          corporatePriorGiftCredit:
+            credit.taxCreditCap === undefined
+              ? 0
+              : credit.foreignCreditDetail.computedTax - credit.giftTaxCredit - credit.taxCreditCap,
+          surcharge:
+            (credit.totalComputedTaxWithSurcharge ?? 0) <= (computedTax ?? credit.foreignCreditDetail.computedTax)
+              ? "none"
+              : credit.taxCreditCap === undefined
+                ? "included"
+                : "excluded",
         }),
       )
     : undefined;

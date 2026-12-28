@@ -161,8 +161,8 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
   }
 
   if (data.specialCreditNonRefundable > 0) {
-    const basis = data.specialCreditBasisAdjusted
-      ? " 다만 이 금액은 상속세 산출세액에 세대생략 할증을 더하고 일반 증여세액공제를 먼저 뺀 나머지와 비교한 차액입니다 — 이 비교 기준은 법문에 직접 정해져 있지 않아 확인 필요입니다."
+    const basis = data.specialCreditBasis
+      ? ` 다만 이 금액은 ${data.specialCreditBasis}와 비교한 차액입니다 — 이 비교 기준은 법문에 직접 정해져 있지 않아 확인 필요입니다.`
       : "";
     const inRows = data.specialCreditNonRefundableInRows;
     const place =
@@ -180,7 +180,7 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
       data.hasOtherCreditEcho
         ? {
             key: "unallocated-remainder-note",
-            text: `납세의무자 ⑬을 모두 0원으로 만들고도 ${fmt(data.unallocatedCreditTotal)}원이 남아 배부하지 못했습니다 — 이 금액은 ⑬~⑮ 합계에 들어가지 않습니다(확인 필요).`,
+            text: `상속인별로 뺄 수 있는 세액에서 모두 빼고도 ${fmt(data.unallocatedCreditTotal)}원이 남아 배부하지 못했습니다 — 이 금액은 ⑬~⑮ 합계에 들어가지 않습니다(확인 필요).`,
           }
         : {
             key: "unallocated-credit-note",

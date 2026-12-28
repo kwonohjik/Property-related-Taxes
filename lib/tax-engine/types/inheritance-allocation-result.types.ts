@@ -150,9 +150,15 @@ export interface HeirTaxBreakdown {
   priorGiftTimeBarredTax?: number;
   /**
    * 특례 증여세액이 이 상속인의 ⑪ + 할증을 넘어 ⑫c에서 잘라 낸 금액(잘라 낸 뒤 ⑫c 특례분 = priorGiftSpecialCredit).
-   * 잘라 낸 금액은 다른 납세의무자에게 납부비율로 배부한다(그쪽 priorGiftOverflowShare). 잘림이 없으면 undefined.
+   * 잘라 낸 금액은 비환급분(priorGiftSpecialNonRefundable)을 뺀 나머지를 다른 납세의무자에게 납부비율로 배부한다
+   * (그쪽 priorGiftOverflowShare). 잘림이 없으면 undefined.
    */
   priorGiftSpecialCut?: number;
+  /**
+   * 위 금액 중 공제할 산출세액이 남지 않아 공제하지 않은(환급하지 않는) 특례 증여세 — 배부하지 않는다. 없으면 undefined.
+   * 2026-12-28 전 이력에는 없다(그때는 다른 납세의무자에게 먼저 배부하고 남은 금액을 비환급으로 봤다).
+   */
+  priorGiftSpecialNonRefundable?: number;
   /** 다른 상속인의 특례 ⑫c 초과분(priorGiftSpecialCut) 중 이 납세의무자에게 납부비율로 배부된 금액. ⑬에서 뺀다. 없으면 undefined */
   priorGiftOverflowShare?: number;
   /**
@@ -283,7 +289,7 @@ export interface HeirAllocationResult {
    */
   otherCreditUnallocated?: number;
   /**
-   * 특례(창업자금·가업승계) 증여세 중 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액 — 공제할 증여세액이 상속세 산출세액보다
+   * 특례(창업자금·가업승계) 증여세 중 요약 경로가 공제하지 않아 상속인별 표에서도 뺀 금액 — 공제할 증여세액이 상속세 산출세액보다
    * 많은 차액이라 조특법 §30의5⑩ 후단(§30의6 준용) 「환급하지 아니한다」. 0이면 생략.
    */
   specialCreditNonRefundable?: number;

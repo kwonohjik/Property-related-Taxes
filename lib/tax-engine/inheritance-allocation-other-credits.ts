@@ -16,11 +16,13 @@
  *     처음부터 ⑬이 0 이하인 납세의무자도 처음 비율 계산에는 들어가므로 그 몫이 옮겨 가면 재배부로 센다.
  *   - 조특법 §30의5⑩ 특례 증여세액(⑫c 특례분)이 그 상속인의 ⑪ + 할증을 넘으면 넘는 부분(⑫c 초과분)은 §29·§30과
  *     별도 풀로 먼저 같은 비율로 다른 납세의무자에게 배부한다(echo priorGiftOverflowShare — §29·§30 안분과 섞지 않는다).
+ *     요약 경로가 공제하지 않은 특례 증여세(비환급)는 그보다 먼저 ⑫c에서 뺀다 — 상한에 할증이 들지 않으므로(2026-12-28 Q-2)
+ *     뒤에 빼면 다른 납세의무자의 할증까지 지워 Σ⑮가 결정세액보다 작아진다. ⑫c 초과분에서 먼저, 모자라면 남은 특례 ⑫c에서.
  *   - 안분 전부터 ⑬이 음수인 납세의무자(일반 §28 공제가 ⑪ + 할증을 넘는 경우 — 간접배부 음수 등)는 종전처럼 음수 ⑬을
  *     그대로 둔다(Σ⑬ 보존). 이 음수는 §29·§30 안분 대상이 아니다(해석 확인 필요).
  *   - 비율대로 나누고도 남은 §29·§30은 ⑬이 남은 납세의무자에게 남은 ⑬ 비율로 뺀다(세액공제 리뷰 N-19). 과세표준상당액이 0원이고
- *     세대생략 할증만 있는 수유자는 비율이 없어 안분에 들지 못하는데, 요약 경로는 할증까지 포함한 세액에서 공제하므로(§29 — 할증에서도
- *     빼는지는 확인 필요) 그대로 두면 Σ⑮가 결정세액보다 크다. ⑫c 초과분(특례 증여세) 풀은 종전대로 비율 안분만 한다.
+ *     세대생략 할증만 있는 수유자는 비율이 없어 안분에 들지 못한다. §29·§30 상한에서 할증을 뺀 뒤(2026-12-28 Q-2)로는
+ *     비율이 있는 사람의 ⑬이 모자랄 때만 남는다. ⑫c 초과분(특례 증여세) 풀은 종전대로 비율 안분만 한다.
  *   - 안분 몫 반올림은 round-half-up(bigIntRoundDiv), 반올림 잔차는 가중치 최대 납세의무자가 흡수한다.
  *
  * Pure Engine.
@@ -39,16 +41,23 @@ export interface OtherCreditAllocationInput {
   /** §69 연도율(정수 퍼센트) */
   filingRatePct: number;
   /**
-   * 요약 경로에서 공제하지 않은 특례 증여세(남은 상속세보다 많은 차액 — 조특법 §30의5 「환급하지 아니한다」).
-   * ⑫c 초과분 풀에서 남은 금액 중 이 금액까지만 비환급으로 떼고, 나머지는 배부 불가(unallocated)로 둔다 —
+   * 요약 경로에서 공제하지 않은 특례 증여세(남은 산출세액보다 많은 차액 — 조특법 §30의5 「환급하지 아니한다」).
+   * 이 금액까지만 비환급으로 떼고, 나머지는 배부 불가(unallocated)로 둔다 —
    * 영리법인·비납세 수유자 몫이 커서 납세의무자 ⑬이 모자란 경우는 비환급이 아니다(요약 경로는 전액 공제).
    */
   specialNonRefundableCap?: number;
+  /** 요약 경로의 특례 공제액 — 표의 특례 ⑫c 합이 이보다 많은 만큼만 먼저 뗀다(수증자를 고르지 않은 특례 행은 표에 없다) */
+  specialCredit?: number;
   /**
-   * 어느 납세의무자의 ⑪에도 배부되지 않은 산출세액(배부 분모가 0 이하인 구성). 남은 §29·§30은 이 금액에서 공제된 몫이므로
-   * 세대생략 할증에서 빼지 않는다.
+   * 배부할 산출세액 − ⑪ 합계.
+   *  - 양수: 어느 납세의무자의 ⑪에도 배부되지 않은 산출세액(배부 분모가 0 이하인 구성 등). 여기서 공제된 §29·§30은 세대생략
+   *    할증에서 빼지 않는다.
+   *  - 음수: ⑪이 산출세액보다 많이 배부된 구성(간접배부 음수 등). 요약에서 상한 때문에 공제하지 않은 특례·§29·§30이 있으면
+   *    그 금액으로 더 배부된 ⑪을 메워 Σ⑮를 결정세액에 맞춘다.
    */
   undistributedTax?: number;
+  /** 요약 경로에서 상한 때문에 공제하지 않은 §29·§30 */
+  creditCutByCap?: number;
 }
 
 export interface OtherCreditAllocationResult {
@@ -58,7 +67,7 @@ export interface OtherCreditAllocationResult {
   zeroShareCredit: number;
   /** 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액(§29·§30 + 비환급이 아닌 ⑫c 초과분, 배부 불가) */
   unallocated: number;
-  /** ⑫c 초과분 풀에서 남은 금액 중 요약 경로의 비환급 특례 증여세(specialNonRefundableCap)까지 — 배부 대상이 아니다 */
+  /** 특례 ⑫c 중 요약 경로의 비환급 특례 증여세(specialNonRefundableCap)까지 — 배부 대상이 아니다 */
   specialNonRefundable: number;
   /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합 */
   overflow: number;
@@ -127,7 +136,9 @@ export function allocateOtherCredits(
   // 안분 전 ⑬(= ⑪ + 할증 − ⑫c). 음수는 ⑫c가 그 상속인 세액을 넘은 경우 — 특례분은 넘는 부분을 별도 풀(⑫c 초과분)로 뺀다.
   // 일반 §28 공제 때문에 남는 음수는 종전대로 음수 ⑬으로 둔다.
   const rawCap = new Map<string, number>();
+  const cutOf = new Map<string, number>();
   let overflowPool = 0;
+  const rowSpecial = payers.reduce((s, id) => s + (i.perHeir[id].priorGiftSpecialCredit ?? 0), 0);
   for (const id of payers) {
     const h = i.perHeir[id];
     let pre = h.computedTaxShare + h.generationSkipSurcharge - h.priorGiftCredit;
@@ -137,19 +148,54 @@ export function allocateOtherCredits(
       h.priorGiftCredit -= cut;
       h.priorGiftSpecialCredit = (h.priorGiftSpecialCredit ?? 0) - cut;
       h.priorGiftSpecialCut = cut;
+      cutOf.set(id, cut);
       pre += cut;
     }
     rawCap.set(id, pre);
   }
-  if (i.totalCredit + overflowPool <= 0) return null;
+  // 비환급분을 먼저 뗀다 — ⑫c 초과분에서, 모자라면 남은 특례 ⑫c에서(그만큼 ⑬이 는다). ⑪ 합이 배부할 산출세액보다 큰
+  //   구성(간접배부 음수 등)은 그 차이만큼 덜 떼어 Σ⑮를 결정세액에 맞춘다.
+  const undistributed = i.undistributedTax ?? 0;
+  const overDistributed = Math.max(0, -undistributed);
+  const specialExcess = Math.max(0, Math.min(i.specialNonRefundableCap ?? 0, rowSpecial - (i.specialCredit ?? rowSpecial)));
+  const nonRefundable = Math.max(0, specialExcess - overDistributed);
+  const fromCut = distribute(nonRefundable, payers, cutOf, (id) => cutOf.get(id) ?? 0);
+  overflowPool -= nonRefundable - fromCut.remaining;
+  const kept = new Map(payers.map((id) => [id, i.perHeir[id].priorGiftSpecialCredit ?? 0]));
+  const fromKept = distribute(fromCut.remaining, payers, kept, (id) => kept.get(id) ?? 0);
+  for (const id of payers) {
+    const h = i.perHeir[id];
+    const more = fromKept.alloc.get(id) ?? 0;
+    const total = (fromCut.alloc.get(id) ?? 0) + more;
+    if (total <= 0) continue;
+    h.priorGiftSpecialNonRefundable = total;
+    if (more > 0) {
+      h.priorGiftCredit -= more;
+      h.priorGiftSpecialCredit = (h.priorGiftSpecialCredit ?? 0) - more;
+      h.priorGiftSpecialCut = (h.priorGiftSpecialCut ?? 0) + more;
+      rawCap.set(id, (rawCap.get(id) ?? 0) + more);
+    }
+  }
+  // ⑪로 배부되지 않은 산출세액에서 공제된 몫(held…)은 납세의무자 ⑬(할증 포함)에서 빼지 않는다 — ⑫c 초과분 먼저, 그다음 §29·§30
+  const taxRoom = payers.reduce((s, id) => s + (rawCap.get(id) ?? 0) - i.perHeir[id].generationSkipSurcharge, 0);
+  const heldOverflow = Math.min(Math.max(0, undistributed), Math.max(0, overflowPool - Math.max(0, taxRoom)));
+  const room = Math.max(0, taxRoom - (overflowPool - heldOverflow));
+  const heldBack = Math.min(Math.max(0, undistributed) - heldOverflow, Math.max(0, i.totalCredit - room));
+  //   더 배부된 ⑪(특례로 메우고 남은 만큼)은 상한 때문에 줄인 §29·§30에서 메운다
+  const filler = Math.min(
+    overDistributed - (specialExcess - nonRefundable),
+    i.creditCutByCap ?? 0,
+    Math.max(0, room - i.totalCredit),
+  );
+  if (i.totalCredit + overflowPool + nonRefundable + filler <= 0) return null;
 
   const weight = new Map(payers.map((id) => [id, i.perHeir[id].taxBaseShare]));
   const effCap = new Map(payers.map((id) => [id, Math.max(0, rawCap.get(id) ?? 0)]));
 
   // ① ⑫c 초과분 먼저(⑫c → §29 → §30 순서), ② §29·§30 — 남은 ⑬ 한도 안에서
-  const overflowRes = distribute(overflowPool, payers, weight, (id) => effCap.get(id) ?? 0);
+  const overflowRes = distribute(overflowPool - heldOverflow, payers, weight, (id) => effCap.get(id) ?? 0);
   const creditRes = distribute(
-    i.totalCredit,
+    i.totalCredit + filler - heldBack,
     payers,
     weight,
     (id) => (effCap.get(id) ?? 0) - (overflowRes.alloc.get(id) ?? 0),
@@ -159,9 +205,7 @@ export function allocateOtherCredits(
   const leftCap = new Map(
     payers.map((id) => [id, (effCap.get(id) ?? 0) - (overflowRes.alloc.get(id) ?? 0) - (creditRes.alloc.get(id) ?? 0)]),
   );
-  //   ⑪로 배부되지 않은 산출세액에서 공제된 몫(heldBack)은 넘기지 않는다
-  const heldBack = Math.min(creditRes.remaining, Math.max(0, i.undistributedTax ?? 0));
-  const zeroShareRes = distribute(creditRes.remaining - heldBack, payers, leftCap, (id) => leftCap.get(id) ?? 0);
+  const zeroShareRes = distribute(creditRes.remaining, payers, leftCap, (id) => leftCap.get(id) ?? 0);
 
   let redistributed = 0;
   for (const id of payers) {
@@ -181,12 +225,13 @@ export function allocateOtherCredits(
       : 0;
     h.finalTax = h.preFilingCreditTax - h.filingCredit;
   }
-  const specialNonRefundable = Math.min(overflowRes.remaining, Math.max(0, i.specialNonRefundableCap ?? 0));
+  // 수증자를 고르지 않은 특례 행 때문에 미리 떼지 못한 비환급분 — 남은 초과분 중 요약 비환급액까지
+  const lateNonRefundable = Math.min(overflowRes.remaining, Math.max(0, i.specialNonRefundableCap ?? 0) - nonRefundable);
   return {
     redistributed,
-    zeroShareCredit: creditRes.remaining - heldBack - zeroShareRes.remaining,
-    unallocated: heldBack + zeroShareRes.remaining + overflowRes.remaining - specialNonRefundable,
-    specialNonRefundable,
-    overflow: overflowPool - overflowRes.remaining,
+    zeroShareCredit: creditRes.remaining - zeroShareRes.remaining,
+    unallocated: heldOverflow + heldBack + Math.max(0, zeroShareRes.remaining - filler) + overflowRes.remaining - lateNonRefundable,
+    specialNonRefundable: nonRefundable + lateNonRefundable,
+    overflow: overflowPool - heldOverflow - overflowRes.remaining,
   };
 }

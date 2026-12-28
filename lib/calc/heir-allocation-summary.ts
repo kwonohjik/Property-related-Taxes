@@ -73,10 +73,9 @@ export interface SummaryTableData {
    */
   specialCreditNonRefundableInRows: number;
   /**
-   * 위 금액의 기준인 「남은 상속세」에 세대생략 할증이 들어가거나 일반 증여세액공제(§28)를 먼저 뺐는지 —
-   * 법문 「상속세 산출세액보다 많은 경우 그 차액」과 계산 기준이 달라지는 경우(고지에 확인 필요를 붙인다)
+   * 위 금액의 기준이 법문 「상속세 산출세액보다 많은 경우 그 차액」과 달라지는 경우의 설명 — 고지에 확인 필요를 붙인다. 같으면 null.
    */
-  specialCreditBasisAdjusted: boolean;
+  specialCreditBasis: string | null;
   /** 상속개시일(YYYY-MM-DD) — 고지의 조특법 항 번호 연혁 선택용 */
   deathDate: string;
   /** §29·§30 안분 echo(otherCreditTotal)가 있는 새 결과인지 — 옛 이력은 false(종전 고지 유지) */
@@ -197,6 +196,25 @@ function buildPerHeir(
     out[h.id] = v == null ? null : v;
   }
   return out;
+}
+
+/** 특례 증여세 비환급액의 비교 기준 — taxCreditCap이 없는 결과는 할증까지 넣어 계산한 옛 이력(2026-12-28 전)이다 */
+function specialCreditBasisOf(result: InheritanceTaxResult): string | null {
+  const cap = result.creditDetail?.taxCreditCap;
+  const giftCredit = result.creditDetail?.giftTaxCredit ?? 0; // 일반 §28 공제(특례는 specialTreatmentCredit 별도)
+  const surcharge = (result.generationSkipSurcharge ?? 0) > 0;
+  if (cap === undefined) {
+    return surcharge || giftCredit > 0
+      ? "상속세 산출세액에 세대생략 할증을 더하고 일반 증여세액공제를 먼저 뺀 나머지"
+      : null;
+  }
+  const first = [
+    giftCredit > 0 ? "일반 증여세액공제" : "",
+    result.computedTax - giftCredit > cap ? "영리법인 사전증여의 증여세액공제" : "",
+  ].filter(Boolean);
+  return first.length > 0
+    ? `상속세 산출세액${surcharge ? "(세대생략 할증 제외)" : ""}에서 ${first.join("·")}를 먼저 뺀 나머지`
+    : null;
 }
 
 /**
@@ -680,9 +698,7 @@ export function buildSummaryTable(
         specialCreditInRows - (result.creditDetail?.specialTreatmentCredit ?? 0),
       ),
     ),
-    // creditDetail.giftTaxCredit = 일반 §28 공제(특례는 specialTreatmentCredit 별도 — inheritance-gift-tax-credit.ts 반환)
-    specialCreditBasisAdjusted:
-      (result.generationSkipSurcharge ?? 0) > 0 || (result.creditDetail?.giftTaxCredit ?? 0) > 0,
+    specialCreditBasis: specialCreditBasisOf(result),
     deathDate: result.appliedLawDate,
     hasOtherCreditEcho: result.heirAllocationResult?.otherCreditTotal !== undefined,
     culturalDeferralTotal: final.culturalDeferralTotal,

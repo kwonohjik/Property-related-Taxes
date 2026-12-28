@@ -64,12 +64,12 @@ describe("N-57 외국납부세액공제가 줄어든 사유", () => {
     ]);
   });
 
-  it("세대생략 할증 있음 — 공제액이 산출세액보다 커도 거짓이 아니게 「할증 포함」을 적는다", () => {
+  it("세대생략 할증 있음 — 할증을 뺀 산출세액까지만 (Q-2 · 종전 714,713,426)", () => {
     const r = run({ items: [cash("ch", 1_500_000_000), cash("gc", 1_000_000_000)], heirs: [CH, GC], credit: FOREIGN });
     expect(r.computedTax).toBe(638_000_000);
-    expect(r.creditDetail.foreignTaxCredit).toBe(714_713_426);
+    expect(r.creditDetail.foreignTaxCredit).toBe(638_000_000);
     expect(foreignSteps(r).map((s) => [s.label, s.amount])).toEqual([
-      ["외국납부세액공제 — 산출세액(세대생략 할증 포함)까지만 공제", 714_713_426],
+      ["외국납부세액공제 — 산출세액(세대생략 할증 제외)까지만 공제", 638_000_000],
     ]);
   });
 
@@ -95,8 +95,12 @@ describe("N-57 외국납부세액공제가 줄어든 사유", () => {
   });
 
   it("사유 문구 — 할증과 선행 공제가 같이 있을 때", () => {
-    expect(foreignCreditClampReason({ giftTaxCredit: 1, specialTreatmentCredit: 0, hasSurcharge: true })).toBe(
-      "증여세액공제 뒤 남은 산출세액(세대생략 할증 포함)까지만 공제",
+    expect(foreignCreditClampReason({ giftTaxCredit: 1, specialTreatmentCredit: 0, surcharge: "excluded" })).toBe(
+      "증여세액공제 뒤 남은 산출세액(세대생략 할증 제외)까지만 공제",
+    );
+    // 2026-12-28 전에 저장된 이력 — 할증까지 공제한 결과라 그대로 적는다
+    expect(foreignCreditClampReason({ giftTaxCredit: 0, specialTreatmentCredit: 0, surcharge: "included" })).toBe(
+      "산출세액(세대생략 할증 포함)까지만 공제",
     );
   });
 });

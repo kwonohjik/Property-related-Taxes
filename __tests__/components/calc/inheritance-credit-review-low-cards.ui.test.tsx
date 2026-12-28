@@ -79,9 +79,23 @@ describe("N-57 외국납부세액공제가 줄어든 사유", () => {
     expect(text()).not.toContain("선행 공제(증여세액공제");
   });
 
-  it("세대생략 할증이 있으면 「할증 포함」 · 공제액은 그대로 714,713,426", () => {
-    card(run({ items: [cash("ch", 1_500_000_000), cash("gc", 1_000_000_000)], heirs: [CH, GC], credit: FOREIGN }));
+  it("세대생략 할증이 있으면 「할증 제외」 638,000,000 · 옛 이력(상한 echo 없음)은 「할증 포함」", () => {
+    const r = run({ items: [cash("ch", 1_500_000_000), cash("gc", 1_000_000_000)], heirs: [CH, GC], credit: FOREIGN });
+    card(r);
+    expect(reason()).toBe("※ 산출세액(세대생략 할증 제외)까지만 공제 → 638,000,000");
+    cleanup();
+    const old = structuredClone(r);
+    delete old.creditDetail.taxCreditCap;
+    old.creditDetail.foreignTaxCredit = old.creditDetail.foreignCreditDetail!.creditAmount = 714_713_426;
+    card(old);
     expect(reason()).toBe("※ 산출세액(세대생략 할증 포함)까지만 공제 → 714,713,426");
+  });
+
+  it("영리법인 사전증여의 증여세액공제 때문에 줄면 그 이름을 적는다", () => {
+    const co = { id: "co", relation: "corporate", name: "법인", isHeir: false, isForProfit: true } as unknown as Heir;
+    const g = gift({ isHeir: false, doneeId: "co", beneficiaryType: "corporate", giftTaxPaid: 0, corporateGiftComputedTax: 40_000_000 } as Partial<PriorGift>);
+    card(run({ heirs: [CH, co], gifts: [g], credit: { foreignTaxPaid: 3_000_000_000, foreignInheritanceTaxBase: 9_000_000_000 } }));
+    expect(reason()).toContain("※ 영리법인 사전증여의 증여세액공제 뒤 남은 산출세액까지만 공제");
   });
 
   it("증여세액공제·조특법 특례 증여세가 있으면 그 이름만 적는다", () => {

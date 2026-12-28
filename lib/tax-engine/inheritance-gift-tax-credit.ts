@@ -272,7 +272,7 @@ export interface InheritanceTaxCreditParams {
    * 기본 0 (영리법인 사전증여 없음).
    */
   corporateExemptionAmount?: number;
-  /** corporateExemptionAmount 중 영리법인 사전증여분 §28 증여세액공제 — §30③ 상한에서 먼저 뺀다. 기본 0. */
+  /** corporateExemptionAmount 중 영리법인 사전증여분 §28 증여세액공제 — 특례·§29·§30 상한에서 먼저 뺀다. 기본 0. */
   corporatePriorGiftCredit?: number;
   /**
    * §74 징수유예액 — §69①1호 「제74조에 따라 징수를 유예받은 금액」을 신고세액공제 기준에서 차감.
@@ -376,17 +376,17 @@ export function calcInheritanceTaxCredits(
   }
 
   // 조특법 §30의5⑩ 직접 공제: specialTreatmentType prior의 giftTaxPaid 합계
-  // 한도: max(0, 산출세액 − 일반 §28 공제분) — 초과환급 불가
+  // 한도: max(0, 산출세액(세대생략 할증 제외) − 일반 §28 공제분 − 영리법인 사전증여분 §28 공제) — 초과환급 불가.
+  //   §26 「상속세산출세액」에는 §27 할증이 없다(할증을 넣는 괄호는 §69①에만). 서일46014-10996: 세액공제 합계가 상속세 산출세액을
+  //   넘으면 넘는 부분은 없는 것으로 한다 — §30③과 같은 기준(사용자 결정 2026-12-28 Q-2). 특례를 직접 다룬 해석례는 찾지 못했다.
+  const taxCreditCap = Math.max(0, computedTax - giftTaxCredit - corporatePriorGiftCredit);
   // §30의5⑩(§30의6⑤ 준용)은 §28②만 배제 → §28① 단서(제척기간 만료·과세가액 5억 이하)는 특례에도 적용
   const specialExcluded = isGiftCreditExcludedByEstateThreshold(taxableEstateValue, deathDate);
   const specialTaxPaidTotal = specialExcluded ? 0 : filterCreditableGifts(specialPriorGifts).reduce(
     (s, g) => s + (g.giftTaxPaid ?? 0),
     0,
   );
-  const specialTreatmentCredit = Math.min(
-    specialTaxPaidTotal,
-    Math.max(0, totalComputedTax - giftTaxCredit),
-  );
+  const specialTreatmentCredit = Math.min(specialTaxPaidTotal, taxCreditCap);
   const specialBarredCount = specialPriorGifts.length - filterCreditableGifts(specialPriorGifts).length;
   // 상속개시일 시행본의 항 번호 — 2022.12.31.까지 ⑨, 2023.1.1.부터 ⑩
   const specialCreditRef = startupTaxCreditCitation(deathDate);
@@ -410,7 +410,7 @@ export function calcInheritanceTaxCredits(
 
   // 2. 외국납부세액공제 (§29 / 상증령 §21①)
   // 한도 = 상속세산출세액(§26 정의어 — §27 할증 제외, §69①만 괄호로 할증을 넣는다) × (국외 과세표준 ÷ 전체 과세표준).
-  // 실제 공제는 §28 차감 후 잔액(remainingTax)을 초과하지 않도록 클램핑 (§30 패턴).
+  // 실제 공제는 §28(영리법인분 포함)·특례를 뺀 산출세액(할증 제외)까지 — 할증에서는 빼지 않는다(§30과 같은 기준).
   // 비거주자의 상속에는 §29가 없다. ⑧·⑫가 입력을 막고(foreignTaxResidencyIssue), 여기서도 0으로 둔다.
   const foreignResult = calcForeignTaxCredit({
     foreignTaxPaid: decedentType === "non_resident" ? 0 : creditInput.foreignTaxPaid ?? 0,
@@ -419,19 +419,20 @@ export function calcInheritanceTaxCredits(
     overallTaxBase: taxBase ?? 0,
     mode: "inheritance",
   });
-  // 상속인별 §28② 한도 합이 산출세액을 넘으면 잔액이 음수다 — 공제는 0 아래로 가지 않는다
-  const foreignTaxCredit = Math.max(0, Math.min(foreignResult.creditAmount, remainingTax));
+  const foreignCap = taxCreditCap - specialTreatmentCredit;
+  const foreignTaxCredit = Math.min(foreignResult.creditAmount, foreignCap);
   allBreakdown.push(...foreignResult.breakdown);
   if (foreignTaxCredit < foreignResult.creditAmount) {
     allBreakdown.push({
       label: `외국납부세액공제 — ${foreignCreditClampReason({
         giftTaxCredit,
         specialTreatmentCredit,
-        hasSurcharge: generationSkipSurcharge > 0,
+        corporatePriorGiftCredit,
+        surcharge: generationSkipSurcharge > 0 ? "excluded" : "none",
       })}`,
       amount: foreignTaxCredit,
       lawRef: TAX_CREDIT.INH_FOREIGN,
-      note: `한도와 외국세액 중 작은 금액 ${foreignResult.creditAmount.toLocaleString("ko-KR")}, 남은 산출세액 ${Math.max(0, remainingTax).toLocaleString("ko-KR")}`,
+      note: `한도와 외국세액 중 작은 금액 ${foreignResult.creditAmount.toLocaleString("ko-KR")}, 남은 산출세액 ${foreignCap.toLocaleString("ko-KR")}`,
     });
   }
   if (foreignTaxCredit > 0) appliedLaws.add(TAX_CREDIT.INH_FOREIGN);
@@ -459,6 +460,7 @@ export function calcInheritanceTaxCredits(
   allBreakdown.push(...shortTerm.breakdown);
   for (const law of shortTerm.appliedLaws) appliedLaws.add(law);
   remainingTax -= shortTermReinheritCredit;
+  const creditCutByCap = foreignResult.creditAmount - foreignTaxCredit + shortTerm.cutByCap;
 
   // 4. 신고세액공제 (§69) — 기준세액·과소신고의 신고분은 credits/inheritance-filing-credit.ts
   const filing = calcInheritanceFilingCredit({
@@ -507,6 +509,8 @@ export function calcInheritanceTaxCredits(
     ...(specialTaxPaidTotal > specialTreatmentCredit
       ? { specialTreatmentNonRefundable: specialTaxPaidTotal - specialTreatmentCredit }
       : {}),
+    taxCreditCap,
+    ...(creditCutByCap > 0 ? { creditCutByCap } : {}),
     totalCredit,
     breakdown: allBreakdown,
     appliedLaws: Array.from(appliedLaws),
@@ -524,9 +528,6 @@ export function calcInheritanceTaxCredits(
     foreignCreditDetail,
     // §30 재산별 표 echo (결과뷰 TaxCreditBreakdownCard)
     shortTermReinheritDetail,
-    ...(shortTerm.allocationCredit !== undefined
-      ? { shortTermReinheritAllocationCredit: shortTerm.allocationCredit }
-      : {}),
   };
 }
 

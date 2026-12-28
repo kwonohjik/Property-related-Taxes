@@ -1,7 +1,7 @@
 /**
  * 상속인별 배부표 — 배부에서 빠지던 납부의무자 (세액공제 리뷰 N-19 · N-20)
  *
- *   N-19  과세표준상당액이 0원이고 세대생략 할증만 있는 수유자 — 비율대로 나누고 남은 §29·§30을 그 할증에서 뺀다(Σ⑮ = 결정세액)
+ *   N-19  과세표준상당액이 0원이고 세대생략 할증만 있는 수유자 — §29·§30은 할증에서 빼지 않으므로(Q-2) 할증이 결정세액에 남는다(Σ⑮ = 결정세액)
  *   N-20  상속인 없이 수유자·비영리법인만 재산을 받은 신고도 배부표를 만든다 (상증법 §3의2① · 상증령 §3①)
  */
 import { describe, it, expect } from "vitest";
@@ -41,20 +41,21 @@ describe("N-19 — 할증만 있는 수유자", () => {
     gifts, credit: { foreignTaxPaid: 9e8, foreignInheritanceTaxBase: 1.9e9 },
   });
 
-  it("결정세액 0 = 배부표 ⑮ 합계 — 손녀 할증 3,878,192에서 남은 공제를 뺀다(종전에는 손녀 ⑮에 남았다)", () => {
-    expect(r.finalTax).toBe(0);
+  it("결정세액 3,761,846 = 할증 3,878,192 − 3% = 배부표 ⑮ 합계 — 외국납부세액공제는 할증에서 빼지 않는다(종전 0원)", () => {
+    expect(r.finalTax).toBe(3_761_846); // 3,878,192 − 116,346(116,345.76 반올림)
     expect(r.heirAllocationResult!.perHeir.g).toMatchObject({
-      taxBaseShare: 0, generationSkipSurcharge: 3_878_192, otherCreditShare: 3_878_192, preFilingCreditTax: 0, finalTax: 0,
+      taxBaseShare: 0, generationSkipSurcharge: 3_878_192, preFilingCreditTax: 3_878_192, finalTax: 3_761_846,
     });
-    expect(sum15(r)).toBe(0);
-    expect(r.heirAllocationResult!.otherCreditZeroShare).toBe(3_878_192);
+    expect(r.heirAllocationResult!.perHeir.g.otherCreditShare).toBeUndefined();
+    expect(sum15(r)).toBe(r.finalTax);
+    expect(r.heirAllocationResult!.otherCreditZeroShare).toBeUndefined();
     expect(r.heirAllocationResult!.otherCreditUnallocated ?? 0).toBe(0);
   });
 
-  it("고지 — 어디서 뺐는지 적고 「모두 0원으로 만들고도 남아」는 내지 않는다", () => {
-    const notices = buildAllocationNotices(buildSummaryTable(r, [A, G]), r.finalTax);
-    expect(notices.find((n) => n.key === "other-credit-zero-share-note")?.text).toContain("3,878,192원은 과세표준상당액이 0원이라");
-    expect(notices.map((n) => n.key)).not.toContain("unallocated-remainder-note");
+  it("고지 — 할증에서 뺐다는 말도 「모두 0원으로 만들고도 남아」도 내지 않는다", () => {
+    const keys = buildAllocationNotices(buildSummaryTable(r, [A, G]), r.finalTax).map((n) => n.key);
+    expect(keys).not.toContain("other-credit-zero-share-note");
+    expect(keys).not.toContain("unallocated-remainder-note");
   });
 
   it("[대조군] 공제가 비율 안분으로 모두 들어가면 그대로 — 손녀 할증에 손대지 않는다", () => {
