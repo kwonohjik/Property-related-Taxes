@@ -18,6 +18,8 @@ import { useState } from "react";
 import { FilingCreditReportedFormula } from "./FilingCreditReportedFormula";
 import { FILING_CREDIT_NOT_ON_TIME_LABEL } from "@/lib/tax-engine/credits/filing-credit";
 import { FILING_CREDIT_NO_BASE_LABEL } from "@/lib/tax-engine/credits/filing-credit";
+import { foreignCreditClampReason } from "@/lib/tax-engine/credits/foreign-tax-credit";
+import { shortTermReinheritBandLabel } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import type {
   TaxCreditResult,
   PriorGiftCreditDetail,
@@ -166,6 +168,8 @@ function buildSection29Formula(
   detail: NonNullable<TaxCreditResult["foreignCreditDetail"]>,
   /** 한도식 산출세액이 할증 포함 합계보다 작음 = §26(세대생략 할증 제외) 기준. 옛 이력(할증 포함)·할증 없음은 false */
   excludesSurcharge: boolean,
+  /** 남은 산출세액까지만 공제한 사유 (foreignCreditClampReason) */
+  clampReason: string,
 ): React.ReactNode {
   const {
     computedTax,
@@ -175,13 +179,14 @@ function buildSection29Formula(
     creditLimit,
     creditAmount,
   } = detail;
+  const beforeClamp = Math.min(creditLimit, foreignTaxPaid);
 
   return (
     <>
       <div>외국납부세액공제 = 한도와 외국에서 납부한 상속세액 중 작은 금액</div>
       <div className="flex flex-wrap items-baseline gap-x-1">
         = <Amt val={creditLimit} /> · <Amt val={foreignTaxPaid} /> 중 작은 금액 ={" "}
-        <span className="font-semibold"><Amt val={creditAmount} /></span>
+        <span className="font-semibold"><Amt val={beforeClamp} /></span>
       </div>
       {overallTaxBase > 0 ? (
         <>
@@ -200,9 +205,9 @@ function buildSection29Formula(
           상속세 과세표준이 0이므로 한도 0
         </div>
       )}
-      {creditAmount < Math.min(creditLimit, foreignTaxPaid) && (
-        <div className="text-micro text-amber-700 dark:text-amber-400 mt-1">
-          ※ 선행 공제(증여세액공제 §28) 차감 후 잔액 한도로 축소됨
+      {creditAmount < beforeClamp && (
+        <div className="text-micro text-amber-700 dark:text-amber-400 mt-1" data-testid="foreign-credit-clamp-reason">
+          ※ {clampReason} → <Amt val={creditAmount} />
         </div>
       )}
       <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
@@ -249,7 +254,7 @@ function buildSection30Formula(
           단기재상속공제 = 전의 산출세액 × <Frac top="재상속분 재산가액" bottom="전의 상속재산가액" /> × 공제율
         </div>
         <div className="text-gray-600 dark:text-gray-400 mt-1">
-          경과 구간 {band}년 이내 → 공제율 {(creditRate * 100).toFixed(0)}% · 전의 산출세액{" "}
+          경과 구간 {shortTermReinheritBandLabel(band)} → 공제율 {(creditRate * 100).toFixed(0)}% · 전의 산출세액{" "}
           <Amt val={priorComputedTax} />, 전의 상속재산가액 <Amt val={priorEstateValue} />
         </div>
         {pre2020Deduction && (
@@ -266,7 +271,7 @@ function buildSection30Formula(
           <thead>
             <tr className="text-gray-600 dark:text-gray-400">
               <th className="text-left font-normal">재산</th>
-              <th className="text-right font-normal">재상속분(1차가)</th>
+              <th className="text-right font-normal">{pre2020Deduction ? "상당액을 뺀 재상속분" : "재상속분(1차가)"}</th>
               <th className="text-right font-normal">기준액</th>
               <th className="text-right font-normal">공제세액</th>
             </tr>
@@ -316,7 +321,9 @@ function buildSection30Formula(
           </div>
         )}
         <div className="text-micro text-gray-600 dark:text-gray-400">
-          ※ 상증법 §30②1호·집행 30-22-1② — 재산별 구분 계산 (원 미만 절사)
+          {pre2020Deduction
+            ? `※ ${TAX_CREDIT.SHORT_TERM_REINH_PRE2020} — 재상속분 재산 합계에서 전의 상속세 상당액을 한 번 빼고 한 줄로 계산 (원 미만 절사)`
+            : "※ 상증법 §30②1호·집행 30-22-1② — 재산별 구분 계산 (원 미만 절사)"}
         </div>
       </>
     );
@@ -623,6 +630,12 @@ export function TaxCreditBreakdownCard({
         credit.foreignCreditDetail,
         credit.totalComputedTaxWithSurcharge !== undefined &&
           credit.foreignCreditDetail.computedTax < credit.totalComputedTaxWithSurcharge,
+        foreignCreditClampReason({
+          giftTaxCredit: credit.giftTaxCredit,
+          specialTreatmentCredit: credit.specialTreatmentCredit,
+          hasSurcharge:
+            (credit.totalComputedTaxWithSurcharge ?? 0) > (computedTax ?? credit.foreignCreditDetail.computedTax),
+        }),
       )
     : undefined;
 

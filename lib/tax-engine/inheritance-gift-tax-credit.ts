@@ -26,6 +26,7 @@ import { filedPortionOfGifts } from "./credits/inheritance-filing-credit";
 import {
   calcForeignTaxCredit,
 } from "./credits/foreign-tax-credit";
+import { foreignCreditClampReason } from "./credits/foreign-tax-credit";
 import {
   calcHeirLimitedGiftCredits,
   type HeirGiftCreditBasis,
@@ -45,8 +46,8 @@ import { priorGiftDoneeKey } from "./inheritance-prior-gift-donee-key";
  * 증여세액공제 계산 (§28 ①)
  * 사전증여 시 납부한 증여세를 상속세에서 공제.
  *
- * 한도: (가산된 증여재산 과세표준 / 상속세 과세표준) × 산출세액  [§28 ① 안분]
- * → 상증법 §28 ①: 분모는 "상속세 과세표준", 분자는 "가산된 증여재산에 대한 과세표준"
+ * 한도: (가산된 증여재산 과세표준 / 상속세 과세표준) × 산출세액  [§28 ② 안분]
+ * → 상증법 §28 ②: 분모는 "상속세 과세표준", 분자는 "가산된 증여재산에 대한 과세표준"
  * → taxBase(과세표준) 미제공 시 taxableEstateValue(과세가액)로 fallback
  * → 2001.1.1. 전 상속개시분은 구 §28② 재산가액 비율: 산출세액 × 가산 증여재산가액 ÷ 상속세 과세가액
  *   (후단 상속인별은 heirLimitBasis.valueRatio — inheritance-gift-credit-value-ratio.ts)
@@ -63,7 +64,7 @@ import { priorGiftDoneeKey } from "./inheritance-prior-gift-donee-key";
  *
  * @param priorGifts §13 기간 필터 적용 후 사전증여 내역
  * @param computedTax §26 상속세산출세액(§27 세대생략 할증 제외) — §28② 전단 한도 기준
- * @param taxBase 상속세 과세표준 (§28 ① 안분 분모, 법령 준수)
+ * @param taxBase 상속세 과세표준 (§28 ② 안분 분모, 법령 준수)
  * @param taxableEstateValue 상속세 과세가액 (taxBase 미제공 시 fallback용 + §28① 단서 임계 비교)
  * @param heirLimitBasis §28② 후단 — 상속인·수유자별 (⑪ + §27 할증)·과세표준 상당액(배부 엔진 산출). 주면 그 수증자의 증여는
  *   상속인별 한도 합으로, 나머지(상속인·수유자 외 수증자)만 전단 한도로 공제한다. 없으면 전부 전단(배부 전 1차 계산).
@@ -166,7 +167,7 @@ export function calcGiftTaxCredit(
     };
   }
 
-  // §28 ① 안분 한도: (가산된 증여재산에 대한 과세표준 / 상속세 과세표준) × 산출세액
+  // §28 ② 안분 한도: (가산된 증여재산에 대한 과세표준 / 상속세 과세표준) × 산출세액
   // 분자: giftTaxBase(증여세 과세표준) 우선, 미제공 시 giftAmount(gross가액) fallback. 제척만료분도 포함(증여세만 0).
   // 분모: 과세표준(taxBase) 우선, 미제공 시 과세가액(taxableEstateValue) fallback
   // 2001.1.1. 전 상속개시분 — 구 §28② 전단 재산가액 비율: 산출세액 × 가산 증여재산가액 ÷ 상속세 과세가액
@@ -219,7 +220,7 @@ export function calcGiftTaxCredit(
     breakdown.push({
       label: valueRatio
         ? `${TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001} 한도 (산출세액(세대생략 할증 제외)에 상속세 과세가액 중 가산한 증여재산가액이 차지하는 비율을 곱한 금액 — 2001.1.1. 전 상속개시분, 분모 구성 확인 필요)`
-        : `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 안분 한도 (산출세액(세대생략 할증 제외)에 상속세 과세표준 중 증여세 과세표준이 차지하는 비율을 곱한 금액)`,
+        : `${TAX_CREDIT.GIFT_TAX_CREDIT} ② 안분 한도 (산출세액(세대생략 할증 제외)에 상속세 과세표준 중 증여세 과세표준이 차지하는 비율을 곱한 금액)`,
       amount: ratioLimit,
       ...(valueRatio ? { lawRef: TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001 } : {}),
       note:
@@ -252,10 +253,10 @@ export interface InheritanceTaxCreditParams {
   generationSkipSurcharge: number;
   /** @deprecated 도달 불가 — 미사용. §29 한도는 creditInput.foreignInheritanceTaxBase + taxBase로 계산. */
   foreignPropertyRatio?: number;
-  /** 상속세 과세가액 (§28 ① 안분 한도 fallback용) */
+  /** 상속세 과세가액 (§28 ② 안분 한도 fallback용) */
   taxableEstateValue: number;
   /**
-   * 상속세 과세표준 (§28 ① 안분 한도 분모 — 법령 §28 기준).
+   * 상속세 과세표준 (§28 ② 안분 한도 분모 — 법령 §28 기준).
    * 제공 시 과세표준을 분모로 사용. 미제공 시 taxableEstateValue(과세가액) fallback.
    */
   taxBase?: number;
@@ -339,7 +340,7 @@ export function calcInheritanceTaxCredits(
     ? allPriorGifts.filter((gift) => isWithin13Cutoff(gift, deathDate))
     : allPriorGifts;
 
-  // 일반 prior: §28① 안분 한도 적용. 영리법인 행은 STEP 10(computeCorporateExemptionStep — 법인별 Min, P-5)이 따로 공제하므로
+  // 일반 prior: §28② 안분 한도 적용. 영리법인 행은 STEP 10(computeCorporateExemptionStep — 법인별 Min, P-5)이 따로 공제하므로
   //   뺀다 — 넣으면 그 과세표준이 비상속인 한도 분자에 한 번 더 쓰여 공제가 과다했다(2026-12-17 실측: 영리법인 7억(증여세 2.5억)
   //   + 며느리 1억(6천만) → 공제 합 299,928,443 > 합산 한도 270,776,386). 영리법인 행의 giftTaxPaid는 0이다(prior-gift-corporate-rule).
   const normalPriorGifts = eligiblePriorGifts.filter(
@@ -356,16 +357,16 @@ export function calcInheritanceTaxCredits(
       // §28② 전단 「상속세산출세액」= §26 정의어(§27 할증 제외 — §69①은 할증을 괄호로 따로 넣는다, 교재 1866). 대법원
       //   2016두54275(공제 대상 증여세액에 §57 할증 포함)는 대습상속 한정 목적론 예외라 이 한도에 미치지 않는다. 후단은 heirGiftCreditBasis.
       computedTax,
-      taxBase ?? 0,          // §28 ① 분모: 과세표준 우선
+      taxBase ?? 0,          // §28 ② 분모: 과세표준 우선
       taxableEstateValue,    // 과세표준 0이면 과세가액 fallback
       heirGiftCreditBasis,   // §28② 후단 상속인별 한도 (배부 후 재계산)
       deathDate,             // §28① 단서 후단 연혁(2016.1.1. 이후 개시분)
     );
   allBreakdown.push(...giftBreakdown);
-  appliedLaws.add(TAX_CREDIT.GIFT_TAX_CREDIT);
   // §28① 「상속세산출세액에서 공제한다」 — 산출세액(할증 포함)을 넘는 금액은 공제하지 않는다. 감정평가수수료 등으로
   //   증여 과세표준이 상속세 과세표준보다 크면 비율 한도가 산출세액을 넘고, 넘친 만큼이 뒤 공제를 음수로 만들었다.
   const giftTaxCredit = Math.min(giftCreditBeforeTaxCap, totalComputedTax);
+  if (giftTaxCredit > 0) appliedLaws.add(TAX_CREDIT.GIFT_TAX_CREDIT);
   if (giftTaxCredit < giftCreditBeforeTaxCap) {
     allBreakdown.push({
       label: `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 증여세액공제는 산출세액까지만`,
@@ -421,6 +422,18 @@ export function calcInheritanceTaxCredits(
   // 상속인별 §28② 한도 합이 산출세액을 넘으면 잔액이 음수다 — 공제는 0 아래로 가지 않는다
   const foreignTaxCredit = Math.max(0, Math.min(foreignResult.creditAmount, remainingTax));
   allBreakdown.push(...foreignResult.breakdown);
+  if (foreignTaxCredit < foreignResult.creditAmount) {
+    allBreakdown.push({
+      label: `외국납부세액공제 — ${foreignCreditClampReason({
+        giftTaxCredit,
+        specialTreatmentCredit,
+        hasSurcharge: generationSkipSurcharge > 0,
+      })}`,
+      amount: foreignTaxCredit,
+      lawRef: TAX_CREDIT.INH_FOREIGN,
+      note: `한도와 외국세액 중 작은 금액 ${foreignResult.creditAmount.toLocaleString("ko-KR")}, 남은 산출세액 ${Math.max(0, remainingTax).toLocaleString("ko-KR")}`,
+    });
+  }
   if (foreignTaxCredit > 0) appliedLaws.add(TAX_CREDIT.INH_FOREIGN);
 
   // §29 산식 표시용 echo — 잔액 클램핑 후 최종 공제액으로 조립 (P1·P3)

@@ -54,6 +54,9 @@ import { INHERITANCE_PRINT_SECTIONS } from "@/lib/print/inheritance-print-sectio
 import { DeductionBreakdownSection } from "./deduction-breakdown/DeductionBreakdownSection";
 import { AllocationBreakdownSection } from "./allocation-breakdown/AllocationBreakdownSection";
 import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
+import { filingCreditZeroReason } from "@/components/calc/TaxCreditBreakdownCard";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { FILING_CREDIT_NOT_ON_TIME_LABEL } from "@/lib/tax-engine/credits/filing-credit";
 import { expandToggleClass, expandToggleLabel } from "./shared/ExpandToggleButton";
 import { IntangibleScheduleTable } from "./IntangibleScheduleTable";
 import { type InheritanceTaxResultViewProps } from "./InheritanceTaxResultView.types";
@@ -208,6 +211,15 @@ export function InheritanceTaxResultView({
     paymentInKindAmount: paymentInKindFilingAmount,
   });
 
+  // 기한 내 신고가 아니고 공제 합계가 0원이면 세액공제 카드가 없다 — 신고세액공제 0원 사유를 과세 요약에 적는다(세액공제 리뷰 N-62)
+  // 판정은 집계표 ⑭ 라벨과 같은 계산 단계 라벨 — isFiledOnTime echo가 없는 옛 이력도 같게 나온다
+  const filingCreditNote =
+    result.totalTaxCredit === 0 &&
+    result.creditDetail?.breakdown?.some((s) => s.label === FILING_CREDIT_NOT_ON_TIME_LABEL) &&
+    (result.creditDetail.totalComputedTaxWithSurcharge ?? result.computedTax) > 0
+      ? filingCreditZeroReason(result.creditDetail, true)
+      : null;
+
   return (
     <div className="space-y-5">
       {/* 출력 항목 선택 패널 (선택 항목만 인쇄·PDF) */}
@@ -227,6 +239,11 @@ export function InheritanceTaxResultView({
       {/* 과세 요약 */}
       <PrintSection id="tax-summary" selectedIds={selectedPrintIds}>
         <InheritanceTaxSummaryCard result={result} />
+        {filingCreditNote && (
+          <ToneCard tone="amber" className="mt-2 py-2">
+            <p data-testid="filing-credit-zero-note" className="text-xs">{filingCreditNote}</p>
+          </ToneCard>
+        )}
       </PrintSection>
 
       {/* §74 지정문화유산 등 징수유예 */}

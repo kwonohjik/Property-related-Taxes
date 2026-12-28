@@ -17,6 +17,7 @@ import {
   deriveShortTermReinheritBand,
   getShortTermReinheritRate,
   isShortTermReinheritPre2020Regime,
+  shortTermReinheritBandLabel,
 } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import { isUnrealIsoDate } from "@/lib/calc/prior-gift-date-rule";
 import type { FormState, FormSet } from "./shared";
@@ -102,7 +103,7 @@ export function ShortTermReinheritSection({
 
       {bandInfo && (
         <div className="rounded-md bg-sky-100/60 border border-sky-200 px-3 py-2 text-xs text-sky-800 dark:text-sky-200 dark:bg-sky-900/40">
-          경과 구간 <b>{bandInfo.band}년 이내</b> → 공제율{" "}
+          경과 구간 <b>{shortTermReinheritBandLabel(bandInfo.band)}</b> → 공제율{" "}
           <b>{(bandInfo.rate * 100).toFixed(0)}%</b>
           {bandInfo.rate === 0 && " (10년 초과 — 공제 없음)"}
         </div>
