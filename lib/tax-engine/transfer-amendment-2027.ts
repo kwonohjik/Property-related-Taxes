@@ -109,7 +109,8 @@ function isOutsideLongResidenceDeduction(input: TransferTaxInput, r: TransferTax
 
 export function amendment2027NoticesForTransfer(input: TransferTaxInput, r: TransferTaxResult): Amendment2027Notice[] {
   const splitNbl = r.splitDetail?.nonBusinessLandPart;
-  const hasNoGain = r.transferGain <= 0;
+  // 12억원 안분 · 파트 통산 뒤에는 양도차익 합계가 0 이하여도 과세표준이나 기본공제가 있을 수 있다 — 그때는 차손이 아니다.
+  const hasNoGain = r.transferGain <= 0 && r.taxBase <= 0 && r.basicDeduction <= 0;
   const nonResident = isNonResident(input);
   // 단건 차손은 세액이 없어 어느 규정도 닿지 않는다. 집계(`skipBasicDeduction`)는 중과·비사업용 세율이 차손 통산의 세율군을 가르므로 남긴다.
   // 비과세 결과의 양도차익 0은 차손이 아니다 — 비거주자에게는 그 비과세가 적용되지 않을 수 있다.

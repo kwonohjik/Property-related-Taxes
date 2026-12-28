@@ -175,6 +175,9 @@ export function withLongResidenceExcess(
     const r = records[i];
     const given = partBasic[i];
     const units = splitPartBasicUnits(aggregateSplitContextOf(r, incomes[i], 0, parseRatesFromMap(r.rates)));
+    // 단건(`transfer-tax-income-steps.ts`)이 쓰는, 자산 안 파트 통산 **전**의 주택 아닌 몫. 주택 몫 한도(`houseLeft`)는 건물 차손을 이미 뺀 값이라
+    // 통산 뒤 파트 소득으로만 일반분의 자리를 정하면 같은 차손을 두 번 뺀다 — 한도에서 빼는 일반분은 두 자 중 작은 쪽이다.
+    const nettedNonHousing = nonHousingIncomeOf(incomes[i], r.result.splitDetail, r.correctedSingleInput) + otherNonHousingOf(r, incomes[i]);
     if (given && units?.length === given.length) {
       // 파트가 받은 일반분은 그 파트의 주택이 아닌 소득에서 먼저 빠진 것으로 본다.
       const parts = units.map((u, k) => {
@@ -182,7 +185,7 @@ export function withLongResidenceExcess(
         const general = Math.min(housing, Math.max(0, given[k] - (u.income - housing)));
         return { housing: housing - general, general, rate: u.rate };
       });
-      const cap = capAfterGeneral(parts.reduce((s, p) => s + p.general, 0));
+      const cap = capAfterGeneral(Math.min(parts.reduce((s, p) => s + p.general, 0), Math.max(0, allocatedBasic[i] - nettedNonHousing)));
       const amount = Math.min(cap, longResidenceExcess({ housingIncome: parts.reduce((s, p) => s + p.housing, 0), nonHousingIncome: 0, general: 0, used }));
       const { amounts } = allocateExcessToHousing(parts, amount);
       partBasic[i] = given.map((v, k) => v + amounts[k]);
@@ -192,8 +195,8 @@ export function withLongResidenceExcess(
       // 일반분을 자산 한 행으로 배분했어도 차손은 같은 세율 파트부터 통산돼 있다(영 §167의2①) — 파트가 있으면 통산 뒤 파트 소득으로 센다.
       const nonHousingIncome = units
         ? incomes[i] - units.reduce((s, u) => s + housingIncomeOfPart(u, r.result.splitDetail), 0)
-        : nonHousingIncomeOf(incomes[i], r.result.splitDetail, r.correctedSingleInput) + otherNonHousingOf(r, incomes[i]);
-      const cap = capAfterGeneral(Math.max(0, allocatedBasic[i] - nonHousingIncome));
+        : nettedNonHousing;
+      const cap = capAfterGeneral(Math.max(0, allocatedBasic[i] - Math.max(nonHousingIncome, nettedNonHousing)));
       excess[i] = Math.min(cap, longResidenceExcess({ housingIncome: incomes[i] - nonHousingIncome, nonHousingIncome, general: allocatedBasic[i], used }));
     }
     allocatedBasic[i] += excess[i];

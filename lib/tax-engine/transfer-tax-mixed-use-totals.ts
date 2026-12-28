@@ -191,7 +191,6 @@ export function buildTotalTax(
   //   항상 MAX를 초과했다(과다과세 4,750,000~59,865,000 실측).
   //
   // ⚠️ `rateParts` 미전달(상가 파트 분해 실패 등)이면 여전히 종전 모델로 후퇴한다 — 안전측.
-  const clause2 = evaluateMixedClause2(rateParts, brackets, { taxBase, aggregateIncome, basicDeduction: BASIC_DEDUCTION });
   // 적용된 누진세율 구간 추출 (UI 산식 표시용)
   const applicable = brackets.find((b) => taxBase <= (b.max ?? Infinity)) ?? brackets[brackets.length - 1];
   const appliedRate = taxBase > 0 ? applicable.rate : 0;
@@ -210,6 +209,12 @@ export function buildTotalTax(
   // §104⑤1호 — 해당 과세기간의 양도소득과세표준 **합계액**에 §55①에 따른 세율을 적용한
   // 산출세액. **가산 항이 없다.**
   const clause1 = taxByBasicRate + nonBusinessSurcharge;
+  // 지방 1호 — 지방세법 §103의3의 비교에 쓴다. 비사토가 2호 파트에 들어갔으면 국세처럼 가산을 얹지 않는다.
+  const localClause1 =
+    taxByBasicRate + (nonBizInRateParts || nonBizAdditionalRate === 0 ? 0 : applyRate(nonBizSurchargeBase, LOCAL_NON_BUSINESS_ADDON_RATE));
+  // 2호 안의 기본공제 순서는 낼 세금(국세 + 지방)이 가장 작은 것 — 국세 2호 합만 보면 1호가 채택된 때 지방만 더 낸다.
+  const clause2 = evaluateMixedClause2(rateParts, brackets, { taxBase, aggregateIncome, basicDeduction: BASIC_DEDUCTION },
+    (c) => Math.max(c.tax, clause1) + Math.floor(Math.max(c.localTax, localClause1) / 10));
   // §104⑦ 표시용 가산율 — **주택 파트 전용**이다. 비사토 파트도 `surchargeAddon`(0.10)을
   // 갖지만 그것은 §104①8호로 근거 조문이 달라, 섞으면 결과 카드가 「다주택 중과 10%p」로
   // 오표시한다. 소득이 없는 주택 파트에는 가산세율이 쓰인 곳이 없다(SR1225-72).
@@ -222,8 +227,6 @@ export function buildTotalTax(
   const transferTax = unregisteredTax ?? (usesClause2 ? clause2.tax : clause1);
 
   // 지방 기준 산출세액(국세 눈금) — 지방세법 §103의3⑥의 비교는 지방 세액끼리 한다. 기본공제를 뺀 순서는 국세가 고른 것을 그대로 쓴다.
-  const localClause1 =
-    taxByBasicRate + (nonBizInRateParts || nonBizAdditionalRate === 0 ? 0 : applyRate(nonBizSurchargeBase, LOCAL_NON_BUSINESS_ADDON_RATE));
   const localBasisTax = unregisteredTax ?? Math.max(clause2?.localTax ?? 0, localClause1);
 
   // ── 산출세액 이후 — 감면 · 농특세 · 가산세 (F17-B) ────────────────────────

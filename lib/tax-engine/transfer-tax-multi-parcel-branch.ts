@@ -23,7 +23,7 @@ import type { CarryoverTaxationDetail } from "./types/transfer-carryover.types";
 import type { TransferTaxAcquisitionOptions } from "./transfer-tax-acquisition-override";
 import { buildCalculatedTaxStep } from "./transfer-tax-split-rate";
 import { resolveSplitAwareTax } from "./transfer-tax-split-rate";
-import { resolveFavorableTax } from "./transfer-tax-104-5-after-reduction";
+import { partOrdersOf, resolveFavorableTax } from "./transfer-tax-104-5-after-reduction";
 import type { BasicOrder } from "./transfer-tax-104-5-after-reduction";
 import { splitPartRateClauses } from "./transfer-tax-split-part-rate-clause";
 import { hasPartialNonBusinessLand } from "./transfer-tax-split-part-seeds";
@@ -219,7 +219,7 @@ export function handleMultiParcelBranch(
     input.transferCause, // §77의2① 「시행자에게 양도」 요건의 대체값 (NBL2611-C11)
   );
   // 기본공제를 먼저 받을 필지를 바꿔 가며 끝까지 계산해 총 부담이 가장 작은 것을 쓴다.
-  const mpOrders: BasicOrder[] = [{}, ...(mpBasicDeduction > 0 && mpRateParts ? [...mpRateParts.map((_, basicFirstPart) => ({ basicFirstPart })), { reducedTiersDescending: true }] : [])];
+  const mpOrders: BasicOrder[] = [{}, ...(mpBasicDeduction > 0 && mpRateParts ? [...partOrdersOf(mpRateParts.length), { reducedTiersDescending: true }] : [])];
   const { tax: mpTaxResult, reductions: mpReductions } = resolveFavorableTax(input, mpOrders, resolveMpTax, reduceMp);
   steps.push(buildCalculatedTaxStep(mpTaxResult, mpTaxBase));
   const mpPartRateClauses = splitPartRateClauses(mpTaxResult.splitPartDetail);

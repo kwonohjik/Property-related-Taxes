@@ -97,6 +97,9 @@ export function runIncomeAndBaseSteps(args: {
   // 이월과세의 «증여자와 같은 세대» 사실은 채택된 시나리오 입력에만 있다.
   const judged = judgeLongResidence({ ...input, giftHouseholdBasis: effectiveInput.giftHouseholdBasis, ownSalePrice: ownSalePriceOf(input.selfOwns, splitDetail) });
   const verdict = judged && args.isHousingExempt ? { applied: false, reasons: ["house_exempt" as const] } : judged;
+  const houseIncomeAt = (income: number) => income - nonHousingIncomeOf(income, splitDetail, args.taxRateInput);
+  // 주택이 아닌 몫은 파트 차손 통산 **전** 금액이다 — «그 주택의 소득»은 주택과 딸린 토지를 합친 값이라 건물 차손을 거기서 이미 뺐다.
+  // 배율 초과 토지에 통산 뒤 금액을 쓰면 같은 차손을 두 번 빼, 주택 몫 + 그 밖의 몫이 양도소득금액보다 작아진다.
   const excessAt = (income: number) => {
     if (!verdict?.applied || effectiveInput.skipBasicDeduction) return 0;
     const nonHousingIncome = nonHousingIncomeOf(income, splitDetail, args.taxRateInput);
@@ -127,5 +130,8 @@ export function runIncomeAndBaseSteps(args: {
     verdict && !effectiveInput.skipBasicDeduction
       ? longResidenceOutcome(verdict, { amount: longResidenceBasic, excludedLandIncome: excludedLandIncomeOf(transferIncome, splitDetail, args.taxRateInput), general: generalDeduction, used: effectiveInput.annualBasicDeductionUsed })
       : verdict;
-  return { transferIncome, incomeDeduction, new993PreliminaryResult, basicDeduction, taxBase, transferIncomeBefore993, longResidenceBasic, longResidenceBasicBeforeReduction, longResidenceDeduction };
+  // 파트별 배분의 상한(`capHouseShare`) — 초과분이 있을 때만이다.
+  const longResidenceHouseCap = longResidenceBasic > 0 ? houseIncomeAt(transferIncome) : undefined;
+  const longResidenceHouseCapBeforeReduction = longResidenceBasicBeforeReduction > 0 ? houseIncomeAt(transferIncomeBefore993) : undefined;
+  return { transferIncome, incomeDeduction, new993PreliminaryResult, basicDeduction, taxBase, transferIncomeBefore993, longResidenceBasic, longResidenceBasicBeforeReduction, longResidenceDeduction, longResidenceHouseCap, longResidenceHouseCapBeforeReduction };
 }
