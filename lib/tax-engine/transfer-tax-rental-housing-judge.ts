@@ -15,6 +15,8 @@ import {
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import { RENTAL_155_22_EXCEPTIONS_LONG } from "./transfer-tax/rental-housing-exception/clawback-exceptions";
 import { MULTI_HOUSE } from "./legal-codes/transfer-house";
+import { REDEVELOPMENT } from "./legal-codes/transfer-redevelopment";
+import { selfRebuildAggregation } from "./one-house/self-rebuild-aggregation";
 import { resolveExemptionHoldingStartDate } from "./transfer-tax-exemption-holding";
 import { rentalUnitLowPriceFacts } from "./rental-card-surcharge-rows";
 import {
@@ -197,10 +199,20 @@ export function rentalResidenceConsolidationText(input: TransferTaxInput): strin
   const total = resolveExemptionRequirementResidenceMonths(effectiveInput);
   if (total <= own) return undefined;
   const before = effectiveInput.acquisitionCause === "inheritance" ? "상속개시" : "증여";
+  // §154⑧1호 — 헐린 주택 거주는 증여·상속 전 동일세대 거주가 아니다. 따로 적고, 남는 몫이 있을 때만 동일세대 문장과 예규를 낸다.
+  const rebuilt = effectiveInput.nonHousingToHousingConversion ? 0 : (selfRebuildAggregation(effectiveInput)?.residenceMonths ?? 0);
+  const household = total - own - rebuilt;
+  const parts = [
+    `본인 거주 ${own}개월`,
+    ...(rebuilt > 0 ? [`헐린 주택 거주 ${rebuilt}개월(${REDEVELOPMENT.REDEV_RESIDENCE_AGGREGATION}1호)`] : []),
+    ...(household > 0 ? [`${before} 전 같은 세대 거주 ${household}개월`] : []),
+  ].join(" + ");
   return (
-    `장기임대주택 보유자 거주주택 특례의 거주기간 — 본인 거주 ${own}개월 + ${before} 전 같은 세대 거주 ${total - own}개월 = ${total}개월을 ` +
+    `장기임대주택 보유자 거주주택 특례의 거주기간 — ${parts} = ${total}개월을 ` +
     "「거주기간 2년」 요건 판정에 통산했습니다" +
-    ((effectiveInput.carryoverRateResidence?.building ?? 0) > 0
+    (household <= 0
+      ? "(장기보유특별공제 거주기간 공제율에는 넣지 않습니다)."
+      : (effectiveInput.carryoverRateResidence?.building ?? 0) > 0
       ? `(서면-2022-부동산-2643 · 서면-2016-부동산-3992). 배우자에게 증여받아 이월과세가 적용되므로 장기보유특별공제 표2 거주기간별 공제율에도 더했습니다(${SPOUSE_CARRYOVER_RESIDENCE_RULING}).`
       : "(장기보유특별공제 거주기간 공제율에는 넣지 않습니다 · 서면-2022-부동산-2643 · 서면-2016-부동산-3992).")
   );

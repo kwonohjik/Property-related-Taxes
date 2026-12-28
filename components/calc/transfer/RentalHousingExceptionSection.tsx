@@ -650,6 +650,7 @@ export function RentalHousingExceptionSection({
                   {livePass ? "✓ 충족" : "✗ 미충족"} —{" "}
                   현재 {liveMonths}개월
                   {st.residenceAxis === "total" && st.priorMonths > 0 && ` (같은 세대 거주 통산 ${st.priorMonths}개월 포함)`}
+                  {st.residenceAxis === "total" && st.rebuildMonths > 0 && ` (헐린 주택 거주 ${st.rebuildMonths}개월 포함)`}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
