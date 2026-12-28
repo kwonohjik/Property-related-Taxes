@@ -262,6 +262,8 @@ export function HousesListSection({
   );
 
   const householdKind = householdFactsKindOfForm(form);
+  // 해소일 없는 옛 세대 단위 §155⑧ 선언 — ⑧이 막는 값(입주권 판정 본문은 싣지 않는다).
+  const outsideCapitalBlocks = legacyOutsideCapitalUndated(form, householdKind) && !(judgmentMenu && householdKind === "right_to_move_in");
   const divergence = useMemo(
     () =>
       computeHouseCountDivergence({
@@ -425,14 +427,17 @@ export function HousesListSection({
 
           🔴 옛 record는 §155⑥⑦⑧을 **세대 단위 값**으로만 들고 있어 어느 행인지 알 수 없다.
              자동 배정하면 틀린 주택에 사실을 붙이게 되므로 **지정하지 않고 밝힌다**.
-             세액은 저장 당시와 같다 — 어댑터가 레거시 값을 그대로 쓴다(OH-21).
+             세액은 저장 당시와 같다 — 어댑터가 레거시 값을 그대로 쓴다(OH-21). 해소일 없는 §155⑧만은 ⑧이 막는다(아래 안내).
         */}
         {legacyOneHouseFacts && (
           <ToneCard tone="violet" bodyClassName="" className="px-3 py-2">
             <p className="text-xs leading-relaxed" data-testid="one-house-legacy-unassigned">
               저장된 <b>1세대1주택 특례 사실</b>(§155⑥1호 문화유산 · §155⑦ 농어촌 · §155⑧ 수도권 밖
-              부득이)이 <b>어느 주택인지 지정되지 않았습니다</b>. 계산은 저장 당시와 같은 값으로
-              하지만, 해당 주택 행의 <b>편집 → ⑤ 1세대1주택 비과세 특례 사실</b>에서 지정하면
+              부득이)이 <b>어느 주택인지 지정되지 않았습니다</b>.{" "}
+              {outsideCapitalBlocks
+                ? "사유 해소일이 없는 수도권 밖 부득이 선언은 아래 안내대로 정리해야 계산됩니다."
+                : "계산은 저장 당시와 같은 값으로 합니다."}{" "}
+              해당 주택 행의 <b>편집 → ⑤ 1세대1주택 비과세 특례 사실</b>에서 지정하면
               명부가 정본이 됩니다. 특히 <b>§155⑥1호 문화유산</b>은 행에 지정해야 다주택 중과에서도
               빠집니다(영 §167의3①6호) — 세대 단위 값만으로는 어느 주택인지 알 수 없어 중과
               판정에 쓸 수 없습니다.
@@ -441,7 +446,7 @@ export function HousesListSection({
         )}
 
         {/* 옛 §155⑧ 선언에 해소일이 없으면 ⑧·⑫가 막는다 — 세대 단위 값은 고칠 칸이 없어 여기서 지운다(입주권 판정 본문은 싣지 않는다). */}
-        {legacyOutsideCapitalUndated(form, householdKind) && !(judgmentMenu && householdKind === "right_to_move_in") && (
+        {outsideCapitalBlocks && (
           <ToneCard tone="amber" bodyClassName="" className="px-3 py-2">
             <div className="space-y-1.5" data-field="unavoidableOutsideCapitalSpecial">
               <p className="text-xs leading-relaxed">{LEGACY_OUTSIDE_CAPITAL_MESSAGE}</p>

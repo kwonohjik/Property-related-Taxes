@@ -31,6 +31,19 @@ describe("옛 §155⑧ 선언 안내", () => {
   });
 });
 
+describe("미지정 특례 사실 카드 — 계산에 대한 설명", () => {
+  const text = () => screen.getByTestId("one-house-legacy-unassigned").textContent;
+  it("해소일이 없으면 저장 당시 값으로 계산한다고 적지 않는다", () => {
+    render(<Step4 form={form("")} onChange={() => {}} />);
+    expect(text()).not.toContain("저장 당시와 같은 값으로");
+    expect(text()).toContain("정리해야 계산됩니다");
+  });
+  it("대조 — 해소일이 있으면 저장 당시 값으로 계산한다", () => {
+    render(<Step4 form={form("2025-01-01")} onChange={() => {}} />);
+    expect(text()).toContain("저장 당시와 같은 값으로");
+  });
+});
+
 /** 분양권 양도는 세대 주택 수 1채에서 보유 주택 목록이 닫힌다 — ⑧이 가리키는 삭제 안내는 그때도 있어야 한다. */
 describe("분양권 양도 — 세대 주택 수 1채의 옛 §155⑧ 선언", () => {
   const presaleForm = (resolvedDate: string) =>
