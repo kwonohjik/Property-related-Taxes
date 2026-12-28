@@ -224,6 +224,7 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
         {judgmentDemolishedVisible(form) && (
           <ToggleCard
             data-testid="one-house-demolished"
+            data-field="demolishedBeforeBalance"
             checked={form.demolishedBeforeBalance}
             onCheckedChange={(demolishedBeforeBalance) => onChange({ demolishedBeforeBalance })}
             title="매매특약에 따라 잔금청산 전에 주택을 멸실(철거)합니다"
@@ -256,6 +257,7 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
         {judgmentUsageChangedVisible(form) && (
           <ToggleCard
             data-testid="one-house-usage-changed"
+            data-field="usageChangedBeforeBalance"
             checked={form.usageChangedBeforeBalance}
             onCheckedChange={(usageChangedBeforeBalance) => onChange({ usageChangedBeforeBalance })}
             title="매매특약에 따라 잔금청산 전에 주택을 상가 등 주택 외 용도로 용도변경합니다"
@@ -352,6 +354,7 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
         <div className="grid gap-3 sm:grid-cols-2">
           <FieldCard
             label="취득일"
+            field="acquisitionDate"
             hint={
               isRightSale
                 ? undefined
@@ -373,7 +376,7 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
               onChange={(acquisitionDate) => patchAsset({ acquisitionDate })}
             />
           </FieldCard>
-          <FieldCard label="양도 예정일">
+          <FieldCard label="양도 예정일" field="transferDate">
             <DateInput
               data-testid="one-house-sale-date"
               value={form.transferDate}
@@ -393,9 +396,12 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
         */}
         {!isRightSale && <UsageConversionField asset={primary} onChange={patchAsset} />}
         {/* 보유 중 주택 외 용도 사용 기간(집행기준 89-154-24) — 보유 기산일을 옮기므로 같은 자리. 판정 메뉴 전용. */}
-        <NonHousingUseField form={form} onChange={onChange} />
+        <div data-field="nonHousingUse">
+          <NonHousingUseField form={form} onChange={onChange} />
+        </div>
 
         <FieldCard
+          field="contractTotalPrice"
           label={isRightSale ? "예상 양도가액 (입주권 전체)" : "예상 양도가액 (주택 전체)"}
           // 기준금액은 양도일 연혁(9억·6억·12억) — 엔진과 같은 leaf를 읽는다. 입주권 양도는 §89①4호의 연혁이 따로다(S01-9).
           // D-48 — 공동명의는 다른 사람 몫을 포함한 전체 가액(§156①). 본인 지분 가액을 넣으면 고가주택이 비과세로 뒤집힌다.
@@ -546,14 +552,16 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
            같은 질문을 두 번 받고, 판정에는 그중 하나만 쓰인다.
       */}
       {!isRightSale && (
-      <ResidencePeriodSection
-        residenceInputMode={primary.residenceInputMode}
-        residencePeriods={primary.residencePeriods}
-        residencePeriodMonthsAsset={primary.residencePeriodMonthsAsset}
-        transferDate={form.transferDate}
-        deemedStartDate={preDeemedResidenceStart(primary)}
-        onChange={patchAsset}
-      />
+      <div data-field="residencePeriods">
+        <ResidencePeriodSection
+          residenceInputMode={primary.residenceInputMode}
+          residencePeriods={primary.residencePeriods}
+          residencePeriodMonthsAsset={primary.residencePeriodMonthsAsset}
+          transferDate={form.transferDate}
+          deemedStartDate={preDeemedResidenceStart(primary)}
+          onChange={patchAsset}
+        />
+      </div>
       )}
 
       {/*

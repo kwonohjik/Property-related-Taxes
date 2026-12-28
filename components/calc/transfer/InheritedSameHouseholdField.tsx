@@ -88,6 +88,7 @@ export function InheritedSameHouseholdField({ asset, onChange, isHousing = true,
       <div className="space-y-3">
         <FieldCard
           label="피상속인 취득일"
+          field="decedentAcquisitionDate"
           hint={isHousing ? "피상속인이 이 주택을 취득한 날" : "피상속인이 이 자산을 취득한 날 — 단기보유 세율의 보유기간을 이 날부터 셉니다 (소득세법 §104②1호)"}
         >
           <DateInput
@@ -121,6 +122,7 @@ export function InheritedSameHouseholdField({ asset, onChange, isHousing = true,
             <div className="grid gap-3 sm:grid-cols-2">
               <FieldCard
                 label="동일세대 거주·보유 개시일"
+                field="decedentCohabitationHoldingStartDate"
                 hint="상속개시 전 피상속인과 동일세대로서 이 주택에 거주·보유하기 시작한 날 — 보유기간은 이 날부터 셉니다"
               >
                 <DateInput
@@ -133,6 +135,7 @@ export function InheritedSameHouseholdField({ asset, onChange, isHousing = true,
               </FieldCard>
               <FieldCard
                 label="상속개시 전 동일세대 거주기간"
+                field="decedentCohabitationResidenceMonths"
                 hint={
                   <>
                     개월. 상속개시일 이후 본인 거주는 아래 거주기간에 따로 입력합니다
