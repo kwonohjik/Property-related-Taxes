@@ -180,7 +180,8 @@ test.describe("NBL2611-C9 · 축 B 지분 × 공익수용 §77 감면", () => {
       await pg.getByRole("button", { name: "감면·공제" }).first().click();
     };
     await seed(page, [hShare(1, ZONED), hShare(2)], "fractional");
-    await select(page, "100000000");
+    // 보상액은 물건 전체(100%) 값 — 아래 단건 100%와 같은 사실관계(지분 카드는 이 값을 함께 쓴다)
+    await select(page, "1000000000");
     // 첫 카드와 지분 카드 모두 §77 켜짐 (종전: 첫 카드뿐)
     await expect(sw77(page)).toHaveCount(2);
     // 지분 카드는 ② 양도정보가 없어 고시일 칸이 없다 — 감면 패널 칸에 첫 카드 값을 «표시»한다(저장하지 않는다)
@@ -188,13 +189,13 @@ test.describe("NBL2611-C9 · 축 B 지분 × 공익수용 §77 감면", () => {
     await expect(noticeShare.getByLabel("연도", { exact: true })).toHaveValue("2021");
     await expect(noticeShare.getByLabel("월", { exact: true })).toHaveValue("3");
     await expect(noticeShare.getByLabel("일", { exact: true })).toHaveValue("1");
-    // 보상액도 물건 단위 — 지분 카드 칸은 첫 카드 값(1억)을 읽기 전용으로 보인다
+    // 보상액도 물건 단위 — 지분 카드 칸은 첫 카드 값(10억)을 읽기 전용으로 보인다
     const cashShare = card(page, 1).getByTestId("expr-77-cash");
     await expect(cashShare).toBeDisabled();
-    await expect(cashShare).toHaveValue("100,000,000");
+    await expect(cashShare).toHaveValue("1,000,000,000");
     const share = await calc(page);
     expect(share.status, JSON.stringify(share.json).slice(0, 300)).toBe(200);
-    expect(share.req.companionAssets[0].reductions[0]).toMatchObject({ type: "public_expropriation", cashCompensation: 100_000_000, businessApprovalDate: "2021-03-01" });
+    expect(share.req.companionAssets[0].reductions[0]).toMatchObject({ type: "public_expropriation", cashCompensation: 1_000_000_000, businessApprovalDate: "2021-03-01" });
     console.log("[C9] 지분 총세액", totalOf(share), propsOf(share).map((p) => [p.propertyId, p.reductionAmount]));
     expect(propsOf(share).every((p) => p.reductionAmount > 0)).toBe(true);
     // 정답 기준 — §77을 켠 채로 같은 주택 100% 단건(보상 10억)
