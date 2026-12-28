@@ -62,6 +62,7 @@ export function CohabitDeductionFields({ form, set, auto }: Props) {
       />
       {/* G4 §23의2① 주택부수토지 면적한도 차감 */}
       <CohabitAncillaryLandBlock
+        deathDate={form.deathDate || undefined}
         ancillaryLandArea={form.ancillaryLandArea}
         buildingFootprintArea={form.buildingFootprintArea}
         ancillaryLandRegion={form.ancillaryLandRegion}

@@ -467,13 +467,27 @@ function countCohabitYears(
 // G4: §23의2① 주택부수토지 면적한도 차감
 // ============================================================
 
-/** 지역별 배율 (소득세 시행령 §154⑦). UI 미리보기(CohabitAncillaryLandBlock)도 이 상수를 쓴다. */
+/** 현행 지역별 배율 (소득세 시행령 §154⑦). 상속개시일에 적용되는 값은 `ancillaryLandRatio`로 읽는다. */
 export const ANCILLARY_LAND_RATIO: Record<AncillaryLandRegion, number> = {
   metro_residential_commercial_industrial: 3, // §154⑦1호가
   metro_green: 5,                             // §154⑦1호나
   non_metro: 5,                               // §154⑦1호다
   other: 10,                                  // §154⑦2호
 };
+
+/**
+ * 수도권 주거·상업·공업지역 3배(§154⑦1호가)의 시행일 — 대통령령 제30395호 부칙 제1조 3호.
+ * 그 전 시행령은 도시지역 5배 · 그 밖 10배 두 갈래다.
+ */
+export const ANCILLARY_LAND_METRO_3X_FROM = "2022-01-01";
+
+/** 상속개시일에 적용되는 배율 — 엔진·화면 미리보기 공용. 상속개시일이 없으면 현행 표 */
+export function ancillaryLandRatio(region: AncillaryLandRegion, deathDate?: string): number {
+  if (region === "metro_residential_commercial_industrial" && deathDate && deathDate < ANCILLARY_LAND_METRO_3X_FROM) {
+    return 5;
+  }
+  return ANCILLARY_LAND_RATIO[region];
+}
 
 /**
  * 주택 평가액 중 부수토지 몫 — 토지·건물 기준시가 비율로 나눈다. 배율 초과분을 주택 평가액과 같은 기준으로 빼기 위한 값이다.
@@ -511,6 +525,7 @@ export function cohabitLandValue(housePrice: number, landStdPrice: number, build
  * @param region 지역 구분
  * @param cohabitHouseStdPrice 상속주택가액 (건물+토지 결합 평가액, 원)
  * @param ancillaryLandStdPrice 위 평가액 중 부수토지 몫 (원, `cohabitLandValue`) — 초과분 차감의 기준가액
+ * @param deathDate 상속개시일 — 배율 시행일 판정(`ancillaryLandRatio`)
  */
 export function applyAncillaryLandLimit(
   buildingFootprintArea: number | undefined,
@@ -518,6 +533,7 @@ export function applyAncillaryLandLimit(
   region: AncillaryLandRegion | undefined,
   cohabitHouseStdPrice: number,
   ancillaryLandStdPrice: number | undefined,
+  deathDate?: string,
 ): {
   adjustedHousePrice: number;
   limitArea: number;
@@ -541,7 +557,7 @@ export function applyAncillaryLandLimit(
     };
   }
 
-  const ratio = ANCILLARY_LAND_RATIO[region];
+  const ratio = ancillaryLandRatio(region, deathDate);
   const limitArea = buildingFootprintArea * ratio;
   const excessArea = Math.max(0, ancillaryLandArea - limitArea);
 

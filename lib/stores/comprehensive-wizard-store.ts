@@ -254,9 +254,15 @@ export interface ComprehensiveFormData {
   isMultiHouseInAdjustedArea: boolean;
 }
 
+let itemSeq = 0;
+/** 주택 · 토지 항목 id — 순번을 붙여 같은 밀리초에 만들어도 겹치지 않는다(엔진이 id로 주택별 값을 모은다). */
+function nextItemId(): string {
+  return `${Date.now()}-${++itemSeq}`;
+}
+
 function makeProperty(): PropertyEntry {
   return {
-    id: String(Date.now()) + String(Math.random()).slice(2, 6),
+    id: nextItemId(),
     assessedValue: "",
     area: "",
     landArea: "",
@@ -623,7 +629,7 @@ export const useComprehensiveWizardStore = create<ComprehensiveWizardState>()(
             landSeparate: [
               ...state.formData.landSeparate,
               {
-                id: String(Date.now()) + String(Math.random()).slice(2, 5),
+                id: nextItemId(),
                 publicPrice: "",
                 propertyTaxBase: "",
                 propertyTaxAmount: "",
@@ -653,7 +659,7 @@ export const useComprehensiveWizardStore = create<ComprehensiveWizardState>()(
       addLandParcel: (kind) => {
         const key = kind === "aggregate" ? "landAggregateParcels" : "landSeparateParcels";
         const newParcel: LandParcelForm = {
-          id: String(Date.now()) + String(Math.random()).slice(2, 5),
+          id: nextItemId(),
           jurisdiction: "",
           name: "",
           jibun: "",

@@ -45,13 +45,17 @@ export function Buppyo3FormTable({ data }: { data: Buppyo3Data }) {
         <ColGroup widths={BP3_COLS.debt} />
         <thead>
           <tr>
-            <th className={HEAD}>① 채무종류</th>
+            <th className={HEAD} rowSpan={2}>① 채무종류</th>
+            <th className={HEAD} colSpan={2}>② 차입기간</th>
+            <th className={HEAD} colSpan={3}>채권자</th>
+            <th className={HEAD} rowSpan={2}>⑥ 금액</th>
+          </tr>
+          <tr>
             <th className={HEAD}>발생연월일</th>
             <th className={HEAD}>종료(예정)연월일</th>
             <th className={HEAD}>③ 성명(상호)</th>
-            <th className={HEAD}>주민(사업자)번호</th>
+            <th className={HEAD}>④ 주민등록번호<br />(사업자등록번호)</th>
             <th className={HEAD}>⑤ 주소(소재지)</th>
-            <th className={HEAD}>⑥ 금액</th>
           </tr>
         </thead>
         <tbody>
@@ -148,7 +152,8 @@ export function Buppyo3FormTable({ data }: { data: Buppyo3Data }) {
         <tbody>
           {BP3_DEDUCTION_ROWS.map((row) => {
             const v = data.deduction[row.key] as number | null;
-            const txt = row.key === "total" ? formatKRW(data.deduction.total) : dval(v);
+            // ㉚ 한도액 0원은 산정값이다 — 미산정(null)과 구별해 0을 적는다
+            const txt = row.key === "total" ? formatKRW(data.deduction.total) : dval(v, row.key === "ceiling");
             const grp = "group" in row ? (row as { group?: string }).group : undefined;
             return (
               <tr key={row.key}>

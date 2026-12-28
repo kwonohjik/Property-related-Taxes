@@ -348,6 +348,7 @@ function _calcPreDisclosure(
     estimatedAcquisitionBuilding,
     estimatedDeductionTotal,
     lumpDeductionBase: computeLumpSumDeductionBase(estimatedBasisAtAcq, input.ownershipRatio),
+    lumpDeductionRate: estimatedDeductionRate(input.isUnregistered),
     estimatedDeductionLand,
     estimatedDeductionBuilding,
     // §164⑥ 단서 — 취득연도가 나목(건물 기준시가) 고시 전 구간이면 §164⑤ 준용 대상이다.
@@ -463,6 +464,7 @@ function _calcPostDisclosure(
     estimatedAcquisitionBuilding,
     estimatedDeductionTotal,
     lumpDeductionBase: computeLumpSumDeductionBase(unitTotalAtAcq, input.ownershipRatio),
+    lumpDeductionRate: estimatedDeductionRate(input.isUnregistered),
     estimatedDeductionLand,
     estimatedDeductionBuilding,
   };

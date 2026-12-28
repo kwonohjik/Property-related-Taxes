@@ -5,10 +5,11 @@
  * 금액은 모두 엔진 결과(`presumedInheritanceDetail`)에서 옮긴다 — 여기서 추정상속재산을 다시 계산하지 않는다.
  * 계획서: docs/00-pm/inheritance-besshi-9-buppyo-4.plan.md
  */
-import { hasPresumedAmount, presumedReasonLines } from "@/lib/tax-engine/presumed-inheritance";
+import { hasPresumedAmount, presumedReasonLines, presumedUsesTotal } from "@/lib/tax-engine/presumed-inheritance";
 import type {
   InheritanceTaxResult,
   PresumedCategory,
+  PresumedFilingDetail,
   PresumedInheritanceItemResult,
   PresumedLender,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -52,6 +53,8 @@ export interface Buppyo4DetailRow {
   verified: number | null;
   /** ⑩ / ㉒ */
   unverified: number | null;
+  /** ⑤~⑨·⑫⑭⑮·⑰~㉑ */
+  detail?: PresumedFilingDetail;
 }
 
 export interface Buppyo4Data {
@@ -98,25 +101,47 @@ function reportedAmount(r: PresumedInheritanceItemResult): number {
 /**
  * (을) 줄 — (갑) ②에 들어간 기간의 명세 + 합계 칸 입력분 한 줄.
  * 작성방법 1·2: (갑) ②④⑤·⑪⑬⑭는 (을)의 합계다. 그래서 1년 2억만 이상이면 1년 초과~2년 이내 줄은 싣지 않는다.
+ * 기준 미달이면 (갑) ④⑤는 비우지만 (을)에는 소명한 사용처와 미소명금액을 적는다(교재 「서식의 작성」 예제 3).
  */
 function detailRows(r: PresumedInheritanceItemResult, code?: Buppyo4AssetCode): Buppyo4DetailRow[] {
   const amount = reportedAmount(r);
   const includes2Y = amount === r.amountWithin1Y + r.amountWithin2Y;
   const listed = (r.rows ?? []).filter((x) => x.period === "within_1y" || (includes2Y && x.period === "within_2y"));
-  const toRow = (name: string, date: string, amt: number, verified: number, lender?: PresumedLender): Buppyo4DetailRow => ({
+  const toRow = (
+    name: string,
+    date: string,
+    amt: number,
+    verified: number,
+    lender?: PresumedLender,
+    detail?: PresumedFilingDetail,
+  ): Buppyo4DetailRow => ({
     ...(code ? { code } : {}),
     ...(lender ? { lender } : {}),
+    ...(detail ? { detail } : {}),
     name,
     date,
     amount: amt,
-    verified: r.thresholdTriggered ? verified : null,
-    unverified: r.thresholdTriggered ? amt - verified : null,
+    verified: r.thresholdTriggered || verified > 0 ? verified : null,
+    unverified: amt - verified,
   });
-  const rows = listed.map((x) => toRow(x.name, x.receivedDate, x.amount, x.verifiedUseAmount, x.lender));
+  const rows = listed.map((x) => toRow(x.name, x.receivedDate, x.amount, x.verifiedUseAmount, x.lender, x));
   const lump = amount - listed.reduce((s, x) => s + x.amount, 0);
   if (lump > 0) {
-    const lumpVerified = r.verifiedApplied - listed.reduce((s, x) => s + x.verifiedUseAmount, 0);
-    rows.push(toRow(r.category === "deposit" ? DEPOSIT_LUMP_NAME : LUMP_NAME, "", lump, lumpVerified, r.lumpLender));
+    const lumpVerified = (r.thresholdTriggered ? r.verifiedApplied : r.verifiedUseAmount) - listed.reduce((s, x) => s + x.verifiedUseAmount, 0);
+    const d = r.lumpDetail;
+    // 1년 2억만 발동해 합계 칸 확인액을 1년 이내분만 뺀 경우 — 사용처를 기간별로 나눌 수 없어 ⑤~⑨를 비운다
+    const uses = d?.uses && presumedUsesTotal(d.uses) === lumpVerified ? d.uses : undefined;
+    const row = toRow(
+      d?.name || (r.category === "deposit" ? DEPOSIT_LUMP_NAME : LUMP_NAME),
+      d?.date ?? "",
+      lump,
+      lumpVerified,
+      r.lumpLender,
+      d ? { ...d, uses } : undefined,
+    );
+    // 현금·예금 인출액은 유가증권 처분 명세보다 위에 적는다
+    if (r.category === "deposit") rows.unshift(row);
+    else rows.push(row);
   }
   return rows;
 }

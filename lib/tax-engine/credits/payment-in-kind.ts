@@ -471,15 +471,17 @@ function sumGiftTotals(gifts: readonly PriorGift[]): PaymentInKindGiftTotals | u
 /**
  * 과세가액에 가산한 사전증여를 물납 요건·한도에서 쓰는 종류로 나눈다.
  *   - `gifts` = 상속인·수유자가 받은 것(상증법 §73①1호 괄호). `beneficiaryType: "legatee"`는 상속인이 아닌 사람 전부(사위·후순위 형제 등)라
- *     쓰지 않는다 — 수유자는 수증자로 고른 카드의 관계로 가린다.
+ *     쓰지 않는다 — 수유자는 수증자로 고른 카드의 관계로 가리되, 유증 없이 사전증여만 받은 카드는 수유자가 아니다(상증법 §2 5호 —
+ *     `payerIds` = 배부 엔진과 같은 판정의 납부의무자). 유증받은 법인이 받은 증여는 넣지 않는다(종전 그대로 — 확인 필요).
  *   - `giftsAllDonees` = 받은 사람과 관계없이 전부(2016.1.1.~2017.12.31. 신청분의 법문). `gifts`와 합계가 같으면 생략.
  * `aggregatedGifts` = §13 합산 기간 안의 증여(엔진 STEP 4.5 `cutoffFilteredGifts`).
  */
 export function derivePaymentInKindGifts(
   aggregatedGifts: readonly PriorGift[],
   heirs: readonly Pick<Heir, "id" | "relation">[],
+  payerIds: ReadonlySet<string>,
 ): { gifts?: PaymentInKindGiftTotals; giftsAllDonees?: PaymentInKindGiftTotals } {
-  const legateeIds = new Set(heirs.filter((h) => h.relation === "legatee").map((h) => h.id));
+  const legateeIds = new Set(heirs.filter((h) => h.relation === "legatee" && payerIds.has(h.id)).map((h) => h.id));
   const gifts = sumGiftTotals(aggregatedGifts.filter((g) => g.isHeir || (g.doneeId !== undefined && legateeIds.has(g.doneeId))));
   const all = sumGiftTotals(aggregatedGifts);
   return {

@@ -32,12 +32,15 @@ import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
 import { farmingStockTwoYearNote } from "@/lib/calc/farming-asset-eligibility";
 import { farmingExclusionNotes } from "@/lib/calc/farming-asset-eligibility";
 import { farmingMissingAcquisitionNote } from "@/lib/calc/farming-asset-eligibility";
+import { farmingWholeTransferCheck } from "@/lib/calc/farming-asset-eligibility";
+import { farmingQualificationRequiredIssue } from "@/lib/calc/inheritance-farming-issue";
 import { resolveFarmingDeductionLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import { resolveFamilyBusinessAssetValue } from "@/lib/tax-engine/deductions/family-business";
 import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-farming-deduction";
 import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
+import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { gcd } from "@/lib/tax-engine/inheritance-legal-share";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { cohabitHouseholdRequirement } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
@@ -348,6 +351,8 @@ export function suggestFarmingAssetValue(
    * 법정상속분을 구한다. 생략하면 상속인 여부를 가리지 않고, 자격자가 정해진 미분할 자산은 0이다.
    */
   heirs?: Heir[],
+  /** 「누가 영농 상속인인지」 차단 안내를 ⑧과 같은 조건으로 내기 위한 값 — 비거주자 여부·「영농상속재산가액」 직접 입력값 */
+  gate?: { decedentType?: InheritanceTaxInput["decedentType"]; typedValue?: number },
 ): DeductionSuggestion {
   const classified = estateItems.filter((i) => i.farmingCategory !== undefined);
   const eligible = classified.filter((i) => farmingAssetExclusion(i, farming?.type, deathDate) === null);
@@ -457,11 +462,15 @@ export function suggestFarmingAssetValue(
   if (nonHeirExcluded) {
     notes.push("ℹ️ 상속인이 아닌 사람(수유자 등)이 받은 영농자산은 뺐습니다 (§16⑤ 「상속인이 받거나 받을 상속재산」)");
   }
-  if (undividedCount > 0 && qualifiedNumerator === 0) {
+  // 값은 바꾸지 않는다 — 0 처리는 엔진이 해서 직접 입력한 금액도 함께 막힌다
+  const whole = farmingWholeTransferCheck(classified, farming, deathDate, heirs, qualifiedIds);
+  // 2016.2.5. 전 「전부」 요건에 걸리면 0원이라 「법정상속분만 넣었습니다」를 적지 않는다
+  const undividedToExplain = whole.reason ? 0 : undividedCount;
+  if (undividedToExplain > 0 && qualifiedNumerator === 0) {
     notes.push(
       `ℹ️ 자격 충족으로 정한 사람에게 법정상속분이 없어(상속포기·수유자·후순위 상속인) 협의분할을 입력하지 않은 영농자산 ${undividedCount}건은 0원으로 넣었습니다. 실제로 받으면 자산 카드에서 협의분할을 입력하세요.`,
     );
-  } else if (undividedCount > 0 && qualifiedNumerator < legal.denominator) {
+  } else if (undividedToExplain > 0 && qualifiedNumerator < legal.denominator) {
     notes.push(
       `ℹ️ 협의분할을 입력하지 않은 영농자산 ${undividedCount}건은 자격 충족 상속인의 법정상속분(${qualifiedShare})만 넣었습니다. 실제로 받는 금액이 다르면 자산 카드에서 협의분할을 입력하세요.`,
     );
@@ -472,6 +481,17 @@ export function suggestFarmingAssetValue(
     );
   }
   notes.push(...exclusionNotes);
+  if (whole.reason) notes.push(`⚠️ ${whole.reason} — 공제되지 않습니다`);
+  if (whole.notice) notes.push(`ℹ️ ${whole.notice}`);
+  // 영농 상속인 미상 — ⑧과 같은 술어. 계산을 누르기 전에 알린다
+  const farmingUnknown = farmingQualificationRequiredIssue({
+    deathDate: deathDate ?? "",
+    decedentType: gate?.decedentType ?? "resident",
+    estateItems: classified,
+    heirs: heirs ?? [],
+    deductionInput: { farming, farmingAssetValue: gate?.typedValue ?? value },
+  });
+  if (farmingUnknown) notes.push(`⚠️ ${farmingUnknown}`);
   const missingAcquisition = farmingMissingAcquisitionNote(classified, farming?.type, deathDate);
   if (missingAcquisition) notes.push(`ℹ️ ${missingAcquisition}`);
   if (!applyMortgage) {

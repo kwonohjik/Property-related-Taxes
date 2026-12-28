@@ -49,7 +49,7 @@ import type { ParcelPartLabel, ParcelRatePart } from "./transfer-tax-parcel-rate
 export { hasPartialNonBusinessLand };
 import { resolveClause5TaxDetailed, rentalLaterLandPartDetail } from "./transfer-tax-rental-housing-nbl-split";
 import { allocateBasicDeductionAcrossParts } from "./transfer-tax-aggregate-helpers";
-import { allocateExcessToHousing } from "./long-residence-basic-deduction";
+import { allocateExcessToHousing, capHouseShare } from "./long-residence-basic-deduction";
 import { housingIncomeOfPart } from "./transfer-tax-split-part-seeds";
 import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
@@ -182,10 +182,13 @@ export interface SplitPartRateContext {
    */
   clauseAfterReduction?: SplitPartRateResult["chosen"];
   /**
-   * 다필지 단건 — 같은 감면 순위 안에서 기본공제를 먼저 받을 파트의 순번. 없으면 파트 단독 세율이 높은 것부터다. 같은 호의 필지는 과세표준을
-   * 합산하므로(§104⑤2호 단서) 단독 세율로는 유리한 순서가 정해지지 않는다 — 호출부가 후보마다 끝까지 계산해 고른다(재일46014-1685).
+   * 토지·건물 분리 자산 · 다필지 단건 — 같은 감면 순위 안에서 기본공제를 먼저 받을 파트 순번(앞이 먼저, 빠진 파트는 뒤에서 단독 세율이 높은
+   * 것부터). 없으면 전부 단독 세율 순이다. 같은 호의 파트는 과세표준을 합산하므로(§104⑤2호 단서) 단독 세율로는 유리한 순서가 정해지지
+   * 않는다 — 호출부가 후보마다 끝까지 계산해 고른다(재일46014-1685 · 서면5팀-554).
    */
-  basicFirstPart?: number;
+  basicPartOrder?: readonly number[];
+  /** 장기거주주택 초과분이 있을 때 «그 주택의 양도소득금액»(통산 전) — 주택 파트가 받는 공제 합의 상한(`capHouseShare`) */
+  longResidenceHouseCap?: number;
   /**
    * 감면이 있는 파트끼리는 감면율이 **높은** 쪽부터 기본공제를 준다. 기본은 낮은 쪽부터(부동산거래관리과-0893)인데, 조특법 §133 한도에 걸리면 반대가
    * 유리할 수 있어 호출부가 두 순서를 끝까지 계산해 고른다 — 다건 집계의 2단계 순서 후보(`sameDayReducibleRateGroups`)와 같다.
@@ -279,22 +282,36 @@ function evaluateSplitPartTax(ctx: SplitPartRateContext): { parts: SplitPartRate
           ? (ctx.partReductionTiers?.nonBusiness ?? ctx.partReductionTiers?.land)
           : ctx.partReductionTiers?.land) ??
     0;
+  const housing = seeds.map((s, i) => housingIncomeOfPart({ kind: s.kind, income: incomes[i] }, ctx.splitDetail));
   const longResidence = allocateExcessToHousing(
-    seeds.map((s, i) => ({ housing: housingIncomeOfPart({ kind: s.kind, income: incomes[i] }, ctx.splitDetail), rate: preRates[i].appliedRate })),
+    housing.map((h, i) => ({ housing: h, rate: preRates[i].appliedRate })),
     ctx.longResidenceBasic ?? 0,
   );
   const generalBasic = basicDeduction - (ctx.longResidenceBasic ?? 0) + longResidence.left;
-  const allocEntries = seeds.map((s, i) => ({ idx: i, income: incomes[i] - longResidence.amounts[i], rate: i === ctx.basicFirstPart ? Infinity : preRates[i].appliedRate, tier: tierOf(s) }));
+  const rankOf = (i: number) => {
+    const k = ctx.basicPartOrder?.indexOf(i) ?? -1;
+    return k < 0 ? preRates[i].appliedRate : ctx.basicPartOrder!.length - k + 1; // 지정한 파트가 세율(< 1)보다 앞이다
+  };
+  const allocEntries = seeds.map((s, i) => ({ idx: i, income: incomes[i] - longResidence.amounts[i], rate: rankOf(i), tier: tierOf(s) }));
+  const byTier = (a: number, b: number) => (ctx.reducedTiersDescending && a > 0 && b > 0 ? b - a : a - b);
   let basicLeft = generalBasic;
-  const allocation = [...new Set(allocEntries.map((e) => e.tier))].sort((a, b) => (ctx.reducedTiersDescending && a > 0 && b > 0 ? b - a : a - b)).flatMap((tier) => {
+  const allocation = [...new Set(allocEntries.map((e) => e.tier))].sort(byTier).flatMap((tier) => {
     const amounts = allocateBasicDeductionAcrossParts(allocEntries.filter((e) => e.tier === tier), basicLeft);
     basicLeft -= amounts.reduce((s, a) => s + a.amount, 0);
     return amounts;
   });
+  const ownAllocation = seeds.map((_, i) => (allocation.find((a) => a.idx === i)?.amount ?? 0) + longResidence.amounts[i]);
   const allocated =
     ctx.partBasicDeduction?.length === seeds.length
       ? ctx.partBasicDeduction
-      : seeds.map((_, i) => (allocation.find((a) => a.idx === i)?.amount ?? 0) + longResidence.amounts[i]);
+      : ctx.longResidenceHouseCap === undefined
+        ? ownAllocation
+        : capHouseShare(
+            ownAllocation,
+            seeds.map((_, i) => ({ income: incomes[i], housing: housing[i], excess: longResidence.amounts[i] })),
+            [...allocEntries].sort((a, b) => byTier(a.tier, b.tier) || b.rate - a.rate || b.income - a.income).map((e) => e.idx),
+            ctx.longResidenceHouseCap,
+          );
   const partExcess = ctx.partBasicDeduction?.length === seeds.length ? ctx.partLongResidenceBasic : longResidence.amounts;
   const taxBases = seeds.map((_, i) => Math.max(0, incomes[i] - allocated[i]));
   // 불변식 — 조용한 오답 방지. 배분액이 파트 소득금액을 넘지 않으므로 성립해야 한다.

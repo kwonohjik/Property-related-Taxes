@@ -10,7 +10,8 @@
 
 import { typedNetFinancialNote } from "@/lib/tax-engine/deductions/financial-deduction-notices";
 import { deductFromFamilyBusinessAsset, linkedAssetIds } from "@/lib/tax-engine/deductions/family-business-value";
-import { resolveFamilyBusinessHeirId, resolveFamilyBusinessRequirements } from "@/lib/tax-engine/deductions/family-business";
+import { lacksScaleUpConfirmation } from "@/lib/tax-engine/deductions/family-business-scale-up";
+import { resolveFamilyBusinessHeirId, resolveFamilyBusinessRequirements, usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
 import { ratePercent, safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { round2 } from "@/lib/tax-engine/area-utils";
 import type { FamilyBusinessDeductionDetail } from "@/lib/tax-engine/types/inheritance-family-business.types";
@@ -222,13 +223,15 @@ export function buildBuppyo3Data(
 
   // ⑲~㉒ 기타 인적공제 — itemized 모드에서만 개별 표시(lump_sum은 일괄공제 5억으로 갈음).
   // 엔진 result.personalDeductionDetail 단일진실(재계산 0). H-50: 종전 null 하드코딩으로 소실.
+  //   비거주자는 detail에 계산값이 남아도 §20 공제가 0이다(§18 기초공제만) — 칸을 비운다(N-83).
   const pd = d.personalDeductionDetail;
+  const showPersonal = method === "itemized" && !isNonResident;
   const deduction: Buppyo3DeductionValues = {
     basic: method === "itemized" ? d.basicDeduction : null,
-    child: method === "itemized" ? (pd?.childDeduction ?? 0) : null,
-    minor: method === "itemized" ? (pd?.minorDeduction ?? 0) : null,
-    elderly: method === "itemized" ? (pd?.elderDeduction ?? 0) : null,
-    disabled: method === "itemized" ? (pd?.disabledDeduction ?? 0) : null,
+    child: showPersonal ? (pd?.childDeduction ?? 0) : null,
+    minor: showPersonal ? (pd?.minorDeduction ?? 0) : null,
+    elderly: showPersonal ? (pd?.elderDeduction ?? 0) : null,
+    disabled: showPersonal ? (pd?.disabledDeduction ?? 0) : null,
     lumpSum: method === "lump_sum" ? d.lumpSumDeduction : null,
     familyBusiness: d.familyBusinessDeduction,
     farming: d.farmingDeduction,
@@ -331,6 +334,8 @@ export function buildBesshi5Data(
 ): Besshi5Data | null {
   const fdd = result.deductionDetail.financialDeductionDetail;
   const finalDeduction = result.deductionDetail.financialDeduction;
+  // §22는 거주자 전용 — 비거주자는 detail에 금액이 남아도 신고서를 만들지 않는다(N-83)
+  if (result.decedentType === "non_resident") return null;
   if (!fdd || (fdd.netFinancial <= 0 && finalDeduction <= 0)) return null;
 
   // 신고인(대표 상속인) — 별지 제9호서식과 동일 도출(sortHeirs 1순위)
@@ -535,7 +540,12 @@ export function buildBesshi1Data(
   const valuatedAmountOf = (id: string): number =>
     result.valuationResults.find((v) => v.estateItemId === id)?.valuatedAmount ?? 0;
 
-  const familyAssets = (estateItems ?? []).filter((e) => e.familyBusinessCategory != null);
+  // 2016년 「규모의 확대 등」 확인이 없어 뺀 가업의 재산은 적지 않는다
+  const excludedIds = new Set(fbd.excludedEstateItemIds);
+  const familyAssets = (estateItems ?? []).filter((e) => e.familyBusinessCategory != null && !excludedIds.has(e.id));
+  const substitute = fbd.substituteBusiness;
+  // 주 가업을 뺐으면 주 가업의 식별정보(가·다·라)는 다른 가업의 것이 아니다
+  const mainInfo = substitute ? undefined : fbi;
 
   // 마. 부표 1 작성방법 1·6 — 담보채무(개인)·사업무관자산(법인)을 뺀 금액. 가업상속인이 받은 몫만 적는다(상증령 §15⑤)
   const shareOf = new Map((fbd.heirShare?.assets ?? []).map((x) => [x.estateItemId, x]));
@@ -566,63 +576,76 @@ export function buildBesshi1Data(
     ];
   });
   // 공제액을 직접 입력하면 추가 가업을 읽지 않는다
+  const classifiedIds = (estateItems ?? []).filter((e) => e.familyBusinessCategory != null).map((e) => ({ estateItemId: e.id }));
   const typedBusinesses = (fbd.usedDirectInput ? [] : (fbi?.additionalFamilyBusinesses ?? []).map((b, i) => ({ ...b, name: b.label?.trim() || `추가 가업 ${i + 1}` }))).filter(
-    (b) => b.businessValue > 0 && linkedAssetIds(b, familyAssets.map((e) => ({ estateItemId: e.id }))).length === 0,
+    (b) =>
+      b.businessValue > 0 &&
+      // 뺀 가업은 상호가 아니라 그 가업의 입력으로 거른다(상호가 같은 가업이 있을 수 있다)
+      !lacksScaleUpConfirmation(b, deathDate) &&
+      linkedAssetIds(b, classifiedIds).length === 0,
   );
   const notes = [
+    ...(fbd.excludedBusinesses
+      ? [`${fbd.excludedBusinesses.map((b) => b.label).join(", ")} — 「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 빼고 적었습니다(상증법 §18②1).`]
+      : []),
     ...(fbd.usedDirectInput ? [`바. 신고액 — 직접 입력한 공제액입니다. 마. 행은 가업으로 분류한 자산 전체입니다.`] : []),
     ...(deducted ? ["마. 가액 — 담보된 채무액(개인가업)·사업무관자산 비율(법인가업)을 뺀 금액이라 수량 × 단가와 다릅니다(부표 1 작성방법 1·6)."] : []),
     ...(partial ? ["마. 수량·가액 — 가업상속인이 받은 몫입니다."] : []),
+    ...(fbi?.enterpriseSize === "medium" && !fbd.usedDirectInput && usesPriorYearRevenue(deathDate)
+      ? ["2016.12.31. 이전 상속은 직전 사업연도 매출액으로 판정해 「직전 3개 사업연도 평균」 칸은 비웁니다."]
+      : []),
     ...(fbd.manualValue !== undefined ? [`마. 가액 — 공제는 직접 입력한 가업상속재산가액 ${fbd.manualValue.toLocaleString("ko-KR")}원${fbd.manualValueAfterExclusion !== undefined ? `에서 200%를 넘은 가업상속인의 몫을 뺀 ${fbd.manualValueAfterExclusion.toLocaleString("ko-KR")}원` : ""}으로 계산했습니다.`] : []),
     ...typedBusinesses.map((b) => `마. 가액 — ${b.name} ${b.businessValue.toLocaleString("ko-KR")}원은 금액만 입력해 행이 없습니다. 신고액은 이 금액까지 넣어 한도 안에서 계산했습니다.`),
   ];
 
   // 가. 상호(법인명) — 비상장 corpName ?? 상장 평가조서 ① 법인명(companyName) ?? 자산명
+  const nameAsset = substitute ? familyAssets.find((e) => substitute.estateItemIds.includes(e.id)) : familyAssets[0];
   const businessName =
-    familyAssets[0]?.unlistedStockValuationV2?.corpName?.trim() ||
-    familyAssets[0]?.companyName?.trim() ||
-    familyAssets[0]?.name?.trim() ||
+    nameAsset?.unlistedStockValuationV2?.corpName?.trim() ||
+    nameAsset?.companyName?.trim() ||
+    nameAsset?.name?.trim() ||
+    substitute?.label?.trim() ||
     undefined;
 
   // 라. 가업상속인 (§4 식별)
   const fbHeirs = resolveFamilyBusinessHeirs(fbd, fbi, familyAssets, heirs);
   const fbHeir = fbHeirs[0];
   // 다. 최대주주 여부·지분율·재직기간 — 요건 판정에 쓴 값. 공제액 직접 입력은 요건을 판정하지 않는다
-  const judged = fbi && fbi.businessType === "corporate" && !fbd.usedDirectInput;
+  const judged = mainInfo && mainInfo.businessType === "corporate" && !fbd.usedDirectInput;
   const majorShareholder =
     judged && deathDate
-      ? resolveFamilyBusinessRequirements(fbi, undefined, deathDate).resolvedInput.decedentMajorShareholdingMet
-      : fbi?.decedentMajorShareholdingMet;
-  const ceoPeriods = (judged ? (fbi.decedentCEOPeriods ?? []) : []).filter((p) => p.startDate && p.endDate);
+      ? resolveFamilyBusinessRequirements(mainInfo, undefined, deathDate).resolvedInput.decedentMajorShareholdingMet
+      : mainInfo?.decedentMajorShareholdingMet;
+  const ceoPeriods = (judged ? (mainInfo.decedentCEOPeriods ?? []) : []).filter((p) => p.startDate && p.endDate);
 
   return {
     // 가. 가업현황 — 상호는 자산명(Phase 2), 나머지 식별정보는 familyBusinessInput 표시 필드(Phase 3)
     businessName,
-    bizNo: fbi?.businessRegistrationNumber?.trim() || undefined,
-    representativeName: fbi?.representativeName?.trim() || undefined,
-    residentId: fbi?.representativeResidentNumber?.trim() || undefined,
-    openDate: fbi?.openingDate || undefined,
-    industry: fbi?.industryName?.trim() || undefined,
-    isSme: fbi ? fbi.enterpriseSize === "sme" : undefined,
-    isMedium: fbi ? fbi.enterpriseSize === "medium" : undefined,
-    isListed: deriveFamilyBusinessIsListed(familyAssets, fbi?.isListedOnExchange),
-    avgRevenue3Y: fbi?.averageRevenue3Y,
+    bizNo: mainInfo?.businessRegistrationNumber?.trim() || undefined,
+    representativeName: mainInfo?.representativeName?.trim() || undefined,
+    residentId: mainInfo?.representativeResidentNumber?.trim() || undefined,
+    openDate: mainInfo?.openingDate || undefined,
+    industry: mainInfo?.industryName?.trim() || undefined,
+    isSme: fbi ? (fbd.enterpriseSize ?? fbi.enterpriseSize) === "sme" : undefined,
+    isMedium: fbi ? (fbd.enterpriseSize ?? fbi.enterpriseSize) === "medium" : undefined,
+    isListed: deriveFamilyBusinessIsListed(familyAssets, mainInfo?.isListedOnExchange),
+    avgRevenue3Y: usesPriorYearRevenue(deathDate) ? undefined : fbi?.averageRevenue3Y,
     operatingYears: fbd.operatingYears,
     isMajorShareholder: majorShareholder,
     decedentName: decedentName?.trim() || undefined,
     decedentResidentId: decedentResidentNumber?.trim() || undefined,
-    ceoTenure: fbi?.decedentCeoTenure?.trim() || ceoPeriods.map((p) => `${p.startDate}~${p.endDate}`).join(", ") || undefined,
+    ceoTenure: mainInfo?.decedentCeoTenure?.trim() || ceoPeriods.map((p) => `${p.startDate}~${p.endDate}`).join(", ") || undefined,
     shareRatio:
-      fbi?.decedentShareRatio?.trim() ||
-      (judged && fbi.decedentShareRatioNum != null ? `${ratePercent(fbi.decedentShareRatioNum)}%` : undefined),
+      mainInfo?.decedentShareRatio?.trim() ||
+      (judged && mainInfo.decedentShareRatioNum != null ? `${ratePercent(mainInfo.decedentShareRatioNum)}%` : undefined),
     heirName: fbHeirs.map((h) => h.name?.trim()).filter(Boolean).join(", ") || undefined,
     heirResidentNumber: fbHeir?.residentNumber?.trim() || undefined,
     // 신규 구조화 필드(heirEngagementStartDate) 우선 — 미입력 시 legacy 텍스트(heirEngagementPeriod). (eligibility-autoderive)
     heirEngagement:
-      (fbi?.heirEngagementStartDate ? `${fbi.heirEngagementStartDate}부터 종사` : undefined) ||
-      fbi?.heirEngagementPeriod?.trim() ||
+      (mainInfo?.heirEngagementStartDate ? `${mainInfo.heirEngagementStartDate}부터 종사` : undefined) ||
+      mainInfo?.heirEngagementPeriod?.trim() ||
       undefined,
-    officerAppointDate: fbi?.heirOfficerAppointDate || undefined,
+    officerAppointDate: mainInfo?.heirOfficerAppointDate || undefined,
     assetRows,
     notes,
     declaredAmount: fbd.deduction,

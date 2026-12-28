@@ -467,6 +467,9 @@ function collectLongTermMortgageMergeUnmet(
     reasons.push(
       `${shortArticle(TRANSFER.ONE_HOUSE_REQUIREMENT)}① 보유 2년(취득 당시 조정대상지역이면 거주 2년 — 양도 주택이 담보주택이면 거주기간은 면제) 요건을 충족하지 않습니다.`,
     );
+    if (!input.oneHouseExemptionProviso) {
+      reasons.push("부득이한 사유·수용 등 면제 사유가 있으면 「§154① 단서 — 보유·거주 요건 면제 사유」에서 고르세요.");
+    }
   }
   if (reasons.length === 0) return [];
 
@@ -534,7 +537,6 @@ function collectUnavoidableUnmet(
     pushTwoHouseCountReason(reasons, input.householdHousingCount, "부득이한 사유로 취득한 수도권 밖 주택");
   }
   pushInheritedBothPoolsCapReason(reasons, input, "수도권 밖 부득이한 사유 주택 특례(§155⑧)");
-  pushBaseRequirementReason(reasons, input, oneHouseRules.one_house_exemption);
   const inCapital = isCapitalAreaByRegionCode(u.regionCode);
   if (inCapital !== false) {
     reasons.push(
@@ -549,6 +551,7 @@ function collectUnavoidableUnmet(
       "부득이한 사유가 해소된 날을 입력하거나 「사유가 양도일 현재 해소되지 않음」을 선택하지 않아 적용하지 않았습니다(확인 필요).",
     );
   }
+  pushBaseRequirementReason(reasons, input, oneHouseRules.one_house_exemption);
   // 다른 사유가 없는데 3년 기한이 지났다면 `pending`이 기한을 안내한다 — 단 기한일 기준 보유 2년이 모자라 안내를 못 냈으면 그 이유를 말한다(S07-4).
   if (reasons.length === 0 && u.resolvedDate && unavoidableResolvedDeadlineApplies(u.resolvedDate) && twoHouseSpecialCountHolds(input)) {
     const dl = deadlineEndFrom(u.resolvedDate, UNAVOIDABLE_OUTSIDE_CAPITAL_YEARS);

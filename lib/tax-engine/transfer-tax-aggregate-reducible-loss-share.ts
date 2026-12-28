@@ -12,7 +12,8 @@
 import { applyRate, safeMultiplyThenDivide } from "./tax-utils";
 import { lossShareOnReducible, reducibleShiftOf } from "./reducible-loss-share-core";
 import { eligibleExcessLandIncome } from "./transfer-reductions/excess-land-scope";
-import { appliedPartWiseOf, bucketsOf, reducedPartKindsOf } from "./transfer-tax-aggregate-reduction-per-clause";
+import { appliedPartWiseOf, bucketsOf } from "./transfer-tax-aggregate-reduction-per-clause";
+import { reducedPartKindsOf } from "./reduction-part-wise";
 import type { AssetRecord, LossOffsetOutput } from "./transfer-tax-aggregate-helpers";
 import type { ReducibleIncomeBucket } from "./types/transfer-result.types";
 

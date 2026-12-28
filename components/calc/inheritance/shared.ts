@@ -20,6 +20,7 @@ import type { ExemptionCheckedItem } from "@/lib/tax-engine/exemption-evaluator"
 import type { AppraisalFeeFormFields } from "@/lib/calc/appraisal-fee-form";
 import { INITIAL_APPRAISAL_FEE_FIELDS } from "@/lib/calc/appraisal-fee-form";
 import { priorGiftTaxSourceBeforeDoneeClear } from "@/lib/calc/prior-gift-auto-tax";
+import { refreshCorporateHistoryGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { syncPriorGiftsToHeirs } from "@/lib/calc/prior-gift-heir-sync";
 import { withResidentNumberIdentity } from "@/lib/calc/heir-birth-date";
 import { parseAmount } from "@/lib/calc/number-parse";
@@ -537,7 +538,9 @@ function migrateLegacyReinheritAssetValue(form: Partial<FormState>): Partial<For
  */
 export function applyRestoredInheritanceForm(prev: FormState, restored: Partial<FormState>): FormState {
   const healed = migrateLegacyReinheritAssetValue(healHeirBirthDatesFromResidentNumber(restored));
-  return pruneOrphanHeirReferences({ ...prev, ...healed }, restored.heirs);
+  const form = pruneOrphanHeirReferences({ ...prev, ...healed }, restored.heirs);
+  // 같은 영리법인 이력 행을 단건값으로 저장한 이력 — ⑩a를 합산값으로(세액공제 리뷰 N-36). 다른 행은 복원한 값 그대로 둔다
+  return { ...form, priorGifts: refreshCorporateHistoryGiftTaxes(form.priorGifts) };
 }
 
 /** @param prevHeirs 바뀌기 전 상속인(상속인 편집 경로) — 생년월일만 바뀌어도 사전증여 자동 기납부를 다시 계산한다(`syncPriorGiftsToHeirs`) */

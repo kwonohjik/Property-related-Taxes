@@ -64,6 +64,13 @@ describe("SellingHouseOriginBlock", () => {
       unmount();
     }
   });
+  it.each(["self_rebuild", "original_member_house"] as const)("W-9 1주택 판정 메뉴 · %s — 중과 · 위기 취득 쓰임새를 말하지 않고, 권리가 있으면 두 특례를 말한다", (kind) => {
+    render(<SellingHouseOriginBlock judgmentMenu hideSurchargeInputs noHouseRows hasRights asset={{ sellingHouseRebuildKind: kind }} onUpdate={vi.fn()} />);
+    const text = screen.getByTestId("selling-house-origin-intro").parentElement?.textContent ?? "";
+    expect(text).not.toContain("위기 취득");
+    expect(text).not.toContain("중과");
+    expect(screen.getByTestId("selling-house-origin-hint").textContent).toContain("종전주택 취득일에도 이 날짜를 씁니다");
+  });
   it("W-6 선택지 값 — 계산기는 상가 출자 갈래를 열고 1주택 판정 메뉴는 연다고 하지 않는다", () => {
     const { container, unmount } = render(<SellingHouseOriginBlock asset={{}} onUpdate={vi.fn()} />);
     expect(radioValues(container, "sellingHouseRebuildKind")).toEqual(["general", "self_rebuild", "original_member_house", "original_member_non_house"]);

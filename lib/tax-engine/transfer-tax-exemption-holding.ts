@@ -37,6 +37,7 @@ export {
   resolveExemptionRequirementResidenceMonths,
 } from "./one-house/residence-months";
 import { excludeNonHousingUseHoldingPeriod } from "./one-house/non-housing-use-holding";
+import { selfRebuildAggregation } from "./one-house/self-rebuild-aggregation";
 import { excludeNonResidentHoldingPeriod } from "./one-house/non-resident-holding";
 import {
   CAPITAL_NEWTOWN_RESIDENCE_YEARS,
@@ -73,6 +74,8 @@ export type ResidenceReqInput = Pick<
   | "decedentCohabitationResidenceMonths"
   // M4 — 동일세대 상속이면 거주요건의 「취득 당시」도 동일세대 보유 개시일로 옮긴다.
   | "decedentCohabitationHoldingStartDate"
+  // §154⑧1호 자가 재건축 — 보유·거주 통산과 거주요건 기준일(`one-house/self-rebuild-aggregation.ts`)
+  | "selfRebuiltHouse"
   // §154⑤ 단서 — 비주택을 주택으로 용도변경한 경우 보유기간을 주거용 사용일부터 기산한다.
   | "nonHousingToHousingConversion"
   // §155의3① — 상생임대주택은 §154①·§155⑳1호·§159의4의 **거주기간 제한을 받지 않는다**.
@@ -231,7 +234,8 @@ export function resolveResidenceJudgmentPlan(input: ResidenceReqInput): { dates:
     const g = resolveGiftResidenceDates(input.giftHouseholdBasis);
     return { dates: g.judgmentDates, mode: g.mode };
   }
-  return { dates: [input.acquisitionDate], mode: "any" };
+  // §154⑧1호 — 통산하면 「취득 당시」도 헐기 전 주택 취득일(사용자 결정 2026-12-28 · 직접 해석 없음 → 확인 필요 고지)
+  return { dates: [selfRebuildAggregation(input)?.residenceReferenceDate ?? input.acquisitionDate], mode: "any" };
 }
 
 
@@ -275,6 +279,7 @@ export function resolveResidenceTransitionDate(input: ResidenceReqInput): Date {
     input.residenceTransitionAcquisitionDate ??
     sameHouseholdInheritanceHoldingStart(input) ??
     (input.giftHouseholdBasis ? resolveGiftResidenceDates(input.giftHouseholdBasis).transitionDate : undefined) ??
+    selfRebuildAggregation(input)?.residenceReferenceDate ??
     input.acquisitionDate
   );
 }
@@ -466,6 +471,7 @@ export function resolveBaseHoldingStartDate(input: ExemptionReqInput): Date {
   return (
     sameHouseholdInheritanceHoldingStart(input) ??
     giftHouseholdHoldingStart(input.giftHouseholdBasis) ??
+    selfRebuildAggregation(input)?.holdingStart ??
     input.acquisitionDate
   );
 }

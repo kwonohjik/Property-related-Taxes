@@ -5,7 +5,7 @@
  * 여기는 필드 라벨·API 오류 포매팅·단계별 필수값 수집만 맡는다(순수 함수 · leaf).
  */
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
-import { substituteGroupRankMixedIssue } from "@/lib/calc/inheritance-validate-substitute";
+import { substituteRankIssue } from "@/lib/calc/inheritance-validate-substitute";
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
@@ -23,6 +23,8 @@ import { presumedNonHeirAllocationIssues } from "@/lib/calc/inheritance-validate
 import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptionOverEstateIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptRecipientUnassignedIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { exemptOverReceivedIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { directDeductionOverEstateIssue } from "@/lib/calc/inheritance-estate-ceiling";
 import { spouseActualOverCapIssue } from "@/lib/calc/spouse-actual-cap-issue";
 import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
@@ -55,6 +57,9 @@ import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-d
 import { inheritancePriorGiftsLegateeKinshipError } from "@/lib/calc/prior-gift-legatee-kinship-rule";
 import { inheritanceManualPriorGiftIssuesAt } from "@/lib/calc/prior-gift-manual-row-rule";
 import { legacyGlobalGenerationSkipError } from "@/lib/calc/inheritance-legacy-generation-skip";
+import { farmingQualificationRequiredIssue } from "@/lib/calc/inheritance-farming-issue";
+import { farmingRequiresWholeTransfer } from "@/lib/calc/farming-asset-eligibility";
+import { suggestFarmingAssetValue } from "@/lib/calc/inheritance-deduction-suggest";
 
 
 
@@ -242,9 +247,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       errors.push(
         "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)",
       );
-    // 대습 그룹의 원래순위 혼합 — 원래순위 칸이 이 단계 상속인 카드에 있다. 최종 ⑧·⑫와 같은 술어
-    const rankMixedErr = substituteGroupRankMixedIssue(form.heirs);
-    if (rankMixedErr) errors.push(rankMixedErr);
+    // 대습 원래순위 빈칸·혼합 — 원래순위 칸이 이 단계 상속인 카드에 있다. 최종 ⑧·⑫와 같은 술어
+    const rankErr = substituteRankIssue(form.heirs);
+    if (rankErr) errors.push(rankErr);
     // 태아 표시 ↔ 생년월일 모순 · 태아 수증자 — 칸이 이 단계 상속인·동거가족 카드에 있다. 최종 ⑧·⑫와 같은 술어
     const [fetusIssue] = fetusAndBirthDateIssues({
       heirs: form.heirs,
@@ -365,6 +370,19 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       form.heirs,
     );
     if (recipientErr) errors.push(recipientErr);
+    // 비과세·불산입의 상속인별 몫 > 받은 재산 — 최종 ⑧·⑫와 같은 헬퍼
+    if (form.exemptionItems.length > 0) {
+      const overReceived = exemptOverReceivedIssue({
+        ...opening,
+        deathDate: form.deathDate,
+        decedentType: form.decedentType,
+        estateItems: buildInheritanceEngineItems([...form.estateItems, ...form.stockItems], form.deathDate || undefined),
+        heirs: form.heirs,
+        exemptions: form.exemptionItems,
+        presumedItems: form.presumedItems,
+      });
+      if (overReceived) errors.push(overReceived);
+    }
     // 상속인·수유자가 아닌 사람에게 배분한 비과세·채무 — 최종 ⑧·⑫와 같은 술어
     errors.push(
       ...nonPayerAllocationIssues({ heirs: form.heirs, exemptions: form.exemptionItems, debtItems: form.debtItems }).map(
@@ -416,6 +434,39 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     });
   }
   if (step === 4) {
+    // 2016.2.5. 전 상속의 영농 상속인 미상 — 빈칸(자동값)이 주 경로라 ④와 같은 자동값을 채워 ⑧·⑫와 같은 술어로 본다
+    if (farmingRequiresWholeTransfer(form.deathDate)) {
+      const items = [...form.estateItems, ...form.stockItems].map(resolveActiveUnlistedValuation);
+      const farmingUnknown = farmingQualificationRequiredIssue({
+        deathDate: form.deathDate,
+        decedentType: form.decedentType,
+        estateItems: items,
+        heirs: form.heirs,
+        deductionInput: {
+          farming: form.farming,
+          farmingAssetValue:
+            form.farmingAssetValue === ""
+              ? suggestFarmingAssetValue(items, form.farming, form.deathDate, form.heirs).value
+              : parseAmount(form.farmingAssetValue),
+        },
+      });
+      if (farmingUnknown) errors.push(farmingUnknown);
+    }
+    // 순 금융재산·영농 직접 입력 > 상속재산가액 — 빈칸(자동값)은 상속재산 안이라 보지 않는다. ⑧·⑫와 같은 헬퍼
+    if (form.netFinancialAssets !== "" || form.farmingAssetValue !== "") {
+      const directOver = directDeductionOverEstateIssue({
+        deathDate: form.deathDate,
+        decedentType: form.decedentType,
+        foreignAddressHeir: inheritanceFilingAddressOf(form).foreignAddressHeir,
+        estateItems: buildInheritanceEngineItems([...form.estateItems, ...form.stockItems], form.deathDate || undefined),
+        presumedItems: form.presumedItems,
+        deductionInput: {
+          netFinancialAssets: parseAmount(form.netFinancialAssets),
+          farmingAssetValue: parseAmount(form.farmingAssetValue),
+        },
+      });
+      if (directOver) errors.push(directOver.message);
+    }
     // 배우자 실제 상속액 상한 — ④와 같은 입력(빈칸이면 보내지 않는다) · ⑧·⑫와 같은 헬퍼 (N-33)
     if (form.spouseActualAmount !== "") {
       const spouseCap = spouseActualOverCapIssue({

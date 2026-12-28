@@ -5,17 +5,21 @@
  * 양도 주택 「취득일」에 사용승인일·잔금일을 넣으면 헐기 전 주택을 가진 기간 중에 취득한 명부 주택이 「양도 주택보다 먼저 취득」으로
  * 읽혀 신규 주택 후보에서 빠진다. 헐기 전 주택 취득일을 따로 받아 §155① 종전주택 취득일로 쓴다.
  *
- * - 노출·적용: 양도 자산이 `housing`이고 보유 주택 명부에 행이 있을 때(명부가 없으면 §155① 짝을 고를 대상이 없다).
+ * - 노출·적용: 양도 자산이 `housing`이고 다른 주택이나 분양권·입주권 행이 있을 때.
  *   SR1225-10 — 중과 축(원조합원 기산일 · 상가 출자)은 §155⑳ 카드의 임대 호만 있어도 묻고 싣는다: 호출부가 `houseCount`에 `sellingOriginHouseRows(form)`을
- *   넘긴다. §155① 대체(`sellingHousePreviousDateOverride`)와 1세대1주택 판정 메뉴는 명부 행 수를 넘긴다.
+ *   넘긴다. §155① 대체(`sellingHousePreviousDateOverride`)는 명부 행 수를 넘기고(짝이 될 신규 주택은 명부에서 고른다), 1세대1주택 판정 메뉴는
+ *   명부 행 + 분양권·입주권 행 수를 넘긴다(카드 임대 호 없음).
  *   재개발 신축(`redevelopment_apt`)은 별도 축(`RedevelopmentFormSlice`)이라 이 질문(헐기 전 주택 취득일)을 받지 않는다.
  *   예외 — 토지만 출자한 원조합원 완공APT는 상가 출자 토글 하나만 받는다(`redevShopQuestionVisible` · 집행기준 104-0-9).
  * - 비운 칸은 「일반 취득」이다 — 취득일 그대로(종전 동작). 갈래만 고르고 날짜를 비우면 ⑧이 막는다.
- * - 이 날짜는 §155① 종전주택 취득일과 (원조합원이면) 다주택 중과 한시 유예 보유기간 기산(`sellingOriginalMemberHouseDate` — MHS2612-MS-16)에 쓴다.
+ * - 이 날짜는 §155① · §156의2 · §156의3의 종전주택 취득일(엔진 `sellingPredecessorHouseOf`)과 (원조합원이면) 다주택 중과 한시 유예 보유기간 기산
+ *   (`sellingOriginalMemberHouseDate` — MHS2612-MS-16)에 쓴다.
  *   비과세 보유기간(§154①)·장기보유특별공제 기산은 그대로 양도 주택 「취득일」을 쓴다.
  * - 입력 모델이 둘이다(MHS2612-MS-16): 모델 1 = 「취득일」에 헐기 전 종전주택 취득일을 넣는다(판정 메뉴 Step3 규약 — 같은 날짜를 여기에도),
  *   블록 모델 = 「취득일」에 완공일을 넣고 이 칸에 헐기 전 날짜를 넣는다(계산기 안내). 어느 쪽이든 ⑧은 「헐기 전 날짜 ≤ 취득일」만 막는다.
  */
+import { toDate } from "@/lib/api/date-coerce";
+import { maxPriorResidenceMonthsBetween } from "@/lib/tax-engine/one-house/gift-household-basis";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { householdBuildingCarryoverApplied } from "@/lib/calc/redev-field-scope";
 import { landContributedOriginalApt } from "@/lib/calc/redev-field-scope";
@@ -174,6 +178,42 @@ export function sellingHouseOriginIssue(
       field: "sellingHouseExistingAcquisitionDate",
       message: "헐기 전 주택 취득일은 양도 주택의 취득일보다 늦을 수 없습니다 — 취득일 칸에 헐기 전 날짜를 넣었다면 같은 날짜를 넣으세요.",
     };
+  }
+  return null;
+}
+
+/**
+ * ④⑬ §154⑧1호 — 자가 재건축 양도 주택의 헐린 주택 사실. 다른 주택·권리가 없어도 싣는다(보유·거주 통산은 주택 수와 무관).
+ * 자산 종류가 「주택」이고 갈래가 자가 재건축일 때만 — 그 밖의 값(stale)은 읽지 않는다.
+ */
+export function selfRebuiltHousePayload(primary: (SellingAsset & SelfRebuildExtra) | undefined) {
+  if (primary?.assetKind !== "housing" || primary.isMixedUseHouse || primary.sellingHouseRebuildKind !== "self_rebuild") return {};
+  if (!primary.sellingHouseExistingAcquisitionDate) return {};
+  const months = parseInt(primary.selfRebuildPriorResidenceMonths ?? "", 10);
+  return {
+    selfRebuiltHouse: {
+      previousAcquisitionDate: primary.sellingHouseExistingAcquisitionDate,
+      ...(primary.selfRebuildDemolitionDate ? { demolitionDate: primary.selfRebuildDemolitionDate } : {}),
+      ...(months > 0 ? { previousResidenceMonths: months } : {}),
+    },
+  };
+}
+
+type SelfRebuildExtra = Partial<Pick<AssetForm, "selfRebuildDemolitionDate" | "selfRebuildPriorResidenceMonths">>;
+
+/** ⑧ — 자가 재건축의 멸실일·거주 개월 모순. 비운 멸실일은 막지 않는다(통산하지 않고 결과에 확인 필요). */
+export function selfRebuildIssue(primary: (SellingAsset & SelfRebuildExtra) | undefined): { field: string; message: string } | null {
+  const f = selfRebuiltHousePayload(primary).selfRebuiltHouse;
+  if (!f) return null;
+  const date = f.demolitionDate;
+  if (date && (date < f.previousAcquisitionDate || (primary?.acquisitionDate && date > primary.acquisitionDate))) {
+    return {
+      field: "selfRebuildDemolitionDate",
+      message: "헐린 주택의 멸실일은 헐기 전 주택 취득일 이후, 새 주택 취득일(사용승인일) 이전이어야 합니다.",
+    };
+  }
+  if (date && (f.previousResidenceMonths ?? 0) > maxPriorResidenceMonthsBetween(toDate(f.previousAcquisitionDate, "previousAcquisitionDate"), toDate(date, "demolitionDate"))) {
+    return { field: "selfRebuildPriorResidenceMonths", message: "헐린 주택에서 거주한 개월이 취득일부터 멸실일까지의 기간보다 깁니다." };
   }
   return null;
 }

@@ -14,7 +14,10 @@
  */
 
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
+import { parseAmount } from "@/lib/calc/number-parse";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
+import { isLumpSumFixedByLateFiling } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
+import { isSpouseSoleHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import type { FormState } from "./shared";
 import { resolveInheritanceFilingStatus } from "./shared";
 import type { Step4Autos } from "./steps";
@@ -86,7 +89,13 @@ export function InheritanceReviewSummary({
   // 적용 예정 공제 — buildInput과 동일 fallback(입력값 또는 자동 도출값) 기준.
   const deductions: string[] = [];
   deductions.push(
-    form.isUnfiled ? "일괄공제 5억(무신고 §21① 단서)" : "일괄공제 / 기초+인적(큰 금액)",
+    isSpouseSoleHeir(form.heirs)
+      ? "기초+인적공제(배우자 단독 §21②)"
+      : form.isUnfiled
+      ? "일괄공제 5억(무신고 §21① 단서)"
+      : resolveInheritanceFilingStatus(form) === "late" && isLumpSumFixedByLateFiling(form.lateFilingDate)
+        ? "일괄공제 5억(2020.1.1. 전 기한후신고 §21① 단서)"
+        : "일괄공제 / 기초+인적(큰 금액)",
   );
   if (hasSpouse) deductions.push("배우자공제");
   if (has(form.netFinancialAssets) || autos.netFin.value > 0)
@@ -107,12 +116,18 @@ export function InheritanceReviewSummary({
     deductions.push("가업상속공제");
   if (form.casualtyLossEnabled) deductions.push("재해손실공제(§23)");
 
+  // 비거주자는 §18 기초공제만 — 나머지는 거주자의 사망에만 적용한다
+  const shownDeductions = form.decedentType === "non_resident" ? ["기초공제(비거주자 §18)"] : deductions;
+
   // 세액공제·납부 방법
   const credits: string[] = [];
   if (form.isFiledOnTime) credits.push(`신고세액공제${form.deathDate ? ` ${filingCreditPercent(form.deathDate)}%` : ""}`);
   // 아래 둘도 ④ creditInput이 같은 게이트를 건다(InheritanceTaxForm.tsx:346·354).
-  if (isManualItemActive(form, "foreignTax") && has(form.foreignTaxPaid))
-    credits.push("외국납부세액공제");
+  // §29는 거주자의 사망에만 적용한다 — 비거주자는 값이 남아 있어도 적지 않는다(⑧이 선택 해제를 안내)
+  if (form.decedentType !== "non_resident" && isManualItemActive(form, "foreignTax") && parseAmount(form.foreignTaxPaid) > 0)
+    credits.push(
+      parseAmount(form.foreignInheritanceTaxBase) > 0 ? "외국납부세액공제" : "외국납부세액공제(국외 과세표준 미입력)",
+    );
   if (
     isManualItemActive(form, "shortTermReinherit") &&
     (has(form.shortTermReinheritPriorDeathDate) || form.shortTermReinheritAssets.length > 0)
@@ -174,7 +189,7 @@ export function InheritanceReviewSummary({
           적용 예정 상속공제
         </p>
         <div className="flex flex-wrap gap-1.5">
-          {deductions.map((d) => (
+          {shownDeductions.map((d) => (
             <Chip key={d}>{d}</Chip>
           ))}
         </div>

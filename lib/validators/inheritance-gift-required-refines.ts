@@ -7,8 +7,10 @@
  */
 import { familyBusinessInputIssues } from "@/lib/calc/family-business-input-issues";
 import { familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
+import { validateFamilyBusinessEnterpriseSize } from "@/lib/calc/inheritance-validate-items";
+import { usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
-import { substituteGroupRankMixedIssue } from "@/lib/calc/inheritance-validate-substitute";
+import { substituteRankIssue } from "@/lib/calc/inheritance-validate-substitute";
 import { nomineeAggregationGate } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { isMarriageBirthEraDate } from "@/lib/tax-engine/deductions/gift-deductions";
@@ -24,6 +26,7 @@ import {
   shortTermReinheritIssue,
 } from "@/lib/calc/inheritance-required-inputs";
 import { foreignTaxResidencyIssue } from "@/lib/calc/inheritance-required-inputs";
+import { foreignTaxBaseMissingIssue } from "@/lib/calc/inheritance-required-inputs";
 import {
   foreignGiftTaxBaseMissing,
   missingPriorRoundInputs,
@@ -49,6 +52,9 @@ import { presumedNonHeirAllocationIssues } from "@/lib/calc/inheritance-validate
 import { relatedStockBusinessYearIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptionOverEstateIssue } from "@/lib/calc/inheritance-validate-exemption";
 import { exemptRecipientUnassignedIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { exemptOverReceivedIssue } from "@/lib/calc/inheritance-validate-exemption";
+import { directDeductionOverEstateIssue } from "@/lib/calc/inheritance-estate-ceiling";
+import { farmingQualificationRequiredIssue } from "@/lib/calc/inheritance-farming-issue";
 import { spouseActualOverCapIssue } from "@/lib/calc/spouse-actual-cap-issue";
 import { reportedTaxBaseIssue } from "@/lib/calc/inheritance-reported-filing";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
@@ -197,9 +203,9 @@ interface InheritanceRequiredShape {
 
 /** 상속세 본체(`inheritanceTaxInputSchema`) superRefine 에서 호출 */
 export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx: Ctx): void {
-  // 대습 그룹의 원래순위 혼합 — ⑧·1단계 진행과 같은 술어. 뒤의 배분 검사보다 먼저 보고한다
-  const rankMixed = substituteGroupRankMixedIssue(d.heirs);
-  if (rankMixed) add(ctx, ["heirs"], rankMixed);
+  // 대습 원래순위 빈칸·혼합 — ⑧·1단계 진행과 같은 술어. 뒤의 배분 검사보다 먼저 보고한다
+  const rankIssue = substituteRankIssue(d.heirs);
+  if (rankIssue) add(ctx, ["heirs"], rankIssue);
   const unrealDeathDate = unrealDeathDateMessage(d.deathDate);
   if (unrealDeathDate) add(ctx, ["deathDate"], unrealDeathDate);
   if (deathDateBelowTaxFloor(d.deathDate)) add(ctx, ["deathDate"], PRE_2016_INHERITANCE_TAX_MESSAGE);
@@ -304,6 +310,13 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   const med = cohabitMedicalUnanswered(d.deductionInput.heirs as Heir[], d.deathDate);
   if (med)
     add(ctx, ["deductionInput", "heirs", med.heirIndex, "cohabitReasons", med.reasonIndex, "needsOverOneYearTreatment"], med.message);
+  // §18의2 중견 매출 — 칸이 상속개시일에 따라 달라 ⑧과 같은 함수를 여기서 부른다(중소 자산총액은 가업 스키마가 본다)
+  const fbSize = (d.deductionInput as InheritanceDeductionInput).familyBusiness;
+  if (fbSize?.enterpriseSize === "medium") {
+    const message = validateFamilyBusinessEnterpriseSize(fbSize, d.deathDate || undefined);
+    if (message)
+      add(ctx, ["deductionInput", "familyBusiness", usesPriorYearRevenue(d.deathDate) ? "priorYearRevenue" : "averageRevenue3Y"], message);
+  }
   // §18의2 가업상속인·재직구간·추가 가업 재산 — ⑧과 같은 술어
   for (const iss of familyBusinessInputIssues(d.deductionInput as InheritanceDeductionInput, d.deductionInput.heirs as Heir[], d.estateItems as EstateItem[], d.deathDate))
     add(ctx, ["deductionInput", "familyBusiness", ...iss.path], iss.message);
@@ -327,6 +340,15 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // 상속인이 아닌 곳이 받은 사건의 비과세·불산입 받은 사람 — ⑧·단계 진행과 같은 술어 (N-07)
   const recipient = exemptRecipientUnassignedIssue(opened.exemptions, d.estateItems as EstateItem[], d.heirs as Heir[]);
   if (recipient) add(ctx, ["exemptions"], recipient);
+  // 비과세·불산입의 상속인별 몫 > 받은 재산 · 순 금융재산·영농 직접 입력 > 상속재산가액 — ⑧·단계 진행과 같은 헬퍼
+  const whole = d as unknown as InheritanceTaxInput;
+  const overReceived = exemptOverReceivedIssue(whole);
+  if (overReceived) add(ctx, ["exemptions"], overReceived);
+  const directOver = directDeductionOverEstateIssue(whole);
+  if (directOver) add(ctx, ["deductionInput", directOver.field], directOver.message);
+  // 2016.2.5. 전 상속의 영농 상속인 미상 — ⑧·5단계 진행과 같은 술어
+  const farmingUnknown = farmingQualificationRequiredIssue(whole);
+  if (farmingUnknown) add(ctx, ["deductionInput", "farming"], farmingUnknown);
   // 배우자 실제 상속액 상한 — ⑧·4단계 진행과 같은 헬퍼 (N-33)
   const spouseCap = spouseActualOverCapIssue(d as unknown as Parameters<typeof spouseActualOverCapIssue>[0]);
   if (spouseCap) add(ctx, ["deductionInput", "spouseActualAmount"], spouseCap);
@@ -336,8 +358,8 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   // §69 과소신고 — 신고한 과세표준 (⑧과 같은 술어)
   const reported = reportedTaxBaseIssue(d as unknown as Parameters<typeof reportedTaxBaseIssue>[0]);
   if (reported) add(ctx, ["creditInput", "reportedTaxBase"], reported);
-  // §29 외국납부세액공제 — 거주자의 사망 요건
-  const fr = foreignTaxResidencyIssue(d.creditInput, d.decedentType);
+  // §29 외국납부세액공제 — 거주자의 사망 요건 · 국외 상속재산 과세표준 필수(⑧과 같은 술어)
+  const fr = foreignTaxResidencyIssue(d.creditInput, d.decedentType) ?? foreignTaxBaseMissingIssue(d.creditInput, d.decedentType);
   if (fr) add(ctx, ["creditInput", ...fr.path], fr.message);
 }
 

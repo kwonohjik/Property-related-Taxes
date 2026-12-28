@@ -264,6 +264,14 @@ export function buildTransferEngineInput(
       : undefined,
     // ⑭ §155의3 상생임대주택 — `winWinContractDate`만 Date 변환(2021-12-20~2026-12-31 창 판정에 쓰인다).
     //   `winWinLeaseEndDate`도 2026 개정(제36737호) 양도기한 산정에 Date가 필요해 같이 변환한다.
+    // ⑭ §154⑧1호 자가 재건축 — Date 변환
+    selfRebuiltHouse: data.selfRebuiltHouse
+      ? {
+          previousAcquisitionDate: toDate(data.selfRebuiltHouse.previousAcquisitionDate, "selfRebuiltHouse.previousAcquisitionDate"),
+          demolitionDate: toOptionalDate(data.selfRebuiltHouse.demolitionDate),
+          previousResidenceMonths: data.selfRebuiltHouse.previousResidenceMonths,
+        }
+      : undefined,
     winWinRentalHouse: data.winWinRentalHouse
       ? {
           winWinContractDate: toDate(

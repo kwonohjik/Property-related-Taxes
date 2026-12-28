@@ -43,6 +43,7 @@ import * as acquisition282Exclusion from "@/lib/tax-engine/legal-codes/acquisiti
 import * as acquisitionAgri from "@/lib/tax-engine/legal-codes/acquisition-agri";
 import * as acquisitionBurdenedFamily from "@/lib/tax-engine/legal-codes/acquisition-burdened-family";
 import * as acquisitionFamilySale from "@/lib/tax-engine/legal-codes/acquisition-family-sale";
+import * as acquisitionMerger from "@/lib/tax-engine/legal-codes/acquisition-merger";
 import * as acquisitionNonRealty from "@/lib/tax-engine/legal-codes/acquisition-non-realty";
 import * as acquisitionBusiness from "@/lib/tax-engine/legal-codes/acquisition-business";
 import * as acquisitionVeteranCalamity from "@/lib/tax-engine/legal-codes/acquisition-veteran-calamity";
@@ -91,6 +92,7 @@ const MODULES: unknown[] = [
   acquisitionNonRealty,
   acquisitionBusiness,
   acquisitionVeteranCalamity,
+  acquisitionMerger,
   acquisitionRegionalHousing,
   acquisitionRental,
   acquisitionReplacement,

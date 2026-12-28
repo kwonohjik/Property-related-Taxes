@@ -81,7 +81,7 @@ import { isWithinDeadline } from "./civil-period";
 import { TRANSFER } from "./legal-codes";
 import { meetsReplacementHouse, replacementHouseOriginBlock } from "./one-house/replacement-house";
 import { resolveRedevelopmentRightTiming } from "./one-house/original-member-right";
-import { resolveAcquiredRightTiming } from "./transfer-tax-89-2-acquired-right-timing";
+import { resolveAcquiredRightTiming, sellingPredecessorHouseOf } from "./transfer-tax-89-2-acquired-right-timing";
 import {
   waivesPriorHouseOneYearGap,
   type ResidenceReqInput,
@@ -537,11 +537,14 @@ function resolveArticle89Clause2Core(
         ? TRANSFER.INHERITED_OTHER_PRESALE_156_3_5
         : TRANSFER.INHERITED_OTHER_RIGHT_156_2_7
       : resolveTwoHouseSpecialArticle(input, rights);
-  const successorReading = () => resolveAcquiredRightTiming(input, right, viaArticle);
+  // 헐고 다시 지은 주택의 종전주택 취득일 = 헐기 전 주택 취득일. 상속 권리 축(⑦·⑤)은 「취득일」 그대로다.
+  const predecessor = isArticle7Shape ? undefined : sellingPredecessorHouseOf(input);
+  const successorReading = () => resolveAcquiredRightTiming(input, right, viaArticle, predecessor);
   if (right.type !== "redevelopment_right") return successorReading();
   // 조합원입주권 — ③·④는 승계취득 전용, 원조합원은 §155①(`one-house/original-member-right.ts`).
   return resolveRedevelopmentRightTiming({
-    input,
+    // 원조합원 갈래(§155①)도 같은 종전주택 취득일이다 — 기존주택의 연장(조심 2016서2731 · 일시적 2주택 경로와 같다).
+    input: predecessor ? { ...input, acquisitionDate: predecessor.date } : input,
     right,
     oneYearWaived: waivesPriorHouseOneYearGap(input),
     viaArticle,

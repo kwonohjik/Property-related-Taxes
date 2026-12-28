@@ -129,6 +129,15 @@ const popDecline = (p: Partial<HouseInfo>, sellAcq = "2023-06-01", transfer = "2
   return { ...input, ...(echo ? { popDecline71_2Unconfirmed: echo } : {}) };
 };
 
+/** 자가 재건축 1주택(종로구 — 2025-10-16 조정 재지정) · 2025-11-01 사용승인 · 2026-06-01 양도 9억 · 거주 0 */
+const SELF_REBUILD = {
+  regionCode: "1111010100",
+  acquisitionDate: new Date("2025-11-01"),
+  transferDate: new Date("2026-06-01"),
+  transferPrice: 900_000_000,
+  residencePeriodMonths: 0,
+};
+
 export const ROWS_D: EraContractRow[] = [
   {
     id: "155-2-reinheritance-reference-date-unverified",
@@ -188,5 +197,20 @@ export const ROWS_D: EraContractRow[] = [
     decidesWhy: "인구감소지역주택 취득 당시 1채 보유 여부 「모름」으로 소유주택에서 빼지 않아 2주택 과세 — 빼면 1주택 비과세",
     silent: { input: popDecline({ popDeclSoleAtAcquisition: "unknown" }, "2024-02-01", "2024-12-01") },
     silentWhy: "같은 후보 「모름」(echo 그대로)이지만 양도 주택 보유 10개월로 보유 2년 미달 — 후보를 빼도 과세(population-decline-71-2.anchor R-5 짝)",
+  },
+  {
+    id: "154-8-1-self-rebuild-demolition-date-missing",
+    decides: { input: { ...SELF_REBUILD, selfRebuiltHouse: { previousAcquisitionDate: new Date("2015-03-01") } } },
+    decidesWhy: "멸실일이 있으면 통산해 비과세 · 없으면 새 주택 7개월이라 과세",
+    silent: { input: { ...SELF_REBUILD, householdHousingCount: 3, selfRebuiltHouse: { previousAcquisitionDate: new Date("2015-03-01") } } },
+    silentWhy: "3주택(특례 없음) — 통산해도 과세",
+  },
+  {
+    id: "154-8-1-self-rebuild-residence-reference-date-unverified",
+    // 종로구 — 2015년 취득이면 거주요건 없음 · 2025년 취득이면 거주 2년
+    decides: { input: { ...SELF_REBUILD, selfRebuiltHouse: { previousAcquisitionDate: new Date("2015-03-01"), demolitionDate: new Date("2024-03-01") } } },
+    decidesWhy: "기준일을 새 주택 취득일로 읽으면 조정 취득 · 거주 0이라 과세",
+    silent: { input: { ...SELF_REBUILD, householdHousingCount: 3, selfRebuiltHouse: { previousAcquisitionDate: new Date("2015-03-01"), demolitionDate: new Date("2024-03-01") } } },
+    silentWhy: "3주택(특례 없음) — 어느 기준일이어도 과세",
   },
 ];

@@ -17,12 +17,15 @@ export function FilingCreditReportedFormula({
   detail,
   isInheritance = true,
   farmlandReduction = 0,
+  corporateExemption = 0,
 }: {
   credit: TaxCreditResult;
   detail: FilingCreditReportedDetail;
   isInheritance?: boolean;
   /** 증여세 — 조특법 §71 농지 감면세액 */
   farmlandReduction?: number;
+  /** 상속세 — 결정세액에서 뺀 영리법인 공제·면제 전체 */
+  corporateExemption?: number;
 }) {
   const pct = ratePercent(credit.filingCreditRate ?? 0.03);
   const uncapped = detail.uncappedBase ?? detail.base;
@@ -48,6 +51,7 @@ export function FilingCreditReportedFormula({
   const belowZero = detail.reportedComputedTax < minus.reduce((sum, [, v]) => sum + v, 0);
   // 증여세액공제가 있는데 신고분에서 덜 뺐다 — 빠뜨린 증여가 있다
   const giftOmitted =
+    (isInheritance && corporateExemption > detail.corporateExemption) ||
     credit.giftTaxCredit > detail.giftTaxCredit || credit.specialTreatmentCredit > detail.specialTreatmentCredit;
 
   return (

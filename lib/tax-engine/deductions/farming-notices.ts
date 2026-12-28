@@ -5,6 +5,9 @@ import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
 import { farmingExclusionNotes } from "@/lib/calc/farming-asset-eligibility";
 import { farmingMissingAcquisitionNote } from "@/lib/calc/farming-asset-eligibility";
 import { farmingStockTwoYearNote } from "@/lib/calc/farming-asset-eligibility";
+import { farmingWholeTransferCheck } from "@/lib/calc/farming-asset-eligibility";
+import { farmingRequiresWholeTransfer } from "@/lib/calc/farming-asset-eligibility";
+import { FARMING_WHOLE_TRANSFER_INFO } from "@/lib/calc/farming-asset-eligibility";
 import { formatOutOfRange } from "@/lib/calc/farming-residence-check";
 import { isHeirIncomeTestExempt } from "./inheritance-farming-deduction";
 import { resolveEffectiveQualifiedHeirIds } from "./inheritance-farming-deduction";
@@ -64,7 +67,7 @@ function heirIncomeSkipped(farming: FarmingInheritanceInput, deathDate: string):
 
 export function farmingNotices(
   result: Pick<InheritanceDeductionResult, "farmingDeduction" | "farmingDetail">,
-  input: Pick<InheritanceTaxInput, "estateItems" | "decedentType" | "deathDate" | "deductionInput">,
+  input: Pick<InheritanceTaxInput, "estateItems" | "decedentType" | "deathDate" | "deductionInput" | "heirs">,
   exemptionItems: ExemptionItemResult[] = [],
 ): string[] {
   if (input.decedentType === "non_resident") return [];
@@ -81,14 +84,27 @@ export function farmingNotices(
       const reason = farmingAssetExclusion(i, farming?.type, input.deathDate);
       return reason !== null && reason !== "type_mismatch";
     });
+    const kind = classified.some(
+      (i) => farmingAssetExclusion(i, farming?.type, input.deathDate) === "category_not_yet",
+    )
+      ? "·자산 종류"
+      : "";
     const tail =
       result.farmingDeduction > 0 && otherReason
-        ? `${body.endsWith(".") ? "" : "."} 직접 입력한 금액이면 취득일·사용 기간·면허 사유로 빠진 자산이 들어 있지 않은지 확인하세요.`
+        ? `${body.endsWith(".") ? "" : "."} 직접 입력한 금액이면 취득일·사용 기간·면허${kind} 사유로 빠진 자산이 들어 있지 않은지 확인하세요.`
         : "";
     out.push(`영농 분류 자산 가운데 자동 합산에서 빠지는 것이 있습니다 — ${body}${tail}`);
   }
   if (result.farmingDeduction <= 0) return out;
-  if (classified.length === 0) out.push(FARMING_TYPED_NOTICE);
+  if (classified.length === 0) {
+    out.push(FARMING_TYPED_NOTICE);
+    if (farmingRequiresWholeTransfer(input.deathDate)) {
+      out.push(`${FARMING_WHOLE_TRANSFER_INFO} 직접 입력한 금액은 누가 받는지 확인하지 못합니다.`);
+    }
+  }
+  const qualifiedIds = farming ? resolveEffectiveQualifiedHeirIds(farming, input.deathDate) : undefined;
+  const whole = farmingWholeTransferCheck(classified, farming, input.deathDate, input.heirs, qualifiedIds);
+  if (whole.notice) out.push(whole.notice);
   const outOfRange = outOfRangeNotice(result.farmingDetail?.residence);
   if (outOfRange) out.push(outOfRange);
   const missing = farmingMissingAcquisitionNote(classified, farming?.type, input.deathDate);

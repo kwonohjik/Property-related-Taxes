@@ -13,7 +13,7 @@ import { deriveOneHouseFactsFromHouses } from "./one-house-row-facts";
 import { exemptionCountExcludedHouseIds } from "./temp-two-house-candidate-exclusion";
 import { exemptionCountExcludedHouseIdsExInventory, inventoryCountExcludedHouseIds } from "./temp-two-house-candidate-exclusion";
 import { sameDayExcludedRows } from "./same-day-transfer-notice";
-import { housesOwnedAtTransfer } from "./household-house-count";
+import { housesOwnedAtTransfer, rightsOwnedAtTransfer } from "./household-house-count";
 import {
   deriveJudgmentHouseCount,
   deriveJudgmentRightCount,
@@ -52,9 +52,8 @@ export function computeOneHouseJudgmentSummary(
     items.push({ label: "세대 보유 입주권 수", value: `${deriveJudgmentRightCount(form)}개` });
   }
 
-  if (form.presaleRights?.length) {
-    items.push({ label: "분양권·입주권", value: `${form.presaleRights.length}건` });
-  }
+  const heldRights = rightsOwnedAtTransfer(form.presaleRights, form.transferDate).length; // 판정과 같이 양도일 현재 보유분만
+  if (heldRights > 0) items.push({ label: "분양권·입주권", value: `${heldRights}건` });
   if (form.transferDate) items.push({ label: "양도 예정일", value: form.transferDate });
 
   const price = parseAmount(form.contractTotalPrice);

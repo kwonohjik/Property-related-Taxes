@@ -5,6 +5,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 import { CompanionAcquisitionCauseSection } from "@/components/calc/transfer/CompanionAcquisitionCauseSection";
+import { MixedUseAssetMajorStdPrice } from "@/components/calc/transfer/mixed-use/MixedUseAssetMajorStdPrice";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-store";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 
@@ -43,4 +44,19 @@ it("겸용주택 감정가액 — 3% 고정 문구가 없다(미등기 0.3%)", (
   ).container.textContent ?? "";
   expect(t).toContain("감정가액(겸용 전체)");
   expect(t).not.toContain("기준시가 × 3%");
+});
+
+it.each([
+  ["상속", { acquisitionCause: "inheritance", inheritanceStartDate: "2010-03-15", decedentAcquisitionDate: "2000-01-01" }],
+  ["증여", { acquisitionCause: "gift" }],
+] as const)("겸용주택 %s 경비 칸 안내 — 3% 고정 문구가 없다(미등기 0.3%)", (name, over) => {
+  const t = render(
+    <MixedUseAssetMajorStdPrice
+      asset={{ ...makeDefaultAsset(1), assetKind: "housing", isMixedUseHouse: true, acquisitionDate: "2010-03-15", ...over }}
+      onChange={() => {}}
+      transferDate="2024-03-01"
+    />,
+  ).container.textContent ?? "";
+  expect(t).toContain(`${name}(실가 의제) 취득은 개산공제(§163⑥)를 적용하지 않습니다`);
+  expect(t).not.toContain("×3%");
 });

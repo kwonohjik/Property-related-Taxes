@@ -4,16 +4,18 @@
  *  - validateExemptionItemAllocations: 협의분할 합계 (작업4)
  *  - exemptionOverEstateIssue: 비과세·불산입 인정액 합 > 상속재산가액 (부표 1 Q4)
  *  - exemptRecipientUnassignedIssue: 상속인이 아닌 곳이 재산을 받았는데 비과세·불산입 항목의 받은 사람 미선택 (N-07)
+ *  - exemptOverReceivedIssue: 협의분할로 배분한 비과세·불산입이 그 사람이 받은 재산보다 큼
  */
 
 import type { ExemptionCheckedItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { runEstateValuationSteps } from "@/lib/tax-engine/inheritance-tax-estate-steps";
-import { injectSavingsAccrualForItems } from "@/lib/api/savings-accrual-route-inject";
+import { valuateEstateForCheck } from "./inheritance-estate-ceiling";
+import type { EstateCheckInput } from "./inheritance-estate-ceiling";
+import { aggregatePerHeirAmounts } from "@/lib/tax-engine/inheritance-per-heir-amounts";
 import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
-import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
+import { isForProfitCorporate, isInheritanceTaxPayer } from "@/lib/tax-engine/inheritance-gift-common";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { relatedStockEra } from "@/lib/tax-engine/public-interest-stock-limit";
 import { relatedStockTypeOptions } from "@/lib/tax-engine/public-interest-stock-limit";
@@ -105,30 +107,10 @@ export function validateExemptionItemAllocations(
  * 금액은 엔진 STEP 1~2(`runEstateValuationSteps`)가 낸 값이다. ⑧·⑫·단계 진행이 같은 헬퍼를 쓴다(사용자 결정 2026-12-26).
  * 평가할 수 없는 재산이 있으면 null — 그 입력의 검증이 따로 알린다.
  */
-export function exemptionOverEstateIssue(
-  input: Pick<InheritanceTaxInput, "estateItems" | "exemptions" | "deathDate" | "decedentType" | "foreignAddressHeir">,
-): string | null {
+export function exemptionOverEstateIssue(input: EstateCheckInput): string | null {
   if (!input.exemptions?.length) return null;
-  let estate: ReturnType<typeof runEstateValuationSteps>;
-  try {
-    estate = runEstateValuationSteps(
-      {
-        ...input,
-        // §63④ auto 예금 미수이자 — ⑭ route와 같은 leaf·평가기준일
-        estateItems: injectSavingsAccrualForItems(input.estateItems, input.deathDate, "deathDate"),
-        funeralExpense: 0,
-        funeralIncludesBongan: false,
-        debts: 0,
-        preGiftsWithin10Years: [],
-        heirs: [],
-        deductionInput: { heirs: [] },
-        creditInput: { isFiledOnTime: true },
-      },
-      [], new Set(), [], [],
-    );
-  } catch {
-    return null;
-  }
+  const estate = valuateEstateForCheck(input);
+  if (!estate) return null;
   const total = (estate.exemptionDetail?.itemResults ?? []).reduce((s, r) => s + r.exemptAmount, 0);
   if (total <= estate.grossEstateValue) return null;
   const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
@@ -138,6 +120,42 @@ export function exemptionOverEstateIssue(
     (legacy > 0 ? `합계에는 2022.12.31. 이전 개시분의 국가·시도지정문화재 비과세 ${won(legacy)}이 들어 있습니다. ` : "") +
     "비과세·불산입으로 넣은 재산이 상속재산에도 입력됐는지와 금액을 확인하세요."
   );
+}
+
+/**
+ * 비과세 항목의 「협의분할」로 한 사람에게 배분한 금액이 그 사람이 받은 재산(본래·추정)보다 큰 입력.
+ * 그대로 계산하면 과세가액 상당액이 0에서 잘려 상속인별 합계가 과세가액과 어긋난다. 채무·장례비가 받은 재산보다 큰
+ * 것은 정상이라 빼고 본다. 협의분할을 켜지 않은 항목(법정상속분)은 보지 않는다 — 받은 재산이 없는 상속인이 있어도
+ * 정상 입력이고, 음수 몫은 결과 고지(negative-net-share-note)가 알린다.
+ * 받은 재산이 법정상속분이면 끝수가 몇 원 어긋날 수 있어 (재산 수 + 사람 수)원까지는 넘어가지 않은 것으로 본다.
+ * 합계가 상속재산가액을 넘는 입력은 `exemptionOverEstateIssue`가 맡는다. ⑧·⑫·단계 진행이 같은 헬퍼를 쓴다.
+ */
+export function exemptOverReceivedIssue(
+  input: EstateCheckInput & Pick<InheritanceTaxInput, "heirs">,
+): string | null {
+  // 구 문화재 비과세는 그 재산의 배분을 그대로 써서 넘을 수 없다
+  const typed = (input.exemptions ?? []).filter((x) => x.heirAllocations?.some((a) => a.amount > 0));
+  if (!typed.length) return null;
+  const estate = valuateEstateForCheck(input);
+  if (!estate) return null;
+  const exemptTotal = (estate.exemptionDetail?.itemResults ?? []).reduce((s, r) => s + r.exemptAmount, 0);
+  if (exemptTotal <= 0 || exemptTotal > estate.grossEstateValue) return null;
+  const heirs = input.heirs;
+  const { received, presumed, exempt } = aggregatePerHeirAmounts({ ...input, exemptions: typed }, estate);
+  const tolerance = input.estateItems.length + heirs.length;
+  for (const h of heirs) {
+    // 납부의무자가 아닌 사람의 배분은 `nonPayerAllocationIssues`가 맡는다
+    if (!isForProfitCorporate(h) && !isInheritanceTaxPayer(h, heirs)) continue;
+    const got = (received.get(h.id) ?? 0) + (presumed.get(h.id) ?? 0);
+    const taken = (exempt.nonTaxableByHeir.get(h.id) ?? 0) + (exempt.notIncludedByHeir.get(h.id) ?? 0);
+    if (taken - got <= tolerance) continue;
+    const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+    return (
+      `「${h.name?.trim() || "이름 없는 상속인"}」 몫의 비과세·불산입 ${won(taken)}이 받은 재산 ${won(got)}보다 큽니다. ` +
+      "비과세 항목의 「협의분할」에서 받은 사람과 금액을 맞추세요."
+    );
+  }
+  return null;
 }
 
 /** 받는 곳이 법률상 단체·기금인 항목 (§12 1·4·5호 · §16 · §17) — 화면에서 단체는 「법인」 카드다 */

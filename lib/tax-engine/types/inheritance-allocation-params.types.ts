@@ -40,9 +40,9 @@ export interface HeirAllocationParams {
    * STEP 9 per-heir 경로 시 존재 — undefined면 레거시 단일 fallback 사용.
    */
   perHeirSurcharge?: Record<string, number>;
-  /** 영리법인 면제세액 */
+  /** 유증이 없는 영리법인의 사전증여 §28 공제액 (유증받은 영리법인 몫은 배부 엔진이 계산한다) */
   corporateExemption: number;
-  /** 영리법인 사전증여 과세표준 (분모 보정용) */
+  /** 유증이 없는 영리법인의 사전증여 과세표준 (분모 보정용 — 상증령 §3①2호) */
   corporateGiftTaxBase: number;
   /** grossEstateWithGifts — 간접배부 분모 산정에 사용 */
   grossEstateWithGifts: number;

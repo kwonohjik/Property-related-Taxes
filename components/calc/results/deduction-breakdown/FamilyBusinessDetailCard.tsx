@@ -8,6 +8,7 @@
 
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business";
 import { familyBusinessReasonLabel } from "@/lib/calc/family-business-reason-label";
+import { deductsFamilyBusinessSecuredDebt } from "@/lib/tax-engine/deductions/family-business-value";
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type {
@@ -113,7 +114,24 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               </p>
               <ul className="space-y-0.5 text-micro text-rose-700 dark:text-rose-300 list-disc pl-4">
                 {detail.ineligibleReasons.map((r, i) => (
-                  <li key={i}>{familyBusinessReasonLabel(r, { deathDate, isMedium: detail.mediumGuard !== undefined }) ?? r}</li>
+                  <li key={i}>{familyBusinessReasonLabel(r, { deathDate, isMedium: detail.enterpriseSize === "medium" || detail.mediumGuard !== undefined }) ?? r}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* 2016년 — 「규모의 확대 등」 확인이 없어 뺀 가업 */}
+          {detail.excludedBusinesses && (
+            <div
+              className="mx-4 mb-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-2 space-y-1"
+              data-testid="fb-excluded-businesses"
+            >
+              <p className="text-caption font-semibold text-amber-800 dark:text-amber-200">공제에서 뺀 가업</p>
+              <ul className="space-y-0.5 text-micro text-amber-800 dark:text-amber-300 list-disc pl-4">
+                {detail.excludedBusinesses.map((b, i) => (
+                  <li key={i}>
+                    {b.label} — {familyBusinessReasonLabel(b.reason, { deathDate })}
+                  </li>
                 ))}
               </ul>
             </div>
@@ -161,7 +179,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               />
               {detail.heirShare && detail.heirShare.grossValue !== detail.heirShare.receivedValue && (
                 <DetailRow
-                  label="가업으로 분류한 자산 전체 (담보채무·사업무관자산 차감 후)"
+                  label={`가업으로 분류한 자산 전체 (${deductsFamilyBusinessSecuredDebt(deathDate) ? "담보채무·" : ""}사업무관자산 차감 후)`}
                   value={formatKRW(detail.heirShare.grossValue)}
                   indent
                   muted

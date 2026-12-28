@@ -8,6 +8,7 @@
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { deriveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-deductions";
+import { farmingRequiresWholeTransfer } from "@/lib/calc/farming-asset-eligibility";
 import type {
   FarmingHeirAssessment,
   FarmingInheritanceInput,
@@ -36,6 +37,7 @@ export function FarmingHeirQualificationSection({
   // 상속인을 지워 1명만 남아도 지정이 남아 있으면 보인다 — 숨기면 「자격자 0명」을 되돌릴 길이 없다
   const showAssessments = heirs.length > 1 || (heirs.length > 0 && farming.heirAssessments !== undefined);
   const showQualified = heirs.length > 1 || (heirs.length > 0 && farming.qualifiedHeirIds !== undefined);
+  const wholeTransfer = farmingRequiresWholeTransfer(deathDate);
 
   return (
     <>
@@ -134,8 +136,10 @@ export function FarmingHeirQualificationSection({
               ) : (
                 <p className="text-micro text-violet-700 dark:text-violet-300">
                   미선택 시 위 자동 도출 결과를 적용합니다. 직접 선택하면 자동 판정을 무시하고
-                  명시 지정한 자격자 기준으로 영농상속재산가액이 산정됩니다. 협의분할을 입력하지 않은 자산은
-                  자격자의 법정상속분만 합산합니다.
+                  명시 지정한 자격자 기준으로 영농상속재산가액이 산정됩니다. 협의분할을 입력하지 않은{" "}
+                  {wholeTransfer
+                    ? "자산에 비자격 법정상속인 몫이 있으면 공제하지 않습니다."
+                    : "자산은 자격자의 법정상속분만 합산합니다."}
                 </p>
               )}
             </>
@@ -150,12 +154,12 @@ export function FarmingHeirQualificationSection({
                   빈 배열을 그대로 돌려준다). 고정 문구로 전자만 설명하면 후자 상태에서
                   화면이 계산과 반대되는 규칙을 안내하게 된다. */}
               {visibleQualifiedIds?.length === 0 ? (
-                <ZeroQualifiedNotice restore="전체 합산으로" />
+                <ZeroQualifiedNotice restore={wholeTransfer ? "선택 전 상태로" : "전체 합산으로"} />
               ) : (
                 <p className="text-micro text-violet-700 dark:text-violet-300">
-                  미체크 시 전체 상속인이 자격 충족된 것으로 간주 (전체 영농자산 합산). 1명 이상 체크하면
-                  해당 상속인 분배분만 영농상속재산가액에 합산되고, 협의분할을 입력하지 않은 자산은 그
-                  상속인의 법정상속분만 합산됩니다.
+                  {wholeTransfer
+                    ? "영농상속재산을 2명 이상이 받으면 골라야 계산합니다. 고른 상속인이 아닌 사람이 협의분할이나 법정상속분으로 일부라도 받으면 공제하지 않습니다."
+                    : "미체크 시 전체 상속인이 자격 충족된 것으로 간주 (전체 영농자산 합산). 1명 이상 체크하면 해당 상속인 분배분만 영농상속재산가액에 합산되고, 협의분할을 입력하지 않은 자산은 그 상속인의 법정상속분만 합산됩니다."}
                 </p>
               )}
             </>
@@ -191,7 +195,9 @@ export function FarmingHeirQualificationSection({
             >
               {farming.heirAssessments !== undefined
                 ? "↺ 자동 도출 결과로 되돌리기"
-                : "↺ 전체 상속인 자격 충족(요건 미입력 방식)으로 되돌리기"}
+                : wholeTransfer
+                  ? "↺ 선택 전 상태로 되돌리기"
+                  : "↺ 전체 상속인 자격 충족(요건 미입력 방식)으로 되돌리기"}
             </button>
           )}
           {/* PR5 — 명시 override가 자동 판정과 다를 때 경고 (중립적 사실) */}

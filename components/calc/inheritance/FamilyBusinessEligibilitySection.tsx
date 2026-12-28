@@ -38,7 +38,7 @@ import {
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { familyBusinessFormValues } from "@/lib/calc/family-business-form-values";
-import { familyBusinessReasonLabel, familyBusinessShareThresholds, thresholdLabel } from "@/lib/calc/family-business-reason-label";
+import { familyBusinessReasonLabel, familyBusinessShareThresholds, thresholdLabel, PRIOR_YEAR_REVENUE_BASIS, averageRevenueBasis } from "@/lib/calc/family-business-reason-label";
 import { familyBusinessTotal, violatesSoleSuccessor } from "@/lib/tax-engine/deductions/family-business-value";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -51,10 +51,16 @@ import {
   evaluateFamilyBusinessEligibility,
   familyBusinessCap,
   appliesMediumOtherEstateLimit,
+  appliesFamilyBusinessOfzException,
+  appliesFamilyBusinessTaxFraudRule,
   getMediumRevenueThresholdByDate,
+  usesPriorYearRevenue,
+  hasMediumRevenueWordingGap,
   resolveFamilyBusinessHeirId,
   resolveFamilyBusinessRequirements,
   suggestFBOperatingYears,
+  appliesScaleUpRequirement,
+  scaleUpExclusion,
 } from "@/lib/tax-engine/deductions/family-business";
 import type { FamilyBusinessIneligibleReason, FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -97,6 +103,8 @@ function isEmptyFb(f: FamilyBusinessInheritanceInput): boolean {
     !f.hasTaxFraudConviction &&
     f.totalAssets == null &&
     f.averageRevenue3Y == null &&
+    f.priorYearRevenue == null &&
+    !f.scaleUpFromSmeConfirmed &&
     f.heirOtherEstateValue == null &&
     f.heirDebt == null
   );
@@ -217,17 +225,40 @@ export function FamilyBusinessEligibilitySection({
         : null,
     [heirs, familyBusiness, estateItems, deathDate, manualBusinessValue],
   );
-  const grossValue = values?.shares.reduce((sum, a) => sum + a.netValue, 0) ?? 0;
+  // 2016년 「규모의 확대 등」 — 확인되지 않은 기업만 뺀다(엔진과 같은 함수)
+  const assetIds = (estateItems ?? []).filter((e) => e.familyBusinessCategory !== undefined).map((e) => e.id);
+  const scaleUp = familyBusiness ? scaleUpExclusion(familyBusiness, deathDate, assetIds) : null;
+  const unconfirmedIds = new Set(scaleUp ? [...scaleUp.mainAssetIds, ...scaleUp.additionalAssetIds] : []);
+  const soleViolation =
+    values !== null &&
+    (manualBusinessValue === undefined || !!(scaleUp?.main && scaleUp.substitute)) &&
+    violatesSoleSuccessor(values.shares.filter((a) => !unconfirmedIds.has(a.estateItemId)), values.heirIds[0], deathDate);
+  /** 주 가업만 빠지고 추가 가업은 공제받는다 */
+  const mainReplaced =
+    !!scaleUp?.substitute &&
+    !soleViolation &&
+    !!evalResult &&
+    evalResult.reasons.every((r) => r === "scale_up_from_sme_unconfirmed");
+  const excludedIds = new Set(scaleUp ? [...scaleUp.additionalAssetIds, ...(mainReplaced ? scaleUp.mainAssetIds : [])] : []);
+  const grossValue =
+    values?.shares.filter((a) => !excludedIds.has(a.estateItemId)).reduce((sum, a) => sum + a.netValue, 0) ?? 0;
+  const countedTotal = values
+    ? familyBusinessTotal({
+        ...values,
+        main: mainReplaced ? 0 : values.main,
+        additional: values.additional.map((v, i) => (scaleUp?.additional[i] ? 0 : v)),
+      })
+    : 0;
   /** 요건은 갖췄지만 누가 받았는지 때문에 공제하지 않는 경우 — 엔진과 같은 술어 */
   const shareReasons: FamilyBusinessIneligibleReason[] =
-    values === null || manualBusinessValue !== undefined
+    values === null || (manualBusinessValue !== undefined && !mainReplaced)
       ? []
-      : violatesSoleSuccessor(values.shares, values.heirIds[0], deathDate)
+      : soleViolation
         ? ["heir_not_sole_successor"]
-        : grossValue > 0 && familyBusinessTotal(values) === 0
+        : grossValue > 0 && countedTotal === 0
           ? ["heir_received_nothing"]
           : [];
-  const previewEligible = evalResult !== null && evalResult.eligible && shareReasons.length === 0;
+  const previewEligible = evalResult !== null && (evalResult.eligible || mainReplaced) && shareReasons.length === 0;
 
   // 한도 미리보기 (엔진 단일 소스) — 한도는 «상속개시일 시기별»이다
   // (2018~2022는 200/300/500억, 2014~2017은 구간 경계까지 다르다).
@@ -256,6 +287,10 @@ export function FamilyBusinessEligibilitySection({
   const isCorporate = familyBusiness?.businessType === "corporate";
   const isMedium = familyBusiness?.enterpriseSize === "medium";
   const share = familyBusinessShareThresholds(deathDate);
+  // 중견 매출 칸 — 2016.12.31.까지는 직전 사업연도(별도 칸), 그 뒤는 3개년 평균. 엔진·⑧·⑫와 같은 술어
+  const priorYear = usesPriorYearRevenue(deathDate);
+  const revenueField = priorYear ? "priorYearRevenue" : "averageRevenue3Y";
+  const revenueLimit = thresholdLabel(getMediumRevenueThresholdByDate(deathDate));
 
   return (
     <div className="space-y-3">
@@ -368,7 +403,9 @@ export function FamilyBusinessEligibilitySection({
 
             {/* 기업 규모 */}
             <div className="space-y-1.5">
-              <p className="text-caption font-semibold text-amber-700 dark:text-amber-300">기업 규모 (상증령 §15①②)</p>
+              <p className="text-caption font-semibold text-amber-700 dark:text-amber-300">
+                기업 규모 ({priorYear && isMedium ? PRIOR_YEAR_REVENUE_BASIS : "상증령 §15①②"})
+              </p>
               <RadioCardGroup<"sme" | "medium">
                 name="fb-enterprise-size"
                 layout="inline"
@@ -376,7 +413,7 @@ export function FamilyBusinessEligibilitySection({
                 value={familyBusiness.enterpriseSize}
                 options={[
                   { value: "sme", label: "중소기업", description: "자산총액 5천억원 미만 · 매출 규모·독립성 요건" },
-                  { value: "medium", label: "중견기업", description: `평균 매출 ${thresholdLabel(getMediumRevenueThresholdByDate(deathDate))}원 미만${appliesMediumOtherEstateLimit(deathDate) ? " · 200% 한도 적용" : ""}` },
+                  { value: "medium", label: "중견기업", description: `${priorYear ? "직전 사업연도" : "평균"} 매출 ${revenueLimit}원 미만${appliesMediumOtherEstateLimit(deathDate) ? " · 200% 한도 적용" : ""}` },
                 ]}
                 onChange={(v) => update({ enterpriseSize: v })}
               />
@@ -389,13 +426,31 @@ export function FamilyBusinessEligibilitySection({
                 />
               ) : (
                 <CurrencyInput
-                  label="직전 3개 과세기간 평균 매출액 (원)"
-                  value={familyBusiness.averageRevenue3Y != null ? String(familyBusiness.averageRevenue3Y) : ""}
-                  onChange={(v) => update({ averageRevenue3Y: parseAmount(v) || undefined })}
-                  hint={`직전 3개 사업연도 평균 매출액입니다. ${thresholdLabel(getMediumRevenueThresholdByDate(deathDate))}원 미만이고, 상호출자제한기업집단에 속하지 않는 등 독립성 요건도 갖춰야 합니다 (상증령 §15②2·3호). 독립성은 자동으로 확인하지 않습니다.`}
+                  key={revenueField}
+                  label={priorYear ? "직전 사업연도 매출액 (원)" : "직전 3개 과세기간 평균 매출액 (원)"}
+                  value={familyBusiness[revenueField] != null ? String(familyBusiness[revenueField]) : ""}
+                  onChange={(v) => update({ [revenueField]: parseAmount(v) || undefined })}
+                  hint={
+                    priorYear
+                      ? `직전 사업연도 매출액입니다. ${revenueLimit}원 미만이고, 상호출자제한기업집단에 속하지 않아야 합니다 (${PRIOR_YEAR_REVENUE_BASIS}).`
+                      : hasMediumRevenueWordingGap(deathDate)
+                        ? `직전 3개 사업연도 평균 매출액입니다. ${revenueLimit}원 미만이어야 합니다 (${averageRevenueBasis(deathDate)}). 2017.2.6.까지의 상속은 당시 영 문언이 달라 확인 필요.`
+                        : `직전 3개 사업연도 평균 매출액입니다. ${revenueLimit}원 미만이고, 상호출자제한기업집단에 속하지 않는 등 독립성 요건도 갖춰야 합니다 (상증령 §15②2·3호). 독립성은 자동으로 확인하지 않습니다.`
+                  }
                 />
               )}
             </div>
+
+            {/* 2016년 상속의 중견기업 — 「규모의 확대 등」 확인 (상증법 §18②1) */}
+            {isMedium && appliesScaleUpRequirement(deathDate) && (
+              <ToggleCard
+                tone="sky"
+                title="규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업 (상증법 §18②1)"
+                description="2016년 상속의 중견기업에만 있는 요건입니다. 조특령 §2① 단서(자산총액 5천억원 이상)에 해당하거나 같은 항 1호의 중소기업기준을 넘은 기업입니다(재산세과-128). 끄면 이 가업의 공제는 0원입니다."
+                checked={familyBusiness.scaleUpFromSmeConfirmed ?? false}
+                onCheckedChange={(v) => update({ scaleUpFromSmeConfirmed: v || undefined })}
+              />
+            )}
 
             {/* 별표 업종 */}
             <ToggleCard
@@ -516,44 +571,48 @@ export function FamilyBusinessEligibilitySection({
             />
           </div>
 
-          {/* 기회발전특구 특례 (상증령 §15㉕ — emerald tone) */}
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-              기회발전특구 특례 (상증령 §15㉕)
-            </p>
-            <p className="text-caption text-muted-foreground">
-              두 요건 모두 충족 시 신고기한 후 2년 내 대표이사 취임(라목) 요건 면제
-            </p>
-            <ToggleCard
-              lawLinks="상증령"
-              tone="emerald"
-              size="sm"
-              title="본사 기회발전특구 소재·이전 (§15㉕1호)"
-              description="조특법 §99의4①1호 가목 1)~5) 외 기회발전특구로 이전 또는 본사 소재"
-              checked={familyBusiness.isInOpportunityDevelopmentZone ?? false}
-              onCheckedChange={(v) => update({ isInOpportunityDevelopmentZone: v ? true : undefined })}
-            />
-            <ToggleCard
-              lawLinks="상증령"
-              tone="emerald"
-              size="sm"
-              title="특구 상시근무인원 50% 이상 (§15㉕2호)"
-              description="기회발전특구 사업장 상시근무인원 연평균이 전체 연평균의 100분의 50 이상"
-              checked={familyBusiness.ofzWorkforceRatio50PlusMet ?? false}
-              onCheckedChange={(v) => update({ ofzWorkforceRatio50PlusMet: v ? true : undefined })}
-            />
-          </div>
+          {/* 기회발전특구 특례 (상증령 §15㉕ — emerald tone). 2024.2.29. 전 상속에는 면제 규정이 없어 칸을 숨긴다 */}
+          {appliesFamilyBusinessOfzException(deathDate) && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                기회발전특구 특례 (상증령 §15㉕)
+              </p>
+              <p className="text-caption text-muted-foreground">
+                두 요건 모두 충족 시 신고기한 후 2년 내 대표이사 취임(라목) 요건 면제
+              </p>
+              <ToggleCard
+                lawLinks="상증령"
+                tone="emerald"
+                size="sm"
+                title="본사 기회발전특구 소재·이전 (§15㉕1호)"
+                description="조특법 §99의4①1호 가목 1)~5) 외 기회발전특구로 이전 또는 본사 소재"
+                checked={familyBusiness.isInOpportunityDevelopmentZone ?? false}
+                onCheckedChange={(v) => update({ isInOpportunityDevelopmentZone: v ? true : undefined })}
+              />
+              <ToggleCard
+                lawLinks="상증령"
+                tone="emerald"
+                size="sm"
+                title="특구 상시근무인원 50% 이상 (§15㉕2호)"
+                description="기회발전특구 사업장 상시근무인원 연평균이 전체 연평균의 100분의 50 이상"
+                checked={familyBusiness.ofzWorkforceRatio50PlusMet ?? false}
+                onCheckedChange={(v) => update({ ofzWorkforceRatio50PlusMet: v ? true : undefined })}
+              />
+            </div>
+          )}
 
-          {/* 조세포탈 (rose tone) */}
-          <ToggleCard
-            lawRefs={[{ label: "§18의2⑧", legalBasis: "상속세및증여세법 §18의2⑧" }, { label: "§15⑲", legalBasis: "상속세및증여세법 시행령 §15⑲" }, { label: "§3①", legalBasis: "조세범처벌법 §3①" }, { label: "§39①", legalBasis: "외부감사법 §39①" }]}
-            tone="rose"
-            size="sm"
-            title="조세포탈·회계부정 형 확정 (§18의2⑧1호) — 공제 배제"
-            description="§15⑲1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39①(자산 5% 이상). 상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내의 행위만. 2020.1.1. 이후 상속개시분의 2020.1.1. 이후 행위부터."
-            checked={familyBusiness.hasTaxFraudConviction ?? false}
-            onCheckedChange={(v) => update({ hasTaxFraudConviction: v ? true : undefined })}
-          />
+          {/* 조세포탈 (rose tone). 2020.1.1. 전 상속에는 배제 규정이 없어 칸을 숨긴다 */}
+          {appliesFamilyBusinessTaxFraudRule(deathDate) && (
+            <ToggleCard
+              lawRefs={[{ label: "§18의2⑧", legalBasis: "상속세및증여세법 §18의2⑧" }, { label: "§15⑲", legalBasis: "상속세및증여세법 시행령 §15⑲" }, { label: "§3①", legalBasis: "조세범처벌법 §3①" }, { label: "§39①", legalBasis: "외부감사법 §39①" }]}
+              tone="rose"
+              size="sm"
+              title="조세포탈·회계부정 형 확정 (§18의2⑧1호) — 공제 배제"
+              description="§15⑲1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39①(자산 5% 이상). 상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내의 행위만. 2020.1.1. 이후 상속개시분의 2020.1.1. 이후 행위부터."
+              checked={familyBusiness.hasTaxFraudConviction ?? false}
+              onCheckedChange={(v) => update({ hasTaxFraudConviction: v ? true : undefined })}
+            />
+          )}
 
           {/* 실시간 자격 미리보기 */}
           {usesDirectAmount && (
@@ -562,7 +621,19 @@ export function FamilyBusinessEligibilitySection({
             </p>
           )}
           {evalResult && !usesDirectAmount && (
-            previewEligible ? (
+            previewEligible && mainReplaced ? (
+              <div
+                className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-2 space-y-1"
+                data-testid="fb-main-excluded-note"
+              >
+                <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+                  주 가업은 공제에서 빠지고 추가 가업에만 적용됩니다
+                </p>
+                <p className="text-micro text-amber-800 dark:text-amber-300">
+                  {familyBusinessReasonLabel("scale_up_from_sme_unconfirmed", { deathDate, isMedium })}
+                </p>
+              </div>
+            ) : previewEligible ? (
               <div className="rounded-md border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 p-2">
                 <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
                   ✓ 입력한 요건 충족 — 가업상속공제 적용 가능
@@ -606,6 +677,7 @@ export function FamilyBusinessEligibilitySection({
             allowTyped={manualBusinessValue !== undefined}
             deathDate={deathDate}
             eligible={evalResult ? previewEligible : undefined}
+            mainExcluded={mainReplaced}
             hidePreview={usesDirectAmount}
           />
         </div>

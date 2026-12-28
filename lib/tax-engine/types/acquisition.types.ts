@@ -493,6 +493,8 @@ export interface AcquisitionTaxInput extends RentalReductionInput, ReplacementRe
 
   // ─── [P2] 세율특례 §15① ───
   /** [P2-1] 세율특례 사유 (7종) — §15① 적용 시 basicRate - 2% */
+  /** 법인 합병·분할에 따른 취득(§11⑤) — `acquisition-merger-division.ts` */
+  isMergerOrDivision?: boolean;
   specialRateType?:
     | "redemption" | "inheritance_one_house" | "corp_merger"
     | "co_ownership_split" | "building_relocation" | "divorce_division"

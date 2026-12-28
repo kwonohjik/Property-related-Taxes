@@ -15,6 +15,7 @@ import { NomineePriorScopeHint } from "@/components/calc/gift/NomineeAggregation
 import { NomineePriorInputGuide } from "@/components/calc/gift/NomineeAggregationNotices";
 import { Button } from "@/components/ui/button";
 import { GiftRowEditor } from "@/components/calc/prior-gift/GiftRowEditor";
+import { corporateHistoryUnlinkSource } from "@/lib/calc/prior-gift-auto-tax";
 import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { PriorGiftTableView } from "@/components/calc/prior-gift/PriorGiftTableView";
 import { AggregationSummary } from "@/components/calc/prior-gift/AggregationSummary";
@@ -119,7 +120,11 @@ export function PriorGiftInput({
     // 사용자가 자동 채움 후 어떤 필드라도 수정하면 sourceCalculationId 제거 (배지 자동 사라짐)
     const prev = gifts[index];
     if (prev.sourceCalculationId && hasUserEditedFields(prev, updated)) {
-      updated = { ...updated, sourceCalculationId: undefined };
+      updated = {
+        ...updated,
+        sourceCalculationId: undefined,
+        ...(mode === "inheritance" ? corporateHistoryUnlinkSource(prev, updated) : {}),
+      };
     }
     next[index] = updated;
     commit(next);

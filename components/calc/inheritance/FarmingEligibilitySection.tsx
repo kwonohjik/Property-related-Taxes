@@ -48,6 +48,10 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { evaluateFarmingForDeduction } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-deductions";
 import { isHeirIncomeTestExempt } from "@/lib/tax-engine/deductions/inheritance-deductions";
+import { farmingFraudExclusionApplies } from "@/lib/tax-engine/deductions/inheritance-deductions";
+import { farmingWholeTransferCheck } from "@/lib/calc/farming-asset-eligibility";
+import { farmingRequiresWholeTransfer } from "@/lib/calc/farming-asset-eligibility";
+import { FARMING_WHOLE_TRANSFER_INFO } from "@/lib/calc/farming-asset-eligibility";
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { isFarmingExpropriationDeemed } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { resolveFarmingDecedentYears } from "@/lib/tax-engine/data/farming-deduction-limit";
@@ -192,11 +196,14 @@ export function FarmingEligibilitySection({
   const [discardOpen, setDiscardOpen] = useState(false);
 
   const evalResult = useMemo(
-    () => (farming ? evaluateFarmingForDeduction(farming, deathDate) : null),
-    [farming, deathDate],
+    () => (farming ? evaluateFarmingForDeduction(farming, deathDate, { estateItems, heirs }) : null),
+    [farming, deathDate, estateItems, heirs],
   );
 
-  const qualifiedCount = farming ? resolveEffectiveQualifiedHeirIds(farming, deathDate)?.length : undefined;
+  const qualifiedIds = farming ? resolveEffectiveQualifiedHeirIds(farming, deathDate) : undefined;
+  const qualifiedCount = qualifiedIds?.length;
+  const whole = farmingWholeTransferCheck(estateItems, farming, deathDate, heirs, qualifiedIds);
+  const fraudApplies = farmingFraudExclusionApplies(deathDate);
 
   // F-10 거주지 자동 검증 미리보기 (옵션 A 정책 — autoMet 안내용)
   // ⚠️ 연접 매트릭스를 **엔진과 같이** 주입해야 한다(V3-d) — 옵션을 빼면 기본값이 `() => []`라
@@ -265,7 +272,9 @@ export function FarmingEligibilitySection({
         description={
           isActive
             ? "활성화됨 — 아래 요건을 정확히 체크해야 공제가 적용됩니다."
-            : `체크하면 자격 요건을 정확히 평가합니다. 미체크 시 사용자 입력값을 그대로 ${formatFarmingLimit(deathDate)} 한도까지 공제(요건 미입력 방식).`
+            : farmingRequiresWholeTransfer(deathDate)
+              ? `체크하면 자격 요건을 평가합니다. 미체크 상태에서는 영농상속재산을 2명 이상이 받으면 계산하지 않습니다(한도 ${formatFarmingLimit(deathDate)}).`
+              : `체크하면 자격 요건을 정확히 평가합니다. 미체크 시 사용자 입력값을 그대로 ${formatFarmingLimit(deathDate)} 한도까지 공제(요건 미입력 방식).`
         }
         checked={isActive}
         onCheckedChange={(v) => (v ? handleToggleOn() : handleToggleOff())}
@@ -453,8 +462,15 @@ export function FarmingEligibilitySection({
           {/* §16⑭ + §18의3⑥ */}
           <div className="space-y-1.5">
             <p className="text-xs font-semibold text-rose-800 dark:text-rose-200">
-              배제 사유 ({farming.type === "personal" ? "§16⑭ + " : ""}§18의3⑥
-              {farming.type === "corporate" ? " + §16② 단서" : ""})
+              배제 사유 (
+              {[
+                farming.type === "personal" && "§16⑭",
+                fraudApplies && "§18의3⑥",
+                farming.type === "corporate" && "§16② 단서",
+              ]
+                .filter(Boolean)
+                .join(" + ")}
+              )
             </p>
             {/* §16⑭은 「직접 영농 종사」를 정하는 규정 — 법인 영농에는 적용하지 않는다 */}
             {farming.type === "personal" && (
@@ -483,17 +499,19 @@ export function FarmingEligibilitySection({
                 />
               </>
             )}
-            <ToggleCard
-              lawLinks="상증법"
-              tone="rose"
-              size="sm"
-              title="조세포탈·회계부정 형 확정 (§18의3⑥)"
-              description="상증령 §15⑲1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39①(자산 5% 이상). 상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내의 행위만. 2023.1.1. 이후 상속개시분의 2023.1.1. 이후 행위부터. 단독 배제 사유."
-              checked={farming.hasTaxFraudConviction ?? false}
-              onCheckedChange={(v) =>
-                update({ hasTaxFraudConviction: v ? true : undefined })
-              }
-            />
+            {fraudApplies && (
+              <ToggleCard
+                lawLinks="상증법"
+                tone="rose"
+                size="sm"
+                title="조세포탈·회계부정 형 확정 (§18의3⑥)"
+                description="상증령 §15⑲1호 조세범처벌법 §3① 벌금 / 2호 외부감사법 §39①(자산 5% 이상). 상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내의 행위만. 2023.1.1. 이후 상속개시분의 2023.1.1. 이후 행위부터. 단독 배제 사유."
+                checked={farming.hasTaxFraudConviction ?? false}
+                onCheckedChange={(v) =>
+                  update({ hasTaxFraudConviction: v ? true : undefined })
+                }
+              />
+            )}
             {/* PR-D F-9: §16② 단서 — corporate 전용 (rare) */}
             {farming.type === "corporate" && (
               <ToggleCard
@@ -586,9 +604,23 @@ export function FarmingEligibilitySection({
             </div>
           )}
 
+          {farmingRequiresWholeTransfer(deathDate) && (
+            <p className="text-micro text-violet-700 dark:text-violet-300">{FARMING_WHOLE_TRANSFER_INFO}</p>
+          )}
+          {whole.notice && (
+            <p className="text-micro text-amber-700 dark:text-amber-300">{whole.notice}</p>
+          )}
+
           {/* 실시간 미리보기 (single-source-engine-helper) */}
           {evalResult && (
-            evalResult.eligible ? (
+            evalResult.eligible && whole.needsQualification ? (
+              <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 p-2">
+                <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">
+                  ⚠️ 영농 상속인 선택 필요 — 영농상속재산을 2명 이상이 받습니다. 공제를 적용하려면 누가 영농에 종사하는 상속인인지
+                  「상속인별 자격 분리 평가」 또는 「자격 충족 상속인 선택」에서 고르세요.
+                </p>
+              </div>
+            ) : evalResult.eligible ? (
               <div className="rounded-md border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 p-2">
                 <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
                   ✓ {perHeir ? `피상속인 요건 충족 · 자격 충족 상속인 ${qualifiedCount}명` : "모든 요건 충족"} — 영농상속공제 적용 가능 ({formatFarmingLimit(deathDate)} 한도)

@@ -33,6 +33,32 @@ describe("W-1 입력 칸", () => {
   });
 });
 
+describe("N-21 전부 재상속 안내", () => {
+  it("2020.1.1. 이후 개시분 입력 화면에만 보인다 — 그 전은 전의 상속재산가액이 필수다", () => {
+    const { rerender } = render(<ShortTermReinheritSection form={form("2024-09-10")} set={() => {}} />);
+    expect(screen.getByTestId("reinherit-whole-note").textContent).toContain("모두 비워 두면");
+    rerender(<ShortTermReinheritSection form={form("2019-12-31")} set={() => {}} />);
+    expect(screen.queryByTestId("reinherit-whole-note")).toBeNull();
+  });
+
+  it("결과 카드 — 재산가액 자리에 「미입력(전부 재상속)」을 적고 산출세액을 적지 않는다(옛 저장 결과 포함)", () => {
+    const now = calcInheritanceTaxCredits({
+      creditInput: { isFiledOnTime: false, shortTermReinheritPriorDeathDate: "2021-03-05", shortTermReinheritTaxPaid: 300_000_000 },
+      computedTax: 10_000_000_000, generationSkipSurcharge: 0, taxableEstateValue: 50_000_000_000, deathDate: "2024-09-10",
+    });
+    const d = now.shortTermReinheritDetail!;
+    const old = { ...now, shortTermReinheritDetail: { ...d, perAsset: d.perAsset.map((p) => ({ ...p, priorValue: 300_000_000 })) } };
+    for (const c of [now, old]) {
+      const { container } = render(<TaxCreditBreakdownCard credit={c} taxBeforeCredit={10_000_000_000} />);
+      fireEvent.click(screen.getByRole("button", { name: /단기재상속.*산출근거 펼치기/ }));
+      expect(container.textContent).toContain("전의 상속재산가액 미입력(전부 재상속)");
+      const row = [...container.querySelectorAll("td")].find((td) => td.textContent === "재상속재산(전부)")!.parentElement!;
+      expect([...row.children].map((td) => td.textContent)).toEqual(["재상속재산(전부)", "미입력(전부 재상속)", "300,000,000", "210,000,000"]);
+      cleanup();
+    }
+  });
+});
+
 function credit(deathDate: string) {
   return calcInheritanceTaxCredits({
     creditInput: {
