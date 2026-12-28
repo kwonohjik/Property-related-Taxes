@@ -1,4 +1,6 @@
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { mergerToggleVisible } from "@/lib/calc/acquisition-merger-fields";
+import { ACQUISITION_MERGER } from "@/lib/tax-engine/legal-codes/acquisition-merger";
 import { DateInput } from "@/components/ui/date-input";
 import { AddressSearch, type AddressValue } from "@/components/ui/address-search";
 import { regionCodeFromPnu } from "@/lib/calc/acquisition-local-reduction-fields";
@@ -261,6 +263,18 @@ export function Step0({
           입력하면 다음 단계에서 시가표준액을 자동 조회할 수 있습니다. 주소를 직접 입력하면 인구감소지역 주택·지방 미분양 아파트 감면 카드에서 시·군·구를 따로 고릅니다.
         </p>
       </div>
+
+      {/* 법인 합병·분할(§11⑤) — 법인의 부동산 매매 */}
+      {mergerToggleVisible(form) && (
+        <ToggleCard
+          tone="violet"
+          data-testid="acq-merger-division-toggle"
+          title="법인 합병·분할에 따른 취득"
+          description={`합병·분할로 부동산을 넘겨받은 경우 켜세요. 2023.3.14. 이후 취득분은 표준세율이 4%(농지 3%)이고 주택도 1~3%가 아닙니다(${ACQUISITION_MERGER.STANDARD_RATE}). 아래 「취득가액」에는 시가인정액(산정하기 어려우면 시가표준액)을 입력하세요(${ACQUISITION_MERGER.TAX_BASE}). 「법인 적격합병」 세율특례를 고르면 켜지 않아도 합병으로 계산합니다.`}
+          checked={form.isMergerOrDivision}
+          onCheckedChange={(v) => set("isMergerOrDivision", v)}
+        />
+      )}
 
       {/* 연부취득 토글 — 매매 선택 시만 표시 */}
       {!isDeemed && form.acquisitionCause === "purchase" && (
