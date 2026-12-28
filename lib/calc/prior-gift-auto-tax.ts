@@ -366,6 +366,23 @@ export function normalizeInheritancePriorGifts(gifts: PriorGift[]): PriorGift[] 
 }
 
 /**
+ * 이력에서 불러온 영리법인 행의 ⑩a를 앱이 다시 계산하는가 — 같은 영리법인(doneeId) 행이 둘 이상일 때만(세액공제 리뷰 N-36, 사용자 결정
+ * 2026-12-28: 결정 M-3 「법인을 고르기만 해서는 덮지 않는다」의 예외). 불러온 ⑩a는 이력 세액이 아니라 앱의 단건 자동값(결정 R-1)이라
+ * 그대로 두면 재산상속46014-2182의 합산이 빠진다.
+ * 대상은 앱이 낸 값뿐이다 — 다시 계산해 auto 표지가 붙은 행, 또는 표지가 없고 값이 단건 자동값인 행. 직접 친 값과 R-1 전에 옮긴
+ * 이력 산출세액은 덮지 않는다. auto 표지 행은 같은 법인 행이 하나만 남아도 단건값으로 되돌린다.
+ */
+export function isRecomputedCorporateHistoryRow(gifts: PriorGift[], index: number): boolean {
+  const g = gifts[index];
+  if (!g?.sourceCalculationId || !isCorporateAggregatable(g) || !((g.corporateGiftComputedTax ?? 0) > 0)) return false;
+  if (g.priorGiftTaxSource !== undefined) return g.priorGiftTaxSource === "auto";
+  return (
+    gifts.some((o, i) => i !== index && isCorporateAggregatable(o) && o.doneeId === g.doneeId) &&
+    isReplaceablePriorGiftTax(g.corporateGiftComputedTax, g.giftAmount, undefined)
+  );
+}
+
+/**
  * 목록이 바뀐 뒤, 바뀌기 전에 자동값이던 다른 행의 기납부 증여세를 다시 계산한다 (상속세 모드).
  *
  * 앞 증여를 추가·수정·삭제하면 같은 수증자 뒤 회차의 합산 세액이 달라진다. 그 행 카드는 열려 있지
@@ -394,7 +411,7 @@ export function refreshAggregatedPriorGiftTaxes(
     ),
   );
   // 영리법인 ⑩a — 앞 영리법인 증여가 바뀌면 같은 법인 뒤 회차 합산값이 달라진다(재산상속46014-2182). 표지가 auto로 남은 행만 —
-  // 표지 없는 옛 저장분·직접 친 값(manual)·이력 행은 건드리지 않는다.
+  // 표지 없는 옛 저장분·직접 친 값(manual)은 건드리지 않는다. 이력 행은 아래 `historyCorporate`가 맡는다.
   const wasAutoCorporate = new Set(
     prev.filter(
       (g) =>
@@ -404,15 +421,17 @@ export function refreshAggregatedPriorGiftTaxes(
         g.priorGiftTaxSource === "auto",
     ),
   );
+  // 방금 법인을 고른 행(새 객체)도 포함한다 — 편집기는 이력 행 ⑩a를 바꾸지 않는다(M-3)
+  const historyCorporate = new Set(next.filter((_, i) => isRecomputedCorporateHistoryRow(next, i)));
   const order = next
     .map((_, i) => i)
-    .filter((i) => wasAuto.has(next[i]) || wasAutoCorporate.has(next[i]))
+    .filter((i) => wasAuto.has(next[i]) || wasAutoCorporate.has(next[i]) || historyCorporate.has(next[i]))
     .sort((a, b) => next[a].giftDate.localeCompare(next[b].giftDate) || a - b);
   if (order.length === 0) return next;
   const out = [...next];
   for (const i of order) {
     const tax = autoComputePriorGiftTaxInList(out, i, heirs);
-    if (wasAutoCorporate.has(next[i])) {
+    if (wasAutoCorporate.has(next[i]) || historyCorporate.has(next[i])) {
       if (tax > 0 && tax !== out[i].corporateGiftComputedTax) out[i] = { ...out[i], corporateGiftComputedTax: tax, priorGiftTaxSource: "auto" };
       continue;
     }
@@ -420,6 +439,15 @@ export function refreshAggregatedPriorGiftTaxes(
     if (tax !== out[i].giftTaxPaid) out[i] = { ...out[i], giftTaxPaid: tax, priorGiftTaxSource: "auto" };
   }
   return out;
+}
+
+/**
+ * 저장된 이력 복원 — 이력에서 불러온 같은 영리법인 행의 ⑩a를 합산값으로 맞춘다. 그 값을 빼는 뒤 회차 영리법인 auto 행도 함께 갱신한다.
+ * `prev`에 영리법인 행만 넘겨 자연인 자동값 행은 대상이 되지 않는다(복원한 값을 그대로 두는 종전 규칙).
+ */
+export function refreshCorporateHistoryGiftTaxes(gifts: PriorGift[]): PriorGift[] {
+  if (!gifts.some((_, i) => isRecomputedCorporateHistoryRow(gifts, i))) return gifts;
+  return refreshAggregatedPriorGiftTaxes(gifts.filter((g) => g.beneficiaryType === "corporate"), gifts);
 }
 
 /**

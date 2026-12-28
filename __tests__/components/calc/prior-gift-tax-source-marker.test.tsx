@@ -351,6 +351,34 @@ describe("[M-C] 이력에서 불러온 영리법인 행 — 이력 ⑩a 보호",
     expect(last(on)[0]).toMatchObject({ corporateGiftComputedTax: 52_000_000, priorGiftTaxSource: "auto" });
   });
 
+  it("N-36: 같은 법인 이력이 두 건이면 법인을 고르는 순간 2차 ⑩a를 합산값으로 · 링크 유지 · 「자동계산」 안내 · 현금 40억 1,394,375,000 (종전 1,423,475,000)", async () => {
+    const hist = (id: string, giftDate: string, giftAmount: number, tax: number): PriorGift =>
+      ({ ...corpHistoryRow(), giftDate, giftAmount, giftTaxBase: giftAmount, corporateGiftComputedTax: tax, sourceCalculationId: id });
+    const heirs = HEIRS_C.filter((x) => x.relation !== "spouse");
+    const on = vi.fn();
+    render(<Harness heirs={HEIRS_C} initial={[hist("h1", "2021-05-20", 2 * EOK, 30_000_000), hist("h2", "2023-09-15", 6 * EOK, 120_000_000)]} onChange={on} />);
+    let d = await open(0);
+    donee(d, "corp-1");
+    await close(d);
+    expect(last(on).map((g) => g.corporateGiftComputedTax)).toEqual([30_000_000, 120_000_000]);
+    d = await open(1);
+    expect(autoNote(d)).toBe(false);
+    donee(d, "corp-1");
+    const rows = last(on);
+    expect(rows.map((g) => g.corporateGiftComputedTax)).toEqual([30_000_000, 150_000_000]);
+    expect(rows[1].sourceCalculationId).toBe("h2");
+    expect(corpField(d).value).toBe("150,000,000");
+    expect(autoNote(d)).toBe(true);
+    expect(inhFinalTax(rows, 40 * EOK, heirs)).toBe(1_394_375_000);
+    expect(inhFinalTax([rows[0], { ...rows[1], corporateGiftComputedTax: 120_000_000 }], 40 * EOK, heirs)).toBe(1_423_475_000);
+    // 1차 증여일을 2차 뒤로 옮기면 순서가 바뀐다: 6억 120,000,000 · 2억 = 합산 180,000,000 − 120,000,000
+    cleanup();
+    render(<Harness heirs={HEIRS_C} initial={rows} onChange={on} />);
+    d = await open(0);
+    fireEvent.change(within(d).getByLabelText("연도"), { target: { value: "2024" } });
+    expect(last(on).map((g) => [g.giftDate, g.corporateGiftComputedTax])).toEqual([["2024-05-20", 60_000_000], ["2023-09-15", 120_000_000]]);
+  });
+
   it("L1-1 영리법인: 법인을 고르고 ⑩a 33,000,000을 친 뒤 다시 열어 3.1억 → 33,000,000 유지 · 이력 과세표준(3억 기준 2.5억)도 비운다(별건 N) · 토지 5억 18,430,000(수정 전 6,790,000)", async () => {
     const on = vi.fn();
     render(<Harness heirs={HEIRS_C} initial={[corpHistoryRow()]} onChange={on} />);
