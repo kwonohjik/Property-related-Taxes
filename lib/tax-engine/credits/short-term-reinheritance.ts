@@ -285,7 +285,7 @@ export function calcShortTermReinheritCredit(
     creditAmount = credit;
     perAsset.push({
       name: "재상속재산(전부)",
-      priorValue: priorEstateValue ?? priorTaxPaid,
+      priorValue: priorEstateValue ?? 0, // 미입력이면 0 — 화면은 「미입력(전부 재상속)」으로 적는다
       base: priorTaxPaid,
       credit,
     });
@@ -373,6 +373,19 @@ export interface LimitedShortTermReinheritResult {
   breakdown: CalculationStep[];
   appliedLaws: string[];
 }
+
+/**
+ * 전의 상속재산가액 없이 계산한 결과 — 분수를 1(전부 재상속)로 봤다. 안분은 전의 상속재산가액이 있어야만 하므로 이 값으로 가린다
+ * (옛 저장 결과도 같다). 입력 화면·결과 카드·「주의 사항」이 같은 문구를 쓴다.
+ */
+export function isWholeReinheritDetail(
+  detail: TaxCreditResult["shortTermReinheritDetail"],
+): detail is NonNullable<TaxCreditResult["shortTermReinheritDetail"]> {
+  return detail !== undefined && detail.priorEstateValue <= 0;
+}
+
+export const WHOLE_REINHERIT_NOTICE =
+  "단기재상속세액공제(§30): 전의 상속재산가액과 재상속분 재산을 입력하지 않아, 1차에서 상속받은 재산이 전부 다시 상속된 것으로 보고 전의 상속세 산출세액 전체에 공제율을 적용했습니다. 일부만 다시 상속됐으면 두 항목을 모두 입력하세요 — 공제액이 달라집니다.";
 
 /**
  * 단기재상속공제(§30)에 상한을 적용한다.

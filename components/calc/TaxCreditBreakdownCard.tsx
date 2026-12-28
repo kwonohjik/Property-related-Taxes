@@ -20,6 +20,7 @@ import { FILING_CREDIT_NOT_ON_TIME_LABEL } from "@/lib/tax-engine/credits/filing
 import { FILING_CREDIT_NO_BASE_LABEL } from "@/lib/tax-engine/credits/filing-credit";
 import { foreignCreditClampReason } from "@/lib/tax-engine/credits/foreign-tax-credit";
 import { shortTermReinheritBandLabel } from "@/lib/tax-engine/credits/short-term-reinheritance";
+import { isWholeReinheritDetail } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import type {
   TaxCreditResult,
   PriorGiftCreditDetail,
@@ -245,6 +246,9 @@ function buildSection30Formula(
       limit,
     } = detail;
     const priorSum = perAsset.reduce((s, p) => s + p.priorValue, 0);
+    // 전의 상속재산가액을 비운 전부 재상속 — 옛 이력은 재산가액 자리에 산출세액이 들어 있어 금액을 적지 않는다
+    const whole = isWholeReinheritDetail(detail);
+    const WHOLE = "미입력(전부 재상속)";
     // 상한에서 뺀 §28 공제 — 영리법인 사전증여분은 결정세액에서 따로 빼는 값이라 echo로 받는다(옛 이력은 없음)
     const corporateGiftCredit = detail.corporatePriorGiftCredit ?? 0;
     const priorGiftCredits = credit.giftTaxCredit + credit.specialTreatmentCredit + corporateGiftCredit;
@@ -255,8 +259,13 @@ function buildSection30Formula(
         </div>
         <div className="text-gray-600 dark:text-gray-400 mt-1">
           경과 구간 {shortTermReinheritBandLabel(band)} → 공제율 {(creditRate * 100).toFixed(0)}% · 전의 산출세액{" "}
-          <Amt val={priorComputedTax} />, 전의 상속재산가액 <Amt val={priorEstateValue} />
+          <Amt val={priorComputedTax} />, 전의 상속재산가액 {whole ? WHOLE : <Amt val={priorEstateValue} />}
         </div>
+        {whole && (
+          <div className="text-gray-600 dark:text-gray-400 mt-1">
+            재상속분 재산가액과 전의 상속재산가액을 입력하지 않아 1차에서 상속받은 재산이 전부 다시 상속된 것으로 계산했습니다(비율 1).
+          </div>
+        )}
         {pre2020Deduction && (
           <div className="text-gray-600 dark:text-gray-400 mt-1">
             재상속분 재산가액 = 재상속분 재산 합계 <Amt val={pre2020Deduction.grossValue} /> − 전의 상속세 상당액{" "}
@@ -280,14 +289,14 @@ function buildSection30Formula(
             {perAsset.map((p, i) => (
               <tr key={i}>
                 <td className="text-left">{p.name}</td>
-                <td className="text-right font-mono tabular-nums">{p.priorValue.toLocaleString("ko-KR")}</td>
+                <td className="text-right font-mono tabular-nums">{whole ? WHOLE : p.priorValue.toLocaleString("ko-KR")}</td>
                 <td className="text-right font-mono tabular-nums">{p.base.toLocaleString("ko-KR")}</td>
                 <td className="text-right font-mono tabular-nums">{p.credit.toLocaleString("ko-KR")}</td>
               </tr>
             ))}
             <tr className="border-t border-gray-200 dark:border-gray-700 font-semibold">
               <td className="text-left">합계</td>
-              <td className="text-right font-mono tabular-nums">{priorSum.toLocaleString("ko-KR")}</td>
+              <td className="text-right font-mono tabular-nums">{whole ? "" : priorSum.toLocaleString("ko-KR")}</td>
               <td></td>
               <td className="text-right font-mono tabular-nums">{creditAmount.toLocaleString("ko-KR")}</td>
             </tr>

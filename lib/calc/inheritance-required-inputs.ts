@@ -7,6 +7,7 @@
  * 2026-09-30 Zod↔엔진 필수 점검 2차(#6·#7·#10·#11).
  */
 import { isUnrealIsoDate } from "./prior-gift-date-rule";
+import { parseAmount } from "./number-parse";
 import {
   isShortTermReinheritPre2020Regime,
   SHORT_TERM_REINH_PRE2020_START,
@@ -251,6 +252,19 @@ export function foreignTaxResidencyIssue(
   };
 }
 
+/**
+ * ④ 재상속분 재산 목록 → 엔진 입력. 이름도 가액도 없는 행만 뺀다 — 이름만 적은 행을 지우면 「전부 재상속」으로 계산돼 버리므로
+ * 가액 0으로 남겨 아래 검증이 막게 한다(세액공제 리뷰 N-21, 사용자 결정 2026-12-28).
+ */
+export function shortTermReinheritAssetsInput(
+  rows: readonly { name: string; value: string }[],
+): InheritanceTaxCreditInput["shortTermReinheritAssets"] {
+  const out = rows
+    .map((a) => ({ name: a.name.trim() || undefined, priorValue: parseAmount(a.value) }))
+    .filter((a) => a.name !== undefined || a.priorValue > 0);
+  return out.length > 0 ? out : undefined;
+}
+
 /** ⑫ 경로(`creditInput` 기준)와 ⑧ 메시지를 함께 돌려주는 §30 검증 결과 */
 export interface ShortTermReinheritIssue {
   path: (string | number)[];
@@ -261,7 +275,7 @@ export interface ShortTermReinheritIssue {
  * #10 상속세 및 증여세법 §30② 단기재상속세액공제 교차검증 — 자동 안분 fallback 금지.
  *
  * 엔진은 전의 상속재산가액(분모)이 없으면 분수 = 1(전부재상속)로, 전의 산출세액이 없으면 공제 0으로
- * 조용히 계산한다. 신규 재산별 배열 모델 + legacy 단일 분수 모델 모두 처리. 첫 문제만 돌려준다.
+ * 조용히 계산한다(두 칸을 모두 비운 전부재상속은 허용하고 입력 화면·결과 「주의 사항」에 알린다). 신규 재산별 배열 모델 + legacy 단일 분수 모델 모두 처리. 첫 문제만 돌려준다.
  * ⑧ 체크리스트 「shortTermReinherit」 비활성이면 ④가 필드를 전부 빼므로 이 검증을 통과한다.
  */
 export function shortTermReinheritIssue(
@@ -351,6 +365,14 @@ export function shortTermReinheritIssue(
 
   if (hasArrayAssets) {
     // ── 재산별 배열 모델 (집행 30-22-1②) ──
+    const blank = assets!.findIndex((a) => a.priorValue <= 0);
+    if (blank >= 0) {
+      const name = assets![blank].name?.trim();
+      return issue(
+        ["shortTermReinheritAssets", blank, "priorValue"],
+        `단기재상속 §30: 재상속분 재산 ${name ? `「${name}」` : `${blank + 1}번째 행`}의 가액(1차 상속 당시 평가액)을 입력하세요. 재상속되지 않은 재산이면 그 행을 삭제하세요.`,
+      );
+    }
     if (!hasPrior) {
       return issue(
         ["shortTermReinheritPriorEstateValue"],

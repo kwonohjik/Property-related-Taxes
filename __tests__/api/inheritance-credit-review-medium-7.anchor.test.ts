@@ -26,6 +26,8 @@ import { autoComputeEditedPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
 import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { shortTermReinheritAssetsInput } from "@/lib/calc/inheritance-required-inputs";
+import { WHOLE_REINHERIT_NOTICE } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import { deriveShortTermReinheritBand } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import type { Heir, InheritanceTaxInput, InheritanceTaxResult, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -232,6 +234,48 @@ describe("N-22 — 1차 상속개시일 필수", () => {
     const { v8, r } = await run(mk({ shortTermReinheritPriorDeathDate: "2022-12-10", shortTermReinheritTaxPaid: 1e8, shortTermReinheritYears: 2 }));
     expect(v8).toBeNull();
     expect(r.creditDetail.shortTermReinheritCredit).toBe(80_000_000);
+  });
+});
+
+describe("N-21 — 재상속분 가액을 비운 입력 (사용자 결정 2026-12-28)", () => {
+  // 보고서 재현: 2024-09-10 · 예금 40억 · 자녀 1 · 1차 2021-03-05 · 전의 산출세액 3억
+  const mk = (credit: object) =>
+    body({ death: "2024-09-10", heirs: [SON], items: cash({ son: 4e9 }), credit: { shortTermReinheritPriorDeathDate: "2021-03-05", shortTermReinheritTaxPaid: 3e8, ...credit } });
+  const rows = (...r: [string, string][]) => ({ shortTermReinheritAssets: shortTermReinheritAssetsInput(r.map(([name, value]) => ({ name, value }))) });
+
+  it("④ 이름만 적은 행은 남기고 완전히 빈 행만 뺀다", () => {
+    expect(rows(["임야 절반", ""], ["", ""], ["", "1,000"]).shortTermReinheritAssets).toEqual([
+      { name: "임야 절반", priorValue: 0 },
+      { name: undefined, priorValue: 1000 },
+    ]);
+    expect(rows(["", ""]).shortTermReinheritAssets).toBeUndefined();
+  });
+
+  it.each([
+    ["분모 없음", {}],
+    ["분모 있음", { shortTermReinheritPriorEstateValue: 2.5e9 }],
+  ])("🔴 이름만 적은 행 → ⑧·⑫가 같은 문구로 막는다 (종전 공제 210,000,000) — %s", async (_n, extra) => {
+    const { v8, status, json } = await run(mk({ ...rows(["토지", "500,000,000"], ["임야 절반", ""]), ...extra }));
+    expect(v8).toContain("「임야 절반」의 가액(1차 상속 당시 평가액)을 입력하세요");
+    expect(status).toBe(400);
+    expect(json.issues).toContainEqual(expect.objectContaining({ message: v8, path: ["creditInput", "shortTermReinheritAssets", "1", "priorValue"] }));
+  });
+
+  it("가액을 다 넣으면 84,000,000 · 결정 1,167,395,000 · 전부 재상속 안내 없음", async () => {
+    const { v8, r } = await run(mk({ ...rows(["임야 절반", "1,000,000,000"]), shortTermReinheritPriorEstateValue: 2.5e9 }));
+    expect(v8).toBeNull();
+    expect(r.creditDetail.shortTermReinheritCredit).toBe(84_000_000);
+    expect(r.finalTax).toBe(1_167_395_000);
+    expect(r.warnings).not.toContain(WHOLE_REINHERIT_NOTICE);
+  });
+
+  it("모두 비우면 종전대로 전부 재상속(210,000,000 · 1,045,175,000)으로 계산하고 알린다 — 산출세액을 재산가액 자리에 넣지 않는다", async () => {
+    const { v8, r } = await run(mk(rows(["", ""])));
+    expect(v8).toBeNull();
+    expect(r.creditDetail.shortTermReinheritCredit).toBe(210_000_000);
+    expect(r.finalTax).toBe(1_045_175_000);
+    expect(r.warnings.filter((w: string) => w === WHOLE_REINHERIT_NOTICE)).toHaveLength(1);
+    expect(r.creditDetail.shortTermReinheritDetail).toMatchObject({ priorEstateValue: 0, perAsset: [{ priorValue: 0, base: 300_000_000 }] });
   });
 });
 
