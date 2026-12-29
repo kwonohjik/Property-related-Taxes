@@ -203,6 +203,7 @@ export function Step4({
       form.disasterLossDeduction,
       form.appraisalRealEstateFee,
       form.appraisalUnlistedFee,
+      ...(form.appraisalUnlistedMoreFees ?? []),
       form.appraisalTangibleFee,
     ].some(has) || form.casualtyLossEnabled;
   const groupCreditData =

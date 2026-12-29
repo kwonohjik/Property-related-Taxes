@@ -125,7 +125,7 @@ describe("중견기업 200% 판정 (N-22 · N-65 · 상증령 §15⑥⑦)", () =
     const cases = [
       { heirs: [A, B], items: [stock(10 * E, { A: 10 * E }), cash(60 * E, { B: 60 * E })] },
       { heirs: [S, A], items: [stock(20 * E), cash(40 * E)], gifts: [gift("A", 10 * E)] },
-      { heirs: [S, A, B], items: [stock(20 * E, { A: 5 * E, B: 15 * E }), cash(30 * E, { A: 20 * E, B: 10 * E })], over: { appraisalFee: { unlistedStockAppraisalFee: 10_000_000 } } },
+      { heirs: [S, A, B], items: [stock(20 * E, { A: 5 * E, B: 15 * E }), cash(30 * E, { A: 20 * E, B: 10 * E })], over: { appraisalFee: { unlistedStockAppraisalFees: [10_000_000] } } },
     ];
     let compared = 0;
     for (const c of cases) {

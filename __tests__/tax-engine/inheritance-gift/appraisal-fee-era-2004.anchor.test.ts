@@ -68,11 +68,11 @@ describe("AF-ERA-1·2 증여 1호 — 2003-12-31 / 2004-01-01 경계 짝", () =>
 
 describe("AF-ERA-3 증여 2·3호도 2004.1.1. 전이면 0", () => {
   it("일반 스트림 2호 800만 · 2003-12-31 → 0 · 과세표준 270,000,000 / 2004-01-01 → 8,000,000", () => {
-    const pre = calcGiftTax(giftInput("2003-12-31", [STOCK], { unlistedStockAppraisalFee: 8_000_000 }));
+    const pre = calcGiftTax(giftInput("2003-12-31", [STOCK], { unlistedStockAppraisalFees: [8_000_000] }));
     expect(pre.appraisalFeeDeduction ?? 0).toBe(0);
     expect(pre.taxBase).toBe(270_000_000);
     expect(pre.warnings).toContain(GIFT_PRE);
-    const post = calcGiftTax(giftInput("2004-01-01", [STOCK], { unlistedStockAppraisalFee: 8_000_000 }));
+    const post = calcGiftTax(giftInput("2004-01-01", [STOCK], { unlistedStockAppraisalFees: [8_000_000] }));
     expect(post.appraisalFeeDeduction).toBe(8_000_000);
     expect(post.taxBase).toBe(262_000_000);
   });
@@ -82,7 +82,7 @@ describe("AF-ERA-3 증여 2·3호도 2004.1.1. 전이면 0", () => {
       id: "t", category: "other", name: "명의신탁", marketValue: 300_000_000,
       isAggregationExcludedGift: true, aggregationExcludedClass: "nominee_trust",
     } as unknown as EstateItem;
-    const fee: AppraisalFeeInput = { unlistedStockAppraisalFee: 8_000_000, tangibleAppraisalFee: 3_000_000 };
+    const fee: AppraisalFeeInput = { unlistedStockAppraisalFees: [8_000_000], tangibleAppraisalFee: 3_000_000 };
     const run = (d: string) =>
       calcAggregationExcludedStream([NOM], giftInput(d, [NOM], fee), DEFAULT_INHERITANCE_GIFT_BRACKETS, false, "all");
     expect(run("2003-12-31").appraisalFee).toBe(0);

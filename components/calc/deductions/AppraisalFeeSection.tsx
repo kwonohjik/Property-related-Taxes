@@ -4,7 +4,7 @@
  * 감정평가수수료 공제 입력 (상속 §25①2호·§20의3 / 증여 §55①·§46의2 준용) — 상속·증여 공용.
  * ExemptionChecklist(`components/calc/exemption/`)와 동일하게 양 폼이 import.
  *
- * 3종(§20의3①): 1호 부동산(500만) / 2호 비상장(1천만×법인수×기관수) / 3호 유형재산(500만).
+ * 3종(§20의3①): 1호 부동산(500만) / 2호 비상장(법인·기관 조합마다 1천만) / 3호 유형재산(500만).
  * 1호는 감정가액으로 신고한 경우에만 공제(§20의3②) — hasAppraisalAsset 으로 hint 안내.
  */
 
@@ -12,6 +12,8 @@ import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { DateInput } from "@/components/ui/date-input";
 import { giftAppraisalFeeDateNeeds } from "@/lib/calc/gift-required-inputs";
+import { Button } from "@/components/ui/button";
+import { unlistedFeeRows } from "@/lib/calc/appraisal-fee-form";
 import { parseAmount } from "@/lib/calc/number-parse";
 import type { AppraisalFeeFormFields } from "@/lib/calc/appraisal-fee-form";
 
@@ -37,13 +39,21 @@ export function AppraisalFeeSection({
   giftDate,
 }: AppraisalFeeSectionProps) {
   const dateNeeds = giftAppraisalFeeDateNeeds(giftDate ?? "", {
-    unlisted: parseAmount(value.appraisalUnlistedFee),
+    unlisted: unlistedFeeRows(value).reduce((a, b) => a + b, 0),
     tangible: parseAmount(value.appraisalTangibleFee),
   });
   /** 증여는 상증령 §46의2가 §20의3의 「상속세」를 「증여세」로 읽는다 */
   const taxName = taxType === "inheritance" ? "상속세" : "증여세";
   const lawLabel =
     taxType === "inheritance" ? "§25①2호·시행령 §20의3" : "§55①·시행령 §46의2";
+
+  const moreFees = value.appraisalUnlistedMoreFees ?? [];
+  /** 옛 저장분 — 합계 1칸에 법인 수·기관 수로 한도를 늘려 둔 입력 */
+  const legacyCounts =
+    moreFees.length === 0 &&
+    Math.max(1, parseAmount(value.appraisalUnlistedTargetCount ?? "")) *
+      Math.max(1, parseAmount(value.appraisalUnlistedAgencyCount ?? "")) >
+      1;
 
   return (
     <div className="space-y-3 rounded-lg border border-violet-200 bg-violet-50/40 p-3 dark:border-violet-900 dark:bg-violet-950/20">
@@ -76,8 +86,44 @@ export function AppraisalFeeSection({
           label="신용평가전문기관 수수료"
           value={value.appraisalUnlistedFee}
           onChange={(v) => onChange({ appraisalUnlistedFee: v })}
-          hint="평가심의위원회가 평가를 의뢰해 납세자가 부담한 수수료만(시행령 §49의2⑨). 납세자가 직접 맡긴 평가는 대상이 아닙니다. 한도 = 법인 수 × 평가기관 수 × 1천만원(§20의3③)."
+          hint="평가심의위원회가 평가를 의뢰해 납세자가 부담한 수수료만(시행령 §49의2⑨). 납세자가 직접 맡긴 평가는 대상이 아닙니다. 평가대상 법인·평가기관 조합마다 한 칸씩 입력하세요 — 칸마다 1천만원 한도입니다(§20의3③)."
         />
+        {moreFees.map((fee, i) => (
+          <div key={i} className="flex items-end gap-2">
+            <div className="flex-1">
+              <CurrencyInput
+                label={`신용평가전문기관 수수료 ${i + 2}`}
+                value={fee}
+                onChange={(v) =>
+                  onChange({ appraisalUnlistedMoreFees: moreFees.map((f, j) => (j === i ? v : f)) })
+                }
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={`수수료 ${i + 2} 삭제`}
+              onClick={() => onChange({ appraisalUnlistedMoreFees: moreFees.filter((_, j) => j !== i) })}
+            >
+              삭제
+            </Button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onChange({ appraisalUnlistedMoreFees: [...moreFees, ""] })}
+        >
+          법인·평가기관 추가
+        </Button>
+        {legacyCounts && (
+          <p className="text-caption text-amber-700 dark:text-amber-300">
+            저장된 입력은 합계 한 칸과 법인 수·기관 수 방식입니다. 법인·평가기관 조합마다 나눠 다시 입력하세요 —
+            지금은 첫 칸 금액에 1천만원 한도만 적용됩니다.
+          </p>
+        )}
         {dateNeeds.applicationDate && (
           <FieldCard
             label="평가심의위원회 평가 신청일"
@@ -91,18 +137,6 @@ export function AppraisalFeeSection({
             />
           </FieldCard>
         )}
-        <CurrencyInput
-          label="평가대상 법인 수"
-          value={value.appraisalUnlistedTargetCount}
-          onChange={(v) => onChange({ appraisalUnlistedTargetCount: v })}
-          placeholder="미입력 시 1"
-        />
-        <CurrencyInput
-          label="신용평가전문기관 수"
-          value={value.appraisalUnlistedAgencyCount}
-          onChange={(v) => onChange({ appraisalUnlistedAgencyCount: v })}
-          placeholder="미입력 시 1"
-        />
       </div>
 
       {/* 3호 유형재산 */}
