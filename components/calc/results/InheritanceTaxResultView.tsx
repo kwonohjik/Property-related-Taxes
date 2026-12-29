@@ -23,6 +23,8 @@ import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { BesshiBuppyo1Section } from "@/components/calc/inheritance/besshi-buppyo-1";
 import { BesshiBuppyo2Section } from "@/components/calc/inheritance/besshi-buppyo-2";
 import { DeductionBesshiFormsSection } from "@/components/calc/inheritance/deduction-besshi";
+import { Besshi11Section } from "@/components/calc/inheritance/besshi-11";
+import { buildBesshi11Data } from "@/lib/calc/besshi-11-installment-data";
 import { BesshiFb1Buppyo1Section } from "@/components/calc/inheritance/besshi-1-buppyo-1";
 import { BesshiBuppyo32Section } from "@/components/calc/inheritance/besshi-buppyo-3-2";
 import { BesshiBuppyo4Section } from "@/components/calc/inheritance/besshi-buppyo-4";
@@ -137,6 +139,7 @@ export function InheritanceTaxResultView({
           installmentFilingAmount: ff9InstallmentAmount,
           paymentInKindFilingAmount,
           paymentInKindNote,
+          installmentApplication: besshi11 ?? undefined,
         }),
         selectedSectionIds: pdfSections,
         filename: `상속세_계산결과_${formatIsoStamp()}.pdf`,
@@ -214,6 +217,26 @@ export function InheritanceTaxResultView({
     paymentInKindAmount: paymentInKindFilingAmount,
   });
 
+  // 별지 제11호서식 — 연부연납 일정표 카드와 같은 조립. 화면·인쇄 목록·PDF가 이 값 하나를 쓴다
+  const besshi11 = buildBesshi11Data({
+    enabled: installmentEnabled,
+    years: installmentYears,
+    futureRate: installmentFutureRate,
+    permitDate: installmentPermitDate,
+    surchargeElections: installmentSurchargeElections,
+    deathDate,
+    decedentType,
+    familyBusiness: installmentFb,
+    paymentInKindAmount: paymentInKindFilingAmount,
+    result,
+    heirs: heirs ?? [],
+    decedentName,
+    decedentResidentNumber,
+    estateItems,
+    familyBusinessInput,
+  });
+  const printIds = besshi11 ? new Set([...availablePrintIds, "besshi-11-installment"]) : availablePrintIds;
+
   // 기한 내 신고가 아니고 공제 합계가 0원이면 세액공제 카드가 없다 — 신고세액공제 0원 사유를 과세 요약에 적는다(세액공제 리뷰 N-62)
   // 판정은 집계표 ⑭ 라벨과 같은 계산 단계 라벨 — isFiledOnTime echo가 없는 옛 이력도 같게 나온다
   const filingCreditNote =
@@ -229,7 +252,7 @@ export function InheritanceTaxResultView({
       <PrintSelectionPanel
         allGroups={INHERITANCE_PRINT_SECTIONS}
         selectedIds={selectedPrintIds}
-        availableIds={availablePrintIds}
+        availableIds={printIds}
         onChange={setSelectedPrintIds}
         onPrintPdf={handlePrintPdf}
         pdfReady={true}
@@ -584,6 +607,13 @@ export function InheritanceTaxResultView({
           lateFilingDate={lateFilingDate}
         />
       </PrintSection>
+
+      {/* 별지 제11호서식 — 연부연납 허가신청서 (A4 세로) */}
+      {besshi11 && (
+        <PrintSection id="besshi-11-installment" selectedIds={selectedPrintIds}>
+          <Besshi11Section data={besshi11} deathDate={deathDate} />
+        </PrintSection>
+      )}
 
       {/* 분납 일정 (§70②) — 연부연납과 배타 */}
       {!installmentEnabled && (
