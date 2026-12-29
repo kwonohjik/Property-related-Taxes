@@ -24,6 +24,7 @@ import type {
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { AddressValue } from "@/components/ui/address-search";
 import type { LegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
+import type { CollateralFormData } from "@/lib/calc/collateral-form-data";
 import type { Besshi11Data } from "@/lib/calc/besshi-11-installment-data";
 import { extractRelevantBuildingStdSnapshots } from "@/lib/storage/use-auto-save-calculation";
 
@@ -46,6 +47,8 @@ export function buildInheritancePdfInputData(p: {
   paymentInKindFilingAmount?: number;
   /** 별지9호 ㊷ 연부연납 신청세액 */
   installmentFilingAmount?: number;
+  /** 납세담보제공서 — 화면 서식과 같은 값 */
+  collateralForm?: CollateralFormData;
   /** 별지 제11호서식 — 화면 서식과 같은 값 */
   installmentApplication?: Besshi11Data | null;
   /** ㊸ 계산 상세 주석 (비상장주식 한도) */
@@ -70,6 +73,7 @@ export function buildInheritancePdfInputData(p: {
     installmentFilingAmount: p.installmentFilingAmount,
     paymentInKindNote: p.paymentInKindNote,
     installmentApplication: p.installmentApplication,
+    collateralForm: p.collateralForm,
     legacyFuneralDebt: p.legacyFuneralDebt,
     buildingStdSnapshots: extractRelevantBuildingStdSnapshots({ estateItems: p.estateItems }),
   };

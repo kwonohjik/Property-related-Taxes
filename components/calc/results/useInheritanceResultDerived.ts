@@ -3,6 +3,7 @@
  * 800줄 정책에 따라 InheritanceTaxResultView.tsx에서 분리 (2026-06-09).
  * 컴포넌트 로컬 state에 의존하지 않으므로 훅으로 추출 가능.
  */
+import { buildBesshi8Data } from "@/lib/calc/besshi-buppyo-8-data";
 import { hasTaxCreditContent } from "@/components/calc/TaxCreditBreakdownCard";
 import { hasCulturalDeferralContent } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { useMemo } from "react";
@@ -124,7 +125,11 @@ export function useInheritanceResultDerived({
     // 렌더 조건과 같은 어댑터 — 표시 여부는 배우자공제 유무와 배분표만 본다(재산·증여 목록과 무관)
     if (buildBuppyo32Data({ result, heirs: heirs ?? [], estateItems: estateItems ?? [], priorGifts: priorGifts ?? [], deathDate }))
       s.add("besshi-buppyo-3-2");
-    if (buildBesshi1Buppyo1Data(result, estateItems, undefined, deathDate)) s.add("besshi-1-buppyo-1");
+    if (buildBesshi1Buppyo1Data(result, estateItems, undefined, deathDate)) {
+      s.add("besshi-1-buppyo-1");
+      s.add("besshi-1-buppyo-2");
+    }
+    if (buildBesshi8Data(estateItems, heirs, deathDate)) s.add("besshi-buppyo-8");
     if (buildBuppyo4Data(result)) s.add("besshi-buppyo-4");
     if (buildBuppyo5Data(result, heirs ?? [])) s.add("besshi-buppyo-5");
     if (result.valuationResults.length > 0) s.add("valuation-detail");

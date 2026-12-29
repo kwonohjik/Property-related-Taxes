@@ -144,6 +144,11 @@ export function toEstateItemTypeCode(category: AssetCategory): string {
 const UNKNOWN_TYPE_CODE: ReadonlySet<AssetCategory> = new Set(["real_estate_apartment", "real_estate_building"]);
 
 /** 상속세 부표 1·2 재산종류코드 — 모르면 "" (증여세 별지 제10호는 `toEstateItemTypeCode`) */
+/** 자산 카드의 재산종류코드 — 서화·골동품 등(14)은 카테고리가 아니라 작품 정보 유무로 가른다 */
+export function estateTypeCodeOf(item: { category: AssetCategory; artworkInfo?: unknown }): string {
+  return item.category === "other" && item.artworkInfo ? "14" : toBesshiEstateTypeCode(item.category);
+}
+
 export function toBesshiEstateTypeCode(category: AssetCategory): string {
   return UNKNOWN_TYPE_CODE.has(category) ? "" : toEstateItemTypeCode(category);
 }

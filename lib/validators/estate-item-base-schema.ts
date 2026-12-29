@@ -163,6 +163,14 @@ export const baseItemSchema = z.object({
       pnu: z.string().optional(),
     })
     .optional(),
+  // 별지 9호 부표 8 표시 전용 (strip 방지)
+  artworkInfo: z
+    .object({ workCode: z.string().optional(), artist: z.string().optional(), title: z.string().optional(), year: z.string().optional(), material: z.string().optional(), size: z.string().optional() })
+    .optional(),
+  // 별지 1호 부표 2 표시 전용 (strip 방지)
+  corporateBusinessAssets: z
+    .array(z.object({ kind: z.enum(["land", "building", "equipment"]), name: z.string(), value: z.number().nonnegative().optional() }))
+    .optional(),
   // 법인 사업무관자산 (PR-C F-8, 시행령 §15⑤2호 + §16⑤2호)
   corporateNonBusinessAssets: z
     .object({

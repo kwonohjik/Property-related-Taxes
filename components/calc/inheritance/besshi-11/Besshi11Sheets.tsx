@@ -23,7 +23,7 @@ export function Blocks({ blocks, prefix = "b11" }: { blocks: Bfb1Block[]; prefix
                 key={i}
                 role="cell"
                 style={{ width: `${c.w}%` }}
-                className={`flex min-w-0 items-center break-all border-b border-r border-black px-0.5 py-1 print:py-0.5 ${CELL[c.kind]}`}
+                className={`flex min-h-6 min-w-0 items-center break-all border-b border-r border-black px-0.5 py-1 print:py-0.5 ${CELL[c.kind]}`}
               >
                 {c.text}
               </div>

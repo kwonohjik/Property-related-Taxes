@@ -35,6 +35,7 @@ import {
 import { EstateStockChipsHeader } from "@/components/calc/inheritance/EstateStockChipsHeader";
 import { FarmingCategorySection } from "@/components/calc/inheritance/FarmingCategorySection";
 import { FamilyBusinessCategorySection } from "@/components/calc/inheritance/FamilyBusinessCategorySection";
+import { CorporateBusinessAssetsList } from "./CorporateBusinessAssetsList";
 import { CorporateNonBusinessAssetsSection } from "@/components/calc/inheritance/CorporateNonBusinessAssetsSection";
 import { FinancialDeductionChip } from "@/components/calc/inheritance/FinancialDeductionChip";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -165,6 +166,7 @@ function EstateCommonAttributesSectionInner({
 
       {/* 법인 사업무관자산 차감 (§15⑤2호 + §16⑤2호) */}
       <CorporateNonBusinessAssetsSection item={item} onUpdate={onUpdate} deathDate={deathDate} />
+      {item.familyBusinessCategory === "corporate_stock" && <CorporateBusinessAssetsList item={item} onUpdate={onUpdate} />}
 
       {/* §22 금융재산공제 — 카테고리별 자동 노출 */}
       {visibility.financialDeduction === "default" && (

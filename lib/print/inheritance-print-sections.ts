@@ -40,10 +40,13 @@ export type PrintSectionId =
   | "besshi-buppyo-2"
   | "deduction-besshi"
   | "besshi-1-buppyo-1"
+  | "besshi-1-buppyo-2"
   | "besshi-buppyo-3-2"
   | "besshi-buppyo-4"
   | "besshi-buppyo-5"
+  | "besshi-buppyo-8"
   | "besshi-11-installment"
+  | "collateral-form"
   | "valuation-detail"
   | "building-std-report"
   | "unlisted-stock-besshi"
@@ -81,10 +84,13 @@ export const INHERITANCE_PRINT_SECTIONS: PrintSectionGroup[] = [
         channel: SCREEN_PDF,
       },
       { id: "besshi-1-buppyo-1", label: "별지 제1호서식 부표1 (가업상속재산명세서)", channel: SCREEN_PDF },
+      { id: "besshi-1-buppyo-2", label: "별지 제1호서식 부표2 (가업용 자산 명세)", channel: SCREEN_PDF },
       { id: "besshi-buppyo-3-2", label: "별지 제9호서식 부표3의2 (배우자 상속공제)", channel: SCREEN_PDF },
       { id: "besshi-buppyo-4", label: "별지 제9호서식 부표4 (처분재산·채무 사용처 소명)", channel: SCREEN_PDF },
       { id: "besshi-buppyo-5", label: "별지 제9호서식 부표5 (영리법인 면제·납부)", channel: SCREEN_PDF },
+      { id: "besshi-buppyo-8", label: "별지 제9호서식 부표8 (서화·골동품 등 상속재산)", channel: SCREEN_PDF },
       { id: "besshi-11-installment", label: "별지 제11호서식 (연부연납 허가신청서)", channel: SCREEN_PDF },
+      { id: "collateral-form", label: "납세담보제공서 (국세징수법 별지 제20호서식)", channel: SCREEN_PDF },
     ],
   },
   {

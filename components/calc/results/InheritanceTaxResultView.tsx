@@ -5,6 +5,8 @@
  * 상속공제 상세 내역 섹션 → DeductionBreakdownSection 위임 (U1 분리)
  */
 
+import { BesshiBuppyo8Section } from "@/components/calc/inheritance/besshi-buppyo-8";
+import { buildBesshi8Data } from "@/lib/calc/besshi-buppyo-8-data";
 import { useState } from "react";
 import { useMemo } from "react";
 import { NavButton, CtaButton } from "@/components/calc/shared/WizardNav";
@@ -23,8 +25,9 @@ import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { BesshiBuppyo1Section } from "@/components/calc/inheritance/besshi-buppyo-1";
 import { BesshiBuppyo2Section } from "@/components/calc/inheritance/besshi-buppyo-2";
 import { DeductionBesshiFormsSection } from "@/components/calc/inheritance/deduction-besshi";
-import { Besshi11Section } from "@/components/calc/inheritance/besshi-11";
-import { buildBesshi11Data } from "@/lib/calc/besshi-11-installment-data";
+import { InstallmentFormSections, buildInstallmentForms } from "@/components/calc/results/inheritance/InstallmentFormSections";
+import { BesshiFb1Buppyo2Section } from "@/components/calc/inheritance/besshi-1-buppyo-2";
+import { buildBesshi1Buppyo2Data } from "@/lib/calc/besshi-1-buppyo-2-data";
 import { BesshiFb1Buppyo1Section } from "@/components/calc/inheritance/besshi-1-buppyo-1";
 import { BesshiBuppyo32Section } from "@/components/calc/inheritance/besshi-buppyo-3-2";
 import { BesshiBuppyo4Section } from "@/components/calc/inheritance/besshi-buppyo-4";
@@ -98,6 +101,7 @@ export function InheritanceTaxResultView({
   decedentResidentNumber,
   decedentAddress,
   installmentEnabled = false,
+  installmentCollateral,
   installmentYears = "5",
   installmentFb,
   installmentFutureRate = "3.1",
@@ -140,6 +144,7 @@ export function InheritanceTaxResultView({
           paymentInKindFilingAmount,
           paymentInKindNote,
           installmentApplication: besshi11 ?? undefined,
+          collateralForm: collateralForm ?? undefined,
         }),
         selectedSectionIds: pdfSections,
         filename: `상속세_계산결과_${formatIsoStamp()}.pdf`,
@@ -218,7 +223,7 @@ export function InheritanceTaxResultView({
   });
 
   // 별지 제11호서식 — 연부연납 일정표 카드와 같은 조립. 화면·인쇄 목록·PDF가 이 값 하나를 쓴다
-  const besshi11 = buildBesshi11Data({
+  const installmentForms = buildInstallmentForms({
     enabled: installmentEnabled,
     years: installmentYears,
     futureRate: installmentFutureRate,
@@ -234,8 +239,12 @@ export function InheritanceTaxResultView({
     decedentResidentNumber,
     estateItems,
     familyBusinessInput,
-  });
-  const printIds = besshi11 ? new Set([...availablePrintIds, "besshi-11-installment"]) : availablePrintIds;
+  }, installmentCollateral);
+  const { besshi11, collateralForm } = installmentForms;
+  const printIds = installmentForms.printIds.length > 0 ? new Set([...availablePrintIds, ...installmentForms.printIds]) : availablePrintIds;
+
+  const besshiFb2 = buildBesshi1Buppyo2Data(result, estateItems, familyBusinessInput, deathDate);
+  const besshi8 = buildBesshi8Data(estateItems, heirs, deathDate);
 
   // 기한 내 신고가 아니고 공제 합계가 0원이면 세액공제 카드가 없다 — 신고세액공제 0원 사유를 과세 요약에 적는다(세액공제 리뷰 N-62)
   // 판정은 집계표 ⑭ 라벨과 같은 계산 단계 라벨 — isFiledOnTime echo가 없는 옛 이력도 같게 나온다
@@ -465,6 +474,20 @@ export function InheritanceTaxResultView({
         </PrintSection>
       )}
 
+      {/* 별지 제1호서식 부표 2 — 가업용 자산 명세 (A4 세로) */}
+      {besshiFb2 && (
+        <PrintSection id="besshi-1-buppyo-2" selectedIds={selectedPrintIds}>
+          <BesshiFb1Buppyo2Section data={besshiFb2} deathDate={deathDate} />
+        </PrintSection>
+      )}
+
+      {/* 별지 제9호서식 부표 8 — 서화·골동품 등 상속재산 명세서 (A4 세로) */}
+      {besshi8 && (
+        <PrintSection id="besshi-buppyo-8" selectedIds={selectedPrintIds}>
+          <BesshiBuppyo8Section data={besshi8} deathDate={deathDate} />
+        </PrintSection>
+      )}
+
       {/* 별지 제9호서식 부표 3의2 — 배우자 상속공제 명세서 (A4 세로) */}
       {heirs && availablePrintIds.has("besshi-buppyo-3-2") && (
         <PrintSection id="besshi-buppyo-3-2" selectedIds={selectedPrintIds}>
@@ -608,12 +631,7 @@ export function InheritanceTaxResultView({
         />
       </PrintSection>
 
-      {/* 별지 제11호서식 — 연부연납 허가신청서 (A4 세로) */}
-      {besshi11 && (
-        <PrintSection id="besshi-11-installment" selectedIds={selectedPrintIds}>
-          <Besshi11Section data={besshi11} deathDate={deathDate} />
-        </PrintSection>
-      )}
+      <InstallmentFormSections forms={installmentForms} selectedIds={selectedPrintIds} deathDate={deathDate} />
 
       {/* 분납 일정 (§70②) — 연부연납과 배타 */}
       {!installmentEnabled && (

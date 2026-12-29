@@ -27,6 +27,7 @@ import { inheritanceFilingAddressOf } from "@/lib/calc/inheritance-gift-filing-d
 import { installmentElectionsFor } from "@/lib/calc/installment-elections";
 import { DateInput } from "@/components/ui/date-input";
 import { InstallmentFamilyBusinessFields } from "./InstallmentFamilyBusinessFields";
+import { InstallmentCollateralFields } from "./InstallmentCollateralFields";
 import { installmentFbEraBlock } from "@/lib/calc/inheritance-installment-family-business";
 
 export function InstallmentInputSection({
@@ -129,6 +130,8 @@ export function InstallmentInputSection({
             />
           </FieldCard>
           </div>
+
+          <InstallmentCollateralFields value={form.installmentCollateral} onChange={(v) => set({ installmentCollateral: v })} />
 
           {/* 가업상속재산 포함 (§71②1가·§68②) */}
           <ToggleCard
