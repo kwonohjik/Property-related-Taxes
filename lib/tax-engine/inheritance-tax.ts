@@ -46,7 +46,7 @@ import {
   calcInheritanceGiftTax,
   findApplicableBracket,
 } from "./inheritance-gift-common";
-import { calcInheritanceTaxCredits } from "./inheritance-gift-tax-credit";
+import { calcInheritanceTaxCredits, CORPORATE_EXEMPTION_CREDIT_LIMIT_NOTICE } from "./inheritance-gift-tax-credit";
 import { allocationDebtItems, isNonResidentExcludedDebt } from "./inheritance-tax-estate-steps";
 import { sumFinancialInstitutionDebtRows } from "./inheritance-tax-financial-rows";
 import { derivePaymentInKindGifts } from "./credits/payment-in-kind";
@@ -66,7 +66,7 @@ import { computeInheritanceTaxBase } from "./inheritance-tax-base-step";
 import { calcHeirAllocation } from "./inheritance-allocation";
 import { keepLiteralWhenTaxIncreases } from "./inheritance-allocation-net-share";
 import { inheritanceFilingForm9Echo } from "./inheritance-filing-form9-echo";
-import { reconcileSummaryWithAllocation } from "./inheritance-summary-reconcile";
+import { allocationCreditsChanged, reconcileSummaryWithAllocation } from "./inheritance-summary-reconcile";
 import { allocateFilingCreditByLargestRemainder } from "./inheritance-allocation-filing-credit";
 import { assertReportedFiling } from "./credits/inheritance-filing-credit";
 import { filedPortionOfGifts } from "./credits/inheritance-filing-credit";
@@ -425,7 +425,7 @@ function computeInheritanceTax(
       keepNegativeShares,
       isFiledOnTime: input.creditInput.isFiledOnTime,
       filingCreditRate: creditResult.filingCreditRate!, // §69 연도율 — 요약 단일진실(항상 설정·3% 고정 회귀 방지)
-      // §29·§30 실제 공제액(한도·§30③ 클램프 후) — 납세의무자 ⑬에서 납부비율로 안분 (영리법인 면제 재계산과 무관한 값)
+      // §29·§30 실제 공제액(한도·§30③ 클램프 후) — 납세의무자 ⑬에서 납부비율로 안분 (영리법인 면제가 바뀌면 아래에서 배부를 다시 돌린다)
       foreignTaxCredit: creditResult.foreignTaxCredit,
       shortTermReinheritCredit: creditResult.shortTermReinheritCredit,
       // 조특법 특례 증여세 중 요약 경로가 공제하지 않은 금액 — 배부표 비환급 고지의 상한(영리법인 몫 부족분과 구별)
@@ -475,17 +475,8 @@ function computeInheritanceTax(
         0,
         computedTax + generationSkipSurcharge - (corporateExemption?.amount ?? 0) - totalTaxCredit,
       );
-      if (
-        prev.foreignTaxCredit !== creditResult.foreignTaxCredit ||
-        prev.shortTermReinheritCredit !== creditResult.shortTermReinheritCredit ||
-        prev.creditCutByCap !== creditResult.creditCutByCap ||
-        // 일반 §28이 후단 한도로 바뀌면 특례 비환급액도 바뀐다 — 배부 비환급 상한(specialTreatmentNonRefundable)을 최신 값으로
-        prev.specialTreatmentNonRefundable !== creditResult.specialTreatmentNonRefundable
-      ) {
-        heirAllocationResult = runAllocation();
-      }
+      if (allocationCreditsChanged(prev, creditResult)) heirAllocationResult = runAllocation();
     }
-    allBreakdown.push(...heirAllocationResult.breakdown);
 
     // STEP 13.2: 영리법인 유증분 면제 합산 → §69 기준·결정세액 재산정
     const bequest = mergeCorporateBequestExemption(
@@ -496,18 +487,20 @@ function computeInheritanceTax(
     );
     if (bequest.bequestExemptionTotal > 0) {
       corporateExemption = bequest.corporateExemption;
-      allBreakdown.push(...bequest.breakdown);
       allWarnings.push(...bequest.warnings);
       allLaws.add(corporateExemptionLawRef(input.deathDate));
-      const prevCreditLen = creditResult.breakdown.length;
+      const prev = creditResult;
       creditResult = runCredits(corporateExemption?.amount ?? 0);
-      allBreakdown.splice(creditBreakdownAt, prevCreditLen, ...creditResult.breakdown);
+      allBreakdown.splice(creditBreakdownAt, prev.breakdown.length, ...creditResult.breakdown);
       totalTaxCredit = creditResult.totalCredit;
       finalTax = Math.max(
         0,
         computedTax + generationSkipSurcharge - (corporateExemption?.amount ?? 0) - totalTaxCredit,
       );
+      // 유증분 면제만큼 §29·§30 한도가 줄면(Q-8) 배부표의 안분액도 다시 계산한다
+      if (allocationCreditsChanged(prev, creditResult)) heirAllocationResult = runAllocation();
     }
+    allBreakdown.push(...heirAllocationResult.breakdown, ...bequest.breakdown);
   }
 
   // STEP 13.5: §69 신고세액공제를 배부표 Σ⑭와 일치 (가드 충족 시 — 같은 총액 반올림이라 보정 0).
@@ -534,6 +527,8 @@ function computeInheritanceTax(
     finalTax = r.finalTax;
     if (r.warning) allWarnings.push(r.warning);
   }
+
+  if (creditResult.creditLimitCorporateExemption) allWarnings.push(CORPORATE_EXEMPTION_CREDIT_LIMIT_NOTICE);
 
   const wholeNotice = wholeReinheritNotice(creditResult.shortTermReinheritDetail);
   if (wholeNotice) allWarnings.push(wholeNotice);

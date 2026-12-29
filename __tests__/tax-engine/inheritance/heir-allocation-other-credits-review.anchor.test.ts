@@ -214,8 +214,9 @@ describe("R5 — 반올림 잔차는 가중치 최대 납세의무자가 흡수"
   });
 });
 
-describe("미배부 잔액 — 영리법인 면제와 겹쳐 결정세액이 0으로 잘린 경우", () => {
-  it("장남 현금 10억 · 영리법인 유증 90억 · §29 10억: Σ⑮ = 결정세액 = 0 · 잔액 573,180,340 — 「합계가 다릅니다」 고지가 아니라 잔액 고지", () => {
+// Q-8(사용자 결정 2026-12-29): §29 한도에서 영리법인 면제를 먼저 뺀다 — 종전 미배부 잔액 573,180,340은 생기지 않는다.
+describe("영리법인 면제와 §29가 겹치는 경우 — 면제를 뺀 한도까지만 공제해 미배부 잔액이 없다", () => {
+  it("장남 현금 10억 · 영리법인 유증 90억 · §29 10억: Σ⑮ = 결정세액 = 0 · 공제 = 산출세액 − 면제", () => {
     const r = calcInheritanceTax(
       mk({
         heirs: [CH, CORP],
@@ -225,10 +226,11 @@ describe("미배부 잔액 — 영리법인 면제와 겹쳐 결정세액이 0�
     );
     expect(r.finalTax).toBe(0);
     expect(sum(r, "finalTax")).toBe(0);
-    expect(r.heirAllocationResult!.otherCreditUnallocated).toBe(573_180_340);
+    expect(r.creditDetail!.foreignTaxCredit).toBe(r.computedTax - r.corporateExemption!.amount);
+    expect(r.heirAllocationResult!.otherCreditUnallocated ?? 0).toBe(0);
     const notices = buildAllocationNotices(buildSummaryTable(r, [CH, CORP]), r.finalTax);
     const keys = notices.map((n) => n.key);
-    expect(keys).toContain("unallocated-remainder-note");
+    expect(keys).not.toContain("unallocated-remainder-note");
     expect(keys).not.toContain("unallocated-credit-note");
     expect(notices.map((n) => n.text).join("")).not.toContain("다릅니다");
   });
