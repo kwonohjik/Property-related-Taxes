@@ -33,7 +33,8 @@ describe("유증도 받은 영리법인의 사전증여 — 결과 카드", () =
   it("산출세액 카드: 배부대상에서 그 공제를 빼지 않고, 법인 ⑪을 유증분 + 사전증여분으로 나눠 적는다", () => {
     const s = show(ComputedTaxDetailCard, { result, heirs });
     expect(a.distributableTax).toBe(result.computedTax);
-    expect(s).toContain("영리법인 사전증여 증여세액공제 0");
+    expect(s).toContain(`배부대상 산출세액 = ⑦ ${won(a.distributableTax)}`);
+    expect(s).not.toContain("영리법인 사전증여 증여세액공제");
     expect(s).toContain(`(영리법인 유증분·사전증여분) ${won(z.computedTaxShare)}`);
     expect(s).toContain(`유증분 ${won(z.corporateBequestExemption!)}`);
     expect(s).toContain(`사전증여분 ${won(z.corporateLegateeGiftTaxShare!)}`);
@@ -57,5 +58,19 @@ describe("유증도 받은 영리법인의 사전증여 — 결과 카드", () =
     expect(s).toContain(`증여세액공제를 넘는 금액 (납부의무 없음 · 확인 필요) - ${won(z.corporateLegateeGiftExcess!)}`);
     expect(result.computedTax - 5e7 - z.corporateBequestExemption! - z.corporateLegateeGiftExcess! - result.totalTaxCredit).toBe(result.finalTax);
     expect(show(CorporateExemptionSection, { corporateExemption: result.corporateExemption, deathDate: "2026-08-01" })).toContain("사전증여 공제(§28) · 유증 면제");
+  });
+});
+
+describe("산출세액 카드 — 배부대상에서 실제로 뺀 공제만 적는다", () => {
+  it("유증 없이 사전증여만 받은 영리법인 — 그 §28 공제 금액을 적고 ⑦ − 공제 = 배부대상", () => {
+    const r = calcInheritanceTax({
+      decedentType: "resident", deathDate: "2026-08-01", estateItems: [land("gap", 20e8)], funeralExpense: 0, funeralIncludesBongan: false,
+      debts: 0, preGiftsWithin10Years: [gift], heirs, deductionInput: { heirs }, creditInput: { priorGifts: [gift], isFiledOnTime: true },
+    } as unknown as InheritanceTaxInput);
+    const credit = r.corporateExemption!.priorGiftCreditAmount!;
+    expect(credit).toBeGreaterThan(0);
+    expect(show(ComputedTaxDetailCard, { result: r, heirs })).toContain(
+      `배부대상 산출세액 = ⑦ − 영리법인 사전증여 증여세액공제 ${won(credit)} ${won(r.computedTax - credit)}`,
+    );
   });
 });

@@ -21,7 +21,7 @@
  * Pure Engine.
  */
 
-import { INH } from "./legal-codes";
+import { buildAllocationBreakdown } from "./inheritance-allocation-breakdown";
 import { computeLegalShares } from "./inheritance-legal-share";
 import { emptyCategoryBreakdown } from "./inheritance-asset-category";
 import { isForProfitCorporate, isInheritanceTaxPayer } from "./inheritance-gift-common";
@@ -64,7 +64,6 @@ import type {
   HeirAllocationResult,
   AllocationMismatch,
   HeirTaxBreakdown,
-  CalculationStep,
 } from "./types/inheritance-gift.types";
 import type { HeirAllocationParams } from "./types/inheritance-allocation-params.types";
 export type { HeirAllocationParams } from "./types/inheritance-allocation-params.types";
@@ -660,41 +659,19 @@ export function calcHeirAllocation(
     }
   }
 
-  // 라벨에는 실제로 뺀 항만 적는다
-  const subtracted = [
-    corporateExemption > 0 ? " − 영리법인 사전증여 증여세액공제" : "",
-    nonPayerNaturalGiftCredit > 0 ? " − 상속인 외 자 증여세액공제" : "",
-  ].join("");
-  const breakdown: CalculationStep[] = [
-    {
-      label: subtracted
-        ? `배부대상 산출세액 (산출세액${subtracted}, 할증 미포함)`
-        : "배부대상 산출세액 (할증 미포함)",
-      amount: distributableTax,
-      lawRef: INH.TAXPAYER,
-    },
-    {
-      label: "간접배부 분자 (과세표준 − 상속인 직접배부 과세표준 합계 − 수유자가 아닌 영리법인 사전증여 과세표준)",
-      amount: indirectNumerator,
-      lawRef: INH.TAXPAYER,
-    },
-    {
-      label: "간접배부 분모 (상속세 과세가액 − 사전증여재산가액 합계)",
-      amount: netEstateBase,
-      lawRef: INH.TAXPAYER,
-    },
-    ...(netShares.shortfallTotal > 0
-      ? [{
-          label: "간접배부 분모에 더한 금액 (분담이 받은 재산을 넘어 0원으로 본 사람의 넘는 금액)",
-          amount: netShares.shortfallTotal, // 더하도록 정한 규정이 없어 lawRef를 두지 않는다
-        }]
-      : []),
-    {
-      label: "산출세액상당액 분모 (과세표준 − 수유자가 아닌 영리법인 등 사전증여 과세표준)",
-      amount: computedTaxShareDenominator,
-      lawRef: INH.TAXPAYER,
-    },
-  ];
+  const breakdown = buildAllocationBreakdown({
+    taxBase,
+    distributableTax,
+    corporateExemption,
+    nonPayerNaturalGiftCredit,
+    totalHeirDirectTaxBase,
+    corporateGiftTaxBase,
+    nonPayerNaturalGiftTaxBase,
+    indirectNumerator,
+    netEstateBase,
+    shortfallTotal: netShares.shortfallTotal,
+    computedTaxShareDenominator,
+  });
 
   // T3(a): 자산 단위 정합 가드 — 협의분할 합 ≠ 엔진 평가액(valuatedAmountById) 자산 echo.
   //   정상 흐름은 validateEstateItemAllocations가 선차단 → 비어 있음. 검증 우회 방어용.
