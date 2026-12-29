@@ -202,12 +202,18 @@ export interface TaxCreditResult {
    */
   specialTreatmentNonRefundable?: number;
   /**
-   * 특례 증여세 + §29 공제의 상한 = max(0, 산출세액(세대생략 할증 제외) − 증여세액공제 − 영리법인 사전증여분 §28 공제). 상속 전용.
+   * 특례 증여세 공제의 상한 = max(0, 산출세액(세대생략 할증 제외) − 증여세액공제 − 영리법인 사전증여분 §28 공제). 상속 전용.
+   * §29·§30은 여기서 영리법인 면제분(`creditLimitCorporateExemption`)을 더 뺀다.
    * 없으면 2026-12-28 전에 저장된 이력이다(그때는 할증을 더하고 영리법인분을 빼지 않은 잔액까지 공제했다).
    */
   taxCreditCap?: number;
   /** §29·§30 중 위 상한(§30은 §30③ 한도) 때문에 공제하지 않은 금액 합 — 상속인별 배부용. 상속 전용 · 0이면 생략 */
   creditCutByCap?: number;
+  /**
+   * 영리법인 면제분(유증 면제·사전증여분 공제 초과액)을 §29·§30 한도에서 빼서 공제가 줄었을 때 그 면제분 (Q-8).
+   * 사전증여분 §28 공제는 넣지 않는다. 상속 전용 · 줄지 않았으면 생략.
+   */
+  creditLimitCorporateExemption?: number;
   /** 구 상증법 §41의2② 초과배당 소득세 상당액 공제 (증여세 · 2020.12.31. 이전 배당) */
   excessDividendIncomeTaxCredit?: number;
   /** 위 공제를 하지 않았거나 과세 대상이 아닌 사유 */
@@ -293,8 +299,11 @@ export interface TaxCreditResult {
      * − 이 금액 − 외국납부세액공제. 그 밖에는 없다(아래 limit의 산식).
      */
     corporatePriorGiftCredit?: number;
+    /** 상한이 영리법인 면제분(유증 면제·사전증여분 공제 초과액)만큼 줄어든 경우 그 금액 — 위 상한 산식에서 더 뺀다(Q-8) */
+    corporateExemptedTax?: number;
     /**
-     * 실제로 쓴 상한 = 상속세 산출세액(§26, 세대생략 할증 제외) − 증여세액공제(§28·조특 특례) − 외국납부세액공제(§29), 0 하한.
+     * 실제로 쓴 상한 = 상속세 산출세액(§26, 세대생략 할증 제외) − 증여세액공제(§28·조특 특례) − 외국납부세액공제(§29)
+     * − 영리법인 면제분(`corporateExemptedTax`), 0 하한.
      * 이 기준 전에 저장된 이력은 할증 포함 잔액이다(그때는 computedTax 없음).
      */
     limit: number;

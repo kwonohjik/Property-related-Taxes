@@ -364,10 +364,14 @@ export interface LimitedShortTermReinheritInput {
   remainingTax: number;
   /** 영리법인 사전증여분 증여세액공제(§28) — 요약 잔액(remainingTax)에는 아직 빠지지 않은 금액 */
   corporatePriorGiftCredit?: number;
+  /** 영리법인 면제분(유증 면제·사전증여분 공제 초과액) — 한도에서 함께 뺀다(Q-8) */
+  corporateExemptedTax?: number;
 }
 
 export interface LimitedShortTermReinheritResult {
   credit: number;
+  /** 면제분을 한도에서 빼서 공제액이 줄었는가 */
+  cutByExemption: boolean;
   /** 상한 때문에 공제하지 않은 금액 */
   cutByCap: number;
   detail: TaxCreditResult["shortTermReinheritDetail"];
@@ -419,6 +423,8 @@ export function wholeReinheritNotice(detail: TaxCreditResult["shortTermReinherit
  *   2003~2019 개시분은 §30③ 한도 조항이 없지만 §30① 정의어와 서일46014-10996으로 같은 상한(배지는 붙이지 않는다).
  * 영리법인 사전증여분 증여세액공제도 「제28조에 따라 공제되는 증여세액」(상속증여세과-544 · 재산세제과-470)이라 상한에서
  *   뺀다 — 안 빼면 공제 합계가 산출세액을 넘고(별지9호 ㉘ > ㉕), 세대생략 할증까지 §30으로 지워진다(세액공제 리뷰 N-10).
+ * 영리법인 면제분(유증 면제·사전증여분 공제 초과액)도 상한에서 뺀다(사용자 결정 2026-12-29 Q-8 — 법령 문언에는 없음 · 확인 필요).
+ *   이때 계산 단계 라벨과 산식은 조문 번호 없이 「공제 한도」로 적는다.
  * 상한 때문에 0원이 되어도 사유 표시용 detail을 남긴다.
  */
 export function calcLimitedShortTermReinheritCredit(
@@ -426,6 +432,7 @@ export function calcLimitedShortTermReinheritCredit(
 ): LimitedShortTermReinheritResult {
   const { creditInput: ci, deathDate, computedTax, giftTaxCredit, foreignTaxCredit, remainingTax } = input;
   const corporateCredit = input.corporatePriorGiftCredit ?? 0;
+  const corporateExempted = input.corporateExemptedTax ?? 0;
   // 첫 번째 1차 상속은 평면 필드, 두 번째부터는 `shortTermReinheritExtraPriors` — 건마다 §30②를 적용해 더한다(상증령 §22)
   const extras = ci.shortTermReinheritExtraPriors ?? [];
   const multiple = extras.length > 0;
@@ -472,24 +479,24 @@ export function calcLimitedShortTermReinheritCredit(
     return [{ r, block, breakdown: r.breakdown.map((step) => ({ ...step, label: `${prefix}${step.label}` })) }];
   });
   if (computed.length === 0) {
-    return { credit: 0, cutByCap: 0, detail: undefined, breakdown: [], appliedLaws: [] };
+    return { credit: 0, cutByCap: 0, cutByExemption: false, detail: undefined, breakdown: [], appliedLaws: [] };
   }
   const totalCredit = computed.reduce((s, c) => s + c.r.creditAmount, 0);
   // remainingTax가 음수(§28② 상속인별 한도 합 > 산출세액)여도 한도·공제는 0 아래로 가지 않는다
   const beforeCorporate = Math.min(remainingTax, computedTax - giftTaxCredit - foreignTaxCredit);
-  const limit = Math.max(0, beforeCorporate - corporateCredit);
+  const limit = Math.max(0, beforeCorporate - corporateCredit - corporateExempted);
   const corporateBound = limit < Math.max(0, beforeCorporate);
   const credit = Math.min(totalCredit, limit);
+  const cutByExemption = credit < Math.min(totalCredit, Math.max(0, beforeCorporate - corporateCredit));
   const pre2020 = isShortTermReinheritPre2020Regime(deathDate);
   const breakdown = computed.flatMap((c) => c.breakdown);
   const appliedLaws: string[] = [];
   if (credit < totalCredit) {
     breakdown.push({
-      label: `${pre2020 ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} 적용 — ${
-        corporateBound
-          ? "산출세액(세대생략 할증 제외) − 증여세액공제(영리법인 사전증여분 포함) − 외국납부세액공제"
-          : "산출세액(세대생략 할증 제외) − 증여세액공제 − 외국납부세액공제"
-      }`,
+      // 영리법인 면제를 뺀 한도는 §30③ 문언에 없는 계산이라 조문 번호를 붙이지 않는다
+      label: `${pre2020 || corporateExempted > 0 ? "공제 한도" : `${TAX_CREDIT.SHORT_TERM_REINH_LIMIT} 한도`} 적용 — 산출세액(세대생략 할증 제외) − 증여세액공제${
+        corporateBound && corporateCredit > 0 ? "(영리법인 사전증여분 포함)" : ""
+      } − 외국납부세액공제${corporateExempted > 0 ? " − 영리법인 면제" : ""}`,
       amount: credit,
       ...(pre2020 ? {} : { lawRef: TAX_CREDIT.SHORT_TERM_REINH_LIMIT }),
       note: `한도 ${limit.toLocaleString("ko-KR")}${pre2020 ? " (2019.12.31. 이전 상속개시분 — §30① 「상속세산출세액에서 공제」·서일46014-10996)" : ""}`,
@@ -509,12 +516,13 @@ export function calcLimitedShortTermReinheritCredit(
           perAsset: first.perAsset,
           pre2020Deduction: first.pre2020Deduction,
           creditAmount: perAssetTotal,
-          ...(corporateBound ? { corporatePriorGiftCredit: corporateCredit } : {}),
+          ...(corporateBound && corporateCredit > 0 ? { corporatePriorGiftCredit: corporateCredit } : {}),
+          ...(corporateBound && corporateExempted > 0 ? { corporateExemptedTax: corporateExempted } : {}),
           limit,
           computedTax,
           ...(multiple ? { priors: computed.map((c) => c.block) } : {}),
         }
       : undefined;
   // 한 건의 종전 기준(산출세액까지의 공제액 − 실제 공제액)을 합계에도 그대로 쓴다
-  return { credit, cutByCap: Math.min(totalCredit, computedTax) - credit, detail, breakdown, appliedLaws };
+  return { credit, cutByCap: Math.min(totalCredit, computedTax) - credit, cutByExemption, detail, breakdown, appliedLaws };
 }

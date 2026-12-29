@@ -84,3 +84,14 @@ export function reconcileSummaryWithAllocation(
     finalTax: Math.max(0, finalTax - filingDelta),
   };
 }
+
+/** 재계산한 세액공제가 배부표에 들어가는 값을 바꿨는가 — 바꿨으면 배부를 다시 돌린다 */
+export function allocationCreditsChanged(prev: TaxCreditResult, next: TaxCreditResult): boolean {
+  return (
+    prev.foreignTaxCredit !== next.foreignTaxCredit ||
+    prev.shortTermReinheritCredit !== next.shortTermReinheritCredit ||
+    prev.creditCutByCap !== next.creditCutByCap ||
+    // 일반 §28이 후단 한도로 바뀌면 특례 비환급액도 바뀐다 — 배부 비환급 상한(specialTreatmentNonRefundable)을 최신 값으로
+    prev.specialTreatmentNonRefundable !== next.specialTreatmentNonRefundable
+  );
+}
