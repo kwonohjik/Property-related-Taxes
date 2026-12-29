@@ -44,6 +44,7 @@ import { resolveRuralLocationQualified } from "@/lib/calc/one-house-row-facts";
 import { ruralHometownAsked } from "@/lib/calc/one-house-row-facts";
 import {
   RURAL_FARMLAND_NA_ACQ_START,
+  ruralFarmlandMinAreaLabel,
   RURAL_FARMLAND_SPOUSE_DA_TRANSFER_START,
   RURAL_FARMLAND_SPOUSE_GA_NA_TRANSFER_START,
 } from "@/lib/tax-engine/one-house/rural-return-to-farm-facts";
@@ -357,7 +358,7 @@ export function HouseEntryRuralHouseBlock({ house, onUpdate }: Props) {
                 options={[
                   {
                     value: "ga",
-                    label: "가목 — 1,000㎡ 이상 농지를 소유한 사람(또는 배우자)이 농지소재지의 이 주택을 취득",
+                    label: `가목 — ${ruralFarmlandMinAreaLabel(house.acquisitionDate ? new Date(house.acquisitionDate) : undefined)} 이상 농지를 소유한 사람(또는 배우자)이 농지소재지의 이 주택을 취득`,
                     testId: "house-row-rural-farmland-basis-ga",
                   },
                   {
