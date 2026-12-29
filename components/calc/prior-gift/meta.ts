@@ -190,3 +190,8 @@ export function makeEmptyGift(): PriorGift {
     doneeWasMinorAtGift: undefined,
   };
 }
+
+/** 상속세 모드 세액 칸 표시값 — 0은 빈칸으로 보이되, 직접 넣은 0원(manual)은 「0」으로 남긴다(§54 재해손실공제 회차). */
+export function priorGiftTaxFieldValue(gift: PriorGift, tax: number): string {
+  return tax > 0 || (tax === 0 && gift.priorGiftTaxSource === "manual") ? String(tax) : "";
+}

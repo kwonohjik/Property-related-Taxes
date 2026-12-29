@@ -15,6 +15,7 @@
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
+import { priorGiftTaxFieldValue } from "@/components/calc/prior-gift/meta";
 import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
@@ -63,7 +64,7 @@ export function GiftRowInheritanceTaxField({
             ? "⑩a 상속인외 증여세 산출세액"
             : "기납부 증여세 (자동·수정 가능)"
         }
-        value={taxValue > 0 ? String(taxValue) : ""}
+        value={priorGiftTaxFieldValue(gift, taxValue)}
         onChange={onChange}
         hint={
           isCorporate

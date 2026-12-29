@@ -282,7 +282,11 @@ export function GiftRowEditor({
   //   증여세 모드: ⑤·⑦ prefill(store commit) / 상속세 모드: 기납부 증여세 자동계산
   function handleGiftAmountChange(v: string) {
     const giftAmount = parseAmount(v);
-    const next = { ...gift, giftAmount };
+    // 상속 모드 — 같은 금액(콤마째 붙여넣기 등)은 수정이 아니다. 과세표준을 비우면 이력 잠금이 풀려 이력 세액이 자동값으로 덮인다
+    if (!showGiftPhaseA && giftAmount === gift.giftAmount) return;
+    // 세액은 과세표준을 「자동 도출」로 되돌린 행으로 계산한다(증여일 경로와 같다) — 옛 과세표준이 남으면 §53 공제 상한으로 쓰여
+    // 붙여넣기처럼 한 번에 바꾼 가액만 값이 달라진다.
+    const next = { ...gift, ...staleTaxBaseReset, giftAmount };
     set({
       giftAmount,
       ...staleTaxBaseReset,
@@ -313,7 +317,7 @@ export function GiftRowEditor({
       doneeRelation: rel,
       ...marriageBirthCleanup(rel),
       ...staleTaxBaseReset,
-      ...computeTaxPatch({ ...gift, doneeRelation: rel }),
+      ...computeTaxPatch({ ...gift, ...staleTaxBaseReset, doneeRelation: rel }),
     });
   }
 
@@ -335,11 +339,12 @@ export function GiftRowEditor({
       : null;
 
   // 세액 입력란 수동 수정 — userTouchedTax 플래그 set 후 자동 덮어쓰기 차단
-  // 표지: 0보다 큰 값 → manual, 0·빈칸 → auto(다시 열면 자동 복귀 · 영리법인 0원 복원 — 같은 마운트에서는 자동 재계산을 멈춘다)
+  // 표지: 친 값(0 포함 — §54 재해손실공제로 0원인 회차) → manual, 빈칸 → auto(다시 열면 자동 복귀 · 같은 마운트에서는 자동 재계산을
+  // 멈춘다). 영리법인 ⑩a는 0도 auto(0원 복원 — 결정 L1).
   function handleTaxAmountChange(v: string) {
     setUserTouchedTax(true);
     const amount = parseAmount(v);
-    const priorGiftTaxSource = amount > 0 ? "manual" : "auto";
+    const priorGiftTaxSource = (isCorporate ? amount > 0 : v.trim() !== "") ? "manual" : "auto";
     set(isCorporate ? { corporateGiftComputedTax: amount, priorGiftTaxSource } : { giftTaxPaid: amount, priorGiftTaxSource });
   }
 
@@ -374,8 +379,7 @@ export function GiftRowEditor({
       return;
     }
     setUserTouchedTax(true);
-    const amount = parseAmount(v);
-    set({ giftTaxPaid: amount, priorGiftTaxSource: amount > 0 ? "manual" : "auto" });
+    set({ giftTaxPaid: parseAmount(v), priorGiftTaxSource: v.trim() !== "" ? "manual" : "auto" });
   }
 
   return (
