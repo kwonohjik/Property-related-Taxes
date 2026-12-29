@@ -17,7 +17,6 @@ import { RENTAL_155_22_EXCEPTIONS_LONG } from "./transfer-tax/rental-housing-exc
 import { MULTI_HOUSE } from "./legal-codes/transfer-house";
 import { REDEVELOPMENT } from "./legal-codes/transfer-redevelopment";
 import { selfRebuildAggregation } from "./one-house/self-rebuild-aggregation";
-import { rentalRebuiltResidence } from "./one-house/rental-rebuilt-residence";
 import { resolveExemptionHoldingStartDate } from "./transfer-tax-exemption-holding";
 import { rentalUnitLowPriceFacts } from "./rental-card-surcharge-rows";
 import {
@@ -78,8 +77,6 @@ export function buildEligibilityContext(input: TransferTaxInput): EligibilityCon
     provisoWaiver: phrp154_10ProvisoWaiver(effectiveInput),
     // D-61 — B 직전거주주택 양도일 범위의 통산 하한(동일세대 상속·증여 통산 · 용도변경은 본인 취득일보다 늦어 하한을 바꾸지 않는다)
     residenceHoldingStartDate: resolveExemptionHoldingStartDate(effectiveInput),
-    // A의 거주기간에 헐린 주택 거주가 더해졌는가 — 확인 필요 고지용(판정은 호출부의 거주 연수가 한다).
-    rebuiltResidence: rentalRebuiltResidence(effectiveInput),
   };
 }
 
@@ -202,6 +199,7 @@ export function rentalResidenceConsolidationText(input: TransferTaxInput): strin
   const total = resolveExemptionRequirementResidenceMonths(effectiveInput);
   if (total <= own) return undefined;
   const before = effectiveInput.acquisitionCause === "inheritance" ? "상속개시" : "증여";
+  // §155⑳ 거주 2년에도 통산한다(부동산납세과-827 · 서면-2015-부동산-1491) — 「확인 필요」 고지는 두지 않는다(사용자 결정).
   // §154⑧1호 — 헐린 주택 거주는 증여·상속 전 동일세대 거주가 아니다. 따로 적고, 남는 몫이 있을 때만 동일세대 문장과 예규를 낸다.
   const rebuilt = effectiveInput.nonHousingToHousingConversion ? 0 : (selfRebuildAggregation(effectiveInput)?.residenceMonths ?? 0);
   const household = total - own - rebuilt;
