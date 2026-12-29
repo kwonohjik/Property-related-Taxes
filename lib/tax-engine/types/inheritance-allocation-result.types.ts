@@ -217,8 +217,8 @@ export interface HeirAllocationResult {
   /** T3(a) 자산 단위 정합 가드 — 비면 정합. 검증 우회 방어용 echo. */
   allocationMismatch?: AllocationMismatch[];
   /**
-   * 배부대상 산출세액 = 산출세액 − 영리법인 면제 − 상속인 외 자 §28②본문 증여세액공제 (할증 미포함).
-   * ⚠️ 종전 주석은 영리법인 면제만 적었으나 실제 산식은 세 항이다(inheritance-allocation.ts:452).
+   * 배부대상 산출세액 = 산출세액 − 영리법인 사전증여 §28 공제 − 상속인 외 자 §28②본문 증여세액공제 (할증 미포함).
+   * 영리법인 유증분 면제세액은 여기서 빼지 않는다 — 배부 뒤에 정해진다.
    */
   distributableTax: number;
   /**

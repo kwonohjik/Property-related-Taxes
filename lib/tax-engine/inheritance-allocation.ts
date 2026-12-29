@@ -297,7 +297,8 @@ export function calcHeirAllocation(
     ? taxBase - totalHeirDirectTaxBase - corporateGiftTaxBase - nonPayerNaturalGiftTaxBase
     : 0;
 
-  // 13-12: 배부대상 산출세액 = computedTax − 영리법인 면제 − 비상속인 자연인 §28②본문 공제 (할증 미포함)
+  // 13-12: 배부대상 산출세액 = computedTax − 영리법인 사전증여 §28 공제 − 비상속인 자연인 §28②본문 공제 (할증 미포함).
+  //   유증분 면제세액은 배부 뒤에 정해진다(STEP 13.2) — `corporateExemption`은 여기서는 §28 공제뿐이다.
   const distributableTax = computedTax - corporateExemption - nonPayerNaturalGiftCredit;
 
   // 13-8: 산출세액상당액 분모 = taxBase − 영리법인 − 비상속인 자연인 사전증여 과세표준
@@ -659,9 +660,16 @@ export function calcHeirAllocation(
     }
   }
 
+  // 라벨에는 실제로 뺀 항만 적는다
+  const subtracted = [
+    corporateExemption > 0 ? " − 영리법인 사전증여 증여세액공제" : "",
+    nonPayerNaturalGiftCredit > 0 ? " − 상속인 외 자 증여세액공제" : "",
+  ].join("");
   const breakdown: CalculationStep[] = [
     {
-      label: "배부대상 산출세액 (산출세액 − 영리법인 면제, 할증 미포함)",
+      label: subtracted
+        ? `배부대상 산출세액 (산출세액${subtracted}, 할증 미포함)`
+        : "배부대상 산출세액 (할증 미포함)",
       amount: distributableTax,
       lawRef: INH.TAXPAYER,
     },
