@@ -21,7 +21,7 @@ import {
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 
 interface Props {
-  /** 영리법인 차감 결과 — 산출 요약(breakdown·amount = 사전증여 §28 + 유증 §3의2②) + 면제분 납부세액(perCorporateBreakdown) */
+  /** 영리법인 차감 결과 — 산출 요약(breakdown·amount = 사전증여 §28 + 유증 §3의2①) + 면제분 납부세액(perCorporateBreakdown) */
   corporateExemption: CorporateExemptionResult;
   /** 상속개시일 — 근거 조문 표기의 시기 구분(없으면 현행) */
   deathDate?: string;

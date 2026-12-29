@@ -1,7 +1,7 @@
 /**
  * STEP 10: 영리법인 사전증여 §28 증여세액공제. inheritance-tax.ts에서 800줄 정책 분리 (2026-06-09).
  *
- * 사전증여 영리법인은 §3의2① 면제가 아니라 §28 증여세액공제다(§3의2②는 특별연고자·수유자만 —
+ * 사전증여 영리법인은 §3의2① 면제가 아니라 §28 증여세액공제다(§3의2①·②는 특별연고자·수유자만 —
  * 상속증여세과-544·재산세과-7·서면4팀-662, 계획서 inheritance-corporate-prior-gift-section28.plan.md).
  * 그래서 부표 5(④ = 분여·유증 재산가액)·주주 ⑪ 지분상당액을 만들지 않는다.
  * "§13에 따라 가산된" 증여재산만 대상 — isWithin13Cutoff로 aggregatePriorGiftsForInheritance와 단일 진실.
@@ -260,7 +260,7 @@ export function omittedCorporateLegateeGiftTax(
 // ────────────────────────────────────────────────────
 
 export interface CorporateBequestMergeResult {
-  /** 사전증여분(§28) + 유증분(§3의2②) 합산 결과. 유증분이 없으면 입력 그대로. */
+  /** 사전증여분(§28) + 유증분(§3의2①) 합산 결과. 유증분이 없으면 입력 그대로. */
   corporateExemption: CorporateExemptionResult | undefined;
   /** 유증분 면제세액 합 (0이면 변경 없음) */
   bequestExemptionTotal: number;
