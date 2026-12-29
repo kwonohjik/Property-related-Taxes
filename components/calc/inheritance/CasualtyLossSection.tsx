@@ -74,7 +74,7 @@ export function CasualtyLossSection({
       lawLinks="상증법"
       tone="rose"
       title="재해손실공제 신청 (상증법 §23)"
-      description={`신고기한(상속개시일이 속하는 달의 말일부터 6개월, ${foreignAddressHeirCondition(form.deathDate)} 9개월) 이내 화재·붕괴·폭발·자연재해 등으로 상속재산이 멸실·훼손된 경우 과세가액에서 공제`}
+      description={`신고기한(상속개시일이 속하는 달의 말일부터 6개월, ${foreignAddressHeirCondition(form.deathDate)} 9개월 · 말일이 토요일·일요일·공휴일·근로자의 날이면 그 다음날) 이내 화재·붕괴·폭발·자연재해 등으로 상속재산이 멸실·훼손된 경우 과세가액에서 공제`}
       checked={form.casualtyLossEnabled}
       onCheckedChange={(v) => set({ casualtyLossEnabled: v })}
     >
@@ -104,7 +104,7 @@ export function CasualtyLossSection({
         <div data-testid="casualty-disaster-date">
           <FieldCard
             label="재난 발생일"
-            hint={`§23 요건 — 상속개시일 이후, 신고기한(상속개시일이 속하는 달의 말일부터 6개월, ${foreignAddressHeirCondition(form.deathDate)} 9개월) 이내 발생한 재난이어야 합니다.`}
+            hint={`§23 요건 — 상속개시일 이후, 신고기한(상속개시일이 속하는 달의 말일부터 6개월, ${foreignAddressHeirCondition(form.deathDate)} 9개월 · 말일이 토요일·일요일·공휴일·근로자의 날이면 그 다음날까지, 국세기본법 §5①) 이내 발생한 재난이어야 합니다.`}
           >
             <DateInput
               value={form.casualtyLossDate}

@@ -7,6 +7,7 @@
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { familyBusinessShareThresholds } from "@/lib/calc/family-business-reason-label";
+import { familyBusinessIndustryText } from "@/lib/tax-engine/deductions/family-business-industry-era";
 import { isOfzExemptBusiness } from "@/lib/tax-engine/deductions/family-business-per-business";
 import type { AdditionalFamilyBusiness } from "./FbAdditionalBusinessesSection";
 
@@ -28,6 +29,7 @@ export function FbAdditionalBusinessRequirementFields({
   onChange: (patch: Partial<AdditionalFamilyBusiness>) => void;
 }) {
   const share = familyBusinessShareThresholds(deathDate);
+  const industry = familyBusinessIndustryText(deathDate);
 
   return (
     <div className="space-y-1.5" data-testid={`fb-additional-requirements-${idx}`}>
@@ -48,7 +50,8 @@ export function FbAdditionalBusinessRequirementFields({
       <ToggleCard
         tone="sky"
         size="sm"
-        title="별표 업종 해당 (상증령 §15①1호·②1호)"
+        title={industry.title}
+        description={industry.description}
         checked={b.isEligibleIndustry ?? false}
         onCheckedChange={(v) => onChange({ isEligibleIndustry: v || undefined })}
       />

@@ -23,13 +23,13 @@ import {
   expandToggleLabel,
 } from "@/components/calc/results/shared/ExpandToggleButton";
 import {
-  calcInheritanceFilingDeadline,
   deriveFBHeirIsAdult,
   deriveFBHeirOfficerByDeadline,
   deriveFBHeirCEOWithinTwoYears,
   deriveFBHeirEngagement,
 } from "@/lib/tax-engine/deductions/family-business";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { extendedFilingDeadlineIsoFrom } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { FbAutoCheckPreviewCard } from "./FbAutoCheckPreviewCard";
 
 interface Props {
@@ -63,7 +63,7 @@ export function FbHeirRequirementsSection({
   // ── 신고기한 (useMemo)
   const filingDeadline = useMemo(() => {
     if (!deathDate) return "";
-    return calcInheritanceFilingDeadline(deathDate, filingMonths);
+    return extendedFilingDeadlineIsoFrom(deathDate, filingMonths);
   }, [deathDate, filingMonths]);
 
   // ── 18세 자동판정 (useMemo — store 미러링 없음)
@@ -139,7 +139,7 @@ export function FbHeirRequirementsSection({
       {/* 신고기한 표시 */}
       {filingDeadline && (
         <div className="rounded bg-sky-100/60 dark:bg-sky-900/30 px-2 py-1 text-micro text-sky-700 dark:text-sky-300">
-          신고기한 (§67): {filingDeadline}
+          신고기한 (§67): {filingDeadline} · 말일이 휴일이면 다음 영업일(국세기본법 §5①)
         </div>
       )}
 

@@ -27,7 +27,7 @@ import {
 } from "../utc-date";
 import { mergeIntervals, type DateInterval } from "../date-intervals";
 import { statutoryHeirIds } from "../inheritance-legal-share";
-import { filingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
+import { extendedFilingDeadlineIsoFrom, filingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
 
 import type { FamilyBusinessInheritanceInput } from "../types/inheritance-gift.types";
 import type { Heir } from "../types/inheritance-gift.types";
@@ -42,6 +42,8 @@ export type FamilyBusinessRequirementSource = "auto" | "override" | "legacy";
  * 같은 시기 구분(`filingDeadlineIsoFrom`). 가업상속 경로는 2009년 전 상속개시를 막지 않는다(family-business.ts의
  * 상속개시일 분기는 한도·매출 기준뿐) — 그래서 요건 판정도 이 시기 구분을 따라야 한다. YYYY-MM-DD 보장.
  * 외국에 주소를 둔 상속인이 있으면 9개월(§67④) — 호출처가 `inheritanceFilingMonths`를 넘긴다.
+ * 이 함수는 달력상 기한(국세기본법 §5① 연장 전)이다 — 사후관리가 쓴다. 상속인 요건(임원·대표이사 취임) 판정은
+ * 연장 후 기한(`extendedFilingDeadlineIsoFrom`)을 쓴다.
  */
 export function calcInheritanceFilingDeadline(deathDate: string, filingMonths: 6 | 9 = 6): string {
   return filingDeadlineIsoFrom(deathDate, filingMonths);
@@ -293,7 +295,7 @@ export function resolveFamilyBusinessHeirId(
 export interface ResolvedFamilyBusinessRequirements {
   /** 6개 요건(heir 4 + decedent 2)을 resolved boolean으로 덮어쓴 사본 (spouse·OFZ는 미변경) */
   resolvedInput: FamilyBusinessInheritanceInput;
-  /** §67 신고기한 (다목·라목 근거 — 결과 표시) */
+  /** §67 신고기한 — 국세기본법 §5① 연장 후 (다목·라목 근거 — 결과 표시) */
   filingDeadline: string;
   /** 재직 50%가 날수로 세면 반대로 나온다 — 확인 필요 고지용 */
   ceoHalfDependsOnUnit?: boolean;
@@ -328,7 +330,7 @@ export function resolveFamilyBusinessRequirements(
   deathDate: string,
   filingMonths: 6 | 9 = 6,
 ): ResolvedFamilyBusinessRequirements {
-  const filingDeadline = calcInheritanceFilingDeadline(deathDate, filingMonths);
+  const filingDeadline = extendedFilingDeadlineIsoFrom(deathDate, filingMonths);
   const effectiveBirthDate = heirBirthDate ?? input.heirBirthDate;
   const earlyDeath = input.decedentEarlyDeath === true;
 

@@ -141,7 +141,7 @@ export interface GiftDisasterLossIssue {
  * 적용 대상(`giftDisasterLossApplicable`)이 아닌 재산은 검사하지 않는다(UI가 숨기고 ④가 strip, 직접 API 입력은 엔진이 무시+경고).
  *
  * 검사 순서(반환은 첫 위반): ① 손실가액 > 0 ② 재난 발생일 필수(상속처럼 「기한 내 가정」 없음) ③ 보전 가능액 ≤ 손실가액
- * (전액 보전 = 같은 값은 허용 — 엔진 max(0, …)와 동기화) ④ 증여일 ≤ 재난일 ≤ 신고기한(§68① 3개월, 연장 전 — 엔진과 같은 `giftDisasterLossDeadlineIso`)
+ * (전액 보전 = 같은 값은 허용 — 엔진 max(0, …)와 동기화) ④ 증여일 ≤ 재난일 ≤ 신고기한(§68① 3개월, 국세기본법 §5① 연장 후 — 엔진과 같은 `giftDisasterLossDeadlineIso`)
  * ⑤ 손실가액 ≤ 그 재산 평가액(`valuatedAmount`를 넘겼을 때만 — 인수 채무를 뺀 상한은 엔진이 자르고 경고 — 서버·화면이 같은 평가를 할 수 있을 때).
  *
  * @param item 재산(손실 입력·표지·인수 채무·이름만 읽는다)

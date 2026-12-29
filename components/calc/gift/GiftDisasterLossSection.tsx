@@ -80,7 +80,7 @@ export function GiftDisasterLossSection({ item, onUpdate, mode, giftDate }: Gift
 
   const deadline = giftDate ? giftDisasterLossDeadlineIso(giftDate) : "";
   const dateHint = deadline
-    ? `증여일(${giftDate}) 이후, 신고기한(${deadline}) 이내에 발생한 재난이어야 합니다 (${GIFT.DISASTER_DEDUCTION}가 준용하는 상증법 §23①, 신고기한은 §68①). 연장된 기한은 반영하지 않습니다.`
+    ? `증여일(${giftDate}) 이후, 신고기한(${deadline}) 이내에 발생한 재난이어야 합니다 (${GIFT.DISASTER_DEDUCTION}가 준용하는 상증법 §23①, 신고기한은 §68①). 말일이 토요일·일요일·공휴일·근로자의 날이면 그 다음날까지입니다(국세기본법 §5①).`
     : "증여일을 먼저 입력하세요. 증여일 이후 신고기한(증여받은 날이 속하는 달의 말일부터 3개월) 이내에 발생한 재난이어야 합니다.";
   const preview = giftDisasterLossPreview(loss);
   const patch = (p: Partial<GiftDisasterLossInput>) => onUpdate(withGiftDisasterLossPatch(item, p));

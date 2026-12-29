@@ -43,6 +43,7 @@ import {
 } from "@/lib/tax-engine/inheritance-gift-common";
 import { collateralDebtDisplayRows, type CollateralDebtDisplayRow } from "./collateral-debt-display";
 import { isNonResidentExcludedDebt } from "@/lib/tax-engine/inheritance-tax-estate-steps";
+import { familyBusinessIndustryText } from "@/lib/tax-engine/deductions/family-business-industry-era";
 import { COLLATERAL_FINANCIAL_DEBT_ROW_LABEL } from "@/lib/tax-engine/inheritance-tax-financial-rows";
 import type { LegacyFuneralDebtInput } from "./inheritance-legacy-funeral-debt";
 
@@ -520,8 +521,8 @@ function resolveFamilyBusinessHeir(familyAssets: EstateItem[], heirs?: Heir[]): 
   return sortHeirs(heirs)[0]; // C-3 fallback (별지 제9호 신고인과 동일)
 }
 
-const EXCLUDED_NOTE_TEXT: Record<FamilyBusinessExclusionReason, string> = {
-  industry_not_eligible: "별표 업종이 아니라 빼고 적었습니다(상증령 §15①1호·②1호).",
+/** 업종 사유는 시기별 문구(`familyBusinessIndustryText`) */
+const EXCLUDED_NOTE_TEXT: Record<Exclude<FamilyBusinessExclusionReason, "industry_not_eligible">, string> = {
   decedent_majority_share_failed: "피상속인 최대주주 지분 요건 미충족이라 빼고 적었습니다(상증령 §15③1호가목).",
   decedent_ceo_requirement_failed: "피상속인 대표자 재직 요건 미충족이라 빼고 적었습니다(상증령 §15③1호나목).",
   heir_engagement_short: "상속인 2년 가업 종사 요건 미충족이라 빼고 적었습니다(상증령 §15③2호나목).",
@@ -533,10 +534,12 @@ const EXCLUDED_NOTE_TEXT: Record<FamilyBusinessExclusionReason, string> = {
 };
 
 /** 사유마다 뺀 가업 이름을 모아 적는다 */
-function excludedBusinessNotes(excluded: FamilyBusinessDeductionDetail["excludedBusinesses"]): string[] {
+function excludedBusinessNotes(excluded: FamilyBusinessDeductionDetail["excludedBusinesses"], deathDate: string | undefined): string[] {
   const names = new Map<FamilyBusinessIneligibleReason, string[]>();
   for (const b of excluded ?? []) names.set(b.reason, [...(names.get(b.reason) ?? []), b.label]);
-  return [...names].map(([reason, labels]) => `${labels.join(", ")} — ${EXCLUDED_NOTE_TEXT[reason as FamilyBusinessExclusionReason]}`);
+  const note = (reason: FamilyBusinessExclusionReason) =>
+    reason === "industry_not_eligible" ? familyBusinessIndustryText(deathDate).besshiNote : EXCLUDED_NOTE_TEXT[reason];
+  return [...names].map(([reason, labels]) => `${labels.join(", ")} — ${note(reason as FamilyBusinessExclusionReason)}`);
 }
 
 /**
@@ -611,7 +614,7 @@ export function buildBesshi1Data(
       linkedAssetIds(b, classifiedIds).length === 0,
   );
   const notes = [
-    ...excludedBusinessNotes(fbd.excludedBusinesses),
+    ...excludedBusinessNotes(fbd.excludedBusinesses, deathDate),
     ...(fbd.usedDirectInput ? [`바. 신고액 — 직접 입력한 공제액입니다. 마. 행은 가업으로 분류한 자산 전체입니다.`] : []),
     ...(deducted ? ["마. 가액 — 담보된 채무액·임대 부분 가액(개인가업)·사업무관자산 비율(법인가업)을 뺀 금액이라 수량 × 단가와 다릅니다(부표 1 작성방법 1·6)."] : []),
     ...(partial ? ["마. 수량·가액 — 가업상속인이 받은 몫입니다."] : []),
