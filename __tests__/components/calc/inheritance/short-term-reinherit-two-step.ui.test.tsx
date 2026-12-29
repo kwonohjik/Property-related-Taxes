@@ -44,7 +44,8 @@ describe("§30 두 단계 산식", () => {
     const text = screen.getByTestId("reinherit-two-step").textContent;
     expect(text).toContain("783,870,967");
     expect(text).toContain("261,290,322");
-    expect(text).toContain("320,000,000 × 783,870,967 ÷ 2,700,000,000 × 50% = 46,451,612");
+    expect(text).toContain("50% = 46,451,612");
+    expect(text).toContain("50% = 15,483,870");
   });
 
   it("비우면 종전 산식만 보인다", () => {

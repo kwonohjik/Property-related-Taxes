@@ -56,14 +56,14 @@ function PriorBlock({ block, title }: { block: ShortTermReinheritPriorDetail; ti
             <div className="font-semibold">① 재상속분에 대한 전의 상속세 과세가액 상당액</div>
             {perAsset.map((p, i) => (
               <div key={i}>
-                {p.name}: <Amt val={p.priorValue} /> × <Amt val={taxable} /> ÷ <Amt val={priorEstateValue} /> ={" "}
+                {p.name}: <Amt val={p.priorValue} /> × <Frac top={<Amt val={taxable} />} bottom={<Amt val={priorEstateValue} />} /> ={" "}
                 <Amt val={equivalent(p.priorValue)} />
               </div>
             ))}
             <div className="font-semibold">② 공제세액</div>
             {perAsset.map((p, i) => (
               <div key={i}>
-                {p.name}: <Amt val={priorComputedTax} /> × <Amt val={equivalent(p.priorValue)} /> ÷ <Amt val={taxable} /> ×{" "}
+                {p.name}: <Amt val={priorComputedTax} /> × <Frac top={<Amt val={equivalent(p.priorValue)} />} bottom={<Amt val={taxable} />} /> ×{" "}
                 {(creditRate * 100).toFixed(0)}% = <Amt val={p.credit} />
               </div>
             ))}
