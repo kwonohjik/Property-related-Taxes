@@ -8,6 +8,7 @@ import { familyBusinessDirectYears } from "@/lib/tax-engine/deductions/family-bu
 import { INH } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import { validateFamilyBusinessEnterpriseSize } from "@/lib/calc/inheritance-validate-items";
 import { familyBusinessAssetShares, familyBusinessValuesFor, linkedAssetIds, resolveFamilyBusinessHeirIds } from "@/lib/tax-engine/deductions/family-business-value";
+import { familyBusinessAssetValuation, needsFamilyBusinessLeasedValue } from "@/lib/tax-engine/deductions/family-business-value";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import type { EstateItem, Heir, InheritanceDeductionInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -42,7 +43,7 @@ export function familyBusinessYearsIssue(
 }
 
 /**
- * 추가 가업의 규모·매출 — 기업마다 판정하므로 기본값 없이 묻는다(상증법 §18의2①, 2016년은 §18②1).
+ * 추가 가업의 개인·법인 구분과 규모·매출 — 기업마다 판정하므로 기본값 없이 묻는다(상증법 §18의2①, 2016년은 §18②1).
  * ⑧·⑫·4단계 진행이 함께 쓴다. 공제액 직접 입력과 빈 행(재산·금액 없음)은 묻지 않는다. path는 familyBusiness 기준.
  */
 export function additionalBusinessSizeIssues(
@@ -57,6 +58,8 @@ export function additionalBusinessSizeIssues(
     const issue = (field: string, message: string) => [
       { path: ["additionalFamilyBusinesses", i, field], message: `${businessName(b, i)} — ${message}` },
     ];
+    if (b.businessType === undefined)
+      return issue("businessType", "개인사업인지 법인인지 고르세요. 지분 요건은 법인 가업에만 적용합니다 (상증령 §15③1호).");
     if (b.enterpriseSize === undefined) {
       const basis = appliesScaleUpRequirement(deathDate) ? "상증법 §18②1" : "상증령 §15①②";
       return issue("enterpriseSize", `기업 규모(중소기업·중견기업)를 고르세요. 규모 요건은 기업마다 판정합니다 (${basis}).`);
@@ -65,6 +68,30 @@ export function additionalBusinessSizeIssues(
     if (!message) return [];
     const revenueField = usesPriorYearRevenue(deathDate) ? "priorYearRevenue" : "averageRevenue3Y";
     return issue(b.enterpriseSize === "sme" ? "totalAssets" : revenueField, message);
+  });
+}
+
+/**
+ * 개인가업의 임대 중인 자산 — 임대 부분 가액을 비워 두면 임대분까지 공제되므로 묻는다(없으면 0).
+ * ⑧·⑫·4단계 진행이 함께 쓴다. 공제액 직접 입력은 자산을 읽지 않아 묻지 않는다. path는 InheritanceTaxInput 기준.
+ */
+export function familyBusinessLeasedValueIssues(
+  di: Pick<InheritanceDeductionInput, "familyBusiness" | "familyBusinessDirectAmount"> | undefined,
+  estateItems: EstateItem[],
+  deathDate: string | undefined,
+): FamilyBusinessInputIssue[] {
+  if (!di?.familyBusiness || (di.familyBusinessDirectAmount ?? 0) > 0) return [];
+  return estateItems.flatMap((item, i) => {
+    if (!needsFamilyBusinessLeasedValue(item)) return [];
+    const issue = (message: string) => [
+      { path: ["estateItems", i, "familyBusinessLeasedValue"], message: `${item.name?.trim() || `자산 ${i + 1}`} — ${message}` },
+    ];
+    const leased = item.familyBusinessLeasedValue;
+    if (leased === undefined)
+      return issue("가업 자산에 임대료·임대보증금이 있습니다. 재산 카드의 「가업」에서 임대 부분 가액을 입력하세요 (임대한 부분이 없으면 0 · 상증령 §15⑤1호).");
+    const value = familyBusinessAssetValuation(item, deathDate);
+    if (leased > value) return issue(`임대 부분 가액이 평가액 ${value.toLocaleString("ko-KR")}원보다 큽니다.`);
+    return [];
   });
 }
 

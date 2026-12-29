@@ -27,6 +27,9 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { needsFamilyBusinessLeasedValue } from "@/lib/tax-engine/deductions/family-business-value";
 import type { AssetCategory, EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessCategory } from "@/lib/tax-engine/types/inheritance-family-business.types";
 
@@ -131,6 +134,7 @@ export function FamilyBusinessCategorySection({
             onUpdate({
               ...item,
               familyBusinessCategory: undefined,
+              familyBusinessLeasedValue: undefined,
               corporateNonBusinessAssets: undefined,
               corporateTotalAssets: undefined,
             });
@@ -157,6 +161,19 @@ export function FamilyBusinessCategorySection({
           <p className="text-micro text-amber-700 dark:text-amber-300 bg-amber-100/60 dark:bg-amber-900/30 rounded p-2">
             ⓘ {FB_CATEGORY_OPTIONS.find((o) => o.value === item.familyBusinessCategory)?.description}
           </p>
+          {needsFamilyBusinessLeasedValue(item) && (
+            <div className="space-y-1" data-testid="fb-leased-value">
+              <CurrencyInput
+                label="임대 부분 가액"
+                value={item.familyBusinessLeasedValue === undefined ? "" : String(item.familyBusinessLeasedValue)}
+                onChange={(v) => onUpdate({ ...item, familyBusinessLeasedValue: v === "" ? undefined : parseAmount(v) })}
+              />
+              <p className="text-micro text-amber-700 dark:text-amber-300">
+                임대한 부분은 가업에 직접 사용하는 자산이 아니어서 공제에서 뺍니다(상증령 §15⑤1호). 임대한 부분이 없으면 0을
+                입력하세요. 한 건물을 나누는 방법(면적·기준시가 비율)은 확인 필요입니다. 2017.2.7. 이후 상속은 임대보증금을 담보채무로도 뺍니다.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -348,8 +348,10 @@ export const presumedInheritanceItemSchema = z.object({
 export const farmingInheritanceInputSchema = z.object({
   type: z.enum(["personal", "corporate"]),
   decedentEightYearFarming: z.boolean(),
+  decedentFarmingAnsweredYears: z.union([z.literal(2), z.literal(8)]).optional(),
   decedentResidenceMet: z.boolean(),
   decedentCorporateMet: z.boolean().optional(),
+  decedentCorporateAnsweredYears: z.union([z.literal(2), z.literal(8)]).optional(),
   heirIsAdult: z.boolean(),
   heirTwoYearFarming: z.boolean(),
   heirResidenceMet: z.boolean(),

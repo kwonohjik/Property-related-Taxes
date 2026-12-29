@@ -1,6 +1,7 @@
 /**
- * 가업이 둘 이상일 때의 기업별 판정 — 규모(상증법 §18의2①·상증령 §15①②, 2016년은 상증법 §18②1),
- * 대표이사 취임 요건(상증령 §15③2호라목)과 기회발전특구 면제(§15㉕ 후단 「개별 기업별로 적용 여부를 판단」).
+ * 가업이 둘 이상일 때의 기업별 판정 — 업종·규모(상증법 §18의2①·상증령 §15①②, 2016년은 상증법 §18②1),
+ * 피상속인 지분·재직과 상속인 종사·임원·대표이사 취임(상증령 §15③ — 「해당 기업」·「영위기간」),
+ * 기회발전특구 면제(§15㉕ 후단 「개별 기업별로 적용 여부를 판단」).
  * 엔진(공제·200% 판정)과 입력 화면 미리보기가 함께 쓴다. 규모·매출 시기 헬퍼도 여기 둔다.
  */
 import { OFZ_POSTMGMT_FROM } from "../credits/family-business-postmgmt-input";
@@ -76,19 +77,62 @@ export function isOfzExemptBusiness(
     && b.ofzWorkforceRatio50PlusMet === true;
 }
 
-/** 기업 하나만 빼면 되는 사유 — 다른 사유(업종·피상속인·상속인 등)는 공제 전체에 걸린다 */
+/** 기업 하나만 빼면 되는 사유 — 다른 사유(상속인의 나이·지위, 비거주자 등)는 공제 전체에 걸린다 */
 export type FamilyBusinessExclusionReason = Extract<
   FamilyBusinessIneligibleReason,
-  "enterprise_size_exceeded" | "scale_up_from_sme_unconfirmed" | "heir_ceo_not_scheduled" | "medium_other_estate_exceeds_200pct"
+  | "industry_not_eligible"
+  | "enterprise_size_exceeded"
+  | "scale_up_from_sme_unconfirmed"
+  | "decedent_majority_share_failed"
+  | "decedent_ceo_requirement_failed"
+  | "heir_engagement_short"
+  | "heir_officer_not_appointed"
+  | "heir_ceo_not_scheduled"
+  | "medium_other_estate_exceeds_200pct"
 >;
 
 const PER_BUSINESS_REASONS: ReadonlySet<FamilyBusinessIneligibleReason> = new Set<FamilyBusinessExclusionReason>([
+  "industry_not_eligible",
+  "decedent_majority_share_failed",
+  "decedent_ceo_requirement_failed",
+  "heir_engagement_short",
+  "heir_officer_not_appointed",
   "enterprise_size_exceeded",
   "scale_up_from_sme_unconfirmed",
   "heir_ceo_not_scheduled",
   "medium_other_estate_exceeds_200pct",
 ]);
 export const isPerBusinessReason = (r: FamilyBusinessIneligibleReason) => PER_BUSINESS_REASONS.has(r);
+
+type BusinessRequirementFields = NonNullable<FamilyBusinessInheritanceInput["additionalFamilyBusinesses"]>[number] | FamilyBusinessInheritanceInput;
+
+/**
+ * 기업마다 판정하는 요건. 상속인의 나이·지위는 사람에게 한 번 보고, 배우자 충족 간주·65세 이전 사망(2년 종사 면제)은
+ * 모든 기업에 같이 적용한다.
+ *
+ * @param person 주 가업 입력 — 위 사람 사정을 읽는다
+ */
+export function businessRequirementReasons(
+  b: BusinessRequirementFields,
+  person: Pick<FamilyBusinessInheritanceInput, "spouseFulfillsRequirements" | "decedentEarlyDeath">,
+  deathDate: string | undefined,
+): { decedentSide: FamilyBusinessExclusionReason[]; heirSide: FamilyBusinessExclusionReason[] } {
+  const decedentSide: FamilyBusinessExclusionReason[] = [];
+  if (!b.isEligibleIndustry) decedentSide.push("industry_not_eligible");
+  if (exceedsEnterpriseSize(b, deathDate)) decedentSide.push("enterprise_size_exceeded");
+  if (lacksScaleUpConfirmation(b, deathDate)) decedentSide.push("scale_up_from_sme_unconfirmed");
+  if (b.businessType === "corporate" && !b.decedentMajorShareholdingMet) decedentSide.push("decedent_majority_share_failed");
+  if (!b.decedentCEORequirementMet) decedentSide.push("decedent_ceo_requirement_failed");
+
+  const heirSide: FamilyBusinessExclusionReason[] = [];
+  if (!person.spouseFulfillsRequirements) {
+    if (!(b.heirTwoYearEngagement || person.decedentEarlyDeath === true)) heirSide.push("heir_engagement_short");
+    if (!b.heirOfficerByFilingDeadline) heirSide.push("heir_officer_not_appointed");
+    // 라목 — 기회발전특구 특례를 갖춘 가업은 면제(§15㉕)
+    if (!isOfzExemptBusiness(b, deathDate) && !b.heirCEOWithinTwoYears) heirSide.push("heir_ceo_not_scheduled");
+  }
+  return { decedentSide, heirSide };
+}
 
 export interface JudgedBusiness {
   /** 0 = 주 가업, k = 추가 가업 k번째 */
@@ -103,7 +147,7 @@ export interface JudgedBusiness {
 }
 
 /**
- * @param fb 요건을 자동판정한 입력(`resolveFamilyBusinessInput`) — 대표이사 취임 여부는 상속인 기준이라 모든 기업이 같다
+ * @param fb 요건을 자동판정한 입력(`resolveFamilyBusinessInput`) — 주 가업의 요건과 상속인 사정
  * @param assetIds 「가업상속 재산」으로 분류한 자산 카드 전체
  * @returns 주 가업 + 재산이나 금액이 있는 추가 가업 (빈 행은 판정하지 않는다)
  */
@@ -121,12 +165,15 @@ export function judgeFamilyBusinesses(
     key: number,
     ids: string[],
   ): JudgedBusiness => {
-    const ofzExempt = isOfzExemptBusiness(b, deathDate);
-    const reasons: FamilyBusinessExclusionReason[] = [];
-    if (exceedsEnterpriseSize(b, deathDate)) reasons.push("enterprise_size_exceeded");
-    if (lacksScaleUpConfirmation(b, deathDate)) reasons.push("scale_up_from_sme_unconfirmed");
-    if (!fb.spouseFulfillsRequirements && !ofzExempt && !fb.heirCEOWithinTwoYears) reasons.push("heir_ceo_not_scheduled");
-    return { key, operatingYears: b.operatingYears, medium: b.enterpriseSize === "medium", ofzExempt, reasons, assetIds: ids };
+    const { decedentSide, heirSide } = businessRequirementReasons(b, fb, deathDate);
+    return {
+      key,
+      operatingYears: b.operatingYears,
+      medium: b.enterpriseSize === "medium",
+      ofzExempt: isOfzExemptBusiness(b, deathDate),
+      reasons: [...decedentSide, ...heirSide],
+      assetIds: ids,
+    };
   };
   return [
     judge(fb, 0, assetIds.filter((id) => !linked.has(id))),

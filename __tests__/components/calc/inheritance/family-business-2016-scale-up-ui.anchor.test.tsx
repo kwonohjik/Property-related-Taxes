@@ -8,6 +8,7 @@ import { radioValues } from "../../_helpers/radio-values";
 import { FamilyBusinessEligibilitySection } from "@/components/calc/inheritance/FamilyBusinessEligibilitySection";
 import { FamilyBusinessDetailCard } from "@/components/calc/results/deduction-breakdown/FamilyBusinessDetailCard";
 import type { FamilyBusinessDeductionDetail, FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 afterEach(cleanup);
 
@@ -31,7 +32,7 @@ const section = (deathDate: string, fb: FamilyBusinessInheritanceInput, onChange
 };
 const text = () => document.body.textContent ?? "";
 const row = (over: Partial<Additional> = {}): Additional => ({
-  operatingYears: 25, businessValue: 300 * E, totalAssets: 1000 * E, priorYearRevenue: 2000 * E, averageRevenue3Y: 2000 * E, ...over,
+  ...FB_ADDITIONAL_MET, operatingYears: 25, businessValue: 300 * E, totalAssets: 1000 * E, priorYearRevenue: 2000 * E, averageRevenue3Y: 2000 * E, ...over,
 });
 
 describe("주 가업 확인 칸", () => {

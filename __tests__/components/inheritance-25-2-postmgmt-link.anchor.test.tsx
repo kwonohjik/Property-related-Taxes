@@ -18,6 +18,7 @@ import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { InheritancePostMgmtNotices } from "@/components/calc/results/inheritance/InheritancePostMgmtNotices";
 import type { Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 /** 과세가액 10억499,999 · 공제 10억 · 한도 = 과세가액 → 최저한 적용 전 과세표준 499,999 (taxBase 0) */
 const stub = {
@@ -176,7 +177,7 @@ describe("가업 사후관리 링크 — 가업 둘", () => {
           heirOfficerByFilingDeadline: true, heirCEOWithinTwoYears: true, unrelatedAssetsAcknowledged: true,
           postManagementAcknowledged: true, heirId: "A",
           additionalFamilyBusinesses: [
-            { operatingYears: 12, businessValue: 0, estateItemIds: ["창고"], label: "비밀상호", enterpriseSize: "sme", totalAssets: 1000 * E },
+            { ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 0, estateItemIds: ["창고"], label: "비밀상호", enterpriseSize: "sme", totalAssets: 1000 * E },
           ],
         },
       },

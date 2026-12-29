@@ -69,7 +69,9 @@
       "appliedExceptions": [
         "156-2-5-replacement-house"
       ],
-      "undetermined": false
+      "undetermined": [
+        "156-2-5-small-project-era-unverified"
+      ]
     },
     "bucket": "match",
     "note": "match. 현행 규칙: 소득세법 시행령 §156의2⑤는 「1세대」 기준 — 대체주택을 조합원과 동일세대원인 배우자 명의로 취득해도 적용. 구성: 재개발 대상 A 2010-03-15, 인가 2019-10-15, 배우자 명의 대체주택 2020-04-15·60개월 거주, 완성 2025-09-15, 양도 2026-05-15, 비조정·양도가 8억. 관측: 비과세(156-2-5)."

@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { deriveFBDecedentCEO } from "@/lib/tax-engine/deductions/family-business";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import type { DebtItem, EstateItem, FamilyBusinessInheritanceInput, Heir, InheritanceDeductionInput, InheritanceTaxInput, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 const E = 100_000_000;
 const child = (id: string): Heir => ({ id, relation: "child", name: id, birthDate: "1980-01-01", isHeir: true });
@@ -105,7 +106,7 @@ describe("추가 가업 (N-19 · 상증령 §15④)", () => {
   const main = stock(100 * E, undefined, { id: "가주식" });
   const second = stock(50 * E, undefined, { id: "나주식" });
   const items = [main, second, cash(30 * E)];
-  const fb = (extra: object) => ({ operatingYears: 30, additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, ...extra }] });
+  const fb = (extra: object) => ({ operatingYears: 30, additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 0, ...extra }] });
 
   it("연결한 자산은 추가 가업으로 옮겨 한 번만 센다 → 150억 · 812,860,000", () => {
     const r = run({ heirs: [A], items, fb: fb({ estateItemIds: ["나주식"] }) });
@@ -149,7 +150,7 @@ describe("중견기업 200% 판정 (N-22 · N-65 · 상증령 §15⑥⑦)", () =
   it("추가 가업 몫까지 가업상속 재산가액으로 뺀다 → 적용 30억 · 1,248,875,000", () => {
     const r = run({
       heirs: [A], items: [stock(10 * E, undefined, { id: "가주식" }), stock(20 * E, undefined, { id: "나주식" }), cash(40 * E)],
-      fb: { ...MEDIUM, additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, estateItemIds: ["나주식"] }] },
+      fb: { ...MEDIUM, additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 0, estateItemIds: ["나주식"] }] },
     });
     expect(guard(r)).toMatchObject({ otherEstateNet: 40 * E, exceeded: false });
     expect(pair(r)).toEqual([30 * E, 1_248_875_000]);
@@ -284,7 +285,7 @@ describe("반박 검토에서 재현된 것 (2026-12-25)", () => {
     const items = [stock(500 * E, { A: 500 * E }, { id: "가주식" }), stock(400 * E, { A: 400 * E }, { id: "다주식" }), stock(10 * E, { B: 10 * E }, { id: "나주식" }), cash(20 * E)];
     const fb = (years: number) => ({
       operatingYears: 12,
-      additionalFamilyBusinesses: [{ operatingYears: 20, businessValue: 0, estateItemIds: ["다주식"] }, { operatingYears: years, businessValue: 0, estateItemIds: ["나주식"] }],
+      additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 20, businessValue: 0, estateItemIds: ["다주식"] }, { ...FB_ADDITIONAL_MET, operatingYears: years, businessValue: 0, estateItemIds: ["나주식"] }],
     });
     const longer = run({ items, fb: fb(30) });
     expect(longer.deductionDetail.familyBusinessDeduction).toBe(600 * E);

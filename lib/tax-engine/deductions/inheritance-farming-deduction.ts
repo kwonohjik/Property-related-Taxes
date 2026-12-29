@@ -19,7 +19,7 @@ import type {
   FarmingInheritanceInput,
 } from "../types/inheritance-farming.types";
 import { resolveFarmingDeductionLimit } from "../data/farming-deduction-limit";
-import { resolveFarmingDecedentYears } from "../data/farming-deduction-limit";
+import { farmingYearsAnswerHolds, resolveFarmingDecedentYears } from "../data/farming-deduction-limit";
 import { checkFarmingResidenceCompliance } from "@/lib/calc/farming-residence-check";
 import { getAdjacentSigunguCodes } from "@/lib/geo/administrative-district-adjacency";
 import { farmingWholeTransferCheck } from "@/lib/calc/farming-asset-eligibility";
@@ -104,12 +104,14 @@ export function isHeirIncomeTestExempt(
 function decedentReasons(input: FarmingInheritanceInput, deathDate?: string): string[] {
   const years = resolveFarmingDecedentYears(deathDate);
   if (input.type === "corporate") {
-    return input.decedentCorporateMet
+    return farmingYearsAnswerHolds(input.decedentCorporateMet, input.decedentCorporateAnsweredYears, deathDate)
       ? []
       : [`§16②2호 — 피상속인 법인 ${years}년 경영 + 최대주주 50%+ 미충족`];
   }
   return [
-    ...(input.decedentEightYearFarming ? [] : [`§16②1호가 — 피상속인 ${years}년 직접 영농 종사 미충족`]),
+    ...(farmingYearsAnswerHolds(input.decedentEightYearFarming, input.decedentFarmingAnsweredYears, deathDate)
+      ? []
+      : [`§16②1호가 — 피상속인 ${years}년 직접 영농 종사 미충족`]),
     ...(input.decedentResidenceMet ? [] : ["§16②1호나 — 피상속인 거주지 미충족"]),
   ];
 }

@@ -16,6 +16,7 @@ import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-require
 import { unrealDeathDateMessage } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
 import { additionalBusinessSizeIssues, familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
+import { familyBusinessLeasedValueIssues } from "@/lib/calc/family-business-input-issues";
 import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
@@ -537,6 +538,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       // 추가 가업의 규모·매출 — ⑧·⑫와 같은 함수
       const fbItems = [...form.estateItems, ...form.stockItems];
       for (const iss of additionalBusinessSizeIssues(familyBusinessSent, fbItems, form.deathDate || undefined))
+        errors.push(iss.message);
+      // 임대 중인 가업 자산의 임대 부분 가액 — ⑧·⑫와 같은 함수
+      for (const iss of familyBusinessLeasedValueIssues({ familyBusiness: familyBusinessSent?.familyBusiness, familyBusinessDirectAmount: familyBusinessSent?.familyBusinessDirectAmount }, fbItems, form.deathDate || undefined))
         errors.push(iss.message);
     }
     // 연부연납 (§71·§72) — 활성 시 희망기간·미래율 검증

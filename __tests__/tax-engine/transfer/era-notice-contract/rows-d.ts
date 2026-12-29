@@ -82,10 +82,6 @@ const returnToFarm = (rural: Partial<Rural>, over: Partial<TransferTaxInput> = {
   },
   ...over,
 });
-/** 990㎡ 표기 시기 축 — 귀농주택 2006-05-15 취득 가목(2007-02-28 전). 2016-02-17 전 취득이라 종전 ⑩1호 연고지를 「예」로 둔다(D-85). */
-const farm990 = (over: Partial<TransferTaxInput> = {}) =>
-  returnToFarm({ acquisitionDate: D("2006-05-15"), hometownLocated: "yes" }, { acquisitionDate: D("2001-09-15"), ...over });
-
 type Origin = NonNullable<NonNullable<TransferTaxInput["temporaryTwoHouse"]>["newHouseOrigin"]>;
 /** §155① 일시적 2주택 — 종전주택 `prev` 취득 · 신규 주택 2025-09-15 취득(완공) · 양도 2026-06-15 (new-house-origin.anchor 기본 날짜) */
 const tempTwo = (origin: Origin, prev = "2015-03-15"): Partial<TransferTaxInput> => ({
@@ -194,13 +190,6 @@ export const ROWS_D: EraContractRow[] = [
     decidesWhy: "⑩4호 영농 목적 「모름」으로 귀농주택 특례 불성립 과세 — 가목으로 채우면 일반주택 비과세",
     silent: { input: returnToFarm({ farmlandBasis: "unknown", landAreaSqm: 800 }) },
     silentWhy: "같은 ⑩4호 「모름」이지만 귀농주택 대지 800㎡(⑩3호 660㎡ 초과)로 특례가 확정 불성립 — 채워도 과세(rural-return-to-farm-facts.anchor R-4 축)",
-  },
-  {
-    id: "155-10-4-farmland-area-990-era-unverified",
-    decides: { input: farm990() },
-    decidesWhy: "2007.2.28. 전 취득 귀농주택(가목)의 농지 990㎡ 표기 시기를 현행으로 읽어 귀농주택 특례로 비과세 — 그 독법이 비과세의 전제",
-    silent: { input: farm990({ acquisitionDate: D("2006-01-01"), transferDate: D("2007-06-01") }) },
-    silentWhy: "같은 2006 취득 가목 귀농주택(특례 요건 술어는 충족)이지만 일반주택 보유 1년 5개월로 당시 §154① 보유 3년 미달 — 990㎡ 독법과 무관하게 과세(settled 게이트)",
   },
   {
     id: "155-1-new-house-origin-unconfirmed",

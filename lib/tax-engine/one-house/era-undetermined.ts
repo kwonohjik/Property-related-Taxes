@@ -90,11 +90,8 @@ import {
 } from "./gift-household-notice";
 import {
   checkReturnToFarmFacts,
-  farmland990EraNotice,
-  RURAL_FARMLAND_990_ERA_ID,
   RURAL_FARM_FACTS_UNCONFIRMED_ID,
 } from "./rural-return-to-farm-facts";
-import { qualifiesRuralHouseApartFromDeadline } from "../transfer-tax-exemption-holding";
 import { nonResidentThreeYearReadingsDiverge } from "./non-resident-holding";
 import { CONVERSION_EXEMPTION_CUTOFF } from "../tax-utils";
 import { POP_DECLINE_71_2_UNCONFIRMED_ID, popDeclineUnconfirmedNotice } from "../transfer-reductions/population-decline-71-2";
@@ -170,7 +167,6 @@ export const ERA_UNDETERMINED_IDS = new Set([
   "civil-161-holiday-table-uncovered",
   HWASEONG_WINDOW_NOTICE_ID,
   RURAL_FARM_FACTS_UNCONFIRMED_ID,
-  RURAL_FARMLAND_990_ERA_ID,
   NEW_HOUSE_ORIGIN_UNCONFIRMED_ID,
   NEW_HOUSE_ORIGIN_UNCOLLECTED_ID,
   NEW_HOUSE_PRESALE_HOLDING_ID,
@@ -635,10 +631,6 @@ export function collectEraUndetermined(
         id: RURAL_FARM_FACTS_UNCONFIRMED_ID,
         reason: `${facts.unconfirmed.join(" ")} 확인 필요 — 사실을 확인해 답을 고르면 다시 판정합니다.`,
       });
-    }
-    const n990 = farmland990EraNotice(farm);
-    if (settled && n990 && qualifiesRuralHouseApartFromDeadline(input)) {
-      out.push({ id: RURAL_FARMLAND_990_ERA_ID, reason: n990 });
     }
   }
 

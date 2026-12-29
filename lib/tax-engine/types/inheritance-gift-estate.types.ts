@@ -732,6 +732,8 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
 
   /** 가업상속 자산 분류 (상증령 §15⑤). farmingCategory 동시 선택 시 validate 차단 (asset_dual_category_conflict). 타입: inheritance-family-business.types.ts */
   familyBusinessCategory?: FamilyBusinessCategory;
+  /** [개인가업] 임대 중인 부분의 가액 — 가업상속 재산에서 뺀다. 임대료·보증금이 있으면 ⑧·⑫가 입력을 요구한다(없으면 0) */
+  familyBusinessLeasedValue?: number;
   /** 법인 영농·가업상속 주식 사업무관자산 (시행령 §15⑤2호 + §16⑤2호). corporate_stock일 때만 의미. 타입: inheritance-corporate-non-business.types.ts */
   corporateNonBusinessAssets?: CorporateNonBusinessAssets;
   /**

@@ -16,6 +16,7 @@ import type {
   ViolationEvent,
 } from "@/lib/tax-engine/types/inheritance-family-business-postmgmt.types";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 const E = 100_000_000;
 type Unit = NonNullable<FamilyBusinessPostMgmtInput["businesses"]>[number];
@@ -163,7 +164,7 @@ describe("본 계산 → 사후관리 정보", () => {
       heirOfficerByFilingDeadline: true, heirCEOWithinTwoYears: true, unrelatedAssetsAcknowledged: true,
       postManagementAcknowledged: true, heirId: "A",
       additionalFamilyBusinesses: [
-        { operatingYears: 12, businessValue: 0, estateItemIds: ["창고"], label: "B가업", enterpriseSize: "sme", totalAssets: 1000 * E, ...add },
+        { ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 0, estateItemIds: ["창고"], label: "B가업", enterpriseSize: "sme", totalAssets: 1000 * E, ...add },
       ],
       ...main,
     };

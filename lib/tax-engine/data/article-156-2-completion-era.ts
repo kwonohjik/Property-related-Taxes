@@ -64,3 +64,15 @@ export function resolve1562DeadlineYears(transferDate: Date): 1 | 2 | 3 {
 export function clause4RequiresOneYearGap(rightAcquisitionDate: Date): boolean {
   return rightAcquisitionDate.getTime() >= CLAUSE4_ONE_YEAR_RULE_RIGHT_START.getTime();
 }
+
+/**
+ * ⑤ 대체주택의 「소규모재건축사업**등**」 — 소규모재개발·가로주택정비·자율주택정비사업이 대상에 든 첫 **조합원입주권 취득일**.
+ * 대통령령 제32420호 부칙 제9조 「… 제156조의2제4항제1호ㆍ제2호, 같은 조 제5항 … 의 개정규정은 2022년 1월 1일 이후 취득하는 조합원입주권부터
+ * 적용한다」(부칙 원문 실독 2026-12-29). 그 전 입주권은 재개발·재건축·소규모재건축사업만 대상이다.
+ */
+export const SMALL_HOUSING_PROJECTS_RIGHT_START = new Date("2022-01-01");
+/**
+ * 가로주택정비사업이 처음 생긴 날 — 「도시 및 주거환경정비법」 제2조제2호바목 신설(법률 제11293호 · 2012.8.2. 시행본에 있고 2012.4.15. 시행본에 없음,
+ * 원문 실독 2026-12-29). 자율주택정비·소규모재개발은 이보다 늦다. 이 날 전에 인가된 사업은 위 세 사업일 수 없다.
+ */
+export const SMALL_HOUSING_PROJECTS_INTRODUCED = new Date("2012-08-02");

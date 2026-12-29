@@ -17,6 +17,7 @@ import { resolveArticle89Clause2 } from "./transfer-tax-89-2-exclusion";
 import { article89Clause2PostManagementNotice } from "./transfer-tax-89-2-consequences";
 import { article89ExceptionApplied } from "./transfer-tax-89-2-consequences";
 import { meetsReplacementHouse, replacementNonHouseOriginUndetermined } from "./one-house/replacement-house";
+import { replacementSmallProjectUndetermined } from "./one-house/replacement-house";
 import { buildEraNoticeRelevance } from "./one-house/era-notice-relevance";
 import { returnToFarmPostManagementNotice } from "./one-house/rural-return-to-farm-facts";
 import { resolveHighValueHouseThreshold } from "./one-house/threshold";
@@ -240,6 +241,7 @@ export function checkExemption(
       ...inheritedSpecialOverlapUndetermined(input, appliedExceptions, settled),
       ...mergePredecessorUndetermined(input, appliedExceptions, settled),
       ...replacementNonHouseOriginUndetermined(input, appliedExceptions, settled),
+      ...replacementSmallProjectUndetermined(input, appliedExceptions, settled),
     ],
     unmetExceptions,
     // OH-22 — §154⑤ 단서 재기산 판정 echo(구간 안 1주택 · 이력 입력 시). 결과 카드·계산기 안내가 같은 문장을 쓴다.

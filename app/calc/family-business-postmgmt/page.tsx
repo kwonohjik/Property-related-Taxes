@@ -632,7 +632,9 @@ function FamilyBusinessPostMgmtPageInner() {
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">③ 정규직·총급여 (§18의2⑤4호, 선택)</h2>
         {units && (
-          <p className="text-xs text-muted-foreground">가업이 둘 이상이면 「고용 미달」로 고른 위반 기업의 수치를 입력하세요.</p>
+          <p className="text-xs text-muted-foreground" data-testid="fb-postmgmt-employment-per-business">
+            가업이 둘 이상이면 「고용 미달」로 고른 위반 기업의 수치를 입력하세요. 여러 기업의 고용을 합산해 판정하는지는 확인 필요입니다.
+          </p>
         )}
         <ToggleCard
           tone="sky"

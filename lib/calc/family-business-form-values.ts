@@ -15,7 +15,7 @@ import {
   resolveFamilyBusinessInput,
   substituteCandidate,
 } from "@/lib/tax-engine/deductions/family-business-per-business";
-import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { buildInheritanceEngineItems } from "./inheritance-engine-items";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type {
   FamilyBusinessAssetShare,
@@ -37,7 +37,8 @@ export function familyBusinessFormValues(args: {
 }): FamilyBusinessFormValues | null {
   const heirIds = resolveFamilyBusinessHeirIds(args.heirs, args.fb, args.deathDate);
   if (heirIds.length === 0) return null;
-  const shares = familyBusinessAssetShares(args.estateItems.map(resolveActiveUnlistedValuation), args.heirs, args.deathDate);
+  // 엔진과 같은 입력(무체재산 잔존연수 등 주입)으로 평가한다
+  const shares = familyBusinessAssetShares(buildInheritanceEngineItems(args.estateItems, args.deathDate), args.heirs, args.deathDate);
   return {
     heirIds,
     shares,

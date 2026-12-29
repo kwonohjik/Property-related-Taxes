@@ -5,7 +5,7 @@
  * 근거: __tests__/tax-engine/inheritance/farming-decedent-years-era.anchor.test.ts
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { FarmingEligibilitySection } from "@/components/calc/inheritance/FarmingEligibilitySection";
 import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-farming.types";
@@ -62,5 +62,41 @@ describe("영농 요건 — 피상속인 종사 기간 문구", () => {
     expect(show("2020-02-10")).not.toContain("수용");
     cleanup();
     expect(show("2020-02-11")).toContain("수용 등으로 못 한 기간은 1년 이내만");
+  });
+});
+
+describe("영농 요건 — 상속개시일을 고친 뒤 앞서 켠 2년 답", () => {
+  const title = "상속개시일 8년 전부터 계속 직접 영농 종사 (§16②1호가)";
+  const stale = "앞서 켠 답은 2년 기준입니다";
+  const setup = (answered: 2 | 8) => {
+    const onChange = vi.fn();
+    render(
+      <FarmingEligibilitySection
+        farming={{ ...farming, decedentEightYearFarming: true, decedentFarmingAnsweredYears: answered }}
+        estateItems={[]}
+        heirs={[]}
+        deathDate="2024-01-01"
+        onChange={onChange}
+      />,
+    );
+    const toggle = screen.getByText(title).closest("label")!.querySelector("input,[role=switch],[role=checkbox]") as HTMLElement;
+    return { onChange, toggle };
+  };
+  const isOn = (el: HTMLElement) => (el as HTMLInputElement).checked === true || el.getAttribute("aria-checked") === "true";
+
+  it("꺼진 것으로 보이고 다시 확인하라고 적는다 — 켜면 8년 답으로 남는다", () => {
+    const { onChange, toggle } = setup(2);
+    expect(isOn(toggle)).toBe(false);
+    expect(document.body.textContent).toContain(stale);
+    fireEvent.click(toggle);
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ decedentEightYearFarming: true, decedentFarmingAnsweredYears: 8 }),
+    );
+  });
+
+  it("8년 답은 그대로 켜져 있다", () => {
+    const { toggle } = setup(8);
+    expect(isOn(toggle)).toBe(true);
+    expect(document.body.textContent).not.toContain(stale);
   });
 });

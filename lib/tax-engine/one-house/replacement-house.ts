@@ -30,6 +30,7 @@
  */
 import { isWithinDeadline } from "../civil-period";
 import { resolve1562DeadlineYears } from "../data/article-156-2-completion-era";
+import { SMALL_HOUSING_PROJECTS_INTRODUCED, SMALL_HOUSING_PROJECTS_RIGHT_START } from "../data/article-156-2-completion-era";
 import { isHeirInheritedHouse, isHeirInheritedRight } from "../transfer-inheritance-exclusion";
 import { TRANSFER } from "../legal-codes";
 import { acquiredOnForMerge } from "./merge-composition";
@@ -168,6 +169,36 @@ export function replacementNonHouseOriginUndetermined(
     (r) => r.type === "redevelopment_right" && r.memberOrigin === "original_non_house" && r.acquisitionDate.getTime() < acq,
   );
   return relies ? [{ id: REPLACEMENT_NON_HOUSE_ORIGIN_ID, reason: REPLACEMENT_NON_HOUSE_ORIGIN_NOTICE }] : [];
+}
+
+export const REPLACEMENT_SMALL_PROJECT_ERA_ID = "156-2-5-small-project-era-unverified";
+
+/**
+ * 사업 종류 연혁 — 가로주택정비·자율주택정비·소규모재개발은 2022.1.1. 이후 취득한 입주권부터 ⑤의 대상이다(제32420호 부칙 제9조).
+ * 사업 종류는 입력받지 않으므로 결론은 두고 확인 필요만 알린다(사용자 결정 2026-12-29).
+ *
+ * 🔑 이 세 사업은 관리처분계획 인가가 따로 없다 — 소득세법 §88 9호 「…특례법 제29조에 따른 **사업시행계획인가**로 인하여 취득한 입주자로 선정된 지위」라
+ *    원조합원의 입주권 취득일 = 필수 입력인 사업시행인가일이다(명부 권리 행의 취득일은 원조합원이면 기존주택 취득일이라 쓰지 않는다 ·
+ *    승계취득은 위 경위 판정이 이미 막는다).
+ */
+export function replacementSmallProjectUndetermined(
+  input: ReplacementHouseInput,
+  appliedExceptions: readonly OneHouseAppliedException[],
+  settled: boolean,
+): OneHouseUndetermined[] {
+  const approval = input.replacementHouse?.businessApprovalDate;
+  if (!settled || !approval || !appliedExceptions.some((e) => e.id === "156-2-5-replacement-house")) return [];
+  if (approval.getTime() >= SMALL_HOUSING_PROJECTS_RIGHT_START.getTime()) return [];
+  if (approval.getTime() < SMALL_HOUSING_PROJECTS_INTRODUCED.getTime()) return []; // 세 사업이 생기기 전 인가 — 해당할 수 없다
+  return [
+    {
+      id: REPLACEMENT_SMALL_PROJECT_ERA_ID,
+      reason:
+        `가로주택정비·자율주택정비·소규모재개발사업은 ${fmtDay(SMALL_HOUSING_PROJECTS_RIGHT_START)} 이후 취득한 조합원입주권부터 대체주택 특례(${TRANSFER.REPLACEMENT_HOUSE_156_2_5})의 대상입니다(대통령령 제32420호 부칙 제9조). ` +
+        `입력한 사업시행인가일(${fmtDay(approval)})이 그 전이라, 사업이 이 세 가지 중 하나이면 특례가 적용되지 않습니다. ` +
+        "재개발·재건축·소규모재건축사업인지 확인하세요(확인 필요).",
+    },
+  ];
 }
 
 /** §156의2⑤ 요건을 모두 갖췄는가 — 선언이 없으면 false */

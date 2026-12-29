@@ -24,7 +24,9 @@ import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-d
 import { sumCollateralFinancialDebt } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { priorGiftRelationDeductions } from "@/lib/tax-engine/deductions/inheritance-deduction-limit";
 import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import { computeEffectiveValuation } from "@/lib/calc/estate-item-valuation";
 import { resolveFamilyBusinessAssetValue } from "@/lib/tax-engine/deductions/family-business";
+import { familyBusinessAssetValuation } from "@/lib/tax-engine/deductions/family-business-value";
 import { cohabitHouseholdRequirement } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { isCohabitDeductionEligibleHeir } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { isCohabitHouseItem } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
@@ -261,11 +263,11 @@ export function suggestFamilyBusinessValue(
   const value = eligible.reduce((sum, i) => sum + resolveFamilyBusinessAssetValue(i, deathDate), 0);
   return {
     value,
-    reason: "가업 자산으로 표시한 자산 합산 (법인=사업무관자산·개인가업=담보채무 차감)",
+    reason: "가업 자산으로 표시한 자산 합산 (법인=사업무관자산·개인가업=임대 부분·담보채무 차감)",
     breakdown: eligible.map((i) => {
       const adj = resolveFamilyBusinessAssetValue(i, deathDate);
-      const raw = getValuatedAmount(i, deathDate);
-      const note = adj !== raw ? ` (사업무관자산·담보채무 차감 / 평가 ${formatKrw(raw)}원)` : "";
+      const raw = familyBusinessAssetValuation(i, deathDate);
+      const note = adj !== raw ? ` (사업무관자산·임대 부분·담보채무 차감 / 평가 ${formatKrw(raw)}원)` : "";
       return `${i.name}: ${formatKrw(adj)}원${note}`;
     }).concat([
       `가업재산 합계: ${formatKrw(value)}원`,
@@ -281,7 +283,7 @@ export function suggestFamilyBusinessValue(
 export interface CohabitHouseCandidate {
   itemId: string;
   name: string;
-  /** 상속주택가액 — 상속재산 평가액(getValuatedAmount, §60 시가 우선) */
+  /** 상속주택가액 — 상속재산 평가액(§60 시가 우선 · §61⑤ 임대료환산 · §66 담보채권액 하한) */
   houseValue: number;
 }
 
@@ -310,7 +312,7 @@ const hasCohabitDeductionHeir = (heirs: Heir[], deathDate?: string) =>
 export function suggestCohabitHouseCandidates(
   estateItems: EstateItem[],
   heirs: Heir[],
-  /** 상속개시일 — 평가기준일 (getValuatedAmount와 같은 값) */
+  /** 상속개시일 — 평가기준일 */
   deathDate?: string,
 ): CohabitHouseCandidates {
   const hasCohabitantChild = hasCohabitDeductionHeir(heirs, deathDate);
@@ -322,7 +324,7 @@ export function suggestCohabitHouseCandidates(
     ) {
       continue;
     }
-    const houseValue = getValuatedAmount(item, deathDate);
+    const houseValue = computeEffectiveValuation(item, deathDate);
     if (houseValue <= 0) {
       continue;
     }
@@ -346,7 +348,7 @@ export function suggestCohabitHouseCandidates(
 /**
  * §23의2 상속주택가액 자동도출.
  * - `isCohabitantHouse === true` 단일 주택 자산. 복수면 자동도출 포기(isApplicable=false, §23의2 1세대1주택).
- * - `value = 상속재산 평가액`(getValuatedAmount — §60 시가 → 감정가 → 기준시가 순, **gross — 담보채무 차감 금지**).
+ * - `value = 상속재산 평가액`(computeEffectiveValuation — 상속재산에 넣는 값과 같다, §61⑤·§66 포함. **gross — 담보채무 차감 금지**).
  *   §23의2① 본문이 「상속주택가액」이라 상속재산으로 평가한 가액을 쓴다(종전 standardPrice 고정은 시가만 입력하면
  *   0, 시가·기준시가 둘 다 입력하면 기준시가로 공제했다). securedDebt = mortgageAmount.
  *   ★ E-1: §23의2① 담보채무 차감은 엔진 calcCohabitationDeduction(deductions.ts:294)이 단일 수행.
@@ -357,7 +359,7 @@ export function suggestCohabitHouseCandidates(
 export function deriveCohabitHouseStdPrice(
   estateItems: EstateItem[],
   heirs: Heir[],
-  /** 상속개시일 — 평가기준일 (getValuatedAmount와 같은 값) */
+  /** 상속개시일 — 평가기준일 */
   deathDate?: string,
 ): DeductionSuggestion & { securedDebt: number } {
   const houses = estateItems.filter(isCohabitHouseItem);
@@ -378,7 +380,7 @@ export function deriveCohabitHouseStdPrice(
       securedDebt: 0,
       reason: "동거주택 복수 지정 — 1건만 선택",
       breakdown: houses.map(
-        (h) => `${h.name || "(자산명 미입력)"}: ${formatKrw(getValuatedAmount(h, deathDate))}원`,
+        (h) => `${h.name || "(자산명 미입력)"}: ${formatKrw(computeEffectiveValuation(h, deathDate))}원`,
       ),
       isApplicable: false,
       notes: ["⚠️ §23의2는 1세대 1주택 — 동거주택을 1건만 지정하세요."],
@@ -386,7 +388,7 @@ export function deriveCohabitHouseStdPrice(
   }
 
   const h = houses[0];
-  const houseValue = getValuatedAmount(h, deathDate);
+  const houseValue = computeEffectiveValuation(h, deathDate);
   if (houseValue <= 0) {
     return {
       value: 0,

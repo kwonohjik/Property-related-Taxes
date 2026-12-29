@@ -11,6 +11,7 @@ import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import type { CalculationRecord } from "@/lib/storage/types";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 const E = 100_000_000;
 const A: Heir = { id: "A", relation: "child", name: "A", birthDate: "1980-01-01", isHeir: true };
@@ -44,7 +45,7 @@ const detail = (r: ReturnType<typeof run>) => r.deductionDetail.familyBusinessDe
 const single = [stock("주식", 100 * E), cash(50 * E)];
 const two = [stock("주식", 100 * E), stock("주식2", 300 * E), cash(50 * E)];
 const extra = (over: Partial<Additional> = {}): Additional =>
-  ({ operatingYears: 25, businessValue: 0, estateItemIds: ["주식2"], enterpriseSize: "medium", priorYearRevenue: 2000 * E, averageRevenue3Y: 2000 * E, totalAssets: 1000 * E, ...over });
+  ({ ...FB_ADDITIONAL_MET, operatingYears: 25, businessValue: 0, estateItemIds: ["주식2"], enterpriseSize: "medium", priorYearRevenue: 2000 * E, averageRevenue3Y: 2000 * E, totalAssets: 1000 * E, ...over });
 /** 주 가업 12년 100억 + 추가 가업 25년 300억 */
 const multi = (main: Partial<FamilyBusinessInheritanceInput>, add: Partial<Additional>) =>
   FB({ operatingYears: 12, additionalFamilyBusinesses: [extra(add)], ...main });
@@ -121,10 +122,10 @@ describe("복수 가업 — 기업마다 판정", () => {
     expect(detail(all).excludedBusinesses).toBeUndefined();
   });
 
-  it("주 가업 제외 + 다른 사유(업종)면 0원", () => {
-    const r = at({ isEligibleIndustry: false }, { enterpriseSize: "sme" });
+  it("주 가업 제외 + 공제 전체에 걸리는 사유(상속인 18세 미만)면 0원", () => {
+    const r = at({ heirIsAdult: false, heirIsAdultOverride: false }, { enterpriseSize: "sme" });
     expect(r.deductionDetail.familyBusinessDeduction).toBe(0);
-    expect(detail(r).ineligibleReasons).toEqual(["industry_not_eligible", REASON]);
+    expect(detail(r).ineligibleReasons).toEqual([REASON, "heir_not_adult"]);
   });
 
   it("부표 1·이력 후보 — 뺀 가업의 재산과 상호를 쓰지 않는다", () => {

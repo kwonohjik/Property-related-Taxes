@@ -194,7 +194,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               />
               {detail.heirShare && detail.heirShare.grossValue !== detail.heirShare.receivedValue && (
                 <DetailRow
-                  label={`가업으로 분류한 자산 전체 (${deductsFamilyBusinessSecuredDebt(deathDate) ? "담보채무·" : ""}사업무관자산 차감 후)`}
+                  label={`가업으로 분류한 자산 전체 (${deductsFamilyBusinessSecuredDebt(deathDate) ? "담보채무·" : ""}임대 부분·사업무관자산 차감 후)`}
                   value={formatKRW(detail.heirShare.grossValue)}
                   indent
                   muted

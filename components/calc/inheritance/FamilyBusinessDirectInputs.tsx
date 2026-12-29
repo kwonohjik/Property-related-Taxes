@@ -25,7 +25,7 @@ export function FamilyBusinessDirectInputs({ form, set }: { form: FormState; set
       ? familyBusinessDirectYears({ familyBusiness: fb })
       : undefined;
   // 2017.2.7. 전 상속에는 담보채무를 빼는 규정이 없다 — 자산 평가와 같은 술어
-  const deducted = deductsFamilyBusinessSecuredDebt(form.deathDate) ? "담보채무·사업무관자산" : "사업무관자산";
+  const deducted = deductsFamilyBusinessSecuredDebt(form.deathDate) ? "담보채무·임대 부분·사업무관자산" : "임대 부분·사업무관자산";
   const setYears = (raw: string) => {
     const digits = raw.replace(/\D/g, "");
     set(fb ? { familyBusiness: { ...fb, operatingYears: Number(digits) } } : { familyBusinessYears: digits });
