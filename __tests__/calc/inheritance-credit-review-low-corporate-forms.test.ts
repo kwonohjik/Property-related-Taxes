@@ -124,7 +124,6 @@ describe("N-61 — 영리법인 주주 성명·지분율 합", () => {
     ["성명 공백만", corp([sh({ name: " " })])],
     ["상속인 연결 · 성명 있음", corp([sh({ relation: "heir", heirRef: "a", name: "장남" })])],
     ["상속인 연결 · 저장 성명 빈칸", corp([sh({ relation: "heir", heirRef: "a", name: "" })])],
-    ["연결 끊긴 상속인 · 성명 있음", corp([sh({ relation: "heir", heirRef: "zz", name: "장남" })])],
     ["합 정확히 100%", corp([sh({ shareRatio: 0.7 }), sh({ id: "s2", shareRatio: 0.3 })])],
     ["합 100% · 부동소수 오차", corp(Array.from({ length: 10 }, (_, i) => sh({ id: `s${i}`, shareRatio: 0.1 })))],
     ["합 허용 오차 안", corp([sh({ shareRatio: 0.5 }), sh({ id: "s2", shareRatio: 0.5 + 5e-10 })])],
