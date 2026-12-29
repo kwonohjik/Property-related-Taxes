@@ -280,7 +280,7 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     acquisitionDate: timingResult.acquisitionDate,
   });
   if (shareRateBasis !== undefined && !houseLand) {
-    warnings.push(housingShareRateBasisWarning(shareRateBasis, input.acquisitionOwnershipShare ?? 1));
+    warnings.push(housingShareRateBasisWarning(shareRateBasis, input.acquisitionOwnershipShare ?? 1, effectiveInput.acquisitionCause));
     legalBasis.push(ACQUISITION.HOUSING_SHARE_RATE_BASIS);
   }
   // §11①8호 연혁 — 2020.1.1. 전 취득·법률 제16855호 부칙 제14조면 6억 초과 9억 이하 2% (PR-3)
@@ -591,12 +591,12 @@ function calcAcquisitionTaxOnce(rawInput: AcquisitionTaxInput): AcquisitionTaxRe
     const bgResult = computeBurdenedGiftResult(
       input,
       taxBaseResult.breakdown,
-      taxBase,
+      shareRateBasis ?? taxBase, // 세율 구간 판정 가액 — 지분·부속토지만 취득이면 전체 주택 가액
       resolvedHouseCount,
       timingResult.acquisitionDate,
       effectiveCorpMetro === true,
       natResolution.scope,
-      isFamilySaleSplit ? { rateBasisValue: shareRateBasis ?? taxBase, pre17473: pre17473 !== undefined } : undefined,
+      isFamilySaleSplit ? { pre17473: pre17473 !== undefined } : undefined,
       houseLand,
     );
     acquisitionTax = bgResult.acquisitionTax;
