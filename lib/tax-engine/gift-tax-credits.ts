@@ -195,8 +195,9 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
   let remainingTax = Math.max(0, totalComputedTax - priorPaidCredit - foreignTaxCredit);
 
   // 1.2 구 §41의2② 초과배당 소득세 상당액 공제
+  //     2017.12.31. 이전은 §59와 같은 §56 산출세액에서 빠진다 — §59(㊸)를 먼저 빼고 남은 만큼만(별지 제10호 ㊸ → ㊺).
   const dividend = excessDividend
-    ? resolveExcessDividendIncomeTaxCredit({ ...excessDividend, giftTaxAmount: Math.max(0, totalComputedTax - priorPaidCredit), generationSkipSurcharge })
+    ? resolveExcessDividendIncomeTaxCredit({ ...excessDividend, giftTaxAmount: Math.max(0, totalComputedTax - priorPaidCredit), generationSkipSurcharge, foreignTaxCredit })
     : { amount: 0, warning: undefined };
   const dividendIncomeTaxCredit = Math.min(dividend.amount, remainingTax);
   if (dividendIncomeTaxCredit > 0) {

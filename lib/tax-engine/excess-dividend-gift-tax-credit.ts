@@ -20,6 +20,7 @@ export const EXCESS_DIVIDEND_SURCHARGE_CREDIT_FROM = "2018-01-01";
 /**
  * 구 §41의2② 소득세 상당액을 공제할 수 있는 세액. 2017.12.31. 이전 증여분은 「제56조에 따른 증여세산출세액」에서만
  * 공제하므로 §57 세대생략 할증액은 남는다. ③의 비교 증여세액에는 쓰지 않는다(할증 포함).
+ * §59 외국납부세액공제도 같은 §56 산출세액에서 빠지므로, 할증이 있으면 §59와 합쳐 §56 산출세액(§58 후)까지다.
  */
 export function excessDividendCreditableTax(args: {
   giftDate: string;
@@ -27,9 +28,12 @@ export function excessDividendCreditableTax(args: {
   taxAfterPriorCredit: number;
   /** 이번 회차의 §57 할증세액 */
   surcharge: number;
+  /** 실제로 공제한 §59 외국납부세액 (증여의제 화면은 입력이 없어 생략) */
+  foreignTaxCredit?: number;
 }): number {
-  return args.giftDate.slice(0, 10) < EXCESS_DIVIDEND_SURCHARGE_CREDIT_FROM
-    ? Math.max(0, args.taxAfterPriorCredit - args.surcharge)
+  // 할증이 없으면 §56만의 한도가 곧 전체 세액 — 합계 절단은 호출측의 남은 세액 한도가 한다.
+  return args.giftDate.slice(0, 10) < EXCESS_DIVIDEND_SURCHARGE_CREDIT_FROM && args.surcharge > 0
+    ? Math.max(0, args.taxAfterPriorCredit - args.surcharge - (args.foreignTaxCredit ?? 0))
     : args.taxAfterPriorCredit;
 }
 
@@ -61,6 +65,8 @@ export function resolveExcessDividendIncomeTaxCredit(args: {
   giftTaxAmount: number;
   /** giftTaxAmount에 들어 있는 §57 할증세액 — 2017.12.31. 이전은 공제 대상에서 뺀다 */
   generationSkipSurcharge: number;
+  /** 먼저 공제한 §59 외국납부세액 — 2017.12.31. 이전은 §56 산출세액 한도에서 함께 뺀다 */
+  foreignTaxCredit: number;
 }): { amount: number; warning?: string } {
   const carried = args.items.filter((i) => i.excessDividendIncomeTaxCredit);
   if (carried.length === 0) return { amount: 0 };
@@ -80,12 +86,17 @@ export function resolveExcessDividendIncomeTaxCredit(args: {
       giftDate: args.giftDate,
       taxAfterPriorCredit: args.giftTaxAmount,
       surcharge: args.generationSkipSurcharge,
+      foreignTaxCredit: args.foreignTaxCredit,
     });
     const check = needsPre2018SurchargeCheck(args.giftDate, args.generationSkipSurcharge)
       ? `${EXCESS_DIVIDEND_PRE2018_SURCHARGE_CHECK} 이번 계산의 세대생략 할증액은 ${args.generationSkipSurcharge.toLocaleString("ko-KR")}원입니다.`
       : undefined;
     if (creditable >= carry.amount) return { amount: carry.amount, ...(check && { warning: check }) };
-    const limited = `2017.12.31. 이전 증여분이라 초과배당 소득세 상당액을 §56 산출세액(기납부세액공제 후) ${creditable.toLocaleString("ko-KR")}원까지만 공제했습니다. 세대생략 할증액은 공제하지 않습니다 (2017.12.19. 개정 전 상증법 §41의2②).`;
+    const room =
+      args.foreignTaxCredit > 0
+        ? `§56 산출세액(기납부세액공제 후)에서 외국납부세액공제 ${args.foreignTaxCredit.toLocaleString("ko-KR")}원을 뺀 ${creditable.toLocaleString("ko-KR")}원`
+        : `§56 산출세액(기납부세액공제 후) ${creditable.toLocaleString("ko-KR")}원`;
+    const limited = `2017.12.31. 이전 증여분이라 초과배당 소득세 상당액을 ${room}까지만 공제했습니다. 세대생략 할증액은 공제하지 않습니다 (2017.12.19. 개정 전 상증법 §41의2②${args.foreignTaxCredit > 0 ? "·§59" : ""}).`;
     return { amount: creditable, warning: check ? `${limited} ${check}` : limited };
   }
 
