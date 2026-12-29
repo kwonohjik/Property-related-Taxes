@@ -54,7 +54,8 @@ async function missingAmounts(offset: number) {
   return { missing, pages: doc.numPages };
 }
 
-it.each([0, 477, 495, 513, 540, 600, 660])("표가 위에서 %ipt 내려간 곳에서 시작해도 금액이 모두 나온다", async (offset) => {
+// 715·720 = 열 머리 행이 쪽 맨 아래에 걸리는 위치 — 표를 View로 한 번 더 감싸면 행이 사라졌다(2026-12-29 실측)
+it.each([0, 477, 495, 513, 540, 600, 660, 715, 720])("표가 위에서 %ipt 내려간 곳에서 시작해도 금액이 모두 나온다", async (offset) => {
   expect(amounts.length).toBeGreaterThan(40);
   const { missing, pages } = await missingAmounts(offset);
   expect(missing).toEqual([]);

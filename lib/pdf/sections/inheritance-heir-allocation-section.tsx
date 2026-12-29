@@ -5,7 +5,7 @@
  * 화면 컴포넌트와 동일 `buildSummaryTable` 헬퍼 재사용 (단일 진실).
  */
 
-import React, { type ComponentProps } from "react";
+import React, { Fragment, type ComponentProps } from "react";
 import { Text, View, StyleSheet } from "@react-pdf/renderer";
 import { BESSHI_FONT_STACK } from "@/lib/pdf/fonts";
 import { INH } from "@/lib/tax-engine/legal-codes";
@@ -72,14 +72,22 @@ function CellText(props: ComponentProps<typeof Text>) {
   return <Text {...NO_MID_WORD_BREAK} {...props} />;
 }
 
-const LABEL_WIDTH = "32%"; // 좌측 라벨열
-const TOTAL_WIDTH = "11%"; // 합계
-// 나머지 = 57%를 heirOrder 갯수로 분할
+/**
+ * A4 한 표에 둘 수 있는 상속인 열 수와 열 폭(%). 넘으면 표를 고르게 나눈다.
+ * 7pt 실측: 상속인 칸은 13자(15억)까지 5열, 더 길면(100억 이상) 4열. 합계가 13자를 넘으면 합계 열을 13%로 넓힌다.
+ */
+export function heirColumnLayout(heirCount: number, longestHeirChars: number, longestTotalChars: number) {
+  const tables = Math.max(Math.ceil(heirCount / (longestHeirChars > 13 ? 4 : 5)), 1);
+  const perTable = Math.max(Math.ceil(heirCount / tables), 1);
+  const wideTotal = longestTotalChars > 13;
+  const labelPct = wideTotal ? 31 : 32;
+  const totalPct = wideTotal ? 13 : 11;
+  return { perTable, labelPct, totalPct, heirPct: (100 - labelPct - totalPct) / perTable };
+}
 
 export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
   if (!result.heirAllocationResult || heirs.length === 0) return null;
   const data = buildSummaryTable(result, heirs);
-  const heirColWidth = `${57 / Math.max(data.heirOrder.length, 1)}%`;
 
   const formatRow = (value: number | null, rowId: string): string => {
     if (rowId === "row-s5-burdenRatio") {
@@ -89,9 +97,23 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
     return fmt(value);
   };
 
+  const longest = (values: (number | null)[]) => Math.max(...values.map((v) => fmt(v).length));
+  const { perTable, labelPct, totalPct, heirPct } = heirColumnLayout(
+    data.heirOrder.length,
+    longest(data.rows.flatMap((r) => Object.values(r.perHeir))),
+    longest(data.rows.map((r) => r.total)),
+  );
+  const labelWidth = `${labelPct}%`;
+  const totalWidth = `${totalPct}%`;
+  const heirColWidth = `${heirPct}%`;
+  const tableHeirs = Array.from({ length: Math.max(Math.ceil(data.heirOrder.length / perTable), 1) }, (_, i) =>
+    data.heirOrder.slice(i * perTable, (i + 1) * perTable),
+  );
+  const tableNo = (i: number) => (tableHeirs.length > 1 ? ` (${i + 1}/${tableHeirs.length})` : "");
+
   return (
     <View style={s.section}>
-      <CellText style={s.title}>상속인별 상속세부담액 집계</CellText>
+      <CellText style={s.title}>{`상속인별 상속세부담액 집계${tableNo(0)}`}</CellText>
 
       {data.usedLegalShareFallback && (
         <CellText style={{ fontSize: 7, color: "#7c3aed", marginBottom: 3 }}>
@@ -105,55 +127,68 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
         </CellText>
       ))}
 
-      <View style={s.table}>
-        {/* 헤더 — 행마다 wrap={false}: 최소 높이(minHeight)가 있는 행이 쪽 경계에서 쪼개지면 react-pdf가 그 앞의 행들을 그리지 않는다 */}
-        <View style={[s.row, s.headerRow]} wrap={false}>
-          <CellText style={[s.cellLabel, { width: LABEL_WIDTH }]}>구분</CellText>
-          <CellText style={[s.cellNum, { width: TOTAL_WIDTH }]}>합계</CellText>
-          {data.heirOrder.map((id) => (
-            <CellText
-              key={id}
-              style={[s.cellNum, { width: heirColWidth }]}
-            >
-              {labelOf(id, heirs)}
-            </CellText>
-          ))}
-        </View>
+      {tableHeirs.map((heirIds, i) => {
+        const table = (
+          <View style={s.table}>
+            {/* 헤더 — 행마다 wrap={false}: 최소 높이(minHeight)가 있는 행이 쪽 경계에서 쪼개지면 react-pdf가 그 앞의 행들을 그리지 않는다 */}
+            <View style={[s.row, s.headerRow]} wrap={false}>
+              <CellText style={[s.cellLabel, { width: labelWidth }]}>구분</CellText>
+              <CellText style={[s.cellNum, { width: totalWidth }]}>합계</CellText>
+              {heirIds.map((id) => (
+                <CellText
+                  key={id}
+                  style={[s.cellNum, { width: heirColWidth }]}
+                >
+                  {labelOf(id, heirs)}
+                </CellText>
+              ))}
+            </View>
 
-        {data.rows.map((row) => (
-          <View
-            key={row.rowId}
-            wrap={false}
-            style={[
-              s.row,
-              row.isHeaderGroup ? s.headerGroupRow : {},
-              row.isGroupHeader ? s.headerGroupRow : {},
-              row.isBoldFinal ? s.finalRow : {},
-            ]}
-          >
-            <CellText
-              style={[
-                s.cellLabel,
-                { width: LABEL_WIDTH },
-                row.isGroupChild ? { paddingLeft: 12 } : {},
-              ]}
-            >
-              {row.rowNo ? `${row.rowNo} ${row.label}` : row.label}
-            </CellText>
-            <CellText style={[s.cellNum, { width: TOTAL_WIDTH }]}>
-              {formatRow(row.total, row.rowId)}
-            </CellText>
-            {data.heirOrder.map((id) => (
-              <CellText
-                key={id}
-                style={[s.cellNum, { width: heirColWidth }]}
+            {data.rows.map((row) => (
+              <View
+                key={row.rowId}
+                wrap={false}
+                style={[
+                  s.row,
+                  row.isHeaderGroup ? s.headerGroupRow : {},
+                  row.isGroupHeader ? s.headerGroupRow : {},
+                  row.isBoldFinal ? s.finalRow : {},
+                ]}
               >
-                {formatRow(row.perHeir[id], row.rowId)}
-              </CellText>
+                <CellText
+                  style={[
+                    s.cellLabel,
+                    { width: labelWidth },
+                    row.isGroupChild ? { paddingLeft: 12 } : {},
+                  ]}
+                >
+                  {row.rowNo ? `${row.rowNo} ${row.label}` : row.label}
+                </CellText>
+                <CellText style={[s.cellNum, { width: totalWidth }]}>
+                  {formatRow(row.total, row.rowId)}
+                </CellText>
+                {heirIds.map((id) => (
+                  <CellText
+                    key={id}
+                    style={[s.cellNum, { width: heirColWidth }]}
+                  >
+                    {formatRow(row.perHeir[id], row.rowId)}
+                  </CellText>
+                ))}
+              </View>
             ))}
           </View>
-        ))}
-      </View>
+        );
+        // 첫 표는 View로 감싸지 않는다 — 열 머리가 쪽 맨 아래에 걸리면 react-pdf가 행을 그리지 않았다
+        if (i === 0) return <Fragment key={i}>{table}</Fragment>;
+        // 둘째 표부터는 쪽 경계에서 나뉘지 않게 통째로 둔다(행 수가 고정이라 한 쪽보다 낮다)
+        return (
+          <View key={i} wrap={false} style={{ marginTop: 8 }}>
+            <CellText style={s.title}>{`상속인별 상속세부담액 집계${tableNo(i)}`}</CellText>
+            {table}
+          </View>
+        );
+      })}
 
       <CellText style={s.footer}>
         산출 근거: {INH.TAXPAYER_SHARE}{data.hasCorporate ? "·②" : ""}·§27·§28 · {INH.TAXPAYER_SHARE_RATIO} · 집행기준 19-17-1
