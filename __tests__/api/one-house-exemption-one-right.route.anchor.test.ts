@@ -155,10 +155,11 @@ describe("판정 메뉴 §89①4호 — route", () => {
    * 판정 메뉴의 새 입력 `oneRightExemptionFacts.approvalDate`가 ⑫ Zod → ⑭ Date 변환을 거쳐 엔진에 닿는지.
    * (위 OR-7은 인가일 미입력 = 판정 불가 경로다.)
    */
-  it("[OR-7b] 인가일 2019 → 종전 규정: 2022년 분양권이 있어도 가목 성립", async () => {
+  it("[OR-7b] 인가일 2020 → 종전 규정: 2022년 분양권이 있어도 가목 성립", async () => {
     const { status, json } = await post({
       presaleRights: [rightBody("p1", "presale_right")],
-      oneRightExemptionFacts: { eligibleAtApproval: true, approvalDate: "2019-01-01" },
+      // 취득일(2019-06-01) 뒤 — 앞이면 승계 입주권이라 불성립이다
+      oneRightExemptionFacts: { eligibleAtApproval: true, approvalDate: "2020-01-01" },
     });
     expect(status).toBe(200);
     expect(json.data.oneRightExemption.clause).toBe("ga");

@@ -33,6 +33,7 @@ import { rightThreeYearExceptionCiteText, rightThreeYearExceptionRightKinds } fr
 import { rightDisposalYearsLabel } from "./one-house-era-labels";
 import { memberOriginErrors } from "./right-member-origin-scope";
 import { originalMemberFactErrors } from "./right-member-origin-scope";
+import { rightApprovalOrderWarnings } from "./right-member-origin-scope";
 import { inheritedPresaleRightFactErrors } from "./inherited-presale-right-facts";
 import { coInheritedRightShareErrors } from "./inherited-presale-right-facts";
 import {
@@ -360,6 +361,7 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
   if (judgmentSaleIsHousing(form)) {
     for (const e of memberOriginErrors(form.presaleRights ?? [])) errors.push(err(e.field, e.message));
     for (const e of originalMemberFactErrors(form.presaleRights ?? [], form.transferDate)) errors.push(err(e.field, e.message));
+    for (const w of rightApprovalOrderWarnings(form.presaleRights ?? [])) errors.push({ ...w, severity: "warning" });
   }
   // 상속 분양권 피상속인 취득일 — ④가 싣는 행이면 늘(§89②·§104⑦ 공용 날짜라 양도 자산 게이트가 없다).
   for (const e of inheritedPresaleRightFactErrors(form.presaleRights ?? [])) errors.push(err(e.field, e.message));

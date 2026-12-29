@@ -103,6 +103,7 @@ export function landContributionBlocksOneRight(
 /** 채우지 못한 게이트 — 순서는 판정 메뉴가 사유를 적는 순서다. */
 export type OneRightGateFailure =
   | { code: "approval_undeclared" }
+  | { code: "acquired_after_approval"; acquired: Date; approval: Date }
   | { code: "not_one_household" }
   | { code: "right_count" }
   | { code: "non_resident" }
@@ -124,6 +125,11 @@ export function evaluateOneRightExemptionGates(
   const failures: OneRightGateFailure[] = [];
   // ── 각 목 공통(본문) ──
   if (facts.exemptionEligibleAtApproval !== true) failures.push({ code: "approval_undeclared" });
+  // 본문 「인가일 현재 … 기존주택을 소유하는 세대」 — 인가일 뒤에 취득했으면 조합원으로부터 취득한 승계 입주권이라 선언만으로 성립하지 않는다.
+  //   같은 날은 모순이 아니다(⑧·⑫ `redevOriginalMemberAcquiredAfterApproval`와 같은 비교). 인가일을 모르면 판정하지 않는다.
+  if (facts.approvalDate && input.acquisitionDate > facts.approvalDate) {
+    failures.push({ code: "acquired_after_approval", acquired: input.acquisitionDate, approval: facts.approvalDate });
+  }
   if (input.isOneHousehold !== true) failures.push({ code: "not_one_household" });
   if (input.householdRightCount !== 1) failures.push({ code: "right_count" }); // 「조합원입주권을 1개 보유한 1세대」
   // 양도일 현재 비거주자 — 2020.1.1. 이후 양도분은 §89①4호 배제(소득세법 §121② 단서, `one-house/non-resident.ts`).
