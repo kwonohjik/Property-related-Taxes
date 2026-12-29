@@ -95,7 +95,7 @@ describe("이월과세를 적용한 계산 — 재개발 · §155⑳ 경로도 �
     carryoverTaxation: { giftRegistryDate: new Date(gift), donorAcquisitionDate: new Date(donor), donorAcquisitionPrice: 100_000_000, useEstimatedAcquisition: false, giftTaxAmount: 0, giftDateValuation: 1_450_000_000, donorRelation: "lineal" as const, ...over },
   });
   const consistent = (r: ReturnType<typeof calculateTransferTax>) => {
-    const step = r.steps.find((s) => s.label === "배우자등 이월과세 판정")?.formula; // §155⑳ 경로는 비교 상세를 싣지 않아 판정 단계에서 읽는다
+    const step = r.steps.find((s) => s.label === "배우자등 이월과세 판정")?.formula;
     expect(step).toContain(`Scenario A(결정세액 ${r.determinedTax.toLocaleString("ko-KR")})`);
     expect(step).toContain("A 채택");
     return r;
@@ -131,6 +131,8 @@ describe("이월과세를 적용한 계산 — 재개발 · §155⑳ 경로도 �
           isOneHousehold: true, householdHousingCount: 1, expenses: 0, reductions,
           rentalHousingException: {
             applyException: true, scenario: "A",
+            // 생애 1회 이력 「없음」 — 비우면 비교용 B(증여 2020년 취득)만 ⑳이 불성립해 §97의2②2호로 이월과세가 배제된다
+            priorRentalExemptionHistory: "none",
             rentalUnits: [
               {
                 businessRegistrationDate: new Date("2018-06-01"), rentalRegistrationDate: new Date("2018-06-01"), rentalCategory: "long_general", rentalAcquisitionType: "purchase",

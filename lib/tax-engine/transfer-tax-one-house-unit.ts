@@ -148,7 +148,7 @@ function houseSpouseGiftOf(house: TransferTaxItemInput, result: TransferTaxResul
   const ct = house.carryoverTaxation ?? house.buildingCarryoverTaxation;
   if (!ct || !countsFromSpouseAcquisition(house, ct)) return undefined;
   const applied =
-    // §155⑳ 경로의 결과에는 이월과세 상세가 없어 표지로 본다.
+    // 배우자 이월과세 표지(§155⑳ 경로) — 이월과세 상세가 없는 파트 이월과세도 이것으로 본다.
     result.carryoverTaxationDetail?.adoptedScenario === "A" ||
     result.rentalHousingExceptionDetail?.spouseCarryoverApplied === true ||
     result.splitDetail?.building.carryover?.judgment === "applied";

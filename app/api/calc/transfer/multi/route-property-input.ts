@@ -186,6 +186,11 @@ export function toMultiEngineItem(
     presaleRightNoOtherRight: p.presaleRightNoOtherRight,
     presaleRightAgeOrSpouseMet: p.presaleRightAgeOrSpouseMet,
     residencePeriodMonths: p.residencePeriodMonths,
+    // ⑭ 거주 구간 string → Date — 단건 `engine-input.ts`와 같은 키
+    residenceIntervals: p.residenceIntervals?.map((iv, i) => ({
+      start: toDate(iv.start, `residenceIntervals.${i}.start`),
+      end: toDate(iv.end, `residenceIntervals.${i}.end`),
+    })),
     isRegulatedArea: p.isRegulatedArea,
     wasRegulatedAtAcquisition: p.wasRegulatedAtAcquisition,
     // ⑭ ④와 짝 — 제공 시 엔진이 `isRegulatedByBjdCode()` 정밀 판정을 쓴다(단건 `engine-input.ts:68`).

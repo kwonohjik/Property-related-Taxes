@@ -573,6 +573,8 @@ export function runRentalHousingExceptionStep(
       : {}),
     // 배율 초과분이 남아 있으면 자산 전체가 비과세된 것이 아니다(그 부분은 전액 과세된다).
     isExempt: fullyExempt,
+    // 시나리오 A는 1세대1주택으로 보아 §154①을 적용한다(영 §155⑳) — §89①3호 해당 표지를 일반 경로와 같이 싣는다(소비자: 이월과세 §97의2②2호 · 판정 대조 배지 · §91② 고지).
+    ...(rhe.scenarioId === "RH-A2" ? { isPartialExempt: true } : rhe.scenarioId === "RH-A1" && !fullyExempt ? { isExemptCore: true as const } : {}),
     exemptReason:
       fullyExempt
         ? card ? "주택부수토지 — 1세대1주택 비과세" : phrp154_10Notice ? args.otherExemptReason : `장기임대주택 보유자 거주주택 비과세 (§155⑳${provisoLabel ? ` · ${provisoLabel}` : ""})`

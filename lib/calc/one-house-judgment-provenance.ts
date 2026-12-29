@@ -35,6 +35,7 @@
  */
 import { calculationRepository } from "@/lib/storage/calculation-repository";
 import { oneHouseVerdictLabel } from "./one-house-judgment-verdict";
+import { judgmentMenuOnlyFactLabels } from "./judgment-menu-only-facts";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-form.types";
 import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 
@@ -59,6 +60,8 @@ export type JudgmentProvenance = {
     updatedAt: string;
     /** 「비과세」·「부분 비과세」·「과세」 — 이력 카드·판정 화면과 **같은 술어** */
     verdictLabel: string;
+    /** 판정 메뉴에만 있어 계산기로 넘어오지 않은 사실의 이름(비거주자 등) — 없으면 빈 배열 */
+    menuOnlyFacts: string[];
   } | null;
 };
 
@@ -133,6 +136,7 @@ export async function detectJudgmentProvenance(
       judgedFor: rec.taxLawVersion,
       updatedAt: rec.updatedAt,
       verdictLabel: oneHouseVerdictLabel(rec.resultData),
+      menuOnlyFacts: judgmentMenuOnlyFactLabels(rec.inputData),
     },
   };
 }

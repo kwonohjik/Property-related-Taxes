@@ -96,6 +96,8 @@ const isNonResident = (input: TransferTaxInput): boolean => input.transferorNonR
 /** 세대 1주택인가 — 비과세 판정이 섰거나(고가주택 초과분 과세 포함), 실제 1세대 1주택. 비거주자는 개정 규정에서 빠진다(소득세법 §121②). */
 function isOneHouseSale(input: TransferTaxInput, r: TransferTaxResult): boolean {
   if (isNonResident(input)) return false;
+  // §155⑳은 임대주택을 함께 보유한 세대다 — 부분 비과세 표지가 있어도 실제 1주택일 때만(수도권 이주 감면 조특법 §71의3①2호는 다른 주택이 없어야 한다).
+  if (r.rentalHousingExceptionDetail?.applied === true) return isActualOneHouse(input);
   if (r.isPartialExempt === true || r.isExemptCore === true) return true;
   return isActualOneHouse(input);
 }
