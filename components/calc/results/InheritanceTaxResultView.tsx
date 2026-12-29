@@ -23,6 +23,7 @@ import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { BesshiBuppyo1Section } from "@/components/calc/inheritance/besshi-buppyo-1";
 import { BesshiBuppyo2Section } from "@/components/calc/inheritance/besshi-buppyo-2";
 import { DeductionBesshiFormsSection } from "@/components/calc/inheritance/deduction-besshi";
+import { BesshiBuppyo32Section } from "@/components/calc/inheritance/besshi-buppyo-3-2";
 import { BesshiBuppyo4Section } from "@/components/calc/inheritance/besshi-buppyo-4";
 import { BesshiBuppyo5Section } from "@/components/calc/inheritance/besshi-buppyo-5";
 import { InheritanceFilingFormTable } from "@/components/calc/results/InheritanceFilingFormTable";
@@ -424,6 +425,21 @@ export function InheritanceTaxResultView({
             deathDate={deathDate}
             decedentName={decedentName}
             decedentResidentNumber={decedentResidentNumber}
+          />
+        </PrintSection>
+      )}
+
+      {/* 별지 제9호서식 부표 3의2 — 배우자 상속공제 명세서 (A4 세로) */}
+      {heirs && availablePrintIds.has("besshi-buppyo-3-2") && (
+        <PrintSection id="besshi-buppyo-3-2" selectedIds={selectedPrintIds}>
+          <BesshiBuppyo32Section
+            result={result}
+            heirs={heirs}
+            estateItems={estateItems ?? []}
+            priorGifts={priorGifts ?? []}
+            debtItems={debtItems}
+            legacyFuneralDebt={legacyFuneralDebt}
+            deathDate={deathDate}
           />
         </PrintSection>
       )}
