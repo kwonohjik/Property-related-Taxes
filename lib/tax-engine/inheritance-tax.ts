@@ -552,7 +552,7 @@ function computeInheritanceTax(
   allBreakdown.push({
     label: "결정세액",
     amount: finalTax,
-    note: "= 산출세액 + 세대생략할증 - 영리법인 면제 - 세액공제",
+    note: `= 산출세액 + 세대생략할증${(corporateExemption?.amount ?? 0) > 0 ? " - 영리법인 공제·면제" : ""} - 세액공제`,
   });
 
   // Phase B5: summaryTable 조립 (PDF 표8 합계행 echo, 산식 변경 0)
