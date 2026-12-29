@@ -18,6 +18,7 @@ import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCar
 import { priorGiftTaxFieldValue } from "@/components/calc/prior-gift/meta";
 import type { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
 
 export function GiftRowInheritanceTaxField({
@@ -91,6 +92,12 @@ export function GiftRowInheritanceTaxField({
                   다른 부모(증여자가 조부모이면 그 배우자)의 증여와 합산 신고한 회차는 자동값이 맞지 않습니다 — 합산 산출세액을 증여재산가액
                   비율로 나눠 피상속인이 증여한 몫만 넣고(재산세과-1658, 2008.7.15.), 과세표준도 피상속인이 증여한 몫만 넣으세요. 인수한 채무가
                   있으면 나누는 기준은 확인 필요입니다.
+                </li>
+              )}
+              {!gift.specialTreatmentType && (
+                <li>
+                  앞 증여에 증여세 재해손실공제({GIFT.DISASTER_DEDUCTION})가 있었으면 자동값은 그 손실분을 합산에서 다시 빼지 않은
+                  값입니다. 다시 빼는지를 직접 정한 법령·해석례는 찾지 못했습니다(확인 필요) — 이 회차 신고서의 산출세액을 확인해 넣으세요.
                 </li>
               )}
               <li>과세표준을 「직접 입력」으로 바꿔도 이 칸은 따라 바뀌지 않습니다 — 신고서 값으로 함께 고치세요.</li>
