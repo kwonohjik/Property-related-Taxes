@@ -9,6 +9,7 @@ import { INITIAL_FORM, type FormState } from "@/components/calc/inheritance/shar
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir, InheritanceDeductionInput, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 const E = 100_000_000;
 const heirs: Heir[] = ["A", "B"].map((id) => ({ id, relation: "child", name: id, birthDate: "1980-01-01", isHeir: true }));
@@ -59,8 +60,8 @@ describe.each(MODES)("%s — ⑧과 ⑫가 같다", (_mode, di) => {
 });
 
 describe("규칙", () => {
-  const yearsOnly: Row = { operatingYears: 20, businessValue: 0 };
-  const underTenWithValue: Row = { operatingYears: 9, businessValue: 50 * E };
+  const yearsOnly: Row = { ...FB_ADDITIONAL_MET, operatingYears: 20, businessValue: 0 };
+  const underTenWithValue: Row = { ...FB_ADDITIONAL_MET, operatingYears: 9, businessValue: 50 * E };
 
   it.each(MODES.slice(2))("%s — 연수만 있는 행과 10년 미만 + 가액은 막지 않는다", (_mode, di) => {
     for (const row of [yearsOnly, underTenWithValue]) expect(run(di, row)).toEqual({ screen: null, server: [] });
@@ -79,7 +80,7 @@ describe("규칙", () => {
 
 /** 추가 가업마다 규모 칸 (상증법 §18의2① 기업별) — ⑧·⑫·4단계 진행이 같은 문구 */
 describe("추가 가업의 규모·매출", () => {
-  const base: Row = { operatingYears: 20, businessValue: 0, estateItemIds: ["창고"] };
+  const base: Row = { ...FB_ADDITIONAL_MET, operatingYears: 20, businessValue: 0, estateItemIds: ["창고"] };
   const stepErrors = (row: Row, deathDate: string, over: Partial<FormState> = {}) =>
     collectStepErrors(4, {
       ...INITIAL_FORM, decedentType: "resident", deathDate, heirs, estateItems: [factory("공장"), factory("창고")],
@@ -118,7 +119,7 @@ describe("추가 가업의 규모·매출", () => {
 
   it("공제액 직접 입력·연수만 있는 행은 묻지 않는다", () => {
     expect(stepErrors(base, "2026-06-01", { familyBusinessDirectAmount: "500000000" })).toEqual([]);
-    expect(stepErrors({ operatingYears: 20, businessValue: 0 }, "2026-06-01")).toEqual([]);
+    expect(stepErrors({ ...FB_ADDITIONAL_MET, operatingYears: 20, businessValue: 0 }, "2026-06-01")).toEqual([]);
     for (const [, di] of MODES.slice(2)) expect(run(di, base)).toEqual({ screen: null, server: [] });
   });
 });

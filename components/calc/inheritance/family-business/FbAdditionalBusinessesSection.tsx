@@ -36,6 +36,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { FbAdditionalBusinessScaleFields } from "./FbAdditionalBusinessScaleFields";
+import { FbAdditionalBusinessRequirementFields } from "./FbAdditionalBusinessRequirementFields";
 
 export type AdditionalFamilyBusiness = NonNullable<FamilyBusinessInheritanceInput["additionalFamilyBusinesses"]>[number];
 
@@ -73,6 +74,9 @@ interface Props {
   sizeMissing?: boolean;
   /** 공제액 직접 입력 — 요건·순차공제를 계산하지 않는다 */
   hidePreview?: boolean;
+  /** 주 가업에서 입력한 상속인 사정 — 추가 가업의 요건 칸에도 같이 적용한다 */
+  spouseFulfills?: boolean;
+  decedentEarlyDeath?: boolean;
 }
 
 export function FbAdditionalBusinessesSection({
@@ -89,6 +93,8 @@ export function FbAdditionalBusinessesSection({
   excludedKeys,
   sizeMissing = false,
   hidePreview = false,
+  spouseFulfills = false,
+  decedentEarlyDeath = false,
 }: Props) {
   const isActive = value !== undefined;
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -122,7 +128,9 @@ export function FbAdditionalBusinessesSection({
   const hasData = list.some(
     (b) =>
       b.operatingYears > 0 || b.businessValue > 0 || b.estateItemIds?.length || (b.label ?? "").trim() || b.enterpriseSize ||
-      b.isInOpportunityDevelopmentZone || b.ofzWorkforceRatio50PlusMet,
+      b.isInOpportunityDevelopmentZone || b.ofzWorkforceRatio50PlusMet || b.businessType || b.isEligibleIndustry ||
+      b.decedentMajorShareholdingMet || b.decedentCEORequirementMet || b.heirTwoYearEngagement ||
+      b.heirOfficerByFilingDeadline || b.heirCEOWithinTwoYears,
   );
 
   const handleToggleOn = () => onChange([{ operatingYears: 0, businessValue: 0 }]);
@@ -161,8 +169,8 @@ export function FbAdditionalBusinessesSection({
       {isActive && (
         <div className="rounded-md border border-sky-200 bg-sky-50/40 dark:bg-sky-950/10 dark:border-sky-800 p-3 space-y-3">
           <p className="text-caption text-sky-700 dark:text-sky-300">
-            주 가업(위에서 입력한 가업)에 더해 추가 가업을 입력하세요. 규모·대표이사 취임 요건은 기업마다 판정하고,
-            업종·지분·재직 등 나머지 요건은 충족한 것으로 봅니다. 여기서 고른 자산은 주 가업에서 빠집니다.
+            주 가업(위에서 입력한 가업)에 더해 추가 가업을 입력하세요. 업종·지분·재직·상속인 요건·규모는 기업마다
+            판정하며, 요건을 갖추지 못한 가업은 그 가업만 공제에서 빠집니다. 여기서 고른 자산은 주 가업에서 빠집니다.
           </p>
 
           {list.map((b, idx) => (
@@ -258,6 +266,16 @@ export function FbAdditionalBusinessesSection({
                 )}
               </div>
               {/* 직접 입력한 공제액에는 요건을 판정하지 않는다 */}
+              {!hidePreview && (
+                <FbAdditionalBusinessRequirementFields
+                  idx={idx}
+                  business={b}
+                  deathDate={deathDate}
+                  spouseFulfills={spouseFulfills}
+                  decedentEarlyDeath={decedentEarlyDeath}
+                  onChange={(patch) => updateItem(idx, patch)}
+                />
+              )}
               {!hidePreview && (
                 <FbAdditionalBusinessScaleFields
                   idx={idx}

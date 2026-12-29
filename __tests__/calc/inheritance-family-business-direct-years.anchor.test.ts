@@ -26,6 +26,7 @@ import type {
   InheritanceDeductionInput,
   InheritanceTaxInput,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 const CHILD = { id: "c1", name: "자녀", relation: "child", birthDate: "1990-01-01", gender: "male" } as Heir;
 const CASH = { id: "e1", category: "cash", name: "현금", marketValue: 100_000_000_000 };
@@ -117,7 +118,7 @@ describe("공제 직접 입력액 550억 — 경영 연수별 한도", () => {
   });
 
   it("객체 12년 + 추가 가업 30년 + 직접 550억 — 가장 긴 연수의 한도 600억", async () => {
-    const familyBusiness = { ...FB, additionalFamilyBusinesses: [{ operatingYears: 30, businessValue: 100 * EOK }] };
+    const familyBusiness = { ...FB, additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 30, businessValue: 100 * EOK }] };
     // 화면에 안 보이는 familyBusinessYears는 객체가 있으면 쓰지 않는다
     const r = await calc(input("2026-06-01", { familyBusiness, familyBusinessDirectAmount: CLAIM, familyBusinessYears: 1 }));
     const d = r.deductionDetail.familyBusinessDetail;

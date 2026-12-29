@@ -43,7 +43,7 @@ export function familyBusinessYearsIssue(
 }
 
 /**
- * 추가 가업의 규모·매출 — 기업마다 판정하므로 기본값 없이 묻는다(상증법 §18의2①, 2016년은 §18②1).
+ * 추가 가업의 개인·법인 구분과 규모·매출 — 기업마다 판정하므로 기본값 없이 묻는다(상증법 §18의2①, 2016년은 §18②1).
  * ⑧·⑫·4단계 진행이 함께 쓴다. 공제액 직접 입력과 빈 행(재산·금액 없음)은 묻지 않는다. path는 familyBusiness 기준.
  */
 export function additionalBusinessSizeIssues(
@@ -58,6 +58,8 @@ export function additionalBusinessSizeIssues(
     const issue = (field: string, message: string) => [
       { path: ["additionalFamilyBusinesses", i, field], message: `${businessName(b, i)} — ${message}` },
     ];
+    if (b.businessType === undefined)
+      return issue("businessType", "개인사업인지 법인인지 고르세요. 지분 요건은 법인 가업에만 적용합니다 (상증령 §15③1호).");
     if (b.enterpriseSize === undefined) {
       const basis = appliesScaleUpRequirement(deathDate) ? "상증법 §18②1" : "상증령 §15①②";
       return issue("enterpriseSize", `기업 규모(중소기업·중견기업)를 고르세요. 규모 요건은 기업마다 판정합니다 (${basis}).`);

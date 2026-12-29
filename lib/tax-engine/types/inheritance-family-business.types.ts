@@ -135,7 +135,8 @@ export interface FamilyBusinessInheritanceInput {
   /**
    * 추가 가업 목록 — 피상속인이 둘 이상의 독립된 가업을 영위한 경우 (PR-4).
    * 주 가업(본 객체의 operatingYears + 가업가액)에 더해 영위연수·가업상속재산가액만 입력.
-   * 각 추가 가업은 §15③ 요건을 충족함을 전제(요건 개별 판정은 후속). 미입력·빈 배열 = 단일 가업(기존 동작).
+   * 업종·지분·재직·상속인 요건·규모는 기업마다 판정한다(18세·상속인 여부·배우자 충족 간주·65세 이전 사망은 한 번).
+   * 미입력·빈 배열 = 단일 가업(기존 동작).
    * 총한도 = 가장 긴 기업 한도, 영위연수 내림차순 순차 공제 (상증칙 §5).
    */
   additionalFamilyBusinesses?: Array<{
@@ -147,6 +148,15 @@ export interface FamilyBusinessInheritanceInput {
     estateItemIds?: string[];
     /** 표시용 라벨 (예: "B 제조법인"). 계산 미사용. */
     label?: string;
+    /** 개인사업·법인 — 지분 요건은 법인만(⑧·⑫가 요구) */
+    businessType?: "individual" | "corporate";
+    /** 이 가업의 요건 확인 칸 — 끈(빈) 칸은 미충족. 주 가업의 같은 이름 칸과 뜻이 같다 (상증령 §15①~③) */
+    isEligibleIndustry?: boolean;
+    decedentMajorShareholdingMet?: boolean;
+    decedentCEORequirementMet?: boolean;
+    heirTwoYearEngagement?: boolean;
+    heirOfficerByFilingDeadline?: boolean;
+    heirCEOWithinTwoYears?: boolean;
     /** 이 가업의 규모 — 기업마다 판정한다(⑧·⑫가 요구). 공제액 직접 입력은 묻지 않는다 */
     enterpriseSize?: "sme" | "medium";
     /** 2016년 상속의 중견기업 — 주 가업의 `scaleUpFromSmeConfirmed`와 같은 확인 */

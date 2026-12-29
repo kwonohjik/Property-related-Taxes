@@ -130,6 +130,15 @@ test("IL-1: 추가 가업은 규모·매출을 채워야 계산되고, 걸린 �
   await group.getByTestId("fb-additional-assets-0").getByText("제2공장", { exact: true }).click();
   await expect(group.getByTestId("fb-additional-linked-value-0")).toContainText("5,000,000,000");
 
+  // 요건 확인 칸은 기업마다 — 대표이사 취임만 끈 채 둔다
+  const requirements = group.getByTestId("fb-additional-requirements-0");
+  await requirements.getByRole("radio", { name: "개인사업" }).click();
+  for (const name of [/별표 업종/, /대표자 재직/, /2년 이상 종사/, /임원 취임/]) {
+    const toggle = requirements.getByRole("switch", { name });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+  }
+
   // 규모를 안 고르면 막힌다
   await calculate(page);
   await expect(stepError(page)).toContainText("추가 가업 1 — 기업 규모(중소기업·중견기업)를 고르세요");
@@ -195,7 +204,11 @@ test("IL-2: 결과 링크로 들어간 사후관리 계산기 — 위반 기업�
     familyForm({
       heirCEOAppointDate: "2027-06-01",
       additionalFamilyBusinesses: [
-        { operatingYears: 12, businessValue: 0, estateItemIds: ["제2공장"], enterpriseSize: "sme", totalAssets: 1000 * E },
+        {
+          operatingYears: 12, businessValue: 0, estateItemIds: ["제2공장"], enterpriseSize: "sme", totalAssets: 1000 * E,
+          businessType: "individual", isEligibleIndustry: true, decedentCEORequirementMet: true,
+          heirTwoYearEngagement: true, heirOfficerByFilingDeadline: true, heirCEOWithinTwoYears: true,
+        },
       ],
     }),
   );

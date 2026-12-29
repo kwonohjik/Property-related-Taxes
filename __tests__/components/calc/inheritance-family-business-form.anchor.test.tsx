@@ -31,6 +31,7 @@ import type { FormState } from "@/components/calc/inheritance/shared";
 import { FamilyBusinessDetailCard } from "@/components/calc/results/deduction-breakdown/FamilyBusinessDetailCard";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { runInheritanceForm } from "./_inheritance-form-harness";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 afterEach(() => {
   cleanup();
@@ -70,7 +71,7 @@ describe("폼 → API → 결과", () => {
 
   it("공제액을 직접 입력하면 요건·순차공제 미리보기를 내지 않는다", async () => {
     const r = await runInheritanceForm(
-      form({ additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, estateItemIds: ["공장"] }] }, [factory("공장", 100 * E, { heirAllocations: split({ 갑: 50 * E, 을: 50 * E }) }), cash], { deathDate: "2016-06-01", familyBusinessDirectAmount: String(10 * E) }),
+      form({ additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 0, estateItemIds: ["공장"] }] }, [factory("공장", 100 * E, { heirAllocations: split({ 갑: 50 * E, 을: 50 * E }) }), cash], { deathDate: "2016-06-01", familyBusinessDirectAmount: String(10 * E) }),
     );
     expect(r.result.deductionDetail.familyBusinessDeduction).toBe(10 * E);
     expect(r.step4).toContain("요건 판정과 순차공제는 계산에 쓰지 않습니다");
@@ -79,7 +80,7 @@ describe("폼 → API → 결과", () => {
 
   it("추가 가업에 연결한 자산 · 공동 가업상속인이 본문에 실려 간다", async () => {
     const r = await runInheritanceForm(
-      form({ coHeirIds: ["을"], additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, estateItemIds: ["창고"], enterpriseSize: "sme", totalAssets: 1000 * E }] }, [factory("공장", 100 * E), factory("창고", 50 * E), cash]),
+      form({ coHeirIds: ["을"], additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 0, estateItemIds: ["창고"], enterpriseSize: "sme", totalAssets: 1000 * E }] }, [factory("공장", 100 * E), factory("창고", 50 * E), cash]),
     );
     expect(r.sent.deductionInput.familyBusiness).toMatchObject({ coHeirIds: ["을"], additionalFamilyBusinesses: [{ estateItemIds: ["창고"], enterpriseSize: "sme", totalAssets: 1000 * E }] });
     expect(r.result.deductionDetail.familyBusinessDeduction).toBe(150 * E);
@@ -131,7 +132,7 @@ describe("입력 화면", () => {
 
   it("계산이 0인 입력을 충족이라고 하지 않는다 — 2016.2.5. 전 분할 · 비거주자", () => {
     const items = [factory("공장", 100 * E, { heirAllocations: split({ 갑: 50 * E, 을: 50 * E }) }), factory("창고", 10 * E)];
-    render(<Section init={FB({ additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, estateItemIds: ["창고"] }] })} items={items} deathDate="2015-06-01" />);
+    render(<Section init={FB({ additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 0, estateItemIds: ["창고"] }] })} items={items} deathDate="2015-06-01" />);
     expect(text()).toContain("상속인 1명이 가업 전부를 상속해야 합니다");
     expect(screen.getByTestId("fb-multi-preview-ineligible")).toBeTruthy();
     cleanup();
@@ -199,7 +200,7 @@ describe("입력 화면", () => {
   it("추가 가업 — 자산을 고르면 금액 칸 대신 받은 몫이 나오고, 다른 가업에서는 고를 수 없다 (N-19)", () => {
     let last = FB();
     const items = [factory("공장", 100 * E), factory("창고", 50 * E, { heirAllocations: split({ 갑: 20 * E, 을: 30 * E }) })];
-    render(<Section init={FB({ additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0 }, { operatingYears: 11, businessValue: 0 }] })} items={items} onFb={(v) => (last = v)} />);
+    render(<Section init={FB({ additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 0 }, { ...FB_ADDITIONAL_MET, operatingYears: 11, businessValue: 0 }] })} items={items} onFb={(v) => (last = v)} />);
     fireEvent.click(within(screen.getByTestId("fb-additional-assets-0")).getByRole("switch", { name: /창고/ }));
     expect(last.additionalFamilyBusinesses![0].estateItemIds).toEqual(["창고"]);
     expect(screen.getByTestId("fb-additional-linked-value-0").textContent).toContain("2,000,000,000");

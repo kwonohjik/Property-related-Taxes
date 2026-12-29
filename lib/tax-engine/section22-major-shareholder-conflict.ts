@@ -39,6 +39,9 @@ function familyBusinessDeclares(di: DeclarationInput, deathDate: string | undefi
   if ((di.familyBusinessDirectAmount ?? 0) > 0) return true;
   const fb = di.familyBusiness;
   if (!fb) return (di.familyBusinessValue ?? 0) > 0;
+  // 추가 가업은 기업별 확인 칸
+  if (fb.additionalFamilyBusinesses?.some((b) => b.businessType === "corporate" && b.decedentMajorShareholdingMet === true))
+    return true;
   return (
     fb.businessType === "corporate" &&
     !!deathDate &&
