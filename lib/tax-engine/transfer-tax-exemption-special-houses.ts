@@ -94,7 +94,7 @@ export function inheritedBothPoolsExcluded(input: Pick<TransferTaxInput, "inheri
 }
 
 /**
- * 2주택 전제 §155 특례(①·④⑤·⑥·⑦·⑧)의 **공용 주택 수 게이트** — 「각각 1개씩 소유(2주택)」이고 ②③ 동시 제외로 세 특례가
+ * 2주택 전제 특례(§155①·④⑤·⑥·⑦·⑧ · §155의2②)의 **공용 주택 수 게이트** — 「각각 1개씩 소유(2주택)」이고 ②③ 동시 제외로 세 특례가
  * 되지 않을 것. 비과세 · 중과 15호 의제 · 판정 보류(pending)가 같은 술어를 쓴다.
  */
 export function twoHouseSpecialCountHolds(
