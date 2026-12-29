@@ -85,9 +85,10 @@ export function ComputedTaxDetailCard({
               값이 0인 항은 적지 않는다. */}
           <DetailRow
             label={
-              `배부대상 산출세액 = ⑦ − 영리법인 사전증여 증여세액공제 ${formatKRW(corpPriorCredit)}` +
+              "배부대상 산출세액 = ⑦" +
+              (corpPriorCredit > 0 ? ` − 영리법인 사전증여 증여세액공제 ${formatKRW(corpPriorCredit)}` : "") +
               (nonPayerNaturalGiftCredit > 0
-                ? ` − 상속인 외 자 증여세액공제 ${formatKRW(nonPayerNaturalGiftCredit)}`
+                ? ` − 상속인·수유자 외 자 증여세액공제 ${formatKRW(nonPayerNaturalGiftCredit)}`
                 : "")
             }
             value={formatKRW(distributable)}
