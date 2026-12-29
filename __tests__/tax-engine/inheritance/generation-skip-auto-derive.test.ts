@@ -253,8 +253,8 @@ describe("§27 세대생략 할증 자동 도출", () => {
       const granddaughterRow = result.generationSkipDetail.rows.find(
         (r) => r.heirId === "heir-granddaughter-c",
       );
-      // 분자 = 유증 300M + §13 가산 사전증여 100M = 400M
-      expect(granddaughterRow?.numerator).toBe(400_000_000);
+      // 분자 = 유증 300M (§13 가산 사전증여 100M 제외 — 서면4팀-1447 회신 2)
+      expect(granddaughterRow?.numerator).toBe(300_000_000);
     }
   });
 

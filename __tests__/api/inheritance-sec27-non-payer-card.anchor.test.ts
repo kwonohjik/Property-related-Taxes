@@ -87,7 +87,7 @@ describe("§27 분모 — 카드로 고른 상속인·수유자 아닌 수증자
     expect(d.excludedGifts).toBe(100_000_000);
     expect(d.denominator).toBe(manual.generationSkipDetail!.denominator);
     expect(d.denominator).toBe(json.result.taxableEstateValue - 100_000_000);
-    expect(d.rows[0].surcharge).toBe(surchargeOf(d.computedTax, 300_000_000, d.denominator));
+    expect(d.rows[0].surcharge).toBe(surchargeOf(d.computedTax, 100_000_000, d.denominator));
     expect(json.result.summaryTable?.surchargeTargetTaxableValue).toBe(d.denominator);
     expect([d.denominator, d.computedTax, d.rows[0].surcharge]).toEqual(MEASURED_DIL);
   });
@@ -126,4 +126,4 @@ describe("§27 분모 — 카드로 고른 상속인·수유자 아닌 수증자
 });
 
 // [분모, 산출세액, 할증] — 분모 = 과세가액 1,295,000,000 − 며느리 1억. 종전(분모에 남음)은 1,295,000,000.
-const MEASURED_DIL = [1_195_000_000, 58_000_000, 4_368_200];
+const MEASURED_DIL = [1_195_000_000, 58_000_000, 1_456_066];

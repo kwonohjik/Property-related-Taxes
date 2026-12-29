@@ -214,10 +214,10 @@ describe("세대생략 할증 중 문화유산 몫 (서면4팀-1746 둘째 문�
     expect(a.perHeir.g1.culturalDeferralShare ?? 0).toBe(0);
     expect(a.perHeir.s1.culturalDeferralShare).toBe(185_415_548); // 할증 몫 42,788,203 포함 — 할증을 부담하지 않는 배우자에게 넘어감
     expect(a.culturalDeferralRedistributed).toBe(185_415_548);
-    expect(r.creditDetail.filingCredit).toBe(9_931_367);
+    expect(r.creditDetail.filingCredit).toBe(9_161_180);
     expect(sumPerHeir(r, (h) => h.filingCredit)).toBe(r.creditDetail.filingCredit);
     expect(sumPerHeir(r, (h) => h.finalTax)).toBe(r.finalTax);
-    expect(r.finalTax).toBe(506_529_759);
+    expect(r.finalTax).toBe(481_627_023);
   });
 
   it("대습상속 손자(§27 단서, 할증 0)는 할증 몫 0 — 징수유예 = 기본 몫", () => {

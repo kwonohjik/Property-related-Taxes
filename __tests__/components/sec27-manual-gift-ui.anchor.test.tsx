@@ -137,6 +137,7 @@ describe("결과 §27 산식 — 분모 차감 행(D1) · 비율 상한 · 할�
     expect(exempt).not.toContain("추정상속재산");
     cleanup();
     render(<GenerationSkipFormulaRows detail={{ ...base, rows: [{ ...base.rows[0], presumedPart: 50_000_000 }] }} />);
-    expect(screen.getByTestId("generation-skip-formula-rows").textContent).toContain("유증·상속분(비과세·불산입 제외) + 추정상속재산 + §13 내 사전증여");
+    expect(screen.getByTestId("generation-skip-formula-rows").textContent).toContain("유증·상속분(비과세·불산입 제외) + 추정상속재산");
+    expect(screen.getByTestId("generation-skip-formula-rows").textContent).toContain("사전증여 200,000,000원은 넣지 않음");
   });
 });

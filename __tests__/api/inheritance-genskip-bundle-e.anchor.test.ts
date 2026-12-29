@@ -252,9 +252,10 @@ describe("N-34 — 상속받은 재산이 없으면 할증하지 않는다(재�
     const r = await calc(body("2026-03-05", [KID, GRAND], [item("현금", "cash", 2_000_000_000, { k: 2_000_000_000 })], { gifts: [giftTo("g", 300_000_000, 40_000_000, "2023-03-01")] }));
     expect([r.generationSkipSurcharge, r.finalTax]).toEqual([0, 502_460_000]);
   });
-  it("유증이 있으면 증여분도 분자에 넣고 「서면4팀-1447 확인 필요」를 알린다(사용자 결정 2026-12-16 유지)", async () => {
+  it("유증이 있어도 사전증여는 분자에서 빼고 알린다(서면4팀-1447 회신 2 · 사용자 결정 2026-12-29)", async () => {
     const r = await calc(body("2025-10-01", [KID, GRAND], [item("현금", "cash", 2_000_000_000, { k: 1_500_000_000, g: 500_000_000 })], { gifts: [giftTo("g", 200_000_000, 20_000_000, "2022-08-01")] }));
-    expect(r.generationSkipDetail!.rows[0].numerator).toBe(700_000_000);
+    expect(r.generationSkipDetail!.rows[0].numerator).toBe(500_000_000);
+    expect(r.generationSkipDetail!.rows[0].priorGiftPart).toBe(200_000_000);
     expect(inheritanceResidualWarnings(r).filter((x) => x.includes("서면4팀-1447") && x.includes("확인 필요"))).toHaveLength(1);
   });
 });
@@ -279,7 +280,7 @@ describe("N-33 — 자녀가 모두 포기해 상속인이 된 손자녀의 추�
       presumedItems: [presumed(600_000_000, { g: 480_000_000 })], gifts: [giftTo("g", 200_000_000, 20_000_000, "2022-08-01")],
     }));
     expect(r.generationSkipDetail!.rows[0].noInheritedProperty).toBeUndefined();
-    expect(r.generationSkipDetail!.rows[0].numerator).toBe(200_000_000);
+    expect(r.generationSkipDetail!.rows[0]).toMatchObject({ numerator: 0, priorGiftPart: 200_000_000, surcharge: 0 });
   });
 });
 
@@ -316,5 +317,20 @@ describe("N-35 — 상속인 없이 세대생략 수유자만 있고 추정상�
     const b = body("2025-11-10", [GRAND], [item("현금", "cash", 1_200_000_000, { g: 1_200_000_000 })], { presumedItems: [presumed(100_000_000)] });
     expect(fe8(b)).toBeNull();
     expect((await post(b)).status).toBe(200);
+  });
+});
+
+describe("서면4팀-1447 사례 — 상속 20억(손자A 유증 5억) · 상속인 증여 5억 · 손자A·B 증여 각 5억", () => {
+  it("분모 = 과세가액 − 손자B 증여, 분자 = 손자A 유증 5억 (장례비 최소 500만원 반영)", async () => {
+    const heirs = [KID, GRAND, { id: "b", name: "손자B", relation: "other", birthDate: "2000-01-01" } as Heir];
+    const gifts = [
+      { ...giftTo("k", 500_000_000, 0, "2020-01-01"), isHeir: true, beneficiaryType: "heir" },
+      giftTo("g", 500_000_000, 0, "2023-01-01"),
+      { ...giftTo("b", 500_000_000, 0, "2023-01-01"), beneficiaryType: undefined },
+    ];
+    const r = await calc(body("2026-07-01", heirs, [item("현금", "cash", 2_000_000_000, { k: 1_500_000_000, g: 500_000_000 })], { gifts }));
+    expect(r.generationSkipDetail!.denominator).toBe(2_995_000_000);
+    expect(r.generationSkipDetail!.rows[0]).toMatchObject({ numerator: 500_000_000, priorGiftPart: 500_000_000 });
+    expect(r.generationSkipSurcharge).toBe(Math.floor((r.computedTax * 3 * 500_000_000) / (2_995_000_000 * 10)));
   });
 });
