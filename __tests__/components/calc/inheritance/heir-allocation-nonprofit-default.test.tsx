@@ -72,7 +72,7 @@ describe("[비영리법인·기본값·2열] HeirAllocationInput", () => {
     ]);
   });
 
-  it("U-4: 상속재산 유증(includeForProfitCorporate) → 영리법인도 분배 후보 (§3의2② 면제는 엔진)", () => {
+  it("U-4: 상속재산 유증(includeForProfitCorporate) → 영리법인도 분배 후보 (§3의2① 면제는 엔진)", () => {
     render(
       <HeirAllocationInput
         allocations={[]}

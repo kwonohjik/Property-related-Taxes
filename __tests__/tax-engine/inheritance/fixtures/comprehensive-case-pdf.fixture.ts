@@ -92,7 +92,7 @@ export const EXAMPLE_HEIRS: Heir[] = [
     id: HEIR_ID.corporate,
     name: "M사",
     isHeir: false,
-    corporateGiftComputedTax: 150_000_000, // §3의2② 면제 한도용
+    corporateGiftComputedTax: 150_000_000, // §3의2① 면제 한도용
   },
 ] as Heir[];
 

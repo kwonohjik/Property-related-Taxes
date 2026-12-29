@@ -28,7 +28,8 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.INHERITANCE_TAX_LIABILITY",
     citation: "상증법 §3의2",
-    keywords: ["상속인", "수유자", "각자가 받았거나 받을 재산", "연대하여 납부할 의무"],
+    // 「영리법인은 제외한다」(①) = 화면·신고서가 영리법인 면제 근거로 드는 문언
+    keywords: ["상속인", "수유자", "각자가 받았거나 받을 재산", "연대하여 납부할 의무", "영리법인은 제외한다"],
     keywordMode: "ALL",
   },
   // 납부의무자 범위가 상속개시일로 갈린다(inheritance-corporate-shareholder-era.ts) — 범위가 다시 바뀌면 여기서 잡는다

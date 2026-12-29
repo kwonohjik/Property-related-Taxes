@@ -134,7 +134,7 @@ export const priorGiftSchema = z
   .superRefine((data, ctx) => {
     // 영리법인 사전증여 필수요건 (동기화 지점 ⑨)
     // 공유 헬퍼 checkCorporateGiftRule 단일진실 — client validatePriorGift(⑧)와 동일 규칙
-    // 법령 근거: §13①2호(상속인 아닌 자) · §4의2③(법인세 부과 시 증여세 미부과) · §3의2②(면제 한도)
+    // 법령 근거: §13①2호(상속인 아닌 자) · §4의2③(법인세 부과 시 증여세 미부과) · §3의2①(면제 한도)
     const corpError = checkCorporateGiftRule(data);
     if (corpError !== null) {
       ctx.addIssue({

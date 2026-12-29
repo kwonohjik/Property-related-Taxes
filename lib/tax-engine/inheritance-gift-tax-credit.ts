@@ -266,13 +266,16 @@ export interface InheritanceTaxCreditParams {
    */
   deathDate?: string;
   /**
-   * 영리법인 면제세액 (§3의2②). §69①2호 "산출세액에서 공제·감면되는 금액"에 해당 →
+   * 영리법인 면제세액 (§3의2①). §69①2호 "산출세액에서 공제·감면되는 금액"에 해당 →
    * 신고세액공제 기준세액에서 차감. 배부 발동 시(Path A)는 inheritance-tax.ts STEP 13.5가
    * 배부표 합으로 덮어쓰므로 본 값은 배부 미발동(Path B) fallback 정합용.
    * 기본 0 (영리법인 사전증여 없음).
    */
   corporateExemptionAmount?: number;
-  /** corporateExemptionAmount 중 영리법인 사전증여분 §28 증여세액공제 — 특례·§29·§30 상한에서 먼저 뺀다. 기본 0. */
+  /**
+   * corporateExemptionAmount 중 영리법인 사전증여분 §28 증여세액공제 — 특례·§29·§30 상한에서 먼저 뺀다. 기본 0.
+   * §29·§30 상한에서는 나머지 면제분(유증 면제·사전증여분 공제 초과액)도 뺀다(Q-8).
+   */
   corporatePriorGiftCredit?: number;
   /**
    * §74 징수유예액 — §69①1호 「제74조에 따라 징수를 유예받은 금액」을 신고세액공제 기준에서 차감.
@@ -293,6 +296,12 @@ export interface InheritanceTaxCreditParams {
   /** 피상속인 거주 구분 — §29는 「거주자의 사망으로 상속세를 부과하는 경우」만. 미전달 = 거주자 */
   decedentType?: "resident" | "non_resident";
 }
+
+/** §29·§30 한도에서 영리법인 면제를 빼서 공제가 줄었을 때의 안내 (Q-8, 사용자 결정 2026-12-29) */
+export const CORPORATE_EXEMPTION_CREDIT_LIMIT_NOTICE =
+  "영리법인 면제세액을 외국납부·단기재상속세액공제의 한도에서 뺐습니다" +
+  "(한도 = 산출세액(세대생략 할증 제외) − 증여세액공제 − 영리법인 공제·면제. 단기재상속은 여기서 외국납부세액공제도 뺍니다). " +
+  "법령 문언은 이 한도에서 영리법인 면제를 뺀다고 말하지 않고, 면제와 세액공제의 순서를 직접 정한 규정·해석례는 찾지 못해 확인 필요입니다.";
 
 /**
  * 상속세 세액공제 전체 계산 (적용 순서 강제)
@@ -381,6 +390,9 @@ export function calcInheritanceTaxCredits(
   //   말하지 않는다. 할증 제외는 §26 정의어 「상속세산출세액」과 할증을 괄호로 따로 넣는 §69①의 대비에 따른 해석이다
   //   (§30③과 같은 기준으로 통일 — 사용자 결정 2026-12-28 Q-2). 할증·특례 증여세를 직접 다룬 해석례는 찾지 못했다(확인 필요).
   const taxCreditCap = Math.max(0, computedTax - giftTaxCredit - corporatePriorGiftCredit);
+  // §29·§30은 영리법인 면제분(유증 면제·사전증여분 공제 초과액)도 뺀 나머지까지 (사용자 결정 2026-12-29 Q-8).
+  //   §29·§30③ 문언은 영리법인 면제를 말하지 않고, 면제와 공제의 순서를 직접 정한 규정·해석례는 찾지 못했다(확인 필요).
+  const corporateExemptedTax = Math.max(0, corporateExemptionAmount - corporatePriorGiftCredit);
   // §30의5⑩(§30의6⑤ 준용)은 §28②만 배제 → §28① 단서(제척기간 만료·과세가액 5억 이하)는 특례에도 적용
   const specialExcluded = isGiftCreditExcludedByEstateThreshold(taxableEstateValue, deathDate);
   const specialTaxPaidTotal = specialExcluded ? 0 : filterCreditableGifts(specialPriorGifts).reduce(
@@ -411,7 +423,7 @@ export function calcInheritanceTaxCredits(
 
   // 2. 외국납부세액공제 (§29 / 상증령 §21①)
   // 한도 = 상속세산출세액(§26 정의어 — §27 할증 제외, §69①만 괄호로 할증을 넣는다) × (국외 과세표준 ÷ 전체 과세표준).
-  // 실제 공제는 §28(영리법인분 포함)·특례를 뺀 산출세액(할증 제외)까지 — 할증에서는 빼지 않는다(§30과 같은 기준).
+  // 실제 공제는 §28(영리법인분 포함)·특례·영리법인 면제(Q-8)를 뺀 산출세액(할증 제외)까지 — 할증에서는 빼지 않는다(§30과 같은 기준).
   // 비거주자의 상속에는 §29가 없다. ⑧·⑫가 입력을 막고(foreignTaxResidencyIssue), 여기서도 0으로 둔다.
   const foreignResult = calcForeignTaxCredit({
     foreignTaxPaid: decedentType === "non_resident" ? 0 : creditInput.foreignTaxPaid ?? 0,
@@ -420,7 +432,8 @@ export function calcInheritanceTaxCredits(
     overallTaxBase: taxBase ?? 0,
     mode: "inheritance",
   });
-  const foreignCap = taxCreditCap - specialTreatmentCredit;
+  const foreignCapBeforeExemption = taxCreditCap - specialTreatmentCredit;
+  const foreignCap = Math.max(0, foreignCapBeforeExemption - corporateExemptedTax);
   const foreignTaxCredit = Math.min(foreignResult.creditAmount, foreignCap);
   allBreakdown.push(...foreignResult.breakdown);
   if (foreignTaxCredit < foreignResult.creditAmount) {
@@ -429,6 +442,7 @@ export function calcInheritanceTaxCredits(
         giftTaxCredit,
         specialTreatmentCredit,
         corporatePriorGiftCredit,
+        corporateExemptedTax,
         surcharge: generationSkipSurcharge > 0 ? "excluded" : "none",
       })}`,
       amount: foreignTaxCredit,
@@ -446,7 +460,7 @@ export function calcInheritanceTaxCredits(
   remainingTax -= foreignTaxCredit;
 
   // 3. 단기재상속세액공제 (§30) — 상한 = max(0, §26 산출세액 − §28·특례 − §29)(§30③, 할증 제외 · 2003~2019 개시분도 같음).
-  //   영리법인 사전증여분도 §28 공제라 상한에서 뺀다. remainingTax(할증 포함 잔액)도 넘지 않는다. band·재산별 계산·사유 echo는 calcLimitedShortTermReinheritCredit.
+  //   영리법인 사전증여분도 §28 공제라 상한에서 빼고, 영리법인 면제분도 뺀다(Q-8). remainingTax(할증 포함 잔액)도 넘지 않는다. band·재산별 계산·사유 echo는 calcLimitedShortTermReinheritCredit.
   const shortTerm = calcLimitedShortTermReinheritCredit({
     creditInput,
     deathDate,
@@ -455,6 +469,7 @@ export function calcInheritanceTaxCredits(
     foreignTaxCredit,
     remainingTax,
     corporatePriorGiftCredit,
+    corporateExemptedTax,
   });
   const shortTermReinheritCredit = shortTerm.credit;
   const shortTermReinheritDetail = shortTerm.detail;
@@ -462,6 +477,9 @@ export function calcInheritanceTaxCredits(
   for (const law of shortTerm.appliedLaws) appliedLaws.add(law);
   remainingTax -= shortTermReinheritCredit;
   const creditCutByCap = foreignResult.creditAmount - foreignTaxCredit + shortTerm.cutByCap;
+  // 면제를 빼지 않았다면 더 공제했을 때만 — 결과 안내·§29 사유에 쓴다
+  const cutByExemption =
+    foreignTaxCredit < Math.min(foreignResult.creditAmount, foreignCapBeforeExemption) || shortTerm.cutByExemption;
 
   // 4. 신고세액공제 (§69) — 기준세액·과소신고의 신고분은 credits/inheritance-filing-credit.ts
   const filing = calcInheritanceFilingCredit({
@@ -512,11 +530,12 @@ export function calcInheritanceTaxCredits(
       : {}),
     taxCreditCap,
     ...(creditCutByCap > 0 ? { creditCutByCap } : {}),
+    ...(cutByExemption ? { creditLimitCorporateExemption: corporateExemptedTax } : {}),
     totalCredit,
     breakdown: allBreakdown,
     appliedLaws: Array.from(appliedLaws),
     // §69 산식 노출용 echo (UI TaxCreditBreakdownCard 산출근거 펼침) — PR1
-    // §28·§29·§30 + 영리법인 면제(§3의2②) 차감 후·§69 적용 전 값(calcFilingCredit의
+    // §28·§29·§30 + 영리법인 면제(§3의2①) 차감 후·§69 적용 전 값(calcFilingCredit의
     // taxBeforeFilingCredit와 동일). 증여세 경로와 달리 단기재상속공제(§30)까지 반영됨.
     filingCreditBase: filing.filingCreditBase,
     // §69①1호로 기준에서 뺀 §74 징수유예액 echo (산식 표시용 — 옛 이력은 없음)

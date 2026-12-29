@@ -271,7 +271,7 @@ function buildSection69Formula(
   const dividend = credit.excessDividendIncomeTaxCredit ?? 0;
   // 상속세 전용 — 단기재상속세액공제(§30). 증여세는 항상 0이라 분기 비활성(무영향).
   const shortTerm = credit.shortTermReinheritCredit;
-  // 영리법인 면제(§3의2②) — §69①2호 "산출세액에서 공제·감면되는 금액"에 포함 → 기준세액에서 차감.
+  // 영리법인 면제(§3의2①) — §69①2호 "산출세액에서 공제·감면되는 금액"에 포함 → 기준세액에서 차감.
   const corp = corporateExemption;
   // 문화유산 등 징수유예(§74) — §69①1호로 기준세액에서 차감 (상속세 전용, 0이면 항 미표시)
   const cultural = culturalDeferral;
@@ -440,7 +440,7 @@ export interface TaxCreditBreakdownCardProps {
   /** §28 산식 ⑦(할증 전) — GiftTaxResult.computedTax (미전달 시 §28 펼침 미표시) */
   computedTax?: number;
   /**
-   * 영리법인 면제세액 (§3의2②) — §69 신고분 세액 산식에서 차감 항으로 표시.
+   * 영리법인 면제세액 (§3의2①) — §69 신고분 세액 산식에서 차감 항으로 표시.
    * 상속세 전용. 미전달(0) 시 면제 항 미표시 (증여세는 항상 0).
    */
   corporateExemption?: number;
@@ -515,6 +515,7 @@ export function TaxCreditBreakdownCard({
             credit.taxCreditCap === undefined
               ? 0
               : credit.foreignCreditDetail.computedTax - credit.giftTaxCredit - credit.taxCreditCap,
+          corporateExemptedTax: credit.creditLimitCorporateExemption,
           surcharge:
             (credit.totalComputedTaxWithSurcharge ?? 0) <= (computedTax ?? credit.foreignCreditDetail.computedTax)
               ? "none"

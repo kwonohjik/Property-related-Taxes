@@ -19,6 +19,8 @@ export interface ShortTermReinheritPriorForm {
   taxPaid: string;
   priorEstateValue: string;
   priorTaxEquivalent: string;
+  /** 선택 입력 — 옛 이력의 추가 건에는 없다 */
+  priorTaxableValue?: string;
   assets: { name: string; value: string }[];
 }
 
@@ -37,6 +39,7 @@ export function shortTermReinheritExtraPriorsInput(
       isShortTermReinheritPre2020Regime(deathDate) && r.priorTaxEquivalent.trim() !== ""
         ? parseAmount(r.priorTaxEquivalent)
         : undefined,
+    priorTaxableValue: parseAmount(r.priorTaxableValue ?? "") || undefined,
     assets: shortTermReinheritAssetsInput(r.assets),
   }));
 }

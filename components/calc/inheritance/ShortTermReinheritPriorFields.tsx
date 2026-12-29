@@ -115,6 +115,18 @@ export function ShortTermReinheritPriorFields({
 
           )}
 
+          <FieldCard
+            label="전의 상속세 과세가액 (선택)"
+            hint="전의 상속세 과세가액 = 총상속재산 − 공과금 등 + 증여재산가액. 1차 상속의 금액입니다. 넣으면 결과 산식을 §30②1호의 두 단계(과세가액 상당액 → 공제세액)로 보여 줍니다. 서로 지워지는 값이라 공제액은 달라지지 않습니다."
+          >
+            <CurrencyInput
+              label="전의 상속세 과세가액"
+              hideLabel
+              value={value.priorTaxableValue ?? ""}
+              onChange={(v) => onChange({ priorTaxableValue: v })}
+            />
+          </FieldCard>
+
           {pre2020 && (
             <FieldCard
               label="전의 상속세 상당액"

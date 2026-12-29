@@ -62,7 +62,7 @@ describe("CorporateExemptionSection — 영리법인 면제 단일 섹션", () =
       />,
     );
     // 단일 헤더 + 요약 차감 노출
-    expect(screen.getByText("영리법인 상속세 면제 (§3의2②)")).toBeTruthy();
+    expect(screen.getByText("영리법인 상속세 면제 (§3의2①)")).toBeTruthy();
     expect(screen.getByText(/상속세 산출세액에서 차감/)).toBeTruthy();
     expect(screen.queryByText(/가\. 상속세 면제대상 영리법인/)).toBeNull();
     expect(screen.queryByText(/나\. 상속세 납부 대상자/)).toBeNull();
@@ -82,14 +82,14 @@ describe("CorporateExemptionSection — 영리법인 면제 단일 섹션", () =
       />,
     );
     expect(screen.getByText("영리법인 사전증여 증여세액공제 (§28)")).toBeTruthy();
-    expect(screen.queryByText("영리법인 상속세 면제 (§3의2②)")).toBeNull();
+    expect(screen.queryByText("영리법인 상속세 면제 (§3의2①)")).toBeNull();
     expect(screen.queryByText(/가\. 상속세 면제대상 영리법인/)).toBeNull();
     expect(screen.queryByTestId("corp-exemption-shareholder-payment-total")).toBeNull();
   });
 
   it("CES-3: 부표 5 표는 여기 없다 — 산출 요약과 면제분 납부세액 합계만", () => {
     render(<CorporateExemptionSection corporateExemption={makeExemption()} />);
-    expect(screen.getByText("영리법인 상속세 면제 (§3의2②)")).toBeTruthy();
+    expect(screen.getByText("영리법인 상속세 면제 (§3의2①)")).toBeTruthy();
     expect(screen.getByText(/상속세 산출세액에서 차감/)).toBeTruthy();
     expect(screen.getByTestId("corp-exemption-shareholder-payment-total").textContent).toContain("64,000,000");
     expect(screen.queryByRole("table")).toBeNull();
@@ -111,6 +111,6 @@ describe("CorporateExemptionSection — 영리법인 면제 단일 섹션", () =
         "구 상증령 §2의2① · 구 상증령 §2의2② · 상속세 및 증여세법 시행규칙 별지 제9호서식 부표 5",
       ),
     ).toBeTruthy();
-    expect(screen.queryByText(/§3의2②/)).toBeNull();
+    expect(screen.queryByText(/§3의2[①②]/)).toBeNull();
   });
 });

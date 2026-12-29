@@ -179,7 +179,7 @@ export function calcHeirAllocation(
 
   const presumedByHeir = computePresumedByHeir(presumedItems, presumedAddedById, legalShares);
   // 법정상속인이 없으면 부담할 사람을 정하지 않은 채무·공과금·장례비를 받은 재산의 비율로 나눈다(세액공제 리뷰 N-20).
-  //   나누는 방법이 결정세액까지 바꾸는 구성은 종전대로 둔다(잔차 흡수): 영리법인 유증 — 면제세액(§3의2② · D-5 상한·고지) ·
+  //   나누는 방법이 결정세액까지 바꾸는 구성은 종전대로 둔다(잔차 흡수): 영리법인 유증 — 면제세액(§3의2① · D-5 상한·고지) ·
   //   수증자를 고른 사전증여 — §28② 후단 상속인별 한도 · 세대생략 수유자 — §27 분자는 이 분담을 빼지 않으므로 배부표만 나누면 두 값이
   //   어긋나고, 분자까지 맞추면 할증이 달라진다. 결정세액을 바꾸는 처리는 사용자 결정 사항이다.
   const affectsFinalTax =
@@ -275,7 +275,7 @@ export function calcHeirAllocation(
   const nonPayerNaturalGiftTaxBase =
     nonPayerNaturals.reduce((s, h) => s + (taxBaseByDonee.get(h.id) ?? 0), 0) + (manualNonHeir?.giftTaxBase ?? 0);
   // §28② 본문 공제 합 = Σ Min(증여세 산출세액, floor(computedTax × giftTaxBase / taxBase))
-  //   (§3의2② 영리법인 면제와 동일 산식 — inheritance-corporate-exemption.ts:102). §28① 단서는 nonHeirCreditOf.
+  //   (§3의2① 영리법인 면제와 동일 산식 — inheritance-corporate-exemption.ts:102). §28① 단서는 nonHeirCreditOf.
   const nonPayerNaturalGiftCredit =
     nonPayerNaturals.reduce((s, h) => s + nonHeirCreditOf(h.id).credit, 0) + (manualNonHeir?.credit ?? 0);
 

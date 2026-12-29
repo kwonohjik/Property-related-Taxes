@@ -1,7 +1,7 @@
 /**
  * STEP 10: 영리법인 사전증여 §28 증여세액공제. inheritance-tax.ts에서 800줄 정책 분리 (2026-06-09).
  *
- * 사전증여 영리법인은 §3의2② 면제가 아니라 §28 증여세액공제다(§3의2②는 특별연고자·수유자만 —
+ * 사전증여 영리법인은 §3의2① 면제가 아니라 §28 증여세액공제다(§3의2①·②는 특별연고자·수유자만 —
  * 상속증여세과-544·재산세과-7·서면4팀-662, 계획서 inheritance-corporate-prior-gift-section28.plan.md).
  * 그래서 부표 5(④ = 분여·유증 재산가액)·주주 ⑪ 지분상당액을 만들지 않는다.
  * "§13에 따라 가산된" 증여재산만 대상 — isWithin13Cutoff로 aggregatePriorGiftsForInheritance와 단일 진실.
@@ -15,7 +15,7 @@
  * 유증도 받은 영리법인(수유자)의 사전증여는 STEP 10에 넣지 않는다 — 배부 엔진이 §28② 후단 한도로 계산하고
  *   addCorporateLegateeGiftCredit(STEP 13.0)이 합산한다(사용자 결정 2026-12-28 Q-3).
  *
- * STEP 13.2 mergeCorporateBequestExemption: 유증 영리법인 §3의2② 면제 + 부표 5.
+ * STEP 13.2 mergeCorporateBequestExemption: 유증 영리법인 §3의2① 면제 + 부표 5.
  */
 
 import {
@@ -256,11 +256,11 @@ export function omittedCorporateLegateeGiftTax(
 }
 
 // ────────────────────────────────────────────────────
-// STEP 13.2: 영리법인 유증분 §3의2② 면제 합산 (계획서 inheritance-corporate-bequest-exemption.plan.md)
+// STEP 13.2: 영리법인 유증분 §3의2① 면제 합산 (계획서 inheritance-corporate-bequest-exemption.plan.md)
 // ────────────────────────────────────────────────────
 
 export interface CorporateBequestMergeResult {
-  /** 사전증여분(§28) + 유증분(§3의2②) 합산 결과. 유증분이 없으면 입력 그대로. */
+  /** 사전증여분(§28) + 유증분(§3의2①) 합산 결과. 유증분이 없으면 입력 그대로. */
   corporateExemption: CorporateExemptionResult | undefined;
   /** 유증분 면제세액 합 (0이면 변경 없음) */
   bequestExemptionTotal: number;
@@ -269,7 +269,7 @@ export interface CorporateBequestMergeResult {
 }
 
 /**
- * 배부 엔진이 산정한 영리법인 유증분 §3의2② 면제(perHeir.corporateBequestExemption)를 부표 5로 만들고,
+ * 배부 엔진이 산정한 영리법인 유증분 §3의2① 면제(perHeir.corporateBequestExemption)를 부표 5로 만들고,
  *   사전증여분 §28 공제(prior)와 금액만 합산한다(amount — §69 기준·결정세액 단일 값).
  *   부표 5는 영리법인별 1장(작성방법 1) — ④ = 유증 재산가액, ⑤ = 유증 면제세액(작성방법 2·3). 사전증여분은 넣지 않는다.
  *   ⑪은 buildPerCorporateDetail 단일 소스 — 상속개시일에 납부의무가 있는 관계의 주주만 넘긴다(시기 표).

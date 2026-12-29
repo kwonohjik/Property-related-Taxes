@@ -210,7 +210,8 @@ describe("N-19(가) — 배부표는 영리법인분을 두 번 빼지 않는다
   });
 });
 
-describe("N-19(나) — 영리법인 유증 면제 + 외국납부: 줄이는 순서가 정해지지 않아 금액은 두고 알린다", () => {
+// Q-8(사용자 결정 2026-12-29): §29·§30 한도에서 영리법인 면제를 먼저 뺀다 — ㉜가 줄고 ㉘은 ㉕를 넘지 않는다.
+describe("N-19(나) — 영리법인 유증 면제 + 외국납부: 면제를 뺀 한도까지만 ㉜에 적고 알린다", () => {
   const { result, v, note } = run(
     [CH, CO],
     [land("a", "co", 1_500_000_000), land("b", "c0", 1_000_000_000)],
@@ -219,11 +220,12 @@ describe("N-19(나) — 영리법인 유증 면제 + 외국납부: 줄이는 순
     { foreignTaxPaid: 400_000_000, foreignInheritanceTaxBase: 1_800_000_000 },
   );
 
-  it("칸 금액은 그대로이고 ㉘ 주석에 확인 필요", () => {
-    expect(v["㉜"]).toBe(400_000_000);
-    expect(v["㉘"]).toBeGreaterThan(v["㉕"]);
+  it("㉜ = 산출세액 − 면제 · ㉘ = ㉕ · ㉘ 주석에 확인 필요", () => {
+    expect(v["㉟"]).toBeGreaterThan(0);
+    expect(v["㉜"]).toBe(v["㉓"] - v["㉟"]);
+    expect(v["㉘"]).toBe(v["㉕"]);
     expect(result.finalTax).toBe(0);
-    expect(note("㉘")).toContain((v["㉘"] - v["㉕"]).toLocaleString("ko-KR"));
+    expect(note("㉘")).toContain("영리법인 면제(㉟)를 뺀 한도");
     expect(note("㉘")).toContain("확인 필요");
   });
 });

@@ -25,6 +25,7 @@ import {
   surchargeRegulatedAreaNotices,
 } from "./one-house/designated-district-undeclared";
 import { CALC_WARNING_UNMET_IDS } from "./one-house/unmet-exceptions";
+import { LONG_TERM_MORTGAGE_MERGE_UNMET_ID } from "./one-house/unmet-exceptions";
 import { article89Clause2Notices, surchargeDeclarationMatters } from "./transfer-tax-89-2-consequences";
 import { meetsOneHouseHoldingResidence } from "./transfer-tax-exemption";
 import { mergeConfirmWarnings, NO_ROSTER_SINGLE_MERGE_NOTICE } from "./one-house/merge-confirm-warnings";
@@ -194,9 +195,9 @@ export function oneHouseJudgmentWarnings(
   return warnings;
 }
 
-/** I-10 — 계산기 결과로 옮기는 §155⑦(`155-7-rural:*`)·§155②(`155-2-inherited-house`) 불성립 사유. */
+/** I-10 — 계산기 결과로 옮기는 §155⑦(`155-7-rural:*`)·§155②(`155-2-inherited-house`)·§155의2② 불성립 사유. */
 function isSpecialHouseUnmetForCalc(id: string): boolean {
-  return id.startsWith("155-7-rural:") || id === "155-2-inherited-house";
+  return id.startsWith("155-7-rural:") || id === "155-2-inherited-house" || id === LONG_TERM_MORTGAGE_MERGE_UNMET_ID;
 }
 
 /** 판정 메뉴 결과의 양론 카드를 가리키는 꼬리 — 계산기에는 그 카드가 없어 계산이 따른 입장과 볼 곳으로 바꾼다(I-10 · 리뷰 주의 사항). */

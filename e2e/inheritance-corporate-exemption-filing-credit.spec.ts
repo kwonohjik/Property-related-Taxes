@@ -1,10 +1,10 @@
 /**
- * E2E: 영리법인 면제(§3의2②) 요약 반영 + §69 신고세액공제 산식 정합 (2026-06-01)
+ * E2E: 영리법인 면제(§3의2①) 요약 반영 + §69 신고세액공제 산식 정합 (2026-06-01)
  *
  * 계획서: docs/00-pm/inheritance-filing-credit-corporate-exemption.plan.md
  * 정책: [[feedback_browser_verify_with_playwright]] — spec 통과로 브라우저 확인 충족
  *
- * 버그(이미지6 vs 이미지7): 요약 화면이 영리법인 면제(§3의2②)를 §69 신고세액공제 기준·결정세액에서
+ * 버그(이미지6 vs 이미지7): 요약 화면이 영리법인 면제(§3의2①)를 §69 신고세액공제 기준·결정세액에서
  *   누락 → 신고세액공제·결정세액이 배부표보다 과다. 면제 카드는 "−150,000,000"으로 표시되나
  *   결정세액엔 미반영(시각적 모순).
  * 수정: ① 요약 산식 행에 영리법인 차감 행 추가 (2026-11-30: 사전증여분은 「영리법인 사전증여 증여세액공제 (§28)」)
@@ -79,12 +79,12 @@ test.describe("영리법인 면제 요약 반영 + §69 산식 정합", () => {
     await addCorporatePriorGift(page);
     await gotoResult(page);
 
-    // ① 과세요약 산식 행 — 사전증여 영리법인은 §28 증여세액공제(상속증여세과-544, §3의2② 면제 아님)
+    // ① 과세요약 산식 행 — 사전증여 영리법인은 §28 증여세액공제(상속증여세과-544, §3의2① 면제 아님)
     //   (카드 메인 제목과 같은 문구라 요약 행은 SummaryRow 범위로 첫 번째)
     await expect(
       page.getByText("영리법인 사전증여 증여세액공제 (§28)", { exact: true }).first(),
     ).toBeVisible();
-    await expect(page.getByText("영리법인 면제 (§3의2②)", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("영리법인 면제 (§3의2①)", { exact: true })).toHaveCount(0);
 
     // ② §69 신고세액공제 산출근거 펼침 → "영리법인 면제" 차감 항 + 총액 반올림·상속인별 배분 fine-print
     const filingExpandBtn = page.getByRole("button", {
@@ -111,8 +111,8 @@ test.describe("영리법인 면제 요약 반영 + §69 산식 정합", () => {
     await addCorporatePriorGift(page);
     await gotoResult(page);
 
-    // 카드 제목 = §28 (사전증여 영리법인은 §3의2② 면제 대상 아님 — 특별연고자·수유자만)
-    await expect(page.getByText("영리법인 상속세 면제 (§3의2②)", { exact: true })).toHaveCount(0);
+    // 카드 제목 = §28 (사전증여 영리법인은 §3의2① 면제 대상 아님 — 특별연고자·수유자만)
+    await expect(page.getByText("영리법인 상속세 면제 (§3의2①)", { exact: true })).toHaveCount(0);
 
     // 구 분리 인라인 카드 제목 제거 확인
     await expect(page.getByText(/영리법인 사전증여 면제/)).toHaveCount(0);

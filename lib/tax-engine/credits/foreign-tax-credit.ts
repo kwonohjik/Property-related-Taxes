@@ -68,6 +68,8 @@ export function foreignCreditClampReason(p: {
   specialTreatmentCredit: number;
   /** 영리법인 사전증여분 §28 공제 — 결정세액에서 따로 빼는 값이라 giftTaxCredit에 없다 */
   corporatePriorGiftCredit?: number;
+  /** 영리법인 면제분(유증 면제·사전증여분 공제 초과액) — 상속세 §29 한도에서 뺀다 */
+  corporateExemptedTax?: number;
   surcharge: "none" | "excluded" | "included";
 }): string {
   const tax =
@@ -76,6 +78,7 @@ export function foreignCreditClampReason(p: {
     p.giftTaxCredit > 0 ? "증여세액공제" : "",
     (p.corporatePriorGiftCredit ?? 0) > 0 ? "영리법인 사전증여의 증여세액공제" : "",
     p.specialTreatmentCredit > 0 ? "조특법 특례 증여세 공제" : "",
+    (p.corporateExemptedTax ?? 0) > 0 ? "영리법인 면제" : "",
   ].filter(Boolean);
   return prior.length > 0 ? `${prior.join("·")} 뒤 남은 ${tax}까지만 공제` : `${tax}까지만 공제`;
 }

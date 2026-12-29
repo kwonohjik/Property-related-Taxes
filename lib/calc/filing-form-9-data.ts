@@ -182,6 +182,10 @@ function giftCreditBoxNote(box25: number, box30: number, deducted: number, alloc
     : undefined;
 }
 
+/** ㉘ 「신고서 항목 주석」 — 영리법인 면제를 한도에서 빼서 ㉜·㉝이 줄어든 경우(Q-8) */
+const CORPORATE_EXEMPTION_LIMIT_BOX_NOTE =
+  "㉜·㉝은 영리법인 면제(㉟)를 뺀 한도까지만 적었습니다. 면제와 세액공제의 순서를 직접 정한 규정·해석례는 찾지 못해 확인 필요입니다.";
+
 /** ㉘ 「신고서 항목 주석」 — 공제·면제 계가 ㉕보다 큰 경우(줄일 칸을 정할 수 없어 칸 금액은 그대로 둔다) */
 function creditTotalBoxNote(box25: number, box28: number): string | undefined {
   return box28 > box25
@@ -255,7 +259,7 @@ export function buildFilingForm9Data(
   //    배부표 ⑭는 같은 총액을 상속인별로 1원 단위 배분한 값이라, 두 기준(Σ⑬ = 요약 §69 기준)이 같으면 Σ⑭ = ㉞이다
   //    (inheritance-summary-reconcile). 다르면 요약 값을 유지한다(RO2612 pdf-besshi-inheritance-02).
   const b34 = result.creditDetail.filingCredit;
-  // ㉟ 그 밖의 공제 = 영리법인 유증분 §3의2② 면제(⑩d) — ㊲ 산식상 면제세액이 빠지는 유일한 칸(V-4)
+  // ㉟ 그 밖의 공제 = 영리법인 유증분 §3의2① 면제(⑩d) — ㊲ 산식상 면제세액이 빠지는 유일한 칸(V-4)
   //   유증받은 영리법인의 사전증여분 산출세액 중 증여세액공제를 넘는 금액(⑩e)도 결정세액에서 뺐으므로 여기에 둔다 — 서식에 칸이 없다
   const legateeGiftExcess = rowTotal("row-10e-corpLegateeGiftExcess");
   const bequestExemption = rowTotal("row-10d-corpBequest"); // 「면제세액」 칸(작성방법 14 — 유증받은 가액에 대한 면제) = 부표 5 ⑤ 합
@@ -310,7 +314,10 @@ export function buildFilingForm9Data(
     "㊷": b42, "㊸": b43, "㊹": b44, "㊺": b45,
   };
 
-  const note28 = creditTotalBoxNote(b25, b28);
+  const note28 =
+    [creditTotalBoxNote(b25, b28), result.creditDetail.creditLimitCorporateExemption ? CORPORATE_EXEMPTION_LIMIT_BOX_NOTE : ""]
+      .filter(Boolean)
+      .join(" ") || undefined;
   const note30 = giftCreditBoxNote(b25, b30, deducted28, allocated28);
 
   // ── 좌측 행 ──

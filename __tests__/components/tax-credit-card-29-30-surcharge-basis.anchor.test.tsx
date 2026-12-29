@@ -10,6 +10,8 @@
  * | K4 | 옛 이력 §30 echo(computedTax 없음)는 종전 문구를 쓴다 |
  * | K5 | 2019.12.31. 이전 개시분(구 §30③ 차감 구간)은 같은 상한식이되 「상증법 §30③ 한도」 배지 없이 「공제 한도」로 보인다 |
  * | K6 | 영리법인 사전증여의 §28 공제가 상한에서 빠지면 산식의 증여세액공제에 그 금액이 들어가고 따로 밝힌다 (세액공제 리뷰 N-10) |
+ * | K7 | 영리법인 유증 면제가 상한에서 빠지면 §30 산식에 「− 영리법인 면제」 항이 생기고 §30③ 번호 대신 「공제 한도」 · 확인 필요 (Q-8) |
+ * | K8 | 그 면제 때문에 §29가 줄면 사유에 「영리법인 면제」를 적는다 (Q-8) |
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
@@ -144,10 +146,50 @@ describe("§30 상한 — 영리법인 사전증여의 증여세액공제", () =
   });
 
   it("영리법인 사전증여가 없으면 그 문구가 없다", () => {
-    const credit = calcInheritanceTaxCredits(params);
+    const credit = calcInheritanceTaxCredits({ ...params, corporateExemptionAmount: 0 });
     expect(credit.shortTermReinheritCredit).toBe(1_000_000_000);
     const { container } = render(<TaxCreditBreakdownCard credit={credit} taxBeforeCredit={1_300_000_000} />);
     expandAll();
     expect(container.textContent).not.toContain("영리법인 사전증여의 공제");
   });
 });
+
+describe("Q-8 — 영리법인 유증 면제를 §29·§30 상한에서 뺀 표시", () => {
+  // 사전증여 §28 공제 없이 유증 면제 400,000,000만 있는 경우 — 상한 1,000,000,000 − 400,000,000
+  const params = { ...BASE, corporateExemptionAmount: 400_000_000 };
+  const text = (credit: ReturnType<typeof calcInheritanceTaxCredits>) => {
+    const { container } = render(<TaxCreditBreakdownCard credit={credit} taxBeforeCredit={1_300_000_000} corporateExemption={400_000_000} />);
+    expandAll();
+    return (container.textContent ?? "").replace(/\s+/g, " ");
+  };
+
+  it("K7 §30 산식 = 1,000,000,000 − 0 − 0 − 400,000,000 = 600,000,000", () => {
+    const credit = calcInheritanceTaxCredits({
+      ...params,
+      creditInput: {
+        isFiledOnTime: true,
+        shortTermReinheritPriorDeathDate: "2025-06-01",
+        shortTermReinheritTaxPaid: 2_000_000_000,
+        shortTermReinheritPriorEstateValue: 4_000_000_000,
+        shortTermReinheritAssets: [{ name: "재산", priorValue: 4_000_000_000 }],
+      },
+    });
+    expect(credit.shortTermReinheritCredit).toBe(600_000_000);
+    const t = text(credit);
+    expect(t).toContain("1,000,000,000 − 0 − 0 − 400,000,000 = 600,000,000");
+    expect(t).toContain("공제 한도 = 산출세액(세대생략 할증 제외) − 증여세액공제 − 외국납부세액공제 − 영리법인 면제");
+    expect(t).not.toContain("§30③ 한도 =");
+    expect(screen.getByTestId("short-term-corporate-exemption-note").textContent).toContain("확인 필요");
+  });
+
+  it("K8 §29 사유 = 영리법인 면제 뒤 남은 산출세액까지만", () => {
+    const credit = calcInheritanceTaxCredits({
+      ...params,
+      creditInput: { isFiledOnTime: true, foreignTaxPaid: 900_000_000, foreignInheritanceTaxBase: 2_500_000_000 },
+    });
+    expect(credit.foreignTaxCredit).toBe(600_000_000);
+    expect(credit.creditLimitCorporateExemption).toBe(400_000_000);
+    expect(text(credit)).toContain("※ 영리법인 면제 뒤 남은 산출세액(세대생략 할증 제외)까지만 공제 → 600,000,000");
+  });
+});
+
