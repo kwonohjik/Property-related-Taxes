@@ -55,7 +55,9 @@ describe("영농 사후관리 — 일부 처분", () => {
     type(TOTAL, "3837230000");
     expect(calcButton().disabled).toBe(false);
     fireEvent.click(calcButton());
-    expect(screen.getByText("234,394,081")).toBeTruthy();
+    // 같은 금액이 부표 6 서식에도 실린다 — 결과 영역 안에서 찾는다
+    const summary = screen.getByText("사후관리 추징 결과").parentElement as HTMLElement;
+    expect(within(summary).getByText("234,394,081")).toBeTruthy();
     expect(screen.getAllByText("93,757,632").length).toBeGreaterThan(0);
   });
 
