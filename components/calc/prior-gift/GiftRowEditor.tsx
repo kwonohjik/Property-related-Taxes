@@ -252,10 +252,17 @@ export function GiftRowEditor({
     };
     const crossesCorporate = (corePatch.beneficiaryType === "corporate") !== isCorporate;
     if (crossesCorporate) setUserTouchedTax(false);
+    // §53 관계가 달라지면 링크 없는 행의 과세표준은 옛 관계 기준이다 — 관계를 직접 고치는 경로와 같이 되돌린다(K4-1).
+    // 이력 행은 과세표준·세액이 이력의 한 짝이라 지킨다(결정 1-1). 법인 ↔ 일반 전환은 그 짝이 쓰이지 않으므로 되돌린다.
+    // 관계 미입력 수유자·비영리법인은 법인과 똑같이 §53 관계가 없어, 전환은 관계 비교와 따로 본다.
+    const keepsHistoryPair = historyTaxLocked && !crossesCorporate;
+    const relationMoved = corePatch.doneeRelation !== gift.doneeRelation || crossesCorporate;
+    const baseReset = relationMoved && !keepsHistoryPair ? staleTaxBaseReset : {};
     set({
       ...corePatch,
       ...marriageBirthCleanup(corePatch.doneeRelation),
-      ...computeTaxPatch({ ...gift, ...corePatch }, crossesCorporate),
+      ...baseReset,
+      ...computeTaxPatch({ ...gift, ...baseReset, ...corePatch }, crossesCorporate),
     });
   }
 

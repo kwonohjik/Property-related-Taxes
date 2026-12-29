@@ -10,6 +10,7 @@
  *
  * 수증자를 다시 고른 것과 같은 patch를 쓴다(`handleDoneeSelect`와 같은 규칙):
  *   - 세 필드 + §53의2 게이트가 닫히면 marriageBirthDeduction 정리(IG-064)
+ *   - §53 관계가 달라지면 모드 없이 남은 과세표준을 「자동 도출」로 되돌린다. 이력에서 불러온 행은 영리법인 ↔ 일반 수증자 전환일 때만 되돌린다.
  *   - 기납부 증여세: 영리법인 ↔ 일반 수증자 전환이면 그 칸이 쓰이지 않게 되므로 자동값을 새로 쓴다(force).
  *     그 밖에는 직접 친 값·이력에서 불러온 값(sourceCalculationId)을 지키고 자동값만 다시 계산한다(결정 M-3).
  *   - 같은 수증자 뒤 회차 자동값은 `refreshAggregatedPriorGiftTaxes`가 갱신한다. 같은 영리법인 이력 행이 둘 이상이면 그 행도 포함한다(N-36).
@@ -52,8 +53,17 @@ export function syncPriorGiftsToHeirs(gifts: PriorGift[], heirs: readonly Heir[]
     const doneeRelation = deriveDoneeRelationFromHeir(h);
     if (g.isHeir === isHeir && g.beneficiaryType === beneficiaryType && g.doneeRelation === doneeRelation) return g;
     changed.push(i);
+    // 행 편집기 `handleDoneeSelect`와 같은 술어 — 관계 미입력 수유자·비영리법인은 관계 비교로는 법인과 구분되지 않는다.
+    const crossesCorporate = (g.beneficiaryType === "corporate") !== (beneficiaryType === "corporate");
+    const keepsHistoryPair = Boolean(g.sourceCalculationId) && !crossesCorporate;
+    const staleBase =
+      (g.doneeRelation !== doneeRelation || crossesCorporate) &&
+      !keepsHistoryPair &&
+      g.giftTaxBase != null &&
+      g.priorGiftTaxBaseInputMode === undefined;
     return {
       ...g,
+      ...(staleBase ? { priorGiftTaxBaseInputMode: "auto" as const, giftTaxBase: undefined } : {}),
       isHeir,
       beneficiaryType,
       doneeRelation,
