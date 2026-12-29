@@ -5,7 +5,7 @@
  * 화면 컴포넌트와 동일 `buildSummaryTable` 헬퍼 재사용 (단일 진실).
  */
 
-import React from "react";
+import React, { type ComponentProps } from "react";
 import { Text, View, StyleSheet } from "@react-pdf/renderer";
 import { BESSHI_FONT_STACK } from "@/lib/pdf/fonts";
 import { INH } from "@/lib/tax-engine/legal-codes";
@@ -61,6 +61,17 @@ interface Props {
   heirs: Heir[];
 }
 
+/**
+ * 「§3①」의 ①처럼 대체 글꼴 글자가 낱말 안에 있으면 react-pdf가 그 자리를 하이픈 줄바꿈 자리로 둔다(「§3-」/「①」).
+ * 10000은 textkit의 linebreak.infinity — 그 자리를 줄바꿈 후보에서 뺀다(TextProps 타입에는 없지만 layout이 넘긴다).
+ * 낱말 하나가 칸보다 넓으면 여전히 그 안에서 나뉜다.
+ */
+export const NO_MID_WORD_BREAK = { hyphenationPenalty: 10000 };
+
+function CellText(props: ComponentProps<typeof Text>) {
+  return <Text {...NO_MID_WORD_BREAK} {...props} />;
+}
+
 const LABEL_WIDTH = "32%"; // 좌측 라벨열
 const TOTAL_WIDTH = "11%"; // 합계
 // 나머지 = 57%를 heirOrder 갯수로 분할
@@ -80,32 +91,32 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
 
   return (
     <View style={s.section}>
-      <Text style={s.title}>상속인별 상속세부담액 집계</Text>
+      <CellText style={s.title}>상속인별 상속세부담액 집계</CellText>
 
       {data.usedLegalShareFallback && (
-        <Text style={{ fontSize: 7, color: "#7c3aed", marginBottom: 3 }}>
+        <CellText style={{ fontSize: 7, color: "#7c3aed", marginBottom: 3 }}>
           ⓘ 협의분할 미입력 항목은 법정상속분(민법 §1009) 자동 안분 — 영리법인·수유자(자연인) 제외
-        </Text>
+        </CellText>
       )}
 
       {buildAllocationNotices(data, result.finalTax).map((n) => (
-        <Text key={n.key} style={{ fontSize: 7, color: "#b45309", marginBottom: 3 }}>
+        <CellText key={n.key} style={{ fontSize: 7, color: "#b45309", marginBottom: 3 }}>
           ⓘ {n.text}
-        </Text>
+        </CellText>
       ))}
 
       <View style={s.table}>
         {/* 헤더 — 행마다 wrap={false}: 최소 높이(minHeight)가 있는 행이 쪽 경계에서 쪼개지면 react-pdf가 그 앞의 행들을 그리지 않는다 */}
         <View style={[s.row, s.headerRow]} wrap={false}>
-          <Text style={[s.cellLabel, { width: LABEL_WIDTH }]}>구분</Text>
-          <Text style={[s.cellNum, { width: TOTAL_WIDTH }]}>합계</Text>
+          <CellText style={[s.cellLabel, { width: LABEL_WIDTH }]}>구분</CellText>
+          <CellText style={[s.cellNum, { width: TOTAL_WIDTH }]}>합계</CellText>
           {data.heirOrder.map((id) => (
-            <Text
+            <CellText
               key={id}
               style={[s.cellNum, { width: heirColWidth }]}
             >
               {labelOf(id, heirs)}
-            </Text>
+            </CellText>
           ))}
         </View>
 
@@ -120,7 +131,7 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
               row.isBoldFinal ? s.finalRow : {},
             ]}
           >
-            <Text
+            <CellText
               style={[
                 s.cellLabel,
                 { width: LABEL_WIDTH },
@@ -128,25 +139,25 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
               ]}
             >
               {row.rowNo ? `${row.rowNo} ${row.label}` : row.label}
-            </Text>
-            <Text style={[s.cellNum, { width: TOTAL_WIDTH }]}>
+            </CellText>
+            <CellText style={[s.cellNum, { width: TOTAL_WIDTH }]}>
               {formatRow(row.total, row.rowId)}
-            </Text>
+            </CellText>
             {data.heirOrder.map((id) => (
-              <Text
+              <CellText
                 key={id}
                 style={[s.cellNum, { width: heirColWidth }]}
               >
                 {formatRow(row.perHeir[id], row.rowId)}
-              </Text>
+              </CellText>
             ))}
           </View>
         ))}
       </View>
 
-      <Text style={s.footer}>
+      <CellText style={s.footer}>
         산출 근거: {INH.TAXPAYER_SHARE}{data.hasCorporate ? "·②" : ""}·§27·§28 · {INH.TAXPAYER_SHARE_RATIO} · 집행기준 19-17-1
-      </Text>
+      </CellText>
     </View>
   );
 }
