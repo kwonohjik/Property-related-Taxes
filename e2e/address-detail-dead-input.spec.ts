@@ -120,6 +120,7 @@ test.describe("§155⑯ 주소 칸 — 동·호를 받지 않아 시·군 코드
     const count = dialog.getByTestId("bg-transfer-house-count");
     await count.fill("2");
     await expect(count).toHaveValue("2");
+    await dialog.getByTestId("donee-same-household").getByText("별도세대", { exact: true }).click();
     const f = dialog.getByText("신규 주택 취득일", { exact: true }).locator("xpath=ancestor::div[.//input[@aria-label='연도']][1]");
     await f.getByRole("textbox", { name: "연도" }).fill("2020");
     await f.getByRole("textbox", { name: "월" }).fill("1");
