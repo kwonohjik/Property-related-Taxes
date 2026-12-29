@@ -88,6 +88,8 @@ const ALLOWLIST: { file: string; snippet: string; 사유: string }[] = [
   { file: "inheritance/unlisted-stock-v2/besshi/besshi-form-constants.ts", snippet: "주당순손익액 (마 ÷ 바)", 사유: "별지 서식 셀 라벨 원문" },
   { file: "inheritance/unlisted-stock-v2/besshi/besshi-form-constants.ts", snippet: "1주당 가액 (아÷자)", 사유: "별지 서식 셀 라벨 원문" },
   { file: "inheritance/besshi-1-buppyo-1/besshi-1-buppyo-1-table.ts", snippet: "(⑤ ÷ ③)", 사유: "별지 서식 replica — 상증칙 별지 제1호서식 부표1 ⑥ 칸 라벨 원문" },
+  { file: "inheritance/besshi-11/besshi-11-table.ts", snippet: "(⑤ ÷ ③)", 사유: "별지 서식 replica — 상증칙 별지 제11호서식 부표 ⑥ 칸 라벨 원문" },
+  { file: "inheritance/besshi-11/besshi-11-table.ts", snippet: "÷ (⑨ - ⑩)", 사유: "별지 서식 replica — 상증칙 별지 제11호서식 부표 ⑪ 칸 라벨 원문" },
   { file: "results/BusinessOpportunityBesshiForm.tsx", snippet: "{⑧×(⑨÷⑩)}", 사유: "별지 서식 replica — 원본 재현(표준 예외) · 상증칙 별지 제10호의4서식 부표3 칸 라벨" },
   { file: "results/BusinessOpportunityBesshiForm.tsx", snippet: "{⑲×(⑪÷⑫)}", 사유: "별지 서식 replica — 원본 재현(표준 예외) · 상증칙 별지 제10호의4서식 부표3 칸 라벨" },
   { file: "results/BusinessOpportunityBesshiForm.tsx", snippet: "÷ ④ × 12] × 3", 사유: "별지 서식 replica — 원본 재현(표준 예외) · 상증칙 별지 제10호의4서식 부표3 칸 라벨" },
