@@ -104,6 +104,8 @@ import type {
 import { casualtyLossIssues } from "@/lib/calc/casualty-loss-input-issues";
 import { section22ConflictIssues } from "@/lib/tax-engine/section22-major-shareholder-conflict";
 import { injectSavingsAccrualForItems } from "@/lib/api/savings-accrual-route-inject";
+import { hasReducedFarmlandItem } from "@/lib/tax-engine/gift-prior-round-rules";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 
 type Ctx = z.RefinementCtx;
 type Path = (string | number)[];
@@ -423,6 +425,9 @@ export function refineGiftRequiredInputs(
   ctx: Ctx,
   exclusionPriors: ReadonlyArray<SpecialExclusionPrior> = data.priorGiftsWithin10Years,
 ): void {
+  // 이번 증여가 §71 감면 농지면 앞 감면 농지는 전액 합산 — 엔진·⑧과 같은 행으로 판정(행 순서는 그대로라 오류 경로도 같다)
+  const currentFarmland = hasReducedFarmlandItem(data.giftItems);
+  data = { ...data, priorGiftsWithin10Years: priorRowsForCurrentRound(data.priorGiftsWithin10Years, data.giftItems, data.giftDate) };
   refineGiftDateEraInputs(data, ctx);
   refineStockPremiumEra(data.giftItems, data.giftDate, "giftItems", ctx);
   refineStockAppraisal(data.giftItems, data.giftDate, "giftItems", ctx);
@@ -434,7 +439,7 @@ export function refineGiftRequiredInputs(
     for (const f of missingPriorRoundInputs(p, data.donor, data.giftDate, isNomineeGeneralStreamFiling(data.giftItems, data.giftDate)))
       add(ctx, ["priorGiftsWithin10Years", i, f], PRIOR_MESSAGES[f]);
     // 그 회차 혼인·출산 공제액 > 0 인데 쓸 수 없는 행(2024.1.1. 전·비직계존속·특례·§71 감면농지) — ⑧ priorGiftRowsError와 같은 술어
-    const roundMbIssue = roundMarriageBirthRowIssue(p);
+    const roundMbIssue = roundMarriageBirthRowIssue(p, currentFarmland);
     if (roundMbIssue) add(ctx, ["priorGiftsWithin10Years", i, "roundMarriageBirthDeduction"], roundMbIssue);
     // 조특법 §30의5①·§30의6① 특례 증여자 요건 — 행의 donor로 판정(공용 priorGiftSchema 금지 · ⑧ priorGiftRowsError와 같은 술어)
     const specialDonor = giftPriorSpecialDonorIssue(p);

@@ -28,6 +28,7 @@ type RoundRow = Pick<
   | "sameDonorAsCurrent"
   | "donorDeceasedDate"
   | "farmlandReductionApplied"
+  | "farmlandTaxablePortion"
   | "roundMarriageBirthDeduction"
 >;
 
@@ -88,8 +89,10 @@ export const ROUND_MARRIAGE_BIRTH_MISSING_MESSAGE =
 
 /**
  * 칸 값이 0보다 큰데 그 값을 쓸 수 없는 행이면 문구, 아니면 undefined. 증여자가 비어 있으면 증여자 누락이 먼저 막으므로 묻지 않는다.
+ * §71 감면 농지 회차는 과세부분만 합산할 때 나눌 수 없어 막는다. 전액 감면 행(㉯ 0)은 합산에서 빠지고, 이번 증여가 감면
+ * 농지면(`currentHasReducedFarmland`) 전액 합산하므로 막지 않는다. 통산 1억 한도(아래 누계 규칙)에는 그대로 든다.
  */
-export function roundMarriageBirthRowIssue(p: RoundRow): string | undefined {
+export function roundMarriageBirthRowIssue(p: RoundRow, currentHasReducedFarmland = false): string | undefined {
   if (!((p.roundMarriageBirthDeduction ?? 0) > 0)) return undefined;
   if (p.specialTreatmentType !== undefined) {
     return `조특법 특례(창업자금·가업승계) 회차에는 혼인·출산 증여재산공제가 없습니다. 입력한 혼인·출산 공제액을 지워 주세요 (${GIFT.MARRIAGE_DEDUCTION}).`;
@@ -100,7 +103,7 @@ export function roundMarriageBirthRowIssue(p: RoundRow): string | undefined {
   if (p.donor && !isAscendantGiftDonor(p.donor)) {
     return `혼인·출산 증여재산공제는 직계존속(부·모·조부모)으로부터 받은 증여에만 있습니다 (${GIFT.MARRIAGE_DEDUCTION}). 입력한 혼인·출산 공제액을 지워 주세요.`;
   }
-  if (p.farmlandReductionApplied) {
+  if (p.farmlandReductionApplied && !currentHasReducedFarmland && p.farmlandTaxablePortion !== 0) {
     return (
       "조특법 §71 감면 농지 회차는 과세부분만 합산되어, 그 회차의 혼인·출산 공제를 이번 증여에서 다시 뺄 몫을 나눌 근거가 없어 " +
       "계산을 지원하지 않습니다(확인 필요). 입력한 혼인·출산 공제액을 지워 주세요."

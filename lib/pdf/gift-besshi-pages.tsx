@@ -34,6 +34,7 @@ import type {
   PropertyValuationResult,
   GiftDonorRelation,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 
 type R = Record<string, unknown>;
 
@@ -60,7 +61,9 @@ export function GiftSelectedBesshiPages({
     ...((inputData?.stockItems as unknown as EstateItem[]) ?? []),
   ].map(resolveActiveUnlistedValuation);
   // 합산할 재산이 없어 엔진이 가산하지 않은 앞 증여는 싣지 않는다(화면과 같다)
-  const priorGiftsArr = giftResult.priorGiftsNotAggregated ? [] : ((inputData?.priorGifts as unknown as PriorGift[]) ?? []);
+  const priorGiftsArr = giftResult.priorGiftsNotAggregated
+    ? []
+    : priorRowsForCurrentRound((inputData?.priorGifts as unknown as PriorGift[]) ?? [], inputData?.giftItems, str(inputData?.giftDate) ?? "");
   const giftDateStr = str(inputData?.giftDate);
   // 현 증여자 — 폼 키 `donor`(부표1 A24 행 §47② 합산 판정, 화면과 같다)
   const currentDonor = str(inputData?.donor) as GiftDonorRelation | undefined;

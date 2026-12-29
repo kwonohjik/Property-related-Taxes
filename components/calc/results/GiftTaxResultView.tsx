@@ -505,6 +505,9 @@ export function GiftTaxResultView({
                 specialTreatmentType: pg.specialTreatmentType,
                 donorDeceasedDate: pg.donorDeceasedDate,
                 sameDonorAsCurrent: pg.sameDonorAsCurrent,
+                // §71 전액 감면 농지(㉯ 0)는 합산에 들지 않는다 — 부표 1 본문 판정에 필요
+                farmlandReductionApplied: pg.farmlandReductionApplied,
+                farmlandTaxablePortion: pg.farmlandTaxablePortion,
                 propertyCategory: pg.propertyCategory,
                 propertyName: pg.propertyName,
                 propertyLocation: pg.propertyLocation,
@@ -538,6 +541,9 @@ export function GiftTaxResultView({
                 specialTreatmentType: pg.specialTreatmentType,
                 donorDeceasedDate: pg.donorDeceasedDate,
                 sameDonorAsCurrent: pg.sameDonorAsCurrent,
+                // §71 전액 감면 농지(㉯ 0)는 합산에 들지 않는다 — 부표 1 본문 판정에 필요
+                farmlandReductionApplied: pg.farmlandReductionApplied,
+                farmlandTaxablePortion: pg.farmlandTaxablePortion,
                 propertyCategory: pg.propertyCategory,
                 propertyName: pg.propertyName,
                 propertyLocation: pg.propertyLocation,

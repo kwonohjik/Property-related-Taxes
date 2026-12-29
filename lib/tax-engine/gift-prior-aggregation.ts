@@ -227,8 +227,11 @@ function deceasedDroppedCandidates(
 ): PriorGift[] {
   const current = parseISO(giftDate);
   const round = parseISO(roundGiftDate);
+  // 그 회차가 일반 증여 회차면 전액 감면 농지(㉯ 0)는 그 ⑦에 합산되지 않았다 — 탈락 회차 후보와 같은 규칙
+  const skipFullyReducedFarmland = !isFarmlandRoundOn(priorGifts, roundGiftDate, giftDate, currentDonor);
   return priorGifts.filter((g) => {
     if (g.specialTreatmentType !== undefined) return false;
+    if (skipFullyReducedFarmland && g.farmlandReductionApplied === true && g.farmlandTaxablePortion === 0) return false;
     // 부부가 아닌 사망자는 그 회차(이번 증여자의 증여)에 합산됐을 수 없다
     if (!isAggregationDonor(g, currentDonor) || isDeceasedOtherPerson(g, giftDate)) return false;
     if (!g.donorDeceasedDate) return false;
@@ -273,6 +276,7 @@ export function aggregatePriorGiftsForGift(
   const otherGroupPriorGifts: PriorGift[] = [];
   const deceasedExcludedPriorGifts: PriorGift[] = [];
   const fiveYearExpired: PriorGift[] = [];
+  const fullyReducedFarmlandPriorGifts: PriorGift[] = [];
   const warnings: string[] = [];
 
   for (const gift of priorGifts) {
@@ -313,6 +317,16 @@ export function aggregatePriorGiftsForGift(
         `사전증여 ${gift.giftDate} — 1999.1.1. 전 증여분은 종전 합산기간 5년이 지나 §47② 합산과 §53 공제 한도에서 제외 (${GIFT.AGGREGATION_PERIOD_BEFORE_1999})`,
       );
       fiveYearExpired.push(gift);
+      continue;
+    }
+
+    // 조특법 §71 전액 감면 농지(과세부분 ㉯ 0) — 합산하는 증여재산가액이 없다. 0원 행으로 합산에 남기면 그 회차 ⑤·⑦이
+    //   직전 회차 값(§58)이 된다. 이번 증여가 감면 농지면 호출 전에 `priorRowsForCurrentRound`가 ㉯를 뗀다.
+    if (gift.farmlandReductionApplied === true && gift.farmlandTaxablePortion === 0) {
+      warnings.push(
+        `사전증여 ${gift.giftDate} — 전액 감면 농지 → §47② 합산 제외 (${farmlandAggregationExclusionLawRef(giftDate)})`,
+      );
+      fullyReducedFarmlandPriorGifts.push(gift);
       continue;
     }
 
@@ -606,6 +620,7 @@ export function aggregatePriorGiftsForGift(
     otherGroupPriorGifts,
     deceasedExcludedPriorGifts,
     fiveYearExpired,
+    fullyReducedFarmlandPriorGifts,
     breakdown,
     warnings,
   };

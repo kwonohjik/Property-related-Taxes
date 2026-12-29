@@ -635,6 +635,7 @@ export function Step2({
           currentDonor={form.donor || undefined}
           currentClientId={activeClientId}
           nomineeAggregation={isNomineeForm(form)}
+          currentGiftItems={form.giftItems}
         />
       </div>
     </div>

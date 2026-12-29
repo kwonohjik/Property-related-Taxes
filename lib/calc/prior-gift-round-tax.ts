@@ -76,6 +76,7 @@ import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 
 /** 사용자 결정 1-2 */
 export const AGGREGATION_EXCLUDED_HISTORY_MESSAGE =
@@ -147,7 +148,7 @@ export function resolveRoundComputedTax(
   if (!makesGeneralRow) return { kind: "ok", roundComputedTax: Math.max(0, computedTax), grandparentMixNotice: false };
 
   const donor = input.donor as GiftDonorRelation;
-  const agg = aggregatePriorGiftsForGift(innerPriorRows(input), input.giftDate as string, donor);
+  const agg = aggregatePriorGiftsForGift(historyPriorRows(input), input.giftDate as string, donor);
   const matched = agg.matchedPriorGifts;
 
   if (isStaleSeparateRoundCredit(agg, result)) {
@@ -228,7 +229,8 @@ function inheritanceRoundTaxBase(
   const dropped = agg.priorRoundHadDropout ? agg.droppedSubPrior : undefined;
   if (typeof prev.giftTaxBase !== "number" || (dropped && typeof dropped.giftTaxBase !== "number")) return "echo_missing";
   const rows = dropped ? [...agg.matchedPriorGifts, dropped] : agg.matchedPriorGifts;
-  if (rows.some((p) => priorAggregatedValue(p) !== p.giftAmount)) return "farmland";
+  // 전액 감면 농지(㉯ 0) 행은 합산 목록에서 빠지지만 그 회차 이력은 종전과 같이 직접 입력을 요청한다
+  if (agg.fullyReducedFarmlandPriorGifts.length > 0 || rows.some((p) => priorAggregatedValue(p) !== p.giftAmount)) return "farmland";
 
   // 사용자 재결정(2026-12-10): drop-out에서 앞 회차가 당시 공제를 못 받은 경우도 뺄셈 — 상속 엔진 자동 도출(derivePriorGiftTaxBase)과
   // 같은 값(직접 입력과 이력 불러오기 결과 일치) · 서면4팀-916(공제 미적용=가액 그대로)과 같다. 법규과-2208 을설과는 다름(파일 헤더).
@@ -256,6 +258,11 @@ export function innerPriorRows(input: Record<string, unknown>): PriorGift[] {
   );
 }
 
+/** 이력 계산이 §47② 합산에 쓴 행 — 그 이력의 증여가 §71 감면 농지였으면 앞 농지 전액 합산(엔진 `calcGiftTax`와 같은 함수) */
+export function historyPriorRows(input: Record<string, unknown>): PriorGift[] {
+  return priorRowsForCurrentRound(innerPriorRows(input), input.giftItems, input.giftDate as string);
+}
+
 /**
  * 상속 모드 — 이 부·모 이력 회차를 뒤의 다른 부모 증여 이력이 §47② 합산했는가(재산세과-1658 사실관계 — 위 헤더).
  * 뒤 회차 이력 입력의 앞 회차 행 가운데 엔진 `aggregatePriorGiftsForGift`가 합산한 행이 이 이력(sourceCalculationId, 또는
@@ -280,7 +287,7 @@ export function isAggregatedByLaterOtherParent(
     // 합산할 재산이 없어 엔진이 앞 증여를 가산하지 않은 이력(§47② 단서 등)
     const raw = other.resultData as { priorGiftsNotAggregated?: boolean; result?: { priorGiftsNotAggregated?: boolean } } | undefined;
     if ((raw?.result ?? raw)?.priorGiftsNotAggregated) return false;
-    return aggregatePriorGiftsForGift(innerPriorRows(o), o.giftDate, oDonor).matchedPriorGifts.some(
+    return aggregatePriorGiftsForGift(historyPriorRows(o), o.giftDate, oDonor).matchedPriorGifts.some(
       (p) =>
         p.sourceCalculationId === record.id ||
         (p.donor === donor &&

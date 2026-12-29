@@ -11,6 +11,10 @@ import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { roundTaxableValueProblem } from "@/lib/tax-engine/gift-prior-round-rules";
+import { isReducedFarmlandRow } from "@/lib/tax-engine/gift-prior-round-rules";
+import { roundRowsOn } from "@/lib/tax-engine/gift-prior-round-rules";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
+import type { PriorAggregationResult } from "@/lib/tax-engine/gift-prior-aggregation";
 import { droppedRoundTaxableValueCheck } from "@/lib/calc/gift-dropped-round-taxable-value";
 import type { DropoutNeedsDirectInput } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -263,6 +267,48 @@ export function deceasedDonorPriorNeedsUsedDeduction(
 }
 
 /**
+ * 상증법 §53 후단 — 조특법 §71 전액 감면 농지(㉯ 0)라 합산에서 빠진 10년 내 회차가 있는데 「10년 내 기사용 공제」가 공란이면
+ * 그 회차 증여재산가액 합(> 0)을 돌려준다. 해당 없으면 0. 「0」 입력은 통과. 감면돼도 그 회차에서 공제받은 금액은 10년 한도에
+ * 들어간다. ⑧ 전용인 이유는 위 술어들과 같다.
+ */
+export function fullyReducedFarmlandPriorNeedsUsedDeduction(
+  priorGifts: PriorGift[],
+  giftDate: string,
+  donor: GiftDonorRelation | "",
+  priorUsedDeductionText: string,
+): number {
+  if (!giftDate || !donor || priorGifts.length === 0) return 0;
+  if (priorUsedDeductionText.trim() !== "") return 0;
+  return aggregatePriorGiftsForGift(priorGifts, giftDate, donor)
+    .fullyReducedFarmlandPriorGifts.filter((p) => p.giftDate < giftDate)
+    .reduce((s, p) => s + p.giftAmount, 0);
+}
+
+export const FULLY_REDUCED_FARMLAND_USED_DEDUCTION_MESSAGE =
+  "전액 감면 농지 회차에서 새로 공제받은 증여재산공제(앞 회차에서 이미 쓴 금액 제외)를 「10년 내 기사용 공제」에 입력하세요(없으면 0). (상증법 §53 후단)";
+
+export const MIXED_FARMLAND_ROUND_TAX_BASE_MESSAGE =
+  "그 회차 과세표준 ⑤에 감면받은 농지분이 들어 있습니다. 감면분을 뺀 ⑤와 산출세액 ⑦을 입력하세요(감면·과세 혼합 회차의 §58 공제액에 대한 직접 해석은 찾지 못함 — 확인 필요)";
+
+/**
+ * 가장 최근 합산 회차에 §71 감면받은 농지(㉯ < 가액)가 있고 그 회차 ⑤가 합산 가액 합보다 크면 ⑤에 감면분이 남아 있다 —
+ * 그대로 두면 §58 공제가 가산하지 않는 감면분 세액까지 뺀다. ⑤·⑦은 나누지 않고 직접 입력을 요구한다.
+ * 같은 날 행은 원 목록에서 본다(전액 감면 행은 합산 목록에 없다). 이번 증여가 감면 농지면 호출처가 ㉯를 떼고 넘긴다.
+ * 한계(확인 필요): 감면분이 그 회차 공제 이하이면 ⑤가 합을 넘지 않아 가려내지 못한다. 증여자 대납 가산으로 ⑤가 커진 회차도 걸린다.
+ */
+function mixedFarmlandRoundTaxBaseIssue(
+  agg: PriorAggregationResult,
+  priorGifts: readonly PriorGift[],
+  giftDate: string,
+  donor: GiftDonorRelation,
+): string | undefined {
+  if (agg.priorRoundHadDropout || agg.priorRoundHadDeceasedExclusion) return undefined;
+  const latest = agg.matchedPriorGifts[0];
+  if (!latest || !roundRowsOn(priorGifts, latest.giftDate, giftDate, donor).some(isReducedFarmlandRow)) return undefined;
+  return (latest.giftTaxBase ?? 0) > agg.totalAmount ? MIXED_FARMLAND_ROUND_TAX_BASE_MESSAGE : undefined;
+}
+
+/**
  * 명의신탁 증여의제 차단(`nomineeAggregationGate`, ⑫와 같은 함수)의 ⑧ 호출 — 인자는 ④(`gift-api.ts`)와 같은 변환.
  * `includeCreditInputs`가 false면 4단계 입력(과세특례·대납)은 판정하지 않는다 — 그 단계에서만 고칠 수 있어
  * 3단계에서 막으면 「다음」으로 넘어갈 수 없다.
@@ -274,7 +320,7 @@ export function giftNomineeBlockMessage(form: GiftSubFormState, includeCreditInp
     : form.donorHasJointLiability;
   return nomineeAggregationGate({
     giftItems: [...form.giftItems, ...form.stockItems],
-    priorGifts: form.priorGifts,
+    priorGifts: priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate),
     giftDate: form.giftDate,
     donor: form.donor,
     specialTreatment: includeCreditInputs ? form.specialTreatment || undefined : undefined,
@@ -445,6 +491,8 @@ export function giftDropoutPriorDeductionIssue(
       : roundThresholdValueIssue(date, date === agg.roundThresholdValueDate);
   }
   if (agg.separateRoundCreditMissing) return separateRoundCreditIssue(agg.separateRoundCreditDates ?? []);
+  const mixedFarmland = mixedFarmlandRoundTaxBaseIssue(agg, priorGifts, giftDate, donor);
+  if (mixedFarmland) return mixedFarmland;
   if (agg.dropoutPriorRoundDeduction === undefined) return undefined;
   const latest = agg.matchedPriorGifts[0];
   let deduction = agg.dropoutPriorRoundDeduction;

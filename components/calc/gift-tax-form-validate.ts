@@ -25,6 +25,7 @@ import { earlierSameGroupGifts } from "@/lib/calc/gift-same-donor-answer";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
 import { giftNomineeBlockMessage } from "@/lib/calc/gift-required-inputs";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 import { giftDeductionEraError } from "@/lib/calc/gift-required-inputs";
 import { giftAppraisalFeeDateIssue } from "@/lib/calc/gift-required-inputs";
 import { buildGiftAppraisalFee } from "@/lib/calc/appraisal-fee-form";
@@ -102,9 +103,10 @@ function giftItemLeafIssue(item: GiftFormItem, giftDate: string): string | null 
  */
 function priorCreditUnresolvedIssue(form: GiftSubFormState): string | undefined {
   if (priorGiftsNotUsed(giftEngineItems(form), form.giftDate, form.donorPaysGiftTax, form.exemptionItems)) return undefined;
+  const priorGifts = priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate);
   return (
-    giftDropoutPriorDeductionIssue(form.giftDate, form.donor, form.priorGifts) ??
-    giftPriorTimeBarredIssue(form.giftDate, form.donor, form.priorGifts)
+    giftDropoutPriorDeductionIssue(form.giftDate, form.donor, priorGifts) ??
+    giftPriorTimeBarredIssue(form.giftDate, form.donor, priorGifts)
   );
 }
 

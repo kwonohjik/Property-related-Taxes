@@ -307,6 +307,7 @@ export function SimultaneousGiftCard({
                 mode="gift"
                 currentGiftDate={mainGiftDate}
                 currentDonor={sub.donor || undefined}
+                currentGiftItems={sub.giftItems}
               />
             </div>
           </div>

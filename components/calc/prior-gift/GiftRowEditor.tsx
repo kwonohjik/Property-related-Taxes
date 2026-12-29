@@ -102,6 +102,8 @@ export interface GiftRowEditorProps {
   /** 증여세 모드 — 이번 증여자·증여일. «같은 사람인가» 질문의 노출 조건 */
   currentDonor?: GiftDonorRelation;
   currentGiftDate?: string;
+  /** 증여세 모드 — 이번 증여가 §71 감면 농지(혼인·출산 칸 안내가 ⑧과 같은 판정) */
+  currentFarmland?: boolean;
   /** 증여세 모드 — 이 행이 겹쳐 쌓이지 않는 합산(재산세과-602)의 합산 회차: 「그 회차 납부세액공제」 칸을 연다 */
   needsRoundPriorTaxCredit?: boolean;
   /** 증여세 모드 — 이 행이 역산 공제가 한도보다 작은 탈락 회차: 「그 회차 증여세 과세가액」 칸을 연다 */
@@ -124,6 +126,7 @@ export function GiftRowEditor({
   nomineeAggregation = false,
   currentDonor,
   currentGiftDate,
+  currentFarmland = false,
   needsRoundPriorTaxCredit = false,
   needsRoundGiftTaxableValue = false,
   currentDeathDate,
@@ -597,6 +600,7 @@ export function GiftRowEditor({
           currentDonor={currentDonor}
           currentGiftDate={currentGiftDate}
           nomineeAggregation={nomineeAggregation}
+          currentFarmland={currentFarmland}
         />
       )}
 

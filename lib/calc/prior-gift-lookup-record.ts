@@ -11,6 +11,9 @@ import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { specialTreatmentDeductionAt } from "@/lib/tax-engine/special-treatment-eras";
 import { innerPriorRows } from "@/lib/calc/prior-gift-round-tax";
+import { historyPriorRows } from "@/lib/calc/prior-gift-round-tax";
+import { hasReducedFarmlandItem } from "@/lib/tax-engine/gift-prior-round-rules";
+import { priorAggregatedValue } from "@/lib/tax-engine/gift-prior-round-rules";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { buildSpecialTreatmentFacts } from "@/lib/calc/gift-special-treatment-facts";
 import { priorFamilyBusinessYearsApplies } from "@/lib/calc/special-treatment-era-rule";
@@ -257,7 +260,7 @@ export function hasLegacyGrossPriorRound(
   records: ReadonlyArray<{ id: string; taxType: string; resultData?: unknown }>,
 ): boolean {
   const donor = input.donor as GiftDonorRelation;
-  if (aggregatePriorGiftsForGift(innerPriorRows(input), input.giftDate as string, donor).matchedPriorGifts.length === 0) {
+  if (aggregatePriorGiftsForGift(historyPriorRows(input), input.giftDate as string, donor).matchedPriorGifts.length === 0) {
     return false;
   }
   const priors = Array.isArray(input.priorGifts) ? (input.priorGifts as Partial<PriorGift>[]) : [];
@@ -269,6 +272,28 @@ export function hasLegacyGrossPriorRound(
     if (!result) return false;
     const net = readAggregationValue(result);
     return net !== undefined && p.giftAmount === result.grossGiftValue && p.giftAmount !== net;
+  });
+}
+
+/**
+ * 앞 감면 농지 행을 지금과 다른 합산 가액으로 계산해 저장한 이력인가 — 행의 출처(sourceCalculationId)가 감면세액이 있는 농지
+ * 이력인데 행의 합산 가액이 그 이력에서 도출한 과세부분 ㉯와 다르다(감면 표시 없음·㉯ 빈칸 저장분). 그 이력의 ⑤·⑦은 전액
+ * 합산 값이다. 그 이력의 증여가 감면 농지면 전액 합산이 맞아 보지 않는다. 값은 바꾸지 않고 카드 안내에만 쓴다.
+ */
+export function hasStaleFarmlandPriorRow(
+  input: Record<string, unknown>,
+  records: ReadonlyArray<{ id: string; taxType: string; inputData?: unknown; resultData?: unknown }>,
+): boolean {
+  if (hasReducedFarmlandItem(input.giftItems)) return false;
+  return innerPriorRows(input).some((row) => {
+    const source = records.find((r) => r.id === row.sourceCalculationId && r.taxType === "gift");
+    const sourceInput = source?.inputData as Record<string, unknown> | undefined;
+    const raw = source?.resultData as Record<string, unknown> | undefined;
+    const result = raw && typeof raw === "object" && "result" in raw ? (raw.result as Record<string, unknown>) : raw;
+    if (!sourceInput || !result) return false;
+    const net = readAggregationValue(result);
+    const farmland = net === undefined ? undefined : readFarmlandReduction(sourceInput, result, net);
+    return net !== undefined && farmland !== undefined && priorAggregatedValue(row) !== net - farmland.excludedValue;
   });
 }
 

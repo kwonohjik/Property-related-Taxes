@@ -12,13 +12,20 @@ import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregat
 import { excludedClassesReportedIssue } from "@/lib/tax-engine/gift-aggregation-excluded-stream";
 import { detectGiftPenaltyStreamKeys } from "@/lib/tax-engine/gift-penalty-streams";
 import type { GiftStreamGateFacts } from "@/lib/tax-engine/gift-penalty-streams";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 /** 이번 증여와 합산되는(§47②) 앞 증여 — 신고서에 합산했는지 묻는 대상 */
-export function aggregatedPriorGifts(gifts: PriorGift[], giftDate: string, donor: GiftDonorRelation | "" | undefined): PriorGift[] {
+export function aggregatedPriorGifts(
+  gifts: PriorGift[],
+  giftDate: string,
+  donor: GiftDonorRelation | "" | undefined,
+  currentItems?: unknown,
+): PriorGift[] {
   if (!giftDate || !donor) return [];
-  const dated = gifts.filter((g) => g.giftDate);
+  // 이번 증여가 §71 감면 농지면 앞 농지 전액 합산 — 엔진과 같은 행
+  const dated = priorRowsForCurrentRound(gifts.filter((g) => g.giftDate), currentItems, giftDate);
   return dated.length > 0 ? aggregatePriorGiftsForGift(dated, giftDate, donor).matchedPriorGifts : [];
 }
 
@@ -29,6 +36,7 @@ interface ReportedFilingForm {
   reportedTaxBase?: string;
   reportedPriorTaxCredit?: string;
   priorGifts: PriorGift[];
+  giftItems?: unknown;
   giftDate: string;
   donor?: GiftDonorRelation | "";
 }
@@ -38,7 +46,7 @@ export function giftReportedFilingInput(form: ReportedFilingForm): { reportedTax
   if (form.filingStatus !== "on_time" || !form.isUnderReported) return {};
   const base = form.reportedTaxBase?.trim() ?? "";
   const credit = form.reportedPriorTaxCredit?.trim() ?? "";
-  const partly = isPartlyOmittedPriors(aggregatedPriorGifts(form.priorGifts, form.giftDate, form.donor));
+  const partly = isPartlyOmittedPriors(aggregatedPriorGifts(form.priorGifts, form.giftDate, form.donor, form.giftItems));
   return {
     ...(base !== "" ? { reportedTaxBase: parseAmount(base) } : {}),
     ...(partly && credit !== "" ? { reportedPriorTaxCredit: parseAmount(credit) } : {}),
@@ -62,7 +70,7 @@ export function giftReportedFilingIssue(
     };
   }
   // 합산배제분은 앞 증여와 합산하지 않는다(§47②)
-  const matched = ordinary ? aggregatedPriorGifts([...(f.priorGiftsWithin10Years ?? [])], f.giftDate, f.donor) : [];
+  const matched = ordinary ? aggregatedPriorGifts([...(f.priorGiftsWithin10Years ?? [])], f.giftDate, f.donor, f.giftItems) : [];
   if (isPartlyOmittedPriors(matched) && f.creditInput.reportedPriorTaxCredit === undefined) {
     return {
       field: "reportedPriorTaxCredit",

@@ -55,6 +55,7 @@ export function GiftPriorGiftAggregationCard({
     if (!agg || agg.matchedPriorGifts.includes(p)) return null;
     if (p.specialTreatmentType !== undefined) return "조특법 특례 · 일반 합산 제외";
     if (agg.otherGroupPriorGifts.includes(p)) return "다른 증여자 · 합산 제외";
+    if (agg.fullyReducedFarmlandPriorGifts.includes(p)) return "§71 전액 감면 농지 · 합산 제외";
     if (agg.deceasedExcludedPriorGifts.includes(p)) return "증여자 사망 · 합산 제외";
     if (agg.fiveYearExpired.includes(p)) return "1999.1.1. 전 증여 5년 경과 · 합산 제외";
     if (!p.donor) return "증여자 미입력 · 합산 제외";

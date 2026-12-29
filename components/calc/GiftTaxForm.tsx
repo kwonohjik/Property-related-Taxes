@@ -32,6 +32,7 @@ import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.type
 import { normalizeRestoredFormDates } from "@/components/calc/inheritance/normalize-restored-form-dates";
 import { buildGiftTaxInput, buildSimultaneousGiftInputs } from "@/lib/calc/gift-api";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
+import { priorRowsForCurrentRound } from "@/lib/tax-engine/gift-prior-round-rules";
 import { withGiftSimultaneousResults } from "@/lib/calc/gift-simultaneous-total";
 import { callGiftBurdenedTransferAPI } from "@/lib/calc/gift-burdened-transfer-api";
 import { callGiftStockBurdenedTransferAggregateAPI } from "@/lib/calc/gift-burdened-transfer-api";
@@ -368,7 +369,8 @@ export function GiftTaxForm() {
         transferTaxError={transferTaxError ?? undefined}
         stockTransferTaxResults={stockTransferTaxResults}
         simpleGiftResult={simpleGiftResult ?? undefined}
-        priorGifts={form.priorGifts.map((pg) => ({
+        /* 이번 증여가 §71 감면 농지면 앞 농지 전액 합산 — 엔진과 같은 행 */
+        priorGifts={priorRowsForCurrentRound(form.priorGifts, form.giftItems, form.giftDate).map((pg) => ({
           giftDate: pg.giftDate,
           giftAmount: pg.giftAmount,
           sourceCalculationId: pg.sourceCalculationId,

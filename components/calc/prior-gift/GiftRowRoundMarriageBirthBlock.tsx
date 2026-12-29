@@ -28,6 +28,8 @@ interface Props {
   currentGiftDate?: string;
   /** 이번 증여가 명의신탁 일반 스트림(증여재산공제 없음) */
   nomineeAggregation?: boolean;
+  /** 이번 증여가 §71 감면 농지 — 앞 감면 농지를 전액 합산한다 */
+  currentFarmland?: boolean;
 }
 
 export function GiftRowRoundMarriageBirthBlock({
@@ -36,11 +38,12 @@ export function GiftRowRoundMarriageBirthBlock({
   currentDonor,
   currentGiftDate,
   nomineeAggregation = false,
+  currentFarmland = false,
 }: Props) {
   if (nomineeAggregation || !roundMarriageBirthApplicableRow(gift)) return null;
 
   const required = roundMarriageBirthRequired(gift, currentDonor, currentGiftDate ?? "", false);
-  const issue = roundMarriageBirthRowIssue(gift);
+  const issue = roundMarriageBirthRowIssue(gift, currentFarmland);
 
   return (
     <div data-testid="gift-prior-round-marriage-birth-block">
