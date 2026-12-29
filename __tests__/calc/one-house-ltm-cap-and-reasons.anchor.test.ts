@@ -72,6 +72,7 @@ describe("1 — 상속주택 ②③ 동시 제외 + §155의2②는 세 특례�
     expect(r.j.isExempt).toBe(false);
     expect(reasonsOf(r.j, LTM)).toContain("사전-2023-법규재산-0209");
     expect(reasonsOf(r.j, LTM)).toContain("확인 필요");
+    expect(reasonsOf(r.j, LTM)).toContain("합가 특례(§155의2②)까지 겹친 세 특례"); // 조사 병기 「이(가)」를 쓰지 않는다
   });
   it.each([["② 단독상속만", [PARENT, SOLE]], ["③ 소수지분만", [PARENT, CO]], ["상속 없음", [PARENT]]])("긍정 짝 — %s → 비과세 유지", async (_l, houses) => {
     const r = await observeRaw(form(houses));

@@ -435,7 +435,8 @@ export function OneHouseJudgmentResultView({ result, onCalculateTax, transferDat
       {pending.length > 0 && <OneHousePendingCard pending={pending} sectionNum={nextNo()} />}
 
       {/*
-        ── 선언했으나 적용되지 않은 특례 ──
+        ── 적용되지 않은 특례 ──
+        🔑 「선언했으나」라고 쓰지 않는다 — 일시적 2주택은 사용자가 선언하지 않고 명부에서 도출된다.
         🔑 「양도일 조정 안내」(amber)와 **다른 것**이다. 저쪽은 「이 날까지 하면 비과세」이고 여기는
            「이 입력으로는 적용되지 않았다」다. 이룰 수 있는 기한은 `pending`이 날짜와 함께 안내하므로
            엔진이 여기에 담지 않는다 — 두 카드가 같은 사실을 말하지 않는다. 판정 기준일 전에 기한이 이미 지난
@@ -446,10 +447,10 @@ export function OneHouseJudgmentResultView({ result, onCalculateTax, transferDat
         <ToneCard
           tone="rose"
           sectionNum={nextNo()}
-          title="선언했으나 적용되지 않은 특례"
+          title="적용되지 않은 특례"
         >
           <p className="text-sm text-muted-foreground">
-            입력하신 특례가 아래 사유로 요건을 충족하지 않아 판정에 반영되지 않았습니다.
+            입력한 특례와 보유 주택 목록에서 찾은 특례가 아래 사유로 요건을 충족하지 않아 판정에 반영되지 않았습니다.
           </p>
           <ul className="space-y-3">
             {judgment.unmetExceptions.map((u) => (
