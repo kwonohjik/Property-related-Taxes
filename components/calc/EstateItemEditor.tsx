@@ -11,6 +11,7 @@
  * 헤더 타이틀부(카테고리+번호)는 hideTitle=true로 숨김 — DialogTitle과 중복 제거(ui.design §5.3).
  */
 
+import { ArtworkFields } from "@/components/calc/inheritance/ArtworkFields";
 import { useMemo, useState } from "react";
 import { EstateItemHeader } from "@/components/calc/inheritance/estate-card/EstateItemHeader";
 import { EstateChipInlineExpand } from "@/components/calc/inheritance/estate-card/EstateChipInlineExpand";
@@ -195,6 +196,9 @@ export function EstateItemEditor({
           rentalSplitPeerLabels={rentalSplitPeerLabels}
           mode={mode}
         />
+
+        {/* 서화·골동품 등 — 부표 8 (재산종류코드 14) */}
+        {mode === "inheritance" && cat === "other" && <ArtworkFields item={item} onUpdate={onUpdate} />}
 
         {/* 법인 사업무관자산 차감 (§15⑤2호 + §16⑤2호) */}
         {mode === "inheritance" && (

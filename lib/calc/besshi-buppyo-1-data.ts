@@ -17,7 +17,7 @@ import { extractShares } from "@/lib/calc/stock-valuation-tool";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import {
   inferPropertyKindCode,
-  toBesshiEstateTypeCode,
+  estateTypeCodeOf,
   toEstateItemValuationMethodCode,
   toPriorGiftPropertyTypeCode,
 } from "@/components/calc/results/inheritance-filing-form-helpers";
@@ -137,7 +137,7 @@ function estateRows(
   const base = {
     key: item.id,
     source: "estate" as const,
-    typeCode: toBesshiEstateTypeCode(item.category),
+    typeCode: estateTypeCodeOf(item),
     locationOrName: placeOrName(item),
     bizNo: item.category === "unlisted_stock" ? (item.unlistedStockValuationV2?.businessRegistrationNumber ?? "") : "",
     quantityOrArea: wholeQuantity(item, allocations),

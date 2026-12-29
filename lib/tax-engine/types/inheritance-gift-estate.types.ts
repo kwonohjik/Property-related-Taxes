@@ -737,6 +737,11 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   /** 법인 영농·가업상속 주식 사업무관자산 (시행령 §15⑤2호 + §16⑤2호). corporate_stock일 때만 의미. 타입: inheritance-corporate-non-business.types.ts */
   corporateNonBusinessAssets?: CorporateNonBusinessAssets;
   /**
+   * 서화·골동품 등(재산종류코드 14) 작품 정보 — 별지 제9호서식 부표 8 표시 전용. 있으면(빈 객체 포함) 서화·골동품으로 본다.
+   * category "other"일 때만 의미. 세액 계산에 쓰지 않는다.
+   */
+  artworkInfo?: { workCode?: string; artist?: string; title?: string; year?: string; material?: string; size?: string };
+  /**
    * 법인의 사업용 고정자산 목록 — 별지 제1호서식 부표 2(가업용 자산 명세) 표시 전용. 세액 계산에 쓰지 않는다.
    * corporate_stock일 때만 의미.
    */

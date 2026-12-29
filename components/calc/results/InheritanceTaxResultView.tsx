@@ -5,6 +5,8 @@
  * 상속공제 상세 내역 섹션 → DeductionBreakdownSection 위임 (U1 분리)
  */
 
+import { BesshiBuppyo8Section } from "@/components/calc/inheritance/besshi-buppyo-8";
+import { buildBesshi8Data } from "@/lib/calc/besshi-buppyo-8-data";
 import { useState } from "react";
 import { useMemo } from "react";
 import { NavButton, CtaButton } from "@/components/calc/shared/WizardNav";
@@ -242,6 +244,7 @@ export function InheritanceTaxResultView({
   const printIds = installmentForms.printIds.length > 0 ? new Set([...availablePrintIds, ...installmentForms.printIds]) : availablePrintIds;
 
   const besshiFb2 = buildBesshi1Buppyo2Data(result, estateItems, familyBusinessInput, deathDate);
+  const besshi8 = buildBesshi8Data(estateItems, heirs, deathDate);
 
   // 기한 내 신고가 아니고 공제 합계가 0원이면 세액공제 카드가 없다 — 신고세액공제 0원 사유를 과세 요약에 적는다(세액공제 리뷰 N-62)
   // 판정은 집계표 ⑭ 라벨과 같은 계산 단계 라벨 — isFiledOnTime echo가 없는 옛 이력도 같게 나온다
@@ -475,6 +478,13 @@ export function InheritanceTaxResultView({
       {besshiFb2 && (
         <PrintSection id="besshi-1-buppyo-2" selectedIds={selectedPrintIds}>
           <BesshiFb1Buppyo2Section data={besshiFb2} deathDate={deathDate} />
+        </PrintSection>
+      )}
+
+      {/* 별지 제9호서식 부표 8 — 서화·골동품 등 상속재산 명세서 (A4 세로) */}
+      {besshi8 && (
+        <PrintSection id="besshi-buppyo-8" selectedIds={selectedPrintIds}>
+          <BesshiBuppyo8Section data={besshi8} deathDate={deathDate} />
         </PrintSection>
       )}
 

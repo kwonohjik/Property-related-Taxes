@@ -36,7 +36,7 @@ import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
 import { sortHeirs } from "@/lib/calc/heir-allocation-summary";
 import { heirRelationToDecedentLabel } from "@/lib/calc/filing-form-9-data";
 import {
-  toBesshiEstateTypeCode,
+  estateTypeCodeOf,
   toEstateItemValuationMethodCode,
   inferPropertyKindCode,
   toPriorGiftPropertyTypeCode,
@@ -331,7 +331,7 @@ export function buildBuppyo2Data(
       if (!alloc) continue; // 미입력 자산 행 생략 (feedback_no_silent_apportion_fallback)
       itemRows.push({
         kindCode: "A11", // 시트는 상속인에게만 있다 — 상속인 외(A12)는 나오지 않는다
-        typeCode: toBesshiEstateTypeCode(item.category),
+        typeCode: estateTypeCodeOf(item),
         locationOrName: estateLocationOrName(item),
         isOverseasAsset: false,
         ownershipShareLabel: ownershipShareLabel(item, alloc.amount),

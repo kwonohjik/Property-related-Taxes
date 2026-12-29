@@ -7,6 +7,8 @@
  *
  * 설계: docs/02-design/features/selective-print.design.md §10-3 (PR-3a/3b)
  */
+import { Buppyo8Pages } from "./InheritanceBuppyo8PdfDocument";
+import { buildBesshi8Data } from "@/lib/calc/besshi-buppyo-8-data";
 import { FilingForm9PdfPage } from "./InheritanceFilingForm9PdfDocument";
 import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
 import { Buppyo1Pages } from "./InheritanceBuppyo1PdfDocument";
@@ -178,6 +180,14 @@ export function InheritanceSelectedBesshiPages({
 
   const collateral = want("collateral-form") ? (inputData?.collateralForm as unknown as CollateralFormData | undefined) : undefined;
 
+  const bp8 = want("besshi-buppyo-8")
+    ? buildBesshi8Data(
+        inputData?.estateItems as unknown as Parameters<typeof buildBesshi8Data>[0],
+        inputData?.heirs as unknown as Parameters<typeof buildBesshi8Data>[1],
+        inputData?.deathDate as unknown as string | undefined,
+      )
+    : null;
+
   // 부표4(갑·을) — 추정상속재산이 있을 때
   const bp4 = want("besshi-buppyo-4") ? buildBuppyo4Data(inhResult) : null;
 
@@ -222,6 +232,7 @@ export function InheritanceSelectedBesshiPages({
       {fbb2 && <Fb1Buppyo2Pages data={fbb2} />}
       {bp4 && <Buppyo4Pages data={bp4} />}
       {bp5 && <Buppyo5Pages data={bp5} />}
+      {bp8 && <Buppyo8Pages data={bp8} />}
       {b11 && <Besshi11Pages data={b11} />}
       {collateral && <CollateralPages data={collateral} />}
       {listed.map((besshi, i) => (
