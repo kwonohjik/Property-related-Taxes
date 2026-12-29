@@ -14,6 +14,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => mockParams,
 }));
 
+vi.mock("@/components/calc/inheritance/besshi-buppyo-6/Buppyo6PdfDownloadButton", () => ({ Buppyo6PdfDownloadButton: () => null }));
+
 import FarmingPostMgmtPage from "@/app/calc/inheritance-postmgmt/page";
 
 const DISPOSED = "처분한 영농상속재산 가액";

@@ -2,7 +2,7 @@
  * 별지 제9호서식 부표 6 — 어댑터·화면·PDF
  * 계획: docs/00-pm/inheritance-buppyo-3-2-and-attached-forms.plan.md §9
  */
-import { describe, it, expect, afterEach, beforeAll } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -14,6 +14,9 @@ import { calcFarmingPostMgmt } from "@/lib/tax-engine/deductions/farming-post-mg
 import type { FamilyBusinessPostMgmtInput } from "@/lib/tax-engine/types/inheritance-family-business-postmgmt.types";
 import type { FarmingPostMgmtInput } from "@/lib/tax-engine/types/inheritance-farming.types";
 import { registerLocalTestFonts } from "../_helpers/pdf-local-fonts";
+
+// 다운로드 버튼은 브라우저 전용(PDFDownloadLink) — Node에서 불러오면 잡히지 않는 오류가 난다
+vi.mock("@/components/calc/inheritance/besshi-buppyo-6/Buppyo6PdfDownloadButton", () => ({ Buppyo6PdfDownloadButton: () => null }));
 
 afterEach(cleanup);
 beforeAll(registerLocalTestFonts);
