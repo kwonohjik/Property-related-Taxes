@@ -163,7 +163,8 @@ function reductionAttributionOf(
 }
 
 /** 현금·채권 보상이 섞이거나 일부만 감면될 수 있는 유형 — 나뉘지 않았을 때의 안내 사유가 다르다(`PART_DIVIDED_TYPES`). */
-const CASH_OR_PARTIAL_TYPES = ["public_expropriation", "self_farming"];
+// `self_farming_inherited`는 경작기간만 피상속인 것을 더한(영 §66⑪) 같은 §69 감면이다 — 본인 경작과 똑같이 나눈다.
+const CASH_OR_PARTIAL_TYPES = ["public_expropriation", "self_farming", "self_farming_inherited"];
 /** 파트별 귀속을 실측으로 확인한 감면 유형(계획서 Q-2 · §97의10은 T27-35) — 다른 유형은 재기 전까지 합산 + 안내로 둔다. */
 const WHOLE_ASSET_PART_TYPES: ReadonlySet<string> = new Set([...CASH_OR_PARTIAL_TYPES, PUBLIC_RENTAL_LAND, PUBLIC_RENTAL_LAND_PRIOR]);
 /**
