@@ -12,6 +12,7 @@ import { LatePaymentPenaltyDetailCard } from "@/components/calc/results/shared/L
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { LEGATEE_GIFT_EXCESS_LABEL } from "@/lib/calc/heir-allocation-summary";
 import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderPayersPhrase } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceTaxBaseMinimumNote } from "@/lib/calc/filing-form-9-data";
@@ -145,7 +146,7 @@ export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxRe
         {bequestCorporateExemptedPayable(result) > 0 && (
           // Q-1(2026-11-30): 결정세액에 넣지 않고 따로 보인다 — 영리법인 유증 §3의2② 지분상당액(별지9호 ㊱)
           <SummaryRow
-            label="면제분 납부세액 — 영리법인 주주인 상속인·직계비속 별도 납부 (별지9호 ㊱)"
+            label={`면제분 납부세액 — 영리법인 주주인 ${corporateShareholderPayersPhrase(result.appliedLawDate)} 별도 납부 (별지9호 ㊱)`}
             value={formatKRW(bequestCorporateExemptedPayable(result))}
             sub
           />

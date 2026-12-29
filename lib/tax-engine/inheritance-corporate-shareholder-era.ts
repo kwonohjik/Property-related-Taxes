@@ -106,6 +106,13 @@ export function corporateExemptionLawRef(deathDate?: string): string {
   return law === EXEMPTION.CORPORATE_BEQUEST_LEGACY ? law : INH.TAXPAYER;
 }
 
+/** 화면·PDF에서 지분상당액 납부의무자를 부르는 말 — 배우자 2종이 들어오는 시기만 덧붙인다 */
+export function corporateShareholderPayersPhrase(deathDate?: string): string {
+  return corporateShareholderEra(deathDate).payers.includes("heir_spouse")
+    ? "상속인·직계비속과 그 배우자"
+    : "상속인·직계비속";
+}
+
 /** "2014-01-01" → "2014.1.1." */
 function dotDate(iso: string): string {
   return `${iso.split("-").map(Number).join(".")}.`;

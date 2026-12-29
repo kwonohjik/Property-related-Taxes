@@ -11,6 +11,7 @@ import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
 import { inheritanceTaxBaseMinimumNote } from "@/lib/calc/filing-form-9-data";
 import { LEGATEE_GIFT_EXCESS_LABEL } from "@/lib/calc/heir-allocation-summary";
 import { corporateExemptionArticleLabel } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
+import { corporateShareholderPayersPhrase } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -81,7 +82,7 @@ export function buildInheritanceSummaryRows(result: InheritanceTaxResult): Inher
   const exemptedPayable = bequestCorporateExemptedPayable(result);
   if (exemptedPayable > 0) {
     push({
-      label: "면제분 납부세액 — 영리법인 주주인 상속인·직계비속 별도 납부 (별지9호 ㊱)",
+      label: `면제분 납부세액 — 영리법인 주주인 ${corporateShareholderPayersPhrase(result.appliedLawDate)} 별도 납부 (별지9호 ㊱)`,
       amount: exemptedPayable,
       sub: true,
     });
