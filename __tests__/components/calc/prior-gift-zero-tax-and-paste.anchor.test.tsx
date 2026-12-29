@@ -132,6 +132,17 @@ describe("[Z-corp] 영리법인 ⑩a에 넣은 0은 종전대로 auto(0원 복�
   });
 });
 
+describe("[N] 앞 증여의 §54 손실분은 합산에서 다시 빼지 않는다는 안내 (확인 필요 — 계산은 그대로)", () => {
+  it.each([
+    [undefined, true],
+    ["startup", false],
+  ] as const)("특례 %s → 안내 %s", async (specialTreatmentType, shown) => {
+    render(<Harness initial={[iRow({ giftAmount: 6 * EOK, giftTaxPaid: 0, specialTreatmentType })]} onChange={vi.fn()} />);
+    const note = within(await open(0)).getByTestId("prior-gift-tax-manual-note");
+    expect(/재해손실공제\(상증법 §54\)가 있었으면/.test(note.textContent ?? "")).toBe(shown);
+  });
+});
+
 /** 앞 회차 2016 2,000만원(§53 한도 2,000만원 사용) + 이력에서 불러온 모양의 2020 3억(과세표준 2.5억, 모드 없음) */
 const prior2016 = iRow({ giftDate: "2016-06-01", giftAmount: 2000 * MAN, giftTaxPaid: 0, priorGiftTaxSource: "auto" });
 const historyLike = iRow({ giftAmount: 3 * EOK, giftTaxBase: 2.5 * EOK, priorGiftTaxBaseInputMode: undefined, giftTaxPaid: 44_000_000 });
