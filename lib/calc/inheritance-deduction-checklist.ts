@@ -84,6 +84,7 @@ export interface ChecklistFormSlice {
   casualtyLossEnabled: boolean;
   appraisalRealEstateFee: string;
   appraisalUnlistedFee: string;
+  appraisalUnlistedMoreFees?: string[];
   appraisalTangibleFee: string;
   foreignTaxPaid: string;
   foreignInheritanceTaxBase: string;
@@ -161,6 +162,7 @@ export function manualItemHasValue(form: ChecklistFormSlice, key: ManualChecklis
       return (
         hasStr(form.appraisalRealEstateFee) ||
         hasStr(form.appraisalUnlistedFee) ||
+        (form.appraisalUnlistedMoreFees ?? []).some(hasStr) ||
         hasStr(form.appraisalTangibleFee)
       );
     case "foreignTax":

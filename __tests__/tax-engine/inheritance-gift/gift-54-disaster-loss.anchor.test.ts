@@ -183,7 +183,7 @@ describe("DL 증여세 §54 재해손실공제 — 일반 스트림", () => {
   it("DL-8 순서(용량): 일반 6천만(공제 후 1천만) + 명의신탁 3억 · 2호 800만 · 손실 500만 → 일반은 §54 뒤 잔액 500만에서 4,500,001만 흡수", () => {
     const ord = { id: "n", category: "other", name: "일반", marketValue: 60_000_000, ...loss(5_000_000) };
     const nom = { id: "t", category: "other", name: "명의신탁", marketValue: 300_000_000, isAggregationExcludedGift: true, aggregationExcludedClass: "nominee_trust" };
-    const fee = { unlistedStockAppraisalFee: 8_000_000 };
+    const fee = { unlistedStockAppraisalFees: [8_000_000] };
     // 손실 없이는 9,500,001까지 흡수 가능 → 800만 전부 일반 (넘김 0)
     const base = gift([{ ...ord, giftDisasterLoss: undefined }, nom], { fee });
     expect(base.appraisalFeeDeduction).toBe(8_000_000);
@@ -301,7 +301,7 @@ describe("DL 증여세 §54 재해손실공제 — 2-스트림(조특법 특례)
   });
 
   it("DL-9b 특례분은 수수료(㉔)보다 앞(㉓): 15억 · 손실 1억 · 2호 800만 → (15억 − 5억 − 1억 − 800만) × 10% = 89,200,000", () => {
-    const r = gift([FUND(1_500_000_000, loss(100_000_000))], { creditInput: STARTUP, fee: { unlistedStockAppraisalFee: 8_000_000 } });
+    const r = gift([FUND(1_500_000_000, loss(100_000_000))], { creditInput: STARTUP, fee: { unlistedStockAppraisalFees: [8_000_000] } });
     expect(r.specialStreamAppraisalFee).toBe(8_000_000);
     expect(r.specialStreamDisasterLoss).toBe(100_000_000);
     expect(r.finalTax).toBe(89_200_000);

@@ -39,10 +39,9 @@ const OTHER = { id: "o", category: "other", name: "기타재산", marketValue: 3
 
 const FEE_12: AppraisalFeeInput = {
   realEstateAppraisalFee: 5_000_000,
-  unlistedStockAppraisalFee: 30_000_000,
-  unlistedAgencyCount: 3,
+  unlistedStockAppraisalFees: [10_000_000, 10_000_000, 10_000_000],
 };
-const FEE_2: AppraisalFeeInput = { unlistedStockAppraisalFee: 30_000_000, unlistedAgencyCount: 3 };
+const FEE_2: AppraisalFeeInput = { unlistedStockAppraisalFees: [10_000_000, 10_000_000, 10_000_000] };
 const FEE_3: AppraisalFeeInput = { tangibleAppraisalFee: 5_000_000 };
 
 const run = (giftDate: string, giftItems: EstateItem[], appraisalFee: AppraisalFeeInput) =>
@@ -111,7 +110,7 @@ describe("F4·F5 3호 — 감정일 2014.2.21. 경계", () => {
 const form = (giftDate: string, o: Partial<FormState>): FormState => ({
   ...INITIAL_FORM, giftDate, giftItems: [OTHER] as FormState["giftItems"], ...o,
 });
-const FORM_2 = { appraisalUnlistedFee: "30,000,000" };
+const FORM_2 = { appraisalUnlistedFee: "10,000,000", appraisalUnlistedMoreFees: ["10,000,000", "10,000,000"] };
 const FORM_3 = { appraisalTangibleFee: "5,000,000" };
 const MSG_2 = "2호 수수료: 평가심의위원회 평가 신청일을 입력하세요.";
 const MSG_3 = "3호 수수료: 감정평가를 한 날을 입력하세요.";

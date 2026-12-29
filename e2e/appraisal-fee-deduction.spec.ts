@@ -69,12 +69,12 @@ test.describe("감정평가수수료 공제 — UI", () => {
     await page.getByText("감정평가수수료 §25").click();
 
     // 3호 유형재산 700만 (한도 500만 cap) — eligibility 무관.
-    // 감정평가수수료 섹션 스코프 내 5번째 입력란(부동산·비상장·법인수·기관수·유형재산 순)
+    // 감정평가수수료 섹션 스코프 내 3번째 입력란(부동산·비상장·유형재산 순)
     const feeSection = page
       .locator("div")
       .filter({ hasText: "감정평가수수료 공제 (§25①2호·시행령 §20의3)" })
       .last();
-    await feeSection.getByRole("textbox").nth(4).fill("7000000");
+    await feeSection.getByRole("textbox").nth(2).fill("7000000");
     await calcAndWaitResult(page);
     // 과세표준 CalculationStep 차감 행 (입력 섹션은 결과 화면에서 미표시 → exact 매칭)
     await expect(
@@ -82,6 +82,26 @@ test.describe("감정평가수수료 공제 — UI", () => {
     ).toBeVisible();
     // 다크 대비 — 인쇄 패널 「✓」·「선택 항목 인쇄」(흰 글자 + sky-600 4.02였다)
     await expectDarkContrast(page, page.getByTestId("print-selection-panel"));
+  });
+
+  test("AF-E2E-4: 비상장 2법인 × 2기관 — 한도는 칸마다 1천만원 → 3,700만", async ({ page }) => {
+    test.setTimeout(90_000);
+    await gotoInheritanceStep4(page);
+    await page.getByText("감정평가수수료 §25").click();
+
+    const add = page.getByRole("button", { name: "법인·평가기관 추가" });
+    for (let i = 0; i < 3; i++) await add.click();
+    const section = page
+      .locator("div")
+      .filter({ hasText: "감정평가수수료 공제 (§25①2호·시행령 §20의3)" })
+      .last();
+    // 입력란 순서: 부동산 · 비상장 4칸 · 유형재산
+    for (const [i, v] of ["9000000", "8000000", "13000000", "15000000"].entries()) {
+      await section.getByRole("textbox").nth(i + 1).fill(v);
+    }
+    const res = page.waitForResponse((r) => r.url().includes("/api/calc/inheritance") && r.request().method() === "POST");
+    await calcAndWaitResult(page);
+    expect(await (await res).text()).toContain('"appraisalFeeDeduction":37000000');
   });
 
   test("AF-E2E-3: 증여 Step3 감정평가수수료 섹션(§55①·§46의2) 노출", async ({

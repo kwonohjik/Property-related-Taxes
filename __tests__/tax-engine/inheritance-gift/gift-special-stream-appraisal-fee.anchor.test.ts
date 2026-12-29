@@ -65,7 +65,7 @@ describe("SF 특례 과세표준 감정평가수수료", () => {
 
   it("SF-2 특례분만 · 2호 800만 → 특례에서 뺀다 · 일반분 ㉝ 0", () => {
     expect(gift([FUND], undefined, STARTUP).finalTax).toBe(100_000_000);
-    const r = gift([FUND], { unlistedStockAppraisalFee: 8_000_000 }, STARTUP);
+    const r = gift([FUND], { unlistedStockAppraisalFees: [8_000_000] }, STARTUP);
     expect(r.specialStreamAppraisalFee).toBe(8_000_000);
     expect(r.appraisalFeeDeduction).toBe(0);
     // (15억 − 5억 − 800만) × 10%
@@ -75,7 +75,7 @@ describe("SF 특례 과세표준 감정평가수수료", () => {
   });
 
   it("SF-3 일반 현금 + 특례 · 2호 800만 → 일반분이 뺀다(세액 불변) + 배분 확인 필요", () => {
-    const r = gift([CASH, FUND], { unlistedStockAppraisalFee: 8_000_000 }, STARTUP);
+    const r = gift([CASH, FUND], { unlistedStockAppraisalFees: [8_000_000] }, STARTUP);
     expect(r.specialStreamAppraisalFee).toBeUndefined();
     expect(r.appraisalFeeDeduction).toBe(8_000_000);
     expect(r.finalTax).toBe(137_248_000);
@@ -97,7 +97,7 @@ describe("SF 특례 과세표준 감정평가수수료", () => {
     expect(base.specialTreatmentEligible).toBe(true);
     // (20억 − 10억) × 10%
     expect(base.finalTax).toBe(100_000_000);
-    const r = gift([FB_STOCK], { unlistedStockAppraisalFee: 10_000_000 }, FB);
+    const r = gift([FB_STOCK], { unlistedStockAppraisalFees: [10_000_000] }, FB);
     expect(r.specialStreamAppraisalFee).toBe(10_000_000);
     expect(r.appraisalFeeDeduction).toBe(0);
     // (20억 − 10억 − 1,000만) × 10%
@@ -107,7 +107,7 @@ describe("SF 특례 과세표준 감정평가수수료", () => {
   it("SF-7 가업승계 사업무관자산 비율분이 일반으로 · 2호 → 일반분이 뺀다", () => {
     const stock = { ...FB_STOCK, marketValue: 800_000_000, corporateTotalAssets: 1_000_000_000, corporateNonBusinessAssets: { nonBusinessLand: 250_000_000 } };
     expect(gift([stock], undefined, FB).finalTax).toBe(19_400_000);
-    const r = gift([stock], { unlistedStockAppraisalFee: 10_000_000 }, FB);
+    const r = gift([stock], { unlistedStockAppraisalFees: [10_000_000] }, FB);
     expect(r.specialStreamAppraisalFee).toBeUndefined();
     expect(r.appraisalFeeDeduction).toBe(10_000_000);
     expect(r.finalTax).toBe(17_460_000);
@@ -116,7 +116,7 @@ describe("SF 특례 과세표준 감정평가수수료", () => {
 
   it("SF-8 창업자금 한도 초과분이 일반으로 · 2호 → 일반분이 뺀다", () => {
     const fund = { ...FUND, marketValue: 6_000_000_000 };
-    const r = gift([fund], { unlistedStockAppraisalFee: 10_000_000 }, STARTUP);
+    const r = gift([fund], { unlistedStockAppraisalFees: [10_000_000] }, STARTUP);
     expect(r.specialStreamAppraisalFee).toBeUndefined();
     expect(r.appraisalFeeDeduction).toBe(10_000_000);
     expect(r.finalTax).toBe(665_340_000);

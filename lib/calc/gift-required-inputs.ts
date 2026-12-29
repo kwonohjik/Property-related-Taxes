@@ -26,7 +26,7 @@ import { isSpouseTransitionDate } from "@/lib/tax-engine/deductions/gift-deducti
 import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
 import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { APPRAISAL_FEE_ERA_DATES } from "@/lib/tax-engine/legal-codes/inheritance-gift";
-import { isBeforeAppraisalFeeDeductionEra } from "@/lib/tax-engine/deductions/appraisal-fee-deduction";
+import { isBeforeAppraisalFeeDeductionEra, unlistedAppraisalFeeSum } from "@/lib/tax-engine/deductions/appraisal-fee-deduction";
 import type { AppraisalFeeInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { giftDisasterLossApplicable } from "@/lib/tax-engine/deductions/gift-disaster-loss-deduction";
 import { giftDisasterLossDeadlineIso } from "@/lib/tax-engine/deductions/gift-disaster-loss-deduction";
@@ -630,14 +630,14 @@ export function giftAppraisalFeeDateIssue(
   fee: AppraisalFeeInput | undefined,
 ): { field: "unlistedStockAppraisalApplicationDate" | "tangibleAppraisalDate"; message: string } | null {
   const needs = giftAppraisalFeeDateNeeds(giftDate, {
-    unlisted: fee?.unlistedStockAppraisalFee ?? 0,
+    unlisted: unlistedAppraisalFeeSum(fee),
     tangible: fee?.tangibleAppraisalFee ?? 0,
   });
   if (needs.applicationDate && !fee?.unlistedStockAppraisalApplicationDate) {
     return { field: "unlistedStockAppraisalApplicationDate", message: "2호 수수료: 평가심의위원회 평가 신청일을 입력하세요." };
   }
   const applied = fee?.unlistedStockAppraisalApplicationDate;
-  if ((fee?.unlistedStockAppraisalFee ?? 0) > 0 && applied && applied < giftDate) {
+  if (unlistedAppraisalFeeSum(fee) > 0 && applied && applied < giftDate) {
     return {
       field: "unlistedStockAppraisalApplicationDate",
       message: "2호 수수료: 평가심의위원회 평가 신청일이 증여일보다 앞섭니다. 신청일과 증여일을 확인하세요.",
