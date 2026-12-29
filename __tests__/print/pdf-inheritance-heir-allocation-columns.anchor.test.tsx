@@ -3,6 +3,7 @@
  *
  * 결함(2026-12-29 실측): 한 표에 모든 상속인을 두어 6명부터 금액이 지면 밖으로 나가고 8명부터 옆 칸과 겹쳤다.
  * 100억 이상 금액은 상속인 수와 관계없이 합계 칸(11%)보다 넓었다.
+ * 표가 다음 쪽으로 이어질 때는 열 머리가 없었다.
  */
 import { it, expect, beforeAll, describe } from "vitest";
 import { Document, Page, View, renderToBuffer } from "@react-pdf/renderer";
@@ -28,14 +29,18 @@ describe("열 배치", () => {
     [5, 13, 14, { perTable: 5, labelPct: 31, totalPct: 13, heirPct: 11.2 }], // 합계만 100억 이상 — 나누지 않는다
     [4, 14, 14, { perTable: 4, labelPct: 31, totalPct: 13, heirPct: 14 }],
     [5, 14, 14, { perTable: 3, labelPct: 31, totalPct: 13, heirPct: 56 / 3 }], // 상속인 칸이 100억 이상 — 4명까지
+    [4, 15, 15, { perTable: 4, labelPct: 31, totalPct: 13, heirPct: 14 }],
+    [4, 17, 17, { perTable: 2, labelPct: 31, totalPct: 15, heirPct: 27 }], // 1조 이상 — 표당 3명까지
+    [4, 14, 18, { perTable: 4, labelPct: 31, totalPct: 15, heirPct: 13.5 }], // 합계만 10조 이상 — 합계 칸만
+    [6, 21, 21, { perTable: 3, labelPct: 31, totalPct: 17, heirPct: 52 / 3 }],
   ])("상속인 %i명 · 상속인 칸 %i자 · 합계 %i자", (heirs, heirChars, totalChars, expected) => {
     expect(heirColumnLayout(heirs, heirChars, totalChars)).toEqual(expected);
   });
 });
 
-async function render(count: number, each: number, offset = 0) {
+async function render(count: number, each: number, offset = 0, names: Record<number, string> = {}) {
   const heirs = Array.from({ length: count }, (_, i) => ({
-    id: `h${i}`, relation: "child", name: `H${i}`, birthDate: "1980-01-01",
+    id: `h${i}`, relation: "child", name: names[i] ?? `H${i}`, birthDate: "1980-01-01",
   })) as unknown as Heir[];
   const estate = [{
     id: "c", category: "cash", name: "c", marketValue: each * count,
@@ -115,4 +120,68 @@ it.each([
 ])("상속인 %i명 · 1인 %i원 — 표 분할 %s", async (count, each, split) => {
   const { items } = await render(count, each);
   expect(items.some((i) => i.str.includes("(2/2)"))).toBe(split);
+}, 30_000);
+
+/** 표가 다음 쪽으로 이어지면 열 머리를 다시 그리고, 열 머리만 남는 쪽은 없다(694~721pt가 첫 행이 안 들어가는 위치) */
+it.each([0, 300, 500, 660, 694, 700, 710, 715, 721, 730])("상속인 2명 · %ipt 내려간 곳 — 금액이 있는 쪽마다 열 머리가 있다", async (offset) => {
+  const { items } = await render(2, 1_500_000_000, offset);
+  const pages = [...new Set(items.map((i) => i.page))].map((p) => items.filter((i) => i.page === p));
+  for (const page of pages) {
+    // 열 머리는 상속인 이름으로 찾는다 — 테스트 글꼴은 한글을 텍스트로 뽑지 못한다
+    const heads = page.filter((i) => i.str === "H0");
+    const amounts = page.filter((i) => /^-?[\d,]{5,}$/.test(i.str));
+    expect(amounts.filter((a) => !heads.some((h) => h.y > a.y))).toEqual([]);
+    expect(heads.filter((h) => !amounts.some((a) => a.y < h.y))).toEqual([]);
+  }
+}, 30_000);
+
+/** 전역 설정은 낱말을 나누지 않아, 공백 없는 긴 상호는 열 머리에서 옆 칸을 덮었다 */
+it("공백 없는 긴 이름은 열 머리 칸 안에서 여러 줄로 나뉜다", async () => {
+  const name = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".repeat(2);
+  const { items } = await render(5, 1_500_000_000, 0, { 0: name });
+  const parts = items.filter((i) => /^[A-Z]{3,}$/.test(i.str));
+  expect(parts.map((i) => i.str).join("")).toBe(name);
+  expect(parts.length).toBeGreaterThan(1);
+  // 첫 상속인 열의 오른쪽 끝(42 + 511.28 × 54.4% ≒ 320) 안, 합계 열(≒ 262) 오른쪽
+  expect(parts.filter((i) => i.x < 261 || i.x + i.w > 320.5)).toEqual([]);
+}, 30_000);
+
+it("영문 이름은 낱말 사이에서 나뉜다", async () => {
+  const { items } = await render(5, 1_500_000_000, 0, { 0: "Christopher Montgomery" });
+  expect(items.map((i) => i.str)).toEqual(expect.arrayContaining(["Christopher", "Montgomery"]));
+}, 30_000);
+
+/** 열 머리가 여러 줄이면 그만큼 자리를 더 본다 — 모자라면 머리만 쪽 바닥에 남거나 여백까지 내려갔다 */
+it.each([630, 640, 650, 660, 668])("긴 이름(59자) · %ipt 내려간 곳 — 열 머리만 남거나 아래 여백에 그려지지 않는다", async (offset) => {
+  const { items } = await render(5, 1_500_000_000, offset, { 0: "abcd ".repeat(11) + "abcd" });
+  const pages = [...new Set(items.map((i) => i.page))].map((p) => items.filter((i) => i.page === p));
+  for (const page of pages) {
+    const heads = page.filter((i) => i.str === "H1");
+    const amounts = page.filter((i) => /^-?[\d,]{5,}$/.test(i.str));
+    expect(heads.filter((h) => !amounts.some((a) => a.y < h.y))).toEqual([]);
+  }
+  expect(items.filter((i) => i.str.startsWith("abcd") && i.y < 48)).toEqual([]);
+}, 30_000);
+
+/** 열 머리에는 상한(60자)이 있다 — 없으면 둘째 표가 한 쪽을 넘어 행이 사라지고, 더 길면 PDF 생성이 끝나지 않는다 */
+it.each([
+  ["첫 표", 0],
+  ["둘째 표", 7],
+])("%s의 이름이 300자여도 금액이 모두 지면 안에 나온다", async (_label, index) => {
+  const { data, items } = await render(10, 1_500_000_000, 0, { [index]: "A".repeat(300) });
+  const drawn = items.map((i) => i.str);
+  const values = data.rows.flatMap((r) => [r.total, ...data.heirOrder.map((id) => r.perHeir[id])]);
+  const wanted = values.filter((v): v is number => (v ?? 0) > 1000).map((v) => fmt(v));
+  const count = (list: string[], v: string) => list.filter((x) => x === v).length;
+  expect([...new Set(wanted)].filter((v) => count(drawn, v) < count(wanted, v))).toEqual([]);
+  expect(items.filter((i) => i.y < 40)).toEqual([]);
+  const headerChars = items.filter((i) => /^A{3,}/.test(i.str)).map((i) => i.str).join("");
+  // 첫 표의 이름은 이어지는 쪽에도 다시 나온다 — 60자 단위로 반복된다
+  expect(headerChars.replace(/[^A]/g, "").length % 60).toBe(0);
+  expect(headerChars.length).toBeLessThanOrEqual(122);
+}, 30_000);
+
+it("이름의 줄바꿈 문자는 공백 한 칸으로 그린다", async () => {
+  const { items } = await render(5, 1_500_000_000, 0, { 0: "ab\n\ncd" });
+  expect(items.map((i) => i.str)).toContain("ab cd");
 }, 30_000);
