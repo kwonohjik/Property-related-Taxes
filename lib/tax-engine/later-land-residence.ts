@@ -14,6 +14,7 @@ import { ONE_HOUSE_RESIDENCE } from "./legal-codes/transfer-one-house";
 import { TRANSFER } from "./legal-codes";
 import type { RebuildLandTerms } from "./one-house/self-rebuild-aggregation";
 import { resolveExemptionProviso, type ResidenceReqInput } from "./transfer-tax-exemption-holding";
+import { twoHouseSpecialCountHolds } from "./transfer-tax-exemption-special-houses";
 import { qualifiesLongTermMortgageResidenceExemption, qualifiesWinWinRental } from "./transfer-tax-exemption-residence-waivers";
 import { resolveExemptionHouseCountExclusions } from "./transfer-tax-house-exclusion-step";
 import { resolveHceGeneralHouseAcquisitionDate } from "./one-house/hce-general-house-acquisition-date";
@@ -82,11 +83,14 @@ export type HouseLandWaiverInput = ResidenceReqInput &
 function longTermMortgageWaiverReachesHouse(input: HouseLandWaiverInput): boolean {
   if (!qualifiesLongTermMortgageResidenceExemption(input)) return false;
   const full = input as TransferTaxInput;
-  const count = Math.max(
-    (input.householdHousingCount ?? 0) - resolveExemptionHouseCountExclusions(full, resolveHceGeneralHouseAcquisitionDate(full)).exclusionTotal,
-    0,
+  const { exclusionTotal, inheritedExclusion } = resolveExemptionHouseCountExclusions(full, resolveHceGeneralHouseAcquisitionDate(full));
+  const count = Math.max((input.householdHousingCount ?? 0) - exclusionTotal, 0);
+  return (
+    count === 1 ||
+    (input.longTermMortgageHouse?.parentalCareMerge === true &&
+      twoHouseSpecialCountHolds({ householdHousingCount: count, inheritedHouseExclusionCount: inheritedExclusion.excludedCount }) &&
+      input.isFirstTransferredInMerge === true)
   );
-  return count === 1 || (input.longTermMortgageHouse?.parentalCareMerge === true && count === 2 && input.isFirstTransferredInMerge === true);
 }
 
 /**

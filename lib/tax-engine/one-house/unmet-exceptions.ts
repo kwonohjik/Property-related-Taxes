@@ -16,6 +16,7 @@ import { TRANSFER, shortArticle } from "../legal-codes";
 import type { OneHouseSpecialRulesData } from "../schemas/rate-table.schema";
 import {
   inheritedBothPoolsExcluded,
+  LONG_TERM_MORTGAGE_EFFECTIVE_DATE,
   meetsOneHouseHoldingResidence,
   qualifiesLongTermMortgageContract,
   qualifiesLongTermMortgageResidenceExemption,
@@ -343,17 +344,30 @@ function pushInheritedBothPoolsCapReason(reasons: string[], input: OneHouseJudge
  * §155① 일시적 2주택 — 상속주택 2채 제외로 세 특례가 겹쳐 적용되지 않은 사유.
  *
  * 🔑 §155① 기간 요건 사유는 `pending`(처분기한)·`collectEraUndetermined`가 말한다 — 여기는 **세 특례 상한**과
- *    ⑦ 농어촌 중첩 3주택(D3)의 기간 탈락만 낸다(2주택은 검토표가 같은 사유를 낸다).
+ *    ⑦ 농어촌 중첩 3주택(D3)의 기간 탈락 · 겹침 특례 없는 3주택 이상만 낸다(2주택은 검토표가 같은 사유를 낸다).
  *    선언하지 않은 특례(`temporaryTwoHouse` 없음)는 말하지 않는다.
  */
 /** §155① 종전·신규 취득 선후 불충족(D-1) — 1년 요건 면제 사유가 있어도 불성립이라 따로 싣는다 */
 export const TEMP_TWO_HOUSE_ORDER_UNMET_ID = "155-1-acquisition-order";
+/** §155의2② 장기저당담보주택 동거봉양 합가 */
+export const LONG_TERM_MORTGAGE_MERGE_UNMET_ID = "155-2-2-long-term-mortgage-merge";
 /** 계산기 결과 경고로 옮기는 미충족 특례 — 판정 메뉴 「적용되지 않은 특례」와 같은 사유를 계산기·부담부증여 결과에도 낸다 */
 export const CALC_WARNING_UNMET_IDS: ReadonlySet<string> = new Set([
   RENTAL_4HO_UNMET_ID,
   TEMP_TWO_HOUSE_ORDER_UNMET_ID,
   REPLACEMENT_HOUSE_ORIGIN_UNMET_ID,
 ]);
+
+function declaresOverlapSpecial(input: OneHouseJudgeInput): boolean {
+  return !!(
+    input.marriageMerge?.marriageDate ||
+    input.parentalCareMerge?.mergeDate ||
+    input.culturalHeritageHouse ||
+    input.ruralHouse ||
+    input.unavoidableOutsideCapitalHouse ||
+    input.longTermMortgageHouse?.parentalCareMerge
+  );
+}
 
 function collectTemporaryTwoHouseUnmet(
   input: OneHouseJudgeInput,
@@ -399,6 +413,13 @@ function collectTemporaryTwoHouseUnmet(
       ),
     );
   }
+  // 3주택 이상인데 겹침을 인정하는 특례(합가·⑥⑦⑧·§155의2②)를 하나도 선언하지 않았다 — 종전에는 과세만 나오고 사유가 없었다.
+  //   선언했으면 그 특례 카드가 주택 수 사유를 말하므로 되풀이하지 않는다.
+  if (reasons.length === 0 && input.householdHousingCount > 2 && !declaresOverlapSpecial(input)) {
+    reasons.push(
+      `세대 주택 수가 ${input.householdHousingCount}채입니다 — 일시적 2주택 특례는 종전주택과 신규주택 2주택인 세대가 종전주택을 양도하는 경우에 적용됩니다.`,
+    );
+  }
   const order: OneHouseUnmetException[] = orderReason
     ? [
         {
@@ -441,10 +462,12 @@ function collectLongTermMortgageMergeUnmet(
 ): OneHouseUnmetException[] {
   const m = input.longTermMortgageHouse;
   if (m?.parentalCareMerge !== true) return []; // 선언하지 않은 특례는 말하지 않는다
+  const count = input.householdHousingCount;
+  // 1채면 2주택 의제가 필요 없고 §154①이 바로 적용된다 — 「1채라서」는 틀린 사유다. 원인은 요건 검토표가 말한다(합가 축 S07-8과 같은 규칙).
+  if (count <= 1) return [];
 
   const reasons: string[] = [];
-  const count = input.householdHousingCount;
-  if (count !== undefined && count !== 2) {
+  if (count !== 2) {
     reasons.push(
       `세대 주택 수가 ${count}채입니다 — 이 특례는 담보주택을 보유한 직계존속과 동거봉양 합가로 1세대가 2주택이 된 경우에만 적용됩니다.`,
     );
@@ -454,7 +477,13 @@ function collectLongTermMortgageMergeUnmet(
       "합가 후 세대에서 먼저 양도하는 주택으로 선언하지 않았습니다 — 이 특례는 「먼저 양도하는 주택」에만 적용됩니다(§155의2②). 확인 필요: 먼저 양도하는 주택이면 선언하세요.",
     );
   }
-  if (m.transferredBeforeMaturity) {
+  pushInheritedBothPoolsCapReason(reasons, input, "장기저당담보주택 동거봉양 합가 특례(§155의2②)");
+  if (input.transferDate < LONG_TERM_MORTGAGE_EFFECTIVE_DATE) {
+    // 시행 전 양도 — 계약 요건을 갖췄어도 적용되지 않는다. 「계약 요건 미충족」으로 말하지 않는다.
+    reasons.push(
+      `이 특례는 ${fmtDate(LONG_TERM_MORTGAGE_EFFECTIVE_DATE)} 이후 양도분부터 적용됩니다(대통령령 제18705호 부칙 제11조) — 양도일(${fmtDate(input.transferDate)})이 그 전입니다.`,
+    );
+  } else if (m.transferredBeforeMaturity) {
     reasons.push("장기저당담보주택을 계약기간 만료 이전에 양도합니다 — §155의2③에 따라 ①·②를 적용하지 않습니다.");
   } else if (!qualifiesLongTermMortgageContract(input)) {
     reasons.push(
@@ -477,7 +506,7 @@ function collectLongTermMortgageMergeUnmet(
 
   return [
     {
-      id: "155-2-2-long-term-mortgage-merge",
+      id: LONG_TERM_MORTGAGE_MERGE_UNMET_ID,
       label: "장기저당담보주택 동거봉양 합가",
       legalBasis: TRANSFER.LONG_TERM_MORTGAGE_MERGE,
       reasons,
