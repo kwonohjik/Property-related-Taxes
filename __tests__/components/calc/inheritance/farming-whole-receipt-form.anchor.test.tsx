@@ -69,6 +69,29 @@ describe("영농 전부 수령 확인 칸", () => {
     expect(r.result.deductionDetail.farmingDeduction).toBe(0);
   });
 
+  it("칸을 비워 자동값이 가는 때에도, 평가액 합계를 넘으면 확인 칸이 보인다", async () => {
+    // 평가액이 없는 재산에 협의분할 금액만 있다 — 자동값 5억 > 분류 재산 평가액 0
+    const r = await runInheritanceForm(
+      form({
+        farmingAssetValue: "",
+        farming: {
+          type: "personal",
+          decedentEightYearFarming: true,
+          decedentResidenceMet: true,
+          heirIsAdult: true,
+          heirTwoYearFarming: true,
+          heirResidenceMet: true,
+          qualifiedHeirIds: ["a"],
+        },
+        estateItems: [
+          { id: "e1", category: "cash", name: "예금", marketValue: 4_000_000_000 },
+          { id: "e2", category: "real_estate_land", name: "농지", farmingCategory: "farmland", heirAllocations: [{ heirId: "a", amount: 500_000_000 }] },
+        ],
+      }),
+    );
+    expect(r.step4).toContain(TITLE);
+  });
+
   it("2016.2.5. 이후 상속에는 칸이 없다", async () => {
     const r = await runInheritanceForm(form({ deathDate: "2016-02-05" }));
     expect(r.step4).not.toContain(TITLE);

@@ -309,12 +309,11 @@ export function calcFarmingDeduction(
   const baseResult: FarmingEligibilityResult = farming
     ? evaluateFarmingForDeduction(farming, deathDate, estateItems && { estateItems, heirs })
     : toResult(untypedWhole ? [untypedWhole] : []);
-  // 2016.2.5. 전 + 합산에 넣는 분류 자산 없음 — 직접 입력액은 「전부」 확인이 있어야 공제한다
+  // 2016.2.5. 전 + 분류 자산의 평가액을 넘는 직접 입력액 — 「전부」 확인이 있어야 공제한다
   const unconfirmed =
-    farmingAssetValue > 0 &&
     !wholeReceiptConfirmed &&
     !!estateItems &&
-    needsFarmingWholeReceiptConfirm(estateItems, farming?.type, deathDate);
+    needsFarmingWholeReceiptConfirm(estateItems, farming?.type, deathDate, farmingAssetValue);
   const evalResult = unconfirmed
     ? toResult([...baseResult.reasons, FARMING_WHOLE_RECEIPT_UNCONFIRMED_REASON])
     : baseResult;
