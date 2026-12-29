@@ -46,6 +46,7 @@ import { FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_NOTICE } from "@/lib/calc/inherita
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { OriginalReturnFields } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { FamilyBusinessDisposalFields } from "@/components/calc/inheritance/postmgmt/FamilyBusinessDisposalFields";
+import { BesshiBuppyo7Calculator } from "@/components/calc/inheritance/besshi-buppyo-7";
 import { BesshiBuppyo6Section } from "@/components/calc/inheritance/besshi-buppyo-6";
 import { buildBesshi6FromFamilyBusiness } from "@/lib/calc/besshi-buppyo-6-data";
 import { FamilyBusinessResultSection } from "@/components/calc/inheritance/postmgmt/FamilyBusinessResultSection";
@@ -688,6 +689,9 @@ function FamilyBusinessPostMgmtPageInner() {
           />
         </>
       )}
+
+      {/* ⑤ 가업상속 납부유예(§72의2) 추징 — 공제와 별개 제도라 독립 입력 */}
+      <BesshiBuppyo7Calculator />
     </div>
   );
 }
