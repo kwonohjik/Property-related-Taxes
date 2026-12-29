@@ -3,7 +3,7 @@
 /**
  * 1세대1주택 비과세 **판정 메뉴** 오케스트레이터 (P4-2b-2)
  *
- * 4단계: ① 세대 → ② 양도 대상 주택 → ③ 보유 주택·권리 → ④ 판정 결과 — 2026-09 재배치 뒤 순서(라벨 정본은 아래 `STEPS` · 2026-11 리뷰 I-18).
+ * 4단계: ① 세대 → ② 양도 대상 주택 → ③ 보유 주택·권리 → ④ 판정 결과 — 2026-09 재배치 뒤 순서(라벨 정본은 `components/calc/one-house/judgment-steps.ts` · 2026-11 리뷰 I-18).
  *
  * 패턴은 `StockTransferTaxCalculator`(4단계 마법사 정본). 다른 점은 셋이다:
  *   1. **세액을 계산하지 않는다** — 판정까지다.
@@ -18,6 +18,7 @@ import { StepIndicator } from "@/components/calc/StepIndicator";
 import { HomeButton } from "@/components/calc/shared/HomeButton";
 import { ResetButton } from "@/components/calc/shared/ResetButton";
 import { NavButton, CtaButton, WizardBackNav } from "@/components/calc/shared/WizardNav";
+import { JUDGMENT_STEPS, JUDGMENT_RESULT_STEP } from "@/components/calc/one-house/judgment-steps";
 import { OneHouseJudgmentSidebar } from "@/components/calc/one-house/OneHouseJudgmentSidebar";
 import { Step1 } from "./steps/Step1";
 import { Step2 } from "./steps/Step2";
@@ -61,8 +62,6 @@ import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-f
  * 0~3). 유닛 9파일이 `Step2`·`Step3`를 **경로로 import**하고 소스 문자열 anchor 2건이 그 경로를
  * 고정하므로, 이름을 바꾸면 얻는 것 없이 그 전부를 건드리게 된다.
  */
-const STEPS = ["세대", "양도 대상 주택", "보유 주택·권리", "판정 결과"] as const;
-const RESULT_STEP = 3;
 
 type Props = {
   /** 「원문으로 채우기 (AI)」·「AI 참고 의견」 — 로컬 개발 서버이고 API 키가 있을 때만 서버 페이지가 켠다(하이브리드 AI 검토 도구) */
@@ -122,7 +121,7 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
   /** 「다음」 등이 막혔을 때(`error`) 현재 단계의 차단 오류 — `formData`에서 파생한다. */
   const blockingIssues = useMemo<ValidationIssue[]>(
     () =>
-      error && currentStep < RESULT_STEP
+      error && currentStep < JUDGMENT_RESULT_STEP
         ? validateStepByIndex(formData, currentStep)
             .filter((e) => e.severity === "error")
             .map((e) => ({ message: e.message, step: currentStep, field: e.field as ValidationIssue["field"] }))
@@ -143,7 +142,7 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
    */
   const stepWarnings = useMemo(
     () =>
-      currentStep === RESULT_STEP
+      currentStep === JUDGMENT_RESULT_STEP
         ? validateAllSteps(formData)
         : validateStepByIndex(formData, currentStep),
     [formData, currentStep],
@@ -162,7 +161,7 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
    */
   const blockOnFirstInvalidStep = useCallback(
     (upTo: number): boolean => {
-      for (let i = 0; i < upTo && i < RESULT_STEP; i++) {
+      for (let i = 0; i < upTo && i < JUDGMENT_RESULT_STEP; i++) {
         const first = validateStepByIndex(formData, i).find((e) => e.severity === "error");
         if (!first) continue;
         setError(first.message);
@@ -201,7 +200,7 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
          여기서 막으면 「④에 도달했다」와 무관하게 **구조적으로** 보장된다.
          F-2가 지목한 「`validateAllSteps`에 차단 소비처가 없다」가 바로 이 자리다.
     */
-    if (blockOnFirstInvalidStep(RESULT_STEP)) return;
+    if (blockOnFirstInvalidStep(JUDGMENT_RESULT_STEP)) return;
     /**
      * 🔴 **응답은 그 응답을 만든 폼에만 귀속된다**(S13-2) — 응답을 기다리는 동안 입력을 바꾸면(결과 단계 이탈 후 명부 수정)
      *    `updateFormData`가 결과를 무효화(`null`)하는데, 늦게 도착한 옛 판정이 `setResult`로 그것을 **덮어** 새 입력의 결과로
@@ -239,7 +238,7 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
   }, [reset]);
 
 
-  const isResult = currentStep === RESULT_STEP && result !== null;
+  const isResult = currentStep === JUDGMENT_RESULT_STEP && result !== null;
   /**
    * 단계 점프 — StepIndicator와 사이드바가 **같은 이것**을 쓴다.
    *
@@ -259,7 +258,7 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
        *    지웠는데, `Step4`의 1회 가드(`triggered`)는 그대로라 재판정도 시작되지 않아 「판정을 준비하고 있습니다…」에 고정됐다.
        *    오류는 재시도 버튼과 함께 남아야 한다(`Step4` 오류 분기). 다른 단계를 거쳐 돌아오면 새로 마운트돼 재판정한다.
        */
-      if (target === currentStep && currentStep === RESULT_STEP) return;
+      if (target === currentStep && currentStep === JUDGMENT_RESULT_STEP) return;
       if (target > currentStep && blockOnFirstInvalidStep(target)) return;
       setError(null);
       setStep(target);
@@ -362,7 +361,7 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
         )}
 
         <div className="mb-6">
-          <StepIndicator steps={Array.from(STEPS)} current={currentStep} onStepClick={onStepClick} />
+          <StepIndicator steps={Array.from(JUDGMENT_STEPS)} current={currentStep} onStepClick={onStepClick} />
         </div>
 
         {aiReview && (
@@ -371,8 +370,8 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
             form={formData}
             // 2026-11 리뷰 D-27 — 결과 단계에서 답하면 결과를 비우기만 하고 재판정이 걸리지 않아 「판정을 준비하고 있습니다…」에 고정됐다 —
             //   결과 단계에서는 바로 답하는 칸 대신 「그 단계에서 입력」 이동만 둔다.
-            onAnswer={currentStep === RESULT_STEP ? undefined : updateFormData}
-            stepNames={STEPS}
+            onAnswer={currentStep === JUDGMENT_RESULT_STEP ? undefined : updateFormData}
+            stepNames={JUDGMENT_STEPS}
             onGoToStep={onStepClick}
             onDismiss={() => setAiReview(null)}
           />
@@ -385,7 +384,7 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
         */}
         <ValidationWarnings
           items={stepWarnings}
-          title={currentStep === RESULT_STEP ? "판정 시 전제된 주의사항" : "확인이 필요합니다"}
+          title={currentStep === JUDGMENT_RESULT_STEP ? "판정 시 전제된 주의사항" : "확인이 필요합니다"}
           testId="one-house-validation-warnings"
         />
 
@@ -395,10 +394,10 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
             {currentStep === 1 && <Step3 form={formData} onChange={updateFormData} />}
             {currentStep === 2 && <Step2 form={formData} onChange={updateFormData} />}
             {/* §154⑨ 같은 날 양도 순서 선택으로 주택 수에서 뺀 주택 — 판정의 근거 사실이다(결정 #40). */}
-            {currentStep === RESULT_STEP && result && <SameDayOrderLine form={formData} />}
+            {currentStep === JUDGMENT_RESULT_STEP && result && <SameDayOrderLine form={formData} />}
             {/* 법정동코드 없이 주소 문자열로 판정했고 신뢰도가 높지 않으면 그 가정을 알린다(④와 같은 leaf — 계산기 결과와 같은 줄). */}
-            {currentStep === RESULT_STEP && result && <RegulatedAreaAssumptionLine form={formData} selectWhere="judgment" />}
-            {currentStep === RESULT_STEP && (
+            {currentStep === JUDGMENT_RESULT_STEP && result && <RegulatedAreaAssumptionLine form={formData} selectWhere="judgment" />}
+            {currentStep === JUDGMENT_RESULT_STEP && (
               <Step4
                 result={result}
                 error={error}
@@ -411,7 +410,7 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
               />
             )}
             {/* AI 참고 의견 — 판정이 나온 뒤, 버튼을 누를 때만(로컬 개발 서버 전용 — 원문으로 채우기와 같은 게이트) */}
-            {aiExtractEnabled && currentStep === RESULT_STEP && result && (
+            {aiExtractEnabled && currentStep === JUDGMENT_RESULT_STEP && result && (
               <OneHouseAiOpinionPanel
                 form={formData}
                 result={result}
@@ -440,7 +439,7 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
                       return;
                     }
                     setError(null);
-                    setStep(RESULT_STEP);
+                    setStep(JUDGMENT_RESULT_STEP);
                     // 판정 호출은 Step4가 마운트되며 1회 실행한다.
                   }}
                 >
