@@ -64,13 +64,15 @@ function resolveExcessCash(
   return { excessCash: Math.max(0, assets.excessCash ?? 0), auto: false };
 }
 
-function sumNonBusinessAssets(
+/**
+ * 사업무관자산 5종의 반영액 (상증령 §15⑤2호 가~마목) — 시기별 제외 단서·과다현금 자동산정 적용 후.
+ * 합계를 쓰는 차감 계산과 별지 제1호서식 부표 1의 ㉮~㉲ 칸이 같은 값을 읽는다.
+ */
+export function resolveNonBusinessAssetLines(
   assets: CorporateNonBusinessAssets | undefined,
-  deathDate: string | undefined,
-): { sum: number; excess: ExcessCashResolution } {
-  if (!assets) {
-    return { sum: 0, excess: { excessCash: 0, auto: false } };
-  }
+  deathDate?: string,
+): { land: number; rented: number; loans: number; excessCash: number; financial: number } {
+  if (!assets) return { land: 0, rented: 0, loans: 0, excessCash: 0, financial: 0 };
   const exclude = applyExclusionByDate(deathDate);
   // 나목 — 임대부동산 − 사택 제외분 (시기 가드)
   const rented = Math.max(
@@ -84,17 +86,23 @@ function sumNonBusinessAssets(
     Math.max(0, assets.externalLoans ?? 0) -
       (exclude ? Math.max(0, assets.externalLoansExclusion ?? 0) : 0),
   );
-  // 라목 — 과다현금 자동산정 또는 직접입력
-  const excess = resolveExcessCash(assets, deathDate);
+  return {
+    land: Math.max(0, assets.nonBusinessLand ?? 0),
+    rented,
+    loans,
+    // 라목 — 과다현금 자동산정 또는 직접입력
+    excessCash: resolveExcessCash(assets, deathDate).excessCash,
+    financial: Math.max(0, assets.nonOperatingFinancial ?? 0),
+  };
+}
 
-  const sum =
-    Math.max(0, assets.nonBusinessLand ?? 0) +
-    rented +
-    loans +
-    excess.excessCash +
-    Math.max(0, assets.nonOperatingFinancial ?? 0);
-
-  return { sum, excess };
+function sumNonBusinessAssets(
+  assets: CorporateNonBusinessAssets | undefined,
+  deathDate: string | undefined,
+): { sum: number; excess: ExcessCashResolution } {
+  const excess = assets ? resolveExcessCash(assets, deathDate) : { excessCash: 0, auto: false };
+  const l = resolveNonBusinessAssetLines(assets, deathDate);
+  return { sum: l.land + l.rented + l.loans + l.excessCash + l.financial, excess };
 }
 
 /**
