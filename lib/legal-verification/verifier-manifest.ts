@@ -200,6 +200,11 @@ const BASE_MANIFEST: VerificationRule[] = [
     keywords: ["가업", "600억"],
     forbiddenKeywords: ["영농"],
   },
+  {
+    id: "INH.FARMING_FAMILY_EXCLUSION",
+    citation: "상증법 §18의4",
+    keywords: ["동일한 상속재산에 대하여 동시에 적용하지 아니한다"],
+  },
   // §18의2⑧ 괄호 — 조세포탈·회계부정 행위 기간(영농 §18의3에도 적용). 영농 사후관리 행위일 판정이 인용. MST 276123 본문(2026-12-26 확인).
   {
     id: "INH.FRAUD_ACT_WINDOW",

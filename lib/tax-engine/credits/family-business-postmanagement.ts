@@ -156,7 +156,7 @@ export function calcFamilyBusinessInterest(
  *
  * 산식: disposed / total. 결과 0~1.
  *
- * §15⑩ 단서 — 재차 부과 시 종전 처분 자산은 분자에서 제외(분모는 상속개시일 현재 가액 고정).
+ * §15⑩ 후단 — 재차 부과 시 종전 처분 자산은 분자에서 제외(분모는 상속개시일 현재 가액 고정).
  * 재차 부과는 orchestrator가 누계의 차액으로 계산한다.
  */
 export function calcAssetDisposalRatio(disposedValue: number, totalBusinessAssetValue: number): number {

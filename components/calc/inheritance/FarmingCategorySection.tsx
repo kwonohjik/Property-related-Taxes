@@ -26,6 +26,7 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { twoYearsBefore } from "@/lib/calc/farming-asset-eligibility";
 import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
 import { isSaltFieldBeforeEra } from "@/lib/calc/farming-asset-eligibility";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 type FarmingCategory = NonNullable<EstateItem["farmingCategory"]>;
@@ -35,13 +36,13 @@ const FARMING_CATEGORY_OPTIONS: Array<{
   label: string;
   description: string;
 }> = [
-  { value: "farmland", label: "농지", description: "농지법 §2①가 농지" },
+  { value: "farmland", label: "농지", description: "농지법 §2 1호가목 농지" },
   { value: "pasture", label: "초지", description: "초지법 §5 초지조성허가 초지" },
   { value: "forest_land", label: "산림지", description: "보전산지 + 산림경영계획 인가 + 5년 이상 조림" },
-  { value: "fishing_vessel", label: "어선", description: "어선법 §2① 어선" },
+  { value: "fishing_vessel", label: "어선", description: "어선법 §2 1호 어선" },
   { value: "fishing_right", label: "어업권·양식업권", description: "마을어업·협동양식업 면허 제외" },
   { value: "agricultural_building", label: "농업용 건축물", description: "농·임·축·어업용 — 건폐율 환산 면적 한정" },
-  { value: "salt_field", label: "염전", description: "소금산업진흥법 §2③" },
+  { value: "salt_field", label: "염전", description: "소금산업진흥법 §2 3호" },
   { value: "corporate_stock", label: "법인 영농 주식", description: "§16⑤2호 — 평가액은 빼기 전 금액으로 넣고 총자산·사업무관자산을 입력하면 차감합니다" },
 ];
 
@@ -124,7 +125,7 @@ export function FarmingCategorySection({
         // 그 조합을 `asset_dual_category_conflict`로 차단한다 ⇒ 사전 신호 없이 계산 시점에야
         // 막히는 상태였다. 상대 분류가 켜져 있으면 사유와 함께 비활성화한다.
         disabled={!isActive && item.familyBusinessCategory != null}
-        disabledReason="가업상속 재산으로 분류돼 있습니다 — 영농·가업 분류는 동시 선택할 수 없습니다 (상증령 §15⑤·§16⑤)."
+        disabledReason={`가업상속 재산으로 분류돼 있습니다 — 영농·가업 분류는 동시 선택할 수 없습니다 (${INH.FARMING_FAMILY_EXCLUSION} · 2022년까지의 상속은 §18② 단서).`}
         onCheckedChange={(v) => {
           if (v) {
             onUpdate({ ...item, farmingCategory: getDefaultFarmingCategory(item.category) });

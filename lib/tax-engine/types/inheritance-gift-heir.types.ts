@@ -101,7 +101,7 @@ export interface Heir {
    * 미설정 시 영리법인으로 간주(기존 corporate Heir 호환).
    */
   isForProfit?: boolean;
-  /** 세대생략 수유자(직계비속 손자녀) — §27 ② 30%/40% 할증 대상 */
+  /** 세대생략 수유자(직계비속 손자녀) — §27 30%/40% 할증 대상 */
   isGenerationSkipBeneficiary?: boolean;
   /**
    * 수유자(relation "legatee")의 피상속인과의 관계 — 사전증여 증여재산공제(상증법 §53) 관계 도출용.

@@ -403,7 +403,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
               <span className="text-amber-700 dark:text-amber-400">(만 65세 이상 연로자 공제 판별용)</span>
             )}
             {isLegatee && (
-              <span className="text-rose-700 dark:text-rose-400">(40% 할증·미성년 판별용 — §27②)</span>
+              <span className="text-rose-700 dark:text-rose-400">(40% 할증·미성년 판별용 — §27)</span>
             )}
             {heir.relation === "spouse" && (
               <span className="text-amber-700 dark:text-amber-400">(장애인공제 기대여명 판별용)</span>

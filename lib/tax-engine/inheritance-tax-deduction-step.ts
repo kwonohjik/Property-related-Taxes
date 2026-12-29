@@ -263,7 +263,7 @@ export function runInheritanceDeductionStep(
     input.deductionInput.spouseLegalShareOverride ?? computedSpouseLegalShare;
   // 조특법 §30의5⑨ 후단(가업승계 §30의6⑤ 준용): 특례 증여는 §24 3호를 적용할 때 「상속세 과세가액에 가산한
   //   증여재산가액으로 보지 아니한다」 — 가액·공제 모두 §24 3호에서 뺀다(공제 쪽은 computePriorGiftDeductionForLimit).
-  //   제정(2007.1.1. ⑧·2008.1.1. §30의6③ 준용)부터 같은 문언이라 시기 구분 없음. §19 배우자 법정상속분 분자(C)·
+  //   2006.1.1. 시행본 §30의5⑧·2008.1.1. §30의6③ 준용부터 같은 문언이라 시기 구분 없음. §19 배우자 법정상속분 분자(C)·
   //   과세가액에는 그대로 남는다(⑨ 후단은 §24 3호에만).
   const specialPriorGiftExcluded = (cutoffFilteredGifts ?? []).reduce(
     (s, g) => s + (g.specialTreatmentType !== undefined ? g.giftAmount : 0),
