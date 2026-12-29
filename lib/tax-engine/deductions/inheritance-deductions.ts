@@ -31,7 +31,7 @@ import {
   calcFamilyBusinessDeductionLegacy,
   calcFamilyBusinessDeductionPhase2,
 } from "./family-business";
-import { resolveFamilyBusinessInput } from "./family-business-per-business";
+import { familyBusinessRequirementMeta, resolveFamilyBusinessInput } from "./family-business-per-business";
 import {
   calcPersonalDeductions,
 } from "./personal-deduction-calc";
@@ -460,7 +460,7 @@ export function calcInheritanceDeductions(
         lawRef: INH.FAMILY_BUSINESS_DEDUCTION,
         resolvedMeta: {
           filingDeadline: resolved.filingDeadline,
-          source: resolved.source,
+          ...familyBusinessRequirementMeta(resolved),
           ...(resolved.ceoHalfDependsOnUnit ? { ceoHalfDependsOnUnit: true } : {}),
           ...(resolved.ceoFiveYearsDependsOnMethod ? { ceoFiveYearsDependsOnMethod: true } : {}),
         },
