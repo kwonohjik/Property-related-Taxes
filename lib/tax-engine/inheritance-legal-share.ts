@@ -52,7 +52,7 @@ export function isRealHeir(h: Heir): boolean {
  *   피대습자(사망·결격 자녀·형제자매)는 Heir로 넣지 않는 계약(`substituteGroupId` 그룹키 방식)이라
  *   isHeir===false 자녀·직계존속·형제자매는 포기자로 읽는다.
  *   쓰는 곳: §21②(배우자 단독) · §19①1호 D(포기하지 아니한 경우의 배우자 법정상속분) ·
- *   §19①1호 B·§24①1호(상속인이 아닌 자에게 유증 — 포기자는 상속인이라 빠진다).
+ *   §19①1호 B·§24 1호(상속인이 아닌 자에게 유증 — 포기자는 상속인이라 빠진다).
  *   민법상 법정상속분 배분(미배분 자산)에는 쓰지 않는다 — 포기자 몫은 다른 상속인에게 귀속(민법 §1043).
  */
 export function isRenouncedHeir(h: Heir): boolean {
@@ -109,7 +109,7 @@ export function isSpouseSoleHeir(heirs: readonly Heir[]): boolean {
 }
 
 /**
- * §24①2호 「선순위인 상속인의 상속 포기로 그 다음 순위의 상속인이 상속받은 재산의 가액」의 상속인 —
+ * §24 2호 「선순위인 상속인의 상속 포기로 그 다음 순위의 상속인이 상속받은 재산의 가액」의 상속인 —
  * 지금 상속인 중, 포기가 없었다면 상속인이 아니었을 사람.
  */
 export function nextRankHeirIds(heirs: readonly Heir[]): Set<string> {

@@ -287,7 +287,7 @@ export interface InheritanceTaxInput {
   /** 세대생략 수상속인 미성년 여부 (§27 — 받은 상속재산 20억원 초과 시 40% 적용) */
   isMinorHeir?: boolean;
   /**
-   * 세대생략 해당 상속재산가액 (§27 ① 안분 계산용).
+   * 세대생략 해당 상속재산가액 (§27 안분 계산용).
    * 전체 상속인 중 일부만 세대생략인 경우, 해당 재산에만 할증 적용.
    * 미제공 시 전체 산출세액에 할증 적용 (전체가 세대생략인 경우에 사용).
    */
@@ -405,7 +405,7 @@ export interface InheritanceTaxResult extends TaxResultMeta {
   summaryTable?: {
     /** *1 과세표준 배부대상 과세가액 = 과세가액 − Σ가산 증여재산 (이미지 15) */
     distributableTaxBase: number;
-    /** *2 할증과세 대상 과세가액 = 과세가액 − 영리법인 등 사전증여가액 (이미지 16 §27①) */
+    /** *2 할증과세 대상 과세가액 = 과세가액 − 영리법인 등 사전증여가액 (이미지 16 §27) */
     surchargeTargetTaxableValue: number;
     /**
      * *3 합계 = *5 분모(taxBase − 영리법인·비상속인 자연인 사전증여 과세표준, 이미지 16) − 영리법인 유증분 간접배부.

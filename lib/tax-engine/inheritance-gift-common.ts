@@ -144,7 +144,7 @@ export function findApplicableBracket(
  * 기본 할증율: 30%
  * 미성년자 수증인 + 세대생략 재산가액이 20억 초과인 경우: 40%
  *
- * §27 ① 안분 계산 (상속세): 전체 상속인 중 일부만 세대생략인 경우
+ * §27 안분 계산 (상속세): 전체 상속인 중 일부만 세대생략인 경우
  *   할증세액 = 산출세액 × (세대생략 해당 재산 / 전체 상속재산) × 할증율
  *   generationSkipAssetAmount, totalEstateValue 미제공 시 전체 산출세액에 적용.
  *
@@ -156,13 +156,13 @@ export function findApplicableBracket(
  * @param generationSkipAssetAmount 세대생략 해당 상속재산가액 (안분용, 상속세만)
  * @param totalEstateValue 전체 상속재산가액 (안분용, 상속세만)
  * @param nonHeirNonLegateeGifts 상속인·수유자 외 자(영리법인 등)가 받은 사전증여 가산가액
- *   서면인터넷방문상담4팀-1447, 2008.6.17.: §27 ① 분모 "총상속재산가액"에서 상속인·수유자가 아닌 자(영리법인 등)의 증여재산은 차감.
+ *   서면인터넷방문상담4팀-1447, 2008.6.17.: §27 분모 "총상속재산가액"에서 상속인·수유자가 아닌 자(영리법인 등)의 증여재산은 차감.
  *   분모 = totalEstateValue − nonHeirNonLegateeGifts. 상속세만 적용 (gift 모드는 무시).
  * @param assetValueForThreshold 40% 판정 기준 재산가액 (미제공 시 상속: generationSkipAssetAmount ?? totalEstateValue, 증여: taxBase로 fallback)
  * @param eventDate 상속개시일·증여일(YYYY-MM-DD) — 2016.1.1. 전이면 40% 없이 30%(`isGenerationSkip40Era`). 미전달 = 현행.
  */
 /**
- * §27②·§57② 미성년 20억 초과 40% 할증의 시행일 — 법률 제13557호(2015.12.15.) 부칙 §2
+ * §27·§57① 미성년 20억 초과 40% 할증의 시행일 — 법률 제13557호(2015.12.15.) 부칙 §2
  * 「이 법 시행(2016.1.1.) 이후 상속이 개시되거나 증여받는 경우부터 적용」. 그 전은 30% 단일(2015.12.31. 시행본 §27·§57).
  */
 export const GENERATION_SKIP_40_FROM = "2016-01-01";
@@ -190,7 +190,7 @@ export function calcGenerationSkipSurcharge(
 
   const SURCHARGE_THRESHOLD = 2_000_000_000; // 20억
 
-  // §27 ② / §57 ②: 미성년자 수증인 + 세대생략 재산가액 20억 초과 → 40%, 그 외 → 30%
+  // §27 / §57①: 미성년자 수증인 + 세대생략 재산가액 20억 초과 → 40%, 그 외 → 30%
   // 판정 기준: assetValueForThreshold (명시 전달) → 상속: generationSkipAssetAmount ?? totalEstateValue → taxBase(fallback)
   const thresholdValue =
     assetValueForThreshold ??
@@ -202,7 +202,7 @@ export function calcGenerationSkipSurcharge(
 
   const lawRef = mode === "inheritance" ? INH.GENERATION_SKIP : GIFT.GENERATION_SKIP;
 
-  // §27 ① 안분: 세대생략 재산가액이 제공된 경우 안분 비율 적용
+  // §27 안분: 세대생략 재산가액이 제공된 경우 안분 비율 적용
   // 곱셈 먼저 수행하여 소수점 오차 방지
   const hasProration =
     mode === "inheritance" &&
@@ -576,7 +576,7 @@ export function truncateTaxBase(amount: number): number {
 // ============================================================
 
 /**
- * §27② 미성년 판정 (민법 §4: 19세 미만).
+ * §27 미성년 판정 (민법 §4: 19세 미만).
  *
  * 우선순위:
  *   1. heir.isMinorOverride != null → 수동 override (true/false)

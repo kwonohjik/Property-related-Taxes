@@ -76,7 +76,7 @@ export function isGiftToNonHeirNonLegatee(
   return nonPayerCardIds?.has(g.doneeId) ?? false;
 }
 
-const MINOR_SURCHARGE_THRESHOLD = 2_000_000_000; // §27② 20억
+const MINOR_SURCHARGE_THRESHOLD = 2_000_000_000; // §27 본문 괄호 20억
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
@@ -174,7 +174,7 @@ export function computeGenerationSkipSurcharge(
     );
     // 「차지하는 비율」의 합 ≤ 1 — 손자녀가 여러 명이면 각자가 아니라 합계로 막는다
     const divisorOf = (numerators: number[]) => Math.max(adjustedDenominator, numerators.reduce((s, n) => s + n, 0));
-    // §27②: 미성년 + 개인재산 20억 초과 → 40%, 그 외 30% — 40%는 2016.1.1. 이후 상속개시분부터(IB-3)
+    // §27: 미성년 + 개인재산 20억 초과 → 40%, 그 외 30% — 40%는 2016.1.1. 이후 상속개시분부터(IB-3)
     // 할증율을 정수(×10)로 올려 safeMultiplyThenDivide(BigInt 단일 floor)로 계산 —
     // 정본 calcGenerationSkipSurcharge(안분 경로)와 동일 패턴. 부동소수 rate 곱 제거 (L-1).
     const surchargesOf = (numerators: number[]) =>

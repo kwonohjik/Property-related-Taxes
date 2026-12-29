@@ -26,6 +26,7 @@
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import type { AssetCategory, EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessCategory } from "@/lib/tax-engine/types/inheritance-family-business.types";
 
@@ -118,7 +119,7 @@ export function FamilyBusinessCategorySection({
         checked={isActive}
         // 🔴 IG-107 — FarmingCategorySection과 대칭. 상세 근거는 그쪽 주석 참조.
         disabled={!isActive && item.farmingCategory != null}
-        disabledReason="영농상속 재산으로 분류돼 있습니다 — 영농·가업 분류는 동시 선택할 수 없습니다 (상증령 §15⑤·§16⑤)."
+        disabledReason={`영농상속 재산으로 분류돼 있습니다 — 영농·가업 분류는 동시 선택할 수 없습니다 (${INH.FARMING_FAMILY_EXCLUSION} · 2022년까지의 상속은 §18② 단서).`}
         onCheckedChange={(v) => {
           if (v) {
             onUpdate({

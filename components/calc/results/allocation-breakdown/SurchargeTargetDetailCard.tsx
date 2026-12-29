@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * ② 할증과세 대상 과세가액 (*2) — SurchargeTargetDetailCard (§27①)
+ * ② 할증과세 대상 과세가액 (*2) — SurchargeTargetDetailCard (§27)
  * 산식: 상속세 과세가액 − 상속인·수유자 외 자(영리법인) 사전증여가액 / 상속인별 = 과세가액상당액 (영리법인 제외)
  * echo: summaryTable.surchargeTargetTaxableValue · perHeir[h].taxableValueShare
  */

@@ -699,10 +699,10 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    *   - financial · cash · deposit: 영농 자산 불가 (UI에서 미노출)
    */
   farmingCategory?:
-    | "farmland"              // 가. 농지법 §2①가 농지
+    | "farmland"              // 가. 농지법 §2 1호가목 농지
     | "pasture"               // 나. 초지법 §5 초지조성허가 초지
     | "forest_land"           // 다. 보전산지 산림지 (5년 이상 조림)
-    | "fishing_vessel"        // 라. 어선법 §2① 어선
+    | "fishing_vessel"        // 라. 어선법 §2 1호 어선
     | "fishing_right"         // 마. 어업권·양식업권
     | "agricultural_building" // 바. 농업용 건축물 + 부속토지
     | "salt_field"            // 사. 염전
