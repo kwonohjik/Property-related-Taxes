@@ -271,7 +271,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               {fbHeirIds.length > 0 && (
                 <p>가업상속인: {fbHeirIds.map((id) => resolveHeirName(id, heirs)).join(", ")}</p>
               )}
-              <p>신고기한 (§67): {detail.resolvedRequirements.filingDeadline}</p>
+              <p>신고기한 (§67): {detail.resolvedRequirements.filingDeadline} · 말일이 휴일이면 다음 영업일(국세기본법 §5①)</p>
               <ul className="space-y-0.5 list-none pl-1">
                 {/* 피상속인 요건 (Phase 2 — source Partial이므로 optional) */}
                 {detail.resolvedRequirements.source.decedentMajorShareholdingMet && (

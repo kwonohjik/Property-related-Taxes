@@ -19,7 +19,7 @@
  */
 
 import { GIFT } from "../legal-codes";
-import { filingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
+import { extendedFilingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
 import type { EstateItem } from "../types/inheritance-gift.types";
 
 // ============================================================
@@ -93,16 +93,16 @@ export function giftDisasterLossApplicable(item: DisasterLossEligibilityFields):
 }
 
 // ============================================================
-// 기한 판정 — ⑧·⑫·엔진 공용 (연장 전 날짜 — 상속 §23과 같은 기준)
+// 기한 판정 — ⑧·⑫·엔진 공용 (상속 §23과 같은 기준)
 // ============================================================
 
 /**
  * §54(§23① 준용)의 「신고기한」 = §68① 본문 증여받은 날이 속하는 달의 말일부터 3개월(2009.1.1. 전 증여는 「증여받은 날부터 3월」).
- * 국세기본법 §5① 기한 연장은 반영하지 않는다(상속 `inheritance-validate`와 같은 기준 — 사용자 결정).
+ * 말일이 토·일·공휴일이면 국세기본법 §5①로 다음날(상속 §23과 같은 `extendedFilingDeadlineIsoFrom`).
  * 잘못된 증여일은 "".
  */
 export function giftDisasterLossDeadlineIso(giftDate: string): string {
-  return filingDeadlineIsoFrom(giftDate, 3);
+  return extendedFilingDeadlineIsoFrom(giftDate, 3);
 }
 
 /**

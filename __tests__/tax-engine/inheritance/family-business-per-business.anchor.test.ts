@@ -167,6 +167,16 @@ describe("㊼ 추가 가업의 요건 — 기업마다 확인 칸으로 판정",
     expect(sheet.notes!.join("\n")).toContain("B가업 — 별표 업종이 아니라");
   });
 
+  it("2017.2.7. 전 상속 — 업종 제외 사유가 계산 단계·부표 1 주석 모두 당시 문구", () => {
+    const fb = FB({}, { isEligibleIndustry: false });
+    const r = run(fb, "2016-06-01");
+    const sheet = buildBesshi1Data(r, ITEMS, fb, [A], undefined, undefined, "2016-06-01")!;
+    const step = detail(r).breakdown.map((s) => s.label).find((l) => l.startsWith("B가업"));
+    expect(step).toContain("당시 업종 요건 미충족");
+    expect(sheet.notes!.join("\n")).toContain("B가업 — 당시 업종 요건");
+    expect(`${step}${sheet.notes!.join("")}`).not.toContain("별표");
+  });
+
   it("⑫ — 확인 칸이 엔진에 닿는다", () => {
     const fb = FB({}, { businessType: "corporate", decedentMajorShareholdingMet: true });
     const parsed = inheritanceTaxInputSchema.safeParse(input(fb));

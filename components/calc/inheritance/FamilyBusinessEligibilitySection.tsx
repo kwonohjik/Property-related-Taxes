@@ -46,6 +46,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { DateInput } from "@/components/ui/date-input";
 import { inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
+import { familyBusinessIndustryText } from "@/lib/tax-engine/deductions/family-business-industry-era";
 import {
   familyBusinessCap,
   appliesMediumOtherEstateLimit,
@@ -238,6 +239,7 @@ export function FamilyBusinessEligibilitySection({
   /** 가업 중 하나라도 중견기업 — 200% 직접 입력 칸·안내 */
   const anyMedium = isMedium || !!familyBusiness?.additionalFamilyBusinesses?.some((b) => b.enterpriseSize === "medium");
   const share = familyBusinessShareThresholds(deathDate);
+  const industry = familyBusinessIndustryText(deathDate);
   // 중견 매출 칸 — 2016.12.31.까지는 직전 사업연도(별도 칸), 그 뒤는 3개년 평균. 엔진·⑧·⑫와 같은 술어
   const priorYear = usesPriorYearRevenue(deathDate);
   const revenueField = priorYear ? "priorYearRevenue" : "averageRevenue3Y";
@@ -267,7 +269,7 @@ export function FamilyBusinessEligibilitySection({
         <div className="rounded-md border border-amber-200 bg-amber-50/30 dark:bg-amber-950/10 dark:border-amber-800 p-3 space-y-4">
 
           {/* ── 신고서 표시 정보 (별지 제1호서식 가·다·라 식별정보, 계산 미사용) ── */}
-          <div className="space-y-2 rounded border border-amber-200 bg-amber-100/40 dark:bg-amber-900/20 p-2">
+          <div data-testid="fb-besshi-only-fields" className="space-y-2 rounded border border-amber-200 bg-amber-100/40 dark:bg-amber-900/20 p-2">
             <p className="text-caption font-semibold text-amber-800 dark:text-amber-200">
               별지 제1호서식 표시 정보 (선택 — 계산에는 사용되지 않음)
             </p>
@@ -277,10 +279,6 @@ export function FamilyBusinessEligibilitySection({
               <FbTextField label="업종" value={familyBusiness.industryName} onChange={(v) => update({ industryName: v })} />
               <FbTextField label="대표자 성명" value={familyBusiness.representativeName} onChange={(v) => update({ representativeName: v })} />
               <FbTextField label="대표자 주민등록번호" mono value={familyBusiness.representativeResidentNumber} onChange={(v) => update({ representativeResidentNumber: v })} />
-            </div>
-            <div className="space-y-1">
-              <label className="block text-caption font-medium text-amber-700 dark:text-amber-300">개업연월일</label>
-              <DateInput value={familyBusiness.openingDate ?? ""} onChange={(v) => update({ openingDate: v || undefined })} />
             </div>
             {/* 다. 피상속인 */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -313,6 +311,15 @@ export function FamilyBusinessEligibilitySection({
               // 법인은 재직구간으로 판정한다 — 개인사업에서 켠 대표자 토글이 남아 충족으로 굳지 않게 끈다
               onChange={(v) => update({ businessType: v, ...(v === "corporate" ? { decedentCEORequirementMet: false } : {}) })}
             />
+
+            {/* 개업연월일 — 영위연수 제안값·대표자 재직 50% 판정에 쓴다 (별지 제1호서식에도 적는다) */}
+            <div className="space-y-1" data-testid="fb-opening-date">
+              <label className="block text-caption font-semibold text-amber-700 dark:text-amber-300">개업연월일</label>
+              <DateInput value={familyBusiness.openingDate ?? ""} onChange={(v) => update({ openingDate: v || undefined })} />
+              <p className="text-micro text-amber-700 dark:text-amber-300">
+                영위연수 제안값과 법인의 대표자 재직 50% 판정에서 영위기간 시작일로 씁니다. 별지 제1호서식에도 적습니다.
+              </p>
+            </div>
 
             {/* 영위 연수 + 제안 */}
             <div className="space-y-1.5">
@@ -403,12 +410,12 @@ export function FamilyBusinessEligibilitySection({
               />
             )}
 
-            {/* 별표 업종 */}
+            {/* 업종 요건 — 상속개시일 시기별 문구 */}
             <ToggleCard
-              lawLinks="상증법"
+              lawLinks={industry.lawLinks}
               tone="sky"
-              title="별표 업종 해당 (상증령 §15①1·②1)"
-              description="상증령 별표에 열거된 업종 영위 자기 확인"
+              title={industry.title}
+              description={industry.description}
               checked={familyBusiness.isEligibleIndustry}
               onCheckedChange={(v) => update({ isEligibleIndustry: v })}
             />

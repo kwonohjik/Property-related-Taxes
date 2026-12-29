@@ -39,6 +39,7 @@ import {
   resolveFamilyBusinessHeirIds,
   buildFamilyBusinessHeirShare,
 } from "./family-business-value";
+import { familyBusinessIndustryText } from "./family-business-industry-era";
 import { FB_FRAUD_FROM } from "../credits/family-business-postmgmt-input";
 import {
   assetsOutsideSoleSuccessorCheck,
@@ -400,6 +401,7 @@ export function calcFamilyBusinessDeductionPhase2(args: {
 
   // 6) breakdown
   const breakdown = buildPhase2Breakdown({
+    deathDate: input.deathDate,
     operatingYears,
     excluded: excludedBusinesses,
     mixedSizeGuard,
@@ -562,6 +564,7 @@ export function calcFamilyBusinessDeductionLegacy(
 // ============================================================
 
 function buildPhase2Breakdown(args: {
+  deathDate: string | undefined;
   operatingYears: number;
   autoDerivedValue: number;
   manualValue: number | undefined;
@@ -581,7 +584,7 @@ function buildPhase2Breakdown(args: {
 }) {
   const { operatingYears, autoDerivedValue, manualValue, cap, deduction, exceeded, finalEligible, lawRef, multipleBusinessDetail } = args;
   const steps: Array<{ label: string; amount: number; lawRef?: string }> = args.excluded.map((b) => ({
-    label: `${b.label} — ${EXCLUDED_STEP_TEXT[b.reason]}`,
+    label: `${b.label} — ${b.reason === "industry_not_eligible" ? familyBusinessIndustryText(args.deathDate).stepText : EXCLUDED_STEP_TEXT[b.reason]}`,
     amount: 0,
   }));
 
@@ -642,8 +645,8 @@ function buildPhase2Breakdown(args: {
   return steps;
 }
 
-const EXCLUDED_STEP_TEXT: Record<FamilyBusinessExclusionReason, string> = {
-  industry_not_eligible: "별표 업종이 아니어서 공제에서 제외 (상증령 §15①1호·②1호)",
+/** 업종 사유는 시기별 문구(`familyBusinessIndustryText`) */
+const EXCLUDED_STEP_TEXT: Record<Exclude<FamilyBusinessExclusionReason, "industry_not_eligible">, string> = {
   decedent_majority_share_failed: "피상속인 최대주주 지분 요건 미충족으로 공제에서 제외 (상증령 §15③1호 가)",
   decedent_ceo_requirement_failed: "피상속인 대표이사 재직 요건 미충족으로 공제에서 제외 (상증령 §15③1호 나)",
   heir_engagement_short: "상속인 2년 가업 종사 요건 미충족으로 공제에서 제외 (상증령 §15③2호 나)",

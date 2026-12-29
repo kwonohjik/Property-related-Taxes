@@ -21,7 +21,7 @@
  * Date 직접 비교 금지: parseISO → format → YYYY-MM-DD string 비교 (CLAUDE.md date-coerce 정책)
  */
 
-import { filingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
+import { extendedFilingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
 import type { CasualtyLossInput } from "../types/inheritance-gift.types";
 import type { CasualtyLossDeductionDetail } from "../types/inheritance-deduction-detail.types";
 import { INH } from "../legal-codes/inheritance-gift";
@@ -47,10 +47,11 @@ export interface CasualtyLossDeductionResult {
  *
  * 2009.1.1. 이후 상속개시 = 「상속개시일이 속하는 달의 말일부터」(만료 월의 말일), 그 전 = 구 §67①
  * 「상속개시일부터」(법률 제9269호 부칙 제2조) — 시기 구분은 `filingDeadlineIsoFrom` 단일 소스.
+ * 말일이 토·일·공휴일이면 국세기본법 §5①로 다음날(`extendedFilingDeadlineIsoFrom`).
  * YYYY-MM-DD string 반환 — Date 직접 비교 금지 (CLAUDE.md date-coerce 정책).
  */
 function calcFilingDeadline(deathDate: string, monthsToAdd: number): string {
-  return filingDeadlineIsoFrom(deathDate, monthsToAdd);
+  return extendedFilingDeadlineIsoFrom(deathDate, monthsToAdd);
 }
 
 /**

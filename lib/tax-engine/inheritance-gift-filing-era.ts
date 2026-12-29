@@ -68,6 +68,16 @@ export function filingDeadlineIsoFrom(eventIso: string, months: number): string 
 }
 
 /**
+ * 국세기본법 §5①(토·일·공휴일·근로자의 날이면 다음날)까지 반영한 신고기한 "YYYY-MM-DD". 잘못된 날짜는 "".
+ * 「신고기한 이내·까지」 요건(§23① 재난 · §54 준용 · 상증령 §15③2호 임원 취임)은 이 날짜로 판정한다.
+ */
+export function extendedFilingDeadlineIsoFrom(eventIso: string, months: number): string {
+  const event = parseISO(eventIso);
+  if (isNaN(event.getTime())) return "";
+  return format(nationalTaxDeadlineEnd(filingDeadlineFrom(event, months)).end, "yyyy-MM-dd");
+}
+
+/**
  * 분납 제도(§70②) 신설 전이라 분납을 신청할 수 없는가 — `filingIso`는 연장 전 신고기한("YYYY-MM-DD").
  * 국세기본법 §5①로 늘어난 기한(신청 시한)이 2001.1.1. 전이면 true. 빈 값·잘못된 날짜는 false(판정 불가 — 막지 않는다).
  */

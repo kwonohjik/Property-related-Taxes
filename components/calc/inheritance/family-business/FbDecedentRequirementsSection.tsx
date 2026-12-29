@@ -113,7 +113,7 @@ export function FbDecedentRequirementsSection({
   const ceoFormula = useMemo(() => {
     const periods = fb.decedentCEOPeriods?.filter((p) => p.startDate || p.endDate);
     if (!periods?.length) return "재직 구간(시작/종료)을 입력하면 자동판정";
-    if (!fb.openingDate) return "개업연월일을 섹션① 표시 정보에 입력하세요";
+    if (!fb.openingDate) return "개업연월일을 섹션① 가업 기본 정보에 입력하세요";
     if (periods.some((p) => !p.startDate || !p.endDate))
       return "재직 구간의 퇴임일(종료)까지 입력하면 자동판정 — 현재는 판정하지 않습니다";
     if (ceoResult === null) return "계산 중 오류";
@@ -312,7 +312,7 @@ export function FbDecedentRequirementsSection({
         {/* 개업연월일 미입력 안내 */}
         {!fb.openingDate && (
           <div className="rounded bg-amber-100/60 dark:bg-amber-900/30 border border-amber-200 px-2 py-1 text-micro text-amber-800 dark:text-amber-200">
-            ℹ️ 섹션① 표시 정보의 <strong>개업연월일</strong>을 입력하면 영위기간 대비 재직 비율이 자동 계산됩니다.
+            ℹ️ 섹션① 가업 기본 정보의 <strong>개업연월일</strong>을 입력하면 영위기간 대비 재직 비율이 자동 계산됩니다.
           </div>
         )}
 

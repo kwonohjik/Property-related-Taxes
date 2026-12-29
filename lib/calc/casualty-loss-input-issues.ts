@@ -3,7 +3,7 @@
  */
 import { inheritanceAssetNames } from "@/lib/calc/inheritance-result-warnings";
 import { casualtyLossDateMissing } from "@/lib/calc/inheritance-required-inputs";
-import { filingDeadlineIsoFrom, inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
+import { extendedFilingDeadlineIsoFrom, inheritanceFilingMonths } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { resolveEngineValuatedAmount } from "@/lib/tax-engine/property-valuation";
 import type { CasualtyLossInput, EstateItem, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -68,7 +68,7 @@ export function casualtyLossIssues(
   if (casualtyLossDateMissing(loss)) {
     out.push({ path: ["disasterDate"], message: "재난 발생일을 입력하세요. (§23 재해손실공제 — 신고기한 이내 재난)" });
   } else if (ctx.deathDate && loss.disasterDate) {
-    const deadline = filingDeadlineIsoFrom(ctx.deathDate, inheritanceFilingMonths({ decedentType: ctx.decedentType, foreignAddressHeir: ctx.foreignAddressHeir }));
+    const deadline = extendedFilingDeadlineIsoFrom(ctx.deathDate, inheritanceFilingMonths({ decedentType: ctx.decedentType, foreignAddressHeir: ctx.foreignAddressHeir }));
     if (loss.disasterDate < ctx.deathDate)
       out.push({ path: ["disasterDate"], message: "재난은 상속개시일 이후 발생해야 합니다. (§23 — 상속개시 후 신고기한 이내)", outOfPeriod: true });
     else if (loss.disasterDate > deadline)

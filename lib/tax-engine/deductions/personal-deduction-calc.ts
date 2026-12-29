@@ -17,6 +17,7 @@
  */
 
 import { differenceInYears } from "../utc-date";
+import { birthdayAtAge } from "../civil-adult-age";
 import { statutoryHeirIds } from "../inheritance-legal-share";
 import { INH } from "../legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
@@ -161,7 +162,8 @@ export interface MinorDeductionResult {
  * 미성년자공제: (상한연령 − 연령) × 단가 (§20①2호, tier별 19세·1천만 / 20세·500만)
  * 대상: 상속인(배우자 제외) 및 동거가족 중 상한연령 미만 + 태아(만 0세 간주).
  * §20③ "1년 미만 1년" → differenceInYears(만 나이 floor) 기준 산식이 자동 충족.
- * 2016년 상속(`truncatesS20Fraction`)은 상한연령까지 남은 연수의 끝수를 버린다 — 생일 당일이 아니면 한 해 적고, 최소 1년.
+ * 2016년 상속(`truncatesS20Fraction`)은 상한연령이 되는 날까지 남은 연수의 끝수를 버린다(최소 1년).
+ * 2월 29일생은 평년에 3월 1일에 그 나이가 된다(`birthdayAtAge` — 생일의 월·일 비교로는 이 경우를 놓친다).
  *
  * @param heirs 상속인 목록
  * @param baseDate 상속개시일 (YYYY-MM-DD)
@@ -188,11 +190,9 @@ export function calcMinorDeduction(
       // §20③ "1년 미만 1년" → differenceInYears(만 나이 floor) 기준 (상한−age) 산식이 자동 충족.
       age = differenceInYears(new Date(baseDate), new Date(heir.birthDate));
       if (age >= p.minorAgeLimit) continue;
-      let years = p.minorAgeLimit - age;
-      // 상속개시일이 생일(월·일)이 아니면 남은 기간에 끝수가 있다
-      if (truncatesS20Fraction(baseDate) && heir.birthDate.slice(5, 10) !== baseDate.slice(5, 10)) {
-        years = Math.max(1, years - 1);
-      }
+      const years = truncatesS20Fraction(baseDate)
+        ? Math.max(1, differenceInYears(new Date(birthdayAtAge(heir.birthDate, p.minorAgeLimit)), new Date(baseDate)))
+        : p.minorAgeLimit - age;
       deduction = years * p.perYearAmount;
     } else {
       continue;
