@@ -80,9 +80,7 @@ export const giftTaxCreditInputSchema = z.object({
 
 export const appraisalFeeSchema = z.object({
   realEstateAppraisalFee: z.number().nonnegative().optional(),
-  unlistedStockAppraisalFee: z.number().nonnegative().optional(),
-  unlistedTargetCount: z.number().int().positive().optional(),
-  unlistedAgencyCount: z.number().int().positive().optional(),
+  unlistedStockAppraisalFees: z.array(z.number().nonnegative()).optional(),
   tangibleAppraisalFee: z.number().nonnegative().optional(),
   // 옛 한도 판정용 날짜(증여) — 등록하지 않으면 조용히 제거된다. 구간 안 필수·선후 검사는 refineGiftTaxInput.
   //   엔진이 문자열로 비교하므로 달력에 없는 날짜(2010-13-45)는 여기서 막는다

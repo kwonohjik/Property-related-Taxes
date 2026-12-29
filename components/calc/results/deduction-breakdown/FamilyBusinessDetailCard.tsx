@@ -13,6 +13,7 @@ import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type {
   FamilyBusinessDeductionDetail,
+  FamilyBusinessRequirementKey,
 } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { Heir, HeirRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { formatBillion, DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
@@ -36,11 +37,22 @@ function resolveHeirName(heirId: string | undefined, heirs: Heir[] | undefined):
   return RELATION_LABEL[heir.relation] ?? heir.relation;
 }
 
-const SOURCE_LABEL: Record<"auto" | "override" | "legacy", string> = {
-  auto: "자동판정",
-  override: "수동 보정",
-  legacy: "기존 입력",
-};
+/** 판정 출처 문구. legacy = 날짜·지분으로 판정하지 않은 항목 — 고른 값이 있는지 없는지를 말한다 */
+function sourceLabel(
+  requirements: NonNullable<FamilyBusinessDeductionDetail["resolvedRequirements"]>,
+  key: FamilyBusinessRequirementKey,
+): string {
+  const source = requirements.source[key];
+  if (!source) return "—";
+  const waived = requirements.waived?.[key];
+  if (waived) return waived === "spouse" ? "배우자 간주 충족" : "기회발전특구 특례 면제";
+  if (source === "auto") return "자동판정";
+  if (source === "override") return "수동 보정";
+  // 값이 실리기 전에 저장한 이력
+  const met = requirements.met?.[key];
+  if (met === undefined) return "자동판정 안 함";
+  return met ? "직접 선택" : "판정 자료 없음";
+}
 
 /**
  * 한도표 — 영위 연수별 (§18의2 ①). 상속개시일 시기별 한도·구간 경계(2014~2017 15·20년)를
@@ -94,6 +106,37 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
         </span>
       </div>
 
+      {/* 빠진 사유는 카드를 펼치지 않아도 보인다 */}
+      {detail && !detail.eligible && detail.ineligibleReasons && detail.ineligibleReasons.length > 0 && (
+        <div className="mx-4 mb-2 rounded-md border border-rose-300 bg-rose-50 dark:bg-rose-950/20 dark:border-rose-800 p-2 space-y-1">
+          <p className="text-caption font-semibold text-rose-800 dark:text-rose-200">
+            가업상속공제 자격 미충족 — 공제 적용 불가
+          </p>
+          <ul className="space-y-0.5 text-micro text-rose-700 dark:text-rose-300 list-disc pl-4">
+            {detail.ineligibleReasons.map((r, i) => (
+              <li key={i}>{familyBusinessReasonLabel(r, { deathDate, isMedium: detail.enterpriseSize ? detail.enterpriseSize === "medium" : detail.mediumGuard !== undefined }) ?? r}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* 기업별 판정에서 뺀 가업 */}
+      {detail?.excludedBusinesses && (
+        <div
+          className="mx-4 mb-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-2 space-y-1"
+          data-testid="fb-excluded-businesses"
+        >
+          <p className="text-caption font-semibold text-amber-800 dark:text-amber-200">공제에서 뺀 가업</p>
+          <ul className="space-y-0.5 text-micro text-amber-800 dark:text-amber-300 list-disc pl-4">
+            {detail.excludedBusinesses.map((b, i) => (
+              <li key={i}>
+                {b.label} — {familyBusinessReasonLabel(b.reason, { deathDate, isMedium: b.enterpriseSize === "medium" })}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {detail && (
         <PrintExpandable open={open}>
         <>
@@ -103,37 +146,6 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               <p className="text-caption text-violet-700 dark:text-violet-300">
                 ⓘ 가업상속공제 직접 입력 모드 — 요건 판정 우회 (한도 {formatBillion(detail.appliedCap)}). 사후관리 위반 시 추징 (가업상속 사후관리 계산기에서 확인).
               </p>
-            </div>
-          )}
-
-          {/* 자격 미충족 */}
-          {!detail.eligible && detail.ineligibleReasons && detail.ineligibleReasons.length > 0 && (
-            <div className="mx-4 mb-2 rounded-md border border-rose-300 bg-rose-50 dark:bg-rose-950/20 dark:border-rose-800 p-2 space-y-1">
-              <p className="text-caption font-semibold text-rose-800 dark:text-rose-200">
-                가업상속공제 자격 미충족 — 공제 적용 불가
-              </p>
-              <ul className="space-y-0.5 text-micro text-rose-700 dark:text-rose-300 list-disc pl-4">
-                {detail.ineligibleReasons.map((r, i) => (
-                  <li key={i}>{familyBusinessReasonLabel(r, { deathDate, isMedium: detail.enterpriseSize ? detail.enterpriseSize === "medium" : detail.mediumGuard !== undefined }) ?? r}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* 기업별 판정에서 뺀 가업 */}
-          {detail.excludedBusinesses && (
-            <div
-              className="mx-4 mb-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800 p-2 space-y-1"
-              data-testid="fb-excluded-businesses"
-            >
-              <p className="text-caption font-semibold text-amber-800 dark:text-amber-200">공제에서 뺀 가업</p>
-              <ul className="space-y-0.5 text-micro text-amber-800 dark:text-amber-300 list-disc pl-4">
-                {detail.excludedBusinesses.map((b, i) => (
-                  <li key={i}>
-                    {b.label} — {familyBusinessReasonLabel(b.reason, { deathDate, isMedium: b.enterpriseSize === "medium" })}
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
 
@@ -263,7 +275,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
                   <li>
                     피상속인 가. 지분 요건:{" "}
                     <span className={detail.resolvedRequirements.source.decedentMajorShareholdingMet === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                      {SOURCE_LABEL[detail.resolvedRequirements.source.decedentMajorShareholdingMet]}
+                      {sourceLabel(detail.resolvedRequirements, "decedentMajorShareholdingMet")}
                     </span>
                   </li>
                 )}
@@ -271,7 +283,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
                   <li>
                     피상속인 나. 대표이사:{" "}
                     <span className={detail.resolvedRequirements.source.decedentCEORequirementMet === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                      {SOURCE_LABEL[detail.resolvedRequirements.source.decedentCEORequirementMet]}
+                      {sourceLabel(detail.resolvedRequirements, "decedentCEORequirementMet")}
                     </span>
                   </li>
                 )}
@@ -279,33 +291,25 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
                 <li>
                   가. 18세 이상:{" "}
                   <span className={detail.resolvedRequirements.source.heirIsAdult === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                    {detail.resolvedRequirements.source.heirIsAdult
-                      ? SOURCE_LABEL[detail.resolvedRequirements.source.heirIsAdult]
-                      : "—"}
+                    {sourceLabel(detail.resolvedRequirements, "heirIsAdult")}
                   </span>
                 </li>
                 <li>
                   나. 2년 종사:{" "}
                   <span className={detail.resolvedRequirements.source.heirTwoYearEngagement === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                    {detail.resolvedRequirements.source.heirTwoYearEngagement
-                      ? SOURCE_LABEL[detail.resolvedRequirements.source.heirTwoYearEngagement]
-                      : "—"}
+                    {sourceLabel(detail.resolvedRequirements, "heirTwoYearEngagement")}
                   </span>
                 </li>
                 <li>
                   다. 임원취임:{" "}
                   <span className={detail.resolvedRequirements.source.heirOfficerByFilingDeadline === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                    {detail.resolvedRequirements.source.heirOfficerByFilingDeadline
-                      ? SOURCE_LABEL[detail.resolvedRequirements.source.heirOfficerByFilingDeadline]
-                      : "—"}
+                    {sourceLabel(detail.resolvedRequirements, "heirOfficerByFilingDeadline")}
                   </span>
                 </li>
                 <li>
                   라. 대표이사:{" "}
                   <span className={detail.resolvedRequirements.source.heirCEOWithinTwoYears === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
-                    {detail.resolvedRequirements.source.heirCEOWithinTwoYears
-                      ? SOURCE_LABEL[detail.resolvedRequirements.source.heirCEOWithinTwoYears]
-                      : "—"}
+                    {sourceLabel(detail.resolvedRequirements, "heirCEOWithinTwoYears")}
                   </span>
                 </li>
               </ul>

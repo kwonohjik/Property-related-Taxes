@@ -365,6 +365,14 @@ export interface FamilyBusinessHeirShareDetail {
   assets: FamilyBusinessAssetShare[];
 }
 
+export type FamilyBusinessRequirementKey =
+  | "heirIsAdult"
+  | "heirTwoYearEngagement"
+  | "heirOfficerByFilingDeadline"
+  | "heirCEOWithinTwoYears"
+  | "decedentMajorShareholdingMet"
+  | "decedentCEORequirementMet";
+
 /**
  * 가업상속공제 상세 결과 (정밀화 Phase B).
  */
@@ -434,17 +442,11 @@ export interface FamilyBusinessDeductionDetail {
     /** §67 신고기한 (다목·라목 판정 근거 — 결과 표시용) */
     filingDeadline: string;
     /** 요건별 판정 출처 (Phase 1 heir 4종 + Phase 2 decedent 2종) */
-    source: Partial<
-      Record<
-        | "heirIsAdult"
-        | "heirTwoYearEngagement"
-        | "heirOfficerByFilingDeadline"
-        | "heirCEOWithinTwoYears"
-        | "decedentMajorShareholdingMet"
-        | "decedentCEORequirementMet",
-        "auto" | "override" | "legacy"
-      >
-    >;
+    source: Partial<Record<FamilyBusinessRequirementKey, "auto" | "override" | "legacy">>;
+    /** 판정에 쓴 값 — source가 legacy인 줄에서 「직접 선택」과 「판정 자료 없음」을 가른다 */
+    met?: Partial<Record<FamilyBusinessRequirementKey, boolean>>;
+    /** 보지 않은 요건 — 배우자 간주 충족(§15③2호 후단) · 기회발전특구의 라목(§15㉕) */
+    waived?: Partial<Record<FamilyBusinessRequirementKey, "spouse" | "ofz">>;
     /** 대표이사 재직 50%가 날수로 세면 반대로 나온다 (확인 필요 고지용) */
     ceoHalfDependsOnUnit?: boolean;
     /** 나누어 재직한 5년이 합치는 방법에 따라 갈릴 수 있다 (확인 필요 고지용) */

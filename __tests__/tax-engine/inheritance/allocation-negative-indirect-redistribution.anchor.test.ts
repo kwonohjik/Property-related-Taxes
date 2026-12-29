@@ -84,7 +84,7 @@ function expectInvariants(r: InheritanceTaxResult) {
 }
 
 const FEES_ALL = {
-  realEstateAppraisalFee: 5_000_000, unlistedStockAppraisalFee: 20_000_000, tangibleAppraisalFee: 5_000_000,
+  realEstateAppraisalFee: 5_000_000, unlistedStockAppraisalFees: [20_000_000], tangibleAppraisalFee: 5_000_000,
 };
 
 /** A1 — 비거주자 · 현금 1억 → b · a 증여 4억 */
@@ -312,7 +312,7 @@ describe("18번 — 100% 상한의 ⑫는 확정 ⑪(+할증)을 넘지 않는�
       heirs: [SP, A, B], items: [cash({ s: 280_000_000, b: 120_000_000 })],
       gifts: [gift("a", 110_000_000, 6_000_000), gift("b", 90_000_000, 4_000_000)],
       deduction: { spouseActualAmount: 280_000_000 },
-      extra: { appraisalFee: { ...FEES_ALL, unlistedStockAppraisalFee: 10_000_000 } },
+      extra: { appraisalFee: { ...FEES_ALL, unlistedStockAppraisalFees: [10_000_000] } },
     });
     expect([r.taxBase, r.computedTax, r.finalTax]).toEqual([85_000_000, 8_500_000, 0]);
     expect(per(r, "a").computedTaxShare).toBe(5_339_558);

@@ -92,7 +92,7 @@ describe("AF 증여 — 두 스트림을 합쳐 한 번", () => {
   });
 
   it("AF-4 명의신탁만 · 2호 800만 → 합산배제 공제분에도 ④ 안내", () => {
-    const r = gift([NOM], { unlistedStockAppraisalFee: 8_000_000 });
+    const r = gift([NOM], { unlistedStockAppraisalFees: [8_000_000] });
     expect(count(r.warnings, GIFT_PROOF)).toBe(1);
     expect(giftResultWarnings(r)).toContain(GIFT_PROOF);
   });
@@ -141,7 +141,7 @@ describe("2-스트림(조특법 특례) 경로도 같다", () => {
     );
 
   it("TS-1 2호 800만 → ④ 한 번 · 1호만(감정가 없음) → ② 한 번", () => {
-    expect(count(special({ unlistedStockAppraisalFee: 8_000_000 }).warnings, GIFT_PROOF)).toBe(1);
+    expect(count(special({ unlistedStockAppraisalFees: [8_000_000] }).warnings, GIFT_PROOF)).toBe(1);
     expect(count(special({ realEstateAppraisalFee: 3_000_000 }).warnings, GIFT_NOT)).toBe(1);
   });
 
