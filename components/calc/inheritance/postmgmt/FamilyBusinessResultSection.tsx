@@ -134,44 +134,46 @@ export function FamilyBusinessResultSection({
       {/* 위반별 표 */}
       <div className="border-t border-border pt-3">
         <p className="text-xs font-semibold mb-2">위반별 상세</p>
-        <table className="w-full text-caption">
-          <thead>
-            <tr className="text-muted-foreground text-left">
-              <th className="py-1">위반일</th>
-              <th>유형</th>
-              <th className="text-right">추징</th>
-              <th className="text-right">이자</th>
-              <th>신고·납부 기한 (§⑨)</th>
-              <th>면제</th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.perViolationDetail.map((d, i) => (
-              <tr key={i} className="border-t border-border/50">
-                <td className="py-1">{d.event.date}</td>
-                <td>
-                  {violationTypeLabel(d.event.type)}
-                  {d.event.businessKey !== undefined && <span className="block">{familyBusinessUnitLabel(d.event.businessKey)}</span>}
-                </td>
-                <td className="text-right font-mono tabular-nums">{formatKRW(d.recapture)}</td>
-                <td className="text-right font-mono tabular-nums">{formatKRW(d.interest)}</td>
-                <td className="font-mono tabular-nums" data-testid={`fb-postmgmt-deadline-${i}`}>
-                  {d.exempted || result.noDeductionBenefit || !d.event.date ? "—" : familyBusinessAmendmentDeadline(d.event.date)}
-                </td>
-                <td>
-                  {d.exempted
-                    ? exemptionText(d.exemptionReason)
-                    : result.noDeductionBenefit
-                      ? "추징 없음 (공제받은 금액 없음)"
-                      : d.note
-                        ? ""
-                        : "—"}
-                  {d.note && <span className="block">{d.note}</span>}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[480px] text-caption [&_th+th]:pl-2 [&_td+td]:pl-2">
+            <thead>
+              <tr className="text-muted-foreground text-left">
+                <th className="py-1">위반일</th>
+                <th>유형</th>
+                <th className="text-right">추징</th>
+                <th className="text-right">이자</th>
+                <th>신고·납부 기한 (§⑨)</th>
+                <th>면제</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {result.perViolationDetail.map((d, i) => (
+                <tr key={i} className="border-t border-border/50">
+                  <td className="py-1">{d.event.date}</td>
+                  <td>
+                    {violationTypeLabel(d.event.type)}
+                    {d.event.businessKey !== undefined && <span className="block">{familyBusinessUnitLabel(d.event.businessKey)}</span>}
+                  </td>
+                  <td className="text-right font-mono tabular-nums">{formatKRW(d.recapture)}</td>
+                  <td className="text-right font-mono tabular-nums">{formatKRW(d.interest)}</td>
+                  <td className="font-mono tabular-nums" data-testid={`fb-postmgmt-deadline-${i}`}>
+                    {d.exempted || result.noDeductionBenefit || !d.event.date ? "—" : familyBusinessAmendmentDeadline(d.event.date)}
+                  </td>
+                  <td>
+                    {d.exempted
+                      ? exemptionText(d.exemptionReason)
+                      : result.noDeductionBenefit
+                        ? "추징 없음 (공제받은 금액 없음)"
+                        : d.note
+                          ? ""
+                          : "—"}
+                    {d.note && <span className="block">{d.note}</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* 정규직 4호 AND 판정 */}
