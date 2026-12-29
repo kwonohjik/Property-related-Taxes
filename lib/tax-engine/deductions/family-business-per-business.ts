@@ -8,6 +8,7 @@ import { inheritanceFilingMonths } from "../inheritance-gift-filing-era";
 import { statutoryHeirIds } from "../inheritance-legal-share";
 import { FAMILY_BUSINESS_SCALE_THRESHOLD } from "../types/inheritance-gift.types";
 import type { FamilyBusinessIneligibleReason, FamilyBusinessInheritanceInput, InheritanceDeductionInput } from "../types/inheritance-gift.types";
+import type { FamilyBusinessDeductionDetail } from "../types/inheritance-family-business.types";
 import { resolveFamilyBusinessHeirId, resolveFamilyBusinessRequirements } from "./family-business-autoderive";
 import { isUsedAdditionalBusiness, lacksScaleUpConfirmation } from "./family-business-scale-up";
 import { linkedAssetIds } from "./family-business-value";
@@ -172,4 +173,25 @@ export function resolveFamilyBusinessInput(
     deathDate,
     inheritanceFilingMonths({ decedentType: ctx.decedentType, foreignAddressHeir: ctx.foreignAddressHeir }),
   );
+}
+
+/**
+ * 결과에 싣는 판정 출처·값·면제. 개인사업에는 지분 요건이 없어 그 줄을 싣지 않고,
+ * 보지 않은 요건(배우자 간주 충족 · 특구의 라목)은 까닭을 따로 싣는다.
+ */
+export function familyBusinessRequirementMeta(
+  resolved: Pick<ReturnType<typeof resolveFamilyBusinessRequirements>, "source" | "resolvedInput">,
+) {
+  const input = resolved.resolvedInput;
+  const source = { ...resolved.source } as Partial<typeof resolved.source>;
+  if (input.businessType === "individual") delete source.decedentMajorShareholdingMet;
+  const met = Object.fromEntries(
+    Object.keys(source).map((key) => [key, input[key as keyof typeof source] === true]),
+  );
+  const waived: NonNullable<FamilyBusinessDeductionDetail["resolvedRequirements"]>["waived"] = input.spouseFulfillsRequirements
+    ? { heirIsAdult: "spouse", heirTwoYearEngagement: "spouse", heirOfficerByFilingDeadline: "spouse", heirCEOWithinTwoYears: "spouse" }
+    : isOfzExemptBusiness(input, input.deathDate) && !input.heirCEOWithinTwoYears
+      ? { heirCEOWithinTwoYears: "ofz" }
+      : undefined;
+  return { source, met, ...(waived ? { waived } : {}) };
 }

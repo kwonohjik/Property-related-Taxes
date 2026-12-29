@@ -129,9 +129,9 @@ export interface InheritanceGenerationSkipHeirRow {
   heirId: string;
   /** 표시용 이름 (내부 id 노출 금지) */
   heirName?: string;
-  /** 분자 = 유증·상속분(비과세·불산입 제외) + 상속인이면 추정상속재산 + §13 cutoff 내 사전증여 */
+  /** 분자 = 유증·상속분(비과세·불산입 제외) + 상속인이면 추정상속재산 (사전증여 제외) */
   numerator: number;
-  /** 분자 중 §13 cutoff 내 사전증여분(증여재산가액) — 엔진이 「확인 필요」를 알리는 조건(서면4팀-1447과 다름, 사용자 결정 2026-12-16) */
+  /** 분자에 넣지 않은 §13 cutoff 내 사전증여(서면4팀-1447 회신 2) — 40% 판정(20억원)에만 더한다 */
   priorGiftPart?: number;
   /** 분자에서 뺀 비과세·과세가액 불산입 재산 — 0이면 생략 */
   exemptPart?: number;

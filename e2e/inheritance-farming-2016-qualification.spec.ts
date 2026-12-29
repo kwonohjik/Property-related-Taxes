@@ -65,7 +65,10 @@ test("영농 상속인 미상이면 차단 → 갑만 자격이면 0 · 협의�
   await calculate(page);
   await expect(breakdown(page)).toBeVisible({ timeout: 30_000 });
   await expect(breakdown(page)).toContainText("협의분할을 입력하지 않은 영농상속재산");
-  await expect(breakdown(page)).toContainText("영농상속 공제 (§18의3)0▼");
+  await expect(breakdown(page)).toContainText("영농상속 공제 (§18의3)0");
+  // 미충족 사유는 카드를 따로 펼치지 않아도 보인다
+  await page.getByTestId("deduction-breakdown-toggle").click();
+  await expect(breakdown(page).getByText(/자격 미충족으로 공제 적용 불가/)).toBeVisible();
 
   await page.getByRole("button", { name: "바로 앞 단계로 돌아가기" }).first().click();
   const again = page.getByTestId("step4-group-deduction");

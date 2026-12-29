@@ -73,9 +73,9 @@ const VIOLATION_TYPE_OPTIONS: Array<{ value: FamilyBusinessViolationType; label:
 ];
 
 const CESSATION_SUBTYPE_OPTIONS: Array<{ value: CessationSubType; label: string; description: string }> = [
-  { value: "ceo_not_serving", label: "대표이사 미종사", description: "§15⑪1호 (OFZ 면제 대상)" },
-  { value: "industry_change", label: "주된 업종 변경", description: "§15⑪2호 (OFZ 면제 대상)" },
-  { value: "business_pause", label: "1년↑ 휴업·폐업", description: "§15⑪3호 (OFZ 면제 대상 아님)" },
+  { value: "ceo_not_serving", label: "대표이사 미종사", description: "§15⑪1호 (기회발전특구 특례 면제 대상)" },
+  { value: "industry_change", label: "주된 업종 변경", description: "§15⑪2호 (기회발전특구 특례 면제 대상)" },
+  { value: "business_pause", label: "1년↑ 휴업·폐업", description: "§15⑪3호 (기회발전특구 특례 면제 대상 아님)" },
 ];
 
 /**
@@ -640,7 +640,7 @@ function FamilyBusinessPostMgmtPageInner() {
           onCheckedChange={setEmploymentEnabled}
           title="정규직·총급여 유지 판정 (간이)"
           data-testid="fb-postmgmt-employment-toggle"
-          description="5년 평균과 직전 2년 평균을 입력하면 4호(각 목 모두 90% 미달 = 위반) 판정. 60개월 정밀 모드는 후속."
+          description="5년 평균과 직전 2년 평균을 계산해 입력하면 4호(각 목 모두 90% 미달 = 위반)를 판정합니다."
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-2">
             <div className="space-y-1">

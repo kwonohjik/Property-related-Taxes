@@ -279,15 +279,15 @@ describe("§28② 후단 — 세대생략 수유자(손자) 수증: 할증 몫 =
     deductionInput: { heirs, spouseActualAmount: 3_000_000_000, deathDate: "1999-06-01" }, creditInput: { priorGifts: [G], isFiledOnTime: true },
   } as unknown as InheritanceTaxInput);
 
-  it("손자 ⑫b 230,078,628 = 176,983,560 + 53,095,068 · Σ⑮ = 결정세액", () => {
+  it("손자 ⑫b 203,531,094 = 176,983,560 + 26,547,534 · Σ⑮ = 결정세액", () => {
     const p = r.heirAllocationResult!.perHeir.gs;
     expect(r.computedTax).toBe(1_238_000_000);
-    expect(p.generationSkipSurcharge).toBe(106_190_135);
+    expect(p.generationSkipSurcharge).toBe(53_095_067);
     expect(p.taxableValueShare).toBe(2_000_000_000);
     expect(r.heirAllocationResult!.giftCreditValueRatio?.heirsEstateValue).toBe(6_995_000_000);
-    expect(p.priorGiftCreditLimit).toBe(176_983_560 + 53_095_068);
-    expect(p.priorGiftCredit).toBe(230_078_628);
-    expect(r.creditDetail!.giftTaxCredit).toBe(230_078_628);
+    expect(p.priorGiftCreditLimit).toBe(176_983_560 + 26_547_534);
+    expect(p.priorGiftCredit).toBe(203_531_094);
+    expect(r.creditDetail!.giftTaxCredit).toBe(203_531_094);
     expect(sumFinal(r)).toBe(r.finalTax);
   });
 });

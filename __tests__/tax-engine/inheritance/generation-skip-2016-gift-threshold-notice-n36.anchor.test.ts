@@ -32,7 +32,9 @@ describe("N-36 — 2016년 상속의 20억원 판정 고지", () => {
     const [w] = notice(r);
     expect(w).toContain("손자");
     expect(w).toContain("30%");
-    expect(w).toContain(Math.floor((r.generationSkipSurcharge * 3) / 4).toLocaleString("ko-KR"));
+    const d = r.generationSkipDetail!;
+    expect(d.rows[0].numerator).toBe(1_900_000_000); // 사전증여 2억은 분자에서 빠지고 20억원 판정에만 든다
+    expect(w).toContain(Math.floor((d.computedTax * 3 * 1_900_000_000) / (d.denominator * 10)).toLocaleString("ko-KR"));
     expect(w).toContain("확인 필요");
   });
 

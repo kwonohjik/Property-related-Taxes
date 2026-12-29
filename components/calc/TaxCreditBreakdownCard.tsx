@@ -515,6 +515,7 @@ export function TaxCreditBreakdownCard({
             credit.taxCreditCap === undefined
               ? 0
               : credit.foreignCreditDetail.computedTax - credit.giftTaxCredit - credit.taxCreditCap,
+          corporateExemptedTax: credit.creditLimitCorporateExemption,
           surcharge:
             (credit.totalComputedTaxWithSurcharge ?? 0) <= (computedTax ?? credit.foreignCreditDetail.computedTax)
               ? "none"

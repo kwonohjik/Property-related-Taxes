@@ -41,7 +41,7 @@ describe("⑤ 1차 상속 추가", () => {
     fireEvent.change(within(second).getByLabelText("전의 상속세 산출세액"), { target: { value: "200,000,000" } });
     fireEvent.click(within(second).getByRole("button", { name: "+ 재상속 재산 추가" }));
     expect(cur.shortTermReinheritExtraPriors).toEqual([
-      { priorDeathDate: "2024-01-15", taxPaid: "200000000", priorEstateValue: "", priorTaxEquivalent: "", assets: [{ name: "", value: "" }] },
+      { priorDeathDate: "2024-01-15", taxPaid: "200000000", priorEstateValue: "", priorTaxEquivalent: "", priorTaxableValue: "", assets: [{ name: "", value: "" }] },
     ]);
     expect(cur.shortTermReinheritPriorDeathDate).toBe("2020-11-02");
     expect(cur.shortTermReinheritTaxPaid).toBe("");

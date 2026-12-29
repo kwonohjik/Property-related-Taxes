@@ -148,39 +148,13 @@ describe("Q-5 세대생략 할증 분자 — 그 사람이 맡은 채무를 뺀�
     expect(r.generationSkipDetail?.rows[0]).toMatchObject({ numerator: 1_900_000_000, rate: 0.3, surcharge: 157_119_170 });
   });
 
-  it("채무가 받은 재산보다 크면 분자 0 — 사전증여는 2000.1.1. 이후 개시분에서 깎지 않는다", () => {
+  it("채무가 받은 재산보다 크면 분자 0 — 사전증여는 분자에 없다", () => {
     const r = calc({
       ...base,
       debtItems: [{ ...debt[0], amount: 900_000_000, heirAllocations: [{ heirId: "g", amount: 900_000_000 }] }],
       preGiftsWithin10Years: [{ ...gift("2023-01-01", 100_000_000, "g"), isHeir: false, beneficiaryType: "legatee" }],
     });
-    expect(r.generationSkipDetail?.rows[0]).toMatchObject({ numerator: 100_000_000, burdenPart: 500_000_000 });
-    expect(warned(r, "받은 재산(비과세·불산입 제외)을 넘는 400,000,000원은 사전증여에서 빼지 않았습니다")).toBe(true);
-  });
-
-  const toGrand = (amount: number) => [{ id: "d", category: "financial", name: "대출", amount, heirAllocations: [{ heirId: "g", amount }] }];
-  const legateeGift = (amount: number) => [{ ...gift("2023-03-01", amount, "g"), isHeir: false, beneficiaryType: "legatee" }];
-
-  it("받은 재산을 넘는 채무를 사전증여에서 빼지 않아 할증이 달라지면 알린다", () => {
-    const r = calc({ heirs: [child, grand()], estateItems: [cash("e1", 3_000_000_000, "c"), cash("e2", 100_000_000, "g")], debtItems: toGrand(300_000_000), preGiftsWithin10Years: legateeGift(500_000_000) });
-    expect(r.generationSkipDetail?.rows[0]).toMatchObject({ numerator: 500_000_000, burdenPart: 100_000_000, surcharge: 43_611_532 });
-    expect(warned(r, "받은 재산(비과세·불산입 제외)을 넘는 200,000,000원은 사전증여에서 빼지 않았습니다")).toBe(true);
-    expect(r.warnings.filter((w) => w.includes("사전증여에서 빼지 않았습니다"))[0]).toContain("(확인 필요)");
-  });
-
-  it("받은 재산이 전부 비과세여서 뺀 금액이 0이어도 알린다", () => {
-    const forest = { id: "f", category: "real_estate_land", name: "임야", marketValue: 150_000_000, heirAllocations: [{ heirId: "g", amount: 150_000_000 }] };
-    const r = calc({
-      heirs: [child, grand()], estateItems: [cash("e1", 3_000_000_000, "c"), forest], debtItems: toGrand(100_000_000), preGiftsWithin10Years: legateeGift(1_000_000_000),
-      exemptions: [{ ruleId: "inh_forest_burial", claimedAmount: 150_000_000, claimedAreaM2: 3000, heirAllocations: [{ heirId: "g", amount: 150_000_000 }] }],
-    });
-    expect(r.generationSkipDetail?.rows[0].burdenPart).toBeUndefined();
-    expect(warned(r, "받은 재산(비과세·불산입 제외)을 넘는 100,000,000원은 사전증여에서 빼지 않았습니다")).toBe(true);
-  });
-
-  it("사전증여가 없거나 채무가 받은 재산 이하면 그 고지는 없다", () => {
-    expect(warned(calc({ heirs: [child, grand()], estateItems: [cash("e1", 3_000_000_000, "c"), cash("e2", 100_000_000, "g")], debtItems: toGrand(300_000_000) }), "사전증여에서 빼지 않았습니다")).toBe(false);
-    expect(warned(calc({ ...base, debtItems: debt, preGiftsWithin10Years: legateeGift(500_000_000) }), "사전증여에서 빼지 않았습니다")).toBe(false);
+    expect(r.generationSkipDetail?.rows[0]).toMatchObject({ numerator: 0, burdenPart: 500_000_000, priorGiftPart: 100_000_000, surcharge: 0 });
   });
 });
 

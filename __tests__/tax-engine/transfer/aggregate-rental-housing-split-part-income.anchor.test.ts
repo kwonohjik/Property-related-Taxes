@@ -144,7 +144,6 @@ describe("다건 §155⑳ × split — 다른 자산 양도차손은 같은 세�
 });
 
 describe("다건 §155⑳ × split — 자산 1건 다건 = 단건 (격자)", () => {
-  // 단독 실행은 1초 미만이지만 전체 실행의 CPU 경합에서 기본 5초를 넘긴다(실측 5.5~5.8초) — 격자 2건만 제한을 늘린다.
   const cells: Cell[] = [];
   for (const S of [1_300_000_000, 2_000_000_000, 3_000_000_000])
     for (const T of ["2020-06-01", "2022-06-01", "2024-06-01", "2026-06-01"])
@@ -153,6 +152,7 @@ describe("다건 §155⑳ × split — 자산 1건 다건 = 단건 (격자)", ()
           for (const area of [300, 660])
             cells.push({ S, T, B, L, res, area, rhe: true });
 
+  // 격자는 셀마다 단건·다건을 함께 계산한다 — CI 러너에서 기본 5초를 넘긴 적이 있어 제한을 늘린다.
   it(`§155⑳ 적용 ${cells.length}셀 — 다건 총세액 = 단건 총세액`, () => {
     const bad: string[] = [];
     for (const c of cells) {
@@ -161,7 +161,7 @@ describe("다건 §155⑳ × split — 자산 1건 다건 = 단건 (격자)", ()
       if (agg.totalTax !== single.totalTax) bad.push(`${JSON.stringify(c)} 단건 ${single.totalTax} 다건 ${agg.totalTax}`);
     }
     expect(bad).toEqual([]);
-  }, 60_000);
+  }, 30_000);
 
   it("대조군 — 특례 미적용(일반 split 경로)도 단건과 같다(이 수정이 일반 경로를 건드리지 않는다)", () => {
     const bad: string[] = [];
@@ -172,7 +172,7 @@ describe("다건 §155⑳ × split — 자산 1건 다건 = 단건 (격자)", ()
       if (agg.totalTax !== single.totalTax) bad.push(`${JSON.stringify(g)} 단건 ${single.totalTax} 다건 ${agg.totalTax}`);
     }
     expect(bad).toEqual([]);
-  }, 60_000);
+  }, 30_000);
 });
 
 describe("다건 §155⑳ × split — 둘 이상 자산: 입력 순서와 무관", () => {

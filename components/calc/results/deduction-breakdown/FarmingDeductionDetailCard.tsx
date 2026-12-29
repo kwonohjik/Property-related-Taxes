@@ -118,6 +118,8 @@ interface Props {
 
 export function FarmingDeductionDetailCard({ detail, triggerLabel, triggerValue }: Props) {
   const [open, setOpen] = useState(false);
+  // 자격 미충족이면 본문이 사유뿐이다 — 접지 않고 바로 보이며 펼침 버튼도 두지 않는다
+  const showsReasons = detail !== undefined && !detail.eligible && detail.ineligibleReasons.length > 0;
 
   return (
     <>
@@ -125,12 +127,16 @@ export function FarmingDeductionDetailCard({ detail, triggerLabel, triggerValue 
         <span className="text-sm">{triggerLabel}</span>
         <span className="flex items-center gap-1">
           <span className="font-mono text-sm">{triggerValue}</span>
-          {detail && <ExpandButton expanded={open} onClick={() => setOpen((v) => !v)} />}
+          {detail && !showsReasons && <ExpandButton expanded={open} onClick={() => setOpen((v) => !v)} />}
+          {/* 버튼을 뺀 행도 금액 열이 다른 행과 맞게 같은 폭을 남긴다 */}
+          {showsReasons && (
+            <span aria-hidden className="invisible ml-2 px-1.5 text-micro">▼</span>
+          )}
         </span>
       </div>
 
       {detail && (
-        <PrintExpandable open={open}>
+        <PrintExpandable open={open || showsReasons}>
           <FarmingDetailContent detail={detail} />
         </PrintExpandable>
       )}

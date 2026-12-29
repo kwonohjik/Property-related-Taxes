@@ -182,6 +182,10 @@ function giftCreditBoxNote(box25: number, box30: number, deducted: number, alloc
     : undefined;
 }
 
+/** ㉘ 「신고서 항목 주석」 — 영리법인 면제를 한도에서 빼서 ㉜·㉝이 줄어든 경우(Q-8) */
+const CORPORATE_EXEMPTION_LIMIT_BOX_NOTE =
+  "㉜·㉝은 영리법인 면제(㉟)를 뺀 한도까지만 적었습니다. 면제와 세액공제의 순서를 직접 정한 규정·해석례는 찾지 못해 확인 필요입니다.";
+
 /** ㉘ 「신고서 항목 주석」 — 공제·면제 계가 ㉕보다 큰 경우(줄일 칸을 정할 수 없어 칸 금액은 그대로 둔다) */
 function creditTotalBoxNote(box25: number, box28: number): string | undefined {
   return box28 > box25
@@ -310,7 +314,10 @@ export function buildFilingForm9Data(
     "㊷": b42, "㊸": b43, "㊹": b44, "㊺": b45,
   };
 
-  const note28 = creditTotalBoxNote(b25, b28);
+  const note28 =
+    [creditTotalBoxNote(b25, b28), result.creditDetail.creditLimitCorporateExemption ? CORPORATE_EXEMPTION_LIMIT_BOX_NOTE : ""]
+      .filter(Boolean)
+      .join(" ") || undefined;
   const note30 = giftCreditBoxNote(b25, b30, deducted28, allocated28);
 
   // ── 좌측 행 ──

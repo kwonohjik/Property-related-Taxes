@@ -1,7 +1,7 @@
 /**
  * 상속인별 배부표 — 배부에서 빠지던 납부의무자 (세액공제 리뷰 N-19 · N-20)
  *
- *   N-19  과세표준상당액이 0원이고 세대생략 할증만 있는 수유자 — §29·§30은 할증에서 빼지 않으므로(Q-2) 할증이 결정세액에 남는다(Σ⑮ = 결정세액)
+ *   N-19  세대생략 할증이 있는 수유자에게 외국납부세액공제가 배부될 때 — §29·§30은 할증에서 빼지 않으므로(Q-2) 할증이 결정세액에 남는다(Σ⑮ = 결정세액)
  *   N-20  상속인 없이 수유자·비영리법인만 재산을 받은 신고도 배부표를 만든다 (상증법 §3의2① · 상증령 §3①)
  */
 import { describe, it, expect } from "vitest";
@@ -26,27 +26,26 @@ function run(o: { death: string; heirs: Heir[]; items: object[]; gifts?: object[
 const sum15 = (r: ReturnType<typeof run>) =>
   Object.values(r.heirAllocationResult!.perHeir).filter((h) => h.isTaxPayer !== false).reduce((s, h) => s + h.finalTax, 0);
 
-describe("N-19 — 할증만 있는 수유자", () => {
+describe("N-19 — 세대생략 할증은 §29에서 빼지 않는다", () => {
   const debt = (id: string, category: string, amount: number, heirId: string) => ({ id, category, name: id, amount, heirAllocations: [{ heirId, amount }] });
   const row = { giftDate: "2023-03-01", doneeRelation: "lineal_descendant" };
   const gifts = [
     { ...row, isHeir: true, beneficiaryType: "heir", doneeId: "a", giftAmount: 5e8, giftTaxPaid: 8e7 },
-    // §53 공제 5천만원 이하라 과세표준 0원 — 과세표준상당액은 0인데 §27 할증 분자에는 들어간다
+    // §53 공제 5천만원 이하라 과세표준 0원. §27 분자에는 넣지 않는다(서면4팀-1447 회신 2)
     { ...row, isHeir: false, beneficiaryType: "legatee", doneeId: "g", giftAmount: 5e7, giftTaxPaid: 0 },
   ];
-  // 자녀 20억 · 손녀 2억 + 채무 2억 인수 · 자녀 증여 5억(8천만) · 손녀 증여 5천만 · 외국세액 9억/국외 과세표준 19억
+  // 자녀 20억 · 손녀 2.5억 + 채무 2억 인수(분자 5천만) · 자녀 증여 5억(8천만) · 손녀 증여 5천만 · 외국세액 9억/국외 과세표준 19억
   const r = run({
-    death: "2025-09-09", heirs: [A, G], items: [cash("예금1", "a", 2e9), cash("예금2", "g", 2e8)],
+    death: "2025-09-09", heirs: [A, G], items: [cash("예금1", "a", 2e9), cash("예금2", "g", 2.5e8)],
     debtItems: [debt("대출", "financial", 2e8, "g"), debt("장례비", "funeral", 5e6, "a")],
     gifts, credit: { foreignTaxPaid: 9e8, foreignInheritanceTaxBase: 1.9e9 },
   });
 
-  it("결정세액 3,761,846 = 할증 3,878,192 − 3% = 배부표 ⑮ 합계 — 외국납부세액공제는 할증에서 빼지 않는다(종전 0원)", () => {
-    expect(r.finalTax).toBe(3_761_846); // 3,878,192 − 116,346(116,345.76 반올림)
+  it("결정세액 3,801,503 = 할증 3,919,075 − 3% = 배부표 ⑮ 합계 — 외국납부세액공제는 할증에서 빼지 않는다(종전 0원)", () => {
+    expect(r.finalTax).toBe(3_801_503); // 3,919,075 − 117,572(117,572.25 반올림)
     expect(r.heirAllocationResult!.perHeir.g).toMatchObject({
-      taxBaseShare: 0, generationSkipSurcharge: 3_878_192, preFilingCreditTax: 3_878_192, finalTax: 3_761_846,
+      computedTaxShare: 13_016_321, otherCreditShare: 13_016_321, generationSkipSurcharge: 3_919_075, preFilingCreditTax: 3_919_075, finalTax: 3_801_503,
     });
-    expect(r.heirAllocationResult!.perHeir.g.otherCreditShare).toBeUndefined();
     expect(sum15(r)).toBe(r.finalTax);
     expect(r.heirAllocationResult!.otherCreditZeroShare).toBeUndefined();
     expect(r.heirAllocationResult!.otherCreditUnallocated ?? 0).toBe(0);
@@ -60,11 +59,11 @@ describe("N-19 — 할증만 있는 수유자", () => {
 
   it("[대조군] 공제가 비율 안분으로 모두 들어가면 그대로 — 손녀 할증에 손대지 않는다", () => {
     const small = run({
-      death: "2025-09-09", heirs: [A, G], items: [cash("예금1", "a", 2e9), cash("예금2", "g", 2e8)],
+      death: "2025-09-09", heirs: [A, G], items: [cash("예금1", "a", 2e9), cash("예금2", "g", 2.5e8)],
       debtItems: [debt("대출", "financial", 2e8, "g"), debt("장례비", "funeral", 5e6, "a")],
       gifts, credit: { foreignTaxPaid: 1e8, foreignInheritanceTaxBase: 1.9e9 },
     });
-    expect(small.heirAllocationResult!.perHeir.g.otherCreditShare).toBeUndefined();
+    expect(small.heirAllocationResult!.perHeir.g).toMatchObject({ otherCreditShare: 1_919_811, preFilingCreditTax: 15_015_585 }); // 13,016,321 + 3,919,075 − 1,919,811
     expect(small.heirAllocationResult!.otherCreditZeroShare).toBeUndefined();
     expect(sum15(small)).toBe(small.finalTax);
   });
