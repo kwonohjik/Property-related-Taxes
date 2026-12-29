@@ -64,7 +64,7 @@ export function Buppyo3FormTable({ data }: { data: Buppyo3Data }) {
               <td className={VAL} data-testid={`bp3-가-row-${i}-kind`}>{r.kindLabel}</td>
               <td className={VAL} data-testid={`bp3-가-row-${i}-incurred`}>{r.incurredDate ?? ""}</td>
               <td className={VAL}>&nbsp;</td>
-              <td className={VAL}>&nbsp;</td>
+              <td className={VAL} data-testid={`bp3-가-row-${i}-cname`}>{r.creditorName ?? ""}</td>
               <td className={VAL}>&nbsp;</td>
               <td className={VAL} data-testid={`bp3-가-row-${i}-caddr`}>{r.creditorAddress ?? ""}</td>
               <td className={AMT} data-testid={`bp3-가-row-${i}-amount`}>{formatKRW(r.amount)}</td>

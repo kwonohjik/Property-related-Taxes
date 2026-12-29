@@ -100,6 +100,10 @@ export function deriveCollateralDebts(
       amount,
       financialDebtAmount: item.securedClaimIsFinancialDebt ? mortgage : 0,
       heirAllocations: scaleAllocations(item.heirAllocations, amount),
+      assetName: item.name?.trim() || undefined,
+      mortgageAmount: mortgage,
+      leaseAmount: lease,
+      enteredCreditorName: item.securedClaimCreditorName?.trim() || undefined,
     });
   }
   return result;

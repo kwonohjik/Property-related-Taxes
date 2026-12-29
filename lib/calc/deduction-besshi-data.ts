@@ -40,7 +40,7 @@ import {
   isFuneralBonganSeparateEra,
   FUNERAL_MIN,
 } from "@/lib/tax-engine/inheritance-gift-common";
-import { toCollateralDebtItems } from "@/lib/tax-engine/inheritance-collateral-debt";
+import { collateralDebtDisplayRows, type CollateralDebtDisplayRow } from "./collateral-debt-display";
 import { isNonResidentExcludedDebt } from "@/lib/tax-engine/inheritance-tax-estate-steps";
 import { COLLATERAL_FINANCIAL_DEBT_ROW_LABEL } from "@/lib/tax-engine/inheritance-tax-financial-rows";
 import type { LegacyFuneralDebtInput } from "./inheritance-legacy-funeral-debt";
@@ -86,10 +86,10 @@ const sumAmount = (rows: { amount: number }[]): number =>
 // ============================================================
 
 export interface Buppyo3DebtRow {
-  kindLabel: string; // ① name 우선 || DEBT_CATEGORY_LABEL
+  kindLabel: string; // ① name 우선 || DEBT_CATEGORY_LABEL (담보채무는 「종류 (자산명)」)
   incurredDate?: string; // ② 발생연월일
   endDate?: string; // ② 종료(예정)연월일 — 미수집
-  creditorName?: string; // ③ 미수집
+  creditorName?: string; // ③ 담보채무의 입력 채권자명 (직접 입력 채무는 「채권자·내용」 한 칸이라 비운다)
   creditorId?: string; // ④ 미수집
   creditorAddress?: string; // ⑤
   amount: number; // ⑥
@@ -143,9 +143,9 @@ export function buildBuppyo3Data(
   legacy?: LegacyFuneralDebtInput,
 ): Buppyo3Data {
   // §14 담보채무 자동도출분(result.collateralDebtDetail)을 「가. 채무」에 합산.
-  // 엔진이 협의분할 합산(inheritance-tax.ts:725)에 쓰는 동일 헬퍼 재사용(category="personal" → 가.채무 필터 통과).
+  // 표시 전용 행(저당·임대보증금 구분) — 금액 합은 엔진의 담보채무 합산과 같다.
   // 엔진은 담보채무를 debtItems/legacy 경로와 무관하게 더한다(estate-steps STEP 3) — legacy 판정은 수동 입력만 본다.
-  const collateralItems = toCollateralDebtItems(result.collateralDebtDetail ?? []);
+  const collateralItems = collateralDebtDisplayRows(result.collateralDebtDetail ?? []);
   const userItems = debtItems ?? [];
   const useLegacy = userItems.length === 0 && legacy != null;
   // §14② 비거주자: 장례비·무담보 일반채무(financial·personal)는 엔진이 빼지 않는다 — 공과금(tax)·담보채무·국내사업장 장부채무만 싣는다.
@@ -155,13 +155,14 @@ export function buildBuppyo3Data(
   const deductibleUserItems = isNonResident
     ? userItems.filter((d) => !isNonResidentExcludedDebt(d) && d.category !== "funeral")
     : userItems;
-  const items = [...deductibleUserItems, ...collateralItems];
+  const items: CollateralDebtDisplayRow[] = [...deductibleUserItems, ...collateralItems];
 
   let debtRows: Buppyo3DebtRow[] = items
     .filter((d) => d.category === "financial" || d.category === "personal")
     .map((d) => ({
       kindLabel: d.name.trim() || DEBT_CATEGORY_LABEL[d.category],
       incurredDate: d.incurredDate,
+      creditorName: d.creditorName,
       creditorAddress: d.creditorAddress,
       amount: d.amount,
     }));

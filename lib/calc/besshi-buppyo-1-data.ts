@@ -17,7 +17,7 @@ import { extractShares } from "@/lib/calc/stock-valuation-tool";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import {
   inferPropertyKindCode,
-  toEstateItemTypeCode,
+  toBesshiEstateTypeCode,
   toEstateItemValuationMethodCode,
   toPriorGiftPropertyTypeCode,
 } from "@/components/calc/results/inheritance-filing-form-helpers";
@@ -94,8 +94,6 @@ const REAL_ESTATE: ReadonlySet<AssetCategory> = new Set([
   "real_estate_building",
   "real_estate_apartment",
 ]);
-/** 「주택」(개별 04·공동 05)·「상업용 건물」(06·07)은 저장값으로 번호를 가를 수 없어 비운다 */
-const UNKNOWN_TYPE_CODE: ReadonlySet<AssetCategory> = new Set(["real_estate_apartment", "real_estate_building"]);
 
 /** ③ — 부동산은 주소 + 동·호, 그 밖(과 주소 없는 부동산)은 발행 법인명·재산명 */
 function placeOrName(item: EstateItem): string {
@@ -139,7 +137,7 @@ function estateRows(
   const base = {
     key: item.id,
     source: "estate" as const,
-    typeCode: UNKNOWN_TYPE_CODE.has(item.category) ? "" : toEstateItemTypeCode(item.category),
+    typeCode: toBesshiEstateTypeCode(item.category),
     locationOrName: placeOrName(item),
     bizNo: item.category === "unlisted_stock" ? (item.unlistedStockValuationV2?.businessRegistrationNumber ?? "") : "",
     quantityOrArea: wholeQuantity(item, allocations),

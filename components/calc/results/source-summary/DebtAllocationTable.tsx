@@ -18,9 +18,10 @@ import {
   formatIncurredDate,
   sumAllocationByHeir,
 } from "./source-summary-helpers";
+import type { CollateralDebtDisplayRow } from "@/lib/calc/collateral-debt-display";
 
 interface Props {
-  debtItems: DebtItem[];
+  debtItems: CollateralDebtDisplayRow[];
   heirs: Heir[];
   deathDate?: string;
 }
@@ -139,7 +140,7 @@ function DebtGroupRows({
 }: {
   deathDate?: string;
   category: DebtCategory;
-  items: DebtItem[];
+  items: CollateralDebtDisplayRow[];
   heirs: Heir[];
   groupAmount: number;
 }) {
@@ -153,7 +154,7 @@ function DebtGroupRows({
           <td className="border border-slate-200 px-2 py-1.5">
             {formatCellOrDash(item.creditorAddress)}
           </td>
-          <td className="border border-slate-200 px-2 py-1.5">{item.name}</td>
+          <td className="border border-slate-200 px-2 py-1.5">{item.creditorName ?? item.name}</td>
           <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
             {item.amount.toLocaleString("ko-KR")}
           </td>
