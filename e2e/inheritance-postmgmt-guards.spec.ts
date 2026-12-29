@@ -58,6 +58,30 @@ test.describe("가업 사후관리 — 게이트·배선", () => {
     await expect(page.getByTestId("fb-postmgmt-net")).not.toHaveText("0");
   });
 
+  test("위반별 상세 표: 옆 칸의 글자가 붙지 않는다", async ({ page }) => {
+    await open(page, FB_2025);
+    await fillDate(page.getByTestId("fb-violation-date-0"), "2026", "06", "01");
+    await page.getByLabel("상속개시일 현재 가업용자산 가액").fill("10000000000");
+    await page.getByTestId("violation-0").getByLabel("이번에 처분한 자산의 가액").fill("5000000000");
+    await calcButton(page).click();
+    await expect(page.getByTestId("fb-postmgmt-deadline-0")).toBeVisible();
+
+    // 칸마다 «글자»가 차지하는 좌우 끝을 재서, 본문 행의 이웃 칸 사이 간격 중 가장 좁은 값을 구한다
+    const minGap = await page
+      .getByTestId("fb-postmgmt-result")
+      .locator("tbody tr")
+      .first()
+      .evaluate((row) => {
+        const boxes = Array.from(row.children).map((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return range.getBoundingClientRect();
+        });
+        return Math.min(...boxes.slice(1).map((box, i) => box.left - boxes[i].right));
+      });
+    expect(minGap).toBeGreaterThanOrEqual(8);
+  });
+
   test("종전 부과분 토글을 끄면 남은 금액은 계산에 쓰지 않는다", async ({ page }) => {
     await open(page, FB_2025);
     const toggle = page.getByTestId("fb-postmgmt-prior-assessed").getByRole("switch");

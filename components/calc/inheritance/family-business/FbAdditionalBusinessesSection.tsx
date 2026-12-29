@@ -107,7 +107,7 @@ export function FbAdditionalBusinessesSection({
           : [{
               operatingYears: b.operatingYears,
               value: linkedValues?.[i] ?? b.businessValue,
-              label: b.label?.trim() || undefined,
+              label: b.label?.trim() || `추가 가업 ${i + 1}`,
             }],
       ),
     ];
@@ -309,7 +309,7 @@ export function FbAdditionalBusinessesSection({
                 {preview.lineItems.map((li) => (
                   <div key={li.order} className="flex justify-between gap-2">
                     <span>
-                      {li.order}순위 {li.label ?? `영위 ${li.operatingYears}년`} (영위 {li.operatingYears}년)
+                      {li.order}순위 {li.label} (영위 {li.operatingYears}년)
                     </span>
                     <span className="font-mono tabular-nums">{formatKRW(li.deduction)}</span>
                   </div>
