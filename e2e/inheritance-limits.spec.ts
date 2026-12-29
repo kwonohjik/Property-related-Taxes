@@ -312,7 +312,10 @@ test("IL-4: 2016.1.20. 영농 직접 입력 — 확인 칸을 끄면 0과 이유
 
   const off = await calcResult(page);
   expect(off.deductionDetail.farmingDeduction).toBe(0);
-  const section = await openDeductionDetail(page, "영농상속 공제 (§18의3)");
+  // 미충족 사유는 섹션만 열면 보인다 — 영농 카드를 펼치지 않는다
+  await page.getByTestId("deduction-breakdown-toggle").click();
+  const section = page.getByTestId("deduction-breakdown-section");
+  await expect(section.getByText(/자격 미충족으로 공제 적용 불가/)).toBeVisible();
   await expect(section.getByText("누가 받았는지 알 수 없습니다").first()).toBeVisible();
   await shot(section, "il4-result-off");
 
