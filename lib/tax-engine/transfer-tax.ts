@@ -75,9 +75,13 @@ import type { PreDeemedPurchaseDetail } from "./types/transfer-pre-deemed-purcha
 import { withAmendment2027Notices } from "./transfer-amendment-2027";
 import { withLocalCrisisNotice } from "./transfer-tax-local-crisis-notice";
 import { withReductionChoice } from "./transfer-reduction-choice";
+import { applyDoneeHousehold } from "./one-house/donee-household";
+import { doneeHouseholdNotices } from "./one-house/donee-household";
 export { calcTax };
 
-export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRatesMap, options?: TransferTaxAcquisitionOptions): TransferTaxResult {
+export function calculateTransferTax(callerInput: TransferTaxInput, rates: TaxRatesMap, options?: TransferTaxAcquisitionOptions): TransferTaxResult {
+  // 부담부증여 수증자가 증여자와 같은 세대(또는 모름)면 §155①·②·④⑤ 의제가 서지 않는다 — 모든 STEP보다 먼저 건다(`one-house/donee-household.ts`).
+  const rawInput = applyDoneeHousehold(callerInput, callerInput.transferType === "burdened_gift" ? callerInput.burdenedGiftInfo : undefined);
   // STEP 0.471 영 §176조의2④ 비교 내역은 반환 경로(비과세·차손·다필지·§155⑳·정상)와 무관하게 여기 한 곳에서 싣는다.
   const echo: { preDeemedPurchaseDetail?: PreDeemedPurchaseDetail } = {};
   // §127⑦ — 겹치는 세액감면은 끝까지 계산한 세액으로 고른다.
@@ -90,7 +94,19 @@ export function calculateTransferTax(rawInput: TransferTaxInput, rates: TaxRates
   const noticed = withAmendment2027Notices(rawInput, core(rawInput, echo), (i) => core(i, {}));
   // SR1225-58 — 위기 취득 주택의 지방소득세 병기(Q-35). 집계의 자산 단위 호출은 집계가 신고 전체로 한 번 싣는다.
   const computed = withLocalCrisisNotice(noticed, rawInput, () => core({ ...rawInput, assumeLocalCrisisSurcharge: true }, {}), (x) => x.localIncomeTax, rawInput.skipBasicDeduction === true || rawInput.assumeLocalCrisisSurcharge === true);
-  const r = withNotices(computed, transferPenaltyNotices(computed));
+  const r = withNotices(computed, [
+    ...transferPenaltyNotices(computed),
+    ...doneeHouseholdNotices({
+      d: rawInput.doneeHousehold,
+      facts: callerInput,
+      result: computed,
+      recomputeSeparate: () => core({ ...callerInput, doneeHousehold: "separate" }, {}),
+      taxOf: (x) => x.determinedTax + x.localIncomeTax,
+      exemptWithOthers:
+        (computed.isExempt || computed.isPartialExempt === true || computed.isExemptCore === true) &&
+        (rawInput.householdHousingCount > 1 || (rawInput.presaleRights?.length ?? 0) > 0 || (rawInput.undatedRightCount ?? 0) > 0 || rawInput.rentalHousingException?.applyException === true),
+    }),
+  ]);
   return echo.preDeemedPurchaseDetail ? { ...r, preDeemedPurchaseDetail: echo.preDeemedPurchaseDetail } : r;
 }
 

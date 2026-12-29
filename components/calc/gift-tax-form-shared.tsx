@@ -564,6 +564,7 @@ export function Step1({
           onChange={(items) => set({ giftItems: items })}
           mode="gift"
           valuationDate={form.giftDate}
+          burdenedTransferContext={{ scope: "main", doneeIsSpouse: form.donor === "spouse" }}
           hideHeader
           addPanelOpen={giftAddOpen}
           onAddPanelOpenChange={setGiftAddOpen}

@@ -37,6 +37,7 @@ function item(over: Partial<BurdenedGiftTransferTaxInput> = {}, base: Partial<Es
       acquisitionDate: new Date("2020-06-01"),
       standardPriceAtAcquisition: 150_000_000,
       isOneHousehold: true,
+      doneeSameHousehold: false, // 별도세대 수증자 — 같은 세대는 `donee-same-household-155` anchor
       rentalHousingException: RH_ANSWERED_NO,
       householdHousingCount: 1,
       residencePeriodMonths: 0,

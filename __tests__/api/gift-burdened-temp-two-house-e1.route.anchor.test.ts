@@ -96,6 +96,7 @@ function giftItem(newAcq: string, era: Era = {}, bgtOver: Partial<BurdenedGiftTr
       acquisitionDate: new Date(PREV_ACQ),
       standardPriceAtAcquisition: 150_000_000,
       isOneHousehold: true,
+      doneeSameHousehold: false, // 별도세대 수증자 — 같은 세대는 `donee-same-household-155` anchor
       householdHousingCount: 2,
       isRegulatedArea: false,
       wasRegulatedAtAcquisition: false,

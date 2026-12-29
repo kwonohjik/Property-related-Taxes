@@ -86,6 +86,8 @@ import { mixedCommercialLandUnjudgedNotice, mixedWholeBuildingLandBasisNotice } 
 import { carveCommercialLandForUnit, mixedUnitGuWholeBuildingNotice } from "./transfer-tax-mixed-use-nbl-unit";
 import { mixedDeemedScopeNotice, mixedOh17DongNotices, resolveMixedNblBasis } from "./transfer-tax-mixed-use-nbl-basis";
 import { resolveMixedCommercialSite, mixedCommercialSiteNotice } from "./transfer-tax-mixed-use-commercial-site";
+import { applyDoneeHousehold } from "./one-house/donee-household";
+import { doneeHouseholdNotices } from "./one-house/donee-household";
 import { landBuildingCrisisSplitNotice } from "./transfer-tax-surcharge-date-notices";
 
 // ──────────────────────────────────────────
@@ -105,10 +107,12 @@ import { landBuildingCrisisSplitNotice } from "./transfer-tax-surcharge-date-not
 export function calcMixedUseTransferTax(
   transferPriceInput: number,
   transferDate: Date,
-  assetInput: MixedUseAssetInput,
+  callerAsset: MixedUseAssetInput,
   rates: TaxRatesMap,
   amendment?: AmendmentInput,
 ): MixedUseGainBreakdown {
+  // 부담부증여 수증자가 같은 세대(또는 모름)면 §155①·②·④⑤ 의제가 서지 않는다 — 단건 진입부와 같은 leaf.
+  const assetInput = applyDoneeHousehold(callerAsset, callerAsset.burdenedGift);
   // §127⑦ — 겹치는 세액감면은 끝까지 계산한 세액으로 고른다(단건 진입부와 같은 leaf).
   const core = (a: MixedUseAssetInput) =>
     withReductionChoice(a.reductions,
@@ -125,7 +129,16 @@ export function calcMixedUseTransferTax(
   //   의제취득일 전의 ③ 후보는 prepare가 `converted_pre_deemed` 경로로 계산한다(양도가액 = 증여가액의 쪽 몫).
   const run = (a: MixedUseAssetInput) => withMixedUseAmendment2027Notices(transferDate, a, a.sec163_9Compare && isMixedUseSplitTransfer(transferDate) ? (b) => calcMixedSec163_9Compare(b, core) : core);
   // SR1225-58 — 위기 취득 주택분의 지방소득세 병기(Q-35 · 단건 진입부와 같은 leaf)
-  return withLocalCrisisNotice(run(asset), asset, () => run({ ...asset, assumeLocalCrisisSurcharge: true }), (x) => x.total.localTax, asset.assumeLocalCrisisSurcharge === true);
+  const result = withLocalCrisisNotice(run(asset), asset, () => run({ ...asset, assumeLocalCrisisSurcharge: true }), (x) => x.total.localTax, asset.assumeLocalCrisisSurcharge === true);
+  const doneeNotices = doneeHouseholdNotices({
+    d: asset.doneeHousehold,
+    facts: { ...asset.multiHouse, temporaryTwoHouse: callerAsset.temporaryTwoHouse },
+    result,
+    recomputeSeparate: () => run({ ...asset, temporaryTwoHouse: callerAsset.temporaryTwoHouse, doneeHousehold: "separate" }),
+    taxOf: (x) => x.total.determinedTax + x.total.localTax,
+    exemptWithOthers: !!result.housingPart?.exemptBasis && (asset.householdHousingCountForExclusion ?? 1) > 1,
+  });
+  return doneeNotices.length > 0 ? { ...result, warnings: [...result.warnings, ...doneeNotices] } : result;
 }
 
 function calcMixedUseCore(

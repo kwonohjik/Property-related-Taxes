@@ -32,6 +32,7 @@ function item(over: Partial<BurdenedGiftTransferTaxInput>): EstateItem {
       acquisitionDate: new Date("2017-10-01"),
       standardPriceAtAcquisition: 150_000_000,
       isOneHousehold: true,
+      doneeSameHousehold: false, // 별도세대 수증자 — 같은 세대는 `donee-same-household-155` anchor
       rentalHousingException: RH_ANSWERED_NO,
       householdHousingCount: 3,
       isRegulatedArea: false,

@@ -67,6 +67,7 @@ export function buildMixedDeemedInput<R extends object>(
     marriageMerge: asset.multiHouse?.marriageMerge,
     parentalCareMerge: asset.multiHouse?.parentalCareMerge,
     isFirstTransferredInMerge: asset.isFirstTransferredInMerge,
+    doneeHousehold: asset.doneeHousehold,
     /**
      * §155④⑤ 합가 전 구성(`resolveMergeComposition`) — 겸용은 명부를 **원시 롤스터**
      * (`asset.multiHouse.houses`)로 갖고 있다. `householdHousingCount`를 위에서 제외 후

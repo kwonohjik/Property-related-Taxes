@@ -109,6 +109,8 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
    * (`burdenedGift.assumedDebtOverride`)으로 두고 귀속을 전부 「구분 불분명」으로 보며 보충적평가 승만 계산한다(MB-19~21). 증여세는 자산별로 계산하지 않는다.
    */
   burdenedGiftInBundle?: boolean;
+  /** 부담부증여 수증자의 세대 echo — 단건 `TransferTaxInput.doneeHousehold`와 같은 뜻(엔진 진입부가 `burdenedGift`에서 싣는다). */
+  doneeHousehold?: TransferTaxInput["doneeHousehold"];
   /**
    * 부담부증여가 **지분 분할 취득(축 B — 같은 물건의 지분 여럿) 묶음 안**의 겸용인가(⑭ 묶음 어댑터가 `burdenedGiftInBundle`과 함께 켠다 — PR-C).
    * 켜면 함께 양도의 재배분 모델(MB-19~21)을 쓰지 않고 단건 규칙(④가 ×r한 채무·귀속 · 모든 승자)으로 계산한다. 증여세는 자산별로 계산하지 않는다.

@@ -98,6 +98,8 @@ export type OneHouseJudgeInput = Pick<
   | "knownHouseExclusionHouseIds"
   | "popDecline71_2Unconfirmed"
   | "noMergeRosterInputPath"
+  // 부담부증여 수증자의 세대 — 같은 세대·모름이면 §155④⑤ 의제가 서지 않는다
+  | "doneeHousehold"
   // 혼인합가 1199(양쪽 2주택 이상) — 명부 밖 장기임대주택의 혼인 전 보유자(`rentalUnits[].mergeOrigin`)
   | "rentalHousingException"
   | "replacementHouse"
@@ -231,6 +233,8 @@ export type OneHouseFacts = {
   popDecline71_2Unconfirmed?: TransferTaxInput["popDecline71_2Unconfirmed"];
   /** 명부 입력 경로가 없는 호출부(부담부증여) echo — §155④⑤ 합가 전 구성 판정(사용자 결정 2026-10-05). */
   noMergeRosterInputPath?: TransferTaxInput["noMergeRosterInputPath"];
+  /** ⚠️ 사용자 입력이 아니다 — 부담부증여 수증자의 세대 echo(`donee-household.ts`). */
+  doneeHousehold?: TransferTaxInput["doneeHousehold"];
   /** 혼인합가 1199 — 명부 밖 장기임대주택의 혼인 전 보유자(`merge-composition.ts` `marriageRentalSidesOf`). */
   rentalHousingException?: TransferTaxInput["rentalHousingException"];
   replacementHouse?: TransferTaxInput["replacementHouse"];

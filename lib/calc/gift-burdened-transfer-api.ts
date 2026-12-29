@@ -61,7 +61,10 @@ import {
   giftBurdenedOneHouseSlice,
   giftBurdenedProvisoMode,
   giftBurdenedRegionCode,
+  giftBurdenedAddressText,
+  giftBurdenedEffectiveWasRegulatedAtAcquisition,
 } from "@/lib/calc/gift-burdened-one-house";
+import { giftDoneeSameHouseholdPayload } from "@/lib/calc/gift-burdened-donee-household";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { parseAmount } from "@/lib/calc/number-parse";
@@ -256,6 +259,8 @@ export function buildGiftBurdenedTransferBody(
     // 이 화면에는 세대 보유 주택 목록 입력 칸이 없다 — 엔진이 §155④⑤ 합가 전 구성 「모름」을 불성립으로 보지 않는 예외(Q-10)의
     // 유일한 근거 표식이다(1h-G1-12 · 결정 #27). 양도 형태(transferType)로 화면을 짐작하지 않는다. 계산기 ④는 싣지 않는다.
     houseRosterInputUnavailable: true,
+    // 받는 사람이 증여자와 같은 세대인가 — §155①·②·④⑤ 의제 판정(주택만). 배우자는 위 `donorRelation`으로 엔진이 정한다.
+    ...(isHousingType ? giftDoneeSameHouseholdPayload(bgt, form.donor) : {}),
   };
 
   // 시가 모드(K-4/K-5) 추가 필드
@@ -442,8 +447,11 @@ export function buildGiftBurdenedTransferBody(
     }
     // 「양도시 조정대상지역」 — 안 만진 토글은 주소 판정(계산기 `useRegulatedAreaAutoTip`과 같은 규칙 · ⑤⑧과 같은 leaf).
     //   중과(§104⑦ 폴백)·단기세율이 이 값을 쓴다(E-1 잔여 A).
-    body.isRegulatedArea = giftBurdenedEffectiveIsRegulatedArea(bgt, regionCode, form.giftDate);
-    if (giftBurdenedSurchargeReliefInScope(bgt, regionCode, form.giftDate)) {
+    //   주소를 직접 입력해 코드가 없으면 두 토글 모두 주소 문자열로 판정한다(계산기 `calcStoredRegulatedFlags`와 같다).
+    const addressText = giftBurdenedAddressText(item);
+    body.isRegulatedArea = giftBurdenedEffectiveIsRegulatedArea(bgt, regionCode, form.giftDate, addressText);
+    if (addressText) body.wasRegulatedAtAcquisition = giftBurdenedEffectiveWasRegulatedAtAcquisition(bgt, undefined, addressText);
+    if (giftBurdenedSurchargeReliefInScope(bgt, regionCode, form.giftDate, addressText)) {
       if (bgt.surchargeReliefHouse) body.surchargeReliefHouse = bgt.surchargeReliefHouse;
       if (bgt.filedFrom2027 && giftBurdenedAsksFiledFrom2027(form.giftDate)) body.filedFrom2027 = bgt.filedFrom2027;
     }
