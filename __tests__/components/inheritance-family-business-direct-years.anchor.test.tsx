@@ -39,6 +39,7 @@ import type {
   Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { runInheritanceForm } from "./calc/_inheritance-form-harness";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 afterEach(() => {
   cleanup();
@@ -106,7 +107,7 @@ describe("4단계 연수 칸", () => {
 
   it("추가 가업이 더 길면 그 연수를 적용한다고 적는다", async () => {
     const c = await openStep4({
-      familyBusiness: { ...FB, additionalFamilyBusinesses: [{ operatingYears: 30, businessValue: 0 }] },
+      familyBusiness: { ...FB, additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 30, businessValue: 0 }] },
       familyBusinessDirectAmount: "55000000000",
     });
     expect(c.textContent).toContain("가장 오래 경영한 가업 30년 적용");

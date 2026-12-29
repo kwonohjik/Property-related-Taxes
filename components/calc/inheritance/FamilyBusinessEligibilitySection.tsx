@@ -635,6 +635,8 @@ export function FamilyBusinessEligibilitySection({
             excludedKeys={excludedKeys}
             sizeMissing={additionalSizeMissing}
             hidePreview={usesDirectAmount}
+            spouseFulfills={familyBusiness.spouseFulfillsRequirements === true}
+            decedentEarlyDeath={familyBusiness.decedentEarlyDeath === true}
           />
         </div>
       )}

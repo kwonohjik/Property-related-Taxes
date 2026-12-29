@@ -10,6 +10,7 @@ import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 const E = 100_000_000;
 const A: Heir = { id: "A", relation: "child", name: "A", birthDate: "1980-01-01", isHeir: true };
@@ -18,14 +19,15 @@ const B: Heir = { id: "B", relation: "child", name: "B", birthDate: "1982-01-01"
 type Additional = NonNullable<FamilyBusinessInheritanceInput["additionalFamilyBusinesses"]>[number];
 
 const extra = (over: Partial<Additional> = {}): Additional => ({
-  operatingYears: 12, businessValue: 0, estateItemIds: ["창고"], label: "B가업",
+  ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 0, estateItemIds: ["창고"], label: "B가업",
   enterpriseSize: "sme", totalAssets: 1000 * E, averageRevenue3Y: 2000 * E, ...over,
 });
 const FB = (main: Partial<FamilyBusinessInheritanceInput> = {}, add: Partial<Additional> = {}): FamilyBusinessInheritanceInput => ({
   businessType: "individual", operatingYears: 30, enterpriseSize: "sme", totalAssets: 1000 * E, averageRevenue3Y: 2000 * E,
   isEligibleIndustry: true, decedentCEORequirementMet: true, heirIsAdult: true, heirTwoYearEngagement: true,
   heirOfficerByFilingDeadline: true, heirCEOWithinTwoYears: true, unrelatedAssetsAcknowledged: true, postManagementAcknowledged: true,
-  heirId: "A", additionalFamilyBusinesses: [extra(add)], ...main,
+  // 대표이사 취임은 주 가업과 같은 값으로 둔다(따로 주면 그 값)
+  heirId: "A", additionalFamilyBusinesses: [extra({ heirCEOWithinTwoYears: main.heirCEOWithinTwoYears ?? true, ...add })], ...main,
 });
 const asset = (id: string, value: number): EstateItem =>
   ({ id, category: "real_estate_building", name: id, marketValue: value, areaSqm: 1000, familyBusinessCategory: "business_real_estate" }) as EstateItem;
@@ -126,6 +128,50 @@ describe("㊶ 기회발전특구 — 기업마다", () => {
 
   it("배우자가 요건을 갖추면 어느 기업도 빠지지 않는다", () => {
     expect(pair(run(FB({ ...noCeo, spouseFulfillsRequirements: true })))).toEqual(BOTH);
+  });
+});
+
+describe("㊼ 추가 가업의 요건 — 기업마다 확인 칸으로 판정", () => {
+  const cases: [string, Partial<Additional>, string][] = [
+    ["업종", { isEligibleIndustry: false }, "industry_not_eligible"],
+    ["법인 지분", { businessType: "corporate" }, "decedent_majority_share_failed"],
+    ["피상속인 재직", { decedentCEORequirementMet: false }, "decedent_ceo_requirement_failed"],
+    ["상속인 2년 종사", { heirTwoYearEngagement: false }, "heir_engagement_short"],
+    ["상속인 임원", { heirOfficerByFilingDeadline: false }, "heir_officer_not_appointed"],
+  ];
+
+  it.each(cases)("%s 칸을 끄면 추가 가업만 빠진다", (_name, add, reason) => {
+    const r = run(FB({}, add));
+    expect(pair(r)).toEqual(MAIN_ONLY);
+    expect(excluded(r)).toEqual([["B가업", reason]]);
+    expect(detail(r).excludedEstateItemIds).toEqual(["창고"]);
+  });
+
+  it("법인 지분 칸을 켜면 남는다", () => {
+    expect(pair(run(FB({}, { businessType: "corporate", decedentMajorShareholdingMet: true })))).toEqual(BOTH);
+  });
+
+  it("65세 이전 사망이면 2년 종사 칸을 보지 않는다", () => {
+    expect(pair(run(FB({ decedentEarlyDeath: true }, { heirTwoYearEngagement: false })))).toEqual(BOTH);
+  });
+
+  it("주 가업만 업종이 아니면 추가 가업이 공제를 잇는다", () => {
+    const r = run(FB({ isEligibleIndustry: false }));
+    expect(pair(r)).toEqual(ADD_ONLY);
+    expect(excluded(r)).toEqual([["주 가업", "industry_not_eligible"]]);
+  });
+
+  it("별지 부표 1 주석 — 뺀 사유마다 문구가 있다", () => {
+    const fb = FB({}, { isEligibleIndustry: false });
+    const sheet = buildBesshi1Data(run(fb), ITEMS, fb, [A], undefined, undefined, "2026-06-01")!;
+    expect(sheet.notes!.join("\n")).toContain("B가업 — 별표 업종이 아니라");
+  });
+
+  it("⑫ — 확인 칸이 엔진에 닿는다", () => {
+    const fb = FB({}, { businessType: "corporate", decedentMajorShareholdingMet: true });
+    const parsed = inheritanceTaxInputSchema.safeParse(input(fb));
+    expect(parsed.error?.issues ?? []).toEqual([]);
+    expect(pair(calcInheritanceTax(parsed.data as InheritanceTaxInput))).toEqual(BOTH);
   });
 });
 
@@ -317,7 +363,7 @@ describe("옛 저장 이력 — 추가 가업의 새 칸이 없다", () => {
 
   it("다시 계산하면 추가 가업의 규모를 묻는다 — 기본값으로 판정하지 않는다", () => {
     const i = input(legacy(FB()));
-    expect(validateInheritanceTaxInput(i)).toContain("B가업 — 기업 규모");
+    expect(validateInheritanceTaxInput(i)).toContain("B가업 — 개인사업인지 법인인지");
     expect(inheritanceTaxInputSchema.safeParse(i).success).toBe(false);
   });
 

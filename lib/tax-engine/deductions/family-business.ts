@@ -40,10 +40,9 @@ import {
   buildFamilyBusinessHeirShare,
 } from "./family-business-value";
 import { FB_FRAUD_FROM } from "../credits/family-business-postmgmt-input";
-import { lacksScaleUpConfirmation } from "./family-business-scale-up";
 import {
   assetsOutsideSoleSuccessorCheck,
-  exceedsEnterpriseSize,
+  businessRequirementReasons,
   isOfzExemptBusiness,
   isPerBusinessReason,
   judgeFamilyBusinesses,
@@ -209,32 +208,11 @@ export function evaluateFamilyBusinessEligibility(
   // §18의2① 가업 정의 — 10년 미만
   if (input.operatingYears < 10) reasons.push("operating_years_below_10");
 
-  // 상증령 §15①1·②1 별표 업종
-  if (!input.isEligibleIndustry) reasons.push("industry_not_eligible");
-
-  // 상증령 §15①3·②3 기업 규모
-  if (exceedsEnterpriseSize(input, input.deathDate)) reasons.push("enterprise_size_exceeded");
-  if (lacksScaleUpConfirmation(input, input.deathDate)) reasons.push("scale_up_from_sme_unconfirmed");
-
-  // 피상속인 요건 — 상증령 §15③1호
-  //   corporate 한정: 가목 지분 (decedentMajorShareholdingMet — UI가 isListedOnExchange hint로 40%/20% 판정)
-  //   공통: 나목 대표이사 종사 (decedentCEORequirementMet)
-  if (input.businessType === "corporate") {
-    if (!input.decedentMajorShareholdingMet) reasons.push("decedent_majority_share_failed");
-  }
-  if (!input.decedentCEORequirementMet) reasons.push("decedent_ceo_requirement_failed");
-
-  // 상속인 요건 — 상증령 §15③2호 (배우자 충족 간주 시 skip)
-  if (!input.spouseFulfillsRequirements) {
-    if (!input.heirIsAdult) reasons.push("heir_not_adult");
-    // 2년 종사 — decedentEarlyDeath 시 면제 (나 단서)
-    const engagementMet = input.heirTwoYearEngagement || input.decedentEarlyDeath === true;
-    if (!engagementMet) reasons.push("heir_engagement_short");
-    if (!input.heirOfficerByFilingDeadline) reasons.push("heir_officer_not_appointed");
-    // 라목 (2년 내 대표이사 취임) — 기회발전특구 특례 적용 시 면제 (상증령 §15㉕)
-    //   요건: 본사 특구 소재·이전 (1호) AND 상시근무인원 50%+ (2호) 모두 충족
-    if (!isOfzExemptBusiness(input, input.deathDate) && !input.heirCEOWithinTwoYears) reasons.push("heir_ceo_not_scheduled");
-  }
+  // 업종·규모·피상속인(상증령 §15③1호) → 상속인 18세 → 상속인의 기업별 요건(§15③2호). 추가 가업과 같은 함수
+  const { decedentSide, heirSide } = businessRequirementReasons(input, input, input.deathDate);
+  reasons.push(...decedentSide);
+  if (!input.spouseFulfillsRequirements && !input.heirIsAdult) reasons.push("heir_not_adult");
+  reasons.push(...heirSide);
 
   return { eligible: reasons.length === 0, reasons };
 }
@@ -665,6 +643,11 @@ function buildPhase2Breakdown(args: {
 }
 
 const EXCLUDED_STEP_TEXT: Record<FamilyBusinessExclusionReason, string> = {
+  industry_not_eligible: "별표 업종이 아니어서 공제에서 제외 (상증령 §15①1호·②1호)",
+  decedent_majority_share_failed: "피상속인 최대주주 지분 요건 미충족으로 공제에서 제외 (상증령 §15③1호 가)",
+  decedent_ceo_requirement_failed: "피상속인 대표이사 재직 요건 미충족으로 공제에서 제외 (상증령 §15③1호 나)",
+  heir_engagement_short: "상속인 2년 가업 종사 요건 미충족으로 공제에서 제외 (상증령 §15③2호 나)",
+  heir_officer_not_appointed: "신고기한 내 임원 미취임으로 공제에서 제외 (상증령 §15③2호 다)",
   scale_up_from_sme_unconfirmed:
     "「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 공제에서 제외 (상증법 §18②1 · 2016년 상속)",
   enterprise_size_exceeded: "기업 규모 요건을 넘어 공제에서 제외 (상증령 §15①②)",

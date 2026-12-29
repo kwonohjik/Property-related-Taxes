@@ -17,6 +17,7 @@ import {
 import { familyBusinessCap } from "@/lib/tax-engine/deductions/family-business";
 import { familyBusinessDirectYears } from "@/lib/tax-engine/deductions/family-business";
 import { familyBusinessTotal } from "@/lib/tax-engine/deductions/family-business-value";
+import { needsFamilyBusinessLeasedValue } from "@/lib/tax-engine/deductions/family-business-value";
 import { familyBusinessFormValues } from "./family-business-form-values";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
@@ -191,6 +192,13 @@ export function installmentFbIssues(form: InstallmentFbSlice): string[] {
   // 가액은 실제로 나눌 때만 필요하다 — 요건을 못 갖추면 전액 일반분이라 묻지 않는다(입력 칸 안내와 같은 조건)
   const direct = directDeduction(form);
   if (direct > 0 || (byRequirements && issues.length === 0 && selection.unmetRequirements.length === 0)) {
+    // 자동값을 쓰면 임대 부분을 먼저 알아야 한다(상증령 §68④1호 — 타인에게 임대하는 부동산 제외)
+    const leasedUnknown = [...form.estateItems, ...form.stockItems].some(
+      (i) => needsFamilyBusinessLeasedValue(i) && i.familyBusinessLeasedValue === undefined,
+    );
+    if (form.installmentFbBusinessValue.trim() === "" && leasedUnknown) {
+      issues.push("연부연납 가업상속재산: 임대료·임대보증금이 있는 가업 자산의 「임대 부분 가액」을 입력하세요(없으면 0).");
+    }
     if (selection.businessValue <= 0) {
       issues.push(
         `연부연납 가업상속재산분을 나누려면 가업상속재산가액이 필요합니다(${SHARE}) — 「기업상속재산가액」에 요건을 갖춘 상속인이 받은 가액을 입력하거나, 재산 단계에서 「가업상속 재산」으로 표시하고 가업상속인을 고르세요.`,

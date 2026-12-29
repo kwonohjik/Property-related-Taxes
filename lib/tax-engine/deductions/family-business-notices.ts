@@ -3,6 +3,7 @@
  * 계산을 바꾸지 않는다. 법령에 직접 답이 없는 자리와, 입력이 없어 정한 기준을 알린다.
  */
 import { calcMultipleFamilyBusinessDeduction, hasMediumRevenueWordingGap } from "./family-business";
+import { deductsFamilyBusinessSecuredDebt, familyBusinessLeasedValue } from "./family-business-value";
 import type { FamilyBusinessDeductionDetail } from "../types/inheritance-family-business.types";
 import type { Heir, InheritanceTaxInput } from "../types/inheritance-gift.types";
 
@@ -20,7 +21,7 @@ const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
 export function familyBusinessNotices(
   detail: FamilyBusinessDeductionDetail | undefined,
-  input: Pick<InheritanceTaxInput, "heirs" | "deductionInput" | "decedentType" | "preGiftsWithin10Years" | "deathDate">,
+  input: Pick<InheritanceTaxInput, "heirs" | "deductionInput" | "decedentType" | "preGiftsWithin10Years" | "deathDate" | "estateItems">,
 ): string[] {
   if (!detail || input.decedentType === "non_resident") return [];
   const out: string[] = [];
@@ -40,6 +41,18 @@ export function familyBusinessNotices(
     out.push(
       `직접 입력한 가업상속재산가액 ${won(detail.manualValue)}이 가업으로 분류한 자산 중 가업상속인이 받은 몫 ${won(share.receivedValue)}보다 큽니다. 입력한 금액으로 계산했습니다 — 다른 상속인이 받은 가업재산은 공제 대상이 아닙니다(상증령 §15⑤).`,
     );
+  }
+
+  if (detail.eligible && !detail.usedDirectInput && detail.manualValue === undefined) {
+    const excludedIds = new Set(detail.excludedEstateItemIds ?? []);
+    const leasedItems = (input.estateItems ?? []).filter((i) => !excludedIds.has(i.id) && familyBusinessLeasedValue(i) > 0);
+    const leased = leasedItems.reduce((sum, i) => sum + familyBusinessLeasedValue(i), 0);
+    if (leased > 0) {
+      const twice = deductsFamilyBusinessSecuredDebt(input.deathDate) && leasedItems.some((i) => (i.leaseDeposit ?? 0) > 0);
+      out.push(
+        `가업 자산의 임대 부분 ${won(leased)}은 가업상속 재산가액에서 뺐습니다(상증령 §15⑤1호 「가업에 직접 사용」). 한 건물을 임대 부분과 사용 부분으로 나누는 방법은 확인 필요입니다.${twice ? " 임대보증금은 담보채무로도 빼므로, 임대 부분에 딸린 보증금이 두 번 빠지는지도 확인 필요입니다." : ""}`,
+      );
+    }
   }
 
   const anyMedium = detail.enterpriseSize === "medium" || !!fb?.additionalFamilyBusinesses?.some((b) => b.enterpriseSize === "medium");

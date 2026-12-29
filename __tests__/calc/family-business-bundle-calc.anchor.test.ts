@@ -14,6 +14,7 @@ import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir, InheritanceDeductionInput, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
+import { FB_ADDITIONAL_MET } from "@/__tests__/_helpers/fb-additional-met";
 
 const E = 100_000_000;
 const child = (id: string, over: Partial<Heir> = {}): Heir => ({ id, relation: "child", name: id, birthDate: "1980-01-01", isHeir: true, ...over });
@@ -43,7 +44,7 @@ describe("입력 검사 — 화면(⑧)과 서버(⑫)가 같은 문구로 막�
     return [validateInheritanceTaxInput(i), parsed.success ? null : parsed.error.issues.map((x) => x.message).join(" | ")] as const;
   };
   // 추가 가업도 기업 규모를 묻는다 — 채워 두어 각 행이 보려는 사유만 남긴다
-  const add = (over: object) => ({ additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, enterpriseSize: "sme" as const, totalAssets: 1000 * E, ...over }] });
+  const add = (over: object) => ({ additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 0, enterpriseSize: "sme" as const, totalAssets: 1000 * E, ...over }] });
 
   it.each([
     ["가업상속인 미지정", input({ heirId: undefined }), "가업상속인을 고르세요"],
@@ -55,7 +56,7 @@ describe("입력 검사 — 화면(⑧)과 서버(⑫)가 같은 문구로 막�
     ["추가 가업에 금액만", input(add({ businessValue: 50 * E })), "분류한 뒤 여기서 고르세요"],
     ["지운 자산만 연결", input(add({ businessValue: 50 * E, estateItemIds: ["없는자산"] })), "분류한 뒤 여기서 고르세요"],
     ["지운 자산만 연결 · 금액 없음 (한도만 올라가던 것)", input(add({ operatingYears: 30, estateItemIds: ["없는자산"] })), "이 가업의 재산을 고르세요"],
-    ["같은 자산을 두 가업에", input({ additionalFamilyBusinesses: [1, 2].map(() => ({ operatingYears: 12, businessValue: 0, estateItemIds: ["공장"] })) }), "같은 자산을 두 가업에 넣었습니다"],
+    ["같은 자산을 두 가업에", input({ additionalFamilyBusinesses: [1, 2].map(() => ({ ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 0, estateItemIds: ["공장"] })) }), "같은 자산을 두 가업에 넣었습니다"],
     ["연결한 가업이 10년 미만", input(add({ operatingYears: 9, estateItemIds: ["공장"] })), "영위 10년 미만은 가업이 아닙니다"],
   ])("%s", (_t, i, message) => {
     const [screen, server] = both(i);
@@ -149,10 +150,10 @@ describe("별지 제1호서식 (N-73 · N-82)", () => {
   it("직접 입력한 공제액·금액만 넣은 추가 가업은 주석으로 밝힌다", () => {
     const items = [factory("공장", 100 * E, { heirAllocations: split({ A: 100 * E }) }), cash];
     const notes = (i: InheritanceTaxInput) => buildBesshi1Data(calcInheritanceTax(i), items, i.deductionInput.familyBusiness, i.heirs, undefined, undefined, "2026-06-01")!.notes!.join();
-    const direct = notes(input({ additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 40 * E }] }, { items, di: { familyBusinessDirectAmount: 30 * E } }));
+    const direct = notes(input({ additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 40 * E }] }, { items, di: { familyBusinessDirectAmount: 30 * E } }));
     expect(direct).toContain("직접 입력한 공제액");
     expect(direct).not.toContain("금액만 입력해");
-    expect(notes(input({ additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 40 * E, label: "나" }] }, { items, di: { familyBusinessValue: 100 * E } }))).toContain("나 4,000,000,000원은 금액만 입력해 행이 없습니다");
+    expect(notes(input({ additionalFamilyBusinesses: [{ ...FB_ADDITIONAL_MET, operatingYears: 12, businessValue: 40 * E, label: "나" }] }, { items, di: { familyBusinessValue: 100 * E } }))).toContain("나 4,000,000,000원은 금액만 입력해 행이 없습니다");
   });
 
   it("비거주자처럼 공제가 0이면 만들지 않는다", () => {

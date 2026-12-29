@@ -65,7 +65,7 @@ describe("입력 화면", () => {
     expect(text()).toContain("사업무관자산을 뺀");
     expect(text()).not.toContain("담보채무");
     direct("2017-02-07");
-    expect(text()).toContain("담보채무·사업무관자산을 뺀");
+    expect(text()).toContain("담보채무·임대 부분·사업무관자산을 뺀");
   });
 });
 

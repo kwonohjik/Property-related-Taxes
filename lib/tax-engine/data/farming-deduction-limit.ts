@@ -58,6 +58,18 @@ export function resolveFarmingDecedentYears(deathDate?: string): 2 | 8 {
 }
 
 /**
+ * 켜 둔 「n년 충족」 답이 이 상속개시일의 요건에도 답이 되는가. 상속개시일을 고치면 요건 연수가 바뀌는데,
+ * 2년으로 답한 것은 8년의 답이 아니다. 답한 연수가 없는 입력(옛 저장분·API 직접 호출)은 켠 답을 그대로 본다.
+ */
+export function farmingYearsAnswerHolds(
+  checked: boolean | undefined,
+  answeredYears: 2 | 8 | undefined,
+  deathDate?: string,
+): boolean {
+  return checked === true && (answeredYears ?? 8) >= resolveFarmingDecedentYears(deathDate);
+}
+
+/**
  * 수용등으로 종사하지 못한 기간(1년 이내)의 종사 간주 — §16②1호가 단서.
  * 대통령령 제30391호(2020.2.11. 시행) 부칙 제2조: 시행 이후 상속이 개시되는 분부터.
  */

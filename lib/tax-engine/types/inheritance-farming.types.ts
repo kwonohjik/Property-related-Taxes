@@ -26,10 +26,14 @@ export interface FarmingInheritanceInput {
   // ─ 피상속인 요건 (§16②) ─
   /** 상속개시일 8년 전(2023.2.28. 전 상속은 2년 전)부터 계속 직접 영농 종사 — §16②1호가 (personal 전용). 필드명은 저장 이력 때문에 유지 */
   decedentEightYearFarming: boolean;
+  /** 위 답을 켤 때 화면이 물은 연수 — 판정은 `farmingYearsAnswerHolds` */
+  decedentFarmingAnsweredYears?: 2 | 8;
   /** 거주지 충족 (자산 유형별 분기) — §16②1호나 (personal 전용) */
   decedentResidenceMet: boolean;
   /** [법인] 8년(2023.2.28. 전 상속은 2년) 경영 + 최대주주 50%+ 유지 — §16②2호 */
   decedentCorporateMet?: boolean;
+  /** [법인] 위 답을 켤 때 화면이 물은 연수 */
+  decedentCorporateAnsweredYears?: 2 | 8;
 
   // ─ 상속인 요건 (§16③) ─
   /** 18세 이상 */

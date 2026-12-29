@@ -80,7 +80,10 @@ test("추가 가업 — 규모를 골라야 계산되고, 확인하지 않은 �
   test.setTimeout(90_000);
   await open(page, form(
     [factory("공장", 100 * E), factory("제2공장", 300 * E), { id: "현금", category: "cash", name: "현금", marketValue: 50 * E }],
-    { operatingYears: 12, additionalFamilyBusinesses: [{ operatingYears: 25, businessValue: 0, estateItemIds: ["제2공장"] }] },
+    { operatingYears: 12, additionalFamilyBusinesses: [{
+      operatingYears: 25, businessValue: 0, estateItemIds: ["제2공장"], businessType: "individual", isEligibleIndustry: true,
+      decedentCEORequirementMet: true, heirTwoYearEngagement: true, heirOfficerByFilingDeadline: true, heirCEOWithinTwoYears: true,
+    }] },
   ));
   await page.getByRole("button", { name: "계산하기", exact: true }).click();
   await expect(page.getByTestId("inheritance-step-error")).toContainText("추가 가업 1 — 기업 규모");
