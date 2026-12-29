@@ -79,7 +79,7 @@ describe("D1 — §27 분모에서 상속인·수유자가 아닌 자의 사전�
     expect(isGiftToNonHeirNonLegatee({ beneficiaryType: "heir", isHeir: true })).toBe(false);
   });
 
-  it("손자 수유자 2억(카드) + 며느리 1억(수동 비상속인) — 분모 = 과세가액 − 1억 · 할증 = 산출세액 × (유증 1억 + 증여 2억) × 30% / 분모", async () => {
+  it("손자 수유자 2억(카드) + 며느리 1억(수동 비상속인) — 분모 = 과세가액 − 1억 · 할증 = 산출세액 × 유증 1억 × 30% / 분모(증여 2억은 분자에서 제외)", async () => {
     const { status, json } = await post(body([grandGift, manualNonHeir]));
     expect(status, JSON.stringify(json).slice(0, 300)).toBe(200);
     const r = json.result;
@@ -87,12 +87,12 @@ describe("D1 — §27 분모에서 상속인·수유자가 아닌 자의 사전�
     const taxable = r.taxableEstateValue;
     expect(d.excludedGifts).toBe(100_000_000);
     expect(d.denominator).toBe(taxable - 100_000_000);
-    expect(d.rows[0].numerator).toBe(300_000_000);
+    expect(d.rows[0].numerator).toBe(100_000_000);
     expect(d.rows[0].priorGiftPart).toBe(200_000_000);
     // §27 산식(정수 단일 floor) — 분모가 과세가액이었으면 더 작다
-    const expected = Math.floor((d.computedTax * 3 * 300_000_000) / ((taxable - 100_000_000) * 10));
+    const expected = Math.floor((d.computedTax * 3 * 100_000_000) / ((taxable - 100_000_000) * 10));
     expect(d.rows[0].surcharge).toBe(expected);
-    expect(Math.floor((d.computedTax * 3 * 300_000_000) / (taxable * 10))).toBeLessThan(expected);
+    expect(Math.floor((d.computedTax * 3 * 100_000_000) / (taxable * 10))).toBeLessThan(expected);
     // 요약표 할증 대상 과세가액(§27 분모 표시)도 같은 값
     expect(r.summaryTable?.surchargeTargetTaxableValue).toBe(taxable - 100_000_000);
     expect([taxable, d.computedTax, d.rows[0].surcharge, r.finalTax]).toEqual(MEASURED_D1);
@@ -161,14 +161,14 @@ describe("세대생략 카드가 있는 사건 — 「상속인에게 증여」 
     expect(zodIssues(b)).toContainEqual({ path: "preGiftsWithin10Years.1.doneeId", message: msg });
   });
 
-  it("카드로 골라도 유증이 없으면 수유자가 아니라 분모에서 뺀다 — 할증 4,368,200(사용자 결정 2026-12-28, 종전 4,030,888) · 유증이 있으면 남는다", async () => {
+  it("카드로 골라도 유증이 없으면 수유자가 아니라 분모에서 뺀다 — 할증 1,456,066(분자에서 사전증여 제외) · 유증이 있으면 남는다", async () => {
     const viaCard: PriorGift = { ...manualNonHeir, manualDoneeName: undefined, doneeId: "sil" };
     const b = withSil([grandGift, viaCard]);
     const { status, json } = await post(b);
     expect(status).toBe(200);
     const d = json.result.generationSkipDetail!;
     expect(d.excludedGifts).toBe(100_000_000);
-    expect(d.rows[0].surcharge).toBe(4_368_200);
+    expect(d.rows[0].surcharge).toBe(1_456_066);
     const bequest = { id: "e-sil", category: "cash", name: "사위 유증", marketValue: 10_000_000, heirAllocations: [{ heirId: "sil", amount: 10_000_000 }] };
     const withBequest = await post({ ...b, estateItems: [...b.estateItems, bequest] });
     expect(withBequest.status).toBe(200);
@@ -182,4 +182,4 @@ describe("세대생략 카드가 있는 사건 — 「상속인에게 증여」 
   });
 });
 
-const MEASURED_D1 = [1_295_000_000, 58_000_000, 4_368_200, 60_497_154];
+const MEASURED_D1 = [1_295_000_000, 58_000_000, 1_456_066, 57_672_384];

@@ -163,7 +163,7 @@ describe("ⓑ 한도 분자 = 일반 증여 과세표준 (특례 과세표준 �
 });
 
 describe("ⓑ·⑫b = (⑪ + *4) 기준 — §28② 후단 「각자가 납부할 상속세액」에 그 상속인 §27 할증 포함", () => {
-  // 엔진 anchor(gift-credit-28-2-heir-limit)와 같은 입력: 손자 ⑪ 506,350,517 · *4 110,436,025 · ⑥ 1,374,520,433
+  // 엔진 anchor(gift-credit-28-2-heir-limit)와 같은 입력: 손자 ⑪ 506,350,517 · *4 55,218,012 · ⑥ 1,374,520,433
   const GS: Heir = {
     id: "gs", relation: "legatee", name: "손자", birthDate: "1995-01-01", isHeir: false, isGenerationSkipBeneficiary: true,
   } as Heir;
@@ -174,11 +174,11 @@ describe("ⓑ·⑫b = (⑪ + *4) 기준 — §28② 후단 「각자가 납부�
   const heirs = [SP, CH, GS];
   const r = calcInheritanceTax(mk(heirs, [cash("a", "sp", 3e9), cash("b", "ch", 2e9), cash("c", "gs", 1e9)], [G_GS]));
 
-  it("카드: ⓑ 산식에 산출세액 배부 + 세대생략 할증 · ⓑ 426,292,110", () => {
+  it("카드: ⓑ 산식에 산출세액 배부 + 세대생략 할증 · ⓑ 388,128,172", () => {
     const card = txt(show(HeirGiftCreditDetailCard, { result: r, heirs }));
-    expect(card).toContain("(산출세액 배부 506,350,517 + 세대생략 할증 110,436,025)");
+    expect(card).toContain("(산출세액 배부 506,350,517 + 세대생략 할증 55,218,012)");
     expect(card).toContain("과세표준상당액 1,374,520,433");
-    expect(card).toContain("손자 ⓑ 공제 한도 426,292,110");
+    expect(card).toContain("손자 ⓑ 공제 한도 388,128,172");
   });
 
   it("집계표 ⑫b 라벨 = (⑪ + *4) 기준", () => {
