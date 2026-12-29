@@ -55,6 +55,7 @@ import { FARMING_WHOLE_TRANSFER_INFO } from "@/lib/calc/farming-asset-eligibilit
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { isFarmingExpropriationDeemed } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { resolveFarmingDecedentYears } from "@/lib/tax-engine/data/farming-deduction-limit";
+import { farmingYearsAnswerHolds } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { farmingIncomeArticle, hasFarmingGrossReceiptTest } from "@/lib/tax-engine/data/farming-income-article";
 import { GROSS_RECEIPT_TEST_DESCRIPTION } from "./farming-copy";
 import { SUCCESSOR_DESCRIPTION } from "./farming-copy";
@@ -187,6 +188,10 @@ export function FarmingEligibilitySection({
 }: FarmingEligibilitySectionProps) {
   const isActive = farming !== undefined;
   const decedentYears = resolveFarmingDecedentYears(deathDate);
+  // 상속개시일을 고쳐 2년 → 8년 요건이 되면 앞서 켠 답은 꺼진 것으로 보이고 다시 묻는다
+  const farmingHolds = farmingYearsAnswerHolds(farming?.decedentEightYearFarming, farming?.decedentFarmingAnsweredYears, deathDate);
+  const corporateHolds = farmingYearsAnswerHolds(farming?.decedentCorporateMet, farming?.decedentCorporateAnsweredYears, deathDate);
+  const staleYearsNote = `앞서 켠 답은 2년 기준입니다 — ${decedentYears}년 기준으로 다시 확인해 켜세요.`;
   /** 자격 후보는 상속인만 (상증령 §16③) — 수유자·법인·뒤 순위 친족 제외 */
   const statutoryHeirs = useMemo(() => {
     const ids = statutoryHeirIds(heirs ?? []);
@@ -335,12 +340,16 @@ export function FarmingEligibilitySection({
                   size="sm"
                   title={`상속개시일 ${decedentYears}년 전부터 계속 직접 영농 종사 (§16②1호가)`}
                   description={
-                    isFarmingExpropriationDeemed(deathDate)
-                      ? "질병 요양 기간은 모두, 수용 등으로 못 한 기간은 1년 이내만 종사 기간으로 봅니다"
-                      : "질병의 요양으로 직접 영농에 종사하지 못한 기간은 종사 기간으로 봅니다"
+                    farming.decedentEightYearFarming && !farmingHolds
+                      ? staleYearsNote
+                      : isFarmingExpropriationDeemed(deathDate)
+                        ? "질병 요양 기간은 모두, 수용 등으로 못 한 기간은 1년 이내만 종사 기간으로 봅니다"
+                        : "질병의 요양으로 직접 영농에 종사하지 못한 기간은 종사 기간으로 봅니다"
                   }
-                  checked={farming.decedentEightYearFarming}
-                  onCheckedChange={(v) => update({ decedentEightYearFarming: v })}
+                  checked={farmingHolds}
+                  onCheckedChange={(v) =>
+                    update({ decedentEightYearFarming: v, decedentFarmingAnsweredYears: v ? decedentYears : undefined })
+                  }
                 />
                 <ToggleCard
                   lawLinks="상증령"
@@ -366,9 +375,15 @@ export function FarmingEligibilitySection({
                 tone="violet"
                 size="sm"
                 title={`상속개시일 ${decedentYears}년 전부터 법인 경영 + 최대주주 50%+ 유지 (§16②2호)`}
-                description="피상속인+특수관계인 보유주식 합 ≥ 발행주식 50%. 질병 요양 기간은 경영 기간에 포함"
-                checked={farming.decedentCorporateMet ?? false}
-                onCheckedChange={(v) => update({ decedentCorporateMet: v })}
+                description={
+                  farming.decedentCorporateMet && !corporateHolds
+                    ? staleYearsNote
+                    : "피상속인+특수관계인 보유주식 합 ≥ 발행주식 50%. 질병 요양 기간은 경영 기간에 포함"
+                }
+                checked={corporateHolds}
+                onCheckedChange={(v) =>
+                  update({ decedentCorporateMet: v, decedentCorporateAnsweredYears: v ? decedentYears : undefined })
+                }
               />
             )}
           </div>

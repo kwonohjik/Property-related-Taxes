@@ -6,6 +6,7 @@
  * 다만 할증 대상과 §22② 대상이 언제나 같은지는 조문만으로 확인되지 않아 자동으로 빼지 않고, 답을 고를 때까지
  * 막는다(사용자 결정 2026-12-25).
  */
+import { farmingYearsAnswerHolds } from "./data/farming-deduction-limit";
 import { suggestFarmingAssetValue } from "@/lib/calc/farming-asset-value-suggest";
 import { resolveFamilyBusinessRequirements } from "./deductions/family-business-autoderive";
 import { isFinancialAssetEligible } from "./inheritance-tax-financial-eligibility";
@@ -56,7 +57,8 @@ function farmingDeclares(
   deathDate: string | undefined,
 ): boolean {
   if (!di.farming) return (di.farmingAssetValue ?? 0) > 0;
-  if (di.farming.type === "corporate") return di.farming.decedentCorporateMet === true;
+  if (di.farming.type === "corporate")
+    return farmingYearsAnswerHolds(di.farming.decedentCorporateMet, di.farming.decedentCorporateAnsweredYears, deathDate);
   const typed = di.farmingAssetValue ?? 0;
   if (typed <= 0 || !estateItems.some((i) => isStock(i) && i.farmingCategory === "corporate_stock")) return false;
   return typed > suggestFarmingAssetValue([...estateItems], di.farming, deathDate, heirs).value;
