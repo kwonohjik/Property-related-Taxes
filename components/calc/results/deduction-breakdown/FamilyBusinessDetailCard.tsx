@@ -19,6 +19,9 @@ import type { Heir, HeirRelation } from "@/lib/tax-engine/types/inheritance-gift
 import { formatBillion, DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
 import { familyBusinessCap } from "@/lib/tax-engine/deductions/family-business";
 
+/** 상증령 §15③2호의 「임원 취임」이 다목으로 갈라진 날(상속개시일). 그 전에는 다목이 삭제돼 「대표이사 취임」과 함께 라목이다 */
+const HEIR_OFFICER_ITEM_DA_FROM = "2024-02-29";
+
 /** 가업상속인명 resolve — id 직접노출 금지 (feedback_no_internal_id_in_result) */
 function resolveHeirName(heirId: string | undefined, heirs: Heir[] | undefined): string {
   if (!heirId || !heirs) return "미지정";
@@ -301,7 +304,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
                   </span>
                 </li>
                 <li>
-                  다. 임원취임:{" "}
+                  {deathDate && deathDate < HEIR_OFFICER_ITEM_DA_FROM ? "라" : "다"}. 임원취임:{" "}
                   <span className={detail.resolvedRequirements.source.heirOfficerByFilingDeadline === "override" ? "text-amber-700 dark:text-amber-300 font-medium" : ""}>
                     {sourceLabel(detail.resolvedRequirements, "heirOfficerByFilingDeadline")}
                   </span>

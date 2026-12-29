@@ -84,3 +84,34 @@ describe("결과 카드", () => {
     expect(text()).not.toContain("자산총액");
   });
 });
+
+// 상증령 §15③2호 — 2024.2.28. 상속까지는 「다. 삭제」·「라. 임원 취임 + 대표이사 취임」, 2024.2.29.부터 다목(임원)·라목(대표이사)으로 갈라졌다
+describe("결과 카드 요건 근거 — 상속인 임원취임의 목 번호", () => {
+  const meta = {
+    source: { heirOfficerByFilingDeadline: "auto", heirCEOWithinTwoYears: "auto" },
+    filingDeadline: "2024-08-31",
+  } as unknown as FamilyBusinessDeductionDetail["resolvedRequirements"];
+  const card = (deathDate?: string) => {
+    cleanup();
+    render(
+      <FamilyBusinessDetailCard
+        detail={{ eligible: true, appliedCap: 0, operatingYears: 25, finalValue: 0, deduction: 0, appliedRate: 1, usedDirectInput: false, breakdown: [], resolvedRequirements: meta }}
+        triggerLabel="가업"
+        triggerValue=""
+        deathDate={deathDate}
+      />,
+    );
+  };
+
+  it.each(["2016-06-01", "2024-02-28"])("%s — 임원취임은 라목", (deathDate) => {
+    card(deathDate);
+    expect(text()).toContain("라. 임원취임");
+    expect(text()).not.toContain("다. 임원취임");
+  });
+
+  it.each(["2024-02-29", undefined])("%s — 임원취임은 다목", (deathDate) => {
+    card(deathDate);
+    expect(text()).toContain("다. 임원취임");
+    expect(text()).toContain("라. 대표이사");
+  });
+});
