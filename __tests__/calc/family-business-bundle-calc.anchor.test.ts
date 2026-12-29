@@ -42,13 +42,15 @@ describe("입력 검사 — 화면(⑧)과 서버(⑫)가 같은 문구로 막�
     const parsed = inheritanceTaxInputSchema.safeParse(i);
     return [validateInheritanceTaxInput(i), parsed.success ? null : parsed.error.issues.map((x) => x.message).join(" | ")] as const;
   };
-  const add = (over: object) => ({ additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, ...over }] });
+  // 추가 가업도 기업 규모를 묻는다 — 채워 두어 각 행이 보려는 사유만 남긴다
+  const add = (over: object) => ({ additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, enterpriseSize: "sme" as const, totalAssets: 1000 * E, ...over }] });
 
   it.each([
     ["가업상속인 미지정", input({ heirId: undefined }), "가업상속인을 고르세요"],
     ["영위 연수 소수", input({ operatingYears: 25.5 }), "만 연수(정수)로 입력하세요"],
     ["추가 가업 영위 연수 소수", input(add({ operatingYears: 12.5, estateItemIds: ["공장"] })), "만 연수(정수)로 입력하세요"],
     ["중견 — 직접 입력한 가액이 공동 가업상속인 몫보다 작음", input({ enterpriseSize: "medium", totalAssets: undefined, averageRevenue3Y: 1000 * E, coHeirIds: ["B"] }, { di: { familyBusinessValue: 40 * E } }), "공동 가업상속인이 받은 몫 5,000,000,000원보다 작습니다"],
+    ["추가 가업만 중견 — 직접 입력한 가액 검사는 같다", input({ coHeirIds: ["B"], ...add({ enterpriseSize: "medium", averageRevenue3Y: 1000 * E, estateItemIds: ["없는자산"], businessValue: 50 * E }) }, { di: { familyBusinessValue: 40 * E } }), "공동 가업상속인이 받은 몫 5,000,000,000원보다 작습니다"],
     ["재직구간 한쪽만", input({ businessType: "corporate", decedentMajorShareholdingMet: true, decedentCEOPeriods: [{ startDate: "", endDate: "2024-06-01" }] }), "1번째 줄에 취임일과 퇴임일을 모두 입력하세요"],
     ["추가 가업에 금액만", input(add({ businessValue: 50 * E })), "분류한 뒤 여기서 고르세요"],
     ["지운 자산만 연결", input(add({ businessValue: 50 * E, estateItemIds: ["없는자산"] })), "분류한 뒤 여기서 고르세요"],

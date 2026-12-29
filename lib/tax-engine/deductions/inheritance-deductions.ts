@@ -30,9 +30,8 @@ import {
   familyBusinessDirectYears,
   calcFamilyBusinessDeductionLegacy,
   calcFamilyBusinessDeductionPhase2,
-  resolveFamilyBusinessRequirements,
-  resolveFamilyBusinessHeirId,
 } from "./family-business";
+import { resolveFamilyBusinessInput } from "./family-business-per-business";
 import {
   calcPersonalDeductions,
 } from "./personal-deduction-calc";
@@ -431,6 +430,8 @@ export function calcInheritanceDeductions(
     familyBusinessAux?.estateItems,
     input.deathDate,
     input.heirs,
+    // 비거주자는 거주자 전용 공제라 확인을 따지지 않는다
+    isNonResident || input.farmingWholeReceiptConfirmed,
   );
   const farmingDeduction = isNonResident ? 0 : farmingResult.deduction; // §18의3 거주자 전용
   const farmingDetail = farmingResult.detail;
@@ -448,28 +449,8 @@ export function calcInheritanceDeductions(
       );
     }
     if (input.familyBusiness) {
-      // 요건 자동판정(Phase 1): 가업상속인 birthDate를 heirs[heirId]에서 도출(없으면 familyBusiness.heirBirthDate).
-      //   heirs·baseDate(상속개시일) 모두 스코프 내 → 스레딩 불필요. (eligibility-autoderive.engine.design.md)
-      //   H-3 fix: heirId가 undefined일 때 자연인 1명이면 자동선택 fallback (resolveFamilyBusinessHeirId).
-      //   UI display fallback(FamilyBusinessHeirSelector effectiveHeirId)과 동일 규칙 — 3중 패턴.
-      const resolvedHeirId = resolveFamilyBusinessHeirId(
-        input.heirs,
-        input.familyBusiness.heirId,
-      );
-      const heirBirthDate =
-        input.heirs.find((h) => h.id === resolvedHeirId)?.birthDate ??
-        input.familyBusiness.heirBirthDate;
-      const resolved = resolveFamilyBusinessRequirements(
-        // C-13: 비거주자 요건(§18의2①)을 eligibility에 전달 (resolvedInput이 ...input spread)
-        {
-          ...input.familyBusiness,
-          decedentType: input.decedentType,
-          heirIsStatutory: resolvedHeirId === undefined ? undefined : statutoryIds.has(resolvedHeirId),
-        },
-        heirBirthDate,
-        baseDate,
-        filingMonths,
-      );
+      // 요건 자동판정(Phase 1) — 200% 판정과 같은 입력 (eligibility-autoderive.engine.design.md)
+      const resolved = resolveFamilyBusinessInput(input.familyBusiness, input, baseDate);
       return calcFamilyBusinessDeductionPhase2({
         input: resolved.resolvedInput,
         estateItems: familyBusinessAux?.estateItems,

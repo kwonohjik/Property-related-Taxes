@@ -39,6 +39,7 @@ import { passbookEchoIssue, presumedEraIssue } from "@/lib/tax-engine/presumed-i
 import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { duplicateCohabitantIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
+import { duplicateHeirIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { substituteRankConflictIssue } from "./inheritance-validate-substitute";
 import { undividedWithoutHeirIssue } from "@/lib/tax-engine/inheritance-legal-share";
 import { corporateShareholderEraIssue } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
@@ -230,7 +231,9 @@ export function validateInheritanceTaxInput(
   );
   if (fetusIssue) return fetusIssue.message;
 
-  // 상속인을 동거가족에 다시 넣은 입력 — ⑫·1단계 진행과 같은 술어
+  // 같은 사람을 두 번 넣은 입력(상속인끼리·동거가족) — ⑫·1단계 진행과 같은 술어
+  const [duplicateHeir] = duplicateHeirIssues(input.heirs);
+  if (duplicateHeir) return duplicateHeir.message;
   const [duplicateCohabitant] = duplicateCohabitantIssues(input.heirs, input.deductionInput?.cohabitantDependents);
   if (duplicateCohabitant) return duplicateCohabitant.message;
 

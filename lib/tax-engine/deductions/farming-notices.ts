@@ -6,7 +6,7 @@ import { farmingExclusionNotes } from "@/lib/calc/farming-asset-eligibility";
 import { farmingMissingAcquisitionNote } from "@/lib/calc/farming-asset-eligibility";
 import { farmingStockTwoYearNote } from "@/lib/calc/farming-asset-eligibility";
 import { farmingWholeTransferCheck } from "@/lib/calc/farming-asset-eligibility";
-import { farmingRequiresWholeTransfer } from "@/lib/calc/farming-asset-eligibility";
+import { needsFarmingWholeReceiptConfirm } from "@/lib/calc/farming-asset-eligibility";
 import { FARMING_WHOLE_TRANSFER_INFO } from "@/lib/calc/farming-asset-eligibility";
 import { formatOutOfRange } from "@/lib/calc/farming-residence-check";
 import { farmingIncomeArticle, hasFarmingGrossReceiptTest } from "../data/farming-income-article";
@@ -95,11 +95,10 @@ export function farmingNotices(
     out.push(`영농 분류 자산 가운데 자동 합산에서 빠지는 것이 있습니다 — ${body}${tail}`);
   }
   if (result.farmingDeduction <= 0) return out;
-  if (classified.length === 0) {
-    out.push(FARMING_TYPED_NOTICE);
-    if (farmingRequiresWholeTransfer(input.deathDate)) {
-      out.push(`${FARMING_WHOLE_TRANSFER_INFO} 직접 입력한 금액은 누가 받는지 확인하지 못합니다.`);
-    }
+  if (classified.length === 0) out.push(FARMING_TYPED_NOTICE);
+  // 여기까지 온 직접 입력액은 「전부」 확인을 거친 것이다(미확인이면 요건 미충족으로 위에서 끝난다)
+  if (needsFarmingWholeReceiptConfirm(input.estateItems, farming?.type, input.deathDate)) {
+    out.push(`${FARMING_WHOLE_TRANSFER_INFO} 직접 입력한 금액은 「전부를 영농에 종사하는 상속인이 받았다」는 확인에 따라 계산했습니다.`);
   }
   const qualifiedIds = farming ? resolveEffectiveQualifiedHeirIds(farming, input.deathDate) : undefined;
   const whole = farmingWholeTransferCheck(classified, farming, input.deathDate, input.heirs, qualifiedIds);

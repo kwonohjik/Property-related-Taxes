@@ -7,7 +7,7 @@
  *   가업외 상속재산(상증령 §15⑥) = 받은 상속재산 + 가산하는 본인 증여재산 − 맡은 채무(§10①) − 가업상속 재산가액.
  *     담보채무는 채무로 한 번, 가업상속 재산가액에서 한 번 빠져 서로 지워진다. 사업무관자산 몫은 가업외에 남는다(문언 — 확인 필요).
  *
- * 중견기업(enterpriseSize="medium") 경로에서만 부른다.
+ * 남은 가업에 중견기업이 있을 때만 판정한다. 초과하면 중견기업 몫만 뺀다(법 §18의2② 「가업이 중견기업에 해당하는 경우」).
  */
 import { calcHeirAllocation } from "../inheritance-allocation";
 import { resolveAllocationsByHeir } from "../inheritance-allocation-deductions";
@@ -21,10 +21,15 @@ import type { runEstateValuationSteps } from "../inheritance-tax-estate-steps";
 import type { TaxBracket } from "../types";
 import type { FamilyBusinessMediumGuard } from "../types/inheritance-family-business.types";
 import type { InheritanceTaxInput, PriorGift } from "../types/inheritance-gift.types";
-import { appliesMediumOtherEstateLimit, check200PercentGuard } from "./family-business";
+import { appliesMediumOtherEstateLimit, check200PercentGuard, evaluateFamilyBusinessEligibility } from "./family-business";
+import {
+  isPerBusinessReason,
+  judgeFamilyBusinesses,
+  resolveFamilyBusinessInput,
+  substituteCandidate,
+} from "./family-business-per-business";
 import {
   familyBusinessAssetShares,
-  familyBusinessTotal,
   familyBusinessValuesFor,
   resolveFamilyBusinessHeirIds,
 } from "./family-business-value";
@@ -42,9 +47,22 @@ export interface FamilyBusinessGuardArgs {
 export function computeFamilyBusinessGuards(args: FamilyBusinessGuardArgs): FamilyBusinessMediumGuard[] {
   const { input, estate, preGifts, brackets, totalDeductionWithoutFamilyBusiness } = args;
   const fb = input.deductionInput.familyBusiness;
-  if (fb?.enterpriseSize !== "medium" || !appliesMediumOtherEstateLimit(input.deathDate)) return [];
+  if (!fb || !appliesMediumOtherEstateLimit(input.deathDate)) return [];
   const heirIds = resolveFamilyBusinessHeirIds(input.heirs, fb, input.deathDate);
   if (heirIds.length === 0) return [];
+  // 기업별 판정에서 남은 가업만 가업상속 재산이다 — 중견기업이 하나라도 남아야 200%를 본다
+  const { resolvedInput } = resolveFamilyBusinessInput(
+    fb,
+    { heirs: input.heirs, decedentType: input.decedentType, foreignAddressHeir: input.foreignAddressHeir },
+    input.deathDate,
+  );
+  const assetIds = input.estateItems.filter((i) => i.familyBusinessCategory !== undefined).map((i) => i.id);
+  const judged = judgeFamilyBusinesses(resolvedInput, input.deathDate, assetIds);
+  // 주 가업이 기업별 사유로 빠져도 대신할 가업이 없으면(전체 불충족) 200% 사유를 함께 보이도록 남긴다
+  const mainReplaced =
+    substituteCandidate(judged) !== undefined && evaluateFamilyBusinessEligibility(resolvedInput).reasons.every(isPerBusinessReason);
+  const remaining = judged.filter((b) => b.reasons.length === 0 || (b.key === 0 && !mainReplaced));
+  if (!remaining.some((b) => b.medium)) return [];
 
   const { taxableEstateValue } = estate;
   const { taxBase } = computeInheritanceTaxBase(input, taxableEstateValue, totalDeductionWithoutFamilyBusiness);
@@ -75,17 +93,13 @@ export function computeFamilyBusinessGuards(args: FamilyBusinessGuardArgs): Fami
   return heirIds.flatMap((heirId) => {
     const row = perHeir[heirId];
     const typed = heirId === heirIds[0] ? fb.heirOtherEstateValue : undefined;
-    const familyBusinessValue = familyBusinessTotal(
-      familyBusinessValuesFor({
-        fb,
-        shares,
-        heirIds,
-        ids: [heirId],
-        manualMain,
-      }),
-    );
-    // 받은 가업재산이 없는 공동 가업상속인은 뺄 몫도 없다
-    if (heirId !== heirIds[0] && familyBusinessValue === 0) return [];
+    const values = familyBusinessValuesFor({ fb, shares, heirIds, ids: [heirId], manualMain });
+    const sumOf = (list: typeof remaining) =>
+      list.reduce((sum, b) => sum + (b.key === 0 ? values.main : values.additional[b.key - 1]), 0);
+    const familyBusinessValue = sumOf(remaining);
+    const mediumValue = sumOf(remaining.filter((b) => b.medium));
+    // 받은 중견 가업재산이 없는 공동 가업상속인은 뺄 몫도 없다
+    if (heirId !== heirIds[0] && mediumValue === 0) return [];
     const other =
       typed !== undefined
         ? typed - (fb.heirDebt ?? 0)
@@ -96,7 +110,8 @@ export function computeFamilyBusinessGuards(args: FamilyBusinessGuardArgs): Fami
             (row.aggregateDebtShare ?? 0) -
             familyBusinessValue
           : 0;
-    const guard = check200PercentGuard(fb, row?.computedTaxShare, other)!;
+    const medium = { enterpriseSize: "medium" as const };
+    const guard = check200PercentGuard(medium, row?.computedTaxShare, other)!;
     // 갈림 고지 — 다른 읽기로 비교하면 판정이 바뀌는가
     const taxAfterCredit = (row?.computedTaxShare ?? 0) - (row?.priorGiftCredit ?? 0);
     const nonBusiness =
@@ -106,11 +121,12 @@ export function computeFamilyBusinessGuards(args: FamilyBusinessGuardArgs): Fami
       ...guard,
       heirId,
       familyBusinessValue,
+      mediumValue,
       ...(typed !== undefined ? { typedOtherEstate: true } : {}),
-      ...(guard.active && !guard.exceeded && check200PercentGuard(fb, taxAfterCredit, other)!.exceeded
+      ...(guard.active && !guard.exceeded && check200PercentGuard(medium, taxAfterCredit, other)!.exceeded
         ? { differsAfterGiftCredit: true }
         : {}),
-      ...(guard.exceeded && typed === undefined && manualMain === undefined && nonBusiness > 0 && !check200PercentGuard(fb, row?.computedTaxShare, other - nonBusiness)!.exceeded
+      ...(guard.exceeded && typed === undefined && manualMain === undefined && nonBusiness > 0 && !check200PercentGuard(medium, row?.computedTaxShare, other - nonBusiness)!.exceeded
         ? { differsWithoutNonBusiness: true }
         : {}),
     }];

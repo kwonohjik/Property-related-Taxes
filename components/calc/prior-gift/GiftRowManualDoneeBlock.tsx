@@ -11,7 +11,7 @@
  * 「상속인에게 증여」를 켜면 받은 상속인을 알 수 없어 상속인별 배부를 낼 수 없다 — 그 자리에서 rose 안내를 띄우고 ⑧·⑫·단계 오류가 막는다
  * (사용자 결정 2026-12-17, `isManualHeirWithoutDonee` — 상속개시일을 넘겨 합산 기간 밖 행은 ⑧과 같이 안내하지 않는다).
  * 상속을 포기한 배우자·자녀·직계존속·형제자매는 1단계 카드의 「상속포기」를 켜고 수증자로 고른다. 손자녀·4촌·대습상속인은 그 칸이 없어
- * 계산할 수 없다(남은 한계) — 토글을 끄면 합산 기간이 5년으로 줄어 세액이 틀리므로 끄라고 하지 않는다.
+ * 카드를 남긴 채 배분만 옮긴다(`renounce-without-toggle-guide`) — 토글을 끄면 합산 기간이 5년으로 줄어 세액이 틀리므로 끄라고 하지 않는다.
  * 핸들러는 자동 기납부 재계산(computeTaxPatch) 때문에 GiftRowEditor에 남기고 prop으로 받는다.
  */
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -23,6 +23,8 @@ import { manualNameCardBlock } from "@/lib/calc/prior-gift-manual-row-rule";
 import { isManualHeirWithoutDonee } from "@/lib/calc/prior-gift-manual-row-rule";
 import { normalizeManualDoneeName } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
 import { priorGiftDoneeKey } from "@/lib/tax-engine/inheritance-prior-gift-donee-key";
+import { RENOUNCE_WITHOUT_TOGGLE_HOWTO } from "@/lib/calc/renounce-without-toggle-guide";
+import { RENOUNCE_WHOLE_RANK_UNSUPPORTED } from "@/lib/calc/renounce-without-toggle-guide";
 import type { DonorRelation, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-prior-gift.types";
 
@@ -118,8 +120,9 @@ export function GiftRowManualDoneeBlock({ gift, index, list, heirs, deathDate, o
               상속인이 받은 증여는 위 「수증자」에서 그 상속인 카드를 고르세요 — 고르지 않으면 받은 상속인을 알 수 없어 상속인별 세액
               배부와 증여세액공제 상속인별 한도(§28② 후단)를 계산할 수 없으므로 계산을 막습니다. 상속인·수유자가 아닌 사람이 받았으면
               「상속인에게 증여」를 끄세요. 상속을 포기한 배우자·자녀·직계존속·형제자매는 1단계 카드에서 「상속포기」를 켜고 위 「수증자」에서
-              고르세요. 상속을 포기한 손자녀·4촌·대습상속인이 받은 증여는 아직 계산할 수 없습니다(「상속포기」 칸이 없음) — 토글을 끄면 합산
-              기간이 10년에서 5년으로 줄어 세액이 틀리므로 끄지 마세요.
+              고르세요. 상속을 포기한 손자녀·4촌·대습상속인은 「상속포기」 칸이 없습니다 — 위 「수증자」에서 그 카드를 고르고, 1단계{" "}
+              {RENOUNCE_WITHOUT_TOGGLE_HOWTO} {RENOUNCE_WHOLE_RANK_UNSUPPORTED} 토글을 끄면 합산 기간이 10년에서 5년으로 줄어 세액이 틀리므로
+              끄지 마세요.
             </p>
           </ToneCard>
         </div>

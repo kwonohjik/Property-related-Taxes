@@ -79,9 +79,9 @@ describe("폼 → API → 결과", () => {
 
   it("추가 가업에 연결한 자산 · 공동 가업상속인이 본문에 실려 간다", async () => {
     const r = await runInheritanceForm(
-      form({ coHeirIds: ["을"], additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, estateItemIds: ["창고"] }] }, [factory("공장", 100 * E), factory("창고", 50 * E), cash]),
+      form({ coHeirIds: ["을"], additionalFamilyBusinesses: [{ operatingYears: 12, businessValue: 0, estateItemIds: ["창고"], enterpriseSize: "sme", totalAssets: 1000 * E }] }, [factory("공장", 100 * E), factory("창고", 50 * E), cash]),
     );
-    expect(r.sent.deductionInput.familyBusiness).toMatchObject({ coHeirIds: ["을"], additionalFamilyBusinesses: [{ estateItemIds: ["창고"] }] });
+    expect(r.sent.deductionInput.familyBusiness).toMatchObject({ coHeirIds: ["을"], additionalFamilyBusinesses: [{ estateItemIds: ["창고"], enterpriseSize: "sme", totalAssets: 1000 * E }] });
     expect(r.result.deductionDetail.familyBusinessDeduction).toBe(150 * E);
     expect(r.step4).toMatch(/1순위 주 가업 \(영위 30년\)10,000,000,000/); // 미리보기도 자동 합산액을 쓴다(N-131)
     expect(r.step4).toMatch(/복수가업 공제 합계15,000,000,000/);

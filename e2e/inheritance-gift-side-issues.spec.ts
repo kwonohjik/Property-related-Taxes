@@ -83,7 +83,7 @@ test("SI-1: 상속인을 동거가족에 똑같이 넣으면 1단계에서 막�
   await expect(dependent).toBeHidden();
 
   await next(page);
-  await expect(stepError(page)).toContainText("생년월일이 같아 같은 사람으로 봅니다");
+  await expect(stepError(page)).toContainText("생년월일이 같고 성명이 같거나 비어 있어 같은 사람으로 봅니다");
   await expect(page.getByRole("button", { name: /상속재산 추가/ })).toHaveCount(0);
   await shot(page, "si1-blocked");
 

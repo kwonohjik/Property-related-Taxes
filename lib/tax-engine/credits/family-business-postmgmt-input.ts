@@ -52,7 +52,16 @@ export const FB_MESSAGES = {
   disposedRequired: "처분한 자산의 상속개시일 현재 가액을 입력하세요.",
   disposedExceedsTotal: "처분한 자산 가액(종전 부과분 포함)의 합계가 상속개시일 현재 가업용자산 가액을 넘을 수 없습니다.",
   priorRequired: "종전에 부과받은 처분 자산의 가액을 입력하세요.",
+  businessRequired: "위반한 기업을 고르세요.",
 } as const;
+
+/** 0 = 주 가업, k = 추가 가업 k번째 — 화면·결과·오류 문구 공용(상호는 쓰지 않는다) */
+export const familyBusinessUnitLabel = (key: number) => (key === 0 ? "주 가업" : `추가 가업 ${key}`);
+
+/** 가업이 둘 이상이면 위반한 기업에서 공제받은 금액만 산입한다 */
+export function isPerBusinessRecapture(input: Pick<FamilyBusinessPostMgmtInput, "businesses">): boolean {
+  return (input.businesses?.length ?? 0) >= 2;
+}
 
 /**
  * §18의2⑤ "상속개시일부터 5년 이내" 가드 — 위반일이 사망일 + 5년 이내(경계 포함)인가.
@@ -86,6 +95,10 @@ export function familyBusinessPostMgmtInputError(input: FamilyBusinessPostMgmtDr
   if (dates.some((d) => d?.length === 10 && !isRealIsoDate(d))) return FB_MESSAGES.invalidDate;
   if (input.filingDeadline.length === 10 && input.filingDeadline < deathDate) return FB_MESSAGES.deadlineBeforeDeath;
   if (violations.some((v) => v.date.length === 10 && v.date < deathDate)) return FB_MESSAGES.violationBeforeDeath;
+  const businesses = isPerBusinessRecapture(input) ? input.businesses : undefined;
+  if (businesses && violations.some((v) => !businesses.some((b) => b.key === v.businessKey))) {
+    return FB_MESSAGES.businessRequired;
+  }
 
   // 당초 공제적용한도액 0원 = 산입할 금액이 없다 → 적용 규정·가액을 따지지 않고 0원 (결과에 안내)
   if (input.originalReturn?.deductionLimit === 0) return undefined;
@@ -118,8 +131,28 @@ export function familyBusinessPostMgmtInputError(input: FamilyBusinessPostMgmtDr
     if (v.date.length === 10 && !isWithinFiveYears(v.date, deathDate)) return false;
     return !isJustified(input, i);
   });
+  if (!businesses) return disposalValuesError(counted, prior, input.totalBusinessAssetValue);
+
+  // 처분 비율은 기업마다 — 공제받은 금액이 없는 기업은 산입할 것이 없어 가액을 묻지 않는다
+  for (const b of businesses) {
+    if (b.deduction <= 0) continue;
+    const error = disposalValuesError(
+      counted.filter((v) => v.businessKey === b.key),
+      b.priorAssessedDisposalValue,
+      b.totalBusinessAssetValue,
+    );
+    if (error) return `${familyBusinessUnitLabel(b.key)}: ${error}`;
+  }
+  return undefined;
+}
+
+/** 처분 누계 40%·비율에 필요한 가액 — 한 기업분 */
+function disposalValuesError(
+  counted: FamilyBusinessPostMgmtInput["violations"],
+  prior: number | undefined,
+  total: number | undefined,
+): string | undefined {
   if (counted.length === 0 && prior === undefined) return undefined;
-  const total = input.totalBusinessAssetValue;
   if (!total || total <= 0) return FB_MESSAGES.totalRequired;
   if (counted.some((v) => !v.disposedAssetValue || v.disposedAssetValue <= 0)) return FB_MESSAGES.disposedRequired;
   const sum = counted.reduce((s, v) => s + (v.disposedAssetValue ?? 0), prior ?? 0);

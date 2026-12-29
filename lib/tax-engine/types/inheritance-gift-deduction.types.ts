@@ -116,6 +116,8 @@ export interface InheritanceDeductionInput {
   cohabitSecuredDebt?: number;
   /** 영농상속 — 농지·목장용지·어선 가액 */
   farmingAssetValue?: number;
+  /** 2016.2.5. 전 + 영농 분류 자산 없음 — 영농상속재산 전부를 영농 상속인이 받았다는 확인. 없으면 직접 입력액을 공제하지 않는다 */
+  farmingWholeReceiptConfirmed?: boolean;
   /** 가업상속 — 가업상속재산가액 */
   familyBusinessValue?: number;
   /** 가업 영위 기간 (년) */

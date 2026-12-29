@@ -31,7 +31,10 @@ import type {
   FamilyBusinessPostMgmtResult,
   JustifiableReasonCode,
   PostMgmtAssetType,
+  PostMgmtBusinessInput,
+  PostMgmtDisposalSummary,
   PostMgmtViolationDetail,
+  ViolationEvent,
 } from "../types/inheritance-family-business-postmgmt.types";
 import { calcInheritanceFilingDeadline } from "../deductions/family-business-autoderive";
 import { inheritanceFilingMonths } from "../inheritance-gift-filing-era";
@@ -45,6 +48,7 @@ import {
   OFZ_POSTMGMT_FROM,
   familyBusinessPostMgmtInputError,
   isFraudActWithin,
+  isPerBusinessRecapture,
   isJustified,
   isWithinFiveYears,
 } from "./family-business-postmgmt-input";
@@ -87,7 +91,46 @@ const CONFIRM = {
   employment:
     "확인 필요: 2023.1.1. 전 상속의 고용 미달은 종전 §18⑥1호마목(7년·10년 평균)이 더 유리하면 그 규정을 적용합니다(법률 제19195호 부칙 제7조③). 위 ③ 판정은 현행 4호 기준이며 마목은 계산하지 않았습니다.",
   fraudWindow: "확인 필요: 종전 §18⑨(상속개시 후 7년)과 현행 §18의2⑧(5년) 중 적용을 확인하세요.",
+  perBusiness:
+    "확인 필요: 가업이 둘 이상이라 위반한 기업에서 공제받은 금액만 산입하고, 가업용 자산 처분 비율과 40% 기준도 기업별로 따졌습니다. 이를 직접 정한 법령 규정은 확인하지 못했습니다.",
 } as const;
+
+/** 산입 한도·처분 누계를 따로 세는 단위 — 가업이 하나면 전체가 한 단위 */
+interface RecaptureUnit extends PostMgmtBusinessInput {
+  /** 이 단위에서 산입할 수 있는 상한 (당초 한도 0원이면 0) */
+  recapturable: number;
+  total: number;
+  prior: number;
+  priorAddback: number;
+  cumulative: number;
+  assessedValue: number;
+  countedValue: number;
+  belowThreshold: number[];
+}
+
+/** §15⑩ 처분 비율의 분모 = 상속개시일 현재 가업용자산 가액(고정). 산입액 = 누계액의 차 — 절사 오차가 쌓이지 않는다 */
+function disposalAddback(unit: RecaptureUnit, value: number): number {
+  return unit.recapturable === 0 || unit.total <= 0 ? 0 : safeMultiplyThenDivide(unit.deduction, value, unit.total);
+}
+
+function recaptureUnit(b: PostMgmtBusinessInput, zeroLimit: boolean): RecaptureUnit {
+  const unit: RecaptureUnit = {
+    ...b,
+    recapturable: zeroLimit ? 0 : b.deduction,
+    total: b.totalBusinessAssetValue ?? 0,
+    prior: b.priorAssessedDisposalValue ?? 0,
+    priorAddback: 0,
+    cumulative: 0,
+    assessedValue: 0,
+    countedValue: 0,
+    belowThreshold: [],
+  };
+  unit.priorAddback = Math.min(unit.recapturable, disposalAddback(unit, unit.prior));
+  unit.cumulative = unit.priorAddback;
+  unit.assessedValue = unit.prior;
+  unit.countedValue = unit.prior;
+  return unit;
+}
 
 /**
  * 가업상속공제 사후관리 추징 시뮬레이션 (계획 §3-2).
@@ -117,19 +160,22 @@ export function calcFamilyBusinessPostMgmt(
     taxAt(recalcAfterAddback(input.originalReturn, addbackTotal).taxBaseAfter);
   // 당초 공제적용한도액 0원 = 공제받은 금액 없음 → 산입할 금액이 없다
   const zeroLimit = input.originalReturn.deductionLimit === 0;
-  const recapturable = zeroLimit ? 0 : input.appliedDeduction;
-
-  // §15⑩ 처분 비율의 분모 = 상속개시일 현재 가업용자산 가액(고정). 산입액 = 누계액의 차 — 절사 오차가 쌓이지 않는다
-  const total = input.totalBusinessAssetValue ?? 0;
-  const disposalAddback = (value: number) =>
-    recapturable === 0 || total <= 0 ? 0 : safeMultiplyThenDivide(input.appliedDeduction, value, total);
-
-  const prior = input.priorAssessedDisposalValue ?? 0;
-  const priorAssessedAddback = Math.min(recapturable, disposalAddback(prior));
+  const perBusiness = isPerBusinessRecapture(input);
+  const units = (
+    perBusiness
+      ? input.businesses!
+      : [{
+          key: 0,
+          deduction: input.appliedDeduction,
+          ofzExempt: input.ofzExemptionActive,
+          totalBusinessAssetValue: input.totalBusinessAssetValue,
+          priorAssessedDisposalValue: input.priorAssessedDisposalValue,
+        }]
+  ).map((b) => recaptureUnit(b, zeroLimit));
+  const unitOf = (v: ViolationEvent) => (perBusiness ? units.find((u) => u.key === v.businessKey)! : units[0]);
+  const priorAssessedAddback = units.reduce((s, u) => s + u.priorAddback, 0);
+  // 세액은 기업을 나누지 않고 누적 산입액 전체의 증가분으로 구한다
   let cumulativeAddback = priorAssessedAddback;
-  let assessedValue = prior;
-  let countedValue = prior;
-  const belowThreshold: number[] = [];
 
   const confirmations = new Set<string>();
   const pre2023 = input.deathDate < FB_CURRENT_LAW_FROM;
@@ -137,6 +183,7 @@ export function calcFamilyBusinessPostMgmt(
     confirmations.add(CONFIRM.pre2023);
   if (pre2023 && input.pre2023AssessmentStatus === "asset_disposal_only") confirmations.add(CONFIRM.assetDisposalOnly);
   if (pre2023 && input.employmentTracking) confirmations.add(CONFIRM.employment);
+  if (perBusiness && !zeroLimit) confirmations.add(CONFIRM.perBusiness);
 
   const order = input.violations
     .map((_, i) => i)
@@ -145,6 +192,7 @@ export function calcFamilyBusinessPostMgmt(
 
   for (const i of order) {
     const v = input.violations[i];
+    const unit = unitOf(v);
     const none = (exemptionReason: JustifiableReasonCode) => {
       perViolationDetail[i] = { event: v, exempted: true, exemptionReason, recapture: 0, interest: 0 };
     };
@@ -182,7 +230,7 @@ export function calcFamilyBusinessPostMgmt(
       }
       // (2) OFZ 자동 면제 (§15㉕ → §15⑪1호·2호 한정, 3호 휴/폐업 제외) — 2호는 별표 업종으로 바꾼 경우만
       if (
-        input.ofzExemptionActive &&
+        unit.ofzExempt &&
         input.deathDate >= OFZ_POSTMGMT_FROM &&
         v.type === "business_cessation" &&
         (v.cessationSubType === "ceo_not_serving" ||
@@ -196,34 +244,36 @@ export function calcFamilyBusinessPostMgmt(
     // 과세가액 산입액 (§15⑮ 100%)
     let requested: number;
     if (v.type === "asset_disposal") {
-      countedValue += v.disposedAssetValue ?? 0;
+      unit.countedValue += v.disposedAssetValue ?? 0;
       // 부과 전 누계가 40% 미만이면 1호에 해당하지 않는다
-      if (!zeroLimit && assessedValue === 0 && countedValue * 10 < total * 4) {
-        belowThreshold.push(i);
+      if (!zeroLimit && unit.assessedValue === 0 && unit.countedValue * 10 < unit.total * 4) {
+        unit.belowThreshold.push(i);
         none("below_disposal_threshold");
         continue;
       }
-      requested = disposalAddback(countedValue) - disposalAddback(assessedValue);
-      assessedValue = countedValue;
-      for (const j of belowThreshold.splice(0)) {
+      requested = disposalAddback(unit, unit.countedValue) - disposalAddback(unit, unit.assessedValue);
+      unit.assessedValue = unit.countedValue;
+      for (const j of unit.belowThreshold.splice(0)) {
         perViolationDetail[j].exemptionReason = "merged_into_threshold_disposal";
         confirmations.add(CONFIRM.merged);
       }
     } else {
       requested = calcFamilyBusinessRecapture(
-        { appliedDeduction: input.appliedDeduction, violationType: v.type },
+        { appliedDeduction: unit.deduction, violationType: v.type },
         INH.FAMILY_BUSINESS_DEDUCTION,
       ).taxableAmountAddback;
     }
-    // 다중 위반 이중산입 방지 — 누적 산입액(종전 부과분 포함)이 공제액을 넘지 않도록 cap.
-    const addback = Math.max(0, Math.min(requested, recapturable - cumulativeAddback));
-    if (v.type === "fraud_conviction" && cumulativeAddback > 0 && addback < requested) {
+    // 다중 위반 이중산입 방지 — 누적 산입액(종전 부과분 포함)이 그 기업의 공제액을 넘지 않도록 cap.
+    const addback = Math.max(0, Math.min(requested, unit.recapturable - unit.cumulative));
+    if (v.type === "fraud_conviction" && unit.cumulative > 0 && addback < requested) {
       note = "앞 사건의 산입액을 뺀 나머지만 산입했습니다(확인 필요)";
     }
+    if (perBusiness && !zeroLimit && unit.deduction <= 0) note = "이 가업에서 공제받은 금액이 없습니다";
 
     // 추징세액 = 재계산 증가분 (산입 누적 marginal). Σ증가분 = 세액(Σ산입 후) − 세액(당초).
     const marginalTax = taxAfter(cumulativeAddback + addback) - taxAfter(cumulativeAddback);
     cumulativeAddback += addback;
+    unit.cumulative += addback;
 
     // 이자상당액 (§15⑯·⑳) — 기준세액 = 재계산 증가분(marginalTax, CGT 차감 전). 신고기한 다음날 ~ 사유 발생일.
     const days = daysFromFilingToViolation(input.filingDeadline, v.date);
@@ -269,6 +319,15 @@ export function calcFamilyBusinessPostMgmt(
   const totalInterest = perViolationDetail.reduce((s, v) => s + v.interest, 0);
   const cgtCreditApplied = Math.min(totalRecapture, Math.max(0, input.cgtCreditAmount ?? 0));
   const netRecapture = Math.max(0, totalRecapture - cgtCreditApplied);
+  const disposals: Array<PostMgmtDisposalSummary & { key: number }> = units
+    .filter((u) => !zeroLimit && u.total > 0 && u.countedValue > 0)
+    .map((u) => ({
+      key: u.key,
+      total: u.total,
+      priorAssessed: u.prior,
+      counted: u.countedValue,
+      thresholdReached: u.assessedValue > 0,
+    }));
 
   return {
     totalRecapture,
@@ -284,16 +343,18 @@ export function calcFamilyBusinessPostMgmt(
     employmentResult,
     ...(priorAssessedAddback > 0 ? { priorAssessedAddback } : {}),
     ...(confirmations.size > 0 ? { confirmationNeeded: [...confirmations] } : {}),
-    ...(!zeroLimit && total > 0 && countedValue > 0
-      ? {
-          disposalSummary: {
-            total,
-            priorAssessed: prior,
-            counted: countedValue,
-            thresholdReached: assessedValue > 0,
-          },
-        }
-      : {}),
+    ...(disposals.length === 0
+      ? {}
+      : perBusiness
+        ? { disposalByBusiness: disposals }
+        : {
+            disposalSummary: {
+              total: disposals[0].total,
+              priorAssessed: disposals[0].priorAssessed,
+              counted: disposals[0].counted,
+              thresholdReached: disposals[0].thresholdReached,
+            },
+          }),
   };
 }
 
@@ -343,6 +404,9 @@ export function buildFamilyBusinessPostMgmtMeta(args: {
   const { familyBusinessDeduction, familyBusinessDetail, estateItems, deathDate, baseTaxableAmount } = args;
   if (familyBusinessDeduction <= 0 || !familyBusinessDetail || !deathDate) return undefined;
 
+  // 순차공제의 영위 10년 이상 행 — 10년 미만은 개별한도가 0이라 공제분이 없다 (옛 저장 결과는 businessKey가 없다)
+  const rows = (familyBusinessDetail.multipleBusinessDetail?.lineItems ?? []).filter((l) => l.operatingYears >= 10);
+
   return {
     appliedDeduction: familyBusinessDetail.deduction,
     baseTaxableAmount,
@@ -352,7 +416,17 @@ export function buildFamilyBusinessPostMgmtMeta(args: {
       deathDate,
       inheritanceFilingMonths({ decedentType: "resident", foreignAddressHeir: args.foreignAddressHeir }),
     ),
-    ofzExemptionActive: familyBusinessDetail.ofzExemptionActive ?? false,
+    ofzExemptionActive: rows.length > 0 ? rows.every((l) => l.ofzExempt === true) : (familyBusinessDetail.ofzExemptionActive ?? false),
+    ...(rows.length >= 2
+      ? {
+          businesses: rows.map((l) => ({
+            key: l.businessKey!,
+            operatingYears: l.operatingYears,
+            deduction: l.deduction,
+            ofzExempt: l.ofzExempt === true,
+          })),
+        }
+      : {}),
     usedDirectInput: familyBusinessDetail.usedDirectInput,
     inheritedAssets: (estateItems ?? [])
       .filter((i) => i.familyBusinessCategory !== undefined && !familyBusinessDetail.excludedEstateItemIds?.includes(i.id))

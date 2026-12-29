@@ -24,39 +24,3 @@ export function lacksScaleUpConfirmation(
 export function isUsedAdditionalBusiness(b: AdditionalBusiness, assetIds: readonly string[]): boolean {
   return b.businessValue > 0 || linkedAssetIds(b, assetIds.map((estateItemId) => ({ estateItemId }))).length > 0;
 }
-
-export interface ScaleUpExclusion {
-  /** 주 가업이 확인되지 않았다 */
-  main: boolean;
-  /** 추가 가업별 */
-  additional: boolean[];
-  /** 주 가업을 빼도 공제할 추가 가업이 남는다 — 처음 것 */
-  substitute?: AdditionalBusiness;
-  /** 확인되지 않은 주 가업의 재산 (추가 가업에 연결하지 않은 가업재산) */
-  mainAssetIds: string[];
-  /** 확인되지 않은 추가 가업에 연결한 재산 */
-  additionalAssetIds: string[];
-}
-
-/** @param assetIds 「가업상속 재산」으로 분류한 자산 카드 전체 */
-export function scaleUpExclusion(
-  fb: FamilyBusinessInheritanceInput,
-  deathDate: string | undefined,
-  assetIds: readonly string[],
-): ScaleUpExclusion {
-  const list = fb.additionalFamilyBusinesses ?? [];
-  const assets = assetIds.map((estateItemId) => ({ estateItemId }));
-  const links = list.map((b) => linkedAssetIds(b, assets));
-  const linked = new Set(links.flat());
-  const main = lacksScaleUpConfirmation(fb, deathDate);
-  const additional = list.map((b) => lacksScaleUpConfirmation(b, deathDate));
-  return {
-    main,
-    additional,
-    substitute: main
-      ? list.find((b, i) => !additional[i] && b.operatingYears >= 10 && isUsedAdditionalBusiness(b, assetIds))
-      : undefined,
-    mainAssetIds: main ? assetIds.filter((id) => !linked.has(id)) : [],
-    additionalAssetIds: links.filter((_, i) => additional[i]).flat(),
-  };
-}

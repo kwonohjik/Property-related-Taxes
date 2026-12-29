@@ -11,6 +11,7 @@ import { validateFamilyBusinessEnterpriseSize } from "@/lib/calc/inheritance-val
 import { usesPriorYearRevenue } from "@/lib/tax-engine/deductions/family-business";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { duplicateCohabitantIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
+import { duplicateHeirIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { substituteRankIssue } from "@/lib/calc/inheritance-validate-substitute";
 import { nomineeAggregationGate } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
@@ -277,7 +278,9 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   };
   fetusAt([], d.heirs);
   fetusAt(["deductionInput"], d.deductionInput.heirs, d.deductionInput.cohabitantDependents);
-  // 상속인을 동거가족에 다시 넣은 입력 — ⑧·1단계 진행과 같은 술어. 인적공제는 deductionInput의 두 목록을 읽는다
+  // 같은 사람을 두 번 넣은 입력(상속인끼리·동거가족) — ⑧·1단계 진행과 같은 술어. 인적공제는 deductionInput의 두 목록을 읽는다
+  for (const iss of duplicateHeirIssues(d.deductionInput.heirs as Heir[]))
+    add(ctx, ["deductionInput", "heirs", iss.index, "birthDate"], iss.message);
   for (const iss of duplicateCohabitantIssues(
     d.deductionInput.heirs,
     d.deductionInput.cohabitantDependents as CohabitantDependent[] | undefined,

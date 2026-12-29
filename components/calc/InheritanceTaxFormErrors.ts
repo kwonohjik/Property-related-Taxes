@@ -11,10 +11,11 @@ import { presumedWithoutHeirIssue } from "@/lib/tax-engine/presumed-inheritance"
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { fetusAndBirthDateIssues } from "@/lib/calc/inheritance-required-inputs";
 import { duplicateCohabitantIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
+import { duplicateHeirIssues } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { unrealDeathDateMessage } from "@/lib/calc/inheritance-required-inputs";
 import { familyBusinessAmendedClaim } from "@/lib/calc/inheritance-required-inputs";
-import { familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
+import { additionalBusinessSizeIssues, familyBusinessYearsIssue } from "@/lib/calc/family-business-input-issues";
 import { FAMILY_BUSINESS_AMENDED_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { cohabitShareIssue } from "@/lib/calc/inheritance-required-inputs";
@@ -279,7 +280,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       deathDate: form.deathDate || undefined,
     });
     if (fetusIssue) errors.push(fetusIssue.message);
-    // 상속인을 동거가족에 다시 넣은 입력 — 두 카드 모두 이 단계에 있다. 최종 ⑧·⑫와 같은 술어
+    // 같은 사람을 두 번 넣은 입력(상속인끼리·동거가족) — 카드가 모두 이 단계에 있다. 최종 ⑧·⑫와 같은 술어
+    const [duplicateHeir] = duplicateHeirIssues(form.heirs);
+    if (duplicateHeir) errors.push(duplicateHeir.message);
     const [duplicateCohabitant] = duplicateCohabitantIssues(form.heirs, form.cohabitantDependents);
     if (duplicateCohabitant) errors.push(duplicateCohabitant.message);
     // 영리법인 주주의 납부의무자 범위(상속개시일별) — 주주 칸이 이 단계의 상속인 편집 모달에 있다. 최종 ⑧·⑫와 같은 술어
@@ -529,6 +532,10 @@ export function collectStepErrors(step: number, form: FormState): string[] {
       // 직접 입력한 금액의 경영 연수 — ⑧·⑫와 같은 술어
       const fbYears = familyBusinessYearsIssue(familyBusinessSent, form.decedentType);
       if (fbYears) errors.push(fbYears.message);
+      // 추가 가업의 규모·매출 — ⑧·⑫와 같은 함수
+      const fbItems = [...form.estateItems, ...form.stockItems];
+      for (const iss of additionalBusinessSizeIssues(familyBusinessSent, fbItems, form.deathDate || undefined))
+        errors.push(iss.message);
     }
     // 연부연납 (§71·§72) — 활성 시 희망기간·미래율 검증
     if (form.installmentEnabled) {

@@ -38,6 +38,8 @@ import { parseResidentNumber } from "@/lib/calc/resident-number";
 import { isPassportNumber } from "@/lib/calc/resident-number";
 import { withResidentNumberBirthDate } from "@/lib/calc/heir-birth-date";
 import { residentNumberEditPatch } from "@/lib/calc/heir-birth-date";
+import { RENOUNCE_WITHOUT_TOGGLE_HOWTO } from "@/lib/calc/renounce-without-toggle-guide";
+import { RENOUNCE_WHOLE_RANK_UNSUPPORTED } from "@/lib/calc/renounce-without-toggle-guide";
 
 // ============================================================
 // 관계 메타 (라벨은 공유 모듈에서 import)
@@ -603,6 +605,13 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           checked={heir.isHeir === false}
           onCheckedChange={(v) => set({ isHeir: v ? false : undefined })}
         />
+      )}
+
+      {/* 「상속포기」 칸이 없는 상속인 — 손자녀(수유자)·4촌·대습상속인 */}
+      {isStatutory && (isLegatee || isSubstituteEligible) && (
+        <p className="text-xs text-muted-foreground" data-testid={`heir-renounce-without-toggle-${index}`}>
+          상속을 포기했으면 이 {RENOUNCE_WITHOUT_TOGGLE_HOWTO} {RENOUNCE_WHOLE_RANK_UNSUPPORTED}
+        </p>
       )}
 
       {/* 상속인 여부 — "기타(other)" 전용 (대습 아닌 일반 기타).

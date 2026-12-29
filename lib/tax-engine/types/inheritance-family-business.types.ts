@@ -147,10 +147,17 @@ export interface FamilyBusinessInheritanceInput {
     estateItemIds?: string[];
     /** 표시용 라벨 (예: "B 제조법인"). 계산 미사용. */
     label?: string;
-    /** 이 가업의 규모 — 2016년 상속만 묻는다(⑧·⑫가 요구). 그 밖의 시기는 읽지 않는다 */
+    /** 이 가업의 규모 — 기업마다 판정한다(⑧·⑫가 요구). 공제액 직접 입력은 묻지 않는다 */
     enterpriseSize?: "sme" | "medium";
     /** 2016년 상속의 중견기업 — 주 가업의 `scaleUpFromSmeConfirmed`와 같은 확인 */
     scaleUpFromSmeConfirmed?: boolean;
+    /** 자산총액(중소) · 직전 3개 사업연도 평균 매출(중견) · 직전 사업연도 매출(중견, 2016.12.31. 이전) — 주 가업의 같은 이름 칸과 뜻이 같다 */
+    totalAssets?: number;
+    averageRevenue3Y?: number;
+    priorYearRevenue?: number;
+    /** 이 가업의 기회발전특구 두 요건 (상증령 §15㉕ 후단 — 기업별 판단) */
+    isInOpportunityDevelopmentZone?: boolean;
+    ofzWorkforceRatio50PlusMet?: boolean;
   }>;
 
   // ─ §18의2② 중견기업 외 상속재산 비율 가드 (200%) ─
@@ -258,6 +265,10 @@ export interface FamilyBusinessUnit {
   value: number;
   /** 표시용 라벨 */
   label?: string;
+  /** 0 = 주 가업, k = 추가 가업 k번째 */
+  businessKey?: number;
+  /** 이 기업의 기회발전특구 요건 충족 (상증령 §15㉕) */
+  ofzExempt?: boolean;
 }
 
 /** 복수가업 순차공제 명세 행 (영위연수 내림차순 1행 = 1기업) */
@@ -274,6 +285,9 @@ export interface MultipleFamilyBusinessLineItem {
   /** 공제액 = Min(잔여 총한도, 가업가액, 개별한도) */
   deduction: number;
   label?: string;
+  /** 0 = 주 가업, k = 추가 가업 k번째 — 옛 저장 결과에는 없다 */
+  businessKey?: number;
+  ofzExempt?: boolean;
 }
 
 /**
@@ -297,8 +311,10 @@ export interface MultipleFamilyBusinessResult {
 export interface FamilyBusinessMediumGuard {
   /** 판정한 가업상속인 */
   heirId?: string;
-  /** 이 사람의 가업상속 재산가액 — 0이면 넘어도 뺄 몫이 없다 */
+  /** 이 사람의 가업상속 재산가액 (상증령 §15⑥2호 — 남은 가업 전부) */
   familyBusinessValue?: number;
+  /** 그중 중견기업 몫 — 200%를 넘으면 이것만 뺀다. 0이면 뺄 몫이 없다 */
+  mediumValue?: number;
   /** 가업외 상속재산을 직접 입력한 금액으로 판정했다 */
   typedOtherEstate?: boolean;
   /** 증여세액공제를 뺀 세액으로 비교하면 결과가 달라진다 (확인 필요 고지용) */
@@ -333,10 +349,12 @@ export interface FamilyBusinessAssetShare {
   weights: Record<string, number>;
   /** 사람별 가액 (합 = netValue) */
   byHeir: Record<string, number>;
+  /** 이 자산에서 공제를 받는 사람이 전체(`heirIds`)와 다를 때 — 중견기업 200% 배제 */
+  receiverIds?: string[];
 }
 
 export interface FamilyBusinessHeirShareDetail {
-  /** 공제를 받는 가업상속인 (첫 번째 = 지정한 사람) — 200% 판정에서 빠진 사람은 제외 */
+  /** 공제를 받는 가업상속인 (첫 번째 = 지정한 사람) — 200%를 넘어 받는 공제가 없는 사람은 제외 */
   heirIds: string[];
   /** 가업으로 분류한 자산 전체의 가액 */
   grossValue: number;
@@ -393,14 +411,18 @@ export interface FamilyBusinessDeductionDetail {
    * 이 경우 deduction = totalDeduction, appliedCap = totalCap, finalValue = 전체 가업가액 합.
    */
   multipleBusinessDetail?: MultipleFamilyBusinessResult;
-  /** 2016년 「규모의 확대 등」 확인이 없어 뺀 가업 — 뺀 것이 있을 때만 */
-  excludedBusinesses?: Array<{ label: string; reason: FamilyBusinessIneligibleReason }>;
+  /** 기업별 판정에서 뺀 가업 — 뺀 것이 있을 때만. 사유가 둘이면 두 행 */
+  excludedBusinesses?: Array<{ label: string; reason: FamilyBusinessIneligibleReason; enterpriseSize?: "medium" }>;
+  /** 뺀 가업 — 0 = 주 가업, k = 추가 가업 k번째 */
+  excludedBusinessKeys?: number[];
   /** 뺀 가업의 재산 — 부표·이력 후보·사후관리에서 뺀다 */
   excludedEstateItemIds?: string[];
   /** 주 가업을 뺐을 때 — 부표의 상호를 적을 첫 추가 가업 */
-  substituteBusiness?: { label?: string; estateItemIds: string[] };
+  substituteBusiness?: { label?: string; estateItemIds: string[]; businessKey?: number };
+  /** 중소·중견이 섞인 채 200%를 판정했다 (확인 필요 고지용) */
+  mixedSizeGuard?: boolean;
   /**
-   * 기회발전특구 특례 활성 여부 (상증령 §15㉕).
+   * 기회발전특구 특례 활성 여부 (상증령 §15㉕) — 남은 기업이 모두 특구일 때.
    * true 시 heirCEOWithinTwoYears 요건 면제 적용. UI 결과 카드에 emerald tone 안내.
    */
   ofzExemptionActive?: boolean;

@@ -141,7 +141,7 @@ function receivedRatio(heirShare: unknown, itemId: unknown): number | undefined 
   const share = heirShare as FamilyBusinessHeirShareDetail | undefined;
   const asset = share?.assets?.find((a) => a.estateItemId === itemId);
   if (!share || !asset || asset.weightTotal <= 0) return undefined;
-  return share.heirIds.reduce((sum, id) => sum + (asset.weights[id] ?? 0), 0) / asset.weightTotal;
+  return (asset.receiverIds ?? share.heirIds).reduce((sum, id) => sum + (asset.weights[id] ?? 0), 0) / asset.weightTotal;
 }
 
 /**

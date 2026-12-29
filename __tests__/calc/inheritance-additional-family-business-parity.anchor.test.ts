@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { collectStepErrors } from "@/components/calc/InheritanceTaxFormErrors";
+import { INITIAL_FORM, type FormState } from "@/components/calc/inheritance/shared";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir, InheritanceDeductionInput, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
@@ -20,9 +22,9 @@ const FB: FamilyBusinessInheritanceInput = {
 
 type Row = NonNullable<FamilyBusinessInheritanceInput["additionalFamilyBusinesses"]>[number];
 
-function run(di: Partial<InheritanceDeductionInput>, row: Row) {
+function run(di: Partial<InheritanceDeductionInput>, row: Row, deathDate = "2026-06-01") {
   const input = {
-    decedentType: "resident", deathDate: "2026-06-01", estateItems: [factory("공장"), factory("창고")], heirs, funeralExpense: 0,
+    decedentType: "resident", deathDate, estateItems: [factory("공장"), factory("창고")], heirs, funeralExpense: 0,
     funeralIncludesBongan: false, debts: 0, debtItems: [], preGiftsWithin10Years: [],
     deductionInput: { heirs, familyBusiness: { ...FB, additionalFamilyBusinesses: [row] }, ...di }, creditInput: { isFiledOnTime: true },
   } as InheritanceTaxInput;
@@ -72,5 +74,51 @@ describe("규칙", () => {
     const { screen, server } = run(di, underTenWithValue);
     expect(screen).toContain("영위 10년 미만은 가업이 아닙니다");
     expect(server).toContain(screen);
+  });
+});
+
+/** 추가 가업마다 규모 칸 (상증법 §18의2① 기업별) — ⑧·⑫·4단계 진행이 같은 문구 */
+describe("추가 가업의 규모·매출", () => {
+  const base: Row = { operatingYears: 20, businessValue: 0, estateItemIds: ["창고"] };
+  const stepErrors = (row: Row, deathDate: string, over: Partial<FormState> = {}) =>
+    collectStepErrors(4, {
+      ...INITIAL_FORM, decedentType: "resident", deathDate, heirs, estateItems: [factory("공장"), factory("창고")],
+      familyBusiness: { ...FB, additionalFamilyBusinesses: [row] }, ...over,
+    }).filter((m) => m.startsWith("추가 가업"));
+
+  it.each<[string, string, Row, string]>([
+    ["규모 미선택", "2026-06-01", base, "enterpriseSize"],
+    ["중소 자산총액 빈칸", "2026-06-01", { ...base, enterpriseSize: "sme" }, "totalAssets"],
+    ["중견 평균 매출 빈칸", "2026-06-01", { ...base, enterpriseSize: "medium", priorYearRevenue: 1 * E }, "averageRevenue3Y"],
+    ["2016년 중견 직전 매출 빈칸", "2016-06-01", { ...base, enterpriseSize: "medium", averageRevenue3Y: 1 * E }, "priorYearRevenue"],
+  ])("%s — 막고, 세 곳의 문구가 같다", (_name, death, row, field) => {
+    const { screen, server } = run({}, row, death);
+    expect(screen).toMatch(/^추가 가업 1 — /);
+    expect(server).toEqual([screen]);
+    expect(stepErrors(row, death)).toEqual([screen]);
+    const parsed = inheritanceTaxInputSchema.safeParse({
+      decedentType: "resident", deathDate: death, estateItems: [factory("공장"), factory("창고")], heirs, funeralExpense: 0,
+      funeralIncludesBongan: false, debts: 0, debtItems: [], preGiftsWithin10Years: [],
+      deductionInput: { heirs, familyBusiness: { ...FB, additionalFamilyBusinesses: [row] } }, creditInput: { isFiledOnTime: true },
+    });
+    expect(parsed.error!.issues[0].path.join(".")).toBe(`deductionInput.familyBusiness.additionalFamilyBusinesses.0.${field}`);
+  });
+
+  it("채우면 통과", () => {
+    const rows: [string, Row][] = [
+      ["2026-06-01", { ...base, enterpriseSize: "sme", totalAssets: 1 * E }],
+      ["2026-06-01", { ...base, enterpriseSize: "medium", averageRevenue3Y: 1 * E }],
+      ["2016-06-01", { ...base, enterpriseSize: "medium", priorYearRevenue: 1 * E }],
+    ];
+    for (const [death, row] of rows) {
+      expect(run({}, row, death)).toEqual({ screen: null, server: [] });
+      expect(stepErrors(row, death)).toEqual([]);
+    }
+  });
+
+  it("공제액 직접 입력·연수만 있는 행은 묻지 않는다", () => {
+    expect(stepErrors(base, "2026-06-01", { familyBusinessDirectAmount: "500000000" })).toEqual([]);
+    expect(stepErrors({ operatingYears: 20, businessValue: 0 }, "2026-06-01")).toEqual([]);
+    for (const [, di] of MODES.slice(2)) expect(run(di, base)).toEqual({ screen: null, server: [] });
   });
 });

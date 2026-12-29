@@ -30,6 +30,7 @@ import { isLumpSumFixedByLateFiling } from "@/lib/tax-engine/deductions/inherita
 import { isSpouseSoleHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { useMemo, useState } from "react";
 import { FarmingEligibilitySection } from "./FarmingEligibilitySection";
+import { needsFarmingWholeReceiptConfirm } from "@/lib/calc/farming-asset-eligibility";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -388,6 +389,20 @@ export function Step4({
                   ))}
                 </ul>
               )}
+              {/* 2016.2.5. 전 + 합산에 넣는 분류 자산 없이 직접 입력 — 누가 받았는지 알 수 없어 확인해야 공제한다(엔진과 같은 술어) */}
+              {form.decedentType !== "non_resident" &&
+                parseAmount(form.farmingAssetValue) > 0 &&
+                needsFarmingWholeReceiptConfirm(farmingAllItems, form.farming?.type, form.deathDate) && (
+                  <div data-testid="farming-whole-receipt-confirm">
+                    <ToggleCard
+                      tone="amber"
+                      title="영농상속재산 전부를 영농에 종사하는 상속인이 받았습니다"
+                      description="2016.2.5. 전 상속의 요건입니다(구 상증령 §16①, 법인 영농 주식은 1명). 합산에 넣는 영농 분류 재산이 없어 확인이 필요합니다. 끄면 공제 0원."
+                      checked={form.farmingWholeReceiptConfirmed ?? false}
+                      onCheckedChange={(v) => set({ farmingWholeReceiptConfirmed: v })}
+                    />
+                  </div>
+                )}
               {/* 요건 입력(§18의3 + 시행령 §16) — 2026-09-11 배선 복구.
                   왜 사라져 있었는지는 FarmingEligibilitySection 파일 상단에 있다. */}
               <FarmingEligibilitySection

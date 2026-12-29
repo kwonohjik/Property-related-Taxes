@@ -111,6 +111,8 @@ export interface FormState extends AppraisalFeeFormFields {
   netFinancialAssets: string;
   cohabitHouseStdPrice: string;
   farmingAssetValue: string;
+  /** 2016.2.5. 전 + 영농 분류 자산 없음 — 「전부를 영농 상속인이 받았다」 확인 칸. 옛 이력에는 없다(= 꺼짐) */
+  farmingWholeReceiptConfirmed: boolean;
   familyBusinessValue: string;
   familyBusinessYears: string;
   // Phase D·E
@@ -362,6 +364,7 @@ export const INITIAL_FORM: FormState = {
   netFinancialAssets: "",
   cohabitHouseStdPrice: "",
   farmingAssetValue: "",
+  farmingWholeReceiptConfirmed: false,
   familyBusinessValue: "",
   familyBusinessYears: "",
   familyBusinessDirectAmount: "",

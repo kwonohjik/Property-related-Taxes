@@ -1,6 +1,6 @@
 /**
  * E2E: 2016년 상속의 가업상속공제 — 중견기업은 「규모의 확대 등」을 확인해야 공제한다 (상증법 §18②1).
- * 추가 가업은 기업 규모를 고르기 전에는 계산을 막는다. 이력 「수정」 경로로 폼을 채운다.
+ * 추가 가업은 기업 규모와 그 규모의 금액(자산총액·직전 사업연도 매출액)을 넣기 전에는 계산을 막는다. 이력 「수정」 경로로 폼을 채운다.
  */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -86,6 +86,7 @@ test("추가 가업 — 규모를 골라야 계산되고, 확인하지 않은 �
   await expect(page.getByTestId("inheritance-step-error")).toContainText("추가 가업 1 — 기업 규모");
 
   await page.getByTestId("fb-additional-size-0").getByRole("radio", { name: "중소기업" }).click();
+  await page.getByTestId("fb-additional-size-0").getByRole("textbox", { name: "이 가업의 자산총액 (원)" }).fill(String(1000 * E));
   await expect(page.getByTestId("fb-main-excluded-note")).toBeVisible();
 
   const body = await calculate(page);
@@ -97,6 +98,7 @@ test("추가 가업 — 규모를 골라야 계산되고, 확인하지 않은 �
 
   await back(page);
   await page.getByTestId("fb-additional-size-0").getByRole("radio", { name: "중견기업" }).click();
+  await page.getByTestId("fb-additional-size-0").getByRole("textbox", { name: "이 가업의 직전 사업연도 매출액 (원)" }).fill(String(2000 * E));
   await page.getByTestId("fb-additional-size-0").getByRole("switch", { name: TITLE }).click();
   const group = page.getByTestId("step4-group-deduction");
   await group.getByRole("switch", { name: TITLE }).first().click();

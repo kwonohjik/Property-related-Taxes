@@ -150,3 +150,137 @@ describe("가업 사후관리 링크 — 당초 신고 내용", () => {
     expect(screen.getByTestId("postmgmt-original-tax-base").textContent).toBe("500,000,000");
   });
 });
+
+/** 가업이 둘 이상 — 링크에 기업별 공제분을 숫자로만 싣고, 계산기는 위반한 기업의 공제분만 산입한다 */
+describe("가업 사후관리 링크 — 가업 둘", () => {
+  afterEach(() => {
+    cleanup();
+    mockParams = new URLSearchParams();
+  });
+
+  const E = 100_000_000;
+  const A: Heir = { id: "A", relation: "child", name: "A", birthDate: "1980-01-01", isHeir: true };
+  const asset = (id: string, value: number) =>
+    ({ id, category: "real_estate_building" as const, name: id, marketValue: value, areaSqm: 1000, familyBusinessCategory: "business_real_estate" as const });
+
+  function twoBusinessResult(): InheritanceTaxResult {
+    return calcInheritanceTax({
+      decedentType: "resident", deathDate: "2026-06-01", heirs: [A], funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+      debtItems: [], preGiftsWithin10Years: [],
+      estateItems: [asset("공장", 100 * E), asset("창고", 50 * E), { id: "현금", category: "cash", name: "현금", marketValue: 50 * E }],
+      deductionInput: {
+        heirs: [A],
+        familyBusiness: {
+          businessType: "individual", operatingYears: 30, enterpriseSize: "sme", totalAssets: 1000 * E, averageRevenue3Y: 2000 * E,
+          isEligibleIndustry: true, decedentCEORequirementMet: true, heirIsAdult: true, heirTwoYearEngagement: true,
+          heirOfficerByFilingDeadline: true, heirCEOWithinTwoYears: true, unrelatedAssetsAcknowledged: true,
+          postManagementAcknowledged: true, heirId: "A",
+          additionalFamilyBusinesses: [
+            { operatingYears: 12, businessValue: 0, estateItemIds: ["창고"], label: "비밀상호", enterpriseSize: "sme", totalAssets: 1000 * E },
+          ],
+        },
+      },
+      creditInput: { isFiledOnTime: true, priorGifts: [] },
+    });
+  }
+
+  const hrefOf = (result: InheritanceTaxResult) => {
+    render(<InheritancePostMgmtNotices result={result} />);
+    const href = screen.getByText(/가업 사후관리 추징 시뮬레이터 진입/).getAttribute("href") ?? "";
+    cleanup();
+    return href;
+  };
+  const open = (query: string) => {
+    mockParams = new URLSearchParams(query);
+    render(<FamilyBusinessPostMgmtPage />);
+  };
+  const fillDate = () => {
+    const violation = screen.getByTestId("violation-0");
+    for (const [label, value] of [["연도", "2028"], ["월", "06"], ["일", "30"]]) {
+      fireEvent.change(within(violation).getByLabelText(label), { target: { value } });
+    }
+  };
+  const calcButton = () => screen.getByRole("button", { name: "추징세액 계산" }) as HTMLButtonElement;
+
+  it("TBM-LINK-6 기업을 골라야 계산하고, 고른 기업의 공제분만 산입한다", () => {
+    const href = hrefOf(twoBusinessResult());
+    expect(decodeURIComponent(href)).toContain("&biz=0:30:10000000000:0,1:12:5000000000:0");
+    expect(decodeURIComponent(href)).not.toContain("비밀상호");
+
+    open(href.split("?")[1]);
+    expect(screen.getByTestId("fb-postmgmt-units").textContent).toContain("추가 가업 1 · 12년 · 공제 5,000,000,000원");
+    expect(screen.queryByLabelText("가업상속공제 적용액 (추징 원금)")).toBeNull();
+    fillDate();
+    expect(calcButton().disabled).toBe(true);
+    expect(screen.getByTestId("fb-postmgmt-input-error").textContent).toBe("위반한 기업을 고르세요.");
+
+    const violation = screen.getByTestId("violation-0");
+    fireEvent.click(violation.querySelector('input[name="violation-business-0"][value="1"]')!);
+    fireEvent.change(screen.getByLabelText("추가 가업 1 — 상속개시일 현재 가업용자산 가액"), { target: { value: "4000000000" } });
+    fireEvent.change(screen.getByLabelText("이번에 처분한 자산의 가액"), { target: { value: "2000000000" } });
+    fireEvent.click(calcButton());
+    // 50억 × 20/40 = 25억 산입 × 50% = 12.5억
+    expect(screen.getByTestId("fb-postmgmt-net").textContent).toBe("1,250,000,000");
+    expect(screen.getByTestId("fb-postmgmt-confirm-needed").textContent).toContain("위반한 기업에서 공제받은 금액만");
+    expect(screen.getByTestId("fb-postmgmt-disposal-summary").textContent).toContain("추가 가업 1 처분 누계 50.00%");
+  });
+
+  const QUERY = (ofzMain: 0 | 1) =>
+    "originalDeduction=15000000000&deathDate=2026-06-01&filingDeadline=2026-12-31" +
+    "&estateValue=19995000000&rawDeduction=15500000000&deductionLimit=19995000000&appraisalFee=0" +
+    `&biz=0:30:10000000000:${ofzMain},1:12:5000000000:0`;
+  const pickBusiness = (key: number) =>
+    fireEvent.click(screen.getByTestId("violation-0").querySelector(`input[name="violation-business-0"][value="${key}"]`)!);
+  const net = () => screen.getByTestId("fb-postmgmt-net").textContent;
+
+  it("TBM-LINK-9 기회발전특구 칸은 기업마다 — 링크의 특구 가업만 대표이사 미종사가 면제된다", () => {
+    open(QUERY(1));
+    fillDate();
+    fireEvent.click(screen.getByTestId("violation-0").querySelector('input[value="business_cessation"]')!);
+    pickBusiness(0);
+    fireEvent.click(calcButton());
+    expect(net()).toBe("0");
+    pickBusiness(1);
+    fireEvent.click(calcButton());
+    expect(net()).toBe("2,500,000,000");
+  });
+
+  it("TBM-LINK-10 종전 부과분도 기업마다 받는다", () => {
+    open(QUERY(0));
+    fillDate();
+    pickBusiness(1);
+    fireEvent.click(within(screen.getByTestId("fb-postmgmt-prior-assessed")).getByRole("switch"));
+    expect(screen.queryByLabelText("종전에 부과받은 처분 자산의 가액 합계")).toBeNull();
+    fireEvent.change(screen.getByLabelText("이번에 처분한 자산의 가액"), { target: { value: "400000000" } });
+    fireEvent.change(screen.getByLabelText("추가 가업 1 — 종전에 부과받은 처분 자산의 가액"), { target: { value: "2000000000" } });
+    fireEvent.change(screen.getByLabelText("추가 가업 1 — 상속개시일 현재 가업용자산 가액"), { target: { value: "4000000000" } });
+    fireEvent.click(calcButton());
+    // 50억 × 4/40 = 5억 산입 × 50%
+    expect(net()).toBe("250,000,000");
+  });
+
+  it.each([
+    ["합계 불일치", "0:30:10000000000:0,1:12:4000000000:0"],
+    ["형식 오류", "0:30:10000000000,1:12:5000000000:0"],
+    ["기업 중복", "0:30:10000000000:0,0:12:5000000000:0"],
+  ])("TBM-LINK-7 biz %s — 합계 공제액 하나로 계산한다", (_label, biz) => {
+    open(`originalDeduction=15000000000&deathDate=2026-06-01&filingDeadline=2026-12-31&biz=${biz}`);
+    expect(screen.queryByTestId("fb-postmgmt-units")).toBeNull();
+    expect(screen.getByLabelText("가업상속공제 적용액 (추징 원금)")).toBeTruthy();
+  });
+
+  it("TBM-LINK-8 기업별 정보가 없는 저장 결과 — 종전 링크 + 다시 계산 안내", () => {
+    const saved = structuredClone(twoBusinessResult());
+    delete saved.familyBusinessPostMgmtMeta!.businesses;
+    for (const li of saved.deductionDetail.familyBusinessDetail!.multipleBusinessDetail!.lineItems) {
+      delete li.businessKey;
+      delete li.ofzExempt;
+    }
+    render(<InheritancePostMgmtNotices result={saved} />);
+    expect(screen.getByTestId("fb-postmgmt-recalc-for-business").textContent).toContain("다시 계산하면");
+    expect(screen.getByText(/가업 사후관리 추징 시뮬레이터 진입/).getAttribute("href")).not.toContain("biz=");
+    cleanup();
+    render(<InheritancePostMgmtNotices result={twoBusinessResult()} />);
+    expect(screen.queryByTestId("fb-postmgmt-recalc-for-business")).toBeNull();
+  });
+});

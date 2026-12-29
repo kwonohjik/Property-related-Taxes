@@ -29,7 +29,6 @@ import {
   FAMILY_BUSINESS_CAP_20Y,
   FAMILY_BUSINESS_CAP_30Y,
   FAMILY_BUSINESS_OTHER_ESTATE_RATIO,
-  FAMILY_BUSINESS_SCALE_THRESHOLD,
 } from "../types/inheritance-gift.types";
 import {
   violatesSoleSuccessor,
@@ -38,15 +37,29 @@ import {
   familyBusinessTotal,
   familyBusinessValuesFor,
   resolveFamilyBusinessHeirIds,
+  buildFamilyBusinessHeirShare,
 } from "./family-business-value";
-import { FB_FRAUD_FROM, OFZ_POSTMGMT_FROM } from "../credits/family-business-postmgmt-input";
-import { isUsedAdditionalBusiness, lacksScaleUpConfirmation, scaleUpExclusion } from "./family-business-scale-up";
-import type { FamilyBusinessHeirShareDetail } from "../types/inheritance-family-business.types";
+import { FB_FRAUD_FROM } from "../credits/family-business-postmgmt-input";
+import { lacksScaleUpConfirmation } from "./family-business-scale-up";
+import {
+  assetsOutsideSoleSuccessorCheck,
+  exceedsEnterpriseSize,
+  isOfzExemptBusiness,
+  isPerBusinessReason,
+  judgeFamilyBusinesses,
+  substituteCandidate,
+  type FamilyBusinessExclusionReason,
+} from "./family-business-per-business";
 
 export { deriveFamilyBusinessValue, resolveFamilyBusinessAssetValue } from "./family-business-value";
-export { appliesScaleUpRequirement, scaleUpExclusion } from "./family-business-scale-up";
-
-const SCALE_UP_REASON = "scale_up_from_sme_unconfirmed";
+export { appliesScaleUpRequirement } from "./family-business-scale-up";
+export {
+  appliesFamilyBusinessOfzException,
+  getMediumRevenueThresholdByDate,
+  usesPriorYearRevenue,
+  hasMediumRevenueWordingGap,
+  FB_3Y_REVENUE_DECREE_FROM,
+} from "./family-business-per-business";
 
 // 요건 자동판정(Phase 1) — re-export로 import 사이트 단일화 (eligibility-autoderive)
 export {
@@ -152,6 +165,8 @@ export function calcMultipleFamilyBusinessDeduction(
       remainingTotalCapBefore,
       deduction,
       label: u.label,
+      businessKey: u.businessKey,
+      ofzExempt: u.ofzExempt,
     };
   });
 
@@ -159,46 +174,9 @@ export function calcMultipleFamilyBusinessDeduction(
   return { totalCap, lineItems, totalDeduction };
 }
 
-/**
- * 중견기업 매출 임계 — 상속개시일 시기별 (상증령 §15②3 개정연혁, 계획서 §5-6 / PDF 367p).
- *
- * deathDate 미입력·2011 이전 → 현행 5천억 fallback (회귀 0).
- *   2023.1.1.~ 5천억 / 2022 4천억 / 2014~2021 3천억 / 2013 2천억 / 2011~2012 1500억.
- * (중소기업 자산총액 5천억(§15①3)은 별도 — 본 헬퍼는 중견 매출 전용.)
- */
-export function getMediumRevenueThresholdByDate(deathDate?: string): number {
-  if (!deathDate) return FAMILY_BUSINESS_SCALE_THRESHOLD;
-  if (deathDate >= "2023-01-01") return 500_000_000_000; // 5천억
-  if (deathDate >= "2022-01-01") return 400_000_000_000; // 4천억
-  if (deathDate >= "2014-01-01") return 300_000_000_000; // 3천억
-  if (deathDate >= "2013-01-01") return 200_000_000_000; // 2천억
-  if (deathDate >= "2011-01-01") return 150_000_000_000; // 1500억
-  return FAMILY_BUSINESS_SCALE_THRESHOLD; // 2011 이전 미모델 → 현행 fallback
-}
-
 /** 조세포탈·회계부정 배제(구 §18⑨·현 §18의2⑧1호) — 법률 제16846호 부칙 §4: 2020.1.1. 이후 상속개시분부터. 화면·엔진 공용 */
 export function appliesFamilyBusinessTaxFraudRule(deathDate: string | undefined): boolean {
   return !deathDate || deathDate >= FB_FRAUD_FROM;
-}
-
-/** 기회발전특구 대표이사 취임 요건 면제(상증령 §15㉕) — 대통령령 제34267호 부칙 §2. 화면·엔진 공용 */
-export function appliesFamilyBusinessOfzException(deathDate: string | undefined): boolean {
-  return !deathDate || deathDate >= OFZ_POSTMGMT_FROM;
-}
-
-/** 법률 제14388호 부칙 §2 — 중견 매출을 3개년 평균으로 보는 것은 이 날 이후 상속부터. 그 전은 직전 사업연도 */
-const FB_3Y_REVENUE_LAW_FROM = "2017-01-01";
-/** 상증령 §15②3호(3개년 평균) 시행일 — 그 전 구간은 법과 영의 문언이 다르다 */
-export const FB_3Y_REVENUE_DECREE_FROM = "2017-02-07";
-
-/** 중견 매출 판정에 직전 사업연도 칸(priorYearRevenue)을 쓰는 상속인가. 화면·⑧·⑫·엔진 공용 */
-export function usesPriorYearRevenue(deathDate: string | undefined): boolean {
-  return !!deathDate && deathDate < FB_3Y_REVENUE_LAW_FROM;
-}
-
-/** 법은 3개년 평균, 시행 중이던 영은 직전 사업연도를 적은 구간 (2017.1.1.~2.6.) */
-export function hasMediumRevenueWordingGap(deathDate: string | undefined): boolean {
-  return !!deathDate && deathDate >= FB_3Y_REVENUE_LAW_FROM && deathDate < FB_3Y_REVENUE_DECREE_FROM;
 }
 
 /**
@@ -235,19 +213,8 @@ export function evaluateFamilyBusinessEligibility(
   if (!input.isEligibleIndustry) reasons.push("industry_not_eligible");
 
   // 상증령 §15①3·②3 기업 규모
-  if (input.enterpriseSize === "sme") {
-    // 중소기업 — 자산총액 5천억 미만 (§15①3, 현행)
-    if ((input.totalAssets ?? 0) >= FAMILY_BUSINESS_SCALE_THRESHOLD) {
-      reasons.push("enterprise_size_exceeded");
-    }
-  } else {
-    // 중견기업 — 매출 임계(시기별). 2016.12.31.까지 직전 사업연도, 2017.1.1.부터 3개년 평균
-    const revenue = usesPriorYearRevenue(input.deathDate) ? input.priorYearRevenue : input.averageRevenue3Y;
-    if ((revenue ?? 0) >= getMediumRevenueThresholdByDate(input.deathDate)) {
-      reasons.push("enterprise_size_exceeded");
-    }
-  }
-  if (lacksScaleUpConfirmation(input, input.deathDate)) reasons.push(SCALE_UP_REASON);
+  if (exceedsEnterpriseSize(input, input.deathDate)) reasons.push("enterprise_size_exceeded");
+  if (lacksScaleUpConfirmation(input, input.deathDate)) reasons.push("scale_up_from_sme_unconfirmed");
 
   // 피상속인 요건 — 상증령 §15③1호
   //   corporate 한정: 가목 지분 (decedentMajorShareholdingMet — UI가 isListedOnExchange hint로 40%/20% 판정)
@@ -266,10 +233,7 @@ export function evaluateFamilyBusinessEligibility(
     if (!input.heirOfficerByFilingDeadline) reasons.push("heir_officer_not_appointed");
     // 라목 (2년 내 대표이사 취임) — 기회발전특구 특례 적용 시 면제 (상증령 §15㉕)
     //   요건: 본사 특구 소재·이전 (1호) AND 상시근무인원 50%+ (2호) 모두 충족
-    const ofzExempted = appliesFamilyBusinessOfzException(input.deathDate)
-      && input.isInOpportunityDevelopmentZone === true
-      && input.ofzWorkforceRatio50PlusMet === true;
-    if (!ofzExempted && !input.heirCEOWithinTwoYears) reasons.push("heir_ceo_not_scheduled");
+    if (!isOfzExemptBusiness(input, input.deathDate) && !input.heirCEOWithinTwoYears) reasons.push("heir_ceo_not_scheduled");
   }
 
   return { eligible: reasons.length === 0, reasons };
@@ -329,58 +293,75 @@ export function calcFamilyBusinessDeductionPhase2(args: {
   const elig = evaluateFamilyBusinessEligibility(input);
   const reasons = [...elig.reasons];
 
-  // OFZ 특례 활성 여부 (상증령 §15㉕ — 결과 detail 메타 노출용)
-  const ofzExemptionActive = appliesFamilyBusinessOfzException(input.deathDate)
-    && input.isInOpportunityDevelopmentZone === true
-    && input.ofzWorkforceRatio50PlusMet === true;
-
-  // 2) 가업상속인과 받은 몫 — 2016년 확인되지 않은 기업의 재산은 가업재산이 아니다
+  // 2) 가업상속인과 기업별 판정 — 빠진 기업의 재산은 가업재산이 아니다
   const heirIds = heirs ? resolveFamilyBusinessHeirIds(heirs, input, input.deathDate) : [];
   if (heirs && heirIds.length === 0 && input.heirIsStatutory !== false) reasons.push("heir_not_designated");
   const allShares = heirs ? familyBusinessAssetShares(estateItems, heirs, input.deathDate) : [];
   const familyAssetIds = (estateItems ?? []).filter((e) => e.familyBusinessCategory !== undefined).map((e) => e.id);
-  const scaleUp = scaleUpExclusion(input, input.deathDate, familyAssetIds);
-  const unconfirmedIds = new Set([...scaleUp.mainAssetIds, ...scaleUp.additionalAssetIds]);
-  const confirmedShares = allShares.filter((a) => !unconfirmedIds.has(a.estateItemId));
-  // 주 가업을 추가 가업으로 대신하면 직접 입력값을 쓰지 않으므로, 입력값이 있어도 자산 카드로 판정한다
-  const manualUsed = manualValue !== undefined && !(scaleUp.main && scaleUp.substitute);
-  if (!manualUsed && violatesSoleSuccessor(confirmedShares, heirIds[0], input.deathDate)) reasons.push("heir_not_sole_successor");
+  const additional = input.additionalFamilyBusinesses ?? [];
+  const judged = judgeFamilyBusinesses(input, input.deathDate, familyAssetIds);
+  const mainBusiness = judged[0];
 
-  // 3) 200% 판정 (중견기업) — 넘은 사람이 받은 몫만 뺀다(법 §18의2② 「해당 상속인이 상속받거나 받을 가업상속재산」)
+  // 2-1) 200% 판정 (중견기업) — 넘은 사람이 받은 중견 몫만 뺀다(법 §18의2② 「해당 상속인이 상속받거나 받을 가업상속재산」)
   const guards = args.mediumGuards ?? [];
   const exceededIds = new Set(guards.filter((g) => g.exceeded).map((g) => g.heirId));
   const includedIds = heirIds.filter((id) => !exceededIds.has(id));
-  if (guards.length > 0 && guards.every((g) => g.exceeded)) reasons.push("medium_other_estate_exceeds_200pct");
+  const passed = judged.filter((b) => b.reasons.length === 0);
+  const mixedSizeGuard = guards.length > 0 && passed.some((b) => b.medium) && passed.some((b) => !b.medium);
+  // 「전원 초과」는 중견 몫이 있는 사람만 본다 — 몫 0인 대표(첫 번째)의 판정 행이 누구를 골랐는지에 따라 결과를 바꾸면 안 된다
+  const holders = guards.filter((g) => (g.mediumValue ?? g.familyBusinessValue) !== 0);
+  const allExceeded = holders.length > 0 && holders.every((g) => g.exceeded);
+  if (allExceeded) for (const b of passed) if (b.medium) b.reasons.push("medium_other_estate_exceeds_200pct");
 
-  // 3-1) 기업마다 판정 — 다른 사유가 없고 남는 가업이 있으면 주 가업만 뺀다
-  const substitute = reasons.every((r) => r === SCALE_UP_REASON) ? scaleUp.substitute : undefined;
+  // 2-2) 구 상증령의 「1명 전부」 — 남는 기업의 재산으로 본다
+  const candidate = mainBusiness.reasons.length > 0 ? substituteCandidate(judged) : undefined;
+  // 중견 주 가업이 200%에 걸리거나, 다른 사유로 빠지는데 대신할 가업이 없으면 공제 전체의 사유에도 적는다
+  if (allExceeded && mainBusiness.medium && !(candidate && reasons.every(isPerBusinessReason))) {
+    reasons.push("medium_other_estate_exceeds_200pct");
+  }
+  const excludedAssets = assetsOutsideSoleSuccessorCheck(judged, candidate !== undefined);
+  // 주 가업을 추가 가업으로 대신하면 직접 입력값을 쓰지 않으므로, 입력값이 있어도 자산 카드로 판정한다
+  const manualUsed = manualValue !== undefined && !candidate;
+  if (!manualUsed && violatesSoleSuccessor(allShares.filter((a) => !excludedAssets.has(a.estateItemId)), heirIds[0], input.deathDate)) {
+    reasons.push("heir_not_sole_successor");
+  }
+
+  // 3) 기업 하나에만 걸리는 사유뿐이고 남는 가업이 있으면 주 가업만 뺀다
+  const substitute = candidate && reasons.every(isPerBusinessReason) ? additional[candidate.key - 1] : undefined;
   if (substitute) reasons.length = 0;
-  const excludedIds = new Set([...scaleUp.additionalAssetIds, ...(substitute ? scaleUp.mainAssetIds : [])]);
+  const excluded = judged.filter((b) => (b.key === 0 ? substitute !== undefined : b.reasons.length > 0));
+  const excludedKeys = new Set(excluded.map((b) => b.key));
+  const excludedIds = new Set(excluded.flatMap((b) => b.assetIds));
   const shares = allShares.filter((a) => !excludedIds.has(a.estateItemId));
   const manualMain = substitute ? undefined : manualValue;
   const grossValue = shares.reduce((sum, a) => sum + a.netValue, 0);
+  // 특구 면제 표시 — 남은 기업이 모두 특구일 때만
+  const remaining = judged.filter((b) => !excludedKeys.has(b.key));
+  const ofzExemptionActive = remaining.length > 0 && remaining.every((b) => b.ofzExempt);
 
-  // 4) 가액 (직접 입력 > 자동 합산)
+  // 4) 가액 (직접 입력 > 자동 합산) — 중견기업 몫은 200% 이내인 사람이 받은 것만
   const counted = heirs
-    ? familyBusinessValuesFor({
-        fb: input,
-        shares: allShares,
-        heirIds,
-        ids: reasons.length === 0 ? includedIds : heirIds,
-        manualMain,
-      })
+    ? (() => {
+        const valuesFor = (ids: string[]) =>
+          familyBusinessValuesFor({ fb: input, shares: allShares, heirIds, ids, manualMain });
+        const all = valuesFor(heirIds);
+        if (reasons.length > 0) return all;
+        const within = valuesFor(includedIds);
+        const pick = (size: string | undefined) => (size === "medium" ? within : all);
+        return {
+          mainAuto: pick(input.enterpriseSize).mainAuto,
+          main: pick(input.enterpriseSize).main,
+          additional: additional.map((b, i) => pick(b.enterpriseSize).additional[i]),
+        };
+      })()
     : (() => {
         const mainAuto = deriveFamilyBusinessValue(estateItems?.filter((e) => !excludedIds.has(e.id)), input.deathDate);
-        return {
-          mainAuto,
-          main: manualMain ?? mainAuto,
-          additional: (input.additionalFamilyBusinesses ?? []).map((b) => b.businessValue),
-        };
+        return { mainAuto, main: manualMain ?? mainAuto, additional: additional.map((b) => b.businessValue) };
       })();
   const values = {
     mainAuto: substitute ? 0 : counted.mainAuto,
     main: substitute ? 0 : counted.main,
-    additional: counted.additional.map((v, i) => (scaleUp.additional[i] ? 0 : v)),
+    additional: counted.additional.map((v, i) => (excludedKeys.has(i + 1) ? 0 : v)),
   };
   if (reasons.length === 0 && grossValue > 0 && familyBusinessTotal(values) === 0) reasons.push("heir_received_nothing");
   const autoDerivedValue = values.mainAuto;
@@ -394,16 +375,15 @@ export function calcFamilyBusinessDeductionPhase2(args: {
 
   // 4-1) 복수가업 순차공제 (상증령 §15④ + 상증칙 §5) — 추가 가업 입력 + 자격 충족 시
   //   주 가업(operatingYears + finalValue) + 추가 가업을 units로 모아 순차 공제.
-  const additional = input.additionalFamilyBusinesses ?? [];
   const hasMultiple = finalEligible && additional.length > 0;
   let multipleBusinessDetail: MultipleFamilyBusinessResult | undefined;
   if (hasMultiple) {
+    const unit = (key: number, operatingYears: number, value: number, label: string | undefined, ofzExempt: boolean) =>
+      excludedKeys.has(key) ? [] : [{ operatingYears, value, label, businessKey: key, ofzExempt }];
     const units: FamilyBusinessUnit[] = [
-      ...(substitute ? [] : [{ operatingYears: input.operatingYears, value: finalValue, label: "주 가업" }]),
+      ...unit(0, input.operatingYears, finalValue, "주 가업", mainBusiness.ofzExempt),
       ...additional.flatMap((b, i) =>
-        scaleUp.additional[i]
-          ? []
-          : [{ operatingYears: b.operatingYears, value: values.additional[i], label: b.label }],
+        unit(i + 1, b.operatingYears, values.additional[i], b.label, isOfzExemptBusiness(b, input.deathDate)),
       ),
     ];
     multipleBusinessDetail = calcMultipleFamilyBusinessDeduction(units, input.deathDate);
@@ -427,27 +407,29 @@ export function calcFamilyBusinessDeductionPhase2(args: {
   // 5-1) 적용률 (소령 §163의2③ — Track 2/4 prefill). 복수가업은 전체 가업가액 합 기준 통일 산식.
   const appliedRate = effectiveFinalValue > 0 ? deduction / effectiveFinalValue : 0;
 
-  // 5-2) 2016년 확인이 없어 뺀 가업
-  const excludedBusinesses = [
-    ...(substitute ? [{ label: "주 가업", reason: SCALE_UP_REASON as FamilyBusinessIneligibleReason }] : []),
-    ...additional.flatMap((b, i) =>
-      scaleUp.additional[i] && isUsedAdditionalBusiness(b, familyAssetIds)
-        ? [{ label: b.label?.trim() || `추가 가업 ${i + 1}`, reason: SCALE_UP_REASON as FamilyBusinessIneligibleReason }]
-        : [],
-    ),
-  ];
+  // 5-2) 기업별 판정에서 뺀 가업
+  const nameOfBusiness = (key: number) => (key === 0 ? "주 가업" : additional[key - 1].label?.trim() || `추가 가업 ${key}`);
+  const excludedBusinesses = excluded.flatMap((b) =>
+    b.reasons.map((reason) => ({
+      label: nameOfBusiness(b.key),
+      reason,
+      // 규모 사유의 문구는 중소(자산총액)·중견(매출)이 다르다
+      ...(reason === "enterprise_size_exceeded" && b.medium ? { enterpriseSize: "medium" as const } : {}),
+    })),
+  );
   // 주 가업을 뺐으면 연수·규모는 남은 첫 추가 가업의 것
   const operatingYears = substitute?.operatingYears ?? input.operatingYears;
 
   // 6) breakdown
   const breakdown = buildPhase2Breakdown({
     operatingYears,
-    excluded: excludedBusinesses.map((b) => b.label),
+    excluded: excludedBusinesses,
+    mixedSizeGuard,
     autoDerivedValue,
     manualValue: manualMain,
     cap: effectiveCap,
     deduction,
-    exceeded: guards.filter((g) => g.exceeded && (!finalEligible || g.familyBusinessValue !== 0)),
+    exceeded: guards.filter((g) => g.exceeded && (!finalEligible || (g.mediumValue ?? g.familyBusinessValue) !== 0)),
     manualValueAfterExclusion,
     heirNameOf: (id) => heirs?.find((h) => h.id === id)?.name?.trim() || "가업상속인",
     finalEligible,
@@ -455,20 +437,14 @@ export function calcFamilyBusinessDeductionPhase2(args: {
     multipleBusinessDetail,
     heirShareOnly: heirs !== undefined,
   });
-  const echoIds = includedIds.length > 0 ? includedIds : heirIds;
-  const heirShare: FamilyBusinessHeirShareDetail | undefined =
-    heirIds.length > 0 && shares.length > 0
-      ? {
-          heirIds: echoIds,
-          grossValue,
-          receivedValue: shares.reduce((sum, a) => sum + echoIds.reduce((t, id) => t + (a.byHeir[id] ?? 0), 0), 0),
-          usedLegalShare: shares.some(
-            (a) => !a.allocated && echoIds.reduce((t, id) => t + (a.weights[id] ?? 0), 0) < a.weightTotal,
-          ),
-          assets: shares,
-        }
-      : undefined;
-
+  const heirShare = buildFamilyBusinessHeirShare({
+    shares,
+    heirIds,
+    includedIds: includedIds.length > 0 ? includedIds : heirIds,
+    // 중소 가업은 200%를 넘은 사람의 몫도 공제한다
+    smeAssetIds: new Set(remaining.filter((b) => !b.medium).flatMap((b) => b.assetIds)),
+    typedSmeValue: finalEligible && additional.some((b, i) => b.enterpriseSize !== "medium" && values.additional[i] > 0),
+  });
   return {
     deduction,
     detail: {
@@ -489,9 +465,12 @@ export function calcFamilyBusinessDeductionPhase2(args: {
       ...(heirShare ? { heirShare } : {}),
       multipleBusinessDetail,
       ...(excludedBusinesses.length > 0
-        ? { excludedBusinesses, excludedEstateItemIds: [...excludedIds] }
+        ? { excludedBusinesses, excludedBusinessKeys: [...excludedKeys], excludedEstateItemIds: [...excludedIds] }
         : {}),
-      ...(substitute ? { substituteBusiness: { label: substitute.label, estateItemIds: substitute.estateItemIds ?? [] } } : {}),
+      ...(substitute && candidate
+        ? { substituteBusiness: { label: substitute.label, estateItemIds: substitute.estateItemIds ?? [], businessKey: candidate.key } }
+        : {}),
+      ...(mixedSizeGuard ? { mixedSizeGuard: true } : {}),
       ofzExemptionActive: ofzExemptionActive || undefined,
       resolvedRequirements: resolvedMeta,
       breakdown,
@@ -617,12 +596,14 @@ function buildPhase2Breakdown(args: {
   lawRef: string;
   multipleBusinessDetail?: MultipleFamilyBusinessResult;
   heirShareOnly: boolean;
-  /** 2016년 규모 확대 요건을 확인하지 않아 뺀 가업 */
-  excluded: string[];
+  /** 기업별 판정에서 뺀 가업 */
+  excluded: Array<{ label: string; reason: FamilyBusinessExclusionReason }>;
+  /** 중소·중견이 섞여 200% 배제를 중견 몫에만 적용한다 */
+  mixedSizeGuard: boolean;
 }) {
   const { operatingYears, autoDerivedValue, manualValue, cap, deduction, exceeded, finalEligible, lawRef, multipleBusinessDetail } = args;
-  const steps: Array<{ label: string; amount: number; lawRef?: string }> = args.excluded.map((name) => ({
-    label: `${name} — 「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 공제에서 제외 (상증법 §18②1 · 2016년 상속)`,
+  const steps: Array<{ label: string; amount: number; lawRef?: string }> = args.excluded.map((b) => ({
+    label: `${b.label} — ${EXCLUDED_STEP_TEXT[b.reason]}`,
     amount: 0,
   }));
 
@@ -643,7 +624,7 @@ function buildPhase2Breakdown(args: {
       ? [{ label: "가업상속재산가액 (직접 입력한 금액에서 200%를 넘은 가업상속인의 몫을 뺀 금액)", amount: args.manualValueAfterExclusion }]
       : [];
   const guardSteps = exceeded.map((g) => ({
-    label: `${finalEligible ? `${args.heirNameOf(g.heirId)}이(가) 받은 몫만 제외 — ` : ""}가업상속재산 외의 상속재산 ${g.otherEstateNet.toLocaleString("ko-KR")}원이 가업상속인 부담 상속세의 200%인 ${g.cap200pct.toLocaleString("ko-KR")}원을 초과 → 공제 배제 (§18의2②)`,
+    label: `${finalEligible ? `${args.heirNameOf(g.heirId)}이(가) 받은 ${args.mixedSizeGuard ? "중견기업 가업재산" : "몫"}만 제외 — ` : ""}가업상속재산 외의 상속재산 ${g.otherEstateNet.toLocaleString("ko-KR")}원이 가업상속인 부담 상속세의 200%인 ${g.cap200pct.toLocaleString("ko-KR")}원을 초과 → 공제 배제 (§18의2②)`,
     amount: 0,
     lawRef,
   }));
@@ -682,6 +663,14 @@ function buildPhase2Breakdown(args: {
   });
   return steps;
 }
+
+const EXCLUDED_STEP_TEXT: Record<FamilyBusinessExclusionReason, string> = {
+  scale_up_from_sme_unconfirmed:
+    "「규모의 확대 등으로 중소기업에 해당하지 아니하게 된 기업」 확인이 없어 공제에서 제외 (상증법 §18②1 · 2016년 상속)",
+  enterprise_size_exceeded: "기업 규모 요건을 넘어 공제에서 제외 (상증령 §15①②)",
+  heir_ceo_not_scheduled: "신고기한 후 2년 내 대표이사 취임 요건 미충족으로 공제에서 제외 (상증령 §15③2호라목)",
+  medium_other_estate_exceeds_200pct: "중견기업 200% 한도를 넘어 공제에서 제외 (상증법 §18의2②)",
+};
 
 function formatBillion(amount: number): string {
   if (amount === 0) return "0";

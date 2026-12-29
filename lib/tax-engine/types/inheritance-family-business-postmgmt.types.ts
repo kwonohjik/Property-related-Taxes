@@ -30,8 +30,10 @@ export interface FamilyBusinessPostMgmtMeta {
   deathDate: string;
   /** 상속세 신고기한 — 상증법 §67 (사망일이 속하는 달 말일 + 6개월), YYYY-MM-DD */
   filingDeadline: string;
-  /** OFZ 특례 활성 (§15㉕ → §15⑪1호·2호 사후관리 면제 사전 정보) */
+  /** OFZ 특례 활성 (§15㉕ → §15⑪1호·2호 사후관리 면제 사전 정보) — 가업이 둘 이상이면 전부 특구일 때만 */
   ofzExemptionActive: boolean;
+  /** 영위 10년 이상 가업이 둘 이상일 때만 — 순차공제의 기업별 공제분(합 = `appliedDeduction`) */
+  businesses?: Array<{ key: number; operatingYears: number; deduction: number; ofzExempt: boolean }>;
   /** 직접입력 모드(usedDirectInput) — 요건 우회 사례도 사후관리 대상 */
   usedDirectInput: boolean;
   /** 가업상속재산 자산 이력 (자산처분 비율 산정 기준) */
@@ -92,6 +94,21 @@ export interface ViolationEvent {
   actDate?: string;
   /** 기회발전특구 — 업종 변경이 상증령 별표 업종으로의 변경인지 (§15㉕) */
   ofzListedIndustryConfirmed?: boolean;
+  /** 위반한 기업(0 = 주 가업, k = 추가 가업 k번째) — `businesses`가 둘 이상이면 필수 */
+  businessKey?: number;
+}
+
+/** 가업이 둘 이상일 때 기업 하나의 사후관리 입력 */
+export interface PostMgmtBusinessInput {
+  key: number;
+  /** 이 기업에서 공제받은 금액 */
+  deduction: number;
+  /** 이 기업의 기회발전특구 요건 충족 (상증령 §15㉕ 후단 「개별 기업별로」) */
+  ofzExempt: boolean;
+  /** 이 기업의 상속개시일 현재 가업용자산 가액 */
+  totalBusinessAssetValue?: number;
+  /** 이 기업에서 이미 상속세를 부과받은 처분 자산의 가액 합계 */
+  priorAssessedDisposalValue?: number;
 }
 
 /** 사용자 명시 정당사유 (위반 인덱스 → 사유코드) */
@@ -140,6 +157,11 @@ export interface FamilyBusinessPostMgmtInput {
   filingDeadline: string;
   /** OFZ 특례 활성 — §15⑪1·2호 자동 면제 (2024.2.29. 이후 상속) */
   ofzExemptionActive: boolean;
+  /**
+   * 가업이 둘 이상일 때의 기업별 공제분. 둘 이상이면 산입·처분 비율·특구 면제를 위반한 기업 것으로 따지고,
+   * `ofzExemptionActive`·`totalBusinessAssetValue`는 쓰지 않는다. `priorAssessedDisposalValue`는 합계(필수 확인용).
+   */
+  businesses?: PostMgmtBusinessInput[];
   /** 상속개시일 현재 가업용자산의 가액 — 처분 비율의 분모(§15⑩1호). 재차 처분에도 고정 */
   totalBusinessAssetValue?: number;
   /** 이미 상속세를 부과받은 처분 자산의 가액 합계(상속개시일 현재) */
@@ -214,7 +236,16 @@ export interface FamilyBusinessPostMgmtResult {
   /** 법령이 확정해 주지 않아 확인이 필요한 사항 */
   confirmationNeeded?: string[];
   /** 가업용 자산 처분 누계 (종전 부과분 포함) */
-  disposalSummary?: { total: number; priorAssessed: number; counted: number; thresholdReached: boolean };
+  disposalSummary?: PostMgmtDisposalSummary;
+  /** 가업이 둘 이상일 때의 기업별 처분 누계 */
+  disposalByBusiness?: Array<PostMgmtDisposalSummary & { key: number }>;
+}
+
+export interface PostMgmtDisposalSummary {
+  total: number;
+  priorAssessed: number;
+  counted: number;
+  thresholdReached: boolean;
 }
 
 /** 상속세 수정신고 데이터 (별지 제9호서식 매핑, 계획 §4-4 L13) */

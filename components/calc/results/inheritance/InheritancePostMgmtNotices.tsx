@@ -11,6 +11,7 @@ import { INH } from "@/lib/tax-engine/legal-codes";
 import { getSpouseDivisionDeadline } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { originalReturnQuery } from "@/lib/calc/postmgmt-original-return";
+import { familyBusinessUnitsQuery } from "@/lib/calc/family-business-postmgmt-units";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export function InheritancePostMgmtNotices({
@@ -29,6 +30,11 @@ export function InheritancePostMgmtNotices({
     spouseDeduction > SPOUSE_MIN ? getSpouseDivisionDeadline(filingDeadline) : undefined;
   // 가업·영농 추징 계산기에 넘기는 당초 신고 내용 — 산입 후 §24 한도를 다시 계산하려면 과세표준 한 값으로는 부족하다
   const originalReturnParams = originalReturnQuery(result);
+  // 기업별 공제분을 싣지 않은 저장 결과 — 가업이 둘 이상이었으면 다시 계산해야 위반 기업을 고를 수 있다
+  const lacksBusinessSplit =
+    !result.familyBusinessPostMgmtMeta?.businesses &&
+    (result.deductionDetail.familyBusinessDetail?.multipleBusinessDetail?.lineItems.filter((l) => l.operatingYears >= 10)
+      .length ?? 0) >= 2;
   return (
     <>
       {spouseDivisionDeadline && (
@@ -115,8 +121,13 @@ export function InheritancePostMgmtNotices({
             {result.familyBusinessPostMgmtMeta.deathDate >= "2020-01-01" &&
               " 가업의 경영과 관련한 2020.1.1. 이후의 조세포탈·회계부정 행위(상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내)로 상속인의 형이 확정되어도 추징됩니다."}
           </p>
+          {lacksBusinessSplit && (
+            <p className="text-caption text-blue-700 dark:text-blue-300" data-testid="fb-postmgmt-recalc-for-business">
+              저장된 결과에는 가업별 공제액이 없습니다. 다시 계산하면 사후관리 계산기에서 위반한 가업을 고를 수 있습니다.
+            </p>
+          )}
           <a
-            href={`/calc/family-business-postmgmt?originalDeduction=${result.familyBusinessPostMgmtMeta.appliedDeduction}${originalReturnParams}&deathDate=${result.familyBusinessPostMgmtMeta.deathDate}&filingDeadline=${result.familyBusinessPostMgmtMeta.filingDeadline}${result.familyBusinessPostMgmtMeta.ofzExemptionActive ? "&ofz=1" : ""}${result.familyBusinessPostMgmtMeta.usedDirectInput ? "&direct=1" : ""}`}
+            href={`/calc/family-business-postmgmt?originalDeduction=${result.familyBusinessPostMgmtMeta.appliedDeduction}${originalReturnParams}&deathDate=${result.familyBusinessPostMgmtMeta.deathDate}&filingDeadline=${result.familyBusinessPostMgmtMeta.filingDeadline}${result.familyBusinessPostMgmtMeta.ofzExemptionActive ? "&ofz=1" : ""}${result.familyBusinessPostMgmtMeta.usedDirectInput ? "&direct=1" : ""}${familyBusinessUnitsQuery(result.familyBusinessPostMgmtMeta.businesses)}`}
             className="inline-block text-xs font-medium text-blue-700 dark:text-blue-300 underline hover:text-blue-900 dark:hover:text-blue-100"
           >
             → 가업 사후관리 추징 시뮬레이터 진입

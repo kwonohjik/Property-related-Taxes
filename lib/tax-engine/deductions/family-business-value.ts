@@ -12,7 +12,7 @@ import { scaleMapToTotal } from "../inheritance-allocation-deductions";
 import { computeLegalShares, distributeByLegalShares, statutoryHeirIds } from "../inheritance-legal-share";
 import { calcCorporateStockAdjustedValue } from "../property-valuation-corporate";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir } from "../types/inheritance-gift.types";
-import type { FamilyBusinessAssetShare } from "../types/inheritance-family-business.types";
+import type { FamilyBusinessAssetShare, FamilyBusinessHeirShareDetail } from "../types/inheritance-family-business.types";
 import { computeSecuredClaim, resolveEstateItemValue } from "../valuation/resolve-estate-item-value";
 import { resolveFamilyBusinessHeirId } from "./family-business-autoderive";
 
@@ -171,3 +171,34 @@ export function familyBusinessValuesFor(args: {
 }
 
 export const familyBusinessTotal = (v: FamilyBusinessValues) => v.main + v.additional.reduce((s, x) => s + x, 0);
+
+/** 가업상속인이 받은 몫의 근거 — 중견기업 자산을 받는 사람이 전체와 다르면 자산에 따로 적는다 */
+export function buildFamilyBusinessHeirShare(args: {
+  shares: FamilyBusinessAssetShare[];
+  heirIds: string[];
+  includedIds: string[];
+  smeAssetIds: ReadonlySet<string>;
+  typedSmeValue: boolean;
+}): FamilyBusinessHeirShareDetail | undefined {
+  const { shares, heirIds, includedIds, smeAssetIds, typedSmeValue } = args;
+  if (heirIds.length === 0 || shares.length === 0) return undefined;
+  const echoIds = heirIds.filter(
+    (id) =>
+      includedIds.includes(id) ||
+      (typedSmeValue && id === heirIds[0]) ||
+      shares.some((a) => smeAssetIds.has(a.estateItemId) && (a.byHeir[id] ?? 0) > 0),
+  );
+  const assets = shares.map((a) =>
+    echoIds.length === includedIds.length || smeAssetIds.has(a.estateItemId) ? a : { ...a, receiverIds: includedIds },
+  );
+  const receiversOf = (a: (typeof assets)[number]) => a.receiverIds ?? echoIds;
+  return {
+    heirIds: echoIds,
+    grossValue: shares.reduce((sum, a) => sum + a.netValue, 0),
+    receivedValue: assets.reduce((sum, a) => sum + receiversOf(a).reduce((t, id) => t + (a.byHeir[id] ?? 0), 0), 0),
+    usedLegalShare: assets.some(
+      (a) => !a.allocated && receiversOf(a).reduce((t, id) => t + (a.weights[id] ?? 0), 0) < a.weightTotal,
+    ),
+    assets,
+  };
+}

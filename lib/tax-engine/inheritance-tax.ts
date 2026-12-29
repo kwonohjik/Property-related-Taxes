@@ -83,6 +83,7 @@ import { ratePercent } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { belowTaxBaseMinimumNote } from "./tax-base-minimum";
 import type { TaxBracket } from "./types";
+import { duplicateHeirWarnings } from "@/lib/calc/cohabitant-duplicate-heir-rule";
 
 /**
  * §26 세율 연혁 — 1999.12.28. 개정(법률 제6048호) 부칙 §2: 2000.1.1. 이후 상속개시분부터 현행표(30억 초과 50%).
@@ -699,6 +700,7 @@ function computeInheritanceTax(
     input.filingPenalty ?? { filingStatus: "on_time" },
   );
   allWarnings.push(...inheritanceGiftPenaltyNotices(filingPenaltyResult, latePaymentResult));
+  allWarnings.push(...duplicateHeirWarnings(input.heirs ?? []));
   const totalPenalty = filingPenaltyResult.filingPenalty + latePaymentResult.penalty;
 
   const assigned = assignedHeirIds({ ...input, debtItems: allocationDebtItems(input, collateralDebts) });
