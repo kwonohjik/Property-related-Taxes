@@ -36,7 +36,7 @@ import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
 import { sortHeirs } from "@/lib/calc/heir-allocation-summary";
 import { heirRelationToDecedentLabel } from "@/lib/calc/filing-form-9-data";
 import {
-  toEstateItemTypeCode,
+  toBesshiEstateTypeCode,
   toEstateItemValuationMethodCode,
   inferPropertyKindCode,
   toPriorGiftPropertyTypeCode,
@@ -106,7 +106,7 @@ export interface Buppyo2SectionA {
   legalShareLabel: string | null;
   /** 법정상속재산가액 (작성방법 #3 — 과세가액 base × 법정지분). 비대상 → null */
   legalShareAmount: number | null;
-  /** 실제상속지분율 (0~1) = grossInheritance ÷ Σgross */
+  /** 실제상속지분율 (0~1) = ⑧ ÷ 상속인들의 ⑧ 합 */
   actualShareRatio: number;
   /** 실제상속재산가액 = perHeir.grossInheritance */
   actualShareAmount: number;
@@ -116,7 +116,7 @@ export interface Buppyo2SectionA {
 export interface Buppyo2ItemRow {
   /** 재산구분코드 — 본래상속 A11/A12 · 사전증여 A21~A24 (그 외 코드는 본 양식 미사용) */
   kindCode: EstatePropertyKindCode;
-  typeCode: string; // 01~14
+  typeCode: string; // 01~14, 모르면 ""
   locationOrName: string;
   isOverseasAsset: boolean;
   overseasCountry?: string;
@@ -162,6 +162,8 @@ export interface Buppyo2HeirData {
   sectionTotal: Buppyo2SectionTotal;
   /** 협의분할 미입력 자산이 법정상속분 fallback으로 계 합계에 반영됨 (안내 배지용) */
   usedLegalShareFallback: boolean;
+  /** 「신고서 항목 주석」 — 서식 밖에 적는다. 전 시트 공통이라 화면·PDF는 한 번만 싣는다 */
+  notes: string[];
 }
 
 /** 자산명 표시 — 내부 id 노출 금지 (feedback_no_internal_id_in_result) */
@@ -273,15 +275,8 @@ export function buildBuppyo2Data(
   // 작성방법 #3 법정상속재산가액 base — 엔진 §19 echo(numeratorCorrected) 단일 진실.
   //   = (총상속+추정) + 상속인사전증여 − 상속인외유증 − 채무 − 비과세 (heir-독립 공유 base).
   //   배우자 부재(Phase D 미발동) 시 taxableEstateValue fallback (근사). 어댑터 재계산 금지.
-  const legalShareBase =
-    result.deductionDetail?.spouseDeductionDetail?.legalShareTable?.numerator ??
-    result.taxableEstateValue;
-
-  // 실제상속지분율 분모 = Σ grossInheritance
-  const totalGross = sorted.reduce(
-    (sum, h) => sum + (perHeir[h.id]?.grossInheritance ?? 0),
-    0,
-  );
+  const spouseLimitBase = result.deductionDetail?.spouseDeductionDetail?.legalShareTable?.numerator;
+  const legalShareBase = spouseLimitBase ?? result.taxableEstateValue;
 
   // 평가기준코드용 vr 매칭 맵
   const vrByItemId = new Map<string, PropertyValuationResult>();
@@ -289,7 +284,7 @@ export function buildBuppyo2Data(
     vrByItemId.set(vr.estateItemId, vr);
   }
 
-  return sorted.map((heir) => {
+  const sheets = sorted.map((heir) => {
     const breakdown = perHeir[heir.id];
     const grossInheritance = breakdown?.grossInheritance ?? 0;
     const presumedAmount = breakdown?.presumedAmount ?? 0;
@@ -315,8 +310,6 @@ export function buildBuppyo2Data(
       numerator !== undefined
         ? Math.floor((legalShareBase * numerator) / legalForColumn.denominator)
         : null;
-    const actualShareRatio = totalGross > 0 ? grossInheritance / totalGross : 0;
-
     const sectionA: Buppyo2SectionA = {
       // 수유자 카드가 시트를 갖는 것은 자녀 전원의 포기로 상속인이 된 손자녀뿐이다
       relation: heir.relation === "legatee" ? "손자녀" : heirRelationToDecedentLabel(heir),
@@ -324,7 +317,7 @@ export function buildBuppyo2Data(
       residentId: heir.residentNumber?.trim() || undefined,
       legalShareLabel,
       legalShareAmount,
-      actualShareRatio,
+      actualShareRatio: 0, // 전 상속인의 ⑧을 모은 뒤 채운다
       // ⑧ 실제상속재산가액 = 명세합계(본래+추정+사전증여), 작성방법 #5. 완전입력 시 itemRowsTotal과 동치
       actualShareAmount: grossInheritance + presumedAmount + priorGiftTotal,
     };
@@ -338,7 +331,7 @@ export function buildBuppyo2Data(
       if (!alloc) continue; // 미입력 자산 행 생략 (feedback_no_silent_apportion_fallback)
       itemRows.push({
         kindCode: "A11", // 시트는 상속인에게만 있다 — 상속인 외(A12)는 나오지 않는다
-        typeCode: toEstateItemTypeCode(item.category),
+        typeCode: toBesshiEstateTypeCode(item.category),
         locationOrName: estateLocationOrName(item),
         isOverseasAsset: false,
         ownershipShareLabel: ownershipShareLabel(item, alloc.amount),
@@ -412,4 +405,24 @@ export function buildBuppyo2Data(
       usedLegalShareFallback,
     };
   });
+
+  // ⑦ (작성방법 #4) 분자 = ⑧. 분모는 상속인들의 ⑧ 합(비상속인 제외 — 합 100%)
+  const totalActual = sheets.reduce((s, d) => s + d.sectionA.actualShareAmount, 0);
+  const notes = [
+    spouseLimitBase !== undefined
+      ? "⑥ 법정상속재산가액은 배우자 상속공제 한도의 법정상속분 기준 금액에 ⑤ 지분율을 곱한 금액입니다."
+      : "⑥ 법정상속재산가액은 상속세 과세가액에 ⑤ 지분율을 곱한 금액입니다.",
+    "⑦ 실제상속지분율은 ⑧ 실제상속재산가액을 상속인들의 ⑧ 합계로 나눈 비율입니다.",
+    ...(sheets.some((d) => d.itemRows.some((r) => r.typeCode === ""))
+      ? ["주택·상업용 건물의 ⑩ 재산종류코드는 구분(개별주택 04·공동주택 05·오피스텔·상업용건물 06·일반건물 07)을 입력받지 않아 비웠습니다. 인쇄 후 작성합니다."]
+      : []),
+  ];
+  return sheets.map((d) => ({
+    ...d,
+    sectionA: {
+      ...d.sectionA,
+      actualShareRatio: totalActual > 0 ? d.sectionA.actualShareAmount / totalActual : 0,
+    },
+    notes,
+  }));
 }

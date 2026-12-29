@@ -71,7 +71,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
         {d.debtRows.map((r, i) => (
           <View key={`d${i}`} style={b1RowS}>
             <Cell w={DE[0]} kind="val">{r.kindLabel}</Cell><Cell w={DE[1]} kind="val">{r.incurredDate ?? " "}</Cell>
-            <Cell w={DE[2]} kind="val"> </Cell><Cell w={DE[3]} kind="val"> </Cell>
+            <Cell w={DE[2]} kind="val"> </Cell><Cell w={DE[3]} kind="val">{r.creditorName ?? " "}</Cell>
             <Cell w={DE[4]} kind="val"> </Cell><Cell w={DE[5]} kind="val">{r.creditorAddress ?? " "}</Cell>
             <Cell w={DE[6]} kind="amt">{f(r.amount)}</Cell>
           </View>

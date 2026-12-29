@@ -474,6 +474,14 @@ export interface DerivedCollateralDebt {
   financialDebtAmount: number;
   /** 연결 자산 분배를 담보채무액 비율로 환산한 상속인별 분배 (합 = amount). 미분배 시 undefined */
   heirAllocations?: HeirAllocation[];
+  /** 아래 4개는 표시용 echo (부표 3 ①③) — 이 필드가 없는 옛 저장 결과는 `creditorName` 한 행으로 표시한다 */
+  assetName?: string;
+  /** amount 중 저당분 */
+  mortgageAmount?: number;
+  /** amount 중 임대보증금분 */
+  leaseAmount?: number;
+  /** 사용자가 적은 채권자명 (`creditorName`의 자동 문구는 넣지 않는다) */
+  enteredCreditorName?: string;
 }
 
 /**

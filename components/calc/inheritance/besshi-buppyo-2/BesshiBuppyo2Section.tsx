@@ -23,6 +23,7 @@ import type {
 import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { Buppyo2HeirSheet } from "./Buppyo2HeirSheet";
+import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
 import { BP2_FORM_SUBTITLE } from "./besshi-buppyo-2-constants";
 import { BP2_HANDWRITE_NOTE } from "./besshi-buppyo-2-constants";
 
@@ -103,6 +104,7 @@ export function BesshiBuppyo2Section({
           <p className="mt-2 text-micro text-slate-600 dark:text-slate-400">
             {BP2_HANDWRITE_NOTE}
           </p>
+          <FilingAnnotationList lines={data[0].notes} testId="bp2-notes" />
         </div>
       </div>
     </section>

@@ -14,7 +14,7 @@ import type {
   DebtItem,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
-import { toCollateralDebtItems } from "@/lib/tax-engine/inheritance-collateral-debt";
+import { collateralDebtDisplayRows } from "@/lib/calc/collateral-debt-display";
 import { isSimpleModeUnlisted } from "@/lib/calc/unlisted-valuation-mode";
 import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment-split";
 import { hasBuildingStdReport } from "@/components/calc/results/BuildingStdPriceReportSection";
@@ -157,7 +157,7 @@ export function useInheritanceResultDerived({
 
   // 협의분할 표(3) 전용 — debtItems + §14 담보채무 merge (부표3·④카드 전달 금지: 이중 표시 방지)
   const debtItemsWithCollateral = useMemo(
-    () => [...(debtItems ?? []), ...toCollateralDebtItems(result.collateralDebtDetail ?? [])],
+    () => [...(debtItems ?? []), ...collateralDebtDisplayRows(result.collateralDebtDetail ?? [])],
     [debtItems, result.collateralDebtDetail],
   );
 

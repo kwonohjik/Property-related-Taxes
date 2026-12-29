@@ -291,6 +291,18 @@ function FallbackNote() {
 
 const FOOTER_NOTE = BP2_HANDWRITE_NOTE;
 
+/** 신고서 항목 주석 — 화면 FilingAnnotationList와 같은 문구. 마지막 시트에 한 번 */
+function FilingNotes({ notes }: { notes: string[] }) {
+  return (
+    <View wrap={false} style={{ marginTop: 4 }}>
+      <Text style={{ fontSize: 7, color: "#374151" }}>신고서 항목 주석</Text>
+      {notes.map((n) => (
+        <Text key={n} style={{ fontSize: 7, color: "#374151" }}>※ {n}</Text>
+      ))}
+    </View>
+  );
+}
+
 /** 부표2 Page 배열 — 통합 결과 PDF(ResultPdfDocument)에서 재사용 (상속인별 N장) */
 export function Buppyo2Pages({ data }: { data: Buppyo2HeirData[] }) {
   return (
@@ -311,6 +323,7 @@ export function Buppyo2Pages({ data }: { data: Buppyo2HeirData[] }) {
               <NaPage1Block rows={page1Rows} needsContinuation={needsContinuation} />
               <KyeBlock t={d.sectionTotal} />
               <Text style={bp.footer}>{FOOTER_NOTE}</Text>
+              {idx === data.length - 1 && !needsPage2 && <FilingNotes notes={d.notes} />}
             </Page>
             {/* 2쪽: 상속인별 상속재산명세 — 오버플로분(중복 없음) + 계. N>5일 때만 */}
             {needsPage2 && (
@@ -319,6 +332,7 @@ export function Buppyo2Pages({ data }: { data: Buppyo2HeirData[] }) {
                 <Text style={bp.sheetTitle}>{who} (1쪽에서 계속)</Text>
                 <NaBlock rows={page2Rows} total={d.itemRowsTotal} />
                 <Text style={bp.footer}>{FOOTER_NOTE}</Text>
+                {idx === data.length - 1 && <FilingNotes notes={d.notes} />}
               </Page>
             )}
           </React.Fragment>

@@ -48,14 +48,10 @@ describe("부표 2 데이터 어댑터 (besshi-buppyo-2)", () => {
   it("NH-3: ⑦ 실제상속지분율 분모 = 상속인만 (Σ⑦=1)", () => {
     const sum = data.reduce((s, d) => s + d.sectionA.actualShareRatio, 0);
     expect(sum).toBeCloseTo(1, 6);
-    // 배우자 = grossInheritance ÷ Σ상속인 gross (손녀·법인 제외 → 분모↓)
-    const spouseGross = perHeir[HEIR_ID.spouse]?.grossInheritance ?? 0;
-    const heirGrossSum = data.reduce(
-      (s, d) => s + (perHeir[d.heirId]?.grossInheritance ?? 0),
-      0,
-    );
+    // 배우자 = ⑧ ÷ 상속인 ⑧의 합 (손녀·법인 제외)
+    const actualSum = data.reduce((s, d) => s + d.sectionA.actualShareAmount, 0);
     expect(byId(HEIR_ID.spouse).sectionA.actualShareRatio).toBeCloseTo(
-      spouseGross / heirGrossSum,
+      byId(HEIR_ID.spouse).sectionA.actualShareAmount / actualSum,
       6,
     );
   });
@@ -77,7 +73,7 @@ describe("부표 2 데이터 어댑터 (besshi-buppyo-2)", () => {
       expect(d.sectionTotal.total).toBe(d.sectionA.actualShareAmount);
     }
   });
-  it("B2-4: 실제상속지분율 = grossInheritance ÷ Σgross (합 ≈ 1)", () => {
+  it("B2-4: 실제상속지분율 합 ≈ 1", () => {
     const sum = data.reduce((s, d) => s + d.sectionA.actualShareRatio, 0);
     expect(sum).toBeCloseTo(1, 6);
   });
