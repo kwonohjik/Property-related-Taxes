@@ -10,6 +10,7 @@
  */
 import { scaleMapToTotal } from "../inheritance-allocation-deductions";
 import { computeLegalShares, distributeByLegalShares, statutoryHeirIds } from "../inheritance-legal-share";
+import { resolveEngineValuatedAmount } from "../property-valuation";
 import { calcCorporateStockAdjustedValue } from "../property-valuation-corporate";
 import type { EstateItem, FamilyBusinessInheritanceInput, Heir } from "../types/inheritance-gift.types";
 import type { FamilyBusinessAssetShare, FamilyBusinessHeirShareDetail } from "../types/inheritance-family-business.types";
@@ -32,9 +33,38 @@ export function deductsFamilyBusinessSecuredDebt(deathDate: string | undefined):
 }
 
 /**
+ * 개인가업 자산에 임대료·임대보증금이 있으면 「임대 부분 가액」을 물어야 한다(없으면 0 입력). 타인에게 임대한 부분은
+ * 「가업에 직접 사용되는」 자산(상증령 §15⑤1호)이 아니다 — 조심 2013부1082 · 2019중2136. 법인은 사업무관자산(2호)으로 뺀다.
+ */
+export function needsFamilyBusinessLeasedValue(item: EstateItem): boolean {
+  return (
+    item.familyBusinessCategory !== undefined &&
+    item.familyBusinessCategory !== "corporate_stock" &&
+    ((item.leaseDeposit ?? 0) > 0 || (item.monthlyRent ?? 0) > 0)
+  );
+}
+
+/** 가업상속 재산에서 빼는 임대 부분 가액 — 임대 정보가 없는 자산에 남은 값은 읽지 않는다 */
+export function familyBusinessLeasedValue(item: EstateItem): number {
+  return needsFamilyBusinessLeasedValue(item) ? (item.familyBusinessLeasedValue ?? 0) : 0;
+}
+
+/**
+ * 자산의 상속세 평가액 — 상속재산에 넣는 값과 같다(§61⑤ 임대료환산·§66 담보채권액 하한 포함).
+ * 입력 중이라 평가 함수가 예외를 던지면 §60 우선순위 값으로 보인다.
+ */
+export function familyBusinessAssetValuation(item: EstateItem, deathDate?: string): number {
+  try {
+    return resolveEngineValuatedAmount(item, deathDate || undefined);
+  } catch {
+    return resolveEstateItemValue(item, deathDate);
+  }
+}
+
+/**
  * 자산의 평가액에서 가업상속 재산가액에 들지 않는 부분을 뺀 가액 (상증령 §15⑤).
  * - 2호 법인가업(corporate_stock + 총자산): 주식가액 × (총자산 − 사업무관자산)/총자산. 총자산이 없으면 차감하지 않는다.
- * - 1호 개인가업: 2017.2.7. 이후 상속은 자산가액 − 그 자산의 담보채무, 음수면 0. 담보채무는 §14로 따로 빼므로 여기서도 빼지 않으면 두 번 빠진다(C-11).
+ * - 1호 개인가업: 임대 부분 가액을 뺀다. 2017.2.7. 이후 상속은 거기서 그 자산의 담보채무도 빼고, 음수면 0. 담보채무는 §14로 따로 빼므로 여기서도 빼지 않으면 두 번 빠진다(C-11).
  *   그 전 시행령에는 담보채무를 빼는 문언이 없어 자산가액 그대로다.
  */
 export function deductFromFamilyBusinessAsset(item: EstateItem, value: number, deathDate?: string): number {
@@ -44,14 +74,14 @@ export function deductFromFamilyBusinessAsset(item: EstateItem, value: number, d
           .adjustedValue
       : value;
   }
-  return item.familyBusinessCategory !== undefined && deductsFamilyBusinessSecuredDebt(deathDate)
-    ? Math.max(0, value - computeSecuredClaim(item))
-    : value;
+  if (item.familyBusinessCategory === undefined) return value;
+  const securedDebt = deductsFamilyBusinessSecuredDebt(deathDate) ? computeSecuredClaim(item) : 0;
+  return Math.max(0, value - familyBusinessLeasedValue(item) - securedDebt);
 }
 
-/** 자산 1건의 가업상속 재산가액(받은 사람 구분 전) — 평가액은 §60 우선순위(resolveEstateItemValue) */
+/** 자산 1건의 가업상속 재산가액(받은 사람 구분 전) */
 export function resolveFamilyBusinessAssetValue(item: EstateItem, deathDate?: string): number {
-  return deductFromFamilyBusinessAsset(item, resolveEstateItemValue(item, deathDate), deathDate);
+  return deductFromFamilyBusinessAsset(item, familyBusinessAssetValuation(item, deathDate), deathDate);
 }
 
 /** 가업으로 분류한 자산의 가액 합 — 누가 받았는지 보지 않는다 */

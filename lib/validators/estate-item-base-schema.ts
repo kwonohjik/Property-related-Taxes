@@ -144,6 +144,8 @@ export const baseItemSchema = z.object({
       "other",
     ])
     .optional(),
+  // [개인가업] 임대 부분 가액 — 누락 시 z.object가 strip해 공제에서 빠지지 않는다(⑫)
+  familyBusinessLeasedValue: z.number().nonnegative().optional(),
   // 거주지 자동 검증 좌표 (PR-E F-10, §16②1호나)
   estateLatLng: z.object({ lat: z.number(), lng: z.number() }).optional(),
   fishingAnchorLatLng: z

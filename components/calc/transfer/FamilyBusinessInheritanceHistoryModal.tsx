@@ -192,6 +192,12 @@ function CandidateCard({
                 <>가업상속공제적용률 {(candidate.appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}% (이력 값)</>
               )}
             </div>
+            {a.leasedValue !== undefined && (
+              <p className="mt-1 text-caption text-amber-700 dark:text-amber-300" data-testid="fb-history-leased-part">
+                임대 부분 {a.leasedValue.toLocaleString("ko-KR")}원은 가업상속공제를 받지 않았습니다. 위 평가액은 임대 부분을 포함한
+                자산 전체 금액이라, 이월과세는 나누어 계산해야 합니다(나누는 방법은 확인 필요).
+              </p>
+            )}
             {a.receivedRatio !== undefined && (
               <p className="mt-1 text-caption text-amber-700 dark:text-amber-300" data-testid="fb-history-partial-share">
                 가업상속인은 이 자산의 일부({(Math.min(99.99, Math.max(0.01, a.receivedRatio * 100))).toFixed(2).replace(/\.?0+$/, "")}%)만 받았습니다. 위 평가액은 자산 전체

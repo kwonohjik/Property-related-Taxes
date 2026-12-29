@@ -10,6 +10,7 @@
  */
 
 import { familyBusinessInputIssues } from "./family-business-input-issues";
+import { familyBusinessLeasedValueIssues } from "./family-business-input-issues";
 import { familyBusinessYearsIssue } from "./family-business-input-issues";
 import { deathDateBelowTaxFloor } from "./inheritance-required-inputs";
 import { PRE_2016_INHERITANCE_TAX_MESSAGE } from "./inheritance-required-inputs";
@@ -330,6 +331,8 @@ export function validateInheritanceTaxInput(
   // 가업상속인 미지정·재직구간 한쪽 날짜·추가 가업의 연수·재산 (⑧↔⑫ 같은 leaf)
   const fbIssue = familyBusinessInputIssues(input.deductionInput, input.heirs, input.estateItems, input.deathDate)[0];
   if (fbIssue) return fbIssue.message;
+  const fbLeased = familyBusinessLeasedValueIssues(input.deductionInput, input.estateItems, input.deathDate)[0];
+  if (fbLeased) return fbLeased.message;
   if (input.debtItems) {
     for (const di of input.debtItems) {
       const e = validateDebtItemAllocations(di);
