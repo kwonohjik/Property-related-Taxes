@@ -30,6 +30,7 @@ import {
 } from "./inheritance-gift-common";
 import { computeLegalShares } from "./inheritance-legal-share";
 import { heirsAsIfNotRenounced } from "./inheritance-legal-share";
+import { renunciationNotices } from "./deductions/renunciation-notices";
 import { buildPhaseDFinancialRows } from "./inheritance-tax-financial-rows";
 import { netOfFinancialRows } from "./inheritance-tax-financial-rows";
 import { financialDeductionNotices } from "./deductions/financial-deduction-notices";
@@ -395,6 +396,7 @@ export function runInheritanceDeductionStep(
   allWarnings.push(...cohabitNotices(cohabitDetail, input));
   allWarnings.push(...familyBusinessNotices(deductionResult.familyBusinessDetail, input));
   allWarnings.push(...farmingNotices(deductionResult, input, estate.exemptionDetail?.itemResults));
+  allWarnings.push(...renunciationNotices(input.heirs));
   allWarnings.push(
     ...financialDeductionNotices({
       deduction: deductionResult.financialDeduction,

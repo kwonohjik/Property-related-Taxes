@@ -40,34 +40,63 @@ export function isRealHeir(h: Heir): boolean {
   return (
     h.relation !== "legatee" &&
     h.relation !== "corporate" &&
-    (h.isHeir !== false || h.substituteGroupId != null)
+    (h.isHeir !== false || h.substituteGroupId != null) &&
+    !isRenouncedHeir(h)
   );
 }
 
 /**
- * 상속을 포기한 배우자·1·2·3순위 혈족 상속인 — 배우자·직계비속·직계존속·형제자매인데 isHeir===false(대습 아님). 4촌·대습상속인은 범위 밖.
- *   화면에서 이 관계에 isHeir===false를 쓰는 곳은 「상속포기」 칸뿐이다 — 앞 순위가 있어 상속인이 아닌 형제자매는 isHeir를 비워 두고 순위로 가린다.
+ * 포기를 `isHeir`로 적을 수 없는 카드 — 손자녀(세대생략 수유자)·4촌(「기타」)·대습상속인. 이 카드는 `renounced`를 쓴다.
+ *   「기타」의 isHeir===false는 비상속인(며느리·사위) 뜻이고, 대습상속인의 isHeir는 관계를 바꿀 때 남은 값이라 읽지 않는다.
+ */
+export function usesRenouncedFlag(h: Heir): boolean {
+  return (
+    h.substituteGroupId != null ||
+    h.relation === "other" ||
+    (h.relation === "legatee" && h.isGenerationSkipBeneficiary === true && !h.isSubstituteInheritance)
+  );
+}
+
+/**
+ * 상속을 포기한 상속인인가.
+ *   - 배우자·직계비속·직계존속·형제자매: isHeir===false. 화면에서 이 관계에 isHeir===false를 쓰는 곳은 「상속포기」 칸뿐이다 —
+ *     앞 순위가 있어 상속인이 아닌 형제자매는 isHeir를 비워 두고 순위로 가린다.
+ *   - 손자녀·4촌·대습상속인: `renounced`. 「기타」는 「상속인 여부」가 꺼져 있으면 포기가 아니라 비상속인이다.
  *   상증법 §2 4호: "상속인"에 「민법」 §1019①에 따라 상속을 포기한 사람을 포함한다.
- *   "기타"(며느리·사위 등)의 isHeir===false는 비상속인 뜻이라 여기에 넣지 않는다.
  *   피대습자(사망·결격 자녀·형제자매)는 Heir로 넣지 않는 계약(`substituteGroupId` 그룹키 방식)이라
  *   isHeir===false 자녀·직계존속·형제자매는 포기자로 읽는다.
  *   쓰는 곳: §21②(배우자 단독) · §19①1호 D(포기하지 아니한 경우의 배우자 법정상속분) ·
  *   §19①1호 B·§24 1호(상속인이 아닌 자에게 유증 — 포기자는 상속인이라 빠진다).
  *   민법상 법정상속분 배분(미배분 자산)에는 쓰지 않는다 — 포기자 몫은 다른 상속인에게 귀속(민법 §1043).
+ *   대습 그룹 일부가 포기하면 같은 그룹이 나눠 받는다(§1010② — 직접 판례 없음, 확인 필요).
  */
 export function isRenouncedHeir(h: Heir): boolean {
+  if (usesRenouncedFlag(h)) {
+    return h.renounced === true && (h.substituteGroupId != null || h.relation !== "other" || h.isHeir !== false);
+  }
   return (
     h.isHeir === false &&
-    h.substituteGroupId == null &&
     (h.relation === "spouse" || h.relation === "child" || h.relation === "lineal_ascendant" || h.relation === "sibling")
   );
 }
+
+/** 「상속포기」 칸을 켜고 끄는 patch — 화면 전용 */
+export function renouncePatch(h: Heir, on: boolean): Partial<Heir> {
+  if (!usesRenouncedFlag(h)) return { isHeir: on ? false : undefined };
+  // 4촌은 「상속인 여부」를 켠 상속인만 포기한다 — 값을 비워 두면 저장 후 불러올 때 비상속인이 된다
+  const cousin = h.relation === "other" && h.substituteGroupId == null;
+  return { renounced: on || undefined, ...(cousin && on ? { isHeir: true } : {}) };
+}
+
+/** 포기하지 않은 것으로 되돌린 카드 */
+const unrenounced = (h: Heir): Heir =>
+  usesRenouncedFlag(h) ? { ...h, renounced: undefined } : { ...h, isHeir: true };
 
 /**
  * §19①1호 D — 상속포기자를 포기하지 않은 것으로 되돌린 상속인 목록(배우자 법정상속분 산정 전용).
  */
 export function heirsAsIfNotRenounced(heirs: Heir[]): Heir[] {
-  return heirs.map((h) => (isRenouncedHeir(h) ? { ...h, isHeir: true } : h));
+  return heirs.map((h) => (isRenouncedHeir(h) ? unrenounced(h) : h));
 }
 
 /** 세대생략 수유자 카드 = 손자녀·증손 (`HeirRelation`에 직계비속 값이 없다) */
@@ -148,24 +177,26 @@ export function undividedWithoutHeirIssue(
 }
 
 /**
- * 자녀 전원이 상속을 포기한 1순위 — 배우자가 있으면 배우자 단독(대법원 2020그42), 없으면 손자녀가 1순위로 상속한다(민법 §1000②).
- * @param substituteGroupCount 사망한 자녀를 갈음한 대습 그룹 수(있으면 1순위가 남아 있다)
+ * 자녀(대습상속인 포함) 전원이 상속을 포기한 1순위 — 배우자가 있으면 배우자 단독(대법원 2020그42. 대습상속인이 포기한 경우를
+ * 직접 다룬 판례는 없어 확인 필요), 없으면 손자녀가 1순위로 상속한다(민법 §1000②). 손자녀도 모두 포기하면 2순위로 넘어간다.
+ * @param substituteGroupCount 포기하지 않은 사람이 남은 대습 그룹 수(있으면 1순위가 남아 있다)
  */
 function renouncedChildRank(
   heirs: Heir[],
   substituteGroupCount: number,
 ): { childrenAllRenounced: boolean; grandchildren: Heir[] } {
   const children = heirs.filter((h) => h.relation === "child" && h.substituteGroupId == null);
-  const childrenAllRenounced =
-    substituteGroupCount === 0 && children.length > 0 && children.every(isRenouncedHeir);
+  const hadFirstRank =
+    children.length > 0 || heirs.some((h) => h.substituteGroupId != null && h.substituteForRelation === "child");
+  const childrenAllRenounced = substituteGroupCount === 0 && hadFirstRank && children.every(isRenouncedHeir);
   return {
     childrenAllRenounced,
-    grandchildren: childrenAllRenounced ? heirs.filter(isGrandchildCard) : [],
+    grandchildren: childrenAllRenounced ? heirs.filter((h) => isGrandchildCard(h) && !isRenouncedHeir(h)) : [],
   };
 }
 
 /**
- * 법정상속분 산정. legatee(수유자)·corporate(영리법인)·isHeir===false 제외.
+ * 법정상속분 산정. legatee(수유자)·corporate(영리법인)·isHeir===false·상속포기자 제외.
  * 반환 비율은 Σnumerator === denominator (자가검증 대상).
  */
 export function computeLegalShares(heirs: Heir[]): LegalShareResult {
@@ -240,7 +271,7 @@ export function computeLegalShares(heirs: Heir[]): LegalShareResult {
  *   수유자·법인은 법정상속분이 없어 false. 다만 자녀 전원의 포기로 상속인이 된 손자녀(세대생략 수유자 카드)는 true.
  */
 export function isHeirInLegalOrder(h: Heir, heirs: readonly Heir[]): boolean {
-  const ranked = isRenouncedHeir(h) ? heirs.map((x) => (x.id === h.id ? { ...x, isHeir: true } : x)) : [...heirs];
+  const ranked = isRenouncedHeir(h) ? heirs.map((x) => (x.id === h.id ? unrenounced(x) : x)) : [...heirs];
   return computeLegalShares(ranked).shares.some((s) => s.heirId === h.id);
 }
 
@@ -284,7 +315,8 @@ function computeLegalSharesWithSubstitute(
 
   // 대습상속인 그룹 (substituteForRelation별). 대습상속인은 isHeir:false 잔재와 무관하게 편입
   //   (며느리·사위를 "기타"로 추가 시 isHeir:false가 붙는데 대습 전환 후에도 잔존 — C-1).
-  const subHeirs = heirs.filter((h) => h.substituteGroupId != null);
+  //   포기자는 뺀다 — 같은 그룹에 남은 사람이 그 몫을 나누고, 그룹 전원이 빠지면 슬롯이 없어진다.
+  const subHeirs = heirs.filter((h) => h.substituteGroupId != null && !isRenouncedHeir(h));
   const groupsByRel = (rel: "child" | "sibling"): Map<string, Heir[]> => {
     const m = new Map<string, Heir[]>();
     for (const h of subHeirs) {

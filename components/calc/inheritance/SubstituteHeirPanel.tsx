@@ -57,7 +57,7 @@ export function SubstituteHeirPanel({
       onCheckedChange={(v) =>
         set(
           v
-            ? { substituteGroupId: generateSubstituteGroupId() }
+            ? { substituteGroupId: generateSubstituteGroupId(), renounced: undefined }
             : clearSubstitutePatch(heir),
         )
       }

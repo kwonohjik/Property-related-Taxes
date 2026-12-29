@@ -30,7 +30,6 @@ import { isForProfitCorporate } from "@/lib/tax-engine/inheritance-gift-common";
 import { isInheritanceTaxPayer } from "@/lib/tax-engine/inheritance-gift-common";
 import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
-import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
 import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
@@ -388,9 +387,6 @@ export function nonPayerNaturalIds(heirs: readonly Heir[]): Set<string> {
 /** 대습상속인으로 넣었지만 원래 상속순위를 고르지 않아 법정상속분에 들어가지 못한 카드 */
 const isSubstituteRankMissing = (h: Heir) => h.substituteGroupId != null && !h.substituteForRelation;
 
-/** 카드에 「상속포기」 칸이 있는 관계인가 — 배우자·자녀·직계존속·형제자매(`isRenouncedHeir`). 4촌·대습상속인·손자녀 수유자 카드에는 없다 */
-const hasRenounceToggle = (h: Heir) => isRenouncedHeir({ ...h, isHeir: false });
-
 /** 배우자가 포기하지 않은 경우 — 직계존속은 배우자와 함께 상속하는 순위라 판례로만, 그 뒤 순위는 민법 문언으로 상속인이 아니다 */
 function spouseHeirNote(h: Heir, seniors: readonly Heir[]): string {
   if (h.relation !== "lineal_ascendant") return `배우자가 상속하면 후순위는 상속인이 되지 않습니다(${INH.CIVIL_SPOUSE_RANK}).`;
@@ -400,20 +396,13 @@ function spouseHeirNote(h: Heir, seniors: readonly Heir[]): string {
   );
 }
 
-/**
- * 선순위 상속인의 상속포기로 상속인이 된 사람에게 하는 안내 — 지금 상속인인 사람(`computeLegalShares`)이 앞 순위다.
- * 칸이 없는 앞 순위는 카드를 지운다. 그러면 포기로 받은 재산(§24 2호)을 알 수 없는 경우가 있어 직접 넣게 한다(비우면 공제가 남는다 —
- * 카드를 지우면 이 안내도 사라지므로 5단계가 다시 알린다: `mayNeedTypedHeirWaiver`).
- */
+/** 선순위 상속인의 상속포기로 상속인이 된 사람에게 하는 안내 — 지금 상속인인 사람(`computeLegalShares`)이 앞 순위다 */
 function renouncedSeniorGuide(h: Heir, heirs: readonly Heir[]): string {
   if (!isRealHeir(h)) return "";
   const seniorIds = new Set(computeLegalShares([...heirs]).shares.map((s) => s.heirId));
   const seniors = heirs.filter((x) => seniorIds.has(x.id));
   const steps = [
-    seniors.some(hasRenounceToggle) ? "1단계 「상속인 편집」에서 선순위 상속인의 「상속포기」를 켜세요." : "",
-    seniors.some((x) => !hasRenounceToggle(x))
-      ? "「상속포기」 칸이 없는 선순위 상속인은 1단계에서 카드를 지우고, 5단계 「상속포기 후순위 상속」에 자동 반영 금액이 없으면 후순위가 상속받은 재산가액을 넣으세요. 지우는 선순위 상속인에게 사전증여·유증이 있으면 이 계산기로는 계산할 수 없습니다."
-      : "",
+    "1단계 「상속인 편집」에서 선순위 상속인의 「상속포기」를 켜세요.",
     seniors.some((x) => x.relation === "spouse") ? spouseHeirNote(h, seniors) : "",
   ];
   return ` 선순위 상속인이 모두 상속을 포기해 상속인이 됐으면 ${steps.filter(Boolean).join(" ")}`;

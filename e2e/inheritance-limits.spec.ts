@@ -5,7 +5,7 @@
  * IL-2 결과 화면 링크 → 사후관리 계산기 — 위반 기업을 골라야 계산되고, 그 기업의 공제분만 산입한다
  * IL-3 같은 사람(주민번호, 또는 생년월일+성명)을 상속인 카드 두 장에 넣으면 1단계에서 막고, 고치면 진행한다
  * IL-4 2016.1.1.~2.4. 영농 직접 입력 — 확인 칸을 켜야 공제한다
- * IL-5 「상속포기」 칸이 없는 4촌 — 안내대로 카드를 두고 배분을 옮기면 계산된다
+ * IL-5 4촌의 「상속포기」 — 칸을 켜면 남은 4촌이 전부 받는다
  *
  * IL-1·2·4는 이력 「수정」 경로(sessionStorage)로 주 가업까지 채우고, 새 칸은 화면에서 입력한다.
  */
@@ -341,7 +341,7 @@ test("IL-4: 2016.1.20. 영농 직접 입력 — 확인 칸을 끄면 0과 이유
   await shot(page, "il4-result-on");
 });
 
-test("IL-5: 4촌이 상속을 포기한 경우 — 안내대로 카드를 두고 다른 상속인에게 배분하면 계산된다", async ({ page }) => {
+test("IL-5: 4촌이 상속을 포기한 경우 — 「상속포기」 칸을 켜면 남은 4촌이 전부 받는다", async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto("/calc/inheritance-tax");
   await fillDateAndVerify(page, { year: "2025", month: "3", day: "4" });
@@ -352,42 +352,18 @@ test("IL-5: 4촌이 상속을 포기한 경우 — 안내대로 카드를 두고
     const isHeir = heirDialog.getByRole("switch", { name: /^상속인 여부/ });
     await isHeir.click();
     await expect(isHeir).toBeChecked();
-    await expect(heirDialog.getByRole("switch", { name: /^상속포기/ })).toHaveCount(0);
-    const guide = heirDialog.getByTestId(`heir-renounce-without-toggle-${i}`);
-    await expect(guide).toContainText("카드를 지우지 말고");
     if (i === 1) {
-      await guide.scrollIntoViewIfNeeded();
-      await shot(heirDialog, "il5-guide");
+      const renounce = heirDialog.getByRole("switch", { name: /^상속포기/ });
+      await renounce.click();
+      await expect(renounce).toBeChecked();
+      await shot(heirDialog, "il5-renounce");
     }
     await closeHeirEditModal(page);
   }
 
   await next(page);
-  await addLandAsset(page, { area: "1000", unitPrice: "1000000", keepModalOpen: true });
-  const estate = page.getByTestId("estate-edit-dialog");
-  await estate.locator('[data-testid^="estate-chip-heir-allocation-"]').first().click();
-  await estate.getByTestId("heir-allocation-rows").getByRole("button", { name: /갑/ }).click();
-  await expect(estate.getByText(/합계 1,000,000,000 ✓/)).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "닫기", exact: true }).click();
-  await expect(estate).toBeHidden();
-  await next(page);
-
-  // 3단계 — 채무·장례비를 항목으로 넣고 갑에게 배분
-  await page.getByRole("switch", { name: /협의분할 입력/ }).click();
-  for (const [button, amount] of [
-    [/\+ 금융채무 추가/, "300000000"],
-    [/\+ 장례비 추가/, "10000000"],
-  ] as const) {
-    await page.getByRole("button", { name: button }).click();
-    const debt = page.getByTestId("debt-edit-dialog");
-    await debt.getByPlaceholder("채권자·내용").fill("항목");
-    await debt.getByPlaceholder("금액").first().fill(amount);
-    await debt.getByTestId("heir-allocation-rows").getByRole("button", { name: /갑/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "닫기", exact: true }).click();
-    await expect(debt).toBeHidden();
-  }
-  await shot(page, "il5-debts");
-  await nextSteps(page, 2);
+  await addLandAsset(page, { area: "1000", unitPrice: "1000000" });
+  await nextSteps(page, 3);
 
   const result = await calcResult(page);
   const perHeir = result.heirAllocationResult.perHeir as Record<string, { finalTax: number }>;

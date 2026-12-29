@@ -71,7 +71,7 @@ describe("1단계 카드", () => {
     expect(screen.getByRole("switch", { name: /^장애인/ })).toBeTruthy();
   });
 
-  it("상속포기 토글 — 배우자·자녀·직계존속·형제자매에만 있고 isHeir로 저장한다", () => {
+  it("상속포기 토글 — 배우자·자녀·직계존속·형제자매는 isHeir로 저장한다", () => {
     const onUpdate = editor(child, [spouse, child]);
     fireEvent.click(screen.getByRole("switch", { name: /^상속포기/ }));
     expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ isHeir: false }));
@@ -81,8 +81,9 @@ describe("1단계 카드", () => {
     expect(off).toHaveBeenCalledWith(expect.objectContaining({ isHeir: undefined }));
     cleanup();
     const cousin = card("사촌", "other", { isHeir: true });
-    editor(cousin, [cousin]);
-    expect(screen.queryByRole("switch", { name: /^상속포기/ })).toBeNull();
+    const cousinUpdate = editor(cousin, [cousin]);
+    fireEvent.click(screen.getByRole("switch", { name: /^상속포기/ }));
+    expect(cousinUpdate).toHaveBeenCalledWith(expect.objectContaining({ renounced: true, isHeir: true }));
     cleanup();
     // 앞 순위가 있는 직계존속은 포기할 상속이 없다 — 켜 둔 값은 끌 수 있게 보인다
     const mother = card("모", "lineal_ascendant");

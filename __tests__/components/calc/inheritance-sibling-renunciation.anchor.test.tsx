@@ -118,14 +118,15 @@ describe("1단계 카드", () => {
     expect(toggle()).toBeTruthy();
   });
 
-  it("4촌 카드에는 칸이 없다", () => {
-    editor(cousin, [cousin]);
-    expect(toggle()).toBeNull();
+  it("4촌 카드의 칸은 renounced로 저장한다", () => {
+    const onUpdate = editor(cousin, [cousin]);
+    fireEvent.click(toggle()!);
+    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ renounced: true, isHeir: true }));
   });
 });
 
 describe("사전증여 수증자 미선택 행의 안내", () => {
-  it("「상속포기」 칸이 있는 사람은 카드를 고르라고 하고, 칸이 없는 사람은 카드를 남기고 배분하라고 한다", () => {
+  it("상속을 포기한 사람은 「상속포기」를 켜고 카드를 고르라고 한다", () => {
     const gift = { giftDate: "2020-01-01", giftAmount: 100_000_000, giftTaxPaid: 0, isHeir: true };
     render(
       <GiftRowManualDoneeBlock
@@ -134,9 +135,7 @@ describe("사전증여 수증자 미선택 행의 안내", () => {
       />,
     );
     const text = screen.getByTestId("gift-manual-heir-without-donee-block").textContent;
-    expect(text).toContain("상속을 포기한 배우자·자녀·직계존속·형제자매는 1단계 카드에서 「상속포기」를 켜고 위 「수증자」에서 고르세요.");
-    expect(text).toContain("상속을 포기한 손자녀·4촌·대습상속인은 「상속포기」 칸이 없습니다");
-    expect(text).toContain("카드를 지우지 말고");
+    expect(text).toContain("상속을 포기한 사람(손자녀·4촌·대습상속인 포함)은 1단계 카드에서 「상속포기」를 켜고 위 「수증자」에서 고르세요");
   });
 });
 
