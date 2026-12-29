@@ -18,6 +18,7 @@ import { MULTI_HOUSE } from "./legal-codes/transfer-house";
 import { REDEVELOPMENT } from "./legal-codes/transfer-redevelopment";
 import { selfRebuildAggregation } from "./one-house/self-rebuild-aggregation";
 import { resolveExemptionHoldingStartDate } from "./transfer-tax-exemption-holding";
+import { resolveRentalEraAcquisition } from "./one-house/rental-era-acquisition";
 import { rentalUnitLowPriceFacts } from "./rental-card-surcharge-rows";
 import {
   checkEligibility,
@@ -64,6 +65,7 @@ export function buildEligibilityContext(input: TransferTaxInput): EligibilityCon
     scenario: rhe.scenario,
     transferDate: effectiveInput.transferDate,
     residenceAcquisitionDate: effectiveInput.acquisitionDate,
+    eraAcquisition: resolveRentalEraAcquisition(effectiveInput),
     postRegistrationResidenceMonths: rhe.postRegistrationResidenceMonths,
     priorRentalExemptionHistory: rhe.priorRentalExemptionHistory,
     residenceTransitionUnderAddendum: rhe.residenceTransitionUnderAddendum,

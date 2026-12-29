@@ -37,6 +37,7 @@ import {
 import { aptDeadlineExtensionIncomplete, rentalUnitAptDeadlineInScope } from "./apt-deadline-extension-scope";
 import { fieldError } from "./transfer-tax-validate-field";
 import { rentalResidenceRequirementStatus } from "./rental-residence-requirement-status";
+import { rentalEraAcquisitionDateOf } from "./rental-residence-requirement-status";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { priorResidenceTransferDateRange } from "@/lib/tax-engine/transfer-tax/rental-housing-exception/prior-residence-range";
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -343,7 +344,7 @@ export function validateRentalHousingException(
   const asksTransitionBasis = mode === "facts" || requirePriorHistory;
   const isStandalone154_10Path = rh.scenario === "B" && rh.rentalUnits.length === 0;
   const transitionDeclarable = isStandalone154_10Path
-    ? !!acquisitionDate && !isPreLifetimeLimitRegime(new Date(acquisitionDate), false, "")
+    ? !!acquisitionDate && !isPreLifetimeLimitRegime(rentalEraAcquisitionDateOf(asset) ?? new Date(acquisitionDate), false, "")
     : inLifetimeEraBase;
   if (asksTransitionBasis && transitionDeclarable && rh.residenceTransitionUnderAddendum === true && !rh.residenceTransitionBasis) {
     return `${label}: 2019.2.12 부칙 경과조치의 사유(당시 거주 · 그 전 계약금 지급과 임대주택 등록 여부)를 선택하세요 (대통령령 제29523호 부칙 제7조②).`;

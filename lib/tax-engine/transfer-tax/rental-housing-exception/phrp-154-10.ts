@@ -3,6 +3,7 @@
  * 경로 개요·보유 재기산 없음·거주기간 취득 시기 분기의 근거는 `eligibility.ts` 상단 주석.
  */
 import { isPreLifetimeLimitRegime } from "../../data/rental-155-20-era";
+import { rentalEraAlternativeNotice } from "../../one-house/rental-era-acquisition";
 import type { EligibilityContext } from "./eligibility";
 
 const validDate = (d: Date | undefined): d is Date => d instanceof Date && !Number.isNaN(d.getTime());
@@ -64,11 +65,17 @@ export function checkPhrp154_10Eligibility(
   // 거주기간 — 취득 시기별 분기
   // 경과조치는 사유까지 받아야 종전규정이다(결정 #21 S16-5) — §155⑳ A·B와 같은 leaf `isAddendumTransitionEffective`.
   const transitionClaimed = ctx.residenceTransitionUnderAddendum === true;
-  const preRegime = isPreLifetimeLimitRegime(
-    ctx.residenceAcquisitionDate,
-    transitionClaimed,
-    ctx.residenceTransitionBasis,
-  );
+  const era = ctx.eraAcquisition ?? { date: ctx.residenceAcquisitionDate };
+  const isPre = (date: Date) => isPreLifetimeLimitRegime(date, transitionClaimed, ctx.residenceTransitionBasis);
+  const preRegime = isPre(era.date);
+  // 취득일을 다르게 읽으면(증여·상속의 세대 관계) 거주요건의 종류가 바뀌고 그것이 결론을 가를 때만 확인 필요를 고지한다.
+  const failsResidence = (pre: boolean) =>
+    !winWinResidenceExempt &&
+    (pre
+      ? ctx.wasRegulatedAtAcquisition === true && residenceLiveYears < 2 && !waiver
+      : ctx.postRegistrationResidenceMonths == null || Math.floor(ctx.postRegistrationResidenceMonths / 12) < 2);
+  const eraAlternativeFlips =
+    era.alternative !== undefined && residenceFailReasons.length === 0 && failsResidence(preRegime) !== failsResidence(isPre(era.alternative.date));
   if (preRegime) {
     // 「종전규정」 — §154① 원칙: 취득 당시 조정대상지역인 경우에만 거주 2년(일반 거주기간)
     if (ctx.wasRegulatedAtAcquisition === true && residenceLiveYears < 2 && !winWinResidenceExempt && waiver) {
@@ -107,6 +114,8 @@ export function checkPhrp154_10Eligibility(
       );
     }
   }
+
+  if (eraAlternativeFlips) notices.push(rentalEraAlternativeNotice(era.alternative!.kind));
 
   if (!waiver || waived.length === 0 || residenceFailReasons.length > 0) return undefined;
   notices.push(

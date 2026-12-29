@@ -85,8 +85,10 @@ export type EligibilityContext = {
   scenario: RentalHousingExceptionInput["scenario"];
   /** 양도일 — 마목 1) 포함(OH-16)·생애 1회 구간(OH-40) 판정 */
   transferDate: Date;
-  /** 양도하는 거주주택(B는 직전거주주택보유주택)의 취득일 — OH-40 부칙 제7조① 기준축 */
+  /** 양도하는 거주주택(B는 직전거주주택보유주택)의 취득일(이월과세 적용 계산은 증여자 취득일) */
   residenceAcquisitionDate: Date;
+  /** 제29523호 부칙 제7조①을 가르는 취득일 — 증여·상속의 세대 관계로 정한다(leaf `resolveRentalEraAcquisition`). 없으면 위 취득일. */
+  eraAcquisition?: RentalEraAcquisition;
   /**
    * §154⑩(I-5) — 거주주택 **취득 당시** 조정대상지역 여부. `rentalUnits`가 0호인 시나리오 B
    * (§154⑩ 경로)에서만 쓴다. 일반 §154① 거주요건 판정과 같은 단일 소스
@@ -113,6 +115,8 @@ export type EligibilityContext = {
   | "wasRegisteredRentalOrChildcare"
 >;
 
+import { rentalEraAlternativeNotice } from "../../one-house/rental-era-acquisition";
+import type { RentalEraAcquisition } from "../../one-house/rental-era-acquisition";
 import {
   deriveEffectiveRegDate,
   deriveRegApplicationDate,
@@ -245,11 +249,17 @@ export function checkEligibility(
    * (전단)의 문언이라 §154⑩ 표준 경로(`isStandalone154_10`)에는 적용되지 않는다.
    */
   let priorHistoryUnknown = false;
+  const era: RentalEraAcquisition | undefined = ctx && (ctx.eraAcquisition ?? { date: ctx.residenceAcquisitionDate });
+  /** 취득일을 다르게 읽으면(`era.alternative`) 두 괄호의 결론이 바뀌는가 — 바뀌면 지금 이 괄호가 낸 불충족 개수(0·1). 특례 결론까지 가를 때만 고지한다 */
+  let eraFlipFailures: 0 | 1 | undefined;
   if (!isStandalone154_10 && ctx) {
     // D11 — 경과조치는 사유까지 있어야 괄호를 푼다(2호 계약금 경로는 2019.2.12. 전 등록 임대주택 소유 필요).
     const claimed = ctx.residenceTransitionUnderAddendum === true;
     const transition = isAddendumTransitionEffective(claimed, ctx.residenceTransitionBasis);
-    const inEra = isLifetimeLimitEra155_20(ctx.residenceAcquisitionDate, ctx.transferDate, transition);
+    const failsIn = (date: Date) =>
+      isLifetimeLimitEra155_20(date, ctx.transferDate, transition) && (ctx.scenario === "B" ? rentalUnits.length > 0 : ctx.priorRentalExemptionHistory !== "none");
+    const inEra = isLifetimeLimitEra155_20(era!.date, ctx.transferDate, transition);
+    if (era!.alternative && failsIn(era!.date) !== failsIn(era!.alternative.date)) eraFlipFailures = failsIn(era!.date) ? 1 : 0;
     if (inEra && claimed && !ctx.residenceTransitionBasis) {
       notices.push(
         "2019.2.12 부칙 경과조치(대통령령 제29523호 부칙 제7조②)의 사유(당시 거주 · 그 전 계약금 지급)가 입력되지 않아 종전 규정을 적용하지 않았습니다 — 사유를 선택하세요(확인 필요).",
@@ -549,10 +559,15 @@ export function checkEligibility(
     );
   }
 
+  // 증여·상속 거주주택의 취득일을 다르게 읽으면 ⑳ 결론이 바뀔 때만(다른 불충족 없음) — 성립했으면 뒤집혀 불성립, 이 괄호 하나로 불성립했으면 성립.
+  if (eraFlipFailures !== undefined && allUnitsPassed && residenceFailReasons.length === eraFlipFailures) {
+    notices.push(rentalEraAlternativeNotice(era!.alternative!.kind));
+  }
+
   if (
     ctx &&
     needsPre2019ArticleScopeNotice(
-      ctx.residenceAcquisitionDate,
+      era!.date,
       ctx.residenceTransitionUnderAddendum === true,
       ctx.residenceTransitionBasis,
       derivedArticles,
