@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import type { PipelineCell, PipelineContractRow } from "./contract-pipeline";
 import { INHERITED_PRESALE_RIGHT_SEPARATE_HOUSEHOLD_ID, INHERITED_SPECIAL_OVERLAP_UNVERIFIED_ID, MERGE_PREDECESSOR_UNVERIFIED_ID, REVERSE_DOUBLE_MERGE_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/pending";
+import { REPLACEMENT_SMALL_PROJECT_ERA_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import { REPLACEMENT_NON_HOUSE_ORIGIN_ID } from "@/lib/tax-engine/one-house/replacement-house";
 import { SAME_DAY_RIGHT_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/same-day-right";
 import { DEMOLISHED_BEFORE_BALANCE_UNVERIFIED_ID } from "@/lib/tax-engine/data/demolished-before-balance-era";
@@ -264,6 +265,12 @@ export const ROWS_F: PipelineContractRow[] = [
   {
     id: REPLACEMENT_NON_HOUSE_ORIGIN_ID,
     decides: NON_HOUSE_ORIGIN, decidesWhy: "대체주택 특례로 비과세 — 전제 입주권이 상가·토지 원조합원분",
+    silent: nonResident(NON_HOUSE_ORIGIN), silentWhy: "비거주자(§121②) — 특례가 서도 비과세를 거둔다(회수 필터)",
+    calcSilent: unregistered(NON_HOUSE_ORIGIN),
+  },
+  {
+    id: REPLACEMENT_SMALL_PROJECT_ERA_ID,
+    decides: NON_HOUSE_ORIGIN, decidesWhy: "대체주택 특례로 비과세 — 사업시행인가 2017.3.1.이라 가로주택정비 등이면 특례 대상이 아니다(제32420호 부칙 제9조)",
     silent: nonResident(NON_HOUSE_ORIGIN), silentWhy: "비거주자(§121②) — 특례가 서도 비과세를 거둔다(회수 필터)",
     calcSilent: unregistered(NON_HOUSE_ORIGIN),
   },

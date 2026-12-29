@@ -247,7 +247,7 @@ export const ONE_HOUSE_FIELD_CATALOG_HOUSES = [
       { value: "unknown", label: "모름" },
     ],
     label: "영농·영어 목적 취득 요건 (§155⑩4호)",
-    hint: "귀농주택을 영농·영어 목적으로 취득했다는 요건의 목. 모르면 unknown(불성립 + 확인 필요) — 비우면 검증이 막는다.",
+    hint: "귀농주택을 영농·영어 목적으로 취득했다는 요건의 목. 가목 농지 면적은 2007.2.28. 전에 취득한 귀농주택이면 990㎡ 이상이다. 모르면 unknown(불성립 + 확인 필요) — 비우면 검증이 막는다.",
     when: "houses[].ruralHouseKind = return_to_farm",
   },
   {

@@ -14,7 +14,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { checkReturnToFarmFacts, returnToFarmPostManagementNotice, farmland990EraNotice } from "@/lib/tax-engine/one-house/rural-return-to-farm-facts";
+import { checkReturnToFarmFacts, returnToFarmPostManagementNotice, ruralFarmlandMinAreaLabel } from "@/lib/tax-engine/one-house/rural-return-to-farm-facts";
 import { qualifiesRuralHouse } from "@/lib/tax-engine/transfer-tax-exemption-holding";
 import { ruralReturnToFarmFactsIssue } from "@/lib/calc/one-house-row-facts";
 import { observeCase, type RulingCase } from "../../calc/one-house-rulings/harness";
@@ -129,10 +129,14 @@ describe("정본 술어 — checkReturnToFarmFacts", () => {
     expect(judge(legacy)).toBe(false);
   });
 
-  it("F-11 990㎡ 표기 시기 — 가·나목 + 귀농주택 취득 2007-02-28 전이면 확인 필요, 이후·다목이면 없음", () => {
-    expect(farmland990EraNotice({ farmlandBasis: "ga", acquisitionDate: D("2007-02-27") })).toContain("990㎡");
-    expect(farmland990EraNotice({ farmlandBasis: "ga", acquisitionDate: D("2007-02-28") })).toBeNull();
-    expect(farmland990EraNotice({ farmlandBasis: "da", acquisitionDate: D("2000-01-01") })).toBeNull();
+  // 대통령령 제19890호 부칙 제21조 「이 영 시행 전에 취득한 귀농주택을 소유한 자에 관하여는 제155조제10항제4호가목의 개정규정에 불구하고 종전의 규정에 따른다」
+  it("F-11 농지 면적 하한 — 귀농주택 취득 2007-02-28 전이면 990㎡, 이후·모름이면 1,000㎡ · 불성립 사유도 같은 값", () => {
+    expect(ruralFarmlandMinAreaLabel(D("2007-02-27"))).toBe("990㎡");
+    expect(ruralFarmlandMinAreaLabel(D("2007-02-28"))).toBe("1,000㎡");
+    expect(ruralFarmlandMinAreaLabel(undefined)).toBe("1,000㎡");
+    const none = (acq: string) => checkReturnToFarmFacts({ ...base(), farmlandBasis: "none", acquisitionDate: D(acq) }, D("2026-06-01")).failed.join("\n");
+    expect(none("2007-02-27")).toContain("990㎡ 이상 농지 소유자");
+    expect(none("2007-02-28")).toContain("1,000㎡ 이상 농지 소유자");
   });
 });
 
@@ -283,14 +287,13 @@ describe("판정 메뉴 — 비과세 ↔ 과세 짝", () => {
     expect((taxed.postManagementNotices ?? []).join(" ")).not.toContain("§155⑫");
   });
 
-  it("R-10 990㎡ 표기 시기 고지 — 귀농주택 2006 취득 가목이면 있고, 2023 취득이면 없다", async () => {
-    // 2016-02-17 전 취득이라 종전 ⑩1호 연고지가 걸린다(D-85) — 「예」로 두어 990㎡ 축만 시험한다(미답이면 그 불성립이 먼저 결론을 정한다).
+  it("R-10 귀농주택 2006 취득 가목 — 적용례가 확인돼(제19890호 부칙 제21조) 비과세이고 990㎡ 확인 필요 고지가 없다", async () => {
+    // 2016-02-17 전 취득이라 종전 ⑩1호 연고지가 걸린다(D-85) — 「예」로 두어 농지 축만 시험한다(미답이면 그 불성립이 먼저 결론을 정한다).
     const old = await observeCase(
       judgmentCase({ acquisitionDate: "2006-05-15", ruralHometownLocated: "yes" }, { asset: { assetKind: "housing", acquisitionDate: "2001-09-15" } }),
     );
-    expect(old.undetermined).toContain("155-10-4-farmland-area-990-era-unverified");
-    const recent = await observeCase(judgmentCase({}));
-    expect(recent.undetermined).not.toContain("155-10-4-farmland-area-990-era-unverified");
+    expect(old.isExempt).toBe(true);
+    expect(old.undetermined.filter((id) => id.includes("990"))).toEqual([]);
   });
 });
 
