@@ -24,6 +24,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { withInScopeTransferExpenses } from "@/lib/calc/transfer-expense-in-scope";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { clampResidenceToHousingPeriod } from "@/lib/stores/calc-wizard-asset-residence";
+import { residenceIntervalsPayload } from "./residence-intervals-payload";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
 import {
   toEngineReductions,
@@ -438,6 +439,7 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     householdRightCount: resolveHouseholdRightCount(primaryKind, form.presaleRights, form.transferDate),
     // 거주기간 — 단건과 **같은 leaf**(§95⑤2호 주택 보유기간 클램프 포함, 위 주석 참조)
     residencePeriodMonths: residence.months,
+    ...residenceIntervalsPayload(primary, usageConversionOn ? primary?.residentialUseStartDate : undefined), // ④⑬ 거주 구간(단건과 같은 leaf)
     // 결정 #5(G7-6) 하위 1 — 단건(`transfer-tax-api.ts`)과 같은 leaf: 주소가 있으면 저장된 토글 대신 주소 판정값.
     isRegulatedArea: calcEffectiveIsRegulatedAtTransfer(form),
     // 증여 세대 사실은 위 `buildCalcGiftHouseholdPayload`가 싣는 것과 같은 범위(첫 자산)로 읽는다 — 범위 없이 내면 코드 경로에서 엔진과 값이 갈렸다

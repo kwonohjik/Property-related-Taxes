@@ -447,7 +447,9 @@ function calculateTransferTaxCore(
   // 함께 양도 부수토지 카드 — 짝 주택이 ⑳ B(직전거주주택보유주택)면 같은 §161 안분을 따른다(사용자 결정 2026-12-23 A · `appurtenant-card-phrp.ts`).
   const phrpCard = appurtenantCardPhrpOf(effectiveInput, transferGain);
   const phrpCardResult = phrpCard && runRentalHousingExceptionStep({ ...rheCommon, effectiveInput: phrpCard.stepInput, appurtenantCardPhrp: phrpCard.card });
-  if (phrpCardResult) return withUnregisteredNotice(phrpCardResult, nblNoticeInputOf(effectiveInput, phrpCardResult.splitDetail));
+  // ⑳ 조기 반환은 `buildTransferResultDetails`를 거치지 않는다 — 이월과세 비교 내역을 여기서 싣는다(없으면 비교표가 사라지고 다건 신고단위 비교(§97의2②3호)에서 빠진다).
+  const withCarryoverEcho = (r: TransferTaxResult): TransferTaxResult => (carryoverDetail ? { ...r, carryoverTaxationDetail: carryoverDetail } : r);
+  if (phrpCardResult) return withCarryoverEcho(withUnregisteredNotice(phrpCardResult, nblNoticeInputOf(effectiveInput, phrpCardResult.splitDetail)));
   if (effectiveInput.rentalHousingException?.applyException && !landOnlyNotOneHouseLand(effectiveInput)) { // SR1225-140 — 건물을 함께 양도하지 않은 부수토지도 ⑳을 건너뛴다
     // N-01 — ⑳도 §89②를 넘지 못한다. 명부 「장기임대」 행이 있으면 그 행을 뺀 입력으로 다시 판정한다(판정 메뉴 단계 6.55와 같은 입력).
     const article89Clause2Gate = resolveRentalArticle89Clause2Gate({ judgeInput: exemptionJudgeInput, exemptionResult, parsedRates });
@@ -461,7 +463,7 @@ function calculateTransferTaxCore(
       otherExemptReason: exemptionResult.exemptReason,
     });
     // 특례 경로의 배율 초과 파트도 8호 유예 «지정지역 확인 필요» 고지를 일반 경로와 같이 받는다(F-2). 미등기 고지는 이 경로에 없다(위 주석 — 미등기면 특례 부적용).
-    if (rheResult) return withUnregisteredNotice(rheResult, nblNoticeInputOf(effectiveInput, rheResult.splitDetail));
+    if (rheResult) return withCarryoverEcho(withUnregisteredNotice(rheResult, nblNoticeInputOf(effectiveInput, rheResult.splitDetail)));
     // ⑳을 §89②로 막았으면(다른 게이트 — 미등기 등 — 가 아니라 이 게이트가 막았을 때만) 그 판정의 §89② 고지를 일반 경로 경고에 싣는다(STEP 1이 같은 판정이면 이미 실린 문장은 되풀이하지 않는다).
     if (rheUnmet.detail?.eligibility.gateFailReasons?.includes(RENTAL_ARTICLE_89_2_GATE_REASON)) {
       const gateNotices = article89Clause2Notices(article89Clause2Gate.clause2, false, effectiveInput.transferDate, {
