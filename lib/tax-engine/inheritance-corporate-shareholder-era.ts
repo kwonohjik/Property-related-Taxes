@@ -89,9 +89,15 @@ export function corporateShareholderEra(deathDate?: string): CorporateShareholde
   return CORPORATE_SHAREHOLDER_ERAS.find((e) => deathDate >= e.from) ?? current;
 }
 
-/** 화면·PDF의 짧은 조문 표기 — 「§3의2②」 또는 「구 §3① 단서」 */
+/**
+ * 화면·PDF의 영리법인 **면제** 근거 표기 — 「§3의2①」 또는 「구 §3① 단서」.
+ *   2016.1.1. 이후 영리법인을 납부의무자에서 빼는 문언은 §3의2①(「영리법인은 제외한다」)이고,
+ *   표의 `law`(§3의2②)는 주주 지분상당액 납부의무 조문이라 면제 표기에 쓰지 않는다.
+ */
 export function corporateExemptionArticleLabel(deathDate?: string): string {
-  return corporateShareholderEra(deathDate).law.replace("상증법 ", "");
+  const { law } = corporateShareholderEra(deathDate);
+  const clause = law === EXEMPTION.CORPORATE_BEQUEST_LEGACY ? law : INH.TAXPAYER_SHARE;
+  return clause.replace("상증법 ", "");
 }
 
 /** 계산 단계 lawRef·적용 법령 — 2016.1.1. 이후 개시분은 납부의무 조문 전체(§3의2) */
