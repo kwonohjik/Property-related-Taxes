@@ -88,7 +88,7 @@ export function familyBusinessLeasedValueIssues(
     ];
     const leased = item.familyBusinessLeasedValue;
     if (leased === undefined)
-      return issue("가업 자산에 임대료·임대보증금이 있습니다. 임대 부분 가액을 입력하세요 (임대한 부분이 없으면 0 · 상증령 §15⑤1호).");
+      return issue("가업 자산에 임대료·임대보증금이 있습니다. 재산 카드의 「가업」에서 임대 부분 가액을 입력하세요 (임대한 부분이 없으면 0 · 상증령 §15⑤1호).");
     const value = familyBusinessAssetValuation(item, deathDate);
     if (leased > value) return issue(`임대 부분 가액이 평가액 ${value.toLocaleString("ko-KR")}원보다 큽니다.`);
     return [];
