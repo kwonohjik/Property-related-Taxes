@@ -15,6 +15,8 @@ import { Buppyo2Pages } from "./InheritanceBuppyo2PdfDocument";
 import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
 import { Buppyo32Pages } from "./InheritanceBuppyo32PdfDocument";
 import { buildBuppyo32Data } from "@/lib/calc/besshi-buppyo-3-2-data";
+import { Fb1Buppyo1Pages } from "./InheritanceFb1Buppyo1PdfDocument";
+import { buildBesshi1Buppyo1Data } from "@/lib/calc/besshi-1-buppyo-1-data";
 import { Buppyo4Pages } from "./InheritanceBuppyo4PdfDocument";
 import { buildBuppyo4Data } from "@/lib/calc/besshi-buppyo-4-data";
 import { Buppyo5Pages } from "./InheritanceBuppyo5PdfDocument";
@@ -145,6 +147,16 @@ export function InheritanceSelectedBesshiPages({
       })
     : null;
 
+  // 별지 1호 부표1 — 가업상속공제가 있을 때
+  const fbb1 = want("besshi-1-buppyo-1")
+    ? buildBesshi1Buppyo1Data(
+        inhResult,
+        estateItemsArr,
+        inputData?.familyBusiness as unknown as FamilyBusinessInheritanceInput | undefined,
+        deathDateStr,
+      )
+    : null;
+
   // 부표4(갑·을) — 추정상속재산이 있을 때
   const bp4 = want("besshi-buppyo-4") ? buildBuppyo4Data(inhResult) : null;
 
@@ -185,6 +197,7 @@ export function InheritanceSelectedBesshiPages({
       {bp2 && <Buppyo2Pages data={bp2} />}
       {dedu && <DeductionBesshiPages bp3={dedu.bp3} b5={dedu.b5} b1={dedu.b1} />}
       {bp32 && <Buppyo32Pages data={bp32} />}
+      {fbb1 && <Fb1Buppyo1Pages data={fbb1} />}
       {bp4 && <Buppyo4Pages data={bp4} />}
       {bp5 && <Buppyo5Pages data={bp5} />}
       {listed.map((besshi, i) => (

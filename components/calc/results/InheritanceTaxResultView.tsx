@@ -23,6 +23,7 @@ import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { BesshiBuppyo1Section } from "@/components/calc/inheritance/besshi-buppyo-1";
 import { BesshiBuppyo2Section } from "@/components/calc/inheritance/besshi-buppyo-2";
 import { DeductionBesshiFormsSection } from "@/components/calc/inheritance/deduction-besshi";
+import { BesshiFb1Buppyo1Section } from "@/components/calc/inheritance/besshi-1-buppyo-1";
 import { BesshiBuppyo32Section } from "@/components/calc/inheritance/besshi-buppyo-3-2";
 import { BesshiBuppyo4Section } from "@/components/calc/inheritance/besshi-buppyo-4";
 import { BesshiBuppyo5Section } from "@/components/calc/inheritance/besshi-buppyo-5";
@@ -425,6 +426,18 @@ export function InheritanceTaxResultView({
             deathDate={deathDate}
             decedentName={decedentName}
             decedentResidentNumber={decedentResidentNumber}
+          />
+        </PrintSection>
+      )}
+
+      {/* 별지 제1호서식 부표 1 — 가업상속재산명세서 (A4 세로) */}
+      {availablePrintIds.has("besshi-1-buppyo-1") && (
+        <PrintSection id="besshi-1-buppyo-1" selectedIds={selectedPrintIds}>
+          <BesshiFb1Buppyo1Section
+            result={result}
+            estateItems={estateItems}
+            familyBusiness={familyBusinessInput}
+            deathDate={deathDate}
           />
         </PrintSection>
       )}
