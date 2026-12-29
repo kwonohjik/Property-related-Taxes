@@ -43,6 +43,8 @@ export interface ShortTermReinheritPrior {
   priorEstateValue?: number;
   /** 전의 상속세 상당액 (구 §30③ · 2003~2019 개시분) */
   priorTaxEquivalent?: number;
+  /** 전의 상속세 과세가액 — 결과 산식을 §30②1호 두 단계로 보일 때만 쓴다(약분되므로 공제액에는 영향 없음) */
+  priorTaxableValue?: number;
   assets?: ShortTermReinheritAsset[];
 }
 
@@ -53,6 +55,7 @@ export interface ShortTermReinheritPriorDetail {
   creditRate: number;
   priorComputedTax: number;
   priorEstateValue: number;
+  priorTaxableValue?: number;
   perAsset: ShortTermReinheritPerAsset[];
   pre2020Deduction?: { grossValue: number; priorTaxEquivalent: number; netValue: number };
   creditAmount: number;
@@ -100,6 +103,8 @@ export interface InheritanceTaxCreditInput {
    * 그 시기에 §30을 적용하면 필수(0 허용) — validate가 요구.
    */
   shortTermReinheritPriorTaxEquivalent?: number;
+  /** 단기재상속 — 전의 상속세 과세가액. 결과 산식 표시용(선택) — §30②1호에서 약분된다 */
+  shortTermReinheritPriorTaxableValue?: number;
   /**
    * @deprecated shortTermReinheritPriorDeathDate + deathDate 자동 banding 권장.
    * priorDeathDate 부재 시 수동 band(공제율 구간 정수) fallback.
@@ -278,6 +283,8 @@ export interface TaxCreditResult {
     priorComputedTax: number;
     /** 전의 상속재산가액(채무공제 전, echo) */
     priorEstateValue: number;
+    /** 전의 상속세 과세가액(echo, 입력한 경우) */
+    priorTaxableValue?: number;
     /** 재산별 표 (legacy lump = 1행) */
     perAsset: ShortTermReinheritPerAsset[];
     /** 구 §30③ 차감 내역 (2차 상속개시일 2003.1.1.~2019.12.31.) */

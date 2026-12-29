@@ -22,6 +22,7 @@ const EMPTY_PRIOR: ShortTermReinheritPriorForm = {
   taxPaid: "",
   priorEstateValue: "",
   priorTaxEquivalent: "",
+  priorTaxableValue: "",
   assets: [],
 };
 
@@ -32,6 +33,7 @@ function firstPriorPatch(patch: Partial<ShortTermReinheritPriorForm>): Partial<F
     ...(patch.taxPaid !== undefined ? { shortTermReinheritTaxPaid: patch.taxPaid } : {}),
     ...(patch.priorEstateValue !== undefined ? { shortTermReinheritPriorEstateValue: patch.priorEstateValue } : {}),
     ...(patch.priorTaxEquivalent !== undefined ? { shortTermReinheritPriorTaxEquivalent: patch.priorTaxEquivalent } : {}),
+    ...(patch.priorTaxableValue !== undefined ? { shortTermReinheritPriorTaxableValue: patch.priorTaxableValue } : {}),
     ...(patch.assets !== undefined ? { shortTermReinheritAssets: patch.assets } : {}),
   };
 }
@@ -51,6 +53,7 @@ export function ShortTermReinheritSection({
     taxPaid: form.shortTermReinheritTaxPaid,
     priorEstateValue: form.shortTermReinheritPriorEstateValue,
     priorTaxEquivalent: form.shortTermReinheritPriorTaxEquivalent,
+    priorTaxableValue: form.shortTermReinheritPriorTaxableValue,
     assets: form.shortTermReinheritAssets,
   };
   const updateExtra = (i: number, patch: Partial<ShortTermReinheritPriorForm>) =>
@@ -61,7 +64,7 @@ export function ShortTermReinheritSection({
     setEpoch((n) => n + 1);
     const [next, ...rest] = extras;
     set({
-      ...firstPriorPatch(next),
+      ...firstPriorPatch({ ...next, priorTaxableValue: next.priorTaxableValue ?? "" }),
       shortTermReinheritExtraPriors: rest,
       shortTermReinheritYears: "",
       shortTermReinheritAssetValue: "",
@@ -71,7 +74,7 @@ export function ShortTermReinheritSection({
   // 날짜가 없어도 다른 값이 남아 있으면(예전 이력) 보여 준다 — ⑧이 날짜를 요구하는데 쓰인 값이 보이지 않았다(세액공제 리뷰 N-23)
   const showDetails =
     Boolean(form.shortTermReinheritPriorDeathDate) ||
-    [form.shortTermReinheritTaxPaid, form.shortTermReinheritPriorEstateValue, form.shortTermReinheritPriorTaxEquivalent].some(
+    [form.shortTermReinheritTaxPaid, form.shortTermReinheritPriorEstateValue, form.shortTermReinheritPriorTaxEquivalent, form.shortTermReinheritPriorTaxableValue].some(
       (v) => v.trim() !== "",
     ) ||
     form.shortTermReinheritAssets.length > 0 ||

@@ -438,6 +438,7 @@ export function calcLimitedShortTermReinheritCredit(
       assetValue: ci.shortTermReinheritAssetValue,
       priorEstateValue: ci.shortTermReinheritPriorEstateValue,
       priorTaxEquivalent: ci.shortTermReinheritPriorTaxEquivalent,
+      priorTaxableValue: ci.shortTermReinheritPriorTaxableValue,
     },
     // 추가 건에는 옛 필드(경과 연수·단일 분자)가 없다
     ...extras.map((p) => ({ ...p, legacyBand: undefined, assetValue: undefined })),
@@ -464,6 +465,7 @@ export function calcLimitedShortTermReinheritCredit(
       creditRate: r.creditRate,
       priorComputedTax: src.taxPaid,
       priorEstateValue: src.priorEstateValue ?? 0,
+      ...(src.priorTaxableValue ? { priorTaxableValue: src.priorTaxableValue } : {}),
       perAsset: r.perAsset,
       pre2020Deduction: r.pre2020Deduction,
       creditAmount: r.perAsset.reduce((s, p) => s + p.credit, 0),
@@ -506,6 +508,7 @@ export function calcLimitedShortTermReinheritCredit(
           creditRate: first.creditRate,
           priorComputedTax: first.priorComputedTax,
           priorEstateValue: first.priorEstateValue,
+          priorTaxableValue: first.priorTaxableValue,
           perAsset: first.perAsset,
           pre2020Deduction: first.pre2020Deduction,
           creditAmount: perAssetTotal,

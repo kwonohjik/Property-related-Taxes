@@ -16,6 +16,7 @@ import type {
   TaxCreditResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 
 function Amt({ val }: { val: number }) {
   return <span className="font-mono tabular-nums">{val.toLocaleString("ko-KR")}</span>;
@@ -29,6 +30,9 @@ function PriorBlock({ block, title }: { block: ShortTermReinheritPriorDetail; ti
   // 전의 상속재산가액을 비운 전부 재상속 — 옛 이력은 재산가액 자리에 산출세액이 들어 있어 금액을 적지 않는다
   const whole = isWholeReinheritBlock(block);
   const WHOLE = "미입력(전부 재상속)";
+  // 과세가액을 넣었으면 법 산식 그대로 두 단계 — 공제액은 약분한 값(엔진)이라 여기서 다시 계산하지 않는다
+  const taxable = whole ? undefined : block.priorTaxableValue;
+  const equivalent = (value: number) => safeMultiplyThenDivide(value, taxable ?? 0, priorEstateValue);
   return (
     <>
       {title && <div className="mt-2 font-semibold">{title}</div>}
@@ -41,7 +45,33 @@ function PriorBlock({ block, title }: { block: ShortTermReinheritPriorDetail; ti
           <div className="text-gray-600 dark:text-gray-400 mt-1">
             경과 구간 {shortTermReinheritBandLabel(band)} → 공제율 {(creditRate * 100).toFixed(0)}% · 전의 산출세액{" "}
             <Amt val={priorComputedTax} />, 전의 상속재산가액 {whole ? WHOLE : <Amt val={priorEstateValue} />}
+            {taxable !== undefined && (
+              <>
+                , 전의 상속세 과세가액 <Amt val={taxable} />
+              </>
+            )}
           </div>
+        {taxable !== undefined && (
+          <div data-testid="reinherit-two-step" className="text-gray-600 dark:text-gray-400 mt-1 space-y-1">
+            <div className="font-semibold">① 재상속분에 대한 전의 상속세 과세가액 상당액</div>
+            {perAsset.map((p, i) => (
+              <div key={i}>
+                {p.name}: <Amt val={p.priorValue} /> × <Amt val={taxable} /> ÷ <Amt val={priorEstateValue} /> ={" "}
+                <Amt val={equivalent(p.priorValue)} />
+              </div>
+            ))}
+            <div className="font-semibold">② 공제세액</div>
+            {perAsset.map((p, i) => (
+              <div key={i}>
+                {p.name}: <Amt val={priorComputedTax} /> × <Amt val={equivalent(p.priorValue)} /> ÷ <Amt val={taxable} /> ×{" "}
+                {(creditRate * 100).toFixed(0)}% = <Amt val={p.credit} />
+              </div>
+            ))}
+            <div className="text-micro">
+              ※ ①의 상당액은 원 미만을 버려 적었습니다. ②의 공제세액은 두 식의 과세가액을 약분해 계산한 값입니다.
+            </div>
+          </div>
+        )}
         {whole && (
           <div className="text-gray-600 dark:text-gray-400 mt-1">
             재상속분 재산가액과 전의 상속재산가액을 입력하지 않아 1차에서 상속받은 재산이 전부 다시 상속된 것으로 계산했습니다(비율 1).
@@ -106,7 +136,16 @@ export function buildSection30Formula(
     return (
       <>
         <div>
-          단기재상속공제 = 전의 산출세액 × <Frac top="재상속분 재산가액" bottom="전의 상속재산가액" /> × 공제율
+          {blocks.some((b) => b.priorTaxableValue) ? (
+            <>
+              단기재상속공제 = 전의 산출세액 ×{" "}
+              <Frac top="재상속분에 대한 전의 상속세 과세가액 상당액" bottom="전의 상속세 과세가액" /> × 공제율
+            </>
+          ) : (
+            <>
+              단기재상속공제 = 전의 산출세액 × <Frac top="재상속분 재산가액" bottom="전의 상속재산가액" /> × 공제율
+            </>
+          )}
           {multiple && " (1차 상속마다 계산해 더함 — 상증령 §22)"}
         </div>
         {blocks.map((b, i) => (
