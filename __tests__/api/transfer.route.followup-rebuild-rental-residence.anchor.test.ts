@@ -40,5 +40,7 @@ describe("§155⑳ 거주 2년 — 헐린 주택 거주", () => {
     expect(text).toContain("본인 거주 6개월 + 헐린 주택 거주 24개월");
     expect(text).not.toContain("같은 세대 거주");
     expect(text).not.toContain("서면-2022-부동산-2643");
+    // 통산은 국세청 회신(부동산납세과-827 · 서면-2015-부동산-1491)이 있어 「확인 필요」를 붙이지 않는다.
+    expect(text).not.toContain("「거주기간 2년」 판정에 헐린 주택");
   });
 });

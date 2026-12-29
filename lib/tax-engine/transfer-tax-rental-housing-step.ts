@@ -68,7 +68,6 @@ import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate"
 import { showsSurchargeJudgment } from "./transfer-tax-surcharge-predicate";
 import { qualifiesRentalResidenceDeeming } from "./transfer-tax-surcharge-house-set";
 import { rentalSurchargeLthdExcluded } from "./transfer-tax-rental-housing-step-notices";
-import { isRentalRebuiltResidenceNotice } from "./one-house/rental-rebuilt-residence";
 import { buildRentalSpecialNotices } from "./transfer-tax-rental-housing-step-notices";
 import { pushRentalTaxStageSteps } from "./transfer-tax-rental-housing-step-notices";
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
@@ -331,12 +330,10 @@ export function runRentalHousingExceptionStep(
     });
     // 판정 보류·확인 필요 고지(예: ⑪3호 인가·지정일 모름으로 양도기한 경과)는 미적용 경로에서도 보여야 한다 —
     // 적용 경로에서만 `warnings`에 실리면 「모름」 때문에 불리하게 계산된 사실이 가려진다.
-    // 헐린 주택 거주 고지는 호출부가 결과 경고에 싣는다(`transfer-tax.ts`) — 여기서는 되풀이하지 않는다.
-    const stepNotices = (rhe.eligibility.notices ?? []).filter((n) => !isRentalRebuiltResidenceNotice(n));
-    if (stepNotices.length) {
+    if (rhe.eligibility.notices?.length) {
       steps.push({
         label: "장기임대주택 거주주택 비과세 특례 — 확인 필요",
-        formula: stepNotices.join(" · "),
+        formula: rhe.eligibility.notices.join(" · "),
         amount: 0,
         legalBasis: rheBasis,
       });
