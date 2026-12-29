@@ -46,6 +46,7 @@ import { refineUnregisteredSelfFarming } from "./transfer-tax-schema-refines";
 import { refineCompanionGbUnregisteredAxis } from "./transfer-tax-schema-refines";
 import { refineRedevelopment166_3Inputs } from "./transfer-tax-schema-redev-166-3-refines";
 import { refineRedevOriginalMemberOrder } from "./transfer-tax-schema-redev-order-refine";
+import { refineRedevApprovalBeforeTransfer } from "./transfer-tax-schema-redev-order-refine";
 import { refineCompanionRedevCompletion } from "./transfer-tax-schema-redev-order-refine";
 import { refineReductionRequiredInputs, refineReductionTrack127_7 } from "./transfer-tax-schema-reduction-refines";
 import { refineReductionAssetKindGate } from "./transfer-tax-schema-reduction-refines";
@@ -269,6 +270,7 @@ export const propertySchema = z
       refineRedevelopment166_3Inputs(c, ctx, ["companionAssets", i]);
       // 재개발 원조합원 날짜 순서 — 종전 부동산 취득이 인가일 뒤인데 승계조합원 모드 OFF (⑧과 같은 술어 · 주 자산과 같은 leaf)
       refineRedevOriginalMemberOrder(c, ctx, ["companionAssets", i]);
+      refineRedevApprovalBeforeTransfer(c, ctx, ["companionAssets", i], data.transferDate);
       // MHS2612-MS-20 (O3X-S06) — 컴패니언 토지 출자·승계 완공APT 준공일 필수(주 자산 refine은 컴패니언에 닿지 않는다)
       refineCompanionRedevCompletion(c, ctx, ["companionAssets", i], data.isOneHousehold === true, data.transferDate);
       // D0 — 토지 파트 취득원인(이월과세 미지원·상속·증여 추계 불가·피상속인 취득일) — 주 자산과 같은 leaf

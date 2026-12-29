@@ -176,7 +176,9 @@ describe("RS-5 12억 초과 — 안분 과세 · 공제율 표 불변(G3-7 결�
     const r = await calc(calcFormFrom(c, "2,000,000,000"));
     expect(r.isPartialExempt).toBe(true);
     expect(r.isExempt).toBe(false);
-    expect(r.totalTax).toBe(209_715_000);
+    // 인가 후 차손 −5천만원도 같은 비율(8/20)로 안분한다 — (8억 − 2천만 − 2.08억 − 250만) × 42% − 35,940,000 = 203,250,000(+10%).
+    // 종전 209,715,000은 차손 전액을 뺀 값이었다(2026-12-29).
+    expect(r.totalTax).toBe(223_575_000);
     // 제외 전(선언을 인식하지 못한 종전 세액 634,078,500)에도 공제율은 인가전 분 양도차익의 26%였다 — 표를 바꾸지 않았다.
     expect(r.longTermHoldingDeduction).toBe(208_000_000);
     expect((r.longTermHoldingDeduction! * 100) / 800_000_000).toBe(26);

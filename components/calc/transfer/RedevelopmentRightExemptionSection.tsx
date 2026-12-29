@@ -224,7 +224,8 @@ export function RedevelopmentRightExemptionSection({
                 계산기 §166 입력과 같은 필드(`redevApprovalDate`)다 — 두 화면이 한 값을 나눠 갖는다. */}
             <FieldCard
               label="양도하는 입주권의 관리처분계획인가일"
-              hint="2022.1.1. 이후 취득한 분양권이 있을 때 쓰입니다. 인가일이 2022.1.1. 전이면 분양권 요건이 없는 종전 규정입니다. 소규모정비는 사업시행계획인가일."
+              field="redevApprovalDate"
+              hint="인가일 뒤에 취득한 승계 입주권인지, 2022.1.1. 이후 취득한 분양권에 요건을 적용할지 판정합니다. 소규모정비는 사업시행계획인가일을 넣으세요."
             >
               <DateInput
                 value={asset.redevApprovalDate}

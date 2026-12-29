@@ -78,6 +78,8 @@ import { isCarryoverSuccessorRight } from "./transfer-successor-right";
 import { isDeemedValueSuccessorRight } from "./transfer-successor-right";
 import { visibleAssetAcqFlags } from "./asset-acq-mode-hidden";
 import { isForeignRealEstateForm } from "./transfer-foreign-scope";
+import { isOneHouseExemptionAsset } from "./housing-like-asset";
+import { rightApprovalOrderWarnings } from "./right-member-origin-scope";
 import { collectForeignIssues } from "./transfer-tax-validate-foreign";
 
 /**
@@ -686,6 +688,10 @@ export function collectStepWarnings(step: number, form: TransferFormData): Valid
         message: `2026.12.22. 공포 개정세법 중 다음 항목은 아직 계산에 반영되지 않았습니다: ${amendment.map((n) => n.label).join(" · ")}`,
       });
     }
+  }
+  // 보유 입주권 행의 취득일 ↔ 인가일 모순 — 「보유 상황」 단계의 분양권·입주권 목록(판정 메뉴와 같은 leaf · 주택 양도에서만).
+  if (step === 1 && isOneHouseExemptionAsset(form.assets?.[0]?.assetKind)) {
+    for (const w of rightApprovalOrderWarnings(form.presaleRights ?? [])) warnings.push({ step, ...w });
   }
   return warnings;
 }

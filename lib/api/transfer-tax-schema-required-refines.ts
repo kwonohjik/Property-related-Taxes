@@ -29,6 +29,7 @@ import { collateralForcesStdAcquisition } from "./transfer-tax-schema-collateral
 import { bgActualAcquisitionMissing } from "./transfer-tax-schema-collateral-win";
 import { refineCarryoverTaxation } from "./transfer-tax-schema-companion-refines";
 import { refineRedevOriginalMemberOrder } from "./transfer-tax-schema-redev-order-refine";
+import { refineRedevApprovalBeforeTransfer } from "./transfer-tax-schema-redev-order-refine";
 import { redevCompletionRequiredMessage } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { carryoverDebtPiecesUnsupportedReason } from "@/lib/tax-engine/carryover-debt-pieces-scope";
 import {
@@ -400,6 +401,8 @@ export function refinePrimaryAcquisitionInputs(data: PrimaryLike, ctx: z.Refinem
   //   (출자 자산 기준 §166 · 조특법 §99·§99의3 조합원 갈래)으로 계산됐다. ⑧ `validateRedevelopmentAsset`(주택 출자·토지만 출자 모두)과 같은 술어 —
   //   함께 양도 컴패니언도 같은 leaf를 부른다(`transfer-tax-schema.ts` 컴패니언 루프).
   refineRedevOriginalMemberOrder(data, ctx, []);
+  // 인가일 > 양도일 — 계산기 `redevelopment` · 판정 메뉴 `oneRightExemptionFacts` 두 상자
+  refineRedevApprovalBeforeTransfer(data, ctx, [], data.transferDate);
 
   // 승계조합원 — 취득가액은 승계취득가액(매매 실지거래가액 · 증여 신고가액)이고, 없으면 엔진이 계산을 중단한다(`redevelopment-successor.ts` —
   //   §166④1호 평가액 `rightsValue`로 대신하지 않는다 · 계획서 redev-successor-bg-acq-method Q-2 a) — 컴패니언 arm은 `fixedAcquisitionPrice`로 이미 막는데 주 자산은

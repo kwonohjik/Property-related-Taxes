@@ -276,11 +276,18 @@ function isClause2Right(right: PresaleRight, presaleRightStartDate: Date | undef
  *   · 원조합원 — 종전주택 취득일이든 인가일이든 **둘 다 2006 이전**이라 어느 쪽으로 입력해도
  *     결과가 같다(⑤의 「취득일」 라벨이 모호해도 이 판정은 흔들리지 않는다).
  *   · 승계조합원 — 취득일 = 승계취득일. 2006-01-01 이후면 부칙 ②가 대상으로 **의제**한다.
+ *
+ * 인가일이 비어도 승계취득·상가토지 원조합원(취득일 = 인가일) 행의 취득일이 2006-01-01 전이면 인가도 그 전이다 — 입주권은 인가
+ * 뒤에만 생긴다. 신규 주택 행의 `isOriginRedevRightCounted`와 같은 규칙이다. 기존주택 원조합원(취득일 = 기존주택 취득일)과 경위 미선택은
+ * 취득일로 인가일을 알 수 없어 원칙대로 적용한다.
  */
 function isClause2RedevelopmentRight(right: PresaleRight): boolean {
   const approval = right.managementDisposalApprovalDate;
   // 미입력은 **원칙(부칙 ①)** 으로 읽는다 — 상수 주석의 「미입력 = 적용」 근거 참조.
-  if (approval === undefined) return true;
+  if (approval === undefined) {
+    const acquiredAfterApproval = right.memberOrigin === "successor" || right.memberOrigin === "original_non_house";
+    return !(acquiredAfterApproval && right.acquisitionDate < ARTICLE_89_2_REDEV_RIGHT_START_DATE);
+  }
   if (approval >= ARTICLE_89_2_REDEV_RIGHT_START_DATE) return true;
   return right.acquisitionDate >= ARTICLE_89_2_REDEV_RIGHT_START_DATE;
 }

@@ -91,6 +91,10 @@ const REDEV_HOUSE_ACQ_DATE_HINT =
   `입주권을 승계받은 조합원은 사용승인일(임시사용승인·사실상 사용이 먼저면 그날 — ${TRANSFER.SELF_BUILT_ACQUISITION_DATE})을 넣으세요. ` +
   `토지만 출자한 원조합원도 사용승인일이며, 입주권 전환이 조정대상지역 지정 전이면 거주요건이 없을 수 있으니 양도세 계산기의 재개발 입력으로 확인하세요.`;
 
+/** 입주권 양도의 취득일 칸 안내 — 원조합원은 종전 부동산 취득일(혼인 합가 선후 판정에도 쓴다), 승계조합원은 승계취득일이다. */
+const RIGHT_SALE_ACQ_DATE_HINT =
+  "입주권이 된 종전 부동산(주택·토지)을 취득한 날입니다. 관리처분계획 인가 뒤에 조합원에게서 입주권을 취득했다면 그 취득일을 넣으세요.";
+
 export function Step3({ form, onChange, menu = "one_house" }: Props) {
   const primary = form.assets[0];
   /** 양도 대상이 조합원입주권인가 — §89①3호(주택)와 §89①4호(입주권)를 가르는 축이다. */
@@ -357,7 +361,7 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
             field="acquisitionDate"
             hint={
               isRightSale
-                ? undefined
+                ? RIGHT_SALE_ACQ_DATE_HINT
                 : (
                   <>
                     {REDEV_HOUSE_ACQ_DATE_HINT}

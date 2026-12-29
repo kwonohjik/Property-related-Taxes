@@ -254,22 +254,20 @@ export function applyOneRightExemption(
     // 분모는 위 비교와 **같은 값**이다 (부담부증여면 증여가액 C, 그 외 양도가액).
     const taxableRatio = (highValueBase - highValueThreshold) / highValueBase;
     // R-c08-12(2026-11-22) — 완공 APT(`applyHighValueAllocation`)와 같은 규약: 정수 비례 + 최대잉여 배분(`prorateBranchGains`).
-    // 이익 분기만 배분 대상이다(차손·0 분기는 종전대로 안분하지 않는다) — 이익 분기만 있으면 분기 합 = 아래 합계.
+    // 차손 분기도 같은 비율로 안분한다(2026-12-29) — §160①1호의 대상은 양도차익 전체(§166①의 인가 전 + 인가 후 합)다. 종전에는 이익 분기만
+    // 안분해 차손 전액이 안분된 이익을 지웠다(인가 전 −3억 · 20억 양도 → 합계 2.2억, 맞는 값 4억). 완공 APT는 2026-11-16에 같은 결함을 고쳤다.
     const branchesIn = [redev.preApproval, redev.postApprovalExistingHouse, redev.settlement];
-    const { shares } = prorateBranchGains(
-      branchesIn.map((b) => Math.max(0, b.gain)),
+    const { shares, total: taxableGainTotal } = prorateBranchGains(
+      branchesIn.map((b) => b.gain),
       highValueBase - highValueThreshold,
       highValueBase,
     );
 
     const scaleBranch = (branch: RedevelopmentResult["preApproval"], taxableGain: number) => {
-      if (branch.gain <= 0) {
-        return { ...branch, gainBeforeAllocation: branch.gain, nontaxableGain: 0 };
-      }
       const originalGain = branch.gain;
       const nontaxableGain = originalGain - taxableGain;
       // subject="right": postApprovalExistingHouse.gain=0, settlement LTHD=0 (§94①2호)
-      const taxableLthd = branch.lthdRate > 0 ? applyFairMarketRatio(taxableGain, branch.lthdRate) : 0;
+      const taxableLthd = taxableGain > 0 && branch.lthdRate > 0 ? applyFairMarketRatio(taxableGain, branch.lthdRate) : 0;
       return {
         ...branch,
         gain: taxableGain,
@@ -288,11 +286,6 @@ export function applyOneRightExemption(
 
     const totalGain = preApproval.gain + postApprovalExistingHouse.gain + settlement.gain;
     const totalLthd = preApproval.lthd + postApprovalExistingHouse.lthd + settlement.lthd;
-    const { total: taxableGainTotal } = prorateBranchGains(
-      [redev.total.gain],
-      highValueBase - highValueThreshold,
-      highValueBase,
-    );
     const nontaxableGainTotal = redev.total.gain - taxableGainTotal;
 
     return {
@@ -503,8 +496,8 @@ export function emitRedevelopmentSteps(
     legalBasis: redevInfo.subject === "apt" ? REDEVELOPMENT.APT_PAY : REDEVELOPMENT.RIGHT_PAY,
   });
 
-  // 인가후 기존주택분 양도차익 (apt 만)
-  if (redev.postApprovalExistingHouse.gain > 0) {
+  // 인가후 기존주택분 양도차익 (apt 만) — 차손도 적는다(빼면 분기 합이 아래 양도소득금액의 양도차익과 맞지 않는다).
+  if (redev.postApprovalExistingHouse.gain !== 0) {
     steps.push({
       label: "인가후 기존주택분 양도차익",
       formula: `안분 양도가 ${redev.postApprovalExistingHouse.apportionedTransfer.toLocaleString("ko-KR")} - 안분 취득가 ${redev.postApprovalExistingHouse.apportionedAcquisition.toLocaleString("ko-KR")}`,
@@ -513,8 +506,8 @@ export function emitRedevelopmentSteps(
     });
   }
 
-  // 청산금 분 양도차익
-  if (redev.settlement.gain > 0) {
+  // 청산금 분 양도차익 — 차손도 적는다(위와 같은 이유).
+  if (redev.settlement.gain !== 0) {
     steps.push({
       label: redevInfo.settlementDirection === "pay" ? "청산금 납부분 양도차익" : "청산금 수령분 양도차익",
       formula:

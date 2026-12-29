@@ -76,6 +76,8 @@ export type OneHouseOneRightVerdict = {
   legalBasis: string;
 };
 
+const fmtDate = (d: Date) => `${d.getUTCFullYear()}.${d.getUTCMonth() + 1}.${d.getUTCDate()}.`;
+
 /**
  * 입주권 양도가 아니면 `null` — 「판정할 것이 없다」이지 「미성립」이 아니다.
  *
@@ -142,6 +144,15 @@ export function buildOneRightVerdict(
     switch (f.code) {
       case "approval_undeclared":
         return "관리처분계획인가일 현재 §89①3호 가목 요건(보유 2년, 조정대상지역 취득 시 거주 2년)을 갖춘 기존주택 소유가 선언되지 않았습니다.";
+      case "acquired_after_approval":
+        // 「확인 필요」는 이 사유만 막고 있을 때만 붙인다 — 다른 사유가 따로 막으면 세대 사실이 결론을 바꾸지 않는다(토지 출자와 같은 규칙).
+        return (
+          `입주권을 관리처분계획인가일(${fmtDate(f.approval)}) 뒤인 ${fmtDate(f.acquired)}에 취득했습니다 — 인가일 현재 기존주택을 소유한 세대` +
+          "(「소득세법」 §89①4호 본문)가 아니라 조합원에게서 승계취득한 입주권으로 보아 비과세를 적용하지 않습니다." +
+          (failures.length === 1
+            ? " 같은 세대원에게서 증여·상속받은 입주권이면 결론이 달라질 수 있습니다 — 확인 필요."
+            : "")
+        );
       case "not_one_household":
         return "1세대에 해당하지 않습니다.";
       case "right_count":
