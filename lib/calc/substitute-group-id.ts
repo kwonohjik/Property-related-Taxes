@@ -67,6 +67,7 @@ export function toSubstituteHeir(heir: Heir, group?: SubstituteGroup): Heir {
     isMinorOverride: undefined,
     isSubstituteInheritance: undefined,
     legateeKinship: undefined,
+    renounced: undefined,
     substituteGroupId: group?.id ?? generateSubstituteGroupId(),
     substituteForRelation: "child",
     substituteRole: "descendant",
@@ -87,6 +88,7 @@ export function clearSubstitutePatch(heir: Heir): Partial<Heir> {
     substituteRole: undefined,
     substituteAncestorName: undefined,
     substituteFromLegatee: undefined,
+    renounced: undefined,
     ...(heir.substituteFromLegatee
       ? { relation: "legatee" as const, isHeir: undefined, isGenerationSkipBeneficiary: true }
       : heir.isHeir === undefined

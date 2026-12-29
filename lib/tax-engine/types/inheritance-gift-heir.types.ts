@@ -104,6 +104,11 @@ export interface Heir {
   /** 세대생략 수유자(직계비속 손자녀) — §27 30%/40% 할증 대상 */
   isGenerationSkipBeneficiary?: boolean;
   /**
+   * 상속포기 — `isHeir`를 다른 뜻으로 쓰는 카드(손자녀 수유자·4촌 「기타」·대습상속인)만 쓴다.
+   * 배우자·자녀·직계존속·형제자매의 포기는 `isHeir: false`다. 판정은 `isRenouncedHeir`.
+   */
+  renounced?: boolean;
+  /**
    * 수유자(relation "legatee")의 피상속인과의 관계 — 사전증여 증여재산공제(상증법 §53) 관계 도출용.
    * 세대생략 토글(isGenerationSkipBeneficiary)이 꺼진 수유자에게만 쓴다. 토글이 켜진 수유자는 피상속인의 직계비속
    * (손자녀·증손)이라 §53 2호(직계존속으로부터의 증여)로 도출하고 이 값은 읽지 않는다.

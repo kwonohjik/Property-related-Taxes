@@ -26,6 +26,10 @@ import {
 } from "@/components/calc/inheritance/heir-relation-meta";
 import { isCohabitDeductionEligibleRelation } from "@/lib/tax-engine/deductions/inheritance-cohabit-helpers";
 import { statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
+import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { isSubstituteLegatee } from "@/lib/tax-engine/inheritance-legal-share";
+import { renouncePatch } from "@/lib/tax-engine/inheritance-legal-share";
+import { renunciationNotices } from "@/lib/tax-engine/deductions/renunciation-notices";
 import { heirStatusOf } from "@/lib/calc/heir-status";
 import { isLowerRankHeir } from "@/lib/calc/prior-gift-donee-derive";
 import { collectSubstituteGroups, substituteGroupLabel, toSubstituteHeir } from "@/lib/calc/substitute-group-id";
@@ -38,8 +42,6 @@ import { parseResidentNumber } from "@/lib/calc/resident-number";
 import { isPassportNumber } from "@/lib/calc/resident-number";
 import { withResidentNumberBirthDate } from "@/lib/calc/heir-birth-date";
 import { residentNumberEditPatch } from "@/lib/calc/heir-birth-date";
-import { RENOUNCE_WITHOUT_TOGGLE_HOWTO } from "@/lib/calc/renounce-without-toggle-guide";
-import { RENOUNCE_WHOLE_RANK_UNSUPPORTED } from "@/lib/calc/renounce-without-toggle-guide";
 
 // ============================================================
 // 관계 메타 (라벨은 공유 모듈에서 import)
@@ -132,6 +134,8 @@ export function changeHeirRelation(heir: Heir, newRelation: HeirRelation): Heir 
   // 상속인 여부(isHeir)는 "기타(other)" 전용 명시값 — 관계 전이 시 정리.
   //   진입: 기본 비상속인(false, handleAdd와 동일) — 며느리·사위 등 §13①2호 5년.
   //   이탈: relation 추론 복원(undefined) — false 잔존 시 자녀 등이 비상속인 처리되는 치명 경로 차단(T-4).
+  // 상속포기 표시도 지운다 — 바뀐 관계에 남으면 포기자로 읽힌다
+  next.renounced = undefined;
   if (newRelation === "other") {
     next.isHeir = false;
   } else {
@@ -248,10 +252,9 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
   /** 상속세법상 상속인인가 — 인적공제(§20)는 상속인과 동거가족만 */
   const isStatutory = statutoryHeirIds(allHeirs).has(heir.id);
   const statusNotice = heirStatusOf(heir, allHeirs)?.notice;
-  /** 상속인이 아닌 카드(앞 순위가 있는 직계존속·형제자매)는 포기할 상속이 없다 — 이미 켜 둔 값은 끌 수 있게 보인다 */
-  const canRenounce =
-    (heir.relation === "spouse" || heir.relation === "child" || heir.relation === "lineal_ascendant" || heir.relation === "sibling") &&
-    (isStatutory || heir.isHeir === false);
+  /** 상속인이 아닌 카드(앞 순위가 있는 직계존속·형제자매·손자녀)는 포기할 상속이 없다 — 이미 켜 둔 값은 끌 수 있게 보인다 */
+  const isRenounced = isRenouncedHeir(heir);
+  const canRenounce = heir.relation !== "corporate" && (isStatutory || isRenounced) && !isSubstituteLegatee(heir);
   const isCorporate = heir.relation === "corporate";
   // 대습상속(§1001) — "기타(other)" 전용
   const isSubstituteEligible = heir.relation === "other";
@@ -434,6 +437,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
                 isGenerationSkipBeneficiary: v || undefined,
                 isMinorOverride: v ? heir.isMinorOverride : undefined,
                 isSubstituteInheritance: v ? heir.isSubstituteInheritance : undefined,
+                renounced: v ? heir.renounced : undefined,
                 // 켜면 직계비속으로 도출하므로 관계 칸 값은 쓰이지 않는다 — 남기지 않는다
                 legateeKinship: v ? undefined : heir.legateeKinship,
               })
@@ -596,22 +600,24 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         </div>
       )}
 
-      {/* 상속포기 (민법 §1019·§1041) — 상속세법에서는 상속인으로 본다(상증법 §2 4호). isHeir=false로 저장 */}
+      {/* 상속포기 (민법 §1019·§1041) — 상속세법에서는 상속인으로 본다(상증법 §2 4호). 저장 칸은 관계에 따라 다르다(renouncePatch) */}
       {canRenounce && (
         <ToggleCard
           tone="violet"
           title="상속포기"
           description="법원에 상속포기를 신고한 경우. 나누지 않은 재산은 나머지 상속인의 법정상속분으로 나누고, 공제에서는 상속인으로 셉니다(상증법 §2 4호)"
-          checked={heir.isHeir === false}
-          onCheckedChange={(v) => set({ isHeir: v ? false : undefined })}
+          checked={isRenounced}
+          onCheckedChange={(v) => set(renouncePatch(heir, v))}
         />
       )}
-
-      {/* 「상속포기」 칸이 없는 상속인 — 손자녀(수유자)·4촌·대습상속인 */}
-      {isStatutory && (isLegatee || isSubstituteEligible) && (
-        <p className="text-xs text-muted-foreground" data-testid={`heir-renounce-without-toggle-${index}`}>
-          상속을 포기했으면 이 {RENOUNCE_WITHOUT_TOGGLE_HOWTO} {RENOUNCE_WHOLE_RANK_UNSUPPORTED}
-        </p>
+      {isRenounced && heir.substituteGroupId && (
+        <div data-testid={`heir-substitute-renounce-notice-${index}`}>
+          {renunciationNotices(allHeirs).map((n) => (
+            <p key={n} className="text-xs text-amber-700 dark:text-amber-300">
+              {n}
+            </p>
+          ))}
+        </div>
       )}
 
       {/* 상속인 여부 — "기타(other)" 전용 (대습 아닌 일반 기타).
@@ -623,7 +629,8 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
           title="상속인 여부"
           description="ON: 민법상 상속인(4촌 이내 방계혈족 등) — §13①1호 10년 합산·법정상속분 포함 / OFF: 비상속인(며느리·사위 등) — §13①2호 5년 합산"
           checked={heir.isHeir !== false}
-          onCheckedChange={(v) => set({ isHeir: v })}
+          // 끄면 비상속인이라 포기 표시를 남기지 않는다
+          onCheckedChange={(v) => set({ isHeir: v, ...(v ? {} : { renounced: undefined }) })}
         />
       )}
 

@@ -173,6 +173,7 @@ export const heirSchema = z.object({
   // 종합사례 PDF 확장
   isHeir: z.boolean().optional(),
   isGenerationSkipBeneficiary: z.boolean().optional(),
+  renounced: z.boolean().optional(), // 손자녀·4촌·대습상속인의 상속포기 — ⑫ strip 방지
   /** 수유자의 피상속인과의 관계 — 사전증여 §53 관계 도출(엔진 derivePriorGiftTaxBase가 heirs에서 읽는다) · ⑫ strip 방지 */
   legateeKinship: z.enum(["lineal_ascendant", "stepparent", "stepchild", "other_relative", "none"]).optional(),
   // §27 단서 — 민법 §1001 대습상속 할증 배제 (2026-06-07)
