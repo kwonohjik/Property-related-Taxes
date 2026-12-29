@@ -353,6 +353,8 @@ export function calcInheritanceDeductions(
         baseDate,
         undefined,
         ancillaryLandLimitReduction,
+        undefined,
+        input.cohabitLeaseDeposit ?? 0,
       );
       cohabitResult = { deduction: cohabitFull.deduction, breakdown: cohabitFull.breakdown };
       cohabitDeductionDetail = cohabitFull.detail;
@@ -416,6 +418,7 @@ export function calcInheritanceDeductions(
           undefined,
           ancillaryLandLimitReduction,
           { qualified: j.qualifiedAllocationTotal, total: j.allocationTotal },
+          input.cohabitLeaseDeposit ?? 0,
         );
         cohabitResult = { deduction: cohabitFull.deduction, breakdown: cohabitFull.breakdown };
         cohabitDeductionDetail = { ...cohabitFull.detail, heirJudgments: j.heirJudgments };
@@ -464,6 +467,7 @@ export function calcInheritanceDeductions(
           ...familyBusinessRequirementMeta(resolved),
           ...(resolved.ceoHalfDependsOnUnit ? { ceoHalfDependsOnUnit: true } : {}),
           ...(resolved.ceoFiveYearsDependsOnMethod ? { ceoFiveYearsDependsOnMethod: true } : {}),
+          ...(resolved.ceoFiveYearsDependsOnFirstDay ? { ceoFiveYearsDependsOnFirstDay: true } : {}),
         },
       });
     }

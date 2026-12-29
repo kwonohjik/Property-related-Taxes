@@ -28,7 +28,7 @@ export interface FamilyBusinessPostMgmtMeta {
   baseTaxableAmount: number;
   /** 상속개시일(사망일) — 사후관리 5년 가드 prefill, YYYY-MM-DD */
   deathDate: string;
-  /** 상속세 신고기한 — 상증법 §67 (사망일이 속하는 달 말일 + 6개월), YYYY-MM-DD */
+  /** 상속세 신고기한 — 상증법 §67 (사망일이 속하는 달 말일 + 6개월, 국세기본법 §5① 연장 후), YYYY-MM-DD */
   filingDeadline: string;
   /** OFZ 특례 활성 (§15㉕ → §15⑪1호·2호 사후관리 면제 사전 정보) — 가업이 둘 이상이면 전부 특구일 때만 */
   ofzExemptionActive: boolean;
@@ -153,7 +153,7 @@ export interface FamilyBusinessPostMgmtInput {
   originalReturn: OriginalReturnForRecapture;
   /** 상속개시일(사망일) — §⑤ "상속개시일부터 5년 이내" 가드 기준 (ISO date) */
   deathDate: string;
-  /** 상속세 신고기한 (§67, ISO date) — 이자상당액 기산 */
+  /** 상속세 신고기한 (§67 · 국세기본법 §5① 연장 후, ISO date) — 이자상당액 기산 */
   filingDeadline: string;
   /** OFZ 특례 활성 — §15⑪1·2호 자동 면제 (2024.2.29. 이후 상속) */
   ofzExemptionActive: boolean;

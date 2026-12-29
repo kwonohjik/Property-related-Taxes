@@ -274,6 +274,7 @@ export function calcCohabitationDeduction(
   cohabitYearsEcho?: CohabitDeductionDetail["cohabitYears"],
   ancillaryLandLimitReduction?: number,
   share?: { qualified: number; total: number },
+  leaseDeposit = 0,
 ): {
   deduction: number;
   breakdown: CalculationStep[];
@@ -285,7 +286,10 @@ export function calcCohabitationDeduction(
   // KoreanLaw time_travel(20160101↔20170101) 검증: 2017 시행본에 "담보된 피상속인의 채무액을 뺀 가액" 문구 신설.
   // string(YYYY-MM-DD) 비교, deathDate undefined=차감(legacy) — §16⑤ G3 패턴 일관.
   const effectiveSecuredDebt = deductsCohabitSecuredDebt(deathDate) ? securedDebt : 0;
-  const base = Math.max(0, cohabitHouseStdPrice - effectiveSecuredDebt);
+  // 임대보증금·전세금은 입력한 금액만 뺀다 — §23의2① 문언에 근거하므로 담보채무와 같은 시기 게이트
+  const effectiveLease = deductsCohabitSecuredDebt(deathDate) ? leaseDeposit : 0;
+  const leaseEcho = effectiveLease > 0 ? { leaseDepositDeducted: effectiveLease } : {};
+  const base = Math.max(0, cohabitHouseStdPrice - effectiveSecuredDebt - effectiveLease);
   if (base <= 0) {
     return {
       deduction: 0,
@@ -293,6 +297,7 @@ export function calcCohabitationDeduction(
       detail: {
         housingValue: cohabitHouseStdPrice,
         securedDebt: effectiveSecuredDebt,
+        ...leaseEcho,
         base: 0,
         rate,
         rawDeduction: 0,
@@ -324,6 +329,15 @@ export function calcCohabitationDeduction(
             },
           ]
         : []),
+      ...(effectiveLease > 0
+        ? [
+            {
+              label: "− 임대보증금·전세금 (담보된 채무로 보아 입력한 금액, §23의2①)",
+              amount: -effectiveLease,
+              lawRef: INH.COHABIT_DEDUCTION,
+            },
+          ]
+        : []),
       ...(share
         ? [
             {
@@ -343,6 +357,7 @@ export function calcCohabitationDeduction(
     detail: {
       housingValue: cohabitHouseStdPrice,
       securedDebt: effectiveSecuredDebt,
+      ...leaseEcho,
       base,
       rate,
       rawDeduction,

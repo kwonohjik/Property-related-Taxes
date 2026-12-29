@@ -12,7 +12,8 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { DateInput } from "@/components/ui/date-input";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { FilingAnnotationList } from "@/components/calc/results/shared/FilingAnnotationList";
-import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business";
+import { foreignAddressHeirCondition } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { calcDeferralRecapture, type DeferralViolationCode } from "@/lib/tax-engine/deductions/family-business-deferral-recapture";
 import { Blocks } from "../besshi-11/Besshi11Sheets";
 import { BP7, bp7Blocks, bp7Notes, reapplyBlocks, type Besshi7Data } from "./besshi-buppyo-7-table";
@@ -44,7 +45,8 @@ export function BesshiBuppyo7Calculator() {
   const [renewed, setRenewed] = useState(false);
   const [reapply, setReapply] = useState(false);
 
-  const filingDeadline = deadline || getInheritanceFilingDueDates(deathDate).filing;
+  // 이자 기산의 신고기한 — 사후관리 계산기와 같이 국세기본법 §5① 연장 후
+  const filingDeadline = deadline || calcInheritanceFilingDeadline(deathDate);
   const deferredTax = parseAmount(tax);
   const ready = deathDate && violationDate && filingDeadline && deferredTax > 0 && violationDate > deathDate;
   const data: Besshi7Data | null = ready
@@ -86,7 +88,7 @@ export function BesshiBuppyo7Calculator() {
           <FieldCard label="상속개시일">
             <DateInput value={deathDate} onChange={setDeathDate} />
           </FieldCard>
-          <FieldCard label="당초 상속세 신고기한 (선택)" hint="비우면 상속개시일이 속하는 달의 말일부터 6개월">
+          <FieldCard label="당초 상속세 신고기한 (선택)" hint={`비우면 상속개시일이 속하는 달의 말일부터 6개월(토·일·공휴일·근로자의 날이면 다음 날, 국세기본법 §5①). ${foreignAddressHeirCondition(deathDate)} 9개월이니 직접 입력하세요`}>
             <DateInput value={deadline} onChange={setDeadline} />
           </FieldCard>
           <FieldCard label="사유 발생일">

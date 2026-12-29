@@ -112,6 +112,7 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   netFinancialAssets: "순 금융재산",
   cohabitHouseStdPrice: "상속주택가액",
   cohabitSecuredDebt: "동거주택 담보채무",
+  cohabitLeaseDeposit: "동거주택 차감 임대보증금·전세금",
   cohabitHouseRightType: "동거주택 권리 유형",
   cohabitDirectAmount: "동거주택공제 직접 입력",
   isCohabitantHouse: "동거주택 지정",

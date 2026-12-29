@@ -331,6 +331,12 @@ export interface FamilyBusinessMediumGuard {
   differsAfterGiftCredit?: boolean;
   /** 사업무관자산 몫을 가업외 상속재산에 넣지 않으면 결과가 달라진다 (확인 필요 고지용) */
   differsWithoutNonBusiness?: boolean;
+  /** 추정상속재산(금액)을 가업외 상속재산에 넣으면 200%를 넘는다 — 넣지 않았다 (확인 필요 고지용) */
+  differsWithPresumed?: number;
+  /** 비과세·불산입 재산(금액)을 빼면 200%를 넘지 않는다 — 빼지 않았다 (확인 필요 고지용) */
+  differsWithoutExempt?: number;
+  /** 비교 세액에 세대생략 할증(§27)을 넣지 않았다 — 초과 판정인 세대생략 상속인 (확인 필요 고지용) */
+  surchargeExcluded?: boolean;
   /** 가업상속공제 미적용 시 산출세액 (가업상속인 부담분) */
   taxIfNoFBD: number;
   /** taxIfNoFBD × 2 (200% 상한) */
@@ -461,6 +467,8 @@ export interface FamilyBusinessDeductionDetail {
     ceoHalfDependsOnUnit?: boolean;
     /** 나누어 재직한 5년이 합치는 방법에 따라 갈릴 수 있다 (확인 필요 고지용) */
     ceoFiveYearsDependsOnMethod?: boolean;
+    /** 취임일을 넣어 세면 5년이 되어 판정이 달라진다 (확인 필요 고지용) */
+    ceoFiveYearsDependsOnFirstDay?: boolean;
   };
   /** breakdown — orchestrator가 전체 결과에 병합 */
   breakdown: CalculationStep[];

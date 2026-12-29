@@ -163,7 +163,7 @@ export function CasualtyLossSection({
                 label="재해손실재산가액"
                 value={r.value}
                 onChange={(v) => updateRow(r.estateItemId, { value: v })}
-                hint="재난으로 멸실·훼손된 상속재산의 가액 (§20②). 이 재산의 평가액을 넘을 수 없습니다. 복구비·재건축비가 아닙니다."
+                hint="재난으로 멸실·훼손된 상속재산의 가액 (§20②). 일부만 훼손됐으면 손실된 부분의 가액입니다(재는 방법은 확인 필요). 이 재산의 평가액을 넘을 수 없습니다. 복구비·재건축비가 아닙니다."
               />
               {over && (
                 <p role="alert" className="text-caption text-destructive" data-testid={`casualty-over-${r.estateItemId}`}>

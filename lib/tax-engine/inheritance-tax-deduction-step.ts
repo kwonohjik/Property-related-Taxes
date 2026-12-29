@@ -49,6 +49,9 @@ import { spouseSplitArgsFrom } from "./deductions/spouse-actual-split";
 import { computeBequestAmounts } from "./deductions/section24-bequest";
 import { resolveSection24Amounts } from "./deductions/section24-bequest";
 import { spouseLimitBequestNotice } from "./deductions/section24-bequest";
+import { heirWaiverCompositionNotice } from "./deductions/section24-bequest";
+import { SPOUSE_MIN } from "./deductions/inheritance-deduction-items";
+import { SPOUSE_MAX } from "./deductions/inheritance-deduction-items";
 import { marriageBirthDeductionsByDate } from "@/lib/calc/prior-gift-marriage-birth-cap";
 import type { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
 
@@ -110,6 +113,8 @@ export function runInheritanceDeductionStep(
   // E7(a): Phase D closure 결과 보관 — 블록 밖 선언으로 patch 가능
   let phaseDLegalShareTable: SpouseLegalShareTable | undefined;
   let computedSpouseLegalShare: number | undefined;
+  // §19①1호의 A(상속재산−비과세·공과금·채무)가 0원보다 적은 사건 — A를 0원으로 보는 읽기의 법정상속분(고지용)
+  let negativeAmountA: { a: number; shareIfZero: number } | undefined;
   if (wantsAutoSpouseLegalShare) {
     const spouseHeir = input.heirs.find((h) => h.relation === "spouse");
     if (spouseHeir) {
@@ -193,6 +198,14 @@ export function runInheritanceDeductionStep(
       // 정수 분자·분모 연산 (float 비율 곱셈은 무한소수에서 1원 오차 — distributeByLegalShares 패턴)
       const spouseLegalShareRaw = safeMultiplyThenDivide(numeratorCorrected, sNum, legalForSpouse.denominator);
       computedSpouseLegalShare = Math.max(0, spouseLegalShareRaw - spouseGiftTaxBase);
+      const amountA = numeratorCorrected - heirGiftAmount + legateeNonHeir;
+      if (amountA < 0 && heirGiftAmount > 0) {
+        const rest = Math.max(0, heirGiftAmount - legateeNonHeir);
+        negativeAmountA = {
+          a: amountA,
+          shareIfZero: Math.max(0, safeMultiplyThenDivide(rest, sNum, legalForSpouse.denominator) - spouseGiftTaxBase),
+        };
+      }
 
       allBreakdown.push({
         label: "§19 배우자 법정상속분 자동 산정",
@@ -364,6 +377,24 @@ export function runInheritanceDeductionStep(
   // (c) §24 3호에서 뺀 조특법 특례 증여가액 echo (표시 전용)
   if (deductionResult.deductionLimitDetail && specialPriorGiftExcluded > 0) {
     deductionResult.deductionLimitDetail.specialPriorGiftExcluded = specialPriorGiftExcluded;
+  }
+
+  const spouseDetail = deductionResult.spouseDeductionDetail;
+  if (negativeAmountA && spouseDetail && deductionResult.spouseDeduction > 0) {
+    const ifZero = Math.max(
+      SPOUSE_MIN,
+      Math.min(spouseDetail.actualAmountCapped, negativeAmountA.shareIfZero, SPOUSE_MAX),
+    );
+    if (ifZero !== deductionResult.spouseDeduction) {
+      const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+      allWarnings.push(
+        `배우자 상속공제 한도(확인 필요) — 상속재산가액에서 비과세·공과금·채무를 뺀 금액(${INH.SPOUSE_DEDUCTION}①1호 계산식의 A)이 −${won(-negativeAmountA.a)}으로 0원보다 적은데, 0원으로 바꾸지 않고 상속인 사전증여 가액(C)을 더해 법정상속분을 계산했습니다. 상증령 §17①에는 A를 0원에서 끊는 문언이 없지만, 상증법 §13① 후단(채무 등이 상속재산가액을 초과하는 금액은 없는 것으로 봄)처럼 0원으로 보는지 직접 다룬 해석례는 확인하지 못했습니다. A를 0원으로 계산하면 배우자 상속공제 계산액은 ${won(ifZero)}이고, 이 계산은 ${won(deductionResult.spouseDeduction)}입니다(공제 종합한도 적용 전).`,
+      );
+    }
+  }
+  if (input.deductionInput.heirWaiverAmount === undefined) {
+    const notice = heirWaiverCompositionNotice(bequestAuto, deductionResult.deductionLimitDetail);
+    if (notice) allWarnings.push(notice);
   }
 
   const totalDeduction = deductionResult.totalDeduction;

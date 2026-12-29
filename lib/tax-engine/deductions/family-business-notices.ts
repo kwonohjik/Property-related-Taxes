@@ -88,6 +88,26 @@ export function familyBusinessNotices(
     }
   }
 
+  // 가업외 상속재산·비교 세액의 구성 — 대표 가업상속인(guards[0])만 직접 입력 칸이 있다
+  for (const [index, g] of guards.entries()) {
+    const override = index === 0 ? " 다르게 판정하려면 「가업상속재산 외의 상속재산 (직접 입력)」에 금액을 넣으면 그 금액을 씁니다." : "";
+    if (g.differsWithPresumed !== undefined) {
+      out.push(
+        `${nameOf(g.heirId)} — 중견기업 200% 판정의 가업상속재산 외의 상속재산에 추정상속재산 ${won(g.differsWithPresumed)}을 넣지 않았습니다. 넣으면 200%를 넘어 이 상속인의 중견기업 가업재산이 공제에서 빠집니다. 상증령 §15⑥의 상속재산에 추정상속재산이 드는지 직접 다룬 해석례는 찾지 못했습니다(확인 필요).${override}`,
+      );
+    }
+    if (g.differsWithoutExempt !== undefined) {
+      out.push(
+        `${nameOf(g.heirId)} — 중견기업 200% 판정의 가업상속재산 외의 상속재산에서 비과세·과세가액 불산입 재산 ${won(g.differsWithoutExempt)}을 빼지 않았습니다. 빼면 200%를 넘지 않습니다. 상증령 §15⑥이 빼는 금액으로 적은 것은 채무와 가업상속 재산가액이며, 비과세·불산입 재산이 여기의 상속재산에 드는지 직접 다룬 해석례는 찾지 못했습니다(확인 필요).${override}`,
+      );
+    }
+    if (g.surchargeExcluded) {
+      out.push(
+        `${nameOf(g.heirId)} — 중견기업 200% 판정의 비교 세액에 세대생략 할증(§27)을 넣지 않았습니다. 상증령 §15⑦은 「납부할 의무가 있는 상속세액」이라고 정하고 할증을 빼는 문언이 없으며, 직접 다룬 해석례는 찾지 못했습니다(확인 필요).`,
+      );
+    }
+  }
+
   // 가액이 0원인 가업의 영위기간이 통합 한도를 정해 공제액이 달라졌는가 (상증칙 §5)
   const multi = detail.multipleBusinessDetail;
   if (detail.eligible && multi?.lineItems.some((l) => l.value === 0)) {
@@ -102,6 +122,11 @@ export function familyBusinessNotices(
   if (detail.resolvedRequirements?.ceoFiveYearsDependsOnMethod) {
     out.push(
       "피상속인이 상속개시일 전 10년 중 5년 이상 재직했는지는 나누어 재직한 기간을 합쳐 판정했습니다. 합계가 5년과 며칠 차이라 개월로 세는지 날수로 세는지에 따라 결과가 달라질 수 있습니다. 합치는 방법을 정한 규정은 찾지 못했습니다(확인 필요).",
+    );
+  }
+  if (detail.resolvedRequirements?.ceoFiveYearsDependsOnFirstDay) {
+    out.push(
+      "대표이사 재직 5년(확인 필요) — 상속개시일 전 10년 중 5년 이상 재직했는지는 재직한 기간의 첫날을 빼고 세어(민법 §157 초일 불산입) 미충족으로 판정했습니다. 첫날(10년 안에 취임했으면 취임일, 그 전에 취임했으면 10년 기간의 시작일)을 넣어 세면 5년이 되어 이 요건의 판정이 달라집니다. 대표이사 재직기간에 그 첫날을 넣는지 직접 다룬 해석례는 찾지 못했습니다. 넣어 판정하려면 피상속인 대표이사 재직 요건의 수동 보정에서 「충족」을 고를 수 있습니다.",
     );
   }
   if (detail.resolvedRequirements?.ceoHalfDependsOnUnit) {

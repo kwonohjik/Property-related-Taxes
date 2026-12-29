@@ -7,6 +7,7 @@ import { useState } from "react";
 import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/shared/ExpandToggleButton";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { RECAPTURE_ZERO_AMOUNT_FILING_NOTICE } from "@/lib/calc/postmgmt-original-return";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import {
   RecaptureRecalculationNotices,
@@ -88,6 +89,11 @@ export function FamilyBusinessResultSection({
       </div>
 
       {result.noDeductionBenefit && <ZeroLimitNotice />}
+      {result.totalRecapture === 0 && result.perViolationDetail.some((d) => !d.exempted) && (
+        <ToneCard tone="amber">
+          <p className="text-xs" data-testid="fb-postmgmt-zero-amount-filing">{RECAPTURE_ZERO_AMOUNT_FILING_NOTICE}</p>
+        </ToneCard>
+      )}
 
       {result.confirmationNeeded && (
         <div data-testid="fb-postmgmt-confirm-needed">

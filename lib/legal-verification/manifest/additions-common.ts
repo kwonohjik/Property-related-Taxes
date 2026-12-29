@@ -39,6 +39,13 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // inheritance-gift.ts INH.COHABIT_JEONSE_PRIORITY — 동거주택 임대보증금·전세금 안내
+    id: "CIVIL.JEONSE_PRIORITY",
+    citation: "민법 §303①",
+    keywords: ["전세권자", "전세금의 우선변제를 받을 권리가 있다"],
+    keywordMode: "ALL",
+  },
+  {
     // inheritance-gift.ts INH.CIVIL_SPOUSE_RANK — 후순위 배분 차단 안내(2026.3.17. 시행본 실독 2026-12-25)
     id: "CIVIL.SPOUSE_RANK",
     citation: "민법 §1003①",

@@ -28,6 +28,7 @@ import { needsFarmingDisposalValues } from "@/lib/tax-engine/deductions/farming-
 import { farmingPostMgmtDateError } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import { farmingStockGroundNeedsProviso } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business";
+import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "@/lib/tax-engine/legal-codes/common";
 import { CorporateStockGroundFields } from "@/components/calc/inheritance/postmgmt/CorporateStockGroundFields";
 import { farmingDisposalValuesError } from "@/lib/tax-engine/deductions/farming-disposal-ratio";
 import { FarmingDisposalValueFields } from "@/components/calc/inheritance/postmgmt/FarmingDisposalValueFields";
@@ -49,6 +50,7 @@ import { RecaptureRecalculationNotices } from "@/components/calc/inheritance/pos
 import { ZeroLimitNotice } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { buildOriginalReturn } from "@/lib/calc/postmgmt-original-return";
 import { isZeroLimitForm } from "@/lib/calc/postmgmt-original-return";
+import { RECAPTURE_ZERO_AMOUNT_FILING_NOTICE } from "@/lib/calc/postmgmt-original-return";
 import { originalReturnFormFromParams } from "@/lib/calc/postmgmt-original-return";
 
 const VIOLATION_OPTIONS: Array<{
@@ -325,7 +327,7 @@ function FarmingPostMgmtPageInner() {
             상속세 신고기한 (§67)
           </label>
           <DateInput key={inheritanceStartDate} value={effectiveFilingDeadline} onChange={handleFilingDeadlineChange} />
-          <p className="text-micro text-muted-foreground">이자상당액 기산일 산정용 — 상속개시일이 속하는 달의 말일부터 6개월({foreignAddressHeirCondition(inheritanceStartDate)} 9개월)</p>
+          <p className="text-micro text-muted-foreground">이자상당액 기산일 산정용 — 상속개시일이 속하는 달의 말일부터 6개월({foreignAddressHeirCondition(inheritanceStartDate)} 9개월), 말일이 토·일·공휴일·근로자의 날이면 다음 날({NATIONAL_TAX_DEADLINE_SPECIAL_5})</p>
         </div>
         {!isFourthParaViolation && (
           <div className="space-y-1">
@@ -514,6 +516,11 @@ function FarmingPostMgmtPageInner() {
             </div>
           )}
           <RecaptureRecalculationNotices recalculation={result.recalculation} />
+          {result.recaptureRequired && result.totalRecapture === 0 && (
+            <ToneCard tone="amber">
+              <p className="text-xs" data-testid="farming-postmgmt-zero-amount-filing">{RECAPTURE_ZERO_AMOUNT_FILING_NOTICE}</p>
+            </ToneCard>
+          )}
           {/* §18의3⑦ 신고·납부 의무는 ④ 또는 ⑥2호에 해당할 때만 생긴다 — 5년 경과·정당사유 면제 건에는
               기한을 그리지 않는다(가업 페이지 「—」와 같은 축). RO2612 r2-aux-results-06 */}
           {result.recaptureRequired && (

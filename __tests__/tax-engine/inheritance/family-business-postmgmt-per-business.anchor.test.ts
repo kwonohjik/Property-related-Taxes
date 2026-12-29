@@ -53,7 +53,9 @@ describe("위반한 기업의 공제분만 산입", () => {
   it("P0 기업 목록이 없으면 합계 공제액 전부", () => {
     const r = calcFamilyBusinessPostMgmt(input([pause()], { businesses: undefined }));
     expect(triple(r)).toEqual([150 * E, 75 * E, 348_431_506]);
-    expect(r.confirmationNeeded).toBeUndefined();
+    // 남는 안내는 추징세액의 할증·세액공제 미반영 1건뿐이다
+    expect(r.confirmationNeeded).toHaveLength(1);
+    expect(r.confirmationNeeded?.[0]).toContain("산출세액의 증가분");
   });
 
   it("P1 추가 가업 휴업 — 50억만", () => {

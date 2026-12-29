@@ -123,7 +123,7 @@ export function FbDecedentRequirementsSection({
         : ceoResult.satisfiedAlternative === 3
           ? "3) 충족(상속개시일 전 10년 중 5년)"
           : "50%·10년 중 5년에 모두 못 미침";
-    const unit = ceoResult.halfDependsOnUnit ? " · 달력(연·월) 기준이며 날수로 세면 반대입니다(확인 필요)" : ceoResult.fiveYearsDependsOnMethod ? " · 나누어 재직한 합계가 5년과 며칠 차이입니다(확인 필요)" : "";
+    const unit = ceoResult.halfDependsOnUnit ? " · 달력(연·월) 기준이며 날수로 세면 반대입니다(확인 필요)" : ceoResult.fiveYearsDependsOnMethod ? " · 나누어 재직한 합계가 5년과 며칠 차이입니다(확인 필요)" : ceoResult.fiveYearsDependsOnFirstDay ? " · 재직 기간의 첫날을 넣어 세면 5년이 됩니다(확인 필요)" : "";
     return `재직 비율 ${ceoResult.ratioPercent.toFixed(1)}% — ${altLabel}${unit}`;
   }, [fb.decedentCEOPeriods, fb.openingDate, ceoResult]);
 

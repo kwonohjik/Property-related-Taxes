@@ -28,6 +28,9 @@ export interface BequestAmounts {
   nonHeirGross: number;
   /** §24 2호 — 상속포기로 상속인이 된 다음 순위가 받은 재산(추정상속재산 포함 — 상증법 §15① 「상속받은 것으로 추정」) */
   nextRankForLimit: number;
+  /** nextRankForLimit의 구성 — 받은 상속재산·추정상속재산 몫(빼기 전). 고지용 */
+  nextRankReceived: number;
+  nextRankPresumed: number;
   /** nonHeirForLimit 중 세대생략 수유자(손자녀) 몫 */
   grandchildForLimit: number;
   /** 배우자 아닌 상속인이 받은 재산(아무것도 빼지 않은 금액) */
@@ -59,6 +62,8 @@ export function computeBequestAmounts(
     nonHeirForLimit: sum(nonHeirs.map((h) => h.id), forLimit),
     nonHeirGross: sum(nonHeirs.map((h) => h.id), (id) => received.get(id) ?? 0),
     nextRankForLimit: sum(nextRankHeirIds(input.heirs), (id) => net(id, (debts.funeralByHeir.get(id) ?? 0) - (presumed.get(id) ?? 0))),
+    nextRankReceived: sum(nextRankHeirIds(input.heirs), (id) => received.get(id) ?? 0),
+    nextRankPresumed: sum(nextRankHeirIds(input.heirs), (id) => presumed.get(id) ?? 0),
     grandchildForLimit: sum(nonHeirs.filter((h) => h.isGenerationSkipBeneficiary).map((h) => h.id), forLimit),
     bloodHeirGross: sum([...statutory].filter((id) => !spouseIds.has(id)), (id) => received.get(id) ?? 0),
   };
@@ -97,4 +102,19 @@ export function spouseLimitBequestNotice(auto: BequestAmounts): string | null {
     `상속인이 아닌 사람이 유증받은 재산 ${won(auto.nonHeirGross)}은 그 사람이 맡은 채무·공과금과 비과세·불산입 재산을 뺀 ${won(auto.nonHeirForSpouse)}으로 ` +
     `배우자공제 한도(상증법 §19①)와 공제 종합한도(§24)${limit}에서 뺐습니다. §24는 국세청 회신(재산세과-3553)에 따른 것이고, §19①은 직접 다룬 해석례를 찾지 못했습니다(확인 필요).`
   );
+}
+
+/**
+ * §24 2호 자동값의 구성을 알린다 — 직접 다룬 해석례가 없다. 빼는 읽기에 따라 한도가 달라질 수 있는 사건에만:
+ * 구성 요소(추정상속재산·차감액)가 있고, 지금 한도에 걸리거나 빼지 않았다면 걸리는 경우.
+ */
+export function heirWaiverCompositionNotice(
+  auto: BequestAmounts,
+  limit: { rawTotalDeduction: number; ceiling: number } | undefined,
+): string | null {
+  const deducted = auto.nextRankReceived + auto.nextRankPresumed - auto.nextRankForLimit;
+  if (!limit || (auto.nextRankPresumed <= 0 && deducted <= 0)) return null;
+  if (limit.rawTotalDeduction <= limit.ceiling - deducted) return null;
+  const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+  return `상속포기로 다음 순위가 받은 재산(§24 2호, 확인 필요) — ${won(auto.nextRankForLimit)}을 공제 종합한도에서 뺐습니다. 다음 순위 상속인이 받은 상속재산 ${won(auto.nextRankReceived)}(받는 사람을 정하지 않은 재산은 법정상속분)에 추정상속재산 몫 ${won(auto.nextRankPresumed)}(배분을 입력하지 않으면 법정상속분)을 더하고, 맡은 장례비·채무·공과금과 비과세·불산입 재산 ${won(deducted)}을 뺀 금액입니다. 사전증여재산은 이 금액에 넣지 않았습니다. 2호의 금액을 이렇게 구성하는지 직접 다룬 해석례는 찾지 못했습니다. 다른 금액으로 계산하려면 「상속포기 후순위 상속 금액(§24 2호)」에 직접 입력하면 그 금액을 씁니다.`;
 }
