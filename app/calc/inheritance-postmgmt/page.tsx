@@ -21,6 +21,8 @@ import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import { DateInput } from "@/components/ui/date-input";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { Button } from "@/components/ui/button";
+import { BesshiBuppyo6Section } from "@/components/calc/inheritance/besshi-buppyo-6";
+import { buildBesshi6FromFarming } from "@/lib/calc/besshi-buppyo-6-data";
 import { calcFarmingPostMgmt } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import { needsFarmingDisposalValues } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import { farmingPostMgmtDateError } from "@/lib/tax-engine/deductions/farming-post-mgmt";
@@ -234,6 +236,8 @@ function FarmingPostMgmtPageInner() {
     );
   }, [isFourthParaViolation, actDate, violationDate, inheritanceStartDate, effectiveFilingDeadline, originalDeduction, originalReturn, disposalError, dateError, stockGroundMissing, interestRateMissing, interestRate]);
 
+  // 부표 6이 쓰는 계산 입력 — 결과는 입력이 바뀌면 사라지므로 화면의 결과와 어긋나지 않는다
+  const [besshiInput, setBesshiInput] = useState<FarmingPostMgmtInput | null>(null);
   const handleCalculate = () => {
     if (!originalReturn) return;
     const input: FarmingPostMgmtInput = {
@@ -249,6 +253,7 @@ function FarmingPostMgmtPageInner() {
       disposedFarmingAssetValue: needsDisposalValues ? parseAmount(disposedValue) : undefined,
       totalFarmingAssetValue: needsDisposalValues ? parseAmount(totalValue) : undefined,
     };
+    setBesshiInput(input);
     setResult(calcFarmingPostMgmt(parseAmount(originalDeduction), input));
   };
 
@@ -550,6 +555,9 @@ function FarmingPostMgmtPageInner() {
             </ul>
           </div>
         </section>
+      )}
+      {result && besshiInput && (
+        <BesshiBuppyo6Section forms={buildBesshi6FromFarming(result, besshiInput, parseAmount(originalDeduction))} />
       )}
     </div>
   );

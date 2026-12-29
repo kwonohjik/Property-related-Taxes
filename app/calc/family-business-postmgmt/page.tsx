@@ -46,6 +46,8 @@ import { FAMILY_BUSINESS_CGT_CREDIT_AMENDMENT_NOTICE } from "@/lib/calc/inherita
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { OriginalReturnFields } from "@/components/calc/inheritance/postmgmt/OriginalReturnFields";
 import { FamilyBusinessDisposalFields } from "@/components/calc/inheritance/postmgmt/FamilyBusinessDisposalFields";
+import { BesshiBuppyo6Section } from "@/components/calc/inheritance/besshi-buppyo-6";
+import { buildBesshi6FromFamilyBusiness } from "@/lib/calc/besshi-buppyo-6-data";
 import { FamilyBusinessResultSection } from "@/components/calc/inheritance/postmgmt/FamilyBusinessResultSection";
 import {
   FamilyBusinessUnitPriorInputs,
@@ -674,7 +676,17 @@ function FamilyBusinessPostMgmtPageInner() {
 
       {/* ④ 결과 */}
       {result && (
-        <FamilyBusinessResultSection result={result} violationTypeLabel={violationTypeLabel} exemptionText={exemptionText} />
+        <>
+          <FamilyBusinessResultSection result={result} violationTypeLabel={violationTypeLabel} exemptionText={exemptionText} />
+          <BesshiBuppyo6Section
+            forms={buildBesshi6FromFamilyBusiness(result, {
+              deathDate,
+              appliedDeduction: parseAmount(appliedDeduction),
+              annualInterestRate: Number(interestRate),
+              businesses: draft.businesses,
+            })}
+          />
+        </>
       )}
     </div>
   );

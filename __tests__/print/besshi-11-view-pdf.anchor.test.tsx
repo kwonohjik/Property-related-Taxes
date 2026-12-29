@@ -2,7 +2,7 @@
  * 별지 제11호서식 — 화면 서식·PDF
  * 계획: docs/00-pm/inheritance-buppyo-3-2-and-attached-forms.plan.md §4
  */
-import { describe, it, expect, afterEach, beforeAll } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -10,6 +10,9 @@ import { Besshi11Section } from "@/components/calc/inheritance/besshi-11";
 import type { Besshi11Data } from "@/lib/calc/besshi-11-installment-data";
 import { InheritanceBesshi11PdfDocument } from "@/lib/pdf/InheritanceBesshi11PdfDocument";
 import { registerLocalTestFonts } from "../_helpers/pdf-local-fonts";
+
+// 다운로드 버튼은 브라우저 전용(PDFDownloadLink) — Node에서 불러오면 잡히지 않는 오류가 난다
+vi.mock("@/components/calc/inheritance/besshi-11/Besshi11PdfDownloadButton", () => ({ Besshi11PdfDownloadButton: () => null }));
 
 afterEach(cleanup);
 beforeAll(registerLocalTestFonts);

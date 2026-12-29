@@ -191,6 +191,10 @@ export interface PostMgmtViolationDetail {
   recapture: number;
   /** 이자상당액 */
   interest: number;
+  /** 과세가액 산입액 — 부과한 행만 (부표 6 ㉒) */
+  addback?: number;
+  /** 이자상당액 일수 — 부과한 행만 (부표 6 ㉙) */
+  interestDays?: number;
   /** 행 안내 */
   note?: string;
 }

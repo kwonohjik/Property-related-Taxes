@@ -14,7 +14,7 @@ import { B11, B11_SUB, b11AttachmentBlocks, b11Blocks } from "@/components/calc/
 
 registerFonts();
 
-const st = StyleSheet.create({
+export const st = StyleSheet.create({
   page: { fontFamily: [...BESSHI_FONT_STACK], fontSize: 8, color: "#000000", padding: 28, backgroundColor: "#ffffff" },
   subtitle: { fontSize: 7, marginBottom: 2 },
   title: { fontSize: 13, fontWeight: 700, textAlign: "center", marginTop: 4, marginBottom: 6 },
@@ -36,7 +36,7 @@ const st = StyleSheet.create({
   note: { fontSize: 7, color: "#374151", marginTop: 2 },
 });
 
-function Blocks({ blocks }: { blocks: Bfb1Block[] }) {
+export function Blocks({ blocks }: { blocks: Bfb1Block[] }) {
   return blocks.map((block, b) => (
     <View key={b}>
       {block.title ? <Text style={st.section}>{block.title}</Text> : <View style={{ marginTop: 6 }} />}
