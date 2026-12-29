@@ -15,6 +15,7 @@ import { filingFormAnnotations } from "@/components/calc/results/transfer/filing
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
 import { useState, useMemo } from "react";
 import { OneHouseJudgmentProvenanceLine } from "@/components/calc/results/transfer/OneHouseJudgmentProvenanceLine";
+import { mixedUseCalcExemption } from "@/lib/calc/one-house-judgment-provenance";
 import { SameDayOrderLine } from "@/components/calc/results/transfer/SameDayOrderLine";
 import { RegulatedAreaAssumptionLine } from "@/components/calc/results/transfer/RegulatedAreaAssumptionLine";
 import { FiledFrom2027AnswerLine } from "@/components/calc/results/transfer/FiledFrom2027AnswerLine";
@@ -127,7 +128,7 @@ export function MixedUseResultCard({ breakdown, formData }: Props) {
            무관하게 항상 인쇄돼야 한다(`DisclaimerBanner`와 같은 층위).
         🔑 `formData`에서 읽는다 — 엔진 result에 실으면 어댑터 화이트리스트가 침묵 strip한다.
       */}
-      <OneHouseJudgmentProvenanceLine form={formData} />
+      <OneHouseJudgmentProvenanceLine form={formData} calcExemption={mixedUseCalcExemption(breakdown)} />
       <SameDayOrderLine form={formData} />
       <RegulatedAreaAssumptionLine form={formData} />
       {/* SR1225-120 — 신고 시기 「아니오」 × 2027년 기한 안 신고일(확인 필요 고지만) */}

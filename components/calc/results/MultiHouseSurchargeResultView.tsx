@@ -25,6 +25,7 @@ import { DisclaimerBanner, JUDGMENT_DISCLAIMER } from "@/components/calc/shared/
 import { OneHouseContestedIssuesCard } from "./OneHouseContestedIssuesCard";
 import { OneHousePendingCard, OneHouseUndeterminedCard, type PendingItem } from "./OneHouseJudgmentFollowUpCards";
 import { JudgmentHandoffNotes } from "./JudgmentHandoffNotes";
+import { JUDGMENT_HOUSING_SCOPE_HINT } from "@/lib/calc/judgment-scope-hints";
 import { rowConclusionLabel } from "./surcharge/surcharge-labels";
 import { surchargeCardTone } from "./surcharge/surcharge-labels";
 import { OLD_CLAUSE_5_CARE_BENEFIT_NOTICE } from "@/lib/tax-engine/multi-house-surcharge-deemed-exclusion";
@@ -181,6 +182,10 @@ export function MultiHouseSurchargeResultView({
           <JudgmentHandoffNotes testIdPrefix="surcharge-to-calculator" remainingInputs={remainingInputs} />
           <p className="text-sm text-muted-foreground" data-testid="surcharge-to-calculator-simulation-note">
             ⑤ 세부담 시뮬레이션에 넣은 취득가액·필요경비는 계산기로 넘어가지 않습니다 — 계산기에서 다시 입력하세요.
+          </p>
+          {/* D-56 — 1주택 결과뷰와 같은 범위 안내 */}
+          <p className="text-sm text-muted-foreground" data-testid="surcharge-to-calculator-scope-note">
+            {JUDGMENT_HOUSING_SCOPE_HINT}
           </p>
         </div>
       )}

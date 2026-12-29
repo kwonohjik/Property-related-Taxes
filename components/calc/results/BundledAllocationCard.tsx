@@ -333,7 +333,8 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
            무관하게 항상 인쇄돼야 한다(`DisclaimerBanner`와 같은 층위).
         🔑 `formData`에서 읽는다 — 엔진 result에 실으면 어댑터 화이트리스트가 침묵 strip한다.
       */}
-      <OneHouseJudgmentProvenanceLine form={formData} />
+      {/* D-31 — 판정 메뉴가 넘긴 주택은 대표 자산(`primary`)이다. */}
+      <OneHouseJudgmentProvenanceLine form={formData} calcExemption={aggregated.properties.find((p) => p.propertyId === "primary")} />
       <SameDayOrderLine form={formData} />
       <RegulatedAreaAssumptionLine form={formData} />
       {/* SR1225-120 — 신고 시기 「아니오」 × 2027년 기한 안 신고일(확인 필요 고지만) */}
