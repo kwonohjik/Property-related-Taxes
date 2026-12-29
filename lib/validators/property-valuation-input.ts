@@ -431,7 +431,7 @@ export const inheritanceDeductionInputSchema = z.object({
     .enum(["house", "single_redev_right", "one_plus_one_right", "sale_right"])
     .optional(),
   farmingAssetValue: z.number().nonnegative().optional(),
-  farmingWholeReceiptConfirmed: z.boolean().optional(), // 2016.2.5. 전 분류 자산 없는 직접 입력 확인 (⑫ strip 방지)
+  farmingWholeReceiptConfirmed: z.boolean().optional(), // 2016.2.5. 전 분류 자산 평가액을 넘는 금액의 확인 (⑫ strip 방지)
   familyBusinessValue: z.number().nonnegative().optional(),
   familyBusinessYears: z.number().int().nonnegative().optional(),
   // 종합사례 PDF Phase D·E

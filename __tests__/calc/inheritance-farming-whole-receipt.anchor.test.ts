@@ -76,6 +76,23 @@ describe("2016.1.1.~2.4. 분류 자산 없는 직접 입력", () => {
     expect(run("2016-01-15", { farmingAssetValue: 500_000_000 }, [CASH, LAND]).deductionDetail.farmingDeduction).toBe(500_000_000);
   });
 
+  it("분류 자산의 평가액을 넘게 직접 입력하면 초과분을 누가 받았는지 알 수 없다 — 확인해야 공제한다", () => {
+    const over = { farmingAssetValue: 1_500_000_000 };
+    const off = run("2016-01-15", over, [CASH, LAND]);
+    expect(off.deductionDetail.farmingDeduction).toBe(0);
+    expect(reasons(off).join()).toContain("확인");
+    const on = run("2016-01-15", { ...over, farmingWholeReceiptConfirmed: true }, [CASH, LAND]);
+    expect(on.deductionDetail.farmingDeduction).toBe(1_500_000_000);
+    expect(on.warnings.join("\n")).toContain("확인에 따라 계산");
+    expect(run("2016-02-05", over, [CASH, LAND]).deductionDetail.farmingDeduction).toBe(1_500_000_000);
+  });
+
+  it("담보채권액 하한(§66)으로 평가가 오른 분류 자산은 그 평가액까지 묻지 않는다", () => {
+    const mortgaged = { ...LAND, mortgageAmount: 800_000_000, heirAllocations: [{ heirId: "a", amount: 800_000_000 }] } as EstateItem;
+    const r = run("2016-01-15", { farmingAssetValue: 800_000_000 }, [CASH, mortgaged]);
+    expect(r.deductionDetail.farmingDeduction).toBe(800_000_000);
+  });
+
   it.each([
     ["취득 2년 안 된 자산만", { farmingAcquisitionDate: "2015-06-01" }, {}],
     ["고른 유형과 다른 자산만", {}, { farming: { type: "corporate", decedentCorporateMet: true, heirIsAdult: true, heirTwoYearFarming: true, heirCorporateOfficer: true } }],
