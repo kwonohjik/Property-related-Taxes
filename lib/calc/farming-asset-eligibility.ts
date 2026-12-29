@@ -5,6 +5,7 @@
  */
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FarmingInheritanceInput } from "@/lib/tax-engine/types/inheritance-farming.types";
+import { farmingItemAmounts } from "@/lib/calc/farming-item-amounts";
 import { computeLegalShares, statutoryHeirIds } from "@/lib/tax-engine/inheritance-legal-share";
 
 /** 염전이 영농상속재산에 든 날 — 상증령 §16⑤1호사목 (대통령령 제30391호 부칙 §2: 시행 이후 상속개시분) */
@@ -75,20 +76,25 @@ export function farmingAssetExclusion(
 }
 
 /**
- * 「전부」 요건을 확인할 재산이 없는가 — 2016.2.5. 전 상속인데 합산에 넣는 영농 분류 자산이 하나도 없다(분류가 없거나 모두 빠짐).
- * 이때 직접 입력한 금액은 누가 받는지 알 수 없어, 전부를 영농 상속인이 받았다는 확인(`farmingWholeReceiptConfirmed`)이 있어야
- * 공제한다(사용자 결정). 화면·엔진 공용.
+ * 누가 받았는지 확인되지 않는 금액이 있는가 — 2016.2.5. 전 상속인데 영농상속재산가액이 합산에 넣는 영농 분류 자산의
+ * 평가액 합계를 넘는다(분류 자산이 없거나 모두 빠지면 합계 0). 이때는 전부를 영농 상속인이 받았다는 확인
+ * (`farmingWholeReceiptConfirmed`)이 있어야 공제한다(사용자 결정). 화면·엔진 공용.
  */
-export const needsFarmingWholeReceiptConfirm = (
+export function needsFarmingWholeReceiptConfirm(
   estateItems: readonly EstateItem[],
   type: FarmingInheritanceInput["type"] | undefined,
   deathDate: string | undefined,
-): boolean =>
-  farmingRequiresWholeTransfer(deathDate) &&
-  !estateItems.some((i) => i.farmingCategory !== undefined && farmingAssetExclusion(i, type, deathDate) === null);
+  farmingAssetValue: number,
+): boolean {
+  if (!farmingRequiresWholeTransfer(deathDate)) return false;
+  const classifiedTotal = estateItems
+    .filter((i) => i.farmingCategory !== undefined && farmingAssetExclusion(i, type, deathDate) === null)
+    .reduce((sum, i) => sum + farmingItemAmounts(i, deathDate).adjusted, 0);
+  return farmingAssetValue > classifiedTotal;
+}
 
 export const FARMING_WHOLE_RECEIPT_UNCONFIRMED_REASON =
-  "2016.2.5. 전 상속 — 영농상속재산으로 넣는 분류 자산 없이 직접 입력한 금액은 누가 받았는지 알 수 없습니다. 영농상속재산 전부를 영농에 종사하는 상속인이 받았으면 5단계 「영농상속재산가액」 아래 확인 칸을 켜세요 (구 상증령 §16①)";
+  "2016.2.5. 전 상속 — 영농상속재산가액이 공제 요건을 갖춘 영농 분류 재산의 평가액 합계보다 커서, 넘는 부분은 누가 받았는지 알 수 없습니다. 영농상속재산 전부를 영농에 종사하는 상속인이 받았으면 5단계 「영농상속재산가액」 아래 확인 칸을 켜세요 (구 상증령 §16①)";
 
 /** 빠진 자산의 사유별 안내. `items`는 영농 분류가 있는 자산. */
 export function farmingExclusionNotes(

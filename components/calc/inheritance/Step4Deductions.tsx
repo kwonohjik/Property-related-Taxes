@@ -391,15 +391,20 @@ export function Step4({
                   ))}
                 </ul>
               )}
-              {/* 2016.2.5. 전 + 합산에 넣는 분류 자산 없이 직접 입력 — 누가 받았는지 알 수 없어 확인해야 공제한다(엔진과 같은 술어) */}
+              {/* 2016.2.5. 전 + 분류 자산의 평가액 합계를 넘는 금액 — 누가 받았는지 알 수 없어 확인해야 공제한다(엔진과 같은 술어) */}
               {form.decedentType !== "non_resident" &&
-                parseAmount(form.farmingAssetValue) > 0 &&
-                needsFarmingWholeReceiptConfirm(farmingAllItems, form.farming?.type, form.deathDate) && (
+                needsFarmingWholeReceiptConfirm(
+                  farmingAllItems,
+                  form.farming?.type,
+                  form.deathDate,
+                  // 요청에 싣는 값과 같다 — 칸을 비우면 자동값
+                  form.farmingAssetValue === "" ? autos.farming.value : parseAmount(form.farmingAssetValue),
+                ) && (
                   <div data-testid="farming-whole-receipt-confirm">
                     <ToggleCard
                       tone="amber"
                       title="영농상속재산 전부를 영농에 종사하는 상속인이 받았습니다"
-                      description="2016.2.5. 전 상속의 요건입니다(구 상증령 §16①, 법인 영농 주식은 1명). 합산에 넣는 영농 분류 재산이 없어 확인이 필요합니다. 끄면 공제 0원."
+                      description="2016.2.5. 전 상속의 요건입니다(구 상증령 §16①, 법인 영농 주식은 1명). 영농상속재산가액이 공제 요건을 갖춘 영농 분류 재산의 평가액 합계보다 커서 확인이 필요합니다. 끄면 공제 0원."
                       checked={form.farmingWholeReceiptConfirmed ?? false}
                       onCheckedChange={(v) => set({ farmingWholeReceiptConfirmed: v })}
                     />

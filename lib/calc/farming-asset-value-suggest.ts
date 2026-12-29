@@ -6,11 +6,9 @@
  */
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
-import { calcCorporateStockAdjustedValue } from "@/lib/tax-engine/property-valuation-corporate";
-import { resolveEngineValuatedAmount } from "@/lib/tax-engine/property-valuation";
-import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { computeSecuredClaim } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
+import { farmingItemAmounts } from "@/lib/calc/farming-item-amounts";
 import { farmingStockTwoYearNote } from "@/lib/calc/farming-asset-eligibility";
 import { farmingExclusionNotes } from "@/lib/calc/farming-asset-eligibility";
 import { farmingMissingAcquisitionNote } from "@/lib/calc/farming-asset-eligibility";
@@ -18,7 +16,6 @@ import { farmingWholeTransferCheck } from "@/lib/calc/farming-asset-eligibility"
 import { farmingQualificationRequiredIssue } from "@/lib/calc/inheritance-farming-issue";
 import { resolveFarmingDeductionLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
 import { formatFarmingLimit } from "@/lib/tax-engine/data/farming-deduction-limit";
-import { buildInheritanceEngineItems } from "@/lib/calc/inheritance-engine-items";
 import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-farming-deduction";
 import { computeLegalShares } from "@/lib/tax-engine/inheritance-legal-share";
 import { gcd } from "@/lib/tax-engine/inheritance-legal-share";
@@ -29,31 +26,6 @@ import type {
   FarmingInheritanceInput,
   Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
-
-/**
- * 영농자산의 평가액(차감 전)과 영농상속재산가액 기준액.
- *   - 평가액은 상속재산에 넣는 값과 같아야 한다 — 엔진 평가(§66 담보채권액 하한 포함)를 쓴다.
- *   - 영농법인 주식은 사업무관자산을 뺀다(§16⑤2호 — §15⑤2호 준용). 총자산 미입력 시 차감하지 않는다.
- */
-function farmingItemAmounts(item: EstateItem, deathDate?: string): { raw: number; adjusted: number } {
-  let raw: number;
-  try {
-    const [engineItem] = buildInheritanceEngineItems([item], deathDate || undefined);
-    raw = resolveEngineValuatedAmount(engineItem, deathDate || undefined);
-  } catch {
-    raw = resolveEstateItemValue(item, deathDate); // 입력 중인 카드 — 평가 함수가 예외를 던진다
-  }
-  if (item.farmingCategory !== "corporate_stock" || !item.corporateTotalAssets) return { raw, adjusted: raw };
-  return {
-    raw,
-    adjusted: calcCorporateStockAdjustedValue(
-      raw,
-      item.corporateTotalAssets,
-      item.corporateNonBusinessAssets,
-      deathDate,
-    ).adjustedValue,
-  };
-}
 
 function formatKrw(n: number): string {
   return n.toLocaleString("ko-KR");
