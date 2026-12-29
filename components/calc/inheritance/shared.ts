@@ -2,6 +2,7 @@
  * InheritanceTaxForm shared types — 800줄 정책 분리용.
  */
 
+import type { InstallmentCollateralForm } from "@/lib/calc/collateral-form-data";
 import type { ShortTermReinheritPriorForm } from "@/lib/calc/short-term-reinherit-input";
 import type { CasualtyLossFormRow } from "@/lib/calc/casualty-loss-form";
 import type { ForeignAddressHeirAnswer } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -276,6 +277,8 @@ export interface FormState extends AppraisalFeeFormFields {
   installmentFbRequirements: InstallmentFbRequirementsForm;
   /** 미래 회차 가산율(연 %, 기본 3.1) — 과거 회차는 고시 연혁율 자동 (§69) */
   installmentFutureRate: string;
+  /** 연부연납 담보 — 납세담보제공서 표시 전용 (옛 저장본에는 없다) */
+  installmentCollateral?: InstallmentCollateralForm;
   /** 연부연납 허가일(YYYY-MM-DD, 선택) — 회차 1.. 납부기한 = 허가일부터 매년(§71②). 빈 값이면 신고기한 */
   installmentPermitDate: string;
   /** 2020.2.11. 전 신청분 — 개정 §69(납부일 현재) 적용 선택 (영 제30391호 부칙 제12조 단서) */

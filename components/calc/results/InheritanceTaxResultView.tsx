@@ -23,8 +23,7 @@ import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { BesshiBuppyo1Section } from "@/components/calc/inheritance/besshi-buppyo-1";
 import { BesshiBuppyo2Section } from "@/components/calc/inheritance/besshi-buppyo-2";
 import { DeductionBesshiFormsSection } from "@/components/calc/inheritance/deduction-besshi";
-import { Besshi11Section } from "@/components/calc/inheritance/besshi-11";
-import { buildBesshi11Data } from "@/lib/calc/besshi-11-installment-data";
+import { InstallmentFormSections, buildInstallmentForms } from "@/components/calc/results/inheritance/InstallmentFormSections";
 import { BesshiFb1Buppyo2Section } from "@/components/calc/inheritance/besshi-1-buppyo-2";
 import { buildBesshi1Buppyo2Data } from "@/lib/calc/besshi-1-buppyo-2-data";
 import { BesshiFb1Buppyo1Section } from "@/components/calc/inheritance/besshi-1-buppyo-1";
@@ -100,6 +99,7 @@ export function InheritanceTaxResultView({
   decedentResidentNumber,
   decedentAddress,
   installmentEnabled = false,
+  installmentCollateral,
   installmentYears = "5",
   installmentFb,
   installmentFutureRate = "3.1",
@@ -142,6 +142,7 @@ export function InheritanceTaxResultView({
           paymentInKindFilingAmount,
           paymentInKindNote,
           installmentApplication: besshi11 ?? undefined,
+          collateralForm: collateralForm ?? undefined,
         }),
         selectedSectionIds: pdfSections,
         filename: `상속세_계산결과_${formatIsoStamp()}.pdf`,
@@ -220,7 +221,7 @@ export function InheritanceTaxResultView({
   });
 
   // 별지 제11호서식 — 연부연납 일정표 카드와 같은 조립. 화면·인쇄 목록·PDF가 이 값 하나를 쓴다
-  const besshi11 = buildBesshi11Data({
+  const installmentForms = buildInstallmentForms({
     enabled: installmentEnabled,
     years: installmentYears,
     futureRate: installmentFutureRate,
@@ -236,8 +237,9 @@ export function InheritanceTaxResultView({
     decedentResidentNumber,
     estateItems,
     familyBusinessInput,
-  });
-  const printIds = besshi11 ? new Set([...availablePrintIds, "besshi-11-installment"]) : availablePrintIds;
+  }, installmentCollateral);
+  const { besshi11, collateralForm } = installmentForms;
+  const printIds = installmentForms.printIds.length > 0 ? new Set([...availablePrintIds, ...installmentForms.printIds]) : availablePrintIds;
 
   const besshiFb2 = buildBesshi1Buppyo2Data(result, estateItems, familyBusinessInput, deathDate);
 
@@ -619,12 +621,7 @@ export function InheritanceTaxResultView({
         />
       </PrintSection>
 
-      {/* 별지 제11호서식 — 연부연납 허가신청서 (A4 세로) */}
-      {besshi11 && (
-        <PrintSection id="besshi-11-installment" selectedIds={selectedPrintIds}>
-          <Besshi11Section data={besshi11} deathDate={deathDate} />
-        </PrintSection>
-      )}
+      <InstallmentFormSections forms={installmentForms} selectedIds={selectedPrintIds} deathDate={deathDate} />
 
       {/* 분납 일정 (§70②) — 연부연납과 배타 */}
       {!installmentEnabled && (

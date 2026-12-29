@@ -2,6 +2,7 @@
  * InheritanceTaxResultView — Props 타입 + 자산 카테고리 라벨 상수.
  * 800줄 정책에 따라 InheritanceTaxResultView.tsx에서 분리 (2026-06-09).
  */
+import type { InstallmentCollateralForm } from "@/lib/calc/collateral-form-data";
 import type {
   EstateItem,
   InheritanceTaxResult,
@@ -75,6 +76,8 @@ export interface InheritanceTaxResultViewProps {
   savedId?: string;
   /** 연부연납 입력 (Step4, §71·§72) — 결정세액 미영향 투영 */
   installmentEnabled?: boolean;
+  /** 납세담보제공서 표시 전용 */
+  installmentCollateral?: InstallmentCollateralForm;
   installmentYears?: string;
   /** 가업상속재산분 선택 — 「가업상속재산 포함」을 끄면 undefined */
   installmentFb?: InstallmentFbSelection;

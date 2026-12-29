@@ -45,6 +45,7 @@ export type PrintSectionId =
   | "besshi-buppyo-4"
   | "besshi-buppyo-5"
   | "besshi-11-installment"
+  | "collateral-form"
   | "valuation-detail"
   | "building-std-report"
   | "unlisted-stock-besshi"
@@ -87,6 +88,7 @@ export const INHERITANCE_PRINT_SECTIONS: PrintSectionGroup[] = [
       { id: "besshi-buppyo-4", label: "별지 제9호서식 부표4 (처분재산·채무 사용처 소명)", channel: SCREEN_PDF },
       { id: "besshi-buppyo-5", label: "별지 제9호서식 부표5 (영리법인 면제·납부)", channel: SCREEN_PDF },
       { id: "besshi-11-installment", label: "별지 제11호서식 (연부연납 허가신청서)", channel: SCREEN_PDF },
+      { id: "collateral-form", label: "납세담보제공서 (국세징수법 별지 제20호서식)", channel: SCREEN_PDF },
     ],
   },
   {
