@@ -104,7 +104,7 @@ test.describe("영리법인 유증 §3의2② — 화면 경로", () => {
     expect(result.finalTax).toBe(0);
 
     // 결과 요약 — 면제분 납부세액(별도 납부) 행
-    const payableLabel = page.getByText(/면제분 납부세액 — 영리법인 주주인 상속인·직계비속 별도 납부/);
+    const payableLabel = page.getByText(/면제분 납부세액 — 영리법인 주주인 상속인·직계비속과 그 배우자 별도 납부/);
     await expect(payableLabel).toBeVisible();
     await expect(payableLabel.locator("..")).toContainText("27,300,000");
   });

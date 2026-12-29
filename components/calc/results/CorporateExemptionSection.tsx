@@ -17,6 +17,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import {
   corporateExemptionArticleLabel,
   corporateShareholderEra,
+  corporateShareholderPayersPhrase,
 } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 
@@ -66,7 +67,7 @@ export function CorporateExemptionSection({
       ? "유증받은 영리법인은 수유자 — 납부의무가 없어 증여세액공제를 넘는 금액도 뺌(확인 필요)"
       : `상속증여세과-544 · 재산세과-7 — 사전증여 영리법인은 ${art} 면제 대상이 아님(특별연고자·수유자만)`;
 
-  // Q-1: 면제분 납부세액(⑪) 합 — 결정세액에 넣지 않고 주주(상속인·직계비속)가 따로 납부
+  // Q-1: 면제분 납부세액(⑪) 합 — 결정세액에 넣지 않고 납부의무자인 주주가 따로 납부
   const totalShareholderPayment = (corporateExemption.perCorporateBreakdown ?? []).reduce(
     (s, d) => s + d.shareholderPayments.reduce((t, p) => t + p.paymentAmount, 0),
     0,
@@ -114,7 +115,7 @@ export function CorporateExemptionSection({
             data-testid="corp-exemption-shareholder-payment-total"
             className="flex justify-between text-sm font-semibold text-violet-800 dark:text-violet-200"
           >
-            <span>면제분 납부세액 합계 (주주인 상속인·직계비속 부담 — 결정세액과 별도 납부)</span>
+            <span>면제분 납부세액 합계 (주주인 {corporateShareholderPayersPhrase(deathDate)} 부담 — 결정세액과 별도 납부)</span>
             <span className="font-mono tabular-nums">{formatKRW(totalShareholderPayment)}</span>
           </div>
         )}

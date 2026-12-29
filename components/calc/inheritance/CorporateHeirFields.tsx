@@ -21,6 +21,7 @@ import {
   SHAREHOLDER_RELATION_LABEL,
   corporateShareholderEra,
   corporateShareholderEraNotice,
+  corporateShareholderPayersPhrase,
 } from "@/lib/tax-engine/inheritance-corporate-shareholder-era";
 import { useState } from "react";
 
@@ -403,7 +404,7 @@ export function CorporateHeirFields({
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <p className="text-xs font-medium text-gray-700 dark:text-gray-300">
-            나. 상속인·직계비속 주주 명세 (⑪ = (⑤−⑥) × ⑩)
+            나. {corporateShareholderPayersPhrase(deathDate)} 주주 명세 (⑪ = (⑤−⑥) × ⑩)
           </p>
           <span
             className={
