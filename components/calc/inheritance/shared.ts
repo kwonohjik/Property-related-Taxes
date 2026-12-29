@@ -254,6 +254,8 @@ export interface FormState extends AppraisalFeeFormFields {
    * 0 허용(빈 문자열=미입력 → validate 차단).
    */
   shortTermReinheritPriorTaxEquivalent: string;
+  /** 전의 상속세 과세가액 — 결과 산식 표시용(선택) */
+  shortTermReinheritPriorTaxableValue: string;
   /** §30 두 번째부터의 1차 상속(서로 다른 상속에서 받은 재산) — 첫 건은 위 평면 필드 */
   shortTermReinheritExtraPriors: ShortTermReinheritPriorForm[];
 
@@ -414,6 +416,7 @@ export const INITIAL_FORM: FormState = {
   shortTermReinheritAssetValue: "",
   shortTermReinheritPriorEstateValue: "",
   shortTermReinheritPriorTaxEquivalent: "",
+  shortTermReinheritPriorTaxableValue: "",
   shortTermReinheritExtraPriors: [],
 
   // 연부연납 기본값 (§71·§72)

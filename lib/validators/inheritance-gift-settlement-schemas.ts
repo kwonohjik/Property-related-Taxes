@@ -30,6 +30,7 @@ export const inheritanceTaxCreditInputSchema = z.object({
         taxPaid: z.number().nonnegative().optional(),
         priorEstateValue: z.number().int().nonnegative().optional(),
         priorTaxEquivalent: z.number().int().nonnegative().optional(),
+        priorTaxableValue: z.number().int().nonnegative().optional(),
         assets: z.array(z.object({ name: z.string().optional(), priorValue: z.number().int().nonnegative() })).optional(),
       }),
     )
@@ -43,6 +44,7 @@ export const inheritanceTaxCreditInputSchema = z.object({
   shortTermReinheritPriorEstateValue: z.number().int().nonnegative().optional(),
   // 구 §30③ 전의 상속세 상당액 (2차 상속개시 2003.1.1.~2019.12.31.). ⑫ 동기화 지점 — 누락 시 Zod strip.
   shortTermReinheritPriorTaxEquivalent: z.number().int().nonnegative().optional(),
+  shortTermReinheritPriorTaxableValue: z.number().int().nonnegative().optional(),
   isFiledOnTime: z.boolean(),
   // §69 신고분 — 신고기한 내 신고한 과세표준(상증령 §65의2). 과소신고면 필수(required-refines). ⑫ 동기화 지점
   reportedTaxBase: z.number().int().nonnegative().optional(),

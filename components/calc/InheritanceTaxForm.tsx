@@ -420,6 +420,9 @@ export function InheritanceTaxForm() {
       shortTermReinheritPriorEstateValue: isManualItemActive(form, "shortTermReinherit")
         ? parseAmount(form.shortTermReinheritPriorEstateValue) || undefined
         : undefined,
+      shortTermReinheritPriorTaxableValue: isManualItemActive(form, "shortTermReinherit")
+        ? parseAmount(form.shortTermReinheritPriorTaxableValue) || undefined
+        : undefined,
       // 구 §30③ — 상속개시일 2003.1.1.~2019.12.31.일 때만 전송. 0 허용(물납 등), 빈 값=미입력.
       shortTermReinheritPriorTaxEquivalent:
         isManualItemActive(form, "shortTermReinherit") &&
