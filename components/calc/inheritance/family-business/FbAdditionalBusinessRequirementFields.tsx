@@ -57,7 +57,7 @@ export function FbAdditionalBusinessRequirementFields({
           tone="amber"
           size="sm"
           title="피상속인 지분 요건 (§15③1호 가)"
-          description={`피상속인과 특수관계인이 발행주식총수의 ${share.unlisted}%(상장 ${share.listed}%) 이상을 10년 이상 계속 보유`}
+          description={`피상속인이 최대주주등이고, 특수관계인과 합해 발행주식총수의 ${share.unlisted}%(상장 ${share.listed}%) 이상을 10년 이상 계속 보유`}
           checked={b.decedentMajorShareholdingMet ?? false}
           onCheckedChange={(v) => onChange({ decedentMajorShareholdingMet: v || undefined })}
         />

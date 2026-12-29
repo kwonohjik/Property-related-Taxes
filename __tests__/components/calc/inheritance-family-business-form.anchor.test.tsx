@@ -64,7 +64,7 @@ describe("폼 → API → 결과", () => {
     expect(r.result.deductionDetail.familyBusinessDeduction).toBe(100 * E);
     cleanup();
     render(<FamilyBusinessDetailCard detail={r.result.deductionDetail.familyBusinessDetail} triggerLabel="가업" triggerValue="" heirs={heirs} heirId="갑" deathDate="2026-06-01" />);
-    expect(text()).toMatch(/가업으로 분류한 자산 전체 \(담보채무·사업무관자산 차감 후\)20,000,000,000/);
+    expect(text()).toMatch(/가업으로 분류한 자산 전체 \(담보채무·임대 부분·사업무관자산 차감 후\)20,000,000,000/);
     expect(text()).toMatch(/가업상속인이 받은 몫10,000,000,000/);
     expect(text()).toContain("가업상속인: 갑");
   });

@@ -161,6 +161,12 @@ describe("㊼ 추가 가업의 요건 — 기업마다 확인 칸으로 판정",
     expect(excluded(r)).toEqual([["주 가업", "industry_not_eligible"]]);
   });
 
+  it("별지 부표 1 주석 — 뺀 사유마다 문구가 있다", () => {
+    const fb = FB({}, { isEligibleIndustry: false });
+    const sheet = buildBesshi1Data(run(fb), ITEMS, fb, [A], undefined, undefined, "2026-06-01")!;
+    expect(sheet.notes!.join("\n")).toContain("B가업 — 별표 업종이 아니라");
+  });
+
   it("⑫ — 확인 칸이 엔진에 닿는다", () => {
     const fb = FB({}, { businessType: "corporate", decedentMajorShareholdingMet: true });
     const parsed = inheritanceTaxInputSchema.safeParse(input(fb));

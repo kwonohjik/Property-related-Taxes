@@ -263,7 +263,7 @@ export function suggestFamilyBusinessValue(
   const value = eligible.reduce((sum, i) => sum + resolveFamilyBusinessAssetValue(i, deathDate), 0);
   return {
     value,
-    reason: "가업 자산으로 표시한 자산 합산 (법인=사업무관자산·개인가업=담보채무 차감)",
+    reason: "가업 자산으로 표시한 자산 합산 (법인=사업무관자산·개인가업=임대 부분·담보채무 차감)",
     breakdown: eligible.map((i) => {
       const adj = resolveFamilyBusinessAssetValue(i, deathDate);
       const raw = familyBusinessAssetValuation(i, deathDate);

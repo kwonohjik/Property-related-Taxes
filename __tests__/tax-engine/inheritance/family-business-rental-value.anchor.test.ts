@@ -2,6 +2,8 @@
  * 가업 자산의 가액은 상속세 평가액(§61⑤ 임대료환산·§66 담보채권액 하한)에서 출발하고, 개인가업의 임대 부분은 뺀다.
  */
 import { describe, expect, it } from "vitest";
+import { familyBusinessNotices } from "@/lib/tax-engine/deductions/family-business-notices";
+import type { FamilyBusinessDeductionDetail } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import { resolveFamilyBusinessAssetValue } from "@/lib/tax-engine/deductions/family-business-value";
 import { familyBusinessLeasedValueIssues } from "@/lib/calc/family-business-input-issues";
 import { estateItemSchema } from "@/lib/validators/estate-item-schema";
@@ -57,5 +59,12 @@ describe("가업 자산 가액 — 임대 부동산", () => {
   it("⑫ 스키마가 임대 부분 가액을 버리지 않는다", () => {
     const parsed = estateItemSchema.parse({ ...building, familyBusinessLeasedValue: 100_000_000 });
     expect((parsed as EstateItem).familyBusinessLeasedValue).toBe(100_000_000);
+  });
+
+  it("결과 「주의 사항」에 뺀 임대 부분을 적는다", () => {
+    const input = { heirs: [], deductionInput: { heirs: [], familyBusiness: fb }, deathDate: "2026-06-01", estateItems: [{ ...building, familyBusinessLeasedValue: 100_000_000 }], decedentType: "resident" as const, preGiftsWithin10Years: [] };
+    const out = familyBusinessNotices({ eligible: true, usedDirectInput: false } as FamilyBusinessDeductionDetail, input);
+    expect(out.join("\n")).toContain("임대 부분 100,000,000원은");
+    expect(out.join("\n")).toContain("두 번 빠지는지도 확인 필요");
   });
 });

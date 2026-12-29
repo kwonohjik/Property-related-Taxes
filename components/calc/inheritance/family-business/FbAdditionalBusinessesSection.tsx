@@ -284,7 +284,7 @@ export function FbAdditionalBusinessesSection({
                   onChange={(patch) => updateItem(idx, patch)}
                 />
               )}
-              {!hidePreview && eligible !== false && excludedKeys?.has(idx + 1) && (
+              {!hidePreview && excludedKeys?.has(idx + 1) && (
                 <div className="text-micro text-amber-800 dark:text-amber-300" data-testid={`fb-additional-excluded-${idx}`}>
                   <p className="font-semibold">이 가업은 공제에서 빠집니다</p>
                   {judged.find((j) => j.key === idx + 1)?.reasons.map((r) => (
@@ -315,7 +315,8 @@ export function FbAdditionalBusinessesSection({
               className="rounded-md border border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/20 p-2 text-caption text-amber-800 dark:text-amber-200"
               data-testid="fb-multi-preview-ineligible"
             >
-              주 가업이 자격 미충족이라 순차공제가 적용되지 않습니다 — 실제 공제액은 0원입니다.
+              주 가업이 자격 미충족이라 순차공제가 적용되지 않습니다 — 실제 공제액은 0원입니다. 주 가업의 사유가 기업마다
+              판정하는 것뿐이면, 요건을 갖춘 추가 가업이 대신 공제받습니다.
             </div>
           )}
           {!hidePreview && preview && (
