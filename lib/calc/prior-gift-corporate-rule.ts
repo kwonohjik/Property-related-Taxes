@@ -10,7 +10,7 @@
  *   §4의2③   — 증여재산에 대해 법인세가 부과(비과세·감면 포함)되면 증여세 미부과
  *              → 영리법인 giftTaxPaid=0 (§4의2③ 비과세이므로 납부세액 없음)
  *   §3의2②   — 영리법인 수유자 주주 중 상속인 등이 있으면 지분상당액 납세의무
- *              → 엔진 §3의2② 면제 계산에 corporateGiftComputedTax(증여세 산출세액)가 필수
+ *              → 엔진의 영리법인 차감·지분상당액 계산에 corporateGiftComputedTax(증여세 산출세액)가 필수
  *
  * 반환값:
  *   null      — 규칙 통과 (또는 corporate이 아닌 경우)
@@ -44,7 +44,7 @@ export function checkCorporateGiftRule(gift: CorporateRuleInput): string | null 
     );
   }
 
-  // 규칙 2: §3의2② 면제 한도 계산용 — corporateGiftComputedTax > 0 필수
+  // 규칙 2: §3의2① 면제 한도 계산용 — corporateGiftComputedTax > 0 필수
   if (!gift.corporateGiftComputedTax || gift.corporateGiftComputedTax <= 0) {
     return (
       `영리법인 사전증여 ${gift.giftDate} — 「⑩a 상속인외 증여세 산출세액」을 입력하세요.`

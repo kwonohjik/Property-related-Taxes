@@ -97,7 +97,7 @@ export interface Heir {
   isHeir?: boolean;
   /**
    * 영리법인 여부 (relation === "corporate"일 때만 의미) — Step1에서 결정 (donee-phase2).
-   * undefined·true = 영리법인(§3의2② 면제·산출세액 상당액 자동), false = 비영리법인(§3의2② 미적용).
+   * undefined·true = 영리법인(§3의2① 면제·산출세액 상당액 자동), false = 비영리법인(§3의2① 면제 미적용).
    * 미설정 시 영리법인으로 간주(기존 corporate Heir 호환).
    */
   isForProfit?: boolean;
@@ -166,7 +166,7 @@ export interface Heir {
    */
   isMinorOverride?: boolean;
   /**
-   * 영리법인 수증자 사전증여 당시 증여세 산출세액 (§3의2② 면제 한도용).
+   * 영리법인 수증자 사전증여 당시 증여세 산출세액 (§3의2① 면제 한도용).
    * ※ 현재 입력 UI·API 경로 없음 — ⑩a 배부 표는 PriorGift.corporateGiftComputedTax(doneeId 합산)를
    *   단일 진실로 사용(inheritance-allocation.ts). 이 Heir 필드는 하위호환 fallback만 잔류.
    */

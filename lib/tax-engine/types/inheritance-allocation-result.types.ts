@@ -4,7 +4,7 @@
  * 800줄 정책으로 inheritance-gift.types.ts에서 분리 (2026-05-21).
  * barrel: inheritance-gift.types.ts에서 re-export.
  *
- * Design 참조: §2-5 (상속인별 배부) · §2-5 (영리법인 §3의2② 면제)
+ * Design 참조: §2-5 (상속인별 배부) · §2-5 (영리법인 §3의2① 면제)
  */
 
 import type { CalculationStep } from "./inheritance-gift.types";
@@ -67,7 +67,7 @@ export interface HeirTaxBreakdown {
    * ⑩b / ⑫b 공제 한도 — 한 필드 두 의미 (D-8):
    * - heir(spouse/child/...): §28② 후단 사전증여공제 한도 = round((⑪ + *4 할증) × 일반 증여 과세표준 / taxBaseShare)
    *   (2001.1.1. 전 상속개시분은 구 §28② 재산가액 비율 — priorGiftCreditValueRatioGiftValue·giftCreditValueRatio 참조)
-   * - corporate: §3의2② 면제 한도 = floor(⑦ × corporateGiftTaxBase / taxBase)
+   * - corporate: §3의2① 면제 한도 = floor(⑦ × corporateGiftTaxBase / taxBase)
    * UI는 heir.relation으로 분기하여 ⑩b/⑫b 라벨 분리 표시.
    */
   priorGiftCreditLimit?: number;
@@ -179,7 +179,7 @@ export interface HeirTaxBreakdown {
    */
   culturalDeferralShare?: number;
   /**
-   * 영리법인 유증분 §3의2② 면제세액 (부표 5 ⑤의 유증분) — 영리법인 행에서만 채운다.
+   * 영리법인 유증분 §3의2① 면제세액 (부표 5 ⑤의 유증분) — 영리법인 행에서만 채운다.
    * = 유증분 과세표준상당액 기준 상증령 §3① 비율 세액(= 이 행의 computedTaxShare − corporateLegateeGiftTaxShare).
    * 사전증여분은 포함하지 않는다 — corporateExemption에서 합산.
    */
@@ -321,13 +321,13 @@ export interface HeirAllocationResult {
 }
 
 // ============================================================
-// 영리법인 §3의2② 면제 결과
+// 영리법인 §3의2① 면제 결과
 // ============================================================
 
 export interface CorporateExemptionResult {
   /**
    * 영리법인 관련 산출세액 차감 합계 = 사전증여분 §28 증여세액공제(priorGiftCreditAmount)
-   *   + 유증분 §3의2② 면제(STEP 13.2) + 유증받은 영리법인 사전증여분의 공제 초과액(legateeGiftExcess). §69 기준·결정세액·배부가 이 합계를 쓴다.
+   *   + 유증분 §3의2① 면제(STEP 13.2) + 유증받은 영리법인 사전증여분의 공제 초과액(legateeGiftExcess). §69 기준·결정세액·배부가 이 합계를 쓴다.
    */
   amount: number;
   /** 사전증여분 §28② 전단 한도 = floor(산출세액 × 영리법인 증여 과세표준 / 상속세 과세표준) */
@@ -335,7 +335,7 @@ export interface CorporateExemptionResult {
   breakdown: CalculationStep[];
   /**
    * 사전증여 영리법인 §28 증여세액공제 = Min(증여세 산출세액 상당액, 한도) — §28① 단서(과세가액 5억 이하) 시 0.
-   *   상속증여세과-544 · 재산세과-7 · 서면4팀-662. §3의2② 면제가 아니다(특별연고자·수유자만).
+   *   상속증여세과-544 · 재산세과-7 · 서면4팀-662. §3의2① 면제가 아니다(특별연고자·수유자만).
    */
   priorGiftCreditAmount?: number;
   /** 유증받은 영리법인의 사전증여분 산출세액 중 증여세액공제를 넘는 금액 합(perHeir.corporateLegateeGiftExcess). 없으면 undefined */
@@ -343,7 +343,7 @@ export interface CorporateExemptionResult {
   /** 사전증여분 §28 공제의 영리법인별 금액 (배부표 ⑩c 열) — Heir.id → 원 */
   priorGiftCreditByCorporate?: Record<string, number>;
   /**
-   * 부표 5 — 유증(분여)받은 영리법인별 §3의2② 면제·주주 ⑪ 명세(작성방법 2: ④ = 분여·유증 재산가액).
+   * 부표 5 — 유증(분여)받은 영리법인별 §3의2① 면제·주주 ⑪ 명세(작성방법 2: ④ = 분여·유증 재산가액).
    *   사전증여분은 넣지 않는다.
    */
   perCorporateBreakdown?: PerCorporateExemptionDetail[];

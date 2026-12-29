@@ -129,7 +129,7 @@ describe("view-inheritance-04·05·06 — 영리법인 유증(교재 C-2)", () =
     expect(m).not.toBeNull();
     const ded = Number(m![1].replace(/,/g, ""));
     expect(c2.computedTax - ded).toBe(a.distributableTax);
-    expect(s).toContain(`법인대한 ⑪ 산출세액 배부 (영리법인 유증분 — §3의2② 면제세액) ${a.perHeir.daehan.computedTaxShare.toLocaleString()}`);
+    expect(s).toContain(`법인대한 ⑪ 산출세액 배부 (영리법인 유증분 — §3의2① 면제세액) ${a.perHeir.daehan.computedTaxShare.toLocaleString()}`);
   });
 
   it("06: *3 행이 집계표 *3과 같은 값", () => {

@@ -483,7 +483,7 @@ export function buildSummaryTable(
       return p.nonHeirGiftCreditLimit ?? p.priorGiftCreditLimit ?? null;
     }),
   });
-  // 영리법인 유증분 §3의2② 면제(perHeir.corporateBequestExemption)는 증여세액공제가 아니다 —
+  // 영리법인 유증분 §3의2① 면제(perHeir.corporateBequestExemption)는 증여세액공제가 아니다 —
   //   ⑩c에는 사전증여분 §28 공제(priorGiftCreditAmount)만, 유증분은 ⑩d로.
   const bequestOf = (id: string) => perHeirEngine[id]?.corporateBequestExemption ?? 0;
   const bequestExemptionTotal = Object.values(perHeirEngine).reduce(

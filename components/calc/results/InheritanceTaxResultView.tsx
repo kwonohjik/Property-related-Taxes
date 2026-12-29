@@ -300,7 +300,7 @@ export function InheritanceTaxResultView({
         </PrintSection>
       )}
 
-      {/* 영리법인 사전증여 §28 공제 · 유증 §3의2② 면제 — 산출 요약 (부표 5 서식은 아래 별지 영역) */}
+      {/* 영리법인 사전증여 §28 공제 · 유증 §3의2① 면제 — 산출 요약 (부표 5 서식은 아래 별지 영역) */}
       {result.corporateExemption && result.corporateExemption.amount > 0 && (
         <PrintSection id="corporate-exemption" selectedIds={selectedPrintIds}>
           <CorporateExemptionSection

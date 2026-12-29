@@ -34,7 +34,7 @@ import { isHeirInLegalOrder } from "./inheritance-legal-share";
 /**
  * 영리법인 수유자 판정 — `relation === "corporate"` AND `isForProfit !== false`.
  *
- * - 영리법인(undefined·true): §3의2② 상속세 면제·별도 배부 → 협의분할 제외·per-heir finalTax=0.
+ * - 영리법인(undefined·true): §3의2① 상속세 면제·별도 배부 → 협의분할 제외·per-heir finalTax=0.
  * - 비영리법인(false): 상속세 납세의무 → 협의분할 대상·수유자처럼 과세.
  *
  * UI(HeirAllocationInput)와 엔진(inheritance-allocation)이 공용해 dual-truth 방지.

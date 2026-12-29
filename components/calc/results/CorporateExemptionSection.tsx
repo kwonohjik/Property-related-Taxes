@@ -2,9 +2,9 @@
 
 /**
  * CorporateExemptionSection — 영리법인 관련 산출세액 차감 요약
- * (사전증여 §28 증여세액공제 + 유증 §3의2② 면제 산출 요약)
+ * (사전증여 §28 증여세액공제 + 유증 §3의2① 면제 산출 요약)
  *
- * 사전증여 영리법인은 §3의2② 면제가 아니라 §28 증여세액공제다(상속증여세과-544 — 계획서
+ * 사전증여 영리법인은 §3의2① 면제가 아니라 §28 증여세액공제다(상속증여세과-544 — 계획서
  * inheritance-corporate-prior-gift-section28.plan.md). 면제분 납부세액은 유증 영리법인만(엔진 perCorporateBreakdown).
  * 별지 제9호서식 부표 5 서식은 `inheritance/besshi-buppyo-5`가 그린다.
  *
@@ -21,7 +21,7 @@ import {
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 
 interface Props {
-  /** 영리법인 차감 결과 — 산출 요약(breakdown·amount = 사전증여 §28 + 유증 §3의2②) + 면제분 납부세액(perCorporateBreakdown) */
+  /** 영리법인 차감 결과 — 산출 요약(breakdown·amount = 사전증여 §28 + 유증 §3의2①) + 면제분 납부세액(perCorporateBreakdown) */
   corporateExemption: CorporateExemptionResult;
   /** 상속개시일 — 근거 조문 표기의 시기 구분(없으면 현행) */
   deathDate?: string;
@@ -39,7 +39,7 @@ export function CorporateExemptionSection({
     return null;
   }
 
-  // 사전증여분 §28 공제 / 유증분 §3의2② 면제 구분 (amount = 둘의 합 + 유증받은 영리법인 사전증여분의 공제 초과액)
+  // 사전증여분 §28 공제 / 유증분 §3의2① 면제 구분 (amount = 둘의 합 + 유증받은 영리법인 사전증여분의 공제 초과액)
   const priorGiftCredit = corporateExemption.priorGiftCreditAmount ?? 0;
   const legateeGiftExcess = corporateExemption.legateeGiftExcess ?? 0;
   const hasBequest = corporateExemption.amount - priorGiftCredit - legateeGiftExcess > 0;

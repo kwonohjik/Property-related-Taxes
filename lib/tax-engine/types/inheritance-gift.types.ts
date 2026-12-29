@@ -391,7 +391,7 @@ export interface InheritanceTaxResult extends TaxResultMeta {
     items: PresumedInheritanceItemResult[];
     total: number;
   };
-  /** 영리법인 §3의2② 면제세액 */
+  /** 영리법인 §3의2① 면제세액 */
   corporateExemption?: CorporateExemptionResult;
   /** 상속인별 배부 결과 */
   heirAllocationResult?: HeirAllocationResult;

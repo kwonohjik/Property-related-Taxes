@@ -205,7 +205,7 @@ export function RelationPickerGrid({
       </div>
       <div className="pt-2 border-t border-gray-200 dark:border-gray-700">
         <p className="text-micro font-medium text-violet-700 dark:text-violet-300 mb-1">
-          수유자(유증)·영리법인 — 상속인 외 (§19·§24 유증액 · §3의2② 부표 5)
+          수유자(유증)·영리법인 — 상속인 외 (§19·§24 유증액 · §3의2 부표 5)
         </p>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {SPECIAL_RELATIONS.map((r) => (
@@ -706,7 +706,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
             tone="violet"
             size="sm"
             title="영리법인 여부"
-            description="ON: 영리법인 (사전증여 §28 증여세액공제 · 유증 §3의2② 면제) / OFF: 비영리법인 (§3의2② 미적용)"
+            description="ON: 영리법인 (사전증여 §28 증여세액공제 · 유증 §3의2① 면제) / OFF: 비영리법인 (§3의2① 면제 미적용)"
             checked={heir.isForProfit !== false}
             onCheckedChange={(v) => set({ isForProfit: v ? undefined : false })}
           />

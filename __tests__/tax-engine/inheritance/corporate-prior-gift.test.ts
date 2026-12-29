@@ -1,5 +1,5 @@
 /**
- * ANCHOR-CORP-1~5 — 영리법인 사전증여 합산 + §3의2② 면제 회귀 보호.
+ * ANCHOR-CORP-1~5 — 영리법인 사전증여 합산 + §3의2① 면제 회귀 보호.
  *
  * 계획서: docs/00-pm/inheritance-corporate-prior-gift-ui.plan.md §5
  * 디자인: docs/02-design/features/inheritance-corporate-prior-gift-ui.ui.design.md §1
@@ -52,7 +52,7 @@ function buildInput(overrides: Partial<InheritanceTaxInput> = {}): InheritanceTa
   };
 }
 
-describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제", () => {
+describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2① 면제", () => {
   it("ANCHOR-CORP-1: 4년 전 영리법인 5억 증여 → 과세가액 가산 + 면제 발동", () => {
     const corpGift: PriorGift = {
       giftDate: "2022-05-21",
@@ -80,7 +80,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
     const result = calcInheritanceTax(buildInput({ preGiftsWithin10Years: [corpGift] }));
     // §13①2호 5년 도과 — priorGiftAggregated 합산 제외
     expect(result.priorGiftAggregated).toBe(0);
-    // STEP 10 cutoff 통합 (commit TBD) — 도과 영리법인은 §3의2② 면제도 미발동
+    // STEP 10 cutoff 통합 (commit TBD) — 도과 영리법인은 §3의2① 면제도 미발동
     expect(result.corporateExemption?.amount ?? 0).toBe(0);
   });
 
@@ -197,7 +197,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
     ).toBe(false);
   });
 
-  it("ANCHOR-CORP-CUTOFF-4: 5년 도과 영리법인 — §3의2② 면제 발동 차단", () => {
+  it("ANCHOR-CORP-CUTOFF-4: 5년 도과 영리법인 — §3의2① 면제 발동 차단", () => {
     const corpGiftOverdue: PriorGift = {
       giftDate: "2020-05-20", // 5년 + 1일 도과
       giftAmount: 500_000_000,
@@ -268,7 +268,7 @@ describe("ANCHOR-CORP — 영리법인 사전증여 합산 + §3의2② 면제",
     expect(err).toBeNull();
   });
 
-  it("ANCHOR-CORP-6: 자연인 + 영리법인 혼합 (C7) — §28 공제와 §3의2② 면제 동시 발동", () => {
+  it("ANCHOR-CORP-6: 자연인 + 영리법인 혼합 (C7) — §28 공제와 §3의2① 면제 동시 발동", () => {
     const priorGifts: PriorGift[] = [
       {
         giftDate: "2022-05-21",
@@ -386,7 +386,7 @@ describe("ANCHOR-CORP-10A — 영리법인 배부 표 ⑩a 단일 진실 (이미
 //   → API 직접 호출 / 비로그인 경로에서 corporate 필수요건 우회 가능 (silent 과대 과세)
 // 수정 후: checkCorporateGiftRule 단일 헬퍼로 ⑧/⑨ 동일 차단
 //
-// 법령 근거: §13①2호(상속인 아닌 자) · §4의2③(법인세 부과 시 증여세 미부과) · §3의2②(면제 한도)
+// 법령 근거: §13①2호(상속인 아닌 자) · §4의2③(법인세 부과 시 증여세 미부과) · §3의2①(면제 한도)
 // ============================================================
 
 describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
@@ -443,7 +443,7 @@ describe("ANCHOR-ZOD-CORP — priorGiftSchema superRefine (H-4)", () => {
     }
   });
 
-  it("ZOD-CORP-4: corporate + doneeId 없음 → success=false (§3의2② 면제 배부)", () => {
+  it("ZOD-CORP-4: corporate + doneeId 없음 → success=false (§3의2① 면제 배부)", () => {
     const result = priorGiftSchema.safeParse({
       giftDate: "2022-01-01",
       isHeir: false,

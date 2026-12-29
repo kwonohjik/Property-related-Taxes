@@ -61,7 +61,7 @@ export function AllocationBreakdownSection({ result, heirs }: Props) {
             <LawArticleModal legalBasis="상증법 §26" label="§26" className="ml-1" />
             <LawArticleModal legalBasis="상증법 §27" label="§27" className="ml-1" />
             <LawArticleModal legalBasis="상증법 §28" label="§28" className="ml-1" />
-            <LawArticleModal legalBasis="상증법 §3의2" label="§3의2②" className="ml-1" />
+            <LawArticleModal legalBasis="상증법 §3의2" label="§3의2" className="ml-1" />
             ·집행기준 19-17-1
           </div>
         </div>

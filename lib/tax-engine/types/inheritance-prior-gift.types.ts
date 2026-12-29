@@ -77,11 +77,11 @@ export interface PriorGift {
    * 수증자 유형:
    *   - "heir": 상속인 (§13 ① 10년)
    *   - "legatee": 비상속인 수유자 (§13 ② 5년) — 자연인
-   *   - "corporate": 비상속인 영리법인 (§13 ② 5년 + §3의2② 면제)
+   *   - "corporate": 비상속인 영리법인 (§13 ② 5년 + §3의2① 면제)
    * 미설정 시 legacy isHeir에서 자동 추론.
    */
   beneficiaryType?: "heir" | "legatee" | "corporate";
-  /** 영리법인 사전증여 당시 증여세 산출세액 (§3의2② 면제 한도). beneficiaryType="corporate" 시 필수. */
+  /** 영리법인 사전증여 당시 증여세 산출세액 (§3의2① 면제 한도). beneficiaryType="corporate" 시 필수. */
   corporateGiftComputedTax?: number;
   /**
    * 본 PriorGift가 사용자 이력에서 조회되어 자동 채워졌을 때의 출처 CalculationRecord.id.

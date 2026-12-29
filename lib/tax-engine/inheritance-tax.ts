@@ -329,7 +329,7 @@ function computeInheritanceTax(
       taxableEstateValue,
       taxBase,
       deathDate: input.deathDate,
-      // §69①2호 — 영리법인 면제(§3의2②)를 신고세액공제 기준에서 차감 (Path B fallback)
+      // §69①2호 — 영리법인 면제(§3의2①)를 신고세액공제 기준에서 차감 (Path B fallback)
       corporateExemptionAmount,
       // 특례·§29·§30 상한에서 먼저 뺀다. §30③ 「제28조에 따라 공제되는 증여세액」 — 영리법인 사전증여분도 §28 공제다(STEP 13.2 합산 뒤에도 사전증여분만)
       corporatePriorGiftCredit: corporateExemption?.priorGiftCreditAmount ?? 0,
@@ -348,7 +348,7 @@ function computeInheritanceTax(
   allBreakdown.push(...creditResult.breakdown);
   for (const law of creditResult.appliedLaws) allLaws.add(law);
 
-  // STEP 12: 결정세액 = 산출 + 할증 − 영리법인 면제(§3의2②) − 세액공제.
+  // STEP 12: 결정세액 = 산출 + 할증 − 영리법인 면제(§3의2①) − 세액공제.
   //   배부 발동 시(Path A) STEP 13.5에서 배부표 합으로 정합. 미발동 시(Path B) 본 값. breakdown은 13.5 후 push.
   let finalTax = Math.max(
     0,
@@ -565,7 +565,7 @@ function computeInheritanceTax(
     (sum, g) => sum + (g.beneficiaryType === "corporate" ? (g.giftTaxBase ?? g.giftAmount) : 0),
     0,
   );
-  // ⑩b 합계열 — §3의2② 영리법인 면제 한도 = floor(산출세액 × 영리법인 과세표준 / 상속세 과세표준).
+  // ⑩b 합계열 — §3의2① 영리법인 면제 한도 = floor(산출세액 × 영리법인 과세표준 / 상속세 과세표준).
   //   영리법인은 §27 세대생략 할증 무관(상증령 §3① 면제 비율 산식에 할증 근거 없음, 세대 개념 부재).
   //   → generationSkipSurcharge 미포함 = perHeir corpLimit(inheritance-allocation.ts:492)와 단일화.
   //   (GAP-1 2026-06-07: 기존 PDF 표8 재현 anchor가 ⑨소계 할증포함을 곱한 277,943,123이었으나,

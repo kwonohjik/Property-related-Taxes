@@ -20,7 +20,7 @@ import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gi
 import { SummaryRow } from "../SummaryRow";
 
 export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxResult }) {
-  // 영리법인 차감 = 사전증여 §28 증여세액공제(상속증여세과-544) + 유증 §3의2② 면제
+  // 영리법인 차감 = 사전증여 §28 증여세액공제(상속증여세과-544) + 유증 §3의2① 면제
   const corpPriorCredit = result.corporateExemption?.priorGiftCreditAmount ?? 0;
   const legateeGiftExcess = result.corporateExemption?.legateeGiftExcess ?? 0;
   const corpBequestExempt = (result.corporateExemption?.amount ?? 0) - corpPriorCredit - legateeGiftExcess;

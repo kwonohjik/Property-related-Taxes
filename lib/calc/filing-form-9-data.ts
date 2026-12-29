@@ -259,7 +259,7 @@ export function buildFilingForm9Data(
   //    배부표 ⑭는 같은 총액을 상속인별로 1원 단위 배분한 값이라, 두 기준(Σ⑬ = 요약 §69 기준)이 같으면 Σ⑭ = ㉞이다
   //    (inheritance-summary-reconcile). 다르면 요약 값을 유지한다(RO2612 pdf-besshi-inheritance-02).
   const b34 = result.creditDetail.filingCredit;
-  // ㉟ 그 밖의 공제 = 영리법인 유증분 §3의2② 면제(⑩d) — ㊲ 산식상 면제세액이 빠지는 유일한 칸(V-4)
+  // ㉟ 그 밖의 공제 = 영리법인 유증분 §3의2① 면제(⑩d) — ㊲ 산식상 면제세액이 빠지는 유일한 칸(V-4)
   //   유증받은 영리법인의 사전증여분 산출세액 중 증여세액공제를 넘는 금액(⑩e)도 결정세액에서 뺐으므로 여기에 둔다 — 서식에 칸이 없다
   const legateeGiftExcess = rowTotal("row-10e-corpLegateeGiftExcess");
   const bequestExemption = rowTotal("row-10d-corpBequest"); // 「면제세액」 칸(작성방법 14 — 유증받은 가액에 대한 면제) = 부표 5 ⑤ 합

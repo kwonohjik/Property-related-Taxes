@@ -1,5 +1,5 @@
 /**
- * 영리법인 유증 §3의2② 면제·지분상당액 (부표 5 ⑤·⑪) — 엔진 배부 경로.
+ * 영리법인 유증 §3의2① 면제·②지분상당액 (부표 5 ⑤·⑪) — 엔진 배부 경로.
  *
  * 계획서: docs/00-pm/inheritance-corporate-bequest-exemption.plan.md
  *
