@@ -11,13 +11,13 @@ const CELL: Record<Bfb1Cell["kind"], string> = {
   amount: "justify-end whitespace-nowrap text-right font-mono tabular-nums tracking-tighter",
 };
 
-function Blocks({ blocks }: { blocks: Bfb1Block[] }) {
+export function Blocks({ blocks, prefix = "b11" }: { blocks: Bfb1Block[]; prefix?: string }) {
   return blocks.map((block, b) => (
     <div key={b} className="mt-2">
       {block.title && <p className="mb-1 text-caption font-bold">{block.title}</p>}
       <div role="table" className="border-l border-t border-black text-micro">
         {block.rows.map((r) => (
-          <div key={r.key} role="row" data-testid={`b11-${r.key}`} className="flex">
+          <div key={r.key} role="row" data-testid={`${prefix}-${r.key}`} className="flex">
             {r.cells.map((c, i) => (
               <div
                 key={i}

@@ -291,6 +291,8 @@ export function calcFamilyBusinessPostMgmt(
       exempted: false,
       recapture: marginalTax,
       interest: interest.interestAmount,
+      addback,
+      interestDays: days,
       ...(note ? { note } : {}),
     };
   }
