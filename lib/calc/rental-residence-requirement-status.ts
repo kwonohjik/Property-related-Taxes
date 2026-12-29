@@ -24,6 +24,7 @@ import { PHRP_154_10_HOLDING_PROVISO_REASONS } from "@/lib/tax-engine/legal-code
 import { PHRP_154_10_RESIDENCE_PROVISO_REASONS } from "@/lib/tax-engine/legal-codes/transfer";
 import { consolidateResidenceMonths } from "@/lib/tax-engine/one-house/residence-months";
 import { giftHouseholdPriorResidenceMonths } from "@/lib/tax-engine/one-house/gift-household-basis";
+import { resolveRentalEraAcquisition } from "@/lib/tax-engine/one-house/rental-era-acquisition";
 import { calcGiftHouseholdBasis } from "./effective-regulated-at-acquisition";
 import { buildSameHouseholdInheritancePayload } from "./transfer-tax-api-helpers";
 import { isUsageConversionActive } from "@/lib/stores/calc-wizard-asset-usage-conversion";
@@ -124,6 +125,18 @@ function rentalResidenceRebuildMonths(asset: AssetForm, assetIndex: number): num
   return selfRebuildAggregation({ selfRebuiltHouse, acquisitionDate })?.residenceMonths ?? 0;
 }
 
+/**
+ * 제29523호 부칙 제7조①(2019.2.12. 이후 취득)을 가르는 거주주택 취득일 — 엔진과 같은 leaf(`resolveRentalEraAcquisition`)를 화면 사실로 읽는다.
+ * 같은 세대에서 증여받은 주택은 세대 보유 시작일, 그 밖은 증여일·취득일이다. ⑤ 카드 · ⑧ · 거주요건 상태가 함께 쓴다.
+ */
+export function rentalEraAcquisitionDateOf(asset: AssetForm): Date | undefined {
+  const acquisitionDate = toOptionalDate(primaryAcquisitionDateOf(asset));
+  // 완공APT의 세대 사실은 권리의 증여라 쓰지 않는다(엔진 leaf와 같다)
+  if (!acquisitionDate || asset.assetKind === "redevelopment_apt") return acquisitionDate;
+  const giftHouseholdBasis = calcGiftHouseholdBasis(asset, { isPrimary: true });
+  return resolveRentalEraAcquisition({ acquisitionDate, acquisitionCause: undefined, giftHouseholdBasis }).date;
+}
+
 export function rentalResidenceRequirementStatus(
   rh: AssetForm["rentalHousingException"],
   asset: AssetForm,
@@ -145,7 +158,7 @@ export function rentalResidenceRequirementStatus(
   const acq = acquisitionDateStr ? new Date(acquisitionDateStr) : undefined;
   const preRegime154_10 =
     isStandalone154_10 && acq && !Number.isNaN(acq.getTime())
-      ? isPreLifetimeLimitRegime(acq, rh.residenceTransitionUnderAddendum === true, rh.residenceTransitionBasis)
+      ? isPreLifetimeLimitRegime(rentalEraAcquisitionDateOf(asset) ?? acq, rh.residenceTransitionUnderAddendum === true, rh.residenceTransitionBasis)
       : false;
 
   // interval 모드는 residencePeriodMonthsAsset(raw)를 sync하지 않으므로 도출값 사용 — 엔진 deriveResidencePeriodMonths와 동일 소스.
