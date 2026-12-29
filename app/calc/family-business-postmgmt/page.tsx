@@ -20,6 +20,7 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { Button } from "@/components/ui/button";
 import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business";
+import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "@/lib/tax-engine/legal-codes/common";
 import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
 import { calcFamilyBusinessPostMgmt } from "@/lib/tax-engine/credits/family-business-postmgmt-orchestrator";
 import {
@@ -440,7 +441,7 @@ function FamilyBusinessPostMgmtPageInner() {
             <DateInput key={deathDate} value={manualFilingDeadline} onChange={handleFilingDeadlineChange} />
             {!manualFilingDeadline && autoFilingDeadline && (
               <p className="text-micro text-muted-foreground">
-                자동: {autoFilingDeadline} (사망월 말일 + 6개월). {foreignAddressHeirCondition(deathDate)} 9개월이니 직접 입력하세요 — 직접 입력 시 우선.
+                자동: {autoFilingDeadline} (사망월 말일 + 6개월, 토·일·공휴일·근로자의 날이면 다음 날 — {NATIONAL_TAX_DEADLINE_SPECIAL_5}). {foreignAddressHeirCondition(deathDate)} 9개월이니 직접 입력하세요 — 직접 입력 시 우선.
               </p>
             )}
           </div>

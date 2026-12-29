@@ -101,8 +101,9 @@ describe("상증령 §15③2호 — 임원 취임 기한", () => {
     expect(resolve({ heirCEOAppointDate: "2028-11-02" }).resolvedInput.heirCEOWithinTwoYears).toBe(true);
     expect(resolve({ heirCEOAppointDate: "2028-11-03" }).resolvedInput.heirCEOWithinTwoYears).toBe(false);
   });
-  it("사후관리가 쓰는 달력상 기한은 바꾸지 않는다", () => {
-    expect(calcInheritanceFilingDeadline("2026-04-20")).toBe("2026-10-31");
+  it("사후관리 이자 기산에 쓰는 기한도 연장 후다", () => {
+    expect(calcInheritanceFilingDeadline("2026-04-20")).toBe("2026-11-02");
+    expect(calcInheritanceFilingDeadline("2026-04-20", 9)).toBe("2027-02-01");
   });
 });
 

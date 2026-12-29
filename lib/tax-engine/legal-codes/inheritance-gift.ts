@@ -145,6 +145,7 @@ export const INH = {
   DISASTER_DEDUCTION_ENF: "상증령 §20", // 재난(①)·손실가액(②)·공제신고서(③)
   /** 상증법 §23의2 — 동거주택 상속공제 (6억) */
   COHABIT_DEDUCTION:      "상증법 §23의2",
+  COHABIT_JEONSE_PRIORITY: "민법 §303①", // 전세권자의 전세금 우선변제 — 임대보증금·전세금 안내
   COHABIT_REASON_CONSCRIPTION: "상증령 §20의2②1호", // 함께 살지 못한 사유 — 징집
   COHABIT_REASON_RULE:    "상증칙 §9의2", // 취학(1호)·근무상의 형편(2호)·1년 이상 치료·요양이 필요한 질병(3호)
   /** 상증법 §24 — 공제 적용의 종합한도 */

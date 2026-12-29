@@ -427,6 +427,7 @@ export const inheritanceDeductionInputSchema = z.object({
   netFinancialAssets: z.number().nonnegative().optional(),
   cohabitHouseStdPrice: z.number().nonnegative().optional(),
   cohabitSecuredDebt: z.number().nonnegative().optional(),
+  cohabitLeaseDeposit: z.number().nonnegative().optional(),
   // §23의2 자산유형 미적용 게이트 (deductionInput 경유 — 엔진 차단)
   cohabitHouseRightType: z
     .enum(["house", "single_redev_right", "one_plus_one_right", "sale_right"])

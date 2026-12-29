@@ -353,7 +353,7 @@ export function suggestCohabitHouseCandidates(
  *   0, 시가·기준시가 둘 다 입력하면 기준시가로 공제했다). securedDebt = mortgageAmount.
  *   ★ E-1: §23의2① 담보채무 차감은 엔진 calcCohabitationDeduction(deductions.ts:294)이 단일 수행.
  *   derive가 또 빼면 이중차감(5억·저당1억 → 공제 3억, 정답 4억).
- * - 담보채무 = 저당 등 담보권 설정 채무만(KoreanLaw §23의2① mst 276123 검증). 일반 임대보증금(무담보) 제외.
+ * - 담보채무 = 저당 등 담보권 설정 채무만(KoreanLaw §23의2① mst 276123 검증). 임대보증금·전세금은 자동으로 빼지 않는다(직접 해석 미확인 — cohabitLeaseDeposit 입력으로 뺀다).
  * - heirs: 동거를 선언한 공제 대상 상속인 존재 여부 (`hasCohabitDeductionHeir`).
  */
 export function deriveCohabitHouseStdPrice(
@@ -400,7 +400,8 @@ export function deriveCohabitHouseStdPrice(
     };
   }
 
-  // §23의2① "담보된 피상속인 채무" = 저당 등 담보권 설정 채무(임대보증금 제외).
+  // §23의2① "담보된 피상속인 채무"의 자동값 = 저당 등 담보권 설정 채무. 임대보증금·전세금은 직접 해석이 없어
+  // 자동으로 빼지 않는다 — 빼려면 「차감할 임대보증금·전세금」(cohabitLeaseDeposit)에 입력한다.
   const securedDebt = deductsCohabitSecuredDebt(deathDate) ? (h.mortgageAmount ?? 0) : 0;
 
   const breakdown: string[] = [

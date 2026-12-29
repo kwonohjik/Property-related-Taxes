@@ -16,6 +16,10 @@ export const CASUALTY_LOSS_COMPENSATED_NOTICE = `보험금·구상권 등으로 
 /** 법 §23① 「거주자의 사망으로 상속이 개시되는 경우」 */
 export const CASUALTY_LOSS_NON_RESIDENT_NOTICE = `재해손실공제(${INH.DISASTER_DEDUCTION})는 거주자가 사망한 경우에만 적용합니다. 비거주자의 상속에는 공제하지 않습니다.`;
 
+/** 일부 훼손 — 손실가액은 손실된 부분의 가액이다(상증령 §20②). 재는 방법은 확인 필요 */
+export const CASUALTY_LOSS_PARTIAL_DAMAGE_NOTICE =
+  "재해손실재산가액은 재난으로 손실된 상속재산의 가액입니다(상증령 §20②). 일부만 훼손된 재산은 그 재산의 평가액 전부가 아니라 손실된 부분의 가액을 넣었는지 확인하세요. 일부 훼손의 손실가액을 재는 방법을 정한 규정·해석례는 확인하지 못했습니다(확인 필요).";
+
 export function casualtyLossNotices(
   result: Pick<
     InheritanceDeductionResult,
@@ -37,6 +41,7 @@ export function casualtyLossNotices(
   if (detail.compensatedValue > 0) out.push(CASUALTY_LOSS_COMPENSATED_NOTICE);
   if (result.casualtyLossDeduction <= 0) return out;
   out.push(CASUALTY_LOSS_FILING_NOTICE);
+  out.push(CASUALTY_LOSS_PARTIAL_DAMAGE_NOTICE);
 
   // 같은 재산에 다른 공제가 함께 적용된 경우 — 겹침을 다룬 조문·해석례를 찾지 못했다
   const spouseId = input.heirs.find((h) => h.relation === "spouse")?.id;

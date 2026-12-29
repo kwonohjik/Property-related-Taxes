@@ -190,6 +190,7 @@ export function Step4({
       form.netFinancialAssets,
       form.cohabitHouseStdPrice,
       form.cohabitDirectAmount,
+      form.cohabitLeaseDeposit,
       form.ancillaryLandArea,
       form.farmingAssetValue,
       form.familyBusinessValue,

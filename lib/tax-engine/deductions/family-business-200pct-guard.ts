@@ -117,6 +117,20 @@ export function computeFamilyBusinessGuards(args: FamilyBusinessGuardArgs): Fami
     const nonBusiness =
       (stockReceived.get(heirId) ?? 0) -
       shares.filter((s) => stockIds.has(s.estateItemId)).reduce((sum, s) => sum + (s.byHeir[heirId] ?? 0), 0);
+    // 추정상속재산·비과세(불산입)·세대생략 할증 — 문언이 정하지 않은 자리. 다른 읽기로 판정이 바뀌는 때만 알린다
+    const judgesMedium = guard.active && mediumValue !== 0;
+    const presumed = row?.presumedAmount ?? 0;
+    const exempted = (row?.nonTaxableShare ?? 0) + (row?.notIncludedShare ?? 0);
+    const wouldExceed = (amount: number) => check200PercentGuard(medium, row?.computedTaxShare, amount)!.exceeded;
+    const differsWithPresumed =
+      judgesMedium && typed === undefined && !guard.exceeded && presumed > 0 && wouldExceed(other + presumed);
+    const differsWithoutExempt =
+      judgesMedium && typed === undefined && guard.exceeded && exempted > 0 && !wouldExceed(other - exempted);
+    const heir = input.heirs.find((h) => h.id === heirId);
+    const surchargeExcluded =
+      judgesMedium && guard.exceeded && heir?.isGenerationSkipBeneficiary === true && !heir.isSubstituteInheritance &&
+      // 할증 상한 40%를 더한 비교 세액(×200%)도 넘으면 판정이 바뀔 수 없다
+      other * 10 <= guard.cap200pct * 14;
     return [{
       ...guard,
       heirId,
@@ -129,6 +143,9 @@ export function computeFamilyBusinessGuards(args: FamilyBusinessGuardArgs): Fami
       ...(guard.exceeded && typed === undefined && manualMain === undefined && nonBusiness > 0 && !check200PercentGuard(medium, row?.computedTaxShare, other - nonBusiness)!.exceeded
         ? { differsWithoutNonBusiness: true }
         : {}),
+      ...(differsWithPresumed ? { differsWithPresumed: presumed } : {}),
+      ...(differsWithoutExempt ? { differsWithoutExempt: exempted } : {}),
+      ...(surchargeExcluded ? { surchargeExcluded: true } : {}),
     }];
   });
 }

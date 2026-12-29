@@ -114,6 +114,11 @@ export interface InheritanceDeductionInput {
   cohabitHouseStdPrice?: number;
   /** §23의2① 담보된 피상속인 채무(저당). cohabitHouseStdPrice(gross)에서 엔진이 단일 차감. */
   cohabitSecuredDebt?: number;
+  /**
+   * 담보된 채무로 보아 빼겠다고 입력한 동거주택 임대보증금·전세금. 미입력이면 빼지 않는다(직접 해석 미확인 —
+   * 자산 카드의 leaseDeposit을 자동으로 넣지 않는다). 0은 「뺄 것 없음」. 담보채무와 같은 시기(2017.1.1. 이후).
+   */
+  cohabitLeaseDeposit?: number;
   /** 영농상속 — 농지·목장용지·어선 가액 */
   farmingAssetValue?: number;
   /** 2016.2.5. 전 + 영농 분류 자산(산입분) 평가액 합계를 넘는 금액 — 영농상속재산 전부를 영농 상속인이 받았다는 확인. 없으면 직접 입력액을 공제하지 않는다 */

@@ -317,7 +317,9 @@ export interface CohabitDeductionDetail {
   housingValue: number;
   /** − 담보된 피상속인 채무액 (§23의2 ①) */
   securedDebt: number;
-  /** 공제 기준액 = housingValue − securedDebt */
+  /** − 담보된 채무로 보아 입력한 임대보증금·전세금. 없으면 생략 */
+  leaseDepositDeducted?: number;
+  /** 공제 기준액 = housingValue − securedDebt − leaseDepositDeducted */
   base: number;
   /** 적용 공제율 (2020.1.1. 이후: 1.0, 이전: 0.8) */
   rate: number;

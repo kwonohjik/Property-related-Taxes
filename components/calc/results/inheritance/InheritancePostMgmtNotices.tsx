@@ -9,6 +9,7 @@
 import { SPOUSE_MIN } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
 import { INH } from "@/lib/tax-engine/legal-codes";
 import { getSpouseDivisionDeadline } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { extendedFilingDeadline } from "@/lib/calc/filing-deadline";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { originalReturnQuery } from "@/lib/calc/postmgmt-original-return";
 import { familyBusinessUnitsQuery } from "@/lib/calc/family-business-postmgmt-units";
@@ -71,7 +72,7 @@ export function InheritancePostMgmtNotices({
             처분한 재산가액의 비율만큼을 과세가액에 산입해 상속세를 다시 계산하고 이자상당액이 가산됩니다. 2023.1.1. 이후 상속개시분은 2023.1.1. 이후의 조세포탈·회계부정 행위(상속개시일 전 10년 이내 또는 상속개시일부터 5년 이내)로 형이 확정되어도 추징됩니다.
           </p>
           <a
-            href={`/calc/inheritance-postmgmt?originalDeduction=${result.deductionDetail.farmingDeduction}${originalReturnParams}${deathDate ? `&deathDate=${deathDate}&filingDeadline=${filingDeadline ?? ""}` : ""}`}
+            href={`/calc/inheritance-postmgmt?originalDeduction=${result.deductionDetail.farmingDeduction}${originalReturnParams}${deathDate ? `&deathDate=${deathDate}&filingDeadline=${filingDeadline ? extendedFilingDeadline(filingDeadline) : ""}` : ""}`}
             className="inline-block text-xs font-medium text-blue-700 dark:text-blue-300 underline hover:text-blue-900 dark:hover:text-blue-100"
           >
             → 사후관리 추징 시뮬레이터 진입

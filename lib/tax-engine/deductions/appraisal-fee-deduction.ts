@@ -77,6 +77,11 @@ export function appraisalFeeNotAppraisedNotice(taxType: "inheritance" | "gift"):
   return `부동산 감정평가 수수료는 감정가액으로 신고·납부한 경우에만 공제됩니다 (${feeEnfRef(taxType, "②")}).`;
 }
 
+/** 담보채권액(§66)이 평가액이 된 감정 자산이 있는데 1호 수수료를 뺐다 — 직접 답한 해석례가 없어 알린다(상속세) */
+export function securedClaimAppraisalFeeNotice(assetName: string | undefined, deducted: number): string {
+  return `감정평가 수수료(확인 필요) — 「${assetName?.trim() || "이름 없음"}」은 감정가액보다 담보채권액(저당권·임대보증금 등)이 커서 담보채권액을 평가액으로 했습니다(상증법 §66). ${feeEnfRef("inheritance", "②")}은 부동산 감정평가 수수료(1호)를 그 감정으로 평가된 가액으로 신고·납부하는 경우에 한해 공제하도록 정합니다. 이 계산은 입력하신 수수료 중 ${deducted.toLocaleString("ko-KR")}원을 공제했습니다. 담보채권액으로 평가한 재산의 감정평가 수수료도 공제되는지 직접 답한 해석례는 찾지 못했습니다. 수수료가 감정가액으로 신고하는 다른 재산에 든 것이면 이 안내와 관계없습니다.`;
+}
+
 /** §20의3④ — 수수료를 공제했으면 지급사실 입증서류를 신고와 함께 내야 한다. */
 export function appraisalFeeProofNotice(taxType: "inheritance" | "gift"): string {
   return `수수료 지급사실 입증서류를 과세표준 신고와 함께 제출해야 합니다 (${feeEnfRef(taxType, "④")}).`;

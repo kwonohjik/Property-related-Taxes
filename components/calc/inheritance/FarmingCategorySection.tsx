@@ -27,6 +27,8 @@ import { twoYearsBefore } from "@/lib/calc/farming-asset-eligibility";
 import { farmingAssetExclusion } from "@/lib/calc/farming-asset-eligibility";
 import { isSaltFieldBeforeEra } from "@/lib/calc/farming-asset-eligibility";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { FARMING_AGRICULTURAL_BUILDING_NOTICE } from "@/lib/tax-engine/deductions/farming-notices";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 type FarmingCategory = NonNullable<EstateItem["farmingCategory"]>;
@@ -173,6 +175,13 @@ export function FarmingCategorySection({
                 onUpdate({ ...item, fishingLicenseExcluded: v ? true : undefined })
               }
             />
+          )}
+          {item.farmingCategory === "agricultural_building" && (
+            <ToneCard tone="amber">
+              <p className="text-micro" data-testid="farming-agricultural-building-notice">
+                {FARMING_AGRICULTURAL_BUILDING_NOTICE}
+              </p>
+            </ToneCard>
           )}
           {(item.farmingCategory === "agricultural_building" ||
             (item.farmingCategory === "salt_field" && !isSaltFieldBeforeEra(deathDate))) && (

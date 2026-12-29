@@ -50,6 +50,14 @@ export const FARMING_TYPED_NOTICE =
 export const FARMING_GRAVE_LAND_NOTICE =
   "묘토 비과세와 농지 영농상속공제를 함께 적용했습니다. 같은 농지에 겹치는지 확인하세요 — 묘토에 대해 직접 다룬 해석례는 찾지 못했습니다(확인 필요).";
 
+/** 농업용 건축물 부수토지의 건폐율 면적 한도·등기 요건은 계산하지 않는다 — 입력 화면과 결과가 같이 쓴다 */
+export const FARMING_AGRICULTURAL_BUILDING_NOTICE =
+  "농업용 건축물에 딸린 토지는 건축물의 실제 건축면적을 건폐율(「건축법」 §55)로 나눈 면적까지만 영농상속재산입니다(상증령 §16⑤1호바목, 2016.2.5. 전 상속은 구 §16①1호바목). 건축물은 「부동산등기법」에 따라 등기한 것이어야 합니다. 이 계산기는 면적 한도와 등기 여부를 확인하지 않습니다. 분류한 재산에 한도를 넘는 토지나 등기하지 않은 건축물이 있으면, 그 가액을 뺀 금액을 「영농상속재산가액」에 직접 입력하세요.";
+
+/** 2016.2.5. 전 법인 영농 — 구 §16⑥ 소득 단서를 적용하지 않았다(확인 필요) */
+export const FARMING_PRE2016_CORPORATE_INCOME_NOTICE =
+  "2016.2.5. 전 상속의 법인 영농: 당시 상증령 §16⑥ 단서는 피상속인 또는 상속인의 사업소득금액(농업·축산업·어업·임업 소득, 부동산임대업 소득, 농가부업소득 제외)과 총급여액의 합계액이 3,700만원 이상인 과세기간이 있으면 영농에 종사하지 아니한 것으로 본다고 정합니다. 이 단서가 법인 영농에도 적용되는지 직접 다룬 해석례를 확인하지 못했습니다(확인 필요). 이 계산은 법인 영농에 소득 단서를 적용하지 않았으니, 해당하는 과세기간이 있었는지 확인하세요.";
+
 /** 상속인의 §16⑭ 소득을 보지 않은 것이 결과에 영향을 줄 수 있는가 */
 function heirIncomeSkipped(farming: FarmingInheritanceInput, deathDate: string): boolean {
   if (farming.type !== "personal") return false;
@@ -112,6 +120,8 @@ export function farmingNotices(
   if (stockNote) out.push(stockNote);
   if (farming && heirIncomeSkipped(farming, input.deathDate)) out.push(farmingHeirIncomeExemptNotice(input.deathDate));
 
+  if (farming?.type === "corporate" && input.deathDate < "2016-02-05") out.push(FARMING_PRE2016_CORPORATE_INCOME_NOTICE);
+
   const has = (category: string) =>
     classified.some(
       (i) => i.farmingCategory === category && farmingAssetExclusion(i, farming?.type, input.deathDate) === null,
@@ -119,6 +129,7 @@ export function farmingNotices(
   const exempted = (ruleId: string) => exemptionItems.some((e) => e.ruleId === ruleId && e.exemptAmount > 0);
   if (has("forest_land") && exempted("inh_forest_burial")) out.push(FARMING_FOREST_BURIAL_NOTICE);
   if (has("farmland") && exempted("inh_grave_land")) out.push(FARMING_GRAVE_LAND_NOTICE);
+  if (has("agricultural_building")) out.push(FARMING_AGRICULTURAL_BUILDING_NOTICE);
   if (classified.length === 0 && (exempted("inh_forest_burial") || exempted("inh_grave_land")))
     out.push(FARMING_UNCLASSIFIED_BURIAL_NOTICE);
   return out;

@@ -342,6 +342,8 @@ export interface FormState extends AppraisalFeeFormFields {
   ancillaryBuildingStdPrice: string;
   /** §23의2① 담보된 피상속인의 채무액 — 빈칸 = 동거주택 카드의 담보채권액, 0 = 빼지 않음(타인 채무) */
   cohabitSecuredDebt: string;
+  /** 담보된 채무로 보아 뺄 동거주택 임대보증금·전세금 — 빈칸 = 빼지 않음(카드 값 자동 반영 없음), 0 = 확인했고 뺄 것 없음 */
+  cohabitLeaseDeposit: string;
 }
 
 export type FormSet = (p: Partial<FormState>) => void;
@@ -458,6 +460,7 @@ export const INITIAL_FORM: FormState = {
   ancillaryLandStdPrice: "",
   ancillaryBuildingStdPrice: "",
   cohabitSecuredDebt: "",
+  cohabitLeaseDeposit: "",
   ...INITIAL_APPRAISAL_FEE_FIELDS,
 };
 
