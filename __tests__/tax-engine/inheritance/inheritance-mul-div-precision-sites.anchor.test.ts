@@ -121,7 +121,7 @@ describe("상속인별 배부 (inheritance-allocation)", () => {
   });
 });
 
-describe("영리법인 면제 §3의2② (inheritance-corporate-exemption)", () => {
+describe("영리법인 면제 §3의2① (inheritance-corporate-exemption)", () => {
   const input = {
     corporateGiftComputedTax: 3_000_000_000,
     corporateGiftTaxBase: 6_213_296_000,

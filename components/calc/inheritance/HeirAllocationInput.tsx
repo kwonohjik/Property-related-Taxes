@@ -89,7 +89,7 @@ interface HeirAllocationInputProps {
   flush?: boolean;
   /**
    * 영리법인도 분배 후보에 넣는다 — **상속재산(자산 카드) 유증 전용**.
-   * 영리법인 유증분은 엔진이 배부에 참여시켜 §3의2② 면제세액으로 처리한다
+   * 영리법인 유증분은 엔진이 배부에 참여시켜 §3의2① 면제세액으로 처리한다
    * (docs/00-pm/inheritance-corporate-bequest-exemption.plan.md). 채무·추정상속재산·비과세 배분은
    * 기본값(제외)을 유지한다 — 영리법인 채무 인수(부담부 유증)는 범위 밖(Q-4).
    */

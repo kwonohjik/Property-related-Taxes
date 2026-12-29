@@ -36,7 +36,7 @@ export function ComputedTaxDetailCard({
   const deduction = result.computedTaxProgressiveDeduction;
   // 납세의무자 판정은 엔진 echo(isTaxPayer)로 한다 — relation 문자열로 가르면 비영리법인 수유자(납부의무자)가
   //   빠지고 상속인 외 자연인(며느리 등)이 0원 행으로 들어간다(RO2612 view-inheritance-07).
-  //   영리법인 유증분은 ⑪(= §3의2② 면제세액)로 배부되므로 행을 둔다 — Σ⑪ = 배부대상 (view-inheritance-05).
+  //   영리법인 유증분은 ⑪(= §3의2① 면제세액)로 배부되므로 행을 둔다 — Σ⑪ = 배부대상 (view-inheritance-05).
   const rows = sortHeirs(heirs).filter(
     (h) =>
       perHeir[h.id]?.isTaxPayer !== false ||

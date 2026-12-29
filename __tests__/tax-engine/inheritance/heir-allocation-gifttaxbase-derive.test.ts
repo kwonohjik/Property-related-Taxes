@@ -57,7 +57,7 @@ describe("AL-1 giftTaxBase 미입력 → §53 자동 도출 후 배부값 동일
   const perHeir = result.heirAllocationResult!.perHeir;
 
   it("엔진 결정세액(result.finalTax) = 1,033,760,232 (배부표 ⑮ 합 = 영리법인 면제·§69 정합)", () => {
-    // 결정세액 = 산출 + 할증 − 영리법인 면제(§3의2② 150M) − 세액공제(§28 442M + §69 31,971,966).
+    // 결정세액 = 산출 + 할증 − 영리법인 면제(§3의2① 150M) − 세액공제(§28 442M + §69 31,971,966).
     // (구 anchor 1,179,260,233은 영리법인 면제 미차감 버그값 — 동일 테스트 line 64 per-heir 합과
     //  자기모순이었음. inheritance-filing-credit-corporate-exemption.plan.md 정정.)
     expect(result.finalTax).toBe(1_033_760_232);
@@ -127,7 +127,7 @@ describe("AL-1 giftTaxBase 미입력 → §53 자동 도출 후 배부값 동일
   });
 
   describe("영리법인 (M사)", () => {
-    it("영리법인 finalTax = 0 (§3의2② 면제)", () => {
+    it("영리법인 finalTax = 0 (§3의2① 면제)", () => {
       expect(perHeir[HEIR_ID.corporate]!.finalTax).toBe(0);
     });
   });
@@ -163,7 +163,7 @@ describe("AL-2 회귀 — giftTaxBase 명시 원본(EXAMPLE_INPUT) 무변경", (
 describe("AL-3 corporate — derive가 §53 미적용, giftAmount 700M 유지", () => {
   const result = calcInheritanceTax(STRIPPED_INPUT);
 
-  it("영리법인 finalTax = 0 (§3의2② 면제 유지)", () => {
+  it("영리법인 finalTax = 0 (§3의2① 면제 유지)", () => {
     expect(result.heirAllocationResult!.perHeir[HEIR_ID.corporate]!.finalTax).toBe(0);
   });
 

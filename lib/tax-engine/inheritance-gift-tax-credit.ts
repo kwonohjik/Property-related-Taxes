@@ -266,7 +266,7 @@ export interface InheritanceTaxCreditParams {
    */
   deathDate?: string;
   /**
-   * 영리법인 면제세액 (§3의2②). §69①2호 "산출세액에서 공제·감면되는 금액"에 해당 →
+   * 영리법인 면제세액 (§3의2①). §69①2호 "산출세액에서 공제·감면되는 금액"에 해당 →
    * 신고세액공제 기준세액에서 차감. 배부 발동 시(Path A)는 inheritance-tax.ts STEP 13.5가
    * 배부표 합으로 덮어쓰므로 본 값은 배부 미발동(Path B) fallback 정합용.
    * 기본 0 (영리법인 사전증여 없음).
@@ -535,7 +535,7 @@ export function calcInheritanceTaxCredits(
     breakdown: allBreakdown,
     appliedLaws: Array.from(appliedLaws),
     // §69 산식 노출용 echo (UI TaxCreditBreakdownCard 산출근거 펼침) — PR1
-    // §28·§29·§30 + 영리법인 면제(§3의2②) 차감 후·§69 적용 전 값(calcFilingCredit의
+    // §28·§29·§30 + 영리법인 면제(§3의2①) 차감 후·§69 적용 전 값(calcFilingCredit의
     // taxBeforeFilingCredit와 동일). 증여세 경로와 달리 단기재상속공제(§30)까지 반영됨.
     filingCreditBase: filing.filingCreditBase,
     // §69①1호로 기준에서 뺀 §74 징수유예액 echo (산식 표시용 — 옛 이력은 없음)
